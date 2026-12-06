@@ -5,16 +5,6 @@
 Casi todo está en `decisions.md` (async / thread, `Async<T>`, Queue / Topic, combinadores,
 rescue, defer, huérfanas). Queda:
 
-- [ ] **`Generator<T>`** como tercer compañero de Queue y Topic (propuesta, sin confirmar):
-  el consumidor pide, el productor corre solo cuando le piden (perezoso). `yield` solo existe
-  dentro de un `Generator`; cumple `Iterator`. Sin colores puede esperar adentro (parser SSE).
-
-```zr
-nums := Generator<i32>:new(() => {
-  for i in 0.. { yield i }
-})
-for n in nums { if n > 3 { break } }
-```
 - [ ] **Signals: concepto aparte** (no son un Topic). Referentes: Angular y experimentos anteriores
   de Minor (`signal`, `computed`, `effect`, `asComputed()`, lectura `{ hidden: true }`,
   `emitOnSameValue`, `subscribe`). Ya caben con lo decidido: `[call]` para `count()`,

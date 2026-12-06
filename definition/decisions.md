@@ -1010,3 +1010,42 @@ view := html! {
 
 - Sintaxis para definir macros: pendiente. Cuidar errores legibles y soporte de editor
   (lo más difícil de las macros de Rust).
+
+## `Generator<T>`: tercer compañero de Queue y Topic
+
+| | Quién manda | A cuántos | Cuándo corre el productor |
+|--|--|--|--|
+| Queue | el productor empuja | a uno | cuando quiere |
+| Topic | el productor empuja | a todos | cuando quiere |
+| **Generator** | **el consumidor pide** | a uno | **solo cuando le piden** (perezoso) |
+
+Dos formas:
+
+```zr
+// con nombre: una función que devuelve Generator<T> (como C#)
+naturals(): Generator<i32> {
+  for i in 0.. { yield i }
+}
+
+// anónimo: inline con :new()
+evens := Generator<i32>:new(() => {
+  for i in 0.. { yield i * 2 }
+})
+
+for n in naturals() {
+  if n > 3 { break }          // 0 1 2 3
+}
+```
+
+- El tipo de retorno avisa que es perezoso: llamarlo no ejecuta nada hasta el primer `next()`.
+- `yield` solo compila dentro de algo que devuelve `Generator<T>`.
+- Cumple `Iterator<T>`: funciona con `for` y `.next()` → `T?`.
+- Sin colores puede esperar adentro. Caso naoki, parser de SSE:
+
+```zr
+events(res: Response): Generator<Event> {
+  for line in res.lines() {
+    if line.startsWith("data:") { yield parse(line) }
+  }
+}
+```
