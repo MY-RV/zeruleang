@@ -849,4 +849,11 @@ minMax(xs: [i32]): { min: i32, max: i32 } { ... }
 - **Abrir un struct como grupo (`operation(...op)`)**: viable; Rust presta campos distintos
   a la vez. Solo choca si se pide el mismo campo dos veces de forma incompatible.
 - **Mismo valor dos veces con `&`** en un grupo: no compila (muchos lectores o un escritor).
-- **Grupos devueltos llevan valores** (copia o move), no préstamos, para evitar lifetimes.
+- **Devolver préstamos, con la regla de elisión de Rust:** si la función recibe **un solo**
+  préstamo, puede devolver un préstamo sin escribir nada (cero copias, sin lifetimes a la
+  vista). Si hay ambigüedad (dos o más préstamos de entrada), se devuelve un valor, o el
+  power user indica de cuál viene (forma pendiente).
+
+```zr
+first(xs: [Item]): Item { return xs[0] }   // préstamo de xs, sin copiar
+```

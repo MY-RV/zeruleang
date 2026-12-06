@@ -36,6 +36,7 @@ Brújula para decidir: un diseño sirve si escribe natural estos programas:
 
 ## Quedan por preguntar
 
+- [ ] Devolver préstamos ambiguos: ¿cómo indica el power user de qué entrada viene?
 - [ ] Nombre de los "grupos" (Minor les dice spaces; nada convence todavía)
 - [ ] Grupos: ¿valen las dos formas de recibir (`f({ kind })` y `f(args: { kind })`)?
 - [ ] Grupos: mezclar parámetros normales y un grupo (`send(to: string, { retries: i32 = 3 })`)
