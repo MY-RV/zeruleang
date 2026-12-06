@@ -241,3 +241,15 @@ let n = switch#pick x {
   ni los nombres `#` cruzan el borde de una función.
 - Lexer: `keyword#nombre` y `keyword#` son un solo token.
 - Lowering: Rust → bloques etiquetados (`break 'rama v`); C → `goto`.
+
+## Loops: solo `for`, como Go
+
+```zr
+for v in items { }      // recorrer
+for i in 0..10 { }      // rango
+for x > 0 { }           // condición (el while de otros lenguajes)
+for { }                 // infinito
+```
+
+- No hay `while`, `loop` ni `for` estilo C (`for (;;)`); el rango cubre ese caso.
+- Todas las formas aceptan nombre: `for#rows r in rows { }`.
