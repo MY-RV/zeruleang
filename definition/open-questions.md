@@ -5,9 +5,20 @@
 Casi todo está en `decisions.md` (async / thread, `Async<T>`, Queue / Topic, combinadores,
 rescue, defer, huérfanas). Queda:
 
-- [ ] `yield` (sin urgencia): secuencias perezosas; sería una forma cómoda de escribir un `Iterator`.
-- [ ] Signals: ¿son un `Topic` con `{ size: 1, preserve: "newest" }` o algo aparte?
-  (referencia: experimentos anteriores: `signal`, `computed`, `effect`, `asComputed()`)
+- [ ] **`Generator<T>`** como tercer compañero de Queue y Topic (propuesta, sin confirmar):
+  el consumidor pide, el productor corre solo cuando le piden (perezoso). `yield` solo existe
+  dentro de un `Generator`; cumple `Iterator`. Sin colores puede esperar adentro (parser SSE).
+
+```zr
+nums := Generator<i32>:new(() => {
+  for i in 0.. { yield i }
+})
+for n in nums { if n > 3 { break } }
+```
+- [ ] **Signals: concepto aparte** (no son un Topic). Referentes: Angular y experimentos anteriores
+  de Minor (`signal`, `computed`, `effect`, `asComputed()`, lectura `{ hidden: true }`,
+  `emitOnSameValue`, `subscribe`). Ya caben con lo decidido: `[call]` para `count()`,
+  grupos con default, dependencias vistas por el compilador. Falta la API.
 
 ## En pausa
 
@@ -22,7 +33,6 @@ rescue, defer, huérfanas). Queda:
 - [ ] **Librería estándar**: HTTP (servidor + cliente con streaming), JSON, tiempo, procesos, archivos
 - [ ] **Cancelación y timeouts** (el `context` de Go): deadlines, tickers, literales de duración (`5s`)
 - [ ] **Paquetes y build**: gestor de paquetes, monorepo de muchos módulos
-- [ ] `yield` gana sentido: parsers de streaming (SSE de LLMs)
 - [ ] Embeber archivos al compilar (como `go:embed`), posible con macros
 
 ### Lenguaje
