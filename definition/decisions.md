@@ -862,6 +862,27 @@ operation(args: { kind: Kind, num1: i32, num2: i32 }) {  // con nombre
 - `args` no es un objeto: `args.kind` es un nombre con prefijo, resuelto en compilación.
 - La forma con nombre evita choques (sin shadowing, ni contra el módulo) cuando hay
   muchos campos o nombres comunes.
+- **Mezclar con parámetros normales, en cualquier posición y varios grupos:**
+
+```zr
+send(to: string, body: string, { retries: i32 = 3, timeout: i32 = 30 }) { ... }
+send("a@b.c", "hola", { retries: 5 })
+
+something(0, { a: 1 }, "", { b: true })   // Rust: something(0, 1, "", true)
+```
+
+- **Grupo en una variable local:** permitido. El compilador deduce su forma del literal
+  y la revisa en cada llamada (cuesta en compilación, no en runtime). Sigue sin poder
+  guardarse en campos ni arrays.
+
+```zr
+opts := { retries: 5, timeout: 10 }
+send("a@b.c", "hola", opts)
+send("x@y.z", "chao", opts)
+```
+
+- Propuesta (sin confirmar): un grupo con campos de más para la función que lo recibe es
+  error, no se ignoran en silencio.
 - **`type`** le pone nombre a una forma de grupo para reusarla; solo existe en compilación.
 - **Abrir un struct como grupo (`operation(...op)`)**: viable; Rust presta campos distintos
   a la vez. Solo choca si se pide el mismo campo dos veces de forma incompatible.

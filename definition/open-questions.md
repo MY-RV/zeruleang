@@ -38,8 +38,7 @@ Brújula para decidir: un diseño sirve si escribe natural estos programas:
 
 - [ ] Devolver préstamos ambiguos: ¿cómo indica el power user de qué entrada viene?
 - [ ] Nombre de los "grupos" (Minor les dice spaces; nada convence todavía)
-- [ ] Grupos: mezclar parámetros normales y un grupo (`send(to: string, { retries: i32 = 3 })`)
-- [ ] Grupos: pasar un grupo guardado en una variable local (`person := { name, age }; f(person)`)
+- [ ] Grupo con campos de más para la función que lo recibe: ¿error (propuesta) o se ignoran como en TS con variables?
 - [ ] Narrowing de `T?` después de revisar (`if m == null { return# }` → `m` es `T`): ¿lo hace el compilador?
 - [ ] ¿`Iterable<T>` aparte de `Iterator<T>` (algo que se puede recorrer varias veces)?
 - [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)
