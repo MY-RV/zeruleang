@@ -283,3 +283,28 @@ for { }                 // infinito
   `for i in 0..items.len` nunca se pasa.
 - Índice + valor, como Go: `for i, v in items { }`.
 - Todas las formas aceptan nombre: `for#rows r in rows { }`.
+
+## Operadores, falsy y `x?`
+
+- **Operadores: lógica de TS.** La regla "un sigil, un significado" aplica a **tipos y
+  declaraciones**. En expresiones, `? :` es ternario, `!` negación, `*` multiplicación,
+  `&` AND de bits. La posición deja claro qué es.
+- **Falsy: solo `null` (vacío) y `false`.** `0` y `""` son valores normales.
+- **`if` acepta `bool` o `T?`.** `if val { }` = "¿tiene valor?". `if count` con `count: i32`
+  no compila.
+
+### Escape directo para vacío o valor
+
+`x?` dentro de una comparación: **si `x` está vacío, la comparación da `false`.**
+
+```zr
+val? != ""            // tiene valor y no está vacío
+val? != 0             // tiene valor y no es 0
+val?.trim() != ""     // tiene valor y, recortado, no está vacío
+```
+
+Cubre los falsy de TS de forma explícita. Diferencia con TS: allí `val?.trim() != ""` con
+`val` nulo da `true` (`undefined != ""`); en zerulean da `false`.
+
+Ojo (igual que `NULL` en SQL): con `val` vacío, `val? == ""` y `val? != ""` son ambos
+`false`, así que `!(val? == "")` **no** equivale a `val? != ""`.
