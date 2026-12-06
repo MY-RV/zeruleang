@@ -17,4 +17,3 @@
 - [ ] Sintaxis de extensions (¿`extend * from "./path"` como sugarlang?)
 - [ ] `if` / `for` / `switch`: ¿condición con paréntesis o sin (como Go)?
 - [ ] `break` dentro de un `switch` con valor: ¿prohibido (la rama debe hacer `return`)?
-- [ ] `!(val? == x)` vs `val? != x`: ¿se acepta la trampa, se advierte con warning, o se prohíbe negar comparaciones con `x?`?

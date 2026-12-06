@@ -295,16 +295,17 @@ for { }                 // infinito
 
 ### Escape directo para vacío o valor
 
-`x?` dentro de una comparación: **si `x` está vacío, la comparación da `false`.**
+`x?` en `==` / `!=`: **vacío cuenta como el valor contra el que comparas.** El camino falsy
+es "vacío o ese valor".
 
-```zr
-val? != ""            // tiene valor y no está vacío
-val? != 0             // tiene valor y no es 0
-val?.trim() != ""     // tiene valor y, recortado, no está vacío
-```
+| Escribes | Se expande a | Con `val` vacío |
+|--|--|--|
+| `val? == ""` | `val == null \|\| val == ""` | `true` |
+| `val? != ""` | `val != null && val != ""` | `false` |
+| `val? == 0` | `val == null \|\| val == 0` | `true` |
+| `val?.trim() != ""` | `val != null && val.trim() != ""` | `false` |
 
-Cubre los falsy de TS de forma explícita. Diferencia con TS: allí `val?.trim() != ""` con
-`val` nulo da `true` (`undefined != ""`); en zerulean da `false`.
-
-Ojo (igual que `NULL` en SQL): con `val` vacío, `val? == ""` y `val? != ""` son ambos
-`false`, así que `!(val? == "")` **no** equivale a `val? != ""`.
+- `!(val? == x)` siempre equivale a `val? != x`.
+- Solo con `==` y `!=`. Con `<`, `>`, `<=`, `>=` no compila (vacío no tiene orden).
+- Diferencia con TS: allí `val?.trim() != ""` con `val` nulo da `true` (`undefined != ""`);
+  en zerulean da `false`.
