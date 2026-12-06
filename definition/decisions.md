@@ -721,6 +721,13 @@ async {
 
 - **Huérfanas:** el `rescue` va pegado a la tarea; nada se pierde aunque nadie espere.
 - **Con `.wait()`:** si hay `rescue`, `.wait()` devuelve lo que devuelva el `rescue`.
+- **Sin `rescue`, quien espera elige** (patrón de Go: `v := m[k]` / `v, ok := m[k]`):
+
+```zr
+u := t.wait()             // se propaga: cae en el rescue de afuera, o detiene
+u, err := t.wait()        // la limitación llega como valor; no se propaga
+u, _err := t.wait()       // la recibe y la descarta a propósito
+```
 - **`defer { }`** (Go, sugarlang) reemplaza a `finally`. También corre cuando la tarea se
   detiene (el unwinding de Rust ejecuta los `defer`).
 - **`defer` es por scope** (como Zig / Swift, no como Go): corre al salir del bloque `{ }`
