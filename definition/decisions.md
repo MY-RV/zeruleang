@@ -1051,3 +1051,14 @@ events(res: Response): Yield<Event> {
   }
 }
 ```
+
+### Cardinalidad completa de la comunicación
+
+| | Uno | Muchos, el consumidor pide | Muchos, el productor empuja |
+|--|--|--|--|
+| A un consumidor | `Async<T>` | `Yield<T>` | `Queue<T>` |
+| A todos | `Async<T>` esperado por varios | (no aplica: cada uno recorre su `Yield`) | `Topic<T>` |
+
+- No hay tipo `Stream` aparte: el `Stream` de Rust, `async function*` de JS y `Readable` de
+  Node son `Yield` (sin colores puede esperar adentro); `Observable` de Rx es `Topic`.
+- Hilos: `async { }` (virtual) y `thread { }` (real). Signals: concepto aparte (pendiente).
