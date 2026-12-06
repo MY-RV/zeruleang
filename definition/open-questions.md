@@ -18,7 +18,7 @@ rescue, defer, huérfanas). Queda:
 
 - [ ] Devolver préstamos ambiguos: ¿cómo indica el power user de qué entrada viene?
 - [ ] Nombre de los "grupos" (Minor les dice spaces; nada convence todavía)
-- [ ] ¿`Iterable<T>` aparte de `Iterator<T>` (algo que se puede recorrer varias veces)?
+- [ ] Más métodos de protocolo: `[string]`, `[equals]`, `[compare]`, `[call]`… ¿cuáles?
 - [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)
 - [ ] Resto de opciones de `zerulean.comp`
 - [ ] En qué lenguaje se escribe el compilador (Go, Rust o TS; depende del backend)

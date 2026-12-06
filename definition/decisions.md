@@ -705,6 +705,34 @@ for x in algo { }                           // funciona con todo lo que cumpla I
 - Interface implícita: cualquier tipo con `next(): T?` se puede recorrer con `for`.
 - Mismo estándar que Rust (`next → Option`), JS y Python.
 - `yield`, si llega, sería solo una forma cómoda de escribir un `Iterator` (sin urgencia).
+- **`for` pide el recorrido en silencio** (como JS, Rust, Python): si el valor tiene
+  `[iterator]`, el `for` lo llama y recorre un iterador nuevo cada vez. Esa magia existe
+  en todos los lenguajes; no hay razón para jugar de especial.
+
+```zr
+interface Iterable<T> { [iterator](): Iterator<T> }   // se puede recorrer varias veces
+```
+
+## Métodos de protocolo: `.[nombre]`
+
+Como los símbolos de JS (`Symbol.iterator`, `Symbol.dispose`): métodos que usa el lenguaje,
+en un espacio de nombres aparte, así nunca chocan con los del usuario.
+
+```zr
+Numbers.[iterator](): Iterator<i32> { ... }   // lo usa el for
+Numbers.iterator() { ... }                    // ✅ método propio, no choca
+
+File.[dispose]() { close(fd) }                // corre solo al cerrar el scope
+```
+
+| Protocolo | Lo usa |
+|--|--|
+| `[iterator]` | `for x in algo` |
+| `[dispose]` | el cierre del scope (`}`), también con unwinding; el `Drop` de Rust |
+
+- `defer` = algo puntual en un scope; `[dispose]` = del tipo, corre siempre.
+- Otros posibles a futuro (sin decidir): `[string]` (interpolación), `[equals]`,
+  `[compare]`, `[call]` (structs llamables).
 
 ## Tareas que se detienen: `rescue` y `defer`
 
