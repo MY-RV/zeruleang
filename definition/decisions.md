@@ -266,6 +266,7 @@ if err != nil {
 | `break` | el scope de break más cercano (`switch` o `for`) |
 | `return#nombre v` / `break#nombre` | el scope que se llama así |
 | `return# v` | la función en la que estoy |
+| `defer { }` / `defer#nombre { }` / `defer# { }` | igual, pero programa código para la salida |
 
 ```zr
 process(x: i32): i32 {
@@ -725,9 +726,27 @@ async {
 - **`defer` es por scope** (como Zig / Swift, no como Go): corre al salir del bloque `{ }`
   donde está. En un `for`, corre en cada vuelta. Varios `defer` corren en orden inverso.
 
+- Con nombre de scope, como `return` / `break`:
+
+| Escribes | Corre al salir de |
+|--|--|
+| `defer { }` | el scope más cercano |
+| `defer#nombre { }` | el scope que se llama así |
+| `defer# { }` | la función (como Go) |
+
 ```zr
-for f in files {
-  h := open(f)
-  defer { h.close() }       // se cierra al terminar cada vuelta
+procesar(files: [string]) {
+  log := openLog()
+  defer# { log.close() }          // al salir de la función
+
+  for#files f in files {
+    h := open(f)
+    defer { h.close() }           // al salir de esta vuelta
+
+    for line in h.lines() {
+      t := lockTemp()
+      defer#files { t.release() } // al salir del for#files completo
+    }
+  }
 }
 ```
