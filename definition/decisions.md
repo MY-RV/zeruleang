@@ -196,11 +196,38 @@ Exhaustividad: se decide junto con enums.
 
 ## Salir de scopes: `return`, `break` y `#`
 
+### Qué scope atrapa qué
+
+| Scope | `return` | `break` |
+|--|--|--|
+| función (incluye arrows) | sí | no |
+| rama de `switch` | sí | — |
+| `switch` | — | sí |
+| `for` | no | sí |
+| `if` | no | no |
+
+- **Scopes de return:** funciones y ramas de `switch`.
+- **Scopes de break:** `switch` y `for`.
+- **`if` es scope solo para variables**; no tiene nada que ver con encapsular valores.
+  Un `return` dentro de un `if` sale de la función, así que el guard funciona:
+
+```zr
+if err != nil {
+  return err      // sale de la función
+}
+```
+
+- Para un valor condicional: **ternario**, `let label = n > 0 ? "positivo" : "otro"`.
+  Si hace falta lógica, `switch`.
+
+### Nombres de scope: `#`
+
 `#` = **nombre de scope**. Se declara y se usa con la misma forma: `keyword#nombre`.
 
 | Escribes | Sale de |
 |--|--|
-| `return v` / `break` | el scope más cercano (rama, loop) |
+| `return v` | el scope de return más cercano (rama de `switch` o función) |
+| `break` | el scope de break más cercano (`switch` o `for`) |
 | `return#nombre v` / `break#nombre` | el scope que se llama así |
 | `return# v` | la función en la que estoy |
 

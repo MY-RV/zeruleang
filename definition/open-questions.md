@@ -15,4 +15,6 @@
 - [ ] Interop con el destino (crates de Rust / librerías de C)
 - [ ] Criterio de éxito del primer milestone
 - [ ] Sintaxis de extensions (¿`extend * from "./path"` como sugarlang?)
-- [ ] `if`: ¿con paréntesis o sin? ¿es expresión?
+- [ ] `if` / `for` / `switch`: ¿condición con paréntesis o sin (como Go)?
+- [ ] `break` dentro de un `switch` con valor: ¿prohibido (la rama debe hacer `return`)?
+- [ ] Sigils vs operadores: `?` ternario, `!` negación, `*` multiplicación, `&` bitwise. ¿La regla "un sigil, un significado" aplica solo a tipos y declaraciones?
