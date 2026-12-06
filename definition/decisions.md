@@ -649,7 +649,8 @@ mouse := Topic<Point>:new({ size: 1, preserve: "newest" })
 
 - Nada de números mágicos (`-1`, `-2` de Kotlin): `"unbounded"` se lee y `u32` rechaza negativos.
 - **`:new()` es el estándar para crear** (structs, Queue, Topic, todo).
-- Pendiente: default de `size` (`0` como Go, o `"unbounded"`).
+- **Default de `size`: `0`** (solo en vivo, mano a mano), como Go y Kotlin. Nunca crece
+  solo; para buffer o sin límite hay que pedirlo (`size: 100`, `size: "unbounded"`).
 - Una Promise / Task / Future **no es un hilo**: es un recibo de "el resultado llegará".
   Una goroutine parece un hilo al escribirla, pero cuesta como un recibo (~2 KB).
 
