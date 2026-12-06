@@ -347,6 +347,9 @@ Sin palabra clave, como sugarlang.
 
 - **Las funciones viven solo en el top level.** Dentro de una función, lo local son arrows
   (`helper := (x: i32) => x * 2`), que por sí solas no tienen nombre.
+- **Top level: solo declaraciones, como Go.** Funciones, structs, types, imports,
+  constantes. El programa arranca en `main()`. Los ejemplos con llamadas sueltas son
+  solo ilustrativos.
 - Por eso no hay ambigüedad: `nombre(...)` en el top level es declaración; dentro de una
   función es llamada. No hace falta regla de llaves.
 
