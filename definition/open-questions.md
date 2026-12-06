@@ -35,7 +35,7 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 
 ## Quedan por preguntar
 
-- [ ] Sintaxis para declarar que un tipo cumple una `explicit interface` (propio y ajeno)
+- [ ] Declarar que un tipo **ajeno** cumple una `explicit interface` (¿`Job: Sorted` suelto? choca visualmente con `Job:new(...)`)
 - [ ] Despacho: ¿`x: Named` estático por defecto (monomorfización) y dinámico solo con una marca?
 - [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)
 - [ ] Resto de opciones de `zerulean.comp`

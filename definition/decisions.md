@@ -406,7 +406,13 @@ explicit interface Sorted { get(i: i32): i32 }     // explícita: hay que declar
 - **Implícita:** si un tipo tiene los métodos, la cumple. Se comprueba con los métodos
   **visibles en ese archivo** (incluye extensiones importadas).
 - **Explícita:** el tipo tiene que declarar que la cumple, aunque ya tenga los métodos.
-  Para contratos con significado, no solo de forma.
+  Para contratos con significado, no solo de forma. En un tipo propio, en la declaración:
+
+```zr
+struct Numbers: Sorted, Named {
+  items: [i32]
+}
+```
 - Habrá quien use una, otra, ambas o ninguna.
 - Rendimiento: implícita o explícita **no** cambia el costo; lo que cambia es el despacho
   (estático vs dinámico), que se decide aparte.
