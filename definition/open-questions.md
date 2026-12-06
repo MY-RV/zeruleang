@@ -31,10 +31,10 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 ## En exploración: comunicación entre tareas (2026-12-06)
 
 Decidido ya: `async { }` / `thread { }` → `Async<T>` → `.wait()`; topics y queues como
-variable aparte. Falta: default de `size`, `:open()` vs `:new()`, combinadores (`all`, `any`, …), `yield`,
+variable aparte. Falta: default de `size`, combinadores (`all`, `any`, …), `yield`,
 qué pasa cuando una tarea se detiene. Lo explorado (nombres viejos: `fire` = `async`):
 
-- **Futures abiertos** estilo `Promise.withResolvers()`: `f := Future<User>:open()` →
+- **Futures abiertos** estilo `Promise.withResolvers()`: `f := Future<User>:new()` →
   `{ future, resolve, fail }`. Un future abierto = canal de un solo mensaje.
 - **`return` vs `yield` dentro de `fire`**: `return` → uno (future, `.wait()`);
   `yield` → varios (stream, `for x in s`, `s.next()` → `T?`). `yield` = pausa y entrega;

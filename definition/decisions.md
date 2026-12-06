@@ -607,7 +607,7 @@ u := user.wait()
   inventar sintaxis. API pendiente.
 
 ```zr
-events := Topic<Event>:open()
+events := Topic<Event>:new()
 async { events.post(click) }
 ```
 
@@ -640,13 +640,13 @@ consume: "first" | "last"         // orden: cola (FIFO, default) o pila (LIFO)
 | `{ preserve: ... }` sin `size` | no compila (unión de formas) |
 
 ```zr
-jobs := Queue<Job>:open({ size: 100 })
-readings := Queue<Reading>:open({ size: 100, preserve: "newest" })
-mouse := Topic<Point>:open({ size: 1, preserve: "newest" })
+jobs := Queue<Job>:new({ size: 100 })
+readings := Queue<Reading>:new({ size: 100, preserve: "newest" })
+mouse := Topic<Point>:new({ size: 1, preserve: "newest" })
 ```
 
 - Nada de números mágicos (`-1`, `-2` de Kotlin): `"unbounded"` se lee y `u32` rechaza negativos.
-- Pendiente: default de `size` (`0` como Go, o `"unbounded"`); `:open()` vs `:new()`;
+- Pendiente: default de `size` (`0` como Go, o `"unbounded"`); `:new()` vs `:new()`;
   combinadores `Async:all / allSettled / any / race` con options al final
   (`{ cancelRest: true }`).
 - Una Promise / Task / Future **no es un hilo**: es un recibo de "el resultado llegará".
