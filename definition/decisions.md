@@ -132,7 +132,28 @@ Cuatro niveles, como sugarlang (`itn`, no `int`, para no chocar con enteros):
 ## Extensions
 
 - **Sí.** Métodos externos estilo C# / `extend` de sugarlang.
-- Sintaxis y reglas de import: pendientes (ver open-questions).
+- **Módulos dedicados:** las extensiones viven en sus propios archivos y se importan con
+  `extend`, no con `import`.
+- **Choques = error** (extensión vs método real, o dos extensiones con el mismo nombre).
+  Se resuelven con alias, como en JS.
+- **Sobre interfaces: sí.** `Named.greet()` aplica a todo lo que cumpla `Named`. El cuidado
+  queda del lado de quien la escribe.
+- **Sobre primitivos: sí** (`i32.clamp(min, max)`).
+- **Una extensión nunca afecta el valor real:** solo lee (borrow). Sin `&` ni `*` en
+  extensiones, sea primitivo o struct.
+
+```zr
+// strings.ext.zr (nombre ilustrativo)
+i32.clamp(min: i32, max: i32): i32 {
+  return this < min ? min : this > max ? max : this
+}
+
+// main.zr
+extend { clamp } from "./strings.ext"
+extend { describe as describeJob } from "./jobs.ext"   // alias si choca
+```
+
+- Pendiente: cómo se define una extensión (ver open-questions).
 
 ## Genéricos
 
