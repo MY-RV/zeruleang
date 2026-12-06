@@ -30,7 +30,9 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 
 ## En exploración: comunicación entre tareas (2026-12-06)
 
-Nada convence todavía. Lo explorado:
+Decidido ya: `async { }` / `thread { }` → `Async<T>` → `.wait()`; topics y queues como
+variable aparte. Falta: API de `Topic` / `Queue`, combinadores (`all`, `any`, …), `yield`,
+qué pasa cuando una tarea se detiene. Lo explorado (nombres viejos: `fire` = `async`):
 
 - **Futures abiertos** estilo `Promise.withResolvers()`: `f := Future<User>:open()` →
   `{ future, resolve, fail }`. Un future abierto = canal de un solo mensaje.
@@ -58,7 +60,7 @@ Brújula para decidir: un diseño sirve si escribe natural estos programas:
 ## En pausa
 
 - **Enums:** ignorados por ahora (sugarlang: estilo Java). Exhaustividad del `switch` va con esto.
-- **Concurrencia:** base decidida (sin colores, `fire`, `thread`, futures). Falta: qué devuelve `.wait()` si la tarea se detiene, API de canales, `select` como función, scopes dueños de tareas. Idea nueva: concurrencia estructurada con scopes (`#downloads { fire { } fire { } } rescue(e) { }`: el scope es dueño de sus tareas, las espera y atrapa sus limitaciones). Idea en mesa: `Task<T>` + `await`, `Chan<T>` y `fire` como "Rx ligero". Ver [`concurrency-survey.md`](./concurrency-survey.md) y [`concurrency-examples.md`](./concurrency-examples.md).
+- **Concurrencia:** base decidida (sin colores, `async { }`, `thread { }`, `Async<T>`, `.wait()`). Ver la sección de exploración arriba. Idea nueva: concurrencia estructurada con scopes (`#downloads { fire { } fire { } } rescue(e) { }`: el scope es dueño de sus tareas, las espera y atrapa sus limitaciones). Idea en mesa: `Task<T>` + `await`, `Chan<T>` y `fire` como "Rx ligero". Ver [`concurrency-survey.md`](./concurrency-survey.md) y [`concurrency-examples.md`](./concurrency-examples.md).
 
 ## Quedan por preguntar
 

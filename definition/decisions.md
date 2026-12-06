@@ -237,11 +237,12 @@ Exhaustividad: se decide junto con enums.
 | función (incluye arrows) | sí | no |
 | rama de `switch` | sí | — |
 | bloque suelto `{ }` / `checked { }` | sí | no |
+| `async { }` / `thread { }` | sí | no |
 | `switch` | — | sí |
 | `for` | no | sí |
 | `if` | no | no |
 
-- **Scopes de return:** funciones, ramas de `switch` y bloques (`{ }`, `checked { }`).
+- **Scopes de return:** funciones, ramas de `switch` y bloques (`{ }`, `checked { }`, `async { }`, `thread { }`).
 - **Scopes de break:** `switch` y `for`.
 - **`if` es scope solo para variables**; no tiene nada que ver con encapsular valores.
   Un `return` dentro de un `if` sale de la función, así que el guard funciona:
@@ -584,22 +585,33 @@ res := {
 - Por debajo: muchas tareas ligeras sobre pocos hilos reales. El compilador decide qué
   funciones esperan y genera el `async` de Rust; el usuario nunca lo ve.
 - Tres piezas: **hilos virtuales, hilos reales y futures** (como los virtual threads de Java 21).
+  Superficie estilo JS (promises), sin colores.
 
 | Pieza | En zerulean | Qué es |
 |--|--|--|
-| hilo virtual | `fire { }` | tarea ligera; muchas sobre pocos hilos reales |
+| hilo virtual | `async { }` | tarea ligera; muchas sobre pocos hilos reales |
 | hilo real | `thread { }` | hilo propio del sistema operativo (CPU pesado, librerías que bloquean) |
-| future | lo que devuelven ambos | recibo del resultado; `.wait()` lo espera |
+| future | `Async<T>` | lo que devuelven ambos; `.wait()` lo espera |
 
 ```zr
-task := fire { getUser(id) }
-heavy := thread { crunch(bigData) }
+user := async { return getUser(id) }        // Async<User>
+heavy := thread { return crunch(bigData) }  // Async<Result>
 // … otras cosas …
-user := task.wait()
+u := user.wait()
+```
+
+- `async { }` y `thread { }` son **scopes de return** (como funciones).
+- `async` **no** colorea funciones como en JS: es solo el lanzador (como `async { }` de
+  Kotlin). `.wait()` funciona en cualquier función.
+- **Topics y queues: variable declarada aparte** y pasada a las tareas. Más simple que
+  inventar sintaxis. API pendiente.
+
+```zr
+events := Topic<Event>:open()
+async { events.post(click) }
 ```
 
 - **Sin sintaxis especial para comunicarse** (nada de `<-`, `select { }`, `for range ch`):
-  tipos y métodos normales, como `ch.send(v)` / `ch.recv()`. Vara: una API tipo
-  `set` / `subscribe` se siente menos mágica que los operadores de Go.
+  tipos y métodos normales.
 - Una Promise / Task / Future **no es un hilo**: es un recibo de "el resultado llegará".
   Una goroutine parece un hilo al escribirla, pero cuesta como un recibo (~2 KB).
