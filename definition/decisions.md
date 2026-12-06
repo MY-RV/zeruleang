@@ -547,4 +547,18 @@ handle(req: Request): Response {
 - Los **errores de datos (`err`) nunca llegan al `rescue`**: son valores, no se lanzan.
 - **Fatales no se atrapan** (sin memoria, stack overflow): matan el proceso, como en Go.
 - Uso típico: una web API que no se cae por un fallo independiente.
+- **`raise`** (como T-SQL): el usuario puede lanzar una limitación a propósito, para
+  "esto nunca debería pasar". Los errores de datos siguen siendo `err`.
+
+```zr
+main() {
+  config, err := loadConfig()
+  if config == null {
+    raise "sin config, no puedo arrancar"
+  }
+}
+```
+
+- Propuesta (sin confirmar): `raise` acepta un string o un `error`, y `e` en `rescue(e)`
+  es un `error`, el mismo tipo del modelo Go.
 - Con backend Rust es gratis (`catch_unwind`); con C es difícil (`setjmp`/`longjmp`).

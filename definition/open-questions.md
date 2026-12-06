@@ -41,7 +41,7 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 - [ ] En qué lenguaje se escribe el compilador (Go, Rust o TS; depende del backend)
 - [ ] Interop con el destino (crates de Rust / librerías de C)
 - [ ] Criterio de éxito del primer milestone
-- [ ] ¿El usuario puede lanzar una limitación a propósito (como `panic()` de Go)?
+- [ ] `raise`: ¿acepta string y `error`? ¿`e` en `rescue(e)` es `error`?
 - [ ] Comodín opcional en uniones (`type Status = "ok" | "fail" | else "other"`): sin decidir
 - [ ] `if` / `for` / `switch`: ¿condición con paréntesis o sin (como Go)?
 - [ ] `break` dentro de un `switch` con valor: ¿prohibido (la rama debe hacer `return`)?
