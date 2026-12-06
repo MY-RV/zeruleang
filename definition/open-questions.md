@@ -31,7 +31,7 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 ## En exploración: comunicación entre tareas (2026-12-06)
 
 Decidido ya: `async { }` / `thread { }` → `Async<T>` → `.wait()`; topics y queues como
-variable aparte. Falta: default de `size`, combinadores (`all`, `any`, …), `yield`,
+variable aparte. Falta: default de `size`, `yield`,
 qué pasa cuando una tarea se detiene. Lo explorado (nombres viejos: `fire` = `async`):
 
 - **Futures abiertos** estilo `Promise.withResolvers()`: `f := Future<User>:new()` →
@@ -70,5 +70,3 @@ Brújula para decidir: un diseño sirve si escribe natural estos programas:
 - [ ] Interop con Rust (crates)
 - [ ] Criterio de éxito del primer milestone
 - [ ] Comodín opcional en uniones (`type Status = "ok" | "fail" | else "other"`): sin decidir
-- [ ] `if` / `for` / `switch`: ¿condición con paréntesis o sin (como Go)?
-- [ ] `break` dentro de un `switch` con valor: ¿prohibido (la rama debe hacer `return`)?

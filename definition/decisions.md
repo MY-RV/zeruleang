@@ -672,3 +672,22 @@ switch size {
 - En Rust: enum con datos (`enum Size { Bounded(u32), Unbounded }`); a veces sin costo
   extra (el compilador usa un valor imposible como etiqueta, como `Option`).
 - Sintaxis exacta del narrowing en `switch` (`n: u32 =>`): provisional.
+
+## Detalles de flujo
+
+- **Paréntesis opcionales** en condiciones: `if x > 0 { }` y `if (x > 0) { }` valen igual.
+  Las llaves siguen siendo obligatorias.
+- **`break` en `switch`: opcional**, y solo en un `switch` **sin** valor (sin `return` en
+  las ramas). En un `switch` con valor, cada rama termina con `return`; `break` no compila.
+
+## Combinadores de `Async`: los de JS
+
+```zr
+pages := Async:all([a, b, c]).wait()           // todas; falla con la primera que falla
+results := Async:allSettled([a, b, c]).wait()  // todas, con éxito o fallo de cada una
+fastest := Async:any([a, b, c]).wait()         // la primera que sale bien
+first := Async:race([a, b, c]).wait()          // la primera que termina, bien o mal
+```
+
+- Ninguna dispara nada: las tareas ya corren; solo deciden cómo escuchar.
+- Options al final del array, p. ej. `Async:race([a, b, c], { cancelRest: true })`.
