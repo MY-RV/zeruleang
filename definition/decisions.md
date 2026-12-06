@@ -1166,3 +1166,78 @@ rows, err := sqlx.query("select 1").fetch_all(pool)
   estable; esto lo resuelve zerulean.
 - Quien programa decide escribiendo su `[dispose]`; el compilador solo hace cumplir la
   consecuencia. Ver `research/colores.md`.
+
+---
+
+# Decidido con asistencia de IA (revisable)
+
+Siguen los principios de
+`goals.md` y lo ya decidido. Cualquiera se puede revisar.
+
+## Colores (ver `research/colores.md`)
+
+- **Closure que espera hacia un callback síncrono de un crate:** error de compilación con la
+  cadena de espera. Escotilla explícita `blocking(expr)` (ocupa un hilo mientras espera);
+  nunca un puente silencioso. Los adaptadores propios de zerulean (`map`, `filter`, `for_each`
+  sobre colecciones de zerulean) se reescriben a loops y nunca dan este error.
+- **Tareas y valores locales:** `async { }` es movible entre hilos por defecto. Si la tarea
+  captura valores locales a su tarea (signals, `Rc`, etc.), el compilador la corre como tarea
+  local automáticamente. Sin sintaxis. Si algo obliga a moverla, error con el valor exacto.
+- **El color es API pública:** se guarda en la metadata del paquete; al publicar se compara
+  con la versión anterior (sync → espera = cambio mayor). Comando `zerulean why-waits <función>`.
+- **Overflow rescatable siempre:** el chequeo de overflow queda activo también en builds
+  optimizados. `zerulean.comp` puede apagarlo por rendimiento.
+
+## Cancelación y timeouts
+
+- Literales de duración: `100ms`, `5s`, `2m`, `1h`.
+- `t.cancel()`: la tarea se detiene en su siguiente punto de espera (nunca a mitad de una
+  operación); corren sus `defer` y `[dispose]`.
+- Timeout como option: `u := t.wait({ timeout: 5s })` (vencido = limitación, o `T?` + `err`
+  con la forma de dos valores).
+- Cancelar una tarea cancela las tareas que lanzó adentro (estructurado, como Kotlin/Swift).
+- `Async:sleep(5s)` y tickers: `Topic<Instant>:every(1s)`.
+
+## Interop con Rust (detalles)
+
+- Firmas de crates: el compilador las lee de rustdoc JSON.
+- Traits en firmas (`impl Into<String>`, `AsRef<Path>`): conversión automática en la frontera.
+- Lifetimes de crates: se infieren de la firma; nunca se escriben en zerulean.
+- Implementar traits de Rust para tipos de zerulean (serde): con macros tipo derive.
+- Macros de crates: se llaman tal cual (`sqlx.query!(...)`), por la interop transparente.
+
+## Paquetes y build
+
+- `zerulean.comp` declara dependencias (paquetes de zerulean y crates de Rust); por debajo genera un
+  workspace de cargo. Un monorepo = un workspace.
+
+## Librería estándar v0
+
+`http` (servidor y cliente, con streaming y SSE), `json`, `time`, `fs`, `process`, `net`,
+`env`, `log`. Lo demás, crates.
+
+## Embeber archivos
+
+Macro `embed!("ruta")`, resuelta al compilar (como `go:embed`).
+
+## Enums (detalles)
+
+- `Status:values()` → todos los casos; convertir desde afuera con `s as Status` → `(Status, error)`
+  (la misma regla de frontera de `type`).
+- `switch` sobre un enum es exhaustivo.
+- Cuándo cada uno: **unión de literales** si solo hacen falta etiquetas; **enum** si cada caso
+  lleva un valor o hace falta recorrerlos (`values()`).
+
+## Otros
+
+- **Config:** se llama `zerulean.comp` (nombre de Minor), contenido JSON.
+- **Opciones de `zerulean.comp` acumuladas:** clon implícito (warning/error), despacho dinámico
+  (avisar/prohibir), campos de más en grupos (error/ignorar), tareas huérfanas
+  (warning/error/detener), overflow (chequeo on/off), limitaciones (detener siempre / solo en
+  desarrollo).
+- **Devolver préstamos ambiguos:** en v0 no hay sintaxis; el compilador pide devolver un
+  valor. Se diseña si aparece un caso real.
+- **Comodín en uniones (`| else "other"`):** fuera de v0; `as` con `err` ya cubre el caso.
+- **Sintaxis para definir macros:** después de v0. En v0 se usan las macros de crates y las
+  integradas (`embed!`).
+- **Nombre de los grupos:** se quedan como "grupos" hasta que aparezca uno que convenza.
