@@ -747,6 +747,21 @@ m, err2 := parse("abc")        // m: i32? → vacío
 ```
 
 - `.wait()` con dos valores devuelve `T?`: si la tarea se detuvo, no hay valor que inventar.
+
+### Tareas huérfanas
+
+Un `async { }` / `thread { }` sin `rescue` y sin nadie que lo espere:
+
+- **Al compilar: warning.**
+
+```
+warning: función huérfana sin manejo de error (handle.zr:2)
+  hint: agrega rescue(e) { }  o guarda el Async y llama .wait()
+```
+
+- **En runtime, si se detiene: log y el programa sigue** (por el principio de cinturón de
+  seguridad). `zerulean.comp` puede subir el warning a error o hacer que se detenga todo.
+- **Guardada pero nunca esperada** (el compilador no siempre lo ve): igual, log al liberarse.
 - **`defer { }`** (Go, sugarlang) reemplaza a `finally`. También corre cuando la tarea se
   detiene (el unwinding de Rust ejecuta los `defer`).
 - **`defer` es por scope** (como Zig / Swift, no como Go): corre al salir del bloque `{ }`
