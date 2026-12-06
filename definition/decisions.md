@@ -702,3 +702,23 @@ for x in algo { }                           // funciona con todo lo que cumpla I
 - Interface implícita: cualquier tipo con `next(): T?` se puede recorrer con `for`.
 - Mismo estándar que Rust (`next → Option`), JS y Python.
 - `yield`, si llega, sería solo una forma cómoda de escribir un `Iterator` (sin urgencia).
+
+## Tareas que se detienen: `rescue` y `defer`
+
+El mismo `rescue` de los bloques se pega a `async { }` y `thread { }`. Sin métodos
+`.rescue()` / `.catch()`: no hace falta guardar referencia.
+
+```zr
+async {
+  conn := db.open()
+  defer { conn.close() }        // al salir, pase lo que pase
+  procesar(conn)
+} rescue(e) {
+  log(e)
+}
+```
+
+- **Huérfanas:** el `rescue` va pegado a la tarea; nada se pierde aunque nadie espere.
+- **Con `.wait()`:** si hay `rescue`, `.wait()` devuelve lo que devuelva el `rescue`.
+- **`defer { }`** (Go, sugarlang) reemplaza a `finally`. También corre cuando la tarea se
+  detiene (el unwinding de Rust ejecuta los `defer`).
