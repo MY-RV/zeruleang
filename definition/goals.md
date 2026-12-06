@@ -39,6 +39,23 @@ operation(args: { kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }) {
 }
 ```
 
+## Para quién
+
+Un lenguaje personal. No pretende gustarle a todos. Una comodidad
+(*commodity*) sin ser Python o Ruby.
+
+## Principios
+
+| Principio | Qué significa | Ya se ve en |
+|--|--|--|
+| **Performance power** | lo rápido es posible y no se paga lo que no se usa | grupos aplanados, uniones de literales como enums, despacho estático |
+| **Power user** | control fino cuando se pide | sigils `&` / `*` en firmas, `zerulean.comp` estricto |
+| **Joy user** | lo común se escribe sin ceremonia | sin sigils = borrow, clon implícito con warning, `:=` |
+| **Things at hand** | lo que necesitas está a la mano, sin crear tipos para todo | grupos inline, defaults en parámetros, `{ name }` |
+| **Workspace control** | sabes siempre qué nombre es qué y de dónde sales | sin shadowing, `_nombre`, scopes de return/break, `#` |
+| **Easy to refactor** | renombrar o mover no rompe cosas lejanas | `return#` sin nombre de función, imports renombrables |
+| **Verbose necesario** | se escribe más solo donde aporta | `explicit interface`, `return` siempre, expresiones completas |
+
 ## Target
 
 - **Sin garbage collector**, memoria predecible, código nativo.

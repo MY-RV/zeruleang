@@ -413,6 +413,8 @@ struct Numbers: Sorted, Named {
   items: [i32]
 }
 ```
+- La explícita **solo se declara en la definición del struct**. Un tipo ajeno no puede
+  agregarse una interface explícita (el dueño decide); para eso están las implícitas.
 - Habrá quien use una, otra, ambas o ninguna.
 - Rendimiento: implícita o explícita **no** cambia el costo; lo que cambia es el despacho
   (estático vs dinámico), que se decide aparte.
