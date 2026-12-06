@@ -41,7 +41,6 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 - [ ] En qué lenguaje se escribe el compilador (Go, Rust o TS; depende del backend)
 - [ ] Interop con el destino (crates de Rust / librerías de C)
 - [ ] Criterio de éxito del primer milestone
-- [ ] Extensions: ¿se definen solo con `Tipo.m` en un archivo donde `Tipo` no está declarado, o con marca visible?
 - [ ] `type` en la frontera: validar lo que entra de afuera (`Kind:from(input())` → `(Kind, error)`), sin casts a ciegas. **Verlo a fondo más adelante.**
 - [ ] `if` / `for` / `switch`: ¿condición con paréntesis o sin (como Go)?
 - [ ] `break` dentro de un `switch` con valor: ¿prohibido (la rama debe hacer `return`)?

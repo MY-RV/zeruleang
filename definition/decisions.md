@@ -153,7 +153,17 @@ extend { clamp } from "./strings.ext"
 extend { describe as describeJob } from "./jobs.ext"   // alias si choca
 ```
 
-- Pendiente: cómo se define una extensión (ver open-questions).
+- **Se definen sin marca**, como sugarlang: `Tipo.m` en un archivo donde `Tipo` no está
+  declarado es una extensión. Como viven en archivos dedicados, ahí todo es extensión.
+
+```zr
+// jobs.ext.zr
+import { Job } from "./jobs"
+
+Job.shout(): string {       // extensión: Job no está declarado aquí
+  return name.upper()
+}
+```
 
 ## Genéricos
 
