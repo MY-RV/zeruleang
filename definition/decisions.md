@@ -193,3 +193,51 @@ switch x {
 
 Inspiración: dispatch por tabla `({ [key: T]: () => R })[t]`.
 Exhaustividad: se decide junto con enums.
+
+## Salir de scopes: `return`, `break` y `#`
+
+`#` = **nombre de scope**. Se declara y se usa con la misma forma: `keyword#nombre`.
+
+| Escribes | Sale de |
+|--|--|
+| `return v` / `break` | el scope más cercano (rama, loop) |
+| `return#nombre v` / `break#nombre` | el scope que se llama así |
+| `return# v` | la función en la que estoy |
+
+```zr
+process(x: i32): i32 {
+  let r = switch x {
+    0 => {
+      return -1                 // sale de la rama
+    }
+    -1 => {
+      return# -2                // sale de process()
+    }
+    else => x * 2
+  }
+  return r
+}
+
+for#rows r in rows {
+  for c in cols {
+    if c == 0 { break#rows }    // sale de los dos for
+  }
+}
+
+let n = switch#pick x {
+  1 => {
+    for v in items {
+      if v == x { return#pick v } // sale del for y de la rama, con valor
+    }
+    return 0
+  }
+  else => -1
+}
+```
+
+- Las funciones **no** se nombran con `#`: `return#` sin nombre las cubre, así un refactor
+  de nombre no rompe nada.
+- `return#` sale de la **función más cercana**, y una arrow cuenta como función. Ni `return#`
+  ni los nombres `#` cruzan el borde de una función.
+- Lexer: `keyword#nombre` y `keyword#` son un solo token.
+- Lowering: Rust → bloques etiquetados (`break 'rama v`); C → `goto`.
