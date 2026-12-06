@@ -77,7 +77,7 @@ let s = buf.summarize()   // buf se consume aquí
 - Primitivos (`i32`, …) siempre se copian; los sigils no les afectan.
 - Cada sigil tiene un solo significado: `?` opcional, `!` no reasignable, `&` exclusive, `*` value.
 - `&` en zerulean **no** es el `&` de Rust (allí es lectura); `*` **no** es puntero ni deref.
-- Revisable: `*` se siente raro; alternativa `^` (como Mojo).
+- `*` confirmado. Se descartaron `^` (Mojo) y `_` (blank de Go).
 
 ## Módulos
 
