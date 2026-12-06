@@ -146,7 +146,7 @@ pub max<T: Ordered>(a: T, b: T): T
 ## Retorno
 
 - **Funciones: `return` siempre**, como TS.
-- **Arrows: el último valor es el retorno.**
+- **Arrows sin bloque: el valor es el retorno.** Arrows con `{}`: `return`, como funciones.
 
 ```zr
 add(a: i32, b: i32): i32 {
@@ -154,6 +154,11 @@ add(a: i32, b: i32): i32 {
 }
 
 let double = (x: i32) => x * 2
+
+let f = (x: i32) => {
+  let t = heavy(x)
+  return t + 1
+}
 ```
 
 ## Control de flujo: `switch`

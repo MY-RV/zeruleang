@@ -16,4 +16,4 @@
 - [ ] Criterio de éxito del primer milestone
 - [ ] Sintaxis de extensions (¿`extend * from "./path"` como sugarlang?)
 - [ ] Resto del flow: `if`, `for`
-- [ ] ¿Ramas `=> { }` del `switch` y arrows con `{}`: último valor o `return`?
+- [ ] ¿Cómo devuelve valor una rama `=> { }` del `switch`? (antes: último valor; choca con "return siempre")
