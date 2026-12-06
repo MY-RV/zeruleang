@@ -13,6 +13,14 @@ rescue, defer, huérfanas). Queda:
 
 ## Quedan por preguntar
 
+### Colores (ver research/colores.md)
+
+- [ ] `[dispose]` que espera: ¿prohibido o "dispose async con scope"?
+- [ ] Closure que espera hacia un callback síncrono de un crate: ¿escotilla `blocking(...)`?
+- [ ] Tareas y `Send`: `tokio::spawn` vs `LocalSet` para tareas con valores locales (signals)
+- [ ] El color como API pública de librerías (metadata + semver)
+- [ ] Overflow rescatable en builds optimizados
+
 ### Lo que pide naoki (por prioridad)
 
 - [ ] **Interop con Rust**: base decidida (transparente, nombres tal cual). Falta: traits en firmas, lifetimes en tipos, traits de Rust para tipos de zerulean, macros de crates, lectura de firmas (rustdoc JSON)
