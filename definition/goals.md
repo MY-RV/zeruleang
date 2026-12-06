@@ -41,10 +41,11 @@ operation(args: { kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }) {
 
 ## Target
 
-- Lo más probable: **compilar a Rust**.
-- Por qué Rust: **sin garbage collector**, memoria predecible, y proyectos grandes
-  (Discord, Minecraft) ya tienen piezas en Rust.
-- Pendiente: ¿transpiler (como sugarlang → Go) o compilador propio que emite Rust como IR?
+- **Sin garbage collector**, memoria predecible, código nativo.
+- Backend de v0: **Rust o C**, se decide según avancen las definiciones
+  (ver [`decisions.md`](./decisions.md#arquitectura-del-compilador)).
+- Por qué Rust era la primera idea: sin GC, y proyectos grandes (Discord, Minecraft)
+  ya tienen piezas en Rust.
 
 ## Feel
 

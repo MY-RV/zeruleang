@@ -91,6 +91,24 @@ buf.peek()
 // warning: buf se clona en la línea 1 porque se usa después (línea 2)
 ```
 
+## Arquitectura del compilador
+
+```
+código zerulean → FRONTEND → IR propia → BACKEND → ejecutable
+```
+
+- El **frontend** (lexer, parser, checker, inferencia, genéricos, borrow/exclusive/value)
+  nunca habla en el lenguaje destino; produce una **IR propia**.
+- El **backend** traduce la IR. Es intercambiable.
+- Backend de v0: **Rust o C**, abierto. Se decide según lo que pidan las definiciones.
+
+| Backend | Lo bueno | Lo malo |
+|--|--|--|
+| Rust | `rustc` optimiza y revisa de nuevo la memoria; acceso a crates | compila lento; errores de Rust si el emit falla |
+| C | compila rapidísimo; corre en cualquier lado | no revisa nada; un bug del checker explota en runtime |
+
+- Más adelante, si hace falta: QBE, Cranelift o LLVM, cambiando solo el backend.
+
 ## Config del compilador: `zerulean.comp`
 
 - Archivo JSON en la raíz del proyecto, como `tsconfig.json`.

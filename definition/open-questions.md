@@ -10,9 +10,9 @@
 
 - [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)
 - [ ] Resto de opciones de `zerulean.comp`
-- [ ] En qué lenguaje se escribe el compilador
-- [ ] Transpiler a Rust vs compilador con Rust como IR
-- [ ] Interop con Rust (crates / std)
+- [ ] Backend de v0: Rust o C
+- [ ] En qué lenguaje se escribe el compilador (Go, Rust o TS; depende del backend)
+- [ ] Interop con el destino (crates de Rust / librerías de C)
 - [ ] Criterio de éxito del primer milestone
 - [ ] Sintaxis de extensions (¿`extend * from "./path"` como sugarlang?)
 - [ ] Resto del flow: `if`, `for`, ¿última expresión = return como en sugarlang?
