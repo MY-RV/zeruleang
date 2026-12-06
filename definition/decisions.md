@@ -460,3 +460,20 @@ struct Numbers: Sorted, Named {
 - Futuro: librerías precompiladas o plugins (el compilador ya no ve todo). Más fácil que
   en sugarlang: con IR y backend propios no hay que heredar reglas de nombres de Go
   (`Pub_`, `Struct_Func`).
+
+## `type` en la frontera
+
+`type` solo existe en compilación. Dentro del programa un valor de un `type` siempre es
+válido (no hay `any`). Lo que entra de afuera (input, archivos, JSON, red, FFI) **siempre
+se valida**: sin casts a ciegas.
+
+```zr
+type Kind = "a" | "x"
+
+k, err := s as Kind      // valida; "z" → err
+if err != nil { return# err }
+```
+
+- `as` es la palabra de TS, pero en zerulean **siempre valida** y devuelve `(T, error)`.
+- `type` no tiene métodos (eso es de structs), por eso no es `Kind:from(s)`.
+- Escotilla sin validar para power users: no por ahora.

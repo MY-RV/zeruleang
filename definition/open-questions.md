@@ -41,6 +41,6 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 - [ ] En qué lenguaje se escribe el compilador (Go, Rust o TS; depende del backend)
 - [ ] Interop con el destino (crates de Rust / librerías de C)
 - [ ] Criterio de éxito del primer milestone
-- [ ] `type` en la frontera: validar lo que entra de afuera (`Kind:from(input())` → `(Kind, error)`), sin casts a ciegas. **Verlo a fondo más adelante.**
+- [ ] Representación de uniones de literales en runtime: ¿`u8` + constantes (rápido, permite atrapar valores raros con `else` en el `switch`)?
 - [ ] `if` / `for` / `switch`: ¿condición con paréntesis o sin (como Go)?
 - [ ] `break` dentro de un `switch` con valor: ¿prohibido (la rama debe hacer `return`)?
