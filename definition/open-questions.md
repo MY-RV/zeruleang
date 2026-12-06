@@ -31,7 +31,7 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 ## En pausa
 
 - **Enums:** ignorados por ahora (sugarlang: estilo Java). Exhaustividad del `switch` va con esto.
-- **Concurrencia:** base decidida (sin colores + `dedicated`). Falta: comunicación, lanzar tareas, scopes. Idea nueva: concurrencia estructurada con scopes (`#downloads { fire { } fire { } } rescue(e) { }`: el scope es dueño de sus tareas, las espera y atrapa sus limitaciones). Idea en mesa: `Task<T>` + `await`, `Chan<T>` y `fire` como "Rx ligero". Ver [`concurrency-survey.md`](./concurrency-survey.md) y [`concurrency-examples.md`](./concurrency-examples.md).
+- **Concurrencia:** base decidida (sin colores, `fire`, `thread`, futures). Falta: qué devuelve `.wait()` si la tarea se detiene, API de canales, `select` como función, scopes dueños de tareas. Idea nueva: concurrencia estructurada con scopes (`#downloads { fire { } fire { } } rescue(e) { }`: el scope es dueño de sus tareas, las espera y atrapa sus limitaciones). Idea en mesa: `Task<T>` + `await`, `Chan<T>` y `fire` como "Rx ligero". Ver [`concurrency-survey.md`](./concurrency-survey.md) y [`concurrency-examples.md`](./concurrency-examples.md).
 
 ## Quedan por preguntar
 

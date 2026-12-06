@@ -583,7 +583,23 @@ res := {
   cualquiera se puede lanzar en paralelo. Nada se contagia (easy to refactor).
 - Por debajo: muchas tareas ligeras sobre pocos hilos reales. El compilador decide qué
   funciones esperan y genera el `async` de Rust; el usuario nunca lo ve.
-- **`dedicated`** para el caso real: un hilo del sistema operativo propio (trabajo pesado
-  de CPU, librerías que bloquean). Sintaxis exacta: pendiente.
+- Tres piezas: **hilos virtuales, hilos reales y futures** (como los virtual threads de Java 21).
+
+| Pieza | En zerulean | Qué es |
+|--|--|--|
+| hilo virtual | `fire { }` | tarea ligera; muchas sobre pocos hilos reales |
+| hilo real | `thread { }` | hilo propio del sistema operativo (CPU pesado, librerías que bloquean) |
+| future | lo que devuelven ambos | recibo del resultado; `.wait()` lo espera |
+
+```zr
+task := fire { getUser(id) }
+heavy := thread { crunch(bigData) }
+// … otras cosas …
+user := task.wait()
+```
+
+- **Sin sintaxis especial para comunicarse** (nada de `<-`, `select { }`, `for range ch`):
+  tipos y métodos normales, como `ch.send(v)` / `ch.recv()`. Vara: una API tipo
+  `set` / `subscribe` se siente menos mágica que los operadores de Go.
 - Una Promise / Task / Future **no es un hilo**: es un recibo de "el resultado llegará".
   Una goroutine parece un hilo al escribirla, pero cuesta como un recibo (~2 KB).
