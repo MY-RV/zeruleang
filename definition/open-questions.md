@@ -23,13 +23,13 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 - `type` = nombre para una forma de grupo, para reusarla. Posible "espacio de nombres"
   (Minor lo explica después).
 - Los grupos **se pueden devolver** (en principio).
+- Los grupos de parámetros aceptan **defaults**: `{ name: string, retries: i32 = 4 }` (ver decisions → Structs).
 - Los grupos **no se guardan** en campos ni arrays. Si hace falta, se declara
   `Struct.SubStruct`: struct real, tipado, anidado bajo su dueño.
 - Incierto: abrir un struct como grupo (`operation(...op)`), por cómo choca con `&` / `*`.
 
 ## En pausa
 
-- **Structs:** sigils de receivers ya decididos; falta el resto (literales, métodos estáticos `Type:m`, etc.).
 - **Enums:** ignorados por ahora (sugarlang: estilo Java). Exhaustividad del `switch` va con esto.
 - **Concurrencia:** sin decidir. Idea en mesa: `Task<T>` + `await`, `Chan<T>` y `fire` como "Rx ligero". Ver [`concurrency-survey.md`](./concurrency-survey.md) y [`concurrency-examples.md`](./concurrency-examples.md).
 

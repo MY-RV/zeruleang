@@ -67,7 +67,7 @@ Buffer.peek(): u64            { ... }   // borrow
 ```
 
 ```zr
-let buf = Buffer.new()
+let buf = Buffer:new()
 buf.fill(10)
 let n = buf.peek()
 let s = buf.summarize()   // buf se consume aquí
@@ -362,3 +362,34 @@ pub max<T: Ordered>(a: T, b: T): T {
   return a > b ? a : b
 }
 ```
+
+## Structs
+
+Como sugarlang: valor, sin `class`.
+
+```zr
+struct Job {
+  id!: i64            // fijo, se exige en el literal
+  name: string        // mutable, se exige en el literal
+  retries?: i32       // puede no venir; arranca vacío
+}
+
+Job.describe(): string { ... }          // borrow
+&Job.retry() { ... }                    // exclusive
+*Job.finish(): Report { ... }           // value
+
+Job:new({ name: string, retries: i32 = 4 }): Job {
+  return Job { id: nextId(), name, retries }
+}
+
+main() {
+  job := Job:new({ name: "build" })     // retries = 4
+  job.retry()
+}
+```
+
+- **Literal `Tipo { campos }`**: exige los requeridos. `{ name }` = `{ name: name }`, como TS.
+- **`Tipo.m`** sobre una instancia; **`Tipo:m`** asociado al tipo, sin `this`. `new` no es
+  especial, es un nombre más.
+- **Defaults en grupos de parámetros**: `retries: i32 = 4`, misma forma que una variable.
+  Se resuelven en la llamada (el grupo se aplana), sin costo.
