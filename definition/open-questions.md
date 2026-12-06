@@ -26,7 +26,6 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 - Los grupos **no se guardan** en campos ni arrays. Si hace falta, se declara
   `Struct.SubStruct`: struct real, tipado, anidado bajo su dueño.
 - Incierto: abrir un struct como grupo (`operation(...op)`), por cómo choca con `&` / `*`.
-- Pendiente: definición de variables (`let` en los ejemplos es provisional).
 
 ## En pausa
 
@@ -36,6 +35,7 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 
 ## Quedan por preguntar
 
+- [ ] Redeclarar variables (`x, err := ...` dos veces): ¿shadowing libre, regla de Go, o prefijo `_` descartable?
 - [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)
 - [ ] Resto de opciones de `zerulean.comp`
 - [ ] Backend de v0: Rust o C

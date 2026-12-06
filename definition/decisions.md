@@ -301,3 +301,19 @@ if val != null && val.trim() != "" { }
 ```
 
 - Descartado: un escape `x?` en comparaciones (`val? != ""`). Quitaba más de lo que daba.
+
+## Variables
+
+Misma forma que los campos: `nombre: Tipo`, `!` = fija. `:=` es `: Tipo =` con el tipo
+omitido (como Odin / Jai). Sin `let`, `const` ni `var`.
+
+```zr
+x := 1              // mutable, tipo inferido
+x: i32 = 1          // mutable, con tipo
+x! := 1             // fija, inferida
+x!: i32 = 1         // fija, con tipo
+x = 2               // asignar (sin `:` no declara)
+```
+
+- Mutable por defecto, igual que los campos.
+- Los ejemplos anteriores con `let` son provisionales; la forma real es esta.
