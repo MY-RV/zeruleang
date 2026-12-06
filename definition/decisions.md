@@ -477,3 +477,15 @@ if err != nil { return# err }
 - `as` es la palabra de TS, pero en zerulean **siempre valida** y devuelve `(T, error)`.
 - `type` no tiene métodos (eso es de structs), por eso no es `Kind:from(s)`.
 - Escotilla sin validar para power users: no por ahora.
+- "Fallar" en zerulean **nunca** es tronar: es recibir un `err` y decidir.
+- **Representación:** una unión de literales es un número (`u8`) + constantes, no un enum
+  de Rust. Rápido, y un valor raro (FFI, bug) se puede atrapar sin tronar con `else` en el
+  `switch`:
+
+```zr
+switch k {
+  "a" => ...
+  "x" => ...          // exhaustivo: si falta un caso, no compila
+  else => ...         // cinturón: atrapa un valor corrupto en runtime
+}
+```

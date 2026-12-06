@@ -54,6 +54,7 @@ Un lenguaje personal. No pretende gustarle a todos. Una comodidad
 | **Things at hand** | lo que necesitas está a la mano, sin crear tipos para todo | grupos inline, defaults en parámetros, `{ name }` |
 | **Workspace control** | sabes siempre qué nombre es qué y de dónde sales | sin shadowing, `_nombre`, scopes de return/break, `#` |
 | **Easy to refactor** | renombrar o mover no rompe cosas lejanas | `return#` sin nombre de función, imports renombrables |
+| **Cinturón de seguridad** | nada truena por datos malos; todo error es un valor (sin `throw`, modelo Go) | `as` devuelve `(T, error)`, `else` en `switch` |
 | **Verbose necesario** | se escribe más solo donde aporta | `explicit interface`, `return` siempre, expresiones completas |
 
 ## Target
