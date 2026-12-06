@@ -26,7 +26,9 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 - Los grupos de parámetros aceptan **defaults**: `{ name: string, retries: i32 = 4 }` (ver decisions → Structs).
 - Los grupos **no se guardan** en campos ni arrays. Si hace falta, se declara
   `Struct.SubStruct`: struct real, tipado, anidado bajo su dueño.
-- Incierto: abrir un struct como grupo (`operation(...op)`), por cómo choca con `&` / `*`.
+- Abrir un struct como grupo (`operation(...op)`): viable; Rust presta campos distintos a la vez. Solo choca si se pide el mismo campo dos veces de forma incompatible (error en compilación).
+- Mismo valor dos veces en un grupo con `&` (exclusive): no compila (regla de Rust: muchos lectores o un escritor).
+- Grupos devueltos: propuesta, llevan valores (copia/move), no préstamos, para evitar lifetimes.
 
 ## En exploración: comunicación entre tareas (2026-12-06)
 
@@ -59,7 +61,7 @@ Brújula para decidir: un diseño sirve si escribe natural estos programas:
 
 ## En pausa
 
-- **Enums:** ignorados por ahora (sugarlang: estilo Java). Exhaustividad del `switch` va con esto.
+- **Enums:** base decidida (de un solo tipo). Falta: `values()` / `valueOf` (¿`as`?), ordinal, exhaustividad en `switch`, ¿enum vs unión de literales, cuándo cada uno?
 - **Concurrencia:** base decidida (sin colores, `async { }`, `thread { }`, `Async<T>`, `.wait()`). Ver la sección de exploración arriba. Idea nueva: concurrencia estructurada con scopes (`#downloads { fire { } fire { } } rescue(e) { }`: el scope es dueño de sus tareas, las espera y atrapa sus limitaciones). Idea en mesa: `Task<T>` + `await`, `Chan<T>` y `fire` como "Rx ligero". Ver [`concurrency-survey.md`](./concurrency-survey.md) y [`concurrency-examples.md`](./concurrency-examples.md).
 
 ## Quedan por preguntar

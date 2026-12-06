@@ -792,3 +792,22 @@ procesar(files: [string]) {
   }
 }
 ```
+
+## Enums: de un solo tipo
+
+Sin la forma "structural" de sugarlang (varios datos por caso y métodos): ni TS tiene
+enums tan avanzados. Cada caso tiene solo nombre, o un valor de **un solo tipo**:
+
+```zr
+enum Simple { A, B, C }                 // solo nombre (ordinal)
+
+enum Status : string {                  // cada caso, un valor del mismo tipo
+  Ok{ "ok" }
+  Fail{ "fail" }
+}
+
+Status.Ok.value                         // "ok"
+```
+
+- Sintaxis de sugarlang (`Caso{ valor }`), provisional.
+- Para casos sin datos, también sirven las uniones de literales (`"a" | "x"`).
