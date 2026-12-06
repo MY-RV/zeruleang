@@ -2,7 +2,8 @@
 
 ## Pendientes de Minor
 
-- [ ] Runtime async (tokio u otro)
+Se deciden cuando el lenguaje esté terminado:
+
 - [ ] En qué lenguaje se escribe el compilador
 - [ ] Criterio de éxito del primer milestone (brújula: reescribir naoki en zerulean)
 

@@ -1141,8 +1141,10 @@ rows, err := sqlx.query("select 1").fetch_all(pool)   // nombres tal cual, snake
   funciones esperan algo (directa o indirectamente) y solo esas se generan como `async fn`;
   las demás quedan normales. Llamar un crate async es un `.await` directo; el Rust generado
   es el que escribiría a mano un programador de Rust. Tu código zerulean sigue sin colores.
-- **Runtime: sin decidir.** Dato: varios crates (sqlx, reqwest, tokio-tungstenite, AWS SDK)
-  están atados a tokio, así que el runtime afecta qué crates sirven.
+- **Runtime intercambiable** (decidido 2026-12-06). Rust no trae runtime async oficial; lo
+  pone una librería (tokio, smol, embassy, glommio). zerulean define el runtime como una interface
+  (como el `ReactivityAdapter` de un experimento anterior) y usa **tokio por defecto**. Un crate atado a un
+  runtime (sqlx y reqwest a tokio) solo funciona con ese runtime.
 
 ```zr
 rows, err := sqlx.query("select 1").fetch_all(pool)
