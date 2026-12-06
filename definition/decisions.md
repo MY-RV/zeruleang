@@ -343,7 +343,12 @@ if ok {
 
 ## Funciones
 
-Sin palabra clave, como sugarlang. Se reconocen porque la firma va seguida de `{`.
+Sin palabra clave, como sugarlang.
+
+- **Las funciones viven solo en el top level.** Dentro de una función, lo local son arrows
+  (`helper := (x: i32) => x * 2`), que por sí solas no tienen nombre.
+- Por eso no hay ambigüedad: `nombre(...)` en el top level es declaración; dentro de una
+  función es llamada. No hace falta regla de llaves.
 
 ```zr
 add(a: i32, b: i32): i32 {
