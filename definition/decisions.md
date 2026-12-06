@@ -340,3 +340,17 @@ if ok {
   n := 2                // ❌ n ya existe en un scope superior
 }
 ```
+
+## Funciones
+
+Sin palabra clave, como sugarlang. Se reconocen porque la firma va seguida de `{`.
+
+```zr
+add(a: i32, b: i32): i32 {
+  return a + b
+}
+
+pub max<T: Ordered>(a: T, b: T): T {
+  return a > b ? a : b
+}
+```
