@@ -37,9 +37,8 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 
 - [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)
 - [ ] Resto de opciones de `zerulean.comp`
-- [ ] Backend de v0: Rust o C
 - [ ] En qué lenguaje se escribe el compilador (Go, Rust o TS; depende del backend)
-- [ ] Interop con el destino (crates de Rust / librerías de C)
+- [ ] Interop con Rust (crates)
 - [ ] Criterio de éxito del primer milestone
 - [ ] Comodín opcional en uniones (`type Status = "ok" | "fail" | else "other"`): sin decidir
 - [ ] `if` / `for` / `switch`: ¿condición con paréntesis o sin (como Go)?

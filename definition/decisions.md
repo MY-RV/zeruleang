@@ -100,7 +100,10 @@ código zerulean → FRONTEND → IR propia → BACKEND → ejecutable
 - El **frontend** (lexer, parser, checker, inferencia, genéricos, borrow/exclusive/value)
   nunca habla en el lenguaje destino; produce una **IR propia**.
 - El **backend** traduce la IR. Es intercambiable.
-- Backend de v0: **Rust o C**, abierto. Se decide según lo que pidan las definiciones.
+- Backend de v0: **Rust** (decidido 2026-12-06). Casi todo lo decidido mapea 1 a 1
+  (borrow/`&`/`*`, `Drop`, `Option`, genéricos, `dyn`, bloques con etiqueta), y `rescue`
+  sale gratis con `catch_unwind`; en C habría que limpiar la pila a mano.
+- La IR propia se mantiene: C u otro backend siguen siendo posibles después.
 
 | Backend | Lo bueno | Lo malo |
 |--|--|--|

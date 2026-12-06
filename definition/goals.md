@@ -60,7 +60,7 @@ Un lenguaje personal. No pretende gustarle a todos. Una comodidad
 ## Target
 
 - **Sin garbage collector**, memoria predecible, código nativo.
-- Backend de v0: **Rust o C**, se decide según avancen las definiciones
+- Backend de v0: **Rust**
   (ver [`decisions.md`](./decisions.md#arquitectura-del-compilador)).
 - Por qué Rust era la primera idea: sin GC, y proyectos grandes (Discord, Minecraft)
   ya tienen piezas en Rust.
