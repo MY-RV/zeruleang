@@ -76,6 +76,10 @@ Un lenguaje personal. No pretende gustarle a todos. Una comodidad
 Minor quiere reescribir **naoki** en zerulean. Es el programa real contra el cual
 probar el lenguaje y la base para el criterio del primer milestone.
 
+- El objetivo real es **naoki-agents**, escrito en Go.
+- Candidatos para el primer milestone: las terminales por websocket o
+  una cola de trabajos.
+
 ## Pendiente
 
 - [ ] Frase de propósito en una línea

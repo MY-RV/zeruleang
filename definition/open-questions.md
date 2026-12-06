@@ -16,12 +16,22 @@ rescue, defer, huérfanas). Queda:
 
 ## Quedan por preguntar
 
+### Lo que pide naoki (por prioridad)
+
+- [ ] **Interop con crates de Rust** (hueco #1: Postgres, websockets, AWS, Stripe, GitHub, pty)
+- [ ] **Librería estándar**: HTTP (servidor + cliente con streaming), JSON, tiempo, procesos, archivos
+- [ ] **Cancelación y timeouts** (el `context` de Go): deadlines, tickers, literales de duración (`5s`)
+- [ ] **Paquetes y build**: gestor de paquetes, monorepo de muchos módulos
+- [ ] `yield` gana sentido: parsers de streaming (SSE de LLMs)
+- [ ] Embeber archivos al compilar (como `go:embed`), posible con macros
+
+### Lenguaje
+
 - [ ] Devolver préstamos ambiguos: ¿cómo indica el power user de qué entrada viene?
 - [ ] Nombre de los "grupos" (Minor les dice spaces; nada convence todavía)
 - [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)
 - [ ] Resto de opciones de `zerulean.comp`
 - [ ] En qué lenguaje se escribe el compilador (Go, Rust o TS; depende del backend)
-- [ ] Interop con Rust (crates)
 - [ ] Criterio de éxito del primer milestone (brújula: reescribir naoki en zerulean)
 - [ ] Sintaxis para definir macros
 - [ ] Comodín opcional en uniones (`type Status = "ok" | "fail" | else "other"`): sin decidir
