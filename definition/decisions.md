@@ -233,11 +233,12 @@ Exhaustividad: se decide junto con enums.
 |--|--|--|
 | función (incluye arrows) | sí | no |
 | rama de `switch` | sí | — |
+| bloque suelto `{ }` / `checked { }` | sí | no |
 | `switch` | — | sí |
 | `for` | no | sí |
 | `if` | no | no |
 
-- **Scopes de return:** funciones y ramas de `switch`.
+- **Scopes de return:** funciones, ramas de `switch` y bloques (`{ }`, `checked { }`).
 - **Scopes de break:** `switch` y `for`.
 - **`if` es scope solo para variables**; no tiene nada que ver con encapsular valores.
   Un `return` dentro de un `if` sale de la función, así que el guard funciona:
@@ -524,10 +525,26 @@ total, err := checked {
 - Es un **scope de return** más (junto a funciones y ramas de `switch`); devuelve `(T, error)`.
 - Costo: una comparación por operación; en loops se pierde la vectorización (SIMD).
 
-### Recover estilo Go
+### Bloques y `rescue`: try/catch sin try/catch
 
-- Última red: que una limitación no tumbe todo el programa (p. ej. un servidor y un
-  request malo).
-- **Solo a nivel de función**, incómodo a propósito, para que no se vuelva `try/catch`.
+```zr
+handle(req: Request): Response {
+  res := {
+    return route(req)               // si algo adentro se detiene…
+  } rescue(e) {
+    log(e)
+    return Response:status(500)     // …este request da 500 y el servidor sigue vivo
+  }
+  return res
+}
+```
+
+- **Bloque suelto `{ }`** (como C# / Go): scope propio; al cerrar se libera lo creado
+  adentro y terminan los préstamos. Es un **scope de return** (devuelve valor).
+  Nombre opcional: `#nombre { }`.
+- **`rescue(e)`** se pega a un bloque y atrapa **todas las limitaciones** que ocurran
+  adentro, como `recover` de Go.
+- Los **errores de datos (`err`) nunca llegan al `rescue`**: son valores, no se lanzan.
+- **Fatales no se atrapan** (sin memoria, stack overflow): matan el proceso, como en Go.
+- Uso típico: una web API que no se cae por un fallo independiente.
 - Con backend Rust es gratis (`catch_unwind`); con C es difícil (`setjmp`/`longjmp`).
-- Sintaxis: pendiente.

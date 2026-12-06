@@ -31,7 +31,7 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 ## En pausa
 
 - **Enums:** ignorados por ahora (sugarlang: estilo Java). Exhaustividad del `switch` va con esto.
-- **Concurrencia:** sin decidir. Idea en mesa: `Task<T>` + `await`, `Chan<T>` y `fire` como "Rx ligero". Ver [`concurrency-survey.md`](./concurrency-survey.md) y [`concurrency-examples.md`](./concurrency-examples.md).
+- **Concurrencia:** sin decidir. Idea nueva: concurrencia estructurada con scopes (`#downloads { fire { } fire { } } rescue(e) { }`: el scope es dueño de sus tareas, las espera y atrapa sus limitaciones). Idea en mesa: `Task<T>` + `await`, `Chan<T>` y `fire` como "Rx ligero". Ver [`concurrency-survey.md`](./concurrency-survey.md) y [`concurrency-examples.md`](./concurrency-examples.md).
 
 ## Quedan por preguntar
 
@@ -41,8 +41,7 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 - [ ] En qué lenguaje se escribe el compilador (Go, Rust o TS; depende del backend)
 - [ ] Interop con el destino (crates de Rust / librerías de C)
 - [ ] Criterio de éxito del primer milestone
-- [ ] Sintaxis del recover estilo Go (a nivel de función)
-- [ ] Bloques sueltos `{ }` (como C# / Go): ¿llevan nombre con `#`? ¿`#nombre { }`?
+- [ ] ¿El usuario puede lanzar una limitación a propósito (como `panic()` de Go)?
 - [ ] Comodín opcional en uniones (`type Status = "ok" | "fail" | else "other"`): sin decidir
 - [ ] `if` / `for` / `switch`: ¿condición con paréntesis o sin (como Go)?
 - [ ] `break` dentro de un `switch` con valor: ¿prohibido (la rama debe hacer `return`)?
