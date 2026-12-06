@@ -1,39 +1,14 @@
 # Open questions
 
-## Siguiente: acuerdo de sigils (pendiente de confirmar)
+## Siguiente: usar algo después de entregarlo
 
-Propuesta: **cada sigil tiene un solo significado en todo el lenguaje.**
+Si una función pide `*Buffer` (value) y quien llama sigue usando `buf` después:
 
-| Sigil | Significado | Dónde |
-|--|--|--|
-| *(nada)* | joy / default | campos mutables y requeridos; las llamadas eligen el préstamo solas |
-| `?` | **solo tipo opcional** | `T?`, nunca `n?:` |
-| `!` | **no reasignable** | `n!: T` |
-| `&` | **préstamo** | `&buf`, firmas |
-| `*` | **move / consume** | `*buf`, `*Buffer.consume` |
-
-Consecuencias:
-
-- Campos de sugarlang simplificados, sin `n?:` ni `n!?:`:
-
-  ```zr
-  n: T      // mutable, requerido
-  n!: T     // fijo, requerido
-  n: T?     // mutable, opcional
-  n!: T?    // fijo, opcional
-  ```
-
-- El `&Type.m` de sugarlang ("receiver mutable") **no** se trae tal cual: `&` pasa a ser préstamo.
-- `*` en `zerulean` significa move, **no** el deref de Rust. Hay que documentarlo así.
-- Préstamo mutable: falta elegir entre `&mut`, un sigil extra, o receivers marcados solo en la definición (`Buffer.m` / `mut Buffer.m` / `*Buffer.m`) con llamadas siempre joy (`buf.m()`).
-
-- [ ] ¿Se acepta el acuerdo?
-- [ ] ¿Cómo se marca el préstamo mutable?
+- [ ] ¿error de compilación, o el compilador clona solo (con aviso)?
 
 ## En pausa
 
-- **Memoria / ownership:** A (explícito), B (dulce) o C (dulce + escape). Ver [`memory-models.md`](./memory-models.md). Depende del acuerdo de sigils.
-- **Structs y receivers:** dependen de memoria.
+- **Structs:** sigils de receivers ya decididos; falta el resto (literales, métodos estáticos `Type:m`, etc.).
 - **Enums:** ignorados por ahora (sugarlang: estilo Java). Exhaustividad del `switch` va con esto.
 - **Concurrencia:** sin decidir. Idea en mesa: `Task<T>` + `await`, `Chan<T>` y `fire` como "Rx ligero". Ver [`concurrency-survey.md`](./concurrency-survey.md) y [`concurrency-examples.md`](./concurrency-examples.md).
 

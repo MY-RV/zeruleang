@@ -1,6 +1,8 @@
 # Modelos de memoria (superficie del lenguaje)
 
-Aún no decidido. Tres feels posibles.
+> **Decidido:** ver [`decisions.md`](./decisions.md#memoria-borrow--exclusive--value). Este archivo queda como contexto histórico.
+
+Tres feels que se evaluaron.
 
 Cada bloque muestra:
 1. cómo se vería en **zerulean** (inventado)

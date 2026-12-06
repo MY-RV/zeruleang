@@ -33,6 +33,52 @@ if err != nil {
 
 - **`T?` se queda** en el núcleo.
 
+## Campos
+
+Como TS y sugarlang:
+
+```zr
+n: T      // mutable, requerido
+n!: T     // no reasignable, requerido
+n?: T     // mutable, puede no venir
+n!?: T    // no reasignable, puede no venir
+```
+
+- `?` = "puede estar vacío", tanto en el campo (`n?: T`) como en el tipo (`T?`).
+- `!` = no reasignable.
+
+## Memoria: borrow / exclusive / value
+
+Los sigils van **en la firma**, nunca en la llamada. Quien llama escribe normal.
+Precedente: Mojo ("Python de bajo nivel").
+
+| Estado | Firma | Significado | Rust |
+|--|--|--|--|
+| borrow (joy) | `b: Buffer` | solo lo mira | `b: &Buffer` |
+| exclusive | `b: &Buffer` | lo modifica; nadie más lo toca mientras | `b: &mut Buffer` |
+| value | `b: *Buffer` | se lo queda; quien llama lo pierde | `b: Buffer` |
+
+Receivers, igual que sugarlang:
+
+```zr
+Buffer.peek(): u64            { ... }   // borrow
+&Buffer.fill(n: u64)          { ... }   // exclusive
+*Buffer.summarize(): Stats    { ... }   // value
+```
+
+```zr
+let buf = Buffer.new()
+buf.fill(10)
+let n = buf.peek()
+let s = buf.summarize()   // buf se consume aquí
+// buf.peek()             // error: buf ya fue consumido
+```
+
+- Primitivos (`i32`, …) siempre se copian; los sigils no les afectan.
+- Cada sigil tiene un solo significado: `?` opcional, `!` no reasignable, `&` exclusive, `*` value.
+- `&` en zerulean **no** es el `&` de Rust (allí es lectura); `*` **no** es puntero ni deref.
+- Revisable: `*` se siente raro; alternativa `^` (como Mojo).
+
 ## Módulos
 
 - **Reglas de módulos JS:** 1 archivo = 1 módulo, `import` / `export`.
