@@ -576,3 +576,14 @@ res := {
 }
 ```
 - Con backend Rust es gratis (`catch_unwind`); con C es difícil (`setjmp`/`longjmp`).
+
+## Concurrencia: base
+
+- **Sin colores, como Go.** No hay `async`/`await`: cualquier función puede esperar y
+  cualquiera se puede lanzar en paralelo. Nada se contagia (easy to refactor).
+- Por debajo: muchas tareas ligeras sobre pocos hilos reales. El compilador decide qué
+  funciones esperan y genera el `async` de Rust; el usuario nunca lo ve.
+- **`dedicated`** para el caso real: un hilo del sistema operativo propio (trabajo pesado
+  de CPU, librerías que bloquean). Sintaxis exacta: pendiente.
+- Una Promise / Task / Future **no es un hilo**: es un recibo de "el resultado llegará".
+  Una goroutine parece un hilo al escribirla, pero cuesta como un recibo (~2 KB).
