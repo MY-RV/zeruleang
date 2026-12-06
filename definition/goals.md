@@ -7,7 +7,7 @@
 
 ## Norte: "TS de bajo nivel"
 
-**Performance killer para los power users, simple para los joy users.**
+**Rápido como Rust para los power users, simple como TS para los joy users.**
 
 Un lenguaje tipado, con checks en compilación, que **no obligue a crear tipos para todo**:
 tipos inline, uniones de literales y `match` sobre ellos, como en TypeScript, pero
