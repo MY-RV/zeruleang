@@ -1140,8 +1140,9 @@ rows, err := sqlx.query("select 1").fetch_all(pool)   // nombres tal cual, snake
 - **Async: el compilador colorea por debajo** (la opción más directa). zerulean detecta qué
   funciones esperan algo (directa o indirectamente) y solo esas se generan como `async fn`;
   las demás quedan normales. Llamar un crate async es un `.await` directo; el Rust generado
-  es el que escribiría a mano un programador de Rust. **Runtime: tokio** (lo usan sqlx,
-  reqwest, tokio-tungstenite, AWS SDK). Tu código zerulean sigue sin colores.
+  es el que escribiría a mano un programador de Rust. Tu código zerulean sigue sin colores.
+- **Runtime: sin decidir.** Dato: varios crates (sqlx, reqwest, tokio-tungstenite, AWS SDK)
+  están atados a tokio, así que el runtime afecta qué crates sirven.
 
 ```zr
 rows, err := sqlx.query("select 1").fetch_all(pool)
@@ -1155,3 +1156,13 @@ rows, err := sqlx.query("select 1").fetch_all(pool)
 - Pendiente: traits en firmas (`impl Into<String>`), lifetimes en tipos
   (`Transaction<'_, Postgres>`), implementar traits de Rust para tipos de zerulean (serde),
   macros de crates, y cómo el compilador lee las firmas (probable: rustdoc JSON).
+
+## `[dispose]` que espera: lo decide quien programa
+
+- Si `[dispose]` **no espera**: es un `Drop` normal de Rust.
+- Si `[dispose]` **espera** (p. ej. cerrar una conexión): la inferencia lo detecta y aplica
+  la regla del scope: el compilador inserta la espera al cerrar el `}`; si el valor escapa
+  (lo guardas en una lista, se devuelve, etc.), no compila. Rust no tiene `Drop` async
+  estable; esto lo resuelve zerulean.
+- Quien programa decide escribiendo su `[dispose]`; el compilador solo hace cumplir la
+  consecuencia. Ver `research/colores.md`.

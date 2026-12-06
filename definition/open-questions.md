@@ -15,7 +15,7 @@ rescue, defer, huérfanas). Queda:
 
 ### Colores (ver research/colores.md)
 
-- [ ] `[dispose]` que espera: ¿prohibido o "dispose async con scope"?
+- [ ] Runtime async (tokio u otro): sin decidir; afecta qué crates sirven
 - [ ] Closure que espera hacia un callback síncrono de un crate: ¿escotilla `blocking(...)`?
 - [ ] Tareas y `Send`: `tokio::spawn` vs `LocalSet` para tareas con valores locales (signals)
 - [ ] El color como API pública de librerías (metadata + semver)
