@@ -722,3 +722,12 @@ async {
 - **Con `.wait()`:** si hay `rescue`, `.wait()` devuelve lo que devuelva el `rescue`.
 - **`defer { }`** (Go, sugarlang) reemplaza a `finally`. También corre cuando la tarea se
   detiene (el unwinding de Rust ejecuta los `defer`).
+- **`defer` es por scope** (como Zig / Swift, no como Go): corre al salir del bloque `{ }`
+  donde está. En un `for`, corre en cada vuelta. Varios `defer` corren en orden inverso.
+
+```zr
+for f in files {
+  h := open(f)
+  defer { h.close() }       // se cierra al terminar cada vuelta
+}
+```
