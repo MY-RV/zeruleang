@@ -1137,6 +1137,21 @@ rows, err := sqlx.query("select 1").fetch_all(pool)   // nombres tal cual, snake
 | `&T` / `&mut T` / `T` | sin marca / `&` / `*` |
 | `panic!` dentro del crate | limitación: la atrapa `rescue` |
 
-- Pendiente: async (runtime), traits en firmas (`impl Into<String>`), lifetimes en tipos
+- **Async: el compilador colorea por debajo** (la opción más directa). zerulean detecta qué
+  funciones esperan algo (directa o indirectamente) y solo esas se generan como `async fn`;
+  las demás quedan normales. Llamar un crate async es un `.await` directo; el Rust generado
+  es el que escribiría a mano un programador de Rust. **Runtime: tokio** (lo usan sqlx,
+  reqwest, tokio-tungstenite, AWS SDK). Tu código zerulean sigue sin colores.
+
+```zr
+rows, err := sqlx.query("select 1").fetch_all(pool)
+// Rust: let rows = sqlx::query("select 1").fetch_all(&pool).await;
+```
+
+- Descartado: corrutinas con pila propia (Go / Java Loom); necesitan un puente en cada
+  llamada a un crate async.
+- Los crates se distribuyen como código fuente: `cargo` compila zerulean + crates como un solo
+  programa.
+- Pendiente: traits en firmas (`impl Into<String>`), lifetimes en tipos
   (`Transaction<'_, Postgres>`), implementar traits de Rust para tipos de zerulean (serde),
   macros de crates, y cómo el compilador lee las firmas (probable: rustdoc JSON).
