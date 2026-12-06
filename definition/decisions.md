@@ -909,3 +909,29 @@ something(0, opts2, "", opts1)     // ❌ posición 2 espera { a }, llegó { b }
 ```zr
 first(xs: [Item]): Item { return xs[0] }   // préstamo de xs, sin copiar
 ```
+
+## Narrowing de `T?` y `?.`
+
+El compilador sigue el flujo (como TS / Kotlin): después de revisar, `T?` se trata como `T`.
+
+```zr
+user := findUser(id)          // User?
+if user == null {
+  return# error("no existe")  // vale también break, raise, cualquier salida
+}
+print(user.name)              // ✅ aquí user es User
+
+v := findUser(id)
+print(v.name)                 // ❌ no compila: v puede estar vacío
+```
+
+- **Solo si el valor no puede cambiar** entre la revisión y el uso (regla de Kotlin):
+
+| Qué es | ¿Narrowing? |
+|--|--|
+| variable local | sí, hasta que se reasigne |
+| variable o campo con `!` | sí, siempre |
+| campo mutable de un struct | no (otra función o tarea podría cambiarlo); copiar a una local primero |
+
+- **`user?.name`** (comodidad, como TS): si `user` está vacío, el resultado es vacío
+  (`string?`). Solo encadena; no es el escape `x?` en comparaciones que se descartó.
