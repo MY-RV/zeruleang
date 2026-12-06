@@ -690,3 +690,15 @@ first := Async:race([a, b, c]).wait()          // la primera que termina, bien o
 
 - Ninguna dispara nada: las tareas ya corren; solo deciden cómo escuchar.
 - Options al final del array, p. ej. `Async:race([a, b, c], { cancelRest: true })`.
+
+## Iterador normalizado
+
+```zr
+interface Iterator<T> { next(): T? }        // vacío = se terminó
+
+for x in algo { }                           // funciona con todo lo que cumpla Iterator
+```
+
+- Interface implícita: cualquier tipo con `next(): T?` se puede recorrer con `for`.
+- Mismo estándar que Rust (`next → Option`), JS y Python.
+- `yield`, si llega, sería solo una forma cómoda de escribir un `Iterator` (sin urgencia).

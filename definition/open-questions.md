@@ -31,7 +31,7 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 ## En exploración: comunicación entre tareas (2026-12-06)
 
 Decidido ya: `async { }` / `thread { }` → `Async<T>` → `.wait()`; topics y queues como
-variable aparte. Falta: default de `size`, `yield`,
+variable aparte. Falta: default de `size`, `.rescue()` vs `.wait({ rescue, finally })`, `yield` (sin urgencia),
 qué pasa cuando una tarea se detiene. Lo explorado (nombres viejos: `fire` = `async`):
 
 - **Futures abiertos** estilo `Promise.withResolvers()`: `f := Future<User>:new()` →
@@ -64,6 +64,7 @@ Brújula para decidir: un diseño sirve si escribe natural estos programas:
 
 ## Quedan por preguntar
 
+- [ ] ¿`Iterable<T>` aparte de `Iterator<T>` (algo que se puede recorrer varias veces)?
 - [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)
 - [ ] Resto de opciones de `zerulean.comp`
 - [ ] En qué lenguaje se escribe el compilador (Go, Rust o TS; depende del backend)
