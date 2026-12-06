@@ -323,6 +323,8 @@ x = 2               // asignar (sin `:` no declara)
 - **No se redeclara** en el mismo scope: `x := 1` y luego `x := 2` es error (como `let` en TS).
 - **Un subscope no puede declarar un nombre que ya existe en un scope superior** (como C#).
   Elimina la trampa de Go donde el `err` de adentro tapa al de afuera.
+- **También contra nombres del módulo** (imports, funciones top-level). Mejor estricto que
+  algo que el lenguaje esconda. Si choca, se renombra el import (`import { len as strLen }`).
 - **Excepción: `_nombre` es descartable.** Se puede redeclarar sin queja y puede quedar sin usar.
 
 ```zr

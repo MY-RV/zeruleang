@@ -35,7 +35,6 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 
 ## Quedan por preguntar
 
-- [ ] Sin shadowing: ¿aplica también contra nombres del módulo (imports, funciones top-level), o solo entre variables locales de una función, como C#?
 - [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)
 - [ ] Resto de opciones de `zerulean.comp`
 - [ ] Backend de v0: Rust o C
