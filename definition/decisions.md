@@ -489,3 +489,45 @@ switch k {
   else => ...         // cinturón: atrapa un valor corrupto en runtime
 }
 ```
+
+## Limitaciones de la máquina
+
+Dos categorías separadas:
+
+- **Errores de datos** (`as`, input, JSON): siempre son valores (`err`). Es el cinturón.
+- **Limitaciones** (overflow, división entera entre 0, índice fuera de rango): no son bugs,
+  son límites de la máquina. Por defecto **se detienen con un mensaje claro**, como el
+  estándar moderno (Rust, Swift, Zig). `zerulean.comp` decide si se detienen siempre o solo
+  en desarrollo.
+
+| Caso | Por defecto | Atajo |
+|--|--|--|
+| float `/ 0` | `+Inf` / `NaN` (IEEE, como JS) | — |
+| overflow entero | se detiene | `checked { }` |
+| entero `/ 0` | se detiene | `checked { }` |
+| índice fuera de rango | se detiene | `items.get(i)` → `T?` |
+
+### `checked { }`: solo matemática
+
+```zr
+total, err := checked {
+  for v in items {
+    sum = sum + v
+  }
+  return sum * 2          // overflow o /0 en cualquier línea → err
+}
+```
+
+- Acepta cualquier cosa adentro (loops, `if`, `switch`).
+- **Léxico**, como C#: solo se chequea lo escrito dentro de las llaves, no lo que hay
+  dentro de las funciones que se llaman.
+- Es un **scope de return** más (junto a funciones y ramas de `switch`); devuelve `(T, error)`.
+- Costo: una comparación por operación; en loops se pierde la vectorización (SIMD).
+
+### Recover estilo Go
+
+- Última red: que una limitación no tumbe todo el programa (p. ej. un servidor y un
+  request malo).
+- **Solo a nivel de función**, incómodo a propósito, para que no se vuelva `try/catch`.
+- Con backend Rust es gratis (`catch_unwind`); con C es difícil (`setjmp`/`longjmp`).
+- Sintaxis: pendiente.

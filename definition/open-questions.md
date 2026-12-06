@@ -41,7 +41,8 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 - [ ] En qué lenguaje se escribe el compilador (Go, Rust o TS; depende del backend)
 - [ ] Interop con el destino (crates de Rust / librerías de C)
 - [ ] Criterio de éxito del primer milestone
-- [ ] Cinturón de seguridad en operaciones que en Rust hacen panic: índice fuera de rango, división entre 0, overflow, sin memoria
+- [ ] Sintaxis del recover estilo Go (a nivel de función)
+- [ ] Bloques sueltos `{ }` (como C# / Go): ¿llevan nombre con `#`? ¿`#nombre { }`?
 - [ ] Comodín opcional en uniones (`type Status = "ok" | "fail" | else "other"`): sin decidir
 - [ ] `if` / `for` / `switch`: ¿condición con paréntesis o sin (como Go)?
 - [ ] `break` dentro de un `switch` con valor: ¿prohibido (la rama debe hacer `return`)?
