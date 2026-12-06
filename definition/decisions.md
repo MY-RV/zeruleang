@@ -729,10 +729,29 @@ File.[dispose]() { close(fd) }                // corre solo al cerrar el scope
 |--|--|
 | `[iterator]` | `for x in algo` |
 | `[dispose]` | el cierre del scope (`}`), también con unwinding; el `Drop` de Rust |
+| `[string]` | interpolación `"{x}"` |
+| `[equals]` | `==` / `!=` |
+| `[+]` (y demás operadores) | `a + b` |
+| `[call]` | `x()`: structs llamables |
+
+```zr
+struct Money { amount: i64, currency: string }
+
+Money.[string](): string { return "{amount} {currency}" }
+Money.[equals](other: Money): bool { return amount == other.amount && currency == other.currency }
+Money.[+](other: Money): Money { return Money { amount: amount + other.amount, currency } }
+
+print("total: {a + b}")       // [+] y luego [string]
+
+struct Counter { n: i32 }
+Counter.[call](): i32 { return n }
+c := Counter { n: 3 }
+c()                           // 3
+```
 
 - `defer` = algo puntual en un scope; `[dispose]` = del tipo, corre siempre.
-- Otros posibles a futuro (sin decidir): `[string]` (interpolación), `[equals]`,
-  `[compare]`, `[call]` (structs llamables).
+- Todo se resuelve en compilación (llamada directa), como los traits de Rust
+  (`Add`, `Display`, `PartialEq`, `Fn`).
 
 ## Tareas que se detienen: `rescue` y `defer`
 
