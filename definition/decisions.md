@@ -613,5 +613,62 @@ async { events.post(click) }
 
 - **Sin sintaxis especial para comunicarse** (nada de `<-`, `select { }`, `for range ch`):
   tipos y métodos normales.
+
+### Queue vs Topic
+
+| | Queue | Topic |
+|--|--|--|
+| Cada mensaje llega a | **uno** (el que lo toma) | **todos** los suscritos |
+| Se lee con | `for j in q` / `q.next()` (tomar) | `t.subscribe(cb)` / `t.view()` (observar) |
+| Ejemplo | cocina, pool de workers | WhatsApp, eventos de UI |
+
+Opciones (grupo con defaults, validado en compilación):
+
+```zr
+size: u32 | "unbounded"           // 0 = solo en vivo (mano a mano, como canal sin buffer de Go)
+preserve?: "oldest" | "newest"    // al llenarse, qué se guarda; sin preserve = no se pierde nada
+consume: "first" | "last"         // orden: cola (FIFO, default) o pila (LIFO)
+```
+
+| Opciones | Comportamiento |
+|--|--|
+| `{ size: 100 }` | al llenarse, el que publica espera; sin pérdida |
+| `{ size: 100, preserve: "newest" }` | cola con pérdida: sale el más viejo |
+| `{ size: 100, preserve: "oldest" }` | se ignora el nuevo |
+| `{ size: 1, preserve: "newest" }` | solo el último (signal) |
+| `{ consume: "last" }` | pila |
+| `{ preserve: ... }` sin `size` | no compila (unión de formas) |
+
+```zr
+jobs := Queue<Job>:open({ size: 100 })
+readings := Queue<Reading>:open({ size: 100, preserve: "newest" })
+mouse := Topic<Point>:open({ size: 1, preserve: "newest" })
+```
+
+- Nada de números mágicos (`-1`, `-2` de Kotlin): `"unbounded"` se lee y `u32` rechaza negativos.
+- Pendiente: default de `size` (`0` como Go, o `"unbounded"`); `:open()` vs `:new()`;
+  combinadores `Async:all / allSettled / any / race` con options al final
+  (`{ cancelRest: true }`).
 - Una Promise / Task / Future **no es un hilo**: es un recibo de "el resultado llegará".
   Una goroutine parece un hilo al escribirla, pero cuesta como un recibo (~2 KB).
+
+## Uniones de cualquier cosa
+
+Las uniones no se limitan a literales de un dominio: mezclan tipos y literales. `T?` ya era
+una (`T | vacío`). **Siguen siendo estáticas**: el compilador conoce todos los casos; solo
+varía en runtime cuál es.
+
+```zr
+type Kind = "a" | "x"
+size: u32 | "unbounded"
+
+switch size {
+  "unbounded" => grow()
+  n: u32 => reserve(n)      // narrowing: aquí n es u32
+}
+```
+
+- `switch` exhaustivo: si falta un caso, no compila.
+- En Rust: enum con datos (`enum Size { Bounded(u32), Unbounded }`); a veces sin costo
+  extra (el compilador usa un valor imposible como etiqueta, como `Option`).
+- Sintaxis exacta del narrowing en `switch` (`n: u32 =>`): provisional.

@@ -31,7 +31,7 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 ## En exploración: comunicación entre tareas (2026-12-06)
 
 Decidido ya: `async { }` / `thread { }` → `Async<T>` → `.wait()`; topics y queues como
-variable aparte. Falta: API de `Topic` / `Queue`, combinadores (`all`, `any`, …), `yield`,
+variable aparte. Falta: default de `size`, `:open()` vs `:new()`, combinadores (`all`, `any`, …), `yield`,
 qué pasa cuando una tarea se detiene. Lo explorado (nombres viejos: `fire` = `async`):
 
 - **Futures abiertos** estilo `Promise.withResolvers()`: `f := Future<User>:open()` →
