@@ -166,7 +166,9 @@ let f = (x: i32) => {
 - **Azúcar estilo Java.** Lo importante:
   1. varias claves → misma rama (`1, 2, 3 =>`)
   2. con valor (expresión) **o** sin valor (solo efecto)
-  3. ramas con bloque `{}` para lógica real; la última expresión del bloque es el valor de la rama
+  3. ramas con bloque `{}` para lógica real
+- **`return` es por scope:** cada rama `{}` es su propio scope (como las lambdas de la
+  tabla de dispatch), y `return` dentro de ella devuelve el valor **de la rama**.
 
 ```zr
 // con valor
@@ -174,7 +176,7 @@ let n = switch x {
   1, 2, 3 => 0
   4 => {
     let t = heavy(x)
-    t + 1
+    return t + 1       // valor de la rama
   }
   else => -1
 }
