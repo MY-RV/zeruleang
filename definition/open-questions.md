@@ -64,7 +64,7 @@ Brújula para decidir: un diseño sirve si escribe natural estos programas:
 
 ## Quedan por preguntar
 
-- [ ] Par `(T, error)` con `T?`: ¿cómo se desempaca `n` después de revisar `err`? ¿El compilador lo hace solo (narrowing)?
+- [ ] Narrowing de `T?` después de revisar (`if m == null { return# }` → `m` es `T`): ¿lo hace el compilador?
 - [ ] ¿`Iterable<T>` aparte de `Iterator<T>` (algo que se puede recorrer varias veces)?
 - [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)
 - [ ] Resto de opciones de `zerulean.comp`

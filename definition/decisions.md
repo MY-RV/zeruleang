@@ -730,13 +730,23 @@ u, err := t.wait()        // la limitación llega como valor; no se propaga
 u, _err := t.wait()       // igual, con _err re-inicializable para reusar el nombre
 ```
 
-- **En un par `(T, error)`, el valor es `T?`:** si hubo error, está vacío. Nunca hay un
-  valor falso (como el `0` de Go). Aplica a `.wait()` y a cualquier función `(T, error)`.
+- **En un par `(T, error)` lo decide la firma**, sin magia: el lenguaje no convierte nada.
+  No hay valor cero automático; quien escribe la función siempre devuelve algo explícito.
 
 ```zr
-n, err := parse("abc")    // n: i32? → vacío
-if err != nil { return# err }
+parseOrZero(s: string): (i32, error) {
+  return (0, error("no es número"))      // un 0 a propósito, como Go
+}
+
+parse(s: string): (i32?, error) {
+  return (null, error("no es número"))   // vacío a propósito
+}
+
+n, err := parseOrZero("abc")   // n: i32  → 0 (limitación conocida, visible en la API)
+m, err2 := parse("abc")        // m: i32? → vacío
 ```
+
+- `.wait()` con dos valores devuelve `T?`: si la tarea se detuvo, no hay valor que inventar.
 - **`defer { }`** (Go, sugarlang) reemplaza a `finally`. También corre cuando la tarea se
   detiene (el unwinding de Rust ejecuta los `defer`).
 - **`defer` es por scope** (como Zig / Swift, no como Go): corre al salir del bloque `{ }`
