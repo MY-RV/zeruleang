@@ -16,4 +16,3 @@
 - [ ] Criterio de éxito del primer milestone
 - [ ] Sintaxis de extensions (¿`extend * from "./path"` como sugarlang?)
 - [ ] `if`: ¿con paréntesis o sin? ¿es expresión?
-- [ ] Rangos: `0..10` ¿incluye el 10? ¿índice + valor en `for`?

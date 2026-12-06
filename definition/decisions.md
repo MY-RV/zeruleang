@@ -252,4 +252,7 @@ for { }                 // infinito
 ```
 
 - No hay `while`, `loop` ni `for` estilo C (`for (;;)`); el rango cubre ese caso.
+- Rangos como Rust: `0..10` llega a 9 (sin el final), `0..=10` llega a 10.
+  `for i in 0..items.len` nunca se pasa.
+- Índice + valor, como Go: `for i, v in items { }`.
 - Todas las formas aceptan nombre: `for#rows r in rows { }`.
