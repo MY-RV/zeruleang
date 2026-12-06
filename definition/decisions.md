@@ -362,12 +362,13 @@ x = 2               // asignar (sin `:` no declara)
   Elimina la trampa de Go donde el `err` de adentro tapa al de afuera.
 - **También contra nombres del módulo** (imports, funciones top-level). Mejor estricto que
   algo que el lenguaje esconda. Si choca, se renombra el import (`import { len as strLen }`).
-- **Excepción: `_nombre` es descartable.** Se puede redeclarar sin queja y puede quedar sin usar.
+- **Excepción: `_nombre` es re-inicializable.** Se puede volver a declarar con `:=` sin queja.
+  **No** significa descartable.
 
 ```zr
 x, _err := f()
 if _err != nil { return# _err }
-y, _err := g()          // ✅ _err es descartable
+y, _err := g()          // ✅ _err es re-inicializable
 
 z, err := h()
 z, err := k()           // ❌ redeclaración: usa `=`, o `_err`
@@ -726,7 +727,15 @@ async {
 ```zr
 u := t.wait()             // se propaga: cae en el rescue de afuera, o detiene
 u, err := t.wait()        // la limitación llega como valor; no se propaga
-u, _err := t.wait()       // la recibe y la descarta a propósito
+u, _err := t.wait()       // igual, con _err re-inicializable para reusar el nombre
+```
+
+- **En un par `(T, error)`, el valor es `T?`:** si hubo error, está vacío. Nunca hay un
+  valor falso (como el `0` de Go). Aplica a `.wait()` y a cualquier función `(T, error)`.
+
+```zr
+n, err := parse("abc")    // n: i32? → vacío
+if err != nil { return# err }
 ```
 - **`defer { }`** (Go, sugarlang) reemplaza a `finally`. También corre cuando la tarea se
   detiene (el unwinding de Rust ejecuta los `defer`).

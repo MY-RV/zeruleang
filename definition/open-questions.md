@@ -31,7 +31,7 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 ## En exploración: comunicación entre tareas (2026-12-06)
 
 Decidido ya: `async { }` / `thread { }` → `Async<T>` → `.wait()`; topics y queues como
-variable aparte. Falta: default de `size`, `u, err := t.wait()`: ¿qué vale `u` si falló? (valor cero vs `T?`), huérfanas sin `rescue` (propuesta: warning en compilación + log en runtime; guardadas y olvidadas: log al liberarse), `yield` (sin urgencia),
+variable aparte. Falta: default de `size`, huérfanas sin `rescue` (propuesta: warning en compilación + log en runtime; guardadas y olvidadas: log al liberarse), `yield` (sin urgencia),
 qué pasa cuando una tarea se detiene. Lo explorado (nombres viejos: `fire` = `async`):
 
 - **Futures abiertos** estilo `Promise.withResolvers()`: `f := Future<User>:new()` →
@@ -64,6 +64,7 @@ Brújula para decidir: un diseño sirve si escribe natural estos programas:
 
 ## Quedan por preguntar
 
+- [ ] Par `(T, error)` con `T?`: ¿cómo se desempaca `n` después de revisar `err`? ¿El compilador lo hace solo (narrowing)?
 - [ ] ¿`Iterable<T>` aparte de `Iterator<T>` (algo que se puede recorrer varias veces)?
 - [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)
 - [ ] Resto de opciones de `zerulean.comp`
