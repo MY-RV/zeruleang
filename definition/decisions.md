@@ -994,3 +994,19 @@ print(v.name)                 // ❌ no compila: v puede estar vacío
 
 - **`user?.name`** (comodidad, como TS): si `user` está vacío, el resultado es vacío
   (`string?`). Solo encadena; no es el escape `x?` en comparaciones que se descartó.
+
+## Macros como Rust
+
+- **Sí, macros que reciben el texto y generan código al compilar** (como `html!` de Yew,
+  `sqlx::query!`, `json!`). Permiten mini-lenguajes dentro de zerulean, revisados por el compilador.
+- zerulean no es de un ámbito específico (ni web ni otro): por eso no se integra ningún
+  mini-lenguaje (como JSX); cada quien trae el suyo con macros.
+
+```zr
+view := html! {
+  <div class="card">{ title }</div>
+}
+```
+
+- Sintaxis para definir macros: pendiente. Cuidar errores legibles y soporte de editor
+  (lo más difícil de las macros de Rust).

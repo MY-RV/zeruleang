@@ -71,6 +71,11 @@ Un lenguaje personal. No pretende gustarle a todos. Una comodidad
   obliga a pensar en memoria; los sigils aparecen solo cuando importa.
 - **Pocas palabras.** Se prefiere un sigil a una keyword extra.
 
+## Brújula: reescribir naoki en zerulean
+
+Minor quiere reescribir **naoki** en zerulean. Es el programa real contra el cual
+probar el lenguaje y la base para el criterio del primer milestone.
+
 ## Pendiente
 
 - [ ] Frase de propósito en una línea

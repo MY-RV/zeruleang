@@ -22,5 +22,6 @@ rescue, defer, huérfanas). Queda:
 - [ ] Resto de opciones de `zerulean.comp`
 - [ ] En qué lenguaje se escribe el compilador (Go, Rust o TS; depende del backend)
 - [ ] Interop con Rust (crates)
-- [ ] Criterio de éxito del primer milestone
+- [ ] Criterio de éxito del primer milestone (brújula: reescribir naoki en zerulean)
+- [ ] Sintaxis para definir macros
 - [ ] Comodín opcional en uniones (`type Status = "ok" | "fail" | else "other"`): sin decidir
