@@ -393,3 +393,20 @@ main() {
   especial, es un nombre más.
 - **Defaults en grupos de parámetros**: `retries: i32 = 4`, misma forma que una variable.
   Se resuelven en la llamada (el grupo se aplana), sin costo.
+
+## Interfaces
+
+Decide quien escribe la interface:
+
+```zr
+interface Named { describe(): string }             // implícita: como Go
+explicit interface Sorted { get(i: i32): i32 }     // explícita: hay que declararla
+```
+
+- **Implícita:** si un tipo tiene los métodos, la cumple. Se comprueba con los métodos
+  **visibles en ese archivo** (incluye extensiones importadas).
+- **Explícita:** el tipo tiene que declarar que la cumple, aunque ya tenga los métodos.
+  Para contratos con significado, no solo de forma.
+- Habrá quien use una, otra, ambas o ninguna.
+- Rendimiento: implícita o explícita **no** cambia el costo; lo que cambia es el despacho
+  (estático vs dinámico), que se decide aparte.
