@@ -730,7 +730,8 @@ File.[dispose]() { close(fd) }                // corre solo al cerrar el scope
 | `[iterator]` | `for x in algo` |
 | `[dispose]` | el cierre del scope (`}`), también con unwinding; el `Drop` de Rust |
 | `[string]` | interpolación `"{x}"` |
-| `[equals]` | `==` / `!=` |
+| `[==]` | `==` y `!=` |
+| `[<]` | `<`, `>`, `<=`, `>=` (derivados: `a > b` = `b < a`, `a <= b` = `!(b < a)`) |
 | `[+]` (y demás operadores) | `a + b` |
 | `[call]` | `x()`: structs llamables |
 
@@ -738,7 +739,8 @@ File.[dispose]() { close(fd) }                // corre solo al cerrar el scope
 struct Money { amount: i64, currency: string }
 
 Money.[string](): string { return "{amount} {currency}" }
-Money.[equals](other: Money): bool { return amount == other.amount && currency == other.currency }
+Money.[==](other: Money): bool { return amount == other.amount && currency == other.currency }
+Money.[<](other: Money): bool { return amount < other.amount }
 Money.[+](other: Money): Money { return Money { amount: amount + other.amount, currency } }
 
 print("total: {a + b}")       // [+] y luego [string]
@@ -750,8 +752,9 @@ c()                           // 3
 ```
 
 - `defer` = algo puntual en un scope; `[dispose]` = del tipo, corre siempre.
+- Operadores con su propio símbolo: `[==]`, `[<]`, `[+]`… se lee qué operador activa.
 - Todo se resuelve en compilación (llamada directa), como los traits de Rust
-  (`Add`, `Display`, `PartialEq`, `Fn`).
+  (`Add`, `Display`, `PartialEq`, `PartialOrd`, `Fn`).
 
 ## Tareas que se detienen: `rescue` y `defer`
 
