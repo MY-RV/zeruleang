@@ -416,5 +416,16 @@ struct Numbers: Sorted, Named {
 - La explícita **solo se declara en la definición del struct**. Un tipo ajeno no puede
   agregarse una interface explícita (el dueño decide); para eso están las implícitas.
 - Habrá quien use una, otra, ambas o ninguna.
-- Rendimiento: implícita o explícita **no** cambia el costo; lo que cambia es el despacho
-  (estático vs dinámico), que se decide aparte.
+- Rendimiento: implícita o explícita **no** cambia el costo; lo que cambia es el despacho.
+
+### Despacho: lo decide el compilador
+
+- **Sin sintaxis.** `x: Named` es solo `x: Named`; el programa se comporta igual en
+  ambos casos, solo cambia la velocidad.
+- El compilador ve el programa completo y elige: **estático** (una copia por tipo,
+  llamada directa, inlining) siempre que puede; **dinámico** (vtable) solo donde los
+  tipos se mezclan, p. ej. `things: [Named] = [job, user]`.
+- `zerulean.comp`: opción para avisar o prohibir el despacho dinámico.
+- Futuro: librerías precompiladas o plugins (el compilador ya no ve todo). Más fácil que
+  en sugarlang: con IR y backend propios no hay que heredar reglas de nombres de Go
+  (`Pub_`, `Struct_Func`).
