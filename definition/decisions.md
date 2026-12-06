@@ -559,6 +559,17 @@ main() {
 }
 ```
 
-- Propuesta (sin confirmar): `raise` acepta un string o un `error`, y `e` en `rescue(e)`
-  es un `error`, el mismo tipo del modelo Go.
+- `raise` acepta un string o un `error`. `e` en `rescue(e)` es un **`error`, el struct
+  nativo** del modelo Go. Así se puede **redisparar** desde un `rescue`:
+
+```zr
+res := {
+  return route(req)
+} rescue(e) {
+  if !canHandle(e) {
+    raise e             // redispara hacia el rescue de afuera
+  }
+  return fallback()
+}
+```
 - Con backend Rust es gratis (`catch_unwind`); con C es difícil (`setjmp`/`longjmp`).
