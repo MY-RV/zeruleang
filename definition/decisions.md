@@ -1171,10 +1171,10 @@ rows, err := sqlx.query("select 1").fetch_all(pool)
 
 ---
 
-# Decidido con asistencia de IA (revisable)
+# Propuestas de la IA (PENDIENTES de aprobación de Minor)
 
-Siguen los principios de
-`goals.md` y lo ya decidido. Cualquiera se puede revisar.
+Minor pidió el 2026-12-06 que la IA propusiera estos puntos para cerrar rápido. **No son
+decisiones hasta que Minor los apruebe.** Siguen los principios de `goals.md` y lo ya decidido.
 
 ## Colores (ver `research/colores.md`)
 
