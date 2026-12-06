@@ -881,8 +881,22 @@ send("a@b.c", "hola", opts)
 send("x@y.z", "chao", opts)
 ```
 
-- Propuesta (sin confirmar): un grupo con campos de más para la función que lo recibe es
-  error, no se ignoran en silencio.
+- **Luz amarilla:** es una comodidad que se usa con cuidado. Es responsabilidad del
+  compilador mapear cada variable al argumento correcto, sin adivinar:
+  **por posición, y luego revisa por nombre.** Todos los choques son errores de compilación.
+
+```zr
+something(n: i32, { a: i32 }, s: string, { b: bool })
+
+opts1 := { a: 1 }
+opts2 := { b: true }
+something(0, opts1, "", opts2)     // ✅ posición 2 → { a }, posición 4 → { b }
+something(0, opts2, "", opts1)     // ❌ posición 2 espera { a }, llegó { b }
+```
+
+- Choques entre campos de un grupo suelto y otros parámetros: los cubre "sin shadowing".
+- **Campos de más** para la función que recibe: **error por defecto**, configurable en
+  `zerulean.comp` para ignorarlos (como TS).
 - **`type`** le pone nombre a una forma de grupo para reusarla; solo existe en compilación.
 - **Abrir un struct como grupo (`operation(...op)`)**: viable; Rust presta campos distintos
   a la vez. Solo choca si se pide el mismo campo dos veces de forma incompatible.
