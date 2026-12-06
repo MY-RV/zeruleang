@@ -18,7 +18,6 @@ rescue, defer, huérfanas). Queda:
 
 - [ ] Devolver préstamos ambiguos: ¿cómo indica el power user de qué entrada viene?
 - [ ] Nombre de los "grupos" (Minor les dice spaces; nada convence todavía)
-- [ ] Protocolos: ¿qué operadores se pueden sobrecargar (aritméticos, índice `[]`, …)?
 - [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)
 - [ ] Resto de opciones de `zerulean.comp`
 - [ ] En qué lenguaje se escribe el compilador (Go, Rust o TS; depende del backend)

@@ -753,6 +753,15 @@ c()                           // 3
 
 - `defer` = algo puntual en un scope; `[dispose]` = del tipo, corre siempre.
 - Operadores con su propio símbolo: `[==]`, `[<]`, `[+]`… se lee qué operador activa.
+- **Sobrecargables:** `+ - * / %`, unarios `-x` / `!x`, `==` / `<` (y derivados), índice
+  `x[i]` (`[[]]`, admite varios: `m[2, 3]`), bits `& | ^ << >>`. `+=` y similares salen
+  solos del operador base.
+- **No sobrecargables:** `&&` / `||` (cortocircuito), `=`, `.`, `? :`.
+
+```zr
+Matrix.[*](other: Matrix): Matrix { ... }
+Matrix.[[]](row: i32, col: i32): f64 { ... }    // m[2, 3]
+```
 - Todo se resuelve en compilación (llamada directa), como los traits de Rust
   (`Add`, `Display`, `PartialEq`, `PartialOrd`, `Fn`).
 
