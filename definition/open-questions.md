@@ -1,35 +1,5 @@
 # Open questions
 
-## En exploración: runtime nominal + grupos de compilación
-
-No decidido. Así va la idea (2026-12-06):
-
-| Capa | Qué es | Identidad | Métodos |
-|--|--|--|--|
-| Runtime | `struct`, `interface`, extensiones | nominal | sí |
-| Compilación | `type`, grupos `{ ... }` | ninguna: valores con nombre que viajan juntos | no |
-
-```zr
-// bien: la función recibe un grupo
-operation({ kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }) { }
-operation({ kind: "+", num1: 14, num2: 24 })
-
-// mal: Operation es un struct (runtime), operation pide un grupo
-struct Operation { kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }
-operation(Operation { kind: "+", num1: 14, num2: 24 })
-```
-
-- El grupo se aplana al compilar: `operation(Kind::Add, 14, 24)`. No existe en memoria.
-- `type` = nombre para una forma de grupo, para reusarla. Posible "espacio de nombres"
-  (Minor lo explica después).
-- Los grupos **se pueden devolver** (en principio).
-- Los grupos de parámetros aceptan **defaults**: `{ name: string, retries: i32 = 4 }` (ver decisions → Structs).
-- Los grupos **no se guardan** en campos ni arrays. Si hace falta, se declara
-  `Struct.SubStruct`: struct real, tipado, anidado bajo su dueño.
-- Abrir un struct como grupo (`operation(...op)`): viable; Rust presta campos distintos a la vez. Solo choca si se pide el mismo campo dos veces de forma incompatible (error en compilación).
-- Mismo valor dos veces en un grupo con `&` (exclusive): no compila (regla de Rust: muchos lectores o un escritor).
-- Grupos devueltos: propuesta, llevan valores (copia/move), no préstamos, para evitar lifetimes.
-
 ## En exploración: comunicación entre tareas (2026-12-06)
 
 Decidido ya: `async { }` / `thread { }` → `Async<T>` → `.wait()`; topics y queues como
@@ -66,6 +36,10 @@ Brújula para decidir: un diseño sirve si escribe natural estos programas:
 
 ## Quedan por preguntar
 
+- [ ] Nombre de los "grupos" (Minor les dice spaces; nada convence todavía)
+- [ ] Grupos: ¿valen las dos formas de recibir (`f({ kind })` y `f(args: { kind })`)?
+- [ ] Grupos: mezclar parámetros normales y un grupo (`send(to: string, { retries: i32 = 3 })`)
+- [ ] Grupos: pasar un grupo guardado en una variable local (`person := { name, age }; f(person)`)
 - [ ] Narrowing de `T?` después de revisar (`if m == null { return# }` → `m` es `T`): ¿lo hace el compilador?
 - [ ] ¿`Iterable<T>` aparte de `Iterator<T>` (algo que se puede recorrer varias veces)?
 - [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)

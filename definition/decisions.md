@@ -811,3 +811,42 @@ Status.Ok.value                         // "ok"
 
 - Sintaxis de sugarlang (`Caso{ valor }`), provisional.
 - Para casos sin datos, también sirven las uniones de literales (`"a" | "x"`).
+
+## Runtime nominal + grupos de compilación
+
+| Capa | Qué es | Identidad | Métodos |
+|--|--|--|--|
+| Runtime | `struct`, `interface`, extensiones, `enum` | nominal | sí |
+| Compilación | `type`, grupos `{ ... }` | ninguna: nombres que viajan juntos | no |
+
+Los grupos (nombre provisional; Minor les dice *spaces*) son un **espacio de nombres**, no
+un objeto. Toman lo mejor de cada mundo: la forma de TS, sin costo en runtime.
+
+```zr
+// bien: la función recibe un grupo
+operation({ kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }) { ... }
+operation({ kind: "+", num1: 14, num2: 24 })
+
+// mal: Operation es un struct (runtime), operation pide un grupo
+struct Operation { kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }
+operation(Operation { kind: "+", num1: 14, num2: 24 })
+```
+
+- **Se aplanan al compilar:** `operation(Kind::Add, 14, 24)`. Nunca existen en memoria;
+  cada nombre es una variable independiente con su propio valor o préstamo.
+- **Se pueden devolver y desarmar:**
+
+```zr
+minMax(xs: [i32]): { min: i32, max: i32 } { ... }
+{ min, max } := minMax(xs)          // en Rust: let (min, max) = min_max(&xs);
+```
+
+- El orden no importa (van por nombre). Rust no tiene nada así: lo pone el compilador de zerulean.
+- **No se guardan** en campos ni arrays. Si hace falta, se declara `Struct.SubStruct`
+  (struct real, tipado, anidado bajo su dueño).
+- **Defaults:** `{ name: string, retries: i32 = 4 }`, misma forma que una variable.
+- **`type`** le pone nombre a una forma de grupo para reusarla; solo existe en compilación.
+- **Abrir un struct como grupo (`operation(...op)`)**: viable; Rust presta campos distintos
+  a la vez. Solo choca si se pide el mismo campo dos veces de forma incompatible.
+- **Mismo valor dos veces con `&`** en un grupo: no compila (muchos lectores o un escritor).
+- **Grupos devueltos llevan valores** (copia o move), no préstamos, para evitar lifetimes.
