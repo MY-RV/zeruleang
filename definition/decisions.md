@@ -293,19 +293,11 @@ for { }                 // infinito
 - **`if` acepta `bool` o `T?`.** `if val { }` = "¿tiene valor?". `if count` con `count: i32`
   no compila.
 
-### Escape directo para vacío o valor
+Condiciones con **expresiones completas**, sin atajos para "vacío":
 
-`x?` en `==` / `!=`: **vacío cuenta como el valor contra el que comparas.** El camino falsy
-es "vacío o ese valor".
+```zr
+if val == null || val < 1 { }       // vacío o menor a 1
+if val != null && val.trim() != "" { }
+```
 
-| Escribes | Se expande a | Con `val` vacío |
-|--|--|--|
-| `val? == ""` | `val == null \|\| val == ""` | `true` |
-| `val? != ""` | `val != null && val != ""` | `false` |
-| `val? == 0` | `val == null \|\| val == 0` | `true` |
-| `val?.trim() != ""` | `val != null && val.trim() != ""` | `false` |
-
-- `!(val? == x)` siempre equivale a `val? != x`.
-- Solo con `==` y `!=`. Con `<`, `>`, `<=`, `>=` no compila (vacío no tiene orden).
-- Diferencia con TS: allí `val?.trim() != ""` con `val` nulo da `true` (`undefined != ""`);
-  en zerulean da `false`.
+- Descartado: un escape `x?` en comparaciones (`val? != ""`). Quitaba más de lo que daba.
