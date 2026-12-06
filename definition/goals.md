@@ -5,6 +5,40 @@
 `zerulean` es un **experimento**: ir más allá de lo que se logró con
 `sugarlang`, que transpilaba a Go.
 
+## Norte: "TS de bajo nivel"
+
+**Performance killer para los power users, simple para los joy users.**
+
+Un lenguaje tipado, con checks en compilación, que **no obligue a crear tipos para todo**:
+tipos inline, uniones de literales y `match` sobre ellos, como en TypeScript, pero
+compilado a código nativo sin costo extra.
+
+```zr
+operation({ kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }) {
+  return match kind {
+    "*" => num1 * num2,
+    "/" => num1 / num2,
+    "+" => num1 + num2,
+    "-" => num1 - num2,
+  }
+}
+
+operation({ kind: "+", num1: 14, num2: 24 })
+```
+
+O sin desestructurar:
+
+```zr
+operation(args: { kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }) {
+  return match args.kind {
+    "*" => args.num1 * args.num2,
+    "/" => args.num1 / args.num2,
+    "+" => args.num1 + args.num2,
+    "-" => args.num1 - args.num2,
+  }
+}
+```
+
 ## Target
 
 - Lo más probable: **compilar a Rust**.
@@ -21,5 +55,4 @@
 ## Pendiente
 
 - [ ] Frase de propósito en una línea
-- [ ] Qué es concretamente el "más allá" respecto a sugarlang
 - [ ] Criterio de éxito del primer milestone

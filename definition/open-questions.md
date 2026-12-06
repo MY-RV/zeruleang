@@ -39,7 +39,6 @@ Consecuencias:
 
 ## Quedan por preguntar
 
-- [ ] Qué es concretamente el "más allá" respecto a sugarlang
 - [ ] En qué lenguaje se escribe el compilador
 - [ ] Transpiler a Rust vs compilador con Rust como IR
 - [ ] Interop con Rust (crates / std)
