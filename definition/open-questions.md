@@ -1,11 +1,5 @@
 # Open questions
 
-## Siguiente: usar algo después de entregarlo
-
-Si una función pide `*Buffer` (value) y quien llama sigue usando `buf` después:
-
-- [ ] ¿error de compilación, o el compilador clona solo (con aviso)?
-
 ## En pausa
 
 - **Structs:** sigils de receivers ya decididos; falta el resto (literales, métodos estáticos `Type:m`, etc.).
@@ -14,6 +8,8 @@ Si una función pide `*Buffer` (value) y quien llama sigue usando `buf` después
 
 ## Quedan por preguntar
 
+- [ ] Nombre exacto del config: `zerulean.comp` o `zerulean.comp.json` (con `.json` los editores lo reconocen solos)
+- [ ] Resto de opciones de `zerulean.comp`
 - [ ] En qué lenguaje se escribe el compilador
 - [ ] Transpiler a Rust vs compilador con Rust como IR
 - [ ] Interop con Rust (crates / std)

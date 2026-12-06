@@ -79,6 +79,23 @@ let s = buf.summarize()   // buf se consume aquí
 - `&` en zerulean **no** es el `&` de Rust (allí es lectura); `*` **no** es puntero ni deref.
 - `*` confirmado. Se descartaron `^` (Mojo) y `_` (blank de Go).
 
+### Usar algo después de entregarlo
+
+Si una función pide `*T` y quien llama sigue usando el valor después, **el compilador
+clona solo y emite un warning**. Siempre compila (joy). El power user puede convertir
+ese warning en error desde `zerulean.comp`.
+
+```zr
+let s = buf.summarize()
+buf.peek()
+// warning: buf se clona en la línea 1 porque se usa después (línea 2)
+```
+
+## Config del compilador: `zerulean.comp`
+
+- Archivo JSON en la raíz del proyecto, como `tsconfig.json`.
+- Primera opción conocida: convertir el warning de clon implícito en error.
+
 ## Módulos
 
 - **Reglas de módulos JS:** 1 archivo = 1 módulo, `import` / `export`.
