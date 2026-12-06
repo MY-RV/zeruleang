@@ -317,3 +317,24 @@ x = 2               // asignar (sin `:` no declara)
 
 - Mutable por defecto, igual que los campos.
 - Los ejemplos anteriores con `let` son provisionales; la forma real es esta.
+
+### Sin redeclaraciones ni shadowing
+
+- **No se redeclara** en el mismo scope: `x := 1` y luego `x := 2` es error (como `let` en TS).
+- **Un subscope no puede declarar un nombre que ya existe en un scope superior** (como C#).
+  Elimina la trampa de Go donde el `err` de adentro tapa al de afuera.
+- **Excepción: `_nombre` es descartable.** Se puede redeclarar sin queja y puede quedar sin usar.
+
+```zr
+x, _err := f()
+if _err != nil { return# _err }
+y, _err := g()          // ✅ _err es descartable
+
+z, err := h()
+z, err := k()           // ❌ redeclaración: usa `=`, o `_err`
+
+n := 1
+if ok {
+  n := 2                // ❌ n ya existe en un scope superior
+}
+```
