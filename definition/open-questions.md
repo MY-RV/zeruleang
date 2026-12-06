@@ -15,4 +15,5 @@
 - [ ] Interop con el destino (crates de Rust / librerías de C)
 - [ ] Criterio de éxito del primer milestone
 - [ ] Sintaxis de extensions (¿`extend * from "./path"` como sugarlang?)
-- [ ] Resto del flow: `if`, `for`, ¿última expresión = return como en sugarlang?
+- [ ] Resto del flow: `if`, `for`
+- [ ] ¿Ramas `=> { }` del `switch` y arrows con `{}`: último valor o `return`?

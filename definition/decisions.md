@@ -143,6 +143,19 @@ interface Ordered { gt(other: Self): bool }
 pub max<T: Ordered>(a: T, b: T): T
 ```
 
+## Retorno
+
+- **Funciones: `return` siempre**, como TS.
+- **Arrows: el último valor es el retorno.**
+
+```zr
+add(a: i32, b: i32): i32 {
+  return a + b
+}
+
+let double = (x: i32) => x * 2
+```
+
 ## Control de flujo: `switch`
 
 - **Azúcar estilo Java.** Lo importante:
