@@ -15,7 +15,7 @@ rescue, defer, huérfanas). Queda:
 
 ### Lo que pide naoki (por prioridad)
 
-- [ ] **Interop con crates de Rust** (hueco #1: Postgres, websockets, AWS, Stripe, GitHub, pty)
+- [ ] **Interop con Rust**: base decidida (transparente, nombres tal cual). Falta: async/runtime, traits en firmas, lifetimes en tipos, traits de Rust para tipos de zerulean, macros de crates, lectura de firmas (rustdoc JSON)
 - [ ] **Librería estándar**: HTTP (servidor + cliente con streaming), JSON, tiempo, procesos, archivos
 - [ ] **Cancelación y timeouts** (el `context` de Go): deadlines, tickers, literales de duración (`5s`)
 - [ ] **Paquetes y build**: gestor de paquetes, monorepo de muchos módulos

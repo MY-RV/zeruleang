@@ -1113,3 +1113,30 @@ warning: calcTax() lee el signal rate, pero no es dependencia de total
 - Por defecto no notifica si el valor no cambió (`[==]`); `{ emitOnSameValue: true }` para
   notificar siempre.
 - **Un signal vive en la tarea que lo creó.** Entre tareas, `Topic`.
+
+## Interop con Rust: transparente
+
+```zr
+import { PgPool } from "rust:sqlx"
+
+pool, err := PgPool:connect(url)
+rows, err := sqlx.query("select 1").fetch_all(pool)   // nombres tal cual, snake_case de Rust
+```
+
+- **Interoperabilidad transparente:** lo de Rust se escribe **tal cual** (nombres, mayúsculas).
+  zerulean no renombra nada.
+- `import { … } from "rust:<crate>"`: un crate es un módulo más.
+- Traducción en la frontera (automática):
+
+| Rust | zerulean |
+|--|--|
+| `i32`, `bool`, `f64`, … | igual |
+| `Option<T>` | `T?` |
+| `Result<T, E>` | `(T, error)`; el error de Rust se envuelve en el `error` nativo |
+| `Vec<T>` | `[T]` |
+| `&T` / `&mut T` / `T` | sin marca / `&` / `*` |
+| `panic!` dentro del crate | limitación: la atrapa `rescue` |
+
+- Pendiente: async (runtime), traits en firmas (`impl Into<String>`), lifetimes en tipos
+  (`Transaction<'_, Postgres>`), implementar traits de Rust para tipos de zerulean (serde),
+  macros de crates, y cómo el compilador lee las firmas (probable: rustdoc JSON).
