@@ -1062,3 +1062,54 @@ events(res: Response): Yield<Event> {
 - No hay tipo `Stream` aparte: el `Stream` de Rust, `async function*` de JS y `Readable` de
   Node son `Yield` (sin colores puede esperar adentro); `Observable` de Rx es `Topic`.
 - Hilos: `async { }` (virtual) y `thread { }` (real). Signals: concepto aparte (pendiente).
+
+## Signals
+
+Concepto aparte de Queue / Topic / Yield. Referentes: Angular y experimentos anteriores.
+Sin sintaxis nueva: `:new()`, `[call]`, grupos con default, métodos normales.
+
+```zr
+count := Signal<i32>:new(0)
+count()                          // leer (se vuelve dependencia)      ← [call]
+count({ hidden: true })          // leer sin volverse dependencia
+count.set(5)
+count.update((v) => v + 1)
+view := count.readonly()         // punta de solo lectura (el asComputed de un experimento anterior)
+
+double := Computed<i32>:new(() => count() * 2)
+Effect:new(() => print("doble: {double()}"))
+```
+
+### Dependencias: lo escrito en el cuerpo, la llamada a función es la frontera
+
+```zr
+total := Computed<i32>:new(() => {
+  if discount() {                     // ✅ cuenta: está en el cuerpo
+    for item in items() { ... }       // ✅ cuenta: bloques anidados (scope expandido)
+  }
+  return price() + calcTax()          // ✅ price cuenta
+})                                    // ❌ lo que calcTax() lea por dentro NO cuenta
+```
+
+- Lo que ves es lo que depende: se revisa a ojo.
+- **Warning** si una función llamada adentro lee signals (el compilador lo sabe):
+
+```
+warning: calcTax() lee el signal rate, pero no es dependencia de total
+  hint: lee rate() en el cuerpo y pásalo como parámetro: calcTax(rate())
+```
+
+- Las dependencias **se rehacen en cada ejecución**: solo cuentan las de la última vez
+  (el bug de un experimento anterior: nunca se limpiaban).
+- Ciclos (`a` depende de `b` y `b` de `a`): no compila.
+
+### Reglas
+
+- **Effect dentro de effect: prohibido** (no compila). Tampoco dentro de un `Computed`.
+- **`Computed` es puro:** no escribe signals (`set` no compila adentro).
+- **El scope es el dueño:** un effect muere con `[dispose]` al cerrar el `}` donde se creó.
+  Por eso no hace falta la restricción de Angular (crear solo al inicializar un
+  componente): Angular la necesita para saber a quién atarlo; en zerulean ya lo sabe el scope.
+- Por defecto no notifica si el valor no cambió (`[==]`); `{ emitOnSameValue: true }` para
+  notificar siempre.
+- **Un signal vive en la tarea que lo creó.** Entre tareas, `Topic`.
