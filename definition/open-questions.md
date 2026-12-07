@@ -20,7 +20,7 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 **Cancelación y tiempo**
 - [x] 5. `Duration` / `Instant` nativos (APROBADA); literales `5s` = horizonte
 - [x] 6. Definición de tarea, tokens, `[dispose]` del token y tokens encadenados (APROBADAS)
-- [x] 7. Timeout como opción (APROBADA). Sin fusionar errores; forma de recibir el error de la tarea por definir (Go no anida tuplas; opciones: aplanar 3 valores, grupo con nombres, o desistir)
+- [x] 7. Timeout como opción (APROBADA). Tarea que devuelve `(T, error)`: `.wait()` entrega el par y el fallo de la tarea se propaga (APROBADA, lo más transparente con Rust)
 - [x] 8. Cascada vía token (APROBADA): la decide quien pasa el token; sin `detached`
 - [ ] 9. (LUEGO, con módulos/stdlib) `Async:sleep(5s)`, tickers
 

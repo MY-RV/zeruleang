@@ -1222,13 +1222,15 @@ u := fetchUser(5).wait()                 // se consume como Async<User>
   operación); corren sus `defer` y `[dispose]`.
 - **Timeout como option** (APROBADA por Minor 2026-12-07): `u := t.wait({ timeout: 5s })`
   (vencido = limitación, o `T?` + `err` con la forma de dos valores).
-- `Async<T>` lleva cualquier `T` (grupos, pares). **Sin fusionar errores** (Minor
-  2026-12-07): el error de la función y el de la tarea se mantienen separados, para poder
-  manejar el de la función en síncrono. Forma propuesta (por confirmar):
+- `Async<T>` lleva cualquier `T` (grupos, pares). **Sin fusionar errores** y **sin tuplas
+  anidadas** (Go no las tiene). Criterio de Minor: lo más transparente con Rust (APROBADA
+  2026-12-07). Si la tarea devuelve un par `(T, error)`, `.wait()` entrega ese par y **el
+  fallo de la tarea se propaga** (lo atrapa un `rescue`), como el Rust real:
+  `handle.await.unwrap()` + `?`. Si devuelve un `T` solo, sigue `u, err := t.wait()`.
 
 ```zr
 t := async { return parse(s) }      // (i32?, error)
-(n, err), taskErr := t.wait()       // err: el de parse; taskErr: detenida / cancelada / timeout
+n, err := t.wait()                  // err: el de parse; si la tarea se detiene, se propaga
 ```
 
 - **Cancelación con tokens** (APROBADA por Minor 2026-12-07, como C#): el token da el control;
