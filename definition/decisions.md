@@ -1663,6 +1663,20 @@ let n = 1;
 let m = n;          // Copy
 ```
 
+**Usar lo que ya se movió: no compila, como Rust** (Minor 2026-12-07). Para una copia,
+`clone` explícito.
+
+```zr
+a := Job:new({ name: "build" })
+b := a
+a.run()             // error: a se movió a b (línea 2)
+
+c := clone a        // así sí: copia desvinculada
+```
+
+- Solo cubre la asignación. La regla B (pasar con `*` a una función y seguir usando el valor:
+  clon con warning) no se tocó.
+
 ## `return` en un `if` o `switch`: decide si alguien espera el valor
 
 Decidido por Minor 2026-12-07. **Reemplaza** "`if` no atrapa `return`" y "Para un valor
