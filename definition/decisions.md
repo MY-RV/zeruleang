@@ -1430,3 +1430,37 @@ n, perr := t2.result()           // la tupla tal cual: nunca ambiguo
 - El error de la tarea y el de la función **nunca se mezclan**.
 - **`async f()`** (y `thread f()`): forma corta de `async { return f() }`, como `go f()` de Go.
 - Nombre `result`: como Python (`future.result()`) y C# (`t.Result`). Revisable.
+
+## Préstamos y movimientos de campos de un struct
+
+Decidido por Minor 2026-12-07.
+
+```zr
+struct User { name: string, address: Address, nick?: string }
+
+peek(a: Address) { ... }       // solo mira
+fix(a: &Address) { ... }       // modifica
+keep(a: *Address) { ... }      // se lo queda
+```
+
+- **Prestar un campo para mirar:** sin problema; el struct sigue completo.
+- **Prestar un campo exclusivo:** se bloquea **solo ese campo**; los demás siguen usables
+  (Rust presta campos distintos por separado).
+- **Quedarse con un campo** (movimiento parcial, como Rust):
+
+| Situación | Qué pasa |
+|--|--|
+| struct propio, campo normal | queda un hueco; el compilador sigue qué campos faltan; usar el struct completo con un hueco no compila; asignar el campo lo rellena |
+| campo opcional (`nick?:`) | se lo lleva y el campo queda en `nil` (como `Option::take`) |
+| campo con `!` | el hueco no se podría rellenar: se clona con warning (regla B) |
+| struct prestado (dentro de un método) | no se deja un hueco en algo ajeno: se clona con warning (regla B) |
+
+```zr
+keep(u.address)                    // hueco en u.address
+print(u.name)                      // ✅
+save(u)                            // ❌ falta address
+u.address = Address:new({ ... })   // relleno
+save(u)                            // ✅
+
+viejo := u.address.replace(Address:new({ ... }))   // power user: sacar y dejar otro en un paso (mem::replace)
+```
