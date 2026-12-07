@@ -326,15 +326,16 @@ for { }                 // infinito
 - **Operadores: lógica de TS.** La regla "un sigil, un significado" aplica a **tipos y
   declaraciones**. En expresiones, `? :` es ternario, `!` negación, `*` multiplicación,
   `&` AND de bits. La posición deja claro qué es.
-- **Falsy: solo `null` (vacío) y `false`.** `0` y `""` son valores normales.
+- **`nil`** (no `null`; decidido 2026-12-07): el valor vacío, linaje Lisp → Pascal → Go.
+- **Falsy: solo `nil` (vacío) y `false`.** `0` y `""` son valores normales.
 - **`if` acepta `bool` o `T?`.** `if val { }` = "¿tiene valor?". `if count` con `count: i32`
   no compila.
 
 Condiciones con **expresiones completas**, sin atajos para "vacío":
 
 ```zr
-if val == null || val < 1 { }       // vacío o menor a 1
-if val != null && val.trim() != "" { }
+if val == nil || val < 1 { }       // vacío o menor a 1
+if val != nil && val.trim() != "" { }
 ```
 
 - Descartado: un escape `x?` en comparaciones (`val? != ""`). Quitaba más de lo que daba.
@@ -559,7 +560,7 @@ handle(req: Request): Response {
 ```zr
 main() {
   config, err := loadConfig()
-  if config == null {
+  if config == nil {
     raise "sin config, no puedo arrancar"
   }
 }
@@ -799,7 +800,7 @@ parseOrZero(s: string): (i32, error) {
 }
 
 parse(s: string): (i32?, error) {
-  return (null, error("no es número"))   // vacío a propósito
+  return (nil, error("no es número"))   // vacío a propósito
 }
 
 n, err := parseOrZero("abc")   // n: i32  → 0 (limitación conocida, visible en la API)
@@ -975,7 +976,7 @@ El compilador sigue el flujo (como TS / Kotlin): después de revisar, `T?` se tr
 
 ```zr
 user := findUser(id)          // User?
-if user == null {
+if user == nil {
   return# error("no existe")  // vale también break, raise, cualquier salida
 }
 print(user.name)              // ✅ aquí user es User
@@ -1323,9 +1324,9 @@ Decidido por Minor 2026-12-07, por la interop transparente: Rust usa tuplas en t
 ```zr
 parse(s: string): i32?, error {     // tipo de retorno: sin paréntesis
   if s == "" {
-    return null, error("vacío")     // return: sin paréntesis
+    return nil, error("vacío")     // return: sin paréntesis
   }
-  return 42, null
+  return 42, nil
 }
 
 n, err := parse("42")               // desarmar: sin paréntesis
