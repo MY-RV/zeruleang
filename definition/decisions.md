@@ -1456,6 +1456,55 @@ lock(shared) {
 
 - Adentro **nada puede esperar** (como C#, error CS1996).
 
+
+### Tareas se llevan lo que usan; llaves con `ref`
+
+Decidido por Minor 2026-12-07.
+
+- Una tarea (`async` / `thread`) **se lleva** lo que usa (`*`, value): no es un préstamo,
+  porque no se sabe cuándo termina. Si el valor se usa después afuera: regla B (clon con
+  warning).
+- Con un `ref`, la tarea se lleva **la llave**. Para seguir usándolo afuera, se le da su
+  propia llave, siempre visible con `ref`:
+
+```zr
+shared := ref(c)                 // c sigue siendo llave (la 0, como Swift)
+mine := ref(shared)              // llave nueva: siempre lleva ref
+async mine.inc()                 // la tarea se lleva mine
+shared.get()                     // ✅
+```
+
+- **Toda llave nueva lleva un `ref` escrito** (comodidad de Swift, visibilidad de Rust):
+  `b := shared` no compila (`error: para otra llave escribe ref(shared)`).
+- **`ref(x, { opts })`** como `async({ token }) { }`; la diferencia es que `async` lleva
+  bloque. Options candidatas: `{ weak: true }` (llave débil, rompe ciclos; Rust `Weak`).
+  Un solo hilo (`Rc`) y candado de lectores (`RwLock`) los puede decidir el compilador.
+- Forma corta de tareas: `async process(data)`, `async shared.inc()`.
+
+## Una sola forma para todo bloque
+
+Observación de Minor 2026-12-07: todo bloque sigue la misma anatomía.
+
+```
+palabra#etiqueta(opciones) { cuerpo } rescue(e) { }
+```
+
+```zr
+async#job({ token }) { … } rescue(e) { … }
+thread#crunch { … }
+for#rows r in rows { … }
+switch#pick x { … }
+lock(shared) { … }
+checked { … }
+defer#files { … }
+#scope { … } rescue(e) { … }       // bloque suelto: sin palabra, solo etiqueta
+```
+
+- Cada pieza es opcional salvo el cuerpo.
+- Pendiente: nombre para este concepto; si `rescue` aplica a todo
+  bloque (también `for`, `switch`, funciones); cómo encajan las funciones (no llevan palabra
+  ni `#`).
+
 ---
 
 # Propuestas de la IA (PENDIENTES de aprobación de Minor)
