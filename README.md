@@ -34,7 +34,7 @@ go test ./...                               # casos en testdata/
 ## Editor
 
 Colores para Cursor / VS Code en [`editors/vscode/`](editors/vscode/): instalar
-`zerulean-0.2.0.vsix` con **Extensions: Install from VSIX…**.
+`zerulean-0.3.0.vsix` con **Extensions: Install from VSIX…**.
 
 ## Lo que ya compila
 

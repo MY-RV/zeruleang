@@ -33,7 +33,7 @@
     "declarations": {
       "patterns": [
         {
-          "match": "\\b(?:(pub|prv|loc|itn)\\s+)?(?:(explicit)\\s+)?(struct|enum|type|interface)\\s+([A-Z]\\w*(?:\\.[A-Z]\\w*)*)",
+          "match": "\\b(?:(pub|prv|loc|itn)\\s+)?(?:(explicit)\\s+)?(?:(struct)|(enum)|(type)|(interface))\\s+([A-Z]\\w*(?:\\.[A-Z]\\w*)*)",
           "captures": {
             "1": {
               "name": "storage.modifier.zr"
@@ -42,10 +42,19 @@
               "name": "storage.modifier.zr"
             },
             "3": {
-              "name": "storage.type.zr"
+              "name": "storage.type.class.zr"
             },
             "4": {
-              "name": "entity.name.class.struct.zr"
+              "name": "storage.type.enum.zr"
+            },
+            "5": {
+              "name": "storage.type.type.zr"
+            },
+            "6": {
+              "name": "storage.type.interface.zr"
+            },
+            "7": {
+              "name": "entity.name.type.class.zr"
             }
           }
         },
@@ -59,7 +68,7 @@
               "name": "keyword.operator.borrow.zr"
             },
             "3": {
-              "name": "entity.name.class.struct.zr"
+              "name": "entity.name.type.class.zr"
             },
             "4": {
               "name": "punctuation.accessor.zr"
@@ -215,8 +224,21 @@
           "match": "\\b(import|export|from|extend|as)\\b"
         },
         {
-          "name": "storage.type.zr",
-          "match": "\\b(struct|enum|type|interface)\\b"
+          "match": "\\b(?:(struct)|(enum)|(type)|(interface))\\b",
+          "captures": {
+            "1": {
+              "name": "storage.type.class.zr"
+            },
+            "2": {
+              "name": "storage.type.enum.zr"
+            },
+            "3": {
+              "name": "storage.type.type.zr"
+            },
+            "4": {
+              "name": "storage.type.interface.zr"
+            }
+          }
         },
         {
           "name": "storage.modifier.zr",
@@ -247,7 +269,7 @@
           "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|error)\\b"
         },
         {
-          "name": "entity.name.class.struct.zr",
+          "name": "entity.name.type.class.zr",
           "match": "\\b[A-Z]\\w*\\b"
         }
       ]

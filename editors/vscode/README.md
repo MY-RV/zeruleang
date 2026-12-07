@@ -4,14 +4,14 @@ Colores para archivos `.zr` (y `zerulean.comp` se abre como YAML).
 
 ## Instalar
 
-1. Descarga `zerulean-0.2.0.vsix` (está en esta carpeta).
+1. Descarga `zerulean-0.3.0.vsix` (está en esta carpeta).
 2. En Cursor o VS Code: `Cmd+Shift+P` → **Extensions: Install from VSIX…** → elige el archivo.
 
-Por terminal: `cursor --install-extension zerulean-0.2.0.vsix` (o `code --install-extension …`).
+Por terminal: `cursor --install-extension zerulean-0.3.0.vsix` (o `code --install-extension …`).
 
 ## Colores
 
-- **Structs** (`Job`, `Store`): color de clase, distinto de los primitivos (`i32`, `string`).
+- **Structs**: `struct` / `enum` pintan como `class` de JS y el nombre (`Job`) como un tipo de TS.
 - **Variables y campos**: color de variable; **parámetros**: color de parámetro.
 - **Etiquetas** (`#rows`): como comentario, opacas, para que no distraigan.
 
