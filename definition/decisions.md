@@ -1456,6 +1456,31 @@ lock(shared) {
 
 - Adentro **nada puede esperar** (como C#, error CS1996).
 
+### Proteger lo compartido: como Rust, claro y decidido por quien programa
+
+Decidido por Minor 2026-12-07.
+
+- Por defecto, escribir algo compartido desde varias tareas **sin candado no compila**
+  (como Rust: nada mutable compartido sin `Mutex`). El error dice dónde ponerlo.
+- **`lock(x.pieza) { }`** protege **solo esa pieza**; el resto del contexto (p. ej. `config!`)
+  sigue libre. Se protege solo lo necesario.
+- **`ref(x, { autolock: true })`**: comodidad pedida explícitamente; el compilador protege
+  cada pieza que se escribe desde varias tareas. Sin warning (ya se pidió).
+
+```zr
+app := ref(state)
+async app.cache.add("a")             // ❌ sin candado
+lock(app.cache) { app.cache.add("a") }   // ✅ solo esa pieza
+
+auto := ref(state, { autolock: true })
+async auto.cache.add("a")            // ✅ directo
+```
+
+```
+error: app.cache se escribe desde varias tareas sin candado
+  hint: lock(app.cache) { … }   o compártelo con ref(state, { autolock: true })
+```
+
 
 ### Tareas se llevan lo que usan; llaves con `ref`
 
@@ -1531,6 +1556,7 @@ pub load(id: i64): User {        // función: también es un scope
 }
 ```
 
+- **El ternario `c ? a : b` convive**: es la versión ligera del `if` compacto.
 - **`if` como valor** (ternario de varias ramas): ramas con `=>` para una sola expresión,
   o con bloque; cada bloque puede llevar su propio `rescue`. Una rama `=>` no es bloque, así
   que no lleva `rescue`.
