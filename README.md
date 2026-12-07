@@ -12,7 +12,7 @@ go run ./cmd/zer emit examples/hola.zr    # muestra el Rust generado
 go test ./...                               # casos en testdata/
 ```
 
-## Slice 1 (lo que ya compila)
+## Lo que ya compila
 
 Funciones top-level y `main()`, `x := …` / `x! := …` / `x: T = …`, primitivos con sufijos,
 `if`/`elif`/`else`, `for` (rango, condición, infinito, `#etiqueta`), `break`/`continue`,
@@ -20,5 +20,7 @@ ternario, strings con interpolación, `stdo`/`stde`, `clone`, movimientos como R
 sin shadowing (con `_nombre` re-inicializable), opcionales `T?` / `nil`, `error("mensaje")`,
 retornos múltiples `A, B` y destructuring `a, b := f()` / `a, b = f()`, con narrowing
 de locales y de parejas verificadas `T?, error?`.
+`struct` (campos `!` y `?`), métodos `T.m` / `&T.m` / `*T.m` / `T:m` con `this`, marcas de
+parámetros, arrays `[T]` (`push`, `.len`, índices, `for i, v in`).
 
 Lo demás responde "todavía no".
