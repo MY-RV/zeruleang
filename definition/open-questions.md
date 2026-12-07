@@ -6,13 +6,11 @@ No decidido. Así va (2026-12-07):
 
 - Por defecto: valores con un dueño (préstamo / `&` / `*`). Una tarea no puede tomar prestado
   algo de quien la lanzó (podría vivir más): error con hint.
-- **`ref(x)`** (nombre candidato; también `point`, `share`): referencia compartida como un
-  objeto de JS; por debajo `Arc`. Acceso directo, sin `.get()` / `.lock()`. `x` pasa a ser la
-  referencia.
+- ✅ DECIDIDO: `ref(x)` (ver decisions.md).
 - Lo mutable que varias tareas escriben se protege **por pieza** (campo), no el contexto entero:
   automático con warning (joy) o marcado a mano (`cache: shared Cache`, power user). Lo que
   tiene `!` y los tipos seguros por dentro (pools, clientes, Queue, Topic) se comparten libres.
-- Secuencias atómicas: bloque `lock { }` (como `lock` de C#; adentro nada puede esperar, CS1996).
+- ✅ DECIDIDO: `lock(x) { }` (ver decisions.md).
 - Garantías: carreras de datos, préstamos colgantes y préstamos que sobreviven al candado → error
   de compilación siempre. Carreras lógicas y deadlocks → ningún compilador puede en general;
   `lock { }` y detección de deadlocks en runtime en modo desarrollo.

@@ -1417,6 +1417,45 @@ e := 1_000_000
 
 - Contraste: Zig no da default (`comptime_int`) y obliga a anotar variables mutables.
 
+
+## Memoria entre tareas: `ref` y `lock`
+
+Decidido por Minor 2026-12-07.
+
+### `ref(x)`: compartir como en JS
+
+```zr
+struct Counter { n: i32 }
+&Counter.inc() { n = n + 1 }
+Counter.get(): i32 { return n }
+
+main() {
+  c := Counter { n: 0 }
+  shared := ref(c)                  // c pasa a ser compartible
+
+  t := async { shared.inc() }       // la tarea usa el MISMO counter
+  t.wait()
+
+  stdo.line("{shared.get()}")       // 1
+}
+```
+
+- `ref(x)` convierte un valor con un solo dueño en algo **compartido**: varias tareas
+  apuntan al mismo, como un objeto de JS. Acceso directo, sin `.get()` ni `.lock()`.
+- Por debajo: `Arc` (llave + contador; se libera al soltar la última llave). Nunca se escribe.
+
+### `lock(x) { }`: secuencias con un solo candado
+
+Como `lock (obj) { }` de C#.
+
+```zr
+lock(shared) {
+  if shared.get() == 0 { shared.inc() }   // toda la secuencia, sin que otra tarea entre en medio
+}
+```
+
+- Adentro **nada puede esperar** (como C#, error CS1996).
+
 ---
 
 # Propuestas de la IA (PENDIENTES de aprobación de Minor)
