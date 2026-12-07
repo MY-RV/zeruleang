@@ -1508,3 +1508,39 @@ import { Duration, Instant } from "zr:time"
 import { json } from "zr:json"
 // y http, fs, process, net, env, log
 ```
+
+## Profundidad de las copias
+
+Decidido por Minor 2026-12-07 (regla de Rust, sin sorpresas a medias como Go):
+**lo que el struct posee se copia completo; lo que es `ref` comparte su llave.**
+
+```zr
+struct Team {
+  name: string            // se copia
+  members: [User]         // se copia completo (cada User también)
+  store: ref Store        // NO se copia: la copia apunta al mismo store
+}
+t2 := t1.clone()
+```
+
+- Primitivos y structs chicos (`i32`, `bool`, `Point { x, y }`): copia gratis, sin aviso.
+- Lo que tenga strings, arrays u otros structs grandes: el clon implícito avisa (regla B).
+- Contraste: Go copia el struct pero comparte el array de adentro (bug clásico); JS no copia.
+
+## Números: defaults y sufijos
+
+Decidido por Minor 2026-12-07 (lo más estándar: Rust y C).
+
+- Sin anotación ni contexto: entero → **`i32`**, decimal → **`f64`**. Si el contexto
+  (anotación, parámetro) dice otro tipo, manda el contexto.
+- Sufijos como Rust y guiones bajos para leer:
+
+```zr
+a := 42            // i32
+b := 42i64         // i64
+c := 255u8         // u8
+d := 3.0f32        // f32
+e := 1_000_000
+```
+
+- Contraste: Zig no da default (`comptime_int`) y obliga a anotar variables mutables.
