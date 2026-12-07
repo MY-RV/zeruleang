@@ -1475,5 +1475,15 @@ Decidido por Minor 2026-12-07. Conviven:
   ni prefijo: `ref(x)`. Lo demás se importa de módulos de la stdlib.
 - Nada queda suelto: palabras clave (sintaxis), tipos del lenguaje y funciones viven en
   lugares con nombre.
-- Propuesta (por confirmar): sin `print` suelto; salida con **`console`** como JS/TS
-  (`console.log`, `console.warn`, `console.error`). Contenido exacto del preludio: pendiente.
+- **Sin `print` suelto. Entrada y salida con `sti`, `sto`, `ste`** (stdin, stdout, stderr;
+  idea de Minor 2026-12-07). Tres letras, como `prv` / `loc` / `itn` / `pub`, y sin chocar con
+  `in` (palabra clave del `for`):
+
+```zr
+name := sti.line()            // leer una línea
+sto.line("hola {name}")       // stdout con salto
+sto.write("cargando...")      // stdout sin salto
+ste.line("falló: {e}")        // stderr
+```
+
+- Contenido exacto del preludio: pendiente.
