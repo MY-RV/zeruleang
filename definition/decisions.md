@@ -1867,7 +1867,23 @@ token.cancel()
 
 - `Status:values()` → todos los casos; convertir desde afuera con `s as Status` → `(Status, error)`
   (la misma regla de frontera de `type`).
-- `switch` sobre un enum es exhaustivo.
+- **APROBADA por Minor 2026-12-07:** `switch` sobre un enum es exhaustivo, igual que en las
+  uniones: si falta un caso, no compila. `else` también vale, como en las uniones (cubre lo
+  que falte y es el cinturón ante un valor corrupto).
+
+```zr
+enum Simple { A, B, C }
+
+switch s {
+  Simple.A => ...
+  Simple.B => ...     // error: el switch no cubre Simple.C
+}
+
+switch s {
+  Simple.A => ...
+  else => ...         // ✅
+}
+```
 - Cuándo cada uno: **unión de literales** si solo hacen falta etiquetas; **enum** si cada caso
   lleva un valor o hace falta recorrerlos (`values()`).
 

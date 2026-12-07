@@ -59,7 +59,7 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 
 **Enums**
 - [ ] 18. `Status:values()`; desde afuera `s as Status` → `(Status, error)`
-- [ ] 19. `switch` sobre enum exhaustivo
+- [x] 19. `switch` sobre enum exhaustivo, con `else` como en uniones (APROBADA)
 - [ ] 20. Unión si solo son etiquetas; enum si cada caso lleva valor o hay que recorrerlos
 
 **Otros**
