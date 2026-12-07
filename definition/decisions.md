@@ -1501,9 +1501,25 @@ defer#files { … }
 ```
 
 - Cada pieza es opcional salvo el cuerpo.
-- Pendiente: nombre para este concepto; si `rescue` aplica a todo
-  bloque (también `for`, `switch`, funciones); cómo encajan las funciones (no llevan palabra
-  ni `#`).
+- **Se llama "bloque"** (Minor 2026-12-07). Equivale a las *special forms* de Lisp: un
+  puñado fijo con la misma forma que todo lo demás; las macros pueden crear bloques nuevos
+  con la misma anatomía.
+- **`rescue` en `for`:** sí (si una vuelta se detiene).
+- **`if` no lleva `rescue`** ni atrapa `return` (el guard sigue saliendo de la función).
+  Pero **con `#tag` se vuelve un destino**: `return#tag` lo corta (como los bloques
+  etiquetados de Rust `'calc: { break 'calc v }`). Si se usa como valor, todas las salidas
+  dan el mismo tipo.
+
+```zr
+if#deep user != nil {
+  if !user.active { return#deep }        // corta todo el if, sin anidar más
+  if user.banned { return#deep }
+  process(user)
+}
+```
+
+- Pendiente: `rescue` en `switch` y en funciones; cómo encajan las funciones (no llevan
+  palabra ni `#`).
 
 ---
 
