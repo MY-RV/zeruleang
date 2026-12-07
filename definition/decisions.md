@@ -887,8 +887,10 @@ Grade.passing(): bool => this().points > 0   // métodos: extensiones normales
 | `g.passing()` | métodos |
 | `Grade:values()` | todos los casos |
 | `for g in Grade { }` | recorre los casos (`[iterator]`) |
-| `"{g}"` | el nombre: `"A"` (`[string]`) |
-| `g, err := s as Grade` | valida lo de afuera |
+| `"{g}"` | la key: `"A"` (`[string]`) |
+| `"{g()}"` | el valor, como cualquier expresión |
+| `Code:fromKey("Ok")` | valida lo de afuera por key → `Code?, error?` |
+| `Code:fromValue(200)` | valida lo de afuera por valor → `Code?, error?` |
 
 - **Dentro de los métodos, la misma regla** (Minor 2026-12-07): `this` es el caso y `this()`
   sus datos (`this().points`). Sin excepción para `this`.
@@ -903,7 +905,9 @@ impl Grade {
 
 - **Enum vs unión:** las uniones cubren las etiquetas (`"up" | "down"`) y los casos con datos
   distintos (`Circle | Rect`); el enum es una tabla de constantes con campos y métodos.
-- Pendiente: si `s as Code` compara contra el nombre (`"Ok"`) o el valor (`200`).
+- **Key / value** (Minor 2026-12-07): el par estándar (Map, `Object.entries`, JSON). En lugar de
+  `as`, que no dice contra qué compara, dos funciones explícitas: `fromKey` y `fromValue`
+  (palabras completas, como `values()`). Referentes: Java `valueOf`, Swift `init(rawValue:)`.
 
 ## Runtime nominal + grupos de compilación
 
