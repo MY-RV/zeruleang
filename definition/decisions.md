@@ -1763,13 +1763,26 @@ token.cancel()
 
 ## Paquetes y build
 
-- `zerulean.comp` declara dependencias (paquetes de zerulean y crates de Rust); por debajo genera un
-  workspace de cargo. Un monorepo = un workspace.
+- **`zerulean.comp` declara dependencias** (paquetes de zerulean y crates de Rust); por debajo genera lo
+  que cargo necesita. Un monorepo = un workspace (un `zerulean.comp` raíz que lista los paquetes).
+  (APROBADA por Minor 2026-12-07.)
+
+```json
+{
+  "name": "jobqueue",
+  "deps": { "rust:sqlx": "0.9", "rust:reqwest": "0.12", "users": "../users" },
+  "runtime": { "use": "tokio" }
+}
+```
+
+- Formato del archivo (JSON o YAML): pendiente (ver propuesta 21).
 
 ## Librería estándar v0
 
-`http` (servidor y cliente, con streaming y SSE), `json`, `time`, `fs`, `process`, `net`,
-`env`, `log`. Lo demás, crates.
+- **Pendiente, módulo por módulo** (Minor 2026-12-07). Candidatos: `zr:http` (servidor y
+  cliente, streaming / SSE), `zr:json`, `zr:time`, `zr:fs`, `zr:process`, `zr:net`,
+  `zr:env`, `zr:log`. Ya decididos: `zr:sync`, `zr:reactive`.
+- `sleep` / `every` (tickers): **fuera de v0**.
 
 ## Embeber archivos
 

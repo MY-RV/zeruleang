@@ -42,7 +42,7 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 - [x] 6. Definición de tarea, tokens, `[dispose]` del token y tokens encadenados (APROBADAS)
 - [x] 7. Timeout como opción (APROBADA). Tarea que devuelve `(T, error)`: `.wait()` entrega el par y el fallo de la tarea se propaga (APROBADA, lo más transparente con Rust)
 - [x] 8. Cascada vía token (APROBADA): la decide quien pasa el token; sin `detached`
-- [ ] 9. (LUEGO, con módulos/stdlib) `Async:sleep(5s)`, tickers
+- [x] 9. `sleep` / tickers: fuera de v0
 
 **Interop con Rust**
 - [x] 10. Firmas de crates: rustdoc JSON + toolchain fijado + rustc verifica (con asistencia de IA)
@@ -52,8 +52,8 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 - [x] 14. Macros de crates tal cual; `nombre!` + bloque (APROBADA)
 
 **Paquetes y stdlib**
-- [ ] 15. `zerulean.comp` declara dependencias; por debajo cargo
-- [ ] 16. Stdlib v0: `http` (streaming/SSE), `json`, `time`, `fs`, `process`, `net`, `env`, `log`
+- [x] 15. `zerulean.comp` declara dependencias (APROBADA); formato JSON o YAML: ver 21
+- [ ] 16. Stdlib v0: PENDIENTE, módulo por módulo (después)
 - [ ] 17. `embed!("ruta")` para embeber archivos
 
 **Enums**
