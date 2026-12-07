@@ -1,0 +1,311 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "zerulean",
+  "scopeName": "source.zr",
+  "fileTypes": [
+    "zerulean"
+  ],
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#declarations"
+    },
+    {
+      "include": "#code"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.zr",
+          "match": "//.*$"
+        },
+        {
+          "name": "comment.block.zr",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(?:(pub|prv|loc|itn)\\s+)?(?:(explicit)\\s+)?(struct|enum|type|interface)\\s+([A-Z]\\w*(?:\\.[A-Z]\\w*)*)",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.zr"
+            },
+            "2": {
+              "name": "storage.modifier.zr"
+            },
+            "3": {
+              "name": "storage.type.zr"
+            },
+            "4": {
+              "name": "entity.name.type.zr"
+            }
+          }
+        },
+        {
+          "match": "^(?:(pub|prv|loc|itn)\\s+)?([&*])?(?:([A-Z]\\w*(?:\\.[A-Z]\\w*)*)([.:]))?([A-Za-z_][A-Za-z0-9_]*)\\s*(?=[(<])",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.zr"
+            },
+            "2": {
+              "name": "keyword.operator.borrow.zr"
+            },
+            "3": {
+              "name": "entity.name.type.zr"
+            },
+            "4": {
+              "name": "punctuation.accessor.zr"
+            },
+            "5": {
+              "name": "entity.name.function.zr"
+            }
+          }
+        },
+        {
+          "match": "^\\s+([A-Za-z_][A-Za-z0-9_]*)(!)?(\\?)?(?=\\s*:(?!=))",
+          "captures": {
+            "1": {
+              "name": "variable.other.property.zr"
+            },
+            "2": {
+              "name": "keyword.operator.fixed.zr"
+            },
+            "3": {
+              "name": "keyword.operator.optional.zr"
+            }
+          }
+        }
+      ]
+    },
+    "code": {
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#numbers"
+        },
+        {
+          "include": "#labels"
+        },
+        {
+          "include": "#keywords"
+        },
+        {
+          "include": "#types"
+        },
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(!)(?=\\s*:)",
+          "captures": {
+            "2": {
+              "name": "keyword.operator.fixed.zr"
+            }
+          }
+        },
+        {
+          "include": "#calls"
+        },
+        {
+          "include": "#operators"
+        },
+        {
+          "match": "\\[([A-Za-z_][A-Za-z0-9_]*)\\]",
+          "captures": {
+            "1": {
+              "name": "support.function.protocol.zr"
+            }
+          }
+        }
+      ]
+    },
+    "labels": {
+      "patterns": [
+        {
+          "match": "\\b(for|break|continue|return|switch|if|lock|async|thread|checked)(#)([A-Za-z_][A-Za-z0-9_]*)?",
+          "captures": {
+            "1": {
+              "name": "keyword.control.zr"
+            },
+            "2": {
+              "name": "punctuation.definition.label.zr"
+            },
+            "3": {
+              "name": "entity.name.label.zr"
+            }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.zr",
+          "match": "\\b(if|elif|else|for|in|switch|return|break|continue|raise|rescue|defer|yield|select|await|async|thread|checked|lock)\\b"
+        },
+        {
+          "name": "keyword.control.import.zr",
+          "match": "\\b(import|export|from|extend|as)\\b"
+        },
+        {
+          "name": "storage.type.zr",
+          "match": "\\b(struct|enum|type|interface)\\b"
+        },
+        {
+          "name": "storage.modifier.zr",
+          "match": "\\b(pub|prv|loc|itn|explicit)\\b"
+        },
+        {
+          "name": "constant.language.zr",
+          "match": "\\b(true|false|nil)\\b"
+        },
+        {
+          "name": "variable.language.this.zr",
+          "match": "\\b(this|Self)\\b"
+        },
+        {
+          "name": "keyword.other.zr",
+          "match": "\\b(clone|ref)\\b"
+        },
+        {
+          "name": "support.variable.zr",
+          "match": "\\b(stdo|stde|stdi|zerulean)\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "support.type.primitive.zr",
+          "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|error)\\b"
+        },
+        {
+          "name": "entity.name.type.zr",
+          "match": "\\b[A-Z]\\w*\\b"
+        }
+      ]
+    },
+    "calls": {
+      "patterns": [
+        {
+          "match": "(\\.|:)?([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.zr"
+            },
+            "2": {
+              "name": "entity.name.function.call.zr"
+            }
+          }
+        },
+        {
+          "match": "(\\.)([A-Za-z_][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "punctuation.accessor.zr"
+            },
+            "2": {
+              "name": "variable.other.property.zr"
+            }
+          }
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.zr",
+          "match": "\\b\\d[\\d_]*(\\.\\d[\\d_]*)?([eE][+-]?\\d+)?(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64)?\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.assignment.zr",
+          "match": ":=|\\+=|-=|\\*=|/=|%=|(?<![=!<>])=(?![=>])"
+        },
+        {
+          "name": "keyword.operator.arrow.zr",
+          "match": "=>"
+        },
+        {
+          "name": "keyword.operator.range.zr",
+          "match": "\\.\\.=?"
+        },
+        {
+          "name": "keyword.operator.comparison.zr",
+          "match": "==|!=|<=|>=|<|>"
+        },
+        {
+          "name": "keyword.operator.logical.zr",
+          "match": "&&|\\|\\||!"
+        },
+        {
+          "name": "keyword.operator.arithmetic.zr",
+          "match": "[+\\-*/%]"
+        },
+        {
+          "name": "keyword.operator.zr",
+          "match": "[?&|]"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.zr",
+          "begin": "\"",
+          "end": "\"",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.begin.zr"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.end.zr"
+            }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.zr",
+              "match": "\\\\[nrt0\\\\\\\"{}]|\\{\\{|\\}\\}"
+            },
+            {
+              "name": "meta.interpolation.zr",
+              "begin": "\\{",
+              "end": "\\}",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.begin.zr"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.end.zr"
+                }
+              },
+              "contentName": "source.zr.embedded",
+              "patterns": [
+                {
+                  "include": "#code"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
