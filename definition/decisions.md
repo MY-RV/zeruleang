@@ -238,8 +238,8 @@ Exhaustividad: se decide junto con enums.
 | rama de `switch` | sí | — |
 | bloque suelto `{ }` / `checked { }` | sí | no |
 | `async { }` / `thread { }` | sí | no |
-| `switch` | — | sí |
-| `for` | no | sí |
+| `switch` | — | sí (`continue` no) |
+| `for` | no | sí (también `continue`) |
 | `if` | no | no |
 
 - **Scopes de return:** funciones, ramas de `switch` y bloques (`{ }`, `checked { }`, `async { }`, `thread { }`).
@@ -1381,3 +1381,28 @@ use(k)                       // ✅ aquí k es Kind
 
 - Funciones propias `T?, error`: aplica igual **si el compilador puede verificarlo**, es decir,
   si cada `return` pone exactamente uno de los dos (`return v, nil` o `return nil, err`).
+
+## `if` / `elif` / `else` y `continue`
+
+Decidido por Minor 2026-12-07.
+
+```zr
+if x > 0 {
+  ...
+} elif x < 0 {
+  ...
+} else {
+  ...
+}
+
+for#rows r in rows {
+  for c in cols {
+    if c == 0 { continue }          // siguiente vuelta del for de adentro
+    if r.skip { continue#rows }     // siguiente fila
+  }
+}
+```
+
+- **`elif`** (como Python, Bash, `#elif` de C), no `else if`. Paréntesis opcionales, llaves
+  obligatorias.
+- **`continue`** con `#` igual que `break`. Solo en loops (en un `switch` no aplica).
