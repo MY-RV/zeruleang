@@ -58,9 +58,9 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 - [x] 17. Embeber archivos: fuera de v0 (cuando vuelva, como Go)
 
 **Enums**
-- [ ] 18. `Status:values()`; desde afuera `s as Status` → `(Status, error)`
+- [x] 18. Resuelta: enums como tabla de constantes (`Grade:values()`, `for g in Grade`, `Code.Ok()`)
 - [x] 19. `switch` sobre enum exhaustivo, con `else` como en uniones (APROBADA)
-- [ ] 20. Unión si solo son etiquetas; enum si cada caso lleva valor o hay que recorrerlos
+- [x] 20. Resuelta: uniones para etiquetas y casos con datos distintos; enum = tabla de constantes
 
 **Otros**
 - [ ] 21. Config `zerulean.comp`, contenido JSON

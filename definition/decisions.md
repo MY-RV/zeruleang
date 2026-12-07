@@ -854,24 +854,54 @@ procesar(files: [string]) {
 }
 ```
 
-## Enums: de un solo tipo
+## Enums: tabla de constantes
 
-Sin la forma "structural" de sugarlang (varios datos por caso y métodos): ni TS tiene
-enums tan avanzados. Cada caso tiene solo nombre, o un valor de **un solo tipo**:
+Rediseño de Minor 2026-12-07. **Reemplaza** "Enums: de un solo tipo" (sin la forma
+structural, `Caso{ valor }`): ese recorte venía de cómo se generaba Go en sugarlang; con Rust no
+cuesta nada.
 
 ```zr
-enum Simple { A, B, C }                 // solo nombre (ordinal)
+enum Color { Red, Green }            // simple
 
-enum Status : string {                  // cada caso, un valor del mismo tipo
-  Ok{ "ok" }
-  Fail{ "fail" }
+enum Code {                          // con valor; tipo inferido (i32)
+  Ok = 200
+  NotFound = 404
 }
 
-Status.Ok.value                         // "ok"
+enum Grade {                         // con campos: cada caso es un grupo
+  points: i32
+  A = { points: 4 }
+  F = { points: 0 }
+}
+
+Grade.passing(): bool => this().points > 0   // métodos: extensiones normales
 ```
 
-- Sintaxis de sugarlang (`Caso{ valor }`), provisional.
-- Para casos sin datos, también sirven las uniones de literales (`"a" | "x"`).
+**Cómo se usa, sin choques de nombres:**
+
+| Escribes | Qué es |
+|--|--|
+| `Grade.A` | un caso (en el tipo con `.` solo hay casos) |
+| `Code.Ok()` | su valor: `200` |
+| `Grade.A().points` | sus datos: `4` |
+| `g.passing()` | métodos |
+| `Grade:values()` | todos los casos |
+| `for g in Grade { }` | recorre los casos (`[iterator]`) |
+| `"{g}"` | el nombre: `"A"` (`[string]`) |
+| `g, err := s as Grade` | valida lo de afuera |
+
+- **Costo cero:** el valor ocupa 1 byte; los datos viven en una tabla fija en el binario.
+
+```rust
+enum Grade { A, F }
+impl Grade {
+  fn points(&self) -> i32 { match self { Grade::A => 4, Grade::F => 0 } }
+}
+```
+
+- **Enum vs unión:** las uniones cubren las etiquetas (`"up" | "down"`) y los casos con datos
+  distintos (`Circle | Rect`); el enum es una tabla de constantes con campos y métodos.
+- Pendiente: si `s as Code` compara contra el nombre (`"Ok"`) o el valor (`200`).
 
 ## Runtime nominal + grupos de compilación
 
@@ -1865,8 +1895,7 @@ token.cancel()
 
 ## Enums (detalles)
 
-- `Status:values()` → todos los casos; convertir desde afuera con `s as Status` → `(Status, error)`
-  (la misma regla de frontera de `type`).
+- 18 y 20: resueltas por "Enums: tabla de constantes" (arriba).
 - **APROBADA por Minor 2026-12-07:** `switch` sobre un enum es exhaustivo, igual que en las
   uniones: si falta un caso, no compila. `else` también vale, como en las uniones (cubre lo
   que falte y es el cinturón ante un valor corrupto).
@@ -1884,8 +1913,6 @@ switch s {
   else => ...         // ✅
 }
 ```
-- Cuándo cada uno: **unión de literales** si solo hacen falta etiquetas; **enum** si cada caso
-  lleva un valor o hace falta recorrerlos (`values()`).
 
 ## Otros
 
