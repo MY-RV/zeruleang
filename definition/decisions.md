@@ -1643,6 +1643,66 @@ first3 := items[0..3]             // primeros 3, sin copiar
 - Comparación: Rust `String`/`&str`, `Vec`/`&[T]`; Go comparte subcadenas y slices; Swift
   `Substring`; C# `Span<T>`.
 
+## `x := y`: mueve, como Rust
+
+Decidido por Minor 2026-12-07. Asignar un valor que no es primitivo a otra variable lo
+**mueve**, igual que `let x = y;` en Rust: `x` queda como dueño y `y` ya no lo tiene. Los
+primitivos se copian (como ya estaba decidido).
+
+```zr
+a := Job:new({ name: "build" })
+b := a              // mueve: b es el dueño ahora
+n := 1
+m := n              // primitivo: copia; n sigue usable
+```
+
+```rust
+let a = Job::new("build");
+let b = a;          // move
+let n = 1;
+let m = n;          // Copy
+```
+
+## `return` en un `if` o `switch`: decide si alguien espera el valor
+
+Decidido por Minor 2026-12-07. **Reemplaza** "`if` no atrapa `return`" y "Para un valor
+condicional: ternario… Si hace falta lógica, `switch`".
+
+- **Si algo espera el valor** (`x := if …`, `x := switch …`, `return if …`), `return` da el
+  valor de la rama.
+- **Si nada espera el valor**, es un `if` / `switch` normal: `return` sale de la función, o del
+  scope que diga `return#nombre`. Así el guard funciona igual dentro de una rama de un `switch`
+  usado como sentencia.
+
+```zr
+label := if n > 0 {
+  return "positivo"          // alguien espera: valor de la rama
+} else => "otro"
+
+switch job.kind {
+  "build" => {
+    if err != nil { return err }   // nadie espera el switch: sale de la función
+    run(job)
+  }
+  else => skip(job)
+}
+```
+
+## `error?`: el error lleva `?`
+
+Decidido por Minor 2026-12-07. Un error que puede ser `nil` se escribe `error?`, como
+cualquier otro valor que puede estar vacío. Corrige la firma de tuplas:
+
+```zr
+parse(s: string): i32?, error? {
+  if s == "" { return nil, error("vacío") }
+  return 42, nil
+}
+```
+
+- Coincide con `.wait(): error?`.
+- Los ejemplos viejos con `, error` se homogeneizan al revisar el spec.
+
 ---
 
 # Propuestas de la IA (PENDIENTES de aprobación de Minor)
