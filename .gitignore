@@ -1,5 +1,2 @@
-/.zr/
-/zer
-/testdata/**/.zr/
-/examples/.zr/
 /.gocache/
+.zer/

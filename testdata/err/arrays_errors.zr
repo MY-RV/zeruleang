@@ -29,3 +29,8 @@ main() {
   bad := 1[0] // ERROR: array
   xs.len() // ERROR: .len
 }
+
+negativeIndex() {
+  xs := [1]
+  stdo.line(xs[-1])  // ERROR: un índice no puede ser negativo
+}

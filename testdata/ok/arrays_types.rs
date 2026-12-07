@@ -15,7 +15,6 @@ fn main() {
     println!("{} {} {} {} {} {} {} {}", (xs)[ (a) as usize], (xs)[ (b) as usize], (xs)[ (c) as usize], (xs)[ (d) as usize], (xs)[ (e) as usize], (xs)[ (f) as usize], (xs)[ (g) as usize], (xs)[ (h) as usize]);
     let size: i32 = ((xs).len() as i32);
     if false {
-        println!("{}", (xs)[ (-1) as usize]);
         println!("{}", (xs)[ (100) as usize]);
     }
     let wide: Vec<i64> = vec![1i64, 2i64, 3i64];

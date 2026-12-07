@@ -88,6 +88,6 @@ Formato: regla · referente · ejemplo corto.
 
 ## Compilador (slice 1)
 
-- `zer build archivo.zr` genera un proyecto cargo en `.zr/out/` y lo compila. · Go `go build`
+- `zer build archivo.zr` genera un proyecto cargo en `.zer/` y lo compila. · Go `go build`
 - `zer run archivo.zr` compila y corre. · `go run` / `cargo run`
 - `zer emit archivo.zr` imprime el Rust generado (para depurar).

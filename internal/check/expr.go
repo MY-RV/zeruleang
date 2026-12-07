@@ -700,6 +700,9 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 	if i.Type() != ir.Invalid && !ir.IsInt(i.Type()) {
 		c.errf(e.At.ExprPos(), "el índice debe ser entero, es %s", i.Type())
 	}
+	if k, ok := i.(*ir.Const); ok && strings.HasPrefix(k.Text, "-") {
+		c.errf(e.At.ExprPos(), "un índice no puede ser negativo (%s)", k.Text)
+	}
 	a, ok := x.Type().(*ir.Array)
 	if !ok {
 		if x.Type() != ir.Invalid {

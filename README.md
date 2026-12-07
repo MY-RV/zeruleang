@@ -6,6 +6,25 @@ Un TS de bajo nivel: rápido como Rust para los power users, simple como TS para
   lo que se tomó del referente).
 - Compilador `zer`, en Go: zerulean → IR propia → Rust → ejecutable.
 
+## Requisitos
+
+- Go (el compilador está escrito en Go).
+- Rust (zerulean v0 compila a Rust). Instalado el 2026-12-07 así:
+
+```sh
+brew install rustup                                   # rustup 1.29.3, keg-only
+export PATH=/opt/homebrew/opt/rustup/bin:$PATH        # solo para esta terminal
+rustup toolchain install stable --profile minimal     # rustc/cargo 1.100.1
+rustup default stable
+```
+
+`zer` encuentra cargo aunque no esté en el PATH. Para tenerlo en la terminal siempre:
+`echo 'export PATH=/opt/homebrew/opt/rustup/bin:$PATH' >> ~/.zshrc`.
+Desinstalar: `rustup self uninstall` no aplica con Homebrew; usar `rm -rf ~/.rustup ~/.cargo`
+y `brew uninstall rustup`.
+
+## Uso
+
 ```sh
 go run ./cmd/zer run examples/hola.zr     # compila y corre (necesita cargo)
 go run ./cmd/zer emit examples/hola.zr    # muestra el Rust generado

@@ -93,7 +93,7 @@ func TestErrors(t *testing.T) {
 
 // TestRun: compila con cargo y compara la salida con x.out. Se salta sin Rust.
 func TestRun(t *testing.T) {
-	if _, err := exec.LookPath("cargo"); err != nil {
+	if _, err := FindCargo(); err != nil {
 		t.Skip("sin cargo: instala Rust para correr los ejecutables")
 	}
 	files, _ := filepath.Glob(filepath.Join(root, "ok", "*.zr"))

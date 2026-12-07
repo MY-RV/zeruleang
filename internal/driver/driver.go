@@ -87,16 +87,16 @@ func Build(path string, release bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	cargo, err := exec.LookPath("cargo")
+	cargo, err := FindCargo()
 	if err != nil {
-		return "", errors.New("no encuentro cargo: zerulean v0 compila a Rust. Instálalo con: brew install rustup && rustup-init -y")
+		return "", err
 	}
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return "", err
 	}
 	name := crateName(path)
-	dir := filepath.Join(filepath.Dir(abs), ".zr", "out", name)
+	dir := filepath.Join(filepath.Dir(abs), ".zer", name)
 	if err := os.MkdirAll(filepath.Join(dir, "src"), 0o755); err != nil {
 		return "", err
 	}
@@ -122,12 +122,29 @@ overflow-checks = true
 		profile = "release"
 	}
 	cmd := exec.Command(cargo, args...)
+	// rustc vive junto a cargo; si cargo no venía del PATH, rustc tampoco.
+	cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(cargo)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Run(); err != nil {
 		return "", fmt.Errorf("el Rust generado no compiló (bug de zer, repórtalo):\n%s", out.String())
 	}
 	return filepath.Join(dir, "target", profile, name), nil
+}
+
+// FindCargo busca cargo en el PATH y, si no está, donde lo dejan rustup de Homebrew
+// (keg-only) o el instalador oficial.
+func FindCargo() (string, error) {
+	if p, err := exec.LookPath("cargo"); err == nil {
+		return p, nil
+	}
+	home, _ := os.UserHomeDir()
+	for _, p := range []string{"/opt/homebrew/opt/rustup/bin/cargo", "/usr/local/opt/rustup/bin/cargo", filepath.Join(home, ".cargo", "bin", "cargo")} {
+		if _, err := os.Stat(p); err == nil {
+			return p, nil
+		}
+	}
+	return "", errors.New("no encuentro cargo: zerulean v0 compila a Rust. Instálalo: brew install rustup && rustup toolchain install stable --profile minimal && rustup default stable (ver README)")
 }
 
 func writeIfChanged(path, content string) error {
