@@ -45,13 +45,13 @@
               "name": "storage.type.zr"
             },
             "4": {
-              "name": "entity.name.type.zr"
+              "name": "entity.name.class.struct.zr"
             }
           }
         },
         {
-          "match": "^(?:(pub|prv|loc|itn)\\s+)?([&*])?(?:([A-Z]\\w*(?:\\.[A-Z]\\w*)*)([.:]))?([A-Za-z_][A-Za-z0-9_]*)\\s*(?=[(<])",
-          "captures": {
+          "begin": "^(?:(pub|prv|loc|itn)\\s+)?([&*])?(?:([A-Z]\\w*(?:\\.[A-Z]\\w*)*)([.:]))?([A-Za-z_][A-Za-z0-9_]*)\\s*(<[^>]*>)?\\s*(\\()",
+          "beginCaptures": {
             "1": {
               "name": "storage.modifier.zr"
             },
@@ -59,15 +59,49 @@
               "name": "keyword.operator.borrow.zr"
             },
             "3": {
-              "name": "entity.name.type.zr"
+              "name": "entity.name.class.struct.zr"
             },
             "4": {
               "name": "punctuation.accessor.zr"
             },
             "5": {
               "name": "entity.name.function.zr"
+            },
+            "7": {
+              "name": "punctuation.definition.parameters.begin.zr"
             }
-          }
+          },
+          "end": "\\)",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.parameters.end.zr"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comments"
+            },
+            {
+              "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(!)?(\\?)?(?=\\s*:(?!=))",
+              "captures": {
+                "1": {
+                  "name": "variable.parameter.zr"
+                },
+                "2": {
+                  "name": "keyword.operator.fixed.zr"
+                },
+                "3": {
+                  "name": "keyword.operator.optional.zr"
+                }
+              }
+            },
+            {
+              "include": "#parens"
+            },
+            {
+              "include": "#code"
+            }
+          ]
         },
         {
           "match": "^\\s+([A-Za-z_][A-Za-z0-9_]*)(!)?(\\?)?(?=\\s*:(?!=))",
@@ -110,6 +144,9 @@
           "captures": {
             "2": {
               "name": "keyword.operator.fixed.zr"
+            },
+            "1": {
+              "name": "variable.other.readwrite.zr"
             }
           }
         },
@@ -126,22 +163,42 @@
               "name": "support.function.protocol.zr"
             }
           }
+        },
+        {
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(?=\\s*:(?![=:]))",
+          "captures": {
+            "1": {
+              "name": "variable.other.property.zr"
+            }
+          }
+        },
+        {
+          "name": "variable.other.readwrite.zr",
+          "match": "\\b[a-z_][A-Za-z0-9_]*\\b"
         }
       ]
     },
     "labels": {
       "patterns": [
         {
-          "match": "\\b(for|break|continue|return|switch|if|lock|async|thread|checked)(#)([A-Za-z_][A-Za-z0-9_]*)?",
+          "match": "\\b(for|break|continue|return|switch|if|lock|async|thread|checked)(#[A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
             "1": {
               "name": "keyword.control.zr"
             },
             "2": {
-              "name": "punctuation.definition.label.zr"
+              "name": "comment.other.label.zr"
+            }
+          }
+        },
+        {
+          "match": "\\b(for|break|continue|return|switch|if|lock|async|thread|checked)(#)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.zr"
             },
-            "3": {
-              "name": "entity.name.label.zr"
+            "2": {
+              "name": "comment.other.label.zr"
             }
           }
         }
@@ -190,7 +247,7 @@
           "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|string|error)\\b"
         },
         {
-          "name": "entity.name.type.zr",
+          "name": "entity.name.class.struct.zr",
           "match": "\\b[A-Z]\\w*\\b"
         }
       ]
@@ -304,6 +361,15 @@
               ]
             }
           ]
+        }
+      ]
+    },
+    "parens": {
+      "begin": "\\(",
+      "end": "\\)",
+      "patterns": [
+        {
+          "include": "#code"
         }
       ]
     }

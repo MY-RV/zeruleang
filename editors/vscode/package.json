@@ -2,7 +2,7 @@
   "name": "zerulean",
   "displayName": "zerulean",
   "description": "Colores para el lenguaje zerulean (.zr)",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "my-rv",
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/MY-RV/zeruleang" },
