@@ -1299,3 +1299,42 @@ Macro `embed!("ruta")`, resuelta al compilar (como `go:embed`).
 - **Sintaxis para definir macros:** después de v0. En v0 se usan las macros de crates y las
   integradas (`embed!`).
 - **Nombre de los grupos:** se quedan como "grupos" hasta que aparezca uno que convenza.
+
+## Tuplas (como Rust)
+
+Decidido por Minor 2026-12-07, por la interop transparente: Rust usa tuplas en todos lados
+(`async fn -> (String, String)`, `Vec<(String, i32)>`, `for (k, v) in map`,
+`Result<(User, Vec<Post>), Error>`).
+
+- **Tuplas posicionales, valores reales** (como Rust): se guardan en arrays y campos,
+  se acceden con `.0`, `.1`, se desarman y se pueden anidar.
+- El **retorno múltiple estilo Go es una tupla**: no hay dos conceptos.
+- Las tuplas **con nombre** siguen descartadas: para eso están los grupos.
+
+| | Grupos | Tuplas |
+|--|--|--|
+| Acceso | por nombre | por posición (`.0`, `.1`) |
+| Existen | solo en compilación | en runtime (valores) |
+| Se guardan en arrays / campos | no | sí |
+| Para | parámetros y opciones | interop con Rust y retornos múltiples |
+
+### Paréntesis solo cuando hacen falta (como Go)
+
+```zr
+parse(s: string): i32?, error {     // tipo de retorno: sin paréntesis
+  if s == "" {
+    return null, error("vacío")     // return: sin paréntesis
+  }
+  return 42, null
+}
+
+n, err := parse("42")               // desarmar: sin paréntesis
+```
+
+Obligatorios solo si hay ambigüedad:
+
+```zr
+p := ("ana", 30)                    // tupla como valor suelto en una expresión
+pares: [(string, i32)]              // tupla dentro de otro tipo
+(a, b), c := anidada()              // desarmar algo anidado
+```

@@ -7,6 +7,10 @@ Se deciden cuando el lenguaje esté terminado:
 - [ ] En qué lenguaje se escribe el compilador
 - [ ] Criterio de éxito del primer milestone (brújula: reescribir naoki en zerulean)
 
+## Revisar después de agregar tuplas
+
+- [ ] Los ejemplos viejos con `(i32, error)` y `return (0, error(...))` siguen válidos, pero ahora los paréntesis son opcionales; homogeneizar cuando se revise el spec
+
 ## Propuestas de la IA: pendientes de revisión de Minor
 
 Detalle al final de `decisions.md`. Ninguna es decisión todavía.
