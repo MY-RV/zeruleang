@@ -1505,8 +1505,8 @@ defer#files { … }
   puñado fijo con la misma forma que todo lo demás; las macros pueden crear bloques nuevos
   con la misma anatomía.
 - **`rescue` en `for`:** sí (si una vuelta se detiene).
-- **`if` no lleva `rescue`** ni atrapa `return` (el guard sigue saliendo de la función).
-  Pero **con `#tag` se vuelve un destino**: `return#tag` lo corta (como los bloques
+- **`if`** no atrapa `return` (el guard sigue saliendo de la función). **Con `#tag` se
+  vuelve un destino**: `return#tag` lo corta (como los bloques
   etiquetados de Rust `'calc: { break 'calc v }`). Si se usa como valor, todas las salidas
   dan el mismo tipo.
 
@@ -1518,18 +1518,32 @@ if#deep user != nil {
 }
 ```
 
-- **`rescue` en `switch`:** sí.
-- **Funciones: sin `rescue`** (en el top level se ve mal: `pub f() { } rescue(e) { }`). Si una
-  función necesita rescate, lleva un bloque adentro:
+- **Regla general (Minor 2026-12-07): todo `{ }` es un bloque, y todo bloque acepta
+  `rescue`.** `rescue` se aplica a un scope; la consistencia pesa más que lo estético.
+  Vale en: funciones, ramas de `if` / `elif` / `else`, `switch`, `for`, `async`, `thread`,
+  `checked`, bloques sueltos.
 
 ```zr
-pub load(id: i64): User {
-  return {
-    return fetch(id)
-  } rescue(e) {
-    return User:guest()
-  }
+pub load(id: i64): User {        // función: también es un scope
+  return fetch(id)
+} rescue(e) {
+  return User:guest()
 }
+```
+
+- **`if` como valor** (ternario de varias ramas): ramas con `=>` para una sola expresión,
+  o con bloque; cada bloque puede llevar su propio `rescue`. Una rama `=>` no es bloque, así
+  que no lleva `rescue`.
+
+```zr
+label := if n > 0 => "positivo" elif n < 0 => "negativo" else => "cero"
+
+asd := if a {
+  return risky()
+} rescue(e) {
+  return nil
+} elif b => other()
+else => nil
 ```
 
 ---
