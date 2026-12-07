@@ -1391,9 +1391,17 @@ struct Team {
 }
 ```
 
-- Esta regla dice **qué tan profunda** es una copia cuando ocurre (p. ej. el clon implícito
-  de la regla B). **No existe un `.clone()` explícito**: nunca se decidió; si hace falta una
-  forma explícita de copiar, está pendiente.
+- Esta regla dice **qué tan profunda** es una copia cuando ocurre (clon implícito de la
+  regla B, o `clone` explícito).
+- **`clone x`** (Minor 2026-12-07): copia completa e independiente (desvinculada). Lo opuesto
+  a `ref`. Aunque `x` sea un ref, `clone` copia el **contenido**, no la llave. Escribir
+  `clone` apaga el warning de la regla B (ya se pidió). Con options: `clone(x, { … })`.
+
+| | `ref x` | `clone x` |
+|--|--|--|
+| Resultado | otra llave al mismo objeto | otro objeto independiente |
+| Cambiar uno afecta al otro | sí | no |
+| Costo | un contador | copiar los datos |
 
 - Primitivos y structs chicos (`i32`, `bool`, `Point { x, y }`): copia gratis, sin aviso.
 - Lo que tenga strings, arrays u otros structs grandes: el clon implícito avisa (regla B).

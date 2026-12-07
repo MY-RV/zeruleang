@@ -15,10 +15,6 @@ No decidido. Así va (2026-12-07):
 - Referentes: Rust (`Arc`, `Mutex`, `thread::scope`), Swift `actor`, Java `synchronized`, C# `lock`.
   Lección de V: "sin GC" sin reglas de dueño no funcionó (usa Boehm GC por defecto desde 2022).
 
-## Pendiente: ¿forma explícita de copiar?
-
-- [ ] Hoy solo existe el clon implícito (regla B, con warning). ¿Hace falta una forma explícita (como `.clone()` de Rust, `structuredClone` de JS) o un protocolo `[clone]`?
-
 ## Pendientes de Minor
 
 Se deciden cuando el lenguaje esté terminado:
