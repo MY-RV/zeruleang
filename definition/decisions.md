@@ -1518,8 +1518,19 @@ if#deep user != nil {
 }
 ```
 
-- Pendiente: `rescue` en `switch` y en funciones; cómo encajan las funciones (no llevan
-  palabra ni `#`).
+- **`rescue` en `switch`:** sí.
+- **Funciones: sin `rescue`** (en el top level se ve mal: `pub f() { } rescue(e) { }`). Si una
+  función necesita rescate, lleva un bloque adentro:
+
+```zr
+pub load(id: i64): User {
+  return {
+    return fetch(id)
+  } rescue(e) {
+    return User:guest()
+  }
+}
+```
 
 ---
 
