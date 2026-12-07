@@ -1340,3 +1340,29 @@ p := ("ana", 30)                    // tupla como valor suelto en una expresión
 pares: [(string, i32)]              // tupla dentro de otro tipo
 (a, b), c := anidada()              // desarmar algo anidado
 ```
+
+## Bloque vs grupo: decide la posición
+
+Decidido por Minor 2026-12-07. Un argumento nunca es un scope suelto (para pasar lógica está
+la arrow), así que solo se marca el grupo donde de verdad hay ambigüedad:
+
+| Dónde | `{ … }` es | Ejemplo |
+|--|--|--|
+| argumento de una llamada | siempre grupo | `Job:new({ name: "build" })` |
+| antes de `:=` (desarmar) | siempre grupo | `{ min, max } := minMax(xs)` |
+| valor suelto (después de `:=`, `return`, `=>`) | bloque | `x := { t := heavy(); return t + 1 }` |
+| valor suelto que debe ser grupo | se envuelve en `( )` | `opts := ({ retries: 5 })`, `() => ({ a: 1 })` |
+
+- Convención de JS (`() => ({ a: 1 })`) **sin su trampa**: en JS olvidar el paréntesis
+  devuelve `undefined` en silencio; en zerulean `x := { a: 1 }` es un bloque sin `return` y no compila:
+
+```
+error: este bloque no devuelve nada; ¿querías un grupo? usa ({ a: 1 })
+```
+
+- **Warning** para un bloque que solo devuelve una expresión:
+
+```
+warning: bloque innecesario; escribe x := heavy()
+  x := { return heavy() }
+```
