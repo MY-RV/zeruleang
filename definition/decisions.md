@@ -1605,6 +1605,37 @@ asd := if a {
 else => nil
 ```
 
+
+## Strings, arrays y vistas
+
+Decidido por Minor 2026-12-07 (facilita la traducción a Rust).
+
+- **Dueño** tiene los datos; **vista** mira una parte sin copiar (puntero + largo).
+- Un parámetro sin marca ya es un préstamo, o sea una **vista**:
+
+```zr
+count(s: string): i32 { … }       // vista      → Rust: fn count(s: &str)
+keep(s: *string) { … }            // dueño      → Rust: fn keep(s: String)
+sum(xs: [i32]): i32 { … }         // vista      → Rust: fn sum(xs: &[i32])
+```
+
+- **Recortar da una vista:**
+
+```zr
+line := "GET /users HTTP/1.1"
+method := line[0..3]              // "GET", sin copiar
+first3 := items[0..3]             // primeros 3, sin copiar
+```
+
+- **Regla: las vistas viven en variables locales, parámetros y retornos; los campos de un
+  struct siempre son dueños.** Guardar una vista en un campo la copia (regla B, con warning).
+  Así nunca aparecen lifetimes en structs (`struct R<'a> { path: &'a str }`); quien los
+  necesite, escribe esa parte en Rust (interop).
+- Un literal (`"hola"`) es una vista que vive todo el programa: no cuesta. Al guardarlo en un
+  campo se vuelve dueño **sin warning** (es lo esperado).
+- Comparación: Rust `String`/`&str`, `Vec`/`&[T]`; Go comparte subcadenas y slices; Swift
+  `Substring`; C# `Span<T>`.
+
 ---
 
 # Propuestas de la IA (PENDIENTES de aprobación de Minor)
