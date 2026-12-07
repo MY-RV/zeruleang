@@ -45,11 +45,11 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 - [ ] 9. (LUEGO, con módulos/stdlib) `Async:sleep(5s)`, tickers
 
 **Interop con Rust**
-- [ ] 10. Firmas de crates desde rustdoc JSON
+- [ ] 10. Firmas de crates (EN INVESTIGACIÓN: rustdoc JSON es inestable/nightly)
 - [ ] 11. `impl Into<String>` y similares se convierten en la frontera
 - [ ] 12. Lifetimes de crates inferidos, nunca escritos en zerulean
-- [ ] 13. serde con macro tipo derive
-- [ ] 14. Macros de crates se llaman tal cual (`sqlx.query!(...)`)
+- [x] 13. serde con macro tipo derive (APROBADA)
+- [x] 14. Macros de crates tal cual; `nombre!` + bloque (APROBADA)
 
 **Paquetes y stdlib**
 - [ ] 15. `zerulean.comp` declara dependencias; por debajo cargo

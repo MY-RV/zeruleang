@@ -1736,8 +1736,10 @@ token.cancel()
 - Firmas de crates: el compilador las lee de rustdoc JSON.
 - Traits en firmas (`impl Into<String>`, `AsRef<Path>`): conversión automática en la frontera.
 - Lifetimes de crates: se infieren de la firma; nunca se escriben en zerulean.
-- Implementar traits de Rust para tipos de zerulean (serde): con macros tipo derive.
-- Macros de crates: se llaman tal cual (`sqlx.query!(...)`), por la interop transparente.
+- Implementar traits de Rust para tipos de zerulean (serde): con macros tipo derive
+  (APROBADA por Minor 2026-12-07).
+- Macros de crates: se llaman tal cual (`sqlx.query!(...)`), por la interop transparente;
+  macros = `nombre!` + bloque, como Rust (APROBADA por Minor 2026-12-07).
 
 ## Paquetes y build
 
