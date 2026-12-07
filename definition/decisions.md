@@ -1485,12 +1485,34 @@ error: app.cache se escribe desde varias tareas sin candado
   las dos tareas y los dos candados involucrados (como Go: "all goroutines are asleep -
   deadlock!"). En producción no se revisa.
 
+### `ref struct`: tipos que nacen compartidos (sin excepciones)
+
+Decidido por Minor 2026-12-07.
+
+- `Queue`, `Topic`, `Signal`, `CancelToken` **no son excepciones mágicas**: son `ref struct`
+  de la stdlib. Cada valor ya es una llave y siguen las mismas reglas que cualquier `ref`
+  (otra llave con `ref(x)`, una tarea se lleva su llave).
+- Un `ref struct` protege sus campos por dentro (candados o atómicos); el compilador lo exige
+  porque por definición es compartido (como el `Sender` de Rust, un `Arc` con sincronización).
+- Idea tomada de Swift / C# (`class` vs `struct`), pero cada llave nueva sigue viéndose con `ref`.
+- **En v0, `ref struct` solo lo usa la stdlib**: existe en la definición, pero quien programa
+  en zerulean todavía no puede declarar los suyos.
+
+```zr
+events := Topic<Event>:new()           // ya es una llave
+mine := ref(events)                    // otra llave: se ve
+async mine.post(click)                 // la tarea se lleva su llave
+events.subscribe((e) => …)             // ✅
+```
+
 ### Signals y el movimiento
 
 - Dentro de su tarea, `Computed` / `Effect` **prestan** los signals (no llaves, no copias);
   válido porque viven en el mismo scope o uno interior.
-- Una tarea no puede llevarse un signal: `error: count es un signal de esta tarea; no puede
-  cruzar a otra` (hint: `Topic`). Signals multihilo: pendiente (propuesta 2).
+- Como `Signal` es un `ref struct`, **cruza tareas igual que un `Topic`**: cualquier tarea
+  puede leer o hacer `set`. Lo que queda atado a su tarea es **quién reacciona**: un `Effect`
+  o `Computed` corre en la tarea que lo creó (el signal le avisa por dentro, como un mensaje).
+  Precedente: Leptos 0.7 (Rust) usa signals seguros entre hilos por defecto, basados en `Arc`.
 
 
 ### Tareas se llevan lo que usan; llaves con `ref`

@@ -37,7 +37,7 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 
 **Colores**
 - [x] 1. Closure que espera en callback síncrono de crate: igual que Rust, no compila (APROBADA, sin `blocking`)
-- [ ] 2. (LUEGO) Tareas con valores locales (signals) + signals multihilo (`{ shared: true }`?)
+- [x] 2. Resuelto por `ref struct`: los signals cruzan tareas; los effects corren en su tarea
 - [x] 3. Color en API pública: el compilador mapea; desde otro paquete se consume como `Async<T>` (APROBADA)
 - [x] 4. Overflow siempre revisado (APROBADA 2026-12-07)
 
