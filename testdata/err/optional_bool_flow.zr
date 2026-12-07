@@ -1,0 +1,9 @@
+pair(): bool?, error? { return false, nil }
+main() {
+  value, err := pair()
+  if value { } else {
+    e: error = err // ERROR: err puede estar vacío
+  }
+  b: bool? = nil
+  if !b { stdo.line(b == false) } // ERROR: b puede estar vacío
+}

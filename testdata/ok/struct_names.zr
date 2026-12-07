@@ -1,0 +1,12 @@
+struct type { match: string; self: i32 }
+type:new(): type { return type { match: "ok", self: 1 } }
+&type.loop() { this.self += 1 }
+type.match(): string { return this.match }
+struct String { value: string }
+main() {
+  t := type:new()
+  t.loop()
+  stdo.line("{t.match()} {t.self}")
+  s := String { value: "text" }
+  stdo.line(s.value)
+}

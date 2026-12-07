@@ -1,0 +1,43 @@
+struct Inner { text: string }
+struct Outer { left: Inner; right: Inner }
+use(o: Outer) { stdo.line(o.right.text) }
+main() {
+  a := Inner { text: "a" }
+  b := a
+  stdo.line(a.text) // ERROR: ya no tiene valor
+  c := Outer { left: b, right: Inner { text: "r" } }
+  stdo.line(b.text) // ERROR: ya no tiene valor
+  left := c.left
+  stdo.line(c.right.text)
+  use(c) // ERROR: falta left
+  stdo.line(c.left.text) // ERROR: falta left
+  c.left = Inner { text: "refilled" }
+  use(c)
+  name := c.right.text
+  stdo.line(c.right.text) // ERROR: falta right.text
+  c.right.text += "x" // ERROR: falta right.text
+  c.right.text = "restored"
+  use(c)
+  for _ in 0..2 {
+    saved := c // ERROR: se mueve dentro del for
+  }
+}
+ownedText(s: *string) {
+  saved := s
+  stdo.line(s) // ERROR: ya no tiene valor
+}
+ownedStruct(i: *Inner) {
+  saved := i
+  stdo.line(i.text) // ERROR: ya no tiene valor
+}
+partialLoop() {
+  i := Inner { text: "loop" }
+  for _ in 0..2 {
+    saved := i.text // ERROR: se mueve dentro del for
+  }
+}
+branchMove(c: bool) {
+  i := Inner { text: "branch" }
+  if c { saved := i }
+  stdo.line(i.text) // ERROR: ya no tiene valor
+}

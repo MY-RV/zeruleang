@@ -1,0 +1,17 @@
+struct Job { name: string }
+struct Pair { left: [Job]; right: [Job] }
+edit(xs: &[Job], j: Job) { }
+editBoth(a: &[Job], b: &[Job]) { }
+&Job.rename(name: string) { this.name = name }
+main() {
+  jobs := [Job { name: "a" }]
+  edit(jobs, jobs[0]) // ERROR: préstamo
+  pair := Pair { left: [], right: [] }
+  editBoth(pair.left, pair.right)
+  editBoth(pair.left, pair.left) // ERROR: préstamo
+  for j in pair.left {
+    pair.left.push(Job { name: "x" }) // ERROR: préstamo
+    pair.left[0].rename("x") // ERROR: préstamo
+    pair.right.push(Job { name: "ok" })
+  }
+}

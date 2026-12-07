@@ -1,0 +1,32 @@
+struct Job { name: string }
+struct Store { jobs: [Job] }
+&Job.rename(name: string) { this.name = name }
+&Store.add(j: *Job) { this.jobs.push(j) }
+Store.count(): i32 { return this.jobs.len }
+borrowed(xs: [Job]) {
+  xs.push(Job { name: "x" }) // ERROR: préstamo
+  xs[0].name = "x" // ERROR: préstamo
+  xs[0].rename("x") // ERROR: préstamo
+}
+main() {
+  jobs: [Job] = []
+  j := Job { name: "a" }
+  jobs.push(j)
+  stdo.line(j.name) // ERROR: ya no tiene valor
+  for job in jobs {
+    job.name = "x" // ERROR: préstamo
+    job.rename("x") // ERROR: préstamo
+    jobs[0].name = "x" // ERROR: préstamo
+  }
+  fixed! := [Job { name: "fixed" }]
+  fixed[0].name = "x" // ERROR: fija
+  fixed[0].rename("x") // ERROR: fija
+  store := Store { jobs: [] }
+  owned := Job { name: "owned" }
+  store.add(owned)
+  stdo.line(owned.name) // ERROR: ya no tiene valor
+  detached := store.jobs
+  stdo.line(store.count()) // ERROR: falta jobs
+  store.jobs = []
+  store.add(Job { name: "refilled" })
+}

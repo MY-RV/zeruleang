@@ -22,7 +22,7 @@ fn main() {
         println!("string presente");
     }
     let b: Option<bool> = Some(false);
-    if (b).is_some() {
+    if (b) == Some(true) {
         println!("bool presente");
     }
     take(None);

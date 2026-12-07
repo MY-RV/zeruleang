@@ -1,0 +1,41 @@
+struct Job {
+  name: string
+  attempts?: i32
+  enabled?: bool
+  values?: [i32?]
+}
+Job.describe(): string { return this.name }
+&Job.rename(name: string) { this.name = name }
+*Job.finish(): string { return this.name }
+
+find(xs: [Job], name: string): Job?, error? {
+  for j in xs {
+    if j.name == name { return j, nil }
+  }
+  return nil, error("no existe")
+}
+
+main() {
+  jobs := [Job { name: "build" }, Job { name: "ship", attempts: 2, enabled: false, values: [1, nil] }]
+  stdo.line("{jobs[0].attempts} {jobs[0].enabled}")
+  j, err := find(jobs, "ship")
+  if err != nil { stdo.line(err); return }
+  stdo.line("{j.name} {j.attempts}")
+  stdo.line(j.describe())
+  name := j.name
+  stdo.line("{name} {j.name}")
+  j.rename("deploy")
+  stdo.line(j.name)
+  if j.enabled { stdo.line("activo") } else { stdo.line("inactivo") }
+  n := j.attempts
+  if n != nil { stdo.line(n + 1) }
+  numbers := j.values
+  if numbers != nil {
+    numbers.push(3)
+    stdo.line("{numbers.len} {numbers[0]} {numbers[1]} {numbers[2]}")
+  }
+  stdo.line(j.finish())
+  stdo.line(jobs[1].name)
+  missing, failure := find(jobs, "missing")
+  stdo.line(failure)
+}

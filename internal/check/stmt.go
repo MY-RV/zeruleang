@@ -44,7 +44,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		if val.Type().Kind() == ir.KTuple {
 			c.errf(s.Pos, "todavía no: tuplas como valores; desarma con a, b := …")
 		}
-		c.consume(val, s.Name, s.Value.ExprPos())
+		val = c.consume(val, s.Name, s.Value.ExprPos())
 		return &ir.Let{Var: c.declare(s.Name, s.Pos, t, s.Fixed), Value: val}
 
 	case *syntax.MultiStmt:
@@ -74,7 +74,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			r.Value = c.expr(s.Value, c.fn.Ret)
 			c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
 			if _, tuple := r.Value.(*ir.TupleValue); !tuple {
-				c.consume(r.Value, "return", s.Value.ExprPos())
+				r.Value = c.consume(r.Value, "return", s.Value.ExprPos())
 			}
 		}
 		c.st.dead = true
@@ -127,7 +127,37 @@ func (c *checker) findLoop(label string) *loopCtx {
 }
 
 func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
-	id, ok := s.Target.(*syntax.Ident)
+	if target, ok := unparen(s.Target).(*syntax.Index); ok {
+		// La asignación simple evalúa el valor antes del lugar de destino.
+		var v ir.Expr
+		if s.Op == syntax.ASSIGN {
+			v = c.expr(s.Value, c.typeHint(target))
+			v = c.consume(v, "el elemento", s.Value.ExprPos())
+		}
+		x, ok := c.index(target).(*ir.Index)
+		if !ok {
+			if v == nil {
+				c.expr(s.Value, ir.Invalid)
+			}
+			return nil
+		}
+		c.mutable(x.X, target.Pos)
+		defer c.hold(x.X)()
+		if v == nil {
+			v = c.expr(s.Value, x.Type())
+		}
+		c.assignable(v, x.Type(), s.Value.ExprPos())
+		op := assignOps[s.Op]
+		if op != "=" && x.Type() != ir.Invalid && !(ir.IsNumeric(x.Type()) || x.Type() == ir.String && op == "+=") {
+			c.errf(s.Pos, "%s no aplica a %s", op, x.Type())
+		}
+		c.usePlace(x.X, s.Pos)
+		return &ir.IndexAssign{Target: x, Op: op, Value: v}
+	}
+	if sel, ok := unparen(s.Target).(*syntax.Selector); ok {
+		return c.fieldAssign(s, sel)
+	}
+	id, ok := unparen(s.Target).(*syntax.Ident)
 	if !ok {
 		c.errf(s.Target.ExprPos(), "todavía no: asignar a algo que no sea una variable")
 		return nil
@@ -148,6 +178,8 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		c.errf(id.Pos, "%s es un parámetro (préstamo); no se reasigna", id.Name)
 	case vi.fixed:
 		c.errf(id.Pos, "%s es fija (!); no se reasigna", id.Name)
+	case c.borrowed(vi.v):
+		c.errf(id.Pos, "%s tiene un préstamo activo; modifica después", id.Name)
 	}
 	if op != "=" {
 		c.use(vi, id.Pos)
@@ -160,10 +192,14 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 			c.errf(s.Pos, "%s no aplica a %s", op, t)
 		}
 	}
-	c.consume(val, id.Name, s.Value.ExprPos())
+	if op == "=" {
+		val = c.consume(val, id.Name, s.Value.ExprPos())
+	}
 	if op == "=" {
 		delete(c.st.moved, vi.v)
+		delete(c.st.holes, vi.v)
 		c.invalidate(vi.v)
+		delete(c.st.holes, vi.v)
 	}
 	vi.v.Reassigned = true
 	return &ir.Assign{Var: vi.v, Op: op, Value: val}
@@ -194,6 +230,7 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 	lc := &loopCtx{label: s.Label, depth: len(c.loops) + 1}
 	out := &ir.Loop{Label: s.Label}
 	c.invalidateLoop(s.Body)
+	c.invalidateLoopExpr(s.Cond)
 	entry := c.st.copy()
 	c.push()
 	switch s.Kind {
@@ -203,36 +240,52 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 		out.Kind = ir.LoopWhile
 		out.Cond = c.cond(s.Cond)
 	case syntax.ForIn:
-		out.Kind = ir.LoopRange
-		rng, ok := s.Iter.(*syntax.RangeExpr)
-		if !ok {
-			c.errf(s.Iter.ExprPos(), "todavía no: for … in sobre colecciones; por ahora rangos a..b")
-			break
-		}
-		if s.Key != "" {
-			c.errf(s.Pos, "for i, v in es para colecciones; en un rango usa for %s in …", s.Value)
-		}
-		lo, hi := c.operands(rng.Lo, rng.Hi, ir.Invalid)
-		t := lo.Type()
-		if _, ok := lo.Type().(*ir.Optional); ok {
-			c.emptyError(lo, rng.Lo.ExprPos())
-			t = ir.Invalid
-		}
-		if _, ok := hi.Type().(*ir.Optional); ok {
-			c.emptyError(hi, rng.Hi.ExprPos())
-			t = ir.Invalid
-		}
-		if t != ir.Invalid && hi.Type() != ir.Invalid {
-			if t != hi.Type() {
-				c.errf(rng.Pos, "el rango mezcla %s y %s", t, hi.Type())
-			} else if !ir.IsInt(t) {
-				c.errf(rng.Pos, "un rango necesita enteros, no %s", t)
+		c.loops = append(c.loops, lc)
+		if rng, ok := unparen(s.Iter).(*syntax.RangeExpr); ok {
+			out.Kind = ir.LoopRange
+			if s.Key != "" {
+				c.errf(s.Pos, "for i, v in es para colecciones; en un rango usa for %s in …", s.Value)
+			}
+			lo, hi := c.operands(rng.Lo, rng.Hi, ir.Invalid)
+			t := lo.Type()
+			if _, ok := lo.Type().(*ir.Optional); ok {
+				c.emptyError(lo, rng.Lo.ExprPos())
+				t = ir.Invalid
+			}
+			if _, ok := hi.Type().(*ir.Optional); ok {
+				c.emptyError(hi, rng.Hi.ExprPos())
+				t = ir.Invalid
+			}
+			if t != ir.Invalid && hi.Type() != ir.Invalid {
+				if t != hi.Type() {
+					c.errf(rng.Pos, "el rango mezcla %s y %s", t, hi.Type())
+				} else if !ir.IsInt(t) {
+					c.errf(rng.Pos, "un rango necesita enteros, no %s", t)
+				}
+			}
+			out.Lo, out.Hi, out.Incl = lo, hi, rng.Incl
+			out.Var = c.declare(s.Value, s.Pos, t, true)
+		} else {
+			out.Kind = ir.LoopArray
+			out.Iter = c.expr(s.Iter, ir.Invalid)
+			a, ok := out.Iter.Type().(*ir.Array)
+			t := ir.Invalid
+			if ok {
+				t = a.Elem
+			} else if out.Iter.Type() != ir.Invalid {
+				c.errf(s.Iter.ExprPos(), "for … in necesita un array o rango, llegó %s", out.Iter.Type())
+			}
+			lc.borrowed, lc.borrowedPath = place(out.Iter)
+			out.Var = c.declare(s.Value, s.Pos, t, true)
+			out.Var.Borrowed = true
+			if s.Key != "" {
+				out.Key = c.declare(s.Key, s.Pos, ir.I32, true)
 			}
 		}
-		out.Lo, out.Hi, out.Incl = lo, hi, rng.Incl
-		c.loops = append(c.loops, lc) // la variable del for vive dentro del loop
-		out.Var = c.declare(s.Value, s.Pos, t, true)
 		c.loops = c.loops[:len(c.loops)-1]
+	}
+	if s.Kind == syntax.ForIn {
+		entry = c.st.copy()
 	}
 	c.loops = append(c.loops, lc)
 	if s.Kind == syntax.ForCond {
@@ -245,6 +298,16 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 	// Vuelta siguiente: lo movido adentro de algo declarado afuera ya no está.
 	back := merge(append(lc.conts, c.st)...)
 	if !back.dead {
+		for v, hs := range back.holes {
+			if c.depth[v] >= lc.depth {
+				continue
+			}
+			for path, m := range hs {
+				if _, was := entry.holes[v][path]; !was {
+					c.errf(m.pos, "%s.%s se mueve dentro del for: en la siguiente vuelta ya no tiene valor. Usa clone", v.Name, path)
+				}
+			}
+		}
 		for v, m := range back.moved {
 			if _, was := entry.moved[v]; !was && c.depth[v] < lc.depth {
 				c.errf(m.pos, "%s se mueve dentro del for: en la siguiente vuelta ya no tiene valor. Usa clone %s", v.Name, v.Name)
@@ -304,7 +367,7 @@ func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
 	case len(call.Args) == 1:
 		p.Arg = c.expr(call.Args[0], ir.Invalid)
 		if t := p.Arg.Type(); t != ir.Invalid && !ir.IsPrintable(t) {
-			c.errf(call.Args[0].ExprPos(), "eso no tiene valor para imprimir")
+			c.printError(call.Args[0].ExprPos(), t, "imprimir")
 		}
 	}
 	return p
@@ -348,9 +411,13 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 			c.errf(n.Pos, "%s es un parámetro (préstamo); no se reasigna", n.Text)
 		} else if vi.fixed {
 			c.errf(n.Pos, "%s es fija (!); no se reasigna", n.Text)
+		} else if c.borrowed(vi.v) {
+			c.errf(n.Pos, "%s tiene un préstamo activo; modifica después", n.Text)
 		}
+		c.checkLoans(vi.v, "", "&", n.Pos)
 		c.assignable(&ir.Const{T: tup.Elems[i]}, vi.v.Type, n.Pos)
 		delete(c.st.moved, vi.v)
+		delete(c.st.holes, vi.v)
 		c.invalidate(vi.v)
 		vi.v.Reassigned = true
 		out.Vars = append(out.Vars, vi.v)
@@ -367,13 +434,22 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 func (c *checker) invalidateLoop(b *syntax.Block) {
 	for _, s := range b.Stmts {
 		switch s := s.(type) {
+		case *syntax.DeclStmt:
+			c.invalidateLoopExpr(s.Value)
+		case *syntax.ExprStmt:
+			c.invalidateLoopExpr(s.X)
+		case *syntax.ReturnStmt:
+			c.invalidateLoopExpr(s.Value)
 		case *syntax.AssignStmt:
+			c.invalidateLoopExpr(s.Target)
+			c.invalidateLoopExpr(s.Value)
 			if id, ok := s.Target.(*syntax.Ident); ok {
 				if v := c.lookup(id.Name); v != nil {
 					c.invalidate(v.v)
 				}
 			}
 		case *syntax.MultiStmt:
+			c.invalidateLoopExpr(s.Value)
 			if !s.Define {
 				for _, n := range s.Names {
 					if v := c.lookup(n.Text); v != nil {
@@ -382,6 +458,7 @@ func (c *checker) invalidateLoop(b *syntax.Block) {
 				}
 			}
 		case *syntax.IfStmt:
+			c.invalidateLoopExpr(s.Cond)
 			c.invalidateLoop(s.Then)
 			switch e := s.Else.(type) {
 			case *syntax.Block:
@@ -390,9 +467,81 @@ func (c *checker) invalidateLoop(b *syntax.Block) {
 				c.invalidateLoop(&syntax.Block{Stmts: []syntax.Stmt{e}})
 			}
 		case *syntax.ForStmt:
+			c.invalidateLoopExpr(s.Cond)
+			c.invalidateLoopExpr(s.Iter)
 			c.invalidateLoop(s.Body)
 		case *syntax.Block:
 			c.invalidateLoop(s)
 		}
+	}
+}
+
+// Prestar el opcional completo de forma exclusiva también puede cambiar su presencia.
+func (c *checker) invalidateLoopExpr(e syntax.Expr) {
+	if e == nil {
+		return
+	}
+	switch e := unparen(e).(type) {
+	case *syntax.Call:
+		var fn *ir.Func
+		switch f := e.Fun.(type) {
+		case *syntax.Ident:
+			fn = c.funcs[f.Name]
+		case *syntax.Selector:
+			if f.Associated {
+				if id, ok := f.X.(*syntax.Ident); ok {
+					fn = c.funcs[id.Name+":"+f.Name]
+				}
+			} else if st, ok := c.typeHint(f.X).(*ir.Struct); ok {
+				fn = c.funcs[st.Name+"."+f.Name]
+			}
+		}
+		for i, a := range e.Args {
+			if fn != nil && i < len(fn.Params) {
+				p := fn.Params[i]
+				if id, ok := unparen(a).(*syntax.Ident); ok && p.Mode == "&" && p.Type.Kind() == ir.KOptional && !ir.IsCopy(p.Type) {
+					if vi := c.lookup(id.Name); vi != nil && vi.v.Type == p.Type {
+						c.invalidate(vi.v)
+					}
+				}
+			}
+			c.invalidateLoopExpr(a)
+		}
+		c.invalidateLoopExpr(e.Fun)
+	case *syntax.Binary:
+		c.invalidateLoopExpr(e.X)
+		c.invalidateLoopExpr(e.Y)
+	case *syntax.Unary:
+		c.invalidateLoopExpr(e.X)
+	case *syntax.CloneExpr:
+		c.invalidateLoopExpr(e.X)
+	case *syntax.Selector:
+		c.invalidateLoopExpr(e.X)
+	case *syntax.Index:
+		c.invalidateLoopExpr(e.X)
+		c.invalidateLoopExpr(e.At)
+	case *syntax.Ternary:
+		c.invalidateLoopExpr(e.Cond)
+		c.invalidateLoopExpr(e.A)
+		c.invalidateLoopExpr(e.B)
+	case *syntax.StringLit:
+		for _, p := range e.Parts {
+			c.invalidateLoopExpr(p.Expr)
+		}
+	case *syntax.ArrayLit:
+		for _, x := range e.Elems {
+			c.invalidateLoopExpr(x)
+		}
+	case *syntax.TupleExpr:
+		for _, x := range e.Elems {
+			c.invalidateLoopExpr(x)
+		}
+	case *syntax.StructLit:
+		for _, f := range e.Fields {
+			c.invalidateLoopExpr(f.Value)
+		}
+	case *syntax.RangeExpr:
+		c.invalidateLoopExpr(e.Lo)
+		c.invalidateLoopExpr(e.Hi)
 	}
 }

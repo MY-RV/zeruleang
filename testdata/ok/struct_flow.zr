@@ -1,0 +1,18 @@
+struct Item { text: string }
+choose(c: bool): Item { return c ? Item { text: "a" } : Item { text: "b" } }
+main() {
+  a := choose(true)
+  b := clone a
+  if true { a.text = "c" }
+  for _ in 0..2 { stdo.line(b.text) }
+  stdo.line(a.text)
+  c := true ? a : b
+  stdo.line(c.text)
+  mutuallyExclusive()
+}
+take(i: *Item): string { return i.text }
+mutuallyExclusive() {
+  i := Item { text: "one branch" }
+  s := true ? take(i) : take(i)
+  stdo.line(s)
+}

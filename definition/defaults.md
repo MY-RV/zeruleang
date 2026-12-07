@@ -11,6 +11,18 @@ Formato: regla · referente · ejemplo corto.
 - Recortar un string es por **bytes**; cortar a mitad de un carácter se detiene (limitación). · Rust `&s[a..b]`
 - Interpolación `"{expr}"`; `{{` y `}}` escriben llaves literales. · Rust `format!`
 
+## Arrays
+
+- `.len` es una propiedad de tipo `i32`, sin paréntesis. · Java/C# (Rust usa `usize`)
+- Guardar o entregar un elemento no copiable de un array (o uno de sus campos) lo clona;
+  leerlo no lo mueve. · Rust `Clone`, regla de vistas de zerulean
+- `&[T]` presta el array completo de forma exclusiva y permite `push`; `[T]` solo presta
+  una vista de lectura y `*[T]` entrega el valor. · Rust `&mut Vec<T>` / `&[T]` / `Vec<T>`
+- El método para agregar un elemento se llama `push`. · TS/Rust
+- En `for i, v in xs`, el índice `i` es `i32`. · Sintaxis de Go; tipo como Java/C#
+- Los índices se evalúan en orden; `=` evalúa primero el valor, `+=` primero el destino,
+  y `push` primero el receptor. · Rust
+
 ## Flujo
 
 - `if` usado como valor sin `else` no compila. · Rust
@@ -35,6 +47,12 @@ Formato: regla · referente · ejemplo corto.
 
 ## Opcionales y errores
 
+- Una condición `bool?` es verdadera solo con `true` presente; `nil` y `false` son falsy.
+  Para los demás `T?`, la condición solo prueba presencia. · Decisiones de zerulean; Rust `Some(true)`
+- Un campo `n?: T` puede omitirse del literal y empieza en `nil`; un campo `n: T?` sigue
+  siendo requerido. · TS (campo opcional), Rust `Option::None`
+- Los campos no copiables de un payload opcional se entregan como copias de una vista;
+  entregar el payload completo sí mueve el opcional local. · Rust `Option::as_ref` y `Clone`
 - Imprimir o interpolar un `T?` muestra su valor presente o el texto `nil`, sin moverlo.
   · Rust `Option::as_ref` y `Display`; nombre del vacío de Go / zerulean
 - Una asignación de tupla evalúa el retorno una sola vez y promueve cada componente `T`
@@ -53,6 +71,18 @@ Formato: regla · referente · ejemplo corto.
 - Fin de línea termina el statement (como Go); `;` también. · Go
 
 ## Structs
+
+- Struct chico = todos sus campos primitivos sin `string`, u opcionales de esos tipos;
+  se copia al asignar o entregar. · Rust `Copy`
+- Los demás structs poseen sus campos; `clone` copia el contenido completo. · Rust `Clone`
+- Los campos `string` se guardan como valores propios; un literal o préstamo se convierte al guardar. · Rust `String`
+- Los parámetros de string, array y struct sin marca prestan; `&T` presta exclusivo y `*T` entrega el valor. · Rust `&T` / `&mut T` / `T`
+- Mover un campo propio deja un hueco; reasignarlo lo rellena. Los campos fijos o prestados se clonan al entregar. · Rust (regla de copias de zerulean)
+- Los ciclos de campos por valor no compilan: el tipo necesita tamaño finito. · Rust
+- Un opcional no rompe un ciclo de campos por valor; un array sí aporta indirección.
+  · Rust `Option<T>` / `Vec<T>`
+- Métodos y funciones asociadas de un mismo tipo comparten nombres; no se sobrecargan. · Rust `impl`
+- Una llamada puede prestar campos distintos; los préstamos exclusivos de rutas solapadas no se combinan. · Rust
 
 - Llamar un método sobre un struct con un campo movido (hueco) no compila. · Rust
 

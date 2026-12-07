@@ -1,0 +1,20 @@
+struct String { value: string }
+struct Option { value: i32 }
+struct ZrError { value: i32 }
+struct Point { x: i32 }
+&Point.edit() { this.x += 1 }
+main() {
+  e: error? = error("ok")
+  stdo.line(e)
+  p: Point? = Point { x: 1 }
+  if p != nil {
+    p.x = 2
+    p.edit()
+    stdo.line(p.x)
+  }
+  numbers: [i32]? = [1]
+  if numbers != nil {
+    numbers[0] = 3
+    stdo.line(numbers[0])
+  }
+}

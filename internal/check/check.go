@@ -35,11 +35,12 @@ type state struct {
 	moved map[*ir.Var]movedAt
 	known map[*ir.Var]bool    // presencia comprobada de una local opcional
 	pairs map[*ir.Var]*ir.Var // pareja o valor o error, mientras ninguno cambie
-	dead  bool                // después de return/break/continue: no se llega aquí
+	holes map[*ir.Var]map[string]movedAt
+	dead  bool // después de return/break/continue: no se llega aquí
 }
 
 func (s *state) copy() *state {
-	n := &state{moved: make(map[*ir.Var]movedAt, len(s.moved)), dead: s.dead}
+	n := &state{moved: make(map[*ir.Var]movedAt, len(s.moved)), dead: s.dead, holes: map[*ir.Var]map[string]movedAt{}}
 	for k, v := range s.moved {
 		n.moved[k] = v
 	}
@@ -51,12 +52,18 @@ func (s *state) copy() *state {
 	for k, v := range s.pairs {
 		n.pairs[k] = v
 	}
+	for v, hs := range s.holes {
+		n.holes[v] = map[string]movedAt{}
+		for path, m := range hs {
+			n.holes[v][path] = m
+		}
+	}
 	return n
 }
 
 // merge une caminos: una variable movida en cualquiera queda movida.
 func merge(ss ...*state) *state {
-	out := &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, dead: true}
+	out := &state{moved: map[*ir.Var]movedAt{}, holes: map[*ir.Var]map[string]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, dead: true}
 	for _, s := range ss {
 		if s.dead {
 			continue
@@ -81,6 +88,14 @@ func merge(ss ...*state) *state {
 			}
 		}
 		out.dead = false
+		for v, hs := range s.holes {
+			if out.holes[v] == nil {
+				out.holes[v] = map[string]movedAt{}
+			}
+			for path, m := range hs {
+				out.holes[v][path] = m
+			}
+		}
 		for k, v := range s.moved {
 			if _, ok := out.moved[k]; !ok {
 				out.moved[k] = v
@@ -99,47 +114,82 @@ func (c *checker) invalidate(v *ir.Var) {
 }
 
 type loopCtx struct {
-	label  string
-	depth  int
-	breaks []*state
-	conts  []*state
+	label        string
+	depth        int
+	breaks       []*state
+	conts        []*state
+	borrowed     *ir.Var
+	borrowedPath string
+}
+
+type loan struct {
+	v          *ir.Var
+	path, mode string
 }
 
 type checker struct {
-	errs  []syntax.Error
-	funcs map[string]*ir.Func
-	fpos  map[string]syntax.Pos
-	scope *scope
-	fn    *ir.Func
-	st    *state
-	loops []*loopCtx
-	depth map[*ir.Var]int
+	loans   []loan
+	structs map[string]*ir.Struct
+	errs    []syntax.Error
+	funcs   map[string]*ir.Func
+	fpos    map[string]syntax.Pos
+	scope   *scope
+	fn      *ir.Func
+	st      *state
+	loops   []*loopCtx
+	depth   map[*ir.Var]int
 }
 
 // Check revisa un archivo y devuelve la IR, o los errores.
 func Check(f *syntax.File) (*ir.Program, []syntax.Error) {
-	c := &checker{funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}}
+	c := &checker{funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}}
 	prog := &ir.Program{}
+	c.structDecls(f, prog)
 	decls := map[*ir.Func]*syntax.FuncDecl{}
 	for _, d := range f.Funcs {
-		if prelude[d.Name] {
-			c.errf(d.Pos, "%s es del preludio; usa otro nombre", d.Name)
+		key := d.Name
+		var owner *ir.Struct
+		if d.Receiver != "" {
+			owner = c.structs[d.Receiver]
+			if owner == nil {
+				c.errf(d.Pos, "tipo desconocido %s", d.Receiver)
+				continue
+			}
+			sep := "."
+			if d.Associated {
+				sep = ":"
+			}
+			key = d.Receiver + sep + d.Name
+		} else if prelude[d.Name] || c.structs[d.Name] != nil || d.Name == "this" {
+			c.errf(d.Pos, "%s ya está reservado; usa otro nombre", d.Name)
 			continue
 		}
-		if p, ok := c.fpos[d.Name]; ok {
-			c.errf(d.Pos, "%s() ya existe (línea %d)", d.Name, p.Line)
+		if owner != nil {
+			alternate := d.Receiver + "." + d.Name
+			if !d.Associated {
+				alternate = d.Receiver + ":" + d.Name
+			}
+			if prev, ok := c.fpos[alternate]; ok {
+				c.errf(d.Pos, "%s ya existe en %s (línea %d)", d.Name, d.Receiver, prev.Line)
+				continue
+			}
+		}
+		if p, ok := c.fpos[key]; ok {
+			c.errf(d.Pos, "%s() ya existe (línea %d)", key, p.Line)
 			continue
 		}
-		fn := &ir.Func{Name: d.Name, Ret: ir.Void}
+		fn := &ir.Func{Name: d.Name, Ret: ir.Void, Owner: owner, Associated: d.Associated}
 		if d.Ret != nil {
 			fn.Ret = c.resolveType(d.Ret)
 		}
-		for _, p := range d.Params {
-			fn.Params = append(fn.Params, &ir.Var{Name: p.Name, Type: c.resolveType(p.Type), Param: true})
+		if owner != nil && !d.Associated {
+			fn.Receiver = &ir.Var{Name: "this", Type: owner, Param: true, Mode: d.ReceiverMark}
 		}
-		c.funcs[d.Name] = fn
-		c.fpos[d.Name] = d.Pos
-		decls[fn] = d
+		for _, p := range d.Params {
+			t := c.paramType(p.Type)
+			fn.Params = append(fn.Params, &ir.Var{Name: p.Name, Type: t, Param: true, Mode: p.Type.Mark})
+		}
+		c.funcs[key], c.fpos[key], decls[fn] = fn, d.Pos, d
 		prog.Funcs = append(prog.Funcs, fn)
 	}
 	if main, ok := c.funcs["main"]; !ok {
@@ -177,11 +227,16 @@ func (c *checker) errf(p syntax.Pos, f string, a ...any) {
 func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.fn = fn
 	c.scope = &scope{vars: map[string]*varInfo{}}
-	c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}}
+	c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}}
 	c.loops = nil
+	c.loans = nil
+	if fn.Receiver != nil {
+		c.scope.vars["this"] = &varInfo{v: fn.Receiver, pos: d.Pos, fixed: fn.Receiver.Mode == ""}
+		c.depth[fn.Receiver] = 0
+	}
 	for i, p := range d.Params {
 		v := c.declare(p.Name, p.Pos, fn.Params[i].Type, true)
-		v.Param = true
+		v.Param, v.Mode = true, p.Type.Mark
 		fn.Params[i] = v
 	}
 	fn.Body = c.block(d.Body)
@@ -211,6 +266,10 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 		c.errf(pos, "%s ya existe (línea %d); zerulean no permite redeclarar ni tapar nombres: usa otro, o _%s si es re-inicializable", name, old.pos.Line, name)
 	case c.funcs[name] != nil:
 		c.errf(pos, "%s ya existe: es una función (línea %d)", name, c.fpos[name].Line)
+	case c.structs[name] != nil:
+		c.errf(pos, "%s ya existe: es un struct", name)
+	case name == "this":
+		c.errf(pos, "this está reservado para el receptor de un método")
 	case prelude[name]:
 		c.errf(pos, "%s es del preludio; usa otro nombre", name)
 	}
@@ -224,6 +283,11 @@ func (c *checker) pop()  { c.scope = c.scope.parent }
 
 // use: leer una variable que ya se movió es error (como Rust).
 func (c *checker) use(vi *varInfo, p syntax.Pos) {
+	c.useRoot(vi, p)
+	c.usePath(vi.v, "", p)
+}
+
+func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 	if m, ok := c.st.moved[vi.v]; ok && !c.st.dead {
 		dest := "a " + m.to
 		if m.to == "return" {
@@ -235,23 +299,87 @@ func (c *checker) use(vi *varInfo, p syntax.Pos) {
 }
 
 // consume: guardar o devolver una variable dueña la mueve (x := y mueve, como Rust).
-func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) {
+func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	switch x := x.(type) {
 	case *ir.Some:
-		c.consume(x.X, to, p)
+		x.X = c.consume(x.X, to, p)
+		return x
 	case *ir.TupleValue:
-		for _, e := range x.Elems {
-			c.consume(e, to, p)
+		for i, elem := range x.Elems {
+			x.Elems[i] = c.consume(elem, to, p)
 		}
-	case *ir.Unwrap:
-		c.consume(x.X, to, p)
-	case *ir.VarRef:
-		if x.Var.Param || ir.IsCopy(x.Var.Type) {
-			return
-		}
-		c.st.moved[x.Var] = movedAt{pos: p, to: to}
-		c.invalidate(x.Var)
+		return x
 	}
+	if x.Type() == ir.Invalid || ir.IsCopy(x.Type()) {
+		return x
+	}
+	v, path := place(x)
+	if v == nil {
+		return x
+	}
+	if v.Borrowed || v.Param && v.Mode != "*" || fixedPath(x) || indexed(x) || optionalField(x) {
+		_, directIndex := x.(*ir.Index)
+		if _, unwrapped := x.(*ir.Unwrap); !unwrapped && ((x.Type() == ir.String || x.Type().Kind() == ir.KArray) && path == "" || x.Type().Kind() == ir.KArray && directIndex) {
+			return x
+		}
+		c.checkLoans(v, path, "", p)
+		return &ir.Clone{X: x}
+	}
+	if c.borrowedPath(v, path) {
+		c.errf(p, "%s tiene un préstamo activo; usa clone %s", v.Name, v.Name)
+		return x
+	}
+	c.checkLoans(v, path, "*", p)
+	if path == "" {
+		c.st.moved[v] = movedAt{pos: p, to: to}
+		c.invalidate(v)
+	} else {
+		if c.st.holes == nil {
+			c.st.holes = map[*ir.Var]map[string]movedAt{}
+		}
+		if c.st.holes[v] == nil {
+			c.st.holes[v] = map[string]movedAt{}
+		}
+		c.st.holes[v][path] = movedAt{pos: p, to: to}
+	}
+	return x
+}
+
+func (c *checker) borrowed(v *ir.Var) bool { return c.borrowedPath(v, "") }
+
+func (c *checker) borrowedPath(v *ir.Var, path string) bool {
+	for _, loop := range c.loops {
+		if loop.borrowed == v && overlap(loop.borrowedPath, path) {
+			return true
+		}
+	}
+	return false
+}
+
+func root(x ir.Expr) *ir.Var { v, _ := place(x); return v }
+
+func indexed(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.Index:
+		return true
+	case *ir.FieldRef:
+		return indexed(x.X)
+	case *ir.Unwrap:
+		return indexed(x.X)
+	}
+	return false
+}
+
+func (c *checker) usePlace(x ir.Expr, p syntax.Pos) {
+	if v := root(x); v != nil {
+		c.useRoot(&varInfo{v: v}, p)
+	}
+}
+
+func (c *checker) hold(x ir.Expr) func() {
+	n := len(c.loans)
+	c.borrowExpr(x)
+	return func() { c.loans = c.loans[:n] }
 }
 
 func valueOrError(f *ir.Func) bool {
@@ -295,4 +423,18 @@ func valueOrError(f *ir.Func) bool {
 	}
 	walk(f.Body)
 	return valid && count > 0
+}
+
+// Los campos de un payload opcional se leen como vistas; mover exige extraer el payload completo.
+func optionalField(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.FieldRef:
+		if _, ok := x.X.(*ir.Unwrap); ok {
+			return true
+		}
+		return optionalField(x.X)
+	case *ir.Index:
+		return optionalField(x.X)
+	}
+	return false
 }

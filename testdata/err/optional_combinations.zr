@@ -1,0 +1,35 @@
+struct Job { name: string; count?: i32 }
+&Job.rename(name: string) { this.name = name }
+needs(j: *Job?) { }
+main() {
+  j: Job? = nil
+  stdo.line(j.name) // ERROR: j puede estar vacío
+  if j != nil {
+    j = nil
+    stdo.line(j.name) // ERROR: j puede estar vacío
+  }
+  if j != nil {
+    needs(j)
+    stdo.line(j.name) // ERROR: j ya no tiene valor
+  }
+  job := Job { name: "x" }
+  if job.count != nil { stdo.line(job.count + 1) } // ERROR: puede estar vacío
+  xs: [i32?] = [nil]
+  if xs[0] != nil { stdo.line(xs[0] + 1) } // ERROR: puede estar vacío
+}
+
+exclusive(j: &Job?) { }
+acrossCalls() {
+  j: Job? = Job { name: "x" }
+  if j == nil { return }
+  exclusive(j)
+  stdo.line(j.name) // ERROR: j puede estar vacío
+}
+acrossIterations() {
+  j: Job? = Job { name: "x" }
+  if j == nil { return }
+  for {
+    stdo.line(j.name) // ERROR: j puede estar vacío
+    exclusive(j)
+  }
+}

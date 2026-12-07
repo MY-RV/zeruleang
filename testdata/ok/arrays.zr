@@ -1,0 +1,20 @@
+sum(xs: [i32]): i32 {
+  total := 0
+  for v in xs { total += v }
+  return total
+}
+main() {
+  xs := [
+    1,
+    2,
+    3,
+  ]
+  names: [string] = []
+  names.push("ana")
+  xs[0] = 10
+  xs[1] += 5
+  for i, v in xs { stdo.line("{i}: {v}") }
+  stdo.line("{sum(xs)} {xs.len}")
+  for i in 0..xs.len { stdo.line("{xs[i]}") }
+  stdo.line(names[0])
+}

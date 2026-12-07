@@ -1,0 +1,13 @@
+struct Point { x: i32; y!: bool }
+*Point.get(): i32 { return this.x }
+&Point.inc() { this.x += 1 }
+copy(p: *Point): Point { return p }
+main() {
+  p! := Point { x: 4, y: true }
+  q := p
+  r := copy(p)
+  q.inc()
+  stdo.line("{p.get()} {p.x} {q.x} {r.x}")
+  q.x = 9
+  stdo.line(q.x)
+}

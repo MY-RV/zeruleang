@@ -1,0 +1,2 @@
+struct Loop { next?: Loop } // ERROR: ciclo de campos
+main() { }

@@ -1,0 +1,34 @@
+struct Job { id!: i32; name: string }
+&Job.rename(name: string) { this.name = name }
+Job.describe(): string { return "{this.id}: {this.name}" }
+*Job.finish(): string { return this.name }
+struct Count { value: i32 }
+main() {
+  jobs: [Job] = []
+  jobs.push(Job { id: 1, name: "ana" })
+  jobs.push(Job { id: 2, name: "bea" })
+  for j in jobs { stdo.line(j.name) }
+  jobs[0].name = "x"
+  first := jobs[0]
+  first.name = "copy"
+  name := jobs[0].name
+  jobs[0].name += "!"
+  stdo.line("{name} {jobs[0].name} {first.name}")
+  jobs[0].rename("changed")
+  stdo.line(jobs[0].describe())
+  done := jobs[1].finish()
+  stdo.line("{done} {jobs[1].name}")
+  snapshot := clone jobs
+  jobs[0].name = "later"
+  stdo.line("{snapshot[0].name} {jobs[0].name}")
+  counts := [Count { value: 1 }, Count { value: 2 }]
+  count := counts[0]
+  count.value += 1
+  stdo.line("{counts[0].value} {count.value}")
+  for c in counts {
+    copied := c
+    stdo.line(copied.value)
+  }
+  counts[0].value += counts[1].value
+  stdo.line("{counts[0].value} {counts[1].value}")
+}

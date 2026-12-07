@@ -32,6 +32,7 @@ const (
 	STRING
 
 	// palabras clave
+	STRUCT
 	IF
 	ELIF
 	ELSE
@@ -89,7 +90,8 @@ const (
 )
 
 var keywords = map[string]Kind{
-	"if": IF, "elif": ELIF, "else": ELSE, "for": FOR, "in": IN,
+	"struct": STRUCT,
+	"if":     IF, "elif": ELIF, "else": ELSE, "for": FOR, "in": IN,
 	"return": RETURN, "break": BREAK, "continue": CONTINUE,
 	"true": TRUE, "false": FALSE, "nil": NIL, "clone": CLONE,
 	"pub": PUB, "prv": PRV, "loc": LOC, "itn": ITN,
@@ -205,6 +207,9 @@ func (l *lexer) run() {
 		c := l.src[l.off]
 		rest := l.src[l.off:]
 		switch {
+		case c == ';':
+			l.emit(NEWLINE, "", p)
+			l.advance(1)
 		case c == '\n':
 			if l.needSemi() {
 				l.emit(NEWLINE, "", p)

@@ -100,6 +100,9 @@ func IsPrintable(t Type) bool {
 
 // IsCopy indica valores que se pueden usar sin moverlos.
 func IsCopy(t Type) bool {
+	if s, ok := t.(*Struct); ok {
+		return s.Small
+	}
 	if o, ok := t.(*Optional); ok {
 		return IsCopy(o.Elem)
 	}
@@ -131,6 +134,7 @@ func Bits(t Type) uint {
 
 // Struct: nominal, un puntero por declaración.
 type Struct struct {
+	Small  bool
 	Name   string
 	Fields []*Field
 }
@@ -223,22 +227,28 @@ func TupleOf(elems ...Type) *Tuple {
 }
 
 type Program struct {
-	Funcs []*Func
+	Structs []*Struct
+	Funcs   []*Func
 }
 
 type Func struct {
+	ValueOrError bool // cada retorno tiene exactamente un valor o un error
+	Owner        *Struct
+	Receiver     *Var
+	Associated   bool
 	Name         string
 	Params       []*Var
 	Ret          Type // Void si no devuelve
 	Body         *Block
-	ValueOrError bool // cada retorno tiene exactamente un valor o un error
 }
 
 type Var struct {
+	Mode       string // "" préstamo, "&" exclusivo, "*" valor
 	Name       string
 	Type       Type
-	Param      bool // parámetro: préstamo (vista)
-	Reassigned bool // se le asigna después de declararla
+	Param      bool // parámetro
+	Borrowed   bool // elemento prestado de un for; los parámetros usan Mode
+	Reassigned bool // se reasigna o modifica después de declararla
 }
 
 type Block struct {
@@ -258,6 +268,12 @@ type Assign struct {
 	Value Expr
 }
 
+type IndexAssign struct {
+	Target *Index
+	Op     string
+	Value  Expr
+}
+
 type ExprStmt struct{ X Expr }
 
 type Return struct{ Value Expr } // Value nil = sin valor
@@ -274,6 +290,7 @@ const (
 	LoopInfinite LoopKind = iota
 	LoopWhile
 	LoopRange
+	LoopArray
 )
 
 type Loop struct {
@@ -284,6 +301,8 @@ type Loop struct {
 	Lo, Hi Expr // LoopRange
 	Incl   bool
 	Body   *Block
+	Iter   Expr // LoopArray
+	Key    *Var // índice opcional, i32
 }
 
 type Break struct{ Label string }
@@ -296,16 +315,17 @@ type Print struct {
 	Arg     Expr // nil = solo salto de línea
 }
 
-func (*Let) isStmt()      {}
-func (*Assign) isStmt()   {}
-func (*ExprStmt) isStmt() {}
-func (*Return) isStmt()   {}
-func (*If) isStmt()       {}
-func (*Loop) isStmt()     {}
-func (*Break) isStmt()    {}
-func (*Continue) isStmt() {}
-func (*Print) isStmt()    {}
-func (*Block) isStmt()    {}
+func (*Let) isStmt()         {}
+func (*Assign) isStmt()      {}
+func (*IndexAssign) isStmt() {}
+func (*ExprStmt) isStmt()    {}
+func (*Return) isStmt()      {}
+func (*If) isStmt()          {}
+func (*Loop) isStmt()        {}
+func (*Break) isStmt()       {}
+func (*Continue) isStmt()    {}
+func (*Print) isStmt()       {}
+func (*Block) isStmt()       {}
 
 type Expr interface{ Type() Type }
 
@@ -342,8 +362,9 @@ type Unary struct {
 }
 
 type Call struct {
-	Func *Func
-	Args []Expr
+	Receiver Expr
+	Func     *Func
+	Args     []Expr
 }
 
 // Cond: c ? a : b
@@ -378,6 +399,10 @@ type Unwrap struct{ X Expr }
 
 func (e *Unwrap) Type() Type { return e.X.Type().(*Optional).Elem }
 
+type OptionalTruth struct{ X Expr }
+
+func (e *OptionalTruth) Type() Type { return Bool }
+
 type HasValue struct{ X Expr }
 
 func (e *HasValue) Type() Type { return Bool }
@@ -403,3 +428,48 @@ type Destructure struct {
 }
 
 func (*Destructure) isStmt() {}
+
+// ArrayLit crea un array dueño; Index lee un elemento sin moverlo.
+type ArrayLit struct {
+	T     *Array
+	Elems []Expr
+}
+type Index struct {
+	X, At Expr
+	T     Type
+}
+type Len struct{ X Expr }
+type Push struct{ X, Value Expr }
+
+func (e *ArrayLit) Type() Type { return e.T }
+func (e *Index) Type() Type    { return e.T }
+func (e *Len) Type() Type      { return I32 }
+func (e *Push) Type() Type     { return Void }
+func IsOwned(t Type) bool      { return !IsCopy(t) && t != Invalid && t != Void && t != Never }
+
+type FieldRef struct {
+	X     Expr
+	Field *Field
+}
+
+func (e *FieldRef) Type() Type { return e.Field.Type }
+
+type StructLit struct {
+	Struct *Struct
+	Fields []FieldValue
+}
+
+type FieldValue struct {
+	Field *Field
+	Value Expr
+}
+
+func (e *StructLit) Type() Type { return e.Struct }
+
+type FieldAssign struct {
+	Target *FieldRef
+	Op     string
+	Value  Expr
+}
+
+func (*FieldAssign) isStmt() {}

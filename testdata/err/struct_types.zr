@@ -1,0 +1,15 @@
+struct Bad {
+  optional?: string
+  unknown: Missing // ERROR: tipo desconocido Missing
+  duplicated: i32
+  duplicated: bool // ERROR: campo duplicated repetido
+}
+struct Loop { next: Loop } // ERROR: ciclo de campos
+struct Same { value: i32 }
+struct Same { other: bool } // ERROR: ya existe
+Same.method() {}
+Same:method() {} // ERROR: ya existe
+main() {
+  this := 1 // ERROR: this está reservado
+  nope := Missing { value: 1 } // ERROR: tipo desconocido Missing
+}

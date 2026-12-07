@@ -1,0 +1,23 @@
+struct Job { name: string }
+Job.optional(): Job?, error? { return this, nil }
+inspect(j: Job?) {
+  local := j
+  if local != nil { stdo.line(local.name) }
+}
+exclusive(j: &Job?) { stdo.line(j != nil) }
+keep(j: *Job?): Job? { return j }
+main() {
+  j: Job? = Job { name: "prestado" }
+  inspect(j)
+  if j != nil {
+    inspect(j)
+    copy, err := j.optional()
+    if err != nil { return }
+    stdo.line(copy.name)
+    exclusive(j)
+    if j != nil {
+      owned := keep(j)
+      if owned != nil { stdo.line(owned.name) }
+    }
+  }
+}

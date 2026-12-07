@@ -1,0 +1,36 @@
+struct Point { x: i32 }
+struct Flags { active?: bool; count?: i32 }
+show(xs: [i32?]) {
+  for i, value in xs { stdo.line("{i}: {value}") }
+}
+main() {
+  xs: [i32?] = [1, nil, 3]
+  xs.push(nil)
+  xs.push(5)
+  xs[1] = 2
+  show(xs)
+  value := xs[0]
+  if value != nil { stdo.line(value + 10) }
+  for v in xs {
+    if v != nil { stdo.line(v + 1) }
+  }
+  text: [string?] = ["one", nil]
+  first := text[0]
+  if first != nil { stdo.line(first) }
+  stdo.line(text[0])
+  points: [Point?] = [Point { x: 7 }, nil]
+  p := points[0]
+  if p != nil {
+    q := p
+    stdo.line("{p.x} {q.x}")
+  }
+  flags := Flags {}
+  flags2 := flags
+  stdo.line("{flags.active} {flags2.count}")
+  flags.active = false
+  if flags.active { stdo.line("error") } else { stdo.line("false") }
+  flags.active = true
+  if flags.active { stdo.line("true") }
+  outer: [i32?]? = [nil, 9]
+  if outer != nil { stdo.line("{outer.len} {outer[1]}") }
+}

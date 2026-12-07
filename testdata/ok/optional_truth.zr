@@ -1,0 +1,27 @@
+choose(ok: bool): bool?, error? {
+  if ok { return false, nil }
+  return nil, error("falló")
+}
+main() {
+  b: bool? = nil
+  if b { stdo.line("incorrecto") } else { stdo.line("nil: false") }
+  b = false
+  if b { stdo.line("incorrecto") } else { stdo.line("false: false") }
+  if b != nil { stdo.line("presente: {b}") }
+  b = true
+  if b { stdo.line("true: true") }
+  for b { stdo.line("vuelta"); b = false }
+  stdo.line(!b)
+  if b || true { stdo.line("or") }
+  if b && true { stdo.line("incorrecto") }
+  values: [bool?] = [nil, false, true]
+  for v in values {
+    if v { stdo.line("sí") } else { stdo.line("no") }
+  }
+  zero: i32? = 0
+  empty: string? = ""
+  if zero && empty { stdo.line("0 y string presentes") }
+  value, err := choose(true)
+  if err != nil { return }
+  if value { stdo.line("incorrecto") } else { stdo.line("valor false") }
+}

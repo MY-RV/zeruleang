@@ -1,0 +1,25 @@
+struct Job { name: string }
+&Job.edit() { this.name = "x" }
+*Job.take(): string { return this.name }
+Job:new(): Job {
+  stdo.line(this) // ERROR: this solo existe
+  return Job { name: "new" }
+}
+borrow(j: Job) { j.edit() } // ERROR: préstamo de lectura
+exclusive(j: &Job) { j.name = "ok" }
+keep(j: *Job) { stdo.line(j.name) }
+main() {
+  j! := Job:new()
+  j.edit() // ERROR: fija (!)
+  exclusive(j) // ERROR: fija (!)
+  j.unknown() // ERROR: no tiene el método unknown
+  Job:unknown() // ERROR: no tiene la función asociada unknown
+  Job.edit() // ERROR: Job no existe
+  j.edit(1) // ERROR: pide 0 argumento(s)
+  j.take()
+  stdo.line(j.name) // ERROR: ya no tiene valor
+  k := Job { name: "k" }
+  keep(k)
+  stdo.line(k.name) // ERROR: ya no tiene valor
+  exclusive(Job { name: "temporary" }) // ERROR: necesita una variable mutable
+}

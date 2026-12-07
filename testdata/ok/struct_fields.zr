@@ -1,0 +1,23 @@
+struct Leaf { text: string }
+struct Tree { left: Leaf; right: Leaf; id!: string }
+Leaf.text(): string { return this.text }
+&Leaf.append(s: string) { this.text += s }
+Tree.copyId(): string { return this.id }
+join(a: &Leaf, b: Leaf) { a.text += b.text }
+take(s: *Leaf): string { return s.text }
+main() {
+  t := Tree { left: Leaf { text: "left" }, right: Leaf { text: "right" }, id: "fixed" }
+  join(t.left, t.right)
+  t.left.append("!")
+  copied := clone t
+  moved := t.left
+  stdo.line("{moved.text} {t.right.text}")
+  t.left = Leaf { text: "new" }
+  stdo.line("{t.left.text()} {copied.left.text()}")
+  id := t.id
+  stdo.line("{id} {t.copyId()}")
+  stdo.line(take(t.left))
+  t.left = Leaf { text: "again" }
+  final := t
+  stdo.line(final.left.text)
+}

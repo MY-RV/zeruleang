@@ -10,34 +10,97 @@ import (
 
 // Emit genera main.rs a partir de la IR.
 func Emit(p *ir.Program, source string) string {
-	e := &emitter{names: map[string]bool{}}
+	e := &emitter{stringType: "String", vectorType: "Vec", optionType: "Option", errorType: "ZrError", some: "Some", none: "None", names: map[string]bool{}}
 	e.scan(p)
+	for _, st := range p.Structs {
+		if st.Name == "Vec" {
+			e.vectorType = "::std::vec::Vec"
+		}
+		if st.Name == "Option" {
+			e.optionType = "::std::option::Option"
+		}
+		if st.Name == "String" {
+			e.stringType = "::std::string::String"
+		}
+	}
+	if e.names["Some"] || e.names["None"] || e.optionType != "Option" {
+		e.some, e.none = "::std::option::Option::Some", "::std::option::Option::None"
+	}
+	for e.names[e.errorType] {
+		e.errorType = "_" + e.errorType
+	}
 	e.line("// Generado por zer desde %s. No editar.", source)
 	e.line("#![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,")
 	e.line("    dead_code, unreachable_code, non_snake_case)]")
 	if e.usesError {
 		e.line("")
 		e.line("#[derive(Clone, Debug)]")
-		e.line("struct ZrError { msg: String }")
-		e.line("impl std::fmt::Display for ZrError {")
+		e.line("struct %s { msg: %s }", e.errorType, e.stringType)
+		e.line("impl std::fmt::Display for %s {", e.errorType)
 		e.line("    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {")
 		e.line("        write!(f, \"{}\", self.msg)")
 		e.line("    }")
 		e.line("}")
 	}
-	for _, f := range p.Funcs {
+	for _, st := range p.Structs {
 		e.line("")
-		e.fn(f)
+		derive := "Clone"
+		if st.Small {
+			derive += ", Copy"
+		}
+		e.line("#[derive(%s)]", derive)
+		e.line("struct %s {", ident(st.Name))
+		e.ind++
+		for _, f := range st.Fields {
+			e.line("%s: %s,", ident(f.Name), e.rustType(f.Type, false))
+		}
+		e.ind--
+		e.line("}")
+	}
+	for _, st := range p.Structs {
+		var methods []*ir.Func
+		for _, f := range p.Funcs {
+			if f.Owner == st {
+				methods = append(methods, f)
+			}
+		}
+		if len(methods) == 0 {
+			continue
+		}
+		e.line("")
+		e.line("impl %s {", ident(st.Name))
+		e.ind++
+		for i, f := range methods {
+			if i > 0 {
+				e.line("")
+			}
+			e.fn(f)
+		}
+		e.ind--
+		e.line("}")
+	}
+	for _, f := range p.Funcs {
+		if f.Owner == nil {
+			e.line("")
+			e.fn(f)
+		}
 	}
 	return e.sb.String()
 }
 
 type emitter struct {
-	sb        strings.Builder
-	ind       int
-	names     map[string]bool
-	temp      int
-	usesError bool
+	sb         strings.Builder
+	ind        int
+	receiver   *ir.Var
+	stringType string
+	vectorType string
+	tmp        int
+	names      map[string]bool
+	tupleTemp  int
+	usesError  bool
+	optionType string
+	errorType  string
+	some, none string
 }
 
 func (e *emitter) line(f string, a ...any) {
@@ -88,6 +151,24 @@ func (e *emitter) scan(p *ir.Program) {
 		}
 		typ(x.Type())
 		switch x := x.(type) {
+		case *ir.ArrayLit:
+			for _, elem := range x.Elems {
+				expr(elem)
+			}
+		case *ir.Index:
+			expr(x.X)
+			expr(x.At)
+		case *ir.Len:
+			expr(x.X)
+		case *ir.Push:
+			expr(x.X)
+			expr(x.Value)
+		case *ir.FieldRef:
+			expr(x.X)
+		case *ir.StructLit:
+			for _, field := range x.Fields {
+				expr(field.Value)
+			}
 		case *ir.VarRef:
 			variable(x.Var)
 		case *ir.Interp:
@@ -100,6 +181,7 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.Unary:
 			expr(x.X)
 		case *ir.Call:
+			expr(x.Receiver)
 			for _, arg := range x.Args {
 				expr(arg)
 			}
@@ -112,6 +194,8 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.Some:
 			expr(x.X)
 		case *ir.Unwrap:
+			expr(x.X)
+		case *ir.OptionalTruth:
 			expr(x.X)
 		case *ir.HasValue:
 			expr(x.X)
@@ -136,6 +220,12 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.Assign:
 			variable(s.Var)
 			expr(s.Value)
+		case *ir.IndexAssign:
+			expr(s.Target)
+			expr(s.Value)
+		case *ir.FieldAssign:
+			expr(s.Target)
+			expr(s.Value)
 		case *ir.Destructure:
 			for _, v := range s.Vars {
 				variable(v)
@@ -153,6 +243,8 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 		case *ir.Loop:
 			variable(s.Var)
+			variable(s.Key)
+			expr(s.Iter)
 			expr(s.Cond)
 			expr(s.Lo)
 			expr(s.Hi)
@@ -161,8 +253,13 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(s.Arg)
 		}
 	}
+	for _, st := range p.Structs {
+		e.names[st.Name] = true
+		typ(st)
+	}
 	for _, f := range p.Funcs {
 		e.names[f.Name] = true
+		variable(f.Receiver)
 		typ(f.Ret)
 		for _, param := range f.Params {
 			variable(param)
@@ -173,8 +270,8 @@ func (e *emitter) scan(p *ir.Program) {
 
 func (e *emitter) fresh() string {
 	for {
-		name := fmt.Sprintf("__zr_tuple_%d", e.temp)
-		e.temp++
+		name := fmt.Sprintf("__zr_tuple_%d", e.tupleTemp)
+		e.tupleTemp++
 		if !e.names[name] {
 			e.names[name] = true
 			return name
@@ -184,30 +281,61 @@ func (e *emitter) fresh() string {
 
 // ---- tipos y nombres ----
 
-func rustType(t ir.Type, param bool) string {
+func (e *emitter) rustType(t ir.Type, param bool) string {
+	if a, ok := t.(*ir.Array); ok {
+		if param {
+			return "&[" + e.rustType(a.Elem, false) + "]"
+		}
+		return e.vectorType + "<" + e.rustType(a.Elem, false) + ">"
+	}
 	if t == ir.String {
 		if param {
 			return "&str" // parámetro sin marca = préstamo = vista
 		}
-		return "String"
+		return e.stringType
+	}
+	if st, ok := t.(*ir.Struct); ok {
+		if param {
+			return "&" + ident(st.Name)
+		}
+		return ident(st.Name)
 	}
 	if param && !ir.IsCopy(t) {
-		return "&" + rustType(t, false)
+		return "&" + e.rustType(t, false)
 	}
 	switch t := t.(type) {
 	case *ir.Optional:
-		return "Option<" + rustType(t.Elem, false) + ">"
+		return e.optionType + "<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Tuple:
 		var elems []string
 		for _, elem := range t.Elems {
-			elems = append(elems, rustType(elem, false))
+			elems = append(elems, e.rustType(elem, false))
 		}
 		return "(" + strings.Join(elems, ", ") + ")"
 	}
 	if t == ir.Error {
-		return "ZrError"
+		return e.errorType
 	}
 	return t.String()
+}
+
+func (e *emitter) paramType(v *ir.Var) string {
+	if ir.IsOwned(v.Type) || v.Type.Kind() == ir.KStruct {
+		switch v.Mode {
+		case "*":
+			return e.rustType(v.Type, false)
+		case "&":
+			return "&mut " + e.rustType(v.Type, false)
+		}
+	}
+	return e.rustType(v.Type, true)
+}
+
+func (e *emitter) varName(v *ir.Var) string {
+	if v == e.receiver {
+		return "self"
+	}
+	return ident(v.Name)
 }
 
 var rustKeywords = map[string]bool{}
@@ -274,13 +402,33 @@ func fmtLit(s string) string {
 // ---- funciones y statements ----
 
 func (e *emitter) fn(f *ir.Func) {
+	e.receiver = f.Receiver
+	defer func() { e.receiver = nil }()
 	var params []string
+	if f.Receiver != nil {
+		switch f.Receiver.Mode {
+		case "&":
+			params = append(params, "&mut self")
+		case "*":
+			mut := ""
+			if f.Receiver.Reassigned {
+				mut = "mut "
+			}
+			params = append(params, mut+"self")
+		default:
+			params = append(params, "&self")
+		}
+	}
 	for _, p := range f.Params {
-		params = append(params, fmt.Sprintf("%s: %s", ident(p.Name), rustType(p.Type, true)))
+		mut := ""
+		if p.Mode == "*" && p.Reassigned {
+			mut = "mut "
+		}
+		params = append(params, fmt.Sprintf("%s%s: %s", mut, ident(p.Name), e.paramType(p)))
 	}
 	ret := ""
 	if f.Ret != ir.Void {
-		ret = " -> " + rustType(f.Ret, false)
+		ret = " -> " + e.rustType(f.Ret, false)
 	}
 	e.line("fn %s(%s)%s {", ident(f.Name), strings.Join(params, ", "), ret)
 	e.stmts(f.Body)
@@ -302,15 +450,27 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if s.Var.Reassigned {
 			mut = "mut "
 		}
-		e.line("let %s%s: %s = %s;", mut, ident(s.Var.Name), rustType(s.Var.Type, false), e.expr(s.Value, owned))
+		e.line("let %s%s: %s = %s;", mut, ident(s.Var.Name), e.rustType(s.Var.Type, false), e.expr(s.Value, owned))
 	case *ir.Assign:
 		c := owned
 		if s.Op == "+=" && s.Var.Type == ir.String {
 			c = view
 		}
-		e.line("%s %s %s;", ident(s.Var.Name), s.Op, e.expr(s.Value, c))
+		e.line("%s %s %s;", e.varName(s.Var), s.Op, e.expr(s.Value, c))
 	case *ir.Destructure:
 		e.destructure(s)
+	case *ir.IndexAssign:
+		e.indexedAssign(s.Target, s.Op, s.Value)
+	case *ir.FieldAssign:
+		if indexedPlace(s.Target) {
+			e.indexedAssign(s.Target, s.Op, s.Value)
+			return
+		}
+		c := owned
+		if s.Op == "+=" && s.Target.Type() == ir.String {
+			c = view
+		}
+		e.line("%s %s %s;", e.place(s.Target), s.Op, e.expr(s.Value, c))
 	case *ir.ExprStmt:
 		e.line("%s;", e.expr(s.X, natural))
 	case *ir.Return:
@@ -331,12 +491,23 @@ func (e *emitter) stmt(s ir.Stmt) {
 			e.line("%sloop {", lbl)
 		case ir.LoopWhile:
 			e.line("%swhile %s {", lbl, e.expr(s.Cond, natural))
+		case ir.LoopArray:
+			if s.Key == nil {
+				e.line("%sfor %s in (%s).iter() {", lbl, ident(s.Var.Name), e.expr(s.Iter, view))
+			} else {
+				e.line("%sfor (%s, %s) in (%s).iter().enumerate() {", lbl, ident(s.Key.Name), ident(s.Var.Name), e.expr(s.Iter, view))
+			}
 		case ir.LoopRange:
 			op := ".."
 			if s.Incl {
 				op = "..="
 			}
 			e.line("%sfor %s in %s%s%s {", lbl, ident(s.Var.Name), e.operand(s.Lo, 1, false), op, e.operand(s.Hi, 1, true))
+		}
+		if s.Kind == ir.LoopArray && s.Key != nil && s.Key.Name != "_" {
+			e.ind++
+			e.line("let %s: i32 = %s as i32;", ident(s.Key.Name), ident(s.Key.Name))
+			e.ind--
 		}
 		e.stmts(s.Body)
 		e.line("}")
@@ -394,7 +565,7 @@ func (e *emitter) destructure(s *ir.Destructure) {
 		}
 		value := temps[i]
 		if v.Type != t.Elems[i] {
-			value = "Some(" + value + ")"
+			value = e.some + "(" + value + ")"
 		}
 		e.line("%s = %s;", ident(v.Name), value)
 	}
@@ -463,7 +634,7 @@ func (e *emitter) format(in *ir.Interp) (string, []string) {
 func (e *emitter) printable(x ir.Expr) string {
 	code := e.expr(x, natural)
 	if _, ok := x.Type().(*ir.Optional); ok {
-		return "(" + code + ").as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from(\"nil\"))"
+		return "(" + code + ").as_ref().map(|v| v.to_string()).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
 	}
 	return code
 }
@@ -532,34 +703,105 @@ func (e *emitter) operand(x ir.Expr, p int, right bool) string {
 
 func (e *emitter) expr(x ir.Expr, c ctx) string {
 	switch x := x.(type) {
+	case *ir.ArrayLit:
+		var elems []string
+		for _, el := range x.Elems {
+			elems = append(elems, e.expr(el, owned))
+		}
+		return arrayAdapt("vec!["+strings.Join(elems, ", ")+"]", c)
+	case *ir.Index:
+		code := e.readPlace(x)
+		if x.Type() == ir.String {
+			if c == owned {
+				return "(" + code + ").clone()"
+			}
+			return "(" + code + ").as_str()"
+		}
+		if x.Type().Kind() == ir.KStruct {
+			if c == owned && !ir.IsCopy(x.Type()) {
+				return "(" + code + ").clone()"
+			}
+			return code
+		}
+		if x.Type().Kind() == ir.KArray {
+			if c == owned {
+				return "(" + code + ").clone()"
+			}
+			return "&(" + code + ")"
+		}
+		if ir.IsOwned(x.Type()) {
+			if c == owned {
+				return "(" + code + ").clone()"
+			}
+			if c == view {
+				return "&(" + code + ")"
+			}
+		}
+		return code
+	case *ir.Len:
+		return "((" + e.expr(x.X, natural) + ").len() as i32)"
+	case *ir.Push:
+		// Evaluar el valor antes de tomar el préstamo exclusivo del destino.
+		v := e.temp()
+		indices, receiver := e.placeCode(x.X)
+		return "{ " + indices + "let " + v + " = " + e.expr(x.Value, owned) + "; (" + receiver + ").push(" + v + "); }"
 	case *ir.Const:
 		return constText(x)
 	case *ir.Str:
 		if c == owned {
-			return "String::from(" + quote(x.Value) + ")"
+			return e.stringType + "::from(" + quote(x.Value) + ")"
 		}
 		return quote(x.Value)
 	case *ir.Interp:
 		f, args := e.format(x)
 		return adapt("format!("+strings.Join(append([]string{f}, args...), ", ")+")", c, true)
 	case *ir.VarRef:
-		name := ident(x.Var.Name)
-		if x.Var.Type != ir.String {
-			if !ir.IsCopy(x.Var.Type) {
-				if x.Var.Param && c == owned {
-					return "(*" + name + ").clone()"
+		name := e.varName(x.Var)
+		borrowed := x.Var.Borrowed || x.Var.Param && x.Var.Mode != "*"
+		if x.Var.Type.Kind() == ir.KArray {
+			if borrowed {
+				if c == owned {
+					return name + ".to_vec()"
 				}
-				if !x.Var.Param && c == view {
-					return "&" + name
-				}
+				return name
+			}
+			return arrayAdapt(name, c)
+		}
+		if x.Var.Type.Kind() == ir.KStruct {
+			if c == owned && borrowed {
+				return "(*" + name + ").clone()"
 			}
 			return name
 		}
-		if x.Var.Param { // vista
+		if x.Var.Type != ir.String {
+			if ir.IsOwned(x.Var.Type) {
+				if c == owned && borrowed {
+					return "(*" + name + ").clone()"
+				}
+				if c == view && !borrowed {
+					return "&" + name
+				}
+				return name
+			}
+			if x.Var.Borrowed {
+				return "(*" + name + ")"
+			}
+			return name
+		}
+		if x.Var.Borrowed || x.Var.Param && x.Var.Mode == "" {
 			if c == owned {
 				return name + ".to_string()"
 			}
+			if x.Var.Borrowed {
+				return name + ".as_str()"
+			}
 			return name
+		}
+		if x.Var.Param && x.Var.Mode == "&" {
+			if c == owned {
+				return "(*" + name + ").clone()"
+			}
+			return name + ".as_str()"
 		}
 		switch c {
 		case view:
@@ -568,20 +810,55 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return name + ".as_str()"
 		}
 		return name
+	case *ir.FieldRef:
+		code := e.postfixBase(x.X) + "." + ident(x.Field.Name)
+		if x.Type() == ir.String {
+			return adapt(code, c, true)
+		}
+		if x.Type().Kind() == ir.KArray {
+			return arrayAdapt(code, c)
+		}
+		if ir.IsOwned(x.Type()) && x.Type().Kind() != ir.KStruct && c == view {
+			return "&(" + code + ")"
+		}
+		return code
+	case *ir.StructLit:
+		var fields []string
+		for _, f := range x.Fields {
+			fields = append(fields, ident(f.Field.Name)+": "+e.expr(f.Value, owned))
+		}
+		return ident(x.Struct.Name) + " { " + strings.Join(fields, ", ") + " }"
 	case *ir.Call:
 		var args []string
 		for i, a := range x.Args {
-			ac := natural
-			if !ir.IsCopy(x.Func.Params[i].Type) {
-				ac = view
-			}
-			args = append(args, e.expr(a, ac))
+			args = append(args, e.argument(a, x.Func.Params[i]))
 		}
-		code := ident(x.Func.Name) + "(" + strings.Join(args, ", ") + ")"
+		callee := ident(x.Func.Name)
+		if x.Func.Owner != nil {
+			if x.Func.Associated {
+				callee = ident(x.Func.Owner.Name) + "::" + callee
+			} else {
+				receiver := e.postfixBase(x.Receiver)
+				if x.Func.Receiver.Mode == "&" {
+					receiver = e.place(x.Receiver)
+				}
+				if x.Func.Receiver.Mode == "*" {
+					receiver = e.expr(x.Receiver, owned)
+					if _, ok := x.Receiver.(*ir.VarRef); !ok {
+						receiver = "(" + receiver + ")"
+					}
+				}
+				callee = receiver + "." + callee
+			}
+		}
+		code := callee + "(" + strings.Join(args, ", ") + ")"
 		if x.Func.Ret == ir.String {
 			return adapt(code, c, true)
 		}
-		if !ir.IsCopy(x.Func.Ret) && c == view {
+		if x.Func.Ret.Kind() == ir.KArray {
+			return arrayAdapt(code, c)
+		}
+		if ir.IsOwned(x.Func.Ret) && x.Func.Ret.Kind() != ir.KStruct && c == view {
 			return "&" + code
 		}
 		return code
@@ -597,7 +874,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.Unary:
 		inner := e.expr(x.X, natural)
 		switch y := x.X.(type) {
-		case *ir.Binary, *ir.Cond:
+		case *ir.Binary, *ir.Cond, *ir.OptionalTruth:
 			inner = "(" + inner + ")"
 		case *ir.Const:
 			if strings.HasPrefix(y.Text, "-") {
@@ -607,7 +884,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return x.Op + inner
 	case *ir.Cond:
 		bc := natural
-		if !ir.IsCopy(x.Type()) {
+		if ir.IsOwned(x.Type()) || x.Type().Kind() == ir.KStruct {
 			bc = owned
 		}
 		code := fmt.Sprintf("if %s { %s } else { %s }", e.expr(x.C, natural), e.expr(x.A, bc), e.expr(x.B, bc))
@@ -617,7 +894,10 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			return adapt(code, c, false)
 		}
-		if !ir.IsCopy(x.Type()) && c == view {
+		if x.Type().Kind() == ir.KArray {
+			return arrayAdapt("("+code+")", c)
+		}
+		if ir.IsOwned(x.Type()) && c == view {
 			return "&(" + code + ")"
 		}
 		return code
@@ -632,6 +912,16 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			return code
 		}
+		if x.Type().Kind() == ir.KArray {
+			return arrayAdapt("("+e.expr(x.X, view)+").to_vec()", c)
+		}
+		if x.Type().Kind() == ir.KStruct {
+			code := e.postfixBase(x.X)
+			if ref, ok := x.X.(*ir.VarRef); ok && (ref.Var.Borrowed || ref.Var.Param && ref.Var.Mode != "*") {
+				code = "(*" + e.varName(ref.Var) + ")"
+			}
+			return code + ".clone()"
+		}
 		if x.Type() != ir.String {
 			if ir.IsCopy(x.Type()) {
 				return e.expr(x.X, c)
@@ -645,32 +935,36 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		var code string
 		switch y := x.X.(type) {
 		case *ir.VarRef:
-			if y.Var.Param {
-				code = ident(y.Var.Name) + ".to_string()"
+			if y.Var.Borrowed || y.Var.Param && y.Var.Mode == "" {
+				code = e.varName(y.Var) + ".to_string()"
 			} else {
-				code = ident(y.Var.Name) + ".clone()"
+				code = e.varName(y.Var) + ".clone()"
 			}
+		case *ir.FieldRef:
+			code = e.expr(y, natural) + ".clone()"
 		case *ir.Str:
-			code = "String::from(" + quote(y.Value) + ")"
+			code = e.stringType + "::from(" + quote(y.Value) + ")"
 		default:
 			code = e.expr(x.X, owned) // ya es una copia nueva
 		}
 		return adapt(code, c, true)
 	case *ir.Nil:
 		if c == view && !ir.IsCopy(x.Type()) {
-			return "&None"
+			return "&" + e.none
 		}
-		return "None"
+		return e.none
 	case *ir.Some:
 		payload := e.expr(x.X, owned)
 		if c == view && !ir.IsCopy(x.Type()) {
 			payload = e.copyExpr(x.X)
 		}
-		code := "Some(" + payload + ")"
+		code := e.some + "(" + payload + ")"
 		if c == view && !ir.IsCopy(x.Type()) {
 			return "&" + code
 		}
 		return code
+	case *ir.OptionalTruth:
+		return "(" + e.expr(x.X, natural) + ") == " + e.some + "(true)"
 	case *ir.HasValue:
 		return "(" + e.expr(x.X, natural) + ").is_some()"
 	case *ir.Unwrap:
@@ -686,7 +980,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return "(" + code + ").as_ref().unwrap()"
 	case *ir.ErrorValue:
-		code := "ZrError { msg: (" + e.expr(x.Msg, view) + ").to_string() }"
+		code := e.errorType + " { msg: (" + e.expr(x.Msg, view) + ").to_string() }"
 		if c == view {
 			return "&(" + code + ")"
 		}
@@ -709,6 +1003,53 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	panic(fmt.Sprintf("expr %T", x))
 }
 
+// postfixBase mantiene juntas las expresiones que reciben un campo o método.
+func (e *emitter) postfixBase(x ir.Expr) string {
+	code := e.expr(x, natural)
+	switch x.(type) {
+	case *ir.Cond, *ir.Binary, *ir.Unary, *ir.StructLit:
+		return "(" + code + ")"
+	}
+	return code
+}
+
+func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
+	if ir.IsCopy(p.Type) && p.Type.Kind() != ir.KStruct {
+		return e.expr(x, natural)
+	}
+	if p.Mode == "*" {
+		return e.expr(x, owned)
+	}
+	if p.Mode == "" && (p.Type.Kind() == ir.KOptional || p.Type == ir.Error || p.Type.Kind() == ir.KTuple) {
+		return e.expr(x, view)
+	}
+	if (p.Type == ir.String || p.Type.Kind() == ir.KArray) && p.Mode == "" {
+		return e.expr(x, view)
+	}
+	prefix := "&"
+	if p.Mode == "&" {
+		prefix = "&mut "
+	}
+	if ref, ok := x.(*ir.VarRef); ok && (ref.Var.Borrowed || ref.Var.Param && ref.Var.Mode != "*") {
+		if p.Mode == "" && ref.Var.Mode == "" {
+			return e.varName(ref.Var)
+		}
+		return prefix + "*" + e.varName(ref.Var)
+	}
+	if _, ok := x.(*ir.Unwrap); ok {
+		if p.Mode == "&" {
+			return e.place(x)
+		}
+		if !ir.IsCopy(x.Type()) {
+			return e.expr(x, natural)
+		}
+	}
+	if p.Mode == "&" {
+		return prefix + e.place(x)
+	}
+	return prefix + e.postfixBase(x)
+}
+
 // copyExpr conserva el origen al construir un valor para una llamada prestada.
 func (e *emitter) copyExpr(x ir.Expr) string {
 	if ir.IsCopy(x.Type()) {
@@ -717,17 +1058,29 @@ func (e *emitter) copyExpr(x ir.Expr) string {
 	if x.Type() == ir.String {
 		return "(" + e.expr(x, view) + ").to_string()"
 	}
+	if x.Type().Kind() == ir.KArray {
+		return "(" + e.expr(x, view) + ").to_vec()"
+	}
 	switch x := x.(type) {
 	case *ir.Some:
-		return "Some(" + e.copyExpr(x.X) + ")"
+		return e.some + "(" + e.copyExpr(x.X) + ")"
 	case *ir.TupleValue:
 		var elems []string
 		for _, elem := range x.Elems {
 			elems = append(elems, e.copyExpr(elem))
 		}
 		return "(" + strings.Join(elems, ", ") + ")"
+	case *ir.VarRef:
+		if x.Var.Borrowed || x.Var.Param && x.Var.Mode != "*" {
+			return "(*" + e.varName(x.Var) + ").clone()"
+		}
+		return "(*(&" + e.varName(x.Var) + ")).clone()"
+	case *ir.FieldRef, *ir.Index:
+		return "(" + e.readPlace(x) + ").clone()"
+	case *ir.Unwrap:
+		return "(*(" + e.expr(x, view) + ")).clone()"
 	}
-	return "(*(" + e.expr(x, view) + ")).clone()"
+	return e.expr(x, owned)
 }
 
 func constText(x *ir.Const) string {
@@ -736,4 +1089,133 @@ func constText(x *ir.Const) string {
 		return x.Text
 	}
 	return x.Text + x.T.String() // 42i64, 1f64, 3.5f32
+}
+
+func arrayAdapt(code string, c ctx) string {
+	if c == view {
+		return "&(" + code + ")"
+	}
+	return code
+}
+
+func (e *emitter) readPlace(x ir.Expr) string { return e.placeMode(x, false) }
+func (e *emitter) place(x ir.Expr) string     { return e.placeMode(x, true) }
+
+func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
+	switch x := x.(type) {
+	case *ir.VarRef:
+		return e.varName(x.Var)
+	case *ir.Unwrap:
+		method := "as_ref"
+		if mutable {
+			method = "as_mut"
+		}
+		return "(" + e.expr(x.X, natural) + ")." + method + "().unwrap()"
+	case *ir.FieldRef:
+		return e.placeMode(x.X, mutable) + "." + ident(x.Field.Name)
+	case *ir.Index:
+		return "(" + e.placeMode(x.X, mutable) + ")[ (" + e.expr(x.At, natural) + ") as usize]"
+	default:
+		return e.expr(x, natural)
+	}
+}
+
+func (e *emitter) temp() string {
+	for {
+		e.tmp++
+		name := fmt.Sprintf("__zr_array_%d", e.tmp)
+		if !e.names[name] {
+			e.names[name] = true
+			return name
+		}
+	}
+}
+
+func (e *emitter) collectNames(b *ir.Block) {
+	for _, s := range b.Stmts {
+		switch s := s.(type) {
+		case *ir.Let:
+			e.names[s.Var.Name] = true
+		case *ir.Block:
+			e.collectNames(s)
+		case *ir.If:
+			e.collectNames(s.Then)
+			if s.Else != nil {
+				e.collectNames(&ir.Block{Stmts: []ir.Stmt{s.Else}})
+			}
+		case *ir.Loop:
+			if s.Var != nil {
+				e.names[s.Var.Name] = true
+			}
+			if s.Key != nil {
+				e.names[s.Key.Name] = true
+			}
+			e.collectNames(s.Body)
+		}
+	}
+}
+
+// stagePlace evalúa los índices de afuera hacia adentro antes del préstamo exclusivo.
+func (e *emitter) stagePlace(x ir.Expr) string {
+	if f, ok := x.(*ir.FieldRef); ok {
+		return e.stagePlace(f.X) + "." + ident(f.Field.Name)
+	}
+	if index, ok := x.(*ir.Index); ok {
+		base := e.stagePlace(index.X)
+		idx := e.temp()
+		e.line("let %s = (%s) as usize;", idx, e.expr(index.At, natural))
+		place := "(" + base + ")[" + idx + "]"
+		e.line("let _ = &(%s);", place)
+		return place
+	}
+	return e.place(x)
+}
+
+func (e *emitter) placeCode(x ir.Expr) (string, string) {
+	if f, ok := x.(*ir.FieldRef); ok {
+		code, base := e.placeCode(f.X)
+		return code, base + "." + ident(f.Field.Name)
+	}
+	if index, ok := x.(*ir.Index); ok {
+		code, base := e.placeCode(index.X)
+		idx := e.temp()
+		code += "let " + idx + " = (" + e.expr(index.At, natural) + ") as usize; "
+		place := "(" + base + ")[" + idx + "]"
+		code += "let _ = &(" + place + "); "
+		return code, place
+	}
+	return "", e.place(x)
+}
+
+func indexedPlace(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.Index:
+		return true
+	case *ir.FieldRef:
+		return indexedPlace(x.X)
+	}
+	return false
+}
+
+func (e *emitter) indexedAssign(place ir.Expr, op string, value ir.Expr) {
+	e.line("{")
+	e.ind++
+	v := e.temp()
+	var target string
+	if op != "=" {
+		target = e.stagePlace(place)
+	}
+	if op == "+=" && place.Type() == ir.String {
+		value = &ir.Clone{X: value}
+	}
+	e.line("let %s = %s;", v, e.expr(value, owned))
+	if op == "=" {
+		target = e.stagePlace(place)
+	}
+	if op == "+=" && place.Type() == ir.String {
+		v = "&" + v
+	}
+	e.line("%s %s %s;", target, op, v)
+	e.ind--
+	e.line("}")
 }

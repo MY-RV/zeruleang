@@ -1,0 +1,35 @@
+struct Job { name: string }
+struct Store { jobs: [Job]; title: string }
+&Store.add(j: *Job) { this.jobs.push(j) }
+Store.count(): i32 { return this.jobs.len }
+Store.peek(): Job { return this.jobs[0] }
+&Store.rename(name: string) { this.jobs[0].name = name }
+*Store.release(): [Job] { return this.jobs }
+copyJobs(s: Store): [Job] { return s.jobs }
+main() {
+  store := Store { jobs: [], title: "work" }
+  job := Job { name: "build" }
+  store.add(job)
+  store.add(Job { name: "test" })
+  store.jobs.push(Job { name: "ship" })
+  stdo.line("{store.title} {store.count()}")
+  for j in store.jobs {
+    store.title += "."
+    stdo.line(j.name)
+  }
+  stdo.line(store.title)
+  store.rename("deploy")
+  peeked := store.peek()
+  peeked.name = "copy"
+  stdo.line("{store.jobs[0].name} {peeked.name}")
+  backup := clone store
+  copy := copyJobs(store)
+  store.jobs[0].name = "done"
+  stdo.line("{backup.jobs[0].name} {copy[0].name} {store.jobs[0].name}")
+  released := store.release()
+  stdo.line("{released.len} {backup.count()}")
+  detached := backup.jobs
+  backup.jobs = []
+  backup.add(Job { name: "new" })
+  stdo.line("{detached.len} {backup.count()} {backup.jobs[0].name}")
+}

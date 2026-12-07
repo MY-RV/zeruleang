@@ -2,16 +2,33 @@ package syntax
 
 // File es un archivo .zr.
 type File struct {
-	Funcs []*FuncDecl
+	Funcs   []*FuncDecl
+	Structs []*StructDecl
+}
+
+type StructDecl struct {
+	Pos    Pos
+	Name   string
+	Fields []*FieldDecl
+}
+
+type FieldDecl struct {
+	Pos             Pos
+	Name            string
+	Type            *TypeExpr
+	Fixed, Optional bool
 }
 
 type FuncDecl struct {
-	Pos    Pos
-	Vis    string // "", "pub", "prv", "loc", "itn"
-	Name   string
-	Params []*Param
-	Ret    *TypeExpr // nil = no devuelve nada
-	Body   *Block
+	Receiver     string
+	ReceiverMark string
+	Associated   bool
+	Pos          Pos
+	Vis          string // "", "pub", "prv", "loc", "itn"
+	Name         string
+	Params       []*Param
+	Ret          *TypeExpr // nil = no devuelve nada
+	Body         *Block
 }
 
 type Param struct {
@@ -20,11 +37,12 @@ type Param struct {
 	Type *TypeExpr
 }
 
-// TypeExpr: [&|*]Nombre[?]
+// TypeExpr: [&|*](Nombre | [T])[?]
 type TypeExpr struct {
 	Pos      Pos
 	Mark     string // "", "&", "*"
 	Name     string
+	Elem     *TypeExpr // [T]
 	Optional bool
 	Elems    []*TypeExpr // retorno múltiple
 }
@@ -166,10 +184,33 @@ type Call struct {
 	Args []Expr
 }
 
+type StructLit struct {
+	Pos    Pos
+	Name   string
+	Fields []FieldValue
+}
+
+type FieldValue struct {
+	Pos   Pos
+	Name  string
+	Value Expr
+}
+
 type Selector struct {
-	Pos  Pos
-	X    Expr
-	Name string
+	Associated bool
+	Pos        Pos
+	X          Expr
+	Name       string
+}
+
+type ArrayLit struct {
+	Pos   Pos
+	Elems []Expr
+}
+
+type Index struct {
+	Pos   Pos
+	X, At Expr
 }
 
 type Paren struct {
@@ -222,3 +263,6 @@ type TupleExpr struct {
 }
 
 func (e *TupleExpr) ExprPos() Pos { return e.Pos }
+func (e *ArrayLit) ExprPos() Pos  { return e.Pos }
+func (e *Index) ExprPos() Pos     { return e.Pos }
+func (e *StructLit) ExprPos() Pos { return e.Pos }

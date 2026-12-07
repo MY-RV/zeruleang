@@ -1,0 +1,12 @@
+struct Item { text: string }
+*Item.finish(): string { return this.text }
+main() {
+  a := Item { text: "a" }
+  stdo.line("{a.text} {a.finish()}") // ERROR: préstamos incompatibles
+  b := Item { text: "b" }
+  stdo.line(b.text + b.finish()) // ERROR: préstamos incompatibles
+  c := Item { text: "c" }
+  c.text = c.finish() // ERROR: ya no tiene valor
+  d := Item { text: "d" }
+  d.text += d.text // ERROR: préstamos incompatibles
+}

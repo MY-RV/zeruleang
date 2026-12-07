@@ -1,0 +1,16 @@
+Job.describe(): string { return "{this.name}" }
+&Job.rename(n: string) { this.name = n }
+*Job.finish(): string { return this.name }
+Job:new(id: i64, name: string): Job { return Job { id, name } }
+struct Job {
+  id!: i64
+  name: string
+}
+main() {
+  j := Job:new(1, "build")
+  j.rename("deploy")
+  stdo.line(j.describe())
+  stdo.line("{j.id} {j.name}")
+  j.name += "!"
+  stdo.line(j.finish())
+}

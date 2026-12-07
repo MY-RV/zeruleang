@@ -1,0 +1,31 @@
+view(xs: [i32]) {
+  xs.push(1) // ERROR: préstamo
+  xs[0] = 2 // ERROR: préstamo
+  for v in xs {
+    v = 3 // ERROR: fija
+  }
+}
+main() {
+  empty := [] // ERROR: necesita un tipo
+  mixed := [1, true] // ERROR: esperaba i32, llegó bool
+  tiny: [u8] = [256] // ERROR: no cabe en u8
+  xs := [1, 2]
+  xs[true] = 0 // ERROR: entero
+  xs[0.5] = 0 // ERROR: entero
+  xs[0] = "x" // ERROR: esperaba i32, llegó string
+  xs.push("x") // ERROR: esperaba i32, llegó string
+  xs.push() // ERROR: argumento
+  xs.push(1, 2) // ERROR: argumento
+  stdo.line(xs) // ERROR: todavía no: imprimir un array
+  stdo.line("{xs}") // ERROR: todavía no: imprimir un array
+  slice := xs[0..1] // ERROR: todavía no
+  inclusive := xs[0..=1] // ERROR: todavía no
+  fixed! := [1]
+  fixed.push(2) // ERROR: fija
+  fixed[0] += 1 // ERROR: fija
+  for i, v in 0..2 { } // ERROR: en un rango usa
+  for v in 3 { } // ERROR: array
+  xs += [3] // ERROR: no aplica
+  bad := 1[0] // ERROR: array
+  xs.len() // ERROR: .len
+}

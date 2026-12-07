@@ -6,9 +6,12 @@ import (
 )
 
 type parser struct {
-	toks []Token
-	p    int
-	errs *[]Error
+	toks          []Token
+	p             int
+	errs          *[]Error
+	noStructLit   bool
+	ternaryMiddle bool
+	structNames   map[string]bool
 }
 
 // bail corta el statement actual tras un error de sintaxis.
@@ -18,7 +21,12 @@ type bail struct{}
 func Parse(src string) (*File, []Error) {
 	var errs []Error
 	toks := Lex(src, Pos{1, 1}, &errs)
-	ps := &parser{toks: toks, errs: &errs}
+	ps := &parser{toks: toks, errs: &errs, structNames: map[string]bool{}}
+	for i := 0; i+1 < len(toks); i++ {
+		if toks[i].Kind == STRUCT && toks[i+1].Kind == IDENT {
+			ps.structNames[toks[i+1].Text] = true
+		}
+	}
 	f := ps.file()
 	return f, errs
 }
@@ -116,6 +124,10 @@ func (ps *parser) file() *File {
 		}
 		start := ps.p
 		ps.guard(func() {
+			if ps.at(STRUCT) {
+				f.Structs = append(f.Structs, ps.structDecl())
+				return
+			}
 			if fd := ps.topDecl(); fd != nil {
 				f.Funcs = append(f.Funcs, fd)
 			}
@@ -132,12 +144,23 @@ func (ps *parser) topDecl() *FuncDecl {
 	case PUB, PRV, LOC, ITN:
 		vis = ps.next().Text
 	}
-	t := ps.tok()
-	if t.Kind != IDENT || ps.peek(1) != LPAREN {
-		ps.fail(t.Pos, "en el top level solo van declaraciones; por ahora, funciones: nombre(params) { … }")
+	mark := ""
+	if ps.at(AND) || ps.at(MUL) {
+		mark = ps.next().Text
 	}
-	ps.next()
+	t := ps.expect(IDENT)
 	fd := &FuncDecl{Pos: t.Pos, Vis: vis, Name: t.Text}
+	if ps.at(DOT) || ps.at(COLON) {
+		fd.Receiver = t.Text
+		fd.ReceiverMark = mark
+		fd.Associated = ps.next().Kind == COLON
+		if fd.Associated && mark != "" {
+			ps.fail(t.Pos, "un método asociado no lleva marca de receptor")
+		}
+		fd.Name = ps.expect(IDENT).Text
+	} else if mark != "" {
+		ps.fail(t.Pos, "la marca del receptor necesita Tipo.método(…)")
+	}
 	ps.expect(LPAREN)
 	ps.skipNewlines()
 	for !ps.at(RPAREN) {
@@ -167,12 +190,57 @@ func (ps *parser) topDecl() *FuncDecl {
 	return fd
 }
 
+func (ps *parser) structDecl() *StructDecl {
+	p := ps.expect(STRUCT).Pos
+	d := &StructDecl{Pos: p, Name: ps.expect(IDENT).Text}
+	ps.expect(LBRACE)
+	ps.skipNewlines()
+	for !ps.at(RBRACE) && !ps.at(EOF) {
+		t := ps.expect(IDENT)
+		f := &FieldDecl{Pos: t.Pos, Name: t.Text}
+		if ps.at(NOT) {
+			ps.next()
+			f.Fixed = true
+		}
+		if ps.at(QUESTION) {
+			ps.next()
+			f.Optional = true
+		}
+		ps.expect(COLON)
+		f.Type = ps.typeExpr()
+		d.Fields = append(d.Fields, f)
+		if ps.at(COMMA) {
+			ps.next()
+		} else if !ps.at(NEWLINE) && !ps.at(RBRACE) {
+			ps.fail(ps.tok().Pos, "separa los campos con fin de línea o ;")
+		}
+		ps.skipNewlines()
+	}
+	ps.expect(RBRACE)
+	return d
+}
+
+func (ps *parser) headExpr() Expr {
+	old := ps.noStructLit
+	ps.noStructLit = true
+	defer func() { ps.noStructLit = old }()
+	return ps.expr()
+}
+
 func (ps *parser) typeExpr() *TypeExpr {
 	te := &TypeExpr{Pos: ps.tok().Pos}
 	if ps.at(AND) || ps.at(MUL) {
 		te.Mark = ps.next().Text
 	}
-	te.Name = ps.expect(IDENT).Text
+	if ps.at(LBRACK) {
+		ps.next()
+		ps.skipNewlines()
+		te.Elem = ps.typeExpr()
+		ps.skipNewlines()
+		ps.expect(RBRACK)
+	} else {
+		te.Name = ps.expect(IDENT).Text
+	}
 	if ps.at(QUESTION) {
 		ps.next()
 		te.Optional = true
@@ -243,7 +311,7 @@ func (ps *parser) stmt() Stmt {
 		switch {
 		case ps.peek(1) == NOT && (ps.peek(2) == DEFINE || ps.peek(2) == COLON):
 			return ps.decl()
-		case ps.peek(1) == DEFINE || ps.peek(1) == COLON:
+		case ps.peek(1) == DEFINE || (ps.peek(1) == COLON && !(ps.peek(2) == IDENT && ps.peek(3) == LPAREN)):
 			return ps.decl()
 		case ps.peek(1) == COMMA:
 			m := &MultiStmt{Pos: t.Pos}
@@ -306,7 +374,7 @@ func (ps *parser) afterNewlines(k Kind) bool {
 
 func (ps *parser) ifStmt() *IfStmt {
 	s := &IfStmt{Pos: ps.next().Pos}
-	s.Cond = ps.expr()
+	s.Cond = ps.headExpr()
 	s.Then = ps.block()
 	switch {
 	case ps.afterNewlines(ELIF):
@@ -336,17 +404,17 @@ func (ps *parser) forStmt() *ForStmt {
 		s.Kind = ForIn
 		s.Value = ps.next().Text
 		ps.next()
-		s.Iter = ps.expr()
+		s.Iter = ps.headExpr()
 	case ps.at(IDENT) && ps.peek(1) == COMMA && ps.peek(2) == IDENT && ps.peek(3) == IN:
 		s.Kind = ForIn
 		s.Key = ps.next().Text
 		ps.next()
 		s.Value = ps.next().Text
 		ps.next()
-		s.Iter = ps.expr()
+		s.Iter = ps.headExpr()
 	default:
 		s.Kind = ForCond
-		s.Cond = ps.expr()
+		s.Cond = ps.headExpr()
 	}
 	s.Body = ps.block()
 	return s
@@ -359,8 +427,14 @@ func (ps *parser) expr() Expr { return ps.ternary() }
 func (ps *parser) ternary() Expr {
 	c := ps.binary(1)
 	if ps.at(QUESTION) {
+		if ps.peek(1) == DOT {
+			ps.fail(ps.tok().Pos, "todavía no: acceso opcional (?.)")
+		}
 		q := ps.next()
+		old := ps.ternaryMiddle
+		ps.ternaryMiddle = true
 		a := ps.ternary()
+		ps.ternaryMiddle = old
 		ps.expect(COLON)
 		b := ps.ternary()
 		return &Ternary{Pos: q.Pos, Cond: c, A: a, B: b}
@@ -423,6 +497,8 @@ func (ps *parser) postfix(x Expr) Expr {
 		switch t.Kind {
 		case LPAREN:
 			ps.next()
+			oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
+			ps.noStructLit, ps.ternaryMiddle = false, false
 			c := &Call{Pos: t.Pos, Fun: x}
 			ps.skipNewlines()
 			for !ps.at(RPAREN) {
@@ -434,13 +510,31 @@ func (ps *parser) postfix(x Expr) Expr {
 				}
 			}
 			ps.expect(RPAREN)
+			ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
 			x = c
+		case LBRACK:
+			ps.next()
+			oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
+			ps.noStructLit, ps.ternaryMiddle = false, false
+			ps.skipNewlines()
+			at := ps.expr()
+			ps.skipNewlines()
+			ps.expect(RBRACK)
+			ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
+			x = &Index{Pos: t.Pos, X: x, At: at}
 		case DOT:
 			ps.next()
 			if ps.at(INT) || ps.at(FLOAT) {
 				ps.fail(ps.tok().Pos, "todavía no: acceso posicional a tuplas")
 			}
 			x = &Selector{Pos: t.Pos, X: x, Name: ps.expect(IDENT).Text}
+		case COLON:
+			id, ok := x.(*Ident)
+			if !ok || ps.peek(1) != IDENT || ps.peek(2) != LPAREN || (ps.ternaryMiddle && !ps.structNames[id.Name]) {
+				return x
+			}
+			ps.next()
+			x = &Selector{Pos: t.Pos, X: x, Name: ps.expect(IDENT).Text, Associated: true}
 		default:
 			return x
 		}
@@ -452,6 +546,9 @@ func (ps *parser) primary() Expr {
 	switch t.Kind {
 	case IDENT:
 		ps.next()
+		if ps.at(LBRACE) && !ps.noStructLit {
+			return ps.structLit(t)
+		}
 		return &Ident{Pos: t.Pos, Name: t.Text}
 	case INT:
 		ps.next()
@@ -468,10 +565,30 @@ func (ps *parser) primary() Expr {
 	case STRING:
 		ps.next()
 		return &StringLit{Pos: t.Pos, Parts: ps.stringParts(t.Text, Pos{t.Pos.Line, t.Pos.Col + 1})}
+	case LBRACK:
+		ps.next()
+		oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
+		ps.noStructLit, ps.ternaryMiddle = false, false
+		a := &ArrayLit{Pos: t.Pos}
+		ps.skipNewlines()
+		for !ps.at(RBRACK) {
+			a.Elems = append(a.Elems, ps.expr())
+			ps.skipNewlines()
+			if !ps.at(RBRACK) {
+				ps.expect(COMMA)
+				ps.skipNewlines()
+			}
+		}
+		ps.expect(RBRACK)
+		ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
+		return a
 	case LPAREN:
 		ps.next()
 		ps.skipNewlines()
+		oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
+		ps.noStructLit, ps.ternaryMiddle = false, false
 		x := ps.expr()
+		ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
 		ps.skipNewlines()
 		if ps.at(COMMA) {
 			ps.fail(t.Pos, "todavía no: tuplas con paréntesis y destructuring anidado")
@@ -481,6 +598,28 @@ func (ps *parser) primary() Expr {
 	}
 	ps.fail(t.Pos, "esperaba una expresión, encontré %s", describe(t))
 	return nil
+}
+
+func (ps *parser) structLit(t Token) Expr {
+	x := &StructLit{Pos: t.Pos, Name: t.Text}
+	ps.expect(LBRACE)
+	ps.skipNewlines()
+	for !ps.at(RBRACE) && !ps.at(EOF) {
+		name := ps.expect(IDENT)
+		f := FieldValue{Pos: name.Pos, Name: name.Text, Value: &Ident{Pos: name.Pos, Name: name.Text}}
+		if ps.at(COLON) {
+			ps.next()
+			f.Value = ps.expr()
+		}
+		x.Fields = append(x.Fields, f)
+		ps.skipNewlines()
+		if !ps.at(RBRACE) {
+			ps.expect(COMMA)
+			ps.skipNewlines()
+		}
+	}
+	ps.expect(RBRACE)
+	return x
 }
 
 // stringParts separa "hola {name}!" en partes. raw es el contenido sin comillas y
@@ -532,7 +671,7 @@ func (ps *parser) stringParts(raw string, start Pos) []StrPart {
 				*ps.errs = append(*ps.errs, Error{at(i), "interpolación vacía {}"})
 			} else {
 				toks := Lex(inner, at(i+1), ps.errs)
-				sub := &parser{toks: toks, errs: ps.errs}
+				sub := &parser{toks: toks, errs: ps.errs, structNames: ps.structNames}
 				func() {
 					defer func() {
 						if r := recover(); r != nil {
