@@ -1171,137 +1171,6 @@ rows, err := sqlx.query("select 1").fetch_all(pool)
 - Quien programa decide escribiendo su `[dispose]`; el compilador solo hace cumplir la
   consecuencia. Ver `research/colores.md`.
 
----
-
-# Propuestas de la IA (PENDIENTES de aprobación de Minor)
-
-Minor pidió el 2026-12-06 que la IA propusiera estos puntos para cerrar rápido. **No son
-decisiones hasta que Minor los apruebe.** Siguen los principios de `goals.md` y lo ya decidido.
-
-## Colores (ver `research/colores.md`)
-
-- **Closure que espera hacia un callback síncrono de un crate** (APROBADA por Minor
-  2026-12-07): **igual que Rust**, no compila (en Rust: `error[E0728]: await is only allowed
-  inside async functions`). El mensaje sugiere la forma de Rust: esperar primero, después
-  ordenar / mapear. Sin escotilla `blocking`. Los adaptadores propios de zerulean (`map`, `filter`,
-  `for_each` sobre colecciones de zerulean) se reescriben a loops y nunca dan este error.
-
-```zr
-users.sort_by((a, b) => score(a).cmp(score(b)))    // ❌ score espera; sort_by de Rust no puede pausarse
-
-scored := users.map((u) => { score: score(u), u })  // ✅ primero espera
-scored.sort_by((a, b) => a.score.cmp(b.score))      //    después ordena
-```
-- **Tareas y valores locales:** `async { }` es movible entre hilos por defecto. Si la tarea
-  captura valores locales a su tarea (signals, `Rc`, etc.), el compilador la corre como tarea
-  local automáticamente. Sin sintaxis. Si algo obliga a moverla, error con el valor exacto.
-- **El color en la API pública** (APROBADA por Minor 2026-12-07): como un bundler que expone
-  CommonJS y ES modules, **el dominio es el mismo, cambia el consumo**. El compilador hace el
-  mapeo: dentro del paquete se llama directo; desde otro paquete, lo que espera se consume
-  como `Async<T>`. Sin misterios a través de librerías. Comando `zerulean why-waits <función>`.
-
-```zr
-// paquete users
-pub fetchUser(id: i64): User { ... }     // espera adentro (base de datos)
-
-// otro paquete
-u := fetchUser(5).wait()                 // se consume como Async<User>
-```
-- **Overflow rescatable siempre** (APROBADA por Minor 2026-12-07): el chequeo de overflow
-  queda activo también en builds optimizados. `zerulean.comp` puede apagarlo por rendimiento.
-
-## Cancelación y timeouts
-
-- **Tiempo como struct nativo** (APROBADA por Minor 2026-12-07): `Duration` e `Instant`.
-  Literales (`5s`, `100ms`): **horizonte**, después de terminar el lenguaje (pueden chocar en
-  el lexer). Rust no los tiene; C++ sí.
-
-- **Qué es una tarea** (APROBADA por Minor 2026-12-07): el cuerpo de un `async { }` o `thread { }`
-  que corre por su cuenta. Es la unidad de `cancel`, `rescue`, `defer` y de pertenencia de
-  signals; se maneja con su `Async<T>`. Las que lanza adentro son sus hijas; `main` es la raíz.
-  Estados: corriendo, terminada, detenida (limitación), cancelada.
-- Al cancelar, la tarea se detiene en su siguiente punto de espera (nunca a mitad de una
-  operación); corren sus `defer` y `[dispose]`.
-- **Timeout como option** (APROBADA por Minor 2026-12-07): `u := t.wait({ timeout: 5s })`
-  (vencido = limitación, o `T?` + `err` con la forma de dos valores).
-- `Async<T>` lleva cualquier `T` (grupos, pares). **Sin fusionar errores** y **sin tuplas
-  anidadas** (Go no las tiene). Criterio de Minor: lo más transparente con Rust (APROBADA
-  2026-12-07). Si la tarea devuelve un par `(T, error)`, `.wait()` entrega ese par y **el
-  fallo de la tarea se propaga** (lo atrapa un `rescue`), como el Rust real:
-  `handle.await.unwrap()` + `?`. Si devuelve un `T` solo, sigue `u, err := t.wait()`.
-
-```zr
-t := async { return parse(s) }      // (i32?, error)
-n, err := t.wait()                  // err: el de parse; si la tarea se detiene, se propaga
-```
-
-- **Cancelación con tokens** (APROBADA por Minor 2026-12-07, como C#): el token da el control;
-  quien no lo recibe no se cancela. La cascada la decide quien pasa el token.
-
-```zr
-token := CancelToken:new()
-t := async({ token }) {
-  hija := async({ token }) { ... }  // comparte el token → se cancela junto
-}
-token.cancel()
-```
-
-- **El token cancela lo suyo con `[dispose]`** al cerrar su scope (APROBADA por Minor 2026-12-07).
-- **Tokens encadenados** con `CancelToken:new({ parent: token })`, como los linked tokens de
-  C#: si se cancela el padre, se cancela el hijo; no al revés (APROBADA por Minor 2026-12-07).
-
-```zr
-{
-  token := CancelToken:new()
-  async({ token }) { poll() }
-}                                    // el token muere aquí → la tarea se cancela
-```
-- `Async:sleep(5s)` y tickers: `Topic<Instant>:every(1s)`.
-
-## Interop con Rust (detalles)
-
-- Firmas de crates: el compilador las lee de rustdoc JSON.
-- Traits en firmas (`impl Into<String>`, `AsRef<Path>`): conversión automática en la frontera.
-- Lifetimes de crates: se infieren de la firma; nunca se escriben en zerulean.
-- Implementar traits de Rust para tipos de zerulean (serde): con macros tipo derive.
-- Macros de crates: se llaman tal cual (`sqlx.query!(...)`), por la interop transparente.
-
-## Paquetes y build
-
-- `zerulean.comp` declara dependencias (paquetes de zerulean y crates de Rust); por debajo genera un
-  workspace de cargo. Un monorepo = un workspace.
-
-## Librería estándar v0
-
-`http` (servidor y cliente, con streaming y SSE), `json`, `time`, `fs`, `process`, `net`,
-`env`, `log`. Lo demás, crates.
-
-## Embeber archivos
-
-Macro `embed!("ruta")`, resuelta al compilar (como `go:embed`).
-
-## Enums (detalles)
-
-- `Status:values()` → todos los casos; convertir desde afuera con `s as Status` → `(Status, error)`
-  (la misma regla de frontera de `type`).
-- `switch` sobre un enum es exhaustivo.
-- Cuándo cada uno: **unión de literales** si solo hacen falta etiquetas; **enum** si cada caso
-  lleva un valor o hace falta recorrerlos (`values()`).
-
-## Otros
-
-- **Config:** se llama `zerulean.comp` (nombre de Minor), contenido JSON.
-- **Opciones de `zerulean.comp` acumuladas:** clon implícito (warning/error), despacho dinámico
-  (avisar/prohibir), campos de más en grupos (error/ignorar), tareas huérfanas
-  (warning/error/detener), overflow (chequeo on/off), limitaciones (detener siempre / solo en
-  desarrollo).
-- **Devolver préstamos ambiguos:** en v0 no hay sintaxis; el compilador pide devolver un
-  valor. Se diseña si aparece un caso real.
-- **Comodín en uniones (`| else "other"`):** fuera de v0; `as` con `err` ya cubre el caso.
-- **Sintaxis para definir macros:** después de v0. En v0 se usan las macros de crates y las
-  integradas (`embed!`).
-- **Nombre de los grupos:** se quedan como "grupos" hasta que aparezca uno que convenza.
-
 ## Tuplas (como Rust)
 
 Decidido por Minor 2026-12-07, por la interop transparente: Rust usa tuplas en todos lados
@@ -1547,3 +1416,134 @@ e := 1_000_000
 ```
 
 - Contraste: Zig no da default (`comptime_int`) y obliga a anotar variables mutables.
+
+---
+
+# Propuestas de la IA (PENDIENTES de aprobación de Minor)
+
+Minor pidió el 2026-12-06 que la IA propusiera estos puntos para cerrar rápido. **No son
+decisiones hasta que Minor los apruebe.** Siguen los principios de `goals.md` y lo ya decidido.
+
+## Colores (ver `research/colores.md`)
+
+- **Closure que espera hacia un callback síncrono de un crate** (APROBADA por Minor
+  2026-12-07): **igual que Rust**, no compila (en Rust: `error[E0728]: await is only allowed
+  inside async functions`). El mensaje sugiere la forma de Rust: esperar primero, después
+  ordenar / mapear. Sin escotilla `blocking`. Los adaptadores propios de zerulean (`map`, `filter`,
+  `for_each` sobre colecciones de zerulean) se reescriben a loops y nunca dan este error.
+
+```zr
+users.sort_by((a, b) => score(a).cmp(score(b)))    // ❌ score espera; sort_by de Rust no puede pausarse
+
+scored := users.map((u) => { score: score(u), u })  // ✅ primero espera
+scored.sort_by((a, b) => a.score.cmp(b.score))      //    después ordena
+```
+- **Tareas y valores locales:** `async { }` es movible entre hilos por defecto. Si la tarea
+  captura valores locales a su tarea (signals, `Rc`, etc.), el compilador la corre como tarea
+  local automáticamente. Sin sintaxis. Si algo obliga a moverla, error con el valor exacto.
+- **El color en la API pública** (APROBADA por Minor 2026-12-07): como un bundler que expone
+  CommonJS y ES modules, **el dominio es el mismo, cambia el consumo**. El compilador hace el
+  mapeo: dentro del paquete se llama directo; desde otro paquete, lo que espera se consume
+  como `Async<T>`. Sin misterios a través de librerías. Comando `zerulean why-waits <función>`.
+
+```zr
+// paquete users
+pub fetchUser(id: i64): User { ... }     // espera adentro (base de datos)
+
+// otro paquete
+u := fetchUser(5).wait()                 // se consume como Async<User>
+```
+- **Overflow rescatable siempre** (APROBADA por Minor 2026-12-07): el chequeo de overflow
+  queda activo también en builds optimizados. `zerulean.comp` puede apagarlo por rendimiento.
+
+## Cancelación y timeouts
+
+- **Tiempo como struct nativo** (APROBADA por Minor 2026-12-07): `Duration` e `Instant`.
+  Literales (`5s`, `100ms`): **horizonte**, después de terminar el lenguaje (pueden chocar en
+  el lexer). Rust no los tiene; C++ sí.
+
+- **Qué es una tarea** (APROBADA por Minor 2026-12-07): el cuerpo de un `async { }` o `thread { }`
+  que corre por su cuenta. Es la unidad de `cancel`, `rescue`, `defer` y de pertenencia de
+  signals; se maneja con su `Async<T>`. Las que lanza adentro son sus hijas; `main` es la raíz.
+  Estados: corriendo, terminada, detenida (limitación), cancelada.
+- Al cancelar, la tarea se detiene en su siguiente punto de espera (nunca a mitad de una
+  operación); corren sus `defer` y `[dispose]`.
+- **Timeout como option** (APROBADA por Minor 2026-12-07): `u := t.wait({ timeout: 5s })`
+  (vencido = limitación, o `T?` + `err` con la forma de dos valores).
+- `Async<T>` lleva cualquier `T` (grupos, pares). **Sin fusionar errores** y **sin tuplas
+  anidadas** (Go no las tiene). Criterio de Minor: lo más transparente con Rust (APROBADA
+  2026-12-07). Si la tarea devuelve un par `(T, error)`, `.wait()` entrega ese par y **el
+  fallo de la tarea se propaga** (lo atrapa un `rescue`), como el Rust real:
+  `handle.await.unwrap()` + `?`. Si devuelve un `T` solo, sigue `u, err := t.wait()`.
+
+```zr
+t := async { return parse(s) }      // (i32?, error)
+n, err := t.wait()                  // err: el de parse; si la tarea se detiene, se propaga
+```
+
+- **Cancelación con tokens** (APROBADA por Minor 2026-12-07, como C#): el token da el control;
+  quien no lo recibe no se cancela. La cascada la decide quien pasa el token.
+
+```zr
+token := CancelToken:new()
+t := async({ token }) {
+  hija := async({ token }) { ... }  // comparte el token → se cancela junto
+}
+token.cancel()
+```
+
+- **El token cancela lo suyo con `[dispose]`** al cerrar su scope (APROBADA por Minor 2026-12-07).
+- **Tokens encadenados** con `CancelToken:new({ parent: token })`, como los linked tokens de
+  C#: si se cancela el padre, se cancela el hijo; no al revés (APROBADA por Minor 2026-12-07).
+
+```zr
+{
+  token := CancelToken:new()
+  async({ token }) { poll() }
+}                                    // el token muere aquí → la tarea se cancela
+```
+- `Async:sleep(5s)` y tickers: `Topic<Instant>:every(1s)`.
+
+## Interop con Rust (detalles)
+
+- Firmas de crates: el compilador las lee de rustdoc JSON.
+- Traits en firmas (`impl Into<String>`, `AsRef<Path>`): conversión automática en la frontera.
+- Lifetimes de crates: se infieren de la firma; nunca se escriben en zerulean.
+- Implementar traits de Rust para tipos de zerulean (serde): con macros tipo derive.
+- Macros de crates: se llaman tal cual (`sqlx.query!(...)`), por la interop transparente.
+
+## Paquetes y build
+
+- `zerulean.comp` declara dependencias (paquetes de zerulean y crates de Rust); por debajo genera un
+  workspace de cargo. Un monorepo = un workspace.
+
+## Librería estándar v0
+
+`http` (servidor y cliente, con streaming y SSE), `json`, `time`, `fs`, `process`, `net`,
+`env`, `log`. Lo demás, crates.
+
+## Embeber archivos
+
+Macro `embed!("ruta")`, resuelta al compilar (como `go:embed`).
+
+## Enums (detalles)
+
+- `Status:values()` → todos los casos; convertir desde afuera con `s as Status` → `(Status, error)`
+  (la misma regla de frontera de `type`).
+- `switch` sobre un enum es exhaustivo.
+- Cuándo cada uno: **unión de literales** si solo hacen falta etiquetas; **enum** si cada caso
+  lleva un valor o hace falta recorrerlos (`values()`).
+
+## Otros
+
+- **Config:** se llama `zerulean.comp` (nombre de Minor), contenido JSON.
+- **Opciones de `zerulean.comp` acumuladas:** clon implícito (warning/error), despacho dinámico
+  (avisar/prohibir), campos de más en grupos (error/ignorar), tareas huérfanas
+  (warning/error/detener), overflow (chequeo on/off), limitaciones (detener siempre / solo en
+  desarrollo).
+- **Devolver préstamos ambiguos:** en v0 no hay sintaxis; el compilador pide devolver un
+  valor. Se diseña si aparece un caso real.
+- **Comodín en uniones (`| else "other"`):** fuera de v0; `as` con `err` ya cubre el caso.
+- **Sintaxis para definir macros:** después de v0. En v0 se usan las macros de crates y las
+  integradas (`embed!`).
+- **Nombre de los grupos:** se quedan como "grupos" hasta que aparezca uno que convenza.
