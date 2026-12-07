@@ -1406,3 +1406,27 @@ for#rows r in rows {
 - **`elif`** (como Python, Bash, `#elif` de C), no `else if`. Paréntesis opcionales, llaves
   obligatorias.
 - **`continue`** con `#` igual que `break`. Solo en loops (en un `switch` no aplica).
+
+## `.wait()` y `.result()`: cómo terminó vs qué devolvió
+
+Decidido por Minor 2026-12-07. **Reemplaza** las reglas anteriores de `.wait()` con uno o dos
+valores (`u := t.wait()`, `u, err := t.wait()`, y "tarea con par entrega el par") y la
+propuesta de `.settle()`. Patrón de Go con `errgroup` (`if err := g.Wait(); err != nil`).
+
+```zr
+t := async getUser()             // forma corta de async { return getUser() }
+
+err := t.wait()                  // espera; error de la TAREA (detenida, cancelada, timeout) o nil
+if err != nil { return# err }
+u := t.result()                  // User; como err fue nil, el compilador sabe que no falla
+
+t2 := async parse(s)             // devuelve (i32?, error)
+n, perr := t2.result()           // la tupla tal cual: nunca ambiguo
+```
+
+- **`.wait(): error?`**: siempre cómo terminó la tarea. Acepta options: `t.wait({ timeout: 5s })`.
+- **`.result(): T`**: siempre exactamente lo que devolvió la tarea. Si no se esperó antes,
+  espera; si la tarea falló, se propaga (lo atrapa un `rescue`).
+- El error de la tarea y el de la función **nunca se mezclan**.
+- **`async f()`** (y `thread f()`): forma corta de `async { return f() }`, como `go f()` de Go.
+- Nombre `result`: como Python (`future.result()`) y C# (`t.Result`). Revisable.
