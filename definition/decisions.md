@@ -1187,8 +1187,8 @@ decisiones hasta que Minor los apruebe.** Siguen los principios de `goals.md` y 
   local automáticamente. Sin sintaxis. Si algo obliga a moverla, error con el valor exacto.
 - **El color es API pública:** se guarda en la metadata del paquete; al publicar se compara
   con la versión anterior (sync → espera = cambio mayor). Comando `zerulean why-waits <función>`.
-- **Overflow rescatable siempre:** el chequeo de overflow queda activo también en builds
-  optimizados. `zerulean.comp` puede apagarlo por rendimiento.
+- **Overflow rescatable siempre** (APROBADA por Minor 2026-12-07): el chequeo de overflow
+  queda activo también en builds optimizados. `zerulean.comp` puede apagarlo por rendimiento.
 
 ## Cancelación y timeouts
 

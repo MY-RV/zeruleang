@@ -13,9 +13,9 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 
 **Colores**
 - [ ] 1. Closure que espera dentro de un callback síncrono de un crate: no compila; salida explícita `blocking(...)`
-- [ ] 2. Tareas con valores locales (signals): el compilador las corre como tarea local, sin sintaxis
-- [ ] 3. El color es API pública de librerías (cambio mayor de versión) + `zerulean why-waits`
-- [ ] 4. Overflow siempre revisado, también en builds optimizados (`zerulean.comp` puede apagarlo)
+- [ ] 2. Tareas con valores locales (signals): el compilador las corre como tarea local, sin sintaxis. Nuevo: `Signal:new(0, { shared: true })` para signals multihilo
+- [ ] 3. El color es API pública de librerías. Idea de Minor: en la API pública, lo que espera se expone como `Async<T>` (por confirmar)
+- [x] 4. Overflow siempre revisado (APROBADA 2026-12-07)
 
 **Cancelación y tiempo**
 - [ ] 5. Literales de duración: `100ms`, `5s`, `2m`, `1h`
