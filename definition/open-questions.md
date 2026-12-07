@@ -18,11 +18,11 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 - [x] 4. Overflow siempre revisado (APROBADA 2026-12-07)
 
 **Cancelación y tiempo**
-- [ ] 5. Literales de duración: `100ms`, `5s`, `2m`, `1h`
-- [ ] 6. `t.cancel()`: se detiene en la próxima espera; corren `defer` y `[dispose]`
-- [ ] 7. Timeout como opción: `t.wait({ timeout: 5s })`
-- [ ] 8. Cancelar una tarea cancela las que lanzó adentro
-- [ ] 9. `Async:sleep(5s)` y `Topic<Instant>:every(1s)`
+- [x] 5. `Duration` / `Instant` nativos + literales `5s` (APROBADA)
+- [ ] 6. `t.cancel()` — antes definir qué es una tarea (propuesta en decisions.md)
+- [x] 7. Timeout como opción (APROBADA). Pendiente: fusionar errores si `T` ya es `(X, error)`
+- [x] 8. Cancelar cascada a hijas (APROBADA), con opción `{ detached: true }`
+- [ ] 9. (LUEGO, con módulos/stdlib) `Async:sleep(5s)`, tickers
 
 **Interop con Rust**
 - [ ] 10. Firmas de crates desde rustdoc JSON

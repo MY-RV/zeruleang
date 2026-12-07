@@ -1210,12 +1210,28 @@ u := fetchUser(5).wait()                 // se consume como Async<User>
 
 ## Cancelación y timeouts
 
-- Literales de duración: `100ms`, `5s`, `2m`, `1h`.
+- **Tiempo como struct nativo** (APROBADA por Minor 2026-12-07): `Duration` (y `Instant`).
+  Los literales `100ms`, `5s`, `2m`, `1h` son forma corta (Rust no los tiene; C++ sí).
+
+```zr
+d := 5s                    // = Duration:new({ secs: 5 })
+total := 2m + 30s          // [+] entre Durations
+```
+
+- **Qué es una tarea** (propuesta, por confirmar): el cuerpo de un `async { }` o `thread { }`
+  que corre por su cuenta. Es la unidad de `cancel`, `rescue`, `defer` y de pertenencia de
+  signals; se maneja con su `Async<T>`. Las que lanza adentro son sus hijas; `main` es la raíz.
+  Estados: corriendo, terminada, detenida (limitación), cancelada.
 - `t.cancel()`: la tarea se detiene en su siguiente punto de espera (nunca a mitad de una
   operación); corren sus `defer` y `[dispose]`.
-- Timeout como option: `u := t.wait({ timeout: 5s })` (vencido = limitación, o `T?` + `err`
-  con la forma de dos valores).
-- Cancelar una tarea cancela las tareas que lanzó adentro (estructurado, como Kotlin/Swift).
+- **Timeout como option** (APROBADA por Minor 2026-12-07): `u := t.wait({ timeout: 5s })`
+  (vencido = limitación, o `T?` + `err` con la forma de dos valores).
+- `Async<T>` lleva cualquier `T` (grupos, pares). Propuesta (por confirmar): si `T` ya es
+  `(X, error)`, la forma de dos valores **fusiona** en el mismo `err` el error de la función,
+  el timeout y que la tarea se detuvo (estilo Go, sin pares anidados).
+- **Cancelar una tarea cancela sus hijas** (APROBADA por Minor 2026-12-07; como Kotlin/Swift,
+  a diferencia de C# / Go que pasan un token a mano). Opción para soltar una tarea:
+  `async({ detached: true }) { ... }` (sintaxis provisional).
 - `Async:sleep(5s)` y tickers: `Topic<Instant>:every(1s)`.
 
 ## Interop con Rust (detalles)
