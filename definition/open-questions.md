@@ -55,7 +55,7 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 **Paquetes y stdlib**
 - [x] 15. `zerulean.comp` declara dependencias (APROBADA); formato JSON o YAML: ver 21
 - [ ] 16. Stdlib v0: PENDIENTE, módulo por módulo (después)
-- [ ] 17. `embed!("ruta")` para embeber archivos
+- [x] 17. Embeber archivos: fuera de v0 (cuando vuelva, como Go)
 
 **Enums**
 - [ ] 18. `Status:values()`; desde afuera `s as Status` → `(Status, error)`

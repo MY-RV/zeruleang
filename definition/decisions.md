@@ -1860,7 +1860,8 @@ token.cancel()
 
 ## Embeber archivos
 
-Macro `embed!("ruta")`, resuelta al compilar (como `go:embed`).
+**FUERA DE v0** (Minor 2026-12-07: no frena v0). Cuando vuelva: lo estándar, como Go
+(siempre en el binario, misma interface que el disco). Propuesta original: macro `embed!("ruta")`.
 
 ## Enums (detalles)
 
