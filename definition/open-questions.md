@@ -64,7 +64,7 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 
 **Otros**
 - [x] 21. Config `zerulean.comp` en YAML (Minor)
-- [ ] 22. Opciones de `zerulean.comp`: clon implícito, despacho dinámico, campos de más, huérfanas, overflow, limitaciones
+- [x] 22. Opciones de `zerulean.comp`: después de v0 (Minor: no frena v0). Lista en preview/zerulean.comp
 - [ ] 23. Préstamos ambiguos: sin sintaxis en v0 (devolver un valor)
 - [ ] 24. Comodín en uniones: fuera de v0
 - [ ] 25. Macros propias: después de v0
