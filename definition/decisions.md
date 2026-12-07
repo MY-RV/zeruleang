@@ -1464,3 +1464,16 @@ save(u)                            // ✅
 
 viejo := u.address.replace(Address:new({ ... }))   // power user: sacar y dejar otro en un paso (mem::replace)
 ```
+
+## Objeto global `zerulean` + preludio
+
+Decidido por Minor 2026-12-07. Conviven:
+
+- **`zerulean`**: objeto global donde vive todo lo del lenguaje (como `globalThis` de JS). El
+  nombre completo siempre funciona: `zr.ref(x)`.
+- **Preludio** (como Rust): una lista corta y documentada de nombres usables sin `import`
+  ni prefijo: `ref(x)`. Lo demás se importa de módulos de la stdlib.
+- Nada queda suelto: palabras clave (sintaxis), tipos del lenguaje y funciones viven en
+  lugares con nombre.
+- Propuesta (por confirmar): sin `print` suelto; salida con **`console`** como JS/TS
+  (`console.log`, `console.warn`, `console.error`). Contenido exacto del preludio: pendiente.
