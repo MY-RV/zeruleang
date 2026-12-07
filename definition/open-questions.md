@@ -1,5 +1,24 @@
 # Open questions
 
+## En exploración: compartir valores entre tareas (hueco #1 del preview)
+
+No decidido. Así va (2026-12-07):
+
+- Por defecto: valores con un dueño (préstamo / `&` / `*`). Una tarea no puede tomar prestado
+  algo de quien la lanzó (podría vivir más): error con hint.
+- **`ref(x)`** (nombre candidato; también `point`, `share`): referencia compartida como un
+  objeto de JS; por debajo `Arc`. Acceso directo, sin `.get()` / `.lock()`. `x` pasa a ser la
+  referencia.
+- Lo mutable que varias tareas escriben se protege **por pieza** (campo), no el contexto entero:
+  automático con warning (joy) o marcado a mano (`cache: shared Cache`, power user). Lo que
+  tiene `!` y los tipos seguros por dentro (pools, clientes, Queue, Topic) se comparten libres.
+- Secuencias atómicas: bloque `lock { }` (como `lock` de C#; adentro nada puede esperar, CS1996).
+- Garantías: carreras de datos, préstamos colgantes y préstamos que sobreviven al candado → error
+  de compilación siempre. Carreras lógicas y deadlocks → ningún compilador puede en general;
+  `lock { }` y detección de deadlocks en runtime en modo desarrollo.
+- Referentes: Rust (`Arc`, `Mutex`, `thread::scope`), Swift `actor`, Java `synchronized`, C# `lock`.
+  Lección de V: "sin GC" sin reglas de dueño no funcionó (usa Boehm GC por defecto desde 2022).
+
 ## Pendientes de Minor
 
 Se deciden cuando el lenguaje esté terminado:
