@@ -1,0 +1,28 @@
+main() {
+  s: string? = "hola"
+  t := s
+  stdo.line(s)                    // ERROR: s ya no tiene valor
+  if t != nil {
+    text := t
+    stdo.line(t)                  // ERROR: t ya no tiene valor
+  }
+  e := error("falló")
+  f := e
+  stdo.line(e)                    // ERROR: e ya no tiene valor
+}
+
+dupe(): string, string {
+  s := "x"
+  return s, s                     // ERROR: s ya no tiene valor
+}
+
+dupeClone(): string, string {
+  s := "x"
+  return s, clone s               // ERROR: s ya no tiene valor
+}
+
+promotion() {
+  text := "hola"
+  optional: string? = text
+  stdo.line(text)                 // ERROR: text ya no tiene valor
+}

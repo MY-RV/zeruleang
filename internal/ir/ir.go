@@ -26,6 +26,7 @@ const (
 	KF32
 	KF64
 	KString
+	KError
 	KStruct
 	KArray
 	KOptional
@@ -64,12 +65,13 @@ var (
 	F32     Type = &Basic{KF32, "f32"}
 	F64     Type = &Basic{KF64, "f64"}
 	String  Type = &Basic{KString, "string"}
+	Error   Type = &Basic{KError, "error"}
 )
 
 var byName = map[string]Type{}
 
 func init() {
-	for _, t := range []Type{Bool, I8, I16, I32, I64, U8, U16, U32, U64, F32, F64, String} {
+	for _, t := range []Type{Bool, I8, I16, I32, I64, U8, U16, U32, U64, F32, F64, String, Error} {
 		byName[t.String()] = t
 	}
 }
@@ -89,7 +91,28 @@ func IsNumeric(t Type) bool { return IsInt(t) || IsFloat(t) }
 func IsPrimitive(t Type) bool { return t.Kind() >= KBool && t.Kind() <= KString }
 
 // IsPrintable: se puede interpolar o imprimir.
-func IsPrintable(t Type) bool { return IsPrimitive(t) }
+func IsPrintable(t Type) bool {
+	if o, ok := t.(*Optional); ok {
+		return IsPrintable(o.Elem)
+	}
+	return IsPrimitive(t) || t == Error
+}
+
+// IsCopy indica valores que se pueden usar sin moverlos.
+func IsCopy(t Type) bool {
+	if o, ok := t.(*Optional); ok {
+		return IsCopy(o.Elem)
+	}
+	if tup, ok := t.(*Tuple); ok {
+		for _, e := range tup.Elems {
+			if !IsCopy(e) {
+				return false
+			}
+		}
+		return true
+	}
+	return t == Bool || IsNumeric(t)
+}
 
 // Bits: tamaño de un entero.
 func Bits(t Type) uint {
@@ -187,8 +210,8 @@ func OptionalOf(elem Type) Type {
 
 // TupleOf devuelve la tupla internada.
 func TupleOf(elems ...Type) *Tuple {
-	key := fmt.Sprintf("%p", elems[0])
-	for _, e := range elems[1:] {
+	key := ""
+	for _, e := range elems {
 		key += fmt.Sprintf(",%p", e)
 	}
 	if t, ok := tuples[key]; ok {
@@ -204,10 +227,11 @@ type Program struct {
 }
 
 type Func struct {
-	Name   string
-	Params []*Var
-	Ret    Type // Void si no devuelve
-	Body   *Block
+	Name         string
+	Params       []*Var
+	Ret          Type // Void si no devuelve
+	Body         *Block
+	ValueOrError bool // cada retorno tiene exactamente un valor o un error
 }
 
 type Var struct {
@@ -339,3 +363,43 @@ func (e *Unary) Type() Type  { return e.X.Type() }
 func (e *Call) Type() Type   { return e.Func.Ret }
 func (e *Cond) Type() Type   { return e.A.Type() }
 func (e *Clone) Type() Type  { return e.X.Type() }
+
+// Nil y Some representan el vacío y la promoción de T a T?.
+type Nil struct{ T Type }
+
+func (e *Nil) Type() Type { return e.T }
+
+type Some struct{ X Expr }
+
+func (e *Some) Type() Type { return OptionalOf(e.X.Type()) }
+
+// Unwrap solo aparece cuando el flujo probó que el valor está presente.
+type Unwrap struct{ X Expr }
+
+func (e *Unwrap) Type() Type { return e.X.Type().(*Optional).Elem }
+
+type HasValue struct{ X Expr }
+
+func (e *HasValue) Type() Type { return Bool }
+
+type ErrorValue struct{ Msg Expr }
+
+func (e *ErrorValue) Type() Type { return Error }
+
+type TupleValue struct{ Elems []Expr }
+
+func (e *TupleValue) Type() Type {
+	ts := make([]Type, len(e.Elems))
+	for i, x := range e.Elems {
+		ts[i] = x.Type()
+	}
+	return TupleOf(ts...)
+}
+
+type Destructure struct {
+	Vars    []*Var
+	Value   Expr
+	Declare bool
+}
+
+func (*Destructure) isStmt() {}

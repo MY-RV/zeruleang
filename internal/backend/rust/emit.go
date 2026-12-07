@@ -10,10 +10,21 @@ import (
 
 // Emit genera main.rs a partir de la IR.
 func Emit(p *ir.Program, source string) string {
-	e := &emitter{}
+	e := &emitter{names: map[string]bool{}}
+	e.scan(p)
 	e.line("// Generado por zer desde %s. No editar.", source)
 	e.line("#![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,")
 	e.line("    dead_code, unreachable_code, non_snake_case)]")
+	if e.usesError {
+		e.line("")
+		e.line("#[derive(Clone, Debug)]")
+		e.line("struct ZrError { msg: String }")
+		e.line("impl std::fmt::Display for ZrError {")
+		e.line("    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {")
+		e.line("        write!(f, \"{}\", self.msg)")
+		e.line("    }")
+		e.line("}")
+	}
 	for _, f := range p.Funcs {
 		e.line("")
 		e.fn(f)
@@ -22,8 +33,11 @@ func Emit(p *ir.Program, source string) string {
 }
 
 type emitter struct {
-	sb  strings.Builder
-	ind int
+	sb        strings.Builder
+	ind       int
+	names     map[string]bool
+	temp      int
+	usesError bool
 }
 
 func (e *emitter) line(f string, a ...any) {
@@ -34,6 +48,140 @@ func (e *emitter) line(f string, a ...any) {
 	e.sb.WriteByte('\n')
 }
 
+// scan detecta el soporte necesario y reserva nombres antes de crear temporales.
+func (e *emitter) scan(p *ir.Program) {
+	seen := map[ir.Type]bool{}
+	var typ func(ir.Type)
+	typ = func(t ir.Type) {
+		if t == nil || seen[t] {
+			return
+		}
+		seen[t] = true
+		if t == ir.Error {
+			e.usesError = true
+		}
+		switch t := t.(type) {
+		case *ir.Optional:
+			typ(t.Elem)
+		case *ir.Tuple:
+			for _, elem := range t.Elems {
+				typ(elem)
+			}
+		case *ir.Array:
+			typ(t.Elem)
+		case *ir.Struct:
+			for _, field := range t.Fields {
+				typ(field.Type)
+			}
+		}
+	}
+	variable := func(v *ir.Var) {
+		if v != nil {
+			e.names[v.Name] = true
+			typ(v.Type)
+		}
+	}
+	var expr func(ir.Expr)
+	expr = func(x ir.Expr) {
+		if x == nil {
+			return
+		}
+		typ(x.Type())
+		switch x := x.(type) {
+		case *ir.VarRef:
+			variable(x.Var)
+		case *ir.Interp:
+			for _, part := range x.Parts {
+				expr(part.Expr)
+			}
+		case *ir.Binary:
+			expr(x.X)
+			expr(x.Y)
+		case *ir.Unary:
+			expr(x.X)
+		case *ir.Call:
+			for _, arg := range x.Args {
+				expr(arg)
+			}
+		case *ir.Cond:
+			expr(x.C)
+			expr(x.A)
+			expr(x.B)
+		case *ir.Clone:
+			expr(x.X)
+		case *ir.Some:
+			expr(x.X)
+		case *ir.Unwrap:
+			expr(x.X)
+		case *ir.HasValue:
+			expr(x.X)
+		case *ir.ErrorValue:
+			expr(x.Msg)
+		case *ir.TupleValue:
+			for _, elem := range x.Elems {
+				expr(elem)
+			}
+		}
+	}
+	var stmt func(ir.Stmt)
+	stmt = func(s ir.Stmt) {
+		switch s := s.(type) {
+		case *ir.Block:
+			for _, child := range s.Stmts {
+				stmt(child)
+			}
+		case *ir.Let:
+			variable(s.Var)
+			expr(s.Value)
+		case *ir.Assign:
+			variable(s.Var)
+			expr(s.Value)
+		case *ir.Destructure:
+			for _, v := range s.Vars {
+				variable(v)
+			}
+			expr(s.Value)
+		case *ir.ExprStmt:
+			expr(s.X)
+		case *ir.Return:
+			expr(s.Value)
+		case *ir.If:
+			expr(s.Cond)
+			stmt(s.Then)
+			if s.Else != nil {
+				stmt(s.Else)
+			}
+		case *ir.Loop:
+			variable(s.Var)
+			expr(s.Cond)
+			expr(s.Lo)
+			expr(s.Hi)
+			stmt(s.Body)
+		case *ir.Print:
+			expr(s.Arg)
+		}
+	}
+	for _, f := range p.Funcs {
+		e.names[f.Name] = true
+		typ(f.Ret)
+		for _, param := range f.Params {
+			variable(param)
+		}
+		stmt(f.Body)
+	}
+}
+
+func (e *emitter) fresh() string {
+	for {
+		name := fmt.Sprintf("__zr_tuple_%d", e.temp)
+		e.temp++
+		if !e.names[name] {
+			e.names[name] = true
+			return name
+		}
+	}
+}
+
 // ---- tipos y nombres ----
 
 func rustType(t ir.Type, param bool) string {
@@ -42,6 +190,22 @@ func rustType(t ir.Type, param bool) string {
 			return "&str" // parámetro sin marca = préstamo = vista
 		}
 		return "String"
+	}
+	if param && !ir.IsCopy(t) {
+		return "&" + rustType(t, false)
+	}
+	switch t := t.(type) {
+	case *ir.Optional:
+		return "Option<" + rustType(t.Elem, false) + ">"
+	case *ir.Tuple:
+		var elems []string
+		for _, elem := range t.Elems {
+			elems = append(elems, rustType(elem, false))
+		}
+		return "(" + strings.Join(elems, ", ") + ")"
+	}
+	if t == ir.Error {
+		return "ZrError"
 	}
 	return t.String()
 }
@@ -145,6 +309,8 @@ func (e *emitter) stmt(s ir.Stmt) {
 			c = view
 		}
 		e.line("%s %s %s;", ident(s.Var.Name), s.Op, e.expr(s.Value, c))
+	case *ir.Destructure:
+		e.destructure(s)
 	case *ir.ExprStmt:
 		e.line("%s;", e.expr(s.X, natural))
 	case *ir.Return:
@@ -189,6 +355,51 @@ func (e *emitter) stmt(s ir.Stmt) {
 	}
 }
 
+func (e *emitter) destructure(s *ir.Destructure) {
+	var names []string
+	for _, v := range s.Vars {
+		name := ident(v.Name)
+		if s.Declare && v.Reassigned && v.Name != "_" {
+			name = "mut " + name
+		}
+		names = append(names, name)
+	}
+	if s.Declare {
+		e.line("let (%s) = %s;", strings.Join(names, ", "), e.expr(s.Value, owned))
+		return
+	}
+	t := s.Value.Type().(*ir.Tuple)
+	promote := false
+	for i, v := range s.Vars {
+		if v.Name != "_" && v.Type != t.Elems[i] {
+			promote = true
+		}
+	}
+	if !promote {
+		e.line("(%s) = %s;", strings.Join(names, ", "), e.expr(s.Value, owned))
+		return
+	}
+	var temps []string
+	for _, v := range s.Vars {
+		if v.Name == "_" {
+			temps = append(temps, "_")
+		} else {
+			temps = append(temps, e.fresh())
+		}
+	}
+	e.line("let (%s) = %s;", strings.Join(temps, ", "), e.expr(s.Value, owned))
+	for i, v := range s.Vars {
+		if v.Name == "_" {
+			continue
+		}
+		value := temps[i]
+		if v.Type != t.Elems[i] {
+			value = "Some(" + value + ")"
+		}
+		e.line("%s = %s;", ident(v.Name), value)
+	}
+}
+
 func (e *emitter) branch(word, l string) {
 	if l != "" {
 		e.line("%s %s;", word, label(l))
@@ -229,7 +440,7 @@ func (e *emitter) print(s *ir.Print) {
 		f, args := e.format(a)
 		e.line("%s!(%s);", mac, strings.Join(append([]string{f}, args...), ", "))
 	default:
-		e.line("%s!(\"{}\", %s);", mac, e.expr(a, natural))
+		e.line("%s!(\"{}\", %s);", mac, e.printable(a))
 	}
 }
 
@@ -243,10 +454,18 @@ func (e *emitter) format(in *ir.Interp) (string, []string) {
 			continue
 		}
 		f.WriteString("{}")
-		args = append(args, e.expr(p.Expr, natural))
+		args = append(args, e.printable(p.Expr))
 	}
 	f.WriteByte('"')
 	return f.String(), args
+}
+
+func (e *emitter) printable(x ir.Expr) string {
+	code := e.expr(x, natural)
+	if _, ok := x.Type().(*ir.Optional); ok {
+		return "(" + code + ").as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from(\"nil\"))"
+	}
+	return code
 }
 
 // ---- expresiones ----
@@ -326,6 +545,14 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.VarRef:
 		name := ident(x.Var.Name)
 		if x.Var.Type != ir.String {
+			if !ir.IsCopy(x.Var.Type) {
+				if x.Var.Param && c == owned {
+					return "(*" + name + ").clone()"
+				}
+				if !x.Var.Param && c == view {
+					return "&" + name
+				}
+			}
 			return name
 		}
 		if x.Var.Param { // vista
@@ -345,7 +572,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		var args []string
 		for i, a := range x.Args {
 			ac := natural
-			if x.Func.Params[i].Type == ir.String {
+			if !ir.IsCopy(x.Func.Params[i].Type) {
 				ac = view
 			}
 			args = append(args, e.expr(a, ac))
@@ -353,6 +580,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		code := ident(x.Func.Name) + "(" + strings.Join(args, ", ") + ")"
 		if x.Func.Ret == ir.String {
 			return adapt(code, c, true)
+		}
+		if !ir.IsCopy(x.Func.Ret) && c == view {
+			return "&" + code
 		}
 		return code
 	case *ir.Binary:
@@ -377,7 +607,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return x.Op + inner
 	case *ir.Cond:
 		bc := natural
-		if x.Type() == ir.String {
+		if !ir.IsCopy(x.Type()) {
 			bc = owned
 		}
 		code := fmt.Sprintf("if %s { %s } else { %s }", e.expr(x.C, natural), e.expr(x.A, bc), e.expr(x.B, bc))
@@ -387,10 +617,30 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			return adapt(code, c, false)
 		}
+		if !ir.IsCopy(x.Type()) && c == view {
+			return "&(" + code + ")"
+		}
 		return code
 	case *ir.Clone:
+		if _, ok := x.X.(*ir.Unwrap); ok && !ir.IsCopy(x.Type()) {
+			code := e.copyExpr(x.X)
+			if x.Type() == ir.String {
+				return adapt(code, c, true)
+			}
+			if c == view {
+				return "&(" + code + ")"
+			}
+			return code
+		}
 		if x.Type() != ir.String {
-			return e.expr(x.X, c)
+			if ir.IsCopy(x.Type()) {
+				return e.expr(x.X, c)
+			}
+			code := e.copyExpr(x.X)
+			if c == view {
+				return "&(" + code + ")"
+			}
+			return code
 		}
 		var code string
 		switch y := x.X.(type) {
@@ -406,8 +656,78 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			code = e.expr(x.X, owned) // ya es una copia nueva
 		}
 		return adapt(code, c, true)
+	case *ir.Nil:
+		if c == view && !ir.IsCopy(x.Type()) {
+			return "&None"
+		}
+		return "None"
+	case *ir.Some:
+		payload := e.expr(x.X, owned)
+		if c == view && !ir.IsCopy(x.Type()) {
+			payload = e.copyExpr(x.X)
+		}
+		code := "Some(" + payload + ")"
+		if c == view && !ir.IsCopy(x.Type()) {
+			return "&" + code
+		}
+		return code
+	case *ir.HasValue:
+		return "(" + e.expr(x.X, natural) + ").is_some()"
+	case *ir.Unwrap:
+		code := e.expr(x.X, natural)
+		if ir.IsCopy(x.Type()) {
+			return "(" + code + ").unwrap()"
+		}
+		if c == owned {
+			return "(" + e.expr(x.X, owned) + ").unwrap()"
+		}
+		if x.Type() == ir.String {
+			return "(" + code + ").as_deref().unwrap()"
+		}
+		return "(" + code + ").as_ref().unwrap()"
+	case *ir.ErrorValue:
+		code := "ZrError { msg: (" + e.expr(x.Msg, view) + ").to_string() }"
+		if c == view {
+			return "&(" + code + ")"
+		}
+		return code
+	case *ir.TupleValue:
+		var elems []string
+		for _, elem := range x.Elems {
+			if c == view {
+				elems = append(elems, e.copyExpr(elem))
+			} else {
+				elems = append(elems, e.expr(elem, owned))
+			}
+		}
+		code := "(" + strings.Join(elems, ", ") + ")"
+		if c == view && !ir.IsCopy(x.Type()) {
+			return "&" + code
+		}
+		return code
 	}
 	panic(fmt.Sprintf("expr %T", x))
+}
+
+// copyExpr conserva el origen al construir un valor para una llamada prestada.
+func (e *emitter) copyExpr(x ir.Expr) string {
+	if ir.IsCopy(x.Type()) {
+		return e.expr(x, owned)
+	}
+	if x.Type() == ir.String {
+		return "(" + e.expr(x, view) + ").to_string()"
+	}
+	switch x := x.(type) {
+	case *ir.Some:
+		return "Some(" + e.copyExpr(x.X) + ")"
+	case *ir.TupleValue:
+		var elems []string
+		for _, elem := range x.Elems {
+			elems = append(elems, e.copyExpr(elem))
+		}
+		return "(" + strings.Join(elems, ", ") + ")"
+	}
+	return "(*(" + e.expr(x, view) + ")).clone()"
 }
 
 func constText(x *ir.Const) string {

@@ -1,0 +1,21 @@
+take(x: i32?) { stdo.line(x) }
+empty(): string? { return nil }
+
+main() {
+  n: i32? = nil
+  stdo.line("{n}")
+  n = 0
+  if n { stdo.line("{n + 1}") }
+  s: string? = ""
+  if s { stdo.line("string presente") }
+  b: bool? = false
+  if b { stdo.line("bool presente") }
+  take(nil)
+  take(7)
+  stdo.line(empty())
+  wide: i64? = 8
+  decimal: f32? = 2
+  if wide != nil && decimal != nil { stdo.line("{wide} {decimal}") }
+  stdo.line(nil == n)
+  stdo.line(n != nil)
+}

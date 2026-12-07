@@ -1,0 +1,32 @@
+param(x: i32?) {
+  if x != nil { stdo.line(x + 1) } // ERROR: x puede estar vacío
+}
+main() {
+  x: i32? = nil
+  stdo.line(x + 1)                // ERROR: x puede estar vacío
+  if x != nil {
+    x = nil
+    stdo.line(x + 1)              // ERROR: x puede estar vacío
+  }
+  if x != nil || true {
+    stdo.line(x + 1)              // ERROR: x puede estar vacío
+  }
+  if x != nil {
+    if true { x = nil }
+    stdo.line(x + 1)              // ERROR: x puede estar vacío
+  }
+  if x == nil { return }
+  for {
+    stdo.line(x + 1)              // ERROR: x puede estar vacío
+    x = nil
+  }
+}
+
+operators() {
+  x: i32? = nil
+  stdo.line(-x)                   // ERROR: x puede estar vacío
+  stdo.line(1 + x)                // ERROR: x puede estar vacío
+  stdo.line(1 < x)                // ERROR: x puede estar vacío
+  for i in x..3 { }              // ERROR: x puede estar vacío
+  for j in 0..x { }              // ERROR: x puede estar vacío
+}

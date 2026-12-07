@@ -1,0 +1,33 @@
+both(): i32?, error? { return 1, error("ambos") }
+neither(): i32?, error? { return nil, nil }
+uncertain(x: i32?): i32?, error? { return x, nil }
+good(): i32?, error? { return 1, nil }
+main() {
+  a, ea := both()
+  if ea != nil { return }
+  stdo.line(a + 1)               // ERROR: a puede estar vacío
+  b, eb := neither()
+  if eb != nil { return }
+  stdo.line(b + 1)               // ERROR: b puede estar vacío
+  c, ec := uncertain(nil)
+  if ec != nil { return }
+  stdo.line(c + 1)               // ERROR: c puede estar vacío
+  d, ed := good()
+  d = nil
+  if ed != nil { return }
+  stdo.line(d + 1)               // ERROR: d puede estar vacío
+  f, ef := good()
+  ef = nil
+  if ef != nil { return }
+  stdo.line(f + 1)               // ERROR: f puede estar vacío
+}
+
+sometimes(b: bool): i32?, error? {
+  if b { return 1, nil }
+  return nil, nil
+}
+checkEveryReturn() {
+  n, err := sometimes(false)
+  if err != nil { return }
+  stdo.line(n + 1)                // ERROR: n puede estar vacío
+}

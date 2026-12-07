@@ -1,0 +1,26 @@
+main() {
+  x: i32? = 4
+  if x != nil && x > 0 { stdo.line(x + 1) }
+  if x == nil || x > 0 { stdo.line("válido") }
+  if x == nil { return }
+  stdo.line(x + 2)
+  for {
+    y: i32? = 8
+    if y == nil { break }
+    stdo.line(y + 1)
+    break
+  }
+  for i in 0..2 {
+    z: i32? = 2
+    if z == nil { continue }
+    stdo.line(z * 2)
+  }
+  w: i32? = 3
+  for w {
+    stdo.line(w + 1)
+    w = nil
+  }
+  a: i32? = nil
+  if a != nil { stdo.line(a + 1) } elif x != nil { stdo.line(x + 3) }
+  if !(x == nil) { stdo.line(x + 4) }
+}

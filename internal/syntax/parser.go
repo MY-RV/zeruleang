@@ -155,7 +155,12 @@ func (ps *parser) topDecl() *FuncDecl {
 		ps.next()
 		fd.Ret = ps.typeExpr()
 		if ps.at(COMMA) {
-			ps.fail(ps.tok().Pos, "todavía no: retornos múltiples (T, error?)")
+			first := fd.Ret
+			fd.Ret = &TypeExpr{Pos: first.Pos, Elems: []*TypeExpr{first}}
+			for ps.at(COMMA) {
+				ps.next()
+				fd.Ret.Elems = append(fd.Ret.Elems, ps.typeExpr())
+			}
 		}
 	}
 	fd.Body = ps.block()
@@ -214,6 +219,14 @@ func (ps *parser) stmt() Stmt {
 		r := &ReturnStmt{Pos: t.Pos}
 		if !ps.at(NEWLINE) && !ps.at(RBRACE) {
 			r.Value = ps.expr()
+			if ps.at(COMMA) {
+				tup := &TupleExpr{Pos: r.Value.ExprPos(), Elems: []Expr{r.Value}}
+				for ps.at(COMMA) {
+					ps.next()
+					tup.Elems = append(tup.Elems, ps.expr())
+				}
+				r.Value = tup
+			}
 		}
 		return r
 	case BREAK, CONTINUE:
@@ -233,7 +246,23 @@ func (ps *parser) stmt() Stmt {
 		case ps.peek(1) == DEFINE || ps.peek(1) == COLON:
 			return ps.decl()
 		case ps.peek(1) == COMMA:
-			ps.fail(t.Pos, "todavía no: varias variables a la vez (a, b := …)")
+			m := &MultiStmt{Pos: t.Pos}
+			m.Names = append(m.Names, ps.next())
+			for ps.at(COMMA) {
+				ps.next()
+				if ps.at(LPAREN) {
+					ps.fail(ps.tok().Pos, "todavía no: destructuring anidado")
+				}
+				m.Names = append(m.Names, ps.expect(IDENT))
+			}
+			if ps.at(DEFINE) {
+				m.Define = true
+				ps.next()
+			} else {
+				ps.expect(ASSIGN)
+			}
+			m.Value = ps.expr()
+			return m
 		}
 	}
 	x := ps.expr()
@@ -408,6 +437,9 @@ func (ps *parser) postfix(x Expr) Expr {
 			x = c
 		case DOT:
 			ps.next()
+			if ps.at(INT) || ps.at(FLOAT) {
+				ps.fail(ps.tok().Pos, "todavía no: acceso posicional a tuplas")
+			}
 			x = &Selector{Pos: t.Pos, X: x, Name: ps.expect(IDENT).Text}
 		default:
 			return x
@@ -441,6 +473,9 @@ func (ps *parser) primary() Expr {
 		ps.skipNewlines()
 		x := ps.expr()
 		ps.skipNewlines()
+		if ps.at(COMMA) {
+			ps.fail(t.Pos, "todavía no: tuplas con paréntesis y destructuring anidado")
+		}
 		ps.expect(RPAREN)
 		return &Paren{Pos: t.Pos, X: x}
 	}

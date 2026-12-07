@@ -1,0 +1,13 @@
+main() {
+  stdo.line(error("directo"))
+  message := "mensaje"
+  e := error(message)
+  stdo.line("{e} {message}")
+  copied := clone e
+  stdo.line(copied)
+  stdo.line(e)
+  optional: error? = nil
+  stdo.line(optional)
+  optional = error("opcional")
+  if optional != nil { stdo.line(optional) }
+}

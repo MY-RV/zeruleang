@@ -17,6 +17,8 @@ go test ./...                               # casos en testdata/
 Funciones top-level y `main()`, `x := …` / `x! := …` / `x: T = …`, primitivos con sufijos,
 `if`/`elif`/`else`, `for` (rango, condición, infinito, `#etiqueta`), `break`/`continue`,
 ternario, strings con interpolación, `stdo`/`stde`, `clone`, movimientos como Rust,
-sin shadowing (con `_nombre` re-inicializable).
+sin shadowing (con `_nombre` re-inicializable), opcionales `T?` / `nil`, `error("mensaje")`,
+retornos múltiples `A, B` y destructuring `a, b := f()` / `a, b = f()`, con narrowing
+de locales y de parejas verificadas `T?, error?`.
 
 Lo demás responde "todavía no".

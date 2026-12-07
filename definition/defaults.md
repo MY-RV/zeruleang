@@ -30,6 +30,17 @@ Formato: regla · referente · ejemplo corto.
 - `for _ in 0..3 { }`: `_` descarta la variable del for. · Rust, Go
 - Mover un string adentro de un `for` (declarado afuera) no compila: la vuelta siguiente
   ya no lo tiene; `clone` o reasignar. · Rust
+- En `a, _ := f()` y `a, _ = f()`, `_` descarta ese componente y no declara una variable;
+  `_nombre` conserva el valor y admite otra declaración. · Rust / Go (descarte), regla de zerulean (`_nombre`)
+
+## Opcionales y errores
+
+- Imprimir o interpolar un `T?` muestra su valor presente o el texto `nil`, sin moverlo.
+  · Rust `Option::as_ref` y `Display`; nombre del vacío de Go / zerulean
+- Una asignación de tupla evalúa el retorno una sola vez y promueve cada componente `T`
+  que tenga destino `T?`. · Rust (evaluación de tuplas), TS (asignabilidad opcional)
+- `error(mensaje)` toma prestado el string y guarda una copia; el mensaje original sigue
+  disponible. · Parámetros prestados de zerulean, Rust `String::from`
 
 ## Strings (operadores)
 

@@ -9,11 +9,25 @@ import (
 )
 
 func (c *checker) cond(e syntax.Expr) ir.Expr {
-	x := c.expr(e, ir.Bool)
+	x := c.optionalExpr(e)
+	if _, ok := x.Type().(*ir.Optional); ok {
+		return &ir.HasValue{X: x}
+	}
 	if t := x.Type(); t != ir.Bool && t != ir.Invalid {
-		c.errf(e.ExprPos(), "la condición debe ser bool, es %s (zerulean no convierte números a bool)", t)
+		c.errf(e.ExprPos(), "la condición debe ser bool o T?, es %s (zerulean no convierte números a bool)", t)
 	}
 	return x
+}
+
+// optionalExpr conserva el tipo declarado para preguntas sobre presencia.
+func (c *checker) optionalExpr(e syntax.Expr) ir.Expr {
+	if id, ok := unparen(e).(*syntax.Ident); ok {
+		if vi := c.lookup(id.Name); vi != nil && vi.v.Type.Kind() == ir.KOptional {
+			c.use(vi, id.Pos)
+			return &ir.VarRef{Var: vi.v}
+		}
+	}
+	return c.expr(e, ir.Invalid)
 }
 
 func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
@@ -21,7 +35,61 @@ func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
 	if got == ir.Invalid || want == ir.Invalid || got == ir.Never || got == want {
 		return
 	}
+	if o, ok := want.(*ir.Optional); ok && o.Elem == got {
+		return
+	}
+	if _, ok := got.(*ir.Optional); ok {
+		c.emptyError(x, p)
+		return
+	}
 	c.errf(p, "esperaba %s, llegó %s", want, got)
+}
+
+func (c *checker) emptyError(x ir.Expr, p syntax.Pos) {
+	if ref, ok := x.(*ir.VarRef); ok {
+		c.errf(p, "%s puede estar vacío; revisa %s != nil antes", ref.Var.Name, ref.Var.Name)
+	} else {
+		c.errf(p, "el valor puede estar vacío; revisa != nil antes")
+	}
+}
+
+// facts agrega las pruebas verdaderas en el camino elegido.
+func (c *checker) facts(e syntax.Expr, truth bool) {
+	switch e := unparen(e).(type) {
+	case *syntax.Ident:
+		vi := c.lookup(e.Name)
+		if vi != nil && !vi.v.Param && vi.v.Type.Kind() == ir.KOptional {
+			c.st.known[vi.v] = truth
+			if !truth {
+				if mate := c.st.pairs[vi.v]; mate != nil {
+					c.st.known[mate] = true
+				}
+			}
+		}
+	case *syntax.Unary:
+		if e.Op == syntax.NOT {
+			c.facts(e.X, !truth)
+		}
+	case *syntax.Binary:
+		if e.Op == syntax.LAND && truth || e.Op == syntax.LOR && !truth {
+			c.facts(e.X, truth)
+			c.facts(e.Y, truth)
+			return
+		}
+		if e.Op != syntax.EQL && e.Op != syntax.NEQ {
+			return
+		}
+		x, y := unparen(e.X), unparen(e.Y)
+		if _, ok := x.(*syntax.NilLit); ok {
+			x, y = y, x
+		}
+		if _, ok := y.(*syntax.NilLit); !ok {
+			return
+		}
+		if id, ok := x.(*syntax.Ident); ok {
+			c.facts(id, truth == (e.Op == syntax.NEQ))
+		}
+	}
 }
 
 var bad = &ir.Const{T: ir.Invalid}
@@ -44,10 +112,18 @@ func isUntyped(e syntax.Expr) bool {
 func (c *checker) operands(x, y syntax.Expr, want ir.Type) (ir.Expr, ir.Expr) {
 	if isUntyped(x) && !isUntyped(y) {
 		ye := c.expr(y, want)
-		return c.expr(x, ye.Type()), ye
+		hint := ye.Type()
+		if o, ok := hint.(*ir.Optional); ok {
+			hint = o.Elem
+		}
+		return c.expr(x, hint), ye
 	}
 	xe := c.expr(x, want)
-	return xe, c.expr(y, xe.Type())
+	hint := xe.Type()
+	if o, ok := hint.(*ir.Optional); ok {
+		hint = o.Elem
+	}
+	return xe, c.expr(y, hint)
 }
 
 var binOps = map[syntax.Kind]string{
@@ -57,18 +133,38 @@ var binOps = map[syntax.Kind]string{
 }
 
 func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
+	if _, ok := unparen(e).(*syntax.NilLit); ok {
+		if want.Kind() == ir.KOptional {
+			return &ir.Nil{T: want}
+		}
+		c.errf(e.ExprPos(), "nil necesita un tipo opcional; anota el tipo T?")
+		return bad
+	}
+	hint := want
+	if o, ok := want.(*ir.Optional); ok {
+		switch unparen(e).(type) {
+		case *syntax.Ternary, *syntax.CloneExpr:
+		default:
+			hint = o.Elem
+		}
+	}
+	x := c.rawExpr(e, hint)
+	if o, ok := want.(*ir.Optional); ok && x.Type() == o.Elem {
+		return &ir.Some{X: x}
+	}
+	return x
+}
+
+func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	switch e := e.(type) {
 	case *syntax.Paren:
-		return c.expr(e.X, want)
+		return c.rawExpr(e.X, want)
 	case *syntax.IntLit:
 		return c.intLit(e.Pos, e.Text, e.Suffix, false, want)
 	case *syntax.FloatLit:
 		return c.floatLit(e.Pos, e.Text, e.Suffix, false, want)
 	case *syntax.BoolLit:
 		return &ir.Const{T: ir.Bool, Text: fmt.Sprint(e.Value)}
-	case *syntax.NilLit:
-		c.errf(e.Pos, "todavía no: nil (llega con los opcionales T?)")
-		return bad
 	case *syntax.StringLit:
 		return c.stringLit(e)
 	case *syntax.Ident:
@@ -95,7 +191,31 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 		return bad
 	case *syntax.Ternary:
 		cond := c.cond(e.Cond)
-		a, b := c.operands(e.A, e.B, want)
+		before := c.st.copy()
+		// Un nil recibe contexto de la anotación o de la otra rama opcional.
+		_, nilA := unparen(e.A).(*syntax.NilLit)
+		var a, b ir.Expr
+		if (nilA || isUntyped(e.A) && !isUntyped(e.B)) && want == ir.Invalid {
+			c.facts(e.Cond, false)
+			b = c.expr(e.B, want)
+			afterB := c.st
+			c.st = before.copy()
+			c.facts(e.Cond, true)
+			a = c.expr(e.A, b.Type())
+			c.st = merge(c.st, afterB)
+		} else {
+			c.facts(e.Cond, true)
+			a = c.expr(e.A, want)
+			afterA := c.st
+			c.st = before.copy()
+			c.facts(e.Cond, false)
+			bwant := want
+			if bwant == ir.Invalid {
+				bwant = a.Type()
+			}
+			b = c.expr(e.B, bwant)
+			c.st = merge(afterA, c.st)
+		}
 		if a.Type() != ir.Invalid && b.Type() != ir.Invalid && a.Type() != b.Type() {
 			c.errf(e.Pos, "las dos ramas deben ser del mismo tipo: %s y %s", a.Type(), b.Type())
 			return bad
@@ -106,6 +226,23 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 		c.consume(a, "el ternario", e.A.ExprPos())
 		c.consume(b, "el ternario", e.B.ExprPos())
 		return &ir.Cond{C: cond, A: a, B: b}
+	case *syntax.TupleExpr:
+		wantTuple, ok := want.(*ir.Tuple)
+		if !ok || len(wantTuple.Elems) != len(e.Elems) {
+			for _, v := range e.Elems {
+				c.expr(v, ir.Invalid)
+			}
+			c.errf(e.Pos, "el retorno tiene %d valores; revisa la firma de la función", len(e.Elems))
+			return bad
+		}
+		out := &ir.TupleValue{}
+		for i, v := range e.Elems {
+			x := c.expr(v, wantTuple.Elems[i])
+			c.assignable(x, wantTuple.Elems[i], v.ExprPos())
+			c.consume(x, "return", v.ExprPos())
+			out.Elems = append(out.Elems, x)
+		}
+		return out
 	case *syntax.RangeExpr:
 		c.errf(e.Pos, "un rango a..b solo va en for … in")
 		return bad
@@ -156,25 +293,65 @@ func (c *checker) ident(e *syntax.Ident) ir.Expr {
 		return bad
 	}
 	c.use(vi, e.Pos)
-	return &ir.VarRef{Var: vi.v}
+	ref := &ir.VarRef{Var: vi.v}
+	if present, ok := c.st.known[vi.v]; ok && present && !vi.v.Param && vi.v.Type.Kind() == ir.KOptional {
+		return &ir.Unwrap{X: ref}
+	}
+	return ref
 }
 
 func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 	op := binOps[e.Op]
 	switch e.Op {
 	case syntax.LAND, syntax.LOR:
-		x, y := c.expr(e.X, ir.Bool), c.expr(e.Y, ir.Bool)
-		for _, s := range []ir.Expr{x, y} {
-			if t := s.Type(); t != ir.Bool && t != ir.Invalid {
-				c.errf(e.Pos, "%s necesita bool a los dos lados, hay %s", op, t)
-				return bad
-			}
-		}
+		x := c.cond(e.X)
+		before := c.st.copy()
+		c.facts(e.X, e.Op == syntax.LAND)
+		y := c.cond(e.Y)
+		c.st = merge(before, c.st)
 		return &ir.Binary{Op: op, X: x, Y: y, T: ir.Bool}
 	case syntax.EQL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ:
+		nx, ny := unparen(e.X), unparen(e.Y)
+		_, nilX := nx.(*syntax.NilLit)
+		_, nilY := ny.(*syntax.NilLit)
+		if nilX || nilY {
+			other := e.X
+			if nilX {
+				other = e.Y
+			}
+			x := c.optionalExpr(other)
+			if x.Type() == ir.Invalid {
+				return bad
+			}
+			if x.Type().Kind() != ir.KOptional {
+				c.errf(e.Pos, "nil solo se compara con T?; llegó %s", x.Type())
+				return bad
+			}
+			if e.Op != syntax.EQL && e.Op != syntax.NEQ {
+				c.errf(e.Pos, "nil solo admite == o !=")
+				return bad
+			}
+			present := ir.Expr(&ir.HasValue{X: x})
+			if e.Op == syntax.EQL {
+				return &ir.Unary{Op: "!", X: present}
+			}
+			return present
+		}
 		x, y := c.operands(e.X, e.Y, ir.Invalid)
 		t := x.Type()
 		if t == ir.Invalid || y.Type() == ir.Invalid {
+			return bad
+		}
+		if t.Kind() == ir.KOptional {
+			c.emptyError(x, e.X.ExprPos())
+			return bad
+		}
+		if y.Type().Kind() == ir.KOptional {
+			c.emptyError(y, e.Y.ExprPos())
+			return bad
+		}
+		if t == ir.Error || y.Type() == ir.Error {
+			c.errf(e.Pos, "error solo se compara con nil; usa error?")
 			return bad
 		}
 		if t != y.Type() {
@@ -193,6 +370,14 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 	if t == ir.Invalid || y.Type() == ir.Invalid {
 		return bad
 	}
+	if t.Kind() == ir.KOptional {
+		c.emptyError(x, e.X.ExprPos())
+		return bad
+	}
+	if y.Type().Kind() == ir.KOptional {
+		c.emptyError(y, e.Y.ExprPos())
+		return bad
+	}
 	if t != y.Type() {
 		c.errf(e.Pos, "no se mezclan %s y %s en %s", t, y.Type(), op)
 		return bad
@@ -206,12 +391,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 
 func (c *checker) unary(e *syntax.Unary, want ir.Type) ir.Expr {
 	if e.Op == syntax.NOT {
-		x := c.expr(e.X, ir.Bool)
-		if t := x.Type(); t != ir.Bool && t != ir.Invalid {
-			c.errf(e.Pos, "! necesita bool, hay %s", t)
-			return bad
-		}
-		return &ir.Unary{Op: "!", X: x}
+		return &ir.Unary{Op: "!", X: c.cond(e.X)}
 	}
 	switch lit := unparen(e.X).(type) {
 	case *syntax.IntLit:
@@ -220,6 +400,10 @@ func (c *checker) unary(e *syntax.Unary, want ir.Type) ir.Expr {
 		return c.floatLit(lit.Pos, lit.Text, lit.Suffix, true, want)
 	}
 	x := c.expr(e.X, want)
+	if _, ok := x.Type().(*ir.Optional); ok {
+		c.emptyError(x, e.X.ExprPos())
+		return bad
+	}
 	if t := x.Type(); t != ir.Invalid && !(ir.IsSigned(t) || ir.IsFloat(t)) {
 		c.errf(e.Pos, "- necesita un número con signo, hay %s", t)
 		return bad
@@ -298,6 +482,15 @@ func (c *checker) floatLit(p syntax.Pos, text, suffix string, neg bool, want ir.
 func (c *checker) call(e *syntax.Call) ir.Expr {
 	switch f := e.Fun.(type) {
 	case *syntax.Ident:
+		if f.Name == "error" {
+			if len(e.Args) != 1 {
+				c.errf(e.Pos, "error() recibe un mensaje string")
+				return bad
+			}
+			msg := c.expr(e.Args[0], ir.String)
+			c.assignable(msg, ir.String, e.Args[0].ExprPos())
+			return &ir.ErrorValue{Msg: msg}
+		}
 		fn := c.funcs[f.Name]
 		if fn == nil {
 			if c.lookup(f.Name) != nil {

@@ -1,0 +1,49 @@
+echo(s: string) { stdo.line(s) }
+show(s: string?) { stdo.line(s) }
+showError(e: error) { stdo.line(e) }
+copyOptional(s: string?): string? { return s }
+copyError(e: error): error { return e }
+
+main() {
+  stdo.line(owned())
+  s: string? = "hola"
+  stdo.line(s)
+  stdo.line(s)
+  show(s)
+  show("literal")
+  show(nil)
+  text := "prestado"
+  show(text)
+  stdo.line(text)
+  built := error(text)
+  stdo.line("{built} {text}")
+  if s != nil {
+    echo(s)
+    echo(s)
+    stdo.line("{s} {s}")
+    t := clone s
+    stdo.line(t)
+    stdo.line(s)
+  }
+  cloned := clone s
+  stdo.line(cloned)
+  stdo.line(s)
+  stdo.line(copyOptional(s))
+  stdo.line(s)
+  e: error? = error("falló")
+  stdo.line("{e}")
+  stdo.line(e)
+  if e != nil {
+    showError(e)
+    ec := clone e
+    showError(ec)
+    stdo.line(copyError(e))
+    stdo.line(e)
+  }
+}
+
+owned(): string {
+  s: string? = "mío"
+  if s == nil { return "vacío" }
+  return s
+}

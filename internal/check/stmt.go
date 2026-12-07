@@ -41,9 +41,14 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			c.errf(s.Value.ExprPos(), "eso no devuelve nada; no hay valor que guardar en %s", s.Name)
 			t = ir.Invalid
 		}
+		if val.Type().Kind() == ir.KTuple {
+			c.errf(s.Pos, "todavía no: tuplas como valores; desarma con a, b := …")
+		}
 		c.consume(val, s.Name, s.Value.ExprPos())
 		return &ir.Let{Var: c.declare(s.Name, s.Pos, t, s.Fixed), Value: val}
 
+	case *syntax.MultiStmt:
+		return c.multi(s)
 	case *syntax.AssignStmt:
 		return c.assign(s)
 
@@ -68,7 +73,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		case s.Value != nil:
 			r.Value = c.expr(s.Value, c.fn.Ret)
 			c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
-			c.consume(r.Value, "return", s.Value.ExprPos())
+			if _, tuple := r.Value.(*ir.TupleValue); !tuple {
+				c.consume(r.Value, "return", s.Value.ExprPos())
+			}
 		}
 		c.st.dead = true
 		return r
@@ -156,6 +163,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	c.consume(val, id.Name, s.Value.ExprPos())
 	if op == "=" {
 		delete(c.st.moved, vi.v)
+		c.invalidate(vi.v)
 	}
 	vi.v.Reassigned = true
 	return &ir.Assign{Var: vi.v, Op: op, Value: val}
@@ -164,9 +172,11 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
 	out := &ir.If{Cond: c.cond(s.Cond)}
 	before := c.st.copy()
+	c.facts(s.Cond, true)
 	out.Then = c.block(s.Then)
 	afterThen := c.st
 	c.st = before
+	c.facts(s.Cond, false)
 	switch e := s.Else.(type) {
 	case *syntax.Block:
 		out.Else = c.block(e)
@@ -183,6 +193,7 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 	}
 	lc := &loopCtx{label: s.Label, depth: len(c.loops) + 1}
 	out := &ir.Loop{Label: s.Label}
+	c.invalidateLoop(s.Body)
 	entry := c.st.copy()
 	c.push()
 	switch s.Kind {
@@ -203,6 +214,14 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 		}
 		lo, hi := c.operands(rng.Lo, rng.Hi, ir.Invalid)
 		t := lo.Type()
+		if _, ok := lo.Type().(*ir.Optional); ok {
+			c.emptyError(lo, rng.Lo.ExprPos())
+			t = ir.Invalid
+		}
+		if _, ok := hi.Type().(*ir.Optional); ok {
+			c.emptyError(hi, rng.Hi.ExprPos())
+			t = ir.Invalid
+		}
 		if t != ir.Invalid && hi.Type() != ir.Invalid {
 			if t != hi.Type() {
 				c.errf(rng.Pos, "el rango mezcla %s y %s", t, hi.Type())
@@ -216,6 +235,9 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 		c.loops = c.loops[:len(c.loops)-1]
 	}
 	c.loops = append(c.loops, lc)
+	if s.Kind == syntax.ForCond {
+		c.facts(s.Cond, true)
+	}
 	out.Body = c.block(s.Body)
 	c.loops = c.loops[:len(c.loops)-1]
 	c.pop()
@@ -286,4 +308,91 @@ func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
 		}
 	}
 	return p
+}
+
+func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
+	val := c.expr(s.Value, ir.Invalid)
+	tup, ok := val.Type().(*ir.Tuple)
+	if !ok {
+		if val.Type() != ir.Invalid {
+			c.errf(s.Pos, "para desarmar necesitas un retorno múltiple")
+		}
+		return nil
+	}
+	if len(tup.Elems) != len(s.Names) {
+		c.errf(s.Pos, "el retorno tiene %d valores, hay %d nombres", len(tup.Elems), len(s.Names))
+		return nil
+	}
+	out := &ir.Destructure{Value: val, Declare: s.Define}
+	seen := map[string]bool{}
+	for i, n := range s.Names {
+		if n.Text != "_" && seen[n.Text] {
+			c.errf(n.Pos, "%s aparece dos veces; usa nombres distintos", n.Text)
+		}
+		seen[n.Text] = true
+		if s.Define {
+			out.Vars = append(out.Vars, c.declare(n.Text, n.Pos, tup.Elems[i], false))
+			continue
+		}
+		if n.Text == "_" {
+			out.Vars = append(out.Vars, &ir.Var{Name: "_", Type: tup.Elems[i]})
+			continue
+		}
+		vi := c.lookup(n.Text)
+		if vi == nil {
+			c.errf(n.Pos, "%s no existe; para declararla usa :=", n.Text)
+			out.Vars = append(out.Vars, &ir.Var{Name: n.Text, Type: ir.Invalid})
+			continue
+		}
+		if vi.v.Param {
+			c.errf(n.Pos, "%s es un parámetro (préstamo); no se reasigna", n.Text)
+		} else if vi.fixed {
+			c.errf(n.Pos, "%s es fija (!); no se reasigna", n.Text)
+		}
+		c.assignable(&ir.Const{T: tup.Elems[i]}, vi.v.Type, n.Pos)
+		delete(c.st.moved, vi.v)
+		c.invalidate(vi.v)
+		vi.v.Reassigned = true
+		out.Vars = append(out.Vars, vi.v)
+	}
+	if call, ok := val.(*ir.Call); ok && call.Func.ValueOrError && len(out.Vars) == 2 && out.Vars[0].Name != "_" && out.Vars[1].Name != "_" {
+		a, b := out.Vars[0], out.Vars[1]
+		c.st.pairs[a] = b
+		c.st.pairs[b] = a
+	}
+	return out
+}
+
+// Los hechos de antes del loop no valen en vueltas posteriores si hay escrituras.
+func (c *checker) invalidateLoop(b *syntax.Block) {
+	for _, s := range b.Stmts {
+		switch s := s.(type) {
+		case *syntax.AssignStmt:
+			if id, ok := s.Target.(*syntax.Ident); ok {
+				if v := c.lookup(id.Name); v != nil {
+					c.invalidate(v.v)
+				}
+			}
+		case *syntax.MultiStmt:
+			if !s.Define {
+				for _, n := range s.Names {
+					if v := c.lookup(n.Text); v != nil {
+						c.invalidate(v.v)
+					}
+				}
+			}
+		case *syntax.IfStmt:
+			c.invalidateLoop(s.Then)
+			switch e := s.Else.(type) {
+			case *syntax.Block:
+				c.invalidateLoop(e)
+			case *syntax.IfStmt:
+				c.invalidateLoop(&syntax.Block{Stmts: []syntax.Stmt{e}})
+			}
+		case *syntax.ForStmt:
+			c.invalidateLoop(s.Body)
+		case *syntax.Block:
+			c.invalidateLoop(s)
+		}
+	}
 }

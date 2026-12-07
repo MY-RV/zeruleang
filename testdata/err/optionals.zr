@@ -1,0 +1,17 @@
+needs(n: i32) { }
+wrongReturn(): i32 { return nil } // ERROR: nil necesita un tipo opcional
+main() {
+  loose := nil                  // ERROR: nil necesita un tipo opcional
+  stdo.line(nil)                // ERROR: nil necesita un tipo opcional
+  scalar: i32 = nil             // ERROR: nil necesita un tipo opcional
+  needs(nil)                    // ERROR: nil necesita un tipo opcional
+  stdo.line(nil == nil)         // ERROR: nil necesita un tipo opcional
+  if 1 { }                      // ERROR: la condición debe ser bool
+  if true && 1 { }              // ERROR: la condición debe ser bool
+  error(1)                      // ERROR: esperaba string
+  error()                       // ERROR: error() recibe un mensaje string
+  error("a", "b")             // ERROR: error() recibe un mensaje string
+  stdo.line(error("a") == error("b")) // ERROR: error solo se compara con nil
+  stdo.line(error("a") + error("b")) // ERROR: no aplica a error
+  stdo.line(error("a") == nil) // ERROR: nil solo se compara con T?
+}

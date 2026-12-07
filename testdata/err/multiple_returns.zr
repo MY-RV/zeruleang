@@ -1,0 +1,12 @@
+pair(): i32, string { return 1, "x" }
+wrong(): i32, string { return 1 } // ERROR: esperaba
+extra(): i32 { return 1, 2 }      // ERROR: el retorno tiene 2 valores
+main() {
+  a, b, c := pair()               // ERROR: el retorno tiene 2 valores
+  d, e := 1                      // ERROR: necesitas un retorno múltiple
+  x! := 1
+  y := ""
+  x, y = pair()                  // ERROR: x es fija
+  z, z := pair()                 // ERROR: z ya existe
+  keep := pair()                 // ERROR: todavía no
+}

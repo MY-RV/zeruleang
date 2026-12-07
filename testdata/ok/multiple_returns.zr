@@ -1,0 +1,57 @@
+main() {
+  n, err := parse("42")
+  if err != nil { return }
+  stdo.line(n + 1)
+  _v, _e := parse("")
+  stdo.line(_e)
+  _v, _e := parse("1")
+  a: i32? = nil
+  e: error? = nil
+  a, e = parse("1")
+  if e != nil { return }
+  stdo.line(a + 2)
+  v, _ := pair()
+  stdo.line(v)
+  p: i32? = nil
+  q := ""
+  p, q = pair()
+  stdo.line("{p} {q}")
+  _, _ := parse("1")
+  left, right := ordered()
+  stdo.line("{left} {right}")
+  left = "y"
+  stdo.line(left)
+  _, right = ordered()
+  stdo.line(right)
+  __zr_tuple_0 := 9
+  p, _ = counted()
+  stdo.line("{p} {__zr_tuple_0}")
+  for i in 0..2 {
+    k, failure := parse("1")
+    if failure != nil { continue }
+    stdo.line(k + i)
+  }
+  for {
+    k2, failure2 := parse("1")
+    if failure2 != nil { break }
+    stdo.line(k2 + 3)
+    break
+  }
+}
+
+parse(s: string): i32?, error? {
+  if s == "" { return nil, error("vacío") }
+  return 42, nil
+}
+
+pair(): i32, string { return 3, "descartado" }
+
+ordered(): string, string {
+  text := "x"
+  return clone text, text
+}
+
+counted(): i32, i32 {
+  stdo.line("una llamada")
+  return 4, 5
+}

@@ -1,0 +1,18 @@
+main() {
+  a: i8? = -1
+  b: i16? = -2
+  c: i32? = 3
+  d: i64? = 4
+  e: u8? = 5
+  f: u16? = 6
+  g: u32? = 7
+  h: u64? = 8
+  i: f32? = 1.5
+  j: f64? = 2.5
+  if a && b && c && d && e && f && g && h && i && j {
+    stdo.line("{a} {b} {c} {d} {e} {f} {g} {h} {i} {j}")
+  }
+  choice: i32? = true ? 5 : nil
+  other: i32? = false ? nil : 6
+  stdo.line("{choice} {other}")
+}

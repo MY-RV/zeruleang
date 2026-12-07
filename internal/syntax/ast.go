@@ -26,6 +26,7 @@ type TypeExpr struct {
 	Mark     string // "", "&", "*"
 	Name     string
 	Optional bool
+	Elems    []*TypeExpr // retorno múltiple
 }
 
 type Block struct {
@@ -203,3 +204,21 @@ func (e *Selector) ExprPos() Pos  { return e.Pos }
 func (e *Paren) ExprPos() Pos     { return e.Pos }
 func (e *Ternary) ExprPos() Pos   { return e.Pos }
 func (e *RangeExpr) ExprPos() Pos { return e.Pos }
+
+// MultiStmt desarma un retorno múltiple, declarando o asignando variables.
+type MultiStmt struct {
+	Pos    Pos
+	Names  []Token
+	Define bool
+	Value  Expr
+}
+
+func (s *MultiStmt) stmtPos() Pos { return s.Pos }
+
+// TupleExpr solo se construye en return a, b.
+type TupleExpr struct {
+	Pos   Pos
+	Elems []Expr
+}
+
+func (e *TupleExpr) ExprPos() Pos { return e.Pos }
