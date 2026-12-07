@@ -1481,6 +1481,17 @@ error: app.cache se escribe desde varias tareas sin candado
   hint: lock(app.cache) { … }   o compártelo con ref(state, { autolock: true })
 ```
 
+- **Detección de deadlocks en runtime, solo en modo desarrollo** (Minor 2026-12-07): avisa con
+  las dos tareas y los dos candados involucrados (como Go: "all goroutines are asleep -
+  deadlock!"). En producción no se revisa.
+
+### Signals y el movimiento
+
+- Dentro de su tarea, `Computed` / `Effect` **prestan** los signals (no llaves, no copias);
+  válido porque viven en el mismo scope o uno interior.
+- Una tarea no puede llevarse un signal: `error: count es un signal de esta tarea; no puede
+  cruzar a otra` (hint: `Topic`). Signals multihilo: pendiente (propuesta 2).
+
 
 ### Tareas se llevan lo que usan; llaves con `ref`
 

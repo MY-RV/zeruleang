@@ -39,6 +39,23 @@ operation(args: { kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }) {
 }
 ```
 
+## Identidad: las palabras son azúcar
+
+Test de identidad (Minor 2026-12-07): toda palabra clave debe poder escribirse como una
+llamada normal con options en un grupo y un cuerpo. No es sintaxis que vaya a existir; es la
+prueba de que nada es magia aparte (como las special forms de Lisp, o `launch { }` de Kotlin,
+que es una función).
+
+| Con palabra | Sin palabra (solo la prueba) |
+|--|--|
+| `async({ token }) { … }` | `Concurrency:async({ token }, () => { … })` |
+| `thread { … }` | `Concurrency:thread({}, () => { … })` |
+| `ref(x, { weak: true })` | `Arc:ref({ weak: true }, *x)` |
+| `checked { … }` | `Math:check({}, () => { … })` |
+| `lock(x) { … }` | `Sync:lock({}, x, () => { … })` |
+
+Regla para cosas nuevas: si una palabra nueva no se puede escribir así, algo está mal.
+
 ## Para quién
 
 Un lenguaje personal. No pretende gustarle a todos. Una comodidad
