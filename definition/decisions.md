@@ -1475,15 +1475,17 @@ Decidido por Minor 2026-12-07. Conviven:
   ni prefijo: `ref(x)`. Lo demás se importa de módulos de la stdlib.
 - Nada queda suelto: palabras clave (sintaxis), tipos del lenguaje y funciones viven en
   lugares con nombre.
-- **Sin `print` suelto. Entrada y salida con `sti`, `sto`, `ste`** (stdin, stdout, stderr;
-  idea de Minor 2026-12-07). Tres letras, como `prv` / `loc` / `itn` / `pub`, y sin chocar con
-  `in` (palabra clave del `for`):
+- **Sin `print` suelto. Entrada y salida con `stdi`, `stdo`, `stde`** (`std` + inicial:
+  stdin, stdout, stderr; Minor 2026-12-07). Sin chocar con `in` (palabra clave del `for`):
 
 ```zr
-name := sti.line()            // leer una línea
-sto.line("hola {name}")       // stdout con salto
-sto.write("cargando...")      // stdout sin salto
-ste.line("falló: {e}")        // stderr
+name := stdi.line()           // leer una línea
+stdo.line("hola {name}")      // stdout con salto
+stdo.write("cargando...")     // stdout sin salto
+stde.line("falló: {e}")       // stderr
 ```
+
+- Las palabras clave siguen cortas (`prv`, `loc`, `itn`, `pub`); los objetos de la stdlib
+  pueden ser más largos: no tienen que medir lo mismo.
 
 - Contenido exacto del preludio: pendiente.

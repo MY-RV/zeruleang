@@ -28,7 +28,7 @@ Se deciden cuando el lenguaje esté terminado:
 
 ## Revisar después de agregar tuplas
 
-- [ ] Ejemplos de `decisions.md` y `preview/` usan `print(...)`: pasar a `sto.line(...)`
+- [ ] Ejemplos de `decisions.md` y `preview/` usan `print(...)`: pasar a `stdo.line(...)`
 - [ ] Los ejemplos viejos con `(i32, error)` y `return (0, error(...))` siguen válidos, pero ahora los paréntesis son opcionales; homogeneizar cuando se revise el spec
 
 ## Propuestas de la IA: pendientes de revisión de Minor
