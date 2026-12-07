@@ -890,6 +890,8 @@ Grade.passing(): bool => this().points > 0   // métodos: extensiones normales
 | `"{g}"` | el nombre: `"A"` (`[string]`) |
 | `g, err := s as Grade` | valida lo de afuera |
 
+- **Dentro de los métodos, la misma regla** (Minor 2026-12-07): `this` es el caso y `this()`
+  sus datos (`this().points`). Sin excepción para `this`.
 - **Costo cero:** el valor ocupa 1 byte; los datos viven en una tabla fija en el binario.
 
 ```rust
