@@ -1178,15 +1178,33 @@ decisiones hasta que Minor los apruebe.** Siguen los principios de `goals.md` y 
 
 ## Colores (ver `research/colores.md`)
 
-- **Closure que espera hacia un callback síncrono de un crate:** error de compilación con la
-  cadena de espera. Escotilla explícita `blocking(expr)` (ocupa un hilo mientras espera);
-  nunca un puente silencioso. Los adaptadores propios de zerulean (`map`, `filter`, `for_each`
-  sobre colecciones de zerulean) se reescriben a loops y nunca dan este error.
+- **Closure que espera hacia un callback síncrono de un crate** (APROBADA por Minor
+  2026-12-07): **igual que Rust**, no compila (en Rust: `error[E0728]: await is only allowed
+  inside async functions`). El mensaje sugiere la forma de Rust: esperar primero, después
+  ordenar / mapear. Sin escotilla `blocking`. Los adaptadores propios de zerulean (`map`, `filter`,
+  `for_each` sobre colecciones de zerulean) se reescriben a loops y nunca dan este error.
+
+```zr
+users.sort_by((a, b) => score(a).cmp(score(b)))    // ❌ score espera; sort_by de Rust no puede pausarse
+
+scored := users.map((u) => { score: score(u), u })  // ✅ primero espera
+scored.sort_by((a, b) => a.score.cmp(b.score))      //    después ordena
+```
 - **Tareas y valores locales:** `async { }` es movible entre hilos por defecto. Si la tarea
   captura valores locales a su tarea (signals, `Rc`, etc.), el compilador la corre como tarea
   local automáticamente. Sin sintaxis. Si algo obliga a moverla, error con el valor exacto.
-- **El color es API pública:** se guarda en la metadata del paquete; al publicar se compara
-  con la versión anterior (sync → espera = cambio mayor). Comando `zerulean why-waits <función>`.
+- **El color en la API pública** (APROBADA por Minor 2026-12-07): como un bundler que expone
+  CommonJS y ES modules, **el dominio es el mismo, cambia el consumo**. El compilador hace el
+  mapeo: dentro del paquete se llama directo; desde otro paquete, lo que espera se consume
+  como `Async<T>`. Sin misterios a través de librerías. Comando `zerulean why-waits <función>`.
+
+```zr
+// paquete users
+pub fetchUser(id: i64): User { ... }     // espera adentro (base de datos)
+
+// otro paquete
+u := fetchUser(5).wait()                 // se consume como Async<User>
+```
 - **Overflow rescatable siempre** (APROBADA por Minor 2026-12-07): el chequeo de overflow
   queda activo también en builds optimizados. `zerulean.comp` puede apagarlo por rendimiento.
 

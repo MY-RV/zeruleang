@@ -12,9 +12,9 @@ Se deciden cuando el lenguaje esté terminado:
 Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 
 **Colores**
-- [ ] 1. Closure que espera dentro de un callback síncrono de un crate: no compila; salida explícita `blocking(...)`
-- [ ] 2. Tareas con valores locales (signals): el compilador las corre como tarea local, sin sintaxis. Nuevo: `Signal:new(0, { shared: true })` para signals multihilo
-- [ ] 3. El color es API pública de librerías. Idea de Minor: en la API pública, lo que espera se expone como `Async<T>` (por confirmar)
+- [x] 1. Closure que espera en callback síncrono de crate: igual que Rust, no compila (APROBADA, sin `blocking`)
+- [ ] 2. (LUEGO) Tareas con valores locales (signals) + signals multihilo (`{ shared: true }`?)
+- [x] 3. Color en API pública: el compilador mapea; desde otro paquete se consume como `Async<T>` (APROBADA)
 - [x] 4. Overflow siempre revisado (APROBADA 2026-12-07)
 
 **Cancelación y tiempo**
