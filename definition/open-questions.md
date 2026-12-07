@@ -53,7 +53,7 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 - [x] 14. Macros de crates tal cual; `nombre!` + bloque (APROBADA)
 
 **Paquetes y stdlib**
-- [x] 15. `zerulean.comp` declara dependencias (APROBADA); formato JSON o YAML: ver 21
+- [x] 15. `zerulean.comp` declara dependencias (APROBADA); formato YAML (21)
 - [ ] 16. Stdlib v0: PENDIENTE, módulo por módulo (después)
 - [x] 17. Embeber archivos: fuera de v0 (cuando vuelva, como Go)
 
@@ -63,7 +63,7 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 - [x] 20. Resuelta: uniones para etiquetas y casos con datos distintos; enum = tabla de constantes
 
 **Otros**
-- [ ] 21. Config `zerulean.comp`, contenido JSON
+- [x] 21. Config `zerulean.comp` en YAML (Minor)
 - [ ] 22. Opciones de `zerulean.comp`: clon implícito, despacho dinámico, campos de más, huérfanas, overflow, limitaciones
 - [ ] 23. Préstamos ambiguos: sin sintaxis en v0 (devolver un valor)
 - [ ] 24. Comodín en uniones: fuera de v0

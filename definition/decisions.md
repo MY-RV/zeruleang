@@ -114,7 +114,8 @@ código zerulean → FRONTEND → IR propia → BACKEND → ejecutable
 
 ## Config del compilador: `zerulean.comp`
 
-- Archivo JSON en la raíz del proyecto, como `tsconfig.json`.
+- Archivo **YAML** en la raíz del proyecto (Minor 2026-12-07, propuesta 21). Reemplaza "JSON,
+  como `tsconfig.json`".
 - Primera opción conocida: convertir el warning de clon implícito en error.
 
 ## Módulos
@@ -1877,15 +1878,17 @@ token.cancel()
   que cargo necesita. Un monorepo = un workspace (un `zerulean.comp` raíz que lista los paquetes).
   (APROBADA por Minor 2026-12-07.)
 
-```json
-{
-  "name": "jobqueue",
-  "deps": { "rust:sqlx": "0.9", "rust:reqwest": "0.12", "users": "../users" },
-  "runtime": { "use": "tokio" }
-}
+```yaml
+name: jobqueue
+deps:
+  rust:sqlx: "0.9"
+  rust:reqwest: "0.12"
+  users: ../users
+runtime:
+  use: tokio
 ```
 
-- Formato del archivo (JSON o YAML): pendiente (ver propuesta 21).
+- Formato: YAML (propuesta 21, APROBADA por Minor 2026-12-07).
 
 ## Librería estándar v0
 
@@ -1922,7 +1925,7 @@ switch s {
 
 ## Otros
 
-- **Config:** se llama `zerulean.comp` (nombre de Minor), contenido JSON.
+- **Config:** se llama `zerulean.comp` (nombre de Minor), contenido YAML (APROBADA, 21).
 - **Opciones de `zerulean.comp` acumuladas:** clon implícito (warning/error), despacho dinámico
   (avisar/prohibir), campos de más en grupos (error/ignorar), tareas huérfanas
   (warning/error/detener), overflow (chequeo on/off), limitaciones (detener siempre / solo en
