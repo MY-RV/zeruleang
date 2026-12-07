@@ -1242,8 +1242,16 @@ t := async({ token }) {
 token.cancel()
 ```
 
-- Propuesta (por confirmar): el token cancela lo suyo con `[dispose]` al cerrar su scope;
-  tokens encadenados con `CancelToken:new({ parent: token })` (como linked tokens de C#).
+- **El token cancela lo suyo con `[dispose]`** al cerrar su scope (APROBADA por Minor 2026-12-07).
+- **Tokens encadenados** con `CancelToken:new({ parent: token })`, como los linked tokens de
+  C#: si se cancela el padre, se cancela el hijo; no al revés (APROBADA por Minor 2026-12-07).
+
+```zr
+{
+  token := CancelToken:new()
+  async({ token }) { poll() }
+}                                    // el token muere aquí → la tarea se cancela
+```
 - `Async:sleep(5s)` y tickers: `Topic<Instant>:every(1s)`.
 
 ## Interop con Rust (detalles)

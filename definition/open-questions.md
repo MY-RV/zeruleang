@@ -19,8 +19,8 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 
 **Cancelación y tiempo**
 - [x] 5. `Duration` / `Instant` nativos (APROBADA); literales `5s` = horizonte
-- [x] 6. Definición de tarea (APROBADA); cancelación con tokens. Por confirmar: `[dispose]` del token cancela; tokens encadenados
-- [x] 7. Timeout como opción (APROBADA). Sin fusionar errores; por confirmar la forma `(n, err), taskErr := t.wait()`
+- [x] 6. Definición de tarea, tokens, `[dispose]` del token y tokens encadenados (APROBADAS)
+- [x] 7. Timeout como opción (APROBADA). Sin fusionar errores; forma de recibir el error de la tarea por definir (Go no anida tuplas; opciones: aplanar 3 valores, grupo con nombres, o desistir)
 - [x] 8. Cascada vía token (APROBADA): la decide quien pasa el token; sin `detached`
 - [ ] 9. (LUEGO, con módulos/stdlib) `Async:sleep(5s)`, tickers
 
