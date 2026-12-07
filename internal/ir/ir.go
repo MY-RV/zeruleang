@@ -2,54 +2,202 @@
 // backend. No sabe nada de Rust.
 package ir
 
-// Type: por ahora solo primitivos. Crecerá a structs, opcionales, genéricos…
-type Type int
-
-const (
-	Invalid Type = iota
-	Void
-	Never
-	Bool
-	I8
-	I16
-	I32
-	I64
-	U8
-	U16
-	U32
-	U64
-	F32
-	F64
-	String
+import (
+	"fmt"
+	"strings"
 )
 
-var typeNames = map[Type]string{
-	Invalid: "?", Void: "nada", Never: "never", Bool: "bool",
-	I8: "i8", I16: "i16", I32: "i32", I64: "i64",
-	U8: "u8", U16: "u16", U32: "u32", U64: "u64",
-	F32: "f32", F64: "f64", String: "string",
+// Kind clasifica un tipo.
+type Kind int
+
+const (
+	KInvalid Kind = iota
+	KVoid
+	KNever
+	KBool
+	KI8
+	KI16
+	KI32
+	KI64
+	KU8
+	KU16
+	KU32
+	KU64
+	KF32
+	KF64
+	KString
+	KStruct
+	KArray
+	KOptional
+	KTuple
+)
+
+// Type es un tipo de zerulean. Los tipos se internan: dos tipos iguales son el mismo
+// puntero, así que se comparan con ==.
+type Type interface {
+	Kind() Kind
+	String() string
 }
 
-func (t Type) String() string { return typeNames[t] }
+// Basic: primitivos (y los internos Invalid, Void, Never).
+type Basic struct {
+	kind Kind
+	name string
+}
+
+func (b *Basic) Kind() Kind     { return b.kind }
+func (b *Basic) String() string { return b.name }
+
+var (
+	Invalid Type = &Basic{KInvalid, "?"}
+	Void    Type = &Basic{KVoid, "nada"}
+	Never   Type = &Basic{KNever, "never"}
+	Bool    Type = &Basic{KBool, "bool"}
+	I8      Type = &Basic{KI8, "i8"}
+	I16     Type = &Basic{KI16, "i16"}
+	I32     Type = &Basic{KI32, "i32"}
+	I64     Type = &Basic{KI64, "i64"}
+	U8      Type = &Basic{KU8, "u8"}
+	U16     Type = &Basic{KU16, "u16"}
+	U32     Type = &Basic{KU32, "u32"}
+	U64     Type = &Basic{KU64, "u64"}
+	F32     Type = &Basic{KF32, "f32"}
+	F64     Type = &Basic{KF64, "f64"}
+	String  Type = &Basic{KString, "string"}
+)
 
 var byName = map[string]Type{}
 
 func init() {
-	for t, n := range typeNames {
-		if t >= Bool {
-			byName[n] = t
-		}
+	for _, t := range []Type{Bool, I8, I16, I32, I64, U8, U16, U32, U64, F32, F64, String} {
+		byName[t.String()] = t
 	}
 }
 
-// Lookup busca un tipo por nombre ("i32", "string"…).
-func Lookup(name string) (Type, bool) { t, ok := byName[name]; return t, ok }
+// Lookup busca un tipo primitivo por nombre ("i32", "string"…).
+func Lookup(name string) (Type, bool) {
+	t, ok := byName[name]
+	return t, ok
+}
 
-func (t Type) IsInt() bool       { return t >= I8 && t <= U64 }
-func (t Type) IsSigned() bool    { return t >= I8 && t <= I64 }
-func (t Type) IsFloat() bool     { return t == F32 || t == F64 }
-func (t Type) IsNumeric() bool   { return t.IsInt() || t.IsFloat() }
-func (t Type) IsPrintable() bool { return t >= Bool }
+func IsInt(t Type) bool     { return t.Kind() >= KI8 && t.Kind() <= KU64 }
+func IsSigned(t Type) bool  { return t.Kind() >= KI8 && t.Kind() <= KI64 }
+func IsFloat(t Type) bool   { return t.Kind() == KF32 || t.Kind() == KF64 }
+func IsNumeric(t Type) bool { return IsInt(t) || IsFloat(t) }
+
+// IsPrimitive: bool, números o string.
+func IsPrimitive(t Type) bool { return t.Kind() >= KBool && t.Kind() <= KString }
+
+// IsPrintable: se puede interpolar o imprimir.
+func IsPrintable(t Type) bool { return IsPrimitive(t) }
+
+// Bits: tamaño de un entero.
+func Bits(t Type) uint {
+	switch t.Kind() {
+	case KI8, KU8:
+		return 8
+	case KI16, KU16:
+		return 16
+	case KI32, KU32:
+		return 32
+	case KI64, KU64:
+		return 64
+	}
+	return 0
+}
+
+// Struct: nominal, un puntero por declaración.
+type Struct struct {
+	Name   string
+	Fields []*Field
+}
+
+type Field struct {
+	Name     string
+	Type     Type
+	Fixed    bool // n!: T
+	Optional bool // n?: T
+}
+
+func (s *Struct) Kind() Kind     { return KStruct }
+func (s *Struct) String() string { return s.Name }
+
+// FieldByName busca un campo.
+func (s *Struct) FieldByName(n string) *Field {
+	for _, f := range s.Fields {
+		if f.Name == n {
+			return f
+		}
+	}
+	return nil
+}
+
+// Array: [T].
+type Array struct{ Elem Type }
+
+func (a *Array) Kind() Kind     { return KArray }
+func (a *Array) String() string { return "[" + a.Elem.String() + "]" }
+
+// Optional: T?.
+type Optional struct{ Elem Type }
+
+func (o *Optional) Kind() Kind     { return KOptional }
+func (o *Optional) String() string { return o.Elem.String() + "?" }
+
+// Tuple: (A, B) — también el retorno T?, error?.
+type Tuple struct{ Elems []Type }
+
+func (t *Tuple) Kind() Kind { return KTuple }
+func (t *Tuple) String() string {
+	var parts []string
+	for _, e := range t.Elems {
+		parts = append(parts, e.String())
+	}
+	return "(" + strings.Join(parts, ", ") + ")"
+}
+
+var (
+	arrays    = map[Type]*Array{}
+	optionals = map[Type]*Optional{}
+	tuples    = map[string]*Tuple{}
+)
+
+// ArrayOf devuelve el tipo [elem] internado.
+func ArrayOf(elem Type) *Array {
+	if a, ok := arrays[elem]; ok {
+		return a
+	}
+	a := &Array{Elem: elem}
+	arrays[elem] = a
+	return a
+}
+
+// OptionalOf devuelve el tipo elem? internado. T?? es T?.
+func OptionalOf(elem Type) Type {
+	if elem.Kind() == KOptional {
+		return elem
+	}
+	if o, ok := optionals[elem]; ok {
+		return o
+	}
+	o := &Optional{Elem: elem}
+	optionals[elem] = o
+	return o
+}
+
+// TupleOf devuelve la tupla internada.
+func TupleOf(elems ...Type) *Tuple {
+	key := fmt.Sprintf("%p", elems[0])
+	for _, e := range elems[1:] {
+		key += fmt.Sprintf(",%p", e)
+	}
+	if t, ok := tuples[key]; ok {
+		return t
+	}
+	t := &Tuple{Elems: append([]Type(nil), elems...)}
+	tuples[key] = t
+	return t
+}
 
 type Program struct {
 	Funcs []*Func

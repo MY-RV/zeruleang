@@ -2,3 +2,4 @@
 /zer
 /testdata/**/.zr/
 /examples/.zr/
+/.gocache/

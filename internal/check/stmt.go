@@ -1,0 +1,289 @@
+package check
+
+import (
+	"fmt"
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
+
+func (c *checker) block(b *syntax.Block) *ir.Block {
+	c.push()
+	defer c.pop()
+	out := &ir.Block{}
+	for _, s := range b.Stmts {
+		if st := c.stmt(s); st != nil {
+			out.Stmts = append(out.Stmts, st)
+		}
+	}
+	return out
+}
+
+var assignOps = map[syntax.Kind]string{
+	syntax.ASSIGN: "=", syntax.ADD_ASSIGN: "+=", syntax.SUB_ASSIGN: "-=",
+	syntax.MUL_ASSIGN: "*=", syntax.QUO_ASSIGN: "/=", syntax.REM_ASSIGN: "%=",
+}
+
+func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
+	switch s := s.(type) {
+	case *syntax.DeclStmt:
+		want := ir.Invalid
+		if s.Type != nil {
+			want = c.resolveType(s.Type)
+		}
+		val := c.expr(s.Value, want)
+		t := want
+		if s.Type == nil {
+			t = val.Type()
+		} else {
+			c.assignable(val, want, s.Value.ExprPos())
+		}
+		if val.Type() == ir.Void {
+			c.errf(s.Value.ExprPos(), "eso no devuelve nada; no hay valor que guardar en %s", s.Name)
+			t = ir.Invalid
+		}
+		c.consume(val, s.Name, s.Value.ExprPos())
+		return &ir.Let{Var: c.declare(s.Name, s.Pos, t, s.Fixed), Value: val}
+
+	case *syntax.AssignStmt:
+		return c.assign(s)
+
+	case *syntax.ExprStmt:
+		if call, ok := s.X.(*syntax.Call); ok {
+			if p := c.printStmt(call); p != nil {
+				return p
+			}
+			return &ir.ExprStmt{X: c.expr(call, ir.Invalid)}
+		}
+		c.expr(s.X, ir.Invalid)
+		c.errf(s.Pos, "esta expresión no hace nada: guárdala (x := …) o quítala")
+		return nil
+
+	case *syntax.ReturnStmt:
+		r := &ir.Return{}
+		switch {
+		case s.Value == nil && c.fn.Ret != ir.Void && c.fn.Ret != ir.Invalid:
+			c.errf(s.Pos, "%s() debe devolver %s", c.fn.Name, c.fn.Ret)
+		case s.Value != nil && c.fn.Ret == ir.Void:
+			c.errf(s.Value.ExprPos(), "%s() no devuelve nada; quita el valor o declara el tipo: %s(): T", c.fn.Name, c.fn.Name)
+		case s.Value != nil:
+			r.Value = c.expr(s.Value, c.fn.Ret)
+			c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
+			c.consume(r.Value, "return", s.Value.ExprPos())
+		}
+		c.st.dead = true
+		return r
+
+	case *syntax.IfStmt:
+		return c.ifStmt(s)
+
+	case *syntax.ForStmt:
+		return c.forStmt(s)
+
+	case *syntax.BranchStmt:
+		word := "break"
+		if s.Tok == syntax.CONTINUE {
+			word = "continue"
+		}
+		lc := c.findLoop(s.Label)
+		if lc == nil {
+			if s.Label != "" {
+				c.errf(s.Pos, "no hay un for con #%s alrededor", s.Label)
+			} else {
+				c.errf(s.Pos, "%s fuera de un for", word)
+			}
+			return nil
+		}
+		if s.Tok == syntax.BREAK {
+			lc.breaks = append(lc.breaks, c.st.copy())
+		} else {
+			lc.conts = append(lc.conts, c.st.copy())
+		}
+		c.st.dead = true
+		if s.Tok == syntax.BREAK {
+			return &ir.Break{Label: s.Label}
+		}
+		return &ir.Continue{Label: s.Label}
+
+	case *syntax.Block:
+		return c.block(s)
+	}
+	panic(fmt.Sprintf("stmt desconocido %T", s))
+}
+
+func (c *checker) findLoop(label string) *loopCtx {
+	for i := len(c.loops) - 1; i >= 0; i-- {
+		if label == "" || c.loops[i].label == label {
+			return c.loops[i]
+		}
+	}
+	return nil
+}
+
+func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
+	id, ok := s.Target.(*syntax.Ident)
+	if !ok {
+		c.errf(s.Target.ExprPos(), "todavía no: asignar a algo que no sea una variable")
+		return nil
+	}
+	vi := c.lookup(id.Name)
+	if vi == nil {
+		if c.funcs[id.Name] != nil {
+			c.errf(id.Pos, "%s es una función; no se le asigna", id.Name)
+		} else {
+			c.errf(id.Pos, "%s no existe; para declararla usa %s := …", id.Name, id.Name)
+		}
+		c.expr(s.Value, ir.Invalid)
+		return nil
+	}
+	op := assignOps[s.Op]
+	switch {
+	case vi.v.Param:
+		c.errf(id.Pos, "%s es un parámetro (préstamo); no se reasigna", id.Name)
+	case vi.fixed:
+		c.errf(id.Pos, "%s es fija (!); no se reasigna", id.Name)
+	}
+	if op != "=" {
+		c.use(vi, id.Pos)
+	}
+	val := c.expr(s.Value, vi.v.Type)
+	c.assignable(val, vi.v.Type, s.Value.ExprPos())
+	t := vi.v.Type
+	if op != "=" && t != ir.Invalid {
+		if !(ir.IsNumeric(t) || (t == ir.String && op == "+=")) {
+			c.errf(s.Pos, "%s no aplica a %s", op, t)
+		}
+	}
+	c.consume(val, id.Name, s.Value.ExprPos())
+	if op == "=" {
+		delete(c.st.moved, vi.v)
+	}
+	vi.v.Reassigned = true
+	return &ir.Assign{Var: vi.v, Op: op, Value: val}
+}
+
+func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
+	out := &ir.If{Cond: c.cond(s.Cond)}
+	before := c.st.copy()
+	out.Then = c.block(s.Then)
+	afterThen := c.st
+	c.st = before
+	switch e := s.Else.(type) {
+	case *syntax.Block:
+		out.Else = c.block(e)
+	case *syntax.IfStmt:
+		out.Else = c.ifStmt(e)
+	}
+	c.st = merge(afterThen, c.st)
+	return out
+}
+
+func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
+	if s.Label != "" && c.findLabel(s.Label) {
+		c.errf(s.Pos, "ya hay un for con #%s alrededor", s.Label)
+	}
+	lc := &loopCtx{label: s.Label, depth: len(c.loops) + 1}
+	out := &ir.Loop{Label: s.Label}
+	entry := c.st.copy()
+	c.push()
+	switch s.Kind {
+	case syntax.ForInfinite:
+		out.Kind = ir.LoopInfinite
+	case syntax.ForCond:
+		out.Kind = ir.LoopWhile
+		out.Cond = c.cond(s.Cond)
+	case syntax.ForIn:
+		out.Kind = ir.LoopRange
+		rng, ok := s.Iter.(*syntax.RangeExpr)
+		if !ok {
+			c.errf(s.Iter.ExprPos(), "todavía no: for … in sobre colecciones; por ahora rangos a..b")
+			break
+		}
+		if s.Key != "" {
+			c.errf(s.Pos, "for i, v in es para colecciones; en un rango usa for %s in …", s.Value)
+		}
+		lo, hi := c.operands(rng.Lo, rng.Hi, ir.Invalid)
+		t := lo.Type()
+		if t != ir.Invalid && hi.Type() != ir.Invalid {
+			if t != hi.Type() {
+				c.errf(rng.Pos, "el rango mezcla %s y %s", t, hi.Type())
+			} else if !ir.IsInt(t) {
+				c.errf(rng.Pos, "un rango necesita enteros, no %s", t)
+			}
+		}
+		out.Lo, out.Hi, out.Incl = lo, hi, rng.Incl
+		c.loops = append(c.loops, lc) // la variable del for vive dentro del loop
+		out.Var = c.declare(s.Value, s.Pos, t, true)
+		c.loops = c.loops[:len(c.loops)-1]
+	}
+	c.loops = append(c.loops, lc)
+	out.Body = c.block(s.Body)
+	c.loops = c.loops[:len(c.loops)-1]
+	c.pop()
+
+	// Vuelta siguiente: lo movido adentro de algo declarado afuera ya no está.
+	back := merge(append(lc.conts, c.st)...)
+	if !back.dead {
+		for v, m := range back.moved {
+			if _, was := entry.moved[v]; !was && c.depth[v] < lc.depth {
+				c.errf(m.pos, "%s se mueve dentro del for: en la siguiente vuelta ya no tiene valor. Usa clone %s", v.Name, v.Name)
+			}
+		}
+	}
+	if s.Kind == syntax.ForInfinite {
+		c.st = merge(lc.breaks...)
+	} else {
+		c.st = merge(append([]*state{entry, back}, lc.breaks...)...)
+	}
+	return out
+}
+
+func (c *checker) findLabel(l string) bool {
+	for _, lc := range c.loops {
+		if lc.label == l {
+			return true
+		}
+	}
+	return false
+}
+
+// printStmt: stdo.line(x) · stdo.write(x) · stde.line(x) · stde.write(x).
+// Devuelve nil si call no es de stdo/stde.
+func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
+	sel, ok := call.Fun.(*syntax.Selector)
+	if !ok {
+		return nil
+	}
+	id, ok := sel.X.(*syntax.Ident)
+	if !ok || c.lookup(id.Name) != nil {
+		return nil
+	}
+	switch id.Name {
+	case "stdo", "stde":
+	case "stdi":
+		c.errf(sel.Pos, "todavía no: stdi")
+		return &ir.ExprStmt{X: bad}
+	default:
+		return nil
+	}
+	p := &ir.Print{Stderr: id.Name == "stde"}
+	switch sel.Name {
+	case "line":
+		p.Newline = true
+	case "write":
+	default:
+		c.errf(sel.Pos, "%s tiene line y write, no %s", id.Name, sel.Name)
+		return &ir.ExprStmt{X: bad}
+	}
+	switch {
+	case len(call.Args) > 1:
+		c.errf(call.Args[1].ExprPos(), "%s.%s recibe un solo valor; para juntar usa interpolación: \"{a} {b}\"", id.Name, sel.Name)
+	case len(call.Args) == 0 && !p.Newline:
+		c.errf(call.Pos, "%s.write necesita un valor", id.Name)
+	case len(call.Args) == 1:
+		p.Arg = c.expr(call.Args[0], ir.Invalid)
+		if t := p.Arg.Type(); t != ir.Invalid && !ir.IsPrintable(t) {
+			c.errf(call.Args[0].ExprPos(), "eso no tiene valor para imprimir")
+		}
+	}
+	return p
+}
