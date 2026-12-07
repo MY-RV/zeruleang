@@ -1488,4 +1488,23 @@ stde.line("falló: {e}")       // stderr
 - Las palabras clave siguen cortas (`prv`, `loc`, `itn`, `pub`); los objetos de la stdlib
   pueden ser más largos: no tienen que medir lo mismo.
 
-- Contenido exacto del preludio: pendiente.
+- **Preludio** (Minor 2026-12-07). Regla: **solo lo que la propia sintaxis necesita, más la
+  entrada y salida básica**; todo lo demás se importa.
+
+| En el preludio | Por qué |
+|--|--|
+| `i8`…`i64`, `u8`…`u64`, `f32`, `f64`, `bool`, `string` | tipos base |
+| `error` | lo usan `(T, error)`, `raise`, `rescue` |
+| `Async` | lo devuelven `async { }` / `thread { }` |
+| `Yield` | lo exige `yield` |
+| `Iterator`, `Iterable` | los usa `for x in` |
+| `ref` | compartir es parte del modelo de memoria |
+| `stdi`, `stdo`, `stde` | entrada y salida básica |
+
+```zr
+import { Queue, Topic, CancelToken } from "zr:sync"
+import { Signal, Computed, Effect } from "zr:reactive"
+import { Duration, Instant } from "zr:time"
+import { json } from "zr:json"
+// y http, fs, process, net, env, log
+```
