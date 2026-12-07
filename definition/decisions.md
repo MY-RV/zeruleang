@@ -1210,28 +1210,40 @@ u := fetchUser(5).wait()                 // se consume como Async<User>
 
 ## Cancelación y timeouts
 
-- **Tiempo como struct nativo** (APROBADA por Minor 2026-12-07): `Duration` (y `Instant`).
-  Los literales `100ms`, `5s`, `2m`, `1h` son forma corta (Rust no los tiene; C++ sí).
+- **Tiempo como struct nativo** (APROBADA por Minor 2026-12-07): `Duration` e `Instant`.
+  Literales (`5s`, `100ms`): **horizonte**, después de terminar el lenguaje (pueden chocar en
+  el lexer). Rust no los tiene; C++ sí.
 
-```zr
-d := 5s                    // = Duration:new({ secs: 5 })
-total := 2m + 30s          // [+] entre Durations
-```
-
-- **Qué es una tarea** (propuesta, por confirmar): el cuerpo de un `async { }` o `thread { }`
+- **Qué es una tarea** (APROBADA por Minor 2026-12-07): el cuerpo de un `async { }` o `thread { }`
   que corre por su cuenta. Es la unidad de `cancel`, `rescue`, `defer` y de pertenencia de
   signals; se maneja con su `Async<T>`. Las que lanza adentro son sus hijas; `main` es la raíz.
   Estados: corriendo, terminada, detenida (limitación), cancelada.
-- `t.cancel()`: la tarea se detiene en su siguiente punto de espera (nunca a mitad de una
+- Al cancelar, la tarea se detiene en su siguiente punto de espera (nunca a mitad de una
   operación); corren sus `defer` y `[dispose]`.
 - **Timeout como option** (APROBADA por Minor 2026-12-07): `u := t.wait({ timeout: 5s })`
   (vencido = limitación, o `T?` + `err` con la forma de dos valores).
-- `Async<T>` lleva cualquier `T` (grupos, pares). Propuesta (por confirmar): si `T` ya es
-  `(X, error)`, la forma de dos valores **fusiona** en el mismo `err` el error de la función,
-  el timeout y que la tarea se detuvo (estilo Go, sin pares anidados).
-- **Cancelar una tarea cancela sus hijas** (APROBADA por Minor 2026-12-07; como Kotlin/Swift,
-  a diferencia de C# / Go que pasan un token a mano). Opción para soltar una tarea:
-  `async({ detached: true }) { ... }` (sintaxis provisional).
+- `Async<T>` lleva cualquier `T` (grupos, pares). **Sin fusionar errores** (Minor
+  2026-12-07): el error de la función y el de la tarea se mantienen separados, para poder
+  manejar el de la función en síncrono. Forma propuesta (por confirmar):
+
+```zr
+t := async { return parse(s) }      // (i32?, error)
+(n, err), taskErr := t.wait()       // err: el de parse; taskErr: detenida / cancelada / timeout
+```
+
+- **Cancelación con tokens** (APROBADA por Minor 2026-12-07, como C#): el token da el control;
+  quien no lo recibe no se cancela. La cascada la decide quien pasa el token.
+
+```zr
+token := CancelToken:new()
+t := async({ token }) {
+  hija := async({ token }) { ... }  // comparte el token → se cancela junto
+}
+token.cancel()
+```
+
+- Propuesta (por confirmar): el token cancela lo suyo con `[dispose]` al cerrar su scope;
+  tokens encadenados con `CancelToken:new({ parent: token })` (como linked tokens de C#).
 - `Async:sleep(5s)` y tickers: `Topic<Instant>:every(1s)`.
 
 ## Interop con Rust (detalles)

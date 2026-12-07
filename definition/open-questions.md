@@ -18,10 +18,10 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 - [x] 4. Overflow siempre revisado (APROBADA 2026-12-07)
 
 **Cancelación y tiempo**
-- [x] 5. `Duration` / `Instant` nativos + literales `5s` (APROBADA)
-- [ ] 6. `t.cancel()` — antes definir qué es una tarea (propuesta en decisions.md)
-- [x] 7. Timeout como opción (APROBADA). Pendiente: fusionar errores si `T` ya es `(X, error)`
-- [x] 8. Cancelar cascada a hijas (APROBADA), con opción `{ detached: true }`
+- [x] 5. `Duration` / `Instant` nativos (APROBADA); literales `5s` = horizonte
+- [x] 6. Definición de tarea (APROBADA); cancelación con tokens. Por confirmar: `[dispose]` del token cancela; tokens encadenados
+- [x] 7. Timeout como opción (APROBADA). Sin fusionar errores; por confirmar la forma `(n, err), taskErr := t.wait()`
+- [x] 8. Cascada vía token (APROBADA): la decide quien pasa el token; sin `detached`
 - [ ] 9. (LUEGO, con módulos/stdlib) `Async:sleep(5s)`, tickers
 
 **Interop con Rust**
