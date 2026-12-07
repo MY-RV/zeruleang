@@ -327,6 +327,7 @@ for { }                 // infinito
   declaraciones**. En expresiones, `? :` es ternario, `!` negación, `*` multiplicación,
   `&` AND de bits. La posición deja claro qué es.
 - **`nil`** (no `null`; decidido 2026-12-07): el valor vacío, linaje Lisp → Pascal → Go.
+- **`nil`, no `null`** (decidido 2026-12-07): el valor vacío. Linaje Lisp → Pascal → Go.
 - **Falsy: solo `nil` (vacío) y `false`.** `0` y `""` son valores normales.
 - **`if` acepta `bool` o `T?`.** `if val { }` = "¿tiene valor?". `if count` con `count: i32`
   no compila.
