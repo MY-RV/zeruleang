@@ -1366,3 +1366,18 @@ error: este bloque no devuelve nada; ¿querías un grupo? usa ({ a: 1 })
 warning: bloque innecesario; escribe x := heavy()
   x := { return heavy() }
 ```
+
+## "O valor, o error": narrowing de la pareja
+
+Decidido por Minor 2026-12-07. `as`, `checked { }` y `.wait()` devuelven `T?, error` y
+cumplen siempre: **o hay valor, o hay error; nunca los dos ni ninguno**. Con revisar uno,
+el compilador sabe el otro (mismo narrowing de `T?`):
+
+```zr
+k, err := s as Kind          // k: Kind?
+if err != nil { return# err }
+use(k)                       // ✅ aquí k es Kind
+```
+
+- Funciones propias `T?, error`: aplica igual **si el compilador puede verificarlo**, es decir,
+  si cada `return` pone exactamente uno de los dos (`return v, nil` o `return nil, err`).
