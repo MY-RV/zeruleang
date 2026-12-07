@@ -1520,8 +1520,11 @@ struct Team {
   members: [User]         // se copia completo (cada User también)
   store: ref Store        // NO se copia: la copia apunta al mismo store
 }
-t2 := t1.clone()
 ```
+
+- Esta regla dice **qué tan profunda** es una copia cuando ocurre (p. ej. el clon implícito
+  de la regla B). **No existe un `.clone()` explícito**: nunca se decidió; si hace falta una
+  forma explícita de copiar, está pendiente.
 
 - Primitivos y structs chicos (`i32`, `bool`, `Point { x, y }`): copia gratis, sin aviso.
 - Lo que tenga strings, arrays u otros structs grandes: el clon implícito avisa (regla B).
