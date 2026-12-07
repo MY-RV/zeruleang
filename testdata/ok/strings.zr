@@ -1,0 +1,21 @@
+eco(s: string): string {
+  return s
+}
+
+largo(a: string, b: string): bool {
+  return a < b
+}
+
+main() {
+  a := "uno"
+  a += " dos"
+  b := a + "!"
+  stdo.line(b)
+  stdo.line(eco(b))
+  stdo.line("llaves: {{ }} y {a}")
+  stdo.line(largo("a", "b") ? "menor" : "mayor")
+  _r := eco("x")
+  _r := 3
+  stdo.line("{_r}")
+  if a == "uno dos" && b != a { stdo.line("iguales") }
+}

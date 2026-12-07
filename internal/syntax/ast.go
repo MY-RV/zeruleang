@@ -1,0 +1,205 @@
+package syntax
+
+// File es un archivo .zr.
+type File struct {
+	Funcs []*FuncDecl
+}
+
+type FuncDecl struct {
+	Pos    Pos
+	Vis    string // "", "pub", "prv", "loc", "itn"
+	Name   string
+	Params []*Param
+	Ret    *TypeExpr // nil = no devuelve nada
+	Body   *Block
+}
+
+type Param struct {
+	Pos  Pos
+	Name string
+	Type *TypeExpr
+}
+
+// TypeExpr: [&|*]Nombre[?]
+type TypeExpr struct {
+	Pos      Pos
+	Mark     string // "", "&", "*"
+	Name     string
+	Optional bool
+}
+
+type Block struct {
+	Pos   Pos
+	Stmts []Stmt
+	End   Pos
+}
+
+type Stmt interface{ stmtPos() Pos }
+
+// DeclStmt: x := v · x: T = v · x! := v · x!: T = v
+type DeclStmt struct {
+	Pos   Pos
+	Name  string
+	Fixed bool
+	Type  *TypeExpr
+	Value Expr
+}
+
+// AssignStmt: x = v · x += v …
+type AssignStmt struct {
+	Pos    Pos
+	Target Expr
+	Op     Kind // ASSIGN, ADD_ASSIGN…
+	Value  Expr
+}
+
+type ExprStmt struct {
+	Pos Pos
+	X   Expr
+}
+
+type ReturnStmt struct {
+	Pos   Pos
+	Value Expr // nil si no hay
+}
+
+type IfStmt struct {
+	Pos  Pos
+	Cond Expr
+	Then *Block
+	Else Stmt // nil, *Block o *IfStmt (elif)
+}
+
+type ForKind int
+
+const (
+	ForInfinite ForKind = iota // for { }
+	ForCond                    // for x > 0 { }
+	ForIn                      // for v in xs { } · for i, v in xs { }
+)
+
+type ForStmt struct {
+	Pos   Pos
+	Label string
+	Kind  ForKind
+	Cond  Expr
+	Key   string // for i, v in: i
+	Value string // for v in: v
+	Iter  Expr
+	Body  *Block
+}
+
+// BranchStmt: break / continue, con #etiqueta opcional.
+type BranchStmt struct {
+	Pos   Pos
+	Tok   Kind
+	Label string
+}
+
+func (s *DeclStmt) stmtPos() Pos   { return s.Pos }
+func (s *AssignStmt) stmtPos() Pos { return s.Pos }
+func (s *ExprStmt) stmtPos() Pos   { return s.Pos }
+func (s *ReturnStmt) stmtPos() Pos { return s.Pos }
+func (s *IfStmt) stmtPos() Pos     { return s.Pos }
+func (s *ForStmt) stmtPos() Pos    { return s.Pos }
+func (s *BranchStmt) stmtPos() Pos { return s.Pos }
+func (s *Block) stmtPos() Pos      { return s.Pos }
+
+type Expr interface{ ExprPos() Pos }
+
+type Ident struct {
+	Pos  Pos
+	Name string
+}
+
+type IntLit struct {
+	Pos    Pos
+	Text   string
+	Suffix string
+}
+
+type FloatLit struct {
+	Pos    Pos
+	Text   string
+	Suffix string
+}
+
+type BoolLit struct {
+	Pos   Pos
+	Value bool
+}
+
+type NilLit struct{ Pos Pos }
+
+// StringLit: partes literales y expresiones interpoladas ("hola {name}").
+type StringLit struct {
+	Pos   Pos
+	Parts []StrPart
+}
+
+type StrPart struct {
+	Lit  string // si Expr == nil
+	Expr Expr
+}
+
+type Binary struct {
+	Pos  Pos
+	Op   Kind
+	X, Y Expr
+}
+
+type Unary struct {
+	Pos Pos
+	Op  Kind // SUB, NOT
+	X   Expr
+}
+
+type CloneExpr struct {
+	Pos Pos
+	X   Expr
+}
+
+type Call struct {
+	Pos  Pos
+	Fun  Expr
+	Args []Expr
+}
+
+type Selector struct {
+	Pos  Pos
+	X    Expr
+	Name string
+}
+
+type Paren struct {
+	Pos Pos
+	X   Expr
+}
+
+// Ternary: c ? a : b
+type Ternary struct {
+	Pos        Pos
+	Cond, A, B Expr
+}
+
+// RangeExpr: a..b · a..=b
+type RangeExpr struct {
+	Pos    Pos
+	Lo, Hi Expr
+	Incl   bool
+}
+
+func (e *Ident) ExprPos() Pos     { return e.Pos }
+func (e *IntLit) ExprPos() Pos    { return e.Pos }
+func (e *FloatLit) ExprPos() Pos  { return e.Pos }
+func (e *BoolLit) ExprPos() Pos   { return e.Pos }
+func (e *NilLit) ExprPos() Pos    { return e.Pos }
+func (e *StringLit) ExprPos() Pos { return e.Pos }
+func (e *Binary) ExprPos() Pos    { return e.Pos }
+func (e *Unary) ExprPos() Pos     { return e.Pos }
+func (e *CloneExpr) ExprPos() Pos { return e.Pos }
+func (e *Call) ExprPos() Pos      { return e.Pos }
+func (e *Selector) ExprPos() Pos  { return e.Pos }
+func (e *Paren) ExprPos() Pos     { return e.Pos }
+func (e *Ternary) ExprPos() Pos   { return e.Pos }
+func (e *RangeExpr) ExprPos() Pos { return e.Pos }

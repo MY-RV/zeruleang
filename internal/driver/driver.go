@@ -1,0 +1,138 @@
+// Package driver une las fases: leer → parsear → revisar → emitir Rust → cargo.
+package driver
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"unicode"
+
+	"github.com/my-rv/zeruleang/internal/backend/rust"
+	"github.com/my-rv/zeruleang/internal/check"
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
+
+// Diagnostics: errores de compilación de zerulean, ya con formato.
+type Diagnostics struct{ Text string }
+
+func (d *Diagnostics) Error() string { return d.Text }
+
+// Compile lee path y devuelve el Rust generado.
+func Compile(path string) (string, error) {
+	src, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	return CompileSource(path, string(src))
+}
+
+// CompileSource compila src (path solo se usa en los mensajes).
+func CompileSource(path, src string) (string, error) {
+	f, errs := syntax.Parse(src)
+	if len(errs) == 0 {
+		var p *ir.Program
+		p, errs = check.Check(f)
+		if len(errs) == 0 {
+			return rust.Emit(p, filepath.Base(path)), nil
+		}
+	}
+	return "", &Diagnostics{Text: Format(path, src, errs)}
+}
+
+// Format imprime errores como archivo:línea:col, con la línea y una marca.
+func Format(path, src string, errs []syntax.Error) string {
+	lines := strings.Split(src, "\n")
+	var b strings.Builder
+	for _, e := range errs {
+		fmt.Fprintf(&b, "%s:%d:%d: error: %s\n", path, e.Pos.Line, e.Pos.Col, e.Msg)
+		if e.Pos.Line >= 1 && e.Pos.Line <= len(lines) {
+			l := strings.ReplaceAll(lines[e.Pos.Line-1], "\t", " ")
+			fmt.Fprintf(&b, "    %s\n", l)
+			col := e.Pos.Col - 1
+			if col > len(l) {
+				col = len(l)
+			}
+			fmt.Fprintf(&b, "    %s^\n", strings.Repeat(" ", col))
+		}
+	}
+	return b.String()
+}
+
+// crateName deriva un nombre válido para cargo a partir del archivo.
+func crateName(path string) string {
+	base := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	var b strings.Builder
+	for _, r := range strings.ToLower(base) {
+		if r < 128 && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	n := b.String()
+	if n == "" || unicode.IsDigit(rune(n[0])) {
+		n = "zr_" + n
+	}
+	return n
+}
+
+// Build compila path a un ejecutable y devuelve su ruta. release = optimizado.
+func Build(path string, release bool) (string, error) {
+	code, err := Compile(path)
+	if err != nil {
+		return "", err
+	}
+	cargo, err := exec.LookPath("cargo")
+	if err != nil {
+		return "", errors.New("no encuentro cargo: zerulean v0 compila a Rust. Instálalo con: brew install rustup && rustup-init -y")
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	name := crateName(path)
+	dir := filepath.Join(filepath.Dir(abs), ".zr", "out", name)
+	if err := os.MkdirAll(filepath.Join(dir, "src"), 0o755); err != nil {
+		return "", err
+	}
+	// overflow revisado también en builds optimizados (decisions: overflow checked).
+	toml := fmt.Sprintf(`[package]
+name = %q
+version = "0.0.0"
+edition = "2021"
+
+[profile.release]
+overflow-checks = true
+`, name)
+	if err := writeIfChanged(filepath.Join(dir, "Cargo.toml"), toml); err != nil {
+		return "", err
+	}
+	if err := writeIfChanged(filepath.Join(dir, "src", "main.rs"), code); err != nil {
+		return "", err
+	}
+	args := []string{"build", "-q", "--manifest-path", filepath.Join(dir, "Cargo.toml")}
+	profile := "debug"
+	if release {
+		args = append(args, "--release")
+		profile = "release"
+	}
+	cmd := exec.Command(cargo, args...)
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("el Rust generado no compiló (bug de zer, repórtalo):\n%s", out.String())
+	}
+	return filepath.Join(dir, "target", profile, name), nil
+}
+
+func writeIfChanged(path, content string) error {
+	if old, err := os.ReadFile(path); err == nil && string(old) == content {
+		return nil
+	}
+	return os.WriteFile(path, []byte(content), 0o644)
+}

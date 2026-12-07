@@ -1,0 +1,551 @@
+package syntax
+
+import (
+	"fmt"
+	"strings"
+)
+
+type parser struct {
+	toks []Token
+	p    int
+	errs *[]Error
+}
+
+// bail corta el statement actual tras un error de sintaxis.
+type bail struct{}
+
+// Parse lee un archivo completo.
+func Parse(src string) (*File, []Error) {
+	var errs []Error
+	toks := Lex(src, Pos{1, 1}, &errs)
+	ps := &parser{toks: toks, errs: &errs}
+	f := ps.file()
+	return f, errs
+}
+
+func (ps *parser) tok() Token { return ps.toks[ps.p] }
+
+func (ps *parser) peek(n int) Kind {
+	if ps.p+n < len(ps.toks) {
+		return ps.toks[ps.p+n].Kind
+	}
+	return EOF
+}
+
+func (ps *parser) at(k Kind) bool { return ps.tok().Kind == k }
+
+func (ps *parser) next() Token {
+	t := ps.tok()
+	if t.Kind != EOF {
+		ps.p++
+	}
+	return t
+}
+
+func (ps *parser) fail(p Pos, f string, a ...any) {
+	*ps.errs = append(*ps.errs, Error{p, fmt.Sprintf(f, a...)})
+	panic(bail{})
+}
+
+func (ps *parser) expect(k Kind) Token {
+	if !ps.at(k) {
+		t := ps.tok()
+		ps.fail(t.Pos, "esperaba %s, encontré %s", k, describe(t))
+	}
+	return ps.next()
+}
+
+func describe(t Token) string {
+	switch t.Kind {
+	case IDENT:
+		return "'" + t.Text + "'"
+	case INT, FLOAT:
+		return t.Text + t.Suffix
+	case STRING:
+		return "\"" + t.Text + "\""
+	}
+	return t.Kind.String()
+}
+
+func (ps *parser) skipNewlines() {
+	for ps.at(NEWLINE) {
+		ps.next()
+	}
+}
+
+// sync salta hasta el siguiente fin de línea (recuperación de errores).
+func (ps *parser) sync() {
+	depth := 0
+	for !ps.at(EOF) {
+		switch ps.tok().Kind {
+		case LBRACE:
+			depth++
+		case RBRACE:
+			if depth == 0 {
+				return
+			}
+			depth--
+		case NEWLINE:
+			if depth == 0 {
+				ps.next()
+				return
+			}
+		}
+		ps.next()
+	}
+}
+
+func (ps *parser) guard(fn func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			if _, ok := r.(bail); !ok {
+				panic(r)
+			}
+			ps.sync()
+		}
+	}()
+	fn()
+}
+
+func (ps *parser) file() *File {
+	f := &File{}
+	for {
+		ps.skipNewlines()
+		if ps.at(EOF) {
+			return f
+		}
+		start := ps.p
+		ps.guard(func() {
+			if fd := ps.topDecl(); fd != nil {
+				f.Funcs = append(f.Funcs, fd)
+			}
+		})
+		if ps.p == start {
+			ps.next()
+		}
+	}
+}
+
+func (ps *parser) topDecl() *FuncDecl {
+	vis := ""
+	switch ps.tok().Kind {
+	case PUB, PRV, LOC, ITN:
+		vis = ps.next().Text
+	}
+	t := ps.tok()
+	if t.Kind != IDENT || ps.peek(1) != LPAREN {
+		ps.fail(t.Pos, "en el top level solo van declaraciones; por ahora, funciones: nombre(params) { … }")
+	}
+	ps.next()
+	fd := &FuncDecl{Pos: t.Pos, Vis: vis, Name: t.Text}
+	ps.expect(LPAREN)
+	ps.skipNewlines()
+	for !ps.at(RPAREN) {
+		pt := ps.expect(IDENT)
+		ps.expect(COLON)
+		fd.Params = append(fd.Params, &Param{Pos: pt.Pos, Name: pt.Text, Type: ps.typeExpr()})
+		ps.skipNewlines()
+		if !ps.at(RPAREN) {
+			ps.expect(COMMA)
+			ps.skipNewlines()
+		}
+	}
+	ps.expect(RPAREN)
+	if ps.at(COLON) {
+		ps.next()
+		fd.Ret = ps.typeExpr()
+		if ps.at(COMMA) {
+			ps.fail(ps.tok().Pos, "todavía no: retornos múltiples (T, error?)")
+		}
+	}
+	fd.Body = ps.block()
+	return fd
+}
+
+func (ps *parser) typeExpr() *TypeExpr {
+	te := &TypeExpr{Pos: ps.tok().Pos}
+	if ps.at(AND) || ps.at(MUL) {
+		te.Mark = ps.next().Text
+	}
+	te.Name = ps.expect(IDENT).Text
+	if ps.at(QUESTION) {
+		ps.next()
+		te.Optional = true
+	}
+	return te
+}
+
+func (ps *parser) block() *Block {
+	b := &Block{Pos: ps.expect(LBRACE).Pos}
+	for {
+		ps.skipNewlines()
+		if ps.at(RBRACE) || ps.at(EOF) {
+			break
+		}
+		start := ps.p
+		ps.guard(func() {
+			s := ps.stmt()
+			b.Stmts = append(b.Stmts, s)
+			if !ps.at(NEWLINE) && !ps.at(RBRACE) {
+				t := ps.tok()
+				ps.fail(t.Pos, "esperaba fin de línea, encontré %s", describe(t))
+			}
+		})
+		if ps.p == start {
+			ps.next()
+		}
+	}
+	b.End = ps.expect(RBRACE).Pos
+	return b
+}
+
+func (ps *parser) stmt() Stmt {
+	t := ps.tok()
+	switch t.Kind {
+	case IF:
+		return ps.ifStmt()
+	case FOR:
+		return ps.forStmt()
+	case RETURN:
+		ps.next()
+		if ps.at(HASH) {
+			ps.fail(ps.tok().Pos, "todavía no: return#etiqueta")
+		}
+		r := &ReturnStmt{Pos: t.Pos}
+		if !ps.at(NEWLINE) && !ps.at(RBRACE) {
+			r.Value = ps.expr()
+		}
+		return r
+	case BREAK, CONTINUE:
+		ps.next()
+		s := &BranchStmt{Pos: t.Pos, Tok: t.Kind}
+		if ps.at(HASH) {
+			ps.next()
+			s.Label = ps.expect(IDENT).Text
+		}
+		return s
+	case LBRACE:
+		return ps.block()
+	case IDENT:
+		switch {
+		case ps.peek(1) == NOT && (ps.peek(2) == DEFINE || ps.peek(2) == COLON):
+			return ps.decl()
+		case ps.peek(1) == DEFINE || ps.peek(1) == COLON:
+			return ps.decl()
+		case ps.peek(1) == COMMA:
+			ps.fail(t.Pos, "todavía no: varias variables a la vez (a, b := …)")
+		}
+	}
+	x := ps.expr()
+	switch ps.tok().Kind {
+	case ASSIGN, ADD_ASSIGN, SUB_ASSIGN, MUL_ASSIGN, QUO_ASSIGN, REM_ASSIGN:
+		op := ps.next()
+		return &AssignStmt{Pos: op.Pos, Target: x, Op: op.Kind, Value: ps.expr()}
+	}
+	return &ExprStmt{Pos: t.Pos, X: x}
+}
+
+func (ps *parser) decl() *DeclStmt {
+	name := ps.next()
+	d := &DeclStmt{Pos: name.Pos, Name: name.Text}
+	if ps.at(NOT) {
+		ps.next()
+		d.Fixed = true
+	}
+	if ps.at(COLON) {
+		ps.next()
+		d.Type = ps.typeExpr()
+		if !ps.at(ASSIGN) {
+			ps.fail(ps.tok().Pos, "todavía no: declarar sin valor; escribe %s: %s = …", d.Name, d.Type.Name)
+		}
+		ps.next()
+	} else {
+		ps.expect(DEFINE)
+	}
+	d.Value = ps.expr()
+	return d
+}
+
+// afterNewlines: ¿el siguiente token después de fines de línea es k?
+func (ps *parser) afterNewlines(k Kind) bool {
+	i := ps.p
+	for i < len(ps.toks) && ps.toks[i].Kind == NEWLINE {
+		i++
+	}
+	return i < len(ps.toks) && ps.toks[i].Kind == k
+}
+
+func (ps *parser) ifStmt() *IfStmt {
+	s := &IfStmt{Pos: ps.next().Pos}
+	s.Cond = ps.expr()
+	s.Then = ps.block()
+	switch {
+	case ps.afterNewlines(ELIF):
+		ps.skipNewlines()
+		s.Else = ps.ifStmt() // elif se lee como if
+	case ps.afterNewlines(ELSE):
+		ps.skipNewlines()
+		ps.next()
+		if ps.at(IF) {
+			ps.fail(ps.tok().Pos, "en zerulean es 'elif', no 'else if'")
+		}
+		s.Else = ps.block()
+	}
+	return s
+}
+
+func (ps *parser) forStmt() *ForStmt {
+	s := &ForStmt{Pos: ps.next().Pos}
+	if ps.at(HASH) {
+		ps.next()
+		s.Label = ps.expect(IDENT).Text
+	}
+	switch {
+	case ps.at(LBRACE):
+		s.Kind = ForInfinite
+	case ps.at(IDENT) && ps.peek(1) == IN:
+		s.Kind = ForIn
+		s.Value = ps.next().Text
+		ps.next()
+		s.Iter = ps.expr()
+	case ps.at(IDENT) && ps.peek(1) == COMMA && ps.peek(2) == IDENT && ps.peek(3) == IN:
+		s.Kind = ForIn
+		s.Key = ps.next().Text
+		ps.next()
+		s.Value = ps.next().Text
+		ps.next()
+		s.Iter = ps.expr()
+	default:
+		s.Kind = ForCond
+		s.Cond = ps.expr()
+	}
+	s.Body = ps.block()
+	return s
+}
+
+// ---- expresiones ----
+
+func (ps *parser) expr() Expr { return ps.ternary() }
+
+func (ps *parser) ternary() Expr {
+	c := ps.binary(1)
+	if ps.at(QUESTION) {
+		q := ps.next()
+		a := ps.ternary()
+		ps.expect(COLON)
+		b := ps.ternary()
+		return &Ternary{Pos: q.Pos, Cond: c, A: a, B: b}
+	}
+	return c
+}
+
+func precOf(k Kind) int {
+	switch k {
+	case RANGE, RANGE_INCL:
+		return 1
+	case LOR:
+		return 2
+	case LAND:
+		return 3
+	case EQL, NEQ, LSS, LEQ, GTR, GEQ:
+		return 4
+	case ADD, SUB:
+		return 5
+	case MUL, QUO, REM:
+		return 6
+	}
+	return 0
+}
+
+func (ps *parser) binary(min int) Expr {
+	x := ps.unary()
+	for {
+		op := ps.tok()
+		prec := precOf(op.Kind)
+		if prec == 0 || prec < min {
+			return x
+		}
+		ps.next()
+		y := ps.binary(prec + 1)
+		if op.Kind == RANGE || op.Kind == RANGE_INCL {
+			x = &RangeExpr{Pos: op.Pos, Lo: x, Hi: y, Incl: op.Kind == RANGE_INCL}
+		} else {
+			x = &Binary{Pos: op.Pos, Op: op.Kind, X: x, Y: y}
+		}
+	}
+}
+
+func (ps *parser) unary() Expr {
+	t := ps.tok()
+	switch t.Kind {
+	case SUB, NOT:
+		ps.next()
+		return &Unary{Pos: t.Pos, Op: t.Kind, X: ps.unary()}
+	case CLONE:
+		ps.next()
+		return &CloneExpr{Pos: t.Pos, X: ps.unary()}
+	}
+	return ps.postfix(ps.primary())
+}
+
+func (ps *parser) postfix(x Expr) Expr {
+	for {
+		t := ps.tok()
+		switch t.Kind {
+		case LPAREN:
+			ps.next()
+			c := &Call{Pos: t.Pos, Fun: x}
+			ps.skipNewlines()
+			for !ps.at(RPAREN) {
+				c.Args = append(c.Args, ps.expr())
+				ps.skipNewlines()
+				if !ps.at(RPAREN) {
+					ps.expect(COMMA)
+					ps.skipNewlines()
+				}
+			}
+			ps.expect(RPAREN)
+			x = c
+		case DOT:
+			ps.next()
+			x = &Selector{Pos: t.Pos, X: x, Name: ps.expect(IDENT).Text}
+		default:
+			return x
+		}
+	}
+}
+
+func (ps *parser) primary() Expr {
+	t := ps.tok()
+	switch t.Kind {
+	case IDENT:
+		ps.next()
+		return &Ident{Pos: t.Pos, Name: t.Text}
+	case INT:
+		ps.next()
+		return &IntLit{Pos: t.Pos, Text: t.Text, Suffix: t.Suffix}
+	case FLOAT:
+		ps.next()
+		return &FloatLit{Pos: t.Pos, Text: t.Text, Suffix: t.Suffix}
+	case TRUE, FALSE:
+		ps.next()
+		return &BoolLit{Pos: t.Pos, Value: t.Kind == TRUE}
+	case NIL:
+		ps.next()
+		return &NilLit{Pos: t.Pos}
+	case STRING:
+		ps.next()
+		return &StringLit{Pos: t.Pos, Parts: ps.stringParts(t.Text, Pos{t.Pos.Line, t.Pos.Col + 1})}
+	case LPAREN:
+		ps.next()
+		ps.skipNewlines()
+		x := ps.expr()
+		ps.skipNewlines()
+		ps.expect(RPAREN)
+		return &Paren{Pos: t.Pos, X: x}
+	}
+	ps.fail(t.Pos, "esperaba una expresión, encontré %s", describe(t))
+	return nil
+}
+
+// stringParts separa "hola {name}!" en partes. raw es el contenido sin comillas y
+// start la posición de su primer byte.
+func (ps *parser) stringParts(raw string, start Pos) []StrPart {
+	var parts []StrPart
+	var lit strings.Builder
+	flush := func() {
+		if lit.Len() > 0 {
+			parts = append(parts, StrPart{Lit: lit.String()})
+			lit.Reset()
+		}
+	}
+	at := func(i int) Pos { return Pos{start.Line, start.Col + i} }
+	for i := 0; i < len(raw); {
+		c := raw[i]
+		switch {
+		case c == '\\' && i+1 < len(raw):
+			switch raw[i+1] {
+			case 'n':
+				lit.WriteByte('\n')
+			case 't':
+				lit.WriteByte('\t')
+			case 'r':
+				lit.WriteByte('\r')
+			case '0':
+				lit.WriteByte(0)
+			case '\\', '"', '{', '}':
+				lit.WriteByte(raw[i+1])
+			default:
+				*ps.errs = append(*ps.errs, Error{at(i), fmt.Sprintf("escape desconocido \\%c", raw[i+1])})
+			}
+			i += 2
+		case c == '{' && i+1 < len(raw) && raw[i+1] == '{':
+			lit.WriteByte('{')
+			i += 2
+		case c == '}' && i+1 < len(raw) && raw[i+1] == '}':
+			lit.WriteByte('}')
+			i += 2
+		case c == '{':
+			j := matchBrace(raw, i)
+			if j < 0 {
+				*ps.errs = append(*ps.errs, Error{at(i), "{ sin cerrar en el string (para una llave literal usa {{)"})
+				return parts
+			}
+			flush()
+			inner := raw[i+1 : j]
+			if strings.TrimSpace(inner) == "" {
+				*ps.errs = append(*ps.errs, Error{at(i), "interpolación vacía {}"})
+			} else {
+				toks := Lex(inner, at(i+1), ps.errs)
+				sub := &parser{toks: toks, errs: ps.errs}
+				func() {
+					defer func() {
+						if r := recover(); r != nil {
+							if _, ok := r.(bail); !ok {
+								panic(r)
+							}
+						}
+					}()
+					e := sub.expr()
+					sub.skipNewlines()
+					if !sub.at(EOF) {
+						sub.fail(sub.tok().Pos, "sobra %s dentro de {…}", describe(sub.tok()))
+					}
+					parts = append(parts, StrPart{Expr: e})
+				}()
+			}
+			i = j + 1
+		case c == '}':
+			*ps.errs = append(*ps.errs, Error{at(i), "} suelto en el string (para una llave literal usa }})"})
+			i++
+		default:
+			lit.WriteByte(c)
+			i++
+		}
+	}
+	flush()
+	return parts
+}
+
+// matchBrace devuelve el índice de la } que cierra la { en i, o -1.
+func matchBrace(s string, i int) int {
+	depth := 0
+	for j := i; j < len(s); j++ {
+		switch s[j] {
+		case '{':
+			depth++
+		case '}':
+			depth--
+			if depth == 0 {
+				return j
+			}
+		case '"':
+			for j++; j < len(s) && s[j] != '"'; j++ {
+				if s[j] == '\\' {
+					j++
+				}
+			}
+		}
+	}
+	return -1
+}

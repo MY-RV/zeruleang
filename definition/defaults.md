@@ -18,6 +18,29 @@ Formato: regla · referente · ejemplo corto.
   `if x == (Point { x: 1, y: 2 }) { }`
 - `raise` no devuelve (tipo *never*): sirve en cualquier rama que espera un valor. · Rust `!`
 
+## Números
+
+- Un entero sirve donde se espera decimal: `x: f64 = 1`. · Go, Swift (Rust no)
+- División entera trunca; `%` toma el signo del dividendo. · Rust, Go
+- `-` sobre un sin signo (`u8`…) no compila. · Rust
+
+## Variables y parámetros
+
+- Los parámetros no se reasignan (son préstamos). · Rust
+- `for _ in 0..3 { }`: `_` descarta la variable del for. · Rust, Go
+- Mover un string adentro de un `for` (declarado afuera) no compila: la vuelta siguiente
+  ya no lo tiene; `clone` o reasignar. · Rust
+
+## Strings (operadores)
+
+- `a + b` concatena strings (crea uno nuevo). · TS, Go
+- `<` `>` en strings comparan por bytes (orden lexicográfico). · Rust, Go
+
+## Sintaxis
+
+- `elif` / `else` pueden ir en la línea siguiente al `}`. · TS (Go no)
+- Fin de línea termina el statement (como Go); `;` también. · Go
+
 ## Structs
 
 - Llamar un método sobre un struct con un campo movido (hueco) no compila. · Rust

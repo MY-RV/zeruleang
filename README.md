@@ -1,0 +1,22 @@
+# zerulean
+
+Un TS de bajo nivel: rápido como Rust para los power users, simple como TS para los joy users.
+
+- Lenguaje: [`definition/`](definition/) (`decisions.md` es la fuente de verdad, `defaults.md`
+  lo que se tomó del referente).
+- Compilador `zer`, en Go: zerulean → IR propia → Rust → ejecutable.
+
+```sh
+go run ./cmd/zer run examples/hola.zr     # compila y corre (necesita cargo)
+go run ./cmd/zer emit examples/hola.zr    # muestra el Rust generado
+go test ./...                               # casos en testdata/
+```
+
+## Slice 1 (lo que ya compila)
+
+Funciones top-level y `main()`, `x := …` / `x! := …` / `x: T = …`, primitivos con sufijos,
+`if`/`elif`/`else`, `for` (rango, condición, infinito, `#etiqueta`), `break`/`continue`,
+ternario, strings con interpolación, `stdo`/`stde`, `clone`, movimientos como Rust,
+sin shadowing (con `_nombre` re-inicializable).
+
+Lo demás responde "todavía no".

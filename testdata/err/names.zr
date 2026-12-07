@@ -1,0 +1,17 @@
+f(): i32 { return 1 }
+
+main() {
+  n := 1
+  if true {
+    n := 2           // ERROR: n ya existe (línea 4)
+  }
+  f := 3             // ERROR: f ya existe: es una función
+  stdo := 1          // ERROR: stdo es del preludio
+  x! := 1
+  x = 2              // ERROR: x es fija (!)
+  y = 1              // ERROR: y no existe
+  _e := 1
+  _e := "ok"
+  k := 1
+  k := 2             // ERROR: k ya existe
+}

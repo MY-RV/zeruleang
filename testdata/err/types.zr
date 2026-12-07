@@ -1,0 +1,21 @@
+g(a: i64): i64 {
+  if a > 0 { return a }
+}                    // ERROR: falta return: g() debe devolver i64
+
+h() {
+  return 1           // ERROR: h() no devuelve nada
+}
+
+main() {
+  x: i64 = 1
+  y := 2
+  z := x + y         // ERROR: no se mezclan i64 y i32
+  b: u8 = 300        // ERROR: 300 no cabe en u8
+  if 1 { }           // ERROR: la condición debe ser bool
+  s: string = 5      // ERROR: esperaba string, llegó i32
+  g(1, 2)            // ERROR: g() pide 1 argumento(s), recibió 2
+  v := h()           // ERROR: eso no devuelve nada
+  x + 1              // ERROR: esta expresión no hace nada
+  break              // ERROR: break fuera de un for
+  stdo.line(1, 2)    // ERROR: recibe un solo valor
+}

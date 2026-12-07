@@ -1,0 +1,20 @@
+main() {
+  a := "x"
+  b := a
+  stdo.line(a)       // ERROR: a ya no tiene valor: se movió a b
+  stdo.line(b)
+  s := "y"
+  for i in 0..3 {
+    t := s           // ERROR: s se mueve dentro del for
+    stdo.line(t)
+  }
+  u := "z"
+  for {
+    v := u
+    stdo.line(v)
+    break
+  }
+  w := "w"
+  if true { x := w }
+  stdo.line(w)       // ERROR: w ya no tiene valor
+}

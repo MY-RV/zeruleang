@@ -1,0 +1,51 @@
+// hola.zr: el primer programa de zerulean.
+
+saludo(nombre: string): string {
+  return "hola, {nombre}"
+}
+
+fib(n: i64): i64 {
+  if n < 2 { return n }
+  return fib(n - 1) + fib(n - 2)
+}
+
+clasifica(n: i32): string {
+  if n < 0 {
+    return "negativo"
+  } elif n == 0 {
+    return "cero"
+  }
+  return n % 2 == 0 ? "par" : "impar"
+}
+
+main() {
+  stdo.line(saludo("zerulean"))
+
+  total := 0
+  for i in 1..=10 {
+    total += i
+  }
+  stdo.line("suma 1..=10 = {total}")
+
+  for#fuera i in 0..5 {
+    for j in 0..5 {
+      if j > i { continue#fuera }
+      if i == 4 { break#fuera }
+      stdo.write("{i}{j} ")
+    }
+  }
+  stdo.line()
+
+  stdo.line("fib(30) = {fib(30)}")
+  for n in -1..3 {
+    stdo.line("{n} es {clasifica(n)}")
+  }
+
+  nombre := "Minor"
+  copia := clone nombre
+  movido := nombre
+  stdo.line("{copia} / {movido}")
+
+  x! := 2.5
+  stde.line("esto va a stderr: {x * 2.0}")
+}
