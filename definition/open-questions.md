@@ -17,10 +17,8 @@ No decidido. Así va (2026-12-07):
 
 ## Pendientes de Minor
 
-Se deciden cuando el lenguaje esté terminado:
-
-- [ ] En qué lenguaje se escribe el compilador
-- [ ] Criterio de éxito del primer milestone (brújula: reescribir naoki en zerulean)
+- [x] En qué lenguaje se escribe el compilador: **Go** (ver decisions.md)
+- [x] Primer milestone: slice mínimo hasta ejecutable; luego una cola de trabajos (`preview/`)
 
 ## Revisar después de agregar tuplas
 

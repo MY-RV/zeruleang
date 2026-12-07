@@ -1754,6 +1754,26 @@ parse(s: string): i32?, error? {
 - Coincide con `.wait(): error?`.
 - Los ejemplos viejos con `, error` se homogeneizan al revisar el spec.
 
+
+## Lo no decidido: como el referente
+
+Decidido por Minor 2026-12-07.
+
+- Lo que este archivo no cubre se comporta **como Rust** (semántica) o **como TS/Go**
+  (sintaxis). No se pregunta: se elige y se anota en [`defaults.md`](./defaults.md).
+- Minor lee esa lista y veta lo que no le guste. Lo vetado pasa a pregunta.
+- Solo se pregunta lo que es de gusto o identidad de zerulean.
+
+## Compilador: en Go
+
+Decidido 2026-12-07 (Minor).
+
+- El compilador (`zer`) se escribe en **Go**: ya está instalado, Minor lo conoce (naoki es Go),
+  compila al instante y facilita pivotear.
+- El Rust que emite se compila con `cargo` / `rustc` (hace falta instalar Rust).
+- Primer milestone: un **slice mínimo** (funciones, variables, `if`, `for`, `stdo.line`)
+  que llega hasta un ejecutable. Después, crecer hacia una cola de trabajos (`preview/`).
+
 ---
 
 # Propuestas de la IA (PENDIENTES de aprobación de Minor)
