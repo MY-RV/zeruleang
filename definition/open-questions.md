@@ -45,9 +45,9 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 - [ ] 9. (LUEGO, con módulos/stdlib) `Async:sleep(5s)`, tickers
 
 **Interop con Rust**
-- [ ] 10. Firmas de crates (EN INVESTIGACIÓN: rustdoc JSON es inestable/nightly)
-- [ ] 11. `impl Into<String>` y similares se convierten en la frontera
-- [ ] 12. Lifetimes de crates inferidos, nunca escritos en zerulean
+- [x] 10. Firmas de crates: rustdoc JSON + toolchain fijado + rustc verifica (con asistencia de IA)
+- [x] 11. Traits de conversión: los acepta el checker y los resuelve rustc (con asistencia de IA)
+- [x] 12. Lifetimes de crates: elisión + "depende de" (con asistencia de IA)
 - [x] 13. serde con macro tipo derive (APROBADA)
 - [x] 14. Macros de crates tal cual; `nombre!` + bloque (APROBADA)
 

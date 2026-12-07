@@ -1157,8 +1157,7 @@ rows, err := sqlx.query("select 1").fetch_all(pool)
   llamada a un crate async.
 - Los crates se distribuyen como código fuente: `cargo` compila zerulean + crates como un solo
   programa.
-- Pendiente: traits en firmas (`impl Into<String>`), lifetimes en tipos
-  (`Transaction<'_, Postgres>`), implementar traits de Rust para tipos de zerulean (serde),
+- Pendiente: traits en firmas (`impl Into<String>`), lifetimes en tipos, implementar traits de Rust para tipos de zerulean (serde),
   macros de crates, y cómo el compilador lee las firmas (probable: rustdoc JSON).
 
 ## `[dispose]` que espera: lo decide quien programa
@@ -1733,13 +1732,34 @@ token.cancel()
 
 ## Interop con Rust (detalles)
 
-- Firmas de crates: el compilador las lee de rustdoc JSON.
-- Traits en firmas (`impl Into<String>`, `AsRef<Path>`): conversión automática en la frontera.
-- Lifetimes de crates: se infieren de la firma; nunca se escriben en zerulean.
-- Implementar traits de Rust para tipos de zerulean (serde): con macros tipo derive
+10–12 **decididas con asistencia de IA (2026-12-07)**, con investigación
+(`research/interop-rust.md`). Revisables.
+
+- **10. Cómo conoce zerulean las firmas de los crates** (pipeline v0):
+  1. Toolchain de Rust **fijado** por el proyecto (`rust-toolchain.toml`); el JSON de rustdoc
+     es inestable, así que zerulean soporta una versión de formato por release (como
+     cargo-semver-checks).
+  2. Por cada `import … from "rust:X"`: `cargo rustdoc` con salida JSON y las features del
+     proyecto; se cachea por (crate, versión, features, toolchain).
+  3. Se traduce a un **módulo externo de zerulean** (funciones, métodos, `is_async`, bounds,
+     lifetimes). Lo que no se pueda representar queda **opaco** (como los *platform types*
+     `T!` de Kotlin): se puede usar, sin garantías del lado de zerulean.
+  4. Siempre se compila con `cargo check --message-format=json` y los errores de rustc se
+     traducen a líneas de zerulean (source map). **rustc es el verificador final de la frontera.**
+  5. Respaldo: archivos de declaración a mano (estilo `.d.ts`) para crates problemáticos.
+  6. Pospuesto: rust-analyzer como librería (futuro LSP), `rustc_public`, trait solving completo.
+- **11. Parámetros como `impl Into<String>`:** zerulean no convierte nada (emite Rust y rustc
+  monomorfiza). El checker clasifica una tabla chica de traits de conversión (`Into`/`From`,
+  `AsRef`, `Borrow`, `Display`, `IntoIterator`, `Fn*`) usando los `impl From` del propio
+  rustdoc; cualquier otro bound (`T: Serialize`) se deja como obligación que revisa rustc.
+- **12. Lifetimes de los crates:** nunca se escriben en zerulean. Se leen del JSON y se aplican las
+  reglas de elisión de Rust; se representan como "el retorno depende de los parámetros {p}"
+  ('static = sin dependencia) y se revisan con las reglas de préstamo de zerulean.
+- **13.** Implementar traits de Rust para tipos de zerulean (serde): con macros tipo derive
   (APROBADA por Minor 2026-12-07).
-- Macros de crates: se llaman tal cual (`sqlx.query!(...)`), por la interop transparente;
-  macros = `nombre!` + bloque, como Rust (APROBADA por Minor 2026-12-07).
+- **14.** Macros de crates: se llaman tal cual (`sqlx.query!(...)`); macros = `nombre!` + bloque,
+  como Rust (APROBADA por Minor 2026-12-07). Nota de la investigación: el resultado de una macro
+  de crate es **opaco** para zerulean y lo verifica rustc.
 
 ## Paquetes y build
 
