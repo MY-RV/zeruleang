@@ -29,23 +29,16 @@ func (e *emitter) taskExprWithToken(task *ir.Task, token string) string {
 		for v, b := range priorOwned {
 			e.captureOwned[v] = b
 		}
-		var transferredKeys []string
 		for _, v := range task.Captures {
 			name := e.fresh("capture")
 			value := e.expr(&ir.VarRef{Var: v}, owned)
 			if v == task.TokenBorrow {
 				value = "(" + e.expr(&ir.VarRef{Var: v}, natural) + ").task_key()"
 			}
-			if _, ok := v.Type.(*ir.Ref); ok {
-				transferredKeys = append(transferredKeys, value)
-				value = "(" + value + ").clone()"
-			}
 			e.line("let mut %s = %s;", name, value)
 			e.captureNames[v], e.captureOwned[v] = name, true
 		}
-		for _, key := range transferredKeys {
-			e.line("::std::mem::drop(%s);", key)
-		}
+
 		launch := "spawn"
 		if task.Thread {
 			launch = "thread"
@@ -60,6 +53,10 @@ func (e *emitter) taskExprWithToken(task *ir.Task, token string) string {
 		oldLocks := e.sharedLocks
 		e.sharedLocks = nil
 		catches, checked, async := e.catches, e.checked, e.async
+
+		priorDeferred := e.deferredOrigin
+		e.deferredOrigin = ""
+		defer func() { e.deferredOrigin = priorDeferred }()
 		e.catches, e.checked, e.async = nil, "", true
 		e.rescueValue(task.Body, task.T.Elem, task.Label)
 		e.catches, e.checked, e.async = catches, checked, async

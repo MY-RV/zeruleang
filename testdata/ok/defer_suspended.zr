@@ -1,0 +1,13 @@
+values(): Yield<i32> {
+ n := 1
+ defer# { stdo.line("first {n}") }
+ defer# { n += 10; stdo.line("second {n}") }
+ yield n
+ n = 2
+ yield n
+}
+main() {
+ stream := values()
+ stdo.line(stream.next())
+ stdo.line(stream.next())
+}

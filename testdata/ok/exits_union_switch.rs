@@ -1,6 +1,7 @@
+#![forbid(unsafe_code)]
 // Generado por zer desde exits_union_switch.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
-    dead_code, unreachable_code, non_snake_case, non_camel_case_types, unused_unsafe, arithmetic_overflow, unconditional_panic)]
+    dead_code, unreachable_code, non_snake_case, non_camel_case_types, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
 
 #[derive(Clone, Debug)]
 struct ZrError { msg: String }
@@ -32,17 +33,38 @@ mod zr_rt {
         else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
         else { message.to_string() }
     }
-    pub(super) struct Defers<'a>(pub ::std::vec::Vec<::std::boxed::Box<dyn FnOnce() + 'a>>);
-    impl Drop for Defers<'_> {
+    pub(super) struct Once;
+    type CleanupFailure = Box<dyn ::std::any::Any + Send>;
+    // The future borrows state through this owner. Dropping a suspended future runs
+    // its registered actions before destroying the locals, without self references.
+    pub(super) struct Scope<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> {
+        pub state: S,
+        action: Option<F>,
+    }
+    impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Scope<S, F> {
+        pub(super) fn new(state: S, action: F) -> Self { Self { state, action: Some(action) } }
+        pub(super) fn finish(&mut self, original_failure: bool) -> Option<CleanupFailure> {
+            self.action.take().and_then(|mut action| action(&mut self.state, original_failure))
+        }
+    }
+    impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Drop for Scope<S, F> {
         fn drop(&mut self) {
-            let unwinding = ::std::thread::panicking();
-            let mut failure = None;
-            while let Some(action) = self.0.pop() {
-                if let Err(error) = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
-                    failure = Some(error);
-                }
-            }
-            if !unwinding { if let Some(error) = failure { ::std::panic::resume_unwind(error); } }
+            if let Some(error) = self.finish(::std::thread::panicking()) { ::std::panic::resume_unwind(error); }
+        }
+    }
+    // Locals outlive the protected body so cleanup observes their final values.
+    pub(super) struct Live<T>(pub Option<T>);
+    impl<T> ::std::ops::Deref for Live<T> {
+        type Target = T;
+        fn deref(&self) -> &T { self.0.as_ref().unwrap() }
+    }
+    impl<T> ::std::ops::DerefMut for Live<T> {
+        fn deref_mut(&mut self) -> &mut T { self.0.as_mut().unwrap() }
+    }
+    pub(super) fn cleanup<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl FnOnce()) {
+        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
+            Err(error) if !original_failure => *result = Err(error),
+            _ => {}
         }
     }
 }
@@ -214,18 +236,45 @@ fn zr_main() {
         }
         println!("después {}", i);
     }
-    let delayed: i32 = ('__zr_blk_13: {
-    let mut __zr_tmp_14 = crate::zr_rt::Defers(::std::vec::Vec::new());
-    match &(shapeForDefer()) {
-        __zr_union_1::Case0(c) => {
-            let mut __zr_tmp_15 = (*c).clone();
-            __zr_tmp_14.0.push(::std::boxed::Box::new(move || unsafe {
-                println!("binding {}", __zr_tmp_15.radius);
-            }));
-            break '__zr_blk_13 c.radius;
+    let delayed: i32 = ({
+    enum __zr_actions_14<P0> {
+        Action0(P0),
+    }
+    let mut __zr_pending_15: ::std::vec::Vec<__zr_actions_14<(Circle,)>> = ::std::vec::Vec::new();
+    let __zr_once_20 = crate::zr_rt::Once;
+    let mut __zr_result_21 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+        ::std::mem::drop(__zr_once_20);
+        '__zr_blk_17: {
+            match &(shapeForDefer()) {
+                __zr_union_1::Case0(c) => {
+                    __zr_pending_15.push(__zr_actions_14::Action0(((*c).clone(),)));
+                    break '__zr_blk_17 c.radius;
+                },
+                __zr_union_1::Case1(r) => {
+                    break '__zr_blk_17 r.width;
+                },
+            }
+        }
+    }));
+    let __zr_failed_22 = __zr_result_21.is_err();
+    let mut __zr_cleanup_result_23: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+    while let ::std::option::Option::Some(__zr_action_24) = __zr_pending_15.pop() {
+        match __zr_action_24 {
+            __zr_actions_14::Action0((mut __zr_deferred_13,)) => {
+                crate::zr_rt::cleanup(&mut __zr_cleanup_result_23, __zr_failed_22, || {
+                    let mut __zr_deferred_13 = __zr_deferred_13;
+                    println!("binding {}", __zr_deferred_13.radius);
+                });
+            }
+        }
+    }
+    if let ::std::result::Result::Err(__zr_cleanup_failure_25) = __zr_cleanup_result_23 { __zr_result_21 = ::std::result::Result::Err(__zr_cleanup_failure_25); }
+    match __zr_result_21 {
+        Ok(__zr_tmp_18) => {
+            __zr_tmp_18
         },
-        __zr_union_1::Case1(r) => {
-            break '__zr_blk_13 r.width;
+        Err(__zr_tmp_19) => {
+            ::std::panic::resume_unwind(__zr_tmp_19)
         },
     }
 });
@@ -245,16 +294,16 @@ fn zr_main() {
     }
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_17: {
+            '__zr_blk_27: {
                 println!("{}", fail::<i32>());
             }
         })) {
-            Ok(__zr_tmp_18) => {
-                __zr_tmp_18
+            Ok(__zr_tmp_28) => {
+                __zr_tmp_28
             },
-            Err(__zr_tmp_19) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_19.as_ref()) };
-                '__zr_blk_17: {
+            Err(__zr_tmp_29) => {
+                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_29.as_ref()) };
+                '__zr_blk_27: {
                     println!("{}", e);
                 }
             },

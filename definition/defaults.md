@@ -610,9 +610,13 @@ Formato: regla · referente · ejemplo corto.
   · Rust (`Mutex`), política por pieza decidida por zerulean
 - La representación usa `Arc` y un `std::sync::Mutex` por hoja de campos; structs se
   descomponen recursivamente, arrays/opcionales/llaves anidadas son piezas indivisibles.
-  Bloquear un agregado toma todos sus candados en orden de declaración. Las proyecciones
-  internas usan `UnsafeCell` y punteros sin formar referencias al agregado sin bloquear;
-  únicamente el backend conoce esta representación. No se agregan dependencias.
+  Bloquear un agregado toma todos sus candados en orden de declaración. Cada hoja guarda
+  su valor en un `Mutex<Option<T>>`; las guardias de agregados reúnen
+  los valores mientras conservan todos los candados y los restituyen antes de liberarlos.
+  Los tipos con `[dispose]` separan sus campos mediante un respaldo opcional para
+  ejecutar la disposición exactamente una vez al liberar la última llave, sin clonar
+  al bloquear. Únicamente el backend conoce esta representación segura; no se agregan
+  dependencias.
   Las rutas se resuelven contra los campos concretos de la asignación compartida, también
   al acceder desde una firma genérica; no se presuponen posiciones de campos genéricos.
   · Rust (proyecciones disjuntas y guardias RAII)

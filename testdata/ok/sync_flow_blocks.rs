@@ -1,6 +1,7 @@
+#![forbid(unsafe_code)]
 // Generado por zer desde sync_flow_blocks.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
-    dead_code, unreachable_code, non_snake_case, non_camel_case_types, unused_unsafe, arithmetic_overflow, unconditional_panic)]
+    dead_code, unreachable_code, non_snake_case, non_camel_case_types, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
 
 #[derive(Clone, Debug)]
 struct ZrError { msg: String }
@@ -461,17 +462,38 @@ mod zr_rt {
         fn wait(&self) -> impl Future<Output = ()> + '_ { self.0.notified() }
         fn notify(&self) { self.0.notify_waiters(); }
     }
-    pub(super) struct Defers<'a>(pub ::std::vec::Vec<::std::boxed::Box<dyn FnOnce() + 'a>>);
-    impl Drop for Defers<'_> {
+    pub(super) struct Once;
+    type CleanupFailure = Box<dyn ::std::any::Any + Send>;
+    // The future borrows state through this owner. Dropping a suspended future runs
+    // its registered actions before destroying the locals, without self references.
+    pub(super) struct Scope<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> {
+        pub state: S,
+        action: Option<F>,
+    }
+    impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Scope<S, F> {
+        pub(super) fn new(state: S, action: F) -> Self { Self { state, action: Some(action) } }
+        pub(super) fn finish(&mut self, original_failure: bool) -> Option<CleanupFailure> {
+            self.action.take().and_then(|mut action| action(&mut self.state, original_failure))
+        }
+    }
+    impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Drop for Scope<S, F> {
         fn drop(&mut self) {
-            let unwinding = ::std::thread::panicking();
-            let mut failure = None;
-            while let Some(action) = self.0.pop() {
-                if let Err(error) = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
-                    failure = Some(error);
-                }
-            }
-            if !unwinding { if let Some(error) = failure { ::std::panic::resume_unwind(error); } }
+            if let Some(error) = self.finish(::std::thread::panicking()) { ::std::panic::resume_unwind(error); }
+        }
+    }
+    // Locals outlive the protected body so cleanup observes their final values.
+    pub(super) struct Live<T>(pub Option<T>);
+    impl<T> ::std::ops::Deref for Live<T> {
+        type Target = T;
+        fn deref(&self) -> &T { self.0.as_ref().unwrap() }
+    }
+    impl<T> ::std::ops::DerefMut for Live<T> {
+        fn deref_mut(&mut self) -> &mut T { self.0.as_mut().unwrap() }
+    }
+    pub(super) fn cleanup<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl FnOnce()) {
+        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
+            Err(error) if !original_failure => *result = Err(error),
+            _ => {}
         }
     }
 }
@@ -495,13 +517,33 @@ fn numbers() -> crate::zr_rt::Yield<'static, i32> {
     return {
         crate::zr_rt::Yield::new(move |__zr_yield_0| async move {
             '__zr_blk_1: {
-                let mut __zr_tmp_2 = crate::zr_rt::Defers(::std::vec::Vec::new());
-                let mut __zr_task_arg_4 = String::from("yield closed");
-                __zr_tmp_2.0.push(::std::boxed::Box::new(move || unsafe {
-                    println!("{}", __zr_task_arg_4);
-                }));
-                '__zr_blk_3: for n in 0.. {
-                    __zr_yield_0.emit(n).await;
+                let mut __zr_pending_5: ::std::option::Option<(String,)> = ::std::option::Option::None;
+                let mut __zr_scope_6 = crate::zr_rt::Scope::new((__zr_pending_5,), |__zr_state_7, __zr_original_failure_8| {
+                    let mut __zr_cleanup_result_9: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+                    if let ::std::option::Option::Some((mut __zr_deferred_2,)) = __zr_state_7.0.take() {
+                        crate::zr_rt::cleanup(&mut __zr_cleanup_result_9, __zr_original_failure_8, || {
+                            let mut __zr_deferred_2 = __zr_deferred_2;
+                            println!("{}", __zr_deferred_2);
+                        });
+                    }
+                    __zr_cleanup_result_9.err()
+                });
+                let mut __zr_result_14 = crate::zr_rt::catch_future(async {
+                    let mut __zr_task_arg_4 = String::from("yield closed");
+                    __zr_scope_6.state.0 = ::std::option::Option::Some((__zr_task_arg_4,));
+                    '__zr_blk_11: for n in 0.. {
+                        __zr_yield_0.emit(n).await;
+                    }
+                }).await;
+                let __zr_failed_15 = __zr_result_14.is_err();
+                if let ::std::option::Option::Some(__zr_cleanup_failure_16) = __zr_scope_6.finish(__zr_failed_15) { __zr_result_14 = ::std::result::Result::Err(__zr_cleanup_failure_16); }
+                match __zr_result_14 {
+                    Ok(__zr_tmp_12) => {
+                        __zr_tmp_12
+                    },
+                    Err(__zr_tmp_13) => {
+                        ::std::panic::resume_unwind(__zr_tmp_13)
+                    },
                 }
             }
         })
@@ -510,16 +552,16 @@ fn numbers() -> crate::zr_rt::Yield<'static, i32> {
 
 fn empty() -> crate::zr_rt::Yield<'static, i32> {
     return {
-        crate::zr_rt::Yield::new(move |__zr_yield_4| async move {
-            '__zr_blk_5: {
+        crate::zr_rt::Yield::new(move |__zr_yield_17| async move {
+            '__zr_blk_18: {
                 let picked: Option<i32> = {
-                    '__zr_blk_6: {
-                        '__zr_blk_7: for n in (&(vec![1, 2])).iter() {
+                    '__zr_blk_19: {
+                        '__zr_blk_20: for n in (&(vec![1, 2])).iter() {
                             if (*n) > 1 {
-                                break '__zr_blk_6 Some((*n));
+                                break '__zr_blk_19 Some((*n));
                             }
                         }
-                        break '__zr_blk_6 None;
+                        break '__zr_blk_19 None;
                     }
                 };
                 println!("empty body {}", (picked).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
@@ -533,17 +575,17 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 async fn zr_main() {
     let queue: crate::zr_rt::Queue<Job> = ::std::boxed::Box::pin(jobs()).await;
     let first: Option<Job> = {
-        '__zr_blk_8: {
+        '__zr_blk_21: {
             {
-                match queue { __zr_cursor_10 => {
-                    '__zr_blk_9: while let Some(j) = __zr_cursor_10.next().await {
+                match queue { __zr_cursor_23 => {
+                    '__zr_blk_22: while let Some(j) = __zr_cursor_23.next().await {
                         if j.ok {
-                            break '__zr_blk_8 Some(j);
+                            break '__zr_blk_21 Some(j);
                         }
                     }
                 } }
             }
-            break '__zr_blk_8 None;
+            break '__zr_blk_21 None;
         }
     };
     if (first).is_some() {
@@ -552,65 +594,65 @@ async fn zr_main() {
     let exhausted: crate::zr_rt::Queue<Job> = crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(Some(0), 0, false));
     (exhausted).close();
     let missing: Option<Job> = {
-        '__zr_blk_11: {
+        '__zr_blk_24: {
             {
-                match exhausted { __zr_cursor_13 => {
-                    '__zr_blk_12: while let Some(j) = __zr_cursor_13.next().await {
+                match exhausted { __zr_cursor_26 => {
+                    '__zr_blk_25: while let Some(j) = __zr_cursor_26.next().await {
                         if j.ok {
-                            break '__zr_blk_11 Some(j);
+                            break '__zr_blk_24 Some(j);
                         }
                     }
                 } }
             }
-            break '__zr_blk_11 None;
+            break '__zr_blk_24 None;
         }
     };
     println!("{}", !(missing).is_some());
     let direct: i32 = (match {
-        '__zr_blk_15: {
+        '__zr_blk_28: {
             {
-                match ::std::boxed::Box::pin(jobs()).await { __zr_cursor_17 => {
-                    '__zr_blk_16: while let Some(j) = __zr_cursor_17.next().await {
+                match ::std::boxed::Box::pin(jobs()).await { __zr_cursor_30 => {
+                    '__zr_blk_29: while let Some(j) = __zr_cursor_30.next().await {
                         if j.ok {
-                            break '__zr_blk_15 Some(j.id);
+                            break '__zr_blk_28 Some(j.id);
                         }
                     }
                 } }
             }
-            break '__zr_blk_15 None;
+            break '__zr_blk_28 None;
         }
-    } { Some(__zr_tmp_14) => __zr_tmp_14, None => -1 });
+    } { Some(__zr_tmp_27) => __zr_tmp_27, None => -1 });
     let relay: i32 = (match {
-        '__zr_blk_19: {
+        '__zr_blk_32: {
             {
-                match ::std::boxed::Box::pin(jobs()).await { __zr_cursor_21 => {
-                    '__zr_blk_20: while let Some(j) = __zr_cursor_21.next().await {
-                        break '__zr_blk_19 ({
-                            '__zr_blk_22: {
+                match ::std::boxed::Box::pin(jobs()).await { __zr_cursor_34 => {
+                    '__zr_blk_33: while let Some(j) = __zr_cursor_34.next().await {
+                        break '__zr_blk_32 ({
+                            '__zr_blk_35: {
                                 if j.ok {
-                                    break '__zr_blk_22 Some(j.id);
+                                    break '__zr_blk_35 Some(j.id);
                                 }
-                                break '__zr_blk_22 None;
+                                break '__zr_blk_35 None;
                             }
                         });
                     }
                 } }
             }
-            break '__zr_blk_19 None;
+            break '__zr_blk_32 None;
         }
-    } { Some(__zr_tmp_18) => __zr_tmp_18, None => -1 });
+    } { Some(__zr_tmp_31) => __zr_tmp_31, None => -1 });
     let typed: Option<Job> = {
-        '__zr_blk_23: {
+        '__zr_blk_36: {
             {
-                match ::std::boxed::Box::pin(jobs()).await { __zr_cursor_25 => {
-                    '__zr_blk_24: while let Some(j) = __zr_cursor_25.next().await {
+                match ::std::boxed::Box::pin(jobs()).await { __zr_cursor_38 => {
+                    '__zr_blk_37: while let Some(j) = __zr_cursor_38.next().await {
                         if j.ok {
-                            break '__zr_blk_23 Some(j);
+                            break '__zr_blk_36 Some(j);
                         }
                     }
                 } }
             }
-            break '__zr_blk_23 None;
+            break '__zr_blk_36 None;
         }
     };
     println!("{} {}", direct, relay);
@@ -618,84 +660,84 @@ async fn zr_main() {
         println!("{}", (typed).as_ref().unwrap().name);
     }
     let found: i32 = (match {
-        '__zr_blk_27: {
+        '__zr_blk_40: {
             {
-                match numbers() { __zr_cursor_29 => {
-                    '__zr_blk_28: while let Some(n) = __zr_cursor_29.next().await {
+                match numbers() { __zr_cursor_42 => {
+                    '__zr_blk_41: while let Some(n) = __zr_cursor_42.next().await {
                         if n == 2 {
-                            break '__zr_blk_27 Some(n);
+                            break '__zr_blk_40 Some(n);
                         }
                     }
                 } }
             }
-            break '__zr_blk_27 None;
+            break '__zr_blk_40 None;
         }
-    } { Some(__zr_tmp_26) => __zr_tmp_26, None => -1 });
+    } { Some(__zr_tmp_39) => __zr_tmp_39, None => -1 });
     println!("{}", found);
     let stopped: Option<i32> = {
-        '__zr_blk_30: {
+        '__zr_blk_43: {
             {
-                match numbers() { __zr_cursor_32 => {
-                    '__zr_blk_31: while let Some(n) = __zr_cursor_32.next().await {
+                match numbers() { __zr_cursor_45 => {
+                    '__zr_blk_44: while let Some(n) = __zr_cursor_45.next().await {
                         if n == 0 {
-                            break '__zr_blk_31;
+                            break '__zr_blk_44;
                         }
-                        break '__zr_blk_30 Some(n);
+                        break '__zr_blk_43 Some(n);
                     }
                 } }
             }
-            break '__zr_blk_30 None;
+            break '__zr_blk_43 None;
         }
     };
     println!("{}", (stopped).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let handled: Option<i32> = {
-        '__zr_blk_33: {
+        '__zr_blk_46: {
             {
-                match numbers() { __zr_cursor_35 => {
-                    '__zr_blk_34: while let Some(n) = __zr_cursor_35.next().await {
-                        enum __zr_flow_36<Value, Exit0> {
+                match numbers() { __zr_cursor_48 => {
+                    '__zr_blk_47: while let Some(n) = __zr_cursor_48.next().await {
+                        enum __zr_flow_49<Value, Exit0> {
                             Value(Value),
                             Exit0(Exit0),
                         }
                         match crate::zr_rt::catch_future(async {
-                            __zr_flow_36::<(), Option<i32>>::Value({
+                            __zr_flow_49::<(), Option<i32>>::Value({
                                 crate::zr_rt::fail(&("broken").to_string(), None);
-                                return __zr_flow_36::Exit0(Some(n));
+                                return __zr_flow_49::Exit0(Some(n));
                             })
                         }).await {
-                            Ok(__zr_flow_36::Value(__zr_tmp_37)) => {
+                            Ok(__zr_flow_49::Value(__zr_tmp_50)) => {
                                 unreachable!()
                             },
-                            Ok(__zr_flow_36::Exit0(__zr_tmp_37)) => {
-                                break '__zr_blk_33 __zr_tmp_37;
+                            Ok(__zr_flow_49::Exit0(__zr_tmp_50)) => {
+                                break '__zr_blk_46 __zr_tmp_50;
                             },
-                            Err(__zr_tmp_38) => {
-                                let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_38.as_ref()) };
-                                break '__zr_blk_33 Some(7);
+                            Err(__zr_tmp_51) => {
+                                let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_51.as_ref()) };
+                                break '__zr_blk_46 Some(7);
                             },
                         }
                     }
                 } }
             }
-            break '__zr_blk_33 None;
+            break '__zr_blk_46 None;
         }
     };
     println!("{}", (handled).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let source: crate::zr_rt::Queue<Job> = ::std::boxed::Box::pin(jobs()).await;
     let task: crate::zr_rt::Task<Option<Job>> = {
-        let mut __zr_capture_39 = source;
+        let mut __zr_capture_52 = source;
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_40: {
+            '__zr_blk_53: {
                 {
-                    match __zr_capture_39 { __zr_cursor_42 => {
-                        '__zr_blk_41: while let Some(j) = __zr_cursor_42.next().await {
+                    match __zr_capture_52 { __zr_cursor_55 => {
+                        '__zr_blk_54: while let Some(j) = __zr_cursor_55.next().await {
                             if j.ok {
-                                break '__zr_blk_40 Some(j);
+                                break '__zr_blk_53 Some(j);
                             }
                         }
                     } }
                 }
-                break '__zr_blk_40 None;
+                break '__zr_blk_53 None;
             }
         })
     };
@@ -706,42 +748,42 @@ async fn zr_main() {
     let stream: crate::zr_rt::Queue<i32> = crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(Some(0), 0, false));
     let sender: crate::zr_rt::Queue<i32> = (*(&stream)).clone();
     let producer: crate::zr_rt::Task<()> = {
-        let mut __zr_capture_43 = sender;
+        let mut __zr_capture_56 = sender;
         crate::zr_rt::thread(move || async move {
-            '__zr_blk_44: {
-                (__zr_capture_43).post(8).await;
-                (__zr_capture_43).close();
+            '__zr_blk_57: {
+                (__zr_capture_56).post(8).await;
+                (__zr_capture_56).close();
             }
         })
     };
     let received: Option<i32> = {
-        '__zr_blk_45: {
+        '__zr_blk_58: {
             {
-                match stream { __zr_cursor_47 => {
-                    '__zr_blk_46: while let Some(n) = __zr_cursor_47.next().await {
-                        break '__zr_blk_45 Some(n);
+                match stream { __zr_cursor_60 => {
+                    '__zr_blk_59: while let Some(n) = __zr_cursor_60.next().await {
+                        break '__zr_blk_58 Some(n);
                     }
                 } }
             }
-            break '__zr_blk_45 None;
+            break '__zr_blk_58 None;
         }
     };
     println!("{}", (received).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     (producer).wait().await;
-    let events: crate::zr_rt::Topic<i32> = { let __zr_option_48 = 1u32; crate::zr_rt::Topic::new(crate::zr_rt::SyncOptions::new(Some(__zr_option_48), 0, false)) };
+    let events: crate::zr_rt::Topic<i32> = { let __zr_option_61 = 1u32; crate::zr_rt::Topic::new(crate::zr_rt::SyncOptions::new(Some(__zr_option_61), 0, false)) };
     let view: crate::zr_rt::View<i32> = (events).view();
     (events).post(9).await;
     (events).close();
     let observed: Option<i32> = {
-        '__zr_blk_49: {
+        '__zr_blk_62: {
             {
-                match view { __zr_cursor_51 => {
-                    '__zr_blk_50: while let Some(n) = __zr_cursor_51.next().await {
-                        break '__zr_blk_49 Some(n);
+                match view { __zr_cursor_64 => {
+                    '__zr_blk_63: while let Some(n) = __zr_cursor_64.next().await {
+                        break '__zr_blk_62 Some(n);
                     }
                 } }
             }
-            break '__zr_blk_49 None;
+            break '__zr_blk_62 None;
         }
     };
     println!("{}", (observed).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));

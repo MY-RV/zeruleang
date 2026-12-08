@@ -1,0 +1,28 @@
+struct Counter { n: i32 }
+finish(value: &Counter): i32 {
+ defer { value.n += 10 }
+ return value.n
+}
+main() {
+ count := 1
+ defer# { stdo.line("main {count}") }
+ count += count
+ for i in 0..3 {
+  defer { count += 1; stdo.line("iteration {i} {count}") }
+  if i == 0 { continue }
+  if i == 2 { break }
+  count += 10
+ }
+ #pending {
+  for i in 0..3 { defer#pending { stdo.line("queued {i} {count}"); count += 1 } }
+  count = 20
+ }
+ value := Counter { n: 5 }
+ stdo.line(finish(value))
+ stdo.line(value.n)
+ {
+  defer { count += 1; stdo.line("panic {count}") }
+  count = 30
+  raise "body"
+ } rescue(e) { stdo.line(e) }
+}

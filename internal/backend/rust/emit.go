@@ -53,11 +53,29 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	e.loopVars = map[*ir.Var]bool{}
 	e.targetLabels = map[string]bool{}
 	e.deferTargets = map[string]bool{}
-	e.deferStacks = map[string]string{}
+	e.plainDeferSites = map[*ir.Defer]bool{}
+	e.deferActions = map[*ir.Defer]*deferAction{}
+	e.activeDefers = map[string]bool{}
 	e.deferAlias = map[string]string{}
 	e.captureNames = map[*ir.Var]string{}
 	e.captureOwned = map[*ir.Var]bool{}
+	e.sharedTuples = map[int]bool{}
 	e.scan(p)
+	e.planShared(p)
+	e.sharedNames = map[*ir.Struct][4]string{}
+	if e.usesRefs {
+		for _, st := range p.Structs {
+			for _, field := range st.Fields {
+				e.names[field.Name] = true
+			}
+		}
+		for _, st := range p.Structs {
+			if !e.sharedStructs[st] {
+				continue
+			}
+			e.sharedNames[st] = [4]string{e.fresh("pieces"), e.fresh("held"), e.fresh("fields"), e.fresh("payload")}
+		}
+	}
 	for _, f := range p.Funcs {
 		if e.checkedClones[f] != nil {
 			clone := *f
@@ -128,14 +146,15 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 			e.usesIterator = true
 		}
 	}
+	e.line("#![forbid(unsafe_code)]")
 	e.line("// Generado por zer desde %s. No editar.", source)
 	e.line("#![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,")
 	allow := "    dead_code, unreachable_code, non_snake_case"
-	if e.usesRescue || e.usesChecked {
+	if e.usesRescue || e.usesChecked || e.usesRefs {
 		allow += ", non_camel_case_types"
 	}
 	if e.usesDefer {
-		allow += ", unused_unsafe"
+		allow += ", non_camel_case_types"
 	}
 	if e.usesRuntime {
 		allow += ", arithmetic_overflow, unconditional_panic"
@@ -158,6 +177,9 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 		e.line("        write!(f, \"{}\", self.msg)")
 		e.line("    }")
 		e.line("}")
+	}
+	if e.usesError {
+		e.sharedLeaf(e.errorName(), "")
 	}
 	if e.usesTime {
 		e.timeSupport()
@@ -314,6 +336,11 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 		if st.Small || st.CopyGeneric {
 			derive += ", Copy"
 		}
+		if e.splitDisposable(st) {
+			e.sharedStructDeclaration(st, derive)
+			e.sharedStructStorage(st)
+			continue
+		}
 		if ir.IsCloneable(st) {
 			e.line("#[derive(%s)]", derive)
 		}
@@ -324,6 +351,7 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 		}
 		e.ind--
 		e.line("}")
+		e.sharedStructStorage(st)
 	}
 	for _, en := range enums {
 		e.enum(en, funcs)
@@ -381,12 +409,20 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 }
 
 type emitter struct {
+	immutableSlots       map[*ir.Var]bool
 	usesCancel           bool
 	usesTime             bool
 	durationType         string
 	usesSync             bool
 	generatorSink        string
 	checkedClones        map[*ir.Func]*ir.Func
+	sharedTypes          map[ir.Type]bool
+	sharedStructs        map[*ir.Struct]bool
+	sharedParams         map[*ir.TypeParam]bool
+	sharedCalls          []*ir.Func
+	disposableViews      map[ir.Expr]string
+	sharedTuples         map[int]bool
+	sharedNames          map[*ir.Struct][4]string
 	usesRefs             bool
 	sharedLocks          []sharedGuard
 	externalValues       map[*ir.ExternalConstant]*ExternalCall
@@ -425,11 +461,15 @@ type emitter struct {
 	blockNames           map[string]string
 	runtime              string
 	checked              string
+	deferredOrigin       string
+	deferOwnedViews      map[*ir.Var]bool
 	catches              []*catchBoundary
 	hoisted              map[*ir.Var]bool
 	loopVars             map[*ir.Var]bool
 	deferTargets         map[string]bool
-	deferStacks          map[string]string
+	plainDeferSites      map[*ir.Defer]bool
+	deferActions         map[*ir.Defer]*deferAction
+	activeDefers         map[string]bool
 	deferAlias           map[string]string
 	captureNames         map[*ir.Var]string
 	storageNames         map[*ir.Var]string
@@ -464,6 +504,7 @@ func (e *emitter) scan(p *ir.Program) {
 		}
 	}
 	seen := map[ir.Type]bool{}
+	e.sharedTypes = seen
 	e.enumHelpers = map[*ir.Enum]*enumHelpers{}
 	e.switchLabels = map[*ir.Switch]string{}
 	if len(p.Enums) > 0 {
@@ -500,6 +541,7 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 		case *ir.Ref:
 			e.usesRefs, e.usesRuntime = true, true
+			typ(t.Elem)
 		case *ir.Time:
 			e.usesTime = true
 		case *ir.Sync:
@@ -529,16 +571,23 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.Optional:
 			typ(t.Elem)
 		case *ir.Group:
+			if len(t.Types) > 1 {
+				e.sharedTuples[len(t.Types)] = true
+			}
 			for _, t := range t.Types {
 				typ(t)
 			}
 		case *ir.Tuple:
+			e.sharedTuples[len(t.Elems)] = true
 			for _, elem := range t.Elems {
 				typ(elem)
 			}
 		case *ir.Array:
 			typ(t.Elem)
 		case *ir.Struct:
+			for _, arg := range t.Args {
+				typ(arg)
+			}
 			for _, field := range t.Fields {
 				typ(field.Type)
 			}
@@ -742,6 +791,11 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 			stmt(x.Func.Body)
 		case *ir.FuncRef:
+			e.sharedCalls = append(e.sharedCalls, x.Func)
+			typ(x.Func.Owner)
+			for _, arg := range x.Func.TypeArgs {
+				typ(arg)
+			}
 			typ(x.T)
 		case *ir.Invoke:
 			expr(x.Fun)
@@ -752,6 +806,11 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(x.X)
 			expr(x.Y)
 		case *ir.Call:
+			e.sharedCalls = append(e.sharedCalls, x.Func)
+			typ(x.Func.Owner)
+			for _, arg := range x.Func.TypeArgs {
+				typ(arg)
+			}
 			if ir.FuncWaits(x.Func) {
 				e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
 			}
@@ -798,18 +857,13 @@ func (e *emitter) scan(p *ir.Program) {
 				variable(input.Var)
 				expr(input.Value)
 			}
-			e.usesRuntime = true
-			e.usesDefer = true
-			e.deferTargets[s.Target] = true
-			moved := map[*ir.Var]bool{}
-			for _, v := range s.Moves {
-				moved[v] = true
+			if !e.plainDeferSites[s] {
+				e.usesRuntime = true
+				e.usesDefer = true
 			}
+			e.deferTargets[s.Target] = true
 			for _, v := range s.Captures {
 				variable(v)
-				if !moved[v] {
-					e.hoisted[v] = true
-				}
 			}
 			stmt(s.Body)
 		case *ir.Sequence:
@@ -819,6 +873,9 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.Switch:
 			expr(s)
 		case *ir.Block:
+			for _, action := range plainDeferActions(s, []string{s.Label}) {
+				e.plainDeferSites[action] = true
+			}
 			if s.Rescue != nil {
 				e.usesRuntime = true
 				e.usesRescue = true
@@ -1087,7 +1144,10 @@ func (e *emitter) varName(v *ir.Var) string {
 		return name
 	}
 	if n := e.storageNames[v]; n != "" {
-		return n
+		if e.immutableSlots[v] {
+			return "(*" + n + ".get().unwrap())"
+		}
+		return "(*" + n + ")"
 	}
 	if v == e.receiver {
 		return "self"
@@ -1164,9 +1224,9 @@ func (e *emitter) fn(f *ir.Func) {
 	}
 }
 func (e *emitter) emitFunction(f *ir.Func, checked string) {
-	priorChecked := e.checked
-	e.checked = checked
-	defer func() { e.checked = priorChecked }()
+	priorChecked, priorDeferred := e.checked, e.deferredOrigin
+	e.checked, e.deferredOrigin = checked, ""
+	defer func() { e.checked, e.deferredOrigin = priorChecked, priorDeferred }()
 	priorAsync := e.async
 	e.async = ir.FuncWaits(f)
 	defer func() { e.async = priorAsync }()
@@ -1232,6 +1292,14 @@ func (e *emitter) stmt(s ir.Stmt) {
 			return
 		}
 		if s.Var.ExternalView {
+			if n := e.storageNames[s.Var]; n != "" {
+				value := e.expr(s.Value, view)
+				if e.deferOwnedViews[s.Var] {
+					value = "(" + value + ").to_owned()"
+				}
+				e.line("%s.0 = ::std::option::Option::Some(%s);", n, value)
+				return
+			}
 			mut := ""
 			if s.Var.Reassigned {
 				mut = "mut "
@@ -1239,8 +1307,12 @@ func (e *emitter) stmt(s ir.Stmt) {
 			e.line("let %s%s = %s;", mut, ident(s.Var.Name), e.expr(s.Value, view))
 			return
 		}
-		if e.hoisted[s.Var] {
-			e.line("%s = %s;", e.varName(s.Var), e.expr(s.Value, owned))
+		if n := e.storageNames[s.Var]; n != "" {
+			if e.immutableSlots[s.Var] {
+				e.line("assert!(%s.set(%s).is_ok());", n, e.expr(s.Value, owned))
+			} else {
+				e.line("%s.0 = ::std::option::Option::Some(%s);", n, e.expr(s.Value, owned))
+			}
 			return
 		}
 		mut := ""
@@ -1258,11 +1330,22 @@ func (e *emitter) stmt(s ir.Stmt) {
 			if s.Var.Type != ir.String {
 				value = e.argument(s.Value, &ir.Var{Type: s.Var.Type})
 			}
-			e.line("%s %s %s;", e.varName(s.Var), s.Op, value)
+			if n := e.storageNames[s.Var]; n != "" && e.captureNames[s.Var] == "" {
+				if e.deferOwnedViews[s.Var] {
+					value = "(" + value + ").to_owned()"
+				}
+				e.line("%s.0 = ::std::option::Option::Some(%s);", n, value)
+			} else {
+				e.line("%s %s %s;", e.varName(s.Var), s.Op, value)
+			}
 			return
 		}
 		if s.Protocol != nil {
 			e.protocolAssign(&ir.VarRef{Var: s.Var}, s.Protocol, s.Value)
+			return
+		}
+		if n := e.storageNames[s.Var]; n != "" && e.captureNames[s.Var] == "" && s.Op == "=" {
+			e.line("%s.0 = ::std::option::Option::Some(%s);", n, e.expr(s.Value, owned))
 			return
 		}
 		c := owned
@@ -1315,13 +1398,13 @@ func (e *emitter) stmt(s ir.Stmt) {
 	case *ir.If:
 		e.ifChain(s, "")
 	case *ir.Loop:
-		if e.deferTargets[s.Label] && s.Label != "" {
+		if e.deferTargets[s.Label] && !e.activeDefers[s.Label] {
 			e.line("{")
 			e.ind++
-			name := e.fresh()
-			e.deferStacks[s.Label] = name
-			e.line("let mut %s = crate::%s::Defers(::std::vec::Vec::new());", name, e.runtime)
-			defer func() { e.ind--; e.line("}") }()
+			e.deferredScope(s, []string{s.Label}, nil, ir.Void, false, func() { e.stmt(s) })
+			e.ind--
+			e.line("}")
+			return
 		}
 		lbl := ""
 		loopLabel := s.Label
@@ -1413,7 +1496,7 @@ func (e *emitter) destructure(s *ir.Destructure) {
 					continue
 				}
 				if e.hoisted[v] {
-					e.line("%s = %s;", e.varName(v), temps[i])
+					e.line("%s.0 = ::std::option::Option::Some(%s);", e.storageNames[v], temps[i])
 				} else {
 					mut := ""
 					if v.Reassigned {
@@ -1447,7 +1530,7 @@ func (e *emitter) destructure(s *ir.Destructure) {
 	}
 	promote := false
 	for i, v := range s.Vars {
-		if v.Name != "_" && v.Type != types[i] {
+		if v.Name != "_" && (v.Type != types[i] || e.storageNames[v] != "" && e.captureNames[v] == "") {
 			promote = true
 		}
 	}
@@ -1472,7 +1555,11 @@ func (e *emitter) destructure(s *ir.Destructure) {
 		if v.Type != types[i] {
 			value = e.some + "(" + value + ")"
 		}
-		e.line("%s = %s;", e.varName(v), value)
+		if n := e.storageNames[v]; n != "" && e.captureNames[v] == "" {
+			e.line("%s.0 = ::std::option::Option::Some(%s);", n, value)
+		} else {
+			e.line("%s = %s;", e.varName(v), value)
+		}
 	}
 }
 
@@ -1650,14 +1737,10 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.valueAdapt(code, x.T, c)
 	case *ir.RefNew:
-		if x.Create {
-			pieces := sharedPieces(x.T.Elem)
-			for i, piece := range pieces {
-				pieces[i] = quote(piece)
-			}
-			return "crate::zr_rt::Shared::new(" + e.expr(x.X, owned) + ", &[" + strings.Join(pieces, ", ") + "])"
+		if !x.Create {
+			return "(" + e.expr(x.X, natural) + ").clone()"
 		}
-		return "(" + e.expr(x.X, natural) + ").clone()"
+		return "crate::zr_rt::Shared::new(" + e.expr(x.X, owned) + ")"
 	case *ir.SharedAccess:
 		return e.sharedValue(x, c)
 	case *ir.Lock:
@@ -1749,10 +1832,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.IteratorValue:
 		return e.iteratorValue(x, c)
 	case *ir.Raise:
-		origin := "None"
-		if e.checked != "" {
-			origin = "Some(" + e.checked + ")"
-		}
+		origin := e.checkedOrigin()
 		code := "crate::" + e.runtime + "::fail(&(" + e.expr(x.X, natural) + ").to_string(), " + origin + ")"
 		return code
 	case *ir.Checked:
@@ -1904,8 +1984,17 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		f, args := e.format(x)
 		return adapt("format!("+strings.Join(append([]string{f}, args...), ", ")+")", c, true)
 	case *ir.VarRef:
+		if n := e.storageNames[x.Var]; n != "" && e.captureNames[x.Var] == "" && c == owned && !x.Var.ExternalView && !ir.IsCopy(x.Type()) {
+			if e.immutableSlots[x.Var] {
+				return n + ".take().unwrap()"
+			}
+			return n + ".0.take().unwrap()"
+		}
 		if x.Var.ExternalView {
 			n := e.varName(x.Var)
+			if e.deferOwnedViews[x.Var] {
+				n = "(" + n + ").as_str()"
+			}
 			if c == owned {
 				return "(" + n + ").to_owned()"
 			}
@@ -1991,7 +2080,11 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			return e.valueAdapt(code, x.Type(), c)
 		}
-		code := e.postfixBase(x.X) + "." + ident(x.Field.Name)
+		base := e.postfixBase(x.X)
+		if fields, ok := e.disposableView(x.X); ok {
+			base = fields
+		}
+		code := base + "." + ident(x.Field.Name)
 		if x.Type() == ir.String {
 			return adapt(code, c, true)
 		}
@@ -2007,11 +2100,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		for _, f := range x.Fields {
 			fields = append(fields, ident(f.Field.Name)+": "+e.storedFunction(f.Value, f.Field))
 		}
-		name := e.structType(x.Struct)
-		if strings.Contains(name, "<") {
-			name = strings.Replace(name, "<", "::<", 1)
-		}
-		return name + " { " + strings.Join(fields, ", ") + " }"
+		return e.sharedStructLiteral(x.Struct, strings.Join(fields, ", "))
 	case *ir.Coalesce:
 		name := e.fresh()
 		present := name
@@ -2034,6 +2123,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return e.expr(&copy, c)
 		}
 		if code, ok := e.sharedCall(x, c); ok {
+			return code
+		}
+		if code, ok := e.disposableCall(x, c); ok {
 			return code
 		}
 		if m := e.externalCalls[x.Func]; m != nil {
@@ -2535,6 +2627,9 @@ func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 		}
 		return "(" + e.expr(x.X, natural) + ")." + method + "().unwrap()"
 	case *ir.FieldRef:
+		if fields, ok := e.disposableView(x.X); ok {
+			return fields + "." + ident(x.Field.Name)
+		}
 		return e.placeMode(x.X, mutable) + "." + ident(x.Field.Name)
 	case *ir.Index:
 		base := e.placeMode(x.X, mutable)

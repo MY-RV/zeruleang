@@ -1,6 +1,7 @@
+#![forbid(unsafe_code)]
 // Generado por zer desde sync_yield.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
-    dead_code, unreachable_code, non_snake_case, unused_unsafe, arithmetic_overflow, unconditional_panic)]
+    dead_code, unreachable_code, non_snake_case, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
 
 #[derive(Clone, Debug)]
 struct ZrError { msg: String }
@@ -461,17 +462,38 @@ mod zr_rt {
         fn wait(&self) -> impl Future<Output = ()> + '_ { self.0.notified() }
         fn notify(&self) { self.0.notify_waiters(); }
     }
-    pub(super) struct Defers<'a>(pub ::std::vec::Vec<::std::boxed::Box<dyn FnOnce() + 'a>>);
-    impl Drop for Defers<'_> {
+    pub(super) struct Once;
+    type CleanupFailure = Box<dyn ::std::any::Any + Send>;
+    // The future borrows state through this owner. Dropping a suspended future runs
+    // its registered actions before destroying the locals, without self references.
+    pub(super) struct Scope<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> {
+        pub state: S,
+        action: Option<F>,
+    }
+    impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Scope<S, F> {
+        pub(super) fn new(state: S, action: F) -> Self { Self { state, action: Some(action) } }
+        pub(super) fn finish(&mut self, original_failure: bool) -> Option<CleanupFailure> {
+            self.action.take().and_then(|mut action| action(&mut self.state, original_failure))
+        }
+    }
+    impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Drop for Scope<S, F> {
         fn drop(&mut self) {
-            let unwinding = ::std::thread::panicking();
-            let mut failure = None;
-            while let Some(action) = self.0.pop() {
-                if let Err(error) = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
-                    failure = Some(error);
-                }
-            }
-            if !unwinding { if let Some(error) = failure { ::std::panic::resume_unwind(error); } }
+            if let Some(error) = self.finish(::std::thread::panicking()) { ::std::panic::resume_unwind(error); }
+        }
+    }
+    // Locals outlive the protected body so cleanup observes their final values.
+    pub(super) struct Live<T>(pub Option<T>);
+    impl<T> ::std::ops::Deref for Live<T> {
+        type Target = T;
+        fn deref(&self) -> &T { self.0.as_ref().unwrap() }
+    }
+    impl<T> ::std::ops::DerefMut for Live<T> {
+        fn deref_mut(&mut self) -> &mut T { self.0.as_mut().unwrap() }
+    }
+    pub(super) fn cleanup<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl FnOnce()) {
+        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
+            Err(error) if !original_failure => *result = Err(error),
+            _ => {}
         }
     }
 }
@@ -480,14 +502,34 @@ fn naturals() -> crate::zr_rt::Yield<'static, i32> {
     return {
         crate::zr_rt::Yield::new(move |__zr_yield_0| async move {
             '__zr_blk_1: {
-                let mut __zr_tmp_2 = crate::zr_rt::Defers(::std::vec::Vec::new());
-                println!("empieza");
-                let mut __zr_task_arg_3 = String::from("termina");
-                __zr_tmp_2.0.push(::std::boxed::Box::new(move || unsafe {
-                    println!("{}", __zr_task_arg_3);
-                }));
-                for value in 0.. {
-                    __zr_yield_0.emit(value).await;
+                let mut __zr_pending_5: ::std::option::Option<(String,)> = ::std::option::Option::None;
+                let mut __zr_scope_6 = crate::zr_rt::Scope::new((__zr_pending_5,), |__zr_state_7, __zr_original_failure_8| {
+                    let mut __zr_cleanup_result_9: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+                    if let ::std::option::Option::Some((mut __zr_deferred_2,)) = __zr_state_7.0.take() {
+                        crate::zr_rt::cleanup(&mut __zr_cleanup_result_9, __zr_original_failure_8, || {
+                            let mut __zr_deferred_2 = __zr_deferred_2;
+                            println!("{}", __zr_deferred_2);
+                        });
+                    }
+                    __zr_cleanup_result_9.err()
+                });
+                let mut __zr_result_13 = crate::zr_rt::catch_future(async {
+                    println!("empieza");
+                    let mut __zr_task_arg_3 = String::from("termina");
+                    __zr_scope_6.state.0 = ::std::option::Option::Some((__zr_task_arg_3,));
+                    for value in 0.. {
+                        __zr_yield_0.emit(value).await;
+                    }
+                }).await;
+                let __zr_failed_14 = __zr_result_13.is_err();
+                if let ::std::option::Option::Some(__zr_cleanup_failure_15) = __zr_scope_6.finish(__zr_failed_14) { __zr_result_13 = ::std::result::Result::Err(__zr_cleanup_failure_15); }
+                match __zr_result_13 {
+                    Ok(__zr_tmp_11) => {
+                        __zr_tmp_11
+                    },
+                    Err(__zr_tmp_12) => {
+                        ::std::panic::resume_unwind(__zr_tmp_12)
+                    },
                 }
             }
         })
@@ -496,13 +538,13 @@ fn naturals() -> crate::zr_rt::Yield<'static, i32> {
 
 fn relay(jobs: crate::zr_rt::Queue<String>) -> crate::zr_rt::Yield<'static, String> {
     return {
-        let mut __zr_capture_3 = jobs;
-        crate::zr_rt::Yield::new(move |__zr_yield_4| async move {
-            '__zr_blk_5: {
+        let mut __zr_capture_16 = jobs;
+        crate::zr_rt::Yield::new(move |__zr_yield_17| async move {
+            '__zr_blk_18: {
                 {
-                    match __zr_capture_3 { __zr_cursor_6 => {
-                        while let Some(job) = __zr_cursor_6.next().await {
-                            __zr_yield_4.emit(job).await;
+                    match __zr_capture_16 { __zr_cursor_19 => {
+                        while let Some(job) = __zr_cursor_19.next().await {
+                            __zr_yield_17.emit(job).await;
                         }
                     } }
                 }
@@ -518,8 +560,8 @@ async fn zr_main() {
     println!("creado");
     println!("{}", ((lazy).next().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     {
-        match lazy { __zr_cursor_7 => {
-            while let Some(value) = __zr_cursor_7.next().await {
+        match lazy { __zr_cursor_20 => {
+            while let Some(value) = __zr_cursor_20.next().await {
                 if value > 2 {
                     break;
                 }
@@ -530,21 +572,21 @@ async fn zr_main() {
     println!("después");
     let factor: i32 = 2;
     let evens: crate::zr_rt::Yield<'_, i32> = {
-        let mut __zr_capture_8 = factor;
-        crate::zr_rt::Yield::new(move |__zr_yield_9| async move {
-            '__zr_blk_10: {
+        let mut __zr_capture_21 = factor;
+        crate::zr_rt::Yield::new(move |__zr_yield_22| async move {
+            '__zr_blk_23: {
                 for value in 0..3 {
-                    __zr_yield_9.emit(value * __zr_capture_8).await;
+                    __zr_yield_22.emit(value * __zr_capture_21).await;
                 }
             }
         })
     };
     {
-        match evens { __zr_cursor_11 => {
-            let mut __zr_index_12: i32 = 0;
-            while let Some(value) = __zr_cursor_11.next().await {
-                let index: i32 = __zr_index_12;
-                __zr_index_12 += 1;
+        match evens { __zr_cursor_24 => {
+            let mut __zr_index_25: i32 = 0;
+            while let Some(value) = __zr_cursor_24.next().await {
+                let index: i32 = __zr_index_25;
+                __zr_index_25 += 1;
                 println!("par {}: {}", index, value);
             }
         } }
@@ -552,26 +594,26 @@ async fn zr_main() {
     let jobs: crate::zr_rt::Queue<String> = crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(Some(0), 0, false));
     let receiver: crate::zr_rt::Queue<String> = (*(&jobs)).clone();
     let producer: crate::zr_rt::Task<()> = {
-        let mut __zr_capture_13 = jobs;
+        let mut __zr_capture_26 = jobs;
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_14: {
-                (__zr_capture_13).post(String::from("primero")).await;
-                (__zr_capture_13).post(String::from("segundo")).await;
-                (__zr_capture_13).close();
+            '__zr_blk_27: {
+                (__zr_capture_26).post(String::from("primero")).await;
+                (__zr_capture_26).post(String::from("segundo")).await;
+                (__zr_capture_26).close();
             }
         })
     };
     {
-        match relay(receiver) { __zr_cursor_15 => {
-            while let Some(job) = __zr_cursor_15.next().await {
+        match relay(receiver) { __zr_cursor_28 => {
+            while let Some(job) = __zr_cursor_28.next().await {
                 println!("{}", job);
             }
         } }
     }
     println!("{}", ((producer).wait().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let empty: crate::zr_rt::Yield<'_, i32> = {
-        crate::zr_rt::Yield::new(move |__zr_yield_16| async move {
-            '__zr_blk_17: {
+        crate::zr_rt::Yield::new(move |__zr_yield_29| async move {
+            '__zr_blk_30: {
             }
         })
     };

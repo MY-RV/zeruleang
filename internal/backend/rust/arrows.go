@@ -88,6 +88,10 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	e.async = false
 	oldCatches, oldLoops := e.catches, e.loopLabels
 	e.catches, e.loopLabels = nil, nil
+
+	priorDeferred := e.deferredOrigin
+	e.deferredOrigin = ""
+	defer func() { e.deferredOrigin = priorDeferred }()
 	e.checked = ""
 	// El this capturado sigue siendo el receptor de la función exterior.
 	defer func() {

@@ -1,6 +1,7 @@
+#![forbid(unsafe_code)]
 // Generado por zer desde tasks_defer_call.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
-    dead_code, unreachable_code, non_snake_case, unused_unsafe, arithmetic_overflow, unconditional_panic)]
+    dead_code, unreachable_code, non_snake_case, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
 
 #[derive(Clone, Debug)]
 struct ZrError { msg: String }
@@ -208,17 +209,38 @@ mod zr_rt {
         runtime.block_on(local);
         value
     }
-    pub(super) struct Defers<'a>(pub ::std::vec::Vec<::std::boxed::Box<dyn FnOnce() + 'a>>);
-    impl Drop for Defers<'_> {
+    pub(super) struct Once;
+    type CleanupFailure = Box<dyn ::std::any::Any + Send>;
+    // The future borrows state through this owner. Dropping a suspended future runs
+    // its registered actions before destroying the locals, without self references.
+    pub(super) struct Scope<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> {
+        pub state: S,
+        action: Option<F>,
+    }
+    impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Scope<S, F> {
+        pub(super) fn new(state: S, action: F) -> Self { Self { state, action: Some(action) } }
+        pub(super) fn finish(&mut self, original_failure: bool) -> Option<CleanupFailure> {
+            self.action.take().and_then(|mut action| action(&mut self.state, original_failure))
+        }
+    }
+    impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Drop for Scope<S, F> {
         fn drop(&mut self) {
-            let unwinding = ::std::thread::panicking();
-            let mut failure = None;
-            while let Some(action) = self.0.pop() {
-                if let Err(error) = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
-                    failure = Some(error);
-                }
-            }
-            if !unwinding { if let Some(error) = failure { ::std::panic::resume_unwind(error); } }
+            if let Some(error) = self.finish(::std::thread::panicking()) { ::std::panic::resume_unwind(error); }
+        }
+    }
+    // Locals outlive the protected body so cleanup observes their final values.
+    pub(super) struct Live<T>(pub Option<T>);
+    impl<T> ::std::ops::Deref for Live<T> {
+        type Target = T;
+        fn deref(&self) -> &T { self.0.as_ref().unwrap() }
+    }
+    impl<T> ::std::ops::DerefMut for Live<T> {
+        fn deref_mut(&mut self) -> &mut T { self.0.as_mut().unwrap() }
+    }
+    pub(super) fn cleanup<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl FnOnce()) {
+        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
+            Err(error) if !original_failure => *result = Err(error),
+            _ => {}
         }
     }
 }
@@ -238,23 +260,49 @@ fn arg() -> String {
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
-    let mut __zr_tmp_0: crate::zr_rt::Task<i32>;
-    let mut __zr_tmp_1 = crate::zr_rt::Defers(::std::vec::Vec::new());
-    let mut __zr_task_arg_5 = make();
-    let mut __zr_task_arg_6 = arg();
-    __zr_tmp_1.0.push(::std::boxed::Box::new(move || unsafe {
-        (__zr_task_arg_5)(&__zr_task_arg_6);
-    }));
-    __zr_tmp_0 = {
-        crate::zr_rt::spawn(move || async move {
-            '__zr_blk_2: {
-                break '__zr_blk_2 8;
-            }
-        })
-    };
-    let mut __zr_task_arg_10 = (__zr_tmp_0).result().await;
-    __zr_tmp_1.0.push(::std::boxed::Box::new(move || unsafe {
-        println!("{}", __zr_task_arg_10);
-    }));
-    println!("body");
+    let mut __zr_live_3: crate::zr_rt::Live<crate::zr_rt::Task<i32>> = crate::zr_rt::Live(::std::option::Option::None);
+    let mut __zr_pending_6: ::std::option::Option<(::std::boxed::Box<dyn Fn(&str) -> () + '_>, String)> = ::std::option::Option::None;
+    let mut __zr_pending_7: ::std::option::Option<(i32,)> = ::std::option::Option::None;
+    let mut __zr_scope_8 = crate::zr_rt::Scope::new((__zr_pending_6, __zr_pending_7), |__zr_state_9, __zr_original_failure_10| {
+        let mut __zr_cleanup_result_11: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+        if let ::std::option::Option::Some((mut __zr_deferred_2,)) = __zr_state_9.1.take() {
+            crate::zr_rt::cleanup(&mut __zr_cleanup_result_11, __zr_original_failure_10, || {
+                let mut __zr_deferred_2 = __zr_deferred_2;
+                println!("{}", __zr_deferred_2);
+            });
+        }
+        if let ::std::option::Option::Some((mut __zr_deferred_0, mut __zr_deferred_1)) = __zr_state_9.0.take() {
+            crate::zr_rt::cleanup(&mut __zr_cleanup_result_11, __zr_original_failure_10, || {
+                let mut __zr_deferred_0 = __zr_deferred_0;
+                let mut __zr_deferred_1 = __zr_deferred_1;
+                (__zr_deferred_0)(&__zr_deferred_1);
+            });
+        }
+        __zr_cleanup_result_11.err()
+    });
+    let mut __zr_result_16 = crate::zr_rt::catch_future(async {
+        let mut __zr_task_arg_5 = make();
+        let mut __zr_task_arg_6 = arg();
+        __zr_scope_8.state.0 = ::std::option::Option::Some((__zr_task_arg_5, __zr_task_arg_6));
+        __zr_live_3.0 = ::std::option::Option::Some({
+            crate::zr_rt::spawn(move || async move {
+                '__zr_blk_13: {
+                    break '__zr_blk_13 8;
+                }
+            })
+        });
+        let mut __zr_task_arg_10 = (__zr_live_3.0.take().unwrap()).result().await;
+        __zr_scope_8.state.1 = ::std::option::Option::Some((__zr_task_arg_10,));
+        println!("body");
+    }).await;
+    let __zr_failed_17 = __zr_result_16.is_err();
+    if let ::std::option::Option::Some(__zr_cleanup_failure_18) = __zr_scope_8.finish(__zr_failed_17) { __zr_result_16 = ::std::result::Result::Err(__zr_cleanup_failure_18); }
+    match __zr_result_16 {
+        Ok(__zr_tmp_14) => {
+            __zr_tmp_14
+        },
+        Err(__zr_tmp_15) => {
+            ::std::panic::resume_unwind(__zr_tmp_15)
+        },
+    }
 }

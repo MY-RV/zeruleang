@@ -39,6 +39,7 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	}
 	e.ind--
 	e.line("}")
+	e.sharedLeaf(name, "")
 	e.line("impl %s {", name)
 	e.ind++
 	if en.ValueType != ir.Void {
@@ -143,6 +144,15 @@ func (e *emitter) emitSwitch(x *ir.Switch) {
 	e.rawSwitch(x)
 }
 func (e *emitter) rawSwitch(x *ir.Switch) {
+	if e.deferTargets[x.Label] && !e.activeDefers[x.Label] {
+		e.line("{")
+		e.ind++
+		e.deferredScope(x, []string{x.Label}, nil, x.T, false, func() { e.rawSwitch(x) })
+		e.ind--
+		e.line("}")
+		return
+	}
+
 	value := x.T != ir.Void || e.targetLabels[x.Label] || e.deferTargets[x.Label]
 	done := e.localLabel(e.switchLabel(x))
 	defer done()
@@ -150,11 +160,7 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 		e.line("%s: {", e.label(e.switchLabel(x)))
 		e.ind++
 	}
-	if e.deferTargets[x.Label] {
-		name := e.fresh()
-		e.deferStacks[x.Label] = name
-		e.line("let mut %s = crate::%s::Defers(::std::vec::Vec::new());", name, e.runtime)
-	}
+
 	subject := e.expr(x.Subject, natural)
 	if x.Subject.Type().Kind() == ir.KUnion {
 		subject = e.expr(x.Subject, view)

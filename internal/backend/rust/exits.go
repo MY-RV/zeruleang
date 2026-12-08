@@ -112,6 +112,9 @@ func (e *emitter) protected(t ir.Type, body func(), handler func(string)) {
 	e.protectedResult(t, body, handler, nil)
 }
 func (e *emitter) protectedResult(t ir.Type, body func(), handler func(string), success func(string)) {
+	e.protectedCleanup(t, body, handler, success, nil)
+}
+func (e *emitter) protectedCleanup(t ir.Type, body func(), handler func(string), success func(string), cleanup func(string)) {
 	boundary := &catchBoundary{name: e.fresh("flow"), local: map[string]bool{}}
 	e.catches = append(e.catches, boundary)
 	savedIndent := e.ind
@@ -135,24 +138,39 @@ func (e *emitter) protectedResult(t ir.Type, body func(), handler func(string), 
 		e.ind--
 		e.line("}")
 	}
+	once := ""
+	if cleanup != nil && !e.async {
+		// Force FnOnce so a borrowed arrow can be stored in an outer live slot.
+		once = e.fresh("once")
+		e.line("let %s = crate::zr_rt::Once;", once)
+	}
+	prefix := "match "
+	result := ""
+	if cleanup != nil {
+		result = e.fresh("result")
+		prefix = "let mut " + result + " = "
+	}
 	types := []string{e.resultType(t)}
 	if len(boundary.exits) > 0 {
 		for _, x := range boundary.exits {
 			types = append(types, e.resultType(x.typ))
 		}
 		if e.async {
-			e.line("match crate::zr_rt::catch_future(async {")
+			e.line("%scrate::zr_rt::catch_future(async {", prefix)
 		} else {
-			e.line("match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> %s<%s> {", boundary.name, strings.Join(types, ", "))
+			e.line("%s::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> %s<%s> {", prefix, boundary.name, strings.Join(types, ", "))
 		}
 	} else {
 		if e.async {
-			e.line("match crate::zr_rt::catch_future(async {")
+			e.line("%scrate::zr_rt::catch_future(async {", prefix)
 		} else {
-			e.line("match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {")
+			e.line("%s::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {", prefix)
 		}
 	}
 	e.ind++
+	if once != "" {
+		e.line("::std::mem::drop(%s);", once)
+	}
 	if len(boundary.exits) > 0 {
 		if e.async {
 			e.line("%s::<%s>::Value({", boundary.name, strings.Join(types, ", "))
@@ -169,10 +187,18 @@ func (e *emitter) protectedResult(t ir.Type, body func(), handler func(string), 
 		e.line("})")
 	}
 	e.ind--
+	end := " {"
+	if cleanup != nil {
+		end = ";"
+	}
 	if e.async {
-		e.line("}).await {")
+		e.line("}).await%s", end)
 	} else {
-		e.line("})) {")
+		e.line("}))%s", end)
+	}
+	if cleanup != nil {
+		cleanup(result)
+		e.line("match %s {", result)
 	}
 	e.ind++
 	pattern := "Ok(" + value + ")"
@@ -249,164 +275,16 @@ func (e *emitter) labelledBody(b *ir.Block, t ir.Type, scope string) {
 	}
 }
 
-// Las capturas vivas tienen almacenamiento antes de la pila de limpieza: al desenrollar,
-// esa pila se destruye antes que las variables. El checker impide mover sus dueños.
-// Cada callback presta el valor solo durante su ejecución; los callbacks corren en serie.
-func (e *emitter) blockContents(b *ir.Block) {
-	target := e.deferTargets[b.Label]
-	for from, to := range e.deferAlias {
-		if to == b.Label && e.deferTargets[from] {
-			target = true
-		}
+func (e *emitter) checkedOrigin() string {
+	if e.checked != "" {
+		return "Some(" + e.checked + ")"
 	}
-	if target {
-		var mark func(ir.Stmt)
-		mark = func(s ir.Stmt) {
-			switch s := s.(type) {
-			case *ir.Sequence:
-				for _, s := range s.Stmts {
-					mark(s)
-				}
-			case *ir.Let:
-				if s.Var.Name != "_" {
-					e.hoisted[s.Var] = true
-				}
-			case *ir.Destructure:
-				if s.Declare {
-					for _, v := range s.Vars {
-						if v.Name != "_" {
-							e.hoisted[v] = true
-						}
-					}
-				}
-			}
-		}
-		for _, s := range b.Stmts {
-			mark(s)
-		}
+	if e.deferredOrigin != "" {
+		return e.deferredOrigin
 	}
-	if e.storageNames == nil {
-		e.storageNames = map[*ir.Var]string{}
-	}
-	var name func(*ir.Var)
-	name = func(v *ir.Var) {
-		if e.hoisted[v] && e.storageNames[v] == "" {
-			e.storageNames[v] = e.fresh()
-		}
-	}
-	var hoist func(ir.Stmt)
-	hoist = func(s ir.Stmt) {
-		switch s := s.(type) {
-		case *ir.Sequence:
-			for _, s := range s.Stmts {
-				hoist(s)
-			}
-		case *ir.Let:
-			name(s.Var)
-			if e.hoisted[s.Var] {
-				e.line("let mut %s: %s;", e.varName(s.Var), e.localType(s.Var.Type))
-			}
-		case *ir.Destructure:
-			if s.Declare {
-				for _, v := range s.Vars {
-					name(v)
-					if e.hoisted[v] {
-						e.line("let mut %s: %s;", e.varName(v), e.localType(v.Type))
-					}
-				}
-			}
-		}
-	}
-	for _, s := range b.Stmts {
-		hoist(s)
-	}
-	if target {
-		name := e.fresh()
-		e.deferStacks[b.Label] = name
-		for from, to := range e.deferAlias {
-			if to == b.Label {
-				e.deferStacks[from] = name
-			}
-		}
-		e.line("let mut %s = crate::%s::Defers(::std::vec::Vec::new());", name, e.runtime)
-	}
-	for _, s := range b.Stmts {
-		e.stmt(s)
-	}
+	return "None"
 }
-func (e *emitter) emitDefer(s *ir.Defer) {
-	for _, input := range s.Inputs {
-		e.line("let mut %s = %s;", e.varName(input.Var), e.expr(input.Value, owned))
-	}
-	priorAsync := e.async
-	e.async = false
-	defer func() { e.async = priorAsync }()
-	priorLocks := e.sharedLocks
-	e.sharedLocks = append([]sharedGuard{}, priorLocks...)
-	for i, guard := range priorLocks {
-		pointer := e.fresh("defer_lock")
-		e.line("let %s = &raw mut *%s;", pointer, guard.Name)
-		e.sharedLocks[i].Name = pointer
-	}
-	defer func() { e.sharedLocks = priorLocks }()
-	moved := map[*ir.Var]bool{}
-	for _, v := range s.Moves {
-		moved[v] = true
-	}
-	prior := e.captureNames
-	e.captureNames = map[*ir.Var]string{}
-	for v, n := range prior {
-		e.captureNames[v] = n
-	}
-	priorOwned := e.captureOwned
-	e.captureOwned = map[*ir.Var]bool{}
-	for v, b := range priorOwned {
-		e.captureOwned[v] = b
-	}
-	for _, v := range s.Captures {
-		name := e.fresh()
-		if moved[v] {
-			e.line("let mut %s = %s;", name, e.expr(&ir.VarRef{Var: v}, owned))
-			e.captureNames[v] = name
-			e.captureOwned[v] = true
-		} else {
-			if _, key := v.Type.(*ir.Ref); key {
-				e.line("let %s = (%s).clone();", name, e.expr(&ir.VarRef{Var: v}, natural))
-				e.captureNames[v], e.captureOwned[v] = name, true
-				continue
-			}
-			if !e.captureOwned[v] && v.Mode == "&" && (ir.IsOwned(v.Type) || v.Type.Kind() == ir.KStruct) {
-				e.line("let %s = &raw mut *%s;", name, e.varName(v))
-				e.captureNames[v] = "(&mut *" + name + ")"
-			} else {
-				mut := "mut"
-				if !e.captureOwned[v] && (v.Param && v.Mode != "*" || v.Borrowed || e.loopVars[v] || v == e.receiver && v.Mode != "*") {
-					mut = "const"
-				}
-				e.line("let %s = &raw %s %s;", name, mut, e.varName(v))
-				e.captureNames[v] = "(*" + name + ")"
-			}
-		}
-	}
-	e.line("%s.0.push(::std::boxed::Box::new(move || unsafe {", e.deferStacks[s.Target])
-	e.ind++
-	// Un defer no puede transferir control al cuerpo que lo registró.
-	catches := e.catches
-	e.catches = nil
-	if e.usesChecked {
-		origin := "None"
-		if e.checked != "" {
-			origin = "Some(" + e.checked + ")"
-		}
-		e.line("let %s = crate::zr_rt::Origin::enter(%s);", e.fresh("origin"), origin)
-	}
-	e.rescueValue(s.Body, ir.Void, "")
-	e.catches = catches
-	e.ind--
-	e.line("}));")
-	e.captureNames = prior
-	e.captureOwned = priorOwned
-}
+
 func (e *emitter) checkedValue(x *ir.Checked, c ctx) string {
 	code := e.buffered(func() {
 		e.line("{")
@@ -544,45 +422,56 @@ func (e *emitter) checkedSupport() {
 }
 
 func (e *emitter) deferSupport() {
-	e.line("pub(super) struct Defers<'a>(pub ::std::vec::Vec<::std::boxed::Box<dyn FnOnce() + 'a>>);")
-	e.line("impl Drop for Defers<'_> {")
-	e.ind++
-	e.line("fn drop(&mut self) {")
-	e.ind++
-	e.line("let unwinding = ::std::thread::panicking();")
-	if e.usesChecked {
-		e.line("let original_origin = PANIC_ORIGIN.with(|p| p.get());")
+	for _, line := range strings.Split(strings.TrimSpace(liveRuntime), "\n") {
+		e.line("%s", line)
 	}
-	e.line("let mut failure = None;")
-	e.line("while let Some(action) = self.0.pop() {")
-	e.ind++
-	e.line("if let Err(error) = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {")
+	e.line("pub(super) fn cleanup<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl FnOnce()) {")
 	e.ind++
 	if e.usesChecked {
-		e.line("failure = Some((error, PANIC_ORIGIN.with(|p| p.get())));")
+		e.line("let origin = PANIC_ORIGIN.with(|p| p.get());")
+	}
+	e.line("match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {")
+	e.line("    Err(error) if !original_failure => *result = Err(error),")
+	if e.usesChecked {
+		e.line("    _ => { if original_failure || result.is_err() { PANIC_ORIGIN.with(|p| p.set(origin)); } }")
 	} else {
-		e.line("failure = Some(error);")
+		e.line("    _ => {}")
 	}
-	e.ind--
-	e.line("}")
-	e.ind--
-	e.line("}")
-	if e.usesChecked {
-		e.line("if unwinding { PANIC_ORIGIN.with(|p| p.set(original_origin)); }")
-		e.line("else if let Some((error, origin)) = failure {")
-		e.ind++
-		e.line("PANIC_ORIGIN.with(|p| p.set(origin));")
-		e.line("::std::panic::resume_unwind(error);")
-		e.ind--
-		e.line("}")
-	} else {
-		e.line("if !unwinding { if let Some(error) = failure { ::std::panic::resume_unwind(error); } }")
-	}
-	e.ind--
 	e.line("}")
 	e.ind--
 	e.line("}")
 }
+
+const liveRuntime = `
+pub(super) struct Once;
+type CleanupFailure = Box<dyn ::std::any::Any + Send>;
+// The future borrows state through this owner. Dropping a suspended future runs
+// its registered actions before destroying the locals, without self references.
+pub(super) struct Scope<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> {
+    pub state: S,
+    action: Option<F>,
+}
+impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Scope<S, F> {
+    pub(super) fn new(state: S, action: F) -> Self { Self { state, action: Some(action) } }
+    pub(super) fn finish(&mut self, original_failure: bool) -> Option<CleanupFailure> {
+        self.action.take().and_then(|mut action| action(&mut self.state, original_failure))
+    }
+}
+impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Drop for Scope<S, F> {
+    fn drop(&mut self) {
+        if let Some(error) = self.finish(::std::thread::panicking()) { ::std::panic::resume_unwind(error); }
+    }
+}
+// Locals outlive the protected body so cleanup observes their final values.
+pub(super) struct Live<T>(pub Option<T>);
+impl<T> ::std::ops::Deref for Live<T> {
+    type Target = T;
+    fn deref(&self) -> &T { self.0.as_ref().unwrap() }
+}
+impl<T> ::std::ops::DerefMut for Live<T> {
+    fn deref_mut(&mut self) -> &mut T { self.0.as_mut().unwrap() }
+}
+`
 
 func (e *emitter) captureExpr(x ir.Expr) ir.Expr {
 	if ref, ok := x.(*ir.VarRef); ok && e.captureOwned[ref.Var] {

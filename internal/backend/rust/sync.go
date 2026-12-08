@@ -162,6 +162,10 @@ func (e *emitter) generatorExpr(g *ir.Generator) string {
 		e.line("crate::zr_rt::Yield::new(move |%s| async move {", sink)
 		e.ind++
 		catches, checked, async, priorSink := e.catches, e.checked, e.async, e.generatorSink
+
+		priorDeferred := e.deferredOrigin
+		e.deferredOrigin = ""
+		defer func() { e.deferredOrigin = priorDeferred }()
 		e.catches, e.checked, e.async, e.generatorSink = nil, "", true, sink
 		e.rescueValue(g.Body, ir.Void, g.Label)
 		e.catches, e.checked, e.async, e.generatorSink = catches, checked, async, priorSink

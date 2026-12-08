@@ -31,6 +31,9 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 	var xs []string
 	for _, p := range ps {
 		bounds := []string{"::std::clone::Clone", "'static"}
+		if e.sharedParams[p] {
+			bounds = append(bounds, "crate::zr_rt::SharedValue")
+		}
 		for _, c := range p.Constraints {
 			if c.Interface != nil {
 				bounds = append(bounds, e.declarationName(c.Interface))
@@ -321,7 +324,11 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 	}
 	if f := methods["[dispose]"]; f != nil {
 		impl("::std::ops::Drop")
-		e.line("fn drop(&mut self) { self.%s(); }", e.funcName(f))
+		if st, ok := owner.(*ir.Struct); ok && e.splitDisposable(st) {
+			e.line("fn drop(&mut self) { if self.%s.is_some() { self.%s(); } }", e.sharedNames[structBase(st)][3], e.funcName(f))
+		} else {
+			e.line("fn drop(&mut self) { self.%s(); }", e.funcName(f))
+		}
 		end()
 	}
 	if next := methods["next"]; next != nil && len(next.Params) == 0 && next.Receiver.Mode != "*" {

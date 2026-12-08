@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 // Generado por zer desde unions_more.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]

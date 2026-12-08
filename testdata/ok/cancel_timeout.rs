@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 // Generado por zer desde cancel_timeout.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
