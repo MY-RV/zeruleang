@@ -19,11 +19,13 @@ func TestRustdocCacheAndToolchain(t *testing.T) {
 	}
 	dir := sharedTempDir(t)
 	entry := filepath.Join(dir, "main.zr")
+	interopCacheRoot = t.TempDir()
+	t.Cleanup(func() { interopCacheRoot = "" })
 	cfg := &projectConfig{Deps: map[string]dependency{"rust:semver": {Version: "1"}}}
 	if _, err := loadLibrary(entry, "semver", cfg); err != nil {
 		t.Fatal(err)
 	}
-	cache, err := filepath.Glob(filepath.Join(buildDirectory(mustRunner(t), entry), "interop", "*.json"))
+	cache, err := filepath.Glob(filepath.Join(interopCacheRoot, "*.json"))
 	if err != nil || len(cache) != 1 {
 		t.Fatalf("cache entries %v: %v", cache, err)
 	}
@@ -38,7 +40,11 @@ func TestRustdocCacheAndToolchain(t *testing.T) {
 	if !before.ModTime().Equal(after.ModTime()) {
 		t.Fatal("cache hit regenerated rustdoc")
 	}
-	pin, err := os.ReadFile(filepath.Join(buildDirectory(mustRunner(t), entry), "rust-toolchain.toml"))
+	buildDir, err := buildDirectory(mustRunner(t), entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin, err := mustRunner(t).ReadFile(filepath.Join(buildDir, "rust-toolchain.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}

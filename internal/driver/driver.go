@@ -313,8 +313,8 @@ func BuildWithOptions(path string, release bool, options Options) (string, error
 		return "", err
 	}
 	name := crateName(path)
-	dir := runner.BuildDir(abs, name)
-	if err := os.MkdirAll(filepath.Join(dir, "src"), 0o755); err != nil {
+	dir, err := runner.BuildDir(abs, name)
+	if err != nil {
 		return "", err
 	}
 	toml := cfg.manifest(name, outCode.NeedsTokio, outCode.NeedsTokioSync)

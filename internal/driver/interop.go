@@ -15,16 +15,29 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-func buildDirectory(runner *Runner, path string) string {
-	abs, _ := filepath.Abs(path)
+func buildDirectory(runner *Runner, path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
 	return runner.BuildDir(abs, crateName(path))
+}
+
+// interopCacheRoot: dónde guarda zer el JSON de rustdoc, en el Mac (la VM no lo ve). Vacío =
+// ~/.cache/zerulean/interop; las pruebas usan uno propio.
+var interopCacheRoot = ""
+
+func interopCache(key string) string {
+	root := interopCacheRoot
+	if root == "" {
+		home, _ := os.UserHomeDir()
+		root = filepath.Join(home, ".cache", "zerulean", "interop")
+	}
+	return filepath.Join(root, key+".json")
 }
 
 // prepareProject escribe Cargo.toml (y main.rs si se da) del lado donde corre cargo.
 func prepareProject(runner *Runner, dir, manifest string, deps bool, files map[string]string) error {
-	if err := os.MkdirAll(filepath.Join(dir, "src"), 0755); err != nil {
-		return err
-	}
 	writes := map[string]string{filepath.Join(dir, "Cargo.toml"): manifest}
 	for k, v := range files {
 		writes[k] = v
@@ -114,9 +127,12 @@ func readLibrary(entry, crate string, cfg *projectConfig) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	dir := buildDirectory(runner, entry)
+	dir, err := buildDirectory(runner, entry)
+	if err != nil {
+		return nil, err
+	}
 	var stub map[string]string
-	if _, err := os.Stat(filepath.Join(dir, "src", "main.rs")); os.IsNotExist(err) {
+	if _, err := runner.ReadFile(filepath.Join(dir, "src", "main.rs")); err != nil {
 		stub = map[string]string{filepath.Join(dir, "src", "main.rs"): "fn main() {}\n"}
 	}
 	if err := prepareProject(runner, dir, cfg.manifest(crateName(entry), false, false), true, stub); err != nil {
@@ -195,7 +211,7 @@ func readLibrary(entry, crate string, cfg *projectConfig) ([]byte, error) {
 		return nil, err
 	}
 	key := fmt.Sprintf("%x", sha256.Sum256([]byte(crate+"\n"+version+"\n"+strings.Join(features, ",")+"\n"+string(toolchain))))
-	cache := filepath.Join(dir, "interop", key+".json")
+	cache := interopCache(key)
 	if data, err := os.ReadFile(cache); err == nil {
 		return data, nil
 	}
@@ -203,7 +219,7 @@ func readLibrary(entry, crate string, cfg *projectConfig) ([]byte, error) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("no se pudo leer la API de %s: %s", crate, out)
 	}
-	data, err = os.ReadFile(filepath.Join(dir, "target", "doc", strings.ReplaceAll(crate, "-", "_")+".json"))
+	data, err = runner.ReadFile(filepath.Join(dir, "target", "doc", strings.ReplaceAll(crate, "-", "_")+".json"))
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +242,10 @@ func checkExternal(entry string, out rust.Emission, cfg *projectConfig, sources 
 	if err != nil {
 		return err
 	}
-	dir := buildDirectory(runner, entry)
+	dir, err := buildDirectory(runner, entry)
+	if err != nil {
+		return err
+	}
 	main := map[string]string{filepath.Join(dir, "src", "main.rs"): out.Code}
 	if err := prepareProject(runner, dir, cfg.manifest(crateName(entry), out.NeedsTokio, out.NeedsTokioSync), true, main); err != nil {
 		return err

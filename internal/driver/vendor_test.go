@@ -29,34 +29,39 @@ func TestVendoredTokioBuild(t *testing.T) {
 	if err != nil || string(out) != "31\n" {
 		t.Fatalf("%q %v", out, err)
 	}
-	dir := filepath.Join(filepath.Dir(path), ".zer", "main")
+	runner := mustRunner(t)
+	abs, _ := filepath.Abs(path)
+	dir, err := runner.BuildDir(abs, "main")
+	if err != nil {
+		t.Fatal(err)
+	}
 	configPath := filepath.Join(dir, ".cargo", "config.toml")
-	data, err := os.ReadFile(configPath)
+	data, err := runner.ReadFile(configPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(data), `replace-with = "vendored-sources"`) || !strings.Contains(string(data), "directory = "+tomlString(override)) {
 		t.Fatalf("config: %s", data)
 	}
-	lock, err := os.ReadFile(filepath.Join(dir, "Cargo.lock"))
+	lock, err := runner.ReadFile(filepath.Join(dir, "Cargo.lock"))
 	if err != nil || !strings.Contains(string(lock), `name = "tokio"`) {
 		t.Fatalf("no se compiló tokio: %s %v", lock, err)
 	}
-	source, err := os.ReadFile(filepath.Join(dir, "src", "main.rs"))
+	source, err := runner.ReadFile(filepath.Join(dir, "src", "main.rs"))
 	if err != nil || !strings.Contains(string(source), "::tokio::task::spawn_local") {
 		t.Fatal("runtime no es tokio")
 	}
 	if _, err := BuildWithOptions(path, false, Options{Runtime: "std"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(configPath); !os.IsNotExist(err) {
+	if _, err := runner.ReadFile(configPath); err == nil {
 		t.Fatalf("config obsoleta: %v", err)
 	}
 	t.Setenv("ZERULEAN_VENDOR", filepath.Join(sharedTempDir(t), "absent"))
 	if _, err := Build(path, false); err != nil {
 		t.Fatal(err)
 	}
-	manifest, err := os.ReadFile(filepath.Join(dir, "Cargo.toml"))
+	manifest, err := runner.ReadFile(filepath.Join(dir, "Cargo.toml"))
 	if err != nil || strings.Contains(string(manifest), "tokio") {
 		t.Fatalf("fallback std: %s %v", manifest, err)
 	}

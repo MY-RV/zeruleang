@@ -56,7 +56,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return fail(stderr, err)
 		}
 		dst := strings.TrimSuffix(path, filepath.Ext(path))
-		if err := copyFile(bin, dst); err != nil {
+		runner, err := driver.FindRunner()
+		if err != nil {
+			return fail(stderr, err)
+		}
+		data, err := runner.ReadFile(bin)
+		if err != nil {
+			return fail(stderr, err)
+		}
+		if err := os.WriteFile(dst, data, 0o755); err != nil {
 			return fail(stderr, err)
 		}
 		fmt.Fprintf(stdout, "listo: %s\n", dst)
@@ -93,12 +101,4 @@ func fail(w io.Writer, err error) int {
 		fmt.Fprintln(w, "zer:", err)
 	}
 	return 1
-}
-
-func copyFile(src, dst string) error {
-	data, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(dst, data, 0o755)
 }

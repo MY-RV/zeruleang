@@ -10,11 +10,11 @@ Un TS de bajo nivel: rápido como Rust para los power users, simple como TS para
 
 - **Go** (el compilador `zer` está escrito en Go) y **Lima** (`brew install lima`).
 - **Rust no se instala en el Mac.** Por seguridad (desde 2026-12-08), cargo y los ejecutables
-  generados corren dentro de la VM de Lima `zerulean`, que solo ve:
-  - el repo (escritura),
-  - `~/.cache/zerulean/build` (escritura: builds de `.zr` que están fuera del repo),
-  - `~/.cache/zerulean/vendor` (solo lectura: crates descargados).
-  Nada más del home. Así ni personas ni agentes compilan o corren Rust en el Mac.
+  generados corren dentro de la VM de Lima `zerulean`. Del Mac solo ve, en **solo lectura**:
+  - el repo,
+  - `~/.cache/zerulean/vendor` (crates descargados).
+  Nada más del home, y no puede escribir en el Mac. Así ni personas ni agentes compilan o corren
+  Rust en el Mac.
 
 ```sh
 limactl create --name=zerulean scripts/lima-zerulean.yaml   # una vez: Ubuntu 24.04 ARM + rustup (stable, minimal)
@@ -27,9 +27,15 @@ scripts/vendor-deps.sh                             # crates sin red (tokio, semv
   `zer build` deja un binario de Linux.
 - Variables: `ZERULEAN_RUNNER=lima` (por defecto) o `local` (solo si alguien instala Rust a propósito);
   `ZERULEAN_LIMA_VM` cambia el nombre de la VM; `ZERULEAN_VENDOR` cambia la carpeta de crates.
-- Detalle técnico: en modo Lima los archivos generados los escribe la propia VM (un tar por stdin),
-  porque el mount compartido puede mostrarle a la VM una versión vieja de un archivo recién escrito.
-- Borrar todo: `limactl delete --force zerulean`.
+- Los proyectos cargo (`Cargo.toml`, `main.rs`, `target/`) viven en el disco propio de la VM, en
+  `~/zerulean-build/<archivo>-<hash>`, como un volumen de Docker: nunca cruzan el mount compartido (que
+  puede mostrar versiones viejas y es lento con `target/`). zer manda los archivos por un tar
+  (solo reemplaza los que cambiaron) y lee de vuelta lo que necesita (el binario de `zer build`,
+  el JSON de `rustdoc`). La caché de `rustdoc` queda en el Mac, en `~/.cache/zerulean/interop`.
+- Limpiar builds: `limactl shell zerulean -- rm -rf ~/zerulean-build`.
+- Borrar todo: `limactl delete --force zerulean` y `rm -rf ~/.cache/zerulean`.
+- Rust que se instaló en el Mac al principio (2026-12-07) y se quitó el 2026-12-08: `brew uninstall
+  rustup`, `~/.rustup`, `~/.cargo` y `/opt/homebrew/etc/rustup` (brew no borra esa al desinstalar).
 
 ## Uso
 

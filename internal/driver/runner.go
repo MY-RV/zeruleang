@@ -9,15 +9,18 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
 // Runner es dónde corren cargo y los ejecutables generados. Por seguridad, Rust no vive en el
-// Mac: por defecto todo corre en la VM de Lima "zerulean" (scripts/lima-zerulean.yaml), que solo ve el
-// repo y los crates vendoreados. ZERULEAN_RUNNER=local usa un cargo local (si alguien lo instala a
-// propósito); ZERULEAN_LIMA_VM cambia el nombre de la VM.
+// Mac: por defecto todo corre en la VM de Lima "zerulean" (scripts/lima-zerulean.yaml). Los proyectos cargo
+// viven en el disco propio de la VM (~/zerulean-build), como un volumen de Docker: el Mac nunca lee ni
+// escribe esos archivos, así no hay cachés viejas del mount compartido. ZERULEAN_RUNNER=local usa un
+// cargo local (si alguien lo instala a propósito); ZERULEAN_LIMA_VM cambia el nombre de la VM.
 type Runner struct {
 	Kind  string // "lima" | "local"
 	VM    string // lima
@@ -106,19 +109,11 @@ func (r *Runner) ExecCmd(ctx context.Context, env []string, bin string, args ...
 	return exec.CommandContext(ctx, "limactl", append(full, args...)...)
 }
 
-// Apply escribe archivos (solo los que cambian) y borra otros, del lado donde corre cargo.
-// En Lima los escribe la propia VM (un tar por stdin): si el Mac los escribiera, la VM podría
-// leer una versión vieja por la caché del mount compartido.
+// Apply escribe archivos y borra otros, del lado donde corre cargo. Un archivo igual al que ya
+// está no se toca (su fecha no cambia y cargo no recompila de más).
 func (r *Runner) Apply(writes map[string]string, removes []string) error {
-	changed := map[string]string{}
-	for path, content := range writes {
-		if old, err := os.ReadFile(path); err == nil && string(old) == content {
-			continue
-		}
-		changed[path] = content
-	}
 	if r.Kind == "local" {
-		for path, content := range changed {
+		for path, content := range writes {
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 				return err
 			}
@@ -133,22 +128,15 @@ func (r *Runner) Apply(writes map[string]string, removes []string) error {
 		}
 		return nil
 	}
-	var existing []string
-	for _, path := range removes {
-		if _, err := os.Stat(path); err == nil {
-			existing = append(existing, path)
-		}
-	}
-	if len(changed) == 0 && len(existing) == 0 {
+	if len(writes) == 0 && len(removes) == 0 {
 		return nil
 	}
+	// En la VM: el tar se extrae en un temporal y cada archivo reemplaza al suyo solo si cambió.
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
-	// La fecha importa: cargo decide si recompilar comparando mtimes. Sin ella el tar deja 1970 y
-	// cargo puede reusar un binario viejo aunque main.rs cambió. Además tar -m usa la hora de la VM.
 	now := time.Now()
-	for path, content := range changed {
-		if err := tw.WriteHeader(&tar.Header{Name: path, Mode: 0o644, Size: int64(len(content)), Typeflag: tar.TypeReg, ModTime: now}); err != nil {
+	for path, content := range writes {
+		if err := tw.WriteHeader(&tar.Header{Name: strings.TrimPrefix(path, "/"), Mode: 0o644, Size: int64(len(content)), Typeflag: tar.TypeReg, ModTime: now}); err != nil {
 			return err
 		}
 		if _, err := tw.Write([]byte(content)); err != nil {
@@ -158,8 +146,16 @@ func (r *Runner) Apply(writes map[string]string, removes []string) error {
 	if err := tw.Close(); err != nil {
 		return err
 	}
-	script := `set -e; for f in "$@"; do rm -f -- "$f"; done; tar -x -m -P -f - --no-same-owner`
-	args := append([]string{"shell", r.VM, "--", "bash", "-c", script, "apply"}, existing...)
+	script := `set -e
+for f in "$@"; do rm -f -- "$f"; done
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+tar -x -m -f - -C "$tmp" --no-same-owner
+cd "$tmp"
+find . -type f | while IFS= read -r f; do
+  dst="/${f#./}"
+  if ! cmp -s "$f" "$dst"; then mkdir -p "$(dirname "$dst")"; mv -f "$f" "$dst"; fi
+done`
+	args := append([]string{"shell", r.VM, "--", "bash", "-c", script, "apply"}, removes...)
 	cmd := exec.Command("limactl", args...)
 	cmd.Stdin = &buf
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -168,32 +164,45 @@ func (r *Runner) Apply(writes map[string]string, removes []string) error {
 	return nil
 }
 
-// BuildDir decide dónde va el proyecto cargo de un archivo .zr: junto al archivo (.zer/) si
-// donde corre cargo lo ve; si no (un .zr fuera del repo con Lima), en ~/.cache/zerulean/build.
-func (r *Runner) BuildDir(source, name string) string {
-	beside := filepath.Join(filepath.Dir(source), ".zer", name)
-	if r.Kind == "local" || r.visible(beside) {
-		return beside
+// ReadFile lee un archivo del lado donde corre cargo (el binario, el JSON de rustdoc…).
+func (r *Runner) ReadFile(path string) ([]byte, error) {
+	if r.Kind == "local" {
+		return os.ReadFile(path)
 	}
-	home, _ := os.UserHomeDir()
-	sum := fmt.Sprintf("%x", sha256.Sum256([]byte(source)))
-	return filepath.Join(home, ".cache", "zerulean", "build", name+"-"+sum[:12])
+	var stderr bytes.Buffer
+	cmd := exec.Command("limactl", "shell", r.VM, "--", "cat", "--", path)
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w (%s)", path, os.ErrNotExist, strings.TrimSpace(stderr.String()))
+	}
+	return out, nil
 }
 
-// visible: ¿la VM monta path con escritura?
-func (r *Runner) visible(path string) bool {
-	out, err := exec.Command("limactl", "list", "--format", `{{range .Config.Mounts}}{{.Location}}|{{.Writable}}{{"\n"}}{{end}}`, r.VM).Output()
+var vmHomes sync.Map // VM → $HOME dentro de la VM
+
+func (r *Runner) vmHome() (string, error) {
+	if h, ok := vmHomes.Load(r.VM); ok {
+		return h.(string), nil
+	}
+	out, err := exec.Command("limactl", "shell", r.VM, "--", "sh", "-c", `printf %s "$HOME"`).Output()
+	if err != nil || len(out) == 0 || out[0] != '/' {
+		return "", fmt.Errorf("no pude leer $HOME en la VM de Lima %q: %v", r.VM, err)
+	}
+	vmHomes.Store(r.VM, string(out))
+	return string(out), nil
+}
+
+// BuildDir decide dónde va el proyecto cargo de un archivo .zr. En Lima, en el disco de la VM
+// (~/zerulean-build/<nombre>-<hash de la ruta>); en local, junto al archivo (.zer/).
+func (r *Runner) BuildDir(source, name string) (string, error) {
+	if r.Kind == "local" {
+		return filepath.Join(filepath.Dir(source), ".zer", name), nil
+	}
+	home, err := r.vmHome()
 	if err != nil {
-		return false
+		return "", err
 	}
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		loc, writable, _ := strings.Cut(line, "|")
-		if writable != "true" || loc == "" {
-			continue
-		}
-		if path == loc || strings.HasPrefix(path, strings.TrimSuffix(loc, "/")+"/") {
-			return true
-		}
-	}
-	return false
+	sum := fmt.Sprintf("%x", sha256.Sum256([]byte(source)))
+	return path.Join(home, "zerulean-build", name+"-"+sum[:12]), nil
 }

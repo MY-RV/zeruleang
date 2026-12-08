@@ -1,6 +1,7 @@
 # VM de Lima donde viven Rust y cargo para zerulean. El Mac no tiene Rust: zer (Go) genera el
-# código y compila/corre dentro de esta VM. Solo ve el repo (escritura) y los crates vendoreados
-# (lectura); nada más del home.
+# código y compila/corre dentro de esta VM. Los proyectos cargo viven en el disco propio de la VM
+# (~/zerulean-build, como un volumen de Docker). Del Mac solo ve, en lectura, el repo y los crates
+# vendoreados; nada más del home, y no puede escribir en el Mac.
 #   crear:   limactl create --name=zerulean scripts/lima-zerulean.yaml && limactl start zerulean
 #   borrar:  limactl delete --force zerulean
 vmType: vz
@@ -13,11 +14,9 @@ images:
     arch: aarch64
 mounts:
   - location: "/path/to/zerulean"
-    writable: true
+    writable: false
   - location: "~/.cache/zerulean/vendor"
     writable: false
-  - location: "~/.cache/zerulean/build"   # builds de archivos .zr que están fuera del repo
-    writable: true
 containerd:
   system: false
   user: false
