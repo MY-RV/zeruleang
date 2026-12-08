@@ -24,6 +24,9 @@ m: i64 = 42       // anotado
   (byte en C, media unidad UTF-16 en Java/C#, grafema en Swift); `rune` solo significa esto.
 - Un emoji simple es una runa (😀); uno compuesto es un grafema de varias runas
   (👨‍👩‍👧‍👦 = 7 runas, 25 bytes).
+- **Grafema = `string`** (Minor 2026-12-08). No hay tipo propio: lo que una persona ve como una letra es una vista de string,
+  como en Mojo y Elixir. `for g in s.graphemes()` da strings; vive en la librería estándar
+  (después de v0, necesita las tablas de Unicode). `==` de strings sigue comparando bytes.
 
 ## Errores
 
