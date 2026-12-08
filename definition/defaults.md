@@ -93,10 +93,10 @@ Formato: regla · referente · ejemplo corto.
 - `zer run archivo.zr` compila y corre. · `go run` / `cargo run`
 - `zer emit archivo.zr` imprime el Rust generado (para depurar).
 
-## Grupos y bloques
+## Spaces y bloques
 
-- Los argumentos de grupo y los campos de un retorno de grupo se evalúan en el orden
-  de su firma, después de asociarlos por nombre. Un grupo local inferido se inicializa
+- Los argumentos de space y los campos de un retorno de space se evalúan en el orden
+  de su firma, después de asociarlos por nombre. Un space local inferido se inicializa
   en el orden escrito. · Rust (argumentos y componentes de tupla de izquierda a derecha),
   aplicado al aplanado de zerulean
 - Los defaults se comprueban aunque ninguna llamada los omita; se ejecutan una vez
@@ -105,22 +105,22 @@ Formato: regla · referente · ejemplo corto.
   soportado. · TS (scope léxico de los defaults), limitado al módulo en este slice
 - `campo?: T` puede omitirse y recibe `nil`; `campo: T?` sigue siendo requerido.
   · TS (propiedad opcional), Rust `Option::None`
-- `{ b, a } := grupo` asocia por nombre, permite un subconjunto y descarta los demás
-  componentes. `{ b, a } = grupo` reasigna los destinos existentes. · TS (destructuring
+- `{ b, a } := space` asocia por nombre, permite un subconjunto y descarta los demás
+  componentes. `{ b, a } = space` reasigna los destinos existentes. · TS (destructuring
   por nombre), Rust (evaluación única y descarte)
-- Un grupo local posee variables independientes; guardarlo mueve sus campos propios,
+- Un space local posee variables independientes; guardarlo mueve sus campos propios,
   y reasignarlo exige la misma forma. Sus campos también pueden reasignarse.
   · Rust (movimientos y asignación de variables)
 - Omitir un campo con default u opcional que pide `&T` crea un temporal mutable para
-  esa llamada; `clone grupo` copia cada campo. · Rust (préstamos de temporales y `Clone`)
-- En una función con retorno declarado de grupo, `return { a: valor }` construye ese
-  grupo; un bloque con statements conserva su propio `return`. En otros valores sueltos,
-  un grupo se escribe `({ a: valor })`. · TS (literal contextual y paréntesis para separar
+  esa llamada; `clone space` copia cada campo. · Rust (préstamos de temporales y `Clone`)
+- En una función con retorno declarado de space, `return { a: valor }` construye ese
+  space; un bloque con statements conserva su propio `return`. En otros valores sueltos,
+  un space se escribe `({ a: valor })`. · TS (literal contextual y paréntesis para separar
   objetos de bloques), con la regla de posición de zerulean
 
 ## Enums y switch
 
-- Los casos y datos de un enum son constantes: literales, grupos, arrays y otros casos;
+- Los casos y datos de un enum son constantes: literales, spaces, arrays y otros casos;
   no ejecutan llamadas al declararse. · Rust (constantes)
 - `fromValue` devuelve el primer caso declarado cuando varios tienen el mismo valor;
   los fallos de `fromKey` / `fromValue` devuelven solo el error. · Rust (primera coincidencia)
@@ -318,7 +318,7 @@ Formato: regla · referente · ejemplo corto.
 ## Sub-structs de campos
 
 - Cada `{ … }` escrito directamente como tipo de un campo crea un tipo nominal por
-  su ruta; dos campos de igual forma siguen siendo tipos distintos. Los alias de grupos
+  su ruta; dos campos de igual forma siguen siendo tipos distintos. Los alias de spaces
   conservan su regla: no se almacenan en campos. · Decisión de zerulean, nominalidad de Rust
 - El sub-struct hereda la visibilidad del tipo padre; la marca del campo que lo contiene
   controla el acceso al valor por separado. Sus campos y métodos siguen las reglas
@@ -495,7 +495,7 @@ Formato: regla · referente · ejemplo corto.
   opcionales alrededor de tuplas. Un bloque de ámbito o flujo usado como valor necesita
   algún camino que entregue un valor: si ninguno lo hace, es error aunque se anote `T?`.
   La excepción es un bloque cuyos caminos divergen todos, que tiene tipo never.
-  · Rust (never), contrato de zerulean (Bloque vs grupo)
+  · Rust (never), contrato de zerulean (Bloque vs space)
 - `??` evalúa el operando izquierdo una vez y el derecho solo si falta el valor; se asocia
   a la izquierda, con precedencia menor que los operadores binarios y mayor que el
   ternario. Consume valores propios como cualquier expresión de retorno. · TS (`??`),

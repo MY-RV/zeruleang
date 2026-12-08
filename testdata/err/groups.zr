@@ -1,9 +1,9 @@
 type Shape = { value: i32 }
-struct Storage { options: Shape } // ERROR: un grupo no se guarda en campos
-badArray(xs: [Shape]) { } // ERROR: un grupo no se guarda en arrays
-badMark(args: &Shape) { } // ERROR: un grupo no lleva marcas
-badOptional(args: Shape?) { } // ERROR: un grupo no lleva marcas
-nested(args: { inner: Shape }) { } // ERROR: todavía no: grupos anidados
+struct Storage { options: Shape } // ERROR: un space no se guarda en campos
+badArray(xs: [Shape]) { } // ERROR: un space no se guarda en arrays
+badMark(args: &Shape) { } // ERROR: un space no lleva marcas
+badOptional(args: Shape?) { } // ERROR: un space no lleva marcas
+nested(args: { inner: Shape }) { } // ERROR: todavía no: spaces anidados
 collision(value: i32, { value: i32 }) { } // ERROR: value ya existe
 duplicate({ value: i32, value: i32 }) { } // ERROR: campo value repetido
 badDefault({ value: i32 = "bad" }) { } // ERROR: esperaba i32
@@ -30,16 +30,16 @@ main() {
   required({ value: 1, extra: 2 }) // ERROR: campo de más: extra
   required({ value: "wrong" }) // ERROR: esperaba i32
   required({ value: 1, value: 2 }) // ERROR: campo value repetido
-  required(1) // ERROR: esperaba un grupo
-  required(returned()) // ERROR: todavía no: pasar un grupo calculado directamente
+  required(1) // ERROR: esperaba un space
+  required(returned()) // ERROR: todavía no: pasar un space calculado directamente
   opts := ({ value: 1 })
   other(opts) // ERROR: falta el campo second
   mixed({ second: 1 }, "middle", { value: 2 }) // ERROR: campo de más
   typed: i32 = ({ value: 1 }) // ERROR: esperaba i32
-  values := [({ value: 1 })] // ERROR: un grupo no se guarda en arrays
-  { absent } := opts // ERROR: el grupo no tiene el campo absent
+  values := [({ value: 1 })] // ERROR: un space no se guarda en arrays
+  { absent } := opts // ERROR: el space no tiene el campo absent
   { value, value } := opts // ERROR: value aparece dos veces
-  { missing } := 1 // ERROR: necesitas un grupo
+  { missing } := 1 // ERROR: necesitas un space
   name := "owned"
   consumeBoth({ second: name, first: name }) // ERROR: ya no tiene valor
   xs := [1]

@@ -2,8 +2,8 @@ type i32 = { value: i32 } // ERROR: ya existe o está reservado
 type stdo = { value: i32 } // ERROR: ya existe o está reservado
 type Duplicate = { value: i32 }
 type Duplicate = { value: i32 } // ERROR: ya existe o está reservado
-type Scalar = i32 // ERROR: type necesita una forma de grupo
-type Cycle = Cycle // ERROR: forma de grupo circular
+type Scalar = i32 // ERROR: type necesita una forma de space
+type Cycle = Cycle // ERROR: forma de space circular
 type Bad = { value: i32 = "bad" } // ERROR: esperaba i32
 type Fields = { value: i32 }
 struct Fields { value: i32 } // ERROR: ya existe o está reservado

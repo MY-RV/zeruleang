@@ -42,7 +42,7 @@ operation(args: { kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }) {
 ## Identidad: las palabras son azúcar
 
 Test de identidad (Minor 2026-12-07): toda palabra clave debe poder escribirse como una
-llamada normal con options en un grupo y un cuerpo. No es sintaxis que vaya a existir; es la
+llamada normal con options en un space y un cuerpo. No es sintaxis que vaya a existir; es la
 prueba de que nada es magia aparte (como las special forms de Lisp, o `launch { }` de Kotlin,
 que es una función).
 
@@ -65,10 +65,10 @@ Un lenguaje personal. No pretende gustarle a todos. Una comodidad
 
 | Principio | Qué significa | Ya se ve en |
 |--|--|--|
-| **Performance power** | lo rápido es posible y no se paga lo que no se usa | grupos aplanados, uniones de literales como enums, despacho estático |
+| **Performance power** | lo rápido es posible y no se paga lo que no se usa | spaces aplanados, uniones de literales como enums, despacho estático |
 | **Power user** | control fino cuando se pide | sigils `&` / `*` en firmas, `zerulean.comp` estricto |
 | **Joy user** | lo común se escribe sin ceremonia | sin sigils = borrow, clon implícito con warning, `:=` |
-| **Things at hand** | lo que necesitas está a la mano, sin crear tipos para todo | grupos inline, defaults en parámetros, `{ name }` |
+| **Things at hand** | lo que necesitas está a la mano, sin crear tipos para todo | spaces inline, defaults en parámetros, `{ name }` |
 | **Workspace control** | sabes siempre qué nombre es qué y de dónde sales | sin shadowing, `_nombre`, scopes de return/break, `#` |
 | **Easy to refactor** | renombrar o mover no rompe cosas lejanas | `return#` sin nombre de función, imports renombrables |
 | **Cinturón de seguridad** | nada truena por datos malos; todo error es un valor (sin `throw`, modelo Go) | `as` devuelve `(T, error)`, `else` en `switch` |

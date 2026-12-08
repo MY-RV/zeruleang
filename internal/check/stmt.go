@@ -671,7 +671,7 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 		return c.groupDestructure(s, val)
 	}
 	if val.Type().Kind() == ir.KGroup {
-		c.errf(s.Pos, "desarma el grupo con { nombres } := …")
+		c.errf(s.Pos, "desarma el space con { nombres } := …")
 		return nil
 	}
 	tup, ok := val.Type().(*ir.Tuple)

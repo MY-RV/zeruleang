@@ -69,7 +69,7 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 				}
 				t := c.resolveType(f.Type)
 				if t.Kind() == ir.KGroup {
-					c.errf(f.Pos, "un grupo no se guarda en campos; usa un struct")
+					c.errf(f.Pos, "un space no se guarda en campos; usa un struct")
 					t = ir.Invalid
 				}
 				data.Fields = append(data.Fields, &ir.Field{Name: f.Name, Type: t, Vis: en.Vis})
@@ -92,7 +92,7 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 			if data != nil {
 				group, ok := dcase.Value.(*syntax.StructLit)
 				if !ok {
-					c.errf(dcase.Pos, "%s.%s necesita un grupo con todos los campos: { campo: valor }", en.Name, ec.Name)
+					c.errf(dcase.Pos, "%s.%s necesita un space con todos los campos: { campo: valor }", en.Name, ec.Name)
 					continue
 				}
 				lit := &ir.StructLit{Struct: data}

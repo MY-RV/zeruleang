@@ -138,7 +138,7 @@ func (c *checker) finishValue(ctx *blockReturn, body *ir.Block, explicit ir.Type
 	ctx.canFall = canFall
 	missingValue := ctx.valueRequired && canFall && !ctx.hasValue
 	if missingValue {
-		c.errf(pos, "este bloque no devuelve nada; ¿querías un grupo? usa ({ … })")
+		c.errf(pos, "este bloque no devuelve nada; ¿querías un space? usa ({ … })")
 	}
 	if ctx.valueRequired && !canFall && !ctx.hasValue {
 		ctx.want = ir.Never

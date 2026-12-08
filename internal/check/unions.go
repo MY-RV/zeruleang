@@ -57,7 +57,7 @@ func (c *checker) unionType(te *syntax.TypeExpr) ir.Type {
 					continue
 				}
 				if t.Kind() == ir.KGroup {
-					c.errf(p.Pos, "un grupo no se guarda en una unión; usa un struct")
+					c.errf(p.Pos, "un space no se guarda en una unión; usa un struct")
 					continue
 				}
 				add(ir.UnionMember{Type: t})

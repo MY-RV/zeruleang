@@ -432,8 +432,8 @@ main() {
 - **Literal `Tipo { campos }`**: exige los requeridos. `{ name }` = `{ name: name }`, como TS.
 - **`Tipo.m`** sobre una instancia; **`Tipo:m`** asociado al tipo, sin `this`. `new` no es
   especial, es un nombre más.
-- **Defaults en grupos de parámetros**: `retries: i32 = 4`, misma forma que una variable.
-  Se resuelven en la llamada (el grupo se aplana), sin costo.
+- **Defaults en spaces de parámetros**: `retries: i32 = 4`, misma forma que una variable.
+  Se resuelven en la llamada (el space se aplana), sin costo.
 
 ## Interfaces
 
@@ -627,7 +627,7 @@ async events.post(click)
 | Se lee con | `for j in q` / `q.next()` (tomar) | `t.subscribe(cb)` / `t.view()` (observar) |
 | Ejemplo | cocina, pool de workers | WhatsApp, eventos de UI |
 
-Opciones (grupo con defaults, validado en compilación):
+Opciones (space con defaults, validado en compilación):
 
 ```zr
 size: u32 | "unbounded"           // 0 = solo en vivo (mano a mano, como canal sin buffer de Go)
@@ -865,7 +865,7 @@ enum Code {                          // con valor; tipo inferido (i32)
   NotFound = 404
 }
 
-enum Grade {                         // con campos: cada caso es un grupo
+enum Grade {                         // con campos: cada caso es un space
   points: i32
   A = { points: 4 }
   F = { points: 0 }
@@ -906,22 +906,22 @@ impl Grade {
   `as`, que no dice contra qué compara, dos funciones explícitas: `fromKey` y `fromValue`
   (palabras completas, como `values()`). Referentes: Java `valueOf`, Swift `init(rawValue:)`.
 
-## Runtime nominal + grupos de compilación
+## Runtime nominal + spaces de compilación
 
 | Capa | Qué es | Identidad | Métodos |
 |--|--|--|--|
 | Runtime | `struct`, `interface`, extensiones, `enum` | nominal | sí |
-| Compilación | `type`, grupos `{ ... }` | ninguna: nombres que viajan juntos | no |
+| Compilación | `type`, spaces `{ ... }` | ninguna: nombres que viajan juntos | no |
 
-Los grupos (nombre provisional; Minor les dice *spaces*) son un **espacio de nombres**, no
+Los **spaces** (espacios de nombres; nombre de Minor) son un **espacio de nombres**, no
 un objeto. Toman lo mejor de cada mundo: la forma de TS, sin costo en runtime.
 
 ```zr
-// bien: la función recibe un grupo
+// bien: la función recibe un space
 operation({ kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }) { ... }
 operation({ kind: "+", num1: 14, num2: 24 })
 
-// mal: Operation es un struct (runtime), operation pide un grupo
+// mal: Operation es un struct (runtime), operation pide un space
 struct Operation { kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }
 operation(Operation { kind: "+", num1: 14, num2: 24 })
 ```
@@ -948,7 +948,7 @@ operation({ kind: Kind, num1: i32, num2: i32 }) {        // campos sueltos
 }
 
 operation(args: { kind: Kind, num1: i32, num2: i32 }) {  // con nombre
-  validate(args)                                          // pasar el grupo completo
+  validate(args)                                          // pasar el space completo
   return switch args.kind { ... }
 }
 ```
@@ -956,7 +956,7 @@ operation(args: { kind: Kind, num1: i32, num2: i32 }) {  // con nombre
 - `args` no es un objeto: `args.kind` es un nombre con prefijo, resuelto en compilación.
 - La forma con nombre evita choques (sin shadowing, ni contra el módulo) cuando hay
   muchos campos o nombres comunes.
-- **Mezclar con parámetros normales, en cualquier posición y varios grupos:**
+- **Mezclar con parámetros normales, en cualquier posición y varios spaces:**
 
 ```zr
 send(to: string, body: string, { retries: i32 = 3, timeout: i32 = 30 }) { ... }
@@ -965,7 +965,7 @@ send("a@b.c", "hola", { retries: 5 })
 something(0, { a: 1 }, "", { b: true })   // Rust: something(0, 1, "", true)
 ```
 
-- **Grupo en una variable local:** permitido. El compilador deduce su forma del literal
+- **Space en una variable local:** permitido. El compilador deduce su forma del literal
   y la revisa en cada llamada (cuesta en compilación, no en runtime). Sigue sin poder
   guardarse en campos ni arrays.
 
@@ -988,13 +988,13 @@ something(0, opts1, "", opts2)     // ✅ posición 2 → { a }, posición 4 →
 something(0, opts2, "", opts1)     // ❌ posición 2 espera { a }, llegó { b }
 ```
 
-- Choques entre campos de un grupo suelto y otros parámetros: los cubre "sin shadowing".
+- Choques entre campos de un space suelto y otros parámetros: los cubre "sin shadowing".
 - **Campos de más** para la función que recibe: **error por defecto**, configurable en
   `zerulean.comp` para ignorarlos (como TS).
-- **`type`** le pone nombre a una forma de grupo para reusarla; solo existe en compilación.
-- **Abrir un struct como grupo (`operation(...op)`)**: viable; Rust presta campos distintos
+- **`type`** le pone nombre a una forma de space para reusarla; solo existe en compilación.
+- **Abrir un struct como space (`operation(...op)`)**: viable; Rust presta campos distintos
   a la vez. Solo choca si se pide el mismo campo dos veces de forma incompatible.
-- **Mismo valor dos veces con `&`** en un grupo: no compila (muchos lectores o un escritor).
+- **Mismo valor dos veces con `&`** en un space: no compila (muchos lectores o un escritor).
 - **Devolver préstamos, con la regla de elisión de Rust:** si la función recibe **un solo**
   préstamo, puede devolver un préstamo sin escribir nada (cero copias, sin lifetimes a la
   vista). Si hay ambigüedad (dos o más préstamos de entrada), se devuelve un valor, o el
@@ -1101,7 +1101,7 @@ events(res: Response): Yield<Event> {
 ## Signals
 
 Concepto aparte de Queue / Topic / Yield. Referentes: Angular y experimentos anteriores.
-Sin sintaxis nueva: `:new()`, `[call]`, grupos con default, métodos normales.
+Sin sintaxis nueva: `:new()`, `[call]`, spaces con default, métodos normales.
 
 ```zr
 count := Signal<i32>:new(0)
@@ -1212,9 +1212,9 @@ Decidido por Minor 2026-12-07, por la interop transparente: Rust usa tuplas en t
 - **Tuplas posicionales, valores reales** (como Rust): se guardan en arrays y campos,
   se acceden con `.0`, `.1`, se desarman y se pueden anidar.
 - El **retorno múltiple estilo Go es una tupla**: no hay dos conceptos.
-- Las tuplas **con nombre** siguen descartadas: para eso están los grupos.
+- Las tuplas **con nombre** siguen descartadas: para eso están los spaces.
 
-| | Grupos | Tuplas |
+| | Spaces | Tuplas |
 |--|--|--|
 | Acceso | por nombre | por posición (`.0`, `.1`) |
 | Existen | solo en compilación | en runtime (valores) |
@@ -1242,23 +1242,23 @@ pares: [(string, i32)]              // tupla dentro de otro tipo
 (a, b), c := anidada()              // desarmar algo anidado
 ```
 
-## Bloque vs grupo: decide la posición
+## Bloque vs space: decide la posición
 
 Decidido por Minor 2026-12-07. Un argumento nunca es un scope suelto (para pasar lógica está
-la arrow), así que solo se marca el grupo donde de verdad hay ambigüedad:
+la arrow), así que solo se marca el space donde de verdad hay ambigüedad:
 
 | Dónde | `{ … }` es | Ejemplo |
 |--|--|--|
-| argumento de una llamada | siempre grupo | `Job:new({ name: "build" })` |
-| antes de `:=` (desarmar) | siempre grupo | `{ min, max } := minMax(xs)` |
+| argumento de una llamada | siempre space | `Job:new({ name: "build" })` |
+| antes de `:=` (desarmar) | siempre space | `{ min, max } := minMax(xs)` |
 | valor suelto (después de `:=`, `return`, `=>`) | bloque | `x := { t := heavy(); return t + 1 }` |
-| valor suelto que debe ser grupo | se envuelve en `( )` | `opts := ({ retries: 5 })`, `() => ({ a: 1 })` |
+| valor suelto que debe ser space | se envuelve en `( )` | `opts := ({ retries: 5 })`, `() => ({ a: 1 })` |
 
 - Convención de JS (`() => ({ a: 1 })`) **sin su trampa**: en JS olvidar el paréntesis
   devuelve `undefined` en silencio; en zerulean `x := { a: 1 }` es un bloque sin `return` y no compila:
 
 ```
-error: este bloque no devuelve nada; ¿querías un grupo? usa ({ a: 1 })
+error: este bloque no devuelve nada; ¿querías un space? usa ({ a: 1 })
 ```
 
 - **Warning** para un bloque que solo devuelve una expresión:
@@ -1805,8 +1805,8 @@ u.direccion.calle                    // acceso normal
 guardar(d: Usuario.direccion) { … }  // el tipo existe sin definirlo
 ```
 
-- En un campo, `{ … }` no puede ser grupo (los grupos no se guardan en campos): la posición
-  decide, igual que en "Bloque vs grupo".
+- En un campo, `{ … }` no puede ser space (los spaces no se guardan en campos): la posición
+  decide, igual que en "Bloque vs space".
 - Reemplaza la forma inventada `struct Job.Limits { … }` del preview.
 
 ## `switch` sobre un enum: el caso sin el nombre del enum
@@ -2122,7 +2122,7 @@ u := fetchUser(5).wait()                 // se consume como Async<User>
   operación); corren sus `defer` y `[dispose]`.
 - **Timeout como option** (APROBADA por Minor 2026-12-07): `u := t.wait({ timeout: 5s })`
   (vencido = limitación, o `T?` + `err` con la forma de dos valores).
-- `Async<T>` lleva cualquier `T` (grupos, pares). **Sin fusionar errores** y **sin tuplas
+- `Async<T>` lleva cualquier `T` (spaces, pares). **Sin fusionar errores** y **sin tuplas
   anidadas** (Go no las tiene). Criterio de Minor: lo más transparente con Rust (APROBADA
   2026-12-07). Si la tarea devuelve un par `(T, error)`, `.wait()` entrega ese par y **el
   fallo de la tarea se propaga** (lo atrapa un `rescue`), como el Rust real:
@@ -2242,7 +2242,7 @@ switch s {
 
 - **Config:** se llama `zerulean.comp` (nombre de Minor), contenido YAML (APROBADA, 21).
 - **Opciones de `zerulean.comp` acumuladas:** clon implícito (warning/error), despacho dinámico
-  (avisar/prohibir), campos de más en grupos (error/ignorar), tareas huérfanas
+  (avisar/prohibir), campos de más en spaces (error/ignorar), tareas huérfanas
   (warning/error/detener), overflow (chequeo on/off), limitaciones (detener siempre / solo en
   desarrollo).
 - **Devolver préstamos ambiguos:** en v0 no hay sintaxis; el compilador pide devolver un
@@ -2250,4 +2250,4 @@ switch s {
 - **Comodín en uniones (`| else "other"`):** fuera de v0; `as` con `err` ya cubre el caso.
 - **Sintaxis para definir macros:** después de v0. En v0 se usan las macros de crates y las
   integradas (`embed!`).
-- **Nombre de los grupos:** se quedan como "grupos" hasta que aparezca uno que convenza.
+- **Nombre:** **space** (espacio de nombres). Minor siempre los llamó así; "grupo" fue un nombre que se coló (corregido 2026-12-08).

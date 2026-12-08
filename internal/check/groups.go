@@ -74,7 +74,7 @@ func (c *checker) groupType(te *syntax.TypeExpr) ir.Type {
 		seen[f.Name] = true
 		t := c.paramType(f.Type)
 		if t.Kind() == ir.KGroup {
-			c.errf(f.Pos, "todavía no: grupos anidados; usa un struct")
+			c.errf(f.Pos, "todavía no: spaces anidados; usa un struct")
 			t = ir.Invalid
 		}
 		if f.Optional {
@@ -94,7 +94,7 @@ func (c *checker) signature(fn *ir.Func, d *syntax.FuncDecl) {
 				s.context = fn
 			}
 			if p.Type.Mark != "" || p.Type.Optional {
-				c.errf(p.Pos, "un grupo no lleva marcas ni ?; marca sus campos")
+				c.errf(p.Pos, "un space no lleva marcas ni ?; marca sus campos")
 			}
 			s.group = owner.groupType(te).(*ir.Group)
 			s.fields = te.Fields
@@ -226,7 +226,7 @@ func (c *checker) groupField(g *ir.GroupValue, name string, p syntax.Pos, read b
 			return x
 		}
 	}
-	c.errf(p, "el grupo no tiene el campo %s", name)
+	c.errf(p, "el space no tiene el campo %s", name)
 	return bad
 }
 func (c *checker) groupLit(e *syntax.GroupLit, want ir.Type) ir.Expr {
@@ -268,14 +268,14 @@ func (c *checker) groupLit(e *syntax.GroupLit, want ir.Type) ir.Expr {
 		}
 		x := c.expr(f.Value, t)
 		if x.Type().Kind() == ir.KGroup {
-			c.errf(f.Pos, "todavía no: grupos anidados; usa un struct")
+			c.errf(f.Pos, "todavía no: spaces anidados; usa un struct")
 		}
 		if x.Type() == ir.Void {
 			c.errf(f.Pos, "el campo %s necesita un valor", f.Name)
 		}
 		names = append(names, f.Name)
 		ts = append(ts, x.Type())
-		x = c.consume(x, "el grupo", f.Pos)
+		x = c.consume(x, "el space", f.Pos)
 		xs = append(xs, x)
 	}
 	g := &ir.GroupValue{T: ir.GroupOf(names, ts), Elems: xs, Prepared: true}
@@ -355,7 +355,7 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 	g, ok := x.Type().(*ir.Group)
 	if !ok {
 		if x.Type() != ir.Invalid {
-			c.errf(s.Pos, "para desarmar { nombres } necesitas un grupo")
+			c.errf(s.Pos, "para desarmar { nombres } necesitas un space")
 		}
 		return nil
 	}
@@ -376,7 +376,7 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 		}
 		seen[n.Text] = true
 		if idx < 0 {
-			c.errf(n.Pos, "el grupo no tiene el campo %s", n.Text)
+			c.errf(n.Pos, "el space no tiene el campo %s", n.Text)
 			continue
 		}
 		if s.Define {
@@ -491,9 +491,9 @@ func (c *checker) groupCallArgs(a syntax.Expr, s paramSlot, argument func(ir.Exp
 	} else {
 		x := c.expr(a, ir.Invalid)
 		if x.Type().Kind() == ir.KGroup {
-			c.errf(pos, "todavía no: pasar un grupo calculado directamente; guárdalo en una local")
+			c.errf(pos, "todavía no: pasar un space calculado directamente; guárdalo en una local")
 		} else {
-			c.errf(pos, "esperaba un grupo; usa { campos }")
+			c.errf(pos, "esperaba un space; usa { campos }")
 		}
 		return makeBad(len(s.vars))
 	}
@@ -588,7 +588,7 @@ func (c *checker) reserveSyntax(x any) {
 }
 func (c *checker) groupAssign(s *syntax.AssignStmt, vi *varInfo) ir.Stmt {
 	if s.Op != syntax.ASSIGN {
-		c.errf(s.Pos, "un grupo solo se asigna con =")
+		c.errf(s.Pos, "un space solo se asigna con =")
 		return nil
 	}
 	if vi.fixed || vi.v.Param {

@@ -48,14 +48,14 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 	}
 	if te.Group {
 		if te.Mark != "" || te.Optional {
-			c.errf(te.Pos, "un grupo no lleva marcas ni ?; marca sus campos")
+			c.errf(te.Pos, "un space no lleva marcas ni ?; marca sus campos")
 		}
 		return c.groupType(te)
 	}
 	if alias := c.aliases[te.Name]; alias != nil {
 		t := alias.owner.resolveAlias(alias)
 		if t.Kind() == ir.KGroup && (te.Mark != "" || te.Optional) {
-			c.errf(te.Pos, "un grupo no lleva marcas ni ?; marca sus campos")
+			c.errf(te.Pos, "un space no lleva marcas ni ?; marca sus campos")
 			return ir.Invalid
 		}
 		if te.Optional {
@@ -69,7 +69,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		for i, e := range te.Elems {
 			ts[i] = c.resolveType(e)
 			if ts[i].Kind() == ir.KGroup {
-				c.errf(e.Pos, "un grupo solo se devuelve como grupo; desarma sus campos")
+				c.errf(e.Pos, "un space solo se devuelve como space; desarma sus campos")
 				ts[i] = ir.Invalid
 			}
 		}
@@ -86,7 +86,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 			return ir.Invalid
 		}
 		if elem.Kind() == ir.KGroup {
-			c.errf(te.Pos, "un grupo no se guarda en arrays; usa un struct")
+			c.errf(te.Pos, "un space no se guarda en arrays; usa un struct")
 			return ir.Invalid
 		}
 		t = ir.ArrayOf(elem)
@@ -149,7 +149,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		}
 	}
 	if te.Optional && t.Kind() == ir.KGroup {
-		c.errf(te.Pos, "un grupo no puede ser opcional; usa un struct")
+		c.errf(te.Pos, "un space no puede ser opcional; usa un struct")
 		return ir.Invalid
 	}
 	if te.Optional {
@@ -172,7 +172,7 @@ func (c *checker) resolveAlias(a *groupAlias) ir.Type {
 	}
 	name := a.decl.Name
 	if c.aliasActive[name] {
-		c.errf(a.syntax.Pos, "forma de grupo circular: %s", name)
+		c.errf(a.syntax.Pos, "forma de space circular: %s", name)
 		return ir.Invalid
 	}
 	c.aliasActive[name] = true

@@ -268,7 +268,7 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 	case c.interfaces[name] != nil:
 		c.errf(pos, "%s ya existe: es una interface", name)
 	case c.aliases[name] != nil:
-		c.errf(pos, "%s ya existe: es una forma de grupo", name)
+		c.errf(pos, "%s ya existe: es una forma de space", name)
 	case c.enums[name] != nil:
 		c.errf(pos, "%s ya existe: es un enum", name)
 	case c.structs[name] != nil:

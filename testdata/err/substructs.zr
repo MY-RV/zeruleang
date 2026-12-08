@@ -1,7 +1,7 @@
 struct A { child: { fixed!: i32; optional?: string; deep: { flag: bool } } }
 struct B { child: { fixed!: i32; optional?: string; deep: { flag: bool } } }
 type Group = { n: i32 }
-struct Bad { value: Group } // ERROR: un grupo no se guarda en campos
+struct Bad { value: Group } // ERROR: un space no se guarda en campos
 struct Recursive { child: { owner: Recursive } } // ERROR: ciclo de campos por valor
 accept(x: A.child) {}
 main() {

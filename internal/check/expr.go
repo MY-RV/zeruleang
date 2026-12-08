@@ -243,7 +243,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		if want.Kind() == ir.KGroup {
 			return c.groupLit(e.Group, want)
 		}
-		c.errf(e.Pos, "este bloque no devuelve nada; ¿querías un grupo? usa ({ … })")
+		c.errf(e.Pos, "este bloque no devuelve nada; ¿querías un space? usa ({ … })")
 		return bad
 	case *syntax.GroupLit:
 		if st, ok := want.(*ir.Struct); ok && st.Parent != nil {
@@ -991,7 +991,7 @@ func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 			t = x.Type()
 		}
 		if t.Kind() == ir.KGroup {
-			c.errf(elem.ExprPos(), "un grupo no se guarda en arrays; usa un struct")
+			c.errf(elem.ExprPos(), "un space no se guarda en arrays; usa un struct")
 			t = ir.Invalid
 		}
 		if t == ir.Void {

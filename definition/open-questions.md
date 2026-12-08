@@ -67,7 +67,7 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 - [ ] 23. Préstamos ambiguos: sin sintaxis en v0 (devolver un valor)
 - [ ] 24. Comodín en uniones: fuera de v0
 - [ ] 25. Macros propias: después de v0
-- [ ] 26. Nombre de los grupos: "grupos" hasta que algo convenza
+- [ ] 26. Nombre de los spaces: "spaces" hasta que algo convenza
 
 ## Ideas abiertas (no descartadas)
 

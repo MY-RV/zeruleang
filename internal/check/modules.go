@@ -211,7 +211,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				}
 				t := c.resolveType(d.Type)
 				if t.Kind() == ir.KGroup {
-					c.errf(d.Pos, "un grupo no se guarda en campos; usa un struct")
+					c.errf(d.Pos, "un space no se guarda en campos; usa un struct")
 					t = ir.Invalid
 				}
 				if d.Optional {
@@ -408,7 +408,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			if a != nil && a.owner == c {
 				t := c.resolveAlias(a)
 				if t != ir.Invalid && t.Kind() != ir.KGroup && t.Kind() != ir.KUnion {
-					c.errf(d.Pos, "type necesita una forma de grupo o una unión: type %s = { campos } o A | B", d.Name)
+					c.errf(d.Pos, "type necesita una forma de space o una unión: type %s = { campos } o A | B", d.Name)
 				}
 			}
 		}
