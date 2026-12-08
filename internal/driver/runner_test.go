@@ -17,7 +17,7 @@ func mustRunner(t *testing.T) *Runner {
 	return r
 }
 
-// sharedTempDir es como sharedTempDir(t), pero dentro del repo: la VM de Lima solo ve el repo.
+// sharedTempDir es como t.TempDir(), pero dentro del repo: la VM de Lima solo ve el repo.
 func sharedTempDir(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.Abs("../../.zer-tmp")

@@ -18,6 +18,10 @@ func visibility(vis, fallback string) string {
 // CheckProgram registra todos los módulos antes de resolver firmas o cuerpos:
 // los ciclos de imports no cambian la disponibilidad de los nombres.
 func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
+	return CheckProgramWithExternals(files, nil)
+}
+
+func CheckProgramWithExternals(files []*syntax.File, external map[string]*ir.ExternalModule) (*ir.Program, []syntax.Error) {
 	prog := &ir.Program{}
 	if len(files) == 0 {
 		return prog, nil
@@ -34,9 +38,10 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	unionTypes := map[string]*ir.Union{}
 	interfaceDecls := map[*ir.Interface]*syntax.InterfaceDecl{}
 	for _, file := range files {
-		m := &ir.Module{Path: file.Path}
+		m := &ir.Module{Path: file.Path, Positions: map[ir.Stmt]ir.SourcePos{}}
 		prog.Modules = append(prog.Modules, m)
 		c := &checker{module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
+		c.constants = map[string]*ir.ExternalConstant{}
 		c.interfaces = map[string]*ir.Interface{}
 		c.unionTypes = unionTypes
 		c.defaultHelpers = map[syntax.Expr]*ir.Func{}
@@ -146,11 +151,30 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			if imp.Extend {
 				continue
 			}
-			if imp.Target == nil {
+			ext := external[imp.Path]
+			if imp.Target == nil && ext == nil {
 				continue
 			} // el driver informa errores de carga
+			if ext != nil {
+				for owner, set := range ext.Methods {
+					if methods[owner] == nil {
+						methods[owner] = map[string]*ir.Func{}
+					}
+					for name, fn := range set {
+						methods[owner][name] = fn
+						for _, p := range fn.Params {
+							if len(slots[fn]) < len(fn.Params) {
+								slots[fn] = append(slots[fn], paramSlot{vars: []*ir.Var{p}})
+							}
+						}
+					}
+				}
+			}
 			for _, name := range imp.Names {
 				d := declarations[imp.Target][name.Name]
+				if ext != nil {
+					d = ext.Declarations[name.Name]
+				}
 				if d == nil {
 					c.errf(imp.Pos, "%s no existe en %s; revisa el nombre importado", name.Name, imp.Path)
 					continue
@@ -158,6 +182,30 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				if d.Visibility() != "itn" && d.Visibility() != "pub" {
 					c.errf(imp.Pos, "%s es loc y no se puede importar; usa itn o pub", name.Name)
 					continue
+				}
+				if ext != nil {
+					if fn, ok := d.(*ir.Func); ok && slots[fn] == nil {
+						for _, p := range fn.Params {
+							slots[fn] = append(slots[fn], paramSlot{vars: []*ir.Var{p}})
+						}
+					}
+					for owner, set := range ext.TraitMethods[d] {
+						if c.extensions[owner] == nil {
+							c.extensions[owner] = map[string]*ir.Func{}
+						}
+						for n, fn := range set {
+							if old := c.extensions[owner][n]; old != nil && old != fn && c.methods[owner][n] == nil {
+								c.errf(imp.Pos, "más de un método externo %s aplica a %s; importa solo un trait", n, owner)
+								continue
+							}
+							c.extensions[owner][n] = fn
+							if slots[fn] == nil {
+								for _, p := range fn.Params {
+									slots[fn] = append(slots[fn], paramSlot{vars: []*ir.Var{p}})
+								}
+							}
+						}
+					}
 				}
 				if name.Alias == "_" {
 					c.module.Imports = append(c.module.Imports, ir.Import{Name: "_", Decl: d})
@@ -172,6 +220,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				c.imports[name.Alias] = true
 				c.module.Imports = append(c.module.Imports, ir.Import{Name: name.Alias, Decl: d})
 				switch d := d.(type) {
+				case *ir.ExternalConstant:
+					c.constants[name.Alias] = d
+				case *ir.ExternalTrait: // Its methods are available only in this module.
 				case *ir.Interface:
 					c.interfaces[name.Alias] = d
 				case *ir.GroupDecl:
@@ -649,7 +700,10 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 	}
 	f := c.methods[base][name]
 	if !associated && c.extensions[base][name] != nil {
-		f = c.extensions[base][name]
+		ext := c.extensions[base][name]
+		if f == nil || !ext.External {
+			f = ext
+		}
 	}
 	if f != nil && owner != base {
 		return c.specializeOwner(f, owner)

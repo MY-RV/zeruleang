@@ -52,6 +52,9 @@ func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
 			}
 		}
 	}
+	if got.Kind() == ir.KExternal || want.Kind() == ir.KExternal {
+		return
+	}
 	if got == ir.Invalid || want == ir.Invalid || got == ir.Never || got == want {
 		return
 	}
@@ -293,6 +296,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.StringLit:
 		return c.stringLit(e)
 	case *syntax.Ident:
+		if d := c.constants[e.Name]; d != nil {
+			return &ir.ConstantRef{Decl: d}
+		}
 		return c.functionValue(e, want)
 	case *syntax.Binary:
 		return c.binary(e, want)
@@ -319,6 +325,13 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.StructLit:
 		return c.structLit(e, want)
 	case *syntax.Selector:
+		if id, ok := e.X.(*syntax.Ident); ok {
+			if st := c.structs[id.Name]; st != nil {
+				if value := st.Constants[e.Name]; value != nil {
+					return &ir.ConstantRef{Decl: value}
+				}
+			}
+		}
 		if e.Optional {
 			return c.optionalField(e)
 		}
@@ -972,6 +985,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			if !staticInterface(x) {
 				c.errf(a.ExprPos(), "todavía no: pasar una interface dinámica con Self; pasa el tipo concreto")
 			}
+		}
+		if param.ExternalInputReason != "" && x.Type().Kind() != ir.KExternal && x.Type() != ir.Invalid {
+			c.errf(a.ExprPos(), "todavía no: %s", param.ExternalInputReason)
 		}
 		c.assignable(x, wantParam, a.ExprPos())
 		out.Args = append(out.Args, argument(x, param.Mode, a.ExprPos()))

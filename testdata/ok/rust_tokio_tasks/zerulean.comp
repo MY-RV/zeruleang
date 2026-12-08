@@ -1,0 +1,5 @@
+name: interop-tokio
+deps:
+  rust:heck: "0.5"
+runtime:
+  use: tokio

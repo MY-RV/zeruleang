@@ -1,0 +1,5 @@
+name: interop-std
+deps:
+  rust:heck: "0.5"
+runtime:
+  use: std

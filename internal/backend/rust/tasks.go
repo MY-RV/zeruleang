@@ -6,7 +6,10 @@ import (
 )
 
 // Options is internal until zerulean.comp exposes runtime.use.
-type Options struct{ Runtime string }
+type Options struct {
+	Runtime   string
+	Libraries []*Library
+}
 
 func (e *emitter) taskExpr(task *ir.Task) string {
 	return strings.TrimSpace(e.buffered(func() {

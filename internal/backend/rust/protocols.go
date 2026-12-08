@@ -192,12 +192,46 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 	ret := ""
 	if f.Ret != ir.Void {
 		ret = " -> " + e.rustType(f.Ret, false)
+		if f.ReturnBorrow != nil {
+			lifetime := "'zr"
+			if f.ReturnBorrow.Static {
+				lifetime = "'static"
+			}
+			typ := e.rustType(f.Ret, false)
+			if f.Ret == ir.String {
+				typ = "str"
+			}
+			if a, ok := f.Ret.(*ir.Array); ok {
+				typ = "[" + e.rustType(a.Elem, false) + "]"
+			}
+			mutable := ""
+			if f.ReturnBorrow.Mutable {
+				mutable = "mut "
+			}
+			ret = " -> &" + lifetime + " " + mutable + typ
+			for _, source := range f.ReturnBorrow.Sources {
+				index := source
+				if f.Receiver != nil {
+					index++
+				}
+				if index >= 0 && index < len(ps) {
+					ps[index] = strings.Replace(ps[index], "&", "&'zr ", 1)
+				}
+			}
+		}
 	}
 	vis := visibility(f.Vis)
 	if e.inTraitImpl {
 		vis = ""
 	}
 	generic := e.genericParams(f.TypeParams)
+	if f.ReturnBorrow != nil && !f.ReturnBorrow.Static {
+		if generic == "" {
+			generic = "<'zr>"
+		} else {
+			generic = "<'zr, " + strings.TrimPrefix(generic, "<")
+		}
+	}
 	if len(ifaceBounds) > 0 {
 		if generic != "" {
 			generic = strings.TrimSuffix(generic, ">") + ", " + strings.Join(ifaceBounds, ", ") + ">"
@@ -340,6 +374,9 @@ func (e *emitter) rawArgument(value string, p *ir.Var) string {
 	return "&" + value
 }
 func (e *emitter) protocolBinary(x *ir.Binary, c ctx) string {
+	if e.externalCalls[x.Protocol] != nil {
+		return "(" + e.argument(x.X, &ir.Var{Type: x.X.Type()}) + " " + x.Op + " " + e.argument(x.Y, &ir.Var{Type: x.Y.Type()}) + ")"
+	}
 	l, r := e.temp(), e.temp()
 	fn := x.Protocol
 	// Borrow syntax operands once in source order, before choosing the receiver.

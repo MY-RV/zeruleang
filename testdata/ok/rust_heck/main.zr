@@ -1,0 +1,5 @@
+import { ToSnakeCase, ToUpperCamelCase } from "rust:heck"
+main() {
+    stdo.line("HelloWorld".to_snake_case())
+    stdo.line("hello-world".to_upper_camel_case().to_snake_case())
+}

@@ -1,0 +1,3 @@
+itn missing() {
+    stdo.line("HelloWorld".to_snake_case()) // ERROR: string no tiene el método to_snake_case
+}

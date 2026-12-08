@@ -1,0 +1,2 @@
+import { Missing } from "rust:zerulean-no-such-crate" // ERROR: no se pudo resolver el crate
+main() {}

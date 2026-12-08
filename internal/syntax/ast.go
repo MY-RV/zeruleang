@@ -495,3 +495,6 @@ type ForExpr struct {
 }
 
 func (e *ForExpr) ExprPos() Pos { return e.Pos }
+
+// StatementPos exposes a statement location to source-map producers.
+func StatementPos(s Stmt) Pos { return s.stmtPos() }

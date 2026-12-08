@@ -412,7 +412,7 @@ Formato: regla · referente · ejemplo corto.
   vendorizado se escribe `.cargo/config.toml` del crate con `vendored-sources`, se ejecuta
   Cargo desde ese crate y con `--offline`; no se descarga ni instala nada. Al cambiar a std
   o a un vendor ausente se elimina la configuración generada obsoleta.
-  `runtime.use` en `zerulean.comp` queda para la integración de configuración. El driver agrega
+  `runtime.use` en `zerulean.comp` selecciona explícitamente el runtime. El driver agrega
   tokio a Cargo.toml solo cuando la IR necesita tareas y el runtime elegido es tokio;
   programas sin tareas conservan su Rust habitual. · Cargo (source replacement y vendor),
   backend intercambiable decidido por zerulean; std como fallback sin vendor
@@ -636,3 +636,63 @@ Formato: regla · referente · ejemplo corto.
   compuestos de protocolos sobre una pieza compartida todavía piden un método exclusivo;
   asignación, compuestos numéricos y `string +=` sí están soportados.
   · Rust (`Send` y operaciones bajo un guard), límites explícitos de esta implementación
+
+## Configuración e interop externo
+
+- `zerulean.comp` se busca desde la carpeta de la entrada hacia sus ancestros; gana el
+  archivo más cercano. `name` nombra el binario Cargo, `deps` usa claves `rust:crate`
+  con versiones string y `runtime.use` elige `tokio` o `std`. La opción explícita del
+  driver tiene prioridad. Sin archivo se conservan los defaults anteriores. · Cargo
+  (descubrimiento ascendente y dependencias), YAML (tipos explícitos)
+- La configuración rechaza claves desconocidas, valores de otro tipo, claves duplicadas
+  y varios documentos. Los checks aceptan `implicitClone: warning|error`,
+  `dynamicDispatch: allow|warn|forbid`, `extraGroupFields: error|ignore`,
+  `orphanTasks: warning|error|stop`, `overflow: checked|unchecked` y
+  `limitations: stop|stop-in-dev`. Sus defaults son respectivamente `warning`, `allow`,
+  `error`, `warning`, `checked` y `stop`. Se conectan `orphanTasks: error` y overflow
+  en desarrollo y release; `implicitClone` explícito y las alternativas sin implementación
+  responden «todavía no».
+  Los paquetes zerulean locales también responden «todavía no». · Go (config estricta),
+  controles decididos de zerulean; nombres tomados del ejemplo de configuración
+- El adaptador de interop acepta Rust 1.100.1 y rustdoc JSON 61. El proyecto generado
+  fija la ruta de ese toolchain instalado y comprueba la versión exacta en cada carga,
+  sin instalar aliases de rustup. Cachea por crate, versión resuelta, features resueltas
+  y `rustc -vV`; verifica el formato también en los hits. Cargo opera offline.
+  `emit`, `build` y `run` revisan la frontera con `cargo check --message-format=json`.
+  · Cargo/rustdoc (identidad del artefacto), pipeline 10 de las decisiones
+- Los imports externos conservan nombres y aliases; las reexportaciones públicas
+  conservan identidad. Los métodos de un trait importado solo están disponibles en
+  ese archivo y se emiten con el trait y receptor concretos elegidos. Las constantes
+  asociadas se leen como `Tipo.CONSTANTE`. · Rust (scope de traits y constantes),
+  selector de constantes ya usado por los enums de zerulean
+- `Result<T, E>` se traduce a `T?, error?` con el texto Display de E. Si T ya es
+  opcional, el éxito vacío conserva `nil, nil` y no promete el narrowing de una pareja
+  excluyente; hace falta comprobar también el valor. La conversión recorre Option y
+  Vec anidados. Los parámetros opacos y sus bounds quedan como obligaciones del
+  compilador final; `Into`/`From`, `AsRef`, `Borrow`, `Display`, `IntoIterator` y `Fn*`
+  se clasifican sin insertar conversiones implícitas en parámetros genéricos.
+  · Rust (Result, bounds y monomorfización), opcionales aplanados de zerulean
+- Los retornos prestados externos conservan su vista en locales y propagan a los
+  retornos de funciones las dependencias de los parámetros, según elisión o lifetimes
+  explícitos. La vista impide mover o modificar su dueño durante su scope; reasignarla
+  reemplaza la dependencia, y al unir caminos se conservan las de ambos. `clone` o
+  guardar en un campo obtiene un valor propio. Mezclar retornos propios y vistas en
+  una función todavía pide `clone` en todos los caminos. · Rust (vidas y préstamos
+  léxicos), vistas y campos propios de zerulean
+- Los diagnósticos de la frontera conservan el mensaje de rustc y se ubican en la
+  sentencia zerulean de origen, incluso en módulos importados; donde no hay correspondencia
+  se usa el inicio de la entrada. Un panic del crate sigue siendo una limitación que
+  puede atrapar `rescue`. · Rust (verificador final), source maps del pipeline decidido
+- Un parámetro externo que contiene `Result` conserva su tipo nativo opaco: una
+  pareja de zerulean ya borró el tipo E y no puede reconstruirlo. Enviar esa pareja responde
+  «todavía no»; un valor opaco nativo sí puede pasar entre llamadas y rustc comprueba
+  la identidad. Los retornos/argumentos con préstamos dentro de Option, Result u
+  otros contenedores también conservan la representación opaca, sin declarar que
+  poseen T ni habilitar destructuring/narrowing zerulean. Los campos que necesitan una
+  conversión de Result o de referencias conservan igualmente su representación
+  nativa. El verificador final comprueba las vidas de esos contenedores.
+  · Decisión 10.3 (opacidad sin garantías inventadas), Rust (E nominal y lifetimes)
+- Las constantes externas usan las mismas adaptaciones de valores que las llamadas;
+  una constante `&str` conserva una vista estática y `clone` produce el string propio.
+  Las constantes con contenedores de referencias conservan su representación opaca.
+  · Rust (constantes y referencias estáticas), regla de vistas de zerulean

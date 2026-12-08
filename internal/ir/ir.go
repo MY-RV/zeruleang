@@ -42,6 +42,7 @@ const (
 	KFunction
 	KRef
 	KSync
+	KExternal
 )
 
 // Type es un tipo de zerulean. Los tipos se internan: dos tipos iguales son el mismo
@@ -115,7 +116,7 @@ func IsPrintable(t Type) bool {
 		}
 		return s.Protocols["[string]"] != nil
 	}
-	return IsPrimitive(t) || t == Error || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
+	return t.Kind() == KExternal || IsPrimitive(t) || t == Error || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
 }
 
 // IsCopy indica valores que se pueden usar sin moverlos.
@@ -162,6 +163,9 @@ func Bits(t Type) uint {
 
 // Struct: nominal, un puntero por declaración.
 type Struct struct {
+	External  bool
+	Constants map[string]*ExternalConstant
+
 	Parent       *Struct
 	Children     map[string]*Struct
 	Interfaces   []*Interface
@@ -286,6 +290,8 @@ type Program struct {
 }
 
 type Func struct {
+	External     bool
+	ReturnBorrow *BorrowResult
 	Waits        bool
 	StaticSelf   map[int]bool
 	TypeParams   []*TypeParam
@@ -306,14 +312,17 @@ type Func struct {
 }
 
 type Var struct {
-	CallbackPattern *Function
-	Generic         bool
-	Mode            string // "" préstamo, "&" exclusivo, "*" valor
-	Name            string
-	Type            Type
-	Param           bool // parámetro
-	Borrowed        bool // elemento prestado de un for; los parámetros usan Mode
-	Reassigned      bool // se reasigna o modifica después de declararla
+	ExternalInputReason string
+	ExternalView        bool
+	ViewMutable         bool
+	CallbackPattern     *Function
+	Generic             bool
+	Mode                string // "" préstamo, "&" exclusivo, "*" valor
+	Name                string
+	Type                Type
+	Param               bool // parámetro
+	Borrowed            bool // elemento prestado de un for; los parámetros usan Mode
+	Reassigned          bool // se reasigna o modifica después de declararla
 }
 
 type Block struct {
@@ -698,6 +707,8 @@ func (e *Enum) DeclModule() *Module { return e.Module }
 func (e *Enum) Visibility() string  { return e.Vis }
 
 type Module struct {
+	Positions map[Stmt]SourcePos
+
 	Interfaces []*Interface
 	Unions     []*Union
 	Defaults   []*Func

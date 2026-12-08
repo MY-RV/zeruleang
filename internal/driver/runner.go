@@ -72,8 +72,13 @@ func localCargo() (string, error) {
 
 // CargoCmd prepara `cargo args…` en dir, con variables extra (K=V).
 func (r *Runner) CargoCmd(dir string, env []string, args ...string) *exec.Cmd {
+	return r.ToolCmd(dir, env, "cargo", args...)
+}
+
+// ToolCmd prepara una herramienta de Rust (cargo, rustc) en dir.
+func (r *Runner) ToolCmd(dir string, env []string, tool string, args ...string) *exec.Cmd {
 	if r.Kind == "local" {
-		cmd := exec.Command(r.Cargo, args...)
+		cmd := exec.Command(filepath.Join(filepath.Dir(r.Cargo), tool), args...)
 		cmd.Dir = dir
 		// rustc vive junto a cargo; si cargo no venía del PATH, rustc tampoco.
 		cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(r.Cargo)+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -81,7 +86,7 @@ func (r *Runner) CargoCmd(dir string, env []string, args ...string) *exec.Cmd {
 		return cmd
 	}
 	full := append([]string{"shell", "--workdir", dir, r.VM, "--", "env"}, env...)
-	full = append(full, "bash", "-c", `exec "$HOME/.cargo/bin/cargo" "$@"`, "cargo")
+	full = append(full, "bash", "-c", `exec "$HOME/.cargo/bin/`+tool+`" "$@"`, tool)
 	return exec.Command("limactl", append(full, args...)...)
 }
 

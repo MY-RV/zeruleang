@@ -1,0 +1,4 @@
+import { Missing, Version, parse } from "rust:semver" // ERROR: no existe en rust:semver
+main() {
+    v, err := Version:parse(123) // ERROR: esperaba string, llegó i32
+}

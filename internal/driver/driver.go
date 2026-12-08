@@ -46,6 +46,16 @@ func CompileSourceWithOptions(path, src string, options Options) (string, error)
 	return out.Code, err
 }
 func compileSource(path, src string, options Options) (rust.Emission, error) {
+	cfg, configErr := readConfig(path)
+	if configErr != nil {
+		return rust.Emission{}, configErr
+	}
+	if options.Runtime == "" {
+		options.Runtime = cfg.Runtime.Use
+	}
+	libraries := map[string]*rust.Library{}
+	externals := map[string]*ir.ExternalModule{}
+	var libraryList []*rust.Library
 	if options.Runtime != "" && options.Runtime != "tokio" && options.Runtime != "std" {
 		return rust.Emission{}, fmt.Errorf("runtime desconocido %q: usa tokio o std", options.Runtime)
 	}
@@ -53,6 +63,7 @@ func compileSource(path, src string, options Options) (rust.Emission, error) {
 	sources := map[string]string{}
 	loaded := map[string]*syntax.File{}
 	var errs []syntax.Error
+	pathEntry := path
 	var load func(string, string) *syntax.File
 	load = func(path, src string) *syntax.File {
 		path = filepath.Clean(path)
@@ -74,6 +85,21 @@ func compileSource(path, src string, options Options) (rust.Emission, error) {
 		}
 		for _, imp := range f.Imports {
 			report := func(msg string) { errs = append(errs, syntax.Error{File: path, Pos: imp.Pos, Msg: msg}) }
+			if strings.HasPrefix(imp.Path, "rust:") {
+				lib := libraries[imp.Path]
+				if lib == nil {
+					var err error
+					lib, err = loadLibrary(pathEntry, strings.TrimPrefix(imp.Path, "rust:"), cfg)
+					if err != nil {
+						report(err.Error())
+						continue
+					}
+					libraries[imp.Path] = lib
+					externals[imp.Path] = lib.Module
+					libraryList = append(libraryList, lib)
+				}
+				continue
+			}
 			if strings.HasPrefix(imp.Path, "zr:") {
 				continue
 			}
@@ -105,10 +131,13 @@ func compileSource(path, src string, options Options) (rust.Emission, error) {
 	load(path, src)
 	if len(errs) == 0 {
 		var p *ir.Program
-		p, errs = check.CheckProgram(files)
+		p, errs = check.CheckProgramWithExternals(files, externals)
 		var failures []syntax.Error
 		var warnings []syntax.Error
 		for _, diagnostic := range errs {
+			if diagnostic.Severity == syntax.Warning && cfg.Checks["orphanTasks"] == "error" && strings.Contains(diagnostic.Msg, "tarea huérfana") {
+				diagnostic.Severity = ""
+			}
 			if diagnostic.Severity == syntax.Warning {
 				warnings = append(warnings, diagnostic)
 			} else {
@@ -120,7 +149,13 @@ func compileSource(path, src string, options Options) (rust.Emission, error) {
 		}
 		errs = failures
 		if len(errs) == 0 {
-			return rust.EmitArtifact(p, filepath.Base(path), rust.Options{Runtime: options.Runtime}), nil
+			out := rust.EmitArtifact(p, filepath.Base(path), rust.Options{Runtime: options.Runtime, Libraries: libraryList})
+			if len(libraryList) > 0 {
+				if err := checkExternal(path, out, cfg, sources); err != nil {
+					return rust.Emission{}, err
+				}
+			}
+			return out, nil
 		}
 	}
 	return rust.Emission{}, &Diagnostics{Text: FormatSources(sources, errs)}
@@ -186,6 +221,13 @@ func Build(path string, release bool) (string, error) {
 	return BuildWithOptions(path, release, Options{})
 }
 func BuildWithOptions(path string, release bool, options Options) (string, error) {
+	cfg, err := readConfig(path)
+	if err != nil {
+		return "", err
+	}
+	if options.Runtime == "" {
+		options.Runtime = cfg.Runtime.Use
+	}
 	vendor := VendorDirectory()
 	if options.Runtime == "" && vendor == "" {
 		options.Runtime = "std"
@@ -212,21 +254,9 @@ func BuildWithOptions(path string, release bool, options Options) (string, error
 	if err := os.MkdirAll(filepath.Join(dir, "src"), 0o755); err != nil {
 		return "", err
 	}
-	// overflow revisado también en builds optimizados (decisions: overflow checked).
-	toml := fmt.Sprintf(`[package]
-name = %q
-version = "0.0.0"
-edition = "2021"
-
-[profile.release]
-overflow-checks = true
-`, name)
-	if outCode.NeedsTokio {
-		features := `"rt"`
-		if outCode.NeedsTokioSync {
-			features += `, "sync"`
-		}
-		toml += "\n[dependencies]\ntokio = { version = \"1\", features = [" + features + "] }\n"
+	toml := cfg.manifest(name, outCode.NeedsTokio, outCode.NeedsTokioSync)
+	if cfg.Name != "" {
+		name = cfg.Name
 	}
 	configPath := filepath.Join(dir, ".cargo", "config.toml")
 	writes := map[string]string{
@@ -234,7 +264,7 @@ overflow-checks = true
 		filepath.Join(dir, "src", "main.rs"): code,
 	}
 	var removes []string
-	if outCode.NeedsTokio && vendor != "" {
+	if (outCode.NeedsTokio || len(cfg.Deps) > 0) && vendor != "" {
 		writes[configPath] = "[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.vendored-sources]\ndirectory = " + tomlString(vendor) + "\n"
 	} else {
 		removes = append(removes, configPath)
@@ -243,7 +273,7 @@ overflow-checks = true
 		return "", err
 	}
 	args := []string{"build", "-q", "--manifest-path", filepath.Join(dir, "Cargo.toml")}
-	if outCode.NeedsTokio && vendor != "" {
+	if (outCode.NeedsTokio || len(cfg.Deps) > 0) && vendor != "" {
 		args = append(args, "--offline")
 	}
 	profile := "debug"

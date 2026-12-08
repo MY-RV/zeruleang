@@ -1,0 +1,5 @@
+name: semver-demo
+deps:
+  rust:semver: "1"
+runtime:
+  use: std

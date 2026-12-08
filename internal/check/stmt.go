@@ -64,7 +64,13 @@ var assignOps = map[syntax.Kind]string{
 	syntax.MUL_ASSIGN: "*=", syntax.QUO_ASSIGN: "/=", syntax.REM_ASSIGN: "%=", syntax.AND_ASSIGN: "&=", syntax.OR_ASSIGN: "|=", syntax.XOR_ASSIGN: "^=", syntax.SHL_ASSIGN: "<<=", syntax.SHR_ASSIGN: ">>=",
 }
 
-func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
+func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
+	defer func() {
+		if result != nil && c.module.Positions != nil {
+			p := syntax.StatementPos(s)
+			c.module.Positions[result] = ir.SourcePos{File: c.module.Path, Line: p.Line, Col: p.Col}
+		}
+	}()
 	switch s := s.(type) {
 	case *syntax.YieldStmt:
 		if c.yieldElem == nil || c.deferDepth > 0 {
@@ -132,10 +138,11 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			if _, ok := val.(*ir.Arrow); !ok {
 				val = c.consume(val, "local arrow", s.Value.ExprPos())
 			}
-		} else {
+		} else if view, _ := c.externalView(val); view == nil {
 			val = c.consume(val, s.Name, s.Value.ExprPos())
 		}
 		v := c.declare(s.Name, s.Pos, t, s.Fixed)
+		c.bindExternalView(v, val)
 		c.bindClosure(v, val, s.Pos)
 		return &ir.Let{Var: v, Value: val}
 
@@ -238,7 +245,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			r.Value = c.ownedExpr(s.Value, c.fn.Ret)
 			c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
 			if _, tuple := r.Value.(*ir.TupleValue); !tuple {
-				r.Value = c.consume(r.Value, "return", s.Value.ExprPos())
+				r.Value = c.externalReturn(r.Value, s.Value.ExprPos())
 			}
 		}
 		c.st.dead = true
@@ -421,7 +428,15 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		}
 	}
 	if op == "=" {
-		if t.Kind() == ir.KFunction {
+		if vi.v.ExternalView {
+			if !c.bindExternalView(vi.v, val) {
+				var loans []loan
+				if v, path := place(val); v != nil {
+					loans = []loan{{v, path, ""}}
+				}
+				c.st.externalLoans[vi.v] = loans
+			}
+		} else if t.Kind() == ir.KFunction {
 			val = c.consume(val, "local arrow", s.Value.ExprPos())
 			c.bindClosure(vi.v, val, s.Pos)
 		} else {
@@ -714,6 +729,10 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 	}
 	tup, ok := val.Type().(*ir.Tuple)
 	if !ok {
+		if opaque, yes := val.Type().(*ir.Opaque); yes && opaque.Reason != "" {
+			c.errf(s.Pos, "todavía no: %s", opaque.Reason)
+			return nil
+		}
 		if val.Type() != ir.Invalid {
 			c.errf(s.Pos, "para desarmar necesitas un retorno múltiple")
 		}
@@ -765,6 +784,9 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 	}
 	if block, ok := val.(*ir.BlockExpr); ok {
 		verified = block.ValueOrError
+	}
+	if value, ok := val.(*ir.ConstantRef); ok {
+		verified = value.Decl.ValueOrError
 	}
 	if call, ok := val.(*ir.Call); ok {
 		verified = call.Func.ValueOrError

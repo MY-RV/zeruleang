@@ -356,6 +356,14 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 	if v == nil {
 		return
 	}
+	for _, loans := range c.st.externalLoans {
+		for _, l := range loans {
+			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
+				c.errf(p, "%s tiene una vista prestada activa; usa clone o termina su scope antes de modificar o mover", v.Name)
+				return
+			}
+		}
+	}
 	for _, loans := range c.st.arrowLoans {
 		for _, l := range loans {
 			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {

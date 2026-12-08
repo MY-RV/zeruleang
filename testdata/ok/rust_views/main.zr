@@ -1,0 +1,21 @@
+import { Prerelease, Version, VersionReq } from "rust:semver"
+view(p: Prerelease): string { return p.as_str() }
+main() {
+    p, err := Prerelease:new("alpha")
+    if err != nil { return }
+    q, other := Prerelease:new("beta")
+    if other != nil { return }
+    text := p.as_str()
+    copied := clone text
+    stdo.line(text)
+    text = q.as_str()
+    p = nil
+    stdo.line(text)
+    stdo.line(view(q))
+    stdo.line(copied)
+    any := VersionReq.STAR
+    version := Version:new(1, 0, 0)
+    stdo.line(any.matches(version))
+    empty := Prerelease.EMPTY
+    stdo.line(empty.is_empty())
+}

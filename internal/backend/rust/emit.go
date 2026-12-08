@@ -2,6 +2,7 @@
 package rust
 
 import (
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 func Emit(p *ir.Program, source string) string { return EmitWithOptions(p, source, Options{}) }
 
 type Emission struct {
+	Positions      map[int]ir.SourcePos
 	Code           string
 	NeedsTokio     bool
 	NeedsTokioSync bool
@@ -24,6 +26,24 @@ func EmitWithOptions(p *ir.Program, source string, options Options) string {
 }
 func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	e := &emitter{sb: &strings.Builder{}, stringType: "String", vectorType: "Vec", optionType: "Option", errorType: "ZrError", some: "Some", none: "None", names: map[string]bool{}}
+	e.externalValues = map[*ir.ExternalConstant]*ExternalCall{}
+	e.externalNames = map[ir.Declaration]string{}
+	e.externalCalls = map[*ir.Func]*ExternalCall{}
+	e.externalTypes = map[ir.Type]string{}
+	for _, lib := range options.Libraries {
+		for k, v := range lib.Values {
+			e.externalValues[k] = v
+		}
+		for k, v := range lib.Names {
+			e.externalNames[k] = v
+		}
+		for k, v := range lib.Calls {
+			e.externalCalls[k] = v
+		}
+		for k, v := range lib.Types {
+			e.externalTypes[k] = v
+		}
+	}
 	e.taskRuntime = options.Runtime
 	e.interfaceClones = map[*ir.Interface]string{}
 	e.interfaceTypedClones = map[*ir.Interface]string{}
@@ -163,7 +183,8 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 			e.line("}")
 		}
 	}
-	return Emission{Code: e.sb.String(), NeedsTokio: e.usesTasks && e.taskRuntime != "std", NeedsTokioSync: e.usesSync && e.taskRuntime != "std"}
+	code, positions := stripSourceMarkers(e.sb.String())
+	return Emission{Code: code, Positions: positions, NeedsTokio: e.usesTasks && e.taskRuntime != "std", NeedsTokioSync: e.usesSync && e.taskRuntime != "std"}
 }
 
 func visibility(vis string) string {
@@ -252,6 +273,9 @@ func (e *emitter) module(m *ir.Module) {
 }
 
 func (e *emitter) qualified(d ir.Declaration) string {
+	if n := e.externalNames[d]; n != "" {
+		return n
+	}
 	path := "crate::"
 	if name := e.modules[d.DeclModule()]; name != "" {
 		path += name + "::"
@@ -355,6 +379,10 @@ type emitter struct {
 	checkedClones        map[*ir.Func]*ir.Func
 	usesRefs             bool
 	sharedLocks          []sharedGuard
+	externalValues       map[*ir.ExternalConstant]*ExternalCall
+	externalNames        map[ir.Declaration]string
+	externalCalls        map[*ir.Func]*ExternalCall
+	externalTypes        map[ir.Type]string
 	taskFuture           *ir.Call
 	usesTasks            bool
 	taskRuntime          string
@@ -871,6 +899,15 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		}
 		return prefix + "crate::zr_rt::Shared<" + e.rustType(r.Elem, false) + ">"
 	}
+	if n := e.externalTypes[t]; n != "" {
+		if _, ok := t.(*ir.Opaque); ok && n == "externo" {
+			return "_"
+		}
+		if param && (!ir.IsCopy(t) || t.Kind() == ir.KStruct) {
+			return "&" + n
+		}
+		return n
+	}
 	if f, ok := t.(*ir.Function); ok {
 		return "::std::boxed::Box<dyn " + e.functionBound(f, f.Mode) + ">"
 	}
@@ -1086,6 +1123,12 @@ func (e *emitter) stmts(b *ir.Block) {
 }
 
 func (e *emitter) stmt(s ir.Stmt) {
+	if len(e.externalNames) > 0 && e.current != nil {
+		if pos, ok := e.current.Positions[s]; ok {
+			data, _ := json.Marshal(pos)
+			e.line("// __zr_source %s", data)
+		}
+	}
 	switch s := s.(type) {
 	case *ir.Yield:
 		e.line("%s.emit(%s).await;", e.generatorSink, e.expr(s.Value, owned))
@@ -1102,6 +1145,14 @@ func (e *emitter) stmt(s ir.Stmt) {
 			e.line("%s %s %s;", e.sharedPlace(s.Target), s.Op, e.expr(s.Value, owned))
 		})
 	case *ir.Let:
+		if s.Var.ExternalView {
+			mut := ""
+			if s.Var.Reassigned {
+				mut = "mut "
+			}
+			e.line("let %s%s = %s;", mut, ident(s.Var.Name), e.expr(s.Value, view))
+			return
+		}
 		if e.hoisted[s.Var] {
 			e.line("%s = %s;", e.varName(s.Var), e.expr(s.Value, owned))
 			return
@@ -1116,6 +1167,14 @@ func (e *emitter) stmt(s ir.Stmt) {
 		}
 		e.line("let %s%s: %s = %s;", mut, ident(s.Var.Name), typ, e.expr(s.Value, owned))
 	case *ir.Assign:
+		if s.Var.ExternalView {
+			value := e.expr(s.Value, view)
+			if s.Var.Type != ir.String {
+				value = e.argument(s.Value, &ir.Var{Type: s.Var.Type})
+			}
+			e.line("%s %s %s;", e.varName(s.Var), s.Op, value)
+			return
+		}
 		if s.Protocol != nil {
 			e.protocolAssign(&ir.VarRef{Var: s.Var}, s.Protocol, s.Value)
 			return
@@ -1494,6 +1553,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.syncCall(x, c)
 	case *ir.Generator:
 		return e.valueAdapt(e.generatorExpr(x), x.T, c)
+	case *ir.ViewValue:
+		return e.expr(x.X, view)
 	case *ir.TaskCall:
 		return e.taskCallExpr(x)
 	case *ir.Task:
@@ -1686,6 +1747,27 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		v := e.temp()
 		indices, receiver := e.placeCode(x.X)
 		return "{ " + indices + "let " + v + " = " + e.expr(x.Value, owned) + "; (" + receiver + ").push(" + v + "); }"
+	case *ir.ConstantRef:
+		code := e.qualified(x.Decl)
+		if value := e.externalValues[x.Decl]; value != nil {
+			code = e.externalResult(code, value.Shape)
+			if value.Borrowed {
+				if c == owned {
+					return "(" + code + ").to_owned()"
+				}
+				if c == natural && ir.IsCopy(x.Type()) {
+					return "(*(" + code + "))"
+				}
+				return code
+			}
+			if x.Type() == ir.String {
+				return adapt(code, c, true)
+			}
+			if x.Type().Kind() == ir.KArray {
+				return arrayAdapt(code, c)
+			}
+		}
+		return code
 	case *ir.Const:
 		return constText(x)
 	case *ir.Str:
@@ -1697,6 +1779,16 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		f, args := e.format(x)
 		return adapt("format!("+strings.Join(append([]string{f}, args...), ", ")+")", c, true)
 	case *ir.VarRef:
+		if x.Var.ExternalView {
+			n := e.varName(x.Var)
+			if c == owned {
+				return "(" + n + ").to_owned()"
+			}
+			if c == natural && ir.IsCopy(x.Type()) {
+				return "(*" + n + ")"
+			}
+			return n
+		}
 		name := e.varName(x.Var)
 		if x.Type().Kind() == ir.KFunction && x.Var.Param && x.Var.Mode == "*" && c == owned {
 			return "::std::boxed::Box::new(" + name + ")"
@@ -1819,6 +1911,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if code, ok := e.sharedCall(x, c); ok {
 			return code
 		}
+		if m := e.externalCalls[x.Func]; m != nil {
+			return e.externalCall(x, m, c)
+		}
 		for index, a := range x.Args {
 			if a.Type() != ir.Never {
 				continue
@@ -1912,7 +2007,22 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if optionalReturnFlattens(x.Func) {
 			code = "(" + code + ").flatten()"
 		}
+		if x.Func.ReturnBorrow != nil && x.Func.Ret != ir.String {
+			if c == owned {
+				return "(" + code + ").to_owned()"
+			}
+			if c == natural && ir.IsCopy(x.Type()) {
+				return "(*(" + code + "))"
+			}
+			return code
+		}
 		if x.Func.Ret == ir.String {
+			if x.Func.ReturnBorrow != nil {
+				if c == owned {
+					return "(" + code + ").to_owned()"
+				}
+				return code
+			}
 			return adapt(code, c, true)
 		}
 		if x.Func.Ret.Kind() == ir.KArray {
@@ -1991,6 +2101,13 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		if _, ok := x.Type().(*ir.Ref); ok {
 			return "(" + e.expr(x.X, natural) + ").clone()"
+		}
+		if v, ok := x.X.(*ir.VarRef); ok && v.Var.ExternalView {
+			code := "(" + e.varName(v.Var) + ").to_owned()"
+			if x.Type() == ir.String {
+				return adapt(code, c, true)
+			}
+			return code
 		}
 		if _, ok := x.X.(*ir.Unwrap); ok && !ir.IsCopy(x.Type()) {
 			code := e.copyExpr(x.X)
@@ -2156,7 +2273,7 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		if p.Mode == "&" {
 			prefix = "&mut "
 		}
-		if ref, ok := x.(*ir.VarRef); ok && (ref.Var.Borrowed || ref.Var.Param && ref.Var.Mode != "*") {
+		if ref, ok := x.(*ir.VarRef); ok && (ref.Var.ExternalView || ref.Var.Borrowed || ref.Var.Param && ref.Var.Mode != "*") {
 			if ref.Var.Borrowed || ref.Var.Generic || ref.Var.Type.Kind() == ir.KStruct || ir.IsOwned(ref.Type()) && ref.Type() != ir.String && ref.Type().Kind() != ir.KArray && ref.Type().Kind() != ir.KInterface {
 				return e.varName(ref.Var)
 			}

@@ -32,18 +32,23 @@ type movedAt struct {
 
 // state: qué variables ya no tienen valor en este punto del flujo.
 type state struct {
-	arrowLoans map[*ir.Arrow][]loan
-	moved      map[*ir.Var]movedAt
-	known      map[*ir.Var]bool    // presencia comprobada de una local opcional
-	pairs      map[*ir.Var]*ir.Var // pareja o valor o error, mientras ninguno cambie
-	holes      map[*ir.Var]map[string]movedAt
-	dead       bool // después de return/break/continue: no se llega aquí
+	externalLoans map[*ir.Var][]loan
+	arrowLoans    map[*ir.Arrow][]loan
+	moved         map[*ir.Var]movedAt
+	known         map[*ir.Var]bool    // presencia comprobada de una local opcional
+	pairs         map[*ir.Var]*ir.Var // pareja o valor o error, mientras ninguno cambie
+	holes         map[*ir.Var]map[string]movedAt
+	dead          bool // después de return/break/continue: no se llega aquí
 }
 
 func (s *state) copy() *state {
 	n := &state{moved: make(map[*ir.Var]movedAt, len(s.moved)), dead: s.dead, holes: map[*ir.Var]map[string]movedAt{}}
 	for k, v := range s.moved {
 		n.moved[k] = v
+	}
+	n.externalLoans = map[*ir.Var][]loan{}
+	for v, loans := range s.externalLoans {
+		n.externalLoans[v] = append([]loan(nil), loans...)
 	}
 	n.arrowLoans = map[*ir.Arrow][]loan{}
 	for a, loans := range s.arrowLoans {
@@ -68,7 +73,7 @@ func (s *state) copy() *state {
 
 // merge une caminos: una variable movida en cualquiera queda movida.
 func merge(ss ...*state) *state {
-	out := &state{arrowLoans: map[*ir.Arrow][]loan{}, moved: map[*ir.Var]movedAt{}, holes: map[*ir.Var]map[string]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, dead: true}
+	out := &state{externalLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}, moved: map[*ir.Var]movedAt{}, holes: map[*ir.Var]map[string]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, dead: true}
 	for _, s := range ss {
 		if s.dead {
 			continue
@@ -93,6 +98,17 @@ func merge(ss ...*state) *state {
 			}
 		}
 		out.dead = false
+		for v, loans := range s.externalLoans {
+			for _, l := range loans {
+				found := false
+				for _, old := range out.externalLoans[v] {
+					found = found || old == l
+				}
+				if !found {
+					out.externalLoans[v] = append(out.externalLoans[v], l)
+				}
+			}
+		}
 		for a, loans := range s.arrowLoans {
 			out.arrowLoans[a] = loans
 		}
@@ -149,6 +165,7 @@ type checker struct {
 	locks             []*ir.SharedAccess
 	standardTypes     map[string]string
 	yieldElem         ir.Type
+	constants         map[string]*ir.ExternalConstant
 	taskPositions     map[ir.Expr]syntax.Pos
 	taskReturn        *blockReturn
 	arrow             *captureContext
@@ -222,6 +239,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.escaping = c.arrowEscapes(d.Body)
 	c.scope = &scope{vars: map[string]*varInfo{}}
 	c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}}
+	c.st.externalLoans = map[*ir.Var][]loan{}
 	c.st.arrowLoans = map[*ir.Arrow][]loan{}
 	c.loops = nil
 	c.loans = nil
@@ -298,7 +316,12 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 }
 
 func (c *checker) push() { c.scope = &scope{parent: c.scope, vars: map[string]*varInfo{}} }
-func (c *checker) pop()  { c.scope = c.scope.parent }
+func (c *checker) pop() {
+	for _, v := range c.scope.vars {
+		delete(c.st.externalLoans, v.v)
+	}
+	c.scope = c.scope.parent
+}
 
 // use: leer una variable que ya se movió es error.
 func (c *checker) use(vi *varInfo, p syntax.Pos) {
@@ -376,6 +399,9 @@ func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 
 	if v == nil {
 		return x
+	}
+	if v.ExternalView {
+		return &ir.Clone{X: x}
 	}
 	if c.deferViews[v] {
 		return &ir.Clone{X: x}

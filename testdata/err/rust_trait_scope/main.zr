@@ -1,0 +1,3 @@
+import { ToSnakeCase } from "rust:heck"
+import { missing } from "./missing"
+main() { stdo.line("HelloWorld".to_snake_case()); missing() }
