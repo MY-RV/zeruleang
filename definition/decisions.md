@@ -1319,7 +1319,7 @@ valores (`u := t.wait()`, `u, err := t.wait()`, y "tarea con par entrega el par"
 propuesta de `.settle()`. Patrón de Go con `errgroup` (`if err := g.Wait(); err != nil`).
 
 ```zr
-t := async getUser()             // forma corta de async { return getUser() }
+t := async getUser()             // async sobre el bloque de getUser
 
 err := t.wait()                  // espera; error de la TAREA (detenida, cancelada, timeout) o nil
 if err != nil { return# err }
@@ -1333,7 +1333,7 @@ n, perr := t2.result()           // la tupla tal cual: nunca ambiguo
 - **`.result(): T`**: siempre exactamente lo que devolvió la tarea. Si no se esperó antes,
   espera; si la tarea falló, se propaga (lo atrapa un `rescue`).
 - El error de la tarea y el de la función **nunca se mezclan**.
-- **`async f()`** (y `thread f()`): forma corta de `async { return f() }`, como `go f()` de Go.
+- **`async f()`** (y `thread f()`): `async` sobre el bloque de la función (ver "`async` y `thread` sobre cualquier bloque").
 - Nombre `result`: como Python (`future.result()`) y C# (`t.Result`). Revisable.
 
 ## Préstamos y movimientos de campos de un struct
@@ -1810,6 +1810,33 @@ switch p {
 ```
 
 - `Priority.High =>` también vale.
+
+
+## `async` y `thread` sobre cualquier bloque
+
+Decidido por Minor 2026-12-08 (y dicho antes varias veces). `async` y `thread` trabajan sobre un
+**bloque**, y todo bloque sigue `palabra#tag(opciones) { } rescue { }`. Una función es un bloque
+con nombre, igual que `if`, `switch` o `for`. Por eso se lanzan directo:
+
+```zr
+t := async getUser(id)              // el bloque de getUser es la tarea
+async process(data)
+n := async switch kind {            // Async<i32>
+  "llm" => 2
+  else => 1
+}
+async for j in jobs { run(j) }
+async if ready { flush() }
+t2 := thread crunch(bigData)
+async { a(); b() }                  // bloque escrito ahí: solo cuando hay varias cosas
+```
+
+- `async f()` **no es una forma corta**: es la forma directa. `async { f() }` crea un bloque
+  extra que solo llama a otro bloque (y tira su valor); `async { return f() }` es boilerplate,
+  como `x > 0 ? true : false`. El compilador lo señala y propone `async f()` (cuando haya
+  warnings; mientras tanto, sugerencia).
+- Lo mismo para `thread`. Las posibilidades salen de las reglas, no de casos especiales:
+  como en `Concurrency:async({ops}, () => {})`, la palabra recibe opciones y un bloque.
 
 ---
 
