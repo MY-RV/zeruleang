@@ -1,0 +1,2 @@
+export helper() {} // ERROR: todavía no: export
+main() {}

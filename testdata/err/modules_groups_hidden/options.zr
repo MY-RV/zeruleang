@@ -1,0 +1,3 @@
+enum Hidden { Normal }
+itn type Options = { priority: Hidden }
+itn produce(): Options => ({ priority: Hidden.Normal })

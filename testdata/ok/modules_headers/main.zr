@@ -1,0 +1,5 @@
+main() {
+  item := Remote { value: 42 }
+  stdo.line(read(item))
+}
+import { Remote, read } from "./types"

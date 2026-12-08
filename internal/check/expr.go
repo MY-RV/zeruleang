@@ -165,7 +165,7 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 	hint := want
 	if o, ok := want.(*ir.Optional); ok {
 		switch unparen(e).(type) {
-		case *syntax.Ternary, *syntax.CloneExpr, *syntax.BlockExpr:
+		case *syntax.Ternary, *syntax.CloneExpr, *syntax.BlockExpr, *syntax.SwitchExpr:
 		default:
 			hint = o.Elem
 		}
@@ -184,10 +184,18 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 
 func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	switch e := e.(type) {
+	case *syntax.BraceValue:
+		if want.Kind() == ir.KGroup {
+			return c.groupLit(e.Group, want)
+		}
+		c.errf(e.Pos, "este bloque no devuelve nada; ¿querías un grupo? usa ({ … })")
+		return bad
 	case *syntax.GroupLit:
 		return c.groupLit(e, want)
 	case *syntax.BlockExpr:
 		return c.blockExpr(e, want)
+	case *syntax.SwitchExpr:
+		return c.switchExpr(e, want, true)
 	case *syntax.Paren:
 		return c.rawExpr(e.X, want)
 	case *syntax.IntLit:
@@ -220,6 +228,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.StructLit:
 		return c.structLit(e)
 	case *syntax.Selector:
+		if en, ok := c.enumSelector(e); ok {
+			return en
+		}
 		if id, ok := e.X.(*syntax.Ident); ok && prelude[id.Name] && c.lookup(id.Name) == nil {
 			c.errf(e.Pos, "%s.%s es una instrucción, no un valor", id.Name, e.Name)
 			return bad
@@ -539,6 +550,13 @@ func (c *checker) floatLit(p syntax.Pos, text, suffix string, neg bool, want ir.
 }
 
 func (c *checker) call(e *syntax.Call) ir.Expr {
+	if c.printStmt(e) != nil {
+		c.errf(e.Pos, "eso no devuelve nada; usa la llamada como sentencia")
+		return bad
+	}
+	if x, ok := c.enumCall(e); ok {
+		return x
+	}
 	loanCount := len(c.loans)
 	defer func() { c.loans = c.loans[:loanCount] }()
 	var fn *ir.Func
@@ -561,7 +579,7 @@ func (c *checker) call(e *syntax.Call) ir.Expr {
 			} else {
 				c.errf(f.Pos, "la función %s no existe", f.Name)
 			}
-		} else if f.Name == "main" {
+		} else if fn == c.entry {
 			c.errf(f.Pos, "main() no se llama: el programa arranca ahí")
 		}
 	case *syntax.Selector:
@@ -577,20 +595,20 @@ func (c *checker) call(e *syntax.Call) ir.Expr {
 		}
 		if f.Associated {
 			id, ok := f.X.(*syntax.Ident)
-			if !ok || c.structs[id.Name] == nil {
+			if !ok || (c.structs[id.Name] == nil && c.enums[id.Name] == nil) {
 				c.errf(f.Pos, "una función asociada se llama Tipo:%s(…)", f.Name)
 				break
 			}
-			fn = c.funcs[id.Name+":"+f.Name]
+			fn = c.method(c.ownerType(id.Name), f.Name, true)
 			if fn == nil {
 				c.errf(f.Pos, "%s no tiene la función asociada %s", id.Name, f.Name)
 			}
 		} else {
 			recv = c.expr(f.X, ir.Invalid)
-			if owner, ok := recv.Type().(*ir.Struct); ok {
-				fn = c.funcs[owner.Name+"."+f.Name]
+			if owner := recv.Type(); owner.Kind() == ir.KStruct || owner.Kind() == ir.KEnum {
+				fn = c.method(owner, f.Name, false)
 				if fn == nil {
-					c.errf(f.Pos, "%s no tiene el método %s", owner.Name, f.Name)
+					c.errf(f.Pos, "%s no tiene el método %s", owner.String(), f.Name)
 				}
 			} else if recv.Type() != ir.Invalid {
 				c.errf(f.Pos, "%s no tiene métodos", recv.Type())
@@ -604,6 +622,12 @@ func (c *checker) call(e *syntax.Call) ir.Expr {
 			c.expr(a, ir.Invalid)
 		}
 		return bad
+	}
+	if fn.Owner != nil {
+		c.memberVisible(fn.Vis, fn.Owner, e.Pos, "método "+fn.Name)
+		if fn.Module != c.module {
+			c.signatureVisible(fn, e.Pos)
+		}
 	}
 	if len(e.Args) != len(c.slots[fn]) {
 		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", fn.Name, len(c.slots[fn]), len(e.Args))
@@ -770,6 +794,9 @@ func (c *checker) pushCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 
 // typeHint solo consulta tipos conocidos; no evalúa ni consume expresiones.
 func (c *checker) typeHint(e syntax.Expr) ir.Type {
+	if t := c.enumHint(e); t != nil {
+		return t
+	}
 	switch e := unparen(e).(type) {
 	case *syntax.IntLit:
 		if e.Suffix != "" {
@@ -798,15 +825,15 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 	case *syntax.Call:
 		if f, ok := e.Fun.(*syntax.Selector); ok {
-			key := ""
+			var fn *ir.Func
 			if f.Associated {
 				if id, ok := f.X.(*syntax.Ident); ok {
-					key = id.Name + ":" + f.Name
+					fn = c.method(c.ownerType(id.Name), f.Name, true)
 				}
-			} else if st, ok := c.typeHint(f.X).(*ir.Struct); ok {
-				key = st.Name + "." + f.Name
+			} else if st := c.typeHint(f.X); st.Kind() == ir.KStruct || st.Kind() == ir.KEnum {
+				fn = c.method(st, f.Name, false)
 			}
-			if fn := c.funcs[key]; fn != nil {
+			if fn != nil {
 				return fn.Ret
 			}
 		}

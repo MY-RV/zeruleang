@@ -116,3 +116,59 @@ Formato: regla · referente · ejemplo corto.
   grupo; un bloque con statements conserva su propio `return`. En otros valores sueltos,
   un grupo se escribe `({ a: valor })`. · TS (literal contextual y paréntesis para separar
   objetos de bloques), con la regla de posición de zerulean
+
+## Enums y switch
+
+- Los casos y datos de un enum son constantes: literales, grupos, arrays y otros casos;
+  no ejecutan llamadas al declararse. · Rust (constantes)
+- `fromValue` devuelve el primer caso declarado cuando varios tienen el mismo valor;
+  los fallos de `fromKey` / `fromValue` devuelven solo el error. · Rust (primera coincidencia)
+- Los datos extraídos con `caso()` son valores independientes; modificar sus campos no
+  cambia la tabla del enum. · Rust (valores propios)
+- Las claves de `switch` son literales o casos del mismo tipo que el sujeto; no hay
+  fallthrough entre ramas. `else` puede aparecer en cualquier posición. · Rust `match`, Go `switch`
+- Un `switch` sentencia de enteros o strings sin `else` no hace nada si ninguna clave
+  coincide; usado como valor exige `else`. Los switches de bool son exhaustivos. · Rust `match`, Go `switch`
+- `f(): T => expr` devuelve la expresión; `f() => expr` ejecuta una expresión sin valor.
+  `=> { … }` conserva los `return` explícitos del cuerpo normal. · TS (arrows), Rust (retorno tipado)
+
+## Módulos y visibilidad
+
+- La entrada ocupa el módulo raíz del crate; cada dependencia se emite como un módulo
+  inline con nombre derivado de su ruta y sufijo si choca. · Rust `mod` / `use crate::…`
+
+- Un archivo es un módulo; los imports nombrados usan rutas relativas al archivo importador,
+  con `.zr` implícito, y admiten subdirectorios y alias `as`. · JS / TS
+- Los imports se resuelven antes de revisar cuerpos: admiten ciclos y cada archivo se carga
+  una sola vez, incluso con rutas equivalentes. Solo el archivo de entrada debe declarar `main()`.
+  · Rust (resolución independiente del orden), JS (módulos)
+- La marca de visibilidad es la exportación: sin marca equivale a `loc` (solo este archivo),
+  `itn` permite importar desde el proyecto y `pub` también desde otros proyectos; por ahora
+  `pub` se comporta como `itn`. `export` responde «todavía no». · Rust (privado por defecto),
+  tabla de visibilidad de zerulean
+- Campos y métodos sin marca heredan la visibilidad de su tipo (struct o enum). `prv` se admite solo en
+  campos y métodos y permite acceso únicamente desde los métodos del mismo tipo, incluidas
+  sus funciones asociadas. · TS (herencia de visibilidad elegida), tabla de zerulean
+- Construir un struct exige acceso a todos sus campos, incluso los opcionales omitidos;
+  si un campo no es accesible, se usa una función asociada del tipo. · Rust
+- Las firmas importadas y los tipos de campos usados desde otro archivo no pueden exponer
+  tipos `loc`, tampoco dentro de arrays, opcionales o tuplas; se marca el tipo `itn` o `pub`.
+  · Rust (privacidad de tipos)
+- Los nombres importados cuentan como nombres del módulo, incluidos los alias y los nombres
+  que empiezan con `_`; ante un choque se renombra el import con `as`. · Regla de zerulean / JS
+- El alias `_` descarta el nombre importado: carga y valida la declaración, pero no crea
+  un nombre que pueda usarse o taparse. Se puede repetir. · Rust `use item as _`
+- Los imports no reexportan automáticamente sus nombres; solo se importan declaraciones
+  propias del archivo destino. Los métodos viajan con la identidad del tipo importado.
+  · JS (reexportación explícita), Rust (métodos inherentes)
+- Las rutas `zr:…` y los métodos declarados sobre tipos de otro archivo responden «todavía no»;
+  la biblioteca estándar y las extensiones quedan pendientes. · Decisiones de zerulean
+
+- `type Nombre = { … }` sigue las mismas marcas de visibilidad e imports que las demás
+  declaraciones; importar su nombre no crea un valor en ejecución. Los tipos de sus campos
+  conservan el módulo donde se declaró la forma, también al importarla con alias.
+  · TS (declaraciones de tipo y scope léxico), privacidad de tipos de Rust
+- Los defaults de una forma importada conservan acceso al módulo de origen: una llamada
+  omitida puede ejecutar helpers `loc` de ese módulo sin exponerlos en zerulean. Los bloques
+  y las ramas de switch con valor usan el scope de `return` más cercano.
+  · TS (scope léxico), decisiones de scopes de zerulean

@@ -1,0 +1,8 @@
+itn enum Priority { points: i32; Low = { points: 1 }; High = { points: 4 } }
+Priority.label(): string => switch this { Priority.Low => "low"; Priority.High => "high" }
+Priority.score(): i32 => this.secret()
+prv Priority.secret(): i32 => this().points
+loc Priority.fileOnly(): string => "jobs"
+Priority:best(): Priority => Priority.High
+itn enum Code { Ok = 200; Missing = 404 }
+pub enum Status { Ready, Done }

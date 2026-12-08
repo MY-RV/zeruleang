@@ -3,7 +3,9 @@ package rust
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/my-rv/zeruleang/internal/ir"
 )
@@ -12,16 +14,14 @@ import (
 func Emit(p *ir.Program, source string) string {
 	e := &emitter{sb: &strings.Builder{}, stringType: "String", vectorType: "Vec", optionType: "Option", errorType: "ZrError", some: "Some", none: "None", names: map[string]bool{}}
 	e.scan(p)
-	for _, st := range p.Structs {
-		if st.Name == "Vec" {
-			e.vectorType = "::std::vec::Vec"
-		}
-		if st.Name == "Option" {
-			e.optionType = "::std::option::Option"
-		}
-		if st.Name == "String" {
-			e.stringType = "::std::string::String"
-		}
+	if e.names["Vec"] {
+		e.vectorType = "::std::vec::Vec"
+	}
+	if e.names["Option"] {
+		e.optionType = "::std::option::Option"
+	}
+	if e.names["String"] {
+		e.stringType = "::std::string::String"
 	}
 	if e.names["Some"] || e.names["None"] || e.optionType != "Option" {
 		e.some, e.none = "::std::option::Option::Some", "::std::option::Option::None"
@@ -29,37 +29,167 @@ func Emit(p *ir.Program, source string) string {
 	for e.names[e.errorType] {
 		e.errorType = "_" + e.errorType
 	}
+	e.names[e.errorType] = true
+	e.moduleNames(p.Modules)
 	e.line("// Generado por zer desde %s. No editar.", source)
 	e.line("#![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,")
 	e.line("    dead_code, unreachable_code, non_snake_case)]")
 	if e.usesError {
+		vis := ""
+		if len(p.Modules) > 1 {
+			vis = "pub(crate) "
+		}
+		std := "std"
+		if e.names["std"] {
+			std = "::std"
+		}
 		e.line("")
 		e.line("#[derive(Clone, Debug)]")
-		e.line("struct %s { msg: %s }", e.errorType, e.stringType)
-		e.line("impl std::fmt::Display for %s {", e.errorType)
-		e.line("    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {")
+		e.line("%sstruct %s { %smsg: %s }", vis, e.errorType, vis, e.stringType)
+		e.line("impl %s::fmt::Display for %s {", std, e.errorType)
+		e.line("    fn fmt(&self, f: &mut %s::fmt::Formatter<'_>) -> %s::fmt::Result {", std, std)
 		e.line("        write!(f, \"{}\", self.msg)")
 		e.line("    }")
 		e.line("}")
 	}
-	for _, st := range p.Structs {
+	if len(p.Modules) == 0 {
+		e.declarations(p.Structs, p.Enums, p.Funcs)
+	} else {
+		e.module(p.Modules[0])
+		for _, m := range p.Modules[1:] {
+			e.line("")
+			e.line("mod %s {", e.modules[m])
+			e.ind++
+			e.module(m)
+			e.ind--
+			e.line("}")
+		}
+	}
+	return e.sb.String()
+}
+
+func visibility(vis string) string {
+	switch vis {
+	case "itn":
+		return "pub(crate) "
+	case "pub":
+		return "pub "
+	}
+	return ""
+}
+
+// Cada archivo conserva su espacio de nombres, incluso si comparte basename.
+func (e *emitter) moduleNames(ms []*ir.Module) {
+	e.modules = map[*ir.Module]string{}
+	if len(ms) == 0 {
+		return
+	}
+	e.root = ms[0]
+	e.modules[e.root] = ""
+	reserved := map[string]bool{}
+	for _, name := range []string{"String", "Vec", "Option", "Some", "None", "std"} {
+		reserved[name] = true
+	}
+	for name := range e.names {
+		reserved[ident(name)] = true
+	}
+	for _, m := range ms[1:] {
+		path, err := filepath.Rel(filepath.Dir(e.root.Path), m.Path)
+		if err != nil {
+			path = filepath.Base(m.Path)
+		}
+		path = strings.TrimSuffix(filepath.ToSlash(path), filepath.Ext(path))
+		var b strings.Builder
+		for _, r := range path {
+			if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' {
+				b.WriteRune(r)
+			} else {
+				b.WriteByte('_')
+			}
+		}
+		base := b.String()
+		if base == "" || base == "_" || unicode.IsDigit([]rune(base)[0]) {
+			base = "zr_" + base
+		}
+		name := base
+		for i := 2; reserved[ident(name)]; i++ {
+			name = fmt.Sprintf("%s_%d", base, i)
+		}
+		name = ident(name)
+		reserved[name] = true
+		e.names[name] = true
+		e.modules[m] = name
+	}
+}
+
+func (e *emitter) module(m *ir.Module) {
+	e.current = m
+	e.aliases = map[ir.Declaration]string{}
+	for _, imp := range m.Imports {
+		if _, ok := imp.Decl.(*ir.GroupDecl); ok {
+			continue
+		}
+		if imp.Name == imp.Decl.DeclName() {
+			e.line("use %s;", e.qualified(imp.Decl))
+		} else {
+			e.line("use %s as %s;", e.qualified(imp.Decl), ident(imp.Name))
+		}
+		if _, ok := e.aliases[imp.Decl]; !ok && imp.Name != "_" {
+			e.aliases[imp.Decl] = ident(imp.Name)
+		}
+	}
+	funcs := append([]*ir.Func(nil), m.Funcs...)
+	funcs = append(funcs, m.Defaults...)
+	e.declarations(m.Structs, m.Enums, funcs)
+}
+
+func (e *emitter) qualified(d ir.Declaration) string {
+	path := "crate::"
+	if name := e.modules[d.DeclModule()]; name != "" {
+		path += name + "::"
+	}
+	return path + ident(d.DeclName())
+}
+
+func (e *emitter) declarationName(d ir.Declaration) string {
+	if d.DeclModule() == e.current {
+		return ident(d.DeclName())
+	}
+	if alias, ok := e.aliases[d]; ok {
+		return alias
+	}
+	return e.qualified(d)
+}
+
+func (e *emitter) errorName() string {
+	if e.current != e.root {
+		return "crate::" + e.errorType
+	}
+	return e.errorType
+}
+
+func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*ir.Func) {
+	for _, st := range structs {
 		e.line("")
 		derive := "Clone"
 		if st.Small {
 			derive += ", Copy"
 		}
 		e.line("#[derive(%s)]", derive)
-		e.line("struct %s {", ident(st.Name))
+		e.line("%sstruct %s {", visibility(st.Vis), ident(st.Name))
 		e.ind++
 		for _, f := range st.Fields {
-			e.line("%s: %s,", ident(f.Name), e.rustType(f.Type, false))
+			e.line("%s%s: %s,", visibility(f.Vis), ident(f.Name), e.rustType(f.Type, false))
 		}
 		e.ind--
 		e.line("}")
 	}
-	for _, st := range p.Structs {
+	for _, en := range enums {
+		e.enum(en, funcs)
+	}
+	for _, st := range structs {
 		var methods []*ir.Func
-		for _, f := range p.Funcs {
+		for _, f := range funcs {
 			if f.Owner == st {
 				methods = append(methods, f)
 			}
@@ -79,28 +209,34 @@ func Emit(p *ir.Program, source string) string {
 		e.ind--
 		e.line("}")
 	}
-	for _, f := range p.Funcs {
+	for _, f := range funcs {
 		if f.Owner == nil {
 			e.line("")
 			e.fn(f)
 		}
 	}
-	return e.sb.String()
 }
 
 type emitter struct {
-	sb         *strings.Builder
-	ind        int
-	receiver   *ir.Var
-	stringType string
-	vectorType string
-	tmp        int
-	names      map[string]bool
-	tupleTemp  int
-	usesError  bool
-	optionType string
-	errorType  string
-	some, none string
+	sb            *strings.Builder
+	ind           int
+	receiver      *ir.Var
+	stringType    string
+	vectorType    string
+	tmp           int
+	names         map[string]bool
+	tupleTemp     int
+	usesError     bool
+	optionType    string
+	errorType     string
+	some, none    string
+	root, current *ir.Module
+	modules       map[*ir.Module]string
+	aliases       map[ir.Declaration]string
+	enumHelpers   map[*ir.Enum]*enumHelpers
+	switchLabels  map[*ir.Switch]string
+	loopLabels    []string
+	usesSwitch    bool
 }
 
 func (e *emitter) line(f string, a ...any) {
@@ -113,7 +249,17 @@ func (e *emitter) line(f string, a ...any) {
 
 // scan detecta el soporte necesario y reserva nombres antes de crear temporales.
 func (e *emitter) scan(p *ir.Program) {
+	for _, m := range p.Modules {
+		for _, imp := range m.Imports {
+			e.names[imp.Name] = true
+		}
+	}
 	seen := map[ir.Type]bool{}
+	e.enumHelpers = map[*ir.Enum]*enumHelpers{}
+	e.switchLabels = map[*ir.Switch]string{}
+	if len(p.Enums) > 0 {
+		e.usesError = true
+	}
 	var typ func(ir.Type)
 	typ = func(t ir.Type) {
 		if t == nil || seen[t] {
@@ -163,6 +309,19 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.GroupValue:
 			for _, v := range x.Elems {
 				expr(v)
+			}
+		case *ir.EnumLookup:
+			expr(x.X)
+		case *ir.EnumData:
+			expr(x.X)
+		case *ir.Switch:
+			e.usesSwitch = true
+			expr(x.Subject)
+			for _, b := range x.Branches {
+				for _, k := range b.Keys {
+					expr(k)
+				}
+				stmt(b.Body)
 			}
 		case *ir.ArrayLit:
 			for _, elem := range x.Elems {
@@ -226,6 +385,8 @@ func (e *emitter) scan(p *ir.Program) {
 			for _, child := range s.Stmts {
 				stmt(child)
 			}
+		case *ir.Switch:
+			expr(s)
 		case *ir.Block:
 			for _, child := range s.Stmts {
 				stmt(child)
@@ -258,6 +419,7 @@ func (e *emitter) scan(p *ir.Program) {
 				stmt(s.Else)
 			}
 		case *ir.Loop:
+			e.names[s.Label] = true
 			variable(s.Var)
 			variable(s.Key)
 			expr(s.Iter)
@@ -267,6 +429,14 @@ func (e *emitter) scan(p *ir.Program) {
 			stmt(s.Body)
 		case *ir.Print:
 			expr(s.Arg)
+		}
+	}
+	for _, en := range p.Enums {
+		e.names[en.Name] = true
+		typ(en.ValueType)
+		for _, ec := range en.Cases {
+			e.names[ec.Name] = true
+			expr(ec.Value)
 		}
 	}
 	for _, st := range p.Structs {
@@ -310,11 +480,14 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		}
 		return e.stringType
 	}
+	if en, ok := t.(*ir.Enum); ok {
+		return e.declarationName(en)
+	}
 	if st, ok := t.(*ir.Struct); ok {
 		if param {
-			return "&" + ident(st.Name)
+			return "&" + e.declarationName(st)
 		}
-		return ident(st.Name)
+		return e.declarationName(st)
 	}
 	if param && !ir.IsCopy(t) {
 		return "&" + e.rustType(t, false)
@@ -336,7 +509,7 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		return "(" + strings.Join(elems, ", ") + ")"
 	}
 	if t == ir.Error {
-		return e.errorType
+		return e.errorName()
 	}
 	return t.String()
 }
@@ -428,10 +601,12 @@ func (e *emitter) fn(f *ir.Func) {
 	defer func() { e.receiver = nil }()
 	var params []string
 	if f.Receiver != nil {
-		switch f.Receiver.Mode {
-		case "&":
+		switch {
+		case f.Receiver.Type.Kind() == ir.KEnum:
+			params = append(params, "self")
+		case f.Receiver.Mode == "&":
 			params = append(params, "&mut self")
-		case "*":
+		case f.Receiver.Mode == "*":
 			mut := ""
 			if f.Receiver.Reassigned {
 				mut = "mut "
@@ -452,7 +627,7 @@ func (e *emitter) fn(f *ir.Func) {
 	if f.Ret != ir.Void {
 		ret = " -> " + e.rustType(f.Ret, false)
 	}
-	e.line("fn %s(%s)%s {", ident(f.Name), strings.Join(params, ", "), ret)
+	e.line("%sfn %s(%s)%s {", visibility(f.Vis), ident(f.Name), strings.Join(params, ", "), ret)
 	e.stmts(f.Body)
 	e.line("}")
 }
@@ -471,6 +646,8 @@ func (e *emitter) stmt(s ir.Stmt) {
 		for _, s := range s.Stmts {
 			e.stmt(s)
 		}
+	case *ir.Switch:
+		e.emitSwitch(s)
 	case *ir.Let:
 		mut := ""
 		if s.Var.Reassigned {
@@ -517,9 +694,15 @@ func (e *emitter) stmt(s ir.Stmt) {
 		e.ifChain(s, "")
 	case *ir.Loop:
 		lbl := ""
-		if s.Label != "" {
-			lbl = label(s.Label) + ": "
+		loopLabel := s.Label
+		if loopLabel == "" && e.usesSwitch {
+			loopLabel = e.fresh()
 		}
+		if loopLabel != "" {
+			lbl = label(loopLabel) + ": "
+		}
+		e.loopLabels = append(e.loopLabels, loopLabel)
+		defer func() { e.loopLabels = e.loopLabels[:len(e.loopLabels)-1] }()
 		switch s.Kind {
 		case ir.LoopInfinite:
 			e.line("%sloop {", lbl)
@@ -612,6 +795,9 @@ func (e *emitter) destructure(s *ir.Destructure) {
 }
 
 func (e *emitter) branch(word, l string) {
+	if l == "" && e.usesSwitch && len(e.loopLabels) > 0 {
+		l = e.loopLabels[len(e.loopLabels)-1]
+	}
 	if l != "" {
 		e.line("%s %s;", word, label(l))
 	} else {
@@ -766,6 +952,47 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return tupleCode(elems)
 
+	case *ir.EnumCase:
+		return e.declarationName(x.Enum) + "::" + ident(x.Name)
+	case *ir.EnumValues:
+		code := e.declarationName(x.Enum) + "::" + e.helpers(x.Enum).values + "()"
+		if c == owned {
+			return code + ".to_vec()"
+		}
+		return code
+	case *ir.EnumData:
+		en := x.X.Type().(*ir.Enum)
+		code := e.postfixBase(x.X) + "." + e.helpers(en).data + "()"
+		if x.T == ir.String {
+			return adapt(code, c, true)
+		}
+		return code
+	case *ir.EnumLookup:
+		helper := e.helpers(x.Enum).fromValue
+		want := x.Enum.ValueType
+		if x.Key {
+			helper = e.helpers(x.Enum).fromKey
+			want = ir.String
+		}
+		return e.declarationName(x.Enum) + "::" + helper + "(" + e.argument(x.X, &ir.Var{Type: want}) + ")"
+	case *ir.Switch:
+		old, ind := e.sb, e.ind
+		e.sb = &strings.Builder{}
+		e.ind = 0
+		e.emitSwitch(x)
+		code := strings.TrimSpace(e.sb.String())
+		e.sb = old
+		e.ind = ind
+		if x.T == ir.String {
+			return adapt("("+code+")", c, true)
+		}
+		if x.T.Kind() == ir.KArray {
+			return arrayAdapt("("+code+")", c)
+		}
+		if ir.IsOwned(x.T) && c == view {
+			return "&(" + code + ")"
+		}
+		return "(" + code + ")"
 	case *ir.ArrayLit:
 		var elems []string
 		for _, el := range x.Elems {
@@ -890,16 +1117,19 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		for _, f := range x.Fields {
 			fields = append(fields, ident(f.Field.Name)+": "+e.expr(f.Value, owned))
 		}
-		return ident(x.Struct.Name) + " { " + strings.Join(fields, ", ") + " }"
+		return e.declarationName(x.Struct) + " { " + strings.Join(fields, ", ") + " }"
 	case *ir.Call:
 		var args []string
 		for i, a := range x.Args {
 			args = append(args, e.argument(a, x.Func.Params[i]))
 		}
 		callee := ident(x.Func.Name)
+		if x.Func.Owner == nil {
+			callee = e.declarationName(x.Func)
+		}
 		if x.Func.Owner != nil {
 			if x.Func.Associated {
-				callee = ident(x.Func.Owner.Name) + "::" + callee
+				callee = e.declarationName(x.Func.Owner.(ir.Declaration)) + "::" + callee
 			} else {
 				receiver := e.postfixBase(x.Receiver)
 				if x.Func.Receiver.Mode == "&" {
@@ -1043,7 +1273,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return "(" + code + ").as_ref().unwrap()"
 	case *ir.ErrorValue:
-		code := e.errorType + " { msg: (" + e.expr(x.Msg, view) + ").to_string() }"
+		code := e.errorName() + " { msg: (" + e.expr(x.Msg, view) + ").to_string() }"
 		if c == view {
 			return "&(" + code + ")"
 		}

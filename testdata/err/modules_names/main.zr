@@ -1,0 +1,3 @@
+import { missing } from "./items" // ERROR: missing
+import { hidden } from "./items" // ERROR: loc
+main() {}

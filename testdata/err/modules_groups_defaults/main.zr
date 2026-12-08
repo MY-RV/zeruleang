@@ -1,0 +1,3 @@
+import { Options, direct } from "./options"
+use(args: Options) { }
+main() { use({}); direct({}) }

@@ -1,0 +1,22 @@
+import { Priority as P, Code, Status } from "./jobs"
+import { Priority as Other } from "./other"
+enum Priority { Local }
+main() {
+  p := P.High
+  label := switch p { P.Low => "low"; P.High => { return "top" } }
+  stdo.line("{p} {label} {p.label()} {p.score()} {p().points}")
+  stdo.line("{P:best()} {Other.High.label()} {Priority.Local} {Status.Ready}")
+  for item in P { stdo.line("{item}: {item.score()}") }
+  stdo.line(P:values().len)
+  key, err := P:fromKey("Low")
+  if err != nil { return }
+  stdo.line("{key} {key.label()}")
+  data := p()
+  data.points = 1
+  found, failure := P:fromValue(data)
+  if failure == nil { stdo.line(found) }
+  code, codeErr := Code:fromValue(404)
+  if codeErr == nil { stdo.line("{code} {code()}") }
+  bad, badErr := P:fromKey("bad")
+  if bad == nil { stdo.line(badErr) }
+}

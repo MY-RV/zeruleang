@@ -1,0 +1,31 @@
+enum Empty { } // ERROR: necesita al menos un caso
+enum Duplicate { A, A } // ERROR: caso A repetido
+enum Mixed { A = 1; B = "x" } // ERROR: esperaba i32, llegó string
+enum MissingValue { A = 1; B } // ERROR: todos los casos
+enum UnexpectedValue { A; B = 1 } // ERROR: todos los casos
+enum WrongGroup { x: i32; A = 1 } // ERROR: necesita un grupo
+enum MissingField { x: i32; y: i32; A = { x: 1 } } // ERROR: falta el campo y
+enum FieldType { x: i32; A = { x: "x" } } // ERROR: esperaba i32, llegó string
+enum FieldExtra { x: i32; A = { x: 1, y: 2 } } // ERROR: no tiene el campo y
+enum FieldDuplicate { x: i32; A = { x: 1, x: 2 } } // ERROR: campo x repetido
+enum Constant { A = number() } // ERROR: valor constante
+enum FieldNames { x: i32; x: i32; A = { x: 1 } } // ERROR: campo x repetido
+enum Color { Red, Green }
+enum Other { Red }
+enum Code { Ok = 200; No = 404 }
+Color:values(): i32 => 1 // ERROR: reservado por el enum
+number(): i32 => 1
+main() {
+ Color := 1 // ERROR: es un enum
+ unknown := Color.Blue // ERROR: no tiene el caso Blue
+ empty := Color.Red() // ERROR: no tiene datos
+ value := Code.Ok(1) // ERROR: sin argumentos
+ wrong := Color.Red == Other.Red // ERROR: no se comparan Color y Other
+ order := Color.Red < Color.Green // ERROR: no aplica a Color
+ k, e := Code:fromKey(1) // ERROR: esperaba string, llegó i32
+ v, e2 := Code:fromValue("200") // ERROR: esperaba i32, llegó string
+ stdo.line(v()) // ERROR: puede estar vacío
+ v = nil
+ stdo.line(v()) // ERROR: puede estar vacío
+ a, e3 := Color:fromValue(1) // ERROR: no tiene valores
+}

@@ -1,0 +1,2 @@
+import { call } from "./helper"
+itn main() { call() }

@@ -1,0 +1,3 @@
+prv struct Secret {} // ERROR: prv
+prv helper() {} // ERROR: prv
+main() {}

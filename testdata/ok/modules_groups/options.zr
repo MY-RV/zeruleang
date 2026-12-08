@@ -1,0 +1,3 @@
+import { Priority } from "./priority"
+itn type JobOptions = { name: string, priority: Priority = Priority.Normal, retries: i32 = defaultRetries() }
+defaultRetries(): i32 => 3

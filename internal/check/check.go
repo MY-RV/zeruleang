@@ -3,7 +3,6 @@ package check
 
 import (
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/my-rv/zeruleang/internal/ir"
@@ -130,143 +129,36 @@ type loan struct {
 }
 
 type checker struct {
-	aliasActive   map[string]bool
-	aliasTypes    map[string]ir.Type
-	reserved      map[string]bool
-	aliases       map[string]*syntax.TypeExpr
-	slots         map[*ir.Func][]paramSlot
-	blockReturn   *blockReturn
-	serial        int
-	defaultActive map[syntax.Expr]bool
-	loans         []loan
-	structs       map[string]*ir.Struct
-	errs          []syntax.Error
-	funcs         map[string]*ir.Func
-	fpos          map[string]syntax.Pos
-	scope         *scope
-	fn            *ir.Func
-	st            *state
-	loops         []*loopCtx
-	depth         map[*ir.Var]int
+	defaultHelpers map[syntax.Expr]*ir.Func
+	aliasActive    map[string]bool
+	reserved       map[string]bool
+	aliases        map[string]*groupAlias
+	slots          map[*ir.Func][]paramSlot
+	blockReturn    *blockReturn
+	serial         int
+	defaultActive  map[syntax.Expr]bool
+	entry          *ir.Func
+	module         *ir.Module
+	imports        map[string]bool
+	methods        map[ir.Type]map[string]*ir.Func
+	loans          []loan
+	structs        map[string]*ir.Struct
+	enums          map[string]*ir.Enum
+	errs           []syntax.Error
+	funcs          map[string]*ir.Func
+	fpos           map[string]syntax.Pos
+	scope          *scope
+	fn             *ir.Func
+	st             *state
+	loops          []*loopCtx
+	depth          map[*ir.Var]int
 }
 
-// Check revisa un archivo y devuelve la IR, o los errores.
-func Check(f *syntax.File) (*ir.Program, []syntax.Error) {
-	c := &checker{funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}}
-	c.aliases = map[string]*syntax.TypeExpr{}
-	c.aliasActive = map[string]bool{}
-	c.aliasTypes = map[string]ir.Type{}
-	c.reserved = map[string]bool{}
-	c.reserveSyntax(f)
-	c.slots = map[*ir.Func][]paramSlot{}
-	c.defaultActive = map[syntax.Expr]bool{}
-	for _, d := range f.Types {
-		_, primitive := ir.Lookup(d.Name)
-		if c.aliases[d.Name] != nil || prelude[d.Name] || primitive || d.Name == "this" {
-			c.errf(d.Pos, "%s ya existe o está reservado", d.Name)
-			continue
-		}
-		c.aliases[d.Name] = d.Type
-	}
-
-	prog := &ir.Program{}
-	c.structDecls(f, prog)
-	for _, d := range f.Types {
-		if c.aliases[d.Name] == d.Type {
-			t := c.resolveType(&syntax.TypeExpr{Pos: d.Pos, Name: d.Name})
-			if t != ir.Invalid && t.Kind() != ir.KGroup {
-				c.errf(d.Pos, "type necesita una forma de grupo: type %s = { campos }", d.Name)
-			}
-		}
-	}
-	decls := map[*ir.Func]*syntax.FuncDecl{}
-	for _, d := range f.Funcs {
-		key := d.Name
-		var owner *ir.Struct
-		if d.Receiver != "" {
-			owner = c.structs[d.Receiver]
-			if owner == nil {
-				c.errf(d.Pos, "tipo desconocido %s", d.Receiver)
-				continue
-			}
-			sep := "."
-			if d.Associated {
-				sep = ":"
-			}
-			key = d.Receiver + sep + d.Name
-		} else if prelude[d.Name] || c.structs[d.Name] != nil || c.aliases[d.Name] != nil || d.Name == "this" {
-			c.errf(d.Pos, "%s ya está reservado; usa otro nombre", d.Name)
-			continue
-		}
-		if owner != nil {
-			alternate := d.Receiver + "." + d.Name
-			if !d.Associated {
-				alternate = d.Receiver + ":" + d.Name
-			}
-			if prev, ok := c.fpos[alternate]; ok {
-				c.errf(d.Pos, "%s ya existe en %s (línea %d)", d.Name, d.Receiver, prev.Line)
-				continue
-			}
-		}
-		if p, ok := c.fpos[key]; ok {
-			c.errf(d.Pos, "%s() ya existe (línea %d)", key, p.Line)
-			continue
-		}
-		fn := &ir.Func{Name: d.Name, Ret: ir.Void, Owner: owner, Associated: d.Associated}
-		if d.Ret != nil {
-			fn.Ret = c.resolveType(d.Ret)
-		}
-		if owner != nil && !d.Associated {
-			fn.Receiver = &ir.Var{Name: "this", Type: owner, Param: true, Mode: d.ReceiverMark}
-		}
-		c.signature(fn, d)
-
-		c.funcs[key], c.fpos[key], decls[fn] = fn, d.Pos, d
-		prog.Funcs = append(prog.Funcs, fn)
-	}
-	if main, ok := c.funcs["main"]; !ok {
-		c.errf(syntax.Pos{Line: 1, Col: 1}, "falta main(): el programa arranca ahí")
-	} else if d := decls[main]; len(d.Params) > 0 || d.Ret != nil {
-		c.errf(d.Pos, "main() no recibe parámetros ni devuelve nada")
-	}
-	for _, d := range f.Types {
-		if te := c.groupSyntax(d.Type); te != nil {
-			g, ok := c.resolveType(d.Type).(*ir.Group)
-			if ok {
-				for i, f := range te.Fields {
-					if f.Default != nil {
-						x := c.defaultExpr(f.Default, g.Types[i])
-						c.assignable(x, g.Types[i], f.Default.ExprPos())
-					}
-				}
-			}
-		}
-	}
-	headerErrs := append([]syntax.Error(nil), c.errs...)
-	// Calcular la propiedad antes de la pasada final también admite llamadas adelantadas.
-	for pass := 0; pass <= len(prog.Funcs); pass++ {
-		c.errs = append([]syntax.Error(nil), headerErrs...)
-		changed := false
-		for _, fn := range prog.Funcs {
-			c.funcBody(fn, decls[fn])
-			if !fn.ValueOrError && valueOrError(fn) {
-				fn.ValueOrError = true
-				changed = true
-			}
-		}
-		if !changed {
-			break
-		}
-	}
-	sort.SliceStable(c.errs, func(i, j int) bool {
-		a, b := c.errs[i].Pos, c.errs[j].Pos
-		return a.Line < b.Line || (a.Line == b.Line && a.Col < b.Col)
-	})
-	return prog, c.errs
-}
+// Check revisa un programa de un archivo.
+func Check(f *syntax.File) (*ir.Program, []syntax.Error) { return CheckProgram([]*syntax.File{f}) }
 
 func (c *checker) errf(p syntax.Pos, f string, a ...any) {
-	c.errs = append(c.errs, syntax.Error{Pos: p, Msg: fmt.Sprintf(f, a...)})
+	c.errs = append(c.errs, syntax.Error{File: c.module.Path, Pos: p, Msg: fmt.Sprintf(f, a...)})
 }
 
 func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
@@ -305,12 +197,16 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 		return v
 	}
 	switch old := c.lookup(name); {
+	case c.imports[name]:
+		c.errf(pos, "%s ya existe: es un import; renómbralo con as", name)
 	case old != nil && !strings.HasPrefix(name, "_"):
 		c.errf(pos, "%s ya existe (línea %d); zerulean no permite redeclarar ni tapar nombres: usa otro, o _%s si es re-inicializable", name, old.pos.Line, name)
 	case c.funcs[name] != nil:
 		c.errf(pos, "%s ya existe: es una función (línea %d)", name, c.fpos[name].Line)
 	case c.aliases[name] != nil:
 		c.errf(pos, "%s ya existe: es una forma de grupo", name)
+	case c.enums[name] != nil:
+		c.errf(pos, "%s ya existe: es un enum", name)
 	case c.structs[name] != nil:
 		c.errf(pos, "%s ya existe: es un struct", name)
 	case name == "this":
@@ -326,7 +222,7 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 func (c *checker) push() { c.scope = &scope{parent: c.scope, vars: map[string]*varInfo{}} }
 func (c *checker) pop()  { c.scope = c.scope.parent }
 
-// use: leer una variable que ya se movió es error (como Rust).
+// use: leer una variable que ya se movió es error.
 func (c *checker) use(vi *varInfo, p syntax.Pos) {
 	c.useRoot(vi, p)
 	c.usePath(vi.v, "", p)
@@ -343,7 +239,7 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 	}
 }
 
-// consume: guardar o devolver una variable dueña la mueve (x := y mueve, como Rust).
+// consume: guardar o devolver una variable dueña la mueve (x := y mueve).
 func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	switch x := x.(type) {
 	case *ir.Some:
@@ -475,6 +371,10 @@ func valueOrError(f *ir.Func) bool {
 			}
 		case *ir.Loop:
 			walk(s.Body)
+		case *ir.Switch:
+			for _, b := range s.Branches {
+				walk(b.Body)
+			}
 		}
 	}
 	walk(f.Body)

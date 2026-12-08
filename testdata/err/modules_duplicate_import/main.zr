@@ -1,0 +1,3 @@
+import { value } from "./items"
+import { value } from "./items" // ERROR: as
+main() {}

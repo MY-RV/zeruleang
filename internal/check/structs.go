@@ -8,71 +8,17 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-func (c *checker) structDecls(f *syntax.File, p *ir.Program) {
-	decls := map[*ir.Struct]*syntax.StructDecl{}
-	for _, d := range f.Structs {
-		_, primitive := ir.Lookup(d.Name)
-		if primitive || prelude[d.Name] || d.Name == "this" || c.structs[d.Name] != nil || c.aliases[d.Name] != nil {
-			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
-			continue
-		}
-		s := &ir.Struct{Name: d.Name}
-		c.structs[d.Name] = s
-		p.Structs = append(p.Structs, s)
-		decls[s] = d
-	}
-	for _, s := range p.Structs {
-		for _, d := range decls[s].Fields {
-			if s.FieldByName(d.Name) != nil {
-				c.errf(d.Pos, "campo %s repetido en %s", d.Name, s.Name)
-				continue
-			}
-			t := c.resolveType(d.Type)
-			if t.Kind() == ir.KGroup {
-				c.errf(d.Pos, "un grupo no se guarda en campos; usa un struct")
-				t = ir.Invalid
-			}
-			if d.Optional {
-				t = ir.OptionalOf(t)
-			}
-			s.Fields = append(s.Fields, &ir.Field{Name: d.Name, Type: t, Fixed: d.Fixed, Optional: d.Optional})
-		}
-		s.Small = true
-		for _, f := range s.Fields {
-			if !smallField(f.Type) {
-				s.Small = false
-			}
-		}
-	}
-	// Los campos poseen sus valores: un ciclo no tiene tamaño finito.
-	visiting, done := map[*ir.Struct]bool{}, map[*ir.Struct]bool{}
-	var visit func(*ir.Struct)
-	visit = func(s *ir.Struct) {
-		if done[s] {
-			return
-		}
-		visiting[s] = true
-		for _, f := range s.Fields {
-			if child, ok := layoutType(f.Type).(*ir.Struct); ok {
-				if visiting[child] {
-					c.errf(decls[s].Pos, "%s contiene un ciclo de campos por valor; usa otro tipo", s.Name)
-				} else {
-					visit(child)
-				}
-			}
-		}
-		visiting[s], done[s] = false, true
-	}
-	for _, s := range p.Structs {
-		visit(s)
-	}
-}
-
 func (c *checker) structLit(e *syntax.StructLit) ir.Expr {
 	s := c.structs[e.Name]
 	if s == nil {
 		c.errf(e.Pos, "tipo desconocido %s", e.Name)
 		return bad
+	}
+	for _, field := range s.Fields {
+		c.memberVisible(field.Vis, s, e.Pos, "campo "+field.Name)
+		if s.Module != c.module {
+			c.typeVisible(field.Type, e.Pos)
+		}
 	}
 	out := &ir.StructLit{Struct: s}
 	seen := map[string]bool{}
@@ -209,6 +155,10 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 		c.errf(e.Pos, "%s no tiene el campo %s", s.Name, e.Name)
 		return bad
 	}
+	c.memberVisible(f.Vis, s, e.Pos, "campo "+f.Name)
+	if s.Module != c.module {
+		c.typeVisible(f.Type, e.Pos)
+	}
 	out := &ir.FieldRef{X: x, Field: f}
 	if v, path := place(out); v != nil && read {
 		c.usePath(v, path, e.Pos)
@@ -343,7 +293,7 @@ func smallField(t ir.Type) bool {
 	if o, ok := t.(*ir.Optional); ok {
 		return smallField(o.Elem)
 	}
-	return ir.IsPrimitive(t) && t != ir.String
+	return ir.IsPrimitive(t) && t != ir.String || t.Kind() == ir.KEnum
 }
 func layoutType(t ir.Type) ir.Type {
 	if o, ok := t.(*ir.Optional); ok {

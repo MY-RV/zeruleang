@@ -1,0 +1,3 @@
+type Hidden = { value: i32 }
+itn type Visible = { value: i32 }
+prv type Private = { value: i32 } // ERROR: prv solo se usa en campos o métodos

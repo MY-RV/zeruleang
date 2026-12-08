@@ -1,0 +1,3 @@
+import { factor } from "../detail/math.v2"
+pub greet(name: string): string { return "hola {name}" }
+itn twice(n: i32): i32 { return n * factor() }

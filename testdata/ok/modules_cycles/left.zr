@@ -1,0 +1,6 @@
+import { right } from "./right"
+import { base } from "./main"
+itn left(n: i32): i32 {
+  if n == 0 { return base() }
+  return right(n - 1) + 1
+}

@@ -1,0 +1,2 @@
+import { main as start } from "./main"
+itn call() { start() } // ERROR: main() no se llama

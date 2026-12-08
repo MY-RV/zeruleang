@@ -1,0 +1,5 @@
+import { shared } from "./items"
+f(shared: i32) {} // ERROR: as
+main() {
+  shared := 1 // ERROR: as
+}

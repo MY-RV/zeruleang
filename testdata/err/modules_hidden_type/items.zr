@@ -1,0 +1,2 @@
+struct Hidden { value: i32 }
+itn leak(): Hidden { return Hidden { value: 1 } }

@@ -1,0 +1,27 @@
+import { Job as Work, describe, pair, defaults, chooseSettings } from "./jobs"
+import { JobOptions as Options } from "./options"
+import { Priority as P } from "./priority"
+enum Priority { Local }
+defaultRetries(): i32 => 99
+check(args: Options): string => "{args.name} {args.priority} {args.retries}"
+main() {
+  name := "build"
+  job := Work:new({ name })
+  stdo.line("{job.name} {job.priority} {job.retries}")
+  custom := Work:new({ retries: 5, name: "deploy", priority: P.High })
+  stdo.line("{custom.name} {custom.priority} {custom.retries}")
+  fromAlias := Work:fromOptions({ name: "alias" })
+  stdo.line("{fromAlias.name} {fromAlias.priority} {fromAlias.retries}")
+  seeded := Work:withSeed({ name: "seeded" })
+  stdo.line("{seeded.name} {seeded.priority} {seeded.retries}")
+  stdo.line(describe({ name: "describe" }))
+  stdo.line(check({ name: "imported-type" }))
+  local := ({ name: "local", priority: P.Low })
+  stdo.line(describe(local))
+  { retries, priority } := pair()
+  stdo.line("{priority} {retries} {Priority.Local} {defaultRetries()}")
+  chosen := chooseSettings(false)
+  stdo.line("{chosen.name} {chosen.priority} {chosen.retries}")
+  saved := defaults()
+  stdo.line("{saved.name} {saved.priority} {saved.retries}")
+}

@@ -47,4 +47,10 @@ de locales y de parejas verificadas `T?, error?`.
 `struct` (campos `!` y `?`), métodos `T.m` / `&T.m` / `*T.m` / `T:m` con `this`, marcas de
 parámetros, arrays `[T]` (`push`, `.len`, índices, `for i, v in`).
 
+Programas de varios archivos con `import { Job, greet as hello } from "./util/jobs"`
+(`.zr` implícito), imports transitivos y ciclos. Cada archivo tiene sus propios nombres.
+Sin marca, las declaraciones son `loc`; `itn` / `pub` permiten importarlas. Los campos y
+métodos heredan la visibilidad del struct, con `prv` limitado a sus propios métodos.
+`export` y los imports `zr:…` responden "todavía no".
+
 Lo demás responde "todavía no".

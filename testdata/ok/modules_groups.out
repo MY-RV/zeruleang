@@ -1,0 +1,10 @@
+build Normal 3
+deploy High 5
+alias Normal 3
+seeded Normal 7
+describe Normal 3
+imported-type Normal 3
+local Low 3
+Normal 3 Local 99
+b High 4
+returned Normal 3

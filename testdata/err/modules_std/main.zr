@@ -1,0 +1,2 @@
+import { line } from "zr:io" // ERROR: todavía no: librería estándar (zr:io)
+main() {}

@@ -69,3 +69,24 @@ main() {
 		t.Fatal("unparenthesized literal in if head accepted")
 	}
 }
+
+func TestImportsAndVisibility(t *testing.T) {
+	f, errs := Parse(`main() { j := Work { name: "x" } }
+import { Job as Work, greet } from "./util/jobs"
+itn struct Job { prv id: i32; pub name: string; loc note?: string }
+prv Job.secret(): i32 { return this.id }
+`)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	if len(f.Imports) != 1 || f.Imports[0].Path != "./util/jobs" || f.Imports[0].Names[0].Alias != "Work" {
+		t.Fatalf("imports: %+v", f.Imports)
+	}
+	st := f.Structs[0]
+	if st.Vis != "itn" || st.Fields[0].Vis != "prv" || st.Fields[1].Vis != "pub" || st.Fields[2].Vis != "loc" || f.Funcs[1].Vis != "prv" {
+		t.Fatalf("visibility: %+v", st)
+	}
+	if _, ok := f.Funcs[0].Body.Stmts[0].(*DeclStmt).Value.(*StructLit); !ok {
+		t.Fatal("imported alias literal before import not parsed")
+	}
+}

@@ -1,0 +1,2 @@
+import { newBox } from "./box"
+main() { box := newBox(); item := box.item; stdo.line(item.read()) }

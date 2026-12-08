@@ -1,0 +1,5 @@
+import { left } from "./left"
+itn right(n: i32): i32 {
+  if n == 0 { return 10 }
+  return left(n - 1) + 1
+}

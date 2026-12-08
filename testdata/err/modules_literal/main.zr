@@ -1,0 +1,4 @@
+import { Secret } from "./items"
+main() {
+  s := Secret {} // ERROR: prv
+}

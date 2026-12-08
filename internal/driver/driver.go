@@ -22,7 +22,7 @@ type Diagnostics struct{ Text string }
 
 func (d *Diagnostics) Error() string { return d.Text }
 
-// Compile lee path y devuelve el Rust generado.
+// Compile lee el módulo de entrada y sus imports transitivos.
 func Compile(path string) (string, error) {
 	src, err := os.ReadFile(path)
 	if err != nil {
@@ -31,29 +31,97 @@ func Compile(path string) (string, error) {
 	return CompileSource(path, string(src))
 }
 
-// CompileSource compila src (path solo se usa en los mensajes).
+// CompileSource compila src como entrada; los imports se leen junto a path.
 func CompileSource(path, src string) (string, error) {
-	f, errs := syntax.Parse(src)
+	var files []*syntax.File
+	sources := map[string]string{}
+	loaded := map[string]*syntax.File{}
+	var errs []syntax.Error
+	var load func(string, string) *syntax.File
+	load = func(path, src string) *syntax.File {
+		path = filepath.Clean(path)
+		key, _ := filepath.Abs(path)
+		if real, err := filepath.EvalSymlinks(key); err == nil {
+			key = real
+		}
+		if f := loaded[key]; f != nil {
+			return f
+		}
+		f, parseErrs := syntax.Parse(src)
+		f.Path = path
+		loaded[key] = f // Registrar antes de seguir imports permite ciclos.
+		files = append(files, f)
+		sources[path] = src
+		for _, e := range parseErrs {
+			e.File = path
+			errs = append(errs, e)
+		}
+		for _, imp := range f.Imports {
+			report := func(msg string) { errs = append(errs, syntax.Error{File: path, Pos: imp.Pos, Msg: msg}) }
+			if strings.HasPrefix(imp.Path, "zr:") {
+				report("todavía no: librería estándar (" + imp.Path + ")")
+				continue
+			}
+			if !strings.HasPrefix(imp.Path, "./") && !strings.HasPrefix(imp.Path, "../") {
+				report("el import necesita una ruta relativa: usa ./ o ../")
+				continue
+			}
+			target := filepath.Join(filepath.Dir(path), filepath.FromSlash(imp.Path))
+			if !strings.HasSuffix(target, ".zr") {
+				target += ".zr"
+			}
+			targetKey, _ := filepath.Abs(target)
+			if real, err := filepath.EvalSymlinks(targetKey); err == nil {
+				targetKey = real
+			}
+			if prior := loaded[targetKey]; prior != nil {
+				imp.Target = prior
+				continue
+			}
+			data, err := os.ReadFile(target)
+			if err != nil {
+				report(fmt.Sprintf("no se pudo importar %q: %v", imp.Path, err))
+				continue
+			}
+			imp.Target = load(target, string(data))
+		}
+		return f
+	}
+	load(path, src)
 	if len(errs) == 0 {
 		var p *ir.Program
-		p, errs = check.Check(f)
+		p, errs = check.CheckProgram(files)
 		if len(errs) == 0 {
 			return rust.Emit(p, filepath.Base(path)), nil
 		}
 	}
-	return "", &Diagnostics{Text: Format(path, src, errs)}
+	return "", &Diagnostics{Text: FormatSources(sources, errs)}
 }
 
-// Format imprime errores como archivo:línea:col, con la línea y una marca.
+// Format conserva el formato de diagnósticos de un único archivo.
 func Format(path, src string, errs []syntax.Error) string {
-	lines := strings.Split(src, "\n")
+	located := append([]syntax.Error(nil), errs...)
+	for i := range located {
+		if located[i].File == "" {
+			located[i].File = path
+		}
+	}
+	return FormatSources(map[string]string{path: src}, located)
+}
+
+// FormatSources imprime cada error con su archivo, línea de origen y marca.
+func FormatSources(sources map[string]string, errs []syntax.Error) string {
 	var b strings.Builder
 	for _, e := range errs {
-		fmt.Fprintf(&b, "%s:%d:%d: error: %s\n", path, e.Pos.Line, e.Pos.Col, e.Msg)
+		lines := strings.Split(sources[e.File], "\n")
+		fmt.Fprintf(&b, "%s:%d:%d: error: %s\n", e.File, e.Pos.Line, e.Pos.Col, e.Msg)
 		if e.Pos.Line >= 1 && e.Pos.Line <= len(lines) {
 			l := strings.ReplaceAll(lines[e.Pos.Line-1], "\t", " ")
 			fmt.Fprintf(&b, "    %s\n", l)
 			col := e.Pos.Col - 1
+			if col < 0 {
+				col = 0
+			}
 			if col > len(l) {
 				col = len(l)
 			}

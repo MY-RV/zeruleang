@@ -1,0 +1,2 @@
+import { value as _ } from "./items"
+main() { _() } // ERROR: la función _ no existe

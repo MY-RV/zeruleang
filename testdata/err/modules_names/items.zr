@@ -1,0 +1,2 @@
+hidden(): i32 { return 1 }
+itn visible(): i32 { return 2 }

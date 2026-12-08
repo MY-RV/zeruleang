@@ -25,6 +25,8 @@ var assignOps = map[syntax.Kind]string{
 
 func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 	switch s := s.(type) {
+	case *syntax.SwitchExpr:
+		return c.switchExpr(s, ir.Void, false).(*ir.Switch)
 	case *syntax.DeclStmt:
 		want := ir.Invalid
 		if s.Type != nil {
@@ -59,6 +61,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		return c.assign(s)
 
 	case *syntax.ExprStmt:
+		if sw, ok := unparen(s.X).(*syntax.SwitchExpr); ok {
+			return c.switchExpr(sw, ir.Void, false).(*ir.Switch)
+		}
 		if call, ok := s.X.(*syntax.Call); ok {
 			if p := c.printStmt(call); p != nil {
 				return p
@@ -287,7 +292,11 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 			out.Var = c.declare(s.Value, s.Pos, t, true)
 		} else {
 			out.Kind = ir.LoopArray
-			out.Iter = c.expr(s.Iter, ir.Invalid)
+			if id, ok := unparen(s.Iter).(*syntax.Ident); ok && c.enums[id.Name] != nil {
+				out.Iter = &ir.EnumValues{Enum: c.enums[id.Name]}
+			} else {
+				out.Iter = c.expr(s.Iter, ir.Invalid)
+			}
 			a, ok := out.Iter.Type().(*ir.Array)
 			t := ir.Invalid
 			if ok {
@@ -449,7 +458,14 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 		vi.v.Reassigned = true
 		out.Vars = append(out.Vars, vi.v)
 	}
-	if call, ok := val.(*ir.Call); ok && call.Func.ValueOrError && len(out.Vars) == 2 && out.Vars[0].Name != "_" && out.Vars[1].Name != "_" {
+	verified := false
+	if call, ok := val.(*ir.Call); ok {
+		verified = call.Func.ValueOrError
+	}
+	if _, ok := val.(*ir.EnumLookup); ok {
+		verified = true
+	}
+	if verified && len(out.Vars) == 2 && out.Vars[0].Name != "_" && out.Vars[1].Name != "_" {
 		a, b := out.Vars[0], out.Vars[1]
 		c.st.pairs[a] = b
 		c.st.pairs[b] = a
@@ -461,6 +477,8 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 func (c *checker) invalidateLoop(b *syntax.Block) {
 	for _, s := range b.Stmts {
 		switch s := s.(type) {
+		case *syntax.SwitchExpr:
+			c.invalidateLoopExpr(s)
 		case *syntax.DeclStmt:
 			c.invalidateLoopExpr(s.Value)
 		case *syntax.ExprStmt:
@@ -515,6 +533,14 @@ func (c *checker) invalidateLoopExpr(e syntax.Expr) {
 		}
 	case *syntax.BlockExpr:
 		c.invalidateLoop(e.Body)
+	case *syntax.SwitchExpr:
+		c.invalidateLoopExpr(e.Subject)
+		for _, b := range e.Branches {
+			c.invalidateLoopExpr(b.Value)
+			if b.Body != nil {
+				c.invalidateLoop(b.Body)
+			}
+		}
 	case *syntax.Call:
 		var fn *ir.Func
 		switch f := e.Fun.(type) {
@@ -523,10 +549,10 @@ func (c *checker) invalidateLoopExpr(e syntax.Expr) {
 		case *syntax.Selector:
 			if f.Associated {
 				if id, ok := f.X.(*syntax.Ident); ok {
-					fn = c.funcs[id.Name+":"+f.Name]
+					fn = c.method(c.ownerType(id.Name), f.Name, true)
 				}
-			} else if st, ok := c.typeHint(f.X).(*ir.Struct); ok {
-				fn = c.funcs[st.Name+"."+f.Name]
+			} else if st := c.typeHint(f.X); st.Kind() == ir.KStruct || st.Kind() == ir.KEnum {
+				fn = c.method(st, f.Name, false)
 			}
 		}
 		for i, a := range e.Args {

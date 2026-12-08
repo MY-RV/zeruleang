@@ -1,0 +1,3 @@
+pub struct Item { id: i32 }
+pub make(): Item { return Item { id: local() } }
+local(): i32 { return 2 }

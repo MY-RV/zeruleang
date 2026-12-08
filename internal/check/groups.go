@@ -8,14 +8,23 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
+type groupAlias struct {
+	decl   *ir.GroupDecl
+	syntax *syntax.TypeExpr
+	owner  *checker
+}
+
 type paramSlot struct {
-	group  *ir.Group
-	fields []*syntax.Param
-	vars   []*ir.Var
-	name   string
-	pos    syntax.Pos
+	owner   *checker
+	context *ir.Func
+	group   *ir.Group
+	fields  []*syntax.Param
+	vars    []*ir.Var
+	name    string
+	pos     syntax.Pos
 }
 type blockReturn struct {
+	branch    bool
 	loopDepth int
 	want      ir.Type
 	label     string
@@ -23,19 +32,25 @@ type blockReturn struct {
 	outer     *blockReturn
 }
 
-func (c *checker) groupSyntax(te *syntax.TypeExpr) *syntax.TypeExpr {
-	seen := map[string]bool{}
-	for te != nil && !te.Group && c.aliases[te.Name] != nil {
-		if seen[te.Name] {
-			return nil
+func (c *checker) groupSource(te *syntax.TypeExpr) (*syntax.TypeExpr, *checker) {
+	seen := map[*groupAlias]bool{}
+	owner := c
+	for te != nil && !te.Group {
+		a := owner.aliases[te.Name]
+		if a == nil || seen[a] {
+			return nil, owner
 		}
-		seen[te.Name] = true
-		te = c.aliases[te.Name]
+		seen[a] = true
+		te, owner = a.syntax, a.owner
 	}
 	if te != nil && te.Group {
-		return te
+		return te, owner
 	}
-	return nil
+	return nil, owner
+}
+func (c *checker) groupSyntax(te *syntax.TypeExpr) *syntax.TypeExpr {
+	t, _ := c.groupSource(te)
+	return t
 }
 func (c *checker) groupType(te *syntax.TypeExpr) ir.Type {
 	names := []string{}
@@ -61,12 +76,16 @@ func (c *checker) groupType(te *syntax.TypeExpr) ir.Type {
 }
 func (c *checker) signature(fn *ir.Func, d *syntax.FuncDecl) {
 	for _, p := range d.Params {
-		s := paramSlot{name: p.Name, pos: p.Pos}
-		if te := c.groupSyntax(p.Type); te != nil {
+		s := paramSlot{name: p.Name, pos: p.Pos, owner: c}
+		if te, owner := c.groupSource(p.Type); te != nil {
+			s.owner = owner
+			if p.Type.Group {
+				s.context = fn
+			}
 			if p.Type.Mark != "" || p.Type.Optional {
 				c.errf(p.Pos, "un grupo no lleva marcas ni ?; marca sus campos")
 			}
-			s.group = c.groupType(te).(*ir.Group)
+			s.group = owner.groupType(te).(*ir.Group)
 			s.fields = te.Fields
 			for i, f := range te.Fields {
 				name := f.Name
@@ -111,7 +130,7 @@ func (c *checker) bindParams(fn *ir.Func, d *syntax.FuncDecl) {
 	for _, s := range c.slots[fn] {
 		for i, f := range s.fields {
 			if f.Default != nil {
-				x := c.defaultExpr(f.Default, s.group.Types[i])
+				x := c.defaultFrom(s.owner, s.context, f.Default, s.group.Types[i])
 				c.assignable(x, s.group.Types[i], f.Default.ExprPos())
 			}
 		}
@@ -366,7 +385,11 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 	ctx := c.blockReturn
 	r := &ir.Return{Label: ctx.label}
 	if s.Value == nil {
-		c.errf(s.Pos, "este bloque necesita return con un valor")
+		if ctx.branch {
+			c.errf(s.Pos, "esta rama necesita un valor: return valor")
+		} else {
+			c.errf(s.Pos, "este bloque necesita return con un valor")
+		}
 	} else {
 		r.Value = c.expr(s.Value, ctx.want)
 		if ctx.want == ir.Invalid {
@@ -424,7 +447,7 @@ func (c *checker) groupCallArgs(a syntax.Expr, s paramSlot, argument func(ir.Exp
 				c.checkLoans(v, "", "", pos)
 			}
 		} else if s.fields[i].Default != nil {
-			x = c.defaultExpr(s.fields[i].Default, p.Type)
+			x = c.defaultFrom(s.owner, s.context, s.fields[i].Default, p.Type)
 			synthesized = true
 		} else if s.fields[i].Optional {
 			x = &ir.Nil{T: p.Type}
@@ -465,6 +488,7 @@ func (c *checker) freshName(kind string) string {
 
 // Reservar nombres de origen antes de generar variables aplanadas y etiquetas.
 func (c *checker) reserveSyntax(x any) {
+	seen := map[uintptr]bool{}
 	var walk func(reflect.Value)
 	walk = func(v reflect.Value) {
 		if !v.IsValid() {
@@ -472,6 +496,13 @@ func (c *checker) reserveSyntax(x any) {
 		}
 		switch v.Kind() {
 		case reflect.Pointer, reflect.Interface:
+			if v.Kind() == reflect.Pointer && !v.IsNil() {
+				p := v.Pointer()
+				if seen[p] {
+					return
+				}
+				seen[p] = true
+			}
 			if !v.IsNil() {
 				walk(v.Elem())
 			}
@@ -532,4 +563,36 @@ func (c *checker) paramExpr(a syntax.Expr, p *ir.Var) ir.Expr {
 		}
 	}
 	return x
+}
+
+func (c *checker) defaultFrom(owner *checker, context *ir.Func, e syntax.Expr, t ir.Type) ir.Expr {
+	if owner == nil {
+		owner = c
+	}
+	prior := owner.fn
+	owner.fn = context
+	defer func() { owner.fn = prior }()
+	n := len(owner.errs)
+	x := owner.defaultExpr(e, t)
+	owner.assignable(x, t, e.ExprPos())
+	if len(owner.errs) > n {
+		x = bad
+	}
+	if owner == c {
+		return x
+	}
+	c.errs = append(c.errs, owner.errs[n:]...)
+	owner.errs = owner.errs[:n]
+	switch x.(type) {
+	case *ir.Const, *ir.Str, *ir.EnumCase, *ir.Nil:
+		return x
+	}
+	if fn := owner.defaultHelpers[e]; fn != nil {
+		fn.Body = &ir.Block{Stmts: []ir.Stmt{&ir.Return{Value: x}}}
+		return &ir.Call{Func: fn}
+	}
+	fn := &ir.Func{Name: owner.freshName("default"), Module: owner.module, Vis: "itn", Ret: t, Body: &ir.Block{Stmts: []ir.Stmt{&ir.Return{Value: x}}}}
+	owner.defaultHelpers[e] = fn
+	owner.module.Defaults = append(owner.module.Defaults, fn)
+	return &ir.Call{Func: fn}
 }

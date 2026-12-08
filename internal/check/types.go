@@ -17,18 +17,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 			c.errf(te.Pos, "un grupo no lleva marcas ni ?; marca sus campos")
 			return ir.Invalid
 		}
-		if c.aliasActive[te.Name] {
-			c.errf(te.Pos, "forma de grupo circular: %s", te.Name)
-			return ir.Invalid
-		}
-		if t := c.aliasTypes[te.Name]; t != nil {
-			return t
-		}
-		c.aliasActive[te.Name] = true
-		t := c.resolveType(alias)
-		delete(c.aliasActive, te.Name)
-		c.aliasTypes[te.Name] = t
-		return t
+		return alias.owner.resolveAlias(alias)
 	}
 
 	if len(te.Elems) > 0 {
@@ -57,6 +46,8 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 			return ir.Invalid
 		}
 		t = ir.ArrayOf(elem)
+	} else if en := c.enums[te.Name]; en != nil {
+		t = en
 	} else if st := c.structs[te.Name]; st != nil {
 		t = st
 	} else {
@@ -80,4 +71,20 @@ func (c *checker) paramType(te *syntax.TypeExpr) ir.Type {
 	plain := *te
 	plain.Mark = ""
 	return c.resolveType(&plain)
+}
+
+func (c *checker) resolveAlias(a *groupAlias) ir.Type {
+	if a.decl.Shape != nil {
+		return a.decl.Shape
+	}
+	name := a.decl.Name
+	if c.aliasActive[name] {
+		c.errf(a.syntax.Pos, "forma de grupo circular: %s", name)
+		return ir.Invalid
+	}
+	c.aliasActive[name] = true
+	t := c.resolveType(a.syntax)
+	delete(c.aliasActive, name)
+	a.decl.Shape = t
+	return t
 }

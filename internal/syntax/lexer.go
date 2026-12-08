@@ -15,8 +15,9 @@ func (p Pos) String() string { return fmt.Sprintf("%d:%d", p.Line, p.Col) }
 
 // Error es un diagnóstico con posición.
 type Error struct {
-	Pos Pos
-	Msg string
+	File string
+	Pos  Pos
+	Msg  string
 }
 
 func (e Error) Error() string { return e.Pos.String() + ": " + e.Msg }
@@ -33,6 +34,8 @@ const (
 
 	// palabras clave
 	STRUCT
+	ENUM
+	SWITCH
 	IF
 	ELIF
 	ELSE
@@ -49,6 +52,10 @@ const (
 	PRV
 	LOC
 	ITN
+	IMPORT
+	FROM
+	AS
+	EXPORT
 
 	// puntuación
 	LPAREN
@@ -90,10 +97,11 @@ const (
 )
 
 var keywords = map[string]Kind{
-	"struct": STRUCT,
-	"if":     IF, "elif": ELIF, "else": ELSE, "for": FOR, "in": IN,
+	"struct": STRUCT, "enum": ENUM, "switch": SWITCH,
+	"if": IF, "elif": ELIF, "else": ELSE, "for": FOR, "in": IN,
 	"return": RETURN, "break": BREAK, "continue": CONTINUE,
 	"true": TRUE, "false": FALSE, "nil": NIL, "clone": CLONE,
+	"import": IMPORT, "from": FROM, "as": AS, "export": EXPORT,
 	"pub": PUB, "prv": PRV, "loc": LOC, "itn": ITN,
 }
 
@@ -160,7 +168,7 @@ func Lex(src string, start Pos, errs *[]Error) []Token {
 func (l *lexer) pos() Pos { return Pos{l.line, l.col} }
 
 func (l *lexer) errf(p Pos, f string, a ...any) {
-	*l.errs = append(*l.errs, Error{p, fmt.Sprintf(f, a...)})
+	*l.errs = append(*l.errs, Error{Pos: p, Msg: fmt.Sprintf(f, a...)})
 }
 
 func (l *lexer) advance(n int) {

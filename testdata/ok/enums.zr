@@ -1,0 +1,36 @@
+enum Color { Red, Green }
+enum Code { Ok = 200; NotFound = 404 }
+enum Text { Hi = "hola"; Bye = "adiós" }
+enum Grade { points: i32; title: string; A = { points: 4, title: "alto" }; F = { points: 0, title: "bajo" } }
+Grade.passing(): bool => this().points > 0
+Grade.identity(): Grade => this
+Grade.isA(): bool => this == Grade.A
+Grade:best(): Grade => Grade.A
+add(a: i32, b: i32): i32 => a + b
+say() => stdo.line("arrow")
+main() {
+ g := Grade.A
+ copy := g
+ stdo.line("{g} {g().points} {Code.Ok()} {g.passing()} {g().title}")
+ stdo.line("{copy.identity()} {copy.isA()} {Grade:best()}")
+ for c in Color { stdo.line(c) }
+ n := Grade:values().len
+ stdo.line("{n} {Color.Red == Color.Green} {Color.Red != Color.Green}")
+ colors := Color:values()
+ colors.push(Color.Red)
+ for i, c in colors { stdo.line("{i}: {c}") }
+ k, err := Code:fromKey("Ok")
+ if err == nil { stdo.line("{k} {k()}") }
+ v, err2 := Code:fromValue(404)
+ if err2 == nil { stdo.line("{v} {v()}") }
+ bad, err3 := Code:fromKey("missing")
+ if bad == nil { stdo.line(err3) }
+ bad2, err4 := Code:fromValue(9)
+ if bad2 == nil { stdo.line(err4) }
+ text, textErr := Text:fromValue("hola")
+ if textErr == nil { stdo.line("{text} {text()}") }
+ grade, gradeErr := Grade:fromValue(g())
+ if gradeErr == nil { stdo.line(grade) }
+ stdo.line(add(2, 3))
+ say()
+}

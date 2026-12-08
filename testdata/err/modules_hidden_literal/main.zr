@@ -1,0 +1,2 @@
+import { Holder } from "./items"
+main() { h := Holder {} } // ERROR: loc

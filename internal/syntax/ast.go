@@ -3,17 +3,34 @@ package syntax
 // File es un archivo .zr.
 type File struct {
 	Types   []*TypeDecl
+	Path    string
+	Imports []*ImportDecl
 	Funcs   []*FuncDecl
 	Structs []*StructDecl
+	Enums   []*EnumDecl
+}
+
+type ImportDecl struct {
+	Pos    Pos
+	Path   string
+	Names  []ImportName
+	Target *File
+}
+
+type ImportName struct {
+	Pos         Pos
+	Name, Alias string
 }
 
 type StructDecl struct {
+	Vis    string
 	Pos    Pos
 	Name   string
 	Fields []*FieldDecl
 }
 
 type FieldDecl struct {
+	Vis             string
 	Pos             Pos
 	Name            string
 	Type            *TypeExpr
@@ -33,6 +50,7 @@ type FuncDecl struct {
 }
 
 type TypeDecl struct {
+	Vis  string
 	Pos  Pos
 	Name string
 	Type *TypeExpr
@@ -293,3 +311,40 @@ type BlockExpr struct {
 }
 
 func (e *BlockExpr) ExprPos() Pos { return e.Pos }
+
+// EnumDecl es una tabla nominal de constantes.
+type EnumDecl struct {
+	Vis    string
+	Pos    Pos
+	Name   string
+	Fields []*FieldDecl
+	Cases  []*EnumCaseDecl
+}
+type EnumCaseDecl struct {
+	Pos   Pos
+	Name  string
+	Value Expr
+}
+type SwitchExpr struct {
+	Pos      Pos
+	Subject  Expr
+	Branches []*SwitchBranch
+}
+type SwitchBranch struct {
+	Pos   Pos
+	Keys  []Expr
+	Else  bool
+	Value Expr
+	Body  *Block
+}
+
+func (e *SwitchExpr) ExprPos() Pos { return e.Pos }
+func (e *SwitchExpr) stmtPos() Pos { return e.Pos }
+
+// BraceValue conserva el literal ambiguo de un retorno hasta conocer el tipo esperado.
+type BraceValue struct {
+	Pos   Pos
+	Group *GroupLit
+}
+
+func (e *BraceValue) ExprPos() Pos { return e.Pos }

@@ -1,0 +1,292 @@
+package check
+
+import (
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
+
+func (c *checker) enumHeaders(f *syntax.File, p *ir.Program) {
+	for _, d := range f.Enums {
+		_, primitive := ir.Lookup(d.Name)
+		if primitive || prelude[d.Name] || d.Name == "this" || c.enums[d.Name] != nil || c.structs[d.Name] != nil || c.funcs[d.Name] != nil || c.aliases[d.Name] != nil {
+			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+			continue
+		}
+		vis := visibility(d.Vis, "loc")
+		if vis == "prv" {
+			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+		}
+		en := &ir.Enum{Name: d.Name, ValueType: ir.Void, Module: c.module, Vis: vis}
+		for _, ec := range d.Cases {
+			if en.Case(ec.Name) != nil {
+				c.errf(ec.Pos, "caso %s repetido en %s", ec.Name, en.Name)
+				continue
+			}
+			en.Cases = append(en.Cases, &ir.EnumCase{Enum: en, Name: ec.Name})
+		}
+		c.enums[d.Name] = en
+		p.Enums = append(p.Enums, en)
+		c.module.Enums = append(c.module.Enums, en)
+	}
+}
+
+func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
+	seen := map[*ir.Enum]bool{}
+	reserved := map[string]bool{}
+	for name := range c.imports {
+		reserved[name] = true
+	}
+	for _, d := range f.Structs {
+		reserved[d.Name] = true
+	}
+	for _, d := range f.Enums {
+		reserved[d.Name] = true
+	}
+	for _, d := range f.Funcs {
+		reserved[d.Name] = true
+	}
+	for _, d := range f.Enums {
+		en := c.enums[d.Name]
+		if en == nil || en.Module != c.module || seen[en] {
+			continue
+		}
+		seen[en] = true
+		if len(d.Cases) == 0 {
+			c.errf(d.Pos, "un enum necesita al menos un caso")
+		}
+		var data *ir.Struct
+		if len(d.Fields) > 0 {
+			name := "__zr_" + d.Name + "_data"
+			for reserved[name] {
+				name = "_" + name
+			}
+			reserved[name] = true
+			data = &ir.Struct{Name: name, Small: true, Module: c.module, Vis: en.Vis}
+			for _, f := range d.Fields {
+				if data.FieldByName(f.Name) != nil {
+					c.errf(f.Pos, "campo %s repetido en %s", f.Name, en.Name)
+					continue
+				}
+				t := c.resolveType(f.Type)
+				if t.Kind() == ir.KGroup {
+					c.errf(f.Pos, "un grupo no se guarda en campos; usa un struct")
+					t = ir.Invalid
+				}
+				data.Fields = append(data.Fields, &ir.Field{Name: f.Name, Type: t, Vis: en.Vis})
+				if !smallField(t) {
+					data.Small = false
+				}
+			}
+			en.ValueType = data
+			p.Structs = append(p.Structs, data)
+			c.module.Structs = append(c.module.Structs, data)
+		}
+		hasValue := len(d.Cases) > 0 && d.Cases[0].Value != nil
+		usedCases := map[string]bool{}
+		for _, dcase := range d.Cases {
+			if usedCases[dcase.Name] {
+				continue
+			}
+			usedCases[dcase.Name] = true
+			ec := en.Case(dcase.Name)
+			if data != nil {
+				group, ok := dcase.Value.(*syntax.StructLit)
+				if !ok {
+					c.errf(dcase.Pos, "%s.%s necesita un grupo con todos los campos: { campo: valor }", en.Name, ec.Name)
+					continue
+				}
+				lit := &ir.StructLit{Struct: data}
+				used := map[string]bool{}
+				for _, f := range group.Fields {
+					field := data.FieldByName(f.Name)
+					if field == nil {
+						c.errf(f.Pos, "%s no tiene el campo %s", en.Name, f.Name)
+						continue
+					}
+					if used[f.Name] {
+						c.errf(f.Pos, "campo %s repetido; escríbelo una vez", f.Name)
+						continue
+					}
+					used[f.Name] = true
+					x := c.enumConstant(f.Value, field.Type)
+					c.assignable(x, field.Type, f.Pos)
+					lit.Fields = append(lit.Fields, ir.FieldValue{Field: field, Value: x})
+				}
+				for _, field := range data.Fields {
+					if !used[field.Name] {
+						c.errf(dcase.Pos, "falta el campo %s en %s.%s", field.Name, en.Name, ec.Name)
+					}
+				}
+				ec.Value = lit
+			} else if (dcase.Value != nil) != hasValue {
+				c.errf(dcase.Pos, "todos los casos de %s deben tener valor, o ninguno", en.Name)
+			} else if dcase.Value != nil {
+				x := c.enumConstant(dcase.Value, ir.Invalid)
+				if x.Type() != ir.Invalid && !ir.IsPrimitive(x.Type()) {
+					c.errf(dcase.Pos, "el valor de un enum debe ser primitivo, llegó %s", x.Type())
+				}
+				if en.ValueType == ir.Void {
+					en.ValueType = x.Type()
+				} else {
+					c.assignable(x, en.ValueType, dcase.Pos)
+				}
+				ec.Value = x
+			}
+		}
+	}
+}
+
+func (c *checker) enumConstant(e syntax.Expr, want ir.Type) ir.Expr {
+	if !c.constantSyntax(e) {
+		return bad
+	}
+	return c.expr(e, want)
+}
+
+func (c *checker) constantSyntax(e syntax.Expr) bool {
+	switch e := unparen(e).(type) {
+	case *syntax.IntLit, *syntax.FloatLit, *syntax.BoolLit, *syntax.NilLit:
+		return true
+	case *syntax.StringLit:
+		for _, p := range e.Parts {
+			if p.Expr != nil {
+				c.errf(e.Pos, "un caso de enum necesita un valor constante, sin interpolación")
+				return false
+			}
+		}
+		return true
+	case *syntax.Unary:
+		if e.Op == syntax.SUB {
+			switch unparen(e.X).(type) {
+			case *syntax.IntLit, *syntax.FloatLit:
+				return true
+			}
+		}
+	case *syntax.Selector:
+		if id, ok := unparen(e.X).(*syntax.Ident); ok && c.enums[id.Name] != nil {
+			return true
+		}
+	case *syntax.ArrayLit:
+		valid := true
+		for _, x := range e.Elems {
+			if !c.constantSyntax(x) {
+				valid = false
+			}
+		}
+		return valid
+	case *syntax.StructLit:
+		valid := true
+		for _, f := range e.Fields {
+			if !c.constantSyntax(f.Value) {
+				valid = false
+			}
+		}
+		return valid
+	}
+	c.errf(e.ExprPos(), "un caso de enum necesita un valor constante; usa un literal")
+	return false
+}
+
+func (c *checker) enumSelector(e *syntax.Selector) (ir.Expr, bool) {
+	id, ok := unparen(e.X).(*syntax.Ident)
+	if !ok || e.Associated {
+		return nil, false
+	}
+	en := c.enums[id.Name]
+	if en == nil {
+		return nil, false
+	}
+	if ec := en.Case(e.Name); ec != nil {
+		return ec, true
+	}
+	c.errf(e.Pos, "%s no tiene el caso %s; en el tipo con . solo hay casos", en.Name, e.Name)
+	return bad, true
+}
+
+func (c *checker) enumCall(e *syntax.Call) (ir.Expr, bool) {
+	if f, ok := e.Fun.(*syntax.Selector); ok && f.Associated {
+		if id, ok := unparen(f.X).(*syntax.Ident); ok && c.enums[id.Name] != nil {
+			en := c.enums[id.Name]
+			switch f.Name {
+			case "values":
+				if len(e.Args) != 0 {
+					c.errf(e.Pos, "%s:values() no recibe argumentos", en.Name)
+				}
+				return &ir.EnumValues{Enum: en}, true
+			case "fromKey", "fromValue":
+				want := en.ValueType
+				if f.Name == "fromKey" {
+					want = ir.String
+				}
+				if want == ir.Void {
+					c.errf(e.Pos, "%s no tiene valores; usa %s:fromKey(…)", en.Name, en.Name)
+					return bad, true
+				}
+				if len(e.Args) != 1 {
+					c.errf(e.Pos, "%s:%s() recibe un argumento", en.Name, f.Name)
+					return bad, true
+				}
+				x := c.expr(e.Args[0], want)
+				c.assignable(x, want, e.Args[0].ExprPos())
+				if en.Module != c.module && want != ir.String {
+					c.typeVisible(want, e.Pos)
+				}
+				return &ir.EnumLookup{Enum: en, Key: f.Name == "fromKey", X: x}, true
+			}
+		}
+	}
+	if t, ok := c.typeHint(e.Fun).(*ir.Optional); ok && t.Elem.Kind() == ir.KEnum {
+		x := c.expr(e.Fun, ir.Invalid)
+		c.emptyError(x, e.Pos)
+		return bad, true
+	}
+	if t := c.typeHint(e.Fun); t.Kind() == ir.KEnum {
+		x := c.expr(e.Fun, ir.Invalid)
+		en := t.(*ir.Enum)
+		if len(e.Args) != 0 {
+			c.errf(e.Pos, "un caso se llama sin argumentos: caso()")
+			return bad, true
+		}
+		if en.ValueType == ir.Void {
+			c.errf(e.Pos, "%s no tiene datos; usa el caso sin ()", en.Name)
+			return bad, true
+		}
+		if en.Module != c.module {
+			c.typeVisible(en.ValueType, e.Pos)
+		}
+		return &ir.EnumData{X: x, T: en.ValueType}, true
+	}
+	return nil, false
+}
+
+func (c *checker) enumHint(e syntax.Expr) ir.Type {
+	switch e := unparen(e).(type) {
+	case *syntax.Selector:
+		if id, ok := unparen(e.X).(*syntax.Ident); ok && !e.Associated {
+			if en := c.enums[id.Name]; en != nil {
+				if en.Case(e.Name) != nil {
+					return en
+				}
+				return ir.Invalid
+			}
+		}
+	case *syntax.Call:
+		if f, ok := e.Fun.(*syntax.Selector); ok && f.Associated {
+			if id, ok := f.X.(*syntax.Ident); ok && c.enums[id.Name] != nil {
+				en := c.enums[id.Name]
+				if f.Name == "values" {
+					return ir.ArrayOf(en)
+				}
+				if f.Name == "fromKey" || f.Name == "fromValue" {
+					return ir.TupleOf(ir.OptionalOf(en), ir.OptionalOf(ir.Error))
+				}
+			}
+		}
+		if t := c.typeHint(e.Fun); t.Kind() == ir.KEnum {
+			return t.(*ir.Enum).ValueType
+		}
+	case *syntax.SwitchExpr:
+		return c.switchHint(e)
+	}
+	return nil
+}

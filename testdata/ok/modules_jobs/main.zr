@@ -1,0 +1,12 @@
+import { Job as Work } from "./jobs"
+import { greet as hello, twice as double } from "./util/text"
+struct Job { id: i32 }
+main() {
+  j := Work:new("x")
+  stdo.line(hello(j.name))
+  stdo.line(j.id)
+  stdo.line(j.describe())
+  stdo.line(double(3))
+  own := Job { id: 99 }
+  stdo.line(own.id)
+}

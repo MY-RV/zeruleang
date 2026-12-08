@@ -32,6 +32,7 @@ const (
 	KOptional
 	KTuple
 	KGroup
+	KEnum
 )
 
 // Type es un tipo de zerulean. Los tipos se internan: dos tipos iguales son el mismo
@@ -96,7 +97,7 @@ func IsPrintable(t Type) bool {
 	if o, ok := t.(*Optional); ok {
 		return IsPrintable(o.Elem)
 	}
-	return IsPrimitive(t) || t == Error
+	return IsPrimitive(t) || t == Error || t.Kind() == KEnum
 }
 
 // IsCopy indica valores que se pueden usar sin moverlos.
@@ -115,7 +116,7 @@ func IsCopy(t Type) bool {
 		}
 		return true
 	}
-	return t == Bool || IsNumeric(t)
+	return t == Bool || IsNumeric(t) || t.Kind() == KEnum
 }
 
 // Bits: tamaño de un entero.
@@ -135,12 +136,15 @@ func Bits(t Type) uint {
 
 // Struct: nominal, un puntero por declaración.
 type Struct struct {
+	Module *Module
+	Vis    string
 	Small  bool
 	Name   string
 	Fields []*Field
 }
 
 type Field struct {
+	Vis      string
 	Name     string
 	Type     Type
 	Fixed    bool // n!: T
@@ -228,13 +232,17 @@ func TupleOf(elems ...Type) *Tuple {
 }
 
 type Program struct {
+	Modules []*Module
 	Structs []*Struct
+	Enums   []*Enum
 	Funcs   []*Func
 }
 
 type Func struct {
+	Module       *Module
+	Vis          string
 	ValueOrError bool // cada retorno tiene exactamente un valor o un error
-	Owner        *Struct
+	Owner        Type
 	Receiver     *Var
 	Associated   bool
 	Name         string
@@ -533,3 +541,105 @@ func (e *BlockExpr) Type() Type { return e.T }
 type Sequence struct{ Stmts []Stmt }
 
 func (*Sequence) isStmt() {}
+
+type Enum struct {
+	Module    *Module
+	Vis       string
+	Name      string
+	Cases     []*EnumCase
+	ValueType Type
+}
+type EnumCase struct {
+	Enum  *Enum
+	Name  string
+	Value Expr
+}
+
+func (t *Enum) Kind() Kind     { return KEnum }
+func (t *Enum) String() string { return t.Name }
+func (t *Enum) Case(name string) *EnumCase {
+	for _, c := range t.Cases {
+		if c.Name == name {
+			return c
+		}
+	}
+	return nil
+}
+func (e *EnumCase) Type() Type { return e.Enum }
+
+type EnumData struct {
+	X Expr
+	T Type
+}
+
+func (e *EnumData) Type() Type { return e.T }
+
+type EnumValues struct{ Enum *Enum }
+
+func (e *EnumValues) Type() Type { return ArrayOf(e.Enum) }
+
+type EnumLookup struct {
+	Enum *Enum
+	Key  bool
+	X    Expr
+}
+
+func (e *EnumLookup) Type() Type { return TupleOf(OptionalOf(e.Enum), OptionalOf(Error)) }
+
+type Switch struct {
+	Label      string
+	Subject    Expr
+	Branches   []*SwitchBranch
+	T          Type
+	Exhaustive bool
+}
+type SwitchBranch struct {
+	Keys []Expr
+	Else bool
+	Body *Block
+}
+
+func (e *Switch) Type() Type { return e.T }
+func (*Switch) isStmt()      {}
+
+// Declaration conserva la identidad de un nombre importado, cualquiera sea su clase.
+type Declaration interface {
+	DeclName() string
+	DeclModule() *Module
+	Visibility() string
+}
+
+func (s *Struct) DeclName() string    { return s.Name }
+func (s *Struct) DeclModule() *Module { return s.Module }
+func (s *Struct) Visibility() string  { return s.Vis }
+func (f *Func) DeclName() string      { return f.Name }
+func (f *Func) DeclModule() *Module   { return f.Module }
+func (f *Func) Visibility() string    { return f.Vis }
+
+func (e *Enum) DeclName() string    { return e.Name }
+func (e *Enum) DeclModule() *Module { return e.Module }
+func (e *Enum) Visibility() string  { return e.Vis }
+
+type Module struct {
+	Defaults []*Func
+	Enums    []*Enum
+	Path     string
+	Structs  []*Struct
+	Funcs    []*Func
+	Imports  []Import
+}
+type Import struct {
+	Name string
+	Decl Declaration
+}
+
+// GroupDecl da identidad de módulo a un nombre de forma; no existe en ejecución.
+type GroupDecl struct {
+	Name, Vis string
+	Module    *Module
+	Shape     Type
+}
+
+func (g *GroupDecl) DeclName() string    { return g.Name }
+func (g *GroupDecl) DeclModule() *Module { return g.Module }
+func (g *GroupDecl) Visibility() string  { return g.Vis }

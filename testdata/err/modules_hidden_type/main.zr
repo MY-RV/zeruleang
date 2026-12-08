@@ -1,0 +1,2 @@
+import { leak } from "./items" // ERROR: loc
+main() {}

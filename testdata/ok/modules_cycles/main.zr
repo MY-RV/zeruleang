@@ -1,0 +1,3 @@
+import { left } from "./left"
+itn base(): i32 { return 10 }
+main() { stdo.line(left(3)) }

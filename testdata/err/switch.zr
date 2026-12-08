@@ -1,0 +1,32 @@
+enum E { A, B, C }
+enum Other { A }
+main() {
+ switch E.A { E.A => stdo.line("a") } // ERROR: no cubre E.B, E.C
+ switch true { true => stdo.line("a") } // ERROR: no cubre false
+ enumValue := switch E.A { E.A => 1 } // ERROR: no cubre E.B, E.C
+ boolValue := switch false { true => 1 } // ERROR: no cubre false
+ n := switch 1 { 1 => 2 } // ERROR: necesita else
+ s := switch "a" { "a" => "b" } // ERROR: necesita else
+ switch 1 { 1 => 2; 01 => 3 } // ERROR: clave 1 repetida
+ switch 0 { -0 => 2; 0 => 3 } // ERROR: clave 0 repetida
+ switch 10 { 1_0 => 2; 10i32 => 3 } // ERROR: clave 10 repetida
+ switch "a" { "a" => 2; "a" => 3 } // ERROR: clave string:a repetida
+ switch true { true => 2; true => 3; false => 4 } // ERROR: clave true repetida
+ switch E.A { E.A => 2; E.A => 3; else => 4 } // ERROR: clave E.A repetida
+ switch 1 { else => 2; else => 3 } // ERROR: else repetido
+ switch E.A { Other.A => 1; else => 2 } // ERROR: esperaba E, llegó Other
+ switch 1 { "a" => 1 } // ERROR: esperaba i32, llegó string
+ switch 1.0 { else => 1 } // ERROR: switch necesita
+ key := 1
+ switch 1 { key => 2 } // ERROR: debe ser un literal
+ mismatch := switch true { true => 1; false => "x" } // ERROR: esperaba string, llegó i32
+ novalue := switch true { true => stdo.line("x"); false => 2 } // ERROR: no devuelve nada
+ missing := switch true {
+  true => { stdo.line("x") } // ERROR: falta return
+  false => 1
+ }
+ empty := switch true {
+  true => { return } // ERROR: necesita un valor
+  false => 1
+ }
+}

@@ -1,0 +1,2 @@
+import { Hidden } from "./items" // ERROR: es loc y no se puede importar
+main() { }

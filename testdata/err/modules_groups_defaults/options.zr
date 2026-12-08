@@ -1,0 +1,2 @@
+itn type Options = { value: i32 = "bad" } // ERROR: esperaba i32
+itn direct({ value: i32 = "bad" }): i32 => value // ERROR: esperaba i32

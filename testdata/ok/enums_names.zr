@@ -1,0 +1,50 @@
+enum std { A }
+enum Option { Some, None }
+enum Vec { A }
+enum ZrError { A }
+enum E { values, fromKey, A }
+enum String { as_str = "a"; Other = "b" }
+struct Box { e: E }
+E.same(): bool => this == E.A
+E.copy(): E => this
+E.value(): i32 => switch this { E.A => 1; else => 0 }
+voidArrow() => stdo.line("arrow")
+f(p: bool): i32 => switch p {
+  true => {
+    for { if p { return 3 }; break }
+    return 4
+  }
+  false => 5
+}
+main() {
+ stdo.line("{std.A} {Option.Some} {Vec.A} {ZrError.A}")
+  a, err := E:fromKey("A")
+  if err != nil { return }
+  stdo.line("{a.same()} {a.copy()} {a.value()} {E:values().len}")
+  box := Box { e: a }
+  box2 := box
+  stdo.line("{box.e} {box2.e}")
+  stdo.line("{f(true)} {f(false)}")
+  s := "a"
+  switch s { "a" => { s = "b" } }
+  stdo.line(s)
+  stringCase, stringErr := String:fromValue("a")
+  if stringErr != nil { return }
+  stdo.line("{stringCase} {stringCase()}")
+  all := true ? E:values() : E:values()
+  stdo.line(all.len)
+  switch true { true => voidArrow(); false => stdo.line("wrong") }
+  count := (switch true { true => [E.A]; false => [E.values] }).len
+  stdo.line(count)
+  for i in 0..2 {
+    x := switch i {
+      0 => { continue }
+      else => 7
+    }
+    stdo.line(x)
+  }
+  for {
+    x2 := switch true { true => { break }; false => 9 }
+    stdo.line(x2)
+  }
+}

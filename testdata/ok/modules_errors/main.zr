@@ -1,0 +1,2 @@
+import { fail } from "./errors"
+main() { stdo.line(fail()) }

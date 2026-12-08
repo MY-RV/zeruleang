@@ -1,0 +1,2 @@
+import { value } from "items" // ERROR: ruta relativa
+main() {}

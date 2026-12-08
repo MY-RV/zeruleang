@@ -1,0 +1,2 @@
+struct Secret { value: i32 }
+itn struct Holder { hidden?: Secret }
