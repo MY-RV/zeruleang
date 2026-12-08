@@ -567,6 +567,7 @@ func (ps *parser) stmt() Stmt {
 			}
 			s.Call, s.Rescue = call, ps.rescue()
 		} else {
+			ps.noBehaviorArrow("defer")
 			s.Body = ps.branchBlock()
 		}
 		return s
@@ -962,6 +963,7 @@ func (ps *parser) primary() Expr {
 			ps.next()
 			s.Type = ps.typeExpr()
 		}
+		ps.noBehaviorArrow("lock(x)")
 		if ps.at(LBRACE) {
 			s.Body = ps.block()
 		} else {
@@ -982,6 +984,11 @@ func (ps *parser) primary() Expr {
 		task.Type = ps.blockType()
 		switch ps.tok().Kind {
 		case ARROW:
+			if task.Thread {
+				ps.noBehaviorArrow("thread")
+			} else {
+				ps.noBehaviorArrow("async")
+			}
 			task.Body = ps.branchBlock()
 		case DEFER:
 			task.Body = &Block{Pos: t.Pos, End: t.Pos, Stmts: []Stmt{ps.stmt()}}
@@ -1024,6 +1031,7 @@ func (ps *parser) primary() Expr {
 			x.Call = call
 			x.Body = &Block{Pos: t.Pos, End: t.Pos, Rescue: ps.rescue()}
 		} else {
+			ps.noBehaviorArrow("checked")
 			x.Body = ps.branchBlock()
 		}
 		return x
@@ -1368,6 +1376,14 @@ func (ps *parser) bodyExpr() Expr {
 		x = t
 	}
 	return x
+}
+
+// noBehaviorArrow: los bloques de comportamiento (async, thread, defer, lock, checked) no llevan
+// `=> expr`: su body es un bloque `{ … }` o una composición (Minor 2026-12-08).
+func (ps *parser) noBehaviorArrow(word string) {
+	if ps.at(ARROW) {
+		ps.fail(ps.tok().Pos, "%s no lleva =>: escribe %s f(…) o %s { … }", word, word, word)
+	}
 }
 func (ps *parser) branchBlock() *Block {
 	if ps.at(LBRACE) {

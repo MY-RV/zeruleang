@@ -14,7 +14,7 @@ main() {
  stdo.line(quietErr)
  n,e := checked double(100i8)
  stdo.line("{n} {e}")
- { a,b := checked => double(100i8); stdo.line(a); stdo.line(b) } rescue { stdo.line("expression escaped") } // WARNING: bloque innecesario
+ { a,b := checked { return double(100i8) }; stdo.line(a); stdo.line(b) } rescue { stdo.line("expression escaped") }
  { a,b := checked indirect(100i8); stdo.line(a); stdo.line(b) } rescue { stdo.line("callee escaped") }
  rescued,re := checked double(100i8) rescue => 8i8
  stdo.line("{rescued} {re}")
@@ -31,7 +31,7 @@ main() {
  maybe: string? = nil
  stdo.line(absent ?? maybe)
  {
-  defer => close() // WARNING: bloque innecesario
+  defer close()
   stdo.line("before")
  }
  {
@@ -40,9 +40,9 @@ main() {
  }
  nested := async defer close()
  nested.wait()
- a := async => one() // WARNING: bloque innecesario
+ a := async one()
  stdo.line(a.result())
- b := thread => one() // WARNING: bloque innecesario
+ b := thread one()
  stdo.line(b.result())
  chain := thread for() checked { return# 8 }
  stdo.line(chain.result())

@@ -1,0 +1,17 @@
+// Los bloques de comportamiento no llevan `=>` (Minor 2026-12-08). Antes estas formas daban el
+// warning «bloque innecesario» en testdata/ok/blocks_behavior.zr (líneas 17, 34, 43, 45):
+//   { a,b := checked => double(100i8); … }
+//   defer => close()
+//   a := async => one()
+//   b := thread => one()
+one(): i32 { return 1 }
+close() {}
+
+main() {
+  defer => close() // ERROR: defer no lleva =>
+  a := async => one() // ERROR: async no lleva =>
+  b := thread => one() // ERROR: thread no lleva =>
+  c, e := checked => one() // ERROR: checked no lleva =>
+  x := ref([1])
+  lock(x) => x.push(2) // ERROR: lock(x) no lleva =>
+}

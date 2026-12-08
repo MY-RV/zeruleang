@@ -1965,6 +1965,8 @@ type#tag(args): T { body } rescue(e) { }
   forma directa. `async { f() }` / `async { return f() }` son boilerplate → warning
   "bloque innecesario".
 - `=> expr` es el body del bloque, no un bloque aparte: su security es la del bloque (§ 8).
+- **Los bloques de comportamiento no llevan `=>`** (Minor 2026-12-08): `async`, `thread`, `defer`, `lock`, `checked` van con `{ … }` o con
+  composición. `async => f()` es error: "async no lleva =>: escribe async f(…) o async { … }".
 
 ### 3. Familias
 
@@ -2030,7 +2032,7 @@ exists: bool? = for (r in rows) for (c in r) if (c == x) => true
 | `checked` | `T?, error?` |
 
 - `checked` es léxico sobre su body: `checked dobla(100)` revisa el bloque de `dobla`;
-  `checked => dobla(100)` solo la expresión (no ve lo de adentro).
+  `checked { return dobla(100) }` solo lo escrito en sus llaves (no ve adentro de `dobla`).
 
 ### 8. Security
 

@@ -192,7 +192,7 @@ Formato: regla · referente · ejemplo corto.
   el rescue exterior. · Rust (scope de closures), Go (`recover`)
 - `checked` convierte solo limitaciones originadas en su body, incluidos `raise`, índices
   y limpieza local; no convierte las de funciones llamadas por ese body. `checked f()`
-  aplica esto al propio cuerpo de `f`; `checked => f()` lo aplica solo a la expresión.
+  aplica esto al propio cuerpo de `f`; `checked { return f() }` lo aplica solo a sus llaves.
   Si el body puede terminar sin valor o devolver nil, el éxito puede ser `(nil, nil)`;
   el narrowing de pareja solo se acredita cuando cada salida entrega exactamente uno.
   · C# (comprobación léxica), inferencia y contrato de pareja de zerulean
@@ -589,10 +589,10 @@ Formato: regla · referente · ejemplo corto.
 - Los headers de tareas tipan el resultado antes de envolverlo en `Async`; anotar `T?`
   sobre una llamada que devuelve `T` promueve el valor dentro de la tarea. `checked: T?`
   permite nil sin crear un segundo nivel opcional. · Rust (`Option`), envolturas de zerulean
-- Los bodies `async => f()`, `thread => f()`, `defer => f()` y `checked => f()` usan el
-  canal de warnings para sugerir composición directa. La sugerencia no reescribe el
-  programa; en checked cambia qué cuerpo se comprueba, y en defer cuándo se evalúan los
-  argumentos. El valor del body de un defer se descarta al ejecutar la limpieza.
+- `async { f() }`, `thread { f() }` y `defer { f() }` usan el canal de warnings para sugerir
+  composición directa (`=>` ya no existe en bloques de comportamiento: decisions § 2). La
+  sugerencia no reescribe el programa; en defer cambia cuándo se evalúan los argumentos. El
+  valor del body de un defer se descarta al ejecutar la limpieza.
   · Referencia de bloques de zerulean; evaluación de defer de Go
 
 ## Memoria compartida: ref y lock

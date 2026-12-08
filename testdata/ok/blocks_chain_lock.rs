@@ -495,7 +495,7 @@ async fn zr_main() {
             Err(__zr_tmp_41) => {
                 let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_41.as_ref()) };
                 '__zr_blk_33: {
-                    println!("checked => f(): {}", e);
+                    println!("checked {{ return f() }}: {}", e);
                 }
             },
         }
