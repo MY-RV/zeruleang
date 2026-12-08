@@ -75,3 +75,6 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
   librería: `unsafe { }` (se traduce al `unsafe` de Rust: punteros crudos, FFI, operaciones sin revisar)
   y `dynamic { }` (variables sin tipo, estilo Python; posible con un tipo "cualquier valor" tipo
   `serde_json::Value` o embebiendo un scripting como `rhai`). Para después de la sintaxis de macros.
+  - Pueden ser macros o ir dentro del lenguaje. `unsafe` está bien como nombre.
+  - `dynamic` **no es el nombre**: no corre nada dinámico, solo apaga la revisión de tipos. Nombre
+    pendiente. **v2.**
