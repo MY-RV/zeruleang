@@ -72,13 +72,8 @@ func (c *checker) checked(e *syntax.CheckedExpr, want ir.Type) ir.Expr {
 		return &ir.Checked{Body: body, Label: ctx.label, T: ctx.want, Partial: ctx.canFall || ctx.want.Kind() == ir.KOptional}
 
 	}
-	if e.Body.Arrow && len(e.Body.Stmts) == 1 {
-		if r, ok := e.Body.Stmts[0].(*syntax.ReturnStmt); ok {
-			if _, ok := r.Value.(*syntax.Call); ok {
-				c.warnf(e.Pos, "bloque innecesario: escribe checked f(…)")
-			}
-		}
-	}
+	// `checked => f()` no es boilerplate de `checked f()`: es léxico y solo revisa la expresión,
+	// no el cuerpo de f (decisions "Bloques: referencia" § 7).
 	before := c.st.copy()
 	ctx := c.returnContext(e.Label, valueType, true, false, e.Pos)
 	ctx.explicit = valueType != ir.Invalid

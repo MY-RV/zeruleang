@@ -1392,7 +1392,7 @@ func (ps *parser) branchBlock() *Block {
 		st = ps.forStmt()
 	case SWITCH:
 		st = ps.switchExpr()
-	case DEFER:
+	case DEFER, LOCK:
 		st = ps.stmt()
 	default:
 		x := ps.postfix(ps.primary())

@@ -1,0 +1,19 @@
+// Bloques § 5: lock también es eslabón de una cadena. § 7: checked => f() es léxico (no ve adentro de f).
+big(n: i32): i32 { return n * 2 }
+
+main() {
+  lista := ref([0])
+  hilo := ref(lista)                       // la tarea se lleva su propia llave
+  t := thread for (i in 1..4) checked lock(hilo) { hilo.push(i) }
+  t.wait()
+  for (i in 4..6) lock(lista) { lista.push(i) }
+  lock(lista) stdo.line(lista.len)
+  a, ea := checked big(2147483647)
+  stdo.line("checked f(): {a} {ea}")
+  {
+    b, eb := checked => big(2147483647)
+    stdo.line("no llega: {b} {eb}")
+  } rescue(e) {
+    stdo.line("checked => f(): {e}")
+  }
+}
