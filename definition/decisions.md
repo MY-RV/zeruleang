@@ -785,13 +785,9 @@ async {
 
 - **Huérfanas:** el `rescue` va pegado a la tarea; nada se pierde aunque nadie espere.
 - **Con `.wait()`:** si hay `rescue`, `.wait()` devuelve lo que devuelva el `rescue`.
-- **Sin `rescue`, quien espera elige** (patrón de Go: `v := m[k]` / `v, ok := m[k]`):
-
-```zr
-u := t.wait()             // se propaga: cae en el rescue de afuera, o detiene
-u, err := t.wait()        // la limitación llega como valor; no se propaga
-u, _err := t.wait()       // igual, con _err re-inicializable para reusar el nombre
-```
+- **Sin `rescue`:** `.wait()` devuelve cómo terminó (`error?`) y `.result()` lo que devolvió; ver
+  "`.wait()` y `.result()`". Lo de la izquierda nunca cambia el comportamiento (Minor
+  2026-12-08): se quitó la regla anterior de `u := t.wait()` vs `u, err := t.wait()`.
 
 - **En un par `(T, error)` lo decide la firma**, sin magia: el lenguaje no convierte nada.
   No hay valor cero automático; quien escribe la función siempre devuelve algo explícito.
