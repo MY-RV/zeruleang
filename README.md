@@ -18,6 +18,9 @@ rustup toolchain install stable --profile minimal     # rustc/cargo 1.100.1
 rustup default stable
 ```
 
+Crates para compilar sin red (tokio para async), descargados el 2026-12-08 con
+`scripts/vendor-deps.sh` en `~/.cache/zerulean/vendor` (10 MB; `ZERULEAN_VENDOR` cambia la carpeta).
+
 `zer` encuentra cargo aunque no esté en el PATH. Para tenerlo en la terminal siempre:
 `echo 'export PATH=/opt/homebrew/opt/rustup/bin:$PATH' >> ~/.zshrc`.
 Desinstalar: `rustup self uninstall` no aplica con Homebrew; usar `rm -rf ~/.rustup ~/.cargo`
