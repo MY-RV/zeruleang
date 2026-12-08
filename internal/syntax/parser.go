@@ -6,12 +6,13 @@ import (
 )
 
 type parser struct {
-	toks          []Token
-	p             int
-	errs          *[]Error
-	noStructLit   bool
-	ternaryMiddle bool
-	structNames   map[string]bool
+	toks               []Token
+	p                  int
+	errs               *[]Error
+	noStructLit        bool
+	interfaceSignature bool
+	ternaryMiddle      bool
+	structNames        map[string]bool
 }
 
 // bail corta el statement actual tras un error de sintaxis.
@@ -29,7 +30,7 @@ func Parse(src string) (*File, []Error) {
 		}
 	}
 	for i, t := range toks {
-		if t.Kind != IMPORT {
+		if t.Kind != IMPORT && t.Kind != EXTEND {
 			continue
 		}
 		for j := i + 1; j < len(toks) && toks[j].Kind != FROM && toks[j].Kind != EOF; j++ {
@@ -138,7 +139,7 @@ func (ps *parser) file() *File {
 			if ps.at(EXPORT) {
 				ps.fail(ps.tok().Pos, "todavía no: export; usa itn o pub")
 			}
-			if ps.at(IMPORT) {
+			if ps.at(IMPORT) || ps.at(EXTEND) {
 				f.Imports = append(f.Imports, ps.importDecl())
 				return
 			}
@@ -149,6 +150,12 @@ func (ps *parser) file() *File {
 				ps.expect(ASSIGN)
 				te := ps.typeExpr()
 				f.Types = append(f.Types, &TypeDecl{Pos: t.Pos, Name: name.Text, Type: te, Vis: vis})
+				return
+			}
+			if ps.at(IDENT) && (ps.tok().Text == "interface" || ps.tok().Text == "explicit") {
+				d := ps.interfaceDecl()
+				d.Vis = vis
+				f.Interfaces = append(f.Interfaces, d)
 				return
 			}
 			if ps.at(ENUM) {
@@ -182,7 +189,8 @@ func (ps *parser) visibility() string {
 }
 
 func (ps *parser) importDecl() *ImportDecl {
-	d := &ImportDecl{Pos: ps.expect(IMPORT).Pos}
+	t := ps.next()
+	d := &ImportDecl{Pos: t.Pos, Extend: t.Kind == EXTEND}
 	ps.expect(LBRACE)
 	ps.skipNewlines()
 	for !ps.at(RBRACE) {
@@ -211,16 +219,40 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 	if ps.at(AND) || ps.at(MUL) {
 		mark = ps.next().Text
 	}
-	t := ps.expect(IDENT)
-	fd := &FuncDecl{Pos: t.Pos, Vis: vis, Name: t.Text}
+	t := ps.tok()
+	fd := &FuncDecl{Pos: t.Pos, Vis: vis}
+	if ps.interfaceSignature && ps.at(LBRACK) {
+		fd.Name, fd.Protocol = ps.methodName()
+	} else {
+		t = ps.expect(IDENT)
+		fd.Name = t.Text
+	}
+	for ps.receiverPart() {
+		ps.next()
+		t.Text += "." + ps.expect(IDENT).Text
+		fd.Name = t.Text
+	}
+	if ps.at(LSS) {
+		fd.TypeParams = ps.typeParams()
+	}
 	if ps.at(DOT) || ps.at(COLON) {
 		fd.Receiver = t.Text
+		for _, tp := range fd.TypeParams {
+			if len(tp.Constraints) > 0 {
+				ps.fail(tp.Pos, "declara las constraints del receptor en el struct")
+			}
+			fd.ReceiverArgs = append(fd.ReceiverArgs, &TypeExpr{Pos: tp.Pos, Name: tp.Name})
+		}
+		fd.TypeParams = nil
 		fd.ReceiverMark = mark
 		fd.Associated = ps.next().Kind == COLON
 		if fd.Associated && mark != "" {
 			ps.fail(t.Pos, "un método asociado no lleva marca de receptor")
 		}
-		fd.Name = ps.expect(IDENT).Text
+		fd.Name, fd.Protocol = ps.methodName()
+		if ps.at(LSS) {
+			fd.TypeParams = ps.typeParams()
+		}
 	} else if mark != "" {
 		ps.fail(t.Pos, "la marca del receptor necesita Tipo.método(…)")
 	}
@@ -241,6 +273,9 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 		}
 	}
 	ps.expect(RPAREN)
+	if fd.Protocol && fd.Name == "[-]" && len(fd.Params) == 0 {
+		fd.Name = "[-u]"
+	}
 	if ps.at(COLON) {
 		ps.next()
 		fd.Ret = ps.typeExpr()
@@ -252,6 +287,9 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 				fd.Ret.Elems = append(fd.Ret.Elems, ps.typeExpr())
 			}
 		}
+	}
+	if ps.interfaceSignature {
+		return fd
 	}
 	if ps.at(ARROW) {
 		ps.next()
@@ -274,6 +312,25 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 func (ps *parser) structDecl() *StructDecl {
 	p := ps.expect(STRUCT).Pos
 	d := &StructDecl{Pos: p, Name: ps.expect(IDENT).Text}
+	if ps.at(LSS) {
+		d.TypeParams = ps.typeParams()
+	}
+	if ps.at(COLON) {
+		ps.next()
+		for {
+			d.Interfaces = append(d.Interfaces, &TypeExpr{Pos: ps.tok().Pos, Name: ps.expect(IDENT).Text})
+			if !ps.at(COMMA) {
+				break
+			}
+			ps.next()
+		}
+	}
+	d.Fields = ps.structFields()
+	return d
+}
+
+func (ps *parser) structFields() []*FieldDecl {
+	var fields []*FieldDecl
 	ps.expect(LBRACE)
 	ps.skipNewlines()
 	for !ps.at(RBRACE) && !ps.at(EOF) {
@@ -289,8 +346,17 @@ func (ps *parser) structDecl() *StructDecl {
 			f.Optional = true
 		}
 		ps.expect(COLON)
-		f.Type = ps.typeExpr()
-		d.Fields = append(d.Fields, f)
+		if ps.at(LBRACE) {
+			f.Anonymous = &StructDecl{Pos: ps.tok().Pos}
+			f.Anonymous.Fields = ps.structFields()
+			if ps.at(QUESTION) {
+				ps.next()
+				f.Type = &TypeExpr{Pos: f.Pos, Optional: true}
+			}
+		} else {
+			f.Type = ps.typeExpr()
+		}
+		fields = append(fields, f)
 		if ps.at(COMMA) {
 			ps.next()
 		} else if !ps.at(NEWLINE) && !ps.at(RBRACE) {
@@ -299,7 +365,7 @@ func (ps *parser) structDecl() *StructDecl {
 		ps.skipNewlines()
 	}
 	ps.expect(RBRACE)
-	return d
+	return fields
 }
 
 func (ps *parser) headExpr() Expr {
@@ -310,6 +376,21 @@ func (ps *parser) headExpr() Expr {
 }
 
 func (ps *parser) typeExpr() *TypeExpr {
+	first := ps.typeAtom()
+	if !ps.at(PIPE) {
+		return first
+	}
+	union := &TypeExpr{Pos: first.Pos, Union: []*TypeExpr{first}, Mark: first.Mark}
+	first.Mark = ""
+	for ps.at(PIPE) {
+		ps.next()
+		ps.skipNewlines()
+		union.Union = append(union.Union, ps.typeAtom())
+	}
+	return union
+}
+
+func (ps *parser) typeAtom() *TypeExpr {
 	te := &TypeExpr{Pos: ps.tok().Pos}
 	if ps.at(AND) || ps.at(MUL) {
 		te.Mark = ps.next().Text
@@ -346,8 +427,17 @@ func (ps *parser) typeExpr() *TypeExpr {
 		te.Elem = ps.typeExpr()
 		ps.skipNewlines()
 		ps.expect(RBRACK)
+	} else if ps.at(STRING) || ps.at(INT) || ps.at(SUB) || ps.at(TRUE) || ps.at(FALSE) {
+		te.Literal = ps.unary()
 	} else {
 		te.Name = ps.expect(IDENT).Text
+		for ps.at(DOT) {
+			ps.next()
+			te.Name += "." + ps.expect(IDENT).Text
+		}
+		if ps.at(LSS) {
+			te.Args = ps.typeArgs()
+		}
 	}
 	if ps.at(QUESTION) {
 		ps.next()
@@ -479,7 +569,7 @@ func (ps *parser) stmt() Stmt {
 	}
 	x := ps.expr()
 	switch ps.tok().Kind {
-	case ASSIGN, ADD_ASSIGN, SUB_ASSIGN, MUL_ASSIGN, QUO_ASSIGN, REM_ASSIGN:
+	case ASSIGN, ADD_ASSIGN, SUB_ASSIGN, MUL_ASSIGN, QUO_ASSIGN, REM_ASSIGN, AND_ASSIGN, OR_ASSIGN, XOR_ASSIGN, SHL_ASSIGN, SHR_ASSIGN:
 		op := ps.next()
 		return &AssignStmt{Pos: op.Pos, Target: x, Op: op.Kind, Value: ps.expr()}
 	}
@@ -595,10 +685,20 @@ func precOf(k Kind) int {
 		return 3
 	case EQL, NEQ, LSS, LEQ, GTR, GEQ:
 		return 4
-	case ADD, SUB:
+	case AS:
 		return 5
-	case MUL, QUO, REM:
+	case OR:
 		return 6
+	case XOR:
+		return 7
+	case AND:
+		return 8
+	case SHL, SHR:
+		return 9
+	case ADD, SUB:
+		return 10
+	case MUL, QUO, REM:
+		return 11
 	}
 	return 0
 }
@@ -612,6 +712,10 @@ func (ps *parser) binary(min int) Expr {
 			return x
 		}
 		ps.next()
+		if op.Kind == AS {
+			x = &AsExpr{Pos: op.Pos, X: x, Target: ps.typeExpr()}
+			continue
+		}
 		y := ps.binary(prec + 1)
 		if op.Kind == RANGE || op.Kind == RANGE_INCL {
 			x = &RangeExpr{Pos: op.Pos, Lo: x, Hi: y, Incl: op.Kind == RANGE_INCL}
@@ -638,6 +742,29 @@ func (ps *parser) postfix(x Expr) Expr {
 	for {
 		t := ps.tok()
 		switch t.Kind {
+		case LSS:
+			if !ps.looksTypeApply() {
+				return x
+			}
+			args := ps.typeArgs()
+			x = &TypeApply{Pos: t.Pos, X: x, Args: args}
+		case LBRACE:
+			if ps.noStructLit {
+				return x
+			}
+			base := x
+			var args []*TypeExpr
+			if app, ok := x.(*TypeApply); ok {
+				base = app.X
+				args = app.Args
+			}
+			name, ok := ExprPath(base)
+			if !ok {
+				return x
+			}
+			lit := ps.structLit(Token{Pos: t.Pos, Text: name}).(*StructLit)
+			lit.TypeArgs = args
+			x = lit
 		case LPAREN:
 			ps.next()
 			oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
@@ -665,10 +792,16 @@ func (ps *parser) postfix(x Expr) Expr {
 			ps.noStructLit, ps.ternaryMiddle = false, false
 			ps.skipNewlines()
 			at := ps.expr()
+			var more []Expr
+			for ps.at(COMMA) {
+				ps.next()
+				ps.skipNewlines()
+				more = append(more, ps.expr())
+			}
 			ps.skipNewlines()
 			ps.expect(RBRACK)
 			ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
-			x = &Index{Pos: t.Pos, X: x, At: at}
+			x = &Index{Pos: t.Pos, X: x, At: at, More: more}
 		case QUESTION:
 			if ps.peek(1) != DOT {
 				return x
@@ -685,11 +818,22 @@ func (ps *parser) postfix(x Expr) Expr {
 			if prior, ok := x.(*Selector); ok {
 				chained = prior.Optional
 			}
-			x = &Selector{Pos: t.Pos, X: x, Name: ps.expect(IDENT).Text, Optional: chained}
+			name, protocol := ps.methodName()
+			x = &Selector{Pos: t.Pos, X: x, Name: name, Protocol: protocol, Optional: chained}
 		case COLON:
-			id, ok := x.(*Ident)
-			if !ok || ps.peek(1) != IDENT || ps.peek(2) != LPAREN || (ps.ternaryMiddle && !ps.structNames[id.Name]) {
+			base := x
+			if app, yes := x.(*TypeApply); yes {
+				base = app.X
+			}
+			name, ok := ExprPath(base)
+			root := strings.Split(name, ".")[0]
+			if !ok || ps.peek(1) != IDENT || (ps.peek(2) != LPAREN && ps.peek(2) != LSS) || (ps.ternaryMiddle && !ps.structNames[root]) {
 				return x
+			}
+			if app, yes := x.(*TypeApply); yes {
+				app.X = &Ident{Pos: base.ExprPos(), Name: name}
+			} else {
+				x = &Ident{Pos: base.ExprPos(), Name: name}
 			}
 			ps.next()
 			x = &Selector{Pos: t.Pos, X: x, Name: ps.expect(IDENT).Text, Associated: true}
@@ -985,6 +1129,10 @@ func (ps *parser) switchExpr() *SwitchExpr {
 		if ps.at(ELSE) {
 			ps.next()
 			b.Else = true
+		} else if ps.typedBranch() {
+			b.Binding = ps.next().Text
+			ps.next()
+			b.MatchType = ps.typeExpr()
 		} else {
 			b.Keys = append(b.Keys, ps.expr())
 			for ps.at(COMMA) {
@@ -1030,4 +1178,194 @@ func (ps *parser) branchBlock() *Block {
 	ps.next()
 	x := ps.expr()
 	return &Block{Pos: x.ExprPos(), End: x.ExprPos(), Stmts: []Stmt{&ReturnStmt{Pos: x.ExprPos(), Value: x}}}
+}
+func (ps *parser) interfaceDecl() *InterfaceDecl {
+	t := ps.expect(IDENT)
+	d := &InterfaceDecl{Pos: t.Pos}
+	if t.Text == "explicit" {
+		d.Explicit = true
+		t = ps.expect(IDENT)
+		if t.Text != "interface" {
+			ps.fail(t.Pos, "esperaba interface después de explicit")
+		}
+	}
+	d.Name = ps.expect(IDENT).Text
+	ps.expect(LBRACE)
+	ps.skipNewlines()
+	old := ps.interfaceSignature
+	ps.interfaceSignature = true
+	defer func() { ps.interfaceSignature = old }()
+	for !ps.at(RBRACE) && !ps.at(EOF) {
+		d.Methods = append(d.Methods, ps.topDecl(""))
+		if ps.at(COMMA) {
+			ps.next()
+		}
+		ps.skipNewlines()
+	}
+	ps.expect(RBRACE)
+	return d
+}
+
+func (ps *parser) closeTypes() {
+	if ps.at(SHR) || ps.at(GEQ) || ps.at(SHR_ASSIGN) {
+		t := ps.tok()
+		rest := t
+		rest.Pos.Col++
+		switch t.Kind {
+		case SHR:
+			rest.Kind = GTR
+			rest.Text = ">"
+		case GEQ:
+			rest.Kind = ASSIGN
+			rest.Text = "="
+		case SHR_ASSIGN:
+			rest.Kind = GEQ
+			rest.Text = ">="
+		}
+		first := Token{Kind: GTR, Text: ">", Pos: t.Pos}
+		tail := append([]Token{first, rest}, ps.toks[ps.p+1:]...)
+		ps.toks = append(append([]Token{}, ps.toks[:ps.p]...), tail...)
+	}
+	ps.expect(GTR)
+}
+func (ps *parser) typeParams() []*TypeParam {
+	ps.expect(LSS)
+	ps.skipNewlines()
+	var out []*TypeParam
+	for {
+		t := ps.expect(IDENT)
+		p := &TypeParam{Pos: t.Pos, Name: t.Text}
+		if ps.at(COLON) {
+			ps.next()
+			p.Constraints = append(p.Constraints, ps.typeExpr())
+			for ps.at(ADD) {
+				ps.next()
+				p.Constraints = append(p.Constraints, ps.typeExpr())
+			}
+		}
+		out = append(out, p)
+		ps.skipNewlines()
+		if !ps.at(COMMA) {
+			break
+		}
+		ps.next()
+		ps.skipNewlines()
+	}
+	ps.closeTypes()
+	return out
+}
+func (ps *parser) typeArgs() []*TypeExpr {
+	ps.expect(LSS)
+	ps.skipNewlines()
+	var out []*TypeExpr
+	for {
+		out = append(out, ps.typeExpr())
+		ps.skipNewlines()
+		if !ps.at(COMMA) {
+			break
+		}
+		ps.next()
+		ps.skipNewlines()
+	}
+	ps.closeTypes()
+	return out
+}
+func (ps *parser) looksTypeApply() (ok bool) {
+	trial := *ps
+	trial.toks = append([]Token{}, ps.toks...)
+	var errs []Error
+	trial.errs = &errs
+	defer func() {
+		if r := recover(); r != nil {
+			if _, yes := r.(bail); !yes {
+				panic(r)
+			}
+			ok = false
+		}
+	}()
+	trial.typeArgs()
+	return len(errs) == 0 && (trial.at(LPAREN) || trial.at(LBRACE) || trial.at(COLON) || trial.at(DOT))
+}
+func (ps *parser) methodName() (string, bool) {
+	if !ps.at(LBRACK) {
+		return ps.expect(IDENT).Text, false
+	}
+	ps.next()
+	t := ps.next()
+	name := t.Text
+	if t.Kind == LBRACK {
+		ps.expect(RBRACK)
+		name = "[]"
+	} else if t.Kind != IDENT && precOf(t.Kind) == 0 && t.Kind != NOT {
+		ps.fail(t.Pos, "protocolo desconocido; usa [string], [iterator] o un operador")
+	}
+	ps.expect(RBRACK)
+	return "[" + name + "]", true
+}
+
+func ExprPath(x Expr) (string, bool) {
+	switch x := x.(type) {
+	case *Ident:
+		return x.Name, true
+	case *Selector:
+		if x.Associated || x.Protocol {
+			return "", false
+		}
+		if root, ok := ExprPath(x.X); ok {
+			return root + "." + x.Name, true
+		}
+	}
+	return "", false
+}
+func (ps *parser) receiverPart() bool {
+	if !ps.at(DOT) || ps.peek(1) != IDENT {
+		return false
+	}
+	trial := *ps
+	trial.toks = append([]Token{}, ps.toks...)
+	var errs []Error
+	trial.errs = &errs
+	trial.next()
+	trial.next()
+	if trial.at(DOT) || trial.at(COLON) {
+		return true
+	}
+	if trial.at(LSS) {
+		return trial.receiverGenericPart()
+	}
+	return false
+}
+func (ps *parser) typedBranch() (ok bool) {
+	if !ps.at(IDENT) || ps.peek(1) != COLON {
+		return false
+	}
+	trial := *ps
+	trial.toks = append([]Token{}, ps.toks...)
+	var errs []Error
+	trial.errs = &errs
+	defer func() {
+		if r := recover(); r != nil {
+			if _, yes := r.(bail); !yes {
+				panic(r)
+			}
+			ok = false
+		}
+	}()
+	trial.next()
+	trial.next()
+	trial.typeExpr()
+	return len(errs) == 0 && trial.at(ARROW)
+}
+
+func (ps *parser) receiverGenericPart() (ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			if _, yes := r.(bail); !yes {
+				panic(r)
+			}
+			ok = false
+		}
+	}()
+	ps.typeArgs()
+	return ps.at(DOT) || ps.at(COLON)
 }

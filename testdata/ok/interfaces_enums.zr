@@ -1,0 +1,18 @@
+interface Named { name(): string }
+interface Match { same(other: Self): bool; optional(other: Self?): bool }
+enum Rating { Good, Bad }
+Rating.name(): string => "{this}"
+Rating.same(other: Rating): bool => this == other
+Rating.optional(other: Rating?): bool => other != nil
+struct Label { text: string }
+Label.name(): string => this.text
+show(x: Named): string => x.name()
+same(x: Match): bool => x.same(x)
+optional(x: Match): bool => x.optional(x) && !x.optional(nil)
+main() {
+ stdo.line(show(Rating.Good))
+ values: [Named] = [Rating.Bad, Label { text: "label" }]
+ for value in values { stdo.line(value.name()) }
+ stdo.line(same(Rating.Good))
+ stdo.line(optional(Rating.Bad))
+}

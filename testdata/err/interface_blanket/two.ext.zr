@@ -1,0 +1,2 @@
+import { B } from "./model"
+B.greet(): string => "two"

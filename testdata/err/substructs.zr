@@ -1,0 +1,17 @@
+struct A { child: { fixed!: i32; optional?: string; deep: { flag: bool } } }
+struct B { child: { fixed!: i32; optional?: string; deep: { flag: bool } } }
+type Group = { n: i32 }
+struct Bad { value: Group } // ERROR: un grupo no se guarda en campos
+struct Recursive { child: { owner: Recursive } } // ERROR: ciclo de campos por valor
+accept(x: A.child) {}
+main() {
+ missing: A.child = { deep: { flag: true } } // ERROR: falta el campo fixed
+ wrong: A.child = { fixed: "bad", deep: { flag: true } } // ERROR: esperaba i32
+ extra: A.child = { fixed: 1, deep: { flag: true }, typo: 2 } // ERROR: no tiene el campo typo
+ duplicate: A.child = { fixed: 1, fixed: 2, deep: { flag: true } } // ERROR: campo fixed repetido
+ a := A.child { fixed: 1, deep: { flag: true } }
+ a.fixed = 2 // ERROR: campo es fijo
+ b := B.child { fixed: 1, deep: { flag: false } }
+ accept(b) // ERROR: esperaba A.child
+ unknown: A.other = 1 // ERROR: tipo desconocido A.other
+}

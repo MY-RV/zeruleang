@@ -1,0 +1,12 @@
+present<T>(x: T?): bool => x != nil
+forward(x: i32?): bool => present(x)
+interface Check { check(x: i32?): bool }
+struct Box<T> { value: T }
+Box<T>.check(x: T?): bool => x != nil
+check<T: Check>(x: T): bool => x.check(1)
+main() {
+ stdo.line(present(3))
+ stdo.line(present<i32>(nil))
+ stdo.line(forward(4))
+ stdo.line(check(Box { value: 1 }))
+}

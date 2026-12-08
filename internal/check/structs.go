@@ -8,21 +8,59 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-func (c *checker) structLit(e *syntax.StructLit) ir.Expr {
+func (c *checker) structLit(e *syntax.StructLit, want ir.Type) ir.Expr {
 	s := c.structs[e.Name]
 	if s == nil {
 		c.errf(e.Pos, "tipo desconocido %s", e.Name)
 		return bad
 	}
+	if len(s.TypeParams) > 0 {
+		sub := map[*ir.TypeParam]ir.Type{}
+		args := []ir.Type{}
+		if len(e.TypeArgs) > 0 {
+			for _, a := range e.TypeArgs {
+				args = append(args, c.resolveType(a))
+			}
+		} else if hint, ok := want.(*ir.Struct); ok && hint.Base == s {
+			args = hint.Args
+		} else {
+			for _, f := range e.Fields {
+				if field := s.FieldByName(f.Name); field != nil {
+					c.inferStructField(field.Type, f.Value, sub)
+				}
+			}
+			c.inferConstraints(s.TypeParams, sub)
+			for _, tp := range s.TypeParams {
+				t := sub[tp]
+				if t == nil {
+					c.errf(e.Pos, "no se puede inferir %s; escribe %s<T> { … }", tp.Name, s.Name)
+					t = ir.Invalid
+				}
+				args = append(args, t)
+			}
+		}
+		if len(args) != len(s.TypeParams) {
+			c.errf(e.Pos, "%s pide %d tipos", s.Name, len(s.TypeParams))
+			return bad
+		}
+		c.checkConstraints(s.TypeParams, args, e.Pos)
+		s = ir.Instantiate(s, args)
+	} else if len(e.TypeArgs) > 0 {
+		c.errf(e.Pos, "%s no es genérico", s.Name)
+	}
+	return c.structFieldsLit(s, e.Pos, e.Fields)
+}
+
+func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.FieldValue) ir.Expr {
 	for _, field := range s.Fields {
-		c.memberVisible(field.Vis, s, e.Pos, "campo "+field.Name)
+		c.memberVisible(field.Vis, s, pos, "campo "+field.Name)
 		if s.Module != c.module {
-			c.typeVisible(field.Type, e.Pos)
+			c.typeVisible(field.Type, pos)
 		}
 	}
 	out := &ir.StructLit{Struct: s}
 	seen := map[string]bool{}
-	for _, f := range e.Fields {
+	for _, f := range fields {
 		field := s.FieldByName(f.Name)
 		if field == nil {
 			c.errf(f.Pos, "%s no tiene el campo %s", s.Name, f.Name)
@@ -44,7 +82,7 @@ func (c *checker) structLit(e *syntax.StructLit) ir.Expr {
 				out.Fields = append(out.Fields, ir.FieldValue{Field: f, Value: &ir.Nil{T: f.Type}})
 				continue
 			}
-			c.errf(e.Pos, "falta el campo %s en %s", f.Name, s.Name)
+			c.errf(pos, "falta el campo %s en %s", f.Name, s.Name)
 		}
 	}
 	return out
@@ -53,6 +91,8 @@ func (c *checker) structLit(e *syntax.StructLit) ir.Expr {
 // place identifica una variable y una ruta de campos, sin crear préstamos duraderos.
 func place(x ir.Expr) (*ir.Var, string) {
 	switch x := x.(type) {
+	case *ir.InterfaceValue:
+		return place(x.X)
 	case *ir.VarRef:
 		return x.Var, ""
 	case *ir.Unwrap:
@@ -236,16 +276,20 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 	if f.Type() == ir.String && op != "=" && v != nil {
 		c.loans = append(c.loans, loan{v, path, "&"})
 	}
-	if val == nil {
-		val = c.expr(s.Value, f.Type())
+	if op != "=" && c.method(f.Type(), operatorProtocol[op[:len(op)-1]], false) != nil {
+		defer c.hold(f)()
 	}
-	c.assignable(val, f.Type(), s.Value.ExprPos())
+	if val == nil {
+		val = c.expr(s.Value, c.compoundWant(f.Type(), op))
+	}
+	c.assignable(val, c.compoundWant(f.Type(), op), s.Value.ExprPos())
+	val = c.compoundValue(f.Type(), op, val, s.Value.ExprPos())
 	if v != nil {
 		if vi := c.lookup(v.Name); vi != nil {
 			c.useRoot(vi, e.Pos)
 		}
 	}
-	if op != "=" && f.Type() != ir.Invalid && !(ir.IsNumeric(f.Type()) || f.Type() == ir.String && op == "+=") {
+	if op != "=" && f.Type() != ir.Invalid && c.method(f.Type(), operatorProtocol[op[:len(op)-1]], false) == nil && !(ir.IsNumeric(f.Type()) || f.Type() == ir.String && op == "+=") {
 		c.errf(s.Pos, "%s no aplica a %s", op, f.Type())
 	}
 	if op == "=" && !syntaxIndexed(e) {
@@ -258,7 +302,7 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 			}
 		}
 	}
-	return &ir.FieldAssign{Target: f, Op: op, Value: val}
+	return &ir.FieldAssign{Target: f, Op: op, Value: val, Protocol: c.compoundProtocol(f.Type(), op, val, s.Pos)}
 }
 
 func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
@@ -300,4 +344,14 @@ func layoutType(t ir.Type) ir.Type {
 		return layoutType(o.Elem)
 	}
 	return t
+}
+
+func genericCopyField(t ir.Type) bool {
+	if _, ok := t.(*ir.TypeParam); ok {
+		return true
+	}
+	if o, ok := t.(*ir.Optional); ok {
+		return genericCopyField(o.Elem)
+	}
+	return smallField(t)
 }

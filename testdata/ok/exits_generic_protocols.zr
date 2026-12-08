@@ -1,0 +1,73 @@
+interface Named { name(): string }
+explicit interface Ready { ready(): bool }
+interface Duplicate { duplicate(): Self }
+struct Tag: Named, Ready, Duplicate { text: string }
+Tag.name(): string => this.text
+Tag.ready(): bool => true
+Tag.duplicate(): Self { return if true => clone this else => raise "Self" }
+struct Box<T: Named> { value: T }
+Box<T>.get(ok: bool): T {
+  defer { stdo.line("get defer") }
+  return if ok => this.value else => raise "get"
+} rescue(e) { defer { stdo.line("get rescue defer") }; return this.value }
+pick<T>(x: T, ok: bool): T {
+  defer { stdo.line("pick defer") }
+  return if ok => x else => raise "pick"
+} rescue(e) { return x }
+render<T: Named>(x: T, ok: bool): string { return if ok => x.name() else => raise "constraint" } rescue(e) { return "recuperado" }
+make(ok: bool): Named { return if ok => Tag { text: "interface" } else => raise "interface" }
+ready(ok: bool): Ready { return if ok => Tag { text: "ready" } else => raise "explicit" }
+fail<T>(): T { raise "never interface" }
+struct Lease<T: Stringable> { id: i32; value: T }
+Lease<T>.[dispose]() {
+  defer { stdo.line("dispose defer {this.id}") }
+  stdo.line("dispose {this.id}:{this.value}")
+  if this.id == 4 { raise "dispose" }
+} rescue(e) {
+  defer { stdo.line("dispose rescue defer") }
+  stdo.line("dispose rescue: {e}")
+}
+struct Pair { first: Lease<string>; second: Lease<string> }
+Pair.[dispose]() { defer { stdo.line("pair dispose defer") }; stdo.line("pair dispose") }
+struct Reader<T> { value: T }
+Reader<T>.[call](ok: bool): T {
+  defer { stdo.line("call defer") }
+  return if ok => this.value else => raise "call"
+} rescue(e) { return this.value }
+main() {
+  box := Box { value: Tag { text: "box" } }
+  tag := box.get(false)
+  stdo.line(tag.name())
+  stdo.line(pick("genérico", false))
+  stdo.line(render(tag, false))
+  named := make(true)
+  stdo.line(named.name())
+  status := ready(true)
+  stdo.line(status.ready())
+  copy := tag.duplicate()
+  stdo.line(copy.name())
+  { missing: Named = fail<Named>(); stdo.line(missing.name()) } rescue(e) { stdo.line(e) }
+  { stdo.line(render<Tag>(raise "argumento", true)) } rescue(e) { stdo.line(e) }
+  reader := Reader { value: "protocolo" }
+  stdo.line(reader(false))
+  {
+    first := Lease { id: 1, value: "uno" }
+    second := Lease { id: 2, value: "dos" }
+    defer { stdo.line("defer A") }
+    defer { stdo.line("defer B") }
+  }
+  #delayed {
+    { moved := Lease { id: 5, value: "cinco" }; defer#delayed { stdo.line("captura {moved.value}") } }
+    stdo.line("antes de captura")
+  }
+  {
+    pair := Pair { first: Lease { id: 6, value: "seis" }, second: Lease { id: 7, value: "siete" } }
+    defer { stdo.line("pair scope defer") }
+  }
+  { fourth := Lease { id: 4, value: "cuatro" } }
+  {
+    failed := Lease { id: 3, value: "tres" }
+    defer { stdo.line("defer fallo") }
+    raise "fallo"
+  } rescue(e) { stdo.line(e) }
+}

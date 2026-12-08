@@ -1,0 +1,15 @@
+struct Circle { radius: i32 }
+struct Rect { width: i32 }
+type Shape = Circle | Rect
+main() {
+  shape: Shape = Circle { radius: 1 }
+  switch#statement shape {
+    c: Circle => { return#statement c.radius } // ERROR: este scope no devuelve nada
+    r: Rect => {}
+  }
+  value := switch#value shape { c: Circle => { break#value }; r: Rect => 1 } // ERROR: necesita return valor
+  switch#again shape { c: Circle => { continue#again }; r: Rect => {} } // ERROR: no hay un for
+  stdo.line(c.radius) // ERROR: no existe
+  maybe: Shape? = nil
+  n := maybe?.radius // ERROR: revisa la unión con switch
+}

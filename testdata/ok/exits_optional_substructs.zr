@@ -1,0 +1,28 @@
+struct Circle { radius: i32 }
+struct Rect { width: i32 }
+type Shape = Circle | Rect
+type Kind = "casa" | "oficina"
+struct Usuario {
+  direccion: { calle: string; tipo: Kind; geo: { numero: i32 } }
+  shape: Shape
+}
+struct Wrap<T> { data: { value: T } }
+main() {
+  empty: Usuario? = nil
+  stdo.line(empty?.direccion.calle)
+  stdo.line(empty?.direccion.geo.numero)
+  user: Usuario? = Usuario { direccion: { calle: "Luna", tipo: "casa", geo: { numero: 4 } }, shape: Circle { radius: 5 } }
+  street := user?.direccion.calle
+  stdo.line(street)
+  stdo.line(user?.direccion.geo.numero)
+  kind := user?.direccion.tipo
+  if kind != nil { switch#kind kind { "casa" => { stdo.line("casa"); break#kind }; "oficina" => stdo.line("oficina") } }
+  shape := user?.shape
+  if shape != nil {
+    size := switch#size shape { c: Circle => { return#size c.radius }; r: Rect => r.width }
+    stdo.line(size)
+  }
+  if user != nil { stdo.line(user?.direccion.calle); stdo.line(user.direccion.calle) }
+  box: Wrap<string>? = Wrap { data: { value: "sub genérico" } }
+  stdo.line(box?.data.value)
+}

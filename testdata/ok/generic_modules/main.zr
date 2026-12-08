@@ -1,0 +1,8 @@
+import { Box as Crate, max as greater } from "./lib"
+main() {
+ b := Crate<string>:new("hola")
+ stdo.line(b.get())
+ stdo.line(greater(3, 7))
+ nested := Crate<Crate<i32>> { v: Crate<i32> { v: 9 } }
+ stdo.line(nested.v.v)
+}

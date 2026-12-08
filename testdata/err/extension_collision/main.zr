@@ -1,0 +1,6 @@
+import { Item } from "./model"
+extend { describe } from "./ops" // ERROR: choca con otro método
+extend { twice } from "./ops"
+extend { twice } from "./other" // ERROR: choca con otro método
+extend { hidden } from "./ops" // ERROR: es loc
+main() { }

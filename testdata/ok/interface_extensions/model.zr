@@ -1,0 +1,2 @@
+itn struct Item { n: i32 }
+Item.[string](): string => "item:{this.n}"

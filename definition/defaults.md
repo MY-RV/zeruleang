@@ -161,8 +161,8 @@ Formato: regla · referente · ejemplo corto.
 - Los imports no reexportan automáticamente sus nombres; solo se importan declaraciones
   propias del archivo destino. Los métodos viajan con la identidad del tipo importado.
   · JS (reexportación explícita), Rust (métodos inherentes)
-- Las rutas `zr:…` y los métodos declarados sobre tipos de otro archivo responden «todavía no»;
-  la biblioteca estándar y las extensiones quedan pendientes. · Decisiones de zerulean
+- Las rutas `zr:…` responden «todavía no»; la biblioteca estándar queda pendiente.
+  Los métodos de tipos ajenos se cargan exclusivamente con `extend`. · Decisiones de zerulean
 
 - `type Nombre = { … }` sigue las mismas marcas de visibilidad e imports que las demás
   declaraciones; importar su nombre no crea un valor en ejecución. Los tipos de sus campos
@@ -203,3 +203,150 @@ Formato: regla · referente · ejemplo corto.
   otro defer. Si varios fallan, se ejecutan todos en LIFO: durante un fallo original se
   conserva ese fallo; en una salida normal se propaga el último fallo ejecutado.
   · Rust (límites de closures), Go (limpieza durante unwinding)
+
+## Uniones e interfaces
+
+- Una unión no agrega identidad: aliases y uniones inline con el mismo conjunto de
+  miembros son intercambiables, sin importar el orden ni los duplicados; un tipo completo
+  incluye sus propios literales. · TS (uniones estructurales)
+- Una unión se amplía a otra que contiene todos sus casos; no se estrecha sin un `switch`.
+  Un entero sin sufijo toma el tipo del literal coincidente, o de un miembro entero en
+  cuyo rango quepa. · TS (subconjuntos), contexto numérico de Go
+- `as` valida el resultado de las operaciones aritméticas antes de las comparaciones;
+  el input se evalúa una sola vez y se presta durante la validación. · TS (precedencia),
+  Rust (evaluación y préstamos)
+- `c: Circle => …` liga el payload de una rama tipada de `switch`; el nombre solo existe
+  en esa rama y presta el valor, sin mover el sujeto. · Ejemplo provisional de zerulean,
+  Rust `match` sobre un préstamo
+- Las claves literales sobre un miembro de tipo completo comparan su valor; no cubren
+  todo ese tipo para exhaustividad. Se agrega `n: Tipo => …` o `else`. · Rust (patrones y guards)
+- Las uniones literales admiten strings, enteros con signo/sufijo y bool; conservan la
+  representación y los límites del primitivo. `s as Kind` devuelve `Kind?, error?`, con
+  exactamente un componente presente, igual que la validación de enums. · TS (sintaxis),
+  contrato de errores y narrowing de zerulean
+- Los parámetros prestados de interface conservan despacho estático al recibir un tipo
+  concreto; campos, retornos y arrays poseen un valor borrado con despacho dinámico.
+  `clone` copia el valor concreto completo. · Decisión de despacho de zerulean, Rust (traits)
+- `Self` en una firma de interface se sustituye por el tipo concreto que la cumple, también
+  dentro de arrays y opcionales. Los métodos que necesitan `Self` se llaman con un tipo
+  concreto mediante despacho estático; llamar esos métodos sobre valores borrados todavía
+  responde «todavía no». · Rust (compatibilidad de objetos de trait)
+- En una llamada estática a un método de interface con parámetro `Self`, pasar el mismo
+  receptor conserva la prueba del tipo concreto; combinar dos receptores borrados exige
+  una prueba que todavía no está implementada. · Rust (identidad de `Self`)
+- Al pasar `Self?` o `[Self]` a un método estático, `nil` y los literales construidos con
+  el mismo receptor (también `clone receptor`) conservan la prueba del tipo concreto.
+  Los elementos que necesitan propiedad y `*Self` copian el receptor prestado antes de
+  entregarlo; un `Self` prestado directo no copia. · Rust (`Self`, préstamos y `Clone`),
+  regla de copias de vistas de zerulean
+
+
+## Genéricos y contratos del preludio
+
+- Los tipos se escriben con `<T>`; las constraints múltiples se unen con `+`. Se infieren
+  desde el retorno esperado, los argumentos tipados y después los literales; un contrato
+  `Iterator<T>` / `Iterable<T>` también permite inferir su elemento. Si falta información,
+  se exigen argumentos explícitos. · TS (sintaxis), Rust (inferencia y límites)
+- Los contratos internos son `Equatable` (`==`), `Ordered` (`<` y derivados) y `Stringable`
+  (`[string]`), además de `Iterator<T>` / `Iterable<T>`. Los primitivos satisfacen los
+  contratos de sus operadores; los structs deben aportar el protocolo visible.
+  Las interfaces del usuario también sirven como constraints. · Rust (trait bounds)
+- `Ordered` incluye igualdad en el contrato genérico. Cuando solo existe `[<]`, el soporte
+  de orden usa igualdad inducida: `!(a < b) && !(b < a)`; eso no habilita `a == b` sobre
+  el tipo concreto sin `[==]`. · Rust (`PartialOrd: PartialEq`), limitado al contrato interno
+- Un parámetro genérico sin marca presta una vista de `T`; devolverla o guardarla copia
+  su contenido, igual que los demás préstamos de zerulean. Las instancias de structs con campos
+  primitivos copiables se copian; con strings u otros campos propios, se mueven.
+  Los tipos genéricos se conservan en la salida, con límites para las copias. · Rust (`Clone`, `Copy`)
+- `Self` en un método significa el tipo receptor completo, incluidos sus argumentos.
+  Los parámetros del receptor se declaran en el struct; especializar métodos solamente
+  para argumentos concretos todavía no está soportado. · Rust (`Self`, `impl<T>`)
+- Un parámetro de struct debe aparecer en sus campos. La recursión genérica que cambia
+  argumentos en cada nivel todavía no está soportada. · Rust (parámetros usados y tamaño finito)
+
+## Protocolos y extensiones
+
+- Los operadores evalúan sus operandos una sola vez, de izquierda a derecha; `>` / `<=`
+  conservan ese orden aunque inviertan el receptor de `[<]`. `+=` y los demás compuestos
+  llaman al operador base y guardan el resultado, también en campos y elementos de arrays.
+  · Rust (evaluación y operadores), fórmulas decididas de zerulean
+- Los protocolos de comparación reciben el otro valor por lectura. Los demás operadores
+  respetan las marcas de sus parámetros. Los unarios y binarios `[-]` se distinguen por
+  el número de parámetros. `!` sobre enteros complementa los bits. · Rust
+- `[[]]` es un getter con uno o varios argumentos y retorno por valor; asignar a ese índice
+  todavía no está soportado. `[[]]` y `[call]` se bajan a llamadas estáticas propias;
+  los demás protocolos usan los traits correspondientes del backend. · Decisiones de zerulean,
+  Rust (getter y llamadas tipadas)
+- Un tipo con `[dispose]` no se copia implícitamente; mover uno de sus campos, aun dentro
+  de otro struct, no compila: se usa `clone` para conservar el valor completo hasta el cierre.
+  · Rust (`Drop`)
+- `[dispose]` en un enum todavía no está soportado; los enums conservan su contrato de copia.
+  · Rust (incompatibilidad entre `Drop` y `Copy`)
+- Un `next(): T?` de instancia, de lectura o exclusivo, cumple `Iterator<T>`; un receptor
+  por valor no lo cumple. Sin `[iterator]`, el `for` entrega el cursor; con `[iterator]`,
+  presta la colección y obtiene un cursor nuevo. Los arrays cumplen `Iterable<T>`.
+  · Rust (`Iterator`, `IntoIterator`)
+- Un valor anotado `Iterator<T>` posee su cursor y se representa con despacho dinámico interno;
+  clonarlo copia el estado actual. `Iterable<T>` conserva una fuente propia y produce
+  cursores independientes. Los cursores concretos y los genéricos conservan despacho estático.
+  · Rust (iteradores propios y trait objects)
+- Una extensión sin marca de visibilidad se puede cargar con `extend`; `loc` la limita
+  al archivo. Un alias cambia solo el nombre visible del método. Los métodos ajenos no
+  se importan con `import`, no se reexportan transitivamente y no reciben acceso `prv`.
+  · Decisiones de zerulean, JS (alias y módulos), C# (extensiones)
+- Las llamadas a extensiones eligen explícitamente el método importado, incluso cuando
+  el tipo de salida tiene un método del mismo nombre. Las extensiones sobre interfaces
+  se aplican a los tipos que cumplen el contrato visible en ese archivo. · C# (scope de extensiones), decisiones de zerulean
+
+- Las interfaces declaradas e importadas sirven como constraints de funciones, métodos
+  y structs; su identidad es la declaración, también bajo alias. Una interface del
+  usuario llamada `Ordered` tiene prioridad sobre el contrato interno de ese nombre.
+  · Rust (bounds nominales), scope léxico de TS
+- Los métodos visibles de extensiones cuentan al comprobar una interface, incluso con
+  alias y sobre primitivos; el adaptador conserva la función elegida y rechaza selecciones
+  contradictorias para el mismo par tipo/interface. Los protocolos se declaran en la
+  firma de la interface con su nombre entre corchetes. · Go (conformidad), decisiones de zerulean
+- Un parámetro `T: A` solo acredita los bounds declarados; para enviarlo a `T: B` se
+  agrega también `B`. Las interfaces sin `Self` almacenadas como valores pueden usarse
+  como tipos genéricos que cumplen su propia interface. · Rust (prueba explícita de bounds)
+
+## Sub-structs de campos
+
+- Cada `{ … }` escrito directamente como tipo de un campo crea un tipo nominal por
+  su ruta; dos campos de igual forma siguen siendo tipos distintos. Los alias de grupos
+  conservan su regla: no se almacenan en campos. · Decisión de zerulean, nominalidad de Rust
+- El sub-struct hereda la visibilidad del tipo padre; la marca del campo que lo contiene
+  controla el acceso al valor por separado. Sus campos y métodos siguen las reglas
+  normales de visibilidad, préstamos, movimientos y `!` / `?`. · Rust, visibilidad de zerulean
+- Un literal contextual `{ … }` construye el sub-struct esperado en campos, variables,
+  argumentos, retornos y arrays; en un cuerpo arrow con bloque se conserva `return`, o
+  se escribe `=> ({ … })` para el literal. · Regla de posición de zerulean, sintaxis de TS
+- Los hijos de un struct genérico capturan solo los parámetros usados en sus campos,
+  incluidos los descendientes. Se nombran `Padre.campo<T>` y sus métodos se declaran
+  `Padre.campo<T>.metodo()`. La inferencia recorre los literales contextuales anidados.
+  · Rust (parámetros usados), sintaxis por ruta de zerulean
+
+- Un sub-struct captura también los parámetros que aparecen en las constraints de los
+  parámetros que usa; se infieren a partir de esos contratos. · Rust (bounds dependientes)
+- Especializar un parámetro genérico conserva el préstamo de su firma original aunque
+  el tipo concreto sea copiable. · Rust (ABI de funciones genéricas)
+- Las uniones con miembros que contienen parámetros de tipo todavía responden
+  «todavía no»; las uniones concretas y las uniones literales dentro de structs genéricos
+  conservan su comportamiento. · Límite de esta integración; evita representaciones
+  ambiguas cuando una especialización absorbe un caso literal
+
+## Limpieza al combinar scopes y protocolos
+
+- Al salir de un scope, primero corren sus `defer` registrados en orden inverso; después
+  se destruyen sus locales propios en orden inverso de declaración. Vale también al
+  salir por `return#`, `break`, `raise` o una limitación nativa. Una captura movida pertenece
+  al callback: se destruye al terminar ese callback, antes del siguiente.
+  · Rust (`Drop` y propiedad de closures), orden explícito de limpieza de zerulean
+- El cuerpo de `[dispose]` es un método con su propio scope: sus `defer` terminan antes
+  de volver del método, y después se destruyen los campos del valor en orden de declaración.
+  Un `rescue` del método atrapa las limitaciones de su cuerpo y su limpieza local.
+  · Rust (`Drop` del valor antes del de sus campos), scopes de zerulean
+- `?.` conserva el tipo nominal de los sub-structs y puede producir una unión opcional
+  al seleccionar un campo de unión. Para acceder al payload de una unión se estrecha
+  primero con un `switch` tipado; no se inventan campos comunes entre sus miembros.
+  · Nominalidad y narrowing de zerulean, Rust (acceso a payloads por patrón)

@@ -1,0 +1,4 @@
+import { Item } from "./model"
+string.shout(): string { return "{this}!" }
+i32.clamp(min: i32, max: i32): i32 { return min * 100 + max }
+Item.describe(): string { return "extension:{n}" }

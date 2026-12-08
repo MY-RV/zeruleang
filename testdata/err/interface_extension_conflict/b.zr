@@ -1,0 +1,4 @@
+import { Item, Named } from "./model"
+extend { describe } from "./b.ext"
+show<T: Named>(x: T): string => x.describe()
+itn runB(): string => show(Item {}) // ERROR: implementaciones distintas

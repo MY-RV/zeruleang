@@ -1,0 +1,8 @@
+struct Count { n: i32 }
+Count.[<](other: Count): bool { return n < other.n }
+make(n: i32): Count { stdo.write(n); return Count { n } }
+main() {
+  stdo.line(make(1) > make(2))
+  stdo.line(make(1) <= make(2))
+  stdo.line(make(1) >= make(2))
+}

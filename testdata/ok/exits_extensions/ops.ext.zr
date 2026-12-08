@@ -1,0 +1,5 @@
+import { Box } from "./model"
+Box<T>.recover(ok: bool): T {
+  defer { stdo.line("ext defer") }
+  return if ok => this.value else => raise "ext"
+} rescue(e) { return this.value }

@@ -10,7 +10,7 @@ import (
 )
 
 // Nombres del preludio: no se pueden declarar.
-var prelude = map[string]bool{"stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true}
+var prelude = map[string]bool{"stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true}
 
 type varInfo struct {
 	group *ir.GroupValue
@@ -136,39 +136,51 @@ type loan struct {
 }
 
 type checker struct {
-	deferViews     map[*ir.Var]bool
-	deferredMut    map[string]map[*ir.Var]bool
-	deferReturns   []*blockReturn
-	deferLoops     []int
-	varIterations  map[*ir.Var]*loopCtx
-	failureFrames  []*state
-	blockScopes    []string
-	deferred       map[*ir.Var]map[string]bool
-	varScopes      map[*ir.Var]string
-	deferDepth     int
-	defaultHelpers map[syntax.Expr]*ir.Func
-	aliasActive    map[string]bool
-	reserved       map[string]bool
-	aliases        map[string]*groupAlias
-	slots          map[*ir.Func][]paramSlot
-	blockReturn    *blockReturn
-	serial         int
-	defaultActive  map[syntax.Expr]bool
-	entry          *ir.Func
-	module         *ir.Module
-	imports        map[string]bool
-	methods        map[ir.Type]map[string]*ir.Func
-	loans          []loan
-	structs        map[string]*ir.Struct
-	enums          map[string]*ir.Enum
-	errs           []syntax.Error
-	funcs          map[string]*ir.Func
-	fpos           map[string]syntax.Pos
-	scope          *scope
-	fn             *ir.Func
-	st             *state
-	loops          []*loopCtx
-	depth          map[*ir.Var]int
+	deferViews        map[*ir.Var]bool
+	deferredMut       map[string]map[*ir.Var]bool
+	deferReturns      []*blockReturn
+	deferLoops        []int
+	varIterations     map[*ir.Var]*loopCtx
+	failureFrames     []*state
+	blockScopes       []string
+	deferred          map[*ir.Var]map[string]bool
+	varScopes         map[*ir.Var]string
+	deferDepth        int
+	defaultHelpers    map[syntax.Expr]*ir.Func
+	aliasActive       map[string]bool
+	reserved          map[string]bool
+	aliases           map[string]*groupAlias
+	slots             map[*ir.Func][]paramSlot
+	blockReturn       *blockReturn
+	serial            int
+	defaultActive     map[syntax.Expr]bool
+	entry             *ir.Func
+	module            *ir.Module
+	imports           map[string]bool
+	methods           map[ir.Type]map[string]*ir.Func
+	loans             []loan
+	structs           map[string]*ir.Struct
+	enums             map[string]*ir.Enum
+	errs              []syntax.Error
+	funcs             map[string]*ir.Func
+	fpos              map[string]syntax.Pos
+	scope             *scope
+	fn                *ir.Func
+	st                *state
+	loops             []*loopCtx
+	depth             map[*ir.Var]int
+	conformanceActive map[conformanceKey]bool
+	methodAmbiguities map[methodKey]bool
+	pendingBounds     []typeBounds
+	interfaces        map[string]*ir.Interface
+	unionTypes        map[string]*ir.Union
+	allowSelf         bool
+	concreteChanged   bool
+	visibleActive     map[ir.Type]bool
+	headers           bool
+	pending           []constraintCheck
+	typeParams        map[string]*ir.TypeParam
+	extensions        map[ir.Type]map[string]*ir.Func
 }
 
 // Check revisa un programa de un archivo.
@@ -180,6 +192,7 @@ func (c *checker) errf(p syntax.Pos, f string, a ...any) {
 
 func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.fn = fn
+	c.typeParams = c.functionTypes(fn)
 	c.scope = &scope{vars: map[string]*varInfo{}}
 	c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}}
 	c.loops = nil
@@ -230,6 +243,8 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 		c.errf(pos, "%s ya existe (línea %d); zerulean no permite redeclarar ni tapar nombres: usa otro, o _%s si es re-inicializable", name, old.pos.Line, name)
 	case c.funcs[name] != nil:
 		c.errf(pos, "%s ya existe: es una función (línea %d)", name, c.fpos[name].Line)
+	case c.interfaces[name] != nil:
+		c.errf(pos, "%s ya existe: es una interface", name)
 	case c.aliases[name] != nil:
 		c.errf(pos, "%s ya existe: es una forma de grupo", name)
 	case c.enums[name] != nil:
@@ -272,6 +287,17 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 // consume: guardar o devolver una variable dueña la mueve (x := y mueve).
 func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	switch x := x.(type) {
+	case *ir.UnionConvert:
+		x.X = c.consume(x.X, to, p)
+		return x
+	case *ir.UnionValue:
+		if x.X != nil {
+			x.X = c.consume(x.X, to, p)
+		}
+		return x
+	case *ir.InterfaceValue:
+		x.X = c.consume(x.X, to, p)
+		return x
 	case *ir.Some:
 		x.X = c.consume(x.X, to, p)
 		return x
@@ -294,6 +320,12 @@ func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		return x
 	}
 	v, path := place(x)
+	if path != "" && disposableParent(x) != nil {
+		st := disposableParent(x)
+		c.errf(p, "no se mueve un campo de %s con [dispose]; usa clone", st.Name)
+		return &ir.Clone{X: x}
+	}
+
 	if v == nil {
 		return x
 	}
@@ -396,7 +428,7 @@ func valueOrError(f *ir.Func) bool {
 		}
 		count++
 		switch v := r.Value.(type) {
-		case *ir.Checked, *ir.EnumLookup:
+		case *ir.Checked, *ir.EnumLookup, *ir.UnionLookup:
 			return
 		case *ir.Call:
 			if v.Func.ValueOrError {
@@ -431,4 +463,25 @@ func optionalField(x ir.Expr) bool {
 		return optionalField(x.X)
 	}
 	return false
+}
+
+func disposableParent(x ir.Expr) *ir.Struct {
+	switch x := x.(type) {
+	case *ir.FieldRef:
+		if st, ok := x.X.Type().(*ir.Struct); ok {
+			base := st
+			if base.Base != nil {
+				base = base.Base
+			}
+			if base.Protocols["[dispose]"] != nil {
+				return base
+			}
+		}
+		return disposableParent(x.X)
+	case *ir.Index:
+		return disposableParent(x.X)
+	case *ir.Unwrap:
+		return disposableParent(x.X)
+	}
+	return nil
 }

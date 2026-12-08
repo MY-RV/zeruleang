@@ -1,0 +1,47 @@
+type Kind = "llm" | "email" | "cleanup"
+type Code = -1 | 0 | 2
+struct Circle { radius: i32 }
+struct Rect { width: i32 }
+type Shape = Circle | Rect
+type Choice = "x" | Circle
+isX(x: Choice): bool => x == "x"
+struct Task { kind: Kind, shape: Shape }
+kind(): Kind => "email"
+label(k: Kind): string => switch k {
+ "llm" => "model"
+ "email", "cleanup" => "other"
+}
+area(s: Shape): i32 => switch s {
+ c: Circle => c.radius * c.radius
+ r: Rect => r.width
+}
+parse(s: string): Kind?, error? => s as Kind
+size(s: u32 | "unbounded"): u32 => switch s {
+ n: u32 => n
+ "unbounded" => 99u32
+}
+main() {
+ k: Kind = kind()
+ stdo.line("{k}: {label(k)}")
+ stdo.line(k == "email")
+ stdo.line("llm" != k)
+ code: Code = -1
+ switch code { -1 => stdo.line("negative"); 0, 2 => stdo.line("positive") }
+ t := Task { kind: "cleanup", shape: Circle { radius: 3 } }
+ stdo.line(area(t.shape))
+ shape: Shape = Rect { width: 8 }
+ stdo.line(area(shape))
+ stdo.line(area(shape))
+ stdo.line(size(12u32))
+ stdo.line(size("unbounded"))
+ v, err := "email" as Kind
+ if err == nil { stdo.line(v) }
+ bad, problem := parse("bad")
+ if problem != nil { stdo.line("invalid") }
+ good, issue := parse("llm")
+ if issue != nil { return }
+ stdo.line(good)
+ stdo.line(label(good))
+ stdo.line(isX("x"))
+ stdo.line(isX(Circle { radius: 1 }))
+}

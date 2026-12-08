@@ -50,11 +50,22 @@ retornos múltiples `A, B` y destructuring `a, b := f()` / `a, b = f()`, con nar
 de locales y de parejas verificadas `T?, error?`.
 `struct` (campos `!` y `?`), métodos `T.m` / `&T.m` / `*T.m` / `T:m` con `this`, marcas de
 parámetros, arrays `[T]` (`push`, `.len`, índices, `for i, v in`).
+Un campo `direccion: { calle: string }` crea el sub-struct `Usuario.direccion`, con
+literales contextuales, métodos e identidad propia; también admite padres genéricos.
 
 Programas de varios archivos con `import { Job, greet as hello } from "./util/jobs"`
 (`.zr` implícito), imports transitivos y ciclos. Cada archivo tiene sus propios nombres.
 Sin marca, las declaraciones son `loc`; `itn` / `pub` permiten importarlas. Los campos y
 métodos heredan la visibilidad del struct, con `prv` limitado a sus propios métodos.
 `export` y los imports `zr:…` responden "todavía no".
+
+Genéricos en funciones, métodos y structs (`max<T: Ordered>`, `Box<T>`), con argumentos
+explícitos o inferidos y `Self`. Contratos internos `Ordered`, `Equatable`, `Stringable`,
+`Iterator<T>` / `Iterable<T>` y las interfaces del usuario como constraints (`T: Named`).
+
+Protocolos `T.[string]`, `[==]`, `[<]`, operadores aritméticos / bits, unarios, `[[]]`,
+`[call]`, `[iterator]` y `[dispose]`. `for` recorre cursores con `next(): T?` y colecciones
+que producen uno con `[iterator]`. Extensiones de lectura sobre tipos ajenos y primitivos:
+`extend { shout, describe as banner } from "./strings.ext"`.
 
 Lo demás responde "todavía no".

@@ -30,22 +30,29 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	defaultActive := map[syntax.Expr]bool{}
 	reserved := map[string]bool{}
 	aliases := map[*ir.GroupDecl]*groupAlias{}
+	unionTypes := map[string]*ir.Union{}
+	interfaceDecls := map[*ir.Interface]*syntax.InterfaceDecl{}
 	for _, file := range files {
 		m := &ir.Module{Path: file.Path}
 		prog.Modules = append(prog.Modules, m)
 		c := &checker{module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
+		c.interfaces = map[string]*ir.Interface{}
+		c.unionTypes = unionTypes
 		c.defaultHelpers = map[syntax.Expr]*ir.Func{}
 		c.aliases = map[string]*groupAlias{}
 		c.aliasActive = map[string]bool{}
 		c.slots = slots
 		c.defaultActive = defaultActive
 		c.reserved = reserved
+		c.headers = true
+		c.extensions = map[ir.Type]map[string]*ir.Func{}
+		c.typeParams = map[string]*ir.TypeParam{}
 		c.reserveSyntax(file)
 		cs[file] = c
 		declarations[file] = map[string]ir.Declaration{}
 		for _, d := range file.Types {
 			_, primitive := ir.Lookup(d.Name)
-			if primitive || prelude[d.Name] || d.Name == "this" || declarations[file][d.Name] != nil {
+			if primitive || prelude[d.Name] || d.Name == "this" || d.Name == "Self" || declarations[file][d.Name] != nil {
 				c.errf(d.Pos, "%s ya existe o está reservado", d.Name)
 				continue
 			}
@@ -59,9 +66,29 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			aliases[decl] = a
 			declarations[file][d.Name] = decl
 		}
+
+		for _, d := range file.Interfaces {
+			if declarations[file][d.Name] != nil || prelude[d.Name] && !builtinConstraintName(d.Name) || d.Name == "Self" || d.Name == "this" {
+				c.errf(d.Pos, "%s ya existe o está reservado", d.Name)
+				continue
+			}
+			if _, ok := ir.Lookup(d.Name); ok {
+				c.errf(d.Pos, "%s ya existe o está reservado", d.Name)
+				continue
+			}
+			i := &ir.Interface{Name: d.Name, Module: m, Vis: visibility(d.Vis, "loc"), Explicit: d.Explicit}
+			if i.Vis == "prv" {
+				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+			}
+			c.interfaces[d.Name] = i
+			declarations[file][d.Name] = i
+			interfaceDecls[i] = d
+			m.Interfaces = append(m.Interfaces, i)
+			prog.Interfaces = append(prog.Interfaces, i)
+		}
 		for _, d := range file.Structs {
 			_, primitive := ir.Lookup(d.Name)
-			if primitive || prelude[d.Name] || d.Name == "this" || declarations[file][d.Name] != nil {
+			if primitive || prelude[d.Name] || d.Name == "this" || d.Name == "Self" || declarations[file][d.Name] != nil {
 				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
 				continue
 			}
@@ -69,12 +96,15 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			if vis == "prv" {
 				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
 			}
-			st := &ir.Struct{Name: d.Name, Vis: vis, Module: m}
+			st := &ir.Struct{Name: d.Name, Vis: vis, Module: m, Protocols: map[string]*ir.Func{}}
+			st.TypeParams = c.makeTypeParams(d.TypeParams)
+			c.typeParams = nil
 			c.structs[d.Name] = st
 			declarations[file][d.Name] = st
 			structDecls[st] = d
 			m.Structs = append(m.Structs, st)
 			prog.Structs = append(prog.Structs, st)
+			c.substructHeaders(st, d, prog, structDecls)
 		}
 		c.enumHeaders(file, prog)
 		for _, en := range m.Enums {
@@ -89,7 +119,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				continue
 			}
 			_, primitive := ir.Lookup(d.Name)
-			if primitive || prelude[d.Name] || d.Name == "this" || declarations[file][d.Name] != nil {
+			if primitive || prelude[d.Name] || d.Name == "this" || d.Name == "Self" || declarations[file][d.Name] != nil {
 				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
 				continue
 			}
@@ -98,6 +128,8 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
 			}
 			fn := &ir.Func{Name: d.Name, Vis: vis, Module: m, Ret: ir.Void}
+			fn.TypeParams = c.makeTypeParams(d.TypeParams)
+			c.typeParams = nil
 			c.funcs[d.Name], c.fpos[d.Name], declarations[file][d.Name], funcDecls[fn] = fn, d.Pos, fn, d
 			m.Funcs = append(m.Funcs, fn)
 			prog.Funcs = append(prog.Funcs, fn)
@@ -106,6 +138,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	for _, file := range files {
 		c := cs[file]
 		for _, imp := range file.Imports {
+			if imp.Extend {
+				continue
+			}
 			if imp.Target == nil {
 				continue
 			} // el driver informa errores de carga
@@ -124,17 +159,21 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 					continue
 				}
 				_, primitive := ir.Lookup(name.Alias)
-				if declarations[file][name.Alias] != nil || c.imports[name.Alias] || primitive || prelude[name.Alias] || name.Alias == "this" {
+				_, ifaceImport := d.(*ir.Interface)
+				if declarations[file][name.Alias] != nil || c.imports[name.Alias] || primitive || prelude[name.Alias] && !(ifaceImport && builtinConstraintName(name.Alias)) || name.Alias == "this" || name.Alias == "Self" {
 					c.errf(imp.Pos, "%s ya existe en el módulo; renombra el import con as", name.Alias)
 					continue
 				}
 				c.imports[name.Alias] = true
 				c.module.Imports = append(c.module.Imports, ir.Import{Name: name.Alias, Decl: d})
 				switch d := d.(type) {
+				case *ir.Interface:
+					c.interfaces[name.Alias] = d
 				case *ir.GroupDecl:
 					c.aliases[name.Alias] = aliases[d]
 				case *ir.Struct:
 					c.structs[name.Alias] = d
+					c.importSubstructs(name.Alias, d)
 				case *ir.Enum:
 					c.enums[name.Alias] = d
 				case *ir.Func:
@@ -144,8 +183,27 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		}
 	}
 	for _, file := range files {
+		cs[file].resolveBounds()
+	}
+	for _, file := range files {
 		c := cs[file]
+
+		for _, i := range c.module.Interfaces {
+			c.interfaceSignatures(i, interfaceDecls[i])
+		}
 		for _, st := range c.module.Structs {
+			c.typeParams = map[string]*ir.TypeParam{}
+			for _, p := range st.TypeParams {
+				c.typeParams[p.Name] = p
+			}
+			for _, te := range structDecls[st].Interfaces {
+				if i, ok := c.resolveType(te).(*ir.Interface); ok {
+					st.Interfaces = append(st.Interfaces, i)
+				} else {
+					c.errf(te.Pos, "%s no es una interface", te.Name)
+				}
+			}
+
 			for _, d := range structDecls[st].Fields {
 				if st.FieldByName(d.Name) != nil {
 					c.errf(d.Pos, "campo %s repetido en %s", d.Name, st.Name)
@@ -162,12 +220,17 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				st.Fields = append(st.Fields, &ir.Field{Name: d.Name, Type: t, Fixed: d.Fixed, Optional: d.Optional, Vis: visibility(d.Vis, st.Vis)})
 			}
 			st.Small = true
+			st.CopyGeneric = len(st.TypeParams) > 0
 			for _, f := range st.Fields {
 				if !smallField(f.Type) {
 					st.Small = false
 				}
+				if !genericCopyField(f.Type) {
+					st.CopyGeneric = false
+				}
 			}
 		}
+		c.typeParams = nil
 		for _, d := range file.Funcs {
 			if d.Receiver == "" {
 				continue
@@ -177,9 +240,39 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				c.errf(d.Pos, "tipo desconocido %s", d.Receiver)
 				continue
 			}
-			if owner.(ir.Declaration).DeclModule() != c.module {
-				c.errf(d.Pos, "todavía no: métodos en tipos de otro archivo")
+			if st, ok := owner.(*ir.Struct); ok && len(d.ReceiverArgs) > 0 {
+				valid := len(d.ReceiverArgs) == len(st.TypeParams)
+				if valid {
+					for i, a := range d.ReceiverArgs {
+						if a.Name != st.TypeParams[i].Name || len(a.Args) > 0 {
+							valid = false
+						}
+					}
+				}
+				if !valid {
+					c.errf(d.Pos, "todavía no: especializar el receptor; usa los parámetros de %s", st.Name)
+					continue
+				}
+			}
+			extension := true
+			fallback := "itn"
+			if decl, ok := owner.(ir.Declaration); ok {
+				extension = decl.DeclModule() != c.module
+				fallback = decl.Visibility()
+			}
+			if owner.Kind() == ir.KInterface {
+				extension = true
+			}
+			if extension && (d.ReceiverMark != "" || d.Associated || d.Protocol) {
+				c.errf(d.Pos, "una extensión solo lee; quita la marca, : o el protocolo")
 				continue
+			}
+			if extension {
+				fallback = "itn"
+			}
+			table := methods
+			if extension {
+				table = c.extensions
 			}
 			if en, ok := owner.(*ir.Enum); ok {
 				if d.Associated && (d.Name == "values" || d.Name == "fromKey" || d.Name == "fromValue") {
@@ -190,38 +283,141 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 					c.errf(d.Pos, "los casos de %s se copian; quita la marca del receptor", en.Name)
 				}
 			}
-			if methods[owner] == nil {
-				methods[owner] = map[string]*ir.Func{}
+			if table[owner] == nil {
+				table[owner] = map[string]*ir.Func{}
 			}
-			if methods[owner][d.Name] != nil {
+			if table[owner][d.Name] != nil {
 				c.errf(d.Pos, "%s ya existe en %s", d.Name, d.Receiver)
 				continue
 			}
-			fn := &ir.Func{Name: d.Name, Owner: owner, Associated: d.Associated, Vis: visibility(d.Vis, owner.(ir.Declaration).Visibility()), Module: c.module, Ret: ir.Void}
+			fn := &ir.Func{Name: d.Name, Owner: owner, Associated: d.Associated, Vis: visibility(d.Vis, fallback), Module: c.module, Ret: ir.Void, Extension: extension, Protocol: d.Protocol}
+			c.typeParams = c.functionTypes(fn)
+			fn.TypeParams = c.makeTypeParams(d.TypeParams)
 			if !d.Associated {
-				fn.Receiver = &ir.Var{Name: "this", Type: owner, Param: true, Mode: d.ReceiverMark}
+				fn.Receiver = &ir.Var{Name: "this", Type: selfType(owner), Param: true, Mode: d.ReceiverMark}
 			}
-			methods[owner][d.Name], funcDecls[fn] = fn, d
+			table[owner][d.Name], funcDecls[fn] = fn, d
+			if d.Protocol {
+				if st, ok := owner.(*ir.Struct); ok {
+					if d.Name == "[dispose]" {
+						st.Small = false
+						st.CopyGeneric = false
+					}
+					st.Protocols[d.Name] = fn
+				}
+			}
 			c.module.Funcs = append(c.module.Funcs, fn)
 			prog.Funcs = append(prog.Funcs, fn)
 		}
+	}
+	for _, file := range files {
+		cs[file].resolveBounds()
+	}
+	for _, file := range files {
+		c := cs[file]
+		for _, st := range c.module.Structs {
+			c.validateStructLayout(st, structDecls[st].Pos)
+		}
+	}
+
+	for _, file := range files {
+		c := cs[file]
 		for _, fn := range c.module.Funcs {
+			c.fn = fn
+			c.typeParams = c.functionTypes(fn)
 			d := funcDecls[fn]
 			if d.Ret != nil {
 				fn.Ret = c.resolveType(d.Ret)
 			}
 			c.signature(fn, d)
+			if fn.Name == "next" && len(fn.Params) == 0 {
+				if opt, ok := fn.Ret.(*ir.Optional); ok {
+					if st, ok := fn.Owner.(*ir.Struct); ok {
+						st.IteratorElem = opt.Elem
+					}
+				}
+			}
+			if fn.Protocol {
+				c.protocolSignature(fn, d.Pos)
+			}
+		}
+		c.fn = nil
+		c.typeParams = nil
+	}
+	for _, file := range files {
+		c := cs[file]
+		for _, imp := range file.Imports {
+			if !imp.Extend || imp.Target == nil {
+				continue
+			}
+			target := cs[imp.Target]
+			for _, n := range imp.Names {
+				found := false
+				for owner, ms := range target.extensions {
+					fn := ms[n.Name]
+					if fn == nil || fn.Module != target.module {
+						continue
+					}
+					found = true
+					if fn.Vis != "itn" && fn.Vis != "pub" {
+						c.errf(n.Pos, "la extensión %s es loc; usa itn o pub", n.Name)
+						continue
+					}
+					c.signatureVisible(fn, n.Pos)
+					if c.extensions[owner] == nil {
+						c.extensions[owner] = map[string]*ir.Func{}
+					}
+					if n.Alias == "_" {
+						continue
+					}
+					if c.extensions[owner][n.Alias] != nil || methods[owner][n.Alias] != nil {
+						c.errf(n.Pos, "la extensión %s choca con otro método; renómbrala con as", n.Alias)
+						continue
+					}
+					c.extensions[owner][n.Alias] = fn
+				}
+				if !found {
+					c.errf(n.Pos, "%s no es una extensión de %s; usa import para declaraciones", n.Name, imp.Path)
+				}
+			}
 		}
 	}
+
+	for _, file := range files {
+		c := cs[file]
+		for _, fn := range c.module.Funcs {
+			if fn.Name == "[iterator]" && c.iterElement(fn.Ret, false) == nil {
+				c.errf(funcDecls[fn].Pos, "[iterator] debe devolver un Iterator<T>; agrega next(): T? al retorno")
+			}
+		}
+	}
+	ir.RefreshInstances()
+	for _, file := range files {
+		c := cs[file]
+		c.headers = false
+		for _, p := range c.pending {
+			c.checkConstraints(p.ps, p.args, p.pos)
+		}
+		c.pending = nil
+	}
+
 	for _, file := range files {
 		c := cs[file]
 		for _, d := range file.Types {
 			a := c.aliases[d.Name]
 			if a != nil && a.owner == c {
 				t := c.resolveAlias(a)
-				if t != ir.Invalid && t.Kind() != ir.KGroup {
-					c.errf(d.Pos, "type necesita una forma de grupo: type %s = { campos }", d.Name)
+				if t != ir.Invalid && t.Kind() != ir.KGroup && t.Kind() != ir.KUnion {
+					c.errf(d.Pos, "type necesita una forma de grupo o una unión: type %s = { campos } o A | B", d.Name)
 				}
+			}
+		}
+	}
+	for _, file := range files {
+		c := cs[file]
+		for _, st := range c.module.Structs {
+			for _, i := range st.Interfaces {
+				c.conforms(st, i, structDecls[st].Pos, true)
 			}
 		}
 	}
@@ -251,7 +447,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	for _, file := range files {
 		c := cs[file]
 		for _, imp := range file.Imports {
-			if imp.Target == nil {
+			if imp.Target == nil || imp.Extend {
 				continue
 			}
 			for _, n := range imp.Names {
@@ -274,11 +470,18 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		}
 		visiting[st] = true
 		for _, f := range st.Fields {
-			if child, ok := layoutType(f.Type).(*ir.Struct); ok {
+			for _, child := range layoutStructs(f.Type) {
 				if visiting[child] {
 					for _, c := range cs {
 						if c.module == st.Module {
-							c.errf(structDecls[st].Pos, "%s contiene un ciclo de campos por valor; usa otro tipo", st.Name)
+							decl := structDecls[st]
+							if decl == nil && st.Base != nil {
+								decl = structDecls[st.Base]
+							}
+							if decl == nil {
+								continue
+							}
+							c.errf(decl.Pos, "%s contiene un ciclo de campos por valor; usa otro tipo", st.Name)
 						}
 					}
 				} else {
@@ -297,8 +500,8 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	}
 	if main := entry.funcs["main"]; main == nil || main.Module != entry.module {
 		entry.errf(syntax.Pos{Line: 1, Col: 1}, "falta main(): el programa arranca ahí")
-	} else if d := funcDecls[main]; len(d.Params) > 0 || d.Ret != nil {
-		entry.errf(d.Pos, "main() no recibe parámetros ni devuelve nada")
+	} else if d := funcDecls[main]; len(d.Params) > 0 || d.Ret != nil || len(d.TypeParams) > 0 {
+		entry.errf(d.Pos, "main() no recibe parámetros ni tipos ni devuelve nada")
 	}
 	headerErrs := map[*checker][]syntax.Error{}
 	for _, file := range files {
@@ -310,12 +513,16 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		for _, file := range files {
 			c := cs[file]
 			c.errs = append([]syntax.Error(nil), headerErrs[c]...)
+			c.concreteChanged = false
 			for _, fn := range c.module.Funcs {
 				c.funcBody(fn, funcDecls[fn])
 				if !fn.ValueOrError && valueOrError(fn) {
 					fn.ValueOrError = true
 					changed = true
 				}
+			}
+			if c.concreteChanged {
+				changed = true
 			}
 		}
 		if !changed {
@@ -336,26 +543,81 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		}
 		return a.Pos.Line < b.Pos.Line || a.Pos.Line == b.Pos.Line && a.Pos.Col < b.Pos.Col
 	})
+	for _, file := range files {
+		prog.Unions = append(prog.Unions, cs[file].module.Unions...)
+	}
 	return prog, errs
 }
 
 func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
+	if !associated {
+		if tp, ok := owner.(*ir.TypeParam); ok {
+			for _, b := range tp.Constraints {
+				if b.Interface != nil {
+					if f := c.constraintMethod(tp, b.Interface, name); f != nil {
+						return f
+					}
+					continue
+				}
+				ret := ir.Type(nil)
+				mode := ""
+				if b.Name == "Iterable" && name == "[iterator]" {
+					ret = ir.IteratorOf(b.Elem, false)
+				}
+				if b.Name == "Iterator" && name == "next" {
+					ret = ir.OptionalOf(b.Elem)
+					mode = "&"
+				}
+				if ret != nil {
+					return &ir.Func{Name: name, Owner: owner, Vis: "pub", Ret: ret, Receiver: &ir.Var{Name: "this", Type: owner, Param: true, Mode: mode, Generic: true}}
+				}
+			}
+		}
+		if it, ok := owner.(*ir.Iterator); ok {
+			ret := ir.Type(nil)
+			mode := ""
+			if name == "next" && !it.Iterable {
+				ret = ir.OptionalOf(it.Elem)
+				mode = "&"
+			}
+			if name == "[iterator]" && it.Iterable {
+				ret = ir.IteratorOf(it.Elem, false)
+			}
+			if ret != nil {
+				f := &ir.Func{Name: name, Owner: owner, Vis: "pub", Ret: ret, Receiver: &ir.Var{Name: "this", Type: owner, Param: true, Mode: mode}}
+				return f
+			}
+		}
+	}
 	if owner == nil {
 		return nil
 	}
-	f := c.methods[owner][name]
+	base := owner
+	if st, ok := owner.(*ir.Struct); ok && st.Base != nil {
+		base = st.Base
+	}
+	f := c.methods[base][name]
+	if !associated && c.extensions[base][name] != nil {
+		f = c.extensions[base][name]
+	}
+	if f != nil && owner != base {
+		return c.specializeOwner(f, owner)
+	}
 	if f != nil && f.Associated == associated {
 		return f
+	}
+	if !associated {
+		return c.interfaceExtension(owner, name)
 	}
 	return nil
 }
 
 func (c *checker) memberVisible(vis string, owner ir.Type, p syntax.Pos, name string) bool {
-	if vis == "prv" && (c.fn == nil || c.fn.Owner != owner) {
+	if vis == "prv" && (c.fn == nil || !sameOwner(c.fn.Owner, owner) || c.fn.Extension) {
 		c.errf(p, "%s es prv; úsalo solo dentro de los métodos de %s", name, owner.String())
 		return false
 	}
-	if vis == "loc" && owner.(ir.Declaration).DeclModule() != c.module {
+	if decl, ok := owner.(ir.Declaration); vis == "loc" && ok && decl.DeclModule() != c.module {
 		c.errf(p, "%s es loc; usa itn o pub para acceder desde otro archivo", name)
 		return false
 	}
@@ -363,13 +625,51 @@ func (c *checker) memberVisible(vis string, owner ir.Type, p syntax.Pos, name st
 }
 
 func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
+	if c.visibleActive == nil {
+		c.visibleActive = map[ir.Type]bool{}
+	}
+	if c.visibleActive[t] {
+		return true
+	}
+	c.visibleActive[t] = true
+	defer delete(c.visibleActive, t)
 	switch t := t.(type) {
+	case *ir.TypeParam:
+		for _, b := range t.Constraints {
+			if b.Interface != nil {
+				c.typeVisible(b.Interface, p)
+			}
+			if b.Elem != nil {
+				c.typeVisible(b.Elem, p)
+			}
+		}
+	case *ir.Interface:
+		if t.Module != c.module && t.Vis != "itn" && t.Vis != "pub" {
+			c.errf(p, "el tipo %s es loc; usa itn o pub para exponerlo a otro archivo", t.Name)
+			return false
+		}
+		for _, m := range t.Methods {
+			c.signatureVisible(m, p)
+		}
+	case *ir.Union:
+		for _, m := range t.Members {
+			if !c.typeVisible(m.Type, p) {
+				return false
+			}
+		}
 	case *ir.Enum:
 		if t.Module != c.module && t.Vis != "itn" && t.Vis != "pub" {
 			c.errf(p, "el tipo %s es loc; usa itn o pub para exponerlo a otro archivo", t.Name)
 			return false
 		}
+	case *ir.Iterator:
+		return c.typeVisible(t.Elem, p)
 	case *ir.Struct:
+		for _, a := range t.Args {
+			if !c.typeVisible(a, p) {
+				return false
+			}
+		}
 		if t.Module != c.module && t.Vis != "itn" && t.Vis != "pub" {
 			c.errf(p, "el tipo %s es loc; usa itn o pub para exponerlo a otro archivo", t.Name)
 			return false
@@ -394,6 +694,9 @@ func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 	return true
 }
 func (c *checker) signatureVisible(fn *ir.Func, p syntax.Pos) {
+	for _, tp := range fn.TypeParams {
+		c.typeVisible(tp, p)
+	}
 	c.typeVisible(fn.Ret, p)
 	for _, param := range fn.Params {
 		c.typeVisible(param.Type, p)
@@ -401,11 +704,35 @@ func (c *checker) signatureVisible(fn *ir.Func, p syntax.Pos) {
 }
 
 func (c *checker) ownerType(name string) ir.Type {
+	if i := c.interfaces[name]; i != nil {
+		return i
+	}
+	if t, ok := ir.Lookup(name); ok {
+		return t
+	}
 	if st := c.structs[name]; st != nil {
 		return st
 	}
 	if en := c.enums[name]; en != nil {
 		return en
+	}
+	return nil
+}
+
+func layoutStructs(t ir.Type) []*ir.Struct {
+	switch t := t.(type) {
+	case *ir.Optional:
+		return layoutStructs(t.Elem)
+	case *ir.Union:
+		var out []*ir.Struct
+		for _, m := range t.Members {
+			if m.Literal == nil {
+				out = append(out, layoutStructs(m.Type)...)
+			}
+		}
+		return out
+	case *ir.Struct:
+		return []*ir.Struct{t}
 	}
 	return nil
 }

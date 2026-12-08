@@ -1,0 +1,3 @@
+import { Item } from "./model"
+Item.describe(): string => "extension:{this.n}"
+i32.describe(): string => "number:{this}"

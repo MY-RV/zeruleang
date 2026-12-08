@@ -1,0 +1,51 @@
+enum Priority { Low, High }
+struct Circle { radius: i32 }
+struct Rect { width: i32 }
+type Shape = Circle | Rect
+type Kind = "circle" | "rect"
+area(s: Shape, p: Priority): i32 {
+  return switch#pick s {
+    c: Circle => {
+      switch p { High => { return#pick c.radius }; Low => {} }
+      for i in 0..2 { if i == 1 { return#pick c.radius + 1 } }
+      return 0
+    }
+    r: Rect => raise "rectángulo"
+  }
+} rescue(e) { return -1 }
+returnFunction(s: Shape): i32 {
+  value := switch s { c: Circle => { return# c.radius }; r: Rect => 0 }
+  return value + 10
+}
+fail<T>(): T { raise "genérico" }
+neverUnion(ok: bool): Shape { return if ok => Circle { radius: 7 } else => raise "unión" }
+shapeForDefer(): Shape => Circle { radius: 6 }
+main() {
+  stdo.line(area(Circle { radius: 3 }, Priority.High))
+  stdo.line(area(Circle { radius: 3 }, Priority.Low))
+  stdo.line(area(Rect { width: 2 }, Priority.High))
+  stdo.line(returnFunction(Circle { radius: 9 }))
+  for#outer i in 0..3 {
+    shape: Shape = Circle { radius: i }
+    switch#choice shape {
+      c: Circle => {
+        if c.radius == 0 { break }
+        for j in 0..2 { if j == 0 { break }; stdo.line("no") }
+        if c.radius == 2 { break#outer }
+        stdo.line("círculo {c.radius}")
+      }
+      r: Rect => { continue#outer }
+    }
+    stdo.line("después {i}")
+  }
+  delayed := switch#delayed shapeForDefer() {
+    c: Circle => { defer#delayed { stdo.line("binding {c.radius}") }; return#delayed c.radius }
+    r: Rect => r.width
+  }
+  stdo.line(delayed)
+  kind, err := "circle" as Kind
+  if err == nil { stdo.line(kind) }
+  shape := neverUnion(true)
+  switch shape { c: Circle => stdo.line(c.radius); r: Rect => stdo.line(r.width) }
+  { stdo.line(fail<i32>()) } rescue(e) { stdo.line(e) }
+}

@@ -1,0 +1,18 @@
+interface Named { describe(): string }
+explicit interface Ready { ready(): bool }
+struct Missing {}
+struct Similar {}
+Similar.ready(): bool => true
+need<T: Named>(x: T): string => x.describe()
+requireReady<T: Ready>(x: T): bool => x.ready()
+interface A { describe(): string }
+interface B { describe(): string }
+read<T: B>(x: T): string => x.describe()
+forward<T: A>(x: T): string => read(x) // ERROR: agrega B a sus constraints
+main() {
+ stdo.line(need(Missing {})) // ERROR: falta el método describe
+ stdo.line(requireReady(Similar {})) // ERROR: declárala en struct Similar
+}
+interface Broken { [string](x: i32): i32 } // ERROR: firma inválida para [string]
+interface Other { describe(): string }
+bridge(x: Named): Other => x // ERROR: esperaba

@@ -1,0 +1,4 @@
+itn interface A { describe(): string }
+itn interface B { describe(): string }
+itn struct Item {}
+Item.describe(): string => "item"

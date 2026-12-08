@@ -1,0 +1,5 @@
+interface Named { describe(): string }
+extend { describe } from "./ops.ext"
+show(x: Named): string => x.describe()
+forward(s: string): string => show(s)
+main() { s := "owned"; stdo.line(show(s)); stdo.line(show("literal")); stdo.line(forward(s)) }

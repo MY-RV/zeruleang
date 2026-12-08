@@ -1,0 +1,4 @@
+import { Item } from "./model"
+extend { greet } from "./one.ext"
+extend { greet } from "./two.ext"
+main() { x := Item {}; stdo.line(x.greet()) } // ERROR: más de una extensión

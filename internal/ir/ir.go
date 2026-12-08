@@ -33,6 +33,11 @@ const (
 	KTuple
 	KGroup
 	KEnum
+	KUnion
+	KInterface
+	KSelf
+	KTypeParam
+	KIterator
 )
 
 // Type es un tipo de zerulean. Los tipos se internan: dos tipos iguales son el mismo
@@ -97,11 +102,28 @@ func IsPrintable(t Type) bool {
 	if o, ok := t.(*Optional); ok {
 		return IsPrintable(o.Elem)
 	}
-	return IsPrimitive(t) || t == Error || t.Kind() == KEnum
+	if p, ok := t.(*TypeParam); ok {
+		return p.Has("Stringable")
+	}
+	if s, ok := t.(*Struct); ok {
+		if s.Base != nil {
+			s = s.Base
+		}
+		return s.Protocols["[string]"] != nil
+	}
+	return IsPrimitive(t) || t == Error || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
 }
 
 // IsCopy indica valores que se pueden usar sin moverlos.
 func IsCopy(t Type) bool {
+	if u, ok := t.(*Union); ok {
+		for _, m := range u.Members {
+			if m.Literal == nil && !IsCopy(m.Type) {
+				return false
+			}
+		}
+		return true
+	}
 	if s, ok := t.(*Struct); ok {
 		return s.Small
 	}
@@ -136,11 +158,20 @@ func Bits(t Type) uint {
 
 // Struct: nominal, un puntero por declaración.
 type Struct struct {
-	Module *Module
-	Vis    string
-	Small  bool
-	Name   string
-	Fields []*Field
+	Parent       *Struct
+	Children     map[string]*Struct
+	Interfaces   []*Interface
+	CopyGeneric  bool
+	IteratorElem Type
+	TypeParams   []*TypeParam
+	Base         *Struct
+	Args         []Type
+	Protocols    map[string]*Func
+	Module       *Module
+	Vis          string
+	Small        bool
+	Name         string
+	Fields       []*Field
 }
 
 type Field struct {
@@ -151,8 +182,17 @@ type Field struct {
 	Optional bool // n?: T
 }
 
-func (s *Struct) Kind() Kind     { return KStruct }
-func (s *Struct) String() string { return s.Name }
+func (s *Struct) Kind() Kind { return KStruct }
+func (s *Struct) String() string {
+	if len(s.Args) == 0 {
+		return s.Name
+	}
+	var args []string
+	for _, a := range s.Args {
+		args = append(args, a.String())
+	}
+	return s.Name + "<" + strings.Join(args, ", ") + ">"
+}
 
 // FieldByName busca un campo.
 func (s *Struct) FieldByName(n string) *Field {
@@ -232,13 +272,21 @@ func TupleOf(elems ...Type) *Tuple {
 }
 
 type Program struct {
-	Modules []*Module
-	Structs []*Struct
-	Enums   []*Enum
-	Funcs   []*Func
+	Interfaces []*Interface
+	Unions     []*Union
+	Modules    []*Module
+	Structs    []*Struct
+	Enums      []*Enum
+	Funcs      []*Func
 }
 
 type Func struct {
+	StaticSelf   map[int]bool
+	TypeParams   []*TypeParam
+	Origin       *Func
+	TypeArgs     []Type
+	Extension    bool
+	Protocol     bool
 	Module       *Module
 	Vis          string
 	ValueOrError bool // cada retorno tiene exactamente un valor o un error
@@ -252,6 +300,7 @@ type Func struct {
 }
 
 type Var struct {
+	Generic    bool
 	Mode       string // "" préstamo, "&" exclusivo, "*" valor
 	Name       string
 	Type       Type
@@ -275,15 +324,17 @@ type Let struct {
 }
 
 type Assign struct {
-	Var   *Var
-	Op    string // "=", "+=", …
-	Value Expr
+	Protocol *Func
+	Var      *Var
+	Op       string // "=", "+=", …
+	Value    Expr
 }
 
 type IndexAssign struct {
-	Target *Index
-	Op     string
-	Value  Expr
+	Protocol *Func
+	Target   *Index
+	Op       string
+	Value    Expr
 }
 
 type ExprStmt struct{ X Expr }
@@ -306,9 +357,11 @@ const (
 	LoopWhile
 	LoopRange
 	LoopArray
+	LoopIterator
 )
 
 type Loop struct {
+	Next   *Func
 	Label  string
 	Kind   LoopKind
 	Cond   Expr // LoopWhile
@@ -366,9 +419,10 @@ type Part struct {
 type VarRef struct{ Var *Var }
 
 type Binary struct {
-	Op   string // "+", "==", "&&", …
-	X, Y Expr
-	T    Type
+	Protocol *Func
+	Op       string // "+", "==", "&&", …
+	X, Y     Expr
+	T        Type
 }
 
 type Unary struct {
@@ -487,9 +541,10 @@ type FieldValue struct {
 func (e *StructLit) Type() Type { return e.Struct }
 
 type FieldAssign struct {
-	Target *FieldRef
-	Op     string
-	Value  Expr
+	Protocol *Func
+	Target   *FieldRef
+	Op       string
+	Value    Expr
 }
 
 func (*FieldAssign) isStmt() {}
@@ -603,9 +658,11 @@ type Switch struct {
 	Exhaustive bool
 }
 type SwitchBranch struct {
-	Keys []Expr
-	Else bool
-	Body *Block
+	Binding *Var
+	Member  int
+	Keys    []Expr
+	Else    bool
+	Body    *Block
 }
 
 func (e *Switch) Type() Type { return e.T }
@@ -630,12 +687,14 @@ func (e *Enum) DeclModule() *Module { return e.Module }
 func (e *Enum) Visibility() string  { return e.Vis }
 
 type Module struct {
-	Defaults []*Func
-	Enums    []*Enum
-	Path     string
-	Structs  []*Struct
-	Funcs    []*Func
-	Imports  []Import
+	Interfaces []*Interface
+	Unions     []*Union
+	Defaults   []*Func
+	Enums      []*Enum
+	Path       string
+	Structs    []*Struct
+	Funcs      []*Func
+	Imports    []Import
 }
 type Import struct {
 	Name string
@@ -687,3 +746,184 @@ type Defer struct {
 }
 
 func (*Defer) isStmt() {}
+
+// TypeParam conserva un contrato mínimo independiente de las interfaces declaradas.
+type TypeParam struct {
+	Name        string
+	Constraints []Constraint
+}
+type Constraint struct {
+	Interface *Interface
+	Name      string
+	Elem      Type
+}
+
+func (t *TypeParam) Kind() Kind     { return KTypeParam }
+func (t *TypeParam) String() string { return t.Name }
+func (t *TypeParam) Has(name string) bool {
+	for _, c := range t.Constraints {
+		if c.Interface == nil && (c.Name == name || name == "Equatable" && c.Name == "Ordered") {
+			return true
+		}
+	}
+	return false
+}
+
+type Iterator struct {
+	Elem     Type
+	Iterable bool
+}
+
+func (t *Iterator) Kind() Kind { return KIterator }
+func (t *Iterator) String() string {
+	n := "Iterator"
+	if t.Iterable {
+		n = "Iterable"
+	}
+	return n + "<" + t.Elem.String() + ">"
+}
+
+var iterators = map[string]*Iterator{}
+
+func IteratorOf(elem Type, iterable bool) *Iterator {
+	k := fmt.Sprintf("%p/%t", elem, iterable)
+	if t := iterators[k]; t != nil {
+		return t
+	}
+	t := &Iterator{Elem: elem, Iterable: iterable}
+	iterators[k] = t
+	return t
+}
+
+var instances = map[string]*Struct{}
+
+func Instantiate(base *Struct, args []Type) *Struct {
+	if len(args) == 0 {
+		return base
+	}
+	key := fmt.Sprintf("%p", base)
+	for _, a := range args {
+		key += fmt.Sprintf("/%p", a)
+	}
+	if s := instances[key]; s != nil {
+		return s
+	}
+	st := &Struct{Name: base.Name, Vis: base.Vis, Module: base.Module, Base: base, Args: append([]Type(nil), args...), Protocols: base.Protocols, Interfaces: base.Interfaces, Parent: base.Parent, Children: base.Children}
+	instances[key] = st
+	sub := map[*TypeParam]Type{}
+	for i, p := range base.TypeParams {
+		if i < len(args) {
+			sub[p] = args[i]
+		}
+	}
+	for _, f := range base.Fields {
+		nf := *f
+		nf.Type = Substitute(f.Type, sub)
+		st.Fields = append(st.Fields, &nf)
+	}
+	st.Small = instanceSmall(st)
+	st.IteratorElem = SubstituteMaybe(base.IteratorElem, sub)
+	return st
+}
+func Substitute(t Type, sub map[*TypeParam]Type) Type {
+	switch t := t.(type) {
+	case *TypeParam:
+		if a := sub[t]; a != nil {
+			return a
+		}
+	case *Array:
+		return ArrayOf(Substitute(t.Elem, sub))
+	case *Optional:
+		return OptionalOf(Substitute(t.Elem, sub))
+	case *Tuple:
+		var ts []Type
+		for _, e := range t.Elems {
+			ts = append(ts, Substitute(e, sub))
+		}
+		return TupleOf(ts...)
+	case *Group:
+		var ts []Type
+		for _, e := range t.Types {
+			ts = append(ts, Substitute(e, sub))
+		}
+		return GroupOf(t.Names, ts)
+	case *Iterator:
+		return IteratorOf(Substitute(t.Elem, sub), t.Iterable)
+	case *Struct:
+		base, args := t.Base, t.Args
+		if base == nil {
+			base = t
+			for _, p := range t.TypeParams {
+				args = append(args, p)
+			}
+		}
+		if len(args) > 0 {
+			var ts []Type
+			for _, a := range args {
+				ts = append(ts, Substitute(a, sub))
+			}
+			return Instantiate(base, ts)
+		}
+	}
+	return t
+}
+
+type IteratorValue struct {
+	X Expr
+	T *Iterator
+}
+
+func (e *IteratorValue) Type() Type { return e.T }
+
+// RefreshInstances completa las instancias nombradas antes de conocer todos los campos.
+func RefreshInstances() {
+	for pass := 0; pass <= len(instances); pass++ {
+		for _, st := range instances {
+			base := st.Base
+			sub := map[*TypeParam]Type{}
+			for i, p := range base.TypeParams {
+				sub[p] = st.Args[i]
+			}
+			fields := []*Field{}
+			for _, f := range base.Fields {
+				nf := *f
+				nf.Type = Substitute(f.Type, sub)
+				fields = append(fields, &nf)
+			}
+			st.Fields = fields
+			st.Small = instanceSmall(st)
+			st.Protocols = base.Protocols
+			st.Interfaces = base.Interfaces
+			st.IteratorElem = SubstituteMaybe(base.IteratorElem, sub)
+		}
+	}
+}
+
+func SubstituteMaybe(t Type, sub map[*TypeParam]Type) Type {
+	if t == nil {
+		return nil
+	}
+	return Substitute(t, sub)
+}
+
+func instanceSmall(st *Struct) bool {
+	if st.Base == nil {
+		return st.Small
+	}
+	if st.Base.Protocols["[dispose]"] != nil {
+		return false
+	}
+	var small func(Type) bool
+	small = func(t Type) bool {
+		if o, ok := t.(*Optional); ok {
+			return small(o.Elem)
+		}
+		return IsPrimitive(t) && t != String || t.Kind() == KEnum
+	}
+	for _, f := range st.Fields {
+		if !small(f.Type) {
+			return false
+		}
+	}
+	return true
+}

@@ -51,7 +51,7 @@ func (c *checker) block(b *syntax.Block) *ir.Block {
 
 var assignOps = map[syntax.Kind]string{
 	syntax.ASSIGN: "=", syntax.ADD_ASSIGN: "+=", syntax.SUB_ASSIGN: "-=",
-	syntax.MUL_ASSIGN: "*=", syntax.QUO_ASSIGN: "/=", syntax.REM_ASSIGN: "%=",
+	syntax.MUL_ASSIGN: "*=", syntax.QUO_ASSIGN: "/=", syntax.REM_ASSIGN: "%=", syntax.AND_ASSIGN: "&=", syntax.OR_ASSIGN: "|=", syntax.XOR_ASSIGN: "^=", syntax.SHL_ASSIGN: "<<=", syntax.SHR_ASSIGN: ">>=",
 }
 
 func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
@@ -168,7 +168,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 						c.errf(s.Pos, "break no sale de un defer")
 					}
 					if ctx.want != ir.Void {
-						c.errf(s.Pos, "switch con valor necesita return valor; break no devuelve valor")
+						c.errf(s.Pos, "switch con valor necesita return valor; break no vale porque no devuelve valor")
 					}
 					st := c.st.copy()
 					st.dead = false
@@ -182,6 +182,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		if s.Tok == syntax.CONTINUE {
 			word = "continue"
 		}
+
 		lc := c.findLoop(s.Label)
 		if lc == nil {
 			if s.Label != "" {
@@ -239,8 +240,12 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 			v = c.expr(s.Value, c.typeHint(target))
 			v = c.consume(v, "el elemento", s.Value.ExprPos())
 		}
-		x, ok := c.index(target).(*ir.Index)
+		checked := c.index(target)
+		x, ok := checked.(*ir.Index)
 		if !ok {
+			if checked.Type() != ir.Invalid {
+				c.errf(target.Pos, "todavía no: asignar a un índice de protocolo; usa un método")
+			}
 			if v == nil {
 				c.expr(s.Value, ir.Invalid)
 			}
@@ -249,15 +254,16 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		c.mutable(x.X, target.Pos)
 		defer c.hold(x.X)()
 		if v == nil {
-			v = c.expr(s.Value, x.Type())
+			v = c.expr(s.Value, c.compoundWant(x.Type(), assignOps[s.Op]))
 		}
-		c.assignable(v, x.Type(), s.Value.ExprPos())
+		c.assignable(v, c.compoundWant(x.Type(), assignOps[s.Op]), s.Value.ExprPos())
 		op := assignOps[s.Op]
-		if op != "=" && x.Type() != ir.Invalid && !(ir.IsNumeric(x.Type()) || x.Type() == ir.String && op == "+=") {
+		if op != "=" && x.Type() != ir.Invalid && c.method(x.Type(), operatorProtocol[op[:len(op)-1]], false) == nil && !(ir.IsNumeric(x.Type()) || x.Type() == ir.String && op == "+=") {
 			c.errf(s.Pos, "%s no aplica a %s", op, x.Type())
 		}
+		v = c.compoundValue(x.Type(), op, v, s.Value.ExprPos())
 		c.usePlace(x.X, s.Pos)
-		return &ir.IndexAssign{Target: x, Op: op, Value: v}
+		return &ir.IndexAssign{Target: x, Op: op, Value: v, Protocol: c.compoundProtocol(x.Type(), op, v, s.Pos)}
 	}
 	if sel, ok := unparen(s.Target).(*syntax.Selector); ok {
 		return c.fieldAssign(s, sel)
@@ -268,6 +274,11 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		return nil
 	}
 	vi := c.lookup(id.Name)
+	if vi == nil && c.fn != nil && c.fn.Receiver != nil {
+		if st, ok := c.fn.Owner.(*ir.Struct); ok && st.FieldByName(id.Name) != nil {
+			return c.fieldAssign(s, &syntax.Selector{Pos: id.Pos, X: &syntax.Ident{Pos: id.Pos, Name: "this"}, Name: id.Name})
+		}
+	}
 	if vi == nil {
 		if c.funcs[id.Name] != nil {
 			c.errf(id.Pos, "%s es una función; no se le asigna", id.Name)
@@ -292,11 +303,16 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	if op != "=" {
 		c.use(vi, id.Pos)
 	}
-	val := c.expr(s.Value, vi.v.Type)
-	c.assignable(val, vi.v.Type, s.Value.ExprPos())
+	c.checkLoans(vi.v, "", "&", id.Pos)
+	if op != "=" && c.method(vi.v.Type, operatorProtocol[op[:len(op)-1]], false) != nil {
+		defer c.hold(&ir.VarRef{Var: vi.v})()
+	}
+	val := c.expr(s.Value, c.compoundWant(vi.v.Type, op))
+	c.assignable(val, c.compoundWant(vi.v.Type, op), s.Value.ExprPos())
 	t := vi.v.Type
+	val = c.compoundValue(t, op, val, s.Value.ExprPos())
 	if op != "=" && t != ir.Invalid {
-		if !(ir.IsNumeric(t) || (t == ir.String && op == "+=")) {
+		if c.method(t, operatorProtocol[op[:len(op)-1]], false) == nil && !(ir.IsNumeric(t) || (t == ir.String && op == "+=")) {
 			c.errf(s.Pos, "%s no aplica a %s", op, t)
 		}
 	}
@@ -310,7 +326,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		delete(c.st.holes, vi.v)
 	}
 	vi.v.Reassigned = true
-	return &ir.Assign{Var: vi.v, Op: op, Value: val}
+	return &ir.Assign{Var: vi.v, Op: op, Value: val, Protocol: c.compoundProtocol(t, op, val, s.Pos)}
 }
 
 func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
@@ -403,12 +419,26 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 			if ok {
 				t = a.Elem
 			} else if out.Iter.Type() != ir.Invalid {
-				c.errf(s.Iter.ExprPos(), "for … in necesita un array o rango, llegó %s", out.Iter.Type())
+				if factory := c.method(out.Iter.Type(), "[iterator]", false); factory != nil {
+					out.Iter = c.protocolCall(factory, out.Iter, nil, s.Pos)
+				}
+				t = c.iterElement(out.Iter.Type(), false)
+				if t == nil {
+					c.errf(s.Iter.ExprPos(), "for … in necesita un array, Iterator<T> o [iterator], llegó %s", out.Iter.Type())
+					t = ir.Invalid
+				} else {
+					out.Kind = ir.LoopIterator
+					out.Iter = c.consume(out.Iter, "el for", s.Pos)
+					out.Next = c.method(out.Iter.Type(), "next", false)
+					c.iterationVisible(out.Iter.Type(), false, s.Pos)
+				}
 			}
-			lc.borrowed, lc.borrowedPath = place(out.Iter)
+			if out.Kind == ir.LoopArray {
+				lc.borrowed, lc.borrowedPath = place(out.Iter)
+			}
 			out.Var = c.declare(s.Value, s.Pos, t, true)
 			c.varIterations[out.Var] = lc
-			out.Var.Borrowed = true
+			out.Var.Borrowed = out.Kind == ir.LoopArray
 			if s.Key != "" {
 				out.Key = c.declare(s.Key, s.Pos, ir.I32, true)
 				c.varIterations[out.Key] = lc
@@ -501,9 +531,10 @@ func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
 		c.errf(call.Pos, "%s.write necesita un valor", id.Name)
 	case len(call.Args) == 1:
 		p.Arg = c.expr(call.Args[0], ir.Invalid)
-		if t := p.Arg.Type(); t != ir.Invalid && !ir.IsPrintable(t) {
+		if t := p.Arg.Type(); t != ir.Invalid && !c.printable(t, call.Args[0].ExprPos()) {
 			c.printError(call.Args[0].ExprPos(), t, "imprimir")
 		}
+		p.Arg = c.stringValue(p.Arg)
 	}
 	return p
 }
@@ -567,6 +598,9 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 	verified := false
 	if call, ok := val.(*ir.Call); ok {
 		verified = call.Func.ValueOrError
+	}
+	if _, ok := val.(*ir.UnionLookup); ok {
+		verified = true
 	}
 	if _, ok := val.(*ir.EnumLookup); ok {
 		verified = true

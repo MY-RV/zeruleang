@@ -1,0 +1,13 @@
+enum Level { Low = 0, High = 1 }
+Level.[string](): string { return this == Level.High ? "alto" : "bajo" }
+Level.[==](other: Level): bool { return this() == other() }
+Level.[<](other: Level): bool { return this() < other() }
+Level.[+](other: Level): Level { return other }
+max<T: Ordered>(a: T, b: T): T { return a > b ? a : b }
+main() {
+  a := Level.Low
+  b := Level.High
+  stdo.line("{a}/{b}/{a == b}")
+  stdo.line(a + b)
+  stdo.line(max(a, b))
+}

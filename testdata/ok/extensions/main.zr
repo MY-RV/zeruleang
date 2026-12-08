@@ -1,0 +1,10 @@
+import { Item } from "./model"
+extend { shout, clamp, describe as banner } from "./ops.ext"
+main() {
+  x := Item { n: 5 }
+  stdo.line("hola".shout())
+  n := 8
+  stdo.line(n.clamp(2, 9))
+  stdo.line(x.banner())
+  stdo.line(x.describe())
+}

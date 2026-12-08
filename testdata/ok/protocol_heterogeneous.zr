@@ -1,0 +1,7 @@
+struct Amount { n: i32 }
+Amount.[*](factor: i64): Amount { return Amount { n } }
+main() {
+  a := Amount { n: 7 }
+  b := a * 2
+  stdo.line(b.n)
+}

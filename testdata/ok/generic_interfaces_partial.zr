@@ -1,0 +1,10 @@
+interface Getter { get(): string }
+struct Box<T> { value: T }
+Box<T>.get(): T => this.value
+show<T: Getter>(x: T): string => x.get()
+main() {
+ b := Box { value: "text" }
+ stdo.line(show(b))
+ erased: Getter = Box { value: "erased" }
+ stdo.line(erased.get())
+}

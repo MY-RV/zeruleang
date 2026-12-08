@@ -118,16 +118,28 @@ func (e *emitter) protectedResult(t ir.Type, body func(), handler func(string), 
 	value := e.fresh()
 	failure := e.fresh()
 	if len(boundary.exits) > 0 {
-		e.line("enum %s {", boundary.name)
+		types := []string{"Value"}
+		for i := range boundary.exits {
+			types = append(types, fmt.Sprintf("Exit%d", i))
+		}
+		e.line("enum %s<%s> {", boundary.name, strings.Join(types, ", "))
 		e.ind++
-		e.line("Value(%s),", e.resultType(t))
+		e.line("Value(Value),")
 		for _, x := range boundary.exits {
-			e.line("%s(%s),", x.variant, e.resultType(x.typ))
+			e.line("%s(%s),", x.variant, x.variant)
 		}
 		e.ind--
 		e.line("}")
 	}
-	e.line("match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {")
+	if len(boundary.exits) > 0 {
+		types := []string{e.resultType(t)}
+		for _, x := range boundary.exits {
+			types = append(types, e.resultType(x.typ))
+		}
+		e.line("match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> %s<%s> {", boundary.name, strings.Join(types, ", "))
+	} else {
+		e.line("match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {")
+	}
 	e.ind++
 	if len(boundary.exits) > 0 {
 		e.line("%s::Value({", boundary.name)
@@ -221,6 +233,38 @@ func (e *emitter) labelledBody(b *ir.Block, t ir.Type, scope string) {
 // esa pila se destruye antes que las variables. El checker impide mover sus dueños.
 // Cada callback presta el valor solo durante su ejecución; los callbacks corren en serie.
 func (e *emitter) blockContents(b *ir.Block) {
+	target := e.deferTargets[b.Label]
+	for from, to := range e.deferAlias {
+		if to == b.Label && e.deferTargets[from] {
+			target = true
+		}
+	}
+	if target {
+		var mark func(ir.Stmt)
+		mark = func(s ir.Stmt) {
+			switch s := s.(type) {
+			case *ir.Sequence:
+				for _, s := range s.Stmts {
+					mark(s)
+				}
+			case *ir.Let:
+				if s.Var.Name != "_" {
+					e.hoisted[s.Var] = true
+				}
+			case *ir.Destructure:
+				if s.Declare {
+					for _, v := range s.Vars {
+						if v.Name != "_" {
+							e.hoisted[v] = true
+						}
+					}
+				}
+			}
+		}
+		for _, s := range b.Stmts {
+			mark(s)
+		}
+	}
 	if e.storageNames == nil {
 		e.storageNames = map[*ir.Var]string{}
 	}
@@ -255,12 +299,6 @@ func (e *emitter) blockContents(b *ir.Block) {
 	}
 	for _, s := range b.Stmts {
 		hoist(s)
-	}
-	target := e.deferTargets[b.Label]
-	for from, to := range e.deferAlias {
-		if to == b.Label && e.deferTargets[from] {
-			target = true
-		}
 	}
 	if target {
 		name := e.fresh()

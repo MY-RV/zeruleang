@@ -70,111 +70,113 @@ fn zr_main() {
     let mut __zr_tmp_8: String;
     let mut __zr_tmp_9: String;
     let mut __zr_tmp_10: String;
-    let mut __zr_tmp_11 = crate::zr_rt::Defers(::std::vec::Vec::new());
-    let (__zr_tmp_12, __zr_tmp_13) = pair();
-    __zr_tmp_5 = __zr_tmp_12;
-    __zr_tmp_6 = __zr_tmp_13;
-    let __zr_tmp_14 = &raw mut __zr_tmp_5;
-    let __zr_tmp_15 = &raw mut __zr_tmp_6;
-    __zr_tmp_11.0.push(::std::boxed::Box::new(move || unsafe {
-        println!("tupla {} {}", (*__zr_tmp_14), (*__zr_tmp_15));
+    let mut __zr_tmp_11: Vec<i32>;
+    let mut __zr_tmp_12: Counter;
+    let mut __zr_tmp_13 = crate::zr_rt::Defers(::std::vec::Vec::new());
+    let (__zr_tmp_14, __zr_tmp_15) = pair();
+    __zr_tmp_5 = __zr_tmp_14;
+    __zr_tmp_6 = __zr_tmp_15;
+    let __zr_tmp_16 = &raw mut __zr_tmp_5;
+    let __zr_tmp_17 = &raw mut __zr_tmp_6;
+    __zr_tmp_13.0.push(::std::boxed::Box::new(move || unsafe {
+        println!("tupla {} {}", (*__zr_tmp_16), (*__zr_tmp_17));
     }));
     __zr_tmp_7 = String::from("grupo");
-    let __zr_tmp_16 = &raw mut __zr_tmp_7;
-    __zr_tmp_11.0.push(::std::boxed::Box::new(move || unsafe {
-        println!("{}", (*__zr_tmp_16));
+    let __zr_tmp_18 = &raw mut __zr_tmp_7;
+    __zr_tmp_13.0.push(::std::boxed::Box::new(move || unsafe {
+        println!("{}", (*__zr_tmp_18));
     }));
     __zr_tmp_8 = String::from("primero");
-    let __zr_tmp_17 = &raw mut __zr_tmp_8;
-    __zr_tmp_11.0.push(::std::boxed::Box::new(move || unsafe {
-        println!("{}", (*__zr_tmp_17));
+    let __zr_tmp_19 = &raw mut __zr_tmp_8;
+    __zr_tmp_13.0.push(::std::boxed::Box::new(move || unsafe {
+        println!("{}", (*__zr_tmp_19));
     }));
     __zr_tmp_9 = String::from("segundo");
-    let __zr_tmp_18 = &raw mut __zr_tmp_9;
-    __zr_tmp_11.0.push(::std::boxed::Box::new(move || unsafe {
-        println!("{}", (*__zr_tmp_18));
+    let __zr_tmp_20 = &raw mut __zr_tmp_9;
+    __zr_tmp_13.0.push(::std::boxed::Box::new(move || unsafe {
+        println!("{}", (*__zr_tmp_20));
     }));
     __zr_tmp_10 = String::from("vivo");
     {
-        '__zr_blk_19: {
-            let mut __zr_tmp_20 = crate::zr_rt::Defers(::std::vec::Vec::new());
-            let __zr_tmp_21 = &raw mut __zr_tmp_10;
-            __zr_tmp_20.0.push(::std::boxed::Box::new(move || unsafe {
-                let taken: String = (*__zr_tmp_21).clone();
+        '__zr_blk_21: {
+            let mut __zr_tmp_22 = crate::zr_rt::Defers(::std::vec::Vec::new());
+            let __zr_tmp_23 = &raw mut __zr_tmp_10;
+            __zr_tmp_22.0.push(::std::boxed::Box::new(move || unsafe {
+                let taken: String = (*__zr_tmp_23).clone();
                 println!("{}", taken);
             }));
         }
     };
     println!("{}", __zr_tmp_10);
-    let mut xs: Vec<i32> = vec![1];
-    add(&mut xs);
-    println!("{}", ((xs).len() as i32));
-    let mut counter: Counter = Counter { value: 0 };
-    counter.finish();
-    println!("{}", counter.value);
-    {
-        let mut __zr_tmp_22 = crate::zr_rt::Defers(::std::vec::Vec::new());
-        'all: for i in 0..3 {
-            let mut __zr_tmp_23 = i;
-            __zr_tmp_22.0.push(::std::boxed::Box::new(move || unsafe {
-                println!("índice {}", __zr_tmp_23);
-            }));
-        }
-    }
+    __zr_tmp_11 = vec![1];
+    add(&mut __zr_tmp_11);
+    println!("{}", ((__zr_tmp_11).len() as i32));
+    __zr_tmp_12 = Counter { value: 0 };
+    __zr_tmp_12.finish();
+    println!("{}", __zr_tmp_12.value);
     {
         let mut __zr_tmp_24 = crate::zr_rt::Defers(::std::vec::Vec::new());
-        'words: for word in (&(vec![String::from("a"), String::from("b")])).iter() {
-            let mut __zr_tmp_25 = word.to_string();
+        'all: for i in 0..3 {
+            let mut __zr_tmp_25 = i;
             __zr_tmp_24.0.push(::std::boxed::Box::new(move || unsafe {
-                println!("{}", __zr_tmp_25);
+                println!("índice {}", __zr_tmp_25);
             }));
         }
     }
     {
         let mut __zr_tmp_26 = crate::zr_rt::Defers(::std::vec::Vec::new());
-        'direct: for i in 0..2 {
-            let temp: String = format!("local {}", i);
-            let mut __zr_tmp_27 = temp;
+        'words: for word in (&(vec![String::from("a"), String::from("b")])).iter() {
+            let mut __zr_tmp_27 = word.to_string();
             __zr_tmp_26.0.push(::std::boxed::Box::new(move || unsafe {
                 println!("{}", __zr_tmp_27);
             }));
         }
     }
     {
-        '__zr_blk_28: {
-            let mut __zr_tmp_29: String;
-            let mut __zr_tmp_30 = crate::zr_rt::Defers(::std::vec::Vec::new());
-            __zr_tmp_29 = String::from("etiqueta");
-            let __zr_tmp_31 = &raw mut __zr_tmp_29;
-            __zr_tmp_30.0.push(::std::boxed::Box::new(move || unsafe {
-                println!("{}", (*__zr_tmp_31));
+        let mut __zr_tmp_28 = crate::zr_rt::Defers(::std::vec::Vec::new());
+        'direct: for i in 0..2 {
+            let temp: String = format!("local {}", i);
+            let mut __zr_tmp_29 = temp;
+            __zr_tmp_28.0.push(::std::boxed::Box::new(move || unsafe {
+                println!("{}", __zr_tmp_29);
             }));
-            break '__zr_blk_28;
+        }
+    }
+    {
+        '__zr_blk_30: {
+            let mut __zr_tmp_31: String;
+            let mut __zr_tmp_32 = crate::zr_rt::Defers(::std::vec::Vec::new());
+            __zr_tmp_31 = String::from("etiqueta");
+            let __zr_tmp_33 = &raw mut __zr_tmp_31;
+            __zr_tmp_32.0.push(::std::boxed::Box::new(move || unsafe {
+                println!("{}", (*__zr_tmp_33));
+            }));
+            break '__zr_blk_30;
         }
     };
     {
-        '__zr_blk_32: {
-            let mut __zr_tmp_33 = crate::zr_rt::Defers(::std::vec::Vec::new());
+        '__zr_blk_34: {
+            let mut __zr_tmp_35 = crate::zr_rt::Defers(::std::vec::Vec::new());
             if true {
                 let localIf: String = String::from("if");
-                let mut __zr_tmp_34 = localIf;
-                __zr_tmp_33.0.push(::std::boxed::Box::new(move || unsafe {
-                    println!("{}", __zr_tmp_34);
+                let mut __zr_tmp_36 = localIf;
+                __zr_tmp_35.0.push(::std::boxed::Box::new(move || unsafe {
+                    println!("{}", __zr_tmp_36);
                 }));
-                break '__zr_blk_32;
+                break '__zr_blk_34;
             }
         }
     };
-    '__zr_blk_35: {
-        let mut __zr_tmp_36 = crate::zr_rt::Defers(::std::vec::Vec::new());
+    '__zr_blk_37: {
+        let mut __zr_tmp_38 = crate::zr_rt::Defers(::std::vec::Vec::new());
         match 1 {
             1 => {
                 let localSwitch: String = String::from("switch");
-                let mut __zr_tmp_37 = localSwitch;
-                __zr_tmp_36.0.push(::std::boxed::Box::new(move || unsafe {
-                    println!("{}", __zr_tmp_37);
+                let mut __zr_tmp_39 = localSwitch;
+                __zr_tmp_38.0.push(::std::boxed::Box::new(move || unsafe {
+                    println!("{}", __zr_tmp_39);
                 }));
-                break '__zr_blk_35;
+                break '__zr_blk_37;
             },
             _ => {
                 println!("no");
@@ -182,11 +184,11 @@ fn zr_main() {
         }
     }
     {
-        '__zr_blk_38: {
-            let mut __zr_tmp_39 = crate::zr_rt::Defers(::std::vec::Vec::new());
-            __zr_tmp_39.0.push(::std::boxed::Box::new(move || unsafe {
-                let mut __zr_tmp_40 = crate::zr_rt::Defers(::std::vec::Vec::new());
-                __zr_tmp_40.0.push(::std::boxed::Box::new(move || unsafe {
+        '__zr_blk_40: {
+            let mut __zr_tmp_41 = crate::zr_rt::Defers(::std::vec::Vec::new());
+            __zr_tmp_41.0.push(::std::boxed::Box::new(move || unsafe {
+                let mut __zr_tmp_42 = crate::zr_rt::Defers(::std::vec::Vec::new());
+                __zr_tmp_42.0.push(::std::boxed::Box::new(move || unsafe {
                     println!("interno");
                 }));
                 println!("externo");

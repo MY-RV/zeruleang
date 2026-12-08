@@ -1,0 +1,4 @@
+import { Item } from "./model"
+Item.describe(): string { return "extension" }
+i32.twice(): i32 { return this * 2 }
+loc i32.hidden(): i32 { return this }

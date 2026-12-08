@@ -2,15 +2,23 @@ package syntax
 
 // File es un archivo .zr.
 type File struct {
-	Types   []*TypeDecl
-	Path    string
-	Imports []*ImportDecl
-	Funcs   []*FuncDecl
-	Structs []*StructDecl
-	Enums   []*EnumDecl
+	Interfaces []*InterfaceDecl
+	Types      []*TypeDecl
+	Path       string
+	Imports    []*ImportDecl
+	Funcs      []*FuncDecl
+	Structs    []*StructDecl
+	Enums      []*EnumDecl
+}
+
+type TypeParam struct {
+	Pos         Pos
+	Name        string
+	Constraints []*TypeExpr
 }
 
 type ImportDecl struct {
+	Extend bool
 	Pos    Pos
 	Path   string
 	Names  []ImportName
@@ -22,14 +30,25 @@ type ImportName struct {
 	Name, Alias string
 }
 
+type InterfaceDecl struct {
+	Vis      string
+	Pos      Pos
+	Name     string
+	Explicit bool
+	Methods  []*FuncDecl
+}
+
 type StructDecl struct {
-	Vis    string
-	Pos    Pos
-	Name   string
-	Fields []*FieldDecl
+	Interfaces []*TypeExpr
+	TypeParams []*TypeParam
+	Vis        string
+	Pos        Pos
+	Name       string
+	Fields     []*FieldDecl
 }
 
 type FieldDecl struct {
+	Anonymous       *StructDecl
 	Vis             string
 	Pos             Pos
 	Name            string
@@ -38,6 +57,9 @@ type FieldDecl struct {
 }
 
 type FuncDecl struct {
+	TypeParams   []*TypeParam
+	ReceiverArgs []*TypeExpr
+	Protocol     bool
 	Receiver     string
 	ReceiverMark string
 	Associated   bool
@@ -66,6 +88,9 @@ type Param struct {
 
 // TypeExpr: [&|*](Nombre | [T])[?]
 type TypeExpr struct {
+	Union    []*TypeExpr
+	Literal  Expr
+	Args     []*TypeExpr
 	Fields   []*Param // nil para tipos que no son grupos
 	Group    bool
 	Pos      Pos
@@ -212,6 +237,14 @@ type CloneExpr struct {
 	X   Expr
 }
 
+type TypeApply struct {
+	Pos  Pos
+	X    Expr
+	Args []*TypeExpr
+}
+
+func (e *TypeApply) ExprPos() Pos { return e.Pos }
+
 type Call struct {
 	Pos  Pos
 	Fun  Expr
@@ -219,9 +252,10 @@ type Call struct {
 }
 
 type StructLit struct {
-	Pos    Pos
-	Name   string
-	Fields []FieldValue
+	TypeArgs []*TypeExpr
+	Pos      Pos
+	Name     string
+	Fields   []FieldValue
 }
 
 type FieldValue struct {
@@ -232,6 +266,7 @@ type FieldValue struct {
 
 type Selector struct {
 	Optional   bool
+	Protocol   bool
 	Associated bool
 	Pos        Pos
 	X          Expr
@@ -244,6 +279,7 @@ type ArrayLit struct {
 }
 
 type Index struct {
+	More  []Expr
 	Pos   Pos
 	X, At Expr
 }
@@ -339,11 +375,13 @@ type SwitchExpr struct {
 	Branches []*SwitchBranch
 }
 type SwitchBranch struct {
-	Pos   Pos
-	Keys  []Expr
-	Else  bool
-	Value Expr
-	Body  *Block
+	Binding   string
+	MatchType *TypeExpr
+	Pos       Pos
+	Keys      []Expr
+	Else      bool
+	Value     Expr
+	Body      *Block
 }
 
 func (e *SwitchExpr) ExprPos() Pos { return e.Pos }
@@ -393,3 +431,11 @@ type DeferStmt struct {
 }
 
 func (s *DeferStmt) stmtPos() Pos { return s.Pos }
+
+type AsExpr struct {
+	Pos    Pos
+	X      Expr
+	Target *TypeExpr
+}
+
+func (e *AsExpr) ExprPos() Pos { return e.Pos }

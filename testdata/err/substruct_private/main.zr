@@ -1,0 +1,6 @@
+import { Parent } from "./model"
+main() {
+ p := Parent:new()
+ stdo.line(p.child.n) // ERROR: es prv
+ c := Parent.hidden { n: 1 } // ERROR: es prv
+}

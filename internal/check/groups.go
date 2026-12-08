@@ -102,6 +102,9 @@ func (c *checker) signature(fn *ir.Func, d *syntax.FuncDecl) {
 		} else {
 			s.vars = []*ir.Var{{Name: p.Name, Type: c.paramType(p.Type), Param: true, Mode: p.Type.Mark}}
 		}
+		for _, v := range s.vars {
+			_, v.Generic = v.Type.(*ir.TypeParam)
+		}
 		fn.Params = append(fn.Params, s.vars...)
 		c.slots[fn] = append(c.slots[fn], s)
 	}
@@ -123,6 +126,7 @@ func (c *checker) bindParams(fn *ir.Func, d *syntax.FuncDecl) {
 			v := c.declare(old.Name, pos, old.Type, true)
 			v.Param = true
 			v.Mode = old.Mode
+			v.Generic = old.Generic
 			fn.Params[k] = v
 			s.vars[j] = v
 			k++

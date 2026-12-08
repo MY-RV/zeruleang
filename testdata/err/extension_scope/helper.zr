@@ -1,0 +1,2 @@
+extend { double } from "./ops"
+itn twice(n: i32): i32 { return n.double() }

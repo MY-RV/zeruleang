@@ -114,28 +114,32 @@ mod later {
 
     pub(crate) fn failLater() -> i32 {
         let __zr_origin_11 = crate::zr_rt::Origin::enter(None);
-        let mut __zr_tmp_12 = crate::zr_rt::Defers(::std::vec::Vec::new());
-        let (value, err) = {
-            let __zr_origin_13 = crate::zr_rt::origin();
+        let mut __zr_tmp_12: Option<i32>;
+        let mut __zr_tmp_13: Option<crate::ZrError>;
+        let mut __zr_tmp_14 = crate::zr_rt::Defers(::std::vec::Vec::new());
+        let (__zr_tmp_15, __zr_tmp_16) = {
+            let __zr_origin_17 = crate::zr_rt::origin();
             match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let __zr_origin_15 = crate::zr_rt::Origin::enter(Some(__zr_origin_13));
-                '__zr_blk_16: {
-                    __zr_tmp_12.0.push(::std::boxed::Box::new(move || unsafe {
-                        let __zr_origin_17 = crate::zr_rt::Origin::enter(Some(__zr_origin_13));
-                        crate::zr_rt::fail(&("diferido").to_string(), Some(__zr_origin_13));
+                let __zr_origin_19 = crate::zr_rt::Origin::enter(Some(__zr_origin_17));
+                '__zr_blk_20: {
+                    __zr_tmp_14.0.push(::std::boxed::Box::new(move || unsafe {
+                        let __zr_origin_21 = crate::zr_rt::Origin::enter(Some(__zr_origin_17));
+                        crate::zr_rt::fail(&("diferido").to_string(), Some(__zr_origin_17));
                     }));
-                    break '__zr_blk_16 1;
+                    break '__zr_blk_20 1;
                 }
             })) {
-                Ok(__zr_tmp_18) => {
-                    (Some(__zr_tmp_18), None)
+                Ok(__zr_tmp_22) => {
+                    (Some(__zr_tmp_22), None)
                 },
-                Err(__zr_tmp_19) => {
-                    if !crate::zr_rt::is_origin(__zr_tmp_19.as_ref(), __zr_origin_13) { ::std::panic::resume_unwind(__zr_tmp_19); }
-                    (None, Some(crate::ZrError { msg: crate::zr_rt::message(__zr_tmp_19.as_ref()) }))
+                Err(__zr_tmp_23) => {
+                    if !crate::zr_rt::is_origin(__zr_tmp_23.as_ref(), __zr_origin_17) { ::std::panic::resume_unwind(__zr_tmp_23); }
+                    (None, Some(crate::ZrError { msg: crate::zr_rt::message(__zr_tmp_23.as_ref()) }))
                 },
             }
         };
+        __zr_tmp_12 = __zr_tmp_15;
+        __zr_tmp_13 = __zr_tmp_16;
         return 1;
     }
 }

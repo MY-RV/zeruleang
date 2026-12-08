@@ -1,0 +1,24 @@
+import { Usuario as U, make } from "./model"
+struct Usuario_direccion { x: i32 }
+interface Named { full(): string }
+show<T: Named>(x: T): string => x.full()
+accept(d: U.direccion): string => d.full()
+main() {
+ u := U:new()
+ stdo.line(accept(u.direccion))
+ d := U.direccion { calle: "Sol", numero: 1, detalle: { mensaje: "detalle" } }
+ stdo.line(show(d))
+ stdo.line(make("return"))
+ stdo.line(U.direccion:new("factory"))
+ typed: U.direccion = { calle: "typed", numero: 5 }
+ stdo.line(typed)
+ xs: [U.direccion] = [{ calle: "array", numero: 6 }]
+ stdo.line(xs[0])
+ optional: U.direccion? = { calle: "optional", numero: 7 }
+ if optional != nil { stdo.line(optional) }
+ secret: U.secreto = { codigo: 9 }
+ stdo.line(secret.codigo)
+ empty: U.vacio = {}
+ u.direccion = { calle: "assigned", numero: 8 }
+ stdo.line(u.direccion)
+}

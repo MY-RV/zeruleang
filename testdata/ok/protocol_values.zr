@@ -1,0 +1,36 @@
+struct Money { amount: i32, currency: string }
+Money.[string](): string { return "{amount}{currency}" }
+Money.[==](other: Money): bool { return amount == other.amount && currency == other.currency }
+Money.[<](other: Money): bool { return amount < other.amount }
+Money.[+](other: Money): Money { return Money { amount: amount + other.amount, currency } }
+Money.[-](other: Money): Money { return Money { amount: amount - other.amount, currency } }
+Money.[*](factor: i32): Money { return Money { amount: amount * factor, currency } }
+Money.[/](factor: i32): Money { return Money { amount: amount / factor, currency } }
+Money.[%](factor: i32): Money { return Money { amount: amount % factor, currency } }
+struct Wallet { cash: Money }
+struct Backoff { base: i32 }
+Backoff.[call](attempt: i32): i32 { return base * attempt }
+struct Lease { id: i32 }
+Lease.[dispose]() { stdo.line("close {id}") }
+main() {
+  a := Money { amount: 8, currency: "¢" }
+  b := Money { amount: 2, currency: "¢" }
+  stdo.line(a + b)
+  stdo.line("{a}/{b}/{a == b}/{a != b}/{a >= b}/{a > b}/{a <= b}")
+  stdo.line("{a / 2}/{a % 3}/{a - b}")
+  a += b
+  a *= 2
+  stdo.line(a)
+  wallet := Wallet { cash: clone a }
+  wallet.cash += b
+  stdo.line(wallet.cash)
+  xs := [clone a, clone b]
+  xs[0] += b
+  stdo.line(xs[0])
+  stdo.line(a)
+  backoff := Backoff { base: 4 }
+  stdo.line(backoff(3))
+  stdo.line(Backoff { base: 5 }(3))
+  { lease := Lease { id: 7 }; stdo.line("open {lease.id}") }
+  stdo.line("done")
+}

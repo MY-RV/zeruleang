@@ -140,6 +140,10 @@ func (c *checker) optionalField(e *syntax.Selector) ir.Expr {
 	if _, ok := t.(*ir.Array); ok && e.Name == "len" {
 		return &ir.OptionalField{X: x, Len: true, T: ir.I32}
 	}
+	if t.Kind() == ir.KUnion {
+		c.errf(e.Pos, "revisa la unión con switch nombre: Tipo antes de usar sus campos")
+		return bad
+	}
 	if t != ir.Invalid {
 		c.errf(e.Pos, "%s no tiene campos para ?. ; usa un struct opcional", t)
 	}

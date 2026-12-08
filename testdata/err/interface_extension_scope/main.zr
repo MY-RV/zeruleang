@@ -1,0 +1,5 @@
+import { Item } from "./model"
+import { inspect } from "./hidden"
+interface Named { describe(): string }
+read<T: Named>(x: T): string => x.describe()
+main() { stdo.line(read(Item {})) } // ERROR: falta el método describe

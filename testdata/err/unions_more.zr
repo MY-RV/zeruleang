@@ -1,0 +1,19 @@
+interface Name {}
+enum Name { A } // ERROR: ya existe
+// Self es reservado para firmas de interfaces.
+type Self = "a" | "b" // ERROR: reservado
+struct Circle { n: i32 }
+struct Rect { n: i32 }
+type Shape = Circle | Rect
+main() {
+ s: Shape = Circle { n: 3 }
+ for {
+  x := switch s { c: Circle => { break }; r: Rect => r.n } // ERROR: break no vale
+  stdo.line(x)
+  break
+ }
+ switch s { c: Circle => { s = Rect { n: 2 }; stdo.line(c.n) }; else => {} } // ERROR: préstamos incompatibles
+}
+partial(n: i32 | "none") {
+ switch n { 1 => stdo.line("one"); "none" => stdo.line("none") } // ERROR: switch no cubre
+}

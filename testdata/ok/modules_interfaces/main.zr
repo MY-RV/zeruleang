@@ -1,0 +1,16 @@
+import { Named as N, Ready as R, Item as I, Other, Shape as S, show, make } from "./models"
+struct Holder { value: N }
+name(x: S): string => switch x { i: I => i.name; o: Other => "other" }
+main() {
+ i := I { name: "one" }
+ stdo.line(show(i))
+ xs: [N] = [I { name: "two" }, Other { code: 2 }]
+ for x in xs { stdo.line(show(x)) }
+ h := Holder { value: make() }
+ stdo.line(h.value.describe())
+ stdo.line(name(i))
+ r: R = I { name: "ready" }
+ stdo.line(r.ready())
+ stdo.line(run())
+}
+import { run } from "./facade"

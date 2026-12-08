@@ -1,0 +1,38 @@
+get defer
+get rescue defer
+box
+pick defer
+genérico
+recuperado
+interface
+true
+box
+never interface
+argumento
+call defer
+protocolo
+defer B
+defer A
+dispose 2:dos
+dispose defer 2
+dispose 1:uno
+dispose defer 1
+antes de captura
+captura cinco
+dispose 5:cinco
+dispose defer 5
+pair scope defer
+pair dispose
+pair dispose defer
+dispose 6:seis
+dispose defer 6
+dispose 7:siete
+dispose defer 7
+dispose 4:cuatro
+dispose defer 4
+dispose rescue: dispose
+dispose rescue defer
+defer fallo
+dispose 3:tres
+dispose defer 3
+fallo

@@ -1,0 +1,28 @@
+struct Usuario_direccion { marker: i32 }
+struct Usuario {
+ nombre: string
+ direccion: {
+  calle!: string
+  numero: i32
+  geo: { lat: i32 }
+  nota?: string
+ }
+ extra?: { texto: string }
+}
+Usuario.direccion.full(): string => "{this.calle}:{this.numero}"
+Usuario.direccion:crear(calle: string): Usuario.direccion {
+ return { calle, numero: 1, geo: { lat: 5 } }
+}
+guardar(d: Usuario.direccion) { stdo.line(d.full()) }
+main() {
+ u := Usuario { nombre: "ana", direccion: { calle: "Luna", numero: 3, geo: { lat: 9 } } }
+ guardar(u.direccion)
+ stdo.line(u.direccion.geo.lat)
+ d := Usuario.direccion { calle: "Sol", numero: 1, geo: { lat: 2 } }
+ guardar(d)
+ xs: [Usuario.direccion] = [{ calle: "Array", numero: 4, geo: { lat: 0 } }]
+ guardar(xs[0])
+ guardar(Usuario.direccion:crear("Factory"))
+ z := Usuario_direccion { marker: 9 }
+ stdo.line(z.marker)
+}

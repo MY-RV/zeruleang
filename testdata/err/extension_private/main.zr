@@ -1,0 +1,3 @@
+import { Vault } from "./model"
+extend { reveal } from "./ops"
+main() { v := Vault:new(); stdo.line(v.reveal()) }

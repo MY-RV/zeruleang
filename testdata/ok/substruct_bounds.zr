@@ -1,0 +1,13 @@
+struct Cursor { n: i32 }
+&Cursor.next(): i32? {
+ if this.n == 0 { return nil }
+ this.n -= 1
+ return this.n + 1
+}
+struct Wrap<T, U: Iterator<T>> { seed: T; child: { cursor: U } }
+main() {
+ value := Wrap { seed: 1, child: { cursor: Cursor { n: 2 } } }
+ for n in value.child.cursor { stdo.line(n) }
+ child := Wrap.child { cursor: Cursor { n: 1 } }
+ for n in child.cursor { stdo.line(n) }
+}

@@ -1,0 +1,2 @@
+itn struct Item {}
+itn interface Named { describe(): string }

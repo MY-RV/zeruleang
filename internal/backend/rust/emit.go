@@ -13,6 +13,10 @@ import (
 // Emit genera main.rs a partir de la IR.
 func Emit(p *ir.Program, source string) string {
 	e := &emitter{sb: &strings.Builder{}, stringType: "String", vectorType: "Vec", optionType: "Option", errorType: "ZrError", some: "Some", none: "None", names: map[string]bool{}}
+	e.interfaceClones = map[*ir.Interface]string{}
+	e.interfaceTypedClones = map[*ir.Interface]string{}
+	e.interfaceViews = map[*ir.Interface][2]string{}
+	e.allInterfaces = p.Interfaces
 	e.hoisted = map[*ir.Var]bool{}
 	e.loopVars = map[*ir.Var]bool{}
 	e.targetLabels = map[string]bool{}
@@ -27,6 +31,12 @@ func Emit(p *ir.Program, source string) string {
 		e.names[e.runtime] = true
 		e.names["zr_main"] = true
 		e.renameRuntimeSymbols(p)
+	}
+	e.structNames = map[*ir.Struct]string{}
+	for _, st := range p.Structs {
+		if strings.Contains(st.Name, ".") {
+			e.structNames[st] = e.generatedName(strings.ReplaceAll(st.Name, ".", "_"))
+		}
 	}
 	if e.names["Vec"] {
 		e.vectorType = "::std::vec::Vec"
@@ -45,6 +55,34 @@ func Emit(p *ir.Program, source string) string {
 	}
 	e.names[e.errorType] = true
 	e.moduleNames(p.Modules)
+	e.protocolNames = map[*ir.Func]string{}
+	e.extensions = map[*ir.Func]string{}
+	e.iteratorRuntime = "__Zr"
+	for e.names[e.iteratorRuntime+"Iterator"] || e.names[e.iteratorRuntime+"Iterable"] || e.names[e.iteratorRuntime+"Cursor"] || e.names[e.iteratorRuntime+"IterableTrait"] {
+		e.iteratorRuntime = "_" + e.iteratorRuntime
+	}
+	for _, iface := range p.Interfaces {
+		for _, f := range iface.Methods {
+			if f.Protocol {
+				e.protocolNames[f] = e.generatedName("__zr_contract_protocol")
+			}
+		}
+	}
+	for _, f := range p.Funcs {
+		if f.Protocol {
+			names := map[string]string{"[string]": "string", "[==]": "eq", "[<]": "lt", "[+]": "add", "[-]": "sub", "[*]": "mul", "[/]": "div", "[%]": "rem", "[-u]": "neg", "[!]": "not", "[&]": "bitand", "[|]": "bitor", "[^]": "bitxor", "[<<]": "shl", "[>>]": "shr", "[[]]": "index", "[call]": "call", "[iterator]": "iterator", "[dispose]": "dispose"}
+			e.protocolNames[f] = e.generatedName("__zr_" + names[f.Name])
+		}
+		if f.Extension {
+			e.extensions[f] = e.generatedName("ZrExtension" + strings.ToUpper(f.Name[:1]) + f.Name[1:])
+		}
+		if f.Name == "next" && len(f.Params) == 0 && f.Ret.Kind() == ir.KOptional {
+			e.usesIterator = true
+		}
+		if f.Name == "[iterator]" {
+			e.usesIterator = true
+		}
+	}
 	e.line("// Generado por zer desde %s. No editar.", source)
 	e.line("#![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,")
 	allow := "    dead_code, unreachable_code, non_snake_case"
@@ -79,8 +117,17 @@ func Emit(p *ir.Program, source string) string {
 	if e.usesRuntime {
 		e.runtimeSupport()
 	}
+	if e.usesIterator {
+		e.iteratorSupport()
+	}
 	if len(p.Modules) == 0 {
 		e.declarations(p.Structs, p.Enums, p.Funcs)
+		for _, u := range p.Unions {
+			e.union(u)
+		}
+		for _, i := range p.Interfaces {
+			e.trait(i)
+		}
 	} else {
 		e.module(p.Modules[0])
 		for _, m := range p.Modules[1:] {
@@ -171,6 +218,12 @@ func (e *emitter) module(m *ir.Module) {
 	}
 	funcs := append([]*ir.Func(nil), m.Funcs...)
 	funcs = append(funcs, m.Defaults...)
+	for _, u := range m.Unions {
+		e.union(u)
+	}
+	for _, i := range m.Interfaces {
+		e.trait(i)
+	}
 	e.declarations(m.Structs, m.Enums, funcs)
 }
 
@@ -179,12 +232,12 @@ func (e *emitter) qualified(d ir.Declaration) string {
 	if name := e.modules[d.DeclModule()]; name != "" {
 		path += name + "::"
 	}
-	return path + e.symbolName(d)
+	return path + e.declIdent(d)
 }
 
 func (e *emitter) declarationName(d ir.Declaration) string {
 	if d.DeclModule() == e.current {
-		return e.symbolName(d)
+		return e.declIdent(d)
 	}
 	if alias, ok := e.aliases[d]; ok {
 		return alias
@@ -203,11 +256,11 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 	for _, st := range structs {
 		e.line("")
 		derive := "Clone"
-		if st.Small {
+		if st.Small || st.CopyGeneric {
 			derive += ", Copy"
 		}
 		e.line("#[derive(%s)]", derive)
-		e.line("%sstruct %s {", visibility(st.Vis), e.symbolName(st))
+		e.line("%sstruct %s%s {", visibility(st.Vis), e.declarationName(st), e.genericParams(st.TypeParams))
 		e.ind++
 		for _, f := range st.Fields {
 			e.line("%s%s: %s,", visibility(f.Vis), ident(f.Name), e.rustType(f.Type, false))
@@ -221,7 +274,7 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 	for _, st := range structs {
 		var methods []*ir.Func
 		for _, f := range funcs {
-			if f.Owner == st {
+			if f.Owner == st && !f.Extension {
 				methods = append(methods, f)
 			}
 		}
@@ -229,7 +282,7 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 			continue
 		}
 		e.line("")
-		e.line("impl %s {", e.symbolName(st))
+		e.line("impl%s %s {", e.genericParams(st.TypeParams), e.structType(st))
 		e.ind++
 		for i, f := range methods {
 			if i > 0 {
@@ -240,6 +293,28 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 		e.ind--
 		e.line("}")
 	}
+	for _, iface := range e.allInterfaces {
+		for _, owner := range iface.Implementors {
+			home := iface.Module
+			if d, ok := owner.(ir.Declaration); ok {
+				home = d.DeclModule()
+			}
+			if home == e.current {
+				e.traitImpl(owner, iface, funcs)
+			}
+		}
+	}
+	for _, st := range structs {
+		e.traitProtocols(st, funcs)
+	}
+	for _, en := range enums {
+		e.traitProtocols(en, funcs)
+	}
+	for _, f := range funcs {
+		if f.Extension {
+			e.extension(f)
+		}
+	}
 	for _, f := range funcs {
 		if f.Owner == nil {
 			e.line("")
@@ -249,43 +324,55 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 }
 
 type emitter struct {
-	sb            *strings.Builder
-	ind           int
-	receiver      *ir.Var
-	stringType    string
-	vectorType    string
-	names         map[string]bool
-	freshSerial   int
-	usesError     bool
-	optionType    string
-	errorType     string
-	some, none    string
-	root, current *ir.Module
-	modules       map[*ir.Module]string
-	aliases       map[ir.Declaration]string
-	enumHelpers   map[*ir.Enum]*enumHelpers
-	switchLabels  map[*ir.Switch]string
-	loopLabels    []string
-	usesSwitch    bool
-	usesRuntime   bool
-	targetLabels  map[string]bool
-	usesRaise     bool
-	usesRescue    bool
-	usesDefer     bool
-	usesChecked   bool
-	declNames     map[ir.Declaration]string
-	blockNames    map[string]string
-	runtime       string
-	checked       string
-	catches       []*catchBoundary
-	hoisted       map[*ir.Var]bool
-	loopVars      map[*ir.Var]bool
-	deferTargets  map[string]bool
-	deferStacks   map[string]string
-	deferAlias    map[string]string
-	captureNames  map[*ir.Var]string
-	storageNames  map[*ir.Var]string
-	captureOwned  map[*ir.Var]bool
+	sb                   *strings.Builder
+	ind                  int
+	receiver             *ir.Var
+	stringType           string
+	vectorType           string
+	names                map[string]bool
+	freshSerial          int
+	usesError            bool
+	optionType           string
+	errorType            string
+	some, none           string
+	root, current        *ir.Module
+	modules              map[*ir.Module]string
+	aliases              map[ir.Declaration]string
+	enumHelpers          map[*ir.Enum]*enumHelpers
+	switchLabels         map[*ir.Switch]string
+	loopLabels           []string
+	usesSwitch           bool
+	usesRuntime          bool
+	targetLabels         map[string]bool
+	usesRaise            bool
+	usesRescue           bool
+	usesDefer            bool
+	usesChecked          bool
+	declNames            map[ir.Declaration]string
+	blockNames           map[string]string
+	runtime              string
+	checked              string
+	catches              []*catchBoundary
+	hoisted              map[*ir.Var]bool
+	loopVars             map[*ir.Var]bool
+	deferTargets         map[string]bool
+	deferStacks          map[string]string
+	deferAlias           map[string]string
+	captureNames         map[*ir.Var]string
+	storageNames         map[*ir.Var]string
+	captureOwned         map[*ir.Var]bool
+	structNames          map[*ir.Struct]string
+	interfaceClones      map[*ir.Interface]string
+	interfaceTypedClones map[*ir.Interface]string
+	interfaceViews       map[*ir.Interface][2]string
+	allInterfaces        []*ir.Interface
+	protocolNames        map[*ir.Func]string
+	extensions           map[*ir.Func]string
+	iteratorRuntime      string
+	usesIterator         bool
+	inTraitImpl          bool
+	tmp                  int
+	tupleTemp            int
 }
 
 func (e *emitter) line(f string, a ...any) {
@@ -319,6 +406,31 @@ func (e *emitter) scan(p *ir.Program) {
 			e.usesError = true
 		}
 		switch t := t.(type) {
+		case *ir.Interface:
+			e.names[t.Name] = true
+			for _, f := range t.Methods {
+				e.names[f.Name] = true
+				typ(f.Ret)
+				for _, p := range f.Params {
+					typ(p.Type)
+				}
+			}
+		case *ir.Union:
+			e.names[t.Name] = true
+			for _, m := range t.Members {
+				typ(m.Type)
+			}
+		case *ir.Iterator:
+			e.usesIterator = true
+			typ(t.Elem)
+		case *ir.TypeParam:
+			e.names[t.Name] = true
+			for _, b := range t.Constraints {
+				if b.Name == "Iterator" || b.Name == "Iterable" {
+					e.usesIterator = true
+					typ(b.Elem)
+				}
+			}
 		case *ir.Optional:
 			typ(t.Elem)
 		case *ir.Group:
@@ -351,6 +463,26 @@ func (e *emitter) scan(p *ir.Program) {
 		}
 		typ(x.Type())
 		switch x := x.(type) {
+		case *ir.Stringify:
+			expr(x.X)
+		case *ir.UnionTest:
+			expr(x.X)
+			expr(x.Value)
+		case *ir.SelfArgument:
+			expr(x.X)
+		case *ir.SelfResult:
+			expr(x.X)
+		case *ir.UnionLookup:
+			e.usesError = true
+			expr(x.X)
+		case *ir.UnionValue:
+			expr(x.X)
+		case *ir.UnionConvert:
+			expr(x.X)
+		case *ir.InterfaceValue:
+			expr(x.X)
+		case *ir.IteratorValue:
+			expr(x.X)
 		case *ir.Raise:
 			e.usesRuntime = true
 			e.usesRaise = true
@@ -549,6 +681,12 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(s.Arg)
 		}
 	}
+	for _, i := range p.Interfaces {
+		typ(i)
+	}
+	for _, u := range p.Unions {
+		typ(u)
+	}
 	for _, en := range p.Enums {
 		e.names[en.Name] = true
 		typ(en.ValueType)
@@ -562,6 +700,9 @@ func (e *emitter) scan(p *ir.Program) {
 		typ(st)
 	}
 	for _, f := range p.Funcs {
+		for _, p := range f.TypeParams {
+			typ(p)
+		}
 		e.names[f.Name] = true
 		variable(f.Receiver)
 		typ(f.Ret)
@@ -605,19 +746,37 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		}
 		return e.stringType
 	}
+	if u, ok := t.(*ir.Union); ok {
+		if param && !ir.IsCopy(u) {
+			return "&" + e.declarationName(u)
+		}
+		return e.declarationName(u)
+	}
+	if i, ok := t.(*ir.Interface); ok {
+		if param {
+			return "&dyn " + e.declarationName(i)
+		}
+		return "::std::boxed::Box<dyn " + e.declarationName(i) + ">"
+	}
 	if en, ok := t.(*ir.Enum); ok {
 		return e.declarationName(en)
 	}
 	if st, ok := t.(*ir.Struct); ok {
 		if param {
-			return "&" + e.declarationName(st)
+			return "&" + e.structType(st)
 		}
-		return e.declarationName(st)
+		return e.structType(st)
 	}
 	if param && !ir.IsCopy(t) {
 		return "&" + e.rustType(t, false)
 	}
 	switch t := t.(type) {
+	case *ir.Iterator:
+		n := "Iterator"
+		if t.Iterable {
+			n = "Iterable"
+		}
+		return "crate::" + e.iteratorRuntime + n + "<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Optional:
 		return e.optionType + "<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Group:
@@ -640,6 +799,9 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 }
 
 func (e *emitter) paramType(v *ir.Var) string {
+	if i, ok := v.Type.(*ir.Interface); ok && v.Mode == "&" {
+		return "&mut dyn " + e.declarationName(i)
+	}
 	if ir.IsOwned(v.Type) || v.Type.Kind() == ir.KStruct {
 		switch v.Mode {
 		case "*":
@@ -728,48 +890,11 @@ func fmtLit(s string) string {
 func (e *emitter) fn(f *ir.Func) {
 	e.receiver = f.Receiver
 	defer func() { e.receiver = nil }()
-	var params []string
-	if f.Receiver != nil {
-		switch {
-		case f.Receiver.Type.Kind() == ir.KEnum:
-			if e.hoisted[f.Receiver] {
-				params = append(params, "mut self")
-			} else {
-				params = append(params, "self")
-			}
-		case f.Receiver.Mode == "&":
-			params = append(params, "&mut self")
-		case f.Receiver.Mode == "*":
-			mut := ""
-			if f.Receiver.Reassigned || e.hoisted[f.Receiver] {
-				mut = "mut "
-			}
-			params = append(params, mut+"self")
-		default:
-			params = append(params, "&self")
-		}
-	}
-	for _, p := range f.Params {
-		mut := ""
-		if p.Mode == "*" && (p.Reassigned || e.hoisted[p]) {
-			mut = "mut "
-		}
-		params = append(params, fmt.Sprintf("%s%s: %s", mut, ident(p.Name), e.paramType(p)))
-	}
-	ret := ""
-	if f.Ret != ir.Void {
-		ret = " -> " + e.rustType(f.Ret, false)
-	}
-	name := e.symbolName(f)
-	if f.Owner != nil {
-		name = ident(f.Name)
-	}
 	if f.Name == "main" && f.Owner == nil && f.Module == e.root && e.usesRuntime {
 		e.line("fn main() { zr_rt::run(zr_main) }")
 		e.line("")
-		name = "zr_main"
 	}
-	e.line("%sfn %s(%s)%s {", visibility(f.Vis), name, strings.Join(params, ", "), ret)
+	e.line("%s {", e.fnSignature(f))
 	if e.usesChecked {
 		e.ind++
 		e.line("let %s = crate::zr_rt::Origin::enter(None);", e.fresh("origin"))
@@ -806,12 +931,28 @@ func (e *emitter) stmt(s ir.Stmt) {
 		}
 		e.line("let %s%s: %s = %s;", mut, ident(s.Var.Name), e.rustType(s.Var.Type, false), e.expr(s.Value, owned))
 	case *ir.Assign:
-		e.compound(e.varName(s.Var), s.Var.Type, s.Op, s.Value)
+		if s.Protocol != nil {
+			e.protocolAssign(&ir.VarRef{Var: s.Var}, s.Protocol, s.Value)
+			return
+		}
+		c := owned
+		if s.Op == "+=" && s.Var.Type == ir.String {
+			c = view
+		}
+		e.line("%s %s %s;", e.varName(s.Var), s.Op, e.expr(s.Value, c))
 	case *ir.Destructure:
 		e.destructure(s)
 	case *ir.IndexAssign:
+		if s.Protocol != nil {
+			e.protocolAssign(s.Target, s.Protocol, s.Value)
+			return
+		}
 		e.indexedAssign(s.Target, s.Op, s.Value)
 	case *ir.FieldAssign:
+		if s.Protocol != nil {
+			e.protocolAssign(s.Target, s.Protocol, s.Value)
+			return
+		}
 		if indexedPlace(s.Target) {
 			e.indexedAssign(s.Target, s.Op, s.Value)
 			return
@@ -853,6 +994,19 @@ func (e *emitter) stmt(s ir.Stmt) {
 			e.line("%sloop {", lbl)
 		case ir.LoopWhile:
 			e.line("%swhile %s {", lbl, e.expr(s.Cond, natural))
+		case ir.LoopIterator:
+			code := e.expr(s.Iter, owned)
+			if it, ok := s.Iter.Type().(*ir.Iterator); ok && it.Iterable {
+				code = "crate::" + e.iteratorRuntime + "IterableTrait::zr_iterator(&(" + code + "))"
+			}
+			if tp, ok := s.Iter.Type().(*ir.TypeParam); ok && tp.Has("Iterable") {
+				code = "crate::" + e.iteratorRuntime + "IterableTrait::zr_iterator(&(" + code + "))"
+			}
+			if s.Key == nil {
+				e.line("%sfor %s in %s {", lbl, ident(s.Var.Name), code)
+			} else {
+				e.line("%sfor (%s, %s) in (%s).enumerate() {", lbl, ident(s.Key.Name), ident(s.Var.Name), code)
+			}
 		case ir.LoopArray:
 			if s.Key == nil {
 				e.line("%sfor %s in (%s).iter() {", lbl, ident(s.Var.Name), e.expr(s.Iter, view))
@@ -866,7 +1020,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 			}
 			e.line("%sfor %s in %s%s%s {", lbl, ident(s.Var.Name), e.operand(s.Lo, 1, false), op, e.operand(s.Hi, 1, true))
 		}
-		if s.Kind == ir.LoopArray && s.Key != nil && s.Key.Name != "_" {
+		if (s.Kind == ir.LoopArray || s.Kind == ir.LoopIterator) && s.Key != nil && s.Key.Name != "_" {
 			e.ind++
 			e.line("let %s: i32 = %s as i32;", ident(s.Key.Name), ident(s.Key.Name))
 			e.ind--
@@ -1068,8 +1222,16 @@ func adapt(code string, c ctx, atomic bool) string {
 func prec(op string) int {
 	switch op {
 	case "*", "/", "%":
-		return 6
+		return 10
 	case "+", "-":
+		return 9
+	case "<<", ">>":
+		return 8
+	case "&":
+		return 7
+	case "^":
+		return 6
+	case "|":
 		return 5
 	case "==", "!=", "<", "<=", ">", ">=":
 		return 4
@@ -1104,6 +1266,41 @@ func (e *emitter) operand(x ir.Expr, p int, right bool) string {
 func (e *emitter) expr(x ir.Expr, c ctx) string {
 	x = e.captureExpr(x)
 	switch x := x.(type) {
+	case *ir.Stringify:
+		if optional, ok := x.X.Type().(*ir.Optional); ok {
+			name := e.fresh()
+			v := &ir.Var{Name: name, Type: optional.Elem, Borrowed: true}
+			_, v.Generic = optional.Elem.(*ir.TypeParam)
+			value := e.expr(&ir.Call{Func: x.Method, Receiver: &ir.VarRef{Var: v}}, owned)
+			code := "(" + e.expr(x.X, view) + ").as_ref().map(|" + name + "| " + value + ").unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
+			return adapt(code, c, true)
+		}
+		return e.expr(&ir.Call{Func: x.Method, Receiver: x.X}, c)
+	case *ir.UnionConvert:
+		return e.unionConvert(x, c)
+	case *ir.UnionTest:
+		pattern := e.unionPattern(x.X.Type().(*ir.Union), x.Index, x.Value)
+		code := "matches!(&(" + e.expr(x.X, natural) + "), " + pattern + ")"
+		if x.Neg {
+			return "!" + code
+		}
+		return code
+	case *ir.SelfArgument:
+		return e.selfArgumentValue(x)
+	case *ir.SelfResult:
+		return e.selfResult(e.expr(x.X, owned), x.X.Type(), x.Interface)
+	case *ir.UnionValue:
+		code := e.declarationName(x.Union) + "::" + unionCase(x.Index)
+		if x.X != nil {
+			code += "(" + e.expr(x.X, owned) + ")"
+		}
+		return code
+	case *ir.UnionLookup:
+		return e.unionLookup(x)
+	case *ir.InterfaceValue:
+		return "::std::boxed::Box::new(" + e.expr(x.X, owned) + ")"
+	case *ir.IteratorValue:
+		return e.iteratorValue(x, c)
 	case *ir.Raise:
 		origin := "None"
 		if e.checked != "" {
@@ -1223,6 +1420,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return adapt("format!("+strings.Join(append([]string{f}, args...), ", ")+")", c, true)
 	case *ir.VarRef:
 		name := e.varName(x.Var)
+		if i, ok := x.Var.Type.(*ir.Interface); ok && x.Var.Param && x.Var.Mode != "*" {
+			if c == owned {
+				return name + "." + e.interfaceClone(i) + "()"
+			}
+			return name
+		}
 		borrowed := x.Var.Borrowed || x.Var.Param && x.Var.Mode != "*"
 		if x.Var.Type.Kind() == ir.KArray {
 			if borrowed {
@@ -1232,6 +1435,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				return name
 			}
 			return arrayAdapt(name, c)
+		}
+		if x.Var == e.receiver && ir.IsCopy(x.Type()) && x.Type().Kind() != ir.KStruct && x.Type().Kind() != ir.KEnum {
+			return "(*self)"
 		}
 		if x.Var.Type.Kind() == ir.KStruct {
 			if c == owned && borrowed {
@@ -1293,19 +1499,54 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		for _, f := range x.Fields {
 			fields = append(fields, ident(f.Field.Name)+": "+e.expr(f.Value, owned))
 		}
-		return e.declarationName(x.Struct) + " { " + strings.Join(fields, ", ") + " }"
+		name := e.structType(x.Struct)
+		if strings.Contains(name, "<") {
+			name = strings.Replace(name, "<", "::<", 1)
+		}
+		return name + " { " + strings.Join(fields, ", ") + " }"
 	case *ir.Call:
+		for index, a := range x.Args {
+			if a.Type() != ir.Never {
+				continue
+			}
+			var parts []string
+			if x.Receiver != nil {
+				parts = append(parts, "let "+e.fresh()+" = "+e.argument(x.Receiver, x.Func.Receiver)+";")
+			}
+			for i, prior := range x.Args[:index] {
+				parts = append(parts, "let "+e.fresh()+" = "+e.argument(prior, x.Func.Params[i])+";")
+			}
+			value := e.fresh()
+			parts = append(parts, "let "+value+": "+e.rustType(x.Type(), false)+" = "+e.expr(a, natural)+";", value)
+			return e.valueAdapt("{ "+strings.Join(parts, " ")+" }", x.Type(), c)
+		}
 		var args []string
 		for i, a := range x.Args {
-			args = append(args, e.argument(a, x.Func.Params[i]))
+			arg := e.argument(a, x.Func.Params[i])
+			if _, ok := x.Func.Owner.(*ir.Interface); ok && !x.Func.Extension {
+				if iface, ok := x.Func.Params[i].Type.(*ir.Interface); ok && x.Func.Params[i].Mode != "*" {
+					mutable := x.Func.Params[i].Mode == "&"
+					arg = "(" + arg + ")." + e.interfaceView(iface, mutable) + "()"
+				}
+			}
+			args = append(args, arg)
 		}
-		callee := ident(x.Func.Name)
+		callee := e.funcName(x.Func)
 		if x.Func.Owner == nil {
 			callee = e.declarationName(x.Func)
 		}
-		if x.Func.Owner != nil {
+		if x.Func.Owner != nil && !x.Func.Extension {
 			if x.Func.Associated {
-				callee = e.declarationName(x.Func.Owner.(ir.Declaration)) + "::" + callee
+				callee = e.rustType(x.Func.Owner, false) + "::" + callee
+				if strings.Contains(callee, "<") {
+					callee = strings.Replace(callee, "<", "::<", 1)
+				}
+			} else if iface, ok := baseFunc(x.Func).Owner.(*ir.Interface); ok && x.Func.Owner.Kind() == ir.KTypeParam {
+				callee = e.declarationName(iface) + "::" + callee
+				args = append([]string{e.argument(x.Receiver, &ir.Var{Type: x.Receiver.Type(), Generic: true})}, args...)
+			} else if iface, ok := x.Func.Owner.(*ir.Interface); ok {
+				callee = e.declarationName(iface) + "::" + callee
+				args = append([]string{e.interfaceArgument(x.Receiver, &ir.Var{Type: iface, Mode: x.Func.Receiver.Mode})}, args...)
 			} else {
 				receiver := e.postfixBase(x.Receiver)
 				if x.Func.Receiver.Mode == "&" {
@@ -1320,6 +1561,36 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				callee = receiver + "." + callee
 			}
 		}
+		if len(x.Func.TypeArgs) > 0 {
+			var ts []string
+			for _, t := range x.Func.TypeArgs {
+				ts = append(ts, e.rustType(t, false))
+			}
+			callee += "::<" + strings.Join(ts, ", ") + ">"
+		}
+		if x.Func.Extension {
+			callee = e.extensionPath(x.Func) + "::" + e.funcName(x.Func)
+			if len(x.Func.TypeArgs) > 0 {
+				var ts []string
+				for _, t := range x.Func.TypeArgs {
+					ts = append(ts, e.rustType(t, false))
+				}
+				callee += "::<" + strings.Join(ts, ", ") + ">"
+			}
+			recv := e.argument(x.Receiver, &ir.Var{Type: x.Receiver.Type(), Mode: "", Generic: true})
+			if iface, ok := x.Func.Owner.(*ir.Interface); ok && x.Receiver.Type() == iface {
+				recv = e.interfaceArgument(x.Receiver, &ir.Var{Type: iface})
+			}
+			args = append([]string{recv}, args...)
+		}
+		genericIterable := false
+		if tp, ok := x.Func.Owner.(*ir.TypeParam); ok {
+			genericIterable = tp.Has("Iterable") && x.Func.Name == "[iterator]"
+		}
+		if it, ok := x.Func.Owner.(*ir.Iterator); genericIterable || ok && it.Iterable {
+			callee = "crate::" + e.iteratorRuntime + "IterableTrait::zr_iterator"
+			args = append([]string{e.argument(x.Receiver, &ir.Var{Type: x.Receiver.Type(), Generic: true})}, args...)
+		}
 		code := callee + "(" + strings.Join(args, ", ") + ")"
 		if x.Func.Ret == ir.String {
 			return adapt(code, c, true)
@@ -1332,6 +1603,25 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.Binary:
+		if x.Protocol != nil {
+			return e.protocolBinary(x, c)
+		}
+		if tp, ok := x.X.Type().(*ir.TypeParam); ok && tp.Has("Ordered") && isCmp(x.Op) {
+			l, r := e.temp(), e.temp()
+			a, b := l, r
+			if x.Op == ">" || x.Op == "<=" {
+				a, b = b, a
+			}
+			op := x.Op
+			if op == ">" || op == "<=" || op == ">=" {
+				op = "<"
+			}
+			value := a + " " + op + " " + b
+			if x.Op == "<=" || x.Op == ">=" {
+				value = "!(" + value + ")"
+			}
+			return "{ let " + l + " = &" + e.postfixBase(x.X) + "; let " + r + " = &" + e.postfixBase(x.Y) + "; " + value + " }"
+		}
 		if x.T == ir.String { // a + b con strings
 			return adapt(fmt.Sprintf("format!(\"{}{}\", %s, %s)", e.expr(x.X, natural), e.expr(x.Y, natural)), c, true)
 		}
@@ -1484,7 +1774,48 @@ func (e *emitter) postfixBase(x ir.Expr) string {
 }
 
 func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
+	if x.Type() == ir.Never {
+		return e.expr(x, natural)
+	}
 	x = e.captureExpr(x)
+	if self, ok := x.(*ir.SelfArgument); ok && p.Mode == "" {
+		if _, cloned := self.X.(*ir.Clone); !cloned {
+			return e.interfaceArgument(self.X, &ir.Var{Type: self.Interface})
+		}
+	}
+
+	if u, ok := x.(*ir.UnionValue); ok && p.Mode != "*" && u.X != nil {
+		code := e.declarationName(u.Union) + "::" + unionCase(u.Index) + "(" + e.copyExpr(u.X) + ")"
+		if ir.IsCopy(p.Type) {
+			return code
+		}
+		return "&(" + code + ")"
+	}
+	if p.Generic && p.Mode != "*" {
+		prefix := "&"
+		if p.Mode == "&" {
+			prefix = "&mut "
+		}
+		if ref, ok := x.(*ir.VarRef); ok && (ref.Var.Borrowed || ref.Var.Param && ref.Var.Mode != "*") {
+			if ref.Var.Borrowed || ref.Var.Generic || ref.Var.Type.Kind() == ir.KStruct || ir.IsOwned(ref.Type()) && ref.Type() != ir.String && ref.Type().Kind() != ir.KArray && ref.Type().Kind() != ir.KInterface {
+				return e.varName(ref.Var)
+			}
+			return prefix + "(" + e.copyExpr(x) + ")"
+		}
+		if _, ok := x.(*ir.VarRef); ok {
+			return prefix + "(" + e.readPlace(x) + ")"
+		}
+		if _, ok := x.(*ir.FieldRef); ok {
+			return prefix + "(" + e.readPlace(x) + ")"
+		}
+		if _, ok := x.(*ir.Index); ok {
+			return prefix + "(" + e.readPlace(x) + ")"
+		}
+		return prefix + "(" + e.copyExpr(x) + ")"
+	}
+	if p.Type.Kind() == ir.KInterface {
+		return e.interfaceArgument(x, p)
+	}
 	if temp, ok := x.(*ir.MutableTemp); ok {
 		return "&mut (" + e.expr(temp.X, owned) + ")"
 	}
@@ -1526,6 +1857,11 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 
 // copyExpr conserva el origen al construir un valor para una llamada prestada.
 func (e *emitter) copyExpr(x ir.Expr) string {
+	if i, ok := x.Type().(*ir.Interface); ok {
+		if r, ok := x.(*ir.VarRef); ok && r.Var.Param && r.Var.Mode != "*" {
+			return e.varName(r.Var) + "." + e.interfaceClone(i) + "()"
+		}
+	}
 	if ir.IsCopy(x.Type()) {
 		return e.expr(x, owned)
 	}
@@ -1701,3 +2037,15 @@ func tupleItems(xs []string) string {
 	return s
 }
 func tupleCode(xs []string) string { return "(" + tupleItems(xs) + ")" }
+
+func (e *emitter) declIdent(d ir.Declaration) string {
+	if st, ok := d.(*ir.Struct); ok {
+		if st.Base != nil {
+			st = st.Base
+		}
+		if name := e.structNames[st]; name != "" {
+			return ident(name)
+		}
+	}
+	return e.symbolName(d)
+}

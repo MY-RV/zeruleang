@@ -1,0 +1,12 @@
+max<T: Ordered>(a: T, b: T): T { return a > b ? a : b }
+equal<T: Equatable>(a: T, b: T): bool { return a == b }
+struct Rank { n: i32 }
+Rank.[<](other: Rank): bool { return n < other.n }
+struct Code { n: i32 }
+Code.[==](other: Code): bool { return n == other.n }
+main() {
+  a := max(Rank { n: 2 }, Rank { n: 7 })
+  stdo.line(a.n)
+  stdo.line(equal(Code { n: 3 }, Code { n: 3 }))
+  stdo.line(max("a", "z"))
+}

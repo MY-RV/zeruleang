@@ -98,7 +98,19 @@ const (
 	HASH
 	ARROW
 	AND
+	OR
+	XOR
+	SHL
+	SHR
+	AND_ASSIGN
+	OR_ASSIGN
+	XOR_ASSIGN
+	SHL_ASSIGN
+	SHR_ASSIGN
+	EXTEND
 )
+
+const PIPE Kind = OR
 
 var keywords = map[string]Kind{
 	"raise": RAISE, "rescue": RESCUE, "defer": DEFER, "checked": CHECKED,
@@ -106,7 +118,7 @@ var keywords = map[string]Kind{
 	"if": IF, "elif": ELIF, "else": ELSE, "for": FOR, "in": IN,
 	"return": RETURN, "break": BREAK, "continue": CONTINUE,
 	"true": TRUE, "false": FALSE, "nil": NIL, "clone": CLONE,
-	"import": IMPORT, "from": FROM, "as": AS, "export": EXPORT,
+	"extend": EXTEND, "import": IMPORT, "from": FROM, "as": AS, "export": EXPORT,
 	"pub": PUB, "prv": PRV, "loc": LOC, "itn": ITN,
 }
 
@@ -116,13 +128,14 @@ var puncts = []struct {
 	k Kind
 }{
 	{"..=", RANGE_INCL},
+	{"<<=", SHL_ASSIGN}, {">>=", SHR_ASSIGN}, {"<<", SHL}, {">>", SHR}, {"&=", AND_ASSIGN}, {"|=", OR_ASSIGN}, {"^=", XOR_ASSIGN},
 	{":=", DEFINE}, {"+=", ADD_ASSIGN}, {"-=", SUB_ASSIGN}, {"*=", MUL_ASSIGN},
 	{"/=", QUO_ASSIGN}, {"%=", REM_ASSIGN}, {"==", EQL}, {"!=", NEQ}, {"<=", LEQ},
 	{">=", GEQ}, {"&&", LAND}, {"||", LOR}, {"..", RANGE}, {"=>", ARROW},
 	{"(", LPAREN}, {")", RPAREN}, {"{", LBRACE}, {"}", RBRACE}, {"[", LBRACK},
 	{"]", RBRACK}, {",", COMMA}, {":", COLON}, {"=", ASSIGN}, {"+", ADD}, {"-", SUB},
 	{"*", MUL}, {"/", QUO}, {"%", REM}, {"<", LSS}, {">", GTR}, {"!", NOT},
-	{"?", QUESTION}, {".", DOT}, {"#", HASH}, {"&", AND},
+	{"|", OR}, {"^", XOR}, {"?", QUESTION}, {".", DOT}, {"#", HASH}, {"&", AND},
 }
 
 var kindNames = map[Kind]string{

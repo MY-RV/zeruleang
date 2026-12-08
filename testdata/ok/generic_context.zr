@@ -1,0 +1,13 @@
+id<T>(x: T): T { return x }
+max<T: Ordered>(a: T, b: T): T { return a > b ? a : b }
+struct Box<T> { value: T }
+Box<T>.copy(): Self { return Box<T> { value } }
+main() {
+  n: i64 = id(1)
+  nested: i64 = id(id(2))
+  b: Box<i64> = id(Box { value: 3 })
+  c := max(1, 2i64)
+  stdo.line("{n}/{nested}/{b.value}/{c}")
+  copy := b.copy()
+  stdo.line(copy.value)
+}

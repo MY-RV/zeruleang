@@ -1,0 +1,1 @@
+main<T>() { } // ERROR: main() no recibe parámetros ni tipos

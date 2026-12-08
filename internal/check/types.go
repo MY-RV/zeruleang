@@ -6,6 +6,32 @@ import (
 )
 
 func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
+	if len(te.Union) > 0 || te.Literal != nil {
+		return c.unionType(te)
+	}
+	if te.Name == "Self" {
+		if c.allowSelf {
+			if te.Optional {
+				return ir.OptionalOf(ir.Self)
+			}
+			return ir.Self
+		}
+		if c.fn != nil && c.fn.Owner != nil {
+			t := selfType(c.fn.Owner)
+			if te.Optional {
+				return ir.OptionalOf(t)
+			}
+			return t
+		}
+		c.errf(te.Pos, "Self solo se usa en firmas de interfaces o métodos")
+		return ir.Invalid
+	}
+	if i := c.interfaces[te.Name]; i != nil {
+		if te.Optional {
+			return ir.OptionalOf(i)
+		}
+		return i
+	}
 	if te.Group {
 		if te.Mark != "" || te.Optional {
 			c.errf(te.Pos, "un grupo no lleva marcas ni ?; marca sus campos")
@@ -13,11 +39,15 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		return c.groupType(te)
 	}
 	if alias := c.aliases[te.Name]; alias != nil {
-		if te.Mark != "" || te.Optional {
+		t := alias.owner.resolveAlias(alias)
+		if t.Kind() == ir.KGroup && (te.Mark != "" || te.Optional) {
 			c.errf(te.Pos, "un grupo no lleva marcas ni ?; marca sus campos")
 			return ir.Invalid
 		}
-		return alias.owner.resolveAlias(alias)
+		if te.Optional {
+			return ir.OptionalOf(t)
+		}
+		return t
 	}
 
 	if len(te.Elems) > 0 {
@@ -46,16 +76,56 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 			return ir.Invalid
 		}
 		t = ir.ArrayOf(elem)
+	} else if p := c.typeParams[te.Name]; p != nil {
+		t = p
+	} else if te.Name == "Self" && c.fn != nil && c.fn.Owner != nil {
+		t = selfType(c.fn.Owner)
+	} else if te.Name == "Iterator" || te.Name == "Iterable" {
+		if len(te.Args) != 1 {
+			c.errf(te.Pos, "%s pide un tipo: %s<T>", te.Name, te.Name)
+			return ir.Invalid
+		}
+		t = ir.IteratorOf(c.resolveType(te.Args[0]), te.Name == "Iterable")
 	} else if en := c.enums[te.Name]; en != nil {
 		t = en
 	} else if st := c.structs[te.Name]; st != nil {
 		t = st
+		if len(st.TypeParams) > 0 {
+			args := []ir.Type{}
+			for _, a := range te.Args {
+				args = append(args, c.resolveType(a))
+			}
+			if len(args) == 0 {
+				for _, p := range st.TypeParams {
+					if c.typeParams[p.Name] != p {
+						c.errf(te.Pos, "%s necesita argumentos de tipo; usa %s<T>", st.Name, st.Name)
+						return ir.Invalid
+					}
+					args = append(args, p)
+				}
+			}
+			if len(args) != len(st.TypeParams) {
+				c.errf(te.Pos, "%s pide %d tipos, recibió %d", st.Name, len(st.TypeParams), len(args))
+				return ir.Invalid
+			}
+			c.checkConstraints(st.TypeParams, args, te.Pos)
+			t = ir.Instantiate(st, args)
+		} else if len(te.Args) > 0 {
+			c.errf(te.Pos, "%s no es genérico; quita <…>", st.Name)
+		}
 	} else {
 		var ok bool
 		t, ok = ir.Lookup(te.Name)
 		if !ok {
 			c.errf(te.Pos, "tipo desconocido %s", te.Name)
 			return ir.Invalid
+		}
+	}
+	if len(te.Args) > 0 {
+		switch t.(type) {
+		case *ir.Struct, *ir.Iterator:
+		default:
+			c.errf(te.Pos, "%s no recibe argumentos de tipo; quita <…>", te.Name)
 		}
 	}
 	if te.Optional && t.Kind() == ir.KGroup {

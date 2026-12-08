@@ -1,0 +1,3 @@
+import { Named } from "./model"
+Named.greet(): string => "hello {this.describe()}"
+Named.echo<T: Named>(other: T): string => "{this.describe()} + {other.describe()}"

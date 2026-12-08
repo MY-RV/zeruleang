@@ -70,32 +70,36 @@ fn outside() {
 
 fn recursive(n: i32) -> i32 {
     let __zr_origin_1 = crate::zr_rt::Origin::enter(None);
-    let mut __zr_tmp_2 = crate::zr_rt::Defers(::std::vec::Vec::new());
-    let (value, err) = {
-        let __zr_origin_3 = crate::zr_rt::origin();
+    let mut __zr_tmp_2: Option<i32>;
+    let mut __zr_tmp_3: Option<ZrError>;
+    let mut __zr_tmp_4 = crate::zr_rt::Defers(::std::vec::Vec::new());
+    let (__zr_tmp_5, __zr_tmp_6) = {
+        let __zr_origin_7 = crate::zr_rt::origin();
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            let __zr_origin_5 = crate::zr_rt::Origin::enter(Some(__zr_origin_3));
-            '__zr_blk_6: {
+            let __zr_origin_9 = crate::zr_rt::Origin::enter(Some(__zr_origin_7));
+            '__zr_blk_10: {
                 if n == 0 {
-                    __zr_tmp_2.0.push(::std::boxed::Box::new(move || unsafe {
-                        let __zr_origin_7 = crate::zr_rt::Origin::enter(Some(__zr_origin_3));
+                    __zr_tmp_4.0.push(::std::boxed::Box::new(move || unsafe {
+                        let __zr_origin_11 = crate::zr_rt::Origin::enter(Some(__zr_origin_7));
                         println!("{}", 1 / 0);
                     }));
-                    break '__zr_blk_6 0;
+                    break '__zr_blk_10 0;
                 }
-                break '__zr_blk_6 recursive(n - 1);
+                break '__zr_blk_10 recursive(n - 1);
             }
         })) {
-            Ok(__zr_tmp_8) => {
-                (Some(__zr_tmp_8), None)
+            Ok(__zr_tmp_12) => {
+                (Some(__zr_tmp_12), None)
             },
-            Err(__zr_tmp_9) => {
-                if !crate::zr_rt::is_origin(__zr_tmp_9.as_ref(), __zr_origin_3) { ::std::panic::resume_unwind(__zr_tmp_9); }
-                (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_9.as_ref()) }))
+            Err(__zr_tmp_13) => {
+                if !crate::zr_rt::is_origin(__zr_tmp_13.as_ref(), __zr_origin_7) { ::std::panic::resume_unwind(__zr_tmp_13); }
+                (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_13.as_ref()) }))
             },
         }
     };
-    if (err).is_some() {
+    __zr_tmp_2 = __zr_tmp_5;
+    __zr_tmp_3 = __zr_tmp_6;
+    if (__zr_tmp_3).is_some() {
         println!("no: recursión capturada");
     }
     return 1;
@@ -104,94 +108,77 @@ fn recursive(n: i32) -> i32 {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let __zr_origin_10 = crate::zr_rt::Origin::enter(None);
+    let __zr_origin_14 = crate::zr_rt::Origin::enter(None);
     let (value, err) = {
-        let __zr_origin_11 = crate::zr_rt::origin();
+        let __zr_origin_15 = crate::zr_rt::origin();
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            let __zr_origin_13 = crate::zr_rt::Origin::enter(Some(__zr_origin_11));
-            '__zr_blk_14: {
-                let mut __zr_tmp_15 = crate::zr_rt::Defers(::std::vec::Vec::new());
-                __zr_tmp_15.0.push(::std::boxed::Box::new(move || unsafe {
-                    let __zr_origin_16 = crate::zr_rt::Origin::enter(Some(__zr_origin_11));
+            let __zr_origin_17 = crate::zr_rt::Origin::enter(Some(__zr_origin_15));
+            '__zr_blk_18: {
+                let mut __zr_tmp_19 = crate::zr_rt::Defers(::std::vec::Vec::new());
+                __zr_tmp_19.0.push(::std::boxed::Box::new(move || unsafe {
+                    let __zr_origin_20 = crate::zr_rt::Origin::enter(Some(__zr_origin_15));
                     {
                         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                            '__zr_blk_18: {
+                            '__zr_blk_22: {
                                 outside();
                             }
                         })) {
-                            Ok(__zr_tmp_19) => {
-                                __zr_tmp_19
+                            Ok(__zr_tmp_23) => {
+                                __zr_tmp_23
                             },
-                            Err(__zr_tmp_20) => {
-                                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_20.as_ref()) };
-                                '__zr_blk_18: {
+                            Err(__zr_tmp_24) => {
+                                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_24.as_ref()) };
+                                '__zr_blk_22: {
                                     println!("rescate secundario");
                                 }
                             },
                         }
                     };
                 }));
-                __zr_tmp_15.0.push(::std::boxed::Box::new(move || unsafe {
-                    let __zr_origin_21 = crate::zr_rt::Origin::enter(Some(__zr_origin_11));
+                __zr_tmp_19.0.push(::std::boxed::Box::new(move || unsafe {
+                    let __zr_origin_25 = crate::zr_rt::Origin::enter(Some(__zr_origin_15));
                     println!("{}", 1 / 0);
                 }));
-                break '__zr_blk_14 7;
+                break '__zr_blk_18 7;
             }
         })) {
-            Ok(__zr_tmp_22) => {
-                (Some(__zr_tmp_22), None)
+            Ok(__zr_tmp_26) => {
+                (Some(__zr_tmp_26), None)
             },
-            Err(__zr_tmp_23) => {
-                if !crate::zr_rt::is_origin(__zr_tmp_23.as_ref(), __zr_origin_11) { ::std::panic::resume_unwind(__zr_tmp_23); }
-                (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_23.as_ref()) }))
+            Err(__zr_tmp_27) => {
+                if !crate::zr_rt::is_origin(__zr_tmp_27.as_ref(), __zr_origin_15) { ::std::panic::resume_unwind(__zr_tmp_27); }
+                (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_27.as_ref()) }))
             },
         }
     };
     println!("{}: {}", (value).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (err).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_25: {
+            '__zr_blk_29: {
                 let (result, calledErr) = {
-                    let __zr_origin_26 = crate::zr_rt::origin();
+                    let __zr_origin_30 = crate::zr_rt::origin();
                     match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                        let __zr_origin_28 = crate::zr_rt::Origin::enter(Some(__zr_origin_26));
-                        '__zr_blk_29: {
-                            let mut __zr_tmp_30 = crate::zr_rt::Defers(::std::vec::Vec::new());
-                            __zr_tmp_30.0.push(::std::boxed::Box::new(move || unsafe {
-                                let __zr_origin_31 = crate::zr_rt::Origin::enter(Some(__zr_origin_26));
+                        let __zr_origin_32 = crate::zr_rt::Origin::enter(Some(__zr_origin_30));
+                        '__zr_blk_33: {
+                            let mut __zr_tmp_34 = crate::zr_rt::Defers(::std::vec::Vec::new());
+                            __zr_tmp_34.0.push(::std::boxed::Box::new(move || unsafe {
+                                let __zr_origin_35 = crate::zr_rt::Origin::enter(Some(__zr_origin_30));
                                 println!("{}", 1 / 0);
                             }));
                             outside();
-                            break '__zr_blk_29 1;
+                            break '__zr_blk_33 1;
                         }
                     })) {
-                        Ok(__zr_tmp_32) => {
-                            (Some(__zr_tmp_32), None)
+                        Ok(__zr_tmp_36) => {
+                            (Some(__zr_tmp_36), None)
                         },
-                        Err(__zr_tmp_33) => {
-                            if !crate::zr_rt::is_origin(__zr_tmp_33.as_ref(), __zr_origin_26) { ::std::panic::resume_unwind(__zr_tmp_33); }
-                            (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_33.as_ref()) }))
+                        Err(__zr_tmp_37) => {
+                            if !crate::zr_rt::is_origin(__zr_tmp_37.as_ref(), __zr_origin_30) { ::std::panic::resume_unwind(__zr_tmp_37); }
+                            (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_37.as_ref()) }))
                         },
                     }
                 };
                 println!("no: llamada capturada");
-            }
-        })) {
-            Ok(__zr_tmp_34) => {
-                __zr_tmp_34
-            },
-            Err(__zr_tmp_35) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_35.as_ref()) };
-                '__zr_blk_25: {
-                    println!("llamada: {}", e);
-                }
-            },
-        }
-    };
-    {
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_37: {
-                println!("{}", recursive(1));
             }
         })) {
             Ok(__zr_tmp_38) => {
@@ -199,47 +186,64 @@ fn zr_main() {
             },
             Err(__zr_tmp_39) => {
                 let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_39.as_ref()) };
-                '__zr_blk_37: {
+                '__zr_blk_29: {
+                    println!("llamada: {}", e);
+                }
+            },
+        }
+    };
+    {
+        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+            '__zr_blk_41: {
+                println!("{}", recursive(1));
+            }
+        })) {
+            Ok(__zr_tmp_42) => {
+                __zr_tmp_42
+            },
+            Err(__zr_tmp_43) => {
+                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_43.as_ref()) };
+                '__zr_blk_41: {
                     println!("recursión: {}", e);
                 }
             },
         }
     };
     let (good, outerErr) = {
-        let __zr_origin_40 = crate::zr_rt::origin();
+        let __zr_origin_44 = crate::zr_rt::origin();
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            let __zr_origin_42 = crate::zr_rt::Origin::enter(Some(__zr_origin_40));
-            '__zr_blk_43: {
+            let __zr_origin_46 = crate::zr_rt::Origin::enter(Some(__zr_origin_44));
+            '__zr_blk_47: {
                 let (nested, innerErr) = {
-                    let __zr_origin_44 = crate::zr_rt::origin();
+                    let __zr_origin_48 = crate::zr_rt::origin();
                     match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                        let __zr_origin_46 = crate::zr_rt::Origin::enter(Some(__zr_origin_44));
-                        '__zr_blk_47: {
+                        let __zr_origin_50 = crate::zr_rt::Origin::enter(Some(__zr_origin_48));
+                        '__zr_blk_51: {
                             println!("{}", 1 / 0);
-                            break '__zr_blk_47 1;
+                            break '__zr_blk_51 1;
                         }
                     })) {
-                        Ok(__zr_tmp_48) => {
-                            (Some(__zr_tmp_48), None)
+                        Ok(__zr_tmp_52) => {
+                            (Some(__zr_tmp_52), None)
                         },
-                        Err(__zr_tmp_49) => {
-                            if !crate::zr_rt::is_origin(__zr_tmp_49.as_ref(), __zr_origin_44) { ::std::panic::resume_unwind(__zr_tmp_49); }
-                            (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_49.as_ref()) }))
+                        Err(__zr_tmp_53) => {
+                            if !crate::zr_rt::is_origin(__zr_tmp_53.as_ref(), __zr_origin_48) { ::std::panic::resume_unwind(__zr_tmp_53); }
+                            (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_53.as_ref()) }))
                         },
                     }
                 };
                 if (innerErr).is_some() {
                     println!("interior: {}", (innerErr).as_ref().unwrap());
                 }
-                break '__zr_blk_43 9;
+                break '__zr_blk_47 9;
             }
         })) {
-            Ok(__zr_tmp_50) => {
-                (Some(__zr_tmp_50), None)
+            Ok(__zr_tmp_54) => {
+                (Some(__zr_tmp_54), None)
             },
-            Err(__zr_tmp_51) => {
-                if !crate::zr_rt::is_origin(__zr_tmp_51.as_ref(), __zr_origin_40) { ::std::panic::resume_unwind(__zr_tmp_51); }
-                (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_51.as_ref()) }))
+            Err(__zr_tmp_55) => {
+                if !crate::zr_rt::is_origin(__zr_tmp_55.as_ref(), __zr_origin_44) { ::std::panic::resume_unwind(__zr_tmp_55); }
+                (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_55.as_ref()) }))
             },
         }
     };

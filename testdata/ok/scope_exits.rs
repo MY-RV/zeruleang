@@ -48,11 +48,11 @@ mod zr_rt {
 }
 
 fn choose(n: i32) -> String {
-    enum __zr_flow_0 {
-        Value(()),
-        Exit0(String),
+    enum __zr_flow_0<Value, Exit0> {
+        Value(Value),
+        Exit0(Exit0),
     }
-    match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+    match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_0<(), String> {
         __zr_flow_0::Value({
             let label: String = {
                 '__zr_blk_1: {
@@ -91,11 +91,11 @@ fn escape() -> i32 {
     match 1 {
         1 => {
             let result: i32 = {
-                enum __zr_flow_6 {
-                    Value(i32),
-                    Exit0(i32),
+                enum __zr_flow_6<Value, Exit0> {
+                    Value(Value),
+                    Exit0(Exit0),
                 }
-                match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+                match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_6<i32, i32> {
                     __zr_flow_6::Value({
                         '__zr_blk_7: {
                             return __zr_flow_6::Exit0(42);
@@ -140,27 +140,27 @@ fn guardSwitch(c: bool) -> i32 {
 
 fn nested() -> i32 {
     let a: i32 = {
-        enum __zr_flow_10 {
-            Value(i32),
-            Exit0(i32),
+        enum __zr_flow_10<Value, Exit0> {
+            Value(Value),
+            Exit0(Exit0),
         }
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_10<i32, i32> {
             __zr_flow_10::Value({
                 '__zr_blk_11: {
                     let b: i32 = {
-                        enum __zr_flow_12 {
-                            Value(i32),
-                            Exit0(i32),
+                        enum __zr_flow_12<Value, Exit0> {
+                            Value(Value),
+                            Exit0(Exit0),
                         }
-                        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+                        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_12<i32, i32> {
                             __zr_flow_12::Value({
                                 '__zr_blk_13: {
                                     let c: i32 = {
-                                        enum __zr_flow_14 {
-                                            Value(i32),
-                                            Exit0(i32),
+                                        enum __zr_flow_14<Value, Exit0> {
+                                            Value(Value),
+                                            Exit0(Exit0),
                                         }
-                                        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+                                        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_14<i32, i32> {
                                             __zr_flow_14::Value({
                                                 '__zr_blk_15: {
                                                     return __zr_flow_14::Exit0(77);
@@ -246,53 +246,54 @@ fn zr_main() {
     println!("{}", (escapeError()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let value: i32 = {
         '__zr_blk_23: {
-            let mut __zr_tmp_24 = crate::zr_rt::Defers(::std::vec::Vec::new());
-            __zr_tmp_24.0.push(::std::boxed::Box::new(move || unsafe {
+            let mut __zr_tmp_24: i32;
+            let mut __zr_tmp_25 = crate::zr_rt::Defers(::std::vec::Vec::new());
+            __zr_tmp_25.0.push(::std::boxed::Box::new(move || unsafe {
                 println!("salida outer");
             }));
-            let part: i32 = {
-                enum __zr_flow_25 {
-                    Value(i32),
-                    Exit0(i32),
+            __zr_tmp_24 = {
+                enum __zr_flow_26<Value, Exit0> {
+                    Value(Value),
+                    Exit0(Exit0),
                 }
-                match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                    __zr_flow_25::Value({
-                        '__zr_blk_26: {
-                            return __zr_flow_25::Exit0(8);
+                match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_26<i32, i32> {
+                    __zr_flow_26::Value({
+                        '__zr_blk_27: {
+                            return __zr_flow_26::Exit0(8);
                         }
                     })
                 })) {
-                    Ok(__zr_flow_25::Value(__zr_tmp_27)) => {
-                        __zr_tmp_27
+                    Ok(__zr_flow_26::Value(__zr_tmp_28)) => {
+                        __zr_tmp_28
                     },
-                    Ok(__zr_flow_25::Exit0(__zr_tmp_27)) => {
-                        break '__zr_blk_23 __zr_tmp_27;
+                    Ok(__zr_flow_26::Exit0(__zr_tmp_28)) => {
+                        break '__zr_blk_23 __zr_tmp_28;
                     },
-                    Err(__zr_tmp_28) => {
-                        let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_28.as_ref()) };
-                        '__zr_blk_26: {
-                            break '__zr_blk_26 0;
+                    Err(__zr_tmp_29) => {
+                        let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_29.as_ref()) };
+                        '__zr_blk_27: {
+                            break '__zr_blk_27 0;
                         }
                     },
                 }
             };
-            break '__zr_blk_23 part;
+            break '__zr_blk_23 __zr_tmp_24;
         }
     };
     println!("{}", value);
     {
-        '__zr_blk_29: {
+        '__zr_blk_30: {
             if true {
                 println!("antes");
-                break '__zr_blk_29;
+                break '__zr_blk_30;
                 println!("no");
             }
         }
     };
-    '__zr_blk_30: {
+    '__zr_blk_31: {
         match 1 {
             1 => {
-                break '__zr_blk_30;
+                break '__zr_blk_31;
             },
             _ => {
                 println!("no");
@@ -301,35 +302,35 @@ fn zr_main() {
     }
     'rows: for i in 0..3 {
         {
-            enum __zr_flow_31 {
-                Value(()),
-                Exit0(()),
-                Exit1(()),
+            enum __zr_flow_32<Value, Exit0, Exit1> {
+                Value(Value),
+                Exit0(Exit0),
+                Exit1(Exit1),
             }
-            match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                __zr_flow_31::Value({
-                    '__zr_blk_32: {
+            match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_32<(), (), ()> {
+                __zr_flow_32::Value({
+                    '__zr_blk_33: {
                         if i == 0 {
-                            return __zr_flow_31::Exit0(());
+                            return __zr_flow_32::Exit0(());
                         }
                         if i == 2 {
-                            return __zr_flow_31::Exit1(());
+                            return __zr_flow_32::Exit1(());
                         }
                     }
                 })
             })) {
-                Ok(__zr_flow_31::Value(__zr_tmp_33)) => {
-                    __zr_tmp_33
+                Ok(__zr_flow_32::Value(__zr_tmp_34)) => {
+                    __zr_tmp_34
                 },
-                Ok(__zr_flow_31::Exit0(__zr_tmp_33)) => {
+                Ok(__zr_flow_32::Exit0(__zr_tmp_34)) => {
                     continue 'rows;
                 },
-                Ok(__zr_flow_31::Exit1(__zr_tmp_33)) => {
+                Ok(__zr_flow_32::Exit1(__zr_tmp_34)) => {
                     break 'rows;
                 },
-                Err(__zr_tmp_34) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_34.as_ref()) };
-                    '__zr_blk_32: {
+                Err(__zr_tmp_35) => {
+                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_35.as_ref()) };
+                    '__zr_blk_33: {
                         println!("{}", e);
                     }
                 },
@@ -338,11 +339,11 @@ fn zr_main() {
         println!("{}", i);
     }
     let result: i32 = {
-        '__zr_blk_35: {
+        '__zr_blk_36: {
             if false {
                 crate::zr_rt::fail(&("no").to_string(), None);
             } else {
-                break '__zr_blk_35 7;
+                break '__zr_blk_36 7;
             }
         }
     };

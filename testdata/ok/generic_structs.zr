@@ -1,0 +1,10 @@
+struct Box<T> { v: T }
+Box<T>.get(): T { return v }
+Box<T>.pick<U>(other: U): U { return other }
+main() {
+  b := Box<string> { v: "hola" }
+  stdo.line(b.get())
+  stdo.line(b.pick<i32>(9))
+  nested := Box<Box<i32>> { v: Box<i32> { v: 3 } }
+  stdo.line(nested.v.v)
+}

@@ -1,0 +1,26 @@
+// Generado por zer desde generic_structs.zr. No editar.
+#![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
+    dead_code, unreachable_code, non_snake_case)]
+
+#[derive(Clone, Copy)]
+struct Box<T: ::std::clone::Clone + 'static> {
+    v: T,
+}
+
+impl<T: ::std::clone::Clone + 'static> Box<T> {
+    fn get(&self) -> T {
+        return (self.v).clone();
+    }
+
+    fn pick<U: ::std::clone::Clone + 'static>(&self, other: &U) -> U {
+        return (*other).clone();
+    }
+}
+
+fn main() {
+    let b: Box<String> = Box::<String> { v: String::from("hola") };
+    println!("{}", b.get());
+    println!("{}", b.pick::<i32>(&(9)));
+    let nested: Box<Box<i32>> = Box::<Box<i32>> { v: Box::<i32> { v: 3 } };
+    println!("{}", nested.v.v);
+}

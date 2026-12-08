@@ -22,6 +22,12 @@ func (e *emitter) renameRuntimeSymbols(p *ir.Program) {
 	for _, s := range p.Enums {
 		reserve(s)
 	}
+	for _, u := range p.Unions {
+		reserve(u)
+	}
+	for _, i := range p.Interfaces {
+		reserve(i)
+	}
 	for _, f := range p.Funcs {
 		if f.Owner == nil {
 			reserve(f)

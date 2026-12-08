@@ -1,0 +1,7 @@
+itn struct Stamp { n: i32 }
+loc Stamp.[string](): string { return "stamp" }
+loc Stamp.[==](other: Stamp): bool { return n == other.n }
+loc Stamp.[<](other: Stamp): bool { return n < other.n }
+loc Stamp.[iterator](): Iterator<i32> { return Cursor { n: 0 } }
+itn struct Cursor { n: i32 }
+loc &Cursor.next(): i32? { return nil }

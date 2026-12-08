@@ -1,0 +1,2 @@
+itn struct Item { n: i32 }
+itn Item.describe(): string { return "real" }

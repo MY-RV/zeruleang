@@ -1,0 +1,2 @@
+itn struct Vault { prv secret: i32 }
+itn Vault:new(): Vault { return Vault { secret: 7 } }

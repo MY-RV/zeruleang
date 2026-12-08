@@ -1,0 +1,13 @@
+struct Wrap<T> { data: { value: T; deep: { item: T } }; tag: { n: i32 } }
+Wrap.data<T>.get(): T => this.value
+Wrap.data<T>:make(value: T): Wrap.data<T> { return {value, deep:{item:clone value}} }
+accept<T>(d: Wrap.data<T>): T => d.get()
+main() {
+ a := Wrap { data: { value: "hello", deep: { item: "nested" } }, tag: { n: 2 } }
+ stdo.line(accept(a.data))
+ b := Wrap.data<string>:make("factory")
+ stdo.line(b.get())
+ stdo.line(a.data.deep.item)
+ c := Wrap.tag { n: 3 }
+ stdo.line(c.n)
+}

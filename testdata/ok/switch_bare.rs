@@ -17,10 +17,10 @@ enum Priority {
     High,
 }
 impl Priority {
-    fn __zr_tuple_1() -> &'static [Self; 3] {
+    fn __zr_values_1() -> &'static [Self; 3] {
         &[Self::Low, Self::Normal, Self::High]
     }
-    fn __zr_tuple_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
         match value {
             "Low" => (Some(Self::Low), None),
             "Normal" => (Some(Self::Normal), None),
@@ -40,20 +40,20 @@ impl ::std::fmt::Display for Priority {
 }
 
 fn label(p: Priority) -> String {
-    return ('__zr_switch_1: {
+    return ('__zr_blk_4: {
     match p {
         Priority::High => {
-            break '__zr_switch_1 String::from("urgente");
+            break '__zr_blk_4 String::from("urgente");
         },
         Priority::Low | Priority::Normal => {
-            break '__zr_switch_1 String::from("normal");
+            break '__zr_blk_4 String::from("normal");
         },
     }
 });
 }
 
 fn main() {
-    '__zr_tuple_4: for p in (Priority::__zr_tuple_1()).iter() {
+    '__zr_blk_5: for p in (Priority::__zr_values_1()).iter() {
         println!("{}: {}", (*p), label((*p)));
     }
     match Priority::Low {

@@ -1,0 +1,7 @@
+import { twice } from "./helper"
+import { double } from "./ops" // ERROR: double no existe
+extend { double } from "./helper" // ERROR: no es una extensión
+main() {
+  n := twice(2)
+  stdo.line(n.double()) // ERROR: no tiene el método double
+}

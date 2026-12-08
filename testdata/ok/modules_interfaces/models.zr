@@ -1,0 +1,10 @@
+itn interface Named { describe(): string }
+itn explicit interface Ready { ready(): bool }
+itn struct Item: Named, Ready { name: string }
+Item.describe(): string => this.name
+Item.ready(): bool => true
+itn struct Other { code: i32 }
+Other.describe(): string => "other"
+itn type Shape = Item | Other
+itn show(x: Named): string => x.describe()
+itn make(): Named => Item { name: "made" }

@@ -1,0 +1,7 @@
+import { Item, Leaky } from "./api"
+import { Hidden } from "./hidden" // ERROR: es loc
+interface Named { name(): string }
+expose(x: Leaky) { value := x.get() } // ERROR: el tipo Secret es loc
+main() {
+ value: Named = Item {} // ERROR: no es visible
+}

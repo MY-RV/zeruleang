@@ -1,0 +1,93 @@
+// Generado por zer desde protocol_enum.zr. No editar.
+#![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
+    dead_code, unreachable_code, non_snake_case)]
+
+#[derive(Clone, Debug)]
+struct ZrError { msg: String }
+impl std::fmt::Display for ZrError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.msg)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Level {
+    Low,
+    High,
+}
+impl Level {
+    fn __zr_data_0(self) -> i32 {
+        match self {
+            Self::Low => 0,
+            Self::High => 1,
+        }
+    }
+    fn __zr_values_1() -> &'static [Self; 2] {
+        &[Self::Low, Self::High]
+    }
+    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+        match value {
+            "Low" => (Some(Self::Low), None),
+            "High" => (Some(Self::High), None),
+            _ => (None, Some(ZrError { msg: String::from("key inválida para Level") })),
+        }
+    }
+    fn __zr_from_value_3(value: i32) -> (Option<Self>, Option<ZrError>) {
+        if value == 0 { return (Some(Self::Low), None); }
+        if value == 1 { return (Some(Self::High), None); }
+        (None, Some(ZrError { msg: String::from("valor inválido para Level") }))
+    }
+
+    fn __zr_string(self) -> String {
+        return if { let __zr_tmp_4 = &self; let __zr_tmp_5 = &Level::High; __zr_tmp_4.__zr_eq(*__zr_tmp_5) } { String::from("alto") } else { String::from("bajo") };
+    }
+
+    fn __zr_eq(self, other: Level) -> bool {
+        return self.__zr_data_0() == other.__zr_data_0();
+    }
+
+    fn __zr_lt(self, other: Level) -> bool {
+        return self.__zr_data_0() < other.__zr_data_0();
+    }
+
+    fn __zr_add(self, other: Level) -> Level {
+        return other;
+    }
+}
+
+impl ::std::fmt::Display for Level {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { write!(f, "{}", self.__zr_string()) }
+}
+
+impl ::std::cmp::PartialEq for Level {
+    fn eq(&self, other: &Self) -> bool { self.__zr_eq(*other) }
+}
+
+impl ::std::cmp::PartialOrd for Level {
+    fn partial_cmp(&self, other: &Self) -> ::std::option::Option<::std::cmp::Ordering> {
+        if self.__zr_lt(*other) { ::std::option::Option::Some(::std::cmp::Ordering::Less) }
+        else if other.__zr_lt(*self) { ::std::option::Option::Some(::std::cmp::Ordering::Greater) }
+        else { ::std::option::Option::Some(::std::cmp::Ordering::Equal) }
+    }
+    fn lt(&self, other: &Self) -> bool { self.__zr_lt(*other) }
+    fn gt(&self, other: &Self) -> bool { other.__zr_lt(*self) }
+    fn le(&self, other: &Self) -> bool { !other.__zr_lt(*self) }
+    fn ge(&self, other: &Self) -> bool { !self.__zr_lt(*other) }
+}
+
+impl ::std::ops::Add<Level> for Level {
+    type Output = Level;
+    fn add(self, mut other: Level) -> Self::Output { self.__zr_add(other) }
+}
+
+fn max<T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd>(a: &T, b: &T) -> T {
+    return if { let __zr_tmp_6 = &a; let __zr_tmp_7 = &b; __zr_tmp_7 < __zr_tmp_6 } { (*a).clone() } else { (*b).clone() };
+}
+
+fn main() {
+    let a: Level = Level::Low;
+    let b: Level = Level::High;
+    println!("{}/{}/{}", a, b, { let __zr_tmp_8 = &a; let __zr_tmp_9 = &b; __zr_tmp_8.__zr_eq(*__zr_tmp_9) });
+    println!("{}", { let __zr_tmp_10 = &a; let __zr_tmp_11 = &b; __zr_tmp_10.__zr_add(*__zr_tmp_11) });
+    println!("{}", max::<Level>(&(a), &(b)));
+}

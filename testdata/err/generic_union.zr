@@ -1,0 +1,2 @@
+choice<T>(x: T): T | "none" => x // ERROR: todavía no: miembros genéricos en uniones
+main() {}

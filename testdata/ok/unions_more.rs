@@ -1,0 +1,258 @@
+// Generado por zer desde unions_more.zr. No editar.
+#![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
+    dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
+
+#[derive(Clone, Debug)]
+struct ZrError { msg: String }
+impl std::fmt::Display for ZrError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.msg)
+    }
+}
+
+mod zr_rt {
+    pub(super) fn run(main: fn()) {
+        ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
+        if let Err(error) = ::std::panic::catch_unwind(main) {
+            eprintln!("limitación: {}", message(error.as_ref()));
+            ::std::process::exit(1);
+        }
+    }
+    pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
+        let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
+            .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
+        if message.contains("overflow") { "overflow entero".to_string() }
+        else if message.contains("divide by zero") || message.contains("divisor of zero") { "división entera por cero".to_string() }
+        else if message.contains("index out of bounds") { "índice fuera de rango".to_string() }
+        else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
+        else { message.to_string() }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) enum __zr_union_1 {
+    Case0(Circle),
+    Case1(Rect),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum __zr_union_2 {
+    Case0,
+    Case1,
+}
+impl ::std::fmt::Display for __zr_union_2 {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match self {
+            Self::Case0 => write!(f, "{}", -1),
+            Self::Case1 => write!(f, "{}", 2),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum __zr_union_3 {
+    Case0,
+    Case1,
+    Case2,
+}
+impl ::std::fmt::Display for __zr_union_3 {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match self {
+            Self::Case0 => write!(f, "{}", -1),
+            Self::Case1 => write!(f, "{}", 2),
+            Self::Case2 => write!(f, "{}", 3),
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) enum __zr_union_4 {
+    Case0(Circle),
+    Case1(Rect),
+    Case2,
+}
+
+#[derive(Clone)]
+pub(crate) enum __zr_union_5 {
+    Case0(Vec<i32>),
+    Case1,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum __zr_union_6 {
+    Case0(Option<i32>),
+    Case1,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum __zr_union_7 {
+    Case0,
+    Case1(u32),
+}
+
+#[derive(Clone)]
+pub(crate) enum __zr_union_8 {
+    Case0(i32),
+    Case1(String),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum __zr_union_9 {
+    Case0,
+    Case1,
+}
+impl ::std::fmt::Display for __zr_union_9 {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match self {
+            Self::Case0 => write!(f, "{}", 1i8),
+            Self::Case1 => write!(f, "{}", 300u16),
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum __zr_union_10 {
+    Case0,
+    Case1,
+}
+impl ::std::fmt::Display for __zr_union_10 {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+        match self {
+            Self::Case0 => write!(f, "{}", "ab"),
+            Self::Case1 => write!(f, "{}", "other"),
+        }
+    }
+}
+
+#[derive(Clone)]
+struct Circle {
+    name: String,
+    radius: i32,
+}
+
+#[derive(Clone, Copy)]
+struct Rect {
+    width: i32,
+}
+
+#[derive(Clone)]
+struct Holder {
+    shape: __zr_union_1,
+    tag: i32,
+}
+
+fn widen(x: __zr_union_2) -> __zr_union_3 {
+    return (match x { __zr_union_2::Case0 => __zr_union_3::Case0, __zr_union_2::Case1 => __zr_union_3::Case1 });
+}
+
+fn wideName(x: &__zr_union_4) -> String {
+    return ('__zr_blk_0: {
+    match x {
+        __zr_union_4::Case0(c) => {
+            break '__zr_blk_0 c.name.clone();
+        },
+        __zr_union_4::Case1(r) => {
+            break '__zr_blk_0 String::from("rect");
+        },
+        __zr_union_4::Case2 => {
+            break '__zr_blk_0 String::from("none");
+        },
+    }
+});
+}
+
+fn itemsLen(x: &__zr_union_5) -> i32 {
+    return ('__zr_blk_1: {
+    match x {
+        __zr_union_5::Case0(xs) => {
+            break '__zr_blk_1 ((xs).len() as i32);
+        },
+        __zr_union_5::Case1 => {
+            break '__zr_blk_1 0;
+        },
+    }
+});
+}
+
+fn maybe(x: __zr_union_6) -> String {
+    return ('__zr_blk_2: {
+    match &(x) {
+        __zr_union_6::Case0(n) => {
+            break '__zr_blk_2 format!("{}", ((*n)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        },
+        __zr_union_6::Case1 => {
+            break '__zr_blk_2 String::from("none");
+        },
+    }
+});
+}
+
+fn main() { zr_rt::run(zr_main) }
+
+fn zr_main() {
+    println!("{}", widen(__zr_union_2::Case0));
+    let n: __zr_union_9 = __zr_union_9::Case1;
+    println!("{}", n);
+    match &(n) {
+        __zr_union_9::Case0 => {
+            println!("small");
+        },
+        __zr_union_9::Case1 => {
+            println!("wide");
+        },
+    }
+    let (k, err) = { match format!("{}{}", "a", "b").as_str() { "ab" => (Some(__zr_union_10::Case0), None), "other" => (Some(__zr_union_10::Case1), None), _ => (None, Some(ZrError { msg: String::from("valor inválido para unión") })) } };
+    if (err).is_some() {
+        return;
+    }
+    println!("{}", (k).unwrap());
+    let xs: __zr_union_5 = __zr_union_5::Case0(vec![1, 2, 3]);
+    println!("{}", itemsLen(&xs));
+    let value: Option<i32> = None;
+    let optional: __zr_union_6 = __zr_union_6::Case0(value);
+    println!("{}", maybe(optional));
+    let mut h: Holder = Holder { shape: __zr_union_1::Case0(Circle { name: String::from("round"), radius: 2 }), tag: 0 };
+    match &(h.shape) {
+        __zr_union_1::Case0(c) => {
+            h.tag = 7;
+            println!("{}", c.name);
+        },
+        __zr_union_1::Case1(r) => {
+            println!("{}", r.width);
+        },
+    }
+    println!("{}", h.tag);
+    let shape: __zr_union_1 = __zr_union_1::Case0(Circle { name: String::from("widened"), radius: 4 });
+    println!("{}", wideName(&(match (*(&shape)).clone() { __zr_union_1::Case0(__zr_tmp_3) => __zr_union_4::Case0(__zr_tmp_3), __zr_union_1::Case1(__zr_tmp_4) => __zr_union_4::Case1(__zr_tmp_4) })));
+    println!("{}", wideName(&(match (*(&shape)).clone() { __zr_union_1::Case0(__zr_tmp_5) => __zr_union_4::Case0(__zr_tmp_5), __zr_union_1::Case1(__zr_tmp_6) => __zr_union_4::Case1(__zr_tmp_6) })));
+    let own: __zr_union_4 = (match shape { __zr_union_1::Case0(__zr_tmp_7) => __zr_union_4::Case0(__zr_tmp_7), __zr_union_1::Case1(__zr_tmp_8) => __zr_union_4::Case1(__zr_tmp_8) });
+    println!("{}", wideName(&own));
+    println!("{}", isTwelve(__zr_union_7::Case1(12u32)));
+    println!("{}", isTwelve(__zr_union_7::Case1(13u32)));
+    println!("{}", text(&(__zr_union_8::Case1(("hello").to_string()))));
+    println!("{}", text(&(__zr_union_8::Case1(("other").to_string()))));
+    println!("{}", text(&(__zr_union_8::Case0(1))));
+}
+
+fn isTwelve(x: __zr_union_7) -> bool {
+    return matches!(&(x), __zr_union_7::Case1(__zr_tmp_9) if *__zr_tmp_9 == 12u32);
+}
+
+fn text(x: &__zr_union_8) -> String {
+    return ('__zr_blk_10: {
+    match x {
+        __zr_union_8::Case1(__zr_tmp_11) if __zr_tmp_11.as_str() == "hello" => {
+            break '__zr_blk_10 String::from("word");
+        },
+        __zr_union_8::Case1(__zr_tmp_12) if __zr_tmp_12.as_str() == "bye" => {
+            break '__zr_blk_10 String::from("word");
+        },
+        __zr_union_8::Case1(s) => {
+            break '__zr_blk_10 s.to_string();
+        },
+        __zr_union_8::Case0(n) => {
+            break '__zr_blk_10 String::from("number");
+        },
+    }
+});
+}

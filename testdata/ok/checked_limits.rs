@@ -253,11 +253,11 @@ fn zr_main() {
     let value: i32 = {
         '__zr_blk_61: {
             if true {
-                enum __zr_flow_62 {
-                    Value(()),
-                    Exit0(i32),
+                enum __zr_flow_62<Value, Exit0> {
+                    Value(Value),
+                    Exit0(Exit0),
                 }
-                match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+                match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_62<(), i32> {
                     __zr_flow_62::Value({
                         return __zr_flow_62::Exit0(5);
                     })

@@ -1,0 +1,240 @@
+package check
+
+import (
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+	"strings"
+)
+
+var operatorProtocol = map[string]string{"+": "[+]", "-": "[-]", "*": "[*]", "/": "[/]", "%": "[%]", "&": "[&]", "|": "[|]", "^": "[^]", "<<": "[<<]", ">>": "[>>]"}
+
+func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
+	n := fn.Name
+	self := selfType(fn.Owner)
+	if fn.Owner.Kind() == ir.KInterface {
+		self = ir.Self
+	}
+	valid := true
+	if len(fn.TypeParams) > 0 || fn.Associated {
+		c.errf(p, "un protocolo no es asociado ni genérico; mueve los tipos al struct")
+		return
+	}
+	switch n {
+	case "[string]":
+		valid = len(fn.Params) == 0 && fn.Ret == ir.String && fn.Receiver.Mode == ""
+	case "[==]", "[<]":
+		valid = len(fn.Params) == 1 && fn.Params[0].Type == self && fn.Params[0].Mode == "" && fn.Ret == ir.Bool && fn.Receiver.Mode == ""
+	case "[iterator]":
+		valid = len(fn.Params) == 0 && fn.Ret != ir.Void && fn.Receiver.Mode == ""
+	case "[dispose]":
+		if fn.Owner.Kind() == ir.KEnum {
+			c.errf(p, "todavía no: [dispose] en un enum; usa un struct")
+			return
+		}
+		valid = len(fn.Params) == 0 && fn.Ret == ir.Void && fn.Receiver.Mode == ""
+	case "[call]":
+		return
+	case "[[]]":
+		valid = len(fn.Params) > 0 && fn.Ret != ir.Void && fn.Receiver.Mode == ""
+	case "[-u]", "[!]":
+		valid = len(fn.Params) == 0 && fn.Ret != ir.Void && fn.Receiver.Mode == ""
+	default:
+		if _, yes := operatorProtocol[strings.Trim(n, "[]")]; yes {
+			valid = len(fn.Params) == 1 && fn.Ret != ir.Void && fn.Receiver.Mode == ""
+		} else {
+			c.errf(p, "protocolo %s no sobrecargable; usa un método normal", n)
+			return
+		}
+	}
+	if !valid {
+		c.errf(p, "firma inválida para %s; revisa parámetros, retorno y receptor de lectura", n)
+	}
+}
+func (c *checker) protocolCall(fn *ir.Func, recv ir.Expr, args []ir.Expr, p syntax.Pos) ir.Expr {
+	if fn == nil {
+		return bad
+	}
+	c.memberVisible(fn.Vis, fn.Owner, p, "protocolo "+fn.Name)
+	if len(args) != len(fn.Params) {
+		c.errf(p, "%s pide %d argumentos", fn.Name, len(fn.Params))
+		return bad
+	}
+	for i, a := range args {
+		c.assignable(a, fn.Params[i].Type, p)
+		if fn.Params[i].Mode == "*" {
+			args[i] = c.consume(a, fn.Name, p)
+		} else if fn.Params[i].Mode == "&" {
+			c.mutable(a, p)
+		}
+	}
+	return &ir.Call{Func: fn, Receiver: recv, Args: args}
+}
+func (c *checker) protocolBinary(op string, x, y ir.Expr, p syntax.Pos) ir.Expr {
+	name := operatorProtocol[op]
+	ordering := op == "<" || op == ">" || op == "<=" || op == ">="
+	if ordering {
+		name = "[<]"
+	}
+	if op == "==" || op == "!=" {
+		name = "[==]"
+	}
+	fn := c.method(x.Type(), name, false)
+	if fn == nil {
+		return nil
+	}
+	if len(fn.Params) != 1 {
+		return bad
+	}
+	c.memberVisible(fn.Vis, x.Type(), p, "protocolo "+fn.Name)
+	c.assignable(y, fn.Params[0].Type, p)
+	if fn.Params[0].Mode == "*" {
+		y = c.consume(y, fn.Name, p)
+	} else if fn.Params[0].Mode == "&" {
+		c.mutable(y, p)
+	}
+	ret := fn.Ret
+	if ordering || op == "==" || op == "!=" {
+		ret = ir.Bool
+	}
+	return &ir.Binary{Op: op, X: x, Y: y, T: ret, Protocol: fn}
+}
+func (c *checker) iterElement(t ir.Type, iterable bool) ir.Type {
+	if a, ok := t.(*ir.Array); ok {
+		if iterable {
+			return a.Elem
+		}
+		return nil
+	}
+	if it, ok := t.(*ir.Iterator); ok {
+		if iterable && !it.Iterable {
+			return nil
+		}
+		return it.Elem
+	}
+	if tp, ok := t.(*ir.TypeParam); ok {
+		for _, b := range tp.Constraints {
+			if b.Name == "Iterable" || b.Name == "Iterator" && !iterable {
+				return b.Elem
+			}
+		}
+		return nil
+	}
+	if iterable {
+		fn := c.method(t, "[iterator]", false)
+		if fn != nil {
+			if fn.Ret == t {
+				return nil
+			}
+			return c.iterElement(fn.Ret, false)
+		}
+		return nil
+	}
+	if fn := c.method(t, "next", false); fn != nil && len(fn.Params) == 0 && fn.Receiver.Mode != "*" {
+		if o, ok := fn.Ret.(*ir.Optional); ok {
+			return o.Elem
+		}
+	}
+	return nil
+}
+func (c *checker) coerceIterator(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr {
+	t, ok := want.(*ir.Iterator)
+	if !ok || x.Type() == want || x.Type() == ir.Invalid {
+		return x
+	}
+	if c.iterElement(x.Type(), t.Iterable) != t.Elem {
+		return x
+	}
+	c.iterationVisible(x.Type(), t.Iterable, p)
+	return &ir.IteratorValue{X: c.consume(x, "el iterador", p), T: t}
+}
+
+func (c *checker) compoundProtocol(t ir.Type, op string, value ir.Expr, p syntax.Pos) *ir.Func {
+	if op == "=" || op == "" {
+		return nil
+	}
+	fn := c.method(t, operatorProtocol[op[:len(op)-1]], false)
+	if fn == nil {
+		return nil
+	}
+	c.memberVisible(fn.Vis, t, p, "protocolo "+fn.Name)
+	if fn.Ret != t {
+		c.errf(p, "%s debe devolver %s para usar %s", fn.Name, t, op)
+	}
+	return fn
+}
+
+func (c *checker) binaryOperands(e *syntax.Binary, want ir.Type) (ir.Expr, ir.Expr) {
+	name := operatorProtocol[binOps[e.Op]]
+	switch e.Op {
+	case syntax.EQL, syntax.NEQ:
+		name = "[==]"
+	case syntax.LSS, syntax.GTR, syntax.LEQ, syntax.GEQ:
+		name = "[<]"
+	}
+	if !isUntyped(e.X) {
+		if fn := c.method(c.typeHint(e.X), name, false); fn != nil && len(fn.Params) == 1 {
+			x := c.expr(e.X, want)
+			defer c.hold(x)()
+			y := c.expr(e.Y, fn.Params[0].Type)
+			return x, y
+		}
+	}
+	return c.checkOperands(e.X, e.Y, want, true)
+}
+func (c *checker) compoundWant(t ir.Type, op string) ir.Type {
+	if op != "=" && op != "" {
+		if fn := c.method(t, operatorProtocol[op[:len(op)-1]], false); fn != nil && len(fn.Params) == 1 {
+			return fn.Params[0].Type
+		}
+	}
+	return t
+}
+
+func (c *checker) compoundValue(t ir.Type, op string, value ir.Expr, p syntax.Pos) ir.Expr {
+	if op != "=" && op != "" {
+		if fn := c.method(t, operatorProtocol[op[:len(op)-1]], false); fn != nil && len(fn.Params) == 1 {
+			if fn.Params[0].Mode == "*" {
+				return c.consume(value, fn.Name, p)
+			}
+			if fn.Params[0].Mode == "&" {
+				c.mutable(value, p)
+			}
+		}
+	}
+	return value
+}
+
+func (c *checker) printable(t ir.Type, p syntax.Pos) bool {
+	if opt, ok := t.(*ir.Optional); ok {
+		return c.printable(opt.Elem, p)
+	}
+	if fn := c.method(t, "[string]", false); fn != nil {
+		c.memberVisible(fn.Vis, t, p, "protocolo [string]")
+		return true
+	}
+	return ir.IsPrintable(t)
+}
+func (c *checker) iterationVisible(t ir.Type, iterable bool, p syntax.Pos) {
+	if iterable {
+		if f := c.method(t, "[iterator]", false); f != nil {
+			c.memberVisible(f.Vis, t, p, "protocolo [iterator]")
+			c.iterationVisible(f.Ret, false, p)
+		}
+	} else if f := c.method(t, "next", false); f != nil {
+		c.memberVisible(f.Vis, t, p, "método next")
+	}
+}
+
+func (c *checker) stringValue(x ir.Expr) ir.Expr {
+	t := x.Type()
+	if o, ok := t.(*ir.Optional); ok {
+		t = o.Elem
+	}
+	if t.Kind() != ir.KInterface && t.Kind() != ir.KTypeParam {
+		return x
+	}
+	if f := c.method(t, "[string]", false); f != nil {
+		return &ir.Stringify{X: x, Method: f}
+	}
+	return x
+}

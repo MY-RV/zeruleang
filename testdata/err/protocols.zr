@@ -1,0 +1,19 @@
+struct Show { n: i32 }
+Show.[string](): string { return "{n}" }
+struct Bad { n: i32 }
+Bad.[string](x: i32): i32 { return n } // ERROR: firma inválida
+Bad.[==](x: i32): bool { return true } // ERROR: firma inválida
+Bad.[iterator](): i32 { return 3 } // ERROR: debe devolver un Iterator<T>
+Bad.[&&](other: Bad): bool { return true } // ERROR: no sobrecargable
+Bad.[mystery](): i32 { return n } // ERROR: no sobrecargable
+struct OrderedOnly { n: i32 }
+OrderedOnly.[<](other: OrderedOnly): bool { return n < other.n }
+main() {
+  a := Show { n: 1 }
+  stdo.line(a == a) // ERROR: == no aplica
+  b := OrderedOnly { n: 1 }
+  stdo.line(b == b) // ERROR: == no aplica
+  stdo.line(a + a) // ERROR: + no aplica
+  xs := [1, 2]
+  stdo.line(xs[0, 1]) // ERROR: un array admite un índice
+}

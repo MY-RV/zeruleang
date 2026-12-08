@@ -1,0 +1,30 @@
+// Generado por zer desde generic_methods.zr. No editar.
+#![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
+    dead_code, unreachable_code, non_snake_case)]
+
+#[derive(Clone, Copy)]
+struct Box<T: ::std::clone::Clone + 'static> {
+    v: T,
+}
+
+impl<T: ::std::clone::Clone + 'static> Box<T> {
+    fn new(v: &T) -> Box<T> {
+        return Box::<T> { v: (*v).clone() };
+    }
+
+    fn choose<U: ::std::clone::Clone + 'static>(v: &T, other: &U) -> U {
+        return (*other).clone();
+    }
+
+    fn get(&self) -> T {
+        return (self.v).clone();
+    }
+}
+
+fn main() {
+    let a: Box<i64> = Box::<i64>::new(&(4i64));
+    let b: Box<String> = Box::<String>::new(&(("cinco").to_string()));
+    let c: Box<i32> = Box::<i32>::new(&(6));
+    println!("{}/{}/{}", a.get(), b.get(), c.get());
+    println!("{}", Box::<i64>::choose::<String>(&(3i64), &(("siete").to_string())));
+}

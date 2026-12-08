@@ -1,0 +1,546 @@
+package check
+
+import (
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
+
+func (c *checker) makeTypeParams(ds []*syntax.TypeParam) []*ir.TypeParam {
+	if c.typeParams == nil {
+		c.typeParams = map[string]*ir.TypeParam{}
+	}
+	var out []*ir.TypeParam
+	for _, d := range ds {
+		if _, primitive := ir.Lookup(d.Name); primitive || prelude[d.Name] || d.Name == "this" || d.Name == "Self" {
+			c.errf(d.Pos, "%s está reservado; usa otro parámetro de tipo", d.Name)
+		}
+		if c.typeParams[d.Name] != nil {
+			c.errf(d.Pos, "tipo %s repetido; usa otro nombre", d.Name)
+		}
+		p := &ir.TypeParam{Name: d.Name}
+		c.typeParams[d.Name] = p
+		out = append(out, p)
+	}
+	context := map[string]*ir.TypeParam{}
+	for n, p := range c.typeParams {
+		context[n] = p
+	}
+	c.pendingBounds = append(c.pendingBounds, typeBounds{out, ds, context})
+	return out
+}
+
+type typeBounds struct {
+	ps      []*ir.TypeParam
+	ds      []*syntax.TypeParam
+	context map[string]*ir.TypeParam
+}
+
+func (c *checker) resolveBounds() {
+	pending := c.pendingBounds
+	c.pendingBounds = nil
+	prior := c.typeParams
+	defer func() { c.typeParams = prior }()
+	for _, item := range pending {
+		c.typeParams = item.context
+		for i, d := range item.ds {
+			for _, bound := range d.Constraints {
+				b := ir.Constraint{Name: bound.Name}
+				if iface := c.interfaces[bound.Name]; iface != nil {
+					b.Interface = iface
+					if len(bound.Args) > 0 {
+						c.errf(bound.Pos, "%s no recibe argumentos de tipo", bound.Name)
+					}
+				} else {
+					switch bound.Name {
+					case "Ordered", "Equatable", "Stringable":
+						if len(bound.Args) > 0 {
+							c.errf(bound.Pos, "%s no recibe tipos", bound.Name)
+						}
+					case "Iterator", "Iterable":
+						if len(bound.Args) != 1 {
+							c.errf(bound.Pos, "%s necesita <T>", bound.Name)
+						} else {
+							b.Elem = c.resolveType(bound.Args[0])
+						}
+					default:
+						c.errf(bound.Pos, "todavía no: constraint %s desconocida; declara o importa la interface", bound.Name)
+					}
+				}
+				item.ps[i].Constraints = append(item.ps[i].Constraints, b)
+			}
+		}
+	}
+}
+func (c *checker) functionTypes(fn *ir.Func) map[string]*ir.TypeParam {
+	ps := map[string]*ir.TypeParam{}
+	if st, ok := fn.Owner.(*ir.Struct); ok {
+		if st.Base != nil {
+			st = st.Base
+		}
+		for _, p := range st.TypeParams {
+			ps[p.Name] = p
+		}
+	}
+	for _, p := range fn.TypeParams {
+		ps[p.Name] = p
+	}
+	return ps
+}
+
+type constraintCheck struct {
+	ps   []*ir.TypeParam
+	args []ir.Type
+	pos  syntax.Pos
+}
+
+func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos) {
+	if c.headers {
+		c.pending = append(c.pending, constraintCheck{ps: ps, args: args, pos: p})
+		return
+	}
+	sub := map[*ir.TypeParam]ir.Type{}
+	for i, tp := range ps {
+		if i < len(args) {
+			sub[tp] = args[i]
+		}
+	}
+	for i, tp := range ps {
+		if i >= len(args) {
+			break
+		}
+		t := args[i]
+		if t == ir.Invalid {
+			continue
+		}
+		for _, b := range tp.Constraints {
+			if b.Interface != nil {
+				c.conforms(t, b.Interface, p, true)
+				continue
+			}
+			if t.Kind() == ir.KInterface {
+				c.errf(p, "todavía no: interface dinámica como constraint %s; pasa el tipo concreto", b.Name)
+				continue
+			}
+			ok := false
+			if other, yes := t.(*ir.TypeParam); yes {
+				ok = other.Has(b.Name)
+				if b.Elem != nil {
+					ok = false
+					for _, bound := range other.Constraints {
+						if bound.Name == b.Name && bound.Elem == ir.Substitute(b.Elem, sub) {
+							ok = true
+						}
+					}
+				}
+			} else {
+				switch b.Name {
+				case "Ordered":
+					ok = ir.IsNumeric(t) || t == ir.String || c.method(t, "[<]", false) != nil
+				case "Equatable":
+					ok = ir.IsPrimitive(t) || t.Kind() == ir.KEnum || c.method(t, "[==]", false) != nil
+				case "Stringable":
+					ok = c.printable(t, p)
+				case "Iterator", "Iterable":
+					elem := c.iterElement(t, b.Name == "Iterable")
+					ok = elem != nil && elem == ir.Substitute(b.Elem, sub)
+				}
+			}
+			if ok {
+				switch b.Name {
+				case "Ordered":
+					if f := c.method(t, "[<]", false); f != nil {
+						c.memberVisible(f.Vis, t, p, "protocolo [<]")
+					}
+				case "Equatable":
+					if f := c.method(t, "[==]", false); f != nil {
+						c.memberVisible(f.Vis, t, p, "protocolo [==]")
+					}
+				case "Iterator", "Iterable":
+					c.iterationVisible(t, b.Name == "Iterable", p)
+				}
+			}
+			if !ok {
+				c.errf(p, "%s no cumple %s; agrega el protocolo o usa otro tipo", t, b.Name)
+			}
+		}
+	}
+}
+func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
+	switch p := pattern.(type) {
+	case *ir.TypeParam:
+		if actual != ir.Invalid && actual != ir.Never {
+			if sub[p] == nil {
+				sub[p] = actual
+			}
+		}
+	case *ir.Array:
+		if a, ok := actual.(*ir.Array); ok {
+			inferType(p.Elem, a.Elem, sub)
+		}
+	case *ir.Optional:
+		if a, ok := actual.(*ir.Optional); ok {
+			inferType(p.Elem, a.Elem, sub)
+		} else {
+			inferType(p.Elem, actual, sub)
+		}
+	case *ir.Iterator:
+		if a, ok := actual.(*ir.Iterator); ok {
+			inferType(p.Elem, a.Elem, sub)
+		}
+	case *ir.Struct:
+		if a, ok := actual.(*ir.Struct); ok {
+			base := p.Base
+			if base == nil {
+				base = p
+			}
+			ab := a.Base
+			if ab == nil {
+				ab = a
+			}
+			if base == ab {
+				args := p.Args
+				if len(args) == 0 {
+					for _, tp := range p.TypeParams {
+						args = append(args, tp)
+					}
+				}
+				for i, t := range args {
+					if i < len(a.Args) {
+						inferType(t, a.Args[i], sub)
+					}
+				}
+			}
+		}
+	}
+}
+func (c *checker) specialize(fn *ir.Func, sub map[*ir.TypeParam]ir.Type) *ir.Func {
+	copy := *fn
+	if fn.Origin != nil {
+		copy.Origin = fn.Origin
+	} else {
+		copy.Origin = fn
+	}
+	copy.Ret = ir.Substitute(fn.Ret, sub)
+	if fn.Owner != nil {
+		copy.Owner = ir.Substitute(fn.Owner, sub)
+	}
+	copy.Params = nil
+	for _, v := range fn.Params {
+		p := *v
+		p.Type = ir.Substitute(v.Type, sub)
+		if v.Mode != "*" && !ir.IsCopy(v.Type) && ir.IsCopy(p.Type) && p.Type.Kind() != ir.KStruct {
+			p.Generic = true
+		}
+		copy.Params = append(copy.Params, &p)
+	}
+	if fn.Receiver != nil {
+		r := *fn.Receiver
+		r.Type = ir.Substitute(r.Type, sub)
+		copy.Receiver = &r
+		copy.Owner = r.Type
+	}
+	copy.TypeArgs = nil
+	for _, p := range fn.TypeParams {
+		if t := sub[p]; t != nil {
+			copy.TypeArgs = append(copy.TypeArgs, t)
+		}
+	}
+	slots := []paramSlot{}
+	index := 0
+	for _, old := range c.slots[fn] {
+		s := old
+		s.vars = nil
+		for range old.vars {
+			s.vars = append(s.vars, copy.Params[index])
+			index++
+		}
+		if old.group != nil {
+			s.group = ir.Substitute(old.group, sub).(*ir.Group)
+		}
+		slots = append(slots, s)
+	}
+	c.slots[&copy] = slots
+	return &copy
+}
+func (c *checker) specializeOwner(fn *ir.Func, owner ir.Type) *ir.Func {
+	st, ok := owner.(*ir.Struct)
+	if !ok || st.Base == nil {
+		return fn
+	}
+	sub := map[*ir.TypeParam]ir.Type{}
+	for i, p := range st.Base.TypeParams {
+		sub[p] = st.Args[i]
+	}
+	return c.specialize(fn, sub)
+}
+func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []syntax.Expr, want ir.Type, p syntax.Pos) *ir.Func {
+	if len(fn.TypeParams) == 0 {
+		if len(explicit) > 0 {
+			c.errf(p, "%s no es genérica; quita <…>", fn.Name)
+		}
+		return fn
+	}
+	sub := map[*ir.TypeParam]ir.Type{}
+	if len(explicit) > 0 {
+		if len(explicit) != len(fn.TypeParams) {
+			c.errf(p, "%s pide %d tipos, recibió %d", fn.Name, len(fn.TypeParams), len(explicit))
+			return fn
+		}
+		for i, a := range explicit {
+			sub[fn.TypeParams[i]] = c.resolveType(a)
+		}
+	} else {
+		if want != ir.Invalid {
+			inferType(fn.Ret, want, sub)
+		}
+		order := []int{}
+		for i, a := range args {
+			if !isUntyped(a) {
+				order = append(order, i)
+			}
+		}
+		for i, a := range args {
+			if isUntyped(a) {
+				order = append(order, i)
+			}
+		}
+		for _, i := range order {
+			a := args[i]
+			if i >= len(c.slots[fn]) {
+				break
+			}
+			s := c.slots[fn][i]
+			if s.group != nil {
+				if lit, ok := unparen(a).(*syntax.GroupLit); ok {
+					for _, f := range lit.Fields {
+						for j, n := range s.group.Names {
+							if f.Name == n {
+								inferType(s.group.Types[j], c.typeHint(f.Value), sub)
+							}
+						}
+					}
+				}
+			} else {
+				inferType(s.vars[0].Type, c.typeHint(a), sub)
+			}
+		}
+		if want != ir.Invalid {
+			inferType(fn.Ret, want, sub)
+		}
+	}
+	c.inferConstraints(fn.TypeParams, sub)
+	ts := []ir.Type{}
+	for _, tp := range fn.TypeParams {
+		t := sub[tp]
+		if t == nil {
+			c.errf(p, "no se puede inferir %s; escribe %s<T>(…)", tp.Name, fn.Name)
+			t = ir.Invalid
+			sub[tp] = t
+		}
+		ts = append(ts, t)
+	}
+	c.checkConstraints(fn.TypeParams, ts, p)
+	return c.specialize(fn, sub)
+}
+
+func (c *checker) hintCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []syntax.Expr) ir.Type {
+	if len(fn.TypeParams) == 0 {
+		return fn.Ret
+	}
+	sub := map[*ir.TypeParam]ir.Type{}
+	if len(explicit) == len(fn.TypeParams) {
+		for i, a := range explicit {
+			sub[fn.TypeParams[i]] = c.resolveType(a)
+		}
+	} else {
+		for i, a := range args {
+			if i < len(fn.Params) {
+				inferType(fn.Params[i].Type, c.typeHint(a), sub)
+			}
+		}
+	}
+	c.inferConstraints(fn.TypeParams, sub)
+	for _, p := range fn.TypeParams {
+		if sub[p] == nil {
+			return ir.Invalid
+		}
+	}
+	return ir.Substitute(fn.Ret, sub)
+}
+
+func selfType(t ir.Type) ir.Type {
+	if st, ok := t.(*ir.Struct); ok && st.Base == nil && len(st.TypeParams) > 0 {
+		var args []ir.Type
+		for _, p := range st.TypeParams {
+			args = append(args, p)
+		}
+		return ir.Instantiate(st, args)
+	}
+	return t
+}
+func sameOwner(a, b ir.Type) bool {
+	if st, ok := a.(*ir.Struct); ok && st.Base != nil {
+		a = st.Base
+	}
+	if st, ok := b.(*ir.Struct); ok && st.Base != nil {
+		b = st.Base
+	}
+	return a == b
+}
+
+func (c *checker) inferOwner(fn *ir.Func, args []syntax.Expr, want ir.Type, p syntax.Pos) *ir.Func {
+	st, ok := fn.Owner.(*ir.Struct)
+	if !ok || st.Base != nil || len(st.TypeParams) == 0 || !fn.Associated {
+		return fn
+	}
+	sub := map[*ir.TypeParam]ir.Type{}
+	if want != ir.Invalid {
+		inferType(fn.Ret, want, sub)
+	}
+	order := []int{}
+	for i, a := range args {
+		if !isUntyped(a) {
+			order = append(order, i)
+		}
+	}
+	for i, a := range args {
+		if isUntyped(a) {
+			order = append(order, i)
+		}
+	}
+	for _, i := range order {
+		if i < len(fn.Params) {
+			inferType(fn.Params[i].Type, c.typeHint(args[i]), sub)
+		}
+	}
+	ts := []ir.Type{}
+	for _, tp := range st.TypeParams {
+		t := sub[tp]
+		if t == nil {
+			c.errf(p, "no se puede inferir %s; escribe %s<T>:%s(…)", tp.Name, st.Name, fn.Name)
+			t = ir.Invalid
+			sub[tp] = t
+		}
+		ts = append(ts, t)
+	}
+	c.checkConstraints(st.TypeParams, ts, p)
+	return c.specialize(fn, sub)
+}
+
+func usesParam(t ir.Type, p *ir.TypeParam) bool {
+	return usesParamSeen(t, p, map[ir.Type]bool{})
+}
+
+func usesParamSeen(t ir.Type, p *ir.TypeParam, seen map[ir.Type]bool) bool {
+	if t == nil || seen[t] {
+		return false
+	}
+	seen[t] = true
+	switch t := t.(type) {
+	case *ir.TypeParam:
+		if t == p {
+			return true
+		}
+		for _, b := range t.Constraints {
+			if usesParamSeen(b.Elem, p, seen) {
+				return true
+			}
+		}
+	case *ir.Array:
+		return usesParamSeen(t.Elem, p, seen)
+	case *ir.Optional:
+		return usesParamSeen(t.Elem, p, seen)
+	case *ir.Iterator:
+		return usesParamSeen(t.Elem, p, seen)
+	case *ir.Struct:
+		for _, a := range t.Args {
+			if usesParamSeen(a, p, seen) {
+				return true
+			}
+		}
+	}
+	return false
+}
+func (c *checker) validateStructLayout(st *ir.Struct, p syntax.Pos) {
+	var walk func(ir.Type, bool, map[*ir.Struct]bool) bool
+	walk = func(t ir.Type, indirect bool, path map[*ir.Struct]bool) bool {
+		switch t := t.(type) {
+		case *ir.Optional:
+			return walk(t.Elem, indirect, path)
+		case *ir.Array:
+			return walk(t.Elem, true, path)
+		case *ir.Struct:
+			base := t
+			if t.Base != nil {
+				base = t.Base
+			}
+			if path[base] {
+				if !indirect {
+					c.errf(p, "%s contiene un ciclo de campos por valor; usa otro tipo", st.Name)
+					return false
+				}
+				if t.Base != nil {
+					for i, a := range t.Args {
+						if i >= len(base.TypeParams) || a != base.TypeParams[i] {
+							c.errf(p, "todavía no: recursión genérica que cambia los argumentos de %s", base.Name)
+							return false
+						}
+					}
+				}
+				return true
+			}
+			copy := map[*ir.Struct]bool{}
+			for k, v := range path {
+				copy[k] = v
+			}
+			copy[base] = true
+			for _, f := range base.Fields {
+				if !walk(f.Type, indirect, copy) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	for _, f := range st.Fields {
+		if !walk(f.Type, false, map[*ir.Struct]bool{st: true}) {
+			f.Type = ir.Invalid
+		}
+	}
+	for _, tp := range st.TypeParams {
+		used := false
+		for _, f := range st.Fields {
+			used = used || usesParam(f.Type, tp)
+		}
+		if !used {
+			c.errf(p, "%s no se usa en los campos de %s; úsalo o quita el parámetro", tp.Name, st.Name)
+		}
+	}
+}
+
+func (c *checker) inferConstraints(ps []*ir.TypeParam, sub map[*ir.TypeParam]ir.Type) {
+	for pass := 0; pass < len(ps); pass++ {
+		for _, p := range ps {
+			t := sub[p]
+			if t == nil {
+				continue
+			}
+			for _, b := range p.Constraints {
+				if b.Elem != nil {
+					elem := c.iterElement(t, b.Name == "Iterable")
+					if elem != nil {
+						inferType(b.Elem, elem, sub)
+					}
+				}
+			}
+		}
+	}
+}
+
+func builtinConstraintName(n string) bool {
+	switch n {
+	case "Ordered", "Equatable", "Stringable", "Iterator", "Iterable":
+		return true
+	}
+	return false
+}

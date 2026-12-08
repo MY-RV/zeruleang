@@ -1,0 +1,18 @@
+struct Countdown { left: i32 }
+&Countdown.next(): i32? {
+  if left == 0 { return nil }
+  left -= 1
+  return left + 1
+}
+struct Range { n: i32 }
+Range.[iterator](): Iterator<i32> { return Countdown { left: n } }
+main() {
+  xs := Range { n: 3 }
+  for n in xs { stdo.write(n) }
+  stdo.line()
+  for n in xs { stdo.write(n) }
+  stdo.line()
+  cursor := Countdown { left: 2 }
+  for n in cursor { stdo.write(n) }
+  stdo.line()
+}

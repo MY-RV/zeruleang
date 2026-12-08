@@ -1,0 +1,409 @@
+package rust
+
+import (
+	"fmt"
+	"github.com/my-rv/zeruleang/internal/ir"
+	"strings"
+)
+
+func baseFunc(f *ir.Func) *ir.Func {
+	if f.Origin != nil {
+		return f.Origin
+	}
+	return f
+}
+func (e *emitter) funcName(f *ir.Func) string {
+	if _, ok := f.Owner.(*ir.Iterator); ok {
+		if f.Name == "[iterator]" {
+			return "zr_iterator"
+		}
+		return "next"
+	}
+	if n := e.protocolNames[baseFunc(f)]; n != "" {
+		return n
+	}
+	return e.symbolName(f)
+}
+func (e *emitter) genericParams(ps []*ir.TypeParam) string {
+	if len(ps) == 0 {
+		return ""
+	}
+	var xs []string
+	for _, p := range ps {
+		bounds := []string{"::std::clone::Clone", "'static"}
+		for _, c := range p.Constraints {
+			if c.Interface != nil {
+				bounds = append(bounds, e.declarationName(c.Interface))
+				continue
+			}
+			switch c.Name {
+			case "Ordered":
+				bounds = append(bounds, "::std::cmp::PartialOrd")
+			case "Equatable":
+				bounds = append(bounds, "::std::cmp::PartialEq")
+			case "Stringable":
+				bounds = append(bounds, "::std::fmt::Display")
+			case "Iterator":
+				bounds = append(bounds, "::std::iter::Iterator<Item = "+e.rustType(c.Elem, false)+">")
+			case "Iterable":
+				bounds = append(bounds, "crate::"+e.iteratorRuntime+"IterableTrait<"+e.rustType(c.Elem, false)+">")
+			}
+		}
+		xs = append(xs, ident(p.Name)+": "+strings.Join(bounds, " + "))
+	}
+	return "<" + strings.Join(xs, ", ") + ">"
+}
+func (e *emitter) structType(st *ir.Struct) string {
+	base, args := st.Base, st.Args
+	if base == nil {
+		base = st
+		for _, p := range st.TypeParams {
+			args = append(args, p)
+		}
+	}
+	name := e.declarationName(base)
+	if len(args) > 0 {
+		var xs []string
+		for _, a := range args {
+			xs = append(xs, e.rustType(a, false))
+		}
+		name += "<" + strings.Join(xs, ", ") + ">"
+	}
+	return name
+}
+func (e *emitter) ownerParams(t ir.Type) []*ir.TypeParam {
+	if st, ok := t.(*ir.Struct); ok {
+		if st.Base != nil {
+			st = st.Base
+		}
+		return st.TypeParams
+	}
+	return nil
+}
+func (e *emitter) iteratorSupport() {
+	n := e.iteratorRuntime
+	e.line("")
+	e.line("trait %sCursor<T>: 'static {", n)
+	e.line("    fn step_cursor(&mut self) -> ::std::option::Option<T>;")
+	e.line("    fn copy_cursor(&self) -> ::std::boxed::Box<dyn %sCursor<T>>;", n)
+	e.line("}")
+	e.line("impl<T: 'static, I: ::std::iter::Iterator<Item = T> + ::std::clone::Clone + 'static> %sCursor<T> for I {", n)
+	e.line("    fn step_cursor(&mut self) -> ::std::option::Option<T> { ::std::iter::Iterator::next(self) }")
+	e.line("    fn copy_cursor(&self) -> ::std::boxed::Box<dyn %sCursor<T>> { ::std::boxed::Box::new(self.clone()) }", n)
+	e.line("}")
+	e.line("pub(crate) struct %sIterator<T: 'static>(::std::boxed::Box<dyn %sCursor<T>>);", n, n)
+	e.line("impl<T: 'static> ::std::clone::Clone for %sIterator<T> { fn clone(&self) -> Self { Self(self.0.copy_cursor()) } }", n)
+	e.line("impl<T: 'static> ::std::iter::Iterator for %sIterator<T> {", n)
+	e.line("    type Item = T;")
+	e.line("    fn next(&mut self) -> ::std::option::Option<T> { self.0.step_cursor() }")
+	e.line("}")
+	e.line("pub(crate) trait %sIterableTrait<T: 'static> { fn zr_iterator(&self) -> %sIterator<T>; }", n, n)
+	e.line("pub(crate) struct %sIterable<T: 'static>(::std::rc::Rc<dyn ::std::ops::Fn() -> %sIterator<T>>);", n, n)
+	e.line("impl<T: 'static> ::std::clone::Clone for %sIterable<T> { fn clone(&self) -> Self { Self(self.0.clone()) } }", n)
+	e.line("impl<T: 'static> %sIterableTrait<T> for %sIterable<T> { fn zr_iterator(&self) -> %sIterator<T> { (self.0)() } }", n, n, n)
+	e.line("impl<T: ::std::clone::Clone + 'static> %sIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> %sIterator<T> { %sIterator(::std::boxed::Box::new(self.clone().into_iter())) } }", n, n, n)
+}
+func (e *emitter) extension(f *ir.Func) {
+	trait := e.extensions[f]
+	ps := e.ownerParams(f.Owner)
+	generic := e.genericParams(ps)
+	var args []string
+	for _, p := range ps {
+		args = append(args, ident(p.Name))
+	}
+	applied := ""
+	if len(args) > 0 {
+		applied = "<" + strings.Join(args, ", ") + ">"
+	}
+	old := e.inTraitImpl
+	e.inTraitImpl = true
+	e.line("")
+	e.line("pub(crate) trait %s%s {", trait, generic)
+	e.ind++
+	e.line("%s;", e.fnSignature(f))
+	e.ind--
+	e.line("}")
+	if iface, ok := f.Owner.(*ir.Interface); ok {
+		target := e.fresh()
+		e.line("impl<%s: %s + ?Sized> %s for %s {", target, e.declarationName(iface), trait, target)
+	} else {
+		e.line("impl%s %s%s for %s {", generic, trait, applied, e.rustType(f.Owner, false))
+	}
+	e.ind++
+	e.fn(f)
+	e.ind--
+	e.line("}")
+	e.inTraitImpl = old
+}
+func (e *emitter) extensionPath(f *ir.Func) string {
+	f = baseFunc(f)
+	name := e.extensions[f]
+	if f.Module != e.current {
+		prefix := "crate::"
+		if m := e.modules[f.Module]; m != "" {
+			prefix += m + "::"
+		}
+		name = prefix + name
+	}
+	return name
+}
+func (e *emitter) fnSignature(f *ir.Func) string {
+	var ps []string
+	var ifaceBounds []string
+	if f.Receiver != nil {
+		switch {
+		case f.Receiver.Type.Kind() == ir.KEnum && !f.Extension:
+			if e.hoisted[f.Receiver] {
+				ps = append(ps, "mut self")
+			} else {
+				ps = append(ps, "self")
+			}
+		case f.Receiver.Mode == "&":
+			ps = append(ps, "&mut self")
+		case f.Receiver.Mode == "*":
+			mut := ""
+			if f.Receiver.Reassigned || e.hoisted[f.Receiver] {
+				mut = "mut "
+			}
+			ps = append(ps, mut+"self")
+		default:
+			ps = append(ps, "&self")
+		}
+	}
+	for index, p := range f.Params {
+		mut := ""
+		if p.Mode == "*" && (p.Reassigned || e.hoisted[p]) {
+			mut = "mut "
+		}
+		typ := e.paramType(p)
+		if p.Type.Kind() == ir.KInterface && p.Mode != "*" {
+			bound, t := e.interfaceGeneric(p, f.StaticSelf[index])
+			ifaceBounds = append(ifaceBounds, bound)
+			typ = t
+		}
+		ps = append(ps, mut+ident(p.Name)+": "+typ)
+	}
+	ret := ""
+	if f.Ret != ir.Void {
+		ret = " -> " + e.rustType(f.Ret, false)
+	}
+	vis := visibility(f.Vis)
+	if e.inTraitImpl {
+		vis = ""
+	}
+	generic := e.genericParams(f.TypeParams)
+	if len(ifaceBounds) > 0 {
+		if generic != "" {
+			generic = strings.TrimSuffix(generic, ">") + ", " + strings.Join(ifaceBounds, ", ") + ">"
+		} else {
+			generic = "<" + strings.Join(ifaceBounds, ", ") + ">"
+		}
+	}
+	name := e.funcName(f)
+	if f.Name == "main" && f.Owner == nil && f.Module == e.root && e.usesRuntime {
+		name = "zr_main"
+	}
+	return vis + "fn " + name + generic + "(" + strings.Join(ps, ", ") + ")" + ret
+}
+func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
+	methods := map[string]*ir.Func{}
+	for _, f := range fs {
+		if f.Owner == owner && !f.Extension {
+			methods[f.Name] = f
+		}
+	}
+	params := e.genericParams(e.ownerParams(owner))
+	typ := e.rustType(owner, false)
+	impl := func(trait string) { e.line(""); e.line("impl%s %s for %s {", params, trait, typ); e.ind++ }
+	end := func() { e.ind--; e.line("}") }
+	if f := methods["[string]"]; f != nil {
+		impl("::std::fmt::Display")
+		e.line("fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { write!(f, \"{}\", self.%s()) }", e.funcName(f))
+		end()
+	}
+	eq, lt := methods["[==]"], methods["[<]"]
+	_, enum := owner.(*ir.Enum)
+	if eq != nil || lt != nil && !enum {
+		impl("::std::cmp::PartialEq")
+		if eq != nil {
+			e.line("fn eq(&self, other: &Self) -> bool { self.%s(%s) }", e.funcName(eq), e.comparisonArg(eq))
+		} else {
+			e.line("fn eq(&self, other: &Self) -> bool { !self.%s(%s) && !other.%s(self) }", e.funcName(lt), e.comparisonArg(lt), e.funcName(lt))
+		}
+		end()
+	}
+	if lt != nil {
+		impl("::std::cmp::PartialOrd")
+		e.line("fn partial_cmp(&self, other: &Self) -> ::std::option::Option<::std::cmp::Ordering> {")
+		e.ind++
+		e.line("if self.%s(%s) { ::std::option::Option::Some(::std::cmp::Ordering::Less) }", e.funcName(lt), e.comparisonArg(lt))
+		e.line("else if other.%s(%s) { ::std::option::Option::Some(::std::cmp::Ordering::Greater) }", e.funcName(lt), strings.ReplaceAll(e.comparisonArg(lt), "other", "self"))
+		e.line("else { ::std::option::Option::Some(::std::cmp::Ordering::Equal) }")
+		e.ind--
+		e.line("}")
+		e.line("fn lt(&self, other: &Self) -> bool { self.%s(%s) }", e.funcName(lt), e.comparisonArg(lt))
+		e.line("fn gt(&self, other: &Self) -> bool { other.%s(%s) }", e.funcName(lt), strings.ReplaceAll(e.comparisonArg(lt), "other", "self"))
+		e.line("fn le(&self, other: &Self) -> bool { !other.%s(%s) }", e.funcName(lt), strings.ReplaceAll(e.comparisonArg(lt), "other", "self"))
+		e.line("fn ge(&self, other: &Self) -> bool { !self.%s(%s) }", e.funcName(lt), e.comparisonArg(lt))
+		end()
+	}
+	traits := map[string]string{"[+]": "Add", "[-]": "Sub", "[*]": "Mul", "[/]": "Div", "[%]": "Rem", "[&]": "BitAnd", "[|]": "BitOr", "[^]": "BitXor", "[<<]": "Shl", "[>>]": "Shr"}
+	// Preserve source order for deterministic output.
+	for _, f := range fs {
+		trait := traits[f.Name]
+		if f.Owner != owner || trait == "" || f.Extension || len(f.Params) != 1 {
+			continue
+		}
+		rhs := e.rustType(f.Params[0].Type, false)
+		impl("::std::ops::" + trait + "<" + rhs + ">")
+		e.line("type Output = %s;", e.rustType(f.Ret, false))
+		e.line("fn %s(self, mut other: %s) -> Self::Output { self.%s(%s) }", strings.ToLower(trait), rhs, e.funcName(f), e.rawArgument("other", f.Params[0]))
+		end()
+	}
+	for _, pair := range [][3]string{{"[-u]", "Neg", "neg"}, {"[!]", "Not", "not"}} {
+		if f := methods[pair[0]]; f != nil {
+			impl("::std::ops::" + pair[1])
+			e.line("type Output = %s;", e.rustType(f.Ret, false))
+			e.line("fn %s(self) -> Self::Output { self.%s() }", pair[2], e.funcName(f))
+			end()
+		}
+	}
+	if f := methods["[dispose]"]; f != nil {
+		impl("::std::ops::Drop")
+		e.line("fn drop(&mut self) { self.%s(); }", e.funcName(f))
+		end()
+	}
+	if next := methods["next"]; next != nil && len(next.Params) == 0 && next.Receiver.Mode != "*" {
+		if opt, ok := next.Ret.(*ir.Optional); ok {
+			impl("::std::iter::Iterator")
+			e.line("type Item = %s;", e.rustType(opt.Elem, false))
+			recv := "self"
+			if enum {
+				recv = "*self"
+			}
+			e.line("fn next(&mut self) -> ::std::option::Option<Self::Item> { <%s>::%s(%s) }", typ, e.funcName(next), recv)
+			end()
+		}
+	}
+	if f := methods["[iterator]"]; f != nil {
+		elem := iteratorElement(f.Ret)
+		if elem != nil {
+			impl("crate::" + e.iteratorRuntime + "IterableTrait<" + e.rustType(elem, false) + ">")
+			code := "self." + e.funcName(f) + "()"
+			if _, ok := f.Ret.(*ir.Iterator); !ok {
+				code = "crate::" + e.iteratorRuntime + "Iterator(::std::boxed::Box::new(" + code + "))"
+			}
+			e.line("fn zr_iterator(&self) -> crate::%sIterator<%s> { %s }", e.iteratorRuntime, e.rustType(elem, false), code)
+			end()
+			life := "<'a>"
+			if params != "" {
+				life = "<'a, " + params[1:]
+			}
+			e.line("impl%s ::std::iter::IntoIterator for &'a %s {", life, typ)
+			e.ind++
+			e.line("type Item = %s;", e.rustType(elem, false))
+			e.line("type IntoIter = crate::%sIterator<Self::Item>;", e.iteratorRuntime)
+			e.line("fn into_iter(self) -> Self::IntoIter { %s }", code)
+			e.ind--
+			e.line("}")
+		}
+	}
+}
+func iteratorElement(t ir.Type) ir.Type {
+	if t, ok := t.(*ir.Iterator); ok {
+		return t.Elem
+	}
+	if t, ok := t.(*ir.Array); ok {
+		return t.Elem
+	}
+	if st, ok := t.(*ir.Struct); ok {
+		return st.IteratorElem
+	}
+	return nil
+}
+func (e *emitter) rawArgument(value string, p *ir.Var) string {
+	if p.Mode == "*" || ir.IsCopy(p.Type) && p.Type.Kind() != ir.KStruct && !p.Generic {
+		return value
+	}
+	if p.Mode == "&" {
+		return "&mut " + value
+	}
+	return "&" + value
+}
+func (e *emitter) protocolBinary(x *ir.Binary, c ctx) string {
+	l, r := e.temp(), e.temp()
+	fn := x.Protocol
+	// Borrow syntax operands once in source order, before choosing the receiver.
+	code := "{ let " + l + " = &" + e.postfixBase(x.X) + "; "
+	param := fn.Params[0]
+	actual := r
+	if param.Mode == "*" {
+		code += "let " + r + " = " + e.expr(x.Y, owned) + "; "
+	} else if param.Mode == "&" && (!ir.IsCopy(param.Type) || param.Type.Kind() == ir.KStruct || param.Generic) {
+		code += "let " + r + " = &mut " + e.place(x.Y) + "; "
+	} else {
+		code += "let " + r + " = &" + e.postfixBase(x.Y) + "; "
+		if ir.IsCopy(param.Type) && param.Type.Kind() != ir.KStruct && !param.Generic {
+			actual = "*" + r
+		}
+	}
+	recv, arg := l, r
+	if x.Op == ">" || x.Op == "<=" {
+		recv, arg = r, l
+		actual = arg
+	}
+
+	value := recv + "." + e.funcName(fn) + "(" + actual + ")"
+	if x.Op == "!=" || x.Op == "<=" || x.Op == ">=" {
+		value = "!" + value
+	}
+	code += value + " }"
+	if x.Type() == ir.String {
+		return adapt(code, c, false)
+	}
+	if c == view && ir.IsOwned(x.Type()) {
+		return "&(" + code + ")"
+	}
+	return code
+}
+func (e *emitter) protocolAssign(target ir.Expr, fn *ir.Func, value ir.Expr) {
+	indices, place := e.placeCode(target)
+	rhs, result := e.temp(), e.temp()
+	e.line("{ %slet %s = %s; let %s = (%s).%s(%s); %s = %s; }", indices, rhs, e.argument(value, fn.Params[0]), result, place, e.funcName(fn), rhs, place, result)
+}
+
+func (e *emitter) iteratorValue(x *ir.IteratorValue, c ctx) string {
+	n := "crate::" + e.iteratorRuntime
+	value := e.expr(x.X, owned)
+	code := ""
+	if x.T.Iterable {
+		v := e.temp()
+		code = "{ let " + v + " = " + value + "; " + n + "Iterable(::std::rc::Rc::new(move || " + n + "IterableTrait::zr_iterator(&" + v + "))) }"
+	} else {
+		if x.X.Type().Kind() == ir.KArray {
+			value = "(" + value + ").into_iter()"
+		}
+		code = n + "Iterator(::std::boxed::Box::new(" + value + "))"
+	}
+	if c == view {
+		return "&(" + code + ")"
+	}
+	return code
+}
+
+func (e *emitter) generatedName(base string) string {
+	n := base
+	for i := 2; e.names[n]; i++ {
+		n = base + fmt.Sprint(i)
+	}
+	e.names[n] = true
+	return n
+}
+
+func (e *emitter) comparisonArg(f *ir.Func) string {
+	p := f.Params[0]
+	if ir.IsCopy(p.Type) && p.Type.Kind() != ir.KStruct && !p.Generic {
+		return "*other"
+	}
+	return "other"
+}

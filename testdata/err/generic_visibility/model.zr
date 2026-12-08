@@ -1,0 +1,3 @@
+itn struct Box<T> { v: T }
+struct Secret { n: i32 }
+itn reveal(): Box<Secret> { return Box<Secret> { v: Secret { n: 1 } } }

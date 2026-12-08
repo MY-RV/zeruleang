@@ -1,0 +1,6 @@
+struct Matrix { a: i32 }
+Matrix.[[]](row: i32, col: i32): i32 { return a + row + col }
+main() {
+  m := Matrix { a: 4 }
+  stdo.line(m[2, 3])
+}

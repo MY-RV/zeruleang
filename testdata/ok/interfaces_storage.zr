@@ -1,0 +1,19 @@
+interface Named { name(): string }
+struct Person { s: string }
+Person.name(): string => this.s
+struct Holder { item?: Named }
+optional(x: Named): Named? => x
+own(x: *Named): Named => x
+main() {
+ xs: [Named] = []
+ xs.push(Person { s: "push" })
+ stdo.line(xs[0].name())
+ x := optional(Person { s: "optional" })
+ if x != nil { stdo.line(x.name()) }
+ h := Holder { item: Person { s: "field" } }
+ v := h.item
+ if v != nil { stdo.line(v.name()) }
+ e: Named = Person { s: "owned" }
+ moved := own(e)
+ stdo.line(moved.name())
+}

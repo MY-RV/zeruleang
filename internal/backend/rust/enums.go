@@ -20,7 +20,18 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	h := e.helpers(en)
 	name := e.symbolName(en)
 	e.line("")
-	e.line("#[derive(Clone, Copy, PartialEq, Eq, Debug)]")
+	customEq, customString := false, false
+	for _, f := range funcs {
+		if f.Owner == en && f.Protocol {
+			customEq = customEq || f.Name == "[==]"
+			customString = customString || f.Name == "[string]"
+		}
+	}
+	if customEq {
+		e.line("#[derive(Clone, Copy, Debug)]")
+	} else {
+		e.line("#[derive(Clone, Copy, PartialEq, Eq, Debug)]")
+	}
 	e.line("%senum %s {", visibility(en.Vis), name)
 	e.ind++
 	for _, ec := range en.Cases {
@@ -84,6 +95,9 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	}
 	e.ind--
 	e.line("}")
+	if customString {
+		return
+	}
 	e.line("impl ::std::fmt::Display for %s {", name)
 	e.ind++
 	e.line("fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {")
@@ -136,6 +150,12 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 		e.line("let mut %s = crate::%s::Defers(::std::vec::Vec::new());", name, e.runtime)
 	}
 	subject := e.expr(x.Subject, natural)
+	if x.Subject.Type().Kind() == ir.KUnion {
+		subject = e.expr(x.Subject, view)
+		if ir.IsCopy(x.Subject.Type()) {
+			subject = "&(" + e.expr(x.Subject, natural) + ")"
+		}
+	}
 	if x.Subject.Type() == ir.String {
 		subject = e.expr(x.Subject, asStr)
 	}
@@ -147,7 +167,24 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 		if b.Else {
 			keys = []string{"_"}
 			hasElse = true
+		} else if b.Member >= 0 && b.Binding != nil {
+			keys = []string{e.declarationName(x.Subject.Type().(*ir.Union)) + "::" + unionCase(b.Member) + "(" + e.varName(b.Binding) + ")"}
 		} else {
+			payloadKeys := false
+			for _, k := range b.Keys {
+				if k, ok := k.(*ir.UnionValue); ok && k.X != nil {
+					payloadKeys = true
+				}
+			}
+			if payloadKeys {
+				for _, k := range b.Keys {
+					v := k.(*ir.UnionValue)
+					e.line("%s => {", e.unionPattern(v.Union, v.Index, v.X))
+					e.stmts(b.Body)
+					e.line("},")
+				}
+				return
+			}
 			for _, k := range b.Keys {
 				keys = append(keys, e.expr(k, natural))
 			}
@@ -171,7 +208,7 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 	}
 	e.ind--
 	e.line("}")
-	if value {
+	if value || switchBreak(x) {
 		e.ind--
 		e.line("}")
 	}
@@ -201,4 +238,31 @@ func (e *emitter) enumEqual(value string, x ir.Expr) string {
 		return value + ".as_ref().is_some_and(|v| " + e.enumEqual("(*v)", x.X) + ")"
 	}
 	return value + " == " + e.expr(x, natural)
+}
+
+func switchBreak(x *ir.Switch) bool {
+	var has func(ir.Stmt) bool
+	has = func(s ir.Stmt) bool {
+		switch s := s.(type) {
+		case *ir.Break:
+			return s.Label == x.Label
+		case *ir.Block:
+			for _, s := range s.Stmts {
+				if has(s) {
+					return true
+				}
+			}
+		case *ir.If:
+			return has(s.Then) || s.Else != nil && has(s.Else)
+		case *ir.Loop:
+			return has(s.Body)
+		}
+		return false
+	}
+	for _, b := range x.Branches {
+		if has(b.Body) {
+			return true
+		}
+	}
+	return false
 }
