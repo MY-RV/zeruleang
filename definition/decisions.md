@@ -1848,6 +1848,34 @@ async { a(); b() }                  // bloque escrito ahí: solo cuando hay vari
   un bloque. Las posibilidades salen de las reglas, no de casos especiales:
   como en `Concurrency:async({ops}, () => {})`, la palabra recibe opciones y un bloque.
 
+
+## Headers encadenados
+
+Decidido por Minor 2026-12-08. Varios headers seguidos con un solo body son bloques anidados;
+**el de la izquierda es el de afuera**.
+
+```zr
+thread for() checked lock(x) { … }
+// =
+thread { for { checked { lock(x) { … } } } }
+```
+
+- **Quién corta el `return`:** el scope de return más cercano.
+
+| | type | `return` adentro |
+|--|--|--|
+| Flujo | `if`, `for`, `switch` | lo deja pasar (salvo usado como valor o con `#`) |
+| Concurrencia | `async`, `thread` | lo corta: termina la tarea |
+| Scopes de return | funciones, arrows, `checked`, `{ }` suelto | lo cortan |
+| Guardas | `lock`, `defer` | lo dejan pasar |
+
+- El orden importa, y todas las combinaciones son válidas:
+
+```zr
+defer async close()   // al salir del scope, lanza close() en una tarea
+async defer close()   // tarea que difiere close() a su propio final
+```
+
 ---
 
 # Propuestas de la IA (PENDIENTES de aprobación de Minor)
