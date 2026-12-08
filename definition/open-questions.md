@@ -25,6 +25,7 @@ No decidido. Así va (2026-12-07):
 - [ ] Ejemplos de `decisions.md` y `preview/` usan `print(...)`: pasar a `stdo.line(...)`
 - [ ] Firmas viejas `T?, error` → `T?, error?` (decidido 2026-12-07)
 - [ ] Los ejemplos viejos con `(i32, error)` y `return (0, error(...))` siguen válidos, pero ahora los paréntesis son opcionales; homogeneizar cuando se revise el spec
+- [x] `let` en ejemplos de zerulean → `:=` (2026-12-08)
 
 ## Propuestas de la IA: pendientes de revisión de Minor
 

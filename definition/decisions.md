@@ -10,8 +10,8 @@ Fuente de verdad. Solo entra aquí lo que Minor confirmó. Todo lo demás vive e
 - **Anotaciones como sugarlang:** `nombre: Tipo`.
 
 ```zr
-let n = 42            // inferido
-let m: i64 = 42       // anotado
+n := 42            // inferido
+m: i64 = 42       // anotado
 ```
 
 ## Primitivos
@@ -23,7 +23,7 @@ let m: i64 = 42       // anotado
 - **Como sugarlang:** `error` como valor + `nil` = sin error. Sin `Result` en v0.
 
 ```zr
-let (n, err) = parse("42")
+n, err := parse("42")
 if err != nil {
   // manejar
 }
@@ -67,10 +67,10 @@ Buffer.peek(): u64            { ... }   // borrow
 ```
 
 ```zr
-let buf = Buffer:new()
+buf := Buffer:new()
 buf.fill(10)
-let n = buf.peek()
-let s = buf.summarize()   // buf se consume aquí
+n := buf.peek()
+s := buf.summarize()   // buf se consume aquí
 // buf.peek()             // error: buf ya fue consumido
 ```
 
@@ -86,7 +86,7 @@ clona solo y emite un warning**. Siempre compila (joy). El power user puede conv
 ese warning en error desde `zerulean.comp`.
 
 ```zr
-let s = buf.summarize()
+s := buf.summarize()
 buf.peek()
 // warning: buf se clona en la línea 1 porque se usa después (línea 2)
 ```
@@ -188,10 +188,10 @@ add(a: i32, b: i32): i32 {
   return a + b
 }
 
-let double = (x: i32) => x * 2
+double := (x: i32) => x * 2
 
-let f = (x: i32) => {
-  let t = heavy(x)
+f := (x: i32) => {
+  t := heavy(x)
   return t + 1
 }
 ```
@@ -207,10 +207,10 @@ let f = (x: i32) => {
 
 ```zr
 // con valor
-let n = switch x {
+n := switch x {
   1, 2, 3 => 0
   4 => {
-    let t = heavy(x)
+    t := heavy(x)
     return t + 1       // valor de la rama
   }
   else => -1
@@ -936,7 +936,7 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 
 ```zr
 minMax(xs: [i32]): { min: i32, max: i32 } { ... }
-{ min, max } := minMax(xs)          // en Rust: let (min, max) = min_max(&xs);
+{ min, max } := minMax(xs)          // en Rust: min, max := min_max(&xs);
 ```
 
 - El orden no importa (van por nombre). Rust no tiene nada así: lo pone el compilador de zerulean.
@@ -1187,7 +1187,7 @@ rows, err := sqlx.query("select 1").fetch_all(pool)   // nombres tal cual, snake
 
 ```zr
 rows, err := sqlx.query("select 1").fetch_all(pool)
-// Rust: let rows = sqlx::query("select 1").fetch_all(&pool).await;
+// Rust: rows := sqlx::query("select 1").fetch_all(&pool).await;
 ```
 
 - Descartado: corrutinas con pila propia (Go / Java Loom); necesitan un puente en cada
