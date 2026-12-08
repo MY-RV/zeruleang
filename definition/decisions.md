@@ -776,7 +776,7 @@ El mismo `rescue` de los bloques se pega a `async { }` y `thread { }`. Sin méto
 ```zr
 async {
   conn := db.open()
-  defer { conn.close() }        // al salir, pase lo que pase
+  defer conn.close()            // al salir, pase lo que pase
   procesar(conn)
 } rescue(e) {
   log(e)
@@ -841,15 +841,15 @@ warning: función huérfana sin manejo de error (handle.zr:2)
 ```zr
 procesar(files: [string]) {
   log := openLog()
-  defer# { log.close() }          // al salir de la función
+  defer# log.close()              // al salir de la función
 
   for#files f in files {
     h := open(f)
-    defer { h.close() }           // al salir de esta vuelta
+    defer h.close()               // al salir de esta vuelta
 
     for line in h.lines() {
       t := lockTemp()
-      defer#files { t.release() } // al salir del for#files completo
+      defer#files t.release()     // al salir del for#files completo
     }
   }
 }
@@ -1835,7 +1835,8 @@ async { a(); b() }                  // bloque escrito ahí: solo cuando hay vari
   extra que solo llama a otro bloque (y tira su valor); `async { return f() }` es boilerplate,
   como `x > 0 ? true : false`. El compilador lo señala y propone `async f()` (cuando haya
   warnings; mientras tanto, sugerencia).
-- Lo mismo para `thread`. Las posibilidades salen de las reglas, no de casos especiales:
+- Lo mismo para `thread`, `defer` (`defer conn.close()`, como Go) y toda palabra que recibe
+  un bloque. Las posibilidades salen de las reglas, no de casos especiales:
   como en `Concurrency:async({ops}, () => {})`, la palabra recibe opciones y un bloque.
 
 ---
@@ -1920,7 +1921,7 @@ token.cancel()
 ```zr
 {
   token := CancelToken:new()
-  async({ token }) { poll() }
+  async({ token }) poll()
 }                                    // el token muere aquí → la tarea se cancela
 ```
 - `Async:sleep(5s)` y tickers: `Topic<Instant>:every(1s)`.
