@@ -1514,7 +1514,7 @@ Decidido por Minor 2026-12-07.
 ```zr
 app := ref(state)
 async app.cache.add("a")             // ❌ sin candado
-lock(app.cache) { app.cache.add("a") }   // ✅ solo esa pieza
+lock(app.cache) app.cache.add("a")      // ✅ solo esa pieza
 
 auto := ref(state, { autolock: true })
 async auto.cache.add("a")            // ✅ directo
@@ -1835,7 +1835,7 @@ async { a(); b() }                  // bloque escrito ahí: solo cuando hay vari
   extra que solo llama a otro bloque (y tira su valor); `async { return f() }` es boilerplate,
   como `x > 0 ? true : false`. El compilador lo señala y propone `async f()` (cuando haya
   warnings; mientras tanto, sugerencia).
-- Lo mismo para `thread`, `defer` (`defer conn.close()`, como Go) y toda palabra que recibe
+- Lo mismo para `thread`, `defer` (`defer conn.close()`, como Go), `lock(x) x.add(v)` y toda palabra que recibe
   un bloque. Las posibilidades salen de las reglas, no de casos especiales:
   como en `Concurrency:async({ops}, () => {})`, la palabra recibe opciones y un bloque.
 
