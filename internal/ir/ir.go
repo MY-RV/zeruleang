@@ -41,6 +41,7 @@ const (
 	KAsync
 	KFunction
 	KRef
+	KSync
 )
 
 // Type es un tipo de zerulean. Los tipos se internan: dos tipos iguales son el mismo
@@ -854,6 +855,8 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 		if a := sub[t]; a != nil {
 			return a
 		}
+	case *Sync:
+		return SyncOf(t.Flavor, Substitute(t.Elem, sub))
 	case *Async:
 		return AsyncOf(Substitute(t.Elem, sub))
 	case *Ref:
@@ -1046,6 +1049,8 @@ func IsCloneable(t Type) bool {
 		}
 		seen[t] = true
 		switch t := t.(type) {
+		case *Sync:
+			return t.Flavor != "Yield"
 		case *Function:
 			return false
 		case *Array:

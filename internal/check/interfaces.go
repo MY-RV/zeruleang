@@ -11,6 +11,8 @@ func substituteSelf(t, self ir.Type) ir.Type {
 		return self
 	}
 	switch t := t.(type) {
+	case *ir.Sync:
+		return ir.SyncOf(t.Flavor, substituteSelf(t.Elem, self))
 	case *ir.Async:
 		return ir.AsyncOf(substituteSelf(t.Elem, self))
 	case *ir.Function:

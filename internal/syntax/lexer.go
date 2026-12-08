@@ -68,6 +68,7 @@ const (
 	LOCK
 	ASYNC
 	THREAD
+	YIELD
 
 	// puntuación
 	LPAREN
@@ -122,7 +123,7 @@ const (
 const PIPE Kind = OR
 
 var keywords = map[string]Kind{
-	"async": ASYNC, "thread": THREAD, "raise": RAISE, "rescue": RESCUE, "defer": DEFER, "checked": CHECKED, "lock": LOCK,
+	"yield": YIELD, "async": ASYNC, "thread": THREAD, "raise": RAISE, "rescue": RESCUE, "defer": DEFER, "checked": CHECKED, "lock": LOCK,
 	"struct": STRUCT, "enum": ENUM, "switch": SWITCH,
 	"if": IF, "elif": ELIF, "else": ELSE, "for": FOR, "in": IN,
 	"return": RETURN, "break": BREAK, "continue": CONTINUE,

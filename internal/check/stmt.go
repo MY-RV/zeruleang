@@ -66,6 +66,14 @@ var assignOps = map[syntax.Kind]string{
 
 func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 	switch s := s.(type) {
+	case *syntax.YieldStmt:
+		if c.yieldElem == nil || c.deferDepth > 0 {
+			c.errf(s.Pos, "yield solo se usa en un cuerpo Yield<T>, fuera de defer")
+			return nil
+		}
+		x := c.ownedExpr(s.Value, c.yieldElem)
+		c.assignable(x, c.yieldElem, s.Pos)
+		return &ir.Yield{Value: c.consume(x, "yield", s.Pos)}
 	case *syntax.SwitchExpr:
 		if s.Type != nil && c.blockReturn != nil && c.blockReturn.implicit && c.blockReturn.want != ir.Void {
 			t := c.resolveType(s.Type)
@@ -531,14 +539,20 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 			if s.Key != "" {
 				c.errf(s.Pos, "for i, v in es para colecciones; en un rango usa for %s in …", s.Value)
 			}
-			lo, hi := c.operands(rng.Lo, rng.Hi, ir.Invalid)
+			var lo, hi ir.Expr
+			if rng.Hi == nil {
+				lo = c.expr(rng.Lo, ir.Invalid)
+				hi = lo
+			} else {
+				lo, hi = c.operands(rng.Lo, rng.Hi, ir.Invalid)
+			}
 			t := lo.Type()
 			if _, ok := lo.Type().(*ir.Optional); ok {
 				c.emptyError(lo, rng.Lo.ExprPos())
 				t = ir.Invalid
 			}
 			if _, ok := hi.Type().(*ir.Optional); ok {
-				c.emptyError(hi, rng.Hi.ExprPos())
+				c.emptyError(hi, rng.Pos)
 				t = ir.Invalid
 			}
 			if t != ir.Invalid && hi.Type() != ir.Invalid {
@@ -549,6 +563,9 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 				}
 			}
 			out.Lo, out.Hi, out.Incl = lo, hi, rng.Incl
+			if rng.Hi == nil {
+				out.Hi = nil
+			}
 			out.Var = c.declare(s.Value, s.Pos, t, true)
 			c.varIterations[out.Var] = lc
 		} else {

@@ -1,0 +1,18 @@
+import { Queue, Topic } from "zr:sync"
+bad(value: Queue<void>) {} // ERROR: Queue necesita un tipo de valor
+main() {
+  Queue := 1 // ERROR: Queue ya existe: es un import
+  invalid := Queue<i32>:new(1) // ERROR: necesita un space de opciones
+  missing := Queue:new() // ERROR: Queue pide un tipo
+  queue := Queue<i32>:new({ size: 1 })
+  queue.next(1) // ERROR: next() pide 0 argumento
+  queue.close(1) // ERROR: close() pide 0 argumento
+  queue.post() // ERROR: post() pide 1 argumento
+  events := Topic<i32>:new()
+  events.subscribe((left: i32, right: i32) => {}) // ERROR: esperaba
+  badYield := Yield<i32>:new((): string => { yield 1 }) // ERROR: la arrow productora no devuelve un valor
+  nested := Yield<i32>:new(() => {
+    task := async { yield 1 } // ERROR: yield solo se usa
+    task.wait()
+  })
+}

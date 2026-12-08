@@ -1,0 +1,31 @@
+import { Queue } from "zr:sync"
+
+struct Numbers { limit: i32 }
+Numbers.[iterator](): Yield<i32> {
+  for value in 0..limit { yield value }
+}
+
+factory(): Yield<i32> { return Yield<i32>:new(() => { yield 7 }) }
+forward(values: *Yield<i32>): Yield<i32> { return values }
+
+post<T>(jobs: Queue<T>, job: *T) { jobs.post(job) }
+take<T>(jobs: Queue<T>): T? { return jobs.next() }
+
+main() {
+  numbers := Numbers { limit: 3 }
+  for value in numbers { stdo.line(value) }
+  for value in numbers { stdo.line(value) }
+  for value in forward(factory()) { stdo.line(value) }
+  jobs := Queue<string>:new({ size: 1 })
+  post(jobs, "genérico")
+  jobs.close()
+  for job in jobs { stdo.line(job) }
+  optional := Queue<i32?>:new({ size: 2 })
+  optional.post(nil)
+  optional.post(8)
+  stdo.line(take(optional))
+  stdo.line(take(optional))
+  optional.close()
+  pending := async take(optional)
+  stdo.line(pending.result())
+}

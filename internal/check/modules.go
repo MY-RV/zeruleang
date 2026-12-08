@@ -2,6 +2,7 @@ package check
 
 import (
 	"sort"
+	"strings"
 
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
@@ -138,6 +139,10 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	for _, file := range files {
 		c := cs[file]
 		for _, imp := range file.Imports {
+			if strings.HasPrefix(imp.Path, "zr:") {
+				c.standardImport(imp, declarations[file])
+				continue
+			}
 			if imp.Extend {
 				continue
 			}
@@ -729,6 +734,8 @@ func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 			c.errf(p, "el tipo %s es loc; usa itn o pub para exponerlo a otro archivo", t.Name)
 			return false
 		}
+	case *ir.Sync:
+		return c.typeVisible(t.Elem, p)
 	case *ir.Async:
 		return c.typeVisible(t.Elem, p)
 	case *ir.Array:

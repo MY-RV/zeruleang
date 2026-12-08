@@ -109,10 +109,18 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 			break
 		}
 		t := args[i]
+		if !ir.IsCloneable(t) && containsOwnedYield(t, map[ir.Type]bool{}) {
+			c.errf(p, "todavía no: Yield como argumento genérico que exige copias; usa Yield<T> directamente en la firma")
+			continue
+		}
 		if t == ir.Invalid {
 			continue
 		}
 		for _, b := range tp.Constraints {
+			if (b.Name == "Iterator" || b.Name == "Iterable") && c.waitingIterator(t, b.Name == "Iterable") {
+				c.errf(p, "todavía no: iterador que espera como constraint; recibe Queue<T> o Yield<T> directamente")
+				continue
+			}
 			if b.Interface != nil {
 				c.conforms(t, b.Interface, p, true)
 				continue
@@ -181,6 +189,10 @@ func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 			if sub[p] == nil {
 				sub[p] = actual
 			}
+		}
+	case *ir.Sync:
+		if a, ok := actual.(*ir.Sync); ok && p.Flavor == a.Flavor {
+			inferType(p.Elem, a.Elem, sub)
 		}
 	case *ir.Async:
 		if a, ok := actual.(*ir.Async); ok {
@@ -462,6 +474,8 @@ func usesParamSeen(t ir.Type, p *ir.TypeParam, seen map[ir.Type]bool) bool {
 				return true
 			}
 		}
+	case *ir.Sync:
+		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Async:
 		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Function:
@@ -494,6 +508,8 @@ func (c *checker) validateStructLayout(st *ir.Struct, p syntax.Pos) {
 		switch t := t.(type) {
 		case *ir.Optional:
 			return walk(t.Elem, indirect, path)
+		case *ir.Sync:
+			return walk(t.Elem, true, path)
 		case *ir.Async:
 			return walk(t.Elem, true, path)
 		case *ir.Array:

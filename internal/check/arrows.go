@@ -62,6 +62,7 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 	expected, _ := want.(*ir.Function)
 	inner := *c
 	inner.locks, inner.refPrelude = nil, nil
+	inner.yieldElem = nil
 	inner.arrow = &captureContext{outer: map[*ir.Var]bool{}}
 	for s := c.scope; s != nil; s = s.parent {
 		for _, v := range s.vars {
@@ -184,7 +185,9 @@ func (c *checker) ownClosure(a *ir.Arrow, p syntax.Pos) {
 func (c *checker) ownCapture(x ir.Expr, owner string, p syntax.Pos) {
 	v := root(x)
 	if v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
-		if owner == "la tarea" {
+		if owner == "el Yield" {
+			c.errf(p, "Yield captura el préstamo %s y debe sobrevivir a su scope; usa *%s en la firma o captura una copia local con clone", v.Name, v.Type)
+		} else if owner == "la tarea" {
 			c.errf(p, "la tarea no puede capturar el préstamo %s; crea clone %s antes de lanzarla o usa un parámetro *", v.Name, v.Name)
 		} else {
 			c.errf(p, "la arrow escapa y %s es un préstamo que no puede sobrevivir a su scope; usa *%s en la firma o captura una copia local con clone", v.Name, v.Type)

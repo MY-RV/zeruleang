@@ -177,6 +177,8 @@ func threadTransfer(t ir.Type, seen map[ir.Type]bool) bool {
 		return false
 	case *ir.Ref:
 		return threadTransfer(t.Elem, seen)
+	case *ir.Sync:
+		return t.Flavor != "Yield" && threadTransfer(t.Elem, seen)
 	case *ir.Async:
 		return threadTransfer(t.Elem, seen)
 	case *ir.Array:
@@ -215,6 +217,7 @@ func (c *checker) taskChecker() (*checker, map[*ir.Var]bool) {
 	// Each task isolates control flow and cleanup but retains lexical names.
 	inner := *c
 	inner.locks, inner.refPrelude = nil, nil
+	inner.yieldElem = nil
 	inner.st = c.st.copy()
 	inner.blockReturn, inner.taskReturn = nil, nil
 	inner.loops, inner.loans, inner.blockScopes, inner.failureFrames = nil, nil, nil, nil
@@ -399,6 +402,15 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 	} else {
 		expr := c.call(source, elem)
 		switch call := expr.(type) {
+		case *ir.SyncCall:
+			copy := *call
+			copy.X = stage(call.X, "", source.Pos, false)
+			copy.Args = nil
+			for i, arg := range call.Args {
+				_, explicit := unparen(source.Args[i]).(*syntax.CloneExpr)
+				copy.Args = append(copy.Args, stage(arg, "*", source.Pos, explicit))
+			}
+			out.Sync, out.T = &copy, ir.AsyncOf(call.Type())
 		case *ir.Call:
 			copy := *call
 			if call.Receiver != nil {

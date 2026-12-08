@@ -389,6 +389,8 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 		}
 		var statement ir.Stmt
 		switch {
+		case call.Sync != nil:
+			statement = &ir.ExprStmt{X: call.Sync}
 		case call.Call != nil:
 			statement = &ir.ExprStmt{X: call.Call}
 		case call.Invoke != nil:

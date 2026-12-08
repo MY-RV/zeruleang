@@ -10,7 +10,7 @@ import (
 )
 
 // Nombres del preludio: no se pueden declarar.
-var prelude = map[string]bool{"Async": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true}
+var prelude = map[string]bool{"Yield": true, "Async": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true}
 
 type varInfo struct {
 	group *ir.GroupValue
@@ -147,6 +147,8 @@ type checker struct {
 	refDeclaration    *syntax.Call
 	refPrelude        []ir.Stmt
 	locks             []*ir.SharedAccess
+	standardTypes     map[string]string
+	yieldElem         ir.Type
 	taskPositions     map[ir.Expr]syntax.Pos
 	taskReturn        *blockReturn
 	arrow             *captureContext
@@ -212,6 +214,7 @@ func (c *checker) errf(p syntax.Pos, f string, a ...any) {
 
 func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.fn = fn
+	c.yieldElem = nil
 	c.arrow = nil
 	c.ownArrow = false
 	c.closures = map[*ir.Var][]*ir.Arrow{}
@@ -239,6 +242,11 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.varIterations = map[*ir.Var]*loopCtx{}
 	c.bindParams(fn, d)
 
+	if t, ok := fn.Ret.(*ir.Sync); ok && t.Flavor == "Yield" && generatorSyntax(d.Body) {
+		g := c.generator(d.Body, t, d.Pos)
+		fn.Body = &ir.Block{Stmts: []ir.Stmt{&ir.Return{Value: g}}}
+		return
+	}
 	fn.Body = c.block(d.Body)
 	if fn.Ret != ir.Void && fn.Ret != ir.Invalid && !c.st.dead {
 		c.errf(d.Body.End, "falta return: %s() debe devolver %s en todos los caminos", fn.Name, fn.Ret)

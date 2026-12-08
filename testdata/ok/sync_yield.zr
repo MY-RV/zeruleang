@@ -1,0 +1,39 @@
+import { Queue } from "zr:sync"
+
+naturals(): Yield<i32> {
+  stdo.line("empieza")
+  defer stdo.line("termina")
+  for value in 0.. { yield value }
+}
+
+relay(jobs: *Queue<string>): Yield<string> {
+  for job in jobs { yield job }
+}
+
+main() {
+  lazy := naturals()
+  stdo.line("creado")
+  stdo.line(lazy.next())
+  for value in lazy {
+    if value > 2 { break }
+    stdo.line(value)
+  }
+  stdo.line("después")
+  factor := 2
+  evens := Yield<i32>:new(() => {
+    for value in 0..3 { yield value * factor }
+  })
+  for index, value in evens { stdo.line("par {index}: {value}") }
+  jobs := Queue<string>:new()
+  receiver := clone jobs
+  producer := async {
+    jobs.post("primero")
+    jobs.post("segundo")
+    jobs.close()
+  }
+  for job in relay(receiver) { stdo.line(job) }
+  stdo.line(producer.wait())
+  empty := Yield<i32>:new(() => {})
+  stdo.line(empty.next())
+  stdo.line(empty.next())
+}

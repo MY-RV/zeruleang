@@ -1,2 +1,2 @@
-import { line } from "zr:io" // ERROR: todavía no: librería estándar (zr:io)
+import { line } from "zr:io" // ERROR: módulo estándar desconocido zr:io
 main() {}

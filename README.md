@@ -65,7 +65,8 @@ Programas de varios archivos con `import { Job, greet as hello } from "./util/jo
 (`.zr` implícito), imports transitivos y ciclos. Cada archivo tiene sus propios nombres.
 Sin marca, las declaraciones son `loc`; `itn` / `pub` permiten importarlas. Los campos y
 métodos heredan la visibilidad del struct, con `prv` limitado a sus propios métodos.
-`export` y los imports `zr:…` responden "todavía no".
+`export` responde "todavía no". Los imports `zr:…` resuelven declaraciones provistas
+por el compilador; el primer módulo es `zr:sync`, con `Queue<T>` y `Topic<T>`.
 
 Genéricos en funciones, métodos y structs (`max<T: Ordered>`, `Box<T>`), con argumentos
 explícitos o inferidos y `Self`. Contratos internos `Ordered`, `Equatable`, `Stringable`,
@@ -75,5 +76,11 @@ Protocolos `T.[string]`, `[==]`, `[<]`, operadores aritméticos / bits, unarios,
 `[call]`, `[iterator]` y `[dispose]`. `for` recorre cursores con `next(): T?` y colecciones
 que producen uno con `[iterator]`. Extensiones de lectura sobre tipos ajenos y primitivos:
 `extend { shout, describe as banner } from "./strings.ext"`.
+
+`import { Queue, Topic } from "zr:sync"`: colas FIFO/LIFO, buffers acotados o sin
+límite, políticas `preserve`, cierre y comunicación entre tareas y threads.
+`Topic` ofrece `subscribe((value) => …)` y `view()` para observar mensajes.
+`Yield<T>` pertenece al preludio: funciones con `yield` y
+`Yield<T>:new(() => { … yield value … })` producen iteradores perezosos para `for` / `next()`.
 
 Lo demás responde "todavía no".

@@ -60,7 +60,15 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 	return strings.TrimSpace(e.buffered(func() {
 		e.line("{")
 		e.ind++
-		for _, input := range task.Inputs {
+		inputs := task.Inputs
+		// Moving a handle has no evaluation effect. Keep it available while later
+		// arguments evaluate explicit clones of that same receiver.
+		if task.Sync != nil && len(inputs) > 1 {
+			if _, local := inputs[0].Value.(*ir.VarRef); local {
+				inputs = append(append([]*ir.Let(nil), inputs[1:]...), inputs[0])
+			}
+		}
+		for _, input := range inputs {
 			e.line("let mut %s = %s;", e.varName(input.Var), e.expr(input.Value, owned))
 		}
 		// Inputs are evaluated before transferring the launcher's owning keys.
@@ -79,6 +87,9 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 			launch = "thread"
 		}
 		directFuture := task.Call != nil && ir.FuncWaits(task.Call.Func) && !task.Thread && task.Call.Receiver == nil
+		if task.Call != nil && optionalReturnFlattens(task.Call.Func) {
+			directFuture = false
+		}
 		if directFuture {
 			for _, param := range task.Call.Func.Params {
 				if param.Mode != "*" && (param.Generic || !ir.IsCopy(param.Type) || param.Type.Kind() == ir.KStruct) {
@@ -86,7 +97,7 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 				}
 			}
 		}
-		adaptResult := task.Call != nil && task.Call.Type() != task.T.Elem || task.Invoke != nil && task.Invoke.Type() != task.T.Elem
+		adaptResult := task.Call != nil && task.Call.Type() != task.T.Elem || task.Invoke != nil && task.Invoke.Type() != task.T.Elem || task.Sync != nil && task.Sync.Type() != task.T.Elem
 		if task.Rescue == nil && directFuture && !adaptResult {
 			old := e.taskFuture
 			e.taskFuture = task.Call
@@ -101,7 +112,9 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 			e.line("crate::zr_rt::%s_fn(%s)", launch, callback)
 		} else {
 			body := &ir.Block{Rescue: task.Rescue}
-			if task.Invoke != nil {
+			if task.Sync != nil {
+				body.Stmts = []ir.Stmt{&ir.Return{Label: task.Label, Value: taskValue(task.Sync, task.T.Elem)}}
+			} else if task.Invoke != nil {
 				body.Stmts = []ir.Stmt{&ir.Return{Label: task.Label, Value: taskValue(task.Invoke, task.T.Elem)}}
 			} else if task.Call != nil {
 				body.Stmts = []ir.Stmt{&ir.Return{Label: task.Label, Value: taskValue(task.Call, task.T.Elem)}}

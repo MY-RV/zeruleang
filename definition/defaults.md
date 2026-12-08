@@ -483,6 +483,63 @@ Formato: regla · referente · ejemplo corto.
   directos suceden antes de registrar la limpieza; esperar en la limpieza sigue como
   «todavía no». · Go (defer directo), decisión zerulean sobre bloques innecesarios
 
+## Librería estándar y comunicación
+
+- Los imports `zr:…` usan un registro de declaraciones del compilador, separado de los
+  archivos del proyecto y extensible por módulo. `zr:sync` exporta `Queue` y `Topic`;
+  admite alias y los mismos conflictos de nombres que un import local. `Yield` está
+  en el preludio. Un import sin usos no emite runtime. · Rust (preludio y biblioteca estándar),
+  TS (imports), decisiones de zerulean
+- `Queue<T>:new()` / `Topic<T>:new()` equivalen a `size: 0, consume: "first"`, sin
+  `preserve`. `post` entrega el valor; `next` espera y devuelve `T?`. En un buffer lleno
+  sin `preserve`, publicar espera; tamaño cero espera la entrega mano a mano.
+  `"newest"` retira el mensaje más antiguo por publicación, incluso al consumir como
+  pila; `"oldest"` ignora el nuevo. · Go (canales), opciones decididas de zerulean
+- `preserve` necesita tamaño explícito, acotado y positivo. Cero y `"unbounded"`
+  conocidos se rechazan al compilar; un `u32` dinámico se comprueba al construir.
+  `size` acepta también `u32 | "unbounded"`; `preserve` / `consume` aceptan literales
+  o uniones de sus literales válidos. Las opciones se evalúan una vez en orden de
+  escritura, también desde spaces locales o de parámetros. · TS (uniones estáticas),
+  Rust (evaluación y validación de valores dinámicos)
+- `close()` de Queue y Topic impide publicar, despierta a quienes esperan y conserva
+  los mensajes ya aceptados en el buffer. Tras drenarlos, `next()` devuelve nil y
+  `for` termina. Publicar después del cierre, cerrar dos veces o cerrar mientras un
+  publicador espera produce una limitación rescatable; una entrega mano a mano ya
+  completada sigue siendo válida. · Go (`close`, envío y drenaje de canales)
+- `clone` de Queue y Topic comparte la misma comunicación; de la vista comparte su
+  cursor. Cada `Topic.view()` crea un cursor propio, con el buffer y orden configurados.
+  Solo recibe publicaciones posteriores: no hay replay; sin observadores se descarta
+  la publicación. Un observador lento aplica su backpressure a `post`. Topic clona el
+  mensaje para cada observador, por lo que sus elementos deben admitir copia.
+  · Tokio (broadcast y handles compartidos), opciones de zerulean
+- `Topic.subscribe(cb)` registra una arrow con capturas propias, que puede modificar
+  su estado capturado; el mensaje se recibe por lectura. Una tarea
+  local llama al callback síncrono por cada mensaje; vive hasta cerrar el Topic o soltar
+  su último dueño, y drena lo aceptado antes de terminar. Los posts concurrentes se
+  serializan y las vistas reciben el mismo orden de publicación. Soltar la última
+  copia de una vista, o `view.close()` (idempotente), deja de observar y libera al
+  publicador que esperaba esa vista. · Rust (propiedad y Drop), Tokio (suscriptores)
+- `Yield<T>` guarda un futuro suspendido y no lanza tareas ni hilos productores: crear
+  el iterador no ejecuta su cuerpo; cada `next()` lo avanza hasta el siguiente `yield`
+  o su final. Puede esperar dentro; soltarlo ejecuta la limpieza del cuerpo que alcanzó
+  a comenzar. `for` consume ese cursor; un `[iterator]` que devuelve Yield crea uno
+  nuevo por recorrido. Los parámetros capturados no copiables deben ser propios (`*`).
+  · C# (yield y creación perezosa), Rust (futuros y limpieza al soltar)
+- Con mensajes opcionales, el `next()` explícito conserva la normalización `T?? = T?`;
+  el `for` distingue internamente un mensaje nil del final y entrega también ese nil.
+  · Regla de opcionales de zerulean, Rust (Option interno del recorrido)
+- El soporte de comunicación vive detrás de `zr_rt`, con mutex internos y futuros:
+  tokio usa `tokio::sync::Notify`; std registra wakers sin bloquear al executor. La
+  feature `sync` de tokio y el soporte de comunicación solo se emiten si se usan.
+  · Rust (`Future`, `Mutex`, `Waker`), Tokio (`Notify`), runtimes de zerulean
+- Por ahora Yield no admite `clone`, traslado de un cursor ya creado a `thread`, ni
+  argumentos genéricos que exigen copiar el cursor. Queue/View/Yield se recorren por
+  su tipo concreto; borrarlos a Iterator/Iterable o usarlos mediante esas constraints
+  responde «todavía no», igual que los protocolos que esperan. `Queue<T>` / `Yield<T>`
+  concretos en firmas genéricas y fábricas `[iterator]` de Yield sí funcionan.
+  CancelToken y cancelación quedan fuera de esta integración. · Límites explícitos
+  de las ABI de iteradores y genéricos existentes
+
 ## Bloques: composición y valores inferidos
 
 - Los headers de flujo anidados comparten el listener exterior; `=>` con otro bloque

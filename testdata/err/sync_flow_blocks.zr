@@ -1,0 +1,14 @@
+import { Queue } from "zr:sync"
+queueWithoutValue(queue: *Queue<i32>) {
+  value := for job in queue {} // ERROR: este bloque no devuelve nada; ¿querías un space? usa ({ … })
+}
+generatorWithoutValue() {
+  value := for n in Yield<i32>:new(() => { yield 1 }) {} // ERROR: este bloque no devuelve nada; ¿querías un space? usa ({ … })
+}
+scopeWithoutValue() {
+  value := { queue := Queue<i32>:new() } // ERROR: este bloque no devuelve nada; ¿querías un space? usa ({ … })
+}
+typedFlow(queue: *Queue<i32>) {
+  value: i32 = for job in queue { return job } // ERROR: falta return: el for puede terminar
+}
+main() {}

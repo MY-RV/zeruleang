@@ -503,6 +503,9 @@ func (e *emitter) runtimeSupport() {
 	if e.usesTasks {
 		e.taskSupport()
 	}
+	if e.usesSync {
+		e.syncSupport()
+	}
 	if e.usesDefer {
 		e.deferSupport()
 	}
@@ -613,7 +616,7 @@ func returnsTo(b *ir.Block, target string) bool {
 	found := false
 	ir.Walk(b, func(node any) bool {
 		switch x := node.(type) {
-		case *ir.Task, *ir.TaskCall, *ir.Arrow:
+		case *ir.Task, *ir.TaskCall, *ir.Arrow, *ir.Generator:
 			return false
 		case *ir.Return:
 			found = found || x.Label == target

@@ -1,0 +1,14 @@
+import { Topic, Queue } from "zr:sync"
+
+struct Source {}
+Source.[iterator](): Yield<i32> { yield 1 }
+consume<T: Iterable<i32>>(source: T) {}
+invalid(topic: Topic<Yield<i32>>) {} // ERROR: Topic necesita elementos que se puedan clonar
+
+main() {
+  queue := Queue<i32>:new()
+  cursor: Iterator<i32> = queue // ERROR: todavía no: borrar un iterador que espera
+  source := Source {}
+  erased: Iterable<i32> = source // ERROR: todavía no: borrar un iterador que espera
+  consume(source) // ERROR: todavía no: iterador que espera como constraint
+}

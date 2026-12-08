@@ -506,6 +506,9 @@ func (ps *parser) stmt() Stmt {
 		return ps.ifStmt()
 	case FOR:
 		return ps.forStmt()
+	case YIELD:
+		ps.next()
+		return &YieldStmt{Pos: t.Pos, Value: ps.expr()}
 	case RETURN:
 		ps.next()
 		r := &ReturnStmt{Pos: t.Pos, Label: t.Label, Function: t.HasLabel && t.Label == ""}
@@ -772,6 +775,10 @@ func (ps *parser) binary(min int) Expr {
 		ps.next()
 		if op.Kind == AS {
 			x = &AsExpr{Pos: op.Pos, X: x, Target: ps.typeExpr()}
+			continue
+		}
+		if op.Kind == RANGE && ps.at(LBRACE) && ps.noStructLit {
+			x = &RangeExpr{Pos: op.Pos, Lo: x}
 			continue
 		}
 		y := ps.binary(prec + 1)

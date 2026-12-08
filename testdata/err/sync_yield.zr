@@ -1,0 +1,16 @@
+import { Topic } from "zr:sync"
+borrowed(value: string): Yield<string> { // ERROR: préstamo
+  yield value
+}
+main() {
+  yield 1 // ERROR: yield solo se usa
+  values := Yield<i32>:new(() => {
+    yield "wrong" // ERROR: esperaba i32, llegó string
+    deferred := () => { yield 1 } // ERROR: yield solo se usa
+    defer { yield 2 } // ERROR: yield solo se usa
+  })
+  copied := clone values // ERROR: clone de una función
+  events := Topic<i32>:new()
+  events.next() // ERROR: Topic no toma mensajes
+  events.subscribe((value) => value + 1) // ERROR: esperaba nada, llegó i32
+}

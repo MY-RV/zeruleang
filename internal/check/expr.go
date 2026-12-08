@@ -306,7 +306,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			x = c.sharedAccess(x, e.Pos)
 		}
 		if !ir.IsCloneable(x.Type()) {
-			c.errf(e.Pos, "todavía no: clone de una función o de un valor que contiene funciones")
+			c.errf(e.Pos, "todavía no: clone de una función o de un valor que contiene funciones o Yield")
 			return bad
 		}
 		if x.Type() == ir.Void {
@@ -735,6 +735,11 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		return c.refCall(e)
 	}
 	if sel, ok := e.Fun.(*syntax.Selector); ok && sel.Associated {
+		if x, handled := c.syncConstructor(e, sel, want); handled {
+			return x
+		}
+	}
+	if sel, ok := e.Fun.(*syntax.Selector); ok && sel.Associated {
 		if id, ok := sel.X.(*syntax.Ident); ok && id.Name == "Async" {
 			return c.taskCombine(e, sel, want)
 		}
@@ -834,6 +839,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			recv = c.expr(f.X, ir.Invalid)
 			if _, ok := recv.Type().(*ir.Ref); ok {
 				recv = c.sharedAccess(recv, f.Pos)
+			}
+			if sync, ok := recv.Type().(*ir.Sync); ok {
+				return c.syncCall(e, f, recv, sync)
 			}
 			if _, ok := recv.Type().(*ir.Async); ok {
 				return c.taskJoin(e, f, recv)
@@ -1197,6 +1205,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return v.v.Type
 		}
 	case *syntax.Call:
+		if t := c.syncCallHint(e); t != nil {
+			return t
+		}
 		if ft, ok := c.typeHint(e.Fun).(*ir.Function); ok {
 			return ft.Ret
 		}

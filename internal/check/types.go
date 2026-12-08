@@ -97,6 +97,19 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		t = p
 	} else if te.Name == "Self" && c.fn != nil && c.fn.Owner != nil {
 		t = selfType(c.fn.Owner)
+	} else if flavor := c.standardType(te.Name); flavor != "" {
+		if len(te.Args) != 1 {
+			c.errf(te.Pos, "%s pide un tipo: %s<T>", te.Name, te.Name)
+			return ir.Invalid
+		}
+		elem := c.resolveType(te.Args[0])
+		if elem == ir.Void || elem == ir.Never || elem.Kind() == ir.KGroup {
+			c.errf(te.Pos, "%s necesita un tipo de valor para sus elementos", te.Name)
+		}
+		if flavor == "Topic" && !ir.IsCloneable(elem) {
+			c.errf(te.Pos, "Topic necesita elementos que se puedan clonar para todos los suscritos; usa un tipo sin funciones ni Yield")
+		}
+		t = ir.SyncOf(flavor, elem)
 	} else if te.Name == "Async" {
 		if len(te.Args) != 1 {
 			c.errf(te.Pos, "Async pide un tipo: Async<T>")
@@ -146,7 +159,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 	}
 	if len(te.Args) > 0 {
 		switch t.(type) {
-		case *ir.Struct, *ir.Iterator, *ir.Async:
+		case *ir.Struct, *ir.Iterator, *ir.Async, *ir.Sync:
 		default:
 			c.errf(te.Pos, "%s no recibe argumentos de tipo; quita <…>", te.Name)
 		}

@@ -75,7 +75,6 @@ func compileSource(path, src string, options Options) (rust.Emission, error) {
 		for _, imp := range f.Imports {
 			report := func(msg string) { errs = append(errs, syntax.Error{File: path, Pos: imp.Pos, Msg: msg}) }
 			if strings.HasPrefix(imp.Path, "zr:") {
-				report("todavía no: librería estándar (" + imp.Path + ")")
 				continue
 			}
 			if !strings.HasPrefix(imp.Path, "./") && !strings.HasPrefix(imp.Path, "../") {
@@ -223,7 +222,11 @@ edition = "2021"
 overflow-checks = true
 `, name)
 	if outCode.NeedsTokio {
-		toml += "\n[dependencies]\ntokio = { version = \"1\", features = [\"rt\"] }\n"
+		features := `"rt"`
+		if outCode.NeedsTokioSync {
+			features += `, "sync"`
+		}
+		toml += "\n[dependencies]\ntokio = { version = \"1\", features = [" + features + "] }\n"
 	}
 	configPath := filepath.Join(dir, ".cargo", "config.toml")
 	writes := map[string]string{

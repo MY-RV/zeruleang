@@ -95,6 +95,8 @@ func (c *checker) unionType(te *syntax.TypeExpr) ir.Type {
 
 func containsTypeParam(t ir.Type) bool {
 	switch t := t.(type) {
+	case *ir.Sync:
+		return containsTypeParam(t.Elem)
 	case *ir.TypeParam:
 		return true
 	case *ir.Array:

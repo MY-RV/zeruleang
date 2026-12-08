@@ -89,6 +89,8 @@ var Self Type = &Basic{KSelf, "Self"}
 
 func HasSelf(t Type) bool {
 	switch t := t.(type) {
+	case *Sync:
+		return HasSelf(t.Elem)
 	case *Async:
 		return HasSelf(t.Elem)
 	case *Function:

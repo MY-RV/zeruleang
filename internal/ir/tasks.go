@@ -70,13 +70,21 @@ func Waits(root any) bool {
 	waits := false
 	Walk(root, func(node any) bool {
 		switch x := node.(type) {
-		case *Task, *Arrow:
+		case *Task, *Arrow, *Generator:
 			return false
 		case *TaskCall:
 			for _, input := range x.Inputs {
 				waits = waits || Waits(input.Value)
 			}
 			return false
+		case *SyncCall:
+			waits = waits || x.Name == "post" || x.Name == "next"
+		case *Loop:
+			if x.Kind == LoopIterator && x.Iter != nil {
+				if _, ok := x.Iter.Type().(*Sync); ok {
+					waits = true
+				}
+			}
 		case *TaskJoin:
 			waits = true
 		case *Call:
@@ -89,6 +97,7 @@ func Waits(root any) bool {
 
 // TaskCall launches a named block after evaluating its inputs in the caller.
 type TaskCall struct {
+	Sync     *SyncCall
 	Handled  bool
 	T        *Async
 	Thread   bool

@@ -14,8 +14,9 @@ import (
 func Emit(p *ir.Program, source string) string { return EmitWithOptions(p, source, Options{}) }
 
 type Emission struct {
-	Code       string
-	NeedsTokio bool
+	Code           string
+	NeedsTokio     bool
+	NeedsTokioSync bool
 }
 
 func EmitWithOptions(p *ir.Program, source string, options Options) string {
@@ -162,7 +163,7 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 			e.line("}")
 		}
 	}
-	return Emission{Code: e.sb.String(), NeedsTokio: e.usesTasks && e.taskRuntime != "std"}
+	return Emission{Code: e.sb.String(), NeedsTokio: e.usesTasks && e.taskRuntime != "std", NeedsTokioSync: e.usesSync && e.taskRuntime != "std"}
 }
 
 func visibility(vis string) string {
@@ -349,6 +350,8 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 }
 
 type emitter struct {
+	usesSync             bool
+	generatorSink        string
 	checkedClones        map[*ir.Func]*ir.Func
 	usesRefs             bool
 	sharedLocks          []sharedGuard
@@ -459,6 +462,8 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 		case *ir.Ref:
 			e.usesRefs, e.usesRuntime = true, true
+		case *ir.Sync:
+			e.usesSync, e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true, true
 			typ(t.Elem)
 		case *ir.Async:
 			e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
@@ -513,7 +518,24 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.Lock:
 			expr(x.Access)
 			stmt(x.Body)
+		case *ir.SyncNew:
+			expr(x.Size)
+			expr(x.PreserveValue)
+			expr(x.ConsumeValue)
+		case *ir.SyncCall:
+			expr(x.X)
+			for _, arg := range x.Args {
+				expr(arg)
+			}
+		case *ir.Generator:
+			for _, capture := range x.Captures {
+				variable(capture)
+			}
+			stmt(x.Body)
 		case *ir.TaskCall:
+			if x.Sync != nil {
+				expr(x.Sync)
+			}
 			for _, input := range x.Inputs {
 				variable(input.Var)
 				expr(input.Value)
@@ -690,6 +712,8 @@ func (e *emitter) scan(p *ir.Program) {
 	}
 	stmt = func(s ir.Stmt) {
 		switch s := s.(type) {
+		case *ir.Yield:
+			expr(s.Value)
 		case *ir.Defer:
 			for _, input := range s.Inputs {
 				variable(input.Var)
@@ -890,6 +914,8 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		return "&" + e.rustType(t, false)
 	}
 	switch t := t.(type) {
+	case *ir.Sync:
+		return "crate::zr_rt::" + t.Flavor + "<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Async:
 		return "crate::zr_rt::Task<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Iterator:
@@ -1061,6 +1087,8 @@ func (e *emitter) stmts(b *ir.Block) {
 
 func (e *emitter) stmt(s ir.Stmt) {
 	switch s := s.(type) {
+	case *ir.Yield:
+		e.line("%s.emit(%s).await;", e.generatorSink, e.expr(s.Value, owned))
 	case *ir.Sequence:
 		for _, s := range s.Stmts {
 			e.stmt(s)
@@ -1168,6 +1196,10 @@ func (e *emitter) stmt(s ir.Stmt) {
 		case ir.LoopWhile:
 			e.line("%swhile %s {", lbl, e.expr(s.Cond, natural))
 		case ir.LoopIterator:
+			if _, sync := s.Iter.Type().(*ir.Sync); sync {
+				e.syncLoop(s, lbl)
+				return
+			}
 			code := e.expr(s.Iter, owned)
 			if it, ok := s.Iter.Type().(*ir.Iterator); ok && it.Iterable {
 				code = "crate::" + e.iteratorRuntime + "IterableTrait::zr_iterator(&(" + code + "))"
@@ -1191,7 +1223,11 @@ func (e *emitter) stmt(s ir.Stmt) {
 			if s.Incl {
 				op = "..="
 			}
-			e.line("%sfor %s in %s%s%s {", lbl, ident(s.Var.Name), e.operand(s.Lo, 1, false), op, e.operand(s.Hi, 1, true))
+			hi := ""
+			if s.Hi != nil {
+				hi = e.operand(s.Hi, 1, true)
+			}
+			e.line("%sfor %s in %s%s%s {", lbl, ident(s.Var.Name), e.operand(s.Lo, 1, false), op, hi)
 		}
 		if (s.Kind == ir.LoopArray || s.Kind == ir.LoopIterator) && s.Key != nil && s.Key.Name != "_" {
 			e.ind++
@@ -1452,6 +1488,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.sharedValue(x, c)
 	case *ir.Lock:
 		return e.lockValue(x, c)
+	case *ir.SyncNew:
+		return e.valueAdapt(e.syncNew(x), x.T, c)
+	case *ir.SyncCall:
+		return e.syncCall(x, c)
+	case *ir.Generator:
+		return e.valueAdapt(e.generatorExpr(x), x.T, c)
 	case *ir.TaskCall:
 		return e.taskCallExpr(x)
 	case *ir.Task:
@@ -1866,6 +1908,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		code := callee + "(" + strings.Join(args, ", ") + ")"
 		if ir.FuncWaits(x.Func) && e.taskFuture != x {
 			code = "::std::boxed::Box::pin(" + code + ").await"
+		}
+		if optionalReturnFlattens(x.Func) {
+			code = "(" + code + ").flatten()"
 		}
 		if x.Func.Ret == ir.String {
 			return adapt(code, c, true)

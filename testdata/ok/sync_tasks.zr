@@ -1,0 +1,32 @@
+import { Queue } from "zr:sync"
+
+sum(jobs: *Queue<i32>): i32 {
+  total := 0
+  for job in jobs { total += job }
+  return total
+}
+
+produce(jobs: *Queue<i32>) {
+  for value in 1..=20 { jobs.post(value) }
+  jobs.close()
+}
+
+main() {
+  jobs := Queue<i32>:new()
+  firstJobs := clone jobs
+  secondJobs := clone jobs
+  first := async sum(firstJobs)
+  second := async sum(secondJobs)
+  producer := thread produce(jobs)
+  a := first.result()
+  b := second.result()
+  stdo.line(a + b)
+  stdo.line(producer.wait())
+  handoff := Queue<string>:new()
+  sender := clone handoff
+  task := async sender.post("mano a mano")
+  stdo.line(handoff.next())
+  stdo.line(task.wait())
+  handoff.close()
+  stdo.line(handoff.next())
+}

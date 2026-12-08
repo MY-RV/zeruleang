@@ -99,6 +99,12 @@ func (c *checker) protocolBinary(op string, x, y ir.Expr, p syntax.Pos) ir.Expr 
 	return &ir.Binary{Op: op, X: x, Y: y, T: ret, Protocol: fn}
 }
 func (c *checker) iterElement(t ir.Type, iterable bool) ir.Type {
+	if s, ok := t.(*ir.Sync); ok {
+		if !iterable && s.Flavor != "Topic" {
+			return s.Elem
+		}
+		return nil
+	}
 	if a, ok := t.(*ir.Array); ok {
 		if iterable {
 			return a.Elem
@@ -141,11 +147,28 @@ func (c *checker) coerceIterator(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr 
 	if !ok || x.Type() == want || x.Type() == ir.Invalid {
 		return x
 	}
+	if c.waitingIterator(x.Type(), t.Iterable) {
+		c.errf(p, "todavía no: borrar un iterador que espera; conserva el tipo Queue, Yield o el resultado de view()")
+		return bad
+	}
 	if c.iterElement(x.Type(), t.Iterable) != t.Elem {
 		return x
 	}
 	c.iterationVisible(x.Type(), t.Iterable, p)
 	return &ir.IteratorValue{X: c.consume(x, "el iterador", p), T: t}
+}
+
+func (c *checker) waitingIterator(t ir.Type, iterable bool) bool {
+	if _, ok := t.(*ir.Sync); ok {
+		return true
+	}
+	if iterable {
+		if factory := c.method(t, "[iterator]", false); factory != nil {
+			_, sync := factory.Ret.(*ir.Sync)
+			return sync
+		}
+	}
+	return false
 }
 
 func (c *checker) compoundProtocol(t ir.Type, op string, value ir.Expr, p syntax.Pos) *ir.Func {

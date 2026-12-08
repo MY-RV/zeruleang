@@ -481,6 +481,14 @@ type Arrow struct {
 
 func (e *Arrow) ExprPos() Pos { return e.Pos }
 
+// YieldStmt suspends the containing lazy iterator with one element.
+type YieldStmt struct {
+	Pos   Pos
+	Value Expr
+}
+
+func (s *YieldStmt) stmtPos() Pos { return s.Pos }
+
 type ForExpr struct {
 	Pos Pos
 	For *ForStmt
