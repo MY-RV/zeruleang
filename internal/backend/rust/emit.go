@@ -335,6 +335,7 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 }
 
 type emitter struct {
+	taskFuture           *ir.Call
 	usesTasks            bool
 	taskRuntime          string
 	async                bool
@@ -480,6 +481,24 @@ func (e *emitter) scan(p *ir.Program) {
 		}
 		typ(x.Type())
 		switch x := x.(type) {
+		case *ir.TaskCall:
+			for _, input := range x.Inputs {
+				variable(input.Var)
+				expr(input.Value)
+			}
+			for _, capture := range x.Captures {
+				variable(capture)
+			}
+			if x.Call != nil {
+				expr(x.Call)
+			}
+			if x.Print != nil {
+				stmt(x.Print)
+			}
+			if x.Rescue != nil {
+				variable(x.Rescue.Error)
+				stmt(x.Rescue.Body)
+			}
 		case *ir.Task:
 			for _, v := range x.Captures {
 				variable(v)
@@ -1305,6 +1324,8 @@ func (e *emitter) operand(x ir.Expr, p int, right bool) string {
 func (e *emitter) expr(x ir.Expr, c ctx) string {
 	x = e.captureExpr(x)
 	switch x := x.(type) {
+	case *ir.TaskCall:
+		return e.taskCallExpr(x)
 	case *ir.Task:
 		return e.taskExpr(x)
 	case *ir.TaskJoin:
@@ -1643,7 +1664,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			args = append([]string{e.argument(x.Receiver, &ir.Var{Type: x.Receiver.Type(), Generic: true})}, args...)
 		}
 		code := callee + "(" + strings.Join(args, ", ") + ")"
-		if ir.FuncWaits(x.Func) {
+		if ir.FuncWaits(x.Func) && e.taskFuture != x {
 			code = "::std::boxed::Box::pin(" + code + ").await"
 		}
 		if x.Func.Ret == ir.String {

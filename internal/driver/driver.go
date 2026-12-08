@@ -22,8 +22,12 @@ type Diagnostics struct{ Text string }
 
 func (d *Diagnostics) Error() string { return d.Text }
 
-// Options selects the internal runtime; the empty value means tokio.
-type Options struct{ Runtime string }
+// Options selects the internal runtime. Empty emits tokio; builds use std if no vendor exists.
+type Options struct {
+	Runtime string
+	// Warnings receives formatted, nonblocking diagnostics; nil keeps library calls silent.
+	Warnings func(string)
+}
 
 // Compile lee el módulo de entrada y sus imports transitivos.
 func Compile(path string) (string, error) { return CompileWithOptions(path, Options{}) }
@@ -105,6 +109,19 @@ func compileSource(path, src string, options Options) (rust.Emission, error) {
 	if len(errs) == 0 {
 		var p *ir.Program
 		p, errs = check.CheckProgram(files)
+		var failures []syntax.Error
+		var warnings []syntax.Error
+		for _, diagnostic := range errs {
+			if diagnostic.Severity == syntax.Warning {
+				warnings = append(warnings, diagnostic)
+			} else {
+				failures = append(failures, diagnostic)
+			}
+		}
+		if options.Warnings != nil && len(warnings) > 0 {
+			options.Warnings(FormatSources(sources, warnings))
+		}
+		errs = failures
 		if len(errs) == 0 {
 			return rust.EmitArtifact(p, filepath.Base(path), rust.Options{Runtime: options.Runtime}), nil
 		}
@@ -128,7 +145,11 @@ func FormatSources(sources map[string]string, errs []syntax.Error) string {
 	var b strings.Builder
 	for _, e := range errs {
 		lines := strings.Split(sources[e.File], "\n")
-		fmt.Fprintf(&b, "%s:%d:%d: error: %s\n", e.File, e.Pos.Line, e.Pos.Col, e.Msg)
+		severity := string(e.Severity)
+		if severity == "" {
+			severity = "error"
+		}
+		fmt.Fprintf(&b, "%s:%d:%d: %s: %s\n", e.File, e.Pos.Line, e.Pos.Col, severity, e.Msg)
 		if e.Pos.Line >= 1 && e.Pos.Line <= len(lines) {
 			l := strings.ReplaceAll(lines[e.Pos.Line-1], "\t", " ")
 			fmt.Fprintf(&b, "    %s\n", l)
@@ -168,6 +189,10 @@ func Build(path string, release bool) (string, error) {
 	return BuildWithOptions(path, release, Options{})
 }
 func BuildWithOptions(path string, release bool, options Options) (string, error) {
+	vendor := VendorDirectory()
+	if options.Runtime == "" && vendor == "" {
+		options.Runtime = "std"
+	}
 	src, err := os.ReadFile(path)
 	if err != nil {
 		return "", err
@@ -208,13 +233,29 @@ overflow-checks = true
 	if err := writeIfChanged(filepath.Join(dir, "src", "main.rs"), code); err != nil {
 		return "", err
 	}
+	configPath := filepath.Join(dir, ".cargo", "config.toml")
+	if outCode.NeedsTokio && vendor != "" {
+		if err := os.MkdirAll(filepath.Dir(configPath), 0o755); err != nil {
+			return "", err
+		}
+		config := "[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.vendored-sources]\ndirectory = " + tomlString(vendor) + "\n"
+		if err := writeIfChanged(configPath, config); err != nil {
+			return "", err
+		}
+	} else if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
+		return "", err
+	}
 	args := []string{"build", "-q", "--manifest-path", filepath.Join(dir, "Cargo.toml")}
+	if outCode.NeedsTokio && vendor != "" {
+		args = append(args, "--offline")
+	}
 	profile := "debug"
 	if release {
 		args = append(args, "--release")
 		profile = "release"
 	}
 	cmd := exec.Command(cargo, args...)
+	cmd.Dir = dir
 	// rustc vive junto a cargo; si cargo no venía del PATH, rustc tampoco.
 	cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(cargo)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	var out bytes.Buffer
@@ -245,4 +286,53 @@ func writeIfChanged(path, content string) error {
 		return nil
 	}
 	return os.WriteFile(path, []byte(content), 0o644)
+}
+
+// VendorDirectory is a read-only source cache, never an installation destination.
+func VendorDirectory() string {
+	dir, explicit := os.LookupEnv("ZERULEAN_VENDOR")
+	if !explicit {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		dir = filepath.Join(home, ".cache", "zerulean", "vendor")
+	}
+	if dir == "" {
+		return ""
+	}
+	absolute, err := filepath.Abs(dir)
+	if err != nil {
+		return ""
+	}
+	if info, err := os.Stat(absolute); err != nil || !info.IsDir() {
+		return ""
+	}
+	return absolute
+}
+func tomlString(s string) string {
+	var out strings.Builder
+	out.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '\\':
+			out.WriteString(`\\`)
+		case '"':
+			out.WriteString(`\"`)
+		case '\n':
+			out.WriteString(`\n`)
+		case '\r':
+			out.WriteString(`\r`)
+		case '\t':
+			out.WriteString(`\t`)
+		default:
+			if r < 0x20 || r == 0x7f {
+				fmt.Fprintf(&out, `\u%04X`, r)
+			} else {
+				out.WriteRune(r)
+			}
+		}
+	}
+	out.WriteByte('"')
+	return out.String()
 }

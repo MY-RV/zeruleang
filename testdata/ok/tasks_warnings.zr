@@ -1,0 +1,20 @@
+noop() {}
+value(): i32 { return 1 }
+main() {
+  a := async { noop() } // WARNING: bloque innecesario: escribe async f(…)
+  a.wait()
+  b := thread { return value() } // WARNING: bloque innecesario: escribe thread f(…)
+  b.wait()
+  async { noop() } // WARNING: bloque innecesario: escribe async f(…) // WARNING: función huérfana
+  async noop() // WARNING: función huérfana
+  saved := thread value() // WARNING: función huérfana
+  async rescued()
+  async { noop() } rescue(e) {}
+  labelled := async#label { noop() }
+  labelled.wait()
+  options := thread() { noop() } // WARNING: bloque innecesario: escribe thread f(…)
+  options.wait()
+  many := async { noop(); noop() }
+  many.wait()
+}
+rescued() { raise "covered" } rescue(e) {}

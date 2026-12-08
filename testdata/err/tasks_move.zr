@@ -1,5 +1,5 @@
 borrowed(text: string) {
-  t := async { stdo.line(text) } // ERROR: no puede capturar el préstamo text
+  t := async { stdo.line(text) } // ERROR: no puede capturar el préstamo text // WARNING: bloque innecesario: escribe async f(…) // WARNING: función huérfana
 }
 borrowedResult(t: Async<i32>) {
   t.result() // ERROR: result() necesita el Async por valor
@@ -11,11 +11,11 @@ main() {
   stdo.line(t.result())
   t.wait() // ERROR: ya no tiene valor
   value := "nested"
-  outer := async { return (async { return value }).result() }
+  outer := async { return (async { return value }).result() } // WARNING: función huérfana
   stdo.line(value) // ERROR: ya no tiene valor
   x := "rescue"
   {
-    child := async { return x }
+    child := async { return x } // WARNING: función huérfana
     raise "algo"
   } rescue(e) { stdo.line(x) } // ERROR: ya no tiene valor
 }

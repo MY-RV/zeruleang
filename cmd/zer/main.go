@@ -36,21 +36,22 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	cmd, path := args[0], args[1]
+	options := driver.Options{Warnings: func(text string) { fmt.Fprint(stderr, text) }}
 	switch cmd {
 	case "check":
-		if _, err := driver.Compile(path); err != nil {
+		if _, err := driver.CompileWithOptions(path, options); err != nil {
 			return fail(stderr, err)
 		}
 		return 0
 	case "emit":
-		code, err := driver.Compile(path)
+		code, err := driver.CompileWithOptions(path, options)
 		if err != nil {
 			return fail(stderr, err)
 		}
 		fmt.Fprint(stdout, code)
 		return 0
 	case "build":
-		bin, err := driver.Build(path, true)
+		bin, err := driver.BuildWithOptions(path, true, options)
 		if err != nil {
 			return fail(stderr, err)
 		}
@@ -61,7 +62,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "listo: %s\n", dst)
 		return 0
 	case "run":
-		bin, err := driver.Build(path, false)
+		bin, err := driver.BuildWithOptions(path, false, options)
 		if err != nil {
 			return fail(stderr, err)
 		}

@@ -1,0 +1,21 @@
+read(text: string): string { return clone text }
+borrowed(text: string) {
+  t := async read(text) // ERROR: no puede capturar el préstamo // WARNING: función huérfana
+}
+main() {
+  text := "owned"
+  t := async read(text)
+  stdo.line(text) // ERROR: ya no tiene valor
+  t.wait()
+  bad := async if true => 1 // ERROR: falta return // WARNING: función huérfana
+}
+
+interface Textual { [string](): string }
+printBorrowed(value: Textual) {
+ t := async stdo.line(value) // ERROR: la tarea no puede capturar el préstamo
+ t.wait()
+}
+printThread(value: *Textual) {
+ t := thread stdo.line(value) // ERROR: todavía no: thread no puede trasladar
+ t.wait()
+}

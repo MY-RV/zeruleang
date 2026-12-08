@@ -514,6 +514,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			c := cs[file]
 			c.errs = append([]syntax.Error(nil), headerErrs[c]...)
 			c.concreteChanged = false
+			c.taskPositions = map[ir.Expr]syntax.Pos{}
 			for _, fn := range c.module.Funcs {
 				c.funcBody(fn, funcDecls[fn])
 				if !fn.ValueOrError && valueOrError(fn) {
@@ -531,6 +532,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	}
 	for _, file := range files {
 		prog.Funcs = append(prog.Funcs, cs[file].module.Defaults...)
+	}
+	for _, file := range files {
+		cs[file].taskWarnings(cs[file].module.Funcs)
 	}
 	ir.InferWaits(prog)
 	for _, file := range files {

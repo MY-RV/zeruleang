@@ -13,11 +13,16 @@ type Pos struct{ Line, Col int }
 
 func (p Pos) String() string { return fmt.Sprintf("%d:%d", p.Line, p.Col) }
 
-// Error es un diagnóstico con posición.
+type Severity string
+
+const Warning Severity = "warning"
+
+// Error es un diagnóstico con posición; la severidad vacía conserva error.
 type Error struct {
-	File string
-	Pos  Pos
-	Msg  string
+	Severity Severity
+	File     string
+	Pos      Pos
+	Msg      string
 }
 
 func (e Error) Error() string { return e.Pos.String() + ": " + e.Msg }

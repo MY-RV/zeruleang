@@ -169,6 +169,15 @@ mod zr_rt {
             tasks.into_iter().nth(winner).unwrap().result().await
         })
     }
+    pub(super) fn spawn_future<T: 'static, F: Future<Output = T> + 'static>(future: F) -> Task<T> {
+        spawn(move || future)
+    }
+    pub(super) fn spawn_fn<T: 'static, F: FnOnce() -> T + 'static>(body: F) -> Task<T> {
+        spawn(move || async move { body() })
+    }
+    pub(super) fn thread_fn<T: Send + 'static, F: FnOnce() -> T + Send + 'static>(body: F) -> Task<T> {
+        thread(move || async move { body() })
+    }
     pub(super) fn thread<T, F, Fut>(body: F) -> Task<T>
     where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> {
         let task = receipt();
@@ -258,11 +267,7 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
     let pair: crate::zr_rt::Task<(Option<i32>, Option<ZrError>)> = {
-        crate::zr_rt::spawn(move || async move {
-            '__zr_blk_5: {
-                break '__zr_blk_5 parse();
-            }
-        })
+        crate::zr_rt::spawn_fn(parse)
     };
     println!("{}", ((pair).wait().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let (value, dataError) = (pair).result().await;
@@ -270,8 +275,8 @@ async fn zr_main() {
     println!("{}", (dataError).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let other: crate::zr_rt::Task<(i32, String)> = {
         crate::zr_rt::thread(move || async move {
-            '__zr_blk_6: {
-                break '__zr_blk_6 (3, String::from("tres"));
+            '__zr_blk_5: {
+                break '__zr_blk_5 (3, String::from("tres"));
             }
         })
     };
@@ -280,14 +285,14 @@ async fn zr_main() {
     println!("{}", ::std::boxed::Box::pin(outer()).await);
     let nested: crate::zr_rt::Task<i32> = {
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_7: {
-                let mut __zr_tmp_8 = crate::zr_rt::Defers(::std::vec::Vec::new());
-                __zr_tmp_8.0.push(::std::boxed::Box::new(move || unsafe {
+            '__zr_blk_6: {
+                let mut __zr_tmp_7 = crate::zr_rt::Defers(::std::vec::Vec::new());
+                __zr_tmp_7.0.push(::std::boxed::Box::new(move || unsafe {
                     println!("fin tarea");
                 }));
                 {
-                    '__zr_blk_9: {
-                        break '__zr_blk_7 6;
+                    '__zr_blk_8: {
+                        break '__zr_blk_6 6;
                     }
                 };
             }

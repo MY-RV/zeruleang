@@ -169,6 +169,15 @@ mod zr_rt {
             tasks.into_iter().nth(winner).unwrap().result().await
         })
     }
+    pub(super) fn spawn_future<T: 'static, F: Future<Output = T> + 'static>(future: F) -> Task<T> {
+        spawn(move || future)
+    }
+    pub(super) fn spawn_fn<T: 'static, F: FnOnce() -> T + 'static>(body: F) -> Task<T> {
+        spawn(move || async move { body() })
+    }
+    pub(super) fn thread_fn<T: Send + 'static, F: FnOnce() -> T + Send + 'static>(body: F) -> Task<T> {
+        thread(move || async move { body() })
+    }
     pub(super) fn thread<T, F, Fut>(body: F) -> Task<T>
     where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> {
         let task = receipt();
@@ -236,20 +245,16 @@ fn number() -> i32 {
 
 fn launch() -> crate::zr_rt::Task<i32> {
     return {
-        crate::zr_rt::spawn(move || async move {
-            '__zr_blk_0: {
-                break '__zr_blk_0 number();
-            }
-        })
+        crate::zr_rt::spawn_fn(number)
     };
 }
 
 fn make<T: ::std::clone::Clone + 'static>(value: T) -> crate::zr_rt::Task<T> {
     return {
-        let mut __zr_capture_1 = value;
+        let mut __zr_capture_0 = value;
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_2: {
-                break '__zr_blk_2 __zr_capture_1;
+            '__zr_blk_1: {
+                break '__zr_blk_1 __zr_capture_0;
             }
         })
     };
@@ -263,76 +268,67 @@ async fn zr_main() {
     println!("{}", (holder.inner.task).result().await);
     println!("{}", ::std::boxed::Box::pin(get::<i32>({
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_3: {
-                break '__zr_blk_3 21;
+            '__zr_blk_2: {
+                break '__zr_blk_2 21;
             }
         })
     })).await);
     let job: crate::zr_rt::Task<i32> = {
-        crate::zr_rt::spawn(move || async move {
-            '__zr_blk_4: {
-                break '__zr_blk_4 number();
-            }
-        })
+        crate::zr_rt::spawn_fn(number)
     };
     println!("{}", ::std::boxed::Box::pin(get::<i32>(job)).await);
     let r#box: Box = Box { value: 3 };
     println!("{}", ::std::boxed::Box::pin(r#box.read(launch())).await);
     let text: String = String::from("anidado");
     let nested: crate::zr_rt::Task<String> = {
-        let mut __zr_capture_5 = text;
+        let mut __zr_capture_3 = text;
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_6: {
+            '__zr_blk_4: {
                 let inner: crate::zr_rt::Task<String> = {
-                    let mut __zr_capture_7 = __zr_capture_5;
+                    let mut __zr_capture_5 = __zr_capture_3;
                     crate::zr_rt::spawn(move || async move {
-                        '__zr_blk_8: {
-                            break '__zr_blk_8 __zr_capture_7;
+                        '__zr_blk_6: {
+                            break '__zr_blk_6 __zr_capture_5;
                         }
                     })
                 };
-                break '__zr_blk_6 (inner).result().await;
+                break '__zr_blk_4 (inner).result().await;
             }
         })
     };
     println!("{}", (nested).result().await);
     let short: crate::zr_rt::Task<()> = {
-        crate::zr_rt::thread(move || async move {
-            '__zr_blk_9: {
-                message();
-                break '__zr_blk_9;
-            }
-        })
+        crate::zr_rt::thread_fn(message)
     };
     println!("{}", ((short).wait().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let rec: crate::zr_rt::Task<i32> = {
         crate::zr_rt::spawn(move || async move {
             match crate::zr_rt::catch_future(async {
-                '__zr_blk_11: {
+                '__zr_blk_8: {
                     let child: crate::zr_rt::Task<i32> = {
                         crate::zr_rt::spawn(move || async move {
-                            '__zr_blk_12: {
+                            '__zr_blk_9: {
                                 crate::zr_rt::fail(&("child").to_string(), None);
                             }
                         })
                     };
-                    break '__zr_blk_11 (child).result().await;
+                    break '__zr_blk_8 (child).result().await;
                 }
             }).await {
-                Ok(__zr_tmp_13) => {
-                    __zr_tmp_13
+                Ok(__zr_tmp_10) => {
+                    __zr_tmp_10
                 },
-                Err(__zr_tmp_14) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_14.as_ref()) };
-                    '__zr_blk_11: {
+                Err(__zr_tmp_11) => {
+                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_11.as_ref()) };
+                    '__zr_blk_8: {
                         let fallback: crate::zr_rt::Task<i32> = {
                             crate::zr_rt::spawn(move || async move {
-                                '__zr_blk_15: {
-                                    break '__zr_blk_15 12;
+                                '__zr_blk_12: {
+                                    break '__zr_blk_12 12;
                                 }
                             })
                         };
-                        break '__zr_blk_11 (fallback).result().await;
+                        break '__zr_blk_8 (fallback).result().await;
                     }
                 },
             }
@@ -341,8 +337,8 @@ async fn zr_main() {
     println!("{}", (rec).result().await);
     let shared: crate::zr_rt::Task<String> = {
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_16: {
-                break '__zr_blk_16 String::from("único");
+            '__zr_blk_13: {
+                break '__zr_blk_13 String::from("único");
             }
         })
     };
@@ -351,16 +347,16 @@ async fn zr_main() {
     println!("{}", (shared).result().await);
     {
         match crate::zr_rt::catch_future(async {
-            '__zr_blk_18: {
+            '__zr_blk_15: {
                 (copy).result().await;
             }
         }).await {
-            Ok(__zr_tmp_19) => {
-                __zr_tmp_19
+            Ok(__zr_tmp_16) => {
+                __zr_tmp_16
             },
-            Err(__zr_tmp_20) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_20.as_ref()) };
-                '__zr_blk_18: {
+            Err(__zr_tmp_17) => {
+                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_17.as_ref()) };
+                '__zr_blk_15: {
                     println!("{}", e);
                 }
             },

@@ -1,0 +1,26 @@
+getUser(id: i32): string {
+  defer# { stdo.line("user defer") }
+  return# "user {id}"
+}
+input(): i32 { stdo.line("input"); return 7 }
+fail(): i32 { defer { stdo.line("failed defer") }; raise "named" } rescue(e) { return 12 }
+stop(): i32 { raise "stopped" }
+waiting(t: *Async<i32>): i32 { return t.result() }
+grouped({ one: i32, text: *string }): string { return "{one}: {text}" }
+main() {
+  t := async getUser(input())
+  stdo.line("launched")
+  stdo.line(t.result())
+  cpu := thread fail()
+  stdo.line(cpu.result())
+  recovery := async stop() rescue(e) { return 13 }
+  stdo.line(recovery.result())
+  child := async { return 14 }
+  parent := async waiting(child)
+  stdo.line(parent.result())
+  directPrint := thread stdo.line("direct print")
+  directPrint.wait()
+  label := "owned"
+  group := async grouped({ one: input(), text: label })
+  stdo.line(group.result())
+}

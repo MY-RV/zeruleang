@@ -1,19 +1,19 @@
 main() {
   for#outer i in 0..1 {
-    t := async {
+    t := async { // WARNING: función huérfana
       break#outer // ERROR: no hay
     }
   }
   #outer {
-    t := async { return#outer 1 } // ERROR: no hay un scope
+    t := async { return#outer 1 } // ERROR: no hay un scope // WARNING: función huérfana
   }
-  t := async {
+  t := async { // WARNING: función huérfana
     defer { return# 1 } // ERROR: return no sale de un defer
     return 1
   }
-  a: Async<i32> = async { if true { return 1 } } // ERROR: falta return
-  b := async { if true { return 1 }; return "otro" } // ERROR: esperaba i32
-  c := async({ token: 1 }) { return 1 } // ERROR: todavía no: opciones de tareas
+  a: Async<i32> = async { if true { return 1 } } // ERROR: falta return // WARNING: función huérfana
+  b := async { if true { return 1 }; return "otro" } // ERROR: esperaba i32 // WARNING: función huérfana
+  c := async({ token: 1 }) { return 1 } // ERROR: todavía no: opciones de tareas // WARNING: función huérfana
   d := async { return 2 }
   d.wait(1) // ERROR: todavía no: opciones
   d.result(1) // ERROR: todavía no: opciones

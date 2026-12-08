@@ -146,3 +146,37 @@ main() {
 		t.Fatalf("stdout=%q stderr=%q err=%v", out, stderr, err)
 	}
 }
+
+func TestDirectTaskEvaluation(t *testing.T) {
+	source := `next(): i32 { stdo.line("input"); return 2 }
+work(n: i32): i32 { defer# { stdo.line("defer") }; return# n }
+waitInput(): i32 { t := async { return 6 }; return t.result() }
+main() {
+ t := async work(next())
+ stdo.line("launch")
+ stdo.line(t.result())
+ child := thread work(waitInput())
+ stdo.line(child.result())
+ async switch 0 { else => { raise "handled switch" } } rescue(e) {}
+ async for i in 0..1 { raise "handled for" } rescue(e) {}
+}`
+	out, stderr, err := runTaskSource(t, source, false)
+	if err != nil || out != "input\nlaunch\ndefer\n2\ndefer\n6\n" || stderr != "" {
+		t.Fatalf("stdout=%q stderr=%q err=%v", out, stderr, err)
+	}
+}
+
+func TestDirectPrintFormattingInsideTask(t *testing.T) {
+	out, stderr, err := runTaskSource(t, `interface Textual { [string](): string }
+struct Broken {}
+Broken.[string](): string { raise "format failed" }
+main() {
+ value: Textual = Broken {}
+ t := async stdo.line(value)
+ stdo.line("launched")
+ stdo.line(t.wait())
+}`, false)
+	if err != nil || out != "launched\nformat failed\n" || stderr != "" {
+		t.Fatalf("stdout=%q stderr=%q err=%v", out, stderr, err)
+	}
+}

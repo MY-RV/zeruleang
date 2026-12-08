@@ -102,6 +102,7 @@ type TypeExpr struct {
 }
 
 type Block struct {
+	Arrow  bool
 	Label  string
 	Rescue *Rescue
 	Pos    Pos
@@ -442,6 +443,10 @@ func (e *AsExpr) ExprPos() Pos { return e.Pos }
 
 // TaskExpr launches a separate return scope. Options follow the common block anatomy.
 type TaskExpr struct {
+	Value   Expr
+	Call    *Call
+	Target  Stmt
+	Rescue  *Rescue
 	Pos     Pos
 	Thread  bool
 	Label   string

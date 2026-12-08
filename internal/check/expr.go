@@ -1009,6 +1009,20 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 	}
 	switch e := unparen(e).(type) {
 	case *syntax.TaskExpr:
+		if e.Value != nil {
+			return ir.AsyncOf(c.typeHint(e.Value))
+		}
+		if e.Call != nil {
+			return ir.AsyncOf(c.typeHint(e.Call))
+		}
+		switch target := e.Target.(type) {
+		case *syntax.SwitchExpr:
+			return ir.AsyncOf(c.switchHint(target))
+		case *syntax.IfStmt:
+			return ir.AsyncOf(c.ifHint(target))
+		case *syntax.ForStmt:
+			return ir.AsyncOf(ir.Void)
+		}
 		return ir.AsyncOf(c.switchHint(&syntax.SwitchExpr{Label: e.Label, Branches: []*syntax.SwitchBranch{{Body: e.Body}}}))
 	case *syntax.AsExpr:
 		return ir.TupleOf(ir.OptionalOf(c.resolveType(e.Target)), ir.OptionalOf(ir.Error))

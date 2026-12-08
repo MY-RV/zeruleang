@@ -1,0 +1,41 @@
+flush() { stdo.line("flush") }
+main() {
+  kind := "llm"
+  choice := async switch kind {
+    "llm" => 2
+    else => 1
+  }
+  stdo.line(choice.result())
+  ready := true
+  conditional := async if ready => 3 else => 4
+  stdo.line(conditional.result())
+  branch := thread if ready { return 5 } else { return 6 }
+  stdo.line(branch.result())
+  effect := async if ready { flush() }
+  effect.wait()
+  arrow := async if ready => flush()
+  arrow.wait()
+  print := async if ready => stdo.line("arrow")
+  print.wait()
+  jobs := [1, 2]
+  loop := async for j in jobs { stdo.line(j) }
+  loop.wait()
+  none := thread for i in 0..0 { stdo.line(i) }
+  none.wait()
+  checkedTask := async checked { return 8 }
+  value, err := checkedTask.result()
+  stdo.line(value)
+  stdo.line(err)
+  named := async #answer { return#answer 9 }
+  stdo.line(named.result())
+  labelledIf := async if#pick ready { return#pick 10 } else { return#pick 11 }
+  stdo.line(labelledIf.result())
+  control := async for#rows i in 0..4 {
+    if i == 0 { continue#rows }
+    if i == 2 { break#rows }
+    stdo.line(i)
+  }
+  control.wait()
+  async switch 1 { else => { raise "switch rescued" } } rescue(e) {}
+  async for i in 0..1 { raise "for rescued" } rescue(e) {}
+}

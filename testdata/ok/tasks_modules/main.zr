@@ -1,6 +1,6 @@
 import { make, load } from "./jobs"
 main() {
   stdo.line(load())
-  task := thread { return load() }
+  task := thread { return load() } // WARNING: bloque innecesario: escribe thread f(…)
   stdo.line(task.result())
 }

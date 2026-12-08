@@ -1,0 +1,84 @@
+package driver
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestVendoredTokioBuild(t *testing.T) {
+	vendor := VendorDirectory()
+	if vendor == "" {
+		t.Skip("sin vendor local")
+	}
+	path := filepath.Join(t.TempDir(), "main.zr")
+	if err := os.WriteFile(path, []byte("value(): i32 { return 31 }\nmain() { t := async value(); stdo.line(t.result()) }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	override := filepath.Join(t.TempDir(), "vendor with \"quotes\"")
+	if err := os.Symlink(vendor, override); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("ZERULEAN_VENDOR", override)
+	bin, err := Build(path, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(bin).Output()
+	if err != nil || string(out) != "31\n" {
+		t.Fatalf("%q %v", out, err)
+	}
+	dir := filepath.Join(filepath.Dir(path), ".zer", "main")
+	configPath := filepath.Join(dir, ".cargo", "config.toml")
+	data, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `replace-with = "vendored-sources"`) || !strings.Contains(string(data), "directory = "+tomlString(override)) {
+		t.Fatalf("config: %s", data)
+	}
+	lock, err := os.ReadFile(filepath.Join(dir, "Cargo.lock"))
+	if err != nil || !strings.Contains(string(lock), `name = "tokio"`) {
+		t.Fatalf("no se compiló tokio: %s %v", lock, err)
+	}
+	source, err := os.ReadFile(filepath.Join(dir, "src", "main.rs"))
+	if err != nil || !strings.Contains(string(source), "::tokio::task::spawn_local") {
+		t.Fatal("runtime no es tokio")
+	}
+	if _, err := BuildWithOptions(path, false, Options{Runtime: "std"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(configPath); !os.IsNotExist(err) {
+		t.Fatalf("config obsoleta: %v", err)
+	}
+	t.Setenv("ZERULEAN_VENDOR", filepath.Join(t.TempDir(), "absent"))
+	if _, err := Build(path, false); err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := os.ReadFile(filepath.Join(dir, "Cargo.toml"))
+	if err != nil || strings.Contains(string(manifest), "tokio") {
+		t.Fatalf("fallback std: %s %v", manifest, err)
+	}
+}
+func TestBrokenVendorDoesNotFallback(t *testing.T) {
+	vendor := t.TempDir()
+	t.Setenv("ZERULEAN_VENDOR", vendor)
+	if VendorDirectory() != vendor {
+		t.Fatal("un directorio existente debe usarse")
+	}
+	path := filepath.Join(t.TempDir(), "main.zr")
+	if err := os.WriteFile(path, []byte("main() { t := async {}; t.wait() }"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Build(path, false)
+	if err == nil || !strings.Contains(err.Error(), "tokio") {
+		t.Fatalf("el vendor incompleto debe fallar offline: %v", err)
+	}
+}
+func TestTomlString(t *testing.T) {
+	if got, want := tomlString("a\\b\"c\n\t\x01"), `"a\\b\"c\n\t\u0001"`; got != want {
+		t.Fatalf("%q != %q", got, want)
+	}
+}

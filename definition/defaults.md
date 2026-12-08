@@ -355,10 +355,22 @@ Formato: regla · referente · ejemplo corto.
 
 - `async { … }` y `thread { … }` infieren `Async<T>` (sin retorno: una tarea sin valor).
   `return`, `return#` y `defer#` se detienen en la tarea; etiquetas y loops externos no
-  cruzan ese límite. La forma corta `async f()` / `thread f()` retorna la llamada.
+  cruzan ese límite. También reciben directamente bloques `if` (incluido `=>`), `switch`,
+  `for`, `checked` y `#etiqueta`. Un bloque sin valor, incluido un for de cero vueltas o un
+  if de efecto sin else, produce una tarea sin valor; los caminos con valor deben ser completos.
   Se aceptan etiquetas, `()`, `({})` y `rescue`; las opciones con campos esperan sus
   respectivas funcionalidades (tokens, cancelación, etc.). · Scopes de funciones de Rust,
-  anatomía de bloques y forma corta decididas por zerulean
+  anatomía y aplicación de bloques decididas por zerulean
+- `async f(args)` / `thread f(args)` lanzan el propio bloque nombrado: sus `return#`,
+  `rescue` y `defer#` conservan el scope de la función. El receptor y los argumentos se
+  evalúan una vez, en orden, en el launcher; los valores propios se trasladan a la tarea.
+  Si esa evaluación espera, colorea al launcher; esperar dentro de `f` no lo colorea.
+  Los adaptadores de runtime evitan un bloque de retorno sintético. · Go (evaluación de
+  argumentos al lanzar), bloques nombrados decididos por zerulean
+- Un literal sin etiqueta, rescue ni opciones con contenido que solo contiene `f()` o `return f()`
+  recibe el warning `bloque innecesario: escribe async f(…)` (o `thread`). No se reescribe
+  automáticamente: el bloque literal de efecto sigue descartando el retorno.
+  · Decisión de zerulean sobre bloques innecesarios
 - Capturar mueve el valor completo del launcher, incluso cuando solo se lee dentro de
   la tarea; los valores copiables se copian. Un préstamo dueño de otro scope se rechaza:
   crea `clone x` en el launcher o recibe `*T`. Usar un dueño después de capturarlo es error.
@@ -387,15 +399,28 @@ Formato: regla · referente · ejemplo corto.
   todavía no traslada interfaces, iteradores borrados o tipos genéricos sin prueba de
   transferencia. · Tokio (`LocalSet`), Rust (`Send`)
 - La opción interna `driver.Options{Runtime: "std"}` selecciona un executor cooperativo
-  con `std::thread`, futuros y wakers, sin dependencias ni red. Los tests ejecutables lo
-  usan; los goldens emiten tokio. `runtime.use` en `zerulean.comp` queda para la integración de
-  configuración. El driver agrega tokio a Cargo.toml solo cuando la IR necesita tareas
-  y el runtime elegido es tokio; programas sin tareas conservan su Rust habitual.
-  · Backend intercambiable decidido por zerulean; std como fallback de pruebas offline
+  con `std::thread`, futuros y wakers, sin dependencias ni red. Los goldens emiten tokio;
+  builds y tests ejecutables usan tokio si existe `~/.cache/zerulean/vendor` (reemplazable por
+  `ZERULEAN_VENDOR`) y std únicamente si falta el directorio y no se pidió runtime explícito.
+  Un vendor existente pero incompleto falla sin ocultarlo con un fallback. Para tokio
+  vendorizado se escribe `.cargo/config.toml` del crate con `vendored-sources`, se ejecuta
+  Cargo desde ese crate y con `--offline`; no se descarga ni instala nada. Al cambiar a std
+  o a un vendor ausente se elimina la configuración generada obsoleta.
+  `runtime.use` en `zerulean.comp` queda para la integración de configuración. El driver agrega
+  tokio a Cargo.toml solo cuando la IR necesita tareas y el runtime elegido es tokio;
+  programas sin tareas conservan su Rust habitual. · Cargo (source replacement y vendor),
+  backend intercambiable decidido por zerulean; std como fallback sin vendor
 - Al terminar main se drenan las tareas locales y se esperan los hilos lanzados; no hay
   cancelación implícita por soltar un handle. Una tarea pendiente sin fin también mantiene
   vivo el programa. Un fallo huérfano se registra una vez en stderr, al terminar o al
   liberarse el último handle no observado, y el programa continúa. `rescue` corre dentro
   de la tarea aunque no haya quien espere; `defer` corre antes de observar su finalización.
-  TODO: warning estático de tareas huérfanas (el compilador aún no tiene warnings).
-  · Rust (propiedad y limpieza), decisión zerulean de fallos huérfanos; drenaje estructurado
+  El compilador avisa de tareas descartadas o guardadas en una local sin usos, sin rescue
+  propio ni del bloque nombrado. Una referencia escapada o usada se conserva como caso
+  incierto: el runtime sigue detectando fallos no observados. · Rust (propiedad y limpieza),
+  decisión zerulean de fallos huérfanos; drenaje estructurado
+- Los warnings tienen severidad propia y el mismo archivo, línea, columna, fuente y caret
+  de los errores; no bloquean compilación ni cambian el código de salida del CLI. Las APIs
+  de librería los entregan por `Options.Warnings`, sin escribir globalmente a stderr.
+  `// WARNING:` se comprueba junto a los fixtures `ok` y `err`. · Go/Rust (diagnósticos con
+  severidad), canal no bloqueante de zerulean

@@ -72,7 +72,7 @@ func TestGolden(t *testing.T) {
 	}
 }
 
-var errMark = regexp.MustCompile(`// ERROR: (.*)$`)
+var errMark = regexp.MustCompile(`// ERROR: (.*?)(?:\s+// WARNING:|$)`)
 var diagLine = regexp.MustCompile(`^(.+):(\d+):\d+: error: (.*)$`)
 
 type errorLine struct {
@@ -164,7 +164,7 @@ func TestRun(t *testing.T) {
 			continue
 		}
 		t.Run(strings.TrimPrefix(f, filepath.Join(root, "ok")+string(filepath.Separator)), func(t *testing.T) {
-			bin, err := BuildWithOptions(f, false, Options{Runtime: "std"})
+			bin, err := Build(f, false)
 			if err != nil {
 				t.Fatal(err)
 			}

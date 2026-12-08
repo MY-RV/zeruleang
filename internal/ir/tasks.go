@@ -18,6 +18,7 @@ func AsyncOf(t Type) *Async {
 }
 
 type Task struct {
+	Handled  bool
 	T        *Async
 	Thread   bool
 	Body     *Block
@@ -71,6 +72,11 @@ func Waits(root any) bool {
 		switch x := node.(type) {
 		case *Task:
 			return false
+		case *TaskCall:
+			for _, input := range x.Inputs {
+				waits = waits || Waits(input.Value)
+			}
+			return false
 		case *TaskJoin:
 			waits = true
 		case *Call:
@@ -80,3 +86,17 @@ func Waits(root any) bool {
 	})
 	return waits
 }
+
+// TaskCall launches a named block after evaluating its inputs in the caller.
+type TaskCall struct {
+	T        *Async
+	Thread   bool
+	Inputs   []*Let
+	Call     *Call
+	Print    *Print
+	Rescue   *Rescue
+	Label    string
+	Captures []*Var
+}
+
+func (e *TaskCall) Type() Type { return e.T }

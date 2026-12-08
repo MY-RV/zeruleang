@@ -856,15 +856,24 @@ func (ps *parser) primary() Expr {
 			}
 			ps.expect(RPAREN)
 		}
-		if ps.at(LBRACE) {
+		switch ps.tok().Kind {
+		case LBRACE:
 			task.Body = ps.block()
-		} else {
-			call := ps.postfix(ps.primary())
-			if _, ok := call.(*Call); !ok {
-				ps.fail(t.Pos, "usa async { … } o async función(…)")
+		case IF:
+			task.Target = ps.ifStmt()
+		case SWITCH:
+			task.Target = ps.switchExpr()
+		case FOR:
+			task.Target = ps.forStmt()
+		case CHECKED, HASH, ASYNC, THREAD:
+			task.Value = ps.primary()
+		default:
+			call, ok := ps.postfix(ps.primary()).(*Call)
+			if !ok {
+				ps.fail(t.Pos, "async y thread necesitan un bloque o una llamada")
 			}
-			task.Body = &Block{Pos: t.Pos, End: call.ExprPos(), Stmts: []Stmt{&ReturnStmt{Pos: t.Pos, Value: call}}}
-			task.Body.Rescue = ps.rescue()
+			task.Call = call
+			task.Rescue = ps.rescue()
 		}
 		return task
 	case IF:
@@ -1198,7 +1207,7 @@ func (ps *parser) branchBlock() *Block {
 	}
 	ps.next()
 	x := ps.expr()
-	return &Block{Pos: x.ExprPos(), End: x.ExprPos(), Stmts: []Stmt{&ReturnStmt{Pos: x.ExprPos(), Value: x}}}
+	return &Block{Arrow: true, Pos: x.ExprPos(), End: x.ExprPos(), Stmts: []Stmt{&ReturnStmt{Pos: x.ExprPos(), Value: x}}}
 }
 func (ps *parser) interfaceDecl() *InterfaceDecl {
 	t := ps.expect(IDENT)

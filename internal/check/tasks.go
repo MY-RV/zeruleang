@@ -6,6 +6,9 @@ import (
 )
 
 func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
+	if c.taskPositions == nil {
+		c.taskPositions = map[ir.Expr]syntax.Pos{}
+	}
 	if s.Options != nil {
 		g, ok := s.Options.(*syntax.GroupLit)
 		if !ok || len(g.Fields) > 0 {
@@ -16,36 +19,76 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	if a, ok := want.(*ir.Async); ok {
 		elem = a.Elem
 	}
-	// A task has its own flow, cleanup and failure boundaries, while names remain lexical.
-	inner := *c
-	inner.st = c.st.copy()
-	inner.blockReturn, inner.taskReturn = nil, nil
-	inner.loops, inner.loans, inner.blockScopes, inner.failureFrames = nil, nil, nil, nil
-	inner.deferDepth = 0
-	inner.deferReturns, inner.deferLoops = nil, nil
-	inner.deferred = map[*ir.Var]map[string]bool{}
-	inner.deferredMut = map[string]map[*ir.Var]bool{}
-	inner.deferViews = map[*ir.Var]bool{}
-	inner.varScopes = map[*ir.Var]string{}
-	inner.varIterations = map[*ir.Var]*loopCtx{}
-	visible := map[*ir.Var]bool{}
-	for scope := c.scope; scope != nil; scope = scope.parent {
-		for _, info := range scope.vars {
-			visible[info.v] = true
+	if s.Call != nil {
+		return c.taskCall(s, elem)
+	}
+	bodySyntax := s.Body
+	if bodySyntax == nil {
+		bodySyntax = &syntax.Block{Pos: s.Pos, End: s.Pos}
+		if s.Value != nil {
+			bodySyntax.Stmts = []syntax.Stmt{&syntax.ReturnStmt{Pos: s.Pos, Value: s.Value}}
+		}
+		switch target := s.Target.(type) {
+		case *syntax.SwitchExpr:
+			hint := c.switchHint(target)
+			if hint == ir.Void || hint == ir.Invalid && !taskSwitchHasValue(target) {
+				bodySyntax.Stmts = []syntax.Stmt{target}
+			} else {
+				bodySyntax.Stmts = []syntax.Stmt{&syntax.ReturnStmt{Pos: target.Pos, Value: target}}
+			}
+		case *syntax.IfStmt:
+			if hint := c.ifHint(target); target.Label != "" && hint != ir.Invalid && hint != ir.Void {
+				bodySyntax.Stmts = []syntax.Stmt{&syntax.ReturnStmt{Pos: target.Pos, Value: &syntax.IfExpr{Pos: target.Pos, If: c.taskIf(target)}}}
+			} else {
+				bodySyntax.Stmts = []syntax.Stmt{c.taskIf(target)}
+			}
+		case *syntax.ForStmt:
+			bodySyntax.Stmts = []syntax.Stmt{target}
 		}
 	}
+	if s.Body != nil && s.Body.Rescue == nil && s.Label == "" && s.Options == nil && len(s.Body.Stmts) == 1 {
+		var call *syntax.Call
+		switch statement := s.Body.Stmts[0].(type) {
+		case *syntax.ExprStmt:
+			call, _ = statement.X.(*syntax.Call)
+		case *syntax.ReturnStmt:
+			if !statement.Function && statement.Label == "" {
+				call, _ = statement.Value.(*syntax.Call)
+			}
+		}
+		if call != nil && c.directTaskCallable(call) {
+			word := "async"
+			if s.Thread {
+				word = "thread"
+			}
+			c.warnf(s.Pos, "bloque innecesario: escribe %s f(…)", word)
+		}
+	}
+	inner, visible := c.taskChecker()
 	ctx := inner.returnContext(s.Label, elem, true, false, s.Pos)
 	inner.taskReturn = ctx
-	body := inner.block(s.Body)
+	body := inner.block(bodySyntax)
 	inner.closeReturn(ctx)
 	if ctx.want == ir.Invalid {
 		ctx.want = ir.Void
 	}
 	if ctx.want != ir.Void && !inner.st.dead {
-		inner.errf(s.Body.End, "falta return: la tarea debe devolver %s en todos los caminos", ctx.want)
+		inner.errf(bodySyntax.End, "falta return: la tarea debe devolver %s en todos los caminos", ctx.want)
 	}
 	out := &ir.Task{T: ir.AsyncOf(ctx.want), Thread: s.Thread, Body: body, Label: ctx.label}
+	switch target := s.Target.(type) {
+	case *syntax.SwitchExpr:
+		out.Handled = target.Rescue != nil
+	case *syntax.ForStmt:
+		out.Handled = target.Body.Rescue != nil
+	case *syntax.IfStmt:
+		out.Handled = taskIfHandled(target)
+	}
+	if block, ok := s.Value.(*syntax.BlockExpr); ok {
+		out.Handled = block.Body.Rescue != nil
+	}
 	c.errs, c.serial = inner.errs, inner.serial
+	c.taskPositions[out] = s.Pos
 	seen := map[*ir.Var]bool{}
 	capture := func(v *ir.Var) {
 		if !visible[v] || seen[v] {
@@ -176,6 +219,312 @@ func threadTransfer(t ir.Type, seen map[ir.Type]bool) bool {
 				return false
 			}
 		}
+	}
+	return true
+}
+
+func (c *checker) taskChecker() (*checker, map[*ir.Var]bool) {
+	// Each task isolates control flow and cleanup but retains lexical names.
+	inner := *c
+	inner.st = c.st.copy()
+	inner.blockReturn, inner.taskReturn = nil, nil
+	inner.loops, inner.loans, inner.blockScopes, inner.failureFrames = nil, nil, nil, nil
+	inner.deferDepth = 0
+	inner.deferReturns, inner.deferLoops = nil, nil
+	inner.deferred = map[*ir.Var]map[string]bool{}
+	inner.deferredMut = map[string]map[*ir.Var]bool{}
+	inner.deferViews = map[*ir.Var]bool{}
+	inner.varScopes = map[*ir.Var]string{}
+	inner.varIterations = map[*ir.Var]*loopCtx{}
+	visible := map[*ir.Var]bool{}
+	for scope := c.scope; scope != nil; scope = scope.parent {
+		for _, info := range scope.vars {
+			visible[info.v] = true
+		}
+	}
+
+	return &inner, visible
+}
+
+func taskSwitchHasValue(s *syntax.SwitchExpr) bool {
+	for _, branch := range s.Branches {
+		if branch.Body != nil {
+			for _, statement := range branch.Body.Stmts {
+				if r, ok := statement.(*syntax.ReturnStmt); ok && r.Value != nil {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func (c *checker) taskIf(s *syntax.IfStmt) *syntax.IfStmt {
+	copy := *s
+	effect := func(b *syntax.Block) *syntax.Block {
+		if !b.Arrow {
+			return b
+		}
+		r := b.Stmts[0].(*syntax.ReturnStmt)
+		if call, ok := r.Value.(*syntax.Call); ok && (c.typeHint(call) == ir.Void || isOutputCall(call)) {
+			clone := *b
+			clone.Stmts = []syntax.Stmt{&syntax.ExprStmt{Pos: r.Pos, X: call}}
+			return &clone
+		}
+		return b
+	}
+	copy.Then = effect(s.Then)
+	switch x := s.Else.(type) {
+	case *syntax.Block:
+		copy.Else = effect(x)
+	case *syntax.IfStmt:
+		copy.Else = c.taskIf(x)
+	}
+	return &copy
+}
+func isOutputCall(call *syntax.Call) bool {
+	if sel, ok := call.Fun.(*syntax.Selector); ok {
+		if id, ok := sel.X.(*syntax.Ident); ok {
+			return (id.Name == "stdo" || id.Name == "stde") && (sel.Name == "line" || sel.Name == "write")
+		}
+	}
+	return false
+}
+
+func (c *checker) taskCall(s *syntax.TaskExpr, elem ir.Type) ir.Expr {
+	out := &ir.TaskCall{Thread: s.Thread}
+	stage := func(x ir.Expr, mode string, pos syntax.Pos, explicitClone bool) ir.Expr {
+		original := x
+		if clone, ok := x.(*ir.Clone); ok && !explicitClone {
+			original = clone.X
+		}
+		if v := root(original); v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
+			c.errf(pos, "la tarea no puede capturar el préstamo %s; crea clone %s antes de lanzarla o usa un parámetro *", v.Name, v.Name)
+		}
+		if mode != "*" {
+			x = c.consume(x, "la tarea", pos)
+		}
+		if s.Thread && !threadTransfer(x.Type(), map[ir.Type]bool{}) {
+			c.errf(pos, "todavía no: thread no puede trasladar %s; usa async o un valor concreto", x.Type())
+		}
+		variable := &ir.Var{Name: c.freshName("task_arg"), Type: x.Type()}
+		out.Inputs = append(out.Inputs, &ir.Let{Var: variable, Value: x})
+		return &ir.VarRef{Var: variable}
+	}
+	if statement := c.printStmt(s.Call); statement != nil {
+		print, ok := statement.(*ir.Print)
+		if !ok {
+			return bad
+		}
+		if print.Arg != nil {
+			explicitClone := false
+			if len(s.Call.Args) == 1 {
+				_, explicitClone = unparen(s.Call.Args[0]).(*syntax.CloneExpr)
+			}
+			if stringify, ok := print.Arg.(*ir.Stringify); ok {
+				copy := *stringify
+				copy.X = stage(stringify.X, "", s.Call.Pos, explicitClone)
+				print.Arg = &copy
+			} else {
+				print.Arg = stage(print.Arg, "", s.Call.Pos, explicitClone)
+			}
+		}
+		out.Print, out.T = print, ir.AsyncOf(ir.Void)
+	} else {
+		expr := c.call(s.Call, elem)
+		call, ok := expr.(*ir.Call)
+		if !ok {
+			if expr.Type() != ir.Invalid {
+				c.errf(s.Pos, "todavía no: lanza esta operación dentro de async { … }")
+			}
+			return bad
+		}
+		copy := *call
+		if call.Receiver != nil {
+			copy.Receiver = stage(call.Receiver, call.Func.Receiver.Mode, s.Call.Pos, false)
+		}
+		copy.Args = nil
+		clones := c.taskArgumentClones(s.Call, call.Func)
+		for i, arg := range call.Args {
+			explicit := i < len(clones) && clones[i]
+			copy.Args = append(copy.Args, stage(arg, call.Func.Params[i].Mode, s.Call.Pos, explicit))
+		}
+		out.Call, out.T = &copy, ir.AsyncOf(call.Type())
+	}
+	if elem != ir.Invalid {
+		c.assignable(&ir.Const{T: out.T.Elem}, elem, s.Pos)
+	}
+	if s.Thread && !threadTransfer(out.T.Elem, map[ir.Type]bool{}) {
+		c.errf(s.Pos, "todavía no: thread no puede devolver %s; usa async o un valor concreto", out.T.Elem)
+	}
+	if s.Rescue != nil {
+		inner, visible := c.taskChecker()
+		ctx := inner.returnContext(s.Label, out.T.Elem, true, false, s.Pos)
+		inner.taskReturn = ctx
+		inner.push()
+		variable := inner.declare(s.Rescue.Name, s.Rescue.Pos, ir.Error, true)
+		body := inner.block(s.Rescue.Body)
+		inner.pop()
+		if out.T.Elem != ir.Void && !inner.st.dead {
+			inner.errf(s.Rescue.Body.End, "falta return: el rescue debe devolver %s", out.T.Elem)
+		}
+		inner.closeReturn(ctx)
+		out.Rescue = &ir.Rescue{Error: variable, Body: body}
+		out.Label = ctx.label
+		c.errs, c.serial = inner.errs, inner.serial
+		seen := map[*ir.Var]bool{}
+		capture := func(v *ir.Var) {
+			if !visible[v] || seen[v] {
+				return
+			}
+			seen[v] = true
+			if !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
+				c.errf(s.Pos, "la tarea no puede capturar el préstamo %s; crea clone antes de lanzarla", v.Name)
+			}
+			if s.Thread && !threadTransfer(v.Type, map[ir.Type]bool{}) {
+				c.errf(s.Pos, "todavía no: thread no puede trasladar %s; usa async o un valor concreto", v.Type)
+			}
+			out.Captures = append(out.Captures, v)
+			c.consume(&ir.VarRef{Var: v}, "la tarea", s.Pos)
+		}
+		walkIR(body, func(node any) {
+			switch node := node.(type) {
+			case *ir.VarRef:
+				capture(node.Var)
+			case *ir.Assign:
+				capture(node.Var)
+			case *ir.Destructure:
+				if !node.Declare {
+					for _, v := range node.Vars {
+						capture(v)
+					}
+				}
+			}
+		})
+	}
+	c.taskPositions[out] = s.Pos
+	return out
+}
+
+func (c *checker) taskWarnings(funcs []*ir.Func) {
+	used := map[*ir.Var]bool{}
+	for _, fn := range funcs {
+		ir.Walk(fn.Body, func(node any) bool {
+			if ref, ok := node.(*ir.VarRef); ok {
+				used[ref.Var] = true
+			}
+			return true
+		})
+	}
+	warn := func(expr ir.Expr) {
+		pos, present := c.taskPositions[expr]
+		if !present {
+			return
+		}
+		switch task := expr.(type) {
+		case *ir.Task:
+			if task.Body.Rescue != nil || task.Handled {
+				return
+			}
+		case *ir.TaskCall:
+			if task.Rescue != nil {
+				return
+			}
+			if task.Call != nil {
+				fn := task.Call.Func
+				for fn.Origin != nil {
+					fn = fn.Origin
+				}
+				if fn.Body != nil && fn.Body.Rescue != nil {
+					return
+				}
+			}
+		default:
+			return
+		}
+		c.warnf(pos, "función huérfana sin manejo de error; agrega rescue(e) { } o guarda el Async y llama .wait()")
+	}
+	for _, fn := range funcs {
+		ir.Walk(fn.Body, func(node any) bool {
+			switch n := node.(type) {
+			case *ir.ExprStmt:
+				warn(n.X)
+			case *ir.Let:
+				if n.Var.Name == "_" || !used[n.Var] {
+					warn(n.Value)
+				}
+			}
+			return true
+		})
+	}
+}
+
+func (c *checker) taskArgumentClones(call *syntax.Call, fn *ir.Func) []bool {
+	var out []bool
+	for i, slot := range c.slots[fn] {
+		if i >= len(call.Args) {
+			break
+		}
+		arg := unparen(call.Args[i])
+		if slot.group == nil {
+			_, clone := arg.(*syntax.CloneExpr)
+			out = append(out, clone)
+			continue
+		}
+		fields := map[string]syntax.Expr{}
+		if literal, ok := arg.(*syntax.GroupLit); ok {
+			for _, field := range literal.Fields {
+				fields[field.Name] = field.Value
+			}
+		}
+		for _, name := range slot.group.Names {
+			value := fields[name]
+			clone := false
+			if value != nil {
+				_, clone = unparen(value).(*syntax.CloneExpr)
+			}
+			out = append(out, clone)
+		}
+	}
+	return out
+}
+
+func (c *checker) directTaskCallable(call *syntax.Call) bool {
+	if isOutputCall(call) {
+		return true
+	}
+	fun := call.Fun
+	if apply, ok := fun.(*syntax.TypeApply); ok {
+		fun = apply.X
+	}
+	switch fun := fun.(type) {
+	case *syntax.Ident:
+		return c.funcs[fun.Name] != nil
+	case *syntax.Selector:
+		if fun.Associated {
+			if id, ok := fun.X.(*syntax.Ident); ok {
+				return c.structs[id.Name] != nil || c.enums[id.Name] != nil
+			}
+			return false
+		}
+		t := c.typeHint(fun.X)
+		if t == ir.Invalid || t.Kind() == ir.KAsync {
+			return false
+		}
+		return c.method(t, fun.Name, false) != nil
+	}
+	return false
+}
+
+func taskIfHandled(s *syntax.IfStmt) bool {
+	if s.Then.Rescue == nil {
+		return false
+	}
+	switch other := s.Else.(type) {
+	case *syntax.Block:
+		return other.Rescue != nil
+	case *syntax.IfStmt:
+		return taskIfHandled(other)
 	}
 	return true
 }

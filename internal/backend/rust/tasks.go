@@ -44,6 +44,51 @@ func (e *emitter) taskExpr(task *ir.Task) string {
 	}))
 }
 
+func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
+	return strings.TrimSpace(e.buffered(func() {
+		e.line("{")
+		e.ind++
+		for _, input := range task.Inputs {
+			e.line("let mut %s = %s;", e.varName(input.Var), e.expr(input.Value, owned))
+		}
+		launch := "spawn"
+		if task.Thread {
+			launch = "thread"
+		}
+		directFuture := task.Call != nil && ir.FuncWaits(task.Call.Func) && !task.Thread && task.Call.Receiver == nil
+		if directFuture {
+			for _, param := range task.Call.Func.Params {
+				if param.Mode != "*" && (param.Generic || !ir.IsCopy(param.Type) || param.Type.Kind() == ir.KStruct) {
+					directFuture = false
+				}
+			}
+		}
+		if task.Rescue == nil && directFuture {
+			old := e.taskFuture
+			e.taskFuture = task.Call
+			code := e.expr(task.Call, owned)
+			e.taskFuture = old
+			e.line("crate::zr_rt::spawn_future(%s)", code)
+		} else if task.Rescue == nil && task.Call != nil && !ir.FuncWaits(task.Call.Func) {
+			callback := "move || " + e.expr(task.Call, owned)
+			if task.Call.Func.Owner == nil && len(task.Call.Args) == 0 && len(task.Call.Func.TypeArgs) == 0 {
+				callback = e.declarationName(task.Call.Func)
+			}
+			e.line("crate::zr_rt::%s_fn(%s)", launch, callback)
+		} else {
+			body := &ir.Block{Rescue: task.Rescue}
+			if task.Call != nil {
+				body.Stmts = []ir.Stmt{&ir.Return{Label: task.Label, Value: task.Call}}
+			} else {
+				body.Stmts = []ir.Stmt{task.Print}
+			}
+			e.line("%s", e.taskExpr(&ir.Task{T: task.T, Thread: task.Thread, Body: body, Label: task.Label, Captures: task.Captures}))
+		}
+		e.ind--
+		e.line("}")
+	}))
+}
+
 func (e *emitter) taskSupport() {
 	code := taskRuntime
 	code = strings.ReplaceAll(code, "$ERROR", "super::"+e.errorType)
@@ -205,6 +250,15 @@ pub(super) fn race<T: 'static>(tasks: Vec<Task<T>>) -> Task<T> {
         }).await;
         tasks.into_iter().nth(winner).unwrap().result().await
     })
+}
+pub(super) fn spawn_future<T: 'static, F: Future<Output = T> + 'static>(future: F) -> Task<T> {
+    spawn(move || future)
+}
+pub(super) fn spawn_fn<T: 'static, F: FnOnce() -> T + 'static>(body: F) -> Task<T> {
+    spawn(move || async move { body() })
+}
+pub(super) fn thread_fn<T: Send + 'static, F: FnOnce() -> T + Send + 'static>(body: F) -> Task<T> {
+    thread(move || async move { body() })
 }
 pub(super) fn thread<T, F, Fut>(body: F) -> Task<T>
 where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> {

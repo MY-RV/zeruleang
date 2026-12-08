@@ -136,6 +136,7 @@ type loan struct {
 }
 
 type checker struct {
+	taskPositions     map[ir.Expr]syntax.Pos
 	taskReturn        *blockReturn
 	deferViews        map[*ir.Var]bool
 	deferredMut       map[string]map[*ir.Var]bool
@@ -187,6 +188,9 @@ type checker struct {
 // Check revisa un programa de un archivo.
 func Check(f *syntax.File) (*ir.Program, []syntax.Error) { return CheckProgram([]*syntax.File{f}) }
 
+func (c *checker) warnf(p syntax.Pos, f string, a ...any) {
+	c.errs = append(c.errs, syntax.Error{Severity: syntax.Warning, File: c.module.Path, Pos: p, Msg: fmt.Sprintf(f, a...)})
+}
 func (c *checker) errf(p syntax.Pos, f string, a ...any) {
 	c.errs = append(c.errs, syntax.Error{File: c.module.Path, Pos: p, Msg: fmt.Sprintf(f, a...)})
 }
