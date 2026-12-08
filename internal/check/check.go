@@ -23,6 +23,7 @@ type varInfo struct {
 type scope struct {
 	parent *scope
 	vars   map[string]*varInfo
+	locals []*ir.Var
 }
 
 type movedAt struct {
@@ -32,6 +33,8 @@ type movedAt struct {
 
 // state: qué variables ya no tienen valor en este punto del flujo.
 type state struct {
+	cursorLoans   map[*ir.Var][]loan
+	staticViews   map[*ir.Var]bool
 	externalLoans map[*ir.Var][]loan
 	arrowLoans    map[*ir.Arrow][]loan
 	moved         map[*ir.Var]movedAt
@@ -49,6 +52,14 @@ func (s *state) copy() *state {
 	n.externalLoans = map[*ir.Var][]loan{}
 	for v, loans := range s.externalLoans {
 		n.externalLoans[v] = append([]loan(nil), loans...)
+	}
+	n.cursorLoans = map[*ir.Var][]loan{}
+	for v, loans := range s.cursorLoans {
+		n.cursorLoans[v] = loans
+	}
+	n.staticViews = map[*ir.Var]bool{}
+	for v, proven := range s.staticViews {
+		n.staticViews[v] = proven
 	}
 	n.arrowLoans = map[*ir.Arrow][]loan{}
 	for a, loans := range s.arrowLoans {
@@ -73,12 +84,15 @@ func (s *state) copy() *state {
 
 // merge une caminos: una variable movida en cualquiera queda movida.
 func merge(ss ...*state) *state {
-	out := &state{externalLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}, moved: map[*ir.Var]movedAt{}, holes: map[*ir.Var]map[string]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, dead: true}
+	out := &state{staticViews: map[*ir.Var]bool{}, cursorLoans: map[*ir.Var][]loan{}, externalLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}, moved: map[*ir.Var]movedAt{}, holes: map[*ir.Var]map[string]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, dead: true}
 	for _, s := range ss {
 		if s.dead {
 			continue
 		}
 		if out.dead {
+			for v, proven := range s.staticViews {
+				out.staticViews[v] = proven
+			}
 			for k, v := range s.known {
 				out.known[k] = v
 			}
@@ -86,6 +100,11 @@ func merge(ss ...*state) *state {
 				out.pairs[k] = v
 			}
 		} else {
+			for v := range out.staticViews {
+				if !s.staticViews[v] {
+					delete(out.staticViews, v)
+				}
+			}
 			for k, v := range out.known {
 				if x, ok := s.known[k]; !ok || x != v {
 					delete(out.known, k)
@@ -106,6 +125,17 @@ func merge(ss ...*state) *state {
 				}
 				if !found {
 					out.externalLoans[v] = append(out.externalLoans[v], l)
+				}
+			}
+		}
+		for v, loans := range s.cursorLoans {
+			for _, l := range loans {
+				found := false
+				for _, old := range out.cursorLoans[v] {
+					found = found || old == l
+				}
+				if !found {
+					out.cursorLoans[v] = append(out.cursorLoans[v], l)
 				}
 			}
 		}
@@ -144,6 +174,7 @@ func invalidateState(s *state, v *ir.Var) {
 }
 
 type loopCtx struct {
+	cursorLoans  []loan
 	lexicalDepth int
 	out          *ir.Loop
 	label        string
@@ -160,12 +191,14 @@ type loan struct {
 }
 
 type checker struct {
+	cursorExprLoans   map[ir.Expr][]loan
 	refDeclaration    *syntax.Call
 	refPrelude        []ir.Stmt
 	locks             []*ir.SharedAccess
 	standardTypes     map[string]string
 	yieldElem         ir.Type
 	constants         map[string]*ir.ExternalConstant
+	constantDecls     map[*ir.ExternalConstant]*constantInfo
 	taskPositions     map[ir.Expr]syntax.Pos
 	taskReturn        *blockReturn
 	arrow             *captureContext
@@ -239,6 +272,8 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.escaping = c.arrowEscapes(d.Body)
 	c.scope = &scope{vars: map[string]*varInfo{}}
 	c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}}
+	c.cursorExprLoans = map[ir.Expr][]loan{}
+	c.st.cursorLoans = map[*ir.Var][]loan{}
 	c.st.externalLoans = map[*ir.Var][]loan{}
 	c.st.arrowLoans = map[*ir.Arrow][]loan{}
 	c.loops = nil
@@ -262,6 +297,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 
 	if t, ok := fn.Ret.(*ir.Sync); ok && t.Flavor == "Yield" && generatorSyntax(d.Body) {
 		g := c.generator(d.Body, t, d.Pos)
+		g = c.cursorReturn(g, d.Pos)
 		fn.Body = &ir.Block{Stmts: []ir.Stmt{&ir.Return{Value: g}}}
 		return
 	}
@@ -292,6 +328,8 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 		c.errf(pos, "%s ya existe: es un import; renómbralo con as", name)
 	case old != nil && !strings.HasPrefix(name, "_"):
 		c.errf(pos, "%s ya existe (línea %d); zerulean no permite redeclarar ni tapar nombres: usa otro, o _%s si es re-inicializable", name, old.pos.Line, name)
+	case c.constants[name] != nil:
+		c.errf(pos, "%s ya existe: es una constante; usa otro nombre", name)
 	case c.funcs[name] != nil:
 		c.errf(pos, "%s ya existe: es una función (línea %d)", name, c.fpos[name].Line)
 	case c.interfaces[name] != nil:
@@ -308,6 +346,7 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 		c.errf(pos, "%s es del preludio; usa otro nombre", name)
 	}
 	c.scope.vars[name] = &varInfo{v: v, pos: pos, fixed: fixed, depth: len(c.loops)}
+	c.scope.locals = append(c.scope.locals, v)
 	c.depth[v] = len(c.loops)
 	if len(c.blockScopes) > 0 {
 		c.varScopes[v] = c.blockScopes[len(c.blockScopes)-1]
@@ -317,7 +356,14 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 
 func (c *checker) push() { c.scope = &scope{parent: c.scope, vars: map[string]*varInfo{}} }
 func (c *checker) pop() {
+	for _, v := range c.scope.locals {
+		delete(c.st.staticViews, v)
+		delete(c.st.cursorLoans, v)
+		delete(c.st.externalLoans, v)
+	}
 	for _, v := range c.scope.vars {
+		delete(c.st.staticViews, v.v)
+		delete(c.st.cursorLoans, v.v)
 		delete(c.st.externalLoans, v.v)
 	}
 	c.scope = c.scope.parent
@@ -343,6 +389,14 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 
 // consume: guardar o devolver una variable dueña la mueve (x := y mueve).
 func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
+	if len(c.cursorDeps(x)) > 0 {
+		c.errf(p, "el iterador conserva un préstamo y no puede entregarlo a %s; consúmelo dentro de su scope", to)
+		return x
+	}
+	return c.consumeValue(x, to, p)
+}
+
+func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	if _, ok := x.(*ir.SharedAccess); ok {
 		if _, key := x.Type().(*ir.Ref); key && to != "la tarea" {
 			c.errf(p, "para otra llave escribe ref(%s)", sharedName(x))
@@ -492,51 +546,55 @@ func (c *checker) hold(x ir.Expr) func() {
 }
 
 func valueOrError(f *ir.Func) bool {
-	t, ok := f.Ret.(*ir.Tuple)
-	if !ok || len(t.Elems) != 2 {
-		return false
-	}
-	if _, ok := t.Elems[0].(*ir.Optional); !ok || t.Elems[1] != ir.OptionalOf(ir.Error) {
+	if !pairType(f.Ret) {
 		return false
 	}
 	count, valid := 0, true
-	walkIR(f.Body, func(node any) {
-		r, ok := node.(*ir.Return)
-		if !ok || r.Label != "" {
-			return
-		}
-		count++
-		switch v := r.Value.(type) {
-		case *ir.Checked:
-			valid = valid && !v.Partial
-			return
-		case *ir.BlockExpr:
-			valid = valid && v.ValueOrError
-			return
-		case *ir.Switch:
-			valid = valid && v.ValueOrError
-			return
-		case *ir.EnumLookup, *ir.UnionLookup:
-			return
-		case *ir.Call:
-			if v.Func.ValueOrError {
-				return
+	ir.Walk(f.Body, func(node any) bool {
+		switch v := node.(type) {
+		case *ir.Arrow, *ir.Task, *ir.TaskCall, *ir.Generator:
+			return false
+		case *ir.Return:
+			if v.Label == "" {
+				count++
+				valid = valid && verifiedPair(v.Value)
 			}
 		}
-		tup, ok := r.Value.(*ir.TupleValue)
-		if !ok || len(tup.Elems) != 2 {
-			valid = false
-			return
-		}
-		_, n0 := tup.Elems[0].(*ir.Nil)
-		_, n1 := tup.Elems[1].(*ir.Nil)
-		_, v0 := tup.Elems[0].(*ir.Some)
-		_, v1 := tup.Elems[1].(*ir.Some)
-		if !(n0 && v1 || v0 && n1) {
-			valid = false
-		}
+		return true
 	})
 	return valid && count > 0
+}
+
+func pairType(t ir.Type) bool {
+	tuple, ok := t.(*ir.Tuple)
+	return ok && len(tuple.Elems) == 2 && tuple.Elems[0].Kind() == ir.KOptional && tuple.Elems[1] == ir.OptionalOf(ir.Error)
+}
+
+func verifiedPair(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.Checked:
+		return !x.Partial
+	case *ir.BlockExpr:
+		return x.ValueOrError
+	case *ir.Switch:
+		return x.ValueOrError
+	case *ir.EnumLookup, *ir.UnionLookup:
+		return true
+	case *ir.ConstantRef:
+		return x.Decl.ValueOrError
+	case *ir.Call:
+		return x.Func.ValueOrError
+	case *ir.TupleValue:
+		if len(x.Elems) != 2 {
+			return false
+		}
+		_, n0 := x.Elems[0].(*ir.Nil)
+		_, n1 := x.Elems[1].(*ir.Nil)
+		_, v0 := x.Elems[0].(*ir.Some)
+		_, v1 := x.Elems[1].(*ir.Some)
+		return n0 && v1 || v0 && n1
+	}
+	return false
 }
 
 // Los campos de un payload opcional se leen como vistas; mover exige extraer el payload completo.

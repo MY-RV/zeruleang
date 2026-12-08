@@ -36,12 +36,14 @@ func CheckProgramWithExternals(files []*syntax.File, external map[string]*ir.Ext
 	reserved := map[string]bool{}
 	aliases := map[*ir.GroupDecl]*groupAlias{}
 	unionTypes := map[string]*ir.Union{}
+	constantDecls := map[*ir.ExternalConstant]*constantInfo{}
 	interfaceDecls := map[*ir.Interface]*syntax.InterfaceDecl{}
 	for _, file := range files {
 		m := &ir.Module{Path: file.Path, Package: file.Package, Positions: map[ir.Stmt]ir.SourcePos{}}
 		prog.Modules = append(prog.Modules, m)
 		c := &checker{module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
 		c.constants = map[string]*ir.ExternalConstant{}
+		c.constantDecls = constantDecls
 		c.interfaces = map[string]*ir.Interface{}
 		c.unionTypes = unionTypes
 		c.defaultHelpers = map[syntax.Expr]*ir.Func{}
@@ -115,6 +117,21 @@ func CheckProgramWithExternals(files []*syntax.File, external map[string]*ir.Ext
 		c.enumHeaders(file, prog)
 		for _, en := range m.Enums {
 			declarations[file][en.Name] = en
+		}
+
+		for _, d := range file.Constants {
+			_, primitive := ir.Lookup(d.Name)
+			if primitive || prelude[d.Name] || d.Name == "this" || d.Name == "Self" || declarations[file][d.Name] != nil {
+				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+				continue
+			}
+			vis := visibility(d.Vis, "loc")
+			if vis == "prv" {
+				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+			}
+			v := &ir.ExternalConstant{Name: d.Name, Module: m, Vis: vis, T: ir.Invalid}
+			c.constants[d.Name], declarations[file][d.Name] = v, v
+			constantDecls[v] = &constantInfo{owner: c, syntax: d}
 		}
 		for _, d := range file.Funcs {
 			if d.Receiver != "" {
@@ -563,6 +580,13 @@ func CheckProgramWithExternals(files []*syntax.File, external map[string]*ir.Ext
 	} else if d := funcDecls[main]; len(d.Params) > 0 || d.Ret != nil || len(d.TypeParams) > 0 {
 		entry.errf(d.Pos, "main() no recibe parámetros ni tipos ni devuelve nada")
 	}
+	for _, file := range files {
+		for _, d := range file.Constants {
+			if constant := cs[file].constants[d.Name]; constant != nil {
+				cs[file].resolveConstant(constant)
+			}
+		}
+	}
 	headerErrs := map[*checker][]syntax.Error{}
 	for _, file := range files {
 		c := cs[file]
@@ -622,6 +646,10 @@ func CheckProgramWithExternals(files []*syntax.File, external map[string]*ir.Ext
 			}
 			ir.Walk(fn.Body, func(node any) bool {
 				switch value := node.(type) {
+				case *ir.TaskCall:
+					if value.Call != nil && value.Call.Func.CursorBorrow != nil {
+						c.errf(c.taskPositions[value], "la tarea no puede devolver un iterador con un préstamo de sus argumentos; recórrelo dentro de la tarea")
+					}
 				case *ir.Arrow:
 					if ir.Waits(value.Func.Body) {
 						c.errf(syntax.Pos{Line: value.Line, Col: value.Col}, "todavía no: arrow que espera; usa una función nombrada con async")
@@ -684,13 +712,15 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 			mode := ""
 			if name == "next" && !it.Iterable {
 				ret = ir.OptionalOf(it.Elem)
-				mode = "&"
+				if !it.Waiting {
+					mode = "&"
+				}
 			}
 			if name == "[iterator]" && it.Iterable {
 				ret = ir.IteratorOf(it.Elem, false)
 			}
 			if ret != nil {
-				f := &ir.Func{Name: name, Owner: owner, Vis: "pub", Ret: ret, Receiver: &ir.Var{Name: "this", Type: owner, Param: true, Mode: mode}}
+				f := &ir.Func{Name: name, Owner: owner, Vis: "pub", Ret: ret, Waits: it.Waiting, Receiver: &ir.Var{Name: "this", Type: owner, Param: true, Mode: mode}}
 				return f
 			}
 		}

@@ -421,31 +421,38 @@ mod zr_rt {
             }).await
         }
     }
-    type GeneratorFuture = Pin<Box<dyn Future<Output = Result<(), Box<dyn ::std::any::Any + Send>>>>>;
-    pub(crate) struct Yield<T> {
-        slot: ::std::rc::Rc<::std::cell::RefCell<YieldSlot<T>>>,
-        future: ::std::cell::RefCell<Option<GeneratorFuture>>,
+    trait YieldCursor<T> {
+        fn poll_next(&self, cx: &mut ::std::task::Context<'_>) -> Poll<Option<T>>;
     }
-    impl<T: 'static> Yield<T> {
-        pub(crate) fn new<F, Fut>(body: F) -> Self where F: FnOnce(YieldSender<T>) -> Fut, Fut: Future<Output = ()> + 'static {
+    struct YieldState<T, F> {
+        slot: ::std::rc::Rc<::std::cell::RefCell<YieldSlot<T>>>,
+        future: ::std::cell::RefCell<Option<Pin<Box<F>>>>,
+    }
+    impl<T, F> YieldCursor<T> for YieldState<T, F>
+    where F: Future<Output = Result<(), Box<dyn ::std::any::Any + Send>>> {
+        fn poll_next(&self, cx: &mut ::std::task::Context<'_>) -> Poll<Option<T>> {
+            let mut future = self.future.borrow_mut();
+            let Some(producer) = future.as_mut() else { return Poll::Ready(None); };
+            let result = producer.as_mut().poll(cx);
+            if let Some(value) = self.slot.borrow_mut().value.take() { return Poll::Ready(Some(value)); }
+            match result {
+                Poll::Pending => Poll::Pending,
+                Poll::Ready(result) => {
+                    future.take();
+                    match result { Ok(()) => Poll::Ready(None), Err(error) => ::std::panic::resume_unwind(error) }
+                }
+            }
+        }
+    }
+    pub(crate) struct Yield<'a, T>(Box<dyn YieldCursor<T> + 'a>);
+    impl<'a, T: 'a> Yield<'a, T> {
+        pub(crate) fn new<F, Fut>(body: F) -> Self where F: FnOnce(YieldSender<T>) -> Fut, Fut: Future<Output = ()> + 'a {
             let slot = ::std::rc::Rc::new(::std::cell::RefCell::new(YieldSlot { value: None }));
             let future = catch_future(body(YieldSender { slot: slot.clone() }));
-            Self { slot, future: ::std::cell::RefCell::new(Some(Box::pin(future))) }
+            Self(Box::new(YieldState { slot, future: ::std::cell::RefCell::new(Some(Box::pin(future))) }))
         }
         pub(crate) async fn next(&self) -> Option<T> {
-            ::std::future::poll_fn(|cx| {
-                let mut future = self.future.borrow_mut();
-                let Some(producer) = future.as_mut() else { return Poll::Ready(None); };
-                let result = producer.as_mut().poll(cx);
-                if let Some(value) = self.slot.borrow_mut().value.take() { return Poll::Ready(Some(value)); }
-                match result {
-                    Poll::Pending => Poll::Pending,
-                    Poll::Ready(result) => {
-                        future.take();
-                        match result { Ok(()) => Poll::Ready(None), Err(error) => ::std::panic::resume_unwind(error) }
-                    }
-                }
-            }).await
+            ::std::future::poll_fn(|cx| self.0.poll_next(cx)).await
         }
     }
     struct SyncSignal(::tokio::sync::Notify);
@@ -469,7 +476,7 @@ mod zr_rt {
     }
 }
 
-fn naturals() -> crate::zr_rt::Yield<i32> {
+fn naturals() -> crate::zr_rt::Yield<'static, i32> {
     return {
         crate::zr_rt::Yield::new(move |__zr_yield_0| async move {
             '__zr_blk_1: {
@@ -487,16 +494,17 @@ fn naturals() -> crate::zr_rt::Yield<i32> {
     };
 }
 
-fn relay(jobs: crate::zr_rt::Queue<String>) -> crate::zr_rt::Yield<String> {
+fn relay(jobs: crate::zr_rt::Queue<String>) -> crate::zr_rt::Yield<'static, String> {
     return {
         let mut __zr_capture_3 = jobs;
         crate::zr_rt::Yield::new(move |__zr_yield_4| async move {
             '__zr_blk_5: {
                 {
-                    let __zr_cursor_6 = __zr_capture_3;
-                    while let Some(job) = __zr_cursor_6.next().await {
-                        __zr_yield_4.emit(job).await;
-                    }
+                    match __zr_capture_3 { __zr_cursor_6 => {
+                        while let Some(job) = __zr_cursor_6.next().await {
+                            __zr_yield_4.emit(job).await;
+                        }
+                    } }
                 }
             }
         })
@@ -506,21 +514,22 @@ fn relay(jobs: crate::zr_rt::Queue<String>) -> crate::zr_rt::Yield<String> {
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
-    let lazy: crate::zr_rt::Yield<i32> = naturals();
+    let lazy: crate::zr_rt::Yield<'_, i32> = naturals();
     println!("creado");
     println!("{}", ((lazy).next().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     {
-        let __zr_cursor_7 = lazy;
-        while let Some(value) = __zr_cursor_7.next().await {
-            if value > 2 {
-                break;
+        match lazy { __zr_cursor_7 => {
+            while let Some(value) = __zr_cursor_7.next().await {
+                if value > 2 {
+                    break;
+                }
+                println!("{}", value);
             }
-            println!("{}", value);
-        }
+        } }
     }
     println!("después");
     let factor: i32 = 2;
-    let evens: crate::zr_rt::Yield<i32> = {
+    let evens: crate::zr_rt::Yield<'_, i32> = {
         let mut __zr_capture_8 = factor;
         crate::zr_rt::Yield::new(move |__zr_yield_9| async move {
             '__zr_blk_10: {
@@ -531,13 +540,14 @@ async fn zr_main() {
         })
     };
     {
-        let __zr_cursor_11 = evens;
-        let mut __zr_index_12: i32 = 0;
-        while let Some(value) = __zr_cursor_11.next().await {
-            let index: i32 = __zr_index_12;
-            __zr_index_12 += 1;
-            println!("par {}: {}", index, value);
-        }
+        match evens { __zr_cursor_11 => {
+            let mut __zr_index_12: i32 = 0;
+            while let Some(value) = __zr_cursor_11.next().await {
+                let index: i32 = __zr_index_12;
+                __zr_index_12 += 1;
+                println!("par {}: {}", index, value);
+            }
+        } }
     }
     let jobs: crate::zr_rt::Queue<String> = crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(Some(0), 0, false));
     let receiver: crate::zr_rt::Queue<String> = (*(&jobs)).clone();
@@ -552,13 +562,14 @@ async fn zr_main() {
         })
     };
     {
-        let __zr_cursor_15 = relay(receiver);
-        while let Some(job) = __zr_cursor_15.next().await {
-            println!("{}", job);
-        }
+        match relay(receiver) { __zr_cursor_15 => {
+            while let Some(job) = __zr_cursor_15.next().await {
+                println!("{}", job);
+            }
+        } }
     }
     println!("{}", ((producer).wait().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    let empty: crate::zr_rt::Yield<i32> = {
+    let empty: crate::zr_rt::Yield<'_, i32> = {
         crate::zr_rt::Yield::new(move |__zr_yield_16| async move {
             '__zr_blk_17: {
             }

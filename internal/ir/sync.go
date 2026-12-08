@@ -54,11 +54,27 @@ type SyncCall struct {
 
 func (e *SyncCall) Type() Type { return e.T }
 
-// Generator owns a suspended body; creating it never executes that body.
+// LazyCursorElem gives the element type of an owning or borrowed lazy cursor.
+func LazyCursorElem(t Type) Type {
+	switch t := t.(type) {
+	case *Sync:
+		if t.Flavor == "Yield" {
+			return t.Elem
+		}
+	case *Iterator:
+		if t.Waiting {
+			return t.Elem
+		}
+	}
+	return nil
+}
+
+// Generator holds a suspended body; creating it never executes that body.
 type Generator struct {
 	T        *Sync
 	Body     *Block
 	Captures []*Var
+	Borrowed map[*Var]string
 	Label    string
 }
 

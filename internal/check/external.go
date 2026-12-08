@@ -7,13 +7,22 @@ import (
 
 func (c *checker) externalView(x ir.Expr) (*ir.BorrowResult, []loan) {
 	switch x := x.(type) {
+	case *ir.Slice:
+		return c.sourceView(x.X, x.Pos)
+	case *ir.StringCall:
+		if x.View {
+			return c.sourceView(x.X, x.Pos)
+		}
 	case *ir.ConstantRef:
+		if x.Decl.Value != nil && x.Type() == ir.String {
+			return &ir.BorrowResult{Static: true}, nil
+		}
 		return x.Decl.ReturnBorrow, nil
 	case *ir.ViewValue:
 		return c.externalView(x.X)
 	case *ir.VarRef:
 		if x.Var.ExternalView {
-			return &ir.BorrowResult{Mutable: x.Var.ViewMutable}, c.st.externalLoans[x.Var]
+			return &ir.BorrowResult{Static: c.st.staticViews[x.Var], Mutable: x.Var.ViewMutable}, c.st.externalLoans[x.Var]
 		}
 	case *ir.Call:
 		b := x.Func.ReturnBorrow
@@ -48,11 +57,18 @@ func (c *checker) externalView(x ir.Expr) (*ir.BorrowResult, []loan) {
 }
 func (c *checker) bindExternalView(v *ir.Var, x ir.Expr) bool {
 	b, loans := c.externalView(x)
+	delete(c.st.staticViews, v)
 	if b == nil {
 		return false
 	}
 	v.ExternalView = true
 	v.ViewMutable = b.Mutable
+	if b.Static {
+		if c.st.staticViews == nil {
+			c.st.staticViews = map[*ir.Var]bool{}
+		}
+		c.st.staticViews[v] = true
+	}
 	c.st.externalLoans[v] = loans
 	return true
 }
@@ -107,4 +123,18 @@ func (c *checker) externalReturn(x ir.Expr, pos syntax.Pos) ir.Expr {
 		c.fn.ReturnBorrow.Static = c.fn.ReturnBorrow.Static && result.Static
 	}
 	return &ir.ViewValue{X: x}
+}
+
+func (c *checker) sourceView(x ir.Expr, pos ir.SourcePos) (*ir.BorrowResult, []loan) {
+	if b, loans := c.externalView(x); b != nil {
+		return b, loans
+	}
+	if v, path := place(x); v != nil {
+		return &ir.BorrowResult{}, []loan{{v, path, ""}}
+	}
+	if _, ok := x.(*ir.Str); ok {
+		return &ir.BorrowResult{Static: true}, nil
+	}
+	c.errf(syntax.Pos{Line: pos.Line, Col: pos.Col}, "la vista necesita un dueño con nombre; guarda el string o array antes de recortarlo")
+	return &ir.BorrowResult{}, nil
 }

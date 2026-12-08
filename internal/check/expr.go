@@ -58,6 +58,10 @@ func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
 	if got == ir.Invalid || want == ir.Invalid || got == ir.Never || got == want {
 		return
 	}
+	if isWaitingCursorWidening(got, want) {
+		c.errf(p, "todavía no: entregar un iterador que espera a esta firma Iterator; usa Yield<T> en la fábrica y el parámetro")
+		return
+	}
 	if o, ok := want.(*ir.Optional); ok && o.Elem == got {
 		return
 	}
@@ -297,6 +301,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return c.stringLit(e)
 	case *syntax.Ident:
 		if d := c.constants[e.Name]; d != nil {
+			if d.Value == nil && c.constantDecls[d] != nil {
+				c.resolveConstant(d)
+			}
 			return &ir.ConstantRef{Decl: d}
 		}
 		return c.functionValue(e, want)
@@ -356,17 +363,17 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		if (nilA || isUntyped(e.A) && !isUntyped(e.B)) && want == ir.Invalid {
 			c.facts(e.Cond, false)
 			b = c.expr(e.B, want)
-			b = c.consume(b, "el ternario", e.B.ExprPos())
+			b = c.consumeCursor(b, "el ternario", e.B.ExprPos())
 			afterB := c.st
 			c.st = before.copy()
 			c.facts(e.Cond, true)
 			a = c.expr(e.A, b.Type())
-			a = c.consume(a, "el ternario", e.A.ExprPos())
+			a = c.consumeCursor(a, "el ternario", e.A.ExprPos())
 			c.st = merge(c.st, afterB)
 		} else {
 			c.facts(e.Cond, true)
 			a = c.expr(e.A, want)
-			a = c.consume(a, "el ternario", e.A.ExprPos())
+			a = c.consumeCursor(a, "el ternario", e.A.ExprPos())
 			afterA := c.st
 			c.st = before.copy()
 			c.facts(e.Cond, false)
@@ -377,7 +384,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 				}
 			}
 			b = c.expr(e.B, bwant)
-			b = c.consume(b, "el ternario", e.B.ExprPos())
+			b = c.consumeCursor(b, "el ternario", e.B.ExprPos())
 			c.st = merge(afterA, c.st)
 		}
 		if a.Type() != ir.Invalid && b.Type() != ir.Invalid && a.Type() != ir.Never && b.Type() != ir.Never && a.Type() != b.Type() {
@@ -710,7 +717,7 @@ func (c *checker) intLit(p syntax.Pos, text, suffix string, neg bool, want ir.Ty
 		if neg {
 			v.Neg(v)
 		}
-		bits := map[ir.Type]uint{ir.I8: 8, ir.I16: 16, ir.I32: 32, ir.I64: 64, ir.U8: 8, ir.U16: 16, ir.U32: 32, ir.U64: 64}[t]
+		bits := map[ir.Type]uint{ir.I8: 8, ir.I16: 16, ir.I32: 32, ir.I64: 64, ir.U8: 8, ir.U16: 16, ir.U32: 32, ir.U64: 64, ir.Usize: 64}[t]
 		lo, hi := new(big.Int), new(big.Int).Lsh(big.NewInt(1), bits)
 		if ir.IsSigned(t) {
 			hi.Rsh(hi, 1)
@@ -776,6 +783,17 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 	var recv ir.Expr
 	switch f := fun.(type) {
 	case *syntax.Ident:
+		if c.fn != nil && c.fn.Receiver != nil {
+			if method := c.method(c.fn.Owner, f.Name, false); method != nil {
+				if c.funcs[f.Name] != nil || c.lookup(f.Name) != nil {
+					c.errf(f.Pos, "ambiguo: %s también nombra un método; usa this.%s(…)", f.Name, f.Name)
+					return bad
+				}
+				copy := *e
+				copy.Fun = &syntax.Selector{Pos: f.Pos, X: &syntax.Ident{Pos: f.Pos, Name: "this"}, Name: f.Name}
+				return c.call(&copy, want)
+			}
+		}
 		if f.Name == "error" {
 			if len(e.Args) != 1 {
 				c.errf(e.Pos, "error() recibe un mensaje string")
@@ -806,6 +824,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		if f.Optional {
 			c.errf(f.Pos, "todavía no: llamadas mediante ?.; comprueba el opcional antes de llamar")
 			return bad
+		}
+		if !f.Associated && c.typeHint(f.X) == ir.String && stringMethodType(f.Name) != nil {
+			return c.stringCall(e, f)
 		}
 		if !f.Associated && sharedContent(c.typeHint(f.X)).Kind() == ir.KArray {
 			if f.Name == "len" {
@@ -1072,9 +1093,8 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 	if len(e.More) > 0 {
 		c.errf(e.Pos, "un array admite un índice; declara [[]] para varios")
 	}
-	if _, ok := unparen(e.At).(*syntax.RangeExpr); ok {
-		c.errf(e.Pos, "todavía no: slicing de arrays")
-		return bad
+	if r, ok := unparen(e.At).(*syntax.RangeExpr); ok {
+		return c.slice(x, r)
 	}
 	i := c.expr(e.At, ir.Invalid)
 	if i.Type() != ir.Invalid && !ir.IsInt(i.Type()) {
@@ -1199,6 +1219,12 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 		return ir.Invalid
 	case *syntax.Ident:
+		if d := c.constants[e.Name]; d != nil {
+			if d.Value == nil && c.constantDecls[d] != nil {
+				c.resolveConstant(d)
+			}
+			return d.T
+		}
 		if fn := c.funcs[e.Name]; fn != nil {
 			if len(fn.TypeParams) > 0 {
 				return ir.Invalid
@@ -1263,6 +1289,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 					fn = c.method(c.ownerType(id.Name), f.Name, true)
 				}
 			} else if st := c.typeHint(f.X); st != ir.Invalid {
+				if st == ir.String {
+					if t := stringMethodType(f.Name); t != nil {
+						return t
+					}
+				}
 				fn = c.method(st, f.Name, false)
 			}
 			if fn != nil {
@@ -1275,6 +1306,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		if f, ok := fun.(*syntax.Ident); ok {
 			if f.Name == "error" {
 				return ir.Error
+			}
+			if c.fn != nil && c.fn.Receiver != nil {
+				if fn := c.method(c.fn.Owner, f.Name, false); fn != nil {
+					return c.hintCall(fn, explicit, e.Args)
+				}
 			}
 			if fn := c.funcs[f.Name]; fn != nil {
 				return c.hintCall(fn, explicit, e.Args)
@@ -1375,6 +1411,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 	case *syntax.CloneExpr:
 		return sharedContent(c.typeHint(e.X))
 	case *syntax.Index:
+		if _, ok := unparen(e.At).(*syntax.RangeExpr); ok {
+			return c.typeHint(e.X)
+		}
 		if fn := c.method(c.typeHint(e.X), "[[]]", false); fn != nil {
 			return fn.Ret
 		}

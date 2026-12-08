@@ -88,7 +88,7 @@ func Waits(root any) bool {
 			waits = waits || x.Name == "post" || x.Name == "next"
 		case *Loop:
 			if x.Kind == LoopIterator && x.Iter != nil {
-				if _, ok := x.Iter.Type().(*Sync); ok {
+				if _, ok := x.Iter.Type().(*Sync); ok || LazyCursorElem(x.Iter.Type()) != nil {
 					waits = true
 				}
 			}

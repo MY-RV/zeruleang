@@ -124,7 +124,7 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 		if f.Name == "next" && len(f.Params) == 0 && f.Ret.Kind() == ir.KOptional {
 			e.usesIterator = true
 		}
-		if f.Name == "[iterator]" {
+		if f.Name == "[iterator]" && ir.LazyCursorElem(f.Ret) == nil {
 			e.usesIterator = true
 		}
 	}
@@ -249,6 +249,9 @@ func (e *emitter) module(m *ir.Module) {
 	e.current = m
 	e.aliases = map[ir.Declaration]string{}
 	for _, imp := range m.Imports {
+		if constant, ok := imp.Decl.(*ir.ExternalConstant); ok && constant.Value != nil {
+			continue
+		}
 		if _, ok := imp.Decl.(*ir.GroupDecl); ok {
 			continue
 		}
@@ -509,7 +512,11 @@ func (e *emitter) scan(p *ir.Program) {
 			e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
 			typ(t.Elem)
 		case *ir.Iterator:
-			e.usesIterator = true
+			if t.Waiting {
+				e.usesSync, e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true, true
+			} else {
+				e.usesIterator = true
+			}
 			typ(t.Elem)
 		case *ir.TypeParam:
 			e.names[t.Name] = true
@@ -682,6 +689,20 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.ArrayLit:
 			for _, elem := range x.Elems {
 				expr(elem)
+			}
+		case *ir.Slice:
+			e.usesRuntime = true
+			expr(x.X)
+			expr(x.Lo)
+			expr(x.Hi)
+		case *ir.StringCall:
+			expr(x.X)
+			for _, a := range x.Args {
+				expr(a)
+			}
+		case *ir.ConstantRef:
+			if x.Decl.Value != nil {
+				expr(x.Decl.Value)
 			}
 		case *ir.Index:
 			e.usesRuntime = true
@@ -990,10 +1011,16 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		if t.Flavor == "CancelToken" {
 			return "crate::zr_rt::CancelToken"
 		}
+		if t.Flavor == "Yield" {
+			return e.cursorType(t.Elem, "'static")
+		}
 		return "crate::zr_rt::" + t.Flavor + "<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Async:
 		return "crate::zr_rt::Task<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Iterator:
+		if t.Waiting {
+			return e.cursorType(t.Elem, "'static")
+		}
 		n := "Iterator"
 		if t.Iterable {
 			n = "Iterable"
@@ -1020,7 +1047,24 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 	return t.String()
 }
 
+func (e *emitter) cursorType(elem ir.Type, lifetime string) string {
+	return "crate::zr_rt::Yield<" + lifetime + ", " + e.rustType(elem, false) + ">"
+}
+
+func (e *emitter) localType(t ir.Type) string {
+	if elem := ir.LazyCursorElem(t); elem != nil {
+		return e.cursorType(elem, "'_")
+	}
+	return e.rustType(t, false)
+}
+
 func (e *emitter) paramType(v *ir.Var) string {
+	if elem := ir.LazyCursorElem(v.Type); elem != nil && v.Mode != "*" {
+		if v.Mode == "&" {
+			return "&mut " + e.cursorType(elem, "'_")
+		}
+		return "&" + e.cursorType(elem, "'_")
+	}
 	if _, ok := v.Type.(*ir.Function); ok {
 		return e.functionParamType(v, false)
 	}
@@ -1183,6 +1227,10 @@ func (e *emitter) stmt(s ir.Stmt) {
 			e.line("%s %s %s;", e.sharedPlace(s.Target), s.Op, e.expr(s.Value, owned))
 		})
 	case *ir.Let:
+		if s.Var.Name == "_" && ir.LazyCursorElem(s.Var.Type) != nil {
+			e.line("::std::mem::drop(%s);", e.expr(s.Value, owned))
+			return
+		}
 		if s.Var.ExternalView {
 			mut := ""
 			if s.Var.Reassigned {
@@ -1199,7 +1247,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if s.Var.Reassigned {
 			mut = "mut "
 		}
-		typ := e.rustType(s.Var.Type, false)
+		typ := e.localType(s.Var.Type)
 		if _, ok := s.Var.Type.(*ir.Function); ok {
 			typ = strings.TrimSuffix(typ, ">") + " + '_>"
 		}
@@ -1293,7 +1341,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 		case ir.LoopWhile:
 			e.line("%swhile %s {", lbl, e.expr(s.Cond, natural))
 		case ir.LoopIterator:
-			if _, sync := s.Iter.Type().(*ir.Sync); sync {
+			if _, sync := s.Iter.Type().(*ir.Sync); sync || ir.LazyCursorElem(s.Iter.Type()) != nil {
 				e.syncLoop(s, lbl)
 				return
 			}
@@ -1572,6 +1620,35 @@ func (e *emitter) operand(x ir.Expr, p int, right bool) string {
 func (e *emitter) expr(x ir.Expr, c ctx) string {
 	x = e.captureExpr(x)
 	switch x := x.(type) {
+	case *ir.Slice:
+		lo, hi := "", ""
+		if x.Lo != nil {
+			lo = "(" + e.expr(x.Lo, natural) + ") as usize"
+		}
+		if x.Hi != nil {
+			hi = "(" + e.expr(x.Hi, natural) + ") as usize"
+		}
+		code := "&(" + e.expr(x.X, view) + ")[" + lo + ".." + hi + "]"
+		if c == owned {
+			return "(" + code + ").to_owned()"
+		}
+		return code
+	case *ir.StringCall:
+		args := []string{}
+		for _, a := range x.Args {
+			args = append(args, e.expr(a, view))
+		}
+		code := "(" + e.expr(x.X, view) + ")." + x.Name + "(" + strings.Join(args, ", ") + ")"
+		if x.Name == "split" {
+			code += ".map(::std::primitive::str::to_owned).collect::<" + e.vectorType + "<" + e.stringType + ">>()"
+		}
+		if x.View {
+			if c == owned {
+				return "(" + code + ").to_owned()"
+			}
+			return code
+		}
+		return e.valueAdapt(code, x.T, c)
 	case *ir.RefNew:
 		if x.Create {
 			pieces := sharedPieces(x.T.Elem)
@@ -1793,6 +1870,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		indices, receiver := e.placeCode(x.X)
 		return "{ " + indices + "let " + v + " = " + e.expr(x.Value, owned) + "; (" + receiver + ").push(" + v + "); }"
 	case *ir.ConstantRef:
+		if x.Decl.Value != nil {
+			return "(" + e.expr(x.Decl.Value, c) + ")"
+		}
 		code := e.qualified(x.Decl)
 		if value := e.externalValues[x.Decl]; value != nil {
 			code = e.externalResult(code, value.Shape)
@@ -2050,6 +2130,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			code = "::std::boxed::Box::pin(" + code + ").await"
 		}
 		if optionalReturnFlattens(x.Func) {
+			code = "(" + code + ").flatten()"
+		}
+		if elem := ir.LazyCursorElem(x.Func.Owner); elem != nil && elem.Kind() == ir.KOptional && x.Func.Name == "next" {
 			code = "(" + code + ").flatten()"
 		}
 		if x.Func.ReturnBorrow != nil && x.Func.Ret != ir.String {

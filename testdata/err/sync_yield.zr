@@ -1,7 +1,9 @@
 import { Topic } from "zr:sync"
-borrowed(value: string): Yield<string> { // ERROR: préstamo
-  yield value
+leaks(): Yield<string> {
+  owner := "local" + "!"
+  return fromOwner(owner) // ERROR: préstamo de owner local
 }
+fromOwner(owner: string): Yield<string> { yield owner }
 main() {
   yield 1 // ERROR: yield solo se usa
   values := Yield<i32>:new(() => {

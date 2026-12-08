@@ -15,6 +15,8 @@ func (*Opaque) Kind() Kind       { return KExternal }
 func (t *Opaque) String() string { return t.Name }
 
 type ExternalConstant struct {
+	Value        Expr
+	Vis          string
 	ValueOrError bool
 	ReturnBorrow *BorrowResult
 	Name         string
@@ -24,7 +26,12 @@ type ExternalConstant struct {
 
 func (v *ExternalConstant) DeclName() string    { return v.Name }
 func (v *ExternalConstant) DeclModule() *Module { return v.Module }
-func (*ExternalConstant) Visibility() string    { return "pub" }
+func (v *ExternalConstant) Visibility() string {
+	if v.Vis != "" {
+		return v.Vis
+	}
+	return "pub"
+}
 
 type ConstantRef struct{ Decl *ExternalConstant }
 

@@ -24,6 +24,7 @@ type paramSlot struct {
 	pos     syntax.Pos
 }
 type blockReturn struct {
+	scope           *scope
 	valueRequired   bool
 	hasValue        bool
 	explicit        bool
@@ -163,7 +164,7 @@ func (c *checker) defaultExpr(e syntax.Expr, t ir.Type) ir.Expr {
 	c.loops = nil
 	c.loans = nil
 	c.scope = &scope{vars: map[string]*varInfo{}}
-	c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}}
+	c.st = &state{cursorLoans: map[*ir.Var][]loan{}, moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}}
 	oldReturn := c.blockReturn
 	oldBlocks, oldDeferred, oldVarScopes := c.blockScopes, c.deferred, c.varScopes
 	oldViews, oldMut, oldFrames, oldIterations := c.deferViews, c.deferredMut, c.failureFrames, c.varIterations
@@ -457,7 +458,14 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 			if ctx == c.taskReturn {
 				owner = "return"
 			}
-			r.Value = c.consume(r.Value, owner, s.Pos)
+			if ctx != c.taskReturn && ir.LazyCursorElem(r.Value.Type()) != nil {
+				for _, dep := range c.cursorDeps(r.Value) {
+					c.cursorSourceVisible(dep, ctx.scope, s.Pos)
+				}
+				r.Value = c.consumeCursor(r.Value, owner, s.Pos)
+			} else {
+				r.Value = c.consume(r.Value, owner, s.Pos)
+			}
 		}
 	}
 	ctx.returns = append(ctx.returns, r)

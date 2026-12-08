@@ -125,7 +125,11 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 		if s.Type == nil {
 			t = val.Type()
 		} else {
-			c.assignable(val, want, s.Value.ExprPos())
+			if isWaitingCursorWidening(val.Type(), want) {
+				t = val.Type()
+			} else {
+				c.assignable(val, want, s.Value.ExprPos())
+			}
 		}
 		if val.Type() == ir.Void {
 			c.errf(s.Value.ExprPos(), "eso no devuelve nada; no hay valor que guardar en %s", s.Name)
@@ -138,11 +142,14 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 			if _, ok := val.(*ir.Arrow); !ok {
 				val = c.consume(val, "local arrow", s.Value.ExprPos())
 			}
+		} else if ir.LazyCursorElem(t) != nil {
+			val = c.consumeCursor(val, s.Name, s.Value.ExprPos())
 		} else if view, _ := c.externalView(val); view == nil {
 			val = c.consume(val, s.Name, s.Value.ExprPos())
 		}
 		v := c.declare(s.Name, s.Pos, t, s.Fixed)
 		c.bindExternalView(v, val)
+		c.bindCursor(v, val, s.Pos, true)
 		c.bindClosure(v, val, s.Pos)
 		return &ir.Let{Var: v, Value: val}
 
@@ -243,9 +250,14 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 			c.errf(s.Value.ExprPos(), "%s() no devuelve nada; quita el valor o declara el tipo: %s(): T", c.fn.Name, c.fn.Name)
 		case s.Value != nil:
 			r.Value = c.ownedExpr(s.Value, c.fn.Ret)
-			c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
-			if _, tuple := r.Value.(*ir.TupleValue); !tuple {
-				r.Value = c.externalReturn(r.Value, s.Value.ExprPos())
+			if ir.LazyCursorElem(r.Value.Type()) != nil {
+				r.Value = c.cursorReturn(r.Value, s.Value.ExprPos())
+				c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
+			} else {
+				c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
+				if _, tuple := r.Value.(*ir.TupleValue); !tuple {
+					r.Value = c.externalReturn(r.Value, s.Value.ExprPos())
+				}
 			}
 		}
 		c.st.dead = true
@@ -439,6 +451,9 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		} else if t.Kind() == ir.KFunction {
 			val = c.consume(val, "local arrow", s.Value.ExprPos())
 			c.bindClosure(vi.v, val, s.Pos)
+		} else if ir.LazyCursorElem(t) != nil {
+			val = c.consumeCursor(val, id.Name, s.Value.ExprPos())
+			c.bindCursor(vi.v, val, s.Pos, false)
 		} else {
 			val = c.consume(val, id.Name, s.Value.ExprPos())
 		}
@@ -604,7 +619,14 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 					t = ir.Invalid
 				} else {
 					out.Kind = ir.LoopIterator
-					out.Iter = c.consume(out.Iter, "el for", s.Pos)
+					lc.cursorLoans = c.cursorDeps(out.Iter)
+					for _, dep := range lc.cursorLoans {
+						if dep.v == nil && directCursorCall(out.Iter) {
+							continue
+						}
+						c.cursorSourceVisible(dep, c.scope, s.Pos)
+					}
+					out.Iter = c.consumeCursor(out.Iter, "el for", s.Pos)
 					out.Next = c.method(out.Iter.Type(), "next", false)
 					c.iterationVisible(out.Iter.Type(), false, s.Pos)
 				}
@@ -778,29 +800,7 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 		vi.v.Reassigned = true
 		out.Vars = append(out.Vars, vi.v)
 	}
-	verified := false
-	if sw, ok := val.(*ir.Switch); ok {
-		verified = sw.ValueOrError
-	}
-	if block, ok := val.(*ir.BlockExpr); ok {
-		verified = block.ValueOrError
-	}
-	if value, ok := val.(*ir.ConstantRef); ok {
-		verified = value.Decl.ValueOrError
-	}
-	if call, ok := val.(*ir.Call); ok {
-		verified = call.Func.ValueOrError
-	}
-	if _, ok := val.(*ir.UnionLookup); ok {
-		verified = true
-	}
-	if _, ok := val.(*ir.EnumLookup); ok {
-		verified = true
-	}
-	if x, ok := val.(*ir.Checked); ok {
-		verified = !x.Partial
-	}
-	if verified && len(out.Vars) == 2 && out.Vars[0].Name != "_" && out.Vars[1].Name != "_" {
+	if verifiedPair(val) && len(out.Vars) == 2 && out.Vars[0].Name != "_" && out.Vars[1].Name != "_" {
 		a, b := out.Vars[0], out.Vars[1]
 		c.st.pairs[a] = b
 		c.st.pairs[b] = a

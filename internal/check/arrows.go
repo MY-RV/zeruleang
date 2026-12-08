@@ -185,9 +185,7 @@ func (c *checker) ownClosure(a *ir.Arrow, p syntax.Pos) {
 func (c *checker) ownCapture(x ir.Expr, owner string, p syntax.Pos) {
 	v := root(x)
 	if v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
-		if owner == "el Yield" {
-			c.errf(p, "Yield captura el préstamo %s y debe sobrevivir a su scope; usa *%s en la firma o captura una copia local con clone", v.Name, v.Type)
-		} else if owner == "la tarea" {
+		if owner == "la tarea" {
 			c.errf(p, "la tarea no puede capturar el préstamo %s; crea clone %s antes de lanzarla o usa un parámetro *", v.Name, v.Name)
 		} else {
 			c.errf(p, "la arrow escapa y %s es un préstamo que no puede sobrevivir a su scope; usa *%s en la firma o captura una copia local con clone", v.Name, v.Type)
@@ -279,6 +277,10 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		}
 		c.checkConstraints(fn.TypeParams, ts, e.Pos)
 		fn = c.specialize(fn, sub)
+	}
+	if fn.CursorBorrow != nil || ir.LazyCursorElem(fn.Ret) != nil && fn.Ret.Kind() == ir.KIterator {
+		c.errf(e.Pos, "todavía no: valor de función que devuelve un iterador prestado o que espera; llama la función por su nombre")
+		return bad
 	}
 	return &ir.FuncRef{Line: e.Pos.Line, Col: e.Pos.Col, Func: fn, T: ir.FunctionOf(fn.Params, fn.Ret, "")}
 }

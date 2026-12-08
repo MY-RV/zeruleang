@@ -170,6 +170,13 @@ func (ps *parser) file() *File {
 				f.Structs = append(f.Structs, d)
 				return
 			}
+			if ps.at(IDENT) && ps.peek(1) == NOT && ps.peek(2) == DEFINE {
+				t := ps.next()
+				ps.next()
+				ps.next()
+				f.Constants = append(f.Constants, &ConstDecl{Pos: t.Pos, Name: t.Text, Vis: vis, Value: ps.expr()})
+				return
+			}
 			if fd := ps.topDecl(vis); fd != nil {
 				f.Funcs = append(f.Funcs, fd)
 			}
@@ -419,8 +426,22 @@ func (ps *parser) typeAtom() *TypeExpr {
 			}
 		}
 		ps.expect(RPAREN)
-		ps.expect(ARROW)
-		te.Ret = ps.typeExpr()
+		if ps.at(ARROW) {
+			ps.next()
+			te.Ret = ps.typeExpr()
+		} else {
+			te.Function = false
+			for _, p := range te.Params {
+				if p.Name != "" {
+					ps.fail(p.Pos, "una tupla lleva tipos sin nombres")
+				}
+				te.Elems = append(te.Elems, p.Type)
+			}
+			if len(te.Elems) < 2 {
+				ps.fail(te.Pos, "una tupla necesita al menos dos tipos")
+			}
+			te.Params = nil
+		}
 	} else if ps.at(LBRACE) {
 		te.Group = true
 		ps.next()
@@ -777,7 +798,7 @@ func (ps *parser) binary(min int) Expr {
 			x = &AsExpr{Pos: op.Pos, X: x, Target: ps.typeExpr()}
 			continue
 		}
-		if op.Kind == RANGE && ps.at(LBRACE) && ps.noStructLit {
+		if op.Kind == RANGE && (ps.at(RBRACK) || ps.at(LBRACE) && ps.noStructLit) {
 			x = &RangeExpr{Pos: op.Pos, Lo: x}
 			continue
 		}
@@ -806,6 +827,17 @@ func (ps *parser) unary() Expr {
 func (ps *parser) postfix(x Expr) Expr {
 	for {
 		t := ps.tok()
+		if t.Kind == NEWLINE {
+			i := 1
+			for ps.peek(i) == NEWLINE {
+				i++
+			}
+			if ps.peek(i) != DOT {
+				return x
+			}
+			ps.skipNewlines()
+			t = ps.tok()
+		}
 		switch t.Kind {
 		case LSS:
 			if !ps.looksTypeApply() {
@@ -856,7 +888,16 @@ func (ps *parser) postfix(x Expr) Expr {
 			oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
 			ps.noStructLit, ps.ternaryMiddle = false, false
 			ps.skipNewlines()
-			at := ps.expr()
+			var at Expr
+			if ps.at(RANGE) {
+				r := ps.next()
+				at = &RangeExpr{Pos: r.Pos}
+				if !ps.at(RBRACK) {
+					at.(*RangeExpr).Hi = ps.expr()
+				}
+			} else {
+				at = ps.expr()
+			}
 			var more []Expr
 			for ps.at(COMMA) {
 				ps.next()

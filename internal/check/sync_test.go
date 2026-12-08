@@ -75,7 +75,11 @@ main() { q := Queue<i32>:new({ size: 1 }); q.post("wrong") }`, "string"},
 		{`main() { g := Yield<i32>:new(() => { f := () => { yield 1 } }) }`, "yield solo se usa"},
 		{`main() { g := Yield<i32>:new(() => { yield 1 }); other := clone g }`, "clone de una función"},
 		{`values(x: string): Yield<string> { yield x }
-main() {}`, "préstamo"},
+escape(): Yield<string> {
+  local := "mi" + " texto"
+  return values(local)
+}
+main() {}`, "préstamo de local local"},
 	}
 	for _, tt := range cases {
 		t.Run(tt.want, func(t *testing.T) {

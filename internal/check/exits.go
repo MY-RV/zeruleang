@@ -18,7 +18,7 @@ func (c *checker) returnContext(name string, want ir.Type, implicit, branch bool
 			c.errf(pos, "ya hay un scope con #%s alrededor", name)
 		}
 	}
-	ctx := &blockReturn{name: name, want: want, implicit: implicit, branch: branch, label: c.freshName("exit"), outer: c.blockReturn, loopDepth: len(c.loops), depth: len(c.blockScopes)}
+	ctx := &blockReturn{scope: c.scope, name: name, want: want, implicit: implicit, branch: branch, label: c.freshName("exit"), outer: c.blockReturn, loopDepth: len(c.loops), depth: len(c.blockScopes)}
 	c.blockReturn = ctx
 	return ctx
 }
@@ -226,31 +226,15 @@ func liftValue(x ir.Expr, t ir.Type) ir.Expr {
 	return x
 }
 func valueOrErrorReturns(ctx *blockReturn) bool {
-	t, ok := ctx.want.(*ir.Tuple)
-	if !ok || len(t.Elems) != 2 || t.Elems[1] != ir.OptionalOf(ir.Error) || len(ctx.returns) == 0 {
+	if !pairType(ctx.want) || len(ctx.returns) == 0 || ctx.canFall {
 		return false
 	}
 	for _, r := range ctx.returns {
-		x, ok := r.Value.(*ir.TupleValue)
-		if !ok || len(x.Elems) != 2 {
+		if !verifiedPair(r.Value) {
 			return false
-		}
-		_, a := x.Elems[0].(*ir.Nil)
-		_, b := x.Elems[1].(*ir.Nil)
-		if a == b {
-			return false
-		}
-		if a {
-			if _, ok := x.Elems[1].(*ir.Some); !ok {
-				return false
-			}
-		} else {
-			if _, ok := x.Elems[0].(*ir.Some); !ok {
-				return false
-			}
 		}
 	}
-	return !ctx.canFall
+	return true
 }
 func (c *checker) ifHint(s *syntax.IfStmt) ir.Type {
 	sw := &syntax.SwitchExpr{Label: s.Label}

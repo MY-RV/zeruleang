@@ -1,0 +1,4 @@
+import { Queue } from "zr:sync"
+main() {
+  values: Queue<(count: i32, string)> = Queue<i32>:new() // ERROR: una tupla lleva tipos sin nombres
+}

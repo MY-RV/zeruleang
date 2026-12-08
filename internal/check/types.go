@@ -76,6 +76,9 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 				ts[i] = ir.Invalid
 			}
 		}
+		if te.Optional {
+			return ir.OptionalOf(ir.TupleOf(ts...))
+		}
 		return ir.TupleOf(ts...)
 	}
 	if te.Mark != "" {

@@ -522,8 +522,12 @@ Formato: regla · referente · ejemplo corto.
   el iterador no ejecuta su cuerpo; cada `next()` lo avanza hasta el siguiente `yield`
   o su final. Puede esperar dentro; soltarlo ejecuta la limpieza del cuerpo que alcanzó
   a comenzar. `for` consume ese cursor; un `[iterator]` que devuelve Yield crea uno
-  nuevo por recorrido. Los parámetros capturados no copiables deben ser propios (`*`).
-  · C# (yield y creación perezosa), Rust (futuros y limpieza al soltar)
+  nuevo por recorrido. El cursor puede poseer capturas o tomar prestados `this` o un argumento;
+  el préstamo sigue activo mientras vive el cursor. Un retorno se liga a una sola
+  entrada prestada y no puede conservar un dueño local ni un temporal.
+  Los temporales de una llamada usada directamente por `for` viven hasta terminar
+  ese recorrido; descartar el cursor con `_` lo suelta de inmediato.
+  · C# (yield y creación perezosa), Rust (futuros, elisión y limpieza al soltar)
 - Con mensajes opcionales, el `next()` explícito conserva la normalización `T?? = T?`;
   el `for` distingue internamente un mensaje nil del final y entrega también ese nil.
   · Regla de opcionales de zerulean, Rust (Option interno del recorrido)
@@ -537,6 +541,17 @@ Formato: regla · referente · ejemplo corto.
   responde «todavía no», igual que los protocolos que esperan. `Queue<T>` / `Yield<T>`
   concretos en firmas genéricas y fábricas `[iterator]` de Yield sí funcionan.
   · Límites explícitos de las ABI de iteradores y genéricos existentes
+
+  argumentos genéricos que exigen copiar el cursor. Borrar un `Yield<T>` como
+  `Iterator<T>` en un retorno o una local conserva el avance que puede esperar y no
+  habilita `clone`. El borrado de Queue/View o de un `Iterable<T>` que espera sigue
+  pendiente, al igual que las firmas y constraints que exigen cursores síncronos.
+  `Queue<T>` y `Yield<T>` concretos en firmas genéricas siguen funcionando.
+  CancelToken y cancelación quedan fuera de esta integración. · Límites explícitos
+  de las ABI de iteradores y genéricos existentes
+- Devolver un cursor prestado desde una arrow todavía requiere una función nombrada:
+  el tipo de arrow actual no expresa la relación de vida entre entrada y retorno.
+  · Rust (lifetimes en tipos `Fn`), límite actual de la ABI de arrows
 
 ## Bloques: composición y valores inferidos
 
@@ -795,3 +810,30 @@ estos casos de `tasks_scope.zr` (los tres siguen siendo inválidos):
   que verifica el compilador externo (incluidos `Bytes` y `Vec<u8>` hacia `&[u8]`).
   · Respaldo manual del pipeline 10.5, Rust (Deref/coerciones de slices), representación
   propia de strings de zerulean en las parejas de resultado
+
+## Strings, recortes y constantes de preview
+
+- Los métodos `trim`, `trim_start` y `trim_end` producen vistas de lectura y reconocen
+  whitespace Unicode; `to_uppercase`, `to_lowercase` y `replace` producen dueños.
+  `starts_with`, `ends_with`, `contains` e `is_empty` devuelven bool; `find` devuelve
+  `usize?` con el desplazamiento en bytes y `len()` cuenta bytes como `usize`.
+  · Rust `str` y `usize`
+- `split(sep)` devuelve un array dueño de strings propios; conserva vacíos, incluidos
+  los extremos, y el separador vacío corta entre caracteres Unicode, no entre bytes.
+  · Rust `str::split`, copiando cada fragmento por el contrato `[string]` de zerulean
+- `s[a..]`, `s[..b]`, `s[a..b]` (también arrays) son vistas de lectura; `clone`
+  obtiene un dueño. Los límites son enteros, se evalúan una vez y el límite superior
+  queda excluido. `..` tiene menor precedencia que `+`; los límites fuera de rango o
+  dentro de un carácter UTF-8 detienen el bloque. · Rust ranges y slices
+- Una línea que empieza con `.` continúa la expresión anterior; las demás líneas
+  conservan su terminación de statement. · TS/JS (cadenas de métodos)
+- `NAME! := expresión` declara una constante del módulo: literales, operadores puros,
+  arrays, structs y referencias a otras constantes, también adelantadas, sin llamadas ni ciclos.
+  Se evalúan los operadores al compilar y se rechazan errores aritméticos y overflow;
+  los strings constantes son vistas estáticas. Las marcas de visibilidad y la prohibición
+  de shadowing son las mismas que para funciones. · Rust `const`, marca fija de zerulean
+- `(A, B)` es un tipo tupla también dentro de arrays y argumentos de tipos; `(...) => T`
+  conserva su significado de tipo función. · Rust (tuplas) y TS (arrows)
+- Dentro de un método, `m()` puede llamar `this.m()`. Si también hay un local,
+  parámetro o función del módulo con ese nombre, es ambiguo y exige `this.m()`.
+  · Regla de campos implícitos de zerulean, TS (receptor explícito para desambiguar)

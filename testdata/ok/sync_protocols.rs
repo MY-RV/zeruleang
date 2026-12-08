@@ -421,31 +421,38 @@ mod zr_rt {
             }).await
         }
     }
-    type GeneratorFuture = Pin<Box<dyn Future<Output = Result<(), Box<dyn ::std::any::Any + Send>>>>>;
-    pub(crate) struct Yield<T> {
-        slot: ::std::rc::Rc<::std::cell::RefCell<YieldSlot<T>>>,
-        future: ::std::cell::RefCell<Option<GeneratorFuture>>,
+    trait YieldCursor<T> {
+        fn poll_next(&self, cx: &mut ::std::task::Context<'_>) -> Poll<Option<T>>;
     }
-    impl<T: 'static> Yield<T> {
-        pub(crate) fn new<F, Fut>(body: F) -> Self where F: FnOnce(YieldSender<T>) -> Fut, Fut: Future<Output = ()> + 'static {
+    struct YieldState<T, F> {
+        slot: ::std::rc::Rc<::std::cell::RefCell<YieldSlot<T>>>,
+        future: ::std::cell::RefCell<Option<Pin<Box<F>>>>,
+    }
+    impl<T, F> YieldCursor<T> for YieldState<T, F>
+    where F: Future<Output = Result<(), Box<dyn ::std::any::Any + Send>>> {
+        fn poll_next(&self, cx: &mut ::std::task::Context<'_>) -> Poll<Option<T>> {
+            let mut future = self.future.borrow_mut();
+            let Some(producer) = future.as_mut() else { return Poll::Ready(None); };
+            let result = producer.as_mut().poll(cx);
+            if let Some(value) = self.slot.borrow_mut().value.take() { return Poll::Ready(Some(value)); }
+            match result {
+                Poll::Pending => Poll::Pending,
+                Poll::Ready(result) => {
+                    future.take();
+                    match result { Ok(()) => Poll::Ready(None), Err(error) => ::std::panic::resume_unwind(error) }
+                }
+            }
+        }
+    }
+    pub(crate) struct Yield<'a, T>(Box<dyn YieldCursor<T> + 'a>);
+    impl<'a, T: 'a> Yield<'a, T> {
+        pub(crate) fn new<F, Fut>(body: F) -> Self where F: FnOnce(YieldSender<T>) -> Fut, Fut: Future<Output = ()> + 'a {
             let slot = ::std::rc::Rc::new(::std::cell::RefCell::new(YieldSlot { value: None }));
             let future = catch_future(body(YieldSender { slot: slot.clone() }));
-            Self { slot, future: ::std::cell::RefCell::new(Some(Box::pin(future))) }
+            Self(Box::new(YieldState { slot, future: ::std::cell::RefCell::new(Some(Box::pin(future))) }))
         }
         pub(crate) async fn next(&self) -> Option<T> {
-            ::std::future::poll_fn(|cx| {
-                let mut future = self.future.borrow_mut();
-                let Some(producer) = future.as_mut() else { return Poll::Ready(None); };
-                let result = producer.as_mut().poll(cx);
-                if let Some(value) = self.slot.borrow_mut().value.take() { return Poll::Ready(Some(value)); }
-                match result {
-                    Poll::Pending => Poll::Pending,
-                    Poll::Ready(result) => {
-                        future.take();
-                        match result { Ok(()) => Poll::Ready(None), Err(error) => ::std::panic::resume_unwind(error) }
-                    }
-                }
-            }).await
+            ::std::future::poll_fn(|cx| self.0.poll_next(cx)).await
         }
     }
     struct SyncSignal(::tokio::sync::Notify);
@@ -456,35 +463,15 @@ mod zr_rt {
     }
 }
 
-trait __ZrCursor<T>: 'static {
-    fn step_cursor(&mut self) -> ::std::option::Option<T>;
-    fn copy_cursor(&self) -> ::std::boxed::Box<dyn __ZrCursor<T>>;
-}
-impl<T: 'static, I: ::std::iter::Iterator<Item = T> + ::std::clone::Clone + 'static> __ZrCursor<T> for I {
-    fn step_cursor(&mut self) -> ::std::option::Option<T> { ::std::iter::Iterator::next(self) }
-    fn copy_cursor(&self) -> ::std::boxed::Box<dyn __ZrCursor<T>> { ::std::boxed::Box::new(self.clone()) }
-}
-pub(crate) struct __ZrIterator<T: 'static>(::std::boxed::Box<dyn __ZrCursor<T>>);
-impl<T: 'static> ::std::clone::Clone for __ZrIterator<T> { fn clone(&self) -> Self { Self(self.0.copy_cursor()) } }
-impl<T: 'static> ::std::iter::Iterator for __ZrIterator<T> {
-    type Item = T;
-    fn next(&mut self) -> ::std::option::Option<T> { self.0.step_cursor() }
-}
-pub(crate) trait __ZrIterableTrait<T: 'static> { fn zr_iterator(&self) -> __ZrIterator<T>; }
-pub(crate) struct __ZrIterable<T: 'static>(::std::rc::Rc<dyn ::std::ops::Fn() -> __ZrIterator<T>>);
-impl<T: 'static> ::std::clone::Clone for __ZrIterable<T> { fn clone(&self) -> Self { Self(self.0.clone()) } }
-impl<T: 'static> __ZrIterableTrait<T> for __ZrIterable<T> { fn zr_iterator(&self) -> __ZrIterator<T> { (self.0)() } }
-impl<T: ::std::clone::Clone + 'static> __ZrIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> __ZrIterator<T> { __ZrIterator(::std::boxed::Box::new(self.clone().into_iter())) } }
-
 #[derive(Clone, Copy)]
 struct Numbers {
     limit: i32,
 }
 
 impl Numbers {
-    fn __zr_iterator(&self) -> crate::zr_rt::Yield<i32> {
+    fn __zr_iterator<'zr>(&'zr self) -> crate::zr_rt::Yield<'zr, i32> {
         return {
-            let mut __zr_capture_0 = (*self).clone();
+            let __zr_capture_0 = self;
             crate::zr_rt::Yield::new(move |__zr_yield_1| async move {
                 '__zr_blk_2: {
                     for value in 0..__zr_capture_0.limit {
@@ -496,7 +483,7 @@ impl Numbers {
     }
 }
 
-fn factory() -> crate::zr_rt::Yield<i32> {
+fn factory() -> crate::zr_rt::Yield<'static, i32> {
     return {
         crate::zr_rt::Yield::new(move |__zr_yield_3| async move {
             '__zr_blk_4: {
@@ -506,7 +493,7 @@ fn factory() -> crate::zr_rt::Yield<i32> {
     };
 }
 
-fn forward(values: crate::zr_rt::Yield<i32>) -> crate::zr_rt::Yield<i32> {
+fn forward(values: crate::zr_rt::Yield<'static, i32>) -> crate::zr_rt::Yield<'static, i32> {
     return values;
 }
 
@@ -523,31 +510,35 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 async fn zr_main() {
     let numbers: Numbers = Numbers { limit: 3 };
     {
-        let __zr_cursor_5 = numbers.__zr_iterator();
-        while let Some(value) = __zr_cursor_5.next().await {
-            println!("{}", value);
-        }
+        match numbers.__zr_iterator() { __zr_cursor_5 => {
+            while let Some(value) = __zr_cursor_5.next().await {
+                println!("{}", value);
+            }
+        } }
     }
     {
-        let __zr_cursor_6 = numbers.__zr_iterator();
-        while let Some(value) = __zr_cursor_6.next().await {
-            println!("{}", value);
-        }
+        match numbers.__zr_iterator() { __zr_cursor_6 => {
+            while let Some(value) = __zr_cursor_6.next().await {
+                println!("{}", value);
+            }
+        } }
     }
     {
-        let __zr_cursor_7 = forward(factory());
-        while let Some(value) = __zr_cursor_7.next().await {
-            println!("{}", value);
-        }
+        match forward(factory()) { __zr_cursor_7 => {
+            while let Some(value) = __zr_cursor_7.next().await {
+                println!("{}", value);
+            }
+        } }
     }
     let jobs: crate::zr_rt::Queue<String> = { let __zr_option_8 = 1u32; crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(Some(__zr_option_8), 0, false)) };
     ::std::boxed::Box::pin(post::<String>(&jobs, String::from("genérico"))).await;
     (jobs).close();
     {
-        let __zr_cursor_9 = jobs;
-        while let Some(job) = __zr_cursor_9.next().await {
-            println!("{}", job);
-        }
+        match jobs { __zr_cursor_9 => {
+            while let Some(job) = __zr_cursor_9.next().await {
+                println!("{}", job);
+            }
+        } }
     }
     let optional: crate::zr_rt::Queue<Option<i32>> = { let __zr_option_10 = 2u32; crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(Some(__zr_option_10), 0, false)) };
     (optional).post(None).await;
@@ -556,10 +547,10 @@ async fn zr_main() {
     println!("{}", ((::std::boxed::Box::pin(take::<Option<i32>>(&optional)).await).flatten()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     (optional).close();
     let pending: crate::zr_rt::Task<Option<i32>> = {
-        let mut __zr_task_arg_12 = optional;
+        let mut __zr_task_arg_27 = optional;
         {
             crate::zr_rt::spawn(move || async move {
-                return (::std::boxed::Box::pin(take::<Option<i32>>(&__zr_task_arg_12)).await).flatten();
+                return (::std::boxed::Box::pin(take::<Option<i32>>(&__zr_task_arg_27)).await).flatten();
             })
         }
     };

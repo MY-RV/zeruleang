@@ -1,0 +1,47 @@
+values(xs: [i32]): Yield<i32> { for x in xs { yield x } }
+exclusive(xs: &[i32]): Yield<i32> { for x in xs { yield x } }
+WORD! := "estático"
+words(s: string): Yield<string> { yield s }
+mixed(flag: bool): Yield<string> {
+  owner := clone "local"
+  view := WORD.trim()
+  if flag { view = owner.trim() }
+  return words(view) // ERROR: préstamo de owner local
+}
+
+ambiguous(a: [i32], b: [i32]): Yield<i32> { // ERROR: ambiguo: el iterador devuelto depende de más de un préstamo
+  for x in a { yield x }
+  for x in b { yield x }
+}
+
+struct Bag { values: [i32] }
+Bag.[iterator](): Iterator<i32> {
+  return values(this.values)
+}
+
+main() {
+  data := [1]
+  cursor := values(data)
+  data.push(2) // ERROR: préstamo activo de un iterador
+  for x in cursor { stdo.line(x) }
+
+  store := Bag { values: [3] }
+  for x in store {
+    store.values.push(x) // ERROR: préstamo activo de un iterador
+  }
+
+  saved := Yield<i32>:new(() => { yield 0 })
+  {
+    local := [4]
+    saved = values(local) // ERROR: conserva el préstamo de local fuera de su scope
+  }
+
+  other := values([5]) // ERROR: préstamo temporal
+
+  _task := async values(data) // ERROR: la tarea no puede devolver un iterador
+  _task.wait()
+  separate := [8]
+  reader := exclusive(separate)
+  stdo.line(separate.len) // ERROR: préstamo activo de un iterador
+  for x in reader { stdo.line(x) }
+}

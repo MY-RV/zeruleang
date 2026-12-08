@@ -95,7 +95,7 @@ func (e *emitter) resultType(t ir.Type) string {
 	if t == ir.Void || t == ir.Never {
 		return "()"
 	}
-	return e.rustType(t, false)
+	return e.localType(t)
 }
 func (e *emitter) valueAdapt(code string, t ir.Type, c ctx) string {
 	if t == ir.String {
@@ -304,14 +304,14 @@ func (e *emitter) blockContents(b *ir.Block) {
 		case *ir.Let:
 			name(s.Var)
 			if e.hoisted[s.Var] {
-				e.line("let mut %s: %s;", e.varName(s.Var), e.rustType(s.Var.Type, false))
+				e.line("let mut %s: %s;", e.varName(s.Var), e.localType(s.Var.Type))
 			}
 		case *ir.Destructure:
 			if s.Declare {
 				for _, v := range s.Vars {
 					name(v)
 					if e.hoisted[v] {
-						e.line("let mut %s: %s;", e.varName(v), e.rustType(v.Type, false))
+						e.line("let mut %s: %s;", e.varName(v), e.localType(v.Type))
 					}
 				}
 			}

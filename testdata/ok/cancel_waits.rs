@@ -723,31 +723,38 @@ mod zr_rt {
             }).await
         }
     }
-    type GeneratorFuture = Pin<Box<dyn Future<Output = Result<(), Box<dyn ::std::any::Any + Send>>>>>;
-    pub(crate) struct Yield<T> {
-        slot: ::std::rc::Rc<::std::cell::RefCell<YieldSlot<T>>>,
-        future: ::std::cell::RefCell<Option<GeneratorFuture>>,
+    trait YieldCursor<T> {
+        fn poll_next(&self, cx: &mut ::std::task::Context<'_>) -> Poll<Option<T>>;
     }
-    impl<T: 'static> Yield<T> {
-        pub(crate) fn new<F, Fut>(body: F) -> Self where F: FnOnce(YieldSender<T>) -> Fut, Fut: Future<Output = ()> + 'static {
+    struct YieldState<T, F> {
+        slot: ::std::rc::Rc<::std::cell::RefCell<YieldSlot<T>>>,
+        future: ::std::cell::RefCell<Option<Pin<Box<F>>>>,
+    }
+    impl<T, F> YieldCursor<T> for YieldState<T, F>
+    where F: Future<Output = Result<(), Box<dyn ::std::any::Any + Send>>> {
+        fn poll_next(&self, cx: &mut ::std::task::Context<'_>) -> Poll<Option<T>> {
+            let mut future = self.future.borrow_mut();
+            let Some(producer) = future.as_mut() else { return Poll::Ready(None); };
+            let result = producer.as_mut().poll(cx);
+            if let Some(value) = self.slot.borrow_mut().value.take() { return Poll::Ready(Some(value)); }
+            match result {
+                Poll::Pending => Poll::Pending,
+                Poll::Ready(result) => {
+                    future.take();
+                    match result { Ok(()) => Poll::Ready(None), Err(error) => ::std::panic::resume_unwind(error) }
+                }
+            }
+        }
+    }
+    pub(crate) struct Yield<'a, T>(Box<dyn YieldCursor<T> + 'a>);
+    impl<'a, T: 'a> Yield<'a, T> {
+        pub(crate) fn new<F, Fut>(body: F) -> Self where F: FnOnce(YieldSender<T>) -> Fut, Fut: Future<Output = ()> + 'a {
             let slot = ::std::rc::Rc::new(::std::cell::RefCell::new(YieldSlot { value: None }));
             let future = catch_future(body(YieldSender { slot: slot.clone() }));
-            Self { slot, future: ::std::cell::RefCell::new(Some(Box::pin(future))) }
+            Self(Box::new(YieldState { slot, future: ::std::cell::RefCell::new(Some(Box::pin(future))) }))
         }
         pub(crate) async fn next(&self) -> Option<T> {
-            ::std::future::poll_fn(|cx| {
-                let mut future = self.future.borrow_mut();
-                let Some(producer) = future.as_mut() else { return Poll::Ready(None); };
-                let result = producer.as_mut().poll(cx);
-                if let Some(value) = self.slot.borrow_mut().value.take() { return Poll::Ready(Some(value)); }
-                match result {
-                    Poll::Pending => Poll::Pending,
-                    Poll::Ready(result) => {
-                        future.take();
-                        match result { Ok(()) => Poll::Ready(None), Err(error) => ::std::panic::resume_unwind(error) }
-                    }
-                }
-            }).await
+            ::std::future::poll_fn(|cx| self.0.poll_next(cx)).await
         }
     }
     struct SyncSignal(::tokio::sync::Notify);
@@ -815,10 +822,11 @@ async fn zr_main() {
                 };
                 crate::zr_rt::wait_point((__zr_capture_3).post(1)).await;
                 {
-                    let __zr_cursor_10 = __zr_capture_4;
-                    '__zr_blk_9: while let Some(value) = crate::zr_rt::wait_point(__zr_cursor_10.next()).await {
-                        println!("{}", value);
-                    }
+                    match __zr_capture_4 { __zr_cursor_10 => {
+                        '__zr_blk_9: while let Some(value) = crate::zr_rt::wait_point(__zr_cursor_10.next()).await {
+                            println!("{}", value);
+                        }
+                    } }
                 }
             }
         })

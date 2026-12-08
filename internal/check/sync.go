@@ -329,10 +329,13 @@ func (c *checker) generator(body *syntax.Block, t *ir.Sync, pos syntax.Pos) ir.E
 	inner.escaping = inner.arrowEscapes(body)
 	ctx := inner.returnContext("", ir.Void, true, false, pos)
 	inner.taskReturn = ctx
-	out := &ir.Generator{T: t, Body: inner.block(body), Label: ctx.label}
+	out := &ir.Generator{T: t, Body: inner.block(body), Label: ctx.label, Borrowed: map[*ir.Var]string{}}
 	inner.closeReturn(ctx)
 	c.errs, c.serial = inner.errs, inner.serial
 	seen := map[*ir.Var]bool{}
+	if c.cursorExprLoans == nil {
+		c.cursorExprLoans = map[ir.Expr][]loan{}
+	}
 	for _, cap := range inner.arrow.captures {
 		v := cap.Var
 		if seen[v] || !visible[v] {
@@ -340,8 +343,34 @@ func (c *checker) generator(body *syntax.Block, t *ir.Sync, pos syntax.Pos) ir.E
 		}
 		seen[v] = true
 		out.Captures = append(out.Captures, v)
-		c.capture(v, "")
-		c.ownCapture(&ir.VarRef{Var: v}, "el Yield", pos)
+		if v.Param && v.Mode != "*" && (v.Type.Kind() == ir.KStruct || !ir.IsCopy(v.Type) || v.Generic) || !ir.IsCopy(v.Type) && (v.Borrowed || v.ExternalView) {
+			mode := ""
+			if v.Mode == "&" {
+				mode = "&"
+			}
+			for _, access := range inner.arrow.captures {
+				if access.Var == v && access.Mode == "&" {
+					mode = "&"
+				}
+			}
+			out.Borrowed[v] = mode
+			c.capture(v, mode)
+			c.checkLoans(v, "", mode, pos)
+			view, deps := c.externalView(&ir.VarRef{Var: v})
+			if view != nil && view.Static {
+				continue
+			}
+			if len(deps) == 0 {
+				deps = []loan{{v, "", mode}}
+			}
+			c.cursorExprLoans[out] = append(c.cursorExprLoans[out], deps...)
+		} else {
+			c.capture(v, "")
+			x := &ir.VarRef{Var: v}
+			deps := c.cursorDeps(x)
+			c.consumeCursor(x, "el Yield", pos)
+			c.cursorExprLoans[out] = append(c.cursorExprLoans[out], deps...)
+		}
 	}
 	return out
 }
@@ -463,6 +492,8 @@ func containsOwnedYield(t ir.Type, seen map[ir.Type]bool) bool {
 	switch t := t.(type) {
 	case *ir.Sync:
 		return t.Flavor == "Yield"
+	case *ir.Iterator:
+		return t.Waiting
 	case *ir.Array:
 		return containsOwnedYield(t.Elem, seen)
 	case *ir.Optional:

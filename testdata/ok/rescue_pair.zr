@@ -1,0 +1,22 @@
+struct Report { code: i32 }
+
+main() {
+  for n in 0..4 {
+    report, err := {
+      return runJob(n)
+    } rescue(e) {
+      return nil, e
+    }
+    if err != nil {
+      stdo.line(err)
+      continue
+    }
+    stdo.line(report.code)
+  }
+}
+
+runJob(n: i32): Report?, error? {
+  if n == 1 { return nil, error("falló") }
+  if n == 2 { raise "se detuvo" }
+  return Report { code: n }, nil
+}

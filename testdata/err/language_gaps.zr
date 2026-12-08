@@ -1,0 +1,44 @@
+BAD! := make() // ERROR: una constante necesita una expresión constante
+prv SECRET! := 1 // ERROR: prv solo se usa en campos o métodos
+make(): i32 { return 1 }
+struct Label { text: string }
+Label.other(): bool { return true }
+other(): bool { return false }
+Label.ambiguous() { other() } // ERROR: ambiguo: other
+Label.localMethod(): bool { return true }
+Label.local() {
+  localMethod := () => true
+  localMethod() // ERROR: ambiguo: localMethod
+}
+Label.paramMethod(): bool { return true }
+Label.param(paramMethod: () => bool) {
+  paramMethod() // ERROR: ambiguo: paramMethod
+}
+badView(): string {
+  s := clone "hello"
+  return s.trim() // ERROR: la vista depende de s local
+}
+main() {
+  SECRET := 2 // ERROR: SECRET ya existe: es una constante
+  xs := [1, 2]
+  tail := xs[1..]
+  tail.push(3) // ERROR: tail es una vista de lectura
+  tail[0] = 3 // ERROR: tail es una vista de lectura
+  s := clone "hello"
+  v := s[1..]
+  s = clone "other" // ERROR: s tiene una vista prestada activa
+  stdo.line(v)
+  temp := makeText().trim() // ERROR: la vista necesita un dueño con nombre
+  stdo.line(s.trim(1)) // ERROR: trim() pide 0 argumento(s)
+  stdo.line(s.contains(1)) // ERROR: esperaba string
+  stdo.line(s[true..]) // ERROR: el índice debe ser entero
+  stdo.line(s[-1..]) // ERROR: un índice no puede ser negativo
+}
+
+SELF! := SELF // ERROR: la constante SELF depende de sí misma
+FIRST! := SECOND // ERROR: la constante FIRST depende de sí misma
+SECOND! := FIRST
+DIV! := 1 / 0 // ERROR: expresión constante inválida
+OVERFLOW! := 2147483647 + 1 // ERROR: no cabe
+NEGATIVE! := -(-2147483648) // ERROR: no cabe
+makeText(): string { return "hello" }

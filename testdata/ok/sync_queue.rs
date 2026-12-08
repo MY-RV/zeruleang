@@ -421,31 +421,38 @@ mod zr_rt {
             }).await
         }
     }
-    type GeneratorFuture = Pin<Box<dyn Future<Output = Result<(), Box<dyn ::std::any::Any + Send>>>>>;
-    pub(crate) struct Yield<T> {
-        slot: ::std::rc::Rc<::std::cell::RefCell<YieldSlot<T>>>,
-        future: ::std::cell::RefCell<Option<GeneratorFuture>>,
+    trait YieldCursor<T> {
+        fn poll_next(&self, cx: &mut ::std::task::Context<'_>) -> Poll<Option<T>>;
     }
-    impl<T: 'static> Yield<T> {
-        pub(crate) fn new<F, Fut>(body: F) -> Self where F: FnOnce(YieldSender<T>) -> Fut, Fut: Future<Output = ()> + 'static {
+    struct YieldState<T, F> {
+        slot: ::std::rc::Rc<::std::cell::RefCell<YieldSlot<T>>>,
+        future: ::std::cell::RefCell<Option<Pin<Box<F>>>>,
+    }
+    impl<T, F> YieldCursor<T> for YieldState<T, F>
+    where F: Future<Output = Result<(), Box<dyn ::std::any::Any + Send>>> {
+        fn poll_next(&self, cx: &mut ::std::task::Context<'_>) -> Poll<Option<T>> {
+            let mut future = self.future.borrow_mut();
+            let Some(producer) = future.as_mut() else { return Poll::Ready(None); };
+            let result = producer.as_mut().poll(cx);
+            if let Some(value) = self.slot.borrow_mut().value.take() { return Poll::Ready(Some(value)); }
+            match result {
+                Poll::Pending => Poll::Pending,
+                Poll::Ready(result) => {
+                    future.take();
+                    match result { Ok(()) => Poll::Ready(None), Err(error) => ::std::panic::resume_unwind(error) }
+                }
+            }
+        }
+    }
+    pub(crate) struct Yield<'a, T>(Box<dyn YieldCursor<T> + 'a>);
+    impl<'a, T: 'a> Yield<'a, T> {
+        pub(crate) fn new<F, Fut>(body: F) -> Self where F: FnOnce(YieldSender<T>) -> Fut, Fut: Future<Output = ()> + 'a {
             let slot = ::std::rc::Rc::new(::std::cell::RefCell::new(YieldSlot { value: None }));
             let future = catch_future(body(YieldSender { slot: slot.clone() }));
-            Self { slot, future: ::std::cell::RefCell::new(Some(Box::pin(future))) }
+            Self(Box::new(YieldState { slot, future: ::std::cell::RefCell::new(Some(Box::pin(future))) }))
         }
         pub(crate) async fn next(&self) -> Option<T> {
-            ::std::future::poll_fn(|cx| {
-                let mut future = self.future.borrow_mut();
-                let Some(producer) = future.as_mut() else { return Poll::Ready(None); };
-                let result = producer.as_mut().poll(cx);
-                if let Some(value) = self.slot.borrow_mut().value.take() { return Poll::Ready(Some(value)); }
-                match result {
-                    Poll::Pending => Poll::Pending,
-                    Poll::Ready(result) => {
-                        future.take();
-                        match result { Ok(()) => Poll::Ready(None), Err(error) => ::std::panic::resume_unwind(error) }
-                    }
-                }
-            }).await
+            ::std::future::poll_fn(|cx| self.0.poll_next(cx)).await
         }
     }
     struct SyncSignal(::tokio::sync::Notify);
@@ -531,13 +538,14 @@ async fn zr_main() {
         }
     };
     {
-        let __zr_cursor_12 = fifo;
-        let mut __zr_index_13: i32 = 0;
-        '__zr_blk_11: while let Some(value) = __zr_cursor_12.next().await {
-            let index: i32 = __zr_index_13;
-            __zr_index_13 += 1;
-            println!("fifo {}: {}", index, value);
-        }
+        match fifo { __zr_cursor_12 => {
+            let mut __zr_index_13: i32 = 0;
+            '__zr_blk_11: while let Some(value) = __zr_cursor_12.next().await {
+                let index: i32 = __zr_index_13;
+                __zr_index_13 += 1;
+                println!("fifo {}: {}", index, value);
+            }
+        } }
     }
     let stack: crate::zr_rt::Queue<i32> = crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(None, 0, true));
     (stack).post(3).await;
@@ -552,10 +560,11 @@ async fn zr_main() {
     (newest).post(String::from("tres")).await;
     (newest).close();
     {
-        let __zr_cursor_16 = newest;
-        '__zr_blk_15: while let Some(value) = __zr_cursor_16.next().await {
-            println!("{}", value);
-        }
+        match newest { __zr_cursor_16 => {
+            '__zr_blk_15: while let Some(value) = __zr_cursor_16.next().await {
+                println!("{}", value);
+            }
+        } }
     }
     let oldest: crate::zr_rt::Queue<i32> = { let __zr_option_17 = 2u32; crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(Some(__zr_option_17), 1, true)) };
     (oldest).post(5).await;
@@ -563,10 +572,11 @@ async fn zr_main() {
     (oldest).post(7).await;
     (oldest).close();
     {
-        let __zr_cursor_19 = oldest;
-        '__zr_blk_18: while let Some(value) = __zr_cursor_19.next().await {
-            println!("{}", value);
-        }
+        match oldest { __zr_cursor_19 => {
+            '__zr_blk_18: while let Some(value) = __zr_cursor_19.next().await {
+                println!("{}", value);
+            }
+        } }
     }
     let dynamic: crate::zr_rt::Queue<i32> = buffer(__zr_union_1::Case1(1u32));
     (dynamic).post(8).await;

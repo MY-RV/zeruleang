@@ -1,0 +1,70 @@
+import { PREFIX, LIMIT } from "./constants"
+import { Queue } from "zr:sync"
+NAME! := "  HéLLo  "
+FORWARD! := BASE + 1
+BASE! := 2
+struct Label { text: string }
+Label.upper(): string { return text.to_uppercase() }
+Label.describe(): string { return upper() }
+head(s: string): string { return s[..4].trim_end() }
+tail(xs: [i32]): [i32] { return xs[1..] }
+main() {
+  stdo.line(NAME.trim())
+  stdo.line(NAME.trim_start())
+  stdo.line(NAME.trim_end())
+  stdo.line(NAME.to_uppercase())
+  stdo.line(NAME.to_lowercase())
+  stdo.line(NAME.starts_with("  H"))
+  stdo.line(NAME.ends_with("  "))
+  stdo.line(NAME.contains("é"))
+  stdo.line(NAME.find("é"))
+  stdo.line(NAME.find("z"))
+  stdo.line(NAME.replace("L", "x"))
+  size: usize = "é".len()
+  stdo.line(size)
+  one: usize = 1usize
+  stdo.line("é"[..one + 1])
+  stdo.line("".is_empty())
+  pieces := "a,,b,".split(",")
+  for piece in pieces { stdo.line("[{piece}]") }
+  empty := "é".split("")
+  for piece in empty { stdo.line("<{piece}>") }
+  pending := clone "one\ntwo"
+  cut := pending.find("\n")
+  if cut != nil {
+    stdo.line(clone pending[0..cut])
+    pending = clone pending[cut + 1..]
+  }
+  stdo.line(pending)
+  line := clone "data: hello "
+  payload := line[5..].trim()
+  stdo.line(payload)
+  stdo.line(head(line))
+  stdo.line(line[..4])
+  xs := [10, 20, 30, 40]
+  // Se conserva el antiguo diagnóstico: el recorte ahora es una vista válida.
+  slice := xs[0..1] // ERROR: todavía no
+  middle := xs[1..3]
+  for n in middle { stdo.line(n) }
+  copied := clone xs[(1 + 1)..]
+  copied.push(50)
+  stdo.line(xs.len)
+  stdo.line(copied.len)
+  rest := tail(xs)
+  stdo.line(rest.len)
+  value, err := checked {
+    stdo.line(line[1..100])
+    return 1
+  }
+  stdo.line(err != nil)
+  stdo.line(PREFIX)
+  stdo.line(LIMIT + FORWARD)
+  label := Label { text: "hola" }
+  stdo.line(label.describe()
+    .trim()
+    .to_lowercase())
+  tasks: [Async<(string?, error?)>] = []
+  stdo.line(tasks.len)
+  q := Queue<(i32, string)>:new()
+  q.close()
+}

@@ -1,0 +1,25 @@
+WORD! := "  Hello  "
+COUNT! := 2 * 3
+FLAG! := true && !false
+NEG! := -(COUNT + 1)
+TEXT! := "a" + "b"
+SHORT! := false && (1 / 0 == 0)
+struct Settings { retries: i32, name: string, message?: string }
+DEFAULTS! := Settings { retries: COUNT + 1, name: TEXT, message: nil }
+RETRIES! := DEFAULTS.retries
+main() {
+  text := WORD.trim()
+  stdo.line(text)
+  stdo.line(WORD
+    .trim_start()
+    .to_lowercase()
+    .replace("h", "H"))
+  stdo.line(COUNT)
+  stdo.line(FLAG)
+  stdo.line(NEG)
+  view := TEXT.trim()
+  stdo.line(view)
+  stdo.line(SHORT)
+  stdo.line(RETRIES)
+  stdo.line(DEFAULTS.name)
+}

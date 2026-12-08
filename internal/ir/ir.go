@@ -23,6 +23,7 @@ const (
 	KU16
 	KU32
 	KU64
+	KUsize
 	KF32
 	KF64
 	KString
@@ -75,6 +76,7 @@ var (
 	U16     Type = &Basic{KU16, "u16"}
 	U32     Type = &Basic{KU32, "u32"}
 	U64     Type = &Basic{KU64, "u64"}
+	Usize   Type = &Basic{KUsize, "usize"}
 	F32     Type = &Basic{KF32, "f32"}
 	F64     Type = &Basic{KF64, "f64"}
 	String  Type = &Basic{KString, "string"}
@@ -84,7 +86,7 @@ var (
 var byName = map[string]Type{}
 
 func init() {
-	for _, t := range []Type{Bool, I8, I16, I32, I64, U8, U16, U32, U64, F32, F64, String, Error} {
+	for _, t := range []Type{Bool, I8, I16, I32, I64, U8, U16, U32, U64, Usize, F32, F64, String, Error} {
 		byName[t.String()] = t
 	}
 }
@@ -95,7 +97,7 @@ func Lookup(name string) (Type, bool) {
 	return t, ok
 }
 
-func IsInt(t Type) bool     { return t.Kind() >= KI8 && t.Kind() <= KU64 }
+func IsInt(t Type) bool     { return t.Kind() >= KI8 && t.Kind() <= KUsize }
 func IsSigned(t Type) bool  { return t.Kind() >= KI8 && t.Kind() <= KI64 }
 func IsFloat(t Type) bool   { return t.Kind() == KF32 || t.Kind() == KF64 }
 func IsNumeric(t Type) bool { return IsInt(t) || IsFloat(t) }
@@ -156,7 +158,7 @@ func Bits(t Type) uint {
 		return 16
 	case KI32, KU32:
 		return 32
-	case KI64, KU64:
+	case KI64, KU64, KUsize:
 		return 64
 	}
 	return 0
@@ -293,6 +295,7 @@ type Program struct {
 type Func struct {
 	External     bool
 	ReturnBorrow *BorrowResult
+	CursorBorrow *BorrowResult
 	Waits        bool
 	StaticSelf   map[int]bool
 	TypeParams   []*TypeParam
@@ -798,6 +801,7 @@ func (t *TypeParam) Has(name string) bool {
 type Iterator struct {
 	Elem     Type
 	Iterable bool
+	Waiting  bool // erased lazy producer whose next can wait
 }
 
 func (t *Iterator) Kind() Kind { return KIterator }
@@ -812,11 +816,19 @@ func (t *Iterator) String() string {
 var iterators = map[string]*Iterator{}
 
 func IteratorOf(elem Type, iterable bool) *Iterator {
-	k := fmt.Sprintf("%p/%t", elem, iterable)
+	return iteratorOf(elem, iterable, false)
+}
+
+func WaitingIteratorOf(elem Type) *Iterator {
+	return iteratorOf(elem, false, true)
+}
+
+func iteratorOf(elem Type, iterable, waiting bool) *Iterator {
+	k := fmt.Sprintf("%p/%t/%t", elem, iterable, waiting)
 	if t := iterators[k]; t != nil {
 		return t
 	}
-	t := &Iterator{Elem: elem, Iterable: iterable}
+	t := &Iterator{Elem: elem, Iterable: iterable, Waiting: waiting}
 	iterators[k] = t
 	return t
 }
@@ -891,7 +903,7 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 		}
 		return GroupOf(t.Names, ts)
 	case *Iterator:
-		return IteratorOf(Substitute(t.Elem, sub), t.Iterable)
+		return iteratorOf(Substitute(t.Elem, sub), t.Iterable, t.Waiting)
 	case *Struct:
 		base, args := t.Base, t.Args
 		if base == nil {
@@ -1064,6 +1076,8 @@ func IsCloneable(t Type) bool {
 		switch t := t.(type) {
 		case *Sync:
 			return t.Flavor != "Yield"
+		case *Iterator:
+			return !t.Waiting
 		case *Function:
 			return false
 		case *Array:
@@ -1107,3 +1121,23 @@ type Coalesce struct {
 }
 
 func (e *Coalesce) Type() Type { return e.T }
+
+// Slice is a read-only view of the source. Missing bounds mean its start/end.
+type Slice struct {
+	X, Lo, Hi Expr
+	Pos       SourcePos
+}
+
+func (e *Slice) Type() Type { return e.X.Type() }
+
+// StringCall is a built-in string operation; View operations borrow X.
+type StringCall struct {
+	Pos  SourcePos
+	X    Expr
+	Name string
+	Args []Expr
+	T    Type
+	View bool
+}
+
+func (e *StringCall) Type() Type { return e.T }

@@ -1,0 +1,80 @@
+// El antiguo diagnóstico se conserva aquí: ahora un cursor puede tomar prestado su argumento.
+borrowed(value: string): Yield<string> { // ERROR: préstamo
+  yield value
+}
+
+struct JobStore { jobs: [string] }
+WORD! := "constante"
+struct Iteration {}
+Iteration.[dispose]() { stdo.line("cerró") }
+
+JobStore.[iterator](): Iterator<string> {
+  return Yield<string>:new(() => {
+    cleanup := Iteration {}
+    stdo.line("abrió")
+    for job in jobs { yield job }
+    stdo.line("agotó")
+  })
+}
+
+forward(rows: [string]): Iterator<string> { return erase(rows) }
+
+erase(rows: [string]): Iterator<string> {
+  cursor := kept(rows)
+  return cursor
+}
+
+kept(rows: [string]): Yield<string> {
+  for row in rows { yield row }
+}
+
+struct Response { remaining: i32 }
+&Response.read(): i32 {
+  remaining -= 1
+  return remaining
+}
+lines(res: &Response): Yield<i32> { yield res.read() }
+observe(xs: &[i32]): Yield<i32> { for x in xs { yield x } }
+staticWords(): Yield<string> {
+  text := WORD.trim()
+  return Yield<string>:new(() => { yield text })
+}
+
+main() {
+  for segment in borrowed("literal") { stdo.line(segment) }
+  for segment in borrowed(WORD) { stdo.line(segment) }
+  for segment in staticWords() { stdo.line(segment) }
+  for row in kept(["temporal"]) { stdo.line(row) }
+  response := Response { remaining: 3 }
+  for line in lines(response) { stdo.line(line) }
+  stdo.line(response.remaining)
+  numbers := [7]
+  for n in observe(numbers) { stdo.line(n) }
+  text := "bo" + "rrow"
+  for segment in borrowed(text) { stdo.line(segment) }
+  values := ["uno", "dos"]
+  cursor: Iterator<string> = forward(values)
+  stdo.line(cursor.next())
+  for value in cursor { stdo.line(value) }
+  values.push("tres")
+  store := JobStore { jobs: values }
+  stdo.line("creado")
+  for job in store {
+    stdo.line(job)
+    break
+  }
+  store.jobs.push("cuatro")
+  stdo.line(store.jobs.len)
+  released := [1]
+  {
+    _cursor := observe(released)
+    _cursor := Yield<i32>:new(() => { yield 0 })
+  }
+  released.push(2)
+  _ := observe(released)
+  released.push(3)
+  discarded := observe(released)
+  _ := discarded
+  released.push(4)
+  stdo.line(released.len)
+}

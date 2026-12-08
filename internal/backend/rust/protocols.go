@@ -192,9 +192,13 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 	ret := ""
 	if f.Ret != ir.Void {
 		ret = " -> " + e.rustType(f.Ret, false)
-		if f.ReturnBorrow != nil {
+		borrow := f.ReturnBorrow
+		if f.CursorBorrow != nil {
+			borrow = f.CursorBorrow
+		}
+		if borrow != nil {
 			lifetime := "'zr"
-			if f.ReturnBorrow.Static {
+			if borrow.Static {
 				lifetime = "'static"
 			}
 			typ := e.rustType(f.Ret, false)
@@ -205,11 +209,15 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 				typ = "[" + e.rustType(a.Elem, false) + "]"
 			}
 			mutable := ""
-			if f.ReturnBorrow.Mutable {
+			if borrow.Mutable {
 				mutable = "mut "
 			}
-			ret = " -> &" + lifetime + " " + mutable + typ
-			for _, source := range f.ReturnBorrow.Sources {
+			if f.CursorBorrow == nil {
+				ret = " -> &" + lifetime + " " + mutable + typ
+			} else {
+				ret = " -> " + e.cursorType(ir.LazyCursorElem(f.Ret), lifetime)
+			}
+			for _, source := range borrow.Sources {
 				index := source
 				if f.Receiver != nil {
 					index++
@@ -225,7 +233,7 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 		vis = ""
 	}
 	generic := e.genericParams(f.TypeParams)
-	if f.ReturnBorrow != nil && !f.ReturnBorrow.Static {
+	if f.ReturnBorrow != nil && !f.ReturnBorrow.Static || f.CursorBorrow != nil {
 		if generic == "" {
 			generic = "<'zr>"
 		} else {
@@ -328,7 +336,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 			end()
 		}
 	}
-	if f := methods["[iterator]"]; f != nil {
+	if f := methods["[iterator]"]; f != nil && ir.LazyCursorElem(f.Ret) == nil {
 		elem := iteratorElement(f.Ret)
 		if elem != nil {
 			impl("crate::" + e.iteratorRuntime + "IterableTrait<" + e.rustType(elem, false) + ">")
@@ -422,7 +430,13 @@ func (e *emitter) iteratorValue(x *ir.IteratorValue, c ctx) string {
 	n := "crate::" + e.iteratorRuntime
 	value := e.expr(x.X, owned)
 	code := ""
-	if x.T.Iterable {
+	if x.T.Waiting {
+		code = value
+		if ir.LazyCursorElem(x.X.Type()) == nil {
+			cursor, sender, item := e.fresh("cursor"), e.fresh("yield"), e.fresh("item")
+			code = "{ let " + cursor + " = " + value + "; crate::zr_rt::Yield::new(move |" + sender + "| async move { for " + item + " in " + cursor + " { " + sender + ".emit(" + item + ").await; } }) }"
+		}
+	} else if x.T.Iterable {
 		v := e.temp()
 		code = "{ let " + v + " = " + value + "; " + n + "Iterable(::std::rc::Rc::new(move || " + n + "IterableTrait::zr_iterator(&" + v + "))) }"
 	} else {

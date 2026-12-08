@@ -162,6 +162,9 @@ func (c *checker) usePath(v *ir.Var, path string, p syntax.Pos) {
 func (c *checker) placeExpr(e syntax.Expr) ir.Expr {
 	switch e := unparen(e).(type) {
 	case *syntax.Ident:
+		if c.constants[e.Name] != nil {
+			return c.expr(e, ir.Invalid)
+		}
 		vi := c.lookup(e.Name)
 		if vi == nil {
 			return c.ident(e)
@@ -260,6 +263,10 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 	if vi == nil {
 		return false
 	}
+	if v.ExternalView && !v.ViewMutable {
+		c.errf(p, "%s es una vista de lectura; usa clone para modificarla", v.Name)
+		return false
+	}
 	if v.Borrowed || v.Param && v.Mode == "" {
 		c.errf(p, "%s es un préstamo de lectura; usa &%s en la firma", v.Name, v.Type)
 		return false
@@ -355,6 +362,25 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 	if v == nil {
 		return
+	}
+	checkCursor := func(loans []loan) bool {
+		for _, l := range loans {
+			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
+				c.errf(p, "%s tiene un préstamo activo de un iterador; termina el recorrido antes de modificar o mover", v.Name)
+				return true
+			}
+		}
+		return false
+	}
+	for _, loans := range c.st.cursorLoans {
+		if checkCursor(loans) {
+			return
+		}
+	}
+	for _, loop := range c.loops {
+		if checkCursor(loop.cursorLoans) {
+			return
+		}
 	}
 	for _, loans := range c.st.externalLoans {
 		for _, l := range loans {

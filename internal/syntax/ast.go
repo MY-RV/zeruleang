@@ -1,8 +1,15 @@
 package syntax
 
 // File es un archivo .zr.
+type ConstDecl struct {
+	Pos       Pos
+	Name, Vis string
+	Value     Expr
+}
+
 type File struct {
 	Package    string // Identidad del paquete asignada por el driver.
+	Constants  []*ConstDecl
 	Interfaces []*InterfaceDecl
 	Types      []*TypeDecl
 	Path       string

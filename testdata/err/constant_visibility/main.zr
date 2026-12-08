@@ -1,0 +1,2 @@
+import { PRIVATE } from "./values" // ERROR: PRIVATE es loc
+main() {}

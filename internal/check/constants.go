@@ -1,0 +1,204 @@
+package check
+
+import (
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+	"go/constant"
+	"go/token"
+	"math"
+	"strconv"
+)
+
+type constantInfo struct {
+	owner  *checker
+	syntax *syntax.ConstDecl
+	active bool
+}
+
+func (c *checker) resolveConstant(v *ir.ExternalConstant) {
+	info := c.constantDecls[v]
+	if info == nil || v.Value != nil {
+		return
+	}
+	c = info.owner
+	if info.active {
+		c.errf(info.syntax.Pos, "la constante %s depende de sí misma; rompe el ciclo", v.Name)
+		v.Value = bad
+		return
+	}
+	info.active = true
+	defer func() { info.active = false }()
+	if !c.topConstantSyntax(info.syntax.Value) {
+		return
+	}
+	if c.st == nil {
+		c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}, externalLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}}
+	}
+	v.Value = c.foldConstant(c.expr(info.syntax.Value, ir.Invalid), info.syntax.Value.ExprPos())
+	v.T = v.Value.Type()
+}
+func (c *checker) topConstantSyntax(e syntax.Expr) bool {
+	switch e := unparen(e).(type) {
+	case *syntax.Ident:
+		if c.constants[e.Name] != nil {
+			return true
+		}
+	case *syntax.IntLit, *syntax.FloatLit, *syntax.BoolLit, *syntax.NilLit:
+		return true
+	case *syntax.StringLit:
+		for _, p := range e.Parts {
+			if p.Expr != nil {
+				c.errf(e.Pos, "una constante no admite interpolación; usa un literal")
+				return false
+			}
+		}
+		return true
+	case *syntax.Unary:
+		return c.topConstantSyntax(e.X)
+	case *syntax.Binary:
+		a := c.topConstantSyntax(e.X)
+		b := c.topConstantSyntax(e.Y)
+		return a && b
+	case *syntax.ArrayLit:
+		valid := true
+		for _, x := range e.Elems {
+			valid = c.topConstantSyntax(x) && valid
+		}
+		return valid
+	case *syntax.StructLit:
+		valid := true
+		for _, field := range e.Fields {
+			valid = c.topConstantSyntax(field.Value) && valid
+		}
+		return valid
+	case *syntax.Selector:
+		if id, ok := unparen(e.X).(*syntax.Ident); ok && c.constants[id.Name] != nil {
+			return true
+		}
+		return c.constantSyntax(e)
+	}
+	c.errf(e.ExprPos(), "una constante necesita una expresión constante; usa literales y operadores")
+	return false
+}
+
+func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
+	result = x
+	defer func() {
+		if recover() != nil {
+			c.errf(pos, "expresión constante inválida; revisa división, rango y operadores")
+			result = bad
+		}
+	}()
+	switch v := x.(type) {
+	case *ir.ConstantRef:
+		if v.Decl.Value == nil {
+			return bad
+		}
+		return v.Decl.Value
+	case *ir.Some:
+		v.X = c.foldConstant(v.X, pos)
+		return v
+	case *ir.Clone:
+		v.X = c.foldConstant(v.X, pos)
+		return v
+	case *ir.FieldRef:
+		v.X = c.foldConstant(v.X, pos)
+		if s, ok := v.X.(*ir.StructLit); ok {
+			for _, field := range s.Fields {
+				if field.Field == v.Field {
+					return field.Value
+				}
+			}
+		}
+		return v
+	case *ir.ArrayLit:
+		for i, elem := range v.Elems {
+			v.Elems[i] = c.foldConstant(elem, pos)
+		}
+		return v
+	case *ir.StructLit:
+		for i, field := range v.Fields {
+			v.Fields[i].Value = c.foldConstant(field.Value, pos)
+		}
+		return v
+	case *ir.Binary:
+		v.X = c.foldConstant(v.X, pos)
+		if a := constantValue(v.X); a != nil && a.Kind() == constant.Bool {
+			if v.Op == "&&" && !constant.BoolVal(a) || v.Op == "||" && constant.BoolVal(a) {
+				return v.X
+			}
+		}
+		v.Y = c.foldConstant(v.Y, pos)
+		a, b := constantValue(v.X), constantValue(v.Y)
+		if a == nil || b == nil {
+			return v
+		}
+		ops := map[string]token.Token{"+": token.ADD, "-": token.SUB, "*": token.MUL, "/": token.QUO, "%": token.REM, "&": token.AND, "|": token.OR, "^": token.XOR, "<<": token.SHL, ">>": token.SHR, "&&": token.LAND, "||": token.LOR, "==": token.EQL, "!=": token.NEQ, "<": token.LSS, "<=": token.LEQ, ">": token.GTR, ">=": token.GEQ}
+		op := ops[v.Op]
+		var out constant.Value
+		switch {
+		case op == token.SHL || op == token.SHR:
+			count, ok := constant.Uint64Val(b)
+			if !ok || count > 64 {
+				panic("shift fuera de rango")
+			}
+			out = constant.Shift(a, op, uint(count))
+		case op >= token.EQL && op <= token.GEQ:
+			out = constant.MakeBool(constant.Compare(a, op, b))
+		default:
+			out = constant.BinaryOp(a, op, b)
+		}
+		if out.Kind() == constant.Unknown {
+			panic("constante inválida")
+		}
+		if v.Type() == ir.String {
+			return &ir.Str{Value: constant.StringVal(out)}
+		}
+		if v.Type() == ir.Bool {
+			return &ir.Const{T: ir.Bool, Text: strconv.FormatBool(constant.BoolVal(out))}
+		}
+		if ir.IsInt(v.Type()) {
+			return c.intLit(pos, out.ExactString(), v.Type().String(), false, v.Type())
+		}
+		n, _ := constant.Float64Val(out)
+		if math.IsInf(n, 0) || v.Type() == ir.F32 && math.IsInf(float64(float32(n)), 0) {
+			c.errf(pos, "la constante no cabe en %s", v.Type())
+			return bad
+		}
+		return c.floatLit(pos, strconv.FormatFloat(n, 'g', -1, 64), v.Type().String(), false, v.Type())
+	case *ir.Unary:
+		v.X = c.foldConstant(v.X, pos)
+		a := constantValue(v.X)
+		if a == nil {
+			return v
+		}
+		if v.Op == "!" {
+			return &ir.Const{T: ir.Bool, Text: strconv.FormatBool(!constant.BoolVal(a))}
+		}
+		if v.Op == "-" {
+			out := constant.UnaryOp(token.SUB, a, 0)
+			if ir.IsInt(v.Type()) {
+				return c.intLit(pos, out.ExactString(), v.Type().String(), false, v.Type())
+			}
+			n, _ := constant.Float64Val(out)
+			return c.floatLit(pos, strconv.FormatFloat(n, 'g', -1, 64), v.Type().String(), false, v.Type())
+		}
+	}
+	return result
+}
+func constantValue(x ir.Expr) constant.Value {
+	switch v := x.(type) {
+	case *ir.Const:
+		if v.Type() == ir.Bool {
+			return constant.MakeBool(v.Text == "true")
+		}
+		kind := token.INT
+		if ir.IsFloat(v.Type()) {
+			kind = token.FLOAT
+		}
+		return constant.MakeFromLiteral(v.Text, kind, 0)
+	case *ir.Str:
+		return constant.MakeString(v.Value)
+	}
+	return nil
+}
