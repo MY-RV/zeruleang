@@ -23,6 +23,10 @@ func (e *emitter) exit(kind, target string, value ir.Expr) {
 	if value != nil {
 		code = e.expr(value, owned)
 		typ = value.Type()
+		if typ == ir.Void {
+			e.line("%s;", code)
+			code = "()"
+		}
 		if typ == ir.Never {
 			e.line("%s;", code)
 			return
@@ -131,18 +135,30 @@ func (e *emitter) protectedResult(t ir.Type, body func(), handler func(string), 
 		e.ind--
 		e.line("}")
 	}
+	types := []string{e.resultType(t)}
 	if len(boundary.exits) > 0 {
-		types := []string{e.resultType(t)}
 		for _, x := range boundary.exits {
 			types = append(types, e.resultType(x.typ))
 		}
-		e.line("match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> %s<%s> {", boundary.name, strings.Join(types, ", "))
+		if e.async {
+			e.line("match crate::zr_rt::catch_future(async {")
+		} else {
+			e.line("match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> %s<%s> {", boundary.name, strings.Join(types, ", "))
+		}
 	} else {
-		e.line("match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {")
+		if e.async {
+			e.line("match crate::zr_rt::catch_future(async {")
+		} else {
+			e.line("match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {")
+		}
 	}
 	e.ind++
 	if len(boundary.exits) > 0 {
-		e.line("%s::Value({", boundary.name)
+		if e.async {
+			e.line("%s::<%s>::Value({", boundary.name, strings.Join(types, ", "))
+		} else {
+			e.line("%s::Value({", boundary.name)
+		}
 		e.ind++
 	} else {
 		code = unindent(code)
@@ -153,7 +169,11 @@ func (e *emitter) protectedResult(t ir.Type, body func(), handler func(string), 
 		e.line("})")
 	}
 	e.ind--
-	e.line("})) {")
+	if e.async {
+		e.line("}).await {")
+	} else {
+		e.line("})) {")
+	}
 	e.ind++
 	pattern := "Ok(" + value + ")"
 	if len(boundary.exits) > 0 {
@@ -199,7 +219,7 @@ func (e *emitter) rescueValue(b *ir.Block, t ir.Type, scope string) {
 			e.deferAlias[b.Label] = prior
 		}
 	}, func(value string) {
-		if t == ir.Void && scope == "" && b.Diverges {
+		if t == ir.Void && b.Diverges && (scope == "" || !returnsTo(b, scope)) {
 			e.line("unreachable!()")
 		} else {
 			e.line("%s", value)
@@ -315,6 +335,9 @@ func (e *emitter) blockContents(b *ir.Block) {
 	}
 }
 func (e *emitter) emitDefer(s *ir.Defer) {
+	priorAsync := e.async
+	e.async = false
+	defer func() { e.async = priorAsync }()
 	moved := map[*ir.Var]bool{}
 	for _, v := range s.Moves {
 		moved[v] = true
@@ -458,6 +481,9 @@ func (e *emitter) runtimeSupport() {
 	e.line("else { message.to_string() }")
 	e.ind--
 	e.line("}")
+	if e.usesTasks {
+		e.taskSupport()
+	}
 	if e.usesDefer {
 		e.deferSupport()
 	}
@@ -561,4 +587,21 @@ func unindent(code string) string {
 		lines = append(lines, strings.TrimPrefix(line, "    "))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// A labelled block can diverge internally yet complete via its own return target.
+func returnsTo(b *ir.Block, target string) bool {
+	found := false
+	ir.Walk(b, func(node any) bool {
+		switch x := node.(type) {
+		case *ir.Task:
+			return false
+		case *ir.Return:
+			found = found || x.Label == target
+		case *ir.Break:
+			found = found || x.Label == target
+		}
+		return true
+	})
+	return found
 }

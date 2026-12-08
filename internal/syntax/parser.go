@@ -846,6 +846,27 @@ func (ps *parser) postfix(x Expr) Expr {
 func (ps *parser) primary() Expr {
 	t := ps.tok()
 	switch t.Kind {
+	case ASYNC, THREAD:
+		ps.next()
+		task := &TaskExpr{Pos: t.Pos, Thread: t.Kind == THREAD, Label: t.Label}
+		if ps.at(LPAREN) {
+			ps.next()
+			if !ps.at(RPAREN) {
+				task.Options = ps.groupLit()
+			}
+			ps.expect(RPAREN)
+		}
+		if ps.at(LBRACE) {
+			task.Body = ps.block()
+		} else {
+			call := ps.postfix(ps.primary())
+			if _, ok := call.(*Call); !ok {
+				ps.fail(t.Pos, "usa async { … } o async función(…)")
+			}
+			task.Body = &Block{Pos: t.Pos, End: call.ExprPos(), Stmts: []Stmt{&ReturnStmt{Pos: t.Pos, Value: call}}}
+			task.Body.Rescue = ps.rescue()
+		}
+		return task
 	case IF:
 		x := ps.ifStmt()
 		return &IfExpr{Pos: t.Pos, If: x}

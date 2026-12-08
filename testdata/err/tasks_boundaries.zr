@@ -1,0 +1,15 @@
+struct Worker { n: i32 }
+Worker.[string](): string { // ERROR: todavía no: este protocolo espera
+  t := async { return "value" }
+  return t.result()
+}
+clean() { // ERROR: todavía no: defer que espera
+  defer {
+    t := async { return 1 }
+    t.wait()
+  }
+}
+launch<T>(value: *T) {
+  t := thread { return value } // ERROR: todavía no: thread no puede
+}
+main() {}

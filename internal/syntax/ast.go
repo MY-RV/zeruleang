@@ -439,3 +439,14 @@ type AsExpr struct {
 }
 
 func (e *AsExpr) ExprPos() Pos { return e.Pos }
+
+// TaskExpr launches a separate return scope. Options follow the common block anatomy.
+type TaskExpr struct {
+	Pos     Pos
+	Thread  bool
+	Label   string
+	Options Expr
+	Body    *Block
+}
+
+func (e *TaskExpr) ExprPos() Pos { return e.Pos }

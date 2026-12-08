@@ -412,6 +412,9 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 	ctx := c.blockReturn
 	r := &ir.Return{Label: ctx.label}
 	if s.Value == nil {
+		if ctx == c.taskReturn && ctx.want == ir.Invalid {
+			ctx.want = ir.Void
+		}
 		if ctx.want != ir.Void {
 			if ctx.branch {
 				c.errf(s.Pos, "esta rama necesita un valor: return valor")
@@ -420,7 +423,15 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 			}
 		}
 	} else {
-		r.Value = c.expr(s.Value, ctx.want)
+		want := ctx.want
+		if tuple, ok := s.Value.(*syntax.TupleExpr); ok && want == ir.Invalid && ctx == c.taskReturn {
+			elems := make([]ir.Type, len(tuple.Elems))
+			for i := range elems {
+				elems[i] = ir.Invalid
+			}
+			want = ir.TupleOf(elems...)
+		}
+		r.Value = c.expr(s.Value, want)
 		if ctx.want == ir.Void {
 			c.errf(s.Pos, "este scope no devuelve nada; quita el valor")
 		}
@@ -428,7 +439,9 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 			ctx.want = r.Value.Type()
 		}
 		c.assignable(r.Value, ctx.want, s.Pos)
-		r.Value = c.consume(r.Value, "return", s.Pos)
+		if _, tuple := r.Value.(*ir.TupleValue); !tuple {
+			r.Value = c.consume(r.Value, "return", s.Pos)
+		}
 	}
 	if !c.st.dead {
 		st := c.st.copy()

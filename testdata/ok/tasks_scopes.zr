@@ -1,0 +1,39 @@
+struct Box { value: i32 }
+Box.read(t: *Async<i32>): i32 { return this.value + t.result() }
+get<T>(t: *Async<T>): T { return t.result() }
+message() { stdo.line("corto") }
+number(): i32 { return 11 }
+launch(): Async<i32> { return async number() }
+make<T>(value: *T): Async<T> { return async { return value } }
+struct Holder<T> { inner: { task: Async<T> } }
+main() {
+  made := make("genérico")
+  holder: Holder<string> = Holder { inner: { task: made } }
+  stdo.line(holder.inner.task.result())
+  stdo.line(get(async { return 21 }))
+  job := async number()
+  stdo.line(get(job))
+  box := Box { value: 3 }
+  stdo.line(box.read(launch()))
+  text := "anidado"
+  nested := async {
+    inner := async { return text }
+    return inner.result()
+  }
+  stdo.line(nested.result())
+  short := thread message()
+  stdo.line(short.wait())
+  rec := async {
+    child: Async<i32> = async { raise "child" }
+    return child.result()
+  } rescue(e) {
+    fallback := async { return 12 }
+    return fallback.result()
+  }
+  stdo.line(rec.result())
+  shared := async { return "único" }
+  copy := clone shared
+  stdo.line(copy.wait())
+  stdo.line(shared.result())
+  { copy.result() } rescue(e) { stdo.line(e) }
+}

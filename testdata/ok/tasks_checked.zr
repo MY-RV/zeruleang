@@ -1,0 +1,26 @@
+main() {
+  one := async {
+    value, err := checked {
+      gate := async { return 1 }
+      gate.wait()
+      zero := 0
+      return 1 / zero
+    }
+    stdo.line(err)
+    return 10
+  }
+  two := async {
+    gate := async { return 2 }
+    gate.wait()
+    raise "otra tarea"
+  } rescue(e) { return 20 }
+  stdo.line(one.result())
+  stdo.line(two.result())
+  defers := async {
+    text := "vivo"
+    defer# { stdo.line(text) }
+    child := async { return 30 }
+    return child.result()
+  }
+  stdo.line(defers.result())
+}

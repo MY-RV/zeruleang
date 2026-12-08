@@ -203,6 +203,9 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 	if f.Name == "main" && f.Owner == nil && f.Module == e.root && e.usesRuntime {
 		name = "zr_main"
 	}
+	if ir.FuncWaits(f) {
+		vis += "async "
+	}
 	return vis + "fn " + name + generic + "(" + strings.Join(ps, ", ") + ")" + ret
 }
 func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {

@@ -173,6 +173,10 @@ func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 				sub[p] = actual
 			}
 		}
+	case *ir.Async:
+		if a, ok := actual.(*ir.Async); ok {
+			inferType(p.Elem, a.Elem, sub)
+		}
 	case *ir.Array:
 		if a, ok := actual.(*ir.Array); ok {
 			inferType(p.Elem, a.Elem, sub)
@@ -446,6 +450,8 @@ func usesParamSeen(t ir.Type, p *ir.TypeParam, seen map[ir.Type]bool) bool {
 				return true
 			}
 		}
+	case *ir.Async:
+		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Array:
 		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Optional:
@@ -467,6 +473,8 @@ func (c *checker) validateStructLayout(st *ir.Struct, p syntax.Pos) {
 		switch t := t.(type) {
 		case *ir.Optional:
 			return walk(t.Elem, indirect, path)
+		case *ir.Async:
+			return walk(t.Elem, true, path)
 		case *ir.Array:
 			return walk(t.Elem, true, path)
 		case *ir.Struct:

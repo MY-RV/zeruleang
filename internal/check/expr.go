@@ -196,6 +196,8 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 
 func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	switch e := e.(type) {
+	case *syntax.TaskExpr:
+		return c.task(e, want)
 	case *syntax.AsExpr:
 		target := c.resolveType(e.Target)
 		u, ok := target.(*ir.Union)
@@ -664,6 +666,11 @@ func (c *checker) floatLit(p syntax.Pos, text, suffix string, neg bool, want ir.
 }
 
 func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
+	if sel, ok := e.Fun.(*syntax.Selector); ok && sel.Associated {
+		if id, ok := sel.X.(*syntax.Ident); ok && id.Name == "Async" {
+			return c.taskCombine(e, sel, want)
+		}
+	}
 	fun := e.Fun
 	var explicit []*syntax.TypeExpr
 	if app, ok := fun.(*syntax.TypeApply); ok {
@@ -751,6 +758,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			}
 		} else {
 			recv = c.expr(f.X, ir.Invalid)
+			if _, ok := recv.Type().(*ir.Async); ok {
+				return c.taskJoin(e, f, recv)
+			}
 			if owner := recv.Type(); owner != ir.Invalid {
 				name := f.Name
 				if name == "[-]" && len(e.Args) == 0 {
@@ -998,6 +1008,8 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		return t
 	}
 	switch e := unparen(e).(type) {
+	case *syntax.TaskExpr:
+		return ir.AsyncOf(c.switchHint(&syntax.SwitchExpr{Label: e.Label, Branches: []*syntax.SwitchBranch{{Body: e.Body}}}))
 	case *syntax.AsExpr:
 		return ir.TupleOf(ir.OptionalOf(c.resolveType(e.Target)), ir.OptionalOf(ir.Error))
 	case *syntax.IntLit:
@@ -1044,6 +1056,26 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			explicit = app.Args
 		}
 		if f, ok := fun.(*syntax.Selector); ok {
+			if a, ok := c.typeHint(f.X).(*ir.Async); ok && !f.Associated {
+				if f.Name == "wait" {
+					return ir.OptionalOf(ir.Error)
+				}
+				if f.Name == "result" {
+					return a.Elem
+				}
+			}
+			if id, ok := f.X.(*syntax.Ident); ok && id.Name == "Async" && f.Associated && len(e.Args) == 1 {
+				if arr, ok := c.typeHint(e.Args[0]).(*ir.Array); ok {
+					if a, ok := arr.Elem.(*ir.Async); ok {
+						if f.Name == "all" {
+							return ir.AsyncOf(ir.ArrayOf(a.Elem))
+						}
+						if f.Name == "race" {
+							return a
+						}
+					}
+				}
+			}
 			var fn *ir.Func
 			if f.Associated {
 				if id, ok := f.X.(*syntax.Ident); ok {

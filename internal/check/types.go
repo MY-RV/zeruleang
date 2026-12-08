@@ -80,6 +80,12 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		t = p
 	} else if te.Name == "Self" && c.fn != nil && c.fn.Owner != nil {
 		t = selfType(c.fn.Owner)
+	} else if te.Name == "Async" {
+		if len(te.Args) != 1 {
+			c.errf(te.Pos, "Async pide un tipo: Async<T>")
+			return ir.Invalid
+		}
+		t = ir.AsyncOf(c.resolveType(te.Args[0]))
 	} else if te.Name == "Iterator" || te.Name == "Iterable" {
 		if len(te.Args) != 1 {
 			c.errf(te.Pos, "%s pide un tipo: %s<T>", te.Name, te.Name)
@@ -123,7 +129,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 	}
 	if len(te.Args) > 0 {
 		switch t.(type) {
-		case *ir.Struct, *ir.Iterator:
+		case *ir.Struct, *ir.Iterator, *ir.Async:
 		default:
 			c.errf(te.Pos, "%s no recibe argumentos de tipo; quita <…>", te.Name)
 		}

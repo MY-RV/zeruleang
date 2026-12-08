@@ -11,8 +11,19 @@ import (
 )
 
 // Emit genera main.rs a partir de la IR.
-func Emit(p *ir.Program, source string) string {
+func Emit(p *ir.Program, source string) string { return EmitWithOptions(p, source, Options{}) }
+
+type Emission struct {
+	Code       string
+	NeedsTokio bool
+}
+
+func EmitWithOptions(p *ir.Program, source string, options Options) string {
+	return EmitArtifact(p, source, options).Code
+}
+func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	e := &emitter{sb: &strings.Builder{}, stringType: "String", vectorType: "Vec", optionType: "Option", errorType: "ZrError", some: "Some", none: "None", names: map[string]bool{}}
+	e.taskRuntime = options.Runtime
 	e.interfaceClones = map[*ir.Interface]string{}
 	e.interfaceTypedClones = map[*ir.Interface]string{}
 	e.interfaceViews = map[*ir.Interface][2]string{}
@@ -139,7 +150,7 @@ func Emit(p *ir.Program, source string) string {
 			e.line("}")
 		}
 	}
-	return e.sb.String()
+	return Emission{Code: e.sb.String(), NeedsTokio: e.usesTasks && e.taskRuntime != "std"}
 }
 
 func visibility(vis string) string {
@@ -324,6 +335,9 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 }
 
 type emitter struct {
+	usesTasks            bool
+	taskRuntime          string
+	async                bool
 	sb                   *strings.Builder
 	ind                  int
 	receiver             *ir.Var
@@ -420,6 +434,9 @@ func (e *emitter) scan(p *ir.Program) {
 			for _, m := range t.Members {
 				typ(m.Type)
 			}
+		case *ir.Async:
+			e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
+			typ(t.Elem)
 		case *ir.Iterator:
 			e.usesIterator = true
 			typ(t.Elem)
@@ -463,6 +480,15 @@ func (e *emitter) scan(p *ir.Program) {
 		}
 		typ(x.Type())
 		switch x := x.(type) {
+		case *ir.Task:
+			for _, v := range x.Captures {
+				variable(v)
+			}
+			stmt(x.Body)
+		case *ir.TaskJoin:
+			expr(x.X)
+		case *ir.TaskCombine:
+			expr(x.X)
 		case *ir.Stringify:
 			expr(x.X)
 		case *ir.UnionTest:
@@ -771,6 +797,8 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		return "&" + e.rustType(t, false)
 	}
 	switch t := t.(type) {
+	case *ir.Async:
+		return "crate::zr_rt::Task<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Iterator:
 		n := "Iterator"
 		if t.Iterable {
@@ -888,10 +916,21 @@ func fmtLit(s string) string {
 // ---- funciones y statements ----
 
 func (e *emitter) fn(f *ir.Func) {
+	priorAsync := e.async
+	e.async = ir.FuncWaits(f)
+	defer func() { e.async = priorAsync }()
 	e.receiver = f.Receiver
 	defer func() { e.receiver = nil }()
 	if f.Name == "main" && f.Owner == nil && f.Module == e.root && e.usesRuntime {
-		e.line("fn main() { zr_rt::run(zr_main) }")
+		if e.usesTasks {
+			call := "zr_main();"
+			if ir.FuncWaits(f) {
+				call = "zr_main().await;"
+			}
+			e.line("fn main() { zr_rt::run_tasks(async { %s }) }", call)
+		} else {
+			e.line("fn main() { zr_rt::run(zr_main) }")
+		}
 		e.line("")
 	}
 	e.line("%s {", e.fnSignature(f))
@@ -1266,6 +1305,18 @@ func (e *emitter) operand(x ir.Expr, p int, right bool) string {
 func (e *emitter) expr(x ir.Expr, c ctx) string {
 	x = e.captureExpr(x)
 	switch x := x.(type) {
+	case *ir.Task:
+		return e.taskExpr(x)
+	case *ir.TaskJoin:
+		method := "wait"
+		mode := natural
+		if x.Result {
+			method, mode = "result", owned
+		}
+		code := "(" + e.expr(x.X, mode) + ")." + method + "().await"
+		return e.valueAdapt(code, x.Type(), c)
+	case *ir.TaskCombine:
+		return "crate::zr_rt::" + x.Name + "(" + e.expr(x.X, owned) + ")"
 	case *ir.Stringify:
 		if optional, ok := x.X.Type().(*ir.Optional); ok {
 			name := e.fresh()
@@ -1592,6 +1643,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			args = append([]string{e.argument(x.Receiver, &ir.Var{Type: x.Receiver.Type(), Generic: true})}, args...)
 		}
 		code := callee + "(" + strings.Join(args, ", ") + ")"
+		if ir.FuncWaits(x.Func) {
+			code = "::std::boxed::Box::pin(" + code + ").await"
+		}
 		if x.Func.Ret == ir.String {
 			return adapt(code, c, true)
 		}

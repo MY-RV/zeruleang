@@ -1,0 +1,48 @@
+failLater(): i32 { raise "falló" }
+main() {
+  failed: Async<i32> = async {
+    defer { stdo.line("limpieza fallida") }
+    return failLater()
+  }
+  stdo.line(failed.wait())
+  stdo.line(failed.wait())
+  {
+    stdo.line(failed.result())
+  } rescue(e) { stdo.line("propagado: {e}") }
+  recovered := thread#cpu {
+    defer { stdo.line("limpieza hilo") }
+    raise "cpu"
+  } rescue(e) {
+    stdo.line("rescatado: {e}")
+    return 9
+  }
+  stdo.line(recovered.result())
+  joined := async {
+    inner := async { return 8 }
+    defer { stdo.line("limpieza espera") }
+    return inner.result()
+  }
+  stdo.line(joined.result())
+  nested := thread {
+    local := async { return 5 }
+    return local.result()
+  }
+  stdo.line(nested.result())
+  native: Async<i32> = async {
+    zero := 0
+    return 1 / zero
+  }
+  stdo.line(native.wait())
+  good := async { return 2 }
+  bad: Async<i32> = async { raise "all" }
+  combined := Async:all([good, bad])
+  stdo.line(combined.wait())
+  raceBad: Async<i32> = async { raise "race" }
+  stdo.line(raceBad.wait())
+  loser := async { return 7 }
+  racing := Async:race([raceBad, loser])
+  stdo.line(racing.wait())
+  array: [Async<i32>] = []
+  empty := Async:all(array).result()
+  stdo.line(empty.len)
+}

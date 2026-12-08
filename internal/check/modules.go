@@ -532,6 +532,35 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	for _, file := range files {
 		prog.Funcs = append(prog.Funcs, cs[file].module.Defaults...)
 	}
+	ir.InferWaits(prog)
+	for _, file := range files {
+		c := cs[file]
+		for _, fn := range c.module.Funcs {
+			if fn.Waits && (fn.Protocol || fn.Name == "next" && fn.Owner != nil) {
+				c.errf(funcDecls[fn].Pos, "todavía no: este protocolo espera; espera primero en una función normal")
+			}
+			if fn.Waits && fn.Owner != nil {
+				for _, iface := range prog.Interfaces {
+					for _, methods := range iface.MethodSets {
+						for _, method := range methods {
+							for method.Origin != nil {
+								method = method.Origin
+							}
+							if method == fn {
+								c.errf(funcDecls[fn].Pos, "todavía no: métodos que esperan mediante interfaces; usa el tipo concreto sin interface")
+							}
+						}
+					}
+				}
+			}
+			ir.Walk(fn.Body, func(node any) bool {
+				if d, ok := node.(*ir.Defer); ok && ir.Waits(d.Body) {
+					c.errf(funcDecls[fn].Pos, "todavía no: defer que espera; espera antes de registrar la limpieza")
+				}
+				return true
+			})
+		}
+	}
 	var errs []syntax.Error
 	for _, file := range files {
 		errs = append(errs, cs[file].errs...)
@@ -674,6 +703,8 @@ func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 			c.errf(p, "el tipo %s es loc; usa itn o pub para exponerlo a otro archivo", t.Name)
 			return false
 		}
+	case *ir.Async:
+		return c.typeVisible(t.Elem, p)
 	case *ir.Array:
 		return c.typeVisible(t.Elem, p)
 	case *ir.Optional:

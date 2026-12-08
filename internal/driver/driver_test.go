@@ -1,6 +1,7 @@
 package driver
 
 import (
+	"context"
 	"flag"
 	"io/fs"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 var update = flag.Bool("update", false, "reescribe los .rs esperados")
@@ -162,11 +164,13 @@ func TestRun(t *testing.T) {
 			continue
 		}
 		t.Run(strings.TrimPrefix(f, filepath.Join(root, "ok")+string(filepath.Separator)), func(t *testing.T) {
-			bin, err := Build(f, false)
+			bin, err := BuildWithOptions(f, false, Options{Runtime: "std"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			out, err := exec.Command(bin).Output()
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			out, err := exec.CommandContext(ctx, bin).Output()
 			if err != nil {
 				t.Fatal(err)
 			}

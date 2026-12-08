@@ -1,0 +1,273 @@
+package rust
+
+import (
+	"github.com/my-rv/zeruleang/internal/ir"
+	"strings"
+)
+
+// Options is internal until zerulean.comp exposes runtime.use.
+type Options struct{ Runtime string }
+
+func (e *emitter) taskExpr(task *ir.Task) string {
+	return strings.TrimSpace(e.buffered(func() {
+		e.line("{")
+		e.ind++
+		priorNames, priorOwned := e.captureNames, e.captureOwned
+		e.captureNames = map[*ir.Var]string{}
+		e.captureOwned = map[*ir.Var]bool{}
+		for v, n := range priorNames {
+			e.captureNames[v] = n
+		}
+		for v, b := range priorOwned {
+			e.captureOwned[v] = b
+		}
+		for _, v := range task.Captures {
+			name := e.fresh("capture")
+			e.line("let mut %s = %s;", name, e.expr(&ir.VarRef{Var: v}, owned))
+			e.captureNames[v], e.captureOwned[v] = name, true
+		}
+		launch := "spawn"
+		if task.Thread {
+			launch = "thread"
+		}
+		e.line("crate::%s::%s(move || async move {", e.runtime, launch)
+		e.ind++
+		catches, checked, async := e.catches, e.checked, e.async
+		e.catches, e.checked, e.async = nil, "", true
+		e.rescueValue(task.Body, task.T.Elem, task.Label)
+		e.catches, e.checked, e.async = catches, checked, async
+		e.ind--
+		e.line("})")
+		e.captureNames, e.captureOwned = priorNames, priorOwned
+		e.ind--
+		e.line("}")
+	}))
+}
+
+func (e *emitter) taskSupport() {
+	code := taskRuntime
+	code = strings.ReplaceAll(code, "$ERROR", "super::"+e.errorType)
+	if e.usesChecked {
+		code = strings.ReplaceAll(code, "origin: None } }", "origin: CURRENT_ORIGIN.with(|c| c.get()) } }")
+		code = strings.ReplaceAll(code, "// SAVE_PANIC", "let original_panic = PANIC_ORIGIN.with(|p| p.get());")
+		code = strings.ReplaceAll(code, "// RESTORE_PANIC", "PANIC_ORIGIN.with(|p| p.set(original_panic));")
+		code = strings.ReplaceAll(code, "// SAVE_ORIGIN", "let previous = CURRENT_ORIGIN.with(|c| c.replace(this.origin));")
+		code = strings.ReplaceAll(code, "// RESTORE_ORIGIN", "this.origin = CURRENT_ORIGIN.with(|c| c.replace(previous));")
+	}
+	for _, line := range strings.Split(strings.TrimSpace(code), "\n") {
+		e.line("%s", line)
+	}
+	if e.taskRuntime == "std" {
+		for _, line := range strings.Split(strings.TrimSpace(stdTaskRuntime), "\n") {
+			e.line("%s", line)
+		}
+	} else {
+		for _, line := range strings.Split(strings.TrimSpace(tokioTaskRuntime), "\n") {
+			e.line("%s", line)
+		}
+	}
+}
+
+const taskRuntime = `
+use ::std::future::Future;
+use ::std::pin::Pin;
+use ::std::task::{Context, Poll, Waker};
+use ::std::sync::{Arc, Mutex};
+use ::std::sync::atomic::{AtomicUsize, AtomicU64, Ordering};
+static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+static FINISHED: AtomicU64 = AtomicU64::new(1);
+struct State<T> {
+    value: Option<Result<Option<T>, ::std::string::String>>,
+    order: u64,
+    observed: bool,
+    handles: usize,
+    wakers: Vec<Waker>,
+}
+pub(crate) struct Task<T> { state: Arc<Mutex<State<T>>> }
+impl<T> Clone for Task<T> {
+    fn clone(&self) -> Self {
+        self.state.lock().unwrap().handles += 1;
+        Self { state: self.state.clone() }
+    }
+}
+impl<T> Drop for Task<T> {
+    fn drop(&mut self) {
+        let mut s = self.state.lock().unwrap();
+        s.handles -= 1;
+        if s.handles == 0 && !s.observed {
+            if let Some(Err(error)) = &s.value { eprintln!("tarea huérfana: {}", error); }
+        }
+    }
+}
+fn receipt<T>() -> Task<T> {
+    ACTIVE.fetch_add(1, Ordering::SeqCst);
+    Task { state: Arc::new(Mutex::new(State { value: None, order: 0, observed: false, handles: 1, wakers: Vec::new() })) }
+}
+fn complete<T>(state: Arc<Mutex<State<T>>>, value: Result<T, Box<dyn ::std::any::Any + Send>>) {
+    let value = value.map(Some).map_err(|error| message(error.as_ref()));
+    let wakers = {
+        let mut s = state.lock().unwrap();
+        if s.handles == 0 && !s.observed {
+            if let Err(error) = &value { eprintln!("tarea huérfana: {}", error); }
+        }
+        s.order = FINISHED.fetch_add(1, Ordering::SeqCst);
+        s.value = Some(value);
+        ::std::mem::take(&mut s.wakers)
+    };
+    ACTIVE.fetch_sub(1, Ordering::SeqCst);
+    for waker in wakers { waker.wake(); }
+}
+fn listen<T>(s: &mut State<T>, cx: &Context<'_>) {
+    if !s.wakers.iter().any(|w| w.will_wake(cx.waker())) { s.wakers.push(cx.waker().clone()); }
+}
+impl<T> Task<T> {
+    pub(crate) async fn wait(&self) -> Option<$ERROR> {
+        ::std::future::poll_fn(|cx| {
+            let mut s = self.state.lock().unwrap();
+            s.observed = true;
+            match &s.value {
+                Some(Ok(_)) => Poll::Ready(None),
+                Some(Err(error)) => Poll::Ready(Some($ERROR { msg: error.clone() })),
+                None => { listen(&mut s, cx); Poll::Pending }
+            }
+        }).await
+    }
+    pub(crate) async fn result(self) -> T {
+        if let Some(error) = self.wait().await { fail(&error.msg, None); }
+        let value = {
+            let mut s = self.state.lock().unwrap();
+            match s.value.as_mut().unwrap() { Ok(value) => value.take(), Err(_) => unreachable!() }
+        };
+        value.unwrap_or_else(|| fail("el resultado de la tarea ya fue retirado", None))
+    }
+}
+// Own the pinned future: catching each poll also catches cleanup during unwinding.
+pub(super) struct Catch<F> { future: Option<Pin<Box<F>>>, origin: Option<u64> }
+pub(super) fn catch_future<F: Future>(future: F) -> Catch<F> { Catch { future: Some(Box::pin(future)), origin: None } }
+impl<F: Future> Future for Catch<F> {
+    type Output = Result<F::Output, Box<dyn ::std::any::Any + Send>>;
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        let this = self.get_mut();
+        // SAVE_ORIGIN
+        let value = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| this.future.as_mut().unwrap().as_mut().poll(cx)));
+        let value = match value {
+            Ok(Poll::Pending) => Poll::Pending,
+            Ok(Poll::Ready(v)) => match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| drop(this.future.take()))) {
+                Ok(()) => Poll::Ready(Ok(v)), Err(e) => Poll::Ready(Err(e)),
+            },
+            Err(e) => {
+                // SAVE_PANIC
+                let _ = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| drop(this.future.take())));
+                // RESTORE_PANIC
+                Poll::Ready(Err(e))
+            }
+        };
+        // RESTORE_ORIGIN
+        value
+    }
+}
+pub(super) fn all<T: 'static>(tasks: Vec<Task<T>>) -> Task<Vec<T>> {
+    for t in &tasks { t.state.lock().unwrap().observed = true; }
+    spawn(move || async move {
+        let failure = ::std::future::poll_fn(|cx| {
+            let mut pending = false;
+            let mut failure = None;
+            for task in &tasks {
+                let mut s = task.state.lock().unwrap();
+                match &s.value {
+                    Some(Err(error)) => {
+                        if failure.as_ref().map_or(true, |(order, _)| s.order < *order) { failure = Some((s.order, error.clone())); }
+                    }
+                    Some(Ok(_)) => {},
+                    None => { pending = true; listen(&mut s, cx); }
+                }
+            }
+            if failure.is_some() || !pending { Poll::Ready(failure) } else { Poll::Pending }
+        }).await;
+        if let Some((_, error)) = failure { fail(&error, None); }
+        let mut values = Vec::with_capacity(tasks.len());
+        for task in tasks { values.push(task.result().await); }
+        values
+    })
+}
+pub(super) fn race<T: 'static>(tasks: Vec<Task<T>>) -> Task<T> {
+    for t in &tasks { t.state.lock().unwrap().observed = true; }
+    spawn(move || async move {
+        let winner = ::std::future::poll_fn(|cx| {
+            let mut winner = None;
+            for (index, task) in tasks.iter().enumerate() {
+                let mut s = task.state.lock().unwrap();
+                if s.value.is_some() {
+                    if winner.map_or(true, |(_, order)| s.order < order) { winner = Some((index, s.order)); }
+                } else { listen(&mut s, cx); }
+            }
+            match winner { Some((index, _)) => Poll::Ready(index), None => Poll::Pending }
+        }).await;
+        tasks.into_iter().nth(winner).unwrap().result().await
+    })
+}
+pub(super) fn thread<T, F, Fut>(body: F) -> Task<T>
+where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> {
+    let task = receipt();
+    let state = task.state.clone();
+    ::std::thread::spawn(move || { complete(state, execute(catch_future(body()))); });
+    task
+}
+pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
+    run(|| {});
+    let result = execute(catch_future(main));
+    while ACTIVE.load(Ordering::SeqCst) != 0 { ::std::thread::sleep(::std::time::Duration::from_millis(1)); }
+    if let Err(error) = result {
+        eprintln!("limitación: {}", message(error.as_ref()));
+        ::std::process::exit(1);
+    }
+}
+`
+
+const tokioTaskRuntime = `
+pub(super) fn spawn<T: 'static, F, Fut>(body: F) -> Task<T>
+where F: FnOnce() -> Fut + 'static, Fut: Future<Output = T> + 'static {
+    let task = receipt();
+    let state = task.state.clone();
+    ::tokio::task::spawn_local(async move { complete(state, catch_future(body()).await); });
+    task
+}
+fn execute<F: Future>(future: F) -> F::Output {
+    let runtime = ::tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let local = ::tokio::task::LocalSet::new();
+    let value = local.block_on(&runtime, future);
+    runtime.block_on(local);
+    value
+}
+`
+
+// A local cooperative executor built solely on std threads, futures and wakers.
+const stdTaskRuntime = `
+::std::thread_local! {
+    static READY: ::std::cell::RefCell<Vec<Pin<Box<dyn Future<Output = ()>>>>> = ::std::cell::RefCell::new(Vec::new());
+}
+struct ThreadWake(::std::thread::Thread);
+impl ::std::task::Wake for ThreadWake { fn wake(self: Arc<Self>) { self.0.unpark(); } }
+pub(super) fn spawn<T: 'static, F, Fut>(body: F) -> Task<T>
+where F: FnOnce() -> Fut + 'static, Fut: Future<Output = T> + 'static {
+    let task = receipt();
+    let state = task.state.clone();
+    READY.with(|q| q.borrow_mut().push(Box::pin(async move { complete(state, catch_future(body()).await); })));
+    task
+}
+fn execute<F: Future>(future: F) -> F::Output {
+    let mut future = Box::pin(future);
+    let waker = Waker::from(Arc::new(ThreadWake(::std::thread::current())));
+    let mut cx = Context::from_waker(&waker);
+    let mut value = None;
+    loop {
+        if value.is_none() { if let Poll::Ready(v) = future.as_mut().poll(&mut cx) { value = Some(v); } }
+        let pending = READY.with(|q| ::std::mem::take(&mut *q.borrow_mut()));
+        for mut task in pending {
+            if task.as_mut().poll(&mut cx).is_pending() { READY.with(|q| q.borrow_mut().push(task)); }
+        }
+        if value.is_some() && READY.with(|q| q.borrow().is_empty()) { return value.unwrap(); }
+        ::std::thread::park_timeout(::std::time::Duration::from_millis(1));
+    }
+}
+`

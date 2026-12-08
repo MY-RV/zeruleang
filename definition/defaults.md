@@ -350,3 +350,52 @@ Formato: regla · referente · ejemplo corto.
   al seleccionar un campo de unión. Para acceder al payload de una unión se estrecha
   primero con un `switch` tipado; no se inventan campos comunes entre sus miembros.
   · Nominalidad y narrowing de zerulean, Rust (acceso a payloads por patrón)
+
+## Tareas y espera inferida
+
+- `async { … }` y `thread { … }` infieren `Async<T>` (sin retorno: una tarea sin valor).
+  `return`, `return#` y `defer#` se detienen en la tarea; etiquetas y loops externos no
+  cruzan ese límite. La forma corta `async f()` / `thread f()` retorna la llamada.
+  Se aceptan etiquetas, `()`, `({})` y `rescue`; las opciones con campos esperan sus
+  respectivas funcionalidades (tokens, cancelación, etc.). · Scopes de funciones de Rust,
+  anatomía de bloques y forma corta decididas por zerulean
+- Capturar mueve el valor completo del launcher, incluso cuando solo se lee dentro de
+  la tarea; los valores copiables se copian. Un préstamo dueño de otro scope se rechaza:
+  crea `clone x` en el launcher o recibe `*T`. Usar un dueño después de capturarlo es error.
+  · Propiedad de closures `move` de Rust; contrato de esta implementación
+- `.wait()` presta el handle y puede repetirse; devuelve `error?`. `.result()` espera si
+  hace falta, propaga el fallo con `raise` y consume el handle para entregar el `T` propio.
+  Un parámetro que llama `.result()` necesita `*Async<T>`. `clone` del handle comparte la
+  tarea y su finalización, sin relanzarla: solo se puede retirar el resultado una vez;
+  un segundo retiro se detiene con una limitación rescatable. · Rust (`JoinHandle` y
+  extracción por valor), regla zerulean de separar finalización y resultado
+- `Async:all([tareas])` y `Async:race([tareas])` consumen un array homogéneo de handles.
+  `all` conserva el orden de entrada de los valores y falla en cuanto observa un fallo;
+  `race` entrega la primera finalización, buena o mala, según el orden de finalización.
+  Las otras tareas siguen corriendo. `all([])` tiene éxito con array vacío (anota el tipo
+  del array); `race([])` permanece pendiente. `any` / `allSettled` y las opciones de los
+  combinadores responden «todavía no». · JS (`Promise.all`, `Promise.race`)
+- La espera se infiere hasta un punto fijo por llamadas directas, métodos y genéricos;
+  lanzar una tarea no colorea al launcher. Por ahora el color de una definición genérica
+  se comparte entre sus instancias y las llamadas que esperan se fijan en caja para
+  admitir recursión. Protocolos, métodos mediante interfaces y `defer` que esperan
+  responden «todavía no»; espera primero en una función normal. · Efectos de Flix,
+  futuros recursivos de Rust; límites explícitos del backend actual
+- Runtime por defecto: tokio, detrás de `zr_rt`, con scheduler de un hilo y `LocalSet`.
+  Los futuros locales permiten limpieza con capturas no trasladables sin inventar `Send`.
+  `thread` siempre crea un hilo del sistema operativo y un executor para sus esperas;
+  todavía no traslada interfaces, iteradores borrados o tipos genéricos sin prueba de
+  transferencia. · Tokio (`LocalSet`), Rust (`Send`)
+- La opción interna `driver.Options{Runtime: "std"}` selecciona un executor cooperativo
+  con `std::thread`, futuros y wakers, sin dependencias ni red. Los tests ejecutables lo
+  usan; los goldens emiten tokio. `runtime.use` en `zerulean.comp` queda para la integración de
+  configuración. El driver agrega tokio a Cargo.toml solo cuando la IR necesita tareas
+  y el runtime elegido es tokio; programas sin tareas conservan su Rust habitual.
+  · Backend intercambiable decidido por zerulean; std como fallback de pruebas offline
+- Al terminar main se drenan las tareas locales y se esperan los hilos lanzados; no hay
+  cancelación implícita por soltar un handle. Una tarea pendiente sin fin también mantiene
+  vivo el programa. Un fallo huérfano se registra una vez en stderr, al terminar o al
+  liberarse el último handle no observado, y el programa continúa. `rescue` corre dentro
+  de la tarea aunque no haya quien espere; `defer` corre antes de observar su finalización.
+  TODO: warning estático de tareas huérfanas (el compilador aún no tiene warnings).
+  · Rust (propiedad y limpieza), decisión zerulean de fallos huérfanos; drenaje estructurado

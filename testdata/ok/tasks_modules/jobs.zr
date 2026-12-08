@@ -1,0 +1,2 @@
+itn make(): Async<i32> { return async { return 23 } }
+itn load(): i32 { return make().result() }

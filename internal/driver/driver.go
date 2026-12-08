@@ -22,17 +22,31 @@ type Diagnostics struct{ Text string }
 
 func (d *Diagnostics) Error() string { return d.Text }
 
+// Options selects the internal runtime; the empty value means tokio.
+type Options struct{ Runtime string }
+
 // Compile lee el módulo de entrada y sus imports transitivos.
-func Compile(path string) (string, error) {
+func Compile(path string) (string, error) { return CompileWithOptions(path, Options{}) }
+func CompileWithOptions(path string, options Options) (string, error) {
 	src, err := os.ReadFile(path)
 	if err != nil {
 		return "", err
 	}
-	return CompileSource(path, string(src))
+	return CompileSourceWithOptions(path, string(src), options)
 }
 
 // CompileSource compila src como entrada; los imports se leen junto a path.
 func CompileSource(path, src string) (string, error) {
+	return CompileSourceWithOptions(path, src, Options{})
+}
+func CompileSourceWithOptions(path, src string, options Options) (string, error) {
+	out, err := compileSource(path, src, options)
+	return out.Code, err
+}
+func compileSource(path, src string, options Options) (rust.Emission, error) {
+	if options.Runtime != "" && options.Runtime != "tokio" && options.Runtime != "std" {
+		return rust.Emission{}, fmt.Errorf("runtime desconocido %q: usa tokio o std", options.Runtime)
+	}
 	var files []*syntax.File
 	sources := map[string]string{}
 	loaded := map[string]*syntax.File{}
@@ -92,10 +106,10 @@ func CompileSource(path, src string) (string, error) {
 		var p *ir.Program
 		p, errs = check.CheckProgram(files)
 		if len(errs) == 0 {
-			return rust.Emit(p, filepath.Base(path)), nil
+			return rust.EmitArtifact(p, filepath.Base(path), rust.Options{Runtime: options.Runtime}), nil
 		}
 	}
-	return "", &Diagnostics{Text: FormatSources(sources, errs)}
+	return rust.Emission{}, &Diagnostics{Text: FormatSources(sources, errs)}
 }
 
 // Format conserva el formato de diagnósticos de un único archivo.
@@ -151,7 +165,15 @@ func crateName(path string) string {
 
 // Build compila path a un ejecutable y devuelve su ruta. release = optimizado.
 func Build(path string, release bool) (string, error) {
-	code, err := Compile(path)
+	return BuildWithOptions(path, release, Options{})
+}
+func BuildWithOptions(path string, release bool, options Options) (string, error) {
+	src, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	outCode, err := compileSource(path, string(src), options)
+	code := outCode.Code
 	if err != nil {
 		return "", err
 	}
@@ -177,6 +199,9 @@ edition = "2021"
 [profile.release]
 overflow-checks = true
 `, name)
+	if outCode.NeedsTokio {
+		toml += "\n[dependencies]\ntokio = { version = \"1\", features = [\"rt\"] }\n"
+	}
 	if err := writeIfChanged(filepath.Join(dir, "Cargo.toml"), toml); err != nil {
 		return "", err
 	}

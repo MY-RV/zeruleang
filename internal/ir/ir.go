@@ -38,6 +38,7 @@ const (
 	KSelf
 	KTypeParam
 	KIterator
+	KAsync
 )
 
 // Type es un tipo de zerulean. Los tipos se internan: dos tipos iguales son el mismo
@@ -281,6 +282,7 @@ type Program struct {
 }
 
 type Func struct {
+	Waits        bool
 	StaticSelf   map[int]bool
 	TypeParams   []*TypeParam
 	Origin       *Func
@@ -831,6 +833,8 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 		if a := sub[t]; a != nil {
 			return a
 		}
+	case *Async:
+		return AsyncOf(Substitute(t.Elem, sub))
 	case *Array:
 		return ArrayOf(Substitute(t.Elem, sub))
 	case *Optional:

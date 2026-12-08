@@ -11,6 +11,8 @@ func substituteSelf(t, self ir.Type) ir.Type {
 		return self
 	}
 	switch t := t.(type) {
+	case *ir.Async:
+		return ir.AsyncOf(substituteSelf(t.Elem, self))
 	case *ir.Array:
 		return ir.ArrayOf(substituteSelf(t.Elem, self))
 	case *ir.Optional:

@@ -1,0 +1,6 @@
+import { make, load } from "./jobs"
+main() {
+  stdo.line(load())
+  task := thread { return load() }
+  stdo.line(task.result())
+}

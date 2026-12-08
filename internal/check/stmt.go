@@ -92,6 +92,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		return c.assign(s)
 
 	case *syntax.ExprStmt:
+		if task, ok := s.X.(*syntax.TaskExpr); ok {
+			return &ir.ExprStmt{X: c.task(task, ir.Invalid)}
+		}
 		if _, ok := s.X.(*syntax.RaiseExpr); ok {
 			return &ir.ExprStmt{X: c.expr(s.X, ir.Invalid)}
 		}
@@ -114,6 +117,16 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 	case *syntax.DeferStmt:
 		return c.deferStmt(s)
 	case *syntax.ReturnStmt:
+		if s.Function && c.taskReturn != nil {
+			if !c.deferAllows(c.taskReturn) {
+				c.errf(s.Pos, "return no sale de un defer; mueve la salida fuera del defer")
+			}
+			prior := c.blockReturn
+			c.blockReturn = c.taskReturn
+			r := c.blockExit(s)
+			c.blockReturn = prior
+			return r
+		}
 		if !s.Function {
 			for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
 				if s.Label != "" && ctx.name == s.Label || s.Label == "" && ctx.implicit {

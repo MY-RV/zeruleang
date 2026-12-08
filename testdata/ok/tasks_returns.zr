@@ -1,0 +1,26 @@
+parse(): i32?, error? { return nil, error("dato inválido") }
+outer(): i32 {
+  {
+    t := async { return 4 }
+    return# t.result()
+  } rescue(e) { return# 5 }
+}
+main() {
+  pair := async parse()
+  stdo.line(pair.wait())
+  value, dataError := pair.result()
+  stdo.line(value)
+  stdo.line(dataError)
+  other := thread { return 3, "tres" }
+  n, label := other.result()
+  stdo.line("{n}: {label}")
+  stdo.line(outer())
+  nested := async {
+    defer# { stdo.line("fin tarea") }
+    { return# 6 }
+  }
+  stdo.line(nested.result())
+  empty: Async<[i32]> = Async:all([])
+  values := empty.result()
+  stdo.line(values.len)
+}

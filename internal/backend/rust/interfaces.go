@@ -238,6 +238,8 @@ func implementationParams(t ir.Type) []*ir.TypeParam {
 				seen[t] = true
 				out = append(out, t)
 			}
+		case *ir.Async:
+			walk(t.Elem)
 		case *ir.Array:
 			walk(t.Elem)
 		case *ir.Optional:

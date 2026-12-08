@@ -10,7 +10,7 @@ import (
 )
 
 // Nombres del preludio: no se pueden declarar.
-var prelude = map[string]bool{"stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true}
+var prelude = map[string]bool{"Async": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true}
 
 type varInfo struct {
 	group *ir.GroupValue
@@ -136,6 +136,7 @@ type loan struct {
 }
 
 type checker struct {
+	taskReturn        *blockReturn
 	deferViews        map[*ir.Var]bool
 	deferredMut       map[string]map[*ir.Var]bool
 	deferReturns      []*blockReturn

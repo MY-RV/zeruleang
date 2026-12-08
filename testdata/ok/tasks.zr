@@ -1,0 +1,30 @@
+read(t: *Async<i32>): i32 { return t.result() }
+relay(t: *Async<i32>): i32 { return read(t) }
+recur(n: i32): i32 {
+  if n == 0 { return (async { return 7 }).result() }
+  return recur(n - 1)
+}
+main() {
+  text := "capturado"
+  job: Async<string> = async#job({}) {
+    defer# { stdo.line("limpieza") }
+    return#job text
+  }
+  err := job.wait()
+  stdo.line(err)
+  stdo.line(job.wait())
+  stdo.line(job.result())
+  heavy := thread { return 40 + 2 }
+  stdo.line(relay(heavy))
+  stdo.line(recur(2))
+  a := async { return 1 }
+  b := async { return 2 }
+  values := Async:all([a, b]).result()
+  for v in values { stdo.line(v) }
+  c := async { return 3 }
+  d := async { return 4 }
+  first := Async:race([c, d])
+  stdo.line(first.wait())
+  winner := first.result()
+  stdo.line(winner == 3 || winner == 4)
+}
