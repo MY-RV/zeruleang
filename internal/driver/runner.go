@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Runner es dónde corren cargo y los ejecutables generados. Por seguridad, Rust no vive en el
@@ -143,8 +144,11 @@ func (r *Runner) Apply(writes map[string]string, removes []string) error {
 	}
 	var buf bytes.Buffer
 	tw := tar.NewWriter(&buf)
+	// La fecha importa: cargo decide si recompilar comparando mtimes. Sin ella el tar deja 1970 y
+	// cargo puede reusar un binario viejo aunque main.rs cambió. Además tar -m usa la hora de la VM.
+	now := time.Now()
 	for path, content := range changed {
-		if err := tw.WriteHeader(&tar.Header{Name: path, Mode: 0o644, Size: int64(len(content)), Typeflag: tar.TypeReg}); err != nil {
+		if err := tw.WriteHeader(&tar.Header{Name: path, Mode: 0o644, Size: int64(len(content)), Typeflag: tar.TypeReg, ModTime: now}); err != nil {
 			return err
 		}
 		if _, err := tw.Write([]byte(content)); err != nil {
@@ -154,7 +158,7 @@ func (r *Runner) Apply(writes map[string]string, removes []string) error {
 	if err := tw.Close(); err != nil {
 		return err
 	}
-	script := `set -e; for f in "$@"; do rm -f -- "$f"; done; tar -x -P -f - --no-same-owner`
+	script := `set -e; for f in "$@"; do rm -f -- "$f"; done; tar -x -m -P -f - --no-same-owner`
 	args := append([]string{"shell", r.VM, "--", "bash", "-c", script, "apply"}, existing...)
 	cmd := exec.Command("limactl", args...)
 	cmd.Stdin = &buf
