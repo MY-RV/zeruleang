@@ -1891,6 +1891,18 @@ first := for v in xs {                     // i32?: el primer return gana; si no
 ```
 
 - Un `break` en un bloque que da valor es un camino sin valor (nil).
+- **Bloques tipables** (Minor 2026-12-08), como cualquier función: el header lleva el tipo,
+  `type#tag(args): T { body } rescue(e) { }`. El tipo escrito manda sobre la inferencia.
+
+```zr
+x := if(ok): string { … }      // todos los caminos deben devolver; si no, no compila
+x: string = if(ok) { … }       // lo mismo, con el tipo en la variable
+y := if(ok): string? { … }     // nil aceptado a propósito
+t := async(): i32 { … }        // Async<i32>: el tipo es del body, la envoltura va afuera
+n := checked: i32 { … }        // i32?, error?
+```
+
+- Pendiente: dónde va el tipo en headers encadenados.
 - Los headers encadenados dan el valor al bloque de afuera: el `return` de adentro atraviesa los
   bloques de flujo hasta el que se usa como valor.
 
