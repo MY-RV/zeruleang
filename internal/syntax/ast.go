@@ -88,6 +88,7 @@ type Param struct {
 
 // TypeExpr: [&|*](Nombre | [T])[?]
 type TypeExpr struct {
+	Ref      *TypeExpr
 	Function bool
 	Params   []*Param
 	Ret      *TypeExpr

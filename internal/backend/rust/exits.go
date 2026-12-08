@@ -341,6 +341,14 @@ func (e *emitter) emitDefer(s *ir.Defer) {
 	priorAsync := e.async
 	e.async = false
 	defer func() { e.async = priorAsync }()
+	priorLocks := e.sharedLocks
+	e.sharedLocks = append([]sharedGuard{}, priorLocks...)
+	for i, guard := range priorLocks {
+		pointer := e.fresh("defer_lock")
+		e.line("let %s = &raw mut *%s;", pointer, guard.Name)
+		e.sharedLocks[i].Name = pointer
+	}
+	defer func() { e.sharedLocks = priorLocks }()
 	moved := map[*ir.Var]bool{}
 	for _, v := range s.Moves {
 		moved[v] = true
@@ -362,6 +370,11 @@ func (e *emitter) emitDefer(s *ir.Defer) {
 			e.captureNames[v] = name
 			e.captureOwned[v] = true
 		} else {
+			if _, key := v.Type.(*ir.Ref); key {
+				e.line("let %s = (%s).clone();", name, e.expr(&ir.VarRef{Var: v}, natural))
+				e.captureNames[v], e.captureOwned[v] = name, true
+				continue
+			}
 			if !e.captureOwned[v] && v.Mode == "&" && (ir.IsOwned(v.Type) || v.Type.Kind() == ir.KStruct) {
 				e.line("let %s = &raw mut *%s;", name, e.varName(v))
 				e.captureNames[v] = "(&mut *" + name + ")"
@@ -484,6 +497,9 @@ func (e *emitter) runtimeSupport() {
 	e.line("else { message.to_string() }")
 	e.ind--
 	e.line("}")
+	if e.usesRefs {
+		e.refSupport()
+	}
 	if e.usesTasks {
 		e.taskSupport()
 	}

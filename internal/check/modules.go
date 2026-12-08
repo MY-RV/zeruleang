@@ -538,6 +538,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	}
 	ir.InferWaits(prog)
 	for _, file := range files {
+		cs[file].checkSharedWaits()
+	}
+	for _, file := range files {
 		c := cs[file]
 		for _, fn := range c.module.Funcs {
 			if fn.Waits && (fn.Protocol || fn.Name == "next" && fn.Owner != nil) {

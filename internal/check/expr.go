@@ -9,7 +9,7 @@ import (
 )
 
 func (c *checker) cond(e syntax.Expr) ir.Expr {
-	x := c.optionalExpr(e)
+	x := c.readShared(c.optionalExpr(e), e.ExprPos())
 	if o, ok := x.Type().(*ir.Optional); ok {
 		if o.Elem == ir.Bool {
 			return &ir.OptionalTruth{X: x}
@@ -36,6 +36,11 @@ func (c *checker) optionalExpr(e syntax.Expr) ir.Expr {
 
 func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
 	got := x.Type()
+	if source, ok := got.(*ir.Ref); ok {
+		if target, ok := want.(*ir.Ref); ok && source.Elem == target.Elem && !target.Auto {
+			return
+		}
+	}
 	if g, ok := got.(*ir.Function); ok {
 		if w, ok := want.(*ir.Function); ok {
 			if functionFits(g, w) {
@@ -141,7 +146,7 @@ func (c *checker) operands(x, y syntax.Expr, want ir.Type) (ir.Expr, ir.Expr) {
 
 func (c *checker) checkOperands(x, y syntax.Expr, want ir.Type, hold bool) (ir.Expr, ir.Expr) {
 	if isUntyped(x) && !isUntyped(y) {
-		ye := c.expr(y, want)
+		ye := c.readShared(c.expr(y, want), y.ExprPos())
 		hint := ye.Type()
 		if o, ok := hint.(*ir.Optional); ok {
 			hint = o.Elem
@@ -149,10 +154,10 @@ func (c *checker) checkOperands(x, y syntax.Expr, want ir.Type, hold bool) (ir.E
 		return c.expr(x, hint), ye
 	}
 	if c.typeHint(y).Kind() == ir.KUnion && c.typeHint(x).Kind() != ir.KUnion {
-		ye := c.expr(y, want)
+		ye := c.readShared(c.expr(y, want), y.ExprPos())
 		return c.expr(x, ye.Type()), ye
 	}
-	xe := c.expr(x, want)
+	xe := c.readShared(c.expr(x, want), x.ExprPos())
 	if hold && ir.IsOwned(xe.Type()) {
 		defer c.hold(xe)()
 	}
@@ -189,6 +194,9 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 		hint = unionHint
 	}
 	x := c.rawExpr(e, hint)
+	if r, ok := x.Type().(*ir.Ref); ok && hint == r.Elem {
+		x = c.sharedAccess(x, e.ExprPos())
+	}
 	x = c.coerceIterator(x, hint, e.ExprPos())
 	x = c.promote(x, want, e.ExprPos())
 	if o, ok := want.(*ir.Optional); ok {
@@ -290,8 +298,13 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return c.binary(e, want)
 	case *syntax.Unary:
 		return c.unary(e, want)
+	case *syntax.LockExpr:
+		return c.lockExpr(e, want, true)
 	case *syntax.CloneExpr:
 		x := c.expr(e.X, want)
+		if _, ok := x.Type().(*ir.Ref); ok {
+			x = c.sharedAccess(x, e.Pos)
+		}
 		if !ir.IsCloneable(x.Type()) {
 			c.errf(e.Pos, "todavía no: clone de una función o de un valor que contiene funciones")
 			return bad
@@ -316,8 +329,8 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			c.errf(e.Pos, "%s.%s es una instrucción, no un valor", id.Name, e.Name)
 			return bad
 		}
-		if e.Name == "len" && c.typeHint(e.X).Kind() == ir.KArray {
-			x := c.expr(e.X, ir.Invalid)
+		if e.Name == "len" && sharedContent(c.typeHint(e.X)).Kind() == ir.KArray {
+			x := c.readShared(c.expr(e.X, ir.Invalid), e.Pos)
 			return &ir.Len{X: x}
 		}
 		return c.field(e, true)
@@ -415,6 +428,9 @@ func (c *checker) stringLit(e *syntax.StringLit) ir.Expr {
 			continue
 		}
 		x := c.expr(p.Expr, ir.Invalid)
+		if _, ok := x.Type().(*ir.Ref); ok {
+			x = c.sharedAccess(x, p.Expr.ExprPos())
+		}
 		if t := x.Type(); t != ir.Invalid && !c.printable(t, p.Expr.ExprPos()) {
 			c.printError(p.Expr.ExprPos(), t, "interpolar")
 		}
@@ -610,7 +626,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 
 func (c *checker) unary(e *syntax.Unary, want ir.Type) ir.Expr {
 	if e.Op == syntax.NOT {
-		x := c.expr(e.X, ir.Invalid)
+		x := c.readShared(c.expr(e.X, ir.Invalid), e.Pos)
 		if fn := c.method(x.Type(), "[!]", false); fn != nil {
 			return c.protocolCall(fn, x, nil, e.Pos)
 		}
@@ -631,7 +647,7 @@ func (c *checker) unary(e *syntax.Unary, want ir.Type) ir.Expr {
 	case *syntax.FloatLit:
 		return c.floatLit(lit.Pos, lit.Text, lit.Suffix, true, want)
 	}
-	x := c.expr(e.X, want)
+	x := c.readShared(c.expr(e.X, want), e.Pos)
 	if _, ok := x.Type().(*ir.Optional); ok {
 		c.emptyError(x, e.X.ExprPos())
 		return bad
@@ -715,6 +731,9 @@ func (c *checker) floatLit(p syntax.Pos, text, suffix string, neg bool, want ir.
 }
 
 func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
+	if isRefCall(e) {
+		return c.refCall(e)
+	}
 	if sel, ok := e.Fun.(*syntax.Selector); ok && sel.Associated {
 		if id, ok := sel.X.(*syntax.Ident); ok && id.Name == "Async" {
 			return c.taskCombine(e, sel, want)
@@ -770,7 +789,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			c.errf(f.Pos, "todavía no: llamadas mediante ?.; comprueba el opcional antes de llamar")
 			return bad
 		}
-		if !f.Associated && c.typeHint(f.X).Kind() == ir.KArray {
+		if !f.Associated && sharedContent(c.typeHint(f.X)).Kind() == ir.KArray {
 			if f.Name == "len" {
 				c.expr(f.X, ir.Invalid)
 				c.errf(f.Pos, ".len es una propiedad; quita los paréntesis")
@@ -813,6 +832,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				return c.invoke(c.expr(f, ir.Invalid), e.Args, e.Pos)
 			}
 			recv = c.expr(f.X, ir.Invalid)
+			if _, ok := recv.Type().(*ir.Ref); ok {
+				recv = c.sharedAccess(recv, f.Pos)
+			}
 			if _, ok := recv.Type().(*ir.Async); ok {
 				return c.taskJoin(e, f, recv)
 			}
@@ -1007,7 +1029,7 @@ func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 }
 
 func (c *checker) index(e *syntax.Index) ir.Expr {
-	x := c.expr(e.X, ir.Invalid)
+	x := c.readShared(c.expr(e.X, ir.Invalid), e.Pos)
 	defer c.hold(x)()
 	if fn := c.method(x.Type(), "[[]]", false); fn != nil {
 		args := []ir.Expr{}
@@ -1045,7 +1067,7 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 }
 
 func (c *checker) pushCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
-	x := c.expr(sel.X, ir.Invalid)
+	x := c.readShared(c.expr(sel.X, ir.Invalid), sel.Pos)
 	a, ok := x.Type().(*ir.Array)
 	if !ok {
 		if x.Type() != ir.Invalid {
@@ -1168,6 +1190,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				if o, ok := v.v.Type.(*ir.Optional); ok {
 					return o.Elem
 				}
+			}
+			if r, ok := v.v.Type.(*ir.Ref); ok && ir.IsPrimitive(r.Elem) {
+				return r.Elem
 			}
 			return v.v.Type
 		}
@@ -1309,21 +1334,21 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				}
 			}
 		}
-		if st, ok := c.typeHint(e.X).(*ir.Struct); ok {
+		if st, ok := sharedContent(c.typeHint(e.X)).(*ir.Struct); ok {
 			if f := st.FieldByName(e.Name); f != nil {
 				return f.Type
 			}
 		}
-		if e.Name == "len" && c.typeHint(e.X).Kind() == ir.KArray {
+		if e.Name == "len" && sharedContent(c.typeHint(e.X)).Kind() == ir.KArray {
 			return ir.I32
 		}
 	case *syntax.CloneExpr:
-		return c.typeHint(e.X)
+		return sharedContent(c.typeHint(e.X))
 	case *syntax.Index:
 		if fn := c.method(c.typeHint(e.X), "[[]]", false); fn != nil {
 			return fn.Ret
 		}
-		if a, ok := c.typeHint(e.X).(*ir.Array); ok {
+		if a, ok := sharedContent(c.typeHint(e.X)).(*ir.Array); ok {
 			return a.Elem
 		}
 	case *syntax.ArrayLit:

@@ -80,6 +80,9 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	if a.Own {
 		prefix = "move "
 	}
+	oldLocks := e.sharedLocks
+	e.sharedLocks = nil
+	defer func() { e.sharedLocks = oldLocks }()
 	// Una arrow es una frontera para return, labels y checked.
 	oldChecked, oldReceiver, oldAsync := e.checked, e.receiver, e.async
 	e.async = false

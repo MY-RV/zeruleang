@@ -144,6 +144,9 @@ type loan struct {
 }
 
 type checker struct {
+	refDeclaration    *syntax.Call
+	refPrelude        []ir.Stmt
+	locks             []*ir.SharedAccess
 	taskPositions     map[ir.Expr]syntax.Pos
 	taskReturn        *blockReturn
 	arrow             *captureContext
@@ -309,6 +312,17 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 
 // consume: guardar o devolver una variable dueña la mueve (x := y mueve).
 func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
+	if _, ok := x.(*ir.SharedAccess); ok {
+		if _, key := x.Type().(*ir.Ref); key && to != "la tarea" {
+			c.errf(p, "para otra llave escribe ref(%s)", sharedName(x))
+		}
+		return &ir.Clone{X: x}
+	}
+	if _, ok := x.Type().(*ir.Ref); ok {
+		if _, fresh := x.(*ir.RefNew); !fresh && to != "la tarea" {
+			c.errf(p, "para otra llave escribe ref(%s)", sharedName(x))
+		}
+	}
 	if to != "local arrow" && to != "el ternario" && to != "el bloque" {
 		c.escapeClosure(x, p)
 	}

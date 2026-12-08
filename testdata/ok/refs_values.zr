@@ -1,0 +1,42 @@
+struct Counter { n: i32 }
+&Counter.add(n: i32) { this.n += n }
+Counter.get(): i32 { return this.n }
+struct Team { name: string; store: ref Counter }
+struct Pair { a: Counter; b: Counter }
+struct Holder<T> { value: T; other: i32 }
+advance<T>(r: ref Holder<T>) { lock(r.other) { r.other += 1 } }
+change(a: &Counter, b: &Counter) { a.add(2); b.add(3) }
+increment(c: *ref Counter) { lock(c) c.add(1) }
+read(c: ref Counter): i32 { return c.n }
+answer(): i32 {
+ x := ref(Counter { n: 5 })
+ lock(x) { return x.n }
+ return 0
+}
+main() {
+ n := 1
+ shared := ref(n)
+ lock(shared) { shared += 1 }
+ stdo.line(n)
+ stdo.line("{shared}")
+ stdo.line(shared + shared)
+ storage := ref(Counter { n: 1 })
+ team := Team { name: "a", store: ref(storage) }
+ copy := clone team
+ lock(copy.store) copy.store.add(4)
+ stdo.line(storage.get() + storage.get())
+ pair := ref(Pair { a: Counter { n: 0 }, b: Counter { n: 0 } })
+ lock(pair) { change(pair.a, pair.b) }
+ stdo.line(pair.a.n + pair.b.n)
+ stdo.line(answer())
+ task := thread increment(ref(storage))
+ task.wait()
+ stdo.line(read(storage))
+ raw := ref(Counter { n: 3 })
+ auto := ref(raw, { autolock: true })
+ auto.add(1)
+ stdo.line(read(auto))
+ generic := ref(Holder<Pair> { value: Pair { a: Counter { n: 0 }, b: Counter { n: 0 } }, other: 0 })
+ advance<Pair>(generic)
+ stdo.line(generic.other)
+}

@@ -40,6 +40,7 @@ const (
 	KIterator
 	KAsync
 	KFunction
+	KRef
 )
 
 // Type es un tipo de zerulean. Los tipos se internan: dos tipos iguales son el mismo
@@ -855,6 +856,8 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 		}
 	case *Async:
 		return AsyncOf(Substitute(t.Elem, sub))
+	case *Ref:
+		return RefOf(Substitute(t.Elem, sub), t.Auto)
 	case *Array:
 		return ArrayOf(Substitute(t.Elem, sub))
 	case *Optional:

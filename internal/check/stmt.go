@@ -33,7 +33,12 @@ func (c *checker) block(b *syntax.Block) *ir.Block {
 		c.failureFrames = append(c.failureFrames, failed)
 	}
 	for _, s := range b.Stmts {
-		if st := c.stmt(s); st != nil {
+		prior := c.refPrelude
+		c.refPrelude = nil
+		st := c.stmt(s)
+		out.Stmts = append(out.Stmts, c.refPrelude...)
+		c.refPrelude = prior
+		if st != nil {
 			out.Stmts = append(out.Stmts, st)
 		}
 	}
@@ -80,6 +85,12 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		}
 		return c.switchExpr(s, ir.Void, s.Type != nil).(*ir.Switch)
 	case *syntax.DeclStmt:
+		previousRef := c.refDeclaration
+		c.refDeclaration = nil
+		if call, ok := unparen(s.Value).(*syntax.Call); ok && isRefCall(call) {
+			c.refDeclaration = call
+		}
+		defer func() { c.refDeclaration = previousRef }()
 		want := ir.Invalid
 		if s.Type != nil {
 			want = c.resolveType(s.Type)
@@ -126,6 +137,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		return c.assign(s)
 
 	case *syntax.ExprStmt:
+		if lock, ok := s.X.(*syntax.LockExpr); ok {
+			return &ir.ExprStmt{X: c.lockExpr(lock, ir.Void, false)}
+		}
 		if task, ok := s.X.(*syntax.TaskExpr); ok {
 			return &ir.ExprStmt{X: c.task(task, ir.Invalid)}
 		}
@@ -363,6 +377,10 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	if vi.group != nil {
 		return c.groupAssign(s, vi)
 	}
+	if _, ok := vi.v.Type.(*ir.Ref); ok {
+		c.use(vi, id.Pos)
+		return c.sharedAssign(s, c.sharedAccess(&ir.VarRef{Var: vi.v}, id.Pos))
+	}
 	op := assignOps[s.Op]
 	switch {
 	case vi.v.Param:
@@ -538,7 +556,7 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 			if id, ok := unparen(s.Iter).(*syntax.Ident); ok && c.enums[id.Name] != nil {
 				out.Iter = &ir.EnumValues{Enum: c.enums[id.Name]}
 			} else {
-				out.Iter = c.expr(s.Iter, ir.Invalid)
+				out.Iter = c.readShared(c.expr(s.Iter, ir.Invalid), s.Iter.ExprPos())
 			}
 			a, ok := out.Iter.Type().(*ir.Array)
 			t := ir.Invalid
@@ -657,6 +675,9 @@ func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
 		c.errf(call.Pos, "%s.write necesita un valor", id.Name)
 	case len(call.Args) == 1:
 		p.Arg = c.expr(call.Args[0], ir.Invalid)
+		if _, ok := p.Arg.Type().(*ir.Ref); ok {
+			p.Arg = c.sharedAccess(p.Arg, call.Args[0].ExprPos())
+		}
 		if t := p.Arg.Type(); t != ir.Invalid && !c.printable(t, call.Args[0].ExprPos()) {
 			c.printError(call.Args[0].ExprPos(), t, "imprimir")
 		}

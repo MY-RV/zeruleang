@@ -6,6 +6,9 @@ import (
 )
 
 func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
+	if te.Ref != nil {
+		return ir.RefOf(c.resolveType(te.Ref), false)
+	}
 	if te.Name == "void" && te.Mark == "" && !te.Optional {
 		return ir.Void
 	}

@@ -93,6 +93,15 @@ func place(x ir.Expr) (*ir.Var, string) {
 	switch x := x.(type) {
 	case *ir.InterfaceValue:
 		return place(x.X)
+	case *ir.SharedAccess:
+		v, p := place(x.Key)
+		for _, f := range x.Fields {
+			if p != "" {
+				p += "."
+			}
+			p += f.Name
+		}
+		return v, p
 	case *ir.VarRef:
 		return x.Var, ""
 	case *ir.Unwrap:
@@ -181,6 +190,9 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 		return c.groupField(g, e.Name, e.Pos, read)
 	}
 	x := c.placeExpr(e.X)
+	if _, ok := x.Type().(*ir.Ref); ok {
+		x = c.sharedAccess(x, e.Pos)
+	}
 	s, ok := x.Type().(*ir.Struct)
 	if !ok {
 		if x.Type().Kind() == ir.KOptional {
@@ -199,6 +211,17 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 	if s.Module != c.module {
 		c.typeVisible(f.Type, e.Pos)
 	}
+	if access, ok := x.(*ir.SharedAccess); ok {
+		out := *access
+		out.Fields = append(append([]*ir.Field{}, access.Fields...), f)
+		out.T = f.Type
+		c.capturePlace(&out, "")
+		if v, path := place(&out); read && v != nil {
+			c.usePath(v, path, e.Pos)
+			c.checkLoans(v, path, "", e.Pos)
+		}
+		return &out
+	}
 	out := &ir.FieldRef{X: x, Field: f}
 	if v, path := place(out); v != nil && read {
 		c.capturePlace(out, "")
@@ -209,6 +232,22 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 }
 
 func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
+	if access := sharedAccessOf(x); access != nil {
+		v, path := place(x)
+		c.checkLoans(v, path, "&", p)
+		c.capturePlace(x, "&")
+		for _, f := range access.Fields {
+			if f.Fixed {
+				c.errf(p, "el campo es fijo (!); no se modifica")
+				return false
+			}
+		}
+		if !access.Key.Type().(*ir.Ref).Auto && !c.hasLock(access) {
+			c.errf(p, "%s se escribe sin candado; usa lock(%s) { … } o ref(x, { autolock: true })", sharedName(x), sharedName(x))
+			return false
+		}
+		return true
+	}
 	if _, ok := x.(*ir.Arrow); ok {
 		return true
 	}
@@ -255,6 +294,9 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 	x := c.field(e, false)
 	if ref, ok := x.(*ir.VarRef); ok {
 		return c.assign(&syntax.AssignStmt{Pos: s.Pos, Target: &syntax.Ident{Pos: e.Pos, Name: ref.Var.Name}, Op: s.Op, Value: s.Value})
+	}
+	if access, ok := x.(*ir.SharedAccess); ok {
+		return c.sharedAssign(s, access)
 	}
 	f, ok := x.(*ir.FieldRef)
 	if !ok {

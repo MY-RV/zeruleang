@@ -1,0 +1,36 @@
+struct Counter { n: i32 }
+&Counter.add(v: i32) { this.n += v }
+Counter.get(): i32 { return this.n }
+struct State { left: Counter; right: Counter }
+main() {
+  c := Counter { n: 0 }
+  stdo.line(c.get())
+  shared := ref(c)
+  first := ref(shared)
+  second := ref(shared)
+  a := thread { for _ in 0..100 { lock(first) first.add(1) } }
+  b := async { for _ in 0..100 { lock(second.n) { second.n += 1 } } }
+  a.wait()
+  b.wait()
+  stdo.line(c.get())
+  stdo.line(shared.get())
+  value := lock(shared): i32 { return shared.n + 1 }
+  stdo.line(value)
+  copy := clone shared
+  copy.add(2)
+  stdo.line(copy.get())
+  stdo.line(shared.get())
+  state := ref(State { left: Counter { n: 1 }, right: Counter { n: 2 } })
+  lock(state.left) {
+    state.left.add(10)
+    lock(state.right) { state.right.add(20) }
+  }
+  stdo.line(state.left.get())
+  stdo.line(state.right.get())
+  raw := Counter { n: 5 }
+  auto := zr.ref(raw, { autolock: true })
+  key := ref(auto)
+  task := async key.add(3)
+  task.wait()
+  stdo.line(auto.get())
+}

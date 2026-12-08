@@ -61,6 +61,7 @@ func (c *checker) ownedExpr(e syntax.Expr, want ir.Type) ir.Expr {
 func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 	expected, _ := want.(*ir.Function)
 	inner := *c
+	inner.locks, inner.refPrelude = nil, nil
 	inner.arrow = &captureContext{outer: map[*ir.Var]bool{}}
 	for s := c.scope; s != nil; s = s.parent {
 		for _, v := range s.vars {
@@ -156,6 +157,11 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 	}
 	a := &ir.Arrow{Line: e.Pos.Line, Col: e.Pos.Col, T: ir.FunctionOf(fn.Params, fn.Ret, mode), Func: fn, Captures: inner.arrow.captures}
 	for _, cap := range a.Captures {
+		if len(c.locks) > 0 {
+			if _, ok := cap.Var.Type.(*ir.Ref); ok {
+				c.errf(e.Pos, "el préstamo de una arrow no puede sobrevivir al lock; copia el contenido con clone antes de capturarlo")
+			}
+		}
 		c.capturePlace(cap.Value, cap.Mode)
 	}
 	if c.ownArrow || mode == "*" {

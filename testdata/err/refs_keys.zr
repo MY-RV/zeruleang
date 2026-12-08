@@ -1,0 +1,14 @@
+struct Counter { n: i32 }
+Counter.get(): i32 { return this.n }
+struct Team { store: ref Counter }
+borrow(c: ref Counter) {
+ t := thread c.get() // ERROR: no puede capturar el préstamo
+ t.wait()
+}
+main() {
+ r := ref(Counter { n: 0 })
+ team := ref(Team { store: ref(r) })
+ alias := team.store // ERROR: para otra llave escribe ref
+ n := ref(1)
+ lock(n) { other := n } // ERROR: para otra llave escribe ref
+}

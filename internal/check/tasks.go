@@ -28,7 +28,9 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	bodySyntax := s.Body
 	if bodySyntax == nil {
 		bodySyntax = &syntax.Block{Pos: s.Pos, End: s.Pos}
-		if s.Value != nil {
+		if lock, ok := s.Value.(*syntax.LockExpr); ok && lock.Type == nil {
+			bodySyntax.Stmts = []syntax.Stmt{&syntax.ExprStmt{Pos: s.Pos, X: lock}}
+		} else if s.Value != nil {
 			bodySyntax.Stmts = []syntax.Stmt{&syntax.ReturnStmt{Pos: s.Pos, Value: s.Value}}
 		}
 		switch target := s.Target.(type) {
@@ -173,6 +175,8 @@ func threadTransfer(t ir.Type, seen map[ir.Type]bool) bool {
 	switch t := t.(type) {
 	case *ir.Interface, *ir.Iterator, *ir.TypeParam, *ir.Function:
 		return false
+	case *ir.Ref:
+		return threadTransfer(t.Elem, seen)
 	case *ir.Async:
 		return threadTransfer(t.Elem, seen)
 	case *ir.Array:
@@ -210,6 +214,7 @@ func threadTransfer(t ir.Type, seen map[ir.Type]bool) bool {
 func (c *checker) taskChecker() (*checker, map[*ir.Var]bool) {
 	// Each task isolates control flow and cleanup but retains lexical names.
 	inner := *c
+	inner.locks, inner.refPrelude = nil, nil
 	inner.st = c.st.copy()
 	inner.blockReturn, inner.taskReturn = nil, nil
 	inner.loops, inner.loans, inner.blockScopes, inner.failureFrames = nil, nil, nil, nil
@@ -279,7 +284,10 @@ func isOutputCall(call *syntax.Call) bool {
 }
 
 func (c *checker) taskCall(s *syntax.TaskExpr, elem ir.Type) ir.Expr {
+	oldLocks := c.locks
+	c.locks = nil
 	out := c.prepareCall(s.Call, elem, "la tarea", s.Thread)
+	c.locks = oldLocks
 	if out == nil {
 		return bad
 	}
@@ -329,6 +337,18 @@ func (c *checker) taskCall(s *syntax.TaskExpr, elem ir.Type) ir.Expr {
 func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, thread bool) *ir.TaskCall {
 	out := &ir.TaskCall{Thread: thread}
 	stage := func(x ir.Expr, mode string, pos syntax.Pos, explicitClone bool) ir.Expr {
+		if access, ok := x.(*ir.SharedAccess); ok && owner == "la tarea" && mode != "*" && (!ir.IsCopy(x.Type()) || x.Type().Kind() == ir.KStruct) {
+			if v := root(access.Key); v != nil && (v.Borrowed || v.Param && v.Mode != "*") {
+				c.errf(pos, "la tarea no puede capturar el préstamo %s; crea ref(%s) antes de lanzarla", v.Name, v.Name)
+			}
+			key := c.consume(access.Key, owner, pos)
+			variable := &ir.Var{Name: c.freshName("task_key"), Type: key.Type()}
+			out.Inputs = append(out.Inputs, &ir.Let{Var: variable, Value: &ir.Clone{X: key}})
+			copy := *access
+			copy.Key = &ir.VarRef{Var: variable}
+			return &copy
+		}
+
 		if owner == "defer" && mode == "&" && (!ir.IsCopy(x.Type()) || x.Type().Kind() == ir.KStruct) {
 			if ref, ok := x.(*ir.VarRef); ok {
 				out.Captures = append(out.Captures, ref.Var)

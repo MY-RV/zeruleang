@@ -350,6 +350,8 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 
 type emitter struct {
 	checkedClones        map[*ir.Func]*ir.Func
+	usesRefs             bool
+	sharedLocks          []sharedGuard
 	taskFuture           *ir.Call
 	usesTasks            bool
 	taskRuntime          string
@@ -455,6 +457,9 @@ func (e *emitter) scan(p *ir.Program) {
 			for _, m := range t.Members {
 				typ(m.Type)
 			}
+		case *ir.Ref:
+			e.usesRefs, e.usesRuntime = true, true
+			typ(t.Elem)
 		case *ir.Async:
 			e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
 			typ(t.Elem)
@@ -501,6 +506,13 @@ func (e *emitter) scan(p *ir.Program) {
 		}
 		typ(x.Type())
 		switch x := x.(type) {
+		case *ir.RefNew:
+			expr(x.X)
+		case *ir.SharedAccess:
+			expr(x.Key)
+		case *ir.Lock:
+			expr(x.Access)
+			stmt(x.Body)
 		case *ir.TaskCall:
 			for _, input := range x.Inputs {
 				variable(input.Var)
@@ -714,6 +726,9 @@ func (e *emitter) scan(p *ir.Program) {
 			for _, child := range s.Stmts {
 				stmt(child)
 			}
+		case *ir.SharedAssign:
+			expr(s.Target)
+			expr(s.Value)
 		case *ir.Let:
 			variable(s.Var)
 			expr(s.Value)
@@ -825,6 +840,13 @@ func (e *emitter) fresh(prefix ...string) string {
 // ---- tipos y nombres ----
 
 func (e *emitter) rustType(t ir.Type, param bool) string {
+	if r, ok := t.(*ir.Ref); ok {
+		prefix := ""
+		if param {
+			prefix = "&"
+		}
+		return prefix + "crate::zr_rt::Shared<" + e.rustType(r.Elem, false) + ">"
+	}
 	if f, ok := t.(*ir.Function); ok {
 		return "::std::boxed::Box<dyn " + e.functionBound(f, f.Mode) + ">"
 	}
@@ -1047,6 +1069,10 @@ func (e *emitter) stmt(s ir.Stmt) {
 		e.emitSwitch(s)
 	case *ir.Defer:
 		e.emitDefer(s)
+	case *ir.SharedAssign:
+		e.withShared(s.Target, func() {
+			e.line("%s %s %s;", e.sharedPlace(s.Target), s.Op, e.expr(s.Value, owned))
+		})
 	case *ir.Let:
 		if e.hoisted[s.Var] {
 			e.line("%s = %s;", e.varName(s.Var), e.expr(s.Value, owned))
@@ -1074,12 +1100,24 @@ func (e *emitter) stmt(s ir.Stmt) {
 	case *ir.Destructure:
 		e.destructure(s)
 	case *ir.IndexAssign:
+		if a := sharedBase(s.Target); a != nil {
+			if _, held := e.sharedHeld(a); !held {
+				e.withShared(a, func() { e.stmt(s) })
+				return
+			}
+		}
 		if s.Protocol != nil {
 			e.protocolAssign(s.Target, s.Protocol, s.Value)
 			return
 		}
 		e.indexedAssign(s.Target, s.Op, s.Value)
 	case *ir.FieldAssign:
+		if a := sharedBase(s.Target); a != nil {
+			if _, held := e.sharedHeld(a); !held {
+				e.withShared(a, func() { e.stmt(s) })
+				return
+			}
+		}
 		if s.Protocol != nil {
 			e.protocolAssign(s.Target, s.Protocol, s.Value)
 			return
@@ -1401,6 +1439,19 @@ func (e *emitter) operand(x ir.Expr, p int, right bool) string {
 func (e *emitter) expr(x ir.Expr, c ctx) string {
 	x = e.captureExpr(x)
 	switch x := x.(type) {
+	case *ir.RefNew:
+		if x.Create {
+			pieces := sharedPieces(x.T.Elem)
+			for i, piece := range pieces {
+				pieces[i] = quote(piece)
+			}
+			return "crate::zr_rt::Shared::new(" + e.expr(x.X, owned) + ", &[" + strings.Join(pieces, ", ") + "])"
+		}
+		return "(" + e.expr(x.X, natural) + ").clone()"
+	case *ir.SharedAccess:
+		return e.sharedValue(x, c)
+	case *ir.Lock:
+		return e.lockValue(x, c)
 	case *ir.TaskCall:
 		return e.taskCallExpr(x)
 	case *ir.Task:
@@ -1544,6 +1595,11 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return arrayAdapt("vec!["+strings.Join(elems, ", ")+"]", c)
 	case *ir.Index:
+		if a := sharedBase(x); a != nil {
+			if _, held := e.sharedHeld(a); !held {
+				return e.sharedRead(x, a, c)
+			}
+		}
 		code := e.readPlace(x)
 		if x.Type().Kind() == ir.KFunction {
 			return code
@@ -1576,6 +1632,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.Len:
+		if a := sharedBase(x.X); a != nil {
+			if _, held := e.sharedHeld(a); !held {
+				return e.sharedRead(x, a, c)
+			}
+			return "((" + e.readPlace(x.X) + ").len() as i32)"
+		}
 		return "((" + e.expr(x.X, natural) + ").len() as i32)"
 	case *ir.Push:
 		// Evaluar el valor antes de tomar el préstamo exclusivo del destino.
@@ -1660,6 +1722,16 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return name
 	case *ir.FieldRef:
+		if a := sharedBase(x); a != nil {
+			if _, held := e.sharedHeld(a); !held {
+				return e.sharedRead(x, a, c)
+			}
+			code := e.readPlace(x)
+			if c == owned && !ir.IsCopy(x.Type()) {
+				code = "(" + code + ").clone()"
+			}
+			return e.valueAdapt(code, x.Type(), c)
+		}
 		code := e.postfixBase(x.X) + "." + ident(x.Field.Name)
 		if x.Type() == ir.String {
 			return adapt(code, c, true)
@@ -1701,6 +1773,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			copy.Checked = false
 			copy.Args = append(append([]ir.Expr{}, x.Args...), &ir.VarRef{Var: &ir.Var{Name: e.checked, Type: ir.U64}})
 			return e.expr(&copy, c)
+		}
+		if code, ok := e.sharedCall(x, c); ok {
+			return code
 		}
 		for index, a := range x.Args {
 			if a.Type() != ir.Never {
@@ -1861,6 +1936,17 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.Clone:
+		if a := sharedBase(x.X); a != nil {
+			if _, held := e.sharedHeld(a); !held {
+				return e.sharedRead(x, a, c)
+			}
+		}
+		if a, ok := x.X.(*ir.SharedAccess); ok {
+			return e.sharedValue(a, c)
+		}
+		if _, ok := x.Type().(*ir.Ref); ok {
+			return "(" + e.expr(x.X, natural) + ").clone()"
+		}
 		if _, ok := x.X.(*ir.Unwrap); ok && !ir.IsCopy(x.Type()) {
 			code := e.copyExpr(x.X)
 			if x.Type() == ir.String {
@@ -1968,6 +2054,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 
 // postfixBase mantiene juntas las expresiones que reciben un campo o método.
 func (e *emitter) postfixBase(x ir.Expr) string {
+	if a, ok := x.(*ir.SharedAccess); ok {
+		return e.sharedPlace(a)
+	}
 	code := e.expr(x, natural)
 	switch x.(type) {
 	case *ir.Cond, *ir.Binary, *ir.Unary, *ir.StructLit:
@@ -1981,6 +2070,13 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		return e.expr(x, natural)
 	}
 	x = e.captureExpr(x)
+	if sharedBase(x) != nil && p.Mode != "*" && (p.Generic || !ir.IsCopy(p.Type) || p.Type.Kind() == ir.KStruct) {
+		prefix := "&"
+		if p.Mode == "&" {
+			prefix = "&mut "
+		}
+		return prefix + e.readPlace(x)
+	}
 	if _, ok := p.Type.(*ir.Function); ok {
 		if p.CallbackPattern != nil {
 			return e.callbackArgument(x, p)
@@ -2138,6 +2234,8 @@ func (e *emitter) place(x ir.Expr) string     { return e.placeMode(x, true) }
 
 func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 	switch x := x.(type) {
+	case *ir.SharedAccess:
+		return e.sharedPlace(x)
 	case *ir.VarRef:
 		return e.varName(x.Var)
 	case *ir.Unwrap:

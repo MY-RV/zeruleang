@@ -524,3 +524,58 @@ Formato: regla · referente · ejemplo corto.
   programa; en checked cambia qué cuerpo se comprueba, y en defer cuándo se evalúan los
   argumentos. El valor del body de un defer se descarta al ejecutar la limpieza.
   · Referencia de bloques de zerulean; evaluación de defer de Go
+
+## Memoria compartida: ref y lock
+
+- `ref(x)` convierte un dueño local en una llave y entrega otra; `ref(llave)` entrega
+  una llave nueva. Asignar una llave sin `ref` se rechaza. Las tareas consumen su llave
+  en el checker y capturan una copia barata de ella; `clone llave` copia su contenido.
+  Un campo `ref T` conserva su llave al copiar el struct que lo contiene.
+  · Decisiones de zerulean; propiedad de Rust y `Arc::clone`
+- Las lecturas compartidas también toman un candado exclusivo durante el acceso; las
+  escrituras requieren `lock` o el opt-in `ref(x, { autolock: true })`. Una llave nueva
+  hereda autolock salvo opción explícita; activarlo no cambia las otras llaves.
+  Un `lock` de una pieza cubre sus descendientes,
+  pero no el contenido detrás de un campo que es otra llave `ref`.
+  · Rust (`Mutex`), política por pieza decidida por zerulean
+- La representación usa `Arc` y un `std::sync::Mutex` por hoja de campos; structs se
+  descomponen recursivamente, arrays/opcionales/llaves anidadas son piezas indivisibles.
+  Bloquear un agregado toma todos sus candados en orden de declaración. Las proyecciones
+  internas usan `UnsafeCell` y punteros sin formar referencias al agregado sin bloquear;
+  únicamente el backend conoce esta representación. No se agregan dependencias.
+  Las rutas se resuelven contra los campos concretos de la asignación compartida, también
+  al acceder desde una firma genérica; no se presuponen posiciones de campos genéricos.
+  · Rust (proyecciones disjuntas y guardias RAII)
+- Ni un lock explícito ni una expresión que conserve un acceso compartido pueden esperar,
+  incluyendo llamadas que esperan transitivamente. Las esperas se verifican después de
+  inferir sus efectos; se pide guardar primero el resultado. Ningún guard de `std` cruza
+  un await en tokio ni en el executor std. `lock` sentencia deja pasar `return`; usado
+  como valor tiene su propio destino. · C# CS1996, regla de bloques de zerulean
+- Desarrollo (`cfg(debug_assertions)`) mantiene un grafo de candados y tareas activas;
+  detectar un ciclo produce una limitación rescatable con los identificadores y nombres
+  de candados involucrados, el identificador de cada tarea y su hilo. El identificador
+  se restaura en cada poll, incluso al fallar; main sin tareas tiene el identificador 0.
+  Release elimina el grafo, los identificadores y sus comprobaciones.
+  · Rust (`debug_assertions`), detección de ciclos de espera
+- Convertir por primera vez un dueño de un scope exterior todavía se rechaza: crea `ref`
+  antes de entrar al bloque. La primera conversión de una local se escribe en una
+  declaración directa `llave := ref(local)`, para conservar el orden de evaluación;
+  `ref(llave)` y `ref(expresión temporal)` también admiten posiciones de expresión.
+  Convertir una pieza de un dueño en una llave todavía se rechaza; comparte el dueño
+  completo o escribe `ref(clone x.pieza)` para obtener contenido independiente.
+  Una arrow creada bajo `lock` no captura contenido compartido;
+  copia primero con `clone`. Un `defer#` bajo lock se rechaza para no conservar préstamos
+  más allá del guard; usa un defer dentro del lock. · Rust (vidas léxicas conservadoras)
+- Los accesos de lectura y las llamadas con autolock liberan su guard al terminar la
+  operación. Leer un índice o consultar `len` no copia el array; guardar un elemento
+  propio copia solo ese elemento. Los argumentos escalares de una llamada lanzada como
+  tarea se leen al lanzar; un receptor compartido conserva su llave hasta ejecutarse.
+  · Rust (vidas de temporales y vistas), evaluación de argumentos al lanzar de Go
+- Una anotación `ref T` acepta una llave con autolock pero exige `lock` dentro de esa
+  firma o campo: la anotación conserva la capacidad explícita mínima. · Rust (fronteras
+  de capacidades); el mismo almacenamiento sigue protegido por sus candados
+- Crear refs de funciones, tipos borrados o parámetros genéricos sin prueba de
+  transferencia todavía se rechaza, igual que trasladarlos a un hilo. Los operadores
+  compuestos de protocolos sobre una pieza compartida todavía piden un método exclusivo;
+  asignación, compuestos numéricos y `string +=` sí están soportados.
+  · Rust (`Send` y operaciones bajo un guard), límites explícitos de esta implementación

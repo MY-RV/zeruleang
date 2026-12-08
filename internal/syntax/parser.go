@@ -395,6 +395,11 @@ func (ps *parser) typeAtom() *TypeExpr {
 	if ps.at(AND) || ps.at(MUL) {
 		te.Mark = ps.next().Text
 	}
+	if ps.at(IDENT) && ps.tok().Text == "ref" {
+		ps.next()
+		te.Ref = ps.typeAtom()
+		return te
+	}
 	if ps.at(LPAREN) {
 		te.Function = true
 		ps.next()
@@ -899,6 +904,23 @@ func (ps *parser) postfix(x Expr) Expr {
 func (ps *parser) primary() Expr {
 	t := ps.tok()
 	switch t.Kind {
+	case LOCK:
+		ps.next()
+		s := &LockExpr{Pos: t.Pos, Label: t.Label}
+		ps.expect(LPAREN)
+		s.X = ps.expr()
+		ps.expect(RPAREN)
+		if ps.at(COLON) {
+			ps.next()
+			s.Type = ps.typeExpr()
+		}
+		if ps.at(LBRACE) {
+			s.Body = ps.block()
+		} else {
+			x := ps.postfix(ps.primary())
+			s.Body = &Block{Pos: x.ExprPos(), End: x.ExprPos(), Stmts: []Stmt{&ExprStmt{Pos: x.ExprPos(), X: x}}}
+		}
+		return s
 	case ASYNC, THREAD:
 		ps.next()
 		task := &TaskExpr{Pos: t.Pos, Thread: t.Kind == THREAD, Label: t.Label}
@@ -923,7 +945,7 @@ func (ps *parser) primary() Expr {
 			task.Target = ps.switchExpr()
 		case FOR:
 			task.Target = ps.forStmt()
-		case CHECKED, HASH, ASYNC, THREAD:
+		case CHECKED, HASH, ASYNC, THREAD, LOCK:
 			task.Value = ps.primary()
 		default:
 			call, ok := ps.postfix(ps.primary()).(*Call)

@@ -21,10 +21,19 @@ func (e *emitter) taskExpr(task *ir.Task) string {
 		for v, b := range priorOwned {
 			e.captureOwned[v] = b
 		}
+		var transferredKeys []string
 		for _, v := range task.Captures {
 			name := e.fresh("capture")
-			e.line("let mut %s = %s;", name, e.expr(&ir.VarRef{Var: v}, owned))
+			value := e.expr(&ir.VarRef{Var: v}, owned)
+			if _, ok := v.Type.(*ir.Ref); ok {
+				transferredKeys = append(transferredKeys, value)
+				value = "(" + value + ").clone()"
+			}
+			e.line("let mut %s = %s;", name, value)
 			e.captureNames[v], e.captureOwned[v] = name, true
+		}
+		for _, key := range transferredKeys {
+			e.line("::std::mem::drop(%s);", key)
 		}
 		launch := "spawn"
 		if task.Thread {
@@ -32,10 +41,13 @@ func (e *emitter) taskExpr(task *ir.Task) string {
 		}
 		e.line("crate::%s::%s(move || async move {", e.runtime, launch)
 		e.ind++
+		oldLocks := e.sharedLocks
+		e.sharedLocks = nil
 		catches, checked, async := e.catches, e.checked, e.async
 		e.catches, e.checked, e.async = nil, "", true
 		e.rescueValue(task.Body, task.T.Elem, task.Label)
 		e.catches, e.checked, e.async = catches, checked, async
+		e.sharedLocks = oldLocks
 		e.ind--
 		e.line("})")
 		e.captureNames, e.captureOwned = priorNames, priorOwned
@@ -51,6 +63,17 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 		for _, input := range task.Inputs {
 			e.line("let mut %s = %s;", e.varName(input.Var), e.expr(input.Value, owned))
 		}
+		// Inputs are evaluated before transferring the launcher's owning keys.
+		for _, input := range task.Inputs {
+			if clone, ok := input.Value.(*ir.Clone); ok {
+				if _, key := clone.Type().(*ir.Ref); key {
+					e.line("::std::mem::drop(%s);", e.expr(clone.X, owned))
+				}
+			}
+		}
+		oldLocks := e.sharedLocks
+		e.sharedLocks = nil
+		defer func() { e.sharedLocks = oldLocks }()
 		launch := "spawn"
 		if task.Thread {
 			launch = "thread"
@@ -102,17 +125,20 @@ func (e *emitter) taskSupport() {
 		code = strings.ReplaceAll(code, "// SAVE_ORIGIN", "let previous = CURRENT_ORIGIN.with(|c| c.replace(this.origin));")
 		code = strings.ReplaceAll(code, "// RESTORE_ORIGIN", "this.origin = CURRENT_ORIGIN.with(|c| c.replace(previous));")
 	}
-	for _, line := range strings.Split(strings.TrimSpace(code), "\n") {
-		e.line("%s", line)
+	emit := func(code string) {
+		if e.usesRefs {
+			code = strings.ReplaceAll(code, "catch_future(body())", "catch_future(shared_task(body()))")
+			code = strings.ReplaceAll(code, "catch_future(main)", "catch_future(shared_task(main))")
+		}
+		for _, line := range strings.Split(strings.TrimSpace(code), "\n") {
+			e.line("%s", line)
+		}
 	}
+	emit(code)
 	if e.taskRuntime == "std" {
-		for _, line := range strings.Split(strings.TrimSpace(stdTaskRuntime), "\n") {
-			e.line("%s", line)
-		}
+		emit(stdTaskRuntime)
 	} else {
-		for _, line := range strings.Split(strings.TrimSpace(tokioTaskRuntime), "\n") {
-			e.line("%s", line)
-		}
+		emit(tokioTaskRuntime)
 	}
 }
 

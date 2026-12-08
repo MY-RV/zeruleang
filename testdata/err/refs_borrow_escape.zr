@@ -1,0 +1,12 @@
+struct Counter { n: i32 }
+&Counter.add() { this.n += 1 }
+borrow(c: [i32]) {
+ task := thread { stdo.line(c.len) } // ERROR: no puede capturar el préstamo // WARNING: bloque innecesario: escribe thread f(…)
+ task.wait()
+}
+main() {
+ c := ref(Counter { n: 0 })
+ lock(c) {
+   defer# { c.add() } // ERROR: no puede sobrevivir al lock
+ }
+}

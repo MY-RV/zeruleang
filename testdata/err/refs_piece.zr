@@ -1,0 +1,7 @@
+struct State { a: i32; b: i32 }
+main() {
+ state := ref(State { a: 0, b: 0 })
+ lock(state.a) {
+  state.b += 1 // ERROR: se escribe sin candado
+ }
+}
