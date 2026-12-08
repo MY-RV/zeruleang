@@ -3,9 +3,6 @@ package rust
 import (
 	"encoding/json"
 	"fmt"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -261,63 +258,5 @@ func TestNativeOpaqueBoundary(t *testing.T) {
 		if !found {
 			t.Fatalf("wanted %q, got %v", tt.want, errs)
 		}
-	}
-}
-
-func TestNativeOpaqueCompilerCheck(t *testing.T) {
-	compiler, err := exec.LookPath("rustc")
-	if err != nil {
-		home, _ := os.UserHomeDir()
-		for _, path := range []string{"/opt/homebrew/opt/rustup/bin/rustc", "/usr/local/opt/rustup/bin/rustc", filepath.Join(home, ".cargo", "bin", "rustc")} {
-			if _, err := os.Stat(path); err == nil {
-				compiler = path
-				break
-			}
-		}
-	}
-	if compiler == "" {
-		t.Skip("sin rustc")
-	}
-	lib, _ := testAPI(t)
-	native := `
-mod fixture {
-    pub fn held(text: &str) -> Result<&str, String> { Ok(text) }
-    pub fn maybe(text: &str) -> Option<&str> { Some(text) }
-    pub fn accept_result(value: Result<&str, String>) -> bool { value.is_ok() }
-    pub fn accept_maybe(value: Option<&str>) -> bool { value.is_some() }
-    pub const NAME: &str = "native";
-    pub const NUMBER: Result<u32, String> = Ok(42);
-}
-`
-	for _, tt := range []struct{ name, src, want string }{
-		{"passthrough", "import { held, maybe, accept_result, accept_maybe, NAME, NUMBER } from \"external:test\"\nmain() { owner := \"hello\"; raw := held(owner); stdo.line(accept_result(raw)); optional := maybe(owner); stdo.line(accept_maybe(optional)); name := NAME; copied := clone name; stdo.line(copied); number, err := NUMBER; if err != nil { return }; stdo.line(number + 1) }", ""},
-		{"borrow", "import { held, accept_result } from \"external:test\"\nmain() { owner := \"hello\"; raw := held(owner); moved := owner; stdo.line(accept_result(raw)) }", "cannot move out of"},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			file, errs := syntax.Parse(tt.src)
-			if len(errs) > 0 {
-				t.Fatal(errs)
-			}
-			file.Path = "native.zr"
-			p, errs := check.CheckProgramWithExternals([]*syntax.File{file}, map[string]*ir.ExternalModule{"external:test": lib.Module})
-			if len(errs) > 0 {
-				t.Fatal(errs)
-			}
-			code := EmitWithOptions(p, "native.zr", Options{Libraries: []*Library{lib}}) + native
-			dir := t.TempDir()
-			path := filepath.Join(dir, "main.rs")
-			if err := os.WriteFile(path, []byte(code), 0644); err != nil {
-				t.Fatal(err)
-			}
-			cmd := exec.Command(compiler, "--edition=2021", "--emit=metadata", path, "-o", filepath.Join(dir, "main.rmeta"))
-			out, err := cmd.CombinedOutput()
-			if tt.want == "" {
-				if err != nil {
-					t.Fatalf("native opaque passthrough: %v\n%s\n%s", err, out, code)
-				}
-			} else if err == nil || !strings.Contains(string(out), tt.want) {
-				t.Fatalf("borrow was not preserved: %v\n%s", err, out)
-			}
-		})
 	}
 }

@@ -1,0 +1,6 @@
+deps:
+  rust:reqwest:
+    version: "0.12"
+    features: [rustls-tls, stream]
+    default-features: false
+  rust:bytes: "1"

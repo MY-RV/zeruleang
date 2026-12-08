@@ -50,6 +50,9 @@ func compileSource(path, src string, options Options) (rust.Emission, error) {
 	if configErr != nil {
 		return rust.Emission{}, configErr
 	}
+	return compileConfigured(path, src, options, cfg)
+}
+func compileConfigured(path, src string, options Options, cfg *projectConfig) (rust.Emission, error) {
 	if options.Runtime == "" {
 		options.Runtime = cfg.Runtime.Use
 	}
@@ -64,8 +67,14 @@ func compileSource(path, src string, options Options) (rust.Emission, error) {
 	loaded := map[string]*syntax.File{}
 	var errs []syntax.Error
 	pathEntry := path
-	var load func(string, string) *syntax.File
-	load = func(path, src string) *syntax.File {
+	type externalImport struct {
+		path string
+		imp  *syntax.ImportDecl
+	}
+	var pending []externalImport
+	configs := map[string]*projectConfig{cfg.path: cfg}
+	var load func(string, string, string, *projectConfig) *syntax.File
+	load = func(path, src, pkg string, local *projectConfig) *syntax.File {
 		path = filepath.Clean(path)
 		key, _ := filepath.Abs(path)
 		if real, err := filepath.EvalSymlinks(key); err == nil {
@@ -75,7 +84,7 @@ func compileSource(path, src string, options Options) (rust.Emission, error) {
 			return f
 		}
 		f, parseErrs := syntax.Parse(src)
-		f.Path = path
+		f.Path, f.Package = path, pkg
 		loaded[key] = f // Registrar antes de seguir imports permite ciclos.
 		files = append(files, f)
 		sources[path] = src
@@ -86,31 +95,46 @@ func compileSource(path, src string, options Options) (rust.Emission, error) {
 		for _, imp := range f.Imports {
 			report := func(msg string) { errs = append(errs, syntax.Error{File: path, Pos: imp.Pos, Msg: msg}) }
 			if strings.HasPrefix(imp.Path, "rust:") {
-				lib := libraries[imp.Path]
-				if lib == nil {
-					var err error
-					lib, err = loadLibrary(pathEntry, strings.TrimPrefix(imp.Path, "rust:"), cfg)
-					if err != nil {
-						report(err.Error())
-						continue
-					}
-					libraries[imp.Path] = lib
-					externals[imp.Path] = lib.Module
-					libraryList = append(libraryList, lib)
+				crate := strings.Split(strings.TrimPrefix(imp.Path, "rust:"), "/")[0]
+				if crate != "std" && local.Deps["rust:"+crate].Version == "" {
+					report("crate " + crate + " no declarado: agrégalo a deps en zerulean.comp")
+				} else {
+					pending = append(pending, externalImport{path, imp})
 				}
 				continue
 			}
 			if strings.HasPrefix(imp.Path, "zr:") {
 				continue
 			}
-			if !strings.HasPrefix(imp.Path, "./") && !strings.HasPrefix(imp.Path, "../") {
-				report("el import necesita una ruta relativa: usa ./ o ../")
+			target, targetPkg, targetConfig := "", pkg, local
+			if strings.HasPrefix(imp.Path, "./") || strings.HasPrefix(imp.Path, "../") {
+				target = filepath.Join(filepath.Dir(path), filepath.FromSlash(imp.Path))
+				if !strings.HasSuffix(target, ".zr") {
+					target += ".zr"
+				}
+			} else if dep, ok := local.Deps[imp.Path]; ok && dep.Path != "" {
+				dir, _ := filepath.Abs(filepath.Join(filepath.Dir(local.path), filepath.FromSlash(dep.Path)))
+				if real, err := filepath.EvalSymlinks(dir); err == nil {
+					dir = real
+				}
+				target, targetPkg = filepath.Join(dir, "lib.zr"), dir
+				var err error
+				targetConfig, err = readConfig(target)
+				if err != nil {
+					report(err.Error())
+					continue
+				}
+				if targetConfig.path != filepath.Join(dir, "zerulean.comp") {
+					targetConfig = &projectConfig{}
+				}
+				if targetConfig.path != "" {
+					configs[targetConfig.path] = targetConfig
+				}
+			} else {
+				report("el import necesita una ruta relativa: usa ./ o ../, o declara el paquete en deps de zerulean.comp")
 				continue
 			}
-			target := filepath.Join(filepath.Dir(path), filepath.FromSlash(imp.Path))
-			if !strings.HasSuffix(target, ".zr") {
-				target += ".zr"
-			}
+
 			targetKey, _ := filepath.Abs(target)
 			if real, err := filepath.EvalSymlinks(targetKey); err == nil {
 				targetKey = real
@@ -124,11 +148,50 @@ func compileSource(path, src string, options Options) (rust.Emission, error) {
 				report(fmt.Sprintf("no se pudo importar %q: %v", imp.Path, err))
 				continue
 			}
-			imp.Target = load(target, string(data))
+			imp.Target = load(target, string(data), targetPkg, targetConfig)
 		}
 		return f
 	}
-	load(path, src)
+	rootPkg, _ := filepath.Abs(filepath.Dir(path))
+	if cfg.path != "" {
+		rootPkg = filepath.Dir(cfg.path)
+	}
+	load(path, src, rootPkg, cfg)
+	if len(errs) == 0 {
+		merged := map[string]dependency{}
+		for _, config := range configs {
+			for name, dep := range config.Deps {
+				if !strings.HasPrefix(name, "rust:") {
+					continue
+				}
+				if old, ok := merged[name]; ok {
+					if old.Version != dep.Version {
+						return rust.Emission{}, fmt.Errorf("todavía no: versiones distintas de %s entre paquetes; usa la misma versión", name)
+					}
+					dep.Features = append(append([]string(nil), old.Features...), dep.Features...)
+					if old.DefaultFeatures == nil || *old.DefaultFeatures || dep.DefaultFeatures == nil || *dep.DefaultFeatures {
+						dep.DefaultFeatures = nil
+					}
+				}
+				merged[name] = dep
+			}
+		}
+		cfg.Deps = merged
+		loader := &libraryLoader{entry: pathEntry, cfg: cfg, libraries: map[string]*rust.Library{}, active: map[string]bool{}}
+		for _, request := range pending {
+			imp := request.imp
+			if libraries[imp.Path] != nil {
+				continue
+			}
+			lib, err := loader.load(strings.TrimPrefix(imp.Path, "rust:"))
+			if err != nil {
+				errs = append(errs, syntax.Error{File: request.path, Pos: imp.Pos, Msg: err.Error()})
+				continue
+			}
+			libraries[imp.Path], externals[imp.Path] = lib, lib.Module
+			libraryList = append(libraryList, lib)
+		}
+	}
 	if len(errs) == 0 {
 		var p *ir.Program
 		p, errs = check.CheckProgramWithExternals(files, externals)
@@ -236,7 +299,7 @@ func BuildWithOptions(path string, release bool, options Options) (string, error
 	if err != nil {
 		return "", err
 	}
-	outCode, err := compileSource(path, string(src), options)
+	outCode, err := compileConfigured(path, string(src), options, cfg)
 	code := outCode.Code
 	if err != nil {
 		return "", err

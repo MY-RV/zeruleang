@@ -1,0 +1,7 @@
+import { from_utf8 } from "rust:std/str"
+main() {
+  data: [u8] = [115u8, 116u8, 100u8]
+  text, err := from_utf8(data)
+  if err != nil { return }
+  stdo.line(text)
+}

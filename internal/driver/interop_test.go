@@ -19,7 +19,7 @@ func TestRustdocCacheAndToolchain(t *testing.T) {
 	}
 	dir := sharedTempDir(t)
 	entry := filepath.Join(dir, "main.zr")
-	cfg := &projectConfig{Deps: map[string]string{"rust:semver": "1"}}
+	cfg := &projectConfig{Deps: map[string]dependency{"rust:semver": {Version: "1"}}}
 	if _, err := loadLibrary(entry, "semver", cfg); err != nil {
 		t.Fatal(err)
 	}

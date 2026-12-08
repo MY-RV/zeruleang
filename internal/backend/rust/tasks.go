@@ -107,7 +107,7 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 		if task.Thread {
 			launch = "thread"
 		}
-		directFuture := task.Call != nil && ir.FuncWaits(task.Call.Func) && !task.Thread && task.Call.Receiver == nil
+		directFuture := task.Call != nil && !task.Call.Func.External && ir.FuncWaits(task.Call.Func) && !task.Thread && task.Call.Receiver == nil
 		if task.Call != nil && optionalReturnFlattens(task.Call.Func) {
 			directFuture = false
 		}

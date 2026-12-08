@@ -111,6 +111,8 @@ func (e *emitter) externalResult(code string, s *boundaryShape) string {
 		return code
 	}
 	switch s.Kind {
+	case "Owned":
+		return "(" + code + ").to_owned()"
 	case "Result":
 		value := e.externalResult("value", s.Elem)
 		if !s.Optional {

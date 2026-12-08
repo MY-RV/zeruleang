@@ -38,7 +38,7 @@ func CheckProgramWithExternals(files []*syntax.File, external map[string]*ir.Ext
 	unionTypes := map[string]*ir.Union{}
 	interfaceDecls := map[*ir.Interface]*syntax.InterfaceDecl{}
 	for _, file := range files {
-		m := &ir.Module{Path: file.Path, Positions: map[ir.Stmt]ir.SourcePos{}}
+		m := &ir.Module{Path: file.Path, Package: file.Package, Positions: map[ir.Stmt]ir.SourcePos{}}
 		prog.Modules = append(prog.Modules, m)
 		c := &checker{module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
 		c.constants = map[string]*ir.ExternalConstant{}
@@ -177,6 +177,10 @@ func CheckProgramWithExternals(files []*syntax.File, external map[string]*ir.Ext
 				}
 				if d == nil {
 					c.errf(imp.Pos, "%s no existe en %s; revisa el nombre importado", name.Name, imp.Path)
+					continue
+				}
+				if d.Visibility() == "itn" && imp.Target != nil && imp.Target.Package != file.Package {
+					c.errf(imp.Pos, "%s es itn del otro paquete; usa pub para exportarlo", name.Name)
 					continue
 				}
 				if d.Visibility() != "itn" && d.Visibility() != "pub" {
@@ -726,10 +730,18 @@ func (c *checker) memberVisible(vis string, owner ir.Type, p syntax.Pos, name st
 		c.errf(p, "%s es loc; usa itn o pub para acceder desde otro archivo", name)
 		return false
 	}
+	if decl, ok := owner.(ir.Declaration); vis == "itn" && ok && decl.DeclModule().Package != c.module.Package {
+		c.errf(p, "%s es itn del otro paquete; usa pub para exportarlo", name)
+		return false
+	}
 	return true
 }
 
 func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
+	if decl, ok := t.(ir.Declaration); ok && decl.Visibility() == "itn" && decl.DeclModule().Package != c.module.Package {
+		c.errf(p, "el tipo %s es itn del otro paquete; usa pub para exportarlo", decl.DeclName())
+		return false
+	}
 	if c.visibleActive == nil {
 		c.visibleActive = map[ir.Type]bool{}
 	}

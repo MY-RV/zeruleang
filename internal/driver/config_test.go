@@ -25,7 +25,7 @@ func TestProjectConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Name != "demo" || cfg.Runtime.Use != "std" || cfg.Deps["rust:semver"] != "1" || cfg.path != path {
+	if cfg.Name != "demo" || cfg.Runtime.Use != "std" || cfg.Deps["rust:semver"].Version != "1" || cfg.path != path {
 		t.Fatalf("config: %#v", cfg)
 	}
 	manifest := cfg.manifest("main", false, false)
@@ -45,7 +45,13 @@ func TestProjectConfig(t *testing.T) {
 		{"deps:\n  rust:semver: 1\n", "entre comillas"},
 		{"deps:\n  rust:semver: true\n", "entre comillas"},
 		{"deps:\n  rust:semver: \"\"\n", "dependencia inválida"},
-		{"deps:\n  local: ../local\n", "todavía no: paquetes zerulean locales"},
+		{"deps:\n  local: latest\n", "dependencia local inválida"},
+		{"deps:\n  rust:reqwest: {version: \"0.12\", typo: x}\n", "campo desconocido"},
+		{"deps:\n  rust:reqwest: {version: \"0.12\", version: \"0.11\"}\n", "already defined"},
+		{"deps:\n  rust:reqwest: {version: \"0.12\", features: stream}\n", "features necesita"},
+		{"deps:\n  rust:reqwest: {version: \"0.12\", features: [1]}\n", "features necesita"},
+		{"deps:\n  rust:reqwest: {version: \"0.12\", default-features: \"false\"}\n", "default-features necesita"},
+		{"deps:\n  local: {version: \"1\"}\n", "dependencia local inválida"},
 		{"checks:\n  missing: x\n", "check desconocido"},
 		{"checks:\n  overflow: wrong\n", "checked | unchecked"},
 		{"checks:\n  implicitClone: error\n", "todavía no: checks.implicitClone"},
@@ -93,5 +99,31 @@ func TestConfigRuntimeAndWarnings(t *testing.T) {
 	}
 	if !strings.Contains(code, "tokio::") {
 		t.Fatal("explicit runtime option did not override config")
+	}
+}
+
+func TestDependencyFeatures(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "zerulean.comp")
+	source := `deps:
+  rust:reqwest: { version: "0.12", features: [rustls-tls, stream], default-features: false }
+  rust:tokio: { version: "1", features: [net, rt], default-features: false }
+  local: ../local
+`
+	if err := os.WriteFile(path, []byte(source), 0644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := readConfig(filepath.Join(dir, "main.zr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := cfg.manifest("main", true, true)
+	for _, want := range []string{`"reqwest" = { version = "0.12", features = ["rustls-tls", "stream"], default-features = false }`, `"tokio" = { version = "1", features = ["net", "rt", "sync"], default-features = false }`} {
+		if !strings.Contains(manifest, want) {
+			t.Fatalf("missing %s:\n%s", want, manifest)
+		}
+	}
+	if strings.Contains(manifest, "local") {
+		t.Fatal("zerulean package leaked to Cargo dependencies")
 	}
 }

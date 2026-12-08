@@ -1,0 +1,2 @@
+import { greet as hello } from "greeting"
+main() { stdo.line(hello()) }

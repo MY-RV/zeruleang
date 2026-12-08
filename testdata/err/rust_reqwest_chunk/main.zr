@@ -1,0 +1,9 @@
+import { Response } from "rust:reqwest"
+import { from_utf8 } from "rust:std/str"
+
+chunk(res: &Response) {
+  value, err := res.chunk()
+  if err != nil { return }
+  text, utfError := from_utf8(value) // ERROR: frontera externa:
+}
+main() {}

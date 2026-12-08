@@ -650,7 +650,7 @@ Formato: regla · referente · ejemplo corto.
   `error`, `warning`, `checked` y `stop`. Se conectan `orphanTasks: error` y overflow
   en desarrollo y release; `implicitClone` explícito y las alternativas sin implementación
   responden «todavía no».
-  Los paquetes zerulean locales también responden «todavía no». · Go (config estricta),
+  · Go (config estricta),
   controles decididos de zerulean; nombres tomados del ejemplo de configuración
 - El adaptador de interop acepta Rust 1.100.1 y rustdoc JSON 61. El proyecto generado
   fija la ruta de ese toolchain instalado y comprueba la versión exacta en cada carga,
@@ -766,3 +766,32 @@ estos casos de `tasks_scope.zr` (los tres siguen siendo inválidos):
   d.wait(1) // ERROR: todavía no: opciones
   e := Async:any([]) // ERROR: todavía no: Async:any
 ```
+
+- Las dependencias externas también aceptan `{ version: "0.12", features: [stream],
+  default-features: false }`; `features` es una lista de strings y `default-features`
+  un booleano. Se conservan al generar Cargo, incluyendo las features de tokio que
+  necesita el runtime. · Cargo (features aditivas y activación de defaults)
+- Un paquete zerulean local se declara como `deps: { nombre: ../ruta }` y se importa con
+  `import { x } from "nombre"`. La ruta es relativa al `zerulean.comp` que la declara;
+  su entrada fija es `lib.zr`, sin exigir ni ejecutar `main.zr`. Los imports relativos
+  pertenecen al mismo paquete; los imports por nombre usan las dependencias del propio
+  paquete. Sólo `pub` cruza entre paquetes; `itn` sigue limitado al paquete.
+  · Node (resolución por nombre), Go (visibilidad de paquete), Rust (`lib` como entrada)
+- Las dependencias externas de paquetes locales se reúnen en el crate generado;
+  sus features se unen y los defaults quedan activos si cualquiera los solicita.
+  Versiones escritas de forma distinta para el mismo crate responden «todavía no»:
+  por ahora todos los paquetes deben declarar la misma versión. No se añaden paquetes
+  zerulean a Cargo. · Cargo (unificación de features), Go (un grafo para el programa)
+- Las firmas externas `async fn` y las que devuelven `impl Future<Output = T>` se
+  esperan implícitamente; sus llamadas propagan la inferencia async existente de zerulean.
+  Se expanden aliases de tipos antes de adaptar Result/Option. Los tipos reexportados
+  usan su ruta pública y conservan identidad al cargar sus APIs transitivas.
+  · Rust (Future, aliases y reexports), decisión de zerulean de no colorear las llamadas
+- Las rutas `rust:crate/submodulo` seleccionan un módulo público del crate. `rust:std/str`
+  no requiere deps; en el toolchain sin JSON de std se usa la declaración manual
+  de `from_utf8`, siempre comprobada por cargo. Ese adaptador devuelve `string?, error?`
+  y copia el `&str` exitoso a un string propio; los demás contenedores de referencias
+  conservan su opacidad anterior. Los parámetros `&[T]` aceptan las coerciones de préstamo
+  que verifica el compilador externo (incluidos `Bytes` y `Vec<u8>` hacia `&[u8]`).
+  · Respaldo manual del pipeline 10.5, Rust (Deref/coerciones de slices), representación
+  propia de strings de zerulean en las parejas de resultado

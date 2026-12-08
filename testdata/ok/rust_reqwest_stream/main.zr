@@ -1,0 +1,20 @@
+import { Response } from "rust:reqwest"
+import { Bytes } from "rust:bytes"
+import { from_utf8 } from "rust:std/str"
+
+useBytes(value: Bytes) { stdo.line(value.len()) }
+
+sseLines(res: &Response) {
+  stdo.line(res.status().as_u16())
+  for {
+    chunk, _err := res.chunk()
+    if _err != nil { raise _err }
+    if chunk == nil { break }
+    useBytes(chunk)
+    text, _err := from_utf8(chunk)
+    if _err != nil { raise _err }
+    stdo.line(text)
+  }
+}
+
+main() {}

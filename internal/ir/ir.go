@@ -708,6 +708,7 @@ func (e *Enum) DeclModule() *Module { return e.Module }
 func (e *Enum) Visibility() string  { return e.Vis }
 
 type Module struct {
+	Package   string
 	Positions map[Stmt]SourcePos
 
 	Interfaces []*Interface

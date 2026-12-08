@@ -1,0 +1,38 @@
+import { Client, Url, get } from "rust:reqwest"
+import { Bytes } from "rust:bytes"
+import { from_utf8 } from "rust:std/str"
+
+failed(): bool {
+  response, err := get("not a url")
+  return err != nil
+}
+
+main() {
+  client := Client:new()
+  body := "hello"
+  response, err := client.post("not a url").header("content-type", "text/plain").body(body).send()
+  if err != nil { stdo.line(err) }
+  stdo.line(response == nil)
+  stdo.line(failed())
+  job := async get("not a url")
+  taskResponse, taskError := job.result()
+  stdo.line(taskError != nil)
+  url, parseError := Url:parse("https://example.invalid:8443/path")
+  if parseError != nil { return }
+  stdo.line(url.port())
+  noPort, noPortError := Url:parse("https://example.invalid/path")
+  if noPortError != nil { return }
+  stdo.line(noPort.port() == nil)
+  data: [u8] = [104u8, 105u8]
+  bytes := Bytes:copy_from_slice(data)
+  text, utfError := from_utf8(bytes)
+  if utfError != nil { return }
+  stdo.line(text)
+  vectorText, vectorError := from_utf8(data)
+  if vectorError != nil { return }
+  stdo.line(vectorText)
+  invalid: [u8] = [255u8]
+  invalidText, invalidError := from_utf8(invalid)
+  if invalidError != nil { stdo.line(invalidError) }
+  stdo.line(invalidText == nil)
+}

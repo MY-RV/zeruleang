@@ -1,0 +1,2 @@
+import { missing } from "absent" // ERROR: no se pudo importar
+main() {}

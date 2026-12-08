@@ -731,6 +731,9 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(x.X)
 			expr(x.Y)
 		case *ir.Call:
+			if ir.FuncWaits(x.Func) {
+				e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
+			}
 			if x.Checked {
 				if e.checkedClones == nil {
 					e.checkedClones = map[*ir.Func]*ir.Func{}

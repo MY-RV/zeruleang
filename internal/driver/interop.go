@@ -38,10 +38,78 @@ func prepareProject(runner *Runner, dir, manifest string, deps bool, files map[s
 	}
 	return runner.Apply(writes, removes)
 }
-func loadLibrary(entry, crate string, cfg *projectConfig) (*rust.Library, error) {
-	if cfg.Deps["rust:"+crate] == "" {
-		return nil, fmt.Errorf("crate %s no declarado: agrégalo a deps en zerulean.comp", crate)
+func loadLibrary(entry, module string, cfg *projectConfig) (*rust.Library, error) {
+	return (&libraryLoader{entry: entry, cfg: cfg, libraries: map[string]*rust.Library{}, active: map[string]bool{}}).load(module)
+}
+
+type libraryLoader struct {
+	entry     string
+	cfg       *projectConfig
+	libraries map[string]*rust.Library
+	active    map[string]bool
+}
+
+func (l *libraryLoader) load(module string) (*rust.Library, error) {
+	if lib := l.libraries[module]; lib != nil {
+		return lib, nil
 	}
+	crate := strings.Split(module, "/")[0]
+	if crate == "std" {
+		return rust.StandardLibrary(module)
+	}
+	if module != crate {
+		root, err := l.load(crate)
+		if err != nil {
+			return nil, err
+		}
+		data, err := readLibrary(l.entry, crate, l.cfg)
+		if err != nil {
+			return nil, err
+		}
+		lib, err := rust.ParseRustdoc(data, module, root)
+		if err == nil {
+			l.libraries[module] = lib
+		}
+		return lib, err
+	}
+	if l.active[crate] {
+		return nil, fmt.Errorf("todavía no: ciclo de APIs externas en %s", crate)
+	}
+	l.active[crate] = true
+	defer delete(l.active, crate)
+	data, err := readLibrary(l.entry, crate, l.cfg)
+	if err != nil {
+		return nil, err
+	}
+	declared := map[string]bool{}
+	for name := range l.cfg.Deps {
+		if strings.HasPrefix(name, "rust:") {
+			declared[strings.ReplaceAll(strings.TrimPrefix(name, "rust:"), "-", "_")] = true
+		}
+	}
+	needed, err := rust.RequiredLibraries(data, declared)
+	if err != nil {
+		return nil, err
+	}
+	var dependencies []*rust.Library
+	for _, dep := range needed {
+		if dep == strings.ReplaceAll(crate, "-", "_") {
+			continue
+		}
+		lib, err := l.load(dep)
+		if err != nil {
+			return nil, err
+		}
+		dependencies = append(dependencies, lib)
+	}
+	lib, err := rust.ParseRustdoc(data, module, dependencies...)
+	if err == nil {
+		l.libraries[module] = lib
+	}
+	return lib, err
+}
+
+func readLibrary(entry, crate string, cfg *projectConfig) ([]byte, error) {
 	runner, err := FindRunner()
 	if err != nil {
 		return nil, err
@@ -84,6 +152,16 @@ func loadLibrary(entry, crate string, cfg *projectConfig) (*rust.Library, error)
 			}
 		}
 	}
+	if pid == "" {
+		for _, p := range meta.Packages {
+			if p.Name == crate || strings.ReplaceAll(p.Name, "-", "_") == crate {
+				if pid != "" {
+					return nil, fmt.Errorf("todavía no: varias versiones transitivas de %s; declara la versión en deps", crate)
+				}
+				pid, crate = p.ID, p.Name
+			}
+		}
+	}
 	for _, p := range meta.Packages {
 		if p.ID == pid {
 			version = p.Version
@@ -119,7 +197,7 @@ func loadLibrary(entry, crate string, cfg *projectConfig) (*rust.Library, error)
 	key := fmt.Sprintf("%x", sha256.Sum256([]byte(crate+"\n"+version+"\n"+strings.Join(features, ",")+"\n"+string(toolchain))))
 	cache := filepath.Join(dir, "interop", key+".json")
 	if data, err := os.ReadFile(cache); err == nil {
-		return rust.ParseRustdoc(data, crate)
+		return data, nil
 	}
 	cmd := runner.CargoCmd(dir, []string{"RUSTC_BOOTSTRAP=1"}, "rustdoc", "--offline", "-p", crate+"@"+version, "--", "-Zunstable-options", "--output-format", "json")
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -129,17 +207,13 @@ func loadLibrary(entry, crate string, cfg *projectConfig) (*rust.Library, error)
 	if err != nil {
 		return nil, err
 	}
-	lib, err := rust.ParseRustdoc(data, crate)
-	if err != nil {
-		return nil, err
-	}
 	if err := os.MkdirAll(filepath.Dir(cache), 0755); err != nil {
 		return nil, err
 	}
 	if err := os.WriteFile(cache, data, 0644); err != nil {
 		return nil, err
 	}
-	return lib, nil
+	return data, nil
 }
 func cargoFailure(context string, err error) error {
 	if e, ok := err.(*exec.ExitError); ok {

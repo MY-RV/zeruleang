@@ -1,0 +1,2 @@
+import { hidden } from "secret" // ERROR: es itn del otro paquete
+main() {}

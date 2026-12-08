@@ -13,6 +13,7 @@ const RustdocFormatVersion = 61
 const RustdocToolchainVersion = "1.100.1"
 
 type Library struct {
+	Canonical   map[string]ir.Declaration
 	Values      map[*ir.ExternalConstant]*ExternalCall
 	Conversions []Conversion
 	Module      *ir.ExternalModule
@@ -49,6 +50,8 @@ type rustdoc struct {
 	Paths  map[string]docPath  `json:"paths"`
 }
 type importer struct {
+	canonical  map[string]string
+	imported   map[string]ir.Declaration
 	traitItems map[*ir.ExternalTrait][]json.RawMessage
 	doc        rustdoc
 	lib        *Library
@@ -70,17 +73,67 @@ func ids(raw json.RawMessage) []json.RawMessage {
 	return xs
 }
 func public(item *docItem) bool { return item != nil && str(item.Visibility) == "public" }
-func ParseRustdoc(data []byte, crate string) (*Library, error) {
-	im := &importer{traitItems: map[*ir.ExternalTrait][]json.RawMessage{}, crate: crate, types: map[string]ir.Type{}, module: &ir.Module{Path: "rust:" + crate}}
+func ParseRustdoc(data []byte, module string, dependencies ...*Library) (*Library, error) {
+	parts := strings.Split(module, "/")
+	crate := parts[0]
+	im := &importer{imported: map[string]ir.Declaration{}, traitItems: map[*ir.ExternalTrait][]json.RawMessage{}, crate: crate, types: map[string]ir.Type{}, module: &ir.Module{Path: "rust:" + crate}}
 	if err := json.Unmarshal(data, &im.doc); err != nil {
 		return nil, fmt.Errorf("rustdoc JSON inválido: %w", err)
 	}
 	if im.doc.Format != RustdocFormatVersion {
 		return nil, fmt.Errorf("formato rustdoc %d no soportado: usa formato %d", im.doc.Format, RustdocFormatVersion)
 	}
-	im.lib = &Library{Values: map[*ir.ExternalConstant]*ExternalCall{}, Module: &ir.ExternalModule{Declarations: map[string]ir.Declaration{}, Methods: map[ir.Type]map[string]*ir.Func{}, TraitMethods: map[ir.Declaration]map[ir.Type]map[string]*ir.Func{}}, Names: map[ir.Declaration]string{}, Calls: map[*ir.Func]*ExternalCall{}, Types: map[ir.Type]string{}}
+	im.lib = &Library{Canonical: map[string]ir.Declaration{}, Values: map[*ir.ExternalConstant]*ExternalCall{}, Module: &ir.ExternalModule{Declarations: map[string]ir.Declaration{}, Methods: map[ir.Type]map[string]*ir.Func{}, TraitMethods: map[ir.Declaration]map[ir.Type]map[string]*ir.Func{}}, Names: map[ir.Declaration]string{}, Calls: map[*ir.Func]*ExternalCall{}, Types: map[ir.Type]string{}}
+	for _, dep := range dependencies {
+		for name, decl := range dep.Canonical {
+			im.imported[name] = decl
+		}
+		for typ, methods := range dep.Module.Methods {
+			im.lib.Module.Methods[typ] = methods
+		}
+		for typ, name := range dep.Types {
+			im.lib.Types[typ] = name
+		}
+		for decl, name := range dep.Names {
+			im.lib.Names[decl] = name
+		}
+		for fn, call := range dep.Calls {
+			im.lib.Calls[fn] = call
+		}
+		for value, call := range dep.Values {
+			im.lib.Values[value] = call
+		}
+	}
 	exports := map[string][]string{}
 	root := im.doc.Index[id(im.doc.Root)]
+	for _, part := range parts[1:] {
+		var next *docItem
+		if root != nil {
+			for _, iid := range ids(object(root.Inner["module"])["items"]) {
+				item := im.doc.Index[id(iid)]
+				if !public(item) {
+					continue
+				}
+				if item.Name == part && item.Inner["module"] != nil {
+					next = item
+					break
+				}
+				if u := object(item.Inner["use"]); str(u["name"]) == part {
+					next = im.doc.Index[id(u["id"])]
+					break
+				}
+			}
+		}
+		if next == nil || next.Inner["module"] == nil {
+			return nil, fmt.Errorf("submódulo %s no existe: revisa la ruta del import", module)
+		}
+		root = next
+	}
+	canonical := map[string]string{}
+	im.canonical = canonical
+	for key, path := range im.doc.Paths {
+		canonical[key] = strings.Join(path.Path, "::")
+	}
 	if root != nil {
 		for _, iid := range ids(object(root.Inner["module"])["items"]) {
 			item := im.doc.Index[id(iid)]
@@ -95,8 +148,11 @@ func ParseRustdoc(data []byte, crate string) (*Library, error) {
 			}
 			if key != "" && name != "" {
 				exports[key] = append(exports[key], name)
+				if decl := im.imported[canonical[key]]; decl != nil {
+					im.imported[strings.Join(append(append([]string{strings.ReplaceAll(crate, "-", "_")}, parts[1:]...), name), "::")] = decl
+				}
 				if len(exports[key]) == 1 {
-					im.doc.Paths[key] = docPath{Path: []string{strings.ReplaceAll(crate, "-", "_"), name}}
+					im.doc.Paths[key] = docPath{Path: append(append([]string{strings.ReplaceAll(crate, "-", "_")}, parts[1:]...), name)}
 				}
 			}
 		}
@@ -125,6 +181,12 @@ func ParseRustdoc(data []byte, crate string) (*Library, error) {
 		if t := im.types[k]; t != nil {
 			st := t.(*ir.Struct)
 			decl = st
+			if st.Module != im.module {
+				for _, name := range exports[k] {
+					im.lib.Module.Declarations[name] = st
+				}
+				continue
+			}
 			raw := item.Inner["struct"]
 			if raw == nil {
 				raw = item.Inner["enum"]
@@ -178,6 +240,35 @@ func ParseRustdoc(data []byte, crate string) (*Library, error) {
 			}
 		}
 	}
+	for key, names := range exports {
+		if im.doc.Index[key] == nil {
+			if decl := im.imported[canonical[key]]; decl != nil {
+				for _, name := range names {
+					im.lib.Module.Declarations[name] = decl
+				}
+				path := im.path(key, names[0])
+				im.lib.Names[decl] = path
+				if typ, ok := decl.(ir.Type); ok {
+					im.lib.Types[typ] = path
+					for fn, meta := range im.lib.Calls {
+						if fn.Owner == typ {
+							copy := *meta
+							copy.Path = path + "::" + fn.Name
+							im.lib.Calls[fn] = &copy
+						}
+					}
+				}
+			}
+		}
+	}
+	for key, typ := range im.types {
+		if decl, ok := typ.(ir.Declaration); ok && canonical[key] != "" {
+			im.lib.Canonical[canonical[key]] = decl
+		}
+	}
+	for name, decl := range im.lib.Module.Declarations {
+		im.lib.Canonical[strings.Join(append(append([]string{strings.ReplaceAll(crate, "-", "_")}, parts[1:]...), name), "::")] = decl
+	}
 	im.conversions()
 	return im.lib, nil
 }
@@ -194,6 +285,10 @@ func (im *importer) nominal(key, name string) ir.Type {
 	if t := im.types[key]; t != nil {
 		return t
 	}
+	if t, ok := im.imported[im.canonical[key]].(*ir.Struct); ok {
+		im.types[key] = t
+		return t
+	}
 	st := &ir.Struct{Name: name, Vis: "pub", Module: im.module, External: true, Protocols: map[string]*ir.Func{}}
 	im.types[key] = st
 	im.lib.Types[st] = im.path(key, name)
@@ -201,6 +296,7 @@ func (im *importer) nominal(key, name string) ir.Type {
 	return st
 }
 func (im *importer) typ(raw json.RawMessage, self ir.Type) ir.Type {
+	raw = im.expandAlias(raw)
 	if len(raw) == 0 || string(raw) == "null" {
 		return ir.Void
 	}
@@ -270,6 +366,9 @@ func (im *importer) typ(raw json.RawMessage, self ir.Type) ir.Type {
 			return im.nominal(key, item.Name)
 		}
 		path := im.path(key, name)
+		if decl, ok := im.imported[path].(ir.Type); ok {
+			return decl
+		}
 		return im.opaque(path)
 	}
 	if a := x["slice"]; a != nil {
@@ -300,8 +399,14 @@ func (im *importer) opaque(name string) ir.Type {
 func (im *importer) function(name string, raw json.RawMessage, owner ir.Type, path string) *ir.Func {
 	b := object(raw)
 	sig := object(b["sig"])
+	output := im.expandAlias(sig["output"])
+	future := false
+	if result := im.futureOutput(output); result != nil {
+		output, future = im.expandAlias(result), true
+	}
+	sig["output"] = output
 	fn := &ir.Func{External: true, Name: name, Module: im.module, Vis: "pub", Owner: owner, Associated: owner != nil, Ret: im.typ(sig["output"], owner)}
-	fn.Waits = string(object(b["header"])["is_async"]) == "true"
+	fn.Waits = future || string(object(b["header"])["is_async"]) == "true"
 	meta := &ExternalCall{Path: path, Result: sig["output"], Shape: im.shape(sig["output"])}
 	if out := object(meta.Result); out["borrowed_ref"] != nil {
 		meta.Borrowed = true
@@ -342,6 +447,10 @@ func (im *importer) function(name string, raw json.RawMessage, owner ir.Type, pa
 		}
 		mode := "*"
 		if ref := object(object(pair[1])["borrowed_ref"]); ref != nil {
+			if object(ref["type"])["slice"] != nil {
+				t = im.opaque(im.rawType(ref["type"], owner))
+			}
+
 			mode = ""
 			if string(ref["is_mutable"]) == "true" {
 				mode = "&"
@@ -537,6 +646,7 @@ type boundaryShape struct {
 }
 
 func (im *importer) shape(raw json.RawMessage) *boundaryShape {
+	raw = im.expandAlias(raw)
 	r := object(object(raw)["resolved_path"])
 	if r == nil {
 		return nil
@@ -575,6 +685,9 @@ func (im *importer) rawType(raw json.RawMessage, self ir.Type) string {
 	}
 	if r := object(x["resolved_path"]); r != nil {
 		path := im.path(id(r["id"]), str(r["path"]))
+		if typ, ok := im.imported[path].(ir.Type); ok && im.lib.Types[typ] != "" {
+			path = im.lib.Types[typ]
+		}
 		switch im.standardPath(r, "") {
 		case "String":
 			path = "::std::string::String"
@@ -605,6 +718,7 @@ func (im *importer) rawType(raw json.RawMessage, self ir.Type) string {
 // These signatures cannot share the owned zerulean representation. Keep their native
 // value intact so final checking can still prove lifetimes and concrete errors.
 func (im *importer) containsResult(raw json.RawMessage) bool {
+	raw = im.expandAlias(raw)
 	x := object(raw)
 	if r := object(x["resolved_path"]); r != nil {
 		if im.standardPath(r, "") == "Result" {
@@ -685,4 +799,106 @@ func nestedBorrow(raw json.RawMessage) bool {
 		return containsBorrow(r["type"])
 	}
 	return containsBorrow(raw)
+}
+
+// Resolve aliases before classifying boundary shapes, retaining generic arguments.
+func (im *importer) expandAlias(raw json.RawMessage) json.RawMessage {
+	seen := map[string]bool{}
+	for {
+		r := object(object(raw)["resolved_path"])
+		key := id(r["id"])
+		item := im.doc.Index[key]
+		if item == nil || item.Inner["type_alias"] == nil || seen[key] {
+			return raw
+		}
+		seen[key] = true
+		alias := object(item.Inner["type_alias"])
+		params := ids(object(alias["generics"])["params"])
+		args := ids(object(object(r["args"])["angle_bracketed"])["args"])
+		bindings := map[string]json.RawMessage{}
+		for i, param := range params {
+			if i < len(args) {
+				bindings[str(object(param)["name"])] = object(args[i])["type"]
+			}
+		}
+		var substitute func(json.RawMessage) json.RawMessage
+		substitute = func(value json.RawMessage) json.RawMessage {
+			if x := object(value); x != nil {
+				if replacement := bindings[str(x["generic"])]; replacement != nil {
+					return replacement
+				}
+				for k, v := range x {
+					x[k] = substitute(v)
+				}
+				out, _ := json.Marshal(x)
+				return out
+			}
+			if len(value) > 0 && value[0] == '[' {
+				xs := ids(value)
+				for i, v := range xs {
+					xs[i] = substitute(v)
+				}
+				out, _ := json.Marshal(xs)
+				return out
+			}
+			return value
+		}
+		raw = substitute(alias["type"])
+	}
+}
+
+func (im *importer) futureOutput(raw json.RawMessage) json.RawMessage {
+	for _, bound := range ids(object(raw)["impl_trait"]) {
+		tr := object(object(bound)["trait_bound"])["trait"]
+		r := object(tr)
+		path := strings.Join(im.doc.Paths[id(r["id"])].Path, "::")
+		if path != "core::future::future::Future" && path != "core::future::Future" && path != "std::future::Future" {
+			continue
+		}
+		for _, constraint := range ids(object(object(r["args"])["angle_bracketed"])["constraints"]) {
+			c := object(constraint)
+			if str(c["name"]) == "Output" {
+				return object(object(c["binding"])["equality"])["type"]
+			}
+		}
+	}
+	return nil
+}
+
+// RequiredLibraries supplies reexported external types plus explicitly declared
+// crates referenced by this API; rustdoc keeps their definitions in separate files.
+func RequiredLibraries(data []byte, declared map[string]bool) ([]string, error) {
+	var doc rustdoc
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, err
+	}
+	needed := map[string]bool{}
+	for _, item := range doc.Index {
+		if !public(item) {
+			continue
+		}
+		u := object(item.Inner["use"])
+		key := id(u["id"])
+		if key == "" || doc.Index[key] != nil {
+			continue
+		}
+		p := doc.Paths[key]
+		if len(p.Path) > 0 && (p.Kind == "struct" || p.Kind == "enum") {
+			needed[p.Path[0]] = true
+		}
+	}
+	for _, p := range doc.Paths {
+		if len(p.Path) > 0 && declared[p.Path[0]] {
+			needed[p.Path[0]] = true
+		}
+	}
+	delete(needed, "std")
+	delete(needed, "core")
+	delete(needed, "alloc")
+	var names []string
+	for name := range needed {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names, nil
 }

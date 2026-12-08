@@ -2,6 +2,7 @@ package syntax
 
 // File es un archivo .zr.
 type File struct {
+	Package    string // Identidad del paquete asignada por el driver.
 	Interfaces []*InterfaceDecl
 	Types      []*TypeDecl
 	Path       string
