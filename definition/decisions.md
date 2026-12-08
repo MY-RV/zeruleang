@@ -1603,6 +1603,15 @@ defer#files { … }
 ```
 
 - Cada pieza es opcional salvo el cuerpo.
+- **Partes** (Minor 2026-12-08): **block** = **header** (type, tag, args) + **body** + **security**.
+
+```
+type#tag(args) { body } rescue(e) { }
+└──── header ────┘ └ body ┘ └ security ┘
+```
+
+- **Familias de type:** flujo (`if`, `for`, `switch`), concurrencia (`async`, `thread`) y los
+  demás (funciones, arrows, `lock`, `checked`, `defer`, bloque suelto). Todos esperan un body.
 - **Se llama "bloque"** (Minor 2026-12-07). Equivale a las *special forms* de Lisp: un
   puñado fijo con la misma forma que todo lo demás; las macros pueden crear bloques nuevos
   con la misma anatomía.
