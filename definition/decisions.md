@@ -599,8 +599,8 @@ res := {
 | future | `Async<T>` | lo que devuelven ambos; `.wait()` lo espera |
 
 ```zr
-user := async { return getUser(id) }        // Async<User>
-heavy := thread { return crunch(bigData) }  // Async<Result>
+user := async getUser(id)                   // Async<User>
+heavy := thread crunch(bigData)             // Async<Result>
 // … otras cosas …
 u := user.wait()
 ```
@@ -613,7 +613,7 @@ u := user.wait()
 
 ```zr
 events := Topic<Event>:new()
-async { events.post(click) }
+async events.post(click)
 ```
 
 - **Sin sintaxis especial para comunicarse** (nada de `<-`, `select { }`, `for range ch`):
@@ -1477,7 +1477,7 @@ main() {
   c := Counter { n: 0 }
   shared := ref(c)                  // c pasa a ser compartible
 
-  t := async { shared.inc() }       // la tarea usa el MISMO counter
+  t := async shared.inc()           // la tarea usa el MISMO counter
   t.wait()
 
   stdo.line("{shared.get()}")       // 1
@@ -1871,7 +1871,7 @@ u := fetchUser(5).wait()                 // se consume como Async<User>
   `handle.await.unwrap()` + `?`. Si devuelve un `T` solo, sigue `u, err := t.wait()`.
 
 ```zr
-t := async { return parse(s) }      // (i32?, error)
+t := async parse(s)                 // (i32?, error)
 n, err := t.wait()                  // err: el de parse; si la tarea se detiene, se propaga
 ```
 
