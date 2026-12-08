@@ -2062,6 +2062,13 @@ familia (flujo o comportamiento), qué corta (`return`, `break`, `continue`), qu
 salida (transparente o qué envoltura) y la forma de sus `args`. Sintaxis: pendiente.
 
 
+
+## Sin reflexión en runtime
+
+Decidido por Minor 2026-12-08: como Rust, zerulean no tiene reflexión en runtime (listar campos de un
+tipo desconocido). Lo que otros lenguajes resuelven con reflexión (clonar, imprimir, comparar,
+serializar) lo genera el compilador al compilar, porque conoce todos los tipos (como `derive` de Rust).
+
 ---
 
 # Propuestas de la IA (PENDIENTES de aprobación de Minor)

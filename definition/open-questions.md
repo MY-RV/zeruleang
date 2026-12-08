@@ -68,3 +68,10 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 - [ ] 24. Comodín en uniones: fuera de v0
 - [ ] 25. Macros propias: después de v0
 - [ ] 26. Nombre de los grupos: "grupos" hasta que algo convenza
+
+## Ideas abiertas (no descartadas)
+
+- **Islas sin garantías** (Minor 2026-12-08), como bloques con la anatomía de siempre, vía macro o
+  librería: `unsafe { }` (se traduce al `unsafe` de Rust: punteros crudos, FFI, operaciones sin revisar)
+  y `dynamic { }` (variables sin tipo, estilo Python; posible con un tipo "cualquier valor" tipo
+  `serde_json::Value` o embebiendo un scripting como `rhai`). Para después de la sintaxis de macros.
