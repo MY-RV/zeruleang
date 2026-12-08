@@ -2047,6 +2047,16 @@ exists: bool? = for (r in rows) for (c in r) if (c == x) => true
 ```zr
 n := if (c == x) => x / y rescue => 0     // el rescue es del if; y == 0: da 0
 ```
+
+- En bloques puros (sin envoltura), el body y el `rescue` pueden dar una pareja valor/error
+  (tuplas sin paréntesis). Con `else`, cada camino da exactamente uno de los dos y aplica el
+  narrowing de "o valor, o error"; sin `else`, ese camino da nil en los dos.
+
+```zr
+n, e := if (c == x) => x / y, nil
+        else => nil, error("no coincide")
+        rescue => nil, error("división entre 0")
+```
 - Los errores de datos (`err`) nunca llegan al `rescue`: son valores.
 
 ### 9. Para macros
