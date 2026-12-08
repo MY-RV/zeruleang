@@ -39,7 +39,7 @@ func (e *emitter) externalCall(x *ir.Call, m *ExternalCall, c ctx) string {
 	}
 	code := callee + "(" + strings.Join(args, ", ") + ")"
 	if x.Func.Waits {
-		code += ".await"
+		code = e.awaitPoint(code)
 	}
 	code = e.externalResult(code, m.Shape)
 	if m.Borrowed {

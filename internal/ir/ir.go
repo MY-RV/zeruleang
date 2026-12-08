@@ -43,6 +43,7 @@ const (
 	KRef
 	KSync
 	KExternal
+	KTime
 )
 
 // Type es un tipo de zerulean. Los tipos se internan: dos tipos iguales son el mismo
@@ -116,7 +117,7 @@ func IsPrintable(t Type) bool {
 		}
 		return s.Protocols["[string]"] != nil
 	}
-	return t.Kind() == KExternal || IsPrimitive(t) || t == Error || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
+	return t == Duration || t.Kind() == KExternal || IsPrimitive(t) || t == Error || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
 }
 
 // IsCopy indica valores que se pueden usar sin moverlos.
@@ -143,7 +144,7 @@ func IsCopy(t Type) bool {
 		}
 		return true
 	}
-	return t == Bool || IsNumeric(t) || t.Kind() == KEnum
+	return t.Kind() == KTime || t == Bool || IsNumeric(t) || t.Kind() == KEnum
 }
 
 // Bits: tamaño de un entero.

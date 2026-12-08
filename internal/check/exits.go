@@ -352,7 +352,7 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 		}
 	}
 	if s.Call != nil {
-		call := c.prepareCall(s.Call, ir.Invalid, "defer", false)
+		call := c.prepareCall(s.Call, ir.Invalid, "defer", false, nil)
 		if call == nil {
 			return &ir.ExprStmt{X: bad}
 		}

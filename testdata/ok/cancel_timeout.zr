@@ -1,0 +1,29 @@
+import { Queue, CancelToken } from "zr:sync"
+import { Duration } from "zr:time"
+
+main() {
+  queue := Queue<i32>:new()
+  pending := async queue.next()
+  err := pending.wait({ timeout: Duration:millis(1) })
+  stdo.line(err)
+  stdo.line(pending.wait())
+  { pending.result() } rescue(e) { stdo.line("result: {e}") }
+
+  threadToken := CancelToken:new()
+  blocked := Queue<i32>:new()
+  threaded := thread#worker({ token: threadToken }) {
+    return blocked.next()
+  }
+  threadToken.cancel()
+  stdo.line(threaded.wait())
+
+  timeoutQueue := Queue<i32>:new()
+  timedThread := thread timeoutQueue.next()
+  stdo.line(timedThread.wait({ timeout: Duration:millis(1) }))
+
+  finished := async { return 3 }
+  finished.wait()
+  options := ({ timeout: Duration:millis(0) })
+  stdo.line(finished.wait(options))
+  stdo.line(finished.result())
+}

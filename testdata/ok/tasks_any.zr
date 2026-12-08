@@ -1,0 +1,38 @@
+import { Queue } from "zr:sync"
+
+struct Done { queue: Queue<i32> }
+Done.[dispose]() { queue.close() }
+pair(): i32?, error? { return nil, error("función") }
+main() {
+  blocked := Queue<i32>:new()
+  done := Queue<i32>:new()
+  doneKey := ref(done)
+  loser := async { guard := Done { queue: doneKey }; blocked.next(); return 0 }
+  failed: Async<i32> = async { raise "primero" }
+  failed.wait()
+  winner := async { return 8 }
+  combined := Async:any([failed, loser, winner])
+  stdo.line(combined.wait())
+  stdo.line(combined.result())
+  stdo.line(done.next())
+
+  earlier: Async<i32> = async { raise "anterior" }
+  earlier.wait()
+  later: Async<i32> = async { raise "último" }
+  later.wait()
+  failures := Async:any([later, earlier])
+  stdo.line(failures.wait())
+
+  a := async { return 1 }
+  a.wait()
+  b := async { return 2 }
+  b.wait()
+  stdo.line(Async:any([b, a]).result())
+
+  functionError := async pair()
+  value, err := Async:any([functionError]).result()
+  stdo.line(value)
+  stdo.line(err)
+  empty: [Async<i32>] = []
+  stdo.line(Async:any(empty).wait())
+}

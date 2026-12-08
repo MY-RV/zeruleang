@@ -364,8 +364,7 @@ Formato: regla · referente · ejemplo corto.
   `for`, `checked` y `#etiqueta`. Un bloque sin valor, incluido un for de cero vueltas o un
   if de efecto sin else, produce una tarea sin valor; si hay retornos con valor y un camino
   que termina sin él, se infiere `Async<T?>`. Un tipo escrito no opcional exige todos los caminos.
-  Se aceptan etiquetas, `()`, `({})` y `rescue`; las opciones con campos esperan sus
-  respectivas funcionalidades (tokens, cancelación, etc.). · Scopes de funciones de Rust,
+  Se aceptan etiquetas, `()`, `({})`, `({ token })` y `rescue`. · Scopes de funciones de Rust,
   anatomía y aplicación de bloques decididas por zerulean
 - `async f(args)` / `thread f(args)` lanzan el propio bloque nombrado: sus `return#`,
   `rescue` y `defer#` conservan el scope de la función. El receptor y los argumentos se
@@ -486,7 +485,7 @@ Formato: regla · referente · ejemplo corto.
 ## Librería estándar y comunicación
 
 - Los imports `zr:…` usan un registro de declaraciones del compilador, separado de los
-  archivos del proyecto y extensible por módulo. `zr:sync` exporta `Queue` y `Topic`;
+  archivos del proyecto y extensible por módulo. `zr:sync` exporta `Queue`, `Topic` y `CancelToken`;
   admite alias y los mismos conflictos de nombres que un import local. `Yield` está
   en el preludio. Un import sin usos no emite runtime. · Rust (preludio y biblioteca estándar),
   TS (imports), decisiones de zerulean
@@ -537,8 +536,7 @@ Formato: regla · referente · ejemplo corto.
   su tipo concreto; borrarlos a Iterator/Iterable o usarlos mediante esas constraints
   responde «todavía no», igual que los protocolos que esperan. `Queue<T>` / `Yield<T>`
   concretos en firmas genéricas y fábricas `[iterator]` de Yield sí funcionan.
-  CancelToken y cancelación quedan fuera de esta integración. · Límites explícitos
-  de las ABI de iteradores y genéricos existentes
+  · Límites explícitos de las ABI de iteradores y genéricos existentes
 
 ## Bloques: composición y valores inferidos
 
@@ -696,3 +694,75 @@ Formato: regla · referente · ejemplo corto.
   una constante `&str` conserva una vista estática y `clone` produce el string propio.
   Las constantes con contenedores de referencias conservan su representación opaca.
   · Rust (constantes y referencias estáticas), regla de vistas de zerulean
+
+
+## Tiempo y cancelación
+
+- `zr:time` exporta structs nativos copiables `Duration` e `Instant`.
+  `Duration:millis(n)`, `:seconds(n)` y `:minutes(n)` reciben `u64`; `d.millis()`
+  entrega los milisegundos enteros como `u64` (trunca la fracción). `Instant:now()`
+  toma el reloj monótono y `i.elapsed()` devuelve `Duration`. Un valor fuera del
+  rango representable se detiene. Imprimir/interpolar una duración escribe sus
+  milisegundos con sufijo, por ejemplo `1500ms`, también mediante `Stringable`.
+  Solo usar tiempo no agrega runtime de tareas. · Rust `std::time::Duration`
+  (`from_millis`, `from_secs`, `as_millis`), `Instant::now/elapsed`; formato elegido con asistencia de IA,
+  distinto de `Debug` de Rust
+- `CancelToken:new()` crea un token; `token.cancel()` es idempotente y
+  `token.cancelled(): bool` consulta su estado. `CancelToken:new({ parent: token })`
+  propaga la cancelación del padre al hijo, incluso si el padre ya se canceló;
+  el hijo nunca cancela al padre. · C# `CancellationToken` y tokens enlazados
+- `async({ token }) { … }`, `thread({ token: t }) f()` y la variante con etiqueta
+  `async#worker({ token: t }) { … }` registran solo esa tarea. Las opciones son
+  spaces, evaluadas una vez antes de los argumentos y capturas del body. El header
+  presta el token y no mueve su llave ni prolonga su vida. Cuando el mismo token
+  local o parámetro se usa en ese body (o argumento prestado de la llamada), se
+  conserva una vista de control de esa inscripción. Otras capturas siguen sus
+  reglas ordinarias. · C# (inscripción explícita por token), anatomía de bloques
+  de zerulean y Rust (evaluación de izquierda a derecha)
+- Cada tarea tiene su propia señal de cancelación. Se comprueba al entrar o volver
+  a un punto de espera; no se interrumpe código síncrono. Un stop de cancelación
+  recorre los mismos `rescue`, `defer` y `[dispose]` que cualquier limitación, y el
+  recibo solo se completa después de limpiar. El token cancela al soltar su última
+  llave propia; las inscripciones de tareas y enlaces de hijos no son llaves
+  propias. Una nueva llave explícita `ref(token)` sí prolonga esa vida.
+  · C# (cancelación cooperativa), Rust `Arc`/`Drop`, contrato de limpieza de zerulean
+- `t.wait({ timeout: d })` espera con una `Duration`; si vence, solicita cancelar
+  la tarea y espera su limpieza. `.wait()` siempre retorna `error?`, nunca el
+  valor de la tarea; `.result()` entrega el valor o propaga el stop. Un stop de
+  cancelación dice `tarea cancelada`, uno de timeout `tiempo agotado`; el primer
+  motivo solicitado se conserva. Un `rescue` puede recuperar como con cualquier
+  stop. Una tarea ya terminada gana incluso ante timeout cero.
+  · C# (cancelación cooperativa), contrato `.wait(): error?` de zerulean
+- `Async:any([tareas])` elige el primer éxito por orden real de terminación;
+  solicita cancelar las demás tareas. El valor se conserva en `.result()` y
+  `.wait()` informa su estado. Si todas se detienen, conserva el último error
+  por orden de terminación. Un array vacío se detiene con
+  `Async:any necesita al menos una tarea`; un error devuelto como valor de la
+  función sigue siendo éxito de tarea. `Async:race` conserva su comportamiento.
+  · JavaScript `Promise.any` (primer cumplimiento), separación de errores de zerulean
+- `ref(q)` para `Queue`, `Topic` o `CancelToken` copia la llave del mismo objeto,
+  incluso desde scopes exteriores o parámetros prestados; no promociona el dueño
+  ni lo envuelve en otro ref. `Yield` no se comparte. Las restricciones de primera
+  promoción y préstamos de structs ordinarios siguen vigentes.
+  · Rust `Arc::clone`, decisión `ref struct` de zerulean
+
+La implementación de CancelToken reemplaza estas expectativas históricas; se
+conservan aquí literalmente porque la regla aprobada cambió:
+
+```zr
+import { CancelToken } from "zr:sync" // ERROR: todavía no: CancelToken
+```
+
+```go
+{`import { CancelToken } from "zr:sync"
+main() {}`, "todavía no: CancelToken"},
+```
+
+También quedan reemplazados por sus errores concretos de tipo/opciones/inferencia
+estos casos de `tasks_scope.zr` (los tres siguen siendo inválidos):
+
+```zr
+  c := async({ token: 1 }) { return 1 } // ERROR: todavía no: opciones de tareas // WARNING: tarea huérfana
+  d.wait(1) // ERROR: todavía no: opciones
+  e := Async:any([]) // ERROR: todavía no: Async:any
+```

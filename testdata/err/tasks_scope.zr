@@ -13,10 +13,10 @@ main() {
   }
   a: Async<i32> = async { if true { return 1 } } // ERROR: falta return // WARNING: tarea huérfana
   b := async { if true { return 1 }; return "otro" } // ERROR: esperaba i32 // WARNING: tarea huérfana
-  c := async({ token: 1 }) { return 1 } // ERROR: todavía no: opciones de tareas // WARNING: tarea huérfana
+  c := async({ token: 1 }) { return 1 } // ERROR: esperaba CancelToken // WARNING: tarea huérfana
   d := async { return 2 }
-  d.wait(1) // ERROR: todavía no: opciones
+  d.wait(1) // ERROR: wait necesita un space de opciones
   d.result(1) // ERROR: todavía no: opciones
-  e := Async:any([]) // ERROR: todavía no: Async:any
+  e := Async:any([]) // ERROR: [] necesita un tipo
   f := Async:all([1]) // ERROR: necesita [Async<T>]
 }

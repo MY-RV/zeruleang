@@ -98,18 +98,32 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 	} else if te.Name == "Self" && c.fn != nil && c.fn.Owner != nil {
 		t = selfType(c.fn.Owner)
 	} else if flavor := c.standardType(te.Name); flavor != "" {
-		if len(te.Args) != 1 {
-			c.errf(te.Pos, "%s pide un tipo: %s<T>", te.Name, te.Name)
-			return ir.Invalid
+		if flavor == "Duration" || flavor == "Instant" || flavor == "CancelToken" {
+			if len(te.Args) != 0 {
+				c.errf(te.Pos, "%s no recibe argumentos de tipo", te.Name)
+			}
+			switch flavor {
+			case "Duration":
+				t = ir.Duration
+			case "Instant":
+				t = ir.Instant
+			default:
+				t = ir.SyncOf(flavor, ir.Void)
+			}
+		} else {
+			if len(te.Args) != 1 {
+				c.errf(te.Pos, "%s pide un tipo: %s<T>", te.Name, te.Name)
+				return ir.Invalid
+			}
+			elem := c.resolveType(te.Args[0])
+			if elem == ir.Void || elem == ir.Never || elem.Kind() == ir.KGroup {
+				c.errf(te.Pos, "%s necesita un tipo de valor para sus elementos", te.Name)
+			}
+			if flavor == "Topic" && !ir.IsCloneable(elem) {
+				c.errf(te.Pos, "Topic necesita elementos que se puedan clonar para todos los suscritos; usa un tipo sin funciones ni Yield")
+			}
+			t = ir.SyncOf(flavor, elem)
 		}
-		elem := c.resolveType(te.Args[0])
-		if elem == ir.Void || elem == ir.Never || elem.Kind() == ir.KGroup {
-			c.errf(te.Pos, "%s necesita un tipo de valor para sus elementos", te.Name)
-		}
-		if flavor == "Topic" && !ir.IsCloneable(elem) {
-			c.errf(te.Pos, "Topic necesita elementos que se puedan clonar para todos los suscritos; usa un tipo sin funciones ni Yield")
-		}
-		t = ir.SyncOf(flavor, elem)
 	} else if te.Name == "Async" {
 		if len(te.Args) != 1 {
 			c.errf(te.Pos, "Async pide un tipo: Async<T>")

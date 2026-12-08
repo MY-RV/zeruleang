@@ -55,8 +55,6 @@ func TestSyncValidation(t *testing.T) {
 main() {}`, "Missing no existe en zr:sync"},
 		{`import { Queue } from "zr:missing"
 main() {}`, "módulo estándar desconocido zr:missing"},
-		{`import { CancelToken } from "zr:sync"
-main() {}`, "todavía no: CancelToken"},
 		{`main() { q: Queue<i32> = 1 }`, "tipo desconocido Queue"},
 		{`import { Queue as Yield } from "zr:sync"
 main() {}`, "Yield ya existe"},

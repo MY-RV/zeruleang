@@ -18,19 +18,22 @@ func AsyncOf(t Type) *Async {
 }
 
 type Task struct {
-	Handled  bool
-	T        *Async
-	Thread   bool
-	Body     *Block
-	Label    string
-	Captures []*Var
+	TokenBorrow *Var
+	Token       Expr
+	Handled     bool
+	T           *Async
+	Thread      bool
+	Body        *Block
+	Label       string
+	Captures    []*Var
 }
 
 func (e *Task) Type() Type { return e.T }
 
 type TaskJoin struct {
-	X      Expr
-	Result bool
+	Timeout Expr
+	X       Expr
+	Result  bool
 }
 
 func (e *TaskJoin) Type() Type {
@@ -70,9 +73,13 @@ func Waits(root any) bool {
 	waits := false
 	Walk(root, func(node any) bool {
 		switch x := node.(type) {
-		case *Task, *Arrow, *Generator:
+		case *Task:
+			waits = waits || Waits(x.Token)
+			return false
+		case *Arrow, *Generator:
 			return false
 		case *TaskCall:
+			waits = waits || Waits(x.Token)
 			for _, input := range x.Inputs {
 				waits = waits || Waits(input.Value)
 			}
@@ -97,17 +104,19 @@ func Waits(root any) bool {
 
 // TaskCall launches a named block after evaluating its inputs in the caller.
 type TaskCall struct {
-	Sync     *SyncCall
-	Handled  bool
-	T        *Async
-	Thread   bool
-	Inputs   []*Let
-	Invoke   *Invoke
-	Call     *Call
-	Print    *Print
-	Rescue   *Rescue
-	Label    string
-	Captures []*Var
+	TokenBorrow *Var
+	Token       Expr
+	Sync        *SyncCall
+	Handled     bool
+	T           *Async
+	Thread      bool
+	Inputs      []*Let
+	Invoke      *Invoke
+	Call        *Call
+	Print       *Print
+	Rescue      *Rescue
+	Label       string
+	Captures    []*Var
 }
 
 func (e *TaskCall) Type() Type { return e.T }

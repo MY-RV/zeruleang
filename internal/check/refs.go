@@ -61,6 +61,9 @@ func (c *checker) refCall(call *syntax.Call) ir.Expr {
 		}
 		return &ir.RefNew{X: x, T: r}
 	}
+	if t, ok := x.Type().(*ir.Sync); ok && (t.Flavor == "Queue" || t.Flavor == "Topic" || t.Flavor == "CancelToken") {
+		return &ir.Clone{X: x}
+	}
 	if x.Type() == ir.Invalid {
 		return bad
 	}

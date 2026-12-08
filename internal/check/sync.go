@@ -12,7 +12,8 @@ import (
 // Compiler-provided declarations are scoped like ordinary imports. New standard
 // modules can register declarations here without consulting the filesystem.
 var standardModules = map[string]map[string]string{
-	"zr:sync": {"Queue": "Queue", "Topic": "Topic"},
+	"zr:sync": {"Queue": "Queue", "Topic": "Topic", "CancelToken": "CancelToken"},
+	"zr:time": {"Duration": "Duration", "Instant": "Instant"},
 }
 
 func (c *checker) standardImport(imp *syntax.ImportDecl, declarations map[string]ir.Declaration) {
@@ -31,11 +32,7 @@ func (c *checker) standardImport(imp *syntax.ImportDecl, declarations map[string
 	for _, n := range imp.Names {
 		flavor := module[n.Name]
 		if flavor == "" {
-			if imp.Path == "zr:sync" && n.Name == "CancelToken" {
-				c.errf(n.Pos, "todavía no: CancelToken y cancelación; importa Queue o Topic")
-			} else {
-				c.errf(n.Pos, "%s no existe en %s; revisa el nombre importado", n.Name, imp.Path)
-			}
+			c.errf(n.Pos, "%s no existe en %s; revisa el nombre importado", n.Name, imp.Path)
 			continue
 		}
 		if n.Alias == "_" {
@@ -71,6 +68,12 @@ func (c *checker) syncConstructor(call *syntax.Call, sel *syntax.Selector, want 
 	flavor := c.standardType(id.Name)
 	if flavor == "" {
 		return nil, false
+	}
+	if flavor == "Duration" || flavor == "Instant" {
+		return c.timeConstructor(call, sel, flavor, args), true
+	}
+	if flavor == "CancelToken" {
+		return c.cancelConstructor(call, sel, args), true
 	}
 	if sel.Name != "new" {
 		c.errf(sel.Pos, "%s no tiene la función asociada %s; usa :new()", id.Name, sel.Name)
@@ -256,6 +259,18 @@ func (c *checker) syncCall(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 	defer c.hold(recv)()
 	out := &ir.SyncCall{X: recv, Name: sel.Name, T: ir.Void}
 	arity := 0
+	if t.Flavor == "CancelToken" {
+		if sel.Name == "cancelled" {
+			out.T = ir.Bool
+		} else if sel.Name != "cancel" {
+			c.errf(sel.Pos, "CancelToken no tiene el método %s; usa cancel() o cancelled()", sel.Name)
+			return bad
+		}
+		if len(call.Args) != 0 {
+			c.errf(call.Pos, "%s() no recibe argumentos", sel.Name)
+		}
+		return out
+	}
 	switch sel.Name {
 	case "post":
 		if t.Flavor != "Queue" && t.Flavor != "Topic" {
@@ -342,16 +357,40 @@ func (c *checker) syncCallHint(call *syntax.Call) ir.Type {
 		if app, ok := base.(*syntax.TypeApply); ok {
 			base, args = app.X, app.Args
 		}
+		if id, ok := base.(*syntax.Ident); ok {
+			flavor := c.standardType(id.Name)
+			if flavor == "CancelToken" && sel.Name == "new" {
+				return ir.SyncOf(flavor, ir.Void)
+			}
+			if flavor == "Duration" {
+				return ir.Duration
+			}
+			if flavor == "Instant" {
+				return ir.Instant
+			}
+		}
 		if id, ok := base.(*syntax.Ident); ok && c.standardType(id.Name) != "" && sel.Name == "new" && len(args) == 1 {
 			return ir.SyncOf(c.standardType(id.Name), c.resolveType(args[0]))
 		}
 		return nil
+	}
+	if t, ok := c.typeHint(sel.X).(*ir.Time); ok {
+		if t == ir.Duration && sel.Name == "millis" {
+			return ir.U64
+		}
+		if t == ir.Instant && sel.Name == "elapsed" {
+			return ir.Duration
+		}
 	}
 	t, ok := c.typeHint(sel.X).(*ir.Sync)
 	if !ok {
 		return nil
 	}
 	switch sel.Name {
+	case "cancelled":
+		return ir.Bool
+	case "cancel":
+		return ir.Void
 	case "next":
 		return ir.OptionalOf(t.Elem)
 	case "view":

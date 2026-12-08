@@ -7,8 +7,13 @@ type Sync struct {
 	Elem   Type
 }
 
-func (*Sync) Kind() Kind       { return KSync }
-func (t *Sync) String() string { return t.Flavor + "<" + t.Elem.String() + ">" }
+func (*Sync) Kind() Kind { return KSync }
+func (t *Sync) String() string {
+	if t.Flavor == "CancelToken" {
+		return t.Flavor
+	}
+	return t.Flavor + "<" + t.Elem.String() + ">"
+}
 
 var syncTypes = map[string]map[Type]*Sync{}
 
@@ -27,6 +32,7 @@ func SyncOf(flavor string, elem Type) *Sync {
 // Size is a u32 expression or a union of u32 and the literal "unbounded".
 // A nil Size means the default zero; Unbounded represents a literal unbounded size.
 type SyncNew struct {
+	Parent        Expr
 	OptionOrder   []string
 	PreserveValue Expr
 	ConsumeValue  Expr

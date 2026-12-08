@@ -95,6 +95,7 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 		e.errorType = "_" + e.errorType
 	}
 	e.names[e.errorType] = true
+	e.durationType = e.generatedName("__ZrDuration")
 	e.moduleNames(p.Modules)
 	e.protocolNames = map[*ir.Func]string{}
 	e.extensions = map[*ir.Func]string{}
@@ -157,6 +158,9 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 		e.line("        write!(f, \"{}\", self.msg)")
 		e.line("    }")
 		e.line("}")
+	}
+	if e.usesTime {
+		e.timeSupport()
 	}
 	if e.usesRuntime {
 		e.runtimeSupport()
@@ -374,6 +378,9 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 }
 
 type emitter struct {
+	usesCancel           bool
+	usesTime             bool
+	durationType         string
 	usesSync             bool
 	generatorSink        string
 	checkedClones        map[*ir.Func]*ir.Func
@@ -490,7 +497,12 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 		case *ir.Ref:
 			e.usesRefs, e.usesRuntime = true, true
+		case *ir.Time:
+			e.usesTime = true
 		case *ir.Sync:
+			if t.Flavor == "CancelToken" {
+				e.usesCancel = true
+			}
 			e.usesSync, e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true, true
 			typ(t.Elem)
 		case *ir.Async:
@@ -546,7 +558,13 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.Lock:
 			expr(x.Access)
 			stmt(x.Body)
+		case *ir.TimeCall:
+			expr(x.X)
+			for _, arg := range x.Args {
+				expr(arg)
+			}
 		case *ir.SyncNew:
+			expr(x.Parent)
 			expr(x.Size)
 			expr(x.PreserveValue)
 			expr(x.ConsumeValue)
@@ -561,6 +579,7 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 			stmt(x.Body)
 		case *ir.TaskCall:
+			expr(x.Token)
 			if x.Sync != nil {
 				expr(x.Sync)
 			}
@@ -585,13 +604,21 @@ func (e *emitter) scan(p *ir.Program) {
 				stmt(x.Rescue.Body)
 			}
 		case *ir.Task:
+			expr(x.Token)
 			for _, v := range x.Captures {
 				variable(v)
 			}
 			stmt(x.Body)
 		case *ir.TaskJoin:
+			if x.Timeout != nil {
+				e.usesCancel = true
+				expr(x.Timeout)
+			}
 			expr(x.X)
 		case *ir.TaskCombine:
+			if x.Name == "any" {
+				e.usesCancel = true
+			}
 			expr(x.X)
 		case *ir.Stringify:
 			expr(x.X)
@@ -951,7 +978,15 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		return "&" + e.rustType(t, false)
 	}
 	switch t := t.(type) {
+	case *ir.Time:
+		if t == ir.Duration {
+			return "crate::" + e.durationType
+		}
+		return "::std::time::Instant"
 	case *ir.Sync:
+		if t.Flavor == "CancelToken" {
+			return "crate::zr_rt::CancelToken"
+		}
 		return "crate::zr_rt::" + t.Flavor + "<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Async:
 		return "crate::zr_rt::Task<" + e.rustType(t.Elem, false) + ">"
@@ -1131,7 +1166,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 	}
 	switch s := s.(type) {
 	case *ir.Yield:
-		e.line("%s.emit(%s).await;", e.generatorSink, e.expr(s.Value, owned))
+		e.line("%s;", e.awaitPoint(e.generatorSink+".emit("+e.expr(s.Value, owned)+")"))
 	case *ir.Sequence:
 		for _, s := range s.Stmts {
 			e.stmt(s)
@@ -1547,6 +1582,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.sharedValue(x, c)
 	case *ir.Lock:
 		return e.lockValue(x, c)
+	case *ir.TimeCall:
+		return e.valueAdapt(e.timeCall(x), x.T, c)
 	case *ir.SyncNew:
 		return e.valueAdapt(e.syncNew(x), x.T, c)
 	case *ir.SyncCall:
@@ -1565,7 +1602,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if x.Result {
 			method, mode = "result", owned
 		}
-		code := "(" + e.expr(x.X, mode) + ")." + method + "().await"
+		args := ""
+		if x.Timeout != nil {
+			method = "wait_timeout"
+			args = e.expr(x.Timeout, owned) + ".0"
+		}
+		code := e.awaitPoint("(" + e.expr(x.X, mode) + ")." + method + "(" + args + ")")
 		return e.valueAdapt(code, x.Type(), c)
 	case *ir.TaskCombine:
 		return "crate::zr_rt::" + x.Name + "(" + e.expr(x.X, owned) + ")"

@@ -853,6 +853,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			if _, ok := recv.Type().(*ir.Ref); ok {
 				recv = c.sharedAccess(recv, f.Pos)
 			}
+			if t, ok := recv.Type().(*ir.Time); ok {
+				return c.timeCall(e, f, recv, t)
+			}
 			if sync, ok := recv.Type().(*ir.Sync); ok {
 				return c.syncCall(e, f, recv, sync)
 			}
@@ -1248,7 +1251,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 						if f.Name == "all" {
 							return ir.AsyncOf(ir.ArrayOf(a.Elem))
 						}
-						if f.Name == "race" {
+						if f.Name == "race" || f.Name == "any" {
 							return a
 						}
 					}

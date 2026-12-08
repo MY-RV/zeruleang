@@ -11,10 +11,15 @@ type Options struct {
 	Libraries []*Library
 }
 
-func (e *emitter) taskExpr(task *ir.Task) string {
+func (e *emitter) taskExpr(task *ir.Task) string { return e.taskExprWithToken(task, "") }
+func (e *emitter) taskExprWithToken(task *ir.Task, token string) string {
 	return strings.TrimSpace(e.buffered(func() {
 		e.line("{")
 		e.ind++
+		if task.Token != nil && token == "" {
+			token = e.fresh("token")
+			e.line("let %s = (%s).signal();", token, e.expr(task.Token, natural))
+		}
 		priorNames, priorOwned := e.captureNames, e.captureOwned
 		e.captureNames = map[*ir.Var]string{}
 		e.captureOwned = map[*ir.Var]bool{}
@@ -28,6 +33,9 @@ func (e *emitter) taskExpr(task *ir.Task) string {
 		for _, v := range task.Captures {
 			name := e.fresh("capture")
 			value := e.expr(&ir.VarRef{Var: v}, owned)
+			if v == task.TokenBorrow {
+				value = "(" + e.expr(&ir.VarRef{Var: v}, natural) + ").task_key()"
+			}
 			if _, ok := v.Type.(*ir.Ref); ok {
 				transferredKeys = append(transferredKeys, value)
 				value = "(" + value + ").clone()"
@@ -42,7 +50,12 @@ func (e *emitter) taskExpr(task *ir.Task) string {
 		if task.Thread {
 			launch = "thread"
 		}
-		e.line("crate::%s::%s(move || async move {", e.runtime, launch)
+		args := ""
+		if token != "" {
+			launch += "_with_token"
+			args = token + ", "
+		}
+		e.line("crate::%s::%s(%smove || async move {", e.runtime, launch, args)
 		e.ind++
 		oldLocks := e.sharedLocks
 		e.sharedLocks = nil
@@ -63,6 +76,11 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 	return strings.TrimSpace(e.buffered(func() {
 		e.line("{")
 		e.ind++
+		token := ""
+		if task.Token != nil {
+			token = e.fresh("token")
+			e.line("let %s = (%s).signal();", token, e.expr(task.Token, natural))
+		}
 		inputs := task.Inputs
 		// Moving a handle has no evaluation effect. Keep it available while later
 		// arguments evaluate explicit clones of that same receiver.
@@ -101,13 +119,13 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 			}
 		}
 		adaptResult := task.Call != nil && task.Call.Type() != task.T.Elem || task.Invoke != nil && task.Invoke.Type() != task.T.Elem || task.Sync != nil && task.Sync.Type() != task.T.Elem
-		if task.Rescue == nil && directFuture && !adaptResult {
+		if task.Token == nil && task.Rescue == nil && directFuture && !adaptResult {
 			old := e.taskFuture
 			e.taskFuture = task.Call
 			code := e.expr(task.Call, owned)
 			e.taskFuture = old
 			e.line("crate::zr_rt::spawn_future(%s)", code)
-		} else if task.Rescue == nil && task.Call != nil && !ir.FuncWaits(task.Call.Func) && !adaptResult {
+		} else if task.Token == nil && task.Rescue == nil && task.Call != nil && !ir.FuncWaits(task.Call.Func) && !adaptResult {
 			callback := "move || " + e.expr(task.Call, owned)
 			if task.Call.Func.Owner == nil && len(task.Call.Args) == 0 && len(task.Call.Func.TypeArgs) == 0 {
 				callback = e.declarationName(task.Call.Func)
@@ -124,7 +142,7 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 			} else {
 				body.Stmts = []ir.Stmt{task.Print}
 			}
-			e.line("%s", e.taskExpr(&ir.Task{T: task.T, Thread: task.Thread, Body: body, Label: task.Label, Captures: task.Captures}))
+			e.line("%s", e.taskExprWithToken(&ir.Task{TokenBorrow: task.TokenBorrow, Token: task.Token, T: task.T, Thread: task.Thread, Body: body, Label: task.Label, Captures: task.Captures}, token))
 		}
 		e.ind--
 		e.line("}")
@@ -133,6 +151,9 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 
 func (e *emitter) taskSupport() {
 	code := taskRuntime
+	if e.usesCancel {
+		code = cancelTaskRuntime(code)
+	}
 	code = strings.ReplaceAll(code, "$ERROR", "super::"+e.errorType)
 	if e.usesChecked {
 		code = strings.ReplaceAll(code, "origin: None } }", "origin: CURRENT_ORIGIN.with(|c| c.get()) } }")
@@ -146,11 +167,17 @@ func (e *emitter) taskSupport() {
 			code = strings.ReplaceAll(code, "catch_future(body())", "catch_future(shared_task(body()))")
 			code = strings.ReplaceAll(code, "catch_future(main)", "catch_future(shared_task(main))")
 		}
+		if e.usesCancel {
+			code = cancelLaunchRuntime(code)
+		}
 		for _, line := range strings.Split(strings.TrimSpace(code), "\n") {
 			e.line("%s", line)
 		}
 	}
 	emit(code)
+	if e.usesCancel {
+		emit(strings.ReplaceAll(cancelRuntime, "$ERROR", "super::"+e.errorType))
+	}
 	if e.taskRuntime == "std" {
 		emit(stdTaskRuntime)
 	} else {

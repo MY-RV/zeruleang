@@ -1,0 +1,66 @@
+import { Queue, CancelToken } from "zr:sync"
+
+struct Lease { id: i32 }
+Lease.[dispose]() { stdo.line("dispose {id}") }
+
+scoped(): Async<i32?> {
+  local := CancelToken:new()
+  q := Queue<i32>:new()
+  t := async({ token: local }) { return q.next() }
+  return t
+}
+
+rescued(q: Queue<i32>): i32 {
+  q.next()
+  return 0
+} rescue(e) {
+  stdo.line(e)
+  return 9
+}
+
+main() {
+  token := CancelToken:new()
+  q := Queue<i32>:new()
+  ready := Queue<i32>:new({ size: "unbounded" })
+  signal := ref(ready)
+  t := async#worker({ token }) {
+    lease := Lease { id: 1 }
+    defer stdo.line("defer")
+    signal.post(1)
+    return q.next()
+  }
+  ready.next()
+  token.cancel()
+  stdo.line(token.cancelled())
+  stdo.line(t.wait())
+  stdo.line(t.wait())
+  { t.result() } rescue(e) { stdo.line("result: {e}") }
+
+  scopeTask := scoped()
+  stdo.line(scopeTask.wait())
+
+  parent := CancelToken:new()
+  child := CancelToken:new({ parent })
+  child.cancel()
+  stdo.line(child.cancelled())
+  stdo.line(parent.cancelled())
+  sibling := CancelToken:new({ parent })
+  siblingQueue := Queue<i32>:new()
+  siblingTask := async({ token: sibling }) { return siblingQueue.next() }
+  parent.cancel()
+  stdo.line(sibling.cancelled())
+  stdo.line(siblingTask.wait())
+
+  already := CancelToken:new()
+  already.cancel()
+  blocked := Queue<i32>:new()
+  recovered := async({ token: already }) rescued(blocked)
+  stdo.line(recovered.result())
+
+  independent := Queue<i32>:new()
+  independentKey := ref(independent)
+  untokened := async independentKey.next()
+  token.cancel()
+  independent.post(7)
+  stdo.line(untokened.result())
+}

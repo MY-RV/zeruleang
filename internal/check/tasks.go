@@ -9,12 +9,7 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	if c.taskPositions == nil {
 		c.taskPositions = map[ir.Expr]syntax.Pos{}
 	}
-	if s.Options != nil {
-		g, ok := s.Options.(*syntax.GroupLit)
-		if !ok || len(g.Fields) > 0 {
-			c.errf(s.Pos, "todavía no: opciones de tareas; usa async { … } o thread { … }")
-		}
-	}
+	token := c.taskOptions(s.Options)
 	elem := ir.Invalid
 	if a, ok := want.(*ir.Async); ok {
 		elem = a.Elem
@@ -23,7 +18,11 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 		elem = c.resolveType(s.Type)
 	}
 	if s.Call != nil {
-		return c.taskCall(s, elem)
+		out := c.taskCall(s, elem, token)
+		if task, ok := out.(*ir.TaskCall); ok {
+			task.Token = token
+		}
+		return out
 	}
 	bodySyntax := s.Body
 	if bodySyntax == nil {
@@ -77,7 +76,10 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	body := inner.block(bodySyntax)
 	inner.closeReturn(ctx)
 	inner.finishValue(ctx, body, elem, s.Pos, "la tarea puede terminar sin valor", true)
-	out := &ir.Task{T: ir.AsyncOf(ctx.want), Thread: s.Thread, Body: body, Label: ctx.label}
+	out := &ir.Task{Token: token, T: ir.AsyncOf(ctx.want), Thread: s.Thread, Body: body, Label: ctx.label}
+	if v, ok := token.(*ir.VarRef); ok {
+		out.TokenBorrow = v.Var
+	}
 	switch target := s.Target.(type) {
 	case *syntax.SwitchExpr:
 		out.Handled = target.Rescue != nil
@@ -103,7 +105,9 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 			c.errf(s.Pos, "todavía no: thread no puede trasladar %s de tipo %s; usa async o un valor concreto", v.Name, v.Type)
 		}
 		c.capture(v, "")
-		c.ownCapture(&ir.VarRef{Var: v}, "la tarea", s.Pos)
+		if v != out.TokenBorrow {
+			c.ownCapture(&ir.VarRef{Var: v}, "la tarea", s.Pos)
+		}
 	}
 	if s.Thread && !threadTransfer(ctx.want, map[ir.Type]bool{}) {
 		c.errf(s.Pos, "todavía no: thread no puede devolver %s; usa async o un valor concreto", ctx.want)
@@ -116,8 +120,22 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 		c.errf(sel.Pos, "Async no tiene el método %s; usa wait() o result()", sel.Name)
 		return bad
 	}
-	if len(call.Args) != 0 {
-		c.errf(call.Pos, "todavía no: opciones de %s(); llama sin argumentos", sel.Name)
+	var timeout ir.Expr
+	if sel.Name == "wait" && len(call.Args) == 1 {
+		for _, field := range c.optionFields(call.Args[0], "wait") {
+			if field.Name != "timeout" {
+				c.errf(field.Pos, "opción desconocida %s; usa timeout", field.Name)
+				continue
+			}
+			timeout = c.expr(field.Value, ir.Duration)
+			c.assignable(timeout, ir.Duration, field.Pos)
+		}
+	} else if len(call.Args) != 0 {
+		if sel.Name == "result" {
+			c.errf(call.Pos, "todavía no: opciones de result(); llama sin argumentos")
+		} else {
+			c.errf(call.Pos, "wait() recibe un space de opciones { timeout }")
+		}
 	}
 	if sel.Name == "result" {
 		if v := root(recv); v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
@@ -125,11 +143,11 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 		}
 		recv = c.consume(recv, "result()", call.Pos)
 	}
-	return &ir.TaskJoin{X: recv, Result: sel.Name == "result"}
+	return &ir.TaskJoin{Timeout: timeout, X: recv, Result: sel.Name == "result"}
 }
 func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.Type) ir.Expr {
-	if sel.Name != "all" && sel.Name != "race" {
-		c.errf(sel.Pos, "todavía no: Async:%s; usa all o race", sel.Name)
+	if sel.Name != "all" && sel.Name != "race" && sel.Name != "any" {
+		c.errf(sel.Pos, "todavía no: Async:%s; usa all, race o any", sel.Name)
 		return bad
 	}
 	if len(call.Args) != 1 {
@@ -286,10 +304,14 @@ func isOutputCall(call *syntax.Call) bool {
 	return false
 }
 
-func (c *checker) taskCall(s *syntax.TaskExpr, elem ir.Type) ir.Expr {
+func (c *checker) taskCall(s *syntax.TaskExpr, elem ir.Type, token ir.Expr) ir.Expr {
 	oldLocks := c.locks
 	c.locks = nil
-	out := c.prepareCall(s.Call, elem, "la tarea", s.Thread)
+	var tokenBorrow *ir.Var
+	if v, ok := token.(*ir.VarRef); ok {
+		tokenBorrow = v.Var
+	}
+	out := c.prepareCall(s.Call, elem, "la tarea", s.Thread, tokenBorrow)
 	c.locks = oldLocks
 	if out == nil {
 		return bad
@@ -329,7 +351,9 @@ func (c *checker) taskCall(s *syntax.TaskExpr, elem ir.Type) ir.Expr {
 			}
 			out.Captures = append(out.Captures, v)
 			c.capture(v, "")
-			c.ownCapture(&ir.VarRef{Var: v}, "la tarea", s.Pos)
+			if v != out.TokenBorrow {
+				c.ownCapture(&ir.VarRef{Var: v}, "la tarea", s.Pos)
+			}
 		}
 	}
 	c.taskPositions[out] = s.Pos
@@ -337,8 +361,8 @@ func (c *checker) taskCall(s *syntax.TaskExpr, elem ir.Type) ir.Expr {
 }
 
 // prepareCall evaluates each input once now; the call itself remains a named block.
-func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, thread bool) *ir.TaskCall {
-	out := &ir.TaskCall{Thread: thread}
+func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, thread bool, tokenBorrow *ir.Var) *ir.TaskCall {
+	out := &ir.TaskCall{Thread: thread, TokenBorrow: tokenBorrow}
 	stage := func(x ir.Expr, mode string, pos syntax.Pos, explicitClone bool) ir.Expr {
 		if access, ok := x.(*ir.SharedAccess); ok && owner == "la tarea" && mode != "*" && (!ir.IsCopy(x.Type()) || x.Type().Kind() == ir.KStruct) {
 			if v := root(access.Key); v != nil && (v.Borrowed || v.Param && v.Mode != "*") {
@@ -367,10 +391,14 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 		if clone, ok := x.(*ir.Clone); ok && !explicitClone {
 			original = clone.X
 		}
-		if v := root(original); owner == "la tarea" && v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
+		controlView := tokenBorrow != nil && root(original) == tokenBorrow && original.Type() == ir.SyncOf("CancelToken", ir.Void) && mode != "*" && !explicitClone
+		if controlView {
+			x = &ir.SyncCall{X: original, Name: "task_key", T: original.Type()}
+		}
+		if v := root(original); !controlView && owner == "la tarea" && v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
 			c.errf(pos, "la tarea no puede capturar el préstamo %s; crea clone %s antes de lanzarla o usa un parámetro *", v.Name, v.Name)
 		}
-		if mode != "*" {
+		if mode != "*" && !controlView {
 			x = c.consume(x, owner, pos)
 		}
 		if thread && !threadTransfer(x.Type(), map[ir.Type]bool{}) {

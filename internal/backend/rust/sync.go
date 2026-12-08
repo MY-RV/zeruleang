@@ -7,6 +7,13 @@ import (
 )
 
 func (e *emitter) syncNew(x *ir.SyncNew) string {
+	if x.T.Flavor == "CancelToken" {
+		parent := "None"
+		if x.Parent != nil {
+			parent = "Some(&(" + e.expr(x.Parent, natural) + "))"
+		}
+		return "crate::zr_rt::CancelToken::new(" + parent + ")"
+	}
 	values := map[string]string{}
 	var setup []string
 	for _, name := range x.OptionOrder {
@@ -112,7 +119,7 @@ func (e *emitter) syncCall(x *ir.SyncCall, c ctx) string {
 	}
 	code := "(" + e.expr(x.X, natural) + ")." + x.Name + "(" + strings.Join(args, ", ") + ")"
 	if x.Name == "post" || x.Name == "next" {
-		code += ".await"
+		code = e.awaitPoint(code)
 	}
 	if x.Name == "next" && x.X.Type().(*ir.Sync).Elem.Kind() == ir.KOptional {
 		code += ".flatten()"
@@ -176,7 +183,7 @@ func (e *emitter) syncLoop(loop *ir.Loop, label string) {
 		index = e.fresh("index")
 		e.line("let mut %s: i32 = 0;", index)
 	}
-	e.line("%swhile let %s(%s) = %s.next().await {", label, e.some, ident(loop.Var.Name), cursor)
+	e.line("%swhile let %s(%s) = %s {", label, e.some, ident(loop.Var.Name), e.awaitPoint(cursor+".next()"))
 	if index != "" {
 		e.ind++
 		e.line("let %s: i32 = %s;", ident(loop.Key.Name), index)
