@@ -11,7 +11,7 @@ main() {
   a, ea := checked big(2147483647)
   stdo.line("checked f(): {a} {ea}")
   {
-    b, eb := checked => big(2147483647)
+    b, eb := checked => big(2147483647)   // WARNING: bloque innecesario
     stdo.line("no llega: {b} {eb}")
   } rescue(e) {
     stdo.line("checked => f(): {e}")
