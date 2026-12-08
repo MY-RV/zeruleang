@@ -1903,6 +1903,30 @@ n := checked: i32 { … }        // i32?, error?
 ```
 
 - Pendiente: dónde va el tipo en headers encadenados.
+
+### Directo vs pasamanos
+
+Decidido por Minor 2026-12-08. `=>` señala un `return` hacia el bloque padre. Un valor sin
+`return` de por medio burbujea directo al siguiente que lo escucha.
+
+```zr
+x = w y z => 0      // directo: la cadena es un solo bloque; el 0 va derecho al que escucha
+x = w => y => z => 0  // pasamanos: z lo devuelve a y, y a w, w al que escucha
+```
+
+- **Directo** (headers encadenados, un solo `=>`): el `return` atraviesa los bloques de flujo
+  hasta el primero que escucha (una variable, un `??`, un argumento…).
+- **Pasamanos** (`=>` en cada nivel): cada nivel es su propio scope de return y recibe lo que
+  devuelve el de adentro, **nil incluido**.
+
+```zr
+// directo: el true llega al ?? y de ahí a exists
+exists := (for (r in rows) for (c in r) if (c == x) => true) ?? false
+
+// pasamanos: el for de afuera recibe lo de la primera fila; sin coincidencia es nil
+// y lo devuelve ahí mismo: no revisa las demás filas
+exists := (for (r in rows) => for (c in r) => if (c == x) => true) ?? false
+```
 - Los headers encadenados dan el valor al bloque de afuera: el `return` de adentro atraviesa los
   bloques de flujo hasta el que se usa como valor.
 
