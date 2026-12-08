@@ -1876,6 +1876,24 @@ defer async close()   // al salir del scope, lanza close() en una tarea
 async defer close()   // tarea que difiere close() a su propio final
 ```
 
+
+## Valor de un bloque: `T` o `T?` por inferencia
+
+Decidido por Minor 2026-12-08. Cuando alguien espera el valor de un bloque, su tipo sale de
+los caminos: **si todos terminan con `return`, es `T`; si alguno puede terminar sin valor, es `T?`**
+(nil por ese camino). Vale para todo bloque: `if` sin `else`, `for`, `switch` sin cubrir, etc.
+
+```zr
+label := if n > 0 => "positivo"            // string?: sin else puede no haber valor
+first := for v in xs {                     // i32?: el primer return gana; si no hay, nil
+  if v > 10 { return v }
+}
+```
+
+- Un `break` en un bloque que da valor es un camino sin valor (nil).
+- Los headers encadenados dan el valor al bloque de afuera: el `return` de adentro atraviesa los
+  bloques de flujo hasta el que se usa como valor.
+
 ---
 
 # Propuestas de la IA (PENDIENTES de aprobación de Minor)

@@ -25,7 +25,8 @@ Formato: regla · referente · ejemplo corto.
 
 ## Flujo
 
-- `if` usado como valor sin `else` no compila. · Rust
+- ~~`if` usado como valor sin `else` no compila~~ → reemplazado por "Valor de un bloque: `T` o `T?`" (decisions.md, 2026-12-08).
+- `a ?? b`: si `a` es nil, usa `b` (nil-coalescing). · TS, C#, Swift
 - Un literal de struct en la cabeza de un `for`/`if` va entre paréntesis. · Rust
   `if x == (Point { x: 1, y: 2 }) { }`
 - `raise` no devuelve (tipo *never*): sirve en cualquier rama que espera un valor. · Rust `!`
