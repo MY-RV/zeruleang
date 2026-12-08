@@ -231,6 +231,9 @@ Exhaustividad: se decide junto con enums.
 
 ## Salir de scopes: `return`, `break` y `#`
 
+> Consolidado en "Bloques: referencia" (2026-12-08); si algo aquí la contradice, manda la referencia.
+
+
 ### Qué scope atrapa qué
 
 | Scope | `return` | `break` |
@@ -241,12 +244,11 @@ Exhaustividad: se decide junto con enums.
 | `async { }` / `thread { }` | sí | no |
 | `switch` | — | sí (`continue` no) |
 | `for` | no | sí (también `continue`) |
-| `if` | no | no |
+| `if` | no (sí si alguien espera su valor o tiene `#`) | no |
 
 - **Scopes de return:** funciones, ramas de `switch` y bloques (`{ }`, `checked { }`, `async { }`, `thread { }`).
 - **Scopes de break:** `switch` y `for`.
-- **`if` es scope solo para variables**; no tiene nada que ver con encapsular valores.
-  Un `return` dentro de un `if` sale de la función, así que el guard funciona:
+- **`if` usado como sentencia** deja pasar el `return`: sale de la función, así que el guard funciona:
 
 ```zr
 if err != nil {
@@ -254,8 +256,6 @@ if err != nil {
 }
 ```
 
-- Para un valor condicional: **ternario**, `let label = n > 0 ? "positivo" : "otro"`.
-  Si hace falta lógica, `switch`.
 
 ### Nombres de scope: `#`
 
@@ -267,11 +267,11 @@ if err != nil {
 | `break` | el scope de break más cercano (`switch` o `for`) |
 | `return#nombre v` / `break#nombre` | el scope que se llama así |
 | `return# v` | la función en la que estoy |
-| `defer { }` / `defer#nombre { }` / `defer# { }` | igual, pero programa código para la salida |
+| `defer f()` / `defer#nombre { }` / `defer# { }` | igual, pero programa código para la salida |
 
 ```zr
 process(x: i32): i32 {
-  let r = switch x {
+  r := switch x {
     0 => {
       return -1                 // sale de la rama
     }
@@ -289,7 +289,7 @@ for#rows r in rows {
   }
 }
 
-let n = switch#pick x {
+n := switch#pick x {
   1 => {
     for v in items {
       if v == x { return#pick v } // sale del for y de la rama, con valor
@@ -1585,6 +1585,9 @@ shared.get()                     // ✅
 
 ## Una sola forma para todo bloque
 
+> Consolidado en "Bloques: referencia" (2026-12-08); si algo aquí la contradice, manda la referencia.
+
+
 Observación de Minor 2026-12-07: todo bloque sigue la misma anatomía.
 
 ```
@@ -1724,6 +1727,9 @@ c := clone a        // así sí: copia desvinculada
   clon con warning) no se tocó.
 
 ## `return` en un `if` o `switch`: decide si alguien espera el valor
+
+> Consolidado en "Bloques: referencia" (2026-12-08); si algo aquí la contradice, manda la referencia.
+
 
 Decidido por Minor 2026-12-07. **Reemplaza** "`if` no atrapa `return`" y "Para un valor
 condicional: ternario… Si hace falta lógica, `switch`".
@@ -1929,6 +1935,116 @@ exists := (for (r in rows) => for (c in r) => if (c == x) => true) ?? false
 ```
 - Los headers encadenados dan el valor al bloque de afuera: el `return` de adentro atraviesa los
   bloques de flujo hasta el que se usa como valor.
+
+
+## Bloques: referencia
+
+Consolidado 2026-12-08 a partir de las decisiones de Minor ("Una sola forma para todo bloque",
+"Salir de scopes", "`return` en un `if` o `switch`", "`async` y `thread` sobre cualquier
+bloque", "Headers encadenados", "Valor de un bloque", "Directo vs pasamanos"). **Si algo en esas
+secciones contradice esta, manda esta.** Es también la base para definir macros.
+
+### 1. Anatomía
+
+```
+type#tag(args): T { body } rescue(e) { }
+└────── header ──────┘ └ body ┘ └ security ┘
+```
+
+- **block** = **header** (type, tag, args, tipo) + **body** + **security**. Solo el body es obligatorio.
+- `type`: la palabra (`if`, `for`, `async`…) o el nombre de una función. En una función, `args`
+  son sus parámetros.
+- En los bloques de flujo los paréntesis de `args` son opcionales: `if ready`, `for x in xs`,
+  `switch kind`.
+
+### 2. Tres formas de body
+
+| Forma | Qué es | Ejemplo |
+|--|--|--|
+| `{ … }` | cuerpo escrito ahí | `async { a(); b() }` |
+| `=> expr` | `return expr` hacia el bloque padre | `x := if c => 1 else => 2` |
+| otro bloque | composición: el body es ese bloque | `async getUser(id)`, `defer close()` |
+
+- Una llamada a función es un bloque (el de la función): `async f()` no es una forma corta, es la
+  forma directa. `async { f() }` / `async { return f() }` son boilerplate → warning
+  "bloque innecesario".
+- `=> expr` no es un bloque: no lleva security propia.
+
+### 3. Familias
+
+| Familia | type | Body de una línea | `return` adentro |
+|--|--|--|--|
+| Flujo | `if`/`elif`/`else`, `for`, `switch` | `=> expr` | lo deja pasar (salvo valor o `#`) |
+| Comportamiento | `async`, `thread`, `defer`, `lock`, `checked` | composición | ver tabla 4 |
+| Invocables | funciones, métodos, arrows | `=> expr` | lo corta |
+| Ámbito | `{ }`, `#tag { }` | — | lo corta |
+
+### 4. Quién corta qué
+
+| | `return` | `break` | `continue` |
+|--|--|--|--|
+| funciones, arrows | corta | — | — |
+| `async`, `thread` | corta (termina la tarea) | — | — |
+| `checked`, `{ }` suelto | corta | — | — |
+| `for` | deja pasar | corta | corta |
+| `switch` | deja pasar | corta | — |
+| `if` | deja pasar | — | — |
+| `lock`, `defer` | deja pasar | — | — |
+
+- Un bloque de flujo **cuyo valor alguien espera** (o con `#tag`) se vuelve destino: el `return`
+  de adentro da su valor.
+- `return#tag v` / `break#tag` salen del bloque con ese tag; `return# v` sale de la función.
+  Ni `return#` ni los tags cruzan el borde de una función o arrow.
+
+### 5. Headers encadenados
+
+```zr
+thread for() checked lock(x) { … }
+// = thread { for { checked { lock(x) { … } } } }
+```
+
+- La izquierda es la de afuera. El orden importa y toda combinación es válida
+  (`defer async close()` ≠ `async defer close()`).
+
+### 6. Valor
+
+- **El que escucha** es el primero que espera el valor: una variable, un `??`, un argumento,
+  un `return`.
+- **Inferencia:** si todos los caminos devuelven, `T`; si alguno puede terminar sin valor
+  (`if` sin `else`, `for` que termina, `break`), `T?`.
+- **Tipado:** `type#tag(args): T { }`, o el tipo en la variable. El tipo escrito manda: con `: T`
+  todos los caminos deben devolver.
+- **Transporte:**
+  - **directo** (cadena con un solo `=>`): el `return` atraviesa los bloques de flujo hasta el
+    que escucha: `exists := (for (r in rows) for (c in r) if (c == x) => true) ?? false`.
+  - **pasamanos** (`=>` en cada nivel): cada nivel devuelve a su padre, nil incluido.
+
+### 7. Encapsulación
+
+| Bloque | Sale |
+|--|--|
+| flujo, invocables, `{ }`, `lock` | `T` o `T?` tal cual |
+| `async`, `thread` | `Async<T>` (se cobra después: `.wait()` / `.result()`) |
+| `checked` | `T?, error?` |
+
+- `checked` es léxico sobre su body: `checked dobla(100)` revisa el bloque de `dobla`;
+  `checked => dobla(100)` solo la expresión (no ve lo de adentro).
+
+### 8. Security
+
+- Todo bloque acepta `rescue(e) { }`; atrapa limitaciones y `raise` de su body (dinámico).
+- Los errores de datos (`err`) nunca llegan al `rescue`: son valores.
+
+### 9. Para macros
+
+Una macro que crea una palabra nueva declara lo mismo que tienen las palabras del lenguaje:
+familia (flujo o comportamiento), qué corta (`return`, `break`, `continue`), qué hace con la
+salida (transparente o qué envoltura) y la forma de sus `args`. Sintaxis: pendiente.
+
+### Pendiente
+
+- Dónde va el tipo `: T` en una cadena de headers.
+- A qué bloque de una cadena le pertenece el `rescue` final.
 
 ---
 
