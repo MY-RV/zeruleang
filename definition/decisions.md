@@ -17,6 +17,13 @@ m: i64 = 42       // anotado
 ## Primitivos
 
 - **Explícitos:** `i32`, `i64`, … Nunca un `int` / `number` ambiguo.
+- **`byte`** = `u8` (nombre de Go). Siempre sin signo (no como el `byte` de Java).
+- **`rune`** = un carácter Unicode válido, 4 bytes (nombre de Go, semántica del `char` de Rust:
+  excluye los surrogates). Literal con comilla simple: `c: rune = 'ñ'`. Decidido por Minor
+  2026-12-08 después de comparar 27 lenguajes: `char` significa cosas distintas según el lenguaje
+  (byte en C, media unidad UTF-16 en Java/C#, grafema en Swift); `rune` solo significa esto.
+- Un emoji simple es una runa (😀); uno compuesto es un grafema de varias runas
+  (👨‍👩‍👧‍👦 = 7 runas, 25 bytes).
 
 ## Errores
 
