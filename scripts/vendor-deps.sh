@@ -26,6 +26,9 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", 
 # crates de prueba para la interop (rust:semver, rust:heck)
 semver = "1"
 heck = "0.5"
+# cliente HTTP de preview/llm.zr: rustls, sin OpenSSL
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+bytes = "1"
 TOML
 echo 'fn main() {}' > "$TMP/src/main.rs"
 "$HOME/.cargo/bin/cargo" vendor --quiet --manifest-path "$TMP/Cargo.toml" "$STAGE" > /dev/null
