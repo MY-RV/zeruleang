@@ -3,10 +3,8 @@ package driver
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -202,7 +200,7 @@ func BuildWithOptions(path string, release bool, options Options) (string, error
 	if err != nil {
 		return "", err
 	}
-	cargo, err := FindCargo()
+	runner, err := FindRunner()
 	if err != nil {
 		return "", err
 	}
@@ -211,7 +209,7 @@ func BuildWithOptions(path string, release bool, options Options) (string, error
 		return "", err
 	}
 	name := crateName(path)
-	dir := filepath.Join(filepath.Dir(abs), ".zer", name)
+	dir := runner.BuildDir(abs, name)
 	if err := os.MkdirAll(filepath.Join(dir, "src"), 0o755); err != nil {
 		return "", err
 	}
@@ -227,22 +225,18 @@ overflow-checks = true
 	if outCode.NeedsTokio {
 		toml += "\n[dependencies]\ntokio = { version = \"1\", features = [\"rt\"] }\n"
 	}
-	if err := writeIfChanged(filepath.Join(dir, "Cargo.toml"), toml); err != nil {
-		return "", err
-	}
-	if err := writeIfChanged(filepath.Join(dir, "src", "main.rs"), code); err != nil {
-		return "", err
-	}
 	configPath := filepath.Join(dir, ".cargo", "config.toml")
+	writes := map[string]string{
+		filepath.Join(dir, "Cargo.toml"):     toml,
+		filepath.Join(dir, "src", "main.rs"): code,
+	}
+	var removes []string
 	if outCode.NeedsTokio && vendor != "" {
-		if err := os.MkdirAll(filepath.Dir(configPath), 0o755); err != nil {
-			return "", err
-		}
-		config := "[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.vendored-sources]\ndirectory = " + tomlString(vendor) + "\n"
-		if err := writeIfChanged(configPath, config); err != nil {
-			return "", err
-		}
-	} else if err := os.Remove(configPath); err != nil && !os.IsNotExist(err) {
+		writes[configPath] = "[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.vendored-sources]\ndirectory = " + tomlString(vendor) + "\n"
+	} else {
+		removes = append(removes, configPath)
+	}
+	if err := runner.Apply(writes, removes); err != nil {
 		return "", err
 	}
 	args := []string{"build", "-q", "--manifest-path", filepath.Join(dir, "Cargo.toml")}
@@ -254,10 +248,7 @@ overflow-checks = true
 		args = append(args, "--release")
 		profile = "release"
 	}
-	cmd := exec.Command(cargo, args...)
-	cmd.Dir = dir
-	// rustc vive junto a cargo; si cargo no venía del PATH, rustc tampoco.
-	cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(cargo)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	cmd := runner.CargoCmd(dir, nil, args...)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Run(); err != nil {
@@ -266,26 +257,33 @@ overflow-checks = true
 	return filepath.Join(dir, "target", profile, name), nil
 }
 
-// FindCargo busca cargo en el PATH y, si no está, donde lo dejan rustup de Homebrew
-// (keg-only) o el instalador oficial.
-func FindCargo() (string, error) {
-	if p, err := exec.LookPath("cargo"); err == nil {
-		return p, nil
-	}
-	home, _ := os.UserHomeDir()
-	for _, p := range []string{"/opt/homebrew/opt/rustup/bin/cargo", "/usr/local/opt/rustup/bin/cargo", filepath.Join(home, ".cargo", "bin", "cargo")} {
-		if _, err := os.Stat(p); err == nil {
-			return p, nil
-		}
-	}
-	return "", errors.New("no encuentro cargo: zerulean v0 compila a Rust. Instálalo: brew install rustup && rustup toolchain install stable --profile minimal && rustup default stable (ver README)")
-}
+// FindCargo se conserva para los tests: falla si no hay dónde compilar Rust.
+func FindCargo() (*Runner, error) { return FindRunner() }
 
 func writeIfChanged(path, content string) error {
 	if old, err := os.ReadFile(path); err == nil && string(old) == content {
 		return nil
 	}
-	return os.WriteFile(path, []byte(content), 0o644)
+	// Archivo nuevo + rename (atómico): la VM de Lima lee el repo por un mount compartido y
+	// reescribir en el mismo inode puede dejarle un tamaño viejo en caché (archivo cortado).
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-")
+	if err != nil {
+		return err
+	}
+	if _, err := tmp.WriteString(content); err != nil {
+		tmp.Close()
+		os.Remove(tmp.Name())
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 // VendorDirectory is a read-only source cache, never an installation destination.

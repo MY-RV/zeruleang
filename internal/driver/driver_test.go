@@ -5,7 +5,6 @@ import (
 	"flag"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -170,7 +169,7 @@ func TestRun(t *testing.T) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			out, err := exec.CommandContext(ctx, bin).Output()
+			out, err := mustRunner(t).ExecCmd(ctx, nil, bin).Output()
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -182,7 +181,7 @@ func TestRun(t *testing.T) {
 }
 
 func TestCompileSourceImportedDiagnostic(t *testing.T) {
-	dir := t.TempDir()
+	dir := sharedTempDir(t)
 	dep := filepath.Join(dir, "broken.zr")
 	source := "itn value(): i32 { return absent() }\n"
 	if err := os.WriteFile(dep, []byte(source), 0o644); err != nil {

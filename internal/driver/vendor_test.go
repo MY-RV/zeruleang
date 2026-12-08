@@ -2,7 +2,6 @@ package driver
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,11 +12,11 @@ func TestVendoredTokioBuild(t *testing.T) {
 	if vendor == "" {
 		t.Skip("sin vendor local")
 	}
-	path := filepath.Join(t.TempDir(), "main.zr")
+	path := filepath.Join(sharedTempDir(t), "main.zr")
 	if err := os.WriteFile(path, []byte("value(): i32 { return 31 }\nmain() { t := async value(); stdo.line(t.result()) }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	override := filepath.Join(t.TempDir(), "vendor with \"quotes\"")
+	override := filepath.Join(sharedTempDir(t), "vendor with \"quotes\"")
 	if err := os.Symlink(vendor, override); err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +25,7 @@ func TestVendoredTokioBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := exec.Command(bin).Output()
+	out, err := mustRunner(t).ExecCmd(nil, nil, bin).Output()
 	if err != nil || string(out) != "31\n" {
 		t.Fatalf("%q %v", out, err)
 	}
@@ -53,7 +52,7 @@ func TestVendoredTokioBuild(t *testing.T) {
 	if _, err := os.Stat(configPath); !os.IsNotExist(err) {
 		t.Fatalf("config obsoleta: %v", err)
 	}
-	t.Setenv("ZERULEAN_VENDOR", filepath.Join(t.TempDir(), "absent"))
+	t.Setenv("ZERULEAN_VENDOR", filepath.Join(sharedTempDir(t), "absent"))
 	if _, err := Build(path, false); err != nil {
 		t.Fatal(err)
 	}
@@ -63,12 +62,12 @@ func TestVendoredTokioBuild(t *testing.T) {
 	}
 }
 func TestBrokenVendorDoesNotFallback(t *testing.T) {
-	vendor := t.TempDir()
+	vendor := sharedTempDir(t)
 	t.Setenv("ZERULEAN_VENDOR", vendor)
 	if VendorDirectory() != vendor {
 		t.Fatal("un directorio existente debe usarse")
 	}
-	path := filepath.Join(t.TempDir(), "main.zr")
+	path := filepath.Join(sharedTempDir(t), "main.zr")
 	if err := os.WriteFile(path, []byte("main() { t := async {}; t.wait() }"), 0o644); err != nil {
 		t.Fatal(err)
 	}

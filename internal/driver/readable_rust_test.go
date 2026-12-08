@@ -25,7 +25,7 @@ main(){stdo.line(value())}`, []string{"mod zr_rt {", "zr_rt::run(zr_main)"}, []s
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
+			dir := sharedTempDir(t)
 			if tc.name == "imported_failure" {
 				if err := os.WriteFile(filepath.Join(dir, "other.zr"), []byte(`itn value():i32 {n:=2147483647;return n+1}`), 0o644); err != nil {
 					t.Fatal(err)
@@ -63,7 +63,7 @@ func TestMinimalRuntimeFailures(t *testing.T) {
 		}
 		for _, tc := range cases {
 			t.Run(profile+"/"+tc.name, func(t *testing.T) {
-				path := filepath.Join(t.TempDir(), "main.zr")
+				path := filepath.Join(sharedTempDir(t), "main.zr")
 				if err := os.WriteFile(path, []byte("main(){"+tc.body+"}"), 0o644); err != nil {
 					t.Fatal(err)
 				}
@@ -71,8 +71,7 @@ func TestMinimalRuntimeFailures(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				cmd := exec.Command(bin)
-				cmd.Env = append(os.Environ(), "RUST_BACKTRACE=1")
+				cmd := mustRunner(t).ExecCmd(nil, []string{"RUST_BACKTRACE=1"}, bin)
 				var stdout, stderr bytes.Buffer
 				cmd.Stdout = &stdout
 				cmd.Stderr = &stderr

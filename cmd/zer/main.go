@@ -66,7 +66,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(stderr, err)
 		}
-		c := exec.Command(bin, args[2:]...)
+		runner, err := driver.FindRunner()
+		if err != nil {
+			return fail(stderr, err)
+		}
+		c := runner.ExecCmd(nil, nil, bin, args[2:]...)
 		c.Stdin, c.Stdout, c.Stderr = os.Stdin, stdout, stderr
 		if err := c.Run(); err != nil {
 			var ee *exec.ExitError

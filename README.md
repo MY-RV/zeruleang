@@ -8,23 +8,28 @@ Un TS de bajo nivel: rápido como Rust para los power users, simple como TS para
 
 ## Requisitos
 
-- Go (el compilador está escrito en Go).
-- Rust (zerulean v0 compila a Rust). Instalado el 2026-12-07 así:
+- **Go** (el compilador `zer` está escrito en Go) y **Lima** (`brew install lima`).
+- **Rust no se instala en el Mac.** Por seguridad (desde 2026-12-08), cargo y los ejecutables
+  generados corren dentro de la VM de Lima `zerulean`, que solo ve:
+  - el repo (escritura),
+  - `~/.cache/zerulean/build` (escritura: builds de `.zr` que están fuera del repo),
+  - `~/.cache/zerulean/vendor` (solo lectura: crates descargados).
+  Nada más del home. Así ni personas ni agentes compilan o corren Rust en el Mac.
 
 ```sh
-brew install rustup                                   # rustup 1.29.3, keg-only
-export PATH=/opt/homebrew/opt/rustup/bin:$PATH        # solo para esta terminal
-rustup toolchain install stable --profile minimal     # rustc/cargo 1.100.1
-rustup default stable
+limactl create --name=zerulean scripts/lima-zerulean.yaml   # una vez: Ubuntu 24.04 ARM + rustup (stable, minimal)
+limactl start zerulean                                  # al reiniciar el Mac
+scripts/vendor-deps.sh                             # crates sin red (tokio, semver, heck), con cargo de la VM
 ```
 
-Crates para compilar sin red (tokio para async), descargados el 2026-12-08 con
-`scripts/vendor-deps.sh` en `~/.cache/zerulean/vendor` (10 MB; `ZERULEAN_VENDOR` cambia la carpeta).
-
-`zer` encuentra cargo aunque no esté en el PATH. Para tenerlo en la terminal siempre:
-`echo 'export PATH=/opt/homebrew/opt/rustup/bin:$PATH' >> ~/.zshrc`.
-Desinstalar: `rustup self uninstall` no aplica con Homebrew; usar `rm -rf ~/.rustup ~/.cargo`
-y `brew uninstall rustup`.
+- `zer` (en el Mac) revisa y genera el Rust; para compilar y correr llama a la VM
+  (`limactl shell zerulean -- cargo …`). Los ejecutables son Linux ARM: corren dentro de la VM.
+  `zer build` deja un binario de Linux.
+- Variables: `ZERULEAN_RUNNER=lima` (por defecto) o `local` (solo si alguien instala Rust a propósito);
+  `ZERULEAN_LIMA_VM` cambia el nombre de la VM; `ZERULEAN_VENDOR` cambia la carpeta de crates.
+- Detalle técnico: en modo Lima los archivos generados los escribe la propia VM (un tar por stdin),
+  porque el mount compartido puede mostrarle a la VM una versión vieja de un archivo recién escrito.
+- Borrar todo: `limactl delete --force zerulean`.
 
 ## Uso
 
@@ -33,7 +38,7 @@ En Cursor: abre un `.zr` y `Cmd+Shift+B` lo corre (tarea en `.vscode/tasks.json`
 salen en Problemas). Para experimentar: `playground/`.
 
 ```sh
-go run ./cmd/zer run examples/hola.zr     # compila y corre (necesita cargo)
+go run ./cmd/zer run examples/hola.zr     # compila y corre (en la VM de Lima)
 go run ./cmd/zer emit examples/hola.zr    # muestra el Rust generado
 go test ./...                               # casos en testdata/
 ```

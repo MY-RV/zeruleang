@@ -1,9 +1,17 @@
 #!/bin/sh
-# Descarga (una vez, con red) los crates que puede usar el Rust generado por zer y los deja
-# en una carpeta local para compilar sin red (cargo --offline + source replacement).
-# Uso: scripts/vendor-deps.sh [carpeta]   (por defecto ~/.cache/zerulean/vendor; ZERULEAN_VENDOR la cambia)
+# Descarga (una vez, con red) los crates que puede usar el Rust generado por zer y los deja en
+# ~/.cache/zerulean/vendor para compilar sin red (cargo --offline + source replacement).
+# cargo corre DENTRO de la VM de Lima "zerulean" (Rust no vive en el Mac). La VM ve el vendor en solo
+# lectura, así que descarga a ~/.cache/zerulean/build/.vendor-new y el Mac lo mueve a su lugar.
+# Uso: scripts/vendor-deps.sh
 set -eu
-DEST="${1:-${ZERULEAN_VENDOR:-$HOME/.cache/zerulean/vendor}}"
+VM="${ZERULEAN_LIMA_VM:-zerulean}"
+DEST="$HOME/.cache/zerulean/vendor"
+STAGE="$HOME/.cache/zerulean/build/.vendor-new"
+rm -rf "$STAGE"
+limactl shell "$VM" -- bash -s "$STAGE" <<'SCRIPT'
+set -eu
+STAGE="$1"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/src"
@@ -20,5 +28,11 @@ semver = "1"
 heck = "0.5"
 TOML
 echo 'fn main() {}' > "$TMP/src/main.rs"
-cargo vendor --quiet --manifest-path "$TMP/Cargo.toml" "$DEST" > /dev/null
+"$HOME/.cargo/bin/cargo" vendor --quiet --manifest-path "$TMP/Cargo.toml" "$STAGE" > /dev/null
+SCRIPT
+# Actualiza el contenido sin reemplazar la carpeta: la VM la tiene montada (si se reemplaza,
+# la VM sigue viendo la vieja).
+mkdir -p "$DEST"
+rsync -a --delete "$STAGE/" "$DEST/"
+rm -rf "$STAGE"
 echo "listo: $DEST"

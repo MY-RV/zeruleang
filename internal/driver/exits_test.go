@@ -27,7 +27,7 @@ func TestUnrescuedLimitations(t *testing.T) {
 		}
 		for _, tc := range cases {
 			t.Run(profile+"/"+tc.name, func(t *testing.T) {
-				path := filepath.Join(t.TempDir(), "main.zr")
+				path := filepath.Join(sharedTempDir(t), "main.zr")
 				source := "main() { defer { stdo.line(\"limpio\") }; " + tc.body + " }\n"
 				if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 					t.Fatal(err)
@@ -36,8 +36,7 @@ func TestUnrescuedLimitations(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				cmd := exec.Command(bin)
-				cmd.Env = append(os.Environ(), "RUST_BACKTRACE=1")
+				cmd := mustRunner(t).ExecCmd(nil, []string{"RUST_BACKTRACE=1"}, bin)
 				var stdout, stderr bytes.Buffer
 				cmd.Stdout, cmd.Stderr = &stdout, &stderr
 				err = cmd.Run()
@@ -57,7 +56,7 @@ func TestUnrescuedLimitations(t *testing.T) {
 }
 
 func TestRescuedLimitationsAreSilent(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "main.zr")
+	path := filepath.Join(sharedTempDir(t), "main.zr")
 	source := `main() {
  { defer { stdo.line("limpio") }; raise "atrapado" } rescue(e) { stdo.line(e) }
 }`
@@ -68,8 +67,7 @@ func TestRescuedLimitationsAreSilent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(bin)
-	cmd.Env = append(os.Environ(), "RUST_BACKTRACE=1")
+	cmd := mustRunner(t).ExecCmd(nil, []string{"RUST_BACKTRACE=1"}, bin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

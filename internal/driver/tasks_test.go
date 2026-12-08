@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,7 +12,7 @@ import (
 
 func runTaskSource(t *testing.T, source string, release bool) (string, string, error) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "tasks.zr")
+	path := filepath.Join(sharedTempDir(t), "tasks.zr")
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -23,7 +22,7 @@ func runTaskSource(t *testing.T, source string, release bool) (string, string, e
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, bin)
+	cmd := mustRunner(t).ExecCmd(ctx, nil, bin)
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	err = cmd.Run()
