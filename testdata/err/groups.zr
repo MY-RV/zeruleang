@@ -58,7 +58,7 @@ main() {
   fixed.n = 2 // ERROR: es fija
   fixed = ({ n: 2 }) // ERROR: no se reasigna
   noReturn := { local := 1 } // ERROR: este bloque no devuelve nada
-  partial := { if true { return 1 } } // ERROR: este bloque no devuelve nada
-  infinite: i32 = { for { } } // ERROR: este bloque no devuelve nada
+  partial: i32 = { if true { return 1 } } // ERROR: falta return
+  infinite: i32 = { for { } }
   bareReturn := { return } // ERROR: este bloque necesita return con un valor
 }

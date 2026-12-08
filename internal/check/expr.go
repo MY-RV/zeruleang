@@ -180,7 +180,7 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 	hint := want
 	if o, ok := want.(*ir.Optional); ok {
 		switch unparen(e).(type) {
-		case *syntax.Ternary, *syntax.CloneExpr, *syntax.BlockExpr, *syntax.SwitchExpr, *syntax.IfExpr:
+		case *syntax.Ternary, *syntax.CloneExpr, *syntax.BlockExpr, *syntax.SwitchExpr, *syntax.IfExpr, *syntax.ForExpr:
 		default:
 			hint = o.Elem
 		}
@@ -260,6 +260,8 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		}
 		c.st.dead = true
 		return &ir.Raise{X: x}
+	case *syntax.ForExpr:
+		return c.forExpr(e, want)
 	case *syntax.IfExpr:
 		return c.ifExpr(e, want)
 	case *syntax.CheckedExpr:
@@ -455,6 +457,36 @@ func (c *checker) ident(e *syntax.Ident) ir.Expr {
 }
 
 func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
+	if e.Op == syntax.COALESCE {
+		x := c.expr(e.X, ir.Invalid)
+		o, ok := x.Type().(*ir.Optional)
+		if !ok {
+			if x.Type() != ir.Invalid {
+				c.errf(e.Pos, "?? necesita un opcional a la izquierda; usa T?")
+			}
+			return bad
+		}
+		x = c.consume(x, "??", e.Pos)
+		before := c.st.copy()
+		hint := o.Elem
+		if want.Kind() == ir.KOptional || c.typeHint(e.Y).Kind() == ir.KOptional {
+			hint = ir.OptionalOf(hint)
+		}
+		if _, ok := unparen(e.Y).(*syntax.NilLit); ok {
+			hint = ir.OptionalOf(hint)
+		}
+		rhsHint := hint
+		switch unparen(e.Y).(type) {
+		case *syntax.IfExpr, *syntax.ForExpr, *syntax.BlockExpr, *syntax.SwitchExpr:
+			rhsHint = ir.Invalid
+		}
+		y := c.expr(e.Y, rhsHint)
+		hint = joinValueType(hint, y.Type())
+		c.assignable(y, hint, e.Y.ExprPos())
+		y = c.consume(y, "??", e.Pos)
+		c.st = merge(before, c.st)
+		return &ir.Coalesce{X: x, Y: y, T: hint}
+	}
 	loanCount := len(c.loans)
 	defer func() { c.loans = c.loans[:loanCount] }()
 	op := binOps[e.Op]
@@ -1078,7 +1110,29 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 	case *syntax.RaiseExpr:
 		return ir.Never
 	case *syntax.IfExpr:
-		return c.ifHint(e.If)
+		if e.If.Type != nil {
+			return c.resolveType(e.If.Type)
+		}
+		t := c.ifHint(e.If)
+		if t != ir.Invalid && syntaxFalls(e.If) {
+			t = optionalValue(t)
+		}
+		return t
+	case *syntax.ForExpr:
+		if e.For.Type != nil {
+			return c.resolveType(e.For.Type)
+		}
+		t := c.switchHint(&syntax.SwitchExpr{Label: e.For.Label, Branches: []*syntax.SwitchBranch{{Body: &syntax.Block{Stmts: []syntax.Stmt{e.For}}}}})
+		if t != ir.Invalid && syntaxFalls(e.For) {
+			t = optionalValue(t)
+		}
+		return t
+	case *syntax.BlockExpr:
+		t := c.switchHint(&syntax.SwitchExpr{Label: e.Body.Label, Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
+		if t != ir.Invalid && syntaxFalls(e.Body) {
+			t = optionalValue(t)
+		}
+		return t
 	case *syntax.StringLit:
 		return ir.String
 	case *syntax.BoolLit:
@@ -1164,6 +1218,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			}
 		}
 		if f, ok := fun.(*syntax.Ident); ok {
+			if f.Name == "error" {
+				return ir.Error
+			}
 			if fn := c.funcs[f.Name]; fn != nil {
 				return c.hintCall(fn, explicit, e.Args)
 			}

@@ -99,6 +99,7 @@ const (
 	LOR
 	NOT
 	QUESTION
+	COALESCE
 	DOT
 	RANGE
 	RANGE_INCL
@@ -138,7 +139,7 @@ var puncts = []struct {
 	{"<<=", SHL_ASSIGN}, {">>=", SHR_ASSIGN}, {"<<", SHL}, {">>", SHR}, {"&=", AND_ASSIGN}, {"|=", OR_ASSIGN}, {"^=", XOR_ASSIGN},
 	{":=", DEFINE}, {"+=", ADD_ASSIGN}, {"-=", SUB_ASSIGN}, {"*=", MUL_ASSIGN},
 	{"/=", QUO_ASSIGN}, {"%=", REM_ASSIGN}, {"==", EQL}, {"!=", NEQ}, {"<=", LEQ},
-	{">=", GEQ}, {"&&", LAND}, {"||", LOR}, {"..", RANGE}, {"=>", ARROW},
+	{">=", GEQ}, {"&&", LAND}, {"||", LOR}, {"..", RANGE}, {"=>", ARROW}, {"??", COALESCE},
 	{"(", LPAREN}, {")", RPAREN}, {"{", LBRACE}, {"}", RBRACE}, {"[", LBRACK},
 	{"]", RBRACK}, {",", COMMA}, {":", COLON}, {"=", ASSIGN}, {"+", ADD}, {"-", SUB},
 	{"*", MUL}, {"/", QUO}, {"%", REM}, {"<", LSS}, {">", GTR}, {"!", NOT},

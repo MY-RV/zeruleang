@@ -209,7 +209,7 @@ func (e *emitter) rescueValue(b *ir.Block, t ir.Type, scope string) {
 		return
 	}
 	e.protectedResult(t, func() { e.labelledBody(b, t, scope) }, func(payload string) {
-		e.line("let mut %s = %s { msg: crate::%s::message(%s.as_ref()) };", ident(b.Rescue.Error.Name), e.errorName(), e.runtime, payload)
+		e.line("let %s = %s { msg: crate::%s::message(%s.as_ref()) };", rescueBinding(b.Rescue.Error.Name), e.errorName(), e.runtime, payload)
 		prior := e.deferAlias[b.Label]
 		e.deferAlias[b.Label] = b.Rescue.Body.Label
 		e.labelledBody(b.Rescue.Body, t, scope)
@@ -607,4 +607,11 @@ func returnsTo(b *ir.Block, target string) bool {
 		return true
 	})
 	return found
+}
+
+func rescueBinding(name string) string {
+	if name == "_" {
+		return "_"
+	}
+	return "mut " + ident(name)
 }

@@ -129,8 +129,14 @@ func (e *emitter) switchLabel(x *ir.Switch) string {
 func (e *emitter) emitSwitch(x *ir.Switch) {
 	if x.Rescue != nil {
 		e.protected(x.T, func() { e.rawSwitch(x) }, func(payload string) {
-			e.line("let mut %s = %s { msg: crate::%s::message(%s.as_ref()) };", ident(x.Rescue.Error.Name), e.errorName(), e.runtime, payload)
-			e.rescueValue(x.Rescue.Body, x.T, e.switchLabel(x))
+			e.line("let %s = %s { msg: crate::%s::message(%s.as_ref()) };", rescueBinding(x.Rescue.Error.Name), e.errorName(), e.runtime, payload)
+			body := x.Rescue.Body
+			if x.Fallback != nil {
+				copy := *body
+				copy.Stmts = append(append([]ir.Stmt{}, body.Stmts...), &ir.Return{Label: e.switchLabel(x), Value: x.Fallback})
+				body = &copy
+			}
+			e.rescueValue(body, x.T, e.switchLabel(x))
 		})
 		return
 	}
@@ -208,6 +214,9 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 	}
 	e.ind--
 	e.line("}")
+	if x.Fallback != nil {
+		e.line("%s", e.expr(x.Fallback, owned))
+	}
 	if value || switchBreak(x) {
 		e.ind--
 		e.line("}")

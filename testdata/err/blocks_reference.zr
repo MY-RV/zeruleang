@@ -1,0 +1,25 @@
+take(n: i32) { stdo.line(n) }
+main() {
+ a := if(true): string { return "yes" } // ERROR: falta return: el if
+ b: i32 = for v in [1] { return v } // ERROR: falta return: el for
+ c := async(): i32 { if true { return 1 } } // ERROR: falta return: la tarea
+ c.wait()
+ d, de := checked: i32 { if true { return 1 } } // ERROR: falta return: checked
+ e := 1 ?? 2 // ERROR: ?? necesita un opcional
+ f: i32? = nil
+ g := f ?? "bad" // ERROR: esperaba i32
+ take(if true => 1) // ERROR: falta return: el if
+ h := for n in [1] if true: i32 => n // ERROR: falta return: el if tipado
+ v, err := if false => 1, nil else => nil, error("no")
+ if err == nil { stdo.line(v + 1) }
+ v2, err2 := if false => 1, error("both")
+ if err2 == nil { stdo.line(v2 + 1) } // ERROR: puede estar vacío
+ v3, err3 := checked { if false { return 1 } }
+ if err3 == nil { stdo.line(v3 + 1) } // ERROR: puede estar vacío
+}
+one(): i32 => 1
+badHeader() {
+ switch 0: i32 { else => "bad" } // ERROR: esperaba i32, llegó string
+ x, e := checked: i8 one() // ERROR: esperaba i8, llegó i32
+ t := async(): i8 one() // ERROR: esperaba i8, llegó i32 // WARNING: tarea huérfana
+}

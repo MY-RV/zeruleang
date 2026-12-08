@@ -19,6 +19,9 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	if a, ok := want.(*ir.Async); ok {
 		elem = a.Elem
 	}
+	if s.Type != nil {
+		elem = c.resolveType(s.Type)
+	}
 	if s.Call != nil {
 		return c.taskCall(s, elem)
 	}
@@ -67,15 +70,11 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	inner, visible := c.taskChecker()
 	inner.escaping = inner.arrowEscapes(bodySyntax)
 	ctx := inner.returnContext(s.Label, elem, true, false, s.Pos)
+	ctx.explicit = elem != ir.Invalid
 	inner.taskReturn = ctx
 	body := inner.block(bodySyntax)
 	inner.closeReturn(ctx)
-	if ctx.want == ir.Invalid {
-		ctx.want = ir.Void
-	}
-	if ctx.want != ir.Void && !inner.st.dead {
-		inner.errf(bodySyntax.End, "falta return: la tarea debe devolver %s en todos los caminos", ctx.want)
-	}
+	inner.finishValue(ctx, body, elem, s.Pos, "la tarea puede terminar sin valor", true)
 	out := &ir.Task{T: ir.AsyncOf(ctx.want), Thread: s.Thread, Body: body, Label: ctx.label}
 	switch target := s.Target.(type) {
 	case *syntax.SwitchExpr:
@@ -286,6 +285,7 @@ func (c *checker) taskCall(s *syntax.TaskExpr, elem ir.Type) ir.Expr {
 	}
 	if elem != ir.Invalid {
 		c.assignable(&ir.Const{T: out.T.Elem}, elem, s.Pos)
+		out.T = ir.AsyncOf(elem)
 	}
 	if s.Thread && !threadTransfer(out.T.Elem, map[ir.Type]bool{}) {
 		c.errf(s.Pos, "todavía no: thread no puede devolver %s; usa async o un valor concreto", out.T.Elem)
@@ -294,14 +294,14 @@ func (c *checker) taskCall(s *syntax.TaskExpr, elem ir.Type) ir.Expr {
 		inner, visible := c.taskChecker()
 		inner.escaping = inner.arrowEscapes(s.Rescue.Body)
 		ctx := inner.returnContext(s.Label, out.T.Elem, true, false, s.Pos)
+		ctx.explicit = elem != ir.Invalid
 		inner.taskReturn = ctx
 		inner.push()
 		variable := inner.declare(s.Rescue.Name, s.Rescue.Pos, ir.Error, true)
 		body := inner.block(s.Rescue.Body)
 		inner.pop()
-		if out.T.Elem != ir.Void && !inner.st.dead {
-			inner.errf(s.Rescue.Body.End, "falta return: el rescue debe devolver %s", out.T.Elem)
-		}
+		inner.finishValue(ctx, body, elem, s.Pos, "rescue de la tarea puede terminar sin valor", true)
+		out.T = ir.AsyncOf(ctx.want)
 		inner.closeReturn(ctx)
 		out.Rescue = &ir.Rescue{Error: variable, Body: body}
 		out.Label = ctx.label

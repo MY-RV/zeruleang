@@ -138,6 +138,7 @@ type ExprStmt struct {
 }
 
 type ReturnStmt struct {
+	Composed bool
 	Label    string
 	Function bool
 	Pos      Pos
@@ -145,11 +146,13 @@ type ReturnStmt struct {
 }
 
 type IfStmt struct {
-	Label string
-	Pos   Pos
-	Cond  Expr
-	Then  *Block
-	Else  Stmt // nil, *Block o *IfStmt (elif)
+	Type   *TypeExpr
+	Rescue *Rescue
+	Label  string
+	Pos    Pos
+	Cond   Expr
+	Then   *Block
+	Else   Stmt // nil, *Block o *IfStmt (elif)
 }
 
 type ForKind int
@@ -161,6 +164,7 @@ const (
 )
 
 type ForStmt struct {
+	Type  *TypeExpr
 	Pos   Pos
 	Label string
 	Kind  ForKind
@@ -372,6 +376,7 @@ type EnumCaseDecl struct {
 	Value Expr
 }
 type SwitchExpr struct {
+	Type     *TypeExpr
 	Label    string
 	Rescue   *Rescue
 	Pos      Pos
@@ -413,6 +418,8 @@ type RaiseExpr struct {
 func (e *RaiseExpr) ExprPos() Pos { return e.Pos }
 
 type CheckedExpr struct {
+	Type  *TypeExpr
+	Call  *Call
 	Pos   Pos
 	Label string
 	Body  *Block
@@ -448,6 +455,7 @@ func (e *AsExpr) ExprPos() Pos { return e.Pos }
 
 // TaskExpr launches a separate return scope. Options follow the common block anatomy.
 type TaskExpr struct {
+	Type    *TypeExpr
 	Value   Expr
 	Call    *Call
 	Target  Stmt
@@ -471,3 +479,10 @@ type Arrow struct {
 }
 
 func (e *Arrow) ExprPos() Pos { return e.Pos }
+
+type ForExpr struct {
+	Pos Pos
+	For *ForStmt
+}
+
+func (e *ForExpr) ExprPos() Pos { return e.Pos }

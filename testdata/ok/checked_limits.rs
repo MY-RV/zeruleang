@@ -251,31 +251,24 @@ fn zr_main() {
     };
     println!("{}", (err8).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let value: i32 = {
-        '__zr_blk_61: {
-            if true {
-                enum __zr_flow_62<Value, Exit0> {
-                    Value(Value),
-                    Exit0(Exit0),
+        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+            '__zr_blk_62: {
+                if true {
+                    break '__zr_blk_62 5;
+                } else {
+                    crate::zr_rt::fail(&("no").to_string(), None);
                 }
-                match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_62<(), i32> {
-                    __zr_flow_62::Value({
-                        return __zr_flow_62::Exit0(5);
-                    })
-                })) {
-                    Ok(__zr_flow_62::Value(__zr_tmp_63)) => {
-                        unreachable!()
-                    },
-                    Ok(__zr_flow_62::Exit0(__zr_tmp_63)) => {
-                        break '__zr_blk_61 __zr_tmp_63;
-                    },
-                    Err(__zr_tmp_64) => {
-                        let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_64.as_ref()) };
-                        break '__zr_blk_61 0;
-                    },
-                }
-            } else {
-                crate::zr_rt::fail(&("no").to_string(), None);
             }
+        })) {
+            Ok(__zr_tmp_63) => {
+                __zr_tmp_63
+            },
+            Err(__zr_tmp_64) => {
+                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_64.as_ref()) };
+                '__zr_blk_62: {
+                    break '__zr_blk_62 0;
+                }
+            },
         }
     };
     println!("{}", value);

@@ -420,9 +420,11 @@ fn zr_main() {
             },
         }
     };
-    if true {
+    {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            crate::zr_rt::fail(&("rama").to_string(), None);
+            if true {
+                crate::zr_rt::fail(&("rama").to_string(), None);
+            }
         })) {
             Ok(__zr_tmp_119) => {
                 __zr_tmp_119

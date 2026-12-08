@@ -1,0 +1,42 @@
+dobla(n: i8): i8 { return n * 2 }
+zero(): i32 { return 0 }
+answer(): i32 { return 42 }
+main() {
+  rows := [[1, 2], [3, 4]]
+  direct := (for (r in rows) for (c in r) if (c == 3) => true) ?? false
+  relay := (for (r in rows) => for (c in r) => if (c == 3) => true) ?? false
+  stdo.line("{direct} {relay}")
+  first := for v in [1, 8, 9] { if v > 5 { return v } }
+  stopped := for v in [1, 2] { if v == 1 { break }; return v }
+  stdo.line("{first} {stopped}")
+  all := if true => "yes" else => "no"
+  missing := if false => "yes"
+  stdo.line("{all} {missing}")
+  annotated: i64? = for n in [1] if true: i64 => 7 else => 8
+  stdo.line(annotated)
+  infinite := for() { return 6 }
+  stdo.line(infinite + 1)
+  composed := if true answer()
+  stdo.line(composed)
+  rescued := if true => 10 / zero() rescue => 9
+  stdo.line(rescued)
+  n, e := if true => 10 / zero(), nil else => nil, error("no match") rescue => nil, error("division")
+  if e != nil { stdo.line(e) } else { stdo.line(n + 1) }
+  no, err := if false => 1, error("x")
+  stdo.line("{no} {err}")
+  a, ae := checked dobla(100)
+  stdo.line("{a} {ae != nil}")
+  b, be := checked: i32 { return 4 }
+  stdo.line("{b} {be}")
+  sw := switch (2) { 1 => 10 }
+  stdo.line(sw ?? 5)
+  t := async(): i32 { return 12 }
+  stdo.line(t.result())
+  t2 := async if false => 7
+  stdo.line(t2.result())
+  fallback: i32? = nil
+  stdo.line(fallback ?? nil)
+  defer async answer() // WARNING: tarea huérfana
+  t3 := async defer answer()
+  t3.wait()
+}

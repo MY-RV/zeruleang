@@ -63,13 +63,14 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 				}
 			}
 		}
-		if task.Rescue == nil && directFuture {
+		adaptResult := task.Call != nil && task.Call.Type() != task.T.Elem || task.Invoke != nil && task.Invoke.Type() != task.T.Elem
+		if task.Rescue == nil && directFuture && !adaptResult {
 			old := e.taskFuture
 			e.taskFuture = task.Call
 			code := e.expr(task.Call, owned)
 			e.taskFuture = old
 			e.line("crate::zr_rt::spawn_future(%s)", code)
-		} else if task.Rescue == nil && task.Call != nil && !ir.FuncWaits(task.Call.Func) {
+		} else if task.Rescue == nil && task.Call != nil && !ir.FuncWaits(task.Call.Func) && !adaptResult {
 			callback := "move || " + e.expr(task.Call, owned)
 			if task.Call.Func.Owner == nil && len(task.Call.Args) == 0 && len(task.Call.Func.TypeArgs) == 0 {
 				callback = e.declarationName(task.Call.Func)
@@ -78,9 +79,9 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 		} else {
 			body := &ir.Block{Rescue: task.Rescue}
 			if task.Invoke != nil {
-				body.Stmts = []ir.Stmt{&ir.Return{Label: task.Label, Value: task.Invoke}}
+				body.Stmts = []ir.Stmt{&ir.Return{Label: task.Label, Value: taskValue(task.Invoke, task.T.Elem)}}
 			} else if task.Call != nil {
-				body.Stmts = []ir.Stmt{&ir.Return{Label: task.Label, Value: task.Call}}
+				body.Stmts = []ir.Stmt{&ir.Return{Label: task.Label, Value: taskValue(task.Call, task.T.Elem)}}
 			} else {
 				body.Stmts = []ir.Stmt{task.Print}
 			}
@@ -327,3 +328,10 @@ fn execute<F: Future>(future: F) -> F::Output {
     }
 }
 `
+
+func taskValue(x ir.Expr, t ir.Type) ir.Expr {
+	if o, ok := t.(*ir.Optional); ok && o.Elem == x.Type() {
+		return &ir.Some{X: x}
+	}
+	return x
+}

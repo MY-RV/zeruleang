@@ -121,6 +121,9 @@ func (e *emitter) extension(f *ir.Func) {
 	e.line("pub(crate) trait %s%s {", trait, generic)
 	e.ind++
 	e.line("%s;", e.fnSignature(f))
+	if clone := e.checkedClones[f]; clone != nil {
+		e.line("%s;", e.fnSignature(clone))
+	}
 	e.ind--
 	e.line("}")
 	if iface, ok := f.Owner.(*ir.Interface); ok {

@@ -1,0 +1,20 @@
+struct Counter { n: i8 }
+&Counter.bump(): i8 { this.n += 100i8; return# this.n }
+struct Box<T> { v: T }
+Box<T>.get(ok: bool): T { if !ok { raise "get" }; return this.v }
+pick<T>(x: T, ok: bool): T { if !ok { raise "pick" }; return x }
+cleanup(): i32 { defer# { raise "cleanup" }; return# 2 }
+main() {
+ c := Counter { n: 100i8 }
+ n,e := checked c.bump()
+ stdo.line(e)
+ b := Box<i32> { v: 4 }
+ v,err := checked b.get(false)
+ stdo.line(err)
+ good,ge := checked pick<i32>(7,true)
+ if ge == nil { stdo.line(good + 1) }
+ bad,be := checked pick<string>("x",false)
+ stdo.line(be)
+ cleaned,ce := checked cleanup()
+ stdo.line(ce)
+}

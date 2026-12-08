@@ -129,7 +129,9 @@ Formato: regla · referente · ejemplo corto.
 - Las claves de `switch` son literales o casos del mismo tipo que el sujeto; no hay
   fallthrough entre ramas. `else` puede aparecer en cualquier posición. · Rust `match`, Go `switch`
 - Un `switch` sentencia de enteros o strings sin `else` no hace nada si ninguna clave
-  coincide; usado como valor exige `else`. Los switches de bool son exhaustivos. · Rust `match`, Go `switch`
+  coincide; como valor, cualquier caso sin cubrir produce nil. Las sentencias de enum,
+  unión o bool conservan su comprobación de exhaustividad. · Go `switch`, inferencia de
+  bloques decidida por zerulean
 - `f(): T => expr` devuelve la expresión; `f() => expr` ejecuta una expresión sin valor.
   `=> { … }` conserva los `return` explícitos del cuerpo normal. · TS (arrows), Rust (retorno tipado)
 
@@ -179,19 +181,21 @@ Formato: regla · referente · ejemplo corto.
 - Los nombres de scope son léxicos, no se repiten mientras el anterior siga activo y no
   cruzan una función. Los destinos de `return#` usados como sentencia no aceptan valor.
   · Rust (labels y bloques con valor), con la anatomía de zerulean
-- Un `switch` como valor necesita un valor en cada salida: `break` no lo proporciona;
-  para salir de un `for` exterior se usa su etiqueta. · Rust (tipos de bloques con valor)
+- `break` en un `switch` o `for` usado como valor produce nil; un tipo escrito no opcional
+  rechaza ese camino. Para salir de un `for` exterior se usa su etiqueta.
+  · Inferencia de bloques de zerulean, etiquetas de Rust
 - `?.` evalúa cada receptor una vez, conserva su dueño y propaga `nil` por los campos
   siguientes de la cadena; los paréntesis cortan esa propagación. Un campo ya opcional
   se aplana a un solo `?`. · TS (cadenas y paréntesis), Kotlin (opcionales aplanados)
 - El cuerpo de `rescue` ve el scope anterior al cuerpo protegido, además del error;
   no ve locales que podrían no haberse inicializado. Redisparar en el handler alcanza
   el rescue exterior. · Rust (scope de closures), Go (`recover`)
-- `checked` convierte solo limitaciones originadas en sus operaciones escritas,
-  incluidos `raise`, índices y limpieza local; no convierte las de funciones llamadas.
-  El `return` exige un valor presente (un opcional se revisa antes de devolverlo).
-  Devuelve siempre `T?, error?`, con exactamente uno presente. · C# (comprobación léxica),
-  contrato de pareja de zerulean
+- `checked` convierte solo limitaciones originadas en su body, incluidos `raise`, índices
+  y limpieza local; no convierte las de funciones llamadas por ese body. `checked f()`
+  aplica esto al propio cuerpo de `f`; `checked => f()` lo aplica solo a la expresión.
+  Si el body puede terminar sin valor o devolver nil, el éxito puede ser `(nil, nil)`;
+  el narrowing de pareja solo se acredita cuando cada salida entrega exactamente uno.
+  · C# (comprobación léxica), inferencia y contrato de pareja de zerulean
 - Un `defer` toma vistas de las variables que viven hasta su destino: observa su valor
   al salir y entrega copias si el cuerpo consume un valor dueño. Las capturas cuya
   vida termina antes del destino se entregan al registrar el defer; si eran préstamos,
@@ -358,7 +362,8 @@ Formato: regla · referente · ejemplo corto.
   `return`, `return#` y `defer#` se detienen en la tarea; etiquetas y loops externos no
   cruzan ese límite. También reciben directamente bloques `if` (incluido `=>`), `switch`,
   `for`, `checked` y `#etiqueta`. Un bloque sin valor, incluido un for de cero vueltas o un
-  if de efecto sin else, produce una tarea sin valor; los caminos con valor deben ser completos.
+  if de efecto sin else, produce una tarea sin valor; si hay retornos con valor y un camino
+  que termina sin él, se infiere `Async<T?>`. Un tipo escrito no opcional exige todos los caminos.
   Se aceptan etiquetas, `()`, `({})` y `rescue`; las opciones con campos esperan sus
   respectivas funcionalidades (tokens, cancelación, etc.). · Scopes de funciones de Rust,
   anatomía y aplicación de bloques decididas por zerulean
@@ -477,3 +482,45 @@ Formato: regla · referente · ejemplo corto.
   sus argumentos al limpiar y la directa al registrarse. Las esperas en argumentos
   directos suceden antes de registrar la limpieza; esperar en la limpieza sigue como
   «todavía no». · Go (defer directo), decisión zerulean sobre bloques innecesarios
+
+## Bloques: composición y valores inferidos
+
+- Los headers de flujo anidados comparten el listener exterior; `=>` con otro bloque
+  como expresión crea un listener intermedio y transporta también nil. Una anotación
+  en un header interior da contexto a sus retornos sin descartar el valor exterior.
+  · Referencia de bloques de zerulean; bloques con etiquetas y valores de Rust
+- Se infiere `T?` al terminar un camino sin valor, también en bloques de ámbito, tareas
+  y switches no exhaustivos. Un loop infinito sin salida normal conserva `T` (o never
+  cuando no retorna). Para parejas, el camino vacío produce `(nil, nil)`; no se crean
+  opcionales alrededor de tuplas. Un bloque de ámbito o flujo usado como valor necesita
+  algún camino que entregue un valor: si ninguno lo hace, es error aunque se anote `T?`.
+  La excepción es un bloque cuyos caminos divergen todos, que tiene tipo never.
+  · Rust (never), contrato de zerulean (Bloque vs grupo)
+- `??` evalúa el operando izquierdo una vez y el derecho solo si falta el valor; se asocia
+  a la izquierda, con precedencia menor que los operadores binarios y mayor que el
+  ternario. Consume valores propios como cualquier expresión de retorno. · TS (`??`),
+  Rust (propiedad y evaluación perezosa)
+- Una coma en un body `=> a, b` pertenece a su tupla. Para pasar un bloque con `=>` como
+  argumento seguido de otro argumento, se agrupa: `f((if c => a else => b), otro)`.
+  `else` se liga al `if` más cercano; los paréntesis separan el `if` de la rama de un switch.
+  · Go (retornos múltiples), TS (agrupación y asociación de else)
+- `rescue` sin parámetro descarta el error. En composición con una llamada, su rescue
+  es del bloque de la llamada; en un body `=> expr`, es del header que tiene ese body.
+  Los handlers se comprueban sin locales creados por el body protegido.
+  · Go (descarte), scopes léxicos de Rust, pertenencia decidida por zerulean
+- La implementación de `checked f()` emite una variante privada del mismo cuerpo con
+  un identificador oculto de origen; conserva firma, módulo, parámetros genéricos,
+  receptor, etiquetas, rescue y defer. Las llamadas ordinarias siguen entrando sin ese
+  origen, incluida la recursión: la comprobación no se vuelve transitiva. Los argumentos
+  se evalúan una vez, en orden; sus operaciones escritas en la composición están dentro
+  del checked, pero los cuerpos de funciones que calculan argumentos siguen siendo ajenos.
+  Un callable borrado sin cuerpo concreto responde «todavía no»; se usa una función nombrada.
+  · C# (checked léxico), Rust (especialización interna y evaluación de argumentos)
+- Los headers de tareas tipan el resultado antes de envolverlo en `Async`; anotar `T?`
+  sobre una llamada que devuelve `T` promueve el valor dentro de la tarea. `checked: T?`
+  permite nil sin crear un segundo nivel opcional. · Rust (`Option`), envolturas de zerulean
+- Los bodies `async => f()`, `thread => f()`, `defer => f()` y `checked => f()` usan el
+  canal de warnings para sugerir composición directa. La sugerencia no reescribe el
+  programa; en checked cambia qué cuerpo se comprueba, y en defer cuándo se evalúan los
+  argumentos. El valor del body de un defer se descarta al ejecutar la limpieza.
+  · Referencia de bloques de zerulean; evaluación de defer de Go

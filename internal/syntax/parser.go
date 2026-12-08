@@ -296,12 +296,12 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 		if ps.at(LBRACE) {
 			fd.Body = ps.block()
 		} else {
-			x := ps.expr()
+			x := ps.bodyExpr()
 			var st Stmt = &ExprStmt{Pos: x.ExprPos(), X: x}
 			if fd.Ret != nil {
 				st = &ReturnStmt{Pos: x.ExprPos(), Value: x}
 			}
-			fd.Body = &Block{Pos: x.ExprPos(), End: x.ExprPos(), Stmts: []Stmt{st}}
+			fd.Body = &Block{Pos: x.ExprPos(), End: x.ExprPos(), Stmts: []Stmt{st}, Rescue: ps.rescue()}
 		}
 	} else {
 		fd.Body = ps.block()
@@ -531,14 +531,14 @@ func (ps *parser) stmt() Stmt {
 	case DEFER:
 		ps.next()
 		s := &DeferStmt{Pos: t.Pos, Label: t.Label, Function: t.HasLabel && t.Label == ""}
-		if ps.at(LBRACE) {
-			s.Body = ps.block()
-		} else {
+		if ps.at(IDENT) {
 			call, ok := ps.postfix(ps.primary()).(*Call)
 			if !ok {
 				ps.fail(t.Pos, "defer necesita un bloque o una llamada")
 			}
 			s.Call, s.Rescue = call, ps.rescue()
+		} else {
+			s.Body = ps.branchBlock()
 		}
 		return s
 	case HASH:
@@ -641,6 +641,7 @@ func (ps *parser) ifStmt() *IfStmt {
 	t := ps.next()
 	s := &IfStmt{Pos: t.Pos, Label: t.Label}
 	s.Cond = ps.headExpr()
+	s.Type = ps.blockType()
 	s.Then = ps.branchBlock()
 	switch {
 	case ps.afterNewlines(ELIF):
@@ -654,6 +655,15 @@ func (ps *parser) ifStmt() *IfStmt {
 		}
 		s.Else = ps.branchBlock()
 	}
+	s.Rescue = ps.rescue()
+	if s.Then.Rescue != nil {
+		s.Rescue = s.Then.Rescue
+		s.Then.Rescue = nil
+	}
+	if b, ok := s.Else.(*Block); ok && b.Rescue != nil {
+		s.Rescue = b.Rescue
+		b.Rescue = nil
+	}
 	return s
 }
 
@@ -664,8 +674,12 @@ func (ps *parser) forStmt() *ForStmt {
 		ps.next()
 		s.Label = ps.expect(IDENT).Text
 	}
+	paren := ps.at(LPAREN) && (ps.peek(1) == RPAREN || ps.peek(1) == IDENT && (ps.peek(2) == IN || ps.peek(2) == COMMA))
+	if paren {
+		ps.next()
+	}
 	switch {
-	case ps.at(LBRACE):
+	case ps.at(LBRACE) || ps.at(RPAREN) || ps.at(ARROW) || ps.at(COLON) || ps.at(CHECKED) || ps.at(IF) || ps.at(FOR) || ps.at(ASYNC) || ps.at(THREAD):
 		s.Kind = ForInfinite
 	case ps.at(IDENT) && ps.peek(1) == IN:
 		s.Kind = ForIn
@@ -683,7 +697,11 @@ func (ps *parser) forStmt() *ForStmt {
 		s.Kind = ForCond
 		s.Cond = ps.headExpr()
 	}
-	s.Body = ps.block()
+	if paren {
+		ps.expect(RPAREN)
+	}
+	s.Type = ps.blockType()
+	s.Body = ps.branchBlock()
 	return s
 }
 
@@ -693,6 +711,10 @@ func (ps *parser) expr() Expr { return ps.ternary() }
 
 func (ps *parser) ternary() Expr {
 	c := ps.binary(1)
+	for ps.at(COALESCE) {
+		t := ps.next()
+		c = &Binary{Pos: t.Pos, Op: t.Kind, X: c, Y: ps.binary(1)}
+	}
 	if ps.at(QUESTION) {
 		q := ps.next()
 		old := ps.ternaryMiddle
@@ -887,7 +909,12 @@ func (ps *parser) primary() Expr {
 			}
 			ps.expect(RPAREN)
 		}
+		task.Type = ps.blockType()
 		switch ps.tok().Kind {
+		case ARROW:
+			task.Body = ps.branchBlock()
+		case DEFER:
+			task.Body = &Block{Pos: t.Pos, End: t.Pos, Stmts: []Stmt{ps.stmt()}}
 		case LBRACE:
 			task.Body = ps.block()
 		case IF:
@@ -907,6 +934,9 @@ func (ps *parser) primary() Expr {
 			task.Rescue = ps.rescue()
 		}
 		return task
+	case FOR:
+		x := ps.forStmt()
+		return &ForExpr{Pos: t.Pos, For: x}
 	case IF:
 		x := ps.ifStmt()
 		return &IfExpr{Pos: t.Pos, If: x}
@@ -915,7 +945,18 @@ func (ps *parser) primary() Expr {
 		return &RaiseExpr{Pos: t.Pos, X: ps.expr()}
 	case CHECKED:
 		ps.next()
-		return &CheckedExpr{Pos: t.Pos, Label: t.Label, Body: ps.block()}
+		x := &CheckedExpr{Pos: t.Pos, Label: t.Label, Type: ps.blockType()}
+		if ps.at(IDENT) {
+			call, ok := ps.postfix(ps.primary()).(*Call)
+			if !ok {
+				ps.fail(t.Pos, "checked necesita un bloque o una llamada")
+			}
+			x.Call = call
+			x.Body = &Block{Pos: t.Pos, End: t.Pos, Rescue: ps.rescue()}
+		} else {
+			x.Body = ps.branchBlock()
+		}
+		return x
 	case HASH:
 		ps.next()
 		name := ps.expect(IDENT).Text
@@ -1183,6 +1224,7 @@ func (ps *parser) switchExpr() *SwitchExpr {
 	t := ps.expect(SWITCH)
 	x := &SwitchExpr{Pos: t.Pos, Label: t.Label}
 	x.Subject = ps.headExpr()
+	x.Type = ps.blockType()
 	ps.expect(LBRACE)
 	ps.skipNewlines()
 	oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
@@ -1230,18 +1272,73 @@ func (ps *parser) rescue() *Rescue {
 	}
 	ps.skipNewlines()
 	t := ps.next()
-	ps.expect(LPAREN)
-	n := ps.expect(IDENT)
-	ps.expect(RPAREN)
-	return &Rescue{Pos: t.Pos, Name: n.Text, Body: ps.block()}
+	name := "_"
+	if ps.at(LPAREN) {
+		ps.next()
+		name = ps.expect(IDENT).Text
+		ps.expect(RPAREN)
+	}
+	return &Rescue{Pos: t.Pos, Name: name, Body: ps.branchBlock()}
 }
-func (ps *parser) branchBlock() *Block {
-	if !ps.at(ARROW) {
-		return ps.block()
+func (ps *parser) blockType() *TypeExpr {
+	if !ps.at(COLON) {
+		return nil
 	}
 	ps.next()
+	return ps.typeExpr()
+}
+func (ps *parser) bodyExpr() Expr {
 	x := ps.expr()
-	return &Block{Arrow: true, Pos: x.ExprPos(), End: x.ExprPos(), Stmts: []Stmt{&ReturnStmt{Pos: x.ExprPos(), Value: x}}}
+	if ps.at(COMMA) {
+		t := &TupleExpr{Pos: x.ExprPos(), Elems: []Expr{x}}
+		for ps.at(COMMA) {
+			ps.next()
+			t.Elems = append(t.Elems, ps.expr())
+		}
+		x = t
+	}
+	return x
+}
+func (ps *parser) branchBlock() *Block {
+	if ps.at(LBRACE) {
+		return ps.block()
+	}
+	if ps.at(ARROW) {
+		ps.next()
+		if ps.at(LBRACE) {
+			return ps.block()
+		}
+		x := ps.bodyExpr()
+		b := &Block{Arrow: true, Pos: x.ExprPos(), End: x.ExprPos(), Stmts: []Stmt{&ReturnStmt{Pos: x.ExprPos(), Value: x}}}
+		b.Rescue = ps.rescue()
+		return b
+	}
+	t := ps.tok()
+	var st Stmt
+	switch t.Kind {
+	case IF:
+		st = ps.ifStmt()
+	case FOR:
+		st = ps.forStmt()
+	case SWITCH:
+		st = ps.switchExpr()
+	case DEFER:
+		st = ps.stmt()
+	default:
+		x := ps.postfix(ps.primary())
+		switch x.(type) {
+		case *Call, *CheckedExpr, *TaskExpr, *BlockExpr:
+		default:
+			ps.fail(t.Pos, "el body necesita un bloque, una llamada o => expresión")
+		}
+		if _, ok := x.(*Call); ok {
+			if rescue := ps.rescue(); rescue != nil {
+				x = &BlockExpr{Pos: t.Pos, Body: &Block{Pos: t.Pos, End: t.Pos, Rescue: rescue, Stmts: []Stmt{&ReturnStmt{Pos: t.Pos, Value: x}}}}
+			}
+		}
+		st = &ReturnStmt{Pos: t.Pos, Value: x, Composed: true}
+	}
+	return &Block{Pos: t.Pos, End: t.Pos, Stmts: []Stmt{st}}
 }
 func (ps *parser) interfaceDecl() *InterfaceDecl {
 	t := ps.expect(IDENT)

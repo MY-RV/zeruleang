@@ -36,6 +36,10 @@ func switchKey(x ir.Expr) (string, bool) {
 }
 
 func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.Expr {
+	if s.Type != nil {
+		want = c.resolveType(s.Type)
+	}
+	explicit := want
 	out := &ir.Switch{Subject: c.expr(s.Subject, ir.Invalid), T: ir.Void}
 	t := out.Subject.Type()
 	if t != ir.Invalid && t.Kind() != ir.KEnum && t.Kind() != ir.KUnion && !ir.IsInt(t) && t != ir.String && t != ir.Bool {
@@ -51,6 +55,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	hasElse := false
 	var ends []*state
 	prior := c.blockReturn
+	transport := !value && prior != nil && prior.implicit && prior.want != ir.Void
 	defer func() { c.closeReturn(c.blockReturn); c.blockReturn = prior }()
 	if value && want == ir.Invalid {
 		want = c.switchHint(s)
@@ -59,6 +64,8 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		want = ir.Void
 	}
 	ctx := c.returnContext(s.Label, want, value, true, s.Pos)
+	ctx.valueRequired = value
+	ctx.explicit = explicit != ir.Invalid
 	ctx.switchScope = true
 	ctx.depth--
 	out.Label = ctx.label
@@ -133,9 +140,9 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		}
 		if b.Body != nil {
 			branch.Body = c.block(b.Body)
-			if value && !c.st.dead {
-				c.errf(b.Body.End, "falta return: cada camino de la rama debe devolver un valor")
-			}
+
+		} else if transport {
+			branch.Body = &ir.Block{Stmts: []ir.Stmt{c.stmt(&syntax.ReturnStmt{Pos: b.Pos, Value: b.Value})}}
 		} else if value {
 			branch.Body = &ir.Block{Stmts: []ir.Stmt{c.blockExit(&syntax.ReturnStmt{Pos: b.Pos, Value: b.Value})}}
 		} else {
@@ -186,26 +193,17 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 				}
 			}
 		}
-		if len(missing) > 0 {
+		if len(missing) > 0 && !value && !transport {
 			c.errf(s.Pos, "switch no cubre %s; agrega las ramas o else", strings.Join(missing, ", "))
 		}
-		if value && (ir.IsInt(t) || t == ir.String) {
-			c.errf(s.Pos, "switch con valor de %s necesita else", t)
-		}
+
 	}
 	out.Exhaustive = hasElse || (t.Kind() == ir.KEnum || t.Kind() == ir.KUnion) && len(missing) == 0 || t == ir.Bool && len(missing) == 0
-	if value {
-		out.T = ctx.want
-		if out.T == ir.Invalid {
-			out.T = ir.Never
-		}
-		c.st = merge(ctx.exits...)
-	} else {
-		if !out.Exhaustive {
-			ends = append(ends, before)
-		}
-		c.st = merge(append(ends, ctx.exits...)...)
+	if !out.Exhaustive {
+		ends = append(ends, before)
 	}
+	c.st = merge(ends...)
+
 	if s.Rescue != nil {
 		normal := c.st
 		c.failureFrames = c.failureFrames[:len(c.failureFrames)-1]
@@ -213,40 +211,79 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		c.push()
 		e := c.declare(s.Rescue.Name, s.Rescue.Pos, ir.Error, true)
 		out.Rescue = &ir.Rescue{Error: e, Body: c.block(s.Rescue.Body)}
-		if value && !c.st.dead {
-			c.errf(s.Rescue.Body.End, "falta return: rescue debe devolver un valor en todos los caminos")
-		}
+
 		c.pop()
 		c.st = merge(normal, c.st)
-		if value {
-			c.st = merge(ctx.exits...)
-			out.T = ctx.want
-		}
+
 	}
+	if value {
+		body := &ir.Block{}
+		c.finishValue(ctx, body, explicit, s.Pos, "el switch tiene una rama, rescue o caso sin valor", false)
+		out.T = ctx.want
+		out.ValueOrError = valueOrErrorReturns(ctx)
+		if len(body.Stmts) > 0 {
+			out.Fallback = body.Stmts[0].(*ir.Return).Value
+		}
+	} else {
+		c.st = merge(append([]*state{c.st}, ctx.exits...)...)
+	}
+
 	return out
 }
 
 // Una rama tipada da contexto a los literales de las otras, sin evaluarlas antes.
 func (c *checker) switchHint(s *syntax.SwitchExpr) ir.Type {
 	var values []syntax.Expr
+	headerHint := ir.Invalid
+	hints := map[syntax.Expr]ir.Type{}
+	add := func(x syntax.Expr) { values = append(values, x); hints[x] = c.typeHint(x) }
+	bind := func(name string, t ir.Type) {
+		if name != "" {
+			c.scope.vars[name] = &varInfo{v: &ir.Var{Name: name, Type: t}, fixed: true}
+		}
+	}
 	var block func(*syntax.Block)
 	var stmt func(syntax.Stmt)
 	stmt = func(st syntax.Stmt) {
 		switch st := st.(type) {
 		case *syntax.ReturnStmt:
 			if st.Value != nil && !st.Function && (st.Label == "" || st.Label == s.Label) {
-				values = append(values, st.Value)
+				add(st.Value)
 			}
 		case *syntax.Block:
 			block(st)
 		case *syntax.IfStmt:
+			if st.Type != nil {
+				headerHint = c.resolveType(st.Type)
+			}
 			block(st.Then)
 			if st.Else != nil {
 				stmt(st.Else)
 			}
 		case *syntax.ForStmt:
+			if st.Type != nil {
+				headerHint = c.resolveType(st.Type)
+			}
+			old := c.scope
+			c.scope = &scope{parent: old, vars: map[string]*varInfo{}}
+			if rng, ok := unparen(st.Iter).(*syntax.RangeExpr); ok {
+				bind(st.Value, c.typeHint(rng.Lo))
+			} else if t, ok := c.typeHint(st.Iter).(*ir.Array); ok {
+				bind(st.Value, t.Elem)
+			}
+			bind(st.Key, ir.I32)
 			block(st.Body)
+			c.scope = old
+		case *syntax.DeclStmt:
+			t := c.typeHint(st.Value)
+			if st.Type != nil {
+				t = c.resolveType(st.Type)
+			}
+			bind(st.Name, t)
 		case *syntax.SwitchExpr:
+			if st.Type != nil {
+				headerHint = c.resolveType(st.Type)
+			}
 			for _, b := range st.Branches {
 				if b.Body != nil {
 					block(b.Body)
@@ -255,19 +292,58 @@ func (c *checker) switchHint(s *syntax.SwitchExpr) ir.Type {
 		}
 	}
 	block = func(b *syntax.Block) {
+		if b == nil {
+			return
+		}
+		old := c.scope
+		c.scope = &scope{parent: old, vars: map[string]*varInfo{}}
 		for _, st := range b.Stmts {
 			stmt(st)
 		}
+		c.scope = old
 		if b.Rescue != nil {
 			block(b.Rescue.Body)
 		}
 	}
 	for _, b := range s.Branches {
 		if b.Value != nil {
-			values = append(values, b.Value)
+			add(b.Value)
 		} else {
 			block(b.Body)
 		}
+	}
+	if headerHint != ir.Invalid {
+		return headerHint
+	}
+	var tuples []*syntax.TupleExpr
+	for _, x := range values {
+		if t, ok := unparen(x).(*syntax.TupleExpr); ok {
+			tuples = append(tuples, t)
+		}
+	}
+	if len(tuples) > 0 {
+		ts := make([]ir.Type, len(tuples[0].Elems))
+		for i := range ts {
+			ts[i] = ir.Invalid
+			optional := false
+			for _, t := range tuples {
+				if len(t.Elems) != len(ts) {
+					continue
+				}
+				if _, ok := unparen(t.Elems[i]).(*syntax.NilLit); ok {
+					optional = true
+					continue
+				}
+				hint := c.typeHint(t.Elems[i])
+				if hint != ir.Invalid && hint != ir.Never {
+					ts[i] = hint
+				}
+			}
+			if optional && ts[i] != ir.Invalid {
+				ts[i] = ir.OptionalOf(ts[i])
+			}
+		}
+		return ir.TupleOf(ts...)
 	}
 	optional := false
 	for _, x := range values {
@@ -283,7 +359,7 @@ func (c *checker) switchHint(s *syntax.SwitchExpr) ir.Type {
 	}
 	fallback := ir.Invalid
 	for _, x := range values {
-		t := c.typeHint(x)
+		t := hints[x]
 		if t == ir.Invalid || t == ir.Never {
 			continue
 		}
@@ -295,4 +371,47 @@ func (c *checker) switchHint(s *syntax.SwitchExpr) ir.Type {
 		}
 	}
 	return lift(fallback)
+}
+
+func (c *checker) switchValueHint(s *syntax.SwitchExpr) ir.Type {
+	if s.Type != nil {
+		return c.resolveType(s.Type)
+	}
+	t := c.switchHint(s)
+	if t == ir.Invalid {
+		return t
+	}
+	covered := map[string]bool{}
+	exhaustive, partial := false, false
+	for _, b := range s.Branches {
+		exhaustive = exhaustive || b.Else
+		partial = partial || b.Body != nil && syntaxFalls(b.Body)
+		for _, k := range b.Keys {
+			switch k := unparen(k).(type) {
+			case *syntax.BoolLit:
+				covered[fmt.Sprint(k.Value)] = true
+			case *syntax.Ident:
+				covered[k.Name] = true
+			case *syntax.Selector:
+				covered[k.Name] = true
+			}
+		}
+	}
+	if !exhaustive {
+		switch subject := c.typeHint(s.Subject).(type) {
+		case *ir.Enum:
+			exhaustive = true
+			for _, k := range subject.Cases {
+				exhaustive = exhaustive && covered[k.Name]
+			}
+		default:
+			if subject == ir.Bool {
+				exhaustive = covered["true"] && covered["false"]
+			}
+		}
+	}
+	if !exhaustive || partial || s.Rescue != nil && syntaxFalls(s.Rescue.Body) {
+		t = optionalValue(t)
+	}
+	return t
 }

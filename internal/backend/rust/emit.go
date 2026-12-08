@@ -37,6 +37,15 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	e.captureNames = map[*ir.Var]string{}
 	e.captureOwned = map[*ir.Var]bool{}
 	e.scan(p)
+	for _, f := range p.Funcs {
+		if e.checkedClones[f] != nil {
+			clone := *f
+			clone.Name = e.fresh("checked")
+			clone.Origin = nil
+			clone.Params = append(append([]*ir.Var{}, f.Params...), &ir.Var{Name: e.fresh("origin_param"), Type: ir.U64})
+			e.checkedClones[f] = &clone
+		}
+	}
 	e.runtime = "zr_rt"
 	if e.usesRuntime {
 		e.names[e.runtime] = true
@@ -86,6 +95,9 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 		}
 		if f.Extension {
 			e.extensions[f] = e.generatedName("ZrExtension" + strings.ToUpper(f.Name[:1]) + f.Name[1:])
+			if clone := e.checkedClones[f]; clone != nil {
+				e.extensions[clone] = e.extensions[f]
+			}
 		}
 		if f.Name == "next" && len(f.Params) == 0 && f.Ret.Kind() == ir.KOptional {
 			e.usesIterator = true
@@ -337,6 +349,7 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 }
 
 type emitter struct {
+	checkedClones        map[*ir.Func]*ir.Func
 	taskFuture           *ir.Call
 	usesTasks            bool
 	taskRuntime          string
@@ -625,7 +638,17 @@ func (e *emitter) scan(p *ir.Program) {
 			for _, a := range x.Args {
 				expr(a)
 			}
+		case *ir.Coalesce:
+			expr(x.X)
+			expr(x.Y)
 		case *ir.Call:
+			if x.Checked {
+				if e.checkedClones == nil {
+					e.checkedClones = map[*ir.Func]*ir.Func{}
+				}
+				base := baseFunc(x.Func)
+				e.checkedClones[base] = base
+			}
 			expr(x.Receiver)
 			for _, arg := range x.Args {
 				expr(arg)
@@ -967,6 +990,16 @@ func fmtLit(s string) string {
 // ---- funciones y statements ----
 
 func (e *emitter) fn(f *ir.Func) {
+	e.emitFunction(f, "")
+	if clone := e.checkedClones[f]; clone != nil {
+		e.line("")
+		e.emitFunction(clone, clone.Params[len(clone.Params)-1].Name)
+	}
+}
+func (e *emitter) emitFunction(f *ir.Func, checked string) {
+	priorChecked := e.checked
+	e.checked = checked
+	defer func() { e.checked = priorChecked }()
 	priorAsync := e.async
 	e.async = ir.FuncWaits(f)
 	defer func() { e.async = priorAsync }()
@@ -987,7 +1020,11 @@ func (e *emitter) fn(f *ir.Func) {
 	e.line("%s {", e.fnSignature(f))
 	if e.usesChecked {
 		e.ind++
-		e.line("let %s = crate::zr_rt::Origin::enter(None);", e.fresh("origin"))
+		origin := "None"
+		if checked != "" {
+			origin = "Some(" + checked + ")"
+		}
+		e.line("let %s = crate::zr_rt::Origin::enter(%s);", e.fresh("origin"), origin)
 		e.ind--
 	}
 	e.stmts(f.Body)
@@ -1644,7 +1681,27 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			name = strings.Replace(name, "<", "::<", 1)
 		}
 		return name + " { " + strings.Join(fields, ", ") + " }"
+	case *ir.Coalesce:
+		name := e.fresh()
+		present := name
+		if x.T.Kind() == ir.KOptional {
+			present = e.some + "(" + present + ")"
+		}
+		code := "match " + e.expr(x.X, owned) + " { " + e.some + "(" + name + ") => " + present + ", " + e.none + " => " + e.expr(x.Y, owned) + " }"
+		return e.valueAdapt("("+code+")", x.T, c)
 	case *ir.Call:
+		if x.Checked {
+			copy := *x
+			fn := *x.Func
+			clone := e.checkedClones[baseFunc(x.Func)]
+			fn.Name = clone.Name
+			fn.Origin = clone
+			fn.Params = append(append([]*ir.Var{}, fn.Params...), clone.Params[len(clone.Params)-1])
+			copy.Func = &fn
+			copy.Checked = false
+			copy.Args = append(append([]ir.Expr{}, x.Args...), &ir.VarRef{Var: &ir.Var{Name: e.checked, Type: ir.U64}})
+			return e.expr(&copy, c)
+		}
 		for index, a := range x.Args {
 			if a.Type() != ir.Never {
 				continue
@@ -1851,6 +1908,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return adapt(code, c, true)
 	case *ir.Nil:
+		if o, ok := x.Type().(*ir.Optional); ok && o.Elem == ir.Never {
+			return e.none + "::<()>"
+		}
 		if c == view && !ir.IsCopy(x.Type()) {
 			return "&" + e.none
 		}

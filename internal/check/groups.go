@@ -24,6 +24,12 @@ type paramSlot struct {
 	pos     syntax.Pos
 }
 type blockReturn struct {
+	valueRequired   bool
+	hasValue        bool
+	explicit        bool
+	returns         []*ir.Return
+	canFall         bool
+	empty           bool
 	raised, escaped bool
 	switchScope     bool
 	depth           int
@@ -394,19 +400,17 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 	return &ir.Destructure{Vars: vars, Value: c.consume(x, "desarmar", s.Pos), Declare: s.Define}
 }
 func (c *checker) blockExpr(e *syntax.BlockExpr, want ir.Type) ir.Expr {
+	explicit := want
+	if want == ir.Invalid {
+		want = c.switchHint(&syntax.SwitchExpr{Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
+	}
 	ctx := c.returnContext(e.Body.Label, want, true, false, e.Pos)
+	ctx.valueRequired = true
+	ctx.explicit = explicit != ir.Invalid
 	body := c.block(e.Body)
+	c.finishValue(ctx, body, explicit, e.Pos, "el bloque puede terminar sin valor", false)
 	c.closeReturn(ctx)
-	if !c.st.dead || len(ctx.exits) == 0 && !ctx.raised && !ctx.escaped {
-		c.errf(e.Pos, "este bloque no devuelve nada; ¿querías un grupo? usa ({ … })")
-	}
-	if ctx.want == ir.Invalid {
-		ctx.want = ir.Never
-	}
-	if len(ctx.exits) > 0 {
-		c.st = merge(ctx.exits...)
-	}
-	return &ir.BlockExpr{T: ctx.want, Body: body, Label: ctx.label}
+	return &ir.BlockExpr{T: ctx.want, Body: body, Label: ctx.label, ValueOrError: valueOrErrorReturns(ctx)}
 }
 func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 	ctx := c.blockReturn
@@ -424,7 +428,13 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 		}
 	} else {
 		want := ctx.want
-		if tuple, ok := s.Value.(*syntax.TupleExpr); ok && want == ir.Invalid && ctx == c.taskReturn {
+		if !ctx.explicit {
+			switch unparen(s.Value).(type) {
+			case *syntax.IfExpr, *syntax.ForExpr, *syntax.BlockExpr, *syntax.SwitchExpr:
+				want = ir.Invalid
+			}
+		}
+		if tuple, ok := s.Value.(*syntax.TupleExpr); ok && want == ir.Invalid {
 			elems := make([]ir.Type, len(tuple.Elems))
 			for i := range elems {
 				elems[i] = ir.Invalid
@@ -438,6 +448,9 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 		if ctx.want == ir.Invalid && r.Value.Type() != ir.Never {
 			ctx.want = r.Value.Type()
 		}
+		if !ctx.explicit {
+			ctx.want = joinValueType(ctx.want, r.Value.Type())
+		}
 		c.assignable(r.Value, ctx.want, s.Pos)
 		if _, tuple := r.Value.(*ir.TupleValue); !tuple {
 			owner := "el bloque"
@@ -447,7 +460,11 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 			r.Value = c.consume(r.Value, owner, s.Pos)
 		}
 	}
+	ctx.returns = append(ctx.returns, r)
 	if !c.st.dead {
+		if r.Value != nil && r.Value.Type() != ir.Never && r.Value.Type() != ir.Void && r.Value.Type() != ir.Invalid {
+			ctx.hasValue = true
+		}
 		st := c.st.copy()
 		st.dead = false
 		ctx.exits = append(ctx.exits, st)

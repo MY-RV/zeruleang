@@ -436,6 +436,7 @@ type Unary struct {
 }
 
 type Call struct {
+	Checked  bool
 	Receiver Expr
 	Func     *Func
 	Args     []Expr
@@ -598,9 +599,10 @@ type MutableTemp struct{ X Expr }
 func (e *MutableTemp) Type() Type { return e.X.Type() }
 
 type BlockExpr struct {
-	T     Type
-	Body  *Block
-	Label string
+	ValueOrError bool
+	T            Type
+	Body         *Block
+	Label        string
 }
 
 func (e *BlockExpr) Type() Type { return e.T }
@@ -655,12 +657,14 @@ type EnumLookup struct {
 func (e *EnumLookup) Type() Type { return TupleOf(OptionalOf(e.Enum), OptionalOf(Error)) }
 
 type Switch struct {
-	Rescue     *Rescue
-	Label      string
-	Subject    Expr
-	Branches   []*SwitchBranch
-	T          Type
-	Exhaustive bool
+	Fallback     Expr
+	ValueOrError bool
+	Rescue       *Rescue
+	Label        string
+	Subject      Expr
+	Branches     []*SwitchBranch
+	T            Type
+	Exhaustive   bool
 }
 type SwitchBranch struct {
 	Binding *Var
@@ -727,9 +731,10 @@ type Raise struct{ X Expr }
 func (*Raise) Type() Type { return Never }
 
 type Checked struct {
-	Body  *Block
-	Label string
-	T     Type
+	Partial bool
+	Body    *Block
+	Label   string
+	T       Type
 }
 
 func (e *Checked) Type() Type { return TupleOf(OptionalOf(e.T), OptionalOf(Error)) }
@@ -1073,3 +1078,11 @@ func IsCloneable(t Type) bool {
 	}
 	return check(t)
 }
+
+// Coalesce evaluates Y only when X is absent.
+type Coalesce struct {
+	X, Y Expr
+	T    Type
+}
+
+func (e *Coalesce) Type() Type { return e.T }

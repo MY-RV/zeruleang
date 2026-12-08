@@ -8,7 +8,7 @@ type Shape = Circle | Rect
 main() {
  s: Shape = Circle { n: 3 }
  for {
-  x := switch s { c: Circle => { break }; r: Rect => r.n } // ERROR: break no vale
+  x : i32 = switch s { c: Circle => { break }; r: Rect => r.n } // ERROR: falta return
   stdo.line(x)
   break
  }

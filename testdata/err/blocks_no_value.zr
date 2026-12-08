@@ -1,0 +1,44 @@
+run() {}
+scope() {
+  x := { run() } // ERROR: este bloque no devuelve nada
+}
+condition(c: bool) {
+  x := if c { run() } // ERROR: este bloque no devuelve nada
+}
+both(c: bool) {
+  x := if c { run() } else { run() } // ERROR: este bloque no devuelve nada
+}
+iteration() {
+  x := for n in [1, 2] {} // ERROR: este bloque no devuelve nada
+}
+stopped() {
+  x := for { break } // ERROR: este bloque no devuelve nada
+}
+selection(c: bool) {
+  x := switch c { true => { run() }; false => { run() } } // ERROR: este bloque no devuelve nada
+}
+partialSelection() {
+  x := switch 1 { 1 => {} } // ERROR: este bloque no devuelve nada
+}
+stoppedSelection() {
+  x := switch 1 { 1 => { break }; else => {} } // ERROR: este bloque no devuelve nada
+}
+divergentBranch(c: bool) {
+  x := if c => raise "failure" // ERROR: este bloque no devuelve nada
+}
+divergentIteration() {
+  x := for n in [1] { return raise "failure" } // ERROR: este bloque no devuelve nada
+}
+recovered() {
+  x := { raise "failure" } rescue {} // ERROR: este bloque no devuelve nada
+}
+nestedScope() {
+  x := { { return }; run() } // ERROR: este bloque no devuelve nada
+}
+unreachableReturn(c: bool) {
+  x := if c { raise "failure"; return 1 } // ERROR: este bloque no devuelve nada
+}
+annotated() {
+  x: i32? = {} // ERROR: este bloque no devuelve nada
+}
+main() {}

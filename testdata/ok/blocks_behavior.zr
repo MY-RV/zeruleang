@@ -1,0 +1,49 @@
+double(n: i8): i8 { return n * 2i8 }
+indirect(n: i8): i8 { return double(n) }
+one(): i32 => 1
+quiet() {}
+pair(): i32?, error? => 2, nil
+fallback(): string { stdo.line("fallback"); return "other" }
+close() { stdo.line("closed") }
+main() {
+ withDefer := { defer async one() rescue => 1; return 2 }
+ stdo.line(withDefer)
+ partial, partialErr := checked double(100i8) rescue {}
+ stdo.line("{partial} {partialErr}")
+ quietValue, quietErr := checked quiet()
+ stdo.line(quietErr)
+ n,e := checked double(100i8)
+ stdo.line("{n} {e}")
+ { a,b := checked => double(100i8); stdo.line(a); stdo.line(b) } rescue { stdo.line("expression escaped") } // WARNING: bloque innecesario
+ { a,b := checked indirect(100i8); stdo.line(a); stdo.line(b) } rescue { stdo.line("callee escaped") }
+ rescued,re := checked double(100i8) rescue => 8i8
+ stdo.line("{rescued} {re}")
+ v,ve := checked: i32? one()
+ stdo.line("{v} {ve}")
+ t: Async<i32?> = async(): i32? one()
+ stdo.line(t.result())
+ p,pe := pair()
+ if pe == nil { stdo.line(p + 1) }
+ present: string? = "first"
+ absent: string? = nil
+ stdo.line(present ?? fallback())
+ stdo.line((clone absent) ?? fallback())
+ maybe: string? = nil
+ stdo.line(absent ?? maybe)
+ {
+  defer => close() // WARNING: bloque innecesario
+  stdo.line("before")
+ }
+ {
+  defer async close() // WARNING: tarea huérfana
+  stdo.line("before async")
+ }
+ nested := async defer close()
+ nested.wait()
+ a := async => one() // WARNING: bloque innecesario
+ stdo.line(a.result())
+ b := thread => one() // WARNING: bloque innecesario
+ stdo.line(b.result())
+ chain := thread for() checked { return# 8 }
+ stdo.line(chain.result())
+}

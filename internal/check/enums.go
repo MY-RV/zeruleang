@@ -286,7 +286,7 @@ func (c *checker) enumHint(e syntax.Expr) ir.Type {
 			return t.(*ir.Enum).ValueType
 		}
 	case *syntax.SwitchExpr:
-		return c.switchHint(e)
+		return c.switchValueHint(e)
 	}
 	return nil
 }

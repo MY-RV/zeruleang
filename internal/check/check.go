@@ -459,7 +459,16 @@ func valueOrError(f *ir.Func) bool {
 		}
 		count++
 		switch v := r.Value.(type) {
-		case *ir.Checked, *ir.EnumLookup, *ir.UnionLookup:
+		case *ir.Checked:
+			valid = valid && !v.Partial
+			return
+		case *ir.BlockExpr:
+			valid = valid && v.ValueOrError
+			return
+		case *ir.Switch:
+			valid = valid && v.ValueOrError
+			return
+		case *ir.EnumLookup, *ir.UnionLookup:
 			return
 		case *ir.Call:
 			if v.Func.ValueOrError {

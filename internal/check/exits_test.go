@@ -66,11 +66,11 @@ main() {
 
 func TestFailureDiagnostics(t *testing.T) {
 	cases := []struct{ src, want string }{
-		{`main() { x := if true { return 1 } }`, "necesita else"},
+		{`main() { x: i32 = if true { return 1 } }`, "falta return"},
 		{`main() { if true { return#missing } }`, "no hay un scope"},
 		{`main() { x := if true => 1 else => "x" }`, "esperaba string"},
 		{`main() { raise 1 }`, "raise necesita"},
-		{`main() { x := checked { stdo.line("x") } }`, "checked necesita return"},
+		{`main() { x := checked: i32 { stdo.line("x") } }`, "falta return"},
 		{`main() { x := 1; stdo.line(x?.a) }`, "?. necesita un opcional"},
 		{`main() { defer { return } }`, "return no sale de un defer"},
 	}
@@ -83,6 +83,36 @@ func TestFailureDiagnostics(t *testing.T) {
 			}
 			if !found {
 				t.Fatalf("want %q, got %v", tt.want, errs)
+			}
+		})
+	}
+}
+
+func TestValuedBlockPartialReturnsAndDivergence(t *testing.T) {
+	cases := []struct {
+		name, expr string
+		want       ir.Type
+	}{
+		{"scope_partial", `{ if true { return 1 } }`, ir.OptionalOf(ir.I32)},
+		{"if_partial", `if true { return 1 }`, ir.OptionalOf(ir.I32)},
+		{"for_partial", `for n in [1] { return n }`, ir.OptionalOf(ir.I32)},
+		{"switch_partial", `switch 1 { 1 => 4 }`, ir.OptionalOf(ir.I32)},
+		{"scope_loop", `{ for {} }`, ir.Never},
+		{"scope_raise", `{ raise "failure" }`, ir.Never},
+		{"if_raises", `if true => raise "first" else => raise "second"`, ir.Never},
+		{"for_raise", `for { raise "failure" }`, ir.Never},
+		{"switch_raises", `switch true { true => raise "first"; false => raise "second" }`, ir.Never},
+		{"nested_return_then_loop", `{ { return }; for {} }`, ir.Never},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p, errs := checkedSource(t, "main() { x := "+tc.expr+" }")
+			if len(errs) != 0 {
+				t.Fatal(errs)
+			}
+			value := p.Funcs[0].Body.Stmts[0].(*ir.Let).Value
+			if value.Type() != tc.want {
+				t.Fatalf("expected %s, got %s", tc.want, value.Type())
 			}
 		})
 	}
@@ -122,7 +152,7 @@ func TestFailureScopeAndFlowSafety(t *testing.T) {
 		{`main() { s:="x"; switch true { true=>{ t:=s; raise "x" }; else=>{} } rescue(e) { stdo.line(s) } }`, "ya no tiene valor"},
 		{`main() { x:i32?=1; if x!=nil { defer { stdo.line(x+1) } } }`, "puede estar vacío"},
 		{`main() { x:i32?=1; if x!=nil { { defer { x=nil } }; stdo.line(x+1) } }`, "puede estar vacío"},
-		{`main() { partial := { if true { return 1 } }; infinite:i32={ for {} } }`, "este bloque no devuelve nada"},
+		{`main() { partial: i32 = { if true { return 1 } }; infinite:i32={ for {} } }`, "falta return"},
 	}
 	for _, tt := range cases {
 		_, errs := checkedSource(t, tt.src)

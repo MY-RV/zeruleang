@@ -62,7 +62,23 @@ var assignOps = map[syntax.Kind]string{
 func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 	switch s := s.(type) {
 	case *syntax.SwitchExpr:
-		return c.switchExpr(s, ir.Void, false).(*ir.Switch)
+		if s.Type != nil && c.blockReturn != nil && c.blockReturn.implicit && c.blockReturn.want != ir.Void {
+			t := c.resolveType(s.Type)
+			ctx := c.blockReturn
+			if ctx.want == ir.Invalid {
+				ctx.want = t
+			} else {
+				c.assignable(&ir.Const{T: t}, ctx.want, s.Pos)
+			}
+			copy := *s
+			copy.Type = nil
+			out := c.switchExpr(&copy, ir.Void, false).(*ir.Switch)
+			if !c.st.dead && !nullableValue(t) {
+				c.errf(s.Pos, "falta return: el switch tipado tiene un caso sin valor; usa %s?", t)
+			}
+			return out
+		}
+		return c.switchExpr(s, ir.Void, s.Type != nil).(*ir.Switch)
 	case *syntax.DeclStmt:
 		want := ir.Invalid
 		if s.Type != nil {
@@ -135,6 +151,16 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 	case *syntax.DeferStmt:
 		return c.deferStmt(s)
 	case *syntax.ReturnStmt:
+		if s.Composed {
+			_, checked := s.Value.(*syntax.CheckedExpr)
+			_, task := s.Value.(*syntax.TaskExpr)
+			if c.blockReturn == nil || c.blockReturn.want == ir.Void || !c.deferAllows(c.blockReturn) || (checked || task) && c.blockReturn == c.taskReturn {
+				if _, ok := s.Value.(*syntax.BlockExpr); ok {
+					return &ir.ExprStmt{X: c.expr(s.Value, ir.Invalid)}
+				}
+				return c.stmt(&syntax.ExprStmt{Pos: s.Pos, X: s.Value})
+			}
+		}
 		if s.Function && c.taskReturn != nil {
 			if !c.deferAllows(c.taskReturn) {
 				c.errf(s.Pos, "return no sale de un defer; mueve la salida fuera del defer")
@@ -209,13 +235,17 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 					if !c.deferAllows(ctx) {
 						c.errf(s.Pos, "break no sale de un defer")
 					}
-					if ctx.want != ir.Void {
-						c.errf(s.Pos, "switch con valor necesita return valor; break no vale porque no devuelve valor")
-					}
+
 					st := c.st.copy()
 					st.dead = false
 					ctx.exits = append(ctx.exits, st)
 					c.st.dead = true
+					if ctx.want != ir.Void {
+						ctx.empty = true
+						r := &ir.Return{Label: ctx.label}
+						ctx.returns = append(ctx.returns, r)
+						return r
+					}
 					return &ir.Break{Label: ctx.label}
 				}
 			}
@@ -383,6 +413,30 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 }
 
 func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
+	if s.Type != nil {
+		if c.blockReturn != nil && c.blockReturn.want != ir.Void {
+			t := c.resolveType(s.Type)
+			ctx := c.blockReturn
+			if ctx.want == ir.Invalid {
+				ctx.want = t
+			} else {
+				c.assignable(&ir.Const{T: t}, ctx.want, s.Pos)
+			}
+			copy := *s
+			copy.Type = nil
+			out := c.ifStmt(&copy)
+			if !c.st.dead && !nullableValue(t) {
+				c.errf(s.Pos, "falta return: el if tipado tiene una rama o else sin valor; usa %s?", t)
+			}
+			return out
+		}
+		return &ir.ExprStmt{X: c.ifExpr(&syntax.IfExpr{Pos: s.Pos, If: s}, ir.Invalid)}
+	}
+	if s.Rescue != nil {
+		copy := *s
+		copy.Rescue = nil
+		return c.block(&syntax.Block{Pos: s.Pos, End: s.Pos, Stmts: []syntax.Stmt{&copy}, Rescue: s.Rescue})
+	}
 	if s.Label != "" {
 		ctx := c.returnContext(s.Label, ir.Void, false, false, s.Pos)
 		ctx.depth--
@@ -411,8 +465,27 @@ func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
 }
 
 func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
+	if s.Type != nil {
+		if c.blockReturn != nil && c.blockReturn.want != ir.Void {
+			t := c.resolveType(s.Type)
+			ctx := c.blockReturn
+			if ctx.want == ir.Invalid {
+				ctx.want = t
+			} else {
+				c.assignable(&ir.Const{T: t}, ctx.want, s.Pos)
+			}
+			copy := *s
+			copy.Type = nil
+			out := c.forStmt(&copy)
+			if !c.st.dead && !nullableValue(t) {
+				c.errf(s.Pos, "falta return: el for tipado puede terminar o salir por break; usa %s?", t)
+			}
+			return out
+		}
+		return &ir.ExprStmt{X: c.forExpr(&syntax.ForExpr{Pos: s.Pos, For: s}, ir.Invalid)}
+	}
 	var named *blockReturn
-	if s.Label != "" {
+	if s.Label != "" && !(c.blockReturn != nil && c.blockReturn.name == s.Label && c.blockReturn.implicit) {
 		named = c.returnContext(s.Label, ir.Void, false, false, s.Pos)
 		named.depth--
 		defer func() { c.closeReturn(named) }()
@@ -649,6 +722,12 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 		out.Vars = append(out.Vars, vi.v)
 	}
 	verified := false
+	if sw, ok := val.(*ir.Switch); ok {
+		verified = sw.ValueOrError
+	}
+	if block, ok := val.(*ir.BlockExpr); ok {
+		verified = block.ValueOrError
+	}
 	if call, ok := val.(*ir.Call); ok {
 		verified = call.Func.ValueOrError
 	}
@@ -658,8 +737,8 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 	if _, ok := val.(*ir.EnumLookup); ok {
 		verified = true
 	}
-	if _, ok := val.(*ir.Checked); ok {
-		verified = true
+	if x, ok := val.(*ir.Checked); ok {
+		verified = !x.Partial
 	}
 	if verified && len(out.Vars) == 2 && out.Vars[0].Name != "_" && out.Vars[1].Name != "_" {
 		a, b := out.Vars[0], out.Vars[1]
@@ -671,6 +750,9 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 
 // Los hechos de antes del loop no valen en vueltas posteriores si hay escrituras.
 func (c *checker) invalidateLoop(b *syntax.Block) {
+	if b == nil {
+		return
+	}
 	for _, s := range b.Stmts {
 		switch s := s.(type) {
 		case *syntax.DeferStmt:

@@ -1,10 +1,10 @@
 main() {
-  missing := if true { return 1 } // ERROR: necesita else
+  missing: i32 = if true { return 1 } // ERROR: falta return
   mismatch := if true => 1 else => "x" // ERROR: esperaba string
   if#stop true { return#unknown } // ERROR: no hay un scope
-  broken, err := checked { stdo.line("sin retorno") } // ERROR: checked necesita return
+  broken, err := checked: i32 { stdo.line("sin retorno") } // ERROR: falta return
   defer#missing { stdo.line("no") } // ERROR: no hay un scope
   switch#value true { true => { continue#value }; false => stdo.line("x") } // ERROR: no hay un for
-  x := switch#pick true { true => { break#pick }; false => 1 } // ERROR: necesita return valor
+  x: i32 = switch#pick true { true => { break#pick }; false => 1 } // ERROR: falta return
   raise 4 // ERROR: raise necesita
 }

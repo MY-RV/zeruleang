@@ -30,72 +30,233 @@ func (c *checker) checked(e *syntax.CheckedExpr, want ir.Type) ir.Expr {
 			valueType = o.Elem
 		}
 	}
+	if e.Type != nil {
+		valueType = c.resolveType(e.Type)
+	}
+	if e.Call != nil {
+		x := c.expr(e.Call, valueType)
+		c.assignable(x, valueType, e.Pos)
+		base := x
+		if some, ok := x.(*ir.Some); ok {
+			base = some.X
+		}
+		call, ok := base.(*ir.Call)
+		if !ok || call.Func.Body == nil && call.Func.Origin == nil {
+			// Bodies of forward declarations are populated after checking this caller.
+			if !ok || call.Func.Owner != nil && call.Func.Owner.Kind() == ir.KInterface {
+				c.errf(e.Pos, "todavía no: checked necesita el cuerpo de una función nombrada")
+				return bad
+			}
+		}
+		call.Checked = true
+		before := c.st.copy()
+		resultType := x.Type()
+		if resultType == ir.Void {
+			resultType = ir.Invalid
+		}
+		ctx := c.returnContext(e.Label, resultType, true, false, e.Pos)
+		ctx.explicit = valueType != ir.Invalid
+		var statement ir.Stmt = &ir.ExprStmt{X: x}
+		if x.Type() != ir.Void {
+			r := &ir.Return{Label: ctx.label, Value: x}
+			statement = r
+			ctx.returns = append(ctx.returns, r)
+			ctx.exits = append(ctx.exits, before)
+			c.st.dead = true
+		}
+		body := c.block(e.Body)
+		body.Stmts = append([]ir.Stmt{statement}, body.Stmts...)
+		c.finishValue(ctx, body, valueType, e.Pos, "el bloque de la llamada o su rescue puede terminar sin valor", false)
+		c.closeReturn(ctx)
+		c.st = merge(c.st, before)
+		return &ir.Checked{Body: body, Label: ctx.label, T: ctx.want, Partial: ctx.canFall || ctx.want.Kind() == ir.KOptional}
+
+	}
+	if e.Body.Arrow && len(e.Body.Stmts) == 1 {
+		if r, ok := e.Body.Stmts[0].(*syntax.ReturnStmt); ok {
+			if _, ok := r.Value.(*syntax.Call); ok {
+				c.warnf(e.Pos, "bloque innecesario: escribe checked f(…)")
+			}
+		}
+	}
 	before := c.st.copy()
 	ctx := c.returnContext(e.Label, valueType, true, false, e.Pos)
+	ctx.explicit = valueType != ir.Invalid
 	failed := before.copy()
 	failed.dead = false
 	c.failureFrames = append(c.failureFrames, failed)
 	body := c.block(e.Body)
 	c.failureFrames = c.failureFrames[:len(c.failureFrames)-1]
+	c.finishValue(ctx, body, valueType, e.Pos, "checked puede terminar sin valor", false)
 	c.closeReturn(ctx)
-	if !c.st.dead {
-		c.errf(e.Pos, "checked necesita return valor en todos los caminos")
-	}
-	if ctx.want == ir.Invalid {
-		ctx.want = ir.Never
-	}
-	if ctx.want.Kind() == ir.KOptional {
-		c.errf(e.Pos, "checked necesita un valor presente; revisa si es nil antes del return")
-	}
+
 	// Una limitación también produce una pareja sin valor, y continúa afuera.
 	c.st = merge(append(ctx.exits, failed)...)
-	return &ir.Checked{Body: body, Label: ctx.label, T: ctx.want}
+	return &ir.Checked{Body: body, Label: ctx.label, T: ctx.want, Partial: ctx.canFall || ctx.want.Kind() == ir.KOptional}
 }
 
 func (c *checker) ifExpr(e *syntax.IfExpr, want ir.Type) ir.Expr {
-	if e.If.Else == nil {
-		c.errf(e.Pos, "if con valor necesita else")
+	if e.If.Type != nil {
+		want = c.resolveType(e.If.Type)
 	}
+	explicit := want
 	if want == ir.Invalid {
 		want = c.ifHint(e.If)
 	}
 	ctx := c.returnContext(e.If.Label, want, true, true, e.Pos)
+	ctx.valueRequired = true
+	ctx.explicit = explicit != ir.Invalid
 	ctx.depth--
-	out := c.valueIf(e.If, ctx)
+	copy := *e.If
+	copy.Label, copy.Type, copy.Rescue = "", nil, nil
+	body := c.block(&syntax.Block{Pos: e.Pos, End: e.Pos, Stmts: []syntax.Stmt{&copy}, Rescue: e.If.Rescue})
+	c.finishValue(ctx, body, explicit, e.Pos, "el if tiene un camino sin return (rama o else ausente)", false)
 	c.closeReturn(ctx)
-	if ctx.want == ir.Invalid {
+	return &ir.BlockExpr{T: ctx.want, Label: ctx.label, Body: body, ValueOrError: valueOrErrorReturns(ctx)}
+}
+func (c *checker) forExpr(e *syntax.ForExpr, want ir.Type) ir.Expr {
+	if e.For.Type != nil {
+		want = c.resolveType(e.For.Type)
+	}
+	explicit := want
+	ctx := c.returnContext(e.For.Label, want, true, false, e.Pos)
+	ctx.valueRequired = true
+	ctx.explicit = explicit != ir.Invalid
+	ctx.depth--
+	copy := *e.For
+	copy.Type = nil
+	loop := c.forStmt(&copy)
+	body := &ir.Block{Label: ctx.label, Stmts: []ir.Stmt{loop}}
+	c.finishValue(ctx, body, explicit, e.Pos, "el for puede terminar o salir por break sin return", false)
+	c.closeReturn(ctx)
+	return &ir.BlockExpr{T: ctx.want, Label: ctx.label, Body: body, ValueOrError: valueOrErrorReturns(ctx)}
+}
+
+// Complete the listener after its control-flow paths and returns have been checked.
+func (c *checker) finishValue(ctx *blockReturn, body *ir.Block, explicit ir.Type, pos syntax.Pos, path string, allowVoid bool) {
+	canFall := !c.st.dead || ctx.empty
+	ctx.canFall = canFall
+	missingValue := ctx.valueRequired && canFall && !ctx.hasValue
+	if missingValue {
+		c.errf(pos, "este bloque no devuelve nada; ¿querías un grupo? usa ({ … })")
+	}
+	if ctx.valueRequired && !canFall && !ctx.hasValue {
 		ctx.want = ir.Never
 	}
-	c.st = merge(ctx.exits...)
-	return &ir.BlockExpr{T: ctx.want, Label: ctx.label, Body: &ir.Block{Label: ctx.label, Stmts: []ir.Stmt{out}}}
+	if ctx.want == ir.Invalid {
+		if allowVoid && len(ctx.returns) == 0 {
+			ctx.want = ir.Void
+		} else if canFall {
+			ctx.want = ir.OptionalOf(ir.Never)
+		} else {
+			ctx.want = ir.Never
+		}
+	}
+	if canFall && ctx.want != ir.Void {
+		if explicit != ir.Invalid && !nullableValue(explicit) && !missingValue {
+			c.errf(pos, "falta return: %s; usa %s? o devuelve un valor", path, explicit)
+		} else {
+			ctx.want = optionalValue(ctx.want)
+		}
+	}
+	for _, r := range ctx.returns {
+		if r.Value != nil {
+			r.Value = liftValue(r.Value, ctx.want)
+		} else if ctx.want != ir.Void {
+			r.Value = nilValue(ctx.want)
+		}
+	}
+	ends := append([]*state{}, ctx.exits...)
+	if canFall {
+		ends = append(ends, c.st)
+		if ctx.want != ir.Void {
+			body.Stmts = append(body.Stmts, &ir.Return{Label: ctx.label, Value: nilValue(ctx.want)})
+			if body.Rescue != nil && !body.Rescue.Body.Diverges {
+				body.Rescue.Body.Stmts = append(body.Rescue.Body.Stmts, &ir.Return{Label: ctx.label, Value: nilValue(ctx.want)})
+			}
+		}
+	}
+	c.st = merge(ends...)
 }
-func (c *checker) valueIf(s *syntax.IfStmt, ctx *blockReturn) *ir.If {
-	out := &ir.If{Cond: c.cond(s.Cond)}
-	before := c.st.copy()
-	c.facts(s.Cond, true)
-	out.Then = c.block(s.Then)
-	if !c.st.dead {
-		c.errf(s.Then.End, "falta return: cada camino de la rama debe devolver un valor")
+func nullableValue(t ir.Type) bool {
+	if _, ok := t.(*ir.Optional); ok {
+		return true
 	}
-	c.st = before
-	c.facts(s.Cond, false)
-	switch e := s.Else.(type) {
-	case *syntax.Block:
-		out.Else = c.block(e)
-		if !c.st.dead {
-			c.errf(e.End, "falta return: cada camino de la rama debe devolver un valor")
+	if t, ok := t.(*ir.Tuple); ok {
+		for _, e := range t.Elems {
+			if !nullableValue(e) {
+				return false
+			}
 		}
-	case *syntax.IfStmt:
-		out.Else = c.valueIf(e, ctx)
-		if e.Else == nil {
-			c.errf(e.Pos, "if con valor necesita else")
+		return true
+	}
+	return false
+}
+func optionalValue(t ir.Type) ir.Type {
+	if t, ok := t.(*ir.Tuple); ok {
+		es := make([]ir.Type, len(t.Elems))
+		for i, e := range t.Elems {
+			es[i] = ir.OptionalOf(e)
+		}
+		return ir.TupleOf(es...)
+	}
+	return ir.OptionalOf(t)
+}
+func nilValue(t ir.Type) ir.Expr {
+	if t, ok := t.(*ir.Tuple); ok {
+		x := &ir.TupleValue{}
+		for _, e := range t.Elems {
+			x.Elems = append(x.Elems, nilValue(e))
+		}
+		return x
+	}
+	return &ir.Nil{T: t}
+}
+func liftValue(x ir.Expr, t ir.Type) ir.Expr {
+	if o, ok := t.(*ir.Optional); ok && x.Type() == o.Elem {
+		return &ir.Some{X: x}
+	}
+	if t, ok := t.(*ir.Tuple); ok {
+		if x, ok := x.(*ir.TupleValue); ok {
+			for i := range x.Elems {
+				x.Elems[i] = liftValue(x.Elems[i], t.Elems[i])
+			}
 		}
 	}
-	c.st.dead = true
-	return out
+	return x
+}
+func valueOrErrorReturns(ctx *blockReturn) bool {
+	t, ok := ctx.want.(*ir.Tuple)
+	if !ok || len(t.Elems) != 2 || t.Elems[1] != ir.OptionalOf(ir.Error) || len(ctx.returns) == 0 {
+		return false
+	}
+	for _, r := range ctx.returns {
+		x, ok := r.Value.(*ir.TupleValue)
+		if !ok || len(x.Elems) != 2 {
+			return false
+		}
+		_, a := x.Elems[0].(*ir.Nil)
+		_, b := x.Elems[1].(*ir.Nil)
+		if a == b {
+			return false
+		}
+		if a {
+			if _, ok := x.Elems[1].(*ir.Some); !ok {
+				return false
+			}
+		} else {
+			if _, ok := x.Elems[0].(*ir.Some); !ok {
+				return false
+			}
+		}
+	}
+	return !ctx.canFall
 }
 func (c *checker) ifHint(s *syntax.IfStmt) ir.Type {
 	sw := &syntax.SwitchExpr{Label: s.Label}
+	if s.Rescue != nil {
+		sw.Branches = append(sw.Branches, &syntax.SwitchBranch{Body: s.Rescue.Body})
+	}
 	for s != nil {
 		sw.Branches = append(sw.Branches, &syntax.SwitchBranch{Body: s.Then})
 		switch e := s.Else.(type) {
@@ -151,6 +312,16 @@ func (c *checker) optionalField(e *syntax.Selector) ir.Expr {
 }
 
 func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
+	if s.Body != nil && s.Body.Arrow && len(s.Body.Stmts) == 1 {
+		if r, ok := s.Body.Stmts[0].(*syntax.ReturnStmt); ok {
+			copy := *s
+			body := *s.Body
+			body.Arrow = false
+			body.Stmts = []syntax.Stmt{&syntax.ExprStmt{Pos: r.Pos, X: r.Value}}
+			copy.Body = &body
+			return c.deferStmt(&copy)
+		}
+	}
 	target := c.blockScopes[len(c.blockScopes)-1]
 	targetDepth := len(c.blockScopes) - 1
 	if s.Function {
@@ -479,6 +650,72 @@ func (c *checker) directDeferCallable(call *syntax.Call) bool {
 				}
 			}
 		}
+	}
+	return true
+}
+
+func joinValueType(a, b ir.Type) ir.Type {
+	if a == ir.Invalid || a == ir.Never {
+		return b
+	}
+	if b == ir.Invalid || b == ir.Never {
+		return a
+	}
+	if o, ok := b.(*ir.Optional); ok && o.Elem == a {
+		return b
+	}
+	if a, ok := a.(*ir.Tuple); ok {
+		if b, ok := b.(*ir.Tuple); ok && len(a.Elems) == len(b.Elems) {
+			es := make([]ir.Type, len(a.Elems))
+			for i := range es {
+				es[i] = joinValueType(a.Elems[i], b.Elems[i])
+			}
+			return ir.TupleOf(es...)
+		}
+	}
+	return a
+}
+
+// Used only for contextual hints; the checked control-flow state decides the final type.
+func syntaxFalls(s syntax.Stmt) bool {
+	switch s := s.(type) {
+	case *syntax.ReturnStmt:
+		return false
+	case *syntax.ExprStmt:
+		_, raise := s.X.(*syntax.RaiseExpr)
+		return !raise
+	case *syntax.Block:
+		falls := true
+		for _, st := range s.Stmts {
+			if !syntaxFalls(st) {
+				falls = false
+				break
+			}
+		}
+		return falls || s.Rescue != nil && syntaxFalls(s.Rescue.Body)
+	case *syntax.IfStmt:
+		return syntaxFalls(s.Then) || s.Else == nil || syntaxFalls(s.Else) || s.Rescue != nil && syntaxFalls(s.Rescue.Body)
+	case *syntax.ForStmt:
+		if s.Kind != syntax.ForInfinite {
+			return true
+		}
+		var breaks func(syntax.Stmt) bool
+		breaks = func(st syntax.Stmt) bool {
+			switch x := st.(type) {
+			case *syntax.BranchStmt:
+				return x.Tok == syntax.BREAK && (x.Label == "" || x.Label == s.Label)
+			case *syntax.Block:
+				for _, st := range x.Stmts {
+					if breaks(st) {
+						return true
+					}
+				}
+			case *syntax.IfStmt:
+				return breaks(x.Then) || x.Else != nil && breaks(x.Else)
+			}
+			return false
+		}
+		return breaks(s.Body)
 	}
 	return true
 }
