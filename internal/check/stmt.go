@@ -31,6 +31,12 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			want = c.resolveType(s.Type)
 		}
 		val := c.expr(s.Value, want)
+		if g, ok := val.Type().(*ir.Group); ok {
+			if s.Type != nil {
+				c.assignable(val, want, s.Value.ExprPos())
+			}
+			return c.groupLocal(s, val, g)
+		}
 		t := want
 		if s.Type == nil {
 			t = val.Type()
@@ -64,6 +70,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		return nil
 
 	case *syntax.ReturnStmt:
+		if c.blockReturn != nil {
+			return c.blockExit(s)
+		}
 		r := &ir.Return{}
 		switch {
 		case s.Value == nil && c.fn.Ret != ir.Void && c.fn.Ret != ir.Invalid:
@@ -106,10 +115,17 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			lc.conts = append(lc.conts, c.st.copy())
 		}
 		c.st.dead = true
-		if s.Tok == syntax.BREAK {
-			return &ir.Break{Label: s.Label}
+		branchLabel := s.Label
+		if c.blockReturn != nil && lc.depth <= c.blockReturn.loopDepth {
+			if lc.out.Label == "" {
+				lc.out.Label = c.freshName("loop")
+			}
+			branchLabel = lc.out.Label
 		}
-		return &ir.Continue{Label: s.Label}
+		if s.Tok == syntax.BREAK {
+			return &ir.Break{Label: branchLabel}
+		}
+		return &ir.Continue{Label: branchLabel}
 
 	case *syntax.Block:
 		return c.block(s)
@@ -172,6 +188,9 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		c.expr(s.Value, ir.Invalid)
 		return nil
 	}
+	if vi.group != nil {
+		return c.groupAssign(s, vi)
+	}
 	op := assignOps[s.Op]
 	switch {
 	case vi.v.Param:
@@ -229,6 +248,7 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 	}
 	lc := &loopCtx{label: s.Label, depth: len(c.loops) + 1}
 	out := &ir.Loop{Label: s.Label}
+	lc.out = out
 	c.invalidateLoop(s.Body)
 	c.invalidateLoopExpr(s.Cond)
 	entry := c.st.copy()
@@ -375,6 +395,13 @@ func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
 
 func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 	val := c.expr(s.Value, ir.Invalid)
+	if s.Group {
+		return c.groupDestructure(s, val)
+	}
+	if val.Type().Kind() == ir.KGroup {
+		c.errf(s.Pos, "desarma el grupo con { nombres } := …")
+		return nil
+	}
 	tup, ok := val.Type().(*ir.Tuple)
 	if !ok {
 		if val.Type() != ir.Invalid {
@@ -482,6 +509,12 @@ func (c *checker) invalidateLoopExpr(e syntax.Expr) {
 		return
 	}
 	switch e := unparen(e).(type) {
+	case *syntax.GroupLit:
+		for _, f := range e.Fields {
+			c.invalidateLoopExpr(f.Value)
+		}
+	case *syntax.BlockExpr:
+		c.invalidateLoop(e.Body)
 	case *syntax.Call:
 		var fn *ir.Func
 		switch f := e.Fun.(type) {
@@ -497,16 +530,31 @@ func (c *checker) invalidateLoopExpr(e syntax.Expr) {
 			}
 		}
 		for i, a := range e.Args {
-			if fn != nil && i < len(fn.Params) {
-				p := fn.Params[i]
-				if id, ok := unparen(a).(*syntax.Ident); ok && p.Mode == "&" && p.Type.Kind() == ir.KOptional && !ir.IsCopy(p.Type) {
-					if vi := c.lookup(id.Name); vi != nil && vi.v.Type == p.Type {
-						c.invalidate(vi.v)
+			if fn != nil && i < len(c.slots[fn]) {
+				s := c.slots[fn][i]
+				if s.group == nil {
+					c.invalidatePassed(a, s.vars[0])
+				} else if lit, ok := unparen(a).(*syntax.GroupLit); ok {
+					for _, f := range lit.Fields {
+						for j, n := range s.group.Names {
+							if n == f.Name {
+								c.invalidatePassed(f.Value, s.vars[j])
+							}
+						}
+					}
+				} else if g, ok := c.groupBinding(a); ok {
+					for j, n := range s.group.Names {
+						for k, got := range g.T.Names {
+							if n == got {
+								c.invalidatePassedRef(g.Elems[k], s.vars[j])
+							}
+						}
 					}
 				}
 			}
 			c.invalidateLoopExpr(a)
 		}
+
 		c.invalidateLoopExpr(e.Fun)
 	case *syntax.Binary:
 		c.invalidateLoopExpr(e.X)
@@ -543,5 +591,28 @@ func (c *checker) invalidateLoopExpr(e syntax.Expr) {
 	case *syntax.RangeExpr:
 		c.invalidateLoopExpr(e.Lo)
 		c.invalidateLoopExpr(e.Hi)
+	}
+}
+
+func (c *checker) invalidatePassed(a syntax.Expr, p *ir.Var) {
+	if id, ok := unparen(a).(*syntax.Ident); ok {
+		if vi := c.lookup(id.Name); vi != nil {
+			c.invalidatePassedRef(&ir.VarRef{Var: vi.v}, p)
+		}
+	} else if sel, ok := unparen(a).(*syntax.Selector); ok {
+		if g, ok := c.groupBinding(sel.X); ok {
+			for i, n := range g.T.Names {
+				if n == sel.Name {
+					c.invalidatePassedRef(g.Elems[i], p)
+				}
+			}
+		}
+	}
+}
+func (c *checker) invalidatePassedRef(x ir.Expr, p *ir.Var) {
+	if p.Mode == "&" && p.Type.Kind() == ir.KOptional && !ir.IsCopy(p.Type) {
+		if ref, ok := x.(*ir.VarRef); ok && ref.Var.Type == p.Type {
+			c.invalidate(ref.Var)
+		}
 	}
 }

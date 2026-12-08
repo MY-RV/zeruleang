@@ -12,7 +12,7 @@ func (c *checker) structDecls(f *syntax.File, p *ir.Program) {
 	decls := map[*ir.Struct]*syntax.StructDecl{}
 	for _, d := range f.Structs {
 		_, primitive := ir.Lookup(d.Name)
-		if primitive || prelude[d.Name] || d.Name == "this" || c.structs[d.Name] != nil {
+		if primitive || prelude[d.Name] || d.Name == "this" || c.structs[d.Name] != nil || c.aliases[d.Name] != nil {
 			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
 			continue
 		}
@@ -28,6 +28,10 @@ func (c *checker) structDecls(f *syntax.File, p *ir.Program) {
 				continue
 			}
 			t := c.resolveType(d.Type)
+			if t.Kind() == ir.KGroup {
+				c.errf(d.Pos, "un grupo no se guarda en campos; usa un struct")
+				t = ir.Invalid
+			}
 			if d.Optional {
 				t = ir.OptionalOf(t)
 			}
@@ -187,6 +191,9 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 		c.errf(e.Pos, "%s es una función asociada; llámala con (…)", e.Name)
 		return bad
 	}
+	if g, ok := c.groupBinding(e.X); ok {
+		return c.groupField(g, e.Name, e.Pos, read)
+	}
 	x := c.placeExpr(e.X)
 	s, ok := x.Type().(*ir.Struct)
 	if !ok {
@@ -251,6 +258,9 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 		val = c.consume(val, "el campo "+e.Name, s.Value.ExprPos())
 	}
 	x := c.field(e, false)
+	if ref, ok := x.(*ir.VarRef); ok {
+		return c.assign(&syntax.AssignStmt{Pos: s.Pos, Target: &syntax.Ident{Pos: e.Pos, Name: ref.Var.Name}, Op: s.Op, Value: s.Value})
+	}
 	f, ok := x.(*ir.FieldRef)
 	if !ok {
 		if val == nil {

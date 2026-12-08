@@ -1,0 +1,44 @@
+type Settings = { amount: i32 = stamp("default", 3), note?: string }
+
+stamp(label: string, n: i32): i32 {
+  stdo.line(label)
+  return n
+}
+use(args: Settings) { stdo.line("{args.amount} {args.note}") }
+forward(args: Settings) { use(args) }
+two(left: { value: i32 }, separator: string, right: { value: i32 }): i32 {
+  stdo.line(separator)
+  return left.value + right.value
+}
+single(): { only: string } { return { only: "one" } }
+pair(): { first: string, second: i32 } { return { second: 9, first: "pair" } }
+fromReturn(): i32 { return { n := 3; return n + 1 } }
+groupBlock(): { answer: i32 } { return { n := 6; return ({ answer: n }) } }
+edit(args: { xs: &[i32] }) { args.xs.push(8) }
+forwardEdit(args: { xs: &[i32] }) { edit(args) }
+
+main() {
+  saved := ({ amount: stamp("local", 7) })
+  use(saved)
+  use(saved)
+  use({})
+  forward({ amount: 2, note: "hello" })
+  use({ amount: 4 })
+  stdo.line(two({ value: 2 }, "two", { value: 5 }))
+  { only } := single()
+  stdo.line(only)
+  { second, first } := pair()
+  stdo.line("{first} {second}")
+  value := {
+    for i in 0..3 { if i == 1 { return i + 10 } }
+    return -1
+  }
+  value = { if value > 0 { return value + 1 }; return 0 }
+  stdo.line(value)
+  stdo.line(fromReturn())
+  { answer } := groupBlock()
+  stdo.line(answer)
+  xs := [1]
+  forwardEdit({ xs })
+  stdo.line(xs.len)
+}

@@ -1,0 +1,65 @@
+struct Item { }
+struct Buckets { left: [i32], right: [i32] }
+stamp(label: string, value: i32): i32 { stdo.line(label); return value }
+ordered({ first: i32, second: i32 }) { stdo.line("{first} {second}") }
+orderedReturn(): { first: i32, second: i32 } {
+  return { second: stamp("return-second", 2), first: stamp("return-first", 1) }
+}
+structNameReturn(): { Item: i32 } { return { Item: stamp("struct-name", 6) } }
+hidden(args: { value: i32 }) {
+  __zr_group_1 := 3
+  stdo.line(args.value + __zr_group_1)
+}
+maybe(present: bool): i32? {
+  return { if present { return 2 }; return nil }
+}
+view(args: { text: string }) { stdo.line(args.text) }
+both({ left: &[i32], right: &[i32] }) { left.push(2); right.push(3) }
+defaultEdit({ scratch: &[i32] = [1], text: &string = "a" }) {
+  scratch.push(2)
+  stdo.line("{scratch.len} {text}")
+}
+optionalEdit({ text?: &string }) { stdo.line(text) }
+main() {
+  ordered({ second: stamp("call-second", 2), first: stamp("call-first", 1) })
+  { second, first } := orderedReturn()
+  stdo.line("{first} {second}")
+  named := structNameReturn()
+  stdo.line(named.Item)
+  hidden({ value: 2 })
+  local := ({ second: stamp("local-second", 4), first: stamp("local-first", 3) })
+  ordered(local)
+  record := ({ text: "first" })
+  view(record)
+  copied := clone record
+  view(copied)
+  view(record)
+  record.text = "second"
+  view(record)
+  record = ({ text: "third" })
+  view(record)
+  a: i32? = { return nil }
+  b: i32? = { return 1 }
+  stdo.line("{a} {b} {maybe(true)} {maybe(false)}")
+  failure := { return error("block-error") }
+  stdo.line(failure)
+  typed := { values: [i32] = [1, 2]; return values.len }
+  stdo.line(typed)
+  for i in 0..3 {
+    value: i32 = {
+      if i == 0 { continue }
+      if i == 2 { break }
+      return i
+    }
+    stdo.line(value)
+  }
+  buckets := Buckets { left: [1], right: [1] }
+  both({ right: buckets.right, left: buckets.left })
+  stdo.line("{buckets.left.len} {buckets.right.len}")
+  saved := orderedReturn()
+  { second } = saved
+  stdo.line(second)
+  _ := ({ discarded: "value" })
+  defaultEdit({})
+  optionalEdit({})
+}

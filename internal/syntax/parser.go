@@ -12,6 +12,8 @@ type parser struct {
 	noStructLit   bool
 	ternaryMiddle bool
 	structNames   map[string]bool
+	groupNames    map[string]bool
+	returnGroup   bool
 }
 
 // bail corta el statement actual tras un error de sintaxis.
@@ -21,8 +23,11 @@ type bail struct{}
 func Parse(src string) (*File, []Error) {
 	var errs []Error
 	toks := Lex(src, Pos{1, 1}, &errs)
-	ps := &parser{toks: toks, errs: &errs, structNames: map[string]bool{}}
+	ps := &parser{toks: toks, errs: &errs, structNames: map[string]bool{}, groupNames: map[string]bool{}}
 	for i := 0; i+1 < len(toks); i++ {
+		if toks[i].Kind == IDENT && toks[i].Text == "type" && i+2 < len(toks) && toks[i+2].Kind == ASSIGN {
+			ps.groupNames[toks[i+1].Text] = true
+		}
 		if toks[i].Kind == STRUCT && toks[i+1].Kind == IDENT {
 			ps.structNames[toks[i+1].Text] = true
 		}
@@ -124,6 +129,14 @@ func (ps *parser) file() *File {
 		}
 		start := ps.p
 		ps.guard(func() {
+			if ps.at(IDENT) && ps.tok().Text == "type" && ps.peek(1) == IDENT && ps.peek(2) == ASSIGN {
+				t := ps.next()
+				name := ps.expect(IDENT)
+				ps.expect(ASSIGN)
+				te := ps.typeExpr()
+				f.Types = append(f.Types, &TypeDecl{Pos: t.Pos, Name: name.Text, Type: te})
+				return
+			}
 			if ps.at(STRUCT) {
 				f.Structs = append(f.Structs, ps.structDecl())
 				return
@@ -164,9 +177,13 @@ func (ps *parser) topDecl() *FuncDecl {
 	ps.expect(LPAREN)
 	ps.skipNewlines()
 	for !ps.at(RPAREN) {
-		pt := ps.expect(IDENT)
-		ps.expect(COLON)
-		fd.Params = append(fd.Params, &Param{Pos: pt.Pos, Name: pt.Text, Type: ps.typeExpr()})
+		if ps.at(LBRACE) {
+			fd.Params = append(fd.Params, &Param{Pos: ps.tok().Pos, Type: ps.typeExpr()})
+		} else {
+			pt := ps.expect(IDENT)
+			ps.expect(COLON)
+			fd.Params = append(fd.Params, &Param{Pos: pt.Pos, Name: pt.Text, Type: ps.typeExpr()})
+		}
 		ps.skipNewlines()
 		if !ps.at(RPAREN) {
 			ps.expect(COMMA)
@@ -186,7 +203,10 @@ func (ps *parser) topDecl() *FuncDecl {
 			}
 		}
 	}
+	oldGroup := ps.returnGroup
+	ps.returnGroup = fd.Ret != nil && (fd.Ret.Group || ps.groupNames[fd.Ret.Name])
 	fd.Body = ps.block()
+	ps.returnGroup = oldGroup
 	return fd
 }
 
@@ -232,7 +252,33 @@ func (ps *parser) typeExpr() *TypeExpr {
 	if ps.at(AND) || ps.at(MUL) {
 		te.Mark = ps.next().Text
 	}
-	if ps.at(LBRACK) {
+	if ps.at(LBRACE) {
+		te.Group = true
+		ps.next()
+		ps.skipNewlines()
+		for !ps.at(RBRACE) && !ps.at(EOF) {
+			n := ps.expect(IDENT)
+			f := &Param{Pos: n.Pos, Name: n.Text}
+			if ps.at(QUESTION) {
+				ps.next()
+				f.Optional = true
+			}
+			ps.expect(COLON)
+			f.Type = ps.typeExpr()
+			if ps.at(ASSIGN) {
+				ps.next()
+				f.Default = ps.expr()
+			}
+			te.Fields = append(te.Fields, f)
+			if ps.at(COMMA) {
+				ps.next()
+			} else if !ps.at(NEWLINE) && !ps.at(RBRACE) {
+				ps.expect(COMMA)
+			}
+			ps.skipNewlines()
+		}
+		ps.expect(RBRACE)
+	} else if ps.at(LBRACK) {
 		ps.next()
 		ps.skipNewlines()
 		te.Elem = ps.typeExpr()
@@ -286,7 +332,11 @@ func (ps *parser) stmt() Stmt {
 		}
 		r := &ReturnStmt{Pos: t.Pos}
 		if !ps.at(NEWLINE) && !ps.at(RBRACE) {
-			r.Value = ps.expr()
+			if ps.at(LBRACE) && ps.returnGroup && ps.looksGroup() {
+				r.Value = ps.groupLit()
+			} else {
+				r.Value = ps.expr()
+			}
 			if ps.at(COMMA) {
 				tup := &TupleExpr{Pos: r.Value.ExprPos(), Elems: []Expr{r.Value}}
 				for ps.at(COMMA) {
@@ -306,6 +356,29 @@ func (ps *parser) stmt() Stmt {
 		}
 		return s
 	case LBRACE:
+		if ps.groupDestructure() {
+			m := &MultiStmt{Pos: t.Pos, Group: true}
+			ps.next()
+			ps.skipNewlines()
+			for !ps.at(RBRACE) {
+				m.Names = append(m.Names, ps.expect(IDENT))
+				if ps.at(COMMA) {
+					ps.next()
+					ps.skipNewlines()
+				} else {
+					break
+				}
+			}
+			ps.expect(RBRACE)
+			if ps.at(DEFINE) {
+				m.Define = true
+				ps.next()
+			} else {
+				ps.expect(ASSIGN)
+			}
+			m.Value = ps.expr()
+			return m
+		}
 		return ps.block()
 	case IDENT:
 		switch {
@@ -502,7 +575,11 @@ func (ps *parser) postfix(x Expr) Expr {
 			c := &Call{Pos: t.Pos, Fun: x}
 			ps.skipNewlines()
 			for !ps.at(RPAREN) {
-				c.Args = append(c.Args, ps.expr())
+				if ps.at(LBRACE) {
+					c.Args = append(c.Args, ps.groupLit())
+				} else {
+					c.Args = append(c.Args, ps.expr())
+				}
 				ps.skipNewlines()
 				if !ps.at(RPAREN) {
 					ps.expect(COMMA)
@@ -582,12 +659,28 @@ func (ps *parser) primary() Expr {
 		ps.expect(RBRACK)
 		ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
 		return a
+	case LBRACE:
+		if ps.looksGroup() {
+			ps.groupLit()
+			*ps.errs = append(*ps.errs, Error{t.Pos, "este bloque no devuelve nada; ¿querías un grupo? usa ({ … })"})
+			return &BlockExpr{Pos: t.Pos, Body: &Block{Pos: t.Pos, End: t.Pos}}
+		}
+		oldGroup := ps.returnGroup
+		ps.returnGroup = false
+		b := ps.block()
+		ps.returnGroup = oldGroup
+		return &BlockExpr{Pos: t.Pos, Body: b}
 	case LPAREN:
 		ps.next()
 		ps.skipNewlines()
 		oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
 		ps.noStructLit, ps.ternaryMiddle = false, false
-		x := ps.expr()
+		var x Expr
+		if ps.at(LBRACE) {
+			x = ps.groupLit()
+		} else {
+			x = ps.expr()
+		}
 		ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
 		ps.skipNewlines()
 		if ps.at(COMMA) {
@@ -722,4 +815,33 @@ func matchBrace(s string, i int) int {
 		}
 	}
 	return -1
+}
+
+func (ps *parser) groupLit() Expr {
+	t := ps.tok()
+	x := ps.structLit(Token{Pos: t.Pos}).(*StructLit)
+	return &GroupLit{Pos: t.Pos, Fields: x.Fields}
+}
+func (ps *parser) groupDestructure() bool {
+	i := ps.p + 1
+	for i < len(ps.toks) && (ps.toks[i].Kind == IDENT || ps.toks[i].Kind == COMMA || ps.toks[i].Kind == NEWLINE) {
+		i++
+	}
+	return i+1 < len(ps.toks) && ps.toks[i].Kind == RBRACE && (ps.toks[i+1].Kind == DEFINE || ps.toks[i+1].Kind == ASSIGN)
+}
+
+func (ps *parser) looksGroup() (ok bool) {
+	trial := *ps
+	var errs []Error
+	trial.errs = &errs
+	defer func() {
+		if r := recover(); r != nil {
+			if _, failed := r.(bail); !failed {
+				panic(r)
+			}
+			ok = false
+		}
+	}()
+	trial.groupLit()
+	return len(errs) == 0
 }

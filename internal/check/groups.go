@@ -1,0 +1,535 @@
+package check
+
+import (
+	"fmt"
+	"reflect"
+
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
+
+type paramSlot struct {
+	group  *ir.Group
+	fields []*syntax.Param
+	vars   []*ir.Var
+	name   string
+	pos    syntax.Pos
+}
+type blockReturn struct {
+	loopDepth int
+	want      ir.Type
+	label     string
+	exits     []*state
+	outer     *blockReturn
+}
+
+func (c *checker) groupSyntax(te *syntax.TypeExpr) *syntax.TypeExpr {
+	seen := map[string]bool{}
+	for te != nil && !te.Group && c.aliases[te.Name] != nil {
+		if seen[te.Name] {
+			return nil
+		}
+		seen[te.Name] = true
+		te = c.aliases[te.Name]
+	}
+	if te != nil && te.Group {
+		return te
+	}
+	return nil
+}
+func (c *checker) groupType(te *syntax.TypeExpr) ir.Type {
+	names := []string{}
+	ts := []ir.Type{}
+	seen := map[string]bool{}
+	for _, f := range te.Fields {
+		if seen[f.Name] {
+			c.errf(f.Pos, "campo %s repetido", f.Name)
+		}
+		seen[f.Name] = true
+		t := c.paramType(f.Type)
+		if t.Kind() == ir.KGroup {
+			c.errf(f.Pos, "todavía no: grupos anidados; usa un struct")
+			t = ir.Invalid
+		}
+		if f.Optional {
+			t = ir.OptionalOf(t)
+		}
+		names = append(names, f.Name)
+		ts = append(ts, t)
+	}
+	return ir.GroupOf(names, ts)
+}
+func (c *checker) signature(fn *ir.Func, d *syntax.FuncDecl) {
+	for _, p := range d.Params {
+		s := paramSlot{name: p.Name, pos: p.Pos}
+		if te := c.groupSyntax(p.Type); te != nil {
+			if p.Type.Mark != "" || p.Type.Optional {
+				c.errf(p.Pos, "un grupo no lleva marcas ni ?; marca sus campos")
+			}
+			s.group = c.groupType(te).(*ir.Group)
+			s.fields = te.Fields
+			for i, f := range te.Fields {
+				name := f.Name
+				if p.Name != "" {
+					name = c.freshName("group")
+				}
+				s.vars = append(s.vars, &ir.Var{Name: name, Type: s.group.Types[i], Param: true, Mode: f.Type.Mark})
+			}
+		} else {
+			s.vars = []*ir.Var{{Name: p.Name, Type: c.paramType(p.Type), Param: true, Mode: p.Type.Mark}}
+		}
+		fn.Params = append(fn.Params, s.vars...)
+		c.slots[fn] = append(c.slots[fn], s)
+	}
+}
+func (c *checker) bindParams(fn *ir.Func, d *syntax.FuncDecl) {
+	k := 0
+	for _, s := range c.slots[fn] {
+		g := &ir.GroupValue{T: s.group}
+		if s.group != nil && s.name != "" && s.name != "_" {
+			v := c.declare(s.name, s.pos, s.group, true)
+			c.lookup(s.name).group = g
+			_ = v
+		}
+		for j, old := range s.vars {
+			pos := s.pos
+			if s.group != nil {
+				pos = s.fields[j].Pos
+			}
+			v := c.declare(old.Name, pos, old.Type, true)
+			v.Param = true
+			v.Mode = old.Mode
+			fn.Params[k] = v
+			s.vars[j] = v
+			k++
+			if s.group != nil {
+				g.Elems = append(g.Elems, &ir.VarRef{Var: v})
+			}
+		}
+	}
+	// Los defaults se revisan aunque todas las llamadas los reemplacen.
+	for _, s := range c.slots[fn] {
+		for i, f := range s.fields {
+			if f.Default != nil {
+				x := c.defaultExpr(f.Default, s.group.Types[i])
+				c.assignable(x, s.group.Types[i], f.Default.ExprPos())
+			}
+		}
+	}
+}
+func (c *checker) defaultExpr(e syntax.Expr, t ir.Type) ir.Expr {
+	if c.defaultActive[e] {
+		c.errf(e.ExprPos(), "default recursivo; pasa el campo explícitamente")
+		return bad
+	}
+	c.defaultActive[e] = true
+	defer delete(c.defaultActive, e)
+	oldScope, oldState := c.scope, c.st
+	oldLoops, oldLoans := c.loops, c.loans
+	c.loops = nil
+	c.loans = nil
+	c.scope = &scope{vars: map[string]*varInfo{}}
+	c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}}
+	oldReturn := c.blockReturn
+	c.blockReturn = nil
+	defer func() {
+		c.scope = oldScope
+		c.st = oldState
+		c.blockReturn = oldReturn
+		c.loops = oldLoops
+		c.loans = oldLoans
+	}()
+	return c.expr(e, t)
+}
+func (c *checker) groupBinding(e syntax.Expr) (*ir.GroupValue, bool) {
+	if id, ok := unparen(e).(*syntax.Ident); ok {
+		if v := c.lookup(id.Name); v != nil && v.group != nil {
+			return v.group, true
+		}
+	}
+	return nil, false
+}
+func (c *checker) readGroup(g *ir.GroupValue, p syntax.Pos) *ir.GroupValue {
+	out := &ir.GroupValue{T: g.T}
+	for _, x := range g.Elems {
+		if r, ok := x.(*ir.VarRef); ok {
+			c.use(&varInfo{v: r.Var}, p)
+			c.checkLoans(r.Var, "", "", p)
+		}
+		out.Elems = append(out.Elems, x)
+	}
+	return out
+}
+func (c *checker) groupField(g *ir.GroupValue, name string, p syntax.Pos, read bool) ir.Expr {
+	for i, n := range g.T.Names {
+		if n == name {
+			x := g.Elems[i]
+			if v := root(x); v != nil {
+				c.useRoot(&varInfo{v: v}, p)
+			}
+			if read {
+				if v := root(x); v != nil {
+					c.use(&varInfo{v: v}, p)
+					c.checkLoans(v, "", "", p)
+				}
+			}
+			return x
+		}
+	}
+	c.errf(p, "el grupo no tiene el campo %s", name)
+	return bad
+}
+func (c *checker) groupLit(e *syntax.GroupLit, want ir.Type) ir.Expr {
+	expected, _ := want.(*ir.Group)
+	names := []string{}
+	ts := []ir.Type{}
+	xs := []ir.Expr{}
+	seen := map[string]bool{}
+	fields := e.Fields
+	if expected != nil {
+		fields = nil
+		used := make([]bool, len(e.Fields))
+		for _, name := range expected.Names {
+			for i, f := range e.Fields {
+				if f.Name == name {
+					fields = append(fields, f)
+					used[i] = true
+				}
+			}
+		}
+		for i, f := range e.Fields {
+			if !used[i] {
+				fields = append(fields, f)
+			}
+		}
+	}
+	for _, f := range fields {
+		if seen[f.Name] {
+			c.errf(f.Pos, "campo %s repetido", f.Name)
+		}
+		seen[f.Name] = true
+		t := ir.Invalid
+		if expected != nil {
+			for i, n := range expected.Names {
+				if n == f.Name {
+					t = expected.Types[i]
+				}
+			}
+		}
+		x := c.expr(f.Value, t)
+		if x.Type().Kind() == ir.KGroup {
+			c.errf(f.Pos, "todavía no: grupos anidados; usa un struct")
+		}
+		if x.Type() == ir.Void {
+			c.errf(f.Pos, "el campo %s necesita un valor", f.Name)
+		}
+		names = append(names, f.Name)
+		ts = append(ts, x.Type())
+		x = c.consume(x, "el grupo", f.Pos)
+		xs = append(xs, x)
+	}
+	g := &ir.GroupValue{T: ir.GroupOf(names, ts), Elems: xs, Prepared: true}
+	if expected != nil {
+		return c.matchGroup(g, expected, nil, e.Pos)
+	}
+	return g
+}
+func (c *checker) matchGroup(g *ir.GroupValue, want *ir.Group, fields []*syntax.Param, p syntax.Pos) *ir.GroupValue {
+	out := &ir.GroupValue{T: want, Prepared: g.Prepared}
+	seen := map[string]bool{}
+	for i, n := range want.Names {
+		var x ir.Expr
+		for j, got := range g.T.Names {
+			if n == got {
+				x = g.Elems[j]
+				seen[n] = true
+				break
+			}
+		}
+		if x == nil {
+			if fields != nil && fields[i].Default != nil {
+				x = c.defaultExpr(fields[i].Default, want.Types[i])
+			} else if fields != nil && fields[i].Optional {
+				x = &ir.Nil{T: want.Types[i]}
+			} else {
+				c.errf(p, "falta el campo %s", n)
+				x = bad
+			}
+		}
+		c.assignable(x, want.Types[i], p)
+		if o, ok := want.Types[i].(*ir.Optional); ok && x.Type() == o.Elem {
+			x = &ir.Some{X: x}
+		}
+		out.Elems = append(out.Elems, x)
+	}
+	for _, n := range g.T.Names {
+		if !seen[n] {
+			c.errf(p, "campo de más: %s", n)
+		}
+	}
+	return out
+}
+func makeBad(n int) []ir.Expr {
+	xs := make([]ir.Expr, n)
+	for i := range xs {
+		xs[i] = bad
+	}
+	return xs
+}
+func (c *checker) groupLocal(s *syntax.DeclStmt, x ir.Expr, g *ir.Group) ir.Stmt {
+	x = c.consume(x, s.Name, s.Pos)
+	v := c.declare(s.Name, s.Pos, g, s.Fixed)
+	binding := &ir.GroupValue{T: g}
+	if s.Name != "_" {
+		c.lookup(s.Name).group = binding
+	}
+	_ = v
+	out := &ir.Sequence{}
+	vars := []*ir.Var{}
+	gv, literal := x.(*ir.GroupValue)
+	for i := range g.Names {
+		name := c.freshName("group")
+		field := c.declare(name, s.Pos, g.Types[i], s.Fixed)
+		vars = append(vars, field)
+		binding.Elems = append(binding.Elems, &ir.VarRef{Var: field})
+		if literal {
+			out.Stmts = append(out.Stmts, &ir.Let{Var: field, Value: gv.Elems[i]})
+		}
+	}
+	if !literal {
+		out.Stmts = append(out.Stmts, &ir.Destructure{Vars: vars, Value: x, Declare: true})
+	}
+	return out
+}
+func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
+	g, ok := x.Type().(*ir.Group)
+	if !ok {
+		if x.Type() != ir.Invalid {
+			c.errf(s.Pos, "para desarmar { nombres } necesitas un grupo")
+		}
+		return nil
+	}
+	vars := make([]*ir.Var, len(g.Names))
+	for i, t := range g.Types {
+		vars[i] = &ir.Var{Name: "_", Type: t}
+	}
+	seen := map[string]bool{}
+	for _, n := range s.Names {
+		idx := -1
+		for i, name := range g.Names {
+			if name == n.Text {
+				idx = i
+			}
+		}
+		if seen[n.Text] {
+			c.errf(n.Pos, "%s aparece dos veces", n.Text)
+		}
+		seen[n.Text] = true
+		if idx < 0 {
+			c.errf(n.Pos, "el grupo no tiene el campo %s", n.Text)
+			continue
+		}
+		if s.Define {
+			vars[idx] = c.declare(n.Text, n.Pos, g.Types[idx], false)
+		} else {
+			vi := c.lookup(n.Text)
+			if vi == nil {
+				c.errf(n.Pos, "%s no existe; usa :=", n.Text)
+				continue
+			}
+			if vi.fixed || vi.v.Param {
+				c.errf(n.Pos, "%s no se reasigna", n.Text)
+			}
+			c.assignable(&ir.Const{T: g.Types[idx]}, vi.v.Type, n.Pos)
+			vi.v.Reassigned = true
+			delete(c.st.moved, vi.v)
+			c.invalidate(vi.v)
+			vars[idx] = vi.v
+		}
+	}
+	return &ir.Destructure{Vars: vars, Value: c.consume(x, "desarmar", s.Pos), Declare: s.Define}
+}
+func (c *checker) blockExpr(e *syntax.BlockExpr, want ir.Type) ir.Expr {
+	ctx := &blockReturn{want: want, label: c.freshName("block"), outer: c.blockReturn, loopDepth: len(c.loops)}
+	c.blockReturn = ctx
+	body := c.block(e.Body)
+	c.blockReturn = ctx.outer
+	if ctx.want == ir.Invalid || len(ctx.exits) == 0 || !c.st.dead {
+		c.errf(e.Pos, "este bloque no devuelve nada; ¿querías un grupo? usa ({ … })")
+	}
+	if len(ctx.exits) > 0 {
+		c.st = merge(ctx.exits...)
+	}
+	return &ir.BlockExpr{T: ctx.want, Body: body, Label: ctx.label}
+}
+func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
+	ctx := c.blockReturn
+	r := &ir.Return{Label: ctx.label}
+	if s.Value == nil {
+		c.errf(s.Pos, "este bloque necesita return con un valor")
+	} else {
+		r.Value = c.expr(s.Value, ctx.want)
+		if ctx.want == ir.Invalid {
+			ctx.want = r.Value.Type()
+		}
+		c.assignable(r.Value, ctx.want, s.Pos)
+		r.Value = c.consume(r.Value, "return", s.Pos)
+	}
+	if !c.st.dead {
+		st := c.st.copy()
+		st.dead = false
+		ctx.exits = append(ctx.exits, st)
+	}
+	c.st.dead = true
+	return r
+}
+
+func (c *checker) groupCallArgs(a syntax.Expr, s paramSlot, argument func(ir.Expr, string, syntax.Pos) ir.Expr) []ir.Expr {
+	values := map[string]syntax.Expr{}
+	refs := map[string]ir.Expr{}
+	pos := a.ExprPos()
+	if lit, ok := unparen(a).(*syntax.GroupLit); ok {
+		for _, f := range lit.Fields {
+			if values[f.Name] != nil {
+				c.errf(f.Pos, "campo %s repetido", f.Name)
+			}
+			values[f.Name] = f.Value
+		}
+	} else if g, ok := c.groupBinding(a); ok {
+		for i, n := range g.T.Names {
+			refs[n] = g.Elems[i]
+		}
+	} else {
+		x := c.expr(a, ir.Invalid)
+		if x.Type().Kind() == ir.KGroup {
+			c.errf(pos, "todavía no: pasar un grupo calculado directamente; guárdalo en una local")
+		} else {
+			c.errf(pos, "esperaba un grupo; usa { campos }")
+		}
+		return makeBad(len(s.vars))
+	}
+	out := []ir.Expr{}
+	for i, n := range s.group.Names {
+		p := s.vars[i]
+		var x ir.Expr
+		synthesized := false
+		if e := values[n]; e != nil {
+			x = c.paramExpr(e, p)
+			delete(values, n)
+		} else if refs[n] != nil {
+			x = refs[n]
+			delete(refs, n)
+			if v := root(x); v != nil {
+				c.use(&varInfo{v: v}, pos)
+				c.checkLoans(v, "", "", pos)
+			}
+		} else if s.fields[i].Default != nil {
+			x = c.defaultExpr(s.fields[i].Default, p.Type)
+			synthesized = true
+		} else if s.fields[i].Optional {
+			x = &ir.Nil{T: p.Type}
+			synthesized = true
+		} else {
+			c.errf(pos, "falta el campo %s", n)
+			x = bad
+		}
+		c.assignable(x, p.Type, pos)
+		if o, ok := p.Type.(*ir.Optional); ok && x.Type() == o.Elem {
+			x = &ir.Some{X: x}
+		}
+		if synthesized && p.Mode == "&" && (!ir.IsCopy(p.Type) || p.Type.Kind() == ir.KStruct) {
+			x = &ir.MutableTemp{X: x}
+		}
+		out = append(out, argument(x, p.Mode, pos))
+	}
+	for n, e := range values {
+		c.errf(pos, "campo de más: %s", n)
+		c.expr(e, ir.Invalid)
+	}
+	for n := range refs {
+		c.errf(pos, "campo de más: %s", n)
+	}
+	return out
+}
+
+func (c *checker) freshName(kind string) string {
+	for {
+		c.serial++
+		n := fmt.Sprintf("__zr_%s_%d", kind, c.serial)
+		if !c.reserved[n] {
+			c.reserved[n] = true
+			return n
+		}
+	}
+}
+
+// Reservar nombres de origen antes de generar variables aplanadas y etiquetas.
+func (c *checker) reserveSyntax(x any) {
+	var walk func(reflect.Value)
+	walk = func(v reflect.Value) {
+		if !v.IsValid() {
+			return
+		}
+		switch v.Kind() {
+		case reflect.Pointer, reflect.Interface:
+			if !v.IsNil() {
+				walk(v.Elem())
+			}
+		case reflect.Struct:
+			for i := 0; i < v.NumField(); i++ {
+				walk(v.Field(i))
+			}
+		case reflect.Slice:
+			for i := 0; i < v.Len(); i++ {
+				walk(v.Index(i))
+			}
+		case reflect.String:
+			c.reserved[v.String()] = true
+		}
+	}
+	walk(reflect.ValueOf(x))
+}
+func (c *checker) groupAssign(s *syntax.AssignStmt, vi *varInfo) ir.Stmt {
+	if s.Op != syntax.ASSIGN {
+		c.errf(s.Pos, "un grupo solo se asigna con =")
+		return nil
+	}
+	if vi.fixed || vi.v.Param {
+		c.errf(s.Pos, "%s no se reasigna", vi.v.Name)
+	}
+	x := c.expr(s.Value, vi.v.Type)
+	c.assignable(x, vi.v.Type, s.Pos)
+	x = c.consume(x, vi.v.Name, s.Pos)
+	out := &ir.Destructure{Value: x, Declare: false}
+	for _, field := range vi.group.Elems {
+		ref := field.(*ir.VarRef)
+		ref.Var.Reassigned = true
+		delete(c.st.moved, ref.Var)
+		delete(c.st.holes, ref.Var)
+		c.invalidate(ref.Var)
+		out.Vars = append(out.Vars, ref.Var)
+	}
+	return out
+}
+
+func (c *checker) paramExpr(a syntax.Expr, p *ir.Var) ir.Expr {
+	x := c.expr(a, p.Type)
+	if p.Mode != "&" || p.Type.Kind() != ir.KOptional {
+		return x
+	}
+	if id, ok := unparen(a).(*syntax.Ident); ok {
+		if vi := c.lookup(id.Name); vi != nil && vi.v.Type == p.Type {
+			return &ir.VarRef{Var: vi.v}
+		}
+	}
+	if sel, ok := unparen(a).(*syntax.Selector); ok {
+		if g, ok := c.groupBinding(sel.X); ok {
+			for i, n := range g.T.Names {
+				if n == sel.Name && g.Elems[i].Type() == p.Type {
+					return g.Elems[i]
+				}
+			}
+		}
+	}
+	return x
+}

@@ -1,0 +1,3 @@
+main() {
+  opts := { retries: 5 } // ERROR: este bloque no devuelve nada; ¿querías un grupo? usa ({ … })
+}

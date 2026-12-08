@@ -1,0 +1,62 @@
+send(to: string, { retries: i32 = 3, timeout: i32 = 30 }) {
+  stdo.line("{to} {retries} {timeout}")
+}
+op(args: { kind: string, a: i32, b: i32 }): i32 {
+  return args.kind == "+" ? args.a + args.b : args.a - args.b
+}
+minMax(xs: [i32]): { min: i32, max: i32 } {
+  return { min: xs[0], max: xs[1] }
+}
+type Opts = { retries: i32 = 3, timeout: i32 = 30 }
+aliased(opts: Opts) { send("alias", opts) }
+mixed({ a: i32 }, n: i32, args: { b: i32 }, text: string, { c: i32 }) {
+  stdo.line("{a} {n} {args.b} {text} {c}")
+}
+struct Job { name: string, retries: i32 }
+Job:new({ name: string, retries: i32 = 4 }): Job {
+  return Job { name, retries }
+}
+one(): { a: i32 } { return { a: 7 } }
+empty(): {} { return {} }
+next(): i32 { stdo.line("default"); return 8 }
+withDefault({ a: i32 = next() }) { stdo.line(a) }
+optional({ a?: i32 }) { stdo.line(a) }
+forward(args: Opts) { aliased(args) }
+modify(args: { items: &[i32], name: *string }) {
+  args.items.push(7)
+  stdo.line(args.name)
+}
+main() {
+  send("a", { retries: 5 })
+  send("b", {})
+  opts := ({ timeout: 1 })
+  send("c", opts)
+  stdo.line(op({ a: 2, kind: "+", b: 3 }))
+  { max, min } := minMax([1, 9])
+  x := { t := min * 2; return t + max }
+  stdo.line("{min} {max} {x}")
+  aliased({})
+  forward({ retries: 2 })
+  mixed({ a: 1 }, 2, { b: 3 }, "four", { c: 5 })
+  job := Job:new({ name: "build" })
+  stdo.line("{job.name} {job.retries}")
+  { a } := one()
+  stdo.line(a)
+  {} := empty()
+  withDefault({})
+  withDefault({ a: 1 })
+  optional({})
+  optional({ a: 4 })
+  items := [1]
+  name := "owned"
+  modify({ name, items })
+  stdo.line(items.len)
+  nested := { if true { return { return 6 } }; return 0 }
+  stdo.line(nested)
+  y: i32 = 0
+  y = { for i in 0..3 { if i == 2 { return i } }; return 9 }
+  stdo.line(y)
+  local := ({ a: next() })
+  withDefault(local)
+  withDefault(local)
+}

@@ -31,6 +31,7 @@ const (
 	KArray
 	KOptional
 	KTuple
+	KGroup
 )
 
 // Type es un tipo de zerulean. Los tipos se internan: dos tipos iguales son el mismo
@@ -276,7 +277,10 @@ type IndexAssign struct {
 
 type ExprStmt struct{ X Expr }
 
-type Return struct{ Value Expr } // Value nil = sin valor
+type Return struct {
+	Value Expr
+	Label string
+} // Value nil = sin valor
 
 type If struct {
 	Cond Expr
@@ -473,3 +477,59 @@ type FieldAssign struct {
 }
 
 func (*FieldAssign) isStmt() {}
+
+// Group es una forma de nombres de compilación; solo los retornos se materializan.
+type Group struct {
+	Names []string
+	Types []Type
+}
+
+func (g *Group) Kind() Kind { return KGroup }
+func (g *Group) String() string {
+	var fields []string
+	for i, n := range g.Names {
+		fields = append(fields, n+": "+g.Types[i].String())
+	}
+	return "{" + strings.Join(fields, ", ") + "}"
+}
+
+var groups = map[string]*Group{}
+
+func GroupOf(names []string, types []Type) *Group {
+	key := ""
+	for i, n := range names {
+		key += fmt.Sprintf("%s:%p;", n, types[i])
+	}
+	if g := groups[key]; g != nil {
+		return g
+	}
+	g := &Group{Names: append([]string(nil), names...), Types: append([]Type(nil), types...)}
+	groups[key] = g
+	return g
+}
+
+type GroupValue struct {
+	Prepared bool
+	T        *Group
+	Elems    []Expr
+}
+
+func (e *GroupValue) Type() Type { return e.T }
+
+// MutableTemp da almacenamiento propio a un argumento exclusivo sintetizado.
+type MutableTemp struct{ X Expr }
+
+func (e *MutableTemp) Type() Type { return e.X.Type() }
+
+type BlockExpr struct {
+	T     Type
+	Body  *Block
+	Label string
+}
+
+func (e *BlockExpr) Type() Type { return e.T }
+
+// Sequence agrupa declaraciones aplanadas sin introducir un scope.
+type Sequence struct{ Stmts []Stmt }
+
+func (*Sequence) isStmt() {}

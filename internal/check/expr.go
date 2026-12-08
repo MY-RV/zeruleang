@@ -165,12 +165,17 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 	hint := want
 	if o, ok := want.(*ir.Optional); ok {
 		switch unparen(e).(type) {
-		case *syntax.Ternary, *syntax.CloneExpr:
+		case *syntax.Ternary, *syntax.CloneExpr, *syntax.BlockExpr:
 		default:
 			hint = o.Elem
 		}
 	}
 	x := c.rawExpr(e, hint)
+	if expected, ok := want.(*ir.Group); ok {
+		if got, ok := x.(*ir.GroupValue); ok && got.T != expected {
+			x = c.matchGroup(got, expected, nil, e.ExprPos())
+		}
+	}
 	if o, ok := want.(*ir.Optional); ok && x.Type() == o.Elem {
 		return &ir.Some{X: x}
 	}
@@ -179,6 +184,10 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 
 func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	switch e := e.(type) {
+	case *syntax.GroupLit:
+		return c.groupLit(e, want)
+	case *syntax.BlockExpr:
+		return c.blockExpr(e, want)
 	case *syntax.Paren:
 		return c.rawExpr(e.X, want)
 	case *syntax.IntLit:
@@ -335,6 +344,9 @@ func (c *checker) ident(e *syntax.Ident) ir.Expr {
 			c.errf(e.Pos, "%s no existe", e.Name)
 		}
 		return bad
+	}
+	if vi.group != nil {
+		return c.readGroup(vi.group, e.Pos)
 	}
 	c.use(vi, e.Pos)
 	c.checkLoans(vi.v, "", "", e.Pos)
@@ -593,12 +605,16 @@ func (c *checker) call(e *syntax.Call) ir.Expr {
 		}
 		return bad
 	}
-	if len(e.Args) != len(fn.Params) {
-		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", fn.Name, len(fn.Params), len(e.Args))
+	if len(e.Args) != len(c.slots[fn]) {
+		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", fn.Name, len(c.slots[fn]), len(e.Args))
 		return bad
 	}
+
 	out := &ir.Call{Func: fn, Receiver: recv}
 	argument := func(x ir.Expr, mode string, p syntax.Pos) ir.Expr {
+		if _, ok := x.(*ir.MutableTemp); ok {
+			return x
+		}
 		if ir.IsCopy(x.Type()) && (x.Type().Kind() != ir.KStruct || mode == "*") {
 			return x
 		}
@@ -625,7 +641,14 @@ func (c *checker) call(e *syntax.Call) ir.Expr {
 		out.Receiver = argument(recv, fn.Receiver.Mode, e.Fun.ExprPos())
 	}
 	for i, a := range e.Args {
-		param := fn.Params[i]
+		slot := c.slots[fn][i]
+		if slot.group != nil {
+			xs := c.groupCallArgs(a, slot, argument)
+			out.Args = append(out.Args, xs...)
+			continue
+		}
+
+		param := slot.vars[0]
 		x := c.expr(a, param.Type)
 		if param.Mode == "&" {
 			if id, ok := unparen(a).(*syntax.Ident); ok {
@@ -637,6 +660,7 @@ func (c *checker) call(e *syntax.Call) ir.Expr {
 		c.assignable(x, param.Type, a.ExprPos())
 		out.Args = append(out.Args, argument(x, param.Mode, a.ExprPos()))
 	}
+
 	return out
 }
 
@@ -676,6 +700,10 @@ func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 		x := c.expr(elem, t)
 		if t == ir.Invalid {
 			t = x.Type()
+		}
+		if t.Kind() == ir.KGroup {
+			c.errf(elem.ExprPos(), "un grupo no se guarda en arrays; usa un struct")
+			t = ir.Invalid
 		}
 		if t == ir.Void {
 			c.errf(elem.ExprPos(), "un array necesita elementos con valor")
@@ -808,6 +836,13 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return st
 		}
 	case *syntax.Selector:
+		if g, ok := c.typeHint(e.X).(*ir.Group); ok {
+			for i, n := range g.Names {
+				if n == e.Name {
+					return g.Types[i]
+				}
+			}
+		}
 		if st, ok := c.typeHint(e.X).(*ir.Struct); ok {
 			if f := st.FieldByName(e.Name); f != nil {
 				return f.Type

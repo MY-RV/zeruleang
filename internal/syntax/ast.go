@@ -2,6 +2,7 @@ package syntax
 
 // File es un archivo .zr.
 type File struct {
+	Types   []*TypeDecl
 	Funcs   []*FuncDecl
 	Structs []*StructDecl
 }
@@ -31,14 +32,24 @@ type FuncDecl struct {
 	Body         *Block
 }
 
-type Param struct {
+type TypeDecl struct {
 	Pos  Pos
 	Name string
 	Type *TypeExpr
 }
 
+type Param struct {
+	Optional bool
+	Default  Expr
+	Pos      Pos
+	Name     string
+	Type     *TypeExpr
+}
+
 // TypeExpr: [&|*](Nombre | [T])[?]
 type TypeExpr struct {
+	Fields   []*Param // nil para tipos que no son grupos
+	Group    bool
 	Pos      Pos
 	Mark     string // "", "&", "*"
 	Name     string
@@ -248,6 +259,7 @@ func (e *RangeExpr) ExprPos() Pos { return e.Pos }
 
 // MultiStmt desarma un retorno múltiple, declarando o asignando variables.
 type MultiStmt struct {
+	Group  bool
 	Pos    Pos
 	Names  []Token
 	Define bool
@@ -266,3 +278,18 @@ func (e *TupleExpr) ExprPos() Pos { return e.Pos }
 func (e *ArrayLit) ExprPos() Pos  { return e.Pos }
 func (e *Index) ExprPos() Pos     { return e.Pos }
 func (e *StructLit) ExprPos() Pos { return e.Pos }
+
+// GroupLit solo reúne nombres durante compilación.
+type GroupLit struct {
+	Pos    Pos
+	Fields []FieldValue
+}
+
+func (e *GroupLit) ExprPos() Pos { return e.Pos }
+
+type BlockExpr struct {
+	Pos  Pos
+	Body *Block
+}
+
+func (e *BlockExpr) ExprPos() Pos { return e.Pos }

@@ -10,7 +10,7 @@ import (
 
 // Emit genera main.rs a partir de la IR.
 func Emit(p *ir.Program, source string) string {
-	e := &emitter{stringType: "String", vectorType: "Vec", optionType: "Option", errorType: "ZrError", some: "Some", none: "None", names: map[string]bool{}}
+	e := &emitter{sb: &strings.Builder{}, stringType: "String", vectorType: "Vec", optionType: "Option", errorType: "ZrError", some: "Some", none: "None", names: map[string]bool{}}
 	e.scan(p)
 	for _, st := range p.Structs {
 		if st.Name == "Vec" {
@@ -89,7 +89,7 @@ func Emit(p *ir.Program, source string) string {
 }
 
 type emitter struct {
-	sb         strings.Builder
+	sb         *strings.Builder
 	ind        int
 	receiver   *ir.Var
 	stringType string
@@ -106,7 +106,7 @@ type emitter struct {
 func (e *emitter) line(f string, a ...any) {
 	if f != "" {
 		e.sb.WriteString(strings.Repeat("    ", e.ind))
-		fmt.Fprintf(&e.sb, f, a...)
+		fmt.Fprintf(e.sb, f, a...)
 	}
 	e.sb.WriteByte('\n')
 }
@@ -126,6 +126,10 @@ func (e *emitter) scan(p *ir.Program) {
 		switch t := t.(type) {
 		case *ir.Optional:
 			typ(t.Elem)
+		case *ir.Group:
+			for _, t := range t.Types {
+				typ(t)
+			}
 		case *ir.Tuple:
 			for _, elem := range t.Elems {
 				typ(elem)
@@ -144,6 +148,7 @@ func (e *emitter) scan(p *ir.Program) {
 			typ(v.Type)
 		}
 	}
+	var stmt func(ir.Stmt)
 	var expr func(ir.Expr)
 	expr = func(x ir.Expr) {
 		if x == nil {
@@ -151,6 +156,14 @@ func (e *emitter) scan(p *ir.Program) {
 		}
 		typ(x.Type())
 		switch x := x.(type) {
+		case *ir.MutableTemp:
+			expr(x.X)
+		case *ir.BlockExpr:
+			stmt(x.Body)
+		case *ir.GroupValue:
+			for _, v := range x.Elems {
+				expr(v)
+			}
 		case *ir.ArrayLit:
 			for _, elem := range x.Elems {
 				expr(elem)
@@ -207,9 +220,12 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 		}
 	}
-	var stmt func(ir.Stmt)
 	stmt = func(s ir.Stmt) {
 		switch s := s.(type) {
+		case *ir.Sequence:
+			for _, child := range s.Stmts {
+				stmt(child)
+			}
 		case *ir.Block:
 			for _, child := range s.Stmts {
 				stmt(child)
@@ -306,6 +322,12 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 	switch t := t.(type) {
 	case *ir.Optional:
 		return e.optionType + "<" + e.rustType(t.Elem, false) + ">"
+	case *ir.Group:
+		var elems []string
+		for _, t := range t.Types {
+			elems = append(elems, e.rustType(t, false))
+		}
+		return tupleCode(elems)
 	case *ir.Tuple:
 		var elems []string
 		for _, elem := range t.Elems {
@@ -445,6 +467,10 @@ func (e *emitter) stmts(b *ir.Block) {
 
 func (e *emitter) stmt(s ir.Stmt) {
 	switch s := s.(type) {
+	case *ir.Sequence:
+		for _, s := range s.Stmts {
+			e.stmt(s)
+		}
 	case *ir.Let:
 		mut := ""
 		if s.Var.Reassigned {
@@ -474,6 +500,14 @@ func (e *emitter) stmt(s ir.Stmt) {
 	case *ir.ExprStmt:
 		e.line("%s;", e.expr(s.X, natural))
 	case *ir.Return:
+		if s.Label != "" {
+			if s.Value == nil {
+				e.line("break %s;", label(s.Label))
+			} else {
+				e.line("break %s %s;", label(s.Label), e.expr(s.Value, owned))
+			}
+			return
+		}
 		if s.Value == nil {
 			e.line("return;")
 		} else {
@@ -536,18 +570,24 @@ func (e *emitter) destructure(s *ir.Destructure) {
 		names = append(names, name)
 	}
 	if s.Declare {
-		e.line("let (%s) = %s;", strings.Join(names, ", "), e.expr(s.Value, owned))
+		e.line("let (%s) = %s;", tupleItems(names), e.expr(s.Value, owned))
 		return
 	}
-	t := s.Value.Type().(*ir.Tuple)
+	var types []ir.Type
+	switch t := s.Value.Type().(type) {
+	case *ir.Tuple:
+		types = t.Elems
+	case *ir.Group:
+		types = t.Types
+	}
 	promote := false
 	for i, v := range s.Vars {
-		if v.Name != "_" && v.Type != t.Elems[i] {
+		if v.Name != "_" && v.Type != types[i] {
 			promote = true
 		}
 	}
 	if !promote {
-		e.line("(%s) = %s;", strings.Join(names, ", "), e.expr(s.Value, owned))
+		e.line("(%s) = %s;", tupleItems(names), e.expr(s.Value, owned))
 		return
 	}
 	var temps []string
@@ -558,13 +598,13 @@ func (e *emitter) destructure(s *ir.Destructure) {
 			temps = append(temps, e.fresh())
 		}
 	}
-	e.line("let (%s) = %s;", strings.Join(temps, ", "), e.expr(s.Value, owned))
+	e.line("let (%s) = %s;", tupleItems(temps), e.expr(s.Value, owned))
 	for i, v := range s.Vars {
 		if v.Name == "_" {
 			continue
 		}
 		value := temps[i]
-		if v.Type != t.Elems[i] {
+		if v.Type != types[i] {
 			value = e.some + "(" + value + ")"
 		}
 		e.line("%s = %s;", ident(v.Name), value)
@@ -703,6 +743,29 @@ func (e *emitter) operand(x ir.Expr, p int, right bool) string {
 
 func (e *emitter) expr(x ir.Expr, c ctx) string {
 	switch x := x.(type) {
+	case *ir.BlockExpr:
+		old, oldInd := e.sb, e.ind
+		e.sb = &strings.Builder{}
+		e.ind = oldInd
+		e.line("%s: {", label(x.Label))
+		e.stmts(x.Body)
+		e.line("}")
+		code := strings.TrimSpace(e.sb.String())
+		e.sb, e.ind = old, oldInd
+		if x.Type() == ir.String {
+			return adapt(code, c, false)
+		}
+		if ir.IsOwned(x.Type()) && c == view {
+			return "&(" + code + ")"
+		}
+		return code
+	case *ir.GroupValue:
+		var elems []string
+		for _, v := range x.Elems {
+			elems = append(elems, e.expr(v, owned))
+		}
+		return tupleCode(elems)
+
 	case *ir.ArrayLit:
 		var elems []string
 		for _, el := range x.Elems {
@@ -1014,6 +1077,9 @@ func (e *emitter) postfixBase(x ir.Expr) string {
 }
 
 func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
+	if temp, ok := x.(*ir.MutableTemp); ok {
+		return "&mut (" + e.expr(temp.X, owned) + ")"
+	}
 	if ir.IsCopy(p.Type) && p.Type.Kind() != ir.KStruct {
 		return e.expr(x, natural)
 	}
@@ -1064,6 +1130,12 @@ func (e *emitter) copyExpr(x ir.Expr) string {
 	switch x := x.(type) {
 	case *ir.Some:
 		return e.some + "(" + e.copyExpr(x.X) + ")"
+	case *ir.GroupValue:
+		var elems []string
+		for _, elem := range x.Elems {
+			elems = append(elems, e.copyExpr(elem))
+		}
+		return tupleCode(elems)
 	case *ir.TupleValue:
 		var elems []string
 		for _, elem := range x.Elems {
@@ -1219,3 +1291,12 @@ func (e *emitter) indexedAssign(place ir.Expr, op string, value ir.Expr) {
 	e.ind--
 	e.line("}")
 }
+
+func tupleItems(xs []string) string {
+	s := strings.Join(xs, ", ")
+	if len(xs) == 1 {
+		s += ","
+	}
+	return s
+}
+func tupleCode(xs []string) string { return "(" + tupleItems(xs) + ")" }

@@ -14,6 +14,7 @@ import (
 var prelude = map[string]bool{"stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true}
 
 type varInfo struct {
+	group *ir.GroupValue
 	v     *ir.Var
 	pos   syntax.Pos
 	fixed bool
@@ -114,6 +115,7 @@ func (c *checker) invalidate(v *ir.Var) {
 }
 
 type loopCtx struct {
+	out          *ir.Loop
 	label        string
 	depth        int
 	breaks       []*state
@@ -128,23 +130,55 @@ type loan struct {
 }
 
 type checker struct {
-	loans   []loan
-	structs map[string]*ir.Struct
-	errs    []syntax.Error
-	funcs   map[string]*ir.Func
-	fpos    map[string]syntax.Pos
-	scope   *scope
-	fn      *ir.Func
-	st      *state
-	loops   []*loopCtx
-	depth   map[*ir.Var]int
+	aliasActive   map[string]bool
+	aliasTypes    map[string]ir.Type
+	reserved      map[string]bool
+	aliases       map[string]*syntax.TypeExpr
+	slots         map[*ir.Func][]paramSlot
+	blockReturn   *blockReturn
+	serial        int
+	defaultActive map[syntax.Expr]bool
+	loans         []loan
+	structs       map[string]*ir.Struct
+	errs          []syntax.Error
+	funcs         map[string]*ir.Func
+	fpos          map[string]syntax.Pos
+	scope         *scope
+	fn            *ir.Func
+	st            *state
+	loops         []*loopCtx
+	depth         map[*ir.Var]int
 }
 
 // Check revisa un archivo y devuelve la IR, o los errores.
 func Check(f *syntax.File) (*ir.Program, []syntax.Error) {
 	c := &checker{funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}}
+	c.aliases = map[string]*syntax.TypeExpr{}
+	c.aliasActive = map[string]bool{}
+	c.aliasTypes = map[string]ir.Type{}
+	c.reserved = map[string]bool{}
+	c.reserveSyntax(f)
+	c.slots = map[*ir.Func][]paramSlot{}
+	c.defaultActive = map[syntax.Expr]bool{}
+	for _, d := range f.Types {
+		_, primitive := ir.Lookup(d.Name)
+		if c.aliases[d.Name] != nil || prelude[d.Name] || primitive || d.Name == "this" {
+			c.errf(d.Pos, "%s ya existe o está reservado", d.Name)
+			continue
+		}
+		c.aliases[d.Name] = d.Type
+	}
+
 	prog := &ir.Program{}
 	c.structDecls(f, prog)
+	for _, d := range f.Types {
+		if c.aliases[d.Name] == d.Type {
+			t := c.resolveType(&syntax.TypeExpr{Pos: d.Pos, Name: d.Name})
+			if t != ir.Invalid && t.Kind() != ir.KGroup {
+				c.errf(d.Pos, "type necesita una forma de grupo: type %s = { campos }", d.Name)
+			}
+		}
+	}
 	decls := map[*ir.Func]*syntax.FuncDecl{}
 	for _, d := range f.Funcs {
 		key := d.Name
@@ -160,7 +194,7 @@ func Check(f *syntax.File) (*ir.Program, []syntax.Error) {
 				sep = ":"
 			}
 			key = d.Receiver + sep + d.Name
-		} else if prelude[d.Name] || c.structs[d.Name] != nil || d.Name == "this" {
+		} else if prelude[d.Name] || c.structs[d.Name] != nil || c.aliases[d.Name] != nil || d.Name == "this" {
 			c.errf(d.Pos, "%s ya está reservado; usa otro nombre", d.Name)
 			continue
 		}
@@ -185,10 +219,8 @@ func Check(f *syntax.File) (*ir.Program, []syntax.Error) {
 		if owner != nil && !d.Associated {
 			fn.Receiver = &ir.Var{Name: "this", Type: owner, Param: true, Mode: d.ReceiverMark}
 		}
-		for _, p := range d.Params {
-			t := c.paramType(p.Type)
-			fn.Params = append(fn.Params, &ir.Var{Name: p.Name, Type: t, Param: true, Mode: p.Type.Mark})
-		}
+		c.signature(fn, d)
+
 		c.funcs[key], c.fpos[key], decls[fn] = fn, d.Pos, d
 		prog.Funcs = append(prog.Funcs, fn)
 	}
@@ -196,6 +228,19 @@ func Check(f *syntax.File) (*ir.Program, []syntax.Error) {
 		c.errf(syntax.Pos{Line: 1, Col: 1}, "falta main(): el programa arranca ahí")
 	} else if d := decls[main]; len(d.Params) > 0 || d.Ret != nil {
 		c.errf(d.Pos, "main() no recibe parámetros ni devuelve nada")
+	}
+	for _, d := range f.Types {
+		if te := c.groupSyntax(d.Type); te != nil {
+			g, ok := c.resolveType(d.Type).(*ir.Group)
+			if ok {
+				for i, f := range te.Fields {
+					if f.Default != nil {
+						x := c.defaultExpr(f.Default, g.Types[i])
+						c.assignable(x, g.Types[i], f.Default.ExprPos())
+					}
+				}
+			}
+		}
 	}
 	headerErrs := append([]syntax.Error(nil), c.errs...)
 	// Calcular la propiedad antes de la pasada final también admite llamadas adelantadas.
@@ -234,11 +279,9 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 		c.scope.vars["this"] = &varInfo{v: fn.Receiver, pos: d.Pos, fixed: fn.Receiver.Mode == ""}
 		c.depth[fn.Receiver] = 0
 	}
-	for i, p := range d.Params {
-		v := c.declare(p.Name, p.Pos, fn.Params[i].Type, true)
-		v.Param, v.Mode = true, p.Type.Mark
-		fn.Params[i] = v
-	}
+	c.blockReturn = nil
+	c.bindParams(fn, d)
+
 	fn.Body = c.block(d.Body)
 	if fn.Ret != ir.Void && fn.Ret != ir.Invalid && !c.st.dead {
 		c.errf(d.Body.End, "falta return: %s() debe devolver %s en todos los caminos", fn.Name, fn.Ret)
@@ -266,6 +309,8 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 		c.errf(pos, "%s ya existe (línea %d); zerulean no permite redeclarar ni tapar nombres: usa otro, o _%s si es re-inicializable", name, old.pos.Line, name)
 	case c.funcs[name] != nil:
 		c.errf(pos, "%s ya existe: es una función (línea %d)", name, c.fpos[name].Line)
+	case c.aliases[name] != nil:
+		c.errf(pos, "%s ya existe: es una forma de grupo", name)
 	case c.structs[name] != nil:
 		c.errf(pos, "%s ya existe: es un struct", name)
 	case name == "this":
@@ -304,6 +349,15 @@ func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	case *ir.Some:
 		x.X = c.consume(x.X, to, p)
 		return x
+	case *ir.GroupValue:
+		if x.Prepared {
+			return x
+		}
+		x.Prepared = true
+		for i, elem := range x.Elems {
+			x.Elems[i] = c.consume(elem, to, p)
+		}
+		return x
 	case *ir.TupleValue:
 		for i, elem := range x.Elems {
 			x.Elems[i] = c.consume(elem, to, p)
@@ -329,6 +383,8 @@ func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		c.errf(p, "%s tiene un préstamo activo; usa clone %s", v.Name, v.Name)
 		return x
 	}
+	c.useRoot(&varInfo{v: v}, p)
+	c.usePath(v, path, p)
 	c.checkLoans(v, path, "*", p)
 	if path == "" {
 		c.st.moved[v] = movedAt{pos: p, to: to}

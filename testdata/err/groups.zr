@@ -1,0 +1,64 @@
+type Shape = { value: i32 }
+struct Storage { options: Shape } // ERROR: un grupo no se guarda en campos
+badArray(xs: [Shape]) { } // ERROR: un grupo no se guarda en arrays
+badMark(args: &Shape) { } // ERROR: un grupo no lleva marcas
+badOptional(args: Shape?) { } // ERROR: un grupo no lleva marcas
+nested(args: { inner: Shape }) { } // ERROR: todavía no: grupos anidados
+collision(value: i32, { value: i32 }) { } // ERROR: value ya existe
+duplicate({ value: i32, value: i32 }) { } // ERROR: campo value repetido
+badDefault({ value: i32 = "bad" }) { } // ERROR: esperaba i32
+recursiveDefault({ value: i32 = recursiveDefault({}) }): i32 { return value } // ERROR: default recursivo
+required({ value: i32 }) { }
+returned(): { value: i32 } { return { value: 1 } }
+other({ second: i32 }) { }
+mixed({ value: i32 }, text: string, { second: i32 }) { }
+consumeBoth({ first: *string, second: string }) { }
+exclusive({ first: &[i32], second: &[i32] }) { }
+borrowThenCall({ items: [i32], n: i32 }) { }
+take(xs: *[i32]): i32 { return xs.len }
+normalReturn(): i32 { return ({ value: 1 }) } // ERROR: esperaba i32
+groupReturn(): { value: i32 } { return {} } // ERROR: falta el campo value
+extraReturn(): { value: i32 } { return { value: 1, extra: 2 } } // ERROR: campo de más: extra
+wrongReturn(): { value: i32 } { return { value: "bad" } } // ERROR: esperaba i32
+normalToGroup(): { value: i32 } { return 1 } // ERROR: esperaba {value: i32}
+doubleReturn(): { first: string, second: string } {
+  text := "owned"
+  return { first: text, second: text } // ERROR: ya no tiene valor
+}
+main() {
+  required({}) // ERROR: falta el campo value
+  required({ value: 1, extra: 2 }) // ERROR: campo de más: extra
+  required({ value: "wrong" }) // ERROR: esperaba i32
+  required({ value: 1, value: 2 }) // ERROR: campo value repetido
+  required(1) // ERROR: esperaba un grupo
+  required(returned()) // ERROR: todavía no: pasar un grupo calculado directamente
+  opts := ({ value: 1 })
+  other(opts) // ERROR: falta el campo second
+  mixed({ second: 1 }, "middle", { value: 2 }) // ERROR: campo de más
+  typed: i32 = ({ value: 1 }) // ERROR: esperaba i32
+  values := [({ value: 1 })] // ERROR: un grupo no se guarda en arrays
+  { absent } := opts // ERROR: el grupo no tiene el campo absent
+  { value, value } := opts // ERROR: value aparece dos veces
+  { missing } := 1 // ERROR: necesitas un grupo
+  name := "owned"
+  consumeBoth({ second: name, first: name }) // ERROR: ya no tiene valor
+  xs := [1]
+  exclusive({ first: xs, second: xs }) // ERROR: préstamo activo
+  ys := [2]
+  borrowThenCall({ items: ys, n: take(ys) }) // ERROR: préstamo activo
+  text := "owned"
+  twice := ({ first: text, second: text }) // ERROR: ya no tiene valor
+  captured := "owned"
+  blockGroup := { return ({ value: captured }) }
+  stdo.line(captured) // ERROR: ya no tiene valor
+  ownedGroup := ({ word: "owned" })
+  { word } := ownedGroup
+  stdo.line(ownedGroup.word) // ERROR: ya no tiene valor
+  fixed! := ({ n: 1 })
+  fixed.n = 2 // ERROR: es fija
+  fixed = ({ n: 2 }) // ERROR: no se reasigna
+  noReturn := { local := 1 } // ERROR: este bloque no devuelve nada
+  partial := { if true { return 1 } } // ERROR: este bloque no devuelve nada
+  infinite: i32 = { for { } } // ERROR: este bloque no devuelve nada
+  bareReturn := { return } // ERROR: este bloque necesita return con un valor
+}

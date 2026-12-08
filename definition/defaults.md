@@ -91,3 +91,28 @@ Formato: regla · referente · ejemplo corto.
 - `zer build archivo.zr` genera un proyecto cargo en `.zer/` y lo compila. · Go `go build`
 - `zer run archivo.zr` compila y corre. · `go run` / `cargo run`
 - `zer emit archivo.zr` imprime el Rust generado (para depurar).
+
+## Grupos y bloques
+
+- Los argumentos de grupo y los campos de un retorno de grupo se evalúan en el orden
+  de su firma, después de asociarlos por nombre. Un grupo local inferido se inicializa
+  en el orden escrito. · Rust (argumentos y componentes de tupla de izquierda a derecha),
+  aplicado al aplanado de zerulean
+- Los defaults se comprueban aunque ninguna llamada los omita; se ejecutan una vez
+  por campo omitido y llamada. Sus nombres se resuelven en el módulo de la declaración,
+  sin capturar locales de quien llama. Referirse a otros parámetros todavía no está
+  soportado. · TS (scope léxico de los defaults), limitado al módulo en este slice
+- `campo?: T` puede omitirse y recibe `nil`; `campo: T?` sigue siendo requerido.
+  · TS (propiedad opcional), Rust `Option::None`
+- `{ b, a } := grupo` asocia por nombre, permite un subconjunto y descarta los demás
+  componentes. `{ b, a } = grupo` reasigna los destinos existentes. · TS (destructuring
+  por nombre), Rust (evaluación única y descarte)
+- Un grupo local posee variables independientes; guardarlo mueve sus campos propios,
+  y reasignarlo exige la misma forma. Sus campos también pueden reasignarse.
+  · Rust (movimientos y asignación de variables)
+- Omitir un campo con default u opcional que pide `&T` crea un temporal mutable para
+  esa llamada; `clone grupo` copia cada campo. · Rust (préstamos de temporales y `Clone`)
+- En una función con retorno declarado de grupo, `return { a: valor }` construye ese
+  grupo; un bloque con statements conserva su propio `return`. En otros valores sueltos,
+  un grupo se escribe `({ a: valor })`. · TS (literal contextual y paréntesis para separar
+  objetos de bloques), con la regla de posición de zerulean
