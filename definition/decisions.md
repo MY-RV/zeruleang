@@ -1908,7 +1908,7 @@ t := async(): i32 { … }        // Async<i32>: el tipo es del body, la envoltur
 n := checked: i32 { … }        // i32?, error?
 ```
 
-- Pendiente: dónde va el tipo en headers encadenados.
+- En headers encadenados: ver "Bloques: referencia" § 6.
 
 ### Directo vs pasamanos
 
@@ -2014,6 +2014,12 @@ thread for() checked lock(x) { … }
   (`if` sin `else`, `for` que termina, `break`), `T?`.
 - **Tipado:** `type#tag(args): T { }`, o el tipo en la variable. El tipo escrito manda: con `: T`
   todos los caminos deben devolver.
+- **En una cadena** (Minor 2026-12-08): el tipo va en cualquier header que genere el valor, o,
+  más elegante, en el que escucha:
+
+```zr
+exists: bool? = for (r in rows) for (c in r) if (c == x) => true
+```
 - **Transporte:**
   - **directo** (cadena con un solo `=>`): el `return` atraviesa los bloques de flujo hasta el
     que escucha: `exists := (for (r in rows) for (c in r) if (c == x) => true) ?? false`.
@@ -2043,7 +2049,6 @@ salida (transparente o qué envoltura) y la forma de sus `args`. Sintaxis: pendi
 
 ### Pendiente
 
-- Dónde va el tipo `: T` en una cadena de headers.
 - A qué bloque de una cadena le pertenece el `rescue` final.
 
 ---
