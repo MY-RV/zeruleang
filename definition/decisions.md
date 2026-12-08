@@ -1774,6 +1774,43 @@ Decidido 2026-12-07 (Minor).
 - Primer milestone: un **slice mínimo** (funciones, variables, `if`, `for`, `stdo.line`)
   que llega hasta un ejecutable. Después, crecer hacia una cola de trabajos (`preview/`).
 
+
+## Structs anónimos en campos: sub-structs
+
+Decidido por Minor 2026-12-08. Si un campo de un struct tiene como tipo un struct sin nombre,
+ese struct se crea solo como sub-struct y se nombra por la ruta: **padre + nombre del campo**.
+No se declara aparte.
+
+```zr
+struct Usuario {
+  nombre: string
+  direccion: {
+    calle: string
+    numero: i32
+  }
+}
+
+u.direccion.calle                    // acceso normal
+guardar(d: Usuario.direccion) { … }  // el tipo existe sin definirlo
+```
+
+- En un campo, `{ … }` no puede ser grupo (los grupos no se guardan en campos): la posición
+  decide, igual que en "Bloque vs grupo".
+- Reemplaza la forma inventada `struct Job.Limits { … }` del preview.
+
+## `switch` sobre un enum: el caso sin el nombre del enum
+
+Decidido por Minor 2026-12-08, como Java: en las ramas basta el nombre del caso.
+
+```zr
+switch p {
+  High => stdo.line("urgente")
+  Low, Normal => stdo.line("normal")
+}
+```
+
+- `Priority.High =>` también vale.
+
 ---
 
 # Propuestas de la IA (PENDIENTES de aprobación de Minor)
