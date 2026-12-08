@@ -1968,7 +1968,7 @@ type#tag(args): T { body } rescue(e) { }
 - Una llamada a función es un bloque (el de la función): `async f()` no es una forma corta, es la
   forma directa. `async { f() }` / `async { return f() }` son boilerplate → warning
   "bloque innecesario".
-- `=> expr` no es un bloque: no lleva security propia.
+- `=> expr` no es un bloque: no lleva security propia; un `rescue` después de él es del header (§ 8).
 
 ### 3. Familias
 
@@ -2039,6 +2039,13 @@ exists: bool? = for (r in rows) for (c in r) if (c == x) => true
 ### 8. Security
 
 - Todo bloque acepta `rescue(e) { }`; atrapa limitaciones y `raise` de su body (dinámico).
+- **El `rescue` pertenece al bloque más cercano** (Minor 2026-12-08). En una cadena, al de más
+  adentro. Como `=> expr` no es un bloque, un `rescue` después de `=> expr` es del header de ese body.
+- La security también es un bloque: `rescue(e) { … }` o, de una línea, `rescue => valor`.
+
+```zr
+n := if (c == x) => x / y rescue => 0     // y == 0: el if da 0
+```
 - Los errores de datos (`err`) nunca llegan al `rescue`: son valores.
 
 ### 9. Para macros
@@ -2047,9 +2054,6 @@ Una macro que crea una palabra nueva declara lo mismo que tienen las palabras de
 familia (flujo o comportamiento), qué corta (`return`, `break`, `continue`), qué hace con la
 salida (transparente o qué envoltura) y la forma de sus `args`. Sintaxis: pendiente.
 
-### Pendiente
-
-- A qué bloque de una cadena le pertenece el `rescue` final.
 
 ---
 
