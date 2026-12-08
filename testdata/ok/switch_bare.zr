@@ -1,0 +1,16 @@
+enum Priority { Low, Normal, High }
+
+label(p: Priority): string => switch p {
+  High => "urgente"
+  Low, Normal => "normal"
+}
+
+main() {
+  for p in Priority {
+    stdo.line("{p}: {label(p)}")
+  }
+  switch Priority.Low {
+    Priority.Low => stdo.line("calificado también vale")
+    else => stdo.line("otro")
+  }
+}

@@ -65,7 +65,21 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 			hasElse = true
 		} else {
 			for _, k := range b.Keys {
-				x := c.expr(k, t)
+				var x ir.Expr
+				// Como Java: en un switch de enum basta el nombre del caso (High =>).
+				if en, ok := t.(*ir.Enum); ok {
+					if id, ok := k.(*syntax.Ident); ok {
+						if ec := en.Case(id.Name); ec != nil {
+							x = ec
+						} else {
+							c.errf(id.Pos, "%s no es un caso de %s", id.Name, en.Name)
+							x = bad
+						}
+					}
+				}
+				if x == nil {
+					x = c.expr(k, t)
+				}
 				c.assignable(x, t, k.ExprPos())
 				key, ok := switchKey(x)
 				if !ok && x.Type() != ir.Invalid {

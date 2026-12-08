@@ -1,0 +1,12 @@
+enum Priority { Low, High }
+
+main() {
+  p := Priority.Low
+  switch p {
+    Medium => stdo.line("x")   // ERROR: Medium no es un caso de Priority
+    else => stdo.line("y")
+  }
+  switch p {                   // ERROR: switch no cubre Priority.High
+    Low => stdo.line("bajo")
+  }
+}
