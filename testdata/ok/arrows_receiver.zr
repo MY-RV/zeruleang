@@ -1,0 +1,8 @@
+struct Item { n: i32 }
+Item.read(): i32 {
+  f := () => this.n
+  implicit := () => n
+  stdo.line(implicit())
+  return f()
+}
+main() { x := Item { n: 5 }; stdo.line(x.read()) }

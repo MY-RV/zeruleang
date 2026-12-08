@@ -77,7 +77,9 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 			e.line("crate::zr_rt::%s_fn(%s)", launch, callback)
 		} else {
 			body := &ir.Block{Rescue: task.Rescue}
-			if task.Call != nil {
+			if task.Invoke != nil {
+				body.Stmts = []ir.Stmt{&ir.Return{Label: task.Label, Value: task.Invoke}}
+			} else if task.Call != nil {
 				body.Stmts = []ir.Stmt{&ir.Return{Label: task.Label, Value: task.Call}}
 			} else {
 				body.Stmts = []ir.Stmt{task.Print}

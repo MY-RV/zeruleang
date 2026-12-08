@@ -39,6 +39,7 @@ const (
 	KTypeParam
 	KIterator
 	KAsync
+	KFunction
 )
 
 // Type es un tipo de zerulean. Los tipos se internan: dos tipos iguales son el mismo
@@ -176,11 +177,12 @@ type Struct struct {
 }
 
 type Field struct {
-	Vis      string
-	Name     string
-	Type     Type
-	Fixed    bool // n!: T
-	Optional bool // n?: T
+	CallbackPattern *Function
+	Vis             string
+	Name            string
+	Type            Type
+	Fixed           bool // n!: T
+	Optional        bool // n?: T
 }
 
 func (s *Struct) Kind() Kind { return KStruct }
@@ -302,13 +304,14 @@ type Func struct {
 }
 
 type Var struct {
-	Generic    bool
-	Mode       string // "" préstamo, "&" exclusivo, "*" valor
-	Name       string
-	Type       Type
-	Param      bool // parámetro
-	Borrowed   bool // elemento prestado de un for; los parámetros usan Mode
-	Reassigned bool // se reasigna o modifica después de declararla
+	CallbackPattern *Function
+	Generic         bool
+	Mode            string // "" préstamo, "&" exclusivo, "*" valor
+	Name            string
+	Type            Type
+	Param           bool // parámetro
+	Borrowed        bool // elemento prestado de un for; los parámetros usan Mode
+	Reassigned      bool // se reasigna o modifica después de declararla
 }
 
 type Block struct {
@@ -741,6 +744,7 @@ type OptionalField struct {
 func (e *OptionalField) Type() Type { return OptionalOf(e.T) }
 
 type Defer struct {
+	Inputs   []*Let
 	Target   string
 	Body     *Block
 	Captures []*Var
@@ -821,6 +825,9 @@ func Instantiate(base *Struct, args []Type) *Struct {
 	for _, f := range base.Fields {
 		nf := *f
 		nf.Type = Substitute(f.Type, sub)
+		if ft, ok := f.Type.(*Function); ok {
+			nf.CallbackPattern = ft
+		}
 		st.Fields = append(st.Fields, &nf)
 	}
 	st.Small = instanceSmall(st)
@@ -829,6 +836,14 @@ func Instantiate(base *Struct, args []Type) *Struct {
 }
 func Substitute(t Type, sub map[*TypeParam]Type) Type {
 	switch t := t.(type) {
+	case *Function:
+		ps := make([]*Var, len(t.Params))
+		for i, p := range t.Params {
+			q := *p
+			q.Type = Substitute(p.Type, sub)
+			ps[i] = &q
+		}
+		return FunctionOf(ps, Substitute(t.Ret, sub), t.Mode)
 	case *TypeParam:
 		if a := sub[t]; a != nil {
 			return a
@@ -892,6 +907,9 @@ func RefreshInstances() {
 			for _, f := range base.Fields {
 				nf := *f
 				nf.Type = Substitute(f.Type, sub)
+				if ft, ok := f.Type.(*Function); ok {
+					nf.CallbackPattern = ft
+				}
 				fields = append(fields, &nf)
 			}
 			st.Fields = fields
@@ -930,4 +948,128 @@ func instanceSmall(st *Struct) bool {
 		}
 	}
 	return true
+}
+
+// Function es una firma internada. Mode indica lectura, exclusivo o una sola entrega.
+type Function struct {
+	Params []*Var
+	Ret    Type
+	Mode   string
+}
+
+func (*Function) Kind() Kind { return KFunction }
+func (t *Function) String() string {
+	var ps []string
+	for _, p := range t.Params {
+		ps = append(ps, p.Mode+p.Type.String())
+	}
+	return t.Mode + "(" + strings.Join(ps, ", ") + ") => " + t.Ret.String()
+}
+
+var functions = map[string]*Function{}
+
+func FunctionOf(params []*Var, ret Type, mode string) *Function {
+	key := fmt.Sprintf("%s/%p", mode, ret)
+	for _, p := range params {
+		mode := p.Mode
+		if IsPrimitive(p.Type) && p.Type != String {
+			mode = ""
+		}
+		key += fmt.Sprintf("/%s:%p", mode, p.Type)
+	}
+	if t := functions[key]; t != nil {
+		return t
+	}
+	ps := make([]*Var, len(params))
+	for i, p := range params {
+		q := &Var{Type: p.Type, Mode: p.Mode, Param: true}
+		if IsPrimitive(p.Type) && p.Type != String {
+			q.Mode = ""
+		}
+		_, q.Generic = p.Type.(*TypeParam)
+		ps[i] = q
+	}
+	t := &Function{Params: ps, Ret: ret, Mode: mode}
+	functions[key] = t
+	return t
+}
+
+type Capture struct {
+	Var   *Var
+	Path  string
+	Value Expr
+	Mode  string
+}
+type Arrow struct {
+	Line, Col int
+	T         *Function
+	Func      *Func
+	Captures  []Capture
+	Own       bool
+	Scope     string
+}
+
+func (e *Arrow) Type() Type { return e.T }
+
+type FuncRef struct {
+	Line, Col int
+	Func      *Func
+	T         *Function
+}
+
+func (e *FuncRef) Type() Type { return e.T }
+
+type Invoke struct {
+	Mode string
+	Fun  Expr
+	Args []Expr
+	T    *Function
+}
+
+func (e *Invoke) Type() Type { return e.T.Ret }
+
+// IsCloneable excluye funciones: la firma no promete una copia de sus capturas.
+func IsCloneable(t Type) bool {
+	seen := map[Type]bool{}
+	var check func(Type) bool
+	check = func(t Type) bool {
+		if seen[t] {
+			return true
+		}
+		seen[t] = true
+		switch t := t.(type) {
+		case *Function:
+			return false
+		case *Array:
+			return check(t.Elem)
+		case *Optional:
+			return check(t.Elem)
+		case *Struct:
+			for _, f := range t.Fields {
+				if !check(f.Type) {
+					return false
+				}
+			}
+		case *Tuple:
+			for _, e := range t.Elems {
+				if !check(e) {
+					return false
+				}
+			}
+		case *Group:
+			for _, e := range t.Types {
+				if !check(e) {
+					return false
+				}
+			}
+		case *Union:
+			for _, m := range t.Members {
+				if !check(m.Type) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	return check(t)
 }

@@ -1,0 +1,13 @@
+run(f: &() => i32): i32 { return f() }
+main() {
+  n := 0
+  f := () => { n += 1; return n }
+  stdo.line(f())
+  stdo.line(run(f))
+  g := f
+  stdo.line(g())
+  {
+    m := 4
+    stdo.line(run(() => { m += 1; return m }))
+  }
+}

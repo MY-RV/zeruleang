@@ -1,0 +1,7 @@
+struct Pair { left: string; right: string }
+main() {
+  p := Pair { left: "L", right: "R" }
+  take := () => p.left
+  stdo.line(p.right)
+  stdo.line(take())
+}

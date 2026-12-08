@@ -32,17 +32,22 @@ type movedAt struct {
 
 // state: qué variables ya no tienen valor en este punto del flujo.
 type state struct {
-	moved map[*ir.Var]movedAt
-	known map[*ir.Var]bool    // presencia comprobada de una local opcional
-	pairs map[*ir.Var]*ir.Var // pareja o valor o error, mientras ninguno cambie
-	holes map[*ir.Var]map[string]movedAt
-	dead  bool // después de return/break/continue: no se llega aquí
+	arrowLoans map[*ir.Arrow][]loan
+	moved      map[*ir.Var]movedAt
+	known      map[*ir.Var]bool    // presencia comprobada de una local opcional
+	pairs      map[*ir.Var]*ir.Var // pareja o valor o error, mientras ninguno cambie
+	holes      map[*ir.Var]map[string]movedAt
+	dead       bool // después de return/break/continue: no se llega aquí
 }
 
 func (s *state) copy() *state {
 	n := &state{moved: make(map[*ir.Var]movedAt, len(s.moved)), dead: s.dead, holes: map[*ir.Var]map[string]movedAt{}}
 	for k, v := range s.moved {
 		n.moved[k] = v
+	}
+	n.arrowLoans = map[*ir.Arrow][]loan{}
+	for a, loans := range s.arrowLoans {
+		n.arrowLoans[a] = loans
 	}
 	n.known = map[*ir.Var]bool{}
 	n.pairs = map[*ir.Var]*ir.Var{}
@@ -63,7 +68,7 @@ func (s *state) copy() *state {
 
 // merge une caminos: una variable movida en cualquiera queda movida.
 func merge(ss ...*state) *state {
-	out := &state{moved: map[*ir.Var]movedAt{}, holes: map[*ir.Var]map[string]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, dead: true}
+	out := &state{arrowLoans: map[*ir.Arrow][]loan{}, moved: map[*ir.Var]movedAt{}, holes: map[*ir.Var]map[string]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, dead: true}
 	for _, s := range ss {
 		if s.dead {
 			continue
@@ -88,6 +93,9 @@ func merge(ss ...*state) *state {
 			}
 		}
 		out.dead = false
+		for a, loans := range s.arrowLoans {
+			out.arrowLoans[a] = loans
+		}
 		for v, hs := range s.holes {
 			if out.holes[v] == nil {
 				out.holes[v] = map[string]movedAt{}
@@ -138,6 +146,10 @@ type loan struct {
 type checker struct {
 	taskPositions     map[ir.Expr]syntax.Pos
 	taskReturn        *blockReturn
+	arrow             *captureContext
+	ownArrow          bool
+	closures          map[*ir.Var][]*ir.Arrow
+	escaping          map[string]bool
 	deferViews        map[*ir.Var]bool
 	deferredMut       map[string]map[*ir.Var]bool
 	deferReturns      []*blockReturn
@@ -197,9 +209,14 @@ func (c *checker) errf(p syntax.Pos, f string, a ...any) {
 
 func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.fn = fn
+	c.arrow = nil
+	c.ownArrow = false
+	c.closures = map[*ir.Var][]*ir.Arrow{}
 	c.typeParams = c.functionTypes(fn)
+	c.escaping = c.arrowEscapes(d.Body)
 	c.scope = &scope{vars: map[string]*varInfo{}}
 	c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}}
+	c.st.arrowLoans = map[*ir.Arrow][]loan{}
 	c.loops = nil
 	c.loans = nil
 	if fn.Receiver != nil {
@@ -274,6 +291,7 @@ func (c *checker) pop()  { c.scope = c.scope.parent }
 
 // use: leer una variable que ya se movió es error.
 func (c *checker) use(vi *varInfo, p syntax.Pos) {
+	c.capture(vi.v, "")
 	c.useRoot(vi, p)
 	c.usePath(vi.v, "", p)
 }
@@ -291,6 +309,9 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 
 // consume: guardar o devolver una variable dueña la mueve (x := y mueve).
 func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
+	if to != "local arrow" && to != "el ternario" && to != "el bloque" {
+		c.escapeClosure(x, p)
+	}
 	switch x := x.(type) {
 	case *ir.UnionConvert:
 		x.X = c.consume(x.X, to, p)
@@ -338,6 +359,10 @@ func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		return &ir.Clone{X: x}
 	}
 	if v.Borrowed || v.Param && v.Mode != "*" || fixedPath(x) || indexed(x) || optionalField(x) {
+		if !ir.IsCloneable(x.Type()) {
+			c.errf(p, "todavía no: copiar una función desde un préstamo; entrega el valor con * en la firma o usa su dueño directamente")
+			return x
+		}
 		_, directIndex := x.(*ir.Index)
 		if _, unwrapped := x.(*ir.Unwrap); !unwrapped && ((x.Type() == ir.String || x.Type().Kind() == ir.KArray) && path == "" || x.Type().Kind() == ir.KArray && directIndex) {
 			return x
@@ -356,6 +381,7 @@ func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	c.useRoot(&varInfo{v: v}, p)
 	c.usePath(v, path, p)
 	c.checkLoans(v, path, "*", p)
+	c.capturePlace(x, "*")
 	if path == "" {
 		c.st.moved[v] = movedAt{pos: p, to: to}
 		c.invalidate(v)

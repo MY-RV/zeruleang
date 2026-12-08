@@ -11,7 +11,7 @@ main() {
   }
   deferred: i32? = 1
   if deferred != nil {
-    defer { stdo.line(deferred + 1) } // ERROR: puede estar vacío
+    defer { stdo.line(deferred + 1) } // ERROR: puede estar vacío // WARNING: bloque innecesario: escribe defer f(…)
     deferred = nil
   }
   changed: i32? = 1
@@ -22,7 +22,7 @@ main() {
   maybe: i32? = nil
   _, checkedErr := checked { return maybe } // ERROR: checked necesita un valor presente
   owned := "hola"
-  defer { stdo.line(owned) }
+  defer { stdo.line(owned) } // WARNING: bloque innecesario: escribe defer f(…)
   taken := owned // ERROR: defer pendiente
   n, err := bad(true)
   if err == nil { stdo.line(n + 1) } // ERROR: puede estar vacío

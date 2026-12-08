@@ -36,6 +36,17 @@ func (c *checker) optionalExpr(e syntax.Expr) ir.Expr {
 
 func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
 	got := x.Type()
+	if g, ok := got.(*ir.Function); ok {
+		if w, ok := want.(*ir.Function); ok {
+			if functionFits(g, w) {
+				return
+			}
+			if capability(g.Mode) > capability(w.Mode) {
+				c.errf(p, "la arrow necesita %s en su tipo de función: modifica o entrega capturas; usa %s%s", g.Mode, g.Mode, w)
+				return
+			}
+		}
+	}
 	if got == ir.Invalid || want == ir.Invalid || got == ir.Never || got == want {
 		return
 	}
@@ -198,6 +209,8 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	switch e := e.(type) {
 	case *syntax.TaskExpr:
 		return c.task(e, want)
+	case *syntax.Arrow:
+		return c.arrowExpr(e, want)
 	case *syntax.AsExpr:
 		target := c.resolveType(e.Target)
 		u, ok := target.(*ir.Union)
@@ -270,13 +283,17 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.StringLit:
 		return c.stringLit(e)
 	case *syntax.Ident:
-		return c.ident(e)
+		return c.functionValue(e, want)
 	case *syntax.Binary:
 		return c.binary(e, want)
 	case *syntax.Unary:
 		return c.unary(e, want)
 	case *syntax.CloneExpr:
 		x := c.expr(e.X, want)
+		if !ir.IsCloneable(x.Type()) {
+			c.errf(e.Pos, "todavía no: clone de una función o de un valor que contiene funciones")
+			return bad
+		}
 		if x.Type() == ir.Void {
 			c.errf(e.Pos, "no hay valor que clonar")
 			return bad
@@ -703,6 +720,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		if fn == nil {
 			if c.lookup(f.Name) != nil {
 				recv = c.expr(f, ir.Invalid)
+				if x := c.invoke(recv, e.Args, e.Pos); x != nil {
+					return x
+				}
 				fn = c.method(recv.Type(), "[call]", false)
 				if fn == nil {
 					c.errf(f.Pos, "%s no es una función; agrega [call]", f.Name)
@@ -757,6 +777,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				c.errf(f.Pos, "%s no tiene la función asociada %s", id.Name, f.Name)
 			}
 		} else {
+			if _, ok := c.typeHint(f).(*ir.Function); ok {
+				return c.invoke(c.expr(f, ir.Invalid), e.Args, e.Pos)
+			}
 			recv = c.expr(f.X, ir.Invalid)
 			if _, ok := recv.Type().(*ir.Async); ok {
 				return c.taskJoin(e, f, recv)
@@ -780,6 +803,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 	default:
 		recv = c.expr(fun, ir.Invalid)
+		if x := c.invoke(recv, e.Args, e.Pos); x != nil {
+			return x
+		}
 		fn = c.method(recv.Type(), "[call]", false)
 		if fn == nil {
 			c.errf(e.Pos, "eso no se puede llamar; agrega [call]")
@@ -828,6 +854,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			}
 		}
 		v, path := place(x)
+		if mode != "*" {
+			c.borrowArrow(x, p)
+		}
 		if mode == "*" {
 			return c.consume(x, fn.Name+"()", p)
 		}
@@ -860,7 +889,15 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			continue
 		}
 		wantParam := param.Type
-		x := c.expr(a, wantParam)
+		if ft, ok := wantParam.(*ir.Function); ok {
+			wantParam = ir.FunctionOf(ft.Params, ft.Ret, param.Mode)
+		}
+		var x ir.Expr
+		if param.Mode == "*" {
+			x = c.ownedExpr(a, wantParam)
+		} else {
+			x = c.expr(a, wantParam)
+		}
 		if param.Mode == "&" {
 			if id, ok := unparen(a).(*syntax.Ident); ok {
 				if vi := c.lookup(id.Name); vi != nil && vi.v.Type == param.Type && vi.v.Type.Kind() == ir.KOptional {
@@ -1046,7 +1083,25 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		return ir.String
 	case *syntax.BoolLit:
 		return ir.Bool
+	case *syntax.Arrow:
+		if e.Ret != nil {
+			var ps []*ir.Var
+			for _, p := range e.Params {
+				if p.Type == nil {
+					return ir.Invalid
+				}
+				ps = append(ps, &ir.Var{Type: c.paramType(p.Type), Mode: p.Type.Mark})
+			}
+			return ir.FunctionOf(ps, c.resolveType(e.Ret), "")
+		}
+		return ir.Invalid
 	case *syntax.Ident:
+		if fn := c.funcs[e.Name]; fn != nil {
+			if len(fn.TypeParams) > 0 {
+				return ir.Invalid
+			}
+			return ir.FunctionOf(fn.Params, fn.Ret, "")
+		}
 		if c.fn != nil && c.fn.Receiver != nil {
 			if st, ok := c.fn.Owner.(*ir.Struct); ok {
 				if f := st.FieldByName(e.Name); f != nil && c.lookup(e.Name) == nil {
@@ -1063,6 +1118,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return v.v.Type
 		}
 	case *syntax.Call:
+		if ft, ok := c.typeHint(e.Fun).(*ir.Function); ok {
+			return ft.Ret
+		}
 		fun := e.Fun
 		var explicit []*syntax.TypeExpr
 		if app, ok := fun.(*syntax.TypeApply); ok {

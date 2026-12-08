@@ -395,7 +395,28 @@ func (ps *parser) typeAtom() *TypeExpr {
 	if ps.at(AND) || ps.at(MUL) {
 		te.Mark = ps.next().Text
 	}
-	if ps.at(LBRACE) {
+	if ps.at(LPAREN) {
+		te.Function = true
+		ps.next()
+		ps.skipNewlines()
+		for !ps.at(RPAREN) {
+			p := &Param{Pos: ps.tok().Pos}
+			if ps.at(IDENT) && ps.peek(1) == COLON {
+				p.Name = ps.next().Text
+				ps.next()
+			}
+			p.Type = ps.typeExpr()
+			te.Params = append(te.Params, p)
+			ps.skipNewlines()
+			if !ps.at(RPAREN) {
+				ps.expect(COMMA)
+				ps.skipNewlines()
+			}
+		}
+		ps.expect(RPAREN)
+		ps.expect(ARROW)
+		te.Ret = ps.typeExpr()
+	} else if ps.at(LBRACE) {
 		te.Group = true
 		ps.next()
 		ps.skipNewlines()
@@ -509,7 +530,17 @@ func (ps *parser) stmt() Stmt {
 		return s
 	case DEFER:
 		ps.next()
-		return &DeferStmt{Pos: t.Pos, Label: t.Label, Function: t.HasLabel && t.Label == "", Body: ps.block()}
+		s := &DeferStmt{Pos: t.Pos, Label: t.Label, Function: t.HasLabel && t.Label == ""}
+		if ps.at(LBRACE) {
+			s.Body = ps.block()
+		} else {
+			call, ok := ps.postfix(ps.primary()).(*Call)
+			if !ok {
+				ps.fail(t.Pos, "defer necesita un bloque o una llamada")
+			}
+			s.Call, s.Rescue = call, ps.rescue()
+		}
+		return s
 	case HASH:
 		ps.next()
 		name := ps.expect(IDENT).Text
@@ -938,6 +969,9 @@ func (ps *parser) primary() Expr {
 		b := ps.block()
 		return &BlockExpr{Pos: t.Pos, Body: b}
 	case LPAREN:
+		if ps.looksArrow() {
+			return ps.arrow()
+		}
 		ps.next()
 		ps.skipNewlines()
 		oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
@@ -1398,4 +1432,73 @@ func (ps *parser) receiverGenericPart() (ok bool) {
 	}()
 	ps.typeArgs()
 	return ps.at(DOT) || ps.at(COLON)
+}
+
+// Solo la lista de parámetros seguida de => (o : retorno =>) inicia una arrow.
+func (ps *parser) looksArrow() (ok bool) {
+	trial := *ps
+	trial.toks = append([]Token(nil), ps.toks...)
+	var errs []Error
+	trial.errs = &errs
+	defer func() {
+		if r := recover(); r != nil {
+			if _, yes := r.(bail); !yes {
+				panic(r)
+			}
+			ok = false
+		}
+	}()
+	trial.expect(LPAREN)
+	trial.skipNewlines()
+	for !trial.at(RPAREN) {
+		trial.expect(IDENT)
+		if trial.at(COLON) {
+			trial.next()
+			trial.typeExpr()
+		}
+		trial.skipNewlines()
+		if !trial.at(RPAREN) {
+			trial.expect(COMMA)
+			trial.skipNewlines()
+		}
+	}
+	trial.expect(RPAREN)
+	if trial.at(COLON) {
+		trial.next()
+		trial.typeExpr()
+	}
+	return len(errs) == 0 && trial.at(ARROW)
+}
+func (ps *parser) arrow() Expr {
+	a := &Arrow{Pos: ps.expect(LPAREN).Pos}
+	ps.skipNewlines()
+	for !ps.at(RPAREN) {
+		n := ps.expect(IDENT)
+		p := &Param{Pos: n.Pos, Name: n.Text}
+		if ps.at(COLON) {
+			ps.next()
+			p.Type = ps.typeExpr()
+		}
+		a.Params = append(a.Params, p)
+		ps.skipNewlines()
+		if !ps.at(RPAREN) {
+			ps.expect(COMMA)
+			ps.skipNewlines()
+		}
+	}
+	ps.expect(RPAREN)
+	if ps.at(COLON) {
+		ps.next()
+		a.Ret = ps.typeExpr()
+	}
+	ps.expect(ARROW)
+	oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
+	ps.noStructLit, ps.ternaryMiddle = false, false
+	if ps.at(LBRACE) {
+		a.Body = ps.block()
+	} else {
+		a.Value = ps.expr()
+	}
+	ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
+	return a
 }

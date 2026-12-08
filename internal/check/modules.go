@@ -558,6 +558,16 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				}
 			}
 			ir.Walk(fn.Body, func(node any) bool {
+				switch value := node.(type) {
+				case *ir.Arrow:
+					if ir.Waits(value.Func.Body) {
+						c.errf(syntax.Pos{Line: value.Line, Col: value.Col}, "todavía no: arrow que espera; usa una función nombrada con async")
+					}
+				case *ir.FuncRef:
+					if ir.FuncWaits(value.Func) {
+						c.errf(syntax.Pos{Line: value.Line, Col: value.Col}, "todavía no: valor de función que espera; llama la función por su nombre")
+					}
+				}
 				if d, ok := node.(*ir.Defer); ok && ir.Waits(d.Body) {
 					c.errf(funcDecls[fn].Pos, "todavía no: defer que espera; espera antes de registrar la limpieza")
 				}
@@ -667,6 +677,15 @@ func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 	c.visibleActive[t] = true
 	defer delete(c.visibleActive, t)
 	switch t := t.(type) {
+	case *ir.Function:
+		if !c.typeVisible(t.Ret, p) {
+			return false
+		}
+		for _, v := range t.Params {
+			if !c.typeVisible(v.Type, p) {
+				return false
+			}
+		}
 	case *ir.TypeParam:
 		for _, b := range t.Constraints {
 			if b.Interface != nil {

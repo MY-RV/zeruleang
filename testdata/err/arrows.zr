@@ -1,0 +1,76 @@
+read(f: () => i32): i32 => f()
+borrowed(text: string): () => string {
+  return () => "{text}" // ERROR: la arrow escapa y text es un préstamo
+}
+missing(): i32 {
+  f := (x) => x // ERROR: no se puede inferir el tipo de x
+  return 1
+}
+partial() {
+  f := (x: i32): i32 => { if x > 0 { return x } } // ERROR: falta return
+}
+fixed() {
+  n! := 0
+  f := () => { n += 1; return n } // ERROR: n es fija
+}
+moved() {
+  text := "gone"
+  f := () => text
+  stdo.line(text) // ERROR: text ya no tiene valor
+  stdo.line(f())
+  stdo.line(f()) // ERROR: f ya no tiene valor
+}
+loan() {
+  text := "hello"
+  f := () => "{text}"
+  text = "again" // ERROR: préstamo activo de una arrow
+  stdo.line(f())
+}
+exclusive() {
+  n := 0
+  f := () => { n += 1; return n }
+  stdo.line(n) // ERROR: préstamo activo de una arrow
+  stdo.line(read(f)) // ERROR: la arrow necesita &
+}
+alias(): () => string {
+  text := "owned"
+  f := () => "{text}"
+  g := f
+  stdo.line(text) // ERROR: text ya no tiene valor
+  return g
+}
+struct Holder { f: () => i32 }
+copy(h: Holder): Holder { return h } // ERROR: todavía no: copiar una función desde un préstamo
+conflict(f: () => i32, xs: &[i32]): i32 { xs.push(3); return f() }
+main() {
+  xs := [1, 2]
+  stdo.line(conflict(() => xs.len, xs)) // ERROR: préstamo activo
+  wrong: (i32) => i32 = (x: string) => 1 // ERROR: esperaba (i32) => i32
+  noClone := () => 1
+  c := clone noClone // ERROR: todavía no: clone de una función
+}
+loopMove() {
+  for i in 0..1 {
+    text := "owned"
+    f := () => {
+      for j in 0..2 {
+        t := text // ERROR: se mueve dentro del for
+        stdo.line(t)
+      }
+    }
+    f()
+  }
+}
+methodEscape(): *() => string {
+  text := "owned"
+  f := () => "{text}"
+  stdo.line(text) // ERROR: text ya no tiene valor
+  return keep(f)
+}
+keep(f: *() => string): *() => string { return f }
+conditionalLoan() {
+  n := 1
+  f: () => i32 = true ? () => n : () => n
+  n = 2 // ERROR: préstamo activo de una arrow
+  stdo.line(f())
+}

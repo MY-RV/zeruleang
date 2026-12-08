@@ -6,6 +6,20 @@ import (
 )
 
 func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
+	if te.Name == "void" && te.Mark == "" && !te.Optional {
+		return ir.Void
+	}
+	if te.Function {
+		var ps []*ir.Var
+		for _, p := range te.Params {
+			ps = append(ps, &ir.Var{Type: c.paramType(p.Type), Mode: p.Type.Mark})
+		}
+		t := ir.Type(ir.FunctionOf(ps, c.resolveType(te.Ret), te.Mark))
+		if te.Optional {
+			t = ir.OptionalOf(t)
+		}
+		return t
+	}
 	if len(te.Union) > 0 || te.Literal != nil {
 		return c.unionType(te)
 	}
@@ -144,6 +158,9 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 	return t
 }
 func (c *checker) paramType(te *syntax.TypeExpr) ir.Type {
+	if te.Function {
+		return c.resolveType(te)
+	}
 	plain := *te
 	plain.Mark = ""
 	return c.resolveType(&plain)

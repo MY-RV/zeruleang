@@ -38,7 +38,7 @@ main() {
   stdo.line(nested())
   stdo.line(escapeError())
   value := #outer {
-    defer { stdo.line("salida outer") }
+    defer { stdo.line("salida outer") } // WARNING: bloque innecesario: escribe defer f(…)
     part := { return#outer 8 } rescue(e) { return 0 }
     return part
   }

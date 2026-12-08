@@ -440,7 +440,11 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 		}
 		c.assignable(r.Value, ctx.want, s.Pos)
 		if _, tuple := r.Value.(*ir.TupleValue); !tuple {
-			r.Value = c.consume(r.Value, "return", s.Pos)
+			owner := "el bloque"
+			if ctx == c.taskReturn {
+				owner = "return"
+			}
+			r.Value = c.consume(r.Value, owner, s.Pos)
 		}
 	}
 	if !c.st.dead {

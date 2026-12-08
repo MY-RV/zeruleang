@@ -1,0 +1,19 @@
+struct Keeper {}
+Keeper:store(f: *() => string): *() => string { return f }
+make(): *() => string {
+  text := "owned"
+  f := () => "{text}"
+  return Keeper:store(f)
+}
+callback(): *() => string {
+  keep := (f: *() => string) => f
+  text := "callback"
+  read := () => "{text}"
+  return keep(read)
+}
+main() {
+  f := make()
+  stdo.line(f())
+  g := callback()
+  stdo.line(g())
+}

@@ -1,0 +1,6 @@
+run(f: () => void) { f() }
+main() {
+  say: () => void = () => stdo.line("hola")
+  run(say)
+  run(() => { stdo.line("bloque") })
+}

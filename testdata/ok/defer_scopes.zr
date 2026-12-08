@@ -4,13 +4,13 @@ add(xs: &[i32]) { defer { xs.push(2) } }
 pair(): string, i32 { return "hola", 3 }
 main() {
   text, n := pair()
-  defer { stdo.line("tupla {text} {n}") }
+  defer { stdo.line("tupla {text} {n}") } // WARNING: bloque innecesario: escribe defer f(…)
   group := ({ word: "grupo" })
-  defer { stdo.line(group.word) }
+  defer { stdo.line(group.word) } // WARNING: bloque innecesario: escribe defer f(…)
   _text := "primero"
-  defer { stdo.line(_text) }
+  defer { stdo.line(_text) } // WARNING: bloque innecesario: escribe defer f(…)
   _text := "segundo"
-  defer { stdo.line(_text) }
+  defer { stdo.line(_text) } // WARNING: bloque innecesario: escribe defer f(…)
   original := "vivo"
   { defer { taken := original; stdo.line(taken) } }
   stdo.line(original)
@@ -29,6 +29,6 @@ main() {
     1 => { localSwitch := "switch"; defer#selection { stdo.line(localSwitch) }; break#selection }
     else => stdo.line("no")
   }
-  { defer { defer { stdo.line("interno") }; stdo.line("externo") } }
+  { defer { defer { stdo.line("interno") }; stdo.line("externo") } } // WARNING: bloque innecesario: escribe defer f(…)
   for#static i in 0..1 { break#static }
 }

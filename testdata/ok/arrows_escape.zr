@@ -1,0 +1,22 @@
+struct Holder { f: () => string }
+make(): () => string {
+  text := "hola"
+  f := () => "{text}"
+  return f
+}
+makeField(): Holder {
+  text := "campo"
+  return Holder { f: () => "{text}" }
+}
+makeArray(): [() => string] {
+  text := "array"
+  return [() => "{text}"]
+}
+main() {
+  f := make()
+  stdo.line(f())
+  h := makeField()
+  stdo.line(h.f())
+  fs := makeArray()
+  stdo.line(fs[0]())
+}

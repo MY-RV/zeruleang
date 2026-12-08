@@ -1,0 +1,11 @@
+make(): (string) => void {
+  stdo.line("make")
+  return (s: string) => { stdo.line(s) }
+}
+arg(): string { stdo.line("arg"); return "done" }
+main() {
+  defer make()(arg())
+  t := async { return 8 }
+  defer stdo.line(t.result())
+  stdo.line("body")
+}

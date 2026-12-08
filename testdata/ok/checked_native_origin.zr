@@ -10,13 +10,13 @@ recursive(n: i32): i32 {
 main() {
   value, err := checked {
     defer { { outside() } rescue(e) { stdo.line("rescate secundario") } }
-    defer { stdo.line(1 / 0) }
+    defer { stdo.line(1 / 0) } // WARNING: bloque innecesario: escribe defer f(…)
     return 7
   }
   stdo.line("{value}: {err}")
   {
     result, calledErr := checked {
-      defer { stdo.line(1 / 0) }
+      defer { stdo.line(1 / 0) } // WARNING: bloque innecesario: escribe defer f(…)
       outside()
       return 1
     }

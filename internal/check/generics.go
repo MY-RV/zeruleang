@@ -167,6 +167,15 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 }
 func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 	switch p := pattern.(type) {
+	case *ir.Function:
+		if a, ok := actual.(*ir.Function); ok {
+			inferType(p.Ret, a.Ret, sub)
+			for i, v := range p.Params {
+				if i < len(a.Params) {
+					inferType(v.Type, a.Params[i].Type, sub)
+				}
+			}
+		}
 	case *ir.TypeParam:
 		if actual != ir.Invalid && actual != ir.Never {
 			if sub[p] == nil {
@@ -232,6 +241,9 @@ func (c *checker) specialize(fn *ir.Func, sub map[*ir.TypeParam]ir.Type) *ir.Fun
 	for _, v := range fn.Params {
 		p := *v
 		p.Type = ir.Substitute(v.Type, sub)
+		if ft, ok := v.Type.(*ir.Function); ok {
+			p.CallbackPattern = ft
+		}
 		if v.Mode != "*" && !ir.IsCopy(v.Type) && ir.IsCopy(p.Type) && p.Type.Kind() != ir.KStruct {
 			p.Generic = true
 		}
@@ -452,6 +464,15 @@ func usesParamSeen(t ir.Type, p *ir.TypeParam, seen map[ir.Type]bool) bool {
 		}
 	case *ir.Async:
 		return usesParamSeen(t.Elem, p, seen)
+	case *ir.Function:
+		if usesParamSeen(t.Ret, p, seen) {
+			return true
+		}
+		for _, v := range t.Params {
+			if usesParamSeen(v.Type, p, seen) {
+				return true
+			}
+		}
 	case *ir.Array:
 		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Optional:

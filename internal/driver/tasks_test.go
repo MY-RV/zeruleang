@@ -180,3 +180,22 @@ main() {
 		t.Fatalf("stdout=%q stderr=%q err=%v", out, stderr, err)
 	}
 }
+
+func TestTasksClosuresAndDirectDeferStd(t *testing.T) {
+	for _, name := range []string{"tasks_arrows", "defer_calls", "tasks_defer_call", "tasks_defer_capture"} {
+		t.Run(name, func(t *testing.T) {
+			source, err := os.ReadFile(filepath.Join(root, "ok", name+".zr"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := os.ReadFile(filepath.Join(root, "ok", name+".out"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, stderr, err := runTaskSource(t, string(source), false)
+			if err != nil || out != string(want) || stderr != "" {
+				t.Fatalf("stdout=%q stderr=%q err=%v", out, stderr, err)
+			}
+		})
+	}
+}

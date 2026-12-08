@@ -177,6 +177,62 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 			c.errf(s.Pos, "no hay un scope con #%s alrededor", s.Label)
 		}
 	}
+	if s.Call != nil {
+		call := c.prepareCall(s.Call, ir.Invalid, "defer", false)
+		if call == nil {
+			return &ir.ExprStmt{X: bad}
+		}
+		copy := *s
+		copy.Call, copy.Rescue = nil, nil
+		copy.Body = &syntax.Block{Pos: s.Pos, End: s.Pos, Rescue: s.Rescue}
+		out := c.deferStmt(&copy).(*ir.Defer)
+		out.Inputs = call.Inputs
+		for _, v := range call.Captures {
+			for i, scope := range c.blockScopes {
+				if scope == c.varScopes[v] && i > targetDepth {
+					c.errf(s.Pos, "el préstamo mutable de %s no llega al scope de defer; registra la limpieza en su propio bloque", v.Name)
+				}
+			}
+			if iteration := c.varIterations[v]; iteration != nil && targetDepth < iteration.lexicalDepth {
+				c.errf(s.Pos, "el préstamo mutable de %s no llega al scope de defer; registra la limpieza en la iteración", v.Name)
+			}
+			found := false
+			for _, captured := range out.Captures {
+				found = found || captured == v
+			}
+			if !found {
+				out.Captures = append(out.Captures, v)
+			}
+			if c.deferred[v] == nil {
+				c.deferred[v] = map[string]bool{}
+			}
+			c.deferred[v][target] = true
+			c.invalidate(v)
+			if c.deferredMut[target] == nil {
+				c.deferredMut[target] = map[*ir.Var]bool{}
+			}
+			c.deferredMut[target][v] = true
+		}
+		var statement ir.Stmt
+		switch {
+		case call.Call != nil:
+			statement = &ir.ExprStmt{X: call.Call}
+		case call.Invoke != nil:
+			statement = &ir.ExprStmt{X: call.Invoke}
+		default:
+			statement = call.Print
+		}
+		out.Body.Stmts = []ir.Stmt{statement}
+		return out
+	}
+	if s.Label == "" && !s.Function && s.Body.Rescue == nil && len(s.Body.Stmts) == 1 {
+		if expr, ok := s.Body.Stmts[0].(*syntax.ExprStmt); ok {
+			if call, ok := expr.X.(*syntax.Call); ok && c.directDeferCallable(call) {
+				c.warnf(s.Pos, "bloque innecesario: escribe defer f(…)")
+			}
+		}
+	}
+
 	visible := map[*ir.Var]bool{}
 	mutable := map[*ir.Var]bool{}
 	for p := c.scope; p != nil; p = p.parent {
@@ -393,4 +449,36 @@ func walkIR(root any, visit func(any)) {
 		}
 	}
 	walk(reflect.ValueOf(root))
+}
+
+// Only suggest a direct defer when its mutable places can be retained safely.
+func (c *checker) directDeferCallable(call *syntax.Call) bool {
+	if !c.directTaskCallable(call) {
+		return false
+	}
+	var fn *ir.Func
+	switch fun := unparen(call.Fun).(type) {
+	case *syntax.Ident:
+		fn = c.funcs[fun.Name]
+	case *syntax.Selector:
+		if !fun.Associated {
+			t := c.typeHint(fun.X)
+			fn = c.method(t, fun.Name, false)
+			if fn != nil && fn.Receiver != nil && fn.Receiver.Mode == "&" {
+				if _, ok := unparen(fun.X).(*syntax.Ident); !ok {
+					return false
+				}
+			}
+		}
+	}
+	if fn != nil {
+		for i, arg := range call.Args {
+			if i < len(fn.Params) && fn.Params[i].Mode == "&" {
+				if _, ok := unparen(arg).(*syntax.Ident); !ok {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }

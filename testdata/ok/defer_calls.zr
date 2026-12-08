@@ -1,0 +1,29 @@
+input(n: i32): i32 { stdo.line("input {n}"); return n }
+finish(n: i32): i32 { defer# { stdo.line("callee defer {n}") }; stdo.line("finish {n}"); return# n }
+failure() { raise "rescued cleanup" } rescue(e) { stdo.line(e) }
+struct Counter { n: i32 }
+&Counter.bump() { n += 1 }
+update(value: &Counter) { value.bump() }
+borrowed(value: &Counter) { defer value.bump() }
+mutable() {
+ counter := Counter { n: 0 }
+ borrowed(counter)
+ defer { stdo.line("counter {counter.n}") } // WARNING: bloque innecesario: escribe defer f(…)
+ defer counter.bump()
+ defer update(counter)
+}
+main() {
+ mutable()
+ defer finish(input(1))
+ defer finish(input(2))
+ defer failure()
+ #scope {
+  defer#scope stdo.line("scope cleanup")
+  defer# stdo.line("main cleanup")
+  stdo.line("scope")
+ }
+ f := (x: i32) => stdo.line(x)
+ defer f(input(3))
+ defer stdo.line("last")
+ stdo.line("body")
+}

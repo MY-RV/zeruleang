@@ -14,7 +14,14 @@ func checkedSource(t *testing.T, src string) (*ir.Program, []syntax.Error) {
 		t.Fatalf("parse: %v", errs)
 	}
 	f.Path = "test.zr"
-	return Check(f)
+	p, diagnostics := Check(f)
+	var errors []syntax.Error
+	for _, d := range diagnostics {
+		if d.Severity != syntax.Warning {
+			errors = append(errors, d)
+		}
+	}
+	return p, errors
 }
 
 func TestScopeExitsAndFailureIR(t *testing.T) {

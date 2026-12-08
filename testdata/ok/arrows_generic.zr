@@ -1,0 +1,14 @@
+struct Mapper<T> { f: (T) => T }
+apply<T>(x: T, f: (T) => T): T { return f(x) }
+identity<T>(x: T): T { return x }
+main() {
+  stdo.line(apply("hello", (x) => x))
+  stdo.line(apply(5, identity))
+  stdo.line(apply([1, 2], (xs) => clone xs)[1])
+  m: Mapper<i32> = Mapper { f: (x) => x }
+  stdo.line(m.f(3))
+  words: Mapper<string> = Mapper { f: (x) => x }
+  stdo.line(words.f("mapped"))
+  f: (string) => string = identity
+  stdo.line(f("generic"))
+}

@@ -1,0 +1,52 @@
+launch(f: *() => string): Async<string> { return async f() }
+failValue(): i32 { raise "value failure" }
+main() {
+ recovered := () => { return failValue() } rescue(e) { return 21 }
+ recovery := async recovered()
+ stdo.line(recovery.result())
+ safe := () => { raise "handled arrow" } rescue(e) {}
+ async safe()
+ orphan := () => {}
+ async orphan() // WARNING: función huérfana
+ seed := 20
+ start := () => async { return seed }
+ first := start()
+ second := start()
+ stdo.line(first.result() + second.result())
+ g := (x: i32) => x + 1
+ t := async g(1)
+ stdo.line(t.result())
+ text := "owned"
+ read := () => { stdo.line(text) }
+ literal := async { read(); return 3 }
+ stdo.line(literal.result())
+ other := "direct"
+ consume := () => other
+ once := async consume()
+ stdo.line(once.result())
+ token := "parameter"
+ take := () => token
+ passed := launch(take)
+ stdo.line(passed.result())
+ n := 4
+ mutate := () => { n += 1; return n }
+ change := async mutate()
+ stdo.line(change.result())
+ maker: Async<(i32) => i32> = async {
+  base := 6
+  return (x: i32) => x + base
+ }
+ add := maker.result()
+ stdo.line(add(1))
+ nested := async {
+  child := async { prefix := "nested"; return () => { stdo.line(prefix) } }
+  return child.result()
+ }
+ show := nested.result()
+ show()
+ scope := async {
+  f := () => { defer { stdo.line("arrow defer") }; return# 8 } // WARNING: bloque innecesario: escribe defer f(…)
+  return f()
+ }
+ stdo.line(scope.result())
+}

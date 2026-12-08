@@ -88,6 +88,9 @@ type Param struct {
 
 // TypeExpr: [&|*](Nombre | [T])[?]
 type TypeExpr struct {
+	Function bool
+	Params   []*Param
+	Ret      *TypeExpr
 	Union    []*TypeExpr
 	Literal  Expr
 	Args     []*TypeExpr
@@ -425,6 +428,8 @@ type IfExpr struct {
 func (e *IfExpr) ExprPos() Pos { return e.Pos }
 
 type DeferStmt struct {
+	Call     *Call
+	Rescue   *Rescue
 	Pos      Pos
 	Label    string
 	Function bool
@@ -455,3 +460,14 @@ type TaskExpr struct {
 }
 
 func (e *TaskExpr) ExprPos() Pos { return e.Pos }
+
+// Arrow es una función anónima; un cuerpo de expresión devuelve su valor.
+type Arrow struct {
+	Pos    Pos
+	Params []*Param
+	Ret    *TypeExpr
+	Body   *Block
+	Value  Expr
+}
+
+func (e *Arrow) ExprPos() Pos { return e.Pos }

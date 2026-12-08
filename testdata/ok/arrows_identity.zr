@@ -1,0 +1,15 @@
+identity<T>(x: *T): T => x
+use(f: (i32) => i32): i32 => f(4)
+forward(f: (i32) => i32): i32 => use(f)
+main() {
+  same := (x: i32) => x
+  stdo.line(same(3))
+  n := 8
+  stdo.line(true ? (n) : 2)
+  stdo.line(forward(identity))
+  stdo.line(((x: i32) => x)(9))
+  text := "live"
+  { f := () => "{text}"; stdo.line(f()) }
+  text = "released"
+  stdo.line(text)
+}

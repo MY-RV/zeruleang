@@ -23,6 +23,9 @@ func Walk(root any, visit func(any) bool) {
 				return
 			}
 			if visit(v.Interface()) {
+				if arrow, ok := v.Interface().(*Arrow); ok {
+					walk(reflect.ValueOf(arrow.Func.Body))
+				}
 				walk(v.Elem())
 			}
 		case reflect.Struct:

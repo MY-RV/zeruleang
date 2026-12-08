@@ -176,6 +176,9 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 			mut = "mut "
 		}
 		typ := e.paramType(p)
+		if _, ok := p.Type.(*ir.Function); ok {
+			typ = e.functionParamType(p, true)
+		}
 		if p.Type.Kind() == ir.KInterface && p.Mode != "*" {
 			bound, t := e.interfaceGeneric(p, f.StaticSelf[index])
 			ifaceBounds = append(ifaceBounds, bound)

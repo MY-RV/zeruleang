@@ -1,0 +1,26 @@
+struct Counter { next: &() => i32 }
+make(): &() => i32 {
+  n := 0
+  return () => { n += 1; return n }
+}
+consume(): *() => string {
+  text := "once"
+  return () => text
+}
+nested(): *() => () => string {
+  text := "nested"
+  return () => () => "{text}"
+}
+main() {
+  c := Counter { next: make() }
+  stdo.line(c.next())
+  stdo.line(c.next())
+  f := consume()
+  stdo.line(f())
+  outer := nested()
+  inner := outer()
+  stdo.line(inner())
+  group := () => ({ a: 1 })
+  g := group()
+  stdo.line(g.a)
+}

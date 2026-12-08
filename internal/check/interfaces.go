@@ -13,6 +13,14 @@ func substituteSelf(t, self ir.Type) ir.Type {
 	switch t := t.(type) {
 	case *ir.Async:
 		return ir.AsyncOf(substituteSelf(t.Elem, self))
+	case *ir.Function:
+		ps := make([]*ir.Var, len(t.Params))
+		for i, p := range t.Params {
+			q := *p
+			q.Type = substituteSelf(p.Type, self)
+			ps[i] = &q
+		}
+		return ir.FunctionOf(ps, substituteSelf(t.Ret, self), t.Mode)
 	case *ir.Array:
 		return ir.ArrayOf(substituteSelf(t.Elem, self))
 	case *ir.Optional:

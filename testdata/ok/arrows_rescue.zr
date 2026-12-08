@@ -1,0 +1,6 @@
+main() {
+  {
+    f := (x: i32): i32 => { y := x; return y }
+    stdo.line(f(3))
+  } rescue(e) { stdo.line(e) }
+}

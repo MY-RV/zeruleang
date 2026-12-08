@@ -91,6 +91,15 @@ func HasSelf(t Type) bool {
 	switch t := t.(type) {
 	case *Async:
 		return HasSelf(t.Elem)
+	case *Function:
+		if HasSelf(t.Ret) {
+			return true
+		}
+		for _, p := range t.Params {
+			if HasSelf(p.Type) {
+				return true
+			}
+		}
 	case *Array:
 		return HasSelf(t.Elem)
 	case *Optional:

@@ -1,0 +1,213 @@
+package rust
+
+import (
+	"strings"
+
+	"github.com/my-rv/zeruleang/internal/ir"
+)
+
+func (e *emitter) functionBound(f *ir.Function, mode string) string {
+	name := "Fn"
+	if mode == "&" {
+		name = "FnMut"
+	}
+	if mode == "*" {
+		name = "FnOnce"
+	}
+	var ps []string
+	for _, p := range f.Params {
+		ps = append(ps, e.paramType(p))
+	}
+	return name + "(" + strings.Join(ps, ", ") + ") -> " + e.rustType(f.Ret, false)
+}
+func (e *emitter) functionReference(x *ir.FuncRef) string {
+	code := e.declarationName(x.Func)
+	if len(x.Func.TypeArgs) > 0 {
+		var args []string
+		for _, a := range x.Func.TypeArgs {
+			args = append(args, e.rustType(a, false))
+		}
+		code += "::<" + strings.Join(args, ", ") + ">"
+	}
+	for _, p := range x.Func.Params {
+		if p.Generic && p.Type.Kind() != ir.KTypeParam && p.Mode != "*" {
+			var ps, args []string
+			for _, v := range x.T.Params {
+				n := e.fresh("arg")
+				q := &ir.Var{Name: n, Type: v.Type, Param: true, Mode: v.Mode}
+				ps = append(ps, n+": "+e.paramType(q))
+				args = append(args, e.argument(&ir.VarRef{Var: q}, x.Func.Params[len(args)]))
+			}
+			return "|" + strings.Join(ps, ", ") + "| " + code + "(" + strings.Join(args, ", ") + ")"
+		}
+	}
+	return code
+}
+func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
+	var copies []string
+	oldNames, oldOwned := e.captureNames, e.captureOwned
+	e.captureNames = map[*ir.Var]string{}
+	e.captureOwned = map[*ir.Var]bool{}
+	for v, n := range oldNames {
+		e.captureNames[v] = n
+	}
+	for v, b := range oldOwned {
+		e.captureOwned[v] = b
+	}
+	defer func() { e.captureNames, e.captureOwned = oldNames, oldOwned }()
+	for _, cap := range a.Captures {
+		v := cap.Var
+		if a.Own && ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*" && (v.Generic || v.Type.Kind() == ir.KStruct)) {
+			name := e.fresh("capture")
+			mut := ""
+			if cap.Mode == "&" {
+				mut = "mut "
+			}
+			copies = append(copies, "let "+mut+name+" = "+e.expr(&ir.VarRef{Var: v}, owned)+";")
+			e.captureNames[v] = name
+			e.captureOwned[v] = true
+		}
+	}
+	var ps []string
+	for _, p := range a.Func.Params {
+		mut := ""
+		if p.Reassigned && p.Mode == "*" {
+			mut = "mut "
+		}
+		ps = append(ps, mut+ident(p.Name)+": "+e.paramType(p))
+	}
+	prefix := ""
+	if a.Own {
+		prefix = "move "
+	}
+	// Una arrow es una frontera para return, labels y checked.
+	oldChecked, oldReceiver, oldAsync := e.checked, e.receiver, e.async
+	e.async = false
+	oldCatches, oldLoops := e.catches, e.loopLabels
+	e.catches, e.loopLabels = nil, nil
+	e.checked = ""
+	// El this capturado sigue siendo el receptor de la función exterior.
+	defer func() {
+		e.checked = oldChecked
+		e.async = oldAsync
+		e.receiver = oldReceiver
+		e.catches, e.loopLabels = oldCatches, oldLoops
+	}()
+	var body string
+	if a.Func.Body.Rescue == nil && len(a.Func.Body.Stmts) == 1 {
+		if ret, ok := a.Func.Body.Stmts[0].(*ir.Return); ok && ret.Label == "" && ret.Value != nil {
+			body = e.expr(ret.Value, owned)
+		}
+	}
+	if body == "" {
+		body = strings.TrimSpace(e.buffered(func() { e.line("{"); e.stmts(a.Func.Body); e.line("}") }))
+	}
+	if e.usesChecked {
+		body = "{ let " + e.fresh("origin") + " = crate::zr_rt::Origin::enter(None); " + body + " }"
+	}
+	code := "::std::boxed::Box::new(" + prefix + "|" + strings.Join(ps, ", ") + "| " + body + ")"
+	if a.Own && oldAsync {
+		code = "(" + code + " as " + e.rustType(a.T, false) + ")"
+	}
+	if len(copies) > 0 {
+		code = "{ " + strings.Join(copies, " ") + " " + code + " }"
+	}
+	if c == view {
+		return "&(" + code + ")"
+	}
+	return code
+}
+
+// Los parámetros genéricos conservan su vista aun al instanciarse con un primitivo.
+func (e *emitter) callbackArgument(x ir.Expr, p *ir.Var) string {
+	expected := p.Type.(*ir.Function)
+	actual := x.Type().(*ir.Function)
+	adapted := false
+	for i, v := range p.CallbackPattern.Params {
+		if _, ok := v.Type.(*ir.TypeParam); ok && expected.Params[i].Type.Kind() != ir.KTypeParam && v.Mode != "*" {
+			adapted = true
+		}
+	}
+	if !adapted {
+		q := *p
+		q.CallbackPattern = nil
+		return e.argument(x, &q)
+	}
+	name := e.fresh("callback")
+	var ps, args []string
+	for i, v := range expected.Params {
+		n := e.fresh("arg")
+		q := &ir.Var{Name: n, Type: v.Type, Param: true, Mode: v.Mode}
+		typ := e.paramType(q)
+		if _, ok := p.CallbackPattern.Params[i].Type.(*ir.TypeParam); ok && v.Type.Kind() != ir.KTypeParam && v.Mode != "*" {
+			typ = "&" + e.rustType(v.Type, false)
+			q.Borrowed = true
+			q.Generic = true
+		}
+		ps = append(ps, n+": "+typ)
+		args = append(args, e.argument(&ir.VarRef{Var: q}, actual.Params[i]))
+	}
+	prefix := "&"
+	if p.Mode == "&" {
+		prefix = "&mut "
+	}
+	if p.Mode == "*" {
+		prefix = ""
+	}
+	mut := ""
+	if actual.Mode == "&" {
+		mut = "mut "
+	}
+	// El adaptador toma la misma clase de préstamo que el parámetro original.
+	var value string
+	if _, ok := x.(*ir.Arrow); ok {
+		value = e.expr(x, owned)
+	} else if _, ok := x.(*ir.FuncRef); ok {
+		value = e.expr(x, owned)
+	} else if p.Mode == "*" {
+		value = e.expr(x, owned)
+	} else {
+		q := *p
+		q.CallbackPattern = nil
+		value = e.argument(x, &q)
+	}
+	return prefix + "({ let " + mut + name + " = " + value + "; move |" + strings.Join(ps, ", ") + "| (" + name + ")(" + strings.Join(args, ", ") + ") })"
+}
+
+func (e *emitter) functionParamType(v *ir.Var, generic bool) string {
+	f := v.Type.(*ir.Function)
+	mode := v.Mode
+	if mode == "" {
+		mode = f.Mode
+	}
+	bound := e.functionBound(f, mode)
+	if generic {
+		bound = "impl " + bound
+		if mode == "*" {
+			return bound + " + 'static"
+		}
+	} else {
+		if mode == "*" {
+			return "::std::boxed::Box<dyn " + bound + ">"
+		}
+		bound = "dyn " + bound
+	}
+	if mode == "&" {
+		return "&mut " + bound
+	}
+	return "&" + bound
+}
+
+func (e *emitter) storedFunction(x ir.Expr, field *ir.Field) string {
+	f, ok := field.Type.(*ir.Function)
+	if !ok || field.CallbackPattern == nil {
+		return e.expr(x, owned)
+	}
+	p := &ir.Var{Type: f, Mode: "*", CallbackPattern: field.CallbackPattern}
+	code := e.callbackArgument(x, p)
+	// El adaptador devuelve un callable concreto que se borra en el almacenamiento.
+	if strings.HasPrefix(code, "({ let ") {
+		return "::std::boxed::Box::new(" + code + ")"
+	}
+	return code
+}

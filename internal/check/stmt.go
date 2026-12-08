@@ -12,6 +12,11 @@ func (c *checker) block(b *syntax.Block) *ir.Block {
 	out := &ir.Block{Label: c.freshName("scope")}
 	c.blockScopes = append(c.blockScopes, out.Label)
 	defer func() {
+		for a := range c.st.arrowLoans {
+			if a.Scope == out.Label {
+				delete(c.st.arrowLoans, a)
+			}
+		}
 		c.finishDeferred(out.Label)
 		c.blockScopes = c.blockScopes[:len(c.blockScopes)-1]
 		for v, targets := range c.deferred {
@@ -63,7 +68,12 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		if s.Type != nil {
 			want = c.resolveType(s.Type)
 		}
-		val := c.expr(s.Value, want)
+		var val ir.Expr
+		if c.escaping[s.Name] {
+			val = c.ownedExpr(s.Value, want)
+		} else {
+			val = c.expr(s.Value, want)
+		}
 		if g, ok := val.Type().(*ir.Group); ok {
 			if s.Type != nil {
 				c.assignable(val, want, s.Value.ExprPos())
@@ -83,8 +93,16 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		if val.Type().Kind() == ir.KTuple {
 			c.errf(s.Pos, "todavía no: tuplas como valores; desarma con a, b := …")
 		}
-		val = c.consume(val, s.Name, s.Value.ExprPos())
-		return &ir.Let{Var: c.declare(s.Name, s.Pos, t, s.Fixed), Value: val}
+		if _, ok := t.(*ir.Function); ok {
+			if _, ok := val.(*ir.Arrow); !ok {
+				val = c.consume(val, "local arrow", s.Value.ExprPos())
+			}
+		} else {
+			val = c.consume(val, s.Name, s.Value.ExprPos())
+		}
+		v := c.declare(s.Name, s.Pos, t, s.Fixed)
+		c.bindClosure(v, val, s.Pos)
+		return &ir.Let{Var: v, Value: val}
 
 	case *syntax.MultiStmt:
 		return c.multi(s)
@@ -152,13 +170,24 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			ctx.escaped = true
 		}
 		r := &ir.Return{}
+		if c.arrow != nil && c.fn.Ret == ir.Invalid {
+			if s.Value == nil {
+				c.fn.Ret = ir.Void
+			} else {
+				r.Value = c.ownedExpr(s.Value, ir.Invalid)
+				c.fn.Ret = r.Value.Type()
+				r.Value = c.consume(r.Value, "return", s.Pos)
+				c.st.dead = true
+				return r
+			}
+		}
 		switch {
 		case s.Value == nil && c.fn.Ret != ir.Void && c.fn.Ret != ir.Invalid:
 			c.errf(s.Pos, "%s() debe devolver %s", c.fn.Name, c.fn.Ret)
 		case s.Value != nil && c.fn.Ret == ir.Void:
 			c.errf(s.Value.ExprPos(), "%s() no devuelve nada; quita el valor o declara el tipo: %s(): T", c.fn.Name, c.fn.Name)
 		case s.Value != nil:
-			r.Value = c.expr(s.Value, c.fn.Ret)
+			r.Value = c.ownedExpr(s.Value, c.fn.Ret)
 			c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
 			if _, tuple := r.Value.(*ir.TupleValue); !tuple {
 				r.Value = c.consume(r.Value, "return", s.Value.ExprPos())
@@ -316,11 +345,17 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	if op != "=" {
 		c.use(vi, id.Pos)
 	}
+	c.capture(vi.v, "&")
 	c.checkLoans(vi.v, "", "&", id.Pos)
 	if op != "=" && c.method(vi.v.Type, operatorProtocol[op[:len(op)-1]], false) != nil {
 		defer c.hold(&ir.VarRef{Var: vi.v})()
 	}
-	val := c.expr(s.Value, c.compoundWant(vi.v.Type, op))
+	var val ir.Expr
+	if vi.v.Type.Kind() == ir.KFunction && len(c.blockScopes) > 0 && c.varScopes[vi.v] != c.blockScopes[len(c.blockScopes)-1] {
+		val = c.ownedExpr(s.Value, c.compoundWant(vi.v.Type, op))
+	} else {
+		val = c.expr(s.Value, c.compoundWant(vi.v.Type, op))
+	}
 	c.assignable(val, c.compoundWant(vi.v.Type, op), s.Value.ExprPos())
 	t := vi.v.Type
 	val = c.compoundValue(t, op, val, s.Value.ExprPos())
@@ -330,7 +365,12 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		}
 	}
 	if op == "=" {
-		val = c.consume(val, id.Name, s.Value.ExprPos())
+		if t.Kind() == ir.KFunction {
+			val = c.consume(val, "local arrow", s.Value.ExprPos())
+			c.bindClosure(vi.v, val, s.Pos)
+		} else {
+			val = c.consume(val, id.Name, s.Value.ExprPos())
+		}
 	}
 	if op == "=" {
 		delete(c.st.moved, vi.v)

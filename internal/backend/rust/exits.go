@@ -335,6 +335,9 @@ func (e *emitter) blockContents(b *ir.Block) {
 	}
 }
 func (e *emitter) emitDefer(s *ir.Defer) {
+	for _, input := range s.Inputs {
+		e.line("let mut %s = %s;", e.varName(input.Var), e.expr(input.Value, owned))
+	}
 	priorAsync := e.async
 	e.async = false
 	defer func() { e.async = priorAsync }()
@@ -359,12 +362,12 @@ func (e *emitter) emitDefer(s *ir.Defer) {
 			e.captureNames[v] = name
 			e.captureOwned[v] = true
 		} else {
-			if v.Mode == "&" && (ir.IsOwned(v.Type) || v.Type.Kind() == ir.KStruct) {
+			if !e.captureOwned[v] && v.Mode == "&" && (ir.IsOwned(v.Type) || v.Type.Kind() == ir.KStruct) {
 				e.line("let %s = &raw mut *%s;", name, e.varName(v))
 				e.captureNames[v] = "(&mut *" + name + ")"
 			} else {
 				mut := "mut"
-				if v.Param && v.Mode != "*" || v.Borrowed || e.loopVars[v] || v == e.receiver && v.Mode != "*" {
+				if !e.captureOwned[v] && (v.Param && v.Mode != "*" || v.Borrowed || e.loopVars[v] || v == e.receiver && v.Mode != "*") {
 					mut = "const"
 				}
 				e.line("let %s = &raw %s %s;", name, mut, e.varName(v))
@@ -594,7 +597,7 @@ func returnsTo(b *ir.Block, target string) bool {
 	found := false
 	ir.Walk(b, func(node any) bool {
 		switch x := node.(type) {
-		case *ir.Task, *ir.TaskCall:
+		case *ir.Task, *ir.TaskCall, *ir.Arrow:
 			return false
 		case *ir.Return:
 			found = found || x.Label == target

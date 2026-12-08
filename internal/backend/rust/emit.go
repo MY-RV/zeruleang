@@ -270,7 +270,9 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 		if st.Small || st.CopyGeneric {
 			derive += ", Copy"
 		}
-		e.line("#[derive(%s)]", derive)
+		if ir.IsCloneable(st) {
+			e.line("#[derive(%s)]", derive)
+		}
 		e.line("%sstruct %s%s {", visibility(st.Vis), e.declarationName(st), e.genericParams(st.TypeParams))
 		e.ind++
 		for _, f := range st.Fields {
@@ -421,6 +423,11 @@ func (e *emitter) scan(p *ir.Program) {
 			e.usesError = true
 		}
 		switch t := t.(type) {
+		case *ir.Function:
+			typ(t.Ret)
+			for _, p := range t.Params {
+				typ(p.Type)
+			}
 		case *ir.Interface:
 			e.names[t.Name] = true
 			for _, f := range t.Methods {
@@ -491,6 +498,9 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 			if x.Call != nil {
 				expr(x.Call)
+			}
+			if x.Invoke != nil {
+				expr(x.Invoke)
 			}
 			if x.Print != nil {
 				stmt(x.Print)
@@ -603,6 +613,18 @@ func (e *emitter) scan(p *ir.Program) {
 				e.usesRuntime = true
 			}
 			expr(x.X)
+		case *ir.Arrow:
+			for _, p := range x.Func.Params {
+				variable(p)
+			}
+			stmt(x.Func.Body)
+		case *ir.FuncRef:
+			typ(x.T)
+		case *ir.Invoke:
+			expr(x.Fun)
+			for _, a := range x.Args {
+				expr(a)
+			}
 		case *ir.Call:
 			expr(x.Receiver)
 			for _, arg := range x.Args {
@@ -634,6 +656,10 @@ func (e *emitter) scan(p *ir.Program) {
 	stmt = func(s ir.Stmt) {
 		switch s := s.(type) {
 		case *ir.Defer:
+			for _, input := range s.Inputs {
+				variable(input.Var)
+				expr(input.Value)
+			}
 			e.usesRuntime = true
 			e.usesDefer = true
 			e.deferTargets[s.Target] = true
@@ -776,6 +802,9 @@ func (e *emitter) fresh(prefix ...string) string {
 // ---- tipos y nombres ----
 
 func (e *emitter) rustType(t ir.Type, param bool) string {
+	if f, ok := t.(*ir.Function); ok {
+		return "::std::boxed::Box<dyn " + e.functionBound(f, f.Mode) + ">"
+	}
 	if t == ir.Void || t == ir.Never {
 		return "()"
 	}
@@ -846,6 +875,9 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 }
 
 func (e *emitter) paramType(v *ir.Var) string {
+	if _, ok := v.Type.(*ir.Function); ok {
+		return e.functionParamType(v, false)
+	}
 	if i, ok := v.Type.(*ir.Interface); ok && v.Mode == "&" {
 		return "&mut dyn " + e.declarationName(i)
 	}
@@ -987,7 +1019,11 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if s.Var.Reassigned {
 			mut = "mut "
 		}
-		e.line("let %s%s: %s = %s;", mut, ident(s.Var.Name), e.rustType(s.Var.Type, false), e.expr(s.Value, owned))
+		typ := e.rustType(s.Var.Type, false)
+		if _, ok := s.Var.Type.(*ir.Function); ok {
+			typ = strings.TrimSuffix(typ, ">") + " + '_>"
+		}
+		e.line("let %s%s: %s = %s;", mut, ident(s.Var.Name), typ, e.expr(s.Value, owned))
 	case *ir.Assign:
 		if s.Protocol != nil {
 			e.protocolAssign(&ir.VarRef{Var: s.Var}, s.Protocol, s.Value)
@@ -1019,7 +1055,11 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if s.Op == "+=" && s.Target.Type() == ir.String {
 			c = view
 		}
-		e.line("%s %s %s;", e.place(s.Target), s.Op, e.expr(s.Value, c))
+		if _, ok := s.Target.Type().(*ir.Function); ok && s.Op == "=" {
+			e.line("%s = %s;", e.place(s.Target), e.storedFunction(s.Value, s.Target.Field))
+		} else {
+			e.line("%s %s %s;", e.place(s.Target), s.Op, e.expr(s.Value, c))
+		}
 	case *ir.ExprStmt:
 		e.line("%s;", e.expr(s.X, natural))
 	case *ir.Return:
@@ -1338,6 +1378,28 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.valueAdapt(code, x.Type(), c)
 	case *ir.TaskCombine:
 		return "crate::zr_rt::" + x.Name + "(" + e.expr(x.X, owned) + ")"
+	case *ir.Arrow:
+		return e.arrowValue(x, c)
+	case *ir.FuncRef:
+		code := "::std::boxed::Box::new(" + e.functionReference(x) + ")"
+		if e.async {
+			code = "(" + code + " as " + e.rustType(x.T, false) + ")"
+		}
+		return code
+	case *ir.Invoke:
+		var args []string
+		for i, a := range x.Args {
+			p := x.T.Params[i]
+			if f, ok := x.Fun.(*ir.FieldRef); ok && f.Field.CallbackPattern != nil && i < len(f.Field.CallbackPattern.Params) {
+				if _, ok := f.Field.CallbackPattern.Params[i].Type.(*ir.TypeParam); ok {
+					q := *p
+					q.Generic = true
+					p = &q
+				}
+			}
+			args = append(args, e.argument(a, p))
+		}
+		return e.valueAdapt("("+e.expr(x.Fun, natural)+")("+strings.Join(args, ", ")+")", x.Type(), c)
 	case *ir.Stringify:
 		if optional, ok := x.X.Type().(*ir.Optional); ok {
 			name := e.fresh()
@@ -1446,6 +1508,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return arrayAdapt("vec!["+strings.Join(elems, ", ")+"]", c)
 	case *ir.Index:
 		code := e.readPlace(x)
+		if x.Type().Kind() == ir.KFunction {
+			return code
+		}
 		if x.Type() == ir.String {
 			if c == owned {
 				return "(" + code + ").clone()"
@@ -1492,6 +1557,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return adapt("format!("+strings.Join(append([]string{f}, args...), ", ")+")", c, true)
 	case *ir.VarRef:
 		name := e.varName(x.Var)
+		if x.Type().Kind() == ir.KFunction && x.Var.Param && x.Var.Mode == "*" && c == owned {
+			return "::std::boxed::Box::new(" + name + ")"
+		}
 		if i, ok := x.Var.Type.(*ir.Interface); ok && x.Var.Param && x.Var.Mode != "*" {
 			if c == owned {
 				return name + "." + e.interfaceClone(i) + "()"
@@ -1569,7 +1637,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.StructLit:
 		var fields []string
 		for _, f := range x.Fields {
-			fields = append(fields, ident(f.Field.Name)+": "+e.expr(f.Value, owned))
+			fields = append(fields, ident(f.Field.Name)+": "+e.storedFunction(f.Value, f.Field))
 		}
 		name := e.structType(x.Struct)
 		if strings.Contains(name, "<") {
@@ -1853,6 +1921,22 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		return e.expr(x, natural)
 	}
 	x = e.captureExpr(x)
+	if _, ok := p.Type.(*ir.Function); ok {
+		if p.CallbackPattern != nil {
+			return e.callbackArgument(x, p)
+		}
+		if p.Mode == "*" {
+			return e.expr(x, owned)
+		}
+		prefix := "&"
+		if p.Mode == "&" {
+			prefix = "&mut "
+		}
+		if ref, ok := x.(*ir.VarRef); ok && ref.Var.Param && ref.Var.Mode != "*" {
+			return e.varName(ref.Var)
+		}
+		return prefix + "(" + e.expr(x, natural) + ")"
+	}
 	if self, ok := x.(*ir.SelfArgument); ok && p.Mode == "" {
 		if _, cloned := self.X.(*ir.Clone); !cloned {
 			return e.interfaceArgument(self.X, &ir.Var{Type: self.Interface})

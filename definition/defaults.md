@@ -390,13 +390,13 @@ Formato: regla · referente · ejemplo corto.
 - La espera se infiere hasta un punto fijo por llamadas directas, métodos y genéricos;
   lanzar una tarea no colorea al launcher. Por ahora el color de una definición genérica
   se comparte entre sus instancias y las llamadas que esperan se fijan en caja para
-  admitir recursión. Protocolos, métodos mediante interfaces y `defer` que esperan
+  admitir recursión. Protocolos, métodos mediante interfaces, arrows y `defer` que esperan
   responden «todavía no»; espera primero en una función normal. · Efectos de Flix,
   futuros recursivos de Rust; límites explícitos del backend actual
 - Runtime por defecto: tokio, detrás de `zr_rt`, con scheduler de un hilo y `LocalSet`.
   Los futuros locales permiten limpieza con capturas no trasladables sin inventar `Send`.
   `thread` siempre crea un hilo del sistema operativo y un executor para sus esperas;
-  todavía no traslada interfaces, iteradores borrados o tipos genéricos sin prueba de
+  todavía no traslada interfaces, funciones borradas, iteradores borrados o tipos genéricos sin prueba de
   transferencia. · Tokio (`LocalSet`), Rust (`Send`)
 - La opción interna `driver.Options{Runtime: "std"}` selecciona un executor cooperativo
   con `std::thread`, futuros y wakers, sin dependencias ni red. Los goldens emiten tokio;
@@ -424,3 +424,55 @@ Formato: regla · referente · ejemplo corto.
   de librería los entregan por `Options.Warnings`, sin escribir globalmente a stderr.
   `// WARNING:` se comprueba junto a los fixtures `ok` y `err`. · Go/Rust (diagnósticos con
   severidad), canal no bloqueante de zerulean
+## Arrows y tipos de función
+
+- Las arrows `(x: T) => expr` devuelven la expresión; con bloque `{ … }` necesitan
+  `return` para devolver un valor. Los parámetros omiten el tipo solo si lo da un tipo
+  de función esperado. · TS (sintaxis), decisiones de zerulean (retorno)
+- Los tipos de función aceptan `(T, U) => R` y `(x: T, y: U) => R`; los nombres no
+  forman parte del tipo. Los parámetros conservan las marcas de préstamo y entrega.
+  · TS (sintaxis), Rust (identidad de firmas)
+- Una función de lectura usa `(T) => R`; `&(T) => R` permite modificar capturas y
+  `*(T) => R` permite entregar capturas al llamarla una sola vez. En parámetros, las
+  marcas conservan préstamo exclusivo / entrega del callable. Una arrow de lectura
+  también sirve donde se permite modificación o entrega. · Rust (capacidades de closures),
+  marcas de memoria de zerulean
+- Las arrows capturan por préstamo lo que leen, por préstamo exclusivo lo que modifican
+  y por valor lo que consumen. Modificar exige una variable mutable; consumir una captura
+  dueña la mueve al crear la arrow. · Rust (inferencia de capturas)
+- Retornar una arrow, guardarla en un campo o array, o entregarla a un parámetro `*`
+  hace que posea sus capturas desde su creación, también si pasa por aliases locales.
+  Un préstamo no copiable que escaparía exige un parámetro dueño `*T` o una copia local
+  explícita con `clone`. · Rust (`move` y vida de capturas)
+- Los préstamos capturados locales duran hasta terminar el scope de la variable que
+  guarda la arrow; esta versión no los acorta por el último uso. · Rust (préstamos
+  léxicos, aproximación conservadora a las vidas no léxicas)
+- Una firma de función no promete copiar sus capturas: `clone` de funciones o de valores
+  que las contienen todavía no está soportado. · Rust (los objetos de callable no
+  implementan `Clone` por su firma)
+- El retorno `void` en un tipo de función representa una llamada sin valor; una arrow
+  de expresión que llama a `stdo`/`stde` también devuelve `void`. · TS (`void`)
+
+- Una tarea puede poseer y devolver una arrow, incluido `Async<(T) => R>`, y `async g(args)`
+  acepta callables de lectura, mutación o una entrega. Tareas y arrows usan el mismo
+  recolector léxico y validación de propiedad; las capturas de tareas se trasladan completas.
+  Una arrow entregada a tarea o defer posee sus capturas desde su definición.
+  La ABI de arrows es síncrona: sus cuerpos no pueden esperar; usa una función nombrada.
+  Las funciones que esperan no se convierten todavía en valores de función; llama su
+  nombre directamente. · Rust (closures y objetos Fn/FnMut/FnOnce), ABI síncrona actual
+- `defer f(args)` evalúa el callable, receptor y argumentos una vez al registrarse, y
+  ejecuta la función al salir del scope (LIFO). El retorno se descarta; `return#`, `defer#`
+  y rescue de la función conservan su scope. `defer#` y `defer#etiqueta` eligen el scope
+  de registro como en el bloque literal. Los argumentos propios se mueven; préstamos
+  de lectura clonables se guardan como copias. · Go (evaluación y orden de defer),
+  Rust/zerulean (propiedad de los argumentos)
+- Un préstamo mutable directo en defer conserva el dueño, también en un receptor de
+  método, mediante la misma captura estable del defer literal. El dueño no puede
+  moverse mientras queda limpieza pendiente. Por ahora el préstamo debe ser una
+  variable cuyo scope llegue al destino; campos/índices temporales piden `defer { … }`.
+  · Rust (vida de préstamos), representación estable existente del backend
+- `defer { f() }` sin etiqueta ni rescue avisa `bloque innecesario: escribe defer f(…)`
+  cuando la forma directa está soportada. Es una sugerencia: la forma literal evalúa
+  sus argumentos al limpiar y la directa al registrarse. Las esperas en argumentos
+  directos suceden antes de registrar la limpieza; esperar en la limpieza sigue como
+  «todavía no». · Go (defer directo), decisión zerulean sobre bloques innecesarios

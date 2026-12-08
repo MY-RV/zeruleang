@@ -1,0 +1,35 @@
+waited(): i32 { t := async { return 1 }; return t.result() }
+borrowed(value: string) {
+ t := async { return () => value } // ERROR: la arrow escapa
+ t.wait()
+}
+main() {
+ waiting := () => { t := async { return 1 }; return t.result() } // ERROR: todavía no: arrow que espera
+ f := waited // ERROR: todavía no: valor de función que espera
+ g := (x: i32) => x
+ t := thread g(1) // ERROR: todavía no: thread no puede trasladar
+ t.wait()
+}
+
+borrowedClosure(value: string) {
+ f := () => "{value}" // ERROR: la arrow escapa
+ t := async f()
+ t.wait()
+}
+movedClosure() {
+ g := (x: i32) => x
+ t := async g(1)
+ stdo.line(g(2)) // ERROR: g ya no tiene valor
+ t.wait()
+}
+
+failClosure(): () => string { raise "fail" }
+rescueMove() {
+ t := async failClosure() rescue(e) {
+  text := "owned"
+  f := () => "{text}"
+  stdo.line(text) // ERROR: text ya no tiene valor
+  return f
+ }
+ t.wait()
+}

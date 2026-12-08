@@ -201,6 +201,7 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 	}
 	out := &ir.FieldRef{X: x, Field: f}
 	if v, path := place(out); v != nil && read {
+		c.capturePlace(out, "")
 		c.usePath(v, path, e.Pos)
 		c.checkLoans(v, path, "", e.Pos)
 	}
@@ -208,6 +209,9 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 }
 
 func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
+	if _, ok := x.(*ir.Arrow); ok {
+		return true
+	}
 	v, path := place(x)
 	if v == nil {
 		c.errf(p, "el préstamo exclusivo necesita una variable mutable")
@@ -234,6 +238,7 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 		return false
 	}
 	c.checkLoans(v, path, "&", p)
+	c.capturePlace(x, "&")
 	v.Reassigned = true
 	return true
 }
@@ -308,6 +313,14 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 	if v == nil {
 		return
+	}
+	for _, loans := range c.st.arrowLoans {
+		for _, l := range loans {
+			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
+				c.errf(p, "%s tiene un préstamo activo de una arrow; usa clone o termina su scope antes de modificar o mover", v.Name)
+				return
+			}
+		}
 	}
 	for _, l := range c.loans {
 		if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {

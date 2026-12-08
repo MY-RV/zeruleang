@@ -1,0 +1,7 @@
+make(): [() => i32] {
+  xs := [1, 2]
+  out: [() => i32] = []
+  for n in xs { out.push(() => n) }
+  return out
+}
+main() { fs := make(); stdo.line(fs[0]()); stdo.line(fs[1]()) }

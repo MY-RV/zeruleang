@@ -1,0 +1,9 @@
+main() {
+  f := () => { return 1 / 0 }
+  {
+    a, e := checked { return f() }
+    stdo.line("no")
+  } rescue(e) { stdo.line("afuera: {e}") }
+  g := () => { a, e := checked { return 1 / 0 }; stdo.line(e) }
+  g()
+}

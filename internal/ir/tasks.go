@@ -70,7 +70,7 @@ func Waits(root any) bool {
 	waits := false
 	Walk(root, func(node any) bool {
 		switch x := node.(type) {
-		case *Task:
+		case *Task, *Arrow:
 			return false
 		case *TaskCall:
 			for _, input := range x.Inputs {
@@ -89,9 +89,11 @@ func Waits(root any) bool {
 
 // TaskCall launches a named block after evaluating its inputs in the caller.
 type TaskCall struct {
+	Handled  bool
 	T        *Async
 	Thread   bool
 	Inputs   []*Let
+	Invoke   *Invoke
 	Call     *Call
 	Print    *Print
 	Rescue   *Rescue
