@@ -1,0 +1,32 @@
+outside() { stdo.line(1 / 0) }
+recursive(n: i32): i32 {
+  value, err := checked {
+    if n == 0 { defer# { stdo.line(1 / 0) }; return 0 }
+    return recursive(n - 1)
+  }
+  if err != nil { stdo.line("no: recursión capturada") }
+  return 1
+}
+main() {
+  value, err := checked {
+    defer { { outside() } rescue(e) { stdo.line("rescate secundario") } }
+    defer { stdo.line(1 / 0) }
+    return 7
+  }
+  stdo.line("{value}: {err}")
+  {
+    result, calledErr := checked {
+      defer { stdo.line(1 / 0) }
+      outside()
+      return 1
+    }
+    stdo.line("no: llamada capturada")
+  } rescue(e) { stdo.line("llamada: {e}") }
+  { stdo.line(recursive(1)) } rescue(e) { stdo.line("recursión: {e}") }
+  good, outerErr := checked {
+    nested, innerErr := checked { stdo.line(1 / 0); return 1 }
+    if innerErr != nil { stdo.line("interior: {innerErr}") }
+    return 9
+  }
+  if outerErr == nil { stdo.line(good + 1) }
+}

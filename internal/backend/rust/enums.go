@@ -12,13 +12,13 @@ func (e *emitter) helpers(en *ir.Enum) *enumHelpers {
 	if h := e.enumHelpers[en]; h != nil {
 		return h
 	}
-	h := &enumHelpers{data: e.fresh(), values: e.fresh(), fromKey: e.fresh(), fromValue: e.fresh()}
+	h := &enumHelpers{data: e.fresh("data"), values: e.fresh("values"), fromKey: e.fresh("from_key"), fromValue: e.fresh("from_value")}
 	e.enumHelpers[en] = h
 	return h
 }
 func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	h := e.helpers(en)
-	name := ident(en.Name)
+	name := e.symbolName(en)
 	e.line("")
 	e.line("#[derive(Clone, Copy, PartialEq, Eq, Debug)]")
 	e.line("%senum %s {", visibility(en.Vis), name)
@@ -108,15 +108,32 @@ func (e *emitter) switchLabel(x *ir.Switch) string {
 	if l := e.switchLabels[x]; l != "" {
 		return l
 	}
-	l := e.fresh()
+	l := e.fresh("blk")
 	e.switchLabels[x] = l
 	return l
 }
 func (e *emitter) emitSwitch(x *ir.Switch) {
-	value := x.T != ir.Void
+	if x.Rescue != nil {
+		e.protected(x.T, func() { e.rawSwitch(x) }, func(payload string) {
+			e.line("let mut %s = %s { msg: crate::%s::message(%s.as_ref()) };", ident(x.Rescue.Error.Name), e.errorName(), e.runtime, payload)
+			e.rescueValue(x.Rescue.Body, x.T, e.switchLabel(x))
+		})
+		return
+	}
+	e.rawSwitch(x)
+}
+func (e *emitter) rawSwitch(x *ir.Switch) {
+	value := x.T != ir.Void || e.targetLabels[x.Label] || e.deferTargets[x.Label]
+	done := e.localLabel(e.switchLabel(x))
+	defer done()
 	if value {
-		e.line("%s: {", label(e.switchLabel(x)))
+		e.line("%s: {", e.label(e.switchLabel(x)))
 		e.ind++
+	}
+	if e.deferTargets[x.Label] {
+		name := e.fresh()
+		e.deferStacks[x.Label] = name
+		e.line("let mut %s = crate::%s::Defers(::std::vec::Vec::new());", name, e.runtime)
 	}
 	subject := e.expr(x.Subject, natural)
 	if x.Subject.Type() == ir.String {

@@ -1,12 +1,31 @@
 // Generado por zer desde optional_structs.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
-    dead_code, unreachable_code, non_snake_case)]
+    dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
 
 #[derive(Clone, Debug)]
 struct ZrError { msg: String }
 impl std::fmt::Display for ZrError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.msg)
+    }
+}
+
+mod zr_rt {
+    pub(super) fn run(main: fn()) {
+        ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
+        if let Err(error) = ::std::panic::catch_unwind(main) {
+            eprintln!("limitación: {}", message(error.as_ref()));
+            ::std::process::exit(1);
+        }
+    }
+    pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
+        let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
+            .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
+        if message.contains("overflow") { "overflow entero".to_string() }
+        else if message.contains("divide by zero") || message.contains("divisor of zero") { "división entera por cero".to_string() }
+        else if message.contains("index out of bounds") { "índice fuera de rango".to_string() }
+        else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
+        else { message.to_string() }
     }
 }
 
@@ -41,9 +60,11 @@ fn find(xs: &[Job], name: &str) -> (Option<Job>, Option<ZrError>) {
     return (None, Some(ZrError { msg: ("no existe").to_string() }));
 }
 
-fn main() {
+fn main() { zr_rt::run(zr_main) }
+
+fn zr_main() {
     let jobs: Vec<Job> = vec![Job { name: String::from("build"), attempts: None, enabled: None, values: None }, Job { name: String::from("ship"), attempts: Some(2), enabled: Some(false), values: Some(vec![Some(1), None]) }];
-    println!("{} {}", ((jobs)[ (0) as usize].attempts).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ((jobs)[ (0) as usize].enabled).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{} {}", ((jobs)[(0) as usize].attempts).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ((jobs)[(0) as usize].enabled).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let (mut j, err) = find(&(jobs), "ship");
     if (err).is_some() {
         println!("{}", (err).as_ref().unwrap());
@@ -66,11 +87,11 @@ fn main() {
     }
     let mut numbers: Option<Vec<Option<i32>>> = ((j).as_ref().unwrap().values).clone();
     if (numbers).is_some() {
-        { let __zr_array_1 = Some(3); ((numbers).as_mut().unwrap()).push(__zr_array_1); };
-        println!("{} {} {} {}", (((numbers).as_ref().unwrap()).len() as i32), (((numbers).as_ref().unwrap())[ (0) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (((numbers).as_ref().unwrap())[ (1) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (((numbers).as_ref().unwrap())[ (2) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        { let __zr_tmp_0 = Some(3); ((numbers).as_mut().unwrap()).push(__zr_tmp_0); };
+        println!("{} {} {} {}", (((numbers).as_ref().unwrap()).len() as i32), (((numbers).as_ref().unwrap())[(0) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (((numbers).as_ref().unwrap())[(1) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (((numbers).as_ref().unwrap())[(2) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     }
     println!("{}", ((j).unwrap()).finish());
-    println!("{}", (jobs)[ (1) as usize].name);
+    println!("{}", (jobs)[(1) as usize].name);
     let (missing, failure) = find(&(jobs), "missing");
     println!("{}", (failure).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }

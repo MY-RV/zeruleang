@@ -1,0 +1,34 @@
+struct Counter { value: i32 }
+&Counter.finish() { defer { this.value += 1 } }
+add(xs: &[i32]) { defer { xs.push(2) } }
+pair(): string, i32 { return "hola", 3 }
+main() {
+  text, n := pair()
+  defer { stdo.line("tupla {text} {n}") }
+  group := ({ word: "grupo" })
+  defer { stdo.line(group.word) }
+  _text := "primero"
+  defer { stdo.line(_text) }
+  _text := "segundo"
+  defer { stdo.line(_text) }
+  original := "vivo"
+  { defer { taken := original; stdo.line(taken) } }
+  stdo.line(original)
+  xs := [1]
+  add(xs)
+  stdo.line(xs.len)
+  counter := Counter { value: 0 }
+  counter.finish()
+  stdo.line(counter.value)
+  for#all i in 0..3 { defer#all { stdo.line("índice {i}") } }
+  for#words word in ["a", "b"] { defer#words { stdo.line(word) } }
+  for#direct i in 0..2 { temp := "local {i}"; defer#direct { stdo.line(temp) } }
+  #named { local := "etiqueta"; defer#named { stdo.line(local) }; return#named }
+  if#branch true { localIf := "if"; defer#branch { stdo.line(localIf) }; return#branch }
+  switch#selection 1 {
+    1 => { localSwitch := "switch"; defer#selection { stdo.line(localSwitch) }; break#selection }
+    else => stdo.line("no")
+  }
+  { defer { defer { stdo.line("interno") }; stdo.line("externo") } }
+  for#static i in 0..1 { break#static }
+}

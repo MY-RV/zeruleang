@@ -1,0 +1,5 @@
+import { increment as zr_rt, Job as zr_main } from "./zr_rt"
+main() {
+  job := zr_main { n: 8 }
+  stdo.line(zr_rt(job.n))
+}

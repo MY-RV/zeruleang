@@ -172,3 +172,34 @@ Formato: regla · referente · ejemplo corto.
   omitida puede ejecutar helpers `loc` de ese módulo sin exponerlos en zerulean. Los bloques
   y las ramas de switch con valor usan el scope de `return` más cercano.
   · TS (scope léxico), decisiones de scopes de zerulean
+
+## Salidas, limitaciones y limpieza
+
+- Los nombres de scope son léxicos, no se repiten mientras el anterior siga activo y no
+  cruzan una función. Los destinos de `return#` usados como sentencia no aceptan valor.
+  · Rust (labels y bloques con valor), con la anatomía de zerulean
+- Un `switch` como valor necesita un valor en cada salida: `break` no lo proporciona;
+  para salir de un `for` exterior se usa su etiqueta. · Rust (tipos de bloques con valor)
+- `?.` evalúa cada receptor una vez, conserva su dueño y propaga `nil` por los campos
+  siguientes de la cadena; los paréntesis cortan esa propagación. Un campo ya opcional
+  se aplana a un solo `?`. · TS (cadenas y paréntesis), Kotlin (opcionales aplanados)
+- El cuerpo de `rescue` ve el scope anterior al cuerpo protegido, además del error;
+  no ve locales que podrían no haberse inicializado. Redisparar en el handler alcanza
+  el rescue exterior. · Rust (scope de closures), Go (`recover`)
+- `checked` convierte solo limitaciones originadas en sus operaciones escritas,
+  incluidos `raise`, índices y limpieza local; no convierte las de funciones llamadas.
+  El `return` exige un valor presente (un opcional se revisa antes de devolverlo).
+  Devuelve siempre `T?, error?`, con exactamente uno presente. · C# (comprobación léxica),
+  contrato de pareja de zerulean
+- Un `defer` toma vistas de las variables que viven hasta su destino: observa su valor
+  al salir y entrega copias si el cuerpo consume un valor dueño. Las capturas cuya
+  vida termina antes del destino se entregan al registrar el defer; si eran préstamos,
+  se copian. · Rust (vistas, `Clone` y capturas por valor), aplicado a scopes de zerulean
+- Una captura viva no puede moverse mientras haya limpieza pendiente; se usa `clone`.
+  Los opcionales mutables se revisan dentro del defer, y sus hechos de narrowing se
+  invalidan al registrar y ejecutar la limpieza. · Rust (préstamos), Kotlin (estabilidad
+  para narrowing)
+- Los `defer` locales pueden anidarse; una etiqueta de limpieza no cruza el cuerpo de
+  otro defer. Si varios fallan, se ejecutan todos en LIFO: durante un fallo original se
+  conserva ese fallo; en una salida normal se propaga el último fallo ejecutado.
+  · Rust (límites de closures), Go (limpieza durante unwinding)

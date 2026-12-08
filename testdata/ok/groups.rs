@@ -1,6 +1,25 @@
 // Generado por zer desde groups.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
-    dead_code, unreachable_code, non_snake_case)]
+    dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
+
+mod zr_rt {
+    pub(super) fn run(main: fn()) {
+        ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
+        if let Err(error) = ::std::panic::catch_unwind(main) {
+            eprintln!("limitación: {}", message(error.as_ref()));
+            ::std::process::exit(1);
+        }
+    }
+    pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
+        let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
+            .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
+        if message.contains("overflow") { "overflow entero".to_string() }
+        else if message.contains("divide by zero") || message.contains("divisor of zero") { "división entera por cero".to_string() }
+        else if message.contains("index out of bounds") { "índice fuera de rango".to_string() }
+        else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
+        else { message.to_string() }
+    }
+}
 
 #[derive(Clone)]
 struct Job {
@@ -23,7 +42,7 @@ fn op(__zr_group_1: &str, __zr_group_2: i32, __zr_group_3: i32) -> i32 {
 }
 
 fn minMax(xs: &[i32]) -> (i32, i32) {
-    return ((xs)[ (0) as usize], (xs)[ (1) as usize]);
+    return ((xs)[(0) as usize], (xs)[(1) as usize]);
 }
 
 fn aliased(__zr_group_4: i32, __zr_group_5: i32) {
@@ -60,20 +79,24 @@ fn forward(__zr_group_7: i32, __zr_group_8: i32) {
 }
 
 fn modify(__zr_group_9: &mut Vec<i32>, __zr_group_10: String) {
-    { let __zr_array_1 = 7; (__zr_group_9).push(__zr_array_1); };
+    { let __zr_tmp_0 = 7; (__zr_group_9).push(__zr_tmp_0); };
     println!("{}", __zr_group_10);
 }
 
-fn main() {
+fn main() { zr_rt::run(zr_main) }
+
+fn zr_main() {
     send("a", 5, 30);
     send("b", 3, 30);
-    let __zr_group_11: i32 = 1;
-    send("c", 3, __zr_group_11);
+    let __zr_group_24: i32 = 1;
+    send("c", 3, __zr_group_24);
     println!("{}", op("+", 2, 3));
     let (min, max) = minMax(&(vec![1, 9]));
-    let x: i32 = '__zr_block_12: {
-        let t: i32 = min * 2;
-        break '__zr_block_12 t + max;
+    let x: i32 = {
+        '__zr_blk_1: {
+            let t: i32 = min * 2;
+            break '__zr_blk_1 t + max;
+        }
     };
     println!("{} {} {}", min, max, x);
     aliased(3, 30);
@@ -92,26 +115,32 @@ fn main() {
     let name: String = String::from("owned");
     modify(&mut items, name);
     println!("{}", ((items).len() as i32));
-    let nested: i32 = '__zr_block_13: {
-        if true {
-            break '__zr_block_13 '__zr_block_14: {
-                break '__zr_block_14 6;
-            };
+    let nested: i32 = {
+        '__zr_blk_2: {
+            if true {
+                break '__zr_blk_2 ({
+                    '__zr_blk_3: {
+                        break '__zr_blk_3 6;
+                    }
+                });
+            }
+            break '__zr_blk_2 0;
         }
-        break '__zr_block_13 0;
     };
     println!("{}", nested);
     let mut y: i32 = 0;
-    y = '__zr_block_15: {
-        for i in 0..3 {
-            if i == 2 {
-                break '__zr_block_15 i;
+    y = {
+        '__zr_blk_4: {
+            for i in 0..3 {
+                if i == 2 {
+                    break '__zr_blk_4 i;
+                }
             }
+            break '__zr_blk_4 9;
         }
-        break '__zr_block_15 9;
     };
     println!("{}", y);
-    let __zr_group_16: i32 = next();
-    withDefault(__zr_group_16);
-    withDefault(__zr_group_16);
+    let __zr_group_36: i32 = next();
+    withDefault(__zr_group_36);
+    withDefault(__zr_group_36);
 }

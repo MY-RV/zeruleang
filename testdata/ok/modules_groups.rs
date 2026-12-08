@@ -21,10 +21,10 @@ enum Priority {
     Local,
 }
 impl Priority {
-    fn __zr_tuple_1() -> &'static [Self; 1] {
+    fn __zr_values_1() -> &'static [Self; 1] {
         &[Self::Local]
     }
-    fn __zr_tuple_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
         match value {
             "Local" => (Some(Self::Local), None),
             _ => (None, Some(ZrError { msg: String::from("key inválida para Priority") })),
@@ -111,13 +111,13 @@ mod jobs {
     }
 
     pub(crate) fn chooseSettings(high: bool) -> (String, Priority, i32) {
-        return ('__zr_switch_11: {
+        return ('__zr_blk_4: {
     match high {
         true => {
-            break '__zr_switch_11 (String::from("a"), Priority::Normal, 3);
+            break '__zr_blk_4 (String::from("a"), Priority::Normal, 3);
         },
         false => {
-            break '__zr_switch_11 (String::from("b"), Priority::High, 4);
+            break '__zr_blk_4 (String::from("b"), Priority::High, 4);
         },
     }
 });
@@ -137,10 +137,10 @@ mod priority_2 {
         High,
     }
     impl Priority {
-        pub(crate) fn __zr_tuple_5() -> &'static [Self; 3] {
+        pub(crate) fn __zr_values_6() -> &'static [Self; 3] {
             &[Self::Low, Self::Normal, Self::High]
         }
-        pub(crate) fn __zr_tuple_6(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub(crate) fn __zr_from_key_7(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
             match value {
                 "Low" => (Some(Self::Low), None),
                 "Normal" => (Some(Self::Normal), None),

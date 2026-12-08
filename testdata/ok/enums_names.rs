@@ -1,12 +1,31 @@
 // Generado por zer desde enums_names.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
-    dead_code, unreachable_code, non_snake_case)]
+    dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
 
 #[derive(Clone, Debug)]
 struct _ZrError { msg: ::std::string::String }
 impl ::std::fmt::Display for _ZrError {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         write!(f, "{}", self.msg)
+    }
+}
+
+mod zr_rt {
+    pub(super) fn run(main: fn()) {
+        ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
+        if let Err(error) = ::std::panic::catch_unwind(main) {
+            eprintln!("limitación: {}", message(error.as_ref()));
+            ::std::process::exit(1);
+        }
+    }
+    pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
+        let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
+            .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
+        if message.contains("overflow") { "overflow entero".to_string() }
+        else if message.contains("divide by zero") || message.contains("divisor of zero") { "división entera por cero".to_string() }
+        else if message.contains("index out of bounds") { "índice fuera de rango".to_string() }
+        else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
+        else { message.to_string() }
     }
 }
 
@@ -20,10 +39,10 @@ enum std {
     A,
 }
 impl std {
-    fn __zr_tuple_1() -> &'static [Self; 1] {
+    fn __zr_values_1() -> &'static [Self; 1] {
         &[Self::A]
     }
-    fn __zr_tuple_2(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+    fn __zr_from_key_2(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
         match value {
             "A" => (::std::option::Option::Some(Self::A), ::std::option::Option::None),
             _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("key inválida para std") })),
@@ -44,10 +63,10 @@ enum Option {
     None,
 }
 impl Option {
-    fn __zr_tuple_5() -> &'static [Self; 2] {
+    fn __zr_values_5() -> &'static [Self; 2] {
         &[Self::Some, Self::None]
     }
-    fn __zr_tuple_6(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+    fn __zr_from_key_6(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
         match value {
             "Some" => (::std::option::Option::Some(Self::Some), ::std::option::Option::None),
             "None" => (::std::option::Option::Some(Self::None), ::std::option::Option::None),
@@ -69,10 +88,10 @@ enum Vec {
     A,
 }
 impl Vec {
-    fn __zr_tuple_9() -> &'static [Self; 1] {
+    fn __zr_values_9() -> &'static [Self; 1] {
         &[Self::A]
     }
-    fn __zr_tuple_10(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+    fn __zr_from_key_10(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
         match value {
             "A" => (::std::option::Option::Some(Self::A), ::std::option::Option::None),
             _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("key inválida para Vec") })),
@@ -92,10 +111,10 @@ enum ZrError {
     A,
 }
 impl ZrError {
-    fn __zr_tuple_13() -> &'static [Self; 1] {
+    fn __zr_values_13() -> &'static [Self; 1] {
         &[Self::A]
     }
-    fn __zr_tuple_14(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+    fn __zr_from_key_14(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
         match value {
             "A" => (::std::option::Option::Some(Self::A), ::std::option::Option::None),
             _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("key inválida para ZrError") })),
@@ -117,10 +136,10 @@ enum E {
     A,
 }
 impl E {
-    fn __zr_tuple_17() -> &'static [Self; 3] {
+    fn __zr_values_17() -> &'static [Self; 3] {
         &[Self::values, Self::fromKey, Self::A]
     }
-    fn __zr_tuple_18(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+    fn __zr_from_key_18(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
         match value {
             "values" => (::std::option::Option::Some(Self::values), ::std::option::Option::None),
             "fromKey" => (::std::option::Option::Some(Self::fromKey), ::std::option::Option::None),
@@ -138,13 +157,13 @@ impl E {
     }
 
     fn value(self) -> i32 {
-        return ('__zr_switch_9: {
+        return ('__zr_blk_20: {
     match self {
         E::A => {
-            break '__zr_switch_9 1;
+            break '__zr_blk_20 1;
         },
         _ => {
-            break '__zr_switch_9 0;
+            break '__zr_blk_20 0;
         },
     }
 });
@@ -166,23 +185,23 @@ enum String {
     Other,
 }
 impl String {
-    fn __zr_tuple_20(self) -> ::std::string::String {
+    fn __zr_data_21(self) -> ::std::string::String {
         match self {
             Self::as_str => ::std::string::String::from("a"),
             Self::Other => ::std::string::String::from("b"),
         }
     }
-    fn __zr_tuple_21() -> &'static [Self; 2] {
+    fn __zr_values_22() -> &'static [Self; 2] {
         &[Self::as_str, Self::Other]
     }
-    fn __zr_tuple_22(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+    fn __zr_from_key_23(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
         match value {
             "as_str" => (::std::option::Option::Some(Self::as_str), ::std::option::Option::None),
             "Other" => (::std::option::Option::Some(Self::Other), ::std::option::Option::None),
             _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("key inválida para String") })),
         }
     }
-    fn __zr_tuple_23(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+    fn __zr_from_value_24(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
         if value == "a" { return (::std::option::Option::Some(Self::as_str), ::std::option::Option::None); }
         if value == "b" { return (::std::option::Option::Some(Self::Other), ::std::option::Option::None); }
         (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("valor inválido para String") }))
@@ -202,31 +221,33 @@ fn voidArrow() {
 }
 
 fn f(p: bool) -> i32 {
-    return ('__zr_switch_1: {
+    return ('__zr_blk_25: {
     match p {
         true => {
-            '__zr_tuple_24: loop {
+            '__zr_blk_26: loop {
                 if p {
-                    break '__zr_switch_1 3;
+                    break '__zr_blk_25 3;
                 }
-                break '__zr_tuple_24;
+                break '__zr_blk_26;
             }
-            break '__zr_switch_1 4;
+            break '__zr_blk_25 4;
         },
         false => {
-            break '__zr_switch_1 5;
+            break '__zr_blk_25 5;
         },
     }
 });
 }
 
-fn main() {
+fn main() { zr_rt::run(zr_main) }
+
+fn zr_main() {
     println!("{} {} {} {}", std::A, Option::Some, Vec::A, ZrError::A);
-    let (a, err) = E::__zr_tuple_18("A");
+    let (a, err) = E::__zr_from_key_18("A");
     if (err).is_some() {
         return;
     }
-    println!("{} {} {} {}", (a).unwrap().same(), (a).unwrap().copy(), (a).unwrap().value(), ((E::__zr_tuple_17()).len() as i32));
+    println!("{} {} {} {}", (a).unwrap().same(), (a).unwrap().copy(), (a).unwrap().value(), ((E::__zr_values_17()).len() as i32));
     let r#box: Box = Box { e: (a).unwrap() };
     let box2: Box = r#box;
     println!("{} {}", r#box.e, box2.e);
@@ -239,12 +260,12 @@ fn main() {
         _ => {},
     }
     println!("{}", s);
-    let (stringCase, stringErr) = String::__zr_tuple_23("a");
+    let (stringCase, stringErr) = String::__zr_from_value_24("a");
     if (stringErr).is_some() {
         return;
     }
-    println!("{} {}", (stringCase).unwrap(), (stringCase).unwrap().__zr_tuple_20());
-    let all: ::std::vec::Vec<E> = (if true { E::__zr_tuple_17().to_vec() } else { E::__zr_tuple_17().to_vec() });
+    println!("{} {}", (stringCase).unwrap(), (stringCase).unwrap().__zr_data_21());
+    let all: ::std::vec::Vec<E> = (if true { E::__zr_values_17().to_vec() } else { E::__zr_values_17().to_vec() });
     println!("{}", ((all).len() as i32));
     match true {
         true => {
@@ -254,38 +275,38 @@ fn main() {
             println!("wrong");
         },
     }
-    let count: i32 = ((('__zr_switch_4: {
+    let count: i32 = ((('__zr_blk_27: {
     match true {
         true => {
-            break '__zr_switch_4 vec![E::A];
+            break '__zr_blk_27 vec![E::A];
         },
         false => {
-            break '__zr_switch_4 vec![E::values];
+            break '__zr_blk_27 vec![E::values];
         },
     }
 })).len() as i32);
     println!("{}", count);
-    '__zr_loop_6: for i in 0..2 {
-        let x: i32 = ('__zr_switch_5: {
+    '__zr_blk_28: for i in 0..2 {
+        let x: i32 = ('__zr_blk_29: {
     match i {
         0 => {
-            continue '__zr_loop_6;
+            continue '__zr_blk_28;
         },
         _ => {
-            break '__zr_switch_5 7;
+            break '__zr_blk_29 7;
         },
     }
 });
         println!("{}", x);
     }
-    '__zr_loop_8: loop {
-        let x2: i32 = ('__zr_switch_7: {
+    'outer: loop {
+        let x2: i32 = ('__zr_blk_30: {
     match true {
         true => {
-            break '__zr_loop_8;
+            break 'outer;
         },
         false => {
-            break '__zr_switch_7 9;
+            break '__zr_blk_30 9;
         },
     }
 });

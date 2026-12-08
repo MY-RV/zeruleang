@@ -1,0 +1,7 @@
+import { failLater } from "./later"
+main() {
+  {
+    result, err := checked { return failLater() }
+    stdo.line("no")
+  } rescue(e) { stdo.line("afuera: {e}") }
+}

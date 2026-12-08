@@ -9,12 +9,43 @@ import (
 func (c *checker) block(b *syntax.Block) *ir.Block {
 	c.push()
 	defer c.pop()
-	out := &ir.Block{}
+	out := &ir.Block{Label: c.freshName("scope")}
+	c.blockScopes = append(c.blockScopes, out.Label)
+	defer func() {
+		c.finishDeferred(out.Label)
+		c.blockScopes = c.blockScopes[:len(c.blockScopes)-1]
+		for v, targets := range c.deferred {
+			delete(targets, out.Label)
+			if len(targets) == 0 {
+				delete(c.deferred, v)
+			}
+		}
+	}()
+	before := c.st.copy()
+	failed := before.copy()
+	failed.dead = false
+	if b.Rescue != nil {
+		c.failureFrames = append(c.failureFrames, failed)
+	}
 	for _, s := range b.Stmts {
 		if st := c.stmt(s); st != nil {
 			out.Stmts = append(out.Stmts, st)
 		}
 	}
+	if b.Rescue != nil {
+		normal := c.st
+		c.failureFrames = c.failureFrames[:len(c.failureFrames)-1]
+		c.st = failed
+		bodyScope := c.scope
+		c.scope = bodyScope.parent
+		c.push()
+		e := c.declare(b.Rescue.Name, b.Rescue.Pos, ir.Error, true)
+		out.Rescue = &ir.Rescue{Error: e, Body: c.block(b.Rescue.Body)}
+		c.pop()
+		c.scope = bodyScope
+		c.st = merge(normal, c.st)
+	}
+	out.Diverges = c.st.dead
 	return out
 }
 
@@ -61,6 +92,12 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		return c.assign(s)
 
 	case *syntax.ExprStmt:
+		if _, ok := s.X.(*syntax.RaiseExpr); ok {
+			return &ir.ExprStmt{X: c.expr(s.X, ir.Invalid)}
+		}
+		if e, ok := s.X.(*syntax.CheckedExpr); ok {
+			return &ir.ExprStmt{X: c.checked(e, ir.Invalid)}
+		}
 		if sw, ok := unparen(s.X).(*syntax.SwitchExpr); ok {
 			return c.switchExpr(sw, ir.Void, false).(*ir.Switch)
 		}
@@ -74,9 +111,32 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		c.errf(s.Pos, "esta expresión no hace nada: guárdala (x := …) o quítala")
 		return nil
 
+	case *syntax.DeferStmt:
+		return c.deferStmt(s)
 	case *syntax.ReturnStmt:
-		if c.blockReturn != nil {
-			return c.blockExit(s)
+		if !s.Function {
+			for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
+				if s.Label != "" && ctx.name == s.Label || s.Label == "" && ctx.implicit {
+					if !c.deferAllows(ctx) {
+						c.errf(s.Pos, "return no sale de un defer; mueve la salida fuera del defer")
+					}
+					prior := c.blockReturn
+					c.blockReturn = ctx
+					r := c.blockExit(s)
+					c.blockReturn = prior
+					return r
+				}
+			}
+			if s.Label != "" {
+				c.errf(s.Pos, "no hay un scope con #%s alrededor", s.Label)
+				return nil
+			}
+		}
+		if c.deferDepth > 0 {
+			c.errf(s.Pos, "return no sale de un defer; mueve la salida fuera del defer")
+		}
+		for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
+			ctx.escaped = true
 		}
 		r := &ir.Return{}
 		switch {
@@ -101,6 +161,23 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		return c.forStmt(s)
 
 	case *syntax.BranchStmt:
+		if s.Tok == syntax.BREAK {
+			for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
+				if ctx.switchScope && (s.Label != "" && ctx.name == s.Label || s.Label == "" && ctx.loopDepth == len(c.loops)) {
+					if !c.deferAllows(ctx) {
+						c.errf(s.Pos, "break no sale de un defer")
+					}
+					if ctx.want != ir.Void {
+						c.errf(s.Pos, "switch con valor necesita return valor; break no devuelve valor")
+					}
+					st := c.st.copy()
+					st.dead = false
+					ctx.exits = append(ctx.exits, st)
+					c.st.dead = true
+					return &ir.Break{Label: ctx.label}
+				}
+			}
+		}
 		word := "break"
 		if s.Tok == syntax.CONTINUE {
 			word = "continue"
@@ -113,6 +190,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 				c.errf(s.Pos, "%s fuera de un for", word)
 			}
 			return nil
+		}
+		if c.deferDepth > 0 && lc.depth <= c.deferLoops[len(c.deferLoops)-1] {
+			c.errf(s.Pos, "break y continue no salen de un defer")
 		}
 		if s.Tok == syntax.BREAK {
 			lc.breaks = append(lc.breaks, c.st.copy())
@@ -133,7 +213,11 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		return &ir.Continue{Label: branchLabel}
 
 	case *syntax.Block:
-		return c.block(s)
+		ctx := c.returnContext(s.Label, ir.Void, true, false, s.Pos)
+		body := c.block(s)
+		c.closeReturn(ctx)
+		c.st = merge(append(ctx.exits, c.st)...)
+		return &ir.ExprStmt{X: &ir.BlockExpr{T: ir.Void, Body: body, Label: ctx.label}}
 	}
 	panic(fmt.Sprintf("stmt desconocido %T", s))
 }
@@ -230,6 +314,16 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 }
 
 func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
+	if s.Label != "" {
+		ctx := c.returnContext(s.Label, ir.Void, false, false, s.Pos)
+		ctx.depth--
+		copy := *s
+		copy.Label = ""
+		st := c.ifStmt(&copy)
+		c.closeReturn(ctx)
+		c.st = merge(append(ctx.exits, c.st)...)
+		return &ir.ExprStmt{X: &ir.BlockExpr{T: ir.Void, Label: ctx.label, Body: &ir.Block{Label: ctx.label, Stmts: []ir.Stmt{st}}}}
+	}
 	out := &ir.If{Cond: c.cond(s.Cond)}
 	before := c.st.copy()
 	c.facts(s.Cond, true)
@@ -248,11 +342,17 @@ func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
 }
 
 func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
-	if s.Label != "" && c.findLabel(s.Label) {
-		c.errf(s.Pos, "ya hay un for con #%s alrededor", s.Label)
+	var named *blockReturn
+	if s.Label != "" {
+		named = c.returnContext(s.Label, ir.Void, false, false, s.Pos)
+		named.depth--
+		defer func() { c.closeReturn(named) }()
 	}
-	lc := &loopCtx{label: s.Label, depth: len(c.loops) + 1}
+	lc := &loopCtx{label: s.Label, depth: len(c.loops) + 1, lexicalDepth: len(c.blockScopes)}
 	out := &ir.Loop{Label: s.Label}
+	if named != nil {
+		named.label = s.Label
+	}
 	lc.out = out
 	c.invalidateLoop(s.Body)
 	c.invalidateLoopExpr(s.Cond)
@@ -290,6 +390,7 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 			}
 			out.Lo, out.Hi, out.Incl = lo, hi, rng.Incl
 			out.Var = c.declare(s.Value, s.Pos, t, true)
+			c.varIterations[out.Var] = lc
 		} else {
 			out.Kind = ir.LoopArray
 			if id, ok := unparen(s.Iter).(*syntax.Ident); ok && c.enums[id.Name] != nil {
@@ -306,9 +407,11 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 			}
 			lc.borrowed, lc.borrowedPath = place(out.Iter)
 			out.Var = c.declare(s.Value, s.Pos, t, true)
+			c.varIterations[out.Var] = lc
 			out.Var.Borrowed = true
 			if s.Key != "" {
 				out.Key = c.declare(s.Key, s.Pos, ir.I32, true)
+				c.varIterations[out.Key] = lc
 			}
 		}
 		c.loops = c.loops[:len(c.loops)-1]
@@ -347,6 +450,9 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 		c.st = merge(lc.breaks...)
 	} else {
 		c.st = merge(append([]*state{entry, back}, lc.breaks...)...)
+	}
+	if named != nil {
+		c.st = merge(append(named.exits, c.st)...)
 	}
 	return out
 }
@@ -465,6 +571,9 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 	if _, ok := val.(*ir.EnumLookup); ok {
 		verified = true
 	}
+	if _, ok := val.(*ir.Checked); ok {
+		verified = true
+	}
 	if verified && len(out.Vars) == 2 && out.Vars[0].Name != "_" && out.Vars[1].Name != "_" {
 		a, b := out.Vars[0], out.Vars[1]
 		c.st.pairs[a] = b
@@ -477,6 +586,8 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 func (c *checker) invalidateLoop(b *syntax.Block) {
 	for _, s := range b.Stmts {
 		switch s := s.(type) {
+		case *syntax.DeferStmt:
+			c.invalidateLoop(s.Body)
 		case *syntax.SwitchExpr:
 			c.invalidateLoopExpr(s)
 		case *syntax.DeclStmt:
@@ -519,6 +630,9 @@ func (c *checker) invalidateLoop(b *syntax.Block) {
 			c.invalidateLoop(s)
 		}
 	}
+	if b.Rescue != nil {
+		c.invalidateLoop(b.Rescue.Body)
+	}
 }
 
 // Prestar el opcional completo de forma exclusiva también puede cambiar su presencia.
@@ -527,6 +641,12 @@ func (c *checker) invalidateLoopExpr(e syntax.Expr) {
 		return
 	}
 	switch e := unparen(e).(type) {
+	case *syntax.CheckedExpr:
+		c.invalidateLoop(e.Body)
+	case *syntax.IfExpr:
+		c.invalidateLoop(&syntax.Block{Stmts: []syntax.Stmt{e.If}})
+	case *syntax.RaiseExpr:
+		c.invalidateLoopExpr(e.X)
 	case *syntax.GroupLit:
 		for _, f := range e.Fields {
 			c.invalidateLoopExpr(f.Value)
@@ -540,6 +660,9 @@ func (c *checker) invalidateLoopExpr(e syntax.Expr) {
 			if b.Body != nil {
 				c.invalidateLoop(b.Body)
 			}
+		}
+		if e.Rescue != nil {
+			c.invalidateLoop(e.Rescue.Body)
 		}
 	case *syntax.Call:
 		var fn *ir.Func

@@ -24,12 +24,17 @@ type paramSlot struct {
 	pos     syntax.Pos
 }
 type blockReturn struct {
-	branch    bool
-	loopDepth int
-	want      ir.Type
-	label     string
-	exits     []*state
-	outer     *blockReturn
+	raised, escaped bool
+	switchScope     bool
+	depth           int
+	name            string
+	implicit        bool
+	branch          bool
+	loopDepth       int
+	want            ir.Type
+	label           string
+	exits           []*state
+	outer           *blockReturn
 }
 
 func (c *checker) groupSource(te *syntax.TypeExpr) (*syntax.TypeExpr, *checker) {
@@ -150,11 +155,27 @@ func (c *checker) defaultExpr(e syntax.Expr, t ir.Type) ir.Expr {
 	c.scope = &scope{vars: map[string]*varInfo{}}
 	c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}}
 	oldReturn := c.blockReturn
+	oldBlocks, oldDeferred, oldVarScopes := c.blockScopes, c.deferred, c.varScopes
+	oldViews, oldMut, oldFrames, oldIterations := c.deferViews, c.deferredMut, c.failureFrames, c.varIterations
+	oldDeferDepth, oldDeferReturns, oldDeferLoops := c.deferDepth, c.deferReturns, c.deferLoops
+	c.deferViews = map[*ir.Var]bool{}
+	c.deferredMut = map[string]map[*ir.Var]bool{}
+	c.failureFrames = nil
+	c.varIterations = map[*ir.Var]*loopCtx{}
+	c.deferDepth = 0
+	c.deferReturns = nil
+	c.deferLoops = nil
+	c.blockScopes = nil
+	c.deferred = map[*ir.Var]map[string]bool{}
+	c.varScopes = map[*ir.Var]string{}
 	c.blockReturn = nil
 	defer func() {
 		c.scope = oldScope
 		c.st = oldState
 		c.blockReturn = oldReturn
+		c.blockScopes, c.deferred, c.varScopes = oldBlocks, oldDeferred, oldVarScopes
+		c.deferViews, c.deferredMut, c.failureFrames, c.varIterations = oldViews, oldMut, oldFrames, oldIterations
+		c.deferDepth, c.deferReturns, c.deferLoops = oldDeferDepth, oldDeferReturns, oldDeferLoops
 		c.loops = oldLoops
 		c.loans = oldLoans
 	}()
@@ -369,12 +390,14 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 	return &ir.Destructure{Vars: vars, Value: c.consume(x, "desarmar", s.Pos), Declare: s.Define}
 }
 func (c *checker) blockExpr(e *syntax.BlockExpr, want ir.Type) ir.Expr {
-	ctx := &blockReturn{want: want, label: c.freshName("block"), outer: c.blockReturn, loopDepth: len(c.loops)}
-	c.blockReturn = ctx
+	ctx := c.returnContext(e.Body.Label, want, true, false, e.Pos)
 	body := c.block(e.Body)
-	c.blockReturn = ctx.outer
-	if ctx.want == ir.Invalid || len(ctx.exits) == 0 || !c.st.dead {
+	c.closeReturn(ctx)
+	if !c.st.dead || len(ctx.exits) == 0 && !ctx.raised && !ctx.escaped {
 		c.errf(e.Pos, "este bloque no devuelve nada; ¿querías un grupo? usa ({ … })")
+	}
+	if ctx.want == ir.Invalid {
+		ctx.want = ir.Never
 	}
 	if len(ctx.exits) > 0 {
 		c.st = merge(ctx.exits...)
@@ -385,14 +408,19 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 	ctx := c.blockReturn
 	r := &ir.Return{Label: ctx.label}
 	if s.Value == nil {
-		if ctx.branch {
-			c.errf(s.Pos, "esta rama necesita un valor: return valor")
-		} else {
-			c.errf(s.Pos, "este bloque necesita return con un valor")
+		if ctx.want != ir.Void {
+			if ctx.branch {
+				c.errf(s.Pos, "esta rama necesita un valor: return valor")
+			} else {
+				c.errf(s.Pos, "este bloque necesita return con un valor")
+			}
 		}
 	} else {
 		r.Value = c.expr(s.Value, ctx.want)
-		if ctx.want == ir.Invalid {
+		if ctx.want == ir.Void {
+			c.errf(s.Pos, "este scope no devuelve nada; quita el valor")
+		}
+		if ctx.want == ir.Invalid && r.Value.Type() != ir.Never {
 			ctx.want = r.Value.Type()
 		}
 		c.assignable(r.Value, ctx.want, s.Pos)

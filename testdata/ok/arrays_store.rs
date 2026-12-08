@@ -1,6 +1,25 @@
 // Generado por zer desde arrays_store.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
-    dead_code, unreachable_code, non_snake_case)]
+    dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
+
+mod zr_rt {
+    pub(super) fn run(main: fn()) {
+        ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
+        if let Err(error) = ::std::panic::catch_unwind(main) {
+            eprintln!("limitación: {}", message(error.as_ref()));
+            ::std::process::exit(1);
+        }
+    }
+    pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
+        let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
+            .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
+        if message.contains("overflow") { "overflow entero".to_string() }
+        else if message.contains("divide by zero") || message.contains("divisor of zero") { "división entera por cero".to_string() }
+        else if message.contains("index out of bounds") { "índice fuera de rango".to_string() }
+        else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
+        else { message.to_string() }
+    }
+}
 
 #[derive(Clone)]
 struct Job {
@@ -15,7 +34,7 @@ struct Store {
 
 impl Store {
     fn add(&mut self, j: Job) {
-        { let __zr_array_1 = j; (self.jobs).push(__zr_array_1); };
+        { let __zr_tmp_0 = j; (self.jobs).push(__zr_tmp_0); };
     }
 
     fn count(&self) -> i32 {
@@ -23,15 +42,15 @@ impl Store {
     }
 
     fn peek(&self) -> Job {
-        return (self.jobs)[ (0) as usize].clone();
+        return (self.jobs)[(0) as usize].clone();
     }
 
     fn rename(&mut self, name: &str) {
         {
-            let __zr_array_2 = name.to_string();
-            let __zr_array_3 = (0) as usize;
-            let _ = &((self.jobs)[__zr_array_3]);
-            (self.jobs)[__zr_array_3].name = __zr_array_2;
+            let __zr_tmp_1 = name.to_string();
+            let __zr_tmp_2 = (0) as usize;
+            let _ = &((self.jobs)[__zr_tmp_2]);
+            (self.jobs)[__zr_tmp_2].name = __zr_tmp_1;
         }
     }
 
@@ -44,12 +63,14 @@ fn copyJobs(s: &Store) -> Vec<Job> {
     return (&(s.jobs)).to_vec();
 }
 
-fn main() {
+fn main() { zr_rt::run(zr_main) }
+
+fn zr_main() {
     let mut store: Store = Store { jobs: vec![], title: String::from("work") };
     let job: Job = Job { name: String::from("build") };
     store.add(job);
     store.add(Job { name: String::from("test") });
-    { let __zr_array_4 = Job { name: String::from("ship") }; (store.jobs).push(__zr_array_4); };
+    { let __zr_tmp_3 = Job { name: String::from("ship") }; (store.jobs).push(__zr_tmp_3); };
     println!("{} {}", store.title, store.count());
     for j in (&(store.jobs)).iter() {
         store.title += ".";
@@ -59,20 +80,20 @@ fn main() {
     store.rename("deploy");
     let mut peeked: Job = store.peek();
     peeked.name = String::from("copy");
-    println!("{} {}", (store.jobs)[ (0) as usize].name, peeked.name);
+    println!("{} {}", (store.jobs)[(0) as usize].name, peeked.name);
     let mut backup: Store = store.clone();
     let copy: Vec<Job> = copyJobs(&store);
     {
-        let __zr_array_5 = String::from("done");
-        let __zr_array_6 = (0) as usize;
-        let _ = &((store.jobs)[__zr_array_6]);
-        (store.jobs)[__zr_array_6].name = __zr_array_5;
+        let __zr_tmp_4 = String::from("done");
+        let __zr_tmp_5 = (0) as usize;
+        let _ = &((store.jobs)[__zr_tmp_5]);
+        (store.jobs)[__zr_tmp_5].name = __zr_tmp_4;
     }
-    println!("{} {} {}", (backup.jobs)[ (0) as usize].name, (copy)[ (0) as usize].name, (store.jobs)[ (0) as usize].name);
+    println!("{} {} {}", (backup.jobs)[(0) as usize].name, (copy)[(0) as usize].name, (store.jobs)[(0) as usize].name);
     let released: Vec<Job> = store.release();
     println!("{} {}", ((released).len() as i32), backup.count());
     let detached: Vec<Job> = backup.jobs;
     backup.jobs = vec![];
     backup.add(Job { name: String::from("new") });
-    println!("{} {} {}", ((detached).len() as i32), backup.count(), (backup.jobs)[ (0) as usize].name);
+    println!("{} {} {}", ((detached).len() as i32), backup.count(), (backup.jobs)[(0) as usize].name);
 }

@@ -261,7 +261,10 @@ type Var struct {
 }
 
 type Block struct {
-	Stmts []Stmt
+	Diverges bool // todos los caminos salen del bloque
+	Label    string
+	Rescue   *Rescue
+	Stmts    []Stmt
 }
 
 type Stmt interface{ isStmt() }
@@ -394,8 +397,13 @@ func (e *VarRef) Type() Type { return e.Var.Type }
 func (e *Binary) Type() Type { return e.T }
 func (e *Unary) Type() Type  { return e.X.Type() }
 func (e *Call) Type() Type   { return e.Func.Ret }
-func (e *Cond) Type() Type   { return e.A.Type() }
-func (e *Clone) Type() Type  { return e.X.Type() }
+func (e *Cond) Type() Type {
+	if e.A.Type() == Never {
+		return e.B.Type()
+	}
+	return e.A.Type()
+}
+func (e *Clone) Type() Type { return e.X.Type() }
 
 // Nil y Some representan el vacío y la promoción de T a T?.
 type Nil struct{ T Type }
@@ -587,6 +595,7 @@ type EnumLookup struct {
 func (e *EnumLookup) Type() Type { return TupleOf(OptionalOf(e.Enum), OptionalOf(Error)) }
 
 type Switch struct {
+	Rescue     *Rescue
 	Label      string
 	Subject    Expr
 	Branches   []*SwitchBranch
@@ -643,3 +652,38 @@ type GroupDecl struct {
 func (g *GroupDecl) DeclName() string    { return g.Name }
 func (g *GroupDecl) DeclModule() *Module { return g.Module }
 func (g *GroupDecl) Visibility() string  { return g.Vis }
+
+// Rescue recibe la limitación detenida como error.
+type Rescue struct {
+	Error *Var
+	Body  *Block
+}
+type Raise struct{ X Expr }
+
+func (*Raise) Type() Type { return Never }
+
+type Checked struct {
+	Body  *Block
+	Label string
+	T     Type
+}
+
+func (e *Checked) Type() Type { return TupleOf(OptionalOf(e.T), OptionalOf(Error)) }
+
+type OptionalField struct {
+	X     Expr
+	Field *Field
+	Len   bool
+	T     Type
+}
+
+func (e *OptionalField) Type() Type { return OptionalOf(e.T) }
+
+type Defer struct {
+	Target   string
+	Body     *Block
+	Captures []*Var
+	Moves    []*Var
+}
+
+func (*Defer) isStmt() {}

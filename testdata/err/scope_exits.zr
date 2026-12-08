@@ -1,0 +1,10 @@
+main() {
+  missing := if true { return 1 } // ERROR: necesita else
+  mismatch := if true => 1 else => "x" // ERROR: esperaba string
+  if#stop true { return#unknown } // ERROR: no hay un scope
+  broken, err := checked { stdo.line("sin retorno") } // ERROR: checked necesita return
+  defer#missing { stdo.line("no") } // ERROR: no hay un scope
+  switch#value true { true => { continue#value }; false => stdo.line("x") } // ERROR: no hay un for
+  x := switch#pick true { true => { break#pick }; false => 1 } // ERROR: necesita return valor
+  raise 4 // ERROR: raise necesita
+}

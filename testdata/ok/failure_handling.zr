@@ -1,0 +1,42 @@
+risky(): i32 { raise error("falló") }
+calleeOverflow(): i32 { n := 2147483647; return n + 1 }
+rescued(): i32 {
+  defer# { stdo.line("limpieza función") }
+  raise "función"
+} rescue(e) {
+  defer# { stdo.line("limpieza handler: {e}") }
+  return 6
+}
+main() {
+  stdo.line(rescued())
+  n := 1
+  defer# { stdo.line("final {n}") }
+  n = 2
+  value := { defer { stdo.line("limpiar") }; return risky() } rescue(e) { stdo.line(e); return 5 }
+  stdo.line(value)
+  a, err := checked { return 3 * 4 }
+  if err == nil { stdo.line(a + 1) }
+  b, err2 := checked { max := 2147483647; return max + 1 }
+  stdo.line("{b}: {err2}")
+  c, err3 := checked { zero := 0; return 10 / zero }
+  stdo.line("{c}: {err3}")
+  d, err4 := checked { raise "explícito"; return 1 }
+  stdo.line("{d}: {err4}")
+  {
+    ignored, err5 := checked { return calleeOverflow() }
+    stdo.line("no")
+  } rescue(e) { stdo.line("afuera: {e}") }
+  for i in 0..2 { defer { stdo.line("vuelta {i}") }; stdo.line("cuerpo {i}") }
+  for#files i in 0..2 {
+    for j in 0..2 { name := "{i}{j}"; defer#files { stdo.line(name) } }
+  }
+  { raise "primero" } rescue(e) {
+    { raise e } rescue(other) { stdo.line("redisparo: {other}") }
+  }
+  for i in 0..2 { if i == 0 { raise "vuelta fallida" }; stdo.line("sigue {i}") } rescue(e) { stdo.line(e) }
+  { resource := "recurso"; defer { stdo.line(resource) }; raise "local" } rescue(e) { stdo.line(e) }
+  { defer { raise "último" }; defer { stdo.line("segundo defer"); raise "primero" } } rescue(e) { stdo.line(e) }
+  { defer { raise "secundario" }; raise "original" } rescue(e) { stdo.line(e) }
+  if true { raise "rama" } rescue(e) { stdo.line(e) }
+  switch 1 { 1 => { raise "switch" }; else => stdo.line("no") } rescue(e) { stdo.line(e) }
+}

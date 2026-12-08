@@ -1,0 +1,13 @@
+struct Address { city?: string }
+struct User { address: Address?; name: string }
+main() {
+  empty: User? = nil
+  missing := empty?.address.city
+  stdo.line(missing)
+  user: User? = User { address: Address { city: "Quito" }, name: "Ana" }
+  city := user?.address?.city
+  name := user?.name
+  stdo.line("{city}, {name}")
+  if user != nil { stdo.line(user?.name) }
+  if user != nil { stdo.line(user.name) }
+}

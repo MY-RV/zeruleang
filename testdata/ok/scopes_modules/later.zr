@@ -1,0 +1,7 @@
+itn failLater(): i32 {
+  value, err := checked {
+    defer# { raise "diferido" }
+    return 1
+  }
+  return 1
+}

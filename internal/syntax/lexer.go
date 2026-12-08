@@ -56,6 +56,10 @@ const (
 	FROM
 	AS
 	EXPORT
+	RAISE
+	RESCUE
+	DEFER
+	CHECKED
 
 	// puntuación
 	LPAREN
@@ -97,6 +101,7 @@ const (
 )
 
 var keywords = map[string]Kind{
+	"raise": RAISE, "rescue": RESCUE, "defer": DEFER, "checked": CHECKED,
 	"struct": STRUCT, "enum": ENUM, "switch": SWITCH,
 	"if": IF, "elif": ELIF, "else": ELSE, "for": FOR, "in": IN,
 	"return": RETURN, "break": BREAK, "continue": CONTINUE,
@@ -143,10 +148,12 @@ func (k Kind) String() string {
 }
 
 type Token struct {
-	Kind   Kind
-	Text   string // nombre, dígitos, o contenido crudo de un string
-	Suffix string // sufijo numérico: i64, u8, f32…
-	Pos    Pos
+	Label    string
+	HasLabel bool
+	Kind     Kind
+	Text     string // nombre, dígitos, o contenido crudo de un string
+	Suffix   string // sufijo numérico: i64, u8, f32…
+	Pos      Pos
 }
 
 type lexer struct {
@@ -252,6 +259,22 @@ func (l *lexer) run() {
 			word := l.src[start:l.off]
 			if k, ok := keywords[word]; ok {
 				l.emit(k, word, p)
+				if l.off < len(l.src) && l.src[l.off] == '#' && (k == RETURN || k == BREAK || k == CONTINUE || k == IF || k == SWITCH || k == FOR || k == DEFER || k == CHECKED) {
+					l.advance(1)
+					start := l.off
+					for l.off < len(l.src) && isIdentPart(l.src[l.off:]) {
+						_, sz := utf8.DecodeRuneInString(l.src[l.off:])
+						l.advance(sz)
+					}
+					t := &l.toks[len(l.toks)-1]
+					t.HasLabel, t.Label = true, l.src[start:l.off]
+					if t.Label == "" && k != RETURN && k != DEFER {
+						l.errf(p, "falta nombre después de %s#", word)
+					}
+					if t.Label != "" && !isIdentStart(t.Label) {
+						l.errf(p, "la etiqueta debe empezar con una letra o _")
+					}
+				}
 			} else {
 				l.emit(IDENT, word, p)
 			}

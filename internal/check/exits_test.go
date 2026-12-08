@@ -1,0 +1,193 @@
+package check
+
+import (
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+	"strings"
+	"testing"
+)
+
+func checkedSource(t *testing.T, src string) (*ir.Program, []syntax.Error) {
+	t.Helper()
+	f, errs := syntax.Parse(src)
+	if len(errs) > 0 {
+		t.Fatalf("parse: %v", errs)
+	}
+	f.Path = "test.zr"
+	return Check(f)
+}
+
+func TestScopeExitsAndFailureIR(t *testing.T) {
+	p, errs := checkedSource(t, `struct Address { city?: string }
+struct User { addr: Address? }
+choose(n: i32): string {
+ value := if#choice n > 0 { if n == 2 { return#choice "two" }; return "positive" } elif n < 0 => raise "negative" else => "zero"
+ return value
+} rescue(e) { return "recovered" }
+main() {
+ u: User? = nil
+ name := u?.addr?.city
+ n, err := checked { return 7 }
+ if err == nil { stdo.line(n + 1) }
+ if#stop true { return#stop }
+ #outer { defer#outer { stdo.line("done") }; return#outer }
+ switch#pick 1 { 1 => { break#pick }; else => stdo.line("x") }
+ for#rows i in 0..2 { for j in 0..2 { defer#rows { stdo.line(j) } } }
+ stdo.line(choose(2))
+}`)
+	if len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	fn := p.Funcs[0]
+	if fn.Body.Rescue == nil || fn.Body.Rescue.Error.Type != ir.Error {
+		t.Fatal("function rescue lost")
+	}
+	value := fn.Body.Stmts[0].(*ir.Let).Value.(*ir.BlockExpr)
+	if value.Type() != ir.String {
+		t.Fatalf("if value type: %s", value.Type())
+	}
+	main := p.Funcs[1]
+	chain := main.Body.Stmts[1].(*ir.Let).Value
+	if chain.Type() != ir.OptionalOf(ir.String) {
+		t.Fatalf("chain type: %s", chain.Type())
+	}
+	pair := main.Body.Stmts[2].(*ir.Destructure).Value.(*ir.Checked)
+	if pair.T != ir.I32 {
+		t.Fatalf("checked type: %s", pair.T)
+	}
+}
+
+func TestFailureDiagnostics(t *testing.T) {
+	cases := []struct{ src, want string }{
+		{`main() { x := if true { return 1 } }`, "necesita else"},
+		{`main() { if true { return#missing } }`, "no hay un scope"},
+		{`main() { x := if true => 1 else => "x" }`, "esperaba string"},
+		{`main() { raise 1 }`, "raise necesita"},
+		{`main() { x := checked { stdo.line("x") } }`, "checked necesita return"},
+		{`main() { x := 1; stdo.line(x?.a) }`, "?. necesita un opcional"},
+		{`main() { defer { return } }`, "return no sale de un defer"},
+	}
+	for _, tt := range cases {
+		t.Run(tt.want, func(t *testing.T) {
+			_, errs := checkedSource(t, tt.src)
+			found := false
+			for _, e := range errs {
+				found = found || strings.Contains(e.Msg, tt.want)
+			}
+			if !found {
+				t.Fatalf("want %q, got %v", tt.want, errs)
+			}
+		})
+	}
+}
+
+func TestDeferCapturesAndMoves(t *testing.T) {
+	p, errs := checkedSource(t, `main() {
+ n := 1
+ defer { stdo.line(n) }
+ n = 2
+ for#files i in 0..2 { for j in 0..2 { t := "{j}"; defer#files { stdo.line(t) } } }
+}`)
+	if len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	body := p.Funcs[0].Body
+	d := body.Stmts[1].(*ir.Defer)
+	if len(d.Captures) != 1 || len(d.Moves) != 0 || d.Target != body.Label {
+		t.Fatalf("live defer: %+v", d)
+	}
+	loop := body.Stmts[3].(*ir.Loop)
+	inner := loop.Body.Stmts[0].(*ir.Loop)
+	d = inner.Body.Stmts[1].(*ir.Defer)
+	if len(d.Moves) != 1 || d.Target != loop.Label {
+		t.Fatalf("moved defer: %+v", d)
+	}
+	_, errs = checkedSource(t, `main() { s := "x"; defer { stdo.line(s) }; x := s }`)
+	if len(errs) == 0 || !strings.Contains(errs[0].Msg, "defer pendiente") {
+		t.Fatalf("deferred move allowed: %v", errs)
+	}
+}
+
+func TestFailureScopeAndFlowSafety(t *testing.T) {
+	cases := []struct{ src, want string }{
+		{`main() { x := { inner := 1; raise "x" } rescue(e) { return inner } }`, "inner no existe"},
+		{`main() { x:i32?=1; if x!=nil { { x=nil; raise "x" } rescue(e) { stdo.line(x+1) } } }`, "puede estar vacío"},
+		{`main() { s:="x"; switch true { true=>{ t:=s; raise "x" }; else=>{} } rescue(e) { stdo.line(s) } }`, "ya no tiene valor"},
+		{`main() { x:i32?=1; if x!=nil { defer { stdo.line(x+1) } } }`, "puede estar vacío"},
+		{`main() { x:i32?=1; if x!=nil { { defer { x=nil } }; stdo.line(x+1) } }`, "puede estar vacío"},
+		{`main() { partial := { if true { return 1 } }; infinite:i32={ for {} } }`, "este bloque no devuelve nada"},
+	}
+	for _, tt := range cases {
+		_, errs := checkedSource(t, tt.src)
+		found := false
+		for _, e := range errs {
+			found = found || strings.Contains(e.Msg, tt.want)
+		}
+		if !found {
+			t.Fatalf("want %q for %s, got %v", tt.want, tt.src, errs)
+		}
+	}
+}
+
+func TestCheckedContextAndValueOrErrorHandlers(t *testing.T) {
+	p, errs := checkedSource(t, `f():i64?,error? { return checked { return 1 } }
+g():i32?,error? { return 1,nil } rescue(e) { return nil,nil }
+h(c:bool):i32?,error? { if#x c { return# nil,nil }; return 1,nil }
+main() {}`)
+	if len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	if p.Funcs[0].Body.Stmts[0].(*ir.Return).Value.(*ir.Checked).T != ir.I64 {
+		t.Fatal("checked lost contextual type")
+	}
+	if p.Funcs[1].ValueOrError || p.Funcs[2].ValueOrError {
+		t.Fatal("invalid rescue/function exit verified as value-or-error")
+	}
+}
+
+func TestDeferredViewsAndIterationLifetimes(t *testing.T) {
+	p, errs := checkedSource(t, `struct S { word:string }
+main() {
+ s:="hello"
+ { defer { taken:=s; stdo.line(taken) } }
+ stdo.line(s)
+ for#items i in 0..2 { t:="x"; defer#items { stdo.line(t); stdo.line(i) } }
+ defer { defer { stdo.line("nested") } }
+ u:S?=S {word:"v"}
+ if u!=nil { t:=(u)?.word; stdo.line(t);stdo.line(u.word) }
+}`)
+	if len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	body := p.Funcs[0].Body
+	block := body.Stmts[1].(*ir.ExprStmt).X.(*ir.BlockExpr)
+	d := block.Body.Stmts[0].(*ir.Defer)
+	if _, ok := d.Body.Stmts[0].(*ir.Let).Value.(*ir.Clone); !ok {
+		t.Fatal("defer consumed live owner")
+	}
+	loop := body.Stmts[3].(*ir.Loop)
+	d = loop.Body.Stmts[1].(*ir.Defer)
+	if len(d.Moves) != 2 {
+		t.Fatalf("iteration captures not moved: %+v", d)
+	}
+	cond := body.Stmts[6].(*ir.If)
+	field := cond.Then.Stmts[0].(*ir.Let).Value.(*ir.OptionalField)
+	if _, ok := field.X.(*ir.VarRef); !ok {
+		t.Fatalf("optional view was rebuilt and could move owner: %T", field.X)
+	}
+}
+
+func TestDeferredBoundaryAndLocalControl(t *testing.T) {
+	_, errs := checkedSource(t, `main() { defer { for i in 0..2 { break }; switch true { true=>{break};else=>{} }; x:={ return 1 };stdo.line(x);defer {stdo.line("ok")} } }`)
+	if len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	_, errs = checkedSource(t, `main() { #outer {defer {defer#outer {stdo.line("x")}}} }`)
+	found := false
+	for _, e := range errs {
+		found = found || strings.Contains(e.Msg, "no cruza otro defer")
+	}
+	if !found {
+		t.Fatalf("crossing deferred boundary accepted: %v", errs)
+	}
+}

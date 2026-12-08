@@ -106,14 +106,21 @@ func merge(ss ...*state) *state {
 }
 
 func (c *checker) invalidate(v *ir.Var) {
-	delete(c.st.known, v)
-	if mate := c.st.pairs[v]; mate != nil {
-		delete(c.st.pairs, mate)
-		delete(c.st.pairs, v)
+	for _, frame := range c.failureFrames {
+		invalidateState(frame, v)
+	}
+	invalidateState(c.st, v)
+}
+func invalidateState(s *state, v *ir.Var) {
+	delete(s.known, v)
+	if mate := s.pairs[v]; mate != nil {
+		delete(s.pairs, mate)
+		delete(s.pairs, v)
 	}
 }
 
 type loopCtx struct {
+	lexicalDepth int
 	out          *ir.Loop
 	label        string
 	depth        int
@@ -129,6 +136,16 @@ type loan struct {
 }
 
 type checker struct {
+	deferViews     map[*ir.Var]bool
+	deferredMut    map[string]map[*ir.Var]bool
+	deferReturns   []*blockReturn
+	deferLoops     []int
+	varIterations  map[*ir.Var]*loopCtx
+	failureFrames  []*state
+	blockScopes    []string
+	deferred       map[*ir.Var]map[string]bool
+	varScopes      map[*ir.Var]string
+	deferDepth     int
 	defaultHelpers map[syntax.Expr]*ir.Func
 	aliasActive    map[string]bool
 	reserved       map[string]bool
@@ -172,6 +189,16 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 		c.depth[fn.Receiver] = 0
 	}
 	c.blockReturn = nil
+	c.blockScopes = nil
+	c.deferred = map[*ir.Var]map[string]bool{}
+	c.varScopes = map[*ir.Var]string{}
+	c.deferDepth = 0
+	c.failureFrames = nil
+	c.deferViews = map[*ir.Var]bool{}
+	c.deferredMut = map[string]map[*ir.Var]bool{}
+	c.deferReturns = nil
+	c.deferLoops = nil
+	c.varIterations = map[*ir.Var]*loopCtx{}
 	c.bindParams(fn, d)
 
 	fn.Body = c.block(d.Body)
@@ -216,6 +243,9 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 	}
 	c.scope.vars[name] = &varInfo{v: v, pos: pos, fixed: fixed, depth: len(c.loops)}
 	c.depth[v] = len(c.loops)
+	if len(c.blockScopes) > 0 {
+		c.varScopes[v] = c.blockScopes[len(c.blockScopes)-1]
+	}
 	return v
 }
 
@@ -267,6 +297,9 @@ func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	if v == nil {
 		return x
 	}
+	if c.deferViews[v] {
+		return &ir.Clone{X: x}
+	}
 	if v.Borrowed || v.Param && v.Mode != "*" || fixedPath(x) || indexed(x) || optionalField(x) {
 		_, directIndex := x.(*ir.Index)
 		if _, unwrapped := x.(*ir.Unwrap); !unwrapped && ((x.Type() == ir.String || x.Type().Kind() == ir.KArray) && path == "" || x.Type().Kind() == ir.KArray && directIndex) {
@@ -274,6 +307,10 @@ func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		}
 		c.checkLoans(v, path, "", p)
 		return &ir.Clone{X: x}
+	}
+	if len(c.deferred[v]) > 0 && c.deferDepth == 0 {
+		c.errf(p, "%s tiene un defer pendiente; usa clone %s", v.Name, v.Name)
+		return x
 	}
 	if c.borrowedPath(v, path) {
 		c.errf(p, "%s tiene un préstamo activo; usa clone %s", v.Name, v.Name)
@@ -285,6 +322,9 @@ func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	if path == "" {
 		c.st.moved[v] = movedAt{pos: p, to: to}
 		c.invalidate(v)
+		for _, frame := range c.failureFrames {
+			frame.moved[v] = c.st.moved[v]
+		}
 	} else {
 		if c.st.holes == nil {
 			c.st.holes = map[*ir.Var]map[string]movedAt{}
@@ -293,6 +333,12 @@ func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 			c.st.holes[v] = map[string]movedAt{}
 		}
 		c.st.holes[v][path] = movedAt{pos: p, to: to}
+		for _, frame := range c.failureFrames {
+			if frame.holes[v] == nil {
+				frame.holes[v] = map[string]movedAt{}
+			}
+			frame.holes[v][path] = c.st.holes[v][path]
+		}
 	}
 	return x
 }
@@ -343,41 +389,33 @@ func valueOrError(f *ir.Func) bool {
 		return false
 	}
 	count, valid := 0, true
-	var walk func(ir.Stmt)
-	walk = func(s ir.Stmt) {
-		switch s := s.(type) {
-		case *ir.Return:
-			count++
-			tup, ok := s.Value.(*ir.TupleValue)
-			if !ok || len(tup.Elems) != 2 {
-				valid = false
+	walkIR(f.Body, func(node any) {
+		r, ok := node.(*ir.Return)
+		if !ok || r.Label != "" {
+			return
+		}
+		count++
+		switch v := r.Value.(type) {
+		case *ir.Checked, *ir.EnumLookup:
+			return
+		case *ir.Call:
+			if v.Func.ValueOrError {
 				return
 			}
-			_, n0 := tup.Elems[0].(*ir.Nil)
-			_, n1 := tup.Elems[1].(*ir.Nil)
-			_, v0 := tup.Elems[0].(*ir.Some)
-			_, v1 := tup.Elems[1].(*ir.Some)
-			if !(n0 && v1 || v0 && n1) {
-				valid = false
-			}
-		case *ir.Block:
-			for _, st := range s.Stmts {
-				walk(st)
-			}
-		case *ir.If:
-			walk(s.Then)
-			if s.Else != nil {
-				walk(s.Else)
-			}
-		case *ir.Loop:
-			walk(s.Body)
-		case *ir.Switch:
-			for _, b := range s.Branches {
-				walk(b.Body)
-			}
 		}
-	}
-	walk(f.Body)
+		tup, ok := r.Value.(*ir.TupleValue)
+		if !ok || len(tup.Elems) != 2 {
+			valid = false
+			return
+		}
+		_, n0 := tup.Elems[0].(*ir.Nil)
+		_, n1 := tup.Elems[1].(*ir.Nil)
+		_, v0 := tup.Elems[0].(*ir.Some)
+		_, v1 := tup.Elems[1].(*ir.Some)
+		if !(n0 && v1 || v0 && n1) {
+			valid = false
+		}
+	})
 	return valid && count > 0
 }
 

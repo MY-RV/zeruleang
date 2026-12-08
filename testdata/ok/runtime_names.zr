@@ -1,0 +1,9 @@
+struct zr_rt { value: i32 }
+zr_rt:make(value: i32): zr_rt { return zr_rt { value } }
+zr_main(n: i32): i32 { return n + 1 }
+main() {
+  value := zr_rt:make(4)
+  __zr_tmp_0 := 2
+  __zr_blk_0 := true
+  if __zr_blk_0 { stdo.line(zr_main(value.value + __zr_tmp_0)) }
+}

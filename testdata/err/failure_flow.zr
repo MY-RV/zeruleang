@@ -1,0 +1,29 @@
+struct U { name: string }
+bad(c: bool): i32?, error? {
+  if c { raise "x" }
+  return 1, nil
+} rescue(e) { return nil, nil }
+main() {
+  { local := 7; raise "x" } rescue(e) { stdo.line(local) } // ERROR: no existe
+  value: i32? = 1
+  if value != nil {
+    { value = nil; raise "x" } rescue(e) { stdo.line(value + 1) } // ERROR: puede estar vacío
+  }
+  deferred: i32? = 1
+  if deferred != nil {
+    defer { stdo.line(deferred + 1) } // ERROR: puede estar vacío
+    deferred = nil
+  }
+  changed: i32? = 1
+  if changed != nil {
+    { defer { changed = nil } }
+    stdo.line(changed + 1) // ERROR: puede estar vacío
+  }
+  maybe: i32? = nil
+  _, checkedErr := checked { return maybe } // ERROR: checked necesita un valor presente
+  owned := "hola"
+  defer { stdo.line(owned) }
+  taken := owned // ERROR: defer pendiente
+  n, err := bad(true)
+  if err == nil { stdo.line(n + 1) } // ERROR: puede estar vacío
+}

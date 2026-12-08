@@ -1,6 +1,25 @@
 // Generado por zer desde arrays_struct_modes.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
-    dead_code, unreachable_code, non_snake_case)]
+    dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
+
+mod zr_rt {
+    pub(super) fn run(main: fn()) {
+        ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
+        if let Err(error) = ::std::panic::catch_unwind(main) {
+            eprintln!("limitación: {}", message(error.as_ref()));
+            ::std::process::exit(1);
+        }
+    }
+    pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
+        let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
+            .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
+        if message.contains("overflow") { "overflow entero".to_string() }
+        else if message.contains("divide by zero") || message.contains("divisor of zero") { "división entera por cero".to_string() }
+        else if message.contains("index out of bounds") { "índice fuera de rango".to_string() }
+        else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
+        else { message.to_string() }
+    }
+}
 
 #[derive(Clone)]
 struct Job {
@@ -19,7 +38,7 @@ struct Vec {
 
 impl Queue {
     fn add(&mut self, j: Job) {
-        { let __zr_array_1 = j; (self.jobs).push(__zr_array_1); };
+        { let __zr_tmp_0 = j; (self.jobs).push(__zr_tmp_0); };
     }
 }
 
@@ -34,49 +53,51 @@ impl Vec {
 }
 
 fn add(xs: &mut ::std::vec::Vec<Job>, j: Job) {
-    { let __zr_array_2 = j; (xs).push(__zr_array_2); };
+    { let __zr_tmp_1 = j; (xs).push(__zr_tmp_1); };
 }
 
 fn read(xs: &[Job]) -> String {
-    return (xs)[ (0) as usize].name.clone();
+    return (xs)[(0) as usize].name.clone();
 }
 
 fn keep(xs: ::std::vec::Vec<Job>) -> ::std::vec::Vec<Job> {
     return xs;
 }
 
-fn main() {
+fn main() { zr_rt::run(zr_main) }
+
+fn zr_main() {
     let mut jobs: ::std::vec::Vec<Job> = vec![];
     add(&mut jobs, Job { name: String::from("a") });
     println!("{}", read(&(jobs)));
     let moved: ::std::vec::Vec<Job> = keep(jobs);
-    println!("{} {}", ((moved).len() as i32), (moved)[ (0) as usize].name);
+    println!("{} {}", ((moved).len() as i32), (moved)[(0) as usize].name);
     let mut queues: ::std::vec::Vec<Queue> = vec![Queue { jobs: vec![] }];
-    (queues)[ (0) as usize].add(Job { name: String::from("b") });
-    { let __zr_array_4 = (0) as usize; let _ = &((queues)[__zr_array_4]); let __zr_array_3 = Job { name: String::from("c") }; ((queues)[__zr_array_4].jobs).push(__zr_array_3); };
+    (queues)[(0) as usize].add(Job { name: String::from("b") });
+    { let __zr_tmp_3 = (0) as usize; let _ = &((queues)[__zr_tmp_3]); let __zr_tmp_2 = Job { name: String::from("c") }; ((queues)[__zr_tmp_3].jobs).push(__zr_tmp_2); };
     {
-        let __zr_array_5 = String::from("updated");
-        let __zr_array_6 = (0) as usize;
-        let _ = &((queues)[__zr_array_6]);
-        let __zr_array_7 = (0) as usize;
-        let _ = &(((queues)[__zr_array_6].jobs)[__zr_array_7]);
-        ((queues)[__zr_array_6].jobs)[__zr_array_7].name = __zr_array_5;
+        let __zr_tmp_4 = String::from("updated");
+        let __zr_tmp_5 = (0) as usize;
+        let _ = &((queues)[__zr_tmp_5]);
+        let __zr_tmp_6 = (0) as usize;
+        let _ = &(((queues)[__zr_tmp_5].jobs)[__zr_tmp_6]);
+        ((queues)[__zr_tmp_5].jobs)[__zr_tmp_6].name = __zr_tmp_4;
     }
     for q in (&(queues)).iter() {
         for j in (&(q.jobs)).iter() {
             println!("{}", j.name);
         }
     }
-    let mut saved: ::std::vec::Vec<Job> = (&((queues)[ (0) as usize].jobs)).to_vec();
+    let mut saved: ::std::vec::Vec<Job> = (&((queues)[(0) as usize].jobs)).to_vec();
     {
-        let __zr_array_8 = String::from("saved");
-        let __zr_array_9 = (0) as usize;
-        let _ = &((saved)[__zr_array_9]);
-        (saved)[__zr_array_9].name = __zr_array_8;
+        let __zr_tmp_7 = String::from("saved");
+        let __zr_tmp_8 = (0) as usize;
+        let _ = &((saved)[__zr_tmp_8]);
+        (saved)[__zr_tmp_8].name = __zr_tmp_7;
     }
-    println!("{} {}", ((queues)[ (0) as usize].jobs)[ (0) as usize].name, (saved)[ (0) as usize].name);
+    println!("{} {}", ((queues)[(0) as usize].jobs)[(0) as usize].name, (saved)[(0) as usize].name);
     let lengths: ::std::vec::Vec<Vec> = vec![Vec { len: 7 }];
-    println!("{} {} {} {}", ((lengths).len() as i32), (lengths)[ (0) as usize].len, (lengths)[ (0) as usize].len(), (lengths)[ (0) as usize].push());
+    println!("{} {} {} {}", ((lengths).len() as i32), (lengths)[(0) as usize].len, (lengths)[(0) as usize].len(), (lengths)[(0) as usize].push());
     for j in (&(vec![Job { name: String::from("inline") }])).iter() {
         println!("{}", j.name);
     }

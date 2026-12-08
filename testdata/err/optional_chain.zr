@@ -1,5 +1,6 @@
 struct Job { name: string }
 main() {
   j: Job? = nil
-  name := j?.name // ERROR: todavía no
+  name := j?.name
+  j?.run() // ERROR: todavía no
 }

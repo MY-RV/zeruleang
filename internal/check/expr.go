@@ -165,7 +165,7 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 	hint := want
 	if o, ok := want.(*ir.Optional); ok {
 		switch unparen(e).(type) {
-		case *syntax.Ternary, *syntax.CloneExpr, *syntax.BlockExpr, *syntax.SwitchExpr:
+		case *syntax.Ternary, *syntax.CloneExpr, *syntax.BlockExpr, *syntax.SwitchExpr, *syntax.IfExpr:
 		default:
 			hint = o.Elem
 		}
@@ -192,6 +192,20 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return bad
 	case *syntax.GroupLit:
 		return c.groupLit(e, want)
+	case *syntax.RaiseExpr:
+		x := c.expr(e.X, ir.Invalid)
+		if x.Type() != ir.String && x.Type() != ir.Error && x.Type() != ir.Invalid {
+			c.errf(e.Pos, "raise necesita string o error")
+		}
+		for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
+			ctx.raised = true
+		}
+		c.st.dead = true
+		return &ir.Raise{X: x}
+	case *syntax.IfExpr:
+		return c.ifExpr(e, want)
+	case *syntax.CheckedExpr:
+		return c.checked(e, want)
 	case *syntax.BlockExpr:
 		return c.blockExpr(e, want)
 	case *syntax.SwitchExpr:
@@ -228,6 +242,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.StructLit:
 		return c.structLit(e)
 	case *syntax.Selector:
+		if e.Optional {
+			return c.optionalField(e)
+		}
 		if en, ok := c.enumSelector(e); ok {
 			return en
 		}
@@ -265,13 +282,15 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			c.facts(e.Cond, false)
 			bwant := want
 			if bwant == ir.Invalid {
-				bwant = a.Type()
+				if a.Type() != ir.Never {
+					bwant = a.Type()
+				}
 			}
 			b = c.expr(e.B, bwant)
 			b = c.consume(b, "el ternario", e.B.ExprPos())
 			c.st = merge(afterA, c.st)
 		}
-		if a.Type() != ir.Invalid && b.Type() != ir.Invalid && a.Type() != b.Type() {
+		if a.Type() != ir.Invalid && b.Type() != ir.Invalid && a.Type() != ir.Never && b.Type() != ir.Never && a.Type() != b.Type() {
 			c.errf(e.Pos, "las dos ramas deben ser del mismo tipo: %s y %s", a.Type(), b.Type())
 			return bad
 		}
@@ -583,6 +602,10 @@ func (c *checker) call(e *syntax.Call) ir.Expr {
 			c.errf(f.Pos, "main() no se llama: el programa arranca ahí")
 		}
 	case *syntax.Selector:
+		if f.Optional {
+			c.errf(f.Pos, "todavía no: llamadas mediante ?.; comprueba el opcional antes de llamar")
+			return bad
+		}
 		if !f.Associated && c.typeHint(f.X).Kind() == ir.KArray {
 			if f.Name == "len" {
 				c.expr(f.X, ir.Invalid)
@@ -810,6 +833,10 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return t
 		}
 		return ir.F64
+	case *syntax.RaiseExpr:
+		return ir.Never
+	case *syntax.IfExpr:
+		return c.ifHint(e.If)
 	case *syntax.StringLit:
 		return ir.String
 	case *syntax.BoolLit:
@@ -863,6 +890,21 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return st
 		}
 	case *syntax.Selector:
+		if e.Optional {
+			t := c.typeHint(e.X)
+			if o, ok := t.(*ir.Optional); ok {
+				t = o.Elem
+			}
+			if st, ok := t.(*ir.Struct); ok {
+				if f := st.FieldByName(e.Name); f != nil {
+					return ir.OptionalOf(f.Type)
+				}
+			}
+			if _, ok := t.(*ir.Array); ok && e.Name == "len" {
+				return ir.OptionalOf(ir.I32)
+			}
+			return ir.Invalid
+		}
 		if g, ok := c.typeHint(e.X).(*ir.Group); ok {
 			for i, n := range g.Names {
 				if n == e.Name {

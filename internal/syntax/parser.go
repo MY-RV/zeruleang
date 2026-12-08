@@ -377,6 +377,7 @@ func (ps *parser) block() *Block {
 		}
 	}
 	b.End = ps.expect(RBRACE).Pos
+	b.Rescue = ps.rescue()
 	return b
 }
 
@@ -391,10 +392,7 @@ func (ps *parser) stmt() Stmt {
 		return ps.forStmt()
 	case RETURN:
 		ps.next()
-		if ps.at(HASH) {
-			ps.fail(ps.tok().Pos, "todavía no: return#etiqueta")
-		}
-		r := &ReturnStmt{Pos: t.Pos}
+		r := &ReturnStmt{Pos: t.Pos, Label: t.Label, Function: t.HasLabel && t.Label == ""}
 		if !ps.at(NEWLINE) && !ps.at(RBRACE) {
 			if ps.at(LBRACE) && ps.looksGroup() {
 				r.Value = &BraceValue{Pos: ps.tok().Pos, Group: ps.groupLit().(*GroupLit)}
@@ -413,12 +411,21 @@ func (ps *parser) stmt() Stmt {
 		return r
 	case BREAK, CONTINUE:
 		ps.next()
-		s := &BranchStmt{Pos: t.Pos, Tok: t.Kind}
+		s := &BranchStmt{Pos: t.Pos, Tok: t.Kind, Label: t.Label}
 		if ps.at(HASH) {
 			ps.next()
 			s.Label = ps.expect(IDENT).Text
 		}
 		return s
+	case DEFER:
+		ps.next()
+		return &DeferStmt{Pos: t.Pos, Label: t.Label, Function: t.HasLabel && t.Label == "", Body: ps.block()}
+	case HASH:
+		ps.next()
+		name := ps.expect(IDENT).Text
+		b := ps.block()
+		b.Label = name
+		return b
 	case LBRACE:
 		if ps.groupDestructure() {
 			m := &MultiStmt{Pos: t.Pos, Group: true}
@@ -510,9 +517,10 @@ func (ps *parser) afterNewlines(k Kind) bool {
 }
 
 func (ps *parser) ifStmt() *IfStmt {
-	s := &IfStmt{Pos: ps.next().Pos}
+	t := ps.next()
+	s := &IfStmt{Pos: t.Pos, Label: t.Label}
 	s.Cond = ps.headExpr()
-	s.Then = ps.block()
+	s.Then = ps.branchBlock()
 	switch {
 	case ps.afterNewlines(ELIF):
 		ps.skipNewlines()
@@ -523,13 +531,14 @@ func (ps *parser) ifStmt() *IfStmt {
 		if ps.at(IF) {
 			ps.fail(ps.tok().Pos, "en zerulean es 'elif', no 'else if'")
 		}
-		s.Else = ps.block()
+		s.Else = ps.branchBlock()
 	}
 	return s
 }
 
 func (ps *parser) forStmt() *ForStmt {
-	s := &ForStmt{Pos: ps.next().Pos}
+	t := ps.next()
+	s := &ForStmt{Pos: t.Pos, Label: t.Label}
 	if ps.at(HASH) {
 		ps.next()
 		s.Label = ps.expect(IDENT).Text
@@ -564,9 +573,6 @@ func (ps *parser) expr() Expr { return ps.ternary() }
 func (ps *parser) ternary() Expr {
 	c := ps.binary(1)
 	if ps.at(QUESTION) {
-		if ps.peek(1) == DOT {
-			ps.fail(ps.tok().Pos, "todavía no: acceso opcional (?.)")
-		}
 		q := ps.next()
 		old := ps.ternaryMiddle
 		ps.ternaryMiddle = true
@@ -663,12 +669,23 @@ func (ps *parser) postfix(x Expr) Expr {
 			ps.expect(RBRACK)
 			ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
 			x = &Index{Pos: t.Pos, X: x, At: at}
+		case QUESTION:
+			if ps.peek(1) != DOT {
+				return x
+			}
+			ps.next()
+			ps.next()
+			x = &Selector{Pos: t.Pos, X: x, Name: ps.expect(IDENT).Text, Optional: true}
 		case DOT:
 			ps.next()
 			if ps.at(INT) || ps.at(FLOAT) {
 				ps.fail(ps.tok().Pos, "todavía no: acceso posicional a tuplas")
 			}
-			x = &Selector{Pos: t.Pos, X: x, Name: ps.expect(IDENT).Text}
+			chained := false
+			if prior, ok := x.(*Selector); ok {
+				chained = prior.Optional
+			}
+			x = &Selector{Pos: t.Pos, X: x, Name: ps.expect(IDENT).Text, Optional: chained}
 		case COLON:
 			id, ok := x.(*Ident)
 			if !ok || ps.peek(1) != IDENT || ps.peek(2) != LPAREN || (ps.ternaryMiddle && !ps.structNames[id.Name]) {
@@ -685,6 +702,21 @@ func (ps *parser) postfix(x Expr) Expr {
 func (ps *parser) primary() Expr {
 	t := ps.tok()
 	switch t.Kind {
+	case IF:
+		x := ps.ifStmt()
+		return &IfExpr{Pos: t.Pos, If: x}
+	case RAISE:
+		ps.next()
+		return &RaiseExpr{Pos: t.Pos, X: ps.expr()}
+	case CHECKED:
+		ps.next()
+		return &CheckedExpr{Pos: t.Pos, Label: t.Label, Body: ps.block()}
+	case HASH:
+		ps.next()
+		name := ps.expect(IDENT).Text
+		b := ps.block()
+		b.Label = name
+		return &BlockExpr{Pos: t.Pos, Body: b}
 	case SWITCH:
 		return ps.switchExpr()
 	case IDENT:
@@ -940,7 +972,8 @@ func (ps *parser) enumDecl() *EnumDecl {
 }
 
 func (ps *parser) switchExpr() *SwitchExpr {
-	x := &SwitchExpr{Pos: ps.expect(SWITCH).Pos}
+	t := ps.expect(SWITCH)
+	x := &SwitchExpr{Pos: t.Pos, Label: t.Label}
 	x.Subject = ps.headExpr()
 	ps.expect(LBRACE)
 	ps.skipNewlines()
@@ -975,5 +1008,26 @@ func (ps *parser) switchExpr() *SwitchExpr {
 		ps.skipNewlines()
 	}
 	ps.expect(RBRACE)
+	x.Rescue = ps.rescue()
 	return x
+}
+
+func (ps *parser) rescue() *Rescue {
+	if !ps.afterNewlines(RESCUE) {
+		return nil
+	}
+	ps.skipNewlines()
+	t := ps.next()
+	ps.expect(LPAREN)
+	n := ps.expect(IDENT)
+	ps.expect(RPAREN)
+	return &Rescue{Pos: t.Pos, Name: n.Text, Body: ps.block()}
+}
+func (ps *parser) branchBlock() *Block {
+	if !ps.at(ARROW) {
+		return ps.block()
+	}
+	ps.next()
+	x := ps.expr()
+	return &Block{Pos: x.ExprPos(), End: x.ExprPos(), Stmts: []Stmt{&ReturnStmt{Pos: x.ExprPos(), Value: x}}}
 }

@@ -77,9 +77,11 @@ type TypeExpr struct {
 }
 
 type Block struct {
-	Pos   Pos
-	Stmts []Stmt
-	End   Pos
+	Label  string
+	Rescue *Rescue
+	Pos    Pos
+	Stmts  []Stmt
+	End    Pos
 }
 
 type Stmt interface{ stmtPos() Pos }
@@ -107,15 +109,18 @@ type ExprStmt struct {
 }
 
 type ReturnStmt struct {
-	Pos   Pos
-	Value Expr // nil si no hay
+	Label    string
+	Function bool
+	Pos      Pos
+	Value    Expr // nil si no hay
 }
 
 type IfStmt struct {
-	Pos  Pos
-	Cond Expr
-	Then *Block
-	Else Stmt // nil, *Block o *IfStmt (elif)
+	Label string
+	Pos   Pos
+	Cond  Expr
+	Then  *Block
+	Else  Stmt // nil, *Block o *IfStmt (elif)
 }
 
 type ForKind int
@@ -226,6 +231,7 @@ type FieldValue struct {
 }
 
 type Selector struct {
+	Optional   bool
 	Associated bool
 	Pos        Pos
 	X          Expr
@@ -326,6 +332,8 @@ type EnumCaseDecl struct {
 	Value Expr
 }
 type SwitchExpr struct {
+	Label    string
+	Rescue   *Rescue
 	Pos      Pos
 	Subject  Expr
 	Branches []*SwitchBranch
@@ -348,3 +356,40 @@ type BraceValue struct {
 }
 
 func (e *BraceValue) ExprPos() Pos { return e.Pos }
+
+// Rescue maneja una limitación al salir de un bloque.
+type Rescue struct {
+	Pos  Pos
+	Name string
+	Body *Block
+}
+type RaiseExpr struct {
+	Pos Pos
+	X   Expr
+}
+
+func (e *RaiseExpr) ExprPos() Pos { return e.Pos }
+
+type CheckedExpr struct {
+	Pos   Pos
+	Label string
+	Body  *Block
+}
+
+func (e *CheckedExpr) ExprPos() Pos { return e.Pos }
+
+type IfExpr struct {
+	Pos Pos
+	If  *IfStmt
+}
+
+func (e *IfExpr) ExprPos() Pos { return e.Pos }
+
+type DeferStmt struct {
+	Pos      Pos
+	Label    string
+	Function bool
+	Body     *Block
+}
+
+func (s *DeferStmt) stmtPos() Pos { return s.Pos }

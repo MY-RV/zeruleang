@@ -1,0 +1,55 @@
+choose(n: i32): string {
+  label := if#pick n > 0 {
+    for i in 0..3 { if i == n { return#pick "encontrado" } }
+    return "positivo"
+  } elif n < 0 => raise "negativo" else => "cero"
+  return label
+} rescue(e) { return "recuperado: {e}" }
+
+escape(): i32 {
+  value := switch 1 {
+    1 => { result := { return# 42 } rescue(e) { return 0 }; return result }
+    else => 0
+  }
+  return value
+}
+
+guardSwitch(c: bool): i32 {
+  switch c { true => { return 2 }; false => { stdo.line("guard") } }
+  return 3
+}
+nested(): i32 {
+  a := {
+    b := { c := { return# 77 } rescue(e) { return 0 }; return c } rescue(e) { return 1 }
+    return b
+  } rescue(e) { return 2 }
+  return a
+}
+escapeError(): error? {
+  value := switch 1 { 1 => { return# error("salida error") }; else => 0 }
+  return nil
+}
+main() {
+  stdo.line(choose(2))
+  stdo.line(choose(0))
+  stdo.line(choose(-1))
+  stdo.line(escape())
+  stdo.line(guardSwitch(true))
+  stdo.line(nested())
+  stdo.line(escapeError())
+  value := #outer {
+    defer { stdo.line("salida outer") }
+    part := { return#outer 8 } rescue(e) { return 0 }
+    return part
+  }
+  stdo.line(value)
+  if#stop true { stdo.line("antes"); return#stop; stdo.line("no") }
+  switch#done 1 { 1 => { break#done }; else => stdo.line("no") }
+  for#rows i in 0..3 {
+    { if i == 0 { continue#rows }; if i == 2 { break#rows } } rescue(e) { stdo.line(e) }
+    stdo.line(i)
+  }
+  result := if false => raise "no" else => 7
+  ternary := true ? 9 : raise "no"
+  stdo.line("{result} {ternary}")
+}

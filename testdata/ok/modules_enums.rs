@@ -1,12 +1,31 @@
 // Generado por zer desde main.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
-    dead_code, unreachable_code, non_snake_case)]
+    dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
 
 #[derive(Clone, Debug)]
 pub(crate) struct ZrError { pub(crate) msg: String }
 impl std::fmt::Display for ZrError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.msg)
+    }
+}
+
+mod zr_rt {
+    pub(super) fn run(main: fn()) {
+        ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
+        if let Err(error) = ::std::panic::catch_unwind(main) {
+            eprintln!("limitación: {}", message(error.as_ref()));
+            ::std::process::exit(1);
+        }
+    }
+    pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
+        let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
+            .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
+        if message.contains("overflow") { "overflow entero".to_string() }
+        else if message.contains("divide by zero") || message.contains("divisor of zero") { "división entera por cero".to_string() }
+        else if message.contains("index out of bounds") { "índice fuera de rango".to_string() }
+        else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
+        else { message.to_string() }
     }
 }
 use crate::jobs::Priority as P;
@@ -19,10 +38,10 @@ enum Priority {
     Local,
 }
 impl Priority {
-    fn __zr_tuple_1() -> &'static [Self; 1] {
+    fn __zr_values_1() -> &'static [Self; 1] {
         &[Self::Local]
     }
-    fn __zr_tuple_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
         match value {
             "Local" => (Some(Self::Local), None),
             _ => (None, Some(ZrError { msg: String::from("key inválida para Priority") })),
@@ -37,40 +56,42 @@ impl ::std::fmt::Display for Priority {
     }
 }
 
-fn main() {
+fn main() { zr_rt::run(zr_main) }
+
+fn zr_main() {
     let p: P = P::High;
-    let label: String = ('__zr_switch_1: {
+    let label: String = ('__zr_blk_4: {
     match p {
         P::Low => {
-            break '__zr_switch_1 String::from("low");
+            break '__zr_blk_4 String::from("low");
         },
         P::High => {
-            break '__zr_switch_1 String::from("top");
+            break '__zr_blk_4 String::from("top");
         },
     }
 });
-    println!("{} {} {} {} {}", p, label, p.label(), p.score(), p.__zr_tuple_4().points);
+    println!("{} {} {} {} {}", p, label, p.label(), p.score(), p.__zr_data_5().points);
     println!("{} {} {} {}", P::best(), Other::High.label(), Priority::Local, Status::Ready);
-    '__zr_tuple_8: for item in (P::__zr_tuple_5()).iter() {
+    '__zr_blk_9: for item in (P::__zr_values_6()).iter() {
         println!("{}: {}", (*item), (*item).score());
     }
-    println!("{}", ((P::__zr_tuple_5()).len() as i32));
-    let (key, err) = P::__zr_tuple_6("Low");
+    println!("{}", ((P::__zr_values_6()).len() as i32));
+    let (key, err) = P::__zr_from_key_7("Low");
     if (err).is_some() {
         return;
     }
     println!("{} {}", (key).unwrap(), (key).unwrap().label());
-    let mut data: crate::jobs::__zr_Priority_data = p.__zr_tuple_4();
+    let mut data: crate::jobs::__zr_Priority_data = p.__zr_data_5();
     data.points = 1;
-    let (found, failure) = P::__zr_tuple_7(&data);
+    let (found, failure) = P::__zr_from_value_8(&data);
     if !(failure).is_some() {
         println!("{}", (found).unwrap());
     }
-    let (code, codeErr) = Code::__zr_tuple_12(404);
+    let (code, codeErr) = Code::__zr_from_value_13(404);
     if !(codeErr).is_some() {
-        println!("{} {}", (code).unwrap(), (code).unwrap().__zr_tuple_9());
+        println!("{} {}", (code).unwrap(), (code).unwrap().__zr_data_10());
     }
-    let (bad, badErr) = P::__zr_tuple_6("bad");
+    let (bad, badErr) = P::__zr_from_key_7("bad");
     if !(bad).is_some() {
         println!("{}", (badErr).as_ref().unwrap());
     }
@@ -89,36 +110,36 @@ mod jobs {
         High,
     }
     impl Priority {
-        pub(crate) fn __zr_tuple_4(self) -> __zr_Priority_data {
+        pub(crate) fn __zr_data_5(self) -> __zr_Priority_data {
             match self {
                 Self::Low => __zr_Priority_data { points: 1 },
                 Self::High => __zr_Priority_data { points: 4 },
             }
         }
-        pub(crate) fn __zr_tuple_5() -> &'static [Self; 2] {
+        pub(crate) fn __zr_values_6() -> &'static [Self; 2] {
             &[Self::Low, Self::High]
         }
-        pub(crate) fn __zr_tuple_6(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub(crate) fn __zr_from_key_7(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
             match value {
                 "Low" => (Some(Self::Low), None),
                 "High" => (Some(Self::High), None),
                 _ => (None, Some(crate::ZrError { msg: String::from("key inválida para Priority") })),
             }
         }
-        pub(crate) fn __zr_tuple_7(value: &__zr_Priority_data) -> (Option<Self>, Option<crate::ZrError>) {
+        pub(crate) fn __zr_from_value_8(value: &__zr_Priority_data) -> (Option<Self>, Option<crate::ZrError>) {
             if value.points == 1 { return (Some(Self::Low), None); }
             if value.points == 4 { return (Some(Self::High), None); }
             (None, Some(crate::ZrError { msg: String::from("valor inválido para Priority") }))
         }
 
         pub(crate) fn label(self) -> String {
-            return ('__zr_switch_2: {
+            return ('__zr_blk_14: {
     match self {
         Priority::Low => {
-            break '__zr_switch_2 String::from("low");
+            break '__zr_blk_14 String::from("low");
         },
         Priority::High => {
-            break '__zr_switch_2 String::from("high");
+            break '__zr_blk_14 String::from("high");
         },
     }
 });
@@ -129,7 +150,7 @@ mod jobs {
         }
 
         fn secret(self) -> i32 {
-            return self.__zr_tuple_4().points;
+            return self.__zr_data_5().points;
         }
 
         fn fileOnly(self) -> String {
@@ -155,23 +176,23 @@ mod jobs {
         Missing,
     }
     impl Code {
-        pub(crate) fn __zr_tuple_9(self) -> i32 {
+        pub(crate) fn __zr_data_10(self) -> i32 {
             match self {
                 Self::Ok => 200,
                 Self::Missing => 404,
             }
         }
-        pub(crate) fn __zr_tuple_10() -> &'static [Self; 2] {
+        pub(crate) fn __zr_values_11() -> &'static [Self; 2] {
             &[Self::Ok, Self::Missing]
         }
-        pub(crate) fn __zr_tuple_11(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub(crate) fn __zr_from_key_12(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
             match value {
                 "Ok" => (Some(Self::Ok), None),
                 "Missing" => (Some(Self::Missing), None),
                 _ => (None, Some(crate::ZrError { msg: String::from("key inválida para Code") })),
             }
         }
-        pub(crate) fn __zr_tuple_12(value: i32) -> (Option<Self>, Option<crate::ZrError>) {
+        pub(crate) fn __zr_from_value_13(value: i32) -> (Option<Self>, Option<crate::ZrError>) {
             if value == 200 { return (Some(Self::Ok), None); }
             if value == 404 { return (Some(Self::Missing), None); }
             (None, Some(crate::ZrError { msg: String::from("valor inválido para Code") }))
@@ -192,10 +213,10 @@ mod jobs {
         Done,
     }
     impl Status {
-        pub fn __zr_tuple_14() -> &'static [Self; 2] {
+        pub fn __zr_values_16() -> &'static [Self; 2] {
             &[Self::Ready, Self::Done]
         }
-        pub fn __zr_tuple_15(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub fn __zr_from_key_17(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
             match value {
                 "Ready" => (Some(Self::Ready), None),
                 "Done" => (Some(Self::Done), None),
@@ -221,10 +242,10 @@ mod other {
         High,
     }
     impl Priority {
-        pub(crate) fn __zr_tuple_18() -> &'static [Self; 2] {
+        pub(crate) fn __zr_values_20() -> &'static [Self; 2] {
             &[Self::Low, Self::High]
         }
-        pub(crate) fn __zr_tuple_19(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub(crate) fn __zr_from_key_21(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
             match value {
                 "Low" => (Some(Self::Low), None),
                 "High" => (Some(Self::High), None),

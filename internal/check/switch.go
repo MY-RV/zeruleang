@@ -35,19 +35,26 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		c.errf(s.Subject.ExprPos(), "switch necesita un enum, entero, string o bool; llegó %s", t)
 	}
 	before := c.st.copy()
+	failed := before.copy()
+	failed.dead = false
+	if s.Rescue != nil {
+		c.failureFrames = append(c.failureFrames, failed)
+	}
 	seen := map[string]bool{}
 	hasElse := false
 	var ends []*state
 	prior := c.blockReturn
-	defer func() { c.blockReturn = prior }()
+	defer func() { c.closeReturn(c.blockReturn); c.blockReturn = prior }()
 	if value && want == ir.Invalid {
 		want = c.switchHint(s)
 	}
-	ctx := &blockReturn{want: want, label: c.freshName("switch"), outer: prior, loopDepth: len(c.loops), branch: true}
-	out.Label = ctx.label
-	if value {
-		c.blockReturn = ctx
+	if !value {
+		want = ir.Void
 	}
+	ctx := c.returnContext(s.Label, want, value, true, s.Pos)
+	ctx.switchScope = true
+	ctx.depth--
+	out.Label = ctx.label
 	for _, b := range s.Branches {
 		branch := &ir.SwitchBranch{Else: b.Else}
 		c.st = before.copy()
@@ -124,14 +131,31 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	if value {
 		out.T = ctx.want
 		if out.T == ir.Invalid {
-			c.errf(s.Pos, "switch necesita al menos una rama con valor")
+			out.T = ir.Never
 		}
 		c.st = merge(ctx.exits...)
 	} else {
 		if !out.Exhaustive {
 			ends = append(ends, before)
 		}
-		c.st = merge(ends...)
+		c.st = merge(append(ends, ctx.exits...)...)
+	}
+	if s.Rescue != nil {
+		normal := c.st
+		c.failureFrames = c.failureFrames[:len(c.failureFrames)-1]
+		c.st = failed
+		c.push()
+		e := c.declare(s.Rescue.Name, s.Rescue.Pos, ir.Error, true)
+		out.Rescue = &ir.Rescue{Error: e, Body: c.block(s.Rescue.Body)}
+		if value && !c.st.dead {
+			c.errf(s.Rescue.Body.End, "falta return: rescue debe devolver un valor en todos los caminos")
+		}
+		c.pop()
+		c.st = merge(normal, c.st)
+		if value {
+			c.st = merge(ctx.exits...)
+			out.T = ctx.want
+		}
 	}
 	return out
 }
@@ -144,7 +168,7 @@ func (c *checker) switchHint(s *syntax.SwitchExpr) ir.Type {
 	stmt = func(st syntax.Stmt) {
 		switch st := st.(type) {
 		case *syntax.ReturnStmt:
-			if st.Value != nil {
+			if st.Value != nil && !st.Function && (st.Label == "" || st.Label == s.Label) {
 				values = append(values, st.Value)
 			}
 		case *syntax.Block:
@@ -168,6 +192,9 @@ func (c *checker) switchHint(s *syntax.SwitchExpr) ir.Type {
 		for _, st := range b.Stmts {
 			stmt(st)
 		}
+		if b.Rescue != nil {
+			block(b.Rescue.Body)
+		}
 	}
 	for _, b := range s.Branches {
 		if b.Value != nil {
@@ -176,18 +203,30 @@ func (c *checker) switchHint(s *syntax.SwitchExpr) ir.Type {
 			block(b.Body)
 		}
 	}
+	optional := false
+	for _, x := range values {
+		if _, ok := unparen(x).(*syntax.NilLit); ok {
+			optional = true
+		}
+	}
+	lift := func(t ir.Type) ir.Type {
+		if optional && t != ir.Invalid {
+			return ir.OptionalOf(t)
+		}
+		return t
+	}
 	fallback := ir.Invalid
 	for _, x := range values {
 		t := c.typeHint(x)
-		if t == ir.Invalid {
+		if t == ir.Invalid || t == ir.Never {
 			continue
 		}
 		if fallback == ir.Invalid {
 			fallback = t
 		}
 		if !isUntyped(x) {
-			return t
+			return lift(t)
 		}
 	}
-	return fallback
+	return lift(fallback)
 }

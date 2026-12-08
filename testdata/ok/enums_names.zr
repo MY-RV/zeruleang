@@ -43,8 +43,8 @@ main() {
     }
     stdo.line(x)
   }
-  for {
-    x2 := switch true { true => { break }; false => 9 }
+  for#outer {
+    x2 := switch true { true => { break#outer }; false => 9 }
     stdo.line(x2)
   }
 }
