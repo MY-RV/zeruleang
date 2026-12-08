@@ -1,0 +1,23 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "zerulean: correr archivo",
+      "type": "shell",
+      "command": "zer run \"${file}\"",
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": {
+        "owner": "zerulean",
+        "fileLocation": "absolute",
+        "pattern": { "regexp": "^(.*\\.zr):(\\d+):(\\d+): error: (.*)$", "file": 1, "line": 2, "column": 3, "message": 4 }
+      }
+    },
+    {
+      "label": "zerulean: ver Rust generado",
+      "type": "shell",
+      "command": "zer emit \"${file}\"",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    }
+  ]
+}

@@ -25,6 +25,10 @@ y `brew uninstall rustup`.
 
 ## Uso
 
+Para tener `zer` como comando: `go install ./cmd/zer` (queda en `~/go/bin`).
+En Cursor: abre un `.zr` y `Cmd+Shift+B` lo corre (tarea en `.vscode/tasks.json`; los errores
+salen en Problemas). Para experimentar: `playground/`.
+
 ```sh
 go run ./cmd/zer run examples/hola.zr     # compila y corre (necesita cargo)
 go run ./cmd/zer emit examples/hola.zr    # muestra el Rust generado
