@@ -9,5 +9,5 @@ main() {
   r := Reader { value: 1 }
   show(r)
   erased: Readable = r
-  t := thread { return erased } // ERROR: todavía no: thread no puede // WARNING: función huérfana
+  t := thread { return erased } // ERROR: todavía no: thread no puede // WARNING: tarea huérfana
 }

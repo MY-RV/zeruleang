@@ -5,9 +5,9 @@ main() {
   a.wait()
   b := thread { return value() } // WARNING: bloque innecesario: escribe thread f(…)
   b.wait()
-  async { noop() } // WARNING: bloque innecesario: escribe async f(…) // WARNING: función huérfana
-  async noop() // WARNING: función huérfana
-  saved := thread value() // WARNING: función huérfana
+  async { noop() } // WARNING: bloque innecesario: escribe async f(…) // WARNING: tarea huérfana
+  async noop() // WARNING: tarea huérfana
+  saved := thread value() // WARNING: tarea huérfana
   async rescued()
   async { noop() } rescue(e) {}
   labelled := async#label { noop() }

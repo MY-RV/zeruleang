@@ -7,7 +7,7 @@ main() {
  safe := () => { raise "handled arrow" } rescue(e) {}
  async safe()
  orphan := () => {}
- async orphan() // WARNING: función huérfana
+ async orphan() // WARNING: tarea huérfana
  seed := 20
  start := () => async { return seed }
  first := start()

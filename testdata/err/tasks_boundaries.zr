@@ -10,6 +10,6 @@ clean() { // ERROR: todavía no: defer que espera
   }
 }
 launch<T>(value: *T) {
-  t := thread { return value } // ERROR: todavía no: thread no puede // WARNING: función huérfana
+  t := thread { return value } // ERROR: todavía no: thread no puede // WARNING: tarea huérfana
 }
 main() {}

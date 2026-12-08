@@ -459,7 +459,7 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		default:
 			return
 		}
-		c.warnf(pos, "función huérfana sin manejo de error; agrega rescue(e) { } o guarda el Async y llama .wait()")
+		c.warnf(pos, "tarea huérfana sin manejo de error; agrega rescue(e) { } o guarda el Async y llama .wait()")
 	}
 	for _, fn := range funcs {
 		ir.Walk(fn.Body, func(node any) bool {
