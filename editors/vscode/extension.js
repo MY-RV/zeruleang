@@ -1,16 +1,31 @@
 const vscode = require('vscode');
-const { LanguageClient, TransportKind } = require('vscode-languageclient/node');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { LanguageClient } = require('vscode-languageclient/node');
 
 let client;
 
+// Cursor y VS Code abiertos desde el Dock no siempre ven el PATH de la terminal: si no hay ruta
+// configurada, se busca zer en los lugares de Go antes de confiar en el PATH.
+function findZer() {
+  const configured = vscode.workspace.getConfiguration('zerulean').get('server.path', '');
+  if (configured && configured !== 'zer') return configured;
+  const gopath = process.env.GOPATH || path.join(os.homedir(), 'go');
+  for (const p of [path.join(gopath, 'bin', 'zer'), path.join(os.homedir(), 'go', 'bin', 'zer')]) {
+    if (fs.existsSync(p)) return p;
+  }
+  return 'zer';
+}
+
 async function activate(context) {
-  const command = vscode.workspace.getConfiguration('zerulean').get('server.path', 'zer');
+  const command = findZer();
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.zr');
   context.subscriptions.push(watcher);
   client = new LanguageClient(
     'zerulean',
     'zerulean',
-    { command, args: ['lsp'], transport: TransportKind.stdio },
+    { command, args: ['lsp'] },
     {
       documentSelector: [{ scheme: 'file', language: 'zerulean' }],
       synchronize: { fileEvents: watcher },
@@ -18,7 +33,11 @@ async function activate(context) {
     },
   );
   context.subscriptions.push(client);
-  await client.start();
+  try {
+    await client.start();
+  } catch (err) {
+    vscode.window.showErrorMessage(`zerulean: no se pudo iniciar \`${command} lsp\`. Revisa el ajuste zerulean.server.path. (${err.message || err})`);
+  }
 }
 
 function deactivate() {

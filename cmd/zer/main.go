@@ -33,7 +33,8 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 1 && args[0] == "lsp" {
+	// Los clientes de LSP (VS Code, Cursor) suelen agregar --stdio: es lo mismo.
+	if len(args) >= 1 && args[0] == "lsp" && (len(args) == 1 || (len(args) == 2 && args[1] == "--stdio")) {
 		if err := lsp.Serve(os.Stdin, stdout); err != nil {
 			return fail(stderr, err)
 		}
