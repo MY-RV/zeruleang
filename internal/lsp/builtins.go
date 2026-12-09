@@ -1,0 +1,65 @@
+package lsp
+
+// Short Spanish reference excerpts paraphrased from definition/v0.md, sections
+// 2-15. Kept in Go so the installed binary needs no checkout or network access.
+var builtinDocs = map[string]string{
+	"stdo":      "Salida estándar; `line` agrega un salto y `write` escribe sin salto.\n\n```zr\nstdo.line(\"hola\")\n```",
+	"stde":      "Salida de errores estándar.\n\n```zr\nstde.line(\"falló\")\n```",
+	"stdi":      "Entrada estándar; `line()` lee una línea.\n\n```zr\nname := stdi.line()\n```",
+	"len":       "Cantidad de piezas del array o texto (`usize`); en UTF-8 cuenta bytes.\n\n```zr\nn := xs.len()\n```",
+	"cap":       "Capacidad reservada del array o texto.\n\n```zr\nn := xs.cap()\n```",
+	"push":      "Añade al final y modifica el valor; acepta varios elementos.\n\n```zr\nxs.push(a, b)\n```",
+	"pop":       "Quita el último elemento y devuelve `T?`; en texto quita una runa completa.\n\n```zr\nx := xs.pop()\n```",
+	"reserve":   "Reserva capacidad para más elementos.\n\n```zr\nxs.reserve(10)\n```",
+	"clear":     "Vacía el array o texto.\n\n```zr\nxs.clear()\n```",
+	"text":      "Alias de `utf8`: texto UTF-8 siempre válido. Las llaves interpolan expresiones.\n\n```zr\ns: text = \"hola {name}\"\n```",
+	"utf8":      "Texto UTF-8 válido; sus piezas son bytes.\n\n```zr\ns: utf8 = \"hola\"\n```",
+	"utf16":     "Texto UTF-16 válido; sus piezas son `u16`.\n\n```zr\ns := Text:toUtf16(\"hola\")\n```",
+	"utf32":     "Texto UTF-32 válido; sus piezas son runas.\n\n```zr\ns := Text:toUtf32(\"hola\")\n```",
+	"byte":      "Alias de `u8`: entero sin signo de 8 bits, sin conversión entre ambos.\n\n```zr\nb: byte = 65\n```",
+	"rune":      "Un carácter Unicode válido de 4 bytes.\n\n```zr\nc: rune = 'ñ'\n```",
+	"async":     "Ejecuta un bloque en una tarea virtual y devuelve `Async<T>`; `wait()` espera su resultado.\n\n```zr\nt := async getUser(id)\n```",
+	"thread":    "Ejecuta un bloque en un hilo real para CPU o llamadas que bloquean.\n\n```zr\nt := thread crunch(data)\n```",
+	"defer":     "Ejecuta al salir del bloque; `defer#` se asocia a la función.\n\n```zr\ndefer conn.close()\n```",
+	"lock":      "Obtiene acceso exclusivo a un valor compartido con `ref`.\n\n```zr\nlock(shared) { shared.inc() }\n```",
+	"checked":   "Captura limitaciones de máquina escritas en su bloque como `T?, error?`. Es léxico.\n\n```zr\nvalue, err := checked { return 1 / 0 }\n```",
+	"rescue":    "Maneja limitaciones y `raise` del bloque anterior; el parámetro es `error`.\n\n```zr\nchecked { work() } rescue(e) { stde.line(\"{e}\") }\n```",
+	"raise":     "Provoca una limitación con `text` o `error`; un `rescue` exterior puede atraparla.\n\n```zr\nraise \"sin config\"\n```",
+	"ref":       "Crea una llave compartida entre tareas; cada llave nueva se escribe con `ref`.\n\n```zr\nshared := ref(value)\n```",
+	"clone":     "Copia independiente de lo poseído; los campos `ref` comparten su llave.\n\n```zr\ncopy := clone original\n```",
+	"struct":    "Declara un tipo con campos y métodos.\n\n```zr\nstruct User { name: text }\n```",
+	"enum":      "Declara constantes nominales; puede incluir una tabla de datos fija.\n\n```zr\nenum Color { Red, Green }\n```",
+	"interface": "Contrato de métodos, implícito por defecto.\n\n```zr\ninterface Named { name(): text }\n```",
+	"explicit":  "Una interface explícita requiere adhesión declarada en el struct.\n\n```zr\nexplicit interface Named { name(): text }\n```",
+	"type":      "Alias o tipo de compilación; no agrega una capa de runtime.\n\n```zr\ntype Pair = { x: i32, y: i32 }\n```",
+	"extend":    "Trae extensiones de otro módulo, con alias opcional.\n\n```zr\nextend { clamp } from \"./num.ext\"\n```",
+	"import":    "Importa nombres de un módulo.\n\n```zr\nimport { User } from \"./user\"\n```",
+	"from":      "Indica el módulo de un `import` o `extend`.\n\n```zr\nimport { User } from \"./user\"\n```",
+	"as":        "Convierte valores; las conversiones que fallan devuelven valor y error opcionales. También renombra imports.\n\n```zr\nn, err := \"42\" as i32\n```",
+	"for":       "Repite un bloque; admite condición, iteración y tags.\n\n```zr\nfor#rows row in rows { break#rows }\n```",
+	"in":        "Recorre piezas de un iterable, con índice opcional.\n\n```zr\nfor i, value in xs { stdo.line(value) }\n```",
+	"break":     "Sale del ciclo; `#tag` selecciona el bloque de destino.\n\n```zr\nbreak#rows\n```",
+	"continue":  "Pasa a la siguiente iteración del ciclo indicado.\n\n```zr\ncontinue#rows\n```",
+	"return":    "Devuelve un valor desde la función o el bloque indicado por un tag.\n\n```zr\nreturn 42\n```",
+	"if":        "Ejecuta un bloque según una condición; también puede producir un valor.\n\n```zr\nx := if ok => 1 else => 0\n```",
+	"elif":      "Añade otra condición a un `if`.\n\n```zr\nif a { first() } elif b { second() }\n```",
+	"else":      "Alternativa de un `if` o `switch`.\n\n```zr\nif ok { yes() } else { no() }\n```",
+	"switch":    "Selecciona un bloque o valor según el sujeto.\n\n```zr\nx := switch n { 0 => 1; else => 2 }\n```",
+	"yield":     "Entrega un elemento y suspende un iterador perezoso.\n\n```zr\nyield item\n```",
+	"nil":       "Ausencia de valor en un tipo opcional `T?`.\n\n```zr\nx: i32? = nil\n```",
+	"bool":      "Valor booleano: `true` o `false`.\n\n```zr\nok: bool = true\n```",
+	"true":      "Valor booleano verdadero.\n\n```zr\nok := true\n```",
+	"false":     "Valor booleano falso.\n\n```zr\nok := false\n```",
+	"pub":       "Visibilidad pública, accesible desde otros paquetes.\n\n```zr\npub greet() {}\n```",
+	"loc":       "Visibilidad limitada al archivo.\n\n```zr\nloc helper() {}\n```",
+	"itn":       "Visibilidad interna al paquete.\n\n```zr\nitn helper() {}\n```",
+	"prv":       "Campo o método privado.\n\n```zr\nstruct User { prv id: i32 }\n```",
+	"zr":        "Espacio global del preludio del lenguaje.\n\n```zr\nshared := zr.ref(value)\n```",
+	"error":     "Valor de error; los errores de datos se devuelven como valores.\n\n```zr\nvalue, err := \"42\" as i32\n```",
+}
+
+func init() {
+	for _, name := range []string{"i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize", "f32", "f64"} {
+		builtinDocs[name] = "Tipo numérico `" + name + "`; una anotación o parámetro determina el tipo del literal.\n\n```zr\nn: " + name + " = 1\n```"
+	}
+}

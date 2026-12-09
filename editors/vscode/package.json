@@ -1,27 +1,64 @@
 {
   "name": "zerulean",
   "displayName": "zerulean",
-  "description": "Colores para el lenguaje zerulean (.zr)",
-  "version": "0.3.0",
+  "description": "zerulean: colores, errores en vivo, definiciones y documentación",
+  "version": "0.4.0",
   "publisher": "my-rv",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/MY-RV/zeruleang" },
-  "engines": { "vscode": "^1.80.0" },
-  "categories": ["Programming Languages"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MY-RV/zeruleang"
+  },
+  "engines": {
+    "vscode": "^1.82.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:zerulean"
+  ],
   "contributes": {
+    "configuration": {
+      "title": "zerulean",
+      "properties": {
+        "zerulean.server.path": {
+          "type": "string",
+          "default": "zer",
+          "description": "Ruta al ejecutable zer. Por defecto se busca en PATH. Reinicia el editor tras cambiarla."
+        }
+      }
+    },
     "languages": [
       {
         "id": "zerulean",
-        "aliases": ["zerulean"],
-        "extensions": [".zr"],
+        "aliases": [
+          "zerulean"
+        ],
+        "extensions": [
+          ".zr"
+        ],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
-      { "language": "zerulean", "scopeName": "source.zr", "path": "./syntaxes/zerulean.tmLanguage.json" }
+      {
+        "language": "zerulean",
+        "scopeName": "source.zr",
+        "path": "./syntaxes/zerulean.tmLanguage.json"
+      }
     ],
     "configurationDefaults": {
-      "files.associations": { "zerulean.comp": "yaml" }
+      "files.associations": {
+        "zerulean.comp": "yaml"
+      }
     }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^4.1.1"
   }
 }

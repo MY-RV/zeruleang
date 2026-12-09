@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/my-rv/zeruleang/internal/driver"
+	"github.com/my-rv/zeruleang/internal/lsp"
 )
 
 const usage = `uso: zer <comando> archivo.zr
@@ -24,6 +25,7 @@ const usage = `uso: zer <comando> archivo.zr
   emit    imprime el Rust generado
   build   genera un ejecutable optimizado
   run     compila y corre
+  lsp     inicia el servidor de lenguaje por stdio (sin archivo)
 `
 
 func main() {
@@ -31,6 +33,12 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 1 && args[0] == "lsp" {
+		if err := lsp.Serve(os.Stdin, stdout); err != nil {
+			return fail(stderr, err)
+		}
+		return 0
+	}
 	if len(args) < 2 {
 		fmt.Fprint(stderr, usage)
 		return 2

@@ -1,31 +1,53 @@
 # zerulean para Cursor / VS Code
 
-Colores para archivos `.zr` (y `zerulean.comp` se abre como YAML).
+Colores, errores y advertencias en vivo, Ctrl/Cmd+click para ir a la definición y
+hover con firmas, comentarios `//` y una referencia breve del lenguaje en español.
+`zerulean.comp` se abre como YAML.
 
 ## Instalar
 
-1. Descarga `zerulean-0.3.0.vsix` (está en esta carpeta).
-2. En Cursor o VS Code: `Cmd+Shift+P` → **Extensions: Install from VSIX…** → elige el archivo.
+Desde la raíz del repo:
 
-Por terminal: `cursor --install-extension zerulean-0.3.0.vsix` (o `code --install-extension …`).
+```sh
+mkdir -p ~/go/bin
+go build -o ~/go/bin/zer ./cmd/zer
+```
 
-## Colores
+En Cursor o VS Code: `Cmd+Shift+P` → **Extensions: Install from VSIX…** →
+`zerulean-0.4.0.vsix` de esta carpeta. Abre un archivo `.zr` guardado en disco.
+La extensión ejecuta `zer lsp` por stdio. Busca `zer` en PATH; también puedes indicar
+la ruta absoluta en Ajustes → `zerulean.server.path` y reiniciar el editor.
+El canal **zerulean Language Server** de Salida muestra los problemas de inicio.
 
-- **Structs**: `struct` / `enum` pintan como `class` de JS y el nombre (`Job`) como un tipo de TS.
-- **Variables y campos**: color de variable; **parámetros**: color de parámetro.
-- **Etiquetas** (`#rows`): como comentario, opacas, para que no distraigan.
+## Alcance
 
-Los colores exactos los pone tu tema; la extensión solo dice qué es cada cosa.
+El servidor usa las fuentes sin guardar, sigue imports locales y dependencias de
+`zerulean.comp`, y conserva la navegación en los fragmentos que se puedan parsear.
+Resuelve variables, parámetros, funciones, tipos, campos, métodos, casos de enums,
+interfaces, alias, imports, extensiones y etiquetas de bloques.
+Los colores dependen del tema del editor.
 
-## Qué hace
+Solo revisa zerulean: no emite Rust ni llama a cargo/rustc. Los imports `rust:` no se
+cargan; para ellos usa `zer check` con la VM de Lima. Una biblioteca abierta sin
+su archivo de entrada conserva la comprobación del compilador de que exista
+`main()`; abre también el archivo que la importa para revisarlos como un programa.
+La inferencia del hover es parcial en expresiones complejas o genéricas; puede
+mostrar `?` cuando no logra determinar el tipo.
 
-Solo colores: palabras clave, tipos, funciones y métodos (`Job.m`, `&Job.m`, `Job:new`),
-strings con `{interpolación}`, números con sufijo (`42i64`), etiquetas (`for#rows`), `this`,
-`nil`, comentarios. Errores en vivo e "ir a la definición" llegan después (servidor de lenguaje).
+## Quitar
+
+Desinstala **zerulean** (`my-rv.zerulean`) desde Extensiones. Para quitar también el compilador:
+
+```sh
+rm ~/go/bin/zer
+```
 
 ## Rehacer el .vsix
 
+Las dependencias se instalan solo en esta carpeta:
+
 ```sh
 cd editors/vscode
-npx @vscode/vsce@3.2.1 package --no-dependencies
+npm ci
+npx @vscode/vsce package
 ```

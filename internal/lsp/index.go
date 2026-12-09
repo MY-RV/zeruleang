@@ -1,0 +1,959 @@
+package lsp
+
+import (
+	"reflect"
+	"strings"
+
+	"github.com/my-rv/zeruleang/internal/driver"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
+
+// Symbols are tied to declarations, not just names: shadowing and two types with
+// identically named members must never redirect a navigation request.
+type symbol struct {
+	name, signature, docs string
+	loc                   location
+	typ, ret, alias       *symbol
+	fields                map[string]*symbol
+	elem                  *symbol
+	elems                 []*symbol
+}
+type binding struct {
+	end int
+	sym *symbol
+}
+type environment struct {
+	parent *environment
+	names  map[string]*symbol
+}
+
+func scope(parent *environment) *environment {
+	return &environment{parent: parent, names: map[string]*symbol{}}
+}
+func (e *environment) get(name string) *symbol {
+	for ; e != nil; e = e.parent {
+		if s := e.names[name]; s != nil {
+			return s
+		}
+	}
+	return nil
+}
+
+type fileIndex struct {
+	ast     *syntax.File
+	src     string
+	tokens  []syntax.Token
+	global  *environment
+	uses    map[int]binding
+	methods map[*symbol]map[string]*symbol
+	funcs   map[*syntax.FuncDecl]*symbol
+}
+type index struct {
+	files      map[string]*fileIndex
+	byAST      map[*syntax.File]*fileIndex
+	primitives map[string]*symbol
+	native     map[*symbol]map[string]*symbol
+}
+
+func buildIndex(a driver.Analysis) *index {
+	x := &index{files: map[string]*fileIndex{}, byAST: map[*syntax.File]*fileIndex{}, primitives: map[string]*symbol{}, native: map[*symbol]map[string]*symbol{}}
+	for _, name := range strings.Fields("bool text utf8 utf16 utf32 byte rune i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 error Async Array Iterator Iterable") {
+		x.primitives[name] = &symbol{name: name, signature: name, fields: map[string]*symbol{}}
+	}
+	x.primitives["byte"] = x.primitives["u8"]
+	x.primitives["text"] = x.primitives["utf8"]
+	for _, f := range a.Files {
+		var errs []syntax.Error
+		fi := &fileIndex{ast: f, src: a.Sources[f.Path], global: scope(nil), uses: map[int]binding{}, methods: map[*symbol]map[string]*symbol{}, funcs: map[*syntax.FuncDecl]*symbol{}}
+		fi.tokens = syntax.Lex(fi.src, syntax.Pos{Line: 1, Col: 1}, &errs)
+		x.files[f.Path] = fi
+		x.byAST[f] = fi
+		for _, d := range f.Structs {
+			s := fi.declare(d.Pos, d.Name, "struct "+d.Name)
+			fi.global.names[d.Name] = s
+			x.fields(fi, s, d.Fields)
+		}
+		for _, d := range f.Enums {
+			s := fi.declare(d.Pos, d.Name, "enum "+d.Name)
+			fi.global.names[d.Name] = s
+			x.fields(fi, s, d.Fields)
+			for _, c := range d.Cases {
+				v := fi.declare(c.Pos, c.Name, d.Name+"."+c.Name)
+				v.typ = s
+				s.fields[c.Name] = v
+			}
+		}
+		for _, d := range f.Interfaces {
+			s := fi.declare(d.Pos, d.Name, "interface "+d.Name)
+			fi.global.names[d.Name] = s
+			for _, m := range d.Methods {
+				v := fi.declare(m.Pos, m.Name, functionSignature(m))
+				s.fields[m.Name] = v
+				fi.funcs[m] = v
+			}
+		}
+		for _, d := range f.Types {
+			fi.global.names[d.Name] = fi.declare(d.Pos, d.Name, "type "+d.Name+" = "+typeText(d.Type))
+		}
+		for _, d := range f.Constants {
+			fi.global.names[d.Name] = fi.declare(d.Pos, d.Name, d.Name+"!")
+		}
+		for _, d := range f.Funcs {
+			p := d.Pos
+			if d.Receiver != "" {
+				p = fi.methodPos(d)
+			}
+			s := fi.declare(p, d.Name, functionSignature(d))
+			fi.funcs[d] = s
+			if d.Receiver == "" {
+				fi.global.names[d.Name] = s
+			}
+		}
+	}
+	// Resolve imports after all headers exist, including cycles and aliases.
+	for pass := 0; pass <= len(a.Files); pass++ {
+		for _, f := range a.Files {
+			fi := x.byAST[f]
+			for _, imp := range f.Imports {
+				other := x.byAST[imp.Target]
+				if other == nil || imp.Extend {
+					continue
+				}
+				for _, n := range imp.Names {
+					s := other.global.get(n.Name)
+					if s != nil {
+						fi.global.names[n.Alias] = s
+						fi.recordName(n.Pos, n.Name, s)
+						if n.Alias != n.Name {
+							fi.recordName(n.Pos, n.Alias, s)
+						}
+					}
+				}
+			}
+		}
+	}
+	for _, f := range a.Files {
+		fi := x.byAST[f]
+		for _, d := range f.Types {
+			fi.global.get(d.Name).alias = x.typeSymbol(fi, d.Type, fi.global)
+		}
+		for _, d := range f.Structs {
+			x.fieldTypes(fi, fi.global.get(d.Name), d.Fields)
+		}
+		for _, d := range f.Enums {
+			x.fieldTypes(fi, fi.global.get(d.Name), d.Fields)
+		}
+		for _, d := range f.Interfaces {
+			for _, m := range d.Methods {
+				env := scope(fi.global)
+				env.names["Self"] = fi.global.get(d.Name)
+				fi.funcs[m].ret = x.typeSymbol(fi, m.Ret, env)
+			}
+		}
+		for _, d := range f.Funcs {
+			s := fi.funcs[d]
+			retEnv := fi.global
+			if d.Receiver != "" {
+				retEnv = scope(fi.global)
+				retEnv.names["Self"] = x.namedType(fi, d.Receiver, fi.global)
+			}
+			s.ret = x.typeSymbol(fi, d.Ret, retEnv)
+			if d.Receiver != "" {
+				owner := x.namedType(fi, d.Receiver, fi.global)
+				if owner != nil {
+					putMethod(fi.methods, owner, d.Name, s)
+					if owner.loc.URI == pathURI(f.Path) {
+						putMethod(x.native, owner, d.Name, s)
+					}
+				}
+			}
+		}
+	}
+	for _, f := range a.Files {
+		fi := x.byAST[f]
+		for _, imp := range f.Imports {
+			if !imp.Extend {
+				continue
+			}
+			other := x.byAST[imp.Target]
+			if other == nil {
+				continue
+			}
+			for _, n := range imp.Names {
+				for d, s := range other.funcs {
+					if d.Name == n.Name && d.Receiver != "" {
+						owner := x.namedType(other, d.Receiver, other.global)
+						putMethod(fi.methods, owner, n.Alias, s)
+						fi.recordName(n.Pos, n.Name, s)
+						if n.Alias != n.Name {
+							fi.recordName(n.Pos, n.Alias, s)
+						}
+					}
+				}
+			}
+		}
+	}
+	for _, f := range a.Files {
+		fi := x.byAST[f]
+		for _, d := range f.Types {
+			x.walkType(fi, d.Type, fi.global)
+		}
+		for _, d := range f.Structs {
+			for _, t := range d.Interfaces {
+				x.walkType(fi, t, fi.global)
+			}
+			for _, p := range d.TypeParams {
+				x.walkGeneric(fi, p, fi.global)
+			}
+			for _, field := range d.Fields {
+				x.walkType(fi, field.Type, fi.global)
+			}
+		}
+		for _, d := range f.Enums {
+			for _, field := range d.Fields {
+				x.walkType(fi, field.Type, fi.global)
+			}
+			for _, c := range d.Cases {
+				x.expr(fi, c.Value, fi.global)
+			}
+		}
+		for _, d := range f.Interfaces {
+			for _, m := range d.Methods {
+				x.function(fi, m)
+			}
+		}
+		for _, d := range f.Constants {
+			v := x.expr(fi, d.Value, fi.global)
+			s := fi.global.get(d.Name)
+			s.typ = valueType(v)
+			s.signature = d.Name + "!: " + symbolType(s.typ)
+		}
+		for _, d := range f.Funcs {
+			x.function(fi, d)
+		}
+	}
+	return x
+}
+func putMethod(m map[*symbol]map[string]*symbol, owner *symbol, name string, s *symbol) {
+	if owner == nil {
+		return
+	}
+	if m[owner] == nil {
+		m[owner] = map[string]*symbol{}
+	}
+	m[owner][name] = s
+}
+func (fi *fileIndex) namePos(p syntax.Pos, name string) syntax.Pos {
+	start := offset(fi.src, p)
+	for _, t := range fi.tokens {
+		off := offset(fi.src, t.Pos)
+		if off < start {
+			continue
+		}
+		if t.Text == name {
+			return t.Pos
+		}
+		if t.Kind == syntax.EOF {
+			break
+		}
+	}
+	return p
+}
+func (fi *fileIndex) methodPos(d *syntax.FuncDecl) syntax.Pos {
+	p := d.Pos
+	start := offset(fi.src, d.Pos)
+	for _, t := range fi.tokens {
+		if offset(fi.src, t.Pos) < start {
+			continue
+		}
+		if t.Kind == syntax.LPAREN || t.Kind == syntax.EOF {
+			break
+		}
+		if t.Text == d.Name {
+			p = t.Pos
+		}
+	}
+	return p
+}
+func (fi *fileIndex) declare(p syntax.Pos, name, signature string) *symbol {
+	p = fi.namePos(p, name)
+	s := &symbol{name: name, signature: signature, docs: docComment(fi.src, p), loc: location{URI: pathURI(fi.ast.Path), Range: sourceSpan(fi.src, p, name)}, fields: map[string]*symbol{}}
+	fi.record(p, name, s)
+	return s
+}
+func (fi *fileIndex) record(p syntax.Pos, name string, s *symbol) {
+	if s != nil && s.loc.URI != "" {
+		off := offset(fi.src, p)
+		fi.uses[off] = binding{end: off + len(name), sym: s}
+	}
+}
+func (fi *fileIndex) recordName(p syntax.Pos, name string, s *symbol) {
+	fi.record(fi.namePos(p, name), name, s)
+}
+func (x *index) fields(fi *fileIndex, s *symbol, fields []*syntax.FieldDecl) {
+	for _, f := range fields {
+		s.fields[f.Name] = fi.declare(f.Pos, f.Name, fieldSignature(f))
+		if f.Anonymous != nil {
+			v := &symbol{name: s.name + "." + f.Name, fields: map[string]*symbol{}}
+			s.fields[f.Name].typ = v
+			x.fields(fi, v, f.Anonymous.Fields)
+		}
+	}
+}
+func (x *index) fieldTypes(fi *fileIndex, s *symbol, fields []*syntax.FieldDecl) {
+	for _, f := range fields {
+		v := s.fields[f.Name]
+		if f.Anonymous != nil {
+			x.fieldTypes(fi, v.typ, f.Anonymous.Fields)
+		} else {
+			v.typ = x.typeSymbol(fi, f.Type, fi.global)
+		}
+	}
+}
+func canonical(s *symbol) *symbol {
+	seen := map[*symbol]bool{}
+	for s != nil && s.alias != nil && !seen[s] {
+		seen[s] = true
+		s = s.alias
+	}
+	return s
+}
+func valueType(s *symbol) *symbol {
+	if s == nil {
+		return nil
+	}
+	if s.typ != nil {
+		return canonical(s.typ)
+	}
+	return canonical(s)
+}
+func symbolType(s *symbol) string {
+	if s == nil {
+		return "?"
+	}
+	if s.elem != nil {
+		return symbolType(s.elem) + "[]"
+	}
+	return s.name
+}
+func (x *index) namedType(fi *fileIndex, name string, e *environment) *symbol {
+	if s := e.get(name); s != nil {
+		return canonical(s)
+	}
+	return x.primitives[name]
+}
+func (x *index) typeSymbol(fi *fileIndex, t *syntax.TypeExpr, e *environment) *symbol {
+	if t == nil {
+		return nil
+	}
+	if len(t.Elems) > 0 {
+		s := &symbol{}
+		for _, t := range t.Elems {
+			s.elems = append(s.elems, x.typeSymbol(fi, t, e))
+		}
+		return s
+	}
+	if t.Elem != nil {
+		return &symbol{elem: x.typeSymbol(fi, t.Elem, e)}
+	}
+	if t.Ref != nil {
+		return x.typeSymbol(fi, t.Ref, e)
+	}
+	if t.Group {
+		s := &symbol{name: typeText(t), fields: map[string]*symbol{}}
+		for _, f := range t.Fields {
+			v := fi.declare(f.Pos, f.Name, f.Name+": "+typeText(f.Type))
+			v.typ = x.typeSymbol(fi, f.Type, e)
+			s.fields[f.Name] = v
+		}
+		return s
+	}
+	return x.namedType(fi, t.Name, e)
+}
+func (x *index) member(fi *fileIndex, owner *symbol, name string) *symbol {
+	owner = valueType(owner)
+	if owner == nil {
+		return nil
+	}
+	if s := owner.fields[name]; s != nil {
+		return s
+	}
+	if s := fi.methods[owner][name]; s != nil {
+		return s
+	}
+	return x.native[owner][name]
+}
+func (x *index) function(fi *fileIndex, d *syntax.FuncDecl) {
+	e := scope(fi.global)
+	if d.Receiver != "" {
+		owner := x.namedType(fi, d.Receiver, e)
+		fi.recordName(d.Pos, d.Receiver, owner)
+		this := &symbol{name: "this", signature: "this: " + d.Receiver, typ: owner}
+		if owner != nil {
+			this.loc = owner.loc
+		}
+		e.names["this"] = this
+		e.names["Self"] = owner
+		if owner != nil {
+			for n, s := range owner.fields {
+				e.names[n] = s
+			}
+		}
+	}
+	for _, tp := range d.TypeParams {
+		x.walkGeneric(fi, tp, e)
+	}
+	for _, p := range d.Params {
+		x.walkType(fi, p.Type, e)
+		if p.Name != "" {
+			s := fi.declare(p.Pos, p.Name, p.Name+": "+typeText(p.Type))
+			s.typ = x.typeSymbol(fi, p.Type, e)
+			e.names[p.Name] = s
+		} else if p.Type != nil {
+			for _, field := range p.Type.Fields {
+				s := fi.declare(field.Pos, field.Name, field.Name+": "+typeText(field.Type))
+				s.typ = x.typeSymbol(fi, field.Type, e)
+				e.names[field.Name] = s
+			}
+		}
+		x.expr(fi, p.Default, e)
+	}
+	x.walkType(fi, d.Ret, e)
+	x.block(fi, d.Body, e)
+}
+func (x *index) walkType(fi *fileIndex, t *syntax.TypeExpr, e *environment) {
+	if t == nil {
+		return
+	}
+	if t.Name != "" {
+		fi.recordName(t.Pos, t.Name, e.get(t.Name))
+	}
+	x.walkGeneric(fi, t, e)
+}
+func (x *index) block(fi *fileIndex, b *syntax.Block, e *environment) {
+	if b == nil {
+		return
+	}
+	e = scope(e)
+	e = x.label(fi, b.Pos, b.Label, e)
+	for _, s := range b.Stmts {
+		x.stmt(fi, s, e)
+	}
+	x.rescue(fi, b.Rescue, e)
+}
+func (x *index) label(fi *fileIndex, p syntax.Pos, name string, e *environment) *environment {
+	if name == "" {
+		return e
+	}
+	e = scope(e)
+	off := offset(fi.src, p)
+	if off < len(fi.src) && fi.src[off] == '{' {
+		for i, t := range fi.tokens {
+			if t.Pos == p && i >= 2 && fi.tokens[i-2].Kind == syntax.HASH && fi.tokens[i-1].Text == name {
+				off = offset(fi.src, fi.tokens[i-2].Pos)
+				break
+			}
+		}
+	}
+	n := strings.Index(fi.src[off:], "#")
+	if n < 0 {
+		return e
+	}
+	off += n + 1
+	p = syntaxPos(fi.src, off)
+	s := fi.declare(p, name, "#"+name)
+	e.names["#"+name] = s
+	return e
+}
+func (x *index) labelUse(fi *fileIndex, p syntax.Pos, name string, e *environment) {
+	if name == "" {
+		return
+	}
+	off := offset(fi.src, p)
+	n := strings.Index(fi.src[off:], "#")
+	if n >= 0 {
+		fi.record(syntaxPos(fi.src, off+n+1), name, e.get("#"+name))
+	}
+}
+func syntaxPos(src string, off int) syntax.Pos {
+	line := strings.Count(src[:off], "\n") + 1
+	start := strings.LastIndex(src[:off], "\n") + 1
+	return syntax.Pos{Line: line, Col: off - start + 1}
+}
+func (x *index) rescue(fi *fileIndex, r *syntax.Rescue, e *environment) {
+	if r == nil {
+		return
+	}
+	e = scope(e)
+	if r.Name != "" {
+		s := fi.declare(r.Pos, r.Name, r.Name+": error")
+		s.typ = x.primitives["error"]
+		e.names[r.Name] = s
+	}
+	x.block(fi, r.Body, e)
+}
+func (x *index) stmt(fi *fileIndex, node syntax.Stmt, e *environment) {
+	switch n := node.(type) {
+	case *syntax.DeclStmt:
+		v := x.expr(fi, n.Value, e)
+		x.walkType(fi, n.Type, e)
+		s := fi.declare(n.Pos, n.Name, "")
+		s.typ = x.typeSymbol(fi, n.Type, e)
+		if n.Type == nil {
+			s.typ = valueType(v)
+		}
+		s.signature = n.Name + ": " + symbolType(s.typ)
+		if n.Type != nil {
+			s.signature = n.Name + ": " + typeText(n.Type)
+		}
+		e.names[n.Name] = s
+	case *syntax.MultiStmt:
+		v := x.expr(fi, n.Value, e)
+		for i, t := range n.Names {
+			if n.Define {
+				s := fi.declare(t.Pos, t.Text, t.Text+": ?")
+				s.typ = valueType(v)
+				if v != nil && i < len(v.elems) {
+					s.typ = v.elems[i]
+				}
+				s.signature = t.Text + ": " + symbolType(s.typ)
+				e.names[t.Text] = s
+			} else {
+				fi.record(t.Pos, t.Text, e.get(t.Text))
+			}
+		}
+	case *syntax.Block:
+		x.block(fi, n, e)
+	case *syntax.ForStmt:
+		loop := x.label(fi, n.Pos, n.Label, scope(e))
+		x.walkType(fi, n.Type, loop)
+		x.expr(fi, n.Cond, loop)
+		iter := valueType(x.expr(fi, n.Iter, loop))
+		if n.Key != "" {
+			s := fi.declare(n.Pos, n.Key, n.Key+": usize")
+			s.typ = x.primitives["usize"]
+			loop.names[n.Key] = s
+		}
+		if n.Value != "" {
+			s := fi.declare(n.Pos, n.Value, n.Value+": ?")
+			if iter != nil {
+				s.typ = iter.elem
+			}
+			if s.typ == nil {
+				s.typ = iter
+			}
+			s.signature = n.Value + ": " + symbolType(s.typ)
+			loop.names[n.Value] = s
+		}
+		x.block(fi, n.Body, loop)
+	case *syntax.IfStmt:
+		branch := x.label(fi, n.Pos, n.Label, scope(e))
+		x.walkType(fi, n.Type, branch)
+		x.expr(fi, n.Cond, branch)
+		x.block(fi, n.Then, branch)
+		x.stmt(fi, n.Else, branch)
+		x.rescue(fi, n.Rescue, branch)
+	case *syntax.BranchStmt:
+		x.labelUse(fi, n.Pos, n.Label, e)
+	case *syntax.ReturnStmt:
+		x.labelUse(fi, n.Pos, n.Label, e)
+		x.expr(fi, n.Value, e)
+	case *syntax.DeferStmt:
+		x.labelUse(fi, n.Pos, n.Label, e)
+		inner := scope(e)
+		x.expr(fi, n.Call, inner)
+		x.block(fi, n.Body, inner)
+		x.rescue(fi, n.Rescue, inner)
+	case *syntax.SwitchExpr:
+		x.expr(fi, n, e)
+	default:
+		x.walkGeneric(fi, node, e)
+	}
+}
+func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
+	if node == nil || reflect.ValueOf(node).IsNil() {
+		return nil
+	}
+	switch n := node.(type) {
+	case *syntax.Ident:
+		s := e.get(n.Name)
+		fi.record(n.Pos, n.Name, s)
+		if s != nil {
+			return s
+		}
+		return x.primitives[n.Name]
+	case *syntax.IntLit:
+		typ := n.Suffix
+		if typ == "" {
+			typ = "i32"
+		}
+		return x.primitives[typ]
+	case *syntax.FloatLit:
+		typ := n.Suffix
+		if typ == "" {
+			typ = "f64"
+		}
+		return x.primitives[typ]
+	case *syntax.BoolLit:
+		return x.primitives["bool"]
+	case *syntax.RuneLit:
+		return x.primitives["rune"]
+	case *syntax.StringLit:
+		for _, p := range n.Parts {
+			x.expr(fi, p.Expr, e)
+		}
+		return x.primitives["text"]
+	case *syntax.Selector:
+		owner := x.expr(fi, n.X, e)
+		s := x.member(fi, owner, n.Name)
+		fi.recordName(n.Pos, n.Name, s)
+		return s
+	case *syntax.Call:
+		f := x.expr(fi, n.Fun, e)
+		if sel, ok := n.Fun.(*syntax.Selector); ok {
+			owner := valueType(x.expr(fi, sel.X, e))
+			if method := fi.methods[owner][sel.Name]; method != nil {
+				f = method
+				fi.recordName(sel.Pos, sel.Name, f)
+			} else if method := x.native[owner][sel.Name]; method != nil {
+				f = method
+				fi.recordName(sel.Pos, sel.Name, f)
+			}
+		}
+		for _, arg := range n.Args {
+			x.expr(fi, arg, e)
+		}
+		if f != nil {
+			if f.ret != nil {
+				return f.ret
+			}
+			if f.typ != nil {
+				return f.typ
+			}
+		}
+		return nil
+	case *syntax.StructLit:
+		s := e.get(n.Name)
+		fi.recordName(n.Pos, n.Name, s)
+		for _, t := range n.TypeArgs {
+			x.walkType(fi, t, e)
+		}
+		for _, f := range n.Fields {
+			fi.recordName(f.Pos, f.Name, x.member(fi, s, f.Name))
+			x.expr(fi, f.Value, e)
+		}
+		return s
+	case *syntax.Paren:
+		return x.expr(fi, n.X, e)
+	case *syntax.Unary:
+		return x.expr(fi, n.X, e)
+	case *syntax.CloneExpr:
+		return x.expr(fi, n.X, e)
+	case *syntax.TypeApply:
+		v := x.expr(fi, n.X, e)
+		for _, t := range n.Args {
+			x.walkType(fi, t, e)
+		}
+		return v
+	case *syntax.Binary:
+		a := x.expr(fi, n.X, e)
+		x.expr(fi, n.Y, e)
+		switch n.Op {
+		case syntax.EQL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ, syntax.LAND, syntax.LOR:
+			return x.primitives["bool"]
+		}
+		return a
+	case *syntax.Ternary:
+		x.expr(fi, n.Cond, e)
+		a := x.expr(fi, n.A, e)
+		x.expr(fi, n.B, e)
+		return a
+	case *syntax.Index:
+		a := valueType(x.expr(fi, n.X, e))
+		x.expr(fi, n.At, e)
+		for _, v := range n.More {
+			x.expr(fi, v, e)
+		}
+		if a != nil && a.elem != nil {
+			return a.elem
+		}
+		return a
+	case *syntax.ArrayLit:
+		var elem *symbol
+		for _, v := range n.Elems {
+			s := x.expr(fi, v, e)
+			if elem == nil {
+				elem = valueType(s)
+			}
+		}
+		return &symbol{elem: elem}
+	case *syntax.AsExpr:
+		x.expr(fi, n.X, e)
+		x.walkType(fi, n.Target, e)
+		return x.typeSymbol(fi, n.Target, e)
+	case *syntax.BlockExpr:
+		x.block(fi, n.Body, e)
+	case *syntax.IfExpr:
+		x.stmt(fi, n.If, e)
+	case *syntax.ForExpr:
+		x.stmt(fi, n.For, e)
+	case *syntax.Arrow:
+		inner := scope(e)
+		for _, p := range n.Params {
+			x.walkType(fi, p.Type, inner)
+			s := fi.declare(p.Pos, p.Name, p.Name+": "+typeText(p.Type))
+			s.typ = x.typeSymbol(fi, p.Type, inner)
+			inner.names[p.Name] = s
+		}
+		x.walkType(fi, n.Ret, inner)
+		x.block(fi, n.Body, inner)
+		x.expr(fi, n.Value, inner)
+	case *syntax.SwitchExpr:
+		inner := x.label(fi, n.Pos, n.Label, scope(e))
+		subject := valueType(x.expr(fi, n.Subject, inner))
+		x.walkType(fi, n.Type, inner)
+		for _, b := range n.Branches {
+			branch := scope(inner)
+			for _, k := range b.Keys {
+				x.expr(fi, k, branch)
+			}
+			x.walkType(fi, b.MatchType, branch)
+			if b.Binding != "" {
+				s := fi.declare(b.Pos, b.Binding, b.Binding+": "+typeText(b.MatchType))
+				s.typ = x.typeSymbol(fi, b.MatchType, branch)
+				if s.typ == nil {
+					s.typ = subject
+				}
+				branch.names[b.Binding] = s
+			}
+			x.expr(fi, b.Value, branch)
+			x.block(fi, b.Body, branch)
+		}
+		x.rescue(fi, n.Rescue, inner)
+	case *syntax.CheckedExpr:
+		inner := x.label(fi, n.Pos, n.Label, scope(e))
+		x.walkType(fi, n.Type, inner)
+		x.expr(fi, n.Call, inner)
+		x.block(fi, n.Body, inner)
+	case *syntax.LockExpr:
+		inner := x.label(fi, n.Pos, n.Label, scope(e))
+		x.walkType(fi, n.Type, inner)
+		v := x.expr(fi, n.X, inner)
+		x.block(fi, n.Body, inner)
+		return v
+	case *syntax.TaskExpr:
+		inner := x.label(fi, n.Pos, n.Label, scope(e))
+		x.walkType(fi, n.Type, inner)
+		x.expr(fi, n.Options, inner)
+		x.expr(fi, n.Value, inner)
+		x.expr(fi, n.Call, inner)
+		x.stmt(fi, n.Target, inner)
+		x.block(fi, n.Body, inner)
+		x.rescue(fi, n.Rescue, inner)
+	default:
+		x.walkGeneric(fi, node, e)
+	}
+	return nil
+}
+
+// Walk child AST values for containers without bindings. Scope-producing nodes
+// are handled explicitly above; reflection avoids silently missing new containers.
+func (x *index) walkGeneric(fi *fileIndex, node any, e *environment) {
+	v := reflect.ValueOf(node)
+	if !v.IsValid() {
+		return
+	}
+	if v.Kind() == reflect.Pointer {
+		if v.IsNil() {
+			return
+		}
+		v = v.Elem()
+	}
+	if v.Kind() != reflect.Struct {
+		return
+	}
+	for i := 0; i < v.NumField(); i++ {
+		x.walkValue(fi, v.Field(i), e)
+	}
+}
+func (x *index) walkValue(fi *fileIndex, v reflect.Value, e *environment) {
+	if !v.IsValid() || !v.CanInterface() {
+		return
+	}
+	if (v.Kind() == reflect.Pointer || v.Kind() == reflect.Interface || v.Kind() == reflect.Slice) && v.IsNil() {
+		return
+	}
+	if n, ok := v.Interface().(syntax.Expr); ok {
+		x.expr(fi, n, e)
+		return
+	}
+	if n, ok := v.Interface().(syntax.Stmt); ok {
+		x.stmt(fi, n, e)
+		return
+	}
+	switch n := v.Interface().(type) {
+	case *syntax.TypeExpr:
+		x.walkType(fi, n, e)
+		return
+	case *syntax.Rescue:
+		x.rescue(fi, n, e)
+		return
+	case *syntax.File:
+		return
+	}
+	switch v.Kind() {
+	case reflect.Interface, reflect.Pointer:
+		x.walkValue(fi, v.Elem(), e)
+	case reflect.Slice:
+		for i := 0; i < v.Len(); i++ {
+			x.walkValue(fi, v.Index(i), e)
+		}
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			x.walkValue(fi, v.Field(i), e)
+		}
+	}
+}
+func docComment(src string, p syntax.Pos) string {
+	lines := strings.Split(src, "\n")
+	i := p.Line - 2
+	var docs []string
+	for i >= 0 {
+		line := strings.TrimSpace(lines[i])
+		if !strings.HasPrefix(line, "//") {
+			break
+		}
+		docs = append(docs, strings.TrimSpace(strings.TrimPrefix(line, "//")))
+		i--
+	}
+	for a, b := 0, len(docs)-1; a < b; a, b = a+1, b-1 {
+		docs[a], docs[b] = docs[b], docs[a]
+	}
+	return strings.Join(docs, "\n")
+}
+func functionSignature(d *syntax.FuncDecl) string {
+	sig := d.Name
+	if d.Receiver != "" {
+		sep := "."
+		if d.Associated {
+			sep = ":"
+		}
+		sig = d.ReceiverMark + d.Receiver + sep + sig
+	}
+	if len(d.TypeParams) > 0 {
+		var ts []string
+		for _, t := range d.TypeParams {
+			ts = append(ts, t.Name)
+		}
+		sig += "<" + strings.Join(ts, ", ") + ">"
+	}
+	var ps []string
+	for _, p := range d.Params {
+		v := typeText(p.Type)
+		if p.Name != "" {
+			name := p.Name
+			if p.Optional {
+				name += "?"
+			}
+			v = name + ": " + v
+		}
+		ps = append(ps, v)
+	}
+	sig += "(" + strings.Join(ps, ", ") + ")"
+	if d.Ret != nil {
+		sig += ": " + typeText(d.Ret)
+	}
+	return sig
+}
+func fieldSignature(f *syntax.FieldDecl) string {
+	name := f.Name
+	if f.Fixed {
+		name += "!"
+	}
+	if f.Optional {
+		name += "?"
+	}
+	t := typeText(f.Type)
+	if f.Anonymous != nil {
+		var fields []string
+		for _, child := range f.Anonymous.Fields {
+			fields = append(fields, fieldSignature(child))
+		}
+		t = "{ " + strings.Join(fields, ", ") + " }"
+	}
+	return name + ": " + t
+}
+func typeText(t *syntax.TypeExpr) string {
+	if t == nil {
+		return "?"
+	}
+	s := t.Name
+	switch {
+	case t.Ref != nil:
+		s = "ref " + typeText(t.Ref)
+	case t.Elem != nil:
+		s = typeText(t.Elem) + "[]"
+	case t.Group:
+		var fs []string
+		for _, f := range t.Fields {
+			fs = append(fs, f.Name+": "+typeText(f.Type))
+		}
+		s = "{ " + strings.Join(fs, ", ") + " }"
+	case len(t.Union) > 0:
+		var ts []string
+		for _, v := range t.Union {
+			ts = append(ts, typeText(v))
+		}
+		s = strings.Join(ts, " | ")
+	case len(t.Elems) > 0:
+		var ts []string
+		for _, v := range t.Elems {
+			ts = append(ts, typeText(v))
+		}
+		s = strings.Join(ts, ", ")
+	case t.Function:
+		var ps []string
+		for _, p := range t.Params {
+			v := typeText(p.Type)
+			if p.Name != "" {
+				v = p.Name + ": " + v
+			}
+			ps = append(ps, v)
+		}
+		s = "(" + strings.Join(ps, ", ") + ") => " + typeText(t.Ret)
+	}
+	if len(t.Args) > 0 {
+		var args []string
+		for _, a := range t.Args {
+			args = append(args, typeText(a))
+		}
+		s += "<" + strings.Join(args, ", ") + ">"
+	}
+	if t.Optional {
+		s += "?"
+	}
+	return t.Mark + s
+}
+func (x *index) lookup(path string, p position) (*symbol, span, string) {
+	fi := x.files[path]
+	if fi == nil {
+		return nil, span{}, ""
+	}
+	off := byteOffset(fi.src, p)
+	for start, b := range fi.uses {
+		if off >= start && off < b.end {
+			return b.sym, span{Start: protocolPos(fi.src, start), End: protocolPos(fi.src, b.end)}, fi.src[start:min(b.end, len(fi.src))]
+		}
+	}
+	for _, t := range fi.tokens {
+		start := offset(fi.src, t.Pos)
+		end := start + len(t.Text)
+		if t.Kind == syntax.STRING || t.Kind == syntax.RUNE || t.Kind == syntax.INT || t.Kind == syntax.FLOAT || t.Text == "" {
+			continue
+		}
+		if off >= start && off < end {
+			return nil, span{Start: protocolPos(fi.src, start), End: protocolPos(fi.src, end)}, t.Text
+		}
+	}
+	return nil, span{}, ""
+}

@@ -517,6 +517,11 @@ func (ps *parser) block() *Block {
 			ps.next()
 		}
 	}
+	if ps.at(EOF) {
+		b.End = ps.tok().Pos
+		*ps.errs = append(*ps.errs, Error{Pos: b.End, Msg: "esperaba '}', encontré fin de archivo"})
+		return b
+	}
 	b.End = ps.expect(RBRACE).Pos
 	b.Rescue = ps.rescue()
 	return b

@@ -51,8 +51,23 @@ go test ./...                               # casos en testdata/
 
 ## Editor
 
-Colores para Cursor / VS Code en [`editors/vscode/`](editors/vscode/): instalar
-`zerulean-0.3.0.vsix` con **Extensions: Install from VSIX…**.
+Colores, errores y advertencias en vivo, Ctrl/Cmd+click para ir a la definición y hover
+con firmas y documentación. Construye el servidor en el Mac (solo Go):
+
+```sh
+mkdir -p ~/go/bin
+go build -o ~/go/bin/zer ./cmd/zer
+```
+
+En Cursor / VS Code: **Extensions: Install from VSIX…** →
+[`editors/vscode/zerulean-0.4.0.vsix`](editors/vscode/zerulean-0.4.0.vsix). Abre un `.zr`;
+la extensión inicia `zer lsp`. Si `~/go/bin` no está en el PATH del editor, configura
+`zerulean.server.path` con la ruta absoluta a `zer` y reinicia el editor.
+El servidor solo revisa fuentes, sin ejecutar cargo/rustc ni necesitar Lima.
+
+Para quitarlo: desinstala **zerulean** (`my-rv.zerulean`) desde Extensiones y elimina el binario
+con `rm ~/go/bin/zer`. Más detalles y limitaciones en
+[`editors/vscode/README.md`](editors/vscode/README.md).
 
 ## Lo que ya compila
 
