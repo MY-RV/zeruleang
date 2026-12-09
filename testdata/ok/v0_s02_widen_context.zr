@@ -1,0 +1,44 @@
+echo<T>(x: T): T { return x }
+take(n: i64): i64 { return n }
+takeFloat(n: f64): f64 { return n }
+A! := 3i32
+B! := A + 4i64
+F! := 0.1f32 + 0.0f64
+G! := 1i32 + 1.0f64
+main() {
+  a := 10i32
+  b := 20i64
+  stdo.line(a + b)
+  stdo.line(b - a)
+  stdo.line(a * b)
+  stdo.line(b / a)
+  stdo.line(b % a)
+  stdo.line(a < b)
+  stdo.line(b > a)
+  stdo.line(a == 10i64)
+  stdo.line(a != b)
+  stdo.line(2u8 & 3u16)
+  stdo.line(2u8 << 2u16)
+  assigned: i64 = a
+  assigned = a + 1
+  stdo.line(assigned)
+  assigned += a
+  stdo.line(assigned)
+  decimal := 0.5f64
+  decimal += a
+  stdo.line(decimal)
+  stdo.line(take(a))
+  stdo.line(echo(2i32 + 3i64))
+  literal: u8 = 255
+  stdo.line(literal + 0)
+  optional: i64? = a
+  if optional != nil { stdo.line(optional) }
+  key := ref(2i32)
+  stdo.line(take(key))
+  for i in 0i32..2i64 { stdo.line(i) }
+  for j in 0i64..2i32 { stdo.line(j) }
+  stdo.line(A)
+  stdo.line(B)
+  stdo.line(F)
+  stdo.line(takeFloat(G))
+}

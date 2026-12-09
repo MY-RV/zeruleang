@@ -5,6 +5,7 @@ import (
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 	"math/big"
+	"strconv"
 	"strings"
 )
 
@@ -67,6 +68,14 @@ func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
 	}
 	if _, ok := got.(*ir.Optional); ok {
 		c.emptyError(x, p)
+		return
+	}
+	numericTarget := want
+	if o, ok := want.(*ir.Optional); ok {
+		numericTarget = o.Elem
+	}
+	if ir.IsNumeric(got) && ir.IsNumeric(numericTarget) {
+		c.errf(p, "esperaba %s, llegó %s; %s", want, got, numericHint(x, numericTarget))
 		return
 	}
 	c.errf(p, "esperaba %s, llegó %s", want, got)
@@ -148,7 +157,8 @@ func isUntyped(e syntax.Expr) bool {
 
 // operands revisa dos lados; un literal sin sufijo toma el tipo del otro lado.
 func (c *checker) operands(x, y syntax.Expr, want ir.Type) (ir.Expr, ir.Expr) {
-	return c.checkOperands(x, y, want, false)
+	a, b := c.checkOperands(x, y, want, false)
+	return widenOperands(a, b)
 }
 
 func (c *checker) checkOperands(x, y syntax.Expr, want ir.Type, hold bool) (ir.Expr, ir.Expr) {
@@ -201,10 +211,11 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 		hint = unionHint
 	}
 	x := c.rawExpr(e, hint)
-	if r, ok := x.Type().(*ir.Ref); ok && hint == r.Elem {
+	if r, ok := x.Type().(*ir.Ref); ok && (hint == r.Elem || ir.CanWiden(r.Elem, hint)) {
 		x = c.sharedAccess(x, e.ExprPos())
 	}
 	x = c.coerceIterator(x, hint, e.ExprPos())
+	x = widenNumber(x, hint)
 	x = c.promote(x, want, e.ExprPos())
 	if o, ok := want.(*ir.Optional); ok {
 		x = c.promote(x, o.Elem, e.ExprPos())
@@ -228,6 +239,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return c.arrowExpr(e, want)
 	case *syntax.AsExpr:
 		target := c.resolveType(e.Target)
+		if ir.IsNumeric(target) {
+			return c.numberAs(e, target)
+		}
 		u, ok := target.(*ir.Union)
 		if !ok {
 			c.errf(e.Pos, "as necesita una unión literal; usa un type de literales")
@@ -565,6 +579,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 			return present
 		}
 		x, y := c.binaryOperands(e, ir.Invalid)
+		x, y = widenOperands(x, y)
 		t := x.Type()
 		if t == ir.Invalid || y.Type() == ir.Invalid {
 			return bad
@@ -585,7 +600,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 			return call
 		}
 		if t != y.Type() {
-			c.errf(e.Pos, "no se comparan %s y %s", t, y.Type())
+			c.numericMismatch(e.Pos, "no se comparan %s y %s", x, y)
 			return bad
 		}
 		if t.Kind() == ir.KUnion && (e.Op == syntax.EQL || e.Op == syntax.NEQ) {
@@ -619,6 +634,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		return &ir.Binary{Op: op, X: x, Y: y, T: ir.Bool}
 	}
 	x, y := c.binaryOperands(e, want)
+	x, y = widenOperands(x, y)
 	t := x.Type()
 	if t == ir.Invalid || y.Type() == ir.Invalid {
 		return bad
@@ -635,7 +651,11 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		return call
 	}
 	if t != y.Type() {
-		c.errf(e.Pos, "no se mezclan %s y %s en %s", t, y.Type(), op)
+		if ir.IsNumeric(t) && ir.IsNumeric(y.Type()) {
+			c.errf(e.Pos, "no se mezclan %s y %s en %s; %s", t, y.Type(), op, numericHint(y, t))
+		} else {
+			c.errf(e.Pos, "no se mezclan %s y %s en %s", t, y.Type(), op)
+		}
 		return bad
 	}
 
@@ -732,6 +752,9 @@ func (c *checker) intLit(p syntax.Pos, text, suffix string, neg bool, want ir.Ty
 			return bad
 		}
 	}
+	if fromInt && !c.floatFits(p, sign+text, t) {
+		return bad
+	}
 	return &ir.Const{T: t, Text: sign + text, FromInt: fromInt}
 }
 
@@ -750,7 +773,10 @@ func (c *checker) floatLit(p syntax.Pos, text, suffix string, neg bool, want ir.
 	if neg {
 		text = "-" + text
 	}
-	return &ir.Const{T: t, Text: text}
+	if !c.floatFits(p, text, t) {
+		return bad
+	}
+	return &ir.Const{T: t, Text: text, FromInt: !strings.ContainsAny(text, ".eE")}
 }
 
 func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
@@ -1352,7 +1378,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		if isUntyped(e.X) && !isUntyped(e.Y) {
 			return c.typeHint(e.Y)
 		}
-		return c.typeHint(e.X)
+		left, right := c.typeHint(e.X), c.typeHint(e.Y)
+		if !isUntyped(e.Y) && ir.CanWiden(left, right) {
+			return right
+		}
+		return left
 	case *syntax.Ternary:
 		if isUntyped(e.A) && !isUntyped(e.B) {
 			return c.typeHint(e.B)
@@ -1448,4 +1478,16 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 	}
 	return ir.Invalid
+}
+
+func (c *checker) floatFits(p syntax.Pos, text string, t ir.Type) bool {
+	bits := 64
+	if t == ir.F32 {
+		bits = 32
+	}
+	if _, err := strconv.ParseFloat(strings.ReplaceAll(text, "_", ""), bits); err != nil {
+		c.errf(p, "%s no cabe en %s", text, t)
+		return false
+	}
+	return true
 }

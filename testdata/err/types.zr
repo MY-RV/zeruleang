@@ -8,8 +8,8 @@ h() {
 
 main() {
   x: i64 = 1
-  y := 2
-  z := x + y         // ERROR: no se mezclan i64 y i32
+  y := 2u64
+  z := x + y         // ERROR: no se mezclan i64 y u64
   b: u8 = 300        // ERROR: 300 no cabe en u8
   if 1 { }           // ERROR: la condición debe ser bool
   s: text = 5      // ERROR: esperaba text, llegó i32

@@ -1,0 +1,308 @@
+main() {
+  n_i8 := 7i8
+  value_1, err_1 := n_i8 as i8
+  if err_1 == nil { stdo.line(value_1) } else { stdo.line(err_1) }
+  value_2, err_2 := n_i8 as i16
+  if err_2 == nil { stdo.line(value_2) } else { stdo.line(err_2) }
+  value_3, err_3 := n_i8 as i32
+  if err_3 == nil { stdo.line(value_3) } else { stdo.line(err_3) }
+  value_4, err_4 := n_i8 as i64
+  if err_4 == nil { stdo.line(value_4) } else { stdo.line(err_4) }
+  value_5, err_5 := n_i8 as i128
+  if err_5 == nil { stdo.line(value_5) } else { stdo.line(err_5) }
+  value_6, err_6 := n_i8 as isize
+  if err_6 == nil { stdo.line(value_6) } else { stdo.line(err_6) }
+  value_7, err_7 := n_i8 as u8
+  if err_7 == nil { stdo.line(value_7) } else { stdo.line(err_7) }
+  value_8, err_8 := n_i8 as u16
+  if err_8 == nil { stdo.line(value_8) } else { stdo.line(err_8) }
+  value_9, err_9 := n_i8 as u32
+  if err_9 == nil { stdo.line(value_9) } else { stdo.line(err_9) }
+  value_10, err_10 := n_i8 as u64
+  if err_10 == nil { stdo.line(value_10) } else { stdo.line(err_10) }
+  value_11, err_11 := n_i8 as u128
+  if err_11 == nil { stdo.line(value_11) } else { stdo.line(err_11) }
+  value_12, err_12 := n_i8 as usize
+  if err_12 == nil { stdo.line(value_12) } else { stdo.line(err_12) }
+  n_i16 := 7i16
+  value_13, err_13 := n_i16 as i8
+  if err_13 == nil { stdo.line(value_13) } else { stdo.line(err_13) }
+  value_14, err_14 := n_i16 as i16
+  if err_14 == nil { stdo.line(value_14) } else { stdo.line(err_14) }
+  value_15, err_15 := n_i16 as i32
+  if err_15 == nil { stdo.line(value_15) } else { stdo.line(err_15) }
+  value_16, err_16 := n_i16 as i64
+  if err_16 == nil { stdo.line(value_16) } else { stdo.line(err_16) }
+  value_17, err_17 := n_i16 as i128
+  if err_17 == nil { stdo.line(value_17) } else { stdo.line(err_17) }
+  value_18, err_18 := n_i16 as isize
+  if err_18 == nil { stdo.line(value_18) } else { stdo.line(err_18) }
+  value_19, err_19 := n_i16 as u8
+  if err_19 == nil { stdo.line(value_19) } else { stdo.line(err_19) }
+  value_20, err_20 := n_i16 as u16
+  if err_20 == nil { stdo.line(value_20) } else { stdo.line(err_20) }
+  value_21, err_21 := n_i16 as u32
+  if err_21 == nil { stdo.line(value_21) } else { stdo.line(err_21) }
+  value_22, err_22 := n_i16 as u64
+  if err_22 == nil { stdo.line(value_22) } else { stdo.line(err_22) }
+  value_23, err_23 := n_i16 as u128
+  if err_23 == nil { stdo.line(value_23) } else { stdo.line(err_23) }
+  value_24, err_24 := n_i16 as usize
+  if err_24 == nil { stdo.line(value_24) } else { stdo.line(err_24) }
+  n_i32 := 7i32
+  value_25, err_25 := n_i32 as i8
+  if err_25 == nil { stdo.line(value_25) } else { stdo.line(err_25) }
+  value_26, err_26 := n_i32 as i16
+  if err_26 == nil { stdo.line(value_26) } else { stdo.line(err_26) }
+  value_27, err_27 := n_i32 as i32
+  if err_27 == nil { stdo.line(value_27) } else { stdo.line(err_27) }
+  value_28, err_28 := n_i32 as i64
+  if err_28 == nil { stdo.line(value_28) } else { stdo.line(err_28) }
+  value_29, err_29 := n_i32 as i128
+  if err_29 == nil { stdo.line(value_29) } else { stdo.line(err_29) }
+  value_30, err_30 := n_i32 as isize
+  if err_30 == nil { stdo.line(value_30) } else { stdo.line(err_30) }
+  value_31, err_31 := n_i32 as u8
+  if err_31 == nil { stdo.line(value_31) } else { stdo.line(err_31) }
+  value_32, err_32 := n_i32 as u16
+  if err_32 == nil { stdo.line(value_32) } else { stdo.line(err_32) }
+  value_33, err_33 := n_i32 as u32
+  if err_33 == nil { stdo.line(value_33) } else { stdo.line(err_33) }
+  value_34, err_34 := n_i32 as u64
+  if err_34 == nil { stdo.line(value_34) } else { stdo.line(err_34) }
+  value_35, err_35 := n_i32 as u128
+  if err_35 == nil { stdo.line(value_35) } else { stdo.line(err_35) }
+  value_36, err_36 := n_i32 as usize
+  if err_36 == nil { stdo.line(value_36) } else { stdo.line(err_36) }
+  n_i64 := 7i64
+  value_37, err_37 := n_i64 as i8
+  if err_37 == nil { stdo.line(value_37) } else { stdo.line(err_37) }
+  value_38, err_38 := n_i64 as i16
+  if err_38 == nil { stdo.line(value_38) } else { stdo.line(err_38) }
+  value_39, err_39 := n_i64 as i32
+  if err_39 == nil { stdo.line(value_39) } else { stdo.line(err_39) }
+  value_40, err_40 := n_i64 as i64
+  if err_40 == nil { stdo.line(value_40) } else { stdo.line(err_40) }
+  value_41, err_41 := n_i64 as i128
+  if err_41 == nil { stdo.line(value_41) } else { stdo.line(err_41) }
+  value_42, err_42 := n_i64 as isize
+  if err_42 == nil { stdo.line(value_42) } else { stdo.line(err_42) }
+  value_43, err_43 := n_i64 as u8
+  if err_43 == nil { stdo.line(value_43) } else { stdo.line(err_43) }
+  value_44, err_44 := n_i64 as u16
+  if err_44 == nil { stdo.line(value_44) } else { stdo.line(err_44) }
+  value_45, err_45 := n_i64 as u32
+  if err_45 == nil { stdo.line(value_45) } else { stdo.line(err_45) }
+  value_46, err_46 := n_i64 as u64
+  if err_46 == nil { stdo.line(value_46) } else { stdo.line(err_46) }
+  value_47, err_47 := n_i64 as u128
+  if err_47 == nil { stdo.line(value_47) } else { stdo.line(err_47) }
+  value_48, err_48 := n_i64 as usize
+  if err_48 == nil { stdo.line(value_48) } else { stdo.line(err_48) }
+  n_i128 := 7i128
+  value_49, err_49 := n_i128 as i8
+  if err_49 == nil { stdo.line(value_49) } else { stdo.line(err_49) }
+  value_50, err_50 := n_i128 as i16
+  if err_50 == nil { stdo.line(value_50) } else { stdo.line(err_50) }
+  value_51, err_51 := n_i128 as i32
+  if err_51 == nil { stdo.line(value_51) } else { stdo.line(err_51) }
+  value_52, err_52 := n_i128 as i64
+  if err_52 == nil { stdo.line(value_52) } else { stdo.line(err_52) }
+  value_53, err_53 := n_i128 as i128
+  if err_53 == nil { stdo.line(value_53) } else { stdo.line(err_53) }
+  value_54, err_54 := n_i128 as isize
+  if err_54 == nil { stdo.line(value_54) } else { stdo.line(err_54) }
+  value_55, err_55 := n_i128 as u8
+  if err_55 == nil { stdo.line(value_55) } else { stdo.line(err_55) }
+  value_56, err_56 := n_i128 as u16
+  if err_56 == nil { stdo.line(value_56) } else { stdo.line(err_56) }
+  value_57, err_57 := n_i128 as u32
+  if err_57 == nil { stdo.line(value_57) } else { stdo.line(err_57) }
+  value_58, err_58 := n_i128 as u64
+  if err_58 == nil { stdo.line(value_58) } else { stdo.line(err_58) }
+  value_59, err_59 := n_i128 as u128
+  if err_59 == nil { stdo.line(value_59) } else { stdo.line(err_59) }
+  value_60, err_60 := n_i128 as usize
+  if err_60 == nil { stdo.line(value_60) } else { stdo.line(err_60) }
+  n_isize := 7isize
+  value_61, err_61 := n_isize as i8
+  if err_61 == nil { stdo.line(value_61) } else { stdo.line(err_61) }
+  value_62, err_62 := n_isize as i16
+  if err_62 == nil { stdo.line(value_62) } else { stdo.line(err_62) }
+  value_63, err_63 := n_isize as i32
+  if err_63 == nil { stdo.line(value_63) } else { stdo.line(err_63) }
+  value_64, err_64 := n_isize as i64
+  if err_64 == nil { stdo.line(value_64) } else { stdo.line(err_64) }
+  value_65, err_65 := n_isize as i128
+  if err_65 == nil { stdo.line(value_65) } else { stdo.line(err_65) }
+  value_66, err_66 := n_isize as isize
+  if err_66 == nil { stdo.line(value_66) } else { stdo.line(err_66) }
+  value_67, err_67 := n_isize as u8
+  if err_67 == nil { stdo.line(value_67) } else { stdo.line(err_67) }
+  value_68, err_68 := n_isize as u16
+  if err_68 == nil { stdo.line(value_68) } else { stdo.line(err_68) }
+  value_69, err_69 := n_isize as u32
+  if err_69 == nil { stdo.line(value_69) } else { stdo.line(err_69) }
+  value_70, err_70 := n_isize as u64
+  if err_70 == nil { stdo.line(value_70) } else { stdo.line(err_70) }
+  value_71, err_71 := n_isize as u128
+  if err_71 == nil { stdo.line(value_71) } else { stdo.line(err_71) }
+  value_72, err_72 := n_isize as usize
+  if err_72 == nil { stdo.line(value_72) } else { stdo.line(err_72) }
+  n_u8 := 7u8
+  value_73, err_73 := n_u8 as i8
+  if err_73 == nil { stdo.line(value_73) } else { stdo.line(err_73) }
+  value_74, err_74 := n_u8 as i16
+  if err_74 == nil { stdo.line(value_74) } else { stdo.line(err_74) }
+  value_75, err_75 := n_u8 as i32
+  if err_75 == nil { stdo.line(value_75) } else { stdo.line(err_75) }
+  value_76, err_76 := n_u8 as i64
+  if err_76 == nil { stdo.line(value_76) } else { stdo.line(err_76) }
+  value_77, err_77 := n_u8 as i128
+  if err_77 == nil { stdo.line(value_77) } else { stdo.line(err_77) }
+  value_78, err_78 := n_u8 as isize
+  if err_78 == nil { stdo.line(value_78) } else { stdo.line(err_78) }
+  value_79, err_79 := n_u8 as u8
+  if err_79 == nil { stdo.line(value_79) } else { stdo.line(err_79) }
+  value_80, err_80 := n_u8 as u16
+  if err_80 == nil { stdo.line(value_80) } else { stdo.line(err_80) }
+  value_81, err_81 := n_u8 as u32
+  if err_81 == nil { stdo.line(value_81) } else { stdo.line(err_81) }
+  value_82, err_82 := n_u8 as u64
+  if err_82 == nil { stdo.line(value_82) } else { stdo.line(err_82) }
+  value_83, err_83 := n_u8 as u128
+  if err_83 == nil { stdo.line(value_83) } else { stdo.line(err_83) }
+  value_84, err_84 := n_u8 as usize
+  if err_84 == nil { stdo.line(value_84) } else { stdo.line(err_84) }
+  n_u16 := 7u16
+  value_85, err_85 := n_u16 as i8
+  if err_85 == nil { stdo.line(value_85) } else { stdo.line(err_85) }
+  value_86, err_86 := n_u16 as i16
+  if err_86 == nil { stdo.line(value_86) } else { stdo.line(err_86) }
+  value_87, err_87 := n_u16 as i32
+  if err_87 == nil { stdo.line(value_87) } else { stdo.line(err_87) }
+  value_88, err_88 := n_u16 as i64
+  if err_88 == nil { stdo.line(value_88) } else { stdo.line(err_88) }
+  value_89, err_89 := n_u16 as i128
+  if err_89 == nil { stdo.line(value_89) } else { stdo.line(err_89) }
+  value_90, err_90 := n_u16 as isize
+  if err_90 == nil { stdo.line(value_90) } else { stdo.line(err_90) }
+  value_91, err_91 := n_u16 as u8
+  if err_91 == nil { stdo.line(value_91) } else { stdo.line(err_91) }
+  value_92, err_92 := n_u16 as u16
+  if err_92 == nil { stdo.line(value_92) } else { stdo.line(err_92) }
+  value_93, err_93 := n_u16 as u32
+  if err_93 == nil { stdo.line(value_93) } else { stdo.line(err_93) }
+  value_94, err_94 := n_u16 as u64
+  if err_94 == nil { stdo.line(value_94) } else { stdo.line(err_94) }
+  value_95, err_95 := n_u16 as u128
+  if err_95 == nil { stdo.line(value_95) } else { stdo.line(err_95) }
+  value_96, err_96 := n_u16 as usize
+  if err_96 == nil { stdo.line(value_96) } else { stdo.line(err_96) }
+  n_u32 := 7u32
+  value_97, err_97 := n_u32 as i8
+  if err_97 == nil { stdo.line(value_97) } else { stdo.line(err_97) }
+  value_98, err_98 := n_u32 as i16
+  if err_98 == nil { stdo.line(value_98) } else { stdo.line(err_98) }
+  value_99, err_99 := n_u32 as i32
+  if err_99 == nil { stdo.line(value_99) } else { stdo.line(err_99) }
+  value_100, err_100 := n_u32 as i64
+  if err_100 == nil { stdo.line(value_100) } else { stdo.line(err_100) }
+  value_101, err_101 := n_u32 as i128
+  if err_101 == nil { stdo.line(value_101) } else { stdo.line(err_101) }
+  value_102, err_102 := n_u32 as isize
+  if err_102 == nil { stdo.line(value_102) } else { stdo.line(err_102) }
+  value_103, err_103 := n_u32 as u8
+  if err_103 == nil { stdo.line(value_103) } else { stdo.line(err_103) }
+  value_104, err_104 := n_u32 as u16
+  if err_104 == nil { stdo.line(value_104) } else { stdo.line(err_104) }
+  value_105, err_105 := n_u32 as u32
+  if err_105 == nil { stdo.line(value_105) } else { stdo.line(err_105) }
+  value_106, err_106 := n_u32 as u64
+  if err_106 == nil { stdo.line(value_106) } else { stdo.line(err_106) }
+  value_107, err_107 := n_u32 as u128
+  if err_107 == nil { stdo.line(value_107) } else { stdo.line(err_107) }
+  value_108, err_108 := n_u32 as usize
+  if err_108 == nil { stdo.line(value_108) } else { stdo.line(err_108) }
+  n_u64 := 7u64
+  value_109, err_109 := n_u64 as i8
+  if err_109 == nil { stdo.line(value_109) } else { stdo.line(err_109) }
+  value_110, err_110 := n_u64 as i16
+  if err_110 == nil { stdo.line(value_110) } else { stdo.line(err_110) }
+  value_111, err_111 := n_u64 as i32
+  if err_111 == nil { stdo.line(value_111) } else { stdo.line(err_111) }
+  value_112, err_112 := n_u64 as i64
+  if err_112 == nil { stdo.line(value_112) } else { stdo.line(err_112) }
+  value_113, err_113 := n_u64 as i128
+  if err_113 == nil { stdo.line(value_113) } else { stdo.line(err_113) }
+  value_114, err_114 := n_u64 as isize
+  if err_114 == nil { stdo.line(value_114) } else { stdo.line(err_114) }
+  value_115, err_115 := n_u64 as u8
+  if err_115 == nil { stdo.line(value_115) } else { stdo.line(err_115) }
+  value_116, err_116 := n_u64 as u16
+  if err_116 == nil { stdo.line(value_116) } else { stdo.line(err_116) }
+  value_117, err_117 := n_u64 as u32
+  if err_117 == nil { stdo.line(value_117) } else { stdo.line(err_117) }
+  value_118, err_118 := n_u64 as u64
+  if err_118 == nil { stdo.line(value_118) } else { stdo.line(err_118) }
+  value_119, err_119 := n_u64 as u128
+  if err_119 == nil { stdo.line(value_119) } else { stdo.line(err_119) }
+  value_120, err_120 := n_u64 as usize
+  if err_120 == nil { stdo.line(value_120) } else { stdo.line(err_120) }
+  n_u128 := 7u128
+  value_121, err_121 := n_u128 as i8
+  if err_121 == nil { stdo.line(value_121) } else { stdo.line(err_121) }
+  value_122, err_122 := n_u128 as i16
+  if err_122 == nil { stdo.line(value_122) } else { stdo.line(err_122) }
+  value_123, err_123 := n_u128 as i32
+  if err_123 == nil { stdo.line(value_123) } else { stdo.line(err_123) }
+  value_124, err_124 := n_u128 as i64
+  if err_124 == nil { stdo.line(value_124) } else { stdo.line(err_124) }
+  value_125, err_125 := n_u128 as i128
+  if err_125 == nil { stdo.line(value_125) } else { stdo.line(err_125) }
+  value_126, err_126 := n_u128 as isize
+  if err_126 == nil { stdo.line(value_126) } else { stdo.line(err_126) }
+  value_127, err_127 := n_u128 as u8
+  if err_127 == nil { stdo.line(value_127) } else { stdo.line(err_127) }
+  value_128, err_128 := n_u128 as u16
+  if err_128 == nil { stdo.line(value_128) } else { stdo.line(err_128) }
+  value_129, err_129 := n_u128 as u32
+  if err_129 == nil { stdo.line(value_129) } else { stdo.line(err_129) }
+  value_130, err_130 := n_u128 as u64
+  if err_130 == nil { stdo.line(value_130) } else { stdo.line(err_130) }
+  value_131, err_131 := n_u128 as u128
+  if err_131 == nil { stdo.line(value_131) } else { stdo.line(err_131) }
+  value_132, err_132 := n_u128 as usize
+  if err_132 == nil { stdo.line(value_132) } else { stdo.line(err_132) }
+  n_usize := 7usize
+  value_133, err_133 := n_usize as i8
+  if err_133 == nil { stdo.line(value_133) } else { stdo.line(err_133) }
+  value_134, err_134 := n_usize as i16
+  if err_134 == nil { stdo.line(value_134) } else { stdo.line(err_134) }
+  value_135, err_135 := n_usize as i32
+  if err_135 == nil { stdo.line(value_135) } else { stdo.line(err_135) }
+  value_136, err_136 := n_usize as i64
+  if err_136 == nil { stdo.line(value_136) } else { stdo.line(err_136) }
+  value_137, err_137 := n_usize as i128
+  if err_137 == nil { stdo.line(value_137) } else { stdo.line(err_137) }
+  value_138, err_138 := n_usize as isize
+  if err_138 == nil { stdo.line(value_138) } else { stdo.line(err_138) }
+  value_139, err_139 := n_usize as u8
+  if err_139 == nil { stdo.line(value_139) } else { stdo.line(err_139) }
+  value_140, err_140 := n_usize as u16
+  if err_140 == nil { stdo.line(value_140) } else { stdo.line(err_140) }
+  value_141, err_141 := n_usize as u32
+  if err_141 == nil { stdo.line(value_141) } else { stdo.line(err_141) }
+  value_142, err_142 := n_usize as u64
+  if err_142 == nil { stdo.line(value_142) } else { stdo.line(err_142) }
+  value_143, err_143 := n_usize as u128
+  if err_143 == nil { stdo.line(value_143) } else { stdo.line(err_143) }
+  value_144, err_144 := n_usize as usize
+  if err_144 == nil { stdo.line(value_144) } else { stdo.line(err_144) }
+  decimal, decimalErr := 3.5f32 as f64
+  if decimalErr == nil { stdo.line(decimal) } else { stdo.line(decimalErr) }
+  same, sameErr := 2.5f64 as f64
+  if sameErr == nil { stdo.line(same) } else { stdo.line(sameErr) }
+  precise, preciseErr := 2147483647i32 as f64
+  if preciseErr == nil { stdo.line(precise) } else { stdo.line(preciseErr) }
+}

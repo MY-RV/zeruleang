@@ -95,6 +95,20 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 			return bad
 		}
 		return v.Decl.Value
+	case *ir.NumberWiden:
+		v.X = c.foldConstant(v.X, pos)
+		if n, ok := v.X.(*ir.Const); ok {
+			if ir.IsInt(v.T) {
+				return c.intLit(pos, n.Text, v.T.String(), false, v.T)
+			}
+			text := n.Text
+			if n.T == ir.F32 {
+				value, _ := strconv.ParseFloat(text, 32)
+				text = strconv.FormatFloat(value, 'g', -1, 64)
+			}
+			return c.floatLit(pos, text, v.T.String(), false, v.T)
+		}
+		return v
 	case *ir.Some:
 		v.X = c.foldConstant(v.X, pos)
 		return v

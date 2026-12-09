@@ -1,0 +1,62 @@
+main() {
+  source_u8 := 7u8
+  value_1: u16 = source_u8
+  stdo.line(value_1)
+  value_2: u32 = source_u8
+  stdo.line(value_2)
+  value_3: u64 = source_u8
+  stdo.line(value_3)
+  value_4: u128 = source_u8
+  stdo.line(value_4)
+  value_5: usize = source_u8
+  stdo.line(value_5)
+  value_6: i16 = source_u8
+  stdo.line(value_6)
+  value_7: i32 = source_u8
+  stdo.line(value_7)
+  value_8: i64 = source_u8
+  stdo.line(value_8)
+  value_9: i128 = source_u8
+  stdo.line(value_9)
+  value_10: isize = source_u8
+  stdo.line(value_10)
+  value_11: f32 = source_u8
+  stdo.line(value_11)
+  value_12: f64 = source_u8
+  stdo.line(value_12)
+  source_u16 := 7u16
+  value_13: u32 = source_u16
+  stdo.line(value_13)
+  value_14: u64 = source_u16
+  stdo.line(value_14)
+  value_15: u128 = source_u16
+  stdo.line(value_15)
+  value_16: usize = source_u16
+  stdo.line(value_16)
+  value_17: i32 = source_u16
+  stdo.line(value_17)
+  value_18: i64 = source_u16
+  stdo.line(value_18)
+  value_19: i128 = source_u16
+  stdo.line(value_19)
+  value_20: f32 = source_u16
+  stdo.line(value_20)
+  value_21: f64 = source_u16
+  stdo.line(value_21)
+  source_u32 := 7u32
+  value_22: u64 = source_u32
+  stdo.line(value_22)
+  value_23: u128 = source_u32
+  stdo.line(value_23)
+  value_24: i64 = source_u32
+  stdo.line(value_24)
+  value_25: i128 = source_u32
+  stdo.line(value_25)
+  value_26: f64 = source_u32
+  stdo.line(value_26)
+  source_u64 := 7u64
+  value_27: u128 = source_u64
+  stdo.line(value_27)
+  value_28: i128 = source_u64
+  stdo.line(value_28)
+}

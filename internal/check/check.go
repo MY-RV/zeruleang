@@ -578,7 +578,7 @@ func verifiedPair(x ir.Expr) bool {
 		return x.ValueOrError
 	case *ir.Switch:
 		return x.ValueOrError
-	case *ir.EnumLookup, *ir.UnionLookup:
+	case *ir.EnumLookup, *ir.UnionLookup, *ir.NumberLookup:
 		return true
 	case *ir.ConstantRef:
 		return x.Decl.ValueOrError

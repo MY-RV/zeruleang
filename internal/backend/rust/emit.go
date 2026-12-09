@@ -685,6 +685,11 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(x.X)
 		case *ir.SelfResult:
 			expr(x.X)
+		case *ir.NumberWiden:
+			expr(x.X)
+		case *ir.NumberLookup:
+			e.usesError = true
+			expr(x.X)
 		case *ir.UnionLookup:
 			e.usesError = true
 			expr(x.X)
@@ -1823,6 +1828,10 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			code += "(" + e.expr(x.X, owned) + ")"
 		}
 		return code
+	case *ir.NumberWiden:
+		return e.rustType(x.T, false) + "::from(" + e.expr(x.X, natural) + ")"
+	case *ir.NumberLookup:
+		return e.valueAdapt(e.numberLookup(x), x.Type(), c)
 	case *ir.UnionLookup:
 		return e.unionLookup(x)
 	case *ir.InterfaceValue:

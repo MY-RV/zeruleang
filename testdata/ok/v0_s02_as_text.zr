@@ -1,0 +1,38 @@
+inspect(pair: (i32?, error?)) { stdo.line("pair passed") }
+main() {
+  n_0, err_0 := "42" as i32
+  if err_0 == nil { stdo.line(n_0) } else { stdo.line(err_0) }
+  n_1, err_1 := "-42" as i32
+  if err_1 == nil { stdo.line(n_1) } else { stdo.line(err_1) }
+  n_2, err_2 := "255" as u8
+  if err_2 == nil { stdo.line(n_2) } else { stdo.line(err_2) }
+  n_3, err_3 := "3.5" as f64
+  if err_3 == nil { stdo.line(n_3) } else { stdo.line(err_3) }
+  n_4, err_4 := "3.5" as f32
+  if err_4 == nil { stdo.line(n_4) } else { stdo.line(err_4) }
+  n_5, err_5 := "nope" as i32
+  if err_5 == nil { stdo.line(n_5) } else { stdo.line(err_5) }
+  n_6, err_6 := "256" as u8
+  if err_6 == nil { stdo.line(n_6) } else { stdo.line(err_6) }
+  n_7, err_7 := "-1" as u8
+  if err_7 == nil { stdo.line(n_7) } else { stdo.line(err_7) }
+  n_8, err_8 := "99999999999999999999999999999999999999999999" as i128
+  if err_8 == nil { stdo.line(n_8) } else { stdo.line(err_8) }
+  n_9, err_9 := "" as i32
+  if err_9 == nil { stdo.line(n_9) } else { stdo.line(err_9) }
+  n_10, err_10 := "x" as f64
+  if err_10 == nil { stdo.line(n_10) } else { stdo.line(err_10) }
+  n_11, err_11 := "1e400" as f64
+  if err_11 == nil { stdo.line(n_11) } else { stdo.line(err_11) }
+  n_12, err_12 := "3.5e38" as f32
+  if err_12 == nil { stdo.line(n_12) } else { stdo.line(err_12) }
+  n_13, err_13 := "NaN" as f64
+  if err_13 == nil { stdo.line(n_13) } else { stdo.line(err_13) }
+  n_14, err_14 := "inf" as f32
+  if err_14 == nil { stdo.line(n_14) } else { stdo.line(err_14) }
+  inspect("42" as i32)
+  original := "17"
+  parsed, parseErr := original as i16
+  if parseErr == nil { stdo.line(parsed) } else { stdo.line(parseErr) }
+  stdo.line(original)
+}

@@ -1,0 +1,9 @@
+main() {
+  a, aErr := 1.5f64 as i32 // ERROR: todavía no: as de f64 a i32
+  b, bErr := 1i64 as f64 // ERROR: todavía no: as de i64 a f64
+  c, cErr := 1.5f64 as f32 // ERROR: todavía no: as de f64 a f32
+  d, dErr := 42 as text // ERROR: as necesita una unión literal
+  n, err := 42 as i16
+  take(n) // ERROR: puede estar vacío
+}
+take(n: i16) {}

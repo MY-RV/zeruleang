@@ -1,0 +1,19 @@
+convert(n: i64): i32?, error? { return n as i32 }
+main() {
+  good, goodErr := convert(42)
+  if goodErr == nil { stdo.line(good) } else { stdo.line(goodErr) }
+  large, largeErr := 300 as u8
+  if largeErr != nil { stdo.line(largeErr) } else { stdo.line(large) }
+  negative, negativeErr := -1 as usize
+  if negativeErr != nil { stdo.line(negativeErr) } else { stdo.line(negative) }
+  signed, signedErr := 127u8 as i8
+  if signedErr == nil { stdo.line(signed) } else { stdo.line(signedErr) }
+  signFail, signErr := 128u8 as i8
+  if signErr != nil { stdo.line(signErr) } else { stdo.line(signFail) }
+  wide, wideErr := 18446744073709551615u64 as i64
+  if wideErr != nil { stdo.line(wideErr) } else { stdo.line(wide) }
+  value, valueErr := 255 as u8
+  if value != nil { stdo.line(value) } else { stdo.line(valueErr) }
+  zero, zeroErr := 0i128 as u128
+  if zeroErr == nil { stdo.line(zero) } else { stdo.line(zeroErr) }
+}

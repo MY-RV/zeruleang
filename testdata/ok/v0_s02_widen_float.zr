@@ -1,0 +1,5 @@
+main() {
+  source_f32 := 7f32
+  value_1: f64 = source_f32
+  stdo.line(value_1)
+}
