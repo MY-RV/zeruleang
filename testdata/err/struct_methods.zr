@@ -1,6 +1,6 @@
-struct Job { name: string }
+struct Job { name: text }
 &Job.edit() { this.name = "x" }
-*Job.take(): string { return this.name }
+*Job.take(): text { return this.name }
 Job:new(): Job {
   stdo.line(this) // ERROR: this solo existe
   return Job { name: "new" }

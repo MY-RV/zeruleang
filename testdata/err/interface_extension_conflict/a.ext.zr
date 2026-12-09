@@ -1,2 +1,2 @@
 import { Item } from "./model"
-Item.describe(): string => "a"
+Item.describe(): text => "a"

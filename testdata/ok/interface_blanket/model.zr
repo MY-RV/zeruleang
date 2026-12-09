@@ -1,3 +1,3 @@
-itn interface Named { describe(): string }
-itn struct Item { name: string }
-Item.describe(): string => this.name
+itn interface Named { describe(): text }
+itn struct Item { name: text }
+Item.describe(): text => this.name

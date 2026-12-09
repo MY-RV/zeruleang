@@ -1,0 +1,1 @@
+main() { stdo.line("ÿ") } // ERROR: UTF-8

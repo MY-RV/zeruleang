@@ -1,7 +1,7 @@
-interface Getter { get(): string }
+interface Getter { get(): text }
 struct Box<T> { value: T }
 Box<T>.get(): T => this.value
-show<T: Getter>(x: T): string => x.get()
+show<T: Getter>(x: T): text => x.get()
 main() {
  b := Box { value: "text" }
  stdo.line(show(b))

@@ -1,21 +1,21 @@
-interface Named { describe(): string }
+interface Named { describe(): text }
 explicit interface Retryable { retry(): bool }
 interface Duplicate { duplicate(): Self }
 struct Item: Duplicate { value: i32 }
 Item.duplicate(): Item => Item { value: this.value }
 dup(x: Duplicate): Duplicate => x.duplicate()
-interface Cheaper { cheaperThan(other: Self): bool; label(): string }
-struct Job: Retryable, Named { name: string }
-Job.describe(): string => this.name
+interface Cheaper { cheaperThan(other: Self): bool; label(): text }
+struct Job: Retryable, Named { name: text }
+Job.describe(): text => this.name
 Job.retry(): bool => true
-struct User { name: string }
-User.describe(): string => "user {this.name}"
+struct User { name: text }
+User.describe(): text => "user {this.name}"
 struct Cost: Cheaper { amount: i32 }
 Cost.cheaperThan(other: Cost): bool => this.amount < other.amount
-Cost.label(): string => "cost"
-costLabel(x: Cheaper): string => x.label()
-show(x: Named): string => x.describe()
-forward(x: Named): string => show(x)
+Cost.label(): text => "cost"
+costLabel(x: Cheaper): text => x.label()
+show(x: Named): text => x.describe()
+forward(x: Named): text => show(x)
 keep(x: Named): Named => x
 same(x: Cheaper): bool => x.cheaperThan(x)
 struct Holder { item: Named }
@@ -26,7 +26,7 @@ main() {
  stdo.line(forward(u))
  r: Retryable = Job { name: "retry" }
  stdo.line(r.retry())
- things: [Named] = [Job { name: "one" }, User { name: "two" }]
+ things: Named[] = [Job { name: "one" }, User { name: "two" }]
  for thing in things { stdo.line(thing.describe()) }
  stdo.line(show(things[0]))
  h := Holder { item: User { name: "field" } }
@@ -36,7 +36,7 @@ main() {
  stdo.line(owned.describe())
  stdo.line(same(Cost { amount: 3 }))
  d := dup(Item { value: 7 })
- costs: [Cheaper] = [Cost { amount: 4 }]
+ costs: Cheaper[] = [Cost { amount: 4 }]
  stdo.line(costs[0].label())
  stdo.line(costLabel(costs[0]))
 }

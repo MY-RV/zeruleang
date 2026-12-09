@@ -19,13 +19,17 @@ const (
 	KI16
 	KI32
 	KI64
+	KI128
+	KIsize
 	KU8
 	KU16
 	KU32
 	KU64
+	KU128
 	KUsize
 	KF32
 	KF64
+	KRune
 	KString
 	KError
 	KStruct
@@ -72,23 +76,29 @@ var (
 	I16     Type = &Basic{KI16, "i16"}
 	I32     Type = &Basic{KI32, "i32"}
 	I64     Type = &Basic{KI64, "i64"}
+	I128    Type = &Basic{KI128, "i128"}
+	Isize   Type = &Basic{KIsize, "isize"}
 	U8      Type = &Basic{KU8, "u8"}
 	U16     Type = &Basic{KU16, "u16"}
 	U32     Type = &Basic{KU32, "u32"}
 	U64     Type = &Basic{KU64, "u64"}
+	U128    Type = &Basic{KU128, "u128"}
 	Usize   Type = &Basic{KUsize, "usize"}
 	F32     Type = &Basic{KF32, "f32"}
 	F64     Type = &Basic{KF64, "f64"}
-	String  Type = &Basic{KString, "string"}
+	Rune    Type = &Basic{KRune, "rune"}
+	String  Type = &Basic{KString, "text"}
 	Error   Type = &Basic{KError, "error"}
 )
 
 var byName = map[string]Type{}
 
 func init() {
-	for _, t := range []Type{Bool, I8, I16, I32, I64, U8, U16, U32, U64, Usize, F32, F64, String, Error} {
+	for _, t := range []Type{Bool, I8, I16, I32, I64, I128, Isize, U8, U16, U32, U64, U128, Usize, F32, F64, Rune, String, Error} {
 		byName[t.String()] = t
 	}
+	byName["utf8"] = String
+	byName["byte"] = U8
 }
 
 // Lookup busca un tipo primitivo por nombre ("i32", "string"…).
@@ -98,7 +108,7 @@ func Lookup(name string) (Type, bool) {
 }
 
 func IsInt(t Type) bool     { return t.Kind() >= KI8 && t.Kind() <= KUsize }
-func IsSigned(t Type) bool  { return t.Kind() >= KI8 && t.Kind() <= KI64 }
+func IsSigned(t Type) bool  { return t.Kind() >= KI8 && t.Kind() <= KIsize }
 func IsFloat(t Type) bool   { return t.Kind() == KF32 || t.Kind() == KF64 }
 func IsNumeric(t Type) bool { return IsInt(t) || IsFloat(t) }
 
@@ -117,7 +127,7 @@ func IsPrintable(t Type) bool {
 		if s.Base != nil {
 			s = s.Base
 		}
-		return s.Protocols["[string]"] != nil
+		return s.Protocols["[text]"] != nil
 	}
 	return t == Duration || t.Kind() == KExternal || IsPrimitive(t) || t == Error || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
 }
@@ -146,7 +156,7 @@ func IsCopy(t Type) bool {
 		}
 		return true
 	}
-	return t.Kind() == KTime || t == Bool || IsNumeric(t) || t.Kind() == KEnum
+	return t.Kind() == KTime || t == Bool || t == Rune || IsNumeric(t) || t.Kind() == KEnum
 }
 
 // Bits: tamaño de un entero.
@@ -158,8 +168,10 @@ func Bits(t Type) uint {
 		return 16
 	case KI32, KU32:
 		return 32
-	case KI64, KU64, KUsize:
+	case KI64, KIsize, KU64, KUsize:
 		return 64
+	case KI128, KU128:
+		return 128
 	}
 	return 0
 }
@@ -220,7 +232,7 @@ func (s *Struct) FieldByName(n string) *Field {
 type Array struct{ Elem Type }
 
 func (a *Array) Kind() Kind     { return KArray }
-func (a *Array) String() string { return "[" + a.Elem.String() + "]" }
+func (a *Array) String() string { return a.Elem.String() + "[]" }
 
 // Optional: T?.
 type Optional struct{ Elem Type }
@@ -390,7 +402,7 @@ type Loop struct {
 	Incl   bool
 	Body   *Block
 	Iter   Expr // LoopArray
-	Key    *Var // índice opcional, i32
+	Key    *Var // índice opcional, usize
 }
 
 type Break struct{ Label string }
@@ -538,7 +550,7 @@ type Push struct{ X, Value Expr }
 
 func (e *ArrayLit) Type() Type { return e.T }
 func (e *Index) Type() Type    { return e.T }
-func (e *Len) Type() Type      { return I32 }
+func (e *Len) Type() Type      { return Usize }
 func (e *Push) Type() Type     { return Void }
 func IsOwned(t Type) bool      { return !IsCopy(t) && t != Invalid && t != Void && t != Never }
 

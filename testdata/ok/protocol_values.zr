@@ -1,5 +1,5 @@
-struct Money { amount: i32, currency: string }
-Money.[string](): string { return "{amount}{currency}" }
+struct Money { amount: i32, currency: text }
+Money.[text](): text { return "{amount}{currency}" }
 Money.[==](other: Money): bool { return amount == other.amount && currency == other.currency }
 Money.[<](other: Money): bool { return amount < other.amount }
 Money.[+](other: Money): Money { return Money { amount: amount + other.amount, currency } }

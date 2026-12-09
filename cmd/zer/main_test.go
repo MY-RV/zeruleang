@@ -2,11 +2,15 @@ package main
 
 import (
 	"bytes"
+	"flag"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+// Accept the repository-wide golden update command; this package has no goldens.
+var _ = flag.Bool("update", false, "golden update compatibility")
 
 func TestWarningsDoNotFailCommands(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "warning.zr")

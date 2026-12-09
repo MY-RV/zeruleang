@@ -84,7 +84,7 @@ fn both(left: &mut Vec<i32>, right: &mut Vec<i32>) {
 
 fn defaultEdit(scratch: &mut Vec<i32>, text: &mut String) {
     { let __zr_tmp_3 = 2; (scratch).push(__zr_tmp_3); };
-    println!("{} {}", ((scratch).len() as i32), text.as_str());
+    println!("{} {}", ((scratch).len()), text.as_str());
 }
 
 fn optionalEdit(text: &mut Option<String>) {
@@ -129,10 +129,10 @@ fn zr_main() {
         }
     };
     println!("{}", failure);
-    let typed: i32 = {
+    let typed: usize = {
         '__zr_blk_7: {
             let values: Vec<i32> = vec![1, 2];
-            break '__zr_blk_7 ((values).len() as i32);
+            break '__zr_blk_7 ((values).len());
         }
     };
     println!("{}", typed);
@@ -152,7 +152,7 @@ fn zr_main() {
     }
     let mut buckets: Buckets = Buckets { left: vec![1], right: vec![1] };
     both(&mut buckets.left, &mut buckets.right);
-    println!("{} {}", ((buckets.left).len() as i32), ((buckets.right).len() as i32));
+    println!("{} {}", ((buckets.left).len()), ((buckets.right).len()));
     let (__zr_group_37, __zr_group_38) = orderedReturn();
     (_, second) = (__zr_group_37, __zr_group_38);
     println!("{}", second);

@@ -43,10 +43,9 @@ fn zr_main() {
     let mut xs: Vec<i32> = vec![1, 2];
     let owned: Vec<i32> = copy(&(xs));
     let added: Vec<i32> = append(owned);
-    println!("{} {} {}", (xs)[(0) as usize], (added)[(0) as usize], ((added).len() as i32));
+    println!("{} {} {}", (xs)[(0) as usize], (added)[(0) as usize], ((added).len()));
     let mut words: Vec<String> = vec![String::from("ana"), String::from("bea")];
     for (i, word) in (&(words)).iter().enumerate() {
-        let i: i32 = i as i32;
         let saved: String = word.to_string();
         println!("{} {} {}", i, saved, word.as_str());
     }
@@ -67,11 +66,11 @@ fn zr_main() {
     }
     println!("{} {}", ((words)[(0) as usize]).as_str(), tail);
     let ys: Vec<i32> = (if true { (&(xs)).to_vec() } else { vec![9] });
-    println!("{} {}", ((ys).len() as i32), ((xs).len() as i32));
+    println!("{} {}", ((ys).len()), ((xs).len()));
     let immediate: Vec<i32> = (&(vec![6, 7])).to_vec();
     println!("{}", (immediate)[(0) as usize]);
     {
-        let __zr_tmp_9 = (((xs).len() as i32) - 1) as usize;
+        let __zr_tmp_9 = (((xs).len()) - 1usize) as usize;
         let _ = &((xs)[__zr_tmp_9]);
         let __zr_tmp_8 = (xs)[(0) as usize];
         (xs)[__zr_tmp_9] += __zr_tmp_8;

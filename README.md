@@ -44,8 +44,8 @@ En Cursor: abre un `.zr` y `Cmd+Shift+B` lo corre (tarea en `.vscode/tasks.json`
 salen en Problemas). Para experimentar: `playground/`.
 
 ```sh
-go run ./cmd/zer run examples/hola.zr     # compila y corre (en la VM de Lima)
-go run ./cmd/zer emit examples/hola.zr    # muestra el Rust generado
+go run ./cmd/zer run testdata/ok/hola.zr     # compila y corre (en la VM de Lima)
+go run ./cmd/zer emit testdata/ok/hola.zr    # muestra el Rust generado
 go test ./...                               # casos en testdata/
 ```
 
@@ -58,14 +58,23 @@ Colores para Cursor / VS Code en [`editors/vscode/`](editors/vscode/): instalar
 
 Funciones top-level y `main()`, `x := …` / `x! := …` / `x: T = …`, primitivos con sufijos,
 `if`/`elif`/`else`, `for` (rango, condición, infinito, `#etiqueta`), `break`/`continue`,
-ternario, strings con interpolación, `stdo`/`stde`, `clone`, movimientos como Rust,
+ternario, textos con interpolación, `stdo`/`stde`, `clone`, movimientos como Rust,
 sin shadowing (con `_nombre` re-inicializable), opcionales `T?` / `nil`, `error("mensaje")`,
 retornos múltiples `A, B` y destructuring `a, b := f()` / `a, b = f()`, con narrowing
 de locales y de parejas verificadas `T?, error?`.
 `struct` (campos `!` y `?`), métodos `T.m` / `&T.m` / `*T.m` / `T:m` con `this`, marcas de
-parámetros, arrays `[T]` (`push`, `.len`, índices, `for i, v in`).
-Un campo `direccion: { calle: string }` crea el sub-struct `Usuario.direccion`, con
+parámetros, arrays `T[]` / `Array<T>` (`push`, `len(): usize`, índices, `for i, v in` con índice `usize`).
+Un campo `direccion: { calle: text }` crea el sub-struct `Usuario.direccion`, con
 literales contextuales, métodos e identidad propia; también admite padres genéricos.
+
+`text` / `utf8` son el mismo tipo; `byte` / `u8` también. `rune` representa un escalar
+Unicode, como `'ñ'`. Los enteros incluyen `isize`, `i128` y `u128`, con sufijos como `5i128`.
+Arrays y textos usan `.len()` y devuelven `usize`.
+Los textos entre comillas y los multilínea con backticks interpolan `{expr}`; las llaves
+literales se escriben `\{` / `\}`. Admiten `\n`, `\t`, `\r`, `\0`, `\\`, `\"`,
+`\xHH` (dos dígitos, solo ASCII) y `\uHHHHHH` (seis dígitos, un escalar Unicode válido).
+Si el backtick de apertura termina la línea y el de cierre está solo en la suya, se quitan
+los saltos exteriores y la sangría del cierre de cada línea de contenido.
 
 Programas de varios archivos con `import { Job, greet as hello } from "./util/jobs"`
 (`.zr` implícito), imports transitivos y ciclos. Cada archivo tiene sus propios nombres.
@@ -78,7 +87,7 @@ Genéricos en funciones, métodos y structs (`max<T: Ordered>`, `Box<T>`), con a
 explícitos o inferidos y `Self`. Contratos internos `Ordered`, `Equatable`, `Stringable`,
 `Iterator<T>` / `Iterable<T>` y las interfaces del usuario como constraints (`T: Named`).
 
-Protocolos `T.[string]`, `[==]`, `[<]`, operadores aritméticos / bits, unarios, `[[]]`,
+Protocolos `T.[text]`, `[==]`, `[<]`, operadores aritméticos / bits, unarios, `[[]]`,
 `[call]`, `[iterator]` y `[dispose]`. `for` recorre cursores con `next(): T?` y colecciones
 que producen uno con `[iterator]`. Extensiones de lectura sobre tipos ajenos y primitivos:
 `extend { shout, describe as banner } from "./strings.ext"`.

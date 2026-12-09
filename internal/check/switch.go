@@ -43,7 +43,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	out := &ir.Switch{Subject: c.expr(s.Subject, ir.Invalid), T: ir.Void}
 	t := out.Subject.Type()
 	if t != ir.Invalid && t.Kind() != ir.KEnum && t.Kind() != ir.KUnion && !ir.IsInt(t) && t != ir.String && t != ir.Bool {
-		c.errf(s.Subject.ExprPos(), "switch necesita un enum, entero, string o bool; llegó %s", t)
+		c.errf(s.Subject.ExprPos(), "switch necesita un enum, entero, text o bool; llegó %s", t)
 	}
 	before := c.st.copy()
 	failed := before.copy()

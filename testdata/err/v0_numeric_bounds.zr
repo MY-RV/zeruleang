@@ -1,0 +1,7 @@
+main() {
+  signed := 170141183460469231731687303715884105728i128 // ERROR: no cabe en i128
+  negative := -170141183460469231731687303715884105729i128 // ERROR: no cabe en i128
+  unsigned := 340282366920938463463374607431768211456u128 // ERROR: no cabe en u128
+  native := 9223372036854775808isize // ERROR: no cabe en isize
+  byteValue: byte = 256 // ERROR: no cabe en u8
+}

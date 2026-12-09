@@ -1,20 +1,20 @@
-interface Named { describe(): string }
+interface Named { describe(): text }
 explicit interface Ready { ready(): bool }
 interface Ordered { gt(other: Self): bool }
-interface Textual { [string](): string }
-struct Job: Named, Ready { name: string }
-Job.describe(): string => this.name
+interface Textual { [text](): text }
+struct Job: Named, Ready { name: text }
+Job.describe(): text => this.name
 Job.ready(): bool => true
 struct Score: Ordered, Textual { n: i32 }
 Score.gt(other: Self): bool => this.n > other.n
-Score.[string](): string => "score:{this.n}"
+Score.[text](): text => "score:{this.n}"
 struct Box<T: Named>: Named { item: T }
-Box<T>.describe(): string => this.item.describe()
-describeAll<T: Named>(xs: [T]) { for x in xs { stdo.line(x.describe()) } }
-forward<T: Named>(x: T): string => x.describe()
+Box<T>.describe(): text => this.item.describe()
+describeAll<T: Named>(xs: T[]) { for x in xs { stdo.line(x.describe()) } }
+forward<T: Named>(x: T): text => x.describe()
 ready<T: Ready>(x: T): bool => x.ready()
 max<T: Ordered>(a: T, b: T): T => a.gt(b) ? a : b
-render<T: Textual>(x: T): string => "{x}"
+render<T: Textual>(x: T): text => "{x}"
 main() {
  j := Job { name: "one" }
  describeAll([clone j, Job { name: "two" }])
@@ -23,7 +23,7 @@ main() {
  erased: Named = Box { item: Job { name: "erased" } }
  stdo.line(erased.describe())
  stdo.line(forward(erased))
- things: [Named] = [Job { name: "mixed-one" }, Box { item: Job { name: "mixed-box" } }]
+ things: Named[] = [Job { name: "mixed-one" }, Box { item: Job { name: "mixed-box" } }]
  describeAll(things)
  stdo.line(ready(j))
  s := max(Score { n: 2 }, Score { n: 7 })

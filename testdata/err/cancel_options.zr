@@ -7,7 +7,7 @@ main() {
   done := async { return 1 }
   done.wait({ timeout: 2 }) // ERROR: esperaba Duration
   done.wait(2) // ERROR: wait necesita un space de opciones
-  Async:any(2) // ERROR: Async:any necesita [Async<T>]
+  Async:any(2) // ERROR: Async:any necesita Async<T>[]
   done.result({ timeout: Duration:seconds(1) }) // ERROR: todavía no: opciones de result()
   CancelToken:new({ parent: 3 }) // ERROR: esperaba CancelToken
   token.cancel(1) // ERROR: cancel() no recibe argumentos

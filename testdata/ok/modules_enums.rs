@@ -76,7 +76,7 @@ fn zr_main() {
     '__zr_blk_9: for item in (P::__zr_values_6()).iter() {
         println!("{}: {}", (*item), (*item).score());
     }
-    println!("{}", ((P::__zr_values_6()).len() as i32));
+    println!("{}", ((P::__zr_values_6()).len()));
     let (key, err) = P::__zr_from_key_7("Low");
     if (err).is_some() {
         return;

@@ -35,7 +35,6 @@ struct Flags {
 
 fn show(xs: &[Option<i32>]) {
     for (i, value) in (xs).iter().enumerate() {
-        let i: i32 = i as i32;
         println!("{}: {}", i, ((*value)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     }
 }
@@ -89,6 +88,6 @@ fn zr_main() {
     }
     let outer: Option<Vec<Option<i32>>> = Some(vec![None, Some(9)]);
     if (outer).is_some() {
-        println!("{} {}", (((outer).as_ref().unwrap()).len() as i32), (((outer).as_ref().unwrap())[(1) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        println!("{} {}", (((outer).as_ref().unwrap()).len()), (((outer).as_ref().unwrap())[(1) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     }
 }

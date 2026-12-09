@@ -1,4 +1,4 @@
-struct Pair { left: string; right: string }
+struct Pair { left: text; right: text }
 main() {
   p := Pair { left: "L", right: "R" }
   take := () => p.left

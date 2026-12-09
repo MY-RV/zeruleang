@@ -1,4 +1,4 @@
-getUser(id: i32): string {
+getUser(id: i32): text {
   defer# { stdo.line("user defer") }
   return# "user {id}"
 }
@@ -6,7 +6,7 @@ input(): i32 { stdo.line("input"); return 7 }
 fail(): i32 { defer { stdo.line("failed defer") }; raise "named" } rescue(e) { return 12 } // WARNING: bloque innecesario: escribe defer f(…)
 stop(): i32 { raise "stopped" }
 waiting(t: *Async<i32>): i32 { return t.result() }
-grouped({ one: i32, text: *string }): string { return "{one}: {text}" }
+grouped({ one: i32, text: *text }): text { return "{one}: {text}" }
 main() {
   t := async getUser(input())
   stdo.line("launched")

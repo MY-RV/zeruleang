@@ -1,12 +1,12 @@
 struct Keeper {}
-Keeper:store(f: *() => string): *() => string { return f }
-make(): *() => string {
+Keeper:store(f: *() => text): *() => text { return f }
+make(): *() => text {
   text := "owned"
   f := () => "{text}"
   return Keeper:store(f)
 }
-callback(): *() => string {
-  keep := (f: *() => string) => f
+callback(): *() => text {
+  keep := (f: *() => text) => f
   text := "callback"
   read := () => "{text}"
   return keep(read)

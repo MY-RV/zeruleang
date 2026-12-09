@@ -17,7 +17,7 @@ main() {
   jobs.post(3)
   jobs.close()
   for j in jobs { stdo.line(j) }
-  events := Topic<string>:new({ size: 1, preserve: "newest" })
+  events := Topic<text>:new({ size: 1, preserve: "newest" })
   events.subscribe((s) => stdo.line(s))
   view := events.view()
   events.post("ready")
@@ -69,13 +69,13 @@ main() { q := Queue<i32>:new({ size: -1 }) }`, "no cabe en u32"},
 		{`import { Queue } from "zr:sync"
 main() { q := Queue<i32>:new({ consume: "random" }) }`, "consume necesita"},
 		{`import { Queue } from "zr:sync"
-main() { q := Queue<i32>:new({ size: 1 }); q.post("wrong") }`, "string"},
+main() { q := Queue<i32>:new({ size: 1 }); q.post("wrong") }`, "text"},
 		{`main() { yield 1 }`, "yield solo se usa"},
-		{`main() { g := Yield<i32>:new(() => { yield "wrong" }) }`, "string"},
+		{`main() { g := Yield<i32>:new(() => { yield "wrong" }) }`, "text"},
 		{`main() { g := Yield<i32>:new(() => { f := () => { yield 1 } }) }`, "yield solo se usa"},
 		{`main() { g := Yield<i32>:new(() => { yield 1 }); other := clone g }`, "clone de una función"},
-		{`values(x: string): Yield<string> { yield x }
-escape(): Yield<string> {
+		{`values(x: text): Yield<text> { yield x }
+escape(): Yield<text> {
   local := "mi" + " texto"
   return values(local)
 }
@@ -99,7 +99,7 @@ func TestSyncTaskCallsAndGenericTypes(t *testing.T) {
 	f := moduleFile(t, "main.zr", `import { Queue } from "zr:sync"
 post<T>(q: Queue<T>, value: *T) { q.post(value) }
 main() {
-  q := Queue<string>:new({ size: 2 })
+  q := Queue<text>:new({ size: 2 })
   q2 := clone q
   task := async q2.post("one")
   task.wait()

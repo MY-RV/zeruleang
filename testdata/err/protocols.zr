@@ -1,7 +1,7 @@
 struct Show { n: i32 }
-Show.[string](): string { return "{n}" }
+Show.[text](): text { return "{n}" }
 struct Bad { n: i32 }
-Bad.[string](x: i32): i32 { return n } // ERROR: firma inválida
+Bad.[text](x: i32): i32 { return n } // ERROR: firma inválida
 Bad.[==](x: i32): bool { return true } // ERROR: firma inválida
 Bad.[iterator](): i32 { return 3 } // ERROR: debe devolver un Iterator<T>
 Bad.[&&](other: Bad): bool { return true } // ERROR: no sobrecargable

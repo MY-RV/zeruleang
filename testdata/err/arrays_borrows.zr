@@ -1,6 +1,6 @@
-take(xs: *[i32]): i32 { return 0 }
-takeWords(xs: *[string]): string { return "a" }
-both(xs: [i32], ys: *[i32]) { }
+take(xs: *i32[]): i32 { return 0 }
+takeWords(xs: *text[]): text { return "a" }
+both(xs: i32[], ys: *i32[]) { }
 main() {
   indexed := [1]
   stdo.line(indexed[take(indexed)]) // ERROR: préstamo activo

@@ -2,6 +2,6 @@ identity<T>(value: T): T { return value }
 main() {
   word := "hola"
   a := identity(word)
-  b := identity<string>(word)
+  b := identity<text>(word)
   stdo.line("{a}/{b}/{word}")
 }

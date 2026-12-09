@@ -135,6 +135,6 @@ func (c *checker) sourceView(x ir.Expr, pos ir.SourcePos) (*ir.BorrowResult, []l
 	if _, ok := x.(*ir.Str); ok {
 		return &ir.BorrowResult{Static: true}, nil
 	}
-	c.errf(syntax.Pos{Line: pos.Line, Col: pos.Col}, "la vista necesita un dueño con nombre; guarda el string o array antes de recortarlo")
+	c.errf(syntax.Pos{Line: pos.Line, Col: pos.Col}, "la vista necesita un dueño con nombre; guarda el text o array antes de recortarlo")
 	return &ir.BorrowResult{}, nil
 }

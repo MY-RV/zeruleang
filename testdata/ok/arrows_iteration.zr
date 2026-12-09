@@ -1,6 +1,6 @@
-make(): [() => i32] {
+make(): Array<() => i32> {
   xs := [1, 2]
-  out: [() => i32] = []
+  out: Array<() => i32> = []
   for n in xs { out.push(() => n) }
   return out
 }

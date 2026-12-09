@@ -6,6 +6,21 @@ import (
 )
 
 func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
+	if te.Name == "string" {
+		c.errf(te.Pos, "usa text: string ya no existe")
+		return ir.Invalid
+	}
+	if te.Name == "Array" {
+		if len(te.Args) != 1 {
+			c.errf(te.Pos, "Array pide un tipo: Array<T>")
+			return ir.Invalid
+		}
+		copy := *te
+		copy.Name = ""
+		copy.Elem = te.Args[0]
+		copy.Args = nil
+		return c.resolveType(&copy)
+	}
 	if te.Ref != nil {
 		return ir.RefOf(c.resolveType(te.Ref), false)
 	}

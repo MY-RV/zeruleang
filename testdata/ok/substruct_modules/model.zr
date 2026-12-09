@@ -1,14 +1,14 @@
 itn struct Usuario {
- nombre: string
+ nombre: text
  prv secreto: { codigo: i32 }
- direccion: { calle!: string; numero: i32; detalle?: { mensaje: string } }
+ direccion: { calle!: text; numero: i32; detalle?: { mensaje: text } }
  vacio: {}
  nullable: { valor: i32 }?
 }
-Usuario.direccion.full(): string => "{this.calle}:{this.numero}"
-Usuario.direccion.[string](): string => this.full()
-Usuario.direccion:new(calle: string): Usuario.direccion => ({ calle, numero: 2 })
+Usuario.direccion.full(): text => "{this.calle}:{this.numero}"
+Usuario.direccion.[text](): text => this.full()
+Usuario.direccion:new(calle: text): Usuario.direccion => ({ calle, numero: 2 })
 Usuario:new(): Usuario {
  return Usuario { nombre: "Ada", secreto: { codigo: 1 }, direccion: { calle: "Luna", numero: 3 }, vacio: {}, nullable: nil }
 }
-itn make(calle: string): Usuario.direccion { return { calle, numero: 4 } }
+itn make(calle: text): Usuario.direccion { return { calle, numero: 4 } }

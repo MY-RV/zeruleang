@@ -6,7 +6,7 @@ main() {
  enumValue: i32 = switch E.A { E.A => 1 } // ERROR: falta return
  boolValue: i32 = switch false { true => 1 } // ERROR: falta return
  n: i32 = switch 1 { 1 => 2 } // ERROR: falta return
- s: string = switch "a" { "a" => "b" } // ERROR: falta return
+ s: text = switch "a" { "a" => "b" } // ERROR: falta return
  switch 1 { 1 => 2; 01 => 3 } // ERROR: clave 1 repetida
  switch 0 { -0 => 2; 0 => 3 } // ERROR: clave 0 repetida
  switch 10 { 1_0 => 2; 10i32 => 3 } // ERROR: clave 10 repetida
@@ -15,11 +15,11 @@ main() {
  switch E.A { E.A => 2; E.A => 3; else => 4 } // ERROR: clave E.A repetida
  switch 1 { else => 2; else => 3 } // ERROR: else repetido
  switch E.A { Other.A => 1; else => 2 } // ERROR: esperaba E, llegó Other
- switch 1 { "a" => 1 } // ERROR: esperaba i32, llegó string
+ switch 1 { "a" => 1 } // ERROR: esperaba i32, llegó text
  switch 1.0 { else => 1 } // ERROR: switch necesita
  key := 1
  switch 1 { key => 2 } // ERROR: debe ser un literal
- mismatch := switch true { true => 1; false => "x" } // ERROR: esperaba string, llegó i32
+ mismatch := switch true { true => 1; false => "x" } // ERROR: esperaba text, llegó i32
  novalue := switch true { true => stdo.line("x"); false => 2 } // ERROR: no devuelve nada
  missing: i32 = switch true { // ERROR: falta return
   true => { stdo.line("x") }

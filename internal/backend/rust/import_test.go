@@ -2,6 +2,7 @@ package rust
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"strings"
 	"testing"
@@ -12,6 +13,9 @@ import (
 )
 
 type jsonMap = map[string]any
+
+// Accept the repository-wide golden update command; this package has no goldens.
+var _ = flag.Bool("update", false, "golden update compatibility")
 
 func primitive(name string) jsonMap { return jsonMap{"primitive": name} }
 func resolved(key int, name string, args ...any) jsonMap {

@@ -1,5 +1,5 @@
 wrapped(): i64?, error? { return checked { return 40 + 2 } }
-calledIndex(xs: [i32]): i32 { return xs[5] }
+calledIndex(xs: i32[]): i32 { return xs[5] }
 main() {
   xs := [1]
   missing, err := checked { return xs[3] }

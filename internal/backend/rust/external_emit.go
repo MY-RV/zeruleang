@@ -9,7 +9,7 @@ import (
 
 func (e *emitter) externalCall(x *ir.Call, m *ExternalCall, c ctx) string {
 	if m.Operator != "" {
-		if m.Operator == "[string]" {
+		if m.Operator == "[text]" {
 			return adapt("("+e.expr(x.Receiver, natural)+").to_string()", c, true)
 		}
 		op := "=="

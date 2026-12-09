@@ -43,7 +43,7 @@ func (c *checker) topConstantSyntax(e syntax.Expr) bool {
 		if c.constants[e.Name] != nil {
 			return true
 		}
-	case *syntax.IntLit, *syntax.FloatLit, *syntax.BoolLit, *syntax.NilLit:
+	case *syntax.IntLit, *syntax.FloatLit, *syntax.BoolLit, *syntax.RuneLit, *syntax.NilLit:
 		return true
 	case *syntax.StringLit:
 		for _, p := range e.Parts {
@@ -189,6 +189,9 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 func constantValue(x ir.Expr) constant.Value {
 	switch v := x.(type) {
 	case *ir.Const:
+		if v.T == ir.Rune {
+			return constant.MakeInt64(int64([]rune(v.Text)[0]))
+		}
 		if v.Type() == ir.Bool {
 			return constant.MakeBool(v.Text == "true")
 		}

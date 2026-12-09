@@ -15,16 +15,16 @@ main() {
   stdo.line(returned.name)
   relay("view")
 }
-struct Job { name: string; id: i32 }
+struct Job { name: text; id: i32 }
 inspect(j: Job) { stdo.line(j.name) }
 edit(j: &Job) { j.id += 1; j.name += "b" }
 forward(j: &Job) { inspect(j); edit(j) }
 duplicate(j: Job): Job { return clone j }
 take(j: *Job) { j.id += 1; stdo.line("{j.id} {j.name}") }
-textTake(s: *string) { stdo.line(s) }
+textTake(s: *text) { stdo.line(s) }
 number(n: &i32) { stdo.line(n) }
 make(): Job {
   j := Job { name: "returned", id: 7 }
   return j
 }
-relay(s: string) { textTake(s); stdo.line(s) }
+relay(s: text) { textTake(s); stdo.line(s) }

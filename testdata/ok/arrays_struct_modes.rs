@@ -72,7 +72,7 @@ fn zr_main() {
     add(&mut jobs, Job { name: String::from("a") });
     println!("{}", read(&(jobs)));
     let moved: ::std::vec::Vec<Job> = keep(jobs);
-    println!("{} {}", ((moved).len() as i32), (moved)[(0) as usize].name);
+    println!("{} {}", ((moved).len()), (moved)[(0) as usize].name);
     let mut queues: ::std::vec::Vec<Queue> = vec![Queue { jobs: vec![] }];
     (queues)[(0) as usize].add(Job { name: String::from("b") });
     { let __zr_tmp_3 = (0) as usize; let _ = &((queues)[__zr_tmp_3]); let __zr_tmp_2 = Job { name: String::from("c") }; ((queues)[__zr_tmp_3].jobs).push(__zr_tmp_2); };
@@ -98,7 +98,7 @@ fn zr_main() {
     }
     println!("{} {}", ((queues)[(0) as usize].jobs)[(0) as usize].name, (saved)[(0) as usize].name);
     let lengths: ::std::vec::Vec<Vec> = vec![Vec { len: 7 }];
-    println!("{} {} {} {}", ((lengths).len() as i32), (lengths)[(0) as usize].len, (lengths)[(0) as usize].len(), (lengths)[(0) as usize].push());
+    println!("{} {} {} {}", ((lengths).len()), (lengths)[(0) as usize].len, (lengths)[(0) as usize].len(), (lengths)[(0) as usize].push());
     for j in (&(vec![Job { name: String::from("inline") }])).iter() {
         println!("{}", j.name);
     }

@@ -26,8 +26,8 @@ fn empty() -> Vec<Vec<i32>> {
     return vec![];
 }
 
-fn width(xs: &[Vec<i32>]) -> i32 {
-    return ((&((xs)[(0) as usize])).len() as i32);
+fn width(xs: &[Vec<i32>]) -> usize {
+    return ((&((xs)[(0) as usize])).len());
 }
 
 fn main() { zr_rt::run(zr_main) }
@@ -52,10 +52,9 @@ fn zr_main() {
         let _ = &((row)[__zr_tmp_8]);
         (row)[__zr_tmp_8] = __zr_tmp_7;
     }
-    println!("{} {} {} {}", ((rows)[(1) as usize])[(0) as usize], (row)[(0) as usize], width(&(rows)), ((empty()).len() as i32));
+    println!("{} {} {} {}", ((rows)[(1) as usize])[(0) as usize], (row)[(0) as usize], width(&(rows)), ((empty()).len()));
     for (i, values) in (&(rows)).iter().enumerate() {
-        let i: i32 = i as i32;
-        println!("{} {}", i, ((values).len() as i32));
+        println!("{} {}", i, ((values).len()));
         for v in (values).iter() {
             println!("{}", (*v));
         }

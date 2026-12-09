@@ -45,7 +45,7 @@ func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 }
 func (c *checker) slice(x ir.Expr, r *syntax.RangeExpr) ir.Expr {
 	if x.Type() != ir.String && x.Type().Kind() != ir.KArray {
-		c.errf(r.Pos, "solo se recortan strings o arrays")
+		c.errf(r.Pos, "solo se recortan text o arrays")
 		return bad
 	}
 	if r.Incl {

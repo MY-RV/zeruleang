@@ -42,7 +42,7 @@ main() {
   loser := async { return 7 }
   racing := Async:race([raceBad, loser])
   stdo.line(racing.wait())
-  array: [Async<i32>] = []
+  array: Async<i32>[] = []
   empty := Async:all(array).result()
-  stdo.line(empty.len)
+  stdo.line(empty.len())
 }

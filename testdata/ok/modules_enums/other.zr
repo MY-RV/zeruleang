@@ -1,2 +1,2 @@
 itn enum Priority { Low, High }
-Priority.label(): string => "other"
+Priority.label(): text => "other"

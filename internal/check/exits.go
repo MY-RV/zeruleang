@@ -275,8 +275,9 @@ func (c *checker) optionalField(e *syntax.Selector) ir.Expr {
 		}
 		return &ir.OptionalField{X: x, Field: f, T: f.Type}
 	}
-	if _, ok := t.(*ir.Array); ok && e.Name == "len" {
-		return &ir.OptionalField{X: x, Len: true, T: ir.I32}
+	if e.Name == "len" && (t.Kind() == ir.KArray || t == ir.String) {
+		c.errf(e.Pos, "usa .len()")
+		return bad
 	}
 	if t.Kind() == ir.KUnion {
 		c.errf(e.Pos, "revisa la unión con switch nombre: Tipo antes de usar sus campos")

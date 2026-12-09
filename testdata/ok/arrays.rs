@@ -49,11 +49,10 @@ fn zr_main() {
         (xs)[__zr_tmp_4] += __zr_tmp_3;
     }
     for (i, v) in (&(xs)).iter().enumerate() {
-        let i: i32 = i as i32;
         println!("{}: {}", i, (*v));
     }
-    println!("{} {}", sum(&(xs)), ((xs).len() as i32));
-    for i in 0..((xs).len() as i32) {
+    println!("{} {}", sum(&(xs)), ((xs).len()));
+    for i in 0usize..((xs).len()) {
         println!("{}", (xs)[(i) as usize]);
     }
     println!("{}", ((names)[(0) as usize]).as_str());

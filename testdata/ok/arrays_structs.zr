@@ -1,10 +1,10 @@
-struct Job { id!: i32; name: string }
-&Job.rename(name: string) { this.name = name }
-Job.describe(): string { return "{this.id}: {this.name}" }
-*Job.finish(): string { return this.name }
+struct Job { id!: i32; name: text }
+&Job.rename(name: text) { this.name = name }
+Job.describe(): text { return "{this.id}: {this.name}" }
+*Job.finish(): text { return this.name }
 struct Count { value: i32 }
 main() {
-  jobs: [Job] = []
+  jobs: Job[] = []
   jobs.push(Job { id: 1, name: "ana" })
   jobs.push(Job { id: 2, name: "bea" })
   for j in jobs { stdo.line(j.name) }

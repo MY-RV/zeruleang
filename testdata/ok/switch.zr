@@ -1,5 +1,5 @@
 enum Grade { points: i32; A = { points: 4 }; F = { points: 0 } }
-label(g: Grade): string => switch g {
+label(g: Grade): text => switch g {
  Grade.A => "top"
  Grade.F => {
   t := "low"
@@ -26,7 +26,7 @@ voidSwitch() => switch true { true => stdo.line("void switch"); false => stdo.li
 main() {
  voidSwitch()
  stdo.line("{label(Grade.A)} {label(Grade.F)}")
- n := Grade:values().len
+ n := Grade:values().len()
  switch n {
   1, 2 => stdo.line("pocos")
   else => stdo.line("varios")
@@ -39,7 +39,7 @@ main() {
  stdo.line("{guard(1)} {guard(3)} {choose(true)} {choose(false)}")
  optional: i32? = switch false { true => 1; false => nil }
  stdo.line(optional)
- count := (switch true { true => [Grade.A]; false => [Grade.F] }).len
+ count := (switch true { true => [Grade.A]; false => [Grade.F] }).len()
  stdo.line(count)
  switch s { "hola" => { s = "cambio" }; else => { } }
  stdo.line(s)

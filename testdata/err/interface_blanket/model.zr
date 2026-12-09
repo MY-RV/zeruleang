@@ -1,4 +1,4 @@
-itn interface A { describe(): string }
-itn interface B { describe(): string }
+itn interface A { describe(): text }
+itn interface B { describe(): text }
 itn struct Item {}
-Item.describe(): string => "item"
+Item.describe(): text => "item"

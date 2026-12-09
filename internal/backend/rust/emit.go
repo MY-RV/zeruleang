@@ -130,7 +130,7 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	}
 	for _, f := range p.Funcs {
 		if f.Protocol {
-			names := map[string]string{"[string]": "string", "[==]": "eq", "[<]": "lt", "[+]": "add", "[-]": "sub", "[*]": "mul", "[/]": "div", "[%]": "rem", "[-u]": "neg", "[!]": "not", "[&]": "bitand", "[|]": "bitor", "[^]": "bitxor", "[<<]": "shl", "[>>]": "shr", "[[]]": "index", "[call]": "call", "[iterator]": "iterator", "[dispose]": "dispose"}
+			names := map[string]string{"[text]": "string", "[==]": "eq", "[<]": "lt", "[+]": "add", "[-]": "sub", "[*]": "mul", "[/]": "div", "[%]": "rem", "[-u]": "neg", "[!]": "not", "[&]": "bitand", "[|]": "bitor", "[^]": "bitxor", "[<<]": "shl", "[>>]": "shr", "[[]]": "index", "[call]": "call", "[iterator]": "iterator", "[dispose]": "dispose"}
 			e.protocolNames[f] = e.generatedName("__zr_" + names[f.Name])
 		}
 		if f.Extension {
@@ -1028,6 +1028,9 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		}
 		return e.vectorType + "<" + e.rustType(a.Elem, false) + ">"
 	}
+	if t == ir.Rune {
+		return "char"
+	}
 	if t == ir.String {
 		if param {
 			return "&str" // parámetro sin marca = préstamo = vista
@@ -1456,11 +1459,6 @@ func (e *emitter) stmt(s ir.Stmt) {
 				hi = e.operand(s.Hi, 1, true)
 			}
 			e.line("%sfor %s in %s%s%s {", lbl, ident(s.Var.Name), e.operand(s.Lo, 1, false), op, hi)
-		}
-		if (s.Kind == ir.LoopArray || s.Kind == ir.LoopIterator) && s.Key != nil && s.Key.Name != "_" {
-			e.ind++
-			e.line("let %s: i32 = %s as i32;", ident(s.Key.Name), ident(s.Key.Name))
-			e.ind--
 		}
 		e.stmts(s.Body)
 		e.line("}")
@@ -1941,9 +1939,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			if _, held := e.sharedHeld(a); !held {
 				return e.sharedRead(x, a, c)
 			}
-			return "((" + e.readPlace(x.X) + ").len() as i32)"
+			return "((" + e.readPlace(x.X) + ").len())"
 		}
-		return "((" + e.expr(x.X, natural) + ").len() as i32)"
+		return "((" + e.expr(x.X, natural) + ").len())"
 	case *ir.Push:
 		// Evaluar el valor antes de tomar el préstamo exclusivo del destino.
 		v := e.temp()
@@ -2597,6 +2595,10 @@ func (e *emitter) copyExpr(x ir.Expr) string {
 }
 
 func constText(x *ir.Const) string {
+	if x.T == ir.Rune {
+		r := []rune(x.Text)[0]
+		return fmt.Sprintf("'\\u{%x}'", r)
+	}
 	switch {
 	case x.T == ir.Bool, x.T == ir.I32, x.T == ir.F64 && !x.FromInt:
 		return x.Text

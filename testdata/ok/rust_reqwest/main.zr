@@ -23,7 +23,7 @@ main() {
   noPort, noPortError := Url:parse("https://example.invalid/path")
   if noPortError != nil { return }
   stdo.line(noPort.port() == nil)
-  data: [u8] = [104u8, 105u8]
+  data: u8[] = [104u8, 105u8]
   bytes := Bytes:copy_from_slice(data)
   text, utfError := from_utf8(bytes)
   if utfError != nil { return }
@@ -31,7 +31,7 @@ main() {
   vectorText, vectorError := from_utf8(data)
   if vectorError != nil { return }
   stdo.line(vectorText)
-  invalid: [u8] = [255u8]
+  invalid: u8[] = [255u8]
   invalidText, invalidError := from_utf8(invalid)
   if invalidError != nil { stdo.line(invalidError) }
   stdo.line(invalidText == nil)

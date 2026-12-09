@@ -1,12 +1,12 @@
-echo(s: string) { stdo.line(s) }
-show(s: string?) { stdo.line(s) }
+echo(s: text) { stdo.line(s) }
+show(s: text?) { stdo.line(s) }
 showError(e: error) { stdo.line(e) }
-copyOptional(s: string?): string? { return s }
+copyOptional(s: text?): text? { return s }
 copyError(e: error): error { return e }
 
 main() {
   stdo.line(owned())
-  s: string? = "hola"
+  s: text? = "hola"
   stdo.line(s)
   stdo.line(s)
   show(s)
@@ -42,8 +42,8 @@ main() {
   }
 }
 
-owned(): string {
-  s: string? = "mío"
+owned(): text {
+  s: text? = "mío"
   if s == nil { return "vacío" }
   return s
 }

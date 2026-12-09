@@ -7,8 +7,8 @@ main() {
   stdo.line(apply([1, 2], (xs) => clone xs)[1])
   m: Mapper<i32> = Mapper { f: (x) => x }
   stdo.line(m.f(3))
-  words: Mapper<string> = Mapper { f: (x) => x }
+  words: Mapper<text> = Mapper { f: (x) => x }
   stdo.line(words.f("mapped"))
-  f: (string) => string = identity
+  f: (text) => text = identity
   stdo.line(f("generic"))
 }

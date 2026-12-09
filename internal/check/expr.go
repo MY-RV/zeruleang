@@ -268,7 +268,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.RaiseExpr:
 		x := c.expr(e.X, ir.Invalid)
 		if x.Type() != ir.String && x.Type() != ir.Error && x.Type() != ir.Invalid {
-			c.errf(e.Pos, "raise necesita string o error")
+			c.errf(e.Pos, "raise necesita text o error")
 		}
 		for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
 			ctx.raised = true
@@ -297,6 +297,8 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return c.arrayLit(e, want)
 	case *syntax.Index:
 		return c.index(e)
+	case *syntax.RuneLit:
+		return &ir.Const{T: ir.Rune, Text: e.Value}
 	case *syntax.StringLit:
 		return c.stringLit(e)
 	case *syntax.Ident:
@@ -349,9 +351,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			c.errf(e.Pos, "%s.%s es una instrucción, no un valor", id.Name, e.Name)
 			return bad
 		}
-		if e.Name == "len" && sharedContent(c.typeHint(e.X)).Kind() == ir.KArray {
-			x := c.readShared(c.expr(e.X, ir.Invalid), e.Pos)
-			return &ir.Len{X: x}
+		if e.Name == "len" && (sharedContent(c.typeHint(e.X)).Kind() == ir.KArray || sharedContent(c.typeHint(e.X)) == ir.String) {
+			c.expr(e.X, ir.Invalid)
+			c.errf(e.Pos, "usa .len()")
+			return bad
 		}
 		return c.field(e, true)
 	case *syntax.Ternary:
@@ -609,7 +612,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 				generic = tp.Has("Equatable")
 			}
 		}
-		if !generic && (ordering && !(ir.IsNumeric(t) || t == ir.String) || !(ir.IsPrimitive(t) || t.Kind() == ir.KEnum || t.Kind() == ir.KUnion && t.(*ir.Union).LiteralOnly())) {
+		if !generic && (ordering && !(ir.IsNumeric(t) || t == ir.Rune || t == ir.String) || !(ir.IsPrimitive(t) || t.Kind() == ir.KEnum || t.Kind() == ir.KUnion && t.(*ir.Union).LiteralOnly())) {
 			c.errf(e.Pos, "%s no aplica a %s", op, t)
 			return bad
 		}
@@ -717,7 +720,7 @@ func (c *checker) intLit(p syntax.Pos, text, suffix string, neg bool, want ir.Ty
 		if neg {
 			v.Neg(v)
 		}
-		bits := map[ir.Type]uint{ir.I8: 8, ir.I16: 16, ir.I32: 32, ir.I64: 64, ir.U8: 8, ir.U16: 16, ir.U32: 32, ir.U64: 64, ir.Usize: 64}[t]
+		bits := ir.Bits(t)
 		lo, hi := new(big.Int), new(big.Int).Lsh(big.NewInt(1), bits)
 		if ir.IsSigned(t) {
 			hi.Rsh(hi, 1)
@@ -796,7 +799,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 		if f.Name == "error" {
 			if len(e.Args) != 1 {
-				c.errf(e.Pos, "error() recibe un mensaje string")
+				c.errf(e.Pos, "error() recibe un mensaje text")
 				return bad
 			}
 			msg := c.expr(e.Args[0], ir.String)
@@ -830,9 +833,12 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 		if !f.Associated && sharedContent(c.typeHint(f.X)).Kind() == ir.KArray {
 			if f.Name == "len" {
-				c.expr(f.X, ir.Invalid)
-				c.errf(f.Pos, ".len es una propiedad; quita los paréntesis")
-				return bad
+				x := c.readShared(c.expr(f.X, ir.Invalid), f.Pos)
+				if len(e.Args) != 0 {
+					c.errf(f.Pos, "len() pide 0 argumentos")
+					return bad
+				}
+				return &ir.Len{X: x}
 			}
 			if f.Name == "push" {
 				return c.pushCall(e, f)
@@ -1039,7 +1045,7 @@ func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 		t = a.Elem
 	}
 	if len(e.Elems) == 0 && t == ir.Invalid {
-		c.errf(e.Pos, "[] necesita un tipo: escribe xs: [T] = []")
+		c.errf(e.Pos, "[] necesita un tipo: escribe xs: T[] = []")
 		return bad
 	}
 	// Un número tipado fija los literales sin sufijo sin alterar el orden de evaluación.
@@ -1202,6 +1208,8 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			t = optionalValue(t)
 		}
 		return t
+	case *syntax.RuneLit:
+		return ir.Rune
 	case *syntax.StringLit:
 		return ir.String
 	case *syntax.BoolLit:
@@ -1288,7 +1296,10 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				if id, ok := f.X.(*syntax.Ident); ok {
 					fn = c.method(c.ownerType(id.Name), f.Name, true)
 				}
-			} else if st := c.typeHint(f.X); st != ir.Invalid {
+			} else if st := sharedContent(c.typeHint(f.X)); st != ir.Invalid {
+				if st.Kind() == ir.KArray && f.Name == "len" {
+					return ir.Usize
+				}
 				if st == ir.String {
 					if t := stringMethodType(f.Name); t != nil {
 						return t

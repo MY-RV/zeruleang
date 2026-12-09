@@ -1,5 +1,5 @@
 import { Prerelease } from "rust:semver"
-escape(): string {
+escape(): text {
     p, err := Prerelease:new("alpha")
     if err != nil { return "" }
     return p.as_str() // ERROR: la vista depende de p local

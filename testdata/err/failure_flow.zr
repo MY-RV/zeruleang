@@ -1,4 +1,4 @@
-struct U { name: string }
+struct U { name: text }
 bad(c: bool): i32?, error? {
   if c { raise "x" }
   return 1, nil

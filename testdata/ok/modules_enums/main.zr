@@ -7,7 +7,7 @@ main() {
   stdo.line("{p} {label} {p.label()} {p.score()} {p().points}")
   stdo.line("{P:best()} {Other.High.label()} {Priority.Local} {Status.Ready}")
   for item in P { stdo.line("{item}: {item.score()}") }
-  stdo.line(P:values().len)
+  stdo.line(P:values().len())
   key, err := P:fromKey("Low")
   if err != nil { return }
   stdo.line("{key} {key.label()}")

@@ -2,21 +2,21 @@ type Small = -1 | 2
 type Wide = Small | 3
 type Width = 1i8 | 300u16
 type Kind = "ab" | "other"
-type Items = [i32] | "none"
+type Items = i32[] | "none"
 type Maybe = i32? | "none"
-struct Circle { name: string; radius: i32 }
+struct Circle { name: text; radius: i32 }
 struct Rect { width: i32 }
 type Shape = Circle | Rect
 type AnyShape = Shape | "none"
 struct Holder { shape: Shape; tag: i32 }
 widen(x: Small): Wide => x
-wideName(x: AnyShape): string => switch x {
+wideName(x: AnyShape): text => switch x {
  c: Circle => c.name
  r: Rect => "rect"
  "none" => "none"
 }
-itemsLen(x: Items): i32 => switch x { xs: [i32] => xs.len; "none" => 0 }
-maybe(x: Maybe): string => switch x { n: i32? => "{n}"; "none" => "none" }
+itemsLen(x: Items): usize => switch x { xs: i32[] => xs.len(); "none" => 0 }
+maybe(x: Maybe): text => switch x { n: i32? => "{n}"; "none" => "none" }
 main() {
  stdo.line(widen(-1))
  n: Width = 300
@@ -43,13 +43,13 @@ main() {
  stdo.line(wideName(own))
  stdo.line(isTwelve(12))
  stdo.line(isTwelve(13))
- stdo.line(text("hello"))
- stdo.line(text("other"))
- stdo.line(text(1))
+ stdo.line(describeText("hello"))
+ stdo.line(describeText("other"))
+ stdo.line(describeText(1))
 }
 isTwelve(x: u32 | "none"): bool => x == 12
-text(x: string | i32): string => switch x {
+describeText(x: text | i32): text => switch x {
  "hello", "bye" => "word"
- s: string => s
+ s: text => s
  n: i32 => "number"
 }

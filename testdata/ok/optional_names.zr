@@ -1,4 +1,4 @@
-struct String { value: string }
+struct String { value: text }
 struct Option { value: i32 }
 struct ZrError { value: i32 }
 struct Point { x: i32 }
@@ -12,7 +12,7 @@ main() {
     p.edit()
     stdo.line(p.x)
   }
-  numbers: [i32]? = [1]
+  numbers: i32[]? = [1]
   if numbers != nil {
     numbers[0] = 3
     stdo.line(numbers[0])

@@ -5,7 +5,7 @@ accept<T>(d: Wrap.data<T>): T => d.get()
 main() {
  a := Wrap { data: { value: "hello", deep: { item: "nested" } }, tag: { n: 2 } }
  stdo.line(accept(a.data))
- b := Wrap.data<string>:make("factory")
+ b := Wrap.data<text>:make("factory")
  stdo.line(b.get())
  stdo.line(a.data.deep.item)
  c := Wrap.tag { n: 3 }

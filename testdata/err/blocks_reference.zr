@@ -1,6 +1,6 @@
 take(n: i32) { stdo.line(n) }
 main() {
- a := if(true): string { return "yes" } // ERROR: falta return: el if
+ a := if(true): text { return "yes" } // ERROR: falta return: el if
  b: i32 = for v in [1] { return v } // ERROR: falta return: el for
  c := async(): i32 { if true { return 1 } } // ERROR: falta return: la tarea
  c.wait()
@@ -19,7 +19,7 @@ main() {
 }
 one(): i32 => 1
 badHeader() {
- switch 0: i32 { else => "bad" } // ERROR: esperaba i32, llegó string
+ switch 0: i32 { else => "bad" } // ERROR: esperaba i32, llegó text
  x, e := checked: i8 one() // ERROR: esperaba i8, llegó i32
  t := async(): i8 one() // ERROR: esperaba i8, llegó i32 // WARNING: tarea huérfana
 }

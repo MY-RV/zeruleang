@@ -1,3 +1,3 @@
 import { Named } from "./model"
-Named.greet(): string => "hello {this.describe()}"
-Named.echo<T: Named>(other: T): string => "{this.describe()} + {other.describe()}"
+Named.greet(): text => "hello {this.describe()}"
+Named.echo<T: Named>(other: T): text => "{this.describe()} + {other.describe()}"

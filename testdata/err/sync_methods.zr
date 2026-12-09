@@ -10,7 +10,7 @@ main() {
   queue.post() // ERROR: post() pide 1 argumento
   events := Topic<i32>:new()
   events.subscribe((left: i32, right: i32) => {}) // ERROR: esperaba
-  badYield := Yield<i32>:new((): string => { yield 1 }) // ERROR: la arrow productora no devuelve un valor
+  badYield := Yield<i32>:new((): text => { yield 1 }) // ERROR: la arrow productora no devuelve un valor
   nested := Yield<i32>:new(() => {
     task := async { yield 1 } // ERROR: yield solo se usa
     task.wait()

@@ -38,8 +38,8 @@ impl Store {
         { let __zr_tmp_0 = j; (self.jobs).push(__zr_tmp_0); };
     }
 
-    fn count(&self) -> i32 {
-        return ((self.jobs).len() as i32);
+    fn count(&self) -> usize {
+        return ((self.jobs).len());
     }
 
     fn peek(&self) -> Job {
@@ -92,9 +92,9 @@ fn zr_main() {
     }
     println!("{} {} {}", (backup.jobs)[(0) as usize].name, (copy)[(0) as usize].name, (store.jobs)[(0) as usize].name);
     let released: Vec<Job> = store.release();
-    println!("{} {}", ((released).len() as i32), backup.count());
+    println!("{} {}", ((released).len()), backup.count());
     let detached: Vec<Job> = backup.jobs;
     backup.jobs = vec![];
     backup.add(Job { name: String::from("new") });
-    println!("{} {} {}", ((detached).len() as i32), backup.count(), (backup.jobs)[(0) as usize].name);
+    println!("{} {} {}", ((detached).len()), backup.count(), (backup.jobs)[(0) as usize].name);
 }

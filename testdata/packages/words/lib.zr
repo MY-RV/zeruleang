@@ -1,2 +1,2 @@
 import { value } from "./text"
-pub phrase(): string { return value() }
+pub phrase(): text { return value() }

@@ -1,8 +1,8 @@
-interface Named { name(): string }
+interface Named { name(): text }
 explicit interface Ready { ready(): bool }
 interface Duplicate { duplicate(): Self }
-struct Tag: Named, Ready, Duplicate { text: string }
-Tag.name(): string => this.text
+struct Tag: Named, Ready, Duplicate { text: text }
+Tag.name(): text => this.text
 Tag.ready(): bool => true
 Tag.duplicate(): Self { return if true => clone this else => raise "Self" }
 struct Box<T: Named> { value: T }
@@ -14,7 +14,7 @@ pick<T>(x: T, ok: bool): T {
   defer { stdo.line("pick defer") } // WARNING: bloque innecesario: escribe defer f(…)
   return if ok => x else => raise "pick"
 } rescue(e) { return x }
-render<T: Named>(x: T, ok: bool): string { return if ok => x.name() else => raise "constraint" } rescue(e) { return "recuperado" }
+render<T: Named>(x: T, ok: bool): text { return if ok => x.name() else => raise "constraint" } rescue(e) { return "recuperado" }
 make(ok: bool): Named { return if ok => Tag { text: "interface" } else => raise "interface" }
 ready(ok: bool): Ready { return if ok => Tag { text: "ready" } else => raise "explicit" }
 fail<T>(): T { raise "never interface" }
@@ -27,7 +27,7 @@ Lease<T>.[dispose]() {
   defer { stdo.line("dispose rescue defer") } // WARNING: bloque innecesario: escribe defer f(…)
   stdo.line("dispose rescue: {e}")
 }
-struct Pair { first: Lease<string>; second: Lease<string> }
+struct Pair { first: Lease<text>; second: Lease<text> }
 Pair.[dispose]() { defer { stdo.line("pair dispose defer") }; stdo.line("pair dispose") } // WARNING: bloque innecesario: escribe defer f(…)
 struct Reader<T> { value: T }
 Reader<T>.[call](ok: bool): T {

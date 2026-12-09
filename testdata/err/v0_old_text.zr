@@ -1,0 +1,1 @@
+main() { value: string = "old" } // ERROR: usa text: string ya no existe

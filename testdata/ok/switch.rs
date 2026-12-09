@@ -132,9 +132,9 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     voidSwitch();
     println!("{} {}", label(Grade::A), label(Grade::F));
-    let n: i32 = ((Grade::__zr_values_1()).len() as i32);
+    let n: usize = ((Grade::__zr_values_1()).len());
     match n {
-        1 | 2 => {
+        1usize | 2usize => {
             println!("pocos");
         },
         _ => {
@@ -142,7 +142,7 @@ fn zr_main() {
         },
     }
     match n {
-        1 => {
+        1usize => {
             println!("no");
         },
         _ => {},
@@ -184,7 +184,7 @@ fn zr_main() {
     }
 });
     println!("{}", (optional).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    let count: i32 = ((('__zr_blk_9: {
+    let count: usize = ((('__zr_blk_9: {
     match true {
         true => {
             break '__zr_blk_9 vec![Grade::A];
@@ -193,7 +193,7 @@ fn zr_main() {
             break '__zr_blk_9 vec![Grade::F];
         },
     }
-})).len() as i32);
+})).len());
     println!("{}", count);
     match s.as_str() {
         "hola" => {

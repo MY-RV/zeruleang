@@ -2,7 +2,7 @@ import { Queue as Inbox } from "zr:sync"
 import { fill } from "./producer"
 
 main() {
-  jobs := Inbox<string>:new()
+  jobs := Inbox<text>:new()
   writer := clone jobs
   task := thread fill(writer)
   for job in jobs { stdo.line(job) }

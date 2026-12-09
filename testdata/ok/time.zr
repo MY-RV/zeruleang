@@ -11,7 +11,7 @@ main() {
   show(Duration:minutes(1))
   maybe: Duration? = d
   stdo.line(maybe)
-  values: [Duration] = [d, Duration:millis(0)]
+  values: Duration[] = [d, Duration:millis(0)]
   for value in values { stdo.line(value) }
   start := Instant:now()
   elapsed := start.elapsed()

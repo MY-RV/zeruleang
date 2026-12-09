@@ -1,21 +1,21 @@
-type Settings = { amount: i32 = stamp("default", 3), note?: string }
+type Settings = { amount: i32 = stamp("default", 3), note?: text }
 
-stamp(label: string, n: i32): i32 {
+stamp(label: text, n: i32): i32 {
   stdo.line(label)
   return n
 }
 use(args: Settings) { stdo.line("{args.amount} {args.note}") }
 forward(args: Settings) { use(args) }
-two(left: { value: i32 }, separator: string, right: { value: i32 }): i32 {
+two(left: { value: i32 }, separator: text, right: { value: i32 }): i32 {
   stdo.line(separator)
   return left.value + right.value
 }
-single(): { only: string } { return { only: "one" } }
-pair(): { first: string, second: i32 } { return { second: 9, first: "pair" } }
+single(): { only: text } { return { only: "one" } }
+pair(): { first: text, second: i32 } { return { second: 9, first: "pair" } }
 fromReturn(): i32 { return { n := 3; return n + 1 } }
 groupBlock(): { answer: i32 } { return { n := 6; return ({ answer: n }) } }
-edit(args: { xs: &[i32] }) { args.xs.push(8) }
-forwardEdit(args: { xs: &[i32] }) { edit(args) }
+edit(args: { xs: &i32[] }) { args.xs.push(8) }
+forwardEdit(args: { xs: &i32[] }) { edit(args) }
 
 main() {
   saved := ({ amount: stamp("local", 7) })
@@ -40,5 +40,5 @@ main() {
   stdo.line(answer)
   xs := [1]
   forwardEdit({ xs })
-  stdo.line(xs.len)
+  stdo.line(xs.len())
 }

@@ -8,7 +8,7 @@ make<T>(value: *T): Async<T> { return async { return value } }
 struct Holder<T> { inner: { task: Async<T> } }
 main() {
   made := make("genérico")
-  holder: Holder<string> = Holder { inner: { task: made } }
+  holder: Holder<text> = Holder { inner: { task: made } }
   stdo.line(holder.inner.task.result())
   stdo.line(get(async { return 21 }))
   job := async number()

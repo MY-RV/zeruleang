@@ -1,5 +1,5 @@
 enum Level { Low = 0, High = 1 }
-Level.[string](): string { return this == Level.High ? "alto" : "bajo" }
+Level.[text](): text { return this == Level.High ? "alto" : "bajo" }
 Level.[==](other: Level): bool { return this() == other() }
 Level.[<](other: Level): bool { return this() < other() }
 Level.[+](other: Level): Level { return other }

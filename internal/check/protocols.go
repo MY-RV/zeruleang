@@ -20,7 +20,7 @@ func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 		return
 	}
 	switch n {
-	case "[string]":
+	case "[text]":
 		valid = len(fn.Params) == 0 && fn.Ret == ir.String && fn.Receiver.Mode == ""
 	case "[==]", "[<]":
 		valid = len(fn.Params) == 1 && fn.Params[0].Type == self && fn.Params[0].Mode == "" && fn.Ret == ir.Bool && fn.Receiver.Mode == ""
@@ -234,8 +234,8 @@ func (c *checker) printable(t ir.Type, p syntax.Pos) bool {
 	if opt, ok := t.(*ir.Optional); ok {
 		return c.printable(opt.Elem, p)
 	}
-	if fn := c.method(t, "[string]", false); fn != nil {
-		c.memberVisible(fn.Vis, t, p, "protocolo [string]")
+	if fn := c.method(t, "[text]", false); fn != nil {
+		c.memberVisible(fn.Vis, t, p, "protocolo [text]")
 		return true
 	}
 	return ir.IsPrintable(t)
@@ -259,7 +259,7 @@ func (c *checker) stringValue(x ir.Expr) ir.Expr {
 	if t.Kind() != ir.KInterface && t.Kind() != ir.KTypeParam {
 		return x
 	}
-	if f := c.method(t, "[string]", false); f != nil {
+	if f := c.method(t, "[text]", false); f != nil {
 		return &ir.Stringify{X: x, Method: f}
 	}
 	return x

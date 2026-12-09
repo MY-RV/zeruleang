@@ -1,5 +1,5 @@
 struct Worker { n: i32 }
-Worker.[string](): string { // ERROR: todavía no: este protocolo espera
+Worker.[text](): text { // ERROR: todavía no: este protocolo espera
   t := async { return "value" }
   return t.result()
 }

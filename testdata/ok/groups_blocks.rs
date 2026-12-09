@@ -112,5 +112,5 @@ fn zr_main() {
     println!("{}", answer);
     let mut xs: Vec<i32> = vec![1];
     forwardEdit(&mut xs);
-    println!("{}", ((xs).len() as i32));
+    println!("{}", ((xs).len()));
 }

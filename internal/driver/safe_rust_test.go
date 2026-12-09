@@ -64,8 +64,8 @@ func TestDeferBorrowedArrow(t *testing.T) {
 }
 
 func TestDeferMovedLocalReinitialization(t *testing.T) {
-	source := `consume(x: *string) { stdo.line(x) }
-pair(): string, string { return "c", "d" }
+	source := `consume(x: *text) { stdo.line(x) }
+pair(): text, text { return "c", "d" }
 main() { defer stdo.line("done"); x := "a"; consume(x); x = "b"; stdo.line(x); y := "z"; consume(x); consume(y); x, y = pair(); stdo.line("{x} {y}") }`
 	out, stderr, err := runRefSource(t, source, "std", false)
 	if err != nil || stderr != "" || out != "a\nb\nb\nz\nc d\ndone\n" {
@@ -132,7 +132,7 @@ func TestDeferExternalViews(t *testing.T) {
 }
 
 func TestSafeDeferBorrowedYield(t *testing.T) {
-	source := `values(text: string): Yield<string> { yield text }
+	source := `values(text: text): Yield<text> { yield text }
 main() {
   defer stdo.line("done")
   text := "borrowed"
@@ -215,7 +215,7 @@ main() {
 func TestSafeDeferLocalDisposalOrder(t *testing.T) {
 	source := `struct Lease { n: i32 }
 Lease.[dispose]() { stdo.line("dispose {n}") }
-values(text: string): Yield<string> { yield text }
+values(text: text): Yield<text> { yield text }
 main() {
   first := Lease { n: 1 }
   defer# { stdo.line("defer {first.n}") }
@@ -232,7 +232,7 @@ main() {
 }
 
 func TestSafeDeferBorrowedYieldCapturedOwner(t *testing.T) {
-	source := `values(text: string): Yield<string> { yield text }
+	source := `values(text: text): Yield<text> { yield text }
 main() {
   text := "borrowed"
   defer# { stdo.line(text) }
@@ -250,11 +250,11 @@ func TestSafeDeferBorrowedYieldAggregateOwner(t *testing.T) {
 	source := `struct Item { n: i32 }
 Item.[dispose]() { stdo.line("dispose {n}") }
 values(item: Item): Yield<i32> { yield item.n }
-rows(items: [i32]): Yield<i32> { for value in items { yield value } }
+rows(items: i32[]): Yield<i32> { for value in items { yield value } }
 main() {
   item := Item { n: 7 }
   data := [9]
-  defer# { stdo.line(item.n); stdo.line(data.len) }
+  defer# { stdo.line(item.n); stdo.line(data.len()) }
   cursor := values(item)
   row := rows(data)
   stdo.line(cursor.next())

@@ -1,11 +1,15 @@
 package check
 
 import (
+	"flag"
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 	"strings"
 	"testing"
 )
+
+// Accept the repository-wide golden update command; this package has no goldens.
+var _ = flag.Bool("update", false, "golden update compatibility")
 
 func checkedSource(t *testing.T, src string) (*ir.Program, []syntax.Error) {
 	t.Helper()
@@ -25,9 +29,9 @@ func checkedSource(t *testing.T, src string) (*ir.Program, []syntax.Error) {
 }
 
 func TestScopeExitsAndFailureIR(t *testing.T) {
-	p, errs := checkedSource(t, `struct Address { city?: string }
+	p, errs := checkedSource(t, `struct Address { city?: text }
 struct User { addr: Address? }
-choose(n: i32): string {
+choose(n: i32): text {
  value := if#choice n > 0 { if n == 2 { return#choice "two" }; return "positive" } elif n < 0 => raise "negative" else => "zero"
  return value
 } rescue(e) { return "recovered" }
@@ -68,7 +72,7 @@ func TestFailureDiagnostics(t *testing.T) {
 	cases := []struct{ src, want string }{
 		{`main() { x: i32 = if true { return 1 } }`, "falta return"},
 		{`main() { if true { return#missing } }`, "no hay un scope"},
-		{`main() { x := if true => 1 else => "x" }`, "esperaba string"},
+		{`main() { x := if true => 1 else => "x" }`, "esperaba text"},
 		{`main() { raise 1 }`, "raise necesita"},
 		{`main() { x := checked: i32 { stdo.line("x") } }`, "falta return"},
 		{`main() { x := 1; stdo.line(x?.a) }`, "?. necesita un opcional"},
@@ -183,7 +187,7 @@ main() {}`)
 }
 
 func TestDeferredViewsAndIterationLifetimes(t *testing.T) {
-	p, errs := checkedSource(t, `struct S { word:string }
+	p, errs := checkedSource(t, `struct S { word:text }
 main() {
  s:="hello"
  { defer { taken:=s; stdo.line(taken) } }

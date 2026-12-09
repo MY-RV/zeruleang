@@ -1,8 +1,8 @@
-make(): (string) => void {
+make(): (text) => void {
   stdo.line("make")
-  return (s: string) => { stdo.line(s) }
+  return (s: text) => { stdo.line(s) }
 }
-arg(): string { stdo.line("arg"); return "done" }
+arg(): text { stdo.line("arg"); return "done" }
 main() {
   defer make()(arg())
   t := async { return 8 }

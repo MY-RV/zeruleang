@@ -1,4 +1,4 @@
-struct Job { id!: i64; name: string }
+struct Job { id!: i64; name: text }
 Job.read() {
   this.name = "bad" // ERROR: préstamo de lectura
 }
@@ -6,12 +6,12 @@ main() {
   a := Job { name: "a" } // ERROR: falta el campo id
   b := Job { id: 1, name: "b", extra: 3 } // ERROR: no tiene el campo extra
   c := Job { id: 1, name: "c", name: "again" } // ERROR: campo name repetido
-  d := Job { id: "bad", name: "d" } // ERROR: esperaba i64, llegó string
+  d := Job { id: "bad", name: "d" } // ERROR: esperaba i64, llegó text
   j := Job { id: 1, name: "j" }
   j.id = 3 // ERROR: campo es fijo
   j.nope = "x" // ERROR: no tiene el campo nope
   stdo.line(j.nope) // ERROR: no tiene el campo nope
-  j.name += 1 // ERROR: esperaba string, llegó i32
+  j.name += 1 // ERROR: esperaba text, llegó i32
   fixed! := Job { id: 2, name: "f" }
   fixed.name = "x" // ERROR: fija (!)
   stdo.line(j) // ERROR: todavía no: imprimir un struct

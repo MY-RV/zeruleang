@@ -162,14 +162,14 @@ fn wideName(x: &__zr_union_4) -> String {
 });
 }
 
-fn itemsLen(x: &__zr_union_5) -> i32 {
+fn itemsLen(x: &__zr_union_5) -> usize {
     return ('__zr_blk_1: {
     match x {
         __zr_union_5::Case0(xs) => {
-            break '__zr_blk_1 ((xs).len() as i32);
+            break '__zr_blk_1 ((xs).len());
         },
         __zr_union_5::Case1 => {
-            break '__zr_blk_1 0;
+            break '__zr_blk_1 0usize;
         },
     }
 });
@@ -230,16 +230,16 @@ fn zr_main() {
     println!("{}", wideName(&own));
     println!("{}", isTwelve(__zr_union_7::Case1(12u32)));
     println!("{}", isTwelve(__zr_union_7::Case1(13u32)));
-    println!("{}", text(&(__zr_union_8::Case1(("hello").to_string()))));
-    println!("{}", text(&(__zr_union_8::Case1(("other").to_string()))));
-    println!("{}", text(&(__zr_union_8::Case0(1))));
+    println!("{}", describeText(&(__zr_union_8::Case1(("hello").to_string()))));
+    println!("{}", describeText(&(__zr_union_8::Case1(("other").to_string()))));
+    println!("{}", describeText(&(__zr_union_8::Case0(1))));
 }
 
 fn isTwelve(x: __zr_union_7) -> bool {
     return matches!(&(x), __zr_union_7::Case1(__zr_tmp_9) if *__zr_tmp_9 == 12u32);
 }
 
-fn text(x: &__zr_union_8) -> String {
+fn describeText(x: &__zr_union_8) -> String {
     return ('__zr_blk_10: {
     match x {
         __zr_union_8::Case1(__zr_tmp_11) if __zr_tmp_11.as_str() == "hello" => {

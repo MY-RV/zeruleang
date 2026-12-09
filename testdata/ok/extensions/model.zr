@@ -1,2 +1,2 @@
 itn struct Item { itn n: i32 }
-itn Item.describe(): string { return "item:{n}" }
+itn Item.describe(): text { return "item:{n}" }

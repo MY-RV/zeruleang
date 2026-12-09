@@ -1,5 +1,5 @@
 import { Prerelease, Version, VersionReq } from "rust:semver"
-view(p: Prerelease): string { return p.as_str() }
+view(p: Prerelease): text { return p.as_str() }
 main() {
     p, err := Prerelease:new("alpha")
     if err != nil { return }

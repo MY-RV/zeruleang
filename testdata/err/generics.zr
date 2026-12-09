@@ -4,7 +4,7 @@ id<T>(a: T): T { return a }
 unused<T>(): i32 { return 1 }
 max<T: Ordered>(a: T, b: T): T { return a > b ? a : b }
 readInts<I: Iterator<i32>>(x: I) { }
-forward<I: Iterator<string>>(x: I) { readInts(x) } // ERROR: no cumple Iterator
+forward<I: Iterator<text>>(x: I) { readInts(x) } // ERROR: no cumple Iterator
 struct Box<T> { v: T }
 Box<i32>.special(): i32 { return 1 } // ERROR: todavía no: especializar el receptor
 struct Empty<T> { n: i32 } // ERROR: no se usa en los campos
@@ -14,7 +14,7 @@ main() {
   stdo.line(unused()) // ERROR: no se puede inferir T
   stdo.line(max(true, false)) // ERROR: no cumple Ordered
   stdo.line(id<i32>("x")) // ERROR: esperaba i32
-  n: i32<string> = 1 // ERROR: no recibe argumentos de tipo
+  n: i32<text> = 1 // ERROR: no recibe argumentos de tipo
   b: Box = Box { v: 2 } // ERROR: necesita argumentos de tipo
 }
 reserved<i32>(n: i32): i32 { return n } // ERROR: está reservado

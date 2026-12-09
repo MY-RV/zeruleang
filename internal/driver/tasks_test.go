@@ -166,9 +166,9 @@ main() {
 }
 
 func TestDirectPrintFormattingInsideTask(t *testing.T) {
-	out, stderr, err := runTaskSource(t, `interface Textual { [string](): string }
+	out, stderr, err := runTaskSource(t, `interface Textual { [text](): text }
 struct Broken {}
-Broken.[string](): string { raise "format failed" }
+Broken.[text](): text { raise "format failed" }
 main() {
  value: Textual = Broken {}
  t := async stdo.line(value)

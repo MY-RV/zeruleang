@@ -22,7 +22,7 @@ main() {
   stdo.line(stack.next())
   stdo.line(stack.next())
   stdo.line(stack.next())
-  newest := WorkQueue<string>:new({ size: 2, preserve: "newest" })
+  newest := WorkQueue<text>:new({ size: 2, preserve: "newest" })
   newest.post("uno")
   newest.post("dos")
   newest.post("tres")

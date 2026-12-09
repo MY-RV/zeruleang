@@ -1,0 +1,34 @@
+byteValue(value: byte): u8 => value
+textValue(value: utf8): text => value
+length(values: i32[]): usize => values.len()
+struct Label { value: text }
+Label.[text](): utf8 => "label:{this.value}"
+main() {
+  a: byte = 7
+  b: u8 = a
+  c: byte = b
+  stdo.line("{byteValue(c)} {textValue("alias")}")
+  signed := 170141183460469231731687303715884105727i128
+  minimum := -170141183460469231731687303715884105728i128
+  unsigned := 340282366920938463463374607431768211455u128
+  native := 5isize
+  stdo.line("{signed} {minimum} {unsigned} {native}")
+  xs: Array<i32> = [10, 20]
+  n: usize = length(xs)
+  textSize: usize = "ñ".len()
+  stdo.line("{n} {textSize} {0 < xs.len()} {xs.len() > 0}")
+  for i in 0..xs.len() { stdo.line("{i}: {xs[i]}") }
+  for i, v in xs {
+    index: usize = i
+    stdo.line("{index < xs.len()}: {v}")
+  }
+  optionalArray: i32[]? = [1]
+  optionalItems: i32?[] = [nil, 4]
+  nested: i32[][] = [[2], []]
+  genericNested: Array<Array<i32>> = [[3]]
+  pairs: (i32, text)[] = []
+  tasks: Async<i32>[] = []
+  if optionalArray != nil { stdo.line(optionalArray.len()) }
+  stdo.line("{optionalItems[0]} {optionalItems[1]} {nested[0][0]} {genericNested[0][0]} {pairs.len()} {tasks.len()}")
+  stdo.line(Label { value: "ok" })
+}

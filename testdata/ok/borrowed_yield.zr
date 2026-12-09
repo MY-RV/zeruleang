@@ -1,15 +1,15 @@
 // El antiguo diagnóstico se conserva aquí: ahora un cursor puede tomar prestado su argumento.
-borrowed(value: string): Yield<string> { // ERROR: préstamo
+borrowed(value: text): Yield<text> { // ERROR: préstamo
   yield value
 }
 
-struct JobStore { jobs: [string] }
+struct JobStore { jobs: text[] }
 WORD! := "constante"
 struct Iteration {}
 Iteration.[dispose]() { stdo.line("cerró") }
 
-JobStore.[iterator](): Iterator<string> {
-  return Yield<string>:new(() => {
+JobStore.[iterator](): Iterator<text> {
+  return Yield<text>:new(() => {
     cleanup := Iteration {}
     stdo.line("abrió")
     for job in jobs { yield job }
@@ -17,14 +17,14 @@ JobStore.[iterator](): Iterator<string> {
   })
 }
 
-forward(rows: [string]): Iterator<string> { return erase(rows) }
+forward(rows: text[]): Iterator<text> { return erase(rows) }
 
-erase(rows: [string]): Iterator<string> {
+erase(rows: text[]): Iterator<text> {
   cursor := kept(rows)
   return cursor
 }
 
-kept(rows: [string]): Yield<string> {
+kept(rows: text[]): Yield<text> {
   for row in rows { yield row }
 }
 
@@ -34,10 +34,10 @@ struct Response { remaining: i32 }
   return remaining
 }
 lines(res: &Response): Yield<i32> { yield res.read() }
-observe(xs: &[i32]): Yield<i32> { for x in xs { yield x } }
-staticWords(): Yield<string> {
+observe(xs: &i32[]): Yield<i32> { for x in xs { yield x } }
+staticWords(): Yield<text> {
   text := WORD.trim()
-  return Yield<string>:new(() => { yield text })
+  return Yield<text>:new(() => { yield text })
 }
 
 main() {
@@ -53,7 +53,7 @@ main() {
   text := "bo" + "rrow"
   for segment in borrowed(text) { stdo.line(segment) }
   values := ["uno", "dos"]
-  cursor: Iterator<string> = forward(values)
+  cursor: Iterator<text> = forward(values)
   stdo.line(cursor.next())
   for value in cursor { stdo.line(value) }
   values.push("tres")
@@ -64,7 +64,7 @@ main() {
     break
   }
   store.jobs.push("cuatro")
-  stdo.line(store.jobs.len)
+  stdo.line(store.jobs.len())
   released := [1]
   {
     _cursor := observe(released)
@@ -76,5 +76,5 @@ main() {
   discarded := observe(released)
   _ := discarded
   released.push(4)
-  stdo.line(released.len)
+  stdo.line(released.len())
 }

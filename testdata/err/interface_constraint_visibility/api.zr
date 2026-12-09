@@ -1,2 +1,2 @@
-interface Hidden { describe(): string }
-itn read<T: Hidden>(x: T): string => x.describe()
+interface Hidden { describe(): text }
+itn read<T: Hidden>(x: T): text => x.describe()

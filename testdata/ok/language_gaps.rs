@@ -556,10 +556,10 @@ fn zr_main() {
     }
     let mut copied: Vec<i32> = (&(&(xs))[(1 + 1) as usize..]).to_vec();
     { let __zr_tmp_8 = 50; (copied).push(__zr_tmp_8); };
-    println!("{}", ((xs).len() as i32));
-    println!("{}", ((copied).len() as i32));
+    println!("{}", ((xs).len()));
+    println!("{}", ((copied).len()));
     let rest = tail(&(xs));
-    println!("{}", ((rest).len() as i32));
+    println!("{}", ((rest).len()));
     let (value, err) = {
         let __zr_origin_9 = crate::zr_rt::origin();
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
@@ -584,7 +584,7 @@ fn zr_main() {
     let label: Label = Label { text: String::from("hola") };
     println!("{}", ((&label.describe()).trim()).to_lowercase());
     let tasks: Vec<crate::zr_rt::Task<(Option<String>, Option<ZrError>)>> = vec![];
-    println!("{}", ((tasks).len() as i32));
+    println!("{}", ((tasks).len()));
     let q: crate::zr_rt::Queue<(i32, String)> = crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(Some(0), 0, false));
     (q).close();
 }

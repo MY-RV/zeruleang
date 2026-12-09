@@ -1,20 +1,20 @@
-values(xs: [i32]): Yield<i32> { for x in xs { yield x } }
-exclusive(xs: &[i32]): Yield<i32> { for x in xs { yield x } }
+values(xs: i32[]): Yield<i32> { for x in xs { yield x } }
+exclusive(xs: &i32[]): Yield<i32> { for x in xs { yield x } }
 WORD! := "estático"
-words(s: string): Yield<string> { yield s }
-mixed(flag: bool): Yield<string> {
+words(s: text): Yield<text> { yield s }
+mixed(flag: bool): Yield<text> {
   owner := clone "local"
   view := WORD.trim()
   if flag { view = owner.trim() }
   return words(view) // ERROR: préstamo de owner local
 }
 
-ambiguous(a: [i32], b: [i32]): Yield<i32> { // ERROR: ambiguo: el iterador devuelto depende de más de un préstamo
+ambiguous(a: i32[], b: i32[]): Yield<i32> { // ERROR: ambiguo: el iterador devuelto depende de más de un préstamo
   for x in a { yield x }
   for x in b { yield x }
 }
 
-struct Bag { values: [i32] }
+struct Bag { values: i32[] }
 Bag.[iterator](): Iterator<i32> {
   return values(this.values)
 }
@@ -42,6 +42,6 @@ main() {
   _task.wait()
   separate := [8]
   reader := exclusive(separate)
-  stdo.line(separate.len) // ERROR: préstamo activo de un iterador
+  stdo.line(separate.len()) // ERROR: préstamo activo de un iterador
   for x in reader { stdo.line(x) }
 }

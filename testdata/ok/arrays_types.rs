@@ -35,7 +35,7 @@ fn zr_main() {
     let g: u32 = 0u32;
     let h: u64 = 1u64;
     println!("{} {} {} {} {} {} {} {}", (xs)[(a) as usize], (xs)[(b) as usize], (xs)[(c) as usize], (xs)[(d) as usize], (xs)[(e) as usize], (xs)[(f) as usize], (xs)[(g) as usize], (xs)[(h) as usize]);
-    let size: i32 = ((xs).len() as i32);
+    let size: usize = ((xs).len());
     if false {
         println!("{}", (xs)[(100) as usize]);
     }
@@ -54,7 +54,6 @@ fn zr_main() {
     }
     println!("{} {}", (small)[(1) as usize], (floats)[(0) as usize]);
     for (i, _) in (&(xs)).iter().enumerate() {
-        let i: i32 = i as i32;
         println!("{}", i);
     }
     for (_, v) in (&(vec![42])).iter().enumerate() {

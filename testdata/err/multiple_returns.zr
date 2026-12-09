@@ -1,5 +1,5 @@
-pair(): i32, string { return 1, "x" }
-wrong(): i32, string { return 1 } // ERROR: esperaba
+pair(): i32, text { return 1, "x" }
+wrong(): i32, text { return 1 } // ERROR: esperaba
 extra(): i32 { return 1, 2 }      // ERROR: el retorno tiene 2 valores
 main() {
   a, b, c := pair()               // ERROR: el retorno tiene 2 valores

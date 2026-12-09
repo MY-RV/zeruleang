@@ -6,7 +6,7 @@ naturals(): Yield<i32> {
   for value in 0.. { yield value }
 }
 
-relay(jobs: *Queue<string>): Yield<string> {
+relay(jobs: *Queue<text>): Yield<text> {
   for job in jobs { yield job }
 }
 
@@ -24,7 +24,7 @@ main() {
     for value in 0..3 { yield value * factor }
   })
   for index, value in evens { stdo.line("par {index}: {value}") }
-  jobs := Queue<string>:new()
+  jobs := Queue<text>:new()
   receiver := clone jobs
   producer := async {
     jobs.post("primero")

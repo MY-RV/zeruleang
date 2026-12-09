@@ -1,5 +1,5 @@
 struct Bad {
-  optional?: string
+  optional?: text
   unknown: Missing // ERROR: tipo desconocido Missing
   duplicated: i32
   duplicated: bool // ERROR: campo duplicated repetido

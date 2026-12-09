@@ -459,5 +459,5 @@ async fn zr_main() {
     println!("{}", ((racing).wait().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let array: Vec<crate::zr_rt::Task<i32>> = vec![];
     let empty: Vec<i32> = (crate::zr_rt::all(array)).result().await;
-    println!("{}", ((empty).len() as i32));
+    println!("{}", ((empty).len()));
 }

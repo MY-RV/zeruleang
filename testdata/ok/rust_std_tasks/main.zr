@@ -1,5 +1,5 @@
 import { ToSnakeCase } from "rust:heck"
-convert(): string { return "WithRuntime".to_snake_case() }
+convert(): text { return "WithRuntime".to_snake_case() }
 main() {
     task := async convert()
     stdo.line(task.result())

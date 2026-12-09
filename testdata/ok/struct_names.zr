@@ -1,8 +1,8 @@
-struct type { match: string; self: i32 }
+struct type { match: text; self: i32 }
 type:new(): type { return type { match: "ok", self: 1 } }
 &type.loop() { this.self += 1 }
-type.match(): string { return this.match }
-struct String { value: string }
+type.match(): text { return this.match }
+struct String { value: text }
 main() {
   t := type:new()
   t.loop()

@@ -20,7 +20,7 @@ main() {
  stdo.line("{std.A} {Option.Some} {Vec.A} {ZrError.A}")
   a, err := E:fromKey("A")
   if err != nil { return }
-  stdo.line("{a.same()} {a.copy()} {a.value()} {E:values().len}")
+  stdo.line("{a.same()} {a.copy()} {a.value()} {E:values().len()}")
   box := Box { e: a }
   box2 := box
   stdo.line("{box.e} {box2.e}")
@@ -32,9 +32,9 @@ main() {
   if stringErr != nil { return }
   stdo.line("{stringCase} {stringCase()}")
   all := true ? E:values() : E:values()
-  stdo.line(all.len)
+  stdo.line(all.len())
   switch true { true => voidArrow(); false => stdo.line("wrong") }
-  count := (switch true { true => [E.A]; false => [E.values] }).len
+  count := (switch true { true => [E.A]; false => [E.values] }).len()
   stdo.line(count)
   for i in 0..2 {
     x := switch i {

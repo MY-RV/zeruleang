@@ -3,11 +3,11 @@ import { Queue } from "zr:sync"
 NAME! := "  HéLLo  "
 FORWARD! := BASE + 1
 BASE! := 2
-struct Label { text: string }
-Label.upper(): string { return text.to_uppercase() }
-Label.describe(): string { return upper() }
-head(s: string): string { return s[..4].trim_end() }
-tail(xs: [i32]): [i32] { return xs[1..] }
+struct Label { text: text }
+Label.upper(): text { return text.to_uppercase() }
+Label.describe(): text { return upper() }
+head(s: text): text { return s[..4].trim_end() }
+tail(xs: i32[]): i32[] { return xs[1..] }
 main() {
   stdo.line(NAME.trim())
   stdo.line(NAME.trim_start())
@@ -48,10 +48,10 @@ main() {
   for n in middle { stdo.line(n) }
   copied := clone xs[(1 + 1)..]
   copied.push(50)
-  stdo.line(xs.len)
-  stdo.line(copied.len)
+  stdo.line(xs.len())
+  stdo.line(copied.len())
   rest := tail(xs)
-  stdo.line(rest.len)
+  stdo.line(rest.len())
   value, err := checked {
     stdo.line(line[1..100])
     return 1
@@ -63,8 +63,8 @@ main() {
   stdo.line(label.describe()
     .trim()
     .to_lowercase())
-  tasks: [Async<(string?, error?)>] = []
-  stdo.line(tasks.len)
-  q := Queue<(i32, string)>:new()
+  tasks: Async<(text?, error?)>[] = []
+  stdo.line(tasks.len())
+  q := Queue<(i32, text)>:new()
   q.close()
 }

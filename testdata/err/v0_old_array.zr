@@ -1,0 +1,1 @@
+main() { xs: [i32] = [] } // ERROR: usa T[]: [T] ya no existe

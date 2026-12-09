@@ -1,5 +1,5 @@
 read(f: () => i32): i32 => f()
-borrowed(text: string): () => string {
+borrowed(text: text): () => text {
   return () => "{text}" // ERROR: la arrow escapa y text es un préstamo
 }
 missing(): i32 {
@@ -32,7 +32,7 @@ exclusive() {
   stdo.line(n) // ERROR: préstamo activo de una arrow
   stdo.line(read(f)) // ERROR: la arrow necesita &
 }
-alias(): () => string {
+alias(): () => text {
   text := "owned"
   f := () => "{text}"
   g := f
@@ -41,11 +41,11 @@ alias(): () => string {
 }
 struct Holder { f: () => i32 }
 copy(h: Holder): Holder { return h } // ERROR: todavía no: copiar una función desde un préstamo
-conflict(f: () => i32, xs: &[i32]): i32 { xs.push(3); return f() }
+conflict(f: () => usize, xs: &i32[]): usize { xs.push(3); return f() }
 main() {
   xs := [1, 2]
-  stdo.line(conflict(() => xs.len, xs)) // ERROR: préstamo activo
-  wrong: (i32) => i32 = (x: string) => 1 // ERROR: esperaba (i32) => i32
+  stdo.line(conflict(() => xs.len(), xs)) // ERROR: préstamo activo
+  wrong: (i32) => i32 = (x: text) => 1 // ERROR: esperaba (i32) => i32
   noClone := () => 1
   c := clone noClone // ERROR: todavía no: clone de una función
 }
@@ -61,13 +61,13 @@ loopMove() {
     f()
   }
 }
-methodEscape(): *() => string {
+methodEscape(): *() => text {
   text := "owned"
   f := () => "{text}"
   stdo.line(text) // ERROR: text ya no tiene valor
   return keep(f)
 }
-keep(f: *() => string): *() => string { return f }
+keep(f: *() => text): *() => text { return f }
 conditionalLoan() {
   n := 1
   f: () => i32 = true ? () => n : () => n

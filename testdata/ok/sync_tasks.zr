@@ -22,7 +22,7 @@ main() {
   b := second.result()
   stdo.line(a + b)
   stdo.line(producer.wait())
-  handoff := Queue<string>:new()
+  handoff := Queue<text>:new()
   sender := clone handoff
   task := async sender.post("mano a mano")
   stdo.line(handoff.next())

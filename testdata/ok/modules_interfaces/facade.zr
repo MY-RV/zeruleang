@@ -1,4 +1,4 @@
 import { Item } from "./models"
-interface Local { describe(): string }
-apply(x: Local): string => x.describe()
-itn run(): string => apply(Item { name: "local" })
+interface Local { describe(): text }
+apply(x: Local): text => x.describe()
+itn run(): text => apply(Item { name: "local" })

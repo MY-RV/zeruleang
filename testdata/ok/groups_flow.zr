@@ -1,6 +1,6 @@
 struct Item { }
-struct Buckets { left: [i32], right: [i32] }
-stamp(label: string, value: i32): i32 { stdo.line(label); return value }
+struct Buckets { left: i32[], right: i32[] }
+stamp(label: text, value: i32): i32 { stdo.line(label); return value }
 ordered({ first: i32, second: i32 }) { stdo.line("{first} {second}") }
 orderedReturn(): { first: i32, second: i32 } {
   return { second: stamp("return-second", 2), first: stamp("return-first", 1) }
@@ -13,13 +13,13 @@ hidden(args: { value: i32 }) {
 maybe(present: bool): i32? {
   return { if present { return 2 }; return nil }
 }
-view(args: { text: string }) { stdo.line(args.text) }
-both({ left: &[i32], right: &[i32] }) { left.push(2); right.push(3) }
-defaultEdit({ scratch: &[i32] = [1], text: &string = "a" }) {
+view(args: { text: text }) { stdo.line(args.text) }
+both({ left: &i32[], right: &i32[] }) { left.push(2); right.push(3) }
+defaultEdit({ scratch: &i32[] = [1], text: &text = "a" }) {
   scratch.push(2)
-  stdo.line("{scratch.len} {text}")
+  stdo.line("{scratch.len()} {text}")
 }
-optionalEdit({ text?: &string }) { stdo.line(text) }
+optionalEdit({ text?: &text }) { stdo.line(text) }
 main() {
   ordered({ second: stamp("call-second", 2), first: stamp("call-first", 1) })
   { second, first } := orderedReturn()
@@ -43,7 +43,7 @@ main() {
   stdo.line("{a} {b} {maybe(true)} {maybe(false)}")
   failure := { return error("block-error") }
   stdo.line(failure)
-  typed := { values: [i32] = [1, 2]; return values.len }
+  typed := { values: i32[] = [1, 2]; return values.len() }
   stdo.line(typed)
   for i in 0..3 {
     value: i32 = {
@@ -55,7 +55,7 @@ main() {
   }
   buckets := Buckets { left: [1], right: [1] }
   both({ right: buckets.right, left: buckets.left })
-  stdo.line("{buckets.left.len} {buckets.right.len}")
+  stdo.line("{buckets.left.len()} {buckets.right.len()}")
   saved := orderedReturn()
   { second } = saved
   stdo.line(second)

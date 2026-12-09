@@ -4,7 +4,7 @@ FLAG! := true && !false
 NEG! := -(COUNT + 1)
 TEXT! := "a" + "b"
 SHORT! := false && (1 / 0 == 0)
-struct Settings { retries: i32, name: string, message?: string }
+struct Settings { retries: i32, name: text, message?: text }
 DEFAULTS! := Settings { retries: COUNT + 1, name: TEXT, message: nil }
 RETRIES! := DEFAULTS.retries
 main() {

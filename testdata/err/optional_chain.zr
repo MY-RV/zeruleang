@@ -1,4 +1,4 @@
-struct Job { name: string }
+struct Job { name: text }
 main() {
   j: Job? = nil
   name := j?.name

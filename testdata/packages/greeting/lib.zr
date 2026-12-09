@@ -1,3 +1,3 @@
 import { phrase } from "words"
 import { ToUpperCamelCase } from "rust:heck"
-pub greet(): string { return phrase().to_upper_camel_case() }
+pub greet(): text { return phrase().to_upper_camel_case() }

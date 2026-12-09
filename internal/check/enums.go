@@ -145,7 +145,7 @@ func (c *checker) enumConstant(e syntax.Expr, want ir.Type) ir.Expr {
 
 func (c *checker) constantSyntax(e syntax.Expr) bool {
 	switch e := unparen(e).(type) {
-	case *syntax.IntLit, *syntax.FloatLit, *syntax.BoolLit, *syntax.NilLit:
+	case *syntax.IntLit, *syntax.FloatLit, *syntax.BoolLit, *syntax.RuneLit, *syntax.NilLit:
 		return true
 	case *syntax.StringLit:
 		for _, p := range e.Parts {

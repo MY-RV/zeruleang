@@ -1,6 +1,6 @@
 type Shape = { value: i32 }
 struct Storage { options: Shape } // ERROR: un space no se guarda en campos
-badArray(xs: [Shape]) { } // ERROR: un space no se guarda en arrays
+badArray(xs: Shape[]) { } // ERROR: un space no se guarda en arrays
 badMark(args: &Shape) { } // ERROR: un space no lleva marcas
 badOptional(args: Shape?) { } // ERROR: un space no lleva marcas
 nested(args: { inner: Shape }) { } // ERROR: todavía no: spaces anidados
@@ -11,17 +11,17 @@ recursiveDefault({ value: i32 = recursiveDefault({}) }): i32 { return value } //
 required({ value: i32 }) { }
 returned(): { value: i32 } { return { value: 1 } }
 other({ second: i32 }) { }
-mixed({ value: i32 }, text: string, { second: i32 }) { }
-consumeBoth({ first: *string, second: string }) { }
-exclusive({ first: &[i32], second: &[i32] }) { }
-borrowThenCall({ items: [i32], n: i32 }) { }
-take(xs: *[i32]): i32 { return xs.len }
+mixed({ value: i32 }, text: text, { second: i32 }) { }
+consumeBoth({ first: *text, second: text }) { }
+exclusive({ first: &i32[], second: &i32[] }) { }
+borrowThenCall({ items: i32[], n: usize }) { }
+take(xs: *i32[]): usize { return xs.len() }
 normalReturn(): i32 { return ({ value: 1 }) } // ERROR: esperaba i32
 groupReturn(): { value: i32 } { return {} } // ERROR: falta el campo value
 extraReturn(): { value: i32 } { return { value: 1, extra: 2 } } // ERROR: campo de más: extra
 wrongReturn(): { value: i32 } { return { value: "bad" } } // ERROR: esperaba i32
 normalToGroup(): { value: i32 } { return 1 } // ERROR: esperaba {value: i32}
-doubleReturn(): { first: string, second: string } {
+doubleReturn(): { first: text, second: text } {
   text := "owned"
   return { first: text, second: text } // ERROR: ya no tiene valor
 }

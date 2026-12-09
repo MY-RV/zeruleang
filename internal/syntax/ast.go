@@ -94,7 +94,7 @@ type Param struct {
 	Type     *TypeExpr
 }
 
-// TypeExpr: [&|*](Nombre | [T])[?]
+// TypeExpr: [&|*]Tipo con sufijos [] y ?.
 type TypeExpr struct {
 	Ref      *TypeExpr
 	Function bool
@@ -108,7 +108,7 @@ type TypeExpr struct {
 	Pos      Pos
 	Mark     string // "", "&", "*"
 	Name     string
-	Elem     *TypeExpr // [T]
+	Elem     *TypeExpr // T[]
 	Optional bool
 	Elems    []*TypeExpr // retorno múltiple
 }
@@ -225,6 +225,13 @@ type BoolLit struct {
 }
 
 type NilLit struct{ Pos Pos }
+
+type RuneLit struct {
+	Pos   Pos
+	Value string
+}
+
+func (e *RuneLit) ExprPos() Pos { return e.Pos }
 
 // StringLit: partes literales y expresiones interpoladas ("hola {name}").
 type StringLit struct {

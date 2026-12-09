@@ -1,5 +1,5 @@
-read(text: string): string { return clone text }
-borrowed(text: string) {
+read(text: text): text { return clone text }
+borrowed(text: text) {
   t := async read(text) // ERROR: no puede capturar el préstamo // WARNING: tarea huérfana
 }
 main() {
@@ -10,7 +10,7 @@ main() {
   bad := async(): i32 if true => 1 // ERROR: falta return // WARNING: tarea huérfana
 }
 
-interface Textual { [string](): string }
+interface Textual { [text](): text }
 printBorrowed(value: Textual) {
  t := async stdo.line(value) // ERROR: la tarea no puede capturar el préstamo
  t.wait()

@@ -1,18 +1,18 @@
-struct Job { name: string }
-struct Queue { jobs: [Job] }
+struct Job { name: text }
+struct Queue { jobs: Job[] }
 &Queue.add(j: *Job) { this.jobs.push(j) }
-add(xs: &[Job], j: *Job) { xs.push(j) }
-read(xs: [Job]): string { return xs[0].name }
-keep(xs: *[Job]): [Job] { return xs }
+add(xs: &Job[], j: *Job) { xs.push(j) }
+read(xs: Job[]): text { return xs[0].name }
+keep(xs: *Job[]): Job[] { return xs }
 struct Vec { len: i32 }
 Vec.push(): i32 { return this.len }
 Vec.len(): i32 { return this.len }
 main() {
-  jobs: [Job] = []
+  jobs: Job[] = []
   add(jobs, Job { name: "a" })
   stdo.line(read(jobs))
   moved := keep(jobs)
-  stdo.line("{moved.len} {moved[0].name}")
+  stdo.line("{moved.len()} {moved[0].name}")
   queues := [Queue { jobs: [] }]
   queues[0].add(Job { name: "b" })
   queues[0].jobs.push(Job { name: "c" })
@@ -24,6 +24,6 @@ main() {
   saved[0].name = "saved"
   stdo.line("{queues[0].jobs[0].name} {saved[0].name}")
   lengths := [Vec { len: 7 }]
-  stdo.line("{lengths.len} {lengths[0].len} {lengths[0].len()} {lengths[0].push()}")
+  stdo.line("{lengths.len()} {lengths[0].len} {lengths[0].len()} {lengths[0].push()}")
   for j in [Job { name: "inline" }] { stdo.line(j.name) }
 }

@@ -1,5 +1,5 @@
-struct Job { name: string; count?: i32 }
-&Job.rename(name: string) { this.name = name }
+struct Job { name: text; count?: i32 }
+&Job.rename(name: text) { this.name = name }
 needs(j: *Job?) { }
 main() {
   j: Job? = nil
@@ -14,7 +14,7 @@ main() {
   }
   job := Job { name: "x" }
   if job.count != nil { stdo.line(job.count + 1) } // ERROR: puede estar vacío
-  xs: [i32?] = [nil]
+  xs: i32?[] = [nil]
   if xs[0] != nil { stdo.line(xs[0] + 1) } // ERROR: puede estar vacío
 }
 

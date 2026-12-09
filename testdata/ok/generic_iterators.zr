@@ -1,12 +1,12 @@
 struct Box<T> { v: T }
-struct Count<T> { values: [T], index: i32 }
+struct Count<T> { values: T[], index: usize }
 &Count<T>.next(): T? {
-  if index == values.len { return nil }
+  if index == values.len() { return nil }
   value := values[index]
   index += 1
   return value
 }
-struct Items<T> { values: [T] }
+struct Items<T> { values: T[] }
 Items<T>.[iterator](): Iterator<T> { return Count<T> { values, index: 0 } }
 show<T: Stringable, I: Iterator<T>>(cursor: I) {
   for x in cursor { stdo.write("{x} ") }
@@ -18,16 +18,16 @@ showAll<T: Stringable, I: Iterable<T>>(items: I) {
 }
 main() {
   stdo.line(first(Count<i32> { values: [9], index: 0 }))
-  items := Items<string> { values: ["a", "b"] }
+  items := Items<text> { values: ["a", "b"] }
   for x in items { stdo.write(x) }
   stdo.line()
-  show<string, Count<string>>(Count<string> { values: ["c", "d"], index: 0 })
-  showAll<string, Items<string>>(items)
-  showAll<i32, [i32]>([4, 5])
-  abstract: Iterable<string> = items
+  show<text, Count<text>>(Count<text> { values: ["c", "d"], index: 0 })
+  showAll<text, Items<text>>(items)
+  showAll<i32, i32[]>([4, 5])
+  abstract: Iterable<text> = items
   for x in abstract { stdo.write(x) }
   stdo.line()
-  cursor: Iterator<string> = Count<string> { values: ["e", "f"], index: 0 }
+  cursor: Iterator<text> = Count<text> { values: ["e", "f"], index: 0 }
   head := cursor.next()
   stdo.line(head)
   for x in cursor { stdo.write(x) }

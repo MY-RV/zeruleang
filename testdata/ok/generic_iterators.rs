@@ -50,7 +50,7 @@ struct Box<T: ::std::clone::Clone + 'static> {
 #[derive(Clone)]
 struct Count<T: ::std::clone::Clone + 'static> {
     values: Vec<T>,
-    index: i32,
+    index: usize,
 }
 
 #[derive(Clone)]
@@ -60,18 +60,18 @@ struct Items<T: ::std::clone::Clone + 'static> {
 
 impl<T: ::std::clone::Clone + 'static> Count<T> {
     fn next(&mut self) -> Option<T> {
-        if self.index == ((self.values).len() as i32) {
+        if self.index == ((self.values).len()) {
             return None;
         }
         let value: T = ((self.values)[(self.index) as usize]).clone();
-        self.index += 1;
+        self.index += 1usize;
         return Some(value);
     }
 }
 
 impl<T: ::std::clone::Clone + 'static> Items<T> {
     fn __zr_iterator(&self) -> crate::__ZrIterator<T> {
-        return crate::__ZrIterator(::std::boxed::Box::new(Count::<T> { values: (&(self.values)).to_vec(), index: 0 }));
+        return crate::__ZrIterator(::std::boxed::Box::new(Count::<T> { values: (&(self.values)).to_vec(), index: 0usize }));
     }
 }
 
@@ -106,13 +106,13 @@ fn showAll<T: ::std::clone::Clone + 'static + ::std::fmt::Display, I: ::std::clo
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    println!("{}", (first::<i32, Count<i32>>(&(Count::<i32> { values: vec![9], index: 0 }))).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{}", (first::<i32, Count<i32>>(&(Count::<i32> { values: vec![9], index: 0usize }))).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let items: Items<String> = Items::<String> { values: vec![String::from("a"), String::from("b")] };
     for x in items.__zr_iterator() {
         print!("{}", x);
     }
     println!();
-    show::<String, Count<String>>(&(Count::<String> { values: vec![String::from("c"), String::from("d")], index: 0 }));
+    show::<String, Count<String>>(&(Count::<String> { values: vec![String::from("c"), String::from("d")], index: 0usize }));
     showAll::<String, Items<String>>(&(items));
     showAll::<i32, Vec<i32>>(&((&(vec![4, 5])).to_vec()));
     let r#abstract: crate::__ZrIterable<String> = { let __zr_tmp_0 = items; crate::__ZrIterable(::std::rc::Rc::new(move || crate::__ZrIterableTrait::zr_iterator(&__zr_tmp_0))) };
@@ -120,7 +120,7 @@ fn zr_main() {
         print!("{}", x);
     }
     println!();
-    let mut cursor: crate::__ZrIterator<String> = crate::__ZrIterator(::std::boxed::Box::new(Count::<String> { values: vec![String::from("e"), String::from("f")], index: 0 }));
+    let mut cursor: crate::__ZrIterator<String> = crate::__ZrIterator(::std::boxed::Box::new(Count::<String> { values: vec![String::from("e"), String::from("f")], index: 0usize }));
     let head: Option<String> = cursor.next();
     println!("{}", (head).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     for x in cursor {

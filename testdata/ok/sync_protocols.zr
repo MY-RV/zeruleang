@@ -16,7 +16,7 @@ main() {
   for value in numbers { stdo.line(value) }
   for value in numbers { stdo.line(value) }
   for value in forward(factory()) { stdo.line(value) }
-  jobs := Queue<string>:new({ size: 1 })
+  jobs := Queue<text>:new({ size: 1 })
   post(jobs, "genérico")
   jobs.close()
   for job in jobs { stdo.line(job) }

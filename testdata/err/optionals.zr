@@ -8,9 +8,9 @@ main() {
   stdo.line(nil == nil)         // ERROR: nil necesita un tipo opcional
   if 1 { }                      // ERROR: la condición debe ser bool
   if true && 1 { }              // ERROR: la condición debe ser bool
-  error(1)                      // ERROR: esperaba string
-  error()                       // ERROR: error() recibe un mensaje string
-  error("a", "b")             // ERROR: error() recibe un mensaje string
+  error(1)                      // ERROR: esperaba text
+  error()                       // ERROR: error() recibe un mensaje text
+  error("a", "b")             // ERROR: error() recibe un mensaje text
   stdo.line(error("a") == error("b")) // ERROR: error solo se compara con nil
   stdo.line(error("a") + error("b")) // ERROR: no aplica a error
   stdo.line(error("a") == nil) // ERROR: nil solo se compara con T?

@@ -469,11 +469,7 @@ func (ps *parser) typeAtom() *TypeExpr {
 		}
 		ps.expect(RBRACE)
 	} else if ps.at(LBRACK) {
-		ps.next()
-		ps.skipNewlines()
-		te.Elem = ps.typeExpr()
-		ps.skipNewlines()
-		ps.expect(RBRACK)
+		ps.fail(ps.tok().Pos, "usa T[]: [T] ya no existe")
 	} else if ps.at(STRING) || ps.at(INT) || ps.at(SUB) || ps.at(TRUE) || ps.at(FALSE) {
 		te.Literal = ps.unary()
 	} else {
@@ -486,9 +482,17 @@ func (ps *parser) typeAtom() *TypeExpr {
 			te.Args = ps.typeArgs()
 		}
 	}
-	if ps.at(QUESTION) {
-		ps.next()
-		te.Optional = true
+	for ps.at(QUESTION) || ps.at(LBRACK) && ps.peek(1) == RBRACK {
+		if ps.at(QUESTION) {
+			ps.next()
+			te.Optional = true
+		} else {
+			ps.next()
+			ps.next()
+			mark := te.Mark
+			te.Mark = ""
+			te = &TypeExpr{Pos: te.Pos, Elem: te, Mark: mark}
+		}
 	}
 	return te
 }
@@ -1061,9 +1065,12 @@ func (ps *parser) primary() Expr {
 	case NIL:
 		ps.next()
 		return &NilLit{Pos: t.Pos}
+	case RUNE:
+		ps.next()
+		return &RuneLit{Pos: t.Pos, Value: t.Text}
 	case STRING:
 		ps.next()
-		return &StringLit{Pos: t.Pos, Parts: ps.stringParts(t.Text, Pos{t.Pos.Line, t.Pos.Col + 1})}
+		return &StringLit{Pos: t.Pos, Parts: ps.stringParts(t.Text, Pos{t.Pos.Line, t.Pos.Col + 1}, t.ContentPositions)}
 	case LBRACK:
 		ps.next()
 		oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
@@ -1137,7 +1144,7 @@ func (ps *parser) structLit(t Token) Expr {
 
 // stringParts separa "hola {name}!" en partes. raw es el contenido sin comillas y
 // start la posición de su primer byte.
-func (ps *parser) stringParts(raw string, start Pos) []StrPart {
+func (ps *parser) stringParts(raw string, start Pos, positions []Pos) []StrPart {
 	var parts []StrPart
 	var lit strings.Builder
 	flush := func() {
@@ -1146,36 +1153,34 @@ func (ps *parser) stringParts(raw string, start Pos) []StrPart {
 			lit.Reset()
 		}
 	}
-	at := func(i int) Pos { return Pos{start.Line, start.Col + i} }
-	for i := 0; i < len(raw); {
-		c := raw[i]
-		switch {
-		case c == '\\' && i+1 < len(raw):
-			switch raw[i+1] {
-			case 'n':
-				lit.WriteByte('\n')
-			case 't':
-				lit.WriteByte('\t')
-			case 'r':
-				lit.WriteByte('\r')
-			case '0':
-				lit.WriteByte(0)
-			case '\\', '"', '{', '}':
-				lit.WriteByte(raw[i+1])
-			default:
-				*ps.errs = append(*ps.errs, Error{Pos: at(i), Msg: fmt.Sprintf("escape desconocido \\%c", raw[i+1])})
+	at := func(i int) Pos {
+		if i < len(positions) {
+			return positions[i]
+		}
+		p := start
+		for j := 0; j < i && j < len(raw); j++ {
+			if raw[j] == '\n' {
+				p.Line++
+				p.Col = 1
+			} else {
+				p.Col++
 			}
-			i += 2
-		case c == '{' && i+1 < len(raw) && raw[i+1] == '{':
-			lit.WriteByte('{')
-			i += 2
-		case c == '}' && i+1 < len(raw) && raw[i+1] == '}':
-			lit.WriteByte('}')
-			i += 2
-		case c == '{':
+		}
+		return p
+	}
+	for i := 0; i < len(raw); {
+		switch raw[i] {
+		case '\\':
+			v, n, _ := escape(raw, i, false)
+			lit.WriteString(v)
+			i += n
+		case '{':
+			if i+1 < len(raw) && raw[i+1] == '{' {
+				i += 2
+				continue
+			}
 			j := matchBrace(raw, i)
 			if j < 0 {
-				*ps.errs = append(*ps.errs, Error{Pos: at(i), Msg: "{ sin cerrar en el string (para una llave literal usa {{)"})
 				return parts
 			}
 			flush()
@@ -1183,7 +1188,33 @@ func (ps *parser) stringParts(raw string, start Pos) []StrPart {
 			if strings.TrimSpace(inner) == "" {
 				*ps.errs = append(*ps.errs, Error{Pos: at(i), Msg: "interpolación vacía {}"})
 			} else {
-				toks := Lex(inner, at(i+1), ps.errs)
+				var lexicalErrors []Error
+				toks := Lex(inner, at(i+1), &lexicalErrors)
+				// Lex positions in an interpolation span dedented lines; map them back.
+				innerStart := at(i + 1)
+				mapped := make(map[Pos]Pos, len(inner)+1)
+				pos := innerStart
+				for rel := 0; rel <= len(inner); rel++ {
+					mapped[pos] = at(i + 1 + rel)
+					if rel < len(inner) {
+						if inner[rel] == '\n' {
+							pos.Line++
+							pos.Col = 1
+						} else {
+							pos.Col++
+						}
+					}
+				}
+				for k := range toks {
+					if original, ok := mapped[toks[k].Pos]; ok {
+						toks[k].Pos = original
+					}
+					for n, contentPos := range toks[k].ContentPositions {
+						if original, ok := mapped[contentPos]; ok {
+							toks[k].ContentPositions[n] = original
+						}
+					}
+				}
 				sub := &parser{toks: toks, errs: ps.errs, structNames: ps.structNames}
 				func() {
 					defer func() {
@@ -1202,11 +1233,10 @@ func (ps *parser) stringParts(raw string, start Pos) []StrPart {
 				}()
 			}
 			i = j + 1
-		case c == '}':
-			*ps.errs = append(*ps.errs, Error{Pos: at(i), Msg: "} suelto en el string (para una llave literal usa }})"})
+		case '}':
 			i++
 		default:
-			lit.WriteByte(c)
+			lit.WriteByte(raw[i])
 			i++
 		}
 	}
@@ -1226,11 +1256,44 @@ func matchBrace(s string, i int) int {
 			if depth == 0 {
 				return j
 			}
-		case '"':
-			for j++; j < len(s) && s[j] != '"'; j++ {
-				if s[j] == '\\' {
+		case '"', '\'', '`':
+			j = quotedEnd(s, j)
+			if j < 0 {
+				return -1
+			}
+		case '/':
+			if j+1 < len(s) && s[j+1] == '/' {
+				for j < len(s) && s[j] != '\n' {
 					j++
 				}
+			}
+			if j+1 < len(s) && s[j+1] == '*' {
+				end := strings.Index(s[j+2:], "*/")
+				if end < 0 {
+					return -1
+				}
+				j += end + 3
+			}
+		}
+	}
+	return -1
+}
+
+// quotedEnd skips a nested literal, including interpolations of its own.
+func quotedEnd(s string, start int) int {
+	delimiter := s[start]
+	for j := start + 1; j < len(s); j++ {
+		if s[j] == '\\' {
+			j++
+			continue
+		}
+		if s[j] == delimiter {
+			return j
+		}
+		if s[j] == '{' && delimiter != '\'' {
+			j = matchBrace(s, j)
+			if j < 0 {
+				return -1
 			}
 		}
 	}
@@ -1544,9 +1607,12 @@ func (ps *parser) methodName() (string, bool) {
 		ps.expect(RBRACK)
 		name = "[]"
 	} else if t.Kind != IDENT && precOf(t.Kind) == 0 && t.Kind != NOT {
-		ps.fail(t.Pos, "protocolo desconocido; usa [string], [iterator] o un operador")
+		ps.fail(t.Pos, "protocolo desconocido; usa [text], [iterator] o un operador")
 	}
 	ps.expect(RBRACK)
+	if name == "string" {
+		ps.fail(t.Pos, "usa [text]: [string] ya no existe")
+	}
 	return "[" + name + "]", true
 }
 

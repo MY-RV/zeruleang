@@ -71,7 +71,7 @@ func TestGolden(t *testing.T) {
 	}
 }
 
-var errMark = regexp.MustCompile(`// ERROR: (.*?)(?:\s+// WARNING:|$)`)
+var errMark = regexp.MustCompile(`// ERROR: (.*?)(?:\s+// WARNING:|\s+\*/|$)`)
 var diagLine = regexp.MustCompile(`^(.+):(\d+):\d+: error: (.*)$`)
 
 type errorLine struct {

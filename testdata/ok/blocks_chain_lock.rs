@@ -445,7 +445,7 @@ async fn zr_main() {
         let mut __zr_lock_23 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_24).inner), "__zr_key_24"));
         let __zr_locked_25 = &mut *__zr_lock_23;
         {
-            println!("{}", (((*__zr_locked_25)).len() as i32));
+            println!("{}", (((*__zr_locked_25)).len()));
         }
     };
     let (a, ea) = {

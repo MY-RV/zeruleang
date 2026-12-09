@@ -176,7 +176,7 @@ fn zr_main() {
         println!("{}", (*__zr_live_28));
         __zr_live_29.0 = ::std::option::Option::Some(vec![1]);
         add(&mut (*__zr_live_29));
-        println!("{}", (((*__zr_live_29)).len() as i32));
+        println!("{}", (((*__zr_live_29)).len()));
         __zr_live_30.0 = ::std::option::Option::Some(Counter { value: 0 });
         (*__zr_live_30).finish();
         println!("{}", (*__zr_live_30).value);

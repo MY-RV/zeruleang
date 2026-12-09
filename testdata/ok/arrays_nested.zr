@@ -1,19 +1,19 @@
-empty(): [[i32]] { return [] }
-width(xs: [[i32]]): i32 { return xs[0].len }
+empty(): i32[][] { return [] }
+width(xs: i32[][]): usize { return xs[0].len() }
 main() {
-  rows: [[i32]] = [[], [1, 2],]
+  rows: i32[][] = [[], [1, 2],]
   rows[0].push(4)
   rows[1][0] += 5
   rows.push([7, 8, 9])
   rows.push([])
   row := rows[1]
   row[0] = 99
-  stdo.line("{rows[1][0]} {row[0]} {width(rows)} {empty().len}")
+  stdo.line("{rows[1][0]} {row[0]} {width(rows)} {empty().len()}")
   for i, values in rows {
-    stdo.line("{i} {values.len}")
+    stdo.line("{i} {values.len()}")
     for v in values { stdo.line(v) }
   }
-  words: [[string]] = [["a"], []]
+  words: text[][] = [["a"], []]
   words[0].push("b")
   copy := clone words
   words[0][0] = "c"

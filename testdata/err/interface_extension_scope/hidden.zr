@@ -1,3 +1,3 @@
 import { Item } from "./model"
 extend { describe } from "./ops.ext"
-itn inspect(x: Item): string => x.describe()
+itn inspect(x: Item): text => x.describe()

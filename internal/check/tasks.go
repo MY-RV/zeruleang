@@ -168,13 +168,13 @@ func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.T
 	arr, ok := x.Type().(*ir.Array)
 	if !ok {
 		if x.Type() != ir.Invalid {
-			c.errf(call.Pos, "Async:%s necesita [Async<T>]", sel.Name)
+			c.errf(call.Pos, "Async:%s necesita Async<T>[]", sel.Name)
 		}
 		return bad
 	}
 	a, ok := arr.Elem.(*ir.Async)
 	if !ok {
-		c.errf(call.Pos, "Async:%s necesita [Async<T>]", sel.Name)
+		c.errf(call.Pos, "Async:%s necesita Async<T>[]", sel.Name)
 		return bad
 	}
 	t := a.Elem

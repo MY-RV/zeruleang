@@ -3,13 +3,13 @@ package syntax
 import "testing"
 
 func TestStructsAndMethods(t *testing.T) {
-	f, errs := Parse(`Job.describe(): string { return "{this.name}" }
-&Job.rename(n: string) { this.name = n }
-*Job.finish(): string { return this.name }
-Job:new(id: i64, name: string): Job { return Job { id, name } }
+	f, errs := Parse(`Job.describe(): text { return "{this.name}" }
+&Job.rename(n: text) { this.name = n }
+*Job.finish(): text { return this.name }
+Job:new(id: i64, name: text): Job { return Job { id, name } }
 struct Job {
-  id!: i64; name: string
-  extra?: string
+  id!: i64; name: text
+  extra?: text
 }
 main() {
   j := Job:new(1, "build")
@@ -73,7 +73,7 @@ main() {
 func TestImportsAndVisibility(t *testing.T) {
 	f, errs := Parse(`main() { j := Work { name: "x" } }
 import { Job as Work, greet } from "./util/jobs"
-itn struct Job { prv id: i32; pub name: string; loc note?: string }
+itn struct Job { prv id: i32; pub name: text; loc note?: text }
 prv Job.secret(): i32 { return this.id }
 `)
 	if len(errs) != 0 {
@@ -88,5 +88,46 @@ prv Job.secret(): i32 { return this.id }
 	}
 	if _, ok := f.Funcs[0].Body.Stmts[0].(*DeclStmt).Value.(*StructLit); !ok {
 		t.Fatal("imported alias literal before import not parsed")
+	}
+}
+
+func TestMultilineTextIndentation(t *testing.T) {
+	cases := []struct{ name, literal, want string }{
+		{"spaces", "`\n    first\n      second\n\n    last\n    `", "first\n  second\n\nlast"},
+		{"tabs", "`\n\tfirst\n\t\tsecond\n\t`", "first\n\tsecond"},
+		{"inline opening", "`first\n  second\n  `", "first\n  second\n  "},
+		{"inline closing", "`\n  first`", "\n  first"},
+		{"trailing code", "`\n  first\n  ` + \"suffix\"", "\n  first\n  "},
+		{"empty", "`\n  `", ""},
+		{"whitespace line", "`\n    first\n  \n    last\n    `", "first\n\nlast"},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			f, errs := Parse("main() { value := " + tt.literal + "\n}")
+			if len(errs) != 0 {
+				t.Fatal(errs)
+			}
+			expr := f.Funcs[0].Body.Stmts[0].(*DeclStmt).Value
+			if binary, ok := expr.(*Binary); ok {
+				expr = binary.X
+			}
+			lit := expr.(*StringLit)
+			got := ""
+			for _, p := range lit.Parts {
+				got += p.Lit
+			}
+			if got != tt.want {
+				t.Fatalf("want %q, got %q", tt.want, got)
+			}
+		})
+	}
+}
+
+func TestMalformedLiteralsDoNotPanic(t *testing.T) {
+	for _, src := range []string{"\"{x\"", "\"{\"", "\"\\u", "\"\\x", "'\\u'", "'", "`{missing`,", "\"{f(\"unterminated)}\"", "\"{x\n}\""} {
+		_, errs := Parse("main() { x := " + src + "\n}")
+		if len(errs) == 0 {
+			t.Errorf("accepted malformed %q", src)
+		}
 	}
 }

@@ -1,0 +1,9 @@
+main() {
+  empty := '' // ERROR: exactamente un escalar Unicode
+  multiple := 'ab' // ERROR: exactamente un escalar Unicode
+  multipleUnicode := 'Ƕ00' // ERROR: exactamente un escalar Unicode
+  grapheme := '👨‍👩‍👧‍👦' // ERROR: exactamente un escalar Unicode
+  surrogate := '\u00D800' // ERROR: escalar Unicode válido
+  high := '\u110000' // ERROR: escalar Unicode válido
+  escape := '\q' // ERROR: escape desconocido \q
+}

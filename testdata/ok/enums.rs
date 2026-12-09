@@ -207,12 +207,11 @@ fn zr_main() {
     for c in (Color::__zr_values_1()).iter() {
         println!("{}", (*c));
     }
-    let n: i32 = ((Grade::__zr_values_13()).len() as i32);
+    let n: usize = ((Grade::__zr_values_13()).len());
     println!("{} {} {}", n, Color::Red == Color::Green, Color::Red != Color::Green);
     let mut colors: Vec<Color> = Color::__zr_values_1().to_vec();
     { let __zr_tmp_16 = Color::Red; (colors).push(__zr_tmp_16); };
     for (i, c) in (&(colors)).iter().enumerate() {
-        let i: i32 = i as i32;
         println!("{}: {}", i, (*c));
     }
     let (k, err) = Code::__zr_from_key_6("Ok");

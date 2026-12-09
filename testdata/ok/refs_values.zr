@@ -1,7 +1,7 @@
 struct Counter { n: i32 }
 &Counter.add(n: i32) { this.n += n }
 Counter.get(): i32 { return this.n }
-struct Team { name: string; store: ref Counter }
+struct Team { name: text; store: ref Counter }
 struct Pair { a: Counter; b: Counter }
 struct Holder<T> { value: T; other: i32 }
 advance<T>(r: ref Holder<T>) { lock(r.other) { r.other += 1 } }

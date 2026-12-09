@@ -1,14 +1,14 @@
 struct Job {
-  name: string
+  name: text
   attempts?: i32
   enabled?: bool
-  values?: [i32?]
+  values?: i32?[]
 }
-Job.describe(): string { return this.name }
-&Job.rename(name: string) { this.name = name }
-*Job.finish(): string { return this.name }
+Job.describe(): text { return this.name }
+&Job.rename(name: text) { this.name = name }
+*Job.finish(): text { return this.name }
 
-find(xs: [Job], name: string): Job?, error? {
+find(xs: Job[], name: text): Job?, error? {
   for j in xs {
     if j.name == name { return j, nil }
   }
@@ -32,7 +32,7 @@ main() {
   numbers := j.values
   if numbers != nil {
     numbers.push(3)
-    stdo.line("{numbers.len} {numbers[0]} {numbers[1]} {numbers[2]}")
+    stdo.line("{numbers.len()} {numbers[0]} {numbers[1]} {numbers[2]}")
   }
   stdo.line(j.finish())
   stdo.line(jobs[1].name)

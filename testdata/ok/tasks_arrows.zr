@@ -1,4 +1,4 @@
-launch(f: *() => string): Async<string> { return async f() }
+launch(f: *() => text): Async<text> { return async f() }
 failValue(): i32 { raise "value failure" }
 main() {
  recovered := () => { return failValue() } rescue(e) { return 21 }

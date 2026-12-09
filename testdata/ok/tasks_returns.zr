@@ -20,7 +20,7 @@ main() {
     { return# 6 }
   }
   stdo.line(nested.result())
-  empty: Async<[i32]> = Async:all([])
+  empty: Async<i32[]> = Async:all([])
   values := empty.result()
-  stdo.line(values.len)
+  stdo.line(values.len())
 }

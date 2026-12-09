@@ -1,13 +1,13 @@
 interface Getter { as_ref(): i32 }
 struct Thing { n: i32 }
 Thing.as_ref(): i32 => this.n
-interface Named { name(): string }
-interface Greet { greet(other: Named): string }
-struct A { s: string }
-A.name(): string => this.s
+interface Named { name(): text }
+interface Greet { greet(other: Named): text }
+struct A { s: text }
+A.name(): text => this.s
 struct B: Greet {}
-B.greet(other: Named): string => other.name()
-greet(x: Greet, other: Named): string => x.greet(other)
+B.greet(other: Named): text => other.name()
+greet(x: Greet, other: Named): text => x.greet(other)
 main() {
  b: Greet = B {}
  a: Named = A { s: "hello" }

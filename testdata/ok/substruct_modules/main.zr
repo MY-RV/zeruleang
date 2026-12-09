@@ -1,8 +1,8 @@
 import { Usuario as U, make } from "./model"
 struct Usuario_direccion { x: i32 }
-interface Named { full(): string }
-show<T: Named>(x: T): string => x.full()
-accept(d: U.direccion): string => d.full()
+interface Named { full(): text }
+show<T: Named>(x: T): text => x.full()
+accept(d: U.direccion): text => d.full()
 main() {
  u := U:new()
  stdo.line(accept(u.direccion))
@@ -12,7 +12,7 @@ main() {
  stdo.line(U.direccion:new("factory"))
  typed: U.direccion = { calle: "typed", numero: 5 }
  stdo.line(typed)
- xs: [U.direccion] = [{ calle: "array", numero: 6 }]
+ xs: U.direccion[] = [{ calle: "array", numero: 6 }]
  stdo.line(xs[0])
  optional: U.direccion? = { calle: "optional", numero: 7 }
  if optional != nil { stdo.line(optional) }

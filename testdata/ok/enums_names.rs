@@ -248,7 +248,7 @@ fn zr_main() {
     if (err).is_some() {
         return;
     }
-    println!("{} {} {} {}", (a).unwrap().same(), (a).unwrap().copy(), (a).unwrap().value(), ((E::__zr_values_17()).len() as i32));
+    println!("{} {} {} {}", (a).unwrap().same(), (a).unwrap().copy(), (a).unwrap().value(), ((E::__zr_values_17()).len()));
     let r#box: Box = Box { e: (a).unwrap() };
     let box2: Box = r#box;
     println!("{} {}", r#box.e, box2.e);
@@ -267,7 +267,7 @@ fn zr_main() {
     }
     println!("{} {}", (stringCase).unwrap(), (stringCase).unwrap().__zr_data_21());
     let all: ::std::vec::Vec<E> = (if true { E::__zr_values_17().to_vec() } else { E::__zr_values_17().to_vec() });
-    println!("{}", ((all).len() as i32));
+    println!("{}", ((all).len()));
     match true {
         true => {
             voidArrow();
@@ -276,7 +276,7 @@ fn zr_main() {
             println!("wrong");
         },
     }
-    let count: i32 = ((('__zr_blk_27: {
+    let count: usize = ((('__zr_blk_27: {
     match true {
         true => {
             break '__zr_blk_27 vec![E::A];
@@ -285,7 +285,7 @@ fn zr_main() {
             break '__zr_blk_27 vec![E::values];
         },
     }
-})).len() as i32);
+})).len());
     println!("{}", count);
     '__zr_blk_28: for i in 0..2 {
         let x: i32 = ('__zr_blk_29: {

@@ -638,7 +638,7 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 			c.varIterations[out.Var] = lc
 			out.Var.Borrowed = out.Kind == ir.LoopArray
 			if s.Key != "" {
-				out.Key = c.declare(s.Key, s.Pos, ir.I32, true)
+				out.Key = c.declare(s.Key, s.Pos, ir.Usize, true)
 				c.varIterations[out.Key] = lc
 			}
 		}

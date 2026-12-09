@@ -14,12 +14,12 @@ main() {
   stdo.line(!b)
   if b || true { stdo.line("or") }
   if b && true { stdo.line("incorrecto") }
-  values: [bool?] = [nil, false, true]
+  values: bool?[] = [nil, false, true]
   for v in values {
     if v { stdo.line("sí") } else { stdo.line("no") }
   }
   zero: i32? = 0
-  empty: string? = ""
+  empty: text? = ""
   if zero && empty { stdo.line("0 y string presentes") }
   value, err := choose(true)
   if err != nil { return }

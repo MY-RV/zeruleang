@@ -1,0 +1,5 @@
+main() {
+  value := `
+  less // ERROR: la línea tiene menos sangría que el cierre
+    `
+}

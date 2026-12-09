@@ -660,7 +660,7 @@ async fn zr_main() {
         } }
     }
     { let __zr_tmp_28 = String::from("cuatro"); (store.jobs).push(__zr_tmp_28); };
-    println!("{}", ((store.jobs).len() as i32));
+    println!("{}", ((store.jobs).len()));
     let mut released: Vec<i32> = vec![1];
     {
         '__zr_blk_29: {
@@ -680,5 +680,5 @@ async fn zr_main() {
     let discarded: crate::zr_rt::Yield<'_, i32> = observe(&mut released);
     ::std::mem::drop(discarded);
     { let __zr_tmp_34 = 4; (released).push(__zr_tmp_34); };
-    println!("{}", ((released).len() as i32));
+    println!("{}", ((released).len()));
 }

@@ -8,9 +8,9 @@ main() {
   a: String = first()
   b: Vec = second()
   c: Option = first()
-  text: string? = "ok"
-  xs: [i32] = [a.id, b.id, c.id]
-  stdo.line(xs.len)
+  text: text? = "ok"
+  xs: i32[] = [a.id, b.id, c.id]
+  stdo.line(xs.len())
   stdo.line(text)
   stdo.line(jobs())
   stdo.line(special())

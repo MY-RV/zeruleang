@@ -3,11 +3,11 @@ make(): &() => i32 {
   n := 0
   return () => { n += 1; return n }
 }
-consume(): *() => string {
+consume(): *() => text {
   text := "once"
   return () => text
 }
-nested(): *() => () => string {
+nested(): *() => () => text {
   text := "nested"
   return () => () => "{text}"
 }

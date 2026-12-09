@@ -270,7 +270,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 	typ := e.rustType(owner, false)
 	impl := func(trait string) { e.line(""); e.line("impl%s %s for %s {", params, trait, typ); e.ind++ }
 	end := func() { e.ind--; e.line("}") }
-	if f := methods["[string]"]; f != nil {
+	if f := methods["[text]"]; f != nil {
 		impl("::std::fmt::Display")
 		e.line("fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { write!(f, \"{}\", self.%s()) }", e.funcName(f))
 		end()

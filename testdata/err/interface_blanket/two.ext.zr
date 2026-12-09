@@ -1,2 +1,2 @@
 import { B } from "./model"
-B.greet(): string => "two"
+B.greet(): text => "two"

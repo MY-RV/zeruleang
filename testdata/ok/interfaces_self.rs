@@ -60,7 +60,7 @@ struct Small {
 
 impl Item {
     fn test(&self, xs: &[Item]) -> bool {
-        return ((xs).len() as i32) == 1 && (xs)[(0) as usize].n == self.n;
+        return ((xs).len()) == 1usize && (xs)[(0) as usize].n == self.n;
     }
 
     fn optional(&self, other: &Option<Item>) -> bool {
@@ -138,6 +138,6 @@ fn zr_main() {
     println!("{}", staticOwn(&item));
     println!("{}", item.name);
     let copies: Vec<::std::boxed::Box<dyn Batch>> = staticCopies(&item);
-    println!("{}", ((copies).len() as i32));
+    println!("{}", ((copies).len()));
     println!("{}", smallOptional(&(Small { n: 4 })));
 }

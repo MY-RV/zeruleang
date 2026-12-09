@@ -29,12 +29,12 @@ fn zr_main() {
     let ys: Vec<i32> = (&(xs)).to_vec();
     let mut moved: Vec<i32> = xs;
     { let __zr_tmp_0 = 8; (moved).push(__zr_tmp_0); };
-    println!("{} {}", ((ys).len() as i32), ((moved).len() as i32));
+    println!("{} {}", ((ys).len()), ((moved).len()));
     let kept: Vec<i32> = keep(moved);
     println!("{}", sumLater(&(kept)));
     let mut empty: Vec<i32> = vec![];
     empty = vec![];
-    println!("{} {}", sumLater(&(vec![])), ((empty).len() as i32));
+    println!("{} {}", sumLater(&(vec![])), ((empty).len()));
     let mut restored: Vec<i32> = vec![4];
     let destination: Vec<i32> = restored;
     restored = vec![5];
@@ -60,7 +60,7 @@ fn zr_main() {
     let more: Vec<String> = vec![extra];
     println!("{} {}", ((words)[(2) as usize]).as_str(), ((more)[(0) as usize]).as_str());
     let copied: Vec<i32> = copyView(&(kept));
-    println!("{} {}", ((copied).len() as i32), ((kept).len() as i32));
+    println!("{} {}", ((copied).len()), ((kept).len()));
 }
 
 fn make() -> Vec<i32> {

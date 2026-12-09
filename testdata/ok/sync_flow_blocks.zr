@@ -1,6 +1,6 @@
 import { Queue, Topic } from "zr:sync"
 
-struct Job { id: i32, ok: bool, name: string }
+struct Job { id: i32, ok: bool, name: text }
 
 jobs(): Queue<Job> {
   queue := Queue<Job>:new({ size: "unbounded" })

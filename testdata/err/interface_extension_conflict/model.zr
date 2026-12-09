@@ -1,2 +1,2 @@
 itn struct Item {}
-itn interface Named { describe(): string }
+itn interface Named { describe(): text }

@@ -1,5 +1,5 @@
-struct Item { text: string }
-*Item.finish(): string { return this.text }
+struct Item { text: text }
+*Item.finish(): text { return this.text }
 main() {
   a := Item { text: "a" }
   stdo.line("{a.text} {a.finish()}") // ERROR: préstamos incompatibles

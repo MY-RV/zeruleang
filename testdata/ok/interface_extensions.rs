@@ -14,7 +14,7 @@ fn forward<T: ::std::clone::Clone + 'static + Named>(x: &T) -> String {
     return show::<T>(x);
 }
 
-fn text<T: ::std::clone::Clone + 'static + Textual>(x: &T) -> String {
+fn describeText<T: ::std::clone::Clone + 'static + Textual>(x: &T) -> String {
     return Textual::__zr_contract_protocol(x);
 }
 
@@ -22,7 +22,7 @@ fn main() {
     let item: Item = Item { n: 3 };
     println!("{}", forward::<Item>(&(item)));
     println!("{}", show::<i32>(&(4)));
-    println!("{}", text::<Item>(&(item)));
+    println!("{}", describeText::<Item>(&(item)));
     let value: ::std::boxed::Box<dyn Named> = ::std::boxed::Box::new(Item { n: 5 });
     println!("{}", Named::label(::std::convert::AsRef::<dyn Named>::as_ref(&value)));
     let values: Vec<::std::boxed::Box<dyn Named>> = vec![::std::boxed::Box::new(Item { n: 6 }), ::std::boxed::Box::new(7)];

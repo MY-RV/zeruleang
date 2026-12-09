@@ -21,7 +21,7 @@ fn main() {
     let c: String = first();
     let text: ::std::option::Option<::std::string::String> = ::std::option::Option::Some(::std::string::String::from("ok"));
     let xs: ::std::vec::Vec<i32> = vec![a.id, b.id, c.id];
-    println!("{}", ((xs).len() as i32));
+    println!("{}", ((xs).len()));
     println!("{}", (text).as_ref().map(|v| v.to_string()).unwrap_or_else(|| ::std::string::String::from("nil")));
     println!("{}", jobs());
     println!("{}", special());

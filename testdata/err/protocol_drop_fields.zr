@@ -1,4 +1,4 @@
-struct Lease { name: string }
+struct Lease { name: text }
 Lease.[dispose]() { }
 struct Holder { lease: Lease }
 main() {

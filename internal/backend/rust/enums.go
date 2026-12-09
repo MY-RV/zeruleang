@@ -24,7 +24,7 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	for _, f := range funcs {
 		if f.Owner == en && f.Protocol {
 			customEq = customEq || f.Name == "[==]"
-			customString = customString || f.Name == "[string]"
+			customString = customString || f.Name == "[text]"
 		}
 	}
 	if customEq {

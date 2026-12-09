@@ -3,8 +3,8 @@ struct __zr_Info_data { x: i32 }
 struct Holder { mode: Later }
 enum Info {
  point: Point
- nums: [i32]
- maybe: string?
+ nums: i32[]
+ maybe: text?
  mode: Later
  A = { point: Point { x: 1, y: 2 }, nums: [3, 4], maybe: "yes", mode: Later.B }
  B = { point: Point { x: 5, y: 6 }, nums: [], maybe: nil, mode: Later.C }
@@ -14,10 +14,10 @@ main() {
  a := Info.A
  copy := a
  d := a()
- stdo.line("{a} {copy} {d.point.x} {d.nums.len} {d.maybe} {d.mode}")
+ stdo.line("{a} {copy} {d.point.x} {d.nums.len()} {d.maybe} {d.mode}")
  d.point.x = 8
  d.nums.push(9)
- stdo.line("{a().point.x} {d.point.x} {a().nums.len} {d.nums.len}")
+ stdo.line("{a().point.x} {d.point.x} {a().nums.len()} {d.nums.len()}")
  k, err := Info:fromValue(Info.A())
  if err == nil { stdo.line(k) }
  b, err2 := Info:fromValue(Info.B())

@@ -1,6 +1,6 @@
 // hola.zr: el primer programa de zerulean.
 
-saludo(nombre: string): string {
+saludo(nombre: text): text {
   return "hola, {nombre}"
 }
 
@@ -9,7 +9,7 @@ fib(n: i64): i64 {
   return fib(n - 1) + fib(n - 2)
 }
 
-clasifica(n: i32): string {
+clasifica(n: i32): text {
   if n < 0 {
     return "negativo"
   } elif n == 0 {

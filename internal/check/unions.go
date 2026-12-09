@@ -37,7 +37,7 @@ func (c *checker) unionType(te *syntax.TypeExpr) ir.Type {
 			}
 			x := c.expr(p.Literal, ir.Invalid)
 			if !ir.IsInt(x.Type()) && x.Type() != ir.String && x.Type() != ir.Bool {
-				c.errf(p.Pos, "una unión literal necesita string, entero o bool")
+				c.errf(p.Pos, "una unión literal necesita text, entero o bool")
 				continue
 			}
 			add(ir.UnionMember{Type: x.Type(), Literal: x})

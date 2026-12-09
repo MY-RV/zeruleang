@@ -1,13 +1,13 @@
 import { Topic } from "zr:sync"
-leaks(): Yield<string> {
+leaks(): Yield<text> {
   owner := "local" + "!"
   return fromOwner(owner) // ERROR: préstamo de owner local
 }
-fromOwner(owner: string): Yield<string> { yield owner }
+fromOwner(owner: text): Yield<text> { yield owner }
 main() {
   yield 1 // ERROR: yield solo se usa
   values := Yield<i32>:new(() => {
-    yield "wrong" // ERROR: esperaba i32, llegó string
+    yield "wrong" // ERROR: esperaba i32, llegó text
     deferred := () => { yield 1 } // ERROR: yield solo se usa
     defer { yield 2 } // ERROR: yield solo se usa
   })

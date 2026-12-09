@@ -39,14 +39,14 @@ main() {
   }
 }
 
-parse(s: string): i32?, error? {
+parse(s: text): i32?, error? {
   if s == "" { return nil, error("vacío") }
   return 42, nil
 }
 
-pair(): i32, string { return 3, "descartado" }
+pair(): i32, text { return 3, "descartado" }
 
-ordered(): string, string {
+ordered(): text, text {
   text := "x"
   return clone text, text
 }

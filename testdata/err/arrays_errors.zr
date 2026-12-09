@@ -1,4 +1,4 @@
-view(xs: [i32]) {
+view(xs: i32[]) {
   xs.push(1) // ERROR: préstamo
   xs[0] = 2 // ERROR: préstamo
   for v in xs {
@@ -8,12 +8,12 @@ view(xs: [i32]) {
 main() {
   empty := [] // ERROR: necesita un tipo
   mixed := [1, true] // ERROR: esperaba i32, llegó bool
-  tiny: [u8] = [256] // ERROR: no cabe en u8
+  tiny: u8[] = [256] // ERROR: no cabe en u8
   xs := [1, 2]
   xs[true] = 0 // ERROR: entero
   xs[0.5] = 0 // ERROR: entero
-  xs[0] = "x" // ERROR: esperaba i32, llegó string
-  xs.push("x") // ERROR: esperaba i32, llegó string
+  xs[0] = "x" // ERROR: esperaba i32, llegó text
+  xs.push("x") // ERROR: esperaba i32, llegó text
   xs.push() // ERROR: argumento
   xs.push(1, 2) // ERROR: argumento
   stdo.line(xs) // ERROR: todavía no: imprimir un array
@@ -26,7 +26,7 @@ main() {
   for v in 3 { } // ERROR: array
   xs += [3] // ERROR: no aplica
   bad := 1[0] // ERROR: array
-  xs.len() // ERROR: .len
+  xs.len // ERROR: usa .len()
 }
 
 negativeIndex() {

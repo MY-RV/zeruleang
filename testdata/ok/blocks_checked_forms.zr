@@ -13,7 +13,7 @@ main() {
  stdo.line(err)
  good,ge := checked pick<i32>(7,true)
  if ge == nil { stdo.line(good + 1) }
- bad,be := checked pick<string>("x",false)
+ bad,be := checked pick<text>("x",false)
  stdo.line(be)
  cleaned,ce := checked cleanup()
  stdo.line(ce)

@@ -1,4 +1,4 @@
-finish(f: *() => string): string { return f() }
+finish(f: *() => text): text { return f() }
 main() {
   text := "gone"
   take := () => text

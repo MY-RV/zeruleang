@@ -1,9 +1,9 @@
-struct State { n: i32; items: [i32] }
+struct State { n: i32; items: i32[] }
 struct Lease { id: i32 }
 Lease.[dispose]() { stdo.line("drop {id}") }
 Lease.get(): i32 { return this.id }
-struct Leases { items: [Lease] }
-inspect(items: [Lease]) { stdo.line(items.len) }
+struct Leases { items: Lease[] }
+inspect(items: Lease[]) { stdo.line(items.len()) }
 struct Counter { n: i32 }
 &Counter.add(n: i32) { this.n += n }
 Counter.get(): i32 { return this.n }
@@ -27,14 +27,14 @@ main() {
  lock(c) c.add(2)
  stdo.line(c.get())
  leases := ref(Leases { items: [Lease { id: 1 }] })
- stdo.line(leases.items.len)
+ stdo.line(leases.items.len())
  stdo.line(leases.items[0].id + leases.items[0].id)
  inspect(leases.items)
- { copied := clone leases.items; stdo.line(copied.len) }
+ { copied := clone leases.items; stdo.line(copied.len()) }
  stdo.line("read done")
  numbers := ref([1])
  lock(numbers) { numbers.push(2); numbers[0] += 3 }
- stdo.line(numbers.len)
+ stdo.line(numbers.len())
  stdo.line(numbers[0] + numbers[1])
  taskKey := ref(Lease { id: 7 })
  work := thread { stdo.line(taskKey.id); stdo.line("task") }

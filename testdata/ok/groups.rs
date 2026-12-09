@@ -115,7 +115,7 @@ fn zr_main() {
     let mut items: Vec<i32> = vec![1];
     let name: String = String::from("owned");
     modify(&mut items, name);
-    println!("{}", ((items).len() as i32));
+    println!("{}", ((items).len()));
     let nested: i32 = {
         '__zr_blk_2: {
             if true {

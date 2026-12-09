@@ -1,1 +1,1 @@
-string.describe(): string => "text:{this}"
+text.describe(): text => "text:{this}"

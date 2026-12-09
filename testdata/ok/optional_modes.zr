@@ -1,4 +1,4 @@
-struct Job { name: string }
+struct Job { name: text }
 Job.optional(): Job?, error? { return this, nil }
 inspect(j: Job?) {
   local := j

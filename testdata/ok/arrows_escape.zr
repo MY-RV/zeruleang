@@ -1,5 +1,5 @@
-struct Holder { f: () => string }
-make(): () => string {
+struct Holder { f: () => text }
+make(): () => text {
   text := "hola"
   f := () => "{text}"
   return f
@@ -8,7 +8,7 @@ makeField(): Holder {
   text := "campo"
   return Holder { f: () => "{text}" }
 }
-makeArray(): [() => string] {
+makeArray(): Array<() => text> {
   text := "array"
   return [() => "{text}"]
 }

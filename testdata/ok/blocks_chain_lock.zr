@@ -7,13 +7,13 @@ main() {
   t := thread for (i in 1..4) checked lock(hilo) { hilo.push(i) }
   t.wait()
   for (i in 4..6) lock(lista) { lista.push(i) }
-  lock(lista) stdo.line(lista.len)
+  lock(lista) stdo.line(lista.len())
   a, ea := checked big(2147483647)
   stdo.line("checked f(): {a} {ea}")
   {
     b, eb := checked { return big(2147483647) }
     stdo.line("no llega: {b} {eb}")
   } rescue(e) {
-    stdo.line("checked {{ return f() }}: {e}")
+    stdo.line("checked \{ return f() \}: {e}")
   }
 }

@@ -1,8 +1,8 @@
 import { Named, Item } from "./model"
 extend { greet, echo } from "./ops.ext"
-interface Greetable { greet(): string }
-show<T: Named>(x: T): string => x.greet()
-showGreet<T: Greetable>(x: T): string => x.greet()
+interface Greetable { greet(): text }
+show<T: Named>(x: T): text => x.greet()
+showGreet<T: Greetable>(x: T): text => x.greet()
 main() {
  x := Item { name: "concrete" }
  stdo.line(x.greet())

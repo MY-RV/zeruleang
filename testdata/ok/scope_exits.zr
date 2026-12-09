@@ -1,4 +1,4 @@
-choose(n: i32): string {
+choose(n: i32): text {
   label := if#pick n > 0 {
     for i in 0..3 { if i == n { return#pick "encontrado" } }
     return "positivo"

@@ -3,6 +3,7 @@ package syntax
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -36,6 +37,7 @@ const (
 	INT
 	FLOAT
 	STRING
+	RUNE
 
 	// palabras clave
 	STRUCT
@@ -150,7 +152,7 @@ var puncts = []struct {
 
 var kindNames = map[Kind]string{
 	EOF: "fin de archivo", NEWLINE: "fin de línea", IDENT: "nombre", INT: "entero",
-	FLOAT: "decimal", STRING: "string",
+	FLOAT: "decimal", STRING: "text", RUNE: "rune",
 }
 
 func (k Kind) String() string {
@@ -171,12 +173,13 @@ func (k Kind) String() string {
 }
 
 type Token struct {
-	Label    string
-	HasLabel bool
-	Kind     Kind
-	Text     string // nombre, dígitos, o contenido crudo de un string
-	Suffix   string // sufijo numérico: i64, u8, f32…
-	Pos      Pos
+	ContentPositions []Pos // source positions of string content after dedent
+	Label            string
+	HasLabel         bool
+	Kind             Kind
+	Text             string // nombre, dígitos, o contenido crudo de un string
+	Suffix           string // sufijo numérico: i64, u8, f32…
+	Pos              Pos
 }
 
 type lexer struct {
@@ -191,6 +194,18 @@ type lexer struct {
 // interpolados). Inserta NEWLINE al final de línea como Go.
 func Lex(src string, start Pos, errs *[]Error) []Token {
 	l := &lexer{src: src, line: start.Line, col: start.Col, errs: errs}
+	if !utf8.ValidString(src) {
+		for l.off < len(src) {
+			_, n := utf8.DecodeRuneInString(src[l.off:])
+			if n == 1 && src[l.off] >= 0x80 {
+				l.errf(l.pos(), "el archivo no es UTF-8 válido")
+				break
+			}
+			l.advance(n)
+		}
+		l.emit(EOF, "", l.pos())
+		return l.toks
+	}
 	l.run()
 	return l.toks
 }
@@ -222,8 +237,8 @@ func (l *lexer) needSemi() bool {
 		return false
 	}
 	switch l.toks[len(l.toks)-1].Kind {
-	case IDENT, INT, FLOAT, STRING, TRUE, FALSE, NIL, RETURN, BREAK, CONTINUE,
-		RPAREN, RBRACK, RBRACE:
+	case IDENT, INT, FLOAT, STRING, RUNE, TRUE, FALSE, NIL, RETURN, BREAK, CONTINUE,
+		RPAREN, RBRACK, RBRACE, QUESTION:
 		return true
 	}
 	return false
@@ -269,8 +284,10 @@ func (l *lexer) run() {
 				l.emit(NEWLINE, "", p)
 			}
 			l.advance(len(body))
-		case c == '"':
+		case c == '"' || c == '`':
 			l.lexString(p)
+		case c == '\'':
+			l.lexRune(p)
 		case c >= '0' && c <= '9':
 			l.lexNumber(p)
 		case isIdentStart(rest):
@@ -333,8 +350,8 @@ func isIdentPart(s string) bool {
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 var numSuffixes = map[string]bool{
-	"i8": true, "i16": true, "i32": true, "i64": true,
-	"u8": true, "u16": true, "u32": true, "u64": true, "usize": true,
+	"i8": true, "i16": true, "i32": true, "i64": true, "i128": true, "isize": true,
+	"u8": true, "u16": true, "u32": true, "u64": true, "u128": true, "usize": true,
 	"f32": true, "f64": true,
 }
 
@@ -373,60 +390,214 @@ func (l *lexer) lexNumber(p Pos) {
 		}
 		suffix = l.src[s:l.off]
 		if !numSuffixes[suffix] {
-			l.errf(p, "sufijo numérico desconocido %q (usa i8…i64, u8…u64, f32, f64)", suffix)
+			l.errf(p, "sufijo numérico desconocido %q (usa i8…i128, isize, u8…u128, usize, f32, f64)", suffix)
 			suffix = ""
 		}
 	}
 	l.toks = append(l.toks, Token{Kind: kind, Text: text, Suffix: suffix, Pos: p})
 }
 
-// lexString lee "…". Dentro de {…} puede haber strings anidados: "a {f("x")} b".
+// escape decodes one escape at i. Width is measured in source bytes.
+func escape(src string, i int, runeLiteral bool) (string, int, string) {
+	if i+1 >= len(src) {
+		return "", 1, "escape sin terminar"
+	}
+	c := src[i+1]
+	switch c {
+	case 'n':
+		return "\n", 2, ""
+	case 't':
+		return "\t", 2, ""
+	case 'r':
+		return "\r", 2, ""
+	case '0':
+		return "\x00", 2, ""
+	case '\\', '"', '{', '}':
+		return string(c), 2, ""
+	case '\'':
+		if runeLiteral {
+			return "'", 2, ""
+		}
+	case 'x', 'u':
+		digits := 2
+		if c == 'u' {
+			digits = 6
+		}
+		end := i + 2 + digits
+		for j := i + 2; j < end; j++ {
+			if j >= len(src) {
+				return "", len(src) - i, fmt.Sprintf("\\%c necesita exactamente %d dígitos hexadecimales", c, digits)
+			}
+			if !strings.ContainsRune("0123456789abcdefABCDEF", rune(src[j])) {
+				return "", j - i, fmt.Sprintf("\\%c necesita exactamente %d dígitos hexadecimales", c, digits)
+			}
+		}
+		n, _ := strconv.ParseUint(src[i+2:end], 16, 32)
+		if c == 'x' && n > 0x7f {
+			return "", end - i, "\\x solo admite 00–7F: text siempre es UTF-8 válido"
+		}
+		if c == 'u' && !utf8.ValidRune(rune(n)) {
+			return "", end - i, "\\u necesita un escalar Unicode válido (sin surrogates y hasta 10FFFF)"
+		}
+		return string(rune(n)), end - i, ""
+	}
+	return "", 2, fmt.Sprintf("escape desconocido \\%c", c)
+}
+
+func (l *lexer) lexRune(p Pos) {
+	l.advance(1)
+	var value strings.Builder
+	closed := false
+	for l.off < len(l.src) && l.src[l.off] != '\n' {
+		c := l.src[l.off]
+		if c == '\'' {
+			l.advance(1)
+			closed = true
+			break
+		}
+		if c == '\\' {
+			v, n, msg := escape(l.src, l.off, true)
+			if msg != "" {
+				l.errf(l.pos(), "%s", msg)
+			}
+			value.WriteString(v)
+			l.advance(n)
+		} else {
+			r, n := utf8.DecodeRuneInString(l.src[l.off:])
+			value.WriteRune(r)
+			l.advance(n)
+		}
+	}
+	if !closed {
+		l.errf(p, "literal rune sin cerrar")
+	}
+	if utf8.RuneCountInString(value.String()) != 1 {
+		l.errf(p, "un literal rune debe contener exactamente un escalar Unicode")
+	}
+	l.emit(RUNE, value.String(), p)
+}
+
+// lexString leaves escapes raw for the parser, validates them here, and records
+// original byte positions so dedenting never shifts interpolation diagnostics.
 func (l *lexer) lexString(p Pos) {
-	l.advance(1) // "
+	delimiter := l.src[l.off]
+	l.advance(1)
 	start := l.off
-	depth := 0
+	var positions []Pos
 	for {
-		if l.off >= len(l.src) || l.src[l.off] == '\n' {
-			l.errf(p, "string sin cerrar")
-			l.emit(STRING, l.src[start:l.off], p)
+		if l.off >= len(l.src) || delimiter == '"' && l.src[l.off] == '\n' {
+			l.errf(p, "text sin cerrar")
+			l.emitString(l.src[start:l.off], positions, p, delimiter)
 			return
 		}
 		c := l.src[l.off]
-		switch {
-		case c == '\\':
-			l.advance(2)
-			continue
-		case c == '{' && depth == 0 && l.off+1 < len(l.src) && l.src[l.off+1] == '{':
-			l.advance(2)
-			continue
-		case c == '{':
-			depth++
-		case c == '}' && depth > 0:
-			depth--
-		case c == '"' && depth > 0:
-			l.skipNested()
-			continue
-		case c == '"':
-			l.emit(STRING, l.src[start:l.off], p)
+		if c == delimiter {
+			l.emitString(l.src[start:l.off], positions, p, delimiter)
 			l.advance(1)
 			return
 		}
+		if c == '\\' {
+			_, n, msg := escape(l.src, l.off, false)
+			if msg != "" {
+				l.errf(l.pos(), "%s", msg)
+			}
+			// Do not consume a closing quote or newline after an incomplete escape.
+			n = min(n, len(l.src)-l.off)
+			for j := 0; j < n; j++ {
+				positions = append(positions, l.pos())
+				l.advance(1)
+			}
+			continue
+		}
+		if c == '{' && l.off+1 < len(l.src) && l.src[l.off+1] == '{' || c == '}' && l.off+1 < len(l.src) && l.src[l.off+1] == '}' {
+			l.errf(l.pos(), "usa \\{ y \\}")
+			for j := 0; j < 2; j++ {
+				positions = append(positions, l.pos())
+				l.advance(1)
+			}
+			continue
+		}
+		if c == '{' {
+			scan := l.src
+			if delimiter == '"' {
+				if end := strings.IndexByte(l.src[l.off:], '\n'); end >= 0 {
+					scan = l.src[:l.off+end]
+				}
+			}
+			end := matchBrace(scan, l.off)
+			if end < 0 {
+				l.errf(l.pos(), "{ sin cerrar en el text (para una llave literal usa \\{)")
+				positions = append(positions, l.pos())
+				l.advance(1)
+				continue
+			}
+			// Lex the interpolation separately to validate nested literals and UTF-8.
+			var nested []Error
+			Lex(l.src[l.off+1:end], Pos{l.line, l.col + 1}, &nested)
+			*l.errs = append(*l.errs, nested...)
+			for l.off <= end {
+				positions = append(positions, l.pos())
+				l.advance(1)
+			}
+			continue
+		}
+		if c == '}' {
+			l.errf(l.pos(), "} suelto en el text (para una llave literal usa \\})")
+		}
+		positions = append(positions, l.pos())
 		l.advance(1)
 	}
 }
 
-// skipNested salta un string anidado dentro de una interpolación.
-func (l *lexer) skipNested() {
-	l.advance(1)
-	for l.off < len(l.src) && l.src[l.off] != '\n' {
-		switch l.src[l.off] {
-		case '\\':
-			l.advance(2)
-			continue
-		case '"':
-			l.advance(1)
-			return
-		}
-		l.advance(1)
+func (l *lexer) emitString(raw string, positions []Pos, p Pos, delimiter byte) {
+	trailing := l.src[l.off:]
+	if len(trailing) > 0 {
+		trailing = trailing[1:]
 	}
+	if end := strings.IndexByte(trailing, '\n'); end >= 0 {
+		trailing = trailing[:end]
+	}
+	if delimiter == '`' && strings.Trim(trailing, " \t\r") == "" {
+		first := strings.IndexByte(raw, '\n')
+		last := strings.LastIndexByte(raw, '\n')
+		if first >= 0 && strings.Trim(raw[:first], " \t\r") == "" && strings.Trim(raw[last+1:], " \t\r") == "" {
+			prefix := strings.TrimSuffix(raw[last+1:], "\r")
+			if strings.Contains(prefix, " ") && strings.Contains(prefix, "\t") {
+				l.errf(p, "la sangría del cierre no puede mezclar tabs y espacios")
+			}
+			var b strings.Builder
+			var mapped []Pos
+			// A single newline is both the opening and closing boundary.
+			if last > first {
+				end := last
+				if end > 0 && raw[end-1] == '\r' {
+					end--
+				}
+				for off := first + 1; off < end; {
+					lineEnd := off
+					for lineEnd < end && raw[lineEnd] != '\n' {
+						lineEnd++
+					}
+					body := raw[off:lineEnd]
+					n := len(prefix)
+					if strings.HasPrefix(body, prefix) {
+						off += n
+					} else if strings.Trim(body, " \t\r") == "" {
+						off = lineEnd
+					} else {
+						l.errf(positions[off], "la línea tiene menos sangría que el cierre o no coincide con su prefijo")
+					}
+					b.WriteString(raw[off:lineEnd])
+					mapped = append(mapped, positions[off:lineEnd]...)
+					if lineEnd < end {
+						b.WriteByte('\n')
+						mapped = append(mapped, positions[lineEnd])
+					}
+					off = lineEnd + 1
+				}
+			}
+			raw, positions = b.String(), mapped
+		}
+	}
+	l.toks = append(l.toks, Token{Kind: STRING, Text: raw, Pos: p, ContentPositions: positions})
 }

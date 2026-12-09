@@ -537,7 +537,7 @@ func (im *importer) implementation(raw json.RawMessage, owner ir.Type, trait *ir
 		protocol := ""
 		switch traitName {
 		case "Display", "core::fmt::Display":
-			protocol = "[string]"
+			protocol = "[text]"
 		case "PartialEq", "Eq":
 			protocol = "[==]"
 		case "PartialOrd", "Ord":
@@ -547,7 +547,7 @@ func (im *importer) implementation(raw json.RawMessage, owner ir.Type, trait *ir
 		}
 		if protocol != "" {
 			fn := &ir.Func{Name: protocol, Owner: owner, Receiver: &ir.Var{Type: owner}, Ret: ir.Bool, Vis: "pub", Module: im.module, Protocol: true}
-			if protocol == "[string]" {
+			if protocol == "[text]" {
 				fn.Ret = ir.String
 			} else {
 				fn.Params = []*ir.Var{{Type: owner}}

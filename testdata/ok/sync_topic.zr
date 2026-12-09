@@ -10,7 +10,7 @@ main() {
   events.post(2)
   events.close()
   { events.close() } rescue(e) { stdo.line(e) }
-  feed := Topic<string>:new({ size: 2, preserve: "newest" })
+  feed := Topic<text>:new({ size: 2, preserve: "newest" })
   feed.post("sin observadores")
   left := feed.view()
   right := feed.view()

@@ -350,5 +350,5 @@ async fn zr_main() {
     println!("{}", (nested).result().await);
     let empty: crate::zr_rt::Task<Vec<i32>> = crate::zr_rt::all(vec![]);
     let values: Vec<i32> = (empty).result().await;
-    println!("{}", ((values).len() as i32));
+    println!("{}", ((values).len()));
 }

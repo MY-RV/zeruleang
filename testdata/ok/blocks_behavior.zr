@@ -3,7 +3,7 @@ indirect(n: i8): i8 { return double(n) }
 one(): i32 => 1
 quiet() {}
 pair(): i32?, error? => 2, nil
-fallback(): string { stdo.line("fallback"); return "other" }
+fallback(): text { stdo.line("fallback"); return "other" }
 close() { stdo.line("closed") }
 main() {
  withDefer := { defer async one() rescue => 1; return 2 }
@@ -24,11 +24,11 @@ main() {
  stdo.line(t.result())
  p,pe := pair()
  if pe == nil { stdo.line(p + 1) }
- present: string? = "first"
- absent: string? = nil
+ present: text? = "first"
+ absent: text? = nil
  stdo.line(present ?? fallback())
  stdo.line((clone absent) ?? fallback())
- maybe: string? = nil
+ maybe: text? = nil
  stdo.line(absent ?? maybe)
  {
   defer close()

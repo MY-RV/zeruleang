@@ -1,7 +1,7 @@
 struct Counter { value: i32 }
 &Counter.finish() { defer { this.value += 1 } }
-add(xs: &[i32]) { defer { xs.push(2) } }
-pair(): string, i32 { return "hola", 3 }
+add(xs: &i32[]) { defer { xs.push(2) } }
+pair(): text, i32 { return "hola", 3 }
 main() {
   text, n := pair()
   defer { stdo.line("tupla {text} {n}") } // WARNING: bloque innecesario: escribe defer f(…)
@@ -16,7 +16,7 @@ main() {
   stdo.line(original)
   xs := [1]
   add(xs)
-  stdo.line(xs.len)
+  stdo.line(xs.len())
   counter := Counter { value: 0 }
   counter.finish()
   stdo.line(counter.value)

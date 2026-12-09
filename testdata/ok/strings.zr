@@ -1,8 +1,8 @@
-eco(s: string): string {
+eco(s: text): text {
   return s
 }
 
-largo(a: string, b: string): bool {
+largo(a: text, b: text): bool {
   return a < b
 }
 
@@ -12,7 +12,7 @@ main() {
   b := a + "!"
   stdo.line(b)
   stdo.line(eco(b))
-  stdo.line("llaves: {{ }} y {a}")
+  stdo.line("llaves: \{ \} y {a}")
   stdo.line(largo("a", "b") ? "menor" : "mayor")
   _r := eco("x")
   _r := 3

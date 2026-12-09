@@ -1,4 +1,4 @@
 itn struct Item {}
-loc Item.name(): string => "private"
+loc Item.name(): text => "private"
 struct Secret {}
 itn interface Leaky { get(): Secret }

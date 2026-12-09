@@ -1,4 +1,4 @@
-borrowed(text: string) {
+borrowed(text: text) {
   t := async { stdo.line(text) } // ERROR: no puede capturar el préstamo text // WARNING: bloque innecesario: escribe async f(…) // WARNING: tarea huérfana
 }
 borrowedResult(t: Async<i32>) {

@@ -10,7 +10,7 @@ value(): i32 {
   stdo.line("value")
   return 2
 }
-idx(xs: *[i32]): i32 { return 0 }
+idx(xs: *i32[]): i32 { return 0 }
 main() {
   rows := [[1]]
   rows[row()][col()] += value()

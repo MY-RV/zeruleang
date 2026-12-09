@@ -1,8 +1,8 @@
-struct Job { name: string }
-struct Pair { left: [Job]; right: [Job] }
-edit(xs: &[Job], j: Job) { }
-editBoth(a: &[Job], b: &[Job]) { }
-&Job.rename(name: string) { this.name = name }
+struct Job { name: text }
+struct Pair { left: Job[]; right: Job[] }
+edit(xs: &Job[], j: Job) { }
+editBoth(a: &Job[], b: &Job[]) { }
+&Job.rename(name: text) { this.name = name }
 main() {
   jobs := [Job { name: "a" }]
   edit(jobs, jobs[0]) // ERROR: préstamo

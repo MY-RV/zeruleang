@@ -1,5 +1,5 @@
-copy(xs: [i32]): [i32] { return xs }
-append(xs: *[i32]): [i32] {
+copy(xs: i32[]): i32[] { return xs }
+append(xs: *i32[]): i32[] {
   xs.push(3)
   xs[0] += 4
   return xs
@@ -8,7 +8,7 @@ main() {
   xs := [1, 2]
   owned := copy(xs)
   added := append(owned)
-  stdo.line("{xs[0]} {added[0]} {added.len}")
+  stdo.line("{xs[0]} {added[0]} {added.len()}")
   words := ["ana", "bea"]
   for i, word in words {
     saved := word
@@ -21,10 +21,10 @@ main() {
   words[0] += tail
   stdo.line("{words[0]} {tail}")
   ys := true ? clone xs : [9]
-  stdo.line("{ys.len} {xs.len}")
+  stdo.line("{ys.len()} {xs.len()}")
   immediate := clone [6, 7]
   stdo.line(immediate[0])
-  xs[xs.len - 1] += xs[0]
+  xs[xs.len() - 1] += xs[0]
   stdo.line(xs[1])
   consumed := [8, 9]
   for v in append(consumed) { stdo.line(v) }

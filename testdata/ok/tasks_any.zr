@@ -33,6 +33,6 @@ main() {
   value, err := Async:any([functionError]).result()
   stdo.line(value)
   stdo.line(err)
-  empty: [Async<i32>] = []
+  empty: Async<i32>[] = []
   stdo.line(Async:any(empty).wait())
 }

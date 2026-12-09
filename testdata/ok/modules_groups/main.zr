@@ -3,7 +3,7 @@ import { JobOptions as Options } from "./options"
 import { Priority as P } from "./priority"
 enum Priority { Local }
 defaultRetries(): i32 => 99
-check(args: Options): string => "{args.name} {args.priority} {args.retries}"
+check(args: Options): text => "{args.name} {args.priority} {args.retries}"
 main() {
   name := "build"
   job := Work:new({ name })

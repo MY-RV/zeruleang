@@ -1,5 +1,5 @@
 waited(): i32 { t := async { return 1 }; return t.result() }
-borrowed(value: string) {
+borrowed(value: text) {
  t := async { return () => value } // ERROR: la arrow escapa
  t.wait()
 }
@@ -11,7 +11,7 @@ main() {
  t.wait()
 }
 
-borrowedClosure(value: string) {
+borrowedClosure(value: text) {
  f := () => "{value}" // ERROR: la arrow escapa
  t := async f()
  t.wait()
@@ -23,7 +23,7 @@ movedClosure() {
  t.wait()
 }
 
-failClosure(): () => string { raise "fail" }
+failClosure(): () => text { raise "fail" }
 rescueMove() {
  t := async failClosure() rescue(e) {
   text := "owned"

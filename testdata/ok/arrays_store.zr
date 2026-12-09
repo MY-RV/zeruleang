@@ -1,11 +1,11 @@
-struct Job { name: string }
-struct Store { jobs: [Job]; title: string }
+struct Job { name: text }
+struct Store { jobs: Job[]; title: text }
 &Store.add(j: *Job) { this.jobs.push(j) }
-Store.count(): i32 { return this.jobs.len }
+Store.count(): usize { return this.jobs.len() }
 Store.peek(): Job { return this.jobs[0] }
-&Store.rename(name: string) { this.jobs[0].name = name }
-*Store.release(): [Job] { return this.jobs }
-copyJobs(s: Store): [Job] { return s.jobs }
+&Store.rename(name: text) { this.jobs[0].name = name }
+*Store.release(): Job[] { return this.jobs }
+copyJobs(s: Store): Job[] { return s.jobs }
 main() {
   store := Store { jobs: [], title: "work" }
   job := Job { name: "build" }
@@ -27,9 +27,9 @@ main() {
   store.jobs[0].name = "done"
   stdo.line("{backup.jobs[0].name} {copy[0].name} {store.jobs[0].name}")
   released := store.release()
-  stdo.line("{released.len} {backup.count()}")
+  stdo.line("{released.len()} {backup.count()}")
   detached := backup.jobs
   backup.jobs = []
   backup.add(Job { name: "new" })
-  stdo.line("{detached.len} {backup.count()} {backup.jobs[0].name}")
+  stdo.line("{detached.len()} {backup.count()} {backup.jobs[0].name}")
 }

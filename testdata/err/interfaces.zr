@@ -1,4 +1,4 @@
-interface Named { name(): string }
+interface Named { name(): text }
 explicit interface Retryable { retry(): bool }
 interface Cheaper { cheaperThan(other: Self): bool }
 struct Missing: Named {} // ERROR: falta el método name

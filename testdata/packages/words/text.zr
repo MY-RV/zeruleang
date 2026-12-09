@@ -1,1 +1,1 @@
-itn value(): string { return "local package" }
+itn value(): text { return "local package" }

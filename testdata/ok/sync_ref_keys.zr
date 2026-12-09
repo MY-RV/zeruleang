@@ -34,7 +34,7 @@ main() {
   stdo.line(view.next())
   topic.close()
 
-  tasks: [Async<bool>] = []
+  tasks: Async<bool>[] = []
   sharedToken := CancelToken:new()
   for i in 0..2 {
     w := async#worker({ token: sharedToken }) { return sharedToken.cancelled() }

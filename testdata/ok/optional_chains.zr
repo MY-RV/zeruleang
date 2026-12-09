@@ -1,5 +1,5 @@
-struct Address { city?: string }
-struct User { address: Address?; name: string }
+struct Address { city?: text }
+struct User { address: Address?; name: text }
 main() {
   empty: User? = nil
   missing := empty?.address.city

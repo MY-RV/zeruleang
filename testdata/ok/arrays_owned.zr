@@ -3,12 +3,12 @@ main() {
   ys := clone xs
   moved := xs
   moved.push(8)
-  stdo.line("{ys.len} {moved.len}")
+  stdo.line("{ys.len()} {moved.len()}")
   kept := keep(moved)
   stdo.line(sumLater(kept))
-  empty: [i32] = []
+  empty: i32[] = []
   empty = []
-  stdo.line("{sumLater([])} {empty.len}")
+  stdo.line("{sumLater([])} {empty.len()}")
   restored := [4]
   destination := restored
   restored = [5]
@@ -24,13 +24,13 @@ main() {
   more := [extra]
   stdo.line("{words[2]} {more[0]}")
   copied := copyView(kept)
-  stdo.line("{copied.len} {kept.len}")
+  stdo.line("{copied.len()} {kept.len()}")
 }
-make(): [i32] { return [1, 2] }
-keep(xs: *[i32]): [i32] { return xs }
-sumLater(xs: [i32]): i32 {
+make(): i32[] { return [1, 2] }
+keep(xs: *i32[]): i32[] { return xs }
+sumLater(xs: i32[]): i32 {
   total := 0
   for v in xs { total += v }
   return total
 }
-copyView(xs: [i32]): [i32] { return clone xs }
+copyView(xs: i32[]): i32[] { return clone xs }

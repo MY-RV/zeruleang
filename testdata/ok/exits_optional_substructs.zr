@@ -3,7 +3,7 @@ struct Rect { width: i32 }
 type Shape = Circle | Rect
 type Kind = "casa" | "oficina"
 struct Usuario {
-  direccion: { calle: string; tipo: Kind; geo: { numero: i32 } }
+  direccion: { calle: text; tipo: Kind; geo: { numero: i32 } }
   shape: Shape
 }
 struct Wrap<T> { data: { value: T } }
@@ -23,6 +23,6 @@ main() {
     stdo.line(size)
   }
   if user != nil { stdo.line(user?.direccion.calle); stdo.line(user.direccion.calle) }
-  box: Wrap<string>? = Wrap { data: { value: "sub genérico" } }
+  box: Wrap<text>? = Wrap { data: { value: "sub genérico" } }
   stdo.line(box?.data.value)
 }

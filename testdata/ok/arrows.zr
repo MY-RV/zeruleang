@@ -1,7 +1,7 @@
 double(x: i32): i32 => x * 2
 apply<T>(x: T, f: (T) => T): T { return f(x) }
-map(xs: [i32], f: (i32) => i32): [i32] {
-  out: [i32] = []
+map(xs: i32[], f: (i32) => i32): i32[] {
+  out: i32[] = []
   for x in xs { out.push(f(x)) }
   return out
 }

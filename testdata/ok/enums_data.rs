@@ -123,10 +123,10 @@ fn zr_main() {
     let a: Info = Info::A;
     let copy: Info = a;
     let mut d: ___zr_Info_data = a.__zr_data_0();
-    println!("{} {} {} {} {} {}", a, copy, d.point.x, ((d.nums).len() as i32), (d.maybe).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), d.mode);
+    println!("{} {} {} {} {} {}", a, copy, d.point.x, ((d.nums).len()), (d.maybe).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), d.mode);
     d.point.x = 8;
     { let __zr_tmp_8 = 9; (d.nums).push(__zr_tmp_8); };
-    println!("{} {} {} {}", a.__zr_data_0().point.x, d.point.x, ((a.__zr_data_0().nums).len() as i32), ((d.nums).len() as i32));
+    println!("{} {} {} {}", a.__zr_data_0().point.x, d.point.x, ((a.__zr_data_0().nums).len()), ((d.nums).len()));
     let (k, err) = Info::__zr_from_value_3(&Info::A.__zr_data_0());
     if !(err).is_some() {
         println!("{}", (k).unwrap());

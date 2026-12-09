@@ -597,7 +597,7 @@ impl ::std::ops::Drop for Lease {
 }
 
 fn inspect(items: &[Lease]) {
-    println!("{}", ((items).len() as i32));
+    println!("{}", ((items).len()));
 }
 
 fn echo(n: i32) -> i32 {
@@ -756,7 +756,7 @@ async fn zr_main() {
         let __zr_access_key_78 = (leases).clone();
         let mut __zr_access_79 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_78).inner).items, "__zr_access_key_78.items"));
         let __zr_borrow_80 = &mut *__zr_access_79;
-        let __zr_read_81 = (((*__zr_borrow_80)).len() as i32);
+        let __zr_read_81 = (((*__zr_borrow_80)).len());
         __zr_read_81
     });
     println!("{}", {
@@ -786,7 +786,7 @@ async fn zr_main() {
                 let __zr_read_96 = ((*__zr_borrow_95)).clone();
                 __zr_read_96
             };
-            println!("{}", ((copied).len() as i32));
+            println!("{}", ((copied).len()));
         }
     };
     println!("read done");
@@ -809,7 +809,7 @@ async fn zr_main() {
         let __zr_access_key_103 = (numbers).clone();
         let mut __zr_access_104 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_103).inner), "__zr_access_key_103"));
         let __zr_borrow_105 = &mut *__zr_access_104;
-        let __zr_read_106 = (((*__zr_borrow_105)).len() as i32);
+        let __zr_read_106 = (((*__zr_borrow_105)).len());
         __zr_read_106
     });
     println!("{}", {

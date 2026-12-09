@@ -1,4 +1,4 @@
-struct Inner { text: string }
+struct Inner { text: text }
 struct Outer { left: Inner; right: Inner }
 use(o: Outer) { stdo.line(o.right.text) }
 main() {
@@ -22,7 +22,7 @@ main() {
     saved := c // ERROR: se mueve dentro del for
   }
 }
-ownedText(s: *string) {
+ownedText(s: *text) {
   saved := s
   stdo.line(s) // ERROR: ya no tiene valor
 }

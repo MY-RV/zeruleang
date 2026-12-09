@@ -4,8 +4,8 @@ Box<T>:choose<U>(v: T, other: U): U { return other }
 Box<T>.get(): T { return v }
 main() {
   a := Box<i64>:new(4)
-  b: Box<string> = Box:new("cinco")
+  b: Box<text> = Box:new("cinco")
   c := Box:new(6)
   stdo.line("{a.get()}/{b.get()}/{c.get()}")
-  stdo.line(Box<i64>:choose<string>(3, "siete"))
+  stdo.line(Box<i64>:choose<text>(3, "siete"))
 }

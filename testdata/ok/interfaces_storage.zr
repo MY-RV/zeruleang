@@ -1,11 +1,11 @@
-interface Named { name(): string }
-struct Person { s: string }
-Person.name(): string => this.s
+interface Named { name(): text }
+struct Person { s: text }
+Person.name(): text => this.s
 struct Holder { item?: Named }
 optional(x: Named): Named? => x
 own(x: *Named): Named => x
 main() {
- xs: [Named] = []
+ xs: Named[] = []
  xs.push(Person { s: "push" })
  stdo.line(xs[0].name())
  x := optional(Person { s: "optional" })
