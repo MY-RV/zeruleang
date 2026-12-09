@@ -182,7 +182,7 @@ func (c *checker) ownClosure(a *ir.Arrow, p syntax.Pos) {
 }
 
 // Tasks and escaping closures take ownership at the same lexical capture boundary.
-func (c *checker) ownCapture(x ir.Expr, owner string, p syntax.Pos) {
+func (c *checker) ownCapture(x ir.Expr, owner string, p syntax.Pos) ir.Expr {
 	v := root(x)
 	if v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
 		if owner == "la tarea" {
@@ -190,9 +190,12 @@ func (c *checker) ownCapture(x ir.Expr, owner string, p syntax.Pos) {
 		} else {
 			c.errf(p, "la arrow escapa y %s es un préstamo que no puede sobrevivir a su scope; usa *%s en la firma o captura una copia local con clone", v.Name, v.Type)
 		}
-		return
+		return x
 	}
-	c.consume(x, owner, p)
+	if owner == "la tarea" {
+		return c.consumeCall(x, owner, p)
+	}
+	return c.consume(x, owner, p)
 }
 
 func (c *checker) closureValues(x ir.Expr) []*ir.Arrow {
@@ -321,7 +324,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 		}
 		c.assignable(x, want, a.ExprPos())
 		if param.Mode == "*" {
-			x = c.consume(x, "la llamada", a.ExprPos())
+			x = c.consumeCall(x, "la llamada", a.ExprPos())
 		} else if param.Mode == "&" {
 			c.mutable(x, a.ExprPos())
 			if v := root(x); v != nil {

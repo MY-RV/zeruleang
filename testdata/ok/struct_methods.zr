@@ -1,7 +1,7 @@
 Job.describe(): text { return "{this.name}" }
-&Job.rename(n: text) { this.name = n }
+&Job.rename(n: text) { this.name = n } // WARNING: n se clona
 *Job.finish(): text { return this.name }
-Job:new(id: i64, name: text): Job { return Job { id, name } }
+Job:new(id: i64, name: text): Job { return Job { id, name } } // WARNING: name se clona
 struct Job {
   id!: i64
   name: text

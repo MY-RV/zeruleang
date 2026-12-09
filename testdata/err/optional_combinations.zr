@@ -1,5 +1,5 @@
 struct Job { name: text; count?: i32 }
-&Job.rename(name: text) { this.name = name }
+&Job.rename(name: text) { this.name = name } // WARNING: name se clona
 needs(j: *Job?) { }
 main() {
   j: Job? = nil
@@ -9,8 +9,8 @@ main() {
     stdo.line(j.name) // ERROR: j puede estar vacío
   }
   if j != nil {
-    needs(j)
-    stdo.line(j.name) // ERROR: j ya no tiene valor
+    needs(j) // WARNING: j se clona
+    stdo.line(j.name)
   }
   job := Job { name: "x" }
   if job.count != nil { stdo.line(job.count + 1) } // ERROR: puede estar vacío

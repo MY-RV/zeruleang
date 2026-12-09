@@ -1,5 +1,5 @@
 struct Job { id!: i32; name: text }
-&Job.rename(name: text) { this.name = name }
+&Job.rename(name: text) { this.name = name } // WARNING: name se clona
 Job.describe(): text { return "{this.id}: {this.name}" }
 *Job.finish(): text { return this.name }
 struct Count { value: i32 }

@@ -542,8 +542,11 @@ func (im *importer) implementation(raw json.RawMessage, owner ir.Type, trait *ir
 			protocol = "[==]"
 		case "PartialOrd", "Ord":
 			protocol = "[<]"
+		case "Clone", "core::clone::Clone":
+			st.ExternalClone = true
 		case "Copy":
 			st.Small = true
+			st.ExternalClone = true
 		}
 		if protocol != "" {
 			fn := &ir.Func{Name: protocol, Owner: owner, Receiver: &ir.Var{Type: owner}, Ret: ir.Bool, Vis: "pub", Module: im.module, Protocol: true}

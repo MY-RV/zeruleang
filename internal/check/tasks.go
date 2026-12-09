@@ -106,7 +106,10 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 		}
 		c.capture(v, "")
 		if v != out.TokenBorrow {
-			c.ownCapture(&ir.VarRef{Var: v}, "la tarea", s.Pos)
+			if out.CaptureValues == nil {
+				out.CaptureValues = map[*ir.Var]ir.Expr{}
+			}
+			out.CaptureValues[v] = c.ownCapture(&ir.VarRef{Var: v}, "la tarea", s.Pos)
 		}
 	}
 	if s.Thread && !threadTransfer(ctx.want, map[ir.Type]bool{}) {
@@ -352,7 +355,10 @@ func (c *checker) taskCall(s *syntax.TaskExpr, elem ir.Type, token ir.Expr) ir.E
 			out.Captures = append(out.Captures, v)
 			c.capture(v, "")
 			if v != out.TokenBorrow {
-				c.ownCapture(&ir.VarRef{Var: v}, "la tarea", s.Pos)
+				if out.CaptureValues == nil {
+					out.CaptureValues = map[*ir.Var]ir.Expr{}
+				}
+				out.CaptureValues[v] = c.ownCapture(&ir.VarRef{Var: v}, "la tarea", s.Pos)
 			}
 		}
 	}
@@ -399,7 +405,11 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 			c.errf(pos, "la tarea no puede capturar el préstamo %s; crea clone %s antes de lanzarla o usa un parámetro *", v.Name, v.Name)
 		}
 		if mode != "*" && !controlView {
-			x = c.consume(x, owner, pos)
+			if owner == "la tarea" {
+				x = c.consumeCall(x, owner, pos)
+			} else {
+				x = c.consume(x, owner, pos)
+			}
 		}
 		if thread && !threadTransfer(x.Type(), map[ir.Type]bool{}) {
 			c.errf(pos, "todavía no: thread no puede trasladar %s; usa async o un valor concreto", x.Type())

@@ -62,7 +62,7 @@ func (c *checker) protocolCall(fn *ir.Func, recv ir.Expr, args []ir.Expr, p synt
 	for i, a := range args {
 		c.assignable(a, fn.Params[i].Type, p)
 		if fn.Params[i].Mode == "*" {
-			args[i] = c.consume(a, fn.Name, p)
+			args[i] = c.consumeCall(a, fn.Name, p)
 		} else if fn.Params[i].Mode == "&" {
 			c.mutable(a, p)
 		}
@@ -88,7 +88,7 @@ func (c *checker) protocolBinary(op string, x, y ir.Expr, p syntax.Pos) ir.Expr 
 	c.memberVisible(fn.Vis, x.Type(), p, "protocolo "+fn.Name)
 	c.assignable(y, fn.Params[0].Type, p)
 	if fn.Params[0].Mode == "*" {
-		y = c.consume(y, fn.Name, p)
+		y = c.consumeCall(y, fn.Name, p)
 	} else if fn.Params[0].Mode == "&" {
 		c.mutable(y, p)
 	}
@@ -236,7 +236,7 @@ func (c *checker) compoundValue(t ir.Type, op string, value ir.Expr, p syntax.Po
 	if op != "=" && op != "" {
 		if fn := c.method(t, operatorProtocol[op[:len(op)-1]], false); fn != nil && len(fn.Params) == 1 {
 			if fn.Params[0].Mode == "*" {
-				return c.consume(value, fn.Name, p)
+				return c.consumeCall(value, fn.Name, p)
 			}
 			if fn.Params[0].Mode == "&" {
 				c.mutable(value, p)

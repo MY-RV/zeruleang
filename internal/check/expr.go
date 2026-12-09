@@ -874,6 +874,11 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			c.errf(f.Pos, "main() no se llama: el programa arranca ahí")
 		}
 	case *syntax.Selector:
+		if !f.Associated && f.Name == "replace" {
+			if _, field := unparen(f.X).(*syntax.Selector); field && (len(e.Args) == 1 || !ir.IsText(c.typeHint(f.X))) {
+				return c.fieldReplace(e, f)
+			}
+		}
 		if f.Optional {
 			c.errf(f.Pos, "todavía no: llamadas mediante ?.; comprueba el opcional antes de llamar")
 			return bad
@@ -1008,6 +1013,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		if _, ok := x.(*ir.MutableTemp); ok {
 			return x
 		}
+		if field, ok := x.(*ir.FieldRef); ok && field.Field.Optional && mode == "*" {
+			return c.consumeCall(x, fn.Name+"()", p)
+		}
 		if ir.IsCopy(x.Type()) && (x.Type().Kind() != ir.KStruct || mode == "*") {
 			return x
 		}
@@ -1025,7 +1033,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			c.borrowArrow(x, p)
 		}
 		if mode == "*" {
-			return c.consume(x, fn.Name+"()", p)
+			return c.consumeCall(x, fn.Name+"()", p)
 		}
 		if v != nil {
 			c.checkLoans(v, path, mode, p)

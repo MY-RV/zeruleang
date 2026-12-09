@@ -2,11 +2,11 @@ struct Item { text: text }
 *Item.finish(): text { return this.text }
 main() {
   a := Item { text: "a" }
-  stdo.line("{a.text} {a.finish()}") // ERROR: préstamos incompatibles
+  stdo.line("{a.text} {a.finish()}") // WARNING: a se clona
   b := Item { text: "b" }
-  stdo.line(b.text + b.finish()) // ERROR: préstamos incompatibles
+  stdo.line(b.text + b.finish()) // WARNING: b se clona
   c := Item { text: "c" }
-  c.text = c.finish() // ERROR: ya no tiene valor
+  c.text = c.finish() // WARNING: c se clona
   d := Item { text: "d" }
   d.text += d.text // ERROR: préstamos incompatibles
 }

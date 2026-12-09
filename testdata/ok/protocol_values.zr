@@ -2,11 +2,11 @@ struct Money { amount: i32, currency: text }
 Money.[text](): text { return "{amount}{currency}" }
 Money.[==](other: Money): bool { return amount == other.amount && currency == other.currency }
 Money.[<](other: Money): bool { return amount < other.amount }
-Money.[+](other: Money): Money { return Money { amount: amount + other.amount, currency } }
-Money.[-](other: Money): Money { return Money { amount: amount - other.amount, currency } }
-Money.[*](factor: i32): Money { return Money { amount: amount * factor, currency } }
-Money.[/](factor: i32): Money { return Money { amount: amount / factor, currency } }
-Money.[%](factor: i32): Money { return Money { amount: amount % factor, currency } }
+Money.[+](other: Money): Money { return Money { amount: amount + other.amount, currency } } // WARNING: this.currency se clona
+Money.[-](other: Money): Money { return Money { amount: amount - other.amount, currency } } // WARNING: this.currency se clona
+Money.[*](factor: i32): Money { return Money { amount: amount * factor, currency } } // WARNING: this.currency se clona
+Money.[/](factor: i32): Money { return Money { amount: amount / factor, currency } } // WARNING: this.currency se clona
+Money.[%](factor: i32): Money { return Money { amount: amount % factor, currency } } // WARNING: this.currency se clona
 struct Wallet { cash: Money }
 struct Backoff { base: i32 }
 Backoff.[call](attempt: i32): i32 { return base * attempt }

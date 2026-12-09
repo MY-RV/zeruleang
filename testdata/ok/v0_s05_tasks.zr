@@ -1,0 +1,19 @@
+read(value: text): text { return clone value }
+main() {
+  value := "async"
+  task := async read(value) // WARNING: value se clona
+  stdo.line(value)
+  stdo.line(task.result())
+  text := "thread"
+  background := thread { copy := clone text; return copy } // WARNING: text se clona
+  stdo.line(text)
+  stdo.line(background.result())
+  outer := "nested"
+  nested := async { child := async read(outer); return child.result() } // WARNING: outer se clona
+  stdo.line(outer)
+  stdo.line(nested.result())
+  explicit := "copy"
+  cloned := async read(clone explicit)
+  stdo.line(explicit)
+  stdo.line(cloned.result())
+}

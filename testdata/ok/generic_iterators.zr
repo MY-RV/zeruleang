@@ -2,12 +2,12 @@ struct Box<T> { v: T }
 struct Count<T> { values: T[], index: usize }
 &Count<T>.next(): T? {
   if index == values.len() { return nil }
-  value := values[index]
+  value := values[index] // WARNING: this.values.[] se clona
   index += 1
   return value
 }
 struct Items<T> { values: T[] }
-Items<T>.[iterator](): Iterator<T> { return Count<T> { values, index: 0 } }
+Items<T>.[iterator](): Iterator<T> { return Count<T> { values, index: 0 } } // WARNING: this.values se clona
 show<T: Stringable, I: Iterator<T>>(cursor: I) {
   for x in cursor { stdo.write("{x} ") }
   stdo.line()

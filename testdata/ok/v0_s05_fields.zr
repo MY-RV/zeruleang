@@ -1,0 +1,37 @@
+struct Part { name: text }
+struct User { nick?: text; count?: i32; part: Part; fixed!: text }
+keep(value: *text?) { stdo.line(value) }
+keepCount(value: *i32?) { stdo.line(value) }
+keepPart(value: *Part) { stdo.line(value.name) }
+borrow(user: User) {
+  keepPart(user.part) // WARNING: se clona
+  stdo.line(user.part.name)
+}
+main() {
+  user := User { nick: "nick", count: 7, part: Part { name: "old" }, fixed: "fixed" }
+  keep(user.nick)
+  stdo.line(user.nick == nil)
+  keepCount(user.count)
+  stdo.line(user.count == nil)
+  user.nick = "again"
+  moved := user.nick
+  stdo.line("{moved} {user.nick == nil}")
+  old := user.part.replace(Part { name: "new" })
+  stdo.line("{old.name} {user.part.name}")
+  oldNick := user.nick.replace("restored")
+  stdo.line("{oldNick == nil} {user.nick}")
+  fixed := user.fixed // WARNING: se clona
+  stdo.line("{fixed} {user.fixed}")
+  stdo.line(user.part.name.replace("n", "N"))
+  optional: User? = User { nick: "nested", count: 8, part: Part { name: "inside" }, fixed: "constant" }
+  if optional != nil {
+    keep(optional.nick)
+    keepCount(optional.count)
+    stdo.line("{optional.nick == nil} {optional.count == nil}")
+  }
+  rows := [User { nick: "row", count: 9, part: Part { name: "row" }, fixed: "constant" }]
+  keep(rows[0].nick)
+  keepCount(rows[0].count)
+  stdo.line("{rows[0].nick == nil} {rows[0].count == nil}")
+  borrow(user)
+}

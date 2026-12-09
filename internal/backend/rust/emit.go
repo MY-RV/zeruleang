@@ -874,6 +874,13 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(x.C)
 			expr(x.A)
 			expr(x.B)
+		case *ir.Transfer:
+			expr(x.X)
+		case *ir.FieldReplace:
+			expr(x.X)
+			if x.Value != nil {
+				expr(x.Value)
+			}
 		case *ir.Clone:
 			expr(x.X)
 		case *ir.Some:
@@ -2442,6 +2449,20 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return "&(" + code + ")"
 		}
 		return code
+	case *ir.Transfer:
+		if x.Clone {
+			return e.expr(&ir.Clone{X: x.X}, c)
+		}
+		return e.expr(x.X, c)
+	case *ir.FieldReplace:
+		code := ""
+		if x.Value == nil {
+			code = "(" + e.place(x.X) + ").take()"
+		} else {
+			value := e.fresh("replacement")
+			code = "{ let " + value + " = " + e.expr(x.Value, owned) + "; ::std::mem::replace(&mut " + e.place(x.X) + ", " + value + ") }"
+		}
+		return e.valueAdapt(code, x.Type(), c)
 	case *ir.Clone:
 		if x.Type() == ir.Utf16 || x.Type() == ir.Utf32 {
 			return e.valueAdapt(e.textOwned(e.expr(x.X, view), x.Type()), x.Type(), c)

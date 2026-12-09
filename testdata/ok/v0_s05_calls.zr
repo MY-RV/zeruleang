@@ -1,0 +1,37 @@
+struct Job { name: text; items: i32[] }
+struct Point { x: i32; y: i32 }
+keep(value: *text) { stdo.line(value) }
+&Job.change() { this.items.push(9); this.name = "changed" }
+*Job.finish(): text { this.change(); return this.name }
+keepJob(value: *Job) { value.change(); stdo.line(value.items.len()) }
+keepArray(values: *i32[]) { stdo.line(values.len()) }
+keepPoint(value: *Point) { stdo.line(value.x) }
+main() {
+  word := "hello"
+  keep(word) // WARNING: word se clona
+  stdo.line(word)
+  keep(clone word)
+  stdo.line(word)
+  job := Job { name: "original", items: [1] }
+  keepJob(job) // WARNING: job se clona
+  stdo.line("{job.name} {job.items.len()}")
+  stdo.line(job.finish()) // WARNING: job se clona
+  stdo.line("{job.name} {job.items.len()}")
+  point := Point { x: 3, y: 4 }
+  keepPoint(point)
+  stdo.line(point.x)
+  repeated := "twice"
+  keep(repeated) // WARNING: repeated se clona
+  keep(repeated)
+  looped := "loop"
+  for _ in 0..2 { keep(looped) } // WARNING: looped se clona
+  stdo.line(looped)
+  both := "both"
+  if true { keep(both) } else { keep(both) } // WARNING: both se clona // WARNING: both se clona
+  stdo.line(both)
+  numbers := [1, 2]
+  for n in numbers { keepArray(numbers) } // WARNING: numbers se clona
+  branch := "branch"
+  if true { keep(branch) } // WARNING: branch se clona
+  stdo.line(branch)
+}

@@ -4,7 +4,7 @@ Thing.as_ref(): i32 => this.n
 interface Named { name(): text }
 interface Greet { greet(other: Named): text }
 struct A { s: text }
-A.name(): text => this.s
+A.name(): text => this.s // WARNING: this.s se clona
 struct B: Greet {}
 B.greet(other: Named): text => other.name()
 greet(x: Greet, other: Named): text => x.greet(other)

@@ -1,0 +1,5 @@
+both(a: &i32[], b: *i32[]) {}
+main() {
+  values := [1]
+  both(values, values) // ERROR: préstamos incompatibles
+}

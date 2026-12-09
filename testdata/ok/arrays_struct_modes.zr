@@ -2,7 +2,7 @@ struct Job { name: text }
 struct Queue { jobs: Job[] }
 &Queue.add(j: *Job) { this.jobs.push(j) }
 add(xs: &Job[], j: *Job) { xs.push(j) }
-read(xs: Job[]): text { return xs[0].name }
+read(xs: Job[]): text { return xs[0].name } // WARNING: xs.[].name se clona
 keep(xs: *Job[]): Job[] { return xs }
 struct Vec { len: i32 }
 Vec.push(): i32 { return this.len }

@@ -292,7 +292,7 @@ func (c *checker) selfArgument(e syntax.Expr, want ir.Type, recv ir.Expr) ir.Exp
 	default:
 		x := c.expr(e, want)
 		c.assignable(x, want, e.ExprPos())
-		return c.consume(x, "el argumento", e.ExprPos())
+		return c.consumeCall(x, "el argumento", e.ExprPos())
 	}
 	c.errf(e.ExprPos(), "todavía no: contenedores Self sin prueba del tipo concreto; usa un literal con el mismo receptor")
 	return bad

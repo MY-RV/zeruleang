@@ -669,12 +669,22 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 			}
 			for path, m := range hs {
 				if _, was := entry.holes[v][path]; !was {
+					if m.copy != nil {
+						c.cloneTransfer(m, v.Name+"."+path, s.Pos)
+						delete(back.holes[v], path)
+						continue
+					}
 					c.errf(m.pos, "%s.%s se mueve dentro del for: en la siguiente vuelta ya no tiene valor. Usa clone", v.Name, path)
 				}
 			}
 		}
 		for v, m := range back.moved {
 			if _, was := entry.moved[v]; !was && c.depth[v] < lc.depth {
+				if m.copy != nil {
+					c.cloneTransfer(m, v.Name, s.Pos)
+					delete(back.moved, v)
+					continue
+				}
 				c.errf(m.pos, "%s se mueve dentro del for: en la siguiente vuelta ya no tiene valor. Usa clone %s", v.Name, v.Name)
 			}
 		}

@@ -7,8 +7,8 @@ itn struct Usuario {
 }
 Usuario.direccion.full(): text => "{this.calle}:{this.numero}"
 Usuario.direccion.[text](): text => this.full()
-Usuario.direccion:new(calle: text): Usuario.direccion => ({ calle, numero: 2 })
+Usuario.direccion:new(calle: text): Usuario.direccion => ({ calle, numero: 2 }) // WARNING: calle se clona
 Usuario:new(): Usuario {
  return Usuario { nombre: "Ada", secreto: { codigo: 1 }, direccion: { calle: "Luna", numero: 3 }, vacio: {}, nullable: nil }
 }
-itn make(calle: text): Usuario.direccion { return { calle, numero: 4 } }
+itn make(calle: text): Usuario.direccion { return { calle, numero: 4 } } // WARNING: calle se clona

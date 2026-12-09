@@ -198,7 +198,7 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 		} else {
 			c.assignable(v, a.Elem, arg.ExprPos())
 		}
-		v = c.consume(v, sel.Name, arg.ExprPos())
+		v = c.consumeCall(v, sel.Name, arg.ExprPos())
 		out.Args = append(out.Args, &ir.ArrayLit{T: a, Elems: []ir.Expr{v}})
 	}
 	c.usePlace(x, call.Pos)

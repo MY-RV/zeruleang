@@ -3,18 +3,18 @@ main() {
   xs := [1]
   ys := xs
   stdo.line(xs.len()) // ERROR: xs ya no tiene valor
-  keep(ys)
-  stdo.line(ys.len()) // ERROR: ys ya no tiene valor
+  keep(ys) // WARNING: ys se clona
+  stdo.line(ys.len())
   words: text[] = []
   s := "ana"
-  words.push(s)
-  stdo.line(s) // ERROR: s ya no tiene valor
+  words.push(s) // WARNING: s se clona
+  stdo.line(s)
   row := [2]
   rows := [row]
   stdo.line(row.len()) // ERROR: row ya no tiene valor
   pushedRow := [8]
-  rows.push(pushedRow)
-  stdo.line(pushedRow.len()) // ERROR: pushedRow ya no tiene valor
+  rows.push(pushedRow) // WARNING: pushedRow se clona
+  stdo.line(pushedRow.len())
   for borrowedRow in rows {
     borrowedRow.push(1) // ERROR: préstamo
     borrowedRow[0] = 1 // ERROR: préstamo

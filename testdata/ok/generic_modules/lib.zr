@@ -1,4 +1,4 @@
 itn struct Box<T> { v: T }
-Box<T>:new(v: T): Self { return Box<T> { v } }
-Box<T>.get(): T { return v }
+Box<T>:new(v: T): Self { return Box<T> { v } } // WARNING: v se clona
+Box<T>.get(): T { return v } // WARNING: this.v se clona
 itn max<T: Ordered>(a: T, b: T): T { return a > b ? a : b }

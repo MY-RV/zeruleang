@@ -18,14 +18,15 @@ func AsyncOf(t Type) *Async {
 }
 
 type Task struct {
-	TokenBorrow *Var
-	Token       Expr
-	Handled     bool
-	T           *Async
-	Thread      bool
-	Body        *Block
-	Label       string
-	Captures    []*Var
+	TokenBorrow   *Var
+	Token         Expr
+	Handled       bool
+	T             *Async
+	Thread        bool
+	Body          *Block
+	Label         string
+	Captures      []*Var
+	CaptureValues map[*Var]Expr
 }
 
 func (e *Task) Type() Type { return e.T }
@@ -108,19 +109,20 @@ func Waits(root any) bool {
 
 // TaskCall launches a named block after evaluating its inputs in the caller.
 type TaskCall struct {
-	TokenBorrow *Var
-	Token       Expr
-	Sync        *SyncCall
-	Handled     bool
-	T           *Async
-	Thread      bool
-	Inputs      []*Let
-	Invoke      *Invoke
-	Call        *Call
-	Print       *Print
-	Rescue      *Rescue
-	Label       string
-	Captures    []*Var
+	TokenBorrow   *Var
+	Token         Expr
+	Sync          *SyncCall
+	Handled       bool
+	T             *Async
+	Thread        bool
+	Inputs        []*Let
+	Invoke        *Invoke
+	Call          *Call
+	Print         *Print
+	Rescue        *Rescue
+	Label         string
+	Captures      []*Var
+	CaptureValues map[*Var]Expr
 }
 
 func (e *TaskCall) Type() Type { return e.T }

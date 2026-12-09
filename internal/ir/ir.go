@@ -218,8 +218,9 @@ func Bits(t Type) uint {
 
 // Struct: nominal, un puntero por declaración.
 type Struct struct {
-	External  bool
-	Constants map[string]*ExternalConstant
+	External      bool
+	ExternalClone bool
+	Constants     map[string]*ExternalConstant
 
 	Parent       *Struct
 	Children     map[string]*Struct
@@ -522,6 +523,22 @@ type Cond struct {
 
 // Clone: copia desvinculada.
 type Clone struct{ X Expr }
+
+// Transfer starts as a move; a later use at a call boundary requests a clone.
+type Transfer struct {
+	X     Expr
+	Clone bool
+}
+
+func (e *Transfer) Type() Type { return e.X.Type() }
+
+// FieldReplace atomically replaces a field. Nil Value takes an optional field.
+type FieldReplace struct {
+	X     Expr
+	Value Expr
+}
+
+func (e *FieldReplace) Type() Type { return e.X.Type() }
 
 func (e *Const) Type() Type { return e.T }
 func (e *Str) Type() Type {
@@ -1155,6 +1172,9 @@ func IsCloneable(t Type) bool {
 		case *Optional:
 			return check(t.Elem)
 		case *Struct:
+			if t.External {
+				return t.Small || t.ExternalClone
+			}
 			for _, f := range t.Fields {
 				if !check(f.Type) {
 					return false

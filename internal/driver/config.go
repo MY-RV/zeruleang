@@ -135,7 +135,7 @@ func readConfig(entry string) (*projectConfig, error) {
 		if !valid {
 			return fail("checks." + key + ": usa " + strings.Join(allowed, " | "))
 		}
-		if key == "implicitClone" || key != "overflow" && !(key == "orphanTasks" && value != "stop") && value != defaults[key] {
+		if key != "implicitClone" && key != "overflow" && !(key == "orphanTasks" && value != "stop") && value != defaults[key] {
 			return fail("todavía no: checks." + key + " = " + value)
 		}
 	}

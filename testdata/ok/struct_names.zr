@@ -1,7 +1,7 @@
 struct type { match: text; self: i32 }
 type:new(): type { return type { match: "ok", self: 1 } }
 &type.loop() { this.self += 1 }
-type.match(): text { return this.match }
+type.match(): text { return this.match } // WARNING: this.match se clona
 struct String { value: text }
 main() {
   t := type:new()

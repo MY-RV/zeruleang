@@ -201,6 +201,9 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 			if diagnostic.Severity == syntax.Warning && cfg.Checks["orphanTasks"] == "error" && strings.Contains(diagnostic.Msg, "tarea huérfana") {
 				diagnostic.Severity = ""
 			}
+			if diagnostic.Severity == syntax.Warning && cfg.Checks["implicitClone"] == "error" && strings.Contains(diagnostic.Msg, " se clona ") {
+				diagnostic.Severity = ""
+			}
 			if diagnostic.Severity == syntax.Warning {
 				warnings = append(warnings, diagnostic)
 			} else {

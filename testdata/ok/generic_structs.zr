@@ -1,5 +1,5 @@
 struct Box<T> { v: T }
-Box<T>.get(): T { return v }
+Box<T>.get(): T { return v } // WARNING: this.v se clona
 Box<T>.pick<U>(other: U): U { return other }
 main() {
   b := Box<text> { v: "hola" }

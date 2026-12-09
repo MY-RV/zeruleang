@@ -1,0 +1,21 @@
+struct TextBox { value: text }
+struct Numbers { values: i32[] }
+head(value: text): text { return value[..2] }
+owner(a: text, b: text): text { return clone a[..2] }
+store(value: text): TextBox { return TextBox { value: value } } // WARNING: se clona
+main() {
+  text := "hello"
+  view := text[..2]
+  box := TextBox { value: view } // WARNING: se clona
+  stdo.line(box.value)
+  box.value = head(text) // WARNING: se clona
+  stdo.line(box.value)
+  literal := TextBox { value: "literal" }
+  stdo.line(literal.value)
+  stdo.line(store(text).value)
+  values := [1, 2, 3]
+  slice := values[..2]
+  numbers := Numbers { values: slice } // WARNING: se clona
+  stdo.line(numbers.values.len())
+  stdo.line(owner(text, "other"))
+}

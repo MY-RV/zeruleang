@@ -31,7 +31,11 @@ func (e *emitter) taskExprWithToken(task *ir.Task, token string) string {
 		}
 		for _, v := range task.Captures {
 			name := e.fresh("capture")
-			value := e.expr(&ir.VarRef{Var: v}, owned)
+			capture := ir.Expr(&ir.VarRef{Var: v})
+			if task.CaptureValues[v] != nil {
+				capture = task.CaptureValues[v]
+			}
+			value := e.expr(capture, owned)
 			if v == task.TokenBorrow {
 				value = "(" + e.expr(&ir.VarRef{Var: v}, natural) + ").task_key()"
 			}
@@ -82,7 +86,11 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 		// Moving a handle has no evaluation effect. Keep it available while later
 		// arguments evaluate explicit clones of that same receiver.
 		if task.Sync != nil && len(inputs) > 1 {
-			if _, local := inputs[0].Value.(*ir.VarRef); local {
+			first := inputs[0].Value
+			if transfer, ok := first.(*ir.Transfer); ok && !transfer.Clone {
+				first = transfer.X
+			}
+			if _, local := first.(*ir.VarRef); local {
 				inputs = append(append([]*ir.Let(nil), inputs[1:]...), inputs[0])
 			}
 		}
@@ -139,7 +147,7 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 			} else {
 				body.Stmts = []ir.Stmt{task.Print}
 			}
-			e.line("%s", e.taskExprWithToken(&ir.Task{TokenBorrow: task.TokenBorrow, Token: task.Token, T: task.T, Thread: task.Thread, Body: body, Label: task.Label, Captures: task.Captures}, token))
+			e.line("%s", e.taskExprWithToken(&ir.Task{TokenBorrow: task.TokenBorrow, Token: task.Token, T: task.T, Thread: task.Thread, Body: body, Label: task.Label, Captures: task.Captures, CaptureValues: task.CaptureValues}, token))
 		}
 		e.ind--
 		e.line("}")

@@ -91,7 +91,7 @@ fn zr_main() {
         (store.jobs)[__zr_tmp_7].name = __zr_tmp_6;
     }
     println!("{} {} {}", (backup.jobs)[(0) as usize].name, (copy)[(0) as usize].name, (store.jobs)[(0) as usize].name);
-    let released: Vec<Job> = store.release();
+    let released: Vec<Job> = (store).release();
     println!("{} {}", ((released).len()), backup.count());
     let detached: Vec<Job> = backup.jobs;
     backup.jobs = vec![];

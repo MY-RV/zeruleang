@@ -54,17 +54,28 @@ func TestProjectConfig(t *testing.T) {
 		{"deps:\n  local: {version: \"1\"}\n", "dependencia local inválida"},
 		{"checks:\n  missing: x\n", "check desconocido"},
 		{"checks:\n  overflow: wrong\n", "checked | unchecked"},
-		{"checks:\n  implicitClone: error\n", "todavía no: checks.implicitClone"},
-		{"checks:\n  implicitClone: warning\n", "todavía no: checks.implicitClone"},
+		{"checks:\n  implicitClone: wrong\n", "warning | error"},
+		{"checks:\n  implicitClone: error\n", ""},
+		{"checks:\n  implicitClone: warning\n", ""},
 		{"checks:\n  dynamicDispatch: warn\n", "todavía no: checks.dynamicDispatch"},
 		{"checks:\n  extraGroupFields: ignore\n", "todavía no: checks.extraGroupFields"},
 		{"checks:\n  orphanTasks: stop\n", "todavía no: checks.orphanTasks"},
 		{"checks:\n  limitations: stop-in-dev\n", "todavía no: checks.limitations"},
 		{"name: one\n---\nname: two\n", "un solo documento"},
 	} {
-		t.Run(tt.want, func(t *testing.T) {
+		name := tt.want
+		if name == "" {
+			name = strings.TrimSpace(tt.source)
+		}
+		t.Run(name, func(t *testing.T) {
 			write(tt.source)
 			_, err := readConfig(entry)
+			if tt.want == "" {
+				if err != nil {
+					t.Fatalf("config válida rechazada: %v", err)
+				}
+				return
+			}
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("wanted %q, got %v", tt.want, err)
 			}

@@ -6,7 +6,7 @@ Item.duplicate(): Item => Item { value: this.value }
 dup(x: Duplicate): Duplicate => x.duplicate()
 interface Cheaper { cheaperThan(other: Self): bool; label(): text }
 struct Job: Retryable, Named { name: text }
-Job.describe(): text => this.name
+Job.describe(): text => this.name // WARNING: this.name se clona
 Job.retry(): bool => true
 struct User { name: text }
 User.describe(): text => "user {this.name}"

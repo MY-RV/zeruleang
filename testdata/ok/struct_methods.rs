@@ -33,5 +33,5 @@ fn main() {
     println!("{}", j.describe());
     println!("{} {}", j.id, j.name);
     j.name += "!";
-    println!("{}", j.finish());
+    println!("{}", (j).finish());
 }

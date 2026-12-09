@@ -1,0 +1,6 @@
+keep(value: *text) { stdo.line(value) }
+main() {
+  value := "owned"
+  keep(value) // WARNING: value se clona en la línea 4 porque se usa después (línea 5)
+  stdo.line(value)
+}

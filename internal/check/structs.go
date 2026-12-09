@@ -154,6 +154,12 @@ func (c *checker) usePath(v *ir.Var, path string, p syntax.Pos) {
 	if len(paths) > 0 && !c.st.dead {
 		h := paths[0]
 		m := c.st.holes[v][h]
+		if m.copy != nil {
+			c.cloneTransfer(m, v.Name+"."+h, p)
+			delete(c.st.holes[v], h)
+			c.usePath(v, path, p)
+			return
+		}
 		c.errf(p, "%s no está completo: falta %s, movido en la línea %d; reasigna el campo o usa clone", v.Name, h, m.pos.Line)
 	}
 }
@@ -447,4 +453,28 @@ func genericCopyField(t ir.Type) bool {
 		return genericCopyField(o.Elem)
 	}
 	return smallField(t)
+}
+
+func (c *checker) fieldReplace(call *syntax.Call, sel *syntax.Selector) ir.Expr {
+	field := c.placeExpr(sel.X)
+	if _, ok := field.(*ir.FieldRef); !ok {
+		c.errf(sel.Pos, "replace necesita un campo de struct")
+		return bad
+	}
+	if len(call.Args) != 1 {
+		c.errf(call.Pos, "replace pide un valor nuevo")
+		return bad
+	}
+	if v, path := place(field); v != nil {
+		c.usePath(v, path, sel.Pos)
+	}
+	c.mutable(field, sel.Pos)
+	value := c.expr(call.Args[0], field.Type())
+	c.assignable(value, field.Type(), call.Args[0].ExprPos())
+	value = c.consume(value, "el campo reemplazado", call.Args[0].ExprPos())
+	if v, path := place(field); v != nil {
+		c.useRoot(&varInfo{v: v}, sel.Pos)
+		c.usePath(v, path, sel.Pos)
+	}
+	return &ir.FieldReplace{X: field, Value: value}
 }

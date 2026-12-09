@@ -41,11 +41,11 @@ main() {
   { value, value } := opts // ERROR: value aparece dos veces
   { missing } := 1 // ERROR: necesitas un space
   name := "owned"
-  consumeBoth({ second: name, first: name }) // ERROR: ya no tiene valor
+  consumeBoth({ second: name, first: name }) // WARNING: name se clona
   xs := [1]
   exclusive({ first: xs, second: xs }) // ERROR: préstamo activo
   ys := [2]
-  borrowThenCall({ items: ys, n: take(ys) }) // ERROR: préstamo activo
+  borrowThenCall({ items: ys, n: take(ys) }) // WARNING: ys se clona
   text := "owned"
   twice := ({ first: text, second: text }) // ERROR: ya no tiene valor
   captured := "owned"

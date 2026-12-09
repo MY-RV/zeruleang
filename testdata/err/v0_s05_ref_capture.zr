@@ -1,0 +1,8 @@
+struct Counter { n: i32 }
+Counter.get(): i32 { return this.n }
+main() {
+  shared := ref(Counter { n: 1 })
+  task := async { value := shared.get(); return value }
+  stdo.line(shared.get()) // ERROR: shared ya no tiene valor
+  task.wait()
+}

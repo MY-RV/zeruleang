@@ -4,8 +4,8 @@ struct Job {
   enabled?: bool
   values?: i32?[]
 }
-Job.describe(): text { return this.name }
-&Job.rename(name: text) { this.name = name }
+Job.describe(): text { return this.name } // WARNING: this.name se clona
+&Job.rename(name: text) { this.name = name } // WARNING: name se clona
 *Job.finish(): text { return this.name }
 
 find(xs: Job[], name: text): Job?, error? {

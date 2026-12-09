@@ -83,6 +83,19 @@ func (c *checker) externalReturn(x ir.Expr, pos syntax.Pos) ir.Expr {
 		}
 		return c.consume(x, "return", pos)
 	}
+	inputs := 0
+	if c.fn.Receiver != nil && c.fn.Receiver.Mode != "*" && (!ir.IsCopy(c.fn.Receiver.Type) || c.fn.Receiver.Type.Kind() == ir.KStruct) {
+		inputs++
+	}
+	for _, param := range c.fn.Params {
+		if param.Mode != "*" && (!ir.IsCopy(param.Type) || param.Type.Kind() == ir.KStruct) {
+			inputs++
+		}
+	}
+	if inputs >= 2 {
+		c.errf(pos, "devuelve un valor: con varios préstamos de entrada no se sabe de cuál viene; usa clone")
+		return &ir.Clone{X: x}
+	}
 	result := &ir.BorrowResult{Static: len(loans) == 0, Mutable: b.Mutable}
 	for _, l := range loans {
 		index := -2

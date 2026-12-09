@@ -1,5 +1,5 @@
 import { Box } from "./model"
 Box<T>.recover(ok: bool): T {
   defer { stdo.line("ext defer") } // WARNING: bloque innecesario: escribe defer f(…)
-  return if ok => this.value else => raise "ext"
-} rescue(e) { return this.value }
+  return if ok => this.value else => raise "ext" // WARNING: this.value se clona
+} rescue(e) { return this.value } // WARNING: this.value se clona

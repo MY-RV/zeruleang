@@ -1,6 +1,6 @@
 struct Job { name: text }
 struct Store { jobs: Job[] }
-&Job.rename(name: text) { this.name = name }
+&Job.rename(name: text) { this.name = name } // WARNING: name se clona
 &Store.add(j: *Job) { this.jobs.push(j) }
 Store.count(): usize { return this.jobs.len() }
 borrowed(xs: Job[]) {
@@ -11,8 +11,8 @@ borrowed(xs: Job[]) {
 main() {
   jobs: Job[] = []
   j := Job { name: "a" }
-  jobs.push(j)
-  stdo.line(j.name) // ERROR: ya no tiene valor
+  jobs.push(j) // WARNING: j se clona
+  stdo.line(j.name)
   for job in jobs {
     job.name = "x" // ERROR: préstamo
     job.rename("x") // ERROR: préstamo
@@ -23,8 +23,8 @@ main() {
   fixed[0].rename("x") // ERROR: fija
   store := Store { jobs: [] }
   owned := Job { name: "owned" }
-  store.add(owned)
-  stdo.line(owned.name) // ERROR: ya no tiene valor
+  store.add(owned) // WARNING: owned se clona
+  stdo.line(owned.name)
   detached := store.jobs
   stdo.line(store.count()) // ERROR: falta jobs
   store.jobs = []

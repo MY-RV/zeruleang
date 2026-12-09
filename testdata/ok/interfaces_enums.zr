@@ -5,7 +5,7 @@ Rating.name(): text => "{this}"
 Rating.same(other: Rating): bool => this == other
 Rating.optional(other: Rating?): bool => other != nil
 struct Label { text: text }
-Label.name(): text => this.text
+Label.name(): text => this.text // WARNING: this.text se clona
 show(x: Named): text => x.name()
 same(x: Match): bool => x.same(x)
 optional(x: Match): bool => x.optional(x) && !x.optional(nil)

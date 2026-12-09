@@ -4,8 +4,8 @@ borrowed(text: text) {
 }
 main() {
   text := "owned"
-  t := async read(text)
-  stdo.line(text) // ERROR: ya no tiene valor
+  t := async read(text) // WARNING: text se clona
+  stdo.line(text)
   t.wait()
   bad := async(): i32 if true => 1 // ERROR: falta return // WARNING: tarea huérfana
 }

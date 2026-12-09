@@ -5,7 +5,7 @@ NEG! := -(COUNT + 1)
 TEXT! := "a" + "b"
 SHORT! := false && (1 / 0 == 0)
 struct Settings { retries: i32, name: text, message?: text }
-DEFAULTS! := Settings { retries: COUNT + 1, name: TEXT, message: nil }
+DEFAULTS! := Settings { retries: COUNT + 1, name: TEXT, message: nil } // WARNING: el valor se clona
 RETRIES! := DEFAULTS.retries
 main() {
   text := WORD.trim()

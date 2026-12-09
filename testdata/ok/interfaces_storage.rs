@@ -82,8 +82,8 @@ fn zr_main() {
     if (x).is_some() {
         println!("{}", Named::name(::std::convert::AsRef::<dyn Named>::as_ref((x).as_ref().unwrap())));
     }
-    let h: Holder = Holder { item: Some(::std::boxed::Box::new(Person { s: String::from("field") })) };
-    let v: Option<::std::boxed::Box<dyn Named>> = h.item;
+    let mut h: Holder = Holder { item: Some(::std::boxed::Box::new(Person { s: String::from("field") })) };
+    let v: Option<::std::boxed::Box<dyn Named>> = (h.item).take();
     if (v).is_some() {
         println!("{}", Named::name(::std::convert::AsRef::<dyn Named>::as_ref((v).as_ref().unwrap())));
     }

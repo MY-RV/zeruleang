@@ -1,5 +1,5 @@
 itn struct Job { name: text; id: i32; prv secret: i32; loc local: i32 }
-Job:new(name: text): Job { return Job { name, id: nextId(), secret: 8, local: 9 } }
+Job:new(name: text): Job { return Job { name, id: nextId(), secret: 8, local: 9 } } // WARNING: name se clona
 Job.describe(): text { return "{this.secretValue()}:{this.local}" }
 prv Job.secretValue(): i32 { return this.secret }
 nextId(): i32 { return 7 }

@@ -3,7 +3,7 @@ explicit interface Ready { ready(): bool }
 interface Ordered { gt(other: Self): bool }
 interface Textual { [text](): text }
 struct Job: Named, Ready { name: text }
-Job.describe(): text => this.name
+Job.describe(): text => this.name // WARNING: this.name se clona
 Job.ready(): bool => true
 struct Score: Ordered, Textual { n: i32 }
 Score.gt(other: Self): bool => this.n > other.n

@@ -1,7 +1,7 @@
 id<T>(x: T): T { return x }
 max<T: Ordered>(a: T, b: T): T { return a > b ? a : b }
 struct Box<T> { value: T }
-Box<T>.copy(): Self { return Box<T> { value } }
+Box<T>.copy(): Self { return Box<T> { value } } // WARNING: this.value se clona
 main() {
   n: i64 = id(1)
   nested: i64 = id(id(2))

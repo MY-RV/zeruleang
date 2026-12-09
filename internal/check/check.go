@@ -27,8 +27,19 @@ type scope struct {
 }
 
 type movedAt struct {
-	pos syntax.Pos
-	to  string
+	alternatives []movedAt
+	copy         *ir.Transfer
+	pos          syntax.Pos
+	to           string
+}
+
+func mergeMoves(a, b movedAt) movedAt {
+	// A strict assignment move must remain an error on every merged path.
+	if a.copy != nil && b.copy == nil {
+		a, b = b, a
+	}
+	a.alternatives = append(append([]movedAt(nil), a.alternatives...), b)
+	return a
 }
 
 // state: qué variables ya no tienen valor en este punto del flujo.
@@ -147,13 +158,17 @@ func merge(ss ...*state) *state {
 				out.holes[v] = map[string]movedAt{}
 			}
 			for path, m := range hs {
+				if prior, ok := out.holes[v][path]; ok {
+					m = mergeMoves(m, prior)
+				}
 				out.holes[v][path] = m
 			}
 		}
 		for k, v := range s.moved {
-			if _, ok := out.moved[k]; !ok {
-				out.moved[k] = v
+			if prior, ok := out.moved[k]; ok {
+				v = mergeMoves(v, prior)
 			}
+			out.moved[k] = v
 		}
 	}
 	return out
@@ -191,6 +206,7 @@ type loan struct {
 }
 
 type checker struct {
+	ruleB             bool
 	cursorExprLoans   map[ir.Expr][]loan
 	refDeclaration    *syntax.Call
 	refPrelude        []ir.Stmt
@@ -378,6 +394,11 @@ func (c *checker) use(vi *varInfo, p syntax.Pos) {
 
 func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 	if m, ok := c.st.moved[vi.v]; ok && !c.st.dead {
+		if m.copy != nil {
+			c.cloneTransfer(m, vi.v.Name, p)
+			delete(c.st.moved, vi.v)
+			return
+		}
 		dest := "a " + m.to
 		if m.to == "return" {
 			dest = "con return"
@@ -385,6 +406,38 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 		c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). Usa clone %s si necesitas una copia", vi.v.Name, dest, m.pos.Line, vi.v.Name)
 		delete(c.st.moved, vi.v)
 	}
+}
+
+// consumeCall permits a later use to turn this ownership transfer into a copy.
+func (c *checker) consumeCall(x ir.Expr, to string, p syntax.Pos) ir.Expr {
+	old := c.ruleB
+	_, key := x.Type().(*ir.Ref)
+	c.ruleB = !key
+	defer func() { c.ruleB = old }()
+	return c.consume(x, to, p)
+}
+func (c *checker) cloneTransfer(m movedAt, name string, p syntax.Pos) {
+	for _, other := range m.alternatives {
+		if other.copy != nil {
+			c.cloneTransfer(other, name, p)
+		}
+	}
+	if m.copy.Clone {
+		return
+	}
+	m.copy.Clone = true
+	c.warnf(m.pos, "%s se clona en la línea %d porque se usa después (línea %d). Usa clone %s para pedir la copia explícitamente", name, m.pos.Line, p.Line, name)
+}
+func (c *checker) implicitCopy(x ir.Expr, p syntax.Pos, reason string) ir.Expr {
+	name := "el valor"
+	if v, path := place(x); v != nil {
+		name = v.Name
+		if path != "" {
+			name += "." + path
+		}
+	}
+	c.warnf(p, "%s se clona porque %s. Usa clone para pedir la copia explícitamente", name, reason)
+	return &ir.Clone{X: x}
 }
 
 // consume: guardar o devolver una variable dueña la mueve (x := y mueve).
@@ -441,6 +494,14 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		}
 		return x
 	}
+	if v, _ := place(x); v != nil {
+		if f, ok := x.(*ir.FieldRef); ok && f.Field.Optional && !fixedPath(x) && !v.Borrowed && !(v.Param && v.Mode != "*") {
+			if c.mutable(x, p) {
+				return &ir.FieldReplace{X: x}
+			}
+			return x
+		}
+	}
 	if x.Type() == ir.Invalid || ir.IsCopy(x.Type()) {
 		return x
 	}
@@ -451,6 +512,11 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		return &ir.Clone{X: x}
 	}
 
+	if strings.HasPrefix(to, "el campo ") {
+		if view, _ := c.externalView(x); view != nil || v != nil && (v.Borrowed || v.Param && v.Mode != "*") {
+			return c.implicitCopy(x, p, "las vistas guardadas en campos necesitan un dueño")
+		}
+	}
 	if v == nil {
 		return x
 	}
@@ -460,6 +526,7 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	if c.deferViews[v] {
 		return &ir.Clone{X: x}
 	}
+
 	if v.Borrowed || v.Param && v.Mode != "*" || fixedPath(x) || indexed(x) || optionalField(x) {
 		if !ir.IsCloneable(x.Type()) {
 			c.errf(p, "todavía no: copiar una función desde un préstamo; entrega el valor con * en la firma o usa su dueño directamente")
@@ -470,6 +537,9 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 			return x
 		}
 		c.checkLoans(v, path, "", p)
+		if path != "" && (fixedPath(x) || v.Borrowed || v.Param && v.Mode != "*") {
+			return c.implicitCopy(x, p, "el campo es fijo o pertenece a un struct prestado")
+		}
 		return &ir.Clone{X: x}
 	}
 	if len(c.deferred[v]) > 0 && c.deferDepth == 0 {
@@ -477,16 +547,33 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		return x
 	}
 	if c.borrowedPath(v, path) {
+		if c.ruleB && ir.IsCloneable(x.Type()) {
+			transfer := &ir.Transfer{X: x}
+			c.cloneTransfer(movedAt{pos: p, copy: transfer}, v.Name, p)
+			return transfer
+		}
 		c.errf(p, "%s tiene un préstamo activo; usa clone %s", v.Name, v.Name)
 		return x
+	}
+	if c.ruleB && ir.IsCloneable(x.Type()) && c.hasReadLoan(v, path) {
+		c.checkLoans(v, path, "", p)
+		transfer := &ir.Transfer{X: x}
+		c.cloneTransfer(movedAt{pos: p, copy: transfer}, v.Name, p)
+		return transfer
 	}
 	c.useRoot(&varInfo{v: v}, p)
 	c.usePath(v, path, p)
 	c.checkLoans(v, path, "*", p)
 	c.capturePlace(x, "*")
+	var transfer *ir.Transfer
+	if c.ruleB && ir.IsCloneable(x.Type()) {
+		transfer = &ir.Transfer{X: x}
+	}
 	if path == "" {
-		c.st.moved[v] = movedAt{pos: p, to: to}
-		c.invalidate(v)
+		c.st.moved[v] = movedAt{pos: p, to: to, copy: transfer}
+		if transfer == nil {
+			c.invalidate(v)
+		}
 		for _, frame := range c.failureFrames {
 			frame.moved[v] = c.st.moved[v]
 		}
@@ -497,13 +584,16 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		if c.st.holes[v] == nil {
 			c.st.holes[v] = map[string]movedAt{}
 		}
-		c.st.holes[v][path] = movedAt{pos: p, to: to}
+		c.st.holes[v][path] = movedAt{pos: p, to: to, copy: transfer}
 		for _, frame := range c.failureFrames {
 			if frame.holes[v] == nil {
 				frame.holes[v] = map[string]movedAt{}
 			}
 			frame.holes[v][path] = c.st.holes[v][path]
 		}
+	}
+	if transfer != nil {
+		return transfer
 	}
 	return x
 }
@@ -632,4 +722,34 @@ func disposableParent(x ir.Expr) *ir.Struct {
 		return disposableParent(x.X)
 	}
 	return nil
+}
+
+func (c *checker) hasReadLoan(v *ir.Var, path string) bool {
+	read := func(ls []loan) bool {
+		for _, l := range ls {
+			if l.v == v && overlap(l.path, path) && l.mode == "" {
+				return true
+			}
+		}
+		return false
+	}
+	if read(c.loans) {
+		return true
+	}
+	for _, ls := range c.st.externalLoans {
+		if read(ls) {
+			return true
+		}
+	}
+	for _, ls := range c.st.cursorLoans {
+		if read(ls) {
+			return true
+		}
+	}
+	for _, ls := range c.st.arrowLoans {
+		if read(ls) {
+			return true
+		}
+	}
+	return false
 }

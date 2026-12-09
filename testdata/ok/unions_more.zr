@@ -11,7 +11,7 @@ type AnyShape = Shape | "none"
 struct Holder { shape: Shape; tag: i32 }
 widen(x: Small): Wide => x
 wideName(x: AnyShape): text => switch x {
- c: Circle => c.name
+ c: Circle => c.name // WARNING: c.name se clona
  r: Rect => "rect"
  "none" => "none"
 }
