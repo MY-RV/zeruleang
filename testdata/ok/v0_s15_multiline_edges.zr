@@ -1,0 +1,15 @@
+main() {
+  inline := ``
+  multiline := `
+    `
+  stdo.line("{inline.len()} {multiline.len()}")
+  tabs := `
+	alpha
+		beta
+	`
+  stdo.line(tabs)
+  nested := `
+    {"inner {2 + 3}"}
+    `
+  stdo.line(nested)
+}

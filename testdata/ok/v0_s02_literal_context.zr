@@ -1,0 +1,12 @@
+small(value: i8): i8 => value
+large(value: u64): u64 => value
+fraction(value: f32): f32 => value
+main() {
+  // Parameters and return annotations provide literal context.
+  stdo.line("{small(-128)} {small(127)} {large(18446744073709551615)}")
+  stdo.line("{fraction(1.25)} {fraction(0)}")
+  decimal: f32 = 2
+  inferred := 1_000.5
+  negativeZero := -0.0
+  stdo.line("{decimal} {inferred} {negativeZero == 0.0}")
+}

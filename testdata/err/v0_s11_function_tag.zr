@@ -1,0 +1,2 @@
+helper#tag() {} // ERROR: esperaba '(', encontré '#'
+main() {}

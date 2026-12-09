@@ -1,0 +1,9 @@
+main() {
+  value := "abc"
+  value.trim("x") // ERROR: trim() pide 0 argumento(s)
+  value.split() // ERROR: split() pide 1 argumento(s)
+  value.split(1) // ERROR: esperaba text, llegó i32
+  value.replace("a") // ERROR: replace() pide 2 argumento(s)
+  value.replace(1, "b") // ERROR: esperaba text, llegó i32
+  value.replace("a", 1) // ERROR: esperaba text, llegó i32
+}

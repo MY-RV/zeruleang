@@ -1,0 +1,10 @@
+borrow(value: i32): i32 => value
+exclusive(value: &i32): i32 => value + 1
+owned(value: *i32): i32 => value + 2
+main() {
+  // Primitive sigils never transfer ownership; the caller can keep using the value.
+  number := 4
+  stdo.line("{borrow(number)} {exclusive(number)} {owned(number)} {number}")
+  fixed! := 0
+  stdo.line("{exclusive(fixed)} {owned(fixed)} {fixed}")
+}

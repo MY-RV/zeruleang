@@ -1,0 +1,6 @@
+main() {
+  for#outer {
+    arrow := () => { break#outer } // ERROR: no hay un for con #outer alrededor
+    break
+  }
+}

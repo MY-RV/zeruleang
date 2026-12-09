@@ -1,0 +1,11 @@
+main() {
+  value := "é!"
+  stdo.line(value[..2])
+  { stdo.line(value[..1]); stdo.line("unreachable") } rescue(e) {
+    stdo.line("end boundary rejected")
+  }
+  { stdo.line(value[1..2]); stdo.line("unreachable") } rescue(e) {
+    stdo.line("start boundary rejected")
+  }
+  stdo.line(value[2..])
+}

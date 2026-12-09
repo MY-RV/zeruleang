@@ -1,0 +1,8 @@
+struct Label { value: i32 }
+Label.text(): text => "method:{value}"
+Label.[text](): text => "protocol:{value}"
+main() {
+  label := Label { value: 3 }
+  stdo.line(label.text())
+  stdo.line("{label}")
+}

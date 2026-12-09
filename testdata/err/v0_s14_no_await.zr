@@ -1,0 +1,4 @@
+value(): i32 => 1
+main() {
+  n := await value() // ERROR: esperaba fin de línea, encontré 'value'
+}

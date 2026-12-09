@@ -1,0 +1,15 @@
+main() {
+  // trim returns a view and recognizes Unicode whitespace, including an all-space input.
+  source := "\t\u002003 año \n"
+  trimmed := source.trim()
+  spaces := " \t\n"
+  stdo.line("[{trimmed}] [{spaces.trim()}] [{"".trim()}]")
+  absent := "año".split("/")
+  empty := "".split(",")
+  stdo.line("{absent.len()} {absent[0]} {empty.len()} [{empty[0]}]")
+  // replace changes every occurrence and leaves the original intact.
+  original := "ñ-ñ"
+  replaced := original.replace("ñ", "n")
+  stdo.line("{replaced} {original} {original.replace("x", "y")}")
+  stdo.line("[{original.replace("ñ", "")}] [{"".replace("x", "y")}]")
+}

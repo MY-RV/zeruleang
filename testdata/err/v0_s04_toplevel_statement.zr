@@ -1,0 +1,2 @@
+stdo.line("before main") // ERROR: esperaba nombre, encontré "before main"
+main() {}

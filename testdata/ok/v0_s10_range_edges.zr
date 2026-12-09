@@ -1,0 +1,9 @@
+main() {
+  visits := 0
+  for value in 0..0 { visits += 1 }
+  stdo.line(visits)
+  for value in 1..=1 { visits += 1; stdo.line(value) }
+  stdo.line(visits)
+  for value in 2..1 { visits += 10 }
+  stdo.line(visits)
+}

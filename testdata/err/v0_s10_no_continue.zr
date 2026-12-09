@@ -1,0 +1,3 @@
+main() {
+  continue // ERROR: continue fuera de un for
+}

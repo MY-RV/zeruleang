@@ -1,0 +1,2 @@
+async fn task() {} // ERROR: esperaba nombre, encontré 'async'
+main() {}

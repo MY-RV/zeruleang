@@ -1,0 +1,21 @@
+main() {
+  highi8: i8 = 128 // ERROR: no cabe en i8
+  lowi8: i8 = -129 // ERROR: no cabe en i8
+  highi16: i16 = 32768 // ERROR: no cabe en i16
+  lowi16: i16 = -32769 // ERROR: no cabe en i16
+  highi32: i32 = 2147483648 // ERROR: no cabe en i32
+  lowi32: i32 = -2147483649 // ERROR: no cabe en i32
+  highi64: i64 = 9223372036854775808 // ERROR: no cabe en i64
+  lowi64: i64 = -9223372036854775809 // ERROR: no cabe en i64
+  lowisize: isize = -9223372036854775809 // ERROR: no cabe en isize
+  lowu8: u8 = -1 // ERROR: no cabe en u8
+  highu16: u16 = 65536 // ERROR: no cabe en u16
+  lowu16: u16 = -1 // ERROR: no cabe en u16
+  highu32: u32 = 4294967296 // ERROR: no cabe en u32
+  lowu32: u32 = -1 // ERROR: no cabe en u32
+  highu64: u64 = 18446744073709551616 // ERROR: no cabe en u64
+  lowu64: u64 = -1 // ERROR: no cabe en u64
+  highusize: usize = 18446744073709551616 // ERROR: no cabe en usize
+  lowusize: usize = -1 // ERROR: no cabe en usize
+  lowu128: u128 = -1 // ERROR: no cabe en u128
+}

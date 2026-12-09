@@ -1,0 +1,3 @@
+main() {
+  let value = 1 // ERROR: esperaba fin de línea, encontré 'value'
+}

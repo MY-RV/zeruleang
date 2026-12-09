@@ -1,0 +1,1 @@
+helper() {} // ERROR: falta main(): el programa arranca ahí

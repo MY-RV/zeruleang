@@ -1,0 +1,18 @@
+enum Only { Zero = 0 }
+main() {
+  cases := Only:values()
+  stdo.line("{cases.len()} {cases[0]} {cases[0]()}")
+  visits := 0
+  for item in Only { visits += 1; stdo.line(item) }
+  stdo.line(visits)
+  good, goodErr := Only:fromKey("Zero")
+  if goodErr == nil { stdo.line("{good} {good()}") }
+  empty, emptyErr := Only:fromKey("")
+  wrongCase, caseErr := Only:fromKey("zero")
+  stdo.line("{empty == nil} {emptyErr != nil} {wrongCase == nil} {caseErr != nil}")
+  zero, zeroErr := Only:fromValue(0)
+  if zeroErr == nil { stdo.line(zero) }
+  negative, negativeErr := Only:fromValue(-1)
+  positive, positiveErr := Only:fromValue(1)
+  stdo.line("{negative == nil} {negativeErr != nil} {positive == nil} {positiveErr != nil}")
+}

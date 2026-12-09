@@ -1,0 +1,9 @@
+type Choice = "yes" | "no"
+main() {
+  rescued := false
+  {
+    value, err := "invalid" as Choice
+    stdo.line("{value == nil} {err != nil}")
+  } rescue(e) { rescued = true }
+  stdo.line(rescued)
+}

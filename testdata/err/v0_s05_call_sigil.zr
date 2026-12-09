@@ -1,0 +1,5 @@
+inspect(value: i32) {}
+main() {
+  value := 1
+  inspect(&value) // ERROR: esperaba una expresión, encontré '&'
+}

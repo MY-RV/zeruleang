@@ -1,0 +1,12 @@
+main() {
+  zero32: f32 = 0
+  positive32 := 1.0f32 / zero32
+  negative32 := -1.0f32 / zero32
+  nan32 := zero32 / zero32
+  stdo.line("{positive32} {negative32} {nan32 != nan32} {positive32 > 0.0f32} {negative32 < 0.0f32}")
+  zero64: f64 = 0
+  positive64 := 1.0 / zero64
+  negative64 := -1.0 / zero64
+  nan64 := zero64 / zero64
+  stdo.line("{positive64} {negative64} {nan64 != nan64} {positive64 > 0.0} {negative64 < 0.0}")
+}

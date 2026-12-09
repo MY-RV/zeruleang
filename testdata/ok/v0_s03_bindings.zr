@@ -1,0 +1,28 @@
+struct Record {
+  id!: i32
+  count?: i32
+  owner!?: text
+}
+pair(): i32, bool { return 7, false }
+main() {
+  // Both mutable spellings and both fixed spellings have observable values.
+  inferred := 1
+  annotated: i32 = 2
+  inferred = 3
+  annotated += 4
+  fixed! := 8
+  typed!: i32 = 9
+  stdo.line("{inferred} {annotated} {fixed} {typed}")
+  // Optional and fixed-optional fields omitted from literals start at nil.
+  blank := Record { id: 1 }
+  filled := Record { id: 2, count: 0, owner: "" }
+  stdo.line("{blank.count == nil} {blank.owner == nil} {filled.count} [{filled.owner}]")
+  blank.count = 5
+  stdo.line("{blank.id} {blank.count}")
+  // _name can be reinitialized; only _ discards.
+  first, _status := pair()
+  second, _status := pair()
+  _status := "reinitialized"
+  _, _ := pair()
+  stdo.line("{first} {second} {_status}")
+}

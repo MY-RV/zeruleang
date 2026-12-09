@@ -1,0 +1,41 @@
+main() {
+  // All widths accept zero and their representable boundaries.
+  i8Low: i8 = -128
+  i8High := 127i8
+  i8Zero: i8 = 0
+  stdo.line("{i8Low} {i8Zero} {i8High}")
+  i16Low: i16 = -32768
+  i16High := 32767i16
+  i16Zero: i16 = 0
+  stdo.line("{i16Low} {i16Zero} {i16High}")
+  i32Low: i32 = -2147483648
+  i32High := 2147483647i32
+  i32Zero: i32 = 0
+  stdo.line("{i32Low} {i32Zero} {i32High}")
+  i64Low: i64 = -9223372036854775808
+  i64High := 9223372036854775807i64
+  i64Zero: i64 = 0
+  stdo.line("{i64Low} {i64Zero} {i64High}")
+  isizeLow: isize = -9223372036854775808
+  isizeHigh := 9223372036854775807isize
+  isizeZero: isize = 0
+  stdo.line("{isizeLow} {isizeZero} {isizeHigh}")
+  u8Low: u8 = 0
+  u8High := 255u8
+  stdo.line("{u8Low} {u8High}")
+  u16Low: u16 = 0
+  u16High := 65535u16
+  stdo.line("{u16Low} {u16High}")
+  u32Low: u32 = 0
+  u32High := 4294967295u32
+  stdo.line("{u32Low} {u32High}")
+  u64Low: u64 = 0
+  u64High := 18446744073709551615u64
+  stdo.line("{u64Low} {u64High}")
+  usizeLow: usize = 0
+  usizeHigh := 18446744073709551615usize
+  stdo.line("{usizeLow} {usizeHigh}")
+  hugeZero: i128 = 0
+  unsignedZero: u128 = 0
+  stdo.line("{hugeZero} {unsignedZero}")
+}

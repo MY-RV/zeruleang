@@ -1,0 +1,10 @@
+change(value: i32) {
+  value = 2 // ERROR: value es un parámetro (préstamo); no se reasigna
+}
+exclusive(value: &i32) {
+  value = 2 // ERROR: value es un parámetro (préstamo); no se reasigna
+}
+owned(value: *text) {
+  value = "other" // ERROR: value es un parámetro (préstamo); no se reasigna
+}
+main() { change(1) }

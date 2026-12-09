@@ -1,0 +1,19 @@
+struct Cursor { remaining: i32 }
+&Cursor.next(): i32? {
+  if remaining == 0 { return nil }
+  remaining -= 1
+  return remaining
+}
+struct Sequence { count: i32 }
+Sequence.[iterator](): Iterator<i32> => Cursor { remaining: count }
+main() {
+  total := 0
+  empty := Sequence { count: 0 }
+  for value in empty { total += 1 }
+  cursor := Cursor { remaining: 1 }
+  first := cursor.next()
+  // Exhaustion is stable, both through next() and a second for.
+  stdo.line("{total} {first} {cursor.next() == nil} {cursor.next() == nil}")
+  for value in cursor { total += 10 }
+  stdo.line(total)
+}

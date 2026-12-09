@@ -1,0 +1,5 @@
+struct Item { n: i32 }
+Item.[=](other: Item): bool => true // ERROR: protocolo desconocido; usa [text], [iterator] o un operador
+Item.[.](): i32 => n // ERROR: protocolo desconocido; usa [text], [iterator] o un operador
+Item.[?:](a: Item, b: Item): Item => a // ERROR: protocolo desconocido; usa [text], [iterator] o un operador
+main() {}

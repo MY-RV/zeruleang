@@ -1,0 +1,9 @@
+// Expected (v0 section 2, Rust semantics): literals outside the finite f32/f64
+// range are rejected by zerulean with a diagnostic on each literal.
+// Actual: zer check succeeds, but building in Lima fails in emitted Rust with
+// "literal out of range for `f32`" and "literal out of range for `f64`".
+main() {
+  tooBig32 := 3.5e38f32
+  tooBig64 := 1.8e308
+  stdo.line("{tooBig32} {tooBig64}")
+}

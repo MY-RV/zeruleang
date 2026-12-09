@@ -1,0 +1,11 @@
+struct Value { n: i32 }
+Value.[==](other: Value): bool => this.n == other.n
+main() {
+  // Distinct objects compare their contents through the equality protocol.
+  a := ref(Value { n: 0 })
+  b := ref(Value { n: 0 })
+  c := ref(Value { n: 1 })
+  stdo.line("{a == b} {a != c}")
+  lock(b) { b.n = 1 }
+  stdo.line("{a == b} {b == c}")
+}

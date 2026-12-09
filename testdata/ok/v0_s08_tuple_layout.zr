@@ -1,0 +1,6 @@
+// Tuple type layout works even though constructing tuple values is still pending.
+struct Layout { pair?: (text, i32); rows: (text, i32)[] }
+main() {
+  layout := Layout { rows: [] }
+  stdo.line("{layout.pair == nil} {layout.rows.len()}")
+}

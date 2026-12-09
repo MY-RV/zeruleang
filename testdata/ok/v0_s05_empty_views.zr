@@ -1,0 +1,14 @@
+head(values: i32[]): i32[] => values[..0]
+letter(value: text): text => value[..2]
+main() {
+  values := [1, 2]
+  empty := head(values)
+  end := values[2..]
+  all := values[..]
+  stdo.line("{empty.len()} {end.len()} {all.len()} {all[1]}")
+  source := "é!"
+  first := letter(source)
+  blank := source[2..2]
+  tail := source[2..]
+  stdo.line("{first} {first.len()} [{blank}] {tail}")
+}
