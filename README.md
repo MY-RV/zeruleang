@@ -1,6 +1,6 @@
 # zerulean
 
-Un TS de bajo nivel: rápido como Rust para los power users, simple como TS para los joy users.
+Un lenguaje de propósito general que reúne ideas útiles de varios, sin buscar sustituir a ninguno.
 
 - Lenguaje: [`definition/`](definition/) (`decisions.md` es la fuente de verdad, `defaults.md`
   lo que se tomó del referente).
