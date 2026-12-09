@@ -204,5 +204,34 @@ func (r *Runner) BuildDir(source, name string) (string, error) {
 		return "", err
 	}
 	sum := fmt.Sprintf("%x", sha256.Sum256([]byte(source)))
-	return path.Join(home, "zerulean-build", name+"-"+sum[:12]), nil
+	dir := path.Join(home, "zerulean-build", name+"-"+sum[:12])
+	builtDirs.Store(dir, r.VM)
+	return dir, nil
+}
+
+// builtDirs recuerda los proyectos que este proceso creó en la VM (dir → nombre de la VM), para
+// que las pruebas los borren al terminar: cada corrida usa carpetas temporales nuevas, y sin esto el
+// disco de la VM se llena con compilaciones que nadie vuelve a usar.
+var builtDirs sync.Map
+
+// RemoveBuiltDirs borra de la VM los proyectos que este proceso creó con BuildDir. Solo toca
+// carpetas dentro de ~/zerulean-build.
+func RemoveBuiltDirs() error {
+	byVM := map[string][]string{}
+	builtDirs.Range(func(k, v any) bool {
+		dir, vm := k.(string), v.(string)
+		if strings.Contains(dir, "/zerulean-build/") {
+			byVM[vm] = append(byVM[vm], dir)
+		}
+		builtDirs.Delete(k)
+		return true
+	})
+	for vm, dirs := range byVM {
+		cmd := exec.Command("limactl", "shell", vm, "--", "xargs", "-0", "rm", "-rf", "--")
+		cmd.Stdin = strings.NewReader(strings.Join(dirs, "\x00"))
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("borrar compilaciones en la VM %s: %v: %s", vm, err, out)
+		}
+	}
+	return nil
 }
