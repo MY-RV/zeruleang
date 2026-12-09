@@ -76,6 +76,8 @@ func localCargo() (string, error) {
 
 // CargoCmd prepara `cargo args…` en dir, con variables extra (K=V).
 func (r *Runner) CargoCmd(dir string, env []string, args ...string) *exec.Cmd {
+	// Cada proyecto se compila una vez: la caché incremental (≈ la mitad del disco) no sirve.
+	env = append([]string{"CARGO_INCREMENTAL=0"}, env...)
 	return r.ToolCmd(dir, env, "cargo", args...)
 }
 
