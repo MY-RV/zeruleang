@@ -49,7 +49,7 @@ impl Money {
     }
 
     fn __zr_eq(&self, other: &Money) -> bool {
-        return self.amount == other.amount && self.currency == other.currency;
+        return self.amount == other.amount && ((&self.currency).to_string() == (&other.currency).to_string());
     }
 
     fn __zr_lt(&self, other: &Money) -> bool {

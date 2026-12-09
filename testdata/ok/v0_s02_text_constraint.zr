@@ -1,0 +1,48 @@
+size<T: Utf>(s: T): usize => s.len()
+upper<T: Utf>(s: T): T => s.toUpper()
+clean<T: Utf>(s: T): T => s.trim()
+forwardClean<T: Utf>(s: T): T => clean(s)
+slice<T: Utf>(s: T): T => s[0..s.len()]
+inspect<T: Utf>(s: T) {
+  v := s.trim()
+  stdo.line("{size(v)} {Text:toUtf8(v)}")
+  stdo.line("{s.find("ñ")} {s[0]}")
+  for u in s { stdo.write(u) }
+  stdo.line()
+}
+converted<T: Utf>(s: T): utf8 => Text:toUtf8(s)
+optionalText<T: Utf>(s: T) {
+  present: T? = clone s
+  absent: T? = nil
+  stdo.line("{present} {absent}")
+}
+forward<T: Utf>(s: T): text {
+  for r in s.rune() { stdo.write(r) }
+  stdo.line()
+  return converted(s)
+}
+change<T: Utf>(s: &T) {
+  s.push("!")
+  stdo.line(s.pop())
+  s[0] = s[0]
+}
+main() {
+  a := " año "
+  b: utf16 = " año "
+  c: utf32 = " año "
+  change(a)
+  change(b)
+  change(c)
+  stdo.line("{size(a)} {size(b)} {size(c)}")
+  stdo.line("{upper(a)} {upper(b)} {upper(c)}")
+  stdo.line("[{clean(a)}] [{clean(b)}] [{clean(c)}]")
+  stdo.line("[{forwardClean(a)}] [{forwardClean(b)}] [{forwardClean(c)}]")
+  stdo.line("{slice(a)} {slice(b)} {slice(c)}")
+  inspect(a)
+  inspect(b)
+  inspect(c)
+  stdo.line("{forward(a)} {forward(b)} {forward(c)}")
+  optionalText(a)
+  optionalText(b)
+  optionalText(c)
+}

@@ -1,0 +1,23 @@
+struct String { n: i32 }
+struct Vec { n: i32 }
+struct Some { n: i32 }
+struct None { n: i32 }
+struct Ok { n: i32 }
+struct Err { n: i32 }
+main() {
+  s := "año"
+  parts := s.split("ñ")
+  runes := s.toRune()
+  {
+    viewed := s[0..3]
+    other: utf16 = "año"
+    otherView := other[0..2]
+    stdo.line("{viewed} {otherView}")
+  }
+  s.push(...parts)
+  bytes := s.toByte()
+  decoded, err := bytes as text
+  if err == nil { stdo.line("{decoded} {runes.len()}") }
+  failed, bad := [255u8] as text
+  stdo.line("{failed == nil} {bad != nil}")
+}

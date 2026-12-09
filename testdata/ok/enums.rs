@@ -100,11 +100,11 @@ impl ::std::fmt::Display for Code {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Text {
+enum Greeting {
     Hi,
     Bye,
 }
-impl Text {
+impl Greeting {
     fn __zr_data_8(self) -> String {
         match self {
             Self::Hi => String::from("hola"),
@@ -118,16 +118,16 @@ impl Text {
         match value {
             "Hi" => (Some(Self::Hi), None),
             "Bye" => (Some(Self::Bye), None),
-            _ => (None, Some(ZrError { msg: String::from("key inválida para Text") })),
+            _ => (None, Some(ZrError { msg: String::from("key inválida para Greeting") })),
         }
     }
     fn __zr_from_value_11(value: &str) -> (Option<Self>, Option<ZrError>) {
         if value == "hola" { return (Some(Self::Hi), None); }
         if value == "adiós" { return (Some(Self::Bye), None); }
-        (None, Some(ZrError { msg: String::from("valor inválido para Text") }))
+        (None, Some(ZrError { msg: String::from("valor inválido para Greeting") }))
     }
 }
-impl ::std::fmt::Display for Text {
+impl ::std::fmt::Display for Greeting {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         f.write_str(match self {
             Self::Hi => "Hi",
@@ -230,7 +230,7 @@ fn zr_main() {
     if !(bad2).is_some() {
         println!("{}", (err4).as_ref().unwrap());
     }
-    let (text, textErr) = Text::__zr_from_value_11("hola");
+    let (text, textErr) = Greeting::__zr_from_value_11("hola");
     if !(textErr).is_some() {
         println!("{} {}", (text).unwrap(), (text).unwrap().__zr_data_8());
     }

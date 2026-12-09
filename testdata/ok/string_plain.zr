@@ -11,8 +11,8 @@ main() {
   text := WORD.trim()
   stdo.line(text)
   stdo.line(WORD
-    .trim_start()
-    .to_lowercase()
+    .trimStart()
+    .toLower()
     .replace("h", "H"))
   stdo.line(COUNT)
   stdo.line(FLAG)

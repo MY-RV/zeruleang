@@ -54,7 +54,7 @@ impl Job {
 
 fn find(xs: &[Job], name: &str) -> (Option<Job>, Option<ZrError>) {
     for j in (xs).iter() {
-        if j.name == name {
+        if ((&j.name).to_string() == (name).to_string()) {
             return (Some((*j).clone()), None);
         }
     }

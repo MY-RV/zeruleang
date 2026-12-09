@@ -430,7 +430,7 @@ func smallField(t ir.Type) bool {
 	if o, ok := t.(*ir.Optional); ok {
 		return smallField(o.Elem)
 	}
-	return ir.IsPrimitive(t) && t != ir.String || t.Kind() == ir.KEnum
+	return ir.IsPrimitive(t) && !ir.IsText(t) || t.Kind() == ir.KEnum
 }
 func layoutType(t ir.Type) ir.Type {
 	if o, ok := t.(*ir.Optional); ok {

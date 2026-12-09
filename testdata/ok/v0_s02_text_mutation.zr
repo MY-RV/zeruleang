@@ -1,0 +1,44 @@
+main() {
+  a := "añ😀"
+  b: utf16 = "añ😀"
+  c: utf32 = "añ😀"
+  stdo.line("{a.pop()} {b.pop()} {c.pop()}")
+  stdo.line("{a.popStart()} {b.popStart()} {c.popStart()}")
+  stdo.line("{a.popAt(0)} {b.popAt(0)} {c.popAt(0)}")
+  stdo.line("{a.pop()} {b.popStart()} {c.pop()}")
+  front8 := "ñ😀"
+  front16: utf16 = "ñ😀"
+  front32: utf32 = "ñ😀"
+  stdo.line("{front8.popStart()} {front16.popStart()} {front32.popStart()}")
+  stdo.line("{front8.popStart()} {front16.popStart()} {front32.popStart()}")
+  middle8 := "a😀ñz"
+  middle16: utf16 = "a😀ñz"
+  middle32: utf32 = "a😀ñz"
+  stdo.line("{middle8.popAt(1)} {middle16.popAt(1)} {middle32.popAt(1)}")
+  stdo.line("{middle8.popAt(1)} {middle16.popAt(1)} {middle32.popAt(1)}")
+  tail8 := "😀ñ"
+  tail16: utf16 = "😀ñ"
+  tail32: utf32 = "😀ñ"
+  stdo.line("{tail8.pop()} {tail16.pop()} {tail32.pop()}")
+  stdo.line("{tail8.pop()} {tail16.pop()} {tail32.pop()}")
+  parts := ["ñ", "😀"]
+  a.push("a", "b", ...parts)
+  b.push("a", "b", ...parts) // WARNING: mezcla de codificaciones: se convierte a utf16
+  c.push("a", "b", ...parts) // WARNING: mezcla de codificaciones: se convierte a utf32
+  stdo.line("{a} {b} {c}")
+  a.push(b) // WARNING: mezcla de codificaciones: se convierte a utf8
+  b.push(c) // WARNING: mezcla de codificaciones: se convierte a utf16
+  c.push(a) // WARNING: mezcla de codificaciones: se convierte a utf32
+  joined8 := a + b // WARNING: mezcla de codificaciones: se convierte a utf8
+  joined16 := b + c // WARNING: mezcla de codificaciones: se convierte a utf16
+  joined32 := c + b // WARNING: mezcla de codificaciones: se convierte a utf32
+  stdo.line("{joined8.len()} {joined16.len()} {joined32.len()}")
+  a[0] = 90u8
+  b[0] = 90u16
+  c[0] = 'Z'
+  stdo.line("{a[0]} {b[0]} {c[0]}")
+  a.clear()
+  b.clear()
+  c.clear()
+  stdo.line("{a.isEmpty()} {b.isEmpty()} {c.isEmpty()}")
+}

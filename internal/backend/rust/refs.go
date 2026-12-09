@@ -183,6 +183,11 @@ func (e *emitter) refSupport() {
 	for _, line := range strings.Split(strings.TrimSpace(refRuntime), "\n") {
 		e.line("%s", line)
 	}
+	if e.usesText {
+		for _, name := range []string{"Utf16", "Utf32"} {
+			e.line("impl SharedValue for crate::"+e.textModule+"::%s { type Storage = Leaf<Self>; }", name)
+		}
+	}
 	if e.usesIterator {
 		for _, suffix := range []string{"Iterator", "Iterable"} {
 			e.line("impl<T: 'static> SharedValue for crate::%s%s<T> { type Storage = Leaf<Self>; }", e.iteratorRuntime, suffix)

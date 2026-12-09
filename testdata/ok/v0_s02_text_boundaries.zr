@@ -1,0 +1,18 @@
+main() {
+  a := "año😀"
+  b: utf16 = "año😀"
+  c: utf32 = "año😀"
+  { stdo.line(a[1..2]) } rescue(e) { stdo.line("slice8 stopped") }
+  { stdo.line(b[3..4]) } rescue(e) { stdo.line("slice16 stopped") }
+  { stdo.line(a.popAt(2)) } rescue(e) { stdo.line("pop8 stopped") }
+  { stdo.line(b.popAt(4)) } rescue(e) { stdo.line("pop16 stopped") }
+  { a[1] = 65u8 } rescue(e) { stdo.line("write8 start stopped") }
+  { a[2] = 177u8 } rescue(e) { stdo.line("write8 continuation stopped") }
+  { b[3] = 65u16 } rescue(e) { stdo.line("write16 high stopped") }
+  { b[4] = 65u16 } rescue(e) { stdo.line("write16 low stopped") }
+  { a[0] = 255u8 } rescue(e) { stdo.line("invalid8 stopped") }
+  { b[0] = 55357u16 } rescue(e) { stdo.line("invalid16 stopped") }
+  { stdo.line(c.popAt(99)) } rescue(e) { stdo.line("pop32 bounds stopped") }
+  { stdo.line(c[0..99]) } rescue(e) { stdo.line("slice32 bounds stopped") }
+  stdo.line("{a} {b} {c}")
+}

@@ -142,7 +142,7 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 			if _, ok := val.(*ir.Arrow); !ok {
 				val = c.consume(val, "local arrow", s.Value.ExprPos())
 			}
-		} else if ir.LazyCursorElem(t) != nil {
+		} else if ir.LazyCursorElem(t) != nil || t == ir.TextRunes {
 			val = c.consumeCursor(val, s.Name, s.Value.ExprPos())
 		} else if view, _ := c.externalView(val); view == nil {
 			val = c.consume(val, s.Name, s.Value.ExprPos())
@@ -364,6 +364,9 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 			}
 			return nil
 		}
+		if ir.IsText(x.X.Type()) && !c.textCapability(x.X, target.Pos) {
+			return nil
+		}
 		c.mutable(x.X, target.Pos)
 		defer c.hold(x.X)()
 		if v == nil {
@@ -451,7 +454,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		} else if t.Kind() == ir.KFunction {
 			val = c.consume(val, "local arrow", s.Value.ExprPos())
 			c.bindClosure(vi.v, val, s.Pos)
-		} else if ir.LazyCursorElem(t) != nil {
+		} else if ir.LazyCursorElem(t) != nil || t == ir.TextRunes {
 			val = c.consumeCursor(val, id.Name, s.Value.ExprPos())
 			c.bindCursor(vi.v, val, s.Pos, false)
 		} else {
@@ -609,6 +612,8 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 			t := ir.Invalid
 			if ok {
 				t = a.Elem
+			} else if ir.IsText(out.Iter.Type()) {
+				t = ir.TextUnit(out.Iter.Type())
 			} else if out.Iter.Type() != ir.Invalid {
 				if factory := c.method(out.Iter.Type(), "[iterator]", false); factory != nil {
 					out.Iter = c.protocolCall(factory, out.Iter, nil, s.Pos)

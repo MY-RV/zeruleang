@@ -1,6 +1,6 @@
 enum Color { Red, Green }
 enum Code { Ok = 200; NotFound = 404 }
-enum Text { Hi = "hola"; Bye = "adiós" }
+enum Greeting { Hi = "hola"; Bye = "adiós" }
 enum Grade { points: i32; title: text; A = { points: 4, title: "alto" }; F = { points: 0, title: "bajo" } }
 Grade.passing(): bool => this().points > 0
 Grade.identity(): Grade => this
@@ -27,7 +27,7 @@ main() {
  if bad == nil { stdo.line(err3) }
  bad2, err4 := Code:fromValue(9)
  if bad2 == nil { stdo.line(err4) }
- text, textErr := Text:fromValue("hola")
+ text, textErr := Greeting:fromValue("hola")
  if textErr == nil { stdo.line("{text} {text()}") }
  grade, gradeErr := Grade:fromValue(g())
  if gradeErr == nil { stdo.line(grade) }

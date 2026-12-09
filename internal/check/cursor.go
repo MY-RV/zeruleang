@@ -16,13 +16,20 @@ func directCursorCall(x ir.Expr) bool {
 // Cursor dependencies belong to the owned cursor, which can be moved without
 // moving the data borrowed by its suspended producer.
 func (c *checker) cursorDeps(x ir.Expr) []loan {
-	if x == nil || ir.LazyCursorElem(x.Type()) == nil {
+	if x == nil || ir.LazyCursorElem(x.Type()) == nil && x.Type() != ir.TextRunes {
 		return nil
 	}
 	if deps, ok := c.cursorExprLoans[x]; ok {
 		return deps
 	}
 	switch x := x.(type) {
+	case *ir.Clone:
+		return c.cursorDeps(x.X)
+	case *ir.StringCall:
+		if x.Name == "rune" {
+			_, deps := c.sourceView(x.X, x.Pos)
+			return deps
+		}
 	case *ir.VarRef:
 		return c.st.cursorLoans[x.Var]
 	case *ir.IteratorValue:

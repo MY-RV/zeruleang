@@ -1,0 +1,18 @@
+utfOnly<T: Utf>(s: T) {}
+main() {
+  a := "abc"
+  b: utf16 = "abc"
+  c: utf32 = "abc"
+  a.push('x') // ERROR: esperaba text, llegó rune
+  b.push(3) // ERROR: esperaba utf16, llegó i32
+  c.push(...[1, 2]) // ERROR: spread de push necesita un array de textos
+  a.popAt("x") // ERROR: esperaba usize, llegó text
+  a.push(...[3]) // ERROR: spread de push necesita un array de textos
+  b[0] = 'x' // ERROR: esperaba u16, llegó rune
+  c[0] = 3 // ERROR: esperaba rune, llegó i32
+  x, e := a as utf16 // ERROR: usa Text:toUtf16
+  y, f := b as utf8 // ERROR: usa Text:toText
+  z, g := [1u16] as text // ERROR: necesita u8[]
+  Text:toUtf16(3) // ERROR: necesita Utf
+  utfOnly(3) // ERROR: no cumple Utf
+}

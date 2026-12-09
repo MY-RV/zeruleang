@@ -99,6 +99,15 @@ func (c *checker) protocolBinary(op string, x, y ir.Expr, p syntax.Pos) ir.Expr 
 	return &ir.Binary{Op: op, X: x, Y: y, T: ret, Protocol: fn}
 }
 func (c *checker) iterElement(t ir.Type, iterable bool) ir.Type {
+	if t == ir.TextRunes {
+		if iterable {
+			return nil
+		}
+		return ir.Rune
+	}
+	if ir.IsText(t) && iterable {
+		return ir.TextUnit(t)
+	}
 	if s, ok := t.(*ir.Sync); ok {
 		if !iterable && s.Flavor != "Topic" {
 			return s.Elem

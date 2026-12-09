@@ -52,7 +52,7 @@ func (c *checker) resolveBounds() {
 					}
 				} else {
 					switch bound.Name {
-					case "Ordered", "Equatable", "Stringable":
+					case "Utf", "Ordered", "Equatable", "Stringable":
 						if len(bound.Args) > 0 {
 							c.errf(bound.Pos, "%s no recibe tipos", bound.Name)
 						}
@@ -142,6 +142,8 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 				}
 			} else {
 				switch b.Name {
+				case "Utf":
+					ok = ir.IsText(t)
 				case "Ordered":
 					ok = ir.IsNumeric(t) || t == ir.String || c.method(t, "[<]", false) != nil
 				case "Equatable":
@@ -584,7 +586,7 @@ func (c *checker) inferConstraints(ps []*ir.TypeParam, sub map[*ir.TypeParam]ir.
 
 func builtinConstraintName(n string) bool {
 	switch n {
-	case "Ordered", "Equatable", "Stringable", "Iterator", "Iterable":
+	case "Utf", "Ordered", "Equatable", "Stringable", "Iterator", "Iterable":
 		return true
 	}
 	return false

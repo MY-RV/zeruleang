@@ -61,6 +61,9 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	e.captureOwned = map[*ir.Var]bool{}
 	e.sharedTuples = map[int]bool{}
 	e.scan(p)
+	if e.usesText {
+		e.textModule = e.generatedName("__zr_text")
+	}
 	e.planShared(p)
 	e.sharedNames = map[*ir.Struct][4]string{}
 	if e.usesRefs {
@@ -180,6 +183,9 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	}
 	if e.usesError {
 		e.sharedLeaf(e.errorName(), "")
+	}
+	if e.usesText {
+		e.textSupport()
 	}
 	if e.usesTime {
 		e.timeSupport()
@@ -409,6 +415,8 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 }
 
 type emitter struct {
+	usesText             bool
+	textModule           string
 	immutableSlots       map[*ir.Var]bool
 	usesCancel           bool
 	usesTime             bool
@@ -512,6 +520,9 @@ func (e *emitter) scan(p *ir.Program) {
 	}
 	var typ func(ir.Type)
 	typ = func(t ir.Type) {
+		if ir.IsText(t) && t != ir.String || t == ir.TextRunes {
+			e.usesText = true
+		}
 		if t == nil || seen[t] {
 			return
 		}
@@ -764,11 +775,21 @@ func (e *emitter) scan(p *ir.Program) {
 				expr(elem)
 			}
 		case *ir.Slice:
+			if ir.IsText(x.Type()) {
+				e.usesText = true
+			}
 			e.usesRuntime = true
 			expr(x.X)
 			expr(x.Lo)
 			expr(x.Hi)
 		case *ir.StringCall:
+			e.usesText = true
+			if x.Name == "fromBytes" {
+				e.usesError = true
+			}
+			if x.Name == "popAt" {
+				e.usesRuntime = true
+			}
 			expr(x.X)
 			for _, a := range x.Args {
 				expr(a)
@@ -923,6 +944,9 @@ func (e *emitter) scan(p *ir.Program) {
 			variable(s.Var)
 			expr(s.Value)
 		case *ir.IndexAssign:
+			if ir.IsText(s.Target.X.Type()) {
+				e.usesText = true
+			}
 			expr(s.Target)
 			expr(s.Value)
 		case *ir.FieldAssign:
@@ -1051,6 +1075,22 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 			return "&[" + e.rustType(a.Elem, false) + "]"
 		}
 		return e.vectorType + "<" + e.rustType(a.Elem, false) + ">"
+	}
+	if unit, ok := t.(*ir.TextUnitType); ok {
+		return "<" + e.rustType(unit.Text, false) + " as crate::" + e.textModule + "::Source>::Unit"
+	}
+	if t == ir.TextRunes {
+		return "crate::" + e.textModule + "::Runes<'_>"
+	}
+	if t == ir.Utf16 || t == ir.Utf32 {
+		name, unit := "Utf16", "u16"
+		if t == ir.Utf32 {
+			name, unit = "Utf32", "char"
+		}
+		if param {
+			return "&[" + unit + "]"
+		}
+		return "crate::" + e.textModule + "::" + name
 	}
 	if t == ir.Rune {
 		return "char"
@@ -1322,7 +1362,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 			if n := e.storageNames[s.Var]; n != "" {
 				value := e.expr(s.Value, view)
 				if e.deferOwnedViews[s.Var] {
-					value = "(" + value + ").to_owned()"
+					value = e.textOwned(value, s.Var.Type)
 				}
 				e.line("%s.0 = ::std::option::Option::Some(%s);", n, value)
 				return
@@ -1359,7 +1399,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 			}
 			if n := e.storageNames[s.Var]; n != "" && e.captureNames[s.Var] == "" {
 				if e.deferOwnedViews[s.Var] {
-					value = "(" + value + ").to_owned()"
+					value = e.textOwned(value, s.Var.Type)
 				}
 				e.line("%s.0 = ::std::option::Option::Some(%s);", n, value)
 			} else {
@@ -1468,10 +1508,20 @@ func (e *emitter) stmt(s ir.Stmt) {
 				e.line("%sfor (%s, %s) in (%s).enumerate() {", lbl, ident(s.Key.Name), ident(s.Var.Name), code)
 			}
 		case ir.LoopArray:
+			iter := e.expr(s.Iter, view)
+			if ir.IsText(s.Iter.Type()) {
+				iter = e.textView(s.Iter)
+			}
+			if _, ok := s.Iter.Type().(*ir.TypeParam); ok {
+				iter = "crate::" + e.textModule + "::Source::units(" + iter + ")"
+			}
+			if s.Iter.Type() == ir.String {
+				iter = "(" + iter + ").as_bytes()"
+			}
 			if s.Key == nil {
-				e.line("%sfor %s in (%s).iter() {", lbl, ident(s.Var.Name), e.expr(s.Iter, view))
+				e.line("%sfor %s in (%s).iter() {", lbl, ident(s.Var.Name), iter)
 			} else {
-				e.line("%sfor (%s, %s) in (%s).iter().enumerate() {", lbl, ident(s.Key.Name), ident(s.Var.Name), e.expr(s.Iter, view))
+				e.line("%sfor (%s, %s) in (%s).iter().enumerate() {", lbl, ident(s.Key.Name), ident(s.Var.Name), iter)
 			}
 		case ir.LoopRange:
 			op := ".."
@@ -1649,8 +1699,14 @@ func (e *emitter) format(in *ir.Interp) (string, []string) {
 }
 
 func (e *emitter) printable(x ir.Expr) string {
+	if ir.IsText(x.Type()) && x.Type() != ir.String {
+		return e.text8(x)
+	}
 	code := e.expr(x, natural)
-	if _, ok := x.Type().(*ir.Optional); ok {
+	if optional, ok := x.Type().(*ir.Optional); ok {
+		if ir.IsText(optional.Elem) && optional.Elem != ir.String {
+			return "(" + code + ").as_ref().map(|v| crate::" + e.textModule + "::Source::text(v)).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
+		}
 		return "(" + code + ").as_ref().map(|v| v.to_string()).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
 	}
 	return code
@@ -1730,6 +1786,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	x = e.captureExpr(x)
 	switch x := x.(type) {
 	case *ir.Slice:
+		if ir.IsText(x.Type()) {
+			return e.textSlice(x, c)
+		}
 		lo, hi := "", ""
 		if x.Lo != nil {
 			lo = "(" + e.expr(x.Lo, natural) + ") as usize"
@@ -1743,21 +1802,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.StringCall:
-		args := []string{}
-		for _, a := range x.Args {
-			args = append(args, e.expr(a, view))
-		}
-		code := "(" + e.expr(x.X, view) + ")." + x.Name + "(" + strings.Join(args, ", ") + ")"
-		if x.Name == "split" {
-			code += ".map(::std::primitive::str::to_owned).collect::<" + e.vectorType + "<" + e.stringType + ">>()"
-		}
-		if x.View {
-			if c == owned {
-				return "(" + code + ").to_owned()"
-			}
-			return code
-		}
-		return e.valueAdapt(code, x.T, c)
+		return e.textCall(x, c)
 	case *ir.RefNew:
 		if !x.Create {
 			return "(" + e.expr(x.X, natural) + ").clone()"
@@ -1938,6 +1983,16 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				return e.sharedRead(x, a, c)
 			}
 		}
+		if ir.IsText(x.X.Type()) {
+			code := e.textView(x.X)
+			if _, ok := x.X.Type().(*ir.TypeParam); ok {
+				code = "crate::" + e.textModule + "::Source::units(" + code + ")"
+			}
+			if x.X.Type() == ir.String {
+				code = "(" + code + ").as_bytes()"
+			}
+			return "(" + code + ")[(" + e.expr(x.At, natural) + ") as usize]"
+		}
 		code := e.readPlace(x)
 		if x.Type().Kind() == ir.KFunction {
 			return code
@@ -2009,13 +2064,14 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.Const:
 		return constText(x)
 	case *ir.Str:
-		if c == owned {
-			return e.stringType + "::from(" + quote(x.Value) + ")"
-		}
-		return quote(x.Value)
+		return e.textLiteral(x, c)
 	case *ir.Interp:
 		f, args := e.format(x)
-		return adapt("format!("+strings.Join(append([]string{f}, args...), ", ")+")", c, true)
+		code := "format!(" + strings.Join(append([]string{f}, args...), ", ") + ")"
+		if x.Type() == ir.String {
+			return adapt(code, c, true)
+		}
+		return e.valueAdapt(e.textBuild(code, x.Type()), x.Type(), c)
 	case *ir.VarRef:
 		if n := e.storageNames[x.Var]; n != "" && e.captureNames[x.Var] == "" && c == owned && !x.Var.ExternalView && !ir.IsCopy(x.Type()) {
 			if e.immutableSlots[x.Var] {
@@ -2023,7 +2079,35 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			return n + ".0.take().unwrap()"
 		}
+		if x.Type() == ir.Utf16 || x.Type() == ir.Utf32 {
+			name := e.varName(x.Var)
+			if e.deferOwnedViews[x.Var] {
+				code := "&" + name + "[..]"
+				if c == owned {
+					return e.textOwned(code, x.Type())
+				}
+				return code
+			}
+			borrowed := x.Var.ExternalView || x.Var.Borrowed || x.Var.Param && x.Var.Mode == ""
+			if c == owned && borrowed {
+				return e.textOwned(name, x.Type())
+			}
+			if c == view && !borrowed {
+				return "&" + name + "[..]"
+			}
+			return name
+		}
 		if x.Var.ExternalView {
+			if ir.IsText(x.Type()) && x.Type() != ir.String {
+				code := e.varName(x.Var)
+				if e.deferOwnedViews[x.Var] {
+					code = "crate::" + e.textModule + "::Source::text_slice(&" + code + ", 0, " + e.none + ")"
+				}
+				if c == owned {
+					return e.textOwned(code, x.Type())
+				}
+				return code
+			}
 			n := e.varName(x.Var)
 			if e.deferOwnedViews[x.Var] {
 				n = "(" + n + ").as_str()"
@@ -2261,6 +2345,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			code = "(" + code + ").flatten()"
 		}
 		if x.Func.ReturnBorrow != nil && x.Func.Ret != ir.String {
+			if ir.IsText(x.Func.Ret) {
+				if c == owned {
+					return e.textOwned(code, x.Func.Ret)
+				}
+				return code
+			}
 			if c == owned {
 				return "(" + code + ").to_owned()"
 			}
@@ -2305,6 +2395,15 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			return "{ let " + l + " = &" + e.postfixBase(x.X) + "; let " + r + " = &" + e.postfixBase(x.Y) + "; " + value + " }"
 		}
+		if ir.IsText(x.X.Type()) && ir.IsText(x.Y.Type()) {
+			if x.Op == "+" {
+				code := e.textBuild("format!(\"{}{}\", "+e.text8(x.X)+", "+e.text8(x.Y)+")", x.T)
+				return e.valueAdapt(code, x.T, c)
+			}
+			if x.Op == "==" || x.Op == "!=" {
+				return "(" + e.text8(x.X) + " " + x.Op + " " + e.text8(x.Y) + ")"
+			}
+		}
 		if x.T == ir.String { // a + b con strings
 			return adapt(fmt.Sprintf("format!(\"{}{}\", %s, %s)", e.expr(x.X, natural), e.expr(x.Y, natural)), c, true)
 		}
@@ -2344,6 +2443,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.Clone:
+		if x.Type() == ir.Utf16 || x.Type() == ir.Utf32 {
+			return e.valueAdapt(e.textOwned(e.expr(x.X, view), x.Type()), x.Type(), c)
+		}
 		if a := sharedBase(x.X); a != nil {
 			if _, held := e.sharedHeld(a); !held {
 				return e.sharedRead(x, a, c)
@@ -2522,12 +2624,15 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		return "&(" + code + ")"
 	}
 	if p.Generic && p.Mode != "*" {
+		if ref, ok := x.(*ir.VarRef); ok && ref.Var.ExternalView && ir.IsText(x.Type()) {
+			return "&(" + e.copyExpr(x) + ")"
+		}
 		prefix := "&"
 		if p.Mode == "&" {
 			prefix = "&mut "
 		}
 		if ref, ok := x.(*ir.VarRef); ok && (ref.Var.ExternalView || ref.Var.Borrowed || ref.Var.Param && ref.Var.Mode != "*") {
-			if ref.Var.Borrowed || ref.Var.Generic || ref.Var.Type.Kind() == ir.KStruct || ir.IsOwned(ref.Type()) && ref.Type() != ir.String && ref.Type().Kind() != ir.KArray && ref.Type().Kind() != ir.KInterface {
+			if ref.Var.Borrowed || ref.Var.Generic || ref.Var.Type.Kind() == ir.KStruct || ir.IsOwned(ref.Type()) && !ir.IsText(ref.Type()) && ref.Type().Kind() != ir.KArray && ref.Type().Kind() != ir.KInterface {
 				return e.varName(ref.Var)
 			}
 			return prefix + "(" + e.copyExpr(x) + ")"
@@ -2558,7 +2663,7 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 	if p.Mode == "" && (p.Type.Kind() == ir.KOptional || p.Type == ir.Error || p.Type.Kind() == ir.KTuple) {
 		return e.expr(x, view)
 	}
-	if (p.Type == ir.String || p.Type.Kind() == ir.KArray) && p.Mode == "" {
+	if (ir.IsText(p.Type) || p.Type.Kind() == ir.KArray) && p.Mode == "" {
 		return e.expr(x, view)
 	}
 	prefix := "&"
@@ -2587,6 +2692,9 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 
 // copyExpr conserva el origen al construir un valor para una llamada prestada.
 func (e *emitter) copyExpr(x ir.Expr) string {
+	if ir.IsText(x.Type()) && x.Type() != ir.String {
+		return e.textOwned(e.expr(x, view), x.Type())
+	}
 	if i, ok := x.Type().(*ir.Interface); ok {
 		if r, ok := x.(*ir.VarRef); ok && r.Var.Param && r.Var.Mode != "*" {
 			return e.varName(r.Var) + "." + e.interfaceClone(i) + "()"
@@ -2746,6 +2854,50 @@ func indexedPlace(x ir.Expr) bool {
 }
 
 func (e *emitter) indexedAssign(place ir.Expr, op string, value ir.Expr) {
+	if index, ok := place.(*ir.Index); ok && ir.IsText(index.X.Type()) {
+		suffix := "8"
+		if index.X.Type() == ir.Utf16 {
+			suffix = "16"
+		}
+		if index.X.Type() == ir.Utf32 {
+			suffix = "32"
+		}
+		v, i := e.temp(), e.temp()
+		e.line("{")
+		e.ind++
+		code, base := e.placeCode(index.X)
+		if ref, ok := index.X.(*ir.VarRef); ok && ref.Var.Param && ref.Var.Mode == "&" {
+			base = "*(" + base + ")"
+		}
+		if op != "=" {
+			if code != "" {
+				e.line("%s", strings.TrimSpace(code))
+				code = ""
+			}
+			e.line("let %s = (%s) as usize;", i, e.expr(index.At, natural))
+			units := "(" + base + ")"
+			if index.X.Type() == ir.String {
+				units += ".as_bytes()"
+			} else if _, generic := index.X.Type().(*ir.TypeParam); generic {
+				units = "crate::" + e.textModule + "::Source::units(&" + units + ")"
+			}
+			e.line("let %s = %s[%s] %s (%s);", v, units, i, strings.TrimSuffix(op, "="), e.expr(value, natural))
+		} else {
+			e.line("let %s = %s;", v, e.expr(value, natural))
+			e.line("let %s = (%s) as usize;", i, e.expr(index.At, natural))
+		}
+		if _, generic := index.X.Type().(*ir.TypeParam); generic {
+			e.line("%s crate::"+e.textModule+"::Utf::text_set(&mut (%s), %s, %s);", code, base, i, v)
+			e.ind--
+			e.line("}")
+			return
+		}
+		e.line("%s crate::"+e.textModule+"::set%s(&mut (%s), %s, %s);", code, suffix, base, i, v)
+		e.ind--
+		e.line("}")
+		return
+	}
+
 	e.line("{")
 	e.ind++
 	v := e.temp()

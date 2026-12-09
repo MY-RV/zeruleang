@@ -202,7 +202,7 @@ fn zr_main() {
             println!("wide");
         },
     }
-    let (k, err) = { match format!("{}{}", "a", "b").as_str() { "ab" => (Some(__zr_union_10::Case0), None), "other" => (Some(__zr_union_10::Case1), None), _ => (None, Some(ZrError { msg: String::from("valor inválido para unión") })) } };
+    let (k, err) = { match (format!("{}{}", ("a").to_string(), ("b").to_string())).as_str() { "ab" => (Some(__zr_union_10::Case0), None), "other" => (Some(__zr_union_10::Case1), None), _ => (None, Some(ZrError { msg: String::from("valor inválido para unión") })) } };
     if (err).is_some() {
         return;
     }

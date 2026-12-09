@@ -45,7 +45,7 @@ func (c *checker) numberAs(e *syntax.AsExpr, target ir.Type) ir.Expr {
 	if from == ir.Invalid {
 		return bad
 	}
-	if from == ir.String || ir.IsInt(from) && ir.IsInt(target) || ir.CanWiden(from, target) {
+	if ir.IsText(from) || ir.IsInt(from) && ir.IsInt(target) || ir.CanWiden(from, target) {
 		return &ir.NumberLookup{X: x, T: target}
 	}
 	c.errf(e.Pos, "todavía no: as de %s a %s", from, target)

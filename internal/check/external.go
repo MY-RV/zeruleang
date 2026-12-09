@@ -126,6 +126,10 @@ func (c *checker) externalReturn(x ir.Expr, pos syntax.Pos) ir.Expr {
 }
 
 func (c *checker) sourceView(x ir.Expr, pos ir.SourcePos) (*ir.BorrowResult, []loan) {
+	if a := sharedAccessOf(x); a != nil && ir.IsText(x.Type()) && !c.hasLock(a) {
+		c.errf(syntax.Pos{Line: pos.Line, Col: pos.Col}, "una vista de texto compartido necesita lock; usa toByte/toRune o una conversión para copiar")
+		return &ir.BorrowResult{}, nil
+	}
 	if b, loans := c.externalView(x); b != nil {
 		return b, loans
 	}

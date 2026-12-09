@@ -228,7 +228,7 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 		// A borrowed string can be rebound and release its old external owner.
 		// Retain its immutable contents, so the cleanup slot does not prolong
 		// that owner's loan; reads still expose the original string view.
-		if v.ExternalView && v.Type == ir.String {
+		if v.ExternalView && ir.IsText(v.Type) {
 			e.deferOwnedViews[v] = true
 		}
 		t := e.localType(v.Type)

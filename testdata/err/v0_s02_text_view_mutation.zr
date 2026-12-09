@@ -1,0 +1,39 @@
+read8(s: text) {
+  s.push("x") // ERROR: es una vista
+  s.pop() // ERROR: es una vista
+  s[0] = 65u8 // ERROR: es una vista
+}
+read16(s: utf16) {
+  s.push("x") // ERROR: es una vista
+  s.popAt(0) // ERROR: es una vista
+  s[0] = 65u16 // ERROR: es una vista
+}
+main() {
+  a := "abc"
+  sliced := a[0..2]
+  sliced.push("x") // ERROR: es una vista
+  sliced.popStart() // ERROR: es una vista
+  sliced.reserve(3) // ERROR: es una vista
+  sliced.clear() // ERROR: es una vista
+  b: utf16 = "abc"
+  trimmed := b.trim()
+  trimmed.push("x") // ERROR: es una vista
+  trimmed[0] = 65u16 // ERROR: es una vista
+  bytes := a.byte()
+  bytes.push(1u8) // ERROR: es una vista
+  c: utf32 = "abc"
+  runes := c.rune()
+  c.push("x") // ERROR: tiene un préstamo activo de un iterador
+  for r in runes { stdo.write(r) }
+  shared := ref("abc")
+  sharedView := shared.trim() // ERROR: una vista de texto compartido necesita lock
+  sharedRunes := shared.rune() // ERROR: una vista de texto compartido necesita lock
+  texts := ["abc"]
+  texts[0..1][0].push("x") // ERROR: es una vista
+  source := "abc"
+  cursor := source.rune()
+  copiedCursor := clone cursor
+  for r in cursor { stdo.write(r) }
+  source.push("x") // ERROR: tiene un préstamo activo de un iterador
+  for r in copiedCursor { stdo.write(r) }
+}

@@ -31,6 +31,8 @@ const (
 	KF64
 	KRune
 	KString
+	KTextRunes
+	KTextUnit
 	KError
 	KStruct
 	KArray
@@ -68,33 +70,36 @@ func (b *Basic) Kind() Kind     { return b.kind }
 func (b *Basic) String() string { return b.name }
 
 var (
-	Invalid Type = &Basic{KInvalid, "?"}
-	Void    Type = &Basic{KVoid, "nada"}
-	Never   Type = &Basic{KNever, "never"}
-	Bool    Type = &Basic{KBool, "bool"}
-	I8      Type = &Basic{KI8, "i8"}
-	I16     Type = &Basic{KI16, "i16"}
-	I32     Type = &Basic{KI32, "i32"}
-	I64     Type = &Basic{KI64, "i64"}
-	I128    Type = &Basic{KI128, "i128"}
-	Isize   Type = &Basic{KIsize, "isize"}
-	U8      Type = &Basic{KU8, "u8"}
-	U16     Type = &Basic{KU16, "u16"}
-	U32     Type = &Basic{KU32, "u32"}
-	U64     Type = &Basic{KU64, "u64"}
-	U128    Type = &Basic{KU128, "u128"}
-	Usize   Type = &Basic{KUsize, "usize"}
-	F32     Type = &Basic{KF32, "f32"}
-	F64     Type = &Basic{KF64, "f64"}
-	Rune    Type = &Basic{KRune, "rune"}
-	String  Type = &Basic{KString, "text"}
-	Error   Type = &Basic{KError, "error"}
+	Invalid   Type = &Basic{KInvalid, "?"}
+	Void      Type = &Basic{KVoid, "nada"}
+	Never     Type = &Basic{KNever, "never"}
+	Bool      Type = &Basic{KBool, "bool"}
+	I8        Type = &Basic{KI8, "i8"}
+	I16       Type = &Basic{KI16, "i16"}
+	I32       Type = &Basic{KI32, "i32"}
+	I64       Type = &Basic{KI64, "i64"}
+	I128      Type = &Basic{KI128, "i128"}
+	Isize     Type = &Basic{KIsize, "isize"}
+	U8        Type = &Basic{KU8, "u8"}
+	U16       Type = &Basic{KU16, "u16"}
+	U32       Type = &Basic{KU32, "u32"}
+	U64       Type = &Basic{KU64, "u64"}
+	U128      Type = &Basic{KU128, "u128"}
+	Usize     Type = &Basic{KUsize, "usize"}
+	F32       Type = &Basic{KF32, "f32"}
+	F64       Type = &Basic{KF64, "f64"}
+	Rune      Type = &Basic{KRune, "rune"}
+	String    Type = &Basic{KString, "text"}
+	Utf16     Type = &Basic{KString, "utf16"}
+	Utf32     Type = &Basic{KString, "utf32"}
+	TextRunes Type = &Basic{KTextRunes, "rune view"}
+	Error     Type = &Basic{KError, "error"}
 )
 
 var byName = map[string]Type{}
 
 func init() {
-	for _, t := range []Type{Bool, I8, I16, I32, I64, I128, Isize, U8, U16, U32, U64, U128, Usize, F32, F64, Rune, String, Error} {
+	for _, t := range []Type{Bool, I8, I16, I32, I64, I128, Isize, U8, U16, U32, U64, U128, Usize, F32, F64, Rune, String, Utf16, Utf32, Error} {
 		byName[t.String()] = t
 	}
 	byName["utf8"] = String
@@ -107,13 +112,48 @@ func Lookup(name string) (Type, bool) {
 	return t, ok
 }
 
+func IsText(t Type) bool {
+	if t == nil {
+		return false
+	}
+	if p, ok := t.(*TypeParam); ok {
+		return p.Has("Utf")
+	}
+	return t == String || t == Utf16 || t == Utf32
+}
+
+type TextUnitType struct{ Text Type }
+
+func (t *TextUnitType) Kind() Kind     { return KTextUnit }
+func (t *TextUnitType) String() string { return t.Text.String() + ".unit" }
+
+var textUnits = map[Type]*TextUnitType{}
+
+func TextUnit(t Type) Type {
+	if _, ok := t.(*TypeParam); ok {
+		if textUnits[t] == nil {
+			textUnits[t] = &TextUnitType{Text: t}
+		}
+		return textUnits[t]
+	}
+	if t == Utf16 {
+		return U16
+	}
+	if t == Utf32 {
+		return Rune
+	}
+	return U8
+}
+
 func IsInt(t Type) bool     { return t.Kind() >= KI8 && t.Kind() <= KUsize }
 func IsSigned(t Type) bool  { return t.Kind() >= KI8 && t.Kind() <= KIsize }
 func IsFloat(t Type) bool   { return t.Kind() == KF32 || t.Kind() == KF64 }
 func IsNumeric(t Type) bool { return IsInt(t) || IsFloat(t) }
 
 // IsPrimitive: bool, números o string.
-func IsPrimitive(t Type) bool { return t.Kind() >= KBool && t.Kind() <= KString }
+func IsPrimitive(t Type) bool {
+	return t.Kind() == KTextUnit || t.Kind() >= KBool && t.Kind() <= KString
+}
 
 // IsPrintable: se puede interpolar o imprimir.
 func IsPrintable(t Type) bool {
@@ -121,7 +161,7 @@ func IsPrintable(t Type) bool {
 		return IsPrintable(o.Elem)
 	}
 	if p, ok := t.(*TypeParam); ok {
-		return p.Has("Stringable")
+		return p.Has("Stringable") || p.Has("Utf")
 	}
 	if s, ok := t.(*Struct); ok {
 		if s.Base != nil {
@@ -156,7 +196,7 @@ func IsCopy(t Type) bool {
 		}
 		return true
 	}
-	return t.Kind() == KTime || t == Bool || t == Rune || IsNumeric(t) || t.Kind() == KEnum
+	return t.Kind() == KTextUnit || t.Kind() == KTime || t == Bool || t == Rune || IsNumeric(t) || t.Kind() == KEnum
 }
 
 // Bits: tamaño de un entero.
@@ -438,10 +478,16 @@ type Const struct {
 }
 
 // Str: literal de string sin interpolación (vista que vive todo el programa).
-type Str struct{ Value string }
+type Str struct {
+	Value string
+	T     Type
+}
 
 // Interp: "hola {name}". Partes literales (Expr nil) o expresiones.
-type Interp struct{ Parts []Part }
+type Interp struct {
+	Parts []Part
+	T     Type
+}
 
 type Part struct {
 	Lit  string
@@ -477,9 +523,19 @@ type Cond struct {
 // Clone: copia desvinculada.
 type Clone struct{ X Expr }
 
-func (e *Const) Type() Type  { return e.T }
-func (e *Str) Type() Type    { return String }
-func (e *Interp) Type() Type { return String }
+func (e *Const) Type() Type { return e.T }
+func (e *Str) Type() Type {
+	if e.T != nil {
+		return e.T
+	}
+	return String
+}
+func (e *Interp) Type() Type {
+	if e.T != nil {
+		return e.T
+	}
+	return String
+}
 func (e *VarRef) Type() Type { return e.Var.Type }
 func (e *Binary) Type() Type { return e.T }
 func (e *Unary) Type() Type  { return e.X.Type() }
@@ -880,6 +936,8 @@ func Instantiate(base *Struct, args []Type) *Struct {
 }
 func Substitute(t Type, sub map[*TypeParam]Type) Type {
 	switch t := t.(type) {
+	case *TextUnitType:
+		return TextUnit(Substitute(t.Text, sub))
 	case *Function:
 		ps := make([]*Var, len(t.Params))
 		for i, p := range t.Params {
@@ -988,7 +1046,7 @@ func instanceSmall(st *Struct) bool {
 		if o, ok := t.(*Optional); ok {
 			return small(o.Elem)
 		}
-		return IsPrimitive(t) && t != String || t.Kind() == KEnum
+		return IsPrimitive(t) && !IsText(t) || t.Kind() == KEnum
 	}
 	for _, f := range st.Fields {
 		if !small(f.Type) {
@@ -1020,7 +1078,7 @@ func FunctionOf(params []*Var, ret Type, mode string) *Function {
 	key := fmt.Sprintf("%s/%p", mode, ret)
 	for _, p := range params {
 		mode := p.Mode
-		if IsPrimitive(p.Type) && p.Type != String {
+		if IsPrimitive(p.Type) && !IsText(p.Type) {
 			mode = ""
 		}
 		key += fmt.Sprintf("/%s:%p", mode, p.Type)
@@ -1031,7 +1089,7 @@ func FunctionOf(params []*Var, ret Type, mode string) *Function {
 	ps := make([]*Var, len(params))
 	for i, p := range params {
 		q := &Var{Type: p.Type, Mode: p.Mode, Param: true}
-		if IsPrimitive(p.Type) && p.Type != String {
+		if IsPrimitive(p.Type) && !IsText(p.Type) {
 			q.Mode = ""
 		}
 		_, q.Generic = p.Type.(*TypeParam)

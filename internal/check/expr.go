@@ -155,6 +155,11 @@ func isUntyped(e syntax.Expr) bool {
 	return false
 }
 
+func isTextLiteral(e syntax.Expr) bool {
+	_, ok := unparen(e).(*syntax.StringLit)
+	return ok
+}
+
 // operands revisa dos lados; un literal sin sufijo toma el tipo del otro lado.
 func (c *checker) operands(x, y syntax.Expr, want ir.Type) (ir.Expr, ir.Expr) {
 	a, b := c.checkOperands(x, y, want, false)
@@ -162,7 +167,7 @@ func (c *checker) operands(x, y syntax.Expr, want ir.Type) (ir.Expr, ir.Expr) {
 }
 
 func (c *checker) checkOperands(x, y syntax.Expr, want ir.Type, hold bool) (ir.Expr, ir.Expr) {
-	if isUntyped(x) && !isUntyped(y) {
+	if isUntyped(x) && !isUntyped(y) || !ir.IsText(want) && isTextLiteral(x) && !isTextLiteral(y) && ir.IsText(c.typeHint(y)) {
 		ye := c.readShared(c.expr(y, want), y.ExprPos())
 		hint := ye.Type()
 		if o, ok := hint.(*ir.Optional); ok {
@@ -239,6 +244,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return c.arrowExpr(e, want)
 	case *syntax.AsExpr:
 		target := c.resolveType(e.Target)
+		if ir.IsText(target) {
+			return c.textAs(e, target)
+		}
 		if ir.IsNumeric(target) {
 			return c.numberAs(e, target)
 		}
@@ -320,7 +328,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.RuneLit:
 		return &ir.Const{T: ir.Rune, Text: e.Value}
 	case *syntax.StringLit:
-		return c.stringLit(e)
+		return c.stringLit(e, want)
 	case *syntax.Ident:
 		if d := c.constants[e.Name]; d != nil {
 			if d.Value == nil && c.constantDecls[d] != nil {
@@ -371,7 +379,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			c.errf(e.Pos, "%s.%s es una instrucción, no un valor", id.Name, e.Name)
 			return bad
 		}
-		if e.Name == "len" && (sharedContent(c.typeHint(e.X)).Kind() == ir.KArray || sharedContent(c.typeHint(e.X)) == ir.String) {
+		if e.Name == "len" && (sharedContent(c.typeHint(e.X)).Kind() == ir.KArray || ir.IsText(sharedContent(c.typeHint(e.X)))) {
 			c.expr(e.X, ir.Invalid)
 			c.errf(e.Pos, "usa .len()")
 			return bad
@@ -383,7 +391,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		// Un nil recibe contexto de la anotación o de la otra rama opcional.
 		_, nilA := unparen(e.A).(*syntax.NilLit)
 		var a, b ir.Expr
-		if (nilA || isUntyped(e.A) && !isUntyped(e.B)) && want == ir.Invalid {
+		if (nilA || isUntyped(e.A) && !isUntyped(e.B) || isTextLiteral(e.A) && !isTextLiteral(e.B) && ir.IsText(c.typeHint(e.B))) && want == ir.Invalid {
 			c.facts(e.Cond, false)
 			b = c.expr(e.B, want)
 			b = c.consumeCursor(b, "el ternario", e.B.ExprPos())
@@ -442,7 +450,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	panic(fmt.Sprintf("expr desconocida %T", e))
 }
 
-func (c *checker) stringLit(e *syntax.StringLit) ir.Expr {
+func (c *checker) stringLit(e *syntax.StringLit, want ir.Type) ir.Expr {
+	if !ir.IsText(want) {
+		want = ir.String
+	}
 	loanCount := len(c.loans)
 	defer func() { c.loans = c.loans[:loanCount] }()
 	interp := false
@@ -456,9 +467,9 @@ func (c *checker) stringLit(e *syntax.StringLit) ir.Expr {
 		for _, p := range e.Parts {
 			sb.WriteString(p.Lit)
 		}
-		return &ir.Str{Value: sb.String()}
+		return &ir.Str{Value: sb.String(), T: want}
 	}
-	out := &ir.Interp{}
+	out := &ir.Interp{T: want}
 	var releases []func()
 	defer func() {
 		for _, release := range releases {
@@ -605,6 +616,9 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		if call := c.protocolBinary(op, x, y, e.Pos); call != nil {
 			return call
 		}
+		if ir.IsText(t) && ir.IsText(y.Type()) && (op == "==" || op == "!=") {
+			return &ir.Binary{Op: op, X: x, Y: y, T: ir.Bool}
+		}
 		if t != y.Type() {
 			c.numericMismatch(e.Pos, "no se comparan %s y %s", x, y)
 			return bad
@@ -655,6 +669,10 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 	}
 	if call := c.protocolBinary(op, x, y, e.Pos); call != nil {
 		return call
+	}
+	if op == "+" && ir.IsText(t) && ir.IsText(y.Type()) {
+		c.textMix(t, y.Type(), e.Pos)
+		return &ir.Binary{Op: op, X: x, Y: y, T: t}
 	}
 	if t != y.Type() {
 		if ir.IsNumeric(t) && ir.IsNumeric(y.Type()) {
@@ -860,7 +878,12 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			c.errf(f.Pos, "todavía no: llamadas mediante ?.; comprueba el opcional antes de llamar")
 			return bad
 		}
-		if !f.Associated && c.typeHint(f.X) == ir.String && stringMethodType(f.Name) != nil {
+		if f.Associated {
+			if id, ok := f.X.(*syntax.Ident); ok && id.Name == "Text" {
+				return c.textConvert(e, f)
+			}
+		}
+		if !f.Associated && ir.IsText(sharedContent(c.typeHint(f.X))) && (stringMethodType(f.Name, sharedContent(c.typeHint(f.X))) != nil || oldTextNames[f.Name] != "" || f.Name == "grph" || f.Name == "toGrph") {
 			return c.stringCall(e, f)
 		}
 		if te := arrayConstructor(f); te != nil {
@@ -870,7 +893,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			if a, ok := sharedContent(c.typeHint(f.X)).(*ir.Array); ok && arrayMethodType(f.Name, a.Elem) != nil {
 				return c.arrayCall(e, f)
 			}
-			if t := sharedContent(c.typeHint(f.X)); iterableMethod(f.Name) && t != ir.String && c.method(t, f.Name, false) == nil && (c.iterElement(t, true) != nil || c.iterElement(t, false) != nil) {
+			if t := sharedContent(c.typeHint(f.X)); iterableMethod(f.Name) && !ir.IsText(t) && c.method(t, f.Name, false) == nil && (c.iterElement(t, true) != nil || c.iterElement(t, false) != nil) {
 				return c.iterableCall(e, f)
 			}
 		}
@@ -915,7 +938,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			if a, ok := recv.Type().(*ir.Array); ok && arrayMethodType(f.Name, a.Elem) != nil {
 				return c.arrayCallResolved(e, f, recv)
 			}
-			if t := recv.Type(); iterableMethod(f.Name) && t != ir.String && c.method(t, f.Name, false) == nil && (c.iterElement(t, true) != nil || c.iterElement(t, false) != nil) {
+			if t := recv.Type(); iterableMethod(f.Name) && !ir.IsText(t) && c.method(t, f.Name, false) == nil && (c.iterElement(t, true) != nil || c.iterElement(t, false) != nil) {
 				return c.iterableCallResolved(e, f, recv)
 			}
 
@@ -988,7 +1011,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		if ir.IsCopy(x.Type()) && (x.Type().Kind() != ir.KStruct || mode == "*") {
 			return x
 		}
-		if mode == "&" && ir.IsPrimitive(x.Type()) && x.Type() != ir.String {
+		if mode == "&" && ir.IsPrimitive(x.Type()) && !ir.IsText(x.Type()) {
 			return x
 		}
 		if mode == "&" {
@@ -1090,9 +1113,9 @@ func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 	// Un número tipado fija los literales sin sufijo sin alterar el orden de evaluación.
 	if t == ir.Invalid && len(e.Elems) > 0 {
 		t = c.typeHint(e.Elems[0])
-		if isUntyped(e.Elems[0]) {
+		if isUntyped(e.Elems[0]) || isTextLiteral(e.Elems[0]) {
 			for _, elem := range e.Elems {
-				if hint := c.typeHint(elem); ir.IsNumeric(hint) && !isUntyped(elem) {
+				if hint := c.typeHint(elem); (isUntyped(e.Elems[0]) && ir.IsNumeric(hint) || isTextLiteral(e.Elems[0]) && ir.IsText(hint)) && !isUntyped(elem) && !isTextLiteral(elem) {
 					t = hint
 					break
 				}
@@ -1147,6 +1170,9 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 	}
 	if k, ok := i.(*ir.Const); ok && strings.HasPrefix(k.Text, "-") {
 		c.errf(e.At.ExprPos(), "un índice no puede ser negativo (%s)", k.Text)
+	}
+	if ir.IsText(x.Type()) {
+		return &ir.Index{X: x, At: i, T: ir.TextUnit(x.Type())}
 	}
 	a, ok := x.Type().(*ir.Array)
 	if !ok {
@@ -1308,6 +1334,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				return c.resolveType(te)
 			}
 			if f.Associated {
+				if id, ok := f.X.(*syntax.Ident); ok && id.Name == "Text" {
+					return textConversionType(f.Name)
+				}
 				if id, ok := f.X.(*syntax.Ident); ok {
 					fn = c.method(c.ownerType(id.Name), f.Name, true)
 				}
@@ -1317,11 +1346,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 						return t
 					}
 				}
-				if iterableMethod(f.Name) && st != ir.String && c.method(st, f.Name, false) == nil && (c.iterElement(st, true) != nil || c.iterElement(st, false) != nil) {
+				if iterableMethod(f.Name) && !ir.IsText(st) && c.method(st, f.Name, false) == nil && (c.iterElement(st, true) != nil || c.iterElement(st, false) != nil) {
 					return c.iterableHint(e, f, st)
 				}
-				if st == ir.String {
-					if t := stringMethodType(f.Name); t != nil {
+				if ir.IsText(st) {
+					if t := stringMethodType(f.Name, st); t != nil {
 						return t
 					}
 				}
@@ -1369,7 +1398,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		case syntax.EQL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ, syntax.LAND, syntax.LOR:
 			return ir.Bool
 		}
-		if isUntyped(e.X) && !isUntyped(e.Y) {
+		if isUntyped(e.X) && !isUntyped(e.Y) || isTextLiteral(e.X) && !isTextLiteral(e.Y) && ir.IsText(c.typeHint(e.Y)) {
 			return c.typeHint(e.Y)
 		}
 		left, right := c.typeHint(e.X), c.typeHint(e.Y)
@@ -1378,7 +1407,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 		return left
 	case *syntax.Ternary:
-		if isUntyped(e.A) && !isUntyped(e.B) {
+		if isUntyped(e.A) && !isUntyped(e.B) || isTextLiteral(e.A) && !isTextLiteral(e.B) && ir.IsText(c.typeHint(e.B)) {
 			return c.typeHint(e.B)
 		}
 		return c.typeHint(e.A)
@@ -1452,6 +1481,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		if fn := c.method(c.typeHint(e.X), "[[]]", false); fn != nil {
 			return fn.Ret
 		}
+		if t := sharedContent(c.typeHint(e.X)); ir.IsText(t) {
+			return ir.TextUnit(t)
+		}
 		if a, ok := sharedContent(c.typeHint(e.X)).(*ir.Array); ok {
 			return a.Elem
 		}
@@ -1462,7 +1494,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			if t == ir.Invalid {
 				t = hint
 			}
-			if len(e.Elems) > 0 && isUntyped(e.Elems[0]) && ir.IsNumeric(hint) && !isUntyped(elem) {
+			if len(e.Elems) > 0 && (isUntyped(e.Elems[0]) && ir.IsNumeric(hint) || isTextLiteral(e.Elems[0]) && ir.IsText(hint)) && !isUntyped(elem) && !isTextLiteral(elem) {
 				t = hint
 				break
 			}

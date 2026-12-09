@@ -44,6 +44,8 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 				bounds = append(bounds, "::std::cmp::PartialOrd")
 			case "Equatable":
 				bounds = append(bounds, "::std::cmp::PartialEq")
+			case "Utf":
+				bounds = append(bounds, "crate::"+e.textModule+"::Utf")
 			case "Stringable":
 				bounds = append(bounds, "::std::fmt::Display")
 			case "Iterator":
@@ -205,6 +207,12 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 				lifetime = "'static"
 			}
 			typ := e.rustType(f.Ret, false)
+			if _, ok := f.Ret.(*ir.TypeParam); ok && ir.IsText(f.Ret) {
+				typ = "<" + typ + " as crate::" + e.textModule + "::Source>::View"
+			}
+			if f.Ret == ir.Utf16 || f.Ret == ir.Utf32 {
+				typ = "[" + e.rustType(ir.TextUnit(f.Ret), false) + "]"
+			}
 			if f.Ret == ir.String {
 				typ = "str"
 			}

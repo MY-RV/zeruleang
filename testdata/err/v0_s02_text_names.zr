@@ -1,0 +1,20 @@
+main() {
+  s := "abc"
+  s.trim_start() // ERROR: usa trimStart
+  s.trim_end() // ERROR: usa trimEnd
+  s.to_uppercase() // ERROR: usa toUpper
+  s.to_lowercase() // ERROR: usa toLower
+  s.starts_with("a") // ERROR: usa startsWith
+  s.ends_with("c") // ERROR: usa endsWith
+  s.is_empty() // ERROR: usa isEmpty
+  t: utf16 = "abc"
+  t.trim_start() // ERROR: usa trimStart
+  t.to_uppercase() // ERROR: usa toUpper
+  t.byte() // ERROR: solo está disponible en utf8
+  t.toByte() // ERROR: solo está disponible en utf8
+  u: utf32 = "abc"
+  u.byte() // ERROR: solo está disponible en utf8
+  u.toByte() // ERROR: solo está disponible en utf8
+  s.grph() // ERROR: grafemas después de v0
+  s.toGrph() // ERROR: grafemas después de v0
+}

@@ -14,7 +14,7 @@ fn largo(a: &str, b: &str) -> bool {
 fn main() {
     let mut a: String = String::from("uno");
     a += " dos";
-    let b: String = format!("{}{}", a, "!");
+    let b: String = format!("{}{}", (&a).to_string(), ("!").to_string());
     println!("{}", b);
     println!("{}", eco(&b));
     println!("llaves: {{ }} y {}", a);
@@ -22,7 +22,7 @@ fn main() {
     let _r: String = eco("x");
     let _r: i32 = 3;
     println!("{}", _r);
-    if a == "uno dos" && b != a {
+    if ((&a).to_string() == ("uno dos").to_string()) && ((&b).to_string() != (&a).to_string()) {
         println!("iguales");
     }
 }

@@ -1,0 +1,50 @@
+struct __zr_text { n: i32 }
+struct TextBox<T> { value: T }
+struct Counter { n: i32 }
+indexOnce(c: &Counter): usize { c.n += 1; return 0 }
+deferred<T: Utf>(s: T) {
+  defer# stdo.line("done")
+  viewed := s.trim()
+  defer# { stdo.line(viewed) }
+}
+main() {
+  a: utf16 = " año "
+  b: utf32 = " año "
+  boxed := TextBox<utf16> { value: "ñ" }
+  stdo.line(boxed.value)
+  deferred(a)
+  deferred(b)
+  key := ref(a, { autolock: true })
+  key.push("!")
+  stdo.line("{key.len()} {key.pop()}")
+  key[0] = 65u16
+  stdo.line(Text:toUtf8(key))
+  lock(key) {
+    v := key.trim()
+    stdo.line(v)
+    for r in key.rune() { stdo.write(r) }
+    stdo.line()
+  }
+  key32 := ref(b, { autolock: true })
+  key32.push("😀")
+  stdo.line("{key32.pop()} {Text:toUtf16(key32)}")
+  key8 := ref("ñ", { autolock: true })
+  key8.push("😀")
+  stdo.line("{key8.len()} {key8.pop()} {Text:toUtf32(key8)}")
+  lock(key8) {
+    bytes := key8.byte()
+    stdo.line("{bytes.len()} {bytes[0]}")
+  }
+  raw := ref([65u8, 195u8, 177u8])
+  decoded, err := raw as text
+  if err == nil { stdo.line(decoded) }
+  source16: utf16 = " ñ16 "
+  source32: utf32 = " ñ32 "
+  view16 := source16.trim()
+  view32 := source32.trim()
+  defer# { stdo.line("{view16} {view32}") }
+  count := Counter { n: 0 }
+  rows: utf16[] = ["A"]
+  rows[indexOnce(count)][indexOnce(count)] += 1u16
+  stdo.line("{rows[0]} {count.n}")
+}

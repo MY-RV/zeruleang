@@ -10,7 +10,7 @@ import (
 )
 
 // Nombres del preludio: no se pueden declarar.
-var prelude = map[string]bool{"Array": true, "Yield": true, "Async": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true}
+var prelude = map[string]bool{"Utf": true, "Text": true, "Array": true, "Yield": true, "Async": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true}
 
 type varInfo struct {
 	group *ir.GroupValue
@@ -466,7 +466,7 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 			return x
 		}
 		_, directIndex := x.(*ir.Index)
-		if _, unwrapped := x.(*ir.Unwrap); !unwrapped && ((x.Type() == ir.String || x.Type().Kind() == ir.KArray) && path == "" || x.Type().Kind() == ir.KArray && directIndex) {
+		if _, unwrapped := x.(*ir.Unwrap); !unwrapped && ((ir.IsText(x.Type()) || x.Type().Kind() == ir.KArray) && path == "" || x.Type().Kind() == ir.KArray && directIndex) {
 			return x
 		}
 		c.checkLoans(v, path, "", p)
@@ -572,6 +572,8 @@ func pairType(t ir.Type) bool {
 
 func verifiedPair(x ir.Expr) bool {
 	switch x := x.(type) {
+	case *ir.StringCall:
+		return x.Name == "fromBytes"
 	case *ir.Checked:
 		return !x.Partial
 	case *ir.BlockExpr:

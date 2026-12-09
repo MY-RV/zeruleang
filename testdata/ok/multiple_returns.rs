@@ -85,7 +85,7 @@ fn zr_main() {
 }
 
 fn parse(s: &str) -> (Option<i32>, Option<ZrError>) {
-    if s == "" {
+    if ((s).to_string() == ("").to_string()) {
         return (None, Some(ZrError { msg: ("vacío").to_string() }));
     }
     return (Some(42), None);
