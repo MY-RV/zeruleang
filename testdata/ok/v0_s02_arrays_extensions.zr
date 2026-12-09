@@ -1,0 +1,32 @@
+main() {
+  xs := [3, 4]
+  xs.pushStart(1, 2)
+  more := [7, 8]
+  xs.pushAt(2, 5, 6)
+  xs.pushAt(xs.len(), ...more)
+  xs.pushStart(...[0])
+  for n in xs { stdo.write("{n} ") }
+  stdo.line()
+  before := xs.cap()
+  stdo.line("removed {xs.popStart()} {xs.popAt(2)} {xs.pop()}")
+  for n in xs { stdo.write("{n} ") }
+  stdo.line()
+  stdo.line("capacity {xs.cap() == before}")
+  xs.clear()
+  stdo.line("empty {xs.popStart() == nil}")
+  xs.pushStart(1)
+  stdo.line("single {xs.popStart()} {xs.popStart() == nil}")
+  xs.pushAt(0, 9)
+  stdo.line("insert-empty {xs.popAt(0)} {xs.len()}")
+  value, err := checked { return xs.popAt(0) }
+  stdo.line("bounds {value == nil} {err != nil}")
+  words := ["c"]
+  words.push("d", "e")
+  words.pushStart("a", "b")
+  words.pushAt(2, ...["middle"])
+  stdo.line("words {words.popStart()} {words.popAt(1)} {words.pop()}")
+  mixed := [3, 4]
+  mixed.pushStart(1, ...[2])
+  mixed.pushAt(2, 7, ...[8, 9], 10)
+  stdo.line("mixed {mixed[0]} {mixed[1]} {mixed[2]} {mixed[3]} {mixed[4]} {mixed[5]}")
+}

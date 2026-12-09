@@ -1,0 +1,12 @@
+struct Box { values: i32[] }
+main() {
+  boxes := Array<Box>:new({ len: 2, fill: Box { values: [1] } })
+  boxes[0].values.push(2)
+  stdo.line("{boxes[0].values.len()} {boxes[1].values.len()}")
+  xs := [1, 2]
+  xs.push(...xs)
+  stdo.line("{xs.len()} {xs[2]} {xs[3]}")
+  fixed! := i32[]:new({ cap: 4 })
+  stdo.line(fixed.cap() >= 4)
+  stdo.line(i32[]:new({ cap: 4 }).cap() >= 4)
+}

@@ -43,13 +43,13 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let mut xs: Vec<Option<i32>> = vec![Some(1), None, Some(3)];
-    { let __zr_tmp_0 = None; (xs).push(__zr_tmp_0); };
-    { let __zr_tmp_1 = Some(5); (xs).push(__zr_tmp_1); };
+    { let __zr_tmp_0 = None; let __zr_tmp_1 = &mut (xs); __zr_tmp_1.push(__zr_tmp_0);  };
+    { let __zr_tmp_2 = Some(5); let __zr_tmp_3 = &mut (xs); __zr_tmp_3.push(__zr_tmp_2);  };
     {
-        let __zr_tmp_2 = Some(2);
-        let __zr_tmp_3 = (1) as usize;
-        let _ = &((xs)[__zr_tmp_3]);
-        (xs)[__zr_tmp_3] = __zr_tmp_2;
+        let __zr_tmp_4 = Some(2);
+        let __zr_tmp_5 = (1) as usize;
+        let _ = &((xs)[__zr_tmp_5]);
+        (xs)[__zr_tmp_5] = __zr_tmp_4;
     }
     show(&(xs));
     let value: Option<i32> = (xs)[(0) as usize];

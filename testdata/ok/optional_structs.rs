@@ -88,7 +88,7 @@ fn zr_main() {
     }
     let mut numbers: Option<Vec<Option<i32>>> = ((j).as_ref().unwrap().values).clone();
     if (numbers).is_some() {
-        { let __zr_tmp_0 = Some(3); ((numbers).as_mut().unwrap()).push(__zr_tmp_0); };
+        { let __zr_tmp_0 = Some(3); let __zr_tmp_1 = &mut ((numbers).as_mut().unwrap()); __zr_tmp_1.push(__zr_tmp_0);  };
         println!("{} {} {} {}", (((numbers).as_ref().unwrap()).len()), (((numbers).as_ref().unwrap())[(0) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (((numbers).as_ref().unwrap())[(1) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (((numbers).as_ref().unwrap())[(2) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     }
     println!("{}", ((j).unwrap()).finish());

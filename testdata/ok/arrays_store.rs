@@ -35,7 +35,7 @@ struct Store {
 
 impl Store {
     fn add(&mut self, j: Job) {
-        { let __zr_tmp_0 = j; (self.jobs).push(__zr_tmp_0); };
+        { let __zr_tmp_0 = j; let __zr_tmp_1 = &mut (self.jobs); __zr_tmp_1.push(__zr_tmp_0);  };
     }
 
     fn count(&self) -> usize {
@@ -48,10 +48,10 @@ impl Store {
 
     fn rename(&mut self, name: &str) {
         {
-            let __zr_tmp_1 = name.to_string();
-            let __zr_tmp_2 = (0) as usize;
-            let _ = &((self.jobs)[__zr_tmp_2]);
-            (self.jobs)[__zr_tmp_2].name = __zr_tmp_1;
+            let __zr_tmp_2 = name.to_string();
+            let __zr_tmp_3 = (0) as usize;
+            let _ = &((self.jobs)[__zr_tmp_3]);
+            (self.jobs)[__zr_tmp_3].name = __zr_tmp_2;
         }
     }
 
@@ -71,7 +71,7 @@ fn zr_main() {
     let job: Job = Job { name: String::from("build") };
     store.add(job);
     store.add(Job { name: String::from("test") });
-    { let __zr_tmp_3 = Job { name: String::from("ship") }; (store.jobs).push(__zr_tmp_3); };
+    { let __zr_tmp_4 = Job { name: String::from("ship") }; let __zr_tmp_5 = &mut (store.jobs); __zr_tmp_5.push(__zr_tmp_4);  };
     println!("{} {}", store.title, store.count());
     for j in (&(store.jobs)).iter() {
         store.title += ".";
@@ -85,10 +85,10 @@ fn zr_main() {
     let mut backup: Store = store.clone();
     let copy: Vec<Job> = copyJobs(&store);
     {
-        let __zr_tmp_4 = String::from("done");
-        let __zr_tmp_5 = (0) as usize;
-        let _ = &((store.jobs)[__zr_tmp_5]);
-        (store.jobs)[__zr_tmp_5].name = __zr_tmp_4;
+        let __zr_tmp_6 = String::from("done");
+        let __zr_tmp_7 = (0) as usize;
+        let _ = &((store.jobs)[__zr_tmp_7]);
+        (store.jobs)[__zr_tmp_7].name = __zr_tmp_6;
     }
     println!("{} {} {}", (backup.jobs)[(0) as usize].name, (copy)[(0) as usize].name, (store.jobs)[(0) as usize].name);
     let released: Vec<Job> = store.release();

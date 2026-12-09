@@ -61,14 +61,14 @@ fn zr_main() {
         let _ = &(((rows)[__zr_tmp_4])[__zr_tmp_5]);
         ((rows)[__zr_tmp_4])[__zr_tmp_5] = __zr_tmp_3;
     }
-    { let __zr_tmp_7 = (row()) as usize; let _ = &((rows)[__zr_tmp_7]); let __zr_tmp_6 = value(); ((rows)[__zr_tmp_7]).push(__zr_tmp_6); };
+    { let __zr_tmp_6 = (row()) as usize; let _ = &((rows)[__zr_tmp_6]); let __zr_tmp_7 = value(); let __zr_tmp_8 = &mut ((rows)[__zr_tmp_6]); __zr_tmp_8.push(__zr_tmp_7);  };
     let mut target: Vec<i32> = vec![0];
     let source: Vec<i32> = vec![5];
     {
-        let __zr_tmp_8 = (source)[(0) as usize];
-        let __zr_tmp_9 = (idx(source)) as usize;
-        let _ = &((target)[__zr_tmp_9]);
-        (target)[__zr_tmp_9] = __zr_tmp_8;
+        let __zr_tmp_9 = (source)[(0) as usize];
+        let __zr_tmp_10 = (idx(source)) as usize;
+        let _ = &((target)[__zr_tmp_10]);
+        (target)[__zr_tmp_10] = __zr_tmp_9;
     }
     println!("{}", (target)[(0) as usize]);
     println!("{} {}", ((rows)[(0) as usize])[(0) as usize], ((rows)[(0) as usize])[(1) as usize]);

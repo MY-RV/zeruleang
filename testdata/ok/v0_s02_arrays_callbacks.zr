@@ -1,0 +1,30 @@
+double(n: i32): i64 { return n + 1i64 }
+struct Lookup { n: i32 }
+Lookup.get(i: i32): i32 { return n + i }
+struct Key { n: i32 }
+Key.[==](other: Key): bool { return n == other.n }
+main() {
+  lookup := Lookup { n: 40 }
+  stdo.line(lookup.get(2))
+  xs := [1, 2, 3]
+  stdo.line(xs.map((n) => { value := n + 1; return value }).len())
+  chained := xs.map((n) => { value := n + 1; return value }).map((m) => m * 2)
+  stdo.line(chained[0])
+  ys := xs.map(double)
+  stdo.line("{ys[0]} {ys[2]}")
+  labels := xs.map((n) => "v{n}")
+  stdo.line(labels[1])
+  calls := 0
+  filtered: i32[] = []
+  {
+    keep := (n: i32) => { calls += 1; return n > 1 }
+    filtered = xs.filter(keep)
+  }
+  stdo.line("{calls} {filtered.len()} {filtered[0]}")
+  keys := [Key { n: 7 }]
+  stdo.line(keys.contains(Key { n: 7 }))
+  nested := [[1]]
+  nested[0].push(2, 3)
+  stdo.line(nested[0].popAt(1))
+  stdo.line(nested[0].cap() >= nested[0].len())
+}

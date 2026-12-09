@@ -555,26 +555,26 @@ fn zr_main() {
         println!("{}", (*n));
     }
     let mut copied: Vec<i32> = (&(&(xs))[(1 + 1) as usize..]).to_vec();
-    { let __zr_tmp_8 = 50; (copied).push(__zr_tmp_8); };
+    { let __zr_tmp_8 = 50; let __zr_tmp_9 = &mut (copied); __zr_tmp_9.push(__zr_tmp_8);  };
     println!("{}", ((xs).len()));
     println!("{}", ((copied).len()));
     let rest = tail(&(xs));
     println!("{}", ((rest).len()));
     let (value, err) = {
-        let __zr_origin_9 = crate::zr_rt::origin();
+        let __zr_origin_10 = crate::zr_rt::origin();
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            let __zr_origin_11 = crate::zr_rt::Origin::enter(Some(__zr_origin_9));
-            '__zr_blk_12: {
+            let __zr_origin_12 = crate::zr_rt::Origin::enter(Some(__zr_origin_10));
+            '__zr_blk_13: {
                 println!("{}", &(&line)[(1) as usize..(100) as usize]);
-                break '__zr_blk_12 1;
+                break '__zr_blk_13 1;
             }
         })) {
-            Ok(__zr_tmp_13) => {
-                (Some(__zr_tmp_13), None)
+            Ok(__zr_tmp_14) => {
+                (Some(__zr_tmp_14), None)
             },
-            Err(__zr_tmp_14) => {
-                if !crate::zr_rt::is_origin(__zr_tmp_14.as_ref(), __zr_origin_9) { ::std::panic::resume_unwind(__zr_tmp_14); }
-                (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_14.as_ref()) }))
+            Err(__zr_tmp_15) => {
+                if !crate::zr_rt::is_origin(__zr_tmp_15.as_ref(), __zr_origin_10) { ::std::panic::resume_unwind(__zr_tmp_15); }
+                (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_15.as_ref()) }))
             },
         }
     };

@@ -1,0 +1,9 @@
+main() {
+  filled := Array<Yield<i32>>:new({ len: 2, fill: Yield<i32>:new(() => { yield 1 }) }) // ERROR: fill necesita elementos que se puedan clonar
+  stream := Yield<i32>:new(() => { yield 1 })
+  values := [stream]
+  values.push(...values) // ERROR: spread necesita elementos que se puedan clonar
+  values.get(0) // ERROR: get sobre arrays necesita elementos que se puedan clonar
+  values.map((item) => 1) // ERROR: map sobre arrays necesita elementos que se puedan clonar
+  values.filter((item) => true) // ERROR: filter sobre arrays necesita elementos que se puedan clonar
+}

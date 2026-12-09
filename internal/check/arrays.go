@@ -1,0 +1,347 @@
+package check
+
+import (
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
+
+func arrayTypeExpr(x syntax.Expr) *syntax.TypeExpr {
+	switch x := x.(type) {
+	case *syntax.ArrayType:
+		if elem := arrayTypeExpr(x.Elem); elem != nil {
+			return &syntax.TypeExpr{Pos: x.Pos, Elem: elem}
+		}
+	case *syntax.Ident:
+		return &syntax.TypeExpr{Pos: x.Pos, Name: x.Name}
+	case *syntax.TypeApply:
+		if id, ok := x.X.(*syntax.Ident); ok {
+			return &syntax.TypeExpr{Pos: x.Pos, Name: id.Name, Args: x.Args}
+		}
+	}
+	return nil
+}
+func arrayConstructor(sel *syntax.Selector) *syntax.TypeExpr {
+	if !sel.Associated || sel.Name != "new" {
+		return nil
+	}
+	if _, ok := sel.X.(*syntax.ArrayType); ok {
+		return arrayTypeExpr(sel.X)
+	}
+	if app, ok := sel.X.(*syntax.TypeApply); ok {
+		if id, ok := app.X.(*syntax.Ident); ok && id.Name == "Array" {
+			return arrayTypeExpr(app)
+		}
+	}
+	return nil
+}
+func (c *checker) arrayNew(call *syntax.Call, te *syntax.TypeExpr) ir.Expr {
+	a, ok := c.resolveType(te).(*ir.Array)
+	if !ok {
+		return bad
+	}
+	if len(call.Args) != 1 {
+		c.errf(call.Pos, "new pide { cap: n } o { len: n, fill: valor }")
+		return bad
+	}
+	fields, ok := call.Args[0].(*syntax.GroupLit)
+	if !ok {
+		c.errf(call.Pos, "new pide { cap: n } o { len: n, fill: valor }")
+		return bad
+	}
+	out := &ir.ArrayNew{T: a}
+	seen := map[string]bool{}
+	for _, f := range fields.Fields {
+		if seen[f.Name] {
+			c.errf(f.Pos, "campo %s repetido en new", f.Name)
+		}
+		seen[f.Name] = true
+		switch f.Name {
+		case "cap":
+			out.Cap = c.expr(f.Value, ir.Usize)
+			c.assignable(out.Cap, ir.Usize, f.Pos)
+		case "len":
+			out.Len = c.expr(f.Value, ir.Usize)
+			c.assignable(out.Len, ir.Usize, f.Pos)
+		case "fill":
+			out.Fill = c.expr(f.Value, a.Elem)
+			c.assignable(out.Fill, a.Elem, f.Pos)
+			if !ir.IsCloneable(a.Elem) {
+				c.errf(f.Pos, "fill necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield")
+			}
+			out.Fill = c.consume(out.Fill, "fill", f.Pos)
+		default:
+			c.errf(f.Pos, "new de array no tiene el campo %s", f.Name)
+		}
+	}
+	if out.Cap != nil && (out.Len != nil || out.Fill != nil) {
+		c.errf(call.Pos, "new usa cap o len con fill; no se mezclan")
+	}
+	if out.Len != nil && out.Fill == nil {
+		c.errf(call.Pos, "new con len necesita fill explícito; no hay cero automático")
+	}
+	if out.Fill != nil && out.Len == nil {
+		c.errf(call.Pos, "new con fill necesita len")
+	}
+	if out.Cap == nil && out.Len == nil {
+		c.errf(call.Pos, "new necesita cap o len con fill")
+	}
+	return out
+}
+func arrayMethodType(name string, elem ir.Type) ir.Type {
+	switch name {
+	case "len", "cap":
+		return ir.Usize
+	case "push", "pushStart", "pushAt", "reserve", "clear":
+		return ir.Void
+	case "pop", "popStart":
+		return ir.OptionalOf(elem)
+	case "popAt":
+		return elem
+	}
+	return nil
+}
+func iterableMethod(name string) bool {
+	return name == "get" || name == "contains" || name == "map" || name == "filter"
+}
+
+// Array views expose elements and len, never the owning header. The same rule
+// covers direct slices, borrowed parameters, and locals that preserve a view.
+func (c *checker) arrayViewError(x ir.Expr, p syntax.Pos) {
+	if v := root(x); v != nil && v.ExternalView {
+		c.errf(p, "es una vista; usa &T[] o *T[] (%s es una vista de lectura; préstamo)", v.Name)
+	} else {
+		c.errf(p, "es una vista; usa &T[] o *T[] (préstamo de lectura)")
+	}
+}
+func (c *checker) arrayCapability(x ir.Expr, p syntax.Pos) bool {
+	for x != nil {
+		if _, slice := x.(*ir.Slice); slice && x.Type().Kind() == ir.KArray {
+			c.arrayViewError(x, p)
+			return false
+		}
+		if x.Type().Kind() == ir.KArray {
+			if view, _ := c.externalView(x); view != nil {
+				c.arrayViewError(x, p)
+				return false
+			}
+			if v := root(x); v != nil && v.Type.Kind() == ir.KArray && (v.ExternalView || v.Borrowed || v.Param && v.Mode == "") {
+				c.arrayViewError(x, p)
+				return false
+			}
+		}
+		switch node := x.(type) {
+		case *ir.Index:
+			x = node.X
+		case *ir.FieldRef:
+			x = node.X
+		case *ir.Unwrap:
+			x = node.X
+		default:
+			return true
+		}
+	}
+	return true
+}
+
+func (c *checker) arrayCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
+	return c.arrayCallResolved(call, sel, c.readShared(c.expr(sel.X, ir.Invalid), sel.Pos))
+}
+func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x ir.Expr) ir.Expr {
+	a, ok := x.Type().(*ir.Array)
+	if !ok {
+		return bad
+	}
+	if sel.Name == "len" {
+		if len(call.Args) != 0 {
+			c.errf(call.Pos, "len() pide 0 argumentos")
+			return bad
+		}
+		return &ir.Len{X: x}
+	}
+	if !c.arrayCapability(x, sel.Pos) {
+		return bad
+	}
+	if sel.Name != "cap" {
+		c.mutable(x, sel.Pos)
+	}
+	defer c.hold(x)()
+	out := &ir.ArrayCall{X: x, Name: sel.Name, T: arrayMethodType(sel.Name, a.Elem), Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}}
+	variadic := sel.Name == "push" || sel.Name == "pushStart" || sel.Name == "pushAt"
+	fixed := 0
+	if sel.Name == "pushAt" || sel.Name == "popAt" || sel.Name == "reserve" {
+		fixed = 1
+	}
+	if len(call.Args) < fixed || !variadic && len(call.Args) != fixed {
+		c.errf(call.Pos, "%s pide %d argumento(s)", sel.Name, fixed)
+		return bad
+	}
+	for i, arg := range call.Args {
+		if i < fixed {
+			v := c.expr(arg, ir.Usize)
+			c.assignable(v, ir.Usize, arg.ExprPos())
+			out.Args = append(out.Args, v)
+			continue
+		}
+		if spread, ok := arg.(*syntax.Spread); ok {
+			v := c.expr(spread.X, a)
+			c.assignable(v, a, spread.Pos)
+			if v.Type() == a && !ir.IsCloneable(a.Elem) {
+				c.errf(spread.Pos, "spread necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield")
+			}
+			// Spread reads the source and copies its elements, like passing a variadic view.
+			out.Args = append(out.Args, &ir.Clone{X: v})
+			continue
+		}
+		v := c.expr(arg, a.Elem)
+		if v.Type() != ir.Invalid && v.Type() != a.Elem {
+			c.errf(arg.ExprPos(), "argumento de %s: se esperaba %s, llegó %s", sel.Name, a.Elem, v.Type())
+		} else {
+			c.assignable(v, a.Elem, arg.ExprPos())
+		}
+		v = c.consume(v, sel.Name, arg.ExprPos())
+		out.Args = append(out.Args, &ir.ArrayLit{T: a, Elems: []ir.Expr{v}})
+	}
+	c.usePlace(x, call.Pos)
+	return out
+}
+func (c *checker) iterableCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
+	return c.iterableCallResolved(call, sel, c.readShared(c.expr(sel.X, ir.Invalid), sel.Pos))
+}
+func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, x ir.Expr) ir.Expr {
+	if a, ok := x.Type().(*ir.Array); ok && !ir.IsCloneable(a.Elem) {
+		c.errf(sel.Pos, "%s sobre arrays necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield", sel.Name)
+		return bad
+	}
+	elem := c.iterElement(x.Type(), true)
+	if elem == nil {
+		elem = c.iterElement(x.Type(), false)
+	}
+	if elem == nil {
+		c.errf(sel.Pos, "%s necesita Iterable<T>, llegó %s", sel.Name, x.Type())
+		return bad
+	}
+	if len(call.Args) != 1 {
+		c.errf(call.Pos, "%s pide un argumento", sel.Name)
+		return bad
+	}
+	if x.Type().Kind() != ir.KArray {
+		if factory := c.method(x.Type(), "[iterator]", false); factory != nil {
+			x = c.protocolCall(factory, x, nil, sel.Pos)
+		}
+		c.iterationVisible(x.Type(), false, sel.Pos)
+		x = c.consumeCursor(x, "el recorrido", sel.Pos)
+	}
+	defer c.hold(x)()
+	out := &ir.IterableCall{X: x, Name: sel.Name, Elem: elem}
+	arg := call.Args[0]
+	switch sel.Name {
+	case "get":
+		out.T = ir.OptionalOf(elem)
+		out.Arg = c.expr(arg, ir.Usize)
+		c.assignable(out.Arg, ir.Usize, arg.ExprPos())
+	case "contains":
+		out.T = ir.Bool
+		out.Arg = c.expr(arg, elem)
+		c.assignable(out.Arg, elem, arg.ExprPos())
+		out.Equality = c.method(elem, "[==]", false)
+		equatable := ir.IsPrimitive(elem) || elem.Kind() == ir.KEnum || elem.Kind() == ir.KUnion && elem.(*ir.Union).LiteralOnly()
+		if tp, ok := elem.(*ir.TypeParam); ok {
+			equatable = tp.Has("Equatable")
+		}
+		if out.Equality != nil {
+			c.memberVisible(out.Equality.Vis, elem, sel.Pos, "protocolo [==]")
+		} else if !equatable {
+			c.errf(sel.Pos, "contains necesita == para %s", elem)
+		}
+	case "map", "filter":
+		ret := ir.Invalid
+		if sel.Name == "filter" {
+			ret = ir.Bool
+		}
+		out.Arg = c.expr(arg, ir.FunctionOf([]*ir.Var{{Type: elem}}, ret, "&"))
+		ft, ok := out.Arg.Type().(*ir.Function)
+		if !ok {
+			c.errf(arg.ExprPos(), "%s necesita una función", sel.Name)
+			return bad
+		}
+		if len(ft.Params) != 1 || ft.Params[0].Type != elem || ft.Params[0].Mode == "&" || ft.Params[0].Mode == "*" || ft.Mode == "*" {
+			c.errf(arg.ExprPos(), "%s necesita una función que lea un elemento %s", sel.Name, elem)
+			return bad
+		}
+		if ft.Mode == "&" {
+			c.mutable(out.Arg, arg.ExprPos())
+		}
+		c.borrowArrow(out.Arg, arg.ExprPos())
+		if sel.Name == "filter" {
+			c.assignable(&ir.Const{T: ft.Ret}, ir.Bool, arg.ExprPos())
+			out.T = ir.ArrayOf(elem)
+		} else {
+			if ft.Ret == ir.Void || ft.Ret == ir.Invalid {
+				c.errf(arg.ExprPos(), "map necesita una función que devuelva un valor")
+				return bad
+			}
+			out.T = ir.ArrayOf(ft.Ret)
+		}
+	}
+	return out
+}
+
+func (c *checker) iterableHint(call *syntax.Call, sel *syntax.Selector, t ir.Type) ir.Type {
+	elem := c.iterElement(t, true)
+	if elem == nil {
+		elem = c.iterElement(t, false)
+	}
+	if elem == nil {
+		return ir.Invalid
+	}
+	switch sel.Name {
+	case "get":
+		return ir.OptionalOf(elem)
+	case "contains":
+		return ir.Bool
+	case "filter":
+		return ir.ArrayOf(elem)
+	case "map":
+		if len(call.Args) != 1 {
+			return ir.Invalid
+		}
+		if arrow, ok := call.Args[0].(*syntax.Arrow); ok {
+			if arrow.Ret != nil {
+				return ir.ArrayOf(c.resolveType(arrow.Ret))
+			}
+			saved := c.scope
+			c.scope = &scope{parent: saved, vars: map[string]*varInfo{}}
+			defer func() { c.scope = saved }()
+			for _, p := range arrow.Params {
+				pt := elem
+				if p.Type != nil {
+					pt = c.resolveType(p.Type)
+				}
+				c.scope.vars[p.Name] = &varInfo{v: &ir.Var{Name: p.Name, Type: pt, Param: true}, pos: p.Pos}
+			}
+			if arrow.Value != nil {
+				if ret := c.typeHint(arrow.Value); ret != ir.Invalid {
+					return ir.ArrayOf(ret)
+				}
+			}
+			if arrow.Body != nil {
+				for _, s := range arrow.Body.Stmts {
+					if ret, ok := s.(*syntax.ReturnStmt); ok && ret.Value != nil {
+						if rt := c.typeHint(ret.Value); rt != ir.Invalid {
+							return ir.ArrayOf(rt)
+						}
+					}
+				}
+			}
+		}
+		if ft, ok := c.typeHint(call.Args[0]).(*ir.Function); ok {
+			return ir.ArrayOf(ft.Ret)
+		}
+		if id, ok := call.Args[0].(*syntax.Ident); ok {
+			if fn := c.funcs[id.Name]; fn != nil {
+				return ir.ArrayOf(fn.Ret)
+			}
+		}
+	}
+	return ir.Invalid
+}

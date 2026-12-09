@@ -85,6 +85,12 @@ literales contextuales, métodos e identidad propia; también admite padres gen�
 `text` / `utf8` son el mismo tipo; `byte` / `u8` también. `rune` representa un escalar
 Unicode, como `'ñ'`. Los enteros incluyen `isize`, `i128` y `u128`, con sufijos como `5i128`.
 Arrays y textos usan `.len()` y devuelven `usize`.
+Arrays: `cap()`, `push(...items)`, `pop()`, `reserve(n)` (n elementos adicionales) y `clear()`;
+`T[]:new({ cap: n })` o `Array<T>:new({ len: n, fill: valor })`.
+Las extensiones `pushStart`/`pushAt`/`popStart`/`popAt` modifican el array;
+`get`/`contains`/`map`/`filter` recorren arrays, `Yield` y tipos con `[iterator]`, sin import por ahora.
+Los dueños y préstamos `&T[]` permiten modificar; las vistas y recortes solo permiten leer.
+`clone xs` produce una copia independiente; `pop` y `clear` conservan la capacidad.
 Los textos entre comillas y los multilínea con backticks interpolan `{expr}`; las llaves
 literales se escriben `\{` / `\}`. Admiten `\n`, `\t`, `\r`, `\0`, `\\`, `\"`,
 `\xHH` (dos dígitos, solo ASCII) y `\uHHHHHH` (seis dígitos, un escalar Unicode válido).

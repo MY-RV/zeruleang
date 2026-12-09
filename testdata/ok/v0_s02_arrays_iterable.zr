@@ -1,0 +1,44 @@
+struct Cursor { left: i32 }
+&Cursor.next(): i32? {
+  if left == 0 { return nil }
+  left -= 1
+  return left + 1
+}
+struct Count { n: i32 }
+Count.[iterator](): Iterator<i32> { return Cursor { left: n } }
+sequence(): Yield<i32> { yield 1; yield 2; yield 3 }
+double(n: i32): i64 { return n + 0i64 + n }
+showAll<I: Iterable<i32>>(items: I) {
+  stdo.line("generic {items.get(0)} {items.contains(2)}")
+  mapped := items.map((n) => n + 1)
+  filtered := items.filter((n) => n > 1)
+  stdo.line("generic-lists {mapped[0]} {filtered.len()}")
+}
+main() {
+  xs := [1, 2, 3]
+  stdo.line("get {xs.get(0)} {xs.get(3) == nil}")
+  stdo.line("contains {xs.contains(2)} {xs.contains(4)}")
+  mapped := xs.map(double)
+  filtered := xs.filter((n) => n > 1)
+  stdo.line("arrays {mapped[0]} {mapped[2]} {filtered.len()} {filtered[0]} {xs.len()}")
+  empty: i32[] = []
+  stdo.line("empty {empty.get(0) == nil} {empty.contains(1)} {empty.map((n) => n + 1).len()} {empty.filter((n) => true).len()}")
+  items := Count { n: 3 }
+  stdo.line("user {items.get(0)} {items.get(9) == nil} {items.contains(2)} {items.contains(5)}")
+  userMapped := items.map((n) => n * 2)
+  userFiltered := items.filter((n) => n > 1)
+  stdo.line("user-lists {userMapped[0]} {userMapped[2]} {userFiltered.len()} {userFiltered[0]}")
+  abstract: Iterable<i32> = items
+  stdo.line("abstract {abstract.contains(2)}")
+  showAll<i32[]>(xs)
+  showAll<Count>(items)
+  stdo.line("yield {sequence().get(1)} {sequence().contains(2)}")
+  yieldMapped := sequence().map((n) => n + 10)
+  yieldFiltered := sequence().filter((n) => n > 1)
+  stdo.line("yield-lists {yieldMapped[0]} {yieldMapped[2]} {yieldFiltered.len()} {yieldFiltered[0]}")
+  words := ["a", "bb"]
+  sizes := words.map((s) => s.len())
+  long := words.filter((s) => s.len() > 1)
+  hasBB := words.contains("bb")
+  stdo.line("text {hasBB} {sizes[1]} {long[0]} {words.get(0)}")
+}

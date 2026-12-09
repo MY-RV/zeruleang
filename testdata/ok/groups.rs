@@ -80,7 +80,7 @@ fn forward(__zr_group_7: i32, __zr_group_8: i32) {
 }
 
 fn modify(__zr_group_9: &mut Vec<i32>, __zr_group_10: String) {
-    { let __zr_tmp_0 = 7; (__zr_group_9).push(__zr_tmp_0); };
+    { let __zr_tmp_0 = 7; let __zr_tmp_1 = &mut (*(__zr_group_9)); __zr_tmp_1.push(__zr_tmp_0);  };
     println!("{}", __zr_group_10);
 }
 
@@ -94,9 +94,9 @@ fn zr_main() {
     println!("{}", op("+", 2, 3));
     let (min, max) = minMax(&(vec![1, 9]));
     let x: i32 = {
-        '__zr_blk_1: {
+        '__zr_blk_2: {
             let t: i32 = min * 2;
-            break '__zr_blk_1 t + max;
+            break '__zr_blk_2 t + max;
         }
     };
     println!("{} {} {}", min, max, x);
@@ -117,27 +117,27 @@ fn zr_main() {
     modify(&mut items, name);
     println!("{}", ((items).len()));
     let nested: i32 = {
-        '__zr_blk_2: {
+        '__zr_blk_3: {
             if true {
-                break '__zr_blk_2 ({
-                    '__zr_blk_3: {
-                        break '__zr_blk_3 6;
+                break '__zr_blk_3 ({
+                    '__zr_blk_4: {
+                        break '__zr_blk_4 6;
                     }
                 });
             }
-            break '__zr_blk_2 0;
+            break '__zr_blk_3 0;
         }
     };
     println!("{}", nested);
     let mut y: i32 = 0;
     y = {
-        '__zr_blk_4: {
+        '__zr_blk_5: {
             for i in 0..3 {
                 if i == 2 {
-                    break '__zr_blk_4 i;
+                    break '__zr_blk_5 i;
                 }
             }
-            break '__zr_blk_4 9;
+            break '__zr_blk_5 9;
         }
     };
     println!("{}", y);

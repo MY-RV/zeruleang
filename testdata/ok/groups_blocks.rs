@@ -67,7 +67,7 @@ fn groupBlock() -> (i32,) {
 }
 
 fn edit(__zr_group_7: &mut Vec<i32>) {
-    { let __zr_tmp_2 = 8; (__zr_group_7).push(__zr_tmp_2); };
+    { let __zr_tmp_2 = 8; let __zr_tmp_3 = &mut (*(__zr_group_7)); __zr_tmp_3.push(__zr_tmp_2);  };
 }
 
 fn forwardEdit(__zr_group_8: &mut Vec<i32>) {
@@ -89,21 +89,21 @@ fn zr_main() {
     let (first, second) = pair();
     println!("{} {}", first, second);
     let mut value: i32 = {
-        '__zr_blk_3: {
+        '__zr_blk_4: {
             for i in 0..3 {
                 if i == 1 {
-                    break '__zr_blk_3 i + 10;
+                    break '__zr_blk_4 i + 10;
                 }
             }
-            break '__zr_blk_3 -1;
+            break '__zr_blk_4 -1;
         }
     };
     value = {
-        '__zr_blk_4: {
+        '__zr_blk_5: {
             if value > 0 {
-                break '__zr_blk_4 value + 1;
+                break '__zr_blk_5 value + 1;
             }
-            break '__zr_blk_4 0;
+            break '__zr_blk_5 0;
         }
     };
     println!("{}", value);

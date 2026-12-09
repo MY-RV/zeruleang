@@ -33,7 +33,7 @@ fn apply<T: ::std::clone::Clone + 'static>(x: &T, f: &impl Fn(&T) -> T) -> T {
 fn map(xs: &[i32], f: &impl Fn(i32) -> i32) -> Vec<i32> {
     let mut out: Vec<i32> = vec![];
     for x in (xs).iter() {
-        { let __zr_tmp_0 = (f)((*x)); (out).push(__zr_tmp_0); };
+        { let __zr_tmp_0 = (f)((*x)); let __zr_tmp_1 = &mut (out); __zr_tmp_1.push(__zr_tmp_0);  };
     }
     return out;
 }
@@ -49,6 +49,6 @@ fn zr_main() {
     println!("{}", (inferred)(3));
     println!("{}", (empty)());
     println!("{}", (blocked)(3));
-    println!("{}", apply::<i32>(&(3), &({ let __zr_callback_1 = ::std::boxed::Box::new(double); move |__zr_arg_2: &i32| (__zr_callback_1)((*__zr_arg_2)) })));
+    println!("{}", apply::<i32>(&(3), &({ let __zr_callback_2 = ::std::boxed::Box::new(double); move |__zr_arg_3: &i32| (__zr_callback_2)((*__zr_arg_3)) })));
     println!("{}", (map(&(vec![1, 2]), &(::std::boxed::Box::new(|x: i32| x + 1))))[(1) as usize]);
 }

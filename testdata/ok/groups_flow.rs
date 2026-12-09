@@ -78,12 +78,12 @@ fn view(__zr_group_3: &str) {
 }
 
 fn both(left: &mut Vec<i32>, right: &mut Vec<i32>) {
-    { let __zr_tmp_1 = 2; (left).push(__zr_tmp_1); };
-    { let __zr_tmp_2 = 3; (right).push(__zr_tmp_2); };
+    { let __zr_tmp_1 = 2; let __zr_tmp_2 = &mut (*(left)); __zr_tmp_2.push(__zr_tmp_1);  };
+    { let __zr_tmp_3 = 3; let __zr_tmp_4 = &mut (*(right)); __zr_tmp_4.push(__zr_tmp_3);  };
 }
 
 fn defaultEdit(scratch: &mut Vec<i32>, text: &mut String) {
-    { let __zr_tmp_3 = 2; (scratch).push(__zr_tmp_3); };
+    { let __zr_tmp_5 = 2; let __zr_tmp_6 = &mut (*(scratch)); __zr_tmp_6.push(__zr_tmp_5);  };
     println!("{} {}", ((scratch).len()), text.as_str());
 }
 
@@ -113,39 +113,39 @@ fn zr_main() {
     (__zr_group_21,) = (String::from("third"),);
     view(&__zr_group_21);
     let a: Option<i32> = {
-        '__zr_blk_4: {
-            break '__zr_blk_4 None;
+        '__zr_blk_7: {
+            break '__zr_blk_7 None;
         }
     };
     let b: Option<i32> = {
-        '__zr_blk_5: {
-            break '__zr_blk_5 Some(1);
+        '__zr_blk_8: {
+            break '__zr_blk_8 Some(1);
         }
     };
     println!("{} {} {} {}", (a).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (b).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (maybe(true)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (maybe(false)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let failure: ZrError = {
-        '__zr_blk_6: {
-            break '__zr_blk_6 ZrError { msg: ("block-error").to_string() };
+        '__zr_blk_9: {
+            break '__zr_blk_9 ZrError { msg: ("block-error").to_string() };
         }
     };
     println!("{}", failure);
     let typed: usize = {
-        '__zr_blk_7: {
+        '__zr_blk_10: {
             let values: Vec<i32> = vec![1, 2];
-            break '__zr_blk_7 ((values).len());
+            break '__zr_blk_10 ((values).len());
         }
     };
     println!("{}", typed);
-    '__zr_blk_8: for i in 0..3 {
+    '__zr_blk_11: for i in 0..3 {
         let value: i32 = {
-            '__zr_blk_9: {
+            '__zr_blk_12: {
                 if i == 0 {
-                    continue '__zr_blk_8;
+                    continue '__zr_blk_11;
                 }
                 if i == 2 {
-                    break '__zr_blk_8;
+                    break '__zr_blk_11;
                 }
-                break '__zr_blk_9 i;
+                break '__zr_blk_12 i;
             }
         };
         println!("{}", value);

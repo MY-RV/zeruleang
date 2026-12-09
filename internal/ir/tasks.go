@@ -86,6 +86,10 @@ func Waits(root any) bool {
 			return false
 		case *SyncCall:
 			waits = waits || x.Name == "post" || x.Name == "next"
+		case *IterableCall:
+			if _, ok := x.X.Type().(*Sync); ok || LazyCursorElem(x.X.Type()) != nil {
+				waits = true
+			}
 		case *Loop:
 			if x.Kind == LoopIterator && x.Iter != nil {
 				if _, ok := x.Iter.Type().(*Sync); ok || LazyCursorElem(x.Iter.Type()) != nil {

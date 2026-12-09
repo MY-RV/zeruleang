@@ -1,0 +1,14 @@
+get 1 true
+contains true false
+arrays 2 6 2 2 3
+empty true false 0 0
+user 3 true true false
+user-lists 6 2 2 3
+abstract true
+generic 1 true
+generic-lists 2 2
+generic 3 true
+generic-lists 4 2
+yield 2 true
+yield-lists 11 13 2 2
+text true 2 bb a

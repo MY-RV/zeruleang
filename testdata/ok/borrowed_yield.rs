@@ -648,37 +648,37 @@ async fn zr_main() {
             }
         } }
     }
-    { let __zr_tmp_26 = String::from("tres"); (values).push(__zr_tmp_26); };
+    { let __zr_tmp_26 = String::from("tres"); let __zr_tmp_27 = &mut (values); __zr_tmp_27.push(__zr_tmp_26);  };
     let mut store: JobStore = JobStore { jobs: values };
     println!("creado");
     {
-        match store.__zr_iterator() { __zr_cursor_27 => {
-            while let Some(job) = __zr_cursor_27.next().await {
+        match store.__zr_iterator() { __zr_cursor_28 => {
+            while let Some(job) = __zr_cursor_28.next().await {
                 println!("{}", job);
                 break;
             }
         } }
     }
-    { let __zr_tmp_28 = String::from("cuatro"); (store.jobs).push(__zr_tmp_28); };
+    { let __zr_tmp_29 = String::from("cuatro"); let __zr_tmp_30 = &mut (store.jobs); __zr_tmp_30.push(__zr_tmp_29);  };
     println!("{}", ((store.jobs).len()));
     let mut released: Vec<i32> = vec![1];
     {
-        '__zr_blk_29: {
+        '__zr_blk_31: {
             let _cursor: crate::zr_rt::Yield<'_, i32> = observe(&mut released);
             let _cursor: crate::zr_rt::Yield<'_, i32> = {
-                crate::zr_rt::Yield::new(move |__zr_yield_30| async move {
-                    '__zr_blk_31: {
-                        __zr_yield_30.emit(0).await;
+                crate::zr_rt::Yield::new(move |__zr_yield_32| async move {
+                    '__zr_blk_33: {
+                        __zr_yield_32.emit(0).await;
                     }
                 })
             };
         }
     };
-    { let __zr_tmp_32 = 2; (released).push(__zr_tmp_32); };
+    { let __zr_tmp_34 = 2; let __zr_tmp_35 = &mut (released); __zr_tmp_35.push(__zr_tmp_34);  };
     ::std::mem::drop(observe(&mut released));
-    { let __zr_tmp_33 = 3; (released).push(__zr_tmp_33); };
+    { let __zr_tmp_36 = 3; let __zr_tmp_37 = &mut (released); __zr_tmp_37.push(__zr_tmp_36);  };
     let discarded: crate::zr_rt::Yield<'_, i32> = observe(&mut released);
     ::std::mem::drop(discarded);
-    { let __zr_tmp_34 = 4; (released).push(__zr_tmp_34); };
+    { let __zr_tmp_38 = 4; let __zr_tmp_39 = &mut (released); __zr_tmp_39.push(__zr_tmp_38);  };
     println!("{}", ((released).len()));
 }

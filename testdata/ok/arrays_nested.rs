@@ -34,23 +34,23 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let mut rows: Vec<Vec<i32>> = vec![vec![], vec![1, 2]];
-    { let __zr_tmp_1 = (0) as usize; let _ = &((rows)[__zr_tmp_1]); let __zr_tmp_0 = 4; ((rows)[__zr_tmp_1]).push(__zr_tmp_0); };
+    { let __zr_tmp_0 = (0) as usize; let _ = &((rows)[__zr_tmp_0]); let __zr_tmp_1 = 4; let __zr_tmp_2 = &mut ((rows)[__zr_tmp_0]); __zr_tmp_2.push(__zr_tmp_1);  };
     {
-        let __zr_tmp_3 = (1) as usize;
-        let _ = &((rows)[__zr_tmp_3]);
-        let __zr_tmp_4 = (0) as usize;
-        let _ = &(((rows)[__zr_tmp_3])[__zr_tmp_4]);
-        let __zr_tmp_2 = 5;
-        ((rows)[__zr_tmp_3])[__zr_tmp_4] += __zr_tmp_2;
+        let __zr_tmp_4 = (1) as usize;
+        let _ = &((rows)[__zr_tmp_4]);
+        let __zr_tmp_5 = (0) as usize;
+        let _ = &(((rows)[__zr_tmp_4])[__zr_tmp_5]);
+        let __zr_tmp_3 = 5;
+        ((rows)[__zr_tmp_4])[__zr_tmp_5] += __zr_tmp_3;
     }
-    { let __zr_tmp_5 = vec![7, 8, 9]; (rows).push(__zr_tmp_5); };
-    { let __zr_tmp_6 = vec![]; (rows).push(__zr_tmp_6); };
+    { let __zr_tmp_6 = vec![7, 8, 9]; let __zr_tmp_7 = &mut (rows); __zr_tmp_7.push(__zr_tmp_6);  };
+    { let __zr_tmp_8 = vec![]; let __zr_tmp_9 = &mut (rows); __zr_tmp_9.push(__zr_tmp_8);  };
     let mut row: Vec<i32> = ((rows)[(1) as usize]).clone();
     {
-        let __zr_tmp_7 = 99;
-        let __zr_tmp_8 = (0) as usize;
-        let _ = &((row)[__zr_tmp_8]);
-        (row)[__zr_tmp_8] = __zr_tmp_7;
+        let __zr_tmp_10 = 99;
+        let __zr_tmp_11 = (0) as usize;
+        let _ = &((row)[__zr_tmp_11]);
+        (row)[__zr_tmp_11] = __zr_tmp_10;
     }
     println!("{} {} {} {}", ((rows)[(1) as usize])[(0) as usize], (row)[(0) as usize], width(&(rows)), ((empty()).len()));
     for (i, values) in (&(rows)).iter().enumerate() {
@@ -60,15 +60,15 @@ fn zr_main() {
         }
     }
     let mut words: Vec<Vec<String>> = vec![vec![String::from("a")], vec![]];
-    { let __zr_tmp_10 = (0) as usize; let _ = &((words)[__zr_tmp_10]); let __zr_tmp_9 = String::from("b"); ((words)[__zr_tmp_10]).push(__zr_tmp_9); };
+    { let __zr_tmp_12 = (0) as usize; let _ = &((words)[__zr_tmp_12]); let __zr_tmp_13 = String::from("b"); let __zr_tmp_14 = &mut ((words)[__zr_tmp_12]); __zr_tmp_14.push(__zr_tmp_13);  };
     let copy: Vec<Vec<String>> = (&(words)).to_vec();
     {
-        let __zr_tmp_11 = String::from("c");
-        let __zr_tmp_12 = (0) as usize;
-        let _ = &((words)[__zr_tmp_12]);
-        let __zr_tmp_13 = (0) as usize;
-        let _ = &(((words)[__zr_tmp_12])[__zr_tmp_13]);
-        ((words)[__zr_tmp_12])[__zr_tmp_13] = __zr_tmp_11;
+        let __zr_tmp_15 = String::from("c");
+        let __zr_tmp_16 = (0) as usize;
+        let _ = &((words)[__zr_tmp_16]);
+        let __zr_tmp_17 = (0) as usize;
+        let _ = &(((words)[__zr_tmp_16])[__zr_tmp_17]);
+        ((words)[__zr_tmp_16])[__zr_tmp_17] = __zr_tmp_15;
     }
     println!("{} {}", (((copy)[(0) as usize])[(0) as usize]).as_str(), (((words)[(0) as usize])[(0) as usize]).as_str());
 }

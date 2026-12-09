@@ -740,6 +740,25 @@ func (e *emitter) scan(p *ir.Program) {
 				}
 				stmt(b.Body)
 			}
+		case *ir.ArrayNew:
+			typ(x.T)
+			expr(x.Cap)
+			expr(x.Len)
+			expr(x.Fill)
+		case *ir.ArrayCall:
+			typ(x.T)
+			expr(x.X)
+			if x.Name == "pushAt" || x.Name == "popAt" {
+				e.usesRuntime = true
+			}
+			for _, arg := range x.Args {
+				expr(arg)
+			}
+		case *ir.IterableCall:
+			typ(x.T)
+			typ(x.Elem)
+			expr(x.X)
+			expr(x.Arg)
 		case *ir.ArrayLit:
 			for _, elem := range x.Elems {
 				expr(elem)
@@ -1900,6 +1919,13 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return "&(" + code + ")"
 		}
 		return "(" + code + ")"
+	case *ir.ArrayNew:
+		return e.arrayNew(x, c)
+	case *ir.ArrayCall:
+		return e.arrayCall(x, c)
+	case *ir.IterableCall:
+		return e.iterableCall(x, c)
+
 	case *ir.ArrayLit:
 		var elems []string
 		for _, el := range x.Elems {

@@ -76,7 +76,7 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let mut xs: Vec<::std::boxed::Box<dyn Named>> = vec![];
-    { let __zr_tmp_5 = ::std::boxed::Box::new(Person { s: String::from("push") }); (xs).push(__zr_tmp_5); };
+    { let __zr_tmp_5 = ::std::boxed::Box::new(Person { s: String::from("push") }); let __zr_tmp_6 = &mut (xs); __zr_tmp_6.push(__zr_tmp_5);  };
     println!("{}", Named::name(::std::convert::AsRef::<dyn Named>::as_ref(&((xs)[(0) as usize]))));
     let x: Option<::std::boxed::Box<dyn Named>> = optional(&(Person { s: String::from("optional") }));
     if (x).is_some() {

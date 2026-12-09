@@ -1,0 +1,17 @@
+new 0 true
+empty true true
+push 5 1 5 source 2
+mixed 5 1 2 4 6
+self 10 1
+reserve true true
+pop 5
+keeps true
+clone 1 99 true
+clear 0 true true
+fill 3 4 4
+zero 0 true
+exclusive true 7
+after 8 4
+owned 10
+field 3 3
+shared true

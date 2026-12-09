@@ -235,6 +235,10 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 }
 
 func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
+	if !c.arrayCapability(x, p) {
+		return false
+	}
+
 	if access := sharedAccessOf(x); access != nil {
 		v, path := place(x)
 		c.checkLoans(v, path, "&", p)

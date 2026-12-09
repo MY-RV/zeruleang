@@ -1,0 +1,52 @@
+struct Holder { values: i32[] }
+mutate(values: &i32[]) {
+  values.push(6, 7)
+  values[0] = 8
+  stdo.line("exclusive {values.cap() >= values.len()} {values.pop()}")
+}
+own(values: *i32[]) {
+  values.push(10)
+  stdo.line("owned {values.pop()}")
+}
+main() {
+  xs := i32[]:new({ cap: 5 })
+  stdo.line("new {xs.len()} {xs.cap() >= 5}")
+  empty := xs.pop()
+  stdo.line("empty {empty == nil} {xs.popStart() == nil}")
+  xs.push()
+  xs.push(1)
+  xs.push(2, 3)
+  ys := [4, 5]
+  xs.push(...ys)
+  stdo.line("push {xs.len()} {xs[0]} {xs[4]} source {ys.len()}")
+  mixed := [1]
+  mixed.push(2, ...ys, 6)
+  stdo.line("mixed {mixed.len()} {mixed[0]} {mixed[1]} {mixed[2]} {mixed[4]}")
+  xs.push(...xs)
+  stdo.line("self {xs.len()} {xs[5]}")
+  oldCap := xs.cap()
+  xs.reserve(30)
+  stdo.line("reserve {xs.cap() >= xs.len() + 30} {xs.cap() >= oldCap}")
+  before := xs.cap()
+  stdo.line("pop {xs.pop()}")
+  stdo.line("keeps {xs.cap() == before}")
+  copy := clone xs
+  copy[0] = 99
+  copy.push(9)
+  stdo.line("clone {xs[0]} {copy[0]} {copy.len() == xs.len() + 1}")
+  xs.clear()
+  stdo.line("clear {xs.len()} {xs.cap() == before} {xs.pop() == nil}")
+  filled := Array<i32>:new({ len: 3, fill: 4 })
+  stdo.line("fill {filled.len()} {filled[0]} {filled[2]}")
+  filledZero := i32[]:new({ len: 0, fill: 9 })
+  stdo.line("zero {filledZero.len()} {filledZero.cap() >= filledZero.len()}")
+  mutate(filled)
+  stdo.line("after {filled[0]} {filled.len()}")
+  own([1])
+  holder := Holder { values: [1] }
+  holder.values.push(2, 3)
+  holder.values.reserve(10)
+  stdo.line("field {holder.values.len()} {holder.values.pop()}")
+  shared := ref(Holder { values: i32[]:new({ cap: 8 }) })
+  lock(shared) { stdo.line("shared {shared.values.cap() >= 8}") }
+}

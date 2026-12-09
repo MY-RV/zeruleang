@@ -14,8 +14,8 @@ main() {
   xs[0.5] = 0 // ERROR: entero
   xs[0] = "x" // ERROR: esperaba i32, llegó text
   xs.push("x") // ERROR: esperaba i32, llegó text
-  xs.push() // ERROR: argumento
-  xs.push(1, 2) // ERROR: argumento
+  xs.push("wrong") // ERROR: argumento
+  xs.push(1, "wrong") // ERROR: argumento
   stdo.line(xs) // ERROR: todavía no: imprimir un array
   stdo.line("{xs}") // ERROR: todavía no: imprimir un array
   inclusive := xs[0..=1] // ERROR: todavía no

@@ -35,18 +35,18 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     let mut xs: Vec<i32> = vec![1, 2, 3];
     let mut names: Vec<String> = vec![];
-    { let __zr_tmp_0 = String::from("ana"); (names).push(__zr_tmp_0); };
+    { let __zr_tmp_0 = String::from("ana"); let __zr_tmp_1 = &mut (names); __zr_tmp_1.push(__zr_tmp_0);  };
     {
-        let __zr_tmp_1 = 10;
-        let __zr_tmp_2 = (0) as usize;
-        let _ = &((xs)[__zr_tmp_2]);
-        (xs)[__zr_tmp_2] = __zr_tmp_1;
+        let __zr_tmp_2 = 10;
+        let __zr_tmp_3 = (0) as usize;
+        let _ = &((xs)[__zr_tmp_3]);
+        (xs)[__zr_tmp_3] = __zr_tmp_2;
     }
     {
-        let __zr_tmp_4 = (1) as usize;
-        let _ = &((xs)[__zr_tmp_4]);
-        let __zr_tmp_3 = 5;
-        (xs)[__zr_tmp_4] += __zr_tmp_3;
+        let __zr_tmp_5 = (1) as usize;
+        let _ = &((xs)[__zr_tmp_5]);
+        let __zr_tmp_4 = 5;
+        (xs)[__zr_tmp_5] += __zr_tmp_4;
     }
     for (i, v) in (&(xs)).iter().enumerate() {
         println!("{}: {}", i, (*v));

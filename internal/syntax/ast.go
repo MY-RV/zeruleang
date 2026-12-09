@@ -269,6 +269,22 @@ type TypeApply struct {
 
 func (e *TypeApply) ExprPos() Pos { return e.Pos }
 
+// Spread is accepted in argument lists; the receiving operation validates it.
+type Spread struct {
+	Pos Pos
+	X   Expr
+}
+
+func (e *Spread) ExprPos() Pos { return e.Pos }
+
+// ArrayType names a suffix array in an associated constructor expression.
+type ArrayType struct {
+	Pos  Pos
+	Elem Expr
+}
+
+func (e *ArrayType) ExprPos() Pos { return e.Pos }
+
 type Call struct {
 	Pos  Pos
 	Fun  Expr

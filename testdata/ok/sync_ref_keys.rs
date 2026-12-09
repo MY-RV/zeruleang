@@ -712,7 +712,7 @@ async fn zr_main() {
                 }
             })
         };
-        { let __zr_tmp_8 = w; (tasks).push(__zr_tmp_8); };
+        { let __zr_tmp_8 = w; let __zr_tmp_9 = &mut (tasks); __zr_tmp_9.push(__zr_tmp_8);  };
     }
     let results: Vec<bool> = crate::zr_rt::wait_point((crate::zr_rt::all(tasks)).result()).await;
     for result in (&(results)).iter() {

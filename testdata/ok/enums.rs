@@ -210,7 +210,7 @@ fn zr_main() {
     let n: usize = ((Grade::__zr_values_13()).len());
     println!("{} {} {}", n, Color::Red == Color::Green, Color::Red != Color::Green);
     let mut colors: Vec<Color> = Color::__zr_values_1().to_vec();
-    { let __zr_tmp_16 = Color::Red; (colors).push(__zr_tmp_16); };
+    { let __zr_tmp_16 = Color::Red; let __zr_tmp_17 = &mut (colors); __zr_tmp_17.push(__zr_tmp_16);  };
     for (i, c) in (&(colors)).iter().enumerate() {
         println!("{}: {}", i, (*c));
     }

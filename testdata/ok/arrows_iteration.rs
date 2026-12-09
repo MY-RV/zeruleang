@@ -26,7 +26,7 @@ fn make() -> Vec<::std::boxed::Box<dyn Fn() -> i32>> {
     let xs: Vec<i32> = vec![1, 2];
     let mut out: Vec<::std::boxed::Box<dyn Fn() -> i32>> = vec![];
     for n in (&(xs)).iter() {
-        { let __zr_tmp_0 = { let __zr_capture_1 = (*n); ::std::boxed::Box::new(move || __zr_capture_1) }; (out).push(__zr_tmp_0); };
+        { let __zr_tmp_0 = { let __zr_capture_1 = (*n); ::std::boxed::Box::new(move || __zr_capture_1) }; let __zr_tmp_2 = &mut (out); __zr_tmp_2.push(__zr_tmp_0);  };
     }
     return out;
 }

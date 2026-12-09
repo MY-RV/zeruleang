@@ -678,6 +678,10 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 			return a.elem
 		}
 		return a
+	case *syntax.Spread:
+		return x.expr(fi, n.X, e)
+	case *syntax.ArrayType:
+		return &symbol{elem: valueType(x.expr(fi, n.Elem, e))}
 	case *syntax.ArrayLit:
 		var elem *symbol
 		for _, v := range n.Elems {

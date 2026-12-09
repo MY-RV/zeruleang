@@ -51,25 +51,25 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let mut jobs: Vec<Job> = vec![];
-    { let __zr_tmp_0 = Job { id: 1, name: String::from("ana") }; (jobs).push(__zr_tmp_0); };
-    { let __zr_tmp_1 = Job { id: 2, name: String::from("bea") }; (jobs).push(__zr_tmp_1); };
+    { let __zr_tmp_0 = Job { id: 1, name: String::from("ana") }; let __zr_tmp_1 = &mut (jobs); __zr_tmp_1.push(__zr_tmp_0);  };
+    { let __zr_tmp_2 = Job { id: 2, name: String::from("bea") }; let __zr_tmp_3 = &mut (jobs); __zr_tmp_3.push(__zr_tmp_2);  };
     for j in (&(jobs)).iter() {
         println!("{}", j.name);
     }
     {
-        let __zr_tmp_2 = String::from("x");
-        let __zr_tmp_3 = (0) as usize;
-        let _ = &((jobs)[__zr_tmp_3]);
-        (jobs)[__zr_tmp_3].name = __zr_tmp_2;
+        let __zr_tmp_4 = String::from("x");
+        let __zr_tmp_5 = (0) as usize;
+        let _ = &((jobs)[__zr_tmp_5]);
+        (jobs)[__zr_tmp_5].name = __zr_tmp_4;
     }
     let mut first: Job = (jobs)[(0) as usize].clone();
     first.name = String::from("copy");
     let name: String = (jobs)[(0) as usize].name.clone();
     {
-        let __zr_tmp_5 = (0) as usize;
-        let _ = &((jobs)[__zr_tmp_5]);
-        let __zr_tmp_4 = String::from("!");
-        (jobs)[__zr_tmp_5].name += &__zr_tmp_4;
+        let __zr_tmp_7 = (0) as usize;
+        let _ = &((jobs)[__zr_tmp_7]);
+        let __zr_tmp_6 = String::from("!");
+        (jobs)[__zr_tmp_7].name += &__zr_tmp_6;
     }
     println!("{} {} {}", name, (jobs)[(0) as usize].name, first.name);
     (jobs)[(0) as usize].rename("changed");
@@ -78,10 +78,10 @@ fn zr_main() {
     println!("{} {}", done, (jobs)[(1) as usize].name);
     let snapshot: Vec<Job> = (&(jobs)).to_vec();
     {
-        let __zr_tmp_6 = String::from("later");
-        let __zr_tmp_7 = (0) as usize;
-        let _ = &((jobs)[__zr_tmp_7]);
-        (jobs)[__zr_tmp_7].name = __zr_tmp_6;
+        let __zr_tmp_8 = String::from("later");
+        let __zr_tmp_9 = (0) as usize;
+        let _ = &((jobs)[__zr_tmp_9]);
+        (jobs)[__zr_tmp_9].name = __zr_tmp_8;
     }
     println!("{} {}", (snapshot)[(0) as usize].name, (jobs)[(0) as usize].name);
     let mut counts: Vec<Count> = vec![Count { value: 1 }, Count { value: 2 }];
@@ -93,10 +93,10 @@ fn zr_main() {
         println!("{}", copied.value);
     }
     {
-        let __zr_tmp_9 = (0) as usize;
-        let _ = &((counts)[__zr_tmp_9]);
-        let __zr_tmp_8 = (counts)[(1) as usize].value;
-        (counts)[__zr_tmp_9].value += __zr_tmp_8;
+        let __zr_tmp_11 = (0) as usize;
+        let _ = &((counts)[__zr_tmp_11]);
+        let __zr_tmp_10 = (counts)[(1) as usize].value;
+        (counts)[__zr_tmp_11].value += __zr_tmp_10;
     }
     println!("{} {}", (counts)[(0) as usize].value, (counts)[(1) as usize].value);
 }

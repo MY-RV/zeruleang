@@ -307,6 +307,12 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return c.floatLit(e.Pos, e.Text, e.Suffix, false, want)
 	case *syntax.BoolLit:
 		return &ir.Const{T: ir.Bool, Text: fmt.Sprint(e.Value)}
+	case *syntax.ArrayType:
+		c.errf(e.Pos, "el tipo de array no es un valor; usa T[]:new(…)")
+		return bad
+	case *syntax.Spread:
+		c.errf(e.Pos, "argumento spread solo se admite en push, pushStart o pushAt")
+		return bad
 	case *syntax.ArrayLit:
 		return c.arrayLit(e, want)
 	case *syntax.Index:
@@ -857,17 +863,15 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		if !f.Associated && c.typeHint(f.X) == ir.String && stringMethodType(f.Name) != nil {
 			return c.stringCall(e, f)
 		}
-		if !f.Associated && sharedContent(c.typeHint(f.X)).Kind() == ir.KArray {
-			if f.Name == "len" {
-				x := c.readShared(c.expr(f.X, ir.Invalid), f.Pos)
-				if len(e.Args) != 0 {
-					c.errf(f.Pos, "len() pide 0 argumentos")
-					return bad
-				}
-				return &ir.Len{X: x}
+		if te := arrayConstructor(f); te != nil {
+			return c.arrayNew(e, te)
+		}
+		if !f.Associated {
+			if a, ok := sharedContent(c.typeHint(f.X)).(*ir.Array); ok && arrayMethodType(f.Name, a.Elem) != nil {
+				return c.arrayCall(e, f)
 			}
-			if f.Name == "push" {
-				return c.pushCall(e, f)
+			if t := sharedContent(c.typeHint(f.X)); iterableMethod(f.Name) && t != ir.String && c.method(t, f.Name, false) == nil && (c.iterElement(t, true) != nil || c.iterElement(t, false) != nil) {
+				return c.iterableCall(e, f)
 			}
 		}
 		if f.Associated {
@@ -906,6 +910,15 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			if _, ok := recv.Type().(*ir.Ref); ok {
 				recv = c.sharedAccess(recv, f.Pos)
 			}
+			// A chained callback may infer its return only while checking its
+			// body. Resolve built-in extensions from that actual receiver too.
+			if a, ok := recv.Type().(*ir.Array); ok && arrayMethodType(f.Name, a.Elem) != nil {
+				return c.arrayCallResolved(e, f, recv)
+			}
+			if t := recv.Type(); iterableMethod(f.Name) && t != ir.String && c.method(t, f.Name, false) == nil && (c.iterElement(t, true) != nil || c.iterElement(t, false) != nil) {
+				return c.iterableCallResolved(e, f, recv)
+			}
+
 			if t, ok := recv.Type().(*ir.Time); ok {
 				return c.timeCall(e, f, recv, t)
 			}
@@ -1145,33 +1158,6 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 	return &ir.Index{X: x, At: i, T: a.Elem}
 }
 
-func (c *checker) pushCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
-	x := c.readShared(c.expr(sel.X, ir.Invalid), sel.Pos)
-	a, ok := x.Type().(*ir.Array)
-	if !ok {
-		if x.Type() != ir.Invalid {
-			c.errf(sel.Pos, "push necesita un array, llegó %s", x.Type())
-		}
-		return bad
-	}
-	c.mutable(x, sel.Pos)
-	if len(e.Args) != 1 {
-		c.errf(e.Pos, "push pide un argumento, recibió %d", len(e.Args))
-		return bad
-	}
-	defer c.hold(x)()
-	v := c.expr(e.Args[0], a.Elem)
-	c.assignable(v, a.Elem, e.Args[0].ExprPos())
-	if r := root(x); r != nil {
-		if ref, ok := v.(*ir.VarRef); ok && ref.Var == r {
-			c.errf(e.Pos, "no se puede mover %s dentro de sí mismo; usa clone %s", r.Name, r.Name)
-		}
-	}
-	v = c.consume(v, "push", e.Args[0].ExprPos())
-	c.usePlace(x, e.Pos)
-	return &ir.Push{X: x, Value: v}
-}
-
 // typeHint solo consulta tipos conocidos; no evalúa ni consume expresiones.
 func (c *checker) typeHint(e syntax.Expr) ir.Type {
 	if t := c.enumHint(e); t != nil {
@@ -1318,13 +1304,21 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				}
 			}
 			var fn *ir.Func
+			if te := arrayConstructor(f); te != nil {
+				return c.resolveType(te)
+			}
 			if f.Associated {
 				if id, ok := f.X.(*syntax.Ident); ok {
 					fn = c.method(c.ownerType(id.Name), f.Name, true)
 				}
 			} else if st := sharedContent(c.typeHint(f.X)); st != ir.Invalid {
-				if st.Kind() == ir.KArray && f.Name == "len" {
-					return ir.Usize
+				if a, ok := st.(*ir.Array); ok {
+					if t := arrayMethodType(f.Name, a.Elem); t != nil {
+						return t
+					}
+				}
+				if iterableMethod(f.Name) && st != ir.String && c.method(st, f.Name, false) == nil && (c.iterElement(st, true) != nil || c.iterElement(st, false) != nil) {
+					return c.iterableHint(e, f, st)
 				}
 				if st == ir.String {
 					if t := stringMethodType(f.Name); t != nil {

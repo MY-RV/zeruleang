@@ -28,7 +28,7 @@ fn zr_main() {
     let xs: Vec<i32> = make();
     let ys: Vec<i32> = (&(xs)).to_vec();
     let mut moved: Vec<i32> = xs;
-    { let __zr_tmp_0 = 8; (moved).push(__zr_tmp_0); };
+    { let __zr_tmp_0 = 8; let __zr_tmp_1 = &mut (moved); __zr_tmp_1.push(__zr_tmp_0);  };
     println!("{} {}", ((ys).len()), ((moved).len()));
     let kept: Vec<i32> = keep(moved);
     println!("{}", sumLater(&(kept)));
@@ -42,20 +42,20 @@ fn zr_main() {
     let mut words: Vec<String> = vec![String::from("ana"), String::from("bea")];
     let first: String = ((words)[(0) as usize]).clone();
     {
-        let __zr_tmp_1 = String::from("luz");
-        let __zr_tmp_2 = (0) as usize;
-        let _ = &((words)[__zr_tmp_2]);
-        (words)[__zr_tmp_2] = __zr_tmp_1;
+        let __zr_tmp_2 = String::from("luz");
+        let __zr_tmp_3 = (0) as usize;
+        let _ = &((words)[__zr_tmp_3]);
+        (words)[__zr_tmp_3] = __zr_tmp_2;
     }
     {
-        let __zr_tmp_4 = (1) as usize;
-        let _ = &((words)[__zr_tmp_4]);
-        let __zr_tmp_3 = String::from("!");
-        (words)[__zr_tmp_4] += &__zr_tmp_3;
+        let __zr_tmp_5 = (1) as usize;
+        let _ = &((words)[__zr_tmp_5]);
+        let __zr_tmp_4 = String::from("!");
+        (words)[__zr_tmp_5] += &__zr_tmp_4;
     }
     println!("{} {} {}", first, ((words)[(0) as usize]).as_str(), ((words)[(1) as usize]).as_str());
     let name: String = String::from("sol");
-    { let __zr_tmp_5 = name; (words).push(__zr_tmp_5); };
+    { let __zr_tmp_6 = name; let __zr_tmp_7 = &mut (words); __zr_tmp_7.push(__zr_tmp_6);  };
     let extra: String = String::from("mar");
     let more: Vec<String> = vec![extra];
     println!("{} {}", ((words)[(2) as usize]).as_str(), ((more)[(0) as usize]).as_str());

@@ -879,7 +879,11 @@ func (ps *parser) postfix(x Expr) Expr {
 			c := &Call{Pos: t.Pos, Fun: x}
 			ps.skipNewlines()
 			for !ps.at(RPAREN) {
-				if ps.at(LBRACE) {
+				if ps.at(RANGE) && ps.peek(1) == DOT {
+					spread := ps.next()
+					ps.next()
+					c.Args = append(c.Args, &Spread{Pos: spread.Pos, X: ps.expr()})
+				} else if ps.at(LBRACE) {
 					c.Args = append(c.Args, ps.groupLit())
 				} else {
 					c.Args = append(c.Args, ps.expr())
@@ -894,6 +898,12 @@ func (ps *parser) postfix(x Expr) Expr {
 			ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
 			x = c
 		case LBRACK:
+			if ps.peek(1) == RBRACK {
+				ps.next()
+				ps.next()
+				x = &ArrayType{Pos: t.Pos, Elem: x}
+				continue
+			}
 			ps.next()
 			oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
 			ps.noStructLit, ps.ternaryMiddle = false, false
@@ -937,6 +947,11 @@ func (ps *parser) postfix(x Expr) Expr {
 			name, protocol := ps.methodName()
 			x = &Selector{Pos: t.Pos, X: x, Name: name, Protocol: protocol, Optional: chained}
 		case COLON:
+			if _, ok := x.(*ArrayType); ok && ps.peek(1) == IDENT {
+				ps.next()
+				x = &Selector{Pos: t.Pos, X: x, Name: ps.expect(IDENT).Text, Associated: true}
+				continue
+			}
 			base := x
 			if app, yes := x.(*TypeApply); yes {
 				base = app.X

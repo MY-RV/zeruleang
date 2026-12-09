@@ -125,7 +125,7 @@ fn zr_main() {
     let mut d: ___zr_Info_data = a.__zr_data_0();
     println!("{} {} {} {} {} {}", a, copy, d.point.x, ((d.nums).len()), (d.maybe).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), d.mode);
     d.point.x = 8;
-    { let __zr_tmp_8 = 9; (d.nums).push(__zr_tmp_8); };
+    { let __zr_tmp_8 = 9; let __zr_tmp_9 = &mut (d.nums); __zr_tmp_9.push(__zr_tmp_8);  };
     println!("{} {} {} {}", a.__zr_data_0().point.x, d.point.x, ((a.__zr_data_0().nums).len()), ((d.nums).len()));
     let (k, err) = Info::__zr_from_value_3(&Info::A.__zr_data_0());
     if !(err).is_some() {
@@ -137,24 +137,24 @@ fn zr_main() {
     }
     let holder: Holder = Holder { mode: Later::B };
     println!("{}", holder.mode);
-    let narrow: i64 = ('__zr_blk_9: {
+    let narrow: i64 = ('__zr_blk_10: {
     match true {
         true => {
-            break '__zr_blk_9 1i64;
+            break '__zr_blk_10 1i64;
         },
         false => {
-            break '__zr_blk_9 2i64;
+            break '__zr_blk_10 2i64;
         },
     }
 });
     println!("{}", narrow);
-    let data: ___zr_Info_data = ('__zr_blk_10: {
+    let data: ___zr_Info_data = ('__zr_blk_11: {
     match true {
         true => {
-            break '__zr_blk_10 Info::A.__zr_data_0();
+            break '__zr_blk_11 Info::A.__zr_data_0();
         },
         false => {
-            break '__zr_blk_10 Info::B.__zr_data_0();
+            break '__zr_blk_11 Info::B.__zr_data_0();
         },
     }
 });
