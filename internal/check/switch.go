@@ -207,9 +207,6 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		}
 
 	}
-	if !hasElse && (ir.IsInt(t) || t == ir.String) {
-		c.errf(s.Pos, "switch no cubre todos los valores; agrega else")
-	}
 	out.Exhaustive = hasElse || (t.Kind() == ir.KEnum || t.Kind() == ir.KUnion) && len(missing) == 0 || t == ir.Bool && len(missing) == 0
 	if !out.Exhaustive {
 		ends = append(ends, before)

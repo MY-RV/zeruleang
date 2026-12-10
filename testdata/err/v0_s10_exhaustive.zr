@@ -6,6 +6,6 @@ main() {
  u: U = 1
  b := switch u { n: i32 => n } // ERROR: switch no cubre text
  switch u { n: i32 => stdo.line(n) } // ERROR: switch no cubre text
- c := switch 1 { 1 => 2 } // ERROR: agrega else
+ c: i32 = switch 1 { 1 => 2 } // ERROR: falta return
  d: i32 = switch true { true => { break }; false => 3 } // ERROR: falta return
 }
