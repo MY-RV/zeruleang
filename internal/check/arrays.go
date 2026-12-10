@@ -114,6 +114,9 @@ func (c *checker) arrayViewError(x ir.Expr, p syntax.Pos) {
 	}
 }
 func (c *checker) arrayCapability(x ir.Expr, p syntax.Pos) bool {
+	if v := root(x); v != nil && v.Variadic && v.VariadicMode == "&" && x.Type().Kind() != ir.KArray {
+		return true
+	}
 	for x != nil {
 		if _, slice := x.(*ir.Slice); slice && x.Type().Kind() == ir.KArray {
 			c.arrayViewError(x, p)
@@ -124,7 +127,7 @@ func (c *checker) arrayCapability(x ir.Expr, p syntax.Pos) bool {
 				c.arrayViewError(x, p)
 				return false
 			}
-			if v := root(x); v != nil && v.Type.Kind() == ir.KArray && (v.ExternalView || v.Borrowed || v.Param && v.Mode == "") {
+			if v := root(x); v != nil && v.Type.Kind() == ir.KArray && (v.Variadic || v.ExternalView || v.Borrowed || v.Param && v.Mode == "") {
 				c.arrayViewError(x, p)
 				return false
 			}

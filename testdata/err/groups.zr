@@ -9,7 +9,7 @@ duplicate({ value: i32, value: i32 }) { } // ERROR: campo value repetido
 badDefault({ value: i32 = "bad" }) { } // ERROR: esperaba i32
 recursiveDefault({ value: i32 = recursiveDefault({}) }): i32 { return value } // ERROR: default recursivo
 required({ value: i32 }) { }
-returned(): { value: i32 } { return { value: 1 } }
+returned(): { value: i32 } { return ({ value: 1 }) }
 other({ second: i32 }) { }
 mixed({ value: i32 }, text: text, { second: i32 }) { }
 consumeBoth({ first: *text, second: text }) { }
@@ -17,13 +17,13 @@ exclusive({ first: &i32[], second: &i32[] }) { }
 borrowThenCall({ items: i32[], n: usize }) { }
 take(xs: *i32[]): usize { return xs.len() }
 normalReturn(): i32 { return ({ value: 1 }) } // ERROR: esperaba i32
-groupReturn(): { value: i32 } { return {} } // ERROR: falta el campo value
-extraReturn(): { value: i32 } { return { value: 1, extra: 2 } } // ERROR: campo de más: extra
-wrongReturn(): { value: i32 } { return { value: "bad" } } // ERROR: esperaba i32
+groupReturn(): { value: i32 } { return ({}) } // ERROR: falta el campo value
+extraReturn(): { value: i32 } { return ({ value: 1, extra: 2 }) } // ERROR: campo de más: extra
+wrongReturn(): { value: i32 } { return ({ value: "bad" }) } // ERROR: esperaba i32
 normalToGroup(): { value: i32 } { return 1 } // ERROR: esperaba {value: i32}
 doubleReturn(): { first: text, second: text } {
   text := "owned"
-  return { first: text, second: text } // ERROR: ya no tiene valor
+  return ({ first: text, second: text }) // ERROR: ya no tiene valor
 }
 main() {
   required({}) // ERROR: falta el campo value
@@ -31,7 +31,7 @@ main() {
   required({ value: "wrong" }) // ERROR: esperaba i32
   required({ value: 1, value: 2 }) // ERROR: campo value repetido
   required(1) // ERROR: esperaba un space
-  required(returned()) // ERROR: todavía no: pasar un space calculado directamente
+  required(returned())
   opts := ({ value: 1 })
   other(opts) // ERROR: falta el campo second
   mixed({ second: 1 }, "middle", { value: 2 }) // ERROR: campo de más

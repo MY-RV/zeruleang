@@ -851,6 +851,10 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(x.X)
 			expr(x.Y)
 		case *ir.Call:
+			for _, input := range x.Prepare {
+				variable(input.Binding.Var)
+				expr(input.Binding.Value)
+			}
 			e.sharedCalls = append(e.sharedCalls, x.Func)
 			typ(x.Func.Owner)
 			for _, arg := range x.Func.TypeArgs {
@@ -894,6 +898,15 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(x.X)
 		case *ir.ErrorValue:
 			expr(x.Msg)
+		case *ir.VariadicArgs:
+			for _, binding := range x.Prepare {
+				variable(binding.Var)
+				expr(binding.Value)
+			}
+			typ(x.T)
+			for _, elem := range x.Elems {
+				expr(elem)
+			}
 		case *ir.TupleValue:
 			for _, elem := range x.Elems {
 				expr(elem)
@@ -1190,6 +1203,20 @@ func (e *emitter) localType(t ir.Type) string {
 }
 
 func (e *emitter) paramType(v *ir.Var) string {
+	if v.Variadic {
+		a, ok := v.Type.(*ir.Array)
+		if ok {
+			elem := e.variadicElementType(a.Elem, v.VariadicMode)
+			if v.VariadicGeneric && v.VariadicMode != "*" {
+				elem = "&" + e.rustType(a.Elem, false)
+			}
+			prefix := "&"
+			if v.VariadicMode == "&" {
+				prefix = "&mut "
+			}
+			return prefix + "[" + elem + "]"
+		}
+	}
 	if elem := ir.LazyCursorElem(v.Type); elem != nil && v.Mode != "*" {
 		if v.Mode == "&" {
 			return "&mut " + e.cursorType(elem, "'_")
@@ -1525,10 +1552,18 @@ func (e *emitter) stmt(s ir.Stmt) {
 			if s.Iter.Type() == ir.String {
 				iter = "(" + iter + ").as_bytes()"
 			}
+			iterator := "(" + iter + ").iter()"
+			if s.Var.ViewElement {
+				if s.Var.Mode == "&" {
+					iterator = "(" + iter + ").iter_mut()"
+				} else {
+					iterator += ".copied()"
+				}
+			}
 			if s.Key == nil {
-				e.line("%sfor %s in (%s).iter() {", lbl, ident(s.Var.Name), iter)
+				e.line("%sfor %s in %s {", lbl, ident(s.Var.Name), iterator)
 			} else {
-				e.line("%sfor (%s, %s) in (%s).iter().enumerate() {", lbl, ident(s.Key.Name), ident(s.Var.Name), iter)
+				e.line("%sfor (%s, %s) in %s.enumerate() {", lbl, ident(s.Key.Name), ident(s.Var.Name), iterator)
 			}
 		case ir.LoopRange:
 			op := ".."
@@ -1857,7 +1892,25 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.Invoke:
-		var args []string
+		var args, prepared []string
+		hasPrepare := false
+		for _, a := range x.Args {
+			if pack, ok := a.(*ir.VariadicArgs); ok {
+				hasPrepare = hasPrepare || len(pack.Prepare) > 0
+			}
+		}
+		fun := e.expr(x.Fun, natural)
+		if hasPrepare {
+			name := e.fresh("callable")
+			prefix := "&"
+			if x.Mode == "&" {
+				prefix = "&mut "
+			} else if x.Mode == "*" {
+				prefix = ""
+			}
+			prepared = append(prepared, "let "+name+" = "+prefix+"("+fun+");")
+			fun = name
+		}
 		for i, a := range x.Args {
 			p := x.T.Params[i]
 			if f, ok := x.Fun.(*ir.FieldRef); ok && f.Field.CallbackPattern != nil && i < len(f.Field.CallbackPattern.Params) {
@@ -1867,9 +1920,28 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 					p = &q
 				}
 			}
-			args = append(args, e.argument(a, p))
+			if pack, ok := a.(*ir.VariadicArgs); ok {
+				for _, binding := range pack.Prepare {
+					prepared = append(prepared, e.variadicInput(binding))
+				}
+			}
+			arg := e.argument(a, p)
+			if hasPrepare {
+				name := e.fresh()
+				annotation := ""
+				if p.Variadic {
+					annotation = ": " + e.paramType(p)
+				}
+				prepared = append(prepared, "let "+name+annotation+" = "+arg+";")
+				arg = name
+			}
+			args = append(args, arg)
 		}
-		return e.valueAdapt("("+e.expr(x.Fun, natural)+")("+strings.Join(args, ", ")+")", x.Type(), c)
+		code := "(" + fun + ")(" + strings.Join(args, ", ") + ")"
+		if len(prepared) > 0 {
+			code = "{ " + strings.Join(prepared, " ") + " " + code + " }"
+		}
+		return e.valueAdapt(code, x.Type(), c)
 	case *ir.Stringify:
 		if optional, ok := x.X.Type().(*ir.Optional); ok {
 			name := e.fresh()
@@ -1985,6 +2057,13 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return arrayAdapt("vec!["+strings.Join(elems, ", ")+"]", c)
 	case *ir.Index:
+		if v, ok := x.X.(*ir.VarRef); ok && e.borrowedVariadic(v.Var) {
+			code := e.varName(v.Var) + "[(" + e.expr(x.At, natural) + ") as usize]"
+			if c == owned {
+				return e.variadicOwnedElement(code, x.Type())
+			}
+			return code
+		}
 		if a := sharedBase(x); a != nil {
 			if _, held := e.sharedHeld(a); !held {
 				return e.sharedRead(x, a, c)
@@ -2080,6 +2159,22 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.valueAdapt(e.textBuild(code, x.Type()), x.Type(), c)
 	case *ir.VarRef:
+		if x.Var.ViewElement {
+			code := e.varName(x.Var)
+			if c == owned {
+				return e.variadicOwnedElement(code, x.Type())
+			}
+			return code
+		}
+		if x.Var.Variadic {
+			if c == owned && e.borrowedVariadic(x.Var) {
+				return e.variadicOwned(x.Var)
+			}
+			if c == owned {
+				return e.varName(x.Var) + ".to_vec()"
+			}
+			return e.varName(x.Var)
+		}
 		if n := e.storageNames[x.Var]; n != "" && e.captureNames[x.Var] == "" && c == owned && !x.Var.ExternalView && !ir.IsCopy(x.Type()) {
 			if e.immutableSlots[x.Var] {
 				return n + ".take().unwrap()"
@@ -2271,8 +2366,43 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return e.valueAdapt("{ "+strings.Join(parts, " ")+" }", x.Type(), c)
 		}
 		var args []string
+		var prepared []string
+		hasPrepare := len(x.Prepare) > 0
+		for _, a := range x.Args {
+			if pack, ok := a.(*ir.VariadicArgs); ok {
+				hasPrepare = hasPrepare || len(pack.Prepare) > 0
+			}
+		}
+		if hasPrepare && x.Receiver != nil {
+			name := e.fresh("receiver")
+			prepared = append(prepared, "let "+name+" = "+e.argument(x.Receiver, x.Func.Receiver)+";")
+			v := &ir.Var{Name: name, Type: x.Receiver.Type(), Param: x.Func.Receiver.Mode != "*", Mode: x.Func.Receiver.Mode}
+			copy := *x
+			copy.Receiver = &ir.VarRef{Var: v}
+			x = &copy
+		}
 		for i, a := range x.Args {
+			for _, input := range x.Prepare {
+				if input.At == i {
+					binding := input.Binding
+					prepared = append(prepared, "let "+e.varName(binding.Var)+" = "+e.expr(binding.Value, owned)+";")
+				}
+			}
+			if pack, ok := a.(*ir.VariadicArgs); ok {
+				for _, binding := range pack.Prepare {
+					prepared = append(prepared, e.variadicInput(binding))
+				}
+			}
 			arg := e.argument(a, x.Func.Params[i])
+			if hasPrepare {
+				name := e.fresh()
+				annotation := ""
+				if x.Func.Params[i].Variadic {
+					annotation = ": " + e.paramType(x.Func.Params[i])
+				}
+				prepared = append(prepared, "let "+name+annotation+" = "+arg+";")
+				arg = name
+			}
 			if _, ok := x.Func.Owner.(*ir.Interface); ok && !x.Func.Extension {
 				if iface, ok := x.Func.Params[i].Type.(*ir.Interface); ok && x.Func.Params[i].Mode != "*" {
 					mutable := x.Func.Params[i].Mode == "&"
@@ -2280,6 +2410,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				}
 			}
 			args = append(args, arg)
+		}
+		for _, input := range x.Prepare {
+			if input.At == len(x.Args) {
+				binding := input.Binding
+				prepared = append(prepared, "let "+e.varName(binding.Var)+" = "+e.expr(binding.Value, owned)+";")
+			}
 		}
 		callee := e.funcName(x.Func)
 		if x.Func.Owner == nil {
@@ -2350,6 +2486,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		if elem := ir.LazyCursorElem(x.Func.Owner); elem != nil && elem.Kind() == ir.KOptional && x.Func.Name == "next" {
 			code = "(" + code + ").flatten()"
+		}
+		if len(prepared) > 0 {
+			code = "{ " + strings.Join(prepared, " ") + " " + code + " }"
 		}
 		if x.Func.ReturnBorrow != nil && x.Func.Ret != ir.String {
 			if ir.IsText(x.Func.Ret) {
@@ -2604,6 +2743,12 @@ func (e *emitter) postfixBase(x ir.Expr) string {
 }
 
 func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
+	if args, ok := x.(*ir.VariadicArgs); ok {
+		return e.variadicArgs(args)
+	}
+	if v, ok := x.(*ir.VarRef); ok && v.Var.Variadic && e.borrowedVariadic(v.Var) && !p.Variadic {
+		return "&(" + e.variadicOwned(v.Var) + ")"
+	}
 	if x.Type() == ir.Never {
 		return e.expr(x, natural)
 	}

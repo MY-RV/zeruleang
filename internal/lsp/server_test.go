@@ -445,3 +445,49 @@ func TestFramingAndUnknownRequests(t *testing.T) {
 		}
 	}
 }
+
+func TestTupleAndVariadicHoverAndNestedDefinitions(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "batch5.zr")
+	src := `count(...items: i32[]): usize { return items.len() }
+ main() {
+ p := (("ana", 30), true)
+ (name, age), active := p
+ stdo.line(name)
+ stdo.line(age)
+ stdo.line(p.0.1)
+ stdo.line(count(1, 2))
+ }`
+	c := newConversation(t)
+	c.open(path, src)
+	nameHover := c.at("hover", path, src, "stdo.line(name)", 10)
+	ageHover := c.at("hover", path, src, "stdo.line(age)", 10)
+	definition := c.at("definition", path, src, "stdo.line(name)", 10)
+	innerHover := c.at("hover", path, src, "p.0.1", 2)
+	positionHover := c.at("hover", path, src, "p.0.1", 4)
+	positionDefinition := c.at("definition", path, src, "p.0.1", 4)
+	signature := c.at("hover", path, src, "count(1, 2)", 1)
+	messages := c.finish()
+	for _, q := range []struct {
+		id   int
+		want string
+	}{{nameHover, "name: utf8"}, {ageHover, "age: i32"}, {innerHover, "0: (utf8, i32)"}, {positionHover, "1: i32"}, {signature, "...items: i32[]"}} {
+		if got := string(response(t, messages, q.id)); !strings.Contains(got, q.want) {
+			t.Fatalf("hover wants %q, got %s", q.want, got)
+		}
+	}
+	var loc location
+	if err := json.Unmarshal(response(t, messages, definition), &loc); err != nil {
+		t.Fatal(err)
+	}
+	want := protocolPos(src, strings.Index(src, "(name, age)")+1)
+	if loc.URI != pathURI(path) || loc.Range.Start != want {
+		t.Fatalf("nested binding definition = %+v; want %+v", loc, want)
+	}
+	if err := json.Unmarshal(response(t, messages, positionDefinition), &loc); err != nil {
+		t.Fatal(err)
+	}
+	want = protocolPos(src, strings.Index(src, "p :="))
+	if loc.URI != pathURI(path) || loc.Range.Start != want {
+		t.Fatalf("tuple position definition = %+v; want %+v", loc, want)
+	}
+}

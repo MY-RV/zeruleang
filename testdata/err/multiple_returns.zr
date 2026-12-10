@@ -8,5 +8,5 @@ main() {
   y := ""
   x, y = pair()                  // ERROR: x es fija
   z, z := pair()                 // ERROR: z ya existe
-  keep := pair()                 // ERROR: todavía no
+  keep := pair()
 }

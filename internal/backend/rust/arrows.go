@@ -30,13 +30,29 @@ func (e *emitter) functionReference(x *ir.FuncRef) string {
 		code += "::<" + strings.Join(args, ", ") + ">"
 	}
 	for _, p := range x.Func.Params {
-		if p.Generic && p.Type.Kind() != ir.KTypeParam && p.Mode != "*" {
+		variadicBridge := p.VariadicGeneric && p.VariadicMode != "*"
+		if array, ok := p.Type.(*ir.Array); ok && array.Elem.Kind() == ir.KTypeParam {
+			variadicBridge = false
+		}
+		if p.Generic && p.Type.Kind() != ir.KTypeParam && p.Mode != "*" || variadicBridge {
 			var ps, args []string
 			for _, v := range x.T.Params {
 				n := e.fresh("arg")
-				q := &ir.Var{Name: n, Type: v.Type, Param: true, Mode: v.Mode}
+				q := &ir.Var{Name: n, Type: v.Type, Param: true, Mode: v.Mode, Variadic: v.Variadic, VariadicMode: v.VariadicMode}
 				ps = append(ps, n+": "+e.paramType(q))
-				args = append(args, e.argument(&ir.VarRef{Var: q}, x.Func.Params[len(args)]))
+				target := x.Func.Params[len(args)]
+				if target.VariadicGeneric && target.VariadicMode != "*" {
+					array := target.Type.(*ir.Array)
+					if array.Elem.Kind() == ir.KTypeParam {
+						args = append(args, n)
+					} else if array.Elem == ir.String {
+						args = append(args, "&("+n+".iter().map(|v| v.to_string()).collect::<::std::vec::Vec<_>>()).iter().collect::<::std::vec::Vec<_>>()")
+					} else {
+						args = append(args, "&("+n+").iter().collect::<::std::vec::Vec<_>>()")
+					}
+				} else {
+					args = append(args, e.argument(&ir.VarRef{Var: q}, target))
+				}
 			}
 			return "|" + strings.Join(ps, ", ") + "| " + code + "(" + strings.Join(args, ", ") + ")"
 		}
@@ -144,7 +160,7 @@ func (e *emitter) callbackArgument(x ir.Expr, p *ir.Var) string {
 	var ps, args []string
 	for i, v := range expected.Params {
 		n := e.fresh("arg")
-		q := &ir.Var{Name: n, Type: v.Type, Param: true, Mode: v.Mode}
+		q := &ir.Var{Name: n, Type: v.Type, Param: true, Mode: v.Mode, Variadic: v.Variadic, VariadicMode: v.VariadicMode}
 		typ := e.paramType(q)
 		if _, ok := p.CallbackPattern.Params[i].Type.(*ir.TypeParam); ok && v.Type.Kind() != ir.KTypeParam && v.Mode != "*" {
 			typ = "&" + e.rustType(v.Type, false)

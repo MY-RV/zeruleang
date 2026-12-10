@@ -30,6 +30,7 @@ func CheckProgramWithExternals(files []*syntax.File, external map[string]*ir.Ext
 	declarations := map[*syntax.File]map[string]ir.Declaration{}
 	structDecls := map[*ir.Struct]*syntax.StructDecl{}
 	funcDecls := map[*ir.Func]*syntax.FuncDecl{}
+	references := &variadicReferences{decls: funcDecls, owners: map[*ir.Module]*checker{}, cache: map[variadicReferenceKey]*ir.Func{}}
 	methods := map[ir.Type]map[string]*ir.Func{}
 	slots := map[*ir.Func][]paramSlot{}
 	defaultActive := map[syntax.Expr]bool{}
@@ -42,6 +43,8 @@ func CheckProgramWithExternals(files []*syntax.File, external map[string]*ir.Ext
 		m := &ir.Module{Path: file.Path, Package: file.Package, Positions: map[ir.Stmt]ir.SourcePos{}}
 		prog.Modules = append(prog.Modules, m)
 		c := &checker{module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
+		c.variadicRefs = references
+		references.owners[m] = c
 		c.constants = map[string]*ir.ExternalConstant{}
 		c.constantDecls = constantDecls
 		c.interfaces = map[string]*ir.Interface{}
@@ -610,9 +613,39 @@ func CheckProgramWithExternals(files []*syntax.File, external map[string]*ir.Ext
 				changed = true
 			}
 		}
+		for i := 0; i < len(references.helpers); i++ {
+			helper := references.helpers[i]
+			inner := *helper.owner
+			inner.errs = nil
+			inner.concreteTypes = helper.types
+			inner.concreteChanged = false
+			inner.funcBody(helper.fn, helper.decl)
+			for _, diagnostic := range inner.errs {
+				duplicate := false
+				for _, prior := range helper.owner.errs {
+					duplicate = duplicate || prior == diagnostic
+				}
+				if !duplicate {
+					helper.owner.errs = append(helper.owner.errs, diagnostic)
+				}
+			}
+			if !helper.fn.ValueOrError && valueOrError(helper.fn) {
+				helper.fn.ValueOrError = true
+				changed = true
+			}
+			changed = changed || inner.concreteChanged
+			for task, pos := range inner.taskPositions {
+				helper.owner.taskPositions[task] = pos
+			}
+		}
 		if !changed {
 			break
 		}
+	}
+	for _, helper := range references.helpers {
+		helper.owner.module.Funcs = append(helper.owner.module.Funcs, helper.fn)
+		prog.Funcs = append(prog.Funcs, helper.fn)
+		funcDecls[helper.fn] = helper.decl
 	}
 	for _, file := range files {
 		prog.Funcs = append(prog.Funcs, cs[file].module.Defaults...)

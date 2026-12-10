@@ -2,6 +2,7 @@ package check
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/my-rv/zeruleang/internal/ir"
@@ -201,6 +202,20 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 	x := c.placeExpr(e.X)
 	if _, ok := x.Type().(*ir.Ref); ok {
 		x = c.sharedAccess(x, e.Pos)
+	}
+	if tuple, ok := x.Type().(*ir.Tuple); ok {
+		i, err := strconv.Atoi(e.Name)
+		if err != nil || i < 0 || i >= len(tuple.Elems) {
+			c.errf(e.Pos, "la tupla %s no tiene la posición %s", tuple, e.Name)
+			return bad
+		}
+		out := &ir.FieldRef{X: x, Field: &ir.Field{Name: e.Name, Type: tuple.Elems[i]}}
+		if v, path := place(out); v != nil && read {
+			c.capturePlace(out, "")
+			c.usePath(v, path, e.Pos)
+			c.checkLoans(v, path, "", e.Pos)
+		}
+		return out
 	}
 	s, ok := x.Type().(*ir.Struct)
 	if !ok {

@@ -28,9 +28,18 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		return ir.Void
 	}
 	if te.Function {
+		c.validateVariadics(te.Params)
 		var ps []*ir.Var
 		for _, p := range te.Params {
-			ps = append(ps, &ir.Var{Type: c.paramType(p.Type), Mode: p.Type.Mark})
+			v := &ir.Var{Type: c.paramType(p.Type), Mode: p.Type.Mark, Variadic: p.Variadic, VariadicMode: p.Type.Mark}
+			if p.Variadic {
+				v.Mode = ""
+				if p.Type.Mark == "&" {
+					v.Mode = "&"
+				}
+			}
+			normalizeVariadic(v)
+			ps = append(ps, v)
 		}
 		t := ir.Type(ir.FunctionOf(ps, c.resolveType(te.Ret), te.Mark))
 		if te.Optional {
@@ -111,6 +120,8 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 			return ir.Invalid
 		}
 		t = ir.ArrayOf(elem)
+	} else if concrete := c.concreteTypes[te.Name]; concrete != nil {
+		t = concrete
 	} else if p := c.typeParams[te.Name]; p != nil {
 		t = p
 	} else if te.Name == "Self" && c.fn != nil && c.fn.Owner != nil {

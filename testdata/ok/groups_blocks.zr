@@ -10,8 +10,8 @@ two(left: { value: i32 }, separator: text, right: { value: i32 }): i32 {
   stdo.line(separator)
   return left.value + right.value
 }
-single(): { only: text } { return { only: "one" } }
-pair(): { first: text, second: i32 } { return { second: 9, first: "pair" } }
+single(): { only: text } { return ({ only: "one" }) }
+pair(): { first: text, second: i32 } { return ({ second: 9, first: "pair" }) }
 fromReturn(): i32 { return { n := 3; return n + 1 } }
 groupBlock(): { answer: i32 } { return { n := 6; return ({ answer: n }) } }
 edit(args: { xs: &i32[] }) { args.xs.push(8) }

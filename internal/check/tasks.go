@@ -369,7 +369,18 @@ func (c *checker) taskCall(s *syntax.TaskExpr, elem ir.Type, token ir.Expr) ir.E
 // prepareCall evaluates each input once now; the call itself remains a named block.
 func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, thread bool, tokenBorrow *ir.Var) *ir.TaskCall {
 	out := &ir.TaskCall{Thread: thread, TokenBorrow: tokenBorrow}
-	stage := func(x ir.Expr, mode string, pos syntax.Pos, explicitClone bool) ir.Expr {
+	var stage func(ir.Expr, string, syntax.Pos, bool) ir.Expr
+	stage = func(x ir.Expr, mode string, pos syntax.Pos, explicitClone bool) ir.Expr {
+		if pack, ok := x.(*ir.VariadicArgs); ok {
+			copy := *pack
+			copy.Prepare = nil
+			for _, input := range pack.Prepare {
+				binding := *input
+				binding.Value = stage(input.Value, input.Param.Mode, pos, explicitClone)
+				copy.Prepare = append(copy.Prepare, &binding)
+			}
+			return &copy
+		}
 		if access, ok := x.(*ir.SharedAccess); ok && owner == "la tarea" && mode != "*" && (!ir.IsCopy(x.Type()) || x.Type().Kind() == ir.KStruct) {
 			if v := root(access.Key); v != nil && (v.Borrowed || v.Param && v.Mode != "*") {
 				c.errf(pos, "la tarea no puede capturar el préstamo %s; crea ref(%s) antes de lanzarla", v.Name, v.Name)
@@ -451,14 +462,25 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 			out.Sync, out.T = &copy, ir.AsyncOf(call.Type())
 		case *ir.Call:
 			copy := *call
+			copy.Prepare = nil
 			if call.Receiver != nil {
 				copy.Receiver = stage(call.Receiver, call.Func.Receiver.Mode, source.Pos, false)
 			}
 			copy.Args = nil
 			clones := c.taskArgumentClones(source, call.Func)
 			for i, arg := range call.Args {
+				for _, input := range call.Prepare {
+					if input.At == i {
+						out.Inputs = append(out.Inputs, input.Binding)
+					}
+				}
 				explicit := i < len(clones) && clones[i]
 				copy.Args = append(copy.Args, stage(arg, call.Func.Params[i].Mode, source.Pos, explicit))
+			}
+			for _, input := range call.Prepare {
+				if input.At == len(call.Args) {
+					out.Inputs = append(out.Inputs, input.Binding)
+				}
 			}
 			out.Call, out.T = &copy, ir.AsyncOf(call.Type())
 		case *ir.Invoke:
@@ -475,7 +497,10 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 			copy.Fun = stage(call.Fun, mode, source.Pos, false)
 			copy.Args = nil
 			for i, arg := range call.Args {
-				_, explicit := unparen(source.Args[i]).(*syntax.CloneExpr)
+				explicit := false
+				if i < len(source.Args) {
+					_, explicit = unparen(source.Args[i]).(*syntax.CloneExpr)
+				}
 				copy.Args = append(copy.Args, stage(arg, call.T.Params[i].Mode, source.Pos, explicit))
 			}
 			out.Invoke, out.T = &copy, ir.AsyncOf(call.Type())

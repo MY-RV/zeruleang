@@ -26,7 +26,7 @@ func functionFits(got, want *ir.Function) bool {
 		return false
 	}
 	for i, p := range got.Params {
-		if p.Type != want.Params[i].Type || p.Mode != want.Params[i].Mode {
+		if p.Type != want.Params[i].Type || p.Mode != want.Params[i].Mode || p.Variadic != want.Params[i].Variadic || p.VariadicMode != want.Params[i].VariadicMode {
 			return false
 		}
 	}
@@ -100,6 +100,7 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 	if expected != nil && len(e.Params) != len(expected.Params) {
 		inner.errf(e.Pos, "la arrow necesita %d parámetro(s); recibió %d", len(expected.Params), len(e.Params))
 	}
+	inner.validateVariadics(e.Params)
 	for i, p := range e.Params {
 		t, mode := ir.Invalid, ""
 		if p.Type != nil {
@@ -114,6 +115,14 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 		v := inner.declare(p.Name, p.Pos, t, true)
 		v.Param = true
 		v.Mode = mode
+		v.Variadic, v.VariadicMode = p.Variadic, mode
+		if p.Variadic {
+			v.Mode = ""
+			if mode == "&" {
+				v.Mode = "&"
+			}
+		}
+		normalizeVariadic(v)
 		_, v.Generic = t.(*ir.TypeParam)
 		fn.Params = append(fn.Params, v)
 	}
@@ -285,6 +294,7 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		c.errf(e.Pos, "todavía no: valor de función que devuelve un iterador prestado o que espera; llama la función por su nombre")
 		return bad
 	}
+	fn = c.variadicFunctionReference(fn)
 	return &ir.FuncRef{Line: e.Pos.Line, Col: e.Pos.Col, Func: fn, T: ir.FunctionOf(fn.Params, fn.Ret, "")}
 }
 func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr {
@@ -296,7 +306,8 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 	if v := root(fun); v != nil && v.Param && capability(v.Mode) > capability(mode) {
 		mode = v.Mode
 	}
-	if len(args) != len(t.Params) {
+	variadic := len(t.Params) > 0 && t.Params[len(t.Params)-1].Variadic
+	if !variadic && len(args) != len(t.Params) || variadic && len(args) < len(t.Params)-1 {
 		c.errf(p, "la función pide %d argumento(s), recibió %d", len(t.Params), len(args))
 		return bad
 	}
@@ -310,8 +321,12 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 	loanCount := len(c.loans)
 	defer func() { c.loans = c.loans[:loanCount] }()
 	c.borrowExpr(fun)
-	for i, a := range args {
-		param := t.Params[i]
+	for i, param := range t.Params {
+		if param.Variadic {
+			out.Args = append(out.Args, c.variadicArgs(args[i:], param, "la llamada"))
+			break
+		}
+		a := args[i]
 		want := param.Type
 		if f, ok := want.(*ir.Function); ok {
 			want = ir.FunctionOf(f.Params, f.Ret, param.Mode)

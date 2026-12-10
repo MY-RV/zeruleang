@@ -206,6 +206,8 @@ type loan struct {
 }
 
 type checker struct {
+	variadicRefs      *variadicReferences
+	concreteTypes     map[string]ir.Type
 	ruleB             bool
 	cursorExprLoans   map[ir.Expr][]loan
 	refDeclaration    *syntax.Call

@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 
@@ -334,6 +335,13 @@ func symbolType(s *symbol) string {
 	if s.elem != nil {
 		return symbolType(s.elem) + "[]"
 	}
+	if len(s.elems) > 0 {
+		ts := []string{}
+		for _, elem := range s.elems {
+			ts = append(ts, symbolType(elem))
+		}
+		return "(" + strings.Join(ts, ", ") + ")"
+	}
 	return s.name
 }
 func (x *index) namedType(fi *fileIndex, name string, e *environment) *symbol {
@@ -374,6 +382,11 @@ func (x *index) member(fi *fileIndex, owner *symbol, name string) *symbol {
 	owner = valueType(owner)
 	if owner == nil {
 		return nil
+	}
+	for i, elem := range owner.elems {
+		if fmt.Sprint(i) == name {
+			return elem
+		}
 	}
 	if s := owner.fields[name]; s != nil {
 		return s
@@ -509,6 +522,10 @@ func (x *index) stmt(fi *fileIndex, node syntax.Stmt, e *environment) {
 		e.names[n.Name] = s
 	case *syntax.MultiStmt:
 		v := x.expr(fi, n.Value, e)
+		if len(n.Patterns) > 0 {
+			x.tuplePatterns(fi, n.Patterns, valueType(v), n.Define, e)
+			break
+		}
 		for i, t := range n.Names {
 			if n.Define {
 				s := fi.declare(t.Pos, t.Text, t.Text+": ?")
@@ -606,6 +623,12 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 	case *syntax.Selector:
 		owner := x.expr(fi, n.X, e)
 		s := x.member(fi, owner, n.Name)
+		if shape := valueType(owner); shape != nil && len(shape.elems) > 0 && s != nil {
+			loc := owner.loc
+			s = &symbol{name: n.Name, typ: s, signature: n.Name + ": " + symbolType(s), loc: loc}
+			fi.record(n.Pos, n.Name, s)
+			return s
+		}
 		fi.recordName(n.Pos, n.Name, s)
 		return s
 	case *syntax.Call:
@@ -682,6 +705,12 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		return x.expr(fi, n.X, e)
 	case *syntax.ArrayType:
 		return &symbol{elem: valueType(x.expr(fi, n.Elem, e))}
+	case *syntax.TupleExpr:
+		tuple := &symbol{}
+		for _, elem := range n.Elems {
+			tuple.elems = append(tuple.elems, valueType(x.expr(fi, elem, e)))
+		}
+		return tuple
 	case *syntax.ArrayLit:
 		var elem *symbol
 		for _, v := range n.Elems {
@@ -856,6 +885,9 @@ func functionSignature(d *syntax.FuncDecl) string {
 		v := typeText(p.Type)
 		if p.Name != "" {
 			name := p.Name
+			if p.Variadic {
+				name = "..." + name
+			}
 			if p.Optional {
 				name += "?"
 			}
@@ -914,13 +946,17 @@ func typeText(t *syntax.TypeExpr) string {
 		for _, v := range t.Elems {
 			ts = append(ts, typeText(v))
 		}
-		s = strings.Join(ts, ", ")
+		s = "(" + strings.Join(ts, ", ") + ")"
 	case t.Function:
 		var ps []string
 		for _, p := range t.Params {
 			v := typeText(p.Type)
 			if p.Name != "" {
-				v = p.Name + ": " + v
+				name := p.Name
+				if p.Variadic {
+					name = "..." + name
+				}
+				v = name + ": " + v
 			}
 			ps = append(ps, v)
 		}
@@ -960,4 +996,24 @@ func (x *index) lookup(path string, p position) (*symbol, span, string) {
 		}
 	}
 	return nil, span{}, ""
+}
+
+func (x *index) tuplePatterns(fi *fileIndex, ps []*syntax.TuplePattern, value *symbol, define bool, e *environment) {
+	for i, p := range ps {
+		var t *symbol
+		if value != nil && i < len(value.elems) {
+			t = value.elems[i]
+		}
+		if len(p.Elems) > 0 {
+			x.tuplePatterns(fi, p.Elems, t, define, e)
+			continue
+		}
+		if define {
+			s := fi.declare(p.Name.Pos, p.Name.Text, p.Name.Text+": "+symbolType(t))
+			s.typ = t
+			e.names[p.Name.Text] = s
+		} else {
+			fi.record(p.Name.Pos, p.Name.Text, e.get(p.Name.Text))
+		}
+	}
 }

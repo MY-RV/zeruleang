@@ -1,4 +1,4 @@
 main() {
   p := 1
-  stdo.line(p.0)                 // ERROR: todavía no
+  stdo.line(p.0) // ERROR: i32 no tiene campos
 }

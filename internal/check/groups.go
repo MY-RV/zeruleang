@@ -87,6 +87,7 @@ func (c *checker) groupType(te *syntax.TypeExpr) ir.Type {
 	return ir.GroupOf(names, ts)
 }
 func (c *checker) signature(fn *ir.Func, d *syntax.FuncDecl) {
+	c.validateVariadics(d.Params)
 	for _, p := range d.Params {
 		s := paramSlot{name: p.Name, pos: p.Pos, owner: c}
 		if te, owner := c.groupSource(p.Type); te != nil {
@@ -109,7 +110,19 @@ func (c *checker) signature(fn *ir.Func, d *syntax.FuncDecl) {
 		} else {
 			s.vars = []*ir.Var{{Name: p.Name, Type: c.paramType(p.Type), Param: true, Mode: p.Type.Mark}}
 		}
+		if p.Variadic && len(s.vars) == 1 {
+			s.vars[0].Variadic = true
+			s.vars[0].VariadicMode = p.Type.Mark
+			s.vars[0].Mode = ""
+			if p.Type.Mark == "&" {
+				s.vars[0].Mode = "&"
+			}
+			if a, ok := s.vars[0].Type.(*ir.Array); ok {
+				_, s.vars[0].VariadicGeneric = a.Elem.(*ir.TypeParam)
+			}
+		}
 		for _, v := range s.vars {
+			normalizeVariadic(v)
 			_, v.Generic = v.Type.(*ir.TypeParam)
 		}
 		fn.Params = append(fn.Params, s.vars...)
@@ -134,6 +147,7 @@ func (c *checker) bindParams(fn *ir.Func, d *syntax.FuncDecl) {
 			v.Param = true
 			v.Mode = old.Mode
 			v.Generic = old.Generic
+			v.Variadic, v.VariadicMode, v.VariadicGeneric = old.Variadic, old.VariadicMode, old.VariadicGeneric
 			fn.Params[k] = v
 			s.vars[j] = v
 			k++
@@ -481,7 +495,7 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 	return r
 }
 
-func (c *checker) groupCallArgs(a syntax.Expr, s paramSlot, argument func(ir.Expr, string, syntax.Pos) ir.Expr) []ir.Expr {
+func (c *checker) groupCallArgs(a syntax.Expr, s paramSlot, call *ir.Call, argument func(ir.Expr, string, syntax.Pos) ir.Expr) []ir.Expr {
 	values := map[string]syntax.Expr{}
 	refs := map[string]ir.Expr{}
 	pos := a.ExprPos()
@@ -498,12 +512,16 @@ func (c *checker) groupCallArgs(a syntax.Expr, s paramSlot, argument func(ir.Exp
 		}
 	} else {
 		x := c.expr(a, ir.Invalid)
-		if x.Type().Kind() == ir.KGroup {
-			c.errf(pos, "todavía no: pasar un space calculado directamente; guárdalo en una local")
-		} else {
+		g, ok := x.Type().(*ir.Group)
+		if !ok {
 			c.errf(pos, "esperaba un space; usa { campos }")
+			return makeBad(len(s.vars))
 		}
-		return makeBad(len(s.vars))
+		v := &ir.Var{Name: c.freshName("forward"), Type: g}
+		call.Prepare = append(call.Prepare, ir.CallPreparation{At: len(call.Args), Binding: &ir.Let{Var: v, Value: c.consume(x, "el argumento", pos)}})
+		for i, n := range g.Names {
+			refs[n] = &ir.FieldRef{X: &ir.VarRef{Var: v}, Field: &ir.Field{Name: fmt.Sprint(i), Type: g.Types[i]}}
+		}
 	}
 	out := []ir.Expr{}
 	for i, n := range s.group.Names {
@@ -516,9 +534,9 @@ func (c *checker) groupCallArgs(a syntax.Expr, s paramSlot, argument func(ir.Exp
 		} else if refs[n] != nil {
 			x = refs[n]
 			delete(refs, n)
-			if v := root(x); v != nil {
-				c.use(&varInfo{v: v}, pos)
-				c.checkLoans(v, "", "", pos)
+			if v, path := place(x); v != nil {
+				c.usePath(v, path, pos)
+				c.checkLoans(v, path, "", pos)
 			}
 		} else if s.fields[i].Default != nil {
 			x = c.defaultFrom(s.owner, s.context, s.fields[i].Default, p.Type)

@@ -135,9 +135,7 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 			c.errf(s.Value.ExprPos(), "eso no devuelve nada; no hay valor que guardar en %s", s.Name)
 			t = ir.Invalid
 		}
-		if val.Type().Kind() == ir.KTuple {
-			c.errf(s.Pos, "todavía no: tuplas como valores; desarma con a, b := …")
-		}
+
 		if _, ok := t.(*ir.Function); ok {
 			if _, ok := val.(*ir.Arrow); !ok {
 				val = c.consume(val, "local arrow", s.Value.ExprPos())
@@ -642,6 +640,14 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 			out.Var = c.declare(s.Value, s.Pos, t, true)
 			c.varIterations[out.Var] = lc
 			out.Var.Borrowed = out.Kind == ir.LoopArray
+			if v, ok := out.Iter.(*ir.VarRef); ok && v.Var.Variadic && v.Var.VariadicMode != "*" && (!ir.IsCopy(out.Var.Type) || out.Var.Type.Kind() == ir.KStruct) {
+				out.Var.ViewElement = true
+				if v.Var.VariadicMode == "&" {
+					out.Var.Param = true
+					out.Var.Mode = "&"
+					out.Var.Borrowed = false
+				}
+			}
 			if s.Key != "" {
 				out.Key = c.declare(s.Key, s.Pos, ir.Usize, true)
 				c.varIterations[out.Key] = lc
@@ -757,6 +763,12 @@ func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
 
 func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 	val := c.expr(s.Value, ir.Invalid)
+	if len(s.Patterns) > 0 {
+		return c.tupleDestructure(s.Patterns, val, s.Define, s.Pos, map[string]bool{})
+	}
+	return c.multiValue(s, val)
+}
+func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 	if s.Group {
 		return c.groupDestructure(s, val)
 	}
@@ -779,7 +791,7 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 		c.errf(s.Pos, "el retorno tiene %d valores, hay %d nombres", len(tup.Elems), len(s.Names))
 		return nil
 	}
-	out := &ir.Destructure{Value: val, Declare: s.Define}
+	out := &ir.Destructure{Value: c.consume(val, "desarmar", s.Pos), Declare: s.Define}
 	seen := map[string]bool{}
 	for i, n := range s.Names {
 		if n.Text != "_" && seen[n.Text] {
@@ -851,7 +863,7 @@ func (c *checker) invalidateLoop(b *syntax.Block) {
 		case *syntax.MultiStmt:
 			c.invalidateLoopExpr(s.Value)
 			if !s.Define {
-				for _, n := range s.Names {
+				for _, n := range tuplePatternNames(s) {
 					if v := c.lookup(n.Text); v != nil {
 						c.invalidate(v.v)
 					}
@@ -1008,4 +1020,74 @@ func (c *checker) invalidatePassedRef(x ir.Expr, p *ir.Var) {
 			c.invalidate(ref.Var)
 		}
 	}
+}
+
+func (c *checker) tupleDestructure(patterns []*syntax.TuplePattern, value ir.Expr, define bool, pos syntax.Pos, seen map[string]bool) ir.Stmt {
+	t, ok := value.Type().(*ir.Tuple)
+	if !ok || len(t.Elems) != len(patterns) {
+		return c.multiValue(&syntax.MultiStmt{Pos: pos, Names: make([]syntax.Token, len(patterns)), Define: define}, value)
+	}
+	s := &syntax.MultiStmt{Pos: pos, Define: define}
+	for _, p := range patterns {
+		if len(p.Elems) > 0 {
+			s.Names = append(s.Names, syntax.Token{Pos: pos, Text: c.freshName("tuple")})
+		} else {
+			if p.Name.Text != "_" && seen[p.Name.Text] {
+				c.errf(p.Name.Pos, "%s aparece dos veces; usa nombres distintos", p.Name.Text)
+			}
+			seen[p.Name.Text] = true
+			s.Names = append(s.Names, p.Name)
+		}
+	}
+	// Nested patterns bind their intermediate tuple once before descending.
+	out := &ir.Sequence{}
+	if !define {
+		vars := []*ir.Var{}
+		for i := range patterns {
+			vars = append(vars, c.declare(c.freshName("tuple"), pos, t.Elems[i], false))
+		}
+		out.Stmts = append(out.Stmts, &ir.Destructure{Vars: vars, Value: c.consume(value, "desarmar", pos), Declare: true})
+		for i, p := range patterns {
+			ref := &ir.VarRef{Var: vars[i]}
+			if len(p.Elems) > 0 {
+				out.Stmts = append(out.Stmts, c.tupleDestructure(p.Elems, ref, false, pos, seen))
+				continue
+			}
+			st := c.multiValue(&syntax.MultiStmt{Pos: pos, Names: []syntax.Token{p.Name}}, &ir.TupleValue{Elems: []ir.Expr{ref}})
+			if d, ok := st.(*ir.Destructure); ok {
+				out.Stmts = append(out.Stmts, &ir.Assign{Var: d.Vars[0], Value: ref, Op: "="})
+			}
+		}
+		return out
+	}
+	st := c.multiValue(s, value)
+	if st == nil {
+		return nil
+	}
+	out.Stmts = append(out.Stmts, st)
+	for i, p := range patterns {
+		if len(p.Elems) > 0 {
+			v := c.lookup(s.Names[i].Text)
+			if v != nil {
+				out.Stmts = append(out.Stmts, c.tupleDestructure(p.Elems, &ir.VarRef{Var: v.v}, define, pos, seen))
+			}
+		}
+	}
+	return out
+}
+
+func tuplePatternNames(s *syntax.MultiStmt) []syntax.Token {
+	out := append([]syntax.Token{}, s.Names...)
+	var walk func([]*syntax.TuplePattern)
+	walk = func(ps []*syntax.TuplePattern) {
+		for _, p := range ps {
+			if len(p.Elems) == 0 {
+				out = append(out, p.Name)
+			} else {
+				walk(p.Elems)
+			}
+		}
+	}
+	walk(s.Patterns)
+	return out
 }

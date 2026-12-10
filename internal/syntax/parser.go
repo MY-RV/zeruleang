@@ -266,6 +266,7 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 	ps.expect(LPAREN)
 	ps.skipNewlines()
 	for !ps.at(RPAREN) {
+		variadic := ps.takeVariadic()
 		if ps.at(LBRACE) {
 			fd.Params = append(fd.Params, &Param{Pos: ps.tok().Pos, Type: ps.typeExpr()})
 		} else {
@@ -273,6 +274,7 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 			ps.expect(COLON)
 			fd.Params = append(fd.Params, &Param{Pos: pt.Pos, Name: pt.Text, Type: ps.typeExpr()})
 		}
+		fd.Params[len(fd.Params)-1].Variadic = variadic
 		ps.skipNewlines()
 		if !ps.at(RPAREN) {
 			ps.expect(COMMA)
@@ -412,7 +414,7 @@ func (ps *parser) typeAtom() *TypeExpr {
 		ps.next()
 		ps.skipNewlines()
 		for !ps.at(RPAREN) {
-			p := &Param{Pos: ps.tok().Pos}
+			p := &Param{Pos: ps.tok().Pos, Variadic: ps.takeVariadic()}
 			if ps.at(IDENT) && ps.peek(1) == COLON {
 				p.Name = ps.next().Text
 				ps.next()
@@ -529,6 +531,34 @@ func (ps *parser) block() *Block {
 
 func (ps *parser) stmt() Stmt {
 	t := ps.tok()
+	if (ps.at(LPAREN) || ps.at(IDENT) && ps.peek(1) == COMMA) && ps.looksTupleDestructure() {
+		m := &MultiStmt{Pos: t.Pos}
+		for {
+			m.Patterns = append(m.Patterns, ps.tuplePattern())
+			if !ps.at(COMMA) {
+				break
+			}
+			ps.next()
+		}
+		m.Define = ps.at(DEFINE)
+		if m.Define {
+			ps.next()
+		} else {
+			ps.expect(ASSIGN)
+		}
+		m.Value = ps.expr()
+		flat := true
+		for _, p := range m.Patterns {
+			flat = flat && len(p.Elems) == 0
+		}
+		if flat {
+			for _, p := range m.Patterns {
+				m.Names = append(m.Names, p.Name)
+			}
+			m.Patterns = nil
+		}
+		return m
+	}
 	switch t.Kind {
 	case SWITCH:
 		return ps.switchExpr()
@@ -543,10 +573,9 @@ func (ps *parser) stmt() Stmt {
 		ps.next()
 		r := &ReturnStmt{Pos: t.Pos, Label: t.Label, Function: t.HasLabel && t.Label == ""}
 		if !ps.at(NEWLINE) && !ps.at(RBRACE) {
-			if ps.at(LBRACE) && ps.looksGroup() {
-				r.Value = &BraceValue{Pos: ps.tok().Pos, Group: ps.groupLit().(*GroupLit)}
-			} else {
-				r.Value = ps.expr()
+			r.Value = ps.expr()
+			if b, ok := r.Value.(*BraceValue); ok {
+				b.Loose = true
 			}
 			if ps.at(COMMA) {
 				tup := &TupleExpr{Pos: r.Value.ExprPos(), Elems: []Expr{r.Value}}
@@ -664,6 +693,9 @@ func (ps *parser) decl() *DeclStmt {
 		ps.expect(DEFINE)
 	}
 	d.Value = ps.expr()
+	if b, ok := d.Value.(*BraceValue); ok {
+		b.Loose = true
+	}
 	return d
 }
 
@@ -938,7 +970,13 @@ func (ps *parser) postfix(x Expr) Expr {
 		case DOT:
 			ps.next()
 			if ps.at(INT) || ps.at(FLOAT) {
-				ps.fail(ps.tok().Pos, "todavía no: acceso posicional a tuplas")
+				n := ps.next()
+				pos := n.Pos
+				for _, part := range strings.Split(n.Text, ".") {
+					x = &Selector{Pos: pos, X: x, Name: part}
+					pos.Col += len(part) + 1
+				}
+				continue
 			}
 			chained := false
 			if prior, ok := x.(*Selector); ok {
@@ -1131,7 +1169,14 @@ func (ps *parser) primary() Expr {
 		ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
 		ps.skipNewlines()
 		if ps.at(COMMA) {
-			ps.fail(t.Pos, "todavía no: tuplas con paréntesis y destructuring anidado")
+			tuple := &TupleExpr{Pos: t.Pos, Elems: []Expr{x}}
+			for ps.at(COMMA) {
+				ps.next()
+				ps.skipNewlines()
+				tuple.Elems = append(tuple.Elems, ps.expr())
+				ps.skipNewlines()
+			}
+			x = tuple
 		}
 		ps.expect(RPAREN)
 		return &Paren{Pos: t.Pos, X: x}
@@ -1720,6 +1765,7 @@ func (ps *parser) looksArrow() (ok bool) {
 	trial.expect(LPAREN)
 	trial.skipNewlines()
 	for !trial.at(RPAREN) {
+		trial.takeVariadic()
 		trial.expect(IDENT)
 		if trial.at(COLON) {
 			trial.next()
@@ -1742,8 +1788,9 @@ func (ps *parser) arrow() Expr {
 	a := &Arrow{Pos: ps.expect(LPAREN).Pos}
 	ps.skipNewlines()
 	for !ps.at(RPAREN) {
+		variadic := ps.takeVariadic()
 		n := ps.expect(IDENT)
-		p := &Param{Pos: n.Pos, Name: n.Text}
+		p := &Param{Pos: n.Pos, Name: n.Text, Variadic: variadic}
 		if ps.at(COLON) {
 			ps.next()
 			p.Type = ps.typeExpr()
@@ -1770,4 +1817,51 @@ func (ps *parser) arrow() Expr {
 	}
 	ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
 	return a
+}
+
+func (ps *parser) looksTupleDestructure() bool {
+	depth := 0
+	for i := ps.p; i < len(ps.toks); i++ {
+		switch ps.toks[i].Kind {
+		case LPAREN:
+			depth++
+		case RPAREN:
+			depth--
+			if depth < 0 {
+				return false
+			}
+		case DEFINE, ASSIGN:
+			return depth == 0
+		case IDENT, COMMA:
+		default:
+			return false
+		}
+	}
+	return false
+}
+func (ps *parser) tuplePattern() *TuplePattern {
+	p := &TuplePattern{}
+	if !ps.at(LPAREN) {
+		p.Name = ps.expect(IDENT)
+		return p
+	}
+	ps.next()
+	for {
+		p.Elems = append(p.Elems, ps.tuplePattern())
+		if !ps.at(COMMA) {
+			break
+		}
+		ps.next()
+	}
+	ps.expect(RPAREN)
+	return p
+}
+
+func (ps *parser) takeVariadic() bool {
+	if ps.at(RANGE) && ps.peek(1) == DOT {
+		ps.next()
+		ps.next()
+		return true
+	}
+	return false
 }

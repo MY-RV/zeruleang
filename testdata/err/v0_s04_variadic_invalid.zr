@@ -1,0 +1,15 @@
+notLast(...items: i32[], n: i32) {} // ERROR: debe ser el último
+twice(...first: i32[], ...last: i32[]) {} // ERROR: solo se permite un parámetro variádico
+wrongType(...items: i32) {} // ERROR: necesita un tipo T[]
+values(...items: i32[]) {}
+texts(...items: text[]) {}
+readOnly(...items: i32[]) {
+ items.push(1) // ERROR: vista
+ items[0] = 2 // ERROR: vista
+}
+main() {
+ values(1, "wrong") // ERROR: esperaba i32
+ values(...["wrong"]) // ERROR: esperaba i32
+ values([1, 2]) // ERROR: esperaba i32
+ texts(1) // ERROR: esperaba text
+}

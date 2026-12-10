@@ -369,6 +369,10 @@ type Func struct {
 }
 
 type Var struct {
+	VariadicGeneric     bool
+	Variadic            bool
+	VariadicMode        string
+	ViewElement         bool
 	ExternalInputReason string
 	ExternalView        bool
 	ViewMutable         bool
@@ -509,7 +513,13 @@ type Unary struct {
 	X  Expr
 }
 
+type CallPreparation struct {
+	At      int
+	Binding *Let
+}
+
 type Call struct {
+	Prepare  []CallPreparation
 	Checked  bool
 	Receiver Expr
 	Func     *Func
@@ -1098,14 +1108,14 @@ func FunctionOf(params []*Var, ret Type, mode string) *Function {
 		if IsPrimitive(p.Type) && !IsText(p.Type) {
 			mode = ""
 		}
-		key += fmt.Sprintf("/%s:%p", mode, p.Type)
+		key += fmt.Sprintf("/%s:%p:%t:%s", mode, p.Type, p.Variadic, p.VariadicMode)
 	}
 	if t := functions[key]; t != nil {
 		return t
 	}
 	ps := make([]*Var, len(params))
 	for i, p := range params {
-		q := &Var{Type: p.Type, Mode: p.Mode, Param: true}
+		q := &Var{Type: p.Type, Mode: p.Mode, Param: true, Variadic: p.Variadic, VariadicMode: p.VariadicMode}
 		if IsPrimitive(p.Type) && !IsText(p.Type) {
 			q.Mode = ""
 		}
@@ -1231,3 +1241,22 @@ type StringCall struct {
 }
 
 func (e *StringCall) Type() Type { return e.T }
+
+// VariadicInput preserves source evaluation order and keeps borrowed temporaries alive.
+type VariadicInput struct {
+	Var   *Var
+	Value Expr
+	Param *Var
+}
+
+// VariadicArgs is a call-local slice; loose elements are stored on the stack.
+type VariadicArgs struct {
+	Generic bool
+	Prepare []*VariadicInput
+	T       *Array
+	Mode    string
+	Elems   []Expr
+	Spread  []bool
+}
+
+func (e *VariadicArgs) Type() Type { return e.T }

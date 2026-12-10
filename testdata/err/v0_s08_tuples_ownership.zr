@@ -1,0 +1,13 @@
+next(): (i32?, i32), i32 { return (nil, 2), 3 }
+main() {
+ p := ("a", "b")
+ a, b := p
+ stdo.line(p.0) // ERROR: p ya no tiene valor
+ x: i32? = 1
+ y := 0
+ z := 0
+ if x { for i in 0..2 {
+  stdo.line(x + 1) // ERROR: puede estar vacío
+  (x, y), z = next()
+ } }
+}

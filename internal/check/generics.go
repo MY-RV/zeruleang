@@ -5,6 +5,146 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
+type variadicReferenceKey struct {
+	origin *ir.Func
+	args   *ir.Tuple
+}
+
+type variadicReference struct {
+	fn    *ir.Func
+	decl  *syntax.FuncDecl
+	owner *checker
+	types map[string]ir.Type
+}
+
+type variadicReferences struct {
+	decls   map[*ir.Func]*syntax.FuncDecl
+	owners  map[*ir.Module]*checker
+	cache   map[variadicReferenceKey]*ir.Func
+	helpers []*variadicReference
+}
+
+// A function value uses the same slice ABI as an ordinary arrow. Recheck its
+// source with substituted types instead of allocating an adapter slice.
+func (c *checker) variadicFunctionReference(fn *ir.Func) *ir.Func {
+	needsHelper := false
+	for _, p := range fn.Params {
+		needsHelper = needsHelper || p.VariadicGeneric && p.VariadicMode != "*"
+	}
+	if !needsHelper || fn.Origin == nil || len(fn.TypeArgs) == 0 {
+		return fn
+	}
+	refs := c.variadicRefs
+	key := variadicReferenceKey{fn.Origin, ir.TupleOf(fn.TypeArgs...)}
+	if helper := refs.cache[key]; helper != nil {
+		return c.variadicReferenceTarget(helper)
+	}
+	decl, owner := refs.decls[fn.Origin], refs.owners[fn.Module]
+	if decl == nil || owner == nil {
+		return fn
+	}
+	helper := *fn
+	helper.Name, helper.Vis = owner.freshName("variadic_ref"), "itn"
+	helper.Origin, helper.TypeArgs, helper.TypeParams = nil, nil, nil
+	helper.TypeParams = freeTypeParams(fn.TypeArgs)
+	helper.Params = nil
+	for _, p := range fn.Params {
+		q := *p
+		_, q.Generic = q.Type.(*ir.TypeParam)
+		q.VariadicGeneric, q.CallbackPattern = false, nil
+		normalizeVariadic(&q)
+		helper.Params = append(helper.Params, &q)
+	}
+	index := 0
+	for _, slot := range c.slots[fn] {
+		copy := slot
+		copy.vars = nil
+		for range slot.vars {
+			copy.vars = append(copy.vars, helper.Params[index])
+			index++
+		}
+		c.slots[&helper] = append(c.slots[&helper], copy)
+	}
+	types := map[string]ir.Type{}
+	for i, p := range fn.Origin.TypeParams {
+		if i < len(fn.TypeArgs) {
+			types[p.Name] = fn.TypeArgs[i]
+		}
+	}
+	refs.cache[key] = &helper
+	refs.helpers = append(refs.helpers, &variadicReference{&helper, decl, owner, types})
+	return c.variadicReferenceTarget(&helper)
+}
+
+func (c *checker) variadicReferenceTarget(helper *ir.Func) *ir.Func {
+	if len(helper.TypeParams) == 0 {
+		return helper
+	}
+	identity := map[*ir.TypeParam]ir.Type{}
+	for _, p := range helper.TypeParams {
+		identity[p] = p
+	}
+	return c.specialize(helper, identity)
+}
+
+func freeTypeParams(types []ir.Type) []*ir.TypeParam {
+	var out []*ir.TypeParam
+	seen := map[ir.Type]bool{}
+	var visit func(ir.Type)
+	visit = func(t ir.Type) {
+		if t == nil || seen[t] {
+			return
+		}
+		seen[t] = true
+		switch t := t.(type) {
+		case *ir.TypeParam:
+			out = append(out, t)
+			for _, constraint := range t.Constraints {
+				visit(constraint.Elem)
+			}
+		case *ir.Array:
+			visit(t.Elem)
+		case *ir.Optional:
+			visit(t.Elem)
+		case *ir.Ref:
+			visit(t.Elem)
+		case *ir.Async:
+			visit(t.Elem)
+		case *ir.Sync:
+			visit(t.Elem)
+		case *ir.Iterator:
+			visit(t.Elem)
+		case *ir.TextUnitType:
+			visit(t.Text)
+		case *ir.Tuple:
+			for _, elem := range t.Elems {
+				visit(elem)
+			}
+		case *ir.Group:
+			for _, elem := range t.Types {
+				visit(elem)
+			}
+		case *ir.Struct:
+			for _, arg := range t.Args {
+				visit(arg)
+			}
+		case *ir.Union:
+			for _, member := range t.Members {
+				visit(member.Type)
+			}
+		case *ir.Function:
+			for _, p := range t.Params {
+				visit(p.Type)
+			}
+			visit(t.Ret)
+		}
+	}
+	for _, t := range types {
+		visit(t)
+	}
+	return out
+}
+
 func (c *checker) makeTypeParams(ds []*syntax.TypeParam) []*ir.TypeParam {
 	if c.typeParams == nil {
 		c.typeParams = map[string]*ir.TypeParam{}
@@ -177,6 +317,12 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 }
 func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 	switch p := pattern.(type) {
+	case *ir.Tuple:
+		if a, ok := actual.(*ir.Tuple); ok && len(p.Elems) == len(a.Elems) {
+			for i, t := range p.Elems {
+				inferType(t, a.Elems[i], sub)
+			}
+		}
 	case *ir.Function:
 		if a, ok := actual.(*ir.Function); ok {
 			inferType(p.Ret, a.Ret, sub)
@@ -336,10 +482,22 @@ func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []s
 		}
 		for _, i := range order {
 			a := args[i]
-			if i >= len(c.slots[fn]) {
-				break
+			idx := i
+			if idx >= len(c.slots[fn]) {
+				idx = len(c.slots[fn]) - 1
 			}
-			s := c.slots[fn][i]
+			if idx < 0 {
+				continue
+			}
+			s := c.slots[fn][idx]
+			if len(s.vars) == 1 && s.vars[0].Variadic {
+				pattern, actual := c.variadicInference(s.vars[0], a)
+				inferType(pattern, actual, sub)
+				continue
+			}
+			if idx != i {
+				continue
+			}
 			if s.group != nil {
 				if lit, ok := unparen(a).(*syntax.GroupLit); ok {
 					for _, f := range lit.Fields {
@@ -384,7 +542,17 @@ func (c *checker) hintCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []synt
 		}
 	} else {
 		for i, a := range args {
-			if i < len(fn.Params) {
+			idx := i
+			if idx >= len(fn.Params) {
+				idx = len(fn.Params) - 1
+			}
+			if idx < 0 {
+				continue
+			}
+			if fn.Params[idx].Variadic {
+				pattern, actual := c.variadicInference(fn.Params[idx], a)
+				inferType(pattern, actual, sub)
+			} else if idx == i {
 				inferType(fn.Params[i].Type, c.typeHint(a), sub)
 			}
 		}
@@ -439,7 +607,17 @@ func (c *checker) inferOwner(fn *ir.Func, args []syntax.Expr, want ir.Type, p sy
 		}
 	}
 	for _, i := range order {
-		if i < len(fn.Params) {
+		idx := i
+		if idx >= len(fn.Params) {
+			idx = len(fn.Params) - 1
+		}
+		if idx < 0 {
+			continue
+		}
+		if fn.Params[idx].Variadic {
+			pattern, actual := c.variadicInference(fn.Params[idx], args[i])
+			inferType(pattern, actual, sub)
+		} else if idx == i {
 			inferType(fn.Params[i].Type, c.typeHint(args[i]), sub)
 		}
 	}
@@ -590,4 +768,14 @@ func builtinConstraintName(n string) bool {
 		return true
 	}
 	return false
+}
+
+func (c *checker) variadicInference(p *ir.Var, arg syntax.Expr) (ir.Type, ir.Type) {
+	if spread, ok := arg.(*syntax.Spread); ok {
+		return p.Type, c.typeHint(spread.X)
+	}
+	if a, ok := p.Type.(*ir.Array); ok {
+		return a.Elem, c.typeHint(arg)
+	}
+	return p.Type, ir.Invalid
 }

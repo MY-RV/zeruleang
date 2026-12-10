@@ -87,6 +87,7 @@ type TypeDecl struct {
 }
 
 type Param struct {
+	Variadic bool
 	Optional bool
 	Default  Expr
 	Pos      Pos
@@ -358,17 +359,23 @@ func (e *Ternary) ExprPos() Pos   { return e.Pos }
 func (e *RangeExpr) ExprPos() Pos { return e.Pos }
 
 // MultiStmt desarma un retorno múltiple, declarando o asignando variables.
+type TuplePattern struct {
+	Name  Token
+	Elems []*TuplePattern
+}
+
 type MultiStmt struct {
-	Group  bool
-	Pos    Pos
-	Names  []Token
-	Define bool
-	Value  Expr
+	Patterns []*TuplePattern
+	Group    bool
+	Pos      Pos
+	Names    []Token
+	Define   bool
+	Value    Expr
 }
 
 func (s *MultiStmt) stmtPos() Pos { return s.Pos }
 
-// TupleExpr solo se construye en return a, b.
+// TupleExpr is a positional tuple value.
 type TupleExpr struct {
 	Pos   Pos
 	Elems []Expr
@@ -430,6 +437,7 @@ func (e *SwitchExpr) stmtPos() Pos { return e.Pos }
 
 // BraceValue conserva el literal ambiguo de un retorno hasta conocer el tipo esperado.
 type BraceValue struct {
+	Loose bool
 	Pos   Pos
 	Group *GroupLit
 }

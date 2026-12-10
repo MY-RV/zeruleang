@@ -1,0 +1,68 @@
+show<T: Stringable>(...items: T[]) { for item in items { stdo.line(item) } }
+first<T>(...items: T[]): T { return items[0] } // WARNING: items.[] se clona
+invoke(output: (...items: i32[]) => void) { output(12, 13) }
+invokeText(output: (...items: text[]) => void) { output("ref-a", "ref-b") }
+genericReference<T: Stringable>(value: T) {
+ output: (...items: T[]) => void = show
+ output(value)
+}
+length<T>(...items: T[]): usize { return items.len() }
+nestedReference<T>(value: T[]): usize {
+ output: (...items: T[][]) => usize = length
+ return output(value)
+}
+tupleReference<T>(value: (T, i32)): usize {
+ output: (...items: (T, i32)[]) => usize = length
+ return output(value)
+}
+struct Logger { id: i32 }
+Logger.log(...items: text[]) { for item in items { stdo.line("{this.id}:{item}") } }
+wait(...items: text[]): usize {
+ task := async { return 1 }
+ err := task.wait()
+ return items.len()
+}
+main() {
+ show<i32>()
+ show(1, 2)
+ show("a", "b")
+ xs := [3, 4]
+ show(...xs)
+ show(5, ...xs, 6)
+ stdo.line(first(7, 8))
+ logger := Logger { id: 9 }
+ logger.log("c", "d")
+ count := (...items: i32[]) => items.len()
+ stdo.line(count())
+ stdo.line(count(1, ...xs, 2))
+ output: (...items: i32[]) => void = show
+ output(10, 11)
+ invoke(output)
+ textOutput: (...items: text[]) => void = show
+ invokeText(textOutput)
+ genericReference(14)
+ genericReference("generic-ref")
+ stdo.line(nestedReference([15, 16]))
+ stdo.line(tupleReference((17, 18)))
+ display := (...items: text[]) => { for item in items { stdo.line(item) } }
+ display("arrow", ...["spread"])
+ total := 0
+ accumulate := (...items: i32[]) => { for item in items { total += item }; return total }
+ stdo.line(accumulate(1, 2))
+ stdo.line(accumulate(...xs, 5))
+ owned := "consumed"
+ consume := (...items: i32[]) => { stdo.line(items.len()); return owned }
+ stdo.line(consume(1, 2))
+ launched := async count(1, ...xs, 2)
+ stdo.line(launched.result())
+ threaded := thread first(9, 10)
+ stdo.line(threaded.result())
+ emptyCount := (...items: i32[]) => items.len()
+ zero := async emptyCount()
+ stdo.line(zero.result())
+ captured := "task-consumed"
+ finish := (...items: i32[]) => { stdo.line(items.len()); return captured }
+ task := async finish(1)
+ stdo.line(task.result())
+ stdo.line(wait("wait", "done"))
+}

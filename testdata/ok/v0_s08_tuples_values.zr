@@ -1,0 +1,25 @@
+struct Record { pair: (text, i32); entries: (text, i32)[] }
+pair(): text, i32 { return "return", 2 }
+nested(): (text, text), i32 { return ("left", "right"), 3 }
+identity<T>(value: (T, i32)): T { return value.0 } // WARNING: value.0 se clona
+main() {
+ p := ("ana", 30)
+ stdo.line("{p.0}:{p.1}")
+ p.1 = 31
+ stdo.line(p.1)
+ n := (("inner", 4), 5)
+ stdo.line("{n.0.0}:{n.0.1}:{n.1}")
+ a, b := pair()
+ stdo.line("{a}:{b}")
+ (left, right), count := nested()
+ stdo.line("{left}:{right}:{count}")
+ for i in 0..2 { (left, right), count = nested() }
+ stdo.line("{left}:{right}:{count}")
+ records: (text, i32)[] = [("array", 6)]
+ stdo.line("{records[0].0}:{records[0].1}")
+ records[0].1 = 7
+ record := Record { pair: ("field", 8), entries: records }
+ record.pair.1 = 9
+ stdo.line("{record.pair.0}:{record.pair.1}:{record.entries[0].1}")
+ stdo.line(identity(("generic", 10)))
+}

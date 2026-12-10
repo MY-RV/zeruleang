@@ -274,12 +274,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		c.errf(e.Pos, "los argumentos de tipo necesitan una llamada, Tipo:new(…) o un literal Tipo<T> { … }")
 		return bad
 	case *syntax.BraceValue:
-		if st, ok := want.(*ir.Struct); ok && st.Parent != nil {
+		if st, ok := want.(*ir.Struct); ok && st.Parent != nil && !e.Loose {
 			return c.structFieldsLit(st, e.Pos, e.Group.Fields)
 		}
-		if want.Kind() == ir.KGroup {
-			return c.groupLit(e.Group, want)
-		}
+
 		c.errf(e.Pos, "este bloque no devuelve nada; ¿querías un space? usa ({ … })")
 		return bad
 	case *syntax.GroupLit:
@@ -428,6 +426,14 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return &ir.Cond{C: cond, A: a, B: b}
 	case *syntax.TupleExpr:
 		wantTuple, ok := want.(*ir.Tuple)
+		if !ok && want == ir.Invalid {
+			ts := make([]ir.Type, len(e.Elems))
+			for i := range ts {
+				ts[i] = ir.Invalid
+			}
+			wantTuple = ir.TupleOf(ts...)
+			ok = true
+		}
 		if !ok || len(wantTuple.Elems) != len(e.Elems) {
 			for _, v := range e.Elems {
 				c.expr(v, ir.Invalid)
@@ -997,7 +1003,8 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			c.signatureVisible(fn, e.Pos)
 		}
 	}
-	if len(e.Args) != len(c.slots[fn]) {
+	variadic := len(fn.Params) > 0 && fn.Params[len(fn.Params)-1].Variadic
+	if !variadic && len(e.Args) != len(c.slots[fn]) || variadic && len(e.Args) < len(c.slots[fn])-1 {
 		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", fn.Name, len(c.slots[fn]), len(e.Args))
 		return bad
 	}
@@ -1044,10 +1051,14 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 	if recv != nil {
 		out.Receiver = argument(recv, fn.Receiver.Mode, e.Fun.ExprPos())
 	}
-	for i, a := range e.Args {
-		slot := c.slots[fn][i]
+	for i, slot := range c.slots[fn] {
+		if len(slot.vars) == 1 && slot.vars[0].Variadic {
+			out.Args = append(out.Args, c.variadicArgs(e.Args[i:], slot.vars[0], fn.Name+"()"))
+			break
+		}
+		a := e.Args[i]
 		if slot.group != nil {
-			xs := c.groupCallArgs(a, slot, argument)
+			xs := c.groupCallArgs(a, slot, out, argument)
 			out.Args = append(out.Args, xs...)
 			continue
 		}
@@ -1465,6 +1476,13 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			}
 			return ir.Invalid
 		}
+		if tuple, ok := c.typeHint(e.X).(*ir.Tuple); ok {
+			for i, t := range tuple.Elems {
+				if fmt.Sprint(i) == e.Name {
+					return t
+				}
+			}
+		}
 		if g, ok := c.typeHint(e.X).(*ir.Group); ok {
 			for i, n := range g.Names {
 				if n == e.Name {
@@ -1480,6 +1498,12 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		if e.Name == "len" && sharedContent(c.typeHint(e.X)).Kind() == ir.KArray {
 			return ir.I32
 		}
+	case *syntax.TupleExpr:
+		ts := []ir.Type{}
+		for _, v := range e.Elems {
+			ts = append(ts, c.typeHint(v))
+		}
+		return ir.TupleOf(ts...)
 	case *syntax.CloneExpr:
 		return sharedContent(c.typeHint(e.X))
 	case *syntax.Index:

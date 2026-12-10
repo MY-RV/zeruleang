@@ -10,15 +10,15 @@ main() {
  stdo.line(show(d))
  stdo.line(make("return"))
  stdo.line(U.direccion:new("factory"))
- typed: U.direccion = { calle: "typed", numero: 5 }
+ typed: U.direccion = ({ calle: "typed", numero: 5 })
  stdo.line(typed)
  xs: U.direccion[] = [{ calle: "array", numero: 6 }]
  stdo.line(xs[0])
- optional: U.direccion? = { calle: "optional", numero: 7 }
+ optional: U.direccion? = ({ calle: "optional", numero: 7 })
  if optional != nil { stdo.line(optional) }
- secret: U.secreto = { codigo: 9 }
+ secret: U.secreto = ({ codigo: 9 })
  stdo.line(secret.codigo)
- empty: U.vacio = {}
+ empty: U.vacio = ({})
  u.direccion = { calle: "assigned", numero: 8 }
  stdo.line(u.direccion)
 }

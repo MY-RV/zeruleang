@@ -3,9 +3,9 @@ struct Buckets { left: i32[], right: i32[] }
 stamp(label: text, value: i32): i32 { stdo.line(label); return value }
 ordered({ first: i32, second: i32 }) { stdo.line("{first} {second}") }
 orderedReturn(): { first: i32, second: i32 } {
-  return { second: stamp("return-second", 2), first: stamp("return-first", 1) }
+  return ({ second: stamp("return-second", 2), first: stamp("return-first", 1) })
 }
-structNameReturn(): { Item: i32 } { return { Item: stamp("struct-name", 6) } }
+structNameReturn(): { Item: i32 } { return ({ Item: stamp("struct-name", 6) }) }
 hidden(args: { value: i32 }) {
   __zr_group_1 := 3
   stdo.line(args.value + __zr_group_1)

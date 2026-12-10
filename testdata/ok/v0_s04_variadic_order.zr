@@ -1,0 +1,16 @@
+texts(...items: text[]) { for item in items { stdo.line(item) } }
+index(): usize { stdo.line("index"); return 0 }
+make(): text { stdo.line("make"); return "made" }
+struct Logger { id: i32 }
+Logger.log(...items: text[]) { stdo.line(this.id); texts(...items) }
+logger(): Logger { stdo.line("receiver"); return Logger { id: 1 } }
+primitives(...items: &i32[]) { for item in items { stdo.line(item) } }
+main() {
+ xs := ["first"]
+ texts(xs[index()], make())
+ logger().log(make())
+ output := (...items: text[]) => { texts(...items) }
+ output(xs[index()], make())
+ n! := 1
+ primitives(0, n, 2)
+}

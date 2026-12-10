@@ -1,0 +1,4 @@
+space(): { a: i32 } { return { a: 1 } } // ERROR: este bloque no devuelve nada; ¿querías un space? usa ({
+main() {
+ x := { a: 1 } // ERROR: este bloque no devuelve nada; ¿querías un space? usa ({
+}

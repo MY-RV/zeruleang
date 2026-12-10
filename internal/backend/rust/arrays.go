@@ -198,7 +198,11 @@ func sameArrayPlace(a, b ir.Expr) bool {
 		return ok && a.Var == b.Var
 	case *ir.FieldRef:
 		b, ok := b.(*ir.FieldRef)
-		return ok && a.Field == b.Field && sameArrayPlace(a.X, b.X)
+		sameField := ok && a.Field == b.Field
+		if _, tuple := a.X.Type().(*ir.Tuple); tuple && ok {
+			sameField = a.Field.Name == b.Field.Name
+		}
+		return sameField && sameArrayPlace(a.X, b.X)
 	case *ir.Index:
 		b, ok := b.(*ir.Index)
 		return ok && sameArrayPlace(a.X, b.X)

@@ -1,0 +1,42 @@
+sum(base: i32, ...items: i32[]): i32 {
+ total := base
+ for item in items { total += item }
+ return total
+}
+texts(...items: text[]) { for item in items { stdo.line(item) } }
+forward(...items: text[]) { texts(...items) }
+make(): text => "made"
+struct Label { value: text }
+labels(...items: Label[]) { for item in items { stdo.line(item.value) } }
+take(...items: *text[]) { for item in items { stdo.line(item) } }
+struct Counter { value: i32 }
+bump(...items: &Counter[]) { for item in items { item.value += 1 } }
+forwardBump(...items: &Counter[]) { bump(...items) }
+main() {
+ stdo.line(sum(10))
+ stdo.line(sum(10, 1))
+ stdo.line(sum(10, 1, 2, 3))
+ xs := [2, 3]
+ stdo.line(sum(10, ...xs))
+ stdo.line(sum(10, 1, ...xs, 4, ...xs))
+ stdo.line(xs.len())
+ text := "borrowed"
+ texts(text)
+ stdo.line(text)
+ label := Label { value: "label" }
+ labels(label)
+ stdo.line(label.value)
+ forward("forwarded")
+ texts("head", ...["a", "b"], make())
+ a := "taken"
+ take(a) // WARNING: a se clona
+ stdo.line(a)
+ values := ["spread-taken"]
+ take(...values) // WARNING: values se clona
+ stdo.line(values[0])
+ c := Counter { value: 1 }
+ d := Counter { value: 2 }
+ bump(c, d)
+ forwardBump(c, d)
+ stdo.line("{c.value}:{d.value}")
+}

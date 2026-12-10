@@ -7,9 +7,9 @@ prv Job:seed(): i32 => 7
 Job:withSeed({ name: text, retries: i32 = Job:seed() }): Job => Job { name, priority: Priority.Normal, retries } // WARNING: name se clona
 itn describe(args: Settings): text => "{args.name} {args.priority} {args.retries}"
 itn pair(): { priority: Priority, retries: i32 } => ({ priority: Priority.Normal, retries: 3 })
-itn defaults(): Settings => { return { name: "returned", priority: Priority.Normal, retries: 3 } }
+itn defaults(): Settings => { return ({ name: "returned", priority: Priority.Normal, retries: 3 }) }
 
 itn chooseSettings(high: bool): Settings => switch high {
   true => ({ name: "a", priority: Priority.Normal, retries: 3 })
-  false => { return { name: "b", priority: Priority.High, retries: 4 } }
+  false => { return ({ name: "b", priority: Priority.High, retries: 4 }) }
 }
