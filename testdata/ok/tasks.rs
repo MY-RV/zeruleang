@@ -269,9 +269,9 @@ async fn recur(n: i32) -> i32 {
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
-    let text: String = String::from("capturado");
+    let content: String = String::from("capturado");
     let job: crate::zr_rt::Task<String> = {
-        let mut __zr_capture_1 = text;
+        let mut __zr_capture_1 = content;
         crate::zr_rt::spawn(move || async move {
             '__zr_blk_2: {
                 let mut __zr_pending_5: ::std::option::Option<()> = ::std::option::Option::None;

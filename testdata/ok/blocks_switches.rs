@@ -12,6 +12,7 @@ impl std::fmt::Display for ZrError {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum K {
     A,
     B,

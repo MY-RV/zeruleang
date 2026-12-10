@@ -35,9 +35,9 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let data: Vec<u8> = vec![115u8, 116u8, 100u8];
-    let (text, err) = match std::str::from_utf8(&(data)) { Ok(value) => (Some((value).to_owned()), None), Err(error) => (None, Some(ZrError { msg: error.to_string() })) };
+    let (content, err) = match std::str::from_utf8(&(data)) { Ok(value) => (Some((value).to_owned()), None), Err(error) => (None, Some(ZrError { msg: error.to_string() })) };
     if (err).is_some() {
         return;
     }
-    println!("{}", (text).as_deref().unwrap());
+    println!("{}", (content).as_deref().unwrap());
 }

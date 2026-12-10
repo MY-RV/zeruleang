@@ -35,7 +35,7 @@ func (c *checker) block(b *syntax.Block) *ir.Block {
 	for _, s := range b.Stmts {
 		if b.Arrow && (c.blockReturn == nil || !c.blockReturn.valueRequired) {
 			if r, ok := s.(*syntax.ReturnStmt); ok {
-				if call, ok := r.Value.(*syntax.Call); ok && (isOutputCall(call) || c.typeHint(call) == ir.Void) {
+				if call, ok := r.Value.(*syntax.Call); ok && (c.isOutputCall(call) || c.typeHint(call) == ir.Void) {
 					s = &syntax.ExprStmt{Pos: r.Pos, X: call}
 				}
 			}
@@ -108,7 +108,7 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 	case *syntax.DeclStmt:
 		previousRef := c.refDeclaration
 		c.refDeclaration = nil
-		if call, ok := unparen(s.Value).(*syntax.Call); ok && isRefCall(call) {
+		if call, ok := unparen(s.Value).(*syntax.Call); ok && c.isRefCall(call) {
 			c.refDeclaration = call
 		}
 		defer func() { c.refDeclaration = previousRef }()
@@ -805,32 +805,24 @@ func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
 	if !ok {
 		return nil
 	}
-	id, ok := sel.X.(*syntax.Ident)
-	if !ok || c.lookup(id.Name) != nil {
+	name := c.languageName(sel.X)
+	if sel.Associated || name != "stdo" && name != "stde" {
 		return nil
 	}
-	switch id.Name {
-	case "stdo", "stde":
-	case "stdi":
-		c.errf(sel.Pos, "todavía no: stdi")
-		return &ir.ExprStmt{X: bad}
-	default:
-		return nil
-	}
-	p := &ir.Print{Stderr: id.Name == "stde"}
+	p := &ir.Print{Stderr: name == "stde"}
 	switch sel.Name {
 	case "line":
 		p.Newline = true
 	case "write":
 	default:
-		c.errf(sel.Pos, "%s tiene line y write, no %s", id.Name, sel.Name)
+		c.errf(sel.Pos, "%s tiene line y write, no %s", name, sel.Name)
 		return &ir.ExprStmt{X: bad}
 	}
 	switch {
 	case len(call.Args) > 1:
-		c.errf(call.Args[1].ExprPos(), "%s.%s recibe un solo valor; para juntar usa interpolación: \"{a} {b}\"", id.Name, sel.Name)
+		c.errf(call.Args[1].ExprPos(), "%s.%s recibe un solo valor; para juntar usa interpolación: \"{a} {b}\"", name, sel.Name)
 	case len(call.Args) == 0 && !p.Newline:
-		c.errf(call.Pos, "%s.write necesita un valor", id.Name)
+		c.errf(call.Pos, "%s.write necesita un valor", name)
 	case len(call.Args) == 1:
 		p.Arg = c.expr(call.Args[0], ir.Invalid)
 		if _, ok := p.Arg.Type().(*ir.Ref); ok {

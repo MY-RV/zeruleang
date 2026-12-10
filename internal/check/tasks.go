@@ -292,7 +292,7 @@ func (c *checker) taskEffect(b *syntax.Block) *syntax.Block {
 	copy.Stmts = append([]syntax.Stmt{}, b.Stmts...)
 	if b.Arrow && len(b.Stmts) == 1 {
 		r := b.Stmts[0].(*syntax.ReturnStmt)
-		if call, ok := r.Value.(*syntax.Call); ok && (c.typeHint(call) == ir.Void || isOutputCall(call)) {
+		if call, ok := r.Value.(*syntax.Call); ok && (c.typeHint(call) == ir.Void || c.isOutputCall(call)) {
 			copy.Stmts = []syntax.Stmt{&syntax.ExprStmt{Pos: r.Pos, X: call}}
 			return &copy
 		}
@@ -313,11 +313,10 @@ func (c *checker) taskIf(s *syntax.IfStmt) *syntax.IfStmt {
 	}
 	return &copy
 }
-func isOutputCall(call *syntax.Call) bool {
-	if sel, ok := call.Fun.(*syntax.Selector); ok {
-		if id, ok := sel.X.(*syntax.Ident); ok {
-			return (id.Name == "stdo" || id.Name == "stde") && (sel.Name == "line" || sel.Name == "write")
-		}
+func (c *checker) isOutputCall(call *syntax.Call) bool {
+	if sel, ok := call.Fun.(*syntax.Selector); ok && !sel.Associated {
+		name := c.languageName(sel.X)
+		return (name == "stdo" || name == "stde") && (sel.Name == "line" || sel.Name == "write")
 	}
 	return false
 }
@@ -676,7 +675,7 @@ func (c *checker) taskArgumentClones(call *syntax.Call, fn *ir.Func) []bool {
 }
 
 func (c *checker) directTaskCallable(call *syntax.Call) bool {
-	if isOutputCall(call) {
+	if c.isOutputCall(call) {
 		return true
 	}
 	fun := call.Fun

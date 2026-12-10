@@ -27,19 +27,19 @@ struct Holder {
 }
 
 fn make() -> ::std::boxed::Box<dyn Fn() -> String> {
-    let text: String = String::from("hola");
-    let f: ::std::boxed::Box<dyn Fn() -> String + '_> = ::std::boxed::Box::new(move || format!("{}", text));
+    let content: String = String::from("hola");
+    let f: ::std::boxed::Box<dyn Fn() -> String + '_> = ::std::boxed::Box::new(move || format!("{}", content));
     return f;
 }
 
 fn makeField() -> Holder {
-    let text: String = String::from("campo");
-    return Holder { f: ::std::boxed::Box::new(move || format!("{}", text)) };
+    let content: String = String::from("campo");
+    return Holder { f: ::std::boxed::Box::new(move || format!("{}", content)) };
 }
 
 fn makeArray() -> Vec<::std::boxed::Box<dyn Fn() -> String>> {
-    let text: String = String::from("array");
-    return vec![::std::boxed::Box::new(move || format!("{}", text))];
+    let content: String = String::from("array");
+    return vec![::std::boxed::Box::new(move || format!("{}", content))];
 }
 
 fn main() { zr_rt::run(zr_main) }

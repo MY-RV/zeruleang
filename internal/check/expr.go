@@ -420,7 +420,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		if en, ok := c.enumSelector(e); ok {
 			return en
 		}
-		if id, ok := e.X.(*syntax.Ident); ok && prelude[id.Name] && c.lookup(id.Name) == nil {
+		if id, ok := e.X.(*syntax.Ident); ok && prelude[id.Name] && !c.userName(id.Name) {
 			c.errf(e.Pos, "%s.%s es una instrucción, no un valor", id.Name, e.Name)
 			return bad
 		}
@@ -874,7 +874,20 @@ func (c *checker) floatLit(p syntax.Pos, text, suffix string, neg bool, want ir.
 }
 
 func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
-	if isRefCall(e) {
+	if x, handled := c.inputCall(e); handled {
+		return x
+	}
+	if c.languageName(e.Fun) == "error" {
+		if len(e.Args) != 1 {
+			c.errf(e.Pos, "error() recibe un mensaje text")
+			return bad
+		}
+		msg := c.expr(e.Args[0], ir.String)
+		c.assignable(msg, ir.String, e.Args[0].ExprPos())
+		return &ir.ErrorValue{Msg: msg}
+	}
+
+	if c.isRefCall(e) {
 		return c.refCall(e)
 	}
 	if sel, ok := e.Fun.(*syntax.Selector); ok && sel.Associated {
@@ -883,7 +896,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 	}
 	if sel, ok := e.Fun.(*syntax.Selector); ok && sel.Associated {
-		if id, ok := sel.X.(*syntax.Ident); ok && id.Name == "Async" {
+		if c.languageName(sel.X) == "Async" {
 			return c.taskCombine(e, sel, want)
 		}
 	}
@@ -917,15 +930,6 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				return c.call(&copy, want)
 			}
 		}
-		if f.Name == "error" {
-			if len(e.Args) != 1 {
-				c.errf(e.Pos, "error() recibe un mensaje text")
-				return bad
-			}
-			msg := c.expr(e.Args[0], ir.String)
-			c.assignable(msg, ir.String, e.Args[0].ExprPos())
-			return &ir.ErrorValue{Msg: msg}
-		}
 		fn = c.funcs[f.Name]
 		if fn == nil {
 			if c.lookup(f.Name) != nil {
@@ -954,14 +958,14 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			return bad
 		}
 		if f.Associated {
-			if id, ok := f.X.(*syntax.Ident); ok && id.Name == "Text" {
+			if c.languageName(f.X) == "Text" {
 				return c.textConvert(e, f)
 			}
 		}
 		if !f.Associated && ir.IsText(sharedContent(c.typeHint(f.X))) && (stringMethodType(f.Name, sharedContent(c.typeHint(f.X))) != nil || oldTextNames[f.Name] != "" || f.Name == "grph" || f.Name == "toGrph") {
 			return c.stringCall(e, f)
 		}
-		if te := arrayConstructor(f); te != nil {
+		if te := c.arrayConstructor(f); te != nil {
 			return c.arrayNew(e, te)
 		}
 		if !f.Associated {
@@ -1393,6 +1397,12 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return v.v.Type
 		}
 	case *syntax.Call:
+		if c.languageName(e.Fun) == "error" {
+			return ir.Error
+		}
+		if sel, ok := e.Fun.(*syntax.Selector); ok && !sel.Associated && c.languageName(sel.X) == "stdi" && sel.Name == "line" {
+			return ir.OptionalOf(ir.String)
+		}
 		if t := c.syncCallHint(e); t != nil {
 			return t
 		}
@@ -1414,7 +1424,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 					return a.Elem
 				}
 			}
-			if id, ok := f.X.(*syntax.Ident); ok && id.Name == "Async" && f.Associated && len(e.Args) == 1 {
+			if c.languageName(f.X) == "Async" && f.Associated && len(e.Args) == 1 {
 				if arr, ok := c.typeHint(e.Args[0]).(*ir.Array); ok {
 					if a, ok := arr.Elem.(*ir.Async); ok {
 						if f.Name == "all" {
@@ -1427,11 +1437,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				}
 			}
 			var fn *ir.Func
-			if te := arrayConstructor(f); te != nil {
+			if te := c.arrayConstructor(f); te != nil {
 				return c.resolveType(te)
 			}
 			if f.Associated {
-				if id, ok := f.X.(*syntax.Ident); ok && id.Name == "Text" {
+				if c.languageName(f.X) == "Text" {
 					return textConversionType(f.Name)
 				}
 				if id, ok := f.X.(*syntax.Ident); ok {
@@ -1461,9 +1471,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			}
 		}
 		if f, ok := fun.(*syntax.Ident); ok {
-			if f.Name == "error" {
-				return ir.Error
-			}
+
 			if c.fn != nil && c.fn.Receiver != nil {
 				if fn := c.method(c.fn.Owner, f.Name, false); fn != nil {
 					return c.hintCall(fn, explicit, e.Args)

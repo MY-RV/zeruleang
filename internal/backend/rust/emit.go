@@ -460,6 +460,7 @@ type emitter struct {
 	loopLabels           []string
 	usesSwitch           bool
 	usesRuntime          bool
+	usesStdi             bool
 	targetLabels         map[string]bool
 	usesRaise            bool
 	usesRescue           bool
@@ -733,6 +734,8 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 		case *ir.EnumLookup:
 			expr(x.X)
+		case *ir.ReadLine:
+			e.usesStdi, e.usesRuntime, e.usesRaise = true, true, true
 		case *ir.EnumData:
 			expr(x.X)
 		case *ir.Switch:
@@ -2023,14 +2026,16 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return code + ".to_vec()"
 		}
 		return code
+	case *ir.ReadLine:
+		return e.valueAdapt("crate::"+e.runtime+"::read_line("+e.checkedOrigin()+")", x.Type(), c)
 	case *ir.EnumData:
-		en := x.X.Type().(*ir.Enum)
-		code := e.postfixBase(x.X) + "." + e.helpers(en).data + "()"
-		if x.T == ir.String {
-			return adapt(code, c, true)
-		}
-		return code
+		code, _ := e.enumTablePlace(x)
+		return e.enumTableRead(code, x.T, c)
 	case *ir.EnumLookup:
+		if data, ok := x.X.(*ir.EnumData); ok && !x.Key && data.X.Type() == x.Enum {
+			entry, _ := e.enumTablePlace(data)
+			return e.declarationName(x.Enum) + "::" + e.helpers(x.Enum).staticValue + "(&(" + entry + "))"
+		}
 		helper := e.helpers(x.Enum).fromValue
 		want := x.Enum.ValueType
 		if x.Key {
@@ -2073,6 +2078,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return arrayAdapt("vec!["+strings.Join(elems, ", ")+"]", c)
 	case *ir.Index:
+		if code, ok := e.enumTablePlace(x); ok {
+			return e.enumTableRead(code, x.Type(), c)
+		}
 		if v, ok := x.X.(*ir.VarRef); ok && e.borrowedVariadic(v.Var) {
 			code := e.varName(v.Var) + "[(" + e.expr(x.At, natural) + ") as usize]"
 			if c == owned {
@@ -2305,6 +2313,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return name
 	case *ir.FieldRef:
+		if code, ok := e.enumTablePlace(x); ok {
+			return e.enumTableRead(code, x.Type(), c)
+		}
 		if a := sharedBase(x); a != nil {
 			if _, held := e.sharedHeld(a); !held {
 				return e.sharedRead(x, a, c)

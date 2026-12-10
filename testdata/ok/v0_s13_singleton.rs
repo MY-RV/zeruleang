@@ -31,14 +31,19 @@ mod zr_rt {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Only {
     Zero,
 }
 impl Only {
+    fn __zr_data_0_table() -> &'static [i32; 1] {
+        static DATA: [i32; 1] = [
+            0,
+        ];
+        &DATA
+    }
     fn __zr_data_0(self) -> i32 {
-        match self {
-            Self::Zero => 0,
-        }
+        Self::__zr_data_0_table()[self as usize]
     }
     fn __zr_values_1() -> &'static [Self; 1] {
         &[Self::Zero]
@@ -50,7 +55,11 @@ impl Only {
         }
     }
     fn __zr_from_value_3(value: i32) -> (Option<Self>, Option<ZrError>) {
-        if value == 0 { return (Some(Self::Zero), None); }
+        if value == Self::__zr_data_0_table()[0] { return (Some(Self::Zero), None); }
+        (None, Some(ZrError { msg: String::from("valor inválido para Only") }))
+    }
+    fn __zr_from_value_3_static(value: &i32) -> (Option<Self>, Option<ZrError>) {
+        if (*value) == Self::__zr_data_0_table()[0] { return (Some(Self::Zero), None); }
         (None, Some(ZrError { msg: String::from("valor inválido para Only") }))
     }
 }
@@ -66,7 +75,7 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let cases: Vec<Only> = Only::__zr_values_1().to_vec();
-    println!("{} {} {}", ((cases).len()), (cases)[(0) as usize], (cases)[(0) as usize].__zr_data_0());
+    println!("{} {} {}", ((cases).len()), (cases)[(0) as usize], Only::__zr_data_0_table()[((cases)[(0) as usize]) as usize]);
     let mut visits: i32 = 0;
     for item in (Only::__zr_values_1()).iter() {
         visits += 1;
@@ -75,7 +84,7 @@ fn zr_main() {
     println!("{}", visits);
     let (good, goodErr) = Only::__zr_from_key_2("Zero");
     if !(goodErr).is_some() {
-        println!("{} {}", (good).unwrap(), (good).unwrap().__zr_data_0());
+        println!("{} {}", (good).unwrap(), Only::__zr_data_0_table()[((good).unwrap()) as usize]);
     }
     let (empty, emptyErr) = Only::__zr_from_key_2("");
     let (wrongCase, caseErr) = Only::__zr_from_key_2("zero");

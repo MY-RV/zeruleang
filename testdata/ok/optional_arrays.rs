@@ -61,12 +61,12 @@ fn zr_main() {
             println!("{}", ((*v)).unwrap() + 1);
         }
     }
-    let text: Vec<Option<String>> = vec![Some(String::from("one")), None];
-    let first: Option<String> = ((text)[(0) as usize]).clone();
+    let content: Vec<Option<String>> = vec![Some(String::from("one")), None];
+    let first: Option<String> = ((content)[(0) as usize]).clone();
     if (first).is_some() {
         println!("{}", (first).as_deref().unwrap());
     }
-    println!("{}", ((text)[(0) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{}", ((content)[(0) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let points: Vec<Option<Point>> = vec![Some(Point { x: 7 }), None];
     let p: Option<Point> = (points)[(0) as usize];
     if (p).is_some() {

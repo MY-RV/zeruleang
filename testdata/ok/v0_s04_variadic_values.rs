@@ -86,9 +86,9 @@ fn zr_main() {
     println!("{}", { let __zr_tmp_6 = 10; let __zr_variadic_21: &[i32] = &(xs); let __zr_tmp_7: &[i32] = __zr_variadic_21; sum(__zr_tmp_6, __zr_tmp_7) });
     println!("{}", { let __zr_tmp_8 = 10; let __zr_variadic_22: i32 = 1; let __zr_variadic_23: &[i32] = &(xs); let __zr_variadic_24: i32 = 4; let __zr_variadic_25: &[i32] = &(xs); let __zr_tmp_12: &[i32] = &({ let mut __zr_tmp_9: ::std::vec::Vec<i32> = ::std::vec::Vec::new(); __zr_tmp_9.push(__zr_variadic_22); for __zr_tmp_10 in (__zr_variadic_23).iter() { __zr_tmp_9.push(*__zr_tmp_10); } __zr_tmp_9.push(__zr_variadic_24); for __zr_tmp_11 in (__zr_variadic_25).iter() { __zr_tmp_9.push(*__zr_tmp_11); } __zr_tmp_9 })[..]; sum(__zr_tmp_8, __zr_tmp_12) });
     println!("{}", ((xs).len()));
-    let text: String = String::from("borrowed");
-    { let __zr_variadic_26: &str = &text; let __zr_tmp_13: &[&str] = &[__zr_variadic_26]; texts(__zr_tmp_13) };
-    println!("{}", text);
+    let content: String = String::from("borrowed");
+    { let __zr_variadic_26: &str = &content; let __zr_tmp_13: &[&str] = &[__zr_variadic_26]; texts(__zr_tmp_13) };
+    println!("{}", content);
     let label: Label = Label { value: String::from("label") };
     { let __zr_variadic_27: &Label = &label; let __zr_tmp_14: &[&Label] = &[__zr_variadic_27]; labels(__zr_tmp_14) };
     println!("{}", label.value);

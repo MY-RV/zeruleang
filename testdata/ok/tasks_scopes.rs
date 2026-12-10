@@ -280,9 +280,9 @@ async fn zr_main() {
     println!("{}", ::std::boxed::Box::pin(get::<i32>(job)).await);
     let r#box: Box = Box { value: 3 };
     println!("{}", ::std::boxed::Box::pin(r#box.read(launch())).await);
-    let text: String = String::from("anidado");
+    let content: String = String::from("anidado");
     let nested: crate::zr_rt::Task<String> = {
-        let mut __zr_capture_3 = text;
+        let mut __zr_capture_3 = content;
         crate::zr_rt::spawn(move || async move {
             '__zr_blk_4: {
                 let inner: crate::zr_rt::Task<String> = {

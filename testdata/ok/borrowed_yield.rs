@@ -719,9 +719,9 @@ fn observe<'zr>(xs: &'zr mut Vec<i32>) -> crate::zr_rt::Yield<'zr, i32> {
 }
 
 fn staticWords() -> crate::zr_rt::Yield<'static, String> {
-    let text = (("constante")).trim();
+    let content = (("constante")).trim();
     return {
-        let __zr_capture_15 = text;
+        let __zr_capture_15 = content;
         crate::zr_rt::Yield::new(move |__zr_yield_16| async move {
             '__zr_blk_17: {
                 __zr_yield_16.emit((__zr_capture_15).to_owned()).await;
@@ -778,9 +778,9 @@ async fn zr_main() {
             }
         } }
     }
-    let text: String = format!("{}{}", ("bo").to_string(), ("rrow").to_string());
+    let content: String = format!("{}{}", ("bo").to_string(), ("rrow").to_string());
     {
-        match borrowed(&text) { __zr_cursor_24 => {
+        match borrowed(&content) { __zr_cursor_24 => {
             while let Some(segment) = __zr_cursor_24.next().await {
                 println!("{}", segment);
             }

@@ -1,0 +1,28 @@
+enum Entry {
+ label: text?
+ wide: utf16
+ runes: utf32
+ nums: i32[]
+ A = { label: "yes", wide: "año", runes: "ñ😀", nums: [3, 4] }
+ B = { label: nil, wide: "", runes: "", nums: [] }
+}
+enum Duplicate { label: text; First = { label: "x" }; Second = { label: "x" } }
+struct Picker { n: i32 }
+&Picker.pick(): Entry { n += 1; return Entry.A }
+main() {
+ stdo.line("{Entry.A().label} {Entry.A().wide} {Entry.A().runes} {Entry.A().nums[1]}")
+ value, err := Entry:fromValue(Entry.A())
+ if err == nil { stdo.line(value) }
+ data := Entry.B()
+ other, otherErr := Entry:fromValue(data)
+ if otherErr == nil { stdo.line(other) }
+ _, indexErr := checked { return Entry.A().nums[99] }
+ stdo.line(indexErr != nil)
+ picker := Picker { n: 0 }
+ picked := picker.pick()()
+ stdo.line("{picker.n} {picked.label}")
+ pickedCase, pickedErr := Entry:fromValue(picker.pick()())
+ if pickedErr == nil { stdo.line("{picker.n} {pickedCase}") }
+ first, firstErr := Duplicate:fromValue(Duplicate.Second())
+ if firstErr == nil { stdo.line(first) }
+}

@@ -6,17 +6,10 @@ import (
 	"strings"
 )
 
-func isRefCall(call *syntax.Call) bool {
-	if id, ok := call.Fun.(*syntax.Ident); ok {
-		return id.Name == "ref"
-	}
-	if s, ok := call.Fun.(*syntax.Selector); ok {
-		if id, ok := s.X.(*syntax.Ident); ok {
-			return id.Name == "zr" && s.Name == "ref"
-		}
-	}
-	return false
+func (c *checker) isRefCall(call *syntax.Call) bool {
+	return c.languageName(call.Fun) == "ref"
 }
+
 func sharedName(x ir.Expr) string {
 	v, p := place(x)
 	if v == nil {

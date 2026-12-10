@@ -18,6 +18,7 @@ pub(crate) enum __zr_union_1 {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Color {
     Red,
     Blue,

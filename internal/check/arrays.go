@@ -20,7 +20,7 @@ func arrayTypeExpr(x syntax.Expr) *syntax.TypeExpr {
 	}
 	return nil
 }
-func arrayConstructor(sel *syntax.Selector) *syntax.TypeExpr {
+func (c *checker) arrayConstructor(sel *syntax.Selector) *syntax.TypeExpr {
 	if !sel.Associated || sel.Name != "new" {
 		return nil
 	}
@@ -28,7 +28,7 @@ func arrayConstructor(sel *syntax.Selector) *syntax.TypeExpr {
 		return arrayTypeExpr(sel.X)
 	}
 	if app, ok := sel.X.(*syntax.TypeApply); ok {
-		if id, ok := app.X.(*syntax.Ident); ok && id.Name == "Array" {
+		if c.languageName(app.X) == "Array" {
 			return arrayTypeExpr(app)
 		}
 	}

@@ -254,11 +254,11 @@ async fn zr_main() {
     println!("{}", !((noPort).as_ref().unwrap().port()).is_some());
     let data: Vec<u8> = vec![104u8, 105u8];
     let bytes: bytes::Bytes = bytes::Bytes::copy_from_slice(&(data));
-    let (text, utfError) = match std::str::from_utf8(&(bytes)) { Ok(value) => (Some((value).to_owned()), None), Err(error) => (None, Some(ZrError { msg: error.to_string() })) };
+    let (content, utfError) = match std::str::from_utf8(&(bytes)) { Ok(value) => (Some((value).to_owned()), None), Err(error) => (None, Some(ZrError { msg: error.to_string() })) };
     if (utfError).is_some() {
         return;
     }
-    println!("{}", (text).as_deref().unwrap());
+    println!("{}", (content).as_deref().unwrap());
     let (vectorText, vectorError) = match std::str::from_utf8(&(data)) { Ok(value) => (Some((value).to_owned()), None), Err(error) => (None, Some(ZrError { msg: error.to_string() })) };
     if (vectorError).is_some() {
         return;

@@ -346,6 +346,20 @@ func (e *emitter) runtimeSupport() {
 		e.ind--
 		e.line("}")
 	}
+	if e.usesStdi {
+		e.line("pub(super) fn read_line(origin: Option<u64>) -> Option<::std::string::String> {")
+		e.ind++
+		e.line("let mut line = ::std::string::String::new();")
+		e.line("match ::std::io::stdin().read_line(&mut line) {")
+		e.ind++
+		e.line("Ok(0) => None,")
+		e.line("Ok(_) => { if line.ends_with('\\n') { line.pop(); if line.ends_with('\\r') { line.pop(); } } Some(line) },")
+		e.line("Err(error) => fail(&error.to_string(), origin),")
+		e.ind--
+		e.line("}")
+		e.ind--
+		e.line("}")
+	}
 	e.line("pub(super) fn run(main: fn()) {")
 	e.ind++
 	if e.usesChecked {

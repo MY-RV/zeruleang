@@ -4,15 +4,20 @@ import (
 	"fmt"
 	"github.com/my-rv/zeruleang/internal/ir"
 	"strings"
+	"unicode/utf16"
 )
 
-type enumHelpers struct{ data, values, fromKey, fromValue string }
+type enumHelpers struct{ data, values, fromKey, fromValue, tableName, staticValue string }
+
+func (h *enumHelpers) table() string { return h.tableName }
 
 func (e *emitter) helpers(en *ir.Enum) *enumHelpers {
 	if h := e.enumHelpers[en]; h != nil {
 		return h
 	}
 	h := &enumHelpers{data: e.fresh("data"), values: e.fresh("values"), fromKey: e.fresh("from_key"), fromValue: e.fresh("from_value")}
+	h.tableName = e.generatedName(h.data + "_table")
+	h.staticValue = e.generatedName(h.fromValue + "_static")
 	e.enumHelpers[en] = h
 	return h
 }
@@ -32,6 +37,7 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	} else {
 		e.line("#[derive(Clone, Copy, PartialEq, Eq, Debug)]")
 	}
+	e.line("#[repr(u8)]")
 	e.line("%senum %s {", visibility(en.Vis), name)
 	e.ind++
 	for _, ec := range en.Cases {
@@ -43,18 +49,25 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	e.line("impl %s {", name)
 	e.ind++
 	if en.ValueType != ir.Void {
-		e.line("%sfn %s(self) -> %s {", visibility(en.Vis), h.data, e.rustType(en.ValueType, false))
+		e.line("%sfn %s() -> &'static [%s; %d] {", visibility(en.Vis), h.table(), e.enumTableType(en.ValueType), len(en.Cases))
 		e.ind++
-		e.line("match self {")
+		e.line("static DATA: [%s; %d] = [", e.enumTableType(en.ValueType), len(en.Cases))
 		e.ind++
 		for _, ec := range en.Cases {
-			e.line("Self::%s => %s,", ident(ec.Name), e.expr(ec.Value, owned))
+			e.line("%s,", e.enumTableLiteral(ec.Value))
 		}
 		e.ind--
+		e.line("];")
+		e.line("&DATA")
+		e.ind--
 		e.line("}")
+		e.line("%sfn %s(self) -> %s {", visibility(en.Vis), h.data, e.rustType(en.ValueType, false))
+		e.ind++
+		e.line("%s", e.enumTableOwned("Self::"+h.table()+"()[self as usize]", en.ValueType))
 		e.ind--
 		e.line("}")
 	}
+
 	var cases []string
 	for _, ec := range en.Cases {
 		cases = append(cases, "Self::"+ident(ec.Name))
@@ -79,9 +92,21 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	if en.ValueType != ir.Void {
 		e.line("%sfn %s(value: %s) -> (%s<Self>, %s<%s>) {", visibility(en.Vis), h.fromValue, e.rustType(en.ValueType, true), e.optionType, e.optionType, e.errorName())
 		e.ind++
-		for _, ec := range en.Cases {
-			condition := e.enumEqual("value", ec.Value)
+		for i, ec := range en.Cases {
+			condition := e.enumTableEqual("value", fmt.Sprintf("Self::%s()[%d]", h.table(), i), en.ValueType)
+			if en.ValueType == ir.Utf16 || en.ValueType == ir.Utf32 {
+				condition = fmt.Sprintf("value == Self::%s()[%d]", h.table(), i)
+			}
+			e.line("if %s { return (%s(Self::%s), %s); }", condition, e.some, ident(ec.Name), e.none)
+		}
 
+		e.line("(%s, %s(%s { msg: %s::from(%s) }))", e.none, e.some, e.errorName(), e.stringType, quote("valor inválido para "+en.Name))
+		e.ind--
+		e.line("}")
+		e.line("%sfn %s(value: &%s) -> (%s<Self>, %s<%s>) {", visibility(en.Vis), h.staticValue, e.enumTableType(en.ValueType), e.optionType, e.optionType, e.errorName())
+		e.ind++
+		for i, ec := range en.Cases {
+			condition := e.enumStaticEqual("(*value)", fmt.Sprintf("Self::%s()[%d]", h.table(), i), en.ValueType)
 			e.line("if %s { return (%s(Self::%s), %s); }", condition, e.some, ident(ec.Name), e.none)
 		}
 		e.line("(%s, %s(%s { msg: %s::from(%s) }))", e.none, e.some, e.errorName(), e.stringType, quote("valor inválido para "+en.Name))
@@ -229,32 +254,6 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 	}
 }
 
-// Los datos se comparan por sus constantes, sin exigir operadores a los structs de zerulean.
-func (e *emitter) enumEqual(value string, x ir.Expr) string {
-	switch x := x.(type) {
-	case *ir.StructLit:
-		var fields []string
-		for _, f := range x.Fields {
-			fields = append(fields, e.enumEqual(value+"."+ident(f.Field.Name), f.Value))
-		}
-		if len(fields) == 0 {
-			return "true"
-		}
-		return strings.Join(fields, " && ")
-	case *ir.ArrayLit:
-		parts := []string{fmt.Sprintf("%s.len() == %d", value, len(x.Elems))}
-		for i, el := range x.Elems {
-			parts = append(parts, e.enumEqual(fmt.Sprintf("%s[%d]", value, i), el))
-		}
-		return strings.Join(parts, " && ")
-	case *ir.Nil:
-		return value + ".is_none()"
-	case *ir.Some:
-		return value + ".as_ref().is_some_and(|v| " + e.enumEqual("(*v)", x.X) + ")"
-	}
-	return value + " == " + e.expr(x, natural)
-}
-
 func switchBreak(x *ir.Switch) bool {
 	var has func(ir.Stmt) bool
 	has = func(s ir.Stmt) bool {
@@ -280,4 +279,167 @@ func switchBreak(x *ir.Switch) bool {
 		}
 	}
 	return false
+}
+
+// Table entries borrow immutable text and arrays. Owning copies are made only
+// when a zerulean expression asks to own the data (for example d := Grade.A()).
+func (e *emitter) enumTableType(t ir.Type) string {
+	if ir.IsText(t) {
+		if t == ir.Utf16 {
+			return "&'static [u16]"
+		}
+		if t == ir.Utf32 {
+			return "&'static [char]"
+		}
+		return "&'static str"
+	}
+	switch t := t.(type) {
+	case *ir.Array:
+		return "&'static [" + e.enumTableType(t.Elem) + "]"
+	case *ir.Optional:
+		return e.optionType + "<" + e.enumTableType(t.Elem) + ">"
+	case *ir.Struct:
+		parts := []string{}
+		for _, f := range t.Fields {
+			parts = append(parts, e.enumTableType(f.Type))
+		}
+		return tupleCode(parts)
+	}
+	return e.rustType(t, false)
+}
+func (e *emitter) enumTableLiteral(x ir.Expr) string {
+	switch x := x.(type) {
+	case *ir.Str:
+		if x.T == ir.String {
+			return quote(x.Value)
+		}
+		units := []string{}
+		if x.T == ir.Utf16 {
+			for _, u := range utf16.Encode([]rune(x.Value)) {
+				units = append(units, fmt.Sprintf("%du16", u))
+			}
+		} else {
+			for _, u := range x.Value {
+				units = append(units, fmt.Sprintf("'\\u{%x}'", u))
+			}
+		}
+		return "&[" + strings.Join(units, ", ") + "]"
+	case *ir.ArrayLit:
+		parts := []string{}
+		for _, v := range x.Elems {
+			parts = append(parts, e.enumTableLiteral(v))
+		}
+		return "&[" + strings.Join(parts, ", ") + "]"
+	case *ir.StructLit:
+		parts := []string{}
+		for _, field := range x.Struct.Fields {
+			for _, f := range x.Fields {
+				if f.Field == field {
+					parts = append(parts, e.enumTableLiteral(f.Value))
+				}
+			}
+		}
+		return tupleCode(parts)
+	case *ir.Some:
+		return e.some + "(" + e.enumTableLiteral(x.X) + ")"
+	}
+	return e.expr(x, natural)
+}
+func (e *emitter) enumTableOwned(code string, t ir.Type) string {
+	if ir.IsText(t) {
+		return e.textOwned(code, t)
+	}
+	switch t := t.(type) {
+	case *ir.Array:
+		item := e.fresh("item")
+		return "(" + code + ").iter().map(|" + item + "| " + e.enumTableOwned("(*"+item+")", t.Elem) + ").collect()"
+	case *ir.Optional:
+		item := e.fresh("item")
+		return "(" + code + ").map(|" + item + "| " + e.enumTableOwned(item, t.Elem) + ")"
+	case *ir.Struct:
+		fields := []string{}
+		for i, f := range t.Fields {
+			fields = append(fields, ident(f.Name)+": "+e.enumTableOwned(fmt.Sprintf("(%s).%d", code, i), f.Type))
+		}
+		return e.sharedStructLiteral(t, strings.Join(fields, ", "))
+	}
+	return code
+}
+func (e *emitter) enumTableEqual(value, entry string, t ir.Type) string {
+	switch t := t.(type) {
+	case *ir.Struct:
+		parts := []string{}
+		for i, f := range t.Fields {
+			parts = append(parts, e.enumTableEqual(value+"."+ident(f.Name), fmt.Sprintf("(%s).%d", entry, i), f.Type))
+		}
+		if len(parts) == 0 {
+			return "true"
+		}
+		return strings.Join(parts, " && ")
+	case *ir.Array:
+		return value + ".len() == (" + entry + ").len() && " + value + ".iter().zip((" + entry + ").iter()).all(|(a, b)| " + e.enumTableEqual("(*a)", "(*b)", t.Elem) + ")"
+	case *ir.Optional:
+		return "match ((" + value + ").as_ref(), " + entry + ") { (" + e.some + "(a), " + e.some + "(b)) => " + e.enumTableEqual("(*a)", "b", t.Elem) + ", (" + e.none + ", " + e.none + ") => true, _ => false }"
+	}
+	if t == ir.Utf16 || t == ir.Utf32 {
+		return "&(" + value + ").0[..] == " + entry
+	}
+	return value + " == " + entry
+}
+
+// Compare static representations field by field: enum data may contain more
+// fields than Rust's tuple PartialEq implementations support.
+func (e *emitter) enumStaticEqual(value, entry string, t ir.Type) string {
+	switch t := t.(type) {
+	case *ir.Struct:
+		parts := []string{}
+		for i, f := range t.Fields {
+			parts = append(parts, e.enumStaticEqual(fmt.Sprintf("(%s).%d", value, i), fmt.Sprintf("(%s).%d", entry, i), f.Type))
+		}
+		if len(parts) == 0 {
+			return "true"
+		}
+		return strings.Join(parts, " && ")
+	case *ir.Array:
+		return "(" + value + ").len() == (" + entry + ").len() && (" + value + ").iter().zip((" + entry + ").iter()).all(|(a, b)| " + e.enumStaticEqual("(*a)", "(*b)", t.Elem) + ")"
+	case *ir.Optional:
+		return "(match (" + value + ", " + entry + ") { (" + e.some + "(a), " + e.some + "(b)) => " + e.enumStaticEqual("a", "b", t.Elem) + ", (" + e.none + ", " + e.none + ") => true, _ => false })"
+	}
+	return value + " == " + entry
+}
+
+func (e *emitter) enumTablePlace(x ir.Expr) (string, bool) {
+	switch x := x.(type) {
+	case *ir.EnumData:
+		en := x.X.Type().(*ir.Enum)
+		return e.declarationName(en) + "::" + e.helpers(en).table() + "()[(" + e.expr(x.X, natural) + ") as usize]", true
+	case *ir.FieldRef:
+		if base, ok := e.enumTablePlace(x.X); ok {
+			st := x.X.Type().(*ir.Struct)
+			for i, f := range st.Fields {
+				if f == x.Field {
+					return fmt.Sprintf("(%s).%d", base, i), true
+				}
+			}
+		}
+	case *ir.Index:
+		if base, ok := e.enumTablePlace(x.X); ok {
+			if x.X.Type() == ir.String {
+				base = "(" + base + ").as_bytes()"
+			}
+			return "(" + base + ")[(" + e.expr(x.At, natural) + ") as usize]", true
+		}
+	}
+	return "", false
+}
+func (e *emitter) enumTableRead(code string, t ir.Type, c ctx) string {
+	if _, ok := t.(*ir.Struct); ok {
+		entry := e.fresh("entry")
+		code = "{ let " + entry + " = " + code + "; " + e.enumTableOwned(entry, t) + " }"
+		return e.valueAdapt(code, t, c)
+	}
+	if c == owned {
+		return e.enumTableOwned(code, t)
+	}
+	return code
 }

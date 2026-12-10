@@ -26,9 +26,9 @@ movedClosure() {
 failClosure(): () => text { raise "fail" }
 rescueMove() {
  t := async failClosure() rescue(e) {
-  text := "owned"
-  f := () => "{text}"
-  stdo.line(text) // ERROR: text ya no tiene valor
+  content := "owned"
+  f := () => "{content}"
+  stdo.line(content) // ERROR: content ya no tiene valor
   return f
  }
  t.wait()

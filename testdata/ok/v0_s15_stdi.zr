@@ -1,0 +1,7 @@
+main() {
+ for n in 1..6 {
+  line := stdi.line()
+  if line == nil { stdo.line("{n}:EOF") }
+  else { stdo.line("{n}:[{line}]") }
+ }
+}

@@ -27,8 +27,8 @@ main() {
  if bad == nil { stdo.line(err3) }
  bad2, err4 := Code:fromValue(9)
  if bad2 == nil { stdo.line(err4) }
- text, textErr := Greeting:fromValue("hola")
- if textErr == nil { stdo.line("{text} {text()}") }
+ content, textErr := Greeting:fromValue("hola")
+ if textErr == nil { stdo.line("{content} {content()}") }
  grade, gradeErr := Grade:fromValue(g())
  if gradeErr == nil { stdo.line(grade) }
  stdo.line(add(2, 3))

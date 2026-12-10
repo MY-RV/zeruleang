@@ -1,0 +1,8 @@
+import { Person, greeting as hello, Status } from "./nested/api"
+import { answer } from "./numbers"
+import { publicName } from "library"
+main() {
+ person := Person { name: "Ada" }
+ stdo.line(hello(person))
+ stdo.line("{answer()} {Status.Ready} {publicName()}")
+}

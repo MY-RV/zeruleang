@@ -107,7 +107,7 @@ func TestDeferExternalViews(t *testing.T) {
 			src := strings.Replace(string(source), "main() {", `main() { defer stdo.line("done")`, 1)
 			want := string(expected)
 			if captured {
-				src = strings.Replace(src, "text := p.as_str()", `text := p.as_str(); defer# { stdo.line(text) }`, 1)
+				src = strings.Replace(src, "content := p.as_str()", `content := p.as_str(); defer# { stdo.line(content) }`, 1)
 				want += "beta\n"
 			}
 			want += "done\n"
@@ -132,11 +132,11 @@ func TestDeferExternalViews(t *testing.T) {
 }
 
 func TestSafeDeferBorrowedYield(t *testing.T) {
-	source := `values(text: text): Yield<text> { yield text }
+	source := `values(content: text): Yield<text> { yield content }
 main() {
   defer stdo.line("done")
-  text := "borrowed"
-  cursor := values(text)
+  content := "borrowed"
+  cursor := values(content)
   stdo.line(cursor.next())
 }`
 	syncRuntimes(t, func(t *testing.T, runtime string) {
@@ -215,13 +215,13 @@ main() {
 func TestSafeDeferLocalDisposalOrder(t *testing.T) {
 	source := `struct Lease { n: i32 }
 Lease.[dispose]() { stdo.line("dispose {n}") }
-values(text: text): Yield<text> { yield text }
+values(content: text): Yield<text> { yield content }
 main() {
   first := Lease { n: 1 }
   defer# { stdo.line("defer {first.n}") }
   second := Lease { n: 2 }
-  text := "borrowed"
-  cursor := values(text)
+  content := "borrowed"
+  cursor := values(content)
   stdo.line(cursor.next())
 }`
 	syncRuntimes(t, func(t *testing.T, runtime string) {
@@ -232,11 +232,11 @@ main() {
 }
 
 func TestSafeDeferBorrowedYieldCapturedOwner(t *testing.T) {
-	source := `values(text: text): Yield<text> { yield text }
+	source := `values(content: text): Yield<text> { yield content }
 main() {
-  text := "borrowed"
-  defer# { stdo.line(text) }
-  cursor := values(text)
+  content := "borrowed"
+  defer# { stdo.line(content) }
+  cursor := values(content)
   stdo.line(cursor.next())
 }`
 	syncRuntimes(t, func(t *testing.T, runtime string) {

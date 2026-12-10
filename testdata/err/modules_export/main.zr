@@ -1,2 +1,2 @@
-export helper() {} // ERROR: todavía no: export
+export helper() {} // ERROR: zerulean no usa export: marca la declaración con itn o pub
 main() {}

@@ -225,9 +225,9 @@ async fn zr_main() {
     };
     println!("{}", value);
     println!("{}", (task).result().await);
-    let text: String = String::from("thread");
+    let content: String = String::from("thread");
     let background: crate::zr_rt::Task<String> = {
-        let mut __zr_capture_0 = text.clone();
+        let mut __zr_capture_0 = content.clone();
         crate::zr_rt::thread(move || async move {
             '__zr_blk_1: {
                 let copy: String = __zr_capture_0.clone();
@@ -235,7 +235,7 @@ async fn zr_main() {
             }
         })
     };
-    println!("{}", text);
+    println!("{}", content);
     println!("{}", (background).result().await);
     let outer: String = String::from("nested");
     let nested: crate::zr_rt::Task<String> = {

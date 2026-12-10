@@ -195,18 +195,18 @@ fn store(value: &str) -> TextBox {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let text: String = String::from("hello");
-    let view = crate::__zr_text::slice8(&text, 0usize, Some((2) as usize));
+    let content: String = String::from("hello");
+    let view = crate::__zr_text::slice8(&content, 0usize, Some((2) as usize));
     let mut r#box: TextBox = TextBox { value: (view).to_owned() };
     println!("{}", r#box.value);
-    r#box.value = (head(&text)).to_owned();
+    r#box.value = (head(&content)).to_owned();
     println!("{}", r#box.value);
     let literal: TextBox = TextBox { value: String::from("literal") };
     println!("{}", literal.value);
-    println!("{}", store(&text).value);
+    println!("{}", store(&content).value);
     let values: Vec<i32> = vec![1, 2, 3];
     let slice = &(&(values))[..(2) as usize];
     let numbers: Numbers = Numbers { values: (slice).to_owned() };
     println!("{}", ((numbers.values).len()));
-    println!("{}", owner(&text, "other"));
+    println!("{}", owner(&content, "other"));
 }

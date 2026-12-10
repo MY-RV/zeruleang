@@ -82,13 +82,13 @@ fn both(left: &mut Vec<i32>, right: &mut Vec<i32>) {
     { let __zr_tmp_3 = 3; let __zr_tmp_4 = &mut (*(right)); __zr_tmp_4.push(__zr_tmp_3);  };
 }
 
-fn defaultEdit(scratch: &mut Vec<i32>, text: &mut String) {
+fn defaultEdit(scratch: &mut Vec<i32>, content: &mut String) {
     { let __zr_tmp_5 = 2; let __zr_tmp_6 = &mut (*(scratch)); __zr_tmp_6.push(__zr_tmp_5);  };
-    println!("{} {}", ((scratch).len()), text.as_str());
+    println!("{} {}", ((scratch).len()), content.as_str());
 }
 
-fn optionalEdit(text: &mut Option<String>) {
-    println!("{}", (text).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+fn optionalEdit(content: &mut Option<String>) {
+    println!("{}", (content).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }
 
 fn main() { zr_rt::run(zr_main) }

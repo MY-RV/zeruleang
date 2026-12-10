@@ -8,10 +8,10 @@ main() {
   a: String = first()
   b: Vec = second()
   c: Option = first()
-  text: text? = "ok"
+  content: text? = "ok"
   xs: i32[] = [a.id, b.id, c.id]
   stdo.line(xs.len())
-  stdo.line(text)
+  stdo.line(content)
   stdo.line(jobs())
   stdo.line(special())
 }

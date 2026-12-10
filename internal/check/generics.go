@@ -184,14 +184,15 @@ func (c *checker) resolveBounds() {
 		c.typeParams = item.context
 		for i, d := range item.ds {
 			for _, bound := range d.Constraints {
-				b := ir.Constraint{Name: bound.Name}
-				if iface := c.interfaces[bound.Name]; iface != nil {
+				name, global := qualifiedType(bound.Name)
+				b := ir.Constraint{Name: name}
+				if iface := c.interfaces[name]; iface != nil && !global {
 					b.Interface = iface
 					if len(bound.Args) > 0 {
 						c.errf(bound.Pos, "%s no recibe argumentos de tipo", bound.Name)
 					}
 				} else {
-					switch bound.Name {
+					switch name {
 					case "Utf", "Ordered", "Equatable", "Stringable":
 						if len(bound.Args) > 0 {
 							c.errf(bound.Pos, "%s no recibe tipos", bound.Name)

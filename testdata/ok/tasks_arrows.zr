@@ -16,8 +16,8 @@ main() {
  g := (x: i32) => x + 1
  t := async g(1)
  stdo.line(t.result())
- text := "owned"
- read := () => { stdo.line(text) }
+ content := "owned"
+ read := () => { stdo.line(content) }
  literal := async { read(); return 3 }
  stdo.line(literal.result())
  other := "direct"

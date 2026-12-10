@@ -4,9 +4,9 @@ main() {
   task := async read(value) // WARNING: value se clona
   stdo.line(value)
   stdo.line(task.result())
-  text := "thread"
-  background := thread { copy := clone text; return copy } // WARNING: text se clona
-  stdo.line(text)
+  content := "thread"
+  background := thread { copy := clone content; return copy } // WARNING: content se clona
+  stdo.line(content)
   stdo.line(background.result())
   outer := "nested"
   nested := async { child := async read(outer); return child.result() } // WARNING: outer se clona

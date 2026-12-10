@@ -1,6 +1,6 @@
 read(f: () => i32): i32 => f()
-borrowed(text: text): () => text {
-  return () => "{text}" // ERROR: la arrow escapa y text es un préstamo
+borrowed(content: text): () => text {
+  return () => "{content}" // ERROR: la arrow escapa y content es un préstamo
 }
 missing(): i32 {
   f := (x) => x // ERROR: no se puede inferir el tipo de x
@@ -14,16 +14,16 @@ fixed() {
   f := () => { n += 1; return n } // ERROR: n es fija
 }
 moved() {
-  text := "gone"
-  f := () => text
-  stdo.line(text) // ERROR: text ya no tiene valor
+  content := "gone"
+  f := () => content
+  stdo.line(content) // ERROR: content ya no tiene valor
   stdo.line(f())
   stdo.line(f()) // ERROR: f ya no tiene valor
 }
 loan() {
-  text := "hello"
-  f := () => "{text}"
-  text = "again" // ERROR: préstamo activo de una arrow
+  content := "hello"
+  f := () => "{content}"
+  content = "again" // ERROR: préstamo activo de una arrow
   stdo.line(f())
 }
 exclusive() {
@@ -33,10 +33,10 @@ exclusive() {
   stdo.line(read(f)) // ERROR: la arrow necesita &
 }
 alias(): () => text {
-  text := "owned"
-  f := () => "{text}"
+  content := "owned"
+  f := () => "{content}"
   g := f
-  stdo.line(text) // ERROR: text ya no tiene valor
+  stdo.line(content) // ERROR: content ya no tiene valor
   return g
 }
 struct Holder { f: () => i32 }
@@ -51,10 +51,10 @@ main() {
 }
 loopMove() {
   for i in 0..1 {
-    text := "owned"
+    content := "owned"
     f := () => {
       for j in 0..2 {
-        t := text // ERROR: se mueve dentro del for
+        t := content // ERROR: se mueve dentro del for
         stdo.line(t)
       }
     }
@@ -62,9 +62,9 @@ loopMove() {
   }
 }
 methodEscape(): *() => text {
-  text := "owned"
-  f := () => "{text}"
-  stdo.line(text) // ERROR: text ya no tiene valor
+  content := "owned"
+  f := () => "{content}"
+  stdo.line(content) // ERROR: content ya no tiene valor
   return keep(f)
 }
 keep(f: *() => text): *() => text { return f }

@@ -159,8 +159,8 @@ struct Settings {
 }
 
 fn main() {
-    let text = (("  Hello  ")).trim();
-    println!("{}", text);
+    let content = (("  Hello  ")).trim();
+    println!("{}", content);
     println!("{}", ((&(((("  Hello  ")).trim_start()).to_string()).to_lowercase()).to_string()).replace((&(("h").to_string())).as_str(), (&(("H").to_string())).as_str()));
     println!("{}", (6));
     println!("{}", (true));

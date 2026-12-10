@@ -5,10 +5,10 @@ recur(n: i32): i32 {
   return recur(n - 1)
 }
 main() {
-  text := "capturado"
+  content := "capturado"
   job: Async<text> = async#job({}) {
     defer# { stdo.line("limpieza") }
-    return#job text
+    return#job content
   }
   err := job.wait()
   stdo.line(err)

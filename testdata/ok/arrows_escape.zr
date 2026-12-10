@@ -1,16 +1,16 @@
 struct Holder { f: () => text }
 make(): () => text {
-  text := "hola"
-  f := () => "{text}"
+  content := "hola"
+  f := () => "{content}"
   return f
 }
 makeField(): Holder {
-  text := "campo"
-  return Holder { f: () => "{text}" }
+  content := "campo"
+  return Holder { f: () => "{content}" }
 }
 makeArray(): Array<() => text> {
-  text := "array"
-  return [() => "{text}"]
+  content := "array"
+  return [() => "{content}"]
 }
 main() {
   f := make()

@@ -51,6 +51,9 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 			continue
 		}
 		seen[en] = true
+		if len(d.Cases) > 256 {
+			c.errf(d.Pos, "un enum cabe en 1 byte: máximo 256 casos; usa una unión")
+		}
 		if len(d.Cases) == 0 {
 			c.errf(d.Pos, "un enum necesita al menos un caso")
 		}

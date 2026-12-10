@@ -12,11 +12,11 @@ main() {
   show(s)
   show("literal")
   show(nil)
-  text := "prestado"
-  show(text)
-  stdo.line(text)
-  built := error(text)
-  stdo.line("{built} {text}")
+  content := "prestado"
+  show(content)
+  stdo.line(content)
+  built := error(content)
+  stdo.line("{built} {content}")
   if s != nil {
     echo(s)
     echo(s)

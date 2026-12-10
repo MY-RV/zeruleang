@@ -12,16 +12,21 @@ impl std::fmt::Display for ZrError {
 }
 
 #[derive(Clone, Copy, Debug)]
+#[repr(u8)]
 enum Level {
     Low,
     High,
 }
 impl Level {
+    fn __zr_data_0_table() -> &'static [i32; 2] {
+        static DATA: [i32; 2] = [
+            0,
+            1,
+        ];
+        &DATA
+    }
     fn __zr_data_0(self) -> i32 {
-        match self {
-            Self::Low => 0,
-            Self::High => 1,
-        }
+        Self::__zr_data_0_table()[self as usize]
     }
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::Low, Self::High]
@@ -34,8 +39,13 @@ impl Level {
         }
     }
     fn __zr_from_value_3(value: i32) -> (Option<Self>, Option<ZrError>) {
-        if value == 0 { return (Some(Self::Low), None); }
-        if value == 1 { return (Some(Self::High), None); }
+        if value == Self::__zr_data_0_table()[0] { return (Some(Self::Low), None); }
+        if value == Self::__zr_data_0_table()[1] { return (Some(Self::High), None); }
+        (None, Some(ZrError { msg: String::from("valor inválido para Level") }))
+    }
+    fn __zr_from_value_3_static(value: &i32) -> (Option<Self>, Option<ZrError>) {
+        if (*value) == Self::__zr_data_0_table()[0] { return (Some(Self::Low), None); }
+        if (*value) == Self::__zr_data_0_table()[1] { return (Some(Self::High), None); }
         (None, Some(ZrError { msg: String::from("valor inválido para Level") }))
     }
 
@@ -44,11 +54,11 @@ impl Level {
     }
 
     fn __zr_eq(self, other: Level) -> bool {
-        return self.__zr_data_0() == other.__zr_data_0();
+        return Level::__zr_data_0_table()[(self) as usize] == Level::__zr_data_0_table()[(other) as usize];
     }
 
     fn __zr_lt(self, other: Level) -> bool {
-        return self.__zr_data_0() < other.__zr_data_0();
+        return Level::__zr_data_0_table()[(self) as usize] < Level::__zr_data_0_table()[(other) as usize];
     }
 
     fn __zr_add(self, other: Level) -> Level {

@@ -8,8 +8,8 @@ main() {
   stdo.line(true ? (n) : 2)
   stdo.line(forward(identity))
   stdo.line(((x: i32) => x)(9))
-  text := "live"
-  { f := () => "{text}"; stdo.line(f()) }
-  text = "released"
-  stdo.line(text)
+  content := "live"
+  { f := () => "{content}"; stdo.line(f()) }
+  content = "released"
+  stdo.line(content)
 }

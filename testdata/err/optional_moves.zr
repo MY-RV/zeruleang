@@ -3,7 +3,7 @@ main() {
   t := s
   stdo.line(s)                    // ERROR: s ya no tiene valor
   if t != nil {
-    text := t
+    content := t
     stdo.line(t)                  // ERROR: t ya no tiene valor
   }
   e := error("falló")
@@ -22,7 +22,7 @@ dupeClone(): text, text {
 }
 
 promotion() {
-  text := "hola"
-  optional: text? = text
-  stdo.line(text)                 // ERROR: text ya no tiene valor
+  content := "hola"
+  optional: text? = content
+  stdo.line(content)                 // ERROR: content ya no tiene valor
 }

@@ -8,7 +8,7 @@ fn finish(f: impl FnOnce() -> String + 'static) -> String {
 }
 
 fn main() {
-    let text: String = String::from("gone");
-    let take: ::std::boxed::Box<dyn FnOnce() -> String + '_> = ::std::boxed::Box::new(move || text);
+    let content: String = String::from("gone");
+    let take: ::std::boxed::Box<dyn FnOnce() -> String + '_> = ::std::boxed::Box::new(move || content);
     println!("{}", finish(take));
 }

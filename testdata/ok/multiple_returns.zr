@@ -47,8 +47,8 @@ parse(s: text): i32?, error? {
 pair(): i32, text { return 3, "descartado" }
 
 ordered(): text, text {
-  text := "x"
-  return clone text, text
+  content := "x"
+  return clone content, content
 }
 
 counted(): i32, i32 {

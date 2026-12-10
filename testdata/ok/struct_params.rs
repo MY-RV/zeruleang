@@ -39,8 +39,8 @@ fn zr_main() {
     take(saved);
     take(j.clone());
     println!("{}", j.name);
-    let text: String = String::from("owned");
-    textTake(text);
+    let content: String = String::from("owned");
+    textTake(content);
     textTake(String::from("literal"));
     number(3);
     let returned: Job = make();

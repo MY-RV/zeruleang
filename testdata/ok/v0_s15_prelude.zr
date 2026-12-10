@@ -1,0 +1,83 @@
+struct Cursor { left: i32 }
+&Cursor.next(): i32? { if left == 0 { return nil }; left -= 1; return left + 1 }
+struct Count { n: i32 }
+Count.[iterator](): Iterator<i32> => Cursor { left: n }
+struct Cell { n: i32 }
+Cell.read(): i32 => n
+number(): i32 => 7
+size<T: Utf>(value: T): usize => value.len()
+fullSize<T: zr.Utf>(value: T): zr.usize => value.len()
+main() {
+ a0: i8 = 1
+ b0: zr.i8 = 2
+ a1: i16 = 1
+ b1: zr.i16 = 2
+ a2: i32 = 1
+ b2: zr.i32 = 2
+ a3: i64 = 1
+ b3: zr.i64 = 2
+ a4: i128 = 1
+ b4: zr.i128 = 2
+ a5: isize = 1
+ b5: zr.isize = 2
+ a6: u8 = 1
+ b6: zr.u8 = 2
+ a7: u16 = 1
+ b7: zr.u16 = 2
+ a8: u32 = 1
+ b8: zr.u32 = 2
+ a9: u64 = 1
+ b9: zr.u64 = 2
+ a10: u128 = 1
+ b10: zr.u128 = 2
+ a11: usize = 1
+ b11: zr.usize = 2
+ a12: f32 = 1
+ b12: zr.f32 = 2
+ a13: f64 = 1
+ b13: zr.f64 = 2
+ a14: byte = 1
+ b14: zr.byte = 2
+ stdo.line("{a0}:{b0} {a1}:{b1} {a2}:{b2} {a3}:{b3} {a4}:{b4} {a5}:{b5} {a6}:{b6} {a7}:{b7} {a8}:{b8} {a9}:{b9} {a10}:{b10} {a11}:{b11} {a12}:{b12} {a13}:{b13} {a14}:{b14}")
+ shortArray: Array<i32> = [1]
+ fullArray: zr.Array<zr.i32> = zr.Array<zr.i32>:new({ len: 2, fill: 3 })
+ zr.stdo.line("{shortArray.len()} {fullArray.len()} {fullArray[0]}")
+ truth: bool = true
+ fullTruth: zr.bool = false
+ letter: rune = 'ñ'
+ fullLetter: zr.rune = '😀'
+ a: text = "a"
+ b: utf8 = "b"
+ c: utf16 = "c"
+ d: utf32 = "d"
+ fa: zr.text = "e"
+ fb: zr.utf8 = "f"
+ fc: zr.utf16 = "g"
+ fd: zr.utf32 = "h"
+ stdo.line("{truth} {fullTruth} {letter} {fullLetter}")
+ stdo.line("{a}{b}{c}{d}{fa}{fb}{fc}{fd}")
+ stdo.line("{size(c)} {fullSize(fc)} {Text:toUtf8(d)} {zr.Text:toUtf8(fd)}")
+ failure: error = error("short")
+ fullFailure: zr.error = zr.error("full")
+ stdo.line("{failure} {fullFailure}")
+ task: Async<i32> = async number()
+ fullTask: zr.Async<zr.i32> = async number()
+ stdo.line("{task.result()} {fullTask.result()}")
+ cursor: Iterator<i32> = Cursor { left: 1 }
+ fullCursor: zr.Iterator<zr.i32> = Cursor { left: 2 }
+ for n in cursor { stdo.write(n) }
+ for n in fullCursor { stdo.write(n) }
+ stdo.line()
+ items: Iterable<i32> = Count { n: 1 }
+ fullItems: zr.Iterable<zr.i32> = Count { n: 2 }
+ for n in items { stdo.write(n) }
+ for n in fullItems { stdo.write(n) }
+ stdo.line()
+ shared := ref(Cell { n: 8 })
+ fullShared := zr.ref(Cell { n: 9 })
+ zr.stdo.line("{shared.read()} {fullShared.read()}")
+ stdi.line()
+ zr.stdi.line()
+ stde.write("")
+ zr.stde.write("")
+}

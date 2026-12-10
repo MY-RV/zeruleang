@@ -100,6 +100,7 @@ struct Rect {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Priority {
     Low,
     High,

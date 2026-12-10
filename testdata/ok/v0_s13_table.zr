@@ -1,0 +1,42 @@
+enum Code { Ok = 200, NotFound = 404 }
+enum Grade {
+ points: i32
+ title: text
+ A = { points: 4, title: "alto" }
+ F = { points: 0, title: "bajo" }
+}
+enum Word { Hello = "hola", Bye = "adiós" }
+enum Wide {
+ n0: i32
+ n1: i32
+ n2: i32
+ n3: i32
+ n4: i32
+ n5: i32
+ n6: i32
+ n7: i32
+ n8: i32
+ n9: i32
+ n10: i32
+ n11: i32
+ n12: i32
+ A = { n0: 0, n1: 1, n2: 2, n3: 3, n4: 4, n5: 5, n6: 6, n7: 7, n8: 8, n9: 9, n10: 10, n11: 11, n12: 12 }
+}
+Grade.passing(): bool => this().points > 0
+main() {
+ stdo.line("{Code.Ok} {Code.Ok()}")
+ stdo.line(Wide.A().n12)
+ for g in Grade { stdo.line("{g}:{g().points}:{g().title}:{g.passing()}") }
+ for g in Grade:values() { stdo.write(g) }
+ stdo.line()
+ key, keyErr := Code:fromKey("NotFound")
+ if keyErr == nil { stdo.line("{key}:{key()}") }
+ value, valueErr := Code:fromValue(200)
+ if valueErr == nil { stdo.line("{value}:{value()}") }
+ grade, gradeErr := Grade:fromValue(Grade.F())
+ if gradeErr == nil { stdo.line(grade) }
+ word, wordErr := Word:fromValue("hola")
+ if wordErr == nil { stdo.line("{word}:{word()}") }
+ missing, missingErr := Word:fromValue("absent")
+ stdo.line("{missing == nil} {missingErr != nil}")
+}

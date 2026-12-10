@@ -7,8 +7,8 @@ main() {
   take(saved)
   take(clone j)
   stdo.line(j.name)
-  text := "owned"
-  textTake(text)
+  content := "owned"
+  textTake(content)
   textTake("literal")
   number(3)
   returned := make()

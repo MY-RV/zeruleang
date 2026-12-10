@@ -19,10 +19,10 @@ fn main() {
     let a: String = first();
     let b: Vec = second();
     let c: String = first();
-    let text: ::std::option::Option<::std::string::String> = ::std::option::Option::Some(::std::string::String::from("ok"));
+    let content: ::std::option::Option<::std::string::String> = ::std::option::Option::Some(::std::string::String::from("ok"));
     let xs: ::std::vec::Vec<i32> = vec![a.id, b.id, c.id];
     println!("{}", ((xs).len()));
-    println!("{}", (text).as_ref().map(|v| v.to_string()).unwrap_or_else(|| ::std::string::String::from("nil")));
+    println!("{}", (content).as_ref().map(|v| v.to_string()).unwrap_or_else(|| ::std::string::String::from("nil")));
     println!("{}", jobs());
     println!("{}", special());
 }

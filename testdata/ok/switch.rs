@@ -36,16 +36,21 @@ struct __zr_Grade_data {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Grade {
     A,
     F,
 }
 impl Grade {
+    fn __zr_data_0_table() -> &'static [(i32,); 2] {
+        static DATA: [(i32,); 2] = [
+            (4,),
+            (0,),
+        ];
+        &DATA
+    }
     fn __zr_data_0(self) -> __zr_Grade_data {
-        match self {
-            Self::A => __zr_Grade_data { points: 4 },
-            Self::F => __zr_Grade_data { points: 0 },
-        }
+        __zr_Grade_data { points: (Self::__zr_data_0_table()[self as usize]).0 }
     }
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::A, Self::F]
@@ -58,8 +63,13 @@ impl Grade {
         }
     }
     fn __zr_from_value_3(value: &__zr_Grade_data) -> (Option<Self>, Option<ZrError>) {
-        if value.points == 4 { return (Some(Self::A), None); }
-        if value.points == 0 { return (Some(Self::F), None); }
+        if value.points == (Self::__zr_data_0_table()[0]).0 { return (Some(Self::A), None); }
+        if value.points == (Self::__zr_data_0_table()[1]).0 { return (Some(Self::F), None); }
+        (None, Some(ZrError { msg: String::from("valor inválido para Grade") }))
+    }
+    fn __zr_from_value_3_static(value: &(i32,)) -> (Option<Self>, Option<ZrError>) {
+        if ((*value)).0 == (Self::__zr_data_0_table()[0]).0 { return (Some(Self::A), None); }
+        if ((*value)).0 == (Self::__zr_data_0_table()[1]).0 { return (Some(Self::F), None); }
         (None, Some(ZrError { msg: String::from("valor inválido para Grade") }))
     }
 }

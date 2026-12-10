@@ -35,6 +35,7 @@ use crate::jobs::Status;
 use crate::other::Priority as Other;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Priority {
     Local,
 }
@@ -71,7 +72,7 @@ fn zr_main() {
         },
     }
 });
-    println!("{} {} {} {} {}", p, label, p.label(), p.score(), p.__zr_data_5().points);
+    println!("{} {} {} {} {}", p, label, p.label(), p.score(), (P::__zr_data_5_table()[(p) as usize]).0);
     println!("{} {} {} {}", P::best(), Other::High.label(), Priority::Local, Status::Ready);
     '__zr_blk_9: for item in (P::__zr_values_6()).iter() {
         println!("{}: {}", (*item), (*item).score());
@@ -82,15 +83,15 @@ fn zr_main() {
         return;
     }
     println!("{} {}", (key).unwrap(), (key).unwrap().label());
-    let mut data: crate::jobs::__zr_Priority_data = p.__zr_data_5();
+    let mut data: crate::jobs::__zr_Priority_data = { let __zr_entry_10 = P::__zr_data_5_table()[(p) as usize]; crate::jobs::__zr_Priority_data { points: (__zr_entry_10).0 } };
     data.points = 1;
     let (found, failure) = P::__zr_from_value_8(&data);
     if !(failure).is_some() {
         println!("{}", (found).unwrap());
     }
-    let (code, codeErr) = Code::__zr_from_value_13(404);
+    let (code, codeErr) = Code::__zr_from_value_14(404);
     if !(codeErr).is_some() {
-        println!("{} {}", (code).unwrap(), (code).unwrap().__zr_data_10());
+        println!("{} {}", (code).unwrap(), Code::__zr_data_11_table()[((code).unwrap()) as usize]);
     }
     let (bad, badErr) = P::__zr_from_key_7("bad");
     if !(bad).is_some() {
@@ -106,16 +107,21 @@ mod jobs {
     }
 
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    #[repr(u8)]
     pub(crate) enum Priority {
         Low,
         High,
     }
     impl Priority {
+        pub(crate) fn __zr_data_5_table() -> &'static [(i32,); 2] {
+            static DATA: [(i32,); 2] = [
+                (1,),
+                (4,),
+            ];
+            &DATA
+        }
         pub(crate) fn __zr_data_5(self) -> __zr_Priority_data {
-            match self {
-                Self::Low => __zr_Priority_data { points: 1 },
-                Self::High => __zr_Priority_data { points: 4 },
-            }
+            __zr_Priority_data { points: (Self::__zr_data_5_table()[self as usize]).0 }
         }
         pub(crate) fn __zr_values_6() -> &'static [Self; 2] {
             &[Self::Low, Self::High]
@@ -128,19 +134,24 @@ mod jobs {
             }
         }
         pub(crate) fn __zr_from_value_8(value: &__zr_Priority_data) -> (Option<Self>, Option<crate::ZrError>) {
-            if value.points == 1 { return (Some(Self::Low), None); }
-            if value.points == 4 { return (Some(Self::High), None); }
+            if value.points == (Self::__zr_data_5_table()[0]).0 { return (Some(Self::Low), None); }
+            if value.points == (Self::__zr_data_5_table()[1]).0 { return (Some(Self::High), None); }
+            (None, Some(crate::ZrError { msg: String::from("valor inválido para Priority") }))
+        }
+        pub(crate) fn __zr_from_value_8_static(value: &(i32,)) -> (Option<Self>, Option<crate::ZrError>) {
+            if ((*value)).0 == (Self::__zr_data_5_table()[0]).0 { return (Some(Self::Low), None); }
+            if ((*value)).0 == (Self::__zr_data_5_table()[1]).0 { return (Some(Self::High), None); }
             (None, Some(crate::ZrError { msg: String::from("valor inválido para Priority") }))
         }
 
         pub(crate) fn label(self) -> String {
-            return ('__zr_blk_14: {
+            return ('__zr_blk_15: {
     match self {
         Priority::Low => {
-            break '__zr_blk_14 String::from("low");
+            break '__zr_blk_15 String::from("low");
         },
         Priority::High => {
-            break '__zr_blk_14 String::from("high");
+            break '__zr_blk_15 String::from("high");
         },
     }
 });
@@ -151,7 +162,7 @@ mod jobs {
         }
 
         fn secret(self) -> i32 {
-            return self.__zr_data_5().points;
+            return (Priority::__zr_data_5_table()[(self) as usize]).0;
         }
 
         fn fileOnly(self) -> String {
@@ -172,30 +183,40 @@ mod jobs {
     }
 
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    #[repr(u8)]
     pub(crate) enum Code {
         Ok,
         Missing,
     }
     impl Code {
-        pub(crate) fn __zr_data_10(self) -> i32 {
-            match self {
-                Self::Ok => 200,
-                Self::Missing => 404,
-            }
+        pub(crate) fn __zr_data_11_table() -> &'static [i32; 2] {
+            static DATA: [i32; 2] = [
+                200,
+                404,
+            ];
+            &DATA
         }
-        pub(crate) fn __zr_values_11() -> &'static [Self; 2] {
+        pub(crate) fn __zr_data_11(self) -> i32 {
+            Self::__zr_data_11_table()[self as usize]
+        }
+        pub(crate) fn __zr_values_12() -> &'static [Self; 2] {
             &[Self::Ok, Self::Missing]
         }
-        pub(crate) fn __zr_from_key_12(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub(crate) fn __zr_from_key_13(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
             match value {
                 "Ok" => (Some(Self::Ok), None),
                 "Missing" => (Some(Self::Missing), None),
                 _ => (None, Some(crate::ZrError { msg: String::from("key inválida para Code") })),
             }
         }
-        pub(crate) fn __zr_from_value_13(value: i32) -> (Option<Self>, Option<crate::ZrError>) {
-            if value == 200 { return (Some(Self::Ok), None); }
-            if value == 404 { return (Some(Self::Missing), None); }
+        pub(crate) fn __zr_from_value_14(value: i32) -> (Option<Self>, Option<crate::ZrError>) {
+            if value == Self::__zr_data_11_table()[0] { return (Some(Self::Ok), None); }
+            if value == Self::__zr_data_11_table()[1] { return (Some(Self::Missing), None); }
+            (None, Some(crate::ZrError { msg: String::from("valor inválido para Code") }))
+        }
+        pub(crate) fn __zr_from_value_14_static(value: &i32) -> (Option<Self>, Option<crate::ZrError>) {
+            if (*value) == Self::__zr_data_11_table()[0] { return (Some(Self::Ok), None); }
+            if (*value) == Self::__zr_data_11_table()[1] { return (Some(Self::Missing), None); }
             (None, Some(crate::ZrError { msg: String::from("valor inválido para Code") }))
         }
     }
@@ -209,15 +230,16 @@ mod jobs {
     }
 
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    #[repr(u8)]
     pub enum Status {
         Ready,
         Done,
     }
     impl Status {
-        pub fn __zr_values_16() -> &'static [Self; 2] {
+        pub fn __zr_values_17() -> &'static [Self; 2] {
             &[Self::Ready, Self::Done]
         }
-        pub fn __zr_from_key_17(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub fn __zr_from_key_18(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
             match value {
                 "Ready" => (Some(Self::Ready), None),
                 "Done" => (Some(Self::Done), None),
@@ -238,15 +260,16 @@ mod jobs {
 mod other {
 
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    #[repr(u8)]
     pub(crate) enum Priority {
         Low,
         High,
     }
     impl Priority {
-        pub(crate) fn __zr_values_20() -> &'static [Self; 2] {
+        pub(crate) fn __zr_values_21() -> &'static [Self; 2] {
             &[Self::Low, Self::High]
         }
-        pub(crate) fn __zr_from_key_21(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub(crate) fn __zr_from_key_22(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
             match value {
                 "Low" => (Some(Self::Low), None),
                 "High" => (Some(Self::High), None),

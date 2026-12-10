@@ -1,6 +1,6 @@
 finish(f: *() => text): text { return f() }
 main() {
-  text := "gone"
-  take := () => text
+  content := "gone"
+  take := () => content
   stdo.line(finish(take))
 }

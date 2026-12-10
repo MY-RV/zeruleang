@@ -36,8 +36,8 @@ struct Response { remaining: i32 }
 lines(res: &Response): Yield<i32> { yield res.read() }
 observe(xs: &i32[]): Yield<i32> { for x in xs { yield x } }
 staticWords(): Yield<text> {
-  text := WORD.trim()
-  return Yield<text>:new(() => { yield text })
+  content := WORD.trim()
+  return Yield<text>:new(() => { yield content })
 }
 
 main() {
@@ -50,8 +50,8 @@ main() {
   stdo.line(response.remaining)
   numbers := [7]
   for n in observe(numbers) { stdo.line(n) }
-  text := "bo" + "rrow"
-  for segment in borrowed(text) { stdo.line(segment) }
+  content := "bo" + "rrow"
+  for segment in borrowed(content) { stdo.line(segment) }
   values := ["uno", "dos"]
   cursor: Iterator<text> = forward(values)
   stdo.line(cursor.next())

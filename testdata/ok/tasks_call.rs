@@ -329,8 +329,8 @@ async fn waiting(t: crate::zr_rt::Task<i32>) -> i32 {
     return (t).result().await;
 }
 
-fn grouped(one: i32, text: String) -> String {
-    return format!("{}: {}", one, text);
+fn grouped(one: i32, content: String) -> String {
+    return format!("{}: {}", one, content);
 }
 
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }

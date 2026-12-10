@@ -14,10 +14,10 @@ main() {
   for v in xs {
     if v != nil { stdo.line(v + 1) }
   }
-  text: text?[] = ["one", nil]
-  first := text[0]
+  content: text?[] = ["one", nil]
+  first := content[0]
   if first != nil { stdo.line(first) }
-  stdo.line(text[0])
+  stdo.line(content[0])
   points: Point?[] = [Point { x: 7 }, nil]
   p := points[0]
   if p != nil {

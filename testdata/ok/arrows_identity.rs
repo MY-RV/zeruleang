@@ -22,13 +22,13 @@ fn main() {
     println!("{}", if true { n } else { 2 });
     println!("{}", forward(&(::std::boxed::Box::new(identity::<i32>))));
     println!("{}", (::std::boxed::Box::new(|x: i32| x))(9));
-    let mut text: String = String::from("live");
+    let mut content: String = String::from("live");
     {
         '__zr_blk_0: {
-            let f: ::std::boxed::Box<dyn Fn() -> String + '_> = ::std::boxed::Box::new(|| format!("{}", text));
+            let f: ::std::boxed::Box<dyn Fn() -> String + '_> = ::std::boxed::Box::new(|| format!("{}", content));
             println!("{}", (f)());
         }
     };
-    text = String::from("released");
-    println!("{}", text);
+    content = String::from("released");
+    println!("{}", content);
 }

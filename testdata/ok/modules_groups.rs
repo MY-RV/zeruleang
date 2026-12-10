@@ -18,6 +18,7 @@ use crate::jobs::chooseSettings;
 use crate::priority_2::Priority as P;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Priority {
     Local,
 }
@@ -132,6 +133,7 @@ mod jobs {
 mod priority_2 {
 
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    #[repr(u8)]
     pub(crate) enum Priority {
         Low,
         Normal,

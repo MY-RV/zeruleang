@@ -25,9 +25,9 @@ main() {
   stdo.line(noPort.port() == nil)
   data: u8[] = [104u8, 105u8]
   bytes := Bytes:copy_from_slice(data)
-  text, utfError := from_utf8(bytes)
+  content, utfError := from_utf8(bytes)
   if utfError != nil { return }
-  stdo.line(text)
+  stdo.line(content)
   vectorText, vectorError := from_utf8(data)
   if vectorError != nil { return }
   stdo.line(vectorText)

@@ -101,7 +101,13 @@ Programas de varios archivos con `import { Job, greet as hello } from "./util/jo
 (`.zr` implícito), imports transitivos y ciclos. Cada archivo tiene sus propios nombres.
 Sin marca, las declaraciones son `loc`; `itn` / `pub` permiten importarlas. Los campos y
 métodos heredan la visibilidad del struct, con `prv` limitado a sus propios métodos.
-`export` responde "todavía no". Los imports `zr:…` resuelven declaraciones provistas
+`export` no existe: se marca la declaración con `itn` o `pub`. Solo hay imports nombrados.
+El preludio permite usar los tipos base, `error`, `Async`, `Iterator`, `Iterable`, `ref` y
+`stdi` / `stdo` / `stde` sin importar. Sus nombres completos (`zr.i32`, `zr.error`,
+`zr.stdo`…) también están disponibles. Los nombres del preludio están reservados: no se pueden tapar.
+`stdi.line(): text?` lee sin el salto de línea y devuelve `nil` al terminar la entrada;
+sus fallos son limitaciones capturables con `rescue` / `checked`.
+Los imports `zr:…` resuelven declaraciones provistas
 por el compilador; el primer módulo es `zr:sync`, con `Queue<T>` y `Topic<T>`.
 
 Genéricos en funciones, métodos y structs (`max<T: Ordered>`, `Box<T>`), con argumentos

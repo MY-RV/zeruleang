@@ -229,11 +229,11 @@ async fn sseLines(res: &mut reqwest::Response) {
             break;
         }
         useBytes((chunk).as_ref().unwrap());
-        let (text, _err) = match std::str::from_utf8(&((chunk).as_ref().unwrap())) { Ok(value) => (Some((value).to_owned()), None), Err(error) => (None, Some(ZrError { msg: error.to_string() })) };
+        let (content, _err) = match std::str::from_utf8(&((chunk).as_ref().unwrap())) { Ok(value) => (Some((value).to_owned()), None), Err(error) => (None, Some(ZrError { msg: error.to_string() })) };
         if (_err).is_some() {
             crate::zr_rt::fail(&((_err).as_ref().unwrap()).to_string(), None);
         }
-        println!("{}", (text).as_deref().unwrap());
+        println!("{}", (content).as_deref().unwrap());
     }
 }
 

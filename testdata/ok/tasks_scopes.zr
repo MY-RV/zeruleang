@@ -15,9 +15,9 @@ main() {
   stdo.line(get(job))
   box := Box { value: 3 }
   stdo.line(box.read(launch()))
-  text := "anidado"
+  content := "anidado"
   nested := async {
-    inner := async { return text }
+    inner := async { return content }
     return inner.result()
   }
   stdo.line(nested.result())

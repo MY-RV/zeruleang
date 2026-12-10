@@ -19,6 +19,10 @@ func (e *emitter) arrayNew(x *ir.ArrayNew, c ctx) string {
 }
 func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 	if x.Name == "cap" {
+		if code, ok := e.enumTablePlace(x.X); ok {
+			// Constant array literals have no spare capacity in the static table.
+			return "(" + code + ").len()"
+		}
 		if a := sharedBase(x.X); a != nil {
 			if _, held := e.sharedHeld(a); !held {
 				return e.sharedRead(x, a, c)

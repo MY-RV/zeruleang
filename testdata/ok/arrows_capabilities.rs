@@ -35,13 +35,13 @@ fn make() -> ::std::boxed::Box<dyn FnMut() -> i32> {
 }
 
 fn consume() -> ::std::boxed::Box<dyn FnOnce() -> String> {
-    let text: String = String::from("once");
-    return ::std::boxed::Box::new(move || text);
+    let content: String = String::from("once");
+    return ::std::boxed::Box::new(move || content);
 }
 
 fn nested() -> ::std::boxed::Box<dyn FnOnce() -> ::std::boxed::Box<dyn Fn() -> String>> {
-    let text: String = String::from("nested");
-    return ::std::boxed::Box::new(move || ::std::boxed::Box::new(move || format!("{}", text)));
+    let content: String = String::from("nested");
+    return ::std::boxed::Box::new(move || ::std::boxed::Box::new(move || format!("{}", content)));
 }
 
 fn main() { zr_rt::run(zr_main) }

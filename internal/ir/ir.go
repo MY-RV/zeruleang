@@ -598,6 +598,11 @@ type HasValue struct{ X Expr }
 
 func (e *HasValue) Type() Type { return Bool }
 
+// ReadLine reads a line from standard input; nil marks end of input.
+type ReadLine struct{}
+
+func (*ReadLine) Type() Type { return OptionalOf(String) }
+
 type ErrorValue struct{ Msg Expr }
 
 func (e *ErrorValue) Type() Type { return Error }

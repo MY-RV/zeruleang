@@ -20,9 +20,9 @@ main() {
  stdo.line(sum(10, ...xs))
  stdo.line(sum(10, 1, ...xs, 4, ...xs))
  stdo.line(xs.len())
- text := "borrowed"
- texts(text)
- stdo.line(text)
+ content := "borrowed"
+ texts(content)
+ stdo.line(content)
  label := Label { value: "label" }
  labels(label)
  stdo.line(label.value)

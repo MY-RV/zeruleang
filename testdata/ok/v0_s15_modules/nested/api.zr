@@ -1,0 +1,4 @@
+import { prefix } from "../words"
+itn struct Person { name: text }
+pub enum Status { Ready, Done }
+itn greeting(person: Person): text => "{prefix()} {person.name}"

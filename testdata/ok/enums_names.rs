@@ -36,6 +36,7 @@ struct Box {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum std {
     A,
 }
@@ -59,6 +60,7 @@ impl ::std::fmt::Display for std {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Option {
     Some,
     None,
@@ -85,6 +87,7 @@ impl ::std::fmt::Display for Option {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Vec {
     A,
 }
@@ -108,6 +111,7 @@ impl ::std::fmt::Display for Vec {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum ZrError {
     A,
 }
@@ -131,6 +135,7 @@ impl ::std::fmt::Display for ZrError {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum E {
     values,
     fromKey,
@@ -181,16 +186,21 @@ impl ::std::fmt::Display for E {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum String {
     as_str,
     Other,
 }
 impl String {
+    fn __zr_data_21_table() -> &'static [&'static str; 2] {
+        static DATA: [&'static str; 2] = [
+            "a",
+            "b",
+        ];
+        &DATA
+    }
     fn __zr_data_21(self) -> ::std::string::String {
-        match self {
-            Self::as_str => ::std::string::String::from("a"),
-            Self::Other => ::std::string::String::from("b"),
-        }
+        (Self::__zr_data_21_table()[self as usize]).to_owned()
     }
     fn __zr_values_22() -> &'static [Self; 2] {
         &[Self::as_str, Self::Other]
@@ -203,8 +213,13 @@ impl String {
         }
     }
     fn __zr_from_value_24(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
-        if value == "a" { return (::std::option::Option::Some(Self::as_str), ::std::option::Option::None); }
-        if value == "b" { return (::std::option::Option::Some(Self::Other), ::std::option::Option::None); }
+        if value == Self::__zr_data_21_table()[0] { return (::std::option::Option::Some(Self::as_str), ::std::option::Option::None); }
+        if value == Self::__zr_data_21_table()[1] { return (::std::option::Option::Some(Self::Other), ::std::option::Option::None); }
+        (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("valor inválido para String") }))
+    }
+    fn __zr_from_value_24_static(value: &&'static str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+        if (*value) == Self::__zr_data_21_table()[0] { return (::std::option::Option::Some(Self::as_str), ::std::option::Option::None); }
+        if (*value) == Self::__zr_data_21_table()[1] { return (::std::option::Option::Some(Self::Other), ::std::option::Option::None); }
         (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("valor inválido para String") }))
     }
 }
@@ -266,7 +281,7 @@ fn zr_main() {
     if (stringErr).is_some() {
         return;
     }
-    println!("{} {}", (stringCase).unwrap(), (stringCase).unwrap().__zr_data_21());
+    println!("{} {}", (stringCase).unwrap(), String::__zr_data_21_table()[((stringCase).unwrap()) as usize]);
     let all: ::std::vec::Vec<E> = (if true { E::__zr_values_17().to_vec() } else { E::__zr_values_17().to_vec() });
     println!("{}", ((all).len()));
     match true {

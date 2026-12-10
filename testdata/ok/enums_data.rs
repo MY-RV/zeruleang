@@ -55,16 +55,21 @@ struct ___zr_Info_data {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Info {
     A,
     B,
 }
 impl Info {
+    fn __zr_data_0_table() -> &'static [((i32, i32), &'static [i32], Option<&'static str>, Later); 2] {
+        static DATA: [((i32, i32), &'static [i32], Option<&'static str>, Later); 2] = [
+            ((1, 2), &[3, 4], Some("yes"), Later::B),
+            ((5, 6), &[], None, Later::C),
+        ];
+        &DATA
+    }
     fn __zr_data_0(self) -> ___zr_Info_data {
-        match self {
-            Self::A => ___zr_Info_data { point: Point { x: 1, y: 2 }, nums: vec![3, 4], maybe: Some(String::from("yes")), mode: Later::B },
-            Self::B => ___zr_Info_data { point: Point { x: 5, y: 6 }, nums: vec![], maybe: None, mode: Later::C },
-        }
+        ___zr_Info_data { point: Point { x: ((Self::__zr_data_0_table()[self as usize]).0).0, y: ((Self::__zr_data_0_table()[self as usize]).0).1 }, nums: ((Self::__zr_data_0_table()[self as usize]).1).iter().map(|__zr_item_4| (*__zr_item_4)).collect(), maybe: ((Self::__zr_data_0_table()[self as usize]).2).map(|__zr_item_5| (__zr_item_5).to_owned()), mode: (Self::__zr_data_0_table()[self as usize]).3 }
     }
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::A, Self::B]
@@ -77,8 +82,13 @@ impl Info {
         }
     }
     fn __zr_from_value_3(value: &___zr_Info_data) -> (Option<Self>, Option<ZrError>) {
-        if value.point.x == 1 && value.point.y == 2 && value.nums.len() == 2 && value.nums[0] == 3 && value.nums[1] == 4 && value.maybe.as_ref().is_some_and(|v| (*v) == "yes") && value.mode == Later::B { return (Some(Self::A), None); }
-        if value.point.x == 5 && value.point.y == 6 && value.nums.len() == 0 && value.maybe.is_none() && value.mode == Later::C { return (Some(Self::B), None); }
+        if value.point.x == ((Self::__zr_data_0_table()[0]).0).0 && value.point.y == ((Self::__zr_data_0_table()[0]).0).1 && value.nums.len() == ((Self::__zr_data_0_table()[0]).1).len() && value.nums.iter().zip(((Self::__zr_data_0_table()[0]).1).iter()).all(|(a, b)| (*a) == (*b)) && match ((value.maybe).as_ref(), (Self::__zr_data_0_table()[0]).2) { (Some(a), Some(b)) => (*a) == b, (None, None) => true, _ => false } && value.mode == (Self::__zr_data_0_table()[0]).3 { return (Some(Self::A), None); }
+        if value.point.x == ((Self::__zr_data_0_table()[1]).0).0 && value.point.y == ((Self::__zr_data_0_table()[1]).0).1 && value.nums.len() == ((Self::__zr_data_0_table()[1]).1).len() && value.nums.iter().zip(((Self::__zr_data_0_table()[1]).1).iter()).all(|(a, b)| (*a) == (*b)) && match ((value.maybe).as_ref(), (Self::__zr_data_0_table()[1]).2) { (Some(a), Some(b)) => (*a) == b, (None, None) => true, _ => false } && value.mode == (Self::__zr_data_0_table()[1]).3 { return (Some(Self::B), None); }
+        (None, Some(ZrError { msg: String::from("valor inválido para Info") }))
+    }
+    fn __zr_from_value_3_static(value: &((i32, i32), &'static [i32], Option<&'static str>, Later)) -> (Option<Self>, Option<ZrError>) {
+        if (((*value)).0).0 == ((Self::__zr_data_0_table()[0]).0).0 && (((*value)).0).1 == ((Self::__zr_data_0_table()[0]).0).1 && (((*value)).1).len() == ((Self::__zr_data_0_table()[0]).1).len() && (((*value)).1).iter().zip(((Self::__zr_data_0_table()[0]).1).iter()).all(|(a, b)| (*a) == (*b)) && (match (((*value)).2, (Self::__zr_data_0_table()[0]).2) { (Some(a), Some(b)) => a == b, (None, None) => true, _ => false }) && ((*value)).3 == (Self::__zr_data_0_table()[0]).3 { return (Some(Self::A), None); }
+        if (((*value)).0).0 == ((Self::__zr_data_0_table()[1]).0).0 && (((*value)).0).1 == ((Self::__zr_data_0_table()[1]).0).1 && (((*value)).1).len() == ((Self::__zr_data_0_table()[1]).1).len() && (((*value)).1).iter().zip(((Self::__zr_data_0_table()[1]).1).iter()).all(|(a, b)| (*a) == (*b)) && (match (((*value)).2, (Self::__zr_data_0_table()[1]).2) { (Some(a), Some(b)) => a == b, (None, None) => true, _ => false }) && ((*value)).3 == (Self::__zr_data_0_table()[1]).3 { return (Some(Self::B), None); }
         (None, Some(ZrError { msg: String::from("valor inválido para Info") }))
     }
 }
@@ -92,15 +102,16 @@ impl ::std::fmt::Display for Info {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Later {
     B,
     C,
 }
 impl Later {
-    fn __zr_values_5() -> &'static [Self; 2] {
+    fn __zr_values_7() -> &'static [Self; 2] {
         &[Self::B, Self::C]
     }
-    fn __zr_from_key_6(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_8(value: &str) -> (Option<Self>, Option<ZrError>) {
         match value {
             "B" => (Some(Self::B), None),
             "C" => (Some(Self::C), None),
@@ -122,39 +133,39 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     let a: Info = Info::A;
     let copy: Info = a;
-    let mut d: ___zr_Info_data = a.__zr_data_0();
+    let mut d: ___zr_Info_data = { let __zr_entry_10 = Info::__zr_data_0_table()[(a) as usize]; ___zr_Info_data { point: Point { x: ((__zr_entry_10).0).0, y: ((__zr_entry_10).0).1 }, nums: ((__zr_entry_10).1).iter().map(|__zr_item_11| (*__zr_item_11)).collect(), maybe: ((__zr_entry_10).2).map(|__zr_item_12| (__zr_item_12).to_owned()), mode: (__zr_entry_10).3 } };
     println!("{} {} {} {} {} {}", a, copy, d.point.x, ((d.nums).len()), (d.maybe).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), d.mode);
     d.point.x = 8;
-    { let __zr_tmp_8 = 9; let __zr_tmp_9 = &mut (d.nums); __zr_tmp_9.push(__zr_tmp_8);  };
-    println!("{} {} {} {}", a.__zr_data_0().point.x, d.point.x, ((a.__zr_data_0().nums).len()), ((d.nums).len()));
-    let (k, err) = Info::__zr_from_value_3(&Info::A.__zr_data_0());
+    { let __zr_tmp_13 = 9; let __zr_tmp_14 = &mut (d.nums); __zr_tmp_14.push(__zr_tmp_13);  };
+    println!("{} {} {} {}", ((Info::__zr_data_0_table()[(a) as usize]).0).0, d.point.x, (((Info::__zr_data_0_table()[(a) as usize]).1).len()), ((d.nums).len()));
+    let (k, err) = Info::__zr_from_value_3_static(&(Info::__zr_data_0_table()[(Info::A) as usize]));
     if !(err).is_some() {
         println!("{}", (k).unwrap());
     }
-    let (b, err2) = Info::__zr_from_value_3(&Info::B.__zr_data_0());
+    let (b, err2) = Info::__zr_from_value_3_static(&(Info::__zr_data_0_table()[(Info::B) as usize]));
     if !(err2).is_some() {
         println!("{}", (b).unwrap());
     }
     let holder: Holder = Holder { mode: Later::B };
     println!("{}", holder.mode);
-    let narrow: i64 = ('__zr_blk_10: {
+    let narrow: i64 = ('__zr_blk_15: {
     match true {
         true => {
-            break '__zr_blk_10 1i64;
+            break '__zr_blk_15 1i64;
         },
         false => {
-            break '__zr_blk_10 2i64;
+            break '__zr_blk_15 2i64;
         },
     }
 });
     println!("{}", narrow);
-    let data: ___zr_Info_data = ('__zr_blk_11: {
+    let data: ___zr_Info_data = ('__zr_blk_16: {
     match true {
         true => {
-            break '__zr_blk_11 Info::A.__zr_data_0();
+            break '__zr_blk_16 ({ let __zr_entry_17 = Info::__zr_data_0_table()[(Info::A) as usize]; ___zr_Info_data { point: Point { x: ((__zr_entry_17).0).0, y: ((__zr_entry_17).0).1 }, nums: ((__zr_entry_17).1).iter().map(|__zr_item_18| (*__zr_item_18)).collect(), maybe: ((__zr_entry_17).2).map(|__zr_item_19| (__zr_item_19).to_owned()), mode: (__zr_entry_17).3 } });
         },
         false => {
-            break '__zr_blk_11 Info::B.__zr_data_0();
+            break '__zr_blk_16 ({ let __zr_entry_20 = Info::__zr_data_0_table()[(Info::B) as usize]; ___zr_Info_data { point: Point { x: ((__zr_entry_20).0).0, y: ((__zr_entry_20).0).1 }, nums: ((__zr_entry_20).1).iter().map(|__zr_item_21| (*__zr_item_21)).collect(), maybe: ((__zr_entry_20).2).map(|__zr_item_22| (__zr_item_22).to_owned()), mode: (__zr_entry_20).3 } });
         },
     }
 });

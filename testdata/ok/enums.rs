@@ -37,6 +37,7 @@ struct __zr_Grade_data {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Color {
     Red,
     Green,
@@ -63,16 +64,21 @@ impl ::std::fmt::Display for Color {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Code {
     Ok,
     NotFound,
 }
 impl Code {
+    fn __zr_data_4_table() -> &'static [i32; 2] {
+        static DATA: [i32; 2] = [
+            200,
+            404,
+        ];
+        &DATA
+    }
     fn __zr_data_4(self) -> i32 {
-        match self {
-            Self::Ok => 200,
-            Self::NotFound => 404,
-        }
+        Self::__zr_data_4_table()[self as usize]
     }
     fn __zr_values_5() -> &'static [Self; 2] {
         &[Self::Ok, Self::NotFound]
@@ -85,8 +91,13 @@ impl Code {
         }
     }
     fn __zr_from_value_7(value: i32) -> (Option<Self>, Option<ZrError>) {
-        if value == 200 { return (Some(Self::Ok), None); }
-        if value == 404 { return (Some(Self::NotFound), None); }
+        if value == Self::__zr_data_4_table()[0] { return (Some(Self::Ok), None); }
+        if value == Self::__zr_data_4_table()[1] { return (Some(Self::NotFound), None); }
+        (None, Some(ZrError { msg: String::from("valor inválido para Code") }))
+    }
+    fn __zr_from_value_7_static(value: &i32) -> (Option<Self>, Option<ZrError>) {
+        if (*value) == Self::__zr_data_4_table()[0] { return (Some(Self::Ok), None); }
+        if (*value) == Self::__zr_data_4_table()[1] { return (Some(Self::NotFound), None); }
         (None, Some(ZrError { msg: String::from("valor inválido para Code") }))
     }
 }
@@ -100,16 +111,21 @@ impl ::std::fmt::Display for Code {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Greeting {
     Hi,
     Bye,
 }
 impl Greeting {
+    fn __zr_data_8_table() -> &'static [&'static str; 2] {
+        static DATA: [&'static str; 2] = [
+            "hola",
+            "adiós",
+        ];
+        &DATA
+    }
     fn __zr_data_8(self) -> String {
-        match self {
-            Self::Hi => String::from("hola"),
-            Self::Bye => String::from("adiós"),
-        }
+        (Self::__zr_data_8_table()[self as usize]).to_owned()
     }
     fn __zr_values_9() -> &'static [Self; 2] {
         &[Self::Hi, Self::Bye]
@@ -122,8 +138,13 @@ impl Greeting {
         }
     }
     fn __zr_from_value_11(value: &str) -> (Option<Self>, Option<ZrError>) {
-        if value == "hola" { return (Some(Self::Hi), None); }
-        if value == "adiós" { return (Some(Self::Bye), None); }
+        if value == Self::__zr_data_8_table()[0] { return (Some(Self::Hi), None); }
+        if value == Self::__zr_data_8_table()[1] { return (Some(Self::Bye), None); }
+        (None, Some(ZrError { msg: String::from("valor inválido para Greeting") }))
+    }
+    fn __zr_from_value_11_static(value: &&'static str) -> (Option<Self>, Option<ZrError>) {
+        if (*value) == Self::__zr_data_8_table()[0] { return (Some(Self::Hi), None); }
+        if (*value) == Self::__zr_data_8_table()[1] { return (Some(Self::Bye), None); }
         (None, Some(ZrError { msg: String::from("valor inválido para Greeting") }))
     }
 }
@@ -137,16 +158,21 @@ impl ::std::fmt::Display for Greeting {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Grade {
     A,
     F,
 }
 impl Grade {
+    fn __zr_data_12_table() -> &'static [(i32, &'static str); 2] {
+        static DATA: [(i32, &'static str); 2] = [
+            (4, "alto"),
+            (0, "bajo"),
+        ];
+        &DATA
+    }
     fn __zr_data_12(self) -> __zr_Grade_data {
-        match self {
-            Self::A => __zr_Grade_data { points: 4, title: String::from("alto") },
-            Self::F => __zr_Grade_data { points: 0, title: String::from("bajo") },
-        }
+        __zr_Grade_data { points: (Self::__zr_data_12_table()[self as usize]).0, title: ((Self::__zr_data_12_table()[self as usize]).1).to_owned() }
     }
     fn __zr_values_13() -> &'static [Self; 2] {
         &[Self::A, Self::F]
@@ -159,13 +185,18 @@ impl Grade {
         }
     }
     fn __zr_from_value_15(value: &__zr_Grade_data) -> (Option<Self>, Option<ZrError>) {
-        if value.points == 4 && value.title == "alto" { return (Some(Self::A), None); }
-        if value.points == 0 && value.title == "bajo" { return (Some(Self::F), None); }
+        if value.points == (Self::__zr_data_12_table()[0]).0 && value.title == (Self::__zr_data_12_table()[0]).1 { return (Some(Self::A), None); }
+        if value.points == (Self::__zr_data_12_table()[1]).0 && value.title == (Self::__zr_data_12_table()[1]).1 { return (Some(Self::F), None); }
+        (None, Some(ZrError { msg: String::from("valor inválido para Grade") }))
+    }
+    fn __zr_from_value_15_static(value: &(i32, &'static str)) -> (Option<Self>, Option<ZrError>) {
+        if ((*value)).0 == (Self::__zr_data_12_table()[0]).0 && ((*value)).1 == (Self::__zr_data_12_table()[0]).1 { return (Some(Self::A), None); }
+        if ((*value)).0 == (Self::__zr_data_12_table()[1]).0 && ((*value)).1 == (Self::__zr_data_12_table()[1]).1 { return (Some(Self::F), None); }
         (None, Some(ZrError { msg: String::from("valor inválido para Grade") }))
     }
 
     fn passing(self) -> bool {
-        return self.__zr_data_12().points > 0;
+        return (Grade::__zr_data_12_table()[(self) as usize]).0 > 0;
     }
 
     fn identity(self) -> Grade {
@@ -202,7 +233,7 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     let g: Grade = Grade::A;
     let copy: Grade = g;
-    println!("{} {} {} {} {}", g, g.__zr_data_12().points, Code::Ok.__zr_data_4(), g.passing(), g.__zr_data_12().title);
+    println!("{} {} {} {} {}", g, (Grade::__zr_data_12_table()[(g) as usize]).0, Code::__zr_data_4_table()[(Code::Ok) as usize], g.passing(), (Grade::__zr_data_12_table()[(g) as usize]).1);
     println!("{} {} {}", copy.identity(), copy.isA(), Grade::best());
     for c in (Color::__zr_values_1()).iter() {
         println!("{}", (*c));
@@ -216,11 +247,11 @@ fn zr_main() {
     }
     let (k, err) = Code::__zr_from_key_6("Ok");
     if !(err).is_some() {
-        println!("{} {}", (k).unwrap(), (k).unwrap().__zr_data_4());
+        println!("{} {}", (k).unwrap(), Code::__zr_data_4_table()[((k).unwrap()) as usize]);
     }
     let (v, err2) = Code::__zr_from_value_7(404);
     if !(err2).is_some() {
-        println!("{} {}", (v).unwrap(), (v).unwrap().__zr_data_4());
+        println!("{} {}", (v).unwrap(), Code::__zr_data_4_table()[((v).unwrap()) as usize]);
     }
     let (bad, err3) = Code::__zr_from_key_6("missing");
     if !(bad).is_some() {
@@ -230,11 +261,11 @@ fn zr_main() {
     if !(bad2).is_some() {
         println!("{}", (err4).as_ref().unwrap());
     }
-    let (text, textErr) = Greeting::__zr_from_value_11("hola");
+    let (content, textErr) = Greeting::__zr_from_value_11("hola");
     if !(textErr).is_some() {
-        println!("{} {}", (text).unwrap(), (text).unwrap().__zr_data_8());
+        println!("{} {}", (content).unwrap(), Greeting::__zr_data_8_table()[((content).unwrap()) as usize]);
     }
-    let (grade, gradeErr) = Grade::__zr_from_value_15(&g.__zr_data_12());
+    let (grade, gradeErr) = Grade::__zr_from_value_15_static(&(Grade::__zr_data_12_table()[(g) as usize]));
     if !(gradeErr).is_some() {
         println!("{}", (grade).unwrap());
     }

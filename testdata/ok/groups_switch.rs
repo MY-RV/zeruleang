@@ -31,6 +31,7 @@ mod zr_rt {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Mode {
     First,
     Second,

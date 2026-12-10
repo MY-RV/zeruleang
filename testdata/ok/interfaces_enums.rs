@@ -47,6 +47,7 @@ struct Label {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u8)]
 enum Rating {
     Good,
     Bad,

@@ -15,11 +15,11 @@ maybe(present: bool): i32? {
 }
 view(args: { text: text }) { stdo.line(args.text) }
 both({ left: &i32[], right: &i32[] }) { left.push(2); right.push(3) }
-defaultEdit({ scratch: &i32[] = [1], text: &text = "a" }) {
+defaultEdit({ scratch: &i32[] = [1], content: &text = "a" }) {
   scratch.push(2)
-  stdo.line("{scratch.len()} {text}")
+  stdo.line("{scratch.len()} {content}")
 }
-optionalEdit({ text?: &text }) { stdo.line(text) }
+optionalEdit({ content?: &text }) { stdo.line(content) }
 main() {
   ordered({ second: stamp("call-second", 2), first: stamp("call-first", 1) })
   { second, first } := orderedReturn()

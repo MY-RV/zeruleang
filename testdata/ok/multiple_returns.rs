@@ -96,8 +96,8 @@ fn pair() -> (i32, String) {
 }
 
 fn ordered() -> (String, String) {
-    let text: String = String::from("x");
-    return (text.clone(), text);
+    let content: String = String::from("x");
+    return (content.clone(), content);
 }
 
 fn counted() -> (i32, i32) {

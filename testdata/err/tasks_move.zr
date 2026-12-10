@@ -1,13 +1,13 @@
-borrowed(text: text) {
-  t := async { stdo.line(text) } // ERROR: no puede capturar el préstamo text // WARNING: bloque innecesario: escribe async f(…) // WARNING: tarea huérfana
+borrowed(content: text) {
+  t := async { stdo.line(content) } // ERROR: no puede capturar el préstamo content // WARNING: bloque innecesario: escribe async f(…) // WARNING: tarea huérfana
 }
 borrowedResult(t: Async<i32>) {
   t.result() // ERROR: result() necesita el Async por valor
 }
 main() {
-  text := "dueño"
-  t := async { return text } // WARNING: text se clona
-  stdo.line(text)
+  content := "dueño"
+  t := async { return content } // WARNING: content se clona
+  stdo.line(content)
   stdo.line(t.result())
   t.wait() // ERROR: ya no tiene valor
   value := "nested"

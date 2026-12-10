@@ -11,7 +11,7 @@ recursiveDefault({ value: i32 = recursiveDefault({}) }): i32 { return value } //
 required({ value: i32 }) { }
 returned(): { value: i32 } { return ({ value: 1 }) }
 other({ second: i32 }) { }
-mixed({ value: i32 }, text: text, { second: i32 }) { }
+mixed({ value: i32 }, content: text, { second: i32 }) { }
 consumeBoth({ first: *text, second: text }) { }
 exclusive({ first: &i32[], second: &i32[] }) { }
 borrowThenCall({ items: i32[], n: usize }) { }
@@ -22,8 +22,8 @@ extraReturn(): { value: i32 } { return ({ value: 1, extra: 2 }) } // ERROR: camp
 wrongReturn(): { value: i32 } { return ({ value: "bad" }) } // ERROR: esperaba i32
 normalToGroup(): { value: i32 } { return 1 } // ERROR: esperaba {value: i32}
 doubleReturn(): { first: text, second: text } {
-  text := "owned"
-  return ({ first: text, second: text }) // ERROR: ya no tiene valor
+  content := "owned"
+  return ({ first: content, second: content }) // ERROR: ya no tiene valor
 }
 main() {
   required({}) // ERROR: falta el campo value
@@ -46,8 +46,8 @@ main() {
   exclusive({ first: xs, second: xs }) // ERROR: préstamo activo
   ys := [2]
   borrowThenCall({ items: ys, n: take(ys) }) // WARNING: ys se clona
-  text := "owned"
-  twice := ({ first: text, second: text }) // ERROR: ya no tiene valor
+  content := "owned"
+  twice := ({ first: content, second: content }) // ERROR: ya no tiene valor
   captured := "owned"
   blockGroup := { return ({ value: captured }) }
   stdo.line(captured) // ERROR: ya no tiene valor

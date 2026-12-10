@@ -48,12 +48,12 @@ fn zr_main() {
     if (other).is_some() {
         return;
     }
-    let mut text = (p).as_ref().unwrap().as_str();
-    let copied: String = (text).to_owned();
-    println!("{}", text);
-    text = (q).as_ref().unwrap().as_str();
+    let mut content = (p).as_ref().unwrap().as_str();
+    let copied: String = (content).to_owned();
+    println!("{}", content);
+    content = (q).as_ref().unwrap().as_str();
     p = None;
-    println!("{}", text);
+    println!("{}", content);
     println!("{}", view((q).as_ref().unwrap()));
     println!("{}", copied);
     let any: semver::VersionReq = semver::VersionReq::STAR;

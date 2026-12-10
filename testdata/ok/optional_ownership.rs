@@ -60,11 +60,11 @@ fn zr_main() {
     show(&s);
     show(&Some(("literal").to_string()));
     show(&None);
-    let text: String = String::from("prestado");
-    show(&Some((&text).to_string()));
-    println!("{}", text);
-    let built: ZrError = ZrError { msg: (&text).to_string() };
-    println!("{} {}", built, text);
+    let content: String = String::from("prestado");
+    show(&Some((&content).to_string()));
+    println!("{}", content);
+    let built: ZrError = ZrError { msg: (&content).to_string() };
+    println!("{} {}", built, content);
     if (s).is_some() {
         echo((s).as_deref().unwrap());
         echo((s).as_deref().unwrap());

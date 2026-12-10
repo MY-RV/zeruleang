@@ -49,6 +49,7 @@ func (c *checker) checked(e *syntax.CheckedExpr, want ir.Type) ir.Expr {
 			call.Checked = true
 		case *ir.Invoke:
 			call.Checked = true
+		case *ir.ReadLine:
 		default:
 			c.errf(e.Pos, "checked necesita una función o arrow")
 			return bad

@@ -355,6 +355,9 @@ func (x *index) namedType(fi *fileIndex, name string, e *environment) *symbol {
 	if strings.HasSuffix(name, "[]") {
 		return x.arrayType(x.namedType(fi, strings.TrimSuffix(name, "[]"), e))
 	}
+	if short, ok := strings.CutPrefix(name, "zr."); ok {
+		return x.primitives[short]
+	}
 	if s := e.get(name); s != nil {
 		return canonical(s)
 	}
@@ -609,6 +612,9 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 	switch n := node.(type) {
 	case *syntax.Ident:
 		s := e.get(n.Name)
+		if short, ok := strings.CutPrefix(n.Name, "zr."); ok {
+			return x.primitives[short]
+		}
 		fi.record(n.Pos, n.Name, s)
 		if s != nil {
 			return s
@@ -636,6 +642,9 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		}
 		return x.primitives["text"]
 	case *syntax.Selector:
+		if id, ok := n.X.(*syntax.Ident); ok && id.Name == "zr" {
+			return x.primitives[n.Name]
+		}
 		owner := x.expr(fi, n.X, e)
 		s := x.member(fi, owner, n.Name)
 		if shape := valueType(owner); shape != nil && len(shape.elems) > 0 && s != nil {
@@ -672,6 +681,9 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		return nil
 	case *syntax.StructLit:
 		s := e.get(n.Name)
+		if short, ok := strings.CutPrefix(n.Name, "zr."); ok {
+			return x.primitives[short]
+		}
 		fi.recordName(n.Pos, n.Name, s)
 		for _, t := range n.TypeArgs {
 			x.walkType(fi, t, e)

@@ -17,8 +17,8 @@ main() {
   stdo.line(one.result())
   stdo.line(two.result())
   defers := async {
-    text := "vivo"
-    defer# { stdo.line(text) }
+    content := "vivo"
+    defer# { stdo.line(content) }
     child := async { return 30 }
     return child.result()
   }

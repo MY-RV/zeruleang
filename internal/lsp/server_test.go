@@ -329,7 +329,7 @@ func TestImportDiagnosticsAndUnsavedDependency(t *testing.T) {
 
 func TestBrokenFilesAndUTF16(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "main.zr")
-	src := "// Lee un número.\ngood(x: i32): i32 { return x }\nmain() {\n text := \"😀\"; value := good(1); stdo.line(value)\n bad := @\n"
+	src := "// Lee un número.\ngood(x: i32): i32 { return x }\nmain() {\n message := \"😀\"; value := good(1); stdo.line(value)\n bad := @\n"
 	c := newConversation(t)
 	c.open(path, src)
 	def := c.at("definition", path, src, "good(1)", 1)
@@ -531,6 +531,49 @@ main() { n := 1; n.inc(); xs := [1, 2]; xs.clearNumbers(); ys := [3]; ys.reset()
 		}
 		if !strings.Contains(hover.Contents.Value, signatures[i]) {
 			t.Fatalf("%s hover: %s", names[i], response(t, ms, hovers[i]))
+		}
+	}
+}
+
+func TestQualifiedPreludeAndImports(t *testing.T) {
+	dir := t.TempDir()
+	path, depPath := filepath.Join(dir, "main.zr"), filepath.Join(dir, "dep.zr")
+	dep := "itn struct Value { n: zr.i32 }\nValue.read(): zr.i32 => this.n\nitn readNumber(): zr.i32 => 7\n"
+	writeSource(t, depPath, dep)
+	src := `import { Value as Item, readNumber as read } from "./dep"
+main() {
+ value := Item { n: 2 }
+ number: zr.i32 = value.read()
+ read()
+ zr.stdo.line(number)
+}`
+	c := newConversation(t)
+	c.open(path, src)
+	imported := c.at("definition", path, src, "\n read()", 2)
+	method := c.at("definition", path, src, "value.read", 6)
+	hover := c.at("hover", path, src, "number)", 0)
+	primitive := c.at("hover", path, src, "zr.i32", 4)
+	output := c.at("hover", path, src, "zr.stdo", 4)
+	ms := c.finish()
+	for _, q := range []struct {
+		id     int
+		needle string
+	}{{imported, "readNumber():"}, {method, "read():"}} {
+		var got location
+		if err := json.Unmarshal(response(t, ms, q.id), &got); err != nil {
+			t.Fatal(err)
+		}
+		off := strings.Index(dep, q.needle)
+		if got.URI != pathURI(depPath) || got.Range.Start != protocolPos(dep, off) {
+			t.Fatalf("wrong imported definition: %+v", got)
+		}
+	}
+	for _, q := range []struct {
+		id   int
+		want string
+	}{{hover, "number: zr.i32"}, {primitive, "Tipo numérico"}, {output, "Salida estándar"}} {
+		if !strings.Contains(string(response(t, ms, q.id)), q.want) {
+			t.Fatalf("hover lacks %q: %s", q.want, response(t, ms, q.id))
 		}
 	}
 }

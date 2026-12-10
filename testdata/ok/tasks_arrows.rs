@@ -349,9 +349,9 @@ async fn zr_main() {
         }
     };
     println!("{}", (t).result().await);
-    let text: String = String::from("owned");
+    let content: String = String::from("owned");
     let read: ::std::boxed::Box<dyn Fn() -> () + '_> = (::std::boxed::Box::new(move || {
-        println!("{}", text);
+        println!("{}", content);
     }) as ::std::boxed::Box<dyn Fn() -> ()>);
     let literal: crate::zr_rt::Task<i32> = {
         let mut __zr_capture_8 = read;

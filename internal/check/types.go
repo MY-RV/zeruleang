@@ -6,11 +6,40 @@ import (
 )
 
 func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
+	if name, builtin := qualifiedType(te.Name); builtin {
+		copy := *te
+		copy.Name = name
+		// Resolve type arguments in the caller's scope before bypassing short names.
+		args := make([]*syntax.TypeExpr, len(te.Args))
+		concrete := map[string]ir.Type{}
+		for i, arg := range te.Args {
+			key := "__zr_type_arg_" + string(rune('a'+i))
+			concrete[key] = c.resolveType(arg)
+			args[i] = &syntax.TypeExpr{Pos: arg.Pos, Name: key}
+		}
+		copy.Args = args
+		global := *c
+		global.scope = nil
+		global.imports = nil
+		global.funcs = nil
+		global.constants = nil
+		global.standardTypes = nil
+		global.interfaces = nil
+		global.aliases = nil
+		global.enums = nil
+		global.structs = nil
+		global.typeParams = nil
+		global.concreteTypes = concrete
+		t := global.resolveType(&copy)
+		c.errs = global.errs
+		return t
+	}
+
 	if te.Name == "string" {
 		c.errf(te.Pos, "usa text: string ya no existe")
 		return ir.Invalid
 	}
-	if te.Name == "Array" {
+	if te.Name == "Array" && !c.userName("Array") {
 		if len(te.Args) != 1 {
 			c.errf(te.Pos, "Array pide un tipo: Array<T>")
 			return ir.Invalid
@@ -153,13 +182,13 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 			}
 			t = ir.SyncOf(flavor, elem)
 		}
-	} else if te.Name == "Async" {
+	} else if te.Name == "Async" && !c.userName("Async") {
 		if len(te.Args) != 1 {
 			c.errf(te.Pos, "Async pide un tipo: Async<T>")
 			return ir.Invalid
 		}
 		t = ir.AsyncOf(c.resolveType(te.Args[0]))
-	} else if te.Name == "Iterator" || te.Name == "Iterable" {
+	} else if (te.Name == "Iterator" || te.Name == "Iterable") && !c.userName(te.Name) {
 		if len(te.Args) != 1 {
 			c.errf(te.Pos, "%s pide un tipo: %s<T>", te.Name, te.Name)
 			return ir.Invalid

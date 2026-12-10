@@ -7,7 +7,7 @@ escape(): text {
 main() {
     p, err := Prerelease:new("alpha")
     if err != nil { return }
-    text := p.as_str()
+    content := p.as_str()
     p = nil // ERROR: tiene una vista prestada activa
-    stdo.line(text)
+    stdo.line(content)
 }

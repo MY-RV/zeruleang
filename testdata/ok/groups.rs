@@ -50,8 +50,8 @@ fn aliased(__zr_group_4: i32, __zr_group_5: i32) {
     send("alias", __zr_group_4, __zr_group_5);
 }
 
-fn mixed(a: i32, n: i32, __zr_group_6: i32, text: &str, c: i32) {
-    println!("{} {} {} {} {}", a, n, __zr_group_6, text, c);
+fn mixed(a: i32, n: i32, __zr_group_6: i32, content: &str, c: i32) {
+    println!("{} {} {} {} {}", a, n, __zr_group_6, content, c);
 }
 
 fn one() -> (i32,) {

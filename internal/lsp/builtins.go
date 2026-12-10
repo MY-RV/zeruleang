@@ -25,7 +25,7 @@ var builtinDocs = map[string]string{
 
 	"stdo":      "Salida estándar; `line` agrega un salto y `write` escribe sin salto.\n\n```zr\nstdo.line(\"hola\")\n```",
 	"stde":      "Salida de errores estándar.\n\n```zr\nstde.line(\"falló\")\n```",
-	"stdi":      "Entrada estándar; `line()` lee una línea.\n\n```zr\nname := stdi.line()\n```",
+	"stdi":      "Entrada estándar; `line(): text?` lee sin el salto de línea y devuelve `nil` al llegar al final. Los fallos de I/O son limitaciones capturables.\n\n```zr\nname := stdi.line()\n```",
 	"len":       "Cantidad de piezas del array o texto (`usize`); en UTF-8 cuenta bytes.\n\n```zr\nn := xs.len()\n```",
 	"cap":       "Capacidad reservada del array o texto.\n\n```zr\nn := xs.cap()\n```",
 	"push":      "Añade al final y modifica el valor; acepta varios elementos o textos y spread.\n\n```zr\nxs.push(a, b)\n```",

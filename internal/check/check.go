@@ -378,6 +378,7 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 	if name == "_" {
 		return v
 	}
+	_, primitive := ir.Lookup(name)
 	switch old := c.lookup(name); {
 	case c.imports[name]:
 		c.errf(pos, "%s ya existe: es un import; renómbralo con as", name)
@@ -397,7 +398,7 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 		c.errf(pos, "%s ya existe: es un struct", name)
 	case name == "this":
 		c.errf(pos, "this está reservado para el receptor de un método")
-	case prelude[name]:
+	case prelude[name] || primitive:
 		c.errf(pos, "%s es del preludio; usa otro nombre", name)
 	}
 	c.scope.vars[name] = &varInfo{v: v, pos: pos, fixed: fixed, depth: len(c.loops)}

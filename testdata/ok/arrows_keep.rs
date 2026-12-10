@@ -14,15 +14,15 @@ impl Keeper {
 }
 
 fn make() -> ::std::boxed::Box<dyn FnOnce() -> String> {
-    let text: String = String::from("owned");
-    let f: ::std::boxed::Box<dyn Fn() -> String + '_> = ::std::boxed::Box::new(move || format!("{}", text));
+    let content: String = String::from("owned");
+    let f: ::std::boxed::Box<dyn Fn() -> String + '_> = ::std::boxed::Box::new(move || format!("{}", content));
     return Keeper::store(f);
 }
 
 fn callback() -> ::std::boxed::Box<dyn FnOnce() -> String> {
     let keep: ::std::boxed::Box<dyn Fn(::std::boxed::Box<dyn FnOnce() -> String>) -> ::std::boxed::Box<dyn FnOnce() -> String> + '_> = ::std::boxed::Box::new(|f: ::std::boxed::Box<dyn FnOnce() -> String>| ::std::boxed::Box::new(f));
-    let text: String = String::from("callback");
-    let read: ::std::boxed::Box<dyn Fn() -> String + '_> = ::std::boxed::Box::new(move || format!("{}", text));
+    let content: String = String::from("callback");
+    let read: ::std::boxed::Box<dyn Fn() -> String + '_> = ::std::boxed::Box::new(move || format!("{}", content));
     return (keep)(read);
 }
 

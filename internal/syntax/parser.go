@@ -137,7 +137,7 @@ func (ps *parser) file() *File {
 		start := ps.p
 		ps.guard(func() {
 			if ps.at(EXPORT) {
-				ps.fail(ps.tok().Pos, "todavía no: export; usa itn o pub")
+				ps.fail(ps.tok().Pos, "zerulean no usa export: marca la declaración con itn o pub")
 			}
 			if ps.at(IMPORT) || ps.at(EXTEND) {
 				f.Imports = append(f.Imports, ps.importDecl())
@@ -198,6 +198,9 @@ func (ps *parser) visibility() string {
 func (ps *parser) importDecl() *ImportDecl {
 	t := ps.next()
 	d := &ImportDecl{Pos: t.Pos, Extend: t.Kind == EXTEND}
+	if !ps.at(LBRACE) {
+		ps.fail(ps.tok().Pos, `usa import { nombre } from "…"`)
+	}
 	ps.expect(LBRACE)
 	ps.skipNewlines()
 	for !ps.at(RBRACE) {
