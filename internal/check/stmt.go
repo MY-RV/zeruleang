@@ -215,6 +215,10 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 		if !s.Function {
 			for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
 				if s.Label != "" && ctx.name == s.Label || s.Label == "" && ctx.implicit {
+					if ctx.deferBody && s.Value != nil {
+						c.errf(s.Pos, "defer no puede devolver: corre al salir")
+						return nil
+					}
 					if !c.deferAllows(ctx) {
 						c.errf(s.Pos, "defer no puede devolver: corre al salir")
 					}

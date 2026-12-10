@@ -76,7 +76,7 @@ func TestFailureDiagnostics(t *testing.T) {
 		{`main() { raise 1 }`, "raise necesita"},
 		{`main() { x := checked: i32 { stdo.line("x") } }`, "falta return"},
 		{`main() { x := 1; stdo.line(x?.a) }`, "?. necesita un opcional"},
-		{`main() { defer { return } }`, "defer no puede devolver: corre al salir"},
+		{`main() { defer { return 1 } }`, "defer no puede devolver: corre al salir"},
 	}
 	for _, tt := range cases {
 		t.Run(tt.want, func(t *testing.T) {

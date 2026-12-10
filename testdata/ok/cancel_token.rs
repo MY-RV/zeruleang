@@ -826,10 +826,10 @@ async fn zr_main() {
     let blocked: crate::zr_rt::Queue<i32> = crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(Some(0), 0, false));
     let recovered: crate::zr_rt::Task<i32> = {
         let __zr_token_32 = (already).signal();
-        let mut __zr_task_arg_16 = blocked;
+        let mut __zr_task_arg_17 = blocked;
         {
             crate::zr_rt::spawn_with_token(__zr_token_32, move || async move {
-                return ::std::boxed::Box::pin(rescued(&__zr_task_arg_16)).await;
+                return ::std::boxed::Box::pin(rescued(&__zr_task_arg_17)).await;
             })
         }
     };
@@ -837,10 +837,10 @@ async fn zr_main() {
     let independent: crate::zr_rt::Queue<i32> = crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(Some(0), 0, false));
     let independentKey: crate::zr_rt::Queue<i32> = (*(&independent)).clone();
     let untokened: crate::zr_rt::Task<Option<i32>> = {
-        let mut __zr_task_arg_17 = independentKey;
+        let mut __zr_task_arg_18 = independentKey;
         {
             crate::zr_rt::spawn(move || async move {
-                return crate::zr_rt::wait_point((__zr_task_arg_17).next()).await;
+                return crate::zr_rt::wait_point((__zr_task_arg_18).next()).await;
             })
         }
     };

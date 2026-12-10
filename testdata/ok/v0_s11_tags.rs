@@ -491,10 +491,10 @@ fn zr_main() {
         let __zr_once_56 = crate::zr_rt::Once;
         let mut __zr_result_57 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             ::std::mem::drop(__zr_once_56);
-            let mut __zr_task_arg_64 = format!("defer {} first", i);
-            __zr_pending_51 = ::std::option::Option::Some((__zr_task_arg_64,));
-            let mut __zr_task_arg_66 = format!("defer {} second", i);
-            __zr_pending_52 = ::std::option::Option::Some((__zr_task_arg_66,));
+            let mut __zr_task_arg_65 = format!("defer {} first", i);
+            __zr_pending_51 = ::std::option::Option::Some((__zr_task_arg_65,));
+            let mut __zr_task_arg_68 = format!("defer {} second", i);
+            __zr_pending_52 = ::std::option::Option::Some((__zr_task_arg_68,));
             println!("body {}", i);
         }));
         let __zr_failed_58 = __zr_result_57.is_err();

@@ -343,10 +343,10 @@ async fn zr_main() {
     println!("{}", (t).result().await);
     let mut callback: ::std::boxed::Box<dyn FnMut() -> i32 + '_> = arrow(&mut counter);
     let other: crate::zr_rt::Task<i32> = {
-        let mut __zr_task_arg_9 = callback;
+        let mut __zr_task_arg_11 = callback;
         {
             crate::zr_rt::spawn(move || async move {
-                return (__zr_task_arg_9)();
+                return (__zr_task_arg_11)();
             })
         }
     };

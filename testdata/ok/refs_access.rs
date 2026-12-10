@@ -839,10 +839,10 @@ async fn zr_main() {
     println!("task done");
     let callKey: crate::zr_rt::Shared<Lease> = crate::zr_rt::Shared::new(Lease { __zr_payload_7: ::std::option::Option::Some(__zr_fields_6 { id: 8 }) });
     let call: crate::zr_rt::Task<i32> = {
-        let mut __zr_task_key_19 = (callKey).clone();
+        let mut __zr_task_key_20 = (callKey).clone();
         ::std::mem::drop(callKey);
         crate::zr_rt::thread_fn(move || {
-            let mut __zr_access_119 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_task_key_19).inner), "__zr_task_key_19"));
+            let mut __zr_access_119 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_task_key_20).inner), "__zr_task_key_20"));
             let __zr_borrow_120 = &mut *__zr_access_119;
             (*__zr_borrow_120).get()
         })

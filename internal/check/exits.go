@@ -434,7 +434,16 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 	c.deferDepth++
 	c.deferReturns = append(c.deferReturns, c.blockReturn)
 	c.deferLoops = append(c.deferLoops, len(c.loops))
+	// Un return sin valor termina el defer, como en Go.
+	ctx := c.returnContext("", ir.Void, true, false, s.Pos)
+	ctx.deferBody = true
+	ctx.explicit = true
 	body := c.block(s.Body)
+	c.finishValue(ctx, body, ir.Void, s.Pos, "", true)
+	c.closeReturn(ctx)
+	if len(ctx.returns) > 0 {
+		body = &ir.Block{Stmts: []ir.Stmt{&ir.ExprStmt{X: &ir.BlockExpr{T: ir.Void, Body: body, Label: ctx.label}}}}
+	}
 	c.deferReturns = c.deferReturns[:len(c.deferReturns)-1]
 	c.deferLoops = c.deferLoops[:len(c.deferLoops)-1]
 	c.deferDepth--

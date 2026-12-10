@@ -36,6 +36,7 @@ type blockReturn struct {
 	depth           int
 	name            string
 	implicit        bool
+	deferBody       bool
 	branch          bool
 	loopDepth       int
 	want            ir.Type

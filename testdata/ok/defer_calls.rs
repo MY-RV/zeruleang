@@ -223,10 +223,10 @@ fn zr_main() {
     let mut __zr_result_65 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
         ::std::mem::drop(__zr_once_64);
         mutable();
-        let mut __zr_task_arg_14 = input(1);
-        __zr_pending_47.push(__zr_actions_46::Action0((__zr_task_arg_14,)));
-        let mut __zr_task_arg_16 = input(2);
-        __zr_pending_47.push(__zr_actions_46::Action1((__zr_task_arg_16,)));
+        let mut __zr_task_arg_19 = input(1);
+        __zr_pending_47.push(__zr_actions_46::Action0((__zr_task_arg_19,)));
+        let mut __zr_task_arg_22 = input(2);
+        __zr_pending_47.push(__zr_actions_46::Action1((__zr_task_arg_22,)));
         __zr_pending_47.push(__zr_actions_46::Action2(()));
         {
             '__zr_blk_49: {
@@ -234,10 +234,10 @@ fn zr_main() {
                 let __zr_once_57 = crate::zr_rt::Once;
                 let mut __zr_result_58 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
                     ::std::mem::drop(__zr_once_57);
-                    let mut __zr_task_arg_21 = String::from("scope cleanup");
-                    __zr_pending_53 = ::std::option::Option::Some((__zr_task_arg_21,));
-                    let mut __zr_task_arg_23 = String::from("main cleanup");
-                    __zr_pending_47.push(__zr_actions_46::Action3((__zr_task_arg_23,)));
+                    let mut __zr_task_arg_29 = String::from("scope cleanup");
+                    __zr_pending_53 = ::std::option::Option::Some((__zr_task_arg_29,));
+                    let mut __zr_task_arg_32 = String::from("main cleanup");
+                    __zr_pending_47.push(__zr_actions_46::Action3((__zr_task_arg_32,)));
                     println!("scope");
                 }));
                 let __zr_failed_59 = __zr_result_58.is_err();
@@ -262,11 +262,11 @@ fn zr_main() {
         __zr_live_45.0 = ::std::option::Option::Some(::std::boxed::Box::new(move |x: i32| {
             println!("{}", x);
         }));
-        let mut __zr_task_arg_25 = __zr_live_45.0.take().unwrap();
-        let mut __zr_task_arg_26 = input(3);
-        __zr_pending_47.push(__zr_actions_46::Action4((__zr_task_arg_25, __zr_task_arg_26)));
-        let mut __zr_task_arg_28 = String::from("last");
-        __zr_pending_47.push(__zr_actions_46::Action5((__zr_task_arg_28,)));
+        let mut __zr_task_arg_35 = __zr_live_45.0.take().unwrap();
+        let mut __zr_task_arg_36 = input(3);
+        __zr_pending_47.push(__zr_actions_46::Action4((__zr_task_arg_35, __zr_task_arg_36)));
+        let mut __zr_task_arg_39 = String::from("last");
+        __zr_pending_47.push(__zr_actions_46::Action5((__zr_task_arg_39,)));
         println!("body");
     }));
     let __zr_failed_66 = __zr_result_65.is_err();

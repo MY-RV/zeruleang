@@ -291,8 +291,8 @@ async fn zr_main() {
                 }
             })
         });
-        let mut __zr_task_arg_10 = (__zr_live_3.0.take().unwrap()).result().await;
-        __zr_scope_8.state.1 = ::std::option::Option::Some((__zr_task_arg_10,));
+        let mut __zr_task_arg_11 = (__zr_live_3.0.take().unwrap()).result().await;
+        __zr_scope_8.state.1 = ::std::option::Option::Some((__zr_task_arg_11,));
         println!("body");
     }).await;
     let __zr_failed_17 = __zr_result_16.is_err();

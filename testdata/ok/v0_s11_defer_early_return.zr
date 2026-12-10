@@ -1,0 +1,19 @@
+cerrar(listo: bool) {
+ defer {
+  if listo { return }
+  stdo.line("limpia")
+ }
+ stdo.line("cuerpo")
+}
+main() {
+ cerrar(false)
+ cerrar(true)
+ for x in [0, 1, 2] {
+  defer {
+   if x == 1 { return }
+   stdo.line("fin de vuelta {x}")
+  }
+  stdo.line("vuelta {x}")
+ }
+ stdo.line("fin")
+}

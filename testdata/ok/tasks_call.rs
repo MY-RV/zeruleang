@@ -337,8 +337,8 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
     let t: crate::zr_rt::Task<String> = {
-        let mut __zr_task_arg_11 = input();
-        crate::zr_rt::spawn_fn(move || getUser(__zr_task_arg_11))
+        let mut __zr_task_arg_13 = input();
+        crate::zr_rt::spawn_fn(move || getUser(__zr_task_arg_13))
     };
     println!("launched");
     println!("{}", (t).result().await);
@@ -376,24 +376,24 @@ async fn zr_main() {
         })
     };
     let parent: crate::zr_rt::Task<i32> = {
-        let mut __zr_task_arg_16 = child;
-        crate::zr_rt::spawn_future(waiting(__zr_task_arg_16))
+        let mut __zr_task_arg_18 = child;
+        crate::zr_rt::spawn_future(waiting(__zr_task_arg_18))
     };
     println!("{}", (parent).result().await);
     let directPrint: crate::zr_rt::Task<()> = {
-        let mut __zr_task_arg_17 = String::from("direct print");
+        let mut __zr_task_arg_19 = String::from("direct print");
         {
             crate::zr_rt::thread(move || async move {
-                println!("{}", __zr_task_arg_17);
+                println!("{}", __zr_task_arg_19);
             })
         }
     };
     (directPrint).wait().await;
     let label: String = String::from("owned");
     let group: crate::zr_rt::Task<String> = {
-        let mut __zr_task_arg_18 = input();
-        let mut __zr_task_arg_19 = label;
-        crate::zr_rt::spawn_fn(move || grouped(__zr_task_arg_18, __zr_task_arg_19))
+        let mut __zr_task_arg_20 = input();
+        let mut __zr_task_arg_21 = label;
+        crate::zr_rt::spawn_fn(move || grouped(__zr_task_arg_20, __zr_task_arg_21))
     };
     println!("{}", (group).result().await);
 }
