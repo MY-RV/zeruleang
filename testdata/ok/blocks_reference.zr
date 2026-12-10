@@ -16,7 +16,7 @@ main() {
   stdo.line(annotated)
   infinite := for() { return 6 }
   stdo.line(infinite + 1)
-  composed := if true answer()
+  composed := if true => answer()
   stdo.line(composed)
   rescued := if true => 10 / zero() rescue => 9
   stdo.line(rescued)
@@ -28,7 +28,7 @@ main() {
   stdo.line("{a} {ae != nil}")
   b, be := checked: i32 { return 4 }
   stdo.line("{b} {be}")
-  sw := switch (2) { 1 => 10 }
+  sw := switch (2) { 1 => 10; else => nil }
   stdo.line(sw ?? 5)
   t := async(): i32 { return 12 }
   stdo.line(t.result())

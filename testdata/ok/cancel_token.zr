@@ -6,7 +6,7 @@ Lease.[dispose]() { stdo.line("dispose {id}") }
 scoped(): Async<i32?> {
   local := CancelToken:new()
   q := Queue<i32>:new()
-  t := async({ token: local }) { return q.next() }
+  t := async({ token: local }) { return q.next() } // WARNING: tarea huérfana
   return t
 }
 

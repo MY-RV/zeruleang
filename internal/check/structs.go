@@ -252,6 +252,11 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 		c.usePath(v, path, e.Pos)
 		c.checkLoans(v, path, "", e.Pos)
 	}
+	if read && f.Fixed && f.Type.Kind() == ir.KOptional {
+		if v, path := place(out); v != nil && c.st.fields[fieldPlace{v, path}] {
+			return &ir.Unwrap{X: out}
+		}
+	}
 	return out
 }
 
@@ -280,6 +285,9 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 		return true
 	}
 	v, path := place(x)
+	if v != nil {
+		c.invalidateFields(v)
+	}
 	if v == nil {
 		c.errf(p, "el préstamo exclusivo necesita una variable mutable")
 		return false
@@ -339,6 +347,9 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 	}
 	c.mutable(f, s.Target.ExprPos())
 	v, path := place(f)
+	if v != nil {
+		c.invalidateFields(v)
+	}
 	// Asignar un hueco sí es válido; escribir dentro de un antecesor movido no.
 	if v != nil {
 		for h := range c.st.holes[v] {

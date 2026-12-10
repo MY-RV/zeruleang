@@ -21,7 +21,7 @@ main() {
  stdo.line(picked)
  continued := for#pick2 v in [1,2] { if v == 1 { continue#pick2 }; return#pick2 v }
  stdo.line(continued)
- rescued := if true boom() rescue => 7
+ rescued := if true => boom() rescue => 7
  stdo.line(rescued)
  direct := (for r in [1,2] if r == 2 => boom() rescue => 9) ?? 0
  stdo.line(direct)

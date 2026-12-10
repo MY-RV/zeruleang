@@ -301,7 +301,7 @@ func (l *lexer) run() {
 			word := l.src[start:l.off]
 			if k, ok := keywords[word]; ok {
 				l.emit(k, word, p)
-				if l.off < len(l.src) && l.src[l.off] == '#' && (k == RETURN || k == BREAK || k == CONTINUE || k == IF || k == SWITCH || k == FOR || k == DEFER || k == CHECKED || k == LOCK || k == ASYNC || k == THREAD) {
+				if l.off < len(l.src) && l.src[l.off] == '#' && (k == RETURN || k == BREAK || k == CONTINUE || k == IF || k == ELIF || k == ELSE || k == SWITCH || k == FOR || k == DEFER || k == CHECKED || k == LOCK || k == ASYNC || k == THREAD) {
 					l.advance(1)
 					start := l.off
 					for l.off < len(l.src) && isIdentPart(l.src[l.off:]) {

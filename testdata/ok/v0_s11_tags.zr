@@ -1,0 +1,50 @@
+struct Counter { n: i32 }
+&Counter.inc() { this.n += 1 }
+locked(): i32 {
+ c := ref(Counter { n: 0 })
+ defer stdo.line("function cleanup")
+ lock#guard(c) { c.inc(); return 9 }
+ return 0
+}
+plain(c: ref Counter): i32 {
+ lock(c) { c.inc(); return 10 }
+ return 0
+}
+tagged(c: ref Counter): i32 {
+ lock#release(c) { c.inc(); return 11 }
+ return 0
+}
+main() {
+ a := if#first false => 1 elif#second true { return#second 2 } else#last { return#last 3 }
+ stdo.line(a)
+ last := if false => 1 elif false => 2 else#selected { return#selected 3 }
+ stdo.line(last)
+ partial := if false => 1 elif#part false => 2
+ stdo.line(partial)
+ ignored := { if#inner true { return#inner 1 }; return 2 }
+ stdo.line(ignored)
+ loopValue := for#found i in 0..3 { if i == 1 { return#found i } }
+ stdo.line(loopValue)
+ switchValue := switch#found true { true => { return#found 6 }; false => 7 }
+ stdo.line(switchValue)
+ counter := ref(Counter { n: 0 })
+ stdo.line(plain(counter))
+ stdo.line(tagged(counter))
+ lock(counter) { stdo.line(counter.n) }
+ if#effect true { return#effect 4 }
+ stdo.line("after if")
+ for#loop i in 0..2 { return#loop 5 }
+ stdo.line("after for")
+ switch#choice true { true => { return#choice 6 }; false => 7 }
+ #scope { return#scope 8 }
+ cut := if#cut true { break#cut } else => 7
+ stdo.line(cut)
+ scope := #cut { if true { break#cut }; return 8 }
+ stdo.line(scope)
+ stdo.line(locked())
+ for i in 0..2 {
+  defer stdo.line("defer {i} first")
+  defer stdo.line("defer {i} second")
+  stdo.line("body {i}")
+ }
+}

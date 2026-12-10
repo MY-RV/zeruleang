@@ -14,7 +14,7 @@ main() {
   stdo.line(err)
   stdo.line(job.wait())
   stdo.line(job.result())
-  heavy := thread { return 40 + 2 }
+  heavy := thread { return 40 + 2 } // WARNING: tarea huérfana
   stdo.line(relay(heavy))
   stdo.line(recur(2))
   a := async { return 1 }

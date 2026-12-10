@@ -1,0 +1,2 @@
+flush() {}
+main() { if false {} else flush() } // ERROR: usa { flush() } o => flush()

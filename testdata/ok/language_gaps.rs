@@ -166,6 +166,12 @@ mod zr_rt {
     }
     static NEXT_ORIGIN: ::std::sync::atomic::AtomicU64 = ::std::sync::atomic::AtomicU64::new(1);
     pub(super) fn origin() -> u64 { NEXT_ORIGIN.fetch_add(1, ::std::sync::atomic::Ordering::Relaxed) }
+    ::std::thread_local! { static ARROW_ORIGIN: ::std::cell::Cell<Option<u64>> = const { ::std::cell::Cell::new(None) }; }
+    pub(super) fn arrow_origin() -> Option<u64> { ARROW_ORIGIN.with(|c| c.take()) }
+    pub(super) fn checked_arrow<T>(origin: u64, call: impl FnOnce() -> T) -> T {
+        struct Restore(Option<u64>); impl Drop for Restore { fn drop(&mut self) { ARROW_ORIGIN.with(|c| c.set(self.0)); } }
+        let _restore = Restore(ARROW_ORIGIN.with(|c| c.replace(Some(origin)))); call()
+    }
     pub(super) struct Origin(Option<u64>);
     impl Origin {
         pub(super) fn enter(origin: Option<u64>) -> Self { Self(CURRENT_ORIGIN.with(|c| c.replace(origin))) }
@@ -636,30 +642,35 @@ struct Label {
 
 impl Label {
     fn upper(&self) -> String {
-        let __zr_origin_0 = crate::zr_rt::Origin::enter(None);
+        let __zr_call_origin_0 = crate::zr_rt::arrow_origin();
+        let __zr_origin_1 = crate::zr_rt::Origin::enter(__zr_call_origin_0);
         return ((&self.text).to_string()).to_uppercase();
     }
 
     fn describe(&self) -> String {
-        let __zr_origin_1 = crate::zr_rt::Origin::enter(None);
+        let __zr_call_origin_2 = crate::zr_rt::arrow_origin();
+        let __zr_origin_3 = crate::zr_rt::Origin::enter(__zr_call_origin_2);
         return self.upper();
     }
 }
 
 fn head<'zr>(s: &'zr str) -> &'zr str {
-    let __zr_origin_2 = crate::zr_rt::Origin::enter(None);
+    let __zr_call_origin_4 = crate::zr_rt::arrow_origin();
+    let __zr_origin_5 = crate::zr_rt::Origin::enter(__zr_call_origin_4);
     return (crate::__zr_text::slice8(s, 0usize, Some((4) as usize))).trim_end();
 }
 
 fn tail<'zr>(xs: &'zr [i32]) -> &'zr [i32] {
-    let __zr_origin_3 = crate::zr_rt::Origin::enter(None);
+    let __zr_call_origin_6 = crate::zr_rt::arrow_origin();
+    let __zr_origin_7 = crate::zr_rt::Origin::enter(__zr_call_origin_6);
     return &(xs)[(1) as usize..];
 }
 
 fn main() { zr_rt::run_tasks(async { zr_main(); }) }
 
 fn zr_main() {
-    let __zr_origin_4 = crate::zr_rt::Origin::enter(None);
+    let __zr_call_origin_8 = crate::zr_rt::arrow_origin();
+    let __zr_origin_9 = crate::zr_rt::Origin::enter(__zr_call_origin_8);
     println!("{}", (("  HéLLo  ")).trim());
     println!("{}", (("  HéLLo  ")).trim_start());
     println!("{}", (("  HéLLo  ")).trim_end());
@@ -677,11 +688,11 @@ fn zr_main() {
     println!("{}", crate::__zr_text::slice8("é", 0usize, Some((one + 1usize) as usize)));
     println!("{}", (("").to_string()).is_empty());
     let pieces: Vec<String> = (("a,,b,").to_string()).split((&((",").to_string())).as_str()).map(|s| s.to_string()).collect::<Vec<_>>();
-    '__zr_blk_5: for piece in (&(pieces)).iter() {
+    '__zr_blk_10: for piece in (&(pieces)).iter() {
         println!("[{}]", piece.as_str());
     }
     let empty: Vec<String> = (("é").to_string()).split((&(("").to_string())).as_str()).map(|s| s.to_string()).collect::<Vec<_>>();
-    '__zr_blk_6: for piece in (&(empty)).iter() {
+    '__zr_blk_11: for piece in (&(empty)).iter() {
         println!("<{}>", piece.as_str());
     }
     let mut pending: String = String::from("one\ntwo");
@@ -699,30 +710,30 @@ fn zr_main() {
     let xs: Vec<i32> = vec![10, 20, 30, 40];
     let slice = &(&(xs))[(0) as usize..(1) as usize];
     let middle = &(&(xs))[(1) as usize..(3) as usize];
-    '__zr_blk_7: for n in (middle).iter() {
+    '__zr_blk_12: for n in (middle).iter() {
         println!("{}", (*n));
     }
     let mut copied: Vec<i32> = (&(&(xs))[(1 + 1) as usize..]).to_vec();
-    { let __zr_tmp_8 = 50; let __zr_tmp_9 = &mut (copied); __zr_tmp_9.push(__zr_tmp_8);  };
+    { let __zr_tmp_13 = 50; let __zr_tmp_14 = &mut (copied); __zr_tmp_14.push(__zr_tmp_13);  };
     println!("{}", ((xs).len()));
     println!("{}", ((copied).len()));
     let rest = tail(&(xs));
     println!("{}", ((rest).len()));
     let (value, err) = {
-        let __zr_origin_10 = crate::zr_rt::origin();
+        let __zr_origin_15 = crate::zr_rt::origin();
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            let __zr_origin_12 = crate::zr_rt::Origin::enter(Some(__zr_origin_10));
-            '__zr_blk_13: {
+            let __zr_origin_17 = crate::zr_rt::Origin::enter(Some(__zr_origin_15));
+            '__zr_blk_18: {
                 println!("{}", crate::__zr_text::slice8(&line, (1) as usize, Some((100) as usize)));
-                break '__zr_blk_13 1;
+                break '__zr_blk_18 1;
             }
         })) {
-            Ok(__zr_tmp_14) => {
-                (Some(__zr_tmp_14), None)
+            Ok(__zr_tmp_19) => {
+                (Some(__zr_tmp_19), None)
             },
-            Err(__zr_tmp_15) => {
-                if !crate::zr_rt::is_origin(__zr_tmp_15.as_ref(), __zr_origin_10) { ::std::panic::resume_unwind(__zr_tmp_15); }
-                (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_15.as_ref()) }))
+            Err(__zr_tmp_20) => {
+                if !crate::zr_rt::is_origin(__zr_tmp_20.as_ref(), __zr_origin_15) { ::std::panic::resume_unwind(__zr_tmp_20); }
+                (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_20.as_ref()) }))
             },
         }
     };

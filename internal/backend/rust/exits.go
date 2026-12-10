@@ -400,6 +400,12 @@ func (e *emitter) checkedSupport() {
 	e.line("}")
 	e.line("static NEXT_ORIGIN: ::std::sync::atomic::AtomicU64 = ::std::sync::atomic::AtomicU64::new(1);")
 	e.line("pub(super) fn origin() -> u64 { NEXT_ORIGIN.fetch_add(1, ::std::sync::atomic::Ordering::Relaxed) }")
+	e.line("::std::thread_local! { static ARROW_ORIGIN: ::std::cell::Cell<Option<u64>> = const { ::std::cell::Cell::new(None) }; }")
+	e.line("pub(super) fn arrow_origin() -> Option<u64> { ARROW_ORIGIN.with(|c| c.take()) }")
+	e.line("pub(super) fn checked_arrow<T>(origin: u64, call: impl FnOnce() -> T) -> T {")
+	e.line("    struct Restore(Option<u64>); impl Drop for Restore { fn drop(&mut self) { ARROW_ORIGIN.with(|c| c.set(self.0)); } }")
+	e.line("    let _restore = Restore(ARROW_ORIGIN.with(|c| c.replace(Some(origin)))); call()")
+	e.line("}")
 	e.line("pub(super) struct Origin(Option<u64>);")
 	e.line("impl Origin {")
 	e.ind++

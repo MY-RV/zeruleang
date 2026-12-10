@@ -47,7 +47,7 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 				bodySyntax.Stmts = []syntax.Stmt{c.taskIf(target)}
 			}
 		case *syntax.ForStmt:
-			bodySyntax.Stmts = []syntax.Stmt{target}
+			bodySyntax.Stmts = []syntax.Stmt{c.taskFlow(target)}
 		}
 	}
 	if s.Body != nil && s.Body.Rescue == nil && s.Label == "" && s.Options == nil && len(s.Body.Stmts) == 1 {
@@ -240,6 +240,7 @@ func (c *checker) taskChecker() (*checker, map[*ir.Var]bool) {
 	inner.locks, inner.refPrelude = nil, nil
 	inner.yieldElem = nil
 	inner.st = c.st.copy()
+	inner.st.fields = nil
 	inner.blockReturn, inner.taskReturn = nil, nil
 	inner.loops, inner.loans, inner.blockScopes, inner.failureFrames = nil, nil, nil, nil
 	inner.deferDepth = 0
@@ -275,26 +276,40 @@ func taskSwitchHasValue(s *syntax.SwitchExpr) bool {
 	return false
 }
 
-func (c *checker) taskIf(s *syntax.IfStmt) *syntax.IfStmt {
-	copy := *s
-	effect := func(b *syntax.Block) *syntax.Block {
-		if !b.Arrow {
-			return b
-		}
+func (c *checker) taskFlow(st syntax.Stmt) syntax.Stmt {
+	switch s := st.(type) {
+	case *syntax.IfStmt:
+		return c.taskIf(s)
+	case *syntax.ForStmt:
+		copy := *s
+		copy.Body = c.taskEffect(s.Body)
+		return &copy
+	}
+	return st
+}
+func (c *checker) taskEffect(b *syntax.Block) *syntax.Block {
+	copy := *b
+	copy.Stmts = append([]syntax.Stmt{}, b.Stmts...)
+	if b.Arrow && len(b.Stmts) == 1 {
 		r := b.Stmts[0].(*syntax.ReturnStmt)
 		if call, ok := r.Value.(*syntax.Call); ok && (c.typeHint(call) == ir.Void || isOutputCall(call)) {
-			clone := *b
-			clone.Stmts = []syntax.Stmt{&syntax.ExprStmt{Pos: r.Pos, X: call}}
-			return &clone
+			copy.Stmts = []syntax.Stmt{&syntax.ExprStmt{Pos: r.Pos, X: call}}
+			return &copy
 		}
-		return b
 	}
-	copy.Then = effect(s.Then)
-	switch x := s.Else.(type) {
+	for i, st := range copy.Stmts {
+		copy.Stmts[i] = c.taskFlow(st)
+	}
+	return &copy
+}
+func (c *checker) taskIf(s *syntax.IfStmt) *syntax.IfStmt {
+	copy := *s
+	copy.Then = c.taskEffect(s.Then)
+	switch other := s.Else.(type) {
 	case *syntax.Block:
-		copy.Else = effect(x)
+		copy.Else = c.taskEffect(other)
 	case *syntax.IfStmt:
-		copy.Else = c.taskIf(x)
+		copy.Else = c.taskIf(other)
 	}
 	return &copy
 }
@@ -519,14 +534,80 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 }
 
 func (c *checker) taskWarnings(funcs []*ir.Func) {
-	used := map[*ir.Var]bool{}
-	for _, fn := range funcs {
-		ir.Walk(fn.Body, func(node any) bool {
-			if ref, ok := node.(*ir.VarRef); ok {
-				used[ref.Var] = true
+	joined := map[ir.Expr]bool{}
+	launched := map[ir.Expr]bool{}
+	var scope func(any)
+	scope = func(body any) {
+		values := map[*ir.Var][]ir.Expr{}
+		var tasks func(ir.Expr) []ir.Expr
+		tasks = func(x ir.Expr) []ir.Expr {
+			switch x := x.(type) {
+			case *ir.Task, *ir.TaskCall:
+				return []ir.Expr{x}
+			case *ir.VarRef:
+				return values[x.Var]
+			case *ir.Transfer:
+				return tasks(x.X)
+			case *ir.Clone:
+				return tasks(x.X)
+			case *ir.TaskCombine:
+				return tasks(x.X)
+			case *ir.ArrayLit:
+				var out []ir.Expr
+				for _, e := range x.Elems {
+					out = append(out, tasks(e)...)
+				}
+				return out
+			}
+			return nil
+		}
+		var visit func(any) bool
+		visit = func(node any) bool {
+			switch n := node.(type) {
+			case *ir.Arrow:
+				scope(n.Func.Body)
+				return false
+			case *ir.Task:
+				launched[n] = true
+				scope(n.Body)
+				return false
+			case *ir.TaskCall:
+				launched[n] = true
+				// Inputs run in the caller; the rescue runs inside the launched task.
+				caller := *n
+				caller.Rescue = nil
+				ir.Walk(caller, visit)
+				scope(n.Rescue)
+				return false
+			case *ir.Let:
+				ir.Walk(n.Value, visit)
+				values[n.Var] = tasks(n.Value)
+				return false
+			case *ir.Assign:
+				ir.Walk(n.Value, visit)
+				values[n.Var] = tasks(n.Value)
+				return false
+			case *ir.Push:
+				if ref, ok := n.X.(*ir.VarRef); ok {
+					values[ref.Var] = append(values[ref.Var], tasks(n.Value)...)
+				}
+			case *ir.ArrayCall:
+				if ref, ok := n.X.(*ir.VarRef); ok && (n.Name == "push" || n.Name == "pushStart" || n.Name == "pushAt") {
+					for _, arg := range n.Args {
+						values[ref.Var] = append(values[ref.Var], tasks(arg)...)
+					}
+				}
+			case *ir.TaskJoin:
+				for _, task := range tasks(n.X) {
+					joined[task] = true
+				}
 			}
 			return true
-		})
+		}
+		ir.Walk(body, visit)
+	}
+	for _, fn := range funcs {
+		scope(fn.Body)
 	}
 	warn := func(expr ir.Expr) {
 		pos, present := c.taskPositions[expr]
@@ -556,19 +637,12 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		}
 		c.warnf(pos, "tarea huérfana sin manejo de error; agrega rescue(e) { } o guarda el Async y llama .wait()")
 	}
-	for _, fn := range funcs {
-		ir.Walk(fn.Body, func(node any) bool {
-			switch n := node.(type) {
-			case *ir.ExprStmt:
-				warn(n.X)
-			case *ir.Let:
-				if n.Var.Name == "_" || !used[n.Var] {
-					warn(n.Value)
-				}
-			}
-			return true
-		})
+	for task := range launched {
+		if !joined[task] {
+			warn(task)
+		}
 	}
+
 }
 
 func (c *checker) taskArgumentClones(call *syntax.Call, fn *ir.Func) []bool {

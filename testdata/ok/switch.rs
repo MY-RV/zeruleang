@@ -145,7 +145,8 @@ fn zr_main() {
         1usize => {
             println!("no");
         },
-        _ => {},
+        _ => {
+        },
     }
     let mut s: String = String::from("hola");
     println!("{}", ('__zr_blk_7: {
@@ -162,7 +163,8 @@ fn zr_main() {
         "bye" => {
             println!("despedida");
         },
-        _ => {},
+        _ => {
+        },
     }
     match true {
         true => {

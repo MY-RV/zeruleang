@@ -18,6 +18,12 @@ mod zr_rt {
     }
     static NEXT_ORIGIN: ::std::sync::atomic::AtomicU64 = ::std::sync::atomic::AtomicU64::new(1);
     pub(super) fn origin() -> u64 { NEXT_ORIGIN.fetch_add(1, ::std::sync::atomic::Ordering::Relaxed) }
+    ::std::thread_local! { static ARROW_ORIGIN: ::std::cell::Cell<Option<u64>> = const { ::std::cell::Cell::new(None) }; }
+    pub(super) fn arrow_origin() -> Option<u64> { ARROW_ORIGIN.with(|c| c.take()) }
+    pub(super) fn checked_arrow<T>(origin: u64, call: impl FnOnce() -> T) -> T {
+        struct Restore(Option<u64>); impl Drop for Restore { fn drop(&mut self) { ARROW_ORIGIN.with(|c| c.set(self.0)); } }
+        let _restore = Restore(ARROW_ORIGIN.with(|c| c.replace(Some(origin)))); call()
+    }
     pub(super) struct Origin(Option<u64>);
     impl Origin {
         pub(super) fn enter(origin: Option<u64>) -> Self { Self(CURRENT_ORIGIN.with(|c| c.replace(origin))) }
@@ -49,57 +55,58 @@ mod zr_rt {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let __zr_origin_0 = crate::zr_rt::Origin::enter(None);
-    let f: ::std::boxed::Box<dyn Fn() -> i32 + '_> = ::std::boxed::Box::new(|| { let __zr_origin_1 = crate::zr_rt::Origin::enter(None); 1 / 0 });
+    let __zr_call_origin_0 = crate::zr_rt::arrow_origin();
+    let __zr_origin_1 = crate::zr_rt::Origin::enter(__zr_call_origin_0);
+    let f: ::std::boxed::Box<dyn Fn() -> i32 + '_> = ::std::boxed::Box::new(|| { let __zr_arrow_origin_2 = crate::zr_rt::arrow_origin(); let __zr_origin_3 = crate::zr_rt::Origin::enter(__zr_arrow_origin_2); 1 / 0 });
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_3: {
+            '__zr_blk_5: {
                 let (a, e) = {
-                    let __zr_origin_4 = crate::zr_rt::origin();
+                    let __zr_origin_6 = crate::zr_rt::origin();
                     match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                        let __zr_origin_6 = crate::zr_rt::Origin::enter(Some(__zr_origin_4));
-                        '__zr_blk_7: {
-                            break '__zr_blk_7 (f)();
+                        let __zr_origin_8 = crate::zr_rt::Origin::enter(Some(__zr_origin_6));
+                        '__zr_blk_9: {
+                            break '__zr_blk_9 (f)();
                         }
                     })) {
-                        Ok(__zr_tmp_8) => {
-                            (Some(__zr_tmp_8), None)
+                        Ok(__zr_tmp_10) => {
+                            (Some(__zr_tmp_10), None)
                         },
-                        Err(__zr_tmp_9) => {
-                            if !crate::zr_rt::is_origin(__zr_tmp_9.as_ref(), __zr_origin_4) { ::std::panic::resume_unwind(__zr_tmp_9); }
-                            (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_9.as_ref()) }))
+                        Err(__zr_tmp_11) => {
+                            if !crate::zr_rt::is_origin(__zr_tmp_11.as_ref(), __zr_origin_6) { ::std::panic::resume_unwind(__zr_tmp_11); }
+                            (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_11.as_ref()) }))
                         },
                     }
                 };
                 println!("no");
             }
         })) {
-            Ok(__zr_tmp_10) => {
-                __zr_tmp_10
+            Ok(__zr_tmp_12) => {
+                __zr_tmp_12
             },
-            Err(__zr_tmp_11) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_11.as_ref()) };
-                '__zr_blk_3: {
+            Err(__zr_tmp_13) => {
+                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_13.as_ref()) };
+                '__zr_blk_5: {
                     println!("afuera: {}", e);
                 }
             },
         }
     };
-    let g: ::std::boxed::Box<dyn Fn() -> () + '_> = ::std::boxed::Box::new(|| { let __zr_origin_18 = crate::zr_rt::Origin::enter(None); {
+    let g: ::std::boxed::Box<dyn Fn() -> () + '_> = ::std::boxed::Box::new(|| { let __zr_arrow_origin_14 = crate::zr_rt::arrow_origin(); let __zr_origin_21 = crate::zr_rt::Origin::enter(__zr_arrow_origin_14); {
         let (a, e) = {
-            let __zr_origin_12 = crate::zr_rt::origin();
+            let __zr_origin_15 = crate::zr_rt::origin();
             match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                let __zr_origin_14 = crate::zr_rt::Origin::enter(Some(__zr_origin_12));
-                '__zr_blk_15: {
-                    break '__zr_blk_15 1 / 0;
+                let __zr_origin_17 = crate::zr_rt::Origin::enter(Some(__zr_origin_15));
+                '__zr_blk_18: {
+                    break '__zr_blk_18 1 / 0;
                 }
             })) {
-                Ok(__zr_tmp_16) => {
-                    (Some(__zr_tmp_16), None)
+                Ok(__zr_tmp_19) => {
+                    (Some(__zr_tmp_19), None)
                 },
-                Err(__zr_tmp_17) => {
-                    if !crate::zr_rt::is_origin(__zr_tmp_17.as_ref(), __zr_origin_12) { ::std::panic::resume_unwind(__zr_tmp_17); }
-                    (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_17.as_ref()) }))
+                Err(__zr_tmp_20) => {
+                    if !crate::zr_rt::is_origin(__zr_tmp_20.as_ref(), __zr_origin_15) { ::std::panic::resume_unwind(__zr_tmp_20); }
+                    (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_20.as_ref()) }))
                 },
             }
         };

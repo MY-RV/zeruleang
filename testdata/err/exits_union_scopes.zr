@@ -4,7 +4,7 @@ type Shape = Circle | Rect
 main() {
   shape: Shape = Circle { radius: 1 }
   switch#statement shape {
-    c: Circle => { return#statement c.radius } // ERROR: este scope no devuelve nada
+    c: Circle => { return#statement c.radius }
     r: Rect => {}
   }
   value : i32 = switch#value shape { c: Circle => { break#value }; r: Rect => 1 } // ERROR: falta return

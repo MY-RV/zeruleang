@@ -3,12 +3,12 @@ import { Queue, Topic, CancelToken } from "zr:sync"
 key(queue: Queue<i32>): Queue<i32> { return ref(queue) }
 launch(queue: Queue<i32>, token: CancelToken): Async<i32?> {
   own := ref(queue)
-  return async({ token }) { return own.next() }
+  return async({ token }) { return own.next() } // WARNING: tarea huérfana
 }
 poll(queue: Queue<i32>, token: CancelToken): i32? { return queue.next() }
 launchDirect(queue: Queue<i32>, token: CancelToken): Async<i32?> {
   own := ref(queue)
-  return async({ token }) poll(own, token)
+  return async({ token }) poll(own, token) // WARNING: tarea huérfana
 }
 main() {
   queue := Queue<i32>:new({ size: "unbounded" })

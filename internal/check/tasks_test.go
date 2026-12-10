@@ -1,0 +1,57 @@
+package check
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
+
+func TestTaskCallWarningScopes(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		source     string
+		orphanLine int
+	}{
+		{"rescue belongs to child task", `value(): i32 { return 1 }
+main() {
+ outer := async value()
+ task := async value() rescue { outer.wait(); return 0 }
+ task.wait()
+}`, 3},
+		{"arguments run in caller", `value(): i32 { return 1 }
+read(n: i32): i32 { return n }
+main() {
+ outer := async value()
+ task := async read(outer.result())
+ task.wait()
+}`, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			file, errs := syntax.Parse(tt.source)
+			if len(errs) != 0 {
+				t.Fatal(errs)
+			}
+			file.Path = "tasks.zr"
+			_, diagnostics := Check(file)
+			var orphanLines []int
+			for _, diagnostic := range diagnostics {
+				if diagnostic.Severity != syntax.Warning {
+					t.Fatalf("unexpected error: %v", diagnostic)
+				}
+				if strings.Contains(diagnostic.Msg, "tarea huérfana") {
+					orphanLines = append(orphanLines, diagnostic.Pos.Line)
+				} else {
+					t.Fatalf("unexpected warning: %v", diagnostic)
+				}
+			}
+			if tt.orphanLine == 0 {
+				if len(orphanLines) != 0 {
+					t.Fatalf("caller joined task, orphan warnings on lines %v", orphanLines)
+				}
+			} else if len(orphanLines) != 1 || orphanLines[0] != tt.orphanLine {
+				t.Fatalf("want orphan warning on line %d, got lines %v", tt.orphanLine, orphanLines)
+			}
+		})
+	}
+}

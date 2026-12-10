@@ -36,6 +36,14 @@ func switchKey(x ir.Expr) (string, bool) {
 }
 
 func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.Expr {
+	required := value
+	if s.Label != "" && !value {
+		hint := c.switchHint(s)
+		if hint != ir.Invalid && hint != ir.Void || taskSwitchHasValue(s) {
+			value = true
+			want = ir.Invalid
+		}
+	}
 	if s.Type != nil {
 		want = c.resolveType(s.Type)
 	}
@@ -63,8 +71,8 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	if !value {
 		want = ir.Void
 	}
-	ctx := c.returnContext(s.Label, want, value, true, s.Pos)
-	ctx.valueRequired = value
+	ctx := c.returnContext(s.Label, want, value || s.Label != "", true, s.Pos)
+	ctx.valueRequired = required
 	ctx.explicit = explicit != ir.Invalid
 	ctx.switchScope = true
 	ctx.depth--
@@ -158,6 +166,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 				branch.Body.Stmts = append(branch.Body.Stmts, &ir.ExprStmt{X: c.expr(b.Value, ir.Invalid)})
 			}
 		}
+		branch.Body.Diverges = c.st.dead
 		c.loans = c.loans[:loanCount]
 		c.blockScopes = c.blockScopes[:len(c.blockScopes)-1]
 		c.pop()
@@ -193,10 +202,13 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 				}
 			}
 		}
-		if len(missing) > 0 && !value && !transport {
+		if len(missing) > 0 {
 			c.errf(s.Pos, "switch no cubre %s; agrega las ramas o else", strings.Join(missing, ", "))
 		}
 
+	}
+	if !hasElse && (ir.IsInt(t) || t == ir.String) {
+		c.errf(s.Pos, "switch no cubre todos los valores; agrega else")
 	}
 	out.Exhaustive = hasElse || (t.Kind() == ir.KEnum || t.Kind() == ir.KUnion) && len(missing) == 0 || t == ir.Bool && len(missing) == 0
 	if !out.Exhaustive {
@@ -218,7 +230,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	}
 	if value {
 		body := &ir.Block{}
-		c.finishValue(ctx, body, explicit, s.Pos, "el switch tiene una rama, rescue o caso sin valor", false)
+		c.finishValue(ctx, body, explicit, s.Pos, "el switch tiene una rama, rescue o caso sin valor", !required)
 		out.T = ctx.want
 		out.ValueOrError = valueOrErrorReturns(ctx)
 		if len(body.Stmts) > 0 {
@@ -228,6 +240,12 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		c.st = merge(append([]*state{c.st}, ctx.exits...)...)
 	}
 
+	if out.Rescue != nil {
+		for _, branch := range out.Branches {
+			branch.Body = &ir.Block{Stmts: []ir.Stmt{branch.Body}, Rescue: out.Rescue, Diverges: branch.Body.Diverges && out.Rescue.Body.Diverges}
+		}
+		out.Rescue = nil
+	}
 	return out
 }
 

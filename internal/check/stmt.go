@@ -33,6 +33,13 @@ func (c *checker) block(b *syntax.Block) *ir.Block {
 		c.failureFrames = append(c.failureFrames, failed)
 	}
 	for _, s := range b.Stmts {
+		if b.Arrow && (c.blockReturn == nil || !c.blockReturn.valueRequired) {
+			if r, ok := s.(*syntax.ReturnStmt); ok {
+				if call, ok := r.Value.(*syntax.Call); ok && (isOutputCall(call) || c.typeHint(call) == ir.Void) {
+					s = &syntax.ExprStmt{Pos: r.Pos, X: call}
+				}
+			}
+		}
 		prior := c.refPrelude
 		c.refPrelude = nil
 		st := c.stmt(s)
@@ -197,7 +204,7 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 		}
 		if s.Function && c.taskReturn != nil {
 			if !c.deferAllows(c.taskReturn) {
-				c.errf(s.Pos, "return no sale de un defer; mueve la salida fuera del defer")
+				c.errf(s.Pos, "defer no puede devolver: corre al salir")
 			}
 			prior := c.blockReturn
 			c.blockReturn = c.taskReturn
@@ -209,7 +216,7 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 			for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
 				if s.Label != "" && ctx.name == s.Label || s.Label == "" && ctx.implicit {
 					if !c.deferAllows(ctx) {
-						c.errf(s.Pos, "return no sale de un defer; mueve la salida fuera del defer")
+						c.errf(s.Pos, "defer no puede devolver: corre al salir")
 					}
 					prior := c.blockReturn
 					c.blockReturn = ctx
@@ -224,7 +231,7 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 			}
 		}
 		if c.deferDepth > 0 {
-			c.errf(s.Pos, "return no sale de un defer; mueve la salida fuera del defer")
+			c.errf(s.Pos, "defer no puede devolver: corre al salir")
 		}
 		for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
 			ctx.escaped = true
@@ -289,6 +296,25 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 				}
 			}
 		}
+		if s.Tok == syntax.BREAK && s.Label != "" && c.findLoop(s.Label) == nil {
+			for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
+				if ctx.name != s.Label {
+					continue
+				}
+				if !c.deferAllows(ctx) {
+					c.errf(s.Pos, "break no sale de un defer")
+				}
+				ctx.exits = append(ctx.exits, c.st.copy())
+				c.st.dead = true
+				if ctx.want != ir.Void {
+					ctx.empty = true
+					r := &ir.Return{Label: ctx.label}
+					ctx.returns = append(ctx.returns, r)
+					return r
+				}
+				return &ir.Break{Label: ctx.label}
+			}
+		}
 		word := "break"
 		if s.Tok == syntax.CONTINUE {
 			word = "continue"
@@ -325,11 +351,18 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 		return &ir.Continue{Label: branchLabel}
 
 	case *syntax.Block:
-		ctx := c.returnContext(s.Label, ir.Void, true, false, s.Pos)
+		want := ir.Void
+		if s.Label != "" {
+			want = ir.Invalid
+		}
+		ctx := c.returnContext(s.Label, want, true, false, s.Pos)
 		body := c.block(s)
+		if s.Label != "" {
+			c.finishValue(ctx, body, ir.Invalid, s.Pos, "el bloque puede terminar sin valor", true)
+		}
 		c.closeReturn(ctx)
 		c.st = merge(append(ctx.exits, c.st)...)
-		return &ir.ExprStmt{X: &ir.BlockExpr{T: ir.Void, Body: body, Label: ctx.label}}
+		return &ir.ExprStmt{X: &ir.BlockExpr{T: ctx.want, Body: body, Label: ctx.label}}
 	}
 	panic(fmt.Sprintf("stmt desconocido %T", s))
 }
@@ -492,18 +525,25 @@ func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
 	if s.Rescue != nil {
 		copy := *s
 		copy.Rescue = nil
-		return c.block(&syntax.Block{Pos: s.Pos, End: s.Pos, Stmts: []syntax.Stmt{&copy}, Rescue: s.Rescue})
+		then := *s.Then
+		then.Rescue = s.Rescue
+		copy.Then = &then
+		switch e := s.Else.(type) {
+		case *syntax.Block:
+			other := *e
+			other.Rescue = s.Rescue
+			copy.Else = &other
+		case *syntax.IfStmt:
+			other := *e
+			other.Rescue = s.Rescue
+			copy.Else = &other
+		}
+		return c.ifStmt(&copy)
 	}
 	if s.Label != "" {
-		ctx := c.returnContext(s.Label, ir.Void, false, false, s.Pos)
-		ctx.depth--
-		copy := *s
-		copy.Label = ""
-		st := c.ifStmt(&copy)
-		c.closeReturn(ctx)
-		c.st = merge(append(ctx.exits, c.st)...)
-		return &ir.ExprStmt{X: &ir.BlockExpr{T: ir.Void, Label: ctx.label, Body: &ir.Block{Label: ctx.label, Stmts: []ir.Stmt{st}}}}
+		return &ir.ExprStmt{X: c.ifValue(&syntax.IfExpr{Pos: s.Pos, If: s}, ir.Invalid, false)}
 	}
+
 	out := &ir.If{Cond: c.cond(s.Cond)}
 	before := c.st.copy()
 	c.facts(s.Cond, true)
@@ -513,12 +553,48 @@ func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
 	c.facts(s.Cond, false)
 	switch e := s.Else.(type) {
 	case *syntax.Block:
-		out.Else = c.block(e)
+		if e.Label != "" {
+			parent := c.blockReturn
+			result := c.blockValue(&syntax.BlockExpr{Pos: e.Pos, Body: e}, ir.Invalid, false)
+			out.Else = &ir.Block{Stmts: []ir.Stmt{c.flowValueStmt(result, parent, e.Pos)}}
+		} else {
+			out.Else = c.block(e)
+		}
 	case *syntax.IfStmt:
-		out.Else = c.ifStmt(e)
+		parent := c.blockReturn
+		other := c.ifStmt(e)
+		if e.Label != "" {
+			if expr, ok := other.(*ir.ExprStmt); ok {
+				other = c.flowValueStmt(expr.X, parent, e.Pos)
+			}
+		}
+		if chain, ok := other.(*ir.If); ok {
+			out.Else = chain
+		} else {
+			out.Else = &ir.Block{Stmts: []ir.Stmt{other}}
+		}
 	}
 	c.st = merge(afterThen, c.st)
 	return out
+}
+
+// A tagged branch in a value chain returns its result to the waiting parent.
+func (c *checker) flowValueStmt(x ir.Expr, parent *blockReturn, pos syntax.Pos) ir.Stmt {
+	if parent == nil || !parent.implicit || parent.want == ir.Void || x.Type() == ir.Void {
+		return &ir.ExprStmt{X: x}
+	}
+	if parent.want == ir.Invalid {
+		parent.want = x.Type()
+	} else if !parent.explicit {
+		parent.want = joinValueType(parent.want, x.Type())
+	}
+	c.assignable(x, parent.want, pos)
+	r := &ir.Return{Label: parent.label, Value: x}
+	parent.returns = append(parent.returns, r)
+	parent.exits = append(parent.exits, c.st.copy())
+	parent.hasValue = true
+	c.st.dead = true
+	return r
 }
 
 func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
@@ -541,9 +617,12 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 		}
 		return &ir.ExprStmt{X: c.forExpr(&syntax.ForExpr{Pos: s.Pos, For: s}, ir.Invalid)}
 	}
+	if hint := c.switchHint(&syntax.SwitchExpr{Label: s.Label, Branches: []*syntax.SwitchBranch{{Body: s.Body}}}); s.Label != "" && hint != ir.Invalid && hint != ir.Void && !(c.blockReturn != nil && c.blockReturn.name == s.Label && c.blockReturn.implicit) {
+		return &ir.ExprStmt{X: c.forValue(&syntax.ForExpr{Pos: s.Pos, For: s}, ir.Invalid, false)}
+	}
 	var named *blockReturn
 	if s.Label != "" && !(c.blockReturn != nil && c.blockReturn.name == s.Label && c.blockReturn.implicit) {
-		named = c.returnContext(s.Label, ir.Void, false, false, s.Pos)
+		named = c.returnContext(s.Label, ir.Void, true, false, s.Pos)
 		named.depth--
 		defer func() { c.closeReturn(named) }()
 	}
@@ -859,6 +938,8 @@ func (c *checker) invalidateLoop(b *syntax.Block) {
 				if v := c.lookup(id.Name); v != nil {
 					c.invalidate(v.v)
 				}
+			} else {
+				c.invalidateFieldRoot(s.Target)
 			}
 		case *syntax.MultiStmt:
 			c.invalidateLoopExpr(s.Value)
@@ -934,6 +1015,11 @@ func (c *checker) invalidateLoopExpr(e syntax.Expr) {
 				fn = c.method(st, f.Name, false)
 			}
 		}
+		if fn != nil && fn.Receiver != nil && fn.Receiver.Mode == "&" {
+			if sel, ok := e.Fun.(*syntax.Selector); ok {
+				c.invalidateFieldRoot(sel.X)
+			}
+		}
 		for i, a := range e.Args {
 			if fn != nil && i < len(c.slots[fn]) {
 				s := c.slots[fn][i]
@@ -999,7 +1085,23 @@ func (c *checker) invalidateLoopExpr(e syntax.Expr) {
 	}
 }
 
+func (c *checker) invalidateFieldRoot(x syntax.Expr) {
+	switch x := unparen(x).(type) {
+	case *syntax.Ident:
+		if v := c.lookup(x.Name); v != nil {
+			c.invalidateFields(v.v)
+		}
+	case *syntax.Selector:
+		c.invalidateFieldRoot(x.X)
+	case *syntax.Index:
+		c.invalidateFieldRoot(x.X)
+	}
+}
+
 func (c *checker) invalidatePassed(a syntax.Expr, p *ir.Var) {
+	if p.Mode == "&" {
+		c.invalidateFieldRoot(a)
+	}
 	if id, ok := unparen(a).(*syntax.Ident); ok {
 		if vi := c.lookup(id.Name); vi != nil {
 			c.invalidatePassedRef(&ir.VarRef{Var: vi.v}, p)
@@ -1015,9 +1117,13 @@ func (c *checker) invalidatePassed(a syntax.Expr, p *ir.Var) {
 	}
 }
 func (c *checker) invalidatePassedRef(x ir.Expr, p *ir.Var) {
-	if p.Mode == "&" && p.Type.Kind() == ir.KOptional && !ir.IsCopy(p.Type) {
+	if p.Mode == "&" {
 		if ref, ok := x.(*ir.VarRef); ok && ref.Var.Type == p.Type {
-			c.invalidate(ref.Var)
+			if p.Type.Kind() == ir.KOptional {
+				c.invalidate(ref.Var)
+			} else {
+				c.invalidateFields(ref.Var)
+			}
 		}
 	}
 }

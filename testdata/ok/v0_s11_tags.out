@@ -1,0 +1,21 @@
+2
+3
+nil
+2
+1
+6
+10
+11
+2
+after if
+after for
+nil
+nil
+function cleanup
+9
+body 0
+defer 0 second
+defer 0 first
+body 1
+defer 1 second
+defer 1 first

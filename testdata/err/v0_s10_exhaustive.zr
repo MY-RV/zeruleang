@@ -1,0 +1,11 @@
+enum E { A; B }
+type U = i32 | text
+main() {
+ a := switch E.A { A => 1 } // ERROR: switch no cubre E.B
+ switch E.A { A => stdo.line("a") } // ERROR: switch no cubre E.B
+ u: U = 1
+ b := switch u { n: i32 => n } // ERROR: switch no cubre text
+ switch u { n: i32 => stdo.line(n) } // ERROR: switch no cubre text
+ c := switch 1 { 1 => 2 } // ERROR: agrega else
+ d: i32 = switch true { true => { break }; false => 3 } // ERROR: falta return
+}

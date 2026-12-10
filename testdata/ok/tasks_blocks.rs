@@ -18,6 +18,12 @@ mod zr_rt {
     }
     static NEXT_ORIGIN: ::std::sync::atomic::AtomicU64 = ::std::sync::atomic::AtomicU64::new(1);
     pub(super) fn origin() -> u64 { NEXT_ORIGIN.fetch_add(1, ::std::sync::atomic::Ordering::Relaxed) }
+    ::std::thread_local! { static ARROW_ORIGIN: ::std::cell::Cell<Option<u64>> = const { ::std::cell::Cell::new(None) }; }
+    pub(super) fn arrow_origin() -> Option<u64> { ARROW_ORIGIN.with(|c| c.take()) }
+    pub(super) fn checked_arrow<T>(origin: u64, call: impl FnOnce() -> T) -> T {
+        struct Restore(Option<u64>); impl Drop for Restore { fn drop(&mut self) { ARROW_ORIGIN.with(|c| c.set(self.0)); } }
+        let _restore = Restore(ARROW_ORIGIN.with(|c| c.replace(Some(origin)))); call()
+    }
     pub(super) struct Origin(Option<u64>);
     impl Origin {
         pub(super) fn enter(origin: Option<u64>) -> Self { Self(CURRENT_ORIGIN.with(|c| c.replace(origin))) }
@@ -229,26 +235,28 @@ mod zr_rt {
 }
 
 fn flush() {
-    let __zr_origin_0 = crate::zr_rt::Origin::enter(None);
+    let __zr_call_origin_0 = crate::zr_rt::arrow_origin();
+    let __zr_origin_1 = crate::zr_rt::Origin::enter(__zr_call_origin_0);
     println!("flush");
 }
 
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
-    let __zr_origin_1 = crate::zr_rt::Origin::enter(None);
+    let __zr_call_origin_2 = crate::zr_rt::arrow_origin();
+    let __zr_origin_3 = crate::zr_rt::Origin::enter(__zr_call_origin_2);
     let kind: String = String::from("llm");
     let choice: crate::zr_rt::Task<i32> = {
-        let mut __zr_capture_2 = kind;
+        let mut __zr_capture_4 = kind;
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_3: {
-                break '__zr_blk_3 ('__zr_blk_4: {
-    match __zr_capture_2.as_str() {
+            '__zr_blk_5: {
+                break '__zr_blk_5 ('__zr_blk_6: {
+    match __zr_capture_4.as_str() {
         "llm" => {
-            break '__zr_blk_4 2;
+            break '__zr_blk_6 2;
         },
         _ => {
-            break '__zr_blk_4 1;
+            break '__zr_blk_6 1;
         },
     }
 });
@@ -258,43 +266,32 @@ async fn zr_main() {
     println!("{}", (choice).result().await);
     let ready: bool = true;
     let conditional: crate::zr_rt::Task<i32> = {
-        let mut __zr_capture_5 = ready;
+        let mut __zr_capture_7 = ready;
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_6: {
-                if __zr_capture_5 {
-                    break '__zr_blk_6 3;
+            '__zr_blk_8: {
+                if __zr_capture_7 {
+                    break '__zr_blk_8 3;
                 } else {
-                    break '__zr_blk_6 4;
+                    break '__zr_blk_8 4;
                 }
             }
         })
     };
     println!("{}", (conditional).result().await);
     let branch: crate::zr_rt::Task<i32> = {
-        let mut __zr_capture_7 = ready;
+        let mut __zr_capture_9 = ready;
         crate::zr_rt::thread(move || async move {
-            '__zr_blk_8: {
-                if __zr_capture_7 {
-                    break '__zr_blk_8 5;
+            '__zr_blk_10: {
+                if __zr_capture_9 {
+                    break '__zr_blk_10 5;
                 } else {
-                    break '__zr_blk_8 6;
+                    break '__zr_blk_10 6;
                 }
             }
         })
     };
     println!("{}", (branch).result().await);
     let effect: crate::zr_rt::Task<()> = {
-        let mut __zr_capture_9 = ready;
-        crate::zr_rt::spawn(move || async move {
-            '__zr_blk_10: {
-                if __zr_capture_9 {
-                    flush();
-                }
-            }
-        })
-    };
-    (effect).wait().await;
-    let arrow: crate::zr_rt::Task<()> = {
         let mut __zr_capture_11 = ready;
         crate::zr_rt::spawn(move || async move {
             '__zr_blk_12: {
@@ -304,12 +301,23 @@ async fn zr_main() {
             }
         })
     };
-    (arrow).wait().await;
-    let print: crate::zr_rt::Task<()> = {
+    (effect).wait().await;
+    let arrow: crate::zr_rt::Task<()> = {
         let mut __zr_capture_13 = ready;
         crate::zr_rt::spawn(move || async move {
             '__zr_blk_14: {
                 if __zr_capture_13 {
+                    flush();
+                }
+            }
+        })
+    };
+    (arrow).wait().await;
+    let print: crate::zr_rt::Task<()> = {
+        let mut __zr_capture_15 = ready;
+        crate::zr_rt::spawn(move || async move {
+            '__zr_blk_16: {
+                if __zr_capture_15 {
                     println!("arrow");
                 }
             }
@@ -318,10 +326,10 @@ async fn zr_main() {
     (print).wait().await;
     let jobs: Vec<i32> = vec![1, 2];
     let r#loop: crate::zr_rt::Task<()> = {
-        let mut __zr_capture_15 = jobs;
+        let mut __zr_capture_17 = jobs;
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_16: {
-                '__zr_blk_17: for j in (&(__zr_capture_15)).iter() {
+            '__zr_blk_18: {
+                '__zr_blk_19: for j in (&(__zr_capture_17)).iter() {
                     println!("{}", (*j));
                 }
             }
@@ -330,8 +338,8 @@ async fn zr_main() {
     (r#loop).wait().await;
     let none: crate::zr_rt::Task<()> = {
         crate::zr_rt::thread(move || async move {
-            '__zr_blk_18: {
-                '__zr_blk_19: for i in 0..0 {
+            '__zr_blk_20: {
+                '__zr_blk_21: for i in 0..0 {
                     println!("{}", i);
                 }
             }
@@ -340,21 +348,21 @@ async fn zr_main() {
     (none).wait().await;
     let checkedTask: crate::zr_rt::Task<(Option<i32>, Option<ZrError>)> = {
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_20: {
-                break '__zr_blk_20 ({
-                    let __zr_origin_21 = crate::zr_rt::origin();
+            '__zr_blk_22: {
+                break '__zr_blk_22 ({
+                    let __zr_origin_23 = crate::zr_rt::origin();
                     match crate::zr_rt::catch_future(async {
-                        let __zr_origin_23 = crate::zr_rt::Origin::enter(Some(__zr_origin_21));
-                        '__zr_blk_24: {
-                            break '__zr_blk_24 8;
+                        let __zr_origin_25 = crate::zr_rt::Origin::enter(Some(__zr_origin_23));
+                        '__zr_blk_26: {
+                            break '__zr_blk_26 8;
                         }
                     }).await {
-                        Ok(__zr_tmp_25) => {
-                            (Some(__zr_tmp_25), None)
+                        Ok(__zr_tmp_27) => {
+                            (Some(__zr_tmp_27), None)
                         },
-                        Err(__zr_tmp_26) => {
-                            if !crate::zr_rt::is_origin(__zr_tmp_26.as_ref(), __zr_origin_21) { ::std::panic::resume_unwind(__zr_tmp_26); }
-                            (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_26.as_ref()) }))
+                        Err(__zr_tmp_28) => {
+                            if !crate::zr_rt::is_origin(__zr_tmp_28.as_ref(), __zr_origin_23) { ::std::panic::resume_unwind(__zr_tmp_28); }
+                            (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_28.as_ref()) }))
                         },
                     }
                 });
@@ -366,10 +374,10 @@ async fn zr_main() {
     println!("{}", (err).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let named: crate::zr_rt::Task<i32> = {
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_27: {
-                break '__zr_blk_27 ({
-                    '__zr_blk_28: {
-                        break '__zr_blk_28 9;
+            '__zr_blk_29: {
+                break '__zr_blk_29 ({
+                    '__zr_blk_30: {
+                        break '__zr_blk_30 9;
                     }
                 });
             }
@@ -377,15 +385,15 @@ async fn zr_main() {
     };
     println!("{}", (named).result().await);
     let labelledIf: crate::zr_rt::Task<i32> = {
-        let mut __zr_capture_29 = ready;
+        let mut __zr_capture_31 = ready;
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_30: {
-                break '__zr_blk_30 ({
-                    '__zr_blk_31: {
-                        if __zr_capture_29 {
-                            break '__zr_blk_31 10;
+            '__zr_blk_32: {
+                break '__zr_blk_32 ({
+                    '__zr_blk_33: {
+                        if __zr_capture_31 {
+                            break '__zr_blk_33 10;
                         } else {
-                            break '__zr_blk_31 11;
+                            break '__zr_blk_33 11;
                         }
                     }
                 });
@@ -395,7 +403,7 @@ async fn zr_main() {
     println!("{}", (labelledIf).result().await);
     let control: crate::zr_rt::Task<()> = {
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_32: {
+            '__zr_blk_34: {
                 'rows: for i in 0..4 {
                     if i == 0 {
                         continue 'rows;
@@ -411,18 +419,20 @@ async fn zr_main() {
     (control).wait().await;
     {
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_33: {
-                match crate::zr_rt::catch_future(async {
-                    match 1 {
-                        _ => {
-                            crate::zr_rt::fail(&("switch rescued").to_string(), None);
-                        },
-                    }
-                }).await {
-                    Ok(__zr_tmp_35) => __zr_tmp_35,
-                    Err(__zr_tmp_36) => {
-                        let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_36.as_ref()) };
-                        '__zr_blk_37: {
+            '__zr_blk_35: {
+                match 1 {
+                    _ => {
+                        match crate::zr_rt::catch_future(async {
+                            {
+                                crate::zr_rt::fail(&("switch rescued").to_string(), None);
+                            }
+                        }).await {
+                            Ok(__zr_tmp_37) => {
+                                __zr_tmp_37
+                            },
+                            Err(__zr_tmp_38) => {
+                                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_38.as_ref()) };
+                            },
                         }
                     },
                 }
@@ -431,16 +441,16 @@ async fn zr_main() {
     };
     {
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_38: {
-                '__zr_blk_39: for i in 0..1 {
+            '__zr_blk_39: {
+                '__zr_blk_40: for i in 0..1 {
                     match crate::zr_rt::catch_future(async {
                         crate::zr_rt::fail(&("for rescued").to_string(), None);
                     }).await {
-                        Ok(__zr_tmp_41) => {
-                            __zr_tmp_41
+                        Ok(__zr_tmp_42) => {
+                            __zr_tmp_42
                         },
-                        Err(__zr_tmp_42) => {
-                            let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_42.as_ref()) };
+                        Err(__zr_tmp_43) => {
+                            let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_43.as_ref()) };
                         },
                     }
                 }

@@ -3,15 +3,15 @@ Box.read(t: *Async<i32>): i32 { return this.value + t.result() }
 get<T>(t: *Async<T>): T { return t.result() }
 message() { stdo.line("corto") }
 number(): i32 { return 11 }
-launch(): Async<i32> { return async number() }
-make<T>(value: *T): Async<T> { return async { return value } }
+launch(): Async<i32> { return async number() } // WARNING: tarea huérfana
+make<T>(value: *T): Async<T> { return async { return value } } // WARNING: tarea huérfana
 struct Holder<T> { inner: { task: Async<T> } }
 main() {
   made := make("genérico")
   holder: Holder<text> = Holder { inner: { task: made } }
   stdo.line(holder.inner.task.result())
-  stdo.line(get(async { return 21 }))
-  job := async number()
+  stdo.line(get(async { return 21 })) // WARNING: tarea huérfana
+  job := async number() // WARNING: tarea huérfana
   stdo.line(get(job))
   box := Box { value: 3 }
   stdo.line(box.read(launch()))

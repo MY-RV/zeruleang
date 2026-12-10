@@ -415,15 +415,18 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 	return &ir.Destructure{Vars: vars, Value: c.consume(x, "desarmar", s.Pos), Declare: s.Define}
 }
 func (c *checker) blockExpr(e *syntax.BlockExpr, want ir.Type) ir.Expr {
+	return c.blockValue(e, want, true)
+}
+func (c *checker) blockValue(e *syntax.BlockExpr, want ir.Type, required bool) ir.Expr {
 	explicit := want
 	if want == ir.Invalid {
 		want = c.switchHint(&syntax.SwitchExpr{Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
 	}
 	ctx := c.returnContext(e.Body.Label, want, true, false, e.Pos)
-	ctx.valueRequired = true
+	ctx.valueRequired = required
 	ctx.explicit = explicit != ir.Invalid
 	body := c.block(e.Body)
-	c.finishValue(ctx, body, explicit, e.Pos, "el bloque puede terminar sin valor", false)
+	c.finishValue(ctx, body, explicit, e.Pos, "el bloque puede terminar sin valor", !required)
 	c.closeReturn(ctx)
 	return &ir.BlockExpr{T: ctx.want, Body: body, Label: ctx.label, ValueOrError: valueOrErrorReturns(ctx)}
 }
@@ -431,6 +434,9 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 	ctx := c.blockReturn
 	r := &ir.Return{Label: ctx.label}
 	if s.Value == nil {
+		if !ctx.valueRequired && ctx.want == ir.Invalid {
+			ctx.want = ir.Void
+		}
 		if ctx == c.taskReturn && ctx.want == ir.Invalid {
 			ctx.want = ir.Void
 		}

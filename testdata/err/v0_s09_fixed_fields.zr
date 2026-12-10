@@ -1,0 +1,29 @@
+struct Cell { n!?: i32; mutable?: i32 }
+struct Outer { cell: Cell }
+&Outer.clear() { this.cell = Cell {} }
+mutable(c: Cell) {
+ if c.mutable == nil { return }
+ stdo.line(c.mutable + 1) // ERROR: puede estar vacío
+}
+replace() {
+ c := Cell { n: 1 }
+ if c.n == nil { return }
+ c = Cell {}
+ stdo.line(c.n + 1) // ERROR: puede estar vacío
+}
+indexed() {
+ xs := [Cell { n: 1 }, Cell {}]
+ i := 0
+ if xs[i].n == nil { return }
+ i = 1
+ stdo.line(xs[i].n + 1) // ERROR: puede estar vacío
+}
+loop() {
+ x := Outer { cell: Cell { n: 1 } }
+ if x.cell.n == nil { return }
+ for i in 0..2 {
+  stdo.line(x.cell.n + 1) // ERROR: puede estar vacío
+  x.clear()
+ }
+}
+main() {}

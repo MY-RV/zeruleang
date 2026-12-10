@@ -109,6 +109,11 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	e.deferredOrigin = ""
 	defer func() { e.deferredOrigin = priorDeferred }()
 	e.checked = ""
+	arrowOrigin := ""
+	if e.usesChecked {
+		arrowOrigin = e.fresh("arrow_origin")
+		e.deferredOrigin = arrowOrigin
+	}
 	// El this capturado sigue siendo el receptor de la función exterior.
 	defer func() {
 		e.checked = oldChecked
@@ -126,7 +131,7 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 		body = strings.TrimSpace(e.buffered(func() { e.line("{"); e.stmts(a.Func.Body); e.line("}") }))
 	}
 	if e.usesChecked {
-		body = "{ let " + e.fresh("origin") + " = crate::zr_rt::Origin::enter(None); " + body + " }"
+		body = "{ let " + arrowOrigin + " = crate::zr_rt::arrow_origin(); let " + e.fresh("origin") + " = crate::zr_rt::Origin::enter(" + arrowOrigin + "); " + body + " }"
 	}
 	code := "::std::boxed::Box::new(" + prefix + "|" + strings.Join(ps, ", ") + "| " + body + ")"
 	if a.Own && oldAsync {

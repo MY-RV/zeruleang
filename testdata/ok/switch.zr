@@ -31,10 +31,10 @@ main() {
   1, 2 => stdo.line("pocos")
   else => stdo.line("varios")
  }
- switch n { 1 => stdo.line("no") }
+ switch n { 1 => stdo.line("no"); else => {} }
  s := "hola"
  stdo.line(switch s { "hola", "hi" => "saludo"; else => "otro" })
- switch "bye" { "bye" => stdo.line("despedida") }
+ switch "bye" { "bye" => stdo.line("despedida"); else => {} }
  switch true { true => stdo.line("sí"); false => stdo.line("no") }
  stdo.line("{guard(1)} {guard(3)} {choose(true)} {choose(false)}")
  optional: i32? = switch false { true => 1; false => nil }

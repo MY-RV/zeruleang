@@ -40,15 +40,19 @@ func (c *checker) checked(e *syntax.CheckedExpr, want ir.Type) ir.Expr {
 		if some, ok := x.(*ir.Some); ok {
 			base = some.X
 		}
-		call, ok := base.(*ir.Call)
-		if !ok || call.Func.Body == nil && call.Func.Origin == nil {
-			// Bodies of forward declarations are populated after checking this caller.
-			if !ok || call.Func.Owner != nil && call.Func.Owner.Kind() == ir.KInterface {
-				c.errf(e.Pos, "todavía no: checked necesita el cuerpo de una función nombrada")
+		switch call := base.(type) {
+		case *ir.Call:
+			if call.Func.Owner != nil && call.Func.Owner.Kind() == ir.KInterface {
+				c.errf(e.Pos, "todavía no: checked necesita el cuerpo de una función nombrada o arrow")
 				return bad
 			}
+			call.Checked = true
+		case *ir.Invoke:
+			call.Checked = true
+		default:
+			c.errf(e.Pos, "checked necesita una función o arrow")
+			return bad
 		}
-		call.Checked = true
 		before := c.st.copy()
 		resultType := x.Type()
 		if resultType == ir.Void {
@@ -88,7 +92,8 @@ func (c *checker) checked(e *syntax.CheckedExpr, want ir.Type) ir.Expr {
 	return &ir.Checked{Body: body, Label: ctx.label, T: ctx.want, Partial: ctx.canFall || ctx.want.Kind() == ir.KOptional}
 }
 
-func (c *checker) ifExpr(e *syntax.IfExpr, want ir.Type) ir.Expr {
+func (c *checker) ifExpr(e *syntax.IfExpr, want ir.Type) ir.Expr { return c.ifValue(e, want, true) }
+func (c *checker) ifValue(e *syntax.IfExpr, want ir.Type, required bool) ir.Expr {
 	if e.If.Type != nil {
 		want = c.resolveType(e.If.Type)
 	}
@@ -97,30 +102,31 @@ func (c *checker) ifExpr(e *syntax.IfExpr, want ir.Type) ir.Expr {
 		want = c.ifHint(e.If)
 	}
 	ctx := c.returnContext(e.If.Label, want, true, true, e.Pos)
-	ctx.valueRequired = true
+	ctx.valueRequired = required
 	ctx.explicit = explicit != ir.Invalid
 	ctx.depth--
 	copy := *e.If
-	copy.Label, copy.Type, copy.Rescue = "", nil, nil
-	body := c.block(&syntax.Block{Pos: e.Pos, End: e.Pos, Stmts: []syntax.Stmt{&copy}, Rescue: e.If.Rescue})
-	c.finishValue(ctx, body, explicit, e.Pos, "el if tiene un camino sin return (rama o else ausente)", false)
+	copy.Label, copy.Type = "", nil
+	body := c.block(&syntax.Block{Pos: e.Pos, End: e.Pos, Stmts: []syntax.Stmt{&copy}})
+	c.finishValue(ctx, body, explicit, e.Pos, "el if tiene un camino sin return (rama o else ausente)", !required)
 	c.closeReturn(ctx)
 	return &ir.BlockExpr{T: ctx.want, Label: ctx.label, Body: body, ValueOrError: valueOrErrorReturns(ctx)}
 }
-func (c *checker) forExpr(e *syntax.ForExpr, want ir.Type) ir.Expr {
+func (c *checker) forExpr(e *syntax.ForExpr, want ir.Type) ir.Expr { return c.forValue(e, want, true) }
+func (c *checker) forValue(e *syntax.ForExpr, want ir.Type, required bool) ir.Expr {
 	if e.For.Type != nil {
 		want = c.resolveType(e.For.Type)
 	}
 	explicit := want
 	ctx := c.returnContext(e.For.Label, want, true, false, e.Pos)
-	ctx.valueRequired = true
+	ctx.valueRequired = required
 	ctx.explicit = explicit != ir.Invalid
 	ctx.depth--
 	copy := *e.For
 	copy.Type = nil
 	loop := c.forStmt(&copy)
 	body := &ir.Block{Label: ctx.label, Stmts: []ir.Stmt{loop}}
-	c.finishValue(ctx, body, explicit, e.Pos, "el for puede terminar o salir por break sin return", false)
+	c.finishValue(ctx, body, explicit, e.Pos, "el for puede terminar o salir por break sin return", !required)
 	c.closeReturn(ctx)
 	return &ir.BlockExpr{T: ctx.want, Label: ctx.label, Body: body, ValueOrError: valueOrErrorReturns(ctx)}
 }

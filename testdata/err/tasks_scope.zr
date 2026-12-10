@@ -8,7 +8,7 @@ main() {
     t := async { return#outer 1 } // ERROR: no hay un scope // WARNING: tarea huérfana
   }
   t := async { // WARNING: tarea huérfana
-    defer { return# 1 } // ERROR: return no sale de un defer
+    defer { return# 1 } // ERROR: defer no puede devolver: corre al salir
     return 1
   }
   a: Async<i32> = async { if true { return 1 } } // ERROR: falta return // WARNING: tarea huérfana

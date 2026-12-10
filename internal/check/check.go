@@ -43,7 +43,13 @@ func mergeMoves(a, b movedAt) movedAt {
 }
 
 // state: qué variables ya no tienen valor en este punto del flujo.
+type fieldPlace struct {
+	v    *ir.Var
+	path string
+}
+
 type state struct {
+	fields        map[fieldPlace]bool
 	cursorLoans   map[*ir.Var][]loan
 	staticViews   map[*ir.Var]bool
 	externalLoans map[*ir.Var][]loan
@@ -76,6 +82,10 @@ func (s *state) copy() *state {
 	for a, loans := range s.arrowLoans {
 		n.arrowLoans[a] = loans
 	}
+	n.fields = map[fieldPlace]bool{}
+	for k, v := range s.fields {
+		n.fields[k] = v
+	}
 	n.known = map[*ir.Var]bool{}
 	n.pairs = map[*ir.Var]*ir.Var{}
 	for k, v := range s.known {
@@ -95,12 +105,15 @@ func (s *state) copy() *state {
 
 // merge une caminos: una variable movida en cualquiera queda movida.
 func merge(ss ...*state) *state {
-	out := &state{staticViews: map[*ir.Var]bool{}, cursorLoans: map[*ir.Var][]loan{}, externalLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}, moved: map[*ir.Var]movedAt{}, holes: map[*ir.Var]map[string]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, dead: true}
+	out := &state{fields: map[fieldPlace]bool{}, staticViews: map[*ir.Var]bool{}, cursorLoans: map[*ir.Var][]loan{}, externalLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}, moved: map[*ir.Var]movedAt{}, holes: map[*ir.Var]map[string]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, dead: true}
 	for _, s := range ss {
 		if s.dead {
 			continue
 		}
 		if out.dead {
+			for k, v := range s.fields {
+				out.fields[k] = v
+			}
 			for v, proven := range s.staticViews {
 				out.staticViews[v] = proven
 			}
@@ -111,6 +124,11 @@ func merge(ss ...*state) *state {
 				out.pairs[k] = v
 			}
 		} else {
+			for k, v := range out.fields {
+				if other, ok := s.fields[k]; !ok || other != v {
+					delete(out.fields, k)
+				}
+			}
 			for v := range out.staticViews {
 				if !s.staticViews[v] {
 					delete(out.staticViews, v)
@@ -180,8 +198,27 @@ func (c *checker) invalidate(v *ir.Var) {
 	}
 	invalidateState(c.st, v)
 }
+func (c *checker) invalidateFields(v *ir.Var) {
+	for k := range c.st.fields {
+		if k.v == v {
+			delete(c.st.fields, k)
+		}
+	}
+	for _, frame := range c.failureFrames {
+		for k := range frame.fields {
+			if k.v == v {
+				delete(frame.fields, k)
+			}
+		}
+	}
+}
 func invalidateState(s *state, v *ir.Var) {
 	delete(s.known, v)
+	for k := range s.fields {
+		if k.v == v {
+			delete(s.fields, k)
+		}
+	}
 	if mate := s.pairs[v]; mate != nil {
 		delete(s.pairs, mate)
 		delete(s.pairs, v)

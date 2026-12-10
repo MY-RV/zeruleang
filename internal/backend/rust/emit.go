@@ -843,6 +843,9 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 			typ(x.T)
 		case *ir.Invoke:
+			if x.Checked {
+				e.usesChecked, e.usesRuntime = true, true
+			}
 			expr(x.Fun)
 			for _, a := range x.Args {
 				expr(a)
@@ -1348,11 +1351,14 @@ func (e *emitter) emitFunction(f *ir.Func, checked string) {
 	e.line("%s {", e.fnSignature(f))
 	if e.usesChecked {
 		e.ind++
-		origin := "None"
+		origin := "crate::zr_rt::arrow_origin()"
 		if checked != "" {
 			origin = "Some(" + checked + ")"
 		}
-		e.line("let %s = crate::zr_rt::Origin::enter(%s);", e.fresh("origin"), origin)
+		originValue := e.fresh("call_origin")
+		e.line("let %s = %s;", originValue, origin)
+		e.deferredOrigin = originValue
+		e.line("let %s = crate::zr_rt::Origin::enter(%s);", e.fresh("origin"), originValue)
 		e.ind--
 	}
 	e.stmts(f.Body)
@@ -1381,6 +1387,9 @@ func (e *emitter) stmt(s ir.Stmt) {
 		}
 	case *ir.Switch:
 		e.emitSwitch(s)
+		if s.T != ir.Void {
+			e.line(";")
+		}
 	case *ir.Defer:
 		e.emitDefer(s)
 	case *ir.SharedAssign:
@@ -1897,7 +1906,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return code
 	case *ir.Invoke:
 		var args, prepared []string
-		hasPrepare := false
+		hasPrepare := x.Checked
 		for _, a := range x.Args {
 			if pack, ok := a.(*ir.VariadicArgs); ok {
 				hasPrepare = hasPrepare || len(pack.Prepare) > 0
@@ -1942,6 +1951,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			args = append(args, arg)
 		}
 		code := "(" + fun + ")(" + strings.Join(args, ", ") + ")"
+		if x.Checked {
+			code = "crate::zr_rt::checked_arrow(" + e.checked + ", || " + code + ")"
+		}
 		if len(prepared) > 0 {
 			code = "{ " + strings.Join(prepared, " ") + " " + code + " }"
 		}

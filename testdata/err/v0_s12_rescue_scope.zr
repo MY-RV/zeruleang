@@ -1,0 +1,3 @@
+main() {
+ if true { secret := 1; raise "failure" } rescue { stdo.line(secret) } // ERROR: secret no existe
+}

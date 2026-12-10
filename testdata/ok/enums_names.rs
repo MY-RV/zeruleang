@@ -258,7 +258,8 @@ fn zr_main() {
         "a" => {
             s = ::std::string::String::from("b");
         },
-        _ => {},
+        _ => {
+        },
     }
     println!("{}", s);
     let (stringCase, stringErr) = String::__zr_from_value_24("a");

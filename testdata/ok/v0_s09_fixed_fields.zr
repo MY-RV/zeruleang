@@ -1,0 +1,19 @@
+struct User { name!?: text; flag!?: bool; age?: i32 }
+struct Wrapper { user!: User }
+name(u: User): text {
+ if u.name == nil { return "missing" }
+ return clone u.name
+}
+main() {
+ u := User { name: "Ada", flag: false, age: 7 }
+ if u.name != nil { if u.name != nil { stdo.line(u.name.len()) } }
+ if u.flag != nil { stdo.line(u.flag) }
+ w := Wrapper { user: User { name: "nested" } }
+ if w.user.name == nil { return }
+ stdo.line(w.user.name.len())
+ stdo.line(name(u))
+ stdo.line(name(User {}))
+ age := u.age
+ if age == nil { return }
+ stdo.line(age + 1)
+}

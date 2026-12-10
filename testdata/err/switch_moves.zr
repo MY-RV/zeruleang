@@ -3,7 +3,7 @@ main() {
  x := switch true { true => { return s }; false => "" }
  stdo.line(s) // ERROR: ya no tiene valor
  t := "maybe"
- switch 1 { 0 => { moved := t } }
+ switch 1 { 0 => { moved := t }; else => {} }
  stdo.line(t) // ERROR: ya no tiene valor
  opt: i32? = 1
  if opt == nil { return }

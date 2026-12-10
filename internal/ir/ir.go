@@ -1154,10 +1154,11 @@ type FuncRef struct {
 func (e *FuncRef) Type() Type { return e.T }
 
 type Invoke struct {
-	Mode string
-	Fun  Expr
-	Args []Expr
-	T    *Function
+	Checked bool
+	Mode    string
+	Fun     Expr
+	Args    []Expr
+	T       *Function
 }
 
 func (e *Invoke) Type() Type { return e.T.Ret }

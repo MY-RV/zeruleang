@@ -722,18 +722,20 @@ func (ps *parser) ifStmt() *IfStmt {
 	s := &IfStmt{Pos: t.Pos, Label: t.Label}
 	s.Cond = ps.headExpr()
 	s.Type = ps.blockType()
-	s.Then = ps.branchBlock()
+	s.Then = ps.flowBody()
 	switch {
 	case ps.afterNewlines(ELIF):
 		ps.skipNewlines()
 		s.Else = ps.ifStmt() // elif se lee como if
 	case ps.afterNewlines(ELSE):
 		ps.skipNewlines()
-		ps.next()
+		tag := ps.next().Label
 		if ps.at(IF) {
 			ps.fail(ps.tok().Pos, "en zerulean es 'elif', no 'else if'")
 		}
-		s.Else = ps.branchBlock()
+		b := ps.flowBody()
+		b.Label = tag
+		s.Else = b
 	}
 	s.Rescue = ps.rescue()
 	if s.Then.Rescue != nil {
@@ -781,7 +783,7 @@ func (ps *parser) forStmt() *ForStmt {
 		ps.expect(RPAREN)
 	}
 	s.Type = ps.blockType()
-	s.Body = ps.branchBlock()
+	s.Body = ps.flowBody()
 	return s
 }
 
@@ -1522,6 +1524,24 @@ func (ps *parser) noBehaviorArrow(word string) {
 		ps.fail(ps.tok().Pos, "%s no lleva =>: escribe %s f(…) o %s { … }", word, word, word)
 	}
 }
+
+// Flow headers compose with other headers, but direct calls need explicit syntax.
+func (ps *parser) flowBody() *Block {
+	switch ps.tok().Kind {
+	case LBRACE, ARROW, IF, FOR, SWITCH, ASYNC, THREAD, CHECKED, LOCK, DEFER:
+		return ps.branchBlock()
+	}
+	start := ps.p
+	pos := ps.tok().Pos
+	ps.postfix(ps.primary())
+	var call strings.Builder
+	for _, token := range ps.toks[start:ps.p] {
+		call.WriteString(token.Text)
+	}
+	ps.fail(pos, "usa { %s } o => %s", call.String(), call.String())
+	return nil
+}
+
 func (ps *parser) branchBlock() *Block {
 	if ps.at(LBRACE) {
 		return ps.block()

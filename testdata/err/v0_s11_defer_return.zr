@@ -1,0 +1,9 @@
+f(): i32 {
+ defer { return 1 } // ERROR: defer no puede devolver: corre al salir
+ return 2
+}
+main() {
+ if#outer true {
+  f := () => { return#outer 1 } // ERROR: no hay un scope con #outer
+ }
+}

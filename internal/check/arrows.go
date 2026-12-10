@@ -75,6 +75,7 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 	}
 	inner.scope = &scope{parent: c.scope, vars: map[string]*varInfo{}}
 	inner.st = c.st.copy()
+	inner.st.fields = nil
 	inner.loops, inner.loans, inner.blockReturn, inner.blockScopes = nil, nil, nil, nil
 	inner.taskReturn = nil
 	inner.failureFrames, inner.deferReturns, inner.deferLoops = nil, nil, nil

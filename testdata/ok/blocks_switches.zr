@@ -1,16 +1,16 @@
 enum K { A; B }
 id<T>(x: T): T { return x }
 main() {
- stdo.line(id(switch 2 { 1 => 4 }))
+ stdo.line(id(switch 2 { 1 => 4; else => nil }))
  typed := for n in [1] switch n: i64 { 1 => 7; else => 8 }
  stdo.line(typed)
- a := switch K.A { A => 1 }
+ a := switch K.A { A => 1; B => nil }
  stdo.line(a)
- b := switch false { true => 2 }
+ b := switch false { true => 2; false => nil }
  stdo.line(b)
  c := switch 1 { 1 => { break }; else => 3 }
  stdo.line(c)
- d := switch 1: i64? { 1 => 4 }
+ d := switch 1: i64? { 1 => 4; else => nil }
  stdo.line(d)
  e := for n in [1] switch n { 1 => { return 5 }; else => {} }
  stdo.line(e)

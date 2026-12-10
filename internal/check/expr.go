@@ -25,6 +25,13 @@ func (c *checker) cond(e syntax.Expr) ir.Expr {
 
 // optionalExpr conserva el tipo declarado para preguntas sobre presencia.
 func (c *checker) optionalExpr(e syntax.Expr) ir.Expr {
+	if sel, ok := unparen(e).(*syntax.Selector); ok && !sel.Optional {
+		x := c.field(sel, true)
+		if unwrap, ok := x.(*ir.Unwrap); ok {
+			return unwrap.X
+		}
+		return x
+	}
 	if id, ok := unparen(e).(*syntax.Ident); ok {
 		if vi := c.lookup(id.Name); vi != nil && vi.v.Type.Kind() == ir.KOptional {
 			c.use(vi, id.Pos)
@@ -92,6 +99,10 @@ func (c *checker) emptyError(x ir.Expr, p syntax.Pos) {
 // facts agrega las pruebas verdaderas en el camino elegido.
 func (c *checker) facts(e syntax.Expr, truth bool) {
 	switch e := unparen(e).(type) {
+	case *syntax.Selector:
+		if truth || c.field(e, false).Type() != ir.OptionalOf(ir.Bool) {
+			c.fieldPresence(e, truth)
+		}
 	case *syntax.Ident:
 		vi := c.lookup(e.Name)
 		if vi != nil {
@@ -122,8 +133,44 @@ func (c *checker) facts(e syntax.Expr, truth bool) {
 		}
 		if id, ok := x.(*syntax.Ident); ok {
 			c.presence(id, truth == (e.Op == syntax.NEQ))
+		} else if sel, ok := x.(*syntax.Selector); ok {
+			c.fieldPresence(sel, truth == (e.Op == syntax.NEQ))
 		}
 	}
+}
+
+func (c *checker) syntaxFieldPlace(e syntax.Expr) (fieldPlace, bool) {
+	switch x := unparen(e).(type) {
+	case *syntax.Ident:
+		if vi := c.lookup(x.Name); vi != nil {
+			return fieldPlace{v: vi.v}, true
+		}
+	case *syntax.Selector:
+		if key, ok := c.syntaxFieldPlace(x.X); ok {
+			if key.path != "" {
+				key.path += "."
+			}
+			key.path += x.Name
+			return key, true
+		}
+	}
+	return fieldPlace{}, false
+}
+
+func (c *checker) fieldPresence(sel *syntax.Selector, present bool) {
+	x := c.field(sel, false)
+	f, ok := x.(*ir.FieldRef)
+	if !ok || !f.Field.Fixed || f.Type().Kind() != ir.KOptional {
+		return
+	}
+	v, path := place(f)
+	if v == nil || strings.Contains(path, "[]") {
+		return
+	}
+	if c.st.fields == nil {
+		c.st.fields = map[fieldPlace]bool{}
+	}
+	c.st.fields[fieldPlace{v, path}] = present
 }
 
 func (c *checker) presence(id *syntax.Ident, present bool) {
@@ -1523,6 +1570,13 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 		if st, ok := sharedContent(c.typeHint(e.X)).(*ir.Struct); ok {
 			if f := st.FieldByName(e.Name); f != nil {
+				if f.Fixed {
+					if o, ok := f.Type.(*ir.Optional); ok {
+						if key, ok := c.syntaxFieldPlace(e); ok && c.st.fields[key] {
+							return o.Elem
+						}
+					}
+				}
 				return f.Type
 			}
 		}

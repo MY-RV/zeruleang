@@ -15,7 +15,7 @@ main() {
   stdo.line(cpu.result())
   recovery := async stop() rescue(e) { return 13 }
   stdo.line(recovery.result())
-  child := async { return 14 }
+  child := async { return 14 } // WARNING: tarea huérfana
   parent := async waiting(child)
   stdo.line(parent.result())
   directPrint := thread stdo.line("direct print")

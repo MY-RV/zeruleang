@@ -144,9 +144,7 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 		want = c.resolveType(s.Type)
 		value = true
 	}
-	if s.Label != "" {
-		value = true
-	}
+
 	old := c.locks
 	c.locks = append(append([]*ir.SharedAccess{}, old...), a)
 	defer func() { c.locks = old }()
@@ -157,7 +155,16 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 		result := c.blockExpr(&syntax.BlockExpr{Pos: s.Pos, Body: &b}, want).(*ir.BlockExpr)
 		out.Body, out.Label, out.T = result.Body, result.Label, result.T
 	} else {
-		out.Body = c.block(s.Body)
+		if s.Label != "" {
+			ctx := c.returnContext(s.Label, ir.Invalid, false, false, s.Pos)
+			out.Body = c.block(s.Body)
+			c.finishValue(ctx, out.Body, ir.Invalid, s.Pos, "el lock puede terminar sin valor", true)
+			c.closeReturn(ctx)
+			out.Label, out.T = ctx.label, ctx.want
+			out.Value = ctx.want != ir.Void
+		} else {
+			out.Body = c.block(s.Body)
+		}
 	}
 	return out
 }

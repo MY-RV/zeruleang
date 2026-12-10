@@ -26,7 +26,7 @@ main() {
   stdo.line("{box.e} {box2.e}")
   stdo.line("{f(true)} {f(false)}")
   s := "a"
-  switch s { "a" => { s = "b" } }
+  switch s { "a" => { s = "b" }; else => {} }
   stdo.line(s)
   stringCase, stringErr := String:fromValue("a")
   if stringErr != nil { return }

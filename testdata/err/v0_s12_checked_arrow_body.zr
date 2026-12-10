@@ -1,0 +1,1 @@
+main() { checked => 1 } // ERROR: checked no lleva =>

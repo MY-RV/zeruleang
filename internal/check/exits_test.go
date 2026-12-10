@@ -76,7 +76,7 @@ func TestFailureDiagnostics(t *testing.T) {
 		{`main() { raise 1 }`, "raise necesita"},
 		{`main() { x := checked: i32 { stdo.line("x") } }`, "falta return"},
 		{`main() { x := 1; stdo.line(x?.a) }`, "?. necesita un opcional"},
-		{`main() { defer { return } }`, "return no sale de un defer"},
+		{`main() { defer { return } }`, "defer no puede devolver: corre al salir"},
 	}
 	for _, tt := range cases {
 		t.Run(tt.want, func(t *testing.T) {
@@ -100,7 +100,7 @@ func TestValuedBlockPartialReturnsAndDivergence(t *testing.T) {
 		{"scope_partial", `{ if true { return 1 } }`, ir.OptionalOf(ir.I32)},
 		{"if_partial", `if true { return 1 }`, ir.OptionalOf(ir.I32)},
 		{"for_partial", `for n in [1] { return n }`, ir.OptionalOf(ir.I32)},
-		{"switch_partial", `switch 1 { 1 => 4 }`, ir.OptionalOf(ir.I32)},
+		{"switch_partial", `switch 1 { 1 => 4; else => {} }`, ir.OptionalOf(ir.I32)},
 		{"scope_loop", `{ for {} }`, ir.Never},
 		{"scope_raise", `{ raise "failure" }`, ir.Never},
 		{"if_raises", `if true => raise "first" else => raise "second"`, ir.Never},
@@ -230,5 +230,21 @@ func TestDeferredBoundaryAndLocalControl(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("crossing deferred boundary accepted: %v", errs)
+	}
+}
+
+func TestSwitchRescuePreservesBranchDivergence(t *testing.T) {
+	p, errs := checkedSource(t, `main() {
+  value := switch true { true => 1; false => 0 } rescue => 2
+  stdo.line(value)
+ }`)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	sw := p.Funcs[0].Body.Stmts[0].(*ir.Let).Value.(*ir.Switch)
+	for i, branch := range sw.Branches {
+		if !branch.Body.Diverges {
+			t.Errorf("branch %d can incorrectly fall through after its value or rescue return", i)
+		}
 	}
 }

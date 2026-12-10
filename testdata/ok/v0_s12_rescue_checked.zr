@@ -1,0 +1,40 @@
+bad(): bool { raise "header" }
+argFail(): i8 { raise "argument" }
+boom(n: i8): i8 { return n * 2i8 }
+main() {
+ {
+  if bad() { stdo.line("unreachable") } rescue { stdo.line("wrong condition rescue") }
+ } rescue { stdo.line("outer condition") }
+ {
+  if false {} elif bad() {} else {} rescue { stdo.line("wrong elif rescue") }
+ } rescue { stdo.line("outer elif") }
+ if true { raise "body" } rescue { stdo.line("inner body") }
+ {
+  for bad() {} rescue { stdo.line("wrong loop rescue") }
+ } rescue { stdo.line("outer loop") }
+ for i in 0..1 { raise "iteration" } rescue { stdo.line("inner loop") }
+ f := (n: i8): i8 => n * 2i8
+ arg := (n: i8): i8 => n
+ v, e := checked f(arg(100i8))
+ stdo.line(v)
+ stdo.line(e != nil)
+ g := (n: i8): i8 => boom(n)
+ {
+  _, err := checked g(100i8)
+  stdo.line("wrong callee checked")
+ } rescue { stdo.line("outer callee") }
+ {
+  _, err := checked { return f(100i8) }
+  stdo.line("wrong block checked")
+ } rescue { stdo.line("outer block") }
+ named := boom
+ _, namedErr := checked named(100i8)
+ stdo.line(namedErr != nil)
+ {
+  _, err := checked f(argFail())
+ } rescue { stdo.line("argument failure") }
+ _, again := checked f(100i8)
+ stdo.line(again != nil)
+ value := if true => 1 / 0 rescue => 12
+ stdo.line(value)
+}

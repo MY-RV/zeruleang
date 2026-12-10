@@ -47,9 +47,10 @@ fn main() {
         1 => {
             break '__zr_blk_4 Some(4);
         },
-        _ => {},
+        _ => {
+            break '__zr_blk_4 None;
+        },
     }
-    None
 })))).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let typed: Option<i64> = {
         '__zr_blk_5: {
@@ -72,9 +73,10 @@ fn main() {
         K::A => {
             break '__zr_blk_7 Some(1);
         },
-        _ => {},
+        K::B => {
+            break '__zr_blk_7 None;
+        },
     }
-    None
 });
     println!("{}", (a).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let b: Option<i32> = ('__zr_blk_8: {
@@ -82,9 +84,10 @@ fn main() {
         true => {
             break '__zr_blk_8 Some(2);
         },
-        _ => {},
+        false => {
+            break '__zr_blk_8 None;
+        },
     }
-    None
 });
     println!("{}", (b).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let c: Option<i32> = ('__zr_blk_9: {
@@ -104,9 +107,10 @@ fn main() {
         1 => {
             break '__zr_blk_10 Some(4i64);
         },
-        _ => {},
+        _ => {
+            break '__zr_blk_10 None;
+        },
     }
-    None
 });
     println!("{}", (d).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let e: Option<i32> = {
