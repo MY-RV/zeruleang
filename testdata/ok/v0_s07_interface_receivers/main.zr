@@ -1,0 +1,6 @@
+import { Named, User } from "./model"
+extend { inspect, consume } from "./ops.ext"
+main() {
+ u := User { n: 2 }; stdo.line(u.inspect()); stdo.line(u.consume())
+ n: Named = User { n: 4 }; stdo.line(n.inspect()); stdo.line(n.consume())
+}

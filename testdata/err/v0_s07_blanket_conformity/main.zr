@@ -1,0 +1,18 @@
+import { Named, Item } from "./model"
+extend { greet, echo } from "./ops.ext"
+interface Greetable { greet(): text }
+show<T: Named>(x: T): text => x.greet()
+showGreet<T: Greetable>(x: T): text => x.greet()
+main() {
+ x := Item { name: "concrete" }
+ stdo.line(x.greet())
+ stdo.line(x.name)
+ stdo.line(show(x))
+ stdo.line(showGreet(x)) // ERROR: una extensión no hace que
+ y: Named = Item { name: "erased" }
+ stdo.line(y.greet())
+ stdo.line(y.greet())
+ z: Greetable = Item { name: "adapter" } // ERROR: una extensión no hace que
+ stdo.line(z.greet())
+ stdo.line(y.echo(y))
+}

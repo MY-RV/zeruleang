@@ -1,0 +1,2 @@
+import { Named } from "./model"
+Named.label(): i32 => this.read()

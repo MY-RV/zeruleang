@@ -222,12 +222,16 @@ func (ps *parser) importDecl() *ImportDecl {
 }
 
 func (ps *parser) topDecl(vis string) *FuncDecl {
+	var receiverParams []*TypeParam
+	if ps.at(LSS) {
+		receiverParams = ps.typeParams()
+	}
 	mark := ""
 	if ps.at(AND) || ps.at(MUL) {
 		mark = ps.next().Text
 	}
 	t := ps.tok()
-	fd := &FuncDecl{Pos: t.Pos, Vis: vis}
+	fd := &FuncDecl{Pos: t.Pos, Vis: vis, ReceiverParams: receiverParams}
 	if ps.interfaceSignature && ps.at(LBRACK) {
 		fd.Name, fd.Protocol = ps.methodName()
 	} else {
@@ -241,6 +245,11 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 	}
 	if ps.at(LSS) {
 		fd.TypeParams = ps.typeParams()
+	}
+	for ps.at(LBRACK) && ps.peek(1) == RBRACK {
+		ps.next()
+		ps.next()
+		t.Text += "[]"
 	}
 	if ps.at(DOT) || ps.at(COLON) {
 		fd.Receiver = t.Text
@@ -807,7 +816,7 @@ func precOf(k Kind) int {
 		return 2
 	case LAND:
 		return 3
-	case EQL, NEQ, LSS, LEQ, GTR, GEQ:
+	case EQL, IDENTICAL, NEQ, LSS, LEQ, GTR, GEQ:
 		return 4
 	case AS:
 		return 5

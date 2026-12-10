@@ -315,6 +315,8 @@ func CheckProgramWithExternals(files []*syntax.File, external map[string]*ir.Ext
 			if d.Receiver == "" {
 				continue
 			}
+			c.typeParams = map[string]*ir.TypeParam{}
+			receiverParams := c.makeTypeParams(d.ReceiverParams)
 			owner := c.ownerType(d.Receiver)
 			if owner == nil {
 				c.errf(d.Pos, "tipo desconocido %s", d.Receiver)
@@ -343,8 +345,11 @@ func CheckProgramWithExternals(files []*syntax.File, external map[string]*ir.Ext
 			if owner.Kind() == ir.KInterface {
 				extension = true
 			}
-			if extension && (d.ReceiverMark != "" || d.Associated || d.Protocol) {
-				c.errf(d.Pos, "una extensión solo lee; quita la marca, : o el protocolo")
+			if extension && !strings.HasSuffix(file.Path, ".ext.zr") {
+				c.errf(d.Pos, "las extensiones van en un archivo .ext.zr")
+			}
+			if extension && (d.Associated || d.Protocol) {
+				c.errf(d.Pos, "una extensión no declara métodos asociados ni protocolos")
 				continue
 			}
 			if extension {
@@ -370,7 +375,7 @@ func CheckProgramWithExternals(files []*syntax.File, external map[string]*ir.Ext
 				c.errf(d.Pos, "%s ya existe en %s", d.Name, d.Receiver)
 				continue
 			}
-			fn := &ir.Func{Name: d.Name, Owner: owner, Associated: d.Associated, Vis: visibility(d.Vis, fallback), Module: c.module, Ret: ir.Void, Extension: extension, Protocol: d.Protocol}
+			fn := &ir.Func{ReceiverParams: receiverParams, Name: d.Name, Owner: owner, Associated: d.Associated, Vis: visibility(d.Vis, fallback), Module: c.module, Ret: ir.Void, Extension: extension, Protocol: d.Protocol}
 			c.typeParams = c.functionTypes(fn)
 			fn.TypeParams = c.makeTypeParams(d.TypeParams)
 			if !d.Associated {
@@ -772,6 +777,45 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 			f = ext
 		}
 	}
+	if !associated {
+		var generic *ir.Func
+		for target, ms := range c.extensions {
+			ext := ms[name]
+			if ext == nil || len(ext.ReceiverParams) == 0 {
+				continue
+			}
+			sub := map[*ir.TypeParam]ir.Type{}
+			inferType(target, owner, sub)
+			if ir.Substitute(target, sub) != owner {
+				continue
+			}
+			complete := true
+			for _, p := range ext.ReceiverParams {
+				if sub[p] == nil {
+					complete = false
+				}
+			}
+			if !complete {
+				continue
+			}
+			if f != nil && f != ext || generic != nil {
+				if c.methodAmbiguities == nil {
+					c.methodAmbiguities = map[methodKey]bool{}
+				}
+				c.methodAmbiguities[methodKey{owner, name}] = true
+				return nil
+			}
+			generic = c.specialize(ext, sub)
+		}
+		if generic != nil {
+			key := methodKey{owner, name}
+			if c.interfaceExtension(owner, name) != nil || c.methodAmbiguities[key] {
+				c.methodAmbiguities[key] = true
+				return nil
+			}
+			return generic
+		}
+	}
 	if f != nil && owner != base {
 		return c.specializeOwner(f, owner)
 	}
@@ -897,6 +941,15 @@ func (c *checker) signatureVisible(fn *ir.Func, p syntax.Pos) {
 }
 
 func (c *checker) ownerType(name string) ir.Type {
+	if strings.HasSuffix(name, "[]") {
+		if elem := c.ownerType(strings.TrimSuffix(name, "[]")); elem != nil {
+			return ir.ArrayOf(elem)
+		}
+		return nil
+	}
+	if t := c.typeParams[name]; t != nil {
+		return t
+	}
 	if i := c.interfaces[name]; i != nil {
 		return i
 	}

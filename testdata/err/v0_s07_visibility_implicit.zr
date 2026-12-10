@@ -1,0 +1,23 @@
+pub interface PubContract { read(): i32 }
+struct PubPrv { n: i32 }
+prv PubPrv.read(): i32 => this.n
+struct PubLoc { n: i32 }
+loc PubLoc.read(): i32 => this.n
+struct PubItn { n: i32 }
+itn PubItn.read(): i32 => this.n
+itn interface ItnContract { read(): i32 }
+struct ItnPrv { n: i32 }
+prv ItnPrv.read(): i32 => this.n
+struct ItnLoc { n: i32 }
+loc ItnLoc.read(): i32 => this.n
+loc interface LocContract { read(): i32 }
+struct LocPrv { n: i32 }
+prv LocPrv.read(): i32 => this.n
+main() {
+ value0: PubContract = PubPrv { n: 0 } // ERROR: tiene visibilidad
+ value1: PubContract = PubLoc { n: 1 } // ERROR: tiene visibilidad
+ value2: PubContract = PubItn { n: 2 } // ERROR: tiene visibilidad
+ value3: ItnContract = ItnPrv { n: 3 } // ERROR: tiene visibilidad
+ value4: ItnContract = ItnLoc { n: 4 } // ERROR: tiene visibilidad
+ value5: LocContract = LocPrv { n: 5 } // ERROR: tiene visibilidad
+}

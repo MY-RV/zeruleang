@@ -2,17 +2,8 @@
 // Generado por zer desde main.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case)]
-use crate::contracts::Labeled as Named;
 use crate::contracts::Textual;
 use crate::model::Item;
-
-fn show<T: ::std::clone::Clone + 'static + Named>(x: &T) -> String {
-    return Named::label(x);
-}
-
-fn forward<T: ::std::clone::Clone + 'static + Named>(x: &T) -> String {
-    return show::<T>(x);
-}
 
 fn describeText<T: ::std::clone::Clone + 'static + Textual>(x: &T) -> String {
     return Textual::__zr_contract_protocol(x);
@@ -20,15 +11,9 @@ fn describeText<T: ::std::clone::Clone + 'static + Textual>(x: &T) -> String {
 
 fn main() {
     let item: Item = Item { n: 3 };
-    println!("{}", forward::<Item>(&(item)));
-    println!("{}", show::<i32>(&(4)));
+    println!("{}", crate::ops_ext::ZrExtensionDescribe::describe(&(item)));
+    println!("{}", crate::ops_ext::ZrExtensionDescribe2::describe(&(4)));
     println!("{}", describeText::<Item>(&(item)));
-    let value: ::std::boxed::Box<dyn Named> = ::std::boxed::Box::new(Item { n: 5 });
-    println!("{}", Named::label(::std::convert::AsRef::<dyn Named>::as_ref(&value)));
-    let values: Vec<::std::boxed::Box<dyn Named>> = vec![::std::boxed::Box::new(Item { n: 6 }), ::std::boxed::Box::new(7)];
-    for v in (&(values)).iter() {
-        println!("{}", Named::label(::std::convert::AsRef::<dyn Named>::as_ref(v)));
-    }
 }
 
 mod contracts {
@@ -68,14 +53,6 @@ mod contracts {
         fn __zr_tmp_7(&mut self) -> &mut dyn Textual { &mut **self }
         fn __zr_contract_protocol(&self) -> String { Textual::__zr_contract_protocol(&**self) }
     }
-
-    impl Labeled for i32 {
-        fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Labeled> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-        fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-        fn __zr_tmp_2(&self) -> &dyn Labeled { self }
-        fn __zr_tmp_3(&mut self) -> &mut dyn Labeled { self }
-        fn label(&self) -> String { crate::ops_ext::ZrExtensionDescribe2::describe(self) }
-    }
 }
 
 mod model {
@@ -89,14 +66,6 @@ mod model {
         pub(crate) fn __zr_string(&self) -> String {
             return format!("item:{}", self.n);
         }
-    }
-
-    impl crate::contracts::Labeled for Item {
-        fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn crate::contracts::Labeled> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-        fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-        fn __zr_tmp_2(&self) -> &dyn crate::contracts::Labeled { self }
-        fn __zr_tmp_3(&mut self) -> &mut dyn crate::contracts::Labeled { self }
-        fn label(&self) -> String { crate::ops_ext::ZrExtensionDescribe::describe(self) }
     }
 
     impl crate::contracts::Textual for Item {

@@ -65,18 +65,19 @@ type FieldDecl struct {
 }
 
 type FuncDecl struct {
-	TypeParams   []*TypeParam
-	ReceiverArgs []*TypeExpr
-	Protocol     bool
-	Receiver     string
-	ReceiverMark string
-	Associated   bool
-	Pos          Pos
-	Vis          string // "", "pub", "prv", "loc", "itn"
-	Name         string
-	Params       []*Param
-	Ret          *TypeExpr // nil = no devuelve nada
-	Body         *Block
+	TypeParams     []*TypeParam
+	ReceiverParams []*TypeParam
+	ReceiverArgs   []*TypeExpr
+	Protocol       bool
+	Receiver       string
+	ReceiverMark   string
+	Associated     bool
+	Pos            Pos
+	Vis            string // "", "pub", "prv", "loc", "itn"
+	Name           string
+	Params         []*Param
+	Ret            *TypeExpr // nil = no devuelve nada
+	Body           *Block
 }
 
 type TypeDecl struct {

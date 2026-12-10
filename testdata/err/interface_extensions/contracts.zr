@@ -1,0 +1,2 @@
+itn interface Labeled { label(): text }
+itn interface Textual { [text](): text }

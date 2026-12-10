@@ -131,15 +131,29 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 	}
 	var selected []*ir.Func
 	for _, expected := range i.Methods {
-		got := c.method(st, expected.Name, false)
+		base := st
+		if owner, ok := st.(*ir.Struct); ok && owner.Base != nil {
+			base = owner.Base
+		}
+		got := c.methods[base][expected.Name]
+		if got != nil && base != st {
+			got = c.specializeOwner(got, st)
+		}
 		if got == nil {
+			if ext := c.method(st, expected.Name, false); ext != nil && ext.Extension {
+				return fail("una extensión no hace que %s cumpla %s: declara el método junto al tipo", st.String(), i.Name)
+			}
 			return fail("falta el método %s()", expected.Name)
+		}
+		if got.Associated || got.Receiver == nil {
+			return fail("%s() necesita un método de instancia", expected.Name)
 		}
 		if got.Receiver.Mode != "" {
 			return fail("%s() necesita receptor prestado", expected.Name)
 		}
-		if got.Vis == "prv" && (c.fn == nil || c.fn.Owner != st) || got.Vis == "loc" && got.Module != c.module {
-			return fail("%s() no es visible en este archivo; usa itn o pub", expected.Name)
+		rank := map[string]int{"prv": -1, "loc": 0, "itn": 1, "pub": 2}
+		if got.Vis == "prv" || rank[got.Vis] < rank[i.Vis] {
+			return fail("%s() tiene visibilidad %s; necesita al menos %s", expected.Name, got.Vis, i.Vis)
 		}
 		if len(got.Params) != len(expected.Params) || got.Ret != substituteSelf(expected.Ret, selfType(st)) {
 			return fail("firma incompatible de %s(); revisa parámetros y retorno", expected.Name)

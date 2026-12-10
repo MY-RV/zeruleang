@@ -1,0 +1,4 @@
+struct Value { n: i32 }
+Value.[text](): text => "value:{this.n}"
+Value.text(): text => "method"
+main() { v := Value { n: 3 }; stdo.line("{v}"); stdo.line(v.text()) }

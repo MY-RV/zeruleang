@@ -1,4 +1,4 @@
 import { Item, Named } from "./model"
 extend { describe } from "./a.ext"
 show<T: Named>(x: T): text => x.describe()
-itn runA(): text => show(Item {})
+itn runA(): text => show(Item {}) // ERROR: una extensión no hace que

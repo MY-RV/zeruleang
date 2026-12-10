@@ -192,7 +192,7 @@ func (c *checker) checkOperands(x, y syntax.Expr, want ir.Type, hold bool) (ir.E
 
 var binOps = map[syntax.Kind]string{
 	syntax.ADD: "+", syntax.SUB: "-", syntax.MUL: "*", syntax.QUO: "/", syntax.REM: "%",
-	syntax.EQL: "==", syntax.NEQ: "!=", syntax.LSS: "<", syntax.LEQ: "<=", syntax.GTR: ">",
+	syntax.IDENTICAL: "===", syntax.EQL: "==", syntax.NEQ: "!=", syntax.LSS: "<", syntax.LEQ: "<=", syntax.GTR: ">",
 	syntax.GEQ: ">=", syntax.AND: "&", syntax.OR: "|", syntax.XOR: "^", syntax.SHL: "<<", syntax.SHR: ">>", syntax.LAND: "&&", syntax.LOR: "||",
 }
 
@@ -533,6 +533,23 @@ func (c *checker) ident(e *syntax.Ident) ir.Expr {
 }
 
 func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
+	if e.Op == syntax.IDENTICAL {
+		x, y := c.expr(e.X, ir.Invalid), c.expr(e.Y, ir.Invalid)
+		if x.Type() == ir.Invalid || y.Type() == ir.Invalid {
+			return bad
+		}
+		left, lok := x.Type().(*ir.Ref)
+		right, rok := y.Type().(*ir.Ref)
+		if !lok || !rok {
+			c.errf(e.Pos, "=== es solo para ref; usa ==")
+			return bad
+		}
+		if left.Elem != right.Elem {
+			c.errf(e.Pos, "=== necesita llaves ref del mismo tipo; llegaron %s y %s", x.Type(), y.Type())
+			return bad
+		}
+		return &ir.Binary{Op: "===", X: x, Y: y, T: ir.Bool}
+	}
 	if e.Op == syntax.COALESCE {
 		x := c.expr(e.X, ir.Invalid)
 		o, ok := x.Type().(*ir.Optional)
@@ -995,6 +1012,16 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 		return bad
 	}
+	if len(fn.ReceiverParams) > 0 && recv != nil {
+		origin := methodOrigin(fn)
+		sub := map[*ir.TypeParam]ir.Type{}
+		inferType(origin.Owner, recv.Type(), sub)
+		var args []ir.Type
+		for _, p := range fn.ReceiverParams {
+			args = append(args, sub[p])
+		}
+		c.checkConstraints(fn.ReceiverParams, args, e.Pos)
+	}
 	fn = c.inferOwner(fn, e.Args, want, e.Pos)
 	fn = c.genericCall(fn, explicit, e.Args, want, e.Pos)
 	if fn.Owner != nil {
@@ -1022,6 +1049,10 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 		if field, ok := x.(*ir.FieldRef); ok && field.Field.Optional && mode == "*" {
 			return c.consumeCall(x, fn.Name+"()", p)
+		}
+		if mode == "&" && fn.Extension && x == recv && ir.IsCopy(x.Type()) {
+			c.mutable(x, p)
+			return x
 		}
 		if ir.IsCopy(x.Type()) && (x.Type().Kind() != ir.KStruct || mode == "*") {
 			return x
@@ -1414,7 +1445,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return fn.Ret
 		}
 		switch e.Op {
-		case syntax.EQL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ, syntax.LAND, syntax.LOR:
+		case syntax.EQL, syntax.IDENTICAL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ, syntax.LAND, syntax.LOR:
 			return ir.Bool
 		}
 		if isUntyped(e.X) && !isUntyped(e.Y) || isTextLiteral(e.X) && !isTextLiteral(e.Y) && ir.IsText(c.typeHint(e.Y)) {

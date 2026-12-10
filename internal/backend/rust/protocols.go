@@ -111,6 +111,7 @@ func (e *emitter) iteratorSupport() {
 func (e *emitter) extension(f *ir.Func) {
 	trait := e.extensions[f]
 	ps := e.ownerParams(f.Owner)
+	ps = append(append([]*ir.TypeParam{}, ps...), f.ReceiverParams...)
 	generic := e.genericParams(ps)
 	var args []string
 	for _, p := range ps {
@@ -133,7 +134,11 @@ func (e *emitter) extension(f *ir.Func) {
 	e.line("}")
 	if iface, ok := f.Owner.(*ir.Interface); ok {
 		target := e.fresh()
-		e.line("impl<%s: %s + ?Sized> %s for %s {", target, e.declarationName(iface), trait, target)
+		bound := " + ?Sized"
+		if f.Receiver.Mode == "*" {
+			bound = ""
+		}
+		e.line("impl<%s: %s%s> %s for %s {", target, e.declarationName(iface), bound, trait, target)
 	} else {
 		e.line("impl%s %s%s for %s {", generic, trait, applied, e.rustType(f.Owner, false))
 	}
@@ -397,6 +402,67 @@ func (e *emitter) rawArgument(value string, p *ir.Var) string {
 	return "&" + value
 }
 func (e *emitter) protocolBinary(x *ir.Binary, c ctx) string {
+	if x.Op == "==" || x.Op == "!=" {
+		left, lok := x.X.(*ir.SharedAccess)
+		right, rok := x.Y.(*ir.SharedAccess)
+		if lok && rok && left.Type() == right.Type() && sharedPath(left) == sharedPath(right) {
+			lr, lok := left.Key.Type().(*ir.Ref)
+			rr, rok := right.Key.Type().(*ir.Ref)
+			if lok && rok && lr.Elem == rr.Elem {
+				return e.sharedEquality(x, left, right, c)
+			}
+		}
+	}
+	return e.protocolBinaryDirect(x, c)
+}
+
+// Aliased keys compare through the protocol while borrowing their storage once.
+func (e *emitter) sharedEquality(x *ir.Binary, left, right *ir.SharedAccess, c ctx) string {
+	leftHeld, hasLeft := e.sharedHeld(left)
+	rightHeld, hasRight := e.sharedHeld(right)
+	lk := &ir.Var{Name: e.fresh("eq_key"), Type: left.Key.Type()}
+	rk := &ir.Var{Name: e.fresh("eq_key"), Type: right.Key.Type()}
+	code := "{ let " + lk.Name + " = (" + e.expr(left.Key, natural) + ").clone(); "
+	code += "let " + rk.Name + " = (" + e.expr(right.Key, natural) + ").clone(); "
+	l, r := *left, *right
+	l.Key, r.Key = &ir.VarRef{Var: lk}, &ir.VarRef{Var: rk}
+	comparison := *x
+	comparison.X, comparison.Y = &l, &r
+	old := e.sharedLocks
+	defer func() { e.sharedLocks = old }()
+
+	code += "if ::std::sync::Arc::ptr_eq(&" + lk.Name + ".inner, &" + rk.Name + ".inner) { "
+	place := leftHeld
+	if !hasLeft {
+		place = rightHeld
+		if !hasRight {
+			guard := e.fresh("eq_guard")
+			code += "let " + guard + " = " + e.sharedAcquire(&l) + "; "
+			place = "(*" + guard + ")"
+		}
+	}
+	view := e.fresh("eq_view")
+	code += "let " + view + " = &(" + place + "); "
+	e.sharedLocks = append(append([]sharedGuard{}, old...), sharedGuard{&l, view}, sharedGuard{&r, view})
+	code += e.protocolBinaryDirect(&comparison, c)
+	code += " } else { "
+
+	e.sharedLocks = append([]sharedGuard{}, old...)
+	if hasLeft {
+		view := e.fresh("eq_view")
+		code += "let " + view + " = &(" + leftHeld + "); "
+		e.sharedLocks = append(e.sharedLocks, sharedGuard{&l, view})
+	}
+	if hasRight {
+		view := e.fresh("eq_view")
+		code += "let " + view + " = &(" + rightHeld + "); "
+		e.sharedLocks = append(e.sharedLocks, sharedGuard{&r, view})
+	}
+	code += e.protocolBinaryDirect(&comparison, c)
+	return code + " } }"
+}
+
+func (e *emitter) protocolBinaryDirect(x *ir.Binary, c ctx) string {
 	if e.externalCalls[x.Protocol] != nil {
 		return "(" + e.argument(x.X, &ir.Var{Type: x.X.Type()}) + " " + x.Op + " " + e.argument(x.Y, &ir.Var{Type: x.Y.Type()}) + ")"
 	}

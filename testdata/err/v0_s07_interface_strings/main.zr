@@ -1,0 +1,5 @@
+interface Named { describe(): text }
+extend { describe } from "./ops.ext"
+show(x: Named): text => x.describe()
+forward(s: text): text => show(s) // ERROR: una extensión no hace que
+main() { s := "owned"; stdo.line(show(s)); stdo.line(show("literal")); stdo.line(forward(s)) } // ERROR: una extensión no hace que

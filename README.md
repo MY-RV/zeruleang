@@ -110,8 +110,11 @@ explícitos o inferidos y `Self`. Contratos internos `Ordered`, `Equatable`, `St
 
 Protocolos `T.[text]`, `[==]`, `[<]`, operadores aritméticos / bits, unarios, `[[]]`,
 `[call]`, `[iterator]` y `[dispose]`. `for` recorre cursores con `next(): T?` y colecciones
-que producen uno con `[iterator]`. Extensiones de lectura sobre tipos ajenos y primitivos:
+que producen uno con `[iterator]`. Extensiones en `.ext.zr` sobre tipos ajenos, arrays y primitivos:
 `extend { shout, describe as banner } from "./strings.ext"`.
+Usan los receptores de los métodos: `Tipo.m` lee, `&Tipo.m` modifica y `*Tipo.m` consume.
+Las extensiones no aportan conformidad a interfaces; los métodos de la definición deben ser
+al menos tan visibles como la interface. `===` compara identidad de llaves `ref`; `==` compara contenido.
 
 `import { Queue, Topic } from "zr:sync"`: colas FIFO/LIFO, buffers acotados o sin
 límite, políticas `preserve`, cierre y comunicación entre tareas y threads.

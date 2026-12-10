@@ -1,0 +1,5 @@
+itn interface Internal { read(): i32 }
+itn struct Local {}
+itn Local.read(): i32 => 7
+itn struct LocalOnly {}
+loc LocalOnly.read(): i32 => 11

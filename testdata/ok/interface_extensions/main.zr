@@ -1,16 +1,10 @@
-import { Labeled as Named, Textual } from "./contracts"
+import { Textual } from "./contracts"
 import { Item } from "./model"
 extend { describe as label } from "./ops.ext"
-show<T: Named>(x: T): text => x.label()
-forward<T: Named>(x: T): text => show(x)
 describeText<T: Textual>(x: T): text => x.[text]()
 main() {
  item := Item { n: 3 }
- stdo.line(forward(item))
- stdo.line(show(4))
+ stdo.line(item.label())
+ stdo.line(4.label())
  stdo.line(describeText(item))
- value: Named = Item { n: 5 }
- stdo.line(value.label())
- values: Named[] = [Item { n: 6 }, 7]
- for v in values { stdo.line(v.label()) }
 }

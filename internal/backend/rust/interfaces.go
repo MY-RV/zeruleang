@@ -145,6 +145,12 @@ func (e *emitter) interfaceArgument(x ir.Expr, p *ir.Var) string {
 	if p.Mode == "*" {
 		return e.expr(x, owned)
 	}
+	if ref, ok := x.(*ir.VarRef); ok && ref.Var == e.receiver && ref.Var.Mode == "*" {
+		if p.Mode == "&" {
+			return "&mut self"
+		}
+		return "&self"
+	}
 	if ref, ok := x.(*ir.VarRef); ok && ref.Var.Param && ref.Var.Mode != "*" {
 		if p.Mode == "&" {
 			return "&mut *" + e.varName(ref.Var)

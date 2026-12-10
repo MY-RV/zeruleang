@@ -1,0 +1,2 @@
+i32.double(): i32 { return this * 2 }
+&i32.mutate() { }

@@ -1,5 +1,5 @@
 import { twice } from "./helper"
-import { double } from "./ops" // ERROR: double no existe
+import { double } from "./ops.ext" // ERROR: double no existe
 extend { double } from "./helper" // ERROR: no es una extensión
 main() {
   n := twice(2)

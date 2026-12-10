@@ -1,0 +1,5 @@
+import { User } from "./model"
+&User.bump() { this.n += 1 }
+&i32.inc() { this += 1 }
+<T>&T[].reset() { this.clear() }
+<T: Equatable>&T[].dedupe() { this.clear() }

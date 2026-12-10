@@ -1,0 +1,29 @@
+pub interface PubContract { read(): i32 }
+struct PubPub { n: i32 }
+pub PubPub.read(): i32 => this.n
+itn interface ItnContract { read(): i32 }
+struct ItnItn { n: i32 }
+itn ItnItn.read(): i32 => this.n
+struct ItnPub { n: i32 }
+pub ItnPub.read(): i32 => this.n
+loc interface LocContract { read(): i32 }
+struct LocLoc { n: i32 }
+loc LocLoc.read(): i32 => this.n
+struct LocItn { n: i32 }
+itn LocItn.read(): i32 => this.n
+struct LocPub { n: i32 }
+pub LocPub.read(): i32 => this.n
+main() {
+ value0: PubContract = PubPub { n: 0 }
+ stdo.line(value0.read())
+ value1: ItnContract = ItnItn { n: 1 }
+ stdo.line(value1.read())
+ value2: ItnContract = ItnPub { n: 2 }
+ stdo.line(value2.read())
+ value3: LocContract = LocLoc { n: 3 }
+ stdo.line(value3.read())
+ value4: LocContract = LocItn { n: 4 }
+ stdo.line(value4.read())
+ value5: LocContract = LocPub { n: 5 }
+ stdo.line(value5.read())
+}

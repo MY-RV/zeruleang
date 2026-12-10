@@ -1,0 +1,18 @@
+import { User } from "./model"
+extend { bump, take, clean, count, inc, takeNumber, empty, size, dedupe } from "./ops.ext"
+main() {
+ user := User { n: 2 }
+ user.bump()
+ stdo.line(user.take())
+ users := [User { n: 3 }]
+ users.clean()
+ stdo.line(users.count())
+ n := 4
+ n.inc()
+ stdo.line(n.takeNumber())
+ nums := [1, 1, 2, 2, 3]
+ nums.dedupe()
+ stdo.line(nums.len())
+ nums.empty()
+ stdo.line(nums.size())
+}

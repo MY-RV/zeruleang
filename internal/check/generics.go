@@ -213,6 +213,9 @@ func (c *checker) resolveBounds() {
 }
 func (c *checker) functionTypes(fn *ir.Func) map[string]*ir.TypeParam {
 	ps := map[string]*ir.TypeParam{}
+	for _, p := range fn.ReceiverParams {
+		ps[p.Name] = p
+	}
 	if st, ok := fn.Owner.(*ir.Struct); ok {
 		if st.Base != nil {
 			st = st.Base

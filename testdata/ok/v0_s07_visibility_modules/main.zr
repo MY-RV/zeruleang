@@ -1,0 +1,10 @@
+import { Internal, Local, LocalOnly } from "./api"
+import { Public, Remote } from "library"
+interface LocalContract { read(): i32 }
+main() {
+ a: Internal = Local {}
+ b: Public = Remote {}
+ c: LocalContract = LocalOnly {}
+ stdo.line(c.read())
+ stdo.line(a.read()); stdo.line(b.read())
+}

@@ -52,12 +52,13 @@ type fileIndex struct {
 type index struct {
 	files      map[string]*fileIndex
 	byAST      map[*syntax.File]*fileIndex
+	arrays     map[*symbol]*symbol
 	primitives map[string]*symbol
 	native     map[*symbol]map[string]*symbol
 }
 
 func buildIndex(a driver.Analysis) *index {
-	x := &index{files: map[string]*fileIndex{}, byAST: map[*syntax.File]*fileIndex{}, primitives: map[string]*symbol{}, native: map[*symbol]map[string]*symbol{}}
+	x := &index{arrays: map[*symbol]*symbol{}, files: map[string]*fileIndex{}, byAST: map[*syntax.File]*fileIndex{}, primitives: map[string]*symbol{}, native: map[*symbol]map[string]*symbol{}}
 	for _, name := range strings.Fields("bool text utf8 utf16 utf32 byte rune i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 error Async Array Iterator Iterable") {
 		x.primitives[name] = &symbol{name: name, signature: name, fields: map[string]*symbol{}}
 	}
@@ -344,7 +345,16 @@ func symbolType(s *symbol) string {
 	}
 	return s.name
 }
+func (x *index) arrayType(elem *symbol) *symbol {
+	if x.arrays[elem] == nil {
+		x.arrays[elem] = &symbol{name: "array", elem: elem}
+	}
+	return x.arrays[elem]
+}
 func (x *index) namedType(fi *fileIndex, name string, e *environment) *symbol {
+	if strings.HasSuffix(name, "[]") {
+		return x.arrayType(x.namedType(fi, strings.TrimSuffix(name, "[]"), e))
+	}
 	if s := e.get(name); s != nil {
 		return canonical(s)
 	}
@@ -362,7 +372,7 @@ func (x *index) typeSymbol(fi *fileIndex, t *syntax.TypeExpr, e *environment) *s
 		return s
 	}
 	if t.Elem != nil {
-		return &symbol{elem: x.typeSymbol(fi, t.Elem, e)}
+		return x.arrayType(x.typeSymbol(fi, t.Elem, e))
 	}
 	if t.Ref != nil {
 		return x.typeSymbol(fi, t.Ref, e)
@@ -393,6 +403,11 @@ func (x *index) member(fi *fileIndex, owner *symbol, name string) *symbol {
 	}
 	if s := fi.methods[owner][name]; s != nil {
 		return s
+	}
+	if owner.name == "array" {
+		if s := fi.methods[x.arrayType(nil)][name]; s != nil {
+			return s
+		}
 	}
 	return x.native[owner][name]
 }
@@ -682,7 +697,7 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		a := x.expr(fi, n.X, e)
 		x.expr(fi, n.Y, e)
 		switch n.Op {
-		case syntax.EQL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ, syntax.LAND, syntax.LOR:
+		case syntax.EQL, syntax.IDENTICAL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ, syntax.LAND, syntax.LOR:
 			return x.primitives["bool"]
 		}
 		return a
@@ -704,7 +719,7 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 	case *syntax.Spread:
 		return x.expr(fi, n.X, e)
 	case *syntax.ArrayType:
-		return &symbol{elem: valueType(x.expr(fi, n.Elem, e))}
+		return x.arrayType(valueType(x.expr(fi, n.Elem, e)))
 	case *syntax.TupleExpr:
 		tuple := &symbol{}
 		for _, elem := range n.Elems {
@@ -719,7 +734,7 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 				elem = valueType(s)
 			}
 		}
-		return &symbol{elem: elem}
+		return x.arrayType(elem)
 	case *syntax.AsExpr:
 		x.expr(fi, n.X, e)
 		x.walkType(fi, n.Target, e)
@@ -872,6 +887,13 @@ func functionSignature(d *syntax.FuncDecl) string {
 			sep = ":"
 		}
 		sig = d.ReceiverMark + d.Receiver + sep + sig
+	}
+	if len(d.ReceiverParams) > 0 {
+		var ts []string
+		for _, t := range d.ReceiverParams {
+			ts = append(ts, t.Name)
+		}
+		sig = "<" + strings.Join(ts, ", ") + ">" + sig
 	}
 	if len(d.TypeParams) > 0 {
 		var ts []string

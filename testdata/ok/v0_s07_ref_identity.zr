@@ -1,0 +1,42 @@
+struct Value { n: i32 }
+Value.[==](other: Value): bool => n == other.n
+struct Envelope { item: Value }
+struct Unusual { n: i32 }
+Unusual.[==](other: Unusual): bool => false
+keyOf(key: ref Value, label: text): ref Value {
+  stdo.line(label)
+  return ref(key)
+}
+main() {
+  a := ref(Value { n: 1 })
+  alias := ref(a)
+  b := ref(Value { n: 1 })
+  c := ref(Value { n: 2 })
+  stdo.line("{a === a} {a === alias} {a === b}")
+  stdo.line("{a == a} {a == alias} {a != alias} {a == b} {a != c}")
+  lock(a) {
+    stdo.line("{a === alias} {a == alias} {alias == a} {a != alias} {a == b} {b == a}")
+  }
+  outer := ref(Envelope { item: Value { n: 3 } })
+  outerAlias := ref(outer)
+  stdo.line("{outer.item == outerAlias.item} {outer.item == outer.item}")
+  lock(outer.item) {
+    stdo.line("{outer.item == outerAlias.item} {outerAlias.item == outer.item}")
+  }
+  lock(outer) {
+    stdo.line("{outer.item == outerAlias.item} {outerAlias.item == outer.item}")
+  }
+  odd := ref(Unusual { n: 0 })
+  oddAlias := ref(odd)
+  stdo.line("{odd === oddAlias} {odd == oddAlias} {odd != oddAlias}")
+  number := ref(7)
+  numberAlias := ref(number)
+  otherNumber := ref(7)
+  stdo.line("{number === numberAlias} {number === otherNumber} {number == numberAlias}")
+  items := ref([1, 2])
+  itemsAlias := ref(items)
+  otherItems := ref([1, 2])
+  stdo.line("{items === itemsAlias} {items === otherItems}")
+  stdo.line(keyOf(a, "left") == keyOf(alias, "right"))
+  stdo.line(keyOf(a, "identity-left") === keyOf(alias, "identity-right"))
+}

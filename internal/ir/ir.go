@@ -346,26 +346,27 @@ type Program struct {
 }
 
 type Func struct {
-	External     bool
-	ReturnBorrow *BorrowResult
-	CursorBorrow *BorrowResult
-	Waits        bool
-	StaticSelf   map[int]bool
-	TypeParams   []*TypeParam
-	Origin       *Func
-	TypeArgs     []Type
-	Extension    bool
-	Protocol     bool
-	Module       *Module
-	Vis          string
-	ValueOrError bool // cada retorno tiene exactamente un valor o un error
-	Owner        Type
-	Receiver     *Var
-	Associated   bool
-	Name         string
-	Params       []*Var
-	Ret          Type // Void si no devuelve
-	Body         *Block
+	ReceiverParams []*TypeParam
+	External       bool
+	ReturnBorrow   *BorrowResult
+	CursorBorrow   *BorrowResult
+	Waits          bool
+	StaticSelf     map[int]bool
+	TypeParams     []*TypeParam
+	Origin         *Func
+	TypeArgs       []Type
+	Extension      bool
+	Protocol       bool
+	Module         *Module
+	Vis            string
+	ValueOrError   bool // cada retorno tiene exactamente un valor o un error
+	Owner          Type
+	Receiver       *Var
+	Associated     bool
+	Name           string
+	Params         []*Var
+	Ret            Type // Void si no devuelve
+	Body           *Block
 }
 
 type Var struct {

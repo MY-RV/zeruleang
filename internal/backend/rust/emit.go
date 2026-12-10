@@ -1453,7 +1453,11 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if s.Op == "+=" && s.Var.Type == ir.String {
 			c = view
 		}
-		e.line("%s %s %s;", e.varName(s.Var), s.Op, e.expr(s.Value, c))
+		target := e.varName(s.Var)
+		if s.Var == e.receiver && s.Var.Mode == "&" {
+			target = "(*self)"
+		}
+		e.line("%s %s %s;", target, s.Op, e.expr(s.Value, c))
 	case *ir.Destructure:
 		e.destructure(s)
 	case *ir.IndexAssign:
@@ -2242,7 +2246,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			return arrayAdapt(name, c)
 		}
-		if x.Var == e.receiver && ir.IsCopy(x.Type()) && x.Type().Kind() != ir.KStruct && x.Type().Kind() != ir.KEnum {
+		if x.Var == e.receiver && x.Var.Mode != "*" && ir.IsCopy(x.Type()) && x.Type().Kind() != ir.KStruct && x.Type().Kind() != ir.KEnum {
 			return "(*self)"
 		}
 		if x.Var.Type.Kind() == ir.KStruct {
@@ -2463,9 +2467,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				}
 				callee += "::<" + strings.Join(ts, ", ") + ">"
 			}
-			recv := e.argument(x.Receiver, &ir.Var{Type: x.Receiver.Type(), Mode: "", Generic: true})
+			recv := e.argument(x.Receiver, &ir.Var{Type: x.Receiver.Type(), Mode: x.Func.Receiver.Mode, Generic: true})
 			if iface, ok := x.Func.Owner.(*ir.Interface); ok && x.Receiver.Type() == iface {
-				recv = e.interfaceArgument(x.Receiver, &ir.Var{Type: iface})
+				recv = e.interfaceArgument(x.Receiver, &ir.Var{Type: iface, Mode: x.Func.Receiver.Mode})
 			}
 			args = append([]string{recv}, args...)
 		}
@@ -2522,6 +2526,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.Binary:
+		if x.Op == "===" {
+			return "::std::sync::Arc::ptr_eq(&(" + e.expr(x.X, natural) + ").inner, &(" + e.expr(x.Y, natural) + ").inner)"
+		}
 		if x.Protocol != nil {
 			return e.protocolBinary(x, c)
 		}

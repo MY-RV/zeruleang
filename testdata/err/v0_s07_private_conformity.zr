@@ -1,0 +1,9 @@
+pub interface Public { read(): i32 }
+itn interface Internal { read(): i32 }
+interface Local { read(): i32 }
+struct Value {}
+prv Value.read(): i32 => 1
+Value.asPublic(): Public => this // ERROR: tiene visibilidad prv
+Value.asInternal(): Internal => this // ERROR: tiene visibilidad prv
+Value.asLocal(): Local => this // ERROR: tiene visibilidad prv
+main() {}

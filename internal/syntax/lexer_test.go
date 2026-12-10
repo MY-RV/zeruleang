@@ -72,6 +72,7 @@ var tokenKindNames = map[Kind]string{
 	QUO:        "QUO",
 	REM:        "REM",
 	EQL:        "EQL",
+	IDENTICAL:  "IDENTICAL",
 	NEQ:        "NEQ",
 	LSS:        "LSS",
 	LEQ:        "LEQ",

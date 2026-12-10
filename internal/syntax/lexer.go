@@ -94,6 +94,7 @@ const (
 	QUO
 	REM
 	EQL
+	IDENTICAL
 	NEQ
 	LSS
 	LEQ
@@ -139,6 +140,7 @@ var puncts = []struct {
 	s string
 	k Kind
 }{
+	{"===", IDENTICAL},
 	{"..=", RANGE_INCL},
 	{"<<=", SHL_ASSIGN}, {">>=", SHR_ASSIGN}, {"<<", SHL}, {">>", SHR}, {"&=", AND_ASSIGN}, {"|=", OR_ASSIGN}, {"^=", XOR_ASSIGN},
 	{":=", DEFINE}, {"+=", ADD_ASSIGN}, {"-=", SUB_ASSIGN}, {"*=", MUL_ASSIGN},

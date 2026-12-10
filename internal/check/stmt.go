@@ -411,7 +411,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	}
 	op := assignOps[s.Op]
 	switch {
-	case vi.v.Param:
+	case vi.v.Param && !(c.fn != nil && vi.v == c.fn.Receiver && vi.v.Mode == "&"):
 		c.errf(id.Pos, "%s es un parámetro (préstamo); no se reasigna", id.Name)
 	case vi.fixed:
 		c.errf(id.Pos, "%s es fija (!); no se reasigna", id.Name)

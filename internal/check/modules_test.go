@@ -16,6 +16,22 @@ func moduleFile(t *testing.T, path, src string) *syntax.File {
 	return f
 }
 
+func TestGenericExtensionRecursion(t *testing.T) {
+	main := moduleFile(t, "main.zr", `extend { countDown } from "./ops.ext"
+main() { xs := [1]; stdo.line(xs.countDown(2)) }`)
+	ext := moduleFile(t, "ops.ext.zr", `<T>T[].countDown(n: i32): i32 {
+ if n == 0 { return 0 }
+ return this.countDown(n - 1)
+}`)
+	main.Imports[0].Target = ext
+	_, errs := CheckProgram([]*syntax.File{main, ext})
+	for _, err := range errs {
+		if err.Severity != syntax.Warning {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestCyclicModulesAndAliasedMethods(t *testing.T) {
 	a := moduleFile(t, "main.zr", `import { Job as Work } from "./jobs"
 itn value(): i32 { return 7 }

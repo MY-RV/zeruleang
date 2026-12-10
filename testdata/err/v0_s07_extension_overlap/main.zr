@@ -1,0 +1,3 @@
+extend { reset } from "./generic.ext"
+extend { reset } from "./concrete.ext"
+main() { xs := [1]; xs.reset() } // ERROR: más de una extensión

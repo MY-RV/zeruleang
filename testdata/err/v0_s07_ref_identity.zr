@@ -1,0 +1,13 @@
+struct Value { n: i32 }
+main() {
+  stdo.line(1 === 1) // ERROR: === es solo para ref; usa ==
+  items := [1, 2]
+  stdo.line(items === items) // ERROR: === es solo para ref; usa ==
+  value := Value { n: 1 }
+  stdo.line(value === value) // ERROR: === es solo para ref; usa ==
+  key := ref(1)
+  stdo.line(key === 1) // ERROR: === es solo para ref; usa ==
+  stdo.line(value === key) // ERROR: === es solo para ref; usa ==
+  other := ref("one")
+  stdo.line(key === other) // ERROR: === necesita llaves ref del mismo tipo
+}

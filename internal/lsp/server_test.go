@@ -491,3 +491,46 @@ func TestTupleAndVariadicHoverAndNestedDefinitions(t *testing.T) {
 		t.Fatalf("tuple position definition = %+v; want %+v", loc, want)
 	}
 }
+
+func TestExtensionReceiverDefinitionsAndHover(t *testing.T) {
+	dir := t.TempDir()
+	path, extPath := filepath.Join(dir, "main.zr"), filepath.Join(dir, "ops.ext.zr")
+	ext := `&i32.inc() { this += 1 }
+&i32[].clearNumbers() { this.clear() }
+<T>&T[].reset() { this.clear() }
+`
+	src := `extend { inc, clearNumbers, reset } from "./ops.ext"
+main() { n := 1; n.inc(); xs := [1, 2]; xs.clearNumbers(); ys := [3]; ys.reset() }
+`
+	writeSource(t, extPath, ext)
+	c := newConversation(t)
+	c.open(path, src)
+	needles := []string{"n.inc", "xs.clearNumbers", "ys.reset"}
+	signatures := []string{"&i32.inc()", "&i32[].clearNumbers()", "<T>&T[].reset()"}
+	names := []string{"inc", "clearNumbers", "reset"}
+	var definitions, hovers []int
+	for _, needle := range needles {
+		delta := strings.Index(needle, ".") + 1
+		definitions = append(definitions, c.at("definition", path, src, needle, delta))
+		hovers = append(hovers, c.at("hover", path, src, needle, delta))
+	}
+	ms := c.finish()
+	for i := range needles {
+		var got location
+		if err := json.Unmarshal(response(t, ms, definitions[i]), &got); err != nil {
+			t.Fatal(err)
+		}
+		off := strings.Index(ext, names[i]+"()")
+		want := location{URI: pathURI(extPath), Range: span{Start: protocolPos(ext, off), End: protocolPos(ext, off+len(names[i]))}}
+		if got != want {
+			t.Fatalf("%s definition got %+v, want %+v", names[i], got, want)
+		}
+		var hover struct{ Contents struct{ Value string } }
+		if err := json.Unmarshal(response(t, ms, hovers[i]), &hover); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(hover.Contents.Value, signatures[i]) {
+			t.Fatalf("%s hover: %s", names[i], response(t, ms, hovers[i]))
+		}
+	}
+}

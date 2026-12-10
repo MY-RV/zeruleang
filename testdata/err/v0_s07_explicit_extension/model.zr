@@ -1,0 +1,3 @@
+extend { ready } from "./ops.ext"
+itn explicit interface Ready { ready(): bool }
+itn struct User: Ready {} // ERROR: una extensión no hace que User cumpla Ready: declara el método junto al tipo

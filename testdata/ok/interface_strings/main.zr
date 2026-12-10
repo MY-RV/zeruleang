@@ -1,5 +1,2 @@
-interface Named { describe(): text }
 extend { describe } from "./ops.ext"
-show(x: Named): text => x.describe()
-forward(s: text): text => show(s)
-main() { s := "owned"; stdo.line(show(s)); stdo.line(show("literal")); stdo.line(forward(s)) }
+main() { s := "owned"; stdo.line(s.describe()); stdo.line("literal".describe()); stdo.line(s.describe()) }

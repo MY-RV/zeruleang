@@ -1,0 +1,15 @@
+import { User } from "./model"
+&User.bump() { this.n += 1 }
+*User.take(): i32 { return this.n }
+&User[].clean() { this.clear() }
+*User[].count(): usize { return this.len() }
+&i32.inc() { this += 1 }
+*i32.takeNumber(): i32 { return this }
+<T>&T[].empty() { this.clear() }
+<T>*T[].size(): usize { return this.len() }
+<T: Equatable>&T[].dedupe() {
+ i := 1usize
+ for i < this.len() {
+  if this[i - 1] == this[i] { this.popAt(i) } else { i += 1 }
+ }
+}

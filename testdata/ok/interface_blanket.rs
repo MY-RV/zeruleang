@@ -36,12 +36,9 @@ fn main() {
     println!("{}", crate::ops_ext::ZrExtensionGreet::greet(&(x)));
     println!("{}", x.name);
     println!("{}", show::<Item>(&(x)));
-    println!("{}", showGreet::<Item>(&(x)));
     let y: ::std::boxed::Box<dyn Named> = ::std::boxed::Box::new(Item { name: String::from("erased") });
     println!("{}", crate::ops_ext::ZrExtensionGreet::greet(::std::convert::AsRef::<dyn Named>::as_ref(&y)));
     println!("{}", crate::ops_ext::ZrExtensionGreet::greet(::std::convert::AsRef::<dyn Named>::as_ref(&y)));
-    let z: ::std::boxed::Box<dyn Greetable> = ::std::boxed::Box::new(Item { name: String::from("adapter") });
-    println!("{}", Greetable::greet(::std::convert::AsRef::<dyn Greetable>::as_ref(&z)));
     println!("{}", crate::ops_ext::ZrExtensionEcho::echo::<::std::boxed::Box<dyn Named>>(::std::convert::AsRef::<dyn Named>::as_ref(&y), &(y)));
 }
 
@@ -74,14 +71,6 @@ mod model {
         pub(crate) fn describe(&self) -> String {
             return self.name.clone();
         }
-    }
-
-    impl crate::Greetable for Item {
-        fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn crate::Greetable> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-        fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-        fn __zr_tmp_2(&self) -> &dyn crate::Greetable { self }
-        fn __zr_tmp_3(&mut self) -> &mut dyn crate::Greetable { self }
-        fn greet(&self) -> String { crate::ops_ext::ZrExtensionGreet::greet(self) }
     }
 
     impl Named for Item {

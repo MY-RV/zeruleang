@@ -1,0 +1,3 @@
+pub interface Public { read(): i32 }
+pub struct Remote {}
+itn Remote.read(): i32 => 9

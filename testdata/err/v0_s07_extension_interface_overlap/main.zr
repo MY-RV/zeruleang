@@ -1,0 +1,7 @@
+import { User } from "./model"
+extend { label } from "./generic.ext"
+extend { label } from "./named.ext"
+main() {
+ user := User {}
+ user.label() // ERROR: más de una extensión
+}

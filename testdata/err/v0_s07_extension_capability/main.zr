@@ -1,0 +1,15 @@
+import { User } from "./model"
+extend { bump, inc, reset, dedupe } from "./ops.ext"
+read(user: User, n: i32, xs: i32[]) {
+ user.bump() // ERROR: préstamo de lectura
+ n.inc() // ERROR: préstamo de lectura
+ xs.reset() // ERROR: es una vista
+}
+main() {
+ n! := 1
+ n.inc() // ERROR: es fija
+ xs := [1, 2]
+ xs[0..1].reset() // ERROR: es una vista
+ users := [User { n: 1 }]
+ users.dedupe() // ERROR: User no cumple Equatable
+}

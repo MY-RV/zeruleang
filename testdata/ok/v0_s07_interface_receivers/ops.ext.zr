@@ -1,0 +1,3 @@
+import { Named } from "./model"
+&Named.inspect(): i32 => this.read()
+*Named.consume(): i32 => this.read()

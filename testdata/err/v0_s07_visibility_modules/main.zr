@@ -1,0 +1,7 @@
+import { Internal, Local } from "./api"
+import { Public, Remote } from "library"
+main() {
+ a: Internal = Local {} // ERROR: tiene visibilidad
+ b: Public = Remote {} // ERROR: tiene visibilidad
+ stdo.line(a.read()); stdo.line(b.read())
+}
