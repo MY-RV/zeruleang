@@ -1,4 +1,4 @@
-struct Gate { open: bool }
+struct Gate { open: bool; done: bool }
 park(gate: *ref Gate) { for !gate.open {} }
 pair(): i32?, error? { return nil, error("función") }
 main() {
@@ -27,12 +27,14 @@ main() {
   _, emptyErr := Async:any(empty).wait()
   stdo.line(emptyErr)
 
-  gate := ref(Gate { open: false }, { autolock: true })
+  gate := ref(Gate { open: false, done: false }, { autolock: true })
   other := ref(gate)
   loser := async {
-    parked := thread park(ref(other))
+    mine := ref(other)
+    parked := thread park(ref(mine))
     parked.wait()
     stdo.line("any loser finished")
+    other.done = true
     return 0
   }
   failed: Async<i32> = async { raise "primero" }
@@ -43,4 +45,5 @@ main() {
   stdo.line(combinedErr)
   stdo.line(firstSuccess)
   gate.open = true
+  for !gate.done {}   // main no espera solo: al terminar se corta lo que siga
 }
