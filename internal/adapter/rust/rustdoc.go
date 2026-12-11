@@ -27,23 +27,34 @@ type item struct {
 	ID         json.RawMessage
 	Name       string
 	Visibility json.RawMessage
-	Inner      struct {
-		Module *struct{ Items []json.RawMessage }
-		Use    *struct {
-			Name string
-			ID   json.RawMessage
-			Glob bool `json:"is_glob"`
-		}
-		Function  *function
-		Struct    *nominal
-		Enum      *nominal
-		Union     *nominal
-		Impl      *implementation
-		Trait     *traitDecl
-		AssocType *assocType `json:"assoc_type"`
-		TypeAlias *typeAlias `json:"type_alias"`
-	}
+	Inner      itemKind
 }
+type itemKind struct {
+	Module *struct{ Items []json.RawMessage }
+	Use    *struct {
+		Name string
+		ID   json.RawMessage
+		Glob bool `json:"is_glob"`
+	}
+	Function  *function
+	Struct    *nominal
+	Enum      *nominal
+	Union     *nominal
+	Impl      *implementation
+	Trait     *traitDecl
+	AssocType *assocType `json:"assoc_type"`
+	TypeAlias *typeAlias `json:"type_alias"`
+}
+
+// Unit variants (such as extern_type) have no declarations to import.
+func (k *itemKind) UnmarshalJSON(data []byte) error {
+	if len(data) != 0 && data[0] == '"' {
+		return nil
+	}
+	type fields itemKind
+	return json.Unmarshal(data, (*fields)(k))
+}
+
 type function struct {
 	Sig struct {
 		Inputs   [][]json.RawMessage
@@ -63,6 +74,7 @@ type nominal struct {
 type implementation struct {
 	Trait    *pathRef
 	For      json.RawMessage
+	Blanket  *rustType `json:"blanket_impl"`
 	Items    []json.RawMessage
 	Generics generics
 	Negative bool `json:"is_negative"`
@@ -219,11 +231,17 @@ func (d *document) export(module *item, name string, wantModule bool, seen map[*
 		}
 		n := v.Name
 		if u := v.Inner.Use; u != nil {
-			v = d.Index[id(u.ID)]
+			target := d.Index[id(u.ID)]
 			if u.Glob {
-				globs = append(globs, v)
+				globs = append(globs, target)
 				continue
 			}
+			// An external re-export contains only the target's path and kind.
+			// Keep the use so Import can fetch the defining crate's index.
+			if target == nil && !wantModule && u.Name == name && nominalKind(d.Paths[id(u.ID)].Kind) {
+				return v
+			}
+			v = target
 			n = u.Name
 		}
 		if n == name && v != nil && (wantModule && v.Inner.Module != nil || !wantModule && (v.Inner.Function != nil || v.nominal() != nil)) {
@@ -246,8 +264,16 @@ func (d *document) export(module *item, name string, wantModule bool, seen map[*
 // Import makes an ordinary zerulean module with only the requested declarations.
 // Unsupported exports elsewhere in a crate do not prevent its use.
 func (l *Library) Import(names []syntax.ImportName) (*syntax.File, error) {
+	return l.ImportWithExternal(names, nil)
+}
+
+// ImportWithExternal follows an explicit re-export to its defining crate when
+// the local document contains only its canonical path. Item IDs and method
+// signatures must be looked up in the same document.
+func (l *Library) ImportWithExternal(names []syntax.ImportName, load func(crate string) (*Library, error)) (*syntax.File, error) {
 	f := &syntax.File{Path: "rust:" + l.module, Package: "rust:" + strings.Split(l.module, "/")[0]}
 	seen := map[string]bool{}
+	owners := map[string]*Library{strings.Split(l.module, "/")[0]: l}
 	for _, n := range names {
 		if seen[n.Name] {
 			continue
@@ -258,8 +284,29 @@ func (l *Library) Import(names []syntax.ImportName) (*syntax.File, error) {
 			return nil, fmt.Errorf("%s no expone una función o tipo público llamado %s", l.module, n.Name)
 		}
 		path := strings.ReplaceAll(l.module, "/", "::") + "::" + n.Name
+		ownerLib := l
+		if u := it.Inner.Use; u != nil {
+			canonical := l.doc.path(u.ID)
+			crate, _, _ := strings.Cut(canonical, "::")
+			ownerLib = owners[crate]
+			if ownerLib == nil {
+				if load == nil {
+					return nil, fmt.Errorf("%s reexporta %s: falta la API de %s", path, canonical, crate)
+				}
+				var err error
+				ownerLib, err = load(crate)
+				if err != nil {
+					return nil, fmt.Errorf("%s reexporta %s: %w", path, canonical, err)
+				}
+				owners[crate] = ownerLib
+			}
+			it = ownerLib.nominalTypes[canonical]
+			if it == nil {
+				return nil, fmt.Errorf("la API de %s no contiene el tipo reexportado %s", crate, canonical)
+			}
+		}
 		if typ := it.nominal(); typ != nil {
-			l.addNominal(f, it, n.Name, path, true)
+			ownerLib.addNominal(f, it, n.Name, path, true)
 			continue
 		}
 		fn, err := l.bind(n.Name, path, it.Inner.Function, nil, nil)
@@ -283,8 +330,11 @@ func (l *Library) Import(names []syntax.ImportName) (*syntax.File, error) {
 			continue
 		}
 		visited[typ.RustPath] = true
-		if st := l.nominalTypes[typ.RustPath]; st != nil {
-			l.addNominal(f, st, "#rust_"+id(st.ID), typ.RustPath, false)
+		crate, _, _ := strings.Cut(typ.RustPath, "::")
+		if ownerLib := owners[crate]; ownerLib != nil {
+			if st := ownerLib.nominalTypes[typ.RustPath]; st != nil {
+				ownerLib.addNominal(f, st, "#rust_"+crate+"_"+id(st.ID), typ.RustPath, false)
+			}
 		}
 	}
 	return f, nil

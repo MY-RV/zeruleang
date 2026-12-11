@@ -11,7 +11,7 @@ scripts/vendor-deps.sh
 go run ./cmd/zer run examples/web/main.zr
 ```
 
-El script prepara las dependencias una vez y hay que repetirlo al cambiar los crates disponibles. El compilador lee la API y construye el binario dentro de Lima, sin red. El lector admite el formato 61 de rustdoc JSON que produce Rust 1.100.1. Se puede probar el servidor desde otra terminal.
+El script prepara las dependencias y la API de `core` dentro de Lima. Si ya tienes reqwest en el vendor, vuelve a ejecutar el script una vez para preparar también `core`. Cuando el toolchain carece de su JSON, el script obtiene `rust-src` y genera el documento con el rustdoc de esa misma revisión. Las compilaciones siguientes funcionan sin red. El lector admite el formato 61 que produce Rust 1.100.1. Se puede probar el servidor desde otra terminal.
 
 ```sh
 limactl shell zerulean -- curl -sS http://127.0.0.1:3000/hola
@@ -20,11 +20,23 @@ limactl shell zerulean -- curl -sS http://127.0.0.1:3000/hora
 # son las 12
 ```
 
+## Tres ejemplos asíncronos
+
+| Programa | Qué comprueba | Salida por línea |
+| --- | --- | --- |
+| [async-fs](examples/async-fs/main.zr) | Tokio escribe y lee un archivo en el directorio de ejecución. Una segunda lectura comprueba el error de archivo ausente. | `hola desde un archivo`, `true` |
+| [async-sleep](examples/async-sleep/main.zr) | Tres tareas esperan temporizadores. Después, `Async:race` devuelve la primera de otras dos tareas. | `rápida media lenta`, `ganó b` |
+| [async-http](examples/async-http/main.zr) | Una tarea sirve la ruta de axum en el puerto 3001. El cliente reqwest pide esa ruta y espera el cuerpo con `respuesta.text()`. | `el cliente recibió: hola desde zerulean` |
+
+Por ejemplo, `go run ./cmd/zer run examples/async-http/main.zr` ejecuta tanto el servidor como el cliente en Lima.
+
 ## Cómo se forma una llamada
 
 [El manifiesto del ejemplo](examples/web/zerulean.comp) declara las versiones de Cargo y las *features* necesarias. Para probar otro crate, decláralo también en las dependencias de `scripts/vendor-deps.sh` para incluir sus fuentes en el vendor.
 
 El driver pide a Cargo el identificador del paquete resuelto y a rustdoc la API de esa versión. [El adaptador](internal/adapter/rust) sigue módulos y reexportaciones públicas, lee las firmas y examina los bloques `impl`. Un import de un tipo permite encontrar sus constructores y métodos inherentes. Zerulean conserva la identidad del tipo aunque se importe con otro nombre.
+
+Una reexportación puede contener solo la ruta del tipo. Por ejemplo, Tokio publica `Duration`, pero los parámetros y el retorno de `from_millis` están en el documento de `core`. El adaptador consulta allí la firma y emite la llamada por la ruta pública de Tokio. Para esperar un valor como `Sleep`, lee el `Output` de la implementación de `Future` del propio tipo. La implementación general de `IntoFuture` que rustdoc enumera para todos los futuros delega en ese mismo `Output`.
 
 Para una función con una firma concreta como `strsim::jaro`, el adaptador puede emitir una función pequeña con parámetros de tipos conocidos. Para una llamada genérica emite la operación en el lugar donde se usa. Así Rust puede inferir los parámetros a partir de toda la expresión, incluso cuando un método consume el valor que devolvió el anterior.
 
@@ -34,7 +46,8 @@ En el ejemplo, el parámetro de `get` tiene una restricción de trait. El adapta
 
 ## Decisiones provisionales
 
-- **Declaración e importación.** Los crates se declaran en la sección YAML `rust:`, con una versión entre comillas o un mapa de versión y *features*. Cada paquete zerulean declara los crates que importa. Se usa `import { Router, serve } from "rust:axum"` en la raíz y `"rust:axum/routing"` para un submódulo. El import permite alias. El nombre del paquete se escribe como en Cargo y el nombre de biblioteca en el import conserva los guiones bajos de Rust.
+- **Declaración e importación.** Los crates se declaran en la sección YAML `rust:`, con una versión entre comillas o un mapa con `version`, `features`, `default-features` y `optional`. Las dos últimas claves aceptan `true` o `false`. Por ejemplo, `reqwest: { version: "0.12", default-features: false, features: [rustls-tls] }`. Cada paquete zerulean declara los crates que importa. Se usa `import { Router, serve } from "rust:axum"` en la raíz y `"rust:axum/routing"` para un submódulo. El import permite alias. El nombre del paquete se escribe como en Cargo y el nombre de biblioteca en el import conserva los guiones bajos de Rust.
+- **Dependencias opcionales.** Importar un crate opcional lo activa en el proyecto Cargo generado. El runtime también puede activar Tokio. Si varios paquetes zerulean declaran el mismo crate, se combinan sus *features*. Basta que uno pida las predeterminadas para activarlas, y basta que uno marque el crate como obligatorio para incluirlo.
 - **Métodos y propiedad.** `Tipo:nombre(...)` llama a una función asociada y `valor.nombre(...)` llama a un método. Un receptor Rust `self` consume el valor, `&self` lo presta y `&mut self` pide acceso exclusivo conforme a las reglas existentes de zerulean. Los tipos nominales desconocidos se tratan como valores opacos. Sus campos y su representación pertenecen a la biblioteca.
 - **Conversiones.** Los enteros, flotantes y booleanos conservan el tipo. `String` se mueve como texto propio. Un `&str` de entrada toma prestado el texto durante la llamada. Un `&str` devuelto se copia a un `text` propio. `()` se traduce a `void`, `Option<T>` a `T?` y `Result<T,E>` a un solo `Result<T>` de zerulean. Al fallar, el puente guarda el mensaje del error Rust. La identidad y los campos de `E` se pierden.
 - **Genéricos y callbacks.** Rust comprueba los bounds usando los argumentos concretos. Cuando el argumento es una función zerulean, el puente puede formar una clausura que la llama. Si el bound requiere un futuro, o si la función zerulean espera, la clausura devuelve un futuro. Los requisitos concretos del crate, como `Send`, `Sync`, `Clone` y la duración de lo capturado, siguen vigentes.
@@ -52,9 +65,10 @@ El ejemplo solo recibe peticiones GET sin datos de entrada. Para escribir en zer
 
 Los goldens de `strsim::jaro` y `tokio::task::yield_now` comparan el Rust emitido. Las pruebas de la demo y de ubicación de errores usan extractos de los documentos publicados, incluidos los `impl`, los bounds y el `Output` de `IntoFuture`. [Rustdoc JSON de strsim](https://docs.rs/crate/strsim/0.11.1/json/61), [de Tokio](https://docs.rs/crate/tokio/1.54.1/json/61) y [de axum](https://docs.rs/crate/axum/0.8.9/json/61).
 
-Con el vendor preparado y el puerto 3000 de Lima disponible, estas pruebas compilan la demo, hacen las dos peticiones y verifican también que `get(12345)` produzca un error en la línea zerulean correspondiente.
+Con el vendor preparado y los puertos 3000 y 3001 de Lima disponibles, estas pruebas compilan y ejecutan los ejemplos. Comprueban la salida de los tres programas asíncronos, ambas respuestas de la demo web y la ubicación del error de `get(12345)`.
 
 ```sh
+go test ./internal/driver -run '^TestRustAdapterAsyncExamples$' -count=1
 go test ./internal/driver -run '^TestRustAdapter' -count=1
 go test ./...
 ```

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
 func TestProjectConfig(t *testing.T) {
@@ -58,6 +60,9 @@ func TestProjectConfig(t *testing.T) {
 		{"deps:\n  local: \"\"\n", "dependencia local inválida"},
 		{"deps:\n  local: latest\n", "dependencia local inválida"},
 		{"deps:\n  local: {version: \"1\"}\n", "dependencia local inválida"},
+		{"rust: { x: { version: \"1\", default-features: 'false' } }", "default-features necesita true o false"},
+		{"rust: { x: { version: \"1\", optional: 1 } }", "optional necesita true o false"},
+		{"rust: { x: { version: \"1\", default-features: true, default-features: false } }", "campo repetido"},
 		{"checks:\n  overflow: unchecked\n", `opción desconocida "checks"`},
 		{"checks:\n  implicitClone: error\n", `opción desconocida "checks"`},
 		{"checks:\n  dynamicDispatch: allow\n", `opción desconocida "checks"`},
@@ -101,5 +106,55 @@ func TestConfigRuntimeAndWarnings(t *testing.T) {
 	}
 	if !strings.Contains(code, "tokio::") {
 		t.Fatal("explicit runtime option did not override config")
+	}
+}
+
+func TestCargoDependencyOptions(t *testing.T) {
+	cfg, err := readConfig("../../examples/async-http/main.zr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `"reqwest" = { version = "0.12", default-features = false, features = ["rustls-tls"] }`
+	if manifest := cfg.manifest("main", true); !strings.Contains(manifest, want) {
+		t.Fatalf("reqwest no conserva las opciones de zerulean.comp:\n%s", manifest)
+	}
+
+	yes, no := true, false
+	first := &projectConfig{Rust: map[string]crateDependency{
+		"my-crate": {Version: "1", DefaultFeatures: &no, Optional: &yes, Features: []string{"z"}},
+		"tokio":    {Version: "1", Optional: &yes},
+	}}
+	var imports crateImports
+	if err := imports.addConfig(first); err != nil {
+		t.Fatal(err)
+	}
+	config := &projectConfig{Rust: imports.deps}
+	if config.adapterNeedsTokio("") || strings.Contains(config.manifest("demo", false), "[features]") {
+		t.Fatal("se activó una dependencia opcional sin importación")
+	}
+	if !strings.Contains(config.manifest("demo", true), `default = ["dep:tokio"]`) {
+		t.Fatal("el runtime necesita activar su dependencia opcional")
+	}
+	if err := imports.add("lib.zr", first, &syntax.ImportDecl{Path: "rust:my_crate"}); err != nil {
+		t.Fatal(err)
+	}
+	second := &projectConfig{Rust: map[string]crateDependency{
+		"my-crate": {Version: "1", DefaultFeatures: &yes, Optional: &yes, Features: []string{"a"}},
+	}}
+	if err := imports.addConfig(second); err != nil {
+		t.Fatal(err)
+	}
+	manifest := config.manifest("demo", false)
+	if !strings.Contains(manifest, `"my-crate" = { version = "1", default-features = true, features = ["a", "z"], optional = true }`) ||
+		!strings.Contains(manifest, `default = ["dep:my-crate"]`) {
+		t.Fatalf("la importación debe activar el crate con las features de ambos paquetes:\n%s", manifest)
+	}
+	required := &projectConfig{Rust: map[string]crateDependency{"my-crate": {Version: "1"}}}
+	if err := imports.addConfig(required); err != nil {
+		t.Fatal(err)
+	}
+	manifest = config.manifest("demo", false)
+	if !strings.Contains(manifest, `"my-crate" = { version = "1", features = ["a", "z"] }`) || strings.Contains(manifest, "[features]") {
+		t.Fatalf("la forma corta de Cargo activa los defaults y pide una dependencia obligatoria:\n%s", manifest)
 	}
 }

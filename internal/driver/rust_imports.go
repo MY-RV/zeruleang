@@ -46,12 +46,27 @@ func (c *crateImports) addConfig(cfg *projectConfig) error {
 				return fmt.Errorf("versiones distintas de %s entre paquetes zerulean: usa la misma versión", name)
 			}
 			dep.Features = append(slices.Clone(old.Features), dep.Features...)
+			dep.DefaultFeatures = mergeCargoFlag(old.DefaultFeatures, dep.DefaultFeatures, true)
+			dep.Optional = mergeCargoFlag(old.Optional, dep.Optional, false)
+			dep.imported = old.imported
 		}
 		slices.Sort(dep.Features)
 		dep.Features = slices.Compact(dep.Features)
 		c.packages[ident], c.deps[name] = name, dep
 	}
 	return nil
+}
+
+// Cargo enables defaults if any package requests them, and includes a dependency
+// unconditionally if any package requires it. In both cases the implicit value wins.
+func mergeCargoFlag(a, b *bool, implicit bool) *bool {
+	if a == nil || b == nil {
+		return nil
+	}
+	if *a == implicit {
+		return a
+	}
+	return b
 }
 
 func (c *crateImports) add(file string, cfg *projectConfig, imp *syntax.ImportDecl) error {
@@ -64,6 +79,9 @@ func (c *crateImports) add(file string, cfg *projectConfig, imp *syntax.ImportDe
 	if imp.Extend {
 		return fmt.Errorf("el adaptador Rust admite importaciones de tipos y funciones")
 	}
+	dep := c.deps[pkg]
+	dep.imported = true
+	c.deps[pkg] = dep
 	c.pending = append(c.pending, crateImport{file, module, pkg, imp})
 	return nil
 }
@@ -81,27 +99,39 @@ func (c *crateImports) resolve(read rustdocReader, runtime string) (files []*syn
 		functions map[[2]string]bool
 	}
 	seen := map[string]moduleMembers{}
+	load := func(module, pkg string) (*adapter.Library, error) {
+		if lib := libraries[module]; lib != nil {
+			return lib, nil
+		}
+		data := docs[pkg]
+		if data == nil {
+			var err error
+			data, err = read(pkg)
+			if err != nil {
+				return nil, err
+			}
+			docs[pkg] = data
+		}
+		lib, err := adapter.ParseRustdoc(data, module)
+		if err == nil {
+			libraries[module] = lib
+		}
+		return lib, err
+	}
+	external := func(crate string) (*adapter.Library, error) {
+		pkg := c.packages[crate]
+		if pkg == "" {
+			pkg = crate
+		}
+		return load(crate, pkg)
+	}
 	for _, req := range c.pending {
 		err := func() error {
-			lib := libraries[req.module]
-			if lib == nil {
-				data := docs[req.pkg]
-				if data == nil {
-					var err error
-					data, err = read(req.pkg)
-					if err != nil {
-						return err
-					}
-					docs[req.pkg] = data
-				}
-				var err error
-				lib, err = adapter.ParseRustdoc(data, req.module)
-				if err != nil {
-					return err
-				}
-				libraries[req.module] = lib
+			lib, err := load(req.module, req.pkg)
+			if err != nil {
+				return err
 			}
-			f, err := lib.Import(req.imp.Names)
+			f, err := lib.ImportWithExternal(req.imp.Names, external)
 			if err != nil {
 				return err
 			}
@@ -262,15 +292,30 @@ func (d *cargoDocs) read(pkg string) ([]byte, error) {
 			return nil, err
 		}
 	}
-	id := d.crates[pkg]
-	if id == "" {
-		return nil, fmt.Errorf("cargo metadata no encontró el crate %s", pkg)
+	var data []byte
+	var err error
+	if id := d.crates[pkg]; id != "" {
+		cmd := d.runner.CargoCmd(d.dir, []string{"RUSTC_BOOTSTRAP=1"}, "rustdoc", "--offline", "-p", id, "--lib", "--", "-Zunstable-options", "--output-format", "json")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return nil, fmt.Errorf("rustdoc de %s: %w\n%s", pkg, err, out)
+		}
+		data, err = d.runner.ReadFile(filepath.Join(d.dir, "target", "doc", strings.ReplaceAll(pkg, "-", "_")+".json"))
+	} else {
+		// Toolchain crates have no Cargo package ID. Read documentation for the
+		// active compiler, including the core snapshot prepared when vendoring.
+		const script = `set -eu
+sysroot=$("$HOME/.cargo/bin/rustc" --print sysroot)
+doc="$sysroot/share/doc/rust/json/$1.json"
+if [ ! -f "$doc" ]; then
+    revision=$("$HOME/.cargo/bin/rustc" -vV | sed -n 's/^commit-hash: //p')
+    doc="$HOME/.cache/zerulean/rustdoc/$revision/$1.json"
+fi
+exec cat -- "$doc"`
+		data, err = d.runner.ExecCmd(nil, nil, "/bin/sh", "-c", script, "rustdoc", pkg).Output()
+		if err != nil {
+			return nil, fmt.Errorf("falta la API externa de %s: declara el crate en zerulean.comp o prepara la documentación del toolchain con scripts/vendor-deps.sh: %w", pkg, err)
+		}
 	}
-	cmd := d.runner.CargoCmd(d.dir, []string{"RUSTC_BOOTSTRAP=1"}, "rustdoc", "--offline", "-p", id, "--lib", "--", "-Zunstable-options", "--output-format", "json")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("rustdoc de %s: %w\n%s", pkg, err, out)
-	}
-	data, err := d.runner.ReadFile(filepath.Join(d.dir, "target", "doc", strings.ReplaceAll(pkg, "-", "_")+".json"))
 	if err != nil {
 		return nil, err
 	}

@@ -123,3 +123,40 @@ main() {
 		}
 	}
 }
+
+func TestExternalNominalReexport(t *testing.T) {
+	// IDs 1 and 2 mean different things in the two crates.
+	const imported = `{"format_version":61,"root":0,"paths":{"2":{"path":["base","private","Clock"],"kind":"struct"}},
+		"index":{"0":{"name":"sample","inner":{"module":{"items":[1]}}},
+		"1":{"visibility":"public","inner":{"use":{"id":2,"name":"Timer","source":"base::Clock"}}}}}`
+	const defining = `{"format_version":61,"root":0,"paths":{"3":{"path":["base","private","Clock"],"kind":"struct"}},
+		"index":{"0":{"name":"base","inner":{"module":{}}},
+		"8":{"name":"Raw","inner":"extern_type"},
+		"1":{"inner":{"impl":{"for":{"resolved_path":{"id":3}},"items":[2]}}},
+		"2":{"name":"from_ticks","visibility":"public","inner":{"function":{"sig":{"inputs":[["count",{"primitive":"u64"}]],"output":{"generic":"Self"}}}}},
+		"3":{"name":"Clock","inner":{"struct":{"impls":[1]}}}}}`
+	lib, err := adapter.ParseRustdoc([]byte(imported), "sample")
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []syntax.ImportName{{Name: "Timer"}}
+	if _, err := lib.Import(names); err == nil || !strings.Contains(err.Error(), "falta la API de base") {
+		t.Fatalf("expected missing defining crate, got %v", err)
+	}
+	f, err := lib.ImportWithExternal(names, func(crate string) (*adapter.Library, error) {
+		if crate != "base" {
+			t.Fatalf("unexpected defining crate %q", crate)
+		}
+		return adapter.ParseRustdoc([]byte(defining), crate)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Structs) != 1 || f.Structs[0].RustPublic != "sample::Timer" || f.Structs[0].RustPath != "base::private::Clock" || len(f.Funcs) != 1 {
+		t.Fatalf("expected re-exported nominal and its associated function, got %#v", f)
+	}
+	fn := f.Funcs[0]
+	if !fn.Associated || fn.Receiver != "Timer" || fn.Name != "from_ticks" || fn.Params[0].Type.Name != "u64" || fn.Ret.RustPath != f.Structs[0].RustPath {
+		t.Fatalf("wrong constructor signature: %#v", fn)
+	}
+}

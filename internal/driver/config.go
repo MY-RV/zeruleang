@@ -26,8 +26,11 @@ type projectConfig struct {
 
 // Cargo package spelling is kept in the manifest. Rust import paths use underscores.
 type crateDependency struct {
-	Version  string
-	Features []string
+	Version         string
+	Features        []string
+	DefaultFeatures *bool
+	Optional        *bool
+	imported        bool // a zerulean file imports this dependency
 }
 
 func (d *crateDependency) UnmarshalYAML(n *yaml.Node) error {
@@ -47,6 +50,19 @@ func (d *crateDependency) UnmarshalYAML(n *yaml.Node) error {
 					return fmt.Errorf("version necesita un string entre comillas")
 				}
 				d.Version = value.Value
+			case "default-features", "optional":
+				if value.Kind != yaml.ScalarNode || value.Tag != "!!bool" {
+					return fmt.Errorf("%s necesita true o false", k.Value)
+				}
+				var enabled bool
+				if err := value.Decode(&enabled); err != nil {
+					return err
+				}
+				if k.Value == "optional" {
+					d.Optional = &enabled
+				} else {
+					d.DefaultFeatures = &enabled
+				}
 			case "features":
 				if value.Kind != yaml.SequenceNode {
 					return fmt.Errorf("features necesita una lista")
@@ -174,19 +190,36 @@ func (c *projectConfig) manifest(name string, tokio bool) string {
 	if len(deps) > 0 {
 		out += "\n[dependencies]\n"
 	}
+	var activeOptional []string
 	for _, name := range slices.Sorted(maps.Keys(deps)) {
 		dep := deps[name]
-		if len(dep.Features) == 0 {
+		if len(dep.Features) == 0 && dep.DefaultFeatures == nil && dep.Optional == nil {
 			out += tomlString(name) + " = " + tomlString(dep.Version) + "\n"
 			continue
 		}
-		features := slices.Clone(dep.Features)
-		slices.Sort(features)
-		quoted := make([]string, 0, len(features))
-		for _, feature := range slices.Compact(features) {
-			quoted = append(quoted, tomlString(feature))
+		fields := []string{"version = " + tomlString(dep.Version)}
+		if dep.DefaultFeatures != nil {
+			fields = append(fields, fmt.Sprintf("default-features = %t", *dep.DefaultFeatures))
 		}
-		out += fmt.Sprintf("%s = { version = %s, features = [%s] }\n", tomlString(name), tomlString(dep.Version), strings.Join(quoted, ", "))
+		if len(dep.Features) > 0 {
+			features := slices.Clone(dep.Features)
+			slices.Sort(features)
+			var quoted []string
+			for _, feature := range slices.Compact(features) {
+				quoted = append(quoted, tomlString(feature))
+			}
+			fields = append(fields, "features = ["+strings.Join(quoted, ", ")+"]")
+		}
+		if dep.Optional != nil {
+			fields = append(fields, fmt.Sprintf("optional = %t", *dep.Optional))
+			if *dep.Optional && (dep.imported || name == "tokio" && tokio) {
+				activeOptional = append(activeOptional, tomlString("dep:"+name))
+			}
+		}
+		out += fmt.Sprintf("%s = { %s }\n", tomlString(name), strings.Join(fields, ", "))
+	}
+	if len(activeOptional) > 0 {
+		out += "\n[features]\ndefault = [" + strings.Join(activeOptional, ", ") + "]\n"
 	}
 	return out
 }
@@ -250,6 +283,6 @@ func validateConfigNodes(n *yaml.Node, section string) error {
 }
 
 func (c *projectConfig) adapterNeedsTokio(runtime string) bool {
-	_, importsTokio := c.Rust["tokio"]
-	return importsTokio && runtime != "std"
+	t, ok := c.Rust["tokio"]
+	return ok && runtime != "std" && (t.Optional == nil || !*t.Optional || t.imported)
 }

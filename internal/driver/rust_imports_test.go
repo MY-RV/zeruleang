@@ -110,6 +110,42 @@ func TestRustAdapterRunCrates(t *testing.T) {
 	}
 }
 
+// The filesystem example uses paths relative to its working directory so each
+// run can check both success and a missing file in a fresh directory in Lima.
+func TestRustAdapterAsyncExamples(t *testing.T) {
+	runner, err := rustRunner()
+	if err != nil {
+		t.Skip(err)
+	}
+	for _, tc := range []struct{ name, output string }{
+		{"async-fs", "hola desde un archivo\ntrue\n"},
+		{"async-sleep", "rápida media lenta\nganó b\n"},
+		{"async-http", "el cliente recibió: hola desde zerulean\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			binary, err := Build(filepath.Join("..", "..", "examples", tc.name, "main.zr"), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			const script = `set -eu
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+cd "$work"
+/usr/bin/timeout --kill-after=2 20 "$1"`
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			cmd := runner.ExecCmd(ctx, []string{"NO_PROXY=127.0.0.1", "no_proxy=127.0.0.1"}, "/bin/bash", "-c", script, "test-async", binary)
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatalf("ejecución de %s: %s (stdout %q)", tc.name, commandError(err), out)
+			}
+			if string(out) != tc.output {
+				t.Errorf("salida %q, se esperaba %q", out, tc.output)
+			}
+		})
+	}
+}
+
 func TestRustAdapterWeb(t *testing.T) {
 	runner, err := rustRunner()
 	if err != nil {

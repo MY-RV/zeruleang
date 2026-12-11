@@ -199,3 +199,33 @@ func TestSpecializedFutureOutput(t *testing.T) {
 		}
 	}
 }
+
+func TestConcreteFutureOutputWithBlanketImpl(t *testing.T) {
+	// rustdoc lists its synthesized blanket as "for Waiting", with a projected
+	// Output, next to the Future impl which actually defines Output for Waiting.
+	const data = `{"format_version":61,"root":0,
+		"paths":{"1":{"path":["sample","Waiting"],"kind":"struct"},"3":{"path":["core","future","future","Future"],"kind":"trait"},"4":{"path":["core","future","into_future","IntoFuture"],"kind":"trait"}},
+		"index":{
+			"0":{"name":"sample","inner":{"module":{"items":[2]}}},
+			"1":{"name":"Waiting","inner":{"struct":{"impls":[5,7,9]}}},
+			"2":{"name":"later","visibility":"public","inner":{"function":{"sig":{"inputs":[],"output":{"resolved_path":{"id":1}}}}}},
+			"5":{"inner":{"impl":{"trait":{"id":4},"for":{"resolved_path":{"id":1}},"blanket_impl":{"generic":"F"},"items":[6]}}},
+			"6":{"name":"Output","inner":{"assoc_type":{"type":{"qualified_path":{"name":"Output","self_type":{"generic":"F"},"trait":{"id":3}}}}}},
+			"7":{"inner":{"impl":{"trait":{"id":3},"for":{"borrowed_ref":{"is_mutable":true,"type":{"resolved_path":{"id":1}}}},"items":[8]}}},
+			"8":{"name":"Output","inner":{"assoc_type":{"type":{"primitive":"u8"}}}},
+			"9":{"inner":{"impl":{"trait":{"id":3},"for":{"resolved_path":{"id":1}},"blanket_impl":null,"items":[10]}}},
+			"10":{"name":"Output","inner":{"assoc_type":{"type":{"tuple":[]}}}}
+		}}`
+	lib, err := ParseRustdoc([]byte(data), "sample")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := lib.Import([]syntax.ImportName{{Name: "later"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fn := f.Funcs[0]
+	if !fn.Bridge.Waits() || fn.Ret.Name != "void" {
+		t.Fatalf("expected an awaited unit result, got %#v", fn)
+	}
+}

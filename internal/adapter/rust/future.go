@@ -88,7 +88,11 @@ func (s *signature) futureOutput(raw json.RawMessage, depth int) (json.RawMessag
 			continue
 		}
 		i := imp.Inner.Impl
-		if i.Negative || i.Trait == nil || !futureTrait(d.path(i.Trait.ID)) {
+		// rustdoc lists blanket impls under each applicable nominal: their
+		// "for" is this nominal, but "blanket_impl" is the actual self type
+		// (e.g. F in impl<F: Future> IntoFuture for F). Its projected
+		// Output comes from the type's own Future impl.
+		if i.Negative || i.Blanket != nil || i.Trait == nil || !futureTrait(d.path(i.Trait.ID)) {
 			continue
 		}
 		self := asType(i.For).Resolved
