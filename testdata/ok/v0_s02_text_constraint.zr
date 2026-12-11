@@ -1,27 +1,27 @@
-size<T: Utf>(s: T): usize => s.len()
-upper<T: Utf>(s: T): T => s.toUpper()
-clean<T: Utf>(s: T): T => s.trim()
-forwardClean<T: Utf>(s: T): T => clean(s)
-slice<T: Utf>(s: T): T => s[0..s.len()]
-inspect<T: Utf>(s: T) {
+size<T: UTF>(s: T): usize => s.len()
+upper<T: UTF>(s: T): T => s.toUpper()
+clean<T: UTF>(s: T): T => s.trim()
+forwardClean<T: UTF>(s: T): T => clean(s)
+slice<T: UTF>(s: T): T => s[0..s.len()]
+inspect<T: UTF>(s: T) {
   v := s.trim()
   stdo.line("{size(v)} {Text:toUtf8(v)}")
   stdo.line("[{s[0]}]")
   for u in s { stdo.write(u) }
   stdo.line()
 }
-converted<T: Utf>(s: T): utf8 => Text:toUtf8(s)
-optionalText<T: Utf>(s: T) {
+converted<T: UTF>(s: T): utf8 => Text:toUtf8(s)
+optionalText<T: UTF>(s: T) {
   present: T? = clone s
   absent: T? = nil
   stdo.line("{present} {absent}")
 }
-forward<T: Utf>(s: T): text {
+forward<T: UTF>(s: T): text {
   for r in s.rune() { stdo.write(r) }
   stdo.line()
   return converted(s)
 }
-change<T: Utf>(s: &T) {
+change<T: UTF>(s: &T) {
   s.push("!")
   stdo.line(s.pop())
 }

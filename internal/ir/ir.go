@@ -90,6 +90,7 @@ var (
 	String    Type = &Basic{KString, "text"}
 	Utf16     Type = &Basic{KString, "utf16"}
 	Utf32     Type = &Basic{KString, "utf32"}
+	UTF            = &Interface{Name: "UTF"}
 	TextRunes Type = &Basic{KTextRunes, "rune view"}
 	Error     Type = &Basic{KError, "error"}
 )
@@ -115,9 +116,9 @@ func IsText(t Type) bool {
 		return false
 	}
 	if p, ok := t.(*TypeParam); ok {
-		return p.Has("Utf")
+		return p.Has("UTF")
 	}
-	return t == String || t == Utf16 || t == Utf32
+	return t == String || t == Utf16 || t == Utf32 || t == UTF
 }
 
 type TextUnitType struct{ Text Type }
@@ -159,7 +160,7 @@ func IsPrintable(t Type) bool {
 		return IsPrintable(o.Elem)
 	}
 	if p, ok := t.(*TypeParam); ok {
-		return p.Has("Stringable") || p.Has("Utf")
+		return p.Has("Stringable") || p.Has("UTF")
 	}
 	if s, ok := t.(*Struct); ok {
 		if s.Base != nil {
@@ -167,7 +168,7 @@ func IsPrintable(t Type) bool {
 		}
 		return s.Protocols["[text]"] != nil
 	}
-	return IsPrimitive(t) || t == Error || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
+	return IsPrimitive(t) || t == UTF || t == Error || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
 }
 
 // IsCopy indica valores que se pueden usar sin moverlos.

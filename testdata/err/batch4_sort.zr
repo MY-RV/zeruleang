@@ -1,0 +1,8 @@
+readonly(xs: i32[]) {
+  xs.sort() // ERROR: es una vista
+}
+
+main() {
+  a := [2, 1]
+  a.sort(1) // ERROR: sort() pide 0 argumentos
+}

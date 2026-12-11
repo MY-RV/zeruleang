@@ -150,6 +150,8 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		t = p
 	} else if te.Name == "Self" && c.fn != nil && c.fn.Owner != nil {
 		t = selfType(c.fn.Owner)
+	} else if te.Name == "UTF" {
+		t = ir.UTF
 	} else if te.Name == "Yield" {
 		if len(te.Args) != 1 {
 			c.errf(te.Pos, "Yield pide un tipo: Yield<T>")

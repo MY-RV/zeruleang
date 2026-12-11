@@ -48,6 +48,9 @@ func (c *checker) callView(x *ir.Call, b *ir.BorrowResult) (*ir.BorrowResult, []
 		if input == nil || param == nil {
 			continue
 		}
+		if value, ok := input.(*ir.InterfaceValue); ok && value.Interface == ir.UTF {
+			input = value.X
+		}
 		if source, deps := c.viewOf(input); source != nil {
 			loans = append(loans, deps...)
 			if source.Mixed {

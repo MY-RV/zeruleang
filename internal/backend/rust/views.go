@@ -40,12 +40,15 @@ func (e *emitter) viewType(t ir.Type, lifetime string, mixed bool) string {
 	case ir.String:
 		typ = "str"
 	case ir.Utf16, ir.Utf32:
-		typ = "[" + e.rustType(ir.TextUnit(t), false) + "]"
+		typ = wideTextUnits(t)
 	}
 	if a, ok := t.(*ir.Array); ok {
 		typ = "[" + e.rustType(a.Elem, false) + "]"
 	}
 	ref := "&" + lifetime + " " + typ
+	if t == ir.UTF {
+		ref = "crate::" + e.textModule + "::UtfView<" + lifetime + ">"
+	}
 	if mixed {
 		return "::std::result::Result<" + ref + ", " + e.rustType(t, false) + ">"
 	}
@@ -157,6 +160,9 @@ func (e *emitter) mixedView(code string, t ir.Type, c ctx, local bool) string {
 		target = "&(" + code + ")"
 	}
 	borrowedResult, valueResult := "*"+borrowed, "&**"+value
+	if t == ir.UTF {
+		valueResult = value + ".as_utf()"
+	}
 	if _, generic := t.(*ir.TypeParam); generic {
 		valueResult = "crate::" + e.textModule + "::Source::text_slice(" + value + ", 0, " + e.none + ")"
 	}
@@ -180,7 +186,11 @@ func (e *emitter) viewSignature(f *ir.Func, params []string, generic string) (st
 			index++
 		}
 		if index >= 0 && index < len(params) {
-			params[index] = strings.Replace(params[index], "&", "&"+lifetime+" ", 1)
+			if source >= 0 && f.Params[source].Type == ir.UTF && f.Params[source].Mode == "" {
+				params[index] = strings.Replace(params[index], "UtfView<'_>", "UtfView<"+lifetime+">", 1)
+			} else {
+				params[index] = strings.Replace(params[index], "&", "&"+lifetime+" ", 1)
+			}
 		}
 	}
 	if len(lifetimes) != 0 {

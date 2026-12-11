@@ -193,7 +193,10 @@ func (c *checker) resolveBounds() {
 					}
 				} else {
 					switch name {
-					case "Utf", "Ordered", "Equatable", "Stringable":
+					case "Utf":
+						c.errf(bound.Pos, "usa UTF: la interfaz común se escribe en mayúsculas")
+						continue
+					case "UTF", "Ordered", "Equatable", "Stringable":
 						if len(bound.Args) > 0 {
 							c.errf(bound.Pos, "%s no recibe tipos", bound.Name)
 						}
@@ -286,7 +289,7 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 				}
 			} else {
 				switch b.Name {
-				case "Utf":
+				case "UTF":
 					ok = ir.IsText(t)
 				case "Ordered":
 					ok = ir.IsNumeric(t) || t == ir.String || c.method(t, "[<]", false) != nil

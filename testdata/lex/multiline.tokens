@@ -1,6 +1,6 @@
 1:1 IDENT "value"
 1:7 DEFINE ":="
-1:10 STRING "hola {name}\n  indentado\n\nfin\x00E9"
+1:10 STRING "    hola {name}\n      indentado\n\n    fin\x00E9"
 6:6 NEWLINE ""
 7:1 IDENT "keep"
 7:6 DEFINE ":="

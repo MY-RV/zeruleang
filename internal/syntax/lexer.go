@@ -420,26 +420,33 @@ func escape(src string, i int, runeLiteral bool) (string, int, string) {
 		if runeLiteral {
 			return "'", 2, ""
 		}
-	case 'x', 'u':
+	case 'x', 'u', 'U':
 		digits := 2
-		if c == 'u' {
-			digits = 6
+		switch c {
+		case 'u':
+			digits = 4
+		case 'U':
+			digits = 8
 		}
 		end := i + 2 + digits
+		const hex = "0123456789abcdefABCDEF"
+		widthError := func(n int) (string, int, string) {
+			return "", n, fmt.Sprintf("\\%c necesita exactamente %d dígitos hexadecimales", c, digits)
+		}
 		for j := i + 2; j < end; j++ {
-			if j >= len(src) {
-				return "", len(src) - i, fmt.Sprintf("\\%c necesita exactamente %d dígitos hexadecimales", c, digits)
+			if j >= len(src) || !strings.ContainsRune(hex, rune(src[j])) {
+				return widthError(j - i)
 			}
-			if !strings.ContainsRune("0123456789abcdefABCDEF", rune(src[j])) {
-				return "", j - i, fmt.Sprintf("\\%c necesita exactamente %d dígitos hexadecimales", c, digits)
-			}
+		}
+		if c != 'x' && end < len(src) && strings.ContainsRune(hex, rune(src[end])) {
+			return widthError(end - i)
 		}
 		n, _ := strconv.ParseUint(src[i+2:end], 16, 32)
 		if c == 'x' && n > 0x7f {
 			return "", end - i, "\\x solo admite 00–7F: text siempre es UTF-8 válido"
 		}
-		if c == 'u' && !utf8.ValidRune(rune(n)) {
-			return "", end - i, "\\u necesita un escalar Unicode válido (sin surrogates y hasta 10FFFF)"
+		if c != 'x' && !utf8.ValidRune(rune(n)) {
+			return "", end - i, fmt.Sprintf("\\%c necesita un escalar Unicode válido (sin surrogates y hasta 10FFFF)", c)
 		}
 		return string(rune(n)), end - i, ""
 	}
@@ -483,18 +490,23 @@ func (l *lexer) lexRune(p Pos) {
 // original byte positions so dedenting never shifts interpolation diagnostics.
 func (l *lexer) lexString(p Pos) {
 	delimiter := l.src[l.off]
+	indent := 0
+	if delimiter == '`' {
+		line := l.src[strings.LastIndexByte(l.src[:l.off], '\n')+1 : l.off]
+		indent = len(line) - len(strings.TrimLeft(line, " \t"))
+	}
 	l.advance(1)
 	start := l.off
 	var positions []Pos
 	for {
 		if l.off >= len(l.src) || delimiter == '"' && l.src[l.off] == '\n' {
 			l.errf(p, "text sin cerrar")
-			l.emitString(l.src[start:l.off], positions, p, delimiter)
+			l.emitString(l.src[start:l.off], positions, p, delimiter, indent)
 			return
 		}
 		c := l.src[l.off]
 		if c == delimiter {
-			l.emitString(l.src[start:l.off], positions, p, delimiter)
+			l.emitString(l.src[start:l.off], positions, p, delimiter, indent)
 			l.advance(1)
 			return
 		}
@@ -551,55 +563,47 @@ func (l *lexer) lexString(p Pos) {
 	}
 }
 
-func (l *lexer) emitString(raw string, positions []Pos, p Pos, delimiter byte) {
-	trailing := l.src[l.off:]
-	if len(trailing) > 0 {
-		trailing = trailing[1:]
-	}
-	if end := strings.IndexByte(trailing, '\n'); end >= 0 {
-		trailing = trailing[:end]
-	}
-	if delimiter == '`' && strings.Trim(trailing, " \t\r") == "" {
-		first := strings.IndexByte(raw, '\n')
-		last := strings.LastIndexByte(raw, '\n')
-		if first >= 0 && strings.Trim(raw[:first], " \t\r") == "" && strings.Trim(raw[last+1:], " \t\r") == "" {
-			prefix := strings.TrimSuffix(raw[last+1:], "\r")
-			if strings.Contains(prefix, " ") && strings.Contains(prefix, "\t") {
-				l.errf(p, "la sangría del cierre no puede mezclar tabs y espacios")
-			}
-			var b strings.Builder
-			var mapped []Pos
-			// A single newline is both the opening and closing boundary.
-			if last > first {
-				end := last
-				if end > 0 && raw[end-1] == '\r' {
-					end--
-				}
-				for off := first + 1; off < end; {
-					lineEnd := off
-					for lineEnd < end && raw[lineEnd] != '\n' {
-						lineEnd++
-					}
-					body := raw[off:lineEnd]
-					n := len(prefix)
-					if strings.HasPrefix(body, prefix) {
-						off += n
-					} else if strings.Trim(body, " \t\r") == "" {
-						off = lineEnd
-					} else {
-						l.errf(positions[off], "la línea tiene menos sangría que el cierre o no coincide con su prefijo")
-					}
-					b.WriteString(raw[off:lineEnd])
-					mapped = append(mapped, positions[off:lineEnd]...)
-					if lineEnd < end {
-						b.WriteByte('\n')
-						mapped = append(mapped, positions[lineEnd])
-					}
-					off = lineEnd + 1
-				}
-			}
-			raw, positions = b.String(), mapped
-		}
+func (l *lexer) emitString(raw string, positions []Pos, p Pos, delimiter byte, indent int) {
+	if first := strings.IndexByte(raw, '\n'); delimiter == '`' && first >= 0 {
+		raw, positions = l.dedentString(raw, positions, first, indent)
 	}
 	l.toks = append(l.toks, Token{Kind: STRING, Text: raw, Pos: p, ContentPositions: positions})
+}
+
+func (l *lexer) dedentString(raw string, positions []Pos, first, indent int) (string, []Pos) {
+	end := len(raw)
+	last := strings.LastIndexByte(raw, '\n')
+	if strings.Trim(raw[last+1:], " \t\r") == "" {
+		end = last
+		if end > 0 && raw[end-1] == '\r' {
+			end--
+		}
+	}
+	var b strings.Builder
+	var mapped []Pos
+	if strings.Trim(raw[:first], " \t\r") != "" {
+		start := min(first+1, end)
+		b.WriteString(raw[:start])
+		mapped = append(mapped, positions[:start]...)
+	}
+	for off := first + 1; off < end; {
+		lineEnd := end
+		if next := strings.IndexByte(raw[off:end], '\n'); next >= 0 {
+			lineEnd = off + next
+		}
+		body := raw[off:lineEnd]
+		n := len(body) - len(strings.TrimLeft(body, " \t"))
+		if n >= indent {
+			off += indent
+		} else if strings.Trim(body, " \t\r") == "" {
+			off = lineEnd
+		} else {
+			l.errf(positions[off], "la línea tiene menos sangría que la apertura; alinéala con la primera línea")
+		}
+		offEnd := min(lineEnd+1, end)
+		b.WriteString(raw[off:offEnd])
+		mapped = append(mapped, positions[off:offEnd]...)
+		off = offEnd
+	}
+	return b.String(), mapped
 }

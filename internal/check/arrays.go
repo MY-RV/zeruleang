@@ -101,12 +101,15 @@ func arrayMethodType(name string, elem ir.Type) ir.Type {
 	return nil
 }
 func iterableMethod(name string) bool {
-	return name == "get" || name == "contains" || name == "map" || name == "filter"
+	return name == "get" || name == "contains" || name == "map" || name == "filter" || name == "sort"
 }
 
 func (c *checker) iterableExtension(t ir.Type, name string) bool {
+	if t == ir.UTF {
+		return false
+	}
 	if ir.IsText(t) {
-		return (name == "map" || name == "filter") && c.method(t, name, false) == nil
+		return (name == "map" || name == "filter" || name == "sort") && c.method(t, name, false) == nil
 	}
 	return iterableMethod(name) && c.method(t, name, false) == nil && (c.iterElement(t, true) != nil || c.iterElement(t, false) != nil)
 }
@@ -227,8 +230,23 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 func (c *checker) iterableCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 	return c.iterableCallResolved(call, sel, c.readShared(c.expr(sel.X, ir.Invalid), sel.Pos))
 }
+
+func (c *checker) sortOrder(elem ir.Type, pos syntax.Pos) (*ir.Func, bool) {
+	if ir.IsInt(elem) || elem == ir.Rune || elem == ir.String {
+		return nil, true
+	}
+	if fn := c.method(elem, "[<]", false); fn != nil && len(fn.Params) == 1 &&
+		fn.Receiver.Mode == "" && fn.Params[0].Mode == "" && fn.Params[0].Type == elem {
+		c.memberVisible(fn.Vis, elem, pos, "protocolo [<]")
+		return fn, true
+	}
+	c.errf(pos, "sort necesita elementos con un orden definido; usa enteros, rune, text o un protocolo [<] de lectura")
+	return nil, false
+}
+
 func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, x ir.Expr) ir.Expr {
-	if a, ok := x.Type().(*ir.Array); ok && !ir.IsCloneable(a.Elem) {
+	sort := sel.Name == "sort"
+	if a, ok := x.Type().(*ir.Array); !sort && ok && !ir.IsCloneable(a.Elem) {
 		c.errf(sel.Pos, "%s sobre arrays necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield", sel.Name)
 		return bad
 	}
@@ -237,7 +255,25 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		c.errf(sel.Pos, "%s necesita Iterable<T>, llegó %s", sel.Name, x.Type())
 		return bad
 	}
-	if len(call.Args) != 1 {
+	var order *ir.Func
+	if sort {
+		if len(call.Args) != 0 {
+			c.errf(call.Pos, "sort() pide 0 argumentos; quita los argumentos")
+			return bad
+		}
+		var ok bool
+		order, ok = c.sortOrder(elem, sel.Pos)
+		if !ok {
+			return bad
+		}
+		if x.Type().Kind() == ir.KArray {
+			if !c.mutable(x, sel.Pos) {
+				return bad
+			}
+			c.usePlace(x, call.Pos)
+			return &ir.ArrayCall{X: x, Name: sel.Name, T: ir.Void, Order: order, Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}}
+		}
+	} else if len(call.Args) != 1 {
 		c.errf(call.Pos, "%s pide un argumento", sel.Name)
 		return bad
 	}
@@ -250,6 +286,10 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 	}
 	defer c.hold(x)()
 	out := &ir.IterableCall{X: x, Name: sel.Name, Elem: elem}
+	if sort {
+		out.T, out.Order = ir.ArrayOf(elem), order
+		return out
+	}
 	arg := call.Args[0]
 	switch sel.Name {
 	case "get":
@@ -314,6 +354,11 @@ func (c *checker) iterableHint(call *syntax.Call, sel *syntax.Selector, t ir.Typ
 	case "contains":
 		return ir.Bool
 	case "filter":
+		return ir.ArrayOf(elem)
+	case "sort":
+		if t.Kind() == ir.KArray {
+			return ir.Void
+		}
 		return ir.ArrayOf(elem)
 	case "map":
 		if len(call.Args) != 1 {

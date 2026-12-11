@@ -11,6 +11,7 @@ struct Picker { n: i32 }
 &Picker.pick(): Entry { n += 1; return Entry.A }
 main() {
  stdo.line("{Entry.A().label} {Entry.A().wide} {Entry.A().runes} {Entry.A().nums[1]}")
+ stdo.line("{Entry.A().wide[1]} {Entry.A().runes[1]}")
  value, err := Entry:fromValue(Entry.A())
  if err == nil { stdo.line(value) }
  data := Entry.B()

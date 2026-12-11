@@ -92,18 +92,18 @@ prv Job.secret(): i32 { return this.id }
 }
 
 func TestMultilineTextIndentation(t *testing.T) {
-	cases := []struct{ name, literal, want string }{
-		{"spaces", "`\n    first\n      second\n\n    last\n    `", "first\n  second\n\nlast"},
-		{"tabs", "`\n\tfirst\n\t\tsecond\n\t`", "first\n\tsecond"},
-		{"inline opening", "`first\n  second\n  `", "first\n  second\n  "},
-		{"inline closing", "`\n  first`", "\n  first"},
-		{"trailing code", "`\n  first\n  ` + \"suffix\"", "\n  first\n  "},
-		{"empty", "`\n  `", ""},
-		{"whitespace line", "`\n    first\n  \n    last\n    `", "first\n\nlast"},
+	cases := []struct{ name, indent, literal, want string }{
+		{"spaces", "    ", "`\n    first\n      second\n\n    last\n      `", "first\n  second\n\nlast"},
+		{"tabs", "\t", "`\n\tfirst\n\t\tsecond\n\t`", "first\n\tsecond"},
+		{"inline opening", "  ", "`first\n    second\n  `", "first\n  second"},
+		{"inline closing", "  ", "`\n  first`", "first"},
+		{"trailing code", "  ", "`\n  first\n  ` + \"suffix\"", "first"},
+		{"empty", "  ", "`\n  `", ""},
+		{"whitespace line", "    ", "`\n    first\n  \n    last\n    `", "first\n\nlast"},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
-			f, errs := Parse("main() { value := " + tt.literal + "\n}")
+			f, errs := Parse("main() {\n" + tt.indent + "value := " + tt.literal + "\n}")
 			if len(errs) != 0 {
 				t.Fatal(errs)
 			}

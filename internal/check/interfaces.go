@@ -80,6 +80,15 @@ type methodKey struct {
 }
 
 func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report bool) bool {
+	if i == ir.UTF {
+		if ir.IsText(st) {
+			return true
+		}
+		if report {
+			c.errf(p, "%s no cumple UTF; usa text, utf16 o utf32", st)
+		}
+		return false
+	}
 	key := conformanceKey{st, i}
 	if c.conformanceActive == nil {
 		c.conformanceActive = map[conformanceKey]bool{}

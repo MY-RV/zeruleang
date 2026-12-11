@@ -77,6 +77,9 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 }
 
 func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
+	if t.Kind() == ir.KArray && name == "sort" && c.iterableExtension(t, name) {
+		return "&"
+	}
 	if a, ok := t.(*ir.Array); ok && arrayMethodType(name, a.Elem) != nil {
 		if name != "len" && name != "cap" {
 			return "&"
@@ -97,6 +100,9 @@ func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
 		return "&"
 	}
 	if _, ok := t.(*ir.Async); ok && name == "result" {
+		return "*"
+	}
+	if name == "sort" && ir.LazyCursorElem(t) != nil && c.iterableExtension(t, name) {
 		return "*"
 	}
 	if iterableMethod(name) {
@@ -125,6 +131,9 @@ func (c *checker) optionalCallHint(call *syntax.Call, sel *syntax.Selector, expl
 	}
 	if t == nil && ir.IsText(owner) {
 		t = stringMethodType(sel.Name, owner)
+	}
+	if t == nil && sel.Name == "sort" && c.iterableExtension(owner, sel.Name) {
+		t = c.iterableHint(call, sel, owner)
 	}
 	if t == nil {
 		if fn := c.method(owner, sel.Name, false); fn != nil {

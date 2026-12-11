@@ -365,6 +365,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos, task boo
 		if param.Mode == "*" {
 			x = c.transferArgument(x, "la llamada", a.ExprPos(), task)
 		} else if param.Mode == "&" {
+			c.checkUTFExclusive(x, a.ExprPos())
 			c.mutable(x, a.ExprPos())
 			if v := root(x); v != nil {
 				c.invalidate(v)

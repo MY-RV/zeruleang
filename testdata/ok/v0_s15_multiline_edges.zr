@@ -3,13 +3,20 @@ main() {
   multiline := `
     `
   stdo.line("{inline.len()} {multiline.len()}")
-  tabs := `
+	tabs := `
 	alpha
 		beta
 	`
   stdo.line(tabs)
   nested := `
-    {"inner {2 + 3}"}
+  {"inner {2 + 3}"}
     `
   stdo.line(nested)
+  stdo.line(`
+  válido
+    `)
+  mixed := `
+  contenido
+	 `
+  stdo.line(mixed)
 }

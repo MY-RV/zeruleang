@@ -1,0 +1,32 @@
+inspect(bytes: byte[]): byte { return bytes[0] }
+bytes16(s: utf16): byte[] => s.byte()
+bytes32(s: utf32): byte[] => s.byte()
+
+main() {
+  s := "añb😀cd"
+  wide16: utf16 = "añb😀cd"
+  wide32: utf32 = "añb😀cd"
+  r: rune = s.rune()[5]
+  stdo.line(r)
+  runes := wide16.rune()
+  stdo.line("{runes[3]} {runes[1]} {wide32.rune()[3]}")
+  for letter in runes { stdo.write(letter) }
+  stdo.line()
+
+  s16: utf16 = "ñ"
+  s32: utf32 = "ñ"
+  view16 := s16.byte()
+  view32 := s32.byte()
+  b16: byte = view16[0]
+  b32: byte = view32[0]
+  stdo.line("{view16.len()} {view32.len()}")
+  stdo.line("{b16 == 241u8 || view16[1] == 241u8} {b32 == 241u8 || view32[3] == 241u8}")
+  copy16 := s16.toByte()
+  copy32 := s32.toByte()
+  stdo.line("{inspect(view16) == copy16[0]} {inspect(view32) == copy32[0]}")
+  copy16[0] = 1u8
+  copy32[0] = 2u8
+  stdo.line("{s16} {s32} {copy16[0]} {copy32[0]}")
+  b := bytes16("䅁")
+  stdo.line("{b[0]} {b[1]} {bytes32("ñ").len()}")
+}

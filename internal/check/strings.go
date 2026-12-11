@@ -9,6 +9,13 @@ import (
 var oldTextNames = map[string]string{"trim_start": "trimStart", "trim_end": "trimEnd", "to_uppercase": "toUpper", "to_lowercase": "toLower", "starts_with": "startsWith", "ends_with": "endsWith", "is_empty": "isEmpty"}
 
 func stringMethodType(name string, receiver ir.Type) ir.Type {
+	if receiver == ir.UTF {
+		switch name {
+		case "trim", "split", "replace", "toUpper", "toLower", "rune", "toRune":
+		default:
+			return nil
+		}
+	}
 	switch name {
 	case "trim", "trimStart", "trimEnd", "toUpper", "toLower", "replace":
 		return receiver
@@ -31,6 +38,12 @@ func stringMethodType(name string, receiver ir.Type) ir.Type {
 	}
 	return nil
 }
+func (c *checker) checkUTFExclusive(x ir.Expr, pos syntax.Pos) {
+	if value, ok := x.(*ir.InterfaceValue); ok && value.Interface == ir.UTF {
+		c.errf(pos, "todavía no: presta &UTF desde una variable UTF")
+	}
+}
+
 func textConversionType(name string) ir.Type {
 	switch name {
 	case "toUtf8", "toText":
@@ -54,7 +67,7 @@ func (c *checker) textConvert(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 	}
 	x := c.readShared(c.expr(call.Args[0], ir.Invalid), call.Args[0].ExprPos())
 	if !ir.IsText(x.Type()) {
-		c.errf(call.Pos, "%s necesita Utf, llegó %s", sel.Name, x.Type())
+		c.errf(call.Pos, "%s necesita UTF, llegó %s", sel.Name, x.Type())
 		return bad
 	}
 	return &ir.StringCall{X: x, Name: "convert", T: target}
@@ -113,8 +126,8 @@ func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 		}
 		return bad
 	}
-	if (sel.Name == "byte" || sel.Name == "toByte") && x.Type() != ir.String {
-		c.errf(sel.Pos, "%s solo está disponible en utf8; orden de bytes sin decidir", sel.Name)
+	if _, generic := x.Type().(*ir.TypeParam); generic && (sel.Name == "byte" || sel.Name == "toByte") {
+		c.errf(sel.Pos, "%s necesita una codificación concreta; convierte con Text:toUtf8, Text:toUtf16 o Text:toUtf32", sel.Name)
 		return bad
 	}
 	n := 0
@@ -184,6 +197,10 @@ func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 	return out
 }
 func (c *checker) slice(x ir.Expr, r *syntax.RangeExpr) ir.Expr {
+	if x.Type() == ir.UTF {
+		c.errf(r.Pos, "recorta una codificación concreta; usa Text:toUtf8")
+		return bad
+	}
 	if !ir.IsText(x.Type()) && x.Type().Kind() != ir.KArray {
 		c.errf(r.Pos, "solo se recortan text o arrays")
 		return bad

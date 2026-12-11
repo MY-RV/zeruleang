@@ -1,11 +1,11 @@
 main() {
   letter: rune = 'ñ'
-  emoji := '\u01F600'
+  emoji := '\U0001F600'
   newline := '\n'
   apostrophe := '\''
   stdo.line("{letter} {emoji} {newline == '\n'} {apostrophe}")
-  stdo.line("\x41\u0000E9\u01F600 \{literal\} \\\"")
-  escaped := "\n\t\r\0\\\"\{\}\x00\x7F\u000000\u10FFFF"
+  stdo.line("\x41\u00E9\U0001F600 \{literal\} \\\"")
+  escaped := "\n\t\r\0\\\"\{\}\x00\x7F\u0000\U0010FFFF"
   stdo.line(escaped.len())
   name := "zerulean"
   sql := `

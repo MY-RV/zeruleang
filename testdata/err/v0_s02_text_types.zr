@@ -1,4 +1,4 @@
-utfOnly<T: Utf>(s: T) {}
+utfOnly<T: UTF>(s: T) {}
 main() {
   a := "abc"
   b: utf16 = "abc"
@@ -12,6 +12,6 @@ main() {
   x, e := a as utf16 // ERROR: usa Text:toUtf16
   y, f := b as utf8 // ERROR: usa Text:toText
   z, g := [1u16] as text // ERROR: necesita u8[]
-  Text:toUtf16(3) // ERROR: necesita Utf
-  utfOnly(3) // ERROR: no cumple Utf
+  Text:toUtf16(3) // ERROR: necesita UTF
+  utfOnly(3) // ERROR: no cumple UTF
 }

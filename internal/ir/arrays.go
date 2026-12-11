@@ -3,11 +3,12 @@ package ir
 // ArrayCall includes the header methods and compiler-provided library extensions.
 // pushStart/pushAt/popStart/popAt conceptually are library methods with & receivers.
 type ArrayCall struct {
-	X    Expr
-	Name string
-	Args []Expr
-	T    Type
-	Pos  SourcePos
+	X     Expr
+	Name  string
+	Args  []Expr
+	T     Type
+	Pos   SourcePos
+	Order *Func
 }
 
 func (e *ArrayCall) Type() Type { return e.T }
@@ -28,6 +29,7 @@ type IterableCall struct {
 	T        Type
 	Elem     Type
 	Equality *Func
+	Order    *Func
 }
 
 func (e *IterableCall) Type() Type { return e.T }

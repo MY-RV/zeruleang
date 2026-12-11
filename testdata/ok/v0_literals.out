@@ -1,11 +1,11 @@
 ñ 😀 true '
 Aé😀 {literal} \"
 15
-SELECT zerulean
-  FROM users
+  SELECT zerulean
+    FROM users
 kept
-  exactly
+exactly
 {x} A zerulean
 
-ok
+  ok
 

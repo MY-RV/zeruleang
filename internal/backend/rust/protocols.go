@@ -44,8 +44,12 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 				bounds = append(bounds, "::std::cmp::PartialOrd")
 			case "Equatable":
 				bounds = append(bounds, "::std::cmp::PartialEq")
-			case "Utf":
-				bounds = append(bounds, "crate::"+e.textModule+"::Utf")
+			case "UTF":
+				bound := "crate::" + e.textModule + "::Utf"
+				if e.usesErasedUTF {
+					bound += "<View: crate::" + e.textModule + "::ErasedSource> + crate::" + e.textModule + "::ErasedSource"
+				}
+				bounds = append(bounds, bound)
 			case "Stringable":
 				bounds = append(bounds, "::std::fmt::Display")
 			case "Iterator":
@@ -192,7 +196,7 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 		if _, ok := p.Type.(*ir.Function); ok {
 			typ = e.functionParamType(p, true)
 		}
-		if p.Type.Kind() == ir.KInterface && p.Mode != "*" {
+		if p.Type.Kind() == ir.KInterface && p.Type != ir.UTF && p.Mode != "*" {
 			bound, t := e.interfaceGeneric(p, f.StaticSelf[index])
 			ifaceBounds = append(ifaceBounds, bound)
 			typ = t

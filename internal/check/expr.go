@@ -582,7 +582,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 }
 
 func (c *checker) stringLit(e *syntax.StringLit, want ir.Type) ir.Expr {
-	if !ir.IsText(want) {
+	if !ir.IsText(want) || want == ir.UTF {
 		want = ir.String
 	}
 	loanCount := len(c.loans)
@@ -826,6 +826,10 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		return call
 	}
 	if op == "+" && ir.IsText(t) && ir.IsText(y.Type()) {
+		if t == ir.UTF || y.Type() == ir.UTF {
+			c.errf(e.Pos, "para unir texto, convierte UTF a una codificación concreta")
+			return bad
+		}
 		c.textMix(t, y.Type(), e.Pos)
 		return &ir.Binary{Op: op, X: x, Y: y, T: t}
 	}
@@ -1052,6 +1056,10 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 		if !f.Associated && ir.IsText(sharedContent(c.typeHint(f.X))) && (stringMethodType(f.Name, sharedContent(c.typeHint(f.X))) != nil || oldTextNames[f.Name] != "" || f.Name == "grph" || f.Name == "toGrph") {
 			return c.stringCall(e, f)
 		}
+		if !f.Associated && sharedContent(c.typeHint(f.X)) == ir.UTF && stringMethodType(f.Name, ir.String) != nil {
+			c.errf(f.Pos, "%s necesita una codificación concreta; usa Text:toUtf8, Text:toUtf16 o Text:toUtf32", f.Name)
+			return bad
+		}
 		if te := c.arrayConstructor(f); te != nil {
 			return c.arrayNew(e, te)
 		}
@@ -1268,6 +1276,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 			x = c.expr(a, wantParam)
 		}
 		if param.Mode == "&" {
+			c.checkUTFExclusive(x, a.ExprPos())
 			if some, ok := x.(*ir.Some); ok {
 				if u, ok := some.X.(*ir.Unwrap); ok && u.X.Type() == param.Type {
 					x = u.X
@@ -1346,6 +1355,17 @@ func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 func (c *checker) index(e *syntax.Index) ir.Expr {
 	x := c.readShared(c.expr(e.X, ir.Invalid), e.Pos)
 	defer c.hold(x)()
+	if call, ok := x.(*ir.StringCall); ok && (call.Name == "byte" || call.Name == "rune") {
+		source := call.X
+		for {
+			view, ok := source.(*ir.StringCall)
+			if !ok || !view.View {
+				break
+			}
+			source = view.X
+		}
+		c.borrowExpr(source)
+	}
 	if fn := c.method(x.Type(), "[[]]", false); fn != nil {
 		args := []ir.Expr{}
 		for i, a := range append([]syntax.Expr{e.At}, e.More...) {
@@ -1370,8 +1390,15 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 	if k, ok := i.(*ir.Const); ok && strings.HasPrefix(k.Text, "-") {
 		c.errf(e.At.ExprPos(), "un índice no puede ser negativo (%s)", k.Text)
 	}
+	if x.Type() == ir.UTF {
+		c.errf(e.Pos, "UTF se indexa por runas con rune()[i]; para las unidades, convierte a una codificación concreta")
+		return bad
+	}
 	if ir.IsText(x.Type()) {
 		return &ir.Index{X: x, At: i, T: ir.TextUnit(x.Type())}
+	}
+	if x.Type() == ir.TextRunes {
+		return &ir.Index{X: x, At: i, T: ir.Rune}
 	}
 	a, ok := x.Type().(*ir.Array)
 	if !ok {
@@ -1712,6 +1739,8 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 		if t := sharedContent(c.typeHint(e.X)); ir.IsText(t) {
 			return ir.TextUnit(t)
+		} else if t == ir.TextRunes {
+			return ir.Rune
 		}
 		if a, ok := sharedContent(c.typeHint(e.X)).(*ir.Array); ok {
 			return a.Elem

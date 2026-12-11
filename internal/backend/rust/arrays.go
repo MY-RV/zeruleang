@@ -72,6 +72,8 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 		b.WriteString(recv + ".reserve(" + fixed + "); ")
 	case "clear":
 		b.WriteString(recv + ".clear(); ")
+	case "sort":
+		b.WriteString(e.sortArray(recv, x.Order))
 	}
 	b.WriteString(" }")
 	return e.valueAdapt(b.String(), x.Type(), c)
@@ -230,11 +232,10 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 		b.WriteString("let " + source + " = " + e.textView(x.X) + "; ")
 		code = source
 		if x.X.Type() == ir.String {
-			code += ".as_bytes()"
-		} else if _, generic := x.X.Type().(*ir.TypeParam); generic {
-			code = "crate::" + e.textModule + "::Source::units(" + code + ")"
+			code += ".as_bytes().iter().copied()"
+		} else {
+			code = e.textUnits(code)
 		}
-		code += ".iter().copied()"
 	} else if array {
 		source := e.temp()
 		b.WriteString("let " + source + " = " + e.expr(x.X, view) + "; ")
@@ -249,6 +250,7 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	b.WriteString("let mut " + cursor + " = " + code + "; ")
 	arg := e.temp()
 	switch x.Name {
+	case "sort":
 	case "get":
 		b.WriteString("let " + arg + " = " + e.expr(x.Arg, natural) + "; ")
 	case "contains":
@@ -295,7 +297,31 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 		} else {
 			b.WriteString("if " + invoke + " { " + result + ".push(" + item + "); } ")
 		}
+	case "sort":
+		b.WriteString(result + ".push(" + item + "); ")
 	}
-	b.WriteString("} " + result + " }")
+	b.WriteString("} ")
+	if x.Name == "sort" {
+		b.WriteString(e.sortArray(result, x.Order))
+	}
+	b.WriteString(result + " }")
 	return e.valueAdapt(b.String(), x.Type(), c)
+}
+
+func (e *emitter) sortArray(array string, order *ir.Func) string {
+	if order == nil {
+		return array + ".sort(); "
+	}
+	a, b := e.temp(), e.temp()
+	less := func(left, right string) string {
+		if ir.IsCopy(order.Params[0].Type) && order.Params[0].Type.Kind() != ir.KStruct && !order.Params[0].Generic {
+			right = "*" + right
+		}
+		if order.Extension {
+			return e.extensionPath(order) + "::" + e.funcName(order) + "(" + left + ", " + right + ")"
+		}
+		return left + "." + e.funcName(order) + "(" + right + ")"
+	}
+	cmp := "::std::cmp::Ordering::"
+	return array + ".sort_by(|" + a + ", " + b + "| if " + less(a, b) + " { " + cmp + "Less } else if " + less(b, a) + " { " + cmp + "Greater } else { " + cmp + "Equal }); "
 }

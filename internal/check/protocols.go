@@ -105,7 +105,7 @@ func (c *checker) iterElement(t ir.Type, iterable bool) ir.Type {
 		}
 		return ir.Rune
 	}
-	if ir.IsText(t) && iterable {
+	if ir.IsText(t) && t != ir.UTF && iterable {
 		return ir.TextUnit(t)
 	}
 	if s, ok := t.(*ir.Yield); ok {

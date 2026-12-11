@@ -2,7 +2,7 @@ struct __zr_text { n: i32 }
 struct TextBox<T> { value: T }
 struct Counter { n: i32 }
 indexOnce(c: &Counter): usize { c.n += 1; return 0 }
-deferred<T: Utf>(s: T) {
+deferred<T: UTF>(s: T) {
   defer# stdo.line("done")
   viewed := s.trim()
   defer# { stdo.line(viewed) }

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"github.com/my-rv/zeruleang/internal/ir"
 	"strings"
-	"unicode/utf16"
 )
 
 type enumHelpers struct{ data, values, fromKey, fromValue, tableName, staticValue string }
@@ -297,12 +296,12 @@ func switchBreak(x *ir.Switch) bool {
 // Table entries borrow immutable text and arrays. Owning copies are made only
 // when a zerulean expression asks to own the data (for example d := Grade.A()).
 func (e *emitter) enumTableType(t ir.Type) string {
+	if t == ir.UTF {
+		return "crate::" + e.textModule + "::UtfView<'static>"
+	}
 	if ir.IsText(t) {
-		if t == ir.Utf16 {
-			return "&'static [u16]"
-		}
-		if t == ir.Utf32 {
-			return "&'static [char]"
+		if t == ir.Utf16 || t == ir.Utf32 {
+			return "&'static " + wideTextUnits(t)
 		}
 		return "&'static str"
 	}
@@ -324,21 +323,15 @@ func (e *emitter) enumTableLiteral(x ir.Expr) string {
 	switch x := x.(type) {
 	case *ir.NumberWiden:
 		return e.enumTableLiteral(x.X) + " as " + e.rustType(x.T, false)
+	case *ir.InterfaceValue:
+		if x.Interface == ir.UTF {
+			return e.utfView(x)
+		}
 	case *ir.Str:
 		if x.T == ir.String {
 			return quote(x.Value)
 		}
-		units := []string{}
-		if x.T == ir.Utf16 {
-			for _, u := range utf16.Encode([]rune(x.Value)) {
-				units = append(units, fmt.Sprintf("%du16", u))
-			}
-		} else {
-			for _, u := range x.Value {
-				units = append(units, fmt.Sprintf("'\\u{%x}'", u))
-			}
-		}
-		return "&[" + strings.Join(units, ", ") + "]"
+		return "&" + wideTextLiteral(x.Value, x.T)
 	case *ir.ArrayLit:
 		parts := []string{}
 		for _, v := range x.Elems {
@@ -396,6 +389,9 @@ func (e *emitter) enumTableEqual(value, entry string, t ir.Type) string {
 	case *ir.Optional:
 		return "match ((" + value + ").as_ref(), " + entry + ") { (" + e.some + "(a), " + e.some + "(b)) => " + e.enumTableEqual("(*a)", "b", t.Elem) + ", (" + e.none + ", " + e.none + ") => true, _ => false }"
 	}
+	if t == ir.UTF {
+		return "(" + value + ").as_utf().text() == (" + entry + ").text()"
+	}
 	if t == ir.Utf16 || t == ir.Utf32 {
 		return "&(" + value + ").0[..] == " + entry
 	}
@@ -405,6 +401,9 @@ func (e *emitter) enumTableEqual(value, entry string, t ir.Type) string {
 // Compare static representations field by field: enum data may contain more
 // fields than Rust's tuple PartialEq implementations support.
 func (e *emitter) enumStaticEqual(value, entry string, t ir.Type) string {
+	if t == ir.UTF {
+		return "(" + value + ").text() == (" + entry + ").text()"
+	}
 	switch t := t.(type) {
 	case *ir.Struct:
 		parts := []string{}
@@ -439,10 +438,11 @@ func (e *emitter) enumTablePlace(x ir.Expr) (string, bool) {
 		}
 	case *ir.Index:
 		if base, ok := e.enumTablePlace(x.X); ok {
-			if x.X.Type() == ir.String {
-				base = "(" + base + ").as_bytes()"
+			index := "(" + e.expr(x.At, natural) + ") as usize"
+			if ir.IsText(x.X.Type()) {
+				return e.textUnitAt(base, index, x.X.Type()), true
 			}
-			return "(" + base + ")[(" + e.expr(x.At, natural) + ") as usize]", true
+			return "(" + base + ")[" + index + "]", true
 		}
 	}
 	return "", false

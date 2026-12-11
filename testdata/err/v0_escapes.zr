@@ -5,10 +5,13 @@ main() {
   stdo.line("\xGG") // ERROR: \x necesita exactamente 2 dígitos hexadecimales
   stdo.line("\x80") // ERROR: \x solo admite 00–7F
   stdo.line("\xFF") // ERROR: \x solo admite 00–7F
-  stdo.line("\u12345") // ERROR: \u necesita exactamente 6 dígitos hexadecimales
-  stdo.line("\u0000GG") // ERROR: \u necesita exactamente 6 dígitos hexadecimales
-  stdo.line("\u00D800") // ERROR: \u necesita un escalar Unicode válido
-  stdo.line("\u00DFFF") // ERROR: \u necesita un escalar Unicode válido
-  stdo.line("\u110000") // ERROR: \u necesita un escalar Unicode válido
+  stdo.line("\u12345") // ERROR: \u necesita exactamente 4 dígitos hexadecimales
+  stdo.line("\u00GG") // ERROR: \u necesita exactamente 4 dígitos hexadecimales
+  stdo.line("\uD800") // ERROR: \u necesita un escalar Unicode válido
+  stdo.line("\uDFFF") // ERROR: \u necesita un escalar Unicode válido
+  stdo.line("\U00110000") // ERROR: \U necesita un escalar Unicode válido
+  stdo.line("\u0000F1") // ERROR: \u necesita exactamente 4 dígitos hexadecimales
+  stdo.line("\u00F") // ERROR: \u necesita exactamente 4 dígitos hexadecimales
+  stdo.line("\U001F600") // ERROR: \U necesita exactamente 8 dígitos hexadecimales
   stdo.line("}") // ERROR: } suelto en el text
 }

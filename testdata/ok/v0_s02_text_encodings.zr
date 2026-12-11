@@ -13,7 +13,7 @@ main() {
   for i, x in c { stdo.line("32:{i}:{x}") }
   stdo.line("{a[1..3]} {b[2..4]} {c[1..3]}")
   stdo.line("{Text:toUtf8(b)} {Text:toUtf16(c)} {Text:toUtf32(a)} {Text:toText(c)}")
-  stdo.line("{a == b} {b == c} {c == a} {b != "otro"} {Text:toUtf16("é") == "e\u000301"}")
+  stdo.line("{a == b} {b == c} {c == a} {b != "otro"} {Text:toUtf16("é") == "e\u0301"}")
   contextual: utf16[] = ["a", "ñ"]
   interpolated: utf32 = "x{3}"
   stdo.line("{literal16()} {contextual[1]} {interpolated}")

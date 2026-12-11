@@ -1,0 +1,5 @@
+main() {
+  stdo.line(`
+ x // ERROR: la línea tiene menos sangría que la apertura
+  `)
+}

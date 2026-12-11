@@ -1,4 +1,4 @@
-generic<T: Utf>(value: T) {
+generic<T: UTF>(value: T) {
   value.find("ñ") // ERROR: no tiene el método find
 }
 main() {

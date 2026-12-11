@@ -1,0 +1,35 @@
+enum Snippet { body: UTF; Sample = { body: " title " } }
+
+trimmed(s: UTF): UTF => s.trim()
+
+show(s: UTF) {
+  stdo.line(trimmed(s))
+  for r in s.trim().rune() { stdo.write(r) }
+  stdo.line()
+}
+
+generic<T: UTF>(s: T) {
+  stdo.line(s.trim())
+  show(s)
+}
+
+forward(s: UTF): UTF => s.toUpper().replace("O", "!")
+
+main() {
+  a := " x "
+  b: utf16 = " ñ😀 "
+  c: utf32 = " año "
+  show(a)
+  show(b)
+  generic(c)
+  stdo.line("[{forward(c)}]")
+  s: UTF = " año "
+  stdo.line(Text:toUtf8(s.trim()))
+  for r in s.trim() { stdo.write(r) }
+  stdo.line()
+  words := s.trim().split("ñ")
+  stdo.line("{words[0]} {words[1]}")
+  stdo.line(Snippet.Sample().body.trim())
+  card := Snippet.Sample()
+  stdo.line(card.body.trim())
+}

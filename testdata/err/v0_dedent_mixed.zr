@@ -1,5 +1,0 @@
-main() {
-  value := /* // ERROR: la sangría del cierre no puede mezclar tabs y espacios */ `
- 	content
- 	`
-}

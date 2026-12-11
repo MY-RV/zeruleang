@@ -31,13 +31,13 @@ func TestV0TypesAndLiteralContext(t *testing.T) {
   stdo.line(Label { name: "label" })
   r: rune = 'ñ'
   stdo.line(r)
-  stdo.line('\u01F600' == '😀')
+  stdo.line('\U0001F600' == '😀')
   stdo.line('\n')
   stdo.line(-170141183460469231731687303715884105728i128)
   stdo.line(170141183460469231731687303715884105727i128)
   stdo.line(340282366920938463463374607431768211455u128)
   stdo.line(5isize)
-  stdo.line("\u0000E9\x7F".len())
+  stdo.line("\u00E9\x7F".len())
  }`)
 	if len(errs) != 0 {
 		t.Fatal(errs)

@@ -5,8 +5,8 @@ Count.[iterator](): Iterator<i32> => Cursor { left: n }
 struct Cell { n: i32 }
 Cell.read(): i32 => n
 number(): i32 => 7
-size<T: Utf>(value: T): usize => value.len()
-fullSize<T: zr.Utf>(value: T): zr.usize => value.len()
+size<T: UTF>(value: T): usize => value.len()
+fullSize<T: zr.UTF>(value: T): zr.usize => value.len()
 main() {
  a0: i8 = 1
  b0: zr.i8 = 2

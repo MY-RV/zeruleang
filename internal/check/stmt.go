@@ -444,6 +444,10 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 			c.errf(target.Pos, "el texto no se asigna por índice; usa push, pop o una copia de sus unidades")
 			return nil
 		}
+		if x.X.Type() == ir.TextRunes {
+			c.errf(target.Pos, "la vista de runas es de lectura; usa toRune() para modificar una copia")
+			return nil
+		}
 		c.mutable(x.X, target.Pos)
 		defer c.hold(x.X)()
 		if v == nil {
@@ -734,6 +738,9 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 				out.Iter = &ir.EnumValues{Enum: c.enums[id.Name]}
 			} else {
 				out.Iter = c.readShared(c.expr(s.Iter, ir.Invalid), s.Iter.ExprPos())
+			}
+			if out.Iter.Type() == ir.UTF {
+				out.Iter = &ir.StringCall{X: out.Iter, Name: "rune", T: ir.TextRunes, Pos: ir.SourcePos{Line: s.Pos.Line, Col: s.Pos.Col}}
 			}
 			a, ok := out.Iter.Type().(*ir.Array)
 			t := ir.Invalid
