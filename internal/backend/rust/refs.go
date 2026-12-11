@@ -63,20 +63,25 @@ func (e *emitter) sharedFieldPlace(base string, a *ir.SharedAccess, start int, m
 	}
 	return base
 }
-func (e *emitter) sharedAcquire(a *ir.SharedAccess) string {
-	p := sharedPath(a)
+func (e *emitter) sharedProjection(a *ir.SharedAccess) string {
 	projection := "(**(" + e.expr(a.Key, natural) + ").inner)"
 	for _, f := range a.Fields {
 		projection += "." + ident(f.Name)
 	}
+	return "&" + projection
+}
+func (e *emitter) sharedLabel(a *ir.SharedAccess) string {
 	name := "ref"
 	if v, ok := a.Key.(*ir.VarRef); ok {
 		name = v.Var.Name
 	}
-	if p != "" {
+	if p := sharedPath(a); p != "" {
 		name += "." + p
 	}
-	return "crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&" + projection + ", " + quote(name) + "))"
+	return quote(name)
+}
+func (e *emitter) sharedAcquire(a *ir.SharedAccess) string {
+	return "crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(" + e.sharedProjection(a) + ", " + e.sharedLabel(a) + "))"
 }
 func (e *emitter) sharedPlace(a *ir.SharedAccess, mutable bool) string {
 	if p, ok := e.sharedHeldMode(a, mutable); ok {
@@ -154,19 +159,82 @@ func (e *emitter) sharedValue(a *ir.SharedAccess, c ctx) string {
 }
 func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 	code := e.buffered(func() {
-		e.line("{")
+		exit := e.fresh("acquire")
+		e.line("'%s: {", exit)
 		e.ind++
-		n := e.fresh("lock")
-		// The guard retains its own key even when the source key moves to a task.
-		key := &ir.Var{Name: e.fresh("key"), Type: l.Access.Key.Type()}
-		e.line("let %s = (%s).clone();", key.Name, e.expr(l.Access.Key, natural))
-		access := *l.Access
-		access.Key = &ir.VarRef{Var: key}
-		e.line("let mut %s = %s;", n, e.sharedAcquire(&access))
-		view := e.fresh("locked")
-		e.line("let %s = &mut *%s;", view, n)
+		type lockTarget struct {
+			access *ir.SharedAccess
+			proj   string
+			held   string
+		}
+		var targets []lockTarget
+		for _, a := range l.Accesses {
+			covered := false
+			path := sharedPath(a)
+			for _, parent := range l.Accesses {
+				prefix := sharedPath(parent)
+				if parent != a && sameSharedKey(a.Key, parent.Key) && (prefix == "" && path != "" || strings.HasPrefix(path, prefix+".")) {
+					covered = true
+					break
+				}
+			}
+			if covered {
+				continue
+			}
+			// Retain the key even when the body moves the source key to a task.
+			key := &ir.Var{Name: e.fresh("key"), Type: a.Key.Type()}
+			e.line("let %s = (%s).clone();", key.Name, e.expr(a.Key, natural))
+			access := *a
+			access.Key = &ir.VarRef{Var: key}
+			targets = append(targets, lockTarget{a, e.sharedProjection(&access), e.fresh("held")})
+		}
+		acquire := func(t lockTarget) string {
+			return "crate::zr_rt::Storage::lock(" + t.proj + ", " + e.sharedLabel(t.access) + ", true)"
+		}
+		failed := "::std::result::Result::Err(_) => break '" + exit
+		if l.Value {
+			failed = "::std::result::Result::Err(msg) => break '" + exit + " ::std::result::Result::Err(" + e.errorName() + " { msg })"
+		}
+		held := func(t lockTarget) string {
+			return "match " + acquire(t) + " { ::std::result::Result::Ok(held) => held, " + failed + " }"
+		}
+		if len(targets) == 1 {
+			t := targets[0]
+			e.line("let %s = %s;", t.held, held(t))
+		} else {
+			order := e.fresh("order")
+			var entries []string
+			for i, t := range targets {
+				e.line("let mut %s = ::std::option::Option::None;", t.held)
+				entries = append(entries, fmt.Sprintf("(crate::zr_rt::Storage::first_id(%s), %d)", t.proj, i))
+			}
+			e.line("let mut %s = [%s];", order, strings.Join(entries, ", "))
+			e.line("%s.sort_unstable();", order)
+			e.line("for (_, index) in %s {", order)
+			e.ind++
+			e.line("match index {")
+			e.ind++
+			for i, t := range targets {
+				e.line("%d => %s = ::std::option::Option::Some(%s),", i, t.held, held(t))
+			}
+			e.line("_ => unreachable!(),")
+			e.ind--
+			e.line("}")
+			e.ind--
+			e.line("}")
+		}
 		old := e.sharedLocks
-		e.sharedLocks = append(append([]sharedGuard{}, old...), sharedGuard{l.Access, view})
+		e.sharedLocks = append([]sharedGuard{}, old...)
+		for _, t := range targets {
+			held := t.held
+			if len(targets) > 1 {
+				held += ".unwrap()"
+			}
+			guard, view := e.fresh("lock"), e.fresh("locked")
+			e.line("let mut %s = crate::zr_rt::SharedGuard::new(%s);", guard, held)
+			e.line("let %s = &mut *%s;", view, guard)
+			e.sharedLocks = append(e.sharedLocks, sharedGuard{t.access, view})
+		}
 		priorAsync := e.async
 		e.async = false // Even rescue must use a synchronous catch while holding a guard.
 		if l.Value {
@@ -186,9 +254,7 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 	return e.valueAdapt(strings.TrimSpace(code), l.Type(), c)
 }
 func (e *emitter) refSupport() {
-	for _, line := range strings.Split(strings.TrimSpace(refRuntime), "\n") {
-		e.line("%s", line)
-	}
+	e.runtimeLines(refRuntime)
 	if e.usesText {
 		for _, name := range []string{"Utf16", "Utf32"} {
 			e.line("impl SharedValue for crate::"+e.textModule+"::%s { type Storage = Leaf<Self>; }", name)
@@ -231,9 +297,15 @@ pub(crate) trait SharedValue: Sized { type Storage: Storage<Value = Self>; }
 pub(crate) trait Storage: Sized {
     type Value;
     type Held<'a>: Held<Value = Self::Value> where Self: 'a;
-    fn new(value: Self::Value) -> Self;
+    const PIECES: usize;
+    fn new_at(value: Self::Value, next: &mut usize) -> Self;
     fn into_value(self) -> Self::Value;
-    fn lock(&self, name: &'static str) -> Self::Held<'_>;
+    fn first_id(&self) -> usize;
+    fn lock(&self, name: &'static str, explicit: bool) -> Result<Self::Held<'_>, String>;
+
+    fn lock_implicit(&self, name: &'static str) -> Self::Held<'_> {
+        self.lock(name, false).unwrap_or_else(|msg| panic!("{}", msg))
+    }
 }
 pub(crate) trait Held {
     type Value;
@@ -251,26 +323,86 @@ impl<T: SharedValue> Drop for SharedInner<T> {
 }
 impl<T: SharedValue> Clone for Shared<T> { fn clone(&self) -> Self { Self { inner: self.inner.clone() } } }
 impl<T: SharedValue> Shared<T> {
-    pub(crate) fn new(value: T) -> Self { Self { inner: ::std::sync::Arc::new(SharedInner { storage: Some(T::Storage::new(value)) }) } }
+    pub(crate) fn new(value: T) -> Self {
+        let mut next = NEXT_PIECE.fetch_add(T::Storage::PIECES, ::std::sync::atomic::Ordering::Relaxed);
+        let storage = T::Storage::new_at(value, &mut next);
+        Self { inner: ::std::sync::Arc::new(SharedInner { storage: Some(storage) }) }
+    }
 }
-pub(crate) struct Leaf<T> { value: ::std::sync::Mutex<Option<T>>, #[cfg(debug_assertions)] id: usize }
-pub(crate) struct PieceGuard<'a, T> { held: ::std::sync::MutexGuard<'a, Option<T>>, #[cfg(debug_assertions)] id: usize }
+pub(crate) struct Leaf<T> {
+    slot: ::std::sync::Mutex<PieceSlot<T>>,
+    ready: ::std::sync::Condvar,
+    owner: ::std::sync::Arc<::std::sync::atomic::AtomicUsize>,
+    id: usize,
+}
+struct PieceSlot<T> { value: Option<T>, waiters: usize }
+pub(crate) struct PieceGuard<'a, T> { leaf: &'a Leaf<T>, value: Option<T> }
 impl<T> Storage for Leaf<T> {
     type Value = T;
     type Held<'a> = PieceGuard<'a, T> where T: 'a;
-    fn new(value: T) -> Self { Self { value: ::std::sync::Mutex::new(Some(value)), #[cfg(debug_assertions)] id: NEXT_PIECE.fetch_add(1, ::std::sync::atomic::Ordering::Relaxed) } }
-    fn into_value(self) -> T { self.value.into_inner().unwrap_or_else(|e| e.into_inner()).unwrap() }
-    fn lock(&self, name: &'static str) -> Self::Held<'_> {
-        #[cfg(debug_assertions)] before_piece(self.id, name);
-        let held = self.value.lock().unwrap_or_else(|e| e.into_inner());
-        #[cfg(debug_assertions)] acquired_piece(self.id, name);
-        PieceGuard { held, #[cfg(debug_assertions)] id: self.id }
+    const PIECES: usize = 1;
+    fn new_at(value: T, next: &mut usize) -> Self {
+        let id = *next;
+        *next += 1;
+        Self {
+            slot: ::std::sync::Mutex::new(PieceSlot { value: Some(value), waiters: 0 }),
+            ready: ::std::sync::Condvar::new(),
+            owner: ::std::sync::Arc::new(::std::sync::atomic::AtomicUsize::new(0)),
+            id,
+        }
+    }
+    fn into_value(self) -> T { self.slot.into_inner().unwrap_or_else(|e| e.into_inner()).value.unwrap() }
+    fn first_id(&self) -> usize { self.id }
+    fn lock(&self, name: &'static str, explicit: bool) -> Result<Self::Held<'_>, String> {
+        use ::std::sync::atomic::Ordering;
+        let me = shared_thread();
+        let mut slot = self.slot.lock().unwrap_or_else(|e| e.into_inner());
+        if slot.value.is_none() {
+            slot.waiters += 1;
+            let delay = ::std::time::Duration::from_secs(1);
+            let deadline = ::std::time::Instant::now() + delay;
+            let mut registered = false;
+            while slot.value.is_none() {
+                let remaining = deadline.saturating_duration_since(::std::time::Instant::now());
+                if remaining.is_zero() {
+                    let mut waits = lock_waits();
+                    if !registered {
+                        waits.insert(me, LockWait { id: self.id, name, explicit, owner: self.owner.clone() });
+                        registered = true;
+                    }
+                    if let Some(msg) = deadlock(&waits, me) {
+                        waits.remove(&me);
+                        slot.waiters -= 1;
+                        return Err(msg);
+                    }
+                }
+                let timeout = if remaining.is_zero() { delay } else { remaining };
+                let (next, _) = self.ready.wait_timeout(slot, timeout).unwrap_or_else(|e| e.into_inner());
+                slot = next;
+            }
+            if registered {
+                lock_waits().remove(&me);
+            }
+            slot.waiters -= 1;
+        }
+        self.owner.store(me, Ordering::Release);
+        Ok(PieceGuard { leaf: self, value: slot.value.take() })
     }
 }
 impl<T> Held for PieceGuard<'_, T> {
     type Value = T;
-    fn take(&mut self) -> T { self.held.take().unwrap() }
-    fn put(&mut self, value: T) { *self.held = Some(value); }
+    fn take(&mut self) -> T { self.value.take().unwrap() }
+    fn put(&mut self, value: T) { self.value = Some(value); }
+}
+impl<T> Drop for PieceGuard<'_, T> {
+    fn drop(&mut self) {
+        let mut slot = self.leaf.slot.lock().unwrap_or_else(|e| e.into_inner());
+        self.leaf.owner.store(0, ::std::sync::atomic::Ordering::Release);
+        slot.value = self.value.take();
+        if slot.waiters > 0 {
+            self.leaf.ready.notify_one();
+        }
+    }
 }
 pub(crate) struct SharedGuard<H: Held> { value: Option<H::Value>, held: H }
 impl<H: Held> SharedGuard<H> {
@@ -286,10 +418,6 @@ impl<H: Held> ::std::ops::DerefMut for SharedGuard<H> {
 impl<H: Held> Drop for SharedGuard<H> {
     fn drop(&mut self) { self.held.put(self.value.take().unwrap()); }
 }
-#[cfg(debug_assertions)]
-impl<T> Drop for PieceGuard<'_, T> {
-    fn drop(&mut self) { graph().lock().unwrap_or_else(|e| e.into_inner()).owners.remove(&self.id); }
-}
 macro_rules! shared_leaf { ($($t:ty),*) => { $(impl SharedValue for $t { type Storage = Leaf<Self>; })* }; }
 shared_leaf!((), bool, i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64, char, ::std::string::String);
 impl<T> SharedValue for Vec<T> { type Storage = Leaf<Self>; }
@@ -298,81 +426,55 @@ impl<T: ?Sized> SharedValue for Box<T> { type Storage = Leaf<Self>; }
 impl<T: ?Sized> SharedValue for ::std::rc::Rc<T> { type Storage = Leaf<Self>; }
 impl<T: ?Sized> SharedValue for ::std::sync::Arc<T> { type Storage = Leaf<Self>; }
 impl<T: SharedValue> SharedValue for Shared<T> { type Storage = Leaf<Self>; }
-#[cfg(debug_assertions)]
+// A contiguous ID range per allocation orders whole objects and their pieces
+// consistently, even when other threads allocate objects concurrently.
 static NEXT_PIECE: ::std::sync::atomic::AtomicUsize = ::std::sync::atomic::AtomicUsize::new(1);
-#[cfg(debug_assertions)]
-static NEXT_SHARED_TASK: ::std::sync::atomic::AtomicUsize = ::std::sync::atomic::AtomicUsize::new(1);
-#[cfg(debug_assertions)]
-::std::thread_local! { static SHARED_TASK: ::std::cell::Cell<usize> = const { ::std::cell::Cell::new(0) }; }
-#[cfg(debug_assertions)]
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-struct SharedTaskId { task: usize, thread: ::std::thread::ThreadId }
-#[cfg(debug_assertions)]
-impl ::std::fmt::Display for SharedTaskId {
-    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { write!(f, "{} (hilo {:?})", self.task, self.thread) }
+fn shared_thread() -> usize {
+    use ::std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT_THREAD: AtomicUsize = AtomicUsize::new(1);
+    ::std::thread_local! { static ID: usize = NEXT_THREAD.fetch_add(1, Ordering::Relaxed); }
+    ID.with(|id| *id)
 }
-#[cfg(debug_assertions)]
-fn shared_task_id() -> SharedTaskId { SharedTaskId { task: SHARED_TASK.with(|id| id.get()), thread: ::std::thread::current().id() } }
-#[cfg(debug_assertions)]
-pub(super) struct SharedTask<F> { future: ::std::pin::Pin<Box<F>>, id: usize }
-#[cfg(debug_assertions)]
-pub(super) fn shared_task<F>(future: F) -> SharedTask<F> {
-    SharedTask { future: Box::pin(future), id: NEXT_SHARED_TASK.fetch_add(1, ::std::sync::atomic::Ordering::Relaxed) }
+
+// Lock bodies run synchronously, so a thread holds its pieces until it leaves
+// the block. Only waits that reach the timeout enter the graph.
+struct LockWait {
+    id: usize,
+    name: &'static str,
+    explicit: bool,
+    owner: ::std::sync::Arc<::std::sync::atomic::AtomicUsize>,
 }
-#[cfg(not(debug_assertions))]
-pub(super) fn shared_task<F>(future: F) -> F { future }
-#[cfg(debug_assertions)]
-impl<F: ::std::future::Future> ::std::future::Future for SharedTask<F> {
-    type Output = F::Output;
-    fn poll(self: ::std::pin::Pin<&mut Self>, cx: &mut ::std::task::Context<'_>) -> ::std::task::Poll<Self::Output> {
-        struct Restore(usize);
-        impl Drop for Restore { fn drop(&mut self) { SHARED_TASK.with(|id| id.set(self.0)); } }
-        let this = self.get_mut();
-        let _restore = Restore(SHARED_TASK.with(|id| id.replace(this.id)));
-        this.future.as_mut().poll(cx)
-    }
+type LockWaits = ::std::collections::HashMap<usize, LockWait>;
+fn lock_waits() -> ::std::sync::MutexGuard<'static, LockWaits> {
+    static WAITS: ::std::sync::OnceLock<::std::sync::Mutex<LockWaits>> = ::std::sync::OnceLock::new();
+    WAITS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
 }
-#[cfg(debug_assertions)]
-#[derive(Default)]
-struct LockGraph {
-    owners: ::std::collections::HashMap<usize, (SharedTaskId, &'static str)>,
-    waits: ::std::collections::HashMap<SharedTaskId, (usize, &'static str)>,
-}
-#[cfg(debug_assertions)]
-fn graph() -> &'static ::std::sync::Mutex<LockGraph> {
-    static GRAPH: ::std::sync::OnceLock<::std::sync::Mutex<LockGraph>> = ::std::sync::OnceLock::new();
-    GRAPH.get_or_init(Default::default)
-}
-#[cfg(debug_assertions)]
-fn before_piece(id: usize, name: &'static str) {
-    let me = shared_task_id();
-    let mut g = graph().lock().unwrap_or_else(|e| e.into_inner());
-    g.waits.insert(me, (id, name));
-    let mut next = id;
-    while let Some(&(owner, _)) = g.owners.get(&next) {
+fn deadlock(waits: &LockWaits, me: usize) -> Option<String> {
+    use ::std::sync::atomic::Ordering;
+    let mut task = me;
+    let mut chain = Vec::new();
+    let mut has_explicit = false;
+    for _ in 0..waits.len() {
+        let waiting = waits.get(&task)?;
+        let owner = waiting.owner.load(Ordering::Acquire);
+        has_explicit |= waiting.explicit;
+        chain.push((task, waiting, owner));
         if owner == me {
-            let mut chain = format!("deadlock: tarea {} espera candado {} ({})", me, id, name);
-            let mut lock = id;
-            while let Some(&(task, held_name)) = g.owners.get(&lock) {
-                chain.push_str(&format!("; candado {} ({}) pertenece a tarea {}", lock, held_name, task));
-                if task == me { break; }
-                match g.waits.get(&task) {
-                    Some(&(waiting, waiting_name)) => { lock = waiting; chain.push_str(&format!(" que espera candado {} ({})", lock, waiting_name)); }
-                    None => break,
-                }
+            // Prefer a lock with a Result over an implicit access without one.
+            if has_explicit && !waits[&me].explicit {
+                return None;
             }
-            g.waits.remove(&me); drop(g); panic!("{}", chain);
+            let mut msg = String::from("deadlock:");
+            for (task, waiting, owner) in chain {
+                msg.push_str(&format!(" tarea {} espera candado {} ({}) de tarea {};", task, waiting.id, waiting.name, owner));
+            }
+            return Some(msg);
         }
-        match g.waits.get(&owner) { Some(&(lock, _)) => next = lock, None => break }
+        task = owner;
     }
+    None
 }
-#[cfg(debug_assertions)]
-fn acquired_piece(id: usize, name: &'static str) {
-    let me = shared_task_id();
-    let mut g = graph().lock().unwrap_or_else(|e| e.into_inner());
-    g.waits.remove(&me);
-    g.owners.insert(id, (me, name));
-}
+
 `
 
 // Calls release their implicit guards when the call returns, rather than at the

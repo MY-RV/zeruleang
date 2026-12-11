@@ -129,11 +129,6 @@ func checkedOperations(body *ir.Block, depth int) (arithmetic bool) {
 			return false
 		case *ir.BlockExpr:
 			return !x.CheckedScope
-		case *ir.TaskCall:
-			for _, input := range x.Inputs {
-				ir.Walk(input, visit)
-			}
-			return false
 		case *ir.Binary:
 			arithmetic = arithmetic || x.Protocol == nil && checkedOperator(x.Op, x.Type())
 		case *ir.Unary:
@@ -431,7 +426,7 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 		}
 	}
 	if s.Call != nil {
-		call := c.prepareCall(s.Call, ir.Invalid, "defer", false)
+		call := c.prepareDeferCall(s.Call)
 		if call == nil {
 			return &ir.ExprStmt{X: bad}
 		}
@@ -466,20 +461,7 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 			}
 			c.deferredMut[target][v] = true
 		}
-		var statement ir.Stmt
-		switch {
-		case call.Deferred != nil:
-			statement = &ir.ExprStmt{X: call.Deferred}
-		case call.YieldNext != nil:
-			statement = &ir.ExprStmt{X: call.YieldNext}
-		case call.Call != nil:
-			statement = &ir.ExprStmt{X: call.Call}
-		case call.Invoke != nil:
-			statement = &ir.ExprStmt{X: call.Invoke}
-		default:
-			statement = call.Print
-		}
-		out.Body.Stmts = []ir.Stmt{statement}
+		out.Body.Stmts = []ir.Stmt{call.Stmt}
 		return out
 	}
 	if s.Label == "" && !s.Function && s.Body.Rescue == nil && len(s.Body.Stmts) == 1 {

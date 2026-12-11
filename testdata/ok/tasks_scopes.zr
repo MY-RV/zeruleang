@@ -7,16 +7,16 @@ Box.read(t: *Async<i32>): i32 {
 get<T>(t: *Async<T>): T { joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined }
 message() { stdo.line("corto") }
 number(): i32 { return 11 }
-launch(): Async<i32> { return async number() } // WARNING: tarea huérfana
-make<T>(value: *T): Async<T> { return async { return value } } // WARNING: tarea huérfana
+launch(): Async<i32> { return async number() }
+make<T>(value: *T): Async<T> { return async { return value } }
 struct Holder<T> { inner: { task: Async<T> } }
 main() {
   made := make("genérico")
   holder: Holder<text> = Holder { inner: { task: made } }
   taskValue, _taskErr := holder.inner.task.wait()
   stdo.line(taskValue)
-  stdo.line(get(async { return 21 })) // WARNING: tarea huérfana
-  job := async number() // WARNING: tarea huérfana
+  stdo.line(get(async { return 21 }))
+  job := async number()
   stdo.line(get(job))
   box := Box { value: 3 }
   stdo.line(box.read(launch()))
@@ -41,9 +41,7 @@ main() {
   stdo.line(recValue)
   shared := async { return "único" }
   copy := clone shared
-  item, firstErr := shared.wait()
+  item, firstErr := copy.wait()
   stdo.line(firstErr)
   stdo.line(item)
-  _, secondErr := copy.wait()
-  stdo.line(secondErr)
 }

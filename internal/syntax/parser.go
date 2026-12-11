@@ -1083,7 +1083,19 @@ func (ps *parser) primary() Expr {
 		ps.next()
 		s := &LockExpr{Pos: t.Pos, Label: t.Label}
 		ps.expect(LPAREN)
+		ps.skipNewlines()
 		s.X = ps.expr()
+		ps.skipNewlines()
+		if ps.at(COMMA) {
+			ps.next()
+			ps.skipNewlines()
+			if ps.at(LBRACE) {
+				s.Options = ps.groupLit()
+			} else {
+				s.Options = ps.expr()
+			}
+			ps.skipNewlines()
+		}
 		ps.expect(RPAREN)
 		if ps.at(COLON) {
 			ps.next()

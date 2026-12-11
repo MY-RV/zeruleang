@@ -598,7 +598,7 @@ func returnsTo(b *ir.Block, target string) bool {
 	found := false
 	ir.Walk(b, func(node any) bool {
 		switch x := node.(type) {
-		case *ir.Task, *ir.TaskCall, *ir.Arrow, *ir.Generator:
+		case *ir.Task, *ir.Arrow, *ir.Generator:
 			return false
 		case *ir.Return:
 			found = found || x.Label == target

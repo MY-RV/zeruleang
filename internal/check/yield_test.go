@@ -81,15 +81,15 @@ main() {
 	if !p.Funcs[0].Waits {
 		t.Fatal("a generic call to Yield.next must infer waiting")
 	}
-	var task *ir.TaskCall
+	var task *ir.Task
 	ir.Walk(p.Funcs[1].Body, func(node any) bool {
-		if x, ok := node.(*ir.TaskCall); ok {
+		if x, ok := node.(*ir.Task); ok {
 			task = x
 		}
 		return true
 	})
-	if task == nil || task.YieldNext == nil || len(task.Inputs) != 1 {
-		t.Fatal("a direct Yield.next task must stage its receiver")
+	if task == nil || len(task.Captures) != 1 || !ir.Waits(task.Body) {
+		t.Fatal("a direct Yield.next task must capture its receiver and wait inside the task")
 	}
 }
 

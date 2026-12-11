@@ -511,7 +511,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		}
 		return &ir.Clone{X: x}
 	case *syntax.Call:
-		return c.call(e, want, false)
+		return c.call(e, want)
 	case *syntax.StructLit:
 		return c.structLit(e, want)
 	case *syntax.Selector:
@@ -984,9 +984,9 @@ func (c *checker) floatLit(p syntax.Pos, text, suffix string, neg bool, want ir.
 	return &ir.Const{T: t, Text: text, FromInt: !strings.ContainsAny(text, ".eE")}
 }
 
-func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
+func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 	if sel, app := optionalSelector(e.Fun); sel != nil {
-		return c.optionalCall(e, sel, app, want, task)
+		return c.optionalCall(e, sel, app, want)
 	}
 	if x, handled := c.inputCall(e); handled {
 		return x
@@ -1041,14 +1041,14 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 				}
 				copy := *e
 				copy.Fun = &syntax.Selector{Pos: f.Pos, X: &syntax.Ident{Pos: f.Pos, Name: "this"}, Name: f.Name}
-				return c.call(&copy, want, task)
+				return c.call(&copy, want)
 			}
 		}
 		fn = c.funcs[f.Name]
 		if fn == nil {
 			if c.lookup(f.Name) != nil {
 				recv = c.expr(f, ir.Invalid)
-				if x := c.invoke(recv, e.Args, e.Pos, task); x != nil {
+				if x := c.invoke(recv, e.Args, e.Pos); x != nil {
 					return x
 				}
 				fn = c.method(recv.Type(), "[call]", false)
@@ -1120,7 +1120,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 			}
 		} else {
 			if _, ok := c.typeHint(f).(*ir.Function); ok {
-				return c.invoke(c.expr(f, ir.Invalid), e.Args, e.Pos, task)
+				return c.invoke(c.expr(f, ir.Invalid), e.Args, e.Pos)
 			}
 			recv = c.expr(f.X, ir.Invalid)
 			if _, ok := recv.Type().(*ir.Ref); ok {
@@ -1160,7 +1160,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 		}
 	default:
 		recv = c.expr(fun, ir.Invalid)
-		if x := c.invoke(recv, e.Args, e.Pos, task); x != nil {
+		if x := c.invoke(recv, e.Args, e.Pos); x != nil {
 			return x
 		}
 		fn = c.method(recv.Type(), "[call]", false)
@@ -1219,7 +1219,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 			return x
 		}
 		if field := structField(x); field != nil && field.Field.Optional && mode == "*" {
-			return c.transferArgument(x, fn.Name+"()", p, task)
+			return c.consumeCall(x, fn.Name+"()", p)
 		}
 		if mode == "&" && fn.Extension && x == recv && ir.IsCopy(x.Type()) {
 			c.mutable(x, p)
@@ -1233,6 +1233,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 		}
 		if mode == "&" {
 			c.mutable(x, p)
+			c.forgetTaskReceipts(x)
 			if ref, ok := x.(*ir.VarRef); ok && ref.Type().Kind() == ir.KOptional {
 				c.invalidate(ref.Var)
 			}
@@ -1242,7 +1243,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 			c.borrowArrow(x, p)
 		}
 		if mode == "*" {
-			return c.transferArgument(x, fn.Name+"()", p, task)
+			return c.consumeCall(x, fn.Name+"()", p)
 		}
 		if v != nil {
 			c.checkLoans(v, path, mode, p)
@@ -1255,7 +1256,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 	}
 	for i, slot := range slots {
 		if len(slot.vars) == 1 && slot.vars[0].Variadic {
-			out.Args = append(out.Args, c.variadicArgs(e.Args[min(i, len(e.Args)):], slot.vars[0], fn.Name+"()", task))
+			out.Args = append(out.Args, c.variadicArgs(e.Args[min(i, len(e.Args)):], slot.vars[0], fn.Name+"()"))
 			break
 		}
 		if i >= len(e.Args) {
@@ -1312,6 +1313,12 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 		out.Args = append(out.Args, argument(x, param.Mode, a.ExprPos()))
 	}
 
+	waitsFor := c.taskParams(out.Func)
+	for i, arg := range out.Args {
+		if waitsFor[i] {
+			c.observeTaskArgument(arg, e.Pos)
+		}
+	}
 	if i, ok := fn.Owner.(*ir.Interface); ok && ir.HasSelf(fn.Ret) {
 		result := ir.SubstituteSelf(fn.Ret, i)
 		if ir.ErasableSelfResult(fn) {

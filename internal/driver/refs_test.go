@@ -5,7 +5,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -34,7 +33,16 @@ func runRefSource(t *testing.T, source, runtime string, release bool) (string, s
 	return stdout.String(), stderr.String(), err
 }
 func TestRefsRuntimes(t *testing.T) {
-	for _, fixture := range []string{"refs", "refs_values", "refs_access"} {
+	testRefFixtures(t, "refs", "refs_values", "refs_access", "v0_lock_tuple")
+}
+
+func TestRefsDeadlockBetweenThreads(t *testing.T) {
+	testRefFixtures(t, "v0_lock_deadlock")
+}
+
+func testRefFixtures(t *testing.T, fixtures ...string) {
+	t.Helper()
+	for _, fixture := range fixtures {
 		source, err := os.ReadFile(filepath.Join(root, "ok", fixture+".zr"))
 		if err != nil {
 			t.Fatal(err)
@@ -103,39 +111,15 @@ func TestRefsDeadlock(t *testing.T) {
 main() {
  c := ref(Counter { n: 0 })
  alias := ref(c)
- lock(c) { lock(alias) { alias.n += 1 } }
+ outer := lock(c) {
+   inner := lock(alias) { alias.n += 1 }
+   stdo.line(inner)
+ } rescue(e) { raise e }
+ if outer != nil { raise outer }
+ stdo.line(c.n)
 }`
 	out, stderr, err := runRefSource(t, source, "std", false)
-	if err == nil || out != "" || !strings.Contains(stderr, "deadlock:") || !strings.Contains(stderr, "candado") || !strings.Contains(stderr, "tarea") {
+	if err != nil || stderr != "" || !strings.HasPrefix(out, "deadlock:") || !strings.Contains(out, "candado") || !strings.HasSuffix(out, "\n0\n") {
 		t.Fatalf("out=%q stderr=%q error=%v", out, stderr, err)
-	}
-}
-func TestRefsDeadlockBetweenThreads(t *testing.T) {
-	source := `struct Counter { n: i32 }
-struct Gate { a: bool; b: bool }
-main() {
- left := ref(Counter { n: 0 }); right := ref(Counter { n: 0 })
- gate := ref(Gate { a: false, b: false }, { autolock: true })
- la := ref(left); lb := ref(left); ra := ref(right); rb := ref(right)
- ga := ref(gate); gb := ref(gate)
- a := thread { lock(la) { ga.a = true; for !ga.b { }; lock(ra) { ra.n += 1 } } }
- b := thread { lock(rb) { gb.b = true; for !gb.a { }; lock(lb) { lb.n += 1 } } }
- _, aErr := a.wait(); _, bErr := b.wait()
- stdo.line(aErr); stdo.line(bErr)
-}`
-	for _, runtime := range []string{"std", "tokio"} {
-		t.Run(runtime, func(t *testing.T) {
-			out, stderr, err := runRefSource(t, source, runtime, false)
-			if err != nil || stderr != "" || strings.Count(out, "deadlock:") != 1 || !strings.Contains(out, "nil\n") || strings.Count(out, "tarea") < 2 || strings.Count(out, "candado") < 2 {
-				t.Fatalf("out=%q stderr=%q error=%v", out, stderr, err)
-			}
-			ids := map[string]bool{}
-			for _, match := range regexp.MustCompile(`tarea ([0-9]+)`).FindAllStringSubmatch(out, -1) {
-				ids[match[1]] = true
-			}
-			if len(ids) != 2 || ids["0"] {
-				t.Fatalf("el deadlock debe identificar las dos tareas: %q", out)
-			}
-		})
 	}
 }

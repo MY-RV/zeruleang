@@ -13,13 +13,13 @@ func TestTaskCallWarningScopes(t *testing.T) {
 		source     string
 		orphanLine int
 	}{
-		{"rescue belongs to child task", `value(): i32 { return 1 }
+		{"stored tasks remain handled across rescue", `value(): i32 { return 1 }
 main() {
  outer := async value()
  task := async value() rescue { outer.wait(); return 0 }
  task.wait()
-}`, 3},
-		{"arguments run in caller", `value(): i32 { return 1 }
+}`, 0},
+		{"direct arguments can wait inside the task", `value(): i32 { return 1 }
 read(n: i32): i32 { return n }
 ready(): bool => true
 main() {
@@ -27,6 +27,10 @@ main() {
  task := async read(if ready() { n, err := outer.wait(); if err != nil { raise err }; return n } else => 0)
  task.wait()
 }`, 0},
+		{"discarded task warns", `value(): i32 { return 1 }
+main() {
+ async value()
+}`, 3},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			file, errs := syntax.Parse(tt.source)

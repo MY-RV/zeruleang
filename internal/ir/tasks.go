@@ -19,6 +19,7 @@ func AsyncOf(t Type) *Async {
 
 type Task struct {
 	Handled       bool
+	Direct        *Func
 	T             *Async
 	Thread        bool
 	Body          *Block
@@ -72,11 +73,16 @@ func Waits(root any) bool {
 	return walkWaits(root, FuncWaits, nil)
 }
 
-// CleanupWaits also tracks synchronous standard input through call edges
-// without inferring async Rust signatures for synchronous reads.
-func CleanupWaits(p *Program) map[*Func]bool {
+// BlockingWaits includes synchronous input and calls through function values.
+func BlockingWaits(p *Program) (map[*Func]bool, func(any) bool) {
 	blocking := map[*Func]bool{}
 	bindings := map[*Var][]Expr{}
+	baseFunc := func(f *Func) *Func {
+		for f != nil && f.Origin != nil {
+			f = f.Origin
+		}
+		return f
+	}
 	addBinding := func(v *Var, x Expr) {
 		if v != nil && v.Type != nil && v.Type.Kind() == KFunction && x != nil {
 			bindings[v] = append(bindings[v], x)
@@ -89,13 +95,33 @@ func CleanupWaits(p *Program) map[*Func]bool {
 				addBinding(x.Var, x.Value)
 			case *Assign:
 				addBinding(x.Var, x.Value)
+			case *Call:
+				for i, param := range baseFunc(x.Func).Params {
+					if i < len(x.Args) {
+						addBinding(param, x.Args[i])
+					}
+				}
 			}
 			return true
 		})
 	}
 	calls := func(f *Func) bool {
-		for f.Origin != nil {
-			f = f.Origin
+		f = baseFunc(f)
+		if f == nil {
+			return false
+		}
+		if iface, ok := f.Owner.(*Interface); ok {
+			for i, method := range iface.Methods {
+				if method.Name != f.Name {
+					continue
+				}
+				for _, methods := range iface.MethodSets {
+					if i < len(methods) && blocking[baseFunc(methods[i])] {
+						return true
+					}
+				}
+				break
+			}
 		}
 		return blocking[f]
 	}
@@ -122,8 +148,26 @@ func CleanupWaits(p *Program) map[*Func]bool {
 			return invokes(x.X)
 		case *Clone:
 			return invokes(x.X)
+		case *Some:
+			return invokes(x.X)
+		case *Unwrap:
+			return invokes(x.X)
 		case *Cond:
 			return invokes(x.A) || invokes(x.B)
+		case *Call:
+			waits := false
+			Walk(baseFunc(x.Func).Body, func(node any) bool {
+				switch n := node.(type) {
+				case *Task, *Arrow, *Generator:
+					return false
+				case *Return:
+					if n.Label == "" && n.Value != nil {
+						waits = waits || invokes(n.Value)
+					}
+				}
+				return !waits
+			})
+			return waits
 		}
 		return false
 	}
@@ -136,7 +180,7 @@ func CleanupWaits(p *Program) map[*Func]bool {
 			}
 		}
 	}
-	return blocking
+	return blocking, func(root any) bool { return walkWaits(root, calls, invokes) }
 }
 
 func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
@@ -146,11 +190,6 @@ func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
 		case *Task:
 			return false
 		case *Arrow, *Generator:
-			return false
-		case *TaskCall:
-			for _, input := range x.Inputs {
-				waits = waits || walkWaits(input.Value, calls, invokes)
-			}
 			return false
 		case *YieldNext:
 			waits = true
@@ -179,22 +218,3 @@ func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
 	})
 	return waits
 }
-
-// TaskCall launches a named block after evaluating its inputs in the caller.
-type TaskCall struct {
-	YieldNext     *YieldNext
-	Deferred      Expr // built-in call with staged inputs
-	Handled       bool
-	T             *Async
-	Thread        bool
-	Inputs        []*Let
-	Invoke        *Invoke
-	Call          *Call
-	Print         *Print
-	Rescue        *Rescue
-	Label         string
-	Captures      []*Var
-	CaptureValues map[*Var]Expr
-}
-
-func (e *TaskCall) Type() Type { return e.T }

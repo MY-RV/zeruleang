@@ -111,7 +111,12 @@ func (e *emitter) sharedStructStorage(st *ir.Struct) {
 	e.ind++
 	e.line("type Value = %s;", typ)
 	e.line("type Held<'a> = %s where Self: 'a;", heldLifetime)
-	e.line("fn new(mut value: Self::Value) -> Self {")
+	var counts []string
+	for _, f := range st.Fields {
+		counts = append(counts, "<<"+e.rustType(f.Type, false)+" as crate::zr_rt::SharedValue>::Storage as crate::zr_rt::Storage>::PIECES")
+	}
+	e.line("const PIECES: usize = %s;", strings.Join(counts, " + "))
+	e.line("fn new_at(mut value: Self::Value, next: &mut usize) -> Self {")
 	e.ind++
 	pattern := typ
 	if e.splitDisposable(st) {
@@ -131,7 +136,7 @@ func (e *emitter) sharedStructStorage(st *ir.Struct) {
 		if e.movableField(st, f) {
 			value += ".unwrap()"
 		}
-		e.line("%s: crate::zr_rt::Storage::new(%s),", name, value)
+		e.line("%s: crate::zr_rt::Storage::new_at(%s, next),", name, value)
 	}
 	e.ind--
 	e.line("}")
@@ -147,15 +152,16 @@ func (e *emitter) sharedStructStorage(st *ir.Struct) {
 	e.line("%s", e.sharedStructLiteral(st, strings.Join(fields, ", ")))
 	e.ind--
 	e.line("}")
-	e.line("fn lock(&self, name: &'static str) -> Self::Held<'_> {")
+	e.line("fn first_id(&self) -> usize { crate::zr_rt::Storage::first_id(&self.%s) }", ident(st.Fields[0].Name))
+	e.line("fn lock(&self, name: &'static str, explicit: bool) -> ::std::result::Result<Self::Held<'_>, ::std::string::String> {")
 	e.ind++
-	e.line("%s {", n[1])
+	e.line("::std::result::Result::Ok(%s {", n[1])
 	e.ind++
 	for _, f := range st.Fields {
-		e.line("%s: crate::zr_rt::Storage::lock(&self.%s, name),", ident(f.Name), ident(f.Name))
+		e.line("%s: crate::zr_rt::Storage::lock(&self.%s, name, explicit)?,", ident(f.Name), ident(f.Name))
 	}
 	e.ind--
-	e.line("}")
+	e.line("})")
 	e.ind--
 	e.line("}")
 	e.ind--

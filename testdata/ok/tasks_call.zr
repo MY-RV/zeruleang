@@ -9,7 +9,6 @@ waiting(t: *Async<i32>): i32 { joined, joinErr := t.wait(); if joinErr != nil { 
 grouped({ one: i32, content: *text }): text { return "{one}: {content}" }
 main() {
   t := async getUser(input())
-  stdo.line("launched")
   tValue, _tErr := t.wait()
   stdo.line(tValue)
   cpu := thread fail()
@@ -18,7 +17,7 @@ main() {
   recovery := async stop() rescue(e) { return 13 }
   recoveryValue, _recoveryErr := recovery.wait()
   stdo.line(recoveryValue)
-  child := async { return 14 } // WARNING: tarea huérfana
+  child := async { return 14 }
   parent := async waiting(child)
   parentValue, _parentErr := parent.wait()
   stdo.line(parentValue)

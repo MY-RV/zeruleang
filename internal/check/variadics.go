@@ -28,7 +28,7 @@ func (c *checker) validateVariadics(ps []*syntax.Param) {
 		}
 	}
 }
-func (c *checker) variadicArgs(args []syntax.Expr, p *ir.Var, owner string, task bool) ir.Expr {
+func (c *checker) variadicArgs(args []syntax.Expr, p *ir.Var, owner string) ir.Expr {
 	a, ok := p.Type.(*ir.Array)
 	if !ok {
 		return bad
@@ -43,7 +43,7 @@ func (c *checker) variadicArgs(args []syntax.Expr, p *ir.Var, owner string, task
 		x := c.expr(source, want)
 		c.assignable(x, want, arg.ExprPos())
 		if p.VariadicMode == "*" {
-			x = c.transferArgument(x, owner, arg.ExprPos(), task)
+			x = c.consumeCall(x, owner, arg.ExprPos())
 		} else {
 			if p.VariadicMode == "&" {
 				exclusiveView := false

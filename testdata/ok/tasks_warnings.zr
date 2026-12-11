@@ -7,7 +7,7 @@ main() {
   b.wait()
   async { noop() } // WARNING: bloque innecesario: escribe async f(…) // WARNING: tarea huérfana
   async noop() // WARNING: tarea huérfana
-  saved := thread value() // WARNING: tarea huérfana
+  saved := thread value()
   async rescued()
   async { noop() } rescue(e) {}
   labelled := async#label { noop() }

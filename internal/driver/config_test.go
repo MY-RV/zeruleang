@@ -41,7 +41,7 @@ func TestProjectConfig(t *testing.T) {
 		t.Fatalf("std added Cargo dependencies:\n%s", manifest)
 	}
 	manifest = cfg.manifest("main", true)
-	if !strings.Contains(manifest, `"tokio" = { version = "1", features = ["rt"] }`) || strings.Contains(manifest, "local") {
+	if !strings.Contains(manifest, `"tokio" = { version = "1", features = ["rt-multi-thread"] }`) || strings.Contains(manifest, "local") {
 		t.Fatalf("unexpected Cargo dependencies:\n%s", manifest)
 	}
 	for _, tt := range []struct{ source, want string }{
@@ -79,7 +79,7 @@ func TestConfigRuntimeAndWarnings(t *testing.T) {
 	dir := t.TempDir()
 	entry := filepath.Join(dir, "main.zr")
 	config := filepath.Join(dir, "zerulean.comp")
-	source := "main() { task := async { stdo.line(1) } }"
+	source := "main() { async { stdo.line(1) } }"
 	if err := os.WriteFile(config, []byte("runtime:\n  use: std\n"), 0644); err != nil {
 		t.Fatal(err)
 	}

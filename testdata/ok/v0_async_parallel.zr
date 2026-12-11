@@ -1,0 +1,19 @@
+struct Gate { left: bool; right: bool }
+
+main() {
+  gate := ref(Gate { left: false, right: false })
+  alias := ref(gate)
+  a := async {
+    lock(gate.left) { gate.left = true }
+    for !gate.right {}
+    return 20
+  }
+  b := async {
+    for !alias.left {}
+    lock(alias.right) { alias.right = true }
+    return 22
+  }
+  x, first := a.wait()
+  y, second := b.wait()
+  if first == nil && second == nil { stdo.line(x + y) }
+}

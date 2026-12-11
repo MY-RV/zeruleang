@@ -1,0 +1,28 @@
+struct State { a: i32; b: i32; lines: text[] }
+main() {
+  p := ref(State { a: 0, b: 0, lines: [] })
+  lock(p.lines, {}) { p.lines.push("listo") }
+  lock((p.a, p.lines), {}) {
+    p.a += 1
+    p.lines.push("también")
+  }
+  stdo.line(p.lines.len())
+  lock((p.b, p)) { p.b += 1 }
+
+  left := ref(p)
+  right := ref(p)
+  a := thread {
+    err := lock((left.a, left.b)) { left.a += 1; left.b += 2 }
+    if err != nil { raise err }
+  }
+  b := thread {
+    err := lock((right.b, right.a)) { right.a += 3; right.b += 4 }
+    if err != nil { raise err }
+  }
+  aErr := a.wait()
+  bErr := b.wait()
+  if aErr != nil { raise aErr }
+  if bErr != nil { raise bErr }
+  stdo.line(p.a)
+  stdo.line(p.b)
+}

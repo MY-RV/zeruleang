@@ -29,7 +29,8 @@ main() {
  lock(pair) { change(pair.a, pair.b) }
  stdo.line(pair.a.n + pair.b.n)
  stdo.line(answer())
- task := thread increment(ref(storage))
+ receipt := ref(storage)
+ task := thread increment(ref(receipt))
  task.wait()
  stdo.line(read(storage))
  raw := ref(Counter { n: 3 })

@@ -258,7 +258,11 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 			t = strings.TrimSuffix(t, ">") + " + '_>"
 		}
 		if e.immutableSlots[v] {
-			e.line("let mut %s: ::std::cell::OnceCell<%s> = ::std::cell::OnceCell::new();", n, t)
+			cell := "::std::cell::OnceCell"
+			if e.usesTasks {
+				cell = "::std::sync::OnceLock"
+			}
+			e.line("let mut %s: %s<%s> = %s::new();", n, cell, t, cell)
 		} else {
 			e.line("let mut %s: crate::zr_rt::Live<%s> = crate::zr_rt::Live(::std::option::Option::None);", n, t)
 		}

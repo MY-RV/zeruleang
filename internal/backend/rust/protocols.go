@@ -31,8 +31,15 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 	var xs []string
 	for _, p := range ps {
 		bounds := []string{"::std::clone::Clone", "'static"}
+		if e.usesTasks {
+			bounds = append(bounds, "Send", "Sync")
+		}
 		if e.sharedParams[p] {
-			bounds = append(bounds, "crate::zr_rt::SharedValue")
+			shared := "crate::zr_rt::SharedValue"
+			if e.usesTasks {
+				shared += "<Storage: Send + Sync>"
+			}
+			bounds = append(bounds, shared)
 		}
 		for _, c := range p.Constraints {
 			if c.Interface != nil {
@@ -91,12 +98,16 @@ func (e *emitter) ownerParams(t ir.Type) []*ir.TypeParam {
 }
 func (e *emitter) iteratorSupport() {
 	n := e.iteratorRuntime
+	bounds := ""
+	if e.usesTasks {
+		bounds = " + Send + Sync"
+	}
 	e.line("")
-	e.line("trait %sCursor<T>: 'static {", n)
+	e.line("trait %sCursor<T>: 'static%s {", n, bounds)
 	e.line("    fn step_cursor(&mut self) -> ::std::option::Option<T>;")
 	e.line("    fn copy_cursor(&self) -> ::std::boxed::Box<dyn %sCursor<T>>;", n)
 	e.line("}")
-	e.line("impl<T: 'static, I: ::std::iter::Iterator<Item = T> + ::std::clone::Clone + 'static> %sCursor<T> for I {", n)
+	e.line("impl<T: 'static, I: ::std::iter::Iterator<Item = T> + ::std::clone::Clone + 'static%s> %sCursor<T> for I {", bounds, n)
 	e.line("    fn step_cursor(&mut self) -> ::std::option::Option<T> { ::std::iter::Iterator::next(self) }")
 	e.line("    fn copy_cursor(&self) -> ::std::boxed::Box<dyn %sCursor<T>> { ::std::boxed::Box::new(self.clone()) }", n)
 	e.line("}")
@@ -107,10 +118,16 @@ func (e *emitter) iteratorSupport() {
 	e.line("    fn next(&mut self) -> ::std::option::Option<T> { self.0.step_cursor() }")
 	e.line("}")
 	e.line("pub(crate) trait %sIterableTrait<T: 'static> { fn zr_iterator(&self) -> %sIterator<T>; }", n, n)
-	e.line("pub(crate) struct %sIterable<T: 'static>(::std::rc::Rc<dyn ::std::ops::Fn() -> %sIterator<T>>);", n, n)
+	e.line("pub(crate) struct %sIterable<T: 'static>(%s<dyn ::std::ops::Fn() -> %sIterator<T>%s>);", n, e.iterablePointer(), n, bounds)
 	e.line("impl<T: 'static> ::std::clone::Clone for %sIterable<T> { fn clone(&self) -> Self { Self(self.0.clone()) } }", n)
 	e.line("impl<T: 'static> %sIterableTrait<T> for %sIterable<T> { fn zr_iterator(&self) -> %sIterator<T> { (self.0)() } }", n, n, n)
-	e.line("impl<T: ::std::clone::Clone + 'static> %sIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> %sIterator<T> { %sIterator(::std::boxed::Box::new(self.clone().into_iter())) } }", n, n, n)
+	e.line("impl<T: ::std::clone::Clone + 'static%s> %sIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> %sIterator<T> { %sIterator(::std::boxed::Box::new(self.clone().into_iter())) } }", bounds, n, n, n)
+}
+func (e *emitter) iterablePointer() string {
+	if e.usesTasks {
+		return "::std::sync::Arc"
+	}
+	return "::std::rc::Rc"
 }
 func (e *emitter) extension(f *ir.Func) {
 	trait := e.extensions[f]
@@ -500,7 +517,7 @@ func (e *emitter) iteratorValue(x *ir.IteratorValue, c ctx) string {
 		}
 	} else if x.T.Iterable {
 		v := e.temp()
-		code = "{ let " + v + " = " + value + "; " + n + "Iterable(::std::rc::Rc::new(move || " + n + "IterableTrait::zr_iterator(&" + v + "))) }"
+		code = "{ let " + v + " = " + value + "; " + n + "Iterable(" + e.iterablePointer() + "::new(move || " + n + "IterableTrait::zr_iterator(&" + v + "))) }"
 	} else {
 		if x.X.Type().Kind() == ir.KArray {
 			value = "(" + value + ").into_iter()"

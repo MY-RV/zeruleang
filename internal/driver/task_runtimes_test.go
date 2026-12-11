@@ -44,7 +44,7 @@ func taskRuntimes(t *testing.T, test func(*testing.T, string)) {
 
 func TestTaskAndYieldRuntimes(t *testing.T) {
 	taskRuntimes(t, func(t *testing.T, runtime string) {
-		for _, name := range []string{"sync_tasks", "sync_yield", "sync_protocols", "sync_flow_blocks", "tasks_any", "tasks_race"} {
+		for _, name := range []string{"sync_tasks", "sync_yield", "sync_protocols", "sync_flow_blocks", "tasks_any", "tasks_race", "v0_async_parallel"} {
 			t.Run(name, func(t *testing.T) {
 				source, err := os.ReadFile(filepath.Join(root, "ok", name+".zr"))
 				if err != nil {

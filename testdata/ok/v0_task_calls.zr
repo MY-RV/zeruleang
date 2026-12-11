@@ -1,0 +1,26 @@
+boom(): i32 { raise "x" }
+identity(n: i32): i32 => n
+
+main() {
+  rescued := async identity(boom()) rescue => 7
+  value, failure := rescued.wait()
+  if failure != nil { raise failure }
+  stdo.line(value)
+
+  input := async stdi.line()
+  line, inputFailure := input.wait()
+  if inputFailure != nil { raise inputFailure }
+  stdo.line(line)
+
+  base := async { return 9 }
+  waiting := async base.wait()
+  result, joinFailure := waiting.wait()
+  if joinFailure != nil { raise joinFailure }
+  found, baseFailure := result
+  if baseFailure != nil { raise baseFailure }
+  stdo.line(found)
+
+  items := [1]
+  update := async items.push(2)
+  update.wait()
+}

@@ -86,8 +86,12 @@ func TestTaskRuntimeSelection(t *testing.T) {
 				if !strings.Contains(got.Code, "fn zr_main()") || strings.Contains(got.Code, "async fn zr_main()") {
 					t.Fatal("lanzar no debe colorear main")
 				}
-				if runtime == "std" && strings.Contains(got.Code, "::tokio::task::") {
-					t.Fatal("std depende de tokio")
+				if runtime == "std" {
+					if strings.Contains(got.Code, "::tokio::") || !strings.Contains(got.Code, "::std::thread::spawn(move || run_worker(started))") {
+						t.Fatal("std no usa su grupo de hilos")
+					}
+				} else if !strings.Contains(got.Code, "::tokio::runtime::Builder::new_multi_thread()") {
+					t.Fatal("tokio no usa un runtime multihilo")
 				}
 			} else if strings.Contains(got.Code, "mod zr_rt") {
 				t.Fatal("programa sencillo usa runtime")
@@ -161,7 +165,6 @@ waitInput(): i32 {
 }
 main() {
  t := async work(next())
- stdo.line("launch")
  received, _waitErr := t.wait()
  stdo.line(received)
  child := thread work(waitInput())
@@ -171,7 +174,7 @@ main() {
  async for i in 0..1 { raise "handled for" } rescue(e) {}
 }`
 	out, stderr, err := runTaskSource(t, source, false)
-	if err != nil || out != "input\nlaunch\ndefer\n2\ndefer\n6\n" || stderr != "" {
+	if err != nil || out != "input\ndefer\n2\ndefer\n6\n" || stderr != "" {
 		t.Fatalf("stdout=%q stderr=%q err=%v", out, stderr, err)
 	}
 }

@@ -1,0 +1,38 @@
+struct Counter { n: i32 }
+struct Gate { a: bool; b: bool }
+main() {
+  left := ref(Counter { n: 0 })
+  right := ref(Counter { n: 0 })
+  gate := ref(Gate { a: false, b: false }, { autolock: true })
+  la := ref(left); lb := ref(left)
+  ra := ref(right); rb := ref(right)
+  ga := ref(gate); gb := ref(gate)
+
+  a := thread {
+    failed := false
+    outer := lock(la) {
+      ga.a = true
+      for !ga.b {}
+      inner := lock(ra) { ra.n += 1 }
+      failed = inner != nil
+    } rescue(e) { raise e }
+    if outer != nil { raise outer }
+    return failed
+  }
+  b := thread {
+    failed := false
+    outer := lock(rb) {
+      gb.b = true
+      for !gb.a {}
+      inner := lock(lb) { lb.n += 1 }
+      failed = inner != nil
+    } rescue(e) { raise e }
+    if outer != nil { raise outer }
+    return failed
+  }
+
+  aFailed, aErr := a.wait()
+  bFailed, bErr := b.wait()
+  if aErr == nil && bErr == nil { stdo.line(aFailed != bFailed) }
+  stdo.line(left.n + right.n)
+}

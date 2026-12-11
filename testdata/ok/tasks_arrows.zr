@@ -1,4 +1,4 @@
-launch(f: *() => text): Async<text> { return async f() } // WARNING: tarea huérfana
+launch(f: *() => text): Async<text> { return async f() }
 failValue(): i32 { raise "value failure" }
 main() {
  recovered := () => { return failValue() } rescue(e) { return 21 }
@@ -10,7 +10,7 @@ main() {
  orphan := () => {}
  async orphan() // WARNING: tarea huérfana
  seed := 20
- start := () => async { return seed } // WARNING: tarea huérfana
+ start := () => async { return seed }
  first := start()
  second := start()
  firstValue, firstErr := first.wait()

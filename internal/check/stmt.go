@@ -185,6 +185,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		c.bindView(v, val, s.Value.ExprPos())
 		c.bindCursor(v, val, s.Pos, true)
 		c.bindClosure(v, val, s.Pos)
+		c.bindTaskReceipts(&ir.VarRef{Var: v}, val)
 		return &ir.Let{Var: v, Value: val}
 
 	case *syntax.MultiStmt:
@@ -563,6 +564,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		c.markInitialized(vi.v)
 		c.invalidate(vi.v)
 		delete(c.st.holes, vi.v)
+		c.bindTaskReceipts(&ir.VarRef{Var: vi.v}, val)
 	}
 	vi.v.Reassigned = true
 	return &ir.Assign{Var: vi.v, Op: op, Value: val, Protocol: c.compoundProtocol(t, op, val, s.Pos)}

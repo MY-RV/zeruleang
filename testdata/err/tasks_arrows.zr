@@ -4,7 +4,6 @@ borrowed(value: text) {
  t.wait()
 }
 main() {
- waiting := () => { t := async { return 1 }; joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined } // ERROR: todavía no: arrow que espera
  f := waited // ERROR: todavía no: valor de función que espera
 }
 

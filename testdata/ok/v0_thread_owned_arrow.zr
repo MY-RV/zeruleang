@@ -23,7 +23,8 @@ main() {
   stdo.line(bValue)
 
   words := ["x"]
-  c := async decorate(words[0]) // WARNING: el elemento sigue en el arreglo
+  copied := clone words
+  c := async decorate(copied[0]) // WARNING: el elemento sigue en el arreglo
   cValue, _cErr := c.wait()
   stdo.line(cValue)
   stdo.line(words[0])

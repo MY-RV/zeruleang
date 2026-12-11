@@ -1,19 +1,19 @@
 main() {
   for#outer i in 0..1 {
-    t := async { // WARNING: tarea huérfana
+    t := async {
       break#outer // ERROR: no hay
     }
   }
   #outer {
-    t := async { return#outer 1 } // ERROR: no hay un scope // WARNING: tarea huérfana
+    t := async { return#outer 1 } // ERROR: no hay un scope
   }
-  t := async { // WARNING: tarea huérfana
+  t := async {
     defer { return# 1 } // ERROR: defer no puede devolver: corre al salir
     return 1
   }
-  a: Async<i32> = async { if true { return 1 } } // ERROR: falta return // WARNING: tarea huérfana // WARNING: esta condición siempre se cumple
-  b := async { if true { return 1 }; return "otro" } // ERROR: esperaba i32 // WARNING: tarea huérfana // WARNING: esta condición siempre se cumple
-  c := async({ token: 1 }) { return 1 } // ERROR: opción desconocida token // WARNING: tarea huérfana
+  a: Async<i32> = async { if true { return 1 } } // ERROR: falta return // WARNING: esta condición siempre se cumple
+  b := async { if true { return 1 }; return "otro" } // ERROR: esperaba i32 // WARNING: esta condición siempre se cumple
+  c := async({ token: 1 }) { return 1 } // ERROR: opción desconocida token
   d := async { return 2 }
   d.wait(1) // ERROR: wait() no recibe argumentos
   d.result(1) // ERROR: no tiene el método result

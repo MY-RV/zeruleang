@@ -31,6 +31,7 @@ type defaultHelperKey struct {
 	result ir.Type
 }
 type blockReturn struct {
+	directTask      bool
 	returnsView     bool
 	views           []returnedBorrow
 	scope           *scope
@@ -508,7 +509,7 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 		closeViewExpr := c.openViewExpr(s.Value, want, ctx.returnsView)
 		r.Value = c.expr(s.Value, want)
 		closeViewExpr()
-		if ctx.want == ir.Void && !(ctx.checked && r.Value.Type() == ir.Void) {
+		if ctx.want == ir.Void && !((ctx.checked || ctx.directTask) && r.Value.Type() == ir.Void) {
 			c.errf(s.Pos, "este scope no devuelve nada; quita el valor")
 		}
 		if ctx.want == ir.Invalid && r.Value.Type() != ir.Never {

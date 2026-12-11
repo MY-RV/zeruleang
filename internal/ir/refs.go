@@ -53,11 +53,12 @@ type SharedAssign struct {
 func (*SharedAssign) isStmt() {}
 
 type Lock struct {
-	Access *SharedAccess
-	Body   *Block
-	T      Type
-	Label  string
-	Value  bool
+	Accesses  []*SharedAccess
+	Line, Col int
+	Body      *Block
+	T         Type
+	Label     string
+	Value     bool
 }
 
 func (r *Lock) Type() Type {

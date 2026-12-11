@@ -1,0 +1,237 @@
+package check
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
+
+// A move or a clone of a receipt still refers to the same task.
+type taskReceipt struct {
+	origin ir.Expr
+	place  fieldPlace
+}
+
+func (s *state) mergeTaskReceipts(other *state) {
+	for location, receipts := range other.taskReceipts {
+		if s.taskReceipts == nil {
+			s.taskReceipts = map[fieldPlace][]taskReceipt{}
+		}
+		if _, exists := s.taskReceipts[location]; !exists {
+			s.taskReceipts[location] = slices.Clone(receipts)
+			continue
+		}
+		for _, receipt := range receipts {
+			if !slices.Contains(s.taskReceipts[location], receipt) {
+				s.taskReceipts[location] = append(s.taskReceipts[location], receipt)
+			}
+		}
+	}
+	for receipt := range other.waitedReceipts {
+		if s.waitedReceipts == nil {
+			s.waitedReceipts = map[taskReceipt]bool{}
+		}
+		s.waitedReceipts[receipt] = true
+	}
+}
+
+func taskReceiptElement(t ir.Type) ir.Type {
+	switch t := t.(type) {
+	case *ir.Async:
+		return t.Elem
+	case *ir.Array:
+		if task, ok := t.Elem.(*ir.Async); ok {
+			return task.Elem
+		}
+	}
+	return nil
+}
+
+func (s *state) receipts(x ir.Expr) []taskReceipt {
+	switch x := x.(type) {
+	case *ir.Clone:
+		return s.receipts(x.X)
+	case *ir.Transfer:
+		return s.receipts(x.X)
+	case *ir.Cond:
+		out := slices.Clone(s.receipts(x.A))
+		for _, receipt := range s.receipts(x.B) {
+			if !slices.Contains(out, receipt) {
+				out = append(out, receipt)
+			}
+		}
+		return out
+	case *ir.ArrayLit:
+		var out []taskReceipt
+		for _, elem := range x.Elems {
+			out = append(out, s.receipts(elem)...)
+		}
+		return out
+	}
+	if x != nil && taskReceiptElement(x.Type()) != nil {
+		if location := receiptPlace(x); location.v != nil {
+			if receipts, exists := s.taskReceipts[location]; exists {
+				return receipts
+			}
+			receipts := []taskReceipt{{place: location}}
+			if s.taskReceipts == nil {
+				s.taskReceipts = map[fieldPlace][]taskReceipt{}
+			}
+			s.taskReceipts[location] = receipts
+			return receipts
+		}
+		return []taskReceipt{{origin: x}}
+	}
+	return nil
+}
+
+func receiptPlace(x ir.Expr) fieldPlace {
+	switch x.(type) {
+	case *ir.VarRef, *ir.FieldRef, *ir.Unwrap:
+		if v, path := place(x); v != nil && !strings.Contains(path, "[]") {
+			if _, shared := v.Type.(*ir.Ref); !shared {
+				return fieldPlace{v, path}
+			}
+		}
+	}
+	return fieldPlace{}
+}
+
+func receiptField(x ir.Expr, field *ir.Field) ir.Expr {
+	switch x := x.(type) {
+	case *ir.Clone:
+		return receiptField(x.X, field)
+	case *ir.Transfer:
+		return receiptField(x.X, field)
+	case *ir.StructLit:
+		for _, f := range x.Fields {
+			if field.Name == f.Field.Name {
+				return f.Value
+			}
+		}
+	}
+	return &ir.FieldRef{X: x, Field: field}
+}
+
+func (c *checker) bindTaskReceipts(target, value ir.Expr) {
+	_, structType := target.Type().(*ir.Struct)
+	if !structType && taskReceiptElement(target.Type()) == nil {
+		return
+	}
+	location := receiptPlace(target)
+	if location.v == nil || value == nil {
+		return
+	}
+	var bindings map[fieldPlace][]taskReceipt
+	seen := map[*ir.Struct]bool{}
+	var bind func(fieldPlace, ir.Type, ir.Expr)
+	bind = func(to fieldPlace, t ir.Type, from ir.Expr) {
+		if taskReceiptElement(t) != nil {
+			if bindings == nil {
+				bindings = map[fieldPlace][]taskReceipt{}
+			}
+			bindings[to] = c.st.receipts(from)
+			return
+		}
+		if st, ok := t.(*ir.Struct); ok && !seen[st] {
+			seen[st] = true
+			defer delete(seen, st)
+			for _, field := range st.Fields {
+				path := field.Name
+				if to.path != "" {
+					path = to.path + "." + path
+				}
+				bind(fieldPlace{to.v, path}, field.Type, receiptField(from, field))
+			}
+		}
+	}
+	bind(location, target.Type(), value)
+	if len(bindings) > 0 {
+		if c.st.taskReceipts == nil {
+			c.st.taskReceipts = map[fieldPlace][]taskReceipt{}
+		}
+		for place, receipts := range bindings {
+			c.st.taskReceipts[place] = receipts
+		}
+	}
+}
+
+func (c *checker) forgetTaskReceipts(x ir.Expr) {
+	location := receiptPlace(x)
+	if location.v == nil {
+		return
+	}
+	for _, st := range append([]*state{c.st}, c.failureFrames...) {
+		for p := range st.taskReceipts {
+			if p.v == location.v && (location.path == "" || p.path == location.path || strings.HasPrefix(p.path, location.path+".")) {
+				st.taskReceipts[p] = nil
+			}
+		}
+	}
+}
+
+func (c *checker) waitForReceipts(x ir.Expr, pos syntax.Pos) {
+	if c.st.dead {
+		return
+	}
+	receipts := c.st.receipts(x)
+	for _, receipt := range receipts {
+		if c.st.waitedReceipts[receipt] {
+			c.errf(pos, "el resultado de la tarea ya se entregó; usa el valor de la primera espera")
+			break
+		}
+	}
+	for _, receipt := range receipts {
+		c.recordTaskWait(receipt, true)
+	}
+}
+
+func (c *checker) recordTaskWait(receipt taskReceipt, consumes bool) {
+	if c.taskReceiptWaits != nil {
+		c.taskReceiptWaits[receipt] = c.taskReceiptWaits[receipt] || consumes
+	}
+	if !consumes {
+		return
+	}
+	for _, st := range append([]*state{c.st}, c.failureFrames...) {
+		if st.waitedReceipts == nil {
+			st.waitedReceipts = map[taskReceipt]bool{}
+		}
+		st.waitedReceipts[receipt] = true
+	}
+}
+
+func (c *checker) observeTaskArgument(x ir.Expr, pos syntax.Pos) {
+	if elem := taskReceiptElement(x.Type()); elem != nil && !c.st.dead {
+		if !ir.RepeatableTaskResult(elem) {
+			c.waitForReceipts(x, pos)
+		} else {
+			for _, receipt := range c.st.receipts(x) {
+				c.recordTaskWait(receipt, false)
+			}
+		}
+	}
+}
+
+func (c *checker) finishTaskParams(fn *ir.Func) {
+	for i, param := range fn.Params {
+		_, waits := c.taskReceiptWaits[taskReceipt{place: fieldPlace{v: param}}]
+		if !waits || c.waitedTaskParams[fn][i] {
+			continue
+		}
+		if c.waitedTaskParams[fn] == nil {
+			c.waitedTaskParams[fn] = map[int]bool{}
+		}
+		c.waitedTaskParams[fn][i] = true
+		c.taskEffectsChanged = true
+	}
+}
+
+func (c *checker) taskParams(fn *ir.Func) map[int]bool {
+	for fn.Origin != nil {
+		fn = fn.Origin
+	}
+	return c.waitedTaskParams[fn]
+}

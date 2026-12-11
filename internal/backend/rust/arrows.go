@@ -22,7 +22,9 @@ func (e *emitter) functionBound(f *ir.Function, mode string) string {
 }
 func (e *emitter) functionObjectType(t *ir.Function, threadSafe bool) string {
 	bound := e.functionBound(t, t.Mode)
-	if threadSafe {
+	if e.usesTasks {
+		bound += " + Send + Sync"
+	} else if threadSafe {
 		bound += " + Send"
 	}
 	return "::std::boxed::Box<dyn " + bound + ">"
@@ -109,7 +111,8 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	defer func() { e.sharedLocks = oldLocks }()
 	// Una arrow es una frontera para return, labels y checked.
 	oldChecked, oldReceiver, oldAsync, oldReturning := e.checked, e.receiver, e.async, e.returning
-	e.async, e.returning = false, nil
+	waits := ir.Waits(a.Func.Body)
+	e.async, e.returning = waits, nil
 	oldCatches, oldLoops := e.catches, e.loopLabels
 	e.catches, e.loopLabels = nil, nil
 
@@ -137,6 +140,9 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	}
 	if body == "" {
 		body = strings.TrimSpace(e.buffered(func() { e.line("{"); e.stmts(a.Func.Body); e.line("}") }))
+	}
+	if waits {
+		body = "crate::zr_rt::execute(async { " + body + " })"
 	}
 	if e.usesChecked {
 		body = "{ let " + arrowOrigin + " = crate::zr_rt::arrow_origin(); let " + e.fresh("origin") + " = crate::zr_rt::Origin::enter(" + arrowOrigin + "); " + body + " }"
@@ -217,6 +223,9 @@ func (e *emitter) functionParamType(v *ir.Var, generic bool) string {
 		mode = f.Mode
 	}
 	bound := e.functionBound(f, mode)
+	if e.usesTasks {
+		bound += " + Send + Sync"
+	}
 	if generic {
 		bound = "impl " + bound
 		if mode == "*" {
@@ -227,6 +236,9 @@ func (e *emitter) functionParamType(v *ir.Var, generic bool) string {
 			return "::std::boxed::Box<dyn " + bound + ">"
 		}
 		bound = "dyn " + bound
+	}
+	if e.usesTasks && mode != "*" {
+		bound = "(" + bound + ")"
 	}
 	if mode == "&" {
 		return "&mut " + bound

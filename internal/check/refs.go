@@ -1,9 +1,11 @@
 package check
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
-	"strings"
 )
 
 func (c *checker) isRefCall(call *syntax.Call) bool {
@@ -57,7 +59,7 @@ func (c *checker) refCall(call *syntax.Call) ir.Expr {
 	if x.Type() == ir.Invalid {
 		return bad
 	}
-	if !threadTransfer(x.Type(), map[ir.Type]bool{}) {
+	if !threadTransfer(x.Type(), map[ir.Type]bool{}, false) {
 		c.errf(call.Pos, "todavía no: ref de este tipo; comparte datos concretos sin préstamos ni funciones")
 		return bad
 	}
@@ -120,18 +122,42 @@ func (c *checker) hasLock(a *ir.SharedAccess) bool {
 	return false
 }
 func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr {
-	x := c.expr(s.X, ir.Invalid)
-	var a *ir.SharedAccess
-	if _, ok := x.Type().(*ir.Ref); ok {
-		a = c.sharedAccess(x, s.Pos)
-	} else {
-		a = sharedAccessOf(x)
+	if s.Options != nil {
+		_, literal := unparen(s.Options).(*syntax.GroupLit)
+		_, bound := c.groupBinding(s.Options)
+		if !literal && !bound {
+			c.errf(s.Options.ExprPos(), "lock necesita un espacio de opciones al final; usa {} u omite las opciones")
+		}
+		for _, field := range c.optionFields(s.Options) {
+			c.errf(field.Pos, "opción desconocida %s; quita la opción", field.Name)
+		}
 	}
-	if a == nil {
-		c.errf(s.Pos, "lock necesita una llave ref o una pieza compartida; usa ref(x)")
+
+	targets := []syntax.Expr{s.X}
+	if tuple, ok := unparen(s.X).(*syntax.TupleExpr); ok {
+		targets = tuple.Elems
+	}
+	var accesses []*ir.SharedAccess
+	for _, target := range targets {
+		x := c.expr(target, ir.Invalid)
+		a := sharedAccessOf(x)
+		if _, ok := x.Type().(*ir.Ref); ok {
+			a = c.sharedAccess(x, target.ExprPos())
+		}
+		if a == nil {
+			if x.Type().Kind() == ir.KTuple {
+				c.errf(target.ExprPos(), "lock necesita una tupla literal; escribe las piezas dentro de lock")
+			} else {
+				c.errf(target.ExprPos(), "lock necesita una llave ref o una pieza compartida; usa ref(x)")
+			}
+			continue
+		}
+		c.capturePlace(a, "")
+		accesses = append(accesses, a)
+	}
+	if len(accesses) != len(targets) {
 		return bad
 	}
-	c.capturePlace(a, "")
 	if result, ok := want.(*ir.Result); ok {
 		want = result.Elem
 	} else if pairType(want) {
@@ -142,9 +168,10 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 	}
 
 	old := c.locks
-	c.locks = append(append([]*ir.SharedAccess{}, old...), a)
+	c.locks = append(append([]*ir.SharedAccess{}, old...), accesses...)
 	defer func() { c.locks = old }()
-	out := &ir.Lock{Access: a, T: ir.Void, Value: value}
+	failed := c.st.copy()
+	out := &ir.Lock{Accesses: accesses, Line: s.Pos.Line, Col: s.Pos.Col, T: ir.Void, Value: value}
 	if value {
 		b := *s.Body
 		b.Label = s.Label
@@ -162,6 +189,8 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 			out.Body = c.block(s.Body)
 		}
 	}
+	// A failed acquisition leaves all of the body's effects unapplied.
+	c.st = merge(failed, c.st)
 	return out
 }
 func (c *checker) sharedAssign(s *syntax.AssignStmt, a *ir.SharedAccess) ir.Stmt {
@@ -178,12 +207,53 @@ func (c *checker) sharedAssign(s *syntax.AssignStmt, a *ir.SharedAccess) ir.Stmt
 	}
 	return &ir.SharedAssign{Target: a, Op: op, Value: val}
 }
-func (c *checker) checkSharedWaits() {
+func (c *checker) checkSharedWaits(waits func(any) bool) {
 	for _, fn := range append(append([]*ir.Func{}, c.module.Funcs...), c.module.Defaults...) {
+		aliases := map[*ir.Var]*ir.Var{}
+		ir.Walk(fn.Body, func(node any) bool {
+			if let, ok := node.(*ir.Let); ok {
+				if alias, ok := let.Value.(*ir.RefNew); ok && !alias.Create {
+					if key, ok := alias.X.(*ir.VarRef); ok {
+						aliases[let.Var] = key.Var
+					}
+				}
+			}
+			return true
+		})
+		var canonical func(ir.Expr) ir.Expr
+		canonical = func(key ir.Expr) ir.Expr {
+			switch x := key.(type) {
+			case *ir.VarRef:
+				source := x.Var
+				for aliases[source] != nil {
+					source = aliases[source]
+				}
+				return &ir.VarRef{Var: source}
+			case *ir.RefNew:
+				if !x.Create {
+					return canonical(x.X)
+				}
+			case *ir.SharedAccess:
+				copy := *x
+				copy.Key = canonical(x.Key)
+				return &copy
+			}
+			return key
+		}
 		ir.Walk(fn.Body, func(node any) bool {
 			if l, ok := node.(*ir.Lock); ok {
-				if ir.Waits(l.Body) {
-					c.errf(syntax.Pos{Line: l.Access.Line, Col: l.Access.Col}, "dentro de lock nada puede esperar; espera antes de tomar el candado")
+				pos := syntax.Pos{Line: l.Line, Col: l.Col}
+				for i, a := range l.Accesses {
+					key := canonical(a.Key)
+					for _, b := range l.Accesses[:i] {
+						if ir.SameSharedKey(key, canonical(b.Key)) && slices.Equal(a.Fields, b.Fields) {
+							c.errf(pos, "lock repite una pieza; escribe cada pieza una vez")
+							break
+						}
+					}
+				}
+				if waits(l.Body) {
+					c.errf(pos, "dentro de lock nada puede esperar; espera antes de tomar el candado")
 					return false
 				}
 			}
@@ -192,9 +262,6 @@ func (c *checker) checkSharedWaits() {
 				return true
 			case ir.Expr, *ir.SharedAssign, *ir.FieldAssign, *ir.IndexAssign, *ir.Print:
 				if _, ok := node.(*ir.Task); ok {
-					return true
-				}
-				if _, ok := node.(*ir.TaskCall); ok {
 					return true
 				}
 				if !ir.Waits(node) {

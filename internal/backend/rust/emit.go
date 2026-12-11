@@ -412,7 +412,6 @@ type emitter struct {
 	sharedNames          map[*ir.Struct][4]string
 	usesRefs             bool
 	sharedLocks          []sharedGuard
-	taskFuture           *ir.Call
 	usesTasks            bool
 	taskRuntime          string
 	async                bool
@@ -607,7 +606,9 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.SharedAccess:
 			expr(x.Key)
 		case *ir.Lock:
-			expr(x.Access)
+			for _, access := range x.Accesses {
+				expr(access)
+			}
 			stmt(x.Body)
 		case *ir.YieldNext:
 			expr(x.X)
@@ -616,30 +617,6 @@ func (e *emitter) scan(p *ir.Program) {
 				variable(capture)
 			}
 			stmt(x.Body)
-		case *ir.TaskCall:
-			if x.YieldNext != nil {
-				expr(x.YieldNext)
-			}
-			for _, input := range x.Inputs {
-				variable(input.Var)
-				expr(input.Value)
-			}
-			for _, capture := range x.Captures {
-				variable(capture)
-			}
-			if x.Call != nil {
-				expr(x.Call)
-			}
-			if x.Invoke != nil {
-				expr(x.Invoke)
-			}
-			if x.Print != nil {
-				stmt(x.Print)
-			}
-			if x.Rescue != nil {
-				variable(x.Rescue.Error)
-				stmt(x.Rescue.Body)
-			}
 		case *ir.Task:
 			for _, v := range x.Captures {
 				variable(v)
@@ -1915,8 +1892,6 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			c = view
 		}
 		return e.expr(x.X, c)
-	case *ir.TaskCall:
-		return e.taskCallExpr(x)
 	case *ir.Task:
 		return e.taskExpr(x)
 	case *ir.TaskJoin:
@@ -2586,7 +2561,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if checkedDispatch {
 			code = "crate::zr_rt::checked_arrow(" + e.expr(e.checkedCallOrigin(), natural) + ", || " + code + ")"
 		}
-		if ir.FuncWaits(x.Func) && e.taskFuture != x {
+		if ir.FuncWaits(x.Func) {
 			code = "::std::boxed::Box::pin(" + code + ").await"
 		}
 		if optionalReturnFlattens(x.Func) {

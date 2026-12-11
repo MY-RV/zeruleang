@@ -35,11 +35,13 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	unionTypes := map[string]*ir.Union{}
 	constantDecls := map[*ir.Constant]*constantInfo{}
 	interfaceDecls := map[*ir.Interface]*syntax.InterfaceDecl{}
+	waitedTaskParams := map[*ir.Func]map[int]bool{}
 	for _, file := range files {
 		m := &ir.Module{Path: file.Path, Package: file.Package}
 		prog.Modules = append(prog.Modules, m)
 		c := &checker{module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
 		c.variadicRefs = references
+		c.waitedTaskParams = waitedTaskParams
 		references.owners[m] = c
 		c.constants = map[string]*ir.Constant{}
 		c.constantDecls = constantDecls
@@ -557,6 +559,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			c := cs[file]
 			c.errs = append([]syntax.Error(nil), headerErrs[c]...)
 			c.concreteChanged = false
+			c.taskEffectsChanged = false
 			c.taskPositions = map[ir.Expr]syntax.Pos{}
 			for _, fn := range c.module.Funcs {
 				c.funcBody(fn, funcDecls[fn])
@@ -565,7 +568,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 					changed = true
 				}
 			}
-			if c.concreteChanged {
+			if c.concreteChanged || c.taskEffectsChanged {
 				changed = true
 			}
 		}
@@ -575,6 +578,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			inner.errs = nil
 			inner.concreteTypes = helper.types
 			inner.concreteChanged = false
+			inner.taskEffectsChanged = false
 			inner.funcBody(helper.fn, helper.decl)
 			for _, diagnostic := range inner.errs {
 				duplicate := false
@@ -589,7 +593,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				helper.fn.ValueOrError = true
 				changed = true
 			}
-			changed = changed || inner.concreteChanged
+			changed = changed || inner.concreteChanged || inner.taskEffectsChanged
 			for task, pos := range inner.taskPositions {
 				helper.owner.taskPositions[task] = pos
 			}
@@ -606,13 +610,13 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	for _, file := range files {
 		prog.Funcs = append(prog.Funcs, cs[file].module.Defaults...)
 	}
+	ir.InferWaits(prog)
 	for _, file := range files {
 		cs[file].taskWarnings(cs[file].module.Funcs)
 	}
-	ir.InferWaits(prog)
-	cleanupWaits := ir.CleanupWaits(prog)
+	cleanupWaits, blockingWaits := ir.BlockingWaits(prog)
 	for _, file := range files {
-		cs[file].checkSharedWaits()
+		cs[file].checkSharedWaits(blockingWaits)
 	}
 	for _, file := range files {
 		c := cs[file]
@@ -643,13 +647,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			}
 			ir.Walk(fn.Body, func(node any) bool {
 				switch value := node.(type) {
-				case *ir.TaskCall:
-					if value.Call != nil && value.Call.Func.CursorBorrow != nil {
+				case *ir.Task:
+					if value.Direct != nil && value.Direct.CursorBorrow != nil {
 						c.errf(c.taskPositions[value], "la tarea no puede devolver un iterador con un préstamo de sus argumentos; recórrelo dentro de la tarea")
-					}
-				case *ir.Arrow:
-					if ir.Waits(value.Func.Body) {
-						c.errf(syntax.Pos{Line: value.Line, Col: value.Col}, "todavía no: arrow que espera; usa una función nombrada con async")
 					}
 				case *ir.FuncRef:
 					if ir.FuncWaits(value.Func) {

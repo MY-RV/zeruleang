@@ -69,6 +69,8 @@ type pairLink struct {
 }
 
 type state struct {
+	taskReceipts   map[fieldPlace][]taskReceipt
+	waitedReceipts map[taskReceipt]bool
 	initialization map[*ir.Var]initialization
 	fields         map[fieldPlace]bool
 	cursorLoans    map[*ir.Var][]loan
@@ -84,6 +86,7 @@ type state struct {
 
 func (s *state) copy() *state {
 	n := &state{moved: make(map[*ir.Var]movedAt, len(s.moved)), dead: s.dead, holes: map[*ir.Var]map[string]movedAt{}}
+	n.mergeTaskReceipts(s)
 	for k, v := range s.moved {
 		n.moved[k] = v
 	}
@@ -137,6 +140,7 @@ func merge(ss ...*state) *state {
 		if s.dead {
 			continue
 		}
+		out.mergeTaskReceipts(s)
 		if len(s.initialization) != 0 && out.initialization == nil {
 			out.initialization = map[*ir.Var]initialization{}
 		}
@@ -300,76 +304,79 @@ type loan struct {
 }
 
 type checker struct {
-	variadicRefs      *variadicReferences
-	concreteTypes     map[string]ir.Type
-	ruleB             bool
-	cursorExprLoans   map[ir.Expr][]loan
-	logicalFacts      map[*syntax.Binary]optionalFacts
-	refDeclaration    *syntax.Call
-	refPrelude        []ir.Stmt
-	locks             []*ir.SharedAccess
-	yieldElem         ir.Type
-	constants         map[string]*ir.Constant
-	constantDecls     map[*ir.Constant]*constantInfo
-	taskPositions     map[ir.Expr]syntax.Pos
-	stringableUses    map[stringableUse]bool
-	taskReturn        *blockReturn
-	arrow             *captureContext
-	ownArrow          bool
-	closures          map[*ir.Var][]*ir.Arrow
-	closureBindings   map[*ir.Var][]ir.Expr
-	escaping          map[string]bool
-	deferViews        map[*ir.Var]bool
-	deferredMut       map[string]map[*ir.Var]bool
-	deferReturns      []*blockReturn
-	deferLoops        []int
-	varIterations     map[*ir.Var]*loopCtx
-	failureFrames     []*state
-	blockScopes       []string
-	deferred          map[*ir.Var]map[string]bool
-	varScopes         map[*ir.Var]string
-	deferDepth        int
-	defaultHelpers    map[defaultHelperKey]*ir.Func
-	aliasActive       map[string]bool
-	reserved          map[string]bool
-	aliases           map[string]*groupAlias
-	slots             map[*ir.Func][]paramSlot
-	blockReturn       *blockReturn
-	serial            int
-	defaultActive     map[syntax.Expr]bool
-	entry             *ir.Func
-	module            *ir.Module
-	imports           map[string]bool
-	methods           map[ir.Type]map[string]*ir.Func
-	loans             []loan
-	liveViewAfter     liveViews
-	liveViewReads     liveViews
-	liveViewLoop      *viewLoop
-	viewNames         map[*ir.Var]string
-	structs           map[string]*ir.Struct
-	enums             map[string]*ir.Enum
-	errs              []syntax.Error
-	funcs             map[string]*ir.Func
-	fpos              map[string]syntax.Pos
-	scope             *scope
-	fn                *ir.Func
-	st                *state
-	loops             []*loopCtx
-	depth             map[*ir.Var]int
-	conformanceActive map[conformanceKey]bool
-	methodAmbiguities map[methodKey]bool
-	pendingBounds     []typeBounds
-	interfaces        map[string]*ir.Interface
-	unionTypes        map[string]*ir.Union
-	allowSelf         bool
-	concreteChanged   bool
-	returnViews       []returnedBorrow
-	viewExprs         map[syntax.Expr]bool
-	visibleActive     map[ir.Type]bool
-	headers           bool
-	pending           []constraintCheck
-	typeParams        map[string]*ir.TypeParam
-	extensions        map[ir.Type]map[string]*ir.Func
+	variadicRefs       *variadicReferences
+	concreteTypes      map[string]ir.Type
+	ruleB              bool
+	cursorExprLoans    map[ir.Expr][]loan
+	logicalFacts       map[*syntax.Binary]optionalFacts
+	refDeclaration     *syntax.Call
+	refPrelude         []ir.Stmt
+	locks              []*ir.SharedAccess
+	yieldElem          ir.Type
+	constants          map[string]*ir.Constant
+	constantDecls      map[*ir.Constant]*constantInfo
+	taskPositions      map[ir.Expr]syntax.Pos
+	stringableUses     map[stringableUse]bool
+	taskReturn         *blockReturn
+	taskReceiptWaits   map[taskReceipt]bool
+	waitedTaskParams   map[*ir.Func]map[int]bool
+	taskEffectsChanged bool
+	arrow              *captureContext
+	ownArrow           bool
+	closures           map[*ir.Var][]*ir.Arrow
+	closureBindings    map[*ir.Var][]ir.Expr
+	escaping           map[string]bool
+	deferViews         map[*ir.Var]bool
+	deferredMut        map[string]map[*ir.Var]bool
+	deferReturns       []*blockReturn
+	deferLoops         []int
+	varIterations      map[*ir.Var]*loopCtx
+	failureFrames      []*state
+	blockScopes        []string
+	deferred           map[*ir.Var]map[string]bool
+	varScopes          map[*ir.Var]string
+	deferDepth         int
+	defaultHelpers     map[defaultHelperKey]*ir.Func
+	aliasActive        map[string]bool
+	reserved           map[string]bool
+	aliases            map[string]*groupAlias
+	slots              map[*ir.Func][]paramSlot
+	blockReturn        *blockReturn
+	serial             int
+	defaultActive      map[syntax.Expr]bool
+	entry              *ir.Func
+	module             *ir.Module
+	imports            map[string]bool
+	methods            map[ir.Type]map[string]*ir.Func
+	loans              []loan
+	liveViewAfter      liveViews
+	liveViewReads      liveViews
+	liveViewLoop       *viewLoop
+	viewNames          map[*ir.Var]string
+	structs            map[string]*ir.Struct
+	enums              map[string]*ir.Enum
+	errs               []syntax.Error
+	funcs              map[string]*ir.Func
+	fpos               map[string]syntax.Pos
+	scope              *scope
+	fn                 *ir.Func
+	st                 *state
+	loops              []*loopCtx
+	depth              map[*ir.Var]int
+	conformanceActive  map[conformanceKey]bool
+	methodAmbiguities  map[methodKey]bool
+	pendingBounds      []typeBounds
+	interfaces         map[string]*ir.Interface
+	unionTypes         map[string]*ir.Union
+	allowSelf          bool
+	concreteChanged    bool
+	returnViews        []returnedBorrow
+	viewExprs          map[syntax.Expr]bool
+	visibleActive      map[ir.Type]bool
+	headers            bool
+	pending            []constraintCheck
+	typeParams         map[string]*ir.TypeParam
+	extensions         map[ir.Type]map[string]*ir.Func
 }
 
 // Check revisa un programa de un archivo.
@@ -384,6 +391,7 @@ func (c *checker) errf(p syntax.Pos, f string, a ...any) {
 
 func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.fn = fn
+	c.taskReceiptWaits = map[taskReceipt]bool{}
 	c.returnViews, c.viewExprs = nil, nil
 	c.yieldElem = nil
 	c.arrow = nil
@@ -429,6 +437,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 		return
 	}
 	fn.Body = c.block(d.Body)
+	c.finishTaskParams(fn)
 	c.checkCleanup(nil)
 	c.finishReturnedViews(fn)
 	if fn.Ret != ir.Void && fn.Ret != ir.Invalid && !c.st.dead {
@@ -840,7 +849,7 @@ func valueOrError(f *ir.Func) bool {
 	count, valid := 0, true
 	ir.Walk(f.Body, func(node any) bool {
 		switch v := node.(type) {
-		case *ir.Arrow, *ir.Task, *ir.TaskCall, *ir.Generator:
+		case *ir.Arrow, *ir.Task, *ir.Generator:
 			return false
 		case *ir.Return:
 			if v.Label == "" {

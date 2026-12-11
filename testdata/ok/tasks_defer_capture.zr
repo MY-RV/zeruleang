@@ -1,7 +1,7 @@
 struct Counter { n: i32 }
 &Counter.bump() { n += 1 }
 launch(counter: *Counter): Async<i32> {
-  return async { // WARNING: tarea huérfana
+  return async {
     defer counter.bump()
     return counter.n
   }

@@ -26,9 +26,15 @@ mod zr_rt {
     pub(crate) trait Storage: Sized {
         type Value;
         type Held<'a>: Held<Value = Self::Value> where Self: 'a;
-        fn new(value: Self::Value) -> Self;
+        const PIECES: usize;
+        fn new_at(value: Self::Value, next: &mut usize) -> Self;
         fn into_value(self) -> Self::Value;
-        fn lock(&self, name: &'static str) -> Self::Held<'_>;
+        fn first_id(&self) -> usize;
+        fn lock(&self, name: &'static str, explicit: bool) -> Result<Self::Held<'_>, String>;
+
+        fn lock_implicit(&self, name: &'static str) -> Self::Held<'_> {
+            self.lock(name, false).unwrap_or_else(|msg| panic!("{}", msg))
+        }
     }
     pub(crate) trait Held {
         type Value;
@@ -46,26 +52,86 @@ mod zr_rt {
     }
     impl<T: SharedValue> Clone for Shared<T> { fn clone(&self) -> Self { Self { inner: self.inner.clone() } } }
     impl<T: SharedValue> Shared<T> {
-        pub(crate) fn new(value: T) -> Self { Self { inner: ::std::sync::Arc::new(SharedInner { storage: Some(T::Storage::new(value)) }) } }
+        pub(crate) fn new(value: T) -> Self {
+            let mut next = NEXT_PIECE.fetch_add(T::Storage::PIECES, ::std::sync::atomic::Ordering::Relaxed);
+            let storage = T::Storage::new_at(value, &mut next);
+            Self { inner: ::std::sync::Arc::new(SharedInner { storage: Some(storage) }) }
+        }
     }
-    pub(crate) struct Leaf<T> { value: ::std::sync::Mutex<Option<T>>, #[cfg(debug_assertions)] id: usize }
-    pub(crate) struct PieceGuard<'a, T> { held: ::std::sync::MutexGuard<'a, Option<T>>, #[cfg(debug_assertions)] id: usize }
+    pub(crate) struct Leaf<T> {
+        slot: ::std::sync::Mutex<PieceSlot<T>>,
+        ready: ::std::sync::Condvar,
+        owner: ::std::sync::Arc<::std::sync::atomic::AtomicUsize>,
+        id: usize,
+    }
+    struct PieceSlot<T> { value: Option<T>, waiters: usize }
+    pub(crate) struct PieceGuard<'a, T> { leaf: &'a Leaf<T>, value: Option<T> }
     impl<T> Storage for Leaf<T> {
         type Value = T;
         type Held<'a> = PieceGuard<'a, T> where T: 'a;
-        fn new(value: T) -> Self { Self { value: ::std::sync::Mutex::new(Some(value)), #[cfg(debug_assertions)] id: NEXT_PIECE.fetch_add(1, ::std::sync::atomic::Ordering::Relaxed) } }
-        fn into_value(self) -> T { self.value.into_inner().unwrap_or_else(|e| e.into_inner()).unwrap() }
-        fn lock(&self, name: &'static str) -> Self::Held<'_> {
-            #[cfg(debug_assertions)] before_piece(self.id, name);
-            let held = self.value.lock().unwrap_or_else(|e| e.into_inner());
-            #[cfg(debug_assertions)] acquired_piece(self.id, name);
-            PieceGuard { held, #[cfg(debug_assertions)] id: self.id }
+        const PIECES: usize = 1;
+        fn new_at(value: T, next: &mut usize) -> Self {
+            let id = *next;
+            *next += 1;
+            Self {
+                slot: ::std::sync::Mutex::new(PieceSlot { value: Some(value), waiters: 0 }),
+                ready: ::std::sync::Condvar::new(),
+                owner: ::std::sync::Arc::new(::std::sync::atomic::AtomicUsize::new(0)),
+                id,
+            }
+        }
+        fn into_value(self) -> T { self.slot.into_inner().unwrap_or_else(|e| e.into_inner()).value.unwrap() }
+        fn first_id(&self) -> usize { self.id }
+        fn lock(&self, name: &'static str, explicit: bool) -> Result<Self::Held<'_>, String> {
+            use ::std::sync::atomic::Ordering;
+            let me = shared_thread();
+            let mut slot = self.slot.lock().unwrap_or_else(|e| e.into_inner());
+            if slot.value.is_none() {
+                slot.waiters += 1;
+                let delay = ::std::time::Duration::from_secs(1);
+                let deadline = ::std::time::Instant::now() + delay;
+                let mut registered = false;
+                while slot.value.is_none() {
+                    let remaining = deadline.saturating_duration_since(::std::time::Instant::now());
+                    if remaining.is_zero() {
+                        let mut waits = lock_waits();
+                        if !registered {
+                            waits.insert(me, LockWait { id: self.id, name, explicit, owner: self.owner.clone() });
+                            registered = true;
+                        }
+                        if let Some(msg) = deadlock(&waits, me) {
+                            waits.remove(&me);
+                            slot.waiters -= 1;
+                            return Err(msg);
+                        }
+                    }
+                    let timeout = if remaining.is_zero() { delay } else { remaining };
+                    let (next, _) = self.ready.wait_timeout(slot, timeout).unwrap_or_else(|e| e.into_inner());
+                    slot = next;
+                }
+                if registered {
+                    lock_waits().remove(&me);
+                }
+                slot.waiters -= 1;
+            }
+            self.owner.store(me, Ordering::Release);
+            Ok(PieceGuard { leaf: self, value: slot.value.take() })
         }
     }
     impl<T> Held for PieceGuard<'_, T> {
         type Value = T;
-        fn take(&mut self) -> T { self.held.take().unwrap() }
-        fn put(&mut self, value: T) { *self.held = Some(value); }
+        fn take(&mut self) -> T { self.value.take().unwrap() }
+        fn put(&mut self, value: T) { self.value = Some(value); }
+    }
+    impl<T> Drop for PieceGuard<'_, T> {
+        fn drop(&mut self) {
+            let mut slot = self.leaf.slot.lock().unwrap_or_else(|e| e.into_inner());
+            self.leaf.owner.store(0, ::std::sync::atomic::Ordering::Release);
+            slot.value = self.value.take();
+            if slot.waiters > 0 {
+                self.leaf.ready.notify_one();
+            }
+        }
     }
     pub(crate) struct SharedGuard<H: Held> { value: Option<H::Value>, held: H }
     impl<H: Held> SharedGuard<H> {
@@ -81,10 +147,6 @@ mod zr_rt {
     impl<H: Held> Drop for SharedGuard<H> {
         fn drop(&mut self) { self.held.put(self.value.take().unwrap()); }
     }
-    #[cfg(debug_assertions)]
-    impl<T> Drop for PieceGuard<'_, T> {
-        fn drop(&mut self) { graph().lock().unwrap_or_else(|e| e.into_inner()).owners.remove(&self.id); }
-    }
     macro_rules! shared_leaf { ($($t:ty),*) => { $(impl SharedValue for $t { type Storage = Leaf<Self>; })* }; }
     shared_leaf!((), bool, i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64, char, ::std::string::String);
     impl<T> SharedValue for Vec<T> { type Storage = Leaf<Self>; }
@@ -93,80 +155,53 @@ mod zr_rt {
     impl<T: ?Sized> SharedValue for ::std::rc::Rc<T> { type Storage = Leaf<Self>; }
     impl<T: ?Sized> SharedValue for ::std::sync::Arc<T> { type Storage = Leaf<Self>; }
     impl<T: SharedValue> SharedValue for Shared<T> { type Storage = Leaf<Self>; }
-    #[cfg(debug_assertions)]
+    // A contiguous ID range per allocation orders whole objects and their pieces
+    // consistently, even when other threads allocate objects concurrently.
     static NEXT_PIECE: ::std::sync::atomic::AtomicUsize = ::std::sync::atomic::AtomicUsize::new(1);
-    #[cfg(debug_assertions)]
-    static NEXT_SHARED_TASK: ::std::sync::atomic::AtomicUsize = ::std::sync::atomic::AtomicUsize::new(1);
-    #[cfg(debug_assertions)]
-    ::std::thread_local! { static SHARED_TASK: ::std::cell::Cell<usize> = const { ::std::cell::Cell::new(0) }; }
-    #[cfg(debug_assertions)]
-    #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-    struct SharedTaskId { task: usize, thread: ::std::thread::ThreadId }
-    #[cfg(debug_assertions)]
-    impl ::std::fmt::Display for SharedTaskId {
-        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { write!(f, "{} (hilo {:?})", self.task, self.thread) }
+    fn shared_thread() -> usize {
+        use ::std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT_THREAD: AtomicUsize = AtomicUsize::new(1);
+        ::std::thread_local! { static ID: usize = NEXT_THREAD.fetch_add(1, Ordering::Relaxed); }
+        ID.with(|id| *id)
     }
-    #[cfg(debug_assertions)]
-    fn shared_task_id() -> SharedTaskId { SharedTaskId { task: SHARED_TASK.with(|id| id.get()), thread: ::std::thread::current().id() } }
-    #[cfg(debug_assertions)]
-    pub(super) struct SharedTask<F> { future: ::std::pin::Pin<Box<F>>, id: usize }
-    #[cfg(debug_assertions)]
-    pub(super) fn shared_task<F>(future: F) -> SharedTask<F> {
-        SharedTask { future: Box::pin(future), id: NEXT_SHARED_TASK.fetch_add(1, ::std::sync::atomic::Ordering::Relaxed) }
+
+    // Lock bodies run synchronously, so a thread holds its pieces until it leaves
+    // the block. Only waits that reach the timeout enter the graph.
+    struct LockWait {
+        id: usize,
+        name: &'static str,
+        explicit: bool,
+        owner: ::std::sync::Arc<::std::sync::atomic::AtomicUsize>,
     }
-    #[cfg(not(debug_assertions))]
-    pub(super) fn shared_task<F>(future: F) -> F { future }
-    #[cfg(debug_assertions)]
-    impl<F: ::std::future::Future> ::std::future::Future for SharedTask<F> {
-        type Output = F::Output;
-        fn poll(self: ::std::pin::Pin<&mut Self>, cx: &mut ::std::task::Context<'_>) -> ::std::task::Poll<Self::Output> {
-            struct Restore(usize);
-            impl Drop for Restore { fn drop(&mut self) { SHARED_TASK.with(|id| id.set(self.0)); } }
-            let this = self.get_mut();
-            let _restore = Restore(SHARED_TASK.with(|id| id.replace(this.id)));
-            this.future.as_mut().poll(cx)
-        }
+    type LockWaits = ::std::collections::HashMap<usize, LockWait>;
+    fn lock_waits() -> ::std::sync::MutexGuard<'static, LockWaits> {
+        static WAITS: ::std::sync::OnceLock<::std::sync::Mutex<LockWaits>> = ::std::sync::OnceLock::new();
+        WAITS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
     }
-    #[cfg(debug_assertions)]
-    #[derive(Default)]
-    struct LockGraph {
-        owners: ::std::collections::HashMap<usize, (SharedTaskId, &'static str)>,
-        waits: ::std::collections::HashMap<SharedTaskId, (usize, &'static str)>,
-    }
-    #[cfg(debug_assertions)]
-    fn graph() -> &'static ::std::sync::Mutex<LockGraph> {
-        static GRAPH: ::std::sync::OnceLock<::std::sync::Mutex<LockGraph>> = ::std::sync::OnceLock::new();
-        GRAPH.get_or_init(Default::default)
-    }
-    #[cfg(debug_assertions)]
-    fn before_piece(id: usize, name: &'static str) {
-        let me = shared_task_id();
-        let mut g = graph().lock().unwrap_or_else(|e| e.into_inner());
-        g.waits.insert(me, (id, name));
-        let mut next = id;
-        while let Some(&(owner, _)) = g.owners.get(&next) {
+    fn deadlock(waits: &LockWaits, me: usize) -> Option<String> {
+        use ::std::sync::atomic::Ordering;
+        let mut task = me;
+        let mut chain = Vec::new();
+        let mut has_explicit = false;
+        for _ in 0..waits.len() {
+            let waiting = waits.get(&task)?;
+            let owner = waiting.owner.load(Ordering::Acquire);
+            has_explicit |= waiting.explicit;
+            chain.push((task, waiting, owner));
             if owner == me {
-                let mut chain = format!("deadlock: tarea {} espera candado {} ({})", me, id, name);
-                let mut lock = id;
-                while let Some(&(task, held_name)) = g.owners.get(&lock) {
-                    chain.push_str(&format!("; candado {} ({}) pertenece a tarea {}", lock, held_name, task));
-                    if task == me { break; }
-                    match g.waits.get(&task) {
-                        Some(&(waiting, waiting_name)) => { lock = waiting; chain.push_str(&format!(" que espera candado {} ({})", lock, waiting_name)); }
-                        None => break,
-                    }
+                // Prefer a lock with a Result over an implicit access without one.
+                if has_explicit && !waits[&me].explicit {
+                    return None;
                 }
-                g.waits.remove(&me); drop(g); panic!("{}", chain);
+                let mut msg = String::from("deadlock:");
+                for (task, waiting, owner) in chain {
+                    msg.push_str(&format!(" tarea {} espera candado {} ({}) de tarea {};", task, waiting.id, waiting.name, owner));
+                }
+                return Some(msg);
             }
-            match g.waits.get(&owner) { Some(&(lock, _)) => next = lock, None => break }
+            task = owner;
         }
-    }
-    #[cfg(debug_assertions)]
-    fn acquired_piece(id: usize, name: &'static str) {
-        let me = shared_task_id();
-        let mut g = graph().lock().unwrap_or_else(|e| e.into_inner());
-        g.waits.remove(&me);
-        g.owners.insert(id, (me, name));
+        None
     }
 }
 
@@ -184,19 +219,21 @@ impl crate::zr_rt::SharedValue for Value { type Storage = __zr_pieces_0; }
 impl crate::zr_rt::Storage for __zr_pieces_0 {
     type Value = Value;
     type Held<'a> = __zr_held_1<'a> where Self: 'a;
-    fn new(mut value: Self::Value) -> Self {
+    const PIECES: usize = <<i32 as crate::zr_rt::SharedValue>::Storage as crate::zr_rt::Storage>::PIECES;
+    fn new_at(mut value: Self::Value, next: &mut usize) -> Self {
         let Value { n } = value;
         Self {
-            n: crate::zr_rt::Storage::new(n),
+            n: crate::zr_rt::Storage::new_at(n, next),
         }
     }
     fn into_value(self) -> Self::Value {
         Value { n: crate::zr_rt::Storage::into_value(self.n) }
     }
-    fn lock(&self, name: &'static str) -> Self::Held<'_> {
-        __zr_held_1 {
-            n: crate::zr_rt::Storage::lock(&self.n, name),
-        }
+    fn first_id(&self) -> usize { crate::zr_rt::Storage::first_id(&self.n) }
+    fn lock(&self, name: &'static str, explicit: bool) -> ::std::result::Result<Self::Held<'_>, ::std::string::String> {
+        ::std::result::Result::Ok(__zr_held_1 {
+            n: crate::zr_rt::Storage::lock(&self.n, name, explicit)?,
+        })
     }
 }
 impl<'a> crate::zr_rt::Held for __zr_held_1<'a> {
@@ -224,19 +261,21 @@ impl crate::zr_rt::SharedValue for Envelope { type Storage = __zr_pieces_4; }
 impl crate::zr_rt::Storage for __zr_pieces_4 {
     type Value = Envelope;
     type Held<'a> = __zr_held_5<'a> where Self: 'a;
-    fn new(mut value: Self::Value) -> Self {
+    const PIECES: usize = <<Value as crate::zr_rt::SharedValue>::Storage as crate::zr_rt::Storage>::PIECES;
+    fn new_at(mut value: Self::Value, next: &mut usize) -> Self {
         let Envelope { item } = value;
         Self {
-            item: crate::zr_rt::Storage::new(item),
+            item: crate::zr_rt::Storage::new_at(item, next),
         }
     }
     fn into_value(self) -> Self::Value {
         Envelope { item: crate::zr_rt::Storage::into_value(self.item) }
     }
-    fn lock(&self, name: &'static str) -> Self::Held<'_> {
-        __zr_held_5 {
-            item: crate::zr_rt::Storage::lock(&self.item, name),
-        }
+    fn first_id(&self) -> usize { crate::zr_rt::Storage::first_id(&self.item) }
+    fn lock(&self, name: &'static str, explicit: bool) -> ::std::result::Result<Self::Held<'_>, ::std::string::String> {
+        ::std::result::Result::Ok(__zr_held_5 {
+            item: crate::zr_rt::Storage::lock(&self.item, name, explicit)?,
+        })
     }
 }
 impl<'a> crate::zr_rt::Held for __zr_held_5<'a> {
@@ -264,19 +303,21 @@ impl crate::zr_rt::SharedValue for Unusual { type Storage = __zr_pieces_8; }
 impl crate::zr_rt::Storage for __zr_pieces_8 {
     type Value = Unusual;
     type Held<'a> = __zr_held_9<'a> where Self: 'a;
-    fn new(mut value: Self::Value) -> Self {
+    const PIECES: usize = <<i32 as crate::zr_rt::SharedValue>::Storage as crate::zr_rt::Storage>::PIECES;
+    fn new_at(mut value: Self::Value, next: &mut usize) -> Self {
         let Unusual { n } = value;
         Self {
-            n: crate::zr_rt::Storage::new(n),
+            n: crate::zr_rt::Storage::new_at(n, next),
         }
     }
     fn into_value(self) -> Self::Value {
         Unusual { n: crate::zr_rt::Storage::into_value(self.n) }
     }
-    fn lock(&self, name: &'static str) -> Self::Held<'_> {
-        __zr_held_9 {
-            n: crate::zr_rt::Storage::lock(&self.n, name),
-        }
+    fn first_id(&self) -> usize { crate::zr_rt::Storage::first_id(&self.n) }
+    fn lock(&self, name: &'static str, explicit: bool) -> ::std::result::Result<Self::Held<'_>, ::std::string::String> {
+        ::std::result::Result::Ok(__zr_held_9 {
+            n: crate::zr_rt::Storage::lock(&self.n, name, explicit)?,
+        })
     }
 }
 impl<'a> crate::zr_rt::Held for __zr_held_9<'a> {
@@ -323,45 +364,48 @@ fn zr_main() {
     let b: crate::zr_rt::Shared<Value> = crate::zr_rt::Shared::new(Value { n: 1 });
     let c: crate::zr_rt::Shared<Value> = crate::zr_rt::Shared::new(Value { n: 2 });
     println!("{} {} {}", ::std::sync::Arc::ptr_eq(&(a).inner, &(a).inner), ::std::sync::Arc::ptr_eq(&(a).inner, &(alias).inner), ::std::sync::Arc::ptr_eq(&(a).inner, &(b).inner));
-    println!("{} {} {} {} {}", { let __zr_eq_key_12 = (a).clone(); let __zr_eq_key_13 = (a).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_12.inner, &__zr_eq_key_13.inner) { let __zr_eq_guard_14 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_12).inner), "__zr_eq_key_12")); let __zr_eq_view_15 = &((*__zr_eq_guard_14)); { let __zr_tmp_16 = &(*__zr_eq_view_15); let __zr_tmp_17 = &(*__zr_eq_view_15); __zr_tmp_16.__zr_eq(__zr_tmp_17) } } else { { let __zr_tmp_18 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_12).inner), "__zr_eq_key_12"))); let __zr_tmp_19 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_13).inner), "__zr_eq_key_13"))); __zr_tmp_18.__zr_eq(__zr_tmp_19) } } }, { let __zr_eq_key_20 = (a).clone(); let __zr_eq_key_21 = (alias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_20.inner, &__zr_eq_key_21.inner) { let __zr_eq_guard_22 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_20).inner), "__zr_eq_key_20")); let __zr_eq_view_23 = &((*__zr_eq_guard_22)); { let __zr_tmp_24 = &(*__zr_eq_view_23); let __zr_tmp_25 = &(*__zr_eq_view_23); __zr_tmp_24.__zr_eq(__zr_tmp_25) } } else { { let __zr_tmp_26 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_20).inner), "__zr_eq_key_20"))); let __zr_tmp_27 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_21).inner), "__zr_eq_key_21"))); __zr_tmp_26.__zr_eq(__zr_tmp_27) } } }, { let __zr_eq_key_28 = (a).clone(); let __zr_eq_key_29 = (alias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_28.inner, &__zr_eq_key_29.inner) { let __zr_eq_guard_30 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_28).inner), "__zr_eq_key_28")); let __zr_eq_view_31 = &((*__zr_eq_guard_30)); { let __zr_tmp_32 = &(*__zr_eq_view_31); let __zr_tmp_33 = &(*__zr_eq_view_31); !__zr_tmp_32.__zr_eq(__zr_tmp_33) } } else { { let __zr_tmp_34 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_28).inner), "__zr_eq_key_28"))); let __zr_tmp_35 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_29).inner), "__zr_eq_key_29"))); !__zr_tmp_34.__zr_eq(__zr_tmp_35) } } }, { let __zr_eq_key_36 = (a).clone(); let __zr_eq_key_37 = (b).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_36.inner, &__zr_eq_key_37.inner) { let __zr_eq_guard_38 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_36).inner), "__zr_eq_key_36")); let __zr_eq_view_39 = &((*__zr_eq_guard_38)); { let __zr_tmp_40 = &(*__zr_eq_view_39); let __zr_tmp_41 = &(*__zr_eq_view_39); __zr_tmp_40.__zr_eq(__zr_tmp_41) } } else { { let __zr_tmp_42 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_36).inner), "__zr_eq_key_36"))); let __zr_tmp_43 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_37).inner), "__zr_eq_key_37"))); __zr_tmp_42.__zr_eq(__zr_tmp_43) } } }, { let __zr_eq_key_44 = (a).clone(); let __zr_eq_key_45 = (c).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_44.inner, &__zr_eq_key_45.inner) { let __zr_eq_guard_46 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_44).inner), "__zr_eq_key_44")); let __zr_eq_view_47 = &((*__zr_eq_guard_46)); { let __zr_tmp_48 = &(*__zr_eq_view_47); let __zr_tmp_49 = &(*__zr_eq_view_47); !__zr_tmp_48.__zr_eq(__zr_tmp_49) } } else { { let __zr_tmp_50 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_44).inner), "__zr_eq_key_44"))); let __zr_tmp_51 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_45).inner), "__zr_eq_key_45"))); !__zr_tmp_50.__zr_eq(__zr_tmp_51) } } });
-    {
+    println!("{} {} {} {} {}", { let __zr_eq_key_12 = (a).clone(); let __zr_eq_key_13 = (a).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_12.inner, &__zr_eq_key_13.inner) { let __zr_eq_guard_14 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_12).inner), "__zr_eq_key_12")); let __zr_eq_view_15 = &((*__zr_eq_guard_14)); { let __zr_tmp_16 = &(*__zr_eq_view_15); let __zr_tmp_17 = &(*__zr_eq_view_15); __zr_tmp_16.__zr_eq(__zr_tmp_17) } } else { { let __zr_tmp_18 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_12).inner), "__zr_eq_key_12"))); let __zr_tmp_19 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_13).inner), "__zr_eq_key_13"))); __zr_tmp_18.__zr_eq(__zr_tmp_19) } } }, { let __zr_eq_key_20 = (a).clone(); let __zr_eq_key_21 = (alias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_20.inner, &__zr_eq_key_21.inner) { let __zr_eq_guard_22 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_20).inner), "__zr_eq_key_20")); let __zr_eq_view_23 = &((*__zr_eq_guard_22)); { let __zr_tmp_24 = &(*__zr_eq_view_23); let __zr_tmp_25 = &(*__zr_eq_view_23); __zr_tmp_24.__zr_eq(__zr_tmp_25) } } else { { let __zr_tmp_26 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_20).inner), "__zr_eq_key_20"))); let __zr_tmp_27 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_21).inner), "__zr_eq_key_21"))); __zr_tmp_26.__zr_eq(__zr_tmp_27) } } }, { let __zr_eq_key_28 = (a).clone(); let __zr_eq_key_29 = (alias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_28.inner, &__zr_eq_key_29.inner) { let __zr_eq_guard_30 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_28).inner), "__zr_eq_key_28")); let __zr_eq_view_31 = &((*__zr_eq_guard_30)); { let __zr_tmp_32 = &(*__zr_eq_view_31); let __zr_tmp_33 = &(*__zr_eq_view_31); !__zr_tmp_32.__zr_eq(__zr_tmp_33) } } else { { let __zr_tmp_34 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_28).inner), "__zr_eq_key_28"))); let __zr_tmp_35 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_29).inner), "__zr_eq_key_29"))); !__zr_tmp_34.__zr_eq(__zr_tmp_35) } } }, { let __zr_eq_key_36 = (a).clone(); let __zr_eq_key_37 = (b).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_36.inner, &__zr_eq_key_37.inner) { let __zr_eq_guard_38 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_36).inner), "__zr_eq_key_36")); let __zr_eq_view_39 = &((*__zr_eq_guard_38)); { let __zr_tmp_40 = &(*__zr_eq_view_39); let __zr_tmp_41 = &(*__zr_eq_view_39); __zr_tmp_40.__zr_eq(__zr_tmp_41) } } else { { let __zr_tmp_42 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_36).inner), "__zr_eq_key_36"))); let __zr_tmp_43 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_37).inner), "__zr_eq_key_37"))); __zr_tmp_42.__zr_eq(__zr_tmp_43) } } }, { let __zr_eq_key_44 = (a).clone(); let __zr_eq_key_45 = (c).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_44.inner, &__zr_eq_key_45.inner) { let __zr_eq_guard_46 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_44).inner), "__zr_eq_key_44")); let __zr_eq_view_47 = &((*__zr_eq_guard_46)); { let __zr_tmp_48 = &(*__zr_eq_view_47); let __zr_tmp_49 = &(*__zr_eq_view_47); !__zr_tmp_48.__zr_eq(__zr_tmp_49) } } else { { let __zr_tmp_50 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_44).inner), "__zr_eq_key_44"))); let __zr_tmp_51 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_45).inner), "__zr_eq_key_45"))); !__zr_tmp_50.__zr_eq(__zr_tmp_51) } } });
+    '__zr_acquire_52: {
         let __zr_key_53 = (a).clone();
-        let mut __zr_lock_52 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_53).inner), "__zr_key_53"));
-        let __zr_locked_54 = &mut *__zr_lock_52;
+        let __zr_held_54 = match crate::zr_rt::Storage::lock(&(**(__zr_key_53).inner), "a", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_52 };
+        let mut __zr_lock_55 = crate::zr_rt::SharedGuard::new(__zr_held_54);
+        let __zr_locked_56 = &mut *__zr_lock_55;
         {
-            println!("{} {} {} {} {} {}", ::std::sync::Arc::ptr_eq(&(a).inner, &(alias).inner), { let __zr_eq_key_55 = (a).clone(); let __zr_eq_key_56 = (alias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_55.inner, &__zr_eq_key_56.inner) { let __zr_eq_view_57 = &((*__zr_locked_54)); { let __zr_tmp_58 = &(*__zr_eq_view_57); let __zr_tmp_59 = &(*__zr_eq_view_57); __zr_tmp_58.__zr_eq(__zr_tmp_59) } } else { let __zr_eq_view_60 = &((*__zr_locked_54)); { let __zr_tmp_61 = &(*__zr_eq_view_60); let __zr_tmp_62 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_56).inner), "__zr_eq_key_56"))); __zr_tmp_61.__zr_eq(__zr_tmp_62) } } }, { let __zr_eq_key_63 = (alias).clone(); let __zr_eq_key_64 = (a).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_63.inner, &__zr_eq_key_64.inner) { let __zr_eq_view_65 = &((*__zr_locked_54)); { let __zr_tmp_66 = &(*__zr_eq_view_65); let __zr_tmp_67 = &(*__zr_eq_view_65); __zr_tmp_66.__zr_eq(__zr_tmp_67) } } else { let __zr_eq_view_68 = &((*__zr_locked_54)); { let __zr_tmp_69 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_63).inner), "__zr_eq_key_63"))); let __zr_tmp_70 = &(*__zr_eq_view_68); __zr_tmp_69.__zr_eq(__zr_tmp_70) } } }, { let __zr_eq_key_71 = (a).clone(); let __zr_eq_key_72 = (alias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_71.inner, &__zr_eq_key_72.inner) { let __zr_eq_view_73 = &((*__zr_locked_54)); { let __zr_tmp_74 = &(*__zr_eq_view_73); let __zr_tmp_75 = &(*__zr_eq_view_73); !__zr_tmp_74.__zr_eq(__zr_tmp_75) } } else { let __zr_eq_view_76 = &((*__zr_locked_54)); { let __zr_tmp_77 = &(*__zr_eq_view_76); let __zr_tmp_78 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_72).inner), "__zr_eq_key_72"))); !__zr_tmp_77.__zr_eq(__zr_tmp_78) } } }, { let __zr_eq_key_79 = (a).clone(); let __zr_eq_key_80 = (b).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_79.inner, &__zr_eq_key_80.inner) { let __zr_eq_view_81 = &((*__zr_locked_54)); { let __zr_tmp_82 = &(*__zr_eq_view_81); let __zr_tmp_83 = &(*__zr_eq_view_81); __zr_tmp_82.__zr_eq(__zr_tmp_83) } } else { let __zr_eq_view_84 = &((*__zr_locked_54)); { let __zr_tmp_85 = &(*__zr_eq_view_84); let __zr_tmp_86 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_80).inner), "__zr_eq_key_80"))); __zr_tmp_85.__zr_eq(__zr_tmp_86) } } }, { let __zr_eq_key_87 = (b).clone(); let __zr_eq_key_88 = (a).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_87.inner, &__zr_eq_key_88.inner) { let __zr_eq_view_89 = &((*__zr_locked_54)); { let __zr_tmp_90 = &(*__zr_eq_view_89); let __zr_tmp_91 = &(*__zr_eq_view_89); __zr_tmp_90.__zr_eq(__zr_tmp_91) } } else { let __zr_eq_view_92 = &((*__zr_locked_54)); { let __zr_tmp_93 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_87).inner), "__zr_eq_key_87"))); let __zr_tmp_94 = &(*__zr_eq_view_92); __zr_tmp_93.__zr_eq(__zr_tmp_94) } } });
+            println!("{} {} {} {} {} {}", ::std::sync::Arc::ptr_eq(&(a).inner, &(alias).inner), { let __zr_eq_key_57 = (a).clone(); let __zr_eq_key_58 = (alias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_57.inner, &__zr_eq_key_58.inner) { let __zr_eq_view_59 = &((*__zr_locked_56)); { let __zr_tmp_60 = &(*__zr_eq_view_59); let __zr_tmp_61 = &(*__zr_eq_view_59); __zr_tmp_60.__zr_eq(__zr_tmp_61) } } else { let __zr_eq_view_62 = &((*__zr_locked_56)); { let __zr_tmp_63 = &(*__zr_eq_view_62); let __zr_tmp_64 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_58).inner), "__zr_eq_key_58"))); __zr_tmp_63.__zr_eq(__zr_tmp_64) } } }, { let __zr_eq_key_65 = (alias).clone(); let __zr_eq_key_66 = (a).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_65.inner, &__zr_eq_key_66.inner) { let __zr_eq_view_67 = &((*__zr_locked_56)); { let __zr_tmp_68 = &(*__zr_eq_view_67); let __zr_tmp_69 = &(*__zr_eq_view_67); __zr_tmp_68.__zr_eq(__zr_tmp_69) } } else { let __zr_eq_view_70 = &((*__zr_locked_56)); { let __zr_tmp_71 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_65).inner), "__zr_eq_key_65"))); let __zr_tmp_72 = &(*__zr_eq_view_70); __zr_tmp_71.__zr_eq(__zr_tmp_72) } } }, { let __zr_eq_key_73 = (a).clone(); let __zr_eq_key_74 = (alias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_73.inner, &__zr_eq_key_74.inner) { let __zr_eq_view_75 = &((*__zr_locked_56)); { let __zr_tmp_76 = &(*__zr_eq_view_75); let __zr_tmp_77 = &(*__zr_eq_view_75); !__zr_tmp_76.__zr_eq(__zr_tmp_77) } } else { let __zr_eq_view_78 = &((*__zr_locked_56)); { let __zr_tmp_79 = &(*__zr_eq_view_78); let __zr_tmp_80 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_74).inner), "__zr_eq_key_74"))); !__zr_tmp_79.__zr_eq(__zr_tmp_80) } } }, { let __zr_eq_key_81 = (a).clone(); let __zr_eq_key_82 = (b).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_81.inner, &__zr_eq_key_82.inner) { let __zr_eq_view_83 = &((*__zr_locked_56)); { let __zr_tmp_84 = &(*__zr_eq_view_83); let __zr_tmp_85 = &(*__zr_eq_view_83); __zr_tmp_84.__zr_eq(__zr_tmp_85) } } else { let __zr_eq_view_86 = &((*__zr_locked_56)); { let __zr_tmp_87 = &(*__zr_eq_view_86); let __zr_tmp_88 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_82).inner), "__zr_eq_key_82"))); __zr_tmp_87.__zr_eq(__zr_tmp_88) } } }, { let __zr_eq_key_89 = (b).clone(); let __zr_eq_key_90 = (a).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_89.inner, &__zr_eq_key_90.inner) { let __zr_eq_view_91 = &((*__zr_locked_56)); { let __zr_tmp_92 = &(*__zr_eq_view_91); let __zr_tmp_93 = &(*__zr_eq_view_91); __zr_tmp_92.__zr_eq(__zr_tmp_93) } } else { let __zr_eq_view_94 = &((*__zr_locked_56)); { let __zr_tmp_95 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_89).inner), "__zr_eq_key_89"))); let __zr_tmp_96 = &(*__zr_eq_view_94); __zr_tmp_95.__zr_eq(__zr_tmp_96) } } });
         }
     };
     let outer: crate::zr_rt::Shared<Envelope> = crate::zr_rt::Shared::new(Envelope { item: Value { n: 3 } });
     let outerAlias: crate::zr_rt::Shared<Envelope> = (outer).clone();
-    println!("{} {}", { let __zr_eq_key_95 = (outer).clone(); let __zr_eq_key_96 = (outerAlias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_95.inner, &__zr_eq_key_96.inner) { let __zr_eq_guard_97 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_95).inner).item, "__zr_eq_key_95.item")); let __zr_eq_view_98 = &((*__zr_eq_guard_97)); { let __zr_tmp_99 = &(*__zr_eq_view_98); let __zr_tmp_100 = &(*__zr_eq_view_98); __zr_tmp_99.__zr_eq(__zr_tmp_100) } } else { { let __zr_tmp_101 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_95).inner).item, "__zr_eq_key_95.item"))); let __zr_tmp_102 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_96).inner).item, "__zr_eq_key_96.item"))); __zr_tmp_101.__zr_eq(__zr_tmp_102) } } }, { let __zr_eq_key_103 = (outer).clone(); let __zr_eq_key_104 = (outer).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_103.inner, &__zr_eq_key_104.inner) { let __zr_eq_guard_105 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_103).inner).item, "__zr_eq_key_103.item")); let __zr_eq_view_106 = &((*__zr_eq_guard_105)); { let __zr_tmp_107 = &(*__zr_eq_view_106); let __zr_tmp_108 = &(*__zr_eq_view_106); __zr_tmp_107.__zr_eq(__zr_tmp_108) } } else { { let __zr_tmp_109 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_103).inner).item, "__zr_eq_key_103.item"))); let __zr_tmp_110 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_104).inner).item, "__zr_eq_key_104.item"))); __zr_tmp_109.__zr_eq(__zr_tmp_110) } } });
-    {
-        let __zr_key_112 = (outer).clone();
-        let mut __zr_lock_111 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_112).inner).item, "__zr_key_112.item"));
-        let __zr_locked_113 = &mut *__zr_lock_111;
+    println!("{} {}", { let __zr_eq_key_97 = (outer).clone(); let __zr_eq_key_98 = (outerAlias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_97.inner, &__zr_eq_key_98.inner) { let __zr_eq_guard_99 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_97).inner).item, "__zr_eq_key_97.item")); let __zr_eq_view_100 = &((*__zr_eq_guard_99)); { let __zr_tmp_101 = &(*__zr_eq_view_100); let __zr_tmp_102 = &(*__zr_eq_view_100); __zr_tmp_101.__zr_eq(__zr_tmp_102) } } else { { let __zr_tmp_103 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_97).inner).item, "__zr_eq_key_97.item"))); let __zr_tmp_104 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_98).inner).item, "__zr_eq_key_98.item"))); __zr_tmp_103.__zr_eq(__zr_tmp_104) } } }, { let __zr_eq_key_105 = (outer).clone(); let __zr_eq_key_106 = (outer).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_105.inner, &__zr_eq_key_106.inner) { let __zr_eq_guard_107 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_105).inner).item, "__zr_eq_key_105.item")); let __zr_eq_view_108 = &((*__zr_eq_guard_107)); { let __zr_tmp_109 = &(*__zr_eq_view_108); let __zr_tmp_110 = &(*__zr_eq_view_108); __zr_tmp_109.__zr_eq(__zr_tmp_110) } } else { { let __zr_tmp_111 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_105).inner).item, "__zr_eq_key_105.item"))); let __zr_tmp_112 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_106).inner).item, "__zr_eq_key_106.item"))); __zr_tmp_111.__zr_eq(__zr_tmp_112) } } });
+    '__zr_acquire_113: {
+        let __zr_key_114 = (outer).clone();
+        let __zr_held_115 = match crate::zr_rt::Storage::lock(&(**(__zr_key_114).inner).item, "outer.item", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_113 };
+        let mut __zr_lock_116 = crate::zr_rt::SharedGuard::new(__zr_held_115);
+        let __zr_locked_117 = &mut *__zr_lock_116;
         {
-            println!("{} {}", { let __zr_eq_key_114 = (outer).clone(); let __zr_eq_key_115 = (outerAlias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_114.inner, &__zr_eq_key_115.inner) { let __zr_eq_view_116 = &((*__zr_locked_113)); { let __zr_tmp_117 = &(*__zr_eq_view_116); let __zr_tmp_118 = &(*__zr_eq_view_116); __zr_tmp_117.__zr_eq(__zr_tmp_118) } } else { let __zr_eq_view_119 = &((*__zr_locked_113)); { let __zr_tmp_120 = &(*__zr_eq_view_119); let __zr_tmp_121 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_115).inner).item, "__zr_eq_key_115.item"))); __zr_tmp_120.__zr_eq(__zr_tmp_121) } } }, { let __zr_eq_key_122 = (outerAlias).clone(); let __zr_eq_key_123 = (outer).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_122.inner, &__zr_eq_key_123.inner) { let __zr_eq_view_124 = &((*__zr_locked_113)); { let __zr_tmp_125 = &(*__zr_eq_view_124); let __zr_tmp_126 = &(*__zr_eq_view_124); __zr_tmp_125.__zr_eq(__zr_tmp_126) } } else { let __zr_eq_view_127 = &((*__zr_locked_113)); { let __zr_tmp_128 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_122).inner).item, "__zr_eq_key_122.item"))); let __zr_tmp_129 = &(*__zr_eq_view_127); __zr_tmp_128.__zr_eq(__zr_tmp_129) } } });
+            println!("{} {}", { let __zr_eq_key_118 = (outer).clone(); let __zr_eq_key_119 = (outerAlias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_118.inner, &__zr_eq_key_119.inner) { let __zr_eq_view_120 = &((*__zr_locked_117)); { let __zr_tmp_121 = &(*__zr_eq_view_120); let __zr_tmp_122 = &(*__zr_eq_view_120); __zr_tmp_121.__zr_eq(__zr_tmp_122) } } else { let __zr_eq_view_123 = &((*__zr_locked_117)); { let __zr_tmp_124 = &(*__zr_eq_view_123); let __zr_tmp_125 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_119).inner).item, "__zr_eq_key_119.item"))); __zr_tmp_124.__zr_eq(__zr_tmp_125) } } }, { let __zr_eq_key_126 = (outerAlias).clone(); let __zr_eq_key_127 = (outer).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_126.inner, &__zr_eq_key_127.inner) { let __zr_eq_view_128 = &((*__zr_locked_117)); { let __zr_tmp_129 = &(*__zr_eq_view_128); let __zr_tmp_130 = &(*__zr_eq_view_128); __zr_tmp_129.__zr_eq(__zr_tmp_130) } } else { let __zr_eq_view_131 = &((*__zr_locked_117)); { let __zr_tmp_132 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_126).inner).item, "__zr_eq_key_126.item"))); let __zr_tmp_133 = &(*__zr_eq_view_131); __zr_tmp_132.__zr_eq(__zr_tmp_133) } } });
         }
     };
-    {
-        let __zr_key_131 = (outer).clone();
-        let mut __zr_lock_130 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_131).inner), "__zr_key_131"));
-        let __zr_locked_132 = &mut *__zr_lock_130;
+    '__zr_acquire_134: {
+        let __zr_key_135 = (outer).clone();
+        let __zr_held_136 = match crate::zr_rt::Storage::lock(&(**(__zr_key_135).inner), "outer", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_134 };
+        let mut __zr_lock_137 = crate::zr_rt::SharedGuard::new(__zr_held_136);
+        let __zr_locked_138 = &mut *__zr_lock_137;
         {
-            println!("{} {}", { let __zr_eq_key_133 = (outer).clone(); let __zr_eq_key_134 = (outerAlias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_133.inner, &__zr_eq_key_134.inner) { let __zr_eq_view_135 = &((*__zr_locked_132).item); { let __zr_tmp_136 = &(*__zr_eq_view_135); let __zr_tmp_137 = &(*__zr_eq_view_135); __zr_tmp_136.__zr_eq(__zr_tmp_137) } } else { let __zr_eq_view_138 = &((*__zr_locked_132).item); { let __zr_tmp_139 = &(*__zr_eq_view_138); let __zr_tmp_140 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_134).inner).item, "__zr_eq_key_134.item"))); __zr_tmp_139.__zr_eq(__zr_tmp_140) } } }, { let __zr_eq_key_141 = (outerAlias).clone(); let __zr_eq_key_142 = (outer).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_141.inner, &__zr_eq_key_142.inner) { let __zr_eq_view_143 = &((*__zr_locked_132).item); { let __zr_tmp_144 = &(*__zr_eq_view_143); let __zr_tmp_145 = &(*__zr_eq_view_143); __zr_tmp_144.__zr_eq(__zr_tmp_145) } } else { let __zr_eq_view_146 = &((*__zr_locked_132).item); { let __zr_tmp_147 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_141).inner).item, "__zr_eq_key_141.item"))); let __zr_tmp_148 = &(*__zr_eq_view_146); __zr_tmp_147.__zr_eq(__zr_tmp_148) } } });
+            println!("{} {}", { let __zr_eq_key_139 = (outer).clone(); let __zr_eq_key_140 = (outerAlias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_139.inner, &__zr_eq_key_140.inner) { let __zr_eq_view_141 = &((*__zr_locked_138).item); { let __zr_tmp_142 = &(*__zr_eq_view_141); let __zr_tmp_143 = &(*__zr_eq_view_141); __zr_tmp_142.__zr_eq(__zr_tmp_143) } } else { let __zr_eq_view_144 = &((*__zr_locked_138).item); { let __zr_tmp_145 = &(*__zr_eq_view_144); let __zr_tmp_146 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_140).inner).item, "__zr_eq_key_140.item"))); __zr_tmp_145.__zr_eq(__zr_tmp_146) } } }, { let __zr_eq_key_147 = (outerAlias).clone(); let __zr_eq_key_148 = (outer).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_147.inner, &__zr_eq_key_148.inner) { let __zr_eq_view_149 = &((*__zr_locked_138).item); { let __zr_tmp_150 = &(*__zr_eq_view_149); let __zr_tmp_151 = &(*__zr_eq_view_149); __zr_tmp_150.__zr_eq(__zr_tmp_151) } } else { let __zr_eq_view_152 = &((*__zr_locked_138).item); { let __zr_tmp_153 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_147).inner).item, "__zr_eq_key_147.item"))); let __zr_tmp_154 = &(*__zr_eq_view_152); __zr_tmp_153.__zr_eq(__zr_tmp_154) } } });
         }
     };
     let odd: crate::zr_rt::Shared<Unusual> = crate::zr_rt::Shared::new(Unusual { n: 0 });
     let oddAlias: crate::zr_rt::Shared<Unusual> = (odd).clone();
-    println!("{} {} {}", ::std::sync::Arc::ptr_eq(&(odd).inner, &(oddAlias).inner), { let __zr_eq_key_149 = (odd).clone(); let __zr_eq_key_150 = (oddAlias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_149.inner, &__zr_eq_key_150.inner) { let __zr_eq_guard_151 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_149).inner), "__zr_eq_key_149")); let __zr_eq_view_152 = &((*__zr_eq_guard_151)); { let __zr_tmp_153 = &(*__zr_eq_view_152); let __zr_tmp_154 = &(*__zr_eq_view_152); __zr_tmp_153.__zr_eq2(__zr_tmp_154) } } else { { let __zr_tmp_155 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_149).inner), "__zr_eq_key_149"))); let __zr_tmp_156 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_150).inner), "__zr_eq_key_150"))); __zr_tmp_155.__zr_eq2(__zr_tmp_156) } } }, { let __zr_eq_key_157 = (odd).clone(); let __zr_eq_key_158 = (oddAlias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_157.inner, &__zr_eq_key_158.inner) { let __zr_eq_guard_159 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_157).inner), "__zr_eq_key_157")); let __zr_eq_view_160 = &((*__zr_eq_guard_159)); { let __zr_tmp_161 = &(*__zr_eq_view_160); let __zr_tmp_162 = &(*__zr_eq_view_160); !__zr_tmp_161.__zr_eq2(__zr_tmp_162) } } else { { let __zr_tmp_163 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_157).inner), "__zr_eq_key_157"))); let __zr_tmp_164 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_158).inner), "__zr_eq_key_158"))); !__zr_tmp_163.__zr_eq2(__zr_tmp_164) } } });
+    println!("{} {} {}", ::std::sync::Arc::ptr_eq(&(odd).inner, &(oddAlias).inner), { let __zr_eq_key_155 = (odd).clone(); let __zr_eq_key_156 = (oddAlias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_155.inner, &__zr_eq_key_156.inner) { let __zr_eq_guard_157 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_155).inner), "__zr_eq_key_155")); let __zr_eq_view_158 = &((*__zr_eq_guard_157)); { let __zr_tmp_159 = &(*__zr_eq_view_158); let __zr_tmp_160 = &(*__zr_eq_view_158); __zr_tmp_159.__zr_eq2(__zr_tmp_160) } } else { { let __zr_tmp_161 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_155).inner), "__zr_eq_key_155"))); let __zr_tmp_162 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_156).inner), "__zr_eq_key_156"))); __zr_tmp_161.__zr_eq2(__zr_tmp_162) } } }, { let __zr_eq_key_163 = (odd).clone(); let __zr_eq_key_164 = (oddAlias).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_163.inner, &__zr_eq_key_164.inner) { let __zr_eq_guard_165 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_163).inner), "__zr_eq_key_163")); let __zr_eq_view_166 = &((*__zr_eq_guard_165)); { let __zr_tmp_167 = &(*__zr_eq_view_166); let __zr_tmp_168 = &(*__zr_eq_view_166); !__zr_tmp_167.__zr_eq2(__zr_tmp_168) } } else { { let __zr_tmp_169 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_163).inner), "__zr_eq_key_163"))); let __zr_tmp_170 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_164).inner), "__zr_eq_key_164"))); !__zr_tmp_169.__zr_eq2(__zr_tmp_170) } } });
     let number: crate::zr_rt::Shared<i32> = crate::zr_rt::Shared::new(7);
     let numberAlias: crate::zr_rt::Shared<i32> = (number).clone();
     let otherNumber: crate::zr_rt::Shared<i32> = crate::zr_rt::Shared::new(7);
-    println!("{} {} {}", ::std::sync::Arc::ptr_eq(&(number).inner, &(numberAlias).inner), ::std::sync::Arc::ptr_eq(&(number).inner, &(otherNumber).inner), { let __zr_read_key_165 = (number).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_165).inner), "__zr_read_key_165")); let value = (*guard).clone(); value } == { let __zr_read_key_166 = (numberAlias).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_166).inner), "__zr_read_key_166")); let value = (*guard).clone(); value });
+    println!("{} {} {}", ::std::sync::Arc::ptr_eq(&(number).inner, &(numberAlias).inner), ::std::sync::Arc::ptr_eq(&(number).inner, &(otherNumber).inner), { let __zr_read_key_171 = (number).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_171).inner), "__zr_read_key_171")); let value = (*guard).clone(); value } == { let __zr_read_key_172 = (numberAlias).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_172).inner), "__zr_read_key_172")); let value = (*guard).clone(); value });
     let items: crate::zr_rt::Shared<Vec<i32>> = crate::zr_rt::Shared::new(vec![1, 2]);
     let itemsAlias: crate::zr_rt::Shared<Vec<i32>> = (items).clone();
     let otherItems: crate::zr_rt::Shared<Vec<i32>> = crate::zr_rt::Shared::new(vec![1, 2]);
     println!("{} {}", ::std::sync::Arc::ptr_eq(&(items).inner, &(itemsAlias).inner), ::std::sync::Arc::ptr_eq(&(items).inner, &(otherItems).inner));
-    println!("{}", { let __zr_eq_key_167 = (keyOf(&a, "left")).clone(); let __zr_eq_key_168 = (keyOf(&alias, "right")).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_167.inner, &__zr_eq_key_168.inner) { let __zr_eq_guard_169 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_167).inner), "__zr_eq_key_167")); let __zr_eq_view_170 = &((*__zr_eq_guard_169)); { let __zr_tmp_171 = &(*__zr_eq_view_170); let __zr_tmp_172 = &(*__zr_eq_view_170); __zr_tmp_171.__zr_eq(__zr_tmp_172) } } else { { let __zr_tmp_173 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_167).inner), "__zr_eq_key_167"))); let __zr_tmp_174 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_eq_key_168).inner), "__zr_eq_key_168"))); __zr_tmp_173.__zr_eq(__zr_tmp_174) } } });
+    println!("{}", { let __zr_eq_key_173 = (keyOf(&a, "left")).clone(); let __zr_eq_key_174 = (keyOf(&alias, "right")).clone(); if ::std::sync::Arc::ptr_eq(&__zr_eq_key_173.inner, &__zr_eq_key_174.inner) { let __zr_eq_guard_175 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_173).inner), "__zr_eq_key_173")); let __zr_eq_view_176 = &((*__zr_eq_guard_175)); { let __zr_tmp_177 = &(*__zr_eq_view_176); let __zr_tmp_178 = &(*__zr_eq_view_176); __zr_tmp_177.__zr_eq(__zr_tmp_178) } } else { { let __zr_tmp_179 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_173).inner), "__zr_eq_key_173"))); let __zr_tmp_180 = &(*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_eq_key_174).inner), "__zr_eq_key_174"))); __zr_tmp_179.__zr_eq(__zr_tmp_180) } } });
     println!("{}", ::std::sync::Arc::ptr_eq(&(keyOf(&a, "identity-left")).inner, &(keyOf(&alias, "identity-right")).inner));
 }

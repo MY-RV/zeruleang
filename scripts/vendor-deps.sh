@@ -21,7 +21,7 @@ version = "0.0.0"
 edition = "2021"
 
 [dependencies]
-tokio = { version = "1", features = ["rt"] }
+tokio = { version = "1", features = ["rt-multi-thread"] }
 TOML
 echo 'fn main() {}' > "$TMP/src/main.rs"
 "$HOME/.cargo/bin/cargo" vendor --quiet --manifest-path "$TMP/Cargo.toml" "$TMP/vendor" > /dev/null

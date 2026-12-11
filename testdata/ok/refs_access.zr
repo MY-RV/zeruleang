@@ -13,7 +13,8 @@ main() {
  r.n += r.n
  r.items[0] += r.items[0]
  stdo.line("{r.n} {r.items[0] + r.items[0]}")
- t := async echo(r.n)
+ snapshot := r.n
+ t := async echo(snapshot)
  r.n = 9
  tValue, _tErr := t.wait()
  stdo.line(tValue)

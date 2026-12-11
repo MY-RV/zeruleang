@@ -59,7 +59,11 @@ func (e *emitter) trait(i *ir.Interface) {
 	name := e.declarationName(i)
 	clone := e.interfaceClone(i)
 	e.line("")
-	e.line("pub(crate) trait %s: 'static {", name)
+	bounds := "'static"
+	if e.usesTasks {
+		bounds += " + Send + Sync"
+	}
+	e.line("pub(crate) trait %s: %s {", name, bounds)
 	e.ind++
 	e.line("fn %s(&self) -> ::std::boxed::Box<dyn %s>;", clone, name)
 	e.line("fn %s(&self) -> Self where Self: Sized;", e.interfaceTypedClone(i))

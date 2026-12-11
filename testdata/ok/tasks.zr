@@ -22,7 +22,7 @@ main() {
   stdo.line(err)
   stdo.line(err)
   stdo.line(message)
-  heavy := thread { return 40 + 2 } // WARNING: tarea huérfana
+  heavy := thread { return 40 + 2 }
   stdo.line(relay(heavy))
   stdo.line(recur(2))
   a := async { return 1 }

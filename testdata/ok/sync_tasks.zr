@@ -14,8 +14,10 @@ main() {
   producer := thread produce()
   jobs, failure := producer.wait()
   if failure == nil {
-    first := async sum(clone jobs[..10])
-    second := async sum(clone jobs[10..])
+    low := clone jobs[..10]
+    high := clone jobs[10..]
+    first := async sum(low)
+    second := async sum(high)
     firstValue, firstErr := first.wait()
     secondValue, secondErr := second.wait()
     if firstErr == nil && secondErr == nil { stdo.line(firstValue + secondValue) }

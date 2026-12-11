@@ -21,7 +21,7 @@ func optionalSelector(fun syntax.Expr) (*syntax.Selector, *syntax.TypeApply) {
 	return nil, nil
 }
 
-func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syntax.TypeApply, want ir.Type, task bool) ir.Expr {
+func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syntax.TypeApply, want ir.Type) ir.Expr {
 	x := c.readShared(c.expr(sel.X, ir.Invalid), sel.Pos)
 	if u, ok := x.(*ir.Unwrap); ok {
 		x = u.X
@@ -39,7 +39,7 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 	defer func() { c.loans = c.loans[:loanCount] }()
 	switch mode {
 	case "*":
-		x = c.transferArgument(x, sel.Name+"()", sel.Pos, task)
+		x = c.consumeCall(x, sel.Name+"()", sel.Pos)
 	case "&":
 		if root(x) != nil {
 			c.mutable(&ir.Unwrap{X: x}, sel.Pos)
@@ -65,7 +65,7 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 		newApp.X = &method
 		invoke.Fun = &newApp
 	}
-	body := c.call(&invoke, want, task)
+	body := c.call(&invoke, want)
 	c.pop()
 	delete(c.st.moved, bind)
 	c.st = merge(before, c.st)

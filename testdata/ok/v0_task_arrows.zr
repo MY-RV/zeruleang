@@ -1,0 +1,19 @@
+main() {
+  waiting := () => {
+    inner := async { return 11 }
+    n, failure := inner.wait()
+    if failure != nil { raise failure }
+    return n
+  }
+  stdo.line(waiting())
+
+  n := 3
+  captured := () => n
+  job := thread { stdo.line(captured()) } // WARNING: bloque innecesario: escribe thread f(…)
+  job.wait()
+
+  factory := thread { return () => 17 }
+  answer, failure := factory.wait()
+  if failure != nil { raise failure }
+  stdo.line(answer())
+}

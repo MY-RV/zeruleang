@@ -33,11 +33,12 @@ mod zr_rt {
         else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
         else { message.to_string() }
     }
+    use ::std::collections::{HashMap, VecDeque};
     use ::std::future::Future;
     use ::std::pin::Pin;
     use ::std::task::{Context, Poll, Waker};
-    use ::std::sync::{Arc, Mutex};
-    use ::std::sync::atomic::{AtomicUsize, AtomicU64, Ordering};
+    use ::std::sync::{Arc, Mutex, OnceLock};
+    use ::std::sync::atomic::{AtomicBool, AtomicUsize, AtomicU64, Ordering};
     static ACTIVE: AtomicUsize = AtomicUsize::new(0);
     static FINISHED: AtomicU64 = AtomicU64::new(1);
     struct State<T> {
@@ -78,11 +79,23 @@ mod zr_rt {
             s.value = Some(value);
             ::std::mem::take(&mut s.wakers)
         };
-        ACTIVE.fetch_sub(1, Ordering::SeqCst);
         for waker in wakers { waker.wake(); }
+        if let Err(error) = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| drop(state))) {
+            eprintln!("tarea huérfana: {}", message(error.as_ref()));
+        }
+        if ACTIVE.fetch_sub(1, Ordering::SeqCst) == 1 {
+            if let Some(main) = MAIN_THREAD.get() { main.unpark(); }
+        }
     }
     fn listen<T>(s: &mut State<T>, cx: &Context<'_>) {
         if !s.wakers.iter().any(|w| w.will_wake(cx.waker())) { s.wakers.push(cx.waker().clone()); }
+    }
+    // A result can arrive on another worker between two receipt reads. Retry that
+    // scan before choosing a winner from an inconsistent completion snapshot.
+    fn scan_changed(epoch: u64, cx: &Context<'_>) -> bool {
+        if FINISHED.load(Ordering::SeqCst) == epoch { return false; }
+        cx.waker().wake_by_ref();
+        true
     }
     impl<T> Task<T> {
         async fn poll_result(&self, extract: fn(&mut Option<T>) -> Option<T>) -> Result<T, super::ZrError> {
@@ -130,10 +143,11 @@ mod zr_rt {
             value
         }
     }
-    pub(super) fn all<T: 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<T>> {
+    pub(super) fn all<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<T>> {
         for t in &tasks { t.state.lock().unwrap().observed = true; }
         spawn(move || async move {
             let failure = ::std::future::poll_fn(|cx| {
+                let epoch = FINISHED.load(Ordering::SeqCst);
                 let mut pending = false;
                 let mut failure = None;
                 for task in &tasks {
@@ -146,6 +160,7 @@ mod zr_rt {
                         None => { pending = true; listen(&mut s, cx); }
                     }
                 }
+                if scan_changed(epoch, cx) { return Poll::Pending; }
                 if failure.is_some() || !pending { Poll::Ready(failure) } else { Poll::Pending }
             }).await;
             if let Some((_, error)) = failure { fail(&error); }
@@ -154,7 +169,7 @@ mod zr_rt {
             values
         })
     }
-    pub(super) fn allSettled<T: 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<Result<T, super::ZrError>>> {
+    pub(super) fn allSettled<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<Result<T, super::ZrError>>> {
         for task in &tasks { task.state.lock().unwrap().observed = true; }
         spawn(move || async move {
             let mut values = Vec::with_capacity(tasks.len());
@@ -162,10 +177,11 @@ mod zr_rt {
             values
         })
     }
-    pub(super) fn race<T: 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
+    pub(super) fn race<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
         for t in &tasks { t.state.lock().unwrap().observed = true; }
         spawn(move || async move {
             let winner = ::std::future::poll_fn(|cx| {
+                let epoch = FINISHED.load(Ordering::SeqCst);
                 let mut winner = None;
                 for (index, task) in tasks.iter().enumerate() {
                     let mut s = task.state.lock().unwrap();
@@ -173,15 +189,17 @@ mod zr_rt {
                         if winner.map_or(true, |(_, order)| s.order < order) { winner = Some((index, s.order)); }
                     } else { listen(&mut s, cx); }
                 }
+                if scan_changed(epoch, cx) { return Poll::Pending; }
                 match winner { Some((index, _)) => Poll::Ready(index), None => Poll::Pending }
             }).await;
             tasks.into_iter().nth(winner).unwrap().poll_result(extract).await.unwrap_or_else(|error| fail(&error.msg))
         })
     }
-    pub(super) fn any<T: 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
+    pub(super) fn any<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
         for task in &tasks { task.state.lock().unwrap().observed = true; }
         spawn(move || async move {
             let winner = ::std::future::poll_fn(|cx| {
+                let epoch = FINISHED.load(Ordering::SeqCst);
                 let mut winner = None;
                 let mut last_error = None;
                 let mut pending = false;
@@ -193,6 +211,7 @@ mod zr_rt {
                         None => { pending = true; listen(&mut state, cx); }
                     }
                 }
+                if scan_changed(epoch, cx) { return Poll::Pending; }
                 if let Some((index, _)) = winner { Poll::Ready(Ok(index)) }
                 else if pending { Poll::Pending }
                 else { Poll::Ready(Err(last_error.map_or_else(|| "Async:any necesita al menos una tarea".to_owned(), |(_, error)| error))) }
@@ -203,15 +222,6 @@ mod zr_rt {
             }
         })
     }
-    pub(super) fn spawn_future<T: 'static, F: Future<Output = T> + 'static>(future: F) -> Task<T> {
-        spawn(move || future)
-    }
-    pub(super) fn spawn_fn<T: 'static, F: FnOnce() -> T + 'static>(body: F) -> Task<T> {
-        spawn(move || async move { body() })
-    }
-    pub(super) fn thread_fn<T: Send + 'static, F: FnOnce() -> T + Send + 'static>(body: F) -> Task<T> {
-        thread(move || async move { body() })
-    }
     pub(super) fn thread<T, F, Fut>(body: F) -> Task<T>
     where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> {
         let task = receipt();
@@ -221,26 +231,179 @@ mod zr_rt {
     }
     pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
         run(|| {});
+        MAIN_THREAD.set(::std::thread::current()).unwrap();
         let result = execute(catch_future(main));
-        while ACTIVE.load(Ordering::SeqCst) != 0 { ::std::thread::sleep(::std::time::Duration::from_millis(1)); }
+        while ACTIVE.load(Ordering::SeqCst) != 0 { ::std::thread::park(); }
+        if let Some(pool) = WORKERS.get() { pool.stop(); }
         if let Err(error) = result {
             eprintln!("limitación: {}", message(error.as_ref()));
             ::std::process::exit(1);
         }
     }
-    pub(super) fn spawn<T: 'static, F, Fut>(body: F) -> Task<T>
-    where F: FnOnce() -> Fut + 'static, Fut: Future<Output = T> + 'static {
+
+    // A job transfers its captures and receipt before creating its future. Each
+    // worker then polls its own futures, including futures holding local views.
+    type LocalFuture = Pin<Box<dyn Future<Output = ()>>>;
+    type Job = Box<dyn FnOnce() -> LocalFuture + Send>;
+    static WORK: Mutex<Work> = Mutex::new(Work { jobs: VecDeque::new(), idle: Vec::new() });
+    static WORKERS: OnceLock<WorkerPool> = OnceLock::new();
+    static MAIN_THREAD: OnceLock<::std::thread::Thread> = OnceLock::new();
+    static STOP_WORKERS: AtomicBool = AtomicBool::new(false);
+    struct Work {
+        jobs: VecDeque<Job>,
+        idle: Vec<::std::thread::Thread>,
+    }
+    struct WorkerPool {
+        threads: Vec<::std::thread::Thread>,
+        join: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    }
+    impl WorkerPool {
+        fn stop(&self) {
+            STOP_WORKERS.store(true, Ordering::Release);
+            for thread in &self.threads { thread.unpark(); }
+            let join = self.join.lock().unwrap().take().unwrap();
+            join();
+        }
+    }
+    fn park_worker() {
+        let thread = ::std::thread::current();
+        {
+            let mut work = WORK.lock().unwrap();
+            if !work.jobs.is_empty() || STOP_WORKERS.load(Ordering::Acquire) { return; }
+            work.idle.push(thread.clone());
+        }
+        ::std::thread::park();
+        let mut work = WORK.lock().unwrap();
+        if let Some(index) = work.idle.iter().position(|t| t.id() == thread.id()) {
+            work.idle.swap_remove(index);
+        }
+    }
+
+    struct Ready {
+        thread: ::std::thread::Thread,
+        queue: Mutex<VecDeque<u64>>,
+    }
+    struct JobWake {
+        id: u64,
+        ready: Arc<Ready>,
+        queued: AtomicBool,
+    }
+    impl ::std::task::Wake for JobWake {
+        fn wake(self: Arc<Self>) { self.wake_by_ref(); }
+        fn wake_by_ref(self: &Arc<Self>) {
+            if !self.queued.swap(true, Ordering::AcqRel) {
+                self.ready.queue.lock().unwrap().push_back(self.id);
+                self.ready.thread.unpark();
+            }
+        }
+    }
+    struct Worker {
+        ready: Arc<Ready>,
+        next_id: u64,
+        jobs: HashMap<u64, (LocalFuture, Arc<JobWake>)>,
+    }
+    ::std::thread_local! {
+        static WORKER: ::std::cell::RefCell<Option<Worker>> = const { ::std::cell::RefCell::new(None) };
+    }
+    fn poll_work() -> bool {
+        let job = WORK.lock().unwrap().jobs.pop_front();
+        if let Some(job) = job {
+            let future = job();
+            WORKER.with(|slot| {
+                let mut slot = slot.borrow_mut();
+                let worker = slot.as_mut().unwrap();
+                let id = worker.next_id;
+                worker.next_id += 1;
+                let signal = Arc::new(JobWake { id, ready: worker.ready.clone(), queued: AtomicBool::new(false) });
+                Waker::from(signal.clone()).wake();
+                worker.jobs.insert(id, (future, signal));
+            });
+        }
+        let next = WORKER.with(|slot| {
+            let mut slot = slot.borrow_mut();
+            let worker = slot.as_mut().unwrap();
+            let mut queue = worker.ready.queue.lock().unwrap();
+            while let Some(id) = queue.pop_front() {
+                if let Some(job) = worker.jobs.remove(&id) { return Some(job); }
+            }
+            None
+        });
+        let Some((mut future, signal)) = next else { return false; };
+        signal.queued.store(false, Ordering::Release);
+        let waker = Waker::from(signal.clone());
+        if future.as_mut().poll(&mut Context::from_waker(&waker)).is_pending() {
+            WORKER.with(|slot| slot.borrow_mut().as_mut().unwrap().jobs.insert(signal.id, (future, signal)));
+        }
+        true
+    }
+
+    fn run_worker(started: ::std::sync::mpsc::Sender<::std::thread::Thread>) {
+        let thread = ::std::thread::current();
+        WORKER.with(|slot| {
+            *slot.borrow_mut() = Some(Worker {
+                ready: Arc::new(Ready { thread: thread.clone(), queue: Mutex::new(VecDeque::new()) }),
+                next_id: 0,
+                jobs: HashMap::new(),
+            });
+        });
+        started.send(thread).unwrap();
+        while !STOP_WORKERS.load(Ordering::Acquire) {
+            if !poll_work() { park_worker(); }
+        }
+    }
+    fn worker_count() -> usize {
+        ::std::thread::available_parallelism().map_or(2, |n| n.get().max(2))
+    }
+    pub(super) fn spawn<T, F, Fut>(body: F) -> Task<T>
+    where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> + 'static {
+        WORKERS.get_or_init(start_workers);
         let task = receipt();
         let state = task.state.clone();
-        ::tokio::task::spawn_local(async move { complete(state, catch_future(body()).await); });
+        let worker = {
+            let mut work = WORK.lock().unwrap();
+            work.jobs.push_back(Box::new(move || Box::pin(async move {
+                complete(state, catch_future(body()).await);
+            })));
+            work.idle.pop()
+        };
+        if let Some(thread) = worker { thread.unpark(); }
         task
     }
-    fn execute<F: Future>(future: F) -> F::Output {
-        let runtime = ::tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        let local = ::tokio::task::LocalSet::new();
-        let value = local.block_on(&runtime, future);
-        runtime.block_on(local);
-        value
+
+    struct ThreadWake(::std::thread::Thread);
+    impl ::std::task::Wake for ThreadWake {
+        fn wake(self: Arc<Self>) { self.0.unpark(); }
+        fn wake_by_ref(self: &Arc<Self>) { self.0.unpark(); }
+    }
+    pub(super) fn execute<F: Future>(future: F) -> F::Output {
+        let mut future = Box::pin(future);
+        let waker = Waker::from(Arc::new(ThreadWake(::std::thread::current())));
+        let mut cx = Context::from_waker(&waker);
+        let worker = WORKER.with(|slot| slot.borrow().is_some());
+        loop {
+            if let Poll::Ready(value) = future.as_mut().poll(&mut cx) { return value; }
+            if worker {
+                if !poll_work() { park_worker(); }
+            } else {
+                ::std::thread::park();
+            }
+        }
+    }
+    fn start_workers() -> WorkerPool {
+        let count = worker_count();
+        // Tokio owns the OS workers. Each blocking worker services many lightweight
+        // futures and joins after all emitted tasks have completed.
+        let runtime = ::tokio::runtime::Builder::new_multi_thread().worker_threads(2).max_blocking_threads(count).build().unwrap();
+        let (started, workers) = ::std::sync::mpsc::channel();
+        let handles: Vec<_> = (0..count).map(|_| {
+            let started = started.clone();
+            runtime.spawn_blocking(move || run_worker(started))
+        }).collect();
+        let threads = workers.iter().take(count).collect();
+        let join = move || {
+            for handle in handles { runtime.block_on(handle).unwrap(); }
+        };
+        WorkerPool { threads, join: Mutex::new(Some(Box::new(join))) }
     }
 }
 

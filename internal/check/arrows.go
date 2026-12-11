@@ -78,6 +78,7 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 	inner.st.fields = nil
 	inner.loops, inner.loans, inner.blockReturn, inner.blockScopes = nil, nil, nil, nil
 	inner.taskReturn = nil
+	inner.taskReceiptWaits = nil
 	inner.failureFrames, inner.deferReturns, inner.deferLoops = nil, nil, nil
 	inner.deferred = map[*ir.Var]map[string]bool{}
 	inner.deferViews = map[*ir.Var]bool{}
@@ -317,7 +318,7 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 	fn = c.variadicFunctionReference(fn)
 	return &ir.FuncRef{Line: e.Pos.Line, Col: e.Pos.Col, Func: fn, T: ir.FunctionOf(fn.Params, fn.Ret, "")}
 }
-func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos, task bool) ir.Expr {
+func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr {
 	t, ok := fun.Type().(*ir.Function)
 	if !ok {
 		return nil
@@ -335,11 +336,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos, task boo
 		c.mutable(fun, p)
 	}
 	if mode == "*" {
-		if task {
-			fun = c.ownCapture(fun, "la tarea", p)
-		} else {
-			fun = c.consume(fun, "la llamada", p)
-		}
+		fun = c.consume(fun, "la llamada", p)
 	}
 	out := &ir.Invoke{Fun: fun, T: t, Mode: mode}
 	loanCount := len(c.loans)
@@ -347,7 +344,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos, task boo
 	c.borrowExpr(fun)
 	for i, param := range t.Params {
 		if param.Variadic {
-			out.Args = append(out.Args, c.variadicArgs(args[i:], param, "la llamada", task))
+			out.Args = append(out.Args, c.variadicArgs(args[i:], param, "la llamada"))
 			break
 		}
 		a := args[i]
@@ -363,10 +360,11 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos, task boo
 		}
 		c.assignable(x, want, a.ExprPos())
 		if param.Mode == "*" {
-			x = c.transferArgument(x, "la llamada", a.ExprPos(), task)
+			x = c.consumeCall(x, "la llamada", a.ExprPos())
 		} else if param.Mode == "&" {
 			c.checkUTFExclusive(x, a.ExprPos())
 			c.mutable(x, a.ExprPos())
+			c.forgetTaskReceipts(x)
 			if v := root(x); v != nil {
 				c.invalidate(v)
 			}

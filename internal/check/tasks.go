@@ -21,11 +21,15 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	if s.Type != nil {
 		elem = c.resolveType(s.Type)
 	}
-	if s.Call != nil {
-		return c.taskCall(s, elem)
-	}
 	bodySyntax := s.Body
-	if bodySyntax == nil {
+	if s.Call != nil {
+		bodySyntax = &syntax.Block{Pos: s.Pos, End: s.Call.Pos, Rescue: s.Rescue}
+		if c.isOutputCall(s.Call) {
+			bodySyntax.Stmts = []syntax.Stmt{&syntax.ExprStmt{Pos: s.Call.Pos, X: s.Call}}
+		} else {
+			bodySyntax.Stmts = []syntax.Stmt{&syntax.ReturnStmt{Pos: s.Call.Pos, Value: s.Call}}
+		}
+	} else if bodySyntax == nil {
 		bodySyntax = &syntax.Block{Pos: s.Pos, End: s.Pos}
 		if lock, ok := s.Value.(*syntax.LockExpr); ok && lock.Type == nil {
 			bodySyntax.Stmts = []syntax.Stmt{&syntax.ExprStmt{Pos: s.Pos, X: lock}}
@@ -72,11 +76,28 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	inner.escaping = inner.arrowEscapes(bodySyntax)
 	ctx := inner.returnContext(s.Label, elem, true, false, s.Pos)
 	ctx.explicit = elem != ir.Invalid
+	ctx.directTask = s.Call != nil
 	inner.taskReturn = ctx
 	body := inner.block(bodySyntax)
 	inner.closeReturn(ctx)
 	inner.finishValue(ctx, body, elem, s.Pos, "la tarea puede terminar sin valor", true)
 	out := &ir.Task{T: ir.AsyncOf(ctx.want), Thread: s.Thread, Body: body, Label: ctx.label}
+	if s.Call != nil && !c.isOutputCall(s.Call) && len(ctx.returns) > 0 {
+		switch call := ctx.returns[0].Value.(type) {
+		case *ir.Call:
+			fn := call.Func
+			for fn.Origin != nil {
+				fn = fn.Origin
+			}
+			out.Direct = fn
+		case *ir.Invoke:
+			arrows := inner.closureValues(call.Fun)
+			out.Handled = len(arrows) > 0
+			for _, arrow := range arrows {
+				out.Handled = out.Handled && arrow.Func.Body.Rescue != nil
+			}
+		}
+	}
 	switch target := s.Target.(type) {
 	case *syntax.SwitchExpr:
 		out.Handled = target.Rescue != nil
@@ -102,12 +123,23 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 		if out.CaptureValues == nil {
 			out.CaptureValues = map[*ir.Var]ir.Expr{}
 		}
-		out.CaptureValues[v] = c.ownCapture(&ir.VarRef{Var: v}, "la tarea", s.Pos)
+		ref := &ir.VarRef{Var: v}
+		out.CaptureValues[v] = c.ownCapture(ref, "la tarea", s.Pos)
+		c.st.receipts(ref)
+		for location, receipts := range c.st.taskReceipts {
+			if location.v == v {
+				for _, receipt := range receipts {
+					if consumes, waits := inner.taskReceiptWaits[receipt]; waits {
+						c.recordTaskWait(receipt, consumes)
+					}
+				}
+			}
+		}
 		if s.Thread && !c.threadTransferValue(out.CaptureValues[v]) {
 			c.errf(s.Pos, "todavía no: thread no puede trasladar %s de tipo %s; usa async o un valor concreto", v.Name, v.Type)
 		}
 	}
-	if s.Thread && !threadTransfer(ctx.want, map[ir.Type]bool{}) {
+	if s.Thread && !threadTransfer(ctx.want, map[ir.Type]bool{}, true) {
 		c.errf(s.Pos, "todavía no: thread no puede devolver %s; usa async o un valor concreto", ctx.want)
 	}
 	return out
@@ -135,6 +167,7 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 		}
 	}
 	repeat := ir.RepeatableTaskResult(recv.Type().(*ir.Async).Elem)
+	c.observeTaskArgument(recv, call.Pos)
 	if !repeat {
 		if v := root(recv); v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
 			c.errf(call.Pos, "wait() necesita el Async por valor; usa un parámetro *Async<T>")
@@ -194,6 +227,7 @@ func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.T
 		c.errf(call.Pos, "Async:%s necesita Async<T>[]", sel.Name)
 		return bad
 	}
+	c.observeTaskArgument(x, call.Pos)
 	t := a.Elem
 	if sel.Name == "all" {
 		t = ir.ArrayOf(t)
@@ -204,45 +238,47 @@ func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.T
 }
 
 // Local erased values and unconstrained generic parameters cannot cross an OS thread.
-func threadTransfer(t ir.Type, seen map[ir.Type]bool) bool {
+func threadTransfer(t ir.Type, seen map[ir.Type]bool, functions bool) bool {
 	if t == nil || seen[t] {
 		return true
 	}
 	seen[t] = true
 	switch t := t.(type) {
-	case *ir.Interface, *ir.Iterator, *ir.TypeParam, *ir.Function, *ir.Yield:
+	case *ir.Function:
+		return functions
+	case *ir.Interface, *ir.Iterator, *ir.TypeParam, *ir.Yield:
 		return false
 	case *ir.Ref:
-		return threadTransfer(t.Elem, seen)
+		return threadTransfer(t.Elem, seen, functions)
 	case *ir.Async:
-		return threadTransfer(t.Elem, seen)
+		return threadTransfer(t.Elem, seen, functions)
 	case *ir.Result:
-		return threadTransfer(t.Elem, seen)
+		return threadTransfer(t.Elem, seen, functions)
 	case *ir.Array:
-		return threadTransfer(t.Elem, seen)
+		return threadTransfer(t.Elem, seen, functions)
 	case *ir.Optional:
-		return threadTransfer(t.Elem, seen)
+		return threadTransfer(t.Elem, seen, functions)
 	case *ir.Tuple:
 		for _, e := range t.Elems {
-			if !threadTransfer(e, seen) {
+			if !threadTransfer(e, seen, functions) {
 				return false
 			}
 		}
 	case *ir.Group:
 		for _, e := range t.Types {
-			if !threadTransfer(e, seen) {
+			if !threadTransfer(e, seen, functions) {
 				return false
 			}
 		}
 	case *ir.Struct:
 		for _, f := range t.Fields {
-			if !threadTransfer(f.Type, seen) {
+			if !threadTransfer(f.Type, seen, functions) {
 				return false
 			}
 		}
 	case *ir.Union:
 		for _, m := range t.Members {
-			if !threadTransfer(m.Type, seen) {
+			if !threadTransfer(m.Type, seen, functions) {
 				return false
 			}
 		}
@@ -257,7 +293,7 @@ func (c *checker) threadTransferValue(x ir.Expr) bool {
 	var check func(ir.Expr) bool
 	check = func(x ir.Expr) bool {
 		if x.Type().Kind() != ir.KFunction {
-			return threadTransfer(x.Type(), map[ir.Type]bool{})
+			return threadTransfer(x.Type(), map[ir.Type]bool{}, true)
 		}
 		switch x := x.(type) {
 		case *ir.Arrow:
@@ -312,6 +348,7 @@ func (c *checker) taskChecker() (*checker, map[*ir.Var]bool) {
 	inner.st = c.st.copy()
 	inner.st.fields = nil
 	inner.blockReturn, inner.taskReturn = nil, nil
+	inner.taskReceiptWaits = map[taskReceipt]bool{}
 	inner.loops, inner.loans, inner.blockScopes, inner.failureFrames = nil, nil, nil, nil
 	inner.deferDepth = 0
 	inner.deferReturns, inner.deferLoops = nil, nil
@@ -391,72 +428,15 @@ func (c *checker) isOutputCall(call *syntax.Call) bool {
 	return false
 }
 
-func (c *checker) taskCall(s *syntax.TaskExpr, elem ir.Type) ir.Expr {
-	oldLocks := c.locks
-	c.locks = nil
-	out := c.prepareCall(s.Call, elem, "la tarea", s.Thread)
-	c.locks = oldLocks
-	if out == nil {
-		return bad
-	}
-	if elem != ir.Invalid {
-		c.assignable(&ir.Const{T: out.T.Elem}, elem, s.Pos)
-		out.T = ir.AsyncOf(elem)
-	}
-	if s.Thread && !threadTransfer(out.T.Elem, map[ir.Type]bool{}) {
-		c.errf(s.Pos, "todavía no: thread no puede devolver %s; usa async o un valor concreto", out.T.Elem)
-	}
-	if s.Rescue != nil {
-		inner, visible := c.taskChecker()
-		inner.escaping = inner.arrowEscapes(s.Rescue.Body)
-		ctx := inner.returnContext(s.Label, out.T.Elem, true, false, s.Pos)
-		ctx.explicit = elem != ir.Invalid
-		inner.taskReturn = ctx
-		inner.push()
-		variable := inner.declare(s.Rescue.Name, s.Rescue.Pos, ir.Error, true)
-		body := inner.block(s.Rescue.Body)
-		inner.pop()
-		inner.finishValue(ctx, body, elem, s.Pos, "rescue de la tarea puede terminar sin valor", true)
-		out.T = ir.AsyncOf(ctx.want)
-		inner.closeReturn(ctx)
-		out.Rescue = &ir.Rescue{Error: variable, Body: body}
-		out.Label = ctx.label
-		c.errs, c.serial = inner.errs, inner.serial
-		seen := map[*ir.Var]bool{}
-		for _, cap := range inner.arrow.captures {
-			v := cap.Var
-			if !visible[v] || seen[v] {
-				continue
-			}
-			seen[v] = true
-			out.Captures = append(out.Captures, v)
-			c.capture(v, "")
-			if out.CaptureValues == nil {
-				out.CaptureValues = map[*ir.Var]ir.Expr{}
-			}
-			out.CaptureValues[v] = c.ownCapture(&ir.VarRef{Var: v}, "la tarea", s.Pos)
-			if s.Thread && !c.threadTransferValue(out.CaptureValues[v]) {
-				c.errf(s.Pos, "todavía no: thread no puede trasladar %s; usa async o un valor concreto", v.Type)
-			}
-		}
-	}
-	c.taskPositions[out] = s.Pos
-	return out
+type deferredCall struct {
+	Inputs   []*ir.Let
+	Captures []*ir.Var
+	Stmt     ir.Stmt
 }
 
-func (c *checker) transferArgument(x ir.Expr, owner string, p syntax.Pos, task bool) ir.Expr {
-	if task {
-		if copy := c.copyArrayArgument(x, p); copy != nil {
-			return copy
-		}
-		return c.ownCapture(x, "la tarea", p)
-	}
-	return c.consumeCall(x, owner, p)
-}
-
-// prepareCall evaluates each input once now; the call itself remains a named block.
-func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, thread bool) *ir.TaskCall {
-	out := &ir.TaskCall{Thread: thread}
+// prepareDeferCall evaluates each input once when registering the defer.
+func (c *checker) prepareDeferCall(source *syntax.Call) *deferredCall {
+	out := &deferredCall{}
 	var stage func(ir.Expr, string, syntax.Pos) ir.Expr
 	stage = func(x ir.Expr, mode string, pos syntax.Pos) ir.Expr {
 		if pack, ok := x.(*ir.VariadicArgs); ok {
@@ -469,19 +449,8 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 			}
 			return &copy
 		}
-		if access, ok := x.(*ir.SharedAccess); ok && owner == "la tarea" && mode != "*" && (!ir.IsCopy(x.Type()) || x.Type().Kind() == ir.KStruct) {
-			if v := root(access.Key); v != nil && (v.Borrowed || v.Param && v.Mode != "*") {
-				c.errf(pos, "la tarea no puede capturar el préstamo %s; crea ref(%s) antes de lanzarla", v.Name, v.Name)
-			}
-			key := c.consume(access.Key, owner, pos)
-			variable := &ir.Var{Name: c.freshName("task_key"), Type: key.Type()}
-			out.Inputs = append(out.Inputs, &ir.Let{Var: variable, Value: &ir.Clone{X: key}})
-			copy := *access
-			copy.Key = &ir.VarRef{Var: variable}
-			return &copy
-		}
 
-		if owner == "defer" && mode == "&" && (!ir.IsCopy(x.Type()) || x.Type().Kind() == ir.KStruct) {
+		if mode == "&" && (!ir.IsCopy(x.Type()) || x.Type().Kind() == ir.KStruct) {
 			switch x.(type) {
 			case *ir.VarRef, *ir.FieldRef:
 				if v := root(x); v != nil {
@@ -496,14 +465,7 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 			x = temporary.X
 		}
 		if mode != "*" {
-			if owner == "la tarea" {
-				x = c.ownCapture(x, owner, pos)
-			} else {
-				x = c.consume(x, owner, pos)
-			}
-		}
-		if thread && !c.threadTransferValue(x) {
-			c.errf(pos, "todavía no: thread no puede trasladar %s; usa async o un valor concreto", x.Type())
+			x = c.consume(x, "defer", pos)
 		}
 		variable := &ir.Var{Name: c.freshName("task_arg"), Type: x.Type()}
 		out.Inputs = append(out.Inputs, &ir.Let{Var: variable, Value: x})
@@ -523,32 +485,24 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 				print.Arg = stage(print.Arg, "", source.Pos)
 			}
 		}
-		out.Print, out.T = print, ir.AsyncOf(ir.Void)
+		out.Stmt = print
 	} else {
-		expr := c.call(source, elem, owner == "la tarea")
+		expr := c.call(source, ir.Invalid)
 		switch call := expr.(type) {
 		case *ir.TaskJoin:
-			if owner != "defer" {
-				c.errf(source.Pos, "todavía no: escribe esta operación dentro de async { … }")
-				return nil
-			}
 			copy := *call
 			recv := copy.X
 			if copy.Repeat {
 				recv = &ir.Clone{X: recv}
 			}
 			copy.X = stage(recv, "*", source.Pos)
-			out.Deferred = &copy
+			out.Stmt = &ir.ExprStmt{X: &copy}
 		case *ir.ReadLine:
-			if owner != "defer" {
-				c.errf(source.Pos, "todavía no: escribe esta operación dentro de async { … }")
-				return nil
-			}
-			out.Deferred = call
+			out.Stmt = &ir.ExprStmt{X: call}
 		case *ir.YieldNext:
 			copy := *call
 			copy.X = stage(call.X, "", source.Pos)
-			out.YieldNext, out.T = &copy, ir.AsyncOf(call.Type())
+			out.Stmt = &ir.ExprStmt{X: &copy}
 		case *ir.Call:
 			copy := *call
 			copy.Prepare = nil
@@ -591,13 +545,8 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 					out.Inputs = append(out.Inputs, input.Binding)
 				}
 			}
-			out.Call, out.T = &copy, ir.AsyncOf(call.Type())
+			out.Stmt = &ir.ExprStmt{X: &copy}
 		case *ir.Invoke:
-			arrows := c.closureValues(call.Fun)
-			out.Handled = len(arrows) > 0
-			for _, arrow := range arrows {
-				out.Handled = out.Handled && arrow.Func.Body.Rescue != nil
-			}
 			copy := *call
 			mode := call.Mode
 			if mode == "&" {
@@ -608,14 +557,10 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 			for i, arg := range call.Args {
 				copy.Args = append(copy.Args, stage(arg, call.T.Params[i].Mode, source.Pos))
 			}
-			out.Invoke, out.T = &copy, ir.AsyncOf(call.Type())
+			out.Stmt = &ir.ExprStmt{X: &copy}
 		default:
 			if expr.Type() != ir.Invalid {
-				block := "async"
-				if owner == "defer" {
-					block = "defer"
-				}
-				c.errf(source.Pos, "todavía no: escribe esta operación dentro de %s { … }", block)
+				c.errf(source.Pos, "todavía no: escribe esta operación dentro de defer { … }")
 			}
 			return nil
 		}
@@ -624,7 +569,7 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 }
 
 func (c *checker) taskWarnings(funcs []*ir.Func) {
-	joined := map[ir.Expr]bool{}
+	handled := map[ir.Expr]bool{}
 	launched := map[ir.Expr]bool{}
 	var scope func(any)
 	scope = func(body any) {
@@ -632,7 +577,7 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		var tasks func(ir.Expr) []ir.Expr
 		tasks = func(x ir.Expr) []ir.Expr {
 			switch x := x.(type) {
-			case *ir.Task, *ir.TaskCall:
+			case *ir.Task:
 				return []ir.Expr{x}
 			case *ir.VarRef:
 				return values[x.Var]
@@ -640,8 +585,28 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 				return tasks(x.X)
 			case *ir.Clone:
 				return tasks(x.X)
-			case *ir.TaskCombine:
+			case *ir.Some:
 				return tasks(x.X)
+			case *ir.Cond:
+				return append(tasks(x.A), tasks(x.B)...)
+			case *ir.TupleValue:
+				var out []ir.Expr
+				for _, e := range x.Elems {
+					out = append(out, tasks(e)...)
+				}
+				return out
+			case *ir.GroupValue:
+				var out []ir.Expr
+				for _, e := range x.Elems {
+					out = append(out, tasks(e)...)
+				}
+				return out
+			case *ir.StructLit:
+				var out []ir.Expr
+				for _, f := range x.Fields {
+					out = append(out, tasks(f.Value)...)
+				}
+				return out
 			case *ir.ArrayLit:
 				var out []ir.Expr
 				for _, e := range x.Elems {
@@ -650,6 +615,11 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 				return out
 			}
 			return nil
+		}
+		markHandled := func(x ir.Expr) {
+			for _, task := range tasks(x) {
+				handled[task] = true
+			}
 		}
 		var visit func(any) bool
 		visit = func(node any) bool {
@@ -661,36 +631,49 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 				launched[n] = true
 				scope(n.Body)
 				return false
-			case *ir.TaskCall:
-				launched[n] = true
-				// Inputs run in the caller; the rescue runs inside the launched task.
-				caller := *n
-				caller.Rescue = nil
-				ir.Walk(caller, visit)
-				scope(n.Rescue)
-				return false
 			case *ir.Let:
 				ir.Walk(n.Value, visit)
 				values[n.Var] = tasks(n.Value)
+				if n.Var.Name != "_" {
+					markHandled(n.Value)
+				}
 				return false
 			case *ir.Assign:
 				ir.Walk(n.Value, visit)
 				values[n.Var] = tasks(n.Value)
+				markHandled(n.Value)
 				return false
+			case *ir.FieldAssign:
+				markHandled(n.Value)
+			case *ir.SharedAssign:
+				markHandled(n.Value)
+			case *ir.IndexAssign:
+				markHandled(n.Value)
+			case *ir.Return:
+				markHandled(n.Value)
+			case *ir.Call:
+				params := c.taskParams(n.Func)
+				for i, arg := range n.Args {
+					if params[i] {
+						markHandled(arg)
+					}
+				}
 			case *ir.Push:
+				markHandled(n.Value)
 				if ref, ok := n.X.(*ir.VarRef); ok {
 					values[ref.Var] = append(values[ref.Var], tasks(n.Value)...)
 				}
 			case *ir.ArrayCall:
 				if ref, ok := n.X.(*ir.VarRef); ok && (n.Name == "push" || n.Name == "pushStart" || n.Name == "pushAt") {
 					for _, arg := range n.Args {
+						markHandled(arg)
 						values[ref.Var] = append(values[ref.Var], tasks(arg)...)
 					}
 				}
 			case *ir.TaskJoin:
-				for _, task := range tasks(n.X) {
-					joined[task] = true
-				}
+				markHandled(n.X)
+			case *ir.TaskCombine:
+				markHandled(n.X)
 			}
 			return true
 		}
@@ -706,21 +689,9 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		}
 		switch task := expr.(type) {
 		case *ir.Task:
-			if task.Body.Rescue != nil || task.Handled {
+			if task.Body.Rescue != nil || task.Handled ||
+				task.Direct != nil && task.Direct.Body != nil && task.Direct.Body.Rescue != nil {
 				return
-			}
-		case *ir.TaskCall:
-			if task.Rescue != nil || task.Handled {
-				return
-			}
-			if task.Call != nil {
-				fn := task.Call.Func
-				for fn.Origin != nil {
-					fn = fn.Origin
-				}
-				if fn.Body != nil && fn.Body.Rescue != nil {
-					return
-				}
 			}
 		default:
 			return
@@ -728,7 +699,7 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		c.warnf(pos, "tarea huérfana sin manejo de error; agrega rescue(e) { } o guarda el Async y llama .wait()")
 	}
 	for task := range launched {
-		if !joined[task] {
+		if !handled[task] {
 			warn(task)
 		}
 	}

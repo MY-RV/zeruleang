@@ -48,7 +48,7 @@ func TestVendoredTokioBuild(t *testing.T) {
 		t.Fatalf("no se compiló tokio: %s %v", lock, err)
 	}
 	source, err := runner.ReadFile(filepath.Join(dir, "src", "main.rs"))
-	if err != nil || !strings.Contains(string(source), "::tokio::task::spawn_local") {
+	if err != nil || !strings.Contains(string(source), "::tokio::runtime::Builder::new_multi_thread()") {
 		t.Fatal("runtime no es tokio")
 	}
 	if _, err := BuildWithOptions(path, false, Options{Runtime: "std"}); err != nil {
