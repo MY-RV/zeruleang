@@ -103,7 +103,7 @@ func (c *projectConfig) manifest(name string, tokio bool) string {
 	if c.Name != "" {
 		name = c.Name
 	}
-	out := fmt.Sprintf("[package]\nname = %q\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[profile.dev]\noverflow-checks = true\n\n[profile.release]\noverflow-checks = true\n", name)
+	out := fmt.Sprintf("[package]\nname = %q\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[profile.dev]\noverflow-checks = true\n\n[profile.release]\noverflow-checks = false\n", name)
 	if tokio {
 		out += "\n[dependencies]\n\"tokio\" = { version = \"1\", features = [\"rt-multi-thread\"] }\n"
 	}

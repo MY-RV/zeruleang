@@ -32,7 +32,7 @@ func TestProjectConfig(t *testing.T) {
 		t.Fatalf("members: %v", cfg.Members)
 	}
 	manifest := cfg.manifest("main", false)
-	for _, want := range []string{`name = "demo"`, "[profile.dev]\noverflow-checks = true", "[profile.release]\noverflow-checks = true"} {
+	for _, want := range []string{`name = "demo"`, "[profile.dev]\noverflow-checks = true", "[profile.release]\noverflow-checks = false"} {
 		if !strings.Contains(manifest, want) {
 			t.Fatalf("manifest missing %q:\n%s", want, manifest)
 		}
