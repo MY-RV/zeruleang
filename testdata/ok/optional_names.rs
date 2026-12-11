@@ -65,7 +65,7 @@ fn zr_main() {
     if (p).is_some() {
         (p).as_mut().unwrap().x = 2;
         (p).as_mut().unwrap().edit();
-        println!("{}", (p).unwrap().x);
+        println!("{}", (p).as_ref().unwrap().x);
     }
     let mut numbers: ::std::option::Option<Vec<i32>> = ::std::option::Option::Some(vec![1]);
     if (numbers).is_some() {

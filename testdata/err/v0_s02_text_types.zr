@@ -7,8 +7,8 @@ main() {
   b.push(3) // ERROR: esperaba utf16, llegó i32
   c.push(...[1, 2]) // ERROR: spread de push necesita un array de textos
   a.push(...[3]) // ERROR: spread de push necesita un array de textos
-  b[0] = 'x' // ERROR: esperaba u16, llegó rune
-  c[0] = 3 // ERROR: esperaba rune, llegó i32
+  b[0] = 'x' // ERROR: el texto no se asigna por índice
+  c[0] = 3 // ERROR: el texto no se asigna por índice
   x, e := a as utf16 // ERROR: usa Text:toUtf16
   y, f := b as utf8 // ERROR: usa Text:toText
   z, g := [1u16] as text // ERROR: necesita u8[]

@@ -1,0 +1,23 @@
+loop() {
+  a := [1]
+  view := a[..]
+  for _ in 0..2 {
+    stdo.line(view.len())
+    a.push(2) // ERROR: a tiene una vista prestada activa
+  }
+}
+iteration() {
+  a := [1]
+  view := a[..]
+  for n in view {
+    stdo.line(n)
+    a.push(2) // ERROR: a tiene un préstamo activo
+  }
+}
+branch(run: bool) {
+  a := "abc"
+  view := a[..1]
+  if run { a.push("d") } // ERROR: a tiene una vista prestada activa
+  stdo.line(view)
+}
+main() {}

@@ -56,7 +56,7 @@ fn main() {
     println!("{}", (job.clone()).finish());
     println!("{} {}", job.name, ((job.items).len()));
     let point: Point = Point { x: 3, y: 4 };
-    keepPoint(point);
+    keepPoint(point.clone());
     println!("{}", point.x);
     let repeated: String = String::from("twice");
     keep(repeated.clone());

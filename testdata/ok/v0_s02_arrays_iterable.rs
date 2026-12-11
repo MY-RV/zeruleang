@@ -508,7 +508,8 @@ async fn zr_main() {
     let userMapped: Vec<i32> = { let mut __zr_tmp_102 = items.__zr_iterator(); let __zr_tmp_104 = &(::std::boxed::Box::new(|n: i32| n * 2)); let mut __zr_tmp_105 = ::std::vec::Vec::new(); while let Some(__zr_tmp_103) = __zr_tmp_102.next() { __zr_tmp_105.push((__zr_tmp_104)(__zr_tmp_103)); } __zr_tmp_105 };
     let userFiltered: Vec<i32> = { let mut __zr_tmp_107 = items.__zr_iterator(); let __zr_tmp_109 = &(::std::boxed::Box::new(|n: i32| n > 1)); let mut __zr_tmp_110 = ::std::vec::Vec::new(); while let Some(__zr_tmp_108) = __zr_tmp_107.next() { if (__zr_tmp_109)(__zr_tmp_108) { __zr_tmp_110.push(__zr_tmp_108); } } __zr_tmp_110 };
     println!("user-lists {} {} {} {}", (userMapped)[(0) as usize], (userMapped)[(2) as usize], ((userFiltered).len()), (userFiltered)[(0) as usize]);
-    let r#abstract: crate::__ZrIterable<i32> = { let __zr_tmp_112 = items; crate::__ZrIterable(::std::rc::Rc::new(move || crate::__ZrIterableTrait::zr_iterator(&__zr_tmp_112))) };
+    let itemsForAbstract: Count = items.clone();
+    let r#abstract: crate::__ZrIterable<i32> = { let __zr_tmp_112 = itemsForAbstract; crate::__ZrIterable(::std::rc::Rc::new(move || crate::__ZrIterableTrait::zr_iterator(&__zr_tmp_112))) };
     println!("abstract {}", { let mut __zr_tmp_113 = crate::__ZrIterableTrait::zr_iterator(&(r#abstract)); let __zr_tmp_115 = 2; let mut __zr_tmp_116 = false; while let Some(__zr_tmp_114) = __zr_tmp_113.next() { if __zr_tmp_114 == __zr_tmp_115 { __zr_tmp_116 = true; break; } } __zr_tmp_116 });
     showAll::<Vec<i32>>(&(xs));
     showAll::<Count>(&(items));

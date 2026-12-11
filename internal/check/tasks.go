@@ -98,14 +98,14 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 		}
 		seen[v] = true
 		out.Captures = append(out.Captures, v)
-		if s.Thread && !threadTransfer(v.Type, map[ir.Type]bool{}) {
-			c.errf(s.Pos, "todavía no: thread no puede trasladar %s de tipo %s; usa async o un valor concreto", v.Name, v.Type)
-		}
 		c.capture(v, "")
 		if out.CaptureValues == nil {
 			out.CaptureValues = map[*ir.Var]ir.Expr{}
 		}
 		out.CaptureValues[v] = c.ownCapture(&ir.VarRef{Var: v}, "la tarea", s.Pos)
+		if s.Thread && !c.threadTransferValue(out.CaptureValues[v]) {
+			c.errf(s.Pos, "todavía no: thread no puede trasladar %s de tipo %s; usa async o un valor concreto", v.Name, v.Type)
+		}
 	}
 	if s.Thread && !threadTransfer(ctx.want, map[ir.Type]bool{}) {
 		c.errf(s.Pos, "todavía no: thread no puede devolver %s; usa async o un valor concreto", ctx.want)
@@ -238,6 +238,60 @@ func threadTransfer(t ir.Type, seen map[ir.Type]bool) bool {
 	return true
 }
 
+// Local function values can keep their Send bound when every possible binding
+// is an owning closure with transferable captures, or a named function.
+func (c *checker) threadTransferValue(x ir.Expr) bool {
+	marked := map[*bool]bool{}
+	var check func(ir.Expr) bool
+	check = func(x ir.Expr) bool {
+		if x.Type().Kind() != ir.KFunction {
+			return threadTransfer(x.Type(), map[ir.Type]bool{})
+		}
+		switch x := x.(type) {
+		case *ir.Arrow:
+			if marked[&x.ThreadSafe] {
+				return true
+			}
+			marked[&x.ThreadSafe] = true
+			if !x.Own {
+				return false
+			}
+			for _, cap := range x.Captures {
+				if !check(&ir.VarRef{Var: cap.Var}) {
+					return false
+				}
+			}
+			return true
+		case *ir.VarRef:
+			v := x.Var
+			if marked[&v.ThreadSafe] {
+				return true
+			}
+			marked[&v.ThreadSafe] = true
+			bindings := c.closureBindings[v]
+			for _, binding := range bindings {
+				if !check(binding) {
+					return false
+				}
+			}
+			return len(bindings) > 0
+		case *ir.FuncRef:
+			marked[&x.ThreadSafe] = true
+			return true
+		case *ir.Cond:
+			return check(x.A) && check(x.B)
+		}
+		return false
+	}
+	if !check(x) {
+		return false
+	}
+	for mark := range marked {
+		*mark = true
+	}
+	return true
+}
+
 func (c *checker) taskChecker() (*checker, map[*ir.Var]bool) {
 	// Each task isolates control flow and cleanup but retains lexical names.
 	inner := *c
@@ -363,32 +417,42 @@ func (c *checker) taskCall(s *syntax.TaskExpr, elem ir.Type) ir.Expr {
 				continue
 			}
 			seen[v] = true
-			if s.Thread && !threadTransfer(v.Type, map[ir.Type]bool{}) {
-				c.errf(s.Pos, "todavía no: thread no puede trasladar %s; usa async o un valor concreto", v.Type)
-			}
 			out.Captures = append(out.Captures, v)
 			c.capture(v, "")
 			if out.CaptureValues == nil {
 				out.CaptureValues = map[*ir.Var]ir.Expr{}
 			}
 			out.CaptureValues[v] = c.ownCapture(&ir.VarRef{Var: v}, "la tarea", s.Pos)
+			if s.Thread && !c.threadTransferValue(out.CaptureValues[v]) {
+				c.errf(s.Pos, "todavía no: thread no puede trasladar %s; usa async o un valor concreto", v.Type)
+			}
 		}
 	}
 	c.taskPositions[out] = s.Pos
 	return out
 }
 
+func (c *checker) transferArgument(x ir.Expr, owner string, p syntax.Pos, task bool) ir.Expr {
+	if task {
+		if copy := c.copyArrayArgument(x, p); copy != nil {
+			return copy
+		}
+		return c.ownCapture(x, "la tarea", p)
+	}
+	return c.consumeCall(x, owner, p)
+}
+
 // prepareCall evaluates each input once now; the call itself remains a named block.
 func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, thread bool) *ir.TaskCall {
 	out := &ir.TaskCall{Thread: thread}
-	var stage func(ir.Expr, string, syntax.Pos, bool) ir.Expr
-	stage = func(x ir.Expr, mode string, pos syntax.Pos, explicitClone bool) ir.Expr {
+	var stage func(ir.Expr, string, syntax.Pos) ir.Expr
+	stage = func(x ir.Expr, mode string, pos syntax.Pos) ir.Expr {
 		if pack, ok := x.(*ir.VariadicArgs); ok {
 			copy := *pack
 			copy.Prepare = nil
 			for _, input := range pack.Prepare {
 				binding := *input
-				binding.Value = stage(input.Value, input.Param.Mode, pos, explicitClone)
+				binding.Value = stage(input.Value, input.Param.Mode, pos)
 				copy.Prepare = append(copy.Prepare, &binding)
 			}
 			return &copy
@@ -416,21 +480,14 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 		if temporary, ok := x.(*ir.MutableTemp); ok {
 			x = temporary.X
 		}
-		original := x
-		if clone, ok := x.(*ir.Clone); ok && !explicitClone {
-			original = clone.X
-		}
-		if v := root(original); owner == "la tarea" && v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
-			c.errf(pos, "la tarea no puede capturar el préstamo %s; crea clone %s antes de lanzarla o usa un parámetro *", v.Name, v.Name)
-		}
 		if mode != "*" {
 			if owner == "la tarea" {
-				x = c.consumeCall(x, owner, pos)
+				x = c.ownCapture(x, owner, pos)
 			} else {
 				x = c.consume(x, owner, pos)
 			}
 		}
-		if thread && !threadTransfer(x.Type(), map[ir.Type]bool{}) {
+		if thread && !c.threadTransferValue(x) {
 			c.errf(pos, "todavía no: thread no puede trasladar %s; usa async o un valor concreto", x.Type())
 		}
 		variable := &ir.Var{Name: c.freshName("task_arg"), Type: x.Type()}
@@ -443,42 +500,36 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 			return nil
 		}
 		if print.Arg != nil {
-			explicitClone := false
-			if len(source.Args) == 1 {
-				_, explicitClone = unparen(source.Args[0]).(*syntax.CloneExpr)
-			}
 			if stringify, ok := print.Arg.(*ir.Stringify); ok {
 				copy := *stringify
-				copy.X = stage(stringify.X, "", source.Pos, explicitClone)
+				copy.X = stage(stringify.X, "", source.Pos)
 				print.Arg = &copy
 			} else {
-				print.Arg = stage(print.Arg, "", source.Pos, explicitClone)
+				print.Arg = stage(print.Arg, "", source.Pos)
 			}
 		}
 		out.Print, out.T = print, ir.AsyncOf(ir.Void)
 	} else {
-		expr := c.call(source, elem)
+		expr := c.call(source, elem, owner == "la tarea")
 		switch call := expr.(type) {
 		case *ir.YieldNext:
 			copy := *call
-			copy.X = stage(call.X, "", source.Pos, false)
+			copy.X = stage(call.X, "", source.Pos)
 			out.YieldNext, out.T = &copy, ir.AsyncOf(call.Type())
 		case *ir.Call:
 			copy := *call
 			copy.Prepare = nil
 			if call.Receiver != nil {
-				copy.Receiver = stage(call.Receiver, call.Func.Receiver.Mode, source.Pos, false)
+				copy.Receiver = stage(call.Receiver, call.Func.Receiver.Mode, source.Pos)
 			}
 			copy.Args = nil
-			clones := c.taskArgumentClones(source, call.Func)
 			for i, arg := range call.Args {
 				for _, input := range call.Prepare {
 					if input.At == i {
 						out.Inputs = append(out.Inputs, input.Binding)
 					}
 				}
-				explicit := i < len(clones) && clones[i]
-				copy.Args = append(copy.Args, stage(arg, call.Func.Params[i].Mode, source.Pos, explicit))
+				copy.Args = append(copy.Args, stage(arg, call.Func.Params[i].Mode, source.Pos))
 			}
 			for _, input := range call.Prepare {
 				if input.At == len(call.Args) {
@@ -497,14 +548,10 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 			if mode == "&" {
 				mode = ""
 			}
-			copy.Fun = stage(call.Fun, mode, source.Pos, false)
+			copy.Fun = stage(call.Fun, mode, source.Pos)
 			copy.Args = nil
 			for i, arg := range call.Args {
-				explicit := false
-				if i < len(source.Args) {
-					_, explicit = unparen(source.Args[i]).(*syntax.CloneExpr)
-				}
-				copy.Args = append(copy.Args, stage(arg, call.T.Params[i].Mode, source.Pos, explicit))
+				copy.Args = append(copy.Args, stage(arg, call.T.Params[i].Mode, source.Pos))
 			}
 			out.Invoke, out.T = &copy, ir.AsyncOf(call.Type())
 		default:
@@ -631,36 +678,6 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		}
 	}
 
-}
-
-func (c *checker) taskArgumentClones(call *syntax.Call, fn *ir.Func) []bool {
-	var out []bool
-	for i, slot := range c.slots[fn] {
-		if i >= len(call.Args) {
-			break
-		}
-		arg := unparen(call.Args[i])
-		if slot.group == nil {
-			_, clone := arg.(*syntax.CloneExpr)
-			out = append(out, clone)
-			continue
-		}
-		fields := map[string]syntax.Expr{}
-		if literal, ok := arg.(*syntax.GroupLit); ok {
-			for _, field := range literal.Fields {
-				fields[field.Name] = field.Value
-			}
-		}
-		for _, name := range slot.group.Names {
-			value := fields[name]
-			clone := false
-			if value != nil {
-				_, clone = unparen(value).(*syntax.CloneExpr)
-			}
-			out = append(out, clone)
-		}
-	}
-	return out
 }
 
 func (c *checker) directTaskCallable(call *syntax.Call) bool {

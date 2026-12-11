@@ -1,15 +1,17 @@
 read(value: text): text { return clone value }
 main() {
   value := "async"
-  task := async read(value) // WARNING: value se clona
+  task := async read(clone value)
   stdo.line(value)
   stdo.line(task.result())
   content := "thread"
-  background := thread { copy := clone content; return copy } // WARNING: content se clona
+  copy := clone content
+  background := thread { return copy }
   stdo.line(content)
   stdo.line(background.result())
   outer := "nested"
-  nested := async { child := async read(outer); return child.result() } // WARNING: outer se clona
+  inner := clone outer
+  nested := async { child := async read(inner); return child.result() }
   stdo.line(outer)
   stdo.line(nested.result())
   explicit := "copy"

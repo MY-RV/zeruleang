@@ -199,36 +199,16 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 		}
 		ps = append(ps, mut+ident(p.Name)+": "+typ)
 	}
+	generic := e.genericParams(f.TypeParams)
 	ret := ""
 	if f.Ret != ir.Void {
 		ret = " -> " + e.rustType(f.Ret, false)
-		borrow := f.ReturnBorrow
-		if f.CursorBorrow != nil {
-			borrow = f.CursorBorrow
-		}
-		if borrow != nil {
+		if borrow := f.CursorBorrow; borrow != nil {
 			lifetime := "'zr"
 			if borrow.Static {
 				lifetime = "'static"
 			}
-			typ := e.rustType(f.Ret, false)
-			if _, ok := f.Ret.(*ir.TypeParam); ok && ir.IsText(f.Ret) {
-				typ = "<" + typ + " as crate::" + e.textModule + "::Source>::View"
-			}
-			if f.Ret == ir.Utf16 || f.Ret == ir.Utf32 {
-				typ = "[" + e.rustType(ir.TextUnit(f.Ret), false) + "]"
-			}
-			if f.Ret == ir.String {
-				typ = "str"
-			}
-			if a, ok := f.Ret.(*ir.Array); ok {
-				typ = "[" + e.rustType(a.Elem, false) + "]"
-			}
-			if f.CursorBorrow == nil {
-				ret = " -> &" + lifetime + " " + typ
-			} else {
-				ret = " -> " + e.cursorType(ir.LazyCursorElem(f.Ret), lifetime)
-			}
+			ret = " -> " + e.cursorType(ir.LazyCursorElem(f.Ret), lifetime)
 			for _, source := range borrow.Sources {
 				index := source
 				if f.Receiver != nil {
@@ -238,19 +218,14 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 					ps[index] = strings.Replace(ps[index], "&", "&'zr ", 1)
 				}
 			}
+			generic = prependLifetimes(generic, []string{"'zr"})
+		} else if f.ReturnBorrow != nil {
+			ret, generic = e.viewSignature(f, ps, generic)
 		}
 	}
 	vis := visibility(f.Vis)
 	if e.inTraitImpl {
 		vis = ""
-	}
-	generic := e.genericParams(f.TypeParams)
-	if f.ReturnBorrow != nil && !f.ReturnBorrow.Static || f.CursorBorrow != nil {
-		if generic == "" {
-			generic = "<'zr>"
-		} else {
-			generic = "<'zr, " + strings.TrimPrefix(generic, "<")
-		}
 	}
 	if len(ifaceBounds) > 0 {
 		if generic != "" {

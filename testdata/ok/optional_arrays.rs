@@ -71,10 +71,10 @@ fn zr_main() {
     let p: Option<Point> = (points)[(0) as usize];
     if (p).is_some() {
         let q: Point = (p).unwrap();
-        println!("{} {}", (p).unwrap().x, q.x);
+        println!("{} {}", (p).as_ref().unwrap().x, q.x);
     }
     let mut flags: Flags = Flags { active: None, count: None };
-    let flags2: Flags = flags;
+    let flags2: Flags = flags.clone();
     println!("{} {}", (flags.active).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (flags2.count).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     flags.active = Some(false);
     if (flags.active) == Some(true) {

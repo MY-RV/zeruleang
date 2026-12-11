@@ -281,9 +281,9 @@ impl Counter {
     }
 }
 
-fn launch(counter: &mut Counter) -> crate::zr_rt::Task<i32> {
+fn launch(mut counter: Counter) -> crate::zr_rt::Task<i32> {
     return {
-        let mut __zr_capture_0 = (*counter).clone();
+        let mut __zr_capture_0 = counter;
         crate::zr_rt::spawn(move || async move {
             '__zr_blk_1: {
                 let mut __zr_pending_4: ::std::option::Option<()> = ::std::option::Option::None;
@@ -323,50 +323,50 @@ fn launch(counter: &mut Counter) -> crate::zr_rt::Task<i32> {
     };
 }
 
-fn arrow(counter: &mut Counter) -> ::std::boxed::Box<dyn FnMut() -> i32> {
-    return { let mut __zr_capture_13 = (*counter).clone(); ::std::boxed::Box::new(move || {
-        let mut __zr_pending_16: ::std::option::Option<()> = ::std::option::Option::None;
-        enum __zr_flow_17<Value, Exit0> {
+fn arrow(mut counter: Counter) -> ::std::boxed::Box<dyn FnMut() -> i32> {
+    return ::std::boxed::Box::new(move || {
+        let mut __zr_pending_15: ::std::option::Option<()> = ::std::option::Option::None;
+        enum __zr_flow_16<Value, Exit0> {
             Value(Value),
             Exit0(Exit0),
         }
-        let __zr_once_20 = crate::zr_rt::Once;
-        let mut __zr_result_21 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_17<(), i32> {
-            ::std::mem::drop(__zr_once_20);
-            __zr_flow_17::Value({
-                __zr_pending_16 = ::std::option::Option::Some(());
-                return __zr_flow_17::Exit0(__zr_capture_13.n);
+        let __zr_once_19 = crate::zr_rt::Once;
+        let mut __zr_result_20 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_16<(), i32> {
+            ::std::mem::drop(__zr_once_19);
+            __zr_flow_16::Value({
+                __zr_pending_15 = ::std::option::Option::Some(());
+                return __zr_flow_16::Exit0(counter.n);
             })
         }));
-        let __zr_failed_22 = __zr_result_21.is_err();
-        let mut __zr_cleanup_result_23: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-        if let ::std::option::Option::Some(()) = __zr_pending_16.take() {
-            crate::zr_rt::cleanup(&mut __zr_cleanup_result_23, __zr_failed_22, || {
-                __zr_capture_13.bump();
+        let __zr_failed_21 = __zr_result_20.is_err();
+        let mut __zr_cleanup_result_22: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+        if let ::std::option::Option::Some(()) = __zr_pending_15.take() {
+            crate::zr_rt::cleanup(&mut __zr_cleanup_result_22, __zr_failed_21, || {
+                counter.bump();
             });
         }
-        if let ::std::result::Result::Err(__zr_cleanup_failure_24) = __zr_cleanup_result_23 { __zr_result_21 = ::std::result::Result::Err(__zr_cleanup_failure_24); }
-        match __zr_result_21 {
-            Ok(__zr_flow_17::Value(__zr_tmp_18)) => {
+        if let ::std::result::Result::Err(__zr_cleanup_failure_23) = __zr_cleanup_result_22 { __zr_result_20 = ::std::result::Result::Err(__zr_cleanup_failure_23); }
+        match __zr_result_20 {
+            Ok(__zr_flow_16::Value(__zr_tmp_17)) => {
                 unreachable!()
             },
-            Ok(__zr_flow_17::Exit0(__zr_tmp_18)) => {
-                return __zr_tmp_18;
+            Ok(__zr_flow_16::Exit0(__zr_tmp_17)) => {
+                return __zr_tmp_17;
             },
-            Err(__zr_tmp_19) => {
-                ::std::panic::resume_unwind(__zr_tmp_19)
+            Err(__zr_tmp_18) => {
+                ::std::panic::resume_unwind(__zr_tmp_18)
             },
         }
-    }) };
+    });
 }
 
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
-    let mut counter: Counter = Counter { n: 4 };
-    let t: crate::zr_rt::Task<i32> = launch(&mut counter);
+    let counter: Counter = Counter { n: 4 };
+    let t: crate::zr_rt::Task<i32> = launch(counter.clone());
     println!("{}", (t).result().await);
-    let mut callback: ::std::boxed::Box<dyn FnMut() -> i32 + '_> = arrow(&mut counter);
+    let mut callback: ::std::boxed::Box<dyn FnMut() -> i32 + '_> = arrow(counter.clone());
     let other: crate::zr_rt::Task<i32> = {
         let mut __zr_task_arg_11 = callback;
         {

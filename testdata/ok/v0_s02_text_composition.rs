@@ -432,24 +432,23 @@ fn zr_main() {
         { let __zr_tmp_35 = crate::__zr_text2::Source::text(&[33u16][..]); let __zr_tmp_36 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**((*__zr_live_18)).inner), "key")))); crate::__zr_text2::push16(__zr_tmp_36, &__zr_tmp_35);  };
         println!("{} {}", (&({ let __zr_read_key_37 = ((*__zr_live_18)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_37).inner), "__zr_read_key_37")); let value = (*guard).clone(); value })).len(), ({ let __zr_tmp_38 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**((*__zr_live_18)).inner), "key")))); crate::__zr_text2::pop16(__zr_tmp_38) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
         {
-            let __zr_access_key_39 = ((*__zr_live_18)).clone();
-            let mut __zr_access_40 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_39).inner), "__zr_access_key_39"));
-            let __zr_borrow_41 = &mut *__zr_access_40;
+            let __zr_key_40 = ((*__zr_live_18)).clone();
+            let mut __zr_lock_39 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_40).inner), "__zr_key_40"));
+            let __zr_locked_41 = &mut *__zr_lock_39;
             {
-                let __zr_tmp_42 = 65u16;
-                let __zr_tmp_43 = (0) as usize;
-                 crate::__zr_text2::set16(&mut ((*__zr_borrow_41)), __zr_tmp_43, __zr_tmp_42);
+                { let __zr_tmp_42 = &mut ((*__zr_locked_41)); __zr_tmp_42.0.clear() };
+                { let __zr_tmp_43 = crate::__zr_text2::Source::text(&[65u16, 97u16, 241u16, 111u16, 32u16][..]); let __zr_tmp_44 = &mut ((*__zr_locked_41)); crate::__zr_text2::push16(__zr_tmp_44, &__zr_tmp_43);  };
             }
-        }
-        println!("{}", crate::__zr_text2::Source::text(&({ let __zr_read_key_44 = ((*__zr_live_18)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_44).inner), "__zr_read_key_44")); let value = (*guard).clone(); value })));
+        };
+        println!("{}", crate::__zr_text2::Source::text(&({ let __zr_read_key_45 = ((*__zr_live_18)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_45).inner), "__zr_read_key_45")); let value = (*guard).clone(); value })));
         {
-            let __zr_key_46 = ((*__zr_live_18)).clone();
-            let mut __zr_lock_45 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_46).inner), "__zr_key_46"));
-            let __zr_locked_47 = &mut *__zr_lock_45;
+            let __zr_key_47 = ((*__zr_live_18)).clone();
+            let mut __zr_lock_46 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_47).inner), "__zr_key_47"));
+            let __zr_locked_48 = &mut *__zr_lock_46;
             {
-                let v = crate::__zr_text2::trim16(&((*__zr_locked_47)), true, true);
+                let v = crate::__zr_text2::trim16(&((*__zr_locked_48)), true, true);
                 println!("{}", crate::__zr_text2::Source::text(v));
-                for r in crate::__zr_text2::Runes::from16(&((*__zr_locked_47))) {
+                for r in crate::__zr_text2::Runes::from16(&((*__zr_locked_48))) {
                     print!("{}", r);
                 }
                 println!();
@@ -457,24 +456,24 @@ fn zr_main() {
         };
         __zr_live_19.0 = ::std::option::Option::Some(crate::zr_rt::Shared::new(__zr_live_15.0.take().unwrap()));
         __zr_live_20.0 = ::std::option::Option::Some(((*__zr_live_19)).clone());
-        { let __zr_tmp_48 = crate::__zr_text2::Source::text(&['\u{1f600}'][..]); let __zr_tmp_49 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**((*__zr_live_20)).inner), "key32")))); crate::__zr_text2::push32(__zr_tmp_49, &__zr_tmp_48);  };
-        println!("{} {}", ({ let __zr_tmp_50 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**((*__zr_live_20)).inner), "key32")))); crate::__zr_text2::pop32(__zr_tmp_50) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), crate::__zr_text2::Source::text(&(crate::__zr_text2::Utf16((crate::__zr_text2::Source::text(&({ let __zr_read_key_51 = ((*__zr_live_20)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_51).inner), "__zr_read_key_51")); let value = (*guard).clone(); value }))).encode_utf16().collect()))));
+        { let __zr_tmp_49 = crate::__zr_text2::Source::text(&['\u{1f600}'][..]); let __zr_tmp_50 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**((*__zr_live_20)).inner), "key32")))); crate::__zr_text2::push32(__zr_tmp_50, &__zr_tmp_49);  };
+        println!("{} {}", ({ let __zr_tmp_51 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**((*__zr_live_20)).inner), "key32")))); crate::__zr_text2::pop32(__zr_tmp_51) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), crate::__zr_text2::Source::text(&(crate::__zr_text2::Utf16((crate::__zr_text2::Source::text(&({ let __zr_read_key_52 = ((*__zr_live_20)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_52).inner), "__zr_read_key_52")); let value = (*guard).clone(); value }))).encode_utf16().collect()))));
         __zr_live_21.0 = ::std::option::Option::Some(crate::zr_rt::Shared::new(String::from("ñ")));
-        { let __zr_tmp_52 = ("😀").to_string(); let __zr_tmp_53 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**((*__zr_live_21)).inner), "key8")))); crate::__zr_text2::push8(__zr_tmp_53, &__zr_tmp_52);  };
-        println!("{} {} {}", (&{ let __zr_read_key_54 = ((*__zr_live_21)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_54).inner), "__zr_read_key_54")); let value = (*guard).clone(); value }).len(), ({ let __zr_tmp_55 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**((*__zr_live_21)).inner), "key8")))); crate::__zr_text2::pop8(__zr_tmp_55) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), crate::__zr_text2::Source::text(&(crate::__zr_text2::Utf32(((&{ let __zr_read_key_56 = ((*__zr_live_21)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_56).inner), "__zr_read_key_56")); let value = (*guard).clone(); value }).to_string()).chars().collect()))));
+        { let __zr_tmp_53 = ("😀").to_string(); let __zr_tmp_54 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**((*__zr_live_21)).inner), "key8")))); crate::__zr_text2::push8(__zr_tmp_54, &__zr_tmp_53);  };
+        println!("{} {} {}", (&{ let __zr_read_key_55 = ((*__zr_live_21)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_55).inner), "__zr_read_key_55")); let value = (*guard).clone(); value }).len(), ({ let __zr_tmp_56 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**((*__zr_live_21)).inner), "key8")))); crate::__zr_text2::pop8(__zr_tmp_56) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), crate::__zr_text2::Source::text(&(crate::__zr_text2::Utf32(((&{ let __zr_read_key_57 = ((*__zr_live_21)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_57).inner), "__zr_read_key_57")); let value = (*guard).clone(); value }).to_string()).chars().collect()))));
         {
-            let __zr_key_58 = ((*__zr_live_21)).clone();
-            let mut __zr_lock_57 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_58).inner), "__zr_key_58"));
-            let __zr_locked_59 = &mut *__zr_lock_57;
+            let __zr_key_59 = ((*__zr_live_21)).clone();
+            let mut __zr_lock_58 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_59).inner), "__zr_key_59"));
+            let __zr_locked_60 = &mut *__zr_lock_58;
             {
-                let bytes = (&((*__zr_locked_59))).as_bytes();
+                let bytes = (&((*__zr_locked_60))).as_bytes();
                 println!("{} {}", ((bytes).len()), (bytes)[(0) as usize]);
             }
         };
         __zr_live_22.0 = ::std::option::Option::Some(crate::zr_rt::Shared::new(vec![65u8, 195u8, 177u8]));
-        let (__zr_tmp_60, __zr_tmp_61) = (match ::std::string::String::from_utf8((&({ let __zr_read_key_62 = ((*__zr_live_22)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_62).inner), "__zr_read_key_62")); let value = (*guard).clone(); value })).to_vec()) { ::std::result::Result::Ok(v) => (Some(v), None), ::std::result::Result::Err(err) => (None, Some(ZrError { msg: err.to_string() })) });
-        __zr_live_23.0 = ::std::option::Option::Some(__zr_tmp_60);
-        __zr_live_24.0 = ::std::option::Option::Some(__zr_tmp_61);
+        let (__zr_tmp_61, __zr_tmp_62) = (match ::std::string::String::from_utf8((&({ let __zr_read_key_63 = ((*__zr_live_22)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_63).inner), "__zr_read_key_63")); let value = (*guard).clone(); value })).to_vec()) { ::std::result::Result::Ok(v) => (Some(v), None), ::std::result::Result::Err(err) => (None, Some(ZrError { msg: err.to_string() })) });
+        __zr_live_23.0 = ::std::option::Option::Some(__zr_tmp_61);
+        __zr_live_24.0 = ::std::option::Option::Some(__zr_tmp_62);
         if !((*__zr_live_24)).is_some() {
             println!("{}", ((*__zr_live_23)).as_deref().unwrap());
         }
@@ -486,10 +485,10 @@ fn zr_main() {
         __zr_live_29.0 = ::std::option::Option::Some(Counter { n: 0 });
         __zr_live_30.0 = ::std::option::Option::Some(vec![crate::__zr_text2::Utf16((&[65u16]).to_vec())]);
         {
-            let __zr_tmp_65 = (indexOnce(&mut (*__zr_live_29))) as usize; let _ = &(((*__zr_live_30))[__zr_tmp_65]);
-            let __zr_tmp_64 = (indexOnce(&mut (*__zr_live_29))) as usize;
-            let __zr_tmp_63 = (((*__zr_live_30))[__zr_tmp_65])[__zr_tmp_64] + (1u16);
-             crate::__zr_text2::set16(&mut (((*__zr_live_30))[__zr_tmp_65]), __zr_tmp_64, __zr_tmp_63);
+            let __zr_tmp_64 = crate::__zr_text2::Utf16((&[66u16]).to_vec());
+            let __zr_tmp_65 = (indexOnce(&mut (*__zr_live_29))) as usize;
+            let _ = &(((*__zr_live_30))[__zr_tmp_65]);
+            ((*__zr_live_30))[__zr_tmp_65] = __zr_tmp_64;
         }
         println!("{} {}", crate::__zr_text2::Source::text(&(((*__zr_live_30))[(0) as usize])), (*__zr_live_29).n);
     }));

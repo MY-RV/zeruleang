@@ -5,5 +5,5 @@ main() {
  shared := ref(c)
  shared.n += 1 // ERROR: se escribe sin candado
  shared.add() // ERROR: se escribe sin candado
- other := shared // ERROR: para otra llave escribe ref
+ other := shared // ERROR: para otra llave escribe ref // WARNING: solo renombra shared
 }

@@ -1,0 +1,80 @@
+type Parts = { left: text, right: text, count: usize }
+
+head(a: text, b: text): text => a[..1]
+array(a: i32[], b: i32[]): i32[] => a[..1]
+struct Point { x: i32 }
+small(p: Point, a: text): text => a[..1]
+struct Holder { name: text }
+Holder.view(a: text): text => a[..1]
+
+choose(a: text, borrowed: bool): text {
+  if borrowed { return a[..1] }
+  return a + "x"
+}
+
+chooseBlock(a: text, borrowed: bool): text {
+  return if borrowed { return a[..1] } else { return a + "y" }
+}
+
+withDefer(a: text) {
+  picked := choose(a, true)
+  defer { stdo.line(picked) } // WARNING: bloque innecesario
+}
+
+ownedFirst(a: i32[], own: bool): i32[] {
+  if own { return [5, 6] }
+  return a[1..]
+}
+
+parts(a: text, b: text, borrowed: bool): Parts {
+  left := a[..1]
+  right := b[..1]
+  if borrowed { return ({ left, right, count: a.len() }) }
+  return ({ left: a + "!", right, count: b.len() })
+}
+
+forward(a: text, b: text): Parts => parts(a, b, true)
+
+main() {
+  a := "abc"
+  b := "def"
+  first := head(a, b)
+  b.push("!")
+  stdo.line(first)
+  stdo.line(choose(a, true))
+  stdo.line(choose(a, false))
+  stdo.line(chooseBlock(a, true))
+  stdo.line(chooseBlock(a, false))
+  mixed := choose(a, false)
+  stdo.line(mixed)
+  mixed = a + "z"
+  stdo.line(mixed)
+  withDefer(a)
+  numbers := [1, 2, 3]
+  other := [4]
+  part := array(numbers, other)
+  other.push(5)
+  stdo.line(part[0])
+  p := Point { x: 1 }
+  stdo.line(small(p, a))
+  h := Holder { name: "holder" }
+  stdo.line(h.view(b))
+  stdo.line(ownedFirst(numbers, true).len())
+  borrowedNumbers := ownedFirst(numbers, false)
+  stdo.line(borrowedNumbers[0])
+  { left, right, count } := forward(a, b)
+  stdo.line(left)
+  stdo.line(right)
+  stdo.line(count)
+  localSpace := parts(a, b, false)
+  stdo.line(localSpace.left)
+  stdo.line(localSpace.right)
+
+  leftSource := "abc"
+  rightSource := "xyz"
+  separate := parts(leftSource, rightSource, true)
+  stdo.line(separate.left)
+  leftSource.push("!")
+  stdo.line(separate.right)
+  stdo.line(leftSource)
+}

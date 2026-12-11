@@ -72,6 +72,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		want = ir.Void
 	}
 	ctx := c.returnContext(s.Label, want, value || s.Label != "", true, s.Pos)
+	ctx.returnsView = c.viewExprs[s]
 	ctx.valueRequired = required
 	ctx.explicit = explicit != ir.Invalid
 	ctx.switchScope = true
@@ -243,7 +244,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		}
 		out.Rescue = nil
 	}
-	return out
+	return c.finishViewExpr(ctx, out)
 }
 
 // Una rama tipada da contexto a los literales de las otras, sin evaluarlas antes.

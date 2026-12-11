@@ -18,7 +18,7 @@ main() {
   stdo.line(job.finish()) // WARNING: job se clona
   stdo.line("{job.name} {job.items.len()}")
   point := Point { x: 3, y: 4 }
-  keepPoint(point)
+  keepPoint(point) // WARNING: point se clona
   stdo.line(point.x)
   repeated := "twice"
   keep(repeated) // WARNING: repeated se clona

@@ -437,6 +437,7 @@ type emitter struct {
 	deferredOrigin       string
 	deferOwnedViews      map[*ir.Var]bool
 	catches              []*catchBoundary
+	returning            *ir.Func
 	hoisted              map[*ir.Var]bool
 	loopVars             map[*ir.Var]bool
 	deferTargets         map[string]bool
@@ -662,6 +663,10 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.OptionalField:
 			expr(x.X)
 		case *ir.MutableTemp:
+			expr(x.X)
+		case *ir.ViewValue:
+			expr(x.X)
+		case *ir.ViewBlock:
 			expr(x.X)
 		case *ir.BlockExpr:
 			stmt(x.Body)
@@ -1016,7 +1021,7 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		return prefix + "crate::zr_rt::Shared<" + e.rustType(r.Elem, false) + ">"
 	}
 	if f, ok := t.(*ir.Function); ok {
-		return "::std::boxed::Box<dyn " + e.functionBound(f, f.Mode) + ">"
+		return e.functionObjectType(f, false)
 	}
 	if t == ir.Void || t == ir.Never {
 		return "()"
@@ -1245,6 +1250,9 @@ func (e *emitter) fn(f *ir.Func) {
 	}
 }
 func (e *emitter) emitFunction(f *ir.Func, checked string) {
+	priorReturning := e.returning
+	e.returning = f
+	defer func() { e.returning = priorReturning }()
 	priorChecked, priorDeferred := e.checked, e.deferredOrigin
 	e.checked, e.deferredOrigin = checked, ""
 	defer func() { e.checked, e.deferredOrigin = priorChecked, priorDeferred }()
@@ -1313,8 +1321,8 @@ func (e *emitter) stmt(s ir.Stmt) {
 			return
 		}
 		if s.Var.IsView {
+			value := e.localView(s.Var, s.Value)
 			if n := e.storageNames[s.Var]; n != "" {
-				value := e.expr(s.Value, view)
 				if e.deferOwnedViews[s.Var] {
 					value = e.textOwned(value, s.Var.Type)
 				}
@@ -1325,7 +1333,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 			if s.Var.Reassigned {
 				mut = "mut "
 			}
-			e.line("let %s%s = %s;", mut, ident(s.Var.Name), e.expr(s.Value, view))
+			e.line("let %s%s = %s;", mut, ident(s.Var.Name), value)
 			return
 		}
 		if n := e.storageNames[s.Var]; n != "" {
@@ -1341,14 +1349,14 @@ func (e *emitter) stmt(s ir.Stmt) {
 			mut = "mut "
 		}
 		typ := e.localType(s.Var.Type)
-		if _, ok := s.Var.Type.(*ir.Function); ok {
-			typ = strings.TrimSuffix(typ, ">") + " + '_>"
+		if f, ok := s.Var.Type.(*ir.Function); ok {
+			typ = strings.TrimSuffix(e.functionObjectType(f, s.Var.ThreadSafe), ">") + " + '_>"
 		}
 		e.line("let %s%s: %s = %s;", mut, ident(s.Var.Name), typ, e.expr(s.Value, owned))
 	case *ir.Assign:
 		if s.Var.IsView {
-			value := e.expr(s.Value, view)
-			if s.Var.Type != ir.String {
+			value := e.localView(s.Var, s.Value)
+			if s.Var.Type != ir.String && !s.Var.MixedView {
 				value = e.argument(s.Value, &ir.Var{Type: s.Var.Type})
 			}
 			if n := e.storageNames[s.Var]; n != "" && e.captureNames[s.Var] == "" {
@@ -1419,7 +1427,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 	case *ir.ExprStmt:
 		e.line("%s;", e.expr(s.X, natural))
 	case *ir.Return:
-		e.exit("return", s.Label, s.Value)
+		e.exit("return", s.Label, s.Value, s.Borrow)
 	case *ir.If:
 		e.ifChain(s, "")
 	case *ir.Loop:
@@ -1518,7 +1526,14 @@ func (e *emitter) stmt(s ir.Stmt) {
 }
 
 func (e *emitter) destructure(s *ir.Destructure) {
+	valueContext := owned
 	if s.Declare {
+		for _, v := range s.Vars {
+			if v.IsView {
+				valueContext = viewStorage
+				break
+			}
+		}
 		hoist := false
 		for _, v := range s.Vars {
 			hoist = hoist || e.hoisted[v]
@@ -1528,7 +1543,7 @@ func (e *emitter) destructure(s *ir.Destructure) {
 			for range s.Vars {
 				temps = append(temps, e.fresh())
 			}
-			e.line("let (%s) = %s;", tupleItems(temps), e.expr(s.Value, owned))
+			e.line("let (%s) = %s;", tupleItems(temps), e.expr(s.Value, valueContext))
 			for i, v := range s.Vars {
 				if v.Name == "_" {
 					continue
@@ -1556,7 +1571,7 @@ func (e *emitter) destructure(s *ir.Destructure) {
 		names = append(names, name)
 	}
 	if s.Declare {
-		e.line("let (%s) = %s;", tupleItems(names), e.expr(s.Value, owned))
+		e.line("let (%s) = %s;", tupleItems(names), e.expr(s.Value, valueContext))
 		return
 	}
 	var types []ir.Type
@@ -1573,7 +1588,7 @@ func (e *emitter) destructure(s *ir.Destructure) {
 		}
 	}
 	if !promote {
-		e.line("(%s) = %s;", tupleItems(names), e.expr(s.Value, owned))
+		e.line("(%s) = %s;", tupleItems(names), e.expr(s.Value, valueContext))
 		return
 	}
 	var temps []string
@@ -1584,7 +1599,7 @@ func (e *emitter) destructure(s *ir.Destructure) {
 			temps = append(temps, e.fresh())
 		}
 	}
-	e.line("let (%s) = %s;", tupleItems(temps), e.expr(s.Value, owned))
+	e.line("let (%s) = %s;", tupleItems(temps), e.expr(s.Value, valueContext))
 	for i, v := range s.Vars {
 		if v.Name == "_" {
 			continue
@@ -1609,7 +1624,7 @@ func (e *emitter) branch(word, l string) {
 		e.line("%s;", word)
 		return
 	}
-	e.exitCode(word, l, "()", ir.Void)
+	e.exitCode(word, l, "()", ir.Void, "")
 }
 
 func (e *emitter) ifChain(s *ir.If, prefix string) {
@@ -1684,10 +1699,11 @@ func (e *emitter) printable(x ir.Expr) string {
 type ctx int
 
 const (
-	natural ctx = iota // lo que salga (println!, comparaciones ==)
-	owned              // String (guardar, devolver)
-	view               // &str (pasar a un parámetro)
-	asStr              // &str para comparar con < >
+	natural     ctx = iota // lo que salga (println!, comparaciones ==)
+	owned                  // String (guardar, devolver)
+	view                   // &str (pasar a un parámetro)
+	asStr                  // &str para comparar con < >
+	viewStorage            // representación sin adaptar de una vista devuelta
 )
 
 // adapt convierte un String recién creado al ctx pedido.
@@ -1786,8 +1802,23 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.valueAdapt(code, x.Type(), c)
 	case *ir.Generator:
 		return e.valueAdapt(e.generatorExpr(x), x.T, c)
+	case *ir.ViewBlock:
+		code := e.expr(x.X, natural)
+		if g, ok := x.Type().(*ir.Group); ok {
+			return e.adaptGroupViews(code, g, x.Result, nil)
+		}
+		if x.Result.Mixed {
+			return e.mixedView(code, x.Type(), c, false)
+		}
+		if c == owned {
+			return e.ownView(code, x.Type())
+		}
+		return code
 	case *ir.ViewValue:
-		return e.expr(x.X, view)
+		if c == viewStorage && !x.Mixed {
+			c = view
+		}
+		return e.expr(x.X, c)
 	case *ir.TaskCall:
 		return e.taskCallExpr(x)
 	case *ir.Task:
@@ -1807,7 +1838,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.FuncRef:
 		code := "::std::boxed::Box::new(" + e.functionReference(x) + ")"
 		if e.async {
-			code = "(" + code + " as " + e.rustType(x.T, false) + ")"
+			code = "(" + code + " as " + e.functionObjectType(x.T, x.ThreadSafe) + ")"
 		}
 		return code
 	case *ir.Invoke:
@@ -1917,7 +1948,21 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.GroupValue:
 		var elems []string
 		for _, v := range x.Elems {
-			elems = append(elems, e.expr(v, owned))
+			want := owned
+			if c == viewStorage {
+				if field, ok := v.(*ir.ViewValue); ok {
+					want = view
+					if field.Mixed {
+						want = viewStorage
+					}
+				} else if ref, ok := v.(*ir.VarRef); ok && ref.Var.IsView {
+					want = view
+					if ref.Var.MixedView {
+						want = viewStorage
+					}
+				}
+			}
+			elems = append(elems, e.expr(v, want))
 		}
 		return tupleCode(elems)
 
@@ -2085,6 +2130,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				return n + ".take().unwrap()"
 			}
 			return n + ".0.take().unwrap()"
+		}
+		if x.Var.MixedView {
+			return e.mixedView(e.varName(x.Var), x.Type(), c, true)
 		}
 		if x.Type() == ir.Utf16 || x.Type() == ir.Utf32 {
 			name := e.varName(x.Var)
@@ -2395,6 +2443,17 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if len(prepared) > 0 {
 			code = "{ " + strings.Join(prepared, " ") + " " + code + " }"
 		}
+		if borrow := x.Func.ReturnBorrow; borrow != nil {
+			if c == viewStorage {
+				return code
+			}
+			if g, ok := x.Type().(*ir.Group); ok {
+				return e.adaptGroupViews(code, g, borrow, nil)
+			}
+			if borrow.Mixed {
+				return e.mixedView(code, x.Type(), c, false)
+			}
+		}
 		if x.Func.ReturnBorrow != nil && x.Func.Ret != ir.String {
 			if ir.IsText(x.Func.Ret) {
 				if c == owned {
@@ -2502,13 +2561,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.expr(x.X, c)
 	case *ir.FieldReplace:
-		code := ""
-		if x.Value == nil {
-			code = "(" + e.place(x.X) + ").take()"
-		} else {
-			value := e.fresh("replacement")
-			code = "{ let " + value + " = " + e.expr(x.Value, owned) + "; ::std::mem::replace(&mut " + e.place(x.X) + ", " + value + ") }"
-		}
+		value := e.fresh("replacement")
+		code := "{ let " + value + " = " + e.expr(x.Value, owned) + "; ::std::mem::replace(&mut " + e.place(x.X) + ", " + value + ") }"
 		return e.valueAdapt(code, x.Type(), c)
 	case *ir.Clone:
 		if x.Type() == ir.Utf16 || x.Type() == ir.Utf32 {
@@ -2838,6 +2892,9 @@ func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 	case *ir.SharedAccess:
 		return e.sharedPlace(x)
 	case *ir.VarRef:
+		if x.Var.MixedView && !mutable {
+			return e.expr(x, view)
+		}
 		return e.varName(x.Var)
 	case *ir.Unwrap:
 		method := "as_ref"

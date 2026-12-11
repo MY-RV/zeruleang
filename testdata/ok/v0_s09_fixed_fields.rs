@@ -169,7 +169,7 @@ fn name(u: &User) -> String {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let mut u: User = User { name: Some(String::from("Ada")), flag: Some(false), age: Some(7) };
+    let u: User = User { name: Some(String::from("Ada")), flag: Some(false), age: Some(7) };
     if (u.name).is_some() {
         if (u.name).is_some() {
             println!("{}", ((u.name).as_deref().unwrap()).len());
@@ -185,7 +185,7 @@ fn zr_main() {
     println!("{}", ((w.user.name).as_deref().unwrap()).len());
     println!("{}", name(&u));
     println!("{}", name(&(User { name: None, flag: None, age: None })));
-    let age: Option<i32> = (u.age).take();
+    let age: Option<i32> = u.age;
     if !(age).is_some() {
         return;
     }

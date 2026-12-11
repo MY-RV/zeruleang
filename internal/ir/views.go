@@ -9,9 +9,22 @@ type SourcePos struct {
 type BorrowResult struct {
 	Sources         []int
 	Static, Mutable bool
+	Mixed           bool            // el resultado puede tener dueño o ser una vista
+	Fields          []*BorrowResult // espacios: nil en los campos propios
 }
 
 // ViewValue preserves a borrowed value through an otherwise owning IR context.
-type ViewValue struct{ X Expr }
+type ViewValue struct {
+	X     Expr
+	Mixed bool
+}
 
 func (v *ViewValue) Type() Type { return v.X.Type() }
+
+// ViewBlock carries the storage and provenance of its labelled returns.
+type ViewBlock struct {
+	X      Expr
+	Result *BorrowResult
+}
+
+func (b *ViewBlock) Type() Type { return b.X.Type() }

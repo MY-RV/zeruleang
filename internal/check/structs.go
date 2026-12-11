@@ -123,17 +123,24 @@ func place(x ir.Expr) (*ir.Var, string) {
 	return nil, ""
 }
 
-func fixedPath(x ir.Expr) bool {
-	if u, ok := x.(*ir.Unwrap); ok {
-		return fixedPath(u.X)
-	}
-	if i, ok := x.(*ir.Index); ok {
-		return fixedPath(i.X)
-	}
-	if f, ok := x.(*ir.FieldRef); ok {
-		return f.Field.Fixed || fixedPath(f.X)
+func fixedField(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.FieldRef:
+		return x.Field.Fixed
+	case *ir.SharedAccess:
+		return len(x.Fields) > 0 && x.Fields[len(x.Fields)-1].Fixed
+	case *ir.Unwrap:
+		return fixedField(x.X)
 	}
 	return false
+}
+
+func (c *checker) fieldReassignment(x ir.Expr, p syntax.Pos) bool {
+	if fixedField(x) {
+		c.errf(p, "el campo es fijo (!); no se reasigna")
+		return false
+	}
+	return c.mutable(x, p)
 }
 
 func overlap(a, b string) bool {
@@ -269,11 +276,9 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 		v, path := place(x)
 		c.checkLoans(v, path, "&", p)
 		c.capturePlace(x, "&")
-		for _, f := range access.Fields {
-			if f.Fixed {
-				c.errf(p, "el campo es fijo (!); no se modifica")
-				return false
-			}
+		if ir.IsCopy(x.Type()) && fixedField(x) {
+			c.errf(p, "el campo es fijo (!); no se reasigna")
+			return false
 		}
 		if !access.Key.Type().(*ir.Ref).Auto && !c.hasLock(access) {
 			c.errf(p, "%s se escribe sin candado; usa lock(%s) { … } o ref(x, { autolock: true })", sharedName(x), sharedName(x))
@@ -304,13 +309,15 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 		c.errf(p, "%s es un préstamo de lectura; usa &%s en la firma", v.Name, v.Type)
 		return false
 	}
-	if vi.fixed && !v.Param {
-		c.errf(p, "%s es fija (!); sus campos no se modifican", v.Name)
-		return false
-	}
-	if fixedPath(x) {
-		c.errf(p, "el campo es fijo (!); no se modifica")
-		return false
+	if ir.IsCopy(x.Type()) {
+		if path == "" && vi.fixed && !v.Param {
+			c.errf(p, "%s es fija (!); no se reasigna", v.Name)
+			return false
+		}
+		if fixedField(x) {
+			c.errf(p, "el campo es fijo (!); no se reasigna")
+			return false
+		}
 	}
 	if c.borrowedPath(v, path) {
 		c.errf(p, "%s tiene un préstamo activo; modifica después", v.Name)
@@ -345,7 +352,7 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 		}
 		return nil
 	}
-	c.mutable(f, s.Target.ExprPos())
+	c.fieldReassignment(f, s.Target.ExprPos())
 	v, path := place(f)
 	if v != nil {
 		c.invalidateFields(v)
@@ -418,7 +425,10 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 			return
 		}
 	}
-	for _, loans := range c.st.viewLoans {
+	for view, loans := range c.st.viewLoans {
+		if !c.viewLive(view) {
+			continue
+		}
 		for _, l := range loans {
 			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
 				c.errf(p, "%s tiene una vista prestada activa; usa clone o termina su scope antes de modificar o mover", v.Name)
@@ -494,7 +504,7 @@ func (c *checker) fieldReplace(call *syntax.Call, sel *syntax.Selector) ir.Expr 
 	if v, path := place(field); v != nil {
 		c.usePath(v, path, sel.Pos)
 	}
-	c.mutable(field, sel.Pos)
+	c.fieldReassignment(field, sel.Pos)
 	value := c.expr(call.Args[0], field.Type())
 	c.assignable(value, field.Type(), call.Args[0].ExprPos())
 	value = c.consume(value, "el campo reemplazado", call.Args[0].ExprPos())

@@ -181,12 +181,15 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let mut user: User = User { nick: Some(String::from("nick")), count: Some(7), part: Part { name: String::from("old") }, fixed: String::from("fixed") };
-    keep((user.nick).take());
+    keep(user.nick);
+    user.nick = None;
     println!("{}", !(user.nick).is_some());
-    keepCount((user.count).take());
+    keepCount(user.count);
+    user.count = None;
     println!("{}", !(user.count).is_some());
     user.nick = Some(String::from("again"));
-    let moved: Option<String> = (user.nick).take();
+    let moved: Option<String> = user.nick;
+    user.nick = None;
     println!("{} {}", (moved).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), !(user.nick).is_some());
     let old: Part = { let __zr_replacement_0 = Part { name: String::from("new") }; ::std::mem::replace(&mut user.part, __zr_replacement_0) };
     println!("{} {}", old.name, user.part.name);
@@ -197,13 +200,27 @@ fn zr_main() {
     println!("{}", ((&user.part.name).to_string()).replace((&(("n").to_string())).as_str(), (&(("N").to_string())).as_str()));
     let mut optional: Option<User> = Some(User { nick: Some(String::from("nested")), count: Some(8), part: Part { name: String::from("inside") }, fixed: String::from("constant") });
     if (optional).is_some() {
-        keep(((optional).as_mut().unwrap().nick).take());
-        keepCount(((optional).as_mut().unwrap().count).take());
+        keep(((optional).as_ref().unwrap().nick).clone());
+        keepCount((optional).as_ref().unwrap().count);
+        (optional).as_mut().unwrap().nick = None;
+        (optional).as_mut().unwrap().count = None;
         println!("{} {}", !((optional).as_ref().unwrap().nick).is_some(), !((optional).as_ref().unwrap().count).is_some());
     }
     let mut rows: Vec<User> = vec![User { nick: Some(String::from("row")), count: Some(9), part: Part { name: String::from("row") }, fixed: String::from("constant") }];
-    keep(((rows)[(0) as usize].nick).take());
-    keepCount(((rows)[(0) as usize].count).take());
+    keep(((rows)[(0) as usize].nick).clone());
+    keepCount((rows)[(0) as usize].count);
+    {
+        let __zr_tmp_2 = None;
+        let __zr_tmp_3 = (0) as usize;
+        let _ = &((rows)[__zr_tmp_3]);
+        (rows)[__zr_tmp_3].nick = __zr_tmp_2;
+    }
+    {
+        let __zr_tmp_4 = None;
+        let __zr_tmp_5 = (0) as usize;
+        let _ = &((rows)[__zr_tmp_5]);
+        (rows)[__zr_tmp_5].count = __zr_tmp_4;
+    }
     println!("{} {}", !((rows)[(0) as usize].nick).is_some(), !((rows)[(0) as usize].count).is_some());
     borrow(&user);
 }

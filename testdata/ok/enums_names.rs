@@ -265,7 +265,7 @@ fn zr_main() {
     }
     println!("{} {} {} {}", (a).unwrap().same(), (a).unwrap().copy(), (a).unwrap().value(), ((E::__zr_values_17()).len()));
     let r#box: Box = Box { e: (a).unwrap() };
-    let box2: Box = r#box;
+    let box2: Box = r#box.clone();
     println!("{} {}", r#box.e, box2.e);
     println!("{} {}", f(true), f(false));
     let mut s: ::std::string::String = ::std::string::String::from("a");

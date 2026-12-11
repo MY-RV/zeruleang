@@ -7,8 +7,8 @@ import (
 )
 
 type flowExit struct {
-	kind, label, variant string
-	typ                  ir.Type
+	kind, label, variant, rustType string
+	typ                            ir.Type
 }
 type catchBoundary struct {
 	name  string
@@ -17,11 +17,12 @@ type catchBoundary struct {
 }
 
 // Los límites de catch transportan las salidas de control como datos, sin lanzarlas.
-func (e *emitter) exit(kind, target string, value ir.Expr) {
+func (e *emitter) exit(kind, target string, value ir.Expr, borrow *ir.BorrowResult) {
 	code := "()"
 	typ := ir.Void
+	rustType := ""
 	if value != nil {
-		code = e.expr(value, owned)
+		code, rustType = e.returnValue(value, target, borrow)
 		typ = value.Type()
 		if typ == ir.Void {
 			e.line("%s;", code)
@@ -32,9 +33,18 @@ func (e *emitter) exit(kind, target string, value ir.Expr) {
 			return
 		}
 	}
-	e.exitCode(kind, target, code, typ)
+	e.exitCode(kind, target, code, typ, rustType)
 }
-func (e *emitter) exitCode(kind, target, code string, typ ir.Type) {
+func (e *emitter) returnValue(value ir.Expr, label string, borrow *ir.BorrowResult) (string, string) {
+	if label == "" && e.returning != nil {
+		borrow = e.returning.ReturnBorrow
+	}
+	if borrow == nil {
+		return e.expr(value, owned), ""
+	}
+	return e.viewReturn(value, borrow), e.viewReturnType(value.Type(), borrow, e.returning.ReturnBorrow)
+}
+func (e *emitter) exitCode(kind, target, code string, typ ir.Type, rustType string) {
 	if len(e.catches) > 0 {
 		b := e.catches[len(e.catches)-1]
 		if target == "" || !b.local[target] {
@@ -47,7 +57,7 @@ func (e *emitter) exitCode(kind, target, code string, typ ir.Type) {
 			}
 			if variant == "" {
 				variant = fmt.Sprintf("Exit%d", len(b.exits))
-				b.exits = append(b.exits, flowExit{kind, target, variant, typ})
+				b.exits = append(b.exits, flowExit{kind: kind, label: target, variant: variant, typ: typ, rustType: rustType})
 			}
 			e.line("return %s::%s(%s);", b.name, variant, code)
 			return
@@ -153,7 +163,11 @@ func (e *emitter) protectedCleanup(t ir.Type, body func(), handler func(string),
 	types := []string{e.resultType(t)}
 	if len(boundary.exits) > 0 {
 		for _, x := range boundary.exits {
-			types = append(types, e.resultType(x.typ))
+			if x.rustType != "" {
+				types = append(types, x.rustType)
+			} else {
+				types = append(types, e.resultType(x.typ))
+			}
 		}
 		if e.async {
 			e.line("%scrate::zr_rt::catch_future(async {", prefix)
@@ -217,7 +231,7 @@ func (e *emitter) protectedCleanup(t ir.Type, body func(), handler func(string),
 	for _, x := range boundary.exits {
 		e.line("Ok(%s::%s(%s)) => {", boundary.name, x.variant, value)
 		e.ind++
-		e.exitCode(x.kind, x.label, value, x.typ)
+		e.exitCode(x.kind, x.label, value, x.typ, x.rustType)
 		e.ind--
 		e.line("},")
 	}

@@ -13,7 +13,7 @@ main() {
   stdo.line(j.nope) // ERROR: no tiene el campo nope
   j.name += 1 // ERROR: esperaba text, llegó i32
   fixed! := Job { id: 2, name: "f" }
-  fixed.name = "x" // ERROR: fija (!)
+  fixed = Job { id: 2, name: "x" } // ERROR: fija (!)
   stdo.line(j) // ERROR: todavía no: imprimir un struct
   stdo.line("{j}") // ERROR: todavía no: imprimir un struct
   stdo.line(this) // ERROR: this solo existe

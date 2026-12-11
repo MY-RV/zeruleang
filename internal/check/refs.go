@@ -159,7 +159,7 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 	return out
 }
 func (c *checker) sharedAssign(s *syntax.AssignStmt, a *ir.SharedAccess) ir.Stmt {
-	c.mutable(a, s.Pos)
+	c.fieldReassignment(a, s.Pos)
 	op := assignOps[s.Op]
 	val := c.expr(s.Value, c.compoundWant(a.Type(), op))
 	c.assignable(val, c.compoundWant(a.Type(), op), s.Pos)

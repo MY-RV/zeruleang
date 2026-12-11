@@ -172,23 +172,28 @@ func IsPrintable(t Type) bool {
 
 // IsCopy indica valores que se pueden usar sin moverlos.
 func IsCopy(t Type) bool {
+	return isCopy(t, false)
+}
+
+func isCopy(t Type, contained bool) bool {
 	if u, ok := t.(*Union); ok {
 		for _, m := range u.Members {
-			if m.Literal == nil && !IsCopy(m.Type) {
+			if m.Literal == nil && !isCopy(m.Type, true) {
 				return false
 			}
 		}
 		return true
 	}
 	if s, ok := t.(*Struct); ok {
-		return s.Small
+		// Rust's Copy layout is also used by the existing aggregate copy rules.
+		return s.Small && (contained || s.EnumData)
 	}
 	if o, ok := t.(*Optional); ok {
-		return IsCopy(o.Elem)
+		return isCopy(o.Elem, true)
 	}
 	if tup, ok := t.(*Tuple); ok {
 		for _, e := range tup.Elems {
-			if !IsCopy(e) {
+			if !isCopy(e, true) {
 				return false
 			}
 		}
@@ -220,6 +225,7 @@ type Struct struct {
 	Children     map[string]*Struct
 	Interfaces   []*Interface
 	CopyGeneric  bool
+	EnumData     bool
 	IteratorElem Type
 	TypeParams   []*TypeParam
 	Base         *Struct
@@ -363,11 +369,13 @@ type Func struct {
 }
 
 type Var struct {
+	ThreadSafe      bool // los valores de función preservan Send al borrar su tipo concreto
 	VariadicGeneric bool
 	Variadic        bool
 	VariadicMode    string
 	ViewElement     bool
 	IsView          bool
+	MixedView       bool
 	CallbackPattern *Function
 	Generic         bool
 	Mode            string // "" préstamo, "&" exclusivo, "*" valor
@@ -409,8 +417,9 @@ type IndexAssign struct {
 type ExprStmt struct{ X Expr }
 
 type Return struct {
-	Value Expr
-	Label string
+	Value  Expr
+	Label  string
+	Borrow *BorrowResult
 } // Value nil = sin valor
 
 type If struct {
@@ -534,7 +543,7 @@ type Transfer struct {
 
 func (e *Transfer) Type() Type { return e.X.Type() }
 
-// FieldReplace atomically replaces a field. Nil Value takes an optional field.
+// FieldReplace atomically replaces a field.
 type FieldReplace struct {
 	X     Expr
 	Value Expr
@@ -1130,20 +1139,22 @@ type Capture struct {
 	Mode  string
 }
 type Arrow struct {
-	Line, Col int
-	T         *Function
-	Func      *Func
-	Captures  []Capture
-	Own       bool
-	Scope     string
+	Line, Col  int
+	T          *Function
+	Func       *Func
+	Captures   []Capture
+	Own        bool
+	ThreadSafe bool
+	Scope      string
 }
 
 func (e *Arrow) Type() Type { return e.T }
 
 type FuncRef struct {
-	Line, Col int
-	Func      *Func
-	T         *Function
+	ThreadSafe bool
+	Line, Col  int
+	Func       *Func
+	T          *Function
 }
 
 func (e *FuncRef) Type() Type { return e.T }

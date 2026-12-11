@@ -103,6 +103,7 @@ func (c *checker) ifValue(e *syntax.IfExpr, want ir.Type, required bool) ir.Expr
 		want = c.ifHint(e.If)
 	}
 	ctx := c.returnContext(e.If.Label, want, true, true, e.Pos)
+	ctx.returnsView = c.viewExprs[e]
 	ctx.valueRequired = required
 	ctx.explicit = explicit != ir.Invalid
 	ctx.depth--
@@ -111,7 +112,7 @@ func (c *checker) ifValue(e *syntax.IfExpr, want ir.Type, required bool) ir.Expr
 	body := c.block(&syntax.Block{Pos: e.Pos, End: e.Pos, Stmts: []syntax.Stmt{&copy}})
 	c.finishValue(ctx, body, explicit, e.Pos, "el if tiene un camino sin return (rama o else ausente)", !required)
 	c.closeReturn(ctx)
-	return &ir.BlockExpr{T: ctx.want, Label: ctx.label, Body: body, ValueOrError: valueOrErrorReturns(ctx)}
+	return c.finishViewExpr(ctx, &ir.BlockExpr{T: ctx.want, Label: ctx.label, Body: body, ValueOrError: valueOrErrorReturns(ctx)})
 }
 func (c *checker) forExpr(e *syntax.ForExpr, want ir.Type) ir.Expr { return c.forValue(e, want, true) }
 func (c *checker) forValue(e *syntax.ForExpr, want ir.Type, required bool) ir.Expr {

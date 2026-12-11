@@ -258,6 +258,7 @@ type checker struct {
 	arrow             *captureContext
 	ownArrow          bool
 	closures          map[*ir.Var][]*ir.Arrow
+	closureBindings   map[*ir.Var][]ir.Expr
 	escaping          map[string]bool
 	deferViews        map[*ir.Var]bool
 	deferredMut       map[string]map[*ir.Var]bool
@@ -282,6 +283,10 @@ type checker struct {
 	imports           map[string]bool
 	methods           map[ir.Type]map[string]*ir.Func
 	loans             []loan
+	liveViewAfter     liveViews
+	liveViewReads     liveViews
+	liveViewLoop      *viewLoop
+	viewNames         map[*ir.Var]string
 	structs           map[string]*ir.Struct
 	enums             map[string]*ir.Enum
 	errs              []syntax.Error
@@ -299,6 +304,8 @@ type checker struct {
 	unionTypes        map[string]*ir.Union
 	allowSelf         bool
 	concreteChanged   bool
+	returnViews       []returnedBorrow
+	viewExprs         map[syntax.Expr]bool
 	visibleActive     map[ir.Type]bool
 	headers           bool
 	pending           []constraintCheck
@@ -318,10 +325,12 @@ func (c *checker) errf(p syntax.Pos, f string, a ...any) {
 
 func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.fn = fn
+	c.returnViews, c.viewExprs = nil, nil
 	c.yieldElem = nil
 	c.arrow = nil
 	c.ownArrow = false
 	c.closures = map[*ir.Var][]*ir.Arrow{}
+	c.closureBindings = map[*ir.Var][]ir.Expr{}
 	c.typeParams = c.functionTypes(fn)
 	c.escaping = c.arrowEscapes(d.Body)
 	c.scope = &scope{vars: map[string]*varInfo{}}
@@ -332,6 +341,9 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.st.arrowLoans = map[*ir.Arrow][]loan{}
 	c.loops = nil
 	c.loans = nil
+	c.liveViewAfter, c.liveViewReads = nil, nil
+	c.liveViewLoop = nil
+	c.viewNames = map[*ir.Var]string{}
 	if fn.Receiver != nil {
 		c.scope.vars["this"] = &varInfo{v: fn.Receiver, pos: d.Pos, fixed: fn.Receiver.Mode == ""}
 		c.depth[fn.Receiver] = 0
@@ -356,6 +368,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 		return
 	}
 	fn.Body = c.block(d.Body)
+	c.finishReturnedViews(fn)
 	if fn.Ret != ir.Void && fn.Ret != ir.Invalid && !c.st.dead {
 		c.errf(d.Body.End, "falta return: %s() debe devolver %s en todos los caminos", fn.Name, fn.Ret)
 	}
@@ -533,18 +546,15 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		}
 		return x
 	}
-	if v, _ := place(x); v != nil {
-		if f, ok := x.(*ir.FieldRef); ok && f.Field.Optional && !fixedPath(x) && !v.Borrowed && !(v.Param && v.Mode != "*") {
-			if c.mutable(x, p) {
-				return &ir.FieldReplace{X: x}
-			}
-			return x
-		}
-	}
-	if x.Type() == ir.Invalid || ir.IsCopy(x.Type()) {
+	v, path := place(x)
+	field := structField(x)
+	optional := field != nil && field.Field.Optional
+	if x.Type() == ir.Invalid || ir.IsCopy(x.Type()) && !optional {
 		return x
 	}
-	v, path := place(x)
+	if unwrapped, ok := x.(*ir.Unwrap); ok && field == nil && ir.IsCopy(unwrapped.X.Type()) {
+		return x
+	}
 	if path != "" && disposableParent(x) != nil {
 		st := disposableParent(x)
 		c.errf(p, "no se mueve un campo de %s con [dispose]; usa clone", st.Name)
@@ -556,7 +566,17 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 			return c.implicitCopy(x, p, "las vistas guardadas en campos necesitan un dueño")
 		}
 	}
+	if c.ruleB {
+		if copy := c.copyArrayArgument(x, p); copy != nil {
+			return copy
+		}
+	}
 	if v == nil {
+		return x
+	}
+	borrowed := v.Borrowed || v.Param && v.Mode != "*"
+	if c.ruleB && field != nil && (borrowed || optionalField(x)) {
+		c.errf(p, "no se puede entregar el campo %s; usa clone para conservar el struct", field.Field.Name)
 		return x
 	}
 	if v.IsView {
@@ -566,7 +586,7 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		return &ir.Clone{X: x}
 	}
 
-	if v.Borrowed || v.Param && v.Mode != "*" || fixedPath(x) || indexed(x) || optionalField(x) {
+	if borrowed || indexed(x) || optionalField(x) {
 		if !ir.IsCloneable(x.Type()) {
 			c.errf(p, "todavía no: copiar una función desde un préstamo; entrega el valor con * en la firma o usa su dueño directamente")
 			return x
@@ -576,8 +596,8 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 			return x
 		}
 		c.checkLoans(v, path, "", p)
-		if path != "" && (fixedPath(x) || v.Borrowed || v.Param && v.Mode != "*") {
-			return c.implicitCopy(x, p, "el campo es fijo o pertenece a un struct prestado")
+		if path != "" && borrowed {
+			return c.implicitCopy(x, p, "el campo pertenece a un struct prestado")
 		}
 		return &ir.Clone{X: x}
 	}
@@ -586,7 +606,7 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		return x
 	}
 	if c.borrowedPath(v, path) {
-		if c.ruleB && ir.IsCloneable(x.Type()) {
+		if c.ruleB && field == nil && ir.IsCloneable(x.Type()) {
 			transfer := &ir.Transfer{X: x}
 			c.cloneTransfer(movedAt{pos: p, copy: transfer}, v.Name, p)
 			return transfer
@@ -594,7 +614,7 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		c.errf(p, "%s tiene un préstamo activo; usa clone %s", v.Name, v.Name)
 		return x
 	}
-	if c.ruleB && ir.IsCloneable(x.Type()) && c.hasReadLoan(v, path) {
+	if c.ruleB && field == nil && ir.IsCloneable(x.Type()) && c.hasReadLoan(v, path) {
 		c.checkLoans(v, path, "", p)
 		transfer := &ir.Transfer{X: x}
 		c.cloneTransfer(movedAt{pos: p, copy: transfer}, v.Name, p)
@@ -605,7 +625,7 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	c.checkLoans(v, path, "*", p)
 	c.capturePlace(x, "*")
 	var transfer *ir.Transfer
-	if c.ruleB && ir.IsCloneable(x.Type()) {
+	if c.ruleB && field == nil && ir.IsCloneable(x.Type()) {
 		transfer = &ir.Transfer{X: x}
 	}
 	if path == "" {
@@ -650,6 +670,16 @@ func (c *checker) borrowedPath(v *ir.Var, path string) bool {
 
 func root(x ir.Expr) *ir.Var { v, _ := place(x); return v }
 
+func structField(x ir.Expr) *ir.FieldRef {
+	if u, ok := x.(*ir.Unwrap); ok {
+		x = u.X
+	}
+	if f, ok := x.(*ir.FieldRef); ok && f.X.Type().Kind() == ir.KStruct {
+		return f
+	}
+	return nil
+}
+
 func indexed(x ir.Expr) bool {
 	switch x := x.(type) {
 	case *ir.Index:
@@ -660,6 +690,17 @@ func indexed(x ir.Expr) bool {
 		return indexed(x.X)
 	}
 	return false
+}
+
+func (c *checker) copyArrayArgument(x ir.Expr, p syntax.Pos) ir.Expr {
+	if !indexed(x) || !ir.IsOwned(x.Type()) {
+		return nil
+	}
+	if !ir.IsCloneable(x.Type()) {
+		c.errf(p, "el elemento sigue en el arreglo; usa un elemento que se pueda clonar")
+		return x
+	}
+	return c.implicitCopy(x, p, "el elemento sigue en el arreglo")
 }
 
 func (c *checker) usePlace(x ir.Expr, p syntax.Pos) {
@@ -773,8 +814,8 @@ func (c *checker) hasReadLoan(v *ir.Var, path string) bool {
 	if read(c.loans) {
 		return true
 	}
-	for _, ls := range c.st.viewLoans {
-		if read(ls) {
+	for view, ls := range c.st.viewLoans {
+		if c.viewLive(view) && read(ls) {
 			return true
 		}
 	}

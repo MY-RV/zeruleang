@@ -4,7 +4,7 @@ main() {
   f := () => { n += 1; return n }
   stdo.line(f())
   stdo.line(run(f))
-  g := f
+  g := f // WARNING: solo renombra f
   stdo.line(g())
   {
     m := 4

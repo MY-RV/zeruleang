@@ -43,7 +43,7 @@ main() {
 
   nombre := "Minor"
   copia := clone nombre
-  movido := nombre
+  movido := nombre // WARNING: solo renombra nombre
   stdo.line("{copia} / {movido}")
 
   x! := 2.5

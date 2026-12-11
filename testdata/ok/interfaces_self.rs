@@ -86,7 +86,7 @@ impl Small {
         if !(value).is_some() {
             return false;
         }
-        return (value).unwrap().n == self.n;
+        return (value).as_ref().unwrap().n == self.n;
     }
 }
 

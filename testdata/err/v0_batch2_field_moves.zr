@@ -1,0 +1,37 @@
+struct Small { n: i32 }
+struct S { a: text; b!: text; c?: text }
+keep(x: *text) {}
+keepOptional(x: *text?) {}
+read(x: S) {}
+
+small() {
+  a := Small { n: 1 }
+  b := a // WARNING: solo renombra a
+  stdo.line(a.n) // ERROR: a ya no tiene valor
+  stdo.line(b.n)
+}
+fieldRead() {
+  s := S { a: "a", b: "b" }
+  keep(s.a)
+  stdo.line(s.a) // ERROR: falta a
+}
+wholeRead() {
+  s := S { a: "a", b: "b" }
+  keep(s.a)
+  read(s) // ERROR: falta a
+}
+fixed() {
+  s := S { a: "a", b: "b" }
+  keep(s.b)
+  stdo.line(s.b) // ERROR: falta b
+  s.b = "new" // ERROR: el campo es fijo
+}
+optional() {
+  s := S { a: "a", b: "b", c: "c" }
+  keepOptional(s.c)
+  stdo.line(s.c) // ERROR: falta c
+}
+borrowed(s: S) { keep(s.a) } // ERROR: no se puede entregar el campo a; usa clone
+exclusive(s: &S) { keep(s.a) } // ERROR: no se puede entregar el campo a; usa clone
+
+main() {}

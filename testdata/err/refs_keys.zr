@@ -10,5 +10,5 @@ main() {
  team := ref(Team { store: ref(r) })
  alias := team.store // ERROR: para otra llave escribe ref
  n := ref(1)
- lock(n) { other := n } // ERROR: para otra llave escribe ref
+ lock(n) { other := n } // ERROR: para otra llave escribe ref // WARNING: solo renombra n
 }

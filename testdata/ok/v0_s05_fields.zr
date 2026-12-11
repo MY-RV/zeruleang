@@ -4,34 +4,41 @@ keep(value: *text?) { stdo.line(value) }
 keepCount(value: *i32?) { stdo.line(value) }
 keepPart(value: *Part) { stdo.line(value.name) }
 borrow(user: User) {
-  keepPart(user.part) // WARNING: se clona
+  keepPart(clone user.part)
   stdo.line(user.part.name)
 }
 main() {
   user := User { nick: "nick", count: 7, part: Part { name: "old" }, fixed: "fixed" }
   keep(user.nick)
+  user.nick = nil
   stdo.line(user.nick == nil)
   keepCount(user.count)
+  user.count = nil
   stdo.line(user.count == nil)
   user.nick = "again"
   moved := user.nick
+  user.nick = nil
   stdo.line("{moved} {user.nick == nil}")
   old := user.part.replace(Part { name: "new" })
   stdo.line("{old.name} {user.part.name}")
   oldNick := user.nick.replace("restored")
   stdo.line("{oldNick == nil} {user.nick}")
-  fixed := user.fixed // WARNING: se clona
+  fixed := clone user.fixed
   stdo.line("{fixed} {user.fixed}")
   stdo.line(user.part.name.replace("n", "N"))
   optional: User? = User { nick: "nested", count: 8, part: Part { name: "inside" }, fixed: "constant" }
   if optional != nil {
-    keep(optional.nick)
-    keepCount(optional.count)
+    keep(clone optional.nick)
+    keepCount(clone optional.count)
+    optional.nick = nil
+    optional.count = nil
     stdo.line("{optional.nick == nil} {optional.count == nil}")
   }
   rows := [User { nick: "row", count: 9, part: Part { name: "row" }, fixed: "constant" }]
-  keep(rows[0].nick)
+  keep(rows[0].nick) // WARNING: el elemento sigue en el arreglo
   keepCount(rows[0].count)
+  rows[0].nick = nil
+  rows[0].count = nil
   stdo.line("{rows[0].nick == nil} {rows[0].count == nil}")
   borrow(user)
 }

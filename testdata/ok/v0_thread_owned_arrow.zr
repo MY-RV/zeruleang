@@ -1,0 +1,26 @@
+size(xs: i32[]): usize => xs.len()
+take(xs: *i32[]): usize { xs.push(3); return xs.len() }
+decorate(word: *text): text { word.push("!"); return word }
+main() {
+  x := 1
+  f := () => x
+  t := thread { stdo.line(f()) } // WARNING: bloque innecesario: escribe thread f(…)
+  t.wait()
+  stdo.line(x)
+
+  g := (n: i32) => n + x
+  direct := thread g(1)
+  stdo.line(direct.result())
+
+  values := [1]
+  a := async size(values)
+  stdo.line(a.result())
+  numbers := [2]
+  b := thread take(numbers)
+  stdo.line(b.result())
+
+  words := ["x"]
+  c := async decorate(words[0]) // WARNING: el elemento sigue en el arreglo
+  stdo.line(c.result())
+  stdo.line(words[0])
+}

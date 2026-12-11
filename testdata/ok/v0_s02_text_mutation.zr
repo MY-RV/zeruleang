@@ -18,10 +18,13 @@ main() {
   joined16 := b + c // WARNING: mezcla de codificaciones: se convierte a utf16
   joined32 := c + b // WARNING: mezcla de codificaciones: se convierte a utf32
   stdo.line("{joined8.len()} {joined16.len()} {joined32.len()}")
-  a[0] = 90u8
-  b[0] = 90u16
-  c[0] = 'Z'
-  stdo.line("{a[0]} {b[0]} {c[0]}")
+  bytes := a.toByte()
+  units16 := b.toRune()
+  units32 := c.toRune()
+  bytes[0] = 90u8
+  units16[0] = 'Z'
+  units32[0] = 'Z'
+  stdo.line("{bytes[0]} {units16[0]} {units32[0]}")
   a.clear()
   b.clear()
   c.clear()

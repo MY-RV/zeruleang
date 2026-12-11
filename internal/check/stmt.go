@@ -32,7 +32,19 @@ func (c *checker) block(b *syntax.Block) *ir.Block {
 	if b.Rescue != nil {
 		c.failureFrames = append(c.failureFrames, failed)
 	}
-	for _, s := range b.Stmts {
+	after, reads := c.liveViewAfter, c.liveViewReads
+	defer func() { c.liveViewAfter, c.liveViewReads = after, reads }()
+	next := make([]liveViews, len(b.Stmts)+1)
+	next[len(b.Stmts)] = after
+	if b.Rescue != nil {
+		next[len(b.Stmts)] = joinLiveViews(after, liveBeforeViewBlock(b.Rescue.Body, after, c.liveViewLoop))
+	}
+	for i := len(b.Stmts) - 1; i >= 0; i-- {
+		next[i] = liveBeforeViewStmt(b.Stmts[i], next[i+1], c.liveViewLoop)
+	}
+	for i, s := range b.Stmts {
+		c.liveViewAfter = next[i+1]
+		c.liveViewReads = joinLiveViews(next[i+1], viewReads(s))
 		if b.Arrow && (c.blockReturn == nil || !c.blockReturn.valueRequired) {
 			if r, ok := s.(*syntax.ReturnStmt); ok {
 				if call, ok := r.Value.(*syntax.Call); ok && (c.isOutputCall(call) || c.typeHint(call) == ir.Void) {
@@ -50,6 +62,7 @@ func (c *checker) block(b *syntax.Block) *ir.Block {
 		}
 	}
 	if b.Rescue != nil {
+		c.liveViewAfter = after
 		normal := c.st
 		c.failureFrames = c.failureFrames[:len(c.failureFrames)-1]
 		c.st = failed
@@ -116,6 +129,13 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		} else {
 			val = c.expr(s.Value, want)
 		}
+		if s.Type == nil && !s.Fixed && s.Name != "_" && val.Type() != ir.Invalid {
+			if id, ok := unparen(s.Value).(*syntax.Ident); ok && id.Name != s.Name {
+				if src := c.lookup(id.Name); src != nil && !src.v.Param && !(ir.IsPrimitive(src.v.Type) && !ir.IsText(src.v.Type)) {
+					c.warnf(s.Pos, "%s solo renombra %s; usa %s directamente", s.Name, id.Name, id.Name)
+				}
+			}
+		}
 		if g, ok := val.Type().(*ir.Group); ok {
 			if s.Type != nil {
 				c.assignable(val, want, s.Value.ExprPos())
@@ -147,7 +167,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			val = c.consume(val, s.Name, s.Value.ExprPos())
 		}
 		v := c.declare(s.Name, s.Pos, t, s.Fixed)
-		c.bindView(v, val)
+		c.bindView(v, val, s.Value.ExprPos())
 		c.bindCursor(v, val, s.Pos, true)
 		c.bindClosure(v, val, s.Pos)
 		return &ir.Let{Var: v, Value: val}
@@ -252,14 +272,18 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		case s.Value != nil && c.fn.Ret == ir.Void:
 			c.errf(s.Value.ExprPos(), "%s() no devuelve nada; quita el valor o declara el tipo: %s(): T", c.fn.Name, c.fn.Name)
 		case s.Value != nil:
+			closeViewExpr := c.openViewExpr(s.Value, c.fn.Ret, c.arrow == nil)
 			r.Value = c.ownedExpr(s.Value, c.fn.Ret)
+			closeViewExpr()
 			if ir.LazyCursorElem(r.Value.Type()) != nil {
 				r.Value = c.cursorReturn(r.Value, s.Value.ExprPos())
 				c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
 			} else {
 				c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
-				if _, tuple := r.Value.(*ir.TupleValue); !tuple {
+				if _, tuple := r.Value.(*ir.TupleValue); !tuple && c.arrow == nil {
 					r.Value = c.returnView(r.Value, s.Value.ExprPos())
+				} else if c.arrow != nil {
+					r.Value = c.consume(r.Value, "return", s.Value.ExprPos())
 				}
 			}
 		}
@@ -393,7 +417,8 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 			}
 			return nil
 		}
-		if ir.IsText(x.X.Type()) && !c.textCapability(x.X, target.Pos) {
+		if ir.IsText(x.X.Type()) {
+			c.errf(target.Pos, "el texto no se asigna por índice; usa push, pop o una copia de sus unidades")
 			return nil
 		}
 		c.mutable(x.X, target.Pos)
@@ -473,7 +498,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	}
 	if op == "=" {
 		if vi.v.IsView {
-			if !c.bindView(vi.v, val) {
+			if !c.bindView(vi.v, val, s.Value.ExprPos()) {
 				var loans []loan
 				if v, path := place(val); v != nil {
 					loans = []loan{{v, path, ""}}
@@ -713,6 +738,7 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 			}
 			if out.Kind == ir.LoopArray {
 				lc.borrowed, lc.borrowedPath = place(out.Iter)
+				_, lc.cursorLoans = c.viewOf(out.Iter)
 			}
 			out.Var = c.declare(s.Value, s.Pos, t, true)
 			c.varIterations[out.Var] = lc
@@ -739,7 +765,11 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 	if s.Kind == syntax.ForCond {
 		c.facts(s.Cond, true)
 	}
+	after, outer := c.liveViewAfter, c.liveViewLoop
+	c.liveViewLoop = loopLiveViews(s, after, outer)
+	c.liveViewAfter = c.liveViewLoop.repeat
 	out.Body = c.block(s.Body)
+	c.liveViewAfter, c.liveViewLoop = after, outer
 	c.loops = c.loops[:len(c.loops)-1]
 	c.pop()
 

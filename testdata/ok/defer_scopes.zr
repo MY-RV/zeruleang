@@ -12,7 +12,7 @@ main() {
   _text := "segundo"
   defer { stdo.line(_text) } // WARNING: bloque innecesario: escribe defer f(…)
   original := "vivo"
-  { defer { taken := original; stdo.line(taken) } }
+  { defer { taken := original; stdo.line(taken) } } // WARNING: solo renombra original
   stdo.line(original)
   xs := [1]
   add(xs)

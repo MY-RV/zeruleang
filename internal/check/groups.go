@@ -24,6 +24,8 @@ type paramSlot struct {
 	pos     syntax.Pos
 }
 type blockReturn struct {
+	returnsView     bool
+	views           []returnedBorrow
 	scope           *scope
 	valueRequired   bool
 	hasValue        bool
@@ -291,7 +293,11 @@ func (c *checker) groupLit(e *syntax.GroupLit, want ir.Type) ir.Expr {
 		}
 		names = append(names, f.Name)
 		ts = append(ts, x.Type())
-		x = c.consume(x, "el space", f.Pos)
+		if b, _ := c.viewOf(x); b == nil {
+			x = c.consume(x, "el space", f.Pos)
+		} else {
+			x = &ir.ViewValue{X: x, Mixed: b.Mixed}
+		}
 		xs = append(xs, x)
 	}
 	g := &ir.GroupValue{T: ir.GroupOf(names, ts), Elems: xs, Prepared: true}
@@ -358,6 +364,14 @@ func (c *checker) groupLocal(s *syntax.DeclStmt, x ir.Expr, g *ir.Group) ir.Stmt
 		field := c.declare(name, s.Pos, g.Types[i], s.Fixed)
 		vars = append(vars, field)
 		binding.Elems = append(binding.Elems, &ir.VarRef{Var: field})
+		b, loans := c.groupFieldView(x, i)
+		c.bindViewResult(field, b, loans, s.Value.ExprPos())
+		if field.IsView {
+			if c.viewNames == nil {
+				c.viewNames = map[*ir.Var]string{}
+			}
+			c.viewNames[field] = s.Name + "." + g.Names[i]
+		}
 		if literal {
 			out.Stmts = append(out.Stmts, &ir.Let{Var: field, Value: gv.Elems[i]})
 		}
@@ -397,6 +411,8 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 		}
 		if s.Define {
 			vars[idx] = c.declare(n.Text, n.Pos, g.Types[idx], false)
+			b, loans := c.groupFieldView(x, idx)
+			c.bindViewResult(vars[idx], b, loans, n.Pos)
 		} else {
 			vi := c.lookup(n.Text)
 			if vi == nil {
@@ -425,11 +441,12 @@ func (c *checker) blockValue(e *syntax.BlockExpr, want ir.Type, required bool) i
 	}
 	ctx := c.returnContext(e.Body.Label, want, true, false, e.Pos)
 	ctx.valueRequired = required
+	ctx.returnsView = c.viewExprs[e]
 	ctx.explicit = explicit != ir.Invalid
 	body := c.block(e.Body)
 	c.finishValue(ctx, body, explicit, e.Pos, "el bloque puede terminar sin valor", !required)
 	c.closeReturn(ctx)
-	return &ir.BlockExpr{T: ctx.want, Body: body, Label: ctx.label, ValueOrError: valueOrErrorReturns(ctx)}
+	return c.finishViewExpr(ctx, &ir.BlockExpr{T: ctx.want, Body: body, Label: ctx.label, ValueOrError: valueOrErrorReturns(ctx)})
 }
 func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 	ctx := c.blockReturn
@@ -463,7 +480,9 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 			}
 			want = ir.TupleOf(elems...)
 		}
+		closeViewExpr := c.openViewExpr(s.Value, want, ctx.returnsView)
 		r.Value = c.expr(s.Value, want)
+		closeViewExpr()
 		if ctx.want == ir.Void {
 			c.errf(s.Pos, "este scope no devuelve nada; quita el valor")
 		}
@@ -474,7 +493,13 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 			ctx.want = joinValueType(ctx.want, r.Value.Type())
 		}
 		c.assignable(r.Value, ctx.want, s.Pos)
-		if _, tuple := r.Value.(*ir.TupleValue); !tuple {
+		if ctx.returnsView && canReturnView(ctx.want) && r.Value.Type() == ctx.want {
+			var view *ir.BorrowResult
+			r.Value, view = c.returnedView(r.Value, s.Value.ExprPos(), false)
+			if r.Value.Type() != ir.Never {
+				ctx.views = append(ctx.views, returnedBorrow{pos: s.Value.ExprPos(), view: view, stmt: r})
+			}
+		} else if _, tuple := r.Value.(*ir.TupleValue); !tuple {
 			owner := "el bloque"
 			if ctx == c.taskReturn {
 				owner = "return"

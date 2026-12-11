@@ -1,0 +1,42 @@
+branch(run: bool) {
+  a := [1]
+  view := a[..]
+  if run {
+    stdo.line(view.len())
+    a.push(2)
+  } else {
+    a.push(3)
+  }
+  stdo.line(a.len())
+}
+main() {
+  a := [1]
+  b := a[..]
+  stdo.line(b.len())
+  a.push(2)
+  stdo.line(a.len())
+
+  textValue := "ab"
+  view := textValue[..1]
+  stdo.line(view)
+  textValue.push("c")
+  stdo.line(textValue)
+
+  first := [1]
+  second := [2, 3]
+  tail := first[..]
+  first.push(4)
+  tail = second[..]
+  stdo.line("{first.len()} {tail.len()}")
+  branch(true)
+  branch(false)
+
+  once := [1]
+  borrowed := once[..]
+  for {
+    stdo.line(borrowed.len())
+    once.push(2)
+    break
+  }
+  stdo.line(once.len())
+}

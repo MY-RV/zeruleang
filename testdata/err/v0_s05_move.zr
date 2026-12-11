@@ -2,12 +2,12 @@ struct Job { name: text }
 keep(value: *text) {}
 main() {
   first := "owned"
-  second := first
+  second := first // WARNING: solo renombra first
   stdo.line(first) // ERROR: first ya no tiene valor: se movió a second
   mixed := "strict"
-  if true { keep(mixed) } else { moved := mixed }
+  if true { keep(mixed) } else { moved := mixed } // WARNING: solo renombra mixed
   stdo.line(mixed) // ERROR: mixed ya no tiene valor
   job := Job { name: "job" }
-  next := job
+  next := job // WARNING: solo renombra job
   stdo.line(job.name) // ERROR: job ya no tiene valor: se movió a next
 }

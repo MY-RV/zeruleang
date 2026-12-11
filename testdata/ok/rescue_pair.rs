@@ -65,7 +65,7 @@ fn zr_main() {
             println!("{}", (err).as_ref().unwrap());
             continue '__zr_blk_0;
         }
-        println!("{}", (report).unwrap().code);
+        println!("{}", (report).as_ref().unwrap().code);
     }
 }
 

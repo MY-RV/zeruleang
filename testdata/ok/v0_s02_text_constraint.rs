@@ -198,11 +198,6 @@ fn forward<T: ::std::clone::Clone + 'static + crate::__zr_text::Utf>(s: &T) -> S
 fn change<T: ::std::clone::Clone + 'static + crate::__zr_text::Utf>(s: &mut T) {
     { let __zr_tmp_0 = crate::__zr_text::Source::text(&(<T as crate::__zr_text::Utf>::from_text(&("!".to_string())))); let __zr_tmp_1 = &mut (*(s)); crate::__zr_text::Utf::text_push(__zr_tmp_1, &__zr_tmp_0);  };
     println!("{}", ({ let __zr_tmp_2 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_2) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    {
-        let __zr_tmp_3 = (crate::__zr_text::Source::units(s))[(0) as usize];
-        let __zr_tmp_4 = (0) as usize;
-         crate::__zr_text::Utf::text_set(&mut (*(s)), __zr_tmp_4, __zr_tmp_3);
-    }
 }
 
 fn main() { zr_rt::run(zr_main) }

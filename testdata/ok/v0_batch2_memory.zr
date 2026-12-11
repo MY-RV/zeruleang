@@ -1,0 +1,46 @@
+struct S { n: i32; xs!: i32[]; a?: text; fixed!: text }
+struct Small { n: i32 }
+&S.bump() { this.n += 1 }
+keep(word: *text) { word.push("!"); stdo.line(word) }
+keepOptional(word: *text?) { stdo.line(word) }
+show(s: S) { stdo.line("{s.n} {s.xs.len()} {s.a}") }
+fromBorrow(s: S) { keep(clone s.fixed) }
+fromExclusive(s: &S) { keep(clone s.fixed) }
+
+main() {
+  xs! := [1]
+  xs.push(2)
+  xs[0] += 2
+  stdo.line("{xs[0]} {xs.len()}")
+  s! := S { n: 1, xs: [1], a: "optional", fixed: "fixed" }
+  s.n = 2
+  s.bump()
+  s.xs.push(2)
+  keepOptional(s.a)
+  s.a = nil
+  show(s)
+  fromBorrow(s)
+  fromExclusive(s)
+  keep(s.fixed)
+  stdo.line(s.n)
+
+  words := ["x"]
+  keep(words[0]) // WARNING: el elemento sigue en el arreglo
+  stdo.line(words[0])
+
+  a := [1]
+  b := a // WARNING: solo renombra a
+  stdo.line(b.len())
+  c! := b
+  c.push(2)
+  typed: i32[] = c
+  existing := [0]
+  existing = typed
+  stdo.line(existing.len())
+  n := 7
+  m := n
+  stdo.line("{n} {m}")
+  first := Small { n: 42 }
+  second := first // WARNING: solo renombra first
+  stdo.line(second.n)
+}

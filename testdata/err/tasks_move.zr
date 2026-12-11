@@ -6,16 +6,16 @@ borrowedResult(t: Async<i32>) {
 }
 main() {
   content := "dueño"
-  t := async { return content } // WARNING: content se clona
-  stdo.line(content)
+  t := async { return content }
+  stdo.line(content) // ERROR: content ya no tiene valor
   stdo.line(t.result())
   t.wait() // ERROR: ya no tiene valor
   value := "nested"
-  outer := async { return (async { return value }).result() } // WARNING: tarea huérfana // WARNING: value se clona
-  stdo.line(value)
+  outer := async { return (async { return value }).result() } // WARNING: tarea huérfana
+  stdo.line(value) // ERROR: value ya no tiene valor
   x := "rescue"
   {
-    child := async { return x } // WARNING: tarea huérfana // WARNING: x se clona
+    child := async { return x } // WARNING: tarea huérfana
     raise "algo"
-  } rescue(e) { stdo.line(x) }
+  } rescue(e) { stdo.line(x) } // ERROR: x ya no tiene valor
 }

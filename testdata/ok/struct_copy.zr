@@ -4,10 +4,12 @@ struct Point { x: i32; y!: bool }
 copy(p: *Point): Point { return p }
 main() {
   p! := Point { x: 4, y: true }
-  q := p
-  r := copy(p)
+  q := clone p
+  r := copy(clone p)
   q.inc()
-  stdo.line("{p.get()} {p.x} {q.x} {r.x}")
+  before := p.x
+  got := p.get()
+  stdo.line("{before} {got} {q.x} {r.x}")
   q.x = 9
   stdo.line(q.x)
 }

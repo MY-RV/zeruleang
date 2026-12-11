@@ -22,7 +22,7 @@ main() {
   if err != nil { return }
   stdo.line("{a.same()} {a.copy()} {a.value()} {E:values().len()}")
   box := Box { e: a }
-  box2 := box
+  box2 := clone box
   stdo.line("{box.e} {box2.e}")
   stdo.line("{f(true)} {f(false)}")
   s := "a"

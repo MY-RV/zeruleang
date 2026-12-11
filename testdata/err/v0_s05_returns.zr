@@ -1,19 +1,5 @@
-head(a: text, b: text): text {
-  return a[..1] // ERROR: devuelve un valor: con varios préstamos de entrada no se sabe de cuál viene
-}
 pick(a: text, b: text, choose: bool): text {
   if choose { return a.trim() } // ERROR: devuelve un valor: con varios préstamos de entrada no se sabe de cuál viene
   return b.trim() // ERROR: devuelve un valor: con varios préstamos de entrada no se sabe de cuál viene
-}
-array(a: i32[], b: i32[]): i32[] {
-  return a[..1] // ERROR: devuelve un valor: con varios préstamos de entrada no se sabe de cuál viene
-}
-struct Point { x: i32 }
-small(p: Point, a: text): text {
-  return a[..1] // ERROR: devuelve un valor: con varios préstamos de entrada no se sabe de cuál viene
-}
-struct Holder { name: text }
-Holder.view(a: text): text {
-  return a[..1] // ERROR: devuelve un valor: con varios préstamos de entrada no se sabe de cuál viene
 }
 main() {}

@@ -14,10 +14,10 @@ main() {
   stdo.line("{moved.text} {t.right.text}")
   t.left = Leaf { text: "new" }
   stdo.line("{t.left.text()} {copied.left.text()}")
-  id := t.id // WARNING: t.id se clona
+  id := clone t.id
   stdo.line("{id} {t.copyId()}")
   stdo.line(take(t.left))
   t.left = Leaf { text: "again" }
-  final := t
+  final := t // WARNING: solo renombra t
   stdo.line(final.left.text)
 }

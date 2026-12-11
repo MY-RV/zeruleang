@@ -35,7 +35,7 @@ exclusive() {
 alias(): () => text {
   content := "owned"
   f := () => "{content}"
-  g := f
+  g := f // WARNING: solo renombra f
   stdo.line(content) // ERROR: content ya no tiene valor
   return g
 }
@@ -54,7 +54,7 @@ loopMove() {
     content := "owned"
     f := () => {
       for j in 0..2 {
-        t := content // ERROR: se mueve dentro del for
+        t := content // ERROR: se mueve dentro del for // WARNING: solo renombra content
         stdo.line(t)
       }
     }

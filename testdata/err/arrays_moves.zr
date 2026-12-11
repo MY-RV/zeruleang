@@ -1,7 +1,7 @@
 keep(xs: *i32[]) { }
 main() {
   xs := [1]
-  ys := xs
+  ys := xs // WARNING: solo renombra xs
   stdo.line(xs.len()) // ERROR: xs ya no tiene valor
   keep(ys) // WARNING: ys se clona
   stdo.line(ys.len())
@@ -21,15 +21,15 @@ main() {
   }
   outer := [3]
   for i in 0..2 {
-    moved := outer // ERROR: outer se mueve dentro del for
+    moved := outer // ERROR: outer se mueve dentro del for // WARNING: solo renombra outer
   }
   branch := [4]
-  if true { movedBranch := branch }
+  if true { movedBranch := branch } // WARNING: solo renombra branch
   stdo.line(branch.len()) // ERROR: branch ya no tiene valor
   live := [5]
   for v in live {
     live.push(6) // ERROR: préstamo
     live[0] = 7 // ERROR: préstamo
-    gone := live // ERROR: préstamo
+    gone := live // ERROR: préstamo // WARNING: solo renombra live
   }
 }

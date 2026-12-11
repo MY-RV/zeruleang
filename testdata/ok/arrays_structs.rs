@@ -85,7 +85,7 @@ fn zr_main() {
     }
     println!("{} {}", (snapshot)[(0) as usize].name, (jobs)[(0) as usize].name);
     let mut counts: Vec<Count> = vec![Count { value: 1 }, Count { value: 2 }];
-    let mut count: Count = (counts)[(0) as usize];
+    let mut count: Count = (counts)[(0) as usize].clone();
     count.value += 1;
     println!("{} {}", (counts)[(0) as usize].value, count.value);
     for c in (&(counts)).iter() {

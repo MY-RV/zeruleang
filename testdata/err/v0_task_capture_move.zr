@@ -1,0 +1,34 @@
+read(xs: i32[]) { stdo.line(xs.len()) }
+take(xs: *i32[]) { xs.push(3) }
+main() {
+  direct := [1]
+  a := async read(direct)
+  stdo.line(direct.len()) // ERROR: direct ya no tiene valor
+  a.wait()
+
+  owned := [1]
+  b := thread take(owned)
+  stdo.line(owned.len()) // ERROR: owned ya no tiene valor
+  b.wait()
+
+  background := [1]
+  c := async { stdo.line(background.len()) } // WARNING: bloque innecesario: escribe async f(…)
+  stdo.line(background.len()) // ERROR: background ya no tiene valor
+  c.wait()
+
+  parallel := [1]
+  d := thread { stdo.line(parallel.len()) } // WARNING: bloque innecesario: escribe thread f(…)
+  stdo.line(parallel.len()) // ERROR: parallel ya no tiene valor
+  d.wait()
+
+  owner := [1, 2]
+  view := owner[..]
+  e := async read(view) // ERROR: la tarea no puede capturar una vista prestada
+  e.wait()
+
+  n := 1
+  f := () => n
+  job := thread { stdo.line(f()) } // WARNING: bloque innecesario: escribe thread f(…)
+  stdo.line(f()) // ERROR: f ya no tiene valor
+  job.wait()
+}

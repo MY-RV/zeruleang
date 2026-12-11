@@ -664,152 +664,146 @@ async fn zr_main() {
         __zr_read_32
     });
     let t: crate::zr_rt::Task<i32> = {
-        let mut __zr_task_arg_4 = {
-            let __zr_access_key_33 = (r).clone();
-            let mut __zr_access_34 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_33).inner).n, "__zr_access_key_33.n"));
-            let __zr_borrow_35 = &mut *__zr_access_34;
-            let __zr_read_36 = ((*__zr_borrow_35)).clone();
-            __zr_read_36
-        };
+        let mut __zr_task_arg_4 = { let __zr_read_key_33 = (r).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_33).inner).n, "__zr_read_key_33.n")); let value = (*guard).clone(); value };
         crate::zr_rt::spawn_fn(move || echo(__zr_task_arg_4))
     };
     {
-        let __zr_access_key_37 = (r).clone();
-        let mut __zr_access_38 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_37).inner).n, "__zr_access_key_37.n"));
-        let __zr_borrow_39 = &mut *__zr_access_38;
-        (*__zr_borrow_39) = 9;
+        let __zr_access_key_34 = (r).clone();
+        let mut __zr_access_35 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_34).inner).n, "__zr_access_key_34.n"));
+        let __zr_borrow_36 = &mut *__zr_access_35;
+        (*__zr_borrow_36) = 9;
     }
     println!("{}", (t).result().await);
-    println!("{}", { let __zr_read_key_40 = (r).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_40).inner).n, "__zr_read_key_40.n")); let value = (*guard).clone(); value });
+    println!("{}", { let __zr_read_key_37 = (r).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_37).inner).n, "__zr_read_key_37.n")); let value = (*guard).clone(); value });
     let c: crate::zr_rt::Shared<Counter> = crate::zr_rt::Shared::new(Counter { n: 0 });
     {
-        let __zr_key_42 = (c).clone();
-        let mut __zr_lock_41 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_42).inner), "__zr_key_42"));
-        let __zr_locked_43 = &mut *__zr_lock_41;
+        let __zr_key_39 = (c).clone();
+        let mut __zr_lock_38 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_39).inner), "__zr_key_39"));
+        let __zr_locked_40 = &mut *__zr_lock_38;
         {
-            let mut __zr_pending_47: ::std::option::Option<(crate::zr_rt::Shared<Counter>,)> = ::std::option::Option::None;
-            let __zr_once_51 = crate::zr_rt::Once;
-            let mut __zr_result_52 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                ::std::mem::drop(__zr_once_51);
-                __zr_pending_47 = ::std::option::Option::Some(((c).clone(),));
-                (*__zr_locked_43).add(1);
+            let mut __zr_pending_44: ::std::option::Option<(crate::zr_rt::Shared<Counter>,)> = ::std::option::Option::None;
+            let __zr_once_48 = crate::zr_rt::Once;
+            let mut __zr_result_49 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+                ::std::mem::drop(__zr_once_48);
+                __zr_pending_44 = ::std::option::Option::Some(((c).clone(),));
+                (*__zr_locked_40).add(1);
             }));
-            let __zr_failed_53 = __zr_result_52.is_err();
-            let mut __zr_cleanup_result_54: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-            if let ::std::option::Option::Some((mut __zr_deferred_44,)) = __zr_pending_47.take() {
-                crate::zr_rt::cleanup(&mut __zr_cleanup_result_54, __zr_failed_53, || {
-                    let mut __zr_deferred_44 = __zr_deferred_44;
-                    (*__zr_locked_43).add(2);
+            let __zr_failed_50 = __zr_result_49.is_err();
+            let mut __zr_cleanup_result_51: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+            if let ::std::option::Option::Some((mut __zr_deferred_41,)) = __zr_pending_44.take() {
+                crate::zr_rt::cleanup(&mut __zr_cleanup_result_51, __zr_failed_50, || {
+                    let mut __zr_deferred_41 = __zr_deferred_41;
+                    (*__zr_locked_40).add(2);
                 });
             }
-            if let ::std::result::Result::Err(__zr_cleanup_failure_55) = __zr_cleanup_result_54 { __zr_result_52 = ::std::result::Result::Err(__zr_cleanup_failure_55); }
-            match __zr_result_52 {
-                Ok(__zr_tmp_49) => {
-                    __zr_tmp_49
+            if let ::std::result::Result::Err(__zr_cleanup_failure_52) = __zr_cleanup_result_51 { __zr_result_49 = ::std::result::Result::Err(__zr_cleanup_failure_52); }
+            match __zr_result_49 {
+                Ok(__zr_tmp_46) => {
+                    __zr_tmp_46
                 },
-                Err(__zr_tmp_50) => {
-                    ::std::panic::resume_unwind(__zr_tmp_50)
+                Err(__zr_tmp_47) => {
+                    ::std::panic::resume_unwind(__zr_tmp_47)
                 },
             }
         }
     };
     println!("{}", {
-        let mut __zr_access_56 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(c).inner), "c"));
-        let __zr_borrow_57 = &mut *__zr_access_56;
-        (*__zr_borrow_57).get()
+        let mut __zr_access_53 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(c).inner), "c"));
+        let __zr_borrow_54 = &mut *__zr_access_53;
+        (*__zr_borrow_54).get()
     });
-    '__zr_blk_58: for i in 0..4 {
+    '__zr_blk_55: for i in 0..4 {
         {
-            let __zr_key_60 = (c).clone();
-            let mut __zr_lock_59 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_60).inner), "__zr_key_60"));
-            let __zr_locked_61 = &mut *__zr_lock_59;
+            let __zr_key_57 = (c).clone();
+            let mut __zr_lock_56 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_57).inner), "__zr_key_57"));
+            let __zr_locked_58 = &mut *__zr_lock_56;
             {
-                (*__zr_locked_61).add(1);
+                (*__zr_locked_58).add(1);
                 if i == 1 {
-                    break '__zr_blk_58;
+                    break '__zr_blk_55;
                 }
             }
         };
     }
     {
-        let __zr_key_63 = (c).clone();
-        let mut __zr_lock_62 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_63).inner), "__zr_key_63"));
-        let __zr_locked_64 = &mut *__zr_lock_62;
+        let __zr_key_60 = (c).clone();
+        let mut __zr_lock_59 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_60).inner), "__zr_key_60"));
+        let __zr_locked_61 = &mut *__zr_lock_59;
         {
-            (*__zr_locked_64).add(10);
+            (*__zr_locked_61).add(10);
         }
     };
     println!("{}", {
-        let mut __zr_access_65 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(c).inner), "c"));
-        let __zr_borrow_66 = &mut *__zr_access_65;
-        (*__zr_borrow_66).get()
+        let mut __zr_access_62 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(c).inner), "c"));
+        let __zr_borrow_63 = &mut *__zr_access_62;
+        (*__zr_borrow_63).get()
     });
     {
-        let __zr_key_68 = (c).clone();
-        let mut __zr_lock_67 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_68).inner), "__zr_key_68"));
-        let __zr_locked_69 = &mut *__zr_lock_67;
+        let __zr_key_65 = (c).clone();
+        let mut __zr_lock_64 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_65).inner), "__zr_key_65"));
+        let __zr_locked_66 = &mut *__zr_lock_64;
         {
             match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                (*__zr_locked_69).add(1);
+                (*__zr_locked_66).add(1);
                 crate::zr_rt::fail(&("fallo").to_string(), None);
             })) {
-                Ok(__zr_tmp_71) => {
-                    __zr_tmp_71
+                Ok(__zr_tmp_68) => {
+                    __zr_tmp_68
                 },
-                Err(__zr_tmp_72) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_72.as_ref()) };
+                Err(__zr_tmp_69) => {
+                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_69.as_ref()) };
                     println!("{}", e);
                 },
             }
         }
     };
     {
-        let __zr_key_74 = (c).clone();
-        let mut __zr_lock_73 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_74).inner), "__zr_key_74"));
-        let __zr_locked_75 = &mut *__zr_lock_73;
+        let __zr_key_71 = (c).clone();
+        let mut __zr_lock_70 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_71).inner), "__zr_key_71"));
+        let __zr_locked_72 = &mut *__zr_lock_70;
         {
-            (*__zr_locked_75).add(2);
+            (*__zr_locked_72).add(2);
         }
     };
     println!("{}", {
-        let mut __zr_access_76 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(c).inner), "c"));
-        let __zr_borrow_77 = &mut *__zr_access_76;
-        (*__zr_borrow_77).get()
+        let mut __zr_access_73 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(c).inner), "c"));
+        let __zr_borrow_74 = &mut *__zr_access_73;
+        (*__zr_borrow_74).get()
     });
     let leases: crate::zr_rt::Shared<Leases> = crate::zr_rt::Shared::new(Leases { items: vec![Lease { __zr_payload_7: ::std::option::Option::Some(__zr_fields_6 { id: 1 }) }] });
     println!("{}", {
-        let __zr_access_key_78 = (leases).clone();
-        let mut __zr_access_79 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_78).inner).items, "__zr_access_key_78.items"));
-        let __zr_borrow_80 = &mut *__zr_access_79;
-        let __zr_read_81 = (((*__zr_borrow_80)).len());
-        __zr_read_81
+        let __zr_access_key_75 = (leases).clone();
+        let mut __zr_access_76 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_75).inner).items, "__zr_access_key_75.items"));
+        let __zr_borrow_77 = &mut *__zr_access_76;
+        let __zr_read_78 = (((*__zr_borrow_77)).len());
+        __zr_read_78
     });
     println!("{}", {
-        let __zr_access_key_82 = (leases).clone();
-        let mut __zr_access_83 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_82).inner).items, "__zr_access_key_82.items"));
-        let __zr_borrow_84 = &mut *__zr_access_83;
-        let __zr_read_85 = ((*__zr_borrow_84))[(0) as usize].id;
-        __zr_read_85
+        let __zr_access_key_79 = (leases).clone();
+        let mut __zr_access_80 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_79).inner).items, "__zr_access_key_79.items"));
+        let __zr_borrow_81 = &mut *__zr_access_80;
+        let __zr_read_82 = ((*__zr_borrow_81))[(0) as usize].id;
+        __zr_read_82
     } + {
-        let __zr_access_key_86 = (leases).clone();
-        let mut __zr_access_87 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_86).inner).items, "__zr_access_key_86.items"));
-        let __zr_borrow_88 = &mut *__zr_access_87;
-        let __zr_read_89 = ((*__zr_borrow_88))[(0) as usize].id;
-        __zr_read_89
+        let __zr_access_key_83 = (leases).clone();
+        let mut __zr_access_84 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_83).inner).items, "__zr_access_key_83.items"));
+        let __zr_borrow_85 = &mut *__zr_access_84;
+        let __zr_read_86 = ((*__zr_borrow_85))[(0) as usize].id;
+        __zr_read_86
     });
     {
-        let mut __zr_access_90 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(leases).inner).items, "leases.items"));
-        let __zr_borrow_91 = &mut *__zr_access_90;
-        inspect(&(*__zr_borrow_91))
+        let mut __zr_access_87 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(leases).inner).items, "leases.items"));
+        let __zr_borrow_88 = &mut *__zr_access_87;
+        inspect(&(*__zr_borrow_88))
     };
     {
-        '__zr_blk_92: {
+        '__zr_blk_89: {
             let copied: Vec<Lease> = {
-                let __zr_access_key_93 = (leases).clone();
-                let mut __zr_access_94 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_93).inner).items, "__zr_access_key_93.items"));
-                let __zr_borrow_95 = &mut *__zr_access_94;
-                let __zr_read_96 = ((*__zr_borrow_95)).clone();
-                __zr_read_96
+                let __zr_access_key_90 = (leases).clone();
+                let mut __zr_access_91 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_90).inner).items, "__zr_access_key_90.items"));
+                let __zr_borrow_92 = &mut *__zr_access_91;
+                let __zr_read_93 = ((*__zr_borrow_92)).clone();
+                __zr_read_93
             };
             println!("{}", ((copied).len()));
         }
@@ -817,45 +811,45 @@ async fn zr_main() {
     println!("read done");
     let numbers: crate::zr_rt::Shared<Vec<i32>> = crate::zr_rt::Shared::new(vec![1]);
     {
-        let __zr_key_98 = (numbers).clone();
-        let mut __zr_lock_97 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_98).inner), "__zr_key_98"));
-        let __zr_locked_99 = &mut *__zr_lock_97;
+        let __zr_key_95 = (numbers).clone();
+        let mut __zr_lock_94 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_key_95).inner), "__zr_key_95"));
+        let __zr_locked_96 = &mut *__zr_lock_94;
         {
-            { let __zr_tmp_100 = 2; let __zr_tmp_101 = &mut ((*__zr_locked_99)); __zr_tmp_101.push(__zr_tmp_100);  };
+            { let __zr_tmp_97 = 2; let __zr_tmp_98 = &mut ((*__zr_locked_96)); __zr_tmp_98.push(__zr_tmp_97);  };
             {
-                let __zr_tmp_103 = (0) as usize;
-                let _ = &(((*__zr_locked_99))[__zr_tmp_103]);
-                let __zr_tmp_102 = 3;
-                ((*__zr_locked_99))[__zr_tmp_103] += __zr_tmp_102;
+                let __zr_tmp_100 = (0) as usize;
+                let _ = &(((*__zr_locked_96))[__zr_tmp_100]);
+                let __zr_tmp_99 = 3;
+                ((*__zr_locked_96))[__zr_tmp_100] += __zr_tmp_99;
             }
         }
     };
     println!("{}", {
-        let __zr_access_key_104 = (numbers).clone();
-        let mut __zr_access_105 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_104).inner), "__zr_access_key_104"));
-        let __zr_borrow_106 = &mut *__zr_access_105;
-        let __zr_read_107 = (((*__zr_borrow_106)).len());
-        __zr_read_107
+        let __zr_access_key_101 = (numbers).clone();
+        let mut __zr_access_102 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_101).inner), "__zr_access_key_101"));
+        let __zr_borrow_103 = &mut *__zr_access_102;
+        let __zr_read_104 = (((*__zr_borrow_103)).len());
+        __zr_read_104
     });
     println!("{}", {
-        let __zr_access_key_108 = (numbers).clone();
-        let mut __zr_access_109 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_108).inner), "__zr_access_key_108"));
-        let __zr_borrow_110 = &mut *__zr_access_109;
-        let __zr_read_111 = ((*__zr_borrow_110))[(0) as usize];
-        __zr_read_111
+        let __zr_access_key_105 = (numbers).clone();
+        let mut __zr_access_106 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_105).inner), "__zr_access_key_105"));
+        let __zr_borrow_107 = &mut *__zr_access_106;
+        let __zr_read_108 = ((*__zr_borrow_107))[(0) as usize];
+        __zr_read_108
     } + {
-        let __zr_access_key_112 = (numbers).clone();
-        let mut __zr_access_113 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_112).inner), "__zr_access_key_112"));
-        let __zr_borrow_114 = &mut *__zr_access_113;
-        let __zr_read_115 = ((*__zr_borrow_114))[(1) as usize];
-        __zr_read_115
+        let __zr_access_key_109 = (numbers).clone();
+        let mut __zr_access_110 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_access_key_109).inner), "__zr_access_key_109"));
+        let __zr_borrow_111 = &mut *__zr_access_110;
+        let __zr_read_112 = ((*__zr_borrow_111))[(1) as usize];
+        __zr_read_112
     });
     let taskKey: crate::zr_rt::Shared<Lease> = crate::zr_rt::Shared::new(Lease { __zr_payload_7: ::std::option::Option::Some(__zr_fields_6 { id: 7 }) });
     let work: crate::zr_rt::Task<()> = {
-        let mut __zr_capture_116 = taskKey;
+        let mut __zr_capture_113 = taskKey;
         crate::zr_rt::thread(move || async move {
-            '__zr_blk_117: {
-                println!("{}", { let __zr_read_key_118 = (__zr_capture_116).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_118).inner).id, "__zr_read_key_118.id")); let value = (*guard).clone(); value });
+            '__zr_blk_114: {
+                println!("{}", { let __zr_read_key_115 = (__zr_capture_113).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_115).inner).id, "__zr_read_key_115.id")); let value = (*guard).clone(); value });
                 println!("task");
             }
         })
@@ -867,9 +861,9 @@ async fn zr_main() {
         let mut __zr_task_key_20 = (callKey).clone();
         ::std::mem::drop(callKey);
         crate::zr_rt::thread_fn(move || {
-            let mut __zr_access_119 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_task_key_20).inner), "__zr_task_key_20"));
-            let __zr_borrow_120 = &mut *__zr_access_119;
-            (*__zr_borrow_120).get()
+            let mut __zr_access_116 = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_task_key_20).inner), "__zr_task_key_20"));
+            let __zr_borrow_117 = &mut *__zr_access_116;
+            (*__zr_borrow_117).get()
         })
     };
     println!("{}", (call).result().await);

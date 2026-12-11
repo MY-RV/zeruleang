@@ -1,12 +1,12 @@
 read8(s: text) {
   s.push("x") // ERROR: es una vista
   s.pop() // ERROR: es una vista
-  s[0] = 65u8 // ERROR: es una vista
+  s[0] = 65u8 // ERROR: el texto no se asigna por índice
 }
 read16(s: utf16) {
   s.push("x") // ERROR: es una vista
   s.pop() // ERROR: es una vista
-  s[0] = 65u16 // ERROR: es una vista
+  s[0] = 65u16 // ERROR: el texto no se asigna por índice
 }
 main() {
   a := "abc"
@@ -18,7 +18,7 @@ main() {
   b: utf16 = "abc"
   trimmed := b.trim()
   trimmed.push("x") // ERROR: es una vista
-  trimmed[0] = 65u16 // ERROR: es una vista
+  trimmed[0] = 65u16 // ERROR: el texto no se asigna por índice
   bytes := a.byte()
   bytes.push(1u8) // ERROR: es una vista
   c: utf32 = "abc"

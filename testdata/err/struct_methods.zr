@@ -10,8 +10,8 @@ exclusive(j: &Job) { j.name = "ok" }
 keep(j: *Job) { stdo.line(j.name) }
 main() {
   j! := Job:new()
-  j.edit() // ERROR: fija (!)
-  exclusive(j) // ERROR: fija (!)
+  j.edit()
+  exclusive(j)
   j.unknown() // ERROR: no tiene el método unknown
   Job:unknown() // ERROR: no tiene la función asociada unknown
   Job.edit() // ERROR: Job no existe

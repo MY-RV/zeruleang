@@ -1,20 +1,20 @@
 main() {
   a := "x"
-  b := a
+  b := a // WARNING: solo renombra a
   stdo.line(a)       // ERROR: a ya no tiene valor: se movió a b
   stdo.line(b)
   s := "y"
   for i in 0..3 {
-    t := s           // ERROR: s se mueve dentro del for
+    t := s           // ERROR: s se mueve dentro del for // WARNING: solo renombra s
     stdo.line(t)
   }
   u := "z"
   for {
-    v := u
+    v := u // WARNING: solo renombra u
     stdo.line(v)
     break
   }
   w := "w"
-  if true { x := w }
+  if true { x := w } // WARNING: solo renombra w
   stdo.line(w)       // ERROR: w ya no tiene valor
 }

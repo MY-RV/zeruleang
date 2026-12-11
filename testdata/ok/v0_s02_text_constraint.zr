@@ -24,7 +24,6 @@ forward<T: Utf>(s: T): text {
 change<T: Utf>(s: &T) {
   s.push("!")
   stdo.line(s.pop())
-  s[0] = s[0]
 }
 main() {
   a := " año "

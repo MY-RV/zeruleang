@@ -21,11 +21,11 @@ main() {
   points: Point?[] = [Point { x: 7 }, nil]
   p := points[0]
   if p != nil {
-    q := p
+    q := p // WARNING: solo renombra p
     stdo.line("{p.x} {q.x}")
   }
   flags := Flags {}
-  flags2 := flags
+  flags2 := clone flags
   stdo.line("{flags.active} {flags2.count}")
   flags.active = false
   if flags.active { stdo.line("error") } else { stdo.line("false") }

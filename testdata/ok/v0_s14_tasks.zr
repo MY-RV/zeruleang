@@ -21,7 +21,7 @@ main() {
  old = async value()
  old.wait()
  original := async value()
- alias := original
+ alias := original // WARNING: solo renombra original
  alias.wait()
  ignored := async value() // WARNING: tarea huérfana
  inspect(ignored)

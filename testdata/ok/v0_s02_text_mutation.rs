@@ -169,22 +169,28 @@ fn zr_main() {
     let joined16: crate::__zr_text::Utf16 = crate::__zr_text::Utf16((format!("{}{}", crate::__zr_text::Source::text(&b[..]), crate::__zr_text::Source::text(&c[..]))).encode_utf16().collect());
     let joined32: crate::__zr_text::Utf32 = crate::__zr_text::Utf32((format!("{}{}", crate::__zr_text::Source::text(&c[..]), crate::__zr_text::Source::text(&b[..]))).chars().collect());
     println!("{} {} {}", (&joined8).len(), (&joined16[..]).len(), (&joined32[..]).len());
+    let mut bytes: Vec<u8> = (&a).as_bytes().to_vec();
+    let mut units16: Vec<char> = (crate::__zr_text::Source::text(&b[..])).chars().collect::<Vec<char>>();
+    let mut units32: Vec<char> = (crate::__zr_text::Source::text(&c[..])).chars().collect::<Vec<char>>();
     {
         let __zr_tmp_33 = 90u8;
         let __zr_tmp_34 = (0) as usize;
-         crate::__zr_text::set8(&mut (a), __zr_tmp_34, __zr_tmp_33);
+        let _ = &((bytes)[__zr_tmp_34]);
+        (bytes)[__zr_tmp_34] = __zr_tmp_33;
     }
     {
-        let __zr_tmp_35 = 90u16;
+        let __zr_tmp_35 = '\u{5a}';
         let __zr_tmp_36 = (0) as usize;
-         crate::__zr_text::set16(&mut (b), __zr_tmp_36, __zr_tmp_35);
+        let _ = &((units16)[__zr_tmp_36]);
+        (units16)[__zr_tmp_36] = __zr_tmp_35;
     }
     {
         let __zr_tmp_37 = '\u{5a}';
         let __zr_tmp_38 = (0) as usize;
-         crate::__zr_text::set32(&mut (c), __zr_tmp_38, __zr_tmp_37);
+        let _ = &((units32)[__zr_tmp_38]);
+        (units32)[__zr_tmp_38] = __zr_tmp_37;
     }
-    println!("{} {} {}", ((&a).as_bytes())[(0) as usize], (&b[..])[(0) as usize], (&c[..])[(0) as usize]);
+    println!("{} {} {}", (bytes)[(0) as usize], (units16)[(0) as usize], (units32)[(0) as usize]);
     { let __zr_tmp_39 = &mut (a); __zr_tmp_39.clear() };
     { let __zr_tmp_40 = &mut (b); __zr_tmp_40.0.clear() };
     { let __zr_tmp_41 = &mut (c); __zr_tmp_41.0.clear() };

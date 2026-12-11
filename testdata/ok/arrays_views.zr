@@ -11,10 +11,10 @@ main() {
   stdo.line("{xs[0]} {added[0]} {added.len()}")
   words := ["ana", "bea"]
   for i, word in words {
-    saved := word
+    saved := word // WARNING: solo renombra word
     stdo.line("{i} {saved} {word}")
   }
-  words.push(words[0])
+  words.push(words[0]) // WARNING: el elemento sigue en el arreglo
   words[1] = words[0]
   stdo.line("{words[0]} {words[1]} {words[2]}")
   tail := "!"

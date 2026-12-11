@@ -28,7 +28,8 @@ main() {
   userMapped := items.map((n) => n * 2)
   userFiltered := items.filter((n) => n > 1)
   stdo.line("user-lists {userMapped[0]} {userMapped[2]} {userFiltered.len()} {userFiltered[0]}")
-  abstract: Iterable<i32> = items
+  itemsForAbstract := clone items
+  abstract: Iterable<i32> = itemsForAbstract
   stdo.line("abstract {abstract.contains(2)}")
   showAll<i32[]>(xs)
   showAll<Count>(items)

@@ -23,7 +23,7 @@ main() {
   _, checkedErr := checked: i32 { return maybe } // ERROR: puede estar vacío
   owned := "hola"
   defer { stdo.line(owned) } // WARNING: bloque innecesario: escribe defer f(…)
-  taken := owned // ERROR: defer pendiente
+  taken := owned // ERROR: defer pendiente // WARNING: solo renombra owned
   n, err := bad(true)
   if err == nil { stdo.line(n + 1) } // ERROR: puede estar vacío
 }

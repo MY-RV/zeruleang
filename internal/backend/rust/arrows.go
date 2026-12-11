@@ -20,6 +20,14 @@ func (e *emitter) functionBound(f *ir.Function, mode string) string {
 	}
 	return name + "(" + strings.Join(ps, ", ") + ") -> " + e.rustType(f.Ret, false)
 }
+func (e *emitter) functionObjectType(t *ir.Function, threadSafe bool) string {
+	bound := e.functionBound(t, t.Mode)
+	if threadSafe {
+		bound += " + Send"
+	}
+	return "::std::boxed::Box<dyn " + bound + ">"
+}
+
 func (e *emitter) functionReference(x *ir.FuncRef) string {
 	code := e.declarationName(x.Func)
 	if len(x.Func.TypeArgs) > 0 {
@@ -100,8 +108,8 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	e.sharedLocks = nil
 	defer func() { e.sharedLocks = oldLocks }()
 	// Una arrow es una frontera para return, labels y checked.
-	oldChecked, oldReceiver, oldAsync := e.checked, e.receiver, e.async
-	e.async = false
+	oldChecked, oldReceiver, oldAsync, oldReturning := e.checked, e.receiver, e.async, e.returning
+	e.async, e.returning = false, nil
 	oldCatches, oldLoops := e.catches, e.loopLabels
 	e.catches, e.loopLabels = nil, nil
 
@@ -117,7 +125,7 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	// El this capturado sigue siendo el receptor de la función exterior.
 	defer func() {
 		e.checked = oldChecked
-		e.async = oldAsync
+		e.async, e.returning = oldAsync, oldReturning
 		e.receiver = oldReceiver
 		e.catches, e.loopLabels = oldCatches, oldLoops
 	}()
@@ -135,7 +143,7 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	}
 	code := "::std::boxed::Box::new(" + prefix + "|" + strings.Join(ps, ", ") + "| " + body + ")"
 	if a.Own && oldAsync {
-		code = "(" + code + " as " + e.rustType(a.T, false) + ")"
+		code = "(" + code + " as " + e.functionObjectType(a.T, a.ThreadSafe) + ")"
 	}
 	if len(copies) > 0 {
 		code = "{ " + strings.Join(copies, " ") + " " + code + " }"

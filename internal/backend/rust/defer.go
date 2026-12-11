@@ -228,11 +228,13 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 		// A borrowed string can be rebound and release its old owner.
 		// Retain its immutable contents, so the cleanup slot does not prolong
 		// that owner's loan; reads still expose the original string view.
-		if v.IsView && ir.IsText(v.Type) {
+		if v.IsView && !v.MixedView && ir.IsText(v.Type) {
 			e.deferOwnedViews[v] = true
 		}
 		t := e.localType(v.Type)
-		if v.IsView && !e.deferOwnedViews[v] {
+		if v.MixedView {
+			t = e.viewType(v.Type, "'_", true)
+		} else if v.IsView && !e.deferOwnedViews[v] {
 			t = e.rustType(v.Type, true)
 		}
 		if _, ok := v.Type.(*ir.Function); ok {
@@ -491,13 +493,16 @@ func (e *emitter) plainDefers(b *ir.Block, targets []string) bool {
 		case *ir.Return:
 			code := "()"
 			typ := ir.Void
+			rustType := ""
 			if s.Value != nil {
 				code = e.fresh("return")
 				typ = s.Value.Type()
-				e.line("let %s = %s;", code, e.expr(s.Value, owned))
+				var value string
+				value, rustType = e.returnValue(s.Value, s.Label, s.Borrow)
+				e.line("let %s = %s;", code, value)
 			}
 			cleanup()
-			e.exitCode("return", s.Label, code, typ)
+			e.exitCode("return", s.Label, code, typ, rustType)
 			return true
 		default:
 			e.stmt(s)

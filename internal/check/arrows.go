@@ -194,6 +194,9 @@ func (c *checker) ownClosure(a *ir.Arrow, p syntax.Pos) {
 // Tasks and escaping closures take ownership at the same lexical capture boundary.
 func (c *checker) ownCapture(x ir.Expr, owner string, p syntax.Pos) ir.Expr {
 	v := root(x)
+	if owner == "la tarea" && ir.IsCopy(x.Type()) {
+		return x
+	}
 	if v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
 		if owner == "la tarea" {
 			c.errf(p, "la tarea no puede capturar el préstamo %s; crea clone %s antes de lanzarla o usa un parámetro *", v.Name, v.Name)
@@ -203,7 +206,13 @@ func (c *checker) ownCapture(x ir.Expr, owner string, p syntax.Pos) ir.Expr {
 		return x
 	}
 	if owner == "la tarea" {
-		return c.consumeCall(x, owner, p)
+		if view, _ := c.viewOf(x); view != nil && !view.Static {
+			c.errf(p, "la tarea no puede capturar una vista prestada; usa clone antes de lanzarla")
+			return x
+		}
+		old := c.ruleB
+		c.ruleB = false
+		defer func() { c.ruleB = old }()
 	}
 	return c.consume(x, owner, p)
 }
@@ -264,6 +273,12 @@ func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
 	for a, loans := range pending {
 		c.st.arrowLoans[a] = loans
 	}
+	if v.Type.Kind() == ir.KFunction && x != nil && c.closureBindings != nil {
+		c.closureBindings[v] = append(c.closureBindings[v], x)
+		if v.ThreadSafe && !c.threadTransferValue(x) {
+			c.errf(p, "thread no puede trasladar todas las funciones de %s; usa otra variable para esta función", v.Name)
+		}
+	}
 }
 func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 	fn := c.funcs[e.Name]
@@ -291,6 +306,10 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		c.checkConstraints(fn.TypeParams, ts, e.Pos)
 		fn = c.specialize(fn, sub)
 	}
+	if fn.ReturnBorrow != nil {
+		c.errf(e.Pos, "esta función devuelve una vista; llámala por su nombre o usa una arrow que devuelva clone")
+		return bad
+	}
 	if fn.CursorBorrow != nil || ir.LazyCursorElem(fn.Ret) != nil && fn.Ret.Kind() == ir.KIterator {
 		c.errf(e.Pos, "todavía no: valor de función que devuelve un iterador prestado o que espera; llama la función por su nombre")
 		return bad
@@ -298,7 +317,7 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 	fn = c.variadicFunctionReference(fn)
 	return &ir.FuncRef{Line: e.Pos.Line, Col: e.Pos.Col, Func: fn, T: ir.FunctionOf(fn.Params, fn.Ret, "")}
 }
-func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr {
+func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos, task bool) ir.Expr {
 	t, ok := fun.Type().(*ir.Function)
 	if !ok {
 		return nil
@@ -316,7 +335,11 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 		c.mutable(fun, p)
 	}
 	if mode == "*" {
-		fun = c.consume(fun, "la llamada", p)
+		if task {
+			fun = c.ownCapture(fun, "la tarea", p)
+		} else {
+			fun = c.consume(fun, "la llamada", p)
+		}
 	}
 	out := &ir.Invoke{Fun: fun, T: t, Mode: mode}
 	loanCount := len(c.loans)
@@ -324,7 +347,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 	c.borrowExpr(fun)
 	for i, param := range t.Params {
 		if param.Variadic {
-			out.Args = append(out.Args, c.variadicArgs(args[i:], param, "la llamada"))
+			out.Args = append(out.Args, c.variadicArgs(args[i:], param, "la llamada", task))
 			break
 		}
 		a := args[i]
@@ -340,7 +363,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 		}
 		c.assignable(x, want, a.ExprPos())
 		if param.Mode == "*" {
-			x = c.consumeCall(x, "la llamada", a.ExprPos())
+			x = c.transferArgument(x, "la llamada", a.ExprPos(), task)
 		} else if param.Mode == "&" {
 			c.mutable(x, a.ExprPos())
 			if v := root(x); v != nil {

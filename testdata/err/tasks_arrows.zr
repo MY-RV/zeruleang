@@ -6,9 +6,6 @@ borrowed(value: text) {
 main() {
  waiting := () => { t := async { return 1 }; return t.result() } // ERROR: todavía no: arrow que espera
  f := waited // ERROR: todavía no: valor de función que espera
- g := (x: i32) => x
- t := thread g(1) // ERROR: todavía no: thread no puede trasladar
- t.wait()
 }
 
 borrowedClosure(value: text) {

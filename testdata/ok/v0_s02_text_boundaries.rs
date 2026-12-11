@@ -158,8 +158,8 @@ mod zr_rt {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let mut a: String = String::from("año😀");
-    let mut b: crate::__zr_text::Utf16 = crate::__zr_text::Utf16((&[97u16, 241u16, 111u16, 55357u16, 56832u16]).to_vec());
+    let a: String = String::from("año😀");
+    let b: crate::__zr_text::Utf16 = crate::__zr_text::Utf16((&[97u16, 241u16, 111u16, 55357u16, 56832u16]).to_vec());
     let c: crate::__zr_text::Utf32 = crate::__zr_text::Utf32((&['\u{61}', '\u{f1}', '\u{6f}', '\u{1f600}']).to_vec());
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
@@ -198,141 +198,15 @@ fn zr_main() {
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             '__zr_blk_9: {
-                {
-                    let __zr_tmp_10 = 65u8;
-                    let __zr_tmp_11 = (1) as usize;
-                     crate::__zr_text::set8(&mut (a), __zr_tmp_11, __zr_tmp_10);
-                }
-            }
-        })) {
-            Ok(__zr_tmp_12) => {
-                __zr_tmp_12
-            },
-            Err(__zr_tmp_13) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_13.as_ref()) };
-                '__zr_blk_9: {
-                    println!("write8 start stopped");
-                }
-            },
-        }
-    };
-    {
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_15: {
-                {
-                    let __zr_tmp_16 = 177u8;
-                    let __zr_tmp_17 = (2) as usize;
-                     crate::__zr_text::set8(&mut (a), __zr_tmp_17, __zr_tmp_16);
-                }
-            }
-        })) {
-            Ok(__zr_tmp_18) => {
-                __zr_tmp_18
-            },
-            Err(__zr_tmp_19) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_19.as_ref()) };
-                '__zr_blk_15: {
-                    println!("write8 continuation stopped");
-                }
-            },
-        }
-    };
-    {
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_21: {
-                {
-                    let __zr_tmp_22 = 65u16;
-                    let __zr_tmp_23 = (3) as usize;
-                     crate::__zr_text::set16(&mut (b), __zr_tmp_23, __zr_tmp_22);
-                }
-            }
-        })) {
-            Ok(__zr_tmp_24) => {
-                __zr_tmp_24
-            },
-            Err(__zr_tmp_25) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_25.as_ref()) };
-                '__zr_blk_21: {
-                    println!("write16 high stopped");
-                }
-            },
-        }
-    };
-    {
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_27: {
-                {
-                    let __zr_tmp_28 = 65u16;
-                    let __zr_tmp_29 = (4) as usize;
-                     crate::__zr_text::set16(&mut (b), __zr_tmp_29, __zr_tmp_28);
-                }
-            }
-        })) {
-            Ok(__zr_tmp_30) => {
-                __zr_tmp_30
-            },
-            Err(__zr_tmp_31) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_31.as_ref()) };
-                '__zr_blk_27: {
-                    println!("write16 low stopped");
-                }
-            },
-        }
-    };
-    {
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_33: {
-                {
-                    let __zr_tmp_34 = 255u8;
-                    let __zr_tmp_35 = (0) as usize;
-                     crate::__zr_text::set8(&mut (a), __zr_tmp_35, __zr_tmp_34);
-                }
-            }
-        })) {
-            Ok(__zr_tmp_36) => {
-                __zr_tmp_36
-            },
-            Err(__zr_tmp_37) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_37.as_ref()) };
-                '__zr_blk_33: {
-                    println!("invalid8 stopped");
-                }
-            },
-        }
-    };
-    {
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_39: {
-                {
-                    let __zr_tmp_40 = 55357u16;
-                    let __zr_tmp_41 = (0) as usize;
-                     crate::__zr_text::set16(&mut (b), __zr_tmp_41, __zr_tmp_40);
-                }
-            }
-        })) {
-            Ok(__zr_tmp_42) => {
-                __zr_tmp_42
-            },
-            Err(__zr_tmp_43) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_43.as_ref()) };
-                '__zr_blk_39: {
-                    println!("invalid16 stopped");
-                }
-            },
-        }
-    };
-    {
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_45: {
                 println!("{}", crate::__zr_text::Source::text(crate::__zr_text::slice32(&c[..], (0) as usize, Some((99) as usize))));
             }
         })) {
-            Ok(__zr_tmp_46) => {
-                __zr_tmp_46
+            Ok(__zr_tmp_10) => {
+                __zr_tmp_10
             },
-            Err(__zr_tmp_47) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_47.as_ref()) };
-                '__zr_blk_45: {
+            Err(__zr_tmp_11) => {
+                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_11.as_ref()) };
+                '__zr_blk_9: {
                     println!("slice32 bounds stopped");
                 }
             },

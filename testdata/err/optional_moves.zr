@@ -1,13 +1,13 @@
 main() {
   s: text? = "hola"
-  t := s
+  t := s // WARNING: solo renombra s
   stdo.line(s)                    // ERROR: s ya no tiene valor
   if t != nil {
-    content := t
+    content := t // WARNING: solo renombra t
     stdo.line(t)                  // ERROR: t ya no tiene valor
   }
   e := error("falló")
-  f := e
+  f := e // WARNING: solo renombra e
   stdo.line(e)                    // ERROR: e ya no tiene valor
 }
 

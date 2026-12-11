@@ -3,7 +3,7 @@ struct Outer { left: Inner; right: Inner }
 use(o: Outer) { stdo.line(o.right.text) }
 main() {
   a := Inner { text: "a" }
-  b := a
+  b := a // WARNING: solo renombra a
   stdo.line(a.text) // ERROR: ya no tiene valor
   c := Outer { left: b, right: Inner { text: "r" } }
   stdo.line(b.text) // ERROR: ya no tiene valor
@@ -19,7 +19,7 @@ main() {
   c.right.text = "restored"
   use(c)
   for _ in 0..2 {
-    saved := c // ERROR: se mueve dentro del for
+    saved := c // ERROR: se mueve dentro del for // WARNING: solo renombra c
   }
 }
 ownedText(s: *text) {
@@ -38,6 +38,6 @@ partialLoop() {
 }
 branchMove(c: bool) {
   i := Inner { text: "branch" }
-  if c { saved := i }
+  if c { saved := i } // WARNING: solo renombra i
   stdo.line(i.text) // ERROR: ya no tiene valor
 }

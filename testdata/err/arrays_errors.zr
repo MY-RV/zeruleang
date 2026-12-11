@@ -20,8 +20,7 @@ main() {
   stdo.line("{xs}") // ERROR: todavía no: imprimir un array
   inclusive := xs[0..=1] // ERROR: todavía no
   fixed! := [1]
-  fixed.push(2) // ERROR: fija
-  fixed[0] += 1 // ERROR: fija
+  fixed = [2] // ERROR: fija
   for i, v in 0..2 { } // ERROR: en un rango usa
   for v in 3 { } // ERROR: array
   xs += [3] // ERROR: no aplica

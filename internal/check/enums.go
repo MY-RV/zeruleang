@@ -64,7 +64,7 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 				name = "_" + name
 			}
 			reserved[name] = true
-			data = &ir.Struct{Name: name, Small: true, Module: c.module, Vis: en.Vis}
+			data = &ir.Struct{Name: name, Small: true, EnumData: true, Module: c.module, Vis: en.Vis}
 			for _, f := range d.Fields {
 				if data.FieldByName(f.Name) != nil {
 					c.errf(f.Pos, "campo %s repetido en %s", f.Name, en.Name)

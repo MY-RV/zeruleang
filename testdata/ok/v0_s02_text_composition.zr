@@ -17,7 +17,7 @@ main() {
   key := ref(a, { autolock: true })
   key.push("!")
   stdo.line("{key.len()} {key.pop()}")
-  key[0] = 65u16
+  lock(key) { key.clear(); key.push("Aaño ") }
   stdo.line(Text:toUtf8(key))
   lock(key) {
     v := key.trim()
@@ -45,6 +45,6 @@ main() {
   defer# { stdo.line("{view16} {view32}") }
   count := Counter { n: 0 }
   rows: utf16[] = ["A"]
-  rows[indexOnce(count)][indexOnce(count)] += 1u16
+  rows[indexOnce(count)] = "B"
   stdo.line("{rows[0]} {count.n}")
 }

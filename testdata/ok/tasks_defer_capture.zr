@@ -1,19 +1,19 @@
 struct Counter { n: i32 }
 &Counter.bump() { n += 1 }
-launch(counter: &Counter): Async<i32> {
+launch(counter: *Counter): Async<i32> {
   return async { // WARNING: tarea huérfana
     defer counter.bump()
     return counter.n
   }
 }
-arrow(counter: &Counter): &() => i32 {
+arrow(counter: *Counter): &() => i32 {
  return () => { defer counter.bump(); return counter.n }
 }
 main() {
   counter := Counter { n: 4 }
-  t := launch(counter)
+  t := launch(clone counter)
   stdo.line(t.result())
-  callback := arrow(counter)
+  callback := arrow(clone counter)
   other := async callback()
   stdo.line(other.result())
   stdo.line(counter.n)
