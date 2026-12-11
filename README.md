@@ -2,8 +2,7 @@
 
 Un lenguaje de propósito general que reúne ideas útiles de varios, sin buscar sustituir a ninguno.
 
-- Lenguaje: [`definition/`](definition/) (`decisions.md` es la fuente de verdad, `defaults.md`
-  lo que se tomó del referente).
+- La definición del lenguaje está en [`definition/v0.md`](definition/v0.md).
 - Compilador `zer`, en Go: zerulean → IR propia → Rust → ejecutable.
 
 ## Requisitos
@@ -19,7 +18,7 @@ Un lenguaje de propósito general que reúne ideas útiles de varios, sin buscar
 ```sh
 limactl create --name=zerulean scripts/lima-zerulean.yaml   # una vez: Ubuntu 24.04 ARM + rustup (stable, minimal)
 limactl start zerulean                                  # al reiniciar el Mac
-scripts/vendor-deps.sh                             # crates sin red (tokio, semver, heck), con cargo de la VM
+scripts/vendor-deps.sh                             # Tokio sin red, con cargo de la VM
 ```
 
 - `zer` (en el Mac) revisa y genera el Rust; para compilar y correr llama a la VM
@@ -30,8 +29,7 @@ scripts/vendor-deps.sh                             # crates sin red (tokio, semv
 - Los proyectos cargo (`Cargo.toml`, `main.rs`, `target/`) viven en el disco propio de la VM, en
   `~/zerulean-build/<archivo>-<hash>`, como un volumen de Docker: nunca cruzan el mount compartido (que
   puede mostrar versiones viejas y es lento con `target/`). zer manda los archivos por un tar
-  (solo reemplaza los que cambiaron) y lee de vuelta lo que necesita (el binario de `zer build`,
-  el JSON de `rustdoc`). La caché de `rustdoc` queda en el Mac, en `~/.cache/zerulean/interop`.
+  (solo reemplaza los que cambiaron) y lee de vuelta el binario de `zer build`.
 - Limpiar builds: `limactl shell zerulean -- rm -rf ~/zerulean-build`.
 - Borrar todo: `limactl delete --force zerulean` y `rm -rf ~/.cache/zerulean`.
 - Rust que se instaló en el Mac al principio (2026-12-07) y se quitó el 2026-12-08: `brew uninstall
@@ -102,13 +100,11 @@ Programas de varios archivos con `import { Job, greet as hello } from "./util/jo
 Sin marca, las declaraciones son `loc`; `itn` / `pub` permiten importarlas. Los campos y
 métodos heredan la visibilidad del struct, con `prv` limitado a sus propios métodos.
 `export` no existe: se marca la declaración con `itn` o `pub`. Solo hay imports nombrados.
-El preludio permite usar los tipos base, `error`, `Async`, `Iterator`, `Iterable`, `ref` y
+El preludio permite usar los tipos base, `error`, `Async`, `Yield`, `Iterator`, `Iterable`, `ref` y
 `stdi` / `stdo` / `stde` sin importar. Sus nombres completos (`zr.i32`, `zr.error`,
 `zr.stdo`…) también están disponibles. Los nombres del preludio están reservados: no se pueden tapar.
 `stdi.line(): text?` lee sin el salto de línea y devuelve `nil` al terminar la entrada;
 sus fallos son limitaciones capturables con `rescue` / `checked`.
-Los imports `zr:…` resuelven declaraciones provistas
-por el compilador; el primer módulo es `zr:sync`, con `Queue<T>` y `Topic<T>`.
 
 Genéricos en funciones, métodos y structs (`max<T: Ordered>`, `Box<T>`), con argumentos
 explícitos o inferidos y `Self`. Contratos internos `Ordered`, `Equatable`, `Stringable`,
@@ -122,10 +118,7 @@ Usan los receptores de los métodos: `Tipo.m` lee, `&Tipo.m` modifica y `*Tipo.m
 Las extensiones no aportan conformidad a interfaces; los métodos de la definición deben ser
 al menos tan visibles como la interface. `===` compara identidad de llaves `ref`; `==` compara contenido.
 
-`import { Queue, Topic } from "zr:sync"`: colas FIFO/LIFO, buffers acotados o sin
-límite, políticas `preserve`, cierre y comunicación entre tareas y threads.
-`Topic` ofrece `subscribe((value) => …)` y `view()` para observar mensajes.
-`Yield<T>` pertenece al preludio: funciones con `yield` y
-`Yield<T>:new(() => { … yield value … })` producen iteradores perezosos para `for` / `next()`.
+Las funciones con `yield` y `Yield<T>:new(() => { … yield value … })` producen iteradores
+perezosos para `for` y `next()`.
 
 Lo demás responde "todavía no".

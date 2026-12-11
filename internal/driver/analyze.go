@@ -18,7 +18,6 @@ type Analysis struct {
 }
 
 // Analyze reads entry and its imports, preferring unsaved absolute-path overlays.
-// Rust interop requires rustdoc/toolchain work and is deliberately not loaded here.
 func Analyze(entry string, overlays map[string]string) (out Analysis) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -66,18 +65,14 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 			if strings.HasPrefix(imp.Path, "zr:") {
 				continue
 			}
-			if strings.HasPrefix(imp.Path, "rust:") {
-				report("el servidor no carga interop Rust: comprueba este import con zer check")
-				continue
-			}
 			target, targetPkg, targetCfg := "", pkg, cfg
 			if strings.HasPrefix(imp.Path, "./") || strings.HasPrefix(imp.Path, "../") {
 				target = filepath.Join(filepath.Dir(path), filepath.FromSlash(imp.Path))
 				if !strings.HasSuffix(target, ".zr") {
 					target += ".zr"
 				}
-			} else if dep, ok := cfg.Deps[imp.Path]; ok && dep.Path != "" {
-				dir, _ := filepath.Abs(filepath.Join(filepath.Dir(cfg.path), filepath.FromSlash(dep.Path)))
+			} else if dep, ok := cfg.Deps[imp.Path]; ok {
+				dir, _ := filepath.Abs(filepath.Join(filepath.Dir(cfg.path), filepath.FromSlash(dep)))
 				target, targetPkg = filepath.Join(dir, "lib.zr"), dir
 				var err error
 				targetCfg, err = readConfig(target)
@@ -89,7 +84,7 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 					targetCfg = &projectConfig{}
 				}
 			} else {
-				report("el import necesita una ruta relativa: usa ./ o ../, o declara el paquete en deps de zerulean.comp")
+				report(fmt.Sprintf("módulo desconocido %q: usa una ruta relativa con ./ o ../, o declara el paquete en deps de zerulean.comp", imp.Path))
 				continue
 			}
 			before := len(out.Diagnostics)
@@ -113,11 +108,6 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 	load(entry, pkg, cfg)
 	// The checker accepts recovered ASTs, so valid portions still receive diagnostics.
 	_, diagnostics := check.CheckProgram(out.Files)
-	for _, d := range diagnostics {
-		if cfg.Checks["orphanTasks"] == "error" && d.Severity == syntax.Warning && strings.Contains(d.Msg, "tarea huérfana") {
-			d.Severity = ""
-		}
-		out.Diagnostics = append(out.Diagnostics, d)
-	}
+	out.Diagnostics = append(out.Diagnostics, diagnostics...)
 	return out
 }

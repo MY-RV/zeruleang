@@ -20,7 +20,6 @@ mod __zr_text {
         fn runes(&self)->Runes<'_>;
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View;
         fn text_trim(&self,start:bool,end:bool)->&Self::View;
-        fn text_find(&self,needle:&str)->Option<usize>;
     }
     impl Source for str {
         type Unit=u8;type View=str;
@@ -29,7 +28,6 @@ mod __zr_text {
         fn runes(&self)->Runes<'_> {Runes::from8(self)}
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice8(self,lo,hi)}
         fn text_trim(&self,start:bool,end:bool)->&Self::View {match(start,end){(true,true)=>(self).trim(),(true,false)=>(self).trim_start(),_=>(self).trim_end()}}
-        fn text_find(&self,needle:&str)->Option<usize> {(self).find(needle)}
     }
     impl Source for String {
         type Unit=u8;type View=str;
@@ -38,7 +36,6 @@ mod __zr_text {
         fn runes(&self)->Runes<'_> {Runes::from8(self.as_str())}
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice8(self.as_str(),lo,hi)}
         fn text_trim(&self,start:bool,end:bool)->&Self::View {match(start,end){(true,true)=>(self.as_str()).trim(),(true,false)=>(self.as_str()).trim_start(),_=>(self.as_str()).trim_end()}}
-        fn text_find(&self,needle:&str)->Option<usize> {(self.as_str()).find(needle)}
     }
     impl Source for [u16] {
         type Unit=u16;type View=[u16];
@@ -47,7 +44,6 @@ mod __zr_text {
         fn runes(&self)->Runes<'_> {Runes::from16(self)}
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice16(self,lo,hi)}
         fn text_trim(&self,start:bool,end:bool)->&Self::View {trim16(self,start,end)}
-        fn text_find(&self,needle:&str)->Option<usize> {find16(self,needle)}
     }
     impl Source for [char] {
         type Unit=char;type View=[char];
@@ -56,7 +52,6 @@ mod __zr_text {
         fn runes(&self)->Runes<'_> {Runes::from32(self)}
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice32(self,lo,hi)}
         fn text_trim(&self,start:bool,end:bool)->&Self::View {trim32(self,start,end)}
-        fn text_find(&self,needle:&str)->Option<usize> {find32(self,needle)}
     }
     impl Source for Utf16 {
         type Unit=u16;type View=[u16];
@@ -65,7 +60,6 @@ mod __zr_text {
         fn runes(&self)->Runes<'_> {Runes::from16(self.0.as_slice())}
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice16(self.0.as_slice(),lo,hi)}
         fn text_trim(&self,start:bool,end:bool)->&Self::View {trim16(self.0.as_slice(),start,end)}
-        fn text_find(&self,needle:&str)->Option<usize> {find16(self.0.as_slice(),needle)}
     }
     impl Source for Utf32 {
         type Unit=char;type View=[char];
@@ -74,14 +68,11 @@ mod __zr_text {
         fn runes(&self)->Runes<'_> {Runes::from32(self.0.as_slice())}
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice32(self.0.as_slice(),lo,hi)}
         fn text_trim(&self,start:bool,end:bool)->&Self::View {trim32(self.0.as_slice(),start,end)}
-        fn text_find(&self,needle:&str)->Option<usize> {find32(self.0.as_slice(),needle)}
     }
     pub(crate) trait Utf: Source + Clone {
         fn from_text(s:&str)->Self;
         fn text_push(&mut self,s:&str);
         fn text_pop(&mut self)->Option<char>;
-        fn text_pop_start(&mut self)->Option<char>;
-        fn text_pop_at(&mut self,i:usize)->char;
         fn text_cap(&self)->usize;
         fn text_clear(&mut self);
         fn text_reserve(&mut self,n:usize);
@@ -91,8 +82,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {s.to_string()}
         fn text_push(&mut self,s:&str){push8(self,s)}
         fn text_pop(&mut self)->Option<char>{pop8(self)}
-        fn text_pop_start(&mut self)->Option<char>{popStart8(self)}
-        fn text_pop_at(&mut self,i:usize)->char{popAt8(self,i)}
         fn text_cap(&self)->usize{self.capacity()}
         fn text_clear(&mut self){self.clear()}
         fn text_reserve(&mut self,n:usize){self.reserve(n)}
@@ -102,8 +91,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {Self(s.encode_utf16().collect())}
         fn text_push(&mut self,s:&str){push16(self,s)}
         fn text_pop(&mut self)->Option<char>{pop16(self)}
-        fn text_pop_start(&mut self)->Option<char>{popStart16(self)}
-        fn text_pop_at(&mut self,i:usize)->char{popAt16(self,i)}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -113,8 +100,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {Self(s.chars().collect())}
         fn text_push(&mut self,s:&str){push32(self,s)}
         fn text_pop(&mut self)->Option<char>{pop32(self)}
-        fn text_pop_start(&mut self)->Option<char>{popStart32(self)}
-        fn text_pop_at(&mut self,i:usize)->char{popAt32(self,i)}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -128,20 +113,12 @@ mod __zr_text {
     pub(crate) fn slice32(s:&[char],lo:usize,hi:Option<usize>)->&[char] { &s[lo..hi.unwrap_or(s.len())] }
     pub(crate) fn trim16(s:&[u16],start:bool,end:bool)->&[u16] { let text=s.text(); let trimmed=match(start,end){(true,true)=>text.trim(),(true,false)=>text.trim_start(),_=>text.trim_end()}; let lo=text[..text.len()-text.trim_start().len()].encode_utf16().count(); let lo=if start{lo}else{0}; &s[lo..lo+trimmed.encode_utf16().count()] }
     pub(crate) fn trim32(s:&[char],start:bool,end:bool)->&[char] { let mut lo=0;let mut hi=s.len();if start{while lo<hi&&s[lo].is_whitespace(){lo+=1}}if end{while hi>lo&&s[hi-1].is_whitespace(){hi-=1}} &s[lo..hi] }
-    pub(crate) fn find16(s:&[u16],needle:&str)->Option<usize> {let text=s.text();text.find(needle).map(|i|text[..i].encode_utf16().count())}
-    pub(crate) fn find32(s:&[char],needle:&str)->Option<usize> {let text=s.text();text.find(needle).map(|i|text[..i].chars().count())}
     pub(crate) fn push8(s:&mut String,t:&str){s.push_str(t)}
     pub(crate) fn push16(s:&mut Utf16,t:&str){s.0.extend(t.encode_utf16())}
     pub(crate) fn push32(s:&mut Utf32,t:&str){s.0.extend(t.chars())}
     pub(crate) fn pop8(s:&mut String)->Option<char>{s.pop()}
     pub(crate) fn pop16(s:&mut Utf16)->Option<char>{let c=std::char::decode_utf16(s.0.iter().copied()).last()?.expect("invalid UTF-16");s.0.truncate(s.0.len()-c.len_utf16());Some(c)}
     pub(crate) fn pop32(s:&mut Utf32)->Option<char>{s.0.pop()}
-    pub(crate) fn popStart8(s:&mut String)->Option<char>{if s.is_empty(){None}else{Some(s.remove(0))}}
-    pub(crate) fn popStart16(s:&mut Utf16)->Option<char>{if s.0.is_empty(){None}else{Some(popAt16(s,0))}}
-    pub(crate) fn popStart32(s:&mut Utf32)->Option<char>{if s.0.is_empty(){None}else{Some(s.0.remove(0))}}
-    pub(crate) fn popAt8(s:&mut String,i:usize)->char{s.remove(i)}
-    pub(crate) fn popAt16(s:&mut Utf16,i:usize)->char{assert!(i<s.len()&&boundary16(s,i),"character boundary");let c=std::char::decode_utf16(s.0[i..].iter().copied()).next().unwrap().expect("invalid UTF-16");s.0.drain(i..i+c.len_utf16());c}
-    pub(crate) fn popAt32(s:&mut Utf32,i:usize)->char{s.0.remove(i)}
     pub(crate) fn set8(s:&mut String,i:usize,v:u8){assert!(s.is_char_boundary(i)&&s.is_char_boundary(i+1)&&v.is_ascii(),"character boundary");s.replace_range(i..i+1,std::str::from_utf8(&[v]).unwrap())}
     pub(crate) fn set16(s:&mut Utf16,i:usize,v:u16){assert!(i<s.len()&&boundary16(s,i)&&boundary16(s,i+1)&&!(0xD800..=0xDFFF).contains(&v),"character boundary");s.0[i]=v}
     pub(crate) fn set32(s:&mut Utf32,i:usize,v:char){s.0[i]=v}
@@ -177,54 +154,39 @@ fn zr_main() {
     let mut b: crate::__zr_text::Utf16 = crate::__zr_text::Utf16((&[97u16, 241u16, 55357u16, 56832u16]).to_vec());
     let mut c: crate::__zr_text::Utf32 = crate::__zr_text::Utf32((&['\u{61}', '\u{f1}', '\u{1f600}']).to_vec());
     println!("{} {} {}", ({ let __zr_tmp_0 = &mut (a); crate::__zr_text::pop8(__zr_tmp_0) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_1 = &mut (b); crate::__zr_text::pop16(__zr_tmp_1) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_2 = &mut (c); crate::__zr_text::pop32(__zr_tmp_2) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{} {} {}", ({ let __zr_tmp_3 = &mut (a); crate::__zr_text::popStart8(__zr_tmp_3) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_4 = &mut (b); crate::__zr_text::popStart16(__zr_tmp_4) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_5 = &mut (c); crate::__zr_text::popStart32(__zr_tmp_5) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{} {} {}", { let __zr_tmp_6 = 0usize; let __zr_tmp_7 = &mut (a); crate::__zr_text::popAt8(__zr_tmp_7, __zr_tmp_6) }, { let __zr_tmp_8 = 0usize; let __zr_tmp_9 = &mut (b); crate::__zr_text::popAt16(__zr_tmp_9, __zr_tmp_8) }, { let __zr_tmp_10 = 0usize; let __zr_tmp_11 = &mut (c); crate::__zr_text::popAt32(__zr_tmp_11, __zr_tmp_10) });
-    println!("{} {} {}", ({ let __zr_tmp_12 = &mut (a); crate::__zr_text::pop8(__zr_tmp_12) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_13 = &mut (b); crate::__zr_text::popStart16(__zr_tmp_13) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_14 = &mut (c); crate::__zr_text::pop32(__zr_tmp_14) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    let mut front8: String = String::from("ñ😀");
-    let mut front16: crate::__zr_text::Utf16 = crate::__zr_text::Utf16((&[241u16, 55357u16, 56832u16]).to_vec());
-    let mut front32: crate::__zr_text::Utf32 = crate::__zr_text::Utf32((&['\u{f1}', '\u{1f600}']).to_vec());
-    println!("{} {} {}", ({ let __zr_tmp_15 = &mut (front8); crate::__zr_text::popStart8(__zr_tmp_15) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_16 = &mut (front16); crate::__zr_text::popStart16(__zr_tmp_16) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_17 = &mut (front32); crate::__zr_text::popStart32(__zr_tmp_17) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{} {} {}", ({ let __zr_tmp_18 = &mut (front8); crate::__zr_text::popStart8(__zr_tmp_18) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_19 = &mut (front16); crate::__zr_text::popStart16(__zr_tmp_19) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_20 = &mut (front32); crate::__zr_text::popStart32(__zr_tmp_20) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    let mut middle8: String = String::from("a😀ñz");
-    let mut middle16: crate::__zr_text::Utf16 = crate::__zr_text::Utf16((&[97u16, 55357u16, 56832u16, 241u16, 122u16]).to_vec());
-    let mut middle32: crate::__zr_text::Utf32 = crate::__zr_text::Utf32((&['\u{61}', '\u{1f600}', '\u{f1}', '\u{7a}']).to_vec());
-    println!("{} {} {}", { let __zr_tmp_21 = 1usize; let __zr_tmp_22 = &mut (middle8); crate::__zr_text::popAt8(__zr_tmp_22, __zr_tmp_21) }, { let __zr_tmp_23 = 1usize; let __zr_tmp_24 = &mut (middle16); crate::__zr_text::popAt16(__zr_tmp_24, __zr_tmp_23) }, { let __zr_tmp_25 = 1usize; let __zr_tmp_26 = &mut (middle32); crate::__zr_text::popAt32(__zr_tmp_26, __zr_tmp_25) });
-    println!("{} {} {}", { let __zr_tmp_27 = 1usize; let __zr_tmp_28 = &mut (middle8); crate::__zr_text::popAt8(__zr_tmp_28, __zr_tmp_27) }, { let __zr_tmp_29 = 1usize; let __zr_tmp_30 = &mut (middle16); crate::__zr_text::popAt16(__zr_tmp_30, __zr_tmp_29) }, { let __zr_tmp_31 = 1usize; let __zr_tmp_32 = &mut (middle32); crate::__zr_text::popAt32(__zr_tmp_32, __zr_tmp_31) });
-    let mut tail8: String = String::from("😀ñ");
-    let mut tail16: crate::__zr_text::Utf16 = crate::__zr_text::Utf16((&[55357u16, 56832u16, 241u16]).to_vec());
-    let mut tail32: crate::__zr_text::Utf32 = crate::__zr_text::Utf32((&['\u{1f600}', '\u{f1}']).to_vec());
-    println!("{} {} {}", ({ let __zr_tmp_33 = &mut (tail8); crate::__zr_text::pop8(__zr_tmp_33) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_34 = &mut (tail16); crate::__zr_text::pop16(__zr_tmp_34) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_35 = &mut (tail32); crate::__zr_text::pop32(__zr_tmp_35) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{} {} {}", ({ let __zr_tmp_36 = &mut (tail8); crate::__zr_text::pop8(__zr_tmp_36) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_37 = &mut (tail16); crate::__zr_text::pop16(__zr_tmp_37) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_38 = &mut (tail32); crate::__zr_text::pop32(__zr_tmp_38) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{} {} {}", ({ let __zr_tmp_3 = &mut (a); crate::__zr_text::pop8(__zr_tmp_3) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_4 = &mut (b); crate::__zr_text::pop16(__zr_tmp_4) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_5 = &mut (c); crate::__zr_text::pop32(__zr_tmp_5) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{} {} {}", ({ let __zr_tmp_6 = &mut (a); crate::__zr_text::pop8(__zr_tmp_6) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_7 = &mut (b); crate::__zr_text::pop16(__zr_tmp_7) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_8 = &mut (c); crate::__zr_text::pop32(__zr_tmp_8) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{} {} {}", ({ let __zr_tmp_9 = &mut (a); crate::__zr_text::pop8(__zr_tmp_9) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_10 = &mut (b); crate::__zr_text::pop16(__zr_tmp_10) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_11 = &mut (c); crate::__zr_text::pop32(__zr_tmp_11) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let parts: Vec<String> = vec![String::from("ñ"), String::from("😀")];
-    { let __zr_tmp_39 = ("a").to_string(); let __zr_tmp_40 = ("b").to_string(); let __zr_tmp_41 = (&(parts)).iter().map(|v: &String| v.to_string()).collect::<Vec<String>>(); let __zr_tmp_42 = &mut (a); crate::__zr_text::push8(__zr_tmp_42, &__zr_tmp_39); crate::__zr_text::push8(__zr_tmp_42, &__zr_tmp_40); for __zr_tmp_43 in __zr_tmp_41 { crate::__zr_text::push8(__zr_tmp_42, &__zr_tmp_43); }  };
-    { let __zr_tmp_44 = crate::__zr_text::Source::text(&[97u16][..]); let __zr_tmp_45 = crate::__zr_text::Source::text(&[98u16][..]); let __zr_tmp_46 = (&(parts)).iter().map(|v: &String| v.to_string()).collect::<Vec<String>>(); let __zr_tmp_47 = &mut (b); crate::__zr_text::push16(__zr_tmp_47, &__zr_tmp_44); crate::__zr_text::push16(__zr_tmp_47, &__zr_tmp_45); for __zr_tmp_48 in __zr_tmp_46 { crate::__zr_text::push16(__zr_tmp_47, &__zr_tmp_48); }  };
-    { let __zr_tmp_49 = crate::__zr_text::Source::text(&['\u{61}'][..]); let __zr_tmp_50 = crate::__zr_text::Source::text(&['\u{62}'][..]); let __zr_tmp_51 = (&(parts)).iter().map(|v: &String| v.to_string()).collect::<Vec<String>>(); let __zr_tmp_52 = &mut (c); crate::__zr_text::push32(__zr_tmp_52, &__zr_tmp_49); crate::__zr_text::push32(__zr_tmp_52, &__zr_tmp_50); for __zr_tmp_53 in __zr_tmp_51 { crate::__zr_text::push32(__zr_tmp_52, &__zr_tmp_53); }  };
+    { let __zr_tmp_12 = ("a").to_string(); let __zr_tmp_13 = ("b").to_string(); let __zr_tmp_14 = (&(parts)).iter().map(|v: &String| v.to_string()).collect::<Vec<String>>(); let __zr_tmp_15 = &mut (a); crate::__zr_text::push8(__zr_tmp_15, &__zr_tmp_12); crate::__zr_text::push8(__zr_tmp_15, &__zr_tmp_13); for __zr_tmp_16 in __zr_tmp_14 { crate::__zr_text::push8(__zr_tmp_15, &__zr_tmp_16); }  };
+    { let __zr_tmp_17 = crate::__zr_text::Source::text(&[97u16][..]); let __zr_tmp_18 = crate::__zr_text::Source::text(&[98u16][..]); let __zr_tmp_19 = (&(parts)).iter().map(|v: &String| v.to_string()).collect::<Vec<String>>(); let __zr_tmp_20 = &mut (b); crate::__zr_text::push16(__zr_tmp_20, &__zr_tmp_17); crate::__zr_text::push16(__zr_tmp_20, &__zr_tmp_18); for __zr_tmp_21 in __zr_tmp_19 { crate::__zr_text::push16(__zr_tmp_20, &__zr_tmp_21); }  };
+    { let __zr_tmp_22 = crate::__zr_text::Source::text(&['\u{61}'][..]); let __zr_tmp_23 = crate::__zr_text::Source::text(&['\u{62}'][..]); let __zr_tmp_24 = (&(parts)).iter().map(|v: &String| v.to_string()).collect::<Vec<String>>(); let __zr_tmp_25 = &mut (c); crate::__zr_text::push32(__zr_tmp_25, &__zr_tmp_22); crate::__zr_text::push32(__zr_tmp_25, &__zr_tmp_23); for __zr_tmp_26 in __zr_tmp_24 { crate::__zr_text::push32(__zr_tmp_25, &__zr_tmp_26); }  };
     println!("{} {} {}", a, crate::__zr_text::Source::text(&b[..]), crate::__zr_text::Source::text(&c[..]));
-    { let __zr_tmp_54 = crate::__zr_text::Source::text(&b[..]); let __zr_tmp_55 = &mut (a); crate::__zr_text::push8(__zr_tmp_55, &__zr_tmp_54);  };
-    { let __zr_tmp_56 = crate::__zr_text::Source::text(&c[..]); let __zr_tmp_57 = &mut (b); crate::__zr_text::push16(__zr_tmp_57, &__zr_tmp_56);  };
-    { let __zr_tmp_58 = (&a).to_string(); let __zr_tmp_59 = &mut (c); crate::__zr_text::push32(__zr_tmp_59, &__zr_tmp_58);  };
+    { let __zr_tmp_27 = crate::__zr_text::Source::text(&b[..]); let __zr_tmp_28 = &mut (a); crate::__zr_text::push8(__zr_tmp_28, &__zr_tmp_27);  };
+    { let __zr_tmp_29 = crate::__zr_text::Source::text(&c[..]); let __zr_tmp_30 = &mut (b); crate::__zr_text::push16(__zr_tmp_30, &__zr_tmp_29);  };
+    { let __zr_tmp_31 = (&a).to_string(); let __zr_tmp_32 = &mut (c); crate::__zr_text::push32(__zr_tmp_32, &__zr_tmp_31);  };
     let joined8: String = format!("{}{}", (&a).to_string(), crate::__zr_text::Source::text(&b[..]));
     let joined16: crate::__zr_text::Utf16 = crate::__zr_text::Utf16((format!("{}{}", crate::__zr_text::Source::text(&b[..]), crate::__zr_text::Source::text(&c[..]))).encode_utf16().collect());
     let joined32: crate::__zr_text::Utf32 = crate::__zr_text::Utf32((format!("{}{}", crate::__zr_text::Source::text(&c[..]), crate::__zr_text::Source::text(&b[..]))).chars().collect());
     println!("{} {} {}", (&joined8).len(), (&joined16[..]).len(), (&joined32[..]).len());
     {
-        let __zr_tmp_60 = 90u8;
-        let __zr_tmp_61 = (0) as usize;
-         crate::__zr_text::set8(&mut (a), __zr_tmp_61, __zr_tmp_60);
+        let __zr_tmp_33 = 90u8;
+        let __zr_tmp_34 = (0) as usize;
+         crate::__zr_text::set8(&mut (a), __zr_tmp_34, __zr_tmp_33);
     }
     {
-        let __zr_tmp_62 = 90u16;
-        let __zr_tmp_63 = (0) as usize;
-         crate::__zr_text::set16(&mut (b), __zr_tmp_63, __zr_tmp_62);
+        let __zr_tmp_35 = 90u16;
+        let __zr_tmp_36 = (0) as usize;
+         crate::__zr_text::set16(&mut (b), __zr_tmp_36, __zr_tmp_35);
     }
     {
-        let __zr_tmp_64 = '\u{5a}';
-        let __zr_tmp_65 = (0) as usize;
-         crate::__zr_text::set32(&mut (c), __zr_tmp_65, __zr_tmp_64);
+        let __zr_tmp_37 = '\u{5a}';
+        let __zr_tmp_38 = (0) as usize;
+         crate::__zr_text::set32(&mut (c), __zr_tmp_38, __zr_tmp_37);
     }
     println!("{} {} {}", ((&a).as_bytes())[(0) as usize], (&b[..])[(0) as usize], (&c[..])[(0) as usize]);
-    { let __zr_tmp_66 = &mut (a); __zr_tmp_66.clear() };
-    { let __zr_tmp_67 = &mut (b); __zr_tmp_67.0.clear() };
-    { let __zr_tmp_68 = &mut (c); __zr_tmp_68.0.clear() };
+    { let __zr_tmp_39 = &mut (a); __zr_tmp_39.clear() };
+    { let __zr_tmp_40 = &mut (b); __zr_tmp_40.0.clear() };
+    { let __zr_tmp_41 = &mut (c); __zr_tmp_41.0.clear() };
     println!("{} {} {}", ((&a).to_string()).is_empty(), (crate::__zr_text::Source::text(&b[..])).is_empty(), (crate::__zr_text::Source::text(&c[..])).is_empty());
 }

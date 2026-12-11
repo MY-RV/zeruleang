@@ -78,13 +78,8 @@ func localCargo() (string, error) {
 func (r *Runner) CargoCmd(dir string, env []string, args ...string) *exec.Cmd {
 	// Cada proyecto se compila una vez: la caché incremental (≈ la mitad del disco) no sirve.
 	env = append([]string{"CARGO_INCREMENTAL=0"}, env...)
-	return r.ToolCmd(dir, env, "cargo", args...)
-}
-
-// ToolCmd prepara una herramienta de Rust (cargo, rustc) en dir.
-func (r *Runner) ToolCmd(dir string, env []string, tool string, args ...string) *exec.Cmd {
 	if r.Kind == "local" {
-		cmd := exec.Command(filepath.Join(filepath.Dir(r.Cargo), tool), args...)
+		cmd := exec.Command(r.Cargo, args...)
 		cmd.Dir = dir
 		// rustc vive junto a cargo; si cargo no venía del PATH, rustc tampoco.
 		cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(r.Cargo)+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -92,7 +87,7 @@ func (r *Runner) ToolCmd(dir string, env []string, tool string, args ...string) 
 		return cmd
 	}
 	full := append([]string{"shell", "--workdir", dir, r.VM, "--", "env"}, env...)
-	full = append(full, "bash", "-c", `exec "$HOME/.cargo/bin/`+tool+`" "$@"`, tool)
+	full = append(full, "bash", "-c", `exec "$HOME/.cargo/bin/cargo" "$@"`, "cargo")
 	return exec.Command("limactl", append(full, args...)...)
 }
 
@@ -166,7 +161,7 @@ done`
 	return nil
 }
 
-// ReadFile lee un archivo del lado donde corre cargo (el binario, el JSON de rustdoc…).
+// ReadFile lee un archivo del lado donde corre cargo.
 func (r *Runner) ReadFile(path string) ([]byte, error) {
 	if r.Kind == "local" {
 		return os.ReadFile(path)

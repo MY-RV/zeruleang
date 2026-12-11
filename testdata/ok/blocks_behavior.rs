@@ -193,6 +193,31 @@ mod zr_rt {
             tasks.into_iter().nth(winner).unwrap().result().await
         })
     }
+    pub(super) fn any<T: 'static>(tasks: Vec<Task<T>>) -> Task<T> {
+        for task in &tasks { task.state.lock().unwrap().observed = true; }
+        spawn(move || async move {
+            let winner = ::std::future::poll_fn(|cx| {
+                let mut winner = None;
+                let mut last_error = None;
+                let mut pending = false;
+                for (index, task) in tasks.iter().enumerate() {
+                    let mut state = task.state.lock().unwrap();
+                    match &state.value {
+                        Some(Ok(_)) => if winner.map_or(true, |(_, order)| state.order < order) { winner = Some((index, state.order)); },
+                        Some(Err(error)) => if last_error.as_ref().map_or(true, |(order, _)| state.order > *order) { last_error = Some((state.order, error.clone())); },
+                        None => { pending = true; listen(&mut state, cx); }
+                    }
+                }
+                if let Some((index, _)) = winner { Poll::Ready(Ok(index)) }
+                else if pending { Poll::Pending }
+                else { Poll::Ready(Err(last_error.map_or_else(|| "Async:any necesita al menos una tarea".to_owned(), |(_, error)| error))) }
+            }).await;
+            match winner {
+                Ok(index) => tasks.into_iter().nth(index).unwrap().result().await,
+                Err(error) => fail(&error, None),
+            }
+        })
+    }
     pub(super) fn spawn_future<T: 'static, F: Future<Output = T> + 'static>(future: F) -> Task<T> {
         spawn(move || future)
     }

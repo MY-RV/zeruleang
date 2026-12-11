@@ -223,9 +223,6 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	cursor, item := e.temp(), e.temp()
 	array := x.X.Type().Kind() == ir.KArray
 	waiting := ir.LazyCursorElem(x.X.Type()) != nil
-	if _, ok := x.X.Type().(*ir.Sync); ok {
-		waiting = true
-	}
 	code := e.expr(x.X, owned)
 	if array {
 		source := e.temp()
@@ -265,7 +262,7 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	}
 	next := cursor + ".next()"
 	if waiting {
-		next = e.awaitPoint(next)
+		next += ".await"
 	}
 	b.WriteString("while let Some(" + item + ") = " + next + " { ")
 	v := &ir.Var{Name: item, Type: x.Elem}

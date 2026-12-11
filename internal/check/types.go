@@ -23,7 +23,6 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		global.imports = nil
 		global.funcs = nil
 		global.constants = nil
-		global.standardTypes = nil
 		global.interfaces = nil
 		global.aliases = nil
 		global.enums = nil
@@ -155,33 +154,16 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		t = p
 	} else if te.Name == "Self" && c.fn != nil && c.fn.Owner != nil {
 		t = selfType(c.fn.Owner)
-	} else if flavor := c.standardType(te.Name); flavor != "" {
-		if flavor == "Duration" || flavor == "Instant" || flavor == "CancelToken" {
-			if len(te.Args) != 0 {
-				c.errf(te.Pos, "%s no recibe argumentos de tipo", te.Name)
-			}
-			switch flavor {
-			case "Duration":
-				t = ir.Duration
-			case "Instant":
-				t = ir.Instant
-			default:
-				t = ir.SyncOf(flavor, ir.Void)
-			}
-		} else {
-			if len(te.Args) != 1 {
-				c.errf(te.Pos, "%s pide un tipo: %s<T>", te.Name, te.Name)
-				return ir.Invalid
-			}
-			elem := c.resolveType(te.Args[0])
-			if elem == ir.Void || elem == ir.Never || elem.Kind() == ir.KGroup {
-				c.errf(te.Pos, "%s necesita un tipo de valor para sus elementos", te.Name)
-			}
-			if flavor == "Topic" && !ir.IsCloneable(elem) {
-				c.errf(te.Pos, "Topic necesita elementos que se puedan clonar para todos los suscritos; usa un tipo sin funciones ni Yield")
-			}
-			t = ir.SyncOf(flavor, elem)
+	} else if te.Name == "Yield" {
+		if len(te.Args) != 1 {
+			c.errf(te.Pos, "Yield pide un tipo: Yield<T>")
+			return ir.Invalid
 		}
+		elem := c.resolveType(te.Args[0])
+		if elem == ir.Void || elem == ir.Never || elem.Kind() == ir.KGroup {
+			c.errf(te.Pos, "Yield necesita un tipo de valor para sus elementos")
+		}
+		t = ir.YieldOf(elem)
 	} else if te.Name == "Async" && !c.userName("Async") {
 		if len(te.Args) != 1 {
 			c.errf(te.Pos, "Async pide un tipo: Async<T>")
@@ -231,7 +213,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 	}
 	if len(te.Args) > 0 {
 		switch t.(type) {
-		case *ir.Struct, *ir.Iterator, *ir.Async, *ir.Sync:
+		case *ir.Struct, *ir.Iterator, *ir.Async, *ir.Yield:
 		default:
 			c.errf(te.Pos, "%s no recibe argumentos de tipo; quita <…>", te.Name)
 		}

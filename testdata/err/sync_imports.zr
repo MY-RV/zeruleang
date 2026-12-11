@@ -1,4 +1,0 @@
-import { Missing } from "zr:sync" // ERROR: Missing no existe en zr:sync
-import { CancelToken } from "zr:sync"
-import { Queue as Yield } from "zr:sync" // ERROR: Yield ya existe
-main() {}

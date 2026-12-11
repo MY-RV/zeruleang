@@ -77,7 +77,7 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 		switch node.(type) {
 		case *ir.Arrow, *ir.Task, *ir.Generator, *ir.Defer:
 			return false
-		case *ir.Yield:
+		case *ir.YieldStmt:
 			waits = true
 		}
 		return true
@@ -157,7 +157,7 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 	for _, a := range actions {
 		static = static && direct[a.statement]
 	}
-	// Borrowed external views have no destructor and normally stay inside the
+	// Borrowed views have no destructor and normally stay inside the
 	// body. Only views needed by cleanup require a borrowed live slot.
 	captured := map[*ir.Var]bool{}
 	for _, a := range actions {
@@ -167,7 +167,7 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 	}
 	kept := make([]*ir.Var, 0, len(locals))
 	for _, v := range locals {
-		if !v.ExternalView || captured[v] {
+		if !v.IsView || captured[v] {
 			kept = append(kept, v)
 		}
 	}
@@ -195,7 +195,7 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 				}
 			case *ir.Let:
 				v := stmt.Var
-				if !v.Reassigned && !v.ExternalView && captured[v] {
+				if !v.Reassigned && !v.IsView && captured[v] {
 					e.immutableSlots[v] = true
 				}
 			}
@@ -225,14 +225,14 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 	for _, v := range locals {
 		n := e.fresh("live")
 		e.storageNames[v], e.hoisted[v] = n, true
-		// A borrowed string can be rebound and release its old external owner.
+		// A borrowed string can be rebound and release its old owner.
 		// Retain its immutable contents, so the cleanup slot does not prolong
 		// that owner's loan; reads still expose the original string view.
-		if v.ExternalView && ir.IsText(v.Type) {
+		if v.IsView && ir.IsText(v.Type) {
 			e.deferOwnedViews[v] = true
 		}
 		t := e.localType(v.Type)
-		if v.ExternalView && !e.deferOwnedViews[v] {
+		if v.IsView && !e.deferOwnedViews[v] {
 			t = e.rustType(v.Type, true)
 		}
 		if _, ok := v.Type.(*ir.Function); ok {

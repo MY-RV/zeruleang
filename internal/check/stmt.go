@@ -71,13 +71,7 @@ var assignOps = map[syntax.Kind]string{
 	syntax.MUL_ASSIGN: "*=", syntax.QUO_ASSIGN: "/=", syntax.REM_ASSIGN: "%=", syntax.AND_ASSIGN: "&=", syntax.OR_ASSIGN: "|=", syntax.XOR_ASSIGN: "^=", syntax.SHL_ASSIGN: "<<=", syntax.SHR_ASSIGN: ">>=",
 }
 
-func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
-	defer func() {
-		if result != nil && c.module.Positions != nil {
-			p := syntax.StatementPos(s)
-			c.module.Positions[result] = ir.SourcePos{File: c.module.Path, Line: p.Line, Col: p.Col}
-		}
-	}()
+func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 	switch s := s.(type) {
 	case *syntax.YieldStmt:
 		if c.yieldElem == nil || c.deferDepth > 0 {
@@ -86,7 +80,7 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 		}
 		x := c.ownedExpr(s.Value, c.yieldElem)
 		c.assignable(x, c.yieldElem, s.Pos)
-		return &ir.Yield{Value: c.consume(x, "yield", s.Pos)}
+		return &ir.YieldStmt{Value: c.consume(x, "yield", s.Pos)}
 	case *syntax.SwitchExpr:
 		if s.Type != nil && c.blockReturn != nil && c.blockReturn.implicit && c.blockReturn.want != ir.Void {
 			t := c.resolveType(s.Type)
@@ -149,11 +143,11 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 			}
 		} else if ir.LazyCursorElem(t) != nil || t == ir.TextRunes {
 			val = c.consumeCursor(val, s.Name, s.Value.ExprPos())
-		} else if view, _ := c.externalView(val); view == nil {
+		} else if view, _ := c.viewOf(val); view == nil {
 			val = c.consume(val, s.Name, s.Value.ExprPos())
 		}
 		v := c.declare(s.Name, s.Pos, t, s.Fixed)
-		c.bindExternalView(v, val)
+		c.bindView(v, val)
 		c.bindCursor(v, val, s.Pos, true)
 		c.bindClosure(v, val, s.Pos)
 		return &ir.Let{Var: v, Value: val}
@@ -265,7 +259,7 @@ func (c *checker) stmt(s syntax.Stmt) (result ir.Stmt) {
 			} else {
 				c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
 				if _, tuple := r.Value.(*ir.TupleValue); !tuple {
-					r.Value = c.externalReturn(r.Value, s.Value.ExprPos())
+					r.Value = c.returnView(r.Value, s.Value.ExprPos())
 				}
 			}
 		}
@@ -478,13 +472,13 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		}
 	}
 	if op == "=" {
-		if vi.v.ExternalView {
-			if !c.bindExternalView(vi.v, val) {
+		if vi.v.IsView {
+			if !c.bindView(vi.v, val) {
 				var loans []loan
 				if v, path := place(val); v != nil {
 					loans = []loan{{v, path, ""}}
 				}
-				c.st.externalLoans[vi.v] = loans
+				c.st.viewLoans[vi.v] = loans
 			}
 		} else if t.Kind() == ir.KFunction {
 			val = c.consume(val, "local arrow", s.Value.ExprPos())
@@ -853,10 +847,6 @@ func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 	}
 	tup, ok := val.Type().(*ir.Tuple)
 	if !ok {
-		if opaque, yes := val.Type().(*ir.Opaque); yes && opaque.Reason != "" {
-			c.errf(s.Pos, "todavía no: %s", opaque.Reason)
-			return nil
-		}
 		if val.Type() != ir.Invalid {
 			c.errf(s.Pos, "para desarmar necesitas un retorno múltiple")
 		}

@@ -12,20 +12,16 @@ func stringMethodType(name string, receiver ir.Type) ir.Type {
 	switch name {
 	case "trim", "trimStart", "trimEnd", "toUpper", "toLower", "replace":
 		return receiver
-	case "startsWith", "endsWith", "contains", "isEmpty":
+	case "startsWith", "endsWith", "isEmpty":
 		return ir.Bool
-	case "find":
-		return ir.OptionalOf(ir.Usize)
 	case "len", "cap":
 		return ir.Usize
 	case "split":
 		return ir.ArrayOf(receiver)
 	case "push", "reserve", "clear":
 		return ir.Void
-	case "pop", "popStart":
+	case "pop":
 		return ir.OptionalOf(ir.Rune)
-	case "popAt":
-		return ir.Rune
 	case "byte", "toByte":
 		return ir.ArrayOf(ir.U8)
 	case "rune":
@@ -92,11 +88,11 @@ func (c *checker) textCapability(x ir.Expr, p syntax.Pos) bool {
 		c.errf(p, "es una vista; usa &text o *text")
 		return false
 	}
-	if view, _ := c.externalView(x); view != nil {
+	if view, _ := c.viewOf(x); view != nil {
 		c.errf(p, "es una vista; usa &text o *text")
 		return false
 	}
-	if v := root(x); v != nil && (v.ExternalView || v.Borrowed || v.Param && v.Mode == "") {
+	if v := root(x); v != nil && (v.IsView || v.Borrowed || v.Param && v.Mode == "") {
 		c.errf(p, "es una vista; usa &text o *text")
 		return false
 	}
@@ -123,7 +119,7 @@ func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 	}
 	n := 0
 	switch sel.Name {
-	case "startsWith", "endsWith", "contains", "find", "split", "popAt", "reserve":
+	case "startsWith", "endsWith", "split", "reserve":
 		n = 1
 	case "replace":
 		n = 2
@@ -132,7 +128,7 @@ func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", sel.Name, n, len(e.Args))
 		return bad
 	}
-	mut := sel.Name == "push" || sel.Name == "pop" || sel.Name == "popStart" || sel.Name == "popAt" || sel.Name == "clear" || sel.Name == "reserve"
+	mut := sel.Name == "push" || sel.Name == "pop" || sel.Name == "clear" || sel.Name == "reserve"
 	if mut || sel.Name == "cap" {
 		if !c.textCapability(x, sel.Pos) {
 			return bad
@@ -169,7 +165,7 @@ func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 			continue
 		}
 		want := x.Type()
-		if sel.Name == "popAt" || sel.Name == "reserve" {
+		if sel.Name == "reserve" {
 			want = ir.Usize
 		}
 		v := c.expr(a, want)

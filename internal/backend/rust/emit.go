@@ -2,7 +2,6 @@
 package rust
 
 import (
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -15,10 +14,8 @@ import (
 func Emit(p *ir.Program, source string) string { return EmitWithOptions(p, source, Options{}) }
 
 type Emission struct {
-	Positions      map[int]ir.SourcePos
-	Code           string
-	NeedsTokio     bool
-	NeedsTokioSync bool
+	Code       string
+	NeedsTokio bool
 }
 
 func EmitWithOptions(p *ir.Program, source string, options Options) string {
@@ -26,24 +23,6 @@ func EmitWithOptions(p *ir.Program, source string, options Options) string {
 }
 func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	e := &emitter{sb: &strings.Builder{}, stringType: "String", vectorType: "Vec", optionType: "Option", errorType: "ZrError", some: "Some", none: "None", names: map[string]bool{}}
-	e.externalValues = map[*ir.ExternalConstant]*ExternalCall{}
-	e.externalNames = map[ir.Declaration]string{}
-	e.externalCalls = map[*ir.Func]*ExternalCall{}
-	e.externalTypes = map[ir.Type]string{}
-	for _, lib := range options.Libraries {
-		for k, v := range lib.Values {
-			e.externalValues[k] = v
-		}
-		for k, v := range lib.Names {
-			e.externalNames[k] = v
-		}
-		for k, v := range lib.Calls {
-			e.externalCalls[k] = v
-		}
-		for k, v := range lib.Types {
-			e.externalTypes[k] = v
-		}
-	}
 	e.taskRuntime = options.Runtime
 	e.interfaceClones = map[*ir.Interface]string{}
 	e.interfaceTypedClones = map[*ir.Interface]string{}
@@ -116,7 +95,6 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 		e.errorType = "_" + e.errorType
 	}
 	e.names[e.errorType] = true
-	e.durationType = e.generatedName("__ZrDuration")
 	e.moduleNames(p.Modules)
 	e.protocolNames = map[*ir.Func]string{}
 	e.extensions = map[*ir.Func]string{}
@@ -187,9 +165,6 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	if e.usesText {
 		e.textSupport()
 	}
-	if e.usesTime {
-		e.timeSupport()
-	}
 	if e.usesRuntime {
 		e.runtimeSupport()
 	}
@@ -215,8 +190,7 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 			e.line("}")
 		}
 	}
-	code, positions := stripSourceMarkers(e.sb.String())
-	return Emission{Code: code, Positions: positions, NeedsTokio: e.usesTasks && e.taskRuntime != "std", NeedsTokioSync: e.usesSync && e.taskRuntime != "std"}
+	return Emission{Code: e.sb.String(), NeedsTokio: e.usesTasks && e.taskRuntime != "std"}
 }
 
 func visibility(vis string) string {
@@ -277,7 +251,7 @@ func (e *emitter) module(m *ir.Module) {
 	e.current = m
 	e.aliases = map[ir.Declaration]string{}
 	for _, imp := range m.Imports {
-		if constant, ok := imp.Decl.(*ir.ExternalConstant); ok && constant.Value != nil {
+		if _, ok := imp.Decl.(*ir.Constant); ok {
 			continue
 		}
 		if _, ok := imp.Decl.(*ir.GroupDecl); ok {
@@ -308,9 +282,6 @@ func (e *emitter) module(m *ir.Module) {
 }
 
 func (e *emitter) qualified(d ir.Declaration) string {
-	if n := e.externalNames[d]; n != "" {
-		return n
-	}
 	path := "crate::"
 	if name := e.modules[d.DeclModule()]; name != "" {
 		path += name + "::"
@@ -418,10 +389,7 @@ type emitter struct {
 	usesText             bool
 	textModule           string
 	immutableSlots       map[*ir.Var]bool
-	usesCancel           bool
-	usesTime             bool
-	durationType         string
-	usesSync             bool
+	usesYield            bool
 	generatorSink        string
 	checkedClones        map[*ir.Func]*ir.Func
 	sharedTypes          map[ir.Type]bool
@@ -433,10 +401,6 @@ type emitter struct {
 	sharedNames          map[*ir.Struct][4]string
 	usesRefs             bool
 	sharedLocks          []sharedGuard
-	externalValues       map[*ir.ExternalConstant]*ExternalCall
-	externalNames        map[ir.Declaration]string
-	externalCalls        map[*ir.Func]*ExternalCall
-	externalTypes        map[ir.Type]string
 	taskFuture           *ir.Call
 	usesTasks            bool
 	taskRuntime          string
@@ -554,20 +518,15 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.Ref:
 			e.usesRefs, e.usesRuntime = true, true
 			typ(t.Elem)
-		case *ir.Time:
-			e.usesTime = true
-		case *ir.Sync:
-			if t.Flavor == "CancelToken" {
-				e.usesCancel = true
-			}
-			e.usesSync, e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true, true
+		case *ir.Yield:
+			e.usesYield, e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true, true
 			typ(t.Elem)
 		case *ir.Async:
 			e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
 			typ(t.Elem)
 		case *ir.Iterator:
 			if t.Waiting {
-				e.usesSync, e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true, true
+				e.usesYield, e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true, true
 			} else {
 				e.usesIterator = true
 			}
@@ -626,30 +585,16 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.Lock:
 			expr(x.Access)
 			stmt(x.Body)
-		case *ir.TimeCall:
+		case *ir.YieldNext:
 			expr(x.X)
-			for _, arg := range x.Args {
-				expr(arg)
-			}
-		case *ir.SyncNew:
-			expr(x.Parent)
-			expr(x.Size)
-			expr(x.PreserveValue)
-			expr(x.ConsumeValue)
-		case *ir.SyncCall:
-			expr(x.X)
-			for _, arg := range x.Args {
-				expr(arg)
-			}
 		case *ir.Generator:
 			for _, capture := range x.Captures {
 				variable(capture)
 			}
 			stmt(x.Body)
 		case *ir.TaskCall:
-			expr(x.Token)
-			if x.Sync != nil {
-				expr(x.Sync)
+			if x.YieldNext != nil {
+				expr(x.YieldNext)
 			}
 			for _, input := range x.Inputs {
 				variable(input.Var)
@@ -672,21 +617,13 @@ func (e *emitter) scan(p *ir.Program) {
 				stmt(x.Rescue.Body)
 			}
 		case *ir.Task:
-			expr(x.Token)
 			for _, v := range x.Captures {
 				variable(v)
 			}
 			stmt(x.Body)
 		case *ir.TaskJoin:
-			if x.Timeout != nil {
-				e.usesCancel = true
-				expr(x.Timeout)
-			}
 			expr(x.X)
 		case *ir.TaskCombine:
-			if x.Name == "any" {
-				e.usesCancel = true
-			}
 			expr(x.X)
 		case *ir.Stringify:
 			expr(x.X)
@@ -789,9 +726,6 @@ func (e *emitter) scan(p *ir.Program) {
 			e.usesText = true
 			if x.Name == "fromBytes" {
 				e.usesError = true
-			}
-			if x.Name == "popAt" {
-				e.usesRuntime = true
 			}
 			expr(x.X)
 			for _, a := range x.Args {
@@ -921,7 +855,7 @@ func (e *emitter) scan(p *ir.Program) {
 	}
 	stmt = func(s ir.Stmt) {
 		switch s := s.(type) {
-		case *ir.Yield:
+		case *ir.YieldStmt:
 			expr(s.Value)
 		case *ir.Defer:
 			for _, input := range s.Inputs {
@@ -1081,15 +1015,6 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		}
 		return prefix + "crate::zr_rt::Shared<" + e.rustType(r.Elem, false) + ">"
 	}
-	if n := e.externalTypes[t]; n != "" {
-		if _, ok := t.(*ir.Opaque); ok && n == "externo" {
-			return "_"
-		}
-		if param && (!ir.IsCopy(t) || t.Kind() == ir.KStruct) {
-			return "&" + n
-		}
-		return n
-	}
 	if f, ok := t.(*ir.Function); ok {
 		return "::std::boxed::Box<dyn " + e.functionBound(f, f.Mode) + ">"
 	}
@@ -1152,19 +1077,8 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		return "&" + e.rustType(t, false)
 	}
 	switch t := t.(type) {
-	case *ir.Time:
-		if t == ir.Duration {
-			return "crate::" + e.durationType
-		}
-		return "::std::time::Instant"
-	case *ir.Sync:
-		if t.Flavor == "CancelToken" {
-			return "crate::zr_rt::CancelToken"
-		}
-		if t.Flavor == "Yield" {
-			return e.cursorType(t.Elem, "'static")
-		}
-		return "crate::zr_rt::" + t.Flavor + "<" + e.rustType(t.Elem, false) + ">"
+	case *ir.Yield:
+		return e.cursorType(t.Elem, "'static")
 	case *ir.Async:
 		return "crate::zr_rt::Task<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Iterator:
@@ -1375,15 +1289,9 @@ func (e *emitter) stmts(b *ir.Block) {
 }
 
 func (e *emitter) stmt(s ir.Stmt) {
-	if len(e.externalNames) > 0 && e.current != nil {
-		if pos, ok := e.current.Positions[s]; ok {
-			data, _ := json.Marshal(pos)
-			e.line("// __zr_source %s", data)
-		}
-	}
 	switch s := s.(type) {
-	case *ir.Yield:
-		e.line("%s;", e.awaitPoint(e.generatorSink+".emit("+e.expr(s.Value, owned)+")"))
+	case *ir.YieldStmt:
+		e.line("%s.emit(%s).await;", e.generatorSink, e.expr(s.Value, owned))
 	case *ir.Sequence:
 		for _, s := range s.Stmts {
 			e.stmt(s)
@@ -1404,7 +1312,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 			e.line("::std::mem::drop(%s);", e.expr(s.Value, owned))
 			return
 		}
-		if s.Var.ExternalView {
+		if s.Var.IsView {
 			if n := e.storageNames[s.Var]; n != "" {
 				value := e.expr(s.Value, view)
 				if e.deferOwnedViews[s.Var] {
@@ -1438,7 +1346,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 		}
 		e.line("let %s%s: %s = %s;", mut, ident(s.Var.Name), typ, e.expr(s.Value, owned))
 	case *ir.Assign:
-		if s.Var.ExternalView {
+		if s.Var.IsView {
 			value := e.expr(s.Value, view)
 			if s.Var.Type != ir.String {
 				value = e.argument(s.Value, &ir.Var{Type: s.Var.Type})
@@ -1541,8 +1449,8 @@ func (e *emitter) stmt(s ir.Stmt) {
 		case ir.LoopWhile:
 			e.line("%swhile %s {", lbl, e.expr(s.Cond, natural))
 		case ir.LoopIterator:
-			if _, sync := s.Iter.Type().(*ir.Sync); sync || ir.LazyCursorElem(s.Iter.Type()) != nil {
-				e.syncLoop(s, lbl)
+			if ir.LazyCursorElem(s.Iter.Type()) != nil {
+				e.yieldLoop(s, lbl)
 				return
 			}
 			code := e.expr(s.Iter, owned)
@@ -1870,12 +1778,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.sharedValue(x, c)
 	case *ir.Lock:
 		return e.lockValue(x, c)
-	case *ir.TimeCall:
-		return e.valueAdapt(e.timeCall(x), x.T, c)
-	case *ir.SyncNew:
-		return e.valueAdapt(e.syncNew(x), x.T, c)
-	case *ir.SyncCall:
-		return e.syncCall(x, c)
+	case *ir.YieldNext:
+		code := "(" + e.expr(x.X, natural) + ").next().await"
+		if ir.LazyCursorElem(x.X.Type()).Kind() == ir.KOptional {
+			code += ".flatten()"
+		}
+		return e.valueAdapt(code, x.Type(), c)
 	case *ir.Generator:
 		return e.valueAdapt(e.generatorExpr(x), x.T, c)
 	case *ir.ViewValue:
@@ -1890,12 +1798,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if x.Result {
 			method, mode = "result", owned
 		}
-		args := ""
-		if x.Timeout != nil {
-			method = "wait_timeout"
-			args = e.expr(x.Timeout, owned) + ".0"
-		}
-		code := e.awaitPoint("(" + e.expr(x.X, mode) + ")." + method + "(" + args + ")")
+		code := "(" + e.expr(x.X, mode) + ")." + method + "().await"
 		return e.valueAdapt(code, x.Type(), c)
 	case *ir.TaskCombine:
 		return "crate::zr_rt::" + x.Name + "(" + e.expr(x.X, owned) + ")"
@@ -2148,29 +2051,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		indices, receiver := e.placeCode(x.X)
 		return "{ " + indices + "let " + v + " = " + e.expr(x.Value, owned) + "; (" + receiver + ").push(" + v + "); }"
 	case *ir.ConstantRef:
-		if x.Decl.Value != nil {
-			return "(" + e.expr(x.Decl.Value, c) + ")"
-		}
-		code := e.qualified(x.Decl)
-		if value := e.externalValues[x.Decl]; value != nil {
-			code = e.externalResult(code, value.Shape)
-			if value.Borrowed {
-				if c == owned {
-					return "(" + code + ").to_owned()"
-				}
-				if c == natural && ir.IsCopy(x.Type()) {
-					return "(*(" + code + "))"
-				}
-				return code
-			}
-			if x.Type() == ir.String {
-				return adapt(code, c, true)
-			}
-			if x.Type().Kind() == ir.KArray {
-				return arrayAdapt(code, c)
-			}
-		}
-		return code
+		return "(" + e.expr(x.Decl.Value, c) + ")"
 	case *ir.Const:
 		return constText(x)
 	case *ir.Str:
@@ -2199,7 +2080,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			return e.varName(x.Var)
 		}
-		if n := e.storageNames[x.Var]; n != "" && e.captureNames[x.Var] == "" && c == owned && !x.Var.ExternalView && !ir.IsCopy(x.Type()) {
+		if n := e.storageNames[x.Var]; n != "" && e.captureNames[x.Var] == "" && c == owned && !x.Var.IsView && !ir.IsCopy(x.Type()) {
 			if e.immutableSlots[x.Var] {
 				return n + ".take().unwrap()"
 			}
@@ -2214,7 +2095,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				}
 				return code
 			}
-			borrowed := x.Var.ExternalView || x.Var.Borrowed || x.Var.Param && x.Var.Mode == ""
+			borrowed := x.Var.IsView || x.Var.Borrowed || x.Var.Param && x.Var.Mode == ""
 			if c == owned && borrowed {
 				return e.textOwned(name, x.Type())
 			}
@@ -2223,7 +2104,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			return name
 		}
-		if x.Var.ExternalView {
+		if x.Var.IsView {
 			if ir.IsText(x.Type()) && x.Type() != ir.String {
 				code := e.varName(x.Var)
 				if e.deferOwnedViews[x.Var] {
@@ -2373,9 +2254,6 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		if code, ok := e.disposableCall(x, c); ok {
 			return code
-		}
-		if m := e.externalCalls[x.Func]; m != nil {
-			return e.externalCall(x, m, c)
 		}
 		for index, a := range x.Args {
 			if a.Type() != ir.Never {
@@ -2647,7 +2525,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if _, ok := x.Type().(*ir.Ref); ok {
 			return "(" + e.expr(x.X, natural) + ").clone()"
 		}
-		if v, ok := x.X.(*ir.VarRef); ok && v.Var.ExternalView {
+		if v, ok := x.X.(*ir.VarRef); ok && v.Var.IsView {
 			code := "(" + e.varName(v.Var) + ").to_owned()"
 			if x.Type() == ir.String {
 				return adapt(code, c, true)
@@ -2820,14 +2698,14 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		return "&(" + code + ")"
 	}
 	if p.Generic && p.Mode != "*" {
-		if ref, ok := x.(*ir.VarRef); ok && ref.Var.ExternalView && ir.IsText(x.Type()) {
+		if ref, ok := x.(*ir.VarRef); ok && ref.Var.IsView && ir.IsText(x.Type()) {
 			return "&(" + e.copyExpr(x) + ")"
 		}
 		prefix := "&"
 		if p.Mode == "&" {
 			prefix = "&mut "
 		}
-		if ref, ok := x.(*ir.VarRef); ok && (ref.Var.ExternalView || ref.Var.Borrowed || ref.Var.Param && ref.Var.Mode != "*") {
+		if ref, ok := x.(*ir.VarRef); ok && (ref.Var.IsView || ref.Var.Borrowed || ref.Var.Param && ref.Var.Mode != "*") {
 			if ref.Var.Borrowed || ref.Var.Generic || ref.Var.Type.Kind() == ir.KStruct || ir.IsOwned(ref.Type()) && !ir.IsText(ref.Type()) && ref.Type().Kind() != ir.KArray && ref.Type().Kind() != ir.KInterface {
 				return e.varName(ref.Var)
 			}

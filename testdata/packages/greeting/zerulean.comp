@@ -1,3 +1,2 @@
 deps:
   words: ../words
-  rust:heck: "0.5"

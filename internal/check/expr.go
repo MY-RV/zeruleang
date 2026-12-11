@@ -60,9 +60,6 @@ func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
 			}
 		}
 	}
-	if got.Kind() == ir.KExternal || want.Kind() == ir.KExternal {
-		return
-	}
 	if got == ir.Invalid || want == ir.Invalid || got == ir.Never || got == want {
 		return
 	}
@@ -407,13 +404,6 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.StructLit:
 		return c.structLit(e, want)
 	case *syntax.Selector:
-		if id, ok := e.X.(*syntax.Ident); ok {
-			if st := c.structs[id.Name]; st != nil {
-				if value := st.Constants[e.Name]; value != nil {
-					return &ir.ConstantRef{Decl: value}
-				}
-			}
-		}
 		if e.Optional {
 			return c.optionalField(e)
 		}
@@ -891,7 +881,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		return c.refCall(e)
 	}
 	if sel, ok := e.Fun.(*syntax.Selector); ok && sel.Associated {
-		if x, handled := c.syncConstructor(e, sel, want); handled {
+		if x, handled := c.yieldConstructor(e, sel, want); handled {
 			return x
 		}
 	}
@@ -1021,11 +1011,8 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				return c.iterableCallResolved(e, f, recv)
 			}
 
-			if t, ok := recv.Type().(*ir.Time); ok {
-				return c.timeCall(e, f, recv, t)
-			}
-			if sync, ok := recv.Type().(*ir.Sync); ok {
-				return c.syncCall(e, f, recv, sync)
+			if t, ok := recv.Type().(*ir.Yield); ok && f.Name == "next" {
+				return c.yieldNext(e, f, recv, t)
 			}
 			if _, ok := recv.Type().(*ir.Async); ok {
 				return c.taskJoin(e, f, recv)
@@ -1178,9 +1165,6 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			if !staticInterface(x) {
 				c.errf(a.ExprPos(), "todavía no: pasar una interface dinámica con Self; pasa el tipo concreto")
 			}
-		}
-		if param.ExternalInputReason != "" && x.Type().Kind() != ir.KExternal && x.Type() != ir.Invalid {
-			c.errf(a.ExprPos(), "todavía no: %s", param.ExternalInputReason)
 		}
 		c.assignable(x, wantParam, a.ExprPos())
 		out.Args = append(out.Args, argument(x, param.Mode, a.ExprPos()))
@@ -1403,7 +1387,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		if sel, ok := e.Fun.(*syntax.Selector); ok && !sel.Associated && c.languageName(sel.X) == "stdi" && sel.Name == "line" {
 			return ir.OptionalOf(ir.String)
 		}
-		if t := c.syncCallHint(e); t != nil {
+		if t := c.yieldCallHint(e); t != nil {
 			return t
 		}
 		if ft, ok := c.typeHint(e.Fun).(*ir.Function); ok {

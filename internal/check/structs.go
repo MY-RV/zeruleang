@@ -296,7 +296,7 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 	if vi == nil {
 		return false
 	}
-	if v.ExternalView && !v.ViewMutable {
+	if v.IsView {
 		c.errf(p, "%s es una vista de lectura; usa clone para modificarla", v.Name)
 		return false
 	}
@@ -418,7 +418,7 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 			return
 		}
 	}
-	for _, loans := range c.st.externalLoans {
+	for _, loans := range c.st.viewLoans {
 		for _, l := range loans {
 			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
 				c.errf(p, "%s tiene una vista prestada activa; usa clone o termina su scope antes de modificar o mover", v.Name)

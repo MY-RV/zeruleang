@@ -196,18 +196,8 @@ func (e *emitter) refSupport() {
 	if e.usesTasks {
 		e.line("impl<T> SharedValue for Task<T> { type Storage = Leaf<Self>; }")
 	}
-	if e.usesSync {
-		for _, name := range []string{"Queue", "Topic", "View"} {
-			e.line("impl<T> SharedValue for %s<T> { type Storage = Leaf<Self>; }", name)
-		}
+	if e.usesYield {
 		e.line("impl<'a, T> SharedValue for Yield<'a, T> { type Storage = Leaf<Self>; }")
-	}
-	if e.usesCancel {
-		e.line("impl SharedValue for CancelToken { type Storage = Leaf<Self>; }")
-	}
-	if e.usesTime {
-		e.line("impl SharedValue for crate::%s { type Storage = Leaf<Self>; }", e.durationType)
-		e.line("impl SharedValue for ::std::time::Instant { type Storage = Leaf<Self>; }")
 	}
 	var arities []int
 	for n := range e.sharedTuples {

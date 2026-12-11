@@ -6,7 +6,6 @@ main() {
   a.push('x') // ERROR: esperaba text, llegó rune
   b.push(3) // ERROR: esperaba utf16, llegó i32
   c.push(...[1, 2]) // ERROR: spread de push necesita un array de textos
-  a.popAt("x") // ERROR: esperaba usize, llegó text
   a.push(...[3]) // ERROR: spread de push necesita un array de textos
   b[0] = 'x' // ERROR: esperaba u16, llegó rune
   c[0] = 3 // ERROR: esperaba rune, llegó i32

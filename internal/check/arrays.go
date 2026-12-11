@@ -107,7 +107,7 @@ func iterableMethod(name string) bool {
 // Array views expose elements and len, never the owning header. The same rule
 // covers direct slices, borrowed parameters, and locals that preserve a view.
 func (c *checker) arrayViewError(x ir.Expr, p syntax.Pos) {
-	if v := root(x); v != nil && v.ExternalView {
+	if v := root(x); v != nil && v.IsView {
 		c.errf(p, "es una vista; usa &T[] o *T[] (%s es una vista de lectura; préstamo)", v.Name)
 	} else {
 		c.errf(p, "es una vista; usa &T[] o *T[] (préstamo de lectura)")
@@ -123,11 +123,11 @@ func (c *checker) arrayCapability(x ir.Expr, p syntax.Pos) bool {
 			return false
 		}
 		if x.Type().Kind() == ir.KArray {
-			if view, _ := c.externalView(x); view != nil {
+			if view, _ := c.viewOf(x); view != nil {
 				c.arrayViewError(x, p)
 				return false
 			}
-			if v := root(x); v != nil && v.Type.Kind() == ir.KArray && (v.Variadic || v.ExternalView || v.Borrowed || v.Param && v.Mode == "") {
+			if v := root(x); v != nil && v.Type.Kind() == ir.KArray && (v.Variadic || v.IsView || v.Borrowed || v.Param && v.Mode == "") {
 				c.arrayViewError(x, p)
 				return false
 			}

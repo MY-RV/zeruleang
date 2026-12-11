@@ -337,7 +337,7 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 		}
 	}
 	if s.Call != nil {
-		call := c.prepareCall(s.Call, ir.Invalid, "defer", false, nil)
+		call := c.prepareCall(s.Call, ir.Invalid, "defer", false)
 		if call == nil {
 			return &ir.ExprStmt{X: bad}
 		}
@@ -374,8 +374,8 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 		}
 		var statement ir.Stmt
 		switch {
-		case call.Sync != nil:
-			statement = &ir.ExprStmt{X: call.Sync}
+		case call.YieldNext != nil:
+			statement = &ir.ExprStmt{X: call.YieldNext}
 		case call.Call != nil:
 			statement = &ir.ExprStmt{X: call.Call}
 		case call.Invoke != nil:

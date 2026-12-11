@@ -48,9 +48,7 @@ const (
 	KAsync
 	KFunction
 	KRef
-	KSync
-	KExternal
-	KTime
+	KYield
 )
 
 // Type es un tipo de zerulean. Los tipos se internan: dos tipos iguales son el mismo
@@ -169,7 +167,7 @@ func IsPrintable(t Type) bool {
 		}
 		return s.Protocols["[text]"] != nil
 	}
-	return t == Duration || t.Kind() == KExternal || IsPrimitive(t) || t == Error || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
+	return IsPrimitive(t) || t == Error || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
 }
 
 // IsCopy indica valores que se pueden usar sin moverlos.
@@ -196,7 +194,7 @@ func IsCopy(t Type) bool {
 		}
 		return true
 	}
-	return t.Kind() == KTextUnit || t.Kind() == KTime || t == Bool || t == Rune || IsNumeric(t) || t.Kind() == KEnum
+	return t.Kind() == KTextUnit || t == Bool || t == Rune || IsNumeric(t) || t.Kind() == KEnum
 }
 
 // Bits: tamaño de un entero.
@@ -218,10 +216,6 @@ func Bits(t Type) uint {
 
 // Struct: nominal, un puntero por declaración.
 type Struct struct {
-	External      bool
-	ExternalClone bool
-	Constants     map[string]*ExternalConstant
-
 	Parent       *Struct
 	Children     map[string]*Struct
 	Interfaces   []*Interface
@@ -347,7 +341,6 @@ type Program struct {
 
 type Func struct {
 	ReceiverParams []*TypeParam
-	External       bool
 	ReturnBorrow   *BorrowResult
 	CursorBorrow   *BorrowResult
 	Waits          bool
@@ -370,21 +363,19 @@ type Func struct {
 }
 
 type Var struct {
-	VariadicGeneric     bool
-	Variadic            bool
-	VariadicMode        string
-	ViewElement         bool
-	ExternalInputReason string
-	ExternalView        bool
-	ViewMutable         bool
-	CallbackPattern     *Function
-	Generic             bool
-	Mode                string // "" préstamo, "&" exclusivo, "*" valor
-	Name                string
-	Type                Type
-	Param               bool // parámetro
-	Borrowed            bool // elemento prestado de un for; los parámetros usan Mode
-	Reassigned          bool // se reasigna o modifica después de declararla
+	VariadicGeneric bool
+	Variadic        bool
+	VariadicMode    string
+	ViewElement     bool
+	IsView          bool
+	CallbackPattern *Function
+	Generic         bool
+	Mode            string // "" préstamo, "&" exclusivo, "*" valor
+	Name            string
+	Type            Type
+	Param           bool // parámetro
+	Borrowed        bool // elemento prestado de un for; los parámetros usan Mode
+	Reassigned      bool // se reasigna o modifica después de declararla
 }
 
 type Block struct {
@@ -812,8 +803,7 @@ func (e *Enum) DeclModule() *Module { return e.Module }
 func (e *Enum) Visibility() string  { return e.Vis }
 
 type Module struct {
-	Package   string
-	Positions map[Stmt]SourcePos
+	Package string
 
 	Interfaces []*Interface
 	Unions     []*Union
@@ -983,8 +973,8 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 		if a := sub[t]; a != nil {
 			return a
 		}
-	case *Sync:
-		return SyncOf(t.Flavor, Substitute(t.Elem, sub))
+	case *Yield:
+		return YieldOf(Substitute(t.Elem, sub))
 	case *Async:
 		return AsyncOf(Substitute(t.Elem, sub))
 	case *Ref:
@@ -1178,8 +1168,8 @@ func IsCloneable(t Type) bool {
 		}
 		seen[t] = true
 		switch t := t.(type) {
-		case *Sync:
-			return t.Flavor != "Yield"
+		case *Yield:
+			return false
 		case *Iterator:
 			return !t.Waiting
 		case *Function:
@@ -1189,9 +1179,6 @@ func IsCloneable(t Type) bool {
 		case *Optional:
 			return check(t.Elem)
 		case *Struct:
-			if t.External {
-				return t.Small || t.ExternalClone
-			}
 			for _, f := range t.Fields {
 				if !check(f.Type) {
 					return false

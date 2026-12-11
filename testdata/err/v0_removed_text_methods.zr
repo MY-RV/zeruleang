@@ -1,0 +1,12 @@
+generic<T: Utf>(value: T) {
+  value.find("ñ") // ERROR: no tiene el método find
+}
+main() {
+  a := "añ"
+  b: utf16 = "añ"
+  c: utf32 = "añ"
+  a.popStart() // ERROR: no tiene el método popStart
+  b.popAt(0) // ERROR: no tiene el método popAt
+  c.find("ñ") // ERROR: no tiene el método find
+  a.contains("ñ") // ERROR: no tiene el método contains
+}

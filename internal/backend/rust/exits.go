@@ -395,8 +395,8 @@ func (e *emitter) runtimeSupport() {
 	if e.usesTasks {
 		e.taskSupport()
 	}
-	if e.usesSync {
-		e.syncSupport()
+	if e.usesYield {
+		e.yieldSupport()
 	}
 	if e.usesDefer {
 		e.deferSupport()

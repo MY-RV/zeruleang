@@ -28,7 +28,6 @@ mod __zr_text {
         fn runes(&self)->Runes<'_>;
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View;
         fn text_trim(&self,start:bool,end:bool)->&Self::View;
-        fn text_find(&self,needle:&str)->Option<usize>;
     }
     impl Source for str {
         type Unit=u8;type View=str;
@@ -37,7 +36,6 @@ mod __zr_text {
         fn runes(&self)->Runes<'_> {Runes::from8(self)}
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice8(self,lo,hi)}
         fn text_trim(&self,start:bool,end:bool)->&Self::View {match(start,end){(true,true)=>(self).trim(),(true,false)=>(self).trim_start(),_=>(self).trim_end()}}
-        fn text_find(&self,needle:&str)->Option<usize> {(self).find(needle)}
     }
     impl Source for String {
         type Unit=u8;type View=str;
@@ -46,7 +44,6 @@ mod __zr_text {
         fn runes(&self)->Runes<'_> {Runes::from8(self.as_str())}
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice8(self.as_str(),lo,hi)}
         fn text_trim(&self,start:bool,end:bool)->&Self::View {match(start,end){(true,true)=>(self.as_str()).trim(),(true,false)=>(self.as_str()).trim_start(),_=>(self.as_str()).trim_end()}}
-        fn text_find(&self,needle:&str)->Option<usize> {(self.as_str()).find(needle)}
     }
     impl Source for [u16] {
         type Unit=u16;type View=[u16];
@@ -55,7 +52,6 @@ mod __zr_text {
         fn runes(&self)->Runes<'_> {Runes::from16(self)}
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice16(self,lo,hi)}
         fn text_trim(&self,start:bool,end:bool)->&Self::View {trim16(self,start,end)}
-        fn text_find(&self,needle:&str)->Option<usize> {find16(self,needle)}
     }
     impl Source for [char] {
         type Unit=char;type View=[char];
@@ -64,7 +60,6 @@ mod __zr_text {
         fn runes(&self)->Runes<'_> {Runes::from32(self)}
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice32(self,lo,hi)}
         fn text_trim(&self,start:bool,end:bool)->&Self::View {trim32(self,start,end)}
-        fn text_find(&self,needle:&str)->Option<usize> {find32(self,needle)}
     }
     impl Source for Utf16 {
         type Unit=u16;type View=[u16];
@@ -73,7 +68,6 @@ mod __zr_text {
         fn runes(&self)->Runes<'_> {Runes::from16(self.0.as_slice())}
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice16(self.0.as_slice(),lo,hi)}
         fn text_trim(&self,start:bool,end:bool)->&Self::View {trim16(self.0.as_slice(),start,end)}
-        fn text_find(&self,needle:&str)->Option<usize> {find16(self.0.as_slice(),needle)}
     }
     impl Source for Utf32 {
         type Unit=char;type View=[char];
@@ -82,14 +76,11 @@ mod __zr_text {
         fn runes(&self)->Runes<'_> {Runes::from32(self.0.as_slice())}
         fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice32(self.0.as_slice(),lo,hi)}
         fn text_trim(&self,start:bool,end:bool)->&Self::View {trim32(self.0.as_slice(),start,end)}
-        fn text_find(&self,needle:&str)->Option<usize> {find32(self.0.as_slice(),needle)}
     }
     pub(crate) trait Utf: Source + Clone {
         fn from_text(s:&str)->Self;
         fn text_push(&mut self,s:&str);
         fn text_pop(&mut self)->Option<char>;
-        fn text_pop_start(&mut self)->Option<char>;
-        fn text_pop_at(&mut self,i:usize)->char;
         fn text_cap(&self)->usize;
         fn text_clear(&mut self);
         fn text_reserve(&mut self,n:usize);
@@ -99,8 +90,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {s.to_string()}
         fn text_push(&mut self,s:&str){push8(self,s)}
         fn text_pop(&mut self)->Option<char>{pop8(self)}
-        fn text_pop_start(&mut self)->Option<char>{popStart8(self)}
-        fn text_pop_at(&mut self,i:usize)->char{popAt8(self,i)}
         fn text_cap(&self)->usize{self.capacity()}
         fn text_clear(&mut self){self.clear()}
         fn text_reserve(&mut self,n:usize){self.reserve(n)}
@@ -110,8 +99,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {Self(s.encode_utf16().collect())}
         fn text_push(&mut self,s:&str){push16(self,s)}
         fn text_pop(&mut self)->Option<char>{pop16(self)}
-        fn text_pop_start(&mut self)->Option<char>{popStart16(self)}
-        fn text_pop_at(&mut self,i:usize)->char{popAt16(self,i)}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -121,8 +108,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {Self(s.chars().collect())}
         fn text_push(&mut self,s:&str){push32(self,s)}
         fn text_pop(&mut self)->Option<char>{pop32(self)}
-        fn text_pop_start(&mut self)->Option<char>{popStart32(self)}
-        fn text_pop_at(&mut self,i:usize)->char{popAt32(self,i)}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -136,20 +121,12 @@ mod __zr_text {
     pub(crate) fn slice32(s:&[char],lo:usize,hi:Option<usize>)->&[char] { &s[lo..hi.unwrap_or(s.len())] }
     pub(crate) fn trim16(s:&[u16],start:bool,end:bool)->&[u16] { let text=s.text(); let trimmed=match(start,end){(true,true)=>text.trim(),(true,false)=>text.trim_start(),_=>text.trim_end()}; let lo=text[..text.len()-text.trim_start().len()].encode_utf16().count(); let lo=if start{lo}else{0}; &s[lo..lo+trimmed.encode_utf16().count()] }
     pub(crate) fn trim32(s:&[char],start:bool,end:bool)->&[char] { let mut lo=0;let mut hi=s.len();if start{while lo<hi&&s[lo].is_whitespace(){lo+=1}}if end{while hi>lo&&s[hi-1].is_whitespace(){hi-=1}} &s[lo..hi] }
-    pub(crate) fn find16(s:&[u16],needle:&str)->Option<usize> {let text=s.text();text.find(needle).map(|i|text[..i].encode_utf16().count())}
-    pub(crate) fn find32(s:&[char],needle:&str)->Option<usize> {let text=s.text();text.find(needle).map(|i|text[..i].chars().count())}
     pub(crate) fn push8(s:&mut String,t:&str){s.push_str(t)}
     pub(crate) fn push16(s:&mut Utf16,t:&str){s.0.extend(t.encode_utf16())}
     pub(crate) fn push32(s:&mut Utf32,t:&str){s.0.extend(t.chars())}
     pub(crate) fn pop8(s:&mut String)->Option<char>{s.pop()}
     pub(crate) fn pop16(s:&mut Utf16)->Option<char>{let c=std::char::decode_utf16(s.0.iter().copied()).last()?.expect("invalid UTF-16");s.0.truncate(s.0.len()-c.len_utf16());Some(c)}
     pub(crate) fn pop32(s:&mut Utf32)->Option<char>{s.0.pop()}
-    pub(crate) fn popStart8(s:&mut String)->Option<char>{if s.is_empty(){None}else{Some(s.remove(0))}}
-    pub(crate) fn popStart16(s:&mut Utf16)->Option<char>{if s.0.is_empty(){None}else{Some(popAt16(s,0))}}
-    pub(crate) fn popStart32(s:&mut Utf32)->Option<char>{if s.0.is_empty(){None}else{Some(s.0.remove(0))}}
-    pub(crate) fn popAt8(s:&mut String,i:usize)->char{s.remove(i)}
-    pub(crate) fn popAt16(s:&mut Utf16,i:usize)->char{assert!(i<s.len()&&boundary16(s,i),"character boundary");let c=std::char::decode_utf16(s.0[i..].iter().copied()).next().unwrap().expect("invalid UTF-16");s.0.drain(i..i+c.len_utf16());c}
-    pub(crate) fn popAt32(s:&mut Utf32,i:usize)->char{s.0.remove(i)}
     pub(crate) fn set8(s:&mut String,i:usize,v:u8){assert!(s.is_char_boundary(i)&&s.is_char_boundary(i+1)&&v.is_ascii(),"character boundary");s.replace_range(i..i+1,std::str::from_utf8(&[v]).unwrap())}
     pub(crate) fn set16(s:&mut Utf16,i:usize,v:u16){assert!(i<s.len()&&boundary16(s,i)&&boundary16(s,i+1)&&!(0xD800..=0xDFFF).contains(&v),"character boundary");s.0[i]=v}
     pub(crate) fn set32(s:&mut Utf32,i:usize,v:char){s.0[i]=v}
@@ -183,7 +160,7 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     let mut a: String = String::from("año😀");
     let mut b: crate::__zr_text::Utf16 = crate::__zr_text::Utf16((&[97u16, 241u16, 111u16, 55357u16, 56832u16]).to_vec());
-    let mut c: crate::__zr_text::Utf32 = crate::__zr_text::Utf32((&['\u{61}', '\u{f1}', '\u{6f}', '\u{1f600}']).to_vec());
+    let c: crate::__zr_text::Utf32 = crate::__zr_text::Utf32((&['\u{61}', '\u{f1}', '\u{6f}', '\u{1f600}']).to_vec());
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             '__zr_blk_1: {
@@ -221,7 +198,11 @@ fn zr_main() {
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             '__zr_blk_9: {
-                println!("{}", { let __zr_tmp_10 = 2usize; let __zr_tmp_11 = &mut (a); crate::__zr_text::popAt8(__zr_tmp_11, __zr_tmp_10) });
+                {
+                    let __zr_tmp_10 = 65u8;
+                    let __zr_tmp_11 = (1) as usize;
+                     crate::__zr_text::set8(&mut (a), __zr_tmp_11, __zr_tmp_10);
+                }
             }
         })) {
             Ok(__zr_tmp_12) => {
@@ -230,7 +211,7 @@ fn zr_main() {
             Err(__zr_tmp_13) => {
                 let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_13.as_ref()) };
                 '__zr_blk_9: {
-                    println!("pop8 stopped");
+                    println!("write8 start stopped");
                 }
             },
         }
@@ -238,7 +219,11 @@ fn zr_main() {
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             '__zr_blk_15: {
-                println!("{}", { let __zr_tmp_16 = 4usize; let __zr_tmp_17 = &mut (b); crate::__zr_text::popAt16(__zr_tmp_17, __zr_tmp_16) });
+                {
+                    let __zr_tmp_16 = 177u8;
+                    let __zr_tmp_17 = (2) as usize;
+                     crate::__zr_text::set8(&mut (a), __zr_tmp_17, __zr_tmp_16);
+                }
             }
         })) {
             Ok(__zr_tmp_18) => {
@@ -247,7 +232,7 @@ fn zr_main() {
             Err(__zr_tmp_19) => {
                 let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_19.as_ref()) };
                 '__zr_blk_15: {
-                    println!("pop16 stopped");
+                    println!("write8 continuation stopped");
                 }
             },
         }
@@ -256,9 +241,9 @@ fn zr_main() {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             '__zr_blk_21: {
                 {
-                    let __zr_tmp_22 = 65u8;
-                    let __zr_tmp_23 = (1) as usize;
-                     crate::__zr_text::set8(&mut (a), __zr_tmp_23, __zr_tmp_22);
+                    let __zr_tmp_22 = 65u16;
+                    let __zr_tmp_23 = (3) as usize;
+                     crate::__zr_text::set16(&mut (b), __zr_tmp_23, __zr_tmp_22);
                 }
             }
         })) {
@@ -268,7 +253,7 @@ fn zr_main() {
             Err(__zr_tmp_25) => {
                 let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_25.as_ref()) };
                 '__zr_blk_21: {
-                    println!("write8 start stopped");
+                    println!("write16 high stopped");
                 }
             },
         }
@@ -277,9 +262,9 @@ fn zr_main() {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             '__zr_blk_27: {
                 {
-                    let __zr_tmp_28 = 177u8;
-                    let __zr_tmp_29 = (2) as usize;
-                     crate::__zr_text::set8(&mut (a), __zr_tmp_29, __zr_tmp_28);
+                    let __zr_tmp_28 = 65u16;
+                    let __zr_tmp_29 = (4) as usize;
+                     crate::__zr_text::set16(&mut (b), __zr_tmp_29, __zr_tmp_28);
                 }
             }
         })) {
@@ -289,7 +274,7 @@ fn zr_main() {
             Err(__zr_tmp_31) => {
                 let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_31.as_ref()) };
                 '__zr_blk_27: {
-                    println!("write8 continuation stopped");
+                    println!("write16 low stopped");
                 }
             },
         }
@@ -298,9 +283,9 @@ fn zr_main() {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             '__zr_blk_33: {
                 {
-                    let __zr_tmp_34 = 65u16;
-                    let __zr_tmp_35 = (3) as usize;
-                     crate::__zr_text::set16(&mut (b), __zr_tmp_35, __zr_tmp_34);
+                    let __zr_tmp_34 = 255u8;
+                    let __zr_tmp_35 = (0) as usize;
+                     crate::__zr_text::set8(&mut (a), __zr_tmp_35, __zr_tmp_34);
                 }
             }
         })) {
@@ -310,7 +295,7 @@ fn zr_main() {
             Err(__zr_tmp_37) => {
                 let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_37.as_ref()) };
                 '__zr_blk_33: {
-                    println!("write16 high stopped");
+                    println!("invalid8 stopped");
                 }
             },
         }
@@ -319,8 +304,8 @@ fn zr_main() {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             '__zr_blk_39: {
                 {
-                    let __zr_tmp_40 = 65u16;
-                    let __zr_tmp_41 = (4) as usize;
+                    let __zr_tmp_40 = 55357u16;
+                    let __zr_tmp_41 = (0) as usize;
                      crate::__zr_text::set16(&mut (b), __zr_tmp_41, __zr_tmp_40);
                 }
             }
@@ -331,48 +316,6 @@ fn zr_main() {
             Err(__zr_tmp_43) => {
                 let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_43.as_ref()) };
                 '__zr_blk_39: {
-                    println!("write16 low stopped");
-                }
-            },
-        }
-    };
-    {
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_45: {
-                {
-                    let __zr_tmp_46 = 255u8;
-                    let __zr_tmp_47 = (0) as usize;
-                     crate::__zr_text::set8(&mut (a), __zr_tmp_47, __zr_tmp_46);
-                }
-            }
-        })) {
-            Ok(__zr_tmp_48) => {
-                __zr_tmp_48
-            },
-            Err(__zr_tmp_49) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_49.as_ref()) };
-                '__zr_blk_45: {
-                    println!("invalid8 stopped");
-                }
-            },
-        }
-    };
-    {
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_51: {
-                {
-                    let __zr_tmp_52 = 55357u16;
-                    let __zr_tmp_53 = (0) as usize;
-                     crate::__zr_text::set16(&mut (b), __zr_tmp_53, __zr_tmp_52);
-                }
-            }
-        })) {
-            Ok(__zr_tmp_54) => {
-                __zr_tmp_54
-            },
-            Err(__zr_tmp_55) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_55.as_ref()) };
-                '__zr_blk_51: {
                     println!("invalid16 stopped");
                 }
             },
@@ -380,33 +323,16 @@ fn zr_main() {
     };
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_57: {
-                println!("{}", { let __zr_tmp_58 = 99usize; let __zr_tmp_59 = &mut (c); crate::__zr_text::popAt32(__zr_tmp_59, __zr_tmp_58) });
-            }
-        })) {
-            Ok(__zr_tmp_60) => {
-                __zr_tmp_60
-            },
-            Err(__zr_tmp_61) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_61.as_ref()) };
-                '__zr_blk_57: {
-                    println!("pop32 bounds stopped");
-                }
-            },
-        }
-    };
-    {
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_63: {
+            '__zr_blk_45: {
                 println!("{}", crate::__zr_text::Source::text(crate::__zr_text::slice32(&c[..], (0) as usize, Some((99) as usize))));
             }
         })) {
-            Ok(__zr_tmp_64) => {
-                __zr_tmp_64
+            Ok(__zr_tmp_46) => {
+                __zr_tmp_46
             },
-            Err(__zr_tmp_65) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_65.as_ref()) };
-                '__zr_blk_63: {
+            Err(__zr_tmp_47) => {
+                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_47.as_ref()) };
+                '__zr_blk_45: {
                     println!("slice32 bounds stopped");
                 }
             },

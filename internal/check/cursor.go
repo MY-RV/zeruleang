@@ -50,7 +50,7 @@ func (c *checker) cursorDeps(x ir.Expr) []loan {
 			if _, literal := input.(*ir.Str); literal {
 				continue
 			}
-			view, origins := c.externalView(input)
+			view, origins := c.viewOf(input)
 			if view != nil && view.Static {
 				continue
 			}

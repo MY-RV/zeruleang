@@ -7,19 +7,13 @@ import (
 
 // Options is internal until zerulean.comp exposes runtime.use.
 type Options struct {
-	Runtime   string
-	Libraries []*Library
+	Runtime string
 }
 
-func (e *emitter) taskExpr(task *ir.Task) string { return e.taskExprWithToken(task, "") }
-func (e *emitter) taskExprWithToken(task *ir.Task, token string) string {
+func (e *emitter) taskExpr(task *ir.Task) string {
 	return strings.TrimSpace(e.buffered(func() {
 		e.line("{")
 		e.ind++
-		if task.Token != nil && token == "" {
-			token = e.fresh("token")
-			e.line("let %s = (%s).signal();", token, e.expr(task.Token, natural))
-		}
 		priorNames, priorOwned := e.captureNames, e.captureOwned
 		e.captureNames = map[*ir.Var]string{}
 		e.captureOwned = map[*ir.Var]bool{}
@@ -36,9 +30,6 @@ func (e *emitter) taskExprWithToken(task *ir.Task, token string) string {
 				capture = task.CaptureValues[v]
 			}
 			value := e.expr(capture, owned)
-			if v == task.TokenBorrow {
-				value = "(" + e.expr(&ir.VarRef{Var: v}, natural) + ").task_key()"
-			}
 			e.line("let mut %s = %s;", name, value)
 			e.captureNames[v], e.captureOwned[v] = name, true
 		}
@@ -47,12 +38,7 @@ func (e *emitter) taskExprWithToken(task *ir.Task, token string) string {
 		if task.Thread {
 			launch = "thread"
 		}
-		args := ""
-		if token != "" {
-			launch += "_with_token"
-			args = token + ", "
-		}
-		e.line("crate::%s::%s(%smove || async move {", e.runtime, launch, args)
+		e.line("crate::%s::%s(move || async move {", e.runtime, launch)
 		e.ind++
 		oldLocks := e.sharedLocks
 		e.sharedLocks = nil
@@ -77,24 +63,7 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 	return strings.TrimSpace(e.buffered(func() {
 		e.line("{")
 		e.ind++
-		token := ""
-		if task.Token != nil {
-			token = e.fresh("token")
-			e.line("let %s = (%s).signal();", token, e.expr(task.Token, natural))
-		}
-		inputs := task.Inputs
-		// Moving a handle has no evaluation effect. Keep it available while later
-		// arguments evaluate explicit clones of that same receiver.
-		if task.Sync != nil && len(inputs) > 1 {
-			first := inputs[0].Value
-			if transfer, ok := first.(*ir.Transfer); ok && !transfer.Clone {
-				first = transfer.X
-			}
-			if _, local := first.(*ir.VarRef); local {
-				inputs = append(append([]*ir.Let(nil), inputs[1:]...), inputs[0])
-			}
-		}
-		for _, input := range inputs {
+		for _, input := range task.Inputs {
 			e.line("let mut %s = %s;", e.varName(input.Var), e.expr(input.Value, owned))
 		}
 		// Inputs are evaluated before transferring the launcher's owning keys.
@@ -112,7 +81,7 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 		if task.Thread {
 			launch = "thread"
 		}
-		directFuture := task.Call != nil && !task.Call.Func.External && ir.FuncWaits(task.Call.Func) && !task.Thread && task.Call.Receiver == nil
+		directFuture := task.Call != nil && ir.FuncWaits(task.Call.Func) && !task.Thread && task.Call.Receiver == nil
 		if task.Call != nil && optionalReturnFlattens(task.Call.Func) {
 			directFuture = false
 		}
@@ -123,14 +92,14 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 				}
 			}
 		}
-		adaptResult := task.Call != nil && task.Call.Type() != task.T.Elem || task.Invoke != nil && task.Invoke.Type() != task.T.Elem || task.Sync != nil && task.Sync.Type() != task.T.Elem
-		if task.Token == nil && task.Rescue == nil && directFuture && !adaptResult {
+		adaptResult := task.Call != nil && task.Call.Type() != task.T.Elem || task.Invoke != nil && task.Invoke.Type() != task.T.Elem
+		if task.Rescue == nil && directFuture && !adaptResult {
 			old := e.taskFuture
 			e.taskFuture = task.Call
 			code := e.expr(task.Call, owned)
 			e.taskFuture = old
 			e.line("crate::zr_rt::spawn_future(%s)", code)
-		} else if task.Token == nil && task.Rescue == nil && task.Call != nil && !ir.FuncWaits(task.Call.Func) && !adaptResult {
+		} else if task.Rescue == nil && task.Call != nil && !ir.FuncWaits(task.Call.Func) && !adaptResult {
 			callback := "move || " + e.expr(task.Call, owned)
 			if task.Call.Func.Owner == nil && len(task.Call.Args) == 0 && len(task.Call.Func.TypeArgs) == 0 {
 				callback = e.declarationName(task.Call.Func)
@@ -138,8 +107,8 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 			e.line("crate::zr_rt::%s_fn(%s)", launch, callback)
 		} else {
 			body := &ir.Block{Rescue: task.Rescue}
-			if task.Sync != nil {
-				body.Stmts = []ir.Stmt{&ir.Return{Label: task.Label, Value: taskValue(task.Sync, task.T.Elem)}}
+			if task.YieldNext != nil {
+				body.Stmts = []ir.Stmt{&ir.Return{Label: task.Label, Value: taskValue(task.YieldNext, task.T.Elem)}}
 			} else if task.Invoke != nil {
 				body.Stmts = []ir.Stmt{&ir.Return{Label: task.Label, Value: taskValue(task.Invoke, task.T.Elem)}}
 			} else if task.Call != nil {
@@ -147,7 +116,7 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 			} else {
 				body.Stmts = []ir.Stmt{task.Print}
 			}
-			e.line("%s", e.taskExprWithToken(&ir.Task{TokenBorrow: task.TokenBorrow, Token: task.Token, T: task.T, Thread: task.Thread, Body: body, Label: task.Label, Captures: task.Captures, CaptureValues: task.CaptureValues}, token))
+			e.line("%s", e.taskExpr(&ir.Task{T: task.T, Thread: task.Thread, Body: body, Label: task.Label, Captures: task.Captures, CaptureValues: task.CaptureValues}))
 		}
 		e.ind--
 		e.line("}")
@@ -156,9 +125,6 @@ func (e *emitter) taskCallExpr(task *ir.TaskCall) string {
 
 func (e *emitter) taskSupport() {
 	code := taskRuntime
-	if e.usesCancel {
-		code = cancelTaskRuntime(code)
-	}
 	code = strings.ReplaceAll(code, "$ERROR", "super::"+e.errorType)
 	if e.usesChecked {
 		code = strings.ReplaceAll(code, "origin: None } }", "origin: CURRENT_ORIGIN.with(|c| c.get()) } }")
@@ -172,17 +138,11 @@ func (e *emitter) taskSupport() {
 			code = strings.ReplaceAll(code, "catch_future(body())", "catch_future(shared_task(body()))")
 			code = strings.ReplaceAll(code, "catch_future(main)", "catch_future(shared_task(main))")
 		}
-		if e.usesCancel {
-			code = cancelLaunchRuntime(code)
-		}
 		for _, line := range strings.Split(strings.TrimSpace(code), "\n") {
 			e.line("%s", line)
 		}
 	}
 	emit(code)
-	if e.usesCancel {
-		emit(strings.ReplaceAll(cancelRuntime, "$ERROR", "super::"+e.errorType))
-	}
 	if e.taskRuntime == "std" {
 		emit(stdTaskRuntime)
 	} else {
@@ -328,6 +288,31 @@ pub(super) fn race<T: 'static>(tasks: Vec<Task<T>>) -> Task<T> {
         tasks.into_iter().nth(winner).unwrap().result().await
     })
 }
+pub(super) fn any<T: 'static>(tasks: Vec<Task<T>>) -> Task<T> {
+    for task in &tasks { task.state.lock().unwrap().observed = true; }
+    spawn(move || async move {
+        let winner = ::std::future::poll_fn(|cx| {
+            let mut winner = None;
+            let mut last_error = None;
+            let mut pending = false;
+            for (index, task) in tasks.iter().enumerate() {
+                let mut state = task.state.lock().unwrap();
+                match &state.value {
+                    Some(Ok(_)) => if winner.map_or(true, |(_, order)| state.order < order) { winner = Some((index, state.order)); },
+                    Some(Err(error)) => if last_error.as_ref().map_or(true, |(order, _)| state.order > *order) { last_error = Some((state.order, error.clone())); },
+                    None => { pending = true; listen(&mut state, cx); }
+                }
+            }
+            if let Some((index, _)) = winner { Poll::Ready(Ok(index)) }
+            else if pending { Poll::Pending }
+            else { Poll::Ready(Err(last_error.map_or_else(|| "Async:any necesita al menos una tarea".to_owned(), |(_, error)| error))) }
+        }).await;
+        match winner {
+            Ok(index) => tasks.into_iter().nth(index).unwrap().result().await,
+            Err(error) => fail(&error, None),
+        }
+    })
+}
 pub(super) fn spawn_future<T: 'static, F: Future<Output = T> + 'static>(future: F) -> Task<T> {
     spawn(move || future)
 }
@@ -408,4 +393,22 @@ func taskValue(x ir.Expr, t ir.Type) ir.Expr {
 		return &ir.Some{X: x}
 	}
 	return x
+}
+
+// The language collapses T?? to T?, whereas a generic callable still returns
+// Option<T>. Adapt its concrete optional specialization at the call boundary.
+func optionalReturnFlattens(f *ir.Func) bool {
+	if f.Origin == nil {
+		return false
+	}
+	ret, ok := f.Origin.Ret.(*ir.Optional)
+	if !ok {
+		return false
+	}
+	for i, p := range f.Origin.TypeParams {
+		if ret.Elem == p && i < len(f.TypeArgs) && f.TypeArgs[i].Kind() == ir.KOptional {
+			return true
+		}
+	}
+	return false
 }

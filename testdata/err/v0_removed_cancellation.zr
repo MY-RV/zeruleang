@@ -1,0 +1,6 @@
+accept(token: CancelToken) {} // ERROR: tipo desconocido CancelToken
+main() {
+  task := async { return 1 }
+  task.cancel() // ERROR: Async no tiene el método cancel
+  task.wait()
+}

@@ -1,8 +1,0 @@
-import { Queue, Topic } from "zr:sync"
-struct Message { queue: Queue<Message> }
-main() {
-  topic := Topic<i32>:new({ size: 1 })
-  topic.subscribe((value) => topic.close()) // ERROR: préstamo activo
-  queue := Queue<Message>:new({ size: 1 })
-  queue.post(Message { queue }) // ERROR: préstamo activo
-}

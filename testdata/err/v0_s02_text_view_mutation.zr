@@ -5,14 +5,14 @@ read8(s: text) {
 }
 read16(s: utf16) {
   s.push("x") // ERROR: es una vista
-  s.popAt(0) // ERROR: es una vista
+  s.pop() // ERROR: es una vista
   s[0] = 65u16 // ERROR: es una vista
 }
 main() {
   a := "abc"
   sliced := a[0..2]
   sliced.push("x") // ERROR: es una vista
-  sliced.popStart() // ERROR: es una vista
+  sliced.pop() // ERROR: es una vista
   sliced.reserve(3) // ERROR: es una vista
   sliced.clear() // ERROR: es una vista
   b: utf16 = "abc"

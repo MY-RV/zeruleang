@@ -1,0 +1,20 @@
+struct Item { name!: text }
+keep(value: *text) {}
+main() {
+  value := "owned"
+  keep(value) // WARNING: value se clona en la línea 5 porque se usa después (línea 6)
+  stdo.line(value)
+  item := Item { name: "fixed" }
+  copy := item.name // WARNING: item.name se clona
+  explicit := "explicit"
+  keep(clone explicit)
+  stdo.line(explicit)
+  checks()
+}
+read(value: text): text { return clone value }
+checks() {
+  value := "task"
+  task := async read(value) // WARNING: value se clona
+  stdo.line(value)
+  task.wait()
+}

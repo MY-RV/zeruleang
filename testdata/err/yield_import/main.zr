@@ -1,0 +1,2 @@
+import { sequence as Yield } from "./numbers" // ERROR: Yield ya existe
+main() {}

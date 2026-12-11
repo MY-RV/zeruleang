@@ -1,21 +1,7 @@
-import { Queue } from "zr:sync"
-
-struct Done { queue: Queue<i32> }
-Done.[dispose]() { queue.close() }
+struct Gate { open: bool }
+park(gate: *ref Gate) { for !gate.open {} }
 pair(): i32?, error? { return nil, error("función") }
 main() {
-  blocked := Queue<i32>:new()
-  done := Queue<i32>:new()
-  doneKey := ref(done)
-  loser := async { guard := Done { queue: doneKey }; blocked.next(); return 0 }
-  failed: Async<i32> = async { raise "primero" }
-  failed.wait()
-  winner := async { return 8 }
-  combined := Async:any([failed, loser, winner])
-  stdo.line(combined.wait())
-  stdo.line(combined.result())
-  stdo.line(done.next())
-
   earlier: Async<i32> = async { raise "anterior" }
   earlier.wait()
   later: Async<i32> = async { raise "último" }
@@ -35,4 +21,20 @@ main() {
   stdo.line(err)
   empty: Async<i32>[] = []
   stdo.line(Async:any(empty).wait())
+
+  gate := ref(Gate { open: false }, { autolock: true })
+  other := ref(gate)
+  loser := async {
+    parked := thread park(ref(other))
+    parked.wait()
+    stdo.line("any loser finished")
+    return 0
+  }
+  failed: Async<i32> = async { raise "primero" }
+  failed.wait()
+  winner := async { return 8 }
+  combined := Async:any([failed, loser, winner])
+  stdo.line(combined.wait())
+  stdo.line(combined.result())
+  gate.open = true
 }

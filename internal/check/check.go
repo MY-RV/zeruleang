@@ -49,16 +49,16 @@ type fieldPlace struct {
 }
 
 type state struct {
-	fields        map[fieldPlace]bool
-	cursorLoans   map[*ir.Var][]loan
-	staticViews   map[*ir.Var]bool
-	externalLoans map[*ir.Var][]loan
-	arrowLoans    map[*ir.Arrow][]loan
-	moved         map[*ir.Var]movedAt
-	known         map[*ir.Var]bool    // presencia comprobada de una local opcional
-	pairs         map[*ir.Var]*ir.Var // pareja o valor o error, mientras ninguno cambie
-	holes         map[*ir.Var]map[string]movedAt
-	dead          bool // después de return/break/continue: no se llega aquí
+	fields      map[fieldPlace]bool
+	cursorLoans map[*ir.Var][]loan
+	staticViews map[*ir.Var]bool
+	viewLoans   map[*ir.Var][]loan
+	arrowLoans  map[*ir.Arrow][]loan
+	moved       map[*ir.Var]movedAt
+	known       map[*ir.Var]bool    // presencia comprobada de una local opcional
+	pairs       map[*ir.Var]*ir.Var // pareja o valor o error, mientras ninguno cambie
+	holes       map[*ir.Var]map[string]movedAt
+	dead        bool // después de return/break/continue: no se llega aquí
 }
 
 func (s *state) copy() *state {
@@ -66,9 +66,9 @@ func (s *state) copy() *state {
 	for k, v := range s.moved {
 		n.moved[k] = v
 	}
-	n.externalLoans = map[*ir.Var][]loan{}
-	for v, loans := range s.externalLoans {
-		n.externalLoans[v] = append([]loan(nil), loans...)
+	n.viewLoans = map[*ir.Var][]loan{}
+	for v, loans := range s.viewLoans {
+		n.viewLoans[v] = append([]loan(nil), loans...)
 	}
 	n.cursorLoans = map[*ir.Var][]loan{}
 	for v, loans := range s.cursorLoans {
@@ -105,7 +105,7 @@ func (s *state) copy() *state {
 
 // merge une caminos: una variable movida en cualquiera queda movida.
 func merge(ss ...*state) *state {
-	out := &state{fields: map[fieldPlace]bool{}, staticViews: map[*ir.Var]bool{}, cursorLoans: map[*ir.Var][]loan{}, externalLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}, moved: map[*ir.Var]movedAt{}, holes: map[*ir.Var]map[string]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, dead: true}
+	out := &state{fields: map[fieldPlace]bool{}, staticViews: map[*ir.Var]bool{}, cursorLoans: map[*ir.Var][]loan{}, viewLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}, moved: map[*ir.Var]movedAt{}, holes: map[*ir.Var]map[string]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, dead: true}
 	for _, s := range ss {
 		if s.dead {
 			continue
@@ -146,14 +146,14 @@ func merge(ss ...*state) *state {
 			}
 		}
 		out.dead = false
-		for v, loans := range s.externalLoans {
+		for v, loans := range s.viewLoans {
 			for _, l := range loans {
 				found := false
-				for _, old := range out.externalLoans[v] {
+				for _, old := range out.viewLoans[v] {
 					found = found || old == l
 				}
 				if !found {
-					out.externalLoans[v] = append(out.externalLoans[v], l)
+					out.viewLoans[v] = append(out.viewLoans[v], l)
 				}
 			}
 		}
@@ -250,10 +250,9 @@ type checker struct {
 	refDeclaration    *syntax.Call
 	refPrelude        []ir.Stmt
 	locks             []*ir.SharedAccess
-	standardTypes     map[string]string
 	yieldElem         ir.Type
-	constants         map[string]*ir.ExternalConstant
-	constantDecls     map[*ir.ExternalConstant]*constantInfo
+	constants         map[string]*ir.Constant
+	constantDecls     map[*ir.Constant]*constantInfo
 	taskPositions     map[ir.Expr]syntax.Pos
 	taskReturn        *blockReturn
 	arrow             *captureContext
@@ -329,7 +328,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}}
 	c.cursorExprLoans = map[ir.Expr][]loan{}
 	c.st.cursorLoans = map[*ir.Var][]loan{}
-	c.st.externalLoans = map[*ir.Var][]loan{}
+	c.st.viewLoans = map[*ir.Var][]loan{}
 	c.st.arrowLoans = map[*ir.Arrow][]loan{}
 	c.loops = nil
 	c.loans = nil
@@ -350,7 +349,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.varIterations = map[*ir.Var]*loopCtx{}
 	c.bindParams(fn, d)
 
-	if t, ok := fn.Ret.(*ir.Sync); ok && t.Flavor == "Yield" && generatorSyntax(d.Body) {
+	if t, ok := fn.Ret.(*ir.Yield); ok && generatorSyntax(d.Body) {
 		g := c.generator(d.Body, t, d.Pos)
 		g = c.cursorReturn(g, d.Pos)
 		fn.Body = &ir.Block{Stmts: []ir.Stmt{&ir.Return{Value: g}}}
@@ -415,12 +414,12 @@ func (c *checker) pop() {
 	for _, v := range c.scope.locals {
 		delete(c.st.staticViews, v)
 		delete(c.st.cursorLoans, v)
-		delete(c.st.externalLoans, v)
+		delete(c.st.viewLoans, v)
 	}
 	for _, v := range c.scope.vars {
 		delete(c.st.staticViews, v.v)
 		delete(c.st.cursorLoans, v.v)
-		delete(c.st.externalLoans, v.v)
+		delete(c.st.viewLoans, v.v)
 	}
 	c.scope = c.scope.parent
 }
@@ -553,14 +552,14 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	}
 
 	if strings.HasPrefix(to, "el campo ") {
-		if view, _ := c.externalView(x); view != nil || v != nil && (v.Borrowed || v.Param && v.Mode != "*") {
+		if view, _ := c.viewOf(x); view != nil || v != nil && (v.Borrowed || v.Param && v.Mode != "*") {
 			return c.implicitCopy(x, p, "las vistas guardadas en campos necesitan un dueño")
 		}
 	}
 	if v == nil {
 		return x
 	}
-	if v.ExternalView {
+	if v.IsView {
 		return &ir.Clone{X: x}
 	}
 	if c.deferViews[v] {
@@ -712,8 +711,6 @@ func verifiedPair(x ir.Expr) bool {
 		return x.ValueOrError
 	case *ir.EnumLookup, *ir.UnionLookup, *ir.NumberLookup:
 		return true
-	case *ir.ConstantRef:
-		return x.Decl.ValueOrError
 	case *ir.Call:
 		return x.Func.ValueOrError
 	case *ir.TupleValue:
@@ -776,7 +773,7 @@ func (c *checker) hasReadLoan(v *ir.Var, path string) bool {
 	if read(c.loans) {
 		return true
 	}
-	for _, ls := range c.st.externalLoans {
+	for _, ls := range c.st.viewLoans {
 		if read(ls) {
 			return true
 		}

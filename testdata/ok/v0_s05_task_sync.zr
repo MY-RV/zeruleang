@@ -1,8 +1,9 @@
-import { Queue } from "zr:sync"
-struct Message { queue: Queue<Message> }
+struct Counter { n: i32 }
+struct Message { count: ref Counter }
+send(message: *Message) { lock(message.count) { message.count.n += 1 } }
 main() {
-  q := Queue<Message>:new({ size: "unbounded" })
-  t := async q.post(Message { queue: clone q })
-  t.wait()
-  stdo.line("sent")
+  count := ref(Counter { n: 0 })
+  task := async send(Message { count: ref(count) })
+  task.wait()
+  stdo.line(count.n)
 }

@@ -11,7 +11,6 @@ import (
 
 	"github.com/my-rv/zeruleang/internal/backend/rust"
 	"github.com/my-rv/zeruleang/internal/check"
-	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
@@ -56,9 +55,6 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 	if options.Runtime == "" {
 		options.Runtime = cfg.Runtime.Use
 	}
-	libraries := map[string]*rust.Library{}
-	externals := map[string]*ir.ExternalModule{}
-	var libraryList []*rust.Library
 	if options.Runtime != "" && options.Runtime != "tokio" && options.Runtime != "std" {
 		return rust.Emission{}, fmt.Errorf("runtime desconocido %q: usa tokio o std", options.Runtime)
 	}
@@ -66,13 +62,6 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 	sources := map[string]string{}
 	loaded := map[string]*syntax.File{}
 	var errs []syntax.Error
-	pathEntry := path
-	type externalImport struct {
-		path string
-		imp  *syntax.ImportDecl
-	}
-	var pending []externalImport
-	configs := map[string]*projectConfig{cfg.path: cfg}
 	var load func(string, string, string, *projectConfig) *syntax.File
 	load = func(path, src, pkg string, local *projectConfig) *syntax.File {
 		path = filepath.Clean(path)
@@ -94,15 +83,6 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 		}
 		for _, imp := range f.Imports {
 			report := func(msg string) { errs = append(errs, syntax.Error{File: path, Pos: imp.Pos, Msg: msg}) }
-			if strings.HasPrefix(imp.Path, "rust:") {
-				crate := strings.Split(strings.TrimPrefix(imp.Path, "rust:"), "/")[0]
-				if crate != "std" && local.Deps["rust:"+crate].Version == "" {
-					report("crate " + crate + " no declarado: agrégalo a deps en zerulean.comp")
-				} else {
-					pending = append(pending, externalImport{path, imp})
-				}
-				continue
-			}
 			if strings.HasPrefix(imp.Path, "zr:") {
 				continue
 			}
@@ -112,8 +92,8 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 				if !strings.HasSuffix(target, ".zr") {
 					target += ".zr"
 				}
-			} else if dep, ok := local.Deps[imp.Path]; ok && dep.Path != "" {
-				dir, _ := filepath.Abs(filepath.Join(filepath.Dir(local.path), filepath.FromSlash(dep.Path)))
+			} else if dep, ok := local.Deps[imp.Path]; ok {
+				dir, _ := filepath.Abs(filepath.Join(filepath.Dir(local.path), filepath.FromSlash(dep)))
 				if real, err := filepath.EvalSymlinks(dir); err == nil {
 					dir = real
 				}
@@ -127,11 +107,8 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 				if targetConfig.path != filepath.Join(dir, "zerulean.comp") {
 					targetConfig = &projectConfig{}
 				}
-				if targetConfig.path != "" {
-					configs[targetConfig.path] = targetConfig
-				}
 			} else {
-				report("el import necesita una ruta relativa: usa ./ o ../, o declara el paquete en deps de zerulean.comp")
+				report(fmt.Sprintf("módulo desconocido %q: usa una ruta relativa con ./ o ../, o declara el paquete en deps de zerulean.comp", imp.Path))
 				continue
 			}
 
@@ -158,52 +135,10 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 	}
 	load(path, src, rootPkg, cfg)
 	if len(errs) == 0 {
-		merged := map[string]dependency{}
-		for _, config := range configs {
-			for name, dep := range config.Deps {
-				if !strings.HasPrefix(name, "rust:") {
-					continue
-				}
-				if old, ok := merged[name]; ok {
-					if old.Version != dep.Version {
-						return rust.Emission{}, fmt.Errorf("todavía no: versiones distintas de %s entre paquetes; usa la misma versión", name)
-					}
-					dep.Features = append(append([]string(nil), old.Features...), dep.Features...)
-					if old.DefaultFeatures == nil || *old.DefaultFeatures || dep.DefaultFeatures == nil || *dep.DefaultFeatures {
-						dep.DefaultFeatures = nil
-					}
-				}
-				merged[name] = dep
-			}
-		}
-		cfg.Deps = merged
-		loader := &libraryLoader{entry: pathEntry, cfg: cfg, libraries: map[string]*rust.Library{}, active: map[string]bool{}}
-		for _, request := range pending {
-			imp := request.imp
-			if libraries[imp.Path] != nil {
-				continue
-			}
-			lib, err := loader.load(strings.TrimPrefix(imp.Path, "rust:"))
-			if err != nil {
-				errs = append(errs, syntax.Error{File: request.path, Pos: imp.Pos, Msg: err.Error()})
-				continue
-			}
-			libraries[imp.Path], externals[imp.Path] = lib, lib.Module
-			libraryList = append(libraryList, lib)
-		}
-	}
-	if len(errs) == 0 {
-		var p *ir.Program
-		p, errs = check.CheckProgramWithExternals(files, externals)
+		p, diagnostics := check.CheckProgram(files)
 		var failures []syntax.Error
 		var warnings []syntax.Error
-		for _, diagnostic := range errs {
-			if diagnostic.Severity == syntax.Warning && cfg.Checks["orphanTasks"] == "error" && strings.Contains(diagnostic.Msg, "tarea huérfana") {
-				diagnostic.Severity = ""
-			}
-			if diagnostic.Severity == syntax.Warning && cfg.Checks["implicitClone"] == "error" && strings.Contains(diagnostic.Msg, " se clona ") {
-				diagnostic.Severity = ""
-			}
+		for _, diagnostic := range diagnostics {
 			if diagnostic.Severity == syntax.Warning {
 				warnings = append(warnings, diagnostic)
 			} else {
@@ -215,13 +150,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 		}
 		errs = failures
 		if len(errs) == 0 {
-			out := rust.EmitArtifact(p, filepath.Base(path), rust.Options{Runtime: options.Runtime, Libraries: libraryList})
-			if len(libraryList) > 0 {
-				if err := checkExternal(path, out, cfg, sources); err != nil {
-					return rust.Emission{}, err
-				}
-			}
-			return out, nil
+			return rust.EmitArtifact(p, filepath.Base(path), rust.Options{Runtime: options.Runtime}), nil
 		}
 	}
 	return rust.Emission{}, &Diagnostics{Text: FormatSources(sources, errs)}
@@ -320,7 +249,7 @@ func BuildWithOptions(path string, release bool, options Options) (string, error
 	if err != nil {
 		return "", err
 	}
-	toml := cfg.manifest(name, outCode.NeedsTokio, outCode.NeedsTokioSync)
+	toml := cfg.manifest(name, outCode.NeedsTokio)
 	if cfg.Name != "" {
 		name = cfg.Name
 	}
@@ -330,7 +259,7 @@ func BuildWithOptions(path string, release bool, options Options) (string, error
 		filepath.Join(dir, "src", "main.rs"): code,
 	}
 	var removes []string
-	if (outCode.NeedsTokio || len(cfg.Deps) > 0) && vendor != "" {
+	if outCode.NeedsTokio && vendor != "" {
 		writes[configPath] = "[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.vendored-sources]\ndirectory = " + tomlString(vendor) + "\n"
 	} else {
 		removes = append(removes, configPath)
@@ -339,7 +268,7 @@ func BuildWithOptions(path string, release bool, options Options) (string, error
 		return "", err
 	}
 	args := []string{"build", "-q", "--manifest-path", filepath.Join(dir, "Cargo.toml")}
-	if (outCode.NeedsTokio || len(cfg.Deps) > 0) && vendor != "" {
+	if outCode.NeedsTokio && vendor != "" {
 		args = append(args, "--offline")
 	}
 	profile := "debug"

@@ -84,48 +84,37 @@ main(){ { value := f() } rescue(e) { stdo.line(e) } }`
 	}
 }
 
-func TestDeferExternalViews(t *testing.T) {
-	fixture := filepath.Join(root, "ok", "rust_views")
-	source, err := os.ReadFile(filepath.Join(fixture, "main.zr"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	config, err := os.ReadFile(filepath.Join(fixture, "zerulean.comp"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	expected, err := os.ReadFile(fixture + ".out")
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestDeferBorrowedViews(t *testing.T) {
+	source := `suffix(value: text): text { tail := value[1..]; return tail }
+main() {
+    defer stdo.line("done")
+    first := "xalpha"
+    second := "xbeta"
+    content := suffix(first)
+    copied := clone content
+    stdo.line(content)
+    content = suffix(second)
+    first = "unused"
+    stdo.line(content)
+    stdo.line(suffix(second))
+    stdo.line(copied)
+}`
 	for _, captured := range []bool{false, true} {
 		name := "local"
 		if captured {
 			name = "captured"
 		}
 		t.Run(name, func(t *testing.T) {
-			src := strings.Replace(string(source), "main() {", `main() { defer stdo.line("done")`, 1)
-			want := string(expected)
+			src := source
+			want := "alpha\nbeta\nbeta\nalpha\n"
 			if captured {
-				src = strings.Replace(src, "content := p.as_str()", `content := p.as_str(); defer# { stdo.line(content) }`, 1)
+				src = strings.Replace(src, "content := suffix(first)", `content := suffix(first); defer# { stdo.line(content) }`, 1)
 				want += "beta\n"
 			}
 			want += "done\n"
-			dir := sharedTempDir(t)
-			file := filepath.Join(dir, "main.zr")
-			if err := os.WriteFile(file, []byte(src), 0644); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(dir, "zerulean.comp"), config, 0644); err != nil {
-				t.Fatal(err)
-			}
-			bin, err := BuildWithOptions(file, false, Options{Runtime: "std"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			out, err := mustRunner(t).ExecCmd(nil, nil, bin).CombinedOutput()
-			if err != nil || string(out) != want {
-				t.Fatalf("out=%q want=%q error=%v", out, want, err)
+			out, stderr, err := runRefSource(t, src, "std", false)
+			if err != nil || out != want || stderr != "" {
+				t.Fatalf("out=%q want=%q stderr=%q error=%v", out, want, stderr, err)
 			}
 		})
 	}
@@ -139,74 +128,8 @@ main() {
   cursor := values(content)
   stdo.line(cursor.next())
 }`
-	syncRuntimes(t, func(t *testing.T, runtime string) {
-		if got := runSyncSource(t, runtime, source); got != "borrowed\ndone\n" {
-			t.Fatalf("stdout=%q", got)
-		}
-	})
-}
-
-func TestSafeDeferCancellation(t *testing.T) {
-	source := `import { Queue, CancelToken } from "zr:sync"
-struct Lease { n: i32 }
-Lease.[dispose]() { stdo.line("dispose {n}") }
-main() {
-  token := CancelToken:new()
-  ready := Queue<i32>:new({ size: "unbounded" })
-  readyKey := ref(ready)
-  blocked := Queue<i32>:new()
-  task := async({ token }) {
-    value := 1
-    lease := Lease { n: 3 }
-    defer# { stdo.line("defer {value}") }
-    value = 2
-    readyKey.post(1)
-    blocked.next()
-  }
-  ready.next()
-  token.cancel()
-  stdo.line(task.wait())
-}`
-	syncRuntimes(t, func(t *testing.T, runtime string) {
-		if got := runSyncSource(t, runtime, source); got != "defer 2\ndispose 3\ntarea cancelada\n" {
-			t.Fatalf("stdout=%q", got)
-		}
-	})
-}
-
-func TestSafeDeferTokenTaskKey(t *testing.T) {
-	source := `import { Queue, CancelToken } from "zr:sync"
-start(): Async<i32?> {
-  defer stdo.line("scope")
-  token := CancelToken:new()
-  blocked := Queue<i32>:new()
-  task := async({ token }) {
-    stdo.line(token.cancelled())
-    return blocked.next()
-  }
-  return task
-}
-main() { task := start(); stdo.line(task.wait()) }`
-	syncRuntimes(t, func(t *testing.T, runtime string) {
-		if got := runSyncSource(t, runtime, source); got != "scope\ntrue\ntarea cancelada\n" {
-			t.Fatalf("stdout=%q", got)
-		}
-	})
-}
-
-func TestSafeRefsTimeAndTokenFields(t *testing.T) {
-	source := `import { CancelToken } from "zr:sync"
-import { Duration, Instant } from "zr:time"
-struct State { duration: Duration; start: Instant; token: CancelToken }
-main() {
-  value := ref(State { duration: Duration:millis(4), start: Instant:now(), token: CancelToken:new() })
-  stdo.line(value.duration.millis())
-  stdo.line(value.start.elapsed().millis() >= 0)
-  value.token.cancel()
-  stdo.line(value.token.cancelled())
-}`
-	syncRuntimes(t, func(t *testing.T, runtime string) {
-		if got := runSyncSource(t, runtime, source); got != "4\ntrue\ntrue\n" {
+	taskRuntimes(t, func(t *testing.T, runtime string) {
+		if got := runTaskRuntimeSource(t, runtime, source); got != "borrowed\ndone\n" {
 			t.Fatalf("stdout=%q", got)
 		}
 	})
@@ -224,8 +147,8 @@ main() {
   cursor := values(content)
   stdo.line(cursor.next())
 }`
-	syncRuntimes(t, func(t *testing.T, runtime string) {
-		if got := runSyncSource(t, runtime, source); got != "borrowed\ndefer 1\ndispose 2\ndispose 1\n" {
+	taskRuntimes(t, func(t *testing.T, runtime string) {
+		if got := runTaskRuntimeSource(t, runtime, source); got != "borrowed\ndefer 1\ndispose 2\ndispose 1\n" {
 			t.Fatalf("stdout=%q", got)
 		}
 	})
@@ -239,8 +162,8 @@ main() {
   cursor := values(content)
   stdo.line(cursor.next())
 }`
-	syncRuntimes(t, func(t *testing.T, runtime string) {
-		if got := runSyncSource(t, runtime, source); got != "borrowed\nborrowed\n" {
+	taskRuntimes(t, func(t *testing.T, runtime string) {
+		if got := runTaskRuntimeSource(t, runtime, source); got != "borrowed\nborrowed\n" {
 			t.Fatalf("stdout=%q", got)
 		}
 	})
@@ -260,8 +183,8 @@ main() {
   stdo.line(cursor.next())
   stdo.line(row.next())
 }`
-	syncRuntimes(t, func(t *testing.T, runtime string) {
-		if got := runSyncSource(t, runtime, source); got != "7\n9\n7\n1\ndispose 7\n" {
+	taskRuntimes(t, func(t *testing.T, runtime string) {
+		if got := runTaskRuntimeSource(t, runtime, source); got != "7\n9\n7\n1\ndispose 7\n" {
 			t.Fatalf("stdout=%q", got)
 		}
 	})

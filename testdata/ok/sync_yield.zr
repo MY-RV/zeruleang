@@ -1,13 +1,11 @@
-import { Queue } from "zr:sync"
-
 naturals(): Yield<i32> {
   stdo.line("empieza")
   defer stdo.line("termina")
   for value in 0.. { yield value }
 }
 
-relay(jobs: *Queue<text>): Yield<text> {
-  for job in jobs { yield job }
+relay(jobs: *text[]): Yield<text> {
+  for job in jobs { yield clone job }
 }
 
 main() {
@@ -24,15 +22,7 @@ main() {
     for value in 0..3 { yield value * factor }
   })
   for index, value in evens { stdo.line("par {index}: {value}") }
-  jobs := Queue<text>:new()
-  receiver := clone jobs
-  producer := async {
-    jobs.post("primero")
-    jobs.post("segundo")
-    jobs.close()
-  }
-  for job in relay(receiver) { stdo.line(job) }
-  stdo.line(producer.wait())
+  for job in relay(["primero", "segundo"]) { stdo.line(job) }
   empty := Yield<i32>:new(() => {})
   stdo.line(empty.next())
   stdo.line(empty.next())

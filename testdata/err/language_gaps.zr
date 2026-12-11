@@ -30,7 +30,7 @@ main() {
   stdo.line(v)
   temp := makeText().trim() // ERROR: la vista necesita un dueño con nombre
   stdo.line(s.trim(1)) // ERROR: trim() pide 0 argumento(s)
-  stdo.line(s.contains(1)) // ERROR: esperaba text
+  stdo.line(s.startsWith(1)) // ERROR: esperaba text
   stdo.line(s[true..]) // ERROR: el índice debe ser entero
   stdo.line(s[-1..]) // ERROR: un índice no puede ser negativo
 }

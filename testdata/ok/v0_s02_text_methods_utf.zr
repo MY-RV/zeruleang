@@ -6,12 +6,8 @@ main() {
   stdo.line("[{b.trim()}] [{b.trimStart()}] [{b.trimEnd()}]")
   stdo.line("[{c.trim()}] [{c.trimStart()}] [{c.trimEnd()}]")
   stdo.line("{a.toUpper()} {a.toLower()} {b.toUpper()} {b.toLower()} {c.toLower()}")
-  stdo.line("{a.startsWith(" ")} {a.endsWith("\n")} {a.contains("ÑO")} {a.find("😀")} {a.isEmpty()}")
-  stdo.line("{b.startsWith(" ")} {b.endsWith("\n")} {b.contains("ÑO")} {b.find("😀")} {b.isEmpty()}")
-  after8 := "😀ñz"
-  after16: utf16 = "😀ñz"
-  after32: utf32 = "😀ñz"
-  stdo.line("{after8.find("z")} {after16.find("z")} {after32.find("z")} {b.find("absent")}")
+  stdo.line("{a.startsWith(" ")} {a.endsWith("\n")} {a.isEmpty()}")
+  stdo.line("{b.startsWith(" ")} {b.endsWith("\n")} {b.isEmpty()}")
   split8 := a.split("😀")
   split16 := b.split("😀")
   split32 := c.split("😀")

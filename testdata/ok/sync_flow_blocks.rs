@@ -170,6 +170,31 @@ mod zr_rt {
             tasks.into_iter().nth(winner).unwrap().result().await
         })
     }
+    pub(super) fn any<T: 'static>(tasks: Vec<Task<T>>) -> Task<T> {
+        for task in &tasks { task.state.lock().unwrap().observed = true; }
+        spawn(move || async move {
+            let winner = ::std::future::poll_fn(|cx| {
+                let mut winner = None;
+                let mut last_error = None;
+                let mut pending = false;
+                for (index, task) in tasks.iter().enumerate() {
+                    let mut state = task.state.lock().unwrap();
+                    match &state.value {
+                        Some(Ok(_)) => if winner.map_or(true, |(_, order)| state.order < order) { winner = Some((index, state.order)); },
+                        Some(Err(error)) => if last_error.as_ref().map_or(true, |(order, _)| state.order > *order) { last_error = Some((state.order, error.clone())); },
+                        None => { pending = true; listen(&mut state, cx); }
+                    }
+                }
+                if let Some((index, _)) = winner { Poll::Ready(Ok(index)) }
+                else if pending { Poll::Pending }
+                else { Poll::Ready(Err(last_error.map_or_else(|| "Async:any necesita al menos una tarea".to_owned(), |(_, error)| error))) }
+            }).await;
+            match winner {
+                Ok(index) => tasks.into_iter().nth(index).unwrap().result().await,
+                Err(error) => fail(&error, None),
+            }
+        })
+    }
     pub(super) fn spawn_future<T: 'static, F: Future<Output = T> + 'static>(future: F) -> Task<T> {
         spawn(move || future)
     }
@@ -208,205 +233,6 @@ mod zr_rt {
         let value = local.block_on(&runtime, future);
         runtime.block_on(local);
         value
-    }
-    // Futures share one channel state across the local executor and OS threads.
-    struct Envelope<T> { value: T, taken: Option<Arc<::std::sync::atomic::AtomicBool>> }
-    struct QueueState<T> {
-        values: ::std::collections::VecDeque<Envelope<T>>,
-        closed: bool,
-    }
-    #[derive(Clone, Copy)]
-    pub(crate) struct SyncOptions { size: Option<usize>, preserve: u8, last: bool }
-    impl SyncOptions {
-        pub(crate) fn new(size: Option<u32>, preserve: u8, last: bool) -> Self {
-            if size == Some(0) && preserve != 0 { fail("preserve necesita size positivo; size: 0 es mano a mano", None); }
-            Self { size: size.map(|n| n as usize), preserve, last }
-        }
-    }
-    struct QueueInner<T> { state: Mutex<QueueState<T>>, options: SyncOptions, changed: SyncSignal }
-    pub(crate) struct Queue<T> { inner: Arc<QueueInner<T>> }
-    impl<T> Clone for Queue<T> { fn clone(&self) -> Self { Self { inner: self.inner.clone() } } }
-    fn sync_listen(wakers: &mut Vec<Waker>, cx: &Context<'_>) {
-        if !wakers.iter().any(|w| w.will_wake(cx.waker())) { wakers.push(cx.waker().clone()); }
-    }
-    fn sync_wake(wakers: &mut Vec<Waker>) { for waker in ::std::mem::take(wakers) { waker.wake(); } }
-    struct Offer<T> { queue: Queue<T>, taken: Arc<::std::sync::atomic::AtomicBool> }
-    impl<T> Drop for Offer<T> {
-        fn drop(&mut self) {
-            if self.taken.load(Ordering::SeqCst) { return; }
-            let mut state = self.queue.inner.state.lock().unwrap();
-            let index = state.values.iter().position(|v| v.taken.as_ref().is_some_and(|taken| Arc::ptr_eq(taken, &self.taken)));
-            let removed = index.and_then(|index| state.values.remove(index));
-            drop(state);
-            self.queue.inner.changed.notify();
-            drop(removed);
-        }
-    }
-    impl<T> Queue<T> {
-        pub(crate) fn new(options: SyncOptions) -> Self {
-            Self { inner: Arc::new(QueueInner { options, changed: SyncSignal::new(), state: Mutex::new(QueueState {
-                values: ::std::collections::VecDeque::new(), closed: false,
-            }) }) }
-        }
-        async fn send(&self, value: T) -> bool {
-            let mut value = Some(value);
-            let mut offer: Option<Offer<T>> = None;
-            let mut changed = Box::pin(self.inner.changed.wait());
-            ::std::future::poll_fn(|cx| {
-                while changed.as_mut().poll(cx).is_ready() {
-                    changed = Box::pin(self.inner.changed.wait());
-                }
-                let mut state = self.inner.state.lock().unwrap();
-                if offer.as_ref().is_some_and(|o| o.taken.load(Ordering::SeqCst)) { return Poll::Ready(true); }
-                if state.closed { return Poll::Ready(false); }
-                if offer.is_some() {
-                    return Poll::Pending;
-                }
-                let options = self.inner.options;
-                if options.size == Some(0) {
-                    if state.values.is_empty() {
-                        let taken = Arc::new(::std::sync::atomic::AtomicBool::new(false));
-                        state.values.push_back(Envelope { value: value.take().unwrap(), taken: Some(taken.clone()) });
-                        offer = Some(Offer { queue: self.clone(), taken });
-                        self.inner.changed.notify();
-                    }
-                    return Poll::Pending;
-                }
-                let mut evicted = None;
-                if options.size.is_some_and(|size| state.values.len() >= size) {
-                    match options.preserve {
-                        1 => return Poll::Ready(true),
-                        2 => { evicted = state.values.pop_front(); },
-                        _ => return Poll::Pending,
-                    }
-                }
-                state.values.push_back(Envelope { value: value.take().unwrap(), taken: None });
-                self.inner.changed.notify();
-                drop(state);
-                drop(evicted);
-                Poll::Ready(true)
-            }).await
-        }
-        pub(crate) async fn post(&self, value: T) {
-            if !self.send(value).await { fail("no se puede publicar en una Queue cerrada", None); }
-        }
-        pub(crate) async fn next(&self) -> Option<T> {
-            let mut changed = Box::pin(self.inner.changed.wait());
-            ::std::future::poll_fn(|cx| {
-                while changed.as_mut().poll(cx).is_ready() {
-                    changed = Box::pin(self.inner.changed.wait());
-                }
-                let mut state = self.inner.state.lock().unwrap();
-                let value = if self.inner.options.last { state.values.pop_back() } else { state.values.pop_front() };
-                if let Some(value) = value {
-                    if let Some(taken) = value.taken { taken.store(true, Ordering::SeqCst); }
-                    self.inner.changed.notify();
-                    Poll::Ready(Some(value.value))
-                } else if state.closed { Poll::Ready(None) }
-                else { Poll::Pending }
-            }).await
-        }
-        pub(crate) fn close(&self) {
-            self.close_inner(true);
-        }
-        fn shutdown(&self) { self.close_inner(false); }
-        fn close_inner(&self, strict: bool) {
-            let mut state = self.inner.state.lock().unwrap();
-            if state.closed {
-                drop(state);
-                if strict { fail("la Queue ya está cerrada", None); }
-                return;
-            }
-            state.closed = true;
-            let removed = if self.inner.options.size == Some(0) { ::std::mem::take(&mut state.values) }
-                else { ::std::collections::VecDeque::new() };
-            drop(state);
-            self.inner.changed.notify();
-            drop(removed);
-        }
-    }
-    struct TopicState<T> {
-        queues: Vec<::std::sync::Weak<QueueInner<T>>>,
-        closed: bool,
-        posting: bool,
-        writers: Vec<Waker>,
-    }
-    struct TopicInner<T> { state: Mutex<TopicState<T>>, options: SyncOptions }
-    pub(crate) struct Topic<T> { inner: Arc<TopicInner<T>> }
-    impl<T> Clone for Topic<T> { fn clone(&self) -> Self { Self { inner: self.inner.clone() } } }
-    impl<T> Drop for TopicInner<T> {
-        fn drop(&mut self) {
-            let state = self.state.get_mut().unwrap_or_else(|error| error.into_inner());
-            for queue in &state.queues { if let Some(inner) = queue.upgrade() { Queue { inner }.shutdown(); } }
-        }
-    }
-    struct TopicPost<T> { inner: Arc<TopicInner<T>> }
-    impl<T> Drop for TopicPost<T> {
-        fn drop(&mut self) {
-            let mut state = self.inner.state.lock().unwrap();
-            state.posting = false;
-            sync_wake(&mut state.writers);
-        }
-    }
-    pub(crate) struct View<T> { queue: Queue<T>, readers: Arc<AtomicUsize> }
-    impl<T> Clone for View<T> {
-        fn clone(&self) -> Self {
-            self.readers.fetch_add(1, Ordering::SeqCst);
-            Self { queue: self.queue.clone(), readers: self.readers.clone() }
-        }
-    }
-    impl<T> Drop for View<T> {
-        fn drop(&mut self) { if self.readers.fetch_sub(1, Ordering::SeqCst) == 1 { self.queue.shutdown(); } }
-    }
-    impl<T> View<T> {
-        pub(crate) async fn next(&self) -> Option<T> { self.queue.next().await }
-        pub(crate) fn close(&self) { self.queue.shutdown(); }
-    }
-    impl<T> Topic<T> {
-        pub(crate) fn new(options: SyncOptions) -> Self {
-            Self { inner: Arc::new(TopicInner { options, state: Mutex::new(TopicState {
-                queues: Vec::new(), closed: false, posting: false, writers: Vec::new(),
-            }) }) }
-        }
-        pub(crate) fn view(&self) -> View<T> {
-            let queue = Queue::new(self.inner.options);
-            let mut state = self.inner.state.lock().unwrap();
-            if state.closed { queue.shutdown(); }
-            else { state.queues.push(Arc::downgrade(&queue.inner)); }
-            View { queue, readers: Arc::new(AtomicUsize::new(1)) }
-        }
-        pub(crate) fn close(&self) {
-            let mut state = self.inner.state.lock().unwrap();
-            if state.closed { drop(state); fail("el Topic ya está cerrado", None); }
-            state.closed = true;
-            let queues: Vec<_> = state.queues.iter().filter_map(|queue| queue.upgrade()).collect();
-            sync_wake(&mut state.writers);
-            drop(state);
-            for inner in queues { Queue { inner }.shutdown(); }
-        }
-        pub(crate) async fn post(&self, value: T) where T: Clone {
-            let guard = ::std::future::poll_fn(|cx| {
-                let mut state = self.inner.state.lock().unwrap();
-                if state.closed { drop(state); fail("no se puede publicar en un Topic cerrado", None); }
-                if state.posting { sync_listen(&mut state.writers, cx); Poll::Pending }
-                else { state.posting = true; Poll::Ready(TopicPost { inner: self.inner.clone() }) }
-            }).await;
-            let queues: Vec<_> = {
-                let mut state = self.inner.state.lock().unwrap();
-                state.queues.retain(|queue| queue.strong_count() != 0);
-                state.queues.iter().filter_map(|queue| queue.upgrade().map(|inner| Queue { inner })).collect()
-            };
-            for queue in queues {
-                if !queue.send(value.clone()).await && self.inner.state.lock().unwrap().closed {
-                    fail("no se puede publicar en un Topic cerrado", None);
-                }
-            }
-            drop(guard);
-        }
-        pub(crate) fn subscribe<F>(&self, mut callback: F) where T: 'static, F: FnMut(&T) + 'static {
-            let view = self.view();
-            spawn(move || async move { while let Some(value) = view.next().await { callback(&value); } });
-        }
     }
     struct YieldSlot<T> { value: Option<T> }
     pub(crate) struct YieldSender<T> { slot: ::std::rc::Rc<::std::cell::RefCell<YieldSlot<T>>> }
@@ -456,12 +282,6 @@ mod zr_rt {
             ::std::future::poll_fn(|cx| self.0.poll_next(cx)).await
         }
     }
-    struct SyncSignal(::tokio::sync::Notify);
-    impl SyncSignal {
-        fn new() -> Self { Self(::tokio::sync::Notify::new()) }
-        fn wait(&self) -> impl Future<Output = ()> + '_ { self.0.notified() }
-        fn notify(&self) { self.0.notify_waiters(); }
-    }
     pub(super) struct Once;
     type CleanupFailure = Box<dyn ::std::any::Any + Send>;
     // The future borrows state through this owner. Dropping a suspended future runs
@@ -505,12 +325,8 @@ struct Job {
     name: String,
 }
 
-async fn jobs() -> crate::zr_rt::Queue<Job> {
-    let queue: crate::zr_rt::Queue<Job> = crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(None, 0, false));
-    (queue).post(Job { id: 1, ok: false, name: String::from("pending") }).await;
-    (queue).post(Job { id: 2, ok: true, name: String::from("ready") }).await;
-    (queue).close();
-    return queue;
+fn jobs() -> Vec<Job> {
+    return vec![Job { id: 1, ok: false, name: String::from("pending") }, Job { id: 2, ok: true, name: String::from("ready") }];
 }
 
 fn numbers() -> crate::zr_rt::Yield<'static, i32> {
@@ -573,17 +389,13 @@ fn empty() -> crate::zr_rt::Yield<'static, i32> {
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
-    let queue: crate::zr_rt::Queue<Job> = ::std::boxed::Box::pin(jobs()).await;
+    let allJobs: Vec<Job> = jobs();
     let first: Option<Job> = {
         '__zr_blk_21: {
-            {
-                match queue { __zr_cursor_23 => {
-                    '__zr_blk_22: while let Some(j) = __zr_cursor_23.next().await {
-                        if j.ok {
-                            break '__zr_blk_21 Some(j);
-                        }
-                    }
-                } }
+            '__zr_blk_22: for j in (&(allJobs)).iter() {
+                if j.ok {
+                    break '__zr_blk_21 Some((*j).clone());
+                }
             }
             break '__zr_blk_21 None;
         }
@@ -591,68 +403,51 @@ async fn zr_main() {
     if (first).is_some() {
         println!("{}:{}", (first).as_ref().unwrap().id, (first).as_ref().unwrap().name);
     }
-    let exhausted: crate::zr_rt::Queue<Job> = crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(Some(0), 0, false));
-    (exhausted).close();
+    let exhausted: Vec<Job> = vec![];
     let missing: Option<Job> = {
-        '__zr_blk_24: {
-            {
-                match exhausted { __zr_cursor_26 => {
-                    '__zr_blk_25: while let Some(j) = __zr_cursor_26.next().await {
-                        if j.ok {
-                            break '__zr_blk_24 Some(j);
-                        }
-                    }
-                } }
+        '__zr_blk_23: {
+            '__zr_blk_24: for j in (&(exhausted)).iter() {
+                if j.ok {
+                    break '__zr_blk_23 Some((*j).clone());
+                }
             }
-            break '__zr_blk_24 None;
+            break '__zr_blk_23 None;
         }
     };
     println!("{}", !(missing).is_some());
     let direct: i32 = (match {
-        '__zr_blk_28: {
-            {
-                match ::std::boxed::Box::pin(jobs()).await { __zr_cursor_30 => {
-                    '__zr_blk_29: while let Some(j) = __zr_cursor_30.next().await {
-                        if j.ok {
-                            break '__zr_blk_28 Some(j.id);
-                        }
-                    }
-                } }
+        '__zr_blk_26: {
+            '__zr_blk_27: for j in (&(jobs())).iter() {
+                if j.ok {
+                    break '__zr_blk_26 Some(j.id);
+                }
             }
-            break '__zr_blk_28 None;
+            break '__zr_blk_26 None;
         }
-    } { Some(__zr_tmp_27) => __zr_tmp_27, None => -1 });
+    } { Some(__zr_tmp_25) => __zr_tmp_25, None => -1 });
     let relay: i32 = (match {
-        '__zr_blk_32: {
-            {
-                match ::std::boxed::Box::pin(jobs()).await { __zr_cursor_34 => {
-                    '__zr_blk_33: while let Some(j) = __zr_cursor_34.next().await {
-                        break '__zr_blk_32 ({
-                            '__zr_blk_35: {
-                                if j.ok {
-                                    break '__zr_blk_35 Some(j.id);
-                                }
-                                break '__zr_blk_35 None;
-                            }
-                        });
+        '__zr_blk_29: {
+            '__zr_blk_30: for j in (&(jobs())).iter() {
+                break '__zr_blk_29 ({
+                    '__zr_blk_31: {
+                        if j.ok {
+                            break '__zr_blk_31 Some(j.id);
+                        }
+                        break '__zr_blk_31 None;
                     }
-                } }
+                });
+            }
+            break '__zr_blk_29 None;
+        }
+    } { Some(__zr_tmp_28) => __zr_tmp_28, None => -1 });
+    let typed: Option<Job> = {
+        '__zr_blk_32: {
+            '__zr_blk_33: for j in (&(jobs())).iter() {
+                if j.ok {
+                    break '__zr_blk_32 Some((*j).clone());
+                }
             }
             break '__zr_blk_32 None;
-        }
-    } { Some(__zr_tmp_31) => __zr_tmp_31, None => -1 });
-    let typed: Option<Job> = {
-        '__zr_blk_36: {
-            {
-                match ::std::boxed::Box::pin(jobs()).await { __zr_cursor_38 => {
-                    '__zr_blk_37: while let Some(j) = __zr_cursor_38.next().await {
-                        if j.ok {
-                            break '__zr_blk_36 Some(j);
-                        }
-                    }
-                } }
-            }
-            break '__zr_blk_36 None;
         }
     };
     println!("{} {}", direct, relay);
@@ -660,84 +455,80 @@ async fn zr_main() {
         println!("{}", (typed).as_ref().unwrap().name);
     }
     let found: i32 = (match {
-        '__zr_blk_40: {
+        '__zr_blk_35: {
             {
-                match numbers() { __zr_cursor_42 => {
-                    '__zr_blk_41: while let Some(n) = __zr_cursor_42.next().await {
+                match numbers() { __zr_cursor_37 => {
+                    '__zr_blk_36: while let Some(n) = __zr_cursor_37.next().await {
                         if n == 2 {
-                            break '__zr_blk_40 Some(n);
+                            break '__zr_blk_35 Some(n);
                         }
                     }
                 } }
             }
-            break '__zr_blk_40 None;
+            break '__zr_blk_35 None;
         }
-    } { Some(__zr_tmp_39) => __zr_tmp_39, None => -1 });
+    } { Some(__zr_tmp_34) => __zr_tmp_34, None => -1 });
     println!("{}", found);
     let stopped: Option<i32> = {
-        '__zr_blk_43: {
+        '__zr_blk_38: {
             {
-                match numbers() { __zr_cursor_45 => {
-                    '__zr_blk_44: while let Some(n) = __zr_cursor_45.next().await {
+                match numbers() { __zr_cursor_40 => {
+                    '__zr_blk_39: while let Some(n) = __zr_cursor_40.next().await {
                         if n == 0 {
-                            break '__zr_blk_44;
+                            break '__zr_blk_39;
                         }
-                        break '__zr_blk_43 Some(n);
+                        break '__zr_blk_38 Some(n);
                     }
                 } }
             }
-            break '__zr_blk_43 None;
+            break '__zr_blk_38 None;
         }
     };
     println!("{}", (stopped).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let handled: Option<i32> = {
-        '__zr_blk_46: {
+        '__zr_blk_41: {
             {
-                match numbers() { __zr_cursor_48 => {
-                    '__zr_blk_47: while let Some(n) = __zr_cursor_48.next().await {
-                        enum __zr_flow_49<Value, Exit0> {
+                match numbers() { __zr_cursor_43 => {
+                    '__zr_blk_42: while let Some(n) = __zr_cursor_43.next().await {
+                        enum __zr_flow_44<Value, Exit0> {
                             Value(Value),
                             Exit0(Exit0),
                         }
                         match crate::zr_rt::catch_future(async {
-                            __zr_flow_49::<(), Option<i32>>::Value({
+                            __zr_flow_44::<(), Option<i32>>::Value({
                                 crate::zr_rt::fail(&("broken").to_string(), None);
-                                return __zr_flow_49::Exit0(Some(n));
+                                return __zr_flow_44::Exit0(Some(n));
                             })
                         }).await {
-                            Ok(__zr_flow_49::Value(__zr_tmp_50)) => {
+                            Ok(__zr_flow_44::Value(__zr_tmp_45)) => {
                                 unreachable!()
                             },
-                            Ok(__zr_flow_49::Exit0(__zr_tmp_50)) => {
-                                break '__zr_blk_46 __zr_tmp_50;
+                            Ok(__zr_flow_44::Exit0(__zr_tmp_45)) => {
+                                break '__zr_blk_41 __zr_tmp_45;
                             },
-                            Err(__zr_tmp_51) => {
-                                let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_51.as_ref()) };
-                                break '__zr_blk_46 Some(7);
+                            Err(__zr_tmp_46) => {
+                                let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_46.as_ref()) };
+                                break '__zr_blk_41 Some(7);
                             },
                         }
                     }
                 } }
             }
-            break '__zr_blk_46 None;
+            break '__zr_blk_41 None;
         }
     };
     println!("{}", (handled).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    let source: crate::zr_rt::Queue<Job> = ::std::boxed::Box::pin(jobs()).await;
+    let source: Vec<Job> = jobs();
     let task: crate::zr_rt::Task<Option<Job>> = {
-        let mut __zr_capture_52 = source;
+        let mut __zr_capture_47 = source;
         crate::zr_rt::spawn(move || async move {
-            '__zr_blk_53: {
-                {
-                    match __zr_capture_52 { __zr_cursor_55 => {
-                        '__zr_blk_54: while let Some(j) = __zr_cursor_55.next().await {
-                            if j.ok {
-                                break '__zr_blk_53 Some(j);
-                            }
-                        }
-                    } }
+            '__zr_blk_48: {
+                '__zr_blk_49: for j in (&(__zr_capture_47)).iter() {
+                    if j.ok {
+                        break '__zr_blk_48 Some((*j).clone());
+                    }
                 }
-                break '__zr_blk_53 None;
+                break '__zr_blk_48 None;
             }
         })
     };
@@ -745,48 +536,6 @@ async fn zr_main() {
     if (result).is_some() {
         println!("{}", (result).as_ref().unwrap().name);
     }
-    let stream: crate::zr_rt::Queue<i32> = crate::zr_rt::Queue::new(crate::zr_rt::SyncOptions::new(Some(0), 0, false));
-    let sender: crate::zr_rt::Queue<i32> = (*(&stream)).clone();
-    let producer: crate::zr_rt::Task<()> = {
-        let mut __zr_capture_56 = sender;
-        crate::zr_rt::thread(move || async move {
-            '__zr_blk_57: {
-                (__zr_capture_56).post(8).await;
-                (__zr_capture_56).close();
-            }
-        })
-    };
-    let received: Option<i32> = {
-        '__zr_blk_58: {
-            {
-                match stream { __zr_cursor_60 => {
-                    '__zr_blk_59: while let Some(n) = __zr_cursor_60.next().await {
-                        break '__zr_blk_58 Some(n);
-                    }
-                } }
-            }
-            break '__zr_blk_58 None;
-        }
-    };
-    println!("{}", (received).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    (producer).wait().await;
-    let events: crate::zr_rt::Topic<i32> = { let __zr_option_61 = 1u32; crate::zr_rt::Topic::new(crate::zr_rt::SyncOptions::new(Some(__zr_option_61), 0, false)) };
-    let view: crate::zr_rt::View<i32> = (events).view();
-    (events).post(9).await;
-    (events).close();
-    let observed: Option<i32> = {
-        '__zr_blk_62: {
-            {
-                match view { __zr_cursor_64 => {
-                    '__zr_blk_63: while let Some(n) = __zr_cursor_64.next().await {
-                        break '__zr_blk_62 Some(n);
-                    }
-                } }
-            }
-            break '__zr_blk_62 None;
-        }
-    };
-    println!("{}", (observed).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let collected: crate::zr_rt::Yield<'_, i32> = empty();
     println!("created empty");
     println!("{}", ((collected).next().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));

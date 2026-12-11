@@ -1,0 +1,8 @@
+main() {
+  launch := async({ token: 1 }) { return 1 } // ERROR: opción desconocida token
+  launch.wait()
+  task := async { return 1 }
+  task.wait({ timeout: 1 }) // ERROR: opción desconocida timeout
+  options := ({ timeout: 1 })
+  task.wait(options) // ERROR: opción desconocida timeout
+}

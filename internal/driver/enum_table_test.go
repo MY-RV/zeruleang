@@ -3,7 +3,7 @@ package driver
 import "testing"
 
 func TestEnumTableArrayCapabilities(t *testing.T) {
-	got := runSyncSource(t, "std", `enum Entry {
+	got := runTaskRuntimeSource(t, "std", `enum Entry {
  nums: i32[]
  A = { nums: [3, 4] }
 }

@@ -1,6 +1,0 @@
-import { Version } from "rust:semver"
-itn broken() {
-    a := Version:new(1, 0, 0)
-    order := a.cmp_precedence(a)
-    invalid := Version:new(order, 0, 0) // ERROR: frontera externa: mismatched types
-}

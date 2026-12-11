@@ -214,9 +214,6 @@ func (e *emitter) planShared(p *ir.Program) {
 			require(t.Elem)
 		case *ir.Struct:
 			base := structBase(t)
-			if base.External {
-				return
-			}
 			if !e.sharedStructs[base] {
 				e.sharedStructs[base] = true
 				changed = true

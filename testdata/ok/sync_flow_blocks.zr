@@ -1,13 +1,7 @@
-import { Queue, Topic } from "zr:sync"
-
 struct Job { id: i32, ok: bool, name: text }
 
-jobs(): Queue<Job> {
-  queue := Queue<Job>:new({ size: "unbounded" })
-  queue.post(Job { id: 1, ok: false, name: "pending" })
-  queue.post(Job { id: 2, ok: true, name: "ready" })
-  queue.close()
-  return queue
+jobs(): Job[] {
+  return [Job { id: 1, ok: false, name: "pending" }, Job { id: 2, ok: true, name: "ready" }]
 }
 
 numbers(): Yield<i32> {
@@ -21,11 +15,10 @@ empty(): Yield<i32> {
 }
 
 main() {
-  queue := jobs()
-  first := for j in queue { if j.ok { return j } }
+  allJobs := jobs()
+  first := for j in allJobs { if j.ok { return j } }
   if first != nil { stdo.line("{first.id}:{first.name}") }
-  exhausted := Queue<Job>:new()
-  exhausted.close()
+  exhausted: Job[] = []
   missing := for j in exhausted { if j.ok { return j } }
   stdo.line(missing == nil)
 
@@ -46,19 +39,6 @@ main() {
   task := async for j in source if j.ok => j
   result := task.result()
   if result != nil { stdo.line(result.name) }
-  stream := Queue<i32>:new()
-  sender := clone stream
-  producer := thread { sender.post(8); sender.close() }
-  received := for n in stream { return n }
-  stdo.line(received)
-  producer.wait()
-
-  events := Topic<i32>:new({ size: 1 })
-  view := events.view()
-  events.post(9)
-  events.close()
-  observed := for n in view { return n }
-  stdo.line(observed)
   collected := empty()
   stdo.line("created empty")
   stdo.line(collected.next())

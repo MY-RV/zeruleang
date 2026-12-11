@@ -110,7 +110,7 @@ func freeTypeParams(types []ir.Type) []*ir.TypeParam {
 			visit(t.Elem)
 		case *ir.Async:
 			visit(t.Elem)
-		case *ir.Sync:
+		case *ir.Yield:
 			visit(t.Elem)
 		case *ir.Iterator:
 			visit(t.Elem)
@@ -262,7 +262,7 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 		}
 		for _, b := range tp.Constraints {
 			if (b.Name == "Iterator" || b.Name == "Iterable") && c.waitingIterator(t, b.Name == "Iterable") {
-				c.errf(p, "todavía no: iterador que espera como constraint; recibe Queue<T> o Yield<T> directamente")
+				c.errf(p, "todavía no: iterador que espera como constraint; recibe Yield<T> directamente")
 				continue
 			}
 			if b.Interface != nil {
@@ -342,8 +342,8 @@ func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 				sub[p] = actual
 			}
 		}
-	case *ir.Sync:
-		if a, ok := actual.(*ir.Sync); ok && p.Flavor == a.Flavor {
+	case *ir.Yield:
+		if a, ok := actual.(*ir.Yield); ok {
 			inferType(p.Elem, a.Elem, sub)
 		}
 	case *ir.Async:
@@ -658,7 +658,7 @@ func usesParamSeen(t ir.Type, p *ir.TypeParam, seen map[ir.Type]bool) bool {
 				return true
 			}
 		}
-	case *ir.Sync:
+	case *ir.Yield:
 		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Async:
 		return usesParamSeen(t.Elem, p, seen)
@@ -692,7 +692,7 @@ func (c *checker) validateStructLayout(st *ir.Struct, p syntax.Pos) {
 		switch t := t.(type) {
 		case *ir.Optional:
 			return walk(t.Elem, indirect, path)
-		case *ir.Sync:
+		case *ir.Yield:
 			return walk(t.Elem, true, path)
 		case *ir.Async:
 			return walk(t.Elem, true, path)

@@ -1,0 +1,2 @@
+import { Duration, Instant } from "zr:time" // ERROR: módulo estándar desconocido zr:time
+main() {}

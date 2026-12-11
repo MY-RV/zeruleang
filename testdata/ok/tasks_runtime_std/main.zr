@@ -1,0 +1,5 @@
+convert(): text { return "with_runtime" }
+main() {
+    task := async convert()
+    stdo.line(task.result())
+}

@@ -108,8 +108,8 @@ func (c *checker) iterElement(t ir.Type, iterable bool) ir.Type {
 	if ir.IsText(t) && iterable {
 		return ir.TextUnit(t)
 	}
-	if s, ok := t.(*ir.Sync); ok {
-		if !iterable && s.Flavor != "Topic" {
+	if s, ok := t.(*ir.Yield); ok {
+		if !iterable {
 			return s.Elem
 		}
 		return nil
@@ -160,7 +160,7 @@ func (c *checker) coerceIterator(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr 
 		return &ir.IteratorValue{X: c.consumeCursor(x, "el iterador", p), T: ir.WaitingIteratorOf(t.Elem)}
 	}
 	if c.waitingIterator(x.Type(), t.Iterable) {
-		c.errf(p, "todavía no: borrar un iterador que espera; conserva el tipo Queue, Yield o el resultado de view()")
+		c.errf(p, "todavía no: borrar un iterador que espera; conserva el tipo Yield")
 		return bad
 	}
 	if c.iterElement(x.Type(), t.Iterable) != t.Elem {
@@ -171,13 +171,12 @@ func (c *checker) coerceIterator(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr 
 }
 
 func (c *checker) waitingIterator(t ir.Type, iterable bool) bool {
-	if _, ok := t.(*ir.Sync); ok || ir.LazyCursorElem(t) != nil {
+	if ir.LazyCursorElem(t) != nil {
 		return true
 	}
 	if iterable {
 		if factory := c.method(t, "[iterator]", false); factory != nil {
-			_, sync := factory.Ret.(*ir.Sync)
-			return sync || ir.LazyCursorElem(factory.Ret) != nil
+			return ir.LazyCursorElem(factory.Ret) != nil
 		}
 	}
 	return false

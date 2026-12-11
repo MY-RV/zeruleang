@@ -1,5 +1,4 @@
 import { PREFIX, LIMIT } from "./constants"
-import { Queue } from "zr:sync"
 NAME! := "  HéLLo  "
 FORWARD! := BASE + 1
 BASE! := 2
@@ -16,9 +15,6 @@ main() {
   stdo.line(NAME.toLower())
   stdo.line(NAME.startsWith("  H"))
   stdo.line(NAME.endsWith("  "))
-  stdo.line(NAME.contains("é"))
-  stdo.line(NAME.find("é"))
-  stdo.line(NAME.find("z"))
   stdo.line(NAME.replace("L", "x"))
   size: usize = "é".len()
   stdo.line(size)
@@ -30,11 +26,9 @@ main() {
   empty := "é".split("")
   for piece in empty { stdo.line("<{piece}>") }
   pending := clone "one\ntwo"
-  cut := pending.find("\n")
-  if cut != nil {
-    stdo.line(clone pending[0..cut])
-    pending = clone pending[cut + 1..]
-  }
+  cut: usize = 3
+  stdo.line(clone pending[0..cut])
+  pending = clone pending[cut + 1..]
   stdo.line(pending)
   line := clone "data: hello "
   payload := line[5..].trim()
@@ -65,6 +59,4 @@ main() {
     .toLower())
   tasks: Async<(text?, error?)>[] = []
   stdo.line(tasks.len())
-  q := Queue<(i32, text)>:new()
-  q.close()
 }

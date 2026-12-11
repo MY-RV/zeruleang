@@ -1,0 +1,2 @@
+import { Queue, Topic } from "zr:sync" // ERROR: módulo estándar desconocido zr:sync
+main() {}

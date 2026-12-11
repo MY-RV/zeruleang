@@ -224,12 +224,8 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 			if a, ok := f.Ret.(*ir.Array); ok {
 				typ = "[" + e.rustType(a.Elem, false) + "]"
 			}
-			mutable := ""
-			if borrow.Mutable {
-				mutable = "mut "
-			}
 			if f.CursorBorrow == nil {
-				ret = " -> &" + lifetime + " " + mutable + typ
+				ret = " -> &" + lifetime + " " + typ
 			} else {
 				ret = " -> " + e.cursorType(ir.LazyCursorElem(f.Ret), lifetime)
 			}
@@ -463,9 +459,6 @@ func (e *emitter) sharedEquality(x *ir.Binary, left, right *ir.SharedAccess, c c
 }
 
 func (e *emitter) protocolBinaryDirect(x *ir.Binary, c ctx) string {
-	if e.externalCalls[x.Protocol] != nil {
-		return "(" + e.argument(x.X, &ir.Var{Type: x.X.Type()}) + " " + x.Op + " " + e.argument(x.Y, &ir.Var{Type: x.Y.Type()}) + ")"
-	}
 	l, r := e.temp(), e.temp()
 	fn := x.Protocol
 	// Borrow syntax operands once in source order, before choosing the receiver.

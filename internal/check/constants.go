@@ -15,7 +15,7 @@ type constantInfo struct {
 	active bool
 }
 
-func (c *checker) resolveConstant(v *ir.ExternalConstant) {
+func (c *checker) resolveConstant(v *ir.Constant) {
 	info := c.constantDecls[v]
 	if info == nil || v.Value != nil {
 		return
@@ -32,7 +32,7 @@ func (c *checker) resolveConstant(v *ir.ExternalConstant) {
 		return
 	}
 	if c.st == nil {
-		c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}, externalLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}}
+		c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}, viewLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}}
 	}
 	v.Value = c.foldConstant(c.expr(info.syntax.Value, ir.Invalid), info.syntax.Value.ExprPos())
 	v.T = v.Value.Type()

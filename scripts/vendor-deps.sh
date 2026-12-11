@@ -21,13 +21,7 @@ version = "0.0.0"
 edition = "2021"
 
 [dependencies]
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
-# crates de prueba para la interop (rust:semver, rust:heck)
-semver = "1"
-heck = "0.5"
-# cliente HTTP de preview/llm.zr: rustls, sin OpenSSL
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
-bytes = "1"
+tokio = { version = "1", features = ["rt"] }
 TOML
 echo 'fn main() {}' > "$TMP/src/main.rs"
 "$HOME/.cargo/bin/cargo" vendor --quiet --manifest-path "$TMP/Cargo.toml" "$TMP/vendor" > /dev/null

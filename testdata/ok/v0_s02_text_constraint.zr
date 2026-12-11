@@ -6,7 +6,7 @@ slice<T: Utf>(s: T): T => s[0..s.len()]
 inspect<T: Utf>(s: T) {
   v := s.trim()
   stdo.line("{size(v)} {Text:toUtf8(v)}")
-  stdo.line("{s.find("ñ")} {s[0]}")
+  stdo.line("[{s[0]}]")
   for u in s { stdo.write(u) }
   stdo.line()
 }

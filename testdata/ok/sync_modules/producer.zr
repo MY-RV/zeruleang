@@ -1,6 +1,1 @@
-import { Queue } from "zr:sync"
-
-itn fill(jobs: *Queue<text>) {
-  jobs.post("importado")
-  jobs.close()
-}
+itn fill(): text[] { return ["importado"] }

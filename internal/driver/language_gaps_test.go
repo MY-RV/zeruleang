@@ -16,8 +16,8 @@ func TestBorrowedYieldRuntimes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	syncRuntimes(t, func(t *testing.T, runtime string) {
-		if got := runSyncSource(t, runtime, string(source)); got != string(want) {
+	taskRuntimes(t, func(t *testing.T, runtime string) {
+		if got := runTaskRuntimeSource(t, runtime, string(source)); got != string(want) {
 			t.Fatalf("stdout=%q want=%q", got, want)
 		}
 	})

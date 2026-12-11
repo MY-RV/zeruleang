@@ -18,8 +18,6 @@ func AsyncOf(t Type) *Async {
 }
 
 type Task struct {
-	TokenBorrow   *Var
-	Token         Expr
 	Handled       bool
 	T             *Async
 	Thread        bool
@@ -32,9 +30,8 @@ type Task struct {
 func (e *Task) Type() Type { return e.T }
 
 type TaskJoin struct {
-	Timeout Expr
-	X       Expr
-	Result  bool
+	X      Expr
+	Result bool
 }
 
 func (e *TaskJoin) Type() Type {
@@ -75,25 +72,23 @@ func Waits(root any) bool {
 	Walk(root, func(node any) bool {
 		switch x := node.(type) {
 		case *Task:
-			waits = waits || Waits(x.Token)
 			return false
 		case *Arrow, *Generator:
 			return false
 		case *TaskCall:
-			waits = waits || Waits(x.Token)
 			for _, input := range x.Inputs {
 				waits = waits || Waits(input.Value)
 			}
 			return false
-		case *SyncCall:
-			waits = waits || x.Name == "post" || x.Name == "next"
+		case *YieldNext:
+			waits = true
 		case *IterableCall:
-			if _, ok := x.X.Type().(*Sync); ok || LazyCursorElem(x.X.Type()) != nil {
+			if LazyCursorElem(x.X.Type()) != nil {
 				waits = true
 			}
 		case *Loop:
 			if x.Kind == LoopIterator && x.Iter != nil {
-				if _, ok := x.Iter.Type().(*Sync); ok || LazyCursorElem(x.Iter.Type()) != nil {
+				if LazyCursorElem(x.Iter.Type()) != nil {
 					waits = true
 				}
 			}
@@ -109,9 +104,7 @@ func Waits(root any) bool {
 
 // TaskCall launches a named block after evaluating its inputs in the caller.
 type TaskCall struct {
-	TokenBorrow   *Var
-	Token         Expr
-	Sync          *SyncCall
+	YieldNext     *YieldNext
 	Handled       bool
 	T             *Async
 	Thread        bool

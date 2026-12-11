@@ -1,4 +1,3 @@
-import { Topic } from "zr:sync"
 leaks(): Yield<text> {
   owner := "local" + "!"
   return fromOwner(owner) // ERROR: préstamo de owner local
@@ -12,7 +11,4 @@ main() {
     defer { yield 2 } // ERROR: yield solo se usa
   })
   copied := clone values // ERROR: clone de una función
-  events := Topic<i32>:new()
-  events.next() // ERROR: Topic no toma mensajes
-  events.subscribe((value) => value + 1) // ERROR: esperaba nada, llegó i32
 }

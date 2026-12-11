@@ -1,7 +1,0 @@
-import { Client } from "rust:reqwest"
-main() {
-  client := Client:new()
-  builder := client.post("not a url")
-  response, err := builder.send()
-  again, failure := builder.send() // ERROR: se movió
-}
