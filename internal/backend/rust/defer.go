@@ -446,6 +446,19 @@ func plainDeferExpr(x ir.Expr) bool {
 	}
 	return false
 }
+
+// A field assignment only needs an addressable base. It neither reads nor
+// copies the complete struct, so a non-Copy owner is still straight-line.
+func plainDeferPlace(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.VarRef:
+		return true
+	case *ir.FieldRef:
+		return plainDeferPlace(x.X)
+	}
+	return false
+}
+
 func plainDeferStmt(s ir.Stmt) bool {
 	switch s := s.(type) {
 	case *ir.Let:
@@ -453,7 +466,7 @@ func plainDeferStmt(s ir.Stmt) bool {
 	case *ir.Assign:
 		return s.Op == "=" && ir.IsCopy(s.Var.Type) && plainDeferExpr(s.Value)
 	case *ir.FieldAssign:
-		return s.Op == "=" && plainDeferExpr(s.Target) && plainDeferExpr(s.Value)
+		return s.Op == "=" && plainDeferPlace(s.Target) && plainDeferExpr(s.Value)
 	}
 	return false
 }
@@ -468,11 +481,6 @@ func plainDeferActions(b *ir.Block, targets []string) []*ir.Defer {
 		case *ir.Defer:
 			if !target[s.Target] || s.Body.Rescue != nil || len(s.Inputs) > 0 || len(s.Moves) > 0 {
 				return nil
-			}
-			for _, v := range s.Captures {
-				if !ir.IsCopy(v.Type) {
-					return nil
-				}
 			}
 			for _, child := range s.Body.Stmts {
 				if !plainDeferStmt(child) {
