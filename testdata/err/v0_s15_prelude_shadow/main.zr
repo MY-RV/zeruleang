@@ -10,7 +10,7 @@ reserved<Iterator>(value: Iterator): Iterator => value // ERROR: está reservado
 main() {
  stde := 1 // ERROR: es del preludio
  i32 := 1 // ERROR: es del preludio
- if true {
+ if true { // WARNING: esta condición siempre se cumple
   Yield := 1 // ERROR: es del preludio
  }
  zr.stdo.line("full names stay available")

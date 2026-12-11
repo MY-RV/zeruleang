@@ -1,4 +1,4 @@
-enum TooMany { // ERROR: un enum cabe en 1 byte: máximo 256 casos; usa una unión
+enum TooMany {
  C0,
  C1,
  C2,
@@ -257,4 +257,4 @@ enum TooMany { // ERROR: un enum cabe en 1 byte: máximo 256 casos; usa una uni�
  C255,
  C256,
 }
-main() {}
+main() { stdo.line(TooMany.C256) }

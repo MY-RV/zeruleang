@@ -5,7 +5,7 @@ main() {
   second := first // WARNING: solo renombra first
   stdo.line(first) // ERROR: first ya no tiene valor: se movió a second
   mixed := "strict"
-  if true { keep(mixed) } else { moved := mixed } // WARNING: solo renombra mixed
+  if true { keep(mixed) } else { moved := mixed } // WARNING: solo renombra mixed // WARNING: esta condición siempre se cumple
   stdo.line(mixed) // ERROR: mixed ya no tiene valor
   job := Job { name: "job" }
   next := job // WARNING: solo renombra job

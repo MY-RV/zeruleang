@@ -1,13 +1,13 @@
 enum Color { Red; Blue }
 type Choice = i32 | text
 main() {
- n := switch Color.Red { Red => { break }; Blue => 7 }
+ n := switch Color.Red { Red => nil; Blue => 7 }
  stdo.line(n)
- m := switch Color.Blue { Red => { break }; Blue => 7 }
+ m := switch Color.Blue { Red => nil; Blue => 7 }
  stdo.line(m)
  c: Choice = "hello"
  stdo.line(switch c { i: i32 => i; s: text => 5 })
  switch Color.Blue { Red => stdo.line("red"); Blue => stdo.line("blue") }
- if true => stdo.line("braces")
+ if true => stdo.line("braces") // WARNING: esta condición siempre se cumple
  for i in 0..3 if i > 1 => stdo.line(i)
 }

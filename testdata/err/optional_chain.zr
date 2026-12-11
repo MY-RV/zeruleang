@@ -2,5 +2,5 @@ struct Job { name: text }
 main() {
   j: Job? = nil
   name := j?.name
-  j?.run() // ERROR: todavía no
+  j?.run() // ERROR: Job no tiene el método run
 }

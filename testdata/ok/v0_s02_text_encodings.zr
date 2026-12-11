@@ -32,6 +32,6 @@ main() {
   contextualPush.push(...[], ...["ñ", "😀"])
   stdo.line("{left.len()} {right.len()} {inferred[0]} {contextualPush} {contextualPush.len()}")
   contextualJoin: utf16 = "x" + c // WARNING: mezcla de codificaciones: se convierte a utf16
-  selected := true ? "ñ" : b
+  selected := true ? "ñ" : b // WARNING: esta condición siempre se cumple
   stdo.line("{contextualJoin.len()} {selected.len()}")
 }

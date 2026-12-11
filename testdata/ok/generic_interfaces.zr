@@ -1,11 +1,11 @@
 interface Named { describe(): text }
 explicit interface Ready { ready(): bool }
-interface Ordered { gt(other: Self): bool }
+interface Ranked { gt(other: Self): bool }
 interface Textual { [text](): text }
 struct Job: Named, Ready { name: text }
 Job.describe(): text => this.name // WARNING: this.name se clona
 Job.ready(): bool => true
-struct Score: Ordered, Textual { n: i32 }
+struct Score: Ranked, Textual { n: i32 }
 Score.gt(other: Self): bool => this.n > other.n
 Score.[text](): text => "score:{this.n}"
 struct Box<T: Named>: Named { item: T }
@@ -13,7 +13,7 @@ Box<T>.describe(): text => this.item.describe()
 describeAll<T: Named>(xs: T[]) { for x in xs { stdo.line(x.describe()) } }
 forward<T: Named>(x: T): text => x.describe()
 ready<T: Ready>(x: T): bool => x.ready()
-max<T: Ordered>(a: T, b: T): T => a.gt(b) ? a : b
+max<T: Ranked>(a: T, b: T): T => a.gt(b) ? a : b
 render<T: Textual>(x: T): text => "{x}"
 main() {
  j := Job { name: "one" }

@@ -1,0 +1,34 @@
+interface Ordered { f() } // ERROR: Ordered ya existe o está reservado
+single(flag: bool) {
+  n: i32
+  if flag { n = 1 }
+  stdo.line(n) // ERROR: n puede no tener valor
+}
+nested() {
+  x := { { return } } // ERROR: este bloque necesita return con un valor
+}
+invalidFor() {
+  n: i32 = for i in [1] { // ERROR: falta return: el for
+    if i == 1 { break } // ERROR: break deja el for sin valor
+    return i
+  }
+}
+main() {
+  n: i32
+  n += 1 // ERROR: n puede no tener valor
+  n = 1
+  _outer := 1
+  if n == 1 { _outer := 2 } // ERROR: _outer ya existe
+  _dato! := 1
+  _dato := 2 // ERROR: _dato es fija (!)
+  x := switch 1 { 1 => { break }; else => 2 } // ERROR: un switch con resultado no admite break
+  y := switch#s 1 { 1 => { break#s }; else => 2 } // ERROR: un switch con resultado no admite break
+  a,b := if stdi.line() != nil => 1,2 // ERROR: un if con varios resultados necesita else
+  v,e := checked { if stdi.line() != nil { return 1 } } // ERROR: falta return: checked
+  q,qe := checked { return 10 / 0 } // ERROR: división por cero
+  r,re := checked { return 10 / (2 - 2) } // ERROR: división por cero
+  s,se := checked { v := 10; v /= 0; return v } // ERROR: división por cero
+  fixed!: i32
+  fixed = 1
+  fixed = 2 // ERROR: fixed es fija (!)
+}

@@ -7,22 +7,22 @@ main() {
   relay := (for (r in rows) => for (c in r) => if (c == 3) => true) ?? false
   stdo.line("{direct} {relay}")
   first := for v in [1, 8, 9] { if v > 5 { return v } }
-  stopped := for v in [1, 2] { if v == 1 { break }; return v }
+  stopped := for v in [1, 2] { if v == 1 { break }; return v } // WARNING: break deja el for sin valor
   stdo.line("{first} {stopped}")
-  all := if true => "yes" else => "no"
-  missing := if false => "yes"
+  all := if true => "yes" else => "no" // WARNING: esta condición siempre se cumple
+  missing := if false => "yes" // WARNING: esta condición nunca se cumple
   stdo.line("{all} {missing}")
-  annotated: i64? = for n in [1] if true: i64 => 7 else => 8
+  annotated: i64? = for n in [1] if true: i64 => 7 else => 8 // WARNING: esta condición siempre se cumple
   stdo.line(annotated)
   infinite := for() { return 6 }
   stdo.line(infinite + 1)
-  composed := if true => answer()
+  composed := if true => answer() // WARNING: esta condición siempre se cumple
   stdo.line(composed)
-  rescued := if true => 10 / zero() rescue => 9
+  rescued := if true => 10 / zero() rescue => 9 // WARNING: esta condición siempre se cumple
   stdo.line(rescued)
-  n, e := if true => 10 / zero(), nil else => nil, error("no match") rescue => nil, error("division")
+  n, e := if true => 10 / zero(), nil else => nil, error("no match") rescue => nil, error("division") // WARNING: esta condición siempre se cumple
   if e != nil { stdo.line(e) } else { stdo.line(n + 1) }
-  no, err := if false => 1, error("x")
+  no, err := if false => 1, error("x") else => nil, nil // WARNING: esta condición nunca se cumple
   stdo.line("{no} {err}")
   a, ae := checked dobla(100)
   stdo.line("{a} {ae != nil}")
@@ -32,7 +32,7 @@ main() {
   stdo.line(sw ?? 5)
   t := async(): i32 { return 12 }
   stdo.line(t.result())
-  t2 := async if false => 7
+  t2 := async if false => 7 // WARNING: esta condición nunca se cumple
   stdo.line(t2.result())
   fallback: i32? = nil
   stdo.line(fallback ?? nil)

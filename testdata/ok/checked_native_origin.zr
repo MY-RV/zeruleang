@@ -1,7 +1,7 @@
-outside() { stdo.line(1 / 0) }
+outside() { divisor := 0; stdo.line(1 / divisor) }
 recursive(n: i32): i32 {
   value, err := checked {
-    if n == 0 { defer# { stdo.line(1 / 0) }; return 0 }
+    if n == 0 { defer# { divisor := 0; stdo.line(1 / divisor) }; return 0 }
     return recursive(n - 1)
   }
   if err != nil { stdo.line("no: recursión capturada") }
@@ -10,13 +10,15 @@ recursive(n: i32): i32 {
 main() {
   value, err := checked {
     defer { { outside() } rescue(e) { stdo.line("rescate secundario") } }
-    defer { stdo.line(1 / 0) } // WARNING: bloque innecesario: escribe defer f(…)
+    divisor := 0
+    defer { stdo.line(1 / divisor) } // WARNING: bloque innecesario: escribe defer f(…)
     return 7
   }
   stdo.line("{value}: {err}")
   {
     result, calledErr := checked {
-      defer { stdo.line(1 / 0) } // WARNING: bloque innecesario: escribe defer f(…)
+      divisor := 0
+      defer { stdo.line(1 / divisor) } // WARNING: bloque innecesario: escribe defer f(…)
       outside()
       return 1
     }
@@ -24,7 +26,7 @@ main() {
   } rescue(e) { stdo.line("llamada: {e}") }
   { stdo.line(recursive(1)) } rescue(e) { stdo.line("recursión: {e}") }
   good, outerErr := checked {
-    nested, innerErr := checked { stdo.line(1 / 0); return 1 }
+    nested, innerErr := checked { divisor := 0; stdo.line(1 / divisor); return 1 }
     if innerErr != nil { stdo.line("interior: {innerErr}") }
     return 9
   }

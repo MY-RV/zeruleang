@@ -1,0 +1,54 @@
+sum(flag: bool): i32 {
+  n: i32
+  if flag { n = 1 } else { n = 2 }
+  return n
+}
+bare(): i32 { { return 3 } }
+protected(n: i32): i32 { checked { return n + 1 } }
+recoverValue(): i32 {
+  n: i32
+  { n = 5 } rescue { n = 6 }
+  return n
+}
+type Condition = bool | i32
+choice(value: Condition): bool => value ? true : false
+truth(n: i32, s: text, b: bool?) {
+  if n { stdo.line("number") } // WARNING: esta condición siempre se cumple
+  if s { stdo.line("text") } // WARNING: esta condición siempre se cumple
+  if b { stdo.line("optional true") }
+}
+read(): text { stdo.line("evaluated"); return "" }
+main()
+{
+  n: i32
+  n = 1
+  stdo.line(n)
+  stdo.line(sum(false))
+  stdo.line(bare())
+  stdo.line(protected(3))
+  stdo.line(recoverValue())
+  if 0 { stdo.line("zero") } // WARNING: esta condición siempre se cumple
+  if "" { stdo.line("empty") } // WARNING: esta condición siempre se cumple
+  if nil { stdo.line("unreachable") } // WARNING: esta condición nunca se cumple
+  if false { stdo.line("unreachable") } // WARNING: esta condición nunca se cumple
+  for 0 { stdo.line("loop"); break } // WARNING: esta condición siempre se cumple
+  stdo.line(0 ? "yes" : "no") // WARNING: esta condición siempre se cumple
+  if read() { stdo.line("call") } // WARNING: esta condición siempre se cumple
+  truth(0, "", false)
+  truth(1, "a", true)
+  stdo.line("{choice(false)} {choice(0)}")
+  _x := 0
+  _x := 1
+  stdo.line(_x)
+  _err := error("unused") // WARNING: _err no se usa
+  picked: i32? = for i in [0] {
+    if i == 0 { break } // WARNING: break deja el for sin valor
+    return i
+  }
+  stdo.line(picked)
+  one := { return bare() } // WARNING: sobran las llaves
+  stdo.line(one)
+  mapped := "é".map((b: byte) => b)
+  filtered := "x ".filter((b: byte) => b == 120)
+  stdo.line("{mapped.len()} {mapped[0]} {mapped[1]} {filtered.len()} {filtered[0]}")
+}

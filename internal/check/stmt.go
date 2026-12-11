@@ -123,6 +123,15 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		if s.Type != nil {
 			want = c.resolveType(s.Type)
 		}
+		if s.Value == nil {
+			v := c.declare(s.Name, s.Pos, want, s.Fixed)
+			v.Delayed = true
+			if c.st.initialization == nil {
+				c.st.initialization = map[*ir.Var]initialization{}
+			}
+			c.st.initialization[v] = unassigned
+			return &ir.Let{Var: v}
+		}
 		var val ir.Expr
 		if c.escaping[s.Name] {
 			val = c.ownedExpr(s.Value, want)
@@ -188,7 +197,10 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			return &ir.ExprStmt{X: c.expr(s.X, ir.Invalid)}
 		}
 		if e, ok := s.X.(*syntax.CheckedExpr); ok {
-			return &ir.ExprStmt{X: c.checked(e, ir.Invalid)}
+			if e.Call == nil && e.Type == nil {
+				return c.checkedStatement(e)
+			}
+			return &ir.ExprStmt{X: c.checkedValue(e, ir.Invalid, false)}
 		}
 		if sw, ok := unparen(s.X).(*syntax.SwitchExpr); ok {
 			return c.switchExpr(sw, ir.Void, false).(*ir.Switch)
@@ -308,6 +320,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 					st.dead = false
 					ctx.exits = append(ctx.exits, st)
 					c.st.dead = true
+					if ctx.valueRequired {
+						c.errf(s.Pos, "falta return: un switch con resultado no admite break; devuelve un valor")
+					}
 					if ctx.want != ir.Void {
 						ctx.empty = true
 						r := &ir.Return{Label: ctx.label}
@@ -355,6 +370,14 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			c.errf(s.Pos, "break y continue no salen de un defer")
 		}
 		if s.Tok == syntax.BREAK {
+			if result := lc.result; result != nil && result.valueRequired && !c.st.dead {
+				msg := "break deja el for sin valor; usa return para entregarlo"
+				if result.explicit && !nullableValue(result.want) {
+					c.errf(s.Pos, "%s", msg)
+				} else {
+					c.warnf(s.Pos, "%s", msg)
+				}
+			}
 			lc.breaks = append(lc.breaks, c.st.copy())
 		} else {
 			lc.conts = append(lc.conts, c.st.copy())
@@ -377,7 +400,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		if s.Label != "" {
 			want = ir.Invalid
 		}
-		ctx := c.returnContext(s.Label, want, true, false, s.Pos)
+		ctx := c.returnContext(s.Label, want, false, false, s.Pos)
 		body := c.block(s)
 		if s.Label != "" {
 			c.finishValue(ctx, body, ir.Invalid, s.Pos, "el bloque puede terminar sin valor", true)
@@ -458,10 +481,11 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		c.expr(s.Value, ir.Invalid)
 		return nil
 	}
+	init := c.st.initialization[vi.v]
 	if vi.group != nil {
 		return c.groupAssign(s, vi)
 	}
-	if _, ok := vi.v.Type.(*ir.Ref); ok {
+	if _, ok := vi.v.Type.(*ir.Ref); ok && init != unassigned {
 		c.use(vi, id.Pos)
 		return c.sharedAssign(s, c.sharedAccess(&ir.VarRef{Var: vi.v}, id.Pos))
 	}
@@ -469,7 +493,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	switch {
 	case vi.v.Param && !(c.fn != nil && vi.v == c.fn.Receiver && vi.v.Mode == "&"):
 		c.errf(id.Pos, "%s es un parámetro (préstamo); no se reasigna", id.Name)
-	case vi.fixed:
+	case vi.fixed && (op != "=" || init != unassigned):
 		c.errf(id.Pos, "%s es fija (!); no se reasigna", id.Name)
 	case c.borrowed(vi.v):
 		c.errf(id.Pos, "%s tiene un préstamo activo; modifica después", id.Name)
@@ -518,6 +542,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	if op == "=" {
 		delete(c.st.moved, vi.v)
 		delete(c.st.holes, vi.v)
+		c.markInitialized(vi.v)
 		c.invalidate(vi.v)
 		delete(c.st.holes, vi.v)
 	}
@@ -620,7 +645,9 @@ func (c *checker) flowValueStmt(x ir.Expr, parent *blockReturn, pos syntax.Pos) 
 	return r
 }
 
-func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
+func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt { return c.forLoop(s, nil) }
+
+func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 	if s.Type != nil {
 		if c.blockReturn != nil && c.blockReturn.want != ir.Void {
 			t := c.resolveType(s.Type)
@@ -649,7 +676,7 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 		named.depth--
 		defer func() { c.closeReturn(named) }()
 	}
-	lc := &loopCtx{label: s.Label, depth: len(c.loops) + 1, lexicalDepth: len(c.blockScopes)}
+	lc := &loopCtx{label: s.Label, depth: len(c.loops) + 1, lexicalDepth: len(c.blockScopes), result: result}
 	out := &ir.Loop{Label: s.Label}
 	if named != nil {
 		named.label = s.Label
@@ -776,6 +803,13 @@ func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt {
 	// Vuelta siguiente: lo movido adentro de algo declarado afuera ya no está.
 	back := merge(append(lc.conts, c.st)...)
 	if !back.dead {
+		for v, init := range entry.initialization {
+			if init&unassigned != 0 && back.initialization[v]&assigned != 0 {
+				if binding := c.lookup(v.Name); binding != nil && binding.v == v && binding.fixed {
+					c.errf(s.Pos, "%s es fija (!); asígnale valor antes del for o quita !", v.Name)
+				}
+			}
+		}
 		for v, hs := range back.holes {
 			if c.depth[v] >= lc.depth {
 				continue
@@ -909,7 +943,7 @@ func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 		}
 		if vi.v.Param {
 			c.errf(n.Pos, "%s es un parámetro (préstamo); no se reasigna", n.Text)
-		} else if vi.fixed {
+		} else if vi.fixed && c.st.initialization[vi.v] != unassigned {
 			c.errf(n.Pos, "%s es fija (!); no se reasigna", n.Text)
 		} else if c.borrowed(vi.v) {
 			c.errf(n.Pos, "%s tiene un préstamo activo; modifica después", n.Text)
@@ -918,6 +952,7 @@ func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 		c.assignable(&ir.Const{T: tup.Elems[i]}, vi.v.Type, n.Pos)
 		delete(c.st.moved, vi.v)
 		delete(c.st.holes, vi.v)
+		c.markInitialized(vi.v)
 		c.invalidate(vi.v)
 		vi.v.Reassigned = true
 		out.Vars = append(out.Vars, vi.v)

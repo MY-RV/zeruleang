@@ -47,6 +47,23 @@ func directLocals(stmts []ir.Stmt) []*ir.Var {
 }
 
 func (e *emitter) blockContents(b *ir.Block) {
+	var delayed []*ir.Var
+	if e.usesDelayed {
+		for _, v := range directLocals(b.Stmts) {
+			if v.Delayed && e.storageNames[v] == "" {
+				if e.storageNames == nil {
+					e.storageNames = map[*ir.Var]string{}
+				}
+				e.storageNames[v] = e.fresh("live")
+				delayed = append(delayed, v)
+			}
+		}
+		defer func() {
+			for _, v := range delayed {
+				delete(e.storageNames, v)
+			}
+		}()
+	}
 	targets := []string{b.Label}
 	target := e.deferTargets[b.Label]
 	for from, to := range e.deferAlias {

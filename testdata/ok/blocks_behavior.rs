@@ -330,14 +330,16 @@ fn __zr_checked_4(__zr_origin_param_5: u64) -> i32 {
     return 1;
 }
 
-fn quiet() {
+fn quiet() -> Option<i32> {
     let __zr_call_origin_20 = crate::zr_rt::arrow_origin();
     let __zr_origin_21 = crate::zr_rt::Origin::enter(__zr_call_origin_20);
+    return None;
 }
 
-fn __zr_checked_6(__zr_origin_param_7: u64) {
+fn __zr_checked_6(__zr_origin_param_7: u64) -> Option<i32> {
     let __zr_call_origin_22 = Some(__zr_origin_param_7);
     let __zr_origin_23 = crate::zr_rt::Origin::enter(__zr_call_origin_22);
+    return None;
 }
 
 fn pair() -> (Option<i32>, Option<ZrError>) {
@@ -431,7 +433,6 @@ async fn zr_main() {
             match crate::zr_rt::catch_future(async {
                 '__zr_blk_55: {
                     break '__zr_blk_55 Some(__zr_checked_0(100i8, __zr_origin_51));
-                    break '__zr_blk_55 None;
                 }
             }).await {
                 Ok(__zr_tmp_56) => {
@@ -460,8 +461,7 @@ async fn zr_main() {
         match crate::zr_rt::catch_future(async {
             let __zr_origin_62 = crate::zr_rt::Origin::enter(Some(__zr_origin_60));
             '__zr_blk_63: {
-                __zr_checked_6(__zr_origin_60);
-                break '__zr_blk_63 None::<()>;
+                break '__zr_blk_63 __zr_checked_6(__zr_origin_60);
             }
         }).await {
             Ok(__zr_tmp_64) => {
@@ -735,29 +735,8 @@ async fn zr_main() {
             '__zr_blk_155: {
                 '__zr_blk_156: loop {
                     {
-                        let __zr_origin_157 = crate::zr_rt::origin();
-                        enum __zr_flow_158<Value, Exit0> {
-                            Value(Value),
-                            Exit0(Exit0),
-                        }
-                        match crate::zr_rt::catch_future(async {
-                            __zr_flow_158::<(), i32>::Value({
-                                let __zr_origin_159 = crate::zr_rt::Origin::enter(Some(__zr_origin_157));
-                                '__zr_blk_160: {
-                                    return __zr_flow_158::Exit0(8);
-                                }
-                            })
-                        }).await {
-                            Ok(__zr_flow_158::Value(__zr_tmp_161)) => {
-                                (Some(__zr_tmp_161), None)
-                            },
-                            Ok(__zr_flow_158::Exit0(__zr_tmp_161)) => {
-                                break '__zr_blk_155 __zr_tmp_161;
-                            },
-                            Err(__zr_tmp_162) => {
-                                if !crate::zr_rt::is_origin(__zr_tmp_162.as_ref(), __zr_origin_157) { ::std::panic::resume_unwind(__zr_tmp_162); }
-                                (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_162.as_ref()) }))
-                            },
+                        '__zr_blk_157: {
+                            break '__zr_blk_155 8;
                         }
                     };
                 }

@@ -2,7 +2,7 @@ f(): i32 { return 1 }
 
 main() {
   n := 1
-  if true {
+  if true { // WARNING: esta condición siempre se cumple
     n := 2           // ERROR: n ya existe (línea 4)
   }
   f := 3             // ERROR: f ya existe: es una función

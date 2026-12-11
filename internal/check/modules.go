@@ -45,7 +45,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		c.constantDecls = constantDecls
 		c.interfaces = map[string]*ir.Interface{}
 		c.unionTypes = unionTypes
-		c.defaultHelpers = map[syntax.Expr]*ir.Func{}
+		c.defaultHelpers = map[defaultHelperKey]*ir.Func{}
 		c.aliases = map[string]*groupAlias{}
 		c.aliasActive = map[string]bool{}
 		c.slots = slots
@@ -75,8 +75,8 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		}
 
 		for _, d := range file.Interfaces {
-			if declarations[file][d.Name] != nil || prelude[d.Name] && !builtinConstraintName(d.Name) || d.Name == "Self" || d.Name == "this" {
-				c.errf(d.Pos, "%s ya existe o está reservado", d.Name)
+			if declarations[file][d.Name] != nil || prelude[d.Name] || d.Name == "Self" || d.Name == "this" {
+				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
 				continue
 			}
 			if _, ok := ir.Lookup(d.Name); ok {
@@ -186,8 +186,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 					continue
 				}
 				_, primitive := ir.Lookup(name.Alias)
-				_, ifaceImport := d.(*ir.Interface)
-				if declarations[file][name.Alias] != nil || c.imports[name.Alias] || primitive || prelude[name.Alias] && !(ifaceImport && builtinConstraintName(name.Alias)) || name.Alias == "this" || name.Alias == "Self" {
+				if declarations[file][name.Alias] != nil || c.imports[name.Alias] || primitive || prelude[name.Alias] || name.Alias == "this" || name.Alias == "Self" {
 					c.errf(imp.Pos, "%s ya existe en el módulo; renombra el import con as", name.Alias)
 					continue
 				}
@@ -239,7 +238,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 					continue
 				}
 				t := c.resolveType(d.Type)
-				if t.Kind() == ir.KGroup {
+				if containsStoredGroup(t) {
 					c.errf(d.Pos, "un space no se guarda en campos; usa un struct")
 					t = ir.Invalid
 				}

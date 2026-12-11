@@ -1,31 +1,31 @@
 boom(): i32 { raise "boom" }
 main() {
- stdo.line(id(if false => 4))
+ stdo.line(id(if false => 4)) // WARNING: esta condición nunca se cumple
  stdo.line(id(for n in [1] if n > 1 => n))
  absent: i32? = nil
- n := absent ?? (if false => 4)
+ n := absent ?? (if false => 4) // WARNING: esta condición nunca se cumple
  stdo.line(n)
- x := { return if false => 7 }
+ x := { return if false => 7 } // WARNING: esta condición nunca se cumple
  stdo.line(x)
- a := async { return if false => 8 }
+ a := async { return if false => 8 } // WARNING: esta condición nunca se cumple
  stdo.line(a.result())
- s := switch 3 { 1 => (if false => 9); else => (if true => 10) }
+ s := switch 3 { 1 => (if false => 9); else => (if true => 10) } // WARNING: esta condición nunca se cumple // WARNING: esta condición siempre se cumple
  stdo.line(s)
- b := { if false { return 11 } }
+ b := { if false { return 11 } } // WARNING: esta condición nunca se cumple
  stdo.line(b)
- c := { raise "fail" } rescue { if false { return 12 } }
+ c := { raise "fail" } rescue { if false { return 12 } } // WARNING: esta condición nunca se cumple
  stdo.line(c)
- checkedValue, checkedError := checked { if false { return 13 } }
+ checkedValue, checkedError := checked: i32? { if false { return 13 }; return nil } // WARNING: esta condición nunca se cumple
  stdo.line("{checkedValue} {checkedError}")
- picked := for#pick v in [1,2] { if v == 1 { break#pick }; return v }
+ picked := for#pick v in [1,2] { if v == 1 { break#pick }; return v } // WARNING: break deja el for sin valor
  stdo.line(picked)
  continued := for#pick2 v in [1,2] { if v == 1 { continue#pick2 }; return#pick2 v }
  stdo.line(continued)
- rescued := if true => boom() rescue => 7
+ rescued := if true => boom() rescue => 7 // WARNING: esta condición siempre se cumple
  stdo.line(rescued)
  direct := (for r in [1,2] if r == 2 => boom() rescue => 9) ?? 0
  stdo.line(direct)
- reraised := { return if true => boom() rescue => raise "again" } rescue => 11
+ reraised := { return if true => boom() rescue => raise "again" } rescue => 11 // WARNING: esta condición siempre se cumple
  stdo.line(reraised)
 }
 id<T>(x: T): T { return x }

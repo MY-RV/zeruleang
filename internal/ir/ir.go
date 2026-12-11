@@ -369,6 +369,7 @@ type Func struct {
 }
 
 type Var struct {
+	Delayed         bool // se declara antes de recibir su primer valor
 	ThreadSafe      bool // los valores de función preservan Send al borrar su tipo concreto
 	VariadicGeneric bool
 	Variadic        bool
@@ -521,6 +522,7 @@ type CallPreparation struct {
 
 type Call struct {
 	Prepare  []CallPreparation
+	ArgTemps map[int]*Var
 	Checked  bool
 	Receiver Expr
 	Func     *Func
@@ -593,6 +595,14 @@ func (e *Unwrap) Type() Type { return e.X.Type().(*Optional).Elem }
 type OptionalTruth struct{ X Expr }
 
 func (e *OptionalTruth) Type() Type { return Bool }
+
+type AlwaysTrue struct{ X Expr }
+
+func (*AlwaysTrue) Type() Type { return Bool }
+
+type ChoiceTruth struct{ X Expr }
+
+func (*ChoiceTruth) Type() Type { return Bool }
 
 type HasValue struct{ X Expr }
 
@@ -865,6 +875,20 @@ type OptionalField struct {
 }
 
 func (e *OptionalField) Type() Type { return OptionalOf(e.T) }
+
+type OptionalCall struct {
+	X    Expr
+	Bind *Var
+	Body Expr
+	Mode string
+}
+
+func (e *OptionalCall) Type() Type {
+	if t := e.Body.Type(); t == Void {
+		return Void
+	}
+	return OptionalOf(e.Body.Type())
+}
 
 type Defer struct {
 	Inputs   []*Let

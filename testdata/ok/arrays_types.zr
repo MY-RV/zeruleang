@@ -10,12 +10,12 @@ main() {
   h: u64 = 1
   stdo.line("{xs[a]} {xs[b]} {xs[c]} {xs[d]} {xs[e]} {xs[f]} {xs[g]} {xs[h]}")
   size: usize = xs.len()
-  if false {
+  if false { // WARNING: esta condición nunca se cumple
     stdo.line(xs[100])
   }
   wide := [1, 2i64, 3]
   n: i64 = 2
-  expressions := [1, n + 1, true ? 4 : n]
+  expressions := [1, n + 1, true ? 4 : n] // WARNING: esta condición siempre se cumple
   stdo.line("{expressions[0]} {expressions[1]} {expressions[2]}")
   small: u8[] = [1, 255]
   floats: f64[] = [1, 2.5]

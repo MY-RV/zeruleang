@@ -10,15 +10,81 @@ import (
 )
 
 func (c *checker) cond(e syntax.Expr) ir.Expr {
+	if _, ok := unparen(e).(*syntax.NilLit); ok {
+		c.warnf(e.ExprPos(), "esta condición nunca se cumple; quítala o revisa la prueba")
+		return &ir.Const{T: ir.Bool, Text: "false"}
+	}
 	x := c.readShared(c.optionalExpr(e), e.ExprPos())
+	switch v := x.(type) {
+	case *ir.Const:
+		if v.Type() == ir.Bool {
+			if v.Text == "true" {
+				c.warnf(e.ExprPos(), "esta condición siempre se cumple; quítala o revisa la prueba")
+			} else {
+				c.warnf(e.ExprPos(), "esta condición nunca se cumple; quítala o revisa la prueba")
+			}
+		}
+	}
+	switch x.Type().Kind() {
+	case ir.KBool, ir.KInvalid, ir.KNever:
+		return x
+	case ir.KOptional:
+		if elem := x.Type().(*ir.Optional).Elem; conditionCanFail(elem) && elem != ir.Bool {
+			return &ir.ChoiceTruth{X: x}
+		}
+		return optionalTruth(x)
+	case ir.KUnion:
+		if conditionCanFail(x.Type()) {
+			return &ir.ChoiceTruth{X: x}
+		}
+	case ir.KTypeParam:
+		if !ir.IsText(x.Type()) && !x.Type().(*ir.TypeParam).Has("Ordered") {
+			c.errf(e.ExprPos(), "todavía no: condición de tipo genérico; comprueba el valor explícitamente")
+			return bad
+		}
+	case ir.KVoid:
+		c.errf(e.ExprPos(), "la condición necesita un valor; usa una expresión con resultado")
+		return bad
+	}
+	c.warnf(e.ExprPos(), "esta condición siempre se cumple; quítala o revisa la prueba")
+	return &ir.AlwaysTrue{X: x}
+}
+
+func conditionCanFail(t ir.Type) bool {
+	switch u := t.(type) {
+	case *ir.Optional:
+		return true
+	case *ir.Union:
+		for _, member := range u.Members {
+			if lit, ok := member.Literal.(*ir.Const); ok && member.Type == ir.Bool {
+				if lit.Text == "false" {
+					return true
+				}
+			} else if member.Literal == nil && conditionCanFail(member.Type) {
+				return true
+			}
+		}
+	}
+	return t == ir.Bool
+}
+
+func (c *checker) logicalCond(e syntax.Expr) ir.Expr {
+	x := c.readShared(c.optionalExpr(e), e.ExprPos())
+	if x.Type().Kind() == ir.KOptional {
+		return optionalTruth(x)
+	}
+	if t := x.Type(); t != ir.Bool && t != ir.Invalid {
+		c.errf(e.ExprPos(), "la condición debe ser bool o T?, es %s (zerulean no convierte números a bool)", t)
+	}
+	return x
+}
+
+func optionalTruth(x ir.Expr) ir.Expr {
 	if o, ok := x.Type().(*ir.Optional); ok {
 		if o.Elem == ir.Bool {
 			return &ir.OptionalTruth{X: x}
 		}
 		return &ir.HasValue{X: x}
-	}
-	if t := x.Type(); t != ir.Bool && t != ir.Invalid {
-		c.errf(e.ExprPos(), "la condición debe ser bool o T?, es %s (zerulean no convierte números a bool)", t)
 	}
 	return x
 }
@@ -97,13 +163,16 @@ func (c *checker) emptyError(x ir.Expr, p syntax.Pos) {
 func (c *checker) facts(e syntax.Expr, truth bool) {
 	switch e := unparen(e).(type) {
 	case *syntax.Selector:
-		if truth || c.field(e, false).Type() != ir.OptionalOf(ir.Bool) {
-			c.fieldPresence(e, truth)
+		if !truth {
+			if t, ok := c.field(e, false).Type().(*ir.Optional); ok && conditionCanFail(t.Elem) {
+				return
+			}
 		}
+		c.fieldPresence(e, truth)
 	case *syntax.Ident:
 		vi := c.lookup(e.Name)
 		if vi != nil {
-			if o, ok := vi.v.Type.(*ir.Optional); ok && o.Elem == ir.Bool && !truth {
+			if o, ok := vi.v.Type.(*ir.Optional); ok && conditionCanFail(o.Elem) && !truth {
 				return
 			}
 		}
@@ -114,7 +183,17 @@ func (c *checker) facts(e syntax.Expr, truth bool) {
 		}
 	case *syntax.Binary:
 		if e.Op == syntax.LAND && truth || e.Op == syntax.LOR && !truth {
-			c.facts(e.X, truth)
+			// El operando derecho pudo invalidar las pruebas del izquierdo.
+			proven := c.logicalFacts[e]
+			for v, present := range proven.vars {
+				c.st.known[v] = present
+			}
+			if c.st.fields == nil && len(proven.fields) != 0 {
+				c.st.fields = map[fieldPlace]bool{}
+			}
+			for field, present := range proven.fields {
+				c.st.fields[field] = present
+			}
 			c.facts(e.Y, truth)
 			return
 		}
@@ -157,11 +236,11 @@ func (c *checker) syntaxFieldPlace(e syntax.Expr) (fieldPlace, bool) {
 func (c *checker) fieldPresence(sel *syntax.Selector, present bool) {
 	x := c.field(sel, false)
 	f, ok := x.(*ir.FieldRef)
-	if !ok || !f.Field.Fixed || f.Type().Kind() != ir.KOptional {
+	if !ok || f.Type().Kind() != ir.KOptional {
 		return
 	}
 	v, path := place(f)
-	if v == nil || strings.Contains(path, "[]") {
+	if v == nil || strings.Contains(path, "[]") || !f.Field.Fixed && (v.Param || v.Borrowed || v.IsView) {
 		return
 	}
 	if c.st.fields == nil {
@@ -172,7 +251,7 @@ func (c *checker) fieldPresence(sel *syntax.Selector, present bool) {
 
 func (c *checker) presence(id *syntax.Ident, present bool) {
 	vi := c.lookup(id.Name)
-	if vi == nil || vi.v.Param || vi.v.Type.Kind() != ir.KOptional {
+	if vi == nil || vi.v.Type.Kind() != ir.KOptional {
 		return
 	}
 	c.st.known[vi.v] = present
@@ -247,6 +326,15 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 		}
 		c.errf(e.ExprPos(), "nil necesita un tipo opcional; anota el tipo T?")
 		return bad
+	}
+	if coalesce, ok := unparen(e).(*syntax.Binary); ok && coalesce.Op == syntax.COALESCE {
+		if _, nilLeft := unparen(coalesce.X).(*syntax.NilLit); nilLeft {
+			y := c.consume(c.expr(coalesce.Y, want), "??", coalesce.Pos)
+			if y.Type() == ir.Invalid {
+				return bad
+			}
+			return &ir.Coalesce{X: &ir.Nil{T: ir.OptionalOf(y.Type())}, Y: y, T: y.Type()}
+		}
 	}
 	hint := want
 	if o, ok := want.(*ir.Optional); ok {
@@ -563,7 +651,7 @@ func (c *checker) ident(e *syntax.Ident) ir.Expr {
 	c.use(vi, e.Pos)
 	c.checkLoans(vi.v, "", "", e.Pos)
 	ref := &ir.VarRef{Var: vi.v}
-	if present, ok := c.st.known[vi.v]; ok && present && !vi.v.Param && vi.v.Type.Kind() == ir.KOptional {
+	if c.st.known[vi.v] && vi.v.Type.Kind() == ir.KOptional {
 		return &ir.Unwrap{X: ref}
 	}
 	return ref
@@ -589,6 +677,9 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 	}
 	if e.Op == syntax.COALESCE {
 		x := c.expr(e.X, ir.Invalid)
+		if u, ok := x.(*ir.Unwrap); ok {
+			x = u.X
+		}
 		o, ok := x.Type().(*ir.Optional)
 		if !ok {
 			if x.Type() != ir.Invalid {
@@ -622,10 +713,14 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 	op := binOps[e.Op]
 	switch e.Op {
 	case syntax.LAND, syntax.LOR:
-		x := c.cond(e.X)
+		x := c.logicalCond(e.X)
 		before := c.st.copy()
 		c.facts(e.X, e.Op == syntax.LAND)
-		y := c.cond(e.Y)
+		y := c.logicalCond(e.Y)
+		if c.logicalFacts == nil {
+			c.logicalFacts = map[*syntax.Binary]optionalFacts{}
+		}
+		c.logicalFacts[e] = optionalFacts{vars: c.st.known, fields: c.st.fields}
 		c.st = merge(before, c.st)
 		return &ir.Binary{Op: op, X: x, Y: y, T: ir.Bool}
 	case syntax.EQL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ:
@@ -748,6 +843,9 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		c.errf(e.Pos, "%s no aplica a %s", op, t)
 		return bad
 	}
+	if op == "/" {
+		c.checkDivisor(y, e.Y.ExprPos())
+	}
 	return &ir.Binary{Op: op, X: x, Y: y, T: t}
 }
 
@@ -864,6 +962,9 @@ func (c *checker) floatLit(p syntax.Pos, text, suffix string, neg bool, want ir.
 }
 
 func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
+	if sel, app := optionalSelector(e.Fun); sel != nil {
+		return c.optionalCall(e, sel, app, want, task)
+	}
 	if x, handled := c.inputCall(e); handled {
 		return x
 	}
@@ -943,10 +1044,6 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 				return c.fieldReplace(e, f)
 			}
 		}
-		if f.Optional {
-			c.errf(f.Pos, "todavía no: llamadas mediante ?.; comprueba el opcional antes de llamar")
-			return bad
-		}
 		if f.Associated {
 			if c.languageName(f.X) == "Text" {
 				return c.textConvert(e, f)
@@ -962,7 +1059,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 			if a, ok := sharedContent(c.typeHint(f.X)).(*ir.Array); ok && arrayMethodType(f.Name, a.Elem) != nil {
 				return c.arrayCall(e, f)
 			}
-			if t := sharedContent(c.typeHint(f.X)); iterableMethod(f.Name) && !ir.IsText(t) && c.method(t, f.Name, false) == nil && (c.iterElement(t, true) != nil || c.iterElement(t, false) != nil) {
+			if t := sharedContent(c.typeHint(f.X)); c.iterableExtension(t, f.Name) {
 				return c.iterableCall(e, f)
 			}
 		}
@@ -1007,7 +1104,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 			if a, ok := recv.Type().(*ir.Array); ok && arrayMethodType(f.Name, a.Elem) != nil {
 				return c.arrayCallResolved(e, f, recv)
 			}
-			if t := recv.Type(); iterableMethod(f.Name) && !ir.IsText(t) && c.method(t, f.Name, false) == nil && (c.iterElement(t, true) != nil || c.iterElement(t, false) != nil) {
+			if t := recv.Type(); c.iterableExtension(t, f.Name) {
 				return c.iterableCallResolved(e, f, recv)
 			}
 
@@ -1069,8 +1166,17 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 		}
 	}
 	variadic := len(fn.Params) > 0 && fn.Params[len(fn.Params)-1].Variadic
-	if !variadic && len(e.Args) != len(c.slots[fn]) || variadic && len(e.Args) < len(c.slots[fn])-1 {
-		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", fn.Name, len(c.slots[fn]), len(e.Args))
+	slots := c.slots[fn]
+	fixed := len(slots)
+	if variadic {
+		fixed--
+	}
+	required := fixed
+	for required > 0 && slots[required-1].group == nil && slots[required-1].defaultValue != nil {
+		required--
+	}
+	if !variadic && len(e.Args) > fixed || len(e.Args) < required {
+		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", fn.Name, len(slots), len(e.Args))
 		return bad
 	}
 
@@ -1120,15 +1226,23 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 	if recv != nil {
 		out.Receiver = argument(recv, fn.Receiver.Mode, e.Fun.ExprPos())
 	}
-	for i, slot := range c.slots[fn] {
+	for i, slot := range slots {
 		if len(slot.vars) == 1 && slot.vars[0].Variadic {
-			out.Args = append(out.Args, c.variadicArgs(e.Args[i:], slot.vars[0], fn.Name+"()", task))
+			out.Args = append(out.Args, c.variadicArgs(e.Args[min(i, len(e.Args)):], slot.vars[0], fn.Name+"()", task))
 			break
+		}
+		if i >= len(e.Args) {
+			param := slot.vars[0]
+			x := c.parameterDefault(fn, i, 0, slot.defaultValue, param.Type, out)
+			if param.Mode == "&" && (!ir.IsCopy(param.Type) || param.Type.Kind() == ir.KStruct) {
+				x = &ir.MutableTemp{X: x}
+			}
+			out.Args = append(out.Args, argument(x, param.Mode, e.Pos))
+			continue
 		}
 		a := e.Args[i]
 		if slot.group != nil {
-			xs := c.groupCallArgs(a, slot, out, argument)
-			out.Args = append(out.Args, xs...)
+			c.groupCallArgs(a, i, out, argument)
 			continue
 		}
 
@@ -1154,9 +1268,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 			x = c.expr(a, wantParam)
 		}
 		if param.Mode == "&" {
-			if id, ok := unparen(a).(*syntax.Ident); ok {
-				if vi := c.lookup(id.Name); vi != nil && vi.v.Type == param.Type && vi.v.Type.Kind() == ir.KOptional {
-					x = &ir.VarRef{Var: vi.v}
+			if some, ok := x.(*ir.Some); ok {
+				if u, ok := some.X.(*ir.Unwrap); ok && u.X.Type() == param.Type {
+					x = u.X
 				}
 			}
 		}
@@ -1213,7 +1327,7 @@ func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 		if t == ir.Invalid {
 			t = x.Type()
 		}
-		if t.Kind() == ir.KGroup {
+		if containsStoredGroup(t) || containsStoredGroup(x.Type()) {
 			c.errf(elem.ExprPos(), "un space no se guarda en arrays; usa un struct")
 			t = ir.Invalid
 		}
@@ -1370,7 +1484,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			}
 		}
 		if v := c.lookup(e.Name); v != nil {
-			if c.st.known[v.v] && !v.v.Param {
+			if c.st.known[v.v] {
 				if o, ok := v.v.Type.(*ir.Optional); ok {
 					return o.Elem
 				}
@@ -1400,6 +1514,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			explicit = app.Args
 		}
 		if f, ok := fun.(*syntax.Selector); ok {
+			if f.Optional {
+				return c.optionalCallHint(e, f, explicit)
+			}
 			if a, ok := c.typeHint(f.X).(*ir.Async); ok && !f.Associated {
 				if f.Name == "wait" {
 					return ir.OptionalOf(ir.Error)
@@ -1437,7 +1554,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 						return t
 					}
 				}
-				if iterableMethod(f.Name) && !ir.IsText(st) && c.method(st, f.Name, false) == nil && (c.iterElement(st, true) != nil || c.iterElement(st, false) != nil) {
+				if c.iterableExtension(st, f.Name) {
 					return c.iterableHint(e, f, st)
 				}
 				if ir.IsText(st) {
@@ -1480,6 +1597,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 		return c.typeHint(e.X)
 	case *syntax.Binary:
+		if e.Op == syntax.COALESCE {
+			if _, nilLeft := unparen(e.X).(*syntax.NilLit); nilLeft {
+				return c.typeHint(e.Y)
+			}
+		}
 		if fn := c.method(c.typeHint(e.X), operatorProtocol[binOps[e.Op]], false); fn != nil {
 			return fn.Ret
 		}
@@ -1562,11 +1684,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 		if st, ok := sharedContent(c.typeHint(e.X)).(*ir.Struct); ok {
 			if f := st.FieldByName(e.Name); f != nil {
-				if f.Fixed {
-					if o, ok := f.Type.(*ir.Optional); ok {
-						if key, ok := c.syntaxFieldPlace(e); ok && c.st.fields[key] {
-							return o.Elem
-						}
+				if o, ok := f.Type.(*ir.Optional); ok {
+					if key, ok := c.syntaxFieldPlace(e); ok && c.st.fields[key] {
+						return o.Elem
 					}
 				}
 				return f.Type

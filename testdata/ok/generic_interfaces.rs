@@ -39,14 +39,14 @@ impl Ready for ::std::boxed::Box<dyn Ready> {
     fn ready(&self) -> bool { Ready::ready(&**self) }
 }
 
-pub(crate) trait Ordered: 'static {
-    fn __zr_tmp_8(&self) -> ::std::boxed::Box<dyn Ordered>;
+pub(crate) trait Ranked: 'static {
+    fn __zr_tmp_8(&self) -> ::std::boxed::Box<dyn Ranked>;
     fn __zr_tmp_9(&self) -> Self where Self: Sized;
-    fn __zr_tmp_10(&self) -> &dyn Ordered;
-    fn __zr_tmp_11(&mut self) -> &mut dyn Ordered;
+    fn __zr_tmp_10(&self) -> &dyn Ranked;
+    fn __zr_tmp_11(&mut self) -> &mut dyn Ranked;
     fn gt(&self, other: &Self) -> bool where Self: Sized;
 }
-impl ::std::clone::Clone for ::std::boxed::Box<dyn Ordered> {
+impl ::std::clone::Clone for ::std::boxed::Box<dyn Ranked> {
     fn clone(&self) -> Self { self.__zr_tmp_8() }
 }
 
@@ -133,11 +133,11 @@ impl Ready for Job {
     fn ready(&self) -> bool { Job::ready(self) }
 }
 
-impl Ordered for Score {
-    fn __zr_tmp_8(&self) -> ::std::boxed::Box<dyn Ordered> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
+impl Ranked for Score {
+    fn __zr_tmp_8(&self) -> ::std::boxed::Box<dyn Ranked> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_9(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_10(&self) -> &dyn Ordered { self }
-    fn __zr_tmp_11(&mut self) -> &mut dyn Ordered { self }
+    fn __zr_tmp_10(&self) -> &dyn Ranked { self }
+    fn __zr_tmp_11(&mut self) -> &mut dyn Ranked { self }
     fn gt(&self, other: &Self) -> bool { Score::gt(self, other) }
 }
 
@@ -167,8 +167,8 @@ fn ready<T: ::std::clone::Clone + 'static + Ready>(x: &T) -> bool {
     return Ready::ready(x);
 }
 
-fn max<T: ::std::clone::Clone + 'static + Ordered>(a: &T, b: &T) -> T {
-    return if Ordered::gt(a, b) { (*a).clone() } else { (*b).clone() };
+fn max<T: ::std::clone::Clone + 'static + Ranked>(a: &T, b: &T) -> T {
+    return if Ranked::gt(a, b) { (*a).clone() } else { (*b).clone() };
 }
 
 fn render<T: ::std::clone::Clone + 'static + Textual>(x: &T) -> String {

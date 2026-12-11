@@ -5,6 +5,7 @@ import (
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 	"math/big"
+	"strconv"
 	"strings"
 )
 
@@ -28,7 +29,21 @@ func switchKey(x ir.Expr) (string, bool) {
 			}
 			return "", false
 		}
-		if x.T == ir.Bool {
+		if ir.IsFloat(x.T) {
+			bits := 64
+			if x.T == ir.F32 {
+				bits = 32
+			}
+			n, err := strconv.ParseFloat(strings.ReplaceAll(x.Text, "_", ""), bits)
+			if err != nil {
+				return "", false
+			}
+			if n == 0 {
+				return "0", true
+			}
+			return strconv.FormatFloat(n, 'g', -1, bits), true
+		}
+		if x.T == ir.Bool || x.T == ir.Rune {
 			return x.Text, true
 		}
 	}
@@ -50,8 +65,8 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	explicit := want
 	out := &ir.Switch{Subject: c.expr(s.Subject, ir.Invalid), T: ir.Void}
 	t := out.Subject.Type()
-	if t != ir.Invalid && t.Kind() != ir.KEnum && t.Kind() != ir.KUnion && !ir.IsInt(t) && t != ir.String && t != ir.Bool {
-		c.errf(s.Subject.ExprPos(), "switch necesita un enum, entero, text o bool; llegó %s", t)
+	if t != ir.Invalid && t.Kind() != ir.KEnum && t.Kind() != ir.KUnion && !ir.IsNumeric(t) && t != ir.String && t != ir.Bool {
+		c.errf(s.Subject.ExprPos(), "switch necesita un enum, unión, número, text o bool; llegó %s", t)
 	}
 	before := c.st.copy()
 	failed := before.copy()
@@ -84,14 +99,18 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		c.blockScopes = append(c.blockScopes, c.freshName("branch"))
 		loanCount := len(c.loans)
 		c.st = before.copy()
+		matchType := b.MatchType
+		if matchType == nil && t.Kind() == ir.KUnion {
+			matchType = c.bareUnionCase(b)
+		}
 		if b.Else {
 			if hasElse {
 				c.errf(b.Pos, "else repetido; escríbelo una vez")
 			}
 			hasElse = true
 
-		} else if b.MatchType != nil {
-			mt := c.resolveType(b.MatchType)
+		} else if matchType != nil {
+			mt := c.resolveType(matchType)
 			if u, ok := t.(*ir.Union); ok {
 				for i, m := range u.Members {
 					if m.Type == mt && m.Literal == nil {
@@ -106,9 +125,16 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 						c.errf(b.Pos, "clave repetida en switch; quita el duplicado")
 					}
 					seen[key] = true
-					v := c.declare(b.Binding, b.Pos, mt, true)
+					name := b.Binding
+					if name == "" {
+						name = c.freshName("case")
+					}
+					v := c.declare(name, b.Pos, mt, true)
 					v.Borrowed = true
 					branch.Binding = v
+					if id, ok := unparen(s.Subject).(*syntax.Ident); b.MatchType == nil && ok {
+						c.scope.vars[id.Name] = c.scope.vars[name]
+					}
 					if v, path := place(out.Subject); v != nil {
 						c.loans = append(c.loans, loan{v, path, ""})
 					}
@@ -136,7 +162,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 				c.assignable(x, t, k.ExprPos())
 				key, ok := switchKey(x)
 				if !ok && x.Type() != ir.Invalid {
-					c.errf(k.ExprPos(), "la clave del switch debe ser un literal o caso de enum; para un tipo usa nombre: Tipo =>")
+					c.errf(k.ExprPos(), "la clave del switch debe ser un literal, un caso de enum o un tipo de la unión")
 				}
 				if ok && x.Type() == t {
 					if seen[key] {
@@ -247,6 +273,25 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	return c.finishViewExpr(ctx, out)
 }
 
+func (c *checker) bareUnionCase(b *syntax.SwitchBranch) *syntax.TypeExpr {
+	if len(b.Keys) != 1 {
+		return nil
+	}
+	te := arrayTypeExpr(b.Keys[0])
+	if te == nil {
+		return nil
+	}
+	n := te
+	for n.Elem != nil {
+		n = n.Elem
+	}
+	_, primitive := ir.Lookup(n.Name)
+	if primitive || c.structs[n.Name] != nil || c.enums[n.Name] != nil || c.interfaces[n.Name] != nil || c.aliases[n.Name] != nil {
+		return te
+	}
+	return nil
+}
+
 // Una rama tipada da contexto a los literales de las otras, sin evaluarlas antes.
 func (c *checker) switchHint(s *syntax.SwitchExpr) ir.Type {
 	var values []syntax.Expr
@@ -322,11 +367,26 @@ func (c *checker) switchHint(s *syntax.SwitchExpr) ir.Type {
 		}
 	}
 	for _, b := range s.Branches {
+		old := c.scope
+		if _, ok := c.typeHint(s.Subject).(*ir.Union); ok {
+			matchType, name := b.MatchType, b.Binding
+			if matchType == nil {
+				matchType = c.bareUnionCase(b)
+				if id, ok := unparen(s.Subject).(*syntax.Ident); ok {
+					name = id.Name
+				}
+			}
+			if matchType != nil {
+				c.scope = &scope{parent: old, vars: map[string]*varInfo{}}
+				bind(name, c.resolveType(matchType))
+			}
+		}
 		if b.Value != nil {
 			add(b.Value)
 		} else {
 			block(b.Body)
 		}
+		c.scope = old
 	}
 	if headerHint != ir.Invalid {
 		return headerHint

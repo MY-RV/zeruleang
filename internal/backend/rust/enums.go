@@ -37,7 +37,13 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	} else {
 		e.line("#[derive(Clone, Copy, PartialEq, Eq, Debug)]")
 	}
-	e.line("#[repr(u8)]")
+	repr := "u8"
+	if len(en.Cases) > 65536 {
+		repr = "usize"
+	} else if len(en.Cases) > 256 {
+		repr = "u16"
+	}
+	e.line("#[repr(%s)]", repr)
 	e.line("%senum %s {", visibility(en.Vis), name)
 	e.ind++
 	for _, ec := range en.Cases {
@@ -206,6 +212,13 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 			hasElse = true
 		} else if b.Member >= 0 && b.Binding != nil {
 			keys = []string{e.declarationName(x.Subject.Type().(*ir.Union)) + "::" + unionCase(b.Member) + "(" + e.varName(b.Binding) + ")"}
+		} else if ir.IsFloat(x.Subject.Type()) {
+			name := e.fresh()
+			tests := make([]string, 0, len(b.Keys))
+			for _, key := range b.Keys {
+				tests = append(tests, name+" == "+e.expr(key, natural))
+			}
+			keys = []string{name + " if " + strings.Join(tests, " || ")}
 		} else {
 			payloadKeys := false
 			for _, k := range b.Keys {
@@ -309,6 +322,8 @@ func (e *emitter) enumTableType(t ir.Type) string {
 }
 func (e *emitter) enumTableLiteral(x ir.Expr) string {
 	switch x := x.(type) {
+	case *ir.NumberWiden:
+		return e.enumTableLiteral(x.X) + " as " + e.rustType(x.T, false)
 	case *ir.Str:
 		if x.T == ir.String {
 			return quote(x.Value)

@@ -429,6 +429,7 @@ type emitter struct {
 	usesRaise            bool
 	usesRescue           bool
 	usesDefer            bool
+	usesDelayed          bool
 	usesChecked          bool
 	declNames            map[ir.Declaration]string
 	blockNames           map[string]string
@@ -662,6 +663,10 @@ func (e *emitter) scan(p *ir.Program) {
 			stmt(x.Body)
 		case *ir.OptionalField:
 			expr(x.X)
+		case *ir.OptionalCall:
+			expr(x.X)
+			variable(x.Bind)
+			expr(x.Body)
 		case *ir.MutableTemp:
 			expr(x.X)
 		case *ir.ViewValue:
@@ -839,6 +844,10 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(x.X)
 		case *ir.OptionalTruth:
 			expr(x.X)
+		case *ir.AlwaysTrue:
+			expr(x.X)
+		case *ir.ChoiceTruth:
+			expr(x.X)
 		case *ir.HasValue:
 			expr(x.X)
 		case *ir.ErrorValue:
@@ -901,6 +910,9 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(s.Value)
 		case *ir.Let:
 			variable(s.Var)
+			if s.Var.Delayed && s.Var.Name != "_" {
+				e.usesDelayed, e.usesRuntime = true, true
+			}
 			expr(s.Value)
 		case *ir.Assign:
 			if s.Op != "=" && ir.IsInt(s.Var.Type) {
@@ -981,7 +993,11 @@ func (e *emitter) scan(p *ir.Program) {
 		e.names[st.Name] = true
 		typ(st)
 	}
-	for _, f := range p.Funcs {
+	funcs := append([]*ir.Func(nil), p.Funcs...)
+	for _, m := range p.Modules {
+		funcs = append(funcs, m.Defaults...)
+	}
+	for _, f := range funcs {
 		for _, p := range f.TypeParams {
 			typ(p)
 		}
@@ -1316,6 +1332,16 @@ func (e *emitter) stmt(s ir.Stmt) {
 			e.line("%s %s %s;", e.sharedPlace(s.Target), s.Op, e.expr(s.Value, owned))
 		})
 	case *ir.Let:
+		if s.Value == nil {
+			if n := e.storageNames[s.Var]; n != "" && !e.hoisted[s.Var] {
+				typ := e.localType(s.Var.Type)
+				if _, ok := s.Var.Type.(*ir.Function); ok {
+					typ = strings.TrimSuffix(typ, ">") + " + '_>"
+				}
+				e.line("let mut %s: crate::zr_rt::Live<%s> = crate::zr_rt::Live(::std::option::Option::None);", n, typ)
+			}
+			return
+		}
 		if s.Var.Name == "_" && ir.LazyCursorElem(s.Var.Type) != nil {
 			e.line("::std::mem::drop(%s);", e.expr(s.Value, owned))
 			return
@@ -1942,6 +1968,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.checkedValue(x, c)
 	case *ir.OptionalField:
 		return e.optionalField(x, c)
+	case *ir.OptionalCall:
+		return e.optionalCall(x, c)
 	case *ir.BlockExpr:
 		code := e.buffered(func() { e.line("{"); e.ind++; e.rescueValue(x.Body, x.T, x.Label); e.ind--; e.line("}") })
 		return e.valueAdapt(strings.TrimSpace(code), x.T, c)
@@ -2277,6 +2305,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.sharedStructLiteral(x.Struct, strings.Join(fields, ", "))
 	case *ir.Coalesce:
+		if _, nilLeft := x.X.(*ir.Nil); nilLeft {
+			return e.expr(x.Y, c)
+		}
 		name := e.fresh()
 		present := name
 		if x.T.Kind() == ir.KOptional {
@@ -2304,7 +2335,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return code
 		}
 		for index, a := range x.Args {
-			if a.Type() != ir.Never {
+			if a.Type() != ir.Never || len(x.ArgTemps) > 0 {
 				continue
 			}
 			var parts []string
@@ -2320,7 +2351,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		var args []string
 		var prepared []string
-		hasPrepare := len(x.Prepare) > 0
+		hasPrepare := len(x.Prepare) > 0 || len(x.ArgTemps) > 0
 		for _, a := range x.Args {
 			if pack, ok := a.(*ir.VariadicArgs); ok {
 				hasPrepare = hasPrepare || len(pack.Prepare) > 0
@@ -2348,7 +2379,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			arg := e.argument(a, x.Func.Params[i])
 			if hasPrepare {
-				name := e.fresh()
+				var name string
+				if v := x.ArgTemps[i]; v != nil {
+					name = e.varName(v)
+				} else {
+					name = e.fresh()
+				}
 				annotation := ""
 				if x.Func.Params[i].Variadic {
 					annotation = ": " + e.paramType(x.Func.Params[i])
@@ -2652,6 +2688,10 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return code
 	case *ir.OptionalTruth:
 		return "(" + e.expr(x.X, natural) + ") == " + e.some + "(true)"
+	case *ir.AlwaysTrue:
+		return "{ let _ = " + e.expr(x.X, natural) + "; true }"
+	case *ir.ChoiceTruth:
+		return e.choiceTruth(x.X.Type(), "&("+e.expr(x.X, natural)+")")
 	case *ir.HasValue:
 		return "(" + e.expr(x.X, natural) + ").is_some()"
 	case *ir.Unwrap:

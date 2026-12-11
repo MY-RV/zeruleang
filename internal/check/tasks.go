@@ -519,6 +519,8 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 		case *ir.Call:
 			copy := *call
 			copy.Prepare = nil
+			copy.ArgTemps = nil
+			stagedDefaults := map[*ir.Var]*ir.Var{}
 			if call.Receiver != nil {
 				copy.Receiver = stage(call.Receiver, call.Func.Receiver.Mode, source.Pos)
 			}
@@ -529,7 +531,27 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 						out.Inputs = append(out.Inputs, input.Binding)
 					}
 				}
-				copy.Args = append(copy.Args, stage(arg, call.Func.Params[i].Mode, source.Pos))
+				ir.Walk(arg, func(n any) bool {
+					if r, ok := n.(*ir.VarRef); ok {
+						if v := stagedDefaults[r.Var]; v != nil {
+							r.Var = v
+						}
+					}
+					return true
+				})
+				staged := stage(arg, call.Func.Params[i].Mode, source.Pos)
+				if temp := call.ArgTemps[i]; temp != nil {
+					if ref, ok := staged.(*ir.VarRef); ok {
+						stagedDefaults[temp] = ref.Var
+					} else {
+						// A shared argument keeps its key for the deferred call.
+						// Evaluate an owned snapshot for any defaults read now.
+						v := &ir.Var{Name: c.freshName("default_arg"), Type: staged.Type()}
+						out.Inputs = append(out.Inputs, &ir.Let{Var: v, Value: &ir.Clone{X: staged}})
+						stagedDefaults[temp] = v
+					}
+				}
+				copy.Args = append(copy.Args, staged)
 			}
 			for _, input := range call.Prepare {
 				if input.At == len(call.Args) {

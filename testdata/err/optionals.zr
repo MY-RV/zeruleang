@@ -6,7 +6,7 @@ main() {
   scalar: i32 = nil             // ERROR: nil necesita un tipo opcional
   needs(nil)                    // ERROR: nil necesita un tipo opcional
   stdo.line(nil == nil)         // ERROR: nil necesita un tipo opcional
-  if 1 { }                      // ERROR: la condición debe ser bool
+  if 1 { }                      // WARNING: esta condición siempre se cumple
   if true && 1 { }              // ERROR: la condición debe ser bool
   error(1)                      // ERROR: esperaba text
   error()                       // ERROR: error() recibe un mensaje text

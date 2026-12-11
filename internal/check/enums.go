@@ -51,9 +51,6 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 			continue
 		}
 		seen[en] = true
-		if len(d.Cases) > 256 {
-			c.errf(d.Pos, "un enum cabe en 1 byte: máximo 256 casos; usa una unión")
-		}
 		if len(d.Cases) == 0 {
 			c.errf(d.Pos, "un enum necesita al menos un caso")
 		}
@@ -71,7 +68,7 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 					continue
 				}
 				t := c.resolveType(f.Type)
-				if t.Kind() == ir.KGroup {
+				if containsStoredGroup(t) {
 					c.errf(f.Pos, "un space no se guarda en campos; usa un struct")
 					t = ir.Invalid
 				}
@@ -124,10 +121,11 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 			} else if (dcase.Value != nil) != hasValue {
 				c.errf(dcase.Pos, "todos los casos de %s deben tener valor, o ninguno", en.Name)
 			} else if dcase.Value != nil {
-				x := c.enumConstant(dcase.Value, ir.Invalid)
-				if x.Type() != ir.Invalid && !ir.IsPrimitive(x.Type()) {
-					c.errf(dcase.Pos, "el valor de un enum debe ser primitivo, llegó %s", x.Type())
+				want := en.ValueType
+				if want == ir.Void {
+					want = ir.Invalid
 				}
+				x := c.enumConstant(dcase.Value, want)
 				if en.ValueType == ir.Void {
 					en.ValueType = x.Type()
 				} else {

@@ -1,4 +1,0 @@
-main() {
-  if "" {} // ERROR: la condición debe ser bool
-  if "nonempty" {} // ERROR: la condición debe ser bool
-}

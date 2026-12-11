@@ -3,6 +3,6 @@ take(x: ref Counter) { }
 main() {
  c := Counter { n: 0 }
  take(ref(c)) // ERROR: declara primero una llave
- if true { other := ref(c) } // ERROR: dueño de otro scope
+ if true { other := ref(c) } // ERROR: dueño de otro scope // WARNING: esta condición siempre se cumple
  piece := ref(c.n) // ERROR: convertir una pieza en llave
 }

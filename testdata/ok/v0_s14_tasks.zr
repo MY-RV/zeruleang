@@ -5,9 +5,9 @@ main() {
  a.wait()
  b := async for n in [1, 2] { if n > 1 { return n } }
  stdo.line(b.result())
- c := thread if true => 3 else => 4
+ c := thread if true => 3 else => 4 // WARNING: esta condición siempre se cumple
  stdo.line(c.result())
- partial := thread if false => 9
+ partial := thread if false => 9 // WARNING: esta condición nunca se cumple
  stdo.line(partial.result())
  found := thread for n in [1, 2] if n > 1 => n
  stdo.line(found.result())

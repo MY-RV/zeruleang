@@ -15,6 +15,6 @@ main() {
     break
   }
   w := "w"
-  if true { x := w } // WARNING: solo renombra w
+  if true { x := w } // WARNING: solo renombra w // WARNING: esta condición siempre se cumple
   stdo.line(w)       // ERROR: w ya no tiene valor
 }

@@ -100,7 +100,6 @@ fn main() {
             break '__zr_blk_9 Some(3);
         },
     }
-    None
 });
     println!("{}", (c).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let d: Option<i64> = ('__zr_blk_10: {

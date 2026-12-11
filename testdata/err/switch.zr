@@ -16,7 +16,6 @@ main() {
  switch 1 { else => 2; else => 3 } // ERROR: else repetido
  switch E.A { Other.A => 1; else => 2 } // ERROR: esperaba E, llegó Other
  switch 1 { "a" => 1 } // ERROR: esperaba i32, llegó text
- switch 1.0 { else => 1 } // ERROR: switch necesita
  key := 1
  switch 1 { key => 2 } // ERROR: debe ser un literal
  mismatch := switch true { true => 1; false => "x" } // ERROR: esperaba text, llegó i32

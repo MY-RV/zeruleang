@@ -27,11 +27,11 @@ main() {
   for _ in 0..2 { keep(looped) } // WARNING: looped se clona
   stdo.line(looped)
   both := "both"
-  if true { keep(both) } else { keep(both) } // WARNING: both se clona // WARNING: both se clona
+  if true { keep(both) } else { keep(both) } // WARNING: both se clona // WARNING: both se clona // WARNING: esta condición siempre se cumple
   stdo.line(both)
   numbers := [1, 2]
   for n in numbers { keepArray(numbers) } // WARNING: numbers se clona
   branch := "branch"
-  if true { keep(branch) } // WARNING: branch se clona
+  if true { keep(branch) } // WARNING: branch se clona // WARNING: esta condición siempre se cumple
   stdo.line(branch)
 }

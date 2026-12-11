@@ -6,9 +6,9 @@ main() {
   if bad() { stdo.line("unreachable") } rescue { stdo.line("wrong condition rescue") }
  } rescue { stdo.line("outer condition") }
  {
-  if false {} elif bad() {} else {} rescue { stdo.line("wrong elif rescue") }
+  if false {} elif bad() {} else {} rescue { stdo.line("wrong elif rescue") } // WARNING: esta condición nunca se cumple
  } rescue { stdo.line("outer elif") }
- if true { raise "body" } rescue { stdo.line("inner body") }
+ if true { raise "body" } rescue { stdo.line("inner body") } // WARNING: esta condición siempre se cumple
  {
   for bad() {} rescue { stdo.line("wrong loop rescue") }
  } rescue { stdo.line("outer loop") }
@@ -35,6 +35,6 @@ main() {
  } rescue { stdo.line("argument failure") }
  _, again := checked f(100i8)
  stdo.line(again != nil)
- value := if true => 1 / 0 rescue => 12
+ value := if true => 1 / 0 rescue => 12 // WARNING: esta condición siempre se cumple
  stdo.line(value)
 }

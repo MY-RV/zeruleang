@@ -3,7 +3,7 @@ f(): i32 {
  return 2
 }
 main() {
- if#outer true {
+ if#outer true { // WARNING: esta condición siempre se cumple
   f := () => { return#outer 1 } // ERROR: no hay un scope con #outer
  }
 }

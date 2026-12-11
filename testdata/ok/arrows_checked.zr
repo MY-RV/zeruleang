@@ -4,6 +4,6 @@ main() {
     a, e := checked { return f() }
     stdo.line("no")
   } rescue(e) { stdo.line("afuera: {e}") }
-  g := () => { a, e := checked { return 1 / 0 }; stdo.line(e) }
+  g := () => { a, e := checked { divisor := 0; return 1 / divisor }; stdo.line(e) }
   g()
 }

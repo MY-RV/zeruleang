@@ -36,8 +36,8 @@ func (c *checker) unionType(te *syntax.TypeExpr) ir.Type {
 				continue
 			}
 			x := c.expr(p.Literal, ir.Invalid)
-			if !ir.IsInt(x.Type()) && x.Type() != ir.String && x.Type() != ir.Bool {
-				c.errf(p.Pos, "una unión literal necesita text, entero o bool")
+			if !ir.IsNumeric(x.Type()) && x.Type() != ir.String && x.Type() != ir.Bool && x.Type() != ir.Rune {
+				c.errf(p.Pos, "usa un literal numérico, text, rune o bool en la unión")
 				continue
 			}
 			add(ir.UnionMember{Type: x.Type(), Literal: x})
@@ -180,6 +180,23 @@ func (c *checker) unionHint(want ir.Type, e syntax.Expr) ir.Type {
 		if neg, ok := x.(*syntax.Unary); ok && neg.Op == syntax.SUB {
 			text = "-"
 			x = unparen(neg.X)
+		}
+		if lit, ok := x.(*syntax.FloatLit); ok {
+			var fallback ir.Type = ir.Invalid
+			for _, m := range u.Members {
+				if !ir.IsFloat(m.Type) {
+					continue
+				}
+				literal := &ir.Const{T: m.Type, Text: text + lit.Text}
+				if key := literalKey(literal); key != "" {
+					if m.Literal == nil {
+						fallback = m.Type
+					} else if key == literalKey(m.Literal) {
+						return m.Type
+					}
+				}
+			}
+			return fallback
 		}
 		lit, ok := x.(*syntax.IntLit)
 		if !ok {

@@ -1,0 +1,141 @@
+package check
+
+import (
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
+
+type optionalFacts struct {
+	vars   map[*ir.Var]bool
+	fields map[fieldPlace]bool
+}
+
+func optionalSelector(fun syntax.Expr) (*syntax.Selector, *syntax.TypeApply) {
+	app, _ := fun.(*syntax.TypeApply)
+	if app != nil {
+		fun = app.X
+	}
+	if sel, ok := unparen(fun).(*syntax.Selector); ok && sel.Optional {
+		return sel, app
+	}
+	return nil, nil
+}
+
+func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syntax.TypeApply, want ir.Type, task bool) ir.Expr {
+	x := c.readShared(c.expr(sel.X, ir.Invalid), sel.Pos)
+	if u, ok := x.(*ir.Unwrap); ok {
+		x = u.X
+	}
+	o, ok := x.Type().(*ir.Optional)
+	if !ok {
+		if x.Type() != ir.Invalid {
+			c.errf(sel.Pos, "?. necesita un opcional; usa . para %s", x.Type())
+		}
+		return bad
+	}
+
+	mode := c.optionalReceiverMode(o.Elem, sel.Name)
+	loanCount := len(c.loans)
+	defer func() { c.loans = c.loans[:loanCount] }()
+	switch mode {
+	case "*":
+		x = c.transferArgument(x, sel.Name+"()", sel.Pos, task)
+	case "&":
+		if root(x) != nil {
+			c.mutable(&ir.Unwrap{X: x}, sel.Pos)
+		}
+		fallthrough
+	default:
+		if v, path := place(x); v != nil {
+			c.checkLoans(v, path, mode, sel.Pos)
+			c.loans = append(c.loans, loan{v, path, mode})
+		}
+	}
+
+	before := c.st.copy()
+	c.push()
+	bind := c.declare(c.freshName("optional"), sel.Pos, o.Elem, false)
+	method := *sel
+	method.Optional = false
+	method.X = &syntax.Ident{Pos: sel.Pos, Name: bind.Name}
+	invoke := *call
+	invoke.Fun = &method
+	if app != nil {
+		newApp := *app
+		newApp.X = &method
+		invoke.Fun = &newApp
+	}
+	body := c.call(&invoke, want, task)
+	c.pop()
+	delete(c.st.moved, bind)
+	c.st = merge(before, c.st)
+	if body.Type() == ir.Invalid {
+		return bad
+	}
+	bind.Borrowed = mode != "*"
+	return &ir.OptionalCall{X: x, Bind: bind, Body: body, Mode: mode}
+}
+
+func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
+	if a, ok := t.(*ir.Array); ok && arrayMethodType(name, a.Elem) != nil {
+		if name != "len" && name != "cap" {
+			return "&"
+		}
+		return ""
+	}
+	if ir.IsText(t) && stringMethodType(name, t) != nil {
+		switch name {
+		case "push", "pop", "clear", "reserve":
+			return "&"
+		}
+		return ""
+	}
+	if fn := c.method(t, name, false); fn != nil {
+		return fn.Receiver.Mode
+	}
+	if _, ok := t.(*ir.Yield); ok && name == "next" {
+		return "&"
+	}
+	if _, ok := t.(*ir.Async); ok && name == "result" {
+		return "*"
+	}
+	if iterableMethod(name) {
+		if fn := c.method(t, "[iterator]", false); fn != nil {
+			return fn.Receiver.Mode
+		}
+	}
+	return ""
+}
+
+func (c *checker) optionalCallHint(call *syntax.Call, sel *syntax.Selector, explicit []*syntax.TypeExpr) ir.Type {
+	owner := sharedContent(c.typeHint(sel.X))
+	if o, ok := owner.(*ir.Optional); ok {
+		owner = o.Elem
+	}
+	var t ir.Type
+	switch a := owner.(type) {
+	case *ir.Array:
+		t = arrayMethodType(sel.Name, a.Elem)
+	case *ir.Struct:
+		if f := a.FieldByName(sel.Name); f != nil {
+			if ft, ok := f.Type.(*ir.Function); ok {
+				t = ft.Ret
+			}
+		}
+	}
+	if t == nil && ir.IsText(owner) {
+		t = stringMethodType(sel.Name, owner)
+	}
+	if t == nil {
+		if fn := c.method(owner, sel.Name, false); fn != nil {
+			t = c.hintCall(fn, explicit, call.Args)
+		}
+	}
+	if t == nil || t == ir.Invalid {
+		return ir.Invalid
+	}
+	if t == ir.Void {
+		return ir.Void
+	}
+	return ir.OptionalOf(t)
+}

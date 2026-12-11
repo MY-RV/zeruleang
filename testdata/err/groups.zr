@@ -3,7 +3,6 @@ struct Storage { options: Shape } // ERROR: un space no se guarda en campos
 badArray(xs: Shape[]) { } // ERROR: un space no se guarda en arrays
 badMark(args: &Shape) { } // ERROR: un space no lleva marcas
 badOptional(args: Shape?) { } // ERROR: un space no lleva marcas
-nested(args: { inner: Shape }) { } // ERROR: todavía no: spaces anidados
 collision(value: i32, { value: i32 }) { } // ERROR: value ya existe
 duplicate({ value: i32, value: i32 }) { } // ERROR: campo value repetido
 badDefault({ value: i32 = "bad" }) { } // ERROR: esperaba i32
@@ -58,7 +57,7 @@ main() {
   fixed.n = 2 // ERROR: es fija
   fixed = ({ n: 2 }) // ERROR: no se reasigna
   noReturn := { local := 1 } // ERROR: este bloque no devuelve nada
-  partial: i32 = { if true { return 1 } } // ERROR: falta return
+  partial: i32 = { if true { return 1 } } // ERROR: falta return // WARNING: esta condición siempre se cumple
   infinite: i32 = { for { } }
   bareReturn := { return } // ERROR: este bloque necesita return con un valor
 }

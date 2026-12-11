@@ -1,14 +1,14 @@
 double(n: i8): i8 { return n * 2i8 }
 indirect(n: i8): i8 { return double(n) }
 one(): i32 => 1
-quiet() {}
+quiet(): i32? => nil
 pair(): i32?, error? => 2, nil
 fallback(): text { stdo.line("fallback"); return "other" }
 close() { stdo.line("closed") }
 main() {
  withDefer := { defer async one() rescue => 1; return 2 }
  stdo.line(withDefer)
- partial, partialErr := checked double(100i8) rescue {}
+ partial, partialErr := checked: i8? double(100i8) rescue { return nil }
  stdo.line("{partial} {partialErr}")
  quietValue, quietErr := checked quiet()
  stdo.line(quietErr)

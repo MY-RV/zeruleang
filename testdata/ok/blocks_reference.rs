@@ -554,8 +554,9 @@ async fn zr_main() {
             '__zr_blk_83: {
                 if false {
                     break '__zr_blk_83 (Some(1), Some(ZrError { msg: ("x").to_string() }));
+                } else {
+                    break '__zr_blk_83 (None, None);
                 }
-                break '__zr_blk_83 (None, None);
             }
         };
         __zr_live_27.0 = ::std::option::Option::Some(__zr_tmp_81);

@@ -766,14 +766,6 @@ func (c *checker) inferConstraints(ps []*ir.TypeParam, sub map[*ir.TypeParam]ir.
 	}
 }
 
-func builtinConstraintName(n string) bool {
-	switch n {
-	case "Utf", "Ordered", "Equatable", "Stringable", "Iterator", "Iterable":
-		return true
-	}
-	return false
-}
-
 func (c *checker) variadicInference(p *ir.Var, arg syntax.Expr) (ir.Type, ir.Type) {
 	if spread, ok := arg.(*syntax.Spread); ok {
 		return p.Type, c.typeHint(spread.X)

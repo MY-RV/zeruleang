@@ -185,14 +185,17 @@ func (c *checker) placeExpr(e syntax.Expr) ir.Expr {
 		}
 		c.useRoot(vi, e.Pos)
 		ref := &ir.VarRef{Var: vi.v}
-		if c.st.known[vi.v] && !vi.v.Param {
+		if c.st.known[vi.v] {
 			if _, ok := vi.v.Type.(*ir.Optional); ok {
 				return &ir.Unwrap{X: ref}
 			}
 		}
 		return ref
 	case *syntax.Selector:
-		return c.field(e, false)
+		if e.Optional {
+			return c.optionalField(e)
+		}
+		return c.refinedField(c.field(e, false))
 	default:
 		return c.expr(e, ir.Invalid)
 	}
@@ -210,13 +213,12 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 	if _, ok := x.Type().(*ir.Ref); ok {
 		x = c.sharedAccess(x, e.Pos)
 	}
-	if tuple, ok := x.Type().(*ir.Tuple); ok {
-		i, err := strconv.Atoi(e.Name)
-		if err != nil || i < 0 || i >= len(tuple.Elems) {
-			c.errf(e.Pos, "la tupla %s no tiene la posición %s", tuple, e.Name)
+	if x.Type().Kind() == ir.KTuple || x.Type().Kind() == ir.KGroup {
+		f := c.aggregateField(x.Type(), e.Name, e.Pos)
+		if f == nil {
 			return bad
 		}
-		out := &ir.FieldRef{X: x, Field: &ir.Field{Name: e.Name, Type: tuple.Elems[i]}}
+		out := &ir.FieldRef{X: x, Field: f}
 		if v, path := place(out); v != nil && read {
 			c.capturePlace(out, "")
 			c.usePath(v, path, e.Pos)
@@ -259,12 +261,38 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 		c.usePath(v, path, e.Pos)
 		c.checkLoans(v, path, "", e.Pos)
 	}
-	if read && f.Fixed && f.Type.Kind() == ir.KOptional {
-		if v, path := place(out); v != nil && c.st.fields[fieldPlace{v, path}] {
-			return &ir.Unwrap{X: out}
-		}
+	if read {
+		return c.refinedField(out)
 	}
 	return out
+}
+
+func (c *checker) refinedField(x ir.Expr) ir.Expr {
+	if f, ok := x.(*ir.FieldRef); ok && f.Type().Kind() == ir.KOptional {
+		if v, path := place(f); v != nil && c.st.fields[fieldPlace{v, path}] {
+			return &ir.Unwrap{X: f}
+		}
+	}
+	return x
+}
+
+func (c *checker) aggregateField(t ir.Type, name string, p syntax.Pos) *ir.Field {
+	switch t := t.(type) {
+	case *ir.Tuple:
+		i, err := strconv.Atoi(name)
+		if err == nil && i >= 0 && i < len(t.Elems) {
+			return &ir.Field{Name: name, Type: t.Elems[i]}
+		}
+		c.errf(p, "la tupla %s no tiene la posición %s", t, name)
+	case *ir.Group:
+		for i, n := range t.Names {
+			if name == n {
+				return &ir.Field{Name: strconv.Itoa(i), Type: t.Types[i]}
+			}
+		}
+		c.errf(p, "el space no tiene el campo %s", name)
+	}
+	return nil
 }
 
 func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
@@ -352,10 +380,9 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 		}
 		return nil
 	}
-	c.fieldReassignment(f, s.Target.ExprPos())
 	v, path := place(f)
-	if v != nil {
-		c.invalidateFields(v)
+	if s.Op != syntax.ASSIGN {
+		c.fieldReassignment(f, s.Target.ExprPos())
 	}
 	// Asignar un hueco sí es válido; escribir dentro de un antecesor movido no.
 	if v != nil {
@@ -391,6 +418,9 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 	}
 	if op == "=" && !syntaxIndexed(e) {
 		val = c.consume(val, "el campo "+path, s.Value.ExprPos())
+	}
+	if op == "=" {
+		c.fieldReassignment(f, s.Target.ExprPos())
 	}
 	if v != nil && op == "=" {
 		for h := range c.st.holes[v] {

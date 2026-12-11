@@ -37,6 +37,6 @@ main() {
   { resource := "recurso"; defer { stdo.line(resource) }; raise "local" } rescue(e) { stdo.line(e) } // WARNING: bloque innecesario: escribe defer f(…)
   { defer { raise "último" }; defer { stdo.line("segundo defer"); raise "primero" } } rescue(e) { stdo.line(e) }
   { defer { raise "secundario" }; raise "original" } rescue(e) { stdo.line(e) }
-  if true { raise "rama" } rescue(e) { stdo.line(e) }
+  if true { raise "rama" } rescue(e) { stdo.line(e) } // WARNING: esta condición siempre se cumple
   switch 1 { 1 => { raise "switch" }; else => stdo.line("no") } rescue(e) { stdo.line(e) }
 }

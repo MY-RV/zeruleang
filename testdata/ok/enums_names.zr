@@ -31,7 +31,7 @@ main() {
   stringCase, stringErr := String:fromValue("a")
   if stringErr != nil { return }
   stdo.line("{stringCase} {stringCase()}")
-  all := true ? E:values() : E:values()
+  all := true ? E:values() : E:values() // WARNING: esta condición siempre se cumple
   stdo.line(all.len())
   switch true { true => voidArrow(); false => stdo.line("wrong") }
   count := (switch true { true => [E.A]; false => [E.values] }).len()

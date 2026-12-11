@@ -24,7 +24,7 @@ main() {
     moved := outer // ERROR: outer se mueve dentro del for // WARNING: solo renombra outer
   }
   branch := [4]
-  if true { movedBranch := branch } // WARNING: solo renombra branch
+  if true { movedBranch := branch } // WARNING: solo renombra branch // WARNING: esta condición siempre se cumple
   stdo.line(branch.len()) // ERROR: branch ya no tiene valor
   live := [5]
   for v in live {

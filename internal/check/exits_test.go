@@ -106,7 +106,7 @@ func TestValuedBlockPartialReturnsAndDivergence(t *testing.T) {
 		{"if_raises", `if true => raise "first" else => raise "second"`, ir.Never},
 		{"for_raise", `for { raise "failure" }`, ir.Never},
 		{"switch_raises", `switch true { true => raise "first"; false => raise "second" }`, ir.Never},
-		{"nested_return_then_loop", `{ { return }; for {} }`, ir.Never},
+		{"nested_return_then_loop", `{ { return# }; for {} }`, ir.Never},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

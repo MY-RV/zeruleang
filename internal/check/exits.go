@@ -23,7 +23,22 @@ func (c *checker) returnContext(name string, want ir.Type, implicit, branch bool
 	return ctx
 }
 
+func (c *checker) checkedStatement(e *syntax.CheckedExpr) ir.Stmt {
+	prior := c.checkedBody
+	c.checkedBody = c.fn
+	defer func() { c.checkedBody = prior }()
+	ctx := c.returnContext(e.Label, ir.Void, false, false, e.Pos)
+	body := c.block(e.Body)
+	c.closeReturn(ctx)
+	c.st = merge(append(ctx.exits, c.st)...)
+	return &ir.ExprStmt{X: &ir.BlockExpr{T: ir.Void, Body: body, Label: ctx.label}}
+}
+
 func (c *checker) checked(e *syntax.CheckedExpr, want ir.Type) ir.Expr {
+	return c.checkedValue(e, want, true)
+}
+
+func (c *checker) checkedValue(e *syntax.CheckedExpr, want ir.Type, required bool) ir.Expr {
 	valueType := ir.Invalid
 	if tuple, ok := want.(*ir.Tuple); ok && len(tuple.Elems) == 2 {
 		if o, ok := tuple.Elems[0].(*ir.Optional); ok && tuple.Elems[1] == ir.OptionalOf(ir.Error) {
@@ -71,6 +86,9 @@ func (c *checker) checked(e *syntax.CheckedExpr, want ir.Type) ir.Expr {
 		}
 		body := c.block(e.Body)
 		body.Stmts = append([]ir.Stmt{statement}, body.Stmts...)
+		if required && !c.st.dead && (valueType == ir.Invalid || nullableValue(valueType)) {
+			c.errf(e.Pos, "falta return: checked puede terminar sin valor; devuelve un valor en cada camino")
+		}
 		c.finishValue(ctx, body, valueType, e.Pos, "el bloque de la llamada o su rescue puede terminar sin valor", false)
 		c.closeReturn(ctx)
 		c.st = merge(c.st, before)
@@ -83,8 +101,14 @@ func (c *checker) checked(e *syntax.CheckedExpr, want ir.Type) ir.Expr {
 	failed := before.copy()
 	failed.dead = false
 	c.failureFrames = append(c.failureFrames, failed)
+	prior := c.checkedBody
+	c.checkedBody = c.fn
 	body := c.block(e.Body)
+	c.checkedBody = prior
 	c.failureFrames = c.failureFrames[:len(c.failureFrames)-1]
+	if required && !c.st.dead && (valueType == ir.Invalid || nullableValue(valueType)) {
+		c.errf(e.Pos, "falta return: checked puede terminar sin valor; devuelve un valor en cada camino")
+	}
 	c.finishValue(ctx, body, valueType, e.Pos, "checked puede terminar sin valor", false)
 	c.closeReturn(ctx)
 
@@ -110,6 +134,21 @@ func (c *checker) ifValue(e *syntax.IfExpr, want ir.Type, required bool) ir.Expr
 	copy := *e.If
 	copy.Label, copy.Type = "", nil
 	body := c.block(&syntax.Block{Pos: e.Pos, End: e.Pos, Stmts: []syntax.Stmt{&copy}})
+	if required {
+		if _, tuple := ctx.want.(*ir.Tuple); tuple {
+			var branch syntax.Stmt = e.If
+			for {
+				last, ok := branch.(*syntax.IfStmt)
+				if !ok {
+					break
+				}
+				if last.Else == nil {
+					c.errf(last.Pos, "un if con varios resultados necesita else; devuelve los valores en esa rama")
+				}
+				branch = last.Else
+			}
+		}
+	}
 	c.finishValue(ctx, body, explicit, e.Pos, "el if tiene un camino sin return (rama o else ausente)", !required)
 	c.closeReturn(ctx)
 	return c.finishViewExpr(ctx, &ir.BlockExpr{T: ctx.want, Label: ctx.label, Body: body, ValueOrError: valueOrErrorReturns(ctx)})
@@ -126,7 +165,7 @@ func (c *checker) forValue(e *syntax.ForExpr, want ir.Type, required bool) ir.Ex
 	ctx.depth--
 	copy := *e.For
 	copy.Type = nil
-	loop := c.forStmt(&copy)
+	loop := c.forLoop(&copy, ctx)
 	body := &ir.Block{Label: ctx.label, Stmts: []ir.Stmt{loop}}
 	c.finishValue(ctx, body, explicit, e.Pos, "el for puede terminar o salir por break sin return", !required)
 	c.closeReturn(ctx)

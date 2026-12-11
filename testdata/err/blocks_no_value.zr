@@ -12,7 +12,7 @@ iteration() {
   x := for n in [1, 2] {} // ERROR: este bloque no devuelve nada
 }
 stopped() {
-  x := for { break } // ERROR: este bloque no devuelve nada
+  x := for { break } // ERROR: este bloque no devuelve nada // WARNING: break deja el for sin valor
 }
 selection(c: bool) {
   x := switch c { true => { run() }; false => { run() } } // ERROR: este bloque no devuelve nada
@@ -33,7 +33,7 @@ recovered() {
   x := { raise "failure" } rescue {} // ERROR: este bloque no devuelve nada
 }
 nestedScope() {
-  x := { { return }; run() } // ERROR: este bloque no devuelve nada
+  x := { { run() }; run() } // ERROR: este bloque no devuelve nada
 }
 unreachableReturn(c: bool) {
   x := if c { raise "failure"; return 1 } // ERROR: este bloque no devuelve nada

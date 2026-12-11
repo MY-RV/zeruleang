@@ -17,6 +17,7 @@ type varInfo struct {
 	v     *ir.Var
 	pos   syntax.Pos
 	fixed bool
+	used  bool
 	depth int // cuántos for la rodean
 }
 
@@ -24,7 +25,15 @@ type scope struct {
 	parent *scope
 	vars   map[string]*varInfo
 	locals []*ir.Var
+	errors []*varInfo
 }
+
+type initialization uint8
+
+const (
+	unassigned initialization = 1 << iota
+	assigned
+)
 
 type movedAt struct {
 	alternatives []movedAt
@@ -49,22 +58,29 @@ type fieldPlace struct {
 }
 
 type state struct {
-	fields      map[fieldPlace]bool
-	cursorLoans map[*ir.Var][]loan
-	staticViews map[*ir.Var]bool
-	viewLoans   map[*ir.Var][]loan
-	arrowLoans  map[*ir.Arrow][]loan
-	moved       map[*ir.Var]movedAt
-	known       map[*ir.Var]bool    // presencia comprobada de una local opcional
-	pairs       map[*ir.Var]*ir.Var // pareja o valor o error, mientras ninguno cambie
-	holes       map[*ir.Var]map[string]movedAt
-	dead        bool // después de return/break/continue: no se llega aquí
+	initialization map[*ir.Var]initialization
+	fields         map[fieldPlace]bool
+	cursorLoans    map[*ir.Var][]loan
+	staticViews    map[*ir.Var]bool
+	viewLoans      map[*ir.Var][]loan
+	arrowLoans     map[*ir.Arrow][]loan
+	moved          map[*ir.Var]movedAt
+	known          map[*ir.Var]bool    // presencia comprobada de una local opcional
+	pairs          map[*ir.Var]*ir.Var // pareja o valor o error, mientras ninguno cambie
+	holes          map[*ir.Var]map[string]movedAt
+	dead           bool // después de return/break/continue: no se llega aquí
 }
 
 func (s *state) copy() *state {
 	n := &state{moved: make(map[*ir.Var]movedAt, len(s.moved)), dead: s.dead, holes: map[*ir.Var]map[string]movedAt{}}
 	for k, v := range s.moved {
 		n.moved[k] = v
+	}
+	if len(s.initialization) != 0 {
+		n.initialization = make(map[*ir.Var]initialization, len(s.initialization))
+		for v, init := range s.initialization {
+			n.initialization[v] = init
+		}
 	}
 	n.viewLoans = map[*ir.Var][]loan{}
 	for v, loans := range s.viewLoans {
@@ -109,6 +125,20 @@ func merge(ss ...*state) *state {
 	for _, s := range ss {
 		if s.dead {
 			continue
+		}
+		if len(s.initialization) != 0 && out.initialization == nil {
+			out.initialization = map[*ir.Var]initialization{}
+		}
+		for v, init := range out.initialization {
+			if other := s.initialization[v]; other == 0 {
+				out.initialization[v] = init | assigned
+			}
+		}
+		for v, init := range s.initialization {
+			if out.initialization[v] == 0 && !out.dead {
+				init |= assigned
+			}
+			out.initialization[v] |= init
 		}
 		if out.dead {
 			for k, v := range s.fields {
@@ -198,6 +228,18 @@ func (c *checker) invalidate(v *ir.Var) {
 	}
 	invalidateState(c.st, v)
 }
+
+func (c *checker) markInitialized(v *ir.Var) {
+	if !v.Delayed || c.st.dead {
+		return
+	}
+	c.st.initialization[v] = assigned
+	for _, frame := range c.failureFrames {
+		if frame.initialization[v] != 0 {
+			frame.initialization[v] |= assigned
+		}
+	}
+}
 func (c *checker) invalidateFields(v *ir.Var) {
 	for k := range c.st.fields {
 		if k.v == v {
@@ -226,6 +268,7 @@ func invalidateState(s *state, v *ir.Var) {
 }
 
 type loopCtx struct {
+	result       *blockReturn
 	cursorLoans  []loan
 	lexicalDepth int
 	out          *ir.Loop
@@ -243,10 +286,12 @@ type loan struct {
 }
 
 type checker struct {
+	checkedBody       *ir.Func
 	variadicRefs      *variadicReferences
 	concreteTypes     map[string]ir.Type
 	ruleB             bool
 	cursorExprLoans   map[ir.Expr][]loan
+	logicalFacts      map[*syntax.Binary]optionalFacts
 	refDeclaration    *syntax.Call
 	refPrelude        []ir.Stmt
 	locks             []*ir.SharedAccess
@@ -270,7 +315,7 @@ type checker struct {
 	deferred          map[*ir.Var]map[string]bool
 	varScopes         map[*ir.Var]string
 	deferDepth        int
-	defaultHelpers    map[syntax.Expr]*ir.Func
+	defaultHelpers    map[defaultHelperKey]*ir.Func
 	aliasActive       map[string]bool
 	reserved          map[string]bool
 	aliases           map[string]*groupAlias
@@ -336,6 +381,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.scope = &scope{vars: map[string]*varInfo{}}
 	c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}}
 	c.cursorExprLoans = map[ir.Expr][]loan{}
+	c.logicalFacts = nil
 	c.st.cursorLoans = map[*ir.Var][]loan{}
 	c.st.viewLoans = map[*ir.Var][]loan{}
 	c.st.arrowLoans = map[*ir.Arrow][]loan{}
@@ -360,6 +406,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.deferLoops = nil
 	c.varIterations = map[*ir.Var]*loopCtx{}
 	c.bindParams(fn, d)
+	defer c.warnUnusedErrors()
 
 	if t, ok := fn.Ret.(*ir.Yield); ok && generatorSyntax(d.Body) {
 		g := c.generator(d.Body, t, d.Pos)
@@ -394,6 +441,10 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 	switch old := c.lookup(name); {
 	case c.imports[name]:
 		c.errf(pos, "%s ya existe: es un import; renómbralo con as", name)
+	case old != nil && c.scope.vars[name] == old && old.fixed && strings.HasPrefix(name, "_"):
+		c.errf(pos, "%s es fija (!); usa otro nombre", name)
+	case old != nil && strings.HasPrefix(name, "_") && c.scope.vars[name] != old:
+		c.errf(pos, "%s ya existe en un bloque exterior (línea %d); usa otro nombre", name, old.pos.Line)
 	case old != nil && !strings.HasPrefix(name, "_"):
 		c.errf(pos, "%s ya existe (línea %d); zerulean no permite redeclarar ni tapar nombres: usa otro, o _%s si es re-inicializable", name, old.pos.Line, name)
 	case c.constants[name] != nil:
@@ -413,7 +464,11 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 	case prelude[name] || primitive:
 		c.errf(pos, "%s es del preludio; usa otro nombre", name)
 	}
-	c.scope.vars[name] = &varInfo{v: v, pos: pos, fixed: fixed, depth: len(c.loops)}
+	info := &varInfo{v: v, pos: pos, fixed: fixed, depth: len(c.loops)}
+	c.scope.vars[name] = info
+	if name == "_err" {
+		c.scope.errors = append(c.scope.errors, info)
+	}
 	c.scope.locals = append(c.scope.locals, v)
 	c.depth[v] = len(c.loops)
 	if len(c.blockScopes) > 0 {
@@ -423,8 +478,17 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 }
 
 func (c *checker) push() { c.scope = &scope{parent: c.scope, vars: map[string]*varInfo{}} }
+func (c *checker) warnUnusedErrors() {
+	for _, vi := range c.scope.errors {
+		if !vi.used {
+			c.warnf(vi.pos, "%s no se usa; usa _ para descartar el valor", vi.v.Name)
+		}
+	}
+}
 func (c *checker) pop() {
+	c.warnUnusedErrors()
 	for _, v := range c.scope.locals {
+		delete(c.st.initialization, v)
 		delete(c.st.staticViews, v)
 		delete(c.st.cursorLoans, v)
 		delete(c.st.viewLoans, v)
@@ -445,6 +509,13 @@ func (c *checker) use(vi *varInfo, p syntax.Pos) {
 }
 
 func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
+	vi.used = true
+	if actual := c.lookup(vi.v.Name); actual != nil && actual.v == vi.v {
+		actual.used = true
+	}
+	if c.st.initialization[vi.v]&unassigned != 0 && !c.st.dead {
+		c.errf(p, "%s puede no tener valor; asígnale uno antes de leerla", vi.v.Name)
+	}
 	if m, ok := c.st.moved[vi.v]; ok && !c.st.dead {
 		if m.copy != nil {
 			c.cloneTransfer(m, vi.v.Name, p)

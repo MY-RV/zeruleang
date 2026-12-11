@@ -5,7 +5,7 @@ main() {
   same := (x: i32) => x
   stdo.line(same(3))
   n := 8
-  stdo.line(true ? (n) : 2)
+  stdo.line(true ? (n) : 2) // WARNING: esta condición siempre se cumple
   stdo.line(forward(identity))
   stdo.line(((x: i32) => x)(9))
   content := "live"

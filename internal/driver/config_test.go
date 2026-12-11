@@ -20,13 +20,16 @@ func TestProjectConfig(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("name: demo\ndeps:\n  local: ../local\nruntime:\n  use: std\n")
+	write("name: demo\nmembers: [lib, tools/cli]\ndeps:\n  local: ../local\nruntime:\n  use: std\n")
 	cfg, err := readConfig(entry)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.Name != "demo" || cfg.Runtime.Use != "std" || cfg.Deps["local"] != "../local" || cfg.path != path {
 		t.Fatalf("config: %#v", cfg)
+	}
+	if len(cfg.Members) != 2 || cfg.Members[0] != "lib" || cfg.Members[1] != "tools/cli" {
+		t.Fatalf("members: %v", cfg.Members)
 	}
 	manifest := cfg.manifest("main", false)
 	for _, want := range []string{`name = "demo"`, "[profile.dev]\noverflow-checks = true", "[profile.release]\noverflow-checks = true"} {
@@ -44,6 +47,8 @@ func TestProjectConfig(t *testing.T) {
 	for _, tt := range []struct{ source, want string }{
 		{"name: demo\nname: repeated\n", "already defined"},
 		{"unknown: key\n", `opción desconocida "unknown"`},
+		{"members: lib\n", "members necesita una lista"},
+		{"members: [false]\n", "cada miembro necesita una ruta de texto"},
 		{"runtime:\n  use: other\n", "runtime.use"},
 		{"runtime:\n  use: std\n  typo: x\n", `opción desconocida "runtime.typo"`},
 		{"deps:\n  rust:semver: \"1\"\n", `dependencia local inválida "rust:semver"`},

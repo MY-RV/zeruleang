@@ -4,7 +4,7 @@ interface Duplicate { duplicate(): Self }
 struct Tag: Named, Ready, Duplicate { text: text }
 Tag.name(): text => this.text // WARNING: this.text se clona
 Tag.ready(): bool => true
-Tag.duplicate(): Self { return if true => clone this else => raise "Self" }
+Tag.duplicate(): Self { return if true => clone this else => raise "Self" } // WARNING: esta condición siempre se cumple
 struct Box<T: Named> { value: T }
 Box<T>.get(ok: bool): T {
   defer { stdo.line("get defer") } // WARNING: bloque innecesario: escribe defer f(…)

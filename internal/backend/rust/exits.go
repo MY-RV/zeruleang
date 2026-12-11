@@ -345,6 +345,29 @@ func (e *emitter) optionalField(x *ir.OptionalField, c ctx) string {
 	return e.valueAdapt(code, x.Type(), c)
 }
 
+func (e *emitter) optionalCall(x *ir.OptionalCall, c ctx) string {
+	var subject string
+	switch x.Mode {
+	case "*":
+		subject = e.expr(x.X, owned)
+	case "&":
+		subject = "(" + e.place(x.X) + ").as_mut()"
+	default:
+		subject = "(" + e.expr(x.X, natural) + ").as_ref()"
+	}
+	value, absent := e.expr(x.Body, owned), e.none
+	switch x.Body.Type().Kind() {
+	case ir.KVoid:
+		absent = "()"
+	case ir.KOptional, ir.KNever:
+	default:
+		value = e.some + "(" + value + ")"
+	}
+	bind := e.varName(x.Bind)
+	code := "match " + subject + " { " + e.some + "(" + bind + ") => " + value + ", " + e.none + " => " + absent + " }"
+	return e.valueAdapt(code, x.Type(), c)
+}
+
 func (e *emitter) runtimeSupport() {
 	e.line("")
 	e.line("mod zr_rt {")
@@ -415,6 +438,11 @@ func (e *emitter) runtimeSupport() {
 	if e.usesDefer {
 		e.deferSupport()
 	}
+	if e.usesDelayed && !e.usesDefer {
+		for _, line := range strings.Split(strings.TrimSpace(liveRuntime), "\n") {
+			e.line("%s", line)
+		}
+	}
 	e.ind--
 	e.line("}")
 }
@@ -456,6 +484,9 @@ func (e *emitter) checkedSupport() {
 }
 
 func (e *emitter) deferSupport() {
+	for _, line := range strings.Split(strings.TrimSpace(deferRuntime), "\n") {
+		e.line("%s", line)
+	}
 	for _, line := range strings.Split(strings.TrimSpace(liveRuntime), "\n") {
 		e.line("%s", line)
 	}
@@ -476,7 +507,7 @@ func (e *emitter) deferSupport() {
 	e.line("}")
 }
 
-const liveRuntime = `
+const deferRuntime = `
 pub(super) struct Once;
 type CleanupFailure = Box<dyn ::std::any::Any + Send>;
 // The future borrows state through this owner. Dropping a suspended future runs
@@ -496,6 +527,9 @@ impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Drop for Scope<S, F> {
         if let Some(error) = self.finish(::std::thread::panicking()) { ::std::panic::resume_unwind(error); }
     }
 }
+`
+
+const liveRuntime = `
 // Locals outlive the protected body so cleanup observes their final values.
 pub(super) struct Live<T>(pub Option<T>);
 impl<T> ::std::ops::Deref for Live<T> {

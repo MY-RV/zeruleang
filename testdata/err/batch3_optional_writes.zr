@@ -1,0 +1,27 @@
+struct Reading { n?: i32; label?: text }
+
+exclusive(label: &text?) {}
+&Reading.clear() { this.n = nil }
+&Reading.clearAndTrue(): bool { this.n = nil; return true }
+
+main() {
+  r := Reading { n: 1, label: "x" }
+  if r.n != nil {
+    r.n = nil
+    stdo.line(r.n + 1) // ERROR: puede estar vacío
+  }
+  if r.n != nil {
+    r.clear()
+    stdo.line(r.n + 1) // ERROR: puede estar vacío
+  }
+  if r.label != nil {
+    exclusive(r.label)
+    stdo.line(r.label + "y") // ERROR: puede estar vacío
+  }
+  if r.n != nil && r.clearAndTrue() {
+    stdo.line(r.n + 1) // ERROR: puede estar vacío
+  }
+  shared: Reading? = Reading { n: 1 }
+  key := ref(shared)
+  key?.clear() // ERROR: se escribe sin candado
+}

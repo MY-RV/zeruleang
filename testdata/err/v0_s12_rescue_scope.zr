@@ -1,3 +1,3 @@
 main() {
- if true { secret := 1; raise "failure" } rescue { stdo.line(secret) } // ERROR: secret no existe
+ if true { secret := 1; raise "failure" } rescue { stdo.line(secret) } // ERROR: secret no existe // WARNING: esta condición siempre se cumple
 }

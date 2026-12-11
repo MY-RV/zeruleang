@@ -1,0 +1,67 @@
+struct Reading { n?: i32 }
+struct Owner { label: text }
+
+Reading.read(): i32 => this.n ?? 0 // WARNING: this.n se clona
+Reading.maybe(): i32? => this.n // WARNING: this.n se clona
+Reading.add(n: i32): i32 => this.read() + n
+&Reading.clear() { this.n = nil }
+
+readOrZero(r: Reading?): i32 {
+  if r == nil { return 0 }
+  return r.read()
+}
+
+inGuard(r: Reading?): i32 {
+  if r != nil { return r.read() }
+  return -1
+}
+
+absentOrSmall(n: i32?): bool => n == nil || n < 1
+readIfPresent(r: Reading?): i32? => r?.read()
+ownerLabel(o: Owner?): text {
+  if o == nil { return "ninguno" }
+  return "dueño {o.label}"
+}
+
+argument(n: i32): i32 {
+  stdo.line("argumento {n}")
+  return n
+}
+
+main() {
+  r := Reading { n: 5 }
+  if r.n != nil { stdo.line(r.n + 1) }
+  stdo.line(readOrZero(r))
+  stdo.line(readOrZero(nil))
+  stdo.line(inGuard(r))
+  stdo.line(inGuard(nil))
+  stdo.line(absentOrSmall(nil))
+  stdo.line(absentOrSmall(0))
+  stdo.line(absentOrSmall(1))
+  stdo.line(readIfPresent(r))
+  stdo.line(readIfPresent(nil))
+  stdo.line(ownerLabel(Owner { label: "Alex" }))
+  stdo.line(ownerLabel(nil))
+  missing: Reading? = nil
+  present: Reading? = Reading { n: 10 }
+  stdo.line(missing?.add(argument(10)))
+  stdo.line(present?.add(argument(2)))
+  stdo.line(present?.maybe())
+  present?.clear()
+  stdo.line(present?.maybe())
+  n: i32 = nil ?? 1
+  stdo.line(n)
+  stdo.line(nil ?? false)
+  bothMissing: i32? = nil ?? nil
+  stdo.line(bothMissing)
+  fallback := Owner { label: "reserva" }
+  selected := nil ?? fallback
+  stdo.line(selected.label)
+  update := Reading { n: 8 }
+  if update.n != nil { update.n = update.n + 1 }
+  stdo.line(update.n)
+  sharedReading: Reading? = Reading { n: 8 }
+  key := ref(sharedReading)
+  lock(key) { key?.clear() }
+  stdo.line(key?.read())
+}

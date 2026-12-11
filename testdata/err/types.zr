@@ -11,7 +11,7 @@ main() {
   y := 2u64
   z := x + y         // ERROR: no se mezclan i64 y u64
   b: u8 = 300        // ERROR: 300 no cabe en u8
-  if 1 { }           // ERROR: la condición debe ser bool
+  if 1 { }           // WARNING: esta condición siempre se cumple
   s: text = 5      // ERROR: esperaba text, llegó i32
   g(1, 2)            // ERROR: g() pide 1 argumento(s), recibió 2
   v := h()           // ERROR: eso no devuelve nada

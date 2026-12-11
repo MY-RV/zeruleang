@@ -1,5 +1,5 @@
 param(x: i32?) {
-  if x != nil { stdo.line(x + 1) } // ERROR: x puede estar vacío
+  if x != nil { stdo.line(x + 1) }
 }
 main() {
   x: i32? = nil
@@ -12,7 +12,7 @@ main() {
     stdo.line(x + 1)              // ERROR: x puede estar vacío
   }
   if x != nil {
-    if true { x = nil }
+    if true { x = nil } // WARNING: esta condición siempre se cumple
     stdo.line(x + 1)              // ERROR: x puede estar vacío
   }
   if x == nil { return }

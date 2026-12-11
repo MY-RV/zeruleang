@@ -222,9 +222,20 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	b.WriteString("{ ")
 	cursor, item := e.temp(), e.temp()
 	array := x.X.Type().Kind() == ir.KArray
+	text := ir.IsText(x.X.Type())
 	waiting := ir.LazyCursorElem(x.X.Type()) != nil
 	code := e.expr(x.X, owned)
-	if array {
+	if text {
+		source := e.temp()
+		b.WriteString("let " + source + " = " + e.textView(x.X) + "; ")
+		code = source
+		if x.X.Type() == ir.String {
+			code += ".as_bytes()"
+		} else if _, generic := x.X.Type().(*ir.TypeParam); generic {
+			code = "crate::" + e.textModule + "::Source::units(" + code + ")"
+		}
+		code += ".iter().copied()"
+	} else if array {
 		source := e.temp()
 		b.WriteString("let " + source + " = " + e.expr(x.X, view) + "; ")
 		code = source + ".iter().cloned()"

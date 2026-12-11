@@ -1,7 +1,7 @@
 main() {
-  missing: i32 = if true { return 1 } // ERROR: falta return
-  mismatch := if true => 1 else => "x" // ERROR: esperaba text
-  if#stop true { return#unknown } // ERROR: no hay un scope
+  missing: i32 = if true { return 1 } // ERROR: falta return // WARNING: esta condición siempre se cumple
+  mismatch := if true => 1 else => "x" // ERROR: esperaba text // WARNING: esta condición siempre se cumple
+  if#stop true { return#unknown } // ERROR: no hay un scope // WARNING: esta condición siempre se cumple
   broken, err := checked: i32 { stdo.line("sin retorno") } // ERROR: falta return
   defer#missing { stdo.line("no") } // ERROR: no hay un scope
   switch#value true { true => { continue#value }; false => stdo.line("x") } // ERROR: no hay un for

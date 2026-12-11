@@ -8,6 +8,33 @@ import (
 
 func unionCase(i int) string { return fmt.Sprintf("Case%d", i) }
 
+func (e *emitter) choiceTruth(t ir.Type, value string) string {
+	switch v := t.(type) {
+	case *ir.Optional:
+		name := e.fresh()
+		return "(match " + value + " { " + e.some + "(" + name + ") => " + e.choiceTruth(v.Elem, name) + ", " + e.none + " => false })"
+	case *ir.Union:
+		var arms []string
+		for i, m := range v.Members {
+			pattern := e.declarationName(v) + "::" + unionCase(i)
+			result := "true"
+			if m.Literal == nil {
+				name := e.fresh()
+				pattern += "(" + name + ")"
+				result = e.choiceTruth(m.Type, name)
+			} else if m.Type == ir.Bool {
+				result = e.expr(m.Literal, natural)
+			}
+			arms = append(arms, pattern+" => "+result)
+		}
+		return "(match " + value + " { " + strings.Join(arms, ", ") + " })"
+	}
+	if t == ir.Bool {
+		return "*(" + value + ")"
+	}
+	return "true"
+}
+
 func (e *emitter) unionPattern(u *ir.Union, index int, value ir.Expr) string {
 	pattern := e.declarationName(u) + "::" + unionCase(index)
 	if value == nil {
@@ -95,7 +122,12 @@ func (e *emitter) unionLookup(x *ir.UnionLookup) string {
 	var cases []string
 	for i, m := range x.Union.Members {
 		if m.Type == x.X.Type() {
-			cases = append(cases, fmt.Sprintf("%s => (%s(%s::%s), %s)", e.expr(m.Literal, natural), e.some, e.declarationName(x.Union), unionCase(i), e.none))
+			pattern := e.expr(m.Literal, natural)
+			if ir.IsFloat(m.Type) {
+				name := e.fresh()
+				pattern = name + " if " + name + " == " + pattern
+			}
+			cases = append(cases, fmt.Sprintf("%s => (%s(%s::%s), %s)", pattern, e.some, e.declarationName(x.Union), unionCase(i), e.none))
 		}
 	}
 	cases = append(cases, fmt.Sprintf("_ => (%s, %s(%s { msg: %s::from(%s) }))", e.none, e.some, e.errorName(), e.stringType, quote("valor inválido para unión")))

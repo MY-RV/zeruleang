@@ -1,0 +1,3 @@
+private(n: i32): i32 => n + 1
+pub external(a: i32, b: i32 = private(a)): i32 => b
+pub grouped(a: i32, { b: i32 = private(a) }): i32 => b

@@ -123,10 +123,6 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		ts := make([]ir.Type, len(te.Elems))
 		for i, e := range te.Elems {
 			ts[i] = c.resolveType(e)
-			if ts[i].Kind() == ir.KGroup {
-				c.errf(e.Pos, "un space solo se devuelve como space; desarma sus campos")
-				ts[i] = ir.Invalid
-			}
 		}
 		if te.Optional {
 			return ir.OptionalOf(ir.TupleOf(ts...))
@@ -143,7 +139,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		if elem == ir.Invalid {
 			return ir.Invalid
 		}
-		if elem.Kind() == ir.KGroup {
+		if containsStoredGroup(elem) {
 			c.errf(te.Pos, "un space no se guarda en arrays; usa un struct")
 			return ir.Invalid
 		}
@@ -226,6 +222,22 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		return ir.OptionalOf(t)
 	}
 	return t
+}
+
+func containsStoredGroup(t ir.Type) bool {
+	switch t := t.(type) {
+	case *ir.Group:
+		return true
+	case *ir.Optional:
+		return containsStoredGroup(t.Elem)
+	case *ir.Tuple:
+		for _, elem := range t.Elems {
+			if containsStoredGroup(elem) {
+				return true
+			}
+		}
+	}
+	return false
 }
 func (c *checker) paramType(te *syntax.TypeExpr) ir.Type {
 	if te.Function {

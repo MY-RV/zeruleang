@@ -2,9 +2,54 @@ package check
 
 import (
 	"fmt"
+	"go/constant"
+
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
+
+func (c *checker) checkDivisor(value ir.Expr, pos syntax.Pos) {
+	if c.checkedBody == nil || c.checkedBody != c.fn || !ir.IsInt(value.Type()) {
+		return
+	}
+	expr := constantIntegerTree(value)
+	if expr == nil {
+		return
+	}
+	// Folding mutates its input. Fold the copy and leave argument evaluation
+	// and diagnostics for runtime limitations in the original expression.
+	probe := checker{}
+	folded := probe.foldConstant(expr, pos)
+	if n := constantValue(folded); n != nil && n.Kind() == constant.Int && constant.Sign(n) == 0 {
+		c.errf(pos, "división por cero; usa un divisor distinto de cero")
+	}
+}
+
+func constantIntegerTree(x ir.Expr) ir.Expr {
+	if !ir.IsInt(x.Type()) {
+		return nil
+	}
+	switch n := x.(type) {
+	case *ir.Const, *ir.ConstantRef:
+		return x
+	case *ir.NumberWiden:
+		if operand := constantIntegerTree(n.X); operand != nil {
+			return &ir.NumberWiden{X: operand, T: n.T}
+		}
+	case *ir.Unary:
+		if operand := constantIntegerTree(n.X); operand != nil {
+			return &ir.Unary{X: operand, Op: n.Op}
+		}
+	case *ir.Binary:
+		if n.Protocol == nil {
+			left, right := constantIntegerTree(n.X), constantIntegerTree(n.Y)
+			if left != nil && right != nil {
+				return &ir.Binary{Op: n.Op, X: left, Y: right, T: n.T}
+			}
+		}
+	}
+	return nil
+}
 
 func widenNumber(x ir.Expr, want ir.Type) ir.Expr {
 	if x.Type() != want && ir.CanWiden(x.Type(), want) {

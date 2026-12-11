@@ -70,7 +70,7 @@ methodEscape(): *() => text {
 keep(f: *() => text): *() => text { return f }
 conditionalLoan() {
   n := 1
-  f: () => i32 = true ? () => n : () => n
+  f: () => i32 = true ? () => n : () => n // WARNING: esta condición siempre se cumple
   n = 2 // ERROR: préstamo activo de una arrow
   stdo.line(f())
 }

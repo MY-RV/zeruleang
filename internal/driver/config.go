@@ -14,6 +14,7 @@ import (
 type projectConfig struct {
 	Name    string            `yaml:"name"`
 	Deps    map[string]string `yaml:"deps"`
+	Members []string          `yaml:"members"`
 	Runtime struct {
 		Use string `yaml:"use"`
 	} `yaml:"runtime"`
@@ -96,6 +97,16 @@ func validateConfigNodes(n *yaml.Node, section string) error {
 		switch section {
 		case "":
 			switch key.Value {
+			case "members":
+				if value.Kind != yaml.SequenceNode {
+					return fmt.Errorf("members necesita una lista de rutas")
+				}
+				for _, member := range value.Content {
+					if member.Kind != yaml.ScalarNode || member.Tag != "!!str" {
+						return fmt.Errorf("cada miembro necesita una ruta de texto")
+					}
+				}
+				continue
 			case "deps", "runtime":
 				if err := validateConfigNodes(value, key.Value); err != nil {
 					return err

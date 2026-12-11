@@ -284,7 +284,12 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 		} else {
 			pt := ps.expect(IDENT)
 			ps.expect(COLON)
-			fd.Params = append(fd.Params, &Param{Pos: pt.Pos, Name: pt.Text, Type: ps.typeExpr()})
+			param := &Param{Pos: pt.Pos, Name: pt.Text, Type: ps.typeExpr()}
+			if !variadic && ps.at(ASSIGN) {
+				ps.next()
+				param.Default = ps.expr()
+			}
+			fd.Params = append(fd.Params, param)
 		}
 		fd.Params[len(fd.Params)-1].Variadic = variadic
 		ps.skipNewlines()
@@ -299,18 +304,21 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 	}
 	if ps.at(COLON) {
 		ps.next()
-		fd.Ret = ps.typeExpr()
+		fd.Ret = ps.parseType(!ps.interfaceSignature)
 		if ps.at(COMMA) {
 			first := fd.Ret
 			fd.Ret = &TypeExpr{Pos: first.Pos, Elems: []*TypeExpr{first}}
 			for ps.at(COMMA) {
 				ps.next()
-				fd.Ret.Elems = append(fd.Ret.Elems, ps.typeExpr())
+				fd.Ret.Elems = append(fd.Ret.Elems, ps.parseType(!ps.interfaceSignature))
 			}
 		}
 	}
 	if ps.interfaceSignature {
 		return fd
+	}
+	if ps.afterNewlines(LBRACE) {
+		ps.skipNewlines()
 	}
 	if ps.at(ARROW) {
 		ps.next()
@@ -397,7 +405,11 @@ func (ps *parser) headExpr() Expr {
 }
 
 func (ps *parser) typeExpr() *TypeExpr {
-	first := ps.typeAtom()
+	return ps.parseType(false)
+}
+
+func (ps *parser) parseType(beforeBody bool) *TypeExpr {
+	first := ps.typeAtom(beforeBody)
 	if !ps.at(PIPE) {
 		return first
 	}
@@ -406,19 +418,19 @@ func (ps *parser) typeExpr() *TypeExpr {
 	for ps.at(PIPE) {
 		ps.next()
 		ps.skipNewlines()
-		union.Union = append(union.Union, ps.typeAtom())
+		union.Union = append(union.Union, ps.typeAtom(beforeBody))
 	}
 	return union
 }
 
-func (ps *parser) typeAtom() *TypeExpr {
+func (ps *parser) typeAtom(beforeBody bool) *TypeExpr {
 	te := &TypeExpr{Pos: ps.tok().Pos}
 	if ps.at(AND) || ps.at(MUL) {
 		te.Mark = ps.next().Text
 	}
 	if ps.at(IDENT) && ps.tok().Text == "ref" {
 		ps.next()
-		te.Ref = ps.typeAtom()
+		te.Ref = ps.typeAtom(beforeBody)
 		return te
 	}
 	if ps.at(LPAREN) {
@@ -440,10 +452,17 @@ func (ps *parser) typeAtom() *TypeExpr {
 			}
 		}
 		ps.expect(RPAREN)
-		if ps.at(ARROW) {
+		tuple := len(te.Params) >= 2
+		for _, p := range te.Params {
+			tuple = tuple && p.Name == "" && !p.Variadic
+		}
+		if ps.at(ARROW) && (!beforeBody || !tuple) {
 			ps.next()
-			te.Ret = ps.typeExpr()
-		} else {
+			te.Ret = ps.parseType(beforeBody)
+		} else if ps.at(ARROW) {
+			te.Ret = ps.callbackResultBeforeBody()
+		}
+		if te.Ret == nil {
 			te.Function = false
 			for _, p := range te.Params {
 				if p.Name != "" {
@@ -484,7 +503,7 @@ func (ps *parser) typeAtom() *TypeExpr {
 		ps.expect(RBRACE)
 	} else if ps.at(LBRACK) {
 		ps.fail(ps.tok().Pos, "usa T[]: [T] ya no existe")
-	} else if ps.at(STRING) || ps.at(INT) || ps.at(SUB) || ps.at(TRUE) || ps.at(FALSE) {
+	} else if ps.at(STRING) || ps.at(RUNE) || ps.at(INT) || ps.at(FLOAT) || ps.at(SUB) || ps.at(TRUE) || ps.at(FALSE) {
 		te.Literal = ps.unary()
 	} else {
 		te.Name = ps.expect(IDENT).Text
@@ -509,6 +528,35 @@ func (ps *parser) typeAtom() *TypeExpr {
 		}
 	}
 	return te
+}
+
+// A function type consumes the arrow only if its result is followed by
+// more of the signature or a body. Otherwise the arrow starts the body.
+func (ps *parser) callbackResultBeforeBody() (result *TypeExpr) {
+	trial := *ps
+	var errs []Error
+	trial.errs = &errs
+	defer func() {
+		if r := recover(); r != nil {
+			if _, failed := r.(bail); !failed {
+				panic(r)
+			}
+			result = nil
+		}
+	}()
+	trial.next()
+	result = trial.parseType(true)
+	end := trial.p
+	for trial.at(COMMA) {
+		trial.next()
+		trial.parseType(true)
+	}
+	trial.skipNewlines()
+	if trial.at(LBRACE) || trial.at(ARROW) {
+		ps.p = end
+		return result
+	}
+	return nil
 }
 
 func (ps *parser) block() *Block {
@@ -698,7 +746,7 @@ func (ps *parser) decl() *DeclStmt {
 		ps.next()
 		d.Type = ps.typeExpr()
 		if !ps.at(ASSIGN) {
-			ps.fail(ps.tok().Pos, "todavía no: declarar sin valor; escribe %s: %s = …", d.Name, d.Type.Name)
+			return d
 		}
 		ps.next()
 	} else {

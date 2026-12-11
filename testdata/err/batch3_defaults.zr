@@ -1,0 +1,5 @@
+later(a: i32 = b, b: i32 = 1) {} // ERROR: b no existe
+bad(a: i32, b: i32 = "bad") {} // ERROR: esperaba i32
+recursive(a: i32 = recursive()): i32 => a // ERROR: default recursivo
+grouped({ first: i32 = second, second: i32 = 1 }) {} // ERROR: second no existe
+main() { bad(1, 2) }

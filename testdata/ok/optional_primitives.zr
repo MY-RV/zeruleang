@@ -12,7 +12,7 @@ main() {
   if a && b && c && d && e && f && g && h && i && j {
     stdo.line("{a} {b} {c} {d} {e} {f} {g} {h} {i} {j}")
   }
-  choice: i32? = true ? 5 : nil
-  other: i32? = false ? nil : 6
+  choice: i32? = true ? 5 : nil // WARNING: esta condición siempre se cumple
+  other: i32? = false ? nil : 6 // WARNING: esta condición nunca se cumple
   stdo.line("{choice} {other}")
 }

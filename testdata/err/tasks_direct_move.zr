@@ -7,7 +7,7 @@ main() {
   t := async read(content)
   stdo.line(content) // ERROR: content ya no tiene valor
   t.wait()
-  bad := async(): i32 if true => 1 // ERROR: falta return // WARNING: tarea huérfana
+  bad := async(): i32 if true => 1 // ERROR: falta return // WARNING: tarea huérfana // WARNING: esta condición siempre se cumple
 }
 
 interface Textual { [text](): text }

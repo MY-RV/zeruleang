@@ -43,13 +43,13 @@ main() {
     return part
   }
   stdo.line(value)
-  if#stop true { stdo.line("antes"); return#stop; stdo.line("no") }
+  if#stop true { stdo.line("antes"); return#stop; stdo.line("no") } // WARNING: esta condición siempre se cumple
   switch#done 1 { 1 => { break#done }; else => stdo.line("no") }
   for#rows i in 0..3 {
     { if i == 0 { continue#rows }; if i == 2 { break#rows } } rescue(e) { stdo.line(e) }
     stdo.line(i)
   }
-  result := if false => raise "no" else => 7
-  ternary := true ? 9 : raise "no"
+  result := if false => raise "no" else => 7 // WARNING: esta condición nunca se cumple
+  ternary := true ? 9 : raise "no" // WARNING: esta condición siempre se cumple
   stdo.line("{result} {ternary}")
 }

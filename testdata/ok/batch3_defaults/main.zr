@@ -1,0 +1,27 @@
+import { external, grouped } from "./lib"
+
+number(n: i32): i32 {
+  stdo.line("arg {n}")
+  return n
+}
+
+copy(a: i32, b: i32 = a): i32 => b
+cascade(a: i32, { b: i32 = a, c: i32 = b + 1 }): i32 => c
+named(opt: { n: i32 }, v: i32 = opt.n): i32 => v
+owned(a: *text, b: text = a): text => "{a} {b}"
+same<T>(a: T, b: T = a): T => b
+relay<T>(n: T): T => same(n)
+say(a: i32, b: i32 = a) { stdo.line("defer {b}") }
+
+main() {
+  stdo.line(copy(number(3)))
+  stdo.line(copy(1, 2))
+  stdo.line(cascade(number(5), {}))
+  stdo.line(cascade(0, { b: number(7) }))
+  stdo.line(named({ n: number(9) }))
+  stdo.line(owned("ok"))
+  stdo.line(external(number(10)))
+  stdo.line(grouped(number(20), {}))
+  stdo.line(relay(30))
+  defer say(number(40))
+}

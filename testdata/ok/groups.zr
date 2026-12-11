@@ -51,7 +51,7 @@ main() {
   name := "owned"
   modify({ name, items })
   stdo.line(items.len())
-  nested := { if true { return { return 6 } }; return 0 }
+  nested := { if true { return { return 6 } }; return 0 } // WARNING: esta condición siempre se cumple
   stdo.line(nested)
   y: i32 = 0
   y = { for i in 0..3 { if i == 2 { return i } }; return 9 }

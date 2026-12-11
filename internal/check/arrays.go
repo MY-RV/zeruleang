@@ -104,6 +104,23 @@ func iterableMethod(name string) bool {
 	return name == "get" || name == "contains" || name == "map" || name == "filter"
 }
 
+func (c *checker) iterableExtension(t ir.Type, name string) bool {
+	if ir.IsText(t) {
+		return (name == "map" || name == "filter") && c.method(t, name, false) == nil
+	}
+	return iterableMethod(name) && c.method(t, name, false) == nil && (c.iterElement(t, true) != nil || c.iterElement(t, false) != nil)
+}
+
+func (c *checker) extensionElement(t ir.Type) ir.Type {
+	if ir.IsText(t) {
+		return ir.TextUnit(t)
+	}
+	if elem := c.iterElement(t, true); elem != nil {
+		return elem
+	}
+	return c.iterElement(t, false)
+}
+
 // Array views expose elements and len, never the owning header. The same rule
 // covers direct slices, borrowed parameters, and locals that preserve a view.
 func (c *checker) arrayViewError(x ir.Expr, p syntax.Pos) {
@@ -215,10 +232,7 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		c.errf(sel.Pos, "%s sobre arrays necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield", sel.Name)
 		return bad
 	}
-	elem := c.iterElement(x.Type(), true)
-	if elem == nil {
-		elem = c.iterElement(x.Type(), false)
-	}
+	elem := c.extensionElement(x.Type())
 	if elem == nil {
 		c.errf(sel.Pos, "%s necesita Iterable<T>, llegó %s", sel.Name, x.Type())
 		return bad
@@ -227,7 +241,7 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		c.errf(call.Pos, "%s pide un argumento", sel.Name)
 		return bad
 	}
-	if x.Type().Kind() != ir.KArray {
+	if x.Type().Kind() != ir.KArray && !ir.IsText(x.Type()) {
 		if factory := c.method(x.Type(), "[iterator]", false); factory != nil {
 			x = c.protocolCall(factory, x, nil, sel.Pos)
 		}
@@ -290,10 +304,7 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 }
 
 func (c *checker) iterableHint(call *syntax.Call, sel *syntax.Selector, t ir.Type) ir.Type {
-	elem := c.iterElement(t, true)
-	if elem == nil {
-		elem = c.iterElement(t, false)
-	}
+	elem := c.extensionElement(t)
 	if elem == nil {
 		return ir.Invalid
 	}

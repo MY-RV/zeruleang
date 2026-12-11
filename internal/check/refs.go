@@ -104,6 +104,8 @@ func sharedAccessOf(x ir.Expr) *ir.SharedAccess {
 		return sharedAccessOf(x.X)
 	case *ir.Index:
 		return sharedAccessOf(x.X)
+	case *ir.Unwrap:
+		return sharedAccessOf(x.X)
 	}
 	return nil
 }

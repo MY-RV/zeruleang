@@ -54,7 +54,6 @@ fn main() {
             break '__zr_blk_4 Some(7);
         },
     }
-    None
 });
     println!("{}", (n).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let m: Option<i32> = ('__zr_blk_5: {
@@ -66,7 +65,6 @@ fn main() {
             break '__zr_blk_5 Some(7);
         },
     }
-    None
 });
     println!("{}", (m).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let c: __zr_union_1 = __zr_union_1::Case1(String::from("hello"));

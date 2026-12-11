@@ -15,13 +15,20 @@ type groupAlias struct {
 }
 
 type paramSlot struct {
-	owner   *checker
-	context *ir.Func
-	group   *ir.Group
-	fields  []*syntax.Param
-	vars    []*ir.Var
-	name    string
-	pos     syntax.Pos
+	owner        *checker
+	context      *ir.Func
+	group        *ir.Group
+	fields       []*syntax.Param
+	vars         []*ir.Var
+	name         string
+	pos          syntax.Pos
+	defaultValue syntax.Expr
+}
+
+type defaultHelperKey struct {
+	value  syntax.Expr
+	params *ir.Tuple
+	result ir.Type
 }
 type blockReturn struct {
 	returnsView     bool
@@ -77,10 +84,6 @@ func (c *checker) groupType(te *syntax.TypeExpr) ir.Type {
 		}
 		seen[f.Name] = true
 		t := c.paramType(f.Type)
-		if t.Kind() == ir.KGroup {
-			c.errf(f.Pos, "todavía no: spaces anidados; usa un struct")
-			t = ir.Invalid
-		}
 		if f.Optional {
 			t = ir.OptionalOf(t)
 		}
@@ -92,7 +95,7 @@ func (c *checker) groupType(te *syntax.TypeExpr) ir.Type {
 func (c *checker) signature(fn *ir.Func, d *syntax.FuncDecl) {
 	c.validateVariadics(d.Params)
 	for _, p := range d.Params {
-		s := paramSlot{name: p.Name, pos: p.Pos, owner: c}
+		s := paramSlot{name: p.Name, pos: p.Pos, owner: c, defaultValue: p.Default}
 		if te, owner := c.groupSource(p.Type); te != nil {
 			s.owner = owner
 			if p.Type.Group {
@@ -160,16 +163,25 @@ func (c *checker) bindParams(fn *ir.Func, d *syntax.FuncDecl) {
 		}
 	}
 	// Los defaults se revisan aunque todas las llamadas los reemplacen.
-	for _, s := range c.slots[fn] {
-		for i, f := range s.fields {
-			if f.Default != nil {
-				x := c.defaultFrom(s.owner, s.context, f.Default, s.group.Types[i])
-				c.assignable(x, s.group.Types[i], f.Default.ExprPos())
+	for i, s := range c.slots[fn] {
+		if s.defaultValue != nil && s.group != nil {
+			c.errf(s.pos, "escribe el valor por defecto en cada campo del space")
+		}
+		for j, p := range s.vars {
+			if x := s.defaultAt(j); x != nil {
+				c.parameterDefault(fn, i, j, x, p.Type, nil)
 			}
 		}
 	}
 }
-func (c *checker) defaultExpr(e syntax.Expr, t ir.Type) ir.Expr {
+func (s paramSlot) defaultAt(i int) syntax.Expr {
+	if s.group != nil {
+		return s.fields[i].Default
+	}
+	return s.defaultValue
+}
+
+func (c *checker) defaultExpr(e syntax.Expr, t ir.Type, params *scope) ir.Expr {
 	if c.defaultActive[e] {
 		c.errf(e.ExprPos(), "default recursivo; pasa el campo explícitamente")
 		return bad
@@ -180,8 +192,8 @@ func (c *checker) defaultExpr(e syntax.Expr, t ir.Type) ir.Expr {
 	oldLoops, oldLoans := c.loops, c.loans
 	c.loops = nil
 	c.loans = nil
-	c.scope = &scope{vars: map[string]*varInfo{}}
-	c.st = &state{cursorLoans: map[*ir.Var][]loan{}, moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}}
+	c.scope = &scope{parent: params, vars: map[string]*varInfo{}}
+	c.st = (&state{}).copy()
 	oldReturn := c.blockReturn
 	oldBlocks, oldDeferred, oldVarScopes := c.blockScopes, c.deferred, c.varScopes
 	oldViews, oldMut, oldFrames, oldIterations := c.deferViews, c.deferredMut, c.failureFrames, c.varIterations
@@ -285,9 +297,6 @@ func (c *checker) groupLit(e *syntax.GroupLit, want ir.Type) ir.Expr {
 			}
 		}
 		x := c.expr(f.Value, t)
-		if x.Type().Kind() == ir.KGroup {
-			c.errf(f.Pos, "todavía no: spaces anidados; usa un struct")
-		}
 		if x.Type() == ir.Void {
 			c.errf(f.Pos, "el campo %s necesita un valor", f.Name)
 		}
@@ -320,7 +329,7 @@ func (c *checker) matchGroup(g *ir.GroupValue, want *ir.Group, fields []*syntax.
 		}
 		if x == nil {
 			if fields != nil && fields[i].Default != nil {
-				x = c.defaultExpr(fields[i].Default, want.Types[i])
+				x = c.defaultExpr(fields[i].Default, want.Types[i], nil)
 			} else if fields != nil && fields[i].Optional {
 				x = &ir.Nil{T: want.Types[i]}
 			} else {
@@ -419,12 +428,13 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 				c.errf(n.Pos, "%s no existe; usa :=", n.Text)
 				continue
 			}
-			if vi.fixed || vi.v.Param {
+			if vi.fixed && c.st.initialization[vi.v] != unassigned || vi.v.Param {
 				c.errf(n.Pos, "%s no se reasigna", n.Text)
 			}
 			c.assignable(&ir.Const{T: g.Types[idx]}, vi.v.Type, n.Pos)
 			vi.v.Reassigned = true
 			delete(c.st.moved, vi.v)
+			c.markInitialized(vi.v)
 			c.invalidate(vi.v)
 			vars[idx] = vi.v
 		}
@@ -435,6 +445,13 @@ func (c *checker) blockExpr(e *syntax.BlockExpr, want ir.Type) ir.Expr {
 	return c.blockValue(e, want, true)
 }
 func (c *checker) blockValue(e *syntax.BlockExpr, want ir.Type, required bool) ir.Expr {
+	if required && e.Body.Label == "" && e.Body.Rescue == nil && len(e.Body.Stmts) == 1 {
+		if r, ok := e.Body.Stmts[0].(*syntax.ReturnStmt); ok && r.Label == "" && !r.Function {
+			if _, ok := unparen(r.Value).(*syntax.Call); ok {
+				c.warnf(e.Pos, "sobran las llaves; usa la llamada directamente")
+			}
+		}
+	}
 	explicit := want
 	if want == ir.Invalid {
 		want = c.switchHint(&syntax.SwitchExpr{Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
@@ -527,7 +544,8 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 	return r
 }
 
-func (c *checker) groupCallArgs(a syntax.Expr, s paramSlot, call *ir.Call, argument func(ir.Expr, string, syntax.Pos) ir.Expr) []ir.Expr {
+func (c *checker) groupCallArgs(a syntax.Expr, slot int, call *ir.Call, argument func(ir.Expr, string, syntax.Pos) ir.Expr) {
+	s := c.slots[call.Func][slot]
 	values := map[string]syntax.Expr{}
 	refs := map[string]ir.Expr{}
 	pos := a.ExprPos()
@@ -547,7 +565,8 @@ func (c *checker) groupCallArgs(a syntax.Expr, s paramSlot, call *ir.Call, argum
 		g, ok := x.Type().(*ir.Group)
 		if !ok {
 			c.errf(pos, "esperaba un space; usa { campos }")
-			return makeBad(len(s.vars))
+			call.Args = append(call.Args, makeBad(len(s.vars))...)
+			return
 		}
 		v := &ir.Var{Name: c.freshName("forward"), Type: g}
 		call.Prepare = append(call.Prepare, ir.CallPreparation{At: len(call.Args), Binding: &ir.Let{Var: v, Value: c.consume(x, "el argumento", pos)}})
@@ -555,7 +574,6 @@ func (c *checker) groupCallArgs(a syntax.Expr, s paramSlot, call *ir.Call, argum
 			refs[n] = &ir.FieldRef{X: &ir.VarRef{Var: v}, Field: &ir.Field{Name: fmt.Sprint(i), Type: g.Types[i]}}
 		}
 	}
-	out := []ir.Expr{}
 	for i, n := range s.group.Names {
 		p := s.vars[i]
 		var x ir.Expr
@@ -571,7 +589,7 @@ func (c *checker) groupCallArgs(a syntax.Expr, s paramSlot, call *ir.Call, argum
 				c.checkLoans(v, path, "", pos)
 			}
 		} else if s.fields[i].Default != nil {
-			x = c.defaultFrom(s.owner, s.context, s.fields[i].Default, p.Type)
+			x = c.parameterDefault(call.Func, slot, i, s.fields[i].Default, p.Type, call)
 			synthesized = true
 		} else if s.fields[i].Optional {
 			x = &ir.Nil{T: p.Type}
@@ -587,7 +605,7 @@ func (c *checker) groupCallArgs(a syntax.Expr, s paramSlot, call *ir.Call, argum
 		if synthesized && p.Mode == "&" && (!ir.IsCopy(p.Type) || p.Type.Kind() == ir.KStruct) {
 			x = &ir.MutableTemp{X: x}
 		}
-		out = append(out, argument(x, p.Mode, pos))
+		call.Args = append(call.Args, argument(x, p.Mode, pos))
 	}
 	for n, e := range values {
 		c.errf(pos, "campo de más: %s", n)
@@ -596,7 +614,6 @@ func (c *checker) groupCallArgs(a syntax.Expr, s paramSlot, call *ir.Call, argum
 	for n := range refs {
 		c.errf(pos, "campo de más: %s", n)
 	}
-	return out
 }
 
 func (c *checker) freshName(kind string) string {
@@ -689,34 +706,137 @@ func (c *checker) paramExpr(a syntax.Expr, p *ir.Var) ir.Expr {
 	return x
 }
 
+func (c *checker) parameterDefault(fn *ir.Func, slot, field int, e syntax.Expr, t ir.Type, call *ir.Call) ir.Expr {
+	slots := c.slots[fn]
+	s := slots[slot]
+	if s.group != nil && s.context == nil {
+		return c.defaultFrom(s.owner, nil, e, t)
+	}
+	params := &scope{vars: map[string]*varInfo{}}
+	var prefix []*ir.Var
+	for i, s := range slots[:slot+1] {
+		limit := len(s.vars)
+		if i == slot {
+			limit = field
+		}
+		g := &ir.GroupValue{}
+		for _, p := range s.vars[:limit] {
+			v := &ir.Var{Name: p.Name, Type: p.Type, Param: true}
+			_, v.Generic = v.Type.(*ir.TypeParam)
+			prefix = append(prefix, v)
+			if p.Name != "_" {
+				params.vars[p.Name] = &varInfo{v: v, pos: s.pos, fixed: true}
+			}
+			g.Elems = append(g.Elems, &ir.VarRef{Var: v})
+		}
+		if s.group != nil && s.name != "" && s.name != "_" && limit > 0 {
+			g.T = ir.GroupOf(s.group.Names[:limit], s.group.Types[:limit])
+			v := &ir.Var{Name: s.name, Type: g.T, Param: true}
+			params.vars[s.name] = &varInfo{v: v, group: g, pos: s.pos, fixed: true}
+		}
+	}
+	owner := s.owner
+	x := c.checkDefault(owner, fn, e, t, params)
+	if call == nil || x.Type() == ir.Invalid {
+		return x
+	}
+	used := map[*ir.Var]bool{}
+	ir.Walk(x, func(n any) bool {
+		if r, ok := n.(*ir.VarRef); ok {
+			used[r.Var] = true
+		}
+		return true
+	})
+	var inputs []*ir.Var
+	var args []ir.Expr
+	for i, p := range prefix {
+		if !used[p] {
+			continue
+		}
+		if call.ArgTemps == nil {
+			call.ArgTemps = map[int]*ir.Var{}
+		}
+		v := call.ArgTemps[i]
+		if v == nil {
+			param := fn.Params[i]
+			v = &ir.Var{Name: c.freshName("arg"), Type: param.Type, Param: param.Mode != "*", Mode: param.Mode, Generic: param.Generic}
+			v.Borrowed = param.Generic && ir.IsCopy(param.Type) && param.Mode != "*"
+			call.ArgTemps[i] = v
+		}
+		inputs = append(inputs, p)
+		args = append(args, &ir.VarRef{Var: v})
+	}
+	if len(inputs) == 0 {
+		return c.emitDefault(owner, e, t, x)
+	}
+	return &ir.Call{Func: owner.defaultHelper(e, t, inputs, x), Args: args}
+}
+
 func (c *checker) defaultFrom(owner *checker, context *ir.Func, e syntax.Expr, t ir.Type) ir.Expr {
 	if owner == nil {
 		owner = c
 	}
-	prior := owner.fn
+	return c.emitDefault(owner, e, t, c.checkDefault(owner, context, e, t, nil))
+}
+
+func (c *checker) checkDefault(owner *checker, context *ir.Func, e syntax.Expr, t ir.Type, params *scope) ir.Expr {
+	prior, priorTypes, priorConcrete := owner.fn, owner.typeParams, owner.concreteTypes
 	owner.fn = context
-	defer func() { owner.fn = prior }()
+	owner.typeParams, owner.concreteTypes = nil, nil
+	if context != nil {
+		owner.typeParams = owner.functionTypes(context)
+		owner.concreteTypes = map[string]ir.Type{}
+		if st, ok := context.Owner.(*ir.Struct); ok && st.Base != nil {
+			for i, p := range st.Base.TypeParams {
+				owner.concreteTypes[p.Name] = st.Args[i]
+			}
+		}
+		for i, a := range context.TypeArgs {
+			owner.concreteTypes[context.TypeParams[i].Name] = a
+		}
+	}
+	defer func() {
+		owner.fn, owner.typeParams, owner.concreteTypes = prior, priorTypes, priorConcrete
+	}()
 	n := len(owner.errs)
-	x := owner.defaultExpr(e, t)
+	x := owner.defaultExpr(e, t, params)
 	owner.assignable(x, t, e.ExprPos())
 	if len(owner.errs) > n {
 		x = bad
 	}
-	if owner == c {
+	if owner != c {
+		c.errs = append(c.errs, owner.errs[n:]...)
+		owner.errs = owner.errs[:n]
+	}
+	return x
+}
+
+func (c *checker) emitDefault(owner *checker, e syntax.Expr, t ir.Type, x ir.Expr) ir.Expr {
+	if owner == c || x.Type() == ir.Invalid {
 		return x
 	}
-	c.errs = append(c.errs, owner.errs[n:]...)
-	owner.errs = owner.errs[:n]
 	switch x.(type) {
 	case *ir.Const, *ir.Str, *ir.EnumCase, *ir.Nil:
 		return x
 	}
-	if fn := owner.defaultHelpers[e]; fn != nil {
-		fn.Body = &ir.Block{Stmts: []ir.Stmt{&ir.Return{Value: x}}}
-		return &ir.Call{Func: fn}
+	return &ir.Call{Func: owner.defaultHelper(e, t, nil, x)}
+}
+
+func (c *checker) defaultHelper(e syntax.Expr, t ir.Type, params []*ir.Var, x ir.Expr) *ir.Func {
+	types := make([]ir.Type, len(params))
+	for i, p := range params {
+		types[i] = p.Type
 	}
-	fn := &ir.Func{Name: owner.freshName("default"), Module: owner.module, Vis: "itn", Ret: t, Body: &ir.Block{Stmts: []ir.Stmt{&ir.Return{Value: x}}}}
-	owner.defaultHelpers[e] = fn
-	owner.module.Defaults = append(owner.module.Defaults, fn)
-	return &ir.Call{Func: fn}
+	key := defaultHelperKey{e, ir.TupleOf(types...), t}
+	if fn := c.defaultHelpers[key]; fn != nil {
+		return fn
+	}
+	fn := &ir.Func{
+		Name: c.freshName("default"), Module: c.module, Vis: "itn",
+		Params: params, Ret: t, TypeParams: freeTypeParams(append(types, t)),
+		Body: &ir.Block{Stmts: []ir.Stmt{&ir.Return{Value: x}}},
+	}
+	c.defaultHelpers[key] = fn
+	c.module.Defaults = append(c.module.Defaults, fn)
+	return fn
 }

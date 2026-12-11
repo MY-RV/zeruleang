@@ -1,0 +1,16 @@
+type Shape = { value: i32 }
+struct Storage { options: (Shape, i32) } // ERROR: un space no se guarda en campos
+badArray(xs: (Shape, i32)[]) {} // ERROR: un space no se guarda en arrays
+
+struct Circle { radius: i32 }
+type Figure = Circle | i32
+outsideBranch(u: Figure): i32 {
+  switch u { Circle => stdo.line(u.radius); i32 => {} }
+  return u.radius // ERROR: no tiene campos
+}
+
+enum ByteCode { A = 1u8; B = 256 } // ERROR: no cabe en u8
+main() {
+  xs := [(({ value: 1 }), 2)] // ERROR: un space no se guarda en arrays
+  switch 1.5 { 1.5 => {}; 1.50 => {} } // ERROR: clave 1.5 repetida
+}

@@ -240,7 +240,11 @@ func (c *checker) compoundValue(t ir.Type, op string, value ir.Expr, p syntax.Po
 			if fn.Params[0].Mode == "&" {
 				c.mutable(value, p)
 			}
+			return value
 		}
+	}
+	if op == "/=" && ir.IsInt(t) {
+		c.checkDivisor(value, p)
 	}
 	return value
 }
