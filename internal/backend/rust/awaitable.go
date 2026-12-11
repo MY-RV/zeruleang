@@ -67,6 +67,14 @@ func (e *emitter) awaitableReference(x *ir.FuncRef) string {
 		ps = append(ps, name+": "+e.paramType(p))
 	}
 	call := "(" + e.functionReference(x) + ")(" + strings.Join(names, ", ") + ")"
+	if x.RustCallback && x.AwaitableSend {
+		// A newly owned argument outlives this call. Rust validates Send and
+		// borrows of concrete parameter types when checking the native bound.
+		if ir.FuncWaits(x.Func) {
+			call += ".await"
+		}
+		return "(::std::boxed::Box::new(move |" + e.awaitableParameters(x.T.Params, ps) + "| -> crate::zr_rt::ArrowFuture<'static, " + e.rustType(x.T.Ret, false) + "> { ::std::boxed::Box::pin(async move { " + call + " }) }) as " + e.awaitableBox(x.T, x.T.Mode, true, true) + ")"
+	}
 	if x.AwaitableSend && len(x.T.Params) == 0 {
 		return "(::std::boxed::Box::new(move |(): ()| -> crate::zr_rt::ArrowFuture<'static, " + e.rustType(x.T.Ret, false) + "> { ::std::boxed::Box::pin(async move { " + call + " }) }) as " + e.awaitableBox(x.T, x.T.Mode, true, true) + ")"
 	}

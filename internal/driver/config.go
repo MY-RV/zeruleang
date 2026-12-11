@@ -3,22 +3,69 @@ package driver
 import (
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 )
 
 type projectConfig struct {
-	Name    string            `yaml:"name"`
-	Deps    map[string]string `yaml:"deps"`
-	Members []string          `yaml:"members"`
+	Name    string                     `yaml:"name"`
+	Deps    map[string]string          `yaml:"deps"`
+	Rust    map[string]crateDependency `yaml:"rust"`
+	Members []string                   `yaml:"members"`
 	Runtime struct {
 		Use string `yaml:"use"`
 	} `yaml:"runtime"`
 	path string
+}
+
+// Cargo package spelling is kept in the manifest. Rust import paths use underscores.
+type crateDependency struct {
+	Version  string
+	Features []string
+}
+
+func (d *crateDependency) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode && n.Tag == "!!str" {
+		d.Version = n.Value
+	} else if n.Kind == yaml.MappingNode {
+		seen := map[string]bool{}
+		for i := 0; i < len(n.Content); i += 2 {
+			k, value := n.Content[i], n.Content[i+1]
+			if seen[k.Value] {
+				return fmt.Errorf("campo repetido en crate: %s", k.Value)
+			}
+			seen[k.Value] = true
+			switch k.Value {
+			case "version":
+				if value.Kind != yaml.ScalarNode || value.Tag != "!!str" {
+					return fmt.Errorf("version necesita un string entre comillas")
+				}
+				d.Version = value.Value
+			case "features":
+				if value.Kind != yaml.SequenceNode {
+					return fmt.Errorf("features necesita una lista")
+				}
+				for _, item := range value.Content {
+					if item.Kind != yaml.ScalarNode || item.Tag != "!!str" || strings.TrimSpace(item.Value) == "" {
+						return fmt.Errorf("feature de Cargo inválida")
+					}
+					d.Features = append(d.Features, item.Value)
+				}
+			default:
+				return fmt.Errorf("opción desconocida de crate: %s", k.Value)
+			}
+		}
+	}
+	if strings.TrimSpace(d.Version) == "" || strings.ContainsAny(d.Version, "\r\n") {
+		return fmt.Errorf("el crate necesita una versión de Cargo entre comillas")
+	}
+	return nil
 }
 
 var packageName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)
@@ -66,6 +113,14 @@ func readConfig(entry string) (*projectConfig, error) {
 	if c.Runtime.Use != "" && c.Runtime.Use != "std" && c.Runtime.Use != "tokio" {
 		return fail("runtime.use desconocido: usa tokio o std")
 	}
+	names := map[string]bool{}
+	for name := range c.Rust {
+		ident := strings.ReplaceAll(name, "-", "_")
+		if names[ident] {
+			return fail("dos crates usan el mismo nombre Rust: " + ident)
+		}
+		names[ident] = true
+	}
 	return c, nil
 }
 
@@ -104,8 +159,34 @@ func (c *projectConfig) manifest(name string, tokio bool) string {
 		name = c.Name
 	}
 	out := fmt.Sprintf("[package]\nname = %q\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[profile.dev]\noverflow-checks = true\n\n[profile.release]\noverflow-checks = false\n", name)
+	deps := make(map[string]crateDependency, len(c.Rust)+1)
+	for k, dep := range c.Rust {
+		deps[k] = dep
+	}
 	if tokio {
-		out += "\n[dependencies]\n\"tokio\" = { version = \"1\", features = [\"rt-multi-thread\"] }\n"
+		t := deps["tokio"]
+		if t.Version == "" {
+			t.Version = "1"
+		}
+		t.Features = append(slices.Clone(t.Features), "rt-multi-thread")
+		deps["tokio"] = t
+	}
+	if len(deps) > 0 {
+		out += "\n[dependencies]\n"
+	}
+	for _, name := range slices.Sorted(maps.Keys(deps)) {
+		dep := deps[name]
+		if len(dep.Features) == 0 {
+			out += tomlString(name) + " = " + tomlString(dep.Version) + "\n"
+			continue
+		}
+		features := slices.Clone(dep.Features)
+		slices.Sort(features)
+		quoted := make([]string, 0, len(features))
+		for _, feature := range slices.Compact(features) {
+			quoted = append(quoted, tomlString(feature))
+		}
+		out += fmt.Sprintf("%s = { version = %s, features = [%s] }\n", tomlString(name), tomlString(dep.Version), strings.Join(quoted, ", "))
 	}
 	return out
 }
@@ -138,7 +219,7 @@ func validateConfigNodes(n *yaml.Node, section string) error {
 					}
 				}
 				continue
-			case "deps", "runtime":
+			case "deps", "runtime", "rust":
 				if err := validateConfigNodes(value, key.Value); err != nil {
 					return err
 				}
@@ -147,6 +228,11 @@ func validateConfigNodes(n *yaml.Node, section string) error {
 			default:
 				return fmt.Errorf("opción desconocida %q: quítala de zerulean.comp", key.Value)
 			}
+		case "rust":
+			if !packageName.MatchString(key.Value) || value.Tag == "!!null" {
+				return fmt.Errorf("dependencia Rust inválida %q", key.Value)
+			}
+			continue
 		case "deps":
 			if !packageName.MatchString(key.Value) || value.Kind != yaml.ScalarNode || value.Tag != "!!str" || !(strings.HasPrefix(value.Value, "./") || strings.HasPrefix(value.Value, "../")) {
 				return fmt.Errorf("dependencia local inválida %q: usa nombre: ../ruta o ./ruta", key.Value)
@@ -161,4 +247,9 @@ func validateConfigNodes(n *yaml.Node, section string) error {
 		}
 	}
 	return nil
+}
+
+func (c *projectConfig) adapterNeedsTokio(runtime string) bool {
+	_, importsTokio := c.Rust["tokio"]
+	return importsTokio && runtime != "std"
 }

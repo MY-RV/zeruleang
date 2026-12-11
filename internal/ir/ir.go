@@ -5,6 +5,8 @@ package ir
 import (
 	"fmt"
 	"strings"
+
+	"github.com/my-rv/zeruleang/internal/adapter"
 )
 
 // Kind clasifica un tipo.
@@ -226,21 +228,22 @@ func Bits(t Type) uint {
 
 // Struct: nominal, un puntero por declaración.
 type Struct struct {
-	Parent       *Struct
-	Children     map[string]*Struct
-	Interfaces   []*Interface
-	CopyGeneric  bool
-	EnumData     bool
-	IteratorElem Type
-	TypeParams   []*TypeParam
-	Base         *Struct
-	Args         []Type
-	Protocols    map[string]*Func
-	Module       *Module
-	Vis          string
-	Small        bool
-	Name         string
-	Fields       []*Field
+	RustPath, RustPublic string
+	Parent               *Struct
+	Children             map[string]*Struct
+	Interfaces           []*Interface
+	CopyGeneric          bool
+	EnumData             bool
+	IteratorElem         Type
+	TypeParams           []*TypeParam
+	Base                 *Struct
+	Args                 []Type
+	Protocols            map[string]*Func
+	Module               *Module
+	Vis                  string
+	Small                bool
+	Name                 string
+	Fields               []*Field
 }
 
 type Field struct {
@@ -381,6 +384,7 @@ type Program struct {
 }
 
 type Func struct {
+	Bridge               adapter.Bridge
 	ReceiverParams       []*TypeParam
 	ReturnBorrow         *BorrowResult
 	CursorBorrow         *BorrowResult
@@ -560,6 +564,9 @@ type CallPreparation struct {
 }
 
 type Call struct {
+	NativeResult     Type
+	Site             SourcePos
+	File             string
 	ErasedSelfResult Type
 	Prepare          []CallPreparation
 	ArgTemps         map[int]*Var
@@ -610,6 +617,9 @@ func (e *VarRef) Type() Type { return e.Var.Type }
 func (e *Binary) Type() Type { return e.T }
 func (e *Unary) Type() Type  { return e.X.Type() }
 func (e *Call) Type() Type {
+	if e.NativeResult != nil {
+		return e.NativeResult
+	}
 	if e.ErasedSelfResult != nil {
 		return e.ErasedSelfResult
 	}
@@ -1237,6 +1247,7 @@ type Arrow struct {
 func (e *Arrow) Type() Type { return e.T }
 
 type FuncRef struct {
+	RustCallback  bool // A named function adapted by a call-site bridge.
 	AwaitableSend bool
 	Awaitable     bool
 	ThreadSafe    bool
@@ -1259,6 +1270,28 @@ type Invoke struct {
 
 func (e *Invoke) Type() Type { return e.T.Ret }
 
+// ContainsRustType identifies values whose concrete type or ownership traits
+// may depend on generic arguments that only rustc knows.
+func ContainsRustType(t Type) bool {
+	switch t := t.(type) {
+	case *Struct:
+		return t.RustPath != ""
+	case *Array:
+		return ContainsRustType(t.Elem)
+	case *Optional:
+		return ContainsRustType(t.Elem)
+	case *Result:
+		return ContainsRustType(t.Elem)
+	case *Tuple:
+		for _, elem := range t.Elems {
+			if ContainsRustType(elem) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // IsCloneable excluye funciones: la firma no promete una copia de sus capturas.
 func IsCloneable(t Type) bool {
 	seen := map[Type]bool{}
@@ -1271,6 +1304,8 @@ func IsCloneable(t Type) bool {
 		switch t := t.(type) {
 		case *Yield:
 			return false
+		case *Result:
+			return !ContainsRustType(t.Elem)
 		case *Iterator:
 			return !t.Waiting
 		case *Function:
@@ -1280,6 +1315,9 @@ func IsCloneable(t Type) bool {
 		case *Optional:
 			return check(t.Elem)
 		case *Struct:
+			if t.RustPath != "" {
+				return false
+			}
 			for _, f := range t.Fields {
 				if !check(f.Type) {
 					return false

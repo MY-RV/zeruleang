@@ -74,7 +74,12 @@ func (e *emitter) taskSupport() {
 	if e.taskRuntime == "std" {
 		e.runtimeLines(stdTaskRuntime)
 	} else {
-		e.runtimeLines(tokioTaskRuntime)
+		builder := "::tokio::runtime::Builder::new_multi_thread().worker_threads(2).max_blocking_threads(count).build().unwrap()"
+		if e.usesAsyncBridge {
+			e.runtimeLines(rustFutureRuntime)
+			builder = "rust_runtime()"
+		}
+		e.runtimeLines(strings.Replace(tokioTaskRuntime, "$RUNTIME", builder, 1))
 	}
 }
 
@@ -550,12 +555,32 @@ pub(super) fn execute<F: Future>(future: F) -> F::Output {
 }
 `
 
+// zerulean polls the entry future and thread-local tasks on their own threads.
+// Enter Tokio only during a poll, so a suspended future can move to a different
+// worker without moving an EnterGuard or holding it while unrelated code runs.
+const rustFutureRuntime = `
+fn rust_runtime() -> &'static ::tokio::runtime::Runtime {
+    static RUNTIME: OnceLock<::tokio::runtime::Runtime> = OnceLock::new();
+    // Each zerulean worker occupies a blocking thread. Keep Tokio's default blocking
+    // budget available as well (e.g. DNS and filesystem calls inside a crate).
+    RUNTIME.get_or_init(|| ::tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2).max_blocking_threads(worker_count() + 512).enable_all().build().unwrap())
+}
+pub(super) async fn poll_rust<F: Future>(future: F) -> F::Output {
+    let mut future = Box::pin(future);
+    ::std::future::poll_fn(move |cx| {
+        let _context = rust_runtime().enter();
+        future.as_mut().poll(cx)
+    }).await
+}
+`
+
 const tokioTaskRuntime = `
 fn start_workers() -> WorkerPool {
     let count = worker_count();
     // Tokio owns the OS workers. Each blocking worker services many lightweight
     // futures until the process ends.
-    let runtime = ::tokio::runtime::Builder::new_multi_thread().worker_threads(2).max_blocking_threads(count).build().unwrap();
+    let runtime = $RUNTIME;
     let (started, workers) = ::std::sync::mpsc::channel();
     let handles: Vec<_> = (0..count).map(|_| {
         let started = started.clone();

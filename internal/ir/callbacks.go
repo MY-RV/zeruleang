@@ -1,10 +1,14 @@
 package ir
 
+import "github.com/my-rv/zeruleang/internal/adapter"
+
 // Function types are interned. Track representation on value flows instead:
 // unrelated variables with the same signature need not suspend each other.
 type callbackGroup struct {
 	values   []any
 	arrows   []*Arrow
+	rust     bool
+	refs     []*FuncRef
 	syncOnly bool
 	colored  bool
 	send     bool
@@ -17,11 +21,18 @@ func (groups callbackGroups) propagate() bool {
 		if group.syncOnly || group.colored {
 			continue
 		}
+		waits := false
 		for _, arrow := range group.arrows {
-			if !Waits(arrow.Func.Body) {
-				continue
+			waits = waits || Waits(arrow.Func.Body)
+		}
+		if group.rust {
+			for _, ref := range group.refs {
+				// Direct references are emitted as native closures at the site.
+				waits = waits || !ref.RustCallback && FuncWaits(ref.Func)
 			}
-			group.colored, group.send, changed = true, callbackCanSend(arrow), true
+		}
+		if waits {
+			group.colored, group.send, changed = true, true, true
 			for _, other := range group.arrows {
 				group.send = group.send && callbackCanSend(other)
 			}
@@ -37,6 +48,9 @@ func (groups callbackGroups) propagate() bool {
 					v.Awaitable = true
 					v.AwaitableSend = group.send
 				case *FuncRef:
+					if group.rust {
+						v.RustCallback = true
+					}
 					v.Awaitable = true
 					v.AwaitableSend = group.send
 				case *Invoke:
@@ -44,7 +58,6 @@ func (groups callbackGroups) propagate() bool {
 					v.AwaitableSend = group.send
 				}
 			}
-			break
 		}
 	}
 	return changed
@@ -74,6 +87,7 @@ func callbackFlows(p *Program) callbackGroups {
 		links[b] = append(links[b], a)
 	}
 	used := map[Expr]bool{}
+	native := map[Expr]bool{}
 	fixed := map[any]bool{}
 	var values []Expr
 	var invokes []*Invoke
@@ -133,6 +147,10 @@ func callbackFlows(p *Program) callbackGroups {
 				f := base(n.Func)
 				for i, arg := range n.Args {
 					if i >= len(f.Params) || !isFunction(arg) {
+						continue
+					}
+					if _, ok := f.Bridge.(*adapter.Call); ok {
+						used[arg], native[arg] = true, true
 						continue
 					}
 					param := f.Params[i]
@@ -198,6 +216,12 @@ func callbackFlows(p *Program) callbackGroups {
 			seen[v] = group
 			group.values = append(group.values, v)
 			group.syncOnly = group.syncOnly || fixed[v]
+			if expr, ok := v.(Expr); ok && native[expr] {
+				group.rust = true
+			}
+			if ref, ok := v.(*FuncRef); ok {
+				group.refs = append(group.refs, ref)
+			}
 			if a, ok := v.(*Arrow); ok {
 				group.arrows = append(group.arrows, a)
 			}

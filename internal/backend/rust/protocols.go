@@ -70,6 +70,12 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 	return "<" + strings.Join(xs, ", ") + ">"
 }
 func (e *emitter) structType(st *ir.Struct) string {
+	if st.RustPath != "" {
+		if st.RustPublic != "" {
+			return nativePath(st.RustPublic)
+		}
+		return nativePath(st.RustPath)
+	}
 	base, args := st.Base, st.Args
 	if base == nil {
 		base = st

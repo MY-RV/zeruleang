@@ -1,0 +1,4 @@
+name: web
+rust:
+  axum: "0.8"
+  tokio: { version: "1", features: [net] }

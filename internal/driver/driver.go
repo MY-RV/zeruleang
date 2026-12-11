@@ -23,7 +23,8 @@ func (d *Diagnostics) Error() string { return d.Text }
 type Options struct {
 	Runtime string
 	// Warnings receives formatted, nonblocking diagnostics; nil keeps library calls silent.
-	Warnings func(string)
+	Warnings    func(string)
+	readRustdoc rustdocReader // Fixture injection for Go-only compiler tests.
 }
 
 // Compile lee el módulo de entrada y sus imports transitivos.
@@ -58,6 +59,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 	if options.Runtime != "" && options.Runtime != "tokio" && options.Runtime != "std" {
 		return rust.Emission{}, fmt.Errorf("runtime desconocido %q: usa tokio o std", options.Runtime)
 	}
+	var crates crateImports
 	var files []*syntax.File
 	sources := map[string]string{}
 	loaded := map[string]*syntax.File{}
@@ -81,8 +83,17 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 			e.File = path
 			errs = append(errs, e)
 		}
+		if err := crates.addConfig(local); err != nil {
+			errs = append(errs, syntax.Error{File: path, Pos: syntax.Pos{Line: 1, Col: 1}, Msg: err.Error()})
+		}
 		for _, imp := range f.Imports {
 			report := func(msg string) { errs = append(errs, syntax.Error{File: path, Pos: imp.Pos, Msg: msg}) }
+			if strings.HasPrefix(imp.Path, "rust:") {
+				if err := crates.add(path, local, imp); err != nil {
+					report(err.Error())
+				}
+				continue
+			}
 			if strings.HasPrefix(imp.Path, "zr:") {
 				continue
 			}
@@ -139,8 +150,22 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 		rootPkg = real
 	}
 	load(path, src, rootPkg, cfg)
+	cfg.Rust = crates.deps
+	if len(errs) == 0 && len(crates.pending) != 0 {
+		read := options.readRustdoc
+		if read == nil {
+			docs := cargoDocs{entry: path, manifest: cfg.manifest(crateName(path), cfg.adapterNeedsTokio(options.Runtime))}
+			read = docs.read
+		}
+		modules, diagnostics := crates.resolve(read, options.Runtime)
+		files = append(files, modules...)
+		errs = append(errs, diagnostics...)
+	}
 	if len(errs) == 0 {
 		p, diagnostics := check.CheckProgram(files)
+		if len(crates.pending) > 0 {
+			diagnostics = append(diagnostics, rustRuntimeDiagnostics(p, options.Runtime)...)
+		}
 		var failures []syntax.Error
 		var warnings []syntax.Error
 		for _, diagnostic := range diagnostics {
@@ -221,6 +246,17 @@ func Build(path string, release bool) (string, error) {
 	return BuildWithOptions(path, release, Options{})
 }
 func BuildWithOptions(path string, release bool, options Options) (string, error) {
+	return cargoProject(path, release, false, options)
+}
+
+// CheckWithOptions lets rustc check obligations that depend on trait implementations.
+// Source-only programs finish as soon as the zerulean checker has accepted them.
+func CheckWithOptions(path string, options Options) error {
+	_, err := cargoProject(path, false, true, options)
+	return err
+}
+
+func cargoProject(path string, release, checkOnly bool, options Options) (string, error) {
 	cfg, err := readConfig(path)
 	if err != nil {
 		return "", err
@@ -229,7 +265,7 @@ func BuildWithOptions(path string, release bool, options Options) (string, error
 		options.Runtime = cfg.Runtime.Use
 	}
 	vendor := VendorDirectory()
-	if options.Runtime == "" && vendor == "" {
+	if !checkOnly && options.Runtime == "" && vendor == "" && len(cfg.Rust) == 0 {
 		options.Runtime = "std"
 	}
 	src, err := os.ReadFile(path)
@@ -241,7 +277,18 @@ func BuildWithOptions(path string, release bool, options Options) (string, error
 	if err != nil {
 		return "", err
 	}
-	runner, err := FindRunner()
+	if checkOnly && len(cfg.Rust) == 0 {
+		return "", nil
+	}
+	var runner *Runner
+	if len(cfg.Rust) > 0 {
+		if vendor == "" {
+			return "", fmt.Errorf("faltan los crates vendorizados: ejecuta scripts/vendor-deps.sh")
+		}
+		runner, err = rustRunner()
+	} else {
+		runner, err = FindRunner()
+	}
 	if err != nil {
 		return "", err
 	}
@@ -254,7 +301,7 @@ func BuildWithOptions(path string, release bool, options Options) (string, error
 	if err != nil {
 		return "", err
 	}
-	toml := cfg.manifest(name, outCode.NeedsTokio)
+	toml := cfg.manifest(name, outCode.NeedsTokio || cfg.adapterNeedsTokio(options.Runtime))
 	if cfg.Name != "" {
 		name = cfg.Name
 	}
@@ -264,16 +311,23 @@ func BuildWithOptions(path string, release bool, options Options) (string, error
 		filepath.Join(dir, "src", "main.rs"): code,
 	}
 	var removes []string
-	if outCode.NeedsTokio && vendor != "" {
-		writes[configPath] = "[source.crates-io]\nreplace-with = \"vendored-sources\"\n\n[source.vendored-sources]\ndirectory = " + tomlString(vendor) + "\n"
+	if (outCode.NeedsTokio || len(cfg.Rust) > 0) && vendor != "" {
+		writes[configPath] = vendorConfig(vendor)
 	} else {
 		removes = append(removes, configPath)
 	}
 	if err := runner.Apply(writes, removes); err != nil {
 		return "", err
 	}
-	args := []string{"build", "-q", "--manifest-path", filepath.Join(dir, "Cargo.toml")}
-	if outCode.NeedsTokio && vendor != "" {
+	action := "build"
+	if checkOnly {
+		action = "check"
+	}
+	args := []string{action, "-q", "--manifest-path", filepath.Join(dir, "Cargo.toml")}
+	if len(cfg.Rust) > 0 {
+		args = append(args, "--message-format=json")
+	}
+	if (outCode.NeedsTokio || len(cfg.Rust) > 0) && vendor != "" {
 		args = append(args, "--offline")
 	}
 	profile := "debug"
@@ -282,10 +336,13 @@ func BuildWithOptions(path string, release bool, options Options) (string, error
 		profile = "release"
 	}
 	cmd := runner.CargoCmd(dir, nil, args...)
-	var out bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &out
+	var out, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("el Rust generado no compiló (bug de zer, repórtalo):\n%s", out.String())
+		if len(cfg.Rust) > 0 {
+			return "", rustBuildError(out.Bytes(), stderr.String(), outCode, err)
+		}
+		return "", fmt.Errorf("el Rust generado no compiló (bug de zer, repórtalo):\n%s%s", stderr.String(), out.String())
 	}
 	return filepath.Join(dir, "target", profile, name), nil
 }

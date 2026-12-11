@@ -1,0 +1,26 @@
+{
+  "format_version": 61,
+  "crate_version": "1.54.1",
+  "root": 3994,
+  "index": {
+    "2172": {"id": 2172, "crate_id": 0, "name": "ToSocketAddrs", "visibility": "public", "inner": {"trait": {"is_auto": false, "is_unsafe": false, "is_dyn_compatible": true, "items": [], "generics": {"params": [], "where_predicates": []}, "bounds": [{"trait_bound": {"trait": {"path": "sealed::ToSocketAddrsPriv", "id": 2173, "args": null}, "generic_params": [], "modifier": "none"}}], "implementations": []}}},
+    "2198": {"id": 2198, "crate_id": 0, "name": "TcpListener", "visibility": "public", "inner": {"struct": {"kind": {"plain": {"fields": [], "has_stripped_fields": true}}, "generics": {"params": [], "where_predicates": []}, "impls": [2209]}}},
+    "2200": {"id": 2200, "crate_id": 0, "name": "bind", "visibility": "public", "inner": {"function": {"sig": {"inputs": [["addr", {"generic": "A"}]], "output": {"resolved_path": {"path": "io::Result", "id": 118, "args": {"angle_bracketed": {"args": [{"type": {"resolved_path": {"path": "TcpListener", "id": 2198, "args": null}}}], "constraints": []}}}}, "is_c_variadic": false}, "generics": {"params": [{"name": "A", "kind": {"type": {"bounds": [{"trait_bound": {"trait": {"path": "ToSocketAddrs", "id": 2172, "args": null}, "generic_params": [], "modifier": "none"}}], "default": null, "is_synthetic": false}}}], "where_predicates": []}, "header": {"is_const": false, "is_unsafe": false, "is_async": true, "abi": "Rust"}, "has_body": true, "default_unstable": null}}},
+    "2209": {"id": 2209, "crate_id": 0, "name": null, "visibility": "default", "inner": {"impl": {"is_unsafe": false, "generics": {"params": [], "where_predicates": []}, "provided_trait_methods": [], "trait": null, "for": {"resolved_path": {"path": "TcpListener", "id": 2198, "args": null}}, "items": [2200], "is_negative": false, "is_synthetic": false, "blanket_impl": null}}},
+    "3422": {"id": 3422, "crate_id": 0, "name": null, "visibility": "public", "inner": {"use": {"source": "tcp::listener::TcpListener", "name": "TcpListener", "id": 2198, "is_glob": false}}},
+    "3430": {"id": 3430, "crate_id": 0, "name": "net", "visibility": "public", "inner": {"module": {"is_crate": false, "items": [3422], "is_stripped": false}}},
+    "3732": {"id": 3732, "crate_id": 0, "name": "task", "visibility": "public", "inner": {"module": {"is_crate": false, "items": [7312], "is_stripped": false}}},
+    "3994": {"id": 3994, "crate_id": 0, "name": "tokio", "visibility": "public", "inner": {"module": {"is_crate": true, "items": [3430, 3732], "is_stripped": false}}},
+    "4812": {"id": 4812, "crate_id": 0, "name": "yield_now", "visibility": "public", "inner": {"function": {"sig": {"inputs": [], "output": null, "is_c_variadic": false}, "generics": {"params": [], "where_predicates": []}, "header": {"is_const": false, "is_unsafe": false, "is_async": true, "abi": "Rust"}, "has_body": true, "default_unstable": null}}},
+    "7312": {"id": 7312, "crate_id": 0, "name": null, "visibility": "public", "inner": {"use": {"source": "yield_now::yield_now", "name": "yield_now", "id": 4812, "is_glob": false}}}
+  },
+  "paths": {
+    "118": {"crate_id": 2, "path": ["core", "io", "error", "Result"], "kind": "type_alias"},
+    "2172": {"crate_id": 0, "path": ["tokio", "net", "addr", "ToSocketAddrs"], "kind": "trait"},
+    "2198": {"crate_id": 0, "path": ["tokio", "net", "tcp", "listener", "TcpListener"], "kind": "struct"},
+    "3430": {"crate_id": 0, "path": ["tokio", "net"], "kind": "module"},
+    "3732": {"crate_id": 0, "path": ["tokio", "task"], "kind": "module"},
+    "3994": {"crate_id": 0, "path": ["tokio"], "kind": "module"},
+    "4812": {"crate_id": 0, "path": ["tokio", "task", "yield_now", "yield_now"], "kind": "function"}
+  }
+}

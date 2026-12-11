@@ -48,7 +48,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	options := driver.Options{Warnings: func(text string) { fmt.Fprint(stderr, text) }}
 	switch cmd {
 	case "check":
-		if _, err := driver.CompileWithOptions(path, options); err != nil {
+		if err := driver.CheckWithOptions(path, options); err != nil {
 			return fail(stderr, err)
 		}
 		return 0

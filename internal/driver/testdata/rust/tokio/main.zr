@@ -1,0 +1,9 @@
+import { yield_now } from "rust:tokio/task"
+
+ceder() {
+    yield_now()
+}
+main() {
+    ceder()
+    stdo.line("listo")
+}

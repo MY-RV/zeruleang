@@ -1,0 +1,14 @@
+import { Router, serve } from "rust:axum"
+import { get } from "rust:axum/routing"
+import { TcpListener } from "rust:tokio/net"
+
+hola(): text => "hola desde zerulean"
+hora(): text => "son las 12"
+
+main() {
+    app := Router:new().route("/hola", get(hola)).route("/hora", get(hora))
+    listener, err := TcpListener:bind("127.0.0.1:3000")
+    if err != nil { raise err }
+    _, served := serve(listener, app)
+    if served != nil { raise served }
+}

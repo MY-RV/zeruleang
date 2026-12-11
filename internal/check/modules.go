@@ -23,6 +23,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		return prog, nil
 	}
 	cs := map[*syntax.File]*checker{}
+	rustTypes := map[string]*ir.Struct{}
 	declarations := map[*syntax.File]map[string]ir.Declaration{}
 	structDecls := map[*ir.Struct]*syntax.StructDecl{}
 	funcDecls := map[*ir.Func]*syntax.FuncDecl{}
@@ -41,6 +42,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		m := &ir.Module{Path: file.Path, Package: file.Package}
 		prog.Modules = append(prog.Modules, m)
 		c := &checker{module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
+		c.rustTypes = rustTypes
 		c.variadicRefs = references
 		c.clonedParams = clonedParams
 		c.waitedTaskParams = waitedTaskParams
@@ -109,6 +111,17 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
 			}
 			st := &ir.Struct{Name: d.Name, Vis: vis, Module: m, Protocols: map[string]*ir.Func{}}
+			if d.RustPath != "" {
+				if prior := rustTypes[d.RustPath]; prior != nil {
+					if prior.RustPublic == "" && d.RustPublic != "" {
+						prior.RustPublic = d.RustPublic
+					}
+					c.structs[d.Name], declarations[file][d.Name] = prior, prior
+					continue
+				}
+				st.RustPath, st.RustPublic = d.RustPath, d.RustPublic
+				rustTypes[d.RustPath] = st
+			}
 			st.TypeParams = c.makeTypeParams(d.TypeParams)
 			c.typeParams = nil
 			c.structs[d.Name] = st
@@ -154,7 +167,11 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			if vis == "prv" {
 				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
 			}
-			fn := &ir.Func{Name: d.Name, Vis: vis, Module: m, Ret: ir.Void}
+			fn := &ir.Func{Name: d.Name, Vis: vis, Module: m, Ret: ir.Void, Bridge: d.Bridge}
+			if d.Bridge != nil {
+				fn.Waits = d.Bridge.Waits()
+				fn.Body = &ir.Block{}
+			}
 			fn.TypeParams = c.makeTypeParams(d.TypeParams)
 			c.typeParams = nil
 			c.funcs[d.Name], c.fpos[d.Name], declarations[file][d.Name], funcDecls[fn] = fn, d.Pos, fn, d
@@ -284,6 +301,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			if decl, ok := owner.(ir.Declaration); ok {
 				extension = decl.DeclModule() != c.module
 			}
+			if d.Bridge != nil {
+				extension = false
+			}
 			if owner.Kind() == ir.KInterface {
 				extension = true
 			}
@@ -311,10 +331,18 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				table[owner] = map[string]*ir.Func{}
 			}
 			if table[owner][d.Name] != nil {
+				if d.Bridge != nil && table[owner][d.Name].Bridge != nil {
+					continue
+				}
 				c.errf(d.Pos, "%s ya existe en %s", d.Name, d.Receiver)
 				continue
 			}
 			fn := &ir.Func{ReceiverParams: receiverParams, Name: d.Name, Owner: owner, Associated: d.Associated, Vis: visibility(d.Vis, fallback), Module: c.module, Ret: ir.Void, Extension: extension, Protocol: d.Protocol}
+			fn.Bridge = d.Bridge
+			if d.Bridge != nil {
+				fn.Waits = d.Bridge.Waits()
+				fn.Body = &ir.Block{}
+			}
 			c.typeParams = c.functionTypes(fn)
 			fn.TypeParams = c.makeTypeParams(d.TypeParams)
 			if !d.Associated {
@@ -335,7 +363,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	}
 	// The enum methods can change whether a field is copyable.
 	for _, st := range prog.Structs {
-		st.Small = st.Protocols["[dispose]"] == nil
+		st.Small = st.RustPath == "" && st.Protocols["[dispose]"] == nil
 		st.CopyGeneric = st.Small && len(st.TypeParams) > 0
 		for _, f := range st.Fields {
 			st.Small = st.Small && smallField(f.Type)
@@ -565,6 +593,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			c.taskEffectsChanged = false
 			c.taskPositions = map[ir.Expr]syntax.Pos{}
 			for _, fn := range c.module.Funcs {
+				if fn.Bridge != nil {
+					continue
+				}
 				c.funcBody(fn, funcDecls[fn])
 				if !fn.ValueOrError && valueOrError(fn) {
 					fn.ValueOrError = true
@@ -629,6 +660,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			}
 		}
 		for _, fn := range c.module.Funcs {
+			if fn.Bridge != nil {
+				continue
+			}
 			if fn.Name == "[dispose]" && cleanupWaits[fn] {
 				c.errf(funcDecls[fn].Pos, "[dispose] no puede esperar; espera en un método normal antes de salir del scope")
 			} else if fn.Waits && (fn.Protocol && fn.Name != "[call]" && fn.Name != "[text]" || fn.Name == "next" && fn.Owner != nil) {
@@ -655,7 +689,14 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 						c.errf(c.taskPositions[value], "la tarea no puede devolver un iterador con un préstamo de sus argumentos; recórrelo dentro de la tarea")
 					}
 				case *ir.FuncRef:
-					if ir.FuncWaits(value.Func) {
+					if value.RustCallback && value.Awaitable {
+						for _, p := range value.Func.Params {
+							if p.Mode != "*" && (!ir.IsPrimitive(p.Type) || ir.IsText(p.Type)) {
+								c.errf(syntax.Pos{Line: value.Line, Col: value.Col}, "guardar este callback que espera conservaría un argumento prestado; pásalo directamente por nombre")
+								break
+							}
+						}
+					} else if !value.RustCallback && ir.FuncWaits(value.Func) {
 						c.errf(syntax.Pos{Line: value.Line, Col: value.Col}, "todavía no: valor de función que espera; llama la función por su nombre")
 					}
 				}

@@ -25,6 +25,7 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 		}
 	}()
 	out.Sources = map[string]string{}
+	var crates crateImports
 	loaded := map[string]*syntax.File{}
 	var load func(string, string, *projectConfig) *syntax.File
 	load = func(path, pkg string, cfg *projectConfig) *syntax.File {
@@ -58,9 +59,18 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 			e.File = path
 			out.Diagnostics = append(out.Diagnostics, e)
 		}
+		if err := crates.addConfig(cfg); err != nil {
+			out.Diagnostics = append(out.Diagnostics, syntax.Error{File: path, Pos: syntax.Pos{Line: 1, Col: 1}, Msg: err.Error()})
+		}
 		for _, imp := range f.Imports {
 			report := func(msg string) {
 				out.Diagnostics = append(out.Diagnostics, syntax.Error{File: path, Pos: imp.Pos, Msg: msg})
+			}
+			if strings.HasPrefix(imp.Path, "rust:") {
+				if err := crates.add(path, cfg, imp); err != nil {
+					report(err.Error())
+				}
+				continue
 			}
 			if strings.HasPrefix(imp.Path, "zr:") {
 				continue
@@ -111,8 +121,17 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 		pkg = real
 	}
 	load(entry, pkg, cfg)
+	cfg.Rust = crates.deps
+	if len(crates.pending) > 0 {
+		modules, ds := crates.resolve(cachedRustdoc(entry, cfg.manifest(crateName(entry), cfg.adapterNeedsTokio(cfg.Runtime.Use))), cfg.Runtime.Use)
+		out.Files = append(out.Files, modules...)
+		out.Diagnostics = append(out.Diagnostics, ds...)
+	}
 	// The checker accepts recovered ASTs, so valid portions still receive diagnostics.
-	_, diagnostics := check.CheckProgram(out.Files)
+	program, diagnostics := check.CheckProgram(out.Files)
+	if len(crates.pending) > 0 {
+		diagnostics = append(diagnostics, rustRuntimeDiagnostics(program, cfg.Runtime.Use)...)
+	}
 	out.Diagnostics = append(out.Diagnostics, diagnostics...)
 	return out
 }

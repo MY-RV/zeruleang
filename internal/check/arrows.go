@@ -1,6 +1,7 @@
 package check
 
 import (
+	"github.com/my-rv/zeruleang/internal/adapter"
 	"reflect"
 
 	"github.com/my-rv/zeruleang/internal/ir"
@@ -285,6 +286,10 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 	fn := c.funcs[e.Name]
 	if fn == nil || fn == c.entry {
 		return c.ident(e)
+	}
+	if _, inline := fn.Bridge.(*adapter.Call); inline {
+		c.errf(e.Pos, "esta función Rust se adapta en la llamada; llámala por su nombre")
+		return bad
 	}
 	if len(fn.TypeParams) > 0 {
 		expected, ok := want.(*ir.Function)

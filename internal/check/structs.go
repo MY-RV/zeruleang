@@ -53,6 +53,10 @@ func (c *checker) structLit(e *syntax.StructLit, want ir.Type) ir.Expr {
 }
 
 func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.FieldValue) ir.Expr {
+	if s.RustPath != "" {
+		c.errf(pos, "%s es opaco: usa una función de la biblioteca para construirlo", s.Name)
+		return bad
+	}
 	for _, field := range s.Fields {
 		c.memberVisible(field.Vis, s, pos, "campo "+field.Name)
 		if s.Module != c.module {

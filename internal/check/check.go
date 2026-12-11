@@ -304,6 +304,7 @@ type loan struct {
 }
 
 type checker struct {
+	rustTypes          map[string]*ir.Struct
 	clonedParams       map[clonedParameter]bool
 	cloneOwner         *ir.Func
 	variadicRefs       *variadicReferences

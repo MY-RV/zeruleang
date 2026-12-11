@@ -22,7 +22,7 @@ func (e *emitter) functionBound(f *ir.Function, mode string) string {
 }
 func (e *emitter) functionObjectType(t *ir.Function, threadSafe bool) string {
 	bound := e.functionBound(t, t.Mode)
-	if e.usesTasks {
+	if e.usesTasks || threadSafe && e.rustFunctionValues {
 		bound += " + Send + Sync"
 	} else if threadSafe {
 		bound += " + Send"

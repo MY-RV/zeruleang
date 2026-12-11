@@ -1,0 +1,5 @@
+import { jaro } from "rust:strsim"
+
+main() {
+    stdo.line(jaro("hola", "hola"))
+}

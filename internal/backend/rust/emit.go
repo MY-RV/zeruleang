@@ -3,6 +3,7 @@ package rust
 
 import (
 	"fmt"
+	"github.com/my-rv/zeruleang/internal/adapter"
 	"path/filepath"
 	"strings"
 	"unicode"
@@ -13,7 +14,19 @@ import (
 // Emit genera main.rs a partir de la IR.
 func Emit(p *ir.Program, source string) string { return EmitWithOptions(p, source, Options{}) }
 
+type CallSite struct {
+	File      string
+	Line, Col int
+	Path      string
+	Callback  bool
+	Waits     bool
+}
+
+type CallRange struct{ Start, End, Call int }
+
 type Emission struct {
+	CallRanges []CallRange
+	RustCalls  []CallSite
 	Code       string
 	NeedsTokio bool
 }
@@ -188,6 +201,9 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	} else {
 		e.module(p.Modules[0])
 		for _, m := range p.Modules[1:] {
+			if inlineModule(m) {
+				continue
+			}
 			e.line("")
 			e.line("mod %s {", e.modules[m])
 			e.ind++
@@ -200,7 +216,8 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 		e.line("")
 		e.line("impl crate::zr_rt::WorkerPool { const SYNC_CALLBACKS: bool = %t; }", e.syncCallbacks)
 	}
-	return Emission{Code: e.sb.String(), NeedsTokio: e.usesTasks && e.taskRuntime != "std"}
+	code, ranges := extractCallRanges(e.sb.String())
+	return Emission{Code: code, CallRanges: ranges, RustCalls: e.rustCalls, NeedsTokio: e.usesTasks && e.taskRuntime != "std"}
 }
 
 func visibility(vis string) string {
@@ -230,7 +247,9 @@ func (e *emitter) moduleNames(ms []*ir.Module) {
 	}
 	for _, m := range ms[1:] {
 		path, err := filepath.Rel(filepath.Dir(e.root.Path), m.Path)
-		if err != nil {
+		if strings.HasPrefix(m.Path, "rust:") {
+			path = m.Path
+		} else if err != nil {
 			path = filepath.Base(m.Path)
 		}
 		path = strings.TrimSuffix(filepath.ToSlash(path), filepath.Ext(path))
@@ -257,10 +276,30 @@ func (e *emitter) moduleNames(ms []*ir.Module) {
 	}
 }
 
+func inlineModule(m *ir.Module) bool {
+	if !strings.HasPrefix(m.Path, "rust:") {
+		return false
+	}
+	for _, f := range m.Funcs {
+		if _, ok := f.Bridge.(*adapter.Call); !ok {
+			return false
+		}
+	}
+	return true
+}
+
 func (e *emitter) module(m *ir.Module) {
 	e.current = m
 	e.aliases = map[ir.Declaration]string{}
 	for _, imp := range m.Imports {
+		if st, ok := imp.Decl.(*ir.Struct); ok && st.RustPath != "" {
+			continue
+		}
+		if f, ok := imp.Decl.(*ir.Func); ok {
+			if _, inline := f.Bridge.(*adapter.Call); inline {
+				continue
+			}
+		}
 		if _, ok := imp.Decl.(*ir.Constant); ok {
 			continue
 		}
@@ -318,6 +357,9 @@ func (e *emitter) errorName() string {
 
 func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*ir.Func) {
 	for _, st := range structs {
+		if st.RustPath != "" {
+			continue
+		}
 		e.line("")
 		derive := "Clone"
 		if st.Small || st.CopyGeneric {
@@ -344,6 +386,9 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 		e.enum(en, funcs)
 	}
 	for _, st := range structs {
+		if st.RustPath != "" {
+			continue
+		}
 		var methods []*ir.Func
 		for _, f := range funcs {
 			if f.Owner == st && !f.Extension {
@@ -395,6 +440,9 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 		}
 	}
 	for _, f := range funcs {
+		if _, inline := f.Bridge.(*adapter.Call); inline {
+			continue
+		}
 		if f.Owner == nil {
 			e.line("")
 			e.fn(f)
@@ -403,6 +451,9 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 }
 
 type emitter struct {
+	rustFunctionValues   bool
+	rustCalls            []CallSite
+	usesAsyncBridge      bool
 	syncCallbacks        bool
 	localFutures         map[*ir.Func]bool
 	usesAwaitable        bool
@@ -810,6 +861,7 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 			stmt(x.Func.Body)
 		case *ir.FuncRef:
+			e.usesAwaitable = e.usesAwaitable || x.Awaitable
 			e.sharedCalls = append(e.sharedCalls, x.Func)
 			typ(x.Func.Owner)
 			for _, arg := range x.Func.TypeArgs {
@@ -828,6 +880,12 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(x.X)
 			expr(x.Y)
 		case *ir.Call:
+			if spec, ok := x.Func.Bridge.(*adapter.Call); ok {
+				e.usesAsyncBridge = e.usesAsyncBridge || spec.Async
+				for _, arg := range x.Args {
+					e.rustFunctionValues = e.rustFunctionValues || arg.Type().Kind() == ir.KFunction
+				}
+			}
 			for _, input := range x.Prepare {
 				variable(input.Binding.Var)
 				expr(input.Binding.Value)
@@ -1025,6 +1083,13 @@ func (e *emitter) scan(p *ir.Program) {
 		funcs = append(funcs, m.Defaults...)
 	}
 	for _, f := range funcs {
+		if _, inline := f.Bridge.(*adapter.Call); inline {
+			continue
+		}
+		if f.Bridge != nil && f.Bridge.Waits() {
+			e.usesAsyncBridge = true
+			e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
+		}
 		for _, p := range f.TypeParams {
 			typ(p)
 		}
@@ -1177,6 +1242,9 @@ func (e *emitter) cursorType(elem ir.Type, lifetime string) string {
 }
 
 func (e *emitter) localType(t ir.Type) string {
+	if ir.ContainsRustType(t) {
+		return "_"
+	}
 	if elem := ir.LazyCursorElem(t); elem != nil {
 		return e.cursorType(elem, "'_")
 	}
@@ -1342,7 +1410,21 @@ func (e *emitter) emitFunction(f *ir.Func, checked string) {
 		e.line("let %s = crate::zr_rt::Origin::enter(%s);", e.fresh("origin"), originValue)
 		e.ind--
 	}
-	e.stmts(f.Body)
+	if f.Bridge != nil {
+		e.ind++
+		if f.Bridge.Waits() {
+			e.line("crate::zr_rt::poll_rust(async move {")
+			e.ind++
+		}
+		e.runtimeLines(f.Bridge.(adapter.Wrapper).RustBody(e.errorName()))
+		if f.Bridge.Waits() {
+			e.ind--
+			e.line("}).await")
+		}
+		e.ind--
+	} else {
+		e.stmts(f.Body)
+	}
 	e.line("}")
 }
 
@@ -2412,6 +2494,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		code := "match " + e.expr(x.X, owned) + " { " + e.some + "(" + name + ") => " + present + ", " + e.none + " => " + e.expr(x.Y, owned) + " }"
 		return e.valueAdapt("("+code+")", x.T, c)
 	case *ir.Call:
+		if spec, ok := x.Func.Bridge.(*adapter.Call); ok {
+			return e.nativeCall(x, spec, c)
+		}
 		checkedDispatch := x.Checked && checkedInterfaceDispatch(x.Func)
 		if x.Checked && !checkedDispatch {
 			copy := *x

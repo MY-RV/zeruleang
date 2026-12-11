@@ -2,6 +2,7 @@ package check
 
 import (
 	"fmt"
+	"github.com/my-rv/zeruleang/internal/adapter"
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 	"math/big"
@@ -502,6 +503,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			x = c.sharedAccess(x, e.Pos)
 		}
 		if !c.checkTaskClone(x.Type(), e.Pos) {
+			return bad
+		}
+		if ir.ContainsRustType(x.Type()) {
+			c.errf(e.Pos, "el adaptador no conoce Clone para %s; mueve el valor o usa una función de la biblioteca", x.Type())
 			return bad
 		}
 		if !ir.IsCloneable(x.Type()) {
@@ -1218,6 +1223,11 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 	}
 	out := &ir.Call{Func: fn, Receiver: recv}
+	native, inline := fn.Bridge.(*adapter.Call)
+	if inline {
+		pos := e.Fun.ExprPos()
+		out.Site, out.File = ir.SourcePos{Line: pos.Line, Col: pos.Col}, c.module.Path
+	}
 	argument := func(x ir.Expr, mode string, p syntax.Pos) ir.Expr {
 		if _, ok := x.(*ir.MutableTemp); ok {
 			return x
@@ -1289,7 +1299,11 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			out.Args = append(out.Args, argument(x, param.Mode, a.ExprPos()))
 			continue
 		}
+		genericInput := inline && i < len(native.Inputs) && native.Inputs[i].Generic
 		wantParam := param.Type
+		if genericInput {
+			wantParam = ir.Invalid
+		}
 		if ft, ok := wantParam.(*ir.Function); ok {
 			wantParam = ir.FunctionOf(ft.Params, ft.Ret, param.Mode)
 		}
@@ -1307,14 +1321,35 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				}
 			}
 		}
+		if inline && x.Type().Kind() == ir.KFunction {
+			if ref, ok := x.(*ir.FuncRef); ok {
+				ref.RustCallback = true
+			} else {
+				c.escapeClosure(x, a.ExprPos())
+				if ft := x.Type().(*ir.Function); ft.Mode != "" {
+					c.errf(a.ExprPos(), "%s necesita un callback que pueda repetirse sin capturas exclusivas ni consumidas", native.Path)
+				} else if !c.threadTransferValue(x) {
+					c.errf(a.ExprPos(), "el callback de %s debe poseer sus capturas y poder pasarse a otro hilo", native.Path)
+				}
+			}
+		}
 		if fn.StaticSelf != nil && fn.StaticSelf[len(out.Args)] {
 			c.requireConcrete(root(x))
 			if !staticInterface(x) {
 				c.errf(a.ExprPos(), "todavía no: pasar una interface dinámica con Self; pasa el tipo concreto")
 			}
 		}
-		c.assignable(x, wantParam, a.ExprPos())
-		out.Args = append(out.Args, argument(x, param.Mode, a.ExprPos()))
+		if !genericInput {
+			c.assignable(x, wantParam, a.ExprPos())
+		}
+		if inline && native.ReturnInput == param.Name {
+			out.NativeResult = x.Type()
+		}
+		if ref, ok := x.(*ir.FuncRef); ok && ref.RustCallback {
+			out.Args = append(out.Args, ref)
+		} else {
+			out.Args = append(out.Args, argument(x, param.Mode, a.ExprPos()))
+		}
 	}
 
 	waitsFor := c.taskParams(out.Func)

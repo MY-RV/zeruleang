@@ -6,6 +6,17 @@ import (
 )
 
 func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
+	if te.RustPath != "" {
+		st := c.rustTypes[te.RustPath]
+		if st == nil {
+			st = &ir.Struct{Name: te.RustPath, RustPath: te.RustPath, Vis: "pub", Module: c.module}
+			c.rustTypes[te.RustPath] = st
+		}
+		if te.Optional {
+			return ir.OptionalOf(st)
+		}
+		return st
+	}
 	if name, builtin := qualifiedType(te.Name); builtin {
 		copy := *te
 		copy.Name = name

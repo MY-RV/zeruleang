@@ -1,0 +1,2 @@
+rust:
+  strsim: "0.11"
