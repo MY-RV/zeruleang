@@ -26,6 +26,9 @@ func TestUnrescuedLimitations(t *testing.T) {
 			profile = "release"
 		}
 		for _, tc := range cases {
+			if release && tc.name == "overflow" {
+				continue // en la versión optimizada da la vuelta, como Rust (v0.md cap. 10)
+			}
 			t.Run(profile+"/"+tc.name, func(t *testing.T) {
 				path := filepath.Join(sharedTempDir(t), "main.zr")
 				source := "main() { defer { stdo.line(\"limpio\") }; " + tc.body + " }\n"

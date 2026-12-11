@@ -47,11 +47,11 @@ func TestTaskRescue(t *testing.T) {
 func TestTaskFailurePropagation(t *testing.T) {
 	for _, release := range []bool{false, true} {
 		out, stderr, err := runTaskSource(t, `main() {
- t := async { defer { stdo.line("limpio") }; n := 2147483647; return n + 1 }
+ t := async { defer { stdo.line("limpio") }; d := 0; return 1 / d }
  _, err := t.wait()
  if err != nil { raise err }
 }`, release)
-		if err == nil || out != "limpio\n" || stderr != "limitación: overflow entero\n" {
+		if err == nil || out != "limpio\n" || stderr != "limitación: división entera por cero\n" {
 			t.Fatalf("release=%v: stdout=%q stderr=%q err=%v", release, out, stderr, err)
 		}
 	}
@@ -200,5 +200,22 @@ func TestTasksClosuresAndDirectDeferStd(t *testing.T) {
 				t.Fatalf("stdout=%q stderr=%q err=%v", out, stderr, err)
 			}
 		})
+	}
+}
+
+// El desbordamiento se revisa en desarrollo y da la vuelta en la versión optimizada, como Rust (v0.md cap. 10).
+func TestOverflowWrapsInRelease(t *testing.T) {
+	for _, release := range []bool{false, true} {
+		out, stderr, err := runTaskSource(t, `main() {
+ n := 2147483647
+ stdo.line(n + 1)
+}`, release)
+		if release {
+			if err != nil || out != "-2147483648\n" || stderr != "" {
+				t.Fatalf("release: stdout=%q stderr=%q err=%v", out, stderr, err)
+			}
+		} else if err == nil || stderr != "limitación: overflow entero\n" {
+			t.Fatalf("debug: stdout=%q stderr=%q err=%v", out, stderr, err)
+		}
 	}
 }
