@@ -1,0 +1,18 @@
+import { sleep, Duration } from "rust:tokio/time"
+
+dormir(nombre: text, ms: u64): text {
+  sleep(Duration:from_millis(ms))
+  return nombre
+}
+
+main() {
+  lenta := async dormir("lenta", 300)
+  rapida := async dormir("rápida", 100)
+  media := async dormir("media", 200)
+  r, _ := rapida.wait()
+  m, _ := media.wait()
+  l, _ := lenta.wait()
+  stdo.line("{r} {m} {l}")
+  primera, _ := Async:race([async dormir("a", 50), async dormir("b", 10)]).wait()
+  stdo.line("ganó {primera}")
+}

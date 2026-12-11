@@ -1,0 +1,11 @@
+import { write, read_to_string } from "rust:tokio/fs"
+
+main() {
+  _, e1 := write("/tmp/zerulean-prueba.txt", "hola desde un archivo")
+  if e1 != nil { raise e1 }
+  contenido, e2 := read_to_string("/tmp/zerulean-prueba.txt")
+  if e2 != nil { raise e2 }
+  stdo.line(contenido)
+  _, e3 := read_to_string("/tmp/no-existe.txt")
+  stdo.line(e3 != nil)
+}

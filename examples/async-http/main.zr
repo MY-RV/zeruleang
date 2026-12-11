@@ -1,0 +1,18 @@
+import { Router, serve } from "rust:axum"
+import { get } from "rust:axum/routing"
+import { TcpListener } from "rust:tokio/net"
+import { get as pedir } from "rust:reqwest"
+
+hola(): text => "hola desde zerulean"
+
+main() {
+  app := Router:new().route("/hola", get(hola))
+  listener, err := TcpListener:bind("127.0.0.1:3001")
+  if err != nil { raise err }
+  servidor := async serve(listener, app)
+  respuesta, e1 := pedir("http://127.0.0.1:3001/hola")
+  if e1 != nil { raise e1 }
+  cuerpo, e2 := respuesta.text()
+  if e2 != nil { raise e2 }
+  stdo.line("el cliente recibió: {cuerpo}")
+}

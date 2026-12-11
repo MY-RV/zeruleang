@@ -1,0 +1,3 @@
+name: async_fs
+rust:
+  tokio: { version: "1", features: [fs, rt-multi-thread] }
