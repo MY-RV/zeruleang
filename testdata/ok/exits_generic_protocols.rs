@@ -111,6 +111,7 @@ pub(crate) trait Duplicate: 'static {
     fn __zr_tmp_10(&self) -> &dyn Duplicate;
     fn __zr_tmp_11(&mut self) -> &mut dyn Duplicate;
     fn duplicate(&self) -> Self where Self: Sized;
+    fn __zr_self_result(&self) -> ::std::boxed::Box<dyn Duplicate>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Duplicate> {
     fn clone(&self) -> Self { self.__zr_tmp_8() }
@@ -437,6 +438,7 @@ impl Duplicate for Tag {
     fn __zr_tmp_10(&self) -> &dyn Duplicate { self }
     fn __zr_tmp_11(&mut self) -> &mut dyn Duplicate { self }
     fn duplicate(&self) -> Tag { Tag::duplicate(self) }
+    fn __zr_self_result(&self) -> ::std::boxed::Box<dyn Duplicate> { (::std::boxed::Box::new(Tag::duplicate(self)) as ::std::boxed::Box<dyn Duplicate>) }
 }
 
 impl<T: ::std::clone::Clone + 'static + ::std::fmt::Display> ::std::ops::Drop for Lease<T> {

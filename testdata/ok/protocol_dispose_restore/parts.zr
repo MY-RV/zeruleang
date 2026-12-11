@@ -1,0 +1,21 @@
+import { Lease } from "./main"
+
+pub struct Part { name: text }
+pub Part:new(name: *text): Part => Part { name }
+pub Part.label(): text => clone this.name
+
+take(name: *text) { stdo.line("take {name}") }
+
+pub replace(lease: *Lease, first: bool) {
+  take(lease.part.name)
+  if first {
+    lease.part.name = "first"
+    return
+  }
+  lease.part.name = "second"
+}
+
+pub takeAnother() {
+  part := Part { name: "another owner" }
+  take(part.name)
+}

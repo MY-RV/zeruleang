@@ -1,0 +1,10 @@
+import { Part, replace, takeAnother } from "./parts"
+
+pub struct Lease { itn part: Part }
+Lease.[dispose]() { stdo.line("close {this.part.label()}") }
+
+main() {
+  lease := Lease { part: Part:new("old") }
+  replace(lease, true)
+  takeAnother()
+}

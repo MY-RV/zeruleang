@@ -28,7 +28,7 @@ mod items {
 
     #[derive(Clone, Copy)]
     pub(crate) struct Item {
-        pub(crate) value: i32,
+        value: i32,
     }
 
     impl Item {

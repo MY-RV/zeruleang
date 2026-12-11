@@ -169,7 +169,7 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 	var ifaceBounds []string
 	if f.Receiver != nil {
 		switch {
-		case f.Receiver.Type.Kind() == ir.KEnum && !f.Extension:
+		case f.Receiver.Type.Kind() == ir.KEnum && ir.IsCopy(f.Receiver.Type) && !f.Extension:
 			if e.hoisted[f.Receiver] {
 				ps = append(ps, "mut self")
 			} else {
@@ -258,7 +258,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 	typ := e.rustType(owner, false)
 	impl := func(trait string) { e.line(""); e.line("impl%s %s for %s {", params, trait, typ); e.ind++ }
 	end := func() { e.ind--; e.line("}") }
-	if f := methods["[text]"]; f != nil {
+	if f := methods["[text]"]; f != nil && !ir.FuncWaits(f) {
 		impl("::std::fmt::Display")
 		e.line("fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { write!(f, \"{}\", self.%s()) }", e.funcName(f))
 		end()
@@ -312,8 +312,17 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 	}
 	if f := methods["[dispose]"]; f != nil {
 		impl("::std::ops::Drop")
-		if st, ok := owner.(*ir.Struct); ok && e.splitDisposable(st) {
-			e.line("fn drop(&mut self) { if self.%s.is_some() { self.%s(); } }", e.sharedNames[structBase(st)][3], e.funcName(f))
+		var checks []string
+		if st, ok := owner.(*ir.Struct); ok {
+			if e.splitDisposable(st) {
+				checks = append(checks, "self."+e.sharedNames[structBase(st)][3]+".is_some()")
+			}
+			if fields := e.completeFields(st, "self"); fields != "" {
+				checks = append(checks, fields)
+			}
+		}
+		if len(checks) > 0 {
+			e.line("fn drop(&mut self) { if %s { self.%s(); } }", strings.Join(checks, " && "), e.funcName(f))
 		} else {
 			e.line("fn drop(&mut self) { self.%s(); }", e.funcName(f))
 		}
@@ -324,7 +333,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 			impl("::std::iter::Iterator")
 			e.line("type Item = %s;", e.rustType(opt.Elem, false))
 			recv := "self"
-			if enum {
+			if enum && ir.IsCopy(owner) {
 				recv = "*self"
 			}
 			e.line("fn next(&mut self) -> ::std::option::Option<Self::Item> { <%s>::%s(%s) }", typ, e.funcName(next), recv)

@@ -88,9 +88,11 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 			}
 			target, targetPkg, targetConfig := "", pkg, local
 			if strings.HasPrefix(imp.Path, "./") || strings.HasPrefix(imp.Path, "../") {
-				target = filepath.Join(filepath.Dir(path), filepath.FromSlash(imp.Path))
-				if !strings.HasSuffix(target, ".zr") {
-					target += ".zr"
+				var err error
+				target, targetPkg, targetConfig, err = relativeModule(path, imp.Path, pkg, local)
+				if err != nil {
+					report(err.Error())
+					continue
 				}
 			} else if dep, ok := local.Deps[imp.Path]; ok {
 				dir, _ := filepath.Abs(filepath.Join(filepath.Dir(local.path), filepath.FromSlash(dep)))
@@ -132,6 +134,9 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 	rootPkg, _ := filepath.Abs(filepath.Dir(path))
 	if cfg.path != "" {
 		rootPkg = filepath.Dir(cfg.path)
+	}
+	if real, err := filepath.EvalSymlinks(rootPkg); err == nil {
+		rootPkg = real
 	}
 	load(path, src, rootPkg, cfg)
 	if len(errs) == 0 {

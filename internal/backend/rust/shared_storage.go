@@ -68,7 +68,7 @@ func (e *emitter) sharedStructDeclaration(st *ir.Struct, derive string) {
 	e.line("%sstruct %s%s {", vis, e.sharedNames[st][2], generic)
 	e.ind++
 	for _, f := range st.Fields {
-		e.line("%s%s: %s,", visibility(f.Vis), ident(f.Name), e.rustType(f.Type, false))
+		e.line("%s%s: %s,", visibility(f.Vis), ident(f.Name), e.fieldType(st, f))
 	}
 	e.ind--
 	e.line("}")
@@ -126,7 +126,12 @@ func (e *emitter) sharedStructStorage(st *ir.Struct) {
 	e.line("Self {")
 	e.ind++
 	for _, f := range st.Fields {
-		e.line("%s: crate::zr_rt::Storage::new(%s),", ident(f.Name), ident(f.Name))
+		name := ident(f.Name)
+		value := name
+		if e.movableField(st, f) {
+			value += ".unwrap()"
+		}
+		e.line("%s: crate::zr_rt::Storage::new(%s),", name, value)
 	}
 	e.ind--
 	e.line("}")
@@ -137,7 +142,7 @@ func (e *emitter) sharedStructStorage(st *ir.Struct) {
 	fields = nil
 	for _, f := range st.Fields {
 		name := ident(f.Name)
-		fields = append(fields, name+": crate::zr_rt::Storage::into_value(self."+name+")")
+		fields = append(fields, name+": "+e.fieldValue(st, f, "crate::zr_rt::Storage::into_value(self."+name+")"))
 	}
 	e.line("%s", e.sharedStructLiteral(st, strings.Join(fields, ", ")))
 	e.ind--
@@ -163,7 +168,7 @@ func (e *emitter) sharedStructStorage(st *ir.Struct) {
 	fields = nil
 	for _, f := range st.Fields {
 		name := ident(f.Name)
-		fields = append(fields, name+": crate::zr_rt::Held::take(&mut self."+name+")")
+		fields = append(fields, name+": "+e.fieldValue(st, f, "crate::zr_rt::Held::take(&mut self."+name+")"))
 	}
 	e.line("%s", e.sharedStructLiteral(st, strings.Join(fields, ", ")))
 	e.ind--
@@ -179,7 +184,12 @@ func (e *emitter) sharedStructStorage(st *ir.Struct) {
 	}
 	e.line("let %s { %s } = value;", rustCtor(pattern), strings.Join(fields, ", "))
 	for _, f := range st.Fields {
-		e.line("crate::zr_rt::Held::put(&mut self.%s, %s);", ident(f.Name), ident(f.Name))
+		name := ident(f.Name)
+		value := name
+		if e.movableField(st, f) {
+			value += ".unwrap()"
+		}
+		e.line("crate::zr_rt::Held::put(&mut self.%s, %s);", name, value)
 	}
 	e.ind--
 	e.line("}")

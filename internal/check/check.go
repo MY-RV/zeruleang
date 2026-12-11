@@ -40,6 +40,8 @@ type movedAt struct {
 	copy         *ir.Transfer
 	pos          syntax.Pos
 	to           string
+	disposable   *ir.Struct
+	disposePath  string
 }
 
 func mergeMoves(a, b movedAt) movedAt {
@@ -278,6 +280,7 @@ type loopCtx struct {
 	conts        []*state
 	borrowed     *ir.Var
 	borrowedPath string
+	scope        *scope
 }
 
 type loan struct {
@@ -299,6 +302,7 @@ type checker struct {
 	constants         map[string]*ir.Constant
 	constantDecls     map[*ir.Constant]*constantInfo
 	taskPositions     map[ir.Expr]syntax.Pos
+	stringableUses    map[stringableUse]bool
 	taskReturn        *blockReturn
 	arrow             *captureContext
 	ownArrow          bool
@@ -415,6 +419,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 		return
 	}
 	fn.Body = c.block(d.Body)
+	c.checkCleanup(nil)
 	c.finishReturnedViews(fn)
 	if fn.Ret != ir.Void && fn.Ret != ir.Invalid && !c.st.dead {
 		c.errf(d.Body.End, "falta return: %s() debe devolver %s en todos los caminos", fn.Name, fn.Ret)
@@ -487,6 +492,7 @@ func (c *checker) warnUnusedErrors() {
 }
 func (c *checker) pop() {
 	c.warnUnusedErrors()
+	c.checkCleanup(c.scope.parent)
 	for _, v := range c.scope.locals {
 		delete(c.st.initialization, v)
 		delete(c.st.staticViews, v)
@@ -499,6 +505,38 @@ func (c *checker) pop() {
 		delete(c.st.viewLoans, v.v)
 	}
 	c.scope = c.scope.parent
+}
+
+func (c *checker) checkCleanup(until *scope) {
+	if c.st.dead {
+		return
+	}
+	for s := c.scope; s != nil && s != until; s = s.parent {
+		for _, info := range s.vars {
+			if c.arrow != nil && c.arrow.outer[info.v] {
+				continue
+			}
+			for _, move := range c.st.holes[info.v] {
+				c.checkCleanupMove(move)
+			}
+		}
+	}
+}
+
+func (c *checker) checkCleanupMove(move movedAt) {
+	if st := move.disposable; st != nil {
+		// A whole-value use includes the cleanup that runs when an owner leaves.
+		msg := fmt.Sprintf("no se mueve un campo de %s con [dispose] sin reponerlo; repón el campo o usa clone", st.Name)
+		for _, err := range c.errs {
+			if err.Pos == move.pos && err.Msg == msg {
+				return
+			}
+		}
+		c.errf(move.pos, "%s", msg)
+	}
+	for _, alt := range move.alternatives {
+		c.checkCleanupMove(alt)
+	}
 }
 
 // use: leer una variable que ya se movió es error.
@@ -626,12 +664,6 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	if unwrapped, ok := x.(*ir.Unwrap); ok && field == nil && ir.IsCopy(unwrapped.X.Type()) {
 		return x
 	}
-	if path != "" && disposableParent(x) != nil {
-		st := disposableParent(x)
-		c.errf(p, "no se mueve un campo de %s con [dispose]; usa clone", st.Name)
-		return &ir.Clone{X: x}
-	}
-
 	if strings.HasPrefix(to, "el campo ") {
 		if view, _ := c.viewOf(x); view != nil || v != nil && (v.Borrowed || v.Param && v.Mode != "*") {
 			return c.implicitCopy(x, p, "las vistas guardadas en campos necesitan un dueño")
@@ -708,13 +740,18 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 			frame.moved[v] = c.st.moved[v]
 		}
 	} else {
+		disposable, disposePath := disposableParent(x)
+		if field != nil {
+			field.Take = true
+			field.NeedsSlot = disposable != nil
+		}
 		if c.st.holes == nil {
 			c.st.holes = map[*ir.Var]map[string]movedAt{}
 		}
 		if c.st.holes[v] == nil {
 			c.st.holes[v] = map[string]movedAt{}
 		}
-		c.st.holes[v][path] = movedAt{pos: p, to: to, copy: transfer}
+		c.st.holes[v][path] = movedAt{pos: p, to: to, copy: transfer, disposable: disposable, disposePath: disposePath}
 		for _, frame := range c.failureFrames {
 			if frame.holes[v] == nil {
 				frame.holes[v] = map[string]movedAt{}
@@ -852,7 +889,7 @@ func optionalField(x ir.Expr) bool {
 	return false
 }
 
-func disposableParent(x ir.Expr) *ir.Struct {
+func disposableParent(x ir.Expr) (*ir.Struct, string) {
 	switch x := x.(type) {
 	case *ir.FieldRef:
 		if st, ok := x.X.Type().(*ir.Struct); ok {
@@ -861,7 +898,8 @@ func disposableParent(x ir.Expr) *ir.Struct {
 				base = base.Base
 			}
 			if base.Protocols["[dispose]"] != nil {
-				return base
+				_, path := place(x.X)
+				return base, path
 			}
 		}
 		return disposableParent(x.X)
@@ -870,7 +908,17 @@ func disposableParent(x ir.Expr) *ir.Struct {
 	case *ir.Unwrap:
 		return disposableParent(x.X)
 	}
-	return nil
+	return nil, ""
+}
+
+func (c *checker) checkCleanupReplacement(move movedAt, path string) {
+	if move.disposable != nil && (path == "" || path == move.disposePath || strings.HasPrefix(move.disposePath, path+".")) {
+		c.checkCleanupMove(move)
+		return
+	}
+	for _, alt := range move.alternatives {
+		c.checkCleanupReplacement(alt, path)
+	}
 }
 
 func (c *checker) hasReadLoan(v *ir.Var, path string) bool {

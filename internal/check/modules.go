@@ -46,6 +46,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		c.interfaces = map[string]*ir.Interface{}
 		c.unionTypes = unionTypes
 		c.defaultHelpers = map[defaultHelperKey]*ir.Func{}
+		c.stringableUses = map[stringableUse]bool{}
 		c.aliases = map[string]*groupAlias{}
 		c.aliasActive = map[string]bool{}
 		c.slots = slots
@@ -245,17 +246,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				if d.Optional {
 					t = ir.OptionalOf(t)
 				}
-				st.Fields = append(st.Fields, &ir.Field{Name: d.Name, Type: t, Fixed: d.Fixed, Optional: d.Optional, Vis: visibility(d.Vis, st.Vis)})
-			}
-			st.Small = true
-			st.CopyGeneric = len(st.TypeParams) > 0
-			for _, f := range st.Fields {
-				if !smallField(f.Type) {
-					st.Small = false
-				}
-				if !genericCopyField(f.Type) {
-					st.CopyGeneric = false
-				}
+				st.Fields = append(st.Fields, &ir.Field{Name: d.Name, Type: t, Fixed: d.Fixed, Optional: d.Optional, Vis: visibility(d.Vis, "loc")})
 			}
 		}
 		c.typeParams = nil
@@ -285,16 +276,12 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				}
 			}
 			extension := true
-			fallback := "itn"
+			fallback := "loc"
 			if decl, ok := owner.(ir.Declaration); ok {
 				extension = decl.DeclModule() != c.module
-				fallback = decl.Visibility()
 			}
 			if owner.Kind() == ir.KInterface {
 				extension = true
-			}
-			if extension && !strings.HasSuffix(file.Path, ".ext.zr") {
-				c.errf(d.Pos, "las extensiones van en un archivo .ext.zr")
 			}
 			if extension && (d.Associated || d.Protocol) {
 				c.errf(d.Pos, "una extensión no declara métodos asociados ni protocolos")
@@ -331,16 +318,24 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			}
 			table[owner][d.Name], funcDecls[fn] = fn, d
 			if d.Protocol {
+				if en, ok := owner.(*ir.Enum); ok && d.Name == "[dispose]" {
+					en.Disposable = true
+				}
 				if st, ok := owner.(*ir.Struct); ok {
-					if d.Name == "[dispose]" {
-						st.Small = false
-						st.CopyGeneric = false
-					}
 					st.Protocols[d.Name] = fn
 				}
 			}
 			c.module.Funcs = append(c.module.Funcs, fn)
 			prog.Funcs = append(prog.Funcs, fn)
+		}
+	}
+	// The enum methods can change whether a field is copyable.
+	for _, st := range prog.Structs {
+		st.Small = st.Protocols["[dispose]"] == nil
+		st.CopyGeneric = st.Small && len(st.TypeParams) > 0
+		for _, f := range st.Fields {
+			st.Small = st.Small && smallField(f.Type)
+			st.CopyGeneric = st.CopyGeneric && genericCopyField(f.Type)
 		}
 	}
 	for _, file := range files {
@@ -396,16 +391,24 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 						c.errf(n.Pos, "la extensión %s es loc; usa itn o pub", n.Name)
 						continue
 					}
-					c.signatureVisible(fn, n.Pos)
-					if c.extensions[owner] == nil {
-						c.extensions[owner] = map[string]*ir.Func{}
+					if fn.Vis == "itn" && fn.Module.Package != c.module.Package {
+						c.errf(n.Pos, "la extensión %s es itn del otro paquete; usa pub para exportarla", n.Name)
+						continue
 					}
+					c.signatureVisible(fn, n.Pos)
 					if n.Alias == "_" {
 						continue
 					}
-					if c.extensions[owner][n.Alias] != nil || methods[owner][n.Alias] != nil {
+					if builtinReceiverMethod(owner, n.Alias) || methods[owner][n.Alias] != nil || c.extensions[owner][n.Alias] != nil {
 						c.errf(n.Pos, "la extensión %s choca con otro método; renómbrala con as", n.Alias)
 						continue
+					}
+					if c.extensionNameOverlaps(fn, n.Alias) {
+						c.errf(n.Pos, "más de una extensión %s coincide para el mismo tipo; renombra una con as", n.Alias)
+						continue
+					}
+					if c.extensions[owner] == nil {
+						c.extensions[owner] = map[string]*ir.Func{}
 					}
 					c.extensions[owner][n.Alias] = fn
 				}
@@ -607,13 +610,21 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		cs[file].taskWarnings(cs[file].module.Funcs)
 	}
 	ir.InferWaits(prog)
+	cleanupWaits := ir.CleanupWaits(prog)
 	for _, file := range files {
 		cs[file].checkSharedWaits()
 	}
 	for _, file := range files {
 		c := cs[file]
+		for use := range c.stringableUses {
+			if ir.FuncWaits(use.method) {
+				c.errf(use.pos, "todavía no: [text] que espera mediante Stringable; usa el tipo concreto")
+			}
+		}
 		for _, fn := range c.module.Funcs {
-			if fn.Waits && (fn.Protocol || fn.Name == "next" && fn.Owner != nil) {
+			if fn.Name == "[dispose]" && cleanupWaits[fn] {
+				c.errf(funcDecls[fn].Pos, "[dispose] no puede esperar; espera en un método normal antes de salir del scope")
+			} else if fn.Waits && (fn.Protocol && fn.Name != "[call]" && fn.Name != "[text]" || fn.Name == "next" && fn.Owner != nil) {
 				c.errf(funcDecls[fn].Pos, "todavía no: este protocolo espera; espera primero en una función normal")
 			}
 			if fn.Waits && fn.Owner != nil {
@@ -667,6 +678,54 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		prog.Unions = append(prog.Unions, cs[file].module.Unions...)
 	}
 	return prog, errs
+}
+
+func builtinReceiverMethod(owner ir.Type, name string) bool {
+	if a, ok := owner.(*ir.Array); ok {
+		return arrayMethodType(name, a.Elem) != nil
+	}
+	return ir.IsText(owner) && stringMethodType(name, owner) != nil
+}
+
+func (c *checker) extensionNameOverlaps(fn *ir.Func, name string) bool {
+	for _, methods := range c.extensions {
+		if other := methods[name]; other != nil && (c.receiverMatches(fn, other.Owner) || c.receiverMatches(other, fn.Owner)) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *checker) receiverMatches(fn *ir.Func, owner ir.Type) bool {
+	if fn.Owner == owner {
+		return true
+	}
+	// Different interface contracts can only be compared once the concrete
+	// receiver is known, when resolving a call.
+	if len(fn.ReceiverParams) == 0 || owner.Kind() == ir.KInterface {
+		return false
+	}
+	sub := map[*ir.TypeParam]ir.Type{}
+	inferType(fn.Owner, owner, sub)
+	if ir.Substitute(fn.Owner, sub) != owner {
+		return false
+	}
+	args := make([]ir.Type, 0, len(fn.ReceiverParams))
+	for _, p := range fn.ReceiverParams {
+		t := sub[p]
+		if t == nil {
+			return false
+		}
+		args = append(args, t)
+	}
+	if len(freeTypeParams(args)) != 0 {
+		return true
+	}
+	probe := *c
+	probe.headers, probe.errs = false, nil
+	probe.stringableUses = map[stringableUse]bool{}
+	probe.checkConstraints(fn.ReceiverParams, args, syntax.Pos{})
+	return len(probe.errs) == 0
 }
 
 func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
@@ -744,6 +803,13 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 				continue
 			}
 			if f != nil && f != ext || generic != nil {
+				if !c.receiverMatches(ext, owner) {
+					continue
+				}
+				if f == nil && !c.receiverMatches(methodOrigin(generic), owner) {
+					generic = c.specialize(ext, sub)
+					continue
+				}
 				if c.methodAmbiguities == nil {
 					c.methodAmbiguities = map[methodKey]bool{}
 				}

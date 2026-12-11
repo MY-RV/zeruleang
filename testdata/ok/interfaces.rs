@@ -64,6 +64,7 @@ pub(crate) trait Duplicate: 'static {
     fn __zr_tmp_10(&self) -> &dyn Duplicate;
     fn __zr_tmp_11(&mut self) -> &mut dyn Duplicate;
     fn duplicate(&self) -> Self where Self: Sized;
+    fn __zr_self_result(&self) -> ::std::boxed::Box<dyn Duplicate>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Duplicate> {
     fn clone(&self) -> Self { self.__zr_tmp_8() }
@@ -168,6 +169,7 @@ impl Duplicate for Item {
     fn __zr_tmp_10(&self) -> &dyn Duplicate { self }
     fn __zr_tmp_11(&mut self) -> &mut dyn Duplicate { self }
     fn duplicate(&self) -> Item { Item::duplicate(self) }
+    fn __zr_self_result(&self) -> ::std::boxed::Box<dyn Duplicate> { (::std::boxed::Box::new(Item::duplicate(self)) as ::std::boxed::Box<dyn Duplicate>) }
 }
 
 impl Cheaper for Cost {
@@ -179,8 +181,8 @@ impl Cheaper for Cost {
     fn label(&self) -> String { Cost::label(self) }
 }
 
-fn dup<__zr_tmp_16: Duplicate>(x: &__zr_tmp_16) -> ::std::boxed::Box<dyn Duplicate> {
-    return (::std::boxed::Box::new(Duplicate::duplicate(x)) as ::std::boxed::Box<dyn Duplicate>);
+fn dup<__zr_tmp_16: Duplicate + ?Sized>(x: &__zr_tmp_16) -> ::std::boxed::Box<dyn Duplicate> {
+    return Duplicate::__zr_self_result(x);
 }
 
 fn costLabel<__zr_tmp_17: Cheaper + ?Sized>(x: &__zr_tmp_17) -> String {

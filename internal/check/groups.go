@@ -533,6 +533,7 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 	}
 	ctx.returns = append(ctx.returns, r)
 	if !c.st.dead {
+		c.checkCleanup(ctx.scope)
 		if r.Value != nil && r.Value.Type() != ir.Never && r.Value.Type() != ir.Void && r.Value.Type() != ir.Invalid {
 			ctx.hasValue = true
 		}

@@ -67,9 +67,11 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 			}
 			target, targetPkg, targetCfg := "", pkg, cfg
 			if strings.HasPrefix(imp.Path, "./") || strings.HasPrefix(imp.Path, "../") {
-				target = filepath.Join(filepath.Dir(path), filepath.FromSlash(imp.Path))
-				if !strings.HasSuffix(target, ".zr") {
-					target += ".zr"
+				var err error
+				target, targetPkg, targetCfg, err = relativeModule(path, imp.Path, pkg, cfg)
+				if err != nil {
+					report(err.Error())
+					continue
 				}
 			} else if dep, ok := cfg.Deps[imp.Path]; ok {
 				dir, _ := filepath.Abs(filepath.Join(filepath.Dir(cfg.path), filepath.FromSlash(dep)))
@@ -104,6 +106,9 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 	pkg := filepath.Dir(entry)
 	if cfg.path != "" {
 		pkg = filepath.Dir(cfg.path)
+	}
+	if real, err := filepath.EvalSymlinks(pkg); err == nil {
+		pkg = real
 	}
 	load(entry, pkg, cfg)
 	// The checker accepts recovered ASTs, so valid portions still receive diagnostics.

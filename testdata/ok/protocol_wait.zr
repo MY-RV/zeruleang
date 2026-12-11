@@ -1,0 +1,24 @@
+struct Worker {}
+
+Worker.[call]() {
+  t := async { return 1 }
+  t.wait()
+  stdo.line("call")
+}
+
+Worker.[text](): text {
+  t := async { return 1 }
+  t.wait()
+  return "value"
+}
+
+describe(w: Worker): text => "{w}"
+
+main() {
+  w := Worker {}
+  w()
+  stdo.line(describe(w))
+  present: Worker? = Worker {}
+  missing: Worker? = nil
+  stdo.line("{present} {missing}")
+}

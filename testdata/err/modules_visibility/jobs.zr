@@ -1,5 +1,5 @@
 itn struct Job { prv secret: i32; loc local: i32 }
-Job:new(): Job { return Job { secret: 1, local: 2 } }
+itn Job:new(): Job { return Job { secret: 1, local: 2 } }
 prv Job.hidden(): i32 { return this.secret }
 loc Job.fileOnly(): i32 { return this.local }
 prv Job:privateNew(): Job { return Job:new() }

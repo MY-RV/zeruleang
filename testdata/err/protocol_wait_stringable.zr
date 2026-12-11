@@ -1,0 +1,12 @@
+struct Worker {}
+Worker.[text](): text {
+  t := async { return 1 }
+  t.wait()
+  return "value"
+}
+
+describe<T: Stringable>(value: T): text => "{value}"
+
+main() {
+  stdo.line(describe(Worker {})) // ERROR: [text] que espera mediante Stringable
+}

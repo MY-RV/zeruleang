@@ -1,0 +1,2 @@
+extend { len } from "./ops" // ERROR: la extensión len choca con otro método
+main() { n: usize = [1].len() }

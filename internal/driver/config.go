@@ -68,6 +68,37 @@ func readConfig(entry string) (*projectConfig, error) {
 	}
 	return c, nil
 }
+
+// A relative import can cross into a project with its own zerulean.comp.
+func relativeModule(path, name, pkg string, local *projectConfig) (string, string, *projectConfig, error) {
+	target := filepath.Join(filepath.Dir(path), filepath.FromSlash(name))
+	if !strings.HasSuffix(target, ".zr") {
+		target += ".zr"
+	}
+	configPath := target
+	if real, err := filepath.EvalSymlinks(target); err == nil {
+		configPath = real
+	}
+	cfg, err := readConfig(configPath)
+	if err != nil {
+		return target, pkg, local, err
+	}
+	if cfg.path == "" {
+		return target, pkg, local, nil
+	}
+	dir := filepath.Dir(cfg.path)
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
+	}
+	if local.path == "" && dir != pkg {
+		// An explicitly loaded dependency without a manifest keeps its own
+		// identity even when it lives under the importer's project directory.
+		if rel, err := filepath.Rel(dir, pkg); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return target, pkg, local, nil
+		}
+	}
+	return target, dir, cfg, nil
+}
 func (c *projectConfig) manifest(name string, tokio bool) string {
 	if c.Name != "" {
 		name = c.Name

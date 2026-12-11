@@ -423,8 +423,9 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 		c.fieldReassignment(f, s.Target.ExprPos())
 	}
 	if v != nil && op == "=" {
-		for h := range c.st.holes[v] {
+		for h, move := range c.st.holes[v] {
 			if h == path || strings.HasPrefix(h, path+".") {
+				c.checkCleanupReplacement(move, path)
 				delete(c.st.holes[v], h)
 			}
 		}
@@ -502,7 +503,7 @@ func smallField(t ir.Type) bool {
 	if o, ok := t.(*ir.Optional); ok {
 		return smallField(o.Elem)
 	}
-	return ir.IsPrimitive(t) && !ir.IsText(t) || t.Kind() == ir.KEnum
+	return ir.IsPrimitive(t) && !ir.IsText(t) || t.Kind() == ir.KEnum && ir.IsCopy(t)
 }
 func layoutType(t ir.Type) ir.Type {
 	if o, ok := t.(*ir.Optional); ok {

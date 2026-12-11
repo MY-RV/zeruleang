@@ -1,2 +1,0 @@
-extend { inc } from "./ops"
-main() {}

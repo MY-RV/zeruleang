@@ -31,6 +31,7 @@ pub(crate) trait Batch: 'static {
     fn optional(&self, other: &Option<Self>) -> bool where Self: Sized;
     fn own(&self, other: Self) -> bool where Self: Sized;
     fn copies(&self) -> Vec<Self> where Self: Sized;
+    fn __zr_self_result(&self) -> Vec<::std::boxed::Box<dyn Batch>>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Batch> {
     fn clone(&self) -> Self { self.__zr_tmp_0() }
@@ -99,6 +100,7 @@ impl Batch for Item {
     fn optional(&self, other: &Option<Self>) -> bool { Item::optional(self, other) }
     fn own(&self, other: Self) -> bool { Item::own(self, other) }
     fn copies(&self) -> Vec<Item> { Item::copies(self) }
+    fn __zr_self_result(&self) -> Vec<::std::boxed::Box<dyn Batch>> { (Item::copies(self)).into_iter().map(|__zr_tmp_8| (::std::boxed::Box::new(__zr_tmp_8) as ::std::boxed::Box<dyn Batch>)).collect::<Vec<_>>() }
 }
 
 impl MaybeSmall for Small {
@@ -109,20 +111,20 @@ impl MaybeSmall for Small {
     fn optional(&self, other: &Option<Self>) -> bool { Small::optional(self, *other) }
 }
 
-fn staticBatch<__zr_tmp_8: Batch>(x: &__zr_tmp_8) -> bool {
+fn staticBatch<__zr_tmp_9: Batch>(x: &__zr_tmp_9) -> bool {
     return Batch::test(x, &(vec![Batch::__zr_tmp_1(x)])) && Batch::test(x, &(vec![Batch::__zr_tmp_1(x)]));
 }
 
-fn staticOptional<__zr_tmp_9: Batch>(x: &__zr_tmp_9) -> bool {
+fn staticOptional<__zr_tmp_10: Batch>(x: &__zr_tmp_10) -> bool {
     return Batch::optional(x, &Some(Batch::__zr_tmp_1(x))) && !Batch::optional(x, &None);
 }
 
-fn staticOwn<__zr_tmp_10: Batch>(x: &__zr_tmp_10) -> bool {
+fn staticOwn<__zr_tmp_11: Batch>(x: &__zr_tmp_11) -> bool {
     return Batch::own(x, Batch::__zr_tmp_1(x)) && Batch::own(x, Batch::__zr_tmp_1(x));
 }
 
-fn staticCopies<__zr_tmp_11: Batch>(x: &__zr_tmp_11) -> Vec<::std::boxed::Box<dyn Batch>> {
-    return (Batch::copies(x)).into_iter().map(|__zr_tmp_12| (::std::boxed::Box::new(__zr_tmp_12) as ::std::boxed::Box<dyn Batch>)).collect::<Vec<_>>();
+fn staticCopies<__zr_tmp_12: Batch + ?Sized>(x: &__zr_tmp_12) -> Vec<::std::boxed::Box<dyn Batch>> {
+    return Batch::__zr_self_result(x);
 }
 
 fn smallOptional<__zr_tmp_13: MaybeSmall>(x: &__zr_tmp_13) -> bool {

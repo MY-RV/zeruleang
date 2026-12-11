@@ -102,7 +102,7 @@ mod models {
             return self.name.clone();
         }
 
-        pub(crate) fn ready(&self) -> bool {
+        fn ready(&self) -> bool {
             return true;
         }
     }

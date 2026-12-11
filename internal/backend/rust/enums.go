@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-type enumHelpers struct{ data, values, fromKey, fromValue, tableName, staticValue string }
+type enumHelpers struct{ data, values, fromKey, fromValue, tableName, staticValue, ordinal string }
 
 func (h *enumHelpers) table() string { return h.tableName }
 
@@ -17,6 +17,9 @@ func (e *emitter) helpers(en *ir.Enum) *enumHelpers {
 	h := &enumHelpers{data: e.fresh("data"), values: e.fresh("values"), fromKey: e.fresh("from_key"), fromValue: e.fresh("from_value")}
 	h.tableName = e.generatedName(h.data + "_table")
 	h.staticValue = e.generatedName(h.fromValue + "_static")
+	if en.Disposable && en.ValueType != ir.Void {
+		h.ordinal = e.generatedName(h.data + "_ordinal")
+	}
 	e.enumHelpers[en] = h
 	return h
 }
@@ -31,11 +34,14 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 			customString = customString || f.Name == "[text]"
 		}
 	}
-	if customEq {
-		e.line("#[derive(Clone, Copy, Debug)]")
-	} else {
-		e.line("#[derive(Clone, Copy, PartialEq, Eq, Debug)]")
+	derive := "Clone"
+	if !en.Disposable {
+		derive += ", Copy"
 	}
+	if !customEq {
+		derive += ", PartialEq, Eq"
+	}
+	e.line("#[derive(%s, Debug)]", derive)
 	repr := "u8"
 	if len(en.Cases) > 65536 {
 		repr = "usize"
@@ -66,9 +72,24 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 		e.line("&DATA")
 		e.ind--
 		e.line("}")
-		e.line("%sfn %s(self) -> %s {", visibility(en.Vis), h.data, e.rustType(en.ValueType, false))
+		receiver, ordinal := "self", "self as usize"
+		if h.ordinal != "" {
+			e.line("%sfn %s(&self) -> usize {", visibility(en.Vis), h.ordinal)
+			e.ind++
+			e.line("match self {")
+			e.ind++
+			for i, ec := range en.Cases {
+				e.line("Self::%s => %d,", ident(ec.Name), i)
+			}
+			e.ind--
+			e.line("}")
+			e.ind--
+			e.line("}")
+			receiver, ordinal = "&self", "self."+h.ordinal+"()"
+		}
+		e.line("%sfn %s(%s) -> %s {", visibility(en.Vis), h.data, receiver, e.rustType(en.ValueType, false))
 		e.ind++
-		e.line("%s", e.enumTableOwned("Self::"+h.table()+"()[self as usize]", en.ValueType))
+		e.line("%s", e.enumTableOwned("Self::"+h.table()+"()["+ordinal+"]", en.ValueType))
 		e.ind--
 		e.line("}")
 	}
@@ -79,7 +100,12 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	}
 	e.line("%sfn %s() -> &'static [Self; %d] {", visibility(en.Vis), h.values, len(cases))
 	e.ind++
-	e.line("&[%s]", strings.Join(cases, ", "))
+	if en.Disposable {
+		e.line("static VALUES: [%s; %d] = [%s];", name, len(cases), strings.ReplaceAll(strings.Join(cases, ", "), "Self::", name+"::"))
+		e.line("&VALUES")
+	} else {
+		e.line("&[%s]", strings.Join(cases, ", "))
+	}
 	e.ind--
 	e.line("}")
 	e.line("%sfn %s(value: &str) -> (%s<Self>, %s<%s>) {", visibility(en.Vis), h.fromKey, e.optionType, e.optionType, e.errorName())
@@ -367,9 +393,14 @@ func (e *emitter) enumTableOwned(code string, t ir.Type) string {
 	case *ir.Struct:
 		fields := []string{}
 		for i, f := range t.Fields {
-			fields = append(fields, ident(f.Name)+": "+e.enumTableOwned(fmt.Sprintf("(%s).%d", code, i), f.Type))
+			value := e.enumTableOwned(fmt.Sprintf("(%s).%d", code, i), f.Type)
+			fields = append(fields, ident(f.Name)+": "+e.fieldValue(t, f, value))
 		}
 		return e.sharedStructLiteral(t, strings.Join(fields, ", "))
+	case *ir.Enum:
+		if t.Disposable {
+			return "(" + code + ").clone()"
+		}
 	}
 	return code
 }
@@ -426,7 +457,12 @@ func (e *emitter) enumTablePlace(x ir.Expr) (string, bool) {
 	switch x := x.(type) {
 	case *ir.EnumData:
 		en := x.X.Type().(*ir.Enum)
-		return e.declarationName(en) + "::" + e.helpers(en).table() + "()[(" + e.expr(x.X, natural) + ") as usize]", true
+		h := e.helpers(en)
+		value := "(" + e.expr(x.X, natural) + ")"
+		if h.ordinal != "" {
+			return e.declarationName(en) + "::" + h.table() + "()[" + value + "." + h.ordinal + "()]", true
+		}
+		return e.declarationName(en) + "::" + h.table() + "()[" + value + " as usize]", true
 	case *ir.FieldRef:
 		if base, ok := e.enumTablePlace(x.X); ok {
 			st := x.X.Type().(*ir.Struct)

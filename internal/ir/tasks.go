@@ -68,6 +68,77 @@ func FuncWaits(f *Func) bool {
 	return f.Waits
 }
 func Waits(root any) bool {
+	return walkWaits(root, FuncWaits, nil)
+}
+
+// CleanupWaits also tracks synchronous standard input through call edges
+// without inferring async Rust signatures for synchronous reads.
+func CleanupWaits(p *Program) map[*Func]bool {
+	blocking := map[*Func]bool{}
+	bindings := map[*Var][]Expr{}
+	addBinding := func(v *Var, x Expr) {
+		if v != nil && v.Type != nil && v.Type.Kind() == KFunction && x != nil {
+			bindings[v] = append(bindings[v], x)
+		}
+	}
+	for _, f := range p.Funcs {
+		Walk(f.Body, func(node any) bool {
+			switch x := node.(type) {
+			case *Let:
+				addBinding(x.Var, x.Value)
+			case *Assign:
+				addBinding(x.Var, x.Value)
+			}
+			return true
+		})
+	}
+	calls := func(f *Func) bool {
+		for f.Origin != nil {
+			f = f.Origin
+		}
+		return blocking[f]
+	}
+	active := map[Expr]bool{}
+	var invokes func(Expr) bool
+	invokes = func(x Expr) bool {
+		if active[x] {
+			return false
+		}
+		active[x] = true
+		defer delete(active, x)
+		switch x := x.(type) {
+		case *Arrow:
+			return walkWaits(x.Func.Body, calls, invokes)
+		case *FuncRef:
+			return calls(x.Func)
+		case *VarRef:
+			for _, value := range bindings[x.Var] {
+				if invokes(value) {
+					return true
+				}
+			}
+		case *Transfer:
+			return invokes(x.X)
+		case *Clone:
+			return invokes(x.X)
+		case *Cond:
+			return invokes(x.A) || invokes(x.B)
+		}
+		return false
+	}
+	for changed := true; changed; {
+		changed = false
+		for _, f := range p.Funcs {
+			if !blocking[f] && (f.Waits || walkWaits(f.Body, calls, invokes)) {
+				blocking[f] = true
+				changed = true
+			}
+		}
+	}
+	return blocking
+}
+
+func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
 	waits := false
 	Walk(root, func(node any) bool {
 		switch x := node.(type) {
@@ -77,7 +148,7 @@ func Waits(root any) bool {
 			return false
 		case *TaskCall:
 			for _, input := range x.Inputs {
-				waits = waits || Waits(input.Value)
+				waits = waits || walkWaits(input.Value, calls, invokes)
 			}
 			return false
 		case *YieldNext:
@@ -94,8 +165,14 @@ func Waits(root any) bool {
 			}
 		case *TaskJoin:
 			waits = true
+		case *ReadLine:
+			waits = waits || invokes != nil
+		case *Invoke:
+			waits = waits || invokes != nil && invokes(x.Fun)
 		case *Call:
-			waits = waits || FuncWaits(x.Func)
+			waits = waits || calls(x.Func)
+		case *Stringify:
+			waits = waits || calls(x.Method)
 		}
 		return true
 	})

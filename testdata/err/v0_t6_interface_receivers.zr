@@ -1,0 +1,17 @@
+interface Mutable { &update() }
+interface Owner { *finish(): i32 }
+
+struct WrongMutable: Mutable {} // ERROR: update() necesita receptor &
+WrongMutable.update() {}
+struct WrongOwner: Owner {} // ERROR: finish() necesita receptor *
+&WrongOwner.finish(): i32 => 0
+
+struct Value { n: i32 }
+&Value.update() { this.n += 1 }
+*Value.finish(): i32 => this.n
+
+read(x: Mutable) {
+ x.update() // ERROR: préstamo de lectura
+}
+
+main() {}

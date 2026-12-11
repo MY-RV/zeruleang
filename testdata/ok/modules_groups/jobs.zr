@@ -1,10 +1,10 @@
 import { Priority } from "./priority"
 import { JobOptions as Settings } from "./options"
-itn struct Job { name: text, priority: Priority, retries: i32 }
-Job:new({ name: text, priority: Priority = Priority.Normal, retries: i32 = 3 }): Job => Job { name, priority, retries } // WARNING: name se clona
-Job:fromOptions(args: Settings): Job => Job:new(args)
+itn struct Job { itn name: text, itn priority: Priority, itn retries: i32 }
+itn Job:new({ name: text, priority: Priority = Priority.Normal, retries: i32 = 3 }): Job => Job { name, priority, retries } // WARNING: name se clona
+itn Job:fromOptions(args: Settings): Job => Job:new(args)
 prv Job:seed(): i32 => 7
-Job:withSeed({ name: text, retries: i32 = Job:seed() }): Job => Job { name, priority: Priority.Normal, retries } // WARNING: name se clona
+itn Job:withSeed({ name: text, retries: i32 = Job:seed() }): Job => Job { name, priority: Priority.Normal, retries } // WARNING: name se clona
 itn describe(args: Settings): text => "{args.name} {args.priority} {args.retries}"
 itn pair(): { priority: Priority, retries: i32 } => ({ priority: Priority.Normal, retries: 3 })
 itn defaults(): Settings => { return ({ name: "returned", priority: Priority.Normal, retries: 3 }) }

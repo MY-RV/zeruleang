@@ -1,0 +1,28 @@
+interface Rebuild {
+ next(): Self
+ copies(): Self[]
+ *restart(): Self
+ *combine(other: Self): Self
+ value(): i32
+}
+
+struct Counter { n: i32 }
+Counter.next(): Self => Counter { n: this.n + 1 }
+Counter.copies(): Self[] => [clone this]
+*Counter.restart(): Self => Counter { n: 0 }
+*Counter.combine(other: Self): Self => Counter { n: this.n + other.n }
+Counter.value(): i32 => this.n
+
+next(x: Rebuild): Rebuild => x.next()
+nextConcrete<T: Rebuild>(x: T): T => x.next()
+double(x: Rebuild): Rebuild => x.combine(x)
+
+main() {
+ x: Rebuild = Counter { n: 1 }
+ stdo.line(x.next().value())
+ stdo.line(next(x).value())
+ stdo.line(x.copies()[0].value())
+ stdo.line(nextConcrete(Counter { n: 9 }).value())
+ stdo.line(x.restart().value())
+ stdo.line(double(Counter { n: 14 }).value())
+}

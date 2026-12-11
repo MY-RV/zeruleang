@@ -1,1 +1,0 @@
-&i32.inc() { this += 1 } // ERROR: las extensiones van en un archivo .ext.zr

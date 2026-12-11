@@ -21,6 +21,9 @@ func sharedPath(a *ir.SharedAccess) string {
 }
 func sameSharedKey(a, b ir.Expr) bool { return ir.SameSharedKey(a, b) }
 func (e *emitter) sharedHeld(a *ir.SharedAccess) (string, bool) {
+	return e.sharedHeldMode(a, false)
+}
+func (e *emitter) sharedHeldMode(a *ir.SharedAccess, mutable bool) (string, bool) {
 	view, prefix := "", -1
 	for parent, name := range e.disposableViews {
 		if p, ok := parent.(*ir.SharedAccess); ok && sameSharedKey(p.Key, a.Key) && len(a.Fields) > len(p.Fields) && len(p.Fields) > prefix {
@@ -37,10 +40,7 @@ func (e *emitter) sharedHeld(a *ir.SharedAccess) (string, bool) {
 		}
 	}
 	if prefix >= 0 {
-		for _, f := range a.Fields[prefix:] {
-			view += "." + ident(f.Name)
-		}
-		return view, true
+		return e.sharedFieldPlace(view, a, prefix, mutable), true
 	}
 
 	p := sharedPath(a)
@@ -48,18 +48,20 @@ func (e *emitter) sharedHeld(a *ir.SharedAccess) (string, bool) {
 		g := e.sharedLocks[i]
 		gp := sharedPath(g.Access)
 		if sameSharedKey(a.Key, g.Access.Key) && (gp == "" || gp == p || strings.HasPrefix(p, gp+".")) {
-			suffix := strings.TrimPrefix(p, gp)
-			suffix = strings.TrimPrefix(suffix, ".")
-			out := "(*" + g.Name + ")"
-			if suffix != "" {
-				for _, part := range strings.Split(suffix, ".") {
-					out += "." + ident(part)
-				}
-			}
-			return out, true
+			return e.sharedFieldPlace("(*"+g.Name+")", a, len(g.Access.Fields), mutable), true
 		}
 	}
 	return "", false
+}
+func (e *emitter) sharedFieldPlace(base string, a *ir.SharedAccess, start int, mutable bool) string {
+	owner := a.Key.Type().(*ir.Ref).Elem
+	for i, field := range a.Fields {
+		if i >= start {
+			base = e.fieldPlace(base, owner, field, mutable)
+		}
+		owner = field.Type
+	}
+	return base
 }
 func (e *emitter) sharedAcquire(a *ir.SharedAccess) string {
 	p := sharedPath(a)
@@ -76,8 +78,8 @@ func (e *emitter) sharedAcquire(a *ir.SharedAccess) string {
 	}
 	return "crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&" + projection + ", " + quote(name) + "))"
 }
-func (e *emitter) sharedPlace(a *ir.SharedAccess) string {
-	if p, ok := e.sharedHeld(a); ok {
+func (e *emitter) sharedPlace(a *ir.SharedAccess, mutable bool) string {
+	if p, ok := e.sharedHeldMode(a, mutable); ok {
 		return p
 	}
 	return "(*" + e.sharedAcquire(a) + ")"

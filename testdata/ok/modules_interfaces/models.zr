@@ -1,10 +1,10 @@
 itn interface Named { describe(): text }
 itn explicit interface Ready { ready(): bool }
-itn struct Item: Named, Ready { name: text }
-Item.describe(): text => this.name // WARNING: this.name se clona
+itn struct Item: Named, Ready { itn name: text }
+itn Item.describe(): text => this.name // WARNING: this.name se clona
 Item.ready(): bool => true
-itn struct Other { code: i32 }
-Other.describe(): text => "other"
+itn struct Other { itn code: i32 }
+itn Other.describe(): text => "other"
 itn type Shape = Item | Other
 itn show(x: Named): text => x.describe()
 itn make(): Named => Item { name: "made" }

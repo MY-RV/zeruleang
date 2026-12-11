@@ -63,6 +63,7 @@ pub(crate) trait MaybeCopy: 'static {
     fn __zr_tmp_14(&self) -> &dyn MaybeCopy;
     fn __zr_tmp_15(&mut self) -> &mut dyn MaybeCopy;
     fn duplicate(&self) -> Option<Self> where Self: Sized;
+    fn __zr_self_result(&self) -> Option<::std::boxed::Box<dyn MaybeCopy>>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn MaybeCopy> {
     fn clone(&self) -> Self { self.__zr_tmp_12() }
@@ -141,9 +142,10 @@ impl MaybeCopy for Number {
     fn __zr_tmp_14(&self) -> &dyn MaybeCopy { self }
     fn __zr_tmp_15(&mut self) -> &mut dyn MaybeCopy { self }
     fn duplicate(&self) -> Option<Number> { Number::duplicate(self) }
+    fn __zr_self_result(&self) -> Option<::std::boxed::Box<dyn MaybeCopy>> { (Number::duplicate(self)).map(|__zr_tmp_17| (::std::boxed::Box::new(__zr_tmp_17) as ::std::boxed::Box<dyn MaybeCopy>)) }
 }
 
-fn greet<__zr_tmp_17: Greet + ?Sized, __zr_tmp_18: Named + ?Sized>(x: &__zr_tmp_17, other: &__zr_tmp_18) -> String {
+fn greet<__zr_tmp_18: Greet + ?Sized, __zr_tmp_19: Named + ?Sized>(x: &__zr_tmp_18, other: &__zr_tmp_19) -> String {
     return Greet::greet(x, (other).__zr_tmp_6());
 }
 
@@ -158,6 +160,6 @@ fn main() {
     println!("{}", (copied).is_some());
 }
 
-fn copyMaybe<__zr_tmp_19: MaybeCopy>(x: &__zr_tmp_19) -> Option<::std::boxed::Box<dyn MaybeCopy>> {
-    return (MaybeCopy::duplicate(x)).map(|__zr_tmp_20| (::std::boxed::Box::new(__zr_tmp_20) as ::std::boxed::Box<dyn MaybeCopy>));
+fn copyMaybe<__zr_tmp_20: MaybeCopy + ?Sized>(x: &__zr_tmp_20) -> Option<::std::boxed::Box<dyn MaybeCopy>> {
+    return MaybeCopy::__zr_self_result(x);
 }

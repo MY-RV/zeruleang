@@ -1,0 +1,11 @@
+enum E { A = 1, B = 2 }
+
+E.[dispose]() { stdo.line("close {this}") }
+
+struct Owner { value: E }
+
+main() {
+  a := Owner { value: E.A }
+  b := E.B
+  stdo.line("{a.value()} {b()}")
+}

@@ -27,10 +27,6 @@ func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 	case "[iterator]":
 		valid = len(fn.Params) == 0 && fn.Ret != ir.Void && fn.Receiver.Mode == ""
 	case "[dispose]":
-		if fn.Owner.Kind() == ir.KEnum {
-			c.errf(p, "todavía no: [dispose] en un enum; usa un struct")
-			return
-		}
 		valid = len(fn.Params) == 0 && fn.Ret == ir.Void && fn.Receiver.Mode == ""
 	case "[call]":
 		return
@@ -274,9 +270,6 @@ func (c *checker) stringValue(x ir.Expr) ir.Expr {
 	t := x.Type()
 	if o, ok := t.(*ir.Optional); ok {
 		t = o.Elem
-	}
-	if t.Kind() != ir.KInterface && t.Kind() != ir.KTypeParam {
-		return x
 	}
 	if f := c.method(t, "[text]", false); f != nil {
 		return &ir.Stringify{X: x, Method: f}

@@ -1,3 +1,3 @@
 itn interface Named { read(): i32 }
-itn struct User { n: i32 }
-User.read(): i32 => this.n
+itn struct User { itn n: i32 }
+itn User.read(): i32 => this.n

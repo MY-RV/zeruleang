@@ -1,0 +1,32 @@
+interface Counter {
+ &increment()
+ *finish(): i32
+}
+
+struct Total { n: i32 }
+&Total.increment() { this.n += 1 }
+*Total.finish(): i32 => this.n
+
+advance(x: &Counter) { x.increment() }
+finish(x: *Counter): i32 => x.finish()
+
+advanceConcrete<T: Counter>(x: &T) { x.increment() }
+finishConcrete<T: Counter>(x: *T): i32 => x.finish()
+
+main() {
+ x: Counter = Total { n: 1 }
+ advance(x)
+ x.increment()
+ stdo.line(finish(x))
+ y := Total { n: 10 }
+ advanceConcrete(y)
+ stdo.line(finishConcrete(y))
+ z: Counter = Total { n: 20 }
+ stdo.line(z.finish()) // WARNING: z se clona
+ z.increment()
+ stdo.line(z.finish())
+ optional: Counter? = Total { n: 30 }
+ optional?.increment()
+ last := optional?.finish()
+ if last != nil { stdo.line(last) }
+}

@@ -1,3 +1,3 @@
 itn struct Item { value: i32 }
-Item.read(): i32 { return this.value }
+itn Item.read(): i32 { return this.value }
 itn make(): Item { return Item { value: 23 } }

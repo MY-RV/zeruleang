@@ -1,8 +1,3 @@
-struct Worker { n: i32 }
-Worker.[text](): text { // ERROR: todavía no: este protocolo espera
-  t := async { return "value" }
-  return t.result()
-}
 clean() { // ERROR: todavía no: defer que espera
   defer {
     t := async { return 1 }

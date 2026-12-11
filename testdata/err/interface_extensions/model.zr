@@ -1,2 +1,2 @@
-itn struct Item { n: i32 }
-Item.[text](): text => "item:{this.n}"
+itn struct Item { itn n: i32 }
+itn Item.[text](): text => "item:{this.n}"

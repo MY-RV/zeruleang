@@ -6,42 +6,6 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-func substituteSelf(t, self ir.Type) ir.Type {
-	if t == ir.Self {
-		return self
-	}
-	switch t := t.(type) {
-	case *ir.Yield:
-		return ir.YieldOf(substituteSelf(t.Elem, self))
-	case *ir.Async:
-		return ir.AsyncOf(substituteSelf(t.Elem, self))
-	case *ir.Function:
-		ps := make([]*ir.Var, len(t.Params))
-		for i, p := range t.Params {
-			q := *p
-			q.Type = substituteSelf(p.Type, self)
-			ps[i] = &q
-		}
-		return ir.FunctionOf(ps, substituteSelf(t.Ret, self), t.Mode)
-	case *ir.Array:
-		return ir.ArrayOf(substituteSelf(t.Elem, self))
-	case *ir.Optional:
-		return ir.OptionalOf(substituteSelf(t.Elem, self))
-	case *ir.Group:
-		ts := make([]ir.Type, len(t.Types))
-		for n, e := range t.Types {
-			ts[n] = substituteSelf(e, self)
-		}
-		return ir.GroupOf(t.Names, ts)
-	case *ir.Tuple:
-		ts := []ir.Type{}
-		for _, e := range t.Elems {
-			ts = append(ts, substituteSelf(e, self))
-		}
-		return ir.TupleOf(ts...)
-	}
-	return t
-}
 func (c *checker) interfaceSignatures(i *ir.Interface, d *syntax.InterfaceDecl) {
 	c.allowSelf = true
 	defer func() { c.allowSelf = false }()
@@ -57,7 +21,7 @@ func (c *checker) interfaceSignatures(i *ir.Interface, d *syntax.InterfaceDecl) 
 			c.errf(m.Pos, "en una interface escribe método(…), sin tipo receptor")
 			continue
 		}
-		f := &ir.Func{Protocol: m.Protocol, Name: m.Name, Owner: i, Module: i.Module, Vis: i.Vis, Ret: ir.Void, Receiver: &ir.Var{Name: "this", Type: i, Param: true}}
+		f := &ir.Func{Protocol: m.Protocol, Name: m.Name, Owner: i, Module: i.Module, Vis: i.Vis, Ret: ir.Void, Receiver: &ir.Var{Name: "this", Type: i, Mode: m.ReceiverMark, Param: true}}
 		if m.Ret != nil {
 			f.Ret = c.resolveType(m.Ret)
 		}
@@ -157,18 +121,25 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 		if got.Associated || got.Receiver == nil {
 			return fail("%s() necesita un método de instancia", expected.Name)
 		}
-		if got.Receiver.Mode != "" {
-			return fail("%s() necesita receptor prestado", expected.Name)
+		if got.Receiver.Mode != expected.Receiver.Mode {
+			if expected.Receiver.Mode == "" {
+				return fail("%s() necesita receptor prestado; quita la marca delante del tipo", expected.Name)
+			}
+			return fail("%s() necesita receptor %s; pon esa marca delante del tipo", expected.Name, expected.Receiver.Mode)
 		}
 		rank := map[string]int{"prv": -1, "loc": 0, "itn": 1, "pub": 2}
-		if got.Vis == "prv" || rank[got.Vis] < rank[i.Vis] {
-			return fail("%s() tiene visibilidad %s; necesita al menos %s", expected.Name, got.Vis, i.Vis)
+		minimum := i.Vis
+		if i.Explicit {
+			minimum = "loc"
 		}
-		if len(got.Params) != len(expected.Params) || got.Ret != substituteSelf(expected.Ret, selfType(st)) {
+		if rank[got.Vis] < rank[minimum] {
+			return fail("%s() tiene visibilidad %s; necesita al menos %s", expected.Name, got.Vis, minimum)
+		}
+		if len(got.Params) != len(expected.Params) || got.Ret != ir.SubstituteSelf(expected.Ret, selfType(st)) {
 			return fail("firma incompatible de %s(); revisa parámetros y retorno", expected.Name)
 		}
 		for n, param := range expected.Params {
-			if got.Params[n].Type != substituteSelf(param.Type, selfType(st)) || got.Params[n].Mode != param.Mode {
+			if got.Params[n].Type != ir.SubstituteSelf(param.Type, selfType(st)) || got.Params[n].Mode != param.Mode {
 				return fail("firma incompatible de %s(); revisa parámetros y marcas", expected.Name)
 			}
 		}
@@ -329,12 +300,12 @@ func (c *checker) constraintMethod(tp *ir.TypeParam, iface *ir.Interface, name s
 		f := *expected
 		f.Origin = expected
 		f.Owner = tp
-		f.Ret = substituteSelf(expected.Ret, tp)
+		f.Ret = ir.SubstituteSelf(expected.Ret, tp)
 		f.Params = nil
-		f.Receiver = &ir.Var{Name: "this", Type: tp, Param: true, Generic: true}
+		f.Receiver = &ir.Var{Name: "this", Type: tp, Mode: expected.Receiver.Mode, Param: true, Generic: true}
 		for _, old := range expected.Params {
 			p := *old
-			p.Type = substituteSelf(p.Type, tp)
+			p.Type = ir.SubstituteSelf(p.Type, tp)
 			_, p.Generic = p.Type.(*ir.TypeParam)
 			f.Params = append(f.Params, &p)
 		}
@@ -347,7 +318,7 @@ func (c *checker) constraintMethod(tp *ir.TypeParam, iface *ir.Interface, name s
 				offset++
 			}
 			if slot.group != nil {
-				slot.group = substituteSelf(slot.group, tp).(*ir.Group)
+				slot.group = ir.SubstituteSelf(slot.group, tp).(*ir.Group)
 			}
 			c.slots[&f] = append(c.slots[&f], slot)
 		}

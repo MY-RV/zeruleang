@@ -1,0 +1,3 @@
+<T>T[].len(): bool => true
+<T>T[].score(): i32 => 2
+<T: UTF>T[].count(): i32 => 4

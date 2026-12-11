@@ -1,0 +1,5 @@
+import { seed } from "./detail"
+pub struct A { n: i32 }
+pub A:new(): A => A { n: seed() }
+A.f(): i32 => this.n
+pub read(a: A): i32 => a.f()

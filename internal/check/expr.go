@@ -1188,7 +1188,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 		return bad
 	}
 
-	if _, ok := fn.Owner.(*ir.Interface); ok && methodSelf(fn) {
+	if _, ok := fn.Owner.(*ir.Interface); ok && methodSelf(fn) && !ir.ErasableSelfResult(fn) {
 		c.requireConcrete(root(recv))
 		if !staticInterface(recv) {
 			c.errf(e.Pos, "todavía no: métodos con Self mediante una interface dinámica; pasa el tipo concreto")
@@ -1294,7 +1294,12 @@ func (c *checker) call(e *syntax.Call, want ir.Type, task bool) ir.Expr {
 	}
 
 	if i, ok := fn.Owner.(*ir.Interface); ok && ir.HasSelf(fn.Ret) {
-		return &ir.SelfResult{Interface: i, X: out, T: substituteSelf(fn.Ret, i)}
+		result := ir.SubstituteSelf(fn.Ret, i)
+		if ir.ErasableSelfResult(fn) {
+			out.ErasedSelfResult = result
+			return out
+		}
+		return &ir.SelfResult{Interface: i, X: out, T: result}
 	}
 	return out
 }
@@ -1593,7 +1598,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			}
 			if fn != nil {
 				if i, ok := fn.Owner.(*ir.Interface); ok && ir.HasSelf(fn.Ret) {
-					return substituteSelf(fn.Ret, i)
+					return ir.SubstituteSelf(fn.Ret, i)
 				}
 				return c.hintCall(fn, explicit, e.Args)
 			}

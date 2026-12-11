@@ -1,0 +1,5 @@
+import { A } from "./a"
+main() {
+  A:new().f() // ERROR: método f es loc
+  stdo.line(A:new().n) // ERROR: campo n es loc
+}

@@ -1,0 +1,6 @@
+import { A, read } from "./lib/lib"
+extend { twice } from "./lib/ops"
+main() {
+  a := A:new()
+  stdo.line(read(a).twice())
+}

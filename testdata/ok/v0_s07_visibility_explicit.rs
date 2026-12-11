@@ -63,12 +63,27 @@ struct PubPub {
 }
 
 #[derive(Clone, Copy)]
+struct PubLoc {
+    n: i32,
+}
+
+#[derive(Clone, Copy)]
+struct PubItn {
+    n: i32,
+}
+
+#[derive(Clone, Copy)]
 struct ItnItn {
     n: i32,
 }
 
 #[derive(Clone, Copy)]
 struct ItnPub {
+    n: i32,
+}
+
+#[derive(Clone, Copy)]
+struct ItnLoc {
     n: i32,
 }
 
@@ -93,6 +108,18 @@ impl PubPub {
     }
 }
 
+impl PubLoc {
+    fn read(&self) -> i32 {
+        return self.n;
+    }
+}
+
+impl PubItn {
+    pub(crate) fn read(&self) -> i32 {
+        return self.n;
+    }
+}
+
 impl ItnItn {
     pub(crate) fn read(&self) -> i32 {
         return self.n;
@@ -101,6 +128,12 @@ impl ItnItn {
 
 impl ItnPub {
     pub fn read(&self) -> i32 {
+        return self.n;
+    }
+}
+
+impl ItnLoc {
+    fn read(&self) -> i32 {
         return self.n;
     }
 }
@@ -131,6 +164,22 @@ impl PubContract for PubPub {
     fn read(&self) -> i32 { PubPub::read(self) }
 }
 
+impl PubContract for PubLoc {
+    fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn PubContract> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
+    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
+    fn __zr_tmp_2(&self) -> &dyn PubContract { self }
+    fn __zr_tmp_3(&mut self) -> &mut dyn PubContract { self }
+    fn read(&self) -> i32 { PubLoc::read(self) }
+}
+
+impl PubContract for PubItn {
+    fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn PubContract> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
+    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
+    fn __zr_tmp_2(&self) -> &dyn PubContract { self }
+    fn __zr_tmp_3(&mut self) -> &mut dyn PubContract { self }
+    fn read(&self) -> i32 { PubItn::read(self) }
+}
+
 impl ItnContract for ItnItn {
     fn __zr_tmp_4(&self) -> ::std::boxed::Box<dyn ItnContract> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_5(&self) -> Self { ::std::clone::Clone::clone(self) }
@@ -145,6 +194,14 @@ impl ItnContract for ItnPub {
     fn __zr_tmp_6(&self) -> &dyn ItnContract { self }
     fn __zr_tmp_7(&mut self) -> &mut dyn ItnContract { self }
     fn read(&self) -> i32 { ItnPub::read(self) }
+}
+
+impl ItnContract for ItnLoc {
+    fn __zr_tmp_4(&self) -> ::std::boxed::Box<dyn ItnContract> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
+    fn __zr_tmp_5(&self) -> Self { ::std::clone::Clone::clone(self) }
+    fn __zr_tmp_6(&self) -> &dyn ItnContract { self }
+    fn __zr_tmp_7(&mut self) -> &mut dyn ItnContract { self }
+    fn read(&self) -> i32 { ItnLoc::read(self) }
 }
 
 impl LocContract for LocLoc {
@@ -184,4 +241,10 @@ fn main() {
     println!("{}", LocContract::read(::std::convert::AsRef::<dyn LocContract>::as_ref(&value4)));
     let value5: ::std::boxed::Box<dyn LocContract> = ::std::boxed::Box::new(LocPub { n: 5 });
     println!("{}", LocContract::read(::std::convert::AsRef::<dyn LocContract>::as_ref(&value5)));
+    let value6: ::std::boxed::Box<dyn PubContract> = ::std::boxed::Box::new(PubLoc { n: 6 });
+    println!("{}", PubContract::read(::std::convert::AsRef::<dyn PubContract>::as_ref(&value6)));
+    let value7: ::std::boxed::Box<dyn PubContract> = ::std::boxed::Box::new(PubItn { n: 7 });
+    println!("{}", PubContract::read(::std::convert::AsRef::<dyn PubContract>::as_ref(&value7)));
+    let value8: ::std::boxed::Box<dyn ItnContract> = ::std::boxed::Box::new(ItnLoc { n: 8 });
+    println!("{}", ItnContract::read(::std::convert::AsRef::<dyn ItnContract>::as_ref(&value8)));
 }

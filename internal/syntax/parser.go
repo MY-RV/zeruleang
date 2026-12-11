@@ -272,6 +272,8 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 		if ps.at(LSS) {
 			fd.TypeParams = ps.typeParams()
 		}
+	} else if ps.interfaceSignature {
+		fd.ReceiverMark = mark
 	} else if mark != "" {
 		ps.fail(t.Pos, "la marca del receptor necesita Tipo.método(…)")
 	}

@@ -26,6 +26,7 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	e.taskRuntime = options.Runtime
 	e.interfaceClones = map[*ir.Interface]string{}
 	e.interfaceTypedClones = map[*ir.Interface]string{}
+	e.selfResultMethods = map[*ir.Func]string{}
 	e.interfaceViews = map[*ir.Interface][2]string{}
 	e.allInterfaces = p.Interfaces
 	e.hoisted = map[*ir.Var]bool{}
@@ -39,7 +40,9 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	e.captureNames = map[*ir.Var]string{}
 	e.captureOwned = map[*ir.Var]bool{}
 	e.sharedTuples = map[int]bool{}
+	e.movableFields = map[*ir.Struct]map[string]bool{}
 	e.scan(p)
+	e.planFieldChecks(p.Structs)
 	if e.usesText {
 		e.textModule = e.generatedName("__zr_text")
 	}
@@ -324,7 +327,7 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 		e.line("%sstruct %s%s {", visibility(st.Vis), e.declarationName(st), e.genericParams(st.TypeParams))
 		e.ind++
 		for _, f := range st.Fields {
-			e.line("%s%s: %s,", visibility(f.Vis), ident(f.Name), e.rustType(f.Type, false))
+			e.line("%s%s: %s,", visibility(f.Vis), ident(f.Name), e.fieldType(st, f))
 		}
 		e.ind--
 		e.line("}")
@@ -340,7 +343,8 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 				methods = append(methods, f)
 			}
 		}
-		if len(methods) == 0 {
+		fieldsPresent := e.fieldsPresent[st]
+		if len(methods) == 0 && fieldsPresent == "" {
 			continue
 		}
 		e.line("")
@@ -351,6 +355,12 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 				e.line("")
 			}
 			e.fn(f)
+		}
+		if fieldsPresent != "" {
+			if len(methods) > 0 {
+				e.line("")
+			}
+			e.line("pub(crate) fn %s(&self) -> bool { %s }", fieldsPresent, e.completeFields(st, "self"))
 		}
 		e.ind--
 		e.line("}")
@@ -451,8 +461,11 @@ type emitter struct {
 	storageNames         map[*ir.Var]string
 	captureOwned         map[*ir.Var]bool
 	structNames          map[*ir.Struct]string
+	movableFields        map[*ir.Struct]map[string]bool
+	fieldsPresent        map[*ir.Struct]string
 	interfaceClones      map[*ir.Interface]string
 	interfaceTypedClones map[*ir.Interface]string
+	selfResultMethods    map[*ir.Func]string
 	interfaceViews       map[*ir.Interface][2]string
 	allInterfaces        []*ir.Interface
 	protocolNames        map[*ir.Func]string
@@ -483,6 +496,7 @@ func (e *emitter) scan(p *ir.Program) {
 	e.sharedTypes = seen
 	e.enumHelpers = map[*ir.Enum]*enumHelpers{}
 	e.switchLabels = map[*ir.Switch]string{}
+	var takenFields []*ir.FieldRef
 	if len(p.Enums) > 0 {
 		e.usesError = true
 	}
@@ -760,6 +774,16 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(x.X)
 			expr(x.Value)
 		case *ir.FieldRef:
+			if x.Take {
+				takenFields = append(takenFields, x)
+			}
+			if x.NeedsSlot {
+				st := structBase(x.X.Type().(*ir.Struct))
+				if e.movableFields[st] == nil {
+					e.movableFields[st] = map[string]bool{}
+				}
+				e.movableFields[st][x.Field.Name] = true
+			}
 			expr(x.X)
 		case *ir.StructLit:
 			for _, field := range x.Fields {
@@ -1013,6 +1037,11 @@ func (e *emitter) scan(p *ir.Program) {
 			variable(param)
 		}
 		stmt(f.Body)
+	}
+	for _, field := range takenFields {
+		if e.movableField(field.X.Type(), field.Field) {
+			markFieldOwnerMutable(field.X)
+		}
 	}
 }
 
@@ -1340,7 +1369,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 		e.emitDefer(s)
 	case *ir.SharedAssign:
 		e.withShared(s.Target, func() {
-			e.line("%s %s %s;", e.sharedPlace(s.Target), s.Op, e.expr(s.Value, owned))
+			e.line("%s %s %s;", e.sharedPlace(s.Target, true), s.Op, e.expr(s.Value, owned))
 		})
 	case *ir.Let:
 		if s.Value == nil {
@@ -1446,6 +1475,13 @@ func (e *emitter) stmt(s ir.Stmt) {
 		}
 		if s.Protocol != nil {
 			e.protocolAssign(s.Target, s.Protocol, s.Value)
+			return
+		}
+		if s.Op == "=" && e.movableField(s.Target.X.Type(), s.Target.Field) {
+			code, base := e.placeCode(s.Target.X)
+			value := e.fieldValue(s.Target.X.Type(), s.Target.Field, e.storedFunction(s.Value, s.Target.Field))
+			rhs := e.temp()
+			e.line("{ let %s = %s; %s%s.%s = %s; }", rhs, value, code, base, ident(s.Target.Field.Name), rhs)
 			return
 		}
 		if indexedPlace(s.Target) {
@@ -1938,11 +1974,20 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.valueAdapt(code, x.Type(), c)
 	case *ir.Stringify:
+		kind := x.Method.Owner.Kind()
+		waits := ir.FuncWaits(x.Method)
+		if kind != ir.KInterface && kind != ir.KTypeParam && !waits {
+			return e.printable(x.X)
+		}
 		if optional, ok := x.X.Type().(*ir.Optional); ok {
 			name := e.fresh()
 			v := &ir.Var{Name: name, Type: optional.Elem, Borrowed: true}
 			_, v.Generic = optional.Elem.(*ir.TypeParam)
 			value := e.expr(&ir.Call{Func: x.Method, Receiver: &ir.VarRef{Var: v}}, owned)
+			if waits {
+				code := "match (" + e.expr(x.X, view) + ").as_ref() { " + e.some + "(" + name + ") => " + value + ", " + e.none + " => " + e.stringType + "::from(\"nil\") }"
+				return adapt(code, c, false)
+			}
 			code := "(" + e.expr(x.X, view) + ").as_ref().map(|" + name + "| " + value + ").unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
 			return adapt(code, c, true)
 		}
@@ -2298,6 +2343,10 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return name
 	case *ir.FieldRef:
+		if x.Take && e.movableField(x.X.Type(), x.Field) {
+			slot := e.place(x.X) + "." + ident(x.Field.Name)
+			return e.valueAdapt(slot+".take().unwrap()", x.Type(), c)
+		}
 		if code, ok := e.enumTablePlace(x); ok {
 			return e.enumTableRead(code, x.Type(), c)
 		}
@@ -2315,7 +2364,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if fields, ok := e.disposableView(x.X); ok {
 			base = fields
 		}
-		code := base + "." + ident(x.Field.Name)
+		code := e.fieldPlace(base, x.X.Type(), x.Field, false)
 		if x.Type() == ir.String {
 			return adapt(code, c, true)
 		}
@@ -2329,7 +2378,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.StructLit:
 		var fields []string
 		for _, f := range x.Fields {
-			fields = append(fields, ident(f.Field.Name)+": "+e.storedFunction(f.Value, f.Field))
+			fields = append(fields, ident(f.Field.Name)+": "+e.fieldValue(x.Struct, f.Field, e.storedFunction(f.Value, f.Field)))
 		}
 		return e.sharedStructLiteral(x.Struct, strings.Join(fields, ", "))
 	case *ir.Coalesce:
@@ -2387,7 +2436,13 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		if hasPrepare && x.Receiver != nil {
 			name := e.fresh("receiver")
-			prepared = append(prepared, "let "+name+" = "+e.argument(x.Receiver, x.Func.Receiver)+";")
+			var recv string
+			if iface, ok := x.Func.Owner.(*ir.Interface); ok && !x.Func.Extension {
+				recv = e.interfaceCallReceiver(x, iface)
+			} else {
+				recv = e.argument(x.Receiver, x.Func.Receiver)
+			}
+			prepared = append(prepared, "let "+name+" = "+recv+";")
 			v := &ir.Var{Name: name, Type: x.Receiver.Type(), Param: x.Func.Receiver.Mode != "*", Mode: x.Func.Receiver.Mode}
 			copy := *x
 			copy.Receiver = &ir.VarRef{Var: v}
@@ -2446,10 +2501,18 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				}
 			} else if iface, ok := baseFunc(x.Func).Owner.(*ir.Interface); ok && x.Func.Owner.Kind() == ir.KTypeParam {
 				callee = e.declarationName(iface) + "::" + callee
-				args = append([]string{e.argument(x.Receiver, &ir.Var{Type: x.Receiver.Type(), Generic: true})}, args...)
+				mode := x.Func.Receiver.Mode
+				recv := e.argument(x.Receiver, &ir.Var{Type: x.Receiver.Type(), Mode: mode, Generic: true})
+				if mode == "*" {
+					recv = "::std::boxed::Box::new(" + recv + ")"
+				}
+				args = append([]string{recv}, args...)
 			} else if iface, ok := x.Func.Owner.(*ir.Interface); ok {
+				if x.ErasedSelfResult != nil {
+					callee = e.selfResultMethod(x.Func)
+				}
 				callee = e.declarationName(iface) + "::" + callee
-				args = append([]string{e.interfaceArgument(x.Receiver, &ir.Var{Type: iface, Mode: x.Func.Receiver.Mode})}, args...)
+				args = append([]string{e.interfaceCallReceiver(x, iface)}, args...)
 			} else {
 				receiver := e.postfixBase(x.Receiver)
 				if x.Func.Receiver.Mode == "&" {
@@ -2542,10 +2605,10 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			return adapt(code, c, true)
 		}
-		if x.Func.Ret.Kind() == ir.KArray {
+		if x.Type().Kind() == ir.KArray {
 			return arrayAdapt(code, c)
 		}
-		if ir.IsOwned(x.Func.Ret) && x.Func.Ret.Kind() != ir.KStruct && c == view {
+		if ir.IsOwned(x.Type()) && x.Type().Kind() != ir.KStruct && c == view {
 			return "&" + code
 		}
 		return code
@@ -2765,7 +2828,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 // postfixBase mantiene juntas las expresiones que reciben un campo o método.
 func (e *emitter) postfixBase(x ir.Expr) string {
 	if a, ok := x.(*ir.SharedAccess); ok {
-		return e.sharedPlace(a)
+		return e.sharedPlace(a, false)
 	}
 	code := e.expr(x, natural)
 	switch x.(type) {
@@ -2967,7 +3030,7 @@ func (e *emitter) place(x ir.Expr) string     { return e.placeMode(x, true) }
 func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 	switch x := x.(type) {
 	case *ir.SharedAccess:
-		return e.sharedPlace(x)
+		return e.sharedPlace(x, mutable)
 	case *ir.VarRef:
 		if x.Var.MixedView && !mutable {
 			return e.expr(x, view)
@@ -2981,9 +3044,9 @@ func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 		return "(" + e.expr(x.X, natural) + ")." + method + "().unwrap()"
 	case *ir.FieldRef:
 		if fields, ok := e.disposableView(x.X); ok {
-			return fields + "." + ident(x.Field.Name)
+			return e.fieldPlace(fields, x.X.Type(), x.Field, mutable)
 		}
-		return e.placeMode(x.X, mutable) + "." + ident(x.Field.Name)
+		return e.fieldPlace(e.placeMode(x.X, mutable), x.X.Type(), x.Field, mutable)
 	case *ir.Index:
 		if !mutable && (ir.IsText(x.X.Type()) || x.X.Type() == ir.TextRunes) {
 			return e.expr(x, natural)
@@ -3025,7 +3088,7 @@ func (e *emitter) collectNames(b *ir.Block) {
 // stagePlace evalúa los índices de afuera hacia adentro antes del préstamo exclusivo.
 func (e *emitter) stagePlace(x ir.Expr) string {
 	if f, ok := x.(*ir.FieldRef); ok {
-		return e.stagePlace(f.X) + "." + ident(f.Field.Name)
+		return e.fieldPlace(e.stagePlace(f.X), f.X.Type(), f.Field, true)
 	}
 	if index, ok := x.(*ir.Index); ok {
 		base := e.stagePlace(index.X)
@@ -3041,7 +3104,7 @@ func (e *emitter) stagePlace(x ir.Expr) string {
 func (e *emitter) placeCode(x ir.Expr) (string, string) {
 	if f, ok := x.(*ir.FieldRef); ok {
 		code, base := e.placeCode(f.X)
-		return code, base + "." + ident(f.Field.Name)
+		return code, e.fieldPlace(base, f.X.Type(), f.Field, true)
 	}
 	if index, ok := x.(*ir.Index); ok {
 		code, base := e.placeCode(index.X)

@@ -1,0 +1,26 @@
+struct Input {}
+Input.[dispose]() { stdi.line() } // ERROR: [dispose] no puede esperar
+
+read(): text? => stdi.line()
+struct Indirect {}
+Indirect.[dispose]() { read() } // ERROR: [dispose] no puede esperar
+
+struct Callback {}
+Callback.[dispose]() { // ERROR: [dispose] no puede esperar
+  f := () => stdi.line()
+  f()
+}
+
+struct NamedCallback {}
+NamedCallback.[dispose]() { // ERROR: [dispose] no puede esperar
+  f := read
+  f()
+}
+
+struct Task {}
+Task.[dispose]() { // ERROR: [dispose] no puede esperar
+  t := async { return 1 }
+  t.wait()
+}
+
+main() {}

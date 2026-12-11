@@ -274,6 +274,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 				r.Value = c.ownedExpr(s.Value, ir.Invalid)
 				c.fn.Ret = r.Value.Type()
 				r.Value = c.consume(r.Value, "return", s.Pos)
+				c.checkCleanup(nil)
 				c.st.dead = true
 				return r
 			}
@@ -299,6 +300,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 				}
 			}
 		}
+		c.checkCleanup(nil)
 		c.st.dead = true
 		return r
 
@@ -316,6 +318,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 						c.errf(s.Pos, "break no sale de un defer")
 					}
 
+					c.checkCleanup(ctx.scope)
 					st := c.st.copy()
 					st.dead = false
 					ctx.exits = append(ctx.exits, st)
@@ -341,6 +344,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 				if !c.deferAllows(ctx) {
 					c.errf(s.Pos, "break no sale de un defer")
 				}
+				c.checkCleanup(ctx.scope)
 				ctx.exits = append(ctx.exits, c.st.copy())
 				c.st.dead = true
 				if ctx.want != ir.Void {
@@ -369,6 +373,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		if c.deferDepth > 0 && lc.depth <= c.deferLoops[len(c.deferLoops)-1] {
 			c.errf(s.Pos, "break y continue no salen de un defer")
 		}
+		c.checkCleanup(lc.scope)
 		if s.Tok == syntax.BREAK {
 			if result := lc.result; result != nil && result.valueRequired && !c.st.dead {
 				msg := "break deja el for sin valor; usa return para entregarlo"
@@ -545,6 +550,9 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	}
 	if op == "=" {
 		delete(c.st.moved, vi.v)
+		for _, move := range c.st.holes[vi.v] {
+			c.checkCleanupReplacement(move, "")
+		}
 		delete(c.st.holes, vi.v)
 		c.markInitialized(vi.v)
 		c.invalidate(vi.v)
@@ -680,7 +688,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 		named.depth--
 		defer func() { c.closeReturn(named) }()
 	}
-	lc := &loopCtx{label: s.Label, depth: len(c.loops) + 1, lexicalDepth: len(c.blockScopes), result: result}
+	lc := &loopCtx{label: s.Label, depth: len(c.loops) + 1, lexicalDepth: len(c.blockScopes), result: result, scope: c.scope}
 	out := &ir.Loop{Label: s.Label}
 	if named != nil {
 		named.label = s.Label

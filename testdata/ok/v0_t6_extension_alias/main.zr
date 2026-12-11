@@ -1,0 +1,7 @@
+extend { len as specialLen, score as genericScore, count } from "./generic"
+extend { score, count } from "./concrete"
+main() {
+  xs := [1]
+  n: usize = xs.len()
+  stdo.line("{n} {xs.specialLen()} {xs.genericScore()} {xs.score()} {xs.count()}")
+}

@@ -1,0 +1,6 @@
+extend { inc } from "./ops"
+main() {
+  n := 1
+  n.inc()
+  stdo.line(n)
+}

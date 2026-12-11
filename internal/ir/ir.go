@@ -200,7 +200,10 @@ func isCopy(t Type, contained bool) bool {
 		}
 		return true
 	}
-	return t.Kind() == KTextUnit || t == Bool || t == Rune || IsNumeric(t) || t.Kind() == KEnum
+	if en, ok := t.(*Enum); ok {
+		return !en.Disposable
+	}
+	return t.Kind() == KTextUnit || t == Bool || t == Rune || IsNumeric(t)
 }
 
 // Bits: tamaño de un entero.
@@ -522,12 +525,13 @@ type CallPreparation struct {
 }
 
 type Call struct {
-	Prepare  []CallPreparation
-	ArgTemps map[int]*Var
-	Checked  bool
-	Receiver Expr
-	Func     *Func
-	Args     []Expr
+	ErasedSelfResult Type
+	Prepare          []CallPreparation
+	ArgTemps         map[int]*Var
+	Checked          bool
+	Receiver         Expr
+	Func             *Func
+	Args             []Expr
 }
 
 // Cond: c ? a : b
@@ -570,7 +574,12 @@ func (e *Interp) Type() Type {
 func (e *VarRef) Type() Type { return e.Var.Type }
 func (e *Binary) Type() Type { return e.T }
 func (e *Unary) Type() Type  { return e.X.Type() }
-func (e *Call) Type() Type   { return e.Func.Ret }
+func (e *Call) Type() Type {
+	if e.ErasedSelfResult != nil {
+		return e.ErasedSelfResult
+	}
+	return e.Func.Ret
+}
 func (e *Cond) Type() Type {
 	if e.A.Type() == Never {
 		return e.B.Type()
@@ -655,8 +664,10 @@ func (e *Push) Type() Type     { return Void }
 func IsOwned(t Type) bool      { return !IsCopy(t) && t != Invalid && t != Void && t != Never }
 
 type FieldRef struct {
-	X     Expr
-	Field *Field
+	X         Expr
+	Field     *Field
+	Take      bool // this use moves the field
+	NeedsSlot bool // this field lies under a destructor
 }
 
 func (e *FieldRef) Type() Type { return e.Field.Type }
@@ -740,11 +751,12 @@ type Sequence struct{ Stmts []Stmt }
 func (*Sequence) isStmt() {}
 
 type Enum struct {
-	Module    *Module
-	Vis       string
-	Name      string
-	Cases     []*EnumCase
-	ValueType Type
+	Module     *Module
+	Vis        string
+	Name       string
+	Cases      []*EnumCase
+	ValueType  Type
+	Disposable bool
 }
 type EnumCase struct {
 	Enum  *Enum
@@ -1103,7 +1115,7 @@ func instanceSmall(st *Struct) bool {
 		if o, ok := t.(*Optional); ok {
 			return small(o.Elem)
 		}
-		return IsPrimitive(t) && !IsText(t) || t.Kind() == KEnum
+		return IsPrimitive(t) && !IsText(t) || t.Kind() == KEnum && IsCopy(t)
 	}
 	for _, f := range st.Fields {
 		if !small(f.Type) {

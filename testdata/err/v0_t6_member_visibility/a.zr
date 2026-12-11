@@ -1,0 +1,3 @@
+pub struct A { n: i32 }
+pub A:new(): A => A { n: 0 }
+A.f() {}

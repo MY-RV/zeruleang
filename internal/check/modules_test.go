@@ -38,8 +38,8 @@ itn value(): i32 { return 7 }
 main() { j := Work:new(); stdo.line(j.read()) }`)
 	b := moduleFile(t, "jobs.zr", `import { value } from "./main"
 itn struct Job { prv id: i32 }
-Job:new(): Job { return Job { id: value() } }
-Job.read(): i32 { return this.id }`)
+itn Job:new(): Job { return Job { id: value() } }
+itn Job.read(): i32 { return this.id }`)
 	a.Imports[0].Target = b
 	b.Imports[0].Target = a
 	p, errs := CheckProgram([]*syntax.File{a, b})

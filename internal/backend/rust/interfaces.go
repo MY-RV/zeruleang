@@ -24,6 +24,37 @@ func selfMethod(f *ir.Func) bool {
 	}
 	return false
 }
+
+func interfaceReceiver(f *ir.Func) string {
+	switch f.Receiver.Mode {
+	case "&":
+		return "&mut self"
+	case "*":
+		return "self: ::std::boxed::Box<Self>"
+	default:
+		return "&self"
+	}
+}
+
+func (e *emitter) selfResultMethod(f *ir.Func) string {
+	f = baseFunc(f)
+	if e.selfResultMethods[f] == "" {
+		e.selfResultMethods[f] = e.generatedName("__zr_self_result")
+	}
+	return e.selfResultMethods[f]
+}
+
+func (e *emitter) interfaceCallReceiver(call *ir.Call, iface *ir.Interface) string {
+	mode := call.Func.Receiver.Mode
+	if mode == "*" && call.ErasedSelfResult == nil && selfMethod(call.Func) {
+		if clone, ok := call.Receiver.(*ir.Clone); ok {
+			receiver := e.selfArgumentValue(&ir.SelfArgument{X: clone, Interface: iface})
+			return "::std::boxed::Box::new(" + receiver + ")"
+		}
+	}
+	return e.interfaceArgument(call.Receiver, &ir.Var{Type: iface, Mode: mode})
+}
+
 func (e *emitter) trait(i *ir.Interface) {
 	name := e.declarationName(i)
 	clone := e.interfaceClone(i)
@@ -35,7 +66,7 @@ func (e *emitter) trait(i *ir.Interface) {
 	e.line("fn %s(&self) -> &dyn %s;", e.interfaceView(i, false), name)
 	e.line("fn %s(&mut self) -> &mut dyn %s;", e.interfaceView(i, true), name)
 	for _, f := range i.Methods {
-		args := []string{"&self"}
+		args := []string{interfaceReceiver(f)}
 		for _, p := range f.Params {
 			args = append(args, ident(p.Name)+": "+e.paramType(p))
 		}
@@ -48,6 +79,9 @@ func (e *emitter) trait(i *ir.Interface) {
 			bound = " where Self: Sized"
 		}
 		e.line("fn %s(%s)%s%s;", e.funcName(f), strings.Join(args, ", "), ret, bound)
+		if ir.ErasableSelfResult(f) {
+			e.line("fn %s(%s) -> %s;", e.selfResultMethod(f), strings.Join(args, ", "), e.rustType(ir.SubstituteSelf(f.Ret, i), false))
+		}
 	}
 	e.ind--
 	e.line("}")
@@ -78,9 +112,9 @@ func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 		if got == nil {
 			continue
 		}
-		args := []string{"&self"}
+		args := []string{interfaceReceiver(want)}
 		receiver := "self"
-		if st.Kind() == ir.KEnum && !got.Extension {
+		if want.Receiver.Mode == "*" || st.Kind() == ir.KEnum && ir.IsCopy(st) && !got.Extension {
 			receiver = "*self"
 		}
 		values := []string{receiver}
@@ -112,6 +146,11 @@ func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 			callee = e.extensionPath(got) + "::" + e.funcName(got)
 		}
 		e.line("fn %s(%s)%s { %s(%s) }", e.funcName(want), strings.Join(args, ", "), ret, callee, strings.Join(values, ", "))
+		if ir.ErasableSelfResult(want) {
+			call := callee + "(" + strings.Join(values, ", ") + ")"
+			result := e.selfResult(call, want.Ret, i)
+			e.line("fn %s(%s) -> %s { %s }", e.selfResultMethod(want), strings.Join(args, ", "), e.rustType(ir.SubstituteSelf(want.Ret, i), false), result)
+		}
 	}
 	e.ind--
 	e.line("}")
@@ -158,7 +197,11 @@ func (e *emitter) interfaceArgument(x ir.Expr, p *ir.Var) string {
 		return e.varName(ref.Var)
 	}
 	if p.Mode == "&" {
-		return "::std::convert::AsMut::<dyn " + e.declarationName(p.Type.(*ir.Interface)) + ">::as_mut(&mut (" + e.place(x) + "))"
+		place := e.place(x)
+		if ref, ok := x.(*ir.VarRef); ok && ref.Var.Borrowed {
+			place = "*" + place
+		}
+		return "::std::convert::AsMut::<dyn " + e.declarationName(p.Type.(*ir.Interface)) + ">::as_mut(&mut (" + place + "))"
 	}
 	return "::std::convert::AsRef::<dyn " + e.declarationName(p.Type.(*ir.Interface)) + ">::as_ref(" + e.expr(x, view) + ")"
 }
@@ -284,8 +327,15 @@ func (e *emitter) interfaceBox(i *ir.Interface) {
 	e.line("fn %s(&self) -> &dyn %s { &**self }", e.interfaceView(i, false), name)
 	e.line("fn %s(&mut self) -> &mut dyn %s { &mut **self }", e.interfaceView(i, true), name)
 	for _, f := range i.Methods {
-		args := []string{"&self"}
-		values := []string{"&**self"}
+		args := []string{interfaceReceiver(f)}
+		receiver := "&**self"
+		switch f.Receiver.Mode {
+		case "&":
+			receiver = "&mut **self"
+		case "*":
+			receiver = "*self"
+		}
+		values := []string{receiver}
 		for _, p := range f.Params {
 			args = append(args, ident(p.Name)+": "+e.paramType(p))
 			values = append(values, ident(p.Name))

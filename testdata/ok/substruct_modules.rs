@@ -83,11 +83,11 @@ mod model {
 
     #[derive(Clone)]
     pub(crate) struct Usuario {
-        pub(crate) nombre: String,
+        nombre: String,
         secreto: Usuario_secreto,
         pub(crate) direccion: Usuario_direccion2,
-        pub(crate) vacio: Usuario_vacio,
-        pub(crate) nullable: Option<Usuario_nullable>,
+        vacio: Usuario_vacio,
+        nullable: Option<Usuario_nullable>,
     }
 
     #[derive(Clone, Copy)]
@@ -113,7 +113,7 @@ mod model {
 
     #[derive(Clone, Copy)]
     pub(crate) struct Usuario_nullable {
-        pub(crate) valor: i32,
+        valor: i32,
     }
 
     impl Usuario {

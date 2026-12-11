@@ -1,2 +1,2 @@
-itn struct Remote { value: i32 }
+itn struct Remote { itn value: i32 }
 itn read(item: Remote): i32 { return item.value }
