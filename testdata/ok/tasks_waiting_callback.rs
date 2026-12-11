@@ -695,9 +695,12 @@ mod zr_rt {
         };
         WorkerPool { join: Mutex::new(Some(Box::new(join))) }
     }
-    type ArrowFuture<'a, R> = Pin<Box<dyn Future<Output = R> + 'a>>;
-    // AsyncFn lends its captures to each call. Erase that future, preserving the
-    // same lifetime as the argument reborrows and the borrow of the callable.
+    pub(crate) type ArrowFuture<'a, R> = Pin<Box<dyn Future<Output = R> + Send + 'a>>;
+    type LocalArrowFuture<'a, R> = Pin<Box<dyn Future<Output = R> + 'a>>;
+    // Send callbacks move a fresh copy of each capture and input into the
+    // returned future. Rust stable cannot put a Send bound on an AsyncFn's
+    // anonymous return future, so borrowing callbacks retain the lending
+    // AsyncFn representation below.
     pub(crate) trait ArrowOnce<A, R> {
         fn call_once<'a>(self: Box<Self>, args: A) -> ArrowFuture<'a, R> where Self: 'a, A: 'a, R: 'a;
     }
@@ -707,18 +710,42 @@ mod zr_rt {
     pub(crate) trait Arrow<A, R>: ArrowMut<A, R> {
         fn call<'a>(&'a self, args: A) -> ArrowFuture<'a, R> where A: 'a, R: 'a;
     }
-    impl<A, R, F: ::std::ops::AsyncFnOnce(A) -> R> ArrowOnce<A, R> for F {
+    impl<A, R, F: FnOnce(A) -> ArrowFuture<'static, R> + Send> ArrowOnce<A, R> for F {
         fn call_once<'a>(self: Box<Self>, args: A) -> ArrowFuture<'a, R> where Self: 'a, A: 'a, R: 'a {
+            (*self)(args)
+        }
+    }
+    impl<A, R, F: FnMut(A) -> ArrowFuture<'static, R> + Send> ArrowMut<A, R> for F {
+        fn call_mut<'a>(&'a mut self, args: A) -> ArrowFuture<'a, R> where A: 'a, R: 'a {
+            self(args)
+        }
+    }
+    impl<A, R, F: Fn(A) -> ArrowFuture<'static, R> + Send> Arrow<A, R> for F {
+        fn call<'a>(&'a self, args: A) -> ArrowFuture<'a, R> where A: 'a, R: 'a {
+            self(args)
+        }
+    }
+    pub(crate) trait LocalArrowOnce<A, R> {
+        fn call_once<'a>(self: Box<Self>, args: A) -> LocalArrowFuture<'a, R> where Self: 'a, A: 'a, R: 'a;
+    }
+    pub(crate) trait LocalArrowMut<A, R>: LocalArrowOnce<A, R> {
+        fn call_mut<'a>(&'a mut self, args: A) -> LocalArrowFuture<'a, R> where A: 'a, R: 'a;
+    }
+    pub(crate) trait LocalArrow<A, R>: LocalArrowMut<A, R> {
+        fn call<'a>(&'a self, args: A) -> LocalArrowFuture<'a, R> where A: 'a, R: 'a;
+    }
+    impl<A, R, F: ::std::ops::AsyncFnOnce(A) -> R> LocalArrowOnce<A, R> for F {
+        fn call_once<'a>(self: Box<Self>, args: A) -> LocalArrowFuture<'a, R> where Self: 'a, A: 'a, R: 'a {
             Box::pin(async move { (*self)(args).await })
         }
     }
-    impl<A, R, F: ::std::ops::AsyncFnMut(A) -> R> ArrowMut<A, R> for F {
-        fn call_mut<'a>(&'a mut self, args: A) -> ArrowFuture<'a, R> where A: 'a, R: 'a {
+    impl<A, R, F: ::std::ops::AsyncFnMut(A) -> R> LocalArrowMut<A, R> for F {
+        fn call_mut<'a>(&'a mut self, args: A) -> LocalArrowFuture<'a, R> where A: 'a, R: 'a {
             Box::pin(async move { self(args).await })
         }
     }
-    impl<A, R, F: ::std::ops::AsyncFn(A) -> R> Arrow<A, R> for F {
-        fn call<'a>(&'a self, args: A) -> ArrowFuture<'a, R> where A: 'a, R: 'a {
+    impl<A, R, F: ::std::ops::AsyncFn(A) -> R> LocalArrow<A, R> for F {
+        fn call<'a>(&'a self, args: A) -> LocalArrowFuture<'a, R> where A: 'a, R: 'a {
             Box::pin(async move { self(args).await })
         }
     }
@@ -784,45 +811,45 @@ async fn round() -> i32 {
         crate::zr_rt::launch_task!(move || async move {
             '__zr_blk_8: {
                 let xs: Vec<i32> = vec![1];
-                let result: Vec<i32> = { let __zr_tmp_11 = &(xs); let mut __zr_tmp_9 = __zr_tmp_11.iter().cloned(); let __zr_tmp_12 = &((::std::boxed::Box::new(async |(n,): (i32,)| { {
-                    let (value, err) = (match (__zr_capture_7).wait_copy().await { ::std::result::Result::Ok(__zr_value_13) => (Some(__zr_value_13), None), ::std::result::Result::Err(__zr_error_14) => (None, Some(__zr_error_14)) });
+                let result: Vec<i32> = { let __zr_tmp_11 = &(xs); let mut __zr_tmp_9 = __zr_tmp_11.iter().cloned(); let __zr_tmp_12 = &((::std::boxed::Box::new(|(n,): (i32,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_13 = (__zr_capture_7).clone(); let __zr_arrow_arg_14 = n; ::std::boxed::Box::pin(async move { {
+                    let (value, err) = (match (__zr_arrow_capture_13).wait_copy().await { ::std::result::Result::Ok(__zr_value_15) => (Some(__zr_value_15), None), ::std::result::Result::Err(__zr_error_16) => (None, Some(__zr_error_16)) });
                     if (err).is_some() {
                         crate::zr_rt::fail(&((err).as_ref().unwrap()).to_string());
                     }
-                    return n + (value).unwrap();
-                } }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_15 = ::std::vec::Vec::new(); while let Some(__zr_tmp_10) = __zr_tmp_9.next() { __zr_tmp_15.push(crate::zr_rt::execute((__zr_tmp_12).call((__zr_tmp_10,)))); } __zr_tmp_15 };
+                    return __zr_arrow_arg_14 + (value).unwrap();
+                } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_17 = ::std::vec::Vec::new(); while let Some(__zr_tmp_10) = __zr_tmp_9.next() { __zr_tmp_17.push(crate::zr_rt::execute((__zr_tmp_12).call((__zr_tmp_10,)))); } __zr_tmp_17 };
                 break '__zr_blk_8 (result)[(0) as usize];
             }
         })
     };
     let alias: crate::zr_rt::Task<i32> = (*(&a)).clone();
     let c: crate::zr_rt::Task<i32> = {
-        let mut __zr_capture_17 = gate;
-        let mut __zr_capture_18 = alias;
+        let mut __zr_capture_19 = gate;
+        let mut __zr_capture_20 = alias;
         crate::zr_rt::launch_task!(move || async move {
-            '__zr_blk_19: {
-                '__zr_acquire_20: {
-                    let __zr_key_21 = (__zr_capture_17).clone();
-                    let __zr_held_22 = match crate::zr_rt::Storage::lock(&(**(__zr_key_21).inner).entered, "gate.entered", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_20 };
-                    let mut __zr_lock_23 = crate::zr_rt::SharedGuard::new(__zr_held_22);
-                    let __zr_locked_24 = &mut *__zr_lock_23;
+            '__zr_blk_21: {
+                '__zr_acquire_22: {
+                    let __zr_key_23 = (__zr_capture_19).clone();
+                    let __zr_held_24 = match crate::zr_rt::Storage::lock(&(**(__zr_key_23).inner).entered, "gate.entered", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_22 };
+                    let mut __zr_lock_25 = crate::zr_rt::SharedGuard::new(__zr_held_24);
+                    let __zr_locked_26 = &mut *__zr_lock_25;
                     {
-                        (*__zr_locked_24) = true;
+                        (*__zr_locked_26) = true;
                     }
                 };
                 let xs: Vec<i32> = vec![2];
-                let result: Vec<i32> = { let __zr_tmp_27 = &(xs); let mut __zr_tmp_25 = __zr_tmp_27.iter().cloned(); let __zr_tmp_28 = &((::std::boxed::Box::new(async |(n,): (i32,)| { {
-                    let (value, err) = (match (__zr_capture_18).wait_copy().await { ::std::result::Result::Ok(__zr_value_29) => (Some(__zr_value_29), None), ::std::result::Result::Err(__zr_error_30) => (None, Some(__zr_error_30)) });
+                let result: Vec<i32> = { let __zr_tmp_29 = &(xs); let mut __zr_tmp_27 = __zr_tmp_29.iter().cloned(); let __zr_tmp_30 = &((::std::boxed::Box::new(|(n,): (i32,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_31 = (__zr_capture_20).clone(); let __zr_arrow_arg_32 = n; ::std::boxed::Box::pin(async move { {
+                    let (value, err) = (match (__zr_arrow_capture_31).wait_copy().await { ::std::result::Result::Ok(__zr_value_33) => (Some(__zr_value_33), None), ::std::result::Result::Err(__zr_error_34) => (None, Some(__zr_error_34)) });
                     if (err).is_some() {
                         crate::zr_rt::fail(&((err).as_ref().unwrap()).to_string());
                     }
-                    return n + (value).unwrap();
-                } }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_31 = ::std::vec::Vec::new(); while let Some(__zr_tmp_26) = __zr_tmp_25.next() { __zr_tmp_31.push(crate::zr_rt::execute((__zr_tmp_28).call((__zr_tmp_26,)))); } __zr_tmp_31 };
-                break '__zr_blk_19 (result)[(0) as usize];
+                    return __zr_arrow_arg_32 + (value).unwrap();
+                } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_35 = ::std::vec::Vec::new(); while let Some(__zr_tmp_28) = __zr_tmp_27.next() { __zr_tmp_35.push(crate::zr_rt::execute((__zr_tmp_30).call((__zr_tmp_28,)))); } __zr_tmp_35 };
+                break '__zr_blk_21 (result)[(0) as usize];
             }
         })
     };
-    let (n, err) = (match (c).wait_copy().await { ::std::result::Result::Ok(__zr_value_33) => (Some(__zr_value_33), None), ::std::result::Result::Err(__zr_error_34) => (None, Some(__zr_error_34)) });
+    let (n, err) = (match (c).wait_copy().await { ::std::result::Result::Ok(__zr_value_37) => (Some(__zr_value_37), None), ::std::result::Result::Err(__zr_error_38) => (None, Some(__zr_error_38)) });
     if (err).is_some() {
         crate::zr_rt::fail(&((err).as_ref().unwrap()).to_string());
     }
@@ -833,52 +860,52 @@ async fn chain() -> i32 {
     let gate: crate::zr_rt::Shared<Gate> = crate::zr_rt::Shared::new(Gate { entered: false });
     let peer: crate::zr_rt::Shared<Gate> = (gate).clone();
     let mut current: crate::zr_rt::Task<i32> = {
-        let mut __zr_capture_35 = peer;
+        let mut __zr_capture_39 = peer;
         crate::zr_rt::thread(move || async move {
-            '__zr_blk_36: {
-                while !{ let __zr_read_key_37 = (__zr_capture_35).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_37).inner).entered, "__zr_read_key_37.entered")); let value = (*guard).clone(); value } {
+            '__zr_blk_40: {
+                while !{ let __zr_read_key_41 = (__zr_capture_39).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_41).inner).entered, "__zr_read_key_41.entered")); let value = (*guard).clone(); value } {
                 }
-                break '__zr_blk_36 0;
+                break '__zr_blk_40 0;
             }
         })
     };
     for i in 0..32 {
         let prior: crate::zr_rt::Task<i32> = (*(&current)).clone();
         current = {
-            let mut __zr_capture_38 = prior;
+            let mut __zr_capture_42 = prior;
             crate::zr_rt::launch_task!(move || async move {
-                '__zr_blk_39: {
+                '__zr_blk_43: {
                     let xs: Vec<i32> = vec![1];
-                    let result: Vec<i32> = { let __zr_tmp_42 = &(xs); let mut __zr_tmp_40 = __zr_tmp_42.iter().cloned(); let __zr_tmp_43 = &((::std::boxed::Box::new(async |(n,): (i32,)| { {
-                        let (value, err) = (match (__zr_capture_38).wait_copy().await { ::std::result::Result::Ok(__zr_value_44) => (Some(__zr_value_44), None), ::std::result::Result::Err(__zr_error_45) => (None, Some(__zr_error_45)) });
+                    let result: Vec<i32> = { let __zr_tmp_46 = &(xs); let mut __zr_tmp_44 = __zr_tmp_46.iter().cloned(); let __zr_tmp_47 = &((::std::boxed::Box::new(|(n,): (i32,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_48 = (__zr_capture_42).clone(); let __zr_arrow_arg_49 = n; ::std::boxed::Box::pin(async move { {
+                        let (value, err) = (match (__zr_arrow_capture_48).wait_copy().await { ::std::result::Result::Ok(__zr_value_50) => (Some(__zr_value_50), None), ::std::result::Result::Err(__zr_error_51) => (None, Some(__zr_error_51)) });
                         if (err).is_some() {
                             crate::zr_rt::fail(&((err).as_ref().unwrap()).to_string());
                         }
-                        return (value).unwrap() + n;
-                    } }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_46 = ::std::vec::Vec::new(); while let Some(__zr_tmp_41) = __zr_tmp_40.next() { __zr_tmp_46.push(crate::zr_rt::execute((__zr_tmp_43).call((__zr_tmp_41,)))); } __zr_tmp_46 };
-                    break '__zr_blk_39 (result)[(0) as usize];
+                        return (value).unwrap() + __zr_arrow_arg_49;
+                    } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_52 = ::std::vec::Vec::new(); while let Some(__zr_tmp_45) = __zr_tmp_44.next() { __zr_tmp_52.push(crate::zr_rt::execute((__zr_tmp_47).call((__zr_tmp_45,)))); } __zr_tmp_52 };
+                    break '__zr_blk_43 (result)[(0) as usize];
                 }
             })
         };
     }
     let release: crate::zr_rt::Task<()> = {
-        let mut __zr_capture_48 = gate;
+        let mut __zr_capture_54 = gate;
         crate::zr_rt::launch_task!(move || async move {
-            '__zr_blk_49: {
-                '__zr_acquire_50: {
-                    let __zr_key_51 = (__zr_capture_48).clone();
-                    let __zr_held_52 = match crate::zr_rt::Storage::lock(&(**(__zr_key_51).inner).entered, "gate.entered", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_50 };
-                    let mut __zr_lock_53 = crate::zr_rt::SharedGuard::new(__zr_held_52);
-                    let __zr_locked_54 = &mut *__zr_lock_53;
+            '__zr_blk_55: {
+                '__zr_acquire_56: {
+                    let __zr_key_57 = (__zr_capture_54).clone();
+                    let __zr_held_58 = match crate::zr_rt::Storage::lock(&(**(__zr_key_57).inner).entered, "gate.entered", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_56 };
+                    let mut __zr_lock_59 = crate::zr_rt::SharedGuard::new(__zr_held_58);
+                    let __zr_locked_60 = &mut *__zr_lock_59;
                     {
-                        (*__zr_locked_54) = true;
+                        (*__zr_locked_60) = true;
                     }
                 };
             }
         })
     };
     let _ = (release).wait().await;
-    let (total, err) = (match (current).wait_copy().await { ::std::result::Result::Ok(__zr_value_55) => (Some(__zr_value_55), None), ::std::result::Result::Err(__zr_error_56) => (None, Some(__zr_error_56)) });
+    let (total, err) = (match (current).wait_copy().await { ::std::result::Result::Ok(__zr_value_61) => (Some(__zr_value_61), None), ::std::result::Result::Err(__zr_error_62) => (None, Some(__zr_error_62)) });
     if (err).is_some() {
         crate::zr_rt::fail(&((err).as_ref().unwrap()).to_string());
     }

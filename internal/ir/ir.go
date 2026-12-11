@@ -381,30 +381,32 @@ type Program struct {
 }
 
 type Func struct {
-	ReceiverParams   []*TypeParam
-	ReturnBorrow     *BorrowResult
-	CursorBorrow     *BorrowResult
-	ReturnsAwaitable bool // ABI of a returned function value
-	Waits            bool
-	StaticSelf       map[int]bool
-	TypeParams       []*TypeParam
-	Origin           *Func
-	TypeArgs         []Type
-	Extension        bool
-	Protocol         bool
-	Module           *Module
-	Vis              string
-	ValueOrError     bool // cada retorno tiene exactamente un valor o un error
-	Owner            Type
-	Receiver         *Var
-	Associated       bool
-	Name             string
-	Params           []*Var
-	Ret              Type // Void si no devuelve
-	Body             *Block
+	ReceiverParams       []*TypeParam
+	ReturnBorrow         *BorrowResult
+	CursorBorrow         *BorrowResult
+	ReturnsAwaitableSend bool // returned callback can suspend in a Send future
+	ReturnsAwaitable     bool // ABI of a returned function value
+	Waits                bool
+	StaticSelf           map[int]bool
+	TypeParams           []*TypeParam
+	Origin               *Func
+	TypeArgs             []Type
+	Extension            bool
+	Protocol             bool
+	Module               *Module
+	Vis                  string
+	ValueOrError         bool // cada retorno tiene exactamente un valor o un error
+	Owner                Type
+	Receiver             *Var
+	Associated           bool
+	Name                 string
+	Params               []*Var
+	Ret                  Type // Void si no devuelve
+	Body                 *Block
 }
 
 type Var struct {
+	AwaitableSend   bool // awaitable function returns a Send future
 	Awaitable       bool // ABI of a function value
 	Delayed         bool // se declara antes de recibir su primer valor
 	ThreadSafe      bool // los valores de función preservan Send al borrar su tipo concreto
@@ -1221,35 +1223,38 @@ type Capture struct {
 	Mode  string
 }
 type Arrow struct {
-	Awaitable  bool
-	Line, Col  int
-	T          *Function
-	Func       *Func
-	Captures   []Capture
-	Own        bool
-	ThreadSafe bool
-	Scope      string
+	AwaitableSend bool
+	Awaitable     bool
+	Line, Col     int
+	T             *Function
+	Func          *Func
+	Captures      []Capture
+	Own           bool
+	ThreadSafe    bool
+	Scope         string
 }
 
 func (e *Arrow) Type() Type { return e.T }
 
 type FuncRef struct {
-	Awaitable  bool
-	ThreadSafe bool
-	Line, Col  int
-	Func       *Func
-	T          *Function
+	AwaitableSend bool
+	Awaitable     bool
+	ThreadSafe    bool
+	Line, Col     int
+	Func          *Func
+	T             *Function
 }
 
 func (e *FuncRef) Type() Type { return e.T }
 
 type Invoke struct {
-	Waits   bool
-	Checked bool
-	Mode    string
-	Fun     Expr
-	Args    []Expr
-	T       *Function
+	AwaitableSend bool
+	Waits         bool
+	Checked       bool
+	Mode          string
+	Fun           Expr
+	Args          []Expr
+	T             *Function
 }
 
 func (e *Invoke) Type() Type { return e.T.Ret }

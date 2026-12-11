@@ -39,7 +39,7 @@ func (e *emitter) returnValue(value ir.Expr, label string, borrow *ir.BorrowResu
 	if label == "" && e.returning != nil {
 		borrow = e.returning.ReturnBorrow
 		if f, ok := e.returning.Ret.(*ir.Function); ok && e.returning.ReturnsAwaitable {
-			return e.expr(value, owned), e.awaitableBox(f, f.Mode, false)
+			return e.expr(value, owned), e.awaitableBox(f, f.Mode, e.returning.ReturnsAwaitableSend, false)
 		}
 	}
 	if borrow == nil {

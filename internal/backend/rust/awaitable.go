@@ -13,13 +13,17 @@ func callbackTuple(parts []string) string {
 	return "(" + strings.Join(parts, ", ") + ",)"
 }
 
-func (e *emitter) awaitableBound(f *ir.Function, mode string) string {
-	trait := "Arrow"
+func (e *emitter) awaitableBound(f *ir.Function, mode string, send bool) string {
+	prefix := "LocalArrow"
+	if send {
+		prefix = "Arrow"
+	}
+	trait := prefix
 	switch mode {
 	case "&":
-		trait = "ArrowMut"
+		trait = prefix + "Mut"
 	case "*":
-		trait = "ArrowOnce"
+		trait = prefix + "Once"
 	}
 	var params []string
 	for _, p := range f.Params {
@@ -34,8 +38,11 @@ func (e *emitter) awaitableBound(f *ir.Function, mode string) string {
 	return binder + "crate::zr_rt::" + trait + "<" + args + ", " + e.rustType(f.Ret, false) + ">"
 }
 
-func (e *emitter) awaitableBox(f *ir.Function, mode string, local bool) string {
-	bound := e.awaitableBound(f, mode) + " + Send + Sync"
+func (e *emitter) awaitableBox(f *ir.Function, mode string, send, local bool) string {
+	bound := e.awaitableBound(f, mode, send)
+	if send {
+		bound += " + Send + Sync"
+	}
 	if local {
 		bound += " + '_"
 	}
@@ -60,7 +67,10 @@ func (e *emitter) awaitableReference(x *ir.FuncRef) string {
 		ps = append(ps, name+": "+e.paramType(p))
 	}
 	call := "(" + e.functionReference(x) + ")(" + strings.Join(names, ", ") + ")"
-	return "(::std::boxed::Box::new(async move |" + e.awaitableParameters(x.T.Params, ps) + "| { " + call + " }) as " + e.awaitableBox(x.T, x.T.Mode, true) + ")"
+	if x.AwaitableSend && len(x.T.Params) == 0 {
+		return "(::std::boxed::Box::new(move |(): ()| -> crate::zr_rt::ArrowFuture<'static, " + e.rustType(x.T.Ret, false) + "> { ::std::boxed::Box::pin(async move { " + call + " }) }) as " + e.awaitableBox(x.T, x.T.Mode, true, true) + ")"
+	}
+	return "(::std::boxed::Box::new(async move |" + e.awaitableParameters(x.T.Params, ps) + "| { " + call + " }) as " + e.awaitableBox(x.T, x.T.Mode, false, true) + ")"
 }
 
 func (e *emitter) awaitableInvoke(fun string, args []string, mode string, checked, suspend bool) string {
@@ -93,9 +103,12 @@ func (e *emitter) blockOnCallback(future string) string {
 }
 
 const awaitableRuntime = `
-type ArrowFuture<'a, R> = Pin<Box<dyn Future<Output = R> + 'a>>;
-// AsyncFn lends its captures to each call. Erase that future, preserving the
-// same lifetime as the argument reborrows and the borrow of the callable.
+pub(crate) type ArrowFuture<'a, R> = Pin<Box<dyn Future<Output = R> + Send + 'a>>;
+type LocalArrowFuture<'a, R> = Pin<Box<dyn Future<Output = R> + 'a>>;
+// Send callbacks move a fresh copy of each capture and input into the
+// returned future. Rust stable cannot put a Send bound on an AsyncFn's
+// anonymous return future, so borrowing callbacks retain the lending
+// AsyncFn representation below.
 pub(crate) trait ArrowOnce<A, R> {
     fn call_once<'a>(self: Box<Self>, args: A) -> ArrowFuture<'a, R> where Self: 'a, A: 'a, R: 'a;
 }
@@ -105,18 +118,42 @@ pub(crate) trait ArrowMut<A, R>: ArrowOnce<A, R> {
 pub(crate) trait Arrow<A, R>: ArrowMut<A, R> {
     fn call<'a>(&'a self, args: A) -> ArrowFuture<'a, R> where A: 'a, R: 'a;
 }
-impl<A, R, F: ::std::ops::AsyncFnOnce(A) -> R> ArrowOnce<A, R> for F {
+impl<A, R, F: FnOnce(A) -> ArrowFuture<'static, R> + Send> ArrowOnce<A, R> for F {
     fn call_once<'a>(self: Box<Self>, args: A) -> ArrowFuture<'a, R> where Self: 'a, A: 'a, R: 'a {
+        (*self)(args)
+    }
+}
+impl<A, R, F: FnMut(A) -> ArrowFuture<'static, R> + Send> ArrowMut<A, R> for F {
+    fn call_mut<'a>(&'a mut self, args: A) -> ArrowFuture<'a, R> where A: 'a, R: 'a {
+        self(args)
+    }
+}
+impl<A, R, F: Fn(A) -> ArrowFuture<'static, R> + Send> Arrow<A, R> for F {
+    fn call<'a>(&'a self, args: A) -> ArrowFuture<'a, R> where A: 'a, R: 'a {
+        self(args)
+    }
+}
+pub(crate) trait LocalArrowOnce<A, R> {
+    fn call_once<'a>(self: Box<Self>, args: A) -> LocalArrowFuture<'a, R> where Self: 'a, A: 'a, R: 'a;
+}
+pub(crate) trait LocalArrowMut<A, R>: LocalArrowOnce<A, R> {
+    fn call_mut<'a>(&'a mut self, args: A) -> LocalArrowFuture<'a, R> where A: 'a, R: 'a;
+}
+pub(crate) trait LocalArrow<A, R>: LocalArrowMut<A, R> {
+    fn call<'a>(&'a self, args: A) -> LocalArrowFuture<'a, R> where A: 'a, R: 'a;
+}
+impl<A, R, F: ::std::ops::AsyncFnOnce(A) -> R> LocalArrowOnce<A, R> for F {
+    fn call_once<'a>(self: Box<Self>, args: A) -> LocalArrowFuture<'a, R> where Self: 'a, A: 'a, R: 'a {
         Box::pin(async move { (*self)(args).await })
     }
 }
-impl<A, R, F: ::std::ops::AsyncFnMut(A) -> R> ArrowMut<A, R> for F {
-    fn call_mut<'a>(&'a mut self, args: A) -> ArrowFuture<'a, R> where A: 'a, R: 'a {
+impl<A, R, F: ::std::ops::AsyncFnMut(A) -> R> LocalArrowMut<A, R> for F {
+    fn call_mut<'a>(&'a mut self, args: A) -> LocalArrowFuture<'a, R> where A: 'a, R: 'a {
         Box::pin(async move { self(args).await })
     }
 }
-impl<A, R, F: ::std::ops::AsyncFn(A) -> R> Arrow<A, R> for F {
-    fn call<'a>(&'a self, args: A) -> ArrowFuture<'a, R> where A: 'a, R: 'a {
+impl<A, R, F: ::std::ops::AsyncFn(A) -> R> LocalArrow<A, R> for F {
+    fn call<'a>(&'a self, args: A) -> LocalArrowFuture<'a, R> where A: 'a, R: 'a {
         Box::pin(async move { self(args).await })
     }
 }
@@ -137,7 +174,7 @@ pub(super) async fn arrow_future<F: Future>(mut origin: Option<u64>, future: F) 
 
 func (e *emitter) localFunctionType(v *ir.Var, f *ir.Function) string {
 	if v.Awaitable {
-		return e.awaitableBox(f, f.Mode, true)
+		return e.awaitableBox(f, f.Mode, v.AwaitableSend, true)
 	}
 	return strings.TrimSuffix(e.functionObjectType(f, v.ThreadSafe), ">") + " + '_>"
 }

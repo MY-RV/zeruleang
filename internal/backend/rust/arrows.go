@@ -128,6 +128,24 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 		arrowOrigin = e.fresh("arrow_origin")
 		e.deferredOrigin = arrowOrigin
 	}
+	sendFuture := a.Awaitable && a.AwaitableSend
+	var sendValues []string
+	if sendFuture {
+		for _, capture := range a.Captures {
+			name := e.fresh("arrow_capture")
+			value := e.expr(capture.Value, owned)
+			sendValues = append(sendValues, "let "+name+" = ("+value+").clone();")
+			e.captureNames[capture.Var] = name
+			e.captureOwned[capture.Var] = true
+		}
+		for _, param := range a.Func.Params {
+			name := e.fresh("arrow_arg")
+			value := e.expr(&ir.VarRef{Var: param}, owned)
+			sendValues = append(sendValues, "let "+name+" = "+value+";")
+			e.captureNames[param] = name
+			e.captureOwned[param] = true
+		}
+	}
 	// El this capturado sigue siendo el receptor de la función exterior.
 	defer func() {
 		e.checked = oldChecked
@@ -154,7 +172,11 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	}
 	code := "::std::boxed::Box::new(" + prefix + "|" + strings.Join(ps, ", ") + "| " + body + ")"
 	if a.Awaitable {
-		code = "(::std::boxed::Box::new(async " + prefix + "|" + e.awaitableParameters(a.Func.Params, ps) + "| { " + body + " }) as " + e.awaitableBox(a.T, a.T.Mode, true) + ")"
+		if sendFuture {
+			code = "(::std::boxed::Box::new(" + prefix + "|" + e.awaitableParameters(a.Func.Params, ps) + "| -> crate::zr_rt::ArrowFuture<'static, " + e.rustType(a.T.Ret, false) + "> { " + strings.Join(sendValues, " ") + " ::std::boxed::Box::pin(async move { " + body + " }) }) as " + e.awaitableBox(a.T, a.T.Mode, true, true) + ")"
+		} else {
+			code = "(::std::boxed::Box::new(async " + prefix + "|" + e.awaitableParameters(a.Func.Params, ps) + "| { " + body + " }) as " + e.awaitableBox(a.T, a.T.Mode, false, true) + ")"
+		}
 	} else if a.Own && oldAsync {
 		code = "(" + code + " as " + e.functionObjectType(a.T, a.ThreadSafe) + ")"
 	}
@@ -225,13 +247,17 @@ func (e *emitter) functionParamType(v *ir.Var, generic bool) string {
 	}
 	if v.Awaitable {
 		if mode == "*" {
-			return e.awaitableBox(f, mode, false)
+			return e.awaitableBox(f, mode, v.AwaitableSend, false)
 		}
 		prefix := "&"
 		if mode == "&" {
 			prefix = "&mut "
 		}
-		return prefix + "(dyn " + e.awaitableBound(f, mode) + " + Send + Sync)"
+		bound := e.awaitableBound(f, mode, v.AwaitableSend)
+		if v.AwaitableSend {
+			bound += " + Send + Sync"
+		}
+		return prefix + "(dyn " + bound + ")"
 	}
 	bound := e.functionBound(f, mode)
 	if e.usesTasks {

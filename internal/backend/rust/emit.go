@@ -1979,7 +1979,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		code := "(" + fun + ")(" + strings.Join(args, ", ") + ")"
 		if x.Waits {
-			code = e.awaitableInvoke(fun, args, x.Mode, x.Checked, e.async && e.generatorSink == "")
+			code = e.awaitableInvoke(fun, args, x.Mode, x.Checked, e.async && e.generatorSink == "" && x.AwaitableSend)
 		} else if x.Checked {
 			code = "crate::zr_rt::checked_arrow(" + e.expr(e.checkedCallOrigin(), natural) + ", || " + code + ")"
 		}

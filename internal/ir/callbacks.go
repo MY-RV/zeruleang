@@ -7,6 +7,7 @@ type callbackGroup struct {
 	arrows   []*Arrow
 	syncOnly bool
 	colored  bool
+	send     bool
 }
 type callbackGroups []*callbackGroup
 
@@ -20,25 +21,50 @@ func (groups callbackGroups) propagate() bool {
 			if !Waits(arrow.Func.Body) {
 				continue
 			}
-			group.colored, changed = true, true
+			group.colored, group.send, changed = true, callbackCanSend(arrow), true
+			for _, other := range group.arrows {
+				group.send = group.send && callbackCanSend(other)
+			}
 			for _, value := range group.values {
 				switch v := value.(type) {
 				case *Var:
 					v.Awaitable = true
+					v.AwaitableSend = group.send
 				case *Func:
 					v.ReturnsAwaitable = true
+					v.ReturnsAwaitableSend = group.send
 				case *Arrow:
 					v.Awaitable = true
+					v.AwaitableSend = group.send
 				case *FuncRef:
 					v.Awaitable = true
+					v.AwaitableSend = group.send
 				case *Invoke:
 					v.Waits = true
+					v.AwaitableSend = group.send
 				}
 			}
 			break
 		}
 	}
 	return changed
+}
+
+// A normal closure can return a Send-erased future when every capture can be
+// copied into that future. Borrowed mutable captures and callback parameters
+// need the lending AsyncFn representation instead.
+func callbackCanSend(a *Arrow) bool {
+	for _, param := range a.T.Params {
+		if param.Mode == "&" || param.Mode != "*" && !IsCloneable(param.Type) {
+			return false
+		}
+	}
+	for _, capture := range a.Captures {
+		if capture.Mode == "&" || !IsCloneable(capture.Value.Type()) {
+			return false
+		}
+	}
+	return true
 }
 
 func callbackFlows(p *Program) callbackGroups {
