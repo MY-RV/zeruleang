@@ -102,10 +102,30 @@ func (c *checker) optionalExpr(e syntax.Expr) ir.Expr {
 		if vi := c.lookup(id.Name); vi != nil && vi.v.Type.Kind() == ir.KOptional {
 			c.use(vi, id.Pos)
 			c.checkLoans(vi.v, "", "", id.Pos)
-			return &ir.VarRef{Var: vi.v}
+			x := &ir.VarRef{Var: vi.v}
+			if c.innerPresence(vi.v) {
+				return &ir.Unwrap{X: x}
+			}
+			return x
 		}
 	}
 	return c.expr(e, ir.Invalid)
+}
+
+func (c *checker) innerPresence(v *ir.Var) bool {
+	o, ok := v.Type.(*ir.Optional)
+	return ok && o.Elem.Kind() == ir.KOptional && c.st.known[localPresence{v: v}]
+}
+
+func (c *checker) refineLocal(v *ir.Var) ir.Expr {
+	var x ir.Expr = &ir.VarRef{Var: v}
+	if o, ok := v.Type.(*ir.Optional); ok && c.st.known[localPresence{v: v}] {
+		x = &ir.Unwrap{X: x}
+		if o.Elem.Kind() == ir.KOptional && c.st.known[localPresence{v: v, inner: true}] {
+			x = &ir.Unwrap{X: x}
+		}
+	}
+	return x
 }
 
 func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
@@ -254,10 +274,13 @@ func (c *checker) presence(id *syntax.Ident, present bool) {
 	if vi == nil || vi.v.Type.Kind() != ir.KOptional {
 		return
 	}
-	c.st.known[vi.v] = present
-	if !present {
-		if mate := c.st.pairs[vi.v]; mate != nil {
-			c.st.known[mate] = true
+	inner := c.innerPresence(vi.v)
+	c.st.known[localPresence{v: vi.v, inner: inner}] = present
+	if !present && !inner {
+		for link := range c.st.pairs {
+			if link.absent == vi.v {
+				c.st.known[localPresence{v: link.present}] = true
+			}
 		}
 	}
 }
@@ -650,11 +673,7 @@ func (c *checker) ident(e *syntax.Ident) ir.Expr {
 	}
 	c.use(vi, e.Pos)
 	c.checkLoans(vi.v, "", "", e.Pos)
-	ref := &ir.VarRef{Var: vi.v}
-	if c.st.known[vi.v] && vi.v.Type.Kind() == ir.KOptional {
-		return &ir.Unwrap{X: ref}
-	}
-	return ref
+	return c.refineLocal(vi.v)
 }
 
 func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
@@ -677,7 +696,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 	}
 	if e.Op == syntax.COALESCE {
 		x := c.expr(e.X, ir.Invalid)
-		if u, ok := x.(*ir.Unwrap); ok {
+		if u, ok := x.(*ir.Unwrap); ok && x.Type().Kind() != ir.KOptional {
 			x = u.X
 		}
 		o, ok := x.Type().(*ir.Optional)
@@ -1438,7 +1457,25 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 		return ir.AsyncOf(c.switchHint(&syntax.SwitchExpr{Label: e.Label, Branches: []*syntax.SwitchBranch{{Body: e.Body}}}))
 	case *syntax.AsExpr:
-		return ir.TupleOf(ir.OptionalOf(c.resolveType(e.Target)), ir.OptionalOf(ir.Error))
+		return ir.ResultOf(c.resolveType(e.Target))
+	case *syntax.CheckedExpr:
+		if e.Type != nil {
+			return ir.ResultOf(c.resolveType(e.Type))
+		}
+		if e.Call != nil {
+			return ir.ResultOf(c.typeHint(e.Call))
+		}
+		t := c.switchHint(&syntax.SwitchExpr{Label: e.Label, Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
+		return ir.ResultOf(t)
+	case *syntax.LockExpr:
+		if e.Type != nil {
+			return ir.ResultOf(c.resolveType(e.Type))
+		}
+		t := c.switchHint(&syntax.SwitchExpr{Label: e.Label, Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
+		if t != ir.Invalid && syntaxFalls(e.Body) {
+			t = optionalValue(t)
+		}
+		return ir.ResultOf(t)
 	case *syntax.IntLit:
 		if e.Suffix != "" {
 			t, _ := ir.Lookup(e.Suffix)
@@ -1516,15 +1553,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			}
 		}
 		if v := c.lookup(e.Name); v != nil {
-			if c.st.known[v.v] {
-				if o, ok := v.v.Type.(*ir.Optional); ok {
-					return o.Elem
-				}
-			}
-			if r, ok := v.v.Type.(*ir.Ref); ok && ir.IsPrimitive(r.Elem) {
+			t := c.refineLocal(v.v).Type()
+			if r, ok := t.(*ir.Ref); ok && ir.IsPrimitive(r.Elem) {
 				return r.Elem
 			}
-			return v.v.Type
+			return t
 		}
 	case *syntax.Call:
 		if c.languageName(e.Fun) == "error" {
@@ -1549,19 +1582,17 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			if f.Optional {
 				return c.optionalCallHint(e, f, explicit)
 			}
-			if a, ok := c.typeHint(f.X).(*ir.Async); ok && !f.Associated {
-				if f.Name == "wait" {
-					return ir.OptionalOf(ir.Error)
-				}
-				if f.Name == "result" {
-					return a.Elem
-				}
+			if a, ok := c.typeHint(f.X).(*ir.Async); ok && !f.Associated && f.Name == "wait" {
+				return ir.ResultOf(a.Elem)
 			}
 			if c.languageName(f.X) == "Async" && f.Associated && len(e.Args) == 1 {
 				if arr, ok := c.typeHint(e.Args[0]).(*ir.Array); ok {
 					if a, ok := arr.Elem.(*ir.Async); ok {
 						if f.Name == "all" {
 							return ir.AsyncOf(ir.ArrayOf(a.Elem))
+						}
+						if f.Name == "allSettled" {
+							return ir.AsyncOf(ir.ArrayOf(ir.ResultOf(a.Elem)))
 						}
 						if f.Name == "race" || f.Name == "any" {
 							return a

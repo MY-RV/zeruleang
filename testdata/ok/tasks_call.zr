@@ -5,22 +5,27 @@ getUser(id: i32): text {
 input(): i32 { stdo.line("input"); return 7 }
 fail(): i32 { defer { stdo.line("failed defer") }; raise "named" } rescue(e) { return 12 } // WARNING: bloque innecesario: escribe defer f(…)
 stop(): i32 { raise "stopped" }
-waiting(t: *Async<i32>): i32 { return t.result() }
+waiting(t: *Async<i32>): i32 { joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined }
 grouped({ one: i32, content: *text }): text { return "{one}: {content}" }
 main() {
   t := async getUser(input())
   stdo.line("launched")
-  stdo.line(t.result())
+  tValue, _tErr := t.wait()
+  stdo.line(tValue)
   cpu := thread fail()
-  stdo.line(cpu.result())
+  cpuValue, _cpuErr := cpu.wait()
+  stdo.line(cpuValue)
   recovery := async stop() rescue(e) { return 13 }
-  stdo.line(recovery.result())
+  recoveryValue, _recoveryErr := recovery.wait()
+  stdo.line(recoveryValue)
   child := async { return 14 } // WARNING: tarea huérfana
   parent := async waiting(child)
-  stdo.line(parent.result())
+  parentValue, _parentErr := parent.wait()
+  stdo.line(parentValue)
   directPrint := thread stdo.line("direct print")
   directPrint.wait()
   label := "owned"
   group := async grouped({ one: input(), content: label })
-  stdo.line(group.result())
+  groupValue, _groupErr := group.wait()
+  stdo.line(groupValue)
 }

@@ -17,7 +17,7 @@ func TestUnrescuedLimitations(t *testing.T) {
 		{"raise", `raise "sin configuración"`, "sin configuración"},
 		{"error", `raise error("falló")`, "falló"},
 		{"overflow", `n := 2147483647; stdo.line(n + 1)`, "overflow entero"},
-		{"division", `stdo.line(1 / 0)`, "división entera por cero"},
+		{"division", `divisor := 0; stdo.line(1 / divisor)`, "división entera por cero"},
 		{"index", `xs := [1]; stdo.line(xs[2])`, "índice fuera de rango"},
 	}
 	for _, release := range []bool{false, true} {

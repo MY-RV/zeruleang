@@ -132,9 +132,13 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 		return bad
 	}
 	c.capturePlace(a, "")
+	if result, ok := want.(*ir.Result); ok {
+		want = result.Elem
+	} else if pairType(want) {
+		want = want.(*ir.Tuple).Elems[0].(*ir.Optional).Elem
+	}
 	if s.Type != nil {
 		want = c.resolveType(s.Type)
-		value = true
 	}
 
 	old := c.locks
@@ -144,7 +148,7 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 	if value {
 		b := *s.Body
 		b.Label = s.Label
-		result := c.blockExpr(&syntax.BlockExpr{Pos: s.Pos, Body: &b}, want).(*ir.BlockExpr)
+		result := c.blockValue(&syntax.BlockExpr{Pos: s.Pos, Body: &b}, want, false).(*ir.BlockExpr)
 		out.Body, out.Label, out.T = result.Body, result.Label, result.T
 	} else {
 		if s.Label != "" {

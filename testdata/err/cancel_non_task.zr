@@ -1,3 +1,3 @@
 main() {
-  checked({ token: 1 }) {} // ERROR: el body necesita un bloque, una llamada o => expresión
+  checked({ token: 1 }) {} // ERROR: opción desconocida token
 }

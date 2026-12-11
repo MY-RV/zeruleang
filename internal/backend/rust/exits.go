@@ -299,6 +299,19 @@ func (e *emitter) checkedOrigin() string {
 	return "None"
 }
 
+func (e *emitter) checkedCallOrigin() ir.Expr {
+	if e.checked != "" {
+		return &ir.VarRef{Var: &ir.Var{Name: e.checked, Type: ir.U64}}
+	}
+	return &ir.Unwrap{X: &ir.VarRef{Var: &ir.Var{Name: e.deferredOrigin, Type: ir.OptionalOf(ir.U64)}}}
+}
+
+func checkedInterfaceDispatch(f *ir.Func) bool {
+	base := baseFunc(f)
+	_, dynamic := base.Owner.(*ir.Interface)
+	return dynamic && !base.Extension
+}
+
 func (e *emitter) checkedValue(x *ir.Checked, c ctx) string {
 	code := e.buffered(func() {
 		e.line("{")
@@ -311,14 +324,10 @@ func (e *emitter) checkedValue(x *ir.Checked, c ctx) string {
 			e.line("let %s = crate::zr_rt::Origin::enter(Some(%s));", e.fresh("origin"), origin)
 			e.rescueValue(x.Body, x.T, x.Label)
 		}, func(payload string) {
-			e.line("if !crate::%s::is_origin(%s.as_ref(), %s) { ::std::panic::resume_unwind(%s); }", e.runtime, payload, origin, payload)
-			e.line("(%s, %s(%s { msg: crate::%s::message(%s.as_ref()) }))", e.none, e.some, e.errorName(), e.runtime, payload)
+			e.line("if !crate::%s::is_arithmetic_origin(%s.as_ref(), %s) { ::std::panic::resume_unwind(%s); }", e.runtime, payload, origin, payload)
+			e.line("::std::result::Result::Err(%s { msg: crate::%s::message(%s.as_ref()) })", e.errorName(), e.runtime, payload)
 		}, func(value string) {
-			if x.T.Kind() == ir.KOptional {
-				e.line("(%s, %s)", value, e.none)
-			} else {
-				e.line("(%s(%s), %s)", e.some, value, e.none)
-			}
+			e.line("::std::result::Result::Ok(%s)", value)
 		})
 		e.checked = prior
 		e.ind--
@@ -376,22 +385,22 @@ func (e *emitter) runtimeSupport() {
 		e.checkedSupport()
 	}
 	if e.usesRaise {
-		e.line("pub(super) struct Failure { pub message: ::std::string::String, pub origin: Option<u64> }")
-		e.line("pub(super) fn fail(message: &str, origin: Option<u64>) -> ! {")
+		e.line("pub(super) struct Failure { pub message: ::std::string::String }")
+		e.line("pub(super) fn fail(message: &str) -> ! {")
 		e.ind++
-		e.line("::std::panic::panic_any(Failure { message: message.to_string(), origin })")
+		e.line("::std::panic::panic_any(Failure { message: message.to_string() })")
 		e.ind--
 		e.line("}")
 	}
 	if e.usesStdi {
-		e.line("pub(super) fn read_line(origin: Option<u64>) -> Option<::std::string::String> {")
+		e.line("pub(super) fn read_line() -> Option<::std::string::String> {")
 		e.ind++
 		e.line("let mut line = ::std::string::String::new();")
 		e.line("match ::std::io::stdin().read_line(&mut line) {")
 		e.ind++
 		e.line("Ok(0) => None,")
 		e.line("Ok(_) => { if line.ends_with('\\n') { line.pop(); if line.ends_with('\\r') { line.pop(); } } Some(line) },")
-		e.line("Err(error) => fail(&error.to_string(), origin),")
+		e.line("Err(error) => fail(&error.to_string()),")
 		e.ind--
 		e.line("}")
 		e.ind--
@@ -473,12 +482,13 @@ func (e *emitter) checkedSupport() {
 	e.line("fn drop(&mut self) { CURRENT_ORIGIN.with(|c| c.set(self.0)); }")
 	e.ind--
 	e.line("}")
-	e.line("pub(super) fn is_origin(payload: &(dyn ::std::any::Any + Send), origin: u64) -> bool {")
+	e.line("pub(super) fn is_arithmetic_origin(payload: &(dyn ::std::any::Any + Send), origin: u64) -> bool {")
 	e.ind++
-	if e.usesRaise {
-		e.line("if let Some(e) = payload.downcast_ref::<Failure>() { return e.origin == Some(origin); }")
-	}
-	e.line("PANIC_ORIGIN.with(|p| p.get()) == Some(origin)")
+	e.line("let native = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())")
+	e.line("    .or_else(|| payload.downcast_ref::<&str>().copied());")
+	e.line("PANIC_ORIGIN.with(|p| p.get()) == Some(origin) && native.is_some_and(|message| {")
+	e.line("    message.starts_with(\"attempt to \") && (message.ends_with(\"with overflow\") || message.ends_with(\"by zero\") || message.ends_with(\"divisor of zero\"))")
+	e.line("})")
 	e.ind--
 	e.line("}")
 }
@@ -490,12 +500,27 @@ func (e *emitter) deferSupport() {
 	for _, line := range strings.Split(strings.TrimSpace(liveRuntime), "\n") {
 		e.line("%s", line)
 	}
-	e.line("pub(super) fn cleanup<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl FnOnce()) {")
+	e.cleanupSupport(false)
+	if e.usesTasks {
+		e.cleanupSupport(true)
+	}
+}
+
+func (e *emitter) cleanupSupport(wait bool) {
+	if wait {
+		e.line("pub(super) async fn cleanup_async<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl Future<Output = ()>) {")
+	} else {
+		e.line("pub(super) fn cleanup<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl FnOnce()) {")
+	}
 	e.ind++
 	if e.usesChecked {
 		e.line("let origin = PANIC_ORIGIN.with(|p| p.get());")
 	}
-	e.line("match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {")
+	if wait {
+		e.line("match catch_future(action).await {")
+	} else {
+		e.line("match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {")
+	}
 	e.line("    Err(error) if !original_failure => *result = Err(error),")
 	if e.usesChecked {
 		e.line("    _ => { if original_failure || result.is_err() { PANIC_ORIGIN.with(|p| p.set(origin)); } }")

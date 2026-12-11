@@ -202,7 +202,7 @@ fn zr_main() {
             println!("wide");
         },
     }
-    let (k, err) = { match (format!("{}{}", ("a").to_string(), ("b").to_string())).as_str() { "ab" => (Some(__zr_union_10::Case0), None), "other" => (Some(__zr_union_10::Case1), None), _ => (None, Some(ZrError { msg: String::from("valor inválido para unión") })) } };
+    let (k, err) = (match { match (format!("{}{}", ("a").to_string(), ("b").to_string())).as_str() { "ab" => ::std::result::Result::Ok(__zr_union_10::Case0), "other" => ::std::result::Result::Ok(__zr_union_10::Case1), _ => ::std::result::Result::Err(ZrError { msg: String::from("valor inválido para unión") }) } } { ::std::result::Result::Ok(__zr_value_3) => (Some(__zr_value_3), None), ::std::result::Result::Err(__zr_error_4) => (None, Some(__zr_error_4)) });
     if (err).is_some() {
         return;
     }
@@ -224,9 +224,9 @@ fn zr_main() {
     }
     println!("{}", h.tag);
     let shape: __zr_union_1 = __zr_union_1::Case0(Circle { name: String::from("widened"), radius: 4 });
-    println!("{}", wideName(&(match (*(&shape)).clone() { __zr_union_1::Case0(__zr_tmp_3) => __zr_union_4::Case0(__zr_tmp_3), __zr_union_1::Case1(__zr_tmp_4) => __zr_union_4::Case1(__zr_tmp_4) })));
     println!("{}", wideName(&(match (*(&shape)).clone() { __zr_union_1::Case0(__zr_tmp_5) => __zr_union_4::Case0(__zr_tmp_5), __zr_union_1::Case1(__zr_tmp_6) => __zr_union_4::Case1(__zr_tmp_6) })));
-    let own: __zr_union_4 = (match shape { __zr_union_1::Case0(__zr_tmp_7) => __zr_union_4::Case0(__zr_tmp_7), __zr_union_1::Case1(__zr_tmp_8) => __zr_union_4::Case1(__zr_tmp_8) });
+    println!("{}", wideName(&(match (*(&shape)).clone() { __zr_union_1::Case0(__zr_tmp_7) => __zr_union_4::Case0(__zr_tmp_7), __zr_union_1::Case1(__zr_tmp_8) => __zr_union_4::Case1(__zr_tmp_8) })));
+    let own: __zr_union_4 = (match shape { __zr_union_1::Case0(__zr_tmp_9) => __zr_union_4::Case0(__zr_tmp_9), __zr_union_1::Case1(__zr_tmp_10) => __zr_union_4::Case1(__zr_tmp_10) });
     println!("{}", wideName(&own));
     println!("{}", isTwelve(__zr_union_7::Case1(12u32)));
     println!("{}", isTwelve(__zr_union_7::Case1(13u32)));
@@ -236,23 +236,23 @@ fn zr_main() {
 }
 
 fn isTwelve(x: __zr_union_7) -> bool {
-    return matches!(&(x), __zr_union_7::Case1(__zr_tmp_9) if *__zr_tmp_9 == 12u32);
+    return matches!(&(x), __zr_union_7::Case1(__zr_tmp_11) if *__zr_tmp_11 == 12u32);
 }
 
 fn describeText(x: &__zr_union_8) -> String {
-    return ('__zr_blk_10: {
+    return ('__zr_blk_12: {
     match x {
-        __zr_union_8::Case1(__zr_tmp_11) if __zr_tmp_11.as_str() == "hello" => {
-            break '__zr_blk_10 String::from("word");
+        __zr_union_8::Case1(__zr_tmp_13) if __zr_tmp_13.as_str() == "hello" => {
+            break '__zr_blk_12 String::from("word");
         },
-        __zr_union_8::Case1(__zr_tmp_12) if __zr_tmp_12.as_str() == "bye" => {
-            break '__zr_blk_10 String::from("word");
+        __zr_union_8::Case1(__zr_tmp_14) if __zr_tmp_14.as_str() == "bye" => {
+            break '__zr_blk_12 String::from("word");
         },
         __zr_union_8::Case1(s) => {
-            break '__zr_blk_10 s.to_string();
+            break '__zr_blk_12 s.to_string();
         },
         __zr_union_8::Case0(n) => {
-            break '__zr_blk_10 String::from("number");
+            break '__zr_blk_12 String::from("number");
         },
     }
 });

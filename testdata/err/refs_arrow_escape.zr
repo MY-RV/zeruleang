@@ -1,8 +1,8 @@
 struct Counter { n: i32 }
 main() {
  c := ref(Counter { n: 0 })
- f := lock(c): () => i32 {
+ f, err := lock(c): () => i32 {
    return () => c.n // ERROR: no puede sobrevivir al lock
  }
- stdo.line(f())
+ if err == nil { stdo.line(f()) }
 }

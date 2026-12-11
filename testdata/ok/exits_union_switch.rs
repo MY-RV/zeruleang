@@ -12,9 +12,9 @@ impl std::fmt::Display for ZrError {
 }
 
 mod zr_rt {
-    pub(super) struct Failure { pub message: ::std::string::String, pub origin: Option<u64> }
-    pub(super) fn fail(message: &str, origin: Option<u64>) -> ! {
-        ::std::panic::panic_any(Failure { message: message.to_string(), origin })
+    pub(super) struct Failure { pub message: ::std::string::String }
+    pub(super) fn fail(message: &str) -> ! {
+        ::std::panic::panic_any(Failure { message: message.to_string() })
     }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
@@ -151,7 +151,7 @@ fn area(s: __zr_union_1, p: Priority) -> i32 {
             break '__zr_blk_5 0;
         },
         __zr_union_1::Case1(r) => {
-            crate::zr_rt::fail(&("rectángulo").to_string(), None);
+            crate::zr_rt::fail(&("rectángulo").to_string());
         },
     }
 }));
@@ -185,7 +185,7 @@ fn returnFunction(s: __zr_union_1) -> i32 {
 }
 
 fn fail<T: ::std::clone::Clone + 'static>() -> T {
-    crate::zr_rt::fail(&("genérico").to_string(), None);
+    crate::zr_rt::fail(&("genérico").to_string());
 }
 
 fn neverUnion(ok: bool) -> __zr_union_1 {
@@ -194,7 +194,7 @@ fn neverUnion(ok: bool) -> __zr_union_1 {
             if ok {
                 break '__zr_blk_10 __zr_union_1::Case0(Circle { radius: 7 });
             } else {
-                crate::zr_rt::fail(&("unión").to_string(), None);
+                crate::zr_rt::fail(&("unión").to_string());
             }
         }
     };
@@ -280,7 +280,7 @@ fn zr_main() {
     }
 });
     println!("{}", delayed);
-    let (kind, err) = { match "circle" { "circle" => (Some(__zr_union_2::Case0), None), "rect" => (Some(__zr_union_2::Case1), None), _ => (None, Some(ZrError { msg: String::from("valor inválido para unión") })) } };
+    let (kind, err) = (match { match "circle" { "circle" => ::std::result::Result::Ok(__zr_union_2::Case0), "rect" => ::std::result::Result::Ok(__zr_union_2::Case1), _ => ::std::result::Result::Err(ZrError { msg: String::from("valor inválido para unión") }) } } { ::std::result::Result::Ok(__zr_value_26) => (Some(__zr_value_26), None), ::std::result::Result::Err(__zr_error_27) => (None, Some(__zr_error_27)) });
     if !(err).is_some() {
         println!("{}", (kind).unwrap());
     }
@@ -295,16 +295,16 @@ fn zr_main() {
     }
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_27: {
+            '__zr_blk_29: {
                 println!("{}", fail::<i32>());
             }
         })) {
-            Ok(__zr_tmp_28) => {
-                __zr_tmp_28
+            Ok(__zr_tmp_30) => {
+                __zr_tmp_30
             },
-            Err(__zr_tmp_29) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_29.as_ref()) };
-                '__zr_blk_27: {
+            Err(__zr_tmp_31) => {
+                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_31.as_ref()) };
+                '__zr_blk_29: {
                     println!("{}", e);
                 }
             },

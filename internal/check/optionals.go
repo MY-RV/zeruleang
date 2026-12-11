@@ -6,7 +6,7 @@ import (
 )
 
 type optionalFacts struct {
-	vars   map[*ir.Var]bool
+	vars   map[localPresence]bool
 	fields map[fieldPlace]bool
 }
 

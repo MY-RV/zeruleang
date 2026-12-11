@@ -2,8 +2,7 @@ wrapped(): i64?, error? { return checked { return 40 + 2 } }
 calledIndex(xs: i32[]): i32 { return xs[5] }
 main() {
   xs := [1]
-  missing, err := checked { return xs[3] }
-  stdo.line("{missing}: {err}")
+  { missing, err := checked { return xs[3] } } rescue(e) { stdo.line("índice: {e}") }
   zero, err2 := checked { divisor := 0; return 1 / divisor }
   stdo.line("{zero}: {err2}")
   product, err3 := checked { top := 127i8; return top * 2i8 }
@@ -14,11 +13,10 @@ main() {
   stdo.line("{remainder}: {err5}")
   changed, err6 := checked { x := 127i8; x += 1i8; return x }
   stdo.line("{changed}: {err6}")
-  { a, b := checked { return calledIndex(xs) }; stdo.line("no") } rescue(e) { stdo.line("afuera: {e}") }
+  { a, b := checked { return calledIndex(xs) }; stdo.line("no") } rescue(e) { stdo.line("afuera: {e}") } // WARNING: checked sin cuentas locales
   wide, err7 := wrapped()
   if err7 == nil { stdo.line(wide + 1) }
-  onlyRaise, err8 := checked { raise "never" }
-  stdo.line(err8)
+  { onlyRaise, err8 := checked { raise "never" } } rescue(e) { stdo.line(e) }
   value := if true { return 5 } rescue(e) { return 0 } else => raise "no" // WARNING: esta condición siempre se cumple
   stdo.line(value)
   last := switch#pick 1 { 1 => { raise "valor" }; else => 0 } rescue(e) { return#pick 6 }

@@ -337,6 +337,7 @@ mod zr_rt {
     }
     impl SharedValue for crate::__zr_text2::Utf16 { type Storage = Leaf<Self>; }
     impl SharedValue for crate::__zr_text2::Utf32 { type Storage = Leaf<Self>; }
+    impl<T, E> SharedValue for ::std::result::Result<T, E> { type Storage = Leaf<Self>; }
     impl<T0, T1> SharedValue for (T0, T1,) { type Storage = Leaf<Self>; }
     pub(super) struct Once;
     type CleanupFailure = Box<dyn ::std::any::Any + Send>;
@@ -451,9 +452,9 @@ fn zr_main() {
     let mut __zr_live_29: crate::zr_rt::Live<Counter> = crate::zr_rt::Live(::std::option::Option::None);
     let mut __zr_live_30: crate::zr_rt::Live<Vec<crate::__zr_text2::Utf16>> = crate::zr_rt::Live(::std::option::Option::None);
     let mut __zr_pending_33: ::std::option::Option<()> = ::std::option::Option::None;
-    let __zr_once_68 = crate::zr_rt::Once;
-    let mut __zr_result_69 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-        ::std::mem::drop(__zr_once_68);
+    let __zr_once_70 = crate::zr_rt::Once;
+    let mut __zr_result_71 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+        ::std::mem::drop(__zr_once_70);
         __zr_live_14.0 = ::std::option::Option::Some(crate::__zr_text2::Utf16((&[const { 32u16.to_ne_bytes() }, const { 97u16.to_ne_bytes() }, const { 241u16.to_ne_bytes() }, const { 111u16.to_ne_bytes() }, const { 32u16.to_ne_bytes() }]).to_vec()));
         __zr_live_15.0 = ::std::option::Option::Some(crate::__zr_text2::Utf32((&[const { 32u32.to_ne_bytes() }, const { 97u32.to_ne_bytes() }, const { 241u32.to_ne_bytes() }, const { 111u32.to_ne_bytes() }, const { 32u32.to_ne_bytes() }]).to_vec()));
         __zr_live_16.0 = ::std::option::Option::Some(TextBox::<crate::__zr_text2::Utf16> { value: crate::__zr_text2::Utf16((&[const { 241u16.to_ne_bytes() }]).to_vec()) });
@@ -504,7 +505,7 @@ fn zr_main() {
             }
         };
         __zr_live_22.0 = ::std::option::Option::Some(crate::zr_rt::Shared::new(vec![65u8, 195u8, 177u8]));
-        let (__zr_tmp_61, __zr_tmp_62) = (match ::std::string::String::from_utf8((&({ let __zr_read_key_63 = ((*__zr_live_22)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_63).inner), "__zr_read_key_63")); let value = (*guard).clone(); value })).to_vec()) { ::std::result::Result::Ok(v) => (Some(v), None), ::std::result::Result::Err(err) => (None, Some(ZrError { msg: err.to_string() })) });
+        let (__zr_tmp_61, __zr_tmp_62) = (match ::std::string::String::from_utf8((&({ let __zr_read_key_63 = ((*__zr_live_22)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock(&(**(__zr_read_key_63).inner), "__zr_read_key_63")); let value = (*guard).clone(); value })).to_vec()).map_err(|err| ZrError { msg: err.to_string() }) { ::std::result::Result::Ok(__zr_value_64) => (Some(__zr_value_64), None), ::std::result::Result::Err(__zr_error_65) => (None, Some(__zr_error_65)) });
         __zr_live_23.0 = ::std::option::Option::Some(__zr_tmp_61);
         __zr_live_24.0 = ::std::option::Option::Some(__zr_tmp_62);
         if !((*__zr_live_24)).is_some() {
@@ -518,27 +519,27 @@ fn zr_main() {
         __zr_live_29.0 = ::std::option::Option::Some(Counter { n: 0 });
         __zr_live_30.0 = ::std::option::Option::Some(vec![crate::__zr_text2::Utf16((&[const { 65u16.to_ne_bytes() }]).to_vec())]);
         {
-            let __zr_tmp_64 = crate::__zr_text2::Utf16((&[const { 66u16.to_ne_bytes() }]).to_vec());
-            let __zr_tmp_65 = (indexOnce(&mut (*__zr_live_29))) as usize;
-            let _ = &(((*__zr_live_30))[__zr_tmp_65]);
-            ((*__zr_live_30))[__zr_tmp_65] = __zr_tmp_64;
+            let __zr_tmp_66 = crate::__zr_text2::Utf16((&[const { 66u16.to_ne_bytes() }]).to_vec());
+            let __zr_tmp_67 = (indexOnce(&mut (*__zr_live_29))) as usize;
+            let _ = &(((*__zr_live_30))[__zr_tmp_67]);
+            ((*__zr_live_30))[__zr_tmp_67] = __zr_tmp_66;
         }
         println!("{} {}", crate::__zr_text2::Source::text(&(((*__zr_live_30))[(0) as usize])), (*__zr_live_29).n);
     }));
-    let __zr_failed_70 = __zr_result_69.is_err();
-    let mut __zr_cleanup_result_71: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+    let __zr_failed_72 = __zr_result_71.is_err();
+    let mut __zr_cleanup_result_73: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
     if let ::std::option::Option::Some(()) = __zr_pending_33.take() {
-        crate::zr_rt::cleanup(&mut __zr_cleanup_result_71, __zr_failed_70, || {
+        crate::zr_rt::cleanup(&mut __zr_cleanup_result_73, __zr_failed_72, || {
             println!("{} {}", crate::__zr_text2::Source::text(&(*__zr_live_27)[..]), crate::__zr_text2::Source::text(&(*__zr_live_28)[..]));
         });
     }
-    if let ::std::result::Result::Err(__zr_cleanup_failure_72) = __zr_cleanup_result_71 { __zr_result_69 = ::std::result::Result::Err(__zr_cleanup_failure_72); }
-    match __zr_result_69 {
-        Ok(__zr_tmp_66) => {
-            __zr_tmp_66
+    if let ::std::result::Result::Err(__zr_cleanup_failure_74) = __zr_cleanup_result_73 { __zr_result_71 = ::std::result::Result::Err(__zr_cleanup_failure_74); }
+    match __zr_result_71 {
+        Ok(__zr_tmp_68) => {
+            __zr_tmp_68
         },
-        Err(__zr_tmp_67) => {
-            ::std::panic::resume_unwind(__zr_tmp_67)
+        Err(__zr_tmp_69) => {
+            ::std::panic::resume_unwind(__zr_tmp_69)
         },
     }
 }

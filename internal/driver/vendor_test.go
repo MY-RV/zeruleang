@@ -13,7 +13,7 @@ func TestVendoredTokioBuild(t *testing.T) {
 		t.Skip("sin vendor local")
 	}
 	path := filepath.Join(sharedTempDir(t), "main.zr")
-	if err := os.WriteFile(path, []byte("value(): i32 { return 31 }\nmain() { t := async value(); stdo.line(t.result()) }\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("value(): i32 { return 31 }\nmain() { t := async value(); n, _err := t.wait(); stdo.line(n) }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	override := filepath.Join(sharedTempDir(t), "vendor with \"quotes\"")

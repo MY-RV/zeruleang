@@ -52,7 +52,7 @@ main(){stdo.line(value())}`, []string{"mod zr_rt {", "zr_rt::run(zr_main)"}, []s
 func TestMinimalRuntimeFailures(t *testing.T) {
 	cases := []struct{ name, body, message string }{
 		{"overflow", `n:=2147483647;stdo.line(n+1)`, "overflow entero"},
-		{"division", `stdo.line(1/0)`, "división entera por cero"},
+		{"division", `divisor:=0;stdo.line(1/divisor)`, "división entera por cero"},
 		{"remainder", `stdo.line(1%0)`, "división entera por cero"},
 		{"index", `xs:=[1];stdo.line(xs[2])`, "índice fuera de rango"},
 	}

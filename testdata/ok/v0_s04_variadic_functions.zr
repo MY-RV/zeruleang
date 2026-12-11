@@ -19,7 +19,7 @@ struct Logger { id: i32 }
 Logger.log(...items: text[]) { for item in items { stdo.line("{this.id}:{item}") } }
 wait(...items: text[]): usize {
  task := async { return 1 }
- err := task.wait()
+ task.wait()
  return items.len()
 }
 main() {
@@ -54,15 +54,19 @@ main() {
  consume := (...items: i32[]) => { stdo.line(items.len()); return owned }
  stdo.line(consume(1, 2))
  launched := async count(1, ...xs, 2)
- stdo.line(launched.result())
+ launchedValue, _launchedErr := launched.wait()
+ stdo.line(launchedValue)
  threaded := thread first(9, 10)
- stdo.line(threaded.result())
+ threadedValue, _threadedErr := threaded.wait()
+ stdo.line(threadedValue)
  emptyCount := (...items: i32[]) => items.len()
  zero := async emptyCount()
- stdo.line(zero.result())
+ zeroValue, _zeroErr := zero.wait()
+ stdo.line(zeroValue)
  captured := "task-consumed"
  finish := (...items: i32[]) => { stdo.line(items.len()); return captured }
  task := async finish(1)
- stdo.line(task.result())
+ taskValue, _taskErr := task.wait()
+ stdo.line(taskValue)
  stdo.line(wait("wait", "done"))
 }

@@ -1,0 +1,22 @@
+parse(value: text): Result<i32, error> { return value as i32 }
+forward<T>(value: *Result<T>): Result<T> { return value }
+showFailure(err: error) { stdo.line("falló") }
+takeTuple(value: (i32, i32)) { stdo.line(value.0 + value.1) }
+
+main() {
+  result: Result<i32> = forward(parse("42"))
+  number, err := result
+  if err == nil { stdo.line(number + 1) }
+
+  missing, failure := "x" as i32
+  if missing == nil { showFailure(failure) }
+
+  pair := forward(checked { return 4 + 5, 2 })
+  whole, pairErr := pair
+  if pairErr == nil { takeTuple(whole) }
+
+  opt := async { return stdi.line() }
+  empty, taskErr := opt.wait()
+  stdo.line(empty)
+  if taskErr == nil && empty == nil { stdo.line("sin entrada") }
+}

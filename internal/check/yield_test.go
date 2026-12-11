@@ -70,7 +70,8 @@ func TestYieldTaskCallsAndGenericTypes(t *testing.T) {
 main() {
   values := Yield<text>:new(() => { yield "one" })
   task := async values.next()
-  stdo.line(task.result())
+  received, err := task.wait()
+  if err == nil { stdo.line(received) }
   stdo.line(read(Yield<text>:new(() => { yield "two" })))
 }`)
 	p, errs := Check(f)

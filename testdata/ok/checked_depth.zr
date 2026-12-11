@@ -1,0 +1,49 @@
+double(n: i32): i32 => n * 2
+indirect(n: i32): i32 => double(n)
+identity(n: i32): i32 => n
+printDouble(n: i32) { stdo.line(n * 2) }
+
+interface Reader { read(): i32 }
+struct Box { n: i32 }
+Box.read(): i32 => this.n * 2
+read(box: Reader): Result<i32> => checked box.read() // WARNING: checked sin cuentas locales
+readDeep(box: Reader): Result<i32> => checked({ depth: 1 }) box.read()
+
+main() {
+  _, overflow := checked({ depth: 1 }) double(2000000000)
+  stdo.line(overflow)
+  _, blockOverflow := checked({ depth: 1 }) { return double(2000000000) }
+  stdo.line(blockOverflow)
+  { _, e := checked double(2000000000) } rescue(e) { stdo.line("llamada: {e}") } // WARNING: checked sin cuentas locales
+  { _, e := checked { return double(2000000000) } } rescue(e) { stdo.line("bloque: {e}") } // WARNING: checked sin cuentas locales
+  { _, e := checked({ depth: 1 }) indirect(2000000000) } rescue(e) { stdo.line("profundidad: {e}") }
+  {
+    _, innerError := checked({ depth: 1 }) {
+      checked { return double(2000000000) }
+    }
+  } rescue(e) { stdo.line("checked anidado: {e}") }
+
+  max := 2147483647
+  _, argOverflow := checked identity(max + 1)
+  stdo.line(argOverflow)
+  nums := [1, 2]
+  length, e := checked nums.len() // WARNING: checked sin cuentas locales
+  if e == nil { stdo.line(length + 1) }
+  blockLength, blockError := checked { return nums.len() } // WARNING: checked sin cuentas locales
+  if blockError == nil { stdo.line(blockLength + 1) }
+  value, readError := read(Box { n: 7 })
+  if readError == nil { stdo.line(value + 1) }
+  _, deepError := readDeep(Box { n: 2000000000 })
+  stdo.line(deepError)
+  _, deferError := checked({ depth: 1 }) {
+    defer printDouble(2000000000)
+    return 1
+  }
+  stdo.line(deferError)
+  checked { max += 1; stdo.line("no llega") }
+  stdo.line("siguió")
+  printed: Result<void> = checked stdo.line("void") // WARNING: checked sin cuentas locales
+  _, printError := printed
+  stdo.line(printError)
+  stdo.line(1.0 / 0.0)
+}

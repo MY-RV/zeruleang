@@ -12,9 +12,9 @@ impl std::fmt::Display for ZrError {
 }
 
 mod zr_rt {
-    pub(super) struct Failure { pub message: ::std::string::String, pub origin: Option<u64> }
-    pub(super) fn fail(message: &str, origin: Option<u64>) -> ! {
-        ::std::panic::panic_any(Failure { message: message.to_string(), origin })
+    pub(super) struct Failure { pub message: ::std::string::String }
+    pub(super) fn fail(message: &str) -> ! {
+        ::std::panic::panic_any(Failure { message: message.to_string() })
     }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
@@ -74,7 +74,7 @@ fn runJob(n: i32) -> (Option<Report>, Option<ZrError>) {
         return (None, Some(ZrError { msg: ("falló").to_string() }));
     }
     if n == 2 {
-        crate::zr_rt::fail(&("se detuvo").to_string(), None);
+        crate::zr_rt::fail(&("se detuvo").to_string());
     }
     return (Some(Report { code: n }), None);
 }

@@ -61,7 +61,7 @@ type UnionLookup struct {
 	X     Expr
 }
 
-func (v *UnionLookup) Type() Type { return TupleOf(OptionalOf(v.Union), OptionalOf(Error)) }
+func (v *UnionLookup) Type() Type { return ResultOf(v.Union) }
 
 type Interface struct {
 	Name, Vis    string

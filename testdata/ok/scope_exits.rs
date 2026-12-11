@@ -12,9 +12,9 @@ impl std::fmt::Display for ZrError {
 }
 
 mod zr_rt {
-    pub(super) struct Failure { pub message: ::std::string::String, pub origin: Option<u64> }
-    pub(super) fn fail(message: &str, origin: Option<u64>) -> ! {
-        ::std::panic::panic_any(Failure { message: message.to_string(), origin })
+    pub(super) struct Failure { pub message: ::std::string::String }
+    pub(super) fn fail(message: &str) -> ! {
+        ::std::panic::panic_any(Failure { message: message.to_string() })
     }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
@@ -86,7 +86,7 @@ fn choose(n: i32) -> String {
                         }
                         break '__zr_blk_1 String::from("positivo");
                     } else if n < 0 {
-                        crate::zr_rt::fail(&("negativo").to_string(), None);
+                        crate::zr_rt::fail(&("negativo").to_string());
                     } else {
                         break '__zr_blk_1 String::from("cero");
                     }
@@ -390,12 +390,12 @@ fn zr_main() {
     let result: i32 = {
         '__zr_blk_46: {
             if false {
-                crate::zr_rt::fail(&("no").to_string(), None);
+                crate::zr_rt::fail(&("no").to_string());
             } else {
                 break '__zr_blk_46 7;
             }
         }
     };
-    let ternary: i32 = if true { 9 } else { crate::zr_rt::fail(&("no").to_string(), None) };
+    let ternary: i32 = if true { 9 } else { crate::zr_rt::fail(&("no").to_string()) };
     println!("{} {}", result, ternary);
 }

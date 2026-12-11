@@ -49,6 +49,7 @@ const (
 	KFunction
 	KRef
 	KYield
+	KResult
 )
 
 // Type es un tipo de zerulean. Los tipos se internan: dos tipos iguales son el mismo
@@ -284,6 +285,36 @@ type Optional struct{ Elem Type }
 
 func (o *Optional) Kind() Kind     { return KOptional }
 func (o *Optional) String() string { return o.Elem.String() + "?" }
+
+// Result holds a success value or an error.
+type Result struct{ Elem Type }
+
+func (r *Result) Kind() Kind     { return KResult }
+func (r *Result) String() string { return "Result<" + r.Elem.String() + ">" }
+
+var results = map[Type]*Result{}
+
+func ResultOf(elem Type) *Result {
+	if r := results[elem]; r != nil {
+		return r
+	}
+	r := &Result{Elem: elem}
+	results[elem] = r
+	return r
+}
+
+// ResultPresence keeps the outer optional layer distinct from an optional payload.
+func ResultPresence(elem Type) Type {
+	if elem.Kind() != KOptional {
+		return OptionalOf(elem)
+	}
+	if o := optionals[elem]; o != nil {
+		return o
+	}
+	o := &Optional{Elem: elem}
+	optionals[elem] = o
+	return o
+}
 
 // Tuple: (A, B) — también el retorno T?, error?.
 type Tuple struct{ Elems []Type }
@@ -645,6 +676,16 @@ type Destructure struct {
 
 func (*Destructure) isStmt() {}
 
+// ResultOpen projects a success into the requested tuple positions and appends
+// the error. Without Paths, it selects just the error from a Result<void>.
+type ResultOpen struct {
+	X     Expr
+	Paths [][]int
+	T     Type
+}
+
+func (e *ResultOpen) Type() Type { return e.T }
+
 // ArrayLit crea un array dueño; Index lee un elemento sin moverlo.
 type ArrayLit struct {
 	T     *Array
@@ -738,6 +779,7 @@ func (e *MutableTemp) Type() Type { return e.X.Type() }
 
 type BlockExpr struct {
 	ValueOrError bool
+	CheckedScope bool
 	T            Type
 	Body         *Block
 	Label        string
@@ -872,13 +914,12 @@ type Raise struct{ X Expr }
 func (*Raise) Type() Type { return Never }
 
 type Checked struct {
-	Partial bool
-	Body    *Block
-	Label   string
-	T       Type
+	Body  *Block
+	Label string
+	T     Type
 }
 
-func (e *Checked) Type() Type { return TupleOf(OptionalOf(e.T), OptionalOf(Error)) }
+func (e *Checked) Type() Type { return ResultOf(e.T) }
 
 type OptionalField struct {
 	X     Expr
@@ -1023,6 +1064,8 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 		return YieldOf(Substitute(t.Elem, sub))
 	case *Async:
 		return AsyncOf(Substitute(t.Elem, sub))
+	case *Result:
+		return ResultOf(Substitute(t.Elem, sub))
 	case *Ref:
 		return RefOf(Substitute(t.Elem, sub), t.Auto)
 	case *Array:

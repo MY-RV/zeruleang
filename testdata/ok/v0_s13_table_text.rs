@@ -189,8 +189,12 @@ mod zr_rt {
     impl Drop for Origin {
         fn drop(&mut self) { CURRENT_ORIGIN.with(|c| c.set(self.0)); }
     }
-    pub(super) fn is_origin(payload: &(dyn ::std::any::Any + Send), origin: u64) -> bool {
-        PANIC_ORIGIN.with(|p| p.get()) == Some(origin)
+    pub(super) fn is_arithmetic_origin(payload: &(dyn ::std::any::Any + Send), origin: u64) -> bool {
+        let native = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
+            .or_else(|| payload.downcast_ref::<&str>().copied());
+        PANIC_ORIGIN.with(|p| p.get()) == Some(origin) && native.is_some_and(|message| {
+            message.starts_with("attempt to ") && (message.ends_with("with overflow") || message.ends_with("by zero") || message.ends_with("divisor of zero"))
+        })
     }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| PANIC_ORIGIN.with(|p| p.set(CURRENT_ORIGIN.with(|c| c.get())))));
@@ -347,26 +351,41 @@ fn zr_main() {
     if !(otherErr).is_some() {
         println!("{}", (other).unwrap());
     }
-    let (_, indexErr) = {
-        let __zr_origin_17 = crate::zr_rt::origin();
+    {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            let __zr_origin_19 = crate::zr_rt::Origin::enter(Some(__zr_origin_17));
-            '__zr_blk_20: {
-                break '__zr_blk_20 ((Entry::__zr_data_0_table()[(Entry::A) as usize]).3)[(99) as usize];
+            '__zr_blk_18: {
+                let (_, indexErr) = (match {
+                    let __zr_origin_19 = crate::zr_rt::origin();
+                    match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+                        let __zr_origin_21 = crate::zr_rt::Origin::enter(Some(__zr_origin_19));
+                        '__zr_blk_22: {
+                            break '__zr_blk_22 ((Entry::__zr_data_0_table()[(Entry::A) as usize]).3)[(99) as usize];
+                        }
+                    })) {
+                        Ok(__zr_tmp_23) => {
+                            ::std::result::Result::Ok(__zr_tmp_23)
+                        },
+                        Err(__zr_tmp_24) => {
+                            if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_24.as_ref(), __zr_origin_19) { ::std::panic::resume_unwind(__zr_tmp_24); }
+                            ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_24.as_ref()) })
+                        },
+                    }
+                } { ::std::result::Result::Ok(__zr_value_25) => (Some(__zr_value_25), None), ::std::result::Result::Err(__zr_error_26) => (None, Some(__zr_error_26)) });
             }
         })) {
-            Ok(__zr_tmp_21) => {
-                (Some(__zr_tmp_21), None)
+            Ok(__zr_tmp_27) => {
+                __zr_tmp_27
             },
-            Err(__zr_tmp_22) => {
-                if !crate::zr_rt::is_origin(__zr_tmp_22.as_ref(), __zr_origin_17) { ::std::panic::resume_unwind(__zr_tmp_22); }
-                (None, Some(ZrError { msg: crate::zr_rt::message(__zr_tmp_22.as_ref()) }))
+            Err(__zr_tmp_28) => {
+                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_28.as_ref()) };
+                '__zr_blk_18: {
+                    println!("{}", e);
+                }
             },
         }
     };
-    println!("{}", (indexErr).is_some());
     let mut picker: Picker = Picker { n: 0 };
-    let picked: __zr_Entry_data = { let __zr_entry_23 = Entry::__zr_data_0_table()[(picker.pick()) as usize]; __zr_Entry_data { label: ((__zr_entry_23).0).map(|__zr_item_24| (__zr_item_24).to_owned()), wide: crate::__zr_text::Utf16(((__zr_entry_23).1).to_vec()), runes: crate::__zr_text::Utf32(((__zr_entry_23).2).to_vec()), nums: ((__zr_entry_23).3).iter().map(|__zr_item_25| (*__zr_item_25)).collect() } };
+    let picked: __zr_Entry_data = { let __zr_entry_29 = Entry::__zr_data_0_table()[(picker.pick()) as usize]; __zr_Entry_data { label: ((__zr_entry_29).0).map(|__zr_item_30| (__zr_item_30).to_owned()), wide: crate::__zr_text::Utf16(((__zr_entry_29).1).to_vec()), runes: crate::__zr_text::Utf32(((__zr_entry_29).2).to_vec()), nums: ((__zr_entry_29).3).iter().map(|__zr_item_31| (*__zr_item_31)).collect() } };
     println!("{} {}", picker.n, (picked.label).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let (pickedCase, pickedErr) = Entry::__zr_from_value_3_static(&(Entry::__zr_data_0_table()[(picker.pick()) as usize]));
     if !(pickedErr).is_some() {

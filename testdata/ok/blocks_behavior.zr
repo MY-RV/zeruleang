@@ -8,20 +8,21 @@ close() { stdo.line("closed") }
 main() {
  withDefer := { defer async one() rescue => 1; return 2 }
  stdo.line(withDefer)
- partial, partialErr := checked: i8? double(100i8) rescue { return nil }
- stdo.line("{partial} {partialErr}")
- quietValue, quietErr := checked quiet()
- stdo.line(quietErr)
- n,e := checked double(100i8)
+ partial, partialErr := checked({ depth: 1 }): i8? double(100i8) rescue { return nil }
+ if partialErr == nil { stdo.line("{partial} {partialErr}") }
+ quietValue, quietErr := checked quiet() // WARNING: checked sin cuentas locales
+ if quietErr == nil { stdo.line(quietValue) }
+ n,e := checked({ depth: 1 }) double(100i8)
  stdo.line("{n} {e}")
- { a,b := checked { return double(100i8) }; stdo.line(a); stdo.line(b) } rescue { stdo.line("expression escaped") }
- { a,b := checked indirect(100i8); stdo.line(a); stdo.line(b) } rescue { stdo.line("callee escaped") }
- rescued,re := checked double(100i8) rescue => 8i8
+ { a,b := checked { return double(100i8) }; stdo.line(a); stdo.line(b) } rescue { stdo.line("expression escaped") } // WARNING: checked sin cuentas locales
+ { a,b := checked({ depth: 1 }) indirect(100i8); stdo.line(a); stdo.line(b) } rescue { stdo.line("callee escaped") }
+ rescued,re := checked({ depth: 1 }) double(100i8) rescue => 8i8
  stdo.line("{rescued} {re}")
- v,ve := checked: i32? one()
- stdo.line("{v} {ve}")
+ v,ve := checked: i32? one() // WARNING: checked sin cuentas locales
+ if ve == nil { stdo.line("{v} {ve}") }
  t: Async<i32?> = async(): i32? one()
- stdo.line(t.result())
+ tValue, _tErr := t.wait()
+ stdo.line(tValue)
  p,pe := pair()
  if pe == nil { stdo.line(p + 1) }
  present: text? = "first"
@@ -41,9 +42,12 @@ main() {
  nested := async defer close()
  nested.wait()
  a := async one()
- stdo.line(a.result())
+ aValue, _aErr := a.wait()
+ stdo.line(aValue)
  b := thread one()
- stdo.line(b.result())
+ bValue, _bErr := b.wait()
+ stdo.line(bValue)
  chain := thread for() checked { return# 8 }
- stdo.line(chain.result())
+ chainValue, _chainErr := chain.wait()
+ stdo.line(chainValue)
 }

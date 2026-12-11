@@ -16,7 +16,7 @@ main() {
   c := async({ token: 1 }) { return 1 } // ERROR: opción desconocida token // WARNING: tarea huérfana
   d := async { return 2 }
   d.wait(1) // ERROR: wait() no recibe argumentos
-  d.result(1) // ERROR: todavía no: opciones
+  d.result(1) // ERROR: no tiene el método result
   e := Async:any([]) // ERROR: [] necesita un tipo
   f := Async:all([1]) // ERROR: necesita Async<T>[]
 }

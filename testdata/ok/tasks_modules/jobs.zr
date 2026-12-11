@@ -1,2 +1,2 @@
 itn make(): Async<i32> { return async { return 23 } } // WARNING: tarea huérfana
-itn load(): i32 { return make().result() }
+itn load(): i32 { joined, joinErr := make().wait(); if joinErr != nil { raise joinErr }; return joined }

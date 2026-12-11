@@ -1,7 +1,15 @@
-read(t: *Async<i32>): i32 { return t.result() }
+read(t: *Async<i32>): i32 {
+  joined, joinErr := t.wait()
+  if joinErr != nil { raise joinErr }
+  return joined
+}
 relay(t: *Async<i32>): i32 { return read(t) }
 recur(n: i32): i32 {
-  if n == 0 { return (async { return 7 }).result() }
+  if n == 0 {
+    joined, joinErr := (async { return 7 }).wait()
+    if joinErr != nil { raise joinErr }
+    return joined
+  }
   return recur(n - 1)
 }
 main() {
@@ -10,21 +18,21 @@ main() {
     defer# { stdo.line("limpieza") }
     return#job content
   }
-  err := job.wait()
+  message, err := job.wait()
   stdo.line(err)
-  stdo.line(job.wait())
-  stdo.line(job.result())
+  stdo.line(err)
+  stdo.line(message)
   heavy := thread { return 40 + 2 } // WARNING: tarea huérfana
   stdo.line(relay(heavy))
   stdo.line(recur(2))
   a := async { return 1 }
   b := async { return 2 }
-  values := Async:all([a, b]).result()
-  for v in values { stdo.line(v) }
+  values, allErr := Async:all([a, b]).wait()
+  if allErr == nil { for v in values { stdo.line(v) } }
   c := async { return 3 }
   d := async { return 4 }
   first := Async:race([c, d])
-  stdo.line(first.wait())
-  winner := first.result()
-  stdo.line(winner == 3 || winner == 4)
+  winner, raceErr := first.wait()
+  stdo.line(raceErr)
+  if raceErr == nil { stdo.line(winner == 3 || winner == 4) }
 }

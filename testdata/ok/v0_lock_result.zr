@@ -1,0 +1,22 @@
+early(key: ref i32): i32 {
+  lock(key) { return 7 }
+  return 0
+}
+
+main() {
+  values := ref([1])
+  err := lock(values) { values.push(2) }
+  if err == nil { stdo.line("listo") }
+  _, otherErr := lock(values) { values.push(3) }
+  if otherErr == nil { stdo.line("otra vez") }
+  n, lengthErr := lock(values) { return values.len() }
+  if lengthErr == nil { stdo.line(n + 1) }
+  key := ref(1)
+  stdo.line(early(key))
+  task := async {}
+  taskErr := task.wait()
+  if taskErr == nil { stdo.line("tarea lista") }
+  other := async {}
+  _, secondTaskErr := other.wait()
+  if secondTaskErr == nil { stdo.line("segunda tarea lista") }
+}

@@ -31,14 +31,15 @@ func (e *Task) Type() Type { return e.T }
 
 type TaskJoin struct {
 	X      Expr
-	Result bool
+	Repeat bool
 }
 
 func (e *TaskJoin) Type() Type {
-	if e.Result {
-		return e.X.Type().(*Async).Elem
-	}
-	return OptionalOf(Error)
+	return ResultOf(e.X.Type().(*Async).Elem)
+}
+
+func RepeatableTaskResult(t Type) bool {
+	return IsPrimitive(t) && IsCopy(t)
 }
 
 type TaskCombine struct {
@@ -182,6 +183,7 @@ func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
 // TaskCall launches a named block after evaluating its inputs in the caller.
 type TaskCall struct {
 	YieldNext     *YieldNext
+	Deferred      Expr // built-in call with staged inputs
 	Handled       bool
 	T             *Async
 	Thread        bool

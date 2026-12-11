@@ -46,11 +46,8 @@ main() {
   stdo.line(copied.len())
   rest := tail(xs)
   stdo.line(rest.len())
-  value, err := checked {
-    stdo.line(line[1..100])
-    return 1
-  }
-  stdo.line(err != nil)
+  caught := { stdo.line(line[1..100]); return false } rescue => true
+  stdo.line(caught)
   stdo.line(PREFIX)
   stdo.line(LIMIT + FORWARD)
   label := Label { text: "hola" }

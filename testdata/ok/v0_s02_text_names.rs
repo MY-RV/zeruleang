@@ -234,10 +234,10 @@ fn zr_main() {
     };
     { let __zr_tmp_1 = (&(parts)).iter().map(|v: &::std::string::String| v.to_string()).collect::<::std::vec::Vec<::std::string::String>>(); let __zr_tmp_2 = &mut (s); for __zr_tmp_3 in __zr_tmp_1 { crate::__zr_text::push8(__zr_tmp_2, &__zr_tmp_3); }  };
     let bytes: ::std::vec::Vec<u8> = (&s).as_bytes().to_vec();
-    let (decoded, err) = (match ::std::string::String::from_utf8((&(bytes)).to_vec()) { ::std::result::Result::Ok(v) => (::std::option::Option::Some(v), ::std::option::Option::None), ::std::result::Result::Err(err) => (::std::option::Option::None, ::std::option::Option::Some(ZrError { msg: err.to_string() })) });
+    let (decoded, err) = (match ::std::string::String::from_utf8((&(bytes)).to_vec()).map_err(|err| ZrError { msg: err.to_string() }) { ::std::result::Result::Ok(__zr_value_4) => (::std::option::Option::Some(__zr_value_4), ::std::option::Option::None), ::std::result::Result::Err(__zr_error_5) => (::std::option::Option::None, ::std::option::Option::Some(__zr_error_5)) });
     if !(err).is_some() {
         println!("{} {}", (decoded).as_deref().unwrap(), ((runes).len()));
     }
-    let (failed, bad) = (match ::std::string::String::from_utf8((&(vec![255u8])).to_vec()) { ::std::result::Result::Ok(v) => (::std::option::Option::Some(v), ::std::option::Option::None), ::std::result::Result::Err(err) => (::std::option::Option::None, ::std::option::Option::Some(ZrError { msg: err.to_string() })) });
+    let (failed, bad) = (match ::std::string::String::from_utf8((&(vec![255u8])).to_vec()).map_err(|err| ZrError { msg: err.to_string() }) { ::std::result::Result::Ok(__zr_value_6) => (::std::option::Option::Some(__zr_value_6), ::std::option::Option::None), ::std::result::Result::Err(__zr_error_7) => (::std::option::Option::None, ::std::option::Option::Some(__zr_error_7)) });
     println!("{} {}", !(failed).is_some(), (bad).is_some());
 }

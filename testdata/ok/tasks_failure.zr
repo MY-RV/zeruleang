@@ -4,11 +4,11 @@ main() {
     defer { stdo.line("limpieza fallida") } // WARNING: bloque innecesario: escribe defer f(…)
     return failLater()
   }
-  stdo.line(failed.wait())
-  stdo.line(failed.wait())
-  {
-    stdo.line(failed.result())
-  } rescue(e) { stdo.line("propagado: {e}") }
+  _, firstErr := failed.wait()
+  _, repeatedErr := failed.wait()
+  stdo.line(firstErr)
+  stdo.line(repeatedErr)
+  { if repeatedErr != nil { raise repeatedErr } } rescue(e) { stdo.line("propagado: {e}") }
   recovered := thread#cpu {
     defer { stdo.line("limpieza hilo") } // WARNING: bloque innecesario: escribe defer f(…)
     raise "cpu"
@@ -16,33 +16,44 @@ main() {
     stdo.line("rescatado: {e}")
     return 9
   }
-  stdo.line(recovered.result())
+  recoveredValue, _recoveredErr := recovered.wait()
+  stdo.line(recoveredValue)
   joined := async {
     inner := async { return 8 }
     defer { stdo.line("limpieza espera") } // WARNING: bloque innecesario: escribe defer f(…)
-    return inner.result()
+    value, joinErr := inner.wait()
+    if joinErr != nil { raise joinErr }
+    return value
   }
-  stdo.line(joined.result())
+  joinedValue, _joinedErr := joined.wait()
+  stdo.line(joinedValue)
   nested := thread {
     local := async { return 5 }
-    return local.result()
+    value, joinErr := local.wait()
+    if joinErr != nil { raise joinErr }
+    return value
   }
-  stdo.line(nested.result())
+  nestedValue, _nestedErr := nested.wait()
+  stdo.line(nestedValue)
   native: Async<i32> = async {
     zero := 0
     return 1 / zero
   }
-  stdo.line(native.wait())
+  _, nativeErr := native.wait()
+  stdo.line(nativeErr)
   good := async { return 2 }
   bad: Async<i32> = async { raise "all" }
   combined := Async:all([good, bad])
-  stdo.line(combined.wait())
+  _, combinedErr := combined.wait()
+  stdo.line(combinedErr)
   raceBad: Async<i32> = async { raise "race" }
-  stdo.line(raceBad.wait())
+  _, raceBadErr := raceBad.wait()
+  stdo.line(raceBadErr)
   loser := async { return 7 }
   racing := Async:race([raceBad, loser])
-  stdo.line(racing.wait())
+  _, racingErr := racing.wait()
+  stdo.line(racingErr)
   array: Async<i32>[] = []
-  empty := Async:all(array).result()
-  stdo.line(empty.len())
+  empty, emptyErr := Async:all(array).wait()
+  if emptyErr == nil { stdo.line(empty.len()) }
 }

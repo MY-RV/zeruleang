@@ -145,6 +145,12 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 				}
 			}
 		}
+		if t, ok := val.Type().(*ir.Result); ok && t.Elem == ir.Void && want != t {
+			switch val.(type) {
+			case *ir.Lock, *ir.TaskJoin:
+				val = &ir.ResultOpen{X: val, T: ir.OptionalOf(ir.Error)}
+			}
+		}
 		if g, ok := val.Type().(*ir.Group); ok {
 			if s.Type != nil {
 				c.assignable(val, want, s.Value.ExprPos())
@@ -187,7 +193,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		return c.assign(s)
 
 	case *syntax.ExprStmt:
-		if lock, ok := s.X.(*syntax.LockExpr); ok {
+		if lock, ok := unparen(s.X).(*syntax.LockExpr); ok {
 			return &ir.ExprStmt{X: c.lockExpr(lock, ir.Void, false)}
 		}
 		if task, ok := s.X.(*syntax.TaskExpr); ok {
@@ -197,7 +203,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			return &ir.ExprStmt{X: c.expr(s.X, ir.Invalid)}
 		}
 		if e, ok := s.X.(*syntax.CheckedExpr); ok {
-			if e.Call == nil && e.Type == nil {
+			if e.Call == nil {
 				return c.checkedStatement(e)
 			}
 			return &ir.ExprStmt{X: c.checkedValue(e, ir.Invalid, false)}
@@ -286,7 +292,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			c.errf(s.Value.ExprPos(), "%s() no devuelve nada; quita el valor o declara el tipo: %s(): T", c.fn.Name, c.fn.Name)
 		case s.Value != nil:
 			closeViewExpr := c.openViewExpr(s.Value, c.fn.Ret, c.arrow == nil)
-			r.Value = c.ownedExpr(s.Value, c.fn.Ret)
+			r.Value = c.returnResult(c.ownedExpr(s.Value, c.fn.Ret), c.fn.Ret, s.Pos)
 			closeViewExpr()
 			if ir.LazyCursorElem(r.Value.Type()) != nil {
 				r.Value = c.cursorReturn(r.Value, s.Value.ExprPos())
@@ -911,6 +917,9 @@ func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
 
 func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 	val := c.expr(s.Value, ir.Invalid)
+	if t, ok := val.Type().(*ir.Result); ok {
+		return c.resultDestructure(s, val, t)
+	}
 	if len(s.Patterns) > 0 {
 		return c.tupleDestructure(s.Patterns, val, s.Define, s.Pos, map[string]bool{})
 	}
@@ -972,10 +981,8 @@ func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 		vi.v.Reassigned = true
 		out.Vars = append(out.Vars, vi.v)
 	}
-	if verifiedPair(val) && len(out.Vars) == 2 && out.Vars[0].Name != "_" && out.Vars[1].Name != "_" {
-		a, b := out.Vars[0], out.Vars[1]
-		c.st.pairs[a] = b
-		c.st.pairs[b] = a
+	if verifiedPair(val) && len(out.Vars) == 2 && out.Vars[0].Type == tup.Elems[0] && out.Vars[1].Type == tup.Elems[1] {
+		c.linkPair(out.Vars[0], out.Vars[1])
 	}
 	return out
 }

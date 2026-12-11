@@ -30,7 +30,8 @@ main() {
   if err_13 == nil { stdo.line(n_13) } else { stdo.line(err_13) }
   n_14, err_14 := "inf" as f32
   if err_14 == nil { stdo.line(n_14) } else { stdo.line(err_14) }
-  inspect("42" as i32)
+  inspected, inspectErr := "42" as i32
+  inspect((inspected, inspectErr))
   original := "17"
   parsed, parseErr := original as i16
   if parseErr == nil { stdo.line(parsed) } else { stdo.line(parseErr) }

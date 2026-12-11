@@ -7,7 +7,7 @@ falló
 13
 nil: overflow entero
 nil: división entera por cero
-nil: explícito
+raise: explícito
 afuera: overflow entero
 cuerpo 0
 vuelta 0

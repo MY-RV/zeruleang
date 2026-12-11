@@ -1,6 +1,10 @@
 struct Box { value: i32 }
-Box.read(t: *Async<i32>): i32 { return this.value + t.result() }
-get<T>(t: *Async<T>): T { return t.result() }
+Box.read(t: *Async<i32>): i32 {
+  received, err := t.wait()
+  if err != nil { raise err }
+  return this.value + received
+}
+get<T>(t: *Async<T>): T { joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined }
 message() { stdo.line("corto") }
 number(): i32 { return 11 }
 launch(): Async<i32> { return async number() } // WARNING: tarea huérfana
@@ -9,7 +13,8 @@ struct Holder<T> { inner: { task: Async<T> } }
 main() {
   made := make("genérico")
   holder: Holder<text> = Holder { inner: { task: made } }
-  stdo.line(holder.inner.task.result())
+  taskValue, _taskErr := holder.inner.task.wait()
+  stdo.line(taskValue)
   stdo.line(get(async { return 21 })) // WARNING: tarea huérfana
   job := async number() // WARNING: tarea huérfana
   stdo.line(get(job))
@@ -18,22 +23,27 @@ main() {
   content := "anidado"
   nested := async {
     inner := async { return content }
-    return inner.result()
+    joined, joinErr := inner.wait(); if joinErr != nil { raise joinErr }; return joined
   }
-  stdo.line(nested.result())
+  nestedValue, _nestedErr := nested.wait()
+  stdo.line(nestedValue)
   short := thread message()
-  stdo.line(short.wait())
+  _, shortErr := short.wait()
+  stdo.line(shortErr)
   rec := async {
     child: Async<i32> = async { raise "child" }
-    return child.result()
+    joined, joinErr := child.wait(); if joinErr != nil { raise joinErr }; return joined
   } rescue(e) {
     fallback := async { return 12 }
-    return fallback.result()
+    joined, joinErr := fallback.wait(); if joinErr != nil { raise joinErr }; return joined
   }
-  stdo.line(rec.result())
+  recValue, _recErr := rec.wait()
+  stdo.line(recValue)
   shared := async { return "único" }
   copy := clone shared
-  stdo.line(copy.wait())
-  stdo.line(shared.result())
-  { copy.result() } rescue(e) { stdo.line(e) }
+  item, firstErr := shared.wait()
+  stdo.line(firstErr)
+  stdo.line(item)
+  _, secondErr := copy.wait()
+  stdo.line(secondErr)
 }

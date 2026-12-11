@@ -62,7 +62,8 @@ func TestTaskFailurePropagation(t *testing.T) {
 	for _, release := range []bool{false, true} {
 		out, stderr, err := runTaskSource(t, `main() {
  t := async { defer { stdo.line("limpio") }; n := 2147483647; return n + 1 }
- t.result()
+ _, err := t.wait()
+ if err != nil { raise err }
 }`, release)
 		if err == nil || out != "limpio\n" || stderr != "limitación: overflow entero\n" {
 			t.Fatalf("release=%v: stdout=%q stderr=%q err=%v", release, out, stderr, err)
@@ -104,11 +105,13 @@ func TestTaskCompletionOrder(t *testing.T) {
  first.wait()
  second := async { return 1 }
  second.wait()
- stdo.line(Async:race([second, first]).result())
+ winner, _raceErr := Async:race([second, first]).wait()
+ stdo.line(winner)
  slow := async { gate := async { return 0 }; gate.wait(); return 9 }
  failure: Async<i32> = async { raise "primero" }
  joined := Async:all([slow, failure])
- stdo.line(joined.wait())
+ _, joinErr := joined.wait()
+ stdo.line(joinErr)
 }`, false)
 	if err != nil || out != "2\nprimero\n" || stderr != "" {
 		t.Fatalf("stdout=%q stderr=%q err=%v", out, stderr, err)
@@ -128,7 +131,8 @@ func TestTaskCheckedCleanupProvenance(t *testing.T) {
   stdo.line(failure)
   return 1
  }
- stdo.line(t.result())
+ received, _waitErr := t.wait()
+ stdo.line(received)
 }`, false)
 	if err != nil || out != "división entera por cero\n1\n" || stderr != "" {
 		t.Fatalf("stdout=%q stderr=%q err=%v", out, stderr, err)
@@ -149,13 +153,20 @@ main() {
 func TestDirectTaskEvaluation(t *testing.T) {
 	source := `next(): i32 { stdo.line("input"); return 2 }
 work(n: i32): i32 { defer# { stdo.line("defer") }; return# n }
-waitInput(): i32 { t := async { return 6 }; return t.result() }
+waitInput(): i32 {
+ t := async { return 6 }
+ value, err := t.wait()
+ if err != nil { raise err }
+ return value
+}
 main() {
  t := async work(next())
  stdo.line("launch")
- stdo.line(t.result())
+ received, _waitErr := t.wait()
+ stdo.line(received)
  child := thread work(waitInput())
- stdo.line(child.result())
+ childValue, _childErr := child.wait()
+ stdo.line(childValue)
  async switch 0 { else => { raise "handled switch" } } rescue(e) {}
  async for i in 0..1 { raise "handled for" } rescue(e) {}
 }`
@@ -173,7 +184,8 @@ main() {
  value: Textual = Broken {}
  t := async stdo.line(value)
  stdo.line("launched")
- stdo.line(t.wait())
+ _, err := t.wait()
+ stdo.line(err)
 }`, false)
 	if err != nil || out != "launched\nformat failed\n" || stderr != "" {
 		t.Fatalf("stdout=%q stderr=%q err=%v", out, stderr, err)

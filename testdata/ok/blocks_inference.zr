@@ -8,7 +8,8 @@ main() {
  x := { return if false => 7 } // WARNING: esta condición nunca se cumple
  stdo.line(x)
  a := async { return if false => 8 } // WARNING: esta condición nunca se cumple
- stdo.line(a.result())
+ aValue, _aErr := a.wait()
+ stdo.line(aValue)
  s := switch 3 { 1 => (if false => 9); else => (if true => 10) } // WARNING: esta condición nunca se cumple // WARNING: esta condición siempre se cumple
  stdo.line(s)
  b := { if false { return 11 } } // WARNING: esta condición nunca se cumple
@@ -16,7 +17,7 @@ main() {
  c := { raise "fail" } rescue { if false { return 12 } } // WARNING: esta condición nunca se cumple
  stdo.line(c)
  checkedValue, checkedError := checked: i32? { if false { return 13 }; return nil } // WARNING: esta condición nunca se cumple
- stdo.line("{checkedValue} {checkedError}")
+ if checkedError == nil { stdo.line("{checkedValue} {checkedError}") }
  picked := for#pick v in [1,2] { if v == 1 { break#pick }; return v } // WARNING: break deja el for sin valor
  stdo.line(picked)
  continued := for#pick2 v in [1,2] { if v == 1 { continue#pick2 }; return#pick2 v }

@@ -39,11 +39,10 @@ type NumberWiden struct {
 
 func (x *NumberWiden) Type() Type { return x.T }
 
-// NumberLookup validates a numeric conversion or parses text, preserving the
-// exclusive value/error pair used by other checked conversions.
+// NumberLookup validates a numeric conversion or parses text.
 type NumberLookup struct {
 	X Expr
 	T Type
 }
 
-func (x *NumberLookup) Type() Type { return TupleOf(OptionalOf(x.T), OptionalOf(Error)) }
+func (x *NumberLookup) Type() Type { return ResultOf(x.T) }

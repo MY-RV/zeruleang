@@ -134,8 +134,8 @@ func (e *emitter) textCall(x *ir.StringCall, c ctx) string {
 		return e.valueAdapt(e.textBuild(e.text8(x.X), x.T), x.T, c)
 	case "fromBytes":
 		e.usesError = true
-		code := "match ::std::string::String::from_utf8((" + recv() + ").to_vec()) { ::std::result::Result::Ok(v) => (" + e.some + "(v), " + e.none + "), ::std::result::Result::Err(err) => (" + e.none + ", " + e.some + "(" + e.errorName() + " { msg: err.to_string() })) }"
-		return "(" + code + ")"
+		code := "::std::string::String::from_utf8((" + recv() + ").to_vec()).map_err(|err| " + e.errorName() + " { msg: err.to_string() })"
+		return e.valueAdapt(code, x.T, c)
 	case "byte", "toByte":
 		code := "(" + recv() + ")"
 		switch x.X.Type() {

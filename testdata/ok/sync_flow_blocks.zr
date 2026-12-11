@@ -37,8 +37,8 @@ main() {
 
   source := jobs()
   task := async for j in source if j.ok => j
-  result := task.result()
-  if result != nil { stdo.line(result.name) }
+  result, taskErr := task.wait()
+  if taskErr == nil && result != nil { stdo.line(result.name) }
   collected := empty()
   stdo.line("created empty")
   stdo.line(collected.next())

@@ -11,6 +11,7 @@ main() {
   }
   failed: Async<i32> = async { raise "primero" }
   combined := Async:race([loser, failed])
-  stdo.line(combined.wait())
+  _, combinedErr := combined.wait()
+  stdo.line(combinedErr)
   gate.open = true
 }

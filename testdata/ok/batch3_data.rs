@@ -249,12 +249,12 @@ fn zr_main() {
     }
     let x: f32 = 2.5f32;
     let small: __zr_union_5 = __zr_union_5::Case0;
-    let (found, _) = { match x { __zr_tmp_11 if __zr_tmp_11 == 1.5f32 => (Some(__zr_union_5::Case0), None), __zr_tmp_12 if __zr_tmp_12 == 2.5f32 => (Some(__zr_union_5::Case1), None), _ => (None, Some(ZrError { msg: String::from("valor inválido para unión") })) } };
-    println!("{} {}", small, (match found { Some(__zr_tmp_13) => __zr_tmp_13, None => small }));
+    let (found, _) = (match { match x { __zr_tmp_11 if __zr_tmp_11 == 1.5f32 => ::std::result::Result::Ok(__zr_union_5::Case0), __zr_tmp_12 if __zr_tmp_12 == 2.5f32 => ::std::result::Result::Ok(__zr_union_5::Case1), _ => ::std::result::Result::Err(ZrError { msg: String::from("valor inválido para unión") }) } } { ::std::result::Result::Ok(__zr_value_13) => (Some(__zr_value_13), None), ::std::result::Result::Err(__zr_error_14) => (None, Some(__zr_error_14)) });
+    println!("{} {}", small, (match found { Some(__zr_tmp_15) => __zr_tmp_15, None => small }));
     println!("{}", ByteCode::__zr_data_0_table()[(ByteCode::B) as usize]);
-    let mut values: Vec<i32> = (Data::__zr_data_4_table()[(Data::B) as usize]).iter().map(|__zr_item_14| (*__zr_item_14)).collect();
-    { let __zr_tmp_15 = 4; let __zr_tmp_16 = &mut (values); __zr_tmp_16.push(__zr_tmp_15);  };
+    let mut values: Vec<i32> = (Data::__zr_data_4_table()[(Data::B) as usize]).iter().map(|__zr_item_16| (*__zr_item_16)).collect();
+    { let __zr_tmp_17 = 4; let __zr_tmp_18 = &mut (values); __zr_tmp_18.push(__zr_tmp_17);  };
     println!("{} {} {}", (Data::__zr_data_4_table()[(Data::B) as usize])[(0) as usize], ((Data::__zr_data_4_table()[(Data::B) as usize]).len()), ((values).len()));
     let (data, _) = Data::__zr_from_value_7(&(vec![2, 3]));
-    println!("{}", (match data { Some(__zr_tmp_17) => __zr_tmp_17, None => Data::A }));
+    println!("{}", (match data { Some(__zr_tmp_19) => __zr_tmp_19, None => Data::A }));
 }

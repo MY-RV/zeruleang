@@ -62,7 +62,9 @@ main() {
  stdo.line("{failure} {fullFailure}")
  task: Async<i32> = async number()
  fullTask: zr.Async<zr.i32> = async number()
- stdo.line("{task.result()} {fullTask.result()}")
+ shortValue, _shortErr := task.wait()
+ fullValue, _fullErr := fullTask.wait()
+ stdo.line("{shortValue} {fullValue}")
  cursor: Iterator<i32> = Cursor { left: 1 }
  fullCursor: zr.Iterator<zr.i32> = Cursor { left: 2 }
  for n in cursor { stdo.write(n) }

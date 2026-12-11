@@ -24,16 +24,18 @@ main() {
   if e != nil { stdo.line(e) } else { stdo.line(n + 1) }
   no, err := if false => 1, error("x") else => nil, nil // WARNING: esta condición nunca se cumple
   stdo.line("{no} {err}")
-  a, ae := checked dobla(100)
+  a, ae := checked({ depth: 1 }) dobla(100)
   stdo.line("{a} {ae != nil}")
   b, be := checked: i32 { return 4 }
   stdo.line("{b} {be}")
   sw := switch (2) { 1 => 10; else => nil }
   stdo.line(sw ?? 5)
   t := async(): i32 { return 12 }
-  stdo.line(t.result())
+  tValue, _tErr := t.wait()
+  stdo.line(tValue)
   t2 := async if false => 7 // WARNING: esta condición nunca se cumple
-  stdo.line(t2.result())
+  t2Value, _t2Err := t2.wait()
+  stdo.line(t2Value)
   fallback: i32? = nil
   stdo.line(fallback ?? nil)
   defer async answer() // WARNING: tarea huérfana

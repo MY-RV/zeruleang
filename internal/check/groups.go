@@ -42,6 +42,7 @@ type blockReturn struct {
 	empty           bool
 	raised, escaped bool
 	switchScope     bool
+	checked         bool
 	depth           int
 	name            string
 	implicit        bool
@@ -468,6 +469,13 @@ func (c *checker) blockValue(e *syntax.BlockExpr, want ir.Type, required bool) i
 func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 	ctx := c.blockReturn
 	r := &ir.Return{Label: ctx.label}
+	if ctx.checked {
+		if call, ok := unparen(s.Value).(*syntax.Call); ok && c.isOutputCall(call) {
+			print := c.printStmt(call)
+			end := c.blockExit(&syntax.ReturnStmt{Pos: s.Pos})
+			return &ir.Sequence{Stmts: []ir.Stmt{print, end}}
+		}
+	}
 	if s.Value == nil {
 		if !ctx.valueRequired && ctx.want == ir.Invalid {
 			ctx.want = ir.Void
@@ -500,7 +508,7 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 		closeViewExpr := c.openViewExpr(s.Value, want, ctx.returnsView)
 		r.Value = c.expr(s.Value, want)
 		closeViewExpr()
-		if ctx.want == ir.Void {
+		if ctx.want == ir.Void && !(ctx.checked && r.Value.Type() == ir.Void) {
 			c.errf(s.Pos, "este scope no devuelve nada; quita el valor")
 		}
 		if ctx.want == ir.Invalid && r.Value.Type() != ir.Never {

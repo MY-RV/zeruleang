@@ -51,15 +51,15 @@ fn zr_main() {
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             '__zr_blk_1: {
-                let (value, err) = { match "invalid" { "no" => (Some(__zr_union_1::Case0), None), "yes" => (Some(__zr_union_1::Case1), None), _ => (None, Some(ZrError { msg: String::from("valor inválido para unión") })) } };
+                let (value, err) = (match { match "invalid" { "no" => ::std::result::Result::Ok(__zr_union_1::Case0), "yes" => ::std::result::Result::Ok(__zr_union_1::Case1), _ => ::std::result::Result::Err(ZrError { msg: String::from("valor inválido para unión") }) } } { ::std::result::Result::Ok(__zr_value_2) => (Some(__zr_value_2), None), ::std::result::Result::Err(__zr_error_3) => (None, Some(__zr_error_3)) });
                 println!("{} {}", !(value).is_some(), (err).is_some());
             }
         })) {
-            Ok(__zr_tmp_2) => {
-                __zr_tmp_2
+            Ok(__zr_tmp_4) => {
+                __zr_tmp_4
             },
-            Err(__zr_tmp_3) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_3.as_ref()) };
+            Err(__zr_tmp_5) => {
+                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_5.as_ref()) };
                 '__zr_blk_1: {
                     rescued = true;
                 }

@@ -44,10 +44,6 @@ func TestStdiFailureIsLimitation(t *testing.T) {
 		{"rescue", `main() {
  { zr.stdo.line(zr.stdi.line()) } rescue(e) { zr.stdo.line("caught") }
 }`},
-		{"checked", `main() {
- value, err := checked zr.stdi.line()
- zr.stdo.line(err != nil)
-}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(sharedTempDir(t), "main.zr")
@@ -68,12 +64,34 @@ func TestStdiFailureIsLimitation(t *testing.T) {
 				t.Fatalf("run: %v; stderr=%s", err, &stderr)
 			}
 			want := "caught\n"
-			if tc.name == "checked" {
-				want = "true\n"
-			}
 			if stdout.String() != want || stderr.Len() != 0 {
 				t.Fatalf("stdout=%q, stderr=%q; want %q", &stdout, &stderr, want)
 			}
 		})
+	}
+}
+
+// checked solo atrapa límites aritméticos (v0.md cap. 10): un fallo de lectura sigue de largo.
+func TestStdiFailureEscapesChecked(t *testing.T) {
+	path := filepath.Join(sharedTempDir(t), "main.zr")
+	source := `main() {
+ value, err := checked zr.stdi.line()
+ zr.stdo.line(err != nil)
+}`
+	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bin, err := Build(path, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	cmd := mustRunner(t).ExecCmd(ctx, nil, bin)
+	cmd.Stdin = bytes.NewReader([]byte{0xff, '\n'})
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err == nil || !strings.Contains(stderr.String(), "limitación") || stdout.Len() != 0 {
+		t.Fatalf("checked no debe atrapar la lectura: err=%v stdout=%q stderr=%q", err, &stdout, &stderr)
 	}
 }

@@ -103,6 +103,8 @@ func containsTypeParam(t ir.Type) bool {
 		return containsTypeParam(t.Elem)
 	case *ir.Optional:
 		return containsTypeParam(t.Elem)
+	case *ir.Result:
+		return containsTypeParam(t.Elem)
 	case *ir.Iterator:
 		return containsTypeParam(t.Elem)
 	case *ir.Tuple:

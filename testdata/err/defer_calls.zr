@@ -3,6 +3,6 @@ struct Counter { n: i32 }
 struct Container { item: Counter }
 main() {
  holder := Container { item: Counter { n: 0 } }
- defer holder.item.bump() // ERROR: todavía no: defer de llamada con préstamo mutable de una expresión
+ defer holder.item.bump()
  { local := Counter { n: 0 }; defer# local.bump() } // ERROR: el préstamo mutable de local no llega
 }

@@ -3,19 +3,23 @@ main() {
   value := "async"
   task := async read(clone value)
   stdo.line(value)
-  stdo.line(task.result())
+  taskValue, _taskErr := task.wait()
+  stdo.line(taskValue)
   content := "thread"
   copy := clone content
   background := thread { return copy }
   stdo.line(content)
-  stdo.line(background.result())
+  backgroundValue, _backgroundErr := background.wait()
+  stdo.line(backgroundValue)
   outer := "nested"
   inner := clone outer
-  nested := async { child := async read(inner); return child.result() }
+  nested := async { child := async read(inner); joined, joinErr := child.wait(); if joinErr != nil { raise joinErr }; return joined }
   stdo.line(outer)
-  stdo.line(nested.result())
+  nestedValue, _nestedErr := nested.wait()
+  stdo.line(nestedValue)
   explicit := "copy"
   cloned := async read(clone explicit)
   stdo.line(explicit)
-  stdo.line(cloned.result())
+  clonedValue, _clonedErr := cloned.wait()
+  stdo.line(clonedValue)
 }

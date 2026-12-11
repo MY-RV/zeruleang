@@ -219,19 +219,19 @@ fn zr_main() {
     { let __zr_tmp_2 = '\u{21}'; let __zr_tmp_3 = &mut (copiedRunes); __zr_tmp_3.push(__zr_tmp_2);  };
     let moreRunes: Vec<char> = (crate::__zr_text::Source::text(&c[..])).chars().collect::<Vec<char>>();
     println!("{} {} {} {}", a, (copiedBytes)[(0) as usize], ((copiedRunes).len()), ((moreRunes).len()));
-    let (decoded, err) = (match ::std::string::String::from_utf8((&(copiedBytes)).to_vec()) { ::std::result::Result::Ok(v) => (Some(v), None), ::std::result::Result::Err(err) => (None, Some(ZrError { msg: err.to_string() })) });
+    let (decoded, err) = (match ::std::string::String::from_utf8((&(copiedBytes)).to_vec()).map_err(|err| ZrError { msg: err.to_string() }) { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
     if !(err).is_some() {
         println!("{} {}", (decoded).as_deref().unwrap(), ((decoded).as_deref().unwrap()).len());
     }
     let invalid: Vec<u8> = vec![255u8];
-    let (failed, bad) = (match ::std::string::String::from_utf8((&(invalid)).to_vec()) { ::std::result::Result::Ok(v) => (Some(v), None), ::std::result::Result::Err(err) => (None, Some(ZrError { msg: err.to_string() })) });
+    let (failed, bad) = (match ::std::string::String::from_utf8((&(invalid)).to_vec()).map_err(|err| ZrError { msg: err.to_string() }) { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
     println!("{} {}", !(failed).is_some(), (bad).is_some());
     let mut utf8Runes: Vec<char> = ((&a).to_string()).chars().collect::<Vec<char>>();
     {
-        let __zr_tmp_4 = '\u{5a}';
-        let __zr_tmp_5 = (0) as usize;
-        let _ = &((utf8Runes)[__zr_tmp_5]);
-        (utf8Runes)[__zr_tmp_5] = __zr_tmp_4;
+        let __zr_tmp_8 = '\u{5a}';
+        let __zr_tmp_9 = (0) as usize;
+        let _ = &((utf8Runes)[__zr_tmp_9]);
+        (utf8Runes)[__zr_tmp_9] = __zr_tmp_8;
     }
     println!("{} {} {}", a, ((utf8Runes).len()), (utf8Runes)[(0) as usize]);
     let runes: crate::__zr_text::Runes<'_> = crate::__zr_text::Runes::from16(&b[..]);

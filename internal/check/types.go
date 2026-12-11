@@ -162,6 +162,16 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 			c.errf(te.Pos, "Yield necesita un tipo de valor para sus elementos")
 		}
 		t = ir.YieldOf(elem)
+	} else if te.Name == "Result" && !c.userName("Result") {
+		if len(te.Args) < 1 || len(te.Args) > 2 {
+			c.errf(te.Pos, "Result pide Result<T> o Result<T, error>")
+			return ir.Invalid
+		}
+		if len(te.Args) == 2 && c.resolveType(te.Args[1]) != ir.Error {
+			c.errf(te.Args[1].Pos, "el segundo tipo de Result debe ser error; usa Result<T>")
+			return ir.Invalid
+		}
+		t = ir.ResultOf(c.resolveType(te.Args[0]))
 	} else if te.Name == "Async" && !c.userName("Async") {
 		if len(te.Args) != 1 {
 			c.errf(te.Pos, "Async pide un tipo: Async<T>")
@@ -211,7 +221,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 	}
 	if len(te.Args) > 0 {
 		switch t.(type) {
-		case *ir.Struct, *ir.Iterator, *ir.Async, *ir.Yield:
+		case *ir.Struct, *ir.Iterator, *ir.Async, *ir.Yield, *ir.Result:
 		default:
 			c.errf(te.Pos, "%s no recibe argumentos de tipo; quita <…>", te.Name)
 		}
@@ -231,6 +241,8 @@ func containsStoredGroup(t ir.Type) bool {
 	case *ir.Group:
 		return true
 	case *ir.Optional:
+		return containsStoredGroup(t.Elem)
+	case *ir.Result:
 		return containsStoredGroup(t.Elem)
 	case *ir.Tuple:
 		for _, elem := range t.Elems {

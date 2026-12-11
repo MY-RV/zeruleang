@@ -8,10 +8,10 @@ main() {
   t.wait()
   for (i in 4..6) lock(lista) { lista.push(i) }
   lock(lista) stdo.line(lista.len())
-  a, ea := checked big(2147483647)
+  a, ea := checked({ depth: 1 }) big(2147483647)
   stdo.line("checked f(): {a} {ea}")
   {
-    b, eb := checked { return big(2147483647) }
+    b, eb := checked { return big(2147483647) } // WARNING: checked sin cuentas locales
     stdo.line("no llega: {b} {eb}")
   } rescue(e) {
     stdo.line("checked \{ return f() \}: {e}")

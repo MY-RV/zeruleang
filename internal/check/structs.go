@@ -184,13 +184,7 @@ func (c *checker) placeExpr(e syntax.Expr) ir.Expr {
 			return c.ident(e)
 		}
 		c.useRoot(vi, e.Pos)
-		ref := &ir.VarRef{Var: vi.v}
-		if c.st.known[vi.v] {
-			if _, ok := vi.v.Type.(*ir.Optional); ok {
-				return &ir.Unwrap{X: ref}
-			}
-		}
-		return ref
+		return c.refineLocal(vi.v)
 	case *syntax.Selector:
 		if e.Optional {
 			return c.optionalField(e)

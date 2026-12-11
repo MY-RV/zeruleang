@@ -2,5 +2,5 @@ main() {
   done := async { return 1 }
   done.wait(2) // ERROR: wait() no recibe argumentos
   Async:any(2) // ERROR: Async:any necesita Async<T>[]
-  done.result({ extra: 1 }) // ERROR: todavía no: opciones de result()
+  done.result({ extra: 1 }) // ERROR: no tiene el método result
 }

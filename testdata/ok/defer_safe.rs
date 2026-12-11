@@ -12,9 +12,9 @@ impl std::fmt::Display for ZrError {
 }
 
 mod zr_rt {
-    pub(super) struct Failure { pub message: ::std::string::String, pub origin: Option<u64> }
-    pub(super) fn fail(message: &str, origin: Option<u64>) -> ! {
-        ::std::panic::panic_any(Failure { message: message.to_string(), origin })
+    pub(super) struct Failure { pub message: ::std::string::String }
+    pub(super) fn fail(message: &str) -> ! {
+        ::std::panic::panic_any(Failure { message: message.to_string() })
     }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
@@ -216,7 +216,7 @@ fn zr_main() {
                         ::std::mem::drop(__zr_once_51);
                         __zr_pending_47 = ::std::option::Option::Some(());
                         __zr_live_11.0 = ::std::option::Option::Some(30);
-                        crate::zr_rt::fail(&("body").to_string(), None);
+                        crate::zr_rt::fail(&("body").to_string());
                     }));
                     let __zr_failed_53 = __zr_result_52.is_err();
                     let mut __zr_cleanup_result_54: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());

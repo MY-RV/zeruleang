@@ -4,16 +4,16 @@
     dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
 
 mod zr_rt {
-    pub(super) struct Failure { pub message: ::std::string::String, pub origin: Option<u64> }
-    pub(super) fn fail(message: &str, origin: Option<u64>) -> ! {
-        ::std::panic::panic_any(Failure { message: message.to_string(), origin })
+    pub(super) struct Failure { pub message: ::std::string::String }
+    pub(super) fn fail(message: &str) -> ! {
+        ::std::panic::panic_any(Failure { message: message.to_string() })
     }
-    pub(super) fn read_line(origin: Option<u64>) -> Option<::std::string::String> {
+    pub(super) fn read_line() -> Option<::std::string::String> {
         let mut line = ::std::string::String::new();
         match ::std::io::stdin().read_line(&mut line) {
             Ok(0) => None,
             Ok(_) => { if line.ends_with('\n') { line.pop(); if line.ends_with('\r') { line.pop(); } } Some(line) },
-            Err(error) => fail(&error.to_string(), origin),
+            Err(error) => fail(&error.to_string()),
         }
     }
     pub(super) fn run(main: fn()) {
@@ -39,7 +39,7 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     for n in 1..6 {
-        let line: Option<String> = crate::zr_rt::read_line(None);
+        let line: Option<String> = crate::zr_rt::read_line();
         if !(line).is_some() {
             println!("{}:EOF", n);
         } else {

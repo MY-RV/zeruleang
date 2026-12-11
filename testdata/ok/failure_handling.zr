@@ -20,10 +20,9 @@ main() {
   stdo.line("{b}: {err2}")
   c, err3 := checked { zero := 0; return 10 / zero }
   stdo.line("{c}: {err3}")
-  d, err4 := checked { raise "explícito"; return 1 }
-  stdo.line("{d}: {err4}")
+  { d, err4 := checked { raise "explícito"; return 1 } } rescue(e) { stdo.line("raise: {e}") }
   {
-    ignored, err5 := checked { return calleeOverflow() }
+    ignored, err5 := checked { return calleeOverflow() } // WARNING: checked sin cuentas locales
     stdo.line("no")
   } rescue(e) { stdo.line("afuera: {e}") }
   for i in 0..2 { defer { stdo.line("vuelta {i}") }; stdo.line("cuerpo {i}") } // WARNING: bloque innecesario: escribe defer f(…)

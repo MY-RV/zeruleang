@@ -10,7 +10,7 @@ import (
 )
 
 // Nombres del preludio: no se pueden declarar.
-var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true}
+var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Result": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true}
 
 type varInfo struct {
 	group *ir.GroupValue
@@ -59,6 +59,15 @@ type fieldPlace struct {
 	path string
 }
 
+type localPresence struct {
+	v     *ir.Var
+	inner bool
+}
+
+type pairLink struct {
+	absent, present *ir.Var
+}
+
 type state struct {
 	initialization map[*ir.Var]initialization
 	fields         map[fieldPlace]bool
@@ -67,8 +76,8 @@ type state struct {
 	viewLoans      map[*ir.Var][]loan
 	arrowLoans     map[*ir.Arrow][]loan
 	moved          map[*ir.Var]movedAt
-	known          map[*ir.Var]bool    // presencia comprobada de una local opcional
-	pairs          map[*ir.Var]*ir.Var // pareja o valor o error, mientras ninguno cambie
+	known          map[localPresence]bool // presencia comprobada de una local opcional
+	pairs          map[pairLink]bool      // una ausencia prueba la presencia en el otro canal
 	holes          map[*ir.Var]map[string]movedAt
 	dead           bool // después de return/break/continue: no se llega aquí
 }
@@ -104,8 +113,8 @@ func (s *state) copy() *state {
 	for k, v := range s.fields {
 		n.fields[k] = v
 	}
-	n.known = map[*ir.Var]bool{}
-	n.pairs = map[*ir.Var]*ir.Var{}
+	n.known = map[localPresence]bool{}
+	n.pairs = map[pairLink]bool{}
 	for k, v := range s.known {
 		n.known[k] = v
 	}
@@ -123,7 +132,7 @@ func (s *state) copy() *state {
 
 // merge une caminos: una variable movida en cualquiera queda movida.
 func merge(ss ...*state) *state {
-	out := &state{fields: map[fieldPlace]bool{}, staticViews: map[*ir.Var]bool{}, cursorLoans: map[*ir.Var][]loan{}, viewLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}, moved: map[*ir.Var]movedAt{}, holes: map[*ir.Var]map[string]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, dead: true}
+	out := &state{fields: map[fieldPlace]bool{}, staticViews: map[*ir.Var]bool{}, cursorLoans: map[*ir.Var][]loan{}, viewLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}, moved: map[*ir.Var]movedAt{}, holes: map[*ir.Var]map[string]movedAt{}, known: map[localPresence]bool{}, pairs: map[pairLink]bool{}, dead: true}
 	for _, s := range ss {
 		if s.dead {
 			continue
@@ -257,15 +266,17 @@ func (c *checker) invalidateFields(v *ir.Var) {
 	}
 }
 func invalidateState(s *state, v *ir.Var) {
-	delete(s.known, v)
+	delete(s.known, localPresence{v: v})
+	delete(s.known, localPresence{v: v, inner: true})
 	for k := range s.fields {
 		if k.v == v {
 			delete(s.fields, k)
 		}
 	}
-	if mate := s.pairs[v]; mate != nil {
-		delete(s.pairs, mate)
-		delete(s.pairs, v)
+	for link := range s.pairs {
+		if link.absent == v || link.present == v {
+			delete(s.pairs, link)
+		}
 	}
 }
 
@@ -289,7 +300,6 @@ type loan struct {
 }
 
 type checker struct {
-	checkedBody       *ir.Func
 	variadicRefs      *variadicReferences
 	concreteTypes     map[string]ir.Type
 	ruleB             bool
@@ -383,7 +393,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.typeParams = c.functionTypes(fn)
 	c.escaping = c.arrowEscapes(d.Body)
 	c.scope = &scope{vars: map[string]*varInfo{}}
-	c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}}
+	c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[localPresence]bool{}, pairs: map[pairLink]bool{}, holes: map[*ir.Var]map[string]movedAt{}}
 	c.cursorExprLoans = map[ir.Expr][]loan{}
 	c.logicalFacts = nil
 	c.st.cursorLoans = map[*ir.Var][]loan{}
@@ -850,15 +860,13 @@ func pairType(t ir.Type) bool {
 
 func verifiedPair(x ir.Expr) bool {
 	switch x := x.(type) {
-	case *ir.StringCall:
-		return x.Name == "fromBytes"
-	case *ir.Checked:
-		return !x.Partial
+	case *ir.ResultOpen:
+		return pairType(x.Type())
 	case *ir.BlockExpr:
 		return x.ValueOrError
 	case *ir.Switch:
 		return x.ValueOrError
-	case *ir.EnumLookup, *ir.UnionLookup, *ir.NumberLookup:
+	case *ir.EnumLookup:
 		return true
 	case *ir.Call:
 		return x.Func.ValueOrError

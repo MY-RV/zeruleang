@@ -459,11 +459,12 @@ type RaiseExpr struct {
 func (e *RaiseExpr) ExprPos() Pos { return e.Pos }
 
 type CheckedExpr struct {
-	Type  *TypeExpr
-	Call  *Call
-	Pos   Pos
-	Label string
-	Body  *Block
+	Type    *TypeExpr
+	Call    *Call
+	Options Expr
+	Pos     Pos
+	Label   string
+	Body    *Block
 }
 
 func (e *CheckedExpr) ExprPos() Pos { return e.Pos }

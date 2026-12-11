@@ -12,9 +12,11 @@ arrow(counter: *Counter): &() => i32 {
 main() {
   counter := Counter { n: 4 }
   t := launch(clone counter)
-  stdo.line(t.result())
+  tValue, _tErr := t.wait()
+  stdo.line(tValue)
   callback := arrow(clone counter)
   other := async callback()
-  stdo.line(other.result())
+  otherValue, _otherErr := other.wait()
+  stdo.line(otherValue)
   stdo.line(counter.n)
 }

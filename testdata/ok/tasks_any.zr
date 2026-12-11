@@ -7,20 +7,25 @@ main() {
   later: Async<i32> = async { raise "último" }
   later.wait()
   failures := Async:any([later, earlier])
-  stdo.line(failures.wait())
+  _, failuresErr := failures.wait()
+  stdo.line(failuresErr)
 
   a := async { return 1 }
   a.wait()
   b := async { return 2 }
   b.wait()
-  stdo.line(Async:any([b, a]).result())
+  firstValue, _firstErr := Async:any([b, a]).wait()
+  stdo.line(firstValue)
 
   functionError := async pair()
-  value, err := Async:any([functionError]).result()
-  stdo.line(value)
-  stdo.line(err)
+  (value, err), taskErr := Async:any([functionError]).wait()
+  if taskErr == nil {
+    stdo.line(value)
+    stdo.line(err)
+  }
   empty: Async<i32>[] = []
-  stdo.line(Async:any(empty).wait())
+  _, emptyErr := Async:any(empty).wait()
+  stdo.line(emptyErr)
 
   gate := ref(Gate { open: false }, { autolock: true })
   other := ref(gate)
@@ -34,7 +39,8 @@ main() {
   failed.wait()
   winner := async { return 8 }
   combined := Async:any([failed, loser, winner])
-  stdo.line(combined.wait())
-  stdo.line(combined.result())
+  firstSuccess, combinedErr := combined.wait()
+  stdo.line(combinedErr)
+  stdo.line(firstSuccess)
   gate.open = true
 }

@@ -120,7 +120,8 @@ main() {
  ga := ref(gate); gb := ref(gate)
  a := thread { lock(la) { ga.a = true; for !ga.b { }; lock(ra) { ra.n += 1 } } }
  b := thread { lock(rb) { gb.b = true; for !gb.a { }; lock(lb) { lb.n += 1 } } }
- stdo.line(a.wait()); stdo.line(b.wait())
+ _, aErr := a.wait(); _, bErr := b.wait()
+ stdo.line(aErr); stdo.line(bErr)
 }`
 	for _, runtime := range []string{"std", "tokio"} {
 		t.Run(runtime, func(t *testing.T) {

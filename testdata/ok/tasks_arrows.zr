@@ -3,7 +3,8 @@ failValue(): i32 { raise "value failure" }
 main() {
  recovered := () => { return failValue() } rescue(e) { return 21 }
  recovery := async recovered()
- stdo.line(recovery.result())
+ recoveryValue, _recoveryErr := recovery.wait()
+ stdo.line(recoveryValue)
  safe := () => { raise "handled arrow" } rescue(e) {}
  async safe()
  orphan := () => {}
@@ -12,41 +13,49 @@ main() {
  start := () => async { return seed } // WARNING: tarea huérfana
  first := start()
  second := start()
- stdo.line(first.result() + second.result())
+ firstValue, firstErr := first.wait()
+ secondValue, secondErr := second.wait()
+ if firstErr == nil && secondErr == nil { stdo.line(firstValue + secondValue) }
  g := (x: i32) => x + 1
  t := async g(1)
- stdo.line(t.result())
+ tValue, _tErr := t.wait()
+ stdo.line(tValue)
  content := "owned"
  read := () => { stdo.line(content) }
  literal := async { read(); return 3 }
- stdo.line(literal.result())
+ literalValue, _literalErr := literal.wait()
+ stdo.line(literalValue)
  other := "direct"
  consume := () => other
  once := async consume()
- stdo.line(once.result())
+ onceValue, _onceErr := once.wait()
+ stdo.line(onceValue)
  token := "parameter"
  take := () => token
  passed := launch(take)
- stdo.line(passed.result())
+ passedValue, _passedErr := passed.wait()
+ stdo.line(passedValue)
  n := 4
  mutate := () => { n += 1; return n }
  change := async mutate()
- stdo.line(change.result())
+ changeValue, _changeErr := change.wait()
+ stdo.line(changeValue)
  maker: Async<(i32) => i32> = async {
   base := 6
   return (x: i32) => x + base
  }
- add := maker.result()
- stdo.line(add(1))
+ add, makeErr := maker.wait()
+ if makeErr == nil { stdo.line(add(1)) }
  nested := async {
   child := async { prefix := "nested"; return () => { stdo.line(prefix) } }
-  return child.result()
+  joined, joinErr := child.wait(); if joinErr != nil { raise joinErr }; return joined
  }
- show := nested.result()
- show()
+ show, showErr := nested.wait()
+ if showErr == nil { show() }
  scope := async {
   f := () => { defer { stdo.line("arrow defer") }; return# 8 } // WARNING: bloque innecesario: escribe defer f(…)
   return f()
  }
- stdo.line(scope.result())
+ scopeValue, _scopeErr := scope.wait()
+ stdo.line(scopeValue)
 }

@@ -12,10 +12,13 @@ produce(): i32[] {
 
 main() {
   producer := thread produce()
-  failure := producer.wait()
-  jobs := producer.result()
-  first := async sum(clone jobs[..10])
-  second := async sum(clone jobs[10..])
-  stdo.line(first.result() + second.result())
+  jobs, failure := producer.wait()
+  if failure == nil {
+    first := async sum(clone jobs[..10])
+    second := async sum(clone jobs[10..])
+    firstValue, firstErr := first.wait()
+    secondValue, secondErr := second.wait()
+    if firstErr == nil && secondErr == nil { stdo.line(firstValue + secondValue) }
+  }
   stdo.line(failure)
 }

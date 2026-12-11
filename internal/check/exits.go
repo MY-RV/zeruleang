@@ -4,6 +4,7 @@ import (
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 	"reflect"
+	"slices"
 )
 
 func (c *checker) returnContext(name string, want ir.Type, implicit, branch bool, pos syntax.Pos) *blockReturn {
@@ -24,14 +25,43 @@ func (c *checker) returnContext(name string, want ir.Type, implicit, branch bool
 }
 
 func (c *checker) checkedStatement(e *syntax.CheckedExpr) ir.Stmt {
-	prior := c.checkedBody
-	c.checkedBody = c.fn
-	defer func() { c.checkedBody = prior }()
+	depth := c.checkedDepth(e.Options)
+	if e.Type != nil {
+		c.resolveType(e.Type)
+	}
 	ctx := c.returnContext(e.Label, ir.Void, false, false, e.Pos)
+	failed := c.st.copy()
+	c.failureFrames = append(c.failureFrames, failed)
 	body := c.block(e.Body)
+	c.failureFrames = c.failureFrames[:len(c.failureFrames)-1]
 	c.closeReturn(ctx)
-	c.st = merge(append(ctx.exits, c.st)...)
-	return &ir.ExprStmt{X: &ir.BlockExpr{T: ir.Void, Body: body, Label: ctx.label}}
+	ends := append(ctx.exits, c.st)
+	if checkedOperations(body, depth) {
+		c.st = merge(append(ends, failed)...)
+		return &ir.ExprStmt{X: &ir.Checked{Body: body, Label: ctx.label, T: ir.Void}}
+	}
+	c.st = merge(ends...)
+	return &ir.ExprStmt{X: &ir.BlockExpr{T: ir.Void, Body: body, Label: ctx.label, CheckedScope: true}}
+}
+
+func (c *checker) checkedDepth(options syntax.Expr) int {
+	depth := 0
+	for _, field := range c.optionFields(options) {
+		if field.Name != "depth" {
+			c.errf(field.Pos, "opción desconocida %s; quita la opción", field.Name)
+			continue
+		}
+		value, ok := unparen(field.Value).(*syntax.IntLit)
+		if !ok || value.Text != "1" {
+			c.errf(field.Pos, "usa depth: 1 para entrar en las llamadas, u omite la opción")
+			continue
+		}
+		if depth != 0 {
+			c.errf(field.Pos, "opción depth repetida; déjala una vez")
+		}
+		depth = 1
+	}
+	return depth
 }
 
 func (c *checker) checked(e *syntax.CheckedExpr, want ir.Type) ir.Expr {
@@ -40,7 +70,9 @@ func (c *checker) checked(e *syntax.CheckedExpr, want ir.Type) ir.Expr {
 
 func (c *checker) checkedValue(e *syntax.CheckedExpr, want ir.Type, required bool) ir.Expr {
 	valueType := ir.Invalid
-	if tuple, ok := want.(*ir.Tuple); ok && len(tuple.Elems) == 2 {
+	if result, ok := want.(*ir.Result); ok {
+		valueType = result.Elem
+	} else if tuple, ok := want.(*ir.Tuple); ok && len(tuple.Elems) == 2 {
 		if o, ok := tuple.Elems[0].(*ir.Optional); ok && tuple.Elems[1] == ir.OptionalOf(ir.Error) {
 			valueType = o.Elem
 		}
@@ -48,73 +80,95 @@ func (c *checker) checkedValue(e *syntax.CheckedExpr, want ir.Type, required boo
 	if e.Type != nil {
 		valueType = c.resolveType(e.Type)
 	}
+	depth := c.checkedDepth(e.Options)
+	bodySyntax := e.Body
 	if e.Call != nil {
-		x := c.expr(e.Call, valueType)
-		c.assignable(x, valueType, e.Pos)
-		base := x
-		if some, ok := x.(*ir.Some); ok {
-			base = some.X
-		}
-		switch call := base.(type) {
-		case *ir.Call:
-			if call.Func.Owner != nil && call.Func.Owner.Kind() == ir.KInterface {
-				c.errf(e.Pos, "todavía no: checked necesita el cuerpo de una función nombrada o arrow")
-				return bad
-			}
-			call.Checked = true
-		case *ir.Invoke:
-			call.Checked = true
-		case *ir.ReadLine:
-		default:
-			c.errf(e.Pos, "checked necesita una función o arrow")
-			return bad
-		}
-		before := c.st.copy()
-		resultType := x.Type()
-		if resultType == ir.Void {
-			resultType = ir.Invalid
-		}
-		ctx := c.returnContext(e.Label, resultType, true, false, e.Pos)
-		ctx.explicit = valueType != ir.Invalid
-		var statement ir.Stmt = &ir.ExprStmt{X: x}
-		if x.Type() != ir.Void {
-			r := &ir.Return{Label: ctx.label, Value: x}
-			statement = r
-			ctx.returns = append(ctx.returns, r)
-			ctx.exits = append(ctx.exits, before)
-			c.st.dead = true
-		}
-		body := c.block(e.Body)
-		body.Stmts = append([]ir.Stmt{statement}, body.Stmts...)
-		if required && !c.st.dead && (valueType == ir.Invalid || nullableValue(valueType)) {
-			c.errf(e.Pos, "falta return: checked puede terminar sin valor; devuelve un valor en cada camino")
-		}
-		c.finishValue(ctx, body, valueType, e.Pos, "el bloque de la llamada o su rescue puede terminar sin valor", false)
-		c.closeReturn(ctx)
-		c.st = merge(c.st, before)
-		return &ir.Checked{Body: body, Label: ctx.label, T: ctx.want, Partial: ctx.canFall || ctx.want.Kind() == ir.KOptional}
-
+		b := *bodySyntax
+		b.Stmts = []syntax.Stmt{&syntax.ReturnStmt{Pos: e.Call.Pos, Value: e.Call}}
+		bodySyntax = &b
 	}
 	before := c.st.copy()
 	ctx := c.returnContext(e.Label, valueType, true, false, e.Pos)
+	ctx.checked = true
 	ctx.explicit = valueType != ir.Invalid
 	failed := before.copy()
 	failed.dead = false
 	c.failureFrames = append(c.failureFrames, failed)
-	prior := c.checkedBody
-	c.checkedBody = c.fn
-	body := c.block(e.Body)
-	c.checkedBody = prior
+	errs := len(c.errs)
+	body := c.block(bodySyntax)
 	c.failureFrames = c.failureFrames[:len(c.failureFrames)-1]
-	if required && !c.st.dead && (valueType == ir.Invalid || nullableValue(valueType)) {
+	calls := false
+	if len(bodySyntax.Stmts) == 1 {
+		if r, ok := bodySyntax.Stmts[0].(*syntax.ReturnStmt); ok && !r.Function && r.Label == "" {
+			_, calls = unparen(r.Value).(*syntax.Call)
+		}
+	}
+	if depth == 1 || calls {
+		arithmetic := checkedOperations(body, depth)
+		invalid := slices.ContainsFunc(c.errs[errs:], func(d syntax.Error) bool { return d.Severity != syntax.Warning })
+		if depth == 0 && !arithmetic && !invalid {
+			c.warnf(e.Pos, "checked sin cuentas locales; quita checked o usa depth: 1 para revisar la llamada")
+		}
+	}
+	if required && (!c.st.dead || ctx.empty) {
 		c.errf(e.Pos, "falta return: checked puede terminar sin valor; devuelve un valor en cada camino")
 	}
-	c.finishValue(ctx, body, valueType, e.Pos, "checked puede terminar sin valor", false)
+	c.finishValue(ctx, body, ir.Invalid, e.Pos, "checked puede terminar sin valor", !required)
 	c.closeReturn(ctx)
 
-	// Una limitación también produce una pareja sin valor, y continúa afuera.
 	c.st = merge(append(ctx.exits, failed)...)
-	return &ir.Checked{Body: body, Label: ctx.label, T: ctx.want, Partial: ctx.canFall || ctx.want.Kind() == ir.KOptional}
+	return &ir.Checked{Body: body, Label: ctx.label, T: ctx.want}
+}
+
+// Solo el código ejecutado en este scope puede usar el origen del checked.
+func checkedOperations(body *ir.Block, depth int) (arithmetic bool) {
+	var visit func(any) bool
+	visit = func(node any) bool {
+		switch x := node.(type) {
+		case *ir.Arrow, *ir.Task, *ir.Checked:
+			return false
+		case *ir.BlockExpr:
+			return !x.CheckedScope
+		case *ir.TaskCall:
+			for _, input := range x.Inputs {
+				ir.Walk(input, visit)
+			}
+			return false
+		case *ir.Binary:
+			arithmetic = arithmetic || x.Protocol == nil && checkedOperator(x.Op, x.Type())
+		case *ir.Unary:
+			arithmetic = arithmetic || x.Op == "-" && ir.IsInt(x.Type())
+		case *ir.Assign:
+			arithmetic = arithmetic || x.Protocol == nil && checkedOperator(x.Op, x.Var.Type)
+		case *ir.IndexAssign:
+			arithmetic = arithmetic || x.Protocol == nil && checkedOperator(x.Op, x.Target.Type())
+		case *ir.FieldAssign:
+			arithmetic = arithmetic || x.Protocol == nil && checkedOperator(x.Op, x.Target.Type())
+		case *ir.SharedAssign:
+			arithmetic = arithmetic || checkedOperator(x.Op, x.Target.Type())
+		case *ir.Call:
+			if depth == 1 {
+				x.Checked = true
+				arithmetic = true
+			}
+		case *ir.Invoke:
+			if depth == 1 {
+				x.Checked = true
+				arithmetic = true
+			}
+		}
+		return true
+	}
+	ir.Walk(body, visit)
+	return arithmetic
+}
+
+func checkedOperator(op string, t ir.Type) bool {
+	switch op {
+	case "+", "-", "*", "/", "%", "<<", ">>", "+=", "-=", "*=", "/=", "%=", "<<=", ">>=":
+		return ir.IsInt(t)
+	}
+	return false
 }
 
 func (c *checker) ifExpr(e *syntax.IfExpr, want ir.Type) ir.Expr { return c.ifValue(e, want, true) }
@@ -414,6 +468,8 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 		}
 		var statement ir.Stmt
 		switch {
+		case call.Deferred != nil:
+			statement = &ir.ExprStmt{X: call.Deferred}
 		case call.YieldNext != nil:
 			statement = &ir.ExprStmt{X: call.YieldNext}
 		case call.Call != nil:

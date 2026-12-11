@@ -17,8 +17,7 @@ main() {
  data := Entry.B()
  other, otherErr := Entry:fromValue(data)
  if otherErr == nil { stdo.line(other) }
- _, indexErr := checked { return Entry.A().nums[99] }
- stdo.line(indexErr != nil)
+ { _, indexErr := checked { return Entry.A().nums[99] } } rescue(e) { stdo.line(e) }
  picker := Picker { n: 0 }
  picked := picker.pick()()
  stdo.line("{picker.n} {picked.label}")

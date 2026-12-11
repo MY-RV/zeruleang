@@ -15,7 +15,8 @@ main() {
  stdo.line("{r.n} {r.items[0] + r.items[0]}")
  t := async echo(r.n)
  r.n = 9
- stdo.line(t.result())
+ tValue, _tErr := t.wait()
+ stdo.line(tValue)
  stdo.line(r.n)
  c := ref(Counter { n: 0 })
  lock(c) { defer { c.add(2) }; c.add(1) }
@@ -42,5 +43,6 @@ main() {
  stdo.line("task done")
  callKey := ref(Lease { id: 8 })
  call := thread callKey.get()
- stdo.line(call.result())
+ callValue, _callErr := call.wait()
+ stdo.line(callValue)
 }

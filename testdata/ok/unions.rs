@@ -131,17 +131,17 @@ fn area(s: __zr_union_2) -> i32 {
 }
 
 fn parse(s: &str) -> (Option<__zr_union_1>, Option<ZrError>) {
-    return { match s { "cleanup" => (Some(__zr_union_1::Case0), None), "email" => (Some(__zr_union_1::Case1), None), "llm" => (Some(__zr_union_1::Case2), None), _ => (None, Some(ZrError { msg: String::from("valor inválido para unión") })) } };
+    return (match { match s { "cleanup" => ::std::result::Result::Ok(__zr_union_1::Case0), "email" => ::std::result::Result::Ok(__zr_union_1::Case1), "llm" => ::std::result::Result::Ok(__zr_union_1::Case2), _ => ::std::result::Result::Err(ZrError { msg: String::from("valor inválido para unión") }) } } { ::std::result::Result::Ok(__zr_value_2) => (Some(__zr_value_2), None), ::std::result::Result::Err(__zr_error_3) => (None, Some(__zr_error_3)) });
 }
 
 fn size(s: __zr_union_4) -> u32 {
-    return ('__zr_blk_2: {
+    return ('__zr_blk_4: {
     match &(s) {
         __zr_union_4::Case1(n) => {
-            break '__zr_blk_2 (*n);
+            break '__zr_blk_4 (*n);
         },
         __zr_union_4::Case0 => {
-            break '__zr_blk_2 99u32;
+            break '__zr_blk_4 99u32;
         },
     }
 });
@@ -170,7 +170,7 @@ fn zr_main() {
     println!("{}", area(shape));
     println!("{}", size(__zr_union_4::Case1(12u32)));
     println!("{}", size(__zr_union_4::Case0));
-    let (v, err) = { match "email" { "cleanup" => (Some(__zr_union_1::Case0), None), "email" => (Some(__zr_union_1::Case1), None), "llm" => (Some(__zr_union_1::Case2), None), _ => (None, Some(ZrError { msg: String::from("valor inválido para unión") })) } };
+    let (v, err) = (match { match "email" { "cleanup" => ::std::result::Result::Ok(__zr_union_1::Case0), "email" => ::std::result::Result::Ok(__zr_union_1::Case1), "llm" => ::std::result::Result::Ok(__zr_union_1::Case2), _ => ::std::result::Result::Err(ZrError { msg: String::from("valor inválido para unión") }) } } { ::std::result::Result::Ok(__zr_value_5) => (Some(__zr_value_5), None), ::std::result::Result::Err(__zr_error_6) => (None, Some(__zr_error_6)) });
     if !(err).is_some() {
         println!("{}", (v).unwrap());
     }

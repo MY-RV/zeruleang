@@ -21,9 +21,10 @@ main() {
 }`, 3},
 		{"arguments run in caller", `value(): i32 { return 1 }
 read(n: i32): i32 { return n }
+ready(): bool => true
 main() {
  outer := async value()
- task := async read(outer.result())
+ task := async read(if ready() { n, err := outer.wait(); if err != nil { raise err }; return n } else => 0)
  task.wait()
 }`, 0},
 	} {

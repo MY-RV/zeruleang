@@ -6,6 +6,7 @@ arg(): text { stdo.line("arg"); return "done" }
 main() {
   defer make()(arg())
   t := async { return 8 }
-  defer stdo.line(t.result())
+  value, _waitErr := t.wait()
+  defer stdo.line(value)
   stdo.line("body")
 }

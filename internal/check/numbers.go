@@ -9,7 +9,7 @@ import (
 )
 
 func (c *checker) checkDivisor(value ir.Expr, pos syntax.Pos) {
-	if c.checkedBody == nil || c.checkedBody != c.fn || !ir.IsInt(value.Type()) {
+	if !ir.IsInt(value.Type()) {
 		return
 	}
 	expr := constantIntegerTree(value)

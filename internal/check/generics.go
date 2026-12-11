@@ -110,6 +110,8 @@ func freeTypeParams(types []ir.Type) []*ir.TypeParam {
 			visit(t.Elem)
 		case *ir.Async:
 			visit(t.Elem)
+		case *ir.Result:
+			visit(t.Elem)
 		case *ir.Yield:
 			visit(t.Elem)
 		case *ir.Iterator:
@@ -358,6 +360,10 @@ func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 		}
 	case *ir.Yield:
 		if a, ok := actual.(*ir.Yield); ok {
+			inferType(p.Elem, a.Elem, sub)
+		}
+	case *ir.Result:
+		if a, ok := actual.(*ir.Result); ok {
 			inferType(p.Elem, a.Elem, sub)
 		}
 	case *ir.Async:
@@ -676,6 +682,8 @@ func usesParamSeen(t ir.Type, p *ir.TypeParam, seen map[ir.Type]bool) bool {
 		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Async:
 		return usesParamSeen(t.Elem, p, seen)
+	case *ir.Result:
+		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Function:
 		if usesParamSeen(t.Ret, p, seen) {
 			return true
@@ -705,6 +713,8 @@ func (c *checker) validateStructLayout(st *ir.Struct, p syntax.Pos) {
 	walk = func(t ir.Type, indirect bool, path map[*ir.Struct]bool) bool {
 		switch t := t.(type) {
 		case *ir.Optional:
+			return walk(t.Elem, indirect, path)
+		case *ir.Result:
 			return walk(t.Elem, indirect, path)
 		case *ir.Yield:
 			return walk(t.Elem, true, path)

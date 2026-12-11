@@ -10,17 +10,21 @@ main() {
 
   g := (n: i32) => n + x
   direct := thread g(1)
-  stdo.line(direct.result())
+  directValue, _directErr := direct.wait()
+  stdo.line(directValue)
 
   values := [1]
   a := async size(values)
-  stdo.line(a.result())
+  aValue, _aErr := a.wait()
+  stdo.line(aValue)
   numbers := [2]
   b := thread take(numbers)
-  stdo.line(b.result())
+  bValue, _bErr := b.wait()
+  stdo.line(bValue)
 
   words := ["x"]
   c := async decorate(words[0]) // WARNING: el elemento sigue en el arreglo
-  stdo.line(c.result())
+  cValue, _cErr := c.wait()
+  stdo.line(cValue)
   stdo.line(words[0])
 }

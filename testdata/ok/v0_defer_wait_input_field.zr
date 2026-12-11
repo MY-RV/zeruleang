@@ -1,0 +1,29 @@
+struct State { items: i32[] }
+struct Holder { state: State }
+
+append(items: &i32[]) { items.push(2) }
+&State.grow() { items.push(3) }
+
+direct() {
+  task := async { stdo.line("direct task"); return [2] }
+  defer task.wait()
+  stdo.line("direct body")
+}
+
+block() {
+  task := async { stdo.line("block task"); return 3 }
+  defer { task.wait() }
+  raise "original"
+} rescue(e) { stdo.line(e) }
+
+main() {
+  defer stdi.line()
+  holder := Holder { state: State { items: [1] } }
+  {
+    defer append(holder.state.items)
+    defer holder.state.grow()
+  }
+  stdo.line(holder.state.items.len())
+  { defer direct() }
+  block()
+}

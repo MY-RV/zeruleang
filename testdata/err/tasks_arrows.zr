@@ -1,10 +1,10 @@
-waited(): i32 { t := async { return 1 }; return t.result() }
+waited(): i32 { t := async { return 1 }; joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined }
 borrowed(value: text) {
  t := async { return () => value } // ERROR: la arrow escapa
  t.wait()
 }
 main() {
- waiting := () => { t := async { return 1 }; return t.result() } // ERROR: todavía no: arrow que espera
+ waiting := () => { t := async { return 1 }; joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined } // ERROR: todavía no: arrow que espera
  f := waited // ERROR: todavía no: valor de función que espera
 }
 

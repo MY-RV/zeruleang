@@ -75,7 +75,7 @@ func (c *checker) textConvert(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 func (c *checker) textAs(e *syntax.AsExpr, target ir.Type) ir.Expr {
 	x := c.readShared(c.expr(e.X, ir.Invalid), e.X.ExprPos())
 	if a, ok := x.Type().(*ir.Array); ok && a.Elem == ir.U8 && target == ir.String {
-		return &ir.StringCall{X: x, Name: "fromBytes", T: ir.TupleOf(ir.OptionalOf(ir.String), ir.OptionalOf(ir.Error))}
+		return &ir.StringCall{X: x, Name: "fromBytes", T: ir.ResultOf(ir.String)}
 	}
 	if ir.IsText(x.Type()) {
 		c.errf(e.Pos, "as entre codificaciones no se admite; usa Text:to%s", strings.ToUpper(target.String()[:1])+target.String()[1:])

@@ -12,9 +12,9 @@ impl std::fmt::Display for ZrError {
 }
 
 mod zr_rt {
-    pub(super) struct Failure { pub message: ::std::string::String, pub origin: Option<u64> }
-    pub(super) fn fail(message: &str, origin: Option<u64>) -> ! {
-        ::std::panic::panic_any(Failure { message: message.to_string(), origin })
+    pub(super) struct Failure { pub message: ::std::string::String }
+    pub(super) fn fail(message: &str) -> ! {
+        ::std::panic::panic_any(Failure { message: message.to_string() })
     }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
@@ -159,7 +159,7 @@ impl Tag {
                 if true {
                     break '__zr_blk_12 (*self).clone();
                 } else {
-                    crate::zr_rt::fail(&("Self").to_string(), None);
+                    crate::zr_rt::fail(&("Self").to_string());
                 }
             }
         };
@@ -189,7 +189,7 @@ impl<T: ::std::clone::Clone + 'static + Named> Box<T> {
                                 if ok {
                                     break '__zr_blk_18 (self.value).clone();
                                 } else {
-                                    crate::zr_rt::fail(&("get").to_string(), None);
+                                    crate::zr_rt::fail(&("get").to_string());
                                 }
                             }
                         });
@@ -271,7 +271,7 @@ impl<T: ::std::clone::Clone + 'static + ::std::fmt::Display> Lease<T> {
                 __zr_pending_42 = ::std::option::Option::Some(());
                 println!("dispose {}:{}", self.id, self.value);
                 if self.id == 4 {
-                    crate::zr_rt::fail(&("dispose").to_string(), None);
+                    crate::zr_rt::fail(&("dispose").to_string());
                 }
             }));
             let __zr_failed_48 = __zr_result_47.is_err();
@@ -375,7 +375,7 @@ impl<T: ::std::clone::Clone + 'static> Reader<T> {
                                 if ok {
                                     break '__zr_blk_80 (self.value).clone();
                                 } else {
-                                    crate::zr_rt::fail(&("call").to_string(), None);
+                                    crate::zr_rt::fail(&("call").to_string());
                                 }
                             }
                         });
@@ -471,7 +471,7 @@ fn pick<T: ::std::clone::Clone + 'static>(x: &T, ok: bool) -> T {
                             if ok {
                                 break '__zr_blk_95 (*x).clone();
                             } else {
-                                crate::zr_rt::fail(&("pick").to_string(), None);
+                                crate::zr_rt::fail(&("pick").to_string());
                             }
                         }
                     });
@@ -523,7 +523,7 @@ fn render<T: ::std::clone::Clone + 'static + Named>(x: &T, ok: bool) -> String {
                     if ok {
                         break '__zr_blk_106 Named::name(x);
                     } else {
-                        crate::zr_rt::fail(&("constraint").to_string(), None);
+                        crate::zr_rt::fail(&("constraint").to_string());
                     }
                 }
             });
@@ -548,7 +548,7 @@ fn make(ok: bool) -> ::std::boxed::Box<dyn Named> {
             if ok {
                 break '__zr_blk_109 ::std::boxed::Box::new(Tag { text: String::from("interface") });
             } else {
-                crate::zr_rt::fail(&("interface").to_string(), None);
+                crate::zr_rt::fail(&("interface").to_string());
             }
         }
     };
@@ -560,14 +560,14 @@ fn ready(ok: bool) -> ::std::boxed::Box<dyn Ready> {
             if ok {
                 break '__zr_blk_110 ::std::boxed::Box::new(Tag { text: String::from("ready") });
             } else {
-                crate::zr_rt::fail(&("explicit").to_string(), None);
+                crate::zr_rt::fail(&("explicit").to_string());
             }
         }
     };
 }
 
 fn fail<T: ::std::clone::Clone + 'static>() -> T {
-    crate::zr_rt::fail(&("never interface").to_string(), None);
+    crate::zr_rt::fail(&("never interface").to_string());
 }
 
 fn main() { zr_rt::run(zr_main) }
@@ -605,7 +605,7 @@ fn zr_main() {
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             '__zr_blk_116: {
-                println!("{}", { let __zr_tmp_117: String = crate::zr_rt::fail(&("argumento").to_string(), None); __zr_tmp_117 });
+                println!("{}", { let __zr_tmp_117: String = crate::zr_rt::fail(&("argumento").to_string()); __zr_tmp_117 });
             }
         })) {
             Ok(__zr_tmp_118) => {
@@ -741,7 +741,7 @@ fn zr_main() {
                     ::std::mem::drop(__zr_once_172);
                     __zr_live_165.0 = ::std::option::Option::Some(Lease::<String> { id: 3, value: String::from("tres") });
                     __zr_pending_168 = ::std::option::Option::Some(());
-                    crate::zr_rt::fail(&("fallo").to_string(), None);
+                    crate::zr_rt::fail(&("fallo").to_string());
                 }));
                 let __zr_failed_174 = __zr_result_173.is_err();
                 let mut __zr_cleanup_result_175: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());

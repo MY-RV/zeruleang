@@ -656,9 +656,6 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 						c.errf(syntax.Pos{Line: value.Line, Col: value.Col}, "todavía no: valor de función que espera; llama la función por su nombre")
 					}
 				}
-				if d, ok := node.(*ir.Defer); ok && ir.Waits(d.Body) {
-					c.errf(funcDecls[fn].Pos, "todavía no: defer que espera; espera antes de registrar la limpieza")
-				}
 				return true
 			})
 		}
@@ -926,6 +923,8 @@ func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 		return c.typeVisible(t.Elem, p)
 	case *ir.Optional:
 		return c.typeVisible(t.Elem, p)
+	case *ir.Result:
+		return c.typeVisible(t.Elem, p)
 	case *ir.Group:
 		for _, t := range t.Types {
 			if !c.typeVisible(t, p) {
@@ -979,6 +978,8 @@ func (c *checker) ownerType(name string) ir.Type {
 func layoutStructs(t ir.Type) []*ir.Struct {
 	switch t := t.(type) {
 	case *ir.Optional:
+		return layoutStructs(t.Elem)
+	case *ir.Result:
 		return layoutStructs(t.Elem)
 	case *ir.Union:
 		var out []*ir.Struct

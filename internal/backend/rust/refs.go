@@ -170,7 +170,11 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 		priorAsync := e.async
 		e.async = false // Even rescue must use a synchronous catch while holding a guard.
 		if l.Value {
+			e.line("::std::result::Result::<_, %s>::Ok({", e.errorName())
+			e.ind++
 			e.rescueValue(l.Body, l.T, l.Label)
+			e.ind--
+			e.line("})")
 		} else {
 			e.stmt(l.Body)
 		}
@@ -179,7 +183,7 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 		e.ind--
 		e.line("}")
 	})
-	return e.valueAdapt(strings.TrimSpace(code), l.T, c)
+	return e.valueAdapt(strings.TrimSpace(code), l.Type(), c)
 }
 func (e *emitter) refSupport() {
 	for _, line := range strings.Split(strings.TrimSpace(refRuntime), "\n") {
@@ -194,6 +198,9 @@ func (e *emitter) refSupport() {
 		for _, suffix := range []string{"Iterator", "Iterable"} {
 			e.line("impl<T: 'static> SharedValue for crate::%s%s<T> { type Storage = Leaf<Self>; }", e.iteratorRuntime, suffix)
 		}
+	}
+	if e.usesResult {
+		e.line("impl<T, E> SharedValue for ::std::result::Result<T, E> { type Storage = Leaf<Self>; }")
 	}
 	if e.usesTasks {
 		e.line("impl<T> SharedValue for Task<T> { type Storage = Leaf<Self>; }")

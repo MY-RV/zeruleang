@@ -441,6 +441,7 @@ type emitter struct {
 	usesRescue           bool
 	usesDefer            bool
 	usesDelayed          bool
+	usesResult           bool
 	usesChecked          bool
 	declNames            map[ir.Declaration]string
 	blockNames           map[string]string
@@ -559,6 +560,9 @@ func (e *emitter) scan(p *ir.Program) {
 					typ(b.Elem)
 				}
 			}
+		case *ir.Result:
+			e.usesError, e.usesResult = true, true
+			typ(t.Elem)
 		case *ir.Optional:
 			typ(t.Elem)
 		case *ir.Group:
@@ -655,6 +659,8 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.SelfResult:
 			expr(x.X)
 		case *ir.NumberWiden:
+			expr(x.X)
+		case *ir.ResultOpen:
 			expr(x.X)
 		case *ir.NumberLookup:
 			e.usesError = true
@@ -842,7 +848,7 @@ func (e *emitter) scan(p *ir.Program) {
 			if ir.FuncWaits(x.Func) {
 				e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
 			}
-			if x.Checked {
+			if x.Checked && !checkedInterfaceDispatch(x.Func) {
 				if e.checkedClones == nil {
 					e.checkedClones = map[*ir.Func]*ir.Func{}
 				}
@@ -1151,6 +1157,8 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 			n = "Iterable"
 		}
 		return "crate::" + e.iteratorRuntime + n + "<" + e.rustType(t.Elem, false) + ">"
+	case *ir.Result:
+		return "::std::result::Result<" + e.rustType(t.Elem, false) + ", " + e.errorName() + ">"
 	case *ir.Optional:
 		return e.optionType + "<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Group:
@@ -1498,7 +1506,11 @@ func (e *emitter) stmt(s ir.Stmt) {
 			e.line("%s %s %s;", e.place(s.Target), s.Op, e.expr(s.Value, c))
 		}
 	case *ir.ExprStmt:
-		e.line("%s;", e.expr(s.X, natural))
+		if s.X.Type().Kind() == ir.KResult {
+			e.line("let _ = %s;", e.expr(s.X, natural))
+		} else {
+			e.line("%s;", e.expr(s.X, natural))
+		}
 	case *ir.Return:
 		e.exit("return", s.Label, s.Value, s.Borrow)
 	case *ir.If:
@@ -1760,13 +1772,19 @@ func (e *emitter) printable(x ir.Expr) string {
 	}
 	code := e.expr(x, natural)
 	if optional, ok := x.Type().(*ir.Optional); ok {
-		if optional.Elem == ir.UTF {
-			return "(" + code + ").as_ref().map(|v| v.as_utf().text()).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
+		code = "(" + code + ").as_ref()"
+		elem := optional.Elem
+		if inner, ok := elem.(*ir.Optional); ok {
+			code += ".and_then(|v| v.as_ref())"
+			elem = inner.Elem
 		}
-		if ir.IsText(optional.Elem) && optional.Elem != ir.String {
-			return "(" + code + ").as_ref().map(|v| crate::" + e.textModule + "::Source::text(v)).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
+		if elem == ir.UTF {
+			return code + ".map(|v| v.as_utf().text()).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
 		}
-		return "(" + code + ").as_ref().map(|v| v.to_string()).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
+		if ir.IsText(elem) && elem != ir.String {
+			return code + ".map(|v| crate::" + e.textModule + "::Source::text(v)).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
+		}
+		return code + ".map(|v| v.to_string()).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
 	}
 	return code
 }
@@ -1903,14 +1921,19 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.taskExpr(x)
 	case *ir.TaskJoin:
 		method := "wait"
-		mode := natural
-		if x.Result {
-			method, mode = "result", owned
+		mode := owned
+		if x.Repeat {
+			method, mode = "wait_copy", natural
 		}
 		code := "(" + e.expr(x.X, mode) + ")." + method + "().await"
 		return e.valueAdapt(code, x.Type(), c)
 	case *ir.TaskCombine:
-		return "crate::zr_rt::" + x.Name + "(" + e.expr(x.X, owned) + ")"
+		elem := x.X.Type().(*ir.Array).Elem.(*ir.Async).Elem
+		extract := "::std::option::Option::take"
+		if ir.RepeatableTaskResult(elem) {
+			extract = "|value| *value"
+		}
+		return "crate::zr_rt::" + x.Name + "(" + e.expr(x.X, owned) + ", " + extract + ")"
 	case *ir.Arrow:
 		return e.arrowValue(x, c)
 	case *ir.FuncRef:
@@ -1967,7 +1990,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		code := "(" + fun + ")(" + strings.Join(args, ", ") + ")"
 		if x.Checked {
-			code = "crate::zr_rt::checked_arrow(" + e.checked + ", || " + code + ")"
+			code = "crate::zr_rt::checked_arrow(" + e.expr(e.checkedCallOrigin(), natural) + ", || " + code + ")"
 		}
 		if len(prepared) > 0 {
 			code = "{ " + strings.Join(prepared, " ") + " " + code + " }"
@@ -2013,10 +2036,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return code
 	case *ir.NumberWiden:
 		return e.rustType(x.T, false) + "::from(" + e.expr(x.X, natural) + ")"
+	case *ir.ResultOpen:
+		return e.openResult(x, c)
 	case *ir.NumberLookup:
 		return e.valueAdapt(e.numberLookup(x), x.Type(), c)
 	case *ir.UnionLookup:
-		return e.unionLookup(x)
+		return e.valueAdapt(e.unionLookup(x), x.Type(), c)
 	case *ir.InterfaceValue:
 		if x.Interface == ir.UTF {
 			if c == view {
@@ -2028,8 +2053,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.IteratorValue:
 		return e.iteratorValue(x, c)
 	case *ir.Raise:
-		origin := e.checkedOrigin()
-		code := "crate::" + e.runtime + "::fail(&(" + e.expr(x.X, natural) + ").to_string(), " + origin + ")"
+		code := "crate::" + e.runtime + "::fail(&(" + e.expr(x.X, natural) + ").to_string())"
 		return code
 	case *ir.Checked:
 		return e.checkedValue(x, c)
@@ -2070,7 +2094,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.ReadLine:
-		return e.valueAdapt("crate::"+e.runtime+"::read_line("+e.checkedOrigin()+")", x.Type(), c)
+		return e.valueAdapt("crate::"+e.runtime+"::read_line()", x.Type(), c)
 	case *ir.EnumData:
 		code, _ := e.enumTablePlace(x)
 		return e.enumTableRead(code, x.T, c)
@@ -2387,13 +2411,14 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		name := e.fresh()
 		present := name
-		if x.T.Kind() == ir.KOptional {
+		if x.T.Kind() == ir.KOptional && x.X.Type().(*ir.Optional).Elem != x.T {
 			present = e.some + "(" + present + ")"
 		}
 		code := "match " + e.expr(x.X, owned) + " { " + e.some + "(" + name + ") => " + present + ", " + e.none + " => " + e.expr(x.Y, owned) + " }"
 		return e.valueAdapt("("+code+")", x.T, c)
 	case *ir.Call:
-		if x.Checked {
+		checkedDispatch := x.Checked && checkedInterfaceDispatch(x.Func)
+		if x.Checked && !checkedDispatch {
 			copy := *x
 			fn := *x.Func
 			clone := e.checkedClones[baseFunc(x.Func)]
@@ -2402,7 +2427,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			fn.Params = append(append([]*ir.Var{}, fn.Params...), clone.Params[len(clone.Params)-1])
 			copy.Func = &fn
 			copy.Checked = false
-			copy.Args = append(append([]ir.Expr{}, x.Args...), &ir.VarRef{Var: &ir.Var{Name: e.checked, Type: ir.U64}})
+			copy.Args = append(append([]ir.Expr{}, x.Args...), e.checkedCallOrigin())
 			return e.expr(&copy, c)
 		}
 		if code, ok := e.sharedCall(x, c); ok {
@@ -2428,7 +2453,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		var args []string
 		var prepared []string
-		hasPrepare := len(x.Prepare) > 0 || len(x.ArgTemps) > 0
+		hasPrepare := checkedDispatch || len(x.Prepare) > 0 || len(x.ArgTemps) > 0
 		for _, a := range x.Args {
 			if pack, ok := a.(*ir.VariadicArgs); ok {
 				hasPrepare = hasPrepare || len(pack.Prepare) > 0
@@ -2558,6 +2583,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			args = append([]string{e.argument(x.Receiver, &ir.Var{Type: x.Receiver.Type(), Generic: true})}, args...)
 		}
 		code := callee + "(" + strings.Join(args, ", ") + ")"
+		if checkedDispatch {
+			code = "crate::zr_rt::checked_arrow(" + e.expr(e.checkedCallOrigin(), natural) + ", || " + code + ")"
+		}
 		if ir.FuncWaits(x.Func) && e.taskFuture != x {
 			code = "::std::boxed::Box::pin(" + code + ").await"
 		}

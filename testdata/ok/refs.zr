@@ -14,8 +14,8 @@ main() {
   b.wait()
   stdo.line(c.get())
   stdo.line(shared.get())
-  value := lock(shared): i32 { return shared.n + 1 }
-  stdo.line(value)
+  value, err := lock(shared): i32 { return shared.n + 1 }
+  if err == nil { stdo.line(value) }
   copy := clone shared
   copy.add(2)
   stdo.line(copy.get())

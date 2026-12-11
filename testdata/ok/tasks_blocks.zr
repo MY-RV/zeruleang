@@ -5,12 +5,15 @@ main() {
     "llm" => 2
     else => 1
   }
-  stdo.line(choice.result())
+  choiceValue, _choiceErr := choice.wait()
+  stdo.line(choiceValue)
   ready := true
   conditional := async if ready => 3 else => 4
-  stdo.line(conditional.result())
+  conditionalValue, _conditionalErr := conditional.wait()
+  stdo.line(conditionalValue)
   branch := thread if ready { return 5 } else { return 6 }
-  stdo.line(branch.result())
+  branchValue, _branchErr := branch.wait()
+  stdo.line(branchValue)
   effect := async if ready { flush() }
   effect.wait()
   arrow := async if ready => flush()
@@ -23,13 +26,18 @@ main() {
   none := thread for i in 0..0 { stdo.line(i) }
   none.wait()
   checkedTask := async checked { return 8 }
-  value, err := checkedTask.result()
-  stdo.line(value)
-  stdo.line(err)
+  checkedResult, taskErr := checkedTask.wait()
+  if taskErr == nil {
+    value, err := checkedResult
+    stdo.line(value)
+    stdo.line(err)
+  }
   named := async #answer { return#answer 9 }
-  stdo.line(named.result())
+  namedValue, _namedErr := named.wait()
+  stdo.line(namedValue)
   labelledIf := async if#pick ready { return#pick 10 } else { return#pick 11 }
-  stdo.line(labelledIf.result())
+  labelledIfValue, _labelledIfErr := labelledIf.wait()
+  stdo.line(labelledIfValue)
   control := async for#rows i in 0..4 {
     if i == 0 { continue#rows }
     if i == 2 { break#rows }

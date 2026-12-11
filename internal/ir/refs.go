@@ -60,7 +60,12 @@ type Lock struct {
 	Value  bool
 }
 
-func (r *Lock) Type() Type { return r.T }
+func (r *Lock) Type() Type {
+	if r.Value {
+		return ResultOf(r.T)
+	}
+	return r.T
+}
 
 // SameSharedKey compares stable storage routes without equating a nested key with
 // the object containing that key. Locking a key field never locks its contents.

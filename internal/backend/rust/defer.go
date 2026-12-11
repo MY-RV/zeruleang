@@ -299,6 +299,10 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 		e.line("}")
 		e.line("let mut %s: ::std::vec::Vec<%s<%s>> = ::std::vec::Vec::new();", stack, enum, strings.Join(types, ", "))
 	}
+	waitingCleanup := false
+	for _, a := range actions {
+		waitingCleanup = waitingCleanup || ir.Waits(a.statement.Body)
+	}
 	drain := func(result, failed string) {
 		emit := func(a *deferAction) {
 			oldNames, oldOwned := e.captureNames, e.captureOwned
@@ -313,13 +317,18 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 			for i, v := range a.payload {
 				e.captureNames[v], e.captureOwned[v] = a.names[i], true
 			}
-			e.line("crate::zr_rt::cleanup(&mut %s, %s, || {", result, failed)
+			await := ir.Waits(a.statement.Body)
+			if await {
+				e.line("crate::zr_rt::cleanup_async(&mut %s, %s, async {", result, failed)
+			} else {
+				e.line("crate::zr_rt::cleanup(&mut %s, %s, || {", result, failed)
+			}
 			e.ind++
 			for _, name := range a.names {
 				e.line("let mut %s = %s;", name, name)
 			}
 			priorAsync, catches := e.async, e.catches
-			e.async = false
+			e.async = await
 			e.catches = nil
 			priorChecked, priorDeferred := e.checked, e.deferredOrigin
 			e.checked, e.deferredOrigin = "", ""
@@ -331,7 +340,11 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 			e.checked, e.deferredOrigin = priorChecked, priorDeferred
 			e.async, e.catches = priorAsync, catches
 			e.ind--
-			e.line("});")
+			if await {
+				e.line("}).await;")
+			} else {
+				e.line("});")
+			}
 			e.captureNames, e.captureOwned = oldNames, oldOwned
 		}
 		pattern := func(a *deferAction) string {
@@ -378,7 +391,7 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 			}
 		}, cleanup)
 	}
-	if e.async {
+	if e.async && !waitingCleanup {
 		e.deferredFrame(locals, actions, &stack, drain, run)
 	} else {
 		run(func(result string) {

@@ -1148,7 +1148,13 @@ func (ps *parser) primary() Expr {
 		return &RaiseExpr{Pos: t.Pos, X: ps.expr()}
 	case CHECKED:
 		ps.next()
-		x := &CheckedExpr{Pos: t.Pos, Label: t.Label, Type: ps.blockType()}
+		x := &CheckedExpr{Pos: t.Pos, Label: t.Label}
+		if ps.at(LPAREN) && ps.peek(1) == LBRACE {
+			ps.next()
+			x.Options = ps.groupLit()
+			ps.expect(RPAREN)
+		}
+		x.Type = ps.blockType()
 		if ps.at(IDENT) {
 			call, ok := ps.postfix(ps.primary()).(*Call)
 			if !ok {

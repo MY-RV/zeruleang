@@ -18,8 +18,7 @@ main() {
   stdo.line("single {xs.popStart()} {xs.popStart() == nil}")
   xs.pushAt(0, 9)
   stdo.line("insert-empty {xs.popAt(0)} {xs.len()}")
-  value, err := checked { return xs.popAt(0) }
-  stdo.line("bounds {value == nil} {err != nil}")
+  { value, err := checked { return xs.popAt(0) } } rescue { stdo.line("bounds") } // WARNING: checked sin cuentas locales
   words := ["c"]
   words.push("d", "e")
   words.pushStart("a", "b")

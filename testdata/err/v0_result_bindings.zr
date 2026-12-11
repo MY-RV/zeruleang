@@ -1,0 +1,9 @@
+wrong(value: Result<i32, text>) {} // ERROR: el segundo tipo de Result debe ser error
+takesNumber(n: i32) {}
+main() {
+  r := "42" as i32
+  n, err := r
+  takesNumber(n) // ERROR: n puede estar vacío
+  stdo.line(err)
+  x, y, z := "4" as i32 // ERROR: abre Result en dos lugares
+}

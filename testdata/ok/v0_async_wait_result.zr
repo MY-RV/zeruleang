@@ -1,0 +1,22 @@
+pair(): i32, i32 => 8, 3
+
+main() {
+  arithmetic := async pair()
+  (quotient, remainder), pairErr := arithmetic.wait({})
+  if pairErr == nil { stdo.line(quotient + remainder) }
+
+  repeated := async { return 4 }
+  first, _firstErr := repeated.wait()
+  second, _secondErr := repeated.wait()
+  stdo.line("{first} {second}")
+
+  success := async { return 5 }
+  failure: Async<i32> = async { raise "task error" }
+  outcomes, joinErr := Async:allSettled([success, failure]).wait()
+  if joinErr == nil {
+    for outcome in outcomes {
+      value, err := clone outcome
+      if value == nil { stdo.line(err) } else { stdo.line(value) }
+    }
+  }
+}

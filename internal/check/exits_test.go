@@ -62,7 +62,7 @@ main() {
 	if chain.Type() != ir.OptionalOf(ir.String) {
 		t.Fatalf("chain type: %s", chain.Type())
 	}
-	pair := main.Body.Stmts[2].(*ir.Destructure).Value.(*ir.Checked)
+	pair := main.Body.Stmts[2].(*ir.Destructure).Value.(*ir.ResultOpen).X.(*ir.Checked)
 	if pair.T != ir.I32 {
 		t.Fatalf("checked type: %s", pair.T)
 	}
@@ -178,7 +178,7 @@ main() {}`)
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
-	if p.Funcs[0].Body.Stmts[0].(*ir.Return).Value.(*ir.Checked).T != ir.I64 {
+	if p.Funcs[0].Body.Stmts[0].(*ir.Return).Value.(*ir.ResultOpen).X.(*ir.Checked).T != ir.I64 {
 		t.Fatal("checked lost contextual type")
 	}
 	if p.Funcs[1].ValueOrError || p.Funcs[2].ValueOrError {

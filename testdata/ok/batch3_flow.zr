@@ -4,7 +4,10 @@ sum(flag: bool): i32 {
   return n
 }
 bare(): i32 { { return 3 } }
-protected(n: i32): i32 { checked { return n + 1 } }
+protected(n: i32): i32 {
+  checked { return n + 1 }
+  return 0
+}
 recoverValue(): i32 {
   n: i32
   { n = 5 } rescue { n = 6 }
@@ -26,6 +29,7 @@ main()
   stdo.line(sum(false))
   stdo.line(bare())
   stdo.line(protected(3))
+  stdo.line(protected(2147483647))
   stdo.line(recoverValue())
   if 0 { stdo.line("zero") } // WARNING: esta condición siempre se cumple
   if "" { stdo.line("empty") } // WARNING: esta condición siempre se cumple

@@ -14,13 +14,16 @@ main() {
     gate.wait()
     raise "otra tarea"
   } rescue(e) { return 20 }
-  stdo.line(one.result())
-  stdo.line(two.result())
+  oneValue, _oneErr := one.wait()
+  stdo.line(oneValue)
+  twoValue, _twoErr := two.wait()
+  stdo.line(twoValue)
   defers := async {
     content := "vivo"
     defer# { stdo.line(content) }
     child := async { return 30 }
-    return child.result()
+    joined, joinErr := child.wait(); if joinErr != nil { raise joinErr }; return joined
   }
-  stdo.line(defers.result())
+  defersValue, _defersErr := defers.wait()
+  stdo.line(defersValue)
 }

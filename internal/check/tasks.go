@@ -114,31 +114,34 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 }
 
 func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr) ir.Expr {
-	if sel.Name != "wait" && sel.Name != "result" {
-		c.errf(sel.Pos, "Async no tiene el método %s; usa wait() o result()", sel.Name)
+	if sel.Name != "wait" {
+		c.errf(sel.Pos, "Async no tiene el método %s; usa wait()", sel.Name)
 		return bad
 	}
-	if sel.Name == "wait" && len(call.Args) > 0 {
+	if len(call.Args) > 0 {
 		var fields []syntax.FieldValue
+		options := false
 		if len(call.Args) == 1 {
 			fields = c.optionFields(call.Args[0])
+			_, literal := unparen(call.Args[0]).(*syntax.GroupLit)
+			_, bound := c.groupBinding(call.Args[0])
+			options = literal || bound
 		}
-		if len(fields) == 0 {
+		if !options {
 			c.errf(call.Pos, "wait() no recibe argumentos; llama wait()")
 		}
 		for _, field := range fields {
 			c.errf(field.Pos, "opción desconocida %s; llama wait() sin argumentos", field.Name)
 		}
-	} else if sel.Name == "result" && len(call.Args) != 0 {
-		c.errf(call.Pos, "todavía no: opciones de result(); llama sin argumentos")
 	}
-	if sel.Name == "result" {
+	repeat := ir.RepeatableTaskResult(recv.Type().(*ir.Async).Elem)
+	if !repeat {
 		if v := root(recv); v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
-			c.errf(call.Pos, "result() necesita el Async por valor; usa un parámetro *Async<T>")
+			c.errf(call.Pos, "wait() necesita el Async por valor; usa un parámetro *Async<T>")
 		}
-		recv = c.consume(recv, "result()", call.Pos)
+		recv = c.consume(recv, "wait()", call.Pos)
 	}
-	return &ir.TaskJoin{X: recv, Result: sel.Name == "result"}
+	return &ir.TaskJoin{X: recv, Repeat: repeat}
 }
 
 func (c *checker) optionFields(value syntax.Expr) []syntax.FieldValue {
@@ -155,8 +158,8 @@ func (c *checker) optionFields(value syntax.Expr) []syntax.FieldValue {
 }
 
 func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.Type) ir.Expr {
-	if sel.Name != "all" && sel.Name != "race" && sel.Name != "any" {
-		c.errf(sel.Pos, "todavía no: Async:%s; usa all, race o any", sel.Name)
+	if sel.Name != "all" && sel.Name != "race" && sel.Name != "any" && sel.Name != "allSettled" {
+		c.errf(sel.Pos, "Async no tiene la función %s; usa all, race, any o allSettled", sel.Name)
 		return bad
 	}
 	if len(call.Args) != 1 {
@@ -166,9 +169,14 @@ func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.T
 	hint := ir.Invalid
 	if a, ok := want.(*ir.Async); ok {
 		t := a.Elem
-		if sel.Name == "all" {
+		if sel.Name == "all" || sel.Name == "allSettled" {
 			if arr, ok := t.(*ir.Array); ok {
 				t = arr.Elem
+			}
+		}
+		if sel.Name == "allSettled" {
+			if result, ok := t.(*ir.Result); ok {
+				t = result.Elem
 			}
 		}
 		hint = ir.ArrayOf(ir.AsyncOf(t))
@@ -189,6 +197,8 @@ func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.T
 	t := a.Elem
 	if sel.Name == "all" {
 		t = ir.ArrayOf(t)
+	} else if sel.Name == "allSettled" {
+		t = ir.ArrayOf(ir.ResultOf(t))
 	}
 	return &ir.TaskCombine{X: c.consume(x, "Async:"+sel.Name, call.Pos), Name: sel.Name, T: ir.AsyncOf(t)}
 }
@@ -205,6 +215,8 @@ func threadTransfer(t ir.Type, seen map[ir.Type]bool) bool {
 	case *ir.Ref:
 		return threadTransfer(t.Elem, seen)
 	case *ir.Async:
+		return threadTransfer(t.Elem, seen)
+	case *ir.Result:
 		return threadTransfer(t.Elem, seen)
 	case *ir.Array:
 		return threadTransfer(t.Elem, seen)
@@ -470,10 +482,13 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 		}
 
 		if owner == "defer" && mode == "&" && (!ir.IsCopy(x.Type()) || x.Type().Kind() == ir.KStruct) {
-			if ref, ok := x.(*ir.VarRef); ok {
-				out.Captures = append(out.Captures, ref.Var)
-				c.capture(ref.Var, "&")
-				return x
+			switch x.(type) {
+			case *ir.VarRef, *ir.FieldRef:
+				if v := root(x); v != nil {
+					out.Captures = append(out.Captures, v)
+					c.capturePlace(x, "&")
+					return x
+				}
 			}
 			c.errf(pos, "todavía no: defer de llamada con préstamo mutable de una expresión; usa defer { … }")
 		}
@@ -512,6 +527,24 @@ func (c *checker) prepareCall(source *syntax.Call, elem ir.Type, owner string, t
 	} else {
 		expr := c.call(source, elem, owner == "la tarea")
 		switch call := expr.(type) {
+		case *ir.TaskJoin:
+			if owner != "defer" {
+				c.errf(source.Pos, "todavía no: escribe esta operación dentro de async { … }")
+				return nil
+			}
+			copy := *call
+			recv := copy.X
+			if copy.Repeat {
+				recv = &ir.Clone{X: recv}
+			}
+			copy.X = stage(recv, "*", source.Pos)
+			out.Deferred = &copy
+		case *ir.ReadLine:
+			if owner != "defer" {
+				c.errf(source.Pos, "todavía no: escribe esta operación dentro de async { … }")
+				return nil
+			}
+			out.Deferred = call
 		case *ir.YieldNext:
 			copy := *call
 			copy.X = stage(call.X, "", source.Pos)

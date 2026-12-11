@@ -2,7 +2,7 @@ interface Readable { read(): i32 }
 struct Reader<T> { value: T }
 Reader<T>.read(): i32 { // ERROR: todavía no: métodos que esperan mediante interfaces
   t := async { return 1 }
-  return t.result()
+  joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined
 }
 show(value: Readable) { stdo.line(value.read()) }
 main() {

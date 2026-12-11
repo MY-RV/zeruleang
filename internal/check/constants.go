@@ -32,7 +32,7 @@ func (c *checker) resolveConstant(v *ir.Constant) {
 		return
 	}
 	if c.st == nil {
-		c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[*ir.Var]bool{}, pairs: map[*ir.Var]*ir.Var{}, holes: map[*ir.Var]map[string]movedAt{}, viewLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}}
+		c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[localPresence]bool{}, pairs: map[pairLink]bool{}, holes: map[*ir.Var]map[string]movedAt{}, viewLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}}
 	}
 	v.Value = c.foldConstant(c.expr(info.syntax.Value, ir.Invalid), info.syntax.Value.ExprPos())
 	v.T = v.Value.Type()
@@ -151,6 +151,8 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 		op := ops[v.Op]
 		var out constant.Value
 		switch {
+		case op == token.QUO && ir.IsInt(v.Type()):
+			out = constant.BinaryOp(a, token.QUO_ASSIGN, b)
 		case op == token.SHL || op == token.SHR:
 			count, ok := constant.Uint64Val(b)
 			if !ok || count > 64 {

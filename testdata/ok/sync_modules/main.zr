@@ -2,7 +2,7 @@ import { fill } from "./producer"
 
 main() {
   task := thread fill()
-  failure := task.wait()
-  for job in task.result() { stdo.line(job) }
+  jobs, failure := task.wait()
+  if failure == nil { for job in jobs { stdo.line(job) } }
   stdo.line(failure)
 }

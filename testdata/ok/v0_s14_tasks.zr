@@ -4,15 +4,20 @@ main() {
  a := thread for n in [1, 2] if n > 1 => stdo.line(n)
  a.wait()
  b := async for n in [1, 2] { if n > 1 { return n } }
- stdo.line(b.result())
+ bValue, _bErr := b.wait()
+ stdo.line(bValue)
  c := thread if true => 3 else => 4 // WARNING: esta condición siempre se cumple
- stdo.line(c.result())
+ cValue, _cErr := c.wait()
+ stdo.line(cValue)
  partial := thread if false => 9 // WARNING: esta condición nunca se cumple
- stdo.line(partial.result())
+ partialValue, _partialErr := partial.wait()
+ stdo.line(partialValue)
  found := thread for n in [1, 2] if n > 1 => n
- stdo.line(found.result())
+ foundValue, _foundErr := found.wait()
+ stdo.line(foundValue)
  missing := thread for n in [1, 2] if n > 9 => n
- stdo.line(missing.result())
+ missingValue, _missingErr := missing.wait()
+ stdo.line(missingValue)
  cloned := async value()
  receipt := clone cloned
  receipt.wait()
