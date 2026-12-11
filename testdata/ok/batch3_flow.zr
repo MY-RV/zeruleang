@@ -1,6 +1,11 @@
 sum(flag: bool): i32 {
-  n: i32
+  n: i32 = 0
   if flag { n = 1 } else { n = 2 }
+  return n
+}
+single(flag: bool): i32 {
+  n: i32 = 0
+  if flag { n = 1 }
   return n
 }
 bare(): i32 { { return 3 } }
@@ -9,7 +14,7 @@ protected(n: i32): i32 {
   return 0
 }
 recoverValue(): i32 {
-  n: i32
+  n: i32 = 0
   { n = 5 } rescue { n = 6 }
   return n
 }
@@ -23,10 +28,11 @@ truth(n: i32, s: text, b: bool?) {
 read(): text { stdo.line("evaluated"); return "" }
 main()
 {
-  n: i32
-  n = 1
+  n: i32 = 0
+  n += 1
   stdo.line(n)
   stdo.line(sum(false))
+  stdo.line(single(false))
   stdo.line(bare())
   stdo.line(protected(3))
   stdo.line(protected(2147483647))

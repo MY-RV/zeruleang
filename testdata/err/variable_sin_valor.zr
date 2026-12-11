@@ -1,0 +1,7 @@
+main() {
+  n: i32 // ERROR: una variable se declara con su valor; agrega = … a la declaración de n
+  n = 1
+  stdo.line(n)
+  fixed!: i32 // ERROR: una variable se declara con su valor; agrega = … a la declaración de fixed
+  optional: i32? // ERROR: una variable se declara con su valor; agrega = … a la declaración de optional
+}

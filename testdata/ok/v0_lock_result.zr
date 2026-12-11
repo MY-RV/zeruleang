@@ -13,6 +13,9 @@ main() {
   if lengthErr == nil { stdo.line(n + 1) }
   key := ref(1)
   stdo.line(early(key))
+  value: i32 = 0
+  lock(key) { value = 1 }
+  stdo.line(value)
   task := async {}
   taskErr := task.wait()
   if taskErr == nil { stdo.line("tarea lista") }

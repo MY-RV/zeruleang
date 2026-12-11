@@ -758,9 +758,20 @@ async fn zr_main() {
     }
     let key: crate::zr_rt::Shared<i32> = crate::zr_rt::Shared::new(1);
     println!("{}", early(&key));
+    let mut value: i32 = 0;
+    '__zr_acquire_31: {
+        let __zr_key_32 = (key).clone();
+        let __zr_held_33 = match crate::zr_rt::Storage::lock(&(**(__zr_key_32).inner), "key", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_31 };
+        let mut __zr_lock_34 = crate::zr_rt::SharedGuard::new(__zr_held_33);
+        let __zr_locked_35 = &mut *__zr_lock_34;
+        {
+            value = 1;
+        }
+    };
+    println!("{}", value);
     let task: crate::zr_rt::Task<()> = {
         crate::zr_rt::launch_task!(move || async move {
-            '__zr_blk_31: {
+            '__zr_blk_36: {
             }
         })
     };
@@ -770,11 +781,11 @@ async fn zr_main() {
     }
     let other: crate::zr_rt::Task<()> = {
         crate::zr_rt::launch_task!(move || async move {
-            '__zr_blk_32: {
+            '__zr_blk_37: {
             }
         })
     };
-    let (_, secondTaskErr) = (match (other).wait().await { ::std::result::Result::Ok(__zr_value_33) => ((), None), ::std::result::Result::Err(__zr_error_34) => ((), Some(__zr_error_34)) });
+    let (_, secondTaskErr) = (match (other).wait().await { ::std::result::Result::Ok(__zr_value_38) => ((), None), ::std::result::Result::Err(__zr_error_39) => ((), Some(__zr_error_39)) });
     if !(secondTaskErr).is_some() {
         println!("segunda tarea lista");
     }

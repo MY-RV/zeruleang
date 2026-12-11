@@ -1,9 +1,4 @@
 interface Ordered { f() } // ERROR: Ordered ya existe o está reservado
-single(flag: bool) {
-  n: i32
-  if flag { n = 1 }
-  stdo.line(n) // ERROR: n puede no tener valor
-}
 nested() {
   x := { { return } } // ERROR: este bloque necesita return con un valor
 }
@@ -14,9 +9,7 @@ invalidFor() {
   }
 }
 main() {
-  n: i32
-  n += 1 // ERROR: n puede no tener valor
-  n = 1
+  n: i32 = 1
   _outer := 1
   if n == 1 { _outer := 2 } // ERROR: _outer ya existe
   _dato! := 1
@@ -28,7 +21,6 @@ main() {
   q,qe := checked { return 10 / 0 } // ERROR: división por cero
   r,re := checked { return 10 / (2 - 2) } // ERROR: división por cero
   s,se := checked { v := 10; v /= 0; return v } // ERROR: división por cero
-  fixed!: i32
-  fixed = 1
+  fixed!: i32 = 1
   fixed = 2 // ERROR: fixed es fija (!)
 }

@@ -54,15 +54,6 @@ mod zr_rt {
         else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
         else { message.to_string() }
     }
-    // Locals outlive the protected body so cleanup observes their final values.
-    pub(super) struct Live<T>(pub Option<T>);
-    impl<T> ::std::ops::Deref for Live<T> {
-        type Target = T;
-        fn deref(&self) -> &T { self.0.as_ref().unwrap() }
-    }
-    impl<T> ::std::ops::DerefMut for Live<T> {
-        fn deref_mut(&mut self) -> &mut T { self.0.as_mut().unwrap() }
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -74,51 +65,61 @@ pub(crate) enum __zr_union_1 {
 fn sum(flag: bool) -> i32 {
     let __zr_call_origin_0 = crate::zr_rt::arrow_origin();
     let __zr_origin_1 = crate::zr_rt::Origin::enter(__zr_call_origin_0);
-    let mut __zr_live_2: crate::zr_rt::Live<i32> = crate::zr_rt::Live(::std::option::Option::None);
+    let mut n: i32 = 0;
     if flag {
-        __zr_live_2.0 = ::std::option::Option::Some(1);
+        n = 1;
     } else {
-        __zr_live_2.0 = ::std::option::Option::Some(2);
+        n = 2;
     }
-    return (*__zr_live_2);
+    return n;
+}
+
+fn single(flag: bool) -> i32 {
+    let __zr_call_origin_2 = crate::zr_rt::arrow_origin();
+    let __zr_origin_3 = crate::zr_rt::Origin::enter(__zr_call_origin_2);
+    let mut n: i32 = 0;
+    if flag {
+        n = 1;
+    }
+    return n;
 }
 
 fn bare() -> i32 {
-    let __zr_call_origin_3 = crate::zr_rt::arrow_origin();
-    let __zr_origin_4 = crate::zr_rt::Origin::enter(__zr_call_origin_3);
+    let __zr_call_origin_4 = crate::zr_rt::arrow_origin();
+    let __zr_origin_5 = crate::zr_rt::Origin::enter(__zr_call_origin_4);
     {
-        '__zr_blk_5: {
+        '__zr_blk_6: {
             return 3;
         }
     };
 }
 
 fn protected(n: i32) -> i32 {
-    let __zr_call_origin_6 = crate::zr_rt::arrow_origin();
-    let __zr_origin_7 = crate::zr_rt::Origin::enter(__zr_call_origin_6);
+    let __zr_call_origin_7 = crate::zr_rt::arrow_origin();
+    let __zr_origin_8 = crate::zr_rt::Origin::enter(__zr_call_origin_7);
     let _ = {
-        let __zr_origin_8 = crate::zr_rt::origin();
-        enum __zr_flow_9<Value, Exit0> {
+        let __zr_origin_9 = crate::zr_rt::origin();
+        enum __zr_flow_10<Value, Exit0> {
             Value(Value),
             Exit0(Exit0),
         }
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_9<(), i32> {
-            __zr_flow_9::Value({
-                let __zr_origin_10 = crate::zr_rt::Origin::enter(Some(__zr_origin_8));
-                '__zr_blk_11: {
-                    return __zr_flow_9::Exit0(n + 1);
+        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_10<(), i32> {
+            __zr_flow_10::Value({
+                let __zr_origin_11 = crate::zr_rt::Origin::enter(Some(__zr_origin_9));
+                '__zr_blk_12: {
+                    return __zr_flow_10::Exit0(n + 1);
                 }
             })
         })) {
-            Ok(__zr_flow_9::Value(__zr_tmp_12)) => {
-                ::std::result::Result::Ok(__zr_tmp_12)
+            Ok(__zr_flow_10::Value(__zr_tmp_13)) => {
+                ::std::result::Result::Ok(__zr_tmp_13)
             },
-            Ok(__zr_flow_9::Exit0(__zr_tmp_12)) => {
-                return __zr_tmp_12;
+            Ok(__zr_flow_10::Exit0(__zr_tmp_13)) => {
+                return __zr_tmp_13;
             },
-            Err(__zr_tmp_13) => {
-                if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_13.as_ref(), __zr_origin_8) { ::std::panic::resume_unwind(__zr_tmp_13); }
-                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_13.as_ref()) })
+            Err(__zr_tmp_14) => {
+                if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_14.as_ref(), __zr_origin_9) { ::std::panic::resume_unwind(__zr_tmp_14); }
+                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_14.as_ref()) })
             },
         }
     };
@@ -126,13 +127,13 @@ fn protected(n: i32) -> i32 {
 }
 
 fn recoverValue() -> i32 {
-    let __zr_call_origin_14 = crate::zr_rt::arrow_origin();
-    let __zr_origin_15 = crate::zr_rt::Origin::enter(__zr_call_origin_14);
-    let mut __zr_live_16: crate::zr_rt::Live<i32> = crate::zr_rt::Live(::std::option::Option::None);
+    let __zr_call_origin_15 = crate::zr_rt::arrow_origin();
+    let __zr_origin_16 = crate::zr_rt::Origin::enter(__zr_call_origin_15);
+    let mut n: i32 = 0;
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             '__zr_blk_18: {
-                __zr_live_16.0 = ::std::option::Option::Some(5);
+                n = 5;
             }
         })) {
             Ok(__zr_tmp_19) => {
@@ -141,12 +142,12 @@ fn recoverValue() -> i32 {
             Err(__zr_tmp_20) => {
                 let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_20.as_ref()) };
                 '__zr_blk_18: {
-                    __zr_live_16.0 = ::std::option::Option::Some(6);
+                    n = 6;
                 }
             },
         }
     };
-    return (*__zr_live_16);
+    return n;
 }
 
 fn choice(value: __zr_union_1) -> bool {
@@ -181,10 +182,11 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     let __zr_call_origin_29 = crate::zr_rt::arrow_origin();
     let __zr_origin_30 = crate::zr_rt::Origin::enter(__zr_call_origin_29);
-    let mut __zr_live_31: crate::zr_rt::Live<i32> = crate::zr_rt::Live(::std::option::Option::None);
-    __zr_live_31.0 = ::std::option::Option::Some(1);
-    println!("{}", (*__zr_live_31));
+    let mut n: i32 = 0;
+    n += 1;
+    println!("{}", n);
     println!("{}", sum(false));
+    println!("{}", single(false));
     println!("{}", bare());
     println!("{}", protected(3));
     println!("{}", protected(2147483647));
@@ -201,9 +203,9 @@ fn zr_main() {
     if false {
         println!("unreachable");
     }
-    '__zr_blk_32: while { let _ = 0; true } {
+    '__zr_blk_31: while { let _ = 0; true } {
         println!("loop");
-        break '__zr_blk_32;
+        break '__zr_blk_31;
     }
     println!("{}", if { let _ = 0; true } { String::from("yes") } else { String::from("no") });
     if { let _ = read(); true } {
@@ -217,24 +219,24 @@ fn zr_main() {
     println!("{}", _x);
     let _err: ZrError = ZrError { msg: ("unused").to_string() };
     let picked: Option<i32> = {
-        '__zr_blk_33: {
-            '__zr_blk_34: for i in (&(vec![0])).iter() {
+        '__zr_blk_32: {
+            '__zr_blk_33: for i in (&(vec![0])).iter() {
                 if (*i) == 0 {
-                    break '__zr_blk_34;
+                    break '__zr_blk_33;
                 }
-                break '__zr_blk_33 Some((*i));
+                break '__zr_blk_32 Some((*i));
             }
-            break '__zr_blk_33 None;
+            break '__zr_blk_32 None;
         }
     };
     println!("{}", (picked).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let one: i32 = {
-        '__zr_blk_35: {
-            break '__zr_blk_35 bare();
+        '__zr_blk_34: {
+            break '__zr_blk_34 bare();
         }
     };
     println!("{}", one);
-    let mapped: Vec<u8> = { let __zr_tmp_38 = "é"; let mut __zr_tmp_36 = __zr_tmp_38.as_bytes().iter().copied(); let __zr_tmp_39 = &(::std::boxed::Box::new(|b: u8| { let __zr_arrow_origin_40 = crate::zr_rt::arrow_origin(); let __zr_origin_41 = crate::zr_rt::Origin::enter(__zr_arrow_origin_40); b })); let mut __zr_tmp_42 = ::std::vec::Vec::new(); while let Some(__zr_tmp_37) = __zr_tmp_36.next() { __zr_tmp_42.push((__zr_tmp_39)(__zr_tmp_37)); } __zr_tmp_42 };
-    let filtered: Vec<u8> = { let __zr_tmp_46 = "x "; let mut __zr_tmp_44 = __zr_tmp_46.as_bytes().iter().copied(); let __zr_tmp_47 = &(::std::boxed::Box::new(|b: u8| { let __zr_arrow_origin_48 = crate::zr_rt::arrow_origin(); let __zr_origin_49 = crate::zr_rt::Origin::enter(__zr_arrow_origin_48); b == 120u8 })); let mut __zr_tmp_50 = ::std::vec::Vec::new(); while let Some(__zr_tmp_45) = __zr_tmp_44.next() { if (__zr_tmp_47)(__zr_tmp_45) { __zr_tmp_50.push(__zr_tmp_45); } } __zr_tmp_50 };
+    let mapped: Vec<u8> = { let __zr_tmp_37 = "é"; let mut __zr_tmp_35 = __zr_tmp_37.as_bytes().iter().copied(); let __zr_tmp_38 = &(::std::boxed::Box::new(|b: u8| { let __zr_arrow_origin_39 = crate::zr_rt::arrow_origin(); let __zr_origin_40 = crate::zr_rt::Origin::enter(__zr_arrow_origin_39); b })); let mut __zr_tmp_41 = ::std::vec::Vec::new(); while let Some(__zr_tmp_36) = __zr_tmp_35.next() { __zr_tmp_41.push((__zr_tmp_38)(__zr_tmp_36)); } __zr_tmp_41 };
+    let filtered: Vec<u8> = { let __zr_tmp_45 = "x "; let mut __zr_tmp_43 = __zr_tmp_45.as_bytes().iter().copied(); let __zr_tmp_46 = &(::std::boxed::Box::new(|b: u8| { let __zr_arrow_origin_47 = crate::zr_rt::arrow_origin(); let __zr_origin_48 = crate::zr_rt::Origin::enter(__zr_arrow_origin_47); b == 120u8 })); let mut __zr_tmp_49 = ::std::vec::Vec::new(); while let Some(__zr_tmp_44) = __zr_tmp_43.next() { if (__zr_tmp_46)(__zr_tmp_44) { __zr_tmp_49.push(__zr_tmp_44); } } __zr_tmp_49 };
     println!("{} {} {} {} {}", ((mapped).len()), (mapped)[(0) as usize], (mapped)[(1) as usize], ((filtered).len()), (filtered)[(0) as usize]);
 }

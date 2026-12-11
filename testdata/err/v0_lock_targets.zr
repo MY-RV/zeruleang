@@ -1,10 +1,4 @@
 struct State { a: i32; b: i32 }
-initialize() {
-  p := ref(0)
-  value: i32
-  lock(p) { value = 1 }
-  stdo.line(value) // ERROR: value puede no tener valor
-}
 main() {
   p := ref(State { a: 0, b: 0 })
   alias := ref(p)

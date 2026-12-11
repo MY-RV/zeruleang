@@ -124,13 +124,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			want = c.resolveType(s.Type)
 		}
 		if s.Value == nil {
-			v := c.declare(s.Name, s.Pos, want, s.Fixed)
-			v.Delayed = true
-			if c.st.initialization == nil {
-				c.st.initialization = map[*ir.Var]initialization{}
-			}
-			c.st.initialization[v] = unassigned
-			return &ir.Let{Var: v}
+			c.errf(s.Pos, "una variable se declara con su valor; agrega = … a la declaración de %s", s.Name)
+			c.declare(s.Name, s.Pos, want, s.Fixed)
+			return nil
 		}
 		var val ir.Expr
 		if c.escaping[s.Name] {
