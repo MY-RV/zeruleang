@@ -571,9 +571,12 @@ func (c *checker) prepareDeferCall(source *syntax.Call) *deferredCall {
 func (c *checker) taskWarnings(funcs []*ir.Func) {
 	handled := map[ir.Expr]bool{}
 	launched := map[ir.Expr]bool{}
-	var scope func(any)
-	scope = func(body any) {
-		values := map[*ir.Var][]ir.Expr{}
+	var scope func(any, map[*ir.Var][]ir.Expr)
+	scope = func(body any, inherited map[*ir.Var][]ir.Expr) {
+		values := make(map[*ir.Var][]ir.Expr, len(inherited))
+		for variable, tasks := range inherited {
+			values[variable] = append([]ir.Expr(nil), tasks...)
+		}
 		var tasks func(ir.Expr) []ir.Expr
 		tasks = func(x ir.Expr) []ir.Expr {
 			switch x := x.(type) {
@@ -625,30 +628,20 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		visit = func(node any) bool {
 			switch n := node.(type) {
 			case *ir.Arrow:
-				scope(n.Func.Body)
+				scope(n.Func.Body, values)
 				return false
 			case *ir.Task:
 				launched[n] = true
-				scope(n.Body)
+				scope(n.Body, values)
 				return false
 			case *ir.Let:
 				ir.Walk(n.Value, visit)
 				values[n.Var] = tasks(n.Value)
-				if n.Var.Name != "_" {
-					markHandled(n.Value)
-				}
 				return false
 			case *ir.Assign:
 				ir.Walk(n.Value, visit)
 				values[n.Var] = tasks(n.Value)
-				markHandled(n.Value)
 				return false
-			case *ir.FieldAssign:
-				markHandled(n.Value)
-			case *ir.SharedAssign:
-				markHandled(n.Value)
-			case *ir.IndexAssign:
-				markHandled(n.Value)
 			case *ir.Return:
 				markHandled(n.Value)
 			case *ir.Call:
@@ -659,14 +652,12 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 					}
 				}
 			case *ir.Push:
-				markHandled(n.Value)
 				if ref, ok := n.X.(*ir.VarRef); ok {
 					values[ref.Var] = append(values[ref.Var], tasks(n.Value)...)
 				}
 			case *ir.ArrayCall:
 				if ref, ok := n.X.(*ir.VarRef); ok && (n.Name == "push" || n.Name == "pushStart" || n.Name == "pushAt") {
 					for _, arg := range n.Args {
-						markHandled(arg)
 						values[ref.Var] = append(values[ref.Var], tasks(arg)...)
 					}
 				}
@@ -680,7 +671,7 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		ir.Walk(body, visit)
 	}
 	for _, fn := range funcs {
-		scope(fn.Body)
+		scope(fn.Body, nil)
 	}
 	warn := func(expr ir.Expr) {
 		pos, present := c.taskPositions[expr]
@@ -696,7 +687,7 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		default:
 			return
 		}
-		c.warnf(pos, "tarea huérfana sin manejo de error; agrega rescue(e) { } o guarda el Async y llama .wait()")
+		c.warnf(pos, "tarea huérfana sin manejo de error; agrega rescue(e) { } o llama .wait()")
 	}
 	for task := range launched {
 		if !handled[task] {

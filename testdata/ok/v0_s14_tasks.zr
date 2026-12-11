@@ -22,13 +22,13 @@ main() {
  receipt := clone cloned
  receipt.wait()
  inspect(async value()) // WARNING: tarea huérfana
- old := async value()
+ old := async value() // WARNING: tarea huérfana
  old = async value()
  old.wait()
  original := async value()
  alias := original // WARNING: solo renombra original
  alias.wait()
- ignored := async value()
+ ignored := async value() // WARNING: tarea huérfana
  inspect(ignored)
  child := async value()
  parent := async { child.wait() }

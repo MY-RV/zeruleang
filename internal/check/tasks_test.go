@@ -13,12 +13,16 @@ func TestTaskCallWarningScopes(t *testing.T) {
 		source     string
 		orphanLine int
 	}{
-		{"stored tasks remain handled across rescue", `value(): i32 { return 1 }
+		{"wait in rescue handles captured task", `value(): i32 { return 1 }
 main() {
  outer := async value()
  task := async value() rescue { outer.wait(); return 0 }
  task.wait()
 }`, 0},
+		{"stored task warns when nobody waits", `value(): i32 { return 1 }
+main() {
+ stored := async value()
+}`, 3},
 		{"direct arguments can wait inside the task", `value(): i32 { return 1 }
 read(n: i32): i32 { return n }
 ready(): bool => true

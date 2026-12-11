@@ -196,8 +196,7 @@ mod zr_rt {
     use ::std::pin::Pin;
     use ::std::task::{Context, Poll, Waker};
     use ::std::sync::{Arc, Mutex, OnceLock};
-    use ::std::sync::atomic::{AtomicBool, AtomicUsize, AtomicU64, Ordering};
-    static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+    use ::std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     static FINISHED: AtomicU64 = AtomicU64::new(1);
     struct State<T> {
         value: Option<Result<Option<T>, ::std::string::String>>,
@@ -222,10 +221,7 @@ mod zr_rt {
             }
         }
     }
-    fn receipt<T>() -> Task<T> {
-        ACTIVE.fetch_add(1, Ordering::SeqCst);
-        Task { state: Arc::new(Mutex::new(State { value: None, order: 0, observed: false, handles: 1, wakers: Vec::new() })) }
-    }
+    fn receipt<T>() -> Task<T> { Task { state: Arc::new(Mutex::new(State { value: None, order: 0, observed: false, handles: 1, wakers: Vec::new() })) } }
     fn complete<T>(state: Arc<Mutex<State<T>>>, value: Result<T, Box<dyn ::std::any::Any + Send>>) {
         let value = value.map(Some).map_err(|error| message(error.as_ref()));
         let wakers = {
@@ -240,9 +236,6 @@ mod zr_rt {
         for waker in wakers { waker.wake(); }
         if let Err(error) = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| drop(state))) {
             eprintln!("tarea huérfana: {}", message(error.as_ref()));
-        }
-        if ACTIVE.fetch_sub(1, Ordering::SeqCst) == 1 {
-            if let Some(main) = MAIN_THREAD.get() { main.unpark(); }
         }
     }
     fn listen<T>(s: &mut State<T>, cx: &Context<'_>) {
@@ -389,10 +382,7 @@ mod zr_rt {
     }
     pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
         run(|| {});
-        MAIN_THREAD.set(::std::thread::current()).unwrap();
         let result = execute(catch_future(main));
-        while ACTIVE.load(Ordering::SeqCst) != 0 { ::std::thread::park(); }
-        if let Some(pool) = WORKERS.get() { pool.stop(); }
         if let Err(error) = result {
             eprintln!("limitación: {}", message(error.as_ref()));
             ::std::process::exit(1);
@@ -405,7 +395,6 @@ mod zr_rt {
     type Job = Box<dyn FnOnce() -> LocalFuture + Send>;
     static WORK: Mutex<Work> = Mutex::new(Work { jobs: VecDeque::new(), idle: Vec::new() });
     static WORKERS: OnceLock<WorkerPool> = OnceLock::new();
-    static MAIN_THREAD: OnceLock<::std::thread::Thread> = OnceLock::new();
     static STOP_WORKERS: AtomicBool = AtomicBool::new(false);
     struct Work {
         jobs: VecDeque<Job>,
@@ -550,7 +539,7 @@ mod zr_rt {
     fn start_workers() -> WorkerPool {
         let count = worker_count();
         // Tokio owns the OS workers. Each blocking worker services many lightweight
-        // futures and joins after all emitted tasks have completed.
+        // futures until the process ends.
         let runtime = ::tokio::runtime::Builder::new_multi_thread().worker_threads(2).max_blocking_threads(count).build().unwrap();
         let (started, workers) = ::std::sync::mpsc::channel();
         let handles: Vec<_> = (0..count).map(|_| {

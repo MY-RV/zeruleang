@@ -21,5 +21,5 @@ one(): i32 => 1
 badHeader() {
  switch 0: i32 { else => "bad" } // ERROR: esperaba i32, llegó text
  x, e := checked: i8 one() // ERROR: esperaba i8, llegó i32
- t := async(): i8 one() // ERROR: esperaba i8, llegó i32
+ t := async(): i8 one() // ERROR: esperaba i8, llegó i32 // WARNING: tarea huérfana
 }

@@ -1,4 +1,4 @@
 launch<T>(value: *T) {
-  t := thread { return value } // ERROR: todavía no: thread no puede
+  t := thread { return value } // ERROR: todavía no: thread no puede // WARNING: tarea huérfana
 }
 main() {}

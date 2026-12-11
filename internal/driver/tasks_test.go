@@ -32,29 +32,15 @@ func runTaskSource(t *testing.T, source string, release bool) (string, string, e
 	return out.String(), stderr.String(), err
 }
 
-func TestTaskOrphans(t *testing.T) {
+func TestTaskRescue(t *testing.T) {
 	out, stderr, err := runTaskSource(t, `main() {
- async { raise "descartada" }
- saved := async { raise "guardada" }
- gate := async { return 1 }
- gate.wait()
- async { raise "atrapada" } rescue(e) { stdo.line(e) }
- thread { raise "hilo" }
+ trapped := async { raise "atrapada" } rescue(e) { stdo.line(e) }
+ _, waitErr := trapped.wait()
+ if waitErr != nil { raise waitErr }
  stdo.line("sigue")
 }`, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out, "sigue\n") || !strings.Contains(out, "atrapada\n") {
-		t.Fatalf("stdout: %q", out)
-	}
-	for _, message := range []string{"descartada", "guardada", "hilo"} {
-		if strings.Count(stderr, "tarea huérfana: "+message+"\n") != 1 {
-			t.Fatalf("stderr: %q", stderr)
-		}
-	}
-	if strings.Contains(stderr, "atrapada") || strings.Count(stderr, "\n") != 3 {
-		t.Fatalf("stderr inesperado: %q", stderr)
+	if err != nil || out != "atrapada\nsigue\n" || stderr != "" {
+		t.Fatalf("stdout=%q stderr=%q err=%v", out, stderr, err)
 	}
 }
 
@@ -83,6 +69,9 @@ func TestTaskRuntimeSelection(t *testing.T) {
 				t.Fatalf("runtime=%q tasks=%v: NeedsTokio=%v", runtime, task, got.NeedsTokio)
 			}
 			if task {
+				if strings.Contains(got.Code, "while ACTIVE.load") || strings.Contains(got.Code, "WORKERS.get().unwrap().stop()") {
+					t.Fatal("main no debe esperar tareas sin recibir")
+				}
 				if !strings.Contains(got.Code, "fn zr_main()") || strings.Contains(got.Code, "async fn zr_main()") {
 					t.Fatal("lanzar no debe colorear main")
 				}

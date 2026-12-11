@@ -5,6 +5,7 @@ quiet(): i32? => nil
 pair(): i32?, error? => 2, nil
 fallback(): text { stdo.line("fallback"); return "other" }
 close() { stdo.line("closed") }
+quietClose() {}
 main() {
  withDefer := { defer async one() rescue => 1; return 2 }
  stdo.line(withDefer)
@@ -36,7 +37,9 @@ main() {
   stdo.line("before")
  }
  {
-  defer async close() // WARNING: tarea huérfana
+  defer async quietClose() // WARNING: tarea huérfana
+  closing := async close()
+  defer closing.wait()
   stdo.line("before async")
  }
  nested := async defer close()
