@@ -50,6 +50,11 @@ func (c *checker) refCall(call *syntax.Call) ir.Expr {
 	if a, ok := x.(*ir.SharedAccess); ok && len(a.Fields) == 0 {
 		x = a.Key
 	}
+	// Async already owns a shared receipt. Another handle keeps its identity
+	// in both the wait checker and the runtime.
+	if _, ok := x.Type().(*ir.Async); ok {
+		return &ir.Clone{X: x}
+	}
 	if r, ok := x.Type().(*ir.Ref); ok {
 		if autoSpecified {
 			r = ir.RefOf(r.Elem, auto)

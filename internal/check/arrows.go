@@ -306,6 +306,7 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		}
 		c.checkConstraints(fn.TypeParams, ts, e.Pos)
 		fn = c.specialize(fn, sub)
+		c.checkCloneArguments(fn, e.Pos)
 	}
 	if fn.ReturnBorrow != nil {
 		c.errf(e.Pos, "esta función devuelve una vista; llámala por su nombre o usa una arrow que devuelva clone")

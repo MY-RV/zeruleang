@@ -224,6 +224,9 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 	ret := ""
 	if f.Ret != ir.Void {
 		ret = " -> " + e.rustType(f.Ret, false)
+		if ft, ok := f.Ret.(*ir.Function); ok && f.ReturnsAwaitable {
+			ret = " -> " + e.awaitableBox(ft, ft.Mode, false)
+		}
 		if borrow := f.CursorBorrow; borrow != nil {
 			lifetime := "'zr"
 			if borrow.Static {

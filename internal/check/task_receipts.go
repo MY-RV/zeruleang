@@ -8,7 +8,7 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-// A move or a clone of a receipt still refers to the same task.
+// Moving a receipt or taking another handle with ref(t) preserves task identity.
 type taskReceipt struct {
 	origin ir.Expr
 	place  fieldPlace

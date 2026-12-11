@@ -1,0 +1,11 @@
+main() {
+  t := async { return 1 }
+  clone t // ERROR: una tarea no se clona: para otra fachada escribe ref(t)
+  forward(t) // ERROR: una tarea no se clona: para otra fachada escribe ref(t)
+  handles := [ref(t)]
+  clone handles // ERROR: una tarea no se clona: para otra fachada escribe ref(t)
+  t.wait()
+}
+
+forward<T>(v: T): T => duplicate(v)
+duplicate<T>(v: T): T => clone v

@@ -1,0 +1,227 @@
+package ir
+
+// Function types are interned. Track representation on value flows instead:
+// unrelated variables with the same signature need not suspend each other.
+type callbackGroup struct {
+	values   []any
+	arrows   []*Arrow
+	syncOnly bool
+	colored  bool
+}
+type callbackGroups []*callbackGroup
+
+func (groups callbackGroups) propagate() bool {
+	changed := false
+	for _, group := range groups {
+		if group.syncOnly || group.colored {
+			continue
+		}
+		for _, arrow := range group.arrows {
+			if !Waits(arrow.Func.Body) {
+				continue
+			}
+			group.colored, changed = true, true
+			for _, value := range group.values {
+				switch v := value.(type) {
+				case *Var:
+					v.Awaitable = true
+				case *Func:
+					v.ReturnsAwaitable = true
+				case *Arrow:
+					v.Awaitable = true
+				case *FuncRef:
+					v.Awaitable = true
+				case *Invoke:
+					v.Waits = true
+				}
+			}
+			break
+		}
+	}
+	return changed
+}
+
+func callbackFlows(p *Program) callbackGroups {
+	links := map[any][]any{}
+	link := func(a, b any) {
+		links[a] = append(links[a], b)
+		links[b] = append(links[b], a)
+	}
+	used := map[Expr]bool{}
+	fixed := map[any]bool{}
+	var values []Expr
+	var invokes []*Invoke
+	base := func(f *Func) *Func {
+		for f.Origin != nil {
+			f = f.Origin
+		}
+		return f
+	}
+	isFunction := func(x Expr) bool { return x != nil && x.Type() != nil && x.Type().Kind() == KFunction }
+	bind := func(slot any, x Expr) {
+		if isFunction(x) {
+			used[x] = true
+			link(slot, x)
+		}
+	}
+	var scan func(*Block, *Func)
+	scan = func(body *Block, fn *Func) {
+		Walk(body, func(node any) bool {
+			if x, ok := node.(Expr); ok && isFunction(x) {
+				values = append(values, x)
+				switch x := x.(type) {
+				case *VarRef:
+					link(x, x.Var)
+				case *Transfer:
+					bind(x, x.X)
+				case *Cond:
+					bind(x, x.A)
+					bind(x, x.B)
+				case *Call:
+					f := base(x.Func)
+					link(x, f)
+					if f.Ret.Kind() != KFunction {
+						fixed[f] = true
+					}
+				case *Arrow, *FuncRef:
+				default:
+					fixed[x] = true // Storage with an existing synchronous ABI.
+				}
+			}
+			switch n := node.(type) {
+			case *Let:
+				bind(n.Var, n.Value)
+			case *Assign:
+				bind(n.Var, n.Value)
+			case *Arrow:
+				scan(n.Func.Body, nil)
+				return false
+			case *Task:
+				scan(n.Body, nil)
+				return false
+			case *Return:
+				if fn != nil && fn.Ret.Kind() == KFunction && n.Label == "" {
+					bind(fn, n.Value)
+				}
+			case *Call:
+				f := base(n.Func)
+				for i, arg := range n.Args {
+					if i >= len(f.Params) || !isFunction(arg) {
+						continue
+					}
+					param := f.Params[i]
+					if param.Type.Kind() != KFunction {
+						continue
+					}
+					bind(param, arg)
+					if i < len(n.Func.Params) {
+						actual := n.Func.Params[i]
+						link(param, actual)
+						// A specialized callback adapter changes the Rust argument types.
+						if actual.NeedsCallbackAdapter() {
+							fixed[param] = true
+						}
+					}
+					if f.Body == nil {
+						fixed[param] = true
+					}
+				}
+			case *FuncRef:
+				f := base(n.Func)
+				for _, v := range f.Params {
+					fixed[v] = true
+				}
+				fixed[f] = true
+			case *IterableCall:
+				// The builtin drives this callback through the blocking bridge.
+				if isFunction(n.Arg) {
+					used[n.Arg] = true
+				}
+			case *Invoke:
+				used[n.Fun] = true
+				invokes = append(invokes, n)
+			}
+			return true
+		})
+	}
+	for _, f := range p.Funcs {
+		scan(f.Body, f)
+	}
+	for _, value := range values {
+		if !used[value] {
+			fixed[value] = true
+		}
+	}
+
+	seen := map[any]*callbackGroup{}
+	var groups callbackGroups
+	for _, value := range values {
+		if seen[value] != nil {
+			continue
+		}
+		group := &callbackGroup{}
+		groups = append(groups, group)
+		work := []any{value}
+		for len(work) > 0 {
+			i := len(work) - 1
+			v := work[i]
+			work = work[:i]
+			if seen[v] != nil {
+				continue
+			}
+			seen[v] = group
+			group.values = append(group.values, v)
+			group.syncOnly = group.syncOnly || fixed[v]
+			if a, ok := v.(*Arrow); ok {
+				group.arrows = append(group.arrows, a)
+			}
+			work = append(work, links[v]...)
+		}
+	}
+	// An invocation can itself return a function. Keep the representation of
+	// that result independent of whether the invocation suspends.
+	for _, call := range invokes {
+		if group := seen[call.Fun]; group != nil {
+			group.values = append(group.values, call)
+		}
+	}
+	return groups
+}
+
+// AwaitableValue reports the ABI at a builtin callback boundary.
+func AwaitableValue(x Expr) bool {
+	switch x := x.(type) {
+	case *Arrow:
+		return x.Awaitable
+	case *FuncRef:
+		return x.Awaitable
+	case *VarRef:
+		return x.Var.Awaitable
+	case *Transfer:
+		return AwaitableValue(x.X)
+	case *Cond:
+		return AwaitableValue(x.A) || AwaitableValue(x.B)
+	case *Call:
+		f := x.Func
+		for f.Origin != nil {
+			f = f.Origin
+		}
+		return f.ReturnsAwaitable
+	}
+	return false
+}
+
+// NeedsCallbackAdapter reports whether specializing a generic callback changes
+// a borrowed type parameter into a concrete by-value Rust argument.
+func (v *Var) NeedsCallbackAdapter() bool {
+	if v.CallbackPattern == nil {
+		return false
+	}
+	actual := v.Type.(*Function)
+	for i, p := range v.CallbackPattern.Params {
+		if p.Type.Kind() == KTypeParam && actual.Params[i].Type.Kind() != KTypeParam && p.Mode != "*" {
+			return true
+		}
+	}
+	return false
+}

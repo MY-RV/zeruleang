@@ -292,6 +292,9 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	case "map", "filter":
 		ft := x.Arg.Type().(*ir.Function)
 		invoke := "(" + arg + ")(" + e.argument(ref, ft.Params[0]) + ")"
+		if ir.AwaitableValue(x.Arg) {
+			invoke = e.awaitableInvoke(arg, []string{e.argument(ref, ft.Params[0])}, ft.Mode, false, false)
+		}
 		if x.Name == "map" {
 			b.WriteString(result + ".push(" + invoke + "); ")
 		} else {

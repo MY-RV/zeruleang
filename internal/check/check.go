@@ -304,6 +304,8 @@ type loan struct {
 }
 
 type checker struct {
+	clonedParams       map[clonedParameter]bool
+	cloneOwner         *ir.Func
 	variadicRefs       *variadicReferences
 	concreteTypes      map[string]ir.Type
 	ruleB              bool
@@ -390,7 +392,7 @@ func (c *checker) errf(p syntax.Pos, f string, a ...any) {
 }
 
 func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
-	c.fn = fn
+	c.fn, c.cloneOwner = fn, fn
 	c.taskReceiptWaits = map[taskReceipt]bool{}
 	c.returnViews, c.viewExprs = nil, nil
 	c.yieldElem = nil

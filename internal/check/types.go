@@ -277,3 +277,52 @@ func (c *checker) resolveAlias(a *groupAlias) ir.Type {
 	a.decl.Shape = t
 	return t
 }
+
+// References own a handle, so scanning the owned fields stops at a ref.
+func containsOwnedType(t ir.Type, matches func(ir.Type) bool) bool {
+	seen := map[ir.Type]bool{}
+	var visit func(ir.Type) bool
+	visit = func(t ir.Type) bool {
+		if t == nil || seen[t] {
+			return false
+		}
+		seen[t] = true
+		if matches(t) {
+			return true
+		}
+		switch t := t.(type) {
+		case *ir.Array:
+			return visit(t.Elem)
+		case *ir.Result:
+			return visit(t.Elem)
+		case *ir.Optional:
+			return visit(t.Elem)
+		case *ir.Struct:
+			for _, f := range t.Fields {
+				if visit(f.Type) {
+					return true
+				}
+			}
+		case *ir.Tuple:
+			for _, e := range t.Elems {
+				if visit(e) {
+					return true
+				}
+			}
+		case *ir.Group:
+			for _, e := range t.Types {
+				if visit(e) {
+					return true
+				}
+			}
+		case *ir.Union:
+			for _, m := range t.Members {
+				if visit(m.Type) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return visit(t)
+}

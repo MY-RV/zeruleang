@@ -2,29 +2,29 @@ struct Holder { task: Async<i32[]> }
 
 main() {
   task := async { return [1] }
-  receipt := clone task
+  receipt := ref(task)
   task.wait()
   receipt.wait() // ERROR: el resultado de la tarea ya se entregó
 
   original := async { return [2] }
-  again := clone original
+  again := ref(original)
   group := Async:allSettled([original])
   again.wait() // ERROR: el resultado de la tarea ya se entregó
   group.wait()
 
   nested := async { return [3] }
-  outside := clone nested
+  outside := ref(nested)
   waiter := async nested.wait()
   outside.wait() // ERROR: el resultado de la tarea ya se entregó
   waiter.wait()
 
   viaCall := async { return [4] }
-  other := clone viaCall
+  other := ref(viaCall)
   forward(viaCall)
   other.wait() // ERROR: el resultado de la tarea ya se entregó
 
   recordTask := async { return [5] }
-  record := Holder { task: clone recordTask }
+  record := Holder { task: ref(recordTask) }
   record.task.wait()
   recordTask.wait() // ERROR: el resultado de la tarea ya se entregó
 }

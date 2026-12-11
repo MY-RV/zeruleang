@@ -1,0 +1,69 @@
+struct Gate { entered: bool }
+
+round(): i32 {
+  gate := ref(Gate { entered: false })
+  peer := ref(gate)
+  b := thread {
+    for !peer.entered {}
+    return 10
+  }
+  a := async {
+    xs := [1]
+    result := xs.map((n) => {
+      value, err := b.wait()
+      if err != nil { raise err }
+      return n + value
+    })
+    return result[0]
+  }
+  alias := ref(a)
+  c := async {
+    lock(gate.entered) { gate.entered = true }
+    xs := [2]
+    result := xs.map((n) => {
+      value, err := alias.wait()
+      if err != nil { raise err }
+      return n + value
+    })
+    return result[0]
+  }
+  n, err := c.wait()
+  if err != nil { raise err }
+  return n
+}
+
+// The job that opens the gate is queued behind the waiting callbacks.
+chain(): i32 {
+  gate := ref(Gate { entered: false })
+  peer := ref(gate)
+  current := thread {
+    for !peer.entered {}
+    return 0
+  }
+  for i in 0..32 {
+    prior := ref(current)
+    current = async {
+      xs := [1]
+      result := xs.map((n) => {
+        value, err := prior.wait()
+        if err != nil { raise err }
+        return value + n
+      })
+      return result[0]
+    }
+  }
+  release := async {
+    lock(gate.entered) { gate.entered = true }
+  }
+  release.wait()
+  total, err := current.wait()
+  if err != nil { raise err }
+  return total
+}
+
+main() {
+  total := 0
+  for i in 0..200 { total += round() }
+  stdo.line(total)
+  stdo.line(chain())
+}

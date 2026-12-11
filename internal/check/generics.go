@@ -263,7 +263,7 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 			break
 		}
 		t := args[i]
-		if !ir.IsCloneable(t) && containsOwnedYield(t, map[ir.Type]bool{}) {
+		if !ir.IsCloneable(t) && containsOwnedYield(t) {
 			c.errf(p, "todavía no: Yield como argumento genérico que exige copias; usa Yield<T> directamente en la firma")
 			continue
 		}

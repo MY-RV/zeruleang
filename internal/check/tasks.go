@@ -145,6 +145,44 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	return out
 }
 
+// An explicit clone of T also constrains concrete instantiations of the
+// enclosing function. Propagate this through forwarding generic calls.
+type clonedParameter struct {
+	fn    *ir.Func
+	param *ir.TypeParam
+}
+
+func (c *checker) checkTaskClone(t ir.Type, pos syntax.Pos) bool {
+	if containsOwnedType(t, func(member ir.Type) bool {
+		if param, ok := member.(*ir.TypeParam); ok {
+			c.clonedParams[clonedParameter{c.cloneOwner, param}] = true
+		}
+		return member.Kind() == ir.KAsync
+	}) {
+		c.errf(pos, "una tarea no se clona: para otra fachada escribe ref(t)")
+		return false
+	}
+	return true
+}
+
+func (c *checker) checkCloneArguments(fn *ir.Func, pos syntax.Pos) {
+	if fn.Origin == nil || len(c.clonedParams) == 0 {
+		return
+	}
+	sub := map[*ir.TypeParam]ir.Type{}
+	if fn.Owner != nil {
+		inferType(selfType(fn.Origin.Owner), selfType(fn.Owner), sub)
+	}
+	for i, arg := range fn.TypeArgs {
+		sub[fn.Origin.TypeParams[i]] = arg
+	}
+	for param, arg := range sub {
+		if c.clonedParams[clonedParameter{fn.Origin, param}] && !c.checkTaskClone(arg, pos) {
+			return
+		}
+	}
+}
+
 func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr) ir.Expr {
 	if sel.Name != "wait" {
 		c.errf(sel.Pos, "Async no tiene el método %s; usa wait()", sel.Name)

@@ -254,8 +254,8 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 		} else if v.IsView && !e.deferOwnedViews[v] {
 			t = e.rustType(v.Type, true)
 		}
-		if _, ok := v.Type.(*ir.Function); ok {
-			t = strings.TrimSuffix(t, ">") + " + '_>"
+		if f, ok := v.Type.(*ir.Function); ok {
+			t = e.localFunctionType(v, f)
 		}
 		if e.immutableSlots[v] {
 			cell := "::std::cell::OnceCell"
@@ -280,8 +280,8 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 		var ts []string
 		for _, v := range a.payload {
 			t := e.localType(v.Type)
-			if _, ok := v.Type.(*ir.Function); ok {
-				t = strings.TrimSuffix(t, ">") + " + '_>"
+			if f, ok := v.Type.(*ir.Function); ok {
+				t = e.localFunctionType(v, f)
 			}
 			ts = append(ts, t)
 		}

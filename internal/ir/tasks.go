@@ -51,10 +51,12 @@ type TaskCombine struct {
 
 func (e *TaskCombine) Type() Type { return e.T }
 
-// InferWaits computes the least effect fixed point; launching a task is a boundary.
+// InferWaits computes the least effect fixed point; launching a task and creating
+// an arrow are boundaries, invoking an awaitable arrow is a suspension point.
 func InferWaits(p *Program) {
+	callbacks := callbackFlows(p)
 	for changed := true; changed; {
-		changed = false
+		changed = callbacks.propagate()
 		for _, f := range p.Funcs {
 			if !f.Waits && Waits(f.Body) {
 				f.Waits = true
@@ -208,7 +210,7 @@ func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
 		case *ReadLine:
 			waits = waits || invokes != nil
 		case *Invoke:
-			waits = waits || invokes != nil && invokes(x.Fun)
+			waits = waits || x.Waits || invokes != nil && invokes(x.Fun)
 		case *Call:
 			waits = waits || calls(x.Func)
 		case *Stringify:

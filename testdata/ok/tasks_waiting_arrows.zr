@@ -1,0 +1,79 @@
+struct Gate { entered: bool }
+
+call(read: () => i32): i32 => read()
+
+reader(task: *Async<i32>): () => i32 {
+  return () => {
+    n, err := task.wait()
+    if err != nil { raise err }
+    return n
+  }
+}
+
+round(forward: bool): i32 {
+  gate := ref(Gate { entered: false })
+  peer := ref(gate)
+  b := thread {
+    for !peer.entered {}
+    return 10
+  }
+  a := async {
+    waitB := () => {
+      n, err := b.wait()
+      if err != nil { raise err }
+      return n
+    }
+    if forward { return call(waitB) }
+    return waitB()
+  }
+  alias := ref(a)
+  c := async {
+    lock(gate.entered) { gate.entered = true }
+    waitA := reader(alias)
+    if forward { return call(waitA) }
+    return waitA()
+  }
+  n, err := c.wait()
+  if err != nil { raise err }
+  original, originalErr := a.wait()
+  if originalErr != nil { raise originalErr }
+  return n + original
+}
+
+// All these arrows can suspend before the queued job opens the gate.
+many(): i32 {
+  gate := ref(Gate { entered: false })
+  peer := ref(gate)
+  last := thread {
+    for !peer.entered {}
+    return 0
+  }
+  for i in 0..512 {
+    prior := ref(last)
+    last = async {
+      read := () => {
+        value, err := prior.wait()
+        if err != nil { raise err }
+        return value
+      }
+      return read() + 1
+    }
+  }
+  release := async {
+    lock(gate.entered) { gate.entered = true }
+  }
+  release.wait()
+  n, err := last.wait()
+  if err != nil { raise err }
+  return n
+}
+
+main() {
+  total := 0
+  for i in 0..200 {
+    total += round(false)
+    total += round(true)
+  }
+  stdo.line(total)
+  stdo.line(many())
+}

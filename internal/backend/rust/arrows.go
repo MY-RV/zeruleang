@@ -70,6 +70,9 @@ func (e *emitter) functionReference(x *ir.FuncRef) string {
 	return code
 }
 func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
+	sink := e.generatorSink
+	e.generatorSink = ""
+	defer func() { e.generatorSink = sink }()
 	var copies []string
 	oldNames, oldOwned := e.captureNames, e.captureOwned
 	e.captureNames = map[*ir.Var]string{}
@@ -141,14 +144,18 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	if body == "" {
 		body = strings.TrimSpace(e.buffered(func() { e.line("{"); e.stmts(a.Func.Body); e.line("}") }))
 	}
-	if waits {
-		body = "crate::zr_rt::execute(async { " + body + " })"
+	if waits && !a.Awaitable {
+		body = e.blockOnCallback("async { " + body + " }")
 	}
-	if e.usesChecked {
+	if e.usesChecked && a.Awaitable {
+		body = "{ let " + arrowOrigin + " = crate::zr_rt::current_origin(); " + body + " }"
+	} else if e.usesChecked {
 		body = "{ let " + arrowOrigin + " = crate::zr_rt::arrow_origin(); let " + e.fresh("origin") + " = crate::zr_rt::Origin::enter(" + arrowOrigin + "); " + body + " }"
 	}
 	code := "::std::boxed::Box::new(" + prefix + "|" + strings.Join(ps, ", ") + "| " + body + ")"
-	if a.Own && oldAsync {
+	if a.Awaitable {
+		code = "(::std::boxed::Box::new(async " + prefix + "|" + e.awaitableParameters(a.Func.Params, ps) + "| { " + body + " }) as " + e.awaitableBox(a.T, a.T.Mode, true) + ")"
+	} else if a.Own && oldAsync {
 		code = "(" + code + " as " + e.functionObjectType(a.T, a.ThreadSafe) + ")"
 	}
 	if len(copies) > 0 {
@@ -164,13 +171,7 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 func (e *emitter) callbackArgument(x ir.Expr, p *ir.Var) string {
 	expected := p.Type.(*ir.Function)
 	actual := x.Type().(*ir.Function)
-	adapted := false
-	for i, v := range p.CallbackPattern.Params {
-		if _, ok := v.Type.(*ir.TypeParam); ok && expected.Params[i].Type.Kind() != ir.KTypeParam && v.Mode != "*" {
-			adapted = true
-		}
-	}
-	if !adapted {
+	if !p.NeedsCallbackAdapter() {
 		q := *p
 		q.CallbackPattern = nil
 		return e.argument(x, &q)
@@ -221,6 +222,16 @@ func (e *emitter) functionParamType(v *ir.Var, generic bool) string {
 	mode := v.Mode
 	if mode == "" {
 		mode = f.Mode
+	}
+	if v.Awaitable {
+		if mode == "*" {
+			return e.awaitableBox(f, mode, false)
+		}
+		prefix := "&"
+		if mode == "&" {
+			prefix = "&mut "
+		}
+		return prefix + "(dyn " + e.awaitableBound(f, mode) + " + Send + Sync)"
 	}
 	bound := e.functionBound(f, mode)
 	if e.usesTasks {

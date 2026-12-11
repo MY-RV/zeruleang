@@ -501,6 +501,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		if _, ok := x.Type().(*ir.Ref); ok {
 			x = c.sharedAccess(x, e.Pos)
 		}
+		if !c.checkTaskClone(x.Type(), e.Pos) {
+			return bad
+		}
 		if !ir.IsCloneable(x.Type()) {
 			c.errf(e.Pos, "todavía no: clone de una función o de un valor que contiene funciones o Yield")
 			return bad
@@ -1186,6 +1189,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 	}
 	fn = c.inferOwner(fn, e.Args, want, e.Pos)
 	fn = c.genericCall(fn, explicit, e.Args, want, e.Pos)
+	c.checkCloneArguments(fn, e.Pos)
 	if fn.Owner != nil {
 		c.memberVisible(fn.Vis, fn.Owner, e.Pos, "método "+fn.Name)
 		if fn.Module != c.module {
@@ -1567,6 +1571,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return t
 		}
 	case *syntax.Call:
+		if c.isRefCall(e) && len(e.Args) > 0 {
+			if task, ok := c.typeHint(e.Args[0]).(*ir.Async); ok {
+				return task
+			}
+		}
 		if c.languageName(e.Fun) == "error" {
 			return ir.Error
 		}

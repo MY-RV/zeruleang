@@ -42,6 +42,9 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	e.sharedTuples = map[int]bool{}
 	e.movableFields = map[*ir.Struct]map[string]bool{}
 	e.scan(p)
+	if e.usesYield && e.usesAwaitable {
+		e.localFutures = callbackFutures(p)
+	}
 	e.planFieldChecks(p.Structs)
 	if e.usesText {
 		e.textModule = e.generatedName("__zr_text")
@@ -192,6 +195,10 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 			e.ind--
 			e.line("}")
 		}
+	}
+	if e.usesTasks {
+		e.line("")
+		e.line("impl crate::zr_rt::WorkerPool { const SYNC_CALLBACKS: bool = %t; }", e.syncCallbacks)
 	}
 	return Emission{Code: e.sb.String(), NeedsTokio: e.usesTasks && e.taskRuntime != "std"}
 }
@@ -396,6 +403,9 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 }
 
 type emitter struct {
+	syncCallbacks        bool
+	localFutures         map[*ir.Func]bool
+	usesAwaitable        bool
 	usesText             bool
 	usesErasedUTF        bool
 	textModule           string
@@ -790,6 +800,7 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 			expr(x.X)
 		case *ir.Arrow:
+			e.usesAwaitable = e.usesAwaitable || x.Awaitable
 			for _, p := range x.Func.Params {
 				variable(p)
 			}
@@ -1360,8 +1371,8 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if s.Value == nil {
 			if n := e.storageNames[s.Var]; n != "" && !e.hoisted[s.Var] {
 				typ := e.localType(s.Var.Type)
-				if _, ok := s.Var.Type.(*ir.Function); ok {
-					typ = strings.TrimSuffix(typ, ">") + " + '_>"
+				if f, ok := s.Var.Type.(*ir.Function); ok {
+					typ = e.localFunctionType(s.Var, f)
 				}
 				e.line("let mut %s: crate::zr_rt::Live<%s> = crate::zr_rt::Live(::std::option::Option::None);", n, typ)
 			}
@@ -1401,7 +1412,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 		}
 		typ := e.localType(s.Var.Type)
 		if f, ok := s.Var.Type.(*ir.Function); ok {
-			typ = strings.TrimSuffix(e.functionObjectType(f, s.Var.ThreadSafe), ">") + " + '_>"
+			typ = e.localFunctionType(s.Var, f)
 		}
 		e.line("let %s%s: %s = %s;", mut, ident(s.Var.Name), typ, e.expr(s.Value, owned))
 	case *ir.Assign:
@@ -1912,6 +1923,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.Arrow:
 		return e.arrowValue(x, c)
 	case *ir.FuncRef:
+		if x.Awaitable {
+			return e.awaitableReference(x)
+		}
 		code := "::std::boxed::Box::new(" + e.functionReference(x) + ")"
 		if e.async {
 			code = "(" + code + " as " + e.functionObjectType(x.T, x.ThreadSafe) + ")"
@@ -1964,7 +1978,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			args = append(args, arg)
 		}
 		code := "(" + fun + ")(" + strings.Join(args, ", ") + ")"
-		if x.Checked {
+		if x.Waits {
+			code = e.awaitableInvoke(fun, args, x.Mode, x.Checked, e.async && e.generatorSink == "")
+		} else if x.Checked {
 			code = "crate::zr_rt::checked_arrow(" + e.expr(e.checkedCallOrigin(), natural) + ", || " + code + ")"
 		}
 		if len(prepared) > 0 {
@@ -2276,7 +2292,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return n
 		}
 		name := e.varName(x.Var)
-		if x.Type().Kind() == ir.KFunction && x.Var.Param && x.Var.Mode == "*" && c == owned {
+		if x.Type().Kind() == ir.KFunction && x.Var.Param && x.Var.Mode == "*" && c == owned && !x.Var.Awaitable {
 			return "::std::boxed::Box::new(" + name + ")"
 		}
 		if i, ok := x.Var.Type.(*ir.Interface); ok && i != ir.UTF && x.Var.Param && x.Var.Mode != "*" {
@@ -2562,7 +2578,11 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			code = "crate::zr_rt::checked_arrow(" + e.expr(e.checkedCallOrigin(), natural) + ", || " + code + ")"
 		}
 		if ir.FuncWaits(x.Func) {
-			code = "::std::boxed::Box::pin(" + code + ").await"
+			if e.generatorSink != "" && e.localFutures[baseFunc(x.Func)] {
+				code = e.blockOnCallback(code)
+			} else {
+				code = "::std::boxed::Box::pin(" + code + ").await"
+			}
 		}
 		if optionalReturnFlattens(x.Func) {
 			code = "(" + code + ").flatten()"
@@ -2875,6 +2895,9 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		}
 		if ref, ok := x.(*ir.VarRef); ok && ref.Var.Param && ref.Var.Mode != "*" {
 			return e.varName(ref.Var)
+		}
+		if p.Awaitable {
+			prefix += "*"
 		}
 		return prefix + "(" + e.expr(x, natural) + ")"
 	}

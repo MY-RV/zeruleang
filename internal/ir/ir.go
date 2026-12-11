@@ -381,29 +381,31 @@ type Program struct {
 }
 
 type Func struct {
-	ReceiverParams []*TypeParam
-	ReturnBorrow   *BorrowResult
-	CursorBorrow   *BorrowResult
-	Waits          bool
-	StaticSelf     map[int]bool
-	TypeParams     []*TypeParam
-	Origin         *Func
-	TypeArgs       []Type
-	Extension      bool
-	Protocol       bool
-	Module         *Module
-	Vis            string
-	ValueOrError   bool // cada retorno tiene exactamente un valor o un error
-	Owner          Type
-	Receiver       *Var
-	Associated     bool
-	Name           string
-	Params         []*Var
-	Ret            Type // Void si no devuelve
-	Body           *Block
+	ReceiverParams   []*TypeParam
+	ReturnBorrow     *BorrowResult
+	CursorBorrow     *BorrowResult
+	ReturnsAwaitable bool // ABI of a returned function value
+	Waits            bool
+	StaticSelf       map[int]bool
+	TypeParams       []*TypeParam
+	Origin           *Func
+	TypeArgs         []Type
+	Extension        bool
+	Protocol         bool
+	Module           *Module
+	Vis              string
+	ValueOrError     bool // cada retorno tiene exactamente un valor o un error
+	Owner            Type
+	Receiver         *Var
+	Associated       bool
+	Name             string
+	Params           []*Var
+	Ret              Type // Void si no devuelve
+	Body             *Block
 }
 
 type Var struct {
+	Awaitable       bool // ABI of a function value
 	Delayed         bool // se declara antes de recibir su primer valor
 	ThreadSafe      bool // los valores de función preservan Send al borrar su tipo concreto
 	VariadicGeneric bool
@@ -1219,6 +1221,7 @@ type Capture struct {
 	Mode  string
 }
 type Arrow struct {
+	Awaitable  bool
 	Line, Col  int
 	T          *Function
 	Func       *Func
@@ -1231,6 +1234,7 @@ type Arrow struct {
 func (e *Arrow) Type() Type { return e.T }
 
 type FuncRef struct {
+	Awaitable  bool
 	ThreadSafe bool
 	Line, Col  int
 	Func       *Func
@@ -1240,6 +1244,7 @@ type FuncRef struct {
 func (e *FuncRef) Type() Type { return e.T }
 
 type Invoke struct {
+	Waits   bool
 	Checked bool
 	Mode    string
 	Fun     Expr

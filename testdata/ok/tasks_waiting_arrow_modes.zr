@@ -1,0 +1,44 @@
+call<T>(f: () => T): T => f()
+forward(f: *() => i32): *() => i32 => f
+push(f: &() => i32): i32 => f()
+plain(): i32 => 3
+seq(t: *Async<i32>): Yield<i32> {
+  f := () => {
+    value, err := t.wait()
+    if err != nil { raise err }
+    return value
+  }
+  yield call(f)
+}
+readText(f: (text) => i32, msg: text): i32 => f(msg)
+
+main() {
+  a := async { return 2 }
+  other := ref(a)
+  f := forward(() => {
+    n, err := a.wait()
+    if err != nil { raise err }
+    return n
+  })
+  stdo.line(f() + call(plain))
+  counter := 1
+  t := async { return 4 }
+  changing := () => {
+    n, err := t.wait()
+    if err != nil { raise err }
+    counter += n
+    return counter
+  }
+  stdo.line(push(changing))
+  stdo.line(push(changing))
+  s := seq(other)
+  stdo.line(s.next())
+  textTask := async { return 3 }
+  read := (msg: text) => {
+    value, err := textTask.wait()
+    if err != nil { raise err }
+    if msg == "ok" { return value }
+    return 0
+  }
+  stdo.line(readText(read, "ok"))
+}

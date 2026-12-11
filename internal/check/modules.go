@@ -35,12 +35,14 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	unionTypes := map[string]*ir.Union{}
 	constantDecls := map[*ir.Constant]*constantInfo{}
 	interfaceDecls := map[*ir.Interface]*syntax.InterfaceDecl{}
+	clonedParams := map[clonedParameter]bool{}
 	waitedTaskParams := map[*ir.Func]map[int]bool{}
 	for _, file := range files {
 		m := &ir.Module{Path: file.Path, Package: file.Package}
 		prog.Modules = append(prog.Modules, m)
 		c := &checker{module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
 		c.variadicRefs = references
+		c.clonedParams = clonedParams
 		c.waitedTaskParams = waitedTaskParams
 		references.owners[m] = c
 		c.constants = map[string]*ir.Constant{}
@@ -554,6 +556,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		headerErrs[c] = append([]syntax.Error(nil), c.errs...)
 	}
 	for pass := 0; pass <= len(prog.Funcs); pass++ {
+		previousClones := len(clonedParams)
 		changed := false
 		for _, file := range files {
 			c := cs[file]
@@ -598,7 +601,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				helper.owner.taskPositions[task] = pos
 			}
 		}
-		if !changed {
+		if !changed && len(clonedParams) == previousClones {
 			break
 		}
 	}

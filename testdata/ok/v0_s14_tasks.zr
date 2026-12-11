@@ -19,7 +19,7 @@ main() {
  missingValue, _missingErr := missing.wait()
  stdo.line(missingValue)
  cloned := async value()
- receipt := clone cloned
+ receipt := ref(cloned)
  receipt.wait()
  inspect(async value()) // WARNING: tarea huérfana
  old := async value() // WARNING: tarea huérfana

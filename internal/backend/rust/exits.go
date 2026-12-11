@@ -38,6 +38,9 @@ func (e *emitter) exit(kind, target string, value ir.Expr, borrow *ir.BorrowResu
 func (e *emitter) returnValue(value ir.Expr, label string, borrow *ir.BorrowResult) (string, string) {
 	if label == "" && e.returning != nil {
 		borrow = e.returning.ReturnBorrow
+		if f, ok := e.returning.Ret.(*ir.Function); ok && e.returning.ReturnsAwaitable {
+			return e.expr(value, owned), e.awaitableBox(f, f.Mode, false)
+		}
 	}
 	if borrow == nil {
 		return e.expr(value, owned), ""
@@ -440,6 +443,12 @@ func (e *emitter) runtimeSupport() {
 	}
 	if e.usesTasks {
 		e.taskSupport()
+		if e.usesAwaitable {
+			e.runtimeLines(awaitableRuntime)
+			if e.usesChecked {
+				e.runtimeLines(awaitableOriginRuntime)
+			}
+		}
 	}
 	if e.usesYield {
 		e.yieldSupport()

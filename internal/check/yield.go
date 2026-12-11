@@ -185,44 +185,14 @@ func generatorSyntax(body *syntax.Block) bool {
 	return hasYield || !hasValueReturn
 }
 
-func containsOwnedYield(t ir.Type, seen map[ir.Type]bool) bool {
-	if t == nil || seen[t] {
+func containsOwnedYield(t ir.Type) bool {
+	return containsOwnedType(t, func(t ir.Type) bool {
+		switch t := t.(type) {
+		case *ir.Yield:
+			return true
+		case *ir.Iterator:
+			return t.Waiting
+		}
 		return false
-	}
-	seen[t] = true
-	switch t := t.(type) {
-	case *ir.Yield:
-		return true
-	case *ir.Iterator:
-		return t.Waiting
-	case *ir.Array:
-		return containsOwnedYield(t.Elem, seen)
-	case *ir.Optional:
-		return containsOwnedYield(t.Elem, seen)
-	case *ir.Struct:
-		for _, f := range t.Fields {
-			if containsOwnedYield(f.Type, seen) {
-				return true
-			}
-		}
-	case *ir.Tuple:
-		for _, e := range t.Elems {
-			if containsOwnedYield(e, seen) {
-				return true
-			}
-		}
-	case *ir.Group:
-		for _, e := range t.Types {
-			if containsOwnedYield(e, seen) {
-				return true
-			}
-		}
-	case *ir.Union:
-		for _, m := range t.Members {
-			if containsOwnedYield(m.Type, seen) {
-				return true
-			}
-		}
-	}
-	return false
+	})
 }
