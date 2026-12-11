@@ -32,5 +32,5 @@ SCRIPT
 # Actualiza el contenido sin reemplazar la carpeta: la VM la tiene montada (si se reemplaza,
 # la VM sigue viendo la vieja).
 mkdir -p "$DEST"
-rsync -a --delete "$STAGE/" "$DEST/"
+rsync -a --checksum --delete "$STAGE/" "$DEST/"
 echo "listo: $DEST"
