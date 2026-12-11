@@ -28,7 +28,9 @@ func stringMethodType(name string, receiver ir.Type) ir.Type {
 	case "push", "reserve", "clear":
 		return ir.Void
 	case "pop":
-		return ir.OptionalOf(ir.Rune)
+		return ir.Rune
+	case "tryPop", "tryPopStart":
+		return ir.ResultOf(ir.Rune)
 	case "byte", "toByte":
 		return ir.ArrayOf(ir.U8)
 	case "rune":
@@ -38,6 +40,15 @@ func stringMethodType(name string, receiver ir.Type) ir.Type {
 	}
 	return nil
 }
+
+func mutatesText(name string) bool {
+	switch name {
+	case "push", "pop", "tryPop", "tryPopStart", "clear", "reserve":
+		return true
+	}
+	return false
+}
+
 func (c *checker) checkUTFExclusive(x ir.Expr, pos syntax.Pos) {
 	if value, ok := x.(*ir.InterfaceValue); ok && value.Interface == ir.UTF {
 		c.errf(pos, "todavía no: presta &UTF desde una variable UTF")
@@ -141,7 +152,7 @@ func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", sel.Name, n, len(e.Args))
 		return bad
 	}
-	mut := sel.Name == "push" || sel.Name == "pop" || sel.Name == "clear" || sel.Name == "reserve"
+	mut := mutatesText(sel.Name)
 	if mut || sel.Name == "cap" {
 		if !c.textCapability(x, sel.Pos) {
 			return bad

@@ -72,58 +72,61 @@ fn zr_main() {
     }
     println!();
     let before: usize = (xs).capacity();
-    println!("removed {} {} {}", ({ let __zr_tmp_19 = &mut (xs); if __zr_tmp_19.is_empty() { None } else { Some(__zr_tmp_19.remove(0)) } }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), { let __zr_tmp_20 = 2usize; let __zr_tmp_21 = &mut (xs); if __zr_tmp_20 >= __zr_tmp_21.len() { panic!("index out of bounds"); } __zr_tmp_21.remove(__zr_tmp_20) }, ({ let __zr_tmp_22 = &mut (xs); __zr_tmp_22.pop() }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("removed {} {} {}", { let __zr_tmp_19 = &mut (xs); (if __zr_tmp_19.is_empty() { None } else { Some(__zr_tmp_19.remove(0)) }).expect("arreglo vacío: usa tryPopStart()") }, { let __zr_tmp_20 = 2usize; let __zr_tmp_21 = &mut (xs); if __zr_tmp_20 >= __zr_tmp_21.len() { panic!("index out of bounds"); } __zr_tmp_21.remove(__zr_tmp_20) }, { let __zr_tmp_22 = &mut (xs); __zr_tmp_22.pop().expect("arreglo vacío: usa tryPop()") });
     '__zr_blk_23: for n in (&(xs)).iter() {
         print!("{} ", (*n));
     }
     println!();
     println!("capacity {}", (xs).capacity() == before);
     { let __zr_tmp_24 = &mut (xs); __zr_tmp_24.clear();  };
-    println!("empty {}", !({ let __zr_tmp_25 = &mut (xs); if __zr_tmp_25.is_empty() { None } else { Some(__zr_tmp_25.remove(0)) } }).is_some());
-    { let __zr_tmp_26 = 1; let __zr_tmp_27 = &mut (xs); if 0usize > __zr_tmp_27.len() { panic!("index out of bounds"); } __zr_tmp_27.insert(0usize, __zr_tmp_26);  };
-    println!("single {} {}", ({ let __zr_tmp_28 = &mut (xs); if __zr_tmp_28.is_empty() { None } else { Some(__zr_tmp_28.remove(0)) } }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), !({ let __zr_tmp_29 = &mut (xs); if __zr_tmp_29.is_empty() { None } else { Some(__zr_tmp_29.remove(0)) } }).is_some());
-    { let __zr_tmp_30 = 0usize; let __zr_tmp_31 = 9; let __zr_tmp_32 = &mut (xs); if __zr_tmp_30 > __zr_tmp_32.len() { panic!("index out of bounds"); } __zr_tmp_32.insert(__zr_tmp_30, __zr_tmp_31);  };
-    println!("insert-empty {} {}", { let __zr_tmp_33 = 0usize; let __zr_tmp_34 = &mut (xs); if __zr_tmp_33 >= __zr_tmp_34.len() { panic!("index out of bounds"); } __zr_tmp_34.remove(__zr_tmp_33) }, ((xs).len()));
+    let (_, emptyErr) = (match { let __zr_tmp_25 = &mut (xs); (if __zr_tmp_25.is_empty() { None } else { Some(__zr_tmp_25.remove(0)) }).ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_26) => (Some(__zr_value_26), None), ::std::result::Result::Err(__zr_error_27) => (None, Some(__zr_error_27)) });
+    println!("empty {}", (emptyErr).is_some());
+    { let __zr_tmp_28 = 1; let __zr_tmp_29 = &mut (xs); if 0usize > __zr_tmp_29.len() { panic!("index out of bounds"); } __zr_tmp_29.insert(0usize, __zr_tmp_28);  };
+    let single: i32 = { let __zr_tmp_30 = &mut (xs); (if __zr_tmp_30.is_empty() { None } else { Some(__zr_tmp_30.remove(0)) }).expect("arreglo vacío: usa tryPopStart()") };
+    let (_, singleErr) = (match { let __zr_tmp_31 = &mut (xs); (if __zr_tmp_31.is_empty() { None } else { Some(__zr_tmp_31.remove(0)) }).ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_32) => (Some(__zr_value_32), None), ::std::result::Result::Err(__zr_error_33) => (None, Some(__zr_error_33)) });
+    println!("single {} {}", single, (singleErr).is_some());
+    { let __zr_tmp_34 = 0usize; let __zr_tmp_35 = 9; let __zr_tmp_36 = &mut (xs); if __zr_tmp_34 > __zr_tmp_36.len() { panic!("index out of bounds"); } __zr_tmp_36.insert(__zr_tmp_34, __zr_tmp_35);  };
+    println!("insert-empty {} {}", { let __zr_tmp_37 = 0usize; let __zr_tmp_38 = &mut (xs); if __zr_tmp_37 >= __zr_tmp_38.len() { panic!("index out of bounds"); } __zr_tmp_38.remove(__zr_tmp_37) }, ((xs).len()));
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_36: {
+            '__zr_blk_40: {
                 let (value, err) = (match {
-                    let __zr_origin_37 = crate::zr_rt::origin();
+                    let __zr_origin_41 = crate::zr_rt::origin();
                     match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                        let __zr_origin_39 = crate::zr_rt::Origin::enter(Some(__zr_origin_37));
-                        '__zr_blk_40: {
-                            break '__zr_blk_40 ({ let __zr_tmp_41 = 0usize; let __zr_tmp_42 = &mut (xs); if __zr_tmp_41 >= __zr_tmp_42.len() { panic!("index out of bounds"); } __zr_tmp_42.remove(__zr_tmp_41) });
+                        let __zr_origin_43 = crate::zr_rt::Origin::enter(Some(__zr_origin_41));
+                        '__zr_blk_44: {
+                            break '__zr_blk_44 ({ let __zr_tmp_45 = 0usize; let __zr_tmp_46 = &mut (xs); if __zr_tmp_45 >= __zr_tmp_46.len() { panic!("index out of bounds"); } __zr_tmp_46.remove(__zr_tmp_45) });
                         }
                     })) {
-                        Ok(__zr_tmp_43) => {
-                            ::std::result::Result::Ok(__zr_tmp_43)
+                        Ok(__zr_tmp_47) => {
+                            ::std::result::Result::Ok(__zr_tmp_47)
                         },
-                        Err(__zr_tmp_44) => {
-                            if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_44.as_ref(), __zr_origin_37) { ::std::panic::resume_unwind(__zr_tmp_44); }
-                            ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_44.as_ref()) })
+                        Err(__zr_tmp_48) => {
+                            if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_48.as_ref(), __zr_origin_41) { ::std::panic::resume_unwind(__zr_tmp_48); }
+                            ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_48.as_ref()) })
                         },
                     }
-                } { ::std::result::Result::Ok(__zr_value_45) => (Some(__zr_value_45), None), ::std::result::Result::Err(__zr_error_46) => (None, Some(__zr_error_46)) });
+                } { ::std::result::Result::Ok(__zr_value_49) => (Some(__zr_value_49), None), ::std::result::Result::Err(__zr_error_50) => (None, Some(__zr_error_50)) });
             }
         })) {
-            Ok(__zr_tmp_47) => {
-                __zr_tmp_47
+            Ok(__zr_tmp_51) => {
+                __zr_tmp_51
             },
-            Err(__zr_tmp_48) => {
-                let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_48.as_ref()) };
-                '__zr_blk_36: {
+            Err(__zr_tmp_52) => {
+                let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_52.as_ref()) };
+                '__zr_blk_40: {
                     println!("bounds");
                 }
             },
         }
     };
     let mut words: Vec<String> = vec![String::from("c")];
-    { let __zr_tmp_49 = String::from("d"); let __zr_tmp_50 = String::from("e"); let __zr_tmp_51 = &mut (words); __zr_tmp_51.extend([__zr_tmp_49, __zr_tmp_50]);  };
-    { let __zr_tmp_52 = String::from("a"); let __zr_tmp_53 = String::from("b"); let __zr_tmp_54 = &mut (words); if 0usize > __zr_tmp_54.len() { panic!("index out of bounds"); } let mut __zr_tmp_55 = 0usize; __zr_tmp_54.splice(__zr_tmp_55..__zr_tmp_55, [__zr_tmp_52, __zr_tmp_53]); __zr_tmp_55 += 2;  };
-    { let __zr_tmp_56 = 2usize; let __zr_tmp_57 = [String::from("middle")]; let __zr_tmp_58 = &mut (words); if __zr_tmp_56 > __zr_tmp_58.len() { panic!("index out of bounds"); } let mut __zr_tmp_59 = __zr_tmp_56; __zr_tmp_58.splice(__zr_tmp_59..__zr_tmp_59, __zr_tmp_57.iter().cloned()); __zr_tmp_59 += __zr_tmp_57.len();  };
-    println!("words {} {} {}", ({ let __zr_tmp_60 = &mut (words); if __zr_tmp_60.is_empty() { None } else { Some(__zr_tmp_60.remove(0)) } }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), { let __zr_tmp_61 = 1usize; let __zr_tmp_62 = &mut (words); if __zr_tmp_61 >= __zr_tmp_62.len() { panic!("index out of bounds"); } __zr_tmp_62.remove(__zr_tmp_61) }, ({ let __zr_tmp_63 = &mut (words); __zr_tmp_63.pop() }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    { let __zr_tmp_53 = String::from("d"); let __zr_tmp_54 = String::from("e"); let __zr_tmp_55 = &mut (words); __zr_tmp_55.extend([__zr_tmp_53, __zr_tmp_54]);  };
+    { let __zr_tmp_56 = String::from("a"); let __zr_tmp_57 = String::from("b"); let __zr_tmp_58 = &mut (words); if 0usize > __zr_tmp_58.len() { panic!("index out of bounds"); } let mut __zr_tmp_59 = 0usize; __zr_tmp_58.splice(__zr_tmp_59..__zr_tmp_59, [__zr_tmp_56, __zr_tmp_57]); __zr_tmp_59 += 2;  };
+    { let __zr_tmp_60 = 2usize; let __zr_tmp_61 = [String::from("middle")]; let __zr_tmp_62 = &mut (words); if __zr_tmp_60 > __zr_tmp_62.len() { panic!("index out of bounds"); } let mut __zr_tmp_63 = __zr_tmp_60; __zr_tmp_62.splice(__zr_tmp_63..__zr_tmp_63, __zr_tmp_61.iter().cloned()); __zr_tmp_63 += __zr_tmp_61.len();  };
+    println!("words {} {} {}", { let __zr_tmp_64 = &mut (words); (if __zr_tmp_64.is_empty() { None } else { Some(__zr_tmp_64.remove(0)) }).expect("arreglo vacío: usa tryPopStart()") }, { let __zr_tmp_65 = 1usize; let __zr_tmp_66 = &mut (words); if __zr_tmp_65 >= __zr_tmp_66.len() { panic!("index out of bounds"); } __zr_tmp_66.remove(__zr_tmp_65) }, { let __zr_tmp_67 = &mut (words); __zr_tmp_67.pop().expect("arreglo vacío: usa tryPop()") });
     let mut mixed: Vec<i32> = vec![3, 4];
-    { let __zr_tmp_64 = 1; let __zr_tmp_65 = [2]; let __zr_tmp_66 = &mut (mixed); if 0usize > __zr_tmp_66.len() { panic!("index out of bounds"); } let mut __zr_tmp_67 = 0usize; __zr_tmp_66.insert(__zr_tmp_67, __zr_tmp_64); __zr_tmp_67 += 1; __zr_tmp_66.splice(__zr_tmp_67..__zr_tmp_67, __zr_tmp_65.iter().cloned()); __zr_tmp_67 += __zr_tmp_65.len();  };
-    { let __zr_tmp_68 = 2usize; let __zr_tmp_69 = 7; let __zr_tmp_70 = [8, 9]; let __zr_tmp_71 = 10; let __zr_tmp_72 = &mut (mixed); if __zr_tmp_68 > __zr_tmp_72.len() { panic!("index out of bounds"); } let mut __zr_tmp_73 = __zr_tmp_68; __zr_tmp_72.insert(__zr_tmp_73, __zr_tmp_69); __zr_tmp_73 += 1; __zr_tmp_72.splice(__zr_tmp_73..__zr_tmp_73, __zr_tmp_70.iter().cloned()); __zr_tmp_73 += __zr_tmp_70.len(); __zr_tmp_72.insert(__zr_tmp_73, __zr_tmp_71); __zr_tmp_73 += 1;  };
+    { let __zr_tmp_68 = 1; let __zr_tmp_69 = [2]; let __zr_tmp_70 = &mut (mixed); if 0usize > __zr_tmp_70.len() { panic!("index out of bounds"); } let mut __zr_tmp_71 = 0usize; __zr_tmp_70.insert(__zr_tmp_71, __zr_tmp_68); __zr_tmp_71 += 1; __zr_tmp_70.splice(__zr_tmp_71..__zr_tmp_71, __zr_tmp_69.iter().cloned()); __zr_tmp_71 += __zr_tmp_69.len();  };
+    { let __zr_tmp_72 = 2usize; let __zr_tmp_73 = 7; let __zr_tmp_74 = [8, 9]; let __zr_tmp_75 = 10; let __zr_tmp_76 = &mut (mixed); if __zr_tmp_72 > __zr_tmp_76.len() { panic!("index out of bounds"); } let mut __zr_tmp_77 = __zr_tmp_72; __zr_tmp_76.insert(__zr_tmp_77, __zr_tmp_73); __zr_tmp_77 += 1; __zr_tmp_76.splice(__zr_tmp_77..__zr_tmp_77, __zr_tmp_74.iter().cloned()); __zr_tmp_77 += __zr_tmp_74.len(); __zr_tmp_76.insert(__zr_tmp_77, __zr_tmp_75); __zr_tmp_77 += 1;  };
     println!("mixed {} {} {} {} {} {}", (mixed)[(0) as usize], (mixed)[(1) as usize], (mixed)[(2) as usize], (mixed)[(3) as usize], (mixed)[(4) as usize], (mixed)[(5) as usize]);
 }

@@ -3,6 +3,15 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
 
+#[derive(Clone, Debug)]
+struct ZrError { msg: String }
+impl std::fmt::Display for ZrError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.msg)
+    }
+}
+impl crate::zr_rt::SharedValue for crate::ZrError { type Storage = crate::zr_rt::Leaf<Self>; }
+
 mod zr_rt {
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
@@ -203,6 +212,8 @@ mod zr_rt {
         }
         None
     }
+    impl<T, E> SharedValue for ::std::result::Result<T, E> { type Storage = Leaf<Self>; }
+    impl<T0, T1> SharedValue for (T0, T1,) { type Storage = Leaf<Self>; }
 }
 
 #[derive(Clone)]
@@ -255,12 +266,12 @@ fn mutate(values: &mut Vec<i32>) {
         let _ = &((values)[__zr_tmp_8]);
         (values)[__zr_tmp_8] = __zr_tmp_7;
     }
-    println!("exclusive {} {}", (values).capacity() >= ((values).len()), ({ let __zr_tmp_9 = &mut (*(values)); __zr_tmp_9.pop() }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("exclusive {} {}", (values).capacity() >= ((values).len()), { let __zr_tmp_9 = &mut (*(values)); __zr_tmp_9.pop().expect("arreglo vacío: usa tryPop()") });
 }
 
 fn own(mut values: Vec<i32>) {
     { let __zr_tmp_10 = 10; let __zr_tmp_11 = &mut (values); __zr_tmp_11.push(__zr_tmp_10);  };
-    println!("owned {}", ({ let __zr_tmp_12 = &mut (values); __zr_tmp_12.pop() }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("owned {}", { let __zr_tmp_12 = &mut (values); __zr_tmp_12.pop().expect("arreglo vacío: usa tryPop()") });
 }
 
 fn main() { zr_rt::run(zr_main) }
@@ -268,55 +279,57 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     let mut xs: Vec<i32> = ::std::vec::Vec::<i32>::with_capacity(5usize);
     println!("new {} {}", ((xs).len()), (xs).capacity() >= 5usize);
-    let empty: Option<i32> = { let __zr_tmp_13 = &mut (xs); __zr_tmp_13.pop() };
-    println!("empty {} {}", !(empty).is_some(), !({ let __zr_tmp_14 = &mut (xs); if __zr_tmp_14.is_empty() { None } else { Some(__zr_tmp_14.remove(0)) } }).is_some());
-    { let __zr_tmp_15 = &mut (xs);  };
-    { let __zr_tmp_16 = 1; let __zr_tmp_17 = &mut (xs); __zr_tmp_17.push(__zr_tmp_16);  };
-    { let __zr_tmp_18 = 2; let __zr_tmp_19 = 3; let __zr_tmp_20 = &mut (xs); __zr_tmp_20.extend([__zr_tmp_18, __zr_tmp_19]);  };
+    let (empty, emptyErr) = (match { let __zr_tmp_13 = &mut (xs); __zr_tmp_13.pop().ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_14) => (Some(__zr_value_14), None), ::std::result::Result::Err(__zr_error_15) => (None, Some(__zr_error_15)) });
+    let (_, emptyStartErr) = (match { let __zr_tmp_16 = &mut (xs); (if __zr_tmp_16.is_empty() { None } else { Some(__zr_tmp_16.remove(0)) }).ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_17) => (Some(__zr_value_17), None), ::std::result::Result::Err(__zr_error_18) => (None, Some(__zr_error_18)) });
+    println!("empty {} {}", !(empty).is_some() && (emptyErr).is_some(), (emptyStartErr).is_some());
+    { let __zr_tmp_19 = &mut (xs);  };
+    { let __zr_tmp_20 = 1; let __zr_tmp_21 = &mut (xs); __zr_tmp_21.push(__zr_tmp_20);  };
+    { let __zr_tmp_22 = 2; let __zr_tmp_23 = 3; let __zr_tmp_24 = &mut (xs); __zr_tmp_24.extend([__zr_tmp_22, __zr_tmp_23]);  };
     let ys: Vec<i32> = vec![4, 5];
-    { let __zr_tmp_21 = &(ys); let __zr_tmp_22 = &mut (xs); __zr_tmp_22.extend_from_slice(__zr_tmp_21);  };
+    { let __zr_tmp_25 = &(ys); let __zr_tmp_26 = &mut (xs); __zr_tmp_26.extend_from_slice(__zr_tmp_25);  };
     println!("push {} {} {} source {}", ((xs).len()), (xs)[(0) as usize], (xs)[(4) as usize], ((ys).len()));
     let mut mixed: Vec<i32> = vec![1];
-    { let __zr_tmp_23 = 2; let __zr_tmp_24 = &(ys); let __zr_tmp_25 = 6; let __zr_tmp_26 = &mut (mixed); __zr_tmp_26.push(__zr_tmp_23); __zr_tmp_26.extend_from_slice(__zr_tmp_24); __zr_tmp_26.push(__zr_tmp_25);  };
+    { let __zr_tmp_27 = 2; let __zr_tmp_28 = &(ys); let __zr_tmp_29 = 6; let __zr_tmp_30 = &mut (mixed); __zr_tmp_30.push(__zr_tmp_27); __zr_tmp_30.extend_from_slice(__zr_tmp_28); __zr_tmp_30.push(__zr_tmp_29);  };
     println!("mixed {} {} {} {} {}", ((mixed).len()), (mixed)[(0) as usize], (mixed)[(1) as usize], (mixed)[(2) as usize], (mixed)[(4) as usize]);
-    { let __zr_tmp_27 = (&(xs)).to_vec(); let __zr_tmp_28 = &mut (xs); __zr_tmp_28.extend(__zr_tmp_27);  };
+    { let __zr_tmp_31 = (&(xs)).to_vec(); let __zr_tmp_32 = &mut (xs); __zr_tmp_32.extend(__zr_tmp_31);  };
     println!("self {} {}", ((xs).len()), (xs)[(5) as usize]);
     let oldCap: usize = (xs).capacity();
-    { let __zr_tmp_29 = 30usize; let __zr_tmp_30 = &mut (xs); __zr_tmp_30.reserve(__zr_tmp_29);  };
+    { let __zr_tmp_33 = 30usize; let __zr_tmp_34 = &mut (xs); __zr_tmp_34.reserve(__zr_tmp_33);  };
     println!("reserve {} {}", (xs).capacity() >= ((xs).len()) + 30usize, (xs).capacity() >= oldCap);
     let before: usize = (xs).capacity();
-    println!("pop {}", ({ let __zr_tmp_31 = &mut (xs); __zr_tmp_31.pop() }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("pop {}", { let __zr_tmp_35 = &mut (xs); __zr_tmp_35.pop().expect("arreglo vacío: usa tryPop()") });
     println!("keeps {}", (xs).capacity() == before);
     let mut copy: Vec<i32> = (&(xs)).to_vec();
     {
-        let __zr_tmp_32 = 99;
-        let __zr_tmp_33 = (0) as usize;
-        let _ = &((copy)[__zr_tmp_33]);
-        (copy)[__zr_tmp_33] = __zr_tmp_32;
+        let __zr_tmp_36 = 99;
+        let __zr_tmp_37 = (0) as usize;
+        let _ = &((copy)[__zr_tmp_37]);
+        (copy)[__zr_tmp_37] = __zr_tmp_36;
     }
-    { let __zr_tmp_34 = 9; let __zr_tmp_35 = &mut (copy); __zr_tmp_35.push(__zr_tmp_34);  };
+    { let __zr_tmp_38 = 9; let __zr_tmp_39 = &mut (copy); __zr_tmp_39.push(__zr_tmp_38);  };
     println!("clone {} {} {}", (xs)[(0) as usize], (copy)[(0) as usize], ((copy).len()) == ((xs).len()) + 1usize);
-    { let __zr_tmp_36 = &mut (xs); __zr_tmp_36.clear();  };
-    println!("clear {} {} {}", ((xs).len()), (xs).capacity() == before, !({ let __zr_tmp_37 = &mut (xs); __zr_tmp_37.pop() }).is_some());
-    let mut filled: Vec<i32> = { let __zr_tmp_38 = 3usize; let __zr_tmp_39 = 4; vec![__zr_tmp_39; __zr_tmp_38] };
+    { let __zr_tmp_40 = &mut (xs); __zr_tmp_40.clear();  };
+    let (_, clearErr) = (match { let __zr_tmp_41 = &mut (xs); __zr_tmp_41.pop().ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_42) => (Some(__zr_value_42), None), ::std::result::Result::Err(__zr_error_43) => (None, Some(__zr_error_43)) });
+    println!("clear {} {} {}", ((xs).len()), (xs).capacity() == before, (clearErr).is_some());
+    let mut filled: Vec<i32> = { let __zr_tmp_44 = 3usize; let __zr_tmp_45 = 4; vec![__zr_tmp_45; __zr_tmp_44] };
     println!("fill {} {} {}", ((filled).len()), (filled)[(0) as usize], (filled)[(2) as usize]);
-    let filledZero: Vec<i32> = { let __zr_tmp_40 = 0usize; let __zr_tmp_41 = 9; vec![__zr_tmp_41; __zr_tmp_40] };
+    let filledZero: Vec<i32> = { let __zr_tmp_46 = 0usize; let __zr_tmp_47 = 9; vec![__zr_tmp_47; __zr_tmp_46] };
     println!("zero {} {}", ((filledZero).len()), (filledZero).capacity() >= ((filledZero).len()));
     mutate(&mut filled);
     println!("after {} {}", (filled)[(0) as usize], ((filled).len()));
     own(vec![1]);
     let mut holder: Holder = Holder { values: vec![1] };
-    { let __zr_tmp_42 = 2; let __zr_tmp_43 = 3; let __zr_tmp_44 = &mut (holder.values); __zr_tmp_44.extend([__zr_tmp_42, __zr_tmp_43]);  };
-    { let __zr_tmp_45 = 10usize; let __zr_tmp_46 = &mut (holder.values); __zr_tmp_46.reserve(__zr_tmp_45);  };
-    println!("field {} {}", ((holder.values).len()), ({ let __zr_tmp_47 = &mut (holder.values); __zr_tmp_47.pop() }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    { let __zr_tmp_48 = 2; let __zr_tmp_49 = 3; let __zr_tmp_50 = &mut (holder.values); __zr_tmp_50.extend([__zr_tmp_48, __zr_tmp_49]);  };
+    { let __zr_tmp_51 = 10usize; let __zr_tmp_52 = &mut (holder.values); __zr_tmp_52.reserve(__zr_tmp_51);  };
+    println!("field {} {}", ((holder.values).len()), { let __zr_tmp_53 = &mut (holder.values); __zr_tmp_53.pop().expect("arreglo vacío: usa tryPop()") });
     let shared: crate::zr_rt::Shared<Holder> = crate::zr_rt::Shared::new(Holder { values: ::std::vec::Vec::<i32>::with_capacity(8usize) });
-    '__zr_acquire_48: {
-        let __zr_key_49 = (shared).clone();
-        let __zr_held_50 = match crate::zr_rt::Storage::lock(&(**(__zr_key_49).inner), "shared", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_48 };
-        let mut __zr_lock_51 = crate::zr_rt::SharedGuard::new(__zr_held_50);
-        let __zr_locked_52 = &mut *__zr_lock_51;
+    '__zr_acquire_54: {
+        let __zr_key_55 = (shared).clone();
+        let __zr_held_56 = match crate::zr_rt::Storage::lock(&(**(__zr_key_55).inner), "shared", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_54 };
+        let mut __zr_lock_57 = crate::zr_rt::SharedGuard::new(__zr_held_56);
+        let __zr_locked_58 = &mut *__zr_lock_57;
         {
-            println!("shared {}", ((*__zr_locked_52).values).capacity() >= 8usize);
+            println!("shared {}", ((*__zr_locked_58).values).capacity() >= 8usize);
         }
     };
 }

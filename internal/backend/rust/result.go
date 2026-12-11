@@ -2,9 +2,18 @@ package rust
 
 import (
 	"strconv"
+	"strings"
 
 	"github.com/my-rv/zeruleang/internal/ir"
 )
+
+func (e *emitter) popValue(option, method, empty string) string {
+	if strings.HasPrefix(method, "try") {
+		return option + ".ok_or_else(|| " + e.errorName() + " { msg: " + e.stringType + "::from(" + quote(empty+": comprueba len()") + ") })"
+	}
+	tryMethod := "try" + strings.ToUpper(method[:1]) + method[1:]
+	return option + ".expect(" + quote(empty+": usa "+tryMethod+"()") + ")"
+}
 
 func (e *emitter) openResult(x *ir.ResultOpen, c ctx) string {
 	input := e.expr(x.X, owned)

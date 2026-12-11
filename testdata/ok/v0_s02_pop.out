@@ -1,0 +1,28 @@
+array pop 4 1
+array try 3 2
+array pop rescued
+array popStart rescued
+array empty true true true true
+valid nil true
+index rescued
+popAt rescued
+after bounds 3
+array pop nil true
+array try nil true true
+array optional empty true true
+array optional call 5
+array optional pop 6
+text pop é
+text try 😀 ñ
+text pop rescued
+text empty true true true true
+text pop é
+text try 😀 ñ
+text pop rescued
+text empty true true true true
+text pop é
+text try 😀 ñ
+text pop rescued
+text empty true true true true
+text optional call ñ
+text optional pop é

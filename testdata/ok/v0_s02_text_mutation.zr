@@ -5,7 +5,10 @@ main() {
   stdo.line("{a.pop()} {b.pop()} {c.pop()}")
   stdo.line("{a.pop()} {b.pop()} {c.pop()}")
   stdo.line("{a.pop()} {b.pop()} {c.pop()}")
-  stdo.line("{a.pop()} {b.pop()} {c.pop()}")
+  empty8, _ := a.tryPop()
+  empty16, _ := b.tryPop()
+  empty32, _ := c.tryPop()
+  stdo.line("{empty8} {empty16} {empty32}")
   parts := ["ñ", "😀"]
   a.push("a", "b", ...parts)
   b.push("a", "b", ...parts) // WARNING: mezcla de codificaciones: se convierte a utf16

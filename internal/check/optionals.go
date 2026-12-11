@@ -87,8 +87,7 @@ func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
 		return ""
 	}
 	if ir.IsText(t) && stringMethodType(name, t) != nil {
-		switch name {
-		case "push", "pop", "clear", "reserve":
+		if mutatesText(name) {
 			return "&"
 		}
 		return ""

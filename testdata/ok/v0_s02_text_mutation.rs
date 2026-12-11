@@ -3,6 +3,14 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
 
+#[derive(Clone, Debug)]
+struct ZrError { msg: String }
+impl std::fmt::Display for ZrError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.msg)
+    }
+}
+
 mod __zr_text {
 
     #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -87,6 +95,7 @@ mod __zr_text {
         fn from_text(s:&str)->Self;
         fn text_push(&mut self,s:&str);
         fn text_pop(&mut self)->Option<char>;
+        fn text_pop_start(&mut self)->Option<char>;
         fn text_cap(&self)->usize;
         fn text_clear(&mut self);
         fn text_reserve(&mut self,n:usize);
@@ -96,6 +105,7 @@ mod __zr_text {
         fn from_text(s:&str)->Self {s.to_string()}
         fn text_push(&mut self,s:&str){push8(self,s)}
         fn text_pop(&mut self)->Option<char>{pop8(self)}
+        fn text_pop_start(&mut self)->Option<char>{let c=self.chars().next()?;drop(self.drain(..c.len_utf8()));Some(c)}
         fn text_cap(&self)->usize{self.capacity()}
         fn text_clear(&mut self){self.clear()}
         fn text_reserve(&mut self,n:usize){self.reserve(n)}
@@ -105,6 +115,7 @@ mod __zr_text {
         fn from_text(s:&str)->Self {Self(s.encode_utf16().map(u16::to_ne_bytes).collect())}
         fn text_push(&mut self,s:&str){push16(self,s)}
         fn text_pop(&mut self)->Option<char>{pop16(self)}
+        fn text_pop_start(&mut self)->Option<char>{let c=self.runes().next()?;drop(self.0.drain(..c.len_utf16()));Some(c)}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -114,6 +125,7 @@ mod __zr_text {
         fn from_text(s:&str)->Self {Self(s.chars().map(encode32).collect())}
         fn text_push(&mut self,s:&str){push32(self,s)}
         fn text_pop(&mut self)->Option<char>{pop32(self)}
+        fn text_pop_start(&mut self)->Option<char>{if self.0.is_empty(){None}else{Some(decode32(&self.0.remove(0)))}}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -186,18 +198,21 @@ fn zr_main() {
     let mut a: String = String::from("añ😀");
     let mut b: crate::__zr_text::Utf16 = crate::__zr_text::Utf16((&[const { 97u16.to_ne_bytes() }, const { 241u16.to_ne_bytes() }, const { 55357u16.to_ne_bytes() }, const { 56832u16.to_ne_bytes() }]).to_vec());
     let mut c: crate::__zr_text::Utf32 = crate::__zr_text::Utf32((&[const { 97u32.to_ne_bytes() }, const { 241u32.to_ne_bytes() }, const { 128512u32.to_ne_bytes() }]).to_vec());
-    println!("{} {} {}", ({ let __zr_tmp_0 = &mut (a); crate::__zr_text::pop8(__zr_tmp_0) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_1 = &mut (b); crate::__zr_text::pop16(__zr_tmp_1) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_2 = &mut (c); crate::__zr_text::pop32(__zr_tmp_2) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{} {} {}", ({ let __zr_tmp_3 = &mut (a); crate::__zr_text::pop8(__zr_tmp_3) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_4 = &mut (b); crate::__zr_text::pop16(__zr_tmp_4) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_5 = &mut (c); crate::__zr_text::pop32(__zr_tmp_5) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{} {} {}", ({ let __zr_tmp_6 = &mut (a); crate::__zr_text::pop8(__zr_tmp_6) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_7 = &mut (b); crate::__zr_text::pop16(__zr_tmp_7) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_8 = &mut (c); crate::__zr_text::pop32(__zr_tmp_8) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{} {} {}", ({ let __zr_tmp_9 = &mut (a); crate::__zr_text::pop8(__zr_tmp_9) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_10 = &mut (b); crate::__zr_text::pop16(__zr_tmp_10) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ({ let __zr_tmp_11 = &mut (c); crate::__zr_text::pop32(__zr_tmp_11) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{} {} {}", { let __zr_tmp_0 = &mut (a); crate::__zr_text::Utf::text_pop(__zr_tmp_0).expect("texto vacío: usa tryPop()") }, { let __zr_tmp_1 = &mut (b); crate::__zr_text::Utf::text_pop(__zr_tmp_1).expect("texto vacío: usa tryPop()") }, { let __zr_tmp_2 = &mut (c); crate::__zr_text::Utf::text_pop(__zr_tmp_2).expect("texto vacío: usa tryPop()") });
+    println!("{} {} {}", { let __zr_tmp_3 = &mut (a); crate::__zr_text::Utf::text_pop(__zr_tmp_3).expect("texto vacío: usa tryPop()") }, { let __zr_tmp_4 = &mut (b); crate::__zr_text::Utf::text_pop(__zr_tmp_4).expect("texto vacío: usa tryPop()") }, { let __zr_tmp_5 = &mut (c); crate::__zr_text::Utf::text_pop(__zr_tmp_5).expect("texto vacío: usa tryPop()") });
+    println!("{} {} {}", { let __zr_tmp_6 = &mut (a); crate::__zr_text::Utf::text_pop(__zr_tmp_6).expect("texto vacío: usa tryPop()") }, { let __zr_tmp_7 = &mut (b); crate::__zr_text::Utf::text_pop(__zr_tmp_7).expect("texto vacío: usa tryPop()") }, { let __zr_tmp_8 = &mut (c); crate::__zr_text::Utf::text_pop(__zr_tmp_8).expect("texto vacío: usa tryPop()") });
+    let (empty8, _) = (match { let __zr_tmp_9 = &mut (a); crate::__zr_text::Utf::text_pop(__zr_tmp_9).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_10) => (Some(__zr_value_10), None), ::std::result::Result::Err(__zr_error_11) => (None, Some(__zr_error_11)) });
+    let (empty16, _) = (match { let __zr_tmp_12 = &mut (b); crate::__zr_text::Utf::text_pop(__zr_tmp_12).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_13) => (Some(__zr_value_13), None), ::std::result::Result::Err(__zr_error_14) => (None, Some(__zr_error_14)) });
+    let (empty32, _) = (match { let __zr_tmp_15 = &mut (c); crate::__zr_text::Utf::text_pop(__zr_tmp_15).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_16) => (Some(__zr_value_16), None), ::std::result::Result::Err(__zr_error_17) => (None, Some(__zr_error_17)) });
+    println!("{} {} {}", (empty8).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (empty16).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (empty32).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let parts: Vec<String> = vec![String::from("ñ"), String::from("😀")];
-    { let __zr_tmp_12 = ("a").to_string(); let __zr_tmp_13 = ("b").to_string(); let __zr_tmp_14 = (&(parts)).iter().map(|v: &String| v.to_string()).collect::<Vec<String>>(); let __zr_tmp_15 = &mut (a); crate::__zr_text::push8(__zr_tmp_15, &__zr_tmp_12); crate::__zr_text::push8(__zr_tmp_15, &__zr_tmp_13); for __zr_tmp_16 in __zr_tmp_14 { crate::__zr_text::push8(__zr_tmp_15, &__zr_tmp_16); }  };
-    { let __zr_tmp_17 = crate::__zr_text::Source::text(&[const { 97u16.to_ne_bytes() }][..]); let __zr_tmp_18 = crate::__zr_text::Source::text(&[const { 98u16.to_ne_bytes() }][..]); let __zr_tmp_19 = (&(parts)).iter().map(|v: &String| v.to_string()).collect::<Vec<String>>(); let __zr_tmp_20 = &mut (b); crate::__zr_text::push16(__zr_tmp_20, &__zr_tmp_17); crate::__zr_text::push16(__zr_tmp_20, &__zr_tmp_18); for __zr_tmp_21 in __zr_tmp_19 { crate::__zr_text::push16(__zr_tmp_20, &__zr_tmp_21); }  };
-    { let __zr_tmp_22 = crate::__zr_text::Source::text(&[const { 97u32.to_ne_bytes() }][..]); let __zr_tmp_23 = crate::__zr_text::Source::text(&[const { 98u32.to_ne_bytes() }][..]); let __zr_tmp_24 = (&(parts)).iter().map(|v: &String| v.to_string()).collect::<Vec<String>>(); let __zr_tmp_25 = &mut (c); crate::__zr_text::push32(__zr_tmp_25, &__zr_tmp_22); crate::__zr_text::push32(__zr_tmp_25, &__zr_tmp_23); for __zr_tmp_26 in __zr_tmp_24 { crate::__zr_text::push32(__zr_tmp_25, &__zr_tmp_26); }  };
+    { let __zr_tmp_18 = ("a").to_string(); let __zr_tmp_19 = ("b").to_string(); let __zr_tmp_20 = (&(parts)).iter().map(|v: &String| v.to_string()).collect::<Vec<String>>(); let __zr_tmp_21 = &mut (a); crate::__zr_text::push8(__zr_tmp_21, &__zr_tmp_18); crate::__zr_text::push8(__zr_tmp_21, &__zr_tmp_19); for __zr_tmp_22 in __zr_tmp_20 { crate::__zr_text::push8(__zr_tmp_21, &__zr_tmp_22); }  };
+    { let __zr_tmp_23 = crate::__zr_text::Source::text(&[const { 97u16.to_ne_bytes() }][..]); let __zr_tmp_24 = crate::__zr_text::Source::text(&[const { 98u16.to_ne_bytes() }][..]); let __zr_tmp_25 = (&(parts)).iter().map(|v: &String| v.to_string()).collect::<Vec<String>>(); let __zr_tmp_26 = &mut (b); crate::__zr_text::push16(__zr_tmp_26, &__zr_tmp_23); crate::__zr_text::push16(__zr_tmp_26, &__zr_tmp_24); for __zr_tmp_27 in __zr_tmp_25 { crate::__zr_text::push16(__zr_tmp_26, &__zr_tmp_27); }  };
+    { let __zr_tmp_28 = crate::__zr_text::Source::text(&[const { 97u32.to_ne_bytes() }][..]); let __zr_tmp_29 = crate::__zr_text::Source::text(&[const { 98u32.to_ne_bytes() }][..]); let __zr_tmp_30 = (&(parts)).iter().map(|v: &String| v.to_string()).collect::<Vec<String>>(); let __zr_tmp_31 = &mut (c); crate::__zr_text::push32(__zr_tmp_31, &__zr_tmp_28); crate::__zr_text::push32(__zr_tmp_31, &__zr_tmp_29); for __zr_tmp_32 in __zr_tmp_30 { crate::__zr_text::push32(__zr_tmp_31, &__zr_tmp_32); }  };
     println!("{} {} {}", a, crate::__zr_text::Source::text(&b[..]), crate::__zr_text::Source::text(&c[..]));
-    { let __zr_tmp_27 = crate::__zr_text::Source::text(&b[..]); let __zr_tmp_28 = &mut (a); crate::__zr_text::push8(__zr_tmp_28, &__zr_tmp_27);  };
-    { let __zr_tmp_29 = crate::__zr_text::Source::text(&c[..]); let __zr_tmp_30 = &mut (b); crate::__zr_text::push16(__zr_tmp_30, &__zr_tmp_29);  };
-    { let __zr_tmp_31 = (&a).to_string(); let __zr_tmp_32 = &mut (c); crate::__zr_text::push32(__zr_tmp_32, &__zr_tmp_31);  };
+    { let __zr_tmp_33 = crate::__zr_text::Source::text(&b[..]); let __zr_tmp_34 = &mut (a); crate::__zr_text::push8(__zr_tmp_34, &__zr_tmp_33);  };
+    { let __zr_tmp_35 = crate::__zr_text::Source::text(&c[..]); let __zr_tmp_36 = &mut (b); crate::__zr_text::push16(__zr_tmp_36, &__zr_tmp_35);  };
+    { let __zr_tmp_37 = (&a).to_string(); let __zr_tmp_38 = &mut (c); crate::__zr_text::push32(__zr_tmp_38, &__zr_tmp_37);  };
     let joined8: String = format!("{}{}", (&a).to_string(), crate::__zr_text::Source::text(&b[..]));
     let joined16: crate::__zr_text::Utf16 = <crate::__zr_text::Utf16 as crate::__zr_text::Utf>::from_text(&(format!("{}{}", crate::__zr_text::Source::text(&b[..]), crate::__zr_text::Source::text(&c[..]))));
     let joined32: crate::__zr_text::Utf32 = <crate::__zr_text::Utf32 as crate::__zr_text::Utf>::from_text(&(format!("{}{}", crate::__zr_text::Source::text(&c[..]), crate::__zr_text::Source::text(&b[..]))));
@@ -206,26 +221,26 @@ fn zr_main() {
     let mut units16: Vec<char> = (crate::__zr_text::Source::text(&b[..])).chars().collect::<Vec<char>>();
     let mut units32: Vec<char> = (crate::__zr_text::Source::text(&c[..])).chars().collect::<Vec<char>>();
     {
-        let __zr_tmp_33 = 90u8;
-        let __zr_tmp_34 = (0) as usize;
-        let _ = &((bytes)[__zr_tmp_34]);
-        (bytes)[__zr_tmp_34] = __zr_tmp_33;
+        let __zr_tmp_39 = 90u8;
+        let __zr_tmp_40 = (0) as usize;
+        let _ = &((bytes)[__zr_tmp_40]);
+        (bytes)[__zr_tmp_40] = __zr_tmp_39;
     }
     {
-        let __zr_tmp_35 = '\u{5a}';
-        let __zr_tmp_36 = (0) as usize;
-        let _ = &((units16)[__zr_tmp_36]);
-        (units16)[__zr_tmp_36] = __zr_tmp_35;
+        let __zr_tmp_41 = '\u{5a}';
+        let __zr_tmp_42 = (0) as usize;
+        let _ = &((units16)[__zr_tmp_42]);
+        (units16)[__zr_tmp_42] = __zr_tmp_41;
     }
     {
-        let __zr_tmp_37 = '\u{5a}';
-        let __zr_tmp_38 = (0) as usize;
-        let _ = &((units32)[__zr_tmp_38]);
-        (units32)[__zr_tmp_38] = __zr_tmp_37;
+        let __zr_tmp_43 = '\u{5a}';
+        let __zr_tmp_44 = (0) as usize;
+        let _ = &((units32)[__zr_tmp_44]);
+        (units32)[__zr_tmp_44] = __zr_tmp_43;
     }
     println!("{} {} {}", (bytes)[(0) as usize], (units16)[(0) as usize], (units32)[(0) as usize]);
-    { let __zr_tmp_39 = &mut (a); __zr_tmp_39.clear() };
-    { let __zr_tmp_40 = &mut (b); __zr_tmp_40.0.clear() };
-    { let __zr_tmp_41 = &mut (c); __zr_tmp_41.0.clear() };
+    { let __zr_tmp_45 = &mut (a); __zr_tmp_45.clear() };
+    { let __zr_tmp_46 = &mut (b); __zr_tmp_46.0.clear() };
+    { let __zr_tmp_47 = &mut (c); __zr_tmp_47.0.clear() };
     println!("{} {} {}", ((&a).to_string()).is_empty(), (crate::__zr_text::Source::text(&b[..])).is_empty(), (crate::__zr_text::Source::text(&c[..])).is_empty());
 }

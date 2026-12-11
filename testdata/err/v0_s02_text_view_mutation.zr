@@ -1,6 +1,8 @@
 read8(s: text) {
   s.push("x") // ERROR: es una vista
   s.pop() // ERROR: es una vista
+  s.tryPop() // ERROR: es una vista
+  s.tryPopStart() // ERROR: es una vista
   s[0] = 65u8 // ERROR: el texto no se asigna por índice
 }
 read16(s: utf16) {

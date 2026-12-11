@@ -93,10 +93,10 @@ func arrayMethodType(name string, elem ir.Type) ir.Type {
 		return ir.Usize
 	case "push", "pushStart", "pushAt", "reserve", "clear":
 		return ir.Void
-	case "pop", "popStart":
-		return ir.OptionalOf(elem)
-	case "popAt":
+	case "pop", "popStart", "popAt":
 		return elem
+	case "tryPop", "tryPopStart":
+		return ir.ResultOf(elem)
 	}
 	return nil
 }

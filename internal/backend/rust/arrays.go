@@ -31,10 +31,7 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 		}
 		return "(" + e.expr(x.X, natural) + ").capacity()"
 	}
-	indices, receiver := e.placeCode(x.X)
-	if ref, ok := x.X.(*ir.VarRef); ok && ref.Var.Param && ref.Var.Mode == "&" {
-		receiver = "*(" + receiver + ")"
-	}
+	indices, receiver := e.collectionReceiverPlace(x.X, x.Name)
 
 	var b strings.Builder
 	b.WriteString("{ " + indices)
@@ -61,10 +58,11 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 		}
 		b.WriteString("if " + at + " > " + recv + ".len() { panic!(\"index out of bounds\"); } ")
 		e.insertArrayArgs(&b, recv, at, args)
-	case "pop":
-		b.WriteString(recv + ".pop()")
-	case "popStart":
-		b.WriteString("if " + recv + ".is_empty() { None } else { Some(" + recv + ".remove(0)) }")
+	case "pop", "tryPop":
+		b.WriteString(e.popValue(recv+".pop()", x.Name, "arreglo vacío"))
+	case "popStart", "tryPopStart":
+		value := "(if " + recv + ".is_empty() { " + e.none + " } else { " + e.some + "(" + recv + ".remove(0)) })"
+		b.WriteString(e.popValue(value, x.Name, "arreglo vacío"))
 	case "popAt":
 		b.WriteString("if " + fixed + " >= " + recv + ".len() { panic!(\"index out of bounds\"); } " + recv + ".remove(" + fixed + ")")
 	case "reserve":

@@ -96,6 +96,7 @@ mod __zr_text2 {
         fn from_text(s:&str)->Self;
         fn text_push(&mut self,s:&str);
         fn text_pop(&mut self)->Option<char>;
+        fn text_pop_start(&mut self)->Option<char>;
         fn text_cap(&self)->usize;
         fn text_clear(&mut self);
         fn text_reserve(&mut self,n:usize);
@@ -105,6 +106,7 @@ mod __zr_text2 {
         fn from_text(s:&str)->Self {s.to_string()}
         fn text_push(&mut self,s:&str){push8(self,s)}
         fn text_pop(&mut self)->Option<char>{pop8(self)}
+        fn text_pop_start(&mut self)->Option<char>{let c=self.chars().next()?;drop(self.drain(..c.len_utf8()));Some(c)}
         fn text_cap(&self)->usize{self.capacity()}
         fn text_clear(&mut self){self.clear()}
         fn text_reserve(&mut self,n:usize){self.reserve(n)}
@@ -114,6 +116,7 @@ mod __zr_text2 {
         fn from_text(s:&str)->Self {Self(s.encode_utf16().map(u16::to_ne_bytes).collect())}
         fn text_push(&mut self,s:&str){push16(self,s)}
         fn text_pop(&mut self)->Option<char>{pop16(self)}
+        fn text_pop_start(&mut self)->Option<char>{let c=self.runes().next()?;drop(self.0.drain(..c.len_utf16()));Some(c)}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -123,6 +126,7 @@ mod __zr_text2 {
         fn from_text(s:&str)->Self {Self(s.chars().map(encode32).collect())}
         fn text_push(&mut self,s:&str){push32(self,s)}
         fn text_pop(&mut self)->Option<char>{pop32(self)}
+        fn text_pop_start(&mut self)->Option<char>{if self.0.is_empty(){None}else{Some(decode32(&self.0.remove(0)))}}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -499,7 +503,7 @@ fn zr_main() {
         __zr_live_17.0 = ::std::option::Option::Some(crate::zr_rt::Shared::new(__zr_live_14.0.take().unwrap()));
         __zr_live_18.0 = ::std::option::Option::Some(((*__zr_live_17)).clone());
         { let __zr_tmp_35 = crate::__zr_text2::Source::text(&[const { 33u16.to_ne_bytes() }][..]); let __zr_tmp_36 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**((*__zr_live_18)).inner), "key")))); crate::__zr_text2::push16(__zr_tmp_36, &__zr_tmp_35);  };
-        println!("{} {}", (&({ let __zr_read_key_37 = ((*__zr_live_18)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_37).inner), "__zr_read_key_37")); let value = (*guard).clone(); value })).len(), ({ let __zr_tmp_38 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**((*__zr_live_18)).inner), "key")))); crate::__zr_text2::pop16(__zr_tmp_38) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        println!("{} {}", (&({ let __zr_read_key_37 = ((*__zr_live_18)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_37).inner), "__zr_read_key_37")); let value = (*guard).clone(); value })).len(), { let __zr_tmp_38 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**((*__zr_live_18)).inner), "key")))); crate::__zr_text2::Utf::text_pop(__zr_tmp_38).expect("texto vacío: usa tryPop()") });
         '__zr_acquire_39: {
             let __zr_key_40 = ((*__zr_live_18)).clone();
             let __zr_held_41 = match crate::zr_rt::Storage::lock(&(**(__zr_key_40).inner), "key", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_39 };
@@ -528,10 +532,10 @@ fn zr_main() {
         __zr_live_19.0 = ::std::option::Option::Some(crate::zr_rt::Shared::new(__zr_live_15.0.take().unwrap()));
         __zr_live_20.0 = ::std::option::Option::Some(((*__zr_live_19)).clone());
         { let __zr_tmp_53 = crate::__zr_text2::Source::text(&[const { 128512u32.to_ne_bytes() }][..]); let __zr_tmp_54 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**((*__zr_live_20)).inner), "key32")))); crate::__zr_text2::push32(__zr_tmp_54, &__zr_tmp_53);  };
-        println!("{} {}", ({ let __zr_tmp_55 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**((*__zr_live_20)).inner), "key32")))); crate::__zr_text2::pop32(__zr_tmp_55) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), crate::__zr_text2::Source::text(&(<crate::__zr_text2::Utf16 as crate::__zr_text2::Utf>::from_text(&(crate::__zr_text2::Source::text(&({ let __zr_read_key_56 = ((*__zr_live_20)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_56).inner), "__zr_read_key_56")); let value = (*guard).clone(); value })))))));
+        println!("{} {}", { let __zr_tmp_55 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**((*__zr_live_20)).inner), "key32")))); crate::__zr_text2::Utf::text_pop(__zr_tmp_55).expect("texto vacío: usa tryPop()") }, crate::__zr_text2::Source::text(&(<crate::__zr_text2::Utf16 as crate::__zr_text2::Utf>::from_text(&(crate::__zr_text2::Source::text(&({ let __zr_read_key_56 = ((*__zr_live_20)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_56).inner), "__zr_read_key_56")); let value = (*guard).clone(); value })))))));
         __zr_live_21.0 = ::std::option::Option::Some(crate::zr_rt::Shared::new(String::from("ñ")));
         { let __zr_tmp_57 = ("😀").to_string(); let __zr_tmp_58 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**((*__zr_live_21)).inner), "key8")))); crate::__zr_text2::push8(__zr_tmp_58, &__zr_tmp_57);  };
-        println!("{} {} {}", (&{ let __zr_read_key_59 = ((*__zr_live_21)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_59).inner), "__zr_read_key_59")); let value = (*guard).clone(); value }).len(), ({ let __zr_tmp_60 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**((*__zr_live_21)).inner), "key8")))); crate::__zr_text2::pop8(__zr_tmp_60) }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), crate::__zr_text2::Source::text(&(<crate::__zr_text2::Utf32 as crate::__zr_text2::Utf>::from_text(&((&{ let __zr_read_key_61 = ((*__zr_live_21)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_61).inner), "__zr_read_key_61")); let value = (*guard).clone(); value }).to_string())))));
+        println!("{} {} {}", (&{ let __zr_read_key_59 = ((*__zr_live_21)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_59).inner), "__zr_read_key_59")); let value = (*guard).clone(); value }).len(), { let __zr_tmp_60 = &mut ((*crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**((*__zr_live_21)).inner), "key8")))); crate::__zr_text2::Utf::text_pop(__zr_tmp_60).expect("texto vacío: usa tryPop()") }, crate::__zr_text2::Source::text(&(<crate::__zr_text2::Utf32 as crate::__zr_text2::Utf>::from_text(&((&{ let __zr_read_key_61 = ((*__zr_live_21)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_61).inner), "__zr_read_key_61")); let value = (*guard).clone(); value }).to_string())))));
         '__zr_acquire_62: {
             let __zr_key_63 = ((*__zr_live_21)).clone();
             let __zr_held_64 = match crate::zr_rt::Storage::lock(&(**(__zr_key_63).inner), "key8", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_62 };

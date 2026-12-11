@@ -10,6 +10,8 @@ readOnly(xs: i32[], entries: Entry[]) {
   xs.pushAt(0, 1) // ERROR: es una vista; usa &T[] o *T[]
   xs.popStart() // ERROR: es una vista; usa &T[] o *T[]
   xs.popAt(0) // ERROR: es una vista; usa &T[] o *T[]
+  xs.tryPop() // ERROR: es una vista; usa &T[] o *T[]
+  xs.tryPopStart() // ERROR: es una vista; usa &T[] o *T[]
   entries[0].value = 1 // ERROR: es una vista; usa &T[] o *T[]
 }
 main() {

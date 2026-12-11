@@ -721,7 +721,8 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.ArrayCall:
 			typ(x.T)
 			expr(x.X)
-			if x.Name == "pushAt" || x.Name == "popAt" {
+			switch x.Name {
+			case "pushAt", "pop", "popStart", "popAt":
 				e.usesRuntime = true
 			}
 			for _, arg := range x.Args {
@@ -748,6 +749,9 @@ func (e *emitter) scan(p *ir.Program) {
 			e.usesText = true
 			if x.Name == "fromBytes" {
 				e.usesError = true
+			}
+			if x.Name == "pop" {
+				e.usesRuntime = true
 			}
 			expr(x.X)
 			for _, a := range x.Args {
@@ -3141,6 +3145,22 @@ func (e *emitter) placeCode(x ir.Expr) (string, string) {
 		return code, place
 	}
 	return "", e.place(x)
+}
+
+func (e *emitter) collectionReceiverPlace(x ir.Expr, method string) (string, string) {
+	code, place := e.placeCode(x)
+	ref, isVar := x.(*ir.VarRef)
+	if isVar && ref.Var.Param && ref.Var.Mode == "&" {
+		return code, "*(" + place + ")"
+	}
+	switch method {
+	case "pop", "popStart", "popAt", "tryPop", "tryPopStart":
+		// An optional call or a narrowed optional already holds the exclusive reference.
+		if _, unwrapped := x.(*ir.Unwrap); unwrapped || isVar && ref.Var.Borrowed {
+			return code, "*(" + place + ")"
+		}
+	}
+	return code, place
 }
 
 func indexedPlace(x ir.Expr) bool {
