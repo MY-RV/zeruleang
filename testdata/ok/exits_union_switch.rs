@@ -135,22 +135,22 @@ fn area(s: __zr_union_1, p: Priority) -> i32 {
         __zr_flow_4::Value({
             return __zr_flow_4::Exit0(('__zr_blk_5: {
     match &(s) {
-        __zr_union_1::Case0(c) => {
+        __zr_union_1::Case0(s) => {
             match p {
                 Priority::High => {
-                    break '__zr_blk_5 c.radius;
+                    break '__zr_blk_5 s.radius;
                 },
                 Priority::Low => {
                 },
             }
             '__zr_blk_6: for i in 0..2 {
                 if i == 1 {
-                    break '__zr_blk_5 c.radius + 1;
+                    break '__zr_blk_5 s.radius + 1;
                 }
             }
             break '__zr_blk_5 0;
         },
-        __zr_union_1::Case1(r) => {
+        __zr_union_1::Case1(s) => {
             crate::zr_rt::fail(&("rectángulo").to_string());
         },
     }
@@ -173,10 +173,10 @@ fn area(s: __zr_union_1, p: Priority) -> i32 {
 fn returnFunction(s: __zr_union_1) -> i32 {
     let value: i32 = ('__zr_blk_9: {
     match &(s) {
-        __zr_union_1::Case0(c) => {
-            return c.radius;
+        __zr_union_1::Case0(s) => {
+            return s.radius;
         },
-        __zr_union_1::Case1(r) => {
+        __zr_union_1::Case1(s) => {
             break '__zr_blk_9 0;
         },
     }
@@ -215,8 +215,8 @@ fn zr_main() {
         let shape: __zr_union_1 = __zr_union_1::Case0(Circle { radius: i });
         '__zr_blk_11: {
             match &(shape) {
-                __zr_union_1::Case0(c) => {
-                    if c.radius == 0 {
+                __zr_union_1::Case0(shape) => {
+                    if shape.radius == 0 {
                         break '__zr_blk_11;
                     }
                     '__zr_blk_12: for j in 0..2 {
@@ -225,18 +225,19 @@ fn zr_main() {
                         }
                         println!("no");
                     }
-                    if c.radius == 2 {
+                    if shape.radius == 2 {
                         break 'outer;
                     }
-                    println!("círculo {}", c.radius);
+                    println!("círculo {}", shape.radius);
                 },
-                __zr_union_1::Case1(r) => {
+                __zr_union_1::Case1(shape) => {
                     continue 'outer;
                 },
             }
         }
         println!("después {}", i);
     }
+    let deferredShape: __zr_union_1 = shapeForDefer();
     let delayed: i32 = ({
     enum __zr_actions_14<P0> {
         Action0(P0),
@@ -246,13 +247,13 @@ fn zr_main() {
     let mut __zr_result_21 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
         ::std::mem::drop(__zr_once_20);
         '__zr_blk_17: {
-            match &(shapeForDefer()) {
-                __zr_union_1::Case0(c) => {
-                    __zr_pending_15.push(__zr_actions_14::Action0(((*c).clone(),)));
-                    break '__zr_blk_17 c.radius;
+            match &(deferredShape) {
+                __zr_union_1::Case0(deferredShape) => {
+                    __zr_pending_15.push(__zr_actions_14::Action0(((*deferredShape).clone(),)));
+                    break '__zr_blk_17 deferredShape.radius;
                 },
-                __zr_union_1::Case1(r) => {
-                    break '__zr_blk_17 r.width;
+                __zr_union_1::Case1(deferredShape) => {
+                    break '__zr_blk_17 deferredShape.width;
                 },
             }
         }
@@ -286,11 +287,11 @@ fn zr_main() {
     }
     let shape: __zr_union_1 = neverUnion(true);
     match &(shape) {
-        __zr_union_1::Case0(c) => {
-            println!("{}", c.radius);
+        __zr_union_1::Case0(shape) => {
+            println!("{}", shape.radius);
         },
-        __zr_union_1::Case1(r) => {
-            println!("{}", r.width);
+        __zr_union_1::Case1(shape) => {
+            println!("{}", shape.width);
         },
     }
     {

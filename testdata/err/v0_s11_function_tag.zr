@@ -1,2 +1,2 @@
-helper#tag() {} // ERROR: esperaba '(', encontré '#'
+helper#tag() { return#otra } // ERROR: no hay un scope con #otra alrededor
 main() {}

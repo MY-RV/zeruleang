@@ -196,11 +196,11 @@ fn spaceTuple() -> ((i32,), i32) {
 fn radius(u: __zr_union_2) -> i32 {
     return ('__zr_blk_9: {
     match &(u) {
-        __zr_union_2::Case0(__zr_case_13) => {
-            break '__zr_blk_9 __zr_case_13.radius;
+        __zr_union_2::Case0(u) => {
+            break '__zr_blk_9 u.radius;
         },
-        __zr_union_2::Case1(__zr_case_15) => {
-            break '__zr_blk_9 (*__zr_case_15);
+        __zr_union_2::Case1(u) => {
+            break '__zr_blk_9 (*u);
         },
     }
 });

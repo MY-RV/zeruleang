@@ -95,7 +95,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self;
         fn text_push(&mut self,s:&str);
         fn text_pop(&mut self)->Option<char>;
-        fn text_pop_start(&mut self)->Option<char>;
         fn text_cap(&self)->usize;
         fn text_clear(&mut self);
         fn text_reserve(&mut self,n:usize);
@@ -105,7 +104,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {s.to_string()}
         fn text_push(&mut self,s:&str){push8(self,s)}
         fn text_pop(&mut self)->Option<char>{pop8(self)}
-        fn text_pop_start(&mut self)->Option<char>{let c=self.chars().next()?;drop(self.drain(..c.len_utf8()));Some(c)}
         fn text_cap(&self)->usize{self.capacity()}
         fn text_clear(&mut self){self.clear()}
         fn text_reserve(&mut self,n:usize){self.reserve(n)}
@@ -115,7 +113,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {Self(s.encode_utf16().map(u16::to_ne_bytes).collect())}
         fn text_push(&mut self,s:&str){push16(self,s)}
         fn text_pop(&mut self)->Option<char>{pop16(self)}
-        fn text_pop_start(&mut self)->Option<char>{let c=self.runes().next()?;drop(self.0.drain(..c.len_utf16()));Some(c)}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -125,7 +122,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {Self(s.chars().map(encode32).collect())}
         fn text_push(&mut self,s:&str){push32(self,s)}
         fn text_pop(&mut self)->Option<char>{pop32(self)}
-        fn text_pop_start(&mut self)->Option<char>{if self.0.is_empty(){None}else{Some(decode32(&self.0.remove(0)))}}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -302,7 +298,7 @@ fn arrayPops() {
 fn textPops<T: ::std::clone::Clone + 'static + crate::__zr_text::Utf>(s: &mut T) {
     let last: char = { let __zr_tmp_48 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_48).expect("texto vacío: usa tryPop()") };
     println!("text pop {}", last);
-    let (first, frontErr) = (match { let __zr_tmp_49 = &mut (*(s)); crate::__zr_text::Utf::text_pop_start(__zr_tmp_49).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_50) => (Some(__zr_value_50), None), ::std::result::Result::Err(__zr_error_51) => (None, Some(__zr_error_51)) });
+    let (first, frontErr) = (match { let __zr_tmp_49 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_49).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_50) => (Some(__zr_value_50), None), ::std::result::Result::Err(__zr_error_51) => (None, Some(__zr_error_51)) });
     let (back, backErr) = (match { let __zr_tmp_52 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_52).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_53) => (Some(__zr_value_53), None), ::std::result::Result::Err(__zr_error_54) => (None, Some(__zr_error_54)) });
     if !(frontErr).is_some() && !(backErr).is_some() {
         println!("text try {} {}", (first).unwrap(), (back).unwrap());
@@ -325,7 +321,7 @@ fn textPops<T: ::std::clone::Clone + 'static + crate::__zr_text::Utf>(s: &mut T)
         }
     };
     let (missingLast, lastErr) = (match { let __zr_tmp_60 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_60).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_61) => (Some(__zr_value_61), None), ::std::result::Result::Err(__zr_error_62) => (None, Some(__zr_error_62)) });
-    let (missingFirst, firstErr) = (match { let __zr_tmp_63 = &mut (*(s)); crate::__zr_text::Utf::text_pop_start(__zr_tmp_63).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_64) => (Some(__zr_value_64), None), ::std::result::Result::Err(__zr_error_65) => (None, Some(__zr_error_65)) });
+    let (missingFirst, firstErr) = (match { let __zr_tmp_63 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_63).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_64) => (Some(__zr_value_64), None), ::std::result::Result::Err(__zr_error_65) => (None, Some(__zr_error_65)) });
     println!("text empty {} {} {} {}", !(missingLast).is_some(), (lastErr).is_some(), !(missingFirst).is_some(), (firstErr).is_some());
 }
 
@@ -340,7 +336,7 @@ fn zr_main() {
     textPops::<crate::__zr_text::Utf16>(&mut (b));
     textPops::<crate::__zr_text::Utf32>(&mut (c));
     let mut maybe: Option<String> = Some(String::from("ñé"));
-    let tried: Option<::std::result::Result<char, ZrError>> = match (maybe).as_mut() { Some(__zr_optional_26) => Some({ let __zr_tmp_66 = &mut (*(__zr_optional_26)); crate::__zr_text::Utf::text_pop_start(__zr_tmp_66).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) }), None => None };
+    let tried: Option<::std::result::Result<char, ZrError>> = match (maybe).as_mut() { Some(__zr_optional_26) => Some({ let __zr_tmp_66 = &mut (*(__zr_optional_26)); crate::__zr_text::Utf::text_pop(__zr_tmp_66).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) }), None => None };
     if (tried).is_some() {
         let (first, err) = (match (tried).unwrap() { ::std::result::Result::Ok(__zr_value_67) => (Some(__zr_value_67), None), ::std::result::Result::Err(__zr_error_68) => (None, Some(__zr_error_68)) });
         if !(err).is_some() {

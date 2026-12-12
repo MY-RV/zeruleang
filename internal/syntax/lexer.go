@@ -353,7 +353,7 @@ func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 var numSuffixes = map[string]bool{
 	"i8": true, "i16": true, "i32": true, "i64": true, "i128": true, "isize": true,
-	"u8": true, "u16": true, "u32": true, "u64": true, "u128": true, "usize": true,
+	"byte": true, "u8": true, "u16": true, "u32": true, "u64": true, "u128": true, "usize": true,
 	"f32": true, "f64": true,
 }
 

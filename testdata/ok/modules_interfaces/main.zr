@@ -1,6 +1,6 @@
 import { Named as N, Ready as R, Item as I, Other, Shape as S, show, make } from "./models"
 struct Holder { value: N }
-name(x: S): text => switch x { i: I => i.name; o: Other => "other" } // WARNING: i.name se clona
+name(i: S): text => switch i { I => i.name; Other => "other" } // WARNING: i.name se clona
 main() {
  i := I { name: "one" }
  stdo.line(show(i))

@@ -88,13 +88,15 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 			return c.callView(x, b)
 		}
 	}
-	if c.fn != nil && c.fn.BorrowedReturn && x != nil && ir.IsOwned(x.Type()) {
+	if c.fn != nil && x != nil && ir.IsOwned(x.Type()) {
 		// Preserve direct borrowed inputs and their projections through local aliases.
 		if v, path := place(x); v != nil {
-			if v.IsView && !v.MixedView && !v.MutableView {
+			if c.fn.BorrowedReturn && v.IsView && !v.MixedView && !v.MutableView {
 				return &ir.BorrowResult{Static: c.st.staticViews[v]}, c.st.viewLoans[v]
 			}
-			if (v.Param || v == c.fn.Receiver) && v.Mode != "*" {
+			wholeView := path == "" && v.Mode == "" && !v.Variadic && c.arrow == nil &&
+				implicitViewType(x.Type()) && (c.fn.Ret == x.Type() || c.fn.Ret != nil && c.fn.Ret.Kind() == ir.KGroup)
+			if (c.fn.BorrowedReturn || wholeView) && (v.Param || v == c.fn.Receiver) && v.Mode != "*" {
 				return &ir.BorrowResult{}, []loan{{v: v, path: path, mode: v.Mode}}
 			}
 		}
@@ -183,6 +185,10 @@ func (c *checker) keepReturnedView(v *ir.Var, x ir.Expr, pos syntax.Pos) ir.Expr
 		return x
 	}
 	if c.viewEscapes(v, loans) || c.viewCopies[viewCopySite{c.cloneOwner, pos, -1}] {
+		if !ir.IsCloneable(x.Type()) {
+			c.errf(pos, "el resultado prestado no puede clonarse; conserva su origen hasta el último uso")
+			return x
+		}
 		// A reassigned view can hold either its previous borrow or the copy.
 		v.MixedView = v.IsView
 		return c.implicitCopy(x, pos, "el resultado sobrevive a su origen")
@@ -495,8 +501,21 @@ func (c *checker) sourceView(x ir.Expr, pos ir.SourcePos) (*ir.BorrowResult, []l
 	return &ir.BorrowResult{}, nil
 }
 
+// These unmarked data parameters use a read-only reference in the calling
+// convention. A whole value can retain that reference when returned.
+func implicitViewType(t ir.Type) bool {
+	if t == nil || !ir.IsOwned(t) {
+		return false
+	}
+	switch t.Kind() {
+	case ir.KArray, ir.KStruct, ir.KTuple, ir.KOptional, ir.KUnion:
+		return true
+	}
+	return ir.IsText(t)
+}
+
 func canReturnView(t ir.Type) bool {
-	return ir.IsText(t) || t.Kind() == ir.KArray || t.Kind() == ir.KGroup
+	return implicitViewType(t) || t.Kind() == ir.KGroup
 }
 
 func (c *checker) openViewExpr(x syntax.Expr, t ir.Type, enabled bool) func() {
@@ -531,7 +550,13 @@ func summarizeViews(returns []returnedBorrow) *ir.BorrowResult {
 	return result
 }
 
-func (c *checker) finishViewExpr(ctx *blockReturn, x ir.Expr) ir.Expr {
+func (c *checker) finishBlockExpr(ctx *blockReturn, x ir.Expr) ir.Expr {
+	if x.Type().Kind() == ir.KAsync {
+		if c.blockTasks == nil {
+			c.blockTasks = map[ir.Expr][]ir.Expr{}
+		}
+		c.blockTasks[x] = ctx.taskOrigins
+	}
 	if !ctx.returnsView || !canReturnView(x.Type()) {
 		return x
 	}

@@ -19,7 +19,7 @@ main() {
   if kind != nil { switch#kind kind { "casa" => { stdo.line("casa"); break#kind }; "oficina" => stdo.line("oficina") } }
   shape := user?.shape
   if shape != nil {
-    size := switch#size shape { c: Circle => { return#size c.radius }; r: Rect => r.width }
+    size := switch#size shape { Circle => { return#size shape.radius }; Rect => shape.width }
     stdo.line(size)
   }
   if user != nil { stdo.line(user?.direccion.calle); stdo.line(user.direccion.calle) }

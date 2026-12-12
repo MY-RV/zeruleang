@@ -87,7 +87,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self;
         fn text_push(&mut self,s:&str);
         fn text_pop(&mut self)->Option<char>;
-        fn text_pop_start(&mut self)->Option<char>;
         fn text_cap(&self)->usize;
         fn text_clear(&mut self);
         fn text_reserve(&mut self,n:usize);
@@ -97,7 +96,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {s.to_string()}
         fn text_push(&mut self,s:&str){push8(self,s)}
         fn text_pop(&mut self)->Option<char>{pop8(self)}
-        fn text_pop_start(&mut self)->Option<char>{let c=self.chars().next()?;drop(self.drain(..c.len_utf8()));Some(c)}
         fn text_cap(&self)->usize{self.capacity()}
         fn text_clear(&mut self){self.clear()}
         fn text_reserve(&mut self,n:usize){self.reserve(n)}
@@ -107,7 +105,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {Self(s.encode_utf16().map(u16::to_ne_bytes).collect())}
         fn text_push(&mut self,s:&str){push16(self,s)}
         fn text_pop(&mut self)->Option<char>{pop16(self)}
-        fn text_pop_start(&mut self)->Option<char>{let c=self.runes().next()?;drop(self.0.drain(..c.len_utf16()));Some(c)}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -117,7 +114,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {Self(s.chars().map(encode32).collect())}
         fn text_push(&mut self,s:&str){push32(self,s)}
         fn text_pop(&mut self)->Option<char>{pop32(self)}
-        fn text_pop_start(&mut self)->Option<char>{if self.0.is_empty(){None}else{Some(decode32(&self.0.remove(0)))}}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -228,9 +224,11 @@ fn zr_main() {
     let moved: Option<String> = user.nick;
     user.nick = None;
     println!("{} {}", (moved).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), !(user.nick).is_some());
-    let old: Part = { let __zr_replacement_0 = Part { name: String::from("new") }; ::std::mem::replace(&mut user.part, __zr_replacement_0) };
+    let old: Part = user.part;
+    user.part = Part { name: String::from("new") };
     println!("{} {}", old.name, user.part.name);
-    let oldNick: Option<String> = { let __zr_replacement_1 = Some(String::from("restored")); ::std::mem::replace(&mut user.nick, __zr_replacement_1) };
+    let oldNick: Option<String> = user.nick;
+    user.nick = Some(String::from("restored"));
     println!("{} {}", !(oldNick).is_some(), (user.nick).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let fixed: String = user.fixed.clone();
     println!("{} {}", fixed, user.fixed);
@@ -247,16 +245,16 @@ fn zr_main() {
     keep(((rows)[(0) as usize].nick).clone());
     keepCount(((rows)[(0) as usize].count).clone());
     {
+        let __zr_tmp_0 = None;
+        let __zr_tmp_1 = (0) as usize;
+        let _ = &((rows)[__zr_tmp_1]);
+        (rows)[__zr_tmp_1].nick = __zr_tmp_0;
+    }
+    {
         let __zr_tmp_2 = None;
         let __zr_tmp_3 = (0) as usize;
         let _ = &((rows)[__zr_tmp_3]);
-        (rows)[__zr_tmp_3].nick = __zr_tmp_2;
-    }
-    {
-        let __zr_tmp_4 = None;
-        let __zr_tmp_5 = (0) as usize;
-        let _ = &((rows)[__zr_tmp_5]);
-        (rows)[__zr_tmp_5].count = __zr_tmp_4;
+        (rows)[__zr_tmp_3].count = __zr_tmp_2;
     }
     println!("{} {}", !((rows)[(0) as usize].nick).is_some(), !((rows)[(0) as usize].count).is_some());
     borrow(&user);

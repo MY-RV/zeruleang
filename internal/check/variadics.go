@@ -22,6 +22,9 @@ func (c *checker) validateVariadics(ps []*syntax.Param) {
 			c.errf(p.Pos, "el parámetro variádico necesita un tipo T[]")
 			continue
 		}
+		if p.Type.Mark != "" {
+			c.errf(p.Pos, "el variádico es de lectura; usa ...%s: T[] sin %s", p.Name, p.Type.Mark)
+		}
 		t := c.paramType(p.Type)
 		if _, ok := t.(*ir.Array); !ok {
 			c.errf(p.Pos, "el parámetro variádico necesita un tipo T[]")

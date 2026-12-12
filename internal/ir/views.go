@@ -1,5 +1,7 @@
 package ir
 
+import "slices"
+
 type SourcePos struct {
 	Line, Col int
 }
@@ -29,22 +31,59 @@ type ViewBlock struct {
 
 func (b *ViewBlock) Type() Type { return b.X.Type() }
 
-// SignatureBorrow is the provenance available when a signature has no body.
-// An owned branch permits an implementation to materialize the view itself.
-func SignatureBorrow(receiver *Var, params []*Var) *BorrowResult {
-	var sources []int
+// SignatureBorrow identifies the input a bodyless signature can borrow from.
+// Without a borrowed receiver, zero sources give an owned result and multiple
+// sources require a copy with a warning.
+func SignatureBorrow(receiver *Var, params []*Var) (borrow *BorrowResult, ambiguous bool) {
 	if receiver != nil && receiver.Mode != "*" {
-		sources = append(sources, -1)
+		return &BorrowResult{Sources: []int{-1}, Mixed: true}, false
 	}
+	source := -1
 	for i, p := range params {
-		if p.Mode != "*" && (IsOwned(p.Type) || p.Type.Kind() == KStruct || p.Generic) {
-			sources = append(sources, i)
+		if !BorrowedInput(p) {
+			continue
 		}
+		if source >= 0 {
+			return nil, true
+		}
+		source = i
 	}
-	if len(sources) != 1 {
+	if source < 0 {
+		return nil, false
+	}
+	return &BorrowResult{Sources: []int{source}, Mixed: true}, false
+}
+
+func BorrowedInput(p *Var) bool {
+	return p.Mode != "*" && (p.Generic || p.Type.Kind() == KStruct || p.Type.Kind() != KEnum && IsOwned(p.Type))
+}
+
+// ForSignature keeps only the concrete borrows that the declared signature can
+// expose. For example, a method cannot tie a borrow from an argument to self.
+func (b *BorrowResult) ForSignature(want *BorrowResult) *BorrowResult {
+	if b == nil || want == nil {
 		return nil
 	}
-	return &BorrowResult{Sources: sources, Mixed: true}
+	if b.Fields != nil {
+		fields := slices.Clone(b.Fields)
+		changed := false
+		for i, field := range b.Fields {
+			fields[i] = field.ForSignature(want.Fields[i])
+			changed = changed || fields[i] != field
+		}
+		if changed {
+			result := *b
+			result.Fields = fields
+			return &result
+		}
+	} else {
+		for _, source := range b.Sources {
+			if !slices.Contains(want.Sources, source) {
+				return nil
+			}
+		}
+	}
+	return b
 }
 
 // GroupViews materializes just the fields whose origins cannot survive this use.

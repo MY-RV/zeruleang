@@ -1,0 +1,7 @@
+struct Usuario { nombre?: text }
+mostrar(usuario: Usuario, xs: i32?[]) {
+  if usuario.nombre != nil { stdo.line(usuario.nombre + "!") }
+  if xs[0] != nil { stdo.line(xs[0] + 1) }
+  if xs[1 - 1] != nil { stdo.line(xs[1 - 1] + 2) }
+}
+main() { mostrar(Usuario { nombre: "Sol" }, [3]) }

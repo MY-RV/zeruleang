@@ -188,6 +188,9 @@ pub(super) async fn arrow_future<F: Future>(mut origin: Option<u64>, future: F) 
 `
 
 func (e *emitter) localFunctionType(v *ir.Var, f *ir.Function) string {
+	if v.CloneCallback {
+		return e.cloneCallbackType(f)
+	}
 	if v.Awaitable {
 		return e.awaitableBox(f, f.Mode, v.AwaitableSend, true)
 	}

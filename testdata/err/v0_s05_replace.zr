@@ -1,13 +1,15 @@
 struct Part { name: text }
 struct User { part: Part; fixed!: Part }
 borrowed(user: User) {
-  user.part.replace(Part { name: "new" }) // ERROR: préstamo de lectura
+  user.part = Part { name: "new" } // ERROR: préstamo de lectura
 }
 main() {
   user := User { part: Part { name: "old" }, fixed: Part { name: "fixed" } }
-  user.fixed.replace(Part { name: "new" }) // ERROR: fijo (!)
+  user.fixed = Part { name: "new" } // ERROR: fijo (!)
   moved := user.part
-  user.part.replace(Part { name: "new" }) // ERROR: falta part
+  stdo.line(user.part.name) // ERROR: falta part
   user.part = Part { name: "restored" }
-  user.part.replace(user.part) // ERROR: falta part
+  pair := (user.part, user.part) // ERROR: falta part
+  user.part = Part { name: "again" }
+  user.part.replace(Part { name: "new" }) // ERROR: Part no tiene el método replace
 }

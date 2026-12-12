@@ -73,7 +73,7 @@ pub(crate) trait Named: 'static {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named>;
     fn __zr_tmp_1(&self) -> &dyn Named;
     fn __zr_tmp_2(&mut self) -> &mut dyn Named;
-    fn name(&self) -> String;
+    fn name<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
     fn clone(&self) -> Self { self.__zr_tmp_0() }
@@ -82,7 +82,7 @@ impl Named for ::std::boxed::Box<dyn Named> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { Named::__zr_tmp_0(&**self) }
     fn __zr_tmp_1(&self) -> &dyn Named { &**self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Named { &mut **self }
-    fn name(&self) -> String { Named::name(&**self) }
+    fn name<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { Named::name(&**self) }
 }
 
 pub(crate) trait Ready: 'static {
@@ -105,7 +105,7 @@ pub(crate) trait Duplicate: 'static {
     fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Duplicate>;
     fn __zr_tmp_7(&self) -> &dyn Duplicate;
     fn __zr_tmp_8(&mut self) -> &mut dyn Duplicate;
-    fn duplicate(&self) -> Tag;
+    fn duplicate<'zr>(&'zr self) -> ::std::result::Result<&'zr Tag, Tag>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Duplicate> {
     fn clone(&self) -> Self { self.__zr_tmp_6() }
@@ -114,7 +114,7 @@ impl Duplicate for ::std::boxed::Box<dyn Duplicate> {
     fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Duplicate> { Duplicate::__zr_tmp_6(&**self) }
     fn __zr_tmp_7(&self) -> &dyn Duplicate { &**self }
     fn __zr_tmp_8(&mut self) -> &mut dyn Duplicate { &mut **self }
-    fn duplicate(&self) -> Tag { Duplicate::duplicate(&**self) }
+    fn duplicate<'zr>(&'zr self) -> ::std::result::Result<&'zr Tag, Tag> { Duplicate::duplicate(&**self) }
 }
 
 #[derive(Clone)]
@@ -420,7 +420,7 @@ impl Named for Tag {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_1(&self) -> &dyn Named { self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Named { self }
-    fn name(&self) -> String { Tag::name(self) }
+    fn name<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err(Tag::name(self)) }
 }
 
 impl Ready for Tag {
@@ -434,7 +434,7 @@ impl Duplicate for Tag {
     fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Duplicate> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_7(&self) -> &dyn Duplicate { self }
     fn __zr_tmp_8(&mut self) -> &mut dyn Duplicate { self }
-    fn duplicate(&self) -> Tag { Tag::duplicate(self) }
+    fn duplicate<'zr>(&'zr self) -> ::std::result::Result<&'zr Tag, Tag> { ::std::result::Result::Err(Tag::duplicate(self)) }
 }
 
 impl<T: ::std::clone::Clone + 'static + ::std::fmt::Display> ::std::ops::Drop for Lease<T> {
@@ -507,12 +507,12 @@ fn pick<T: ::std::clone::Clone + 'static>(x: &T, ok: bool) -> T {
     }
 }
 
-fn render<T: ::std::clone::Clone + 'static + Named>(x: &T, ok: bool) -> String {
+fn render<'zr, T: ::std::clone::Clone + 'static + Named>(x: &'zr T, ok: bool) -> ::std::result::Result<&'zr str, String> {
     enum __zr_flow_102<Value, Exit0> {
         Value(Value),
         Exit0(Exit0),
     }
-    match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_102<(), String> {
+    match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_102<(), ::std::result::Result<&'zr str, String>> {
         __zr_flow_102::Value({
             return __zr_flow_102::Exit0({
                 '__zr_blk_103: {
@@ -533,7 +533,7 @@ fn render<T: ::std::clone::Clone + 'static + Named>(x: &T, ok: bool) -> String {
         },
         Err(__zr_tmp_105) => {
             let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_105.as_ref()) };
-            return String::from("recuperado");
+            return ::std::result::Result::Err(String::from("recuperado"));
         },
     }
 }
@@ -573,26 +573,26 @@ fn zr_main() {
     let tag: Tag = r#box.get(false);
     println!("{}", tag.name());
     println!("{}", pick::<String>(&(("genérico").to_string()), false));
-    println!("{}", render::<Tag>(&(tag), false));
+    println!("{}", (match &(render::<Tag>(&(tag), false)) { Ok(__zr_view_108) => *__zr_view_108, Err(__zr_owned_109) => &**__zr_owned_109 }));
     let named: ::std::boxed::Box<dyn Named> = make(true);
-    println!("{}", Named::name(::std::convert::AsRef::<dyn Named>::as_ref(&named)));
+    println!("{}", (match &(Named::name(::std::convert::AsRef::<dyn Named>::as_ref(&named))) { Ok(__zr_view_110) => *__zr_view_110, Err(__zr_owned_111) => &**__zr_owned_111 }));
     let status: ::std::boxed::Box<dyn Ready> = ready(true);
     println!("{}", Ready::ready(::std::convert::AsRef::<dyn Ready>::as_ref(&status)));
     let copy: Tag = tag.duplicate();
     println!("{}", copy.name());
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_109: {
+            '__zr_blk_113: {
                 let missing: ::std::boxed::Box<dyn Named> = fail::<::std::boxed::Box<dyn Named>>();
-                println!("{}", Named::name(::std::convert::AsRef::<dyn Named>::as_ref(&missing)));
+                println!("{}", (match &(Named::name(::std::convert::AsRef::<dyn Named>::as_ref(&missing))) { Ok(__zr_view_114) => *__zr_view_114, Err(__zr_owned_115) => &**__zr_owned_115 }));
             }
         })) {
-            Ok(__zr_tmp_110) => {
-                __zr_tmp_110
+            Ok(__zr_tmp_116) => {
+                __zr_tmp_116
             },
-            Err(__zr_tmp_111) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_111.as_ref()) };
-                '__zr_blk_109: {
+            Err(__zr_tmp_117) => {
+                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_117.as_ref()) };
+                '__zr_blk_113: {
                     println!("{}", e);
                 }
             },
@@ -600,16 +600,16 @@ fn zr_main() {
     };
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_113: {
-                println!("{}", { let __zr_tmp_114: String = crate::zr_rt::fail(&("argumento").to_string()); __zr_tmp_114 });
+            '__zr_blk_119: {
+                println!("{}", { let __zr_tmp_120: String = crate::zr_rt::fail(&("argumento").to_string()); __zr_tmp_120 });
             }
         })) {
-            Ok(__zr_tmp_115) => {
-                __zr_tmp_115
+            Ok(__zr_tmp_121) => {
+                __zr_tmp_121
             },
-            Err(__zr_tmp_116) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_116.as_ref()) };
-                '__zr_blk_113: {
+            Err(__zr_tmp_122) => {
+                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_122.as_ref()) };
+                '__zr_blk_119: {
                     println!("{}", e);
                 }
             },
@@ -618,151 +618,151 @@ fn zr_main() {
     let reader: Reader<String> = Reader::<String> { value: String::from("protocolo") };
     println!("{}", reader.__zr_call(false));
     {
-        '__zr_blk_117: {
-            let mut __zr_live_118: crate::zr_rt::Live<Lease<String>> = crate::zr_rt::Live(::std::option::Option::None);
-            let mut __zr_live_119: crate::zr_rt::Live<Lease<String>> = crate::zr_rt::Live(::std::option::Option::None);
-            let mut __zr_pending_122: ::std::option::Option<()> = ::std::option::Option::None;
-            let mut __zr_pending_123: ::std::option::Option<()> = ::std::option::Option::None;
-            let __zr_once_127 = crate::zr_rt::Once;
-            let mut __zr_result_128 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                ::std::mem::drop(__zr_once_127);
-                __zr_live_118.0 = ::std::option::Option::Some(Lease::<String> { id: 1, value: String::from("uno") });
-                __zr_live_119.0 = ::std::option::Option::Some(Lease::<String> { id: 2, value: String::from("dos") });
-                __zr_pending_122 = ::std::option::Option::Some(());
-                __zr_pending_123 = ::std::option::Option::Some(());
+        '__zr_blk_123: {
+            let mut __zr_live_124: crate::zr_rt::Live<Lease<String>> = crate::zr_rt::Live(::std::option::Option::None);
+            let mut __zr_live_125: crate::zr_rt::Live<Lease<String>> = crate::zr_rt::Live(::std::option::Option::None);
+            let mut __zr_pending_128: ::std::option::Option<()> = ::std::option::Option::None;
+            let mut __zr_pending_129: ::std::option::Option<()> = ::std::option::Option::None;
+            let __zr_once_133 = crate::zr_rt::Once;
+            let mut __zr_result_134 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+                ::std::mem::drop(__zr_once_133);
+                __zr_live_124.0 = ::std::option::Option::Some(Lease::<String> { id: 1, value: String::from("uno") });
+                __zr_live_125.0 = ::std::option::Option::Some(Lease::<String> { id: 2, value: String::from("dos") });
+                __zr_pending_128 = ::std::option::Option::Some(());
+                __zr_pending_129 = ::std::option::Option::Some(());
             }));
-            let __zr_failed_129 = __zr_result_128.is_err();
-            let mut __zr_cleanup_result_130: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-            if let ::std::option::Option::Some(()) = __zr_pending_123.take() {
-                crate::zr_rt::cleanup(&mut __zr_cleanup_result_130, __zr_failed_129, || {
+            let __zr_failed_135 = __zr_result_134.is_err();
+            let mut __zr_cleanup_result_136: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+            if let ::std::option::Option::Some(()) = __zr_pending_129.take() {
+                crate::zr_rt::cleanup(&mut __zr_cleanup_result_136, __zr_failed_135, || {
                     println!("defer B");
                 });
             }
-            if let ::std::option::Option::Some(()) = __zr_pending_122.take() {
-                crate::zr_rt::cleanup(&mut __zr_cleanup_result_130, __zr_failed_129, || {
+            if let ::std::option::Option::Some(()) = __zr_pending_128.take() {
+                crate::zr_rt::cleanup(&mut __zr_cleanup_result_136, __zr_failed_135, || {
                     println!("defer A");
                 });
             }
-            if let ::std::result::Result::Err(__zr_cleanup_failure_131) = __zr_cleanup_result_130 { __zr_result_128 = ::std::result::Result::Err(__zr_cleanup_failure_131); }
-            match __zr_result_128 {
-                Ok(__zr_tmp_125) => {
-                    __zr_tmp_125
+            if let ::std::result::Result::Err(__zr_cleanup_failure_137) = __zr_cleanup_result_136 { __zr_result_134 = ::std::result::Result::Err(__zr_cleanup_failure_137); }
+            match __zr_result_134 {
+                Ok(__zr_tmp_131) => {
+                    __zr_tmp_131
                 },
-                Err(__zr_tmp_126) => {
-                    ::std::panic::resume_unwind(__zr_tmp_126)
+                Err(__zr_tmp_132) => {
+                    ::std::panic::resume_unwind(__zr_tmp_132)
                 },
             }
         }
     };
     {
-        '__zr_blk_132: {
-            enum __zr_actions_134<P0> {
+        '__zr_blk_138: {
+            enum __zr_actions_140<P0> {
                 Action0(P0),
             }
-            let mut __zr_pending_135: ::std::vec::Vec<__zr_actions_134<(Lease<String>,)>> = ::std::vec::Vec::new();
-            let __zr_once_140 = crate::zr_rt::Once;
-            let mut __zr_result_141 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                ::std::mem::drop(__zr_once_140);
+            let mut __zr_pending_141: ::std::vec::Vec<__zr_actions_140<(Lease<String>,)>> = ::std::vec::Vec::new();
+            let __zr_once_146 = crate::zr_rt::Once;
+            let mut __zr_result_147 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+                ::std::mem::drop(__zr_once_146);
                 {
-                    '__zr_blk_137: {
+                    '__zr_blk_143: {
                         let moved: Lease<String> = Lease::<String> { id: 5, value: String::from("cinco") };
-                        __zr_pending_135.push(__zr_actions_134::Action0((moved,)));
+                        __zr_pending_141.push(__zr_actions_140::Action0((moved,)));
                     }
                 };
                 println!("antes de captura");
             }));
-            let __zr_failed_142 = __zr_result_141.is_err();
-            let mut __zr_cleanup_result_143: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-            while let ::std::option::Option::Some(__zr_action_144) = __zr_pending_135.pop() {
-                match __zr_action_144 {
-                    __zr_actions_134::Action0((mut __zr_deferred_133,)) => {
-                        crate::zr_rt::cleanup(&mut __zr_cleanup_result_143, __zr_failed_142, || {
-                            let mut __zr_deferred_133 = __zr_deferred_133;
-                            println!("captura {}", __zr_deferred_133.value);
+            let __zr_failed_148 = __zr_result_147.is_err();
+            let mut __zr_cleanup_result_149: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+            while let ::std::option::Option::Some(__zr_action_150) = __zr_pending_141.pop() {
+                match __zr_action_150 {
+                    __zr_actions_140::Action0((mut __zr_deferred_139,)) => {
+                        crate::zr_rt::cleanup(&mut __zr_cleanup_result_149, __zr_failed_148, || {
+                            let mut __zr_deferred_139 = __zr_deferred_139;
+                            println!("captura {}", __zr_deferred_139.value);
                         });
                     }
                 }
             }
-            if let ::std::result::Result::Err(__zr_cleanup_failure_145) = __zr_cleanup_result_143 { __zr_result_141 = ::std::result::Result::Err(__zr_cleanup_failure_145); }
-            match __zr_result_141 {
-                Ok(__zr_tmp_138) => {
-                    __zr_tmp_138
+            if let ::std::result::Result::Err(__zr_cleanup_failure_151) = __zr_cleanup_result_149 { __zr_result_147 = ::std::result::Result::Err(__zr_cleanup_failure_151); }
+            match __zr_result_147 {
+                Ok(__zr_tmp_144) => {
+                    __zr_tmp_144
                 },
-                Err(__zr_tmp_139) => {
-                    ::std::panic::resume_unwind(__zr_tmp_139)
+                Err(__zr_tmp_145) => {
+                    ::std::panic::resume_unwind(__zr_tmp_145)
                 },
             }
         }
     };
     {
-        '__zr_blk_146: {
-            let mut __zr_live_147: crate::zr_rt::Live<Pair> = crate::zr_rt::Live(::std::option::Option::None);
-            let mut __zr_pending_150: ::std::option::Option<()> = ::std::option::Option::None;
-            let __zr_once_154 = crate::zr_rt::Once;
-            let mut __zr_result_155 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                ::std::mem::drop(__zr_once_154);
-                __zr_live_147.0 = ::std::option::Option::Some(Pair { first: Lease::<String> { id: 6, value: String::from("seis") }, second: Lease::<String> { id: 7, value: String::from("siete") } });
-                __zr_pending_150 = ::std::option::Option::Some(());
+        '__zr_blk_152: {
+            let mut __zr_live_153: crate::zr_rt::Live<Pair> = crate::zr_rt::Live(::std::option::Option::None);
+            let mut __zr_pending_156: ::std::option::Option<()> = ::std::option::Option::None;
+            let __zr_once_160 = crate::zr_rt::Once;
+            let mut __zr_result_161 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+                ::std::mem::drop(__zr_once_160);
+                __zr_live_153.0 = ::std::option::Option::Some(Pair { first: Lease::<String> { id: 6, value: String::from("seis") }, second: Lease::<String> { id: 7, value: String::from("siete") } });
+                __zr_pending_156 = ::std::option::Option::Some(());
             }));
-            let __zr_failed_156 = __zr_result_155.is_err();
-            let mut __zr_cleanup_result_157: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-            if let ::std::option::Option::Some(()) = __zr_pending_150.take() {
-                crate::zr_rt::cleanup(&mut __zr_cleanup_result_157, __zr_failed_156, || {
+            let __zr_failed_162 = __zr_result_161.is_err();
+            let mut __zr_cleanup_result_163: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+            if let ::std::option::Option::Some(()) = __zr_pending_156.take() {
+                crate::zr_rt::cleanup(&mut __zr_cleanup_result_163, __zr_failed_162, || {
                     println!("pair scope defer");
                 });
             }
-            if let ::std::result::Result::Err(__zr_cleanup_failure_158) = __zr_cleanup_result_157 { __zr_result_155 = ::std::result::Result::Err(__zr_cleanup_failure_158); }
-            match __zr_result_155 {
-                Ok(__zr_tmp_152) => {
-                    __zr_tmp_152
+            if let ::std::result::Result::Err(__zr_cleanup_failure_164) = __zr_cleanup_result_163 { __zr_result_161 = ::std::result::Result::Err(__zr_cleanup_failure_164); }
+            match __zr_result_161 {
+                Ok(__zr_tmp_158) => {
+                    __zr_tmp_158
                 },
-                Err(__zr_tmp_153) => {
-                    ::std::panic::resume_unwind(__zr_tmp_153)
+                Err(__zr_tmp_159) => {
+                    ::std::panic::resume_unwind(__zr_tmp_159)
                 },
             }
         }
     };
     {
-        '__zr_blk_159: {
+        '__zr_blk_165: {
             let fourth: Lease<String> = Lease::<String> { id: 4, value: String::from("cuatro") };
         }
     };
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_161: {
-                let mut __zr_live_162: crate::zr_rt::Live<Lease<String>> = crate::zr_rt::Live(::std::option::Option::None);
-                let mut __zr_pending_165: ::std::option::Option<()> = ::std::option::Option::None;
-                let __zr_once_169 = crate::zr_rt::Once;
-                let mut __zr_result_170 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                    ::std::mem::drop(__zr_once_169);
-                    __zr_live_162.0 = ::std::option::Option::Some(Lease::<String> { id: 3, value: String::from("tres") });
-                    __zr_pending_165 = ::std::option::Option::Some(());
+            '__zr_blk_167: {
+                let mut __zr_live_168: crate::zr_rt::Live<Lease<String>> = crate::zr_rt::Live(::std::option::Option::None);
+                let mut __zr_pending_171: ::std::option::Option<()> = ::std::option::Option::None;
+                let __zr_once_175 = crate::zr_rt::Once;
+                let mut __zr_result_176 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+                    ::std::mem::drop(__zr_once_175);
+                    __zr_live_168.0 = ::std::option::Option::Some(Lease::<String> { id: 3, value: String::from("tres") });
+                    __zr_pending_171 = ::std::option::Option::Some(());
                     crate::zr_rt::fail(&("fallo").to_string());
                 }));
-                let __zr_failed_171 = __zr_result_170.is_err();
-                let mut __zr_cleanup_result_172: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-                if let ::std::option::Option::Some(()) = __zr_pending_165.take() {
-                    crate::zr_rt::cleanup(&mut __zr_cleanup_result_172, __zr_failed_171, || {
+                let __zr_failed_177 = __zr_result_176.is_err();
+                let mut __zr_cleanup_result_178: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+                if let ::std::option::Option::Some(()) = __zr_pending_171.take() {
+                    crate::zr_rt::cleanup(&mut __zr_cleanup_result_178, __zr_failed_177, || {
                         println!("defer fallo");
                     });
                 }
-                if let ::std::result::Result::Err(__zr_cleanup_failure_173) = __zr_cleanup_result_172 { __zr_result_170 = ::std::result::Result::Err(__zr_cleanup_failure_173); }
-                match __zr_result_170 {
-                    Ok(__zr_tmp_167) => {
-                        __zr_tmp_167
+                if let ::std::result::Result::Err(__zr_cleanup_failure_179) = __zr_cleanup_result_178 { __zr_result_176 = ::std::result::Result::Err(__zr_cleanup_failure_179); }
+                match __zr_result_176 {
+                    Ok(__zr_tmp_173) => {
+                        __zr_tmp_173
                     },
-                    Err(__zr_tmp_168) => {
-                        ::std::panic::resume_unwind(__zr_tmp_168)
+                    Err(__zr_tmp_174) => {
+                        ::std::panic::resume_unwind(__zr_tmp_174)
                     },
                 }
             }
         })) {
-            Ok(__zr_tmp_174) => {
-                __zr_tmp_174
+            Ok(__zr_tmp_180) => {
+                __zr_tmp_180
             },
-            Err(__zr_tmp_175) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_175.as_ref()) };
-                '__zr_blk_161: {
+            Err(__zr_tmp_181) => {
+                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_181.as_ref()) };
+                '__zr_blk_167: {
                     println!("{}", e);
                 }
             },

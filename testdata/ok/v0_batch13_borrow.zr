@@ -1,0 +1,74 @@
+masLargo(a: text, b: text): text {
+  if a.len() >= b.len() { return a }
+  return b
+}
+
+guardar(x: *text) {
+  renombrado := x // WARNING: solo renombra x
+  stdo.line(renombrado)
+}
+
+tomar(xs: *i32[]) => stdo.line(xs.len())
+ceder(xs: i32[]) {
+  tomar(xs) // WARNING: xs se clona
+  stdo.line(xs.len())
+}
+
+struct Registro { nombre: text }
+identidad(r: Registro): Registro => r
+
+interface Titulo { elegir(otro: text): text }
+Registro.elegir(otro: text): text => this.nombre[..]
+mostrar(r: Titulo, otro: text) {
+  titulo := r.elegir(otro)
+  stdo.line(titulo)
+}
+aplicar(f: (s: text) => text, s: text): text => f(s)
+elegir(f: (a: text, b: text) => text, a: text, b: text): text {
+  return f(a, b) // WARNING: la firma no identifica un único préstamo
+}
+
+entregaPropia(f: (s: *text, n: i32) => text): text => f("propio", 1)
+
+interface Entrega {
+  *entregar(): text
+  *partes(): { nombre: text, cantidad: i32 }
+  *combinar(a: text, b: text): text
+}
+*Registro.entregar(): text => this.nombre
+*Registro.partes(): { nombre: text, cantidad: i32 } => ({ nombre: this.nombre, cantidad: 1 })
+*Registro.combinar(a: text, b: text): text => a + b
+
+entregar(r: *Entrega): text => r.entregar()
+partes(r: *Entrega): text {
+  p := r.partes()
+  return p.nombre
+}
+combinar(r: *Entrega, a: text, b: text): text {
+  return r.combinar(a, b) // WARNING: la firma no identifica un único préstamo
+}
+
+main() {
+  a := "corto"
+  b := "más largo"
+  v := masLargo(a, b)
+  stdo.line(v)
+  resultado := ""
+  {
+    local := "local largo"
+    resultado = masLargo(a, local) // WARNING: el resultado sobrevive a su origen
+  }
+  stdo.line(resultado)
+  ceder([1, 2])
+  guardar("ana")
+  registro := Registro { nombre: "registro" }
+  copia := identidad(registro)
+  stdo.line(copia.nombre)
+  mostrar(registro, a)
+  stdo.line(aplicar((s) => s, a))
+  stdo.line(elegir(masLargo, a, b))
+  stdo.line(entregaPropia((s, n) => s))
+  stdo.line(entregar(Registro { nombre: "entero" }))
+  stdo.line(partes(Registro { nombre: "campo" }))
+  stdo.line(combinar(Registro { nombre: "" }, a, b))
+}

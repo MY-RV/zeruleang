@@ -28,7 +28,7 @@ pub(crate) trait Named: 'static {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named>;
     fn __zr_tmp_1(&self) -> &dyn Named;
     fn __zr_tmp_2(&mut self) -> &mut dyn Named;
-    fn full(&self) -> String;
+    fn full<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
     fn clone(&self) -> Self { self.__zr_tmp_0() }
@@ -37,7 +37,7 @@ impl Named for ::std::boxed::Box<dyn Named> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { Named::__zr_tmp_0(&**self) }
     fn __zr_tmp_1(&self) -> &dyn Named { &**self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Named { &mut **self }
-    fn full(&self) -> String { Named::full(&**self) }
+    fn full<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { Named::full(&**self) }
 }
 
 #[derive(Clone, Copy)]
@@ -45,7 +45,7 @@ struct Usuario_direccion {
     x: i32,
 }
 
-fn show<T: ::std::clone::Clone + 'static + Named>(x: &T) -> String {
+fn show<'zr, T: ::std::clone::Clone + 'static + Named>(x: &'zr T) -> ::std::result::Result<&'zr str, String> {
     return Named::full(x);
 }
 
@@ -59,7 +59,7 @@ fn zr_main() {
     let mut u: U = U::new();
     println!("{}", accept(&u.direccion));
     let d: crate::model::Usuario_direccion2 = crate::model::Usuario_direccion2 { calle: String::from("Sol"), numero: 1, detalle: Some(crate::model::Usuario_direccion_detalle { mensaje: String::from("detalle") }) };
-    println!("{}", show::<crate::model::Usuario_direccion2>(&(d)));
+    println!("{}", (match &(show::<crate::model::Usuario_direccion2>(&(d))) { Ok(__zr_view_3) => *__zr_view_3, Err(__zr_owned_4) => &**__zr_owned_4 }));
     println!("{}", make("return"));
     println!("{}", crate::model::Usuario_direccion2::new("factory"));
     let typed: crate::model::Usuario_direccion2 = crate::model::Usuario_direccion2 { calle: String::from("typed"), numero: 5, detalle: None };
@@ -138,7 +138,7 @@ mod model {
         fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn crate::Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
         fn __zr_tmp_1(&self) -> &dyn crate::Named { self }
         fn __zr_tmp_2(&mut self) -> &mut dyn crate::Named { self }
-        fn full(&self) -> String { Usuario_direccion2::full(self) }
+        fn full<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err(Usuario_direccion2::full(self)) }
     }
 
     impl ::std::fmt::Display for Usuario_direccion2 {

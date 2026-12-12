@@ -235,8 +235,7 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 		if b.Else {
 			keys = []string{"_"}
 			hasElse = true
-		} else if b.Member >= 0 && b.Binding != nil {
-			keys = []string{e.declarationName(x.Subject.Type().(*ir.Union)) + "::" + unionCase(b.Member) + "(" + e.varName(b.Binding) + ")"}
+
 		} else if ir.IsFloat(x.Subject.Type()) {
 			name := e.fresh()
 			tests := make([]string, 0, len(b.Keys))
@@ -245,6 +244,13 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 			}
 			keys = []string{name + " if " + strings.Join(tests, " || ")}
 		} else {
+			for _, member := range b.Members {
+				name := "_"
+				if b.Binding != nil {
+					name = e.varName(b.Binding)
+				}
+				keys = append(keys, e.declarationName(x.Subject.Type().(*ir.Union))+"::"+unionCase(member)+"("+name+")")
+			}
 			payloadKeys := false
 			for _, k := range b.Keys {
 				if k, ok := k.(*ir.UnionValue); ok && k.X != nil {
@@ -252,6 +258,11 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 				}
 			}
 			if payloadKeys {
+				if len(keys) > 0 {
+					e.line("%s => {", strings.Join(keys, " | "))
+					e.stmts(b.Body)
+					e.line("},")
+				}
 				for _, k := range b.Keys {
 					v := k.(*ir.UnionValue)
 					e.line("%s => {", e.unionPattern(v.Union, v.Index, v.X))

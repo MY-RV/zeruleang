@@ -1,0 +1,15 @@
+valor(): i32 => 1
+lanzar(): Async<i32> { return async valor() }
+delegar(): Async<i32> { return lanzar() }
+protegida(): Async<i32> { return async valor() rescue { return 2 } }
+elegir(b: bool): Async<i32> {
+ return if b { t := delegar(); return t } else { return protegida() }
+}
+main() {
+ elegir(true) // WARNING: tarea huérfana sin manejo de error
+ delegar() // WARNING: tarea huérfana sin manejo de error
+ protegida()
+ t := lanzar()
+ n, e := t.wait()
+ if e == nil { stdo.line(n) }
+}

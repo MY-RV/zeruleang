@@ -19,9 +19,11 @@ main() {
   moved := user.nick
   user.nick = nil
   stdo.line("{moved} {user.nick == nil}")
-  old := user.part.replace(Part { name: "new" })
+  old := user.part
+  user.part = Part { name: "new" }
   stdo.line("{old.name} {user.part.name}")
-  oldNick := user.nick.replace("restored")
+  oldNick := user.nick
+  user.nick = "restored"
   stdo.line("{oldNick == nil} {user.nick}")
   fixed := clone user.fixed
   stdo.line("{fixed} {user.fixed}")

@@ -33,6 +33,7 @@ type defaultHelperKey struct {
 type blockReturn struct {
 	directTask      bool
 	returnsView     bool
+	taskOrigins     []ir.Expr
 	views           []returnedBorrow
 	scope           *scope
 	valueRequired   bool
@@ -480,7 +481,7 @@ func (c *checker) blockValue(e *syntax.BlockExpr, want ir.Type, required bool) i
 	body := c.block(e.Body)
 	c.finishValue(ctx, body, explicit, e.Pos, "el bloque puede terminar sin valor", !required)
 	c.closeReturn(ctx)
-	return c.finishViewExpr(ctx, &ir.BlockExpr{T: ctx.want, Body: body, Label: ctx.label, ValueOrError: valueOrErrorReturns(ctx)})
+	return c.finishBlockExpr(ctx, &ir.BlockExpr{T: ctx.want, Body: body, Label: ctx.label, ValueOrError: valueOrErrorReturns(ctx)})
 }
 func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 	ctx := c.blockReturn
@@ -556,6 +557,9 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 		}
 	}
 	ctx.returns = append(ctx.returns, r)
+	if !c.st.dead && r.Value != nil && r.Value.Type().Kind() == ir.KAsync {
+		ctx.taskOrigins = append(ctx.taskOrigins, c.unwaitedTaskOrigins(r.Value)...)
+	}
 	if !c.st.dead {
 		c.checkCleanup(ctx.scope)
 		if r.Value != nil && r.Value.Type() != ir.Never && r.Value.Type() != ir.Void && r.Value.Type() != ir.Invalid {
@@ -580,6 +584,24 @@ func (c *checker) groupCallArgs(a syntax.Expr, slot int, call *ir.Call, argument
 				c.errf(f.Pos, "campo %s repetido", f.Name)
 			}
 			values[f.Name] = f.Value
+		}
+	} else if spread, ok := unparen(a).(*syntax.Spread); ok {
+		source := c.placeExpr(spread.X)
+		st, ok := source.Type().(*ir.Struct)
+		if !ok {
+			c.errf(pos, "para abrir un argumento de espacio usa ... con un struct")
+			call.Args = append(call.Args, makeBad(len(s.vars))...)
+			return
+		}
+		c.push()
+		defer c.pop()
+		source = c.spreadSource(source, call, pos)
+		for _, f := range st.Fields {
+			c.memberVisible(f.Vis, st, pos, "campo "+f.Name)
+			if st.Module != c.module {
+				c.typeVisible(f.Type, pos)
+			}
+			refs[f.Name] = &ir.FieldRef{X: source, Field: f}
 		}
 	} else if g, ok := c.groupBinding(a); ok {
 		for i, n := range g.T.Names {
@@ -639,6 +661,54 @@ func (c *checker) groupCallArgs(a syntax.Expr, slot int, call *ir.Call, argument
 	for n := range refs {
 		c.errf(pos, "campo de más: %s", n)
 	}
+}
+
+// Keep the original place for field loans and moves, evaluating calls and indices once.
+func (c *checker) spreadSource(x ir.Expr, call *ir.Call, pos syntax.Pos) ir.Expr {
+	prepare := func(value ir.Expr) ir.Expr {
+		v := c.declare(c.freshName("spread"), pos, value.Type(), false)
+		call.Prepare = append(call.Prepare, ir.CallPreparation{At: len(call.Args), Binding: &ir.Let{Var: v, Value: value}})
+		return &ir.VarRef{Var: v}
+	}
+	switch x := x.(type) {
+	case *ir.VarRef, *ir.ConstantRef:
+		return x
+	case *ir.FieldRef:
+		x.X = c.spreadSource(x.X, call, pos)
+		return x
+	case *ir.Unwrap:
+		x.X = c.spreadSource(x.X, call, pos)
+		return x
+	case *ir.Index:
+		x.X = c.spreadSource(x.X, call, pos)
+		x.At = prepare(x.At)
+		return x
+	default:
+		return prepare(c.consume(x, "el argumento", pos))
+	}
+}
+
+func borrowsCallTemporary(call *ir.Call, borrow *ir.BorrowResult) bool {
+	if borrow == nil {
+		return false
+	}
+	for _, field := range borrow.Fields {
+		if borrowsCallTemporary(call, field) {
+			return true
+		}
+	}
+	for _, index := range borrow.Sources {
+		if index < 0 || index >= len(call.Args) {
+			continue
+		}
+		owner := root(call.Args[index])
+		for _, prep := range call.Prepare {
+			if prep.Binding.Var == owner {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (c *checker) freshName(kind string) string {

@@ -87,7 +87,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self;
         fn text_push(&mut self,s:&str);
         fn text_pop(&mut self)->Option<char>;
-        fn text_pop_start(&mut self)->Option<char>;
         fn text_cap(&self)->usize;
         fn text_clear(&mut self);
         fn text_reserve(&mut self,n:usize);
@@ -97,7 +96,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {s.to_string()}
         fn text_push(&mut self,s:&str){push8(self,s)}
         fn text_pop(&mut self)->Option<char>{pop8(self)}
-        fn text_pop_start(&mut self)->Option<char>{let c=self.chars().next()?;drop(self.drain(..c.len_utf8()));Some(c)}
         fn text_cap(&self)->usize{self.capacity()}
         fn text_clear(&mut self){self.clear()}
         fn text_reserve(&mut self,n:usize){self.reserve(n)}
@@ -107,7 +105,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {Self(s.encode_utf16().map(u16::to_ne_bytes).collect())}
         fn text_push(&mut self,s:&str){push16(self,s)}
         fn text_pop(&mut self)->Option<char>{pop16(self)}
-        fn text_pop_start(&mut self)->Option<char>{let c=self.runes().next()?;drop(self.0.drain(..c.len_utf16()));Some(c)}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -117,7 +114,6 @@ mod __zr_text {
         fn from_text(s:&str)->Self {Self(s.chars().map(encode32).collect())}
         fn text_push(&mut self,s:&str){push32(self,s)}
         fn text_pop(&mut self)->Option<char>{pop32(self)}
-        fn text_pop_start(&mut self)->Option<char>{if self.0.is_empty(){None}else{Some(decode32(&self.0.remove(0)))}}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -192,8 +188,8 @@ fn left<'zr>(a: &'zr str, b: &str) -> &'zr str {
     return crate::__zr_text::slice8(a, 0usize, Some((1) as usize));
 }
 
-fn own(f: &impl Fn(&str) -> String) {
-    println!("{}", (f)("abc"));
+fn own(f: &impl for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String>) {
+    println!("{}", (match &((f)("abc")) { Ok(__zr_view_0) => *__zr_view_0, Err(__zr_owned_1) => &**__zr_owned_1 }));
 }
 
 fn via<'zr>(f: &impl for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String>, s: &'zr str) -> ::std::result::Result<&'zr str, String> {
@@ -207,8 +203,8 @@ fn ambiguous(f: &impl Fn(&str, &str) -> String, a: &str, b: &str) -> String {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let callback: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String> + '_> = { let __zr_callback: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String>> = ::std::boxed::Box::new(|__zr_arg_0: &str| ::std::result::Result::Ok((head)(__zr_arg_0))); __zr_callback };
-    own(&(::std::boxed::Box::new(|__zr_arg_15: &str| (match (callback)(__zr_arg_15) { Ok(__zr_view_1) => (__zr_view_1).to_owned(), Err(__zr_owned_2) => __zr_owned_2 }))));
+    let callback: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String> + '_> = { let __zr_callback: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String>> = ::std::boxed::Box::new(|__zr_arg_2: &str| ::std::result::Result::Ok((head)(__zr_arg_2))); __zr_callback };
+    own(&(callback));
     let mut textA: String = String::from("abc");
     let viewA = (callback)(&textA);
     println!("{}", (match &(viewA) { Ok(__zr_view_3) => *__zr_view_3, Err(__zr_owned_4) => &**__zr_owned_4 }));

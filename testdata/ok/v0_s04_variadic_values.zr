@@ -8,10 +8,11 @@ forward(...items: text[]) { texts(...items) }
 make(): text => "made"
 struct Label { value: text }
 labels(...items: Label[]) { for item in items { stdo.line(item.value) } }
-take(...items: *text[]) { for item in items { stdo.line(item) } }
+takeOne(item: *text) { stdo.line(item) }
+take(items: *text[]) { for item in items { stdo.line(item) } }
 struct Counter { value: i32 }
-bump(...items: &Counter[]) { for item in items { item.value += 1 } }
-forwardBump(...items: &Counter[]) { bump(...items) }
+bump(items: &Counter[]) { for i in 0..items.len() { items[i].value += 1 } }
+forwardBump(items: &Counter[]) { bump(items) }
 main() {
  stdo.line(sum(10))
  stdo.line(sum(10, 1))
@@ -29,14 +30,15 @@ main() {
  forward("forwarded")
  texts("head", ...["a", "b"], make())
  a := "taken"
- take(a) // WARNING: a se clona
+ takeOne(a) // WARNING: a se clona
  stdo.line(a)
  values := ["spread-taken"]
- take(...values) // WARNING: values se clona
+ take(values) // WARNING: values se clona
  stdo.line(values[0])
  c := Counter { value: 1 }
  d := Counter { value: 2 }
- bump(c, d)
- forwardBump(c, d)
- stdo.line("{c.value}:{d.value}")
+ counters := [c, d]
+ bump(counters)
+ forwardBump(counters)
+ stdo.line("{counters[0].value}:{counters[1].value}")
 }

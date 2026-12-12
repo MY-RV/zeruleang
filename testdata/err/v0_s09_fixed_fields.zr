@@ -1,8 +1,9 @@
 struct Cell { n!?: i32; mutable?: i32 }
 struct Outer { cell: Cell }
 &Outer.clear() { this.cell = Cell {} }
-mutable(c: Cell) {
+mutable(c: &Cell) {
  if c.mutable == nil { return }
+ c.mutable = nil
  stdo.line(c.mutable + 1) // ERROR: puede estar vacío
 }
 replace() {

@@ -23,7 +23,7 @@ func capability(mode string) int {
 	return 0
 }
 func functionFits(got, want *ir.Function) bool {
-	if len(got.Params) != len(want.Params) || got.Ret != want.Ret || got.BorrowedReturn != want.BorrowedReturn || capability(got.Mode) > capability(want.Mode) {
+	if len(got.Params) != len(want.Params) || got.Ret != want.Ret || (got.ReturnBorrow == nil) != (want.ReturnBorrow == nil) || capability(got.Mode) > capability(want.Mode) {
 		return false
 	}
 	for i, p := range got.Params {
@@ -137,7 +137,7 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 	}
 	if borrowed {
 		fn.BorrowedReturn = true
-		fn.ReturnBorrow = ir.SignatureBorrow(nil, fn.Params)
+		fn.ReturnBorrow, _ = ir.SignatureBorrow(nil, fn.Params)
 	}
 	inner.escaping = inner.arrowEscapes(e.Body)
 	var print ir.Stmt
@@ -258,12 +258,80 @@ func (c *checker) ownCapture(x ir.Expr, owner string, p syntax.Pos) ir.Expr {
 	return c.consume(x, owner, p)
 }
 
+// A callable can keep Clone through type erasure if each possible binding can
+// be cloned. Shared captures copy their reference; owned captures clone their
+// value. An exclusive reference has no Clone implementation.
+func (c *checker) cloneCallback(x ir.Expr, pos syntax.Pos) bool {
+	marks := map[*bool]bool{}
+	var check func(ir.Expr) bool
+	check = func(x ir.Expr) bool {
+		switch x := x.(type) {
+		case *ir.FuncRef:
+			marks[&x.CloneCallback] = true
+			return true
+		case *ir.Arrow:
+			if marks[&x.CloneCallback] {
+				return true
+			}
+			marks[&x.CloneCallback] = true
+			for _, cap := range x.Captures {
+				if !x.Own {
+					if cap.Mode == "&" {
+						return false
+					}
+					continue
+				}
+				if cap.Value.Type().Kind() == ir.KFunction {
+					if !check(cap.Value) {
+						return false
+					}
+				} else if !ir.IsCloneable(cap.Value.Type()) || !c.checkTaskClone(cap.Value.Type(), pos) {
+					return false
+				}
+			}
+			return true
+		case *ir.VarRef:
+			v := x.Var
+			if marks[&v.CloneCallback] {
+				return true
+			}
+			marks[&v.CloneCallback] = true
+			bindings := c.closureBindings[v]
+			for _, binding := range bindings {
+				if !check(binding) {
+					return false
+				}
+			}
+			return len(bindings) > 0
+		case *ir.Cond:
+			return check(x.A) && check(x.B)
+		case *ir.Clone:
+			return check(x.X)
+		}
+		return false
+	}
+	if !check(x) {
+		return false
+	}
+	for m := range marks {
+		*m = true
+	}
+	return true
+}
+
 func (c *checker) closureValues(x ir.Expr) []*ir.Arrow {
 	switch x := x.(type) {
 	case *ir.Arrow:
 		return []*ir.Arrow{x}
 	case *ir.VarRef:
 		return c.closures[x.Var]
+	case *ir.Clone:
+		var copies []*ir.Arrow
+		for _, source := range c.closureValues(x.X) {
+			copy := *source
+			copies = append(copies, &copy)
+		}
+		return copies
 	case *ir.Some:
 		return c.closureValues(x.X)
 	case *ir.Cond:
@@ -316,6 +384,9 @@ func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
 	}
 	if v.Type.Kind() == ir.KFunction && x != nil && c.closureBindings != nil {
 		c.closureBindings[v] = append(c.closureBindings[v], x)
+		if v.CloneCallback && !c.cloneCallback(x, p) {
+			c.errf(p, "el callback no puede clonarse; guarda esta función en otra variable")
+		}
 		if v.ThreadSafe && !c.threadTransferValue(x) {
 			c.errf(p, "thread no puede trasladar todas las funciones de %s; usa otra variable para esta función", v.Name)
 		}
@@ -326,7 +397,7 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 	if fn == nil || fn == c.entry {
 		if expected, ok := want.(*ir.Function); ok {
 			if local := c.lookup(e.Name); local != nil {
-				if actual, ok := local.v.Type.(*ir.Function); ok && actual.BorrowedReturn != expected.BorrowedReturn {
+				if actual, ok := local.v.Type.(*ir.Function); ok && (actual.ReturnBorrow == nil) != (expected.ReturnBorrow == nil) {
 					return c.adaptCallback(e, actual, expected)
 				}
 			}
@@ -379,6 +450,7 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 func (c *checker) adaptCallback(id *syntax.Ident, actual, expected *ir.Function) ir.Expr {
 	adjusted := *actual
 	adjusted.BorrowedReturn = expected.BorrowedReturn
+	adjusted.ReturnBorrow = expected.ReturnBorrow
 	if !functionFits(&adjusted, expected) {
 		return c.ident(id)
 	}
@@ -418,7 +490,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 	if mode == "*" {
 		fun = c.consume(fun, "la llamada", p)
 	}
-	if t.BorrowedReturn && t.ReturnBorrow == nil {
+	if t.CopyBorrowResult {
 		c.warnf(p, "el resultado se clona porque la firma no identifica un único préstamo; llama la función directamente para conservar la vista")
 	}
 	out := &ir.Invoke{Fun: fun, T: t, Mode: mode}
@@ -533,6 +605,8 @@ func (c *checker) arrowEscapes(root any) map[string]bool {
 		switch e := unparen(e).(type) {
 		case *syntax.Ident:
 			out[e.Name] = true
+		case *syntax.CloneExpr:
+			names(e.X)
 		case *syntax.Ternary:
 			names(e.A)
 			names(e.B)
@@ -562,7 +636,11 @@ func (c *checker) arrowEscapes(root any) map[string]bool {
 					}
 				})
 			}
-			if id, ok := unparen(n.Value).(*syntax.Ident); ok {
+			source := unparen(n.Value)
+			if copy, ok := source.(*syntax.CloneExpr); ok {
+				source = unparen(copy.X)
+			}
+			if id, ok := source.(*syntax.Ident); ok {
 				aliases[n.Name] = append(aliases[n.Name], id.Name)
 			}
 		case *syntax.AssignStmt:

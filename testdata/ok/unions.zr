@@ -12,12 +12,12 @@ label(k: Kind): text => switch k {
  "email", "cleanup" => "other"
 }
 area(s: Shape): i32 => switch s {
- c: Circle => c.radius * c.radius
- r: Rect => r.width
+ Circle => s.radius * s.radius
+ Rect => s.width
 }
 parse(s: text): Kind?, error? => s as Kind
 size(s: u32 | "unbounded"): u32 => switch s {
- n: u32 => n
+ u32 => s
  "unbounded" => 99u32
 }
 main() {

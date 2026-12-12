@@ -82,6 +82,9 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 			c.module.Structs = append(c.module.Structs, data)
 		}
 		hasValue := len(d.Cases) > 0 && d.Cases[0].Value != nil
+		if data == nil {
+			en.ValueType = c.enumNumericContext(d.Cases)
+		}
 		usedCases := map[string]bool{}
 		for _, dcase := range d.Cases {
 			if usedCases[dcase.Name] {
@@ -135,6 +138,29 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 			}
 		}
 	}
+}
+
+// Inspect all scalar numeric literals before checking any one against its context.
+func (c *checker) enumNumericContext(cases []*syntax.EnumCaseDecl) ir.Type {
+	context := ir.Void
+	for _, ec := range cases {
+		v := unparen(ec.Value)
+		if neg, ok := v.(*syntax.Unary); ok && neg.Op == syntax.SUB {
+			v = unparen(neg.X)
+		}
+		switch lit := v.(type) {
+		case *syntax.IntLit:
+			if lit.Suffix != "" {
+				return c.typeHint(lit)
+			}
+		case *syntax.FloatLit:
+			if lit.Suffix != "" {
+				return c.typeHint(lit)
+			}
+			context = ir.F64
+		}
+	}
+	return context
 }
 
 func (c *checker) enumConstant(e syntax.Expr, want ir.Type) ir.Expr {

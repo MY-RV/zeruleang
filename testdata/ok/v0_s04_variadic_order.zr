@@ -4,7 +4,7 @@ make(): text { stdo.line("make"); return "made" }
 struct Logger { id: i32 }
 Logger.log(...items: text[]) { stdo.line(this.id); texts(...items) }
 logger(): Logger { stdo.line("receiver"); return Logger { id: 1 } }
-primitives(...items: &i32[]) { for item in items { stdo.line(item) } }
+primitives(...items: i32[]) { for item in items { stdo.line(item) } }
 main() {
  xs := ["first"]
  texts(xs[index()], make())

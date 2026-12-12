@@ -3,8 +3,8 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case)]
 
-fn eco(s: &str) -> String {
-    return s.to_string();
+fn eco<'zr>(s: &'zr str) -> &'zr str {
+    return s;
 }
 
 fn largo(a: &str, b: &str) -> bool {
@@ -19,7 +19,7 @@ fn main() {
     println!("{}", eco(&b));
     println!("llaves: {{ }} y {}", a);
     println!("{}", if largo("a", "b") { String::from("menor") } else { String::from("mayor") });
-    let _r: String = eco("x");
+    let _r = eco("x");
     let _r: i32 = 3;
     println!("{}", _r);
     if ((&a).to_string() == ("uno dos").to_string()) && ((&b).to_string() != (&a).to_string()) {

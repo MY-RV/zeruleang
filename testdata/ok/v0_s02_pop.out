@@ -13,16 +13,16 @@ array optional empty true true
 array optional call 5
 array optional pop 6
 text pop é
-text try 😀 ñ
+text try ñ 😀
 text pop rescued
 text empty true true true true
 text pop é
-text try 😀 ñ
+text try ñ 😀
 text pop rescued
 text empty true true true true
 text pop é
-text try 😀 ñ
+text try ñ 😀
 text pop rescued
 text empty true true true true
-text optional call ñ
-text optional pop é
+text optional call é
+text optional pop ñ

@@ -194,6 +194,10 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 	if sel.Name == "pushAt" || sel.Name == "popAt" || sel.Name == "reserve" {
 		fixed = 1
 	}
+	if variadic && len(call.Args) <= fixed {
+		c.errf(call.Pos, "%s necesita al menos un elemento; agrega un valor", sel.Name)
+		return bad
+	}
 	if len(call.Args) < fixed || !variadic && len(call.Args) != fixed {
 		c.errf(call.Pos, "%s pide %d argumento(s)", sel.Name, fixed)
 		return bad

@@ -129,6 +129,18 @@ func readConfig(entry string) (*projectConfig, error) {
 	if c.Runtime.Use != "" && c.Runtime.Use != "std" && c.Runtime.Use != "tokio" {
 		return fail("runtime.use desconocido: usa tokio o std")
 	}
+	for _, member := range c.Members {
+		path := member
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(filepath.Dir(c.path), path)
+		}
+		if _, err := os.Stat(path); err != nil {
+			if os.IsNotExist(err) {
+				return fail(fmt.Sprintf("el miembro %q no existe; corrige la ruta en members", member))
+			}
+			return nil, fmt.Errorf("%s: members: %w", c.path, err)
+		}
+	}
 	names := map[string]bool{}
 	for name := range c.Rust {
 		ident := strings.ReplaceAll(name, "-", "_")

@@ -44,6 +44,6 @@ fn zr_main() {
     println!("{}", (m.f)(&(3)));
     let words: Mapper<String> = Mapper::<String> { f: ::std::boxed::Box::new(({ let __zr_callback_9 = ::std::boxed::Box::new(move |x: &str| x.to_string()); move |__zr_arg_10: &String| (__zr_callback_9)(__zr_arg_10.as_str()) })) };
     println!("{}", (words.f)(&(("mapped").to_string())));
-    let f: ::std::boxed::Box<dyn Fn(&str) -> String + '_> = ::std::boxed::Box::new(|__zr_arg_11: &str| identity::<String>(&((__zr_arg_11).to_string())));
-    println!("{}", (f)("generic"));
+    let f: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String> + '_> = { let __zr_callback: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String>> = ::std::boxed::Box::new(|__zr_arg_12: &str| ::std::result::Result::Err((|__zr_arg_11: &str| identity::<String>(&((__zr_arg_11).to_string())))(__zr_arg_12))); __zr_callback };
+    println!("{}", (match &((f)("generic")) { Ok(__zr_view_13) => *__zr_view_13, Err(__zr_owned_14) => &**__zr_owned_14 }));
 }

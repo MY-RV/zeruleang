@@ -27,7 +27,7 @@ pub(crate) trait Rebuild: 'static {
     fn __zr_tmp_1(&self) -> &dyn Rebuild;
     fn __zr_tmp_2(&mut self) -> &mut dyn Rebuild;
     fn next(&self) -> ::std::boxed::Box<dyn Rebuild>;
-    fn copies(&self) -> Vec<Counter>;
+    fn copies<'zr>(&'zr self) -> ::std::result::Result<&'zr [Counter], Vec<Counter>>;
     fn restart(self: ::std::boxed::Box<Self>) -> ::std::boxed::Box<dyn Rebuild>;
     fn combine(self: ::std::boxed::Box<Self>, other: &Counter) -> ::std::boxed::Box<dyn Rebuild>;
     fn value(&self) -> i32;
@@ -40,7 +40,7 @@ impl Rebuild for ::std::boxed::Box<dyn Rebuild> {
     fn __zr_tmp_1(&self) -> &dyn Rebuild { &**self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Rebuild { &mut **self }
     fn next(&self) -> ::std::boxed::Box<dyn Rebuild> { Rebuild::next(&**self) }
-    fn copies(&self) -> Vec<Counter> { Rebuild::copies(&**self) }
+    fn copies<'zr>(&'zr self) -> ::std::result::Result<&'zr [Counter], Vec<Counter>> { Rebuild::copies(&**self) }
     fn restart(self: ::std::boxed::Box<Self>) -> ::std::boxed::Box<dyn Rebuild> { Rebuild::restart(*self) }
     fn combine(self: ::std::boxed::Box<Self>, other: &Counter) -> ::std::boxed::Box<dyn Rebuild> { Rebuild::combine(*self, other) }
     fn value(&self) -> i32 { Rebuild::value(&**self) }
@@ -78,7 +78,7 @@ impl Rebuild for Counter {
     fn __zr_tmp_1(&self) -> &dyn Rebuild { self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Rebuild { self }
     fn next(&self) -> ::std::boxed::Box<dyn Rebuild> { Counter::next(self) }
-    fn copies(&self) -> Vec<Counter> { Counter::copies(self) }
+    fn copies<'zr>(&'zr self) -> ::std::result::Result<&'zr [Counter], Vec<Counter>> { ::std::result::Result::Err(Counter::copies(self)) }
     fn restart(self: ::std::boxed::Box<Self>) -> ::std::boxed::Box<dyn Rebuild> { Counter::restart(*self) }
     fn combine(self: ::std::boxed::Box<Self>, other: &Counter) -> ::std::boxed::Box<dyn Rebuild> { Counter::combine(*self, other) }
     fn value(&self) -> i32 { Counter::value(self) }
@@ -103,7 +103,7 @@ fn zr_main() {
     let x: ::std::boxed::Box<dyn Rebuild> = ::std::boxed::Box::new(Counter { n: 1 });
     println!("{}", Rebuild::value(::std::convert::AsRef::<dyn Rebuild>::as_ref(&Rebuild::next(::std::convert::AsRef::<dyn Rebuild>::as_ref(&x)))));
     println!("{}", Rebuild::value(::std::convert::AsRef::<dyn Rebuild>::as_ref(&next(::std::convert::AsRef::<dyn Rebuild>::as_ref(&x)))));
-    println!("{}", (Rebuild::copies(::std::convert::AsRef::<dyn Rebuild>::as_ref(&x)))[(0) as usize].value());
+    println!("{}", ((match &(Rebuild::copies(::std::convert::AsRef::<dyn Rebuild>::as_ref(&x))) { Ok(__zr_view_4) => *__zr_view_4, Err(__zr_owned_5) => &**__zr_owned_5 }))[(0) as usize].value());
     println!("{}", Rebuild::value(::std::convert::AsRef::<dyn Rebuild>::as_ref(&nextConcrete::<Counter>(&(Counter { n: 9 })))));
     println!("{}", Rebuild::value(::std::convert::AsRef::<dyn Rebuild>::as_ref(&Rebuild::restart(x))));
     println!("{}", Rebuild::value(::std::convert::AsRef::<dyn Rebuild>::as_ref(&double(Counter { n: 14 }))));

@@ -12,7 +12,7 @@ enum Info {
 enum Later { B, C }
 main() {
  a := Info.A
- copy := a // WARNING: solo renombra a
+ copy := a
  d := a()
  stdo.line("{a} {copy} {d.point.x} {d.nums.len()} {d.maybe} {d.mode}")
  d.point.x = 8

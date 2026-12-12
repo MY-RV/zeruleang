@@ -215,6 +215,8 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 		} else {
 			code = "(::std::boxed::Box::new(async " + prefix + "|" + e.awaitableParameters(a.Func.Params, ps) + "| { " + body + " }) as " + e.awaitableBox(a.T, a.T.Mode, false, true) + ")"
 		}
+	} else if a.CloneCallback && (a.T.ReturnBorrow != nil || a.Own && oldAsync) {
+		code = coerceBorrowedCallback(code, e.cloneCallbackType(a.T))
 	} else if a.T.ReturnBorrow != nil {
 		objectType := strings.TrimSuffix(e.functionObjectType(a.T, a.ThreadSafe), ">") + " + '_>"
 		code = coerceBorrowedCallback(code, objectType)
@@ -336,4 +338,64 @@ func (e *emitter) storedFunction(x ir.Expr, field *ir.Field) string {
 		return "::std::boxed::Box::new(" + code + ")"
 	}
 	return code
+}
+
+// A cloned function value keeps a type-erased clone operation alongside Fn,
+// FnMut or FnOnce. Emit the trait only for signatures cloned in this function.
+func (e *emitter) declareCloneCallbacks(f *ir.Func) {
+	e.cloneCallbacks = map[*ir.Function]string{}
+	ir.Walk(f.Body, func(node any) bool {
+		var t *ir.Function
+		switch x := node.(type) {
+		case *ir.Arrow:
+			if x.CloneCallback {
+				t = x.T
+			}
+		case *ir.FuncRef:
+			if x.CloneCallback {
+				t = x.T
+			}
+		case *ir.VarRef:
+			if x.Var.CloneCallback {
+				t, _ = x.Type().(*ir.Function)
+			}
+		case *ir.Clone:
+			t, _ = x.Type().(*ir.Function)
+		}
+		if t == nil || e.cloneCallbacks[t] != "" {
+			return true
+		}
+		name := e.fresh("CloneCallback")
+		e.cloneCallbacks[t] = name
+		ps := implementationParams(t)
+		generics := e.genericParams(ps)
+		typeArgs := []string{"'env"}
+		for _, p := range ps {
+			typeArgs = append(typeArgs, ident(p.Name))
+		}
+		trait := name + "<" + strings.Join(typeArgs, ", ") + ">"
+		bound := e.functionBound(t, t.Mode)
+		if e.usesTasks {
+			bound += " + Send + Sync"
+		}
+		owned := "::std::boxed::Box<dyn " + trait + " + 'env>"
+		closure := e.fresh("Callable")
+		e.ind++
+		e.line("trait %s%s: %s { fn duplicate(&self) -> %s; }", name, prependLifetimes(generics, []string{"'env"}), bound, owned)
+		e.line("impl%s %s for %s where %s: %s + ::std::clone::Clone + 'env {", prependLifetimes(generics, []string{"'env", closure}), trait, closure, closure, bound)
+		e.line("    fn duplicate(&self) -> %s { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }", owned)
+		e.line("}")
+		e.line("impl%s ::std::clone::Clone for %s {", prependLifetimes(generics, []string{"'env"}), owned)
+		e.line("    fn clone(&self) -> Self { %s::duplicate(&**self) }", name)
+		e.line("}")
+		e.ind--
+		return true
+	})
+}
+func (e *emitter) cloneCallbackType(f *ir.Function) string {
+	args := []string{"'_"}
+	for _, p := range implementationParams(f) {
+		args = append(args, ident(p.Name))
+	}
+	return "::std::boxed::Box<dyn " + e.cloneCallbacks[f] + "<" + strings.Join(args, ", ") + "> + '_>"
 }

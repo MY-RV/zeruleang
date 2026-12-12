@@ -115,6 +115,11 @@ func callbackFlows(p *Program) callbackGroups {
 				switch x := x.(type) {
 				case *VarRef:
 					link(x, x.Var)
+				case *Clone:
+					// The Clone adapter uses the synchronous callable ABI. A
+					// suspending body drives its future through the usual bridge.
+					fixed[x] = true
+					bind(x, x.X)
 				case *Transfer:
 					bind(x, x.X)
 				case *Cond:

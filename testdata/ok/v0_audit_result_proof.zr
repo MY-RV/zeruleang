@@ -1,0 +1,12 @@
+obtener(ok: bool): i32?, error? {
+ numero: i32? = nil
+ fallo: error? = nil
+ if ok { numero = 7 } else { fallo = error("fallo") }
+ return numero, fallo
+}
+mostrar(ok: bool) {
+ n, e := obtener(ok)
+ errorOriginal := e // WARNING: errorOriginal solo renombra e
+ if errorOriginal == nil { stdo.line(n + 1) } else { stdo.line(errorOriginal) }
+}
+main() { mostrar(true); mostrar(false) }

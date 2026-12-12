@@ -6,7 +6,7 @@ missing(k: Kind) {
  switch k { "a" => stdo.line("a") } // ERROR: switch no cubre
 }
 missingType(s: Shape) {
- switch s { c: Circle => stdo.line(c.radius) } // ERROR: switch no cubre
+ switch s { Circle => stdo.line(s.radius) } // ERROR: switch no cubre
 }
 main() {
  k: Kind = "z" // ERROR: esperaba
@@ -15,5 +15,5 @@ main() {
  switch k { "a" => stdo.line("a"); "a" => stdo.line("a"); else => stdo.line("other") } // ERROR: repetida
  switch k { "z" => stdo.line("z"); else => stdo.line("other") } // ERROR: esperaba
  s: Shape = Circle { radius: 2 }
- switch s { r: Rect => stdo.line(r.radius); else => stdo.line("other") } // ERROR: no tiene el campo radius
+ switch s { Rect => stdo.line(s.radius); else => stdo.line("other") } // ERROR: no tiene el campo radius
 }

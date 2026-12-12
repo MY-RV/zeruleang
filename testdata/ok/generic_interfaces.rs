@@ -7,7 +7,7 @@ pub(crate) trait Named: 'static {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named>;
     fn __zr_tmp_1(&self) -> &dyn Named;
     fn __zr_tmp_2(&mut self) -> &mut dyn Named;
-    fn describe(&self) -> String;
+    fn describe<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
     fn clone(&self) -> Self { self.__zr_tmp_0() }
@@ -16,7 +16,7 @@ impl Named for ::std::boxed::Box<dyn Named> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { Named::__zr_tmp_0(&**self) }
     fn __zr_tmp_1(&self) -> &dyn Named { &**self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Named { &mut **self }
-    fn describe(&self) -> String { Named::describe(&**self) }
+    fn describe<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { Named::describe(&**self) }
 }
 
 pub(crate) trait Ready: 'static {
@@ -57,7 +57,7 @@ pub(crate) trait Textual: 'static {
     fn __zr_tmp_9(&self) -> ::std::boxed::Box<dyn Textual>;
     fn __zr_tmp_10(&self) -> &dyn Textual;
     fn __zr_tmp_11(&mut self) -> &mut dyn Textual;
-    fn __zr_contract_protocol(&self) -> String;
+    fn __zr_contract_protocol<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Textual> {
     fn clone(&self) -> Self { self.__zr_tmp_9() }
@@ -66,7 +66,7 @@ impl Textual for ::std::boxed::Box<dyn Textual> {
     fn __zr_tmp_9(&self) -> ::std::boxed::Box<dyn Textual> { Textual::__zr_tmp_9(&**self) }
     fn __zr_tmp_10(&self) -> &dyn Textual { &**self }
     fn __zr_tmp_11(&mut self) -> &mut dyn Textual { &mut **self }
-    fn __zr_contract_protocol(&self) -> String { Textual::__zr_contract_protocol(&**self) }
+    fn __zr_contract_protocol<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { Textual::__zr_contract_protocol(&**self) }
 }
 
 #[derive(Clone)]
@@ -109,7 +109,7 @@ impl Score {
 }
 
 impl<T: ::std::clone::Clone + 'static + Named> Box<T> {
-    fn describe(&self) -> String {
+    fn describe<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> {
         return Named::describe(&(self.item));
     }
 }
@@ -118,14 +118,14 @@ impl Named for Job {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_1(&self) -> &dyn Named { self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Named { self }
-    fn describe(&self) -> String { Job::describe(self) }
+    fn describe<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err(Job::describe(self)) }
 }
 
 impl<T: ::std::clone::Clone + 'static + Named> Named for Box<T> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_1(&self) -> &dyn Named { self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Named { self }
-    fn describe(&self) -> String { <Box<T>>::describe(self) }
+    fn describe<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { <Box<T>>::describe(self) }
 }
 
 impl Ready for Job {
@@ -147,7 +147,7 @@ impl Textual for Score {
     fn __zr_tmp_9(&self) -> ::std::boxed::Box<dyn Textual> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_10(&self) -> &dyn Textual { self }
     fn __zr_tmp_11(&mut self) -> &mut dyn Textual { self }
-    fn __zr_contract_protocol(&self) -> String { Score::__zr_string(self) }
+    fn __zr_contract_protocol<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err(Score::__zr_string(self)) }
 }
 
 impl ::std::fmt::Display for Score {
@@ -156,11 +156,11 @@ impl ::std::fmt::Display for Score {
 
 fn describeAll<T: ::std::clone::Clone + 'static + Named>(xs: &[T]) {
     for x in (xs).iter() {
-        println!("{}", Named::describe(x));
+        println!("{}", (match &(Named::describe(x)) { Ok(__zr_view_12) => *__zr_view_12, Err(__zr_owned_13) => &**__zr_owned_13 }));
     }
 }
 
-fn forward<T: ::std::clone::Clone + 'static + Named>(x: &T) -> String {
+fn forward<'zr, T: ::std::clone::Clone + 'static + Named>(x: &'zr T) -> ::std::result::Result<&'zr str, String> {
     return Named::describe(x);
 }
 
@@ -173,24 +173,24 @@ fn max<T: ::std::clone::Clone + 'static + Ranked>(a: &T, b: &T) -> T {
 }
 
 fn render<T: ::std::clone::Clone + 'static + Textual>(x: &T) -> String {
-    return format!("{}", Textual::__zr_contract_protocol(x));
+    return format!("{}", (match &(Textual::__zr_contract_protocol(x)) { Ok(__zr_view_14) => *__zr_view_14, Err(__zr_owned_15) => &**__zr_owned_15 }));
 }
 
 fn main() {
     let j: Job = Job { name: String::from("one") };
     describeAll::<Job>(&(vec![j.clone(), Job { name: String::from("two") }]));
     let b: Box<Job> = Box::<Job> { item: Job { name: String::from("boxed") } };
-    println!("{}", forward::<Box<Job>>(&(b)));
+    println!("{}", (match &(forward::<Box<Job>>(&(b))) { Ok(__zr_view_16) => *__zr_view_16, Err(__zr_owned_17) => &**__zr_owned_17 }));
     let erased: ::std::boxed::Box<dyn Named> = ::std::boxed::Box::new(Box::<Job> { item: Job { name: String::from("erased") } });
-    println!("{}", Named::describe(::std::convert::AsRef::<dyn Named>::as_ref(&erased)));
-    println!("{}", forward::<::std::boxed::Box<dyn Named>>(&(erased)));
+    println!("{}", (match &(Named::describe(::std::convert::AsRef::<dyn Named>::as_ref(&erased))) { Ok(__zr_view_18) => *__zr_view_18, Err(__zr_owned_19) => &**__zr_owned_19 }));
+    println!("{}", (match &(forward::<::std::boxed::Box<dyn Named>>(&(erased))) { Ok(__zr_view_20) => *__zr_view_20, Err(__zr_owned_21) => &**__zr_owned_21 }));
     let things: Vec<::std::boxed::Box<dyn Named>> = vec![::std::boxed::Box::new(Job { name: String::from("mixed-one") }), ::std::boxed::Box::new(Box::<Job> { item: Job { name: String::from("mixed-box") } })];
     describeAll::<::std::boxed::Box<dyn Named>>(&(things));
     println!("{}", ready::<Job>(&(j)));
     let s: Score = max::<Score>(&(Score { n: 2 }), &(Score { n: 7 }));
     println!("{}", render::<Score>(&(s)));
     let printable: ::std::boxed::Box<dyn Textual> = ::std::boxed::Box::new(Score { n: 8 });
-    println!("{}", Textual::__zr_contract_protocol(::std::convert::AsRef::<dyn Textual>::as_ref(&printable)));
+    println!("{}", (match &(Textual::__zr_contract_protocol(::std::convert::AsRef::<dyn Textual>::as_ref(&printable))) { Ok(__zr_view_22) => *__zr_view_22, Err(__zr_owned_23) => &**__zr_owned_23 }));
     let maybe: Option<::std::boxed::Box<dyn Textual>> = Some(::std::boxed::Box::new(Score { n: 9 }));
-    println!("{}", (&maybe).as_ref().map(|__zr_tmp_12| Textual::__zr_contract_protocol(::std::convert::AsRef::<dyn Textual>::as_ref(__zr_tmp_12))).unwrap_or_else(|| String::from("nil")));
+    println!("{}", (&maybe).as_ref().map(|__zr_tmp_24| (match Textual::__zr_contract_protocol(::std::convert::AsRef::<dyn Textual>::as_ref(__zr_tmp_24)) { Ok(__zr_view_25) => (__zr_view_25).to_owned(), Err(__zr_owned_26) => __zr_owned_26 })).unwrap_or_else(|| String::from("nil")));
 }

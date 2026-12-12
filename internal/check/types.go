@@ -323,5 +323,6 @@ func (c *checker) functionType(params []*ir.Var, ret *syntax.TypeExpr, mode stri
 	if c.borrowedResultType(ret) {
 		return ir.FunctionWithResult(params, c.paramType(ret), mode, true)
 	}
-	return ir.FunctionOf(params, c.resolveType(ret), mode)
+	t := c.resolveType(ret)
+	return ir.FunctionWithResult(params, t, mode, implicitViewType(t))
 }

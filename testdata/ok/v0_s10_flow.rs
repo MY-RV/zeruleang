@@ -70,10 +70,10 @@ fn main() {
     let c: __zr_union_1 = __zr_union_1::Case1(String::from("hello"));
     println!("{}", ('__zr_blk_6: {
     match &c {
-        __zr_union_1::Case0(i) => {
-            break '__zr_blk_6 (*i);
+        __zr_union_1::Case0(c) => {
+            break '__zr_blk_6 (*c);
         },
-        __zr_union_1::Case1(s) => {
+        __zr_union_1::Case1(c) => {
             break '__zr_blk_6 5;
         },
     }

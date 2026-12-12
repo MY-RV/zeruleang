@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
+	"strconv"
 )
 
 func (c *checker) block(b *syntax.Block) *ir.Block {
@@ -140,7 +141,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		}
 		if s.Type == nil && !s.Fixed && s.Name != "_" && val.Type() != ir.Invalid {
 			if id, ok := unparen(s.Value).(*syntax.Ident); ok && id.Name != s.Name {
-				if src := c.lookup(id.Name); src != nil && !src.v.Param && !(ir.IsPrimitive(src.v.Type) && !ir.IsText(src.v.Type)) {
+				if src := c.lookup(id.Name); src != nil && (!src.v.Param || src.v.Mode == "*") && src.v.Type.Kind() != ir.KEnum && !(ir.IsPrimitive(src.v.Type) && !ir.IsText(src.v.Type)) {
 					c.warnf(s.Pos, "%s solo renombra %s; usa %s directamente", s.Name, id.Name, id.Name)
 				}
 			}
@@ -172,6 +173,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			t = ir.Invalid
 		}
 
+		partners := c.pairPartners(val)
 		if _, ok := t.(*ir.Function); ok {
 			if _, ok := val.(*ir.Arrow); !ok {
 				val = c.consume(val, "local arrow", s.Value.ExprPos())
@@ -182,6 +184,13 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			val = c.consume(val, s.Name, s.Value.ExprPos())
 		}
 		v := c.declare(s.Name, s.Pos, t, s.Fixed)
+		if s.Fixed && s.Name != "_" && ir.IsInt(t) {
+			c.lookup(s.Name).fixedInteger = c.integerConstant(val, s.Pos)
+		}
+		c.recordOptionalWrite(v, val)
+		for _, other := range partners {
+			c.linkPair(v, other)
+		}
 		val = c.keepReturnedView(v, val, s.Value.ExprPos())
 		c.bindView(v, val, s.Value.ExprPos())
 		c.bindCursor(v, val, s.Pos, true)
@@ -248,7 +257,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			c.blockReturn = prior
 			return r
 		}
-		if !s.Function {
+		if !s.Function && (s.Label == "" || s.Label != c.fn.Label || c.taskReturn != nil) {
 			for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
 				if s.Label != "" && ctx.name == s.Label || s.Label == "" && ctx.implicit {
 					if ctx.deferBody && s.Value != nil {
@@ -309,6 +318,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 					r.Value = c.arrowResult(r.Value, s.Value.ExprPos())
 				}
 			}
+		}
+		if _, async := c.fn.Ret.(*ir.Async); async && !c.st.dead && r.Value != nil {
+			c.taskReturns[c.fn] = append(c.taskReturns[c.fn], c.unwaitedTaskOrigins(r.Value)...)
 		}
 		c.checkCleanup(nil)
 		c.st.dead = true
@@ -385,6 +397,10 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		}
 		c.checkCleanup(lc.scope)
 		if s.Tok == syntax.BREAK {
+			if lc.unreachable && lc.result != nil && lc.result.valueRequired {
+				c.st.dead = true
+				return nil
+			}
 			if result := lc.result; result != nil && result.valueRequired && !c.st.dead {
 				msg := "break deja el for sin valor; usa return para entregarlo"
 				if result.explicit && !nullableValue(result.want) {
@@ -578,11 +594,31 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		delete(c.st.holes, vi.v)
 		c.markInitialized(vi.v)
 		c.invalidate(vi.v)
+		c.recordOptionalWrite(vi.v, val)
 		delete(c.st.holes, vi.v)
 		c.bindTaskReceipts(&ir.VarRef{Var: vi.v}, val)
 	}
 	vi.v.Reassigned = true
 	return &ir.Assign{Var: vi.v, Op: op, Value: val, Protocol: c.compoundProtocol(t, op, val, s.Pos)}
+}
+
+// An impossible branch cannot exit a surrounding loop. Nested loops are
+// checked independently, even inside a branch known to be unreachable.
+func (c *checker) unreachableBreaks(impossible bool) func() {
+	var changed []*loopCtx
+	if impossible {
+		for _, lc := range c.loops {
+			if !lc.unreachable {
+				lc.unreachable = true
+				changed = append(changed, lc)
+			}
+		}
+	}
+	return func() {
+		for _, lc := range changed {
+			lc.unreachable = false
+		}
+	}
 }
 
 func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
@@ -630,10 +666,15 @@ func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
 	out := &ir.If{Cond: c.cond(s.Cond)}
 	before := c.st.copy()
 	c.facts(s.Cond, true)
+	truth, known := c.constantTruth(out.Cond)
+	restore := c.unreachableBreaks(known && !truth)
 	out.Then = c.block(s.Then)
+	restore()
 	afterThen := c.st
 	c.st = before
 	c.facts(s.Cond, false)
+	restore = c.unreachableBreaks(known && truth)
+	defer restore()
 	switch e := s.Else.(type) {
 	case *syntax.Block:
 		if e.Label != "" {
@@ -891,6 +932,9 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 }
 
 func (c *checker) findLabel(l string) bool {
+	if l != "" && c.fn != nil && c.fn.Label == l {
+		return true
+	}
 	for _, lc := range c.loops {
 		if lc.label == l {
 			return true
@@ -943,7 +987,7 @@ func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
 		return c.resultDestructure(s, val, t)
 	}
 	if len(s.Patterns) > 0 {
-		return c.tupleDestructure(s.Patterns, val, s.Define, s.Pos, map[string]bool{})
+		return c.tupleDestructure(s.Patterns, val, s.Define, s.Pos)
 	}
 	return c.multiValue(s, val)
 }
@@ -966,7 +1010,7 @@ func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 		c.errf(s.Pos, "el retorno tiene %d valores, hay %d nombres", len(tup.Elems), len(s.Names))
 		return nil
 	}
-	out := &ir.Destructure{Value: c.consume(val, "desarmar", s.Pos), Declare: s.Define}
+	out := &ir.Destructure{Value: c.takeTupleParts(val, s.Names, s.Pos), Declare: s.Define}
 	seen := map[string]bool{}
 	for i, n := range s.Names {
 		if n.Text != "_" && seen[n.Text] {
@@ -1186,7 +1230,7 @@ func (c *checker) invalidateFieldRoot(x syntax.Expr) {
 	switch x := unparen(x).(type) {
 	case *syntax.Ident:
 		if v := c.lookup(x.Name); v != nil {
-			c.invalidateFields(v.v)
+			c.invalidateFields(v.v, "")
 		}
 	case *syntax.Selector:
 		c.invalidateFieldRoot(x.X)
@@ -1219,62 +1263,75 @@ func (c *checker) invalidatePassedRef(x ir.Expr, p *ir.Var) {
 			if p.Type.Kind() == ir.KOptional {
 				c.invalidate(ref.Var)
 			} else {
-				c.invalidateFields(ref.Var)
+				c.invalidateFields(ref.Var, "")
 			}
 		}
 	}
 }
 
-func (c *checker) tupleDestructure(patterns []*syntax.TuplePattern, value ir.Expr, define bool, pos syntax.Pos, seen map[string]bool) ir.Stmt {
-	t, ok := value.Type().(*ir.Tuple)
-	if !ok || len(t.Elems) != len(patterns) {
-		return c.multiValue(&syntax.MultiStmt{Pos: pos, Names: make([]syntax.Token, len(patterns)), Define: define}, value)
+// A Rust tuple pattern copies or moves each bound field independently.
+func (c *checker) takeTupleParts(value ir.Expr, names []syntax.Token, pos syntax.Pos) ir.Expr {
+	v, _ := place(value)
+	if v == nil || v.Param && v.Mode != "*" || v.Borrowed || indexed(value) {
+		return c.consume(value, "desarmar", pos)
+	}
+	elems := value.Type().(*ir.Tuple).Elems
+	allMoved := true
+	for i, typ := range elems {
+		allMoved = allMoved && names[i].Text != "_" && !ir.IsCopy(typ)
+	}
+	if allMoved {
+		return c.consume(value, "desarmar", pos)
+	}
+	for i, typ := range elems {
+		if names[i].Text == "_" || ir.IsCopy(typ) {
+			continue
+		}
+		field := &ir.Field{Name: strconv.Itoa(i), Type: typ}
+		c.consume(&ir.FieldRef{X: value, Field: field}, "desarmar", pos)
+	}
+	return value
+}
+
+func (c *checker) tupleDestructure(patterns []*syntax.TuplePattern, value ir.Expr, define bool, pos syntax.Pos) ir.Stmt {
+	// Project bound leaves directly. Moving an intermediate tuple here would
+	// incorrectly invalidate its primitive siblings and ignored fields.
+	out := &ir.Sequence{}
+	if root(value) == nil || indexed(value) {
+		temp := c.declare(c.freshName("tuple"), pos, value.Type(), false)
+		out.Stmts = append(out.Stmts, &ir.Let{Var: temp, Value: c.consume(value, "desarmar", pos)})
+		value = &ir.VarRef{Var: temp}
 	}
 	s := &syntax.MultiStmt{Pos: pos, Define: define}
-	for _, p := range patterns {
-		if len(p.Elems) > 0 {
-			s.Names = append(s.Names, syntax.Token{Pos: pos, Text: c.freshName("tuple")})
-		} else {
-			if p.Name.Text != "_" && seen[p.Name.Text] {
-				c.errf(p.Name.Pos, "%s aparece dos veces; usa nombres distintos", p.Name.Text)
+	parts := &ir.TupleValue{}
+	var project func([]*syntax.TuplePattern, ir.Expr) bool
+	project = func(patterns []*syntax.TuplePattern, value ir.Expr) bool {
+		tuple, ok := value.Type().(*ir.Tuple)
+		if !ok {
+			if value.Type() != ir.Invalid {
+				c.errf(pos, "para desarmar necesitas un retorno múltiple")
 			}
-			seen[p.Name.Text] = true
-			s.Names = append(s.Names, p.Name)
+			return false
 		}
-	}
-	// Nested patterns bind their intermediate tuple once before descending.
-	out := &ir.Sequence{}
-	if !define {
-		vars := []*ir.Var{}
-		for i := range patterns {
-			vars = append(vars, c.declare(c.freshName("tuple"), pos, t.Elems[i], false))
+		if len(tuple.Elems) != len(patterns) {
+			c.errf(pos, "el retorno tiene %d valores, hay %d nombres", len(tuple.Elems), len(patterns))
+			return false
 		}
-		out.Stmts = append(out.Stmts, &ir.Destructure{Vars: vars, Value: c.consume(value, "desarmar", pos), Declare: true})
 		for i, p := range patterns {
-			ref := &ir.VarRef{Var: vars[i]}
+			field := &ir.FieldRef{X: value, Field: &ir.Field{Name: strconv.Itoa(i), Type: tuple.Elems[i]}}
 			if len(p.Elems) > 0 {
-				out.Stmts = append(out.Stmts, c.tupleDestructure(p.Elems, ref, false, pos, seen))
-				continue
-			}
-			st := c.multiValue(&syntax.MultiStmt{Pos: pos, Names: []syntax.Token{p.Name}}, &ir.TupleValue{Elems: []ir.Expr{ref}})
-			if d, ok := st.(*ir.Destructure); ok {
-				out.Stmts = append(out.Stmts, &ir.Assign{Var: d.Vars[0], Value: ref, Op: "="})
-			}
-		}
-		return out
-	}
-	st := c.multiValue(s, value)
-	if st == nil {
-		return nil
-	}
-	out.Stmts = append(out.Stmts, st)
-	for i, p := range patterns {
-		if len(p.Elems) > 0 {
-			v := c.lookup(s.Names[i].Text)
-			if v != nil {
-				out.Stmts = append(out.Stmts, c.tupleDestructure(p.Elems, &ir.VarRef{Var: v.v}, define, pos, seen))
+				if !project(p.Elems, field) {
+					return false
+				}
+			} else if p.Name.Text != "_" {
+				s.Names = append(s.Names, p.Name)
+				parts.Elems = append(parts.Elems, field)
 			}
 		}
+		return true
+	}
+	if project(patterns, value) && len(parts.Elems) != 0 {
+		out.Stmts = append(out.Stmts, c.multiValue(s, parts))
 	}
 	return out
 }

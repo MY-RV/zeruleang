@@ -1,0 +1,6 @@
+struct Ajustes { intentos: text }
+enviar({ intentos: i32 }) {}
+main() {
+ ajustes := Ajustes { intentos: "dos" }
+ enviar(...ajustes) // ERROR: esperaba i32
+}

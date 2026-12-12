@@ -9,7 +9,7 @@ ambiguous(f: (a: text, b: text) => &text, a: text, b: text): text {
 
 main() {
   callback := head
-  own(callback) // WARNING: el callback devuelve un valor propio
+  own(callback)
   textA := "abc"
   viewA := callback(textA)
   stdo.line(viewA)

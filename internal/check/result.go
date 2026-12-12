@@ -90,3 +90,58 @@ func (c *checker) returnResult(x ir.Expr, want ir.Type, pos syntax.Pos) ir.Expr 
 	}
 	return x
 }
+
+// Only record a complementary pair when the writes establish opposite
+// presence. The flow merge keeps that relation only if every live path agrees.
+func (c *checker) recordOptionalWrite(v *ir.Var, value ir.Expr) {
+	if v.Type.Kind() != ir.KOptional || v.Name == "_" {
+		return
+	}
+	present := false
+	switch value.(type) {
+	case *ir.Some:
+		present = true
+	case *ir.Nil:
+	default:
+		return
+	}
+	if c.st.writtenPresence == nil {
+		c.st.writtenPresence = map[*ir.Var]bool{}
+	}
+	for other, otherPresent := range c.st.writtenPresence {
+		if other != v && present != otherPresent && (v.Type == ir.OptionalOf(ir.Error) || other.Type == ir.OptionalOf(ir.Error)) {
+			c.linkPair(v, other)
+		}
+	}
+	c.st.writtenPresence[v] = present
+}
+
+func (c *checker) pairPartners(x ir.Expr) []*ir.Var {
+	ref, ok := x.(*ir.VarRef)
+	if !ok || ref.Type().Kind() != ir.KOptional {
+		return nil
+	}
+	var partners []*ir.Var
+	for pair := range c.st.pairs {
+		if pair.absent == ref.Var && c.st.pairs[pairLink{pair.present, ref.Var}] {
+			partners = append(partners, pair.present)
+		}
+	}
+	return partners
+}
+
+func (c *checker) provenTuple(e *syntax.TupleExpr) bool {
+	if len(e.Elems) != 2 {
+		return false
+	}
+	a, ok := unparen(e.Elems[0]).(*syntax.Ident)
+	if !ok {
+		return false
+	}
+	b, ok := unparen(e.Elems[1]).(*syntax.Ident)
+	if !ok {
+		return false
+	}
+	left, right := c.lookup(a.Name), c.lookup(b.Name)
+	return left != nil && right != nil && right.v.Type == ir.OptionalOf(ir.Error) && c.st.pairs[pairLink{left.v, right.v}] && c.st.pairs[pairLink{right.v, left.v}]
+}

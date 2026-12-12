@@ -9,7 +9,7 @@ pub(crate) trait Greetable: 'static {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Greetable>;
     fn __zr_tmp_1(&self) -> &dyn Greetable;
     fn __zr_tmp_2(&mut self) -> &mut dyn Greetable;
-    fn greet(&self) -> String;
+    fn greet<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Greetable> {
     fn clone(&self) -> Self { self.__zr_tmp_0() }
@@ -18,14 +18,14 @@ impl Greetable for ::std::boxed::Box<dyn Greetable> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Greetable> { Greetable::__zr_tmp_0(&**self) }
     fn __zr_tmp_1(&self) -> &dyn Greetable { &**self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Greetable { &mut **self }
-    fn greet(&self) -> String { Greetable::greet(&**self) }
+    fn greet<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { Greetable::greet(&**self) }
 }
 
 fn show<T: ::std::clone::Clone + 'static + Named>(x: &T) -> String {
     return crate::ops_ext::ZrExtensionGreet::greet(x);
 }
 
-fn showGreet<T: ::std::clone::Clone + 'static + Greetable>(x: &T) -> String {
+fn showGreet<'zr, T: ::std::clone::Clone + 'static + Greetable>(x: &'zr T) -> ::std::result::Result<&'zr str, String> {
     return Greetable::greet(x);
 }
 
@@ -46,7 +46,7 @@ mod model {
         fn __zr_tmp_3(&self) -> ::std::boxed::Box<dyn Named>;
         fn __zr_tmp_4(&self) -> &dyn Named;
         fn __zr_tmp_5(&mut self) -> &mut dyn Named;
-        fn describe(&self) -> String;
+        fn describe<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String>;
     }
     impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
         fn clone(&self) -> Self { self.__zr_tmp_3() }
@@ -55,7 +55,7 @@ mod model {
         fn __zr_tmp_3(&self) -> ::std::boxed::Box<dyn Named> { Named::__zr_tmp_3(&**self) }
         fn __zr_tmp_4(&self) -> &dyn Named { &**self }
         fn __zr_tmp_5(&mut self) -> &mut dyn Named { &mut **self }
-        fn describe(&self) -> String { Named::describe(&**self) }
+        fn describe<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { Named::describe(&**self) }
     }
 
     #[derive(Clone)]
@@ -73,7 +73,7 @@ mod model {
         fn __zr_tmp_3(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
         fn __zr_tmp_4(&self) -> &dyn Named { self }
         fn __zr_tmp_5(&mut self) -> &mut dyn Named { self }
-        fn describe(&self) -> String { Item::describe(self) }
+        fn describe<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err(Item::describe(self)) }
     }
 }
 
@@ -85,16 +85,16 @@ mod ops_ext {
     }
     impl<__zr_tmp_6: Named + ?Sized> ZrExtensionGreet for __zr_tmp_6 {
         fn greet(&self) -> String {
-            return format!("hello {}", Named::describe(self));
+            return format!("hello {}", (match &(Named::describe(self)) { Ok(__zr_view_7) => *__zr_view_7, Err(__zr_owned_8) => &**__zr_owned_8 }));
         }
     }
 
     pub(crate) trait ZrExtensionEcho {
         fn echo<T: ::std::clone::Clone + 'static + Named>(&self, other: &T) -> String;
     }
-    impl<__zr_tmp_7: Named + ?Sized> ZrExtensionEcho for __zr_tmp_7 {
+    impl<__zr_tmp_9: Named + ?Sized> ZrExtensionEcho for __zr_tmp_9 {
         fn echo<T: ::std::clone::Clone + 'static + Named>(&self, other: &T) -> String {
-            return format!("{} + {}", Named::describe(self), Named::describe(other));
+            return format!("{} + {}", (match &(Named::describe(self)) { Ok(__zr_view_10) => *__zr_view_10, Err(__zr_owned_11) => &**__zr_owned_11 }), (match &(Named::describe(other)) { Ok(__zr_view_12) => *__zr_view_12, Err(__zr_owned_13) => &**__zr_owned_13 }));
         }
     }
 }

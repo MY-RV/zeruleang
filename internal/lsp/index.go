@@ -762,21 +762,16 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		x.expr(fi, n.Value, inner)
 	case *syntax.SwitchExpr:
 		inner := x.label(fi, n.Pos, n.Label, scope(e))
-		subject := valueType(x.expr(fi, n.Subject, inner))
+		x.expr(fi, n.Subject, inner)
 		x.walkType(fi, n.Type, inner)
 		for _, b := range n.Branches {
 			branch := scope(inner)
 			for _, k := range b.Keys {
-				x.expr(fi, k, branch)
-			}
-			x.walkType(fi, b.MatchType, branch)
-			if b.Binding != "" {
-				s := fi.declare(b.Pos, b.Binding, b.Binding+": "+typeText(b.MatchType))
-				s.typ = x.typeSymbol(fi, b.MatchType, branch)
-				if s.typ == nil {
-					s.typ = subject
+				if t, ok := k.(*syntax.TypeExpr); ok {
+					x.walkType(fi, t, branch)
+				} else {
+					x.expr(fi, k, branch)
 				}
-				branch.names[b.Binding] = s
 			}
 			x.expr(fi, b.Value, branch)
 			x.block(fi, b.Body, branch)

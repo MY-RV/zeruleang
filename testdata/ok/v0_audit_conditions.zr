@@ -1,0 +1,12 @@
+main() {
+ if 0 && true { stdo.line("cero") } // WARNING: esta condición siempre se cumple
+ if false || "" { stdo.line("vacío") } // WARNING: esta condición siempre se cumple
+ if 1 == 1 { stdo.line("igual") } // WARNING: esta condición siempre se cumple
+ if !false { stdo.line("cierto") } // WARNING: esta condición siempre se cumple
+ if 16777216f32 == 16777217f32 { stdo.line("redondeado") } // WARNING: esta condición siempre se cumple
+ n: i32 = for {
+   if 0 > 10 { break } // WARNING: esta condición nunca se cumple
+   return 7
+ }
+ stdo.line(n)
+}

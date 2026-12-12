@@ -22,6 +22,11 @@ func TestProjectConfig(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	for _, member := range []string{"lib", "tools/cli"} {
+		if err := os.MkdirAll(filepath.Join(dir, member), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	write("name: demo\nmembers: [lib, tools/cli]\ndeps:\n  local: ../local\nruntime:\n  use: std\n")
 	cfg, err := readConfig(entry)
 	if err != nil {
@@ -49,6 +54,7 @@ func TestProjectConfig(t *testing.T) {
 	for _, tt := range []struct{ source, want string }{
 		{"name: demo\nname: repeated\n", "already defined"},
 		{"unknown: key\n", `opción desconocida "unknown"`},
+		{"members: [tools/missing]", `el miembro "tools/missing" no existe`},
 		{"members: lib\n", "members necesita una lista"},
 		{"members: [false]\n", "cada miembro necesita una ruta de texto"},
 		{"runtime:\n  use: other\n", "runtime.use"},

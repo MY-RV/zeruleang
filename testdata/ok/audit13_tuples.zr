@@ -1,0 +1,20 @@
+struct Caja { par: (i32, text) }
+main() {
+ a := "ana"
+ t := (3, a)
+ b := "bea"
+ c := Caja { par: (4, b) }
+ d := "dia"
+ xs: (i32, text)[] = [(5, d)]
+ stdo.line("{t.1} {c.par.1} {xs[0].1}")
+ punto := (3, 4)
+ (x, y) := punto
+ stdo.line("{x} {y} {punto.0}")
+ (x, y) = (y, x)
+ stdo.line("{x} {y}")
+ n, nombre := t
+ stdo.line("{n} {nombre} {t.0}")
+ nested := ((7, "sol"), 8)
+ (i, palabra), j := nested
+ stdo.line("{i} {palabra} {j} {nested.0.0} {nested.1}")
+}

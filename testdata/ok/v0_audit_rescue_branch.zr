@@ -1,0 +1,7 @@
+primera(): i32 { raise "primera" }
+segunda(): i32 { raise "segunda" }
+elegir(listo: bool): i32 {
+  a := if listo { return primera() } rescue { return 0 } else { return segunda() }
+  return a
+}
+main() { stdo.line(elegir(true)); { stdo.line(elegir(false)) } rescue(e) { stdo.line(e) } }

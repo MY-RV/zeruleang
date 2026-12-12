@@ -108,11 +108,11 @@ fn zr_main() {
     if (shape).is_some() {
         let size: i32 = ('__zr_blk_14: {
     match &((shape).unwrap()) {
-        __zr_union_1::Case0(c) => {
-            break '__zr_blk_14 c.radius;
+        __zr_union_1::Case0(shape) => {
+            break '__zr_blk_14 shape.radius;
         },
-        __zr_union_1::Case1(r) => {
-            break '__zr_blk_14 r.width;
+        __zr_union_1::Case1(shape) => {
+            break '__zr_blk_14 shape.width;
         },
     }
 });

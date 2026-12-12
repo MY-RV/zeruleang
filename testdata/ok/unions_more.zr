@@ -10,13 +10,13 @@ type Shape = Circle | Rect
 type AnyShape = Shape | "none"
 struct Holder { shape: Shape; tag: i32 }
 widen(x: Small): Wide => x
-wideName(x: AnyShape): text => switch x {
- c: Circle => c.name // WARNING: c.name se clona
- r: Rect => "rect"
+wideName(c: AnyShape): text => switch c {
+ Circle => c.name // WARNING: c.name se clona
+ Rect => "rect"
  "none" => "none"
 }
-itemsLen(x: Items): usize => switch x { xs: i32[] => xs.len(); "none" => 0 }
-maybe(x: Maybe): text => switch x { n: i32? => "{n}"; "none" => "none" }
+itemsLen(x: Items): usize => switch x { i32[] => x.len(); "none" => 0 }
+maybe(x: Maybe): text => switch x { i32? => "{x}"; "none" => "none" }
 main() {
  stdo.line(widen(-1))
  n: Width = 300
@@ -32,8 +32,8 @@ main() {
  stdo.line(maybe(optional))
  h := Holder { shape: Circle { name: "round", radius: 2 }, tag: 0 }
  switch h.shape {
-  c: Circle => { h.tag = 7; stdo.line(c.name) }
-  r: Rect => stdo.line(r.width)
+  Circle => { h.tag = 7; stdo.line(h.shape.name) }
+  Rect => stdo.line(h.shape.width)
  }
  stdo.line(h.tag)
  shape: Shape = Circle { name: "widened", radius: 4 }
@@ -50,6 +50,6 @@ main() {
 isTwelve(x: u32 | "none"): bool => x == 12
 describeText(x: text | i32): text => switch x {
  "hello", "bye" => "word"
- s: text => s
- n: i32 => "number"
+ text => x
+ i32 => "number"
 }

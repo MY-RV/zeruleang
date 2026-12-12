@@ -79,6 +79,7 @@ type FuncDecl struct {
 	Pos            Pos
 	Vis            string // "", "pub", "prv", "loc", "itn"
 	Name           string
+	Label          string
 	Params         []*Param
 	Ret            *TypeExpr // nil = no devuelve nada
 	Body           *Block
@@ -119,6 +120,8 @@ type TypeExpr struct {
 	Optional bool
 	Elems    []*TypeExpr // retorno múltiple
 }
+
+func (t *TypeExpr) ExprPos() Pos { return t.Pos }
 
 type Block struct {
 	Arrow  bool
@@ -429,13 +432,11 @@ type SwitchExpr struct {
 	Branches []*SwitchBranch
 }
 type SwitchBranch struct {
-	Binding   string
-	MatchType *TypeExpr
-	Pos       Pos
-	Keys      []Expr
-	Else      bool
-	Value     Expr
-	Body      *Block
+	Pos   Pos
+	Keys  []Expr
+	Else  bool
+	Value Expr
+	Body  *Block
 }
 
 func (e *SwitchExpr) ExprPos() Pos { return e.Pos }

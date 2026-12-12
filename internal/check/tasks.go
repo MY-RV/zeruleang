@@ -625,8 +625,10 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		var tasks func(ir.Expr) []ir.Expr
 		tasks = func(x ir.Expr) []ir.Expr {
 			switch x := x.(type) {
-			case *ir.Task:
-				return []ir.Expr{x}
+			case *ir.Task, *ir.Call:
+				if _, ok := x.Type().(*ir.Async); ok {
+					return []ir.Expr{x}
+				}
 			case *ir.VarRef:
 				return values[x.Var]
 			case *ir.Transfer:
@@ -682,6 +684,11 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 			case *ir.Let:
 				ir.Walk(n.Value, visit)
 				values[n.Var] = tasks(n.Value)
+				if n.Var.Name == "_" {
+					for _, origin := range values[n.Var] {
+						launched[origin] = true
+					}
+				}
 				return false
 			case *ir.Assign:
 				ir.Walk(n.Value, visit)
@@ -689,6 +696,10 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 				return false
 			case *ir.Return:
 				markHandled(n.Value)
+			case *ir.ExprStmt:
+				if call, ok := n.X.(*ir.Call); ok && call.Type().Kind() == ir.KAsync {
+					launched[call] = true
+				}
 			case *ir.Call:
 				params := c.taskParams(n.Func)
 				for i, arg := range n.Args {
@@ -723,13 +734,7 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		if !present {
 			return
 		}
-		switch task := expr.(type) {
-		case *ir.Task:
-			if task.Body.Rescue != nil || task.Handled ||
-				task.Direct != nil && task.Direct.Body != nil && task.Direct.Body.Rescue != nil {
-				return
-			}
-		default:
+		if !c.unhandledTask(expr, map[*ir.Func]bool{}) {
 			return
 		}
 		c.warnf(pos, "tarea huérfana sin manejo de error; agrega rescue(e) { } o llama .wait()")
@@ -739,7 +744,41 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 			warn(task)
 		}
 	}
+}
 
+func (c *checker) unwaitedTaskOrigins(value ir.Expr) []ir.Expr {
+	var origins []ir.Expr
+	for _, receipt := range c.st.receipts(value) {
+		if receipt.origin == nil || c.st.waitedReceipts[receipt] {
+			continue
+		}
+		if branches, ok := c.blockTasks[receipt.origin]; ok {
+			origins = append(origins, branches...)
+		} else {
+			origins = append(origins, receipt.origin)
+		}
+	}
+	return origins
+}
+
+func (c *checker) unhandledTask(x ir.Expr, active map[*ir.Func]bool) bool {
+	switch x := x.(type) {
+	case *ir.Task:
+		return x.Body.Rescue == nil && !x.Handled && (x.Direct == nil || x.Direct.Body == nil || x.Direct.Body.Rescue == nil)
+	case *ir.Call:
+		fn := methodOrigin(x.Func)
+		if active[fn] {
+			return false
+		}
+		active[fn] = true
+		defer delete(active, fn)
+		for _, origin := range c.taskReturns[fn] {
+			if c.unhandledTask(origin, active) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (c *checker) directTaskCallable(call *syntax.Call) bool {

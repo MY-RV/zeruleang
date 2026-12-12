@@ -1,0 +1,7 @@
+main() {
+ a := "ana"
+ t := (3, a)
+ stdo.line(a) // ERROR: se movió
+ n, nombre := t
+ stdo.line(t.1) // ERROR: falta 1
+}

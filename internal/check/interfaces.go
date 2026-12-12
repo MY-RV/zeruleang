@@ -28,15 +28,13 @@ func (c *checker) interfaceSignatures(i *ir.Interface, d *syntax.InterfaceDecl) 
 			}
 		}
 		c.signature(f, m)
-		if c.borrowedResultType(m.Ret) {
-			f.ReturnBorrow = ir.SignatureBorrow(f.Receiver, f.Params)
-			f.CopyBorrowResult = f.ReturnBorrow == nil
+		if c.borrowedResultType(m.Ret) || implicitViewType(f.Ret) {
+			f.ReturnBorrow, f.CopyBorrowResult = ir.SignatureBorrow(f.Receiver, f.Params)
 		} else if group := c.groupSyntax(m.Ret); group != nil && f.Ret.Kind() == ir.KGroup {
 			fields := make([]*ir.BorrowResult, len(group.Fields))
 			for i, field := range group.Fields {
-				if c.borrowedResultType(field.Type) {
-					fields[i] = ir.SignatureBorrow(f.Receiver, f.Params)
-					f.CopyBorrowResult = fields[i] == nil
+				if c.borrowedResultType(field.Type) || implicitViewType(f.Ret.(*ir.Group).Types[i]) {
+					fields[i], f.CopyBorrowResult = ir.SignatureBorrow(f.Receiver, f.Params)
 				}
 			}
 			f.ReturnBorrow = groupReturn(fields)

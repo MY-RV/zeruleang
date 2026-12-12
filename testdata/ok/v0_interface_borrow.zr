@@ -8,14 +8,14 @@ interface Label {
 struct Entry { title: text }
 Entry.parts(): Parts => ({ title: title[..], size: title.len() })
 Entry.first(): text => title[..]
-Entry.pick(other: text): text => other[..]
+Entry.pick(other: text): text => other[..] // WARNING: el resultado de pick se clona
 
 show(item: Label, other: text) {
   parts := item.parts()
   stdo.line("{parts.title} {parts.size}")
   label := item.first()
   stdo.line(label)
-  separate := item.pick(other) // WARNING: el resultado se clona
+  separate := item.pick(other)
   stdo.line(separate)
 }
 

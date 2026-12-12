@@ -29,7 +29,7 @@ pub(crate) trait Batch: 'static {
     fn test(&self, xs: &[Item]) -> bool;
     fn optional(&self, other: &Option<Item>) -> bool;
     fn own(&self, other: Item) -> bool;
-    fn copies(&self) -> Vec<Item>;
+    fn copies<'zr>(&'zr self) -> ::std::result::Result<&'zr [Item], Vec<Item>>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Batch> {
     fn clone(&self) -> Self { self.__zr_tmp_0() }
@@ -41,7 +41,7 @@ impl Batch for ::std::boxed::Box<dyn Batch> {
     fn test(&self, xs: &[Item]) -> bool { Batch::test(&**self, xs) }
     fn optional(&self, other: &Option<Item>) -> bool { Batch::optional(&**self, other) }
     fn own(&self, other: Item) -> bool { Batch::own(&**self, other) }
-    fn copies(&self) -> Vec<Item> { Batch::copies(&**self) }
+    fn copies<'zr>(&'zr self) -> ::std::result::Result<&'zr [Item], Vec<Item>> { Batch::copies(&**self) }
 }
 
 pub(crate) trait MaybeSmall: 'static {
@@ -110,7 +110,7 @@ impl Batch for Item {
     fn test(&self, xs: &[Item]) -> bool { Item::test(self, xs) }
     fn optional(&self, other: &Option<Item>) -> bool { Item::optional(self, other) }
     fn own(&self, other: Item) -> bool { Item::own(self, other) }
-    fn copies(&self) -> Vec<Item> { Item::copies(self) }
+    fn copies<'zr>(&'zr self) -> ::std::result::Result<&'zr [Item], Vec<Item>> { ::std::result::Result::Err(Item::copies(self)) }
 }
 
 impl MaybeSmall for Small {
@@ -132,7 +132,7 @@ fn staticOwn<__zr_tmp_8: Batch + ?Sized>(x: &__zr_tmp_8, item: Item) -> bool {
     return Batch::own(x, item);
 }
 
-fn staticCopies<__zr_tmp_9: Batch + ?Sized>(x: &__zr_tmp_9) -> Vec<Item> {
+fn staticCopies<'zr, __zr_tmp_9: Batch + ?Sized>(x: &'zr __zr_tmp_9) -> ::std::result::Result<&'zr [Item], Vec<Item>> {
     return Batch::copies(x);
 }
 
@@ -148,7 +148,7 @@ fn zr_main() {
     println!("{}", staticOptional(&item, &(Some((*(&item)).clone()))));
     println!("{}", staticOwn(&item, item.clone()));
     println!("{}", item.name);
-    let copies: Vec<Item> = staticCopies(&item);
-    println!("{}", ((copies).len()));
+    let copies = staticCopies(&item);
+    println!("{}", (((match &(copies) { Ok(__zr_view_11) => *__zr_view_11, Err(__zr_owned_12) => &**__zr_owned_12 })).len()));
     println!("{}", smallOptional(&(Small { n: 4 }), &Some(Small { n: 4 })));
 }

@@ -372,10 +372,11 @@ type Program struct {
 }
 
 type Func struct {
+	Label                string
 	ExplicitCleanupOnly  bool // el cuerpo de [dispose] puede esperar
 	Bridge               adapter.Bridge
 	ReceiverParams       []*TypeParam
-	CopyBorrowResult     bool // bodyless signature with no unique source
+	CopyBorrowResult     bool // bodyless signature with multiple possible borrow sources
 	BorrowedReturn       bool // the signature requests a borrowed result
 	ReturnBorrow         *BorrowResult
 	CursorBorrow         *BorrowResult
@@ -400,6 +401,7 @@ type Func struct {
 }
 
 type Var struct {
+	CloneCallback   bool // preserve Clone when erasing this callable's concrete type
 	DeferredTake    bool // un defer toma el valor vivo al salir
 	AwaitableSend   bool // awaitable function returns a Send future
 	Awaitable       bool // ABI of a function value
@@ -583,14 +585,6 @@ type Transfer struct {
 
 func (e *Transfer) Type() Type { return e.X.Type() }
 
-// FieldReplace atomically replaces a field.
-type FieldReplace struct {
-	X     Expr
-	Value Expr
-}
-
-func (e *FieldReplace) Type() Type { return e.X.Type() }
-
 func (e *Const) Type() Type { return e.T }
 func (e *Str) Type() Type {
 	if e.T != nil {
@@ -660,7 +654,11 @@ type ErrorValue struct{ Msg Expr }
 
 func (e *ErrorValue) Type() Type { return Error }
 
-type TupleValue struct{ Elems []Expr }
+type TupleValue struct {
+	Elems        []Expr
+	Prepared     bool
+	ValueOrError bool
+}
 
 func (e *TupleValue) Type() Type {
 	ts := make([]Type, len(e.Elems))
@@ -851,7 +849,7 @@ type Switch struct {
 }
 type SwitchBranch struct {
 	Binding *Var
-	Member  int
+	Members []int
 	Keys    []Expr
 	Else    bool
 	Body    *Block
@@ -1172,11 +1170,12 @@ func instanceSmall(st *Struct) bool {
 
 // Function es una firma internada. Mode indica lectura, exclusivo o una sola entrega.
 type Function struct {
-	BorrowedReturn bool
-	ReturnBorrow   *BorrowResult
-	Params         []*Var
-	Ret            Type
-	Mode           string
+	CopyBorrowResult bool
+	BorrowedReturn   bool
+	ReturnBorrow     *BorrowResult
+	Params           []*Var
+	Ret              Type
+	Mode             string
 }
 
 func (*Function) Kind() Kind { return KFunction }
@@ -1221,7 +1220,7 @@ func FunctionWithResult(params []*Var, ret Type, mode string, borrowed bool) *Fu
 	}
 	t := &Function{Params: ps, Ret: ret, Mode: mode, BorrowedReturn: borrowed}
 	if borrowed {
-		t.ReturnBorrow = SignatureBorrow(nil, ps)
+		t.ReturnBorrow, t.CopyBorrowResult = SignatureBorrow(nil, ps)
 	}
 	functions[key] = t
 	return t
@@ -1234,6 +1233,7 @@ type Capture struct {
 	Mode  string
 }
 type Arrow struct {
+	CloneCallback bool // preserve Clone when erasing this callable's concrete type
 	AwaitableSend bool
 	Awaitable     bool
 	Line, Col     int
@@ -1248,6 +1248,7 @@ type Arrow struct {
 func (e *Arrow) Type() Type { return e.T }
 
 type FuncRef struct {
+	CloneCallback bool // preserve Clone when erasing this callable's concrete type
 	RustCallback  bool // A named function adapted by a call-site bridge.
 	AwaitableSend bool
 	Awaitable     bool

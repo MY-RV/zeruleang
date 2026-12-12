@@ -120,11 +120,11 @@ fn label(k: __zr_union_1) -> String {
 fn area(s: __zr_union_2) -> i32 {
     return ('__zr_blk_1: {
     match &(s) {
-        __zr_union_2::Case0(c) => {
-            break '__zr_blk_1 c.radius * c.radius;
+        __zr_union_2::Case0(s) => {
+            break '__zr_blk_1 s.radius * s.radius;
         },
-        __zr_union_2::Case1(r) => {
-            break '__zr_blk_1 r.width;
+        __zr_union_2::Case1(s) => {
+            break '__zr_blk_1 s.width;
         },
     }
 });
@@ -137,8 +137,8 @@ fn parse(s: &str) -> (Option<__zr_union_1>, Option<ZrError>) {
 fn size(s: __zr_union_4) -> u32 {
     return ('__zr_blk_4: {
     match &(s) {
-        __zr_union_4::Case1(n) => {
-            break '__zr_blk_4 (*n);
+        __zr_union_4::Case1(s) => {
+            break '__zr_blk_4 (*s);
         },
         __zr_union_4::Case0 => {
             break '__zr_blk_4 99u32;

@@ -39,7 +39,11 @@ func (e *emitter) interfaceSignature(f *ir.Func, args []string) (string, string)
 // At an ambiguous boundary the callable returns an independent value.
 func (e *emitter) adaptBorrowedResult(code string, t ir.Type, have, want *ir.BorrowResult) string {
 	if g, ok := t.(*ir.Group); ok {
-		return e.adaptGroupViews(code, g, have, want)
+		safe := have.ForSignature(want)
+		return e.adaptGroupViews(e.adaptGroupViews(code, g, have, safe), g, safe, want)
+	}
+	if want != nil && have != nil && have.ForSignature(want) == nil {
+		return "::std::result::Result::Err(" + e.adaptBorrowedResult(code, t, have, nil) + ")"
 	}
 	if want == nil {
 		if have == nil {
@@ -220,6 +224,11 @@ func implementationParams(t ir.Type) []*ir.TypeParam {
 				seen[t] = true
 				out = append(out, t)
 			}
+		case *ir.Function:
+			for _, p := range t.Params {
+				walk(p.Type)
+			}
+			walk(t.Ret)
 		case *ir.Async:
 			walk(t.Elem)
 		case *ir.Array:

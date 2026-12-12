@@ -23,11 +23,11 @@ main() {
   }
 }
 ownedText(s: *text) {
-  saved := s
+  saved := s // WARNING: solo renombra s
   stdo.line(s) // ERROR: ya no tiene valor
 }
 ownedStruct(i: *Inner) {
-  saved := i
+  saved := i // WARNING: solo renombra i
   stdo.line(i.text) // ERROR: ya no tiene valor
 }
 partialLoop() {

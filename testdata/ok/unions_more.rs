@@ -146,13 +146,13 @@ fn widen(x: __zr_union_2) -> __zr_union_3 {
     return (match x { __zr_union_2::Case0 => __zr_union_3::Case0, __zr_union_2::Case1 => __zr_union_3::Case1 });
 }
 
-fn wideName(x: &__zr_union_4) -> String {
+fn wideName(c: &__zr_union_4) -> String {
     return ('__zr_blk_0: {
-    match x {
+    match c {
         __zr_union_4::Case0(c) => {
             break '__zr_blk_0 c.name.clone();
         },
-        __zr_union_4::Case1(r) => {
+        __zr_union_4::Case1(c) => {
             break '__zr_blk_0 String::from("rect");
         },
         __zr_union_4::Case2 => {
@@ -165,8 +165,8 @@ fn wideName(x: &__zr_union_4) -> String {
 fn itemsLen(x: &__zr_union_5) -> usize {
     return ('__zr_blk_1: {
     match x {
-        __zr_union_5::Case0(xs) => {
-            break '__zr_blk_1 ((xs).len());
+        __zr_union_5::Case0(x) => {
+            break '__zr_blk_1 ((x).len());
         },
         __zr_union_5::Case1 => {
             break '__zr_blk_1 0usize;
@@ -178,8 +178,8 @@ fn itemsLen(x: &__zr_union_5) -> usize {
 fn maybe(x: &__zr_union_6) -> String {
     return ('__zr_blk_2: {
     match x {
-        __zr_union_6::Case0(n) => {
-            break '__zr_blk_2 format!("{}", (n).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        __zr_union_6::Case0(x) => {
+            break '__zr_blk_2 format!("{}", (x).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
         },
         __zr_union_6::Case1 => {
             break '__zr_blk_2 String::from("none");
@@ -214,12 +214,12 @@ fn zr_main() {
     println!("{}", maybe(&optional));
     let mut h: Holder = Holder { shape: __zr_union_1::Case0(Circle { name: String::from("round"), radius: 2 }), tag: 0 };
     match &(h.shape) {
-        __zr_union_1::Case0(c) => {
+        __zr_union_1::Case0(__zr_case_36) => {
             h.tag = 7;
-            println!("{}", c.name);
+            println!("{}", __zr_case_36.name);
         },
-        __zr_union_1::Case1(r) => {
-            println!("{}", r.width);
+        __zr_union_1::Case1(__zr_case_39) => {
+            println!("{}", __zr_case_39.width);
         },
     }
     println!("{}", h.tag);
@@ -248,10 +248,10 @@ fn describeText(x: &__zr_union_8) -> String {
         __zr_union_8::Case1(__zr_tmp_14) if __zr_tmp_14.as_str() == "bye" => {
             break '__zr_blk_12 String::from("word");
         },
-        __zr_union_8::Case1(s) => {
-            break '__zr_blk_12 s.to_string();
+        __zr_union_8::Case1(x) => {
+            break '__zr_blk_12 x.to_string();
         },
-        __zr_union_8::Case0(n) => {
+        __zr_union_8::Case0(x) => {
             break '__zr_blk_12 String::from("number");
         },
     }

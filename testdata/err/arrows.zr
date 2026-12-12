@@ -40,14 +40,15 @@ alias(): () => text {
   return g
 }
 struct Holder { f: () => i32 }
-copy(h: Holder): Holder { return h } // ERROR: todavía no: copiar una función desde un préstamo
+copy(h: Holder): Holder { return h }
 conflict(f: () => usize, xs: &i32[]): usize { xs.push(3); return f() }
 main() {
   xs := [1, 2]
   stdo.line(conflict(() => xs.len(), xs)) // ERROR: préstamo activo
   wrong: (i32) => i32 = (x: text) => 1 // ERROR: esperaba (i32) => i32
-  noClone := () => 1
-  c := clone noClone // ERROR: todavía no: clone de una función
+  n := 0
+  noClone := () => { n += 1; return n }
+  c := clone noClone // ERROR: el callback no puede clonarse
 }
 loopMove() {
   for i in 0..1 {

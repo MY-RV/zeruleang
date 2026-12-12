@@ -215,3 +215,88 @@ func constantValue(x ir.Expr) constant.Value {
 	}
 	return nil
 }
+
+// Inspect literal expressions without changing the expression emitted for Rust.
+func (c *checker) constantTruth(x ir.Expr) (bool, bool) {
+	probe := checker{module: c.module}
+	n, ok := probe.conditionLiteral(x).(*ir.Const)
+	if !ok || len(probe.errs) != 0 || n.T != ir.Bool {
+		return false, false
+	}
+	return n.Text == "true", true
+}
+
+func (c *checker) conditionLiteral(x ir.Expr) ir.Expr {
+	switch n := x.(type) {
+	case *ir.Const:
+		return roundedLiteral(n)
+	case *ir.Str:
+		return n
+	case *ir.AlwaysTrue:
+		return &ir.Const{T: ir.Bool, Text: "true"}
+	case *ir.Unary:
+		if a := c.conditionLiteral(n.X); a != nil {
+			return c.foldConstant(&ir.Unary{X: a, Op: n.Op}, syntax.Pos{})
+		}
+	case *ir.NumberWiden:
+		if a := c.conditionLiteral(n.X); a != nil {
+			if k, ok := c.foldConstant(&ir.NumberWiden{X: a, T: n.T}, syntax.Pos{}).(*ir.Const); ok {
+				return roundedLiteral(k)
+			}
+		}
+	case *ir.Binary:
+		if n.Protocol != nil {
+			return nil
+		}
+		a, b := c.conditionLiteral(n.X), c.conditionLiteral(n.Y)
+		if a == nil || b == nil {
+			return nil
+		}
+		if ir.IsFloat(n.T) {
+			// Native arithmetic rounds after every operation, including intermediate results.
+			left, lok := a.(*ir.Const)
+			right, rok := b.(*ir.Const)
+			if !lok || !rok {
+				return nil
+			}
+			f, _ := strconv.ParseFloat(left.Text, 64)
+			g, _ := strconv.ParseFloat(right.Text, 64)
+			var result float64
+			switch n.Op {
+			case "+":
+				result = f + g
+			case "-":
+				result = f - g
+			case "*":
+				result = f * g
+			case "/":
+				result = f / g
+			case "%":
+				result = math.Mod(f, g)
+			default:
+				return nil
+			}
+			if math.IsNaN(result) || math.IsInf(result, 0) {
+				return nil
+			}
+			return roundedLiteral(&ir.Const{T: n.T, Text: strconv.FormatFloat(result, 'g', -1, 64)})
+		}
+		return c.foldConstant(&ir.Binary{X: a, Y: b, Op: n.Op, T: n.T}, syntax.Pos{})
+	}
+	return nil
+}
+
+func roundedLiteral(n *ir.Const) ir.Expr {
+	if !ir.IsFloat(n.T) {
+		return n
+	}
+	bits := 64
+	if n.T == ir.F32 {
+		bits = 32
+	}
+	f, err := strconv.ParseFloat(n.Text, bits)
+	if err != nil {
+		return nil
+	}
+	return &ir.Const{T: n.T, Text: strconv.FormatFloat(f, 'g', -1, 64)}
+}

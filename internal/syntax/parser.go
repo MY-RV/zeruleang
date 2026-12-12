@@ -277,6 +277,10 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 	} else if mark != "" {
 		ps.fail(t.Pos, "la marca del receptor necesita Tipo.método(…)")
 	}
+	if !ps.interfaceSignature && ps.at(HASH) {
+		ps.next()
+		fd.Label = ps.expect(IDENT).Text
+	}
 	ps.expect(LPAREN)
 	ps.skipNewlines()
 	for !ps.at(RPAREN) {
@@ -602,6 +606,9 @@ func (ps *parser) stmt() Stmt {
 			}
 			ps.next()
 		}
+		if len(m.Patterns) == 1 && len(m.Patterns[0].Elems) != 0 {
+			m.Patterns = m.Patterns[0].Elems
+		}
 		m.Define = ps.at(DEFINE)
 		if m.Define {
 			ps.next()
@@ -791,7 +798,7 @@ func (ps *parser) ifStmt() *IfStmt {
 		s.Else = b
 	}
 	s.Rescue = ps.rescue()
-	if s.Then.Rescue != nil {
+	if s.Then.Rescue != nil && s.Else == nil {
 		s.Rescue = s.Then.Rescue
 		s.Then.Rescue = nil
 	}
@@ -1523,16 +1530,17 @@ func (ps *parser) switchExpr() *SwitchExpr {
 		if ps.at(ELSE) {
 			ps.next()
 			b.Else = true
-		} else if ps.typedBranch() {
-			b.Binding = ps.next().Text
-			ps.next()
-			b.MatchType = ps.typeExpr()
 		} else {
-			b.Keys = append(b.Keys, ps.expr())
+			if ps.typedBranch() {
+				*ps.errs = append(*ps.errs, Error{Pos: b.Pos, Msg: "la rama de tipo conserva el nombre del valor; quita el nombre y los dos puntos"})
+				ps.next()
+				ps.next()
+			}
+			b.Keys = append(b.Keys, ps.switchKey())
 			for ps.at(COMMA) {
 				ps.next()
 				ps.skipNewlines()
-				b.Keys = append(b.Keys, ps.expr())
+				b.Keys = append(b.Keys, ps.switchKey())
 			}
 		}
 		ps.expect(ARROW)
@@ -1813,6 +1821,42 @@ func (ps *parser) receiverPart() bool {
 	}
 	return false
 }
+func (ps *parser) switchKey() Expr {
+	i := 1
+	for ps.at(IDENT) && ps.peek(i) == DOT && ps.peek(i+1) == IDENT {
+		i += 2
+	}
+	if ps.at(LPAREN) || ps.at(IDENT) && (ps.peek(i) == LSS || ps.peek(i) == QUESTION || ps.peek(i) == LBRACK) {
+		if t := ps.compoundTypeKey(); t != nil {
+			return t
+		}
+	}
+	return ps.expr()
+}
+
+// Tuples and optionals use type syntax. A plain name or dotted path may
+// also denote an enum case, so the checker resolves it against the subject.
+func (ps *parser) compoundTypeKey() (result *TypeExpr) {
+	trial := *ps
+	trial.toks = append([]Token{}, ps.toks...)
+	var errs []Error
+	trial.errs = &errs
+	defer func() {
+		if r := recover(); r != nil {
+			if _, ok := r.(bail); !ok {
+				panic(r)
+			}
+			result = nil
+		}
+	}()
+	t := trial.parseType(true)
+	if len(errs) != 0 || !trial.at(ARROW) && !trial.at(COMMA) || !(t.Optional || len(t.Elems) > 0 || t.Elem != nil || len(t.Args) > 0) {
+		return nil
+	}
+	ps.p, ps.toks = trial.p, trial.toks
+	return t
+}
+
 func (ps *parser) typedBranch() (ok bool) {
 	if !ps.at(IDENT) || ps.peek(1) != COLON {
 		return false

@@ -40,13 +40,13 @@ arrayPops() {
 textPops<T: UTF>(s: &T) {
   last: rune = s.pop()
   stdo.line("text pop {last}")
-  first, frontErr := s.tryPopStart()
+  first, frontErr := s.tryPop()
   back, backErr := s.tryPop()
   if frontErr == nil && backErr == nil { stdo.line("text try {first} {back}") }
 
   { stdo.line(s.pop()) } rescue { stdo.line("text pop rescued") }
   missingLast, lastErr := s.tryPop()
-  missingFirst, firstErr := s.tryPopStart()
+  missingFirst, firstErr := s.tryPop()
   stdo.line("text empty {missingLast == nil} {lastErr != nil} {missingFirst == nil} {firstErr != nil}")
 }
 
@@ -60,7 +60,7 @@ main() {
   textPops(c)
 
   maybe: text? = "ñé"
-  tried := maybe?.tryPopStart()
+  tried := maybe?.tryPop()
   if tried != nil {
     first, err := tried
     if err == nil { stdo.line("text optional call {first}") }

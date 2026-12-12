@@ -449,6 +449,8 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 }
 
 type emitter struct {
+	usesCallbackClone  bool
+	cloneCallbacks     map[*ir.Function]string
 	rustFunctionValues bool
 	rustCalls          []CallSite
 	usesAsyncBridge    bool
@@ -909,12 +911,8 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(x.B)
 		case *ir.Transfer:
 			expr(x.X)
-		case *ir.FieldReplace:
-			expr(x.X)
-			if x.Value != nil {
-				expr(x.Value)
-			}
 		case *ir.Clone:
+			e.usesCallbackClone = e.usesCallbackClone || x.Type().Kind() == ir.KFunction
 			expr(x.X)
 		case *ir.Some:
 			expr(x.X)
@@ -1392,6 +1390,9 @@ func (e *emitter) emitFunction(f *ir.Func, checked string) {
 		e.line("")
 	}
 	e.line("%s {", e.fnSignature(f))
+	if e.usesCallbackClone {
+		e.declareCloneCallbacks(f)
+	}
 	if e.usesChecked {
 		e.ind++
 		origin := "crate::zr_rt::arrow_origin()"
@@ -1692,6 +1693,14 @@ func (e *emitter) stmt(s ir.Stmt) {
 	default:
 		panic(fmt.Sprintf("stmt %T", s))
 	}
+}
+
+func (e *emitter) preparedBinding(binding *ir.Let) string {
+	mut := ""
+	if binding.Var.Reassigned {
+		mut = "mut "
+	}
+	return "let " + mut + e.varName(binding.Var) + " = " + e.expr(binding.Value, owned) + ";"
 }
 
 func (e *emitter) destructure(s *ir.Destructure) {
@@ -2016,6 +2025,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return e.awaitableReference(x)
 		}
 		code := "::std::boxed::Box::new(" + e.functionReference(x) + ")"
+		if x.CloneCallback {
+			return coerceBorrowedCallback(code, e.cloneCallbackType(x.T))
+		}
 		if x.T.ReturnBorrow != nil {
 			return coerceBorrowedCallback(code, e.functionObjectType(x.T, x.ThreadSafe))
 		}
@@ -2574,7 +2586,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			for _, input := range x.Prepare {
 				if input.At == i {
 					binding := input.Binding
-					prepared = append(prepared, "let "+e.varName(binding.Var)+" = "+e.expr(binding.Value, owned)+";")
+					prepared = append(prepared, e.preparedBinding(binding))
 				}
 			}
 			if pack, ok := a.(*ir.VariadicArgs); ok {
@@ -2608,7 +2620,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		for _, input := range x.Prepare {
 			if input.At == len(x.Args) {
 				binding := input.Binding
-				prepared = append(prepared, "let "+e.varName(binding.Var)+" = "+e.expr(binding.Value, owned)+";")
+				prepared = append(prepared, e.preparedBinding(binding))
 			}
 		}
 		callee := e.funcName(x.Func)
@@ -2694,6 +2706,10 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			code = "(" + code + ").flatten()"
 		}
 		if len(prepared) > 0 {
+			if borrow := x.Func.ReturnBorrow; borrow != nil && c == owned {
+				code = e.adaptBorrowedResult(code, x.Type(), borrow, nil)
+				return "{ " + strings.Join(prepared, " ") + " " + code + " }"
+			}
 			code = "{ " + strings.Join(prepared, " ") + " " + code + " }"
 		}
 		if borrow := x.Func.ReturnBorrow; borrow != nil {
@@ -2816,11 +2832,13 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return e.expr(&ir.Clone{X: x.X}, c)
 		}
 		return e.expr(x.X, c)
-	case *ir.FieldReplace:
-		value := e.fresh("replacement")
-		code := "{ let " + value + " = " + e.expr(x.Value, owned) + "; ::std::mem::replace(&mut " + e.place(x.X) + ", " + value + ") }"
-		return e.valueAdapt(code, x.Type(), c)
 	case *ir.Clone:
+		if call, ok := x.X.(*ir.Call); ok && len(call.Prepare) > 0 && call.Func.ReturnBorrow != nil {
+			return e.valueAdapt(e.expr(call, owned), call.Type(), c)
+		}
+		if ft, ok := x.Type().(*ir.Function); ok {
+			return e.cloneCallbacks[ft] + "::duplicate(&*(" + e.expr(x.X, natural) + "))"
+		}
 		if x.Type() == ir.UTF {
 			return e.valueAdapt(e.textOwned(e.utfView(x.X), x.Type()), x.Type(), c)
 		}
@@ -2839,6 +2857,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return "(" + e.expr(x.X, natural) + ").clone()"
 		}
 		if v, ok := x.X.(*ir.VarRef); ok && v.Var.IsView {
+			if v.Var.MixedView {
+				return e.valueAdapt(e.mixedView(e.varName(v.Var), x.Type(), owned, true), x.Type(), c)
+			}
 			code := "(" + e.varName(v.Var) + ").to_owned()"
 			if x.Type() == ir.String {
 				return adapt(code, c, true)

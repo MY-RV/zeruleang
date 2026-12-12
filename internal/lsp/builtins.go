@@ -37,7 +37,7 @@ var builtinDocs = map[string]string{
 	"popAt":     "Quita y devuelve el elemento del array en el índice usize. Si el índice no existe, falla y se puede atender con rescue.",
 
 	"tryPop":      "Quita el último elemento o la última runa y devuelve un Result. Si está vacío, devuelve un error.",
-	"tryPopStart": "Quita el primer elemento o la primera runa y devuelve un Result. Si está vacío, devuelve un error.",
+	"tryPopStart": "Quita el primer elemento del arreglo y devuelve un Result. Si está vacío, devuelve un error.",
 
 	"get":       "Extensión de Iterable<T>: devuelve el elemento del índice usize como T?, o nil fuera de rango.",
 	"contains":  "En Iterable<T> busca un elemento usando ==.",

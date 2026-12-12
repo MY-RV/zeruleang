@@ -13,7 +13,7 @@ enum Flag { On, Off }
 Flag.[dispose]() {}
 usedAfterDispose() {
   a := Flag.On
-  b := a // WARNING: solo renombra a
+  b := a
   a.dispose()
   stdo.line(a) // ERROR: a ya no tiene valor
   stdo.line(b)

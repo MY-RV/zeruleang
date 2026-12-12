@@ -1,0 +1,3 @@
+lectura(...xs: &i32[]) {} // ERROR: el variádico es de lectura
+propio(...xs: *text[]) {} // ERROR: el variádico es de lectura
+main() {}

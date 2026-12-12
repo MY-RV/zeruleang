@@ -29,7 +29,7 @@ func stringMethodType(name string, receiver ir.Type) ir.Type {
 		return ir.Void
 	case "pop":
 		return ir.Rune
-	case "tryPop", "tryPopStart":
+	case "tryPop":
 		return ir.ResultOf(ir.Rune)
 	case "byte", "toByte":
 		return ir.ArrayOf(ir.U8)
@@ -43,7 +43,7 @@ func stringMethodType(name string, receiver ir.Type) ir.Type {
 
 func mutatesText(name string) bool {
 	switch name {
-	case "push", "pop", "tryPop", "tryPopStart", "clear", "reserve":
+	case "push", "pop", "tryPop", "clear", "reserve":
 		return true
 	}
 	return false
@@ -230,9 +230,7 @@ func (c *checker) slice(x ir.Expr, r *syntax.RangeExpr) ir.Expr {
 		if v.Type() != ir.Invalid && !ir.IsInt(v.Type()) {
 			c.errf(e.ExprPos(), "el índice debe ser entero, es %s", v.Type())
 		}
-		if k, ok := v.(*ir.Const); ok && strings.HasPrefix(k.Text, "-") {
-			c.errf(e.ExprPos(), "un índice no puede ser negativo (%s)", k.Text)
-		}
+		c.checkIndexSign(v, e.ExprPos())
 		return v
 	}
 	out.Lo, out.Hi = bound(r.Lo), bound(r.Hi)

@@ -51,15 +51,12 @@ fn zr_main() {
     println!("{}:{}:{}", n.0.0, n.0.1, n.1);
     let (a, b) = pair();
     println!("{}:{}", a, b);
-    let (__zr_tuple_5, mut count) = nested();
-    let (mut left, mut right) = __zr_tuple_5;
+    let __zr_tuple_5: ((String, String), i32) = nested();
+    let (mut left, mut right, mut count) = (__zr_tuple_5.0.0, __zr_tuple_5.0.1, __zr_tuple_5.1);
     println!("{}:{}:{}", left, right, count);
     for i in 0..2 {
-        let (__zr_tuple_8, __zr_tuple_9) = nested();
-        let (__zr_tuple_10, __zr_tuple_11) = __zr_tuple_8;
-        left = __zr_tuple_10;
-        right = __zr_tuple_11;
-        count = __zr_tuple_9;
+        let __zr_tuple_7: ((String, String), i32) = nested();
+        (left, right, count) = (__zr_tuple_7.0.0, __zr_tuple_7.0.1, __zr_tuple_7.1);
     }
     println!("{}:{}:{}", left, right, count);
     let mut records: Vec<(String, i32)> = vec![(String::from("array"), 6)];

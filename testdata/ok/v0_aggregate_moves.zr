@@ -7,7 +7,7 @@ main() {
   n: i32? = 7
   m := n // WARNING: solo renombra n
   a := Flag.On
-  b := a // WARNING: solo renombra a
+  b := a
   stdo.line("{q.1} {m} {a} {b}")
   b.dispose()
   stdo.line(a)

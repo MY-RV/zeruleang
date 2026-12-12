@@ -3,6 +3,7 @@ package check
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/my-rv/zeruleang/internal/ir"
@@ -13,19 +14,21 @@ import (
 var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Result": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true}
 
 type varInfo struct {
-	group *ir.GroupValue
-	v     *ir.Var
-	pos   syntax.Pos
-	fixed bool
-	used  bool
-	depth int // cuántos for la rodean
+	fixedInteger *ir.Const
+	group        *ir.GroupValue
+	v            *ir.Var
+	pos          syntax.Pos
+	fixed        bool
+	used         bool
+	depth        int // cuántos for la rodean
 }
 
 type scope struct {
-	parent *scope
-	vars   map[string]*varInfo
-	locals []*ir.Var
-	errors []*varInfo
+	narrowed map[fieldPlace]*ir.Var
+	parent   *scope
+	vars     map[string]*varInfo
+	locals   []*ir.Var
+	errors   []*varInfo
 }
 
 type initialization uint8
@@ -71,20 +74,22 @@ type pairLink struct {
 }
 
 type state struct {
-	scheduled      map[deferredPlace]movedAt
-	taskReceipts   map[fieldPlace][]taskReceipt
-	waitedReceipts map[taskReceipt]bool
-	initialization map[*ir.Var]initialization
-	fields         map[fieldPlace]bool
-	cursorLoans    map[*ir.Var][]loan
-	staticViews    map[*ir.Var]bool
-	viewLoans      map[*ir.Var][]loan
-	arrowLoans     map[*ir.Arrow][]loan
-	moved          map[*ir.Var]movedAt
-	known          map[localPresence]bool // presencia comprobada de una local opcional
-	pairs          map[pairLink]bool      // una ausencia prueba la presencia en el otro canal
-	holes          map[*ir.Var]map[string]movedAt
-	dead           bool // después de return/break/continue: no se llega aquí
+	unionFields     map[fieldPlace]*ir.Var
+	writtenPresence map[*ir.Var]bool // presencia establecida al asignar, para la prueba de valor/error
+	scheduled       map[deferredPlace]movedAt
+	taskReceipts    map[fieldPlace][]taskReceipt
+	waitedReceipts  map[taskReceipt]bool
+	initialization  map[*ir.Var]initialization
+	fields          map[fieldPlace]bool
+	cursorLoans     map[*ir.Var][]loan
+	staticViews     map[*ir.Var]bool
+	viewLoans       map[*ir.Var][]loan
+	arrowLoans      map[*ir.Arrow][]loan
+	moved           map[*ir.Var]movedAt
+	known           map[localPresence]bool // presencia comprobada de una local opcional
+	pairs           map[pairLink]bool      // una ausencia prueba la presencia en el otro canal
+	holes           map[*ir.Var]map[string]movedAt
+	dead            bool // después de return/break/continue: no se llega aquí
 }
 
 func (s *state) copy() *state {
@@ -119,6 +124,8 @@ func (s *state) copy() *state {
 	for a, loans := range s.arrowLoans {
 		n.arrowLoans[a] = loans
 	}
+	n.unionFields = maps.Clone(s.unionFields)
+	n.writtenPresence = maps.Clone(s.writtenPresence)
 	n.fields = map[fieldPlace]bool{}
 	for k, v := range s.fields {
 		n.fields[k] = v
@@ -163,6 +170,8 @@ func merge(ss ...*state) *state {
 			out.initialization[v] |= init
 		}
 		if out.dead {
+			out.unionFields = maps.Clone(s.unionFields)
+			out.writtenPresence = maps.Clone(s.writtenPresence)
 			for k, v := range s.fields {
 				out.fields[k] = v
 			}
@@ -176,6 +185,16 @@ func merge(ss ...*state) *state {
 				out.pairs[k] = v
 			}
 		} else {
+			for k, v := range out.unionFields {
+				if s.unionFields[k] != v {
+					delete(out.unionFields, k)
+				}
+			}
+			for k, v := range out.writtenPresence {
+				if w, ok := s.writtenPresence[k]; !ok || w != v {
+					delete(out.writtenPresence, k)
+				}
+			}
 			for k, v := range out.fields {
 				if other, ok := s.fields[k]; !ok || other != v {
 					delete(out.fields, k)
@@ -307,13 +326,23 @@ func (c *checker) markInitialized(v *ir.Var) {
 		}
 	}
 }
-func (c *checker) invalidateFields(v *ir.Var) {
+func (s *state) invalidateUnionFields(v *ir.Var, path string) {
+	for k := range s.unionFields {
+		if k.v == v && overlap(k.path, path) {
+			delete(s.unionFields, k)
+		}
+	}
+}
+
+func (c *checker) invalidateFields(v *ir.Var, path string) {
+	c.st.invalidateUnionFields(v, path)
 	for k := range c.st.fields {
 		if k.v == v {
 			delete(c.st.fields, k)
 		}
 	}
 	for _, frame := range c.failureFrames {
+		frame.invalidateUnionFields(v, path)
 		for k := range frame.fields {
 			if k.v == v {
 				delete(frame.fields, k)
@@ -322,6 +351,8 @@ func (c *checker) invalidateFields(v *ir.Var) {
 	}
 }
 func invalidateState(s *state, v *ir.Var) {
+	s.invalidateUnionFields(v, "")
+	delete(s.writtenPresence, v)
 	delete(s.known, localPresence{v: v})
 	delete(s.known, localPresence{v: v, inner: true})
 	for k := range s.fields {
@@ -337,6 +368,7 @@ func invalidateState(s *state, v *ir.Var) {
 }
 
 type loopCtx struct {
+	unreachable  bool
 	result       *blockReturn
 	cursorLoans  []loan
 	lexicalDepth int
@@ -374,6 +406,8 @@ type checker struct {
 	constants          map[string]*ir.Constant
 	constantDecls      map[*ir.Constant]*constantInfo
 	taskPositions      map[ir.Expr]syntax.Pos
+	taskReturns        map[*ir.Func][]ir.Expr
+	blockTasks         map[ir.Expr][]ir.Expr
 	stringableUses     map[stringableUse]bool
 	taskReturn         *blockReturn
 	taskReceiptWaits   map[taskReceipt]bool
@@ -450,6 +484,8 @@ func (c *checker) errf(p syntax.Pos, f string, a ...any) {
 
 func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.fn, c.cloneOwner = fn, fn
+	fn.Label = d.Label
+	delete(c.taskReturns, fn)
 	c.taskReceiptWaits = map[taskReceipt]bool{}
 	c.returnViews, c.viewExprs = nil, nil
 	c.yieldElem = nil
@@ -574,6 +610,7 @@ func (c *checker) pop() {
 	c.warnUnusedErrors()
 	c.checkCleanup(c.scope.parent)
 	for _, v := range c.scope.locals {
+		delete(c.st.writtenPresence, v)
 		delete(c.st.initialization, v)
 		delete(c.st.staticViews, v)
 		delete(c.st.cursorLoans, v)
@@ -731,6 +768,10 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		}
 		return x
 	case *ir.TupleValue:
+		if x.Prepared {
+			return x
+		}
+		x.Prepared = true
 		for i, elem := range x.Elems {
 			x.Elems[i] = c.consume(elem, to, p)
 		}
@@ -766,6 +807,17 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	if c.ruleB && field != nil && (borrowed || optionalField(x)) {
 		c.errf(p, "no se puede entregar el campo %s; usa clone para conservar el struct", field.Field.Name)
 		return x
+	}
+	if c.ruleB && path == "" && v.Mode == "" && (borrowed || v.IsView && !v.MutableView) && ir.IsCloneable(x.Type()) {
+		// Ownership at the callee requires a copy of this read-only input.
+		// Record the transfer so a subsequent use produces the usual warning.
+		transfer := &ir.Transfer{X: x}
+		m := movedAt{pos: p, to: to, copy: transfer}
+		c.st.moved[v] = m
+		for _, frame := range c.failureFrames {
+			frame.moved[v] = m
+		}
+		return transfer
 	}
 	if v.IsView {
 		return &ir.Clone{X: x}
@@ -940,6 +992,9 @@ func verifiedPair(x ir.Expr) bool {
 	case *ir.Call:
 		return x.Func.ValueOrError
 	case *ir.TupleValue:
+		if x.ValueOrError {
+			return true
+		}
 		if len(x.Elems) != 2 {
 			return false
 		}

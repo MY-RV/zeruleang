@@ -42,8 +42,8 @@ fn showError(e: &ZrError) {
     println!("{}", e);
 }
 
-fn copyOptional(s: &Option<String>) -> Option<String> {
-    return (*s).clone();
+fn copyOptional<'zr>(s: &'zr Option<String>) -> &'zr Option<String> {
+    return s;
 }
 
 fn copyError(e: &ZrError) -> ZrError {

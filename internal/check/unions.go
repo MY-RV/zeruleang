@@ -172,7 +172,29 @@ func (c *checker) promote(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr {
 	return x
 }
 func (c *checker) unionHint(want ir.Type, e syntax.Expr) ir.Type {
-	if u, ok := want.(*ir.Union); ok && isUntyped(e) {
+	u, ok := want.(*ir.Union)
+	if !ok {
+		return ir.Invalid
+	}
+	if tuple, ok := unparen(e).(*syntax.TupleExpr); ok {
+		inferred := c.typeHint(tuple)
+		var candidates []*ir.Tuple
+		for _, m := range u.Members {
+			t, ok := m.Type.(*ir.Tuple)
+			if !ok || len(t.Elems) != len(tuple.Elems) {
+				continue
+			}
+			if t == inferred {
+				return t
+			}
+			candidates = append(candidates, t)
+		}
+		if len(candidates) == 1 {
+			return candidates[0]
+		}
+		return inferred
+	}
+	if isUntyped(e) {
 		text := ""
 		x := unparen(e)
 		if neg, ok := x.(*syntax.Unary); ok && neg.Op == syntax.SUB {

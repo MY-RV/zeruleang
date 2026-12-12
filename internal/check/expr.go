@@ -11,21 +11,25 @@ import (
 )
 
 func (c *checker) cond(e syntax.Expr) ir.Expr {
+	x := c.conditionOperand(e)
+	if truth, known := c.constantTruth(x); known {
+		when := "nunca"
+		if truth {
+			when = "siempre"
+		}
+		c.warnf(e.ExprPos(), "esta condición %s se cumple; quítala o revisa la prueba", when)
+	}
+	return x
+}
+
+func (c *checker) conditionOperand(e syntax.Expr) ir.Expr {
+	if b, ok := unparen(e).(*syntax.Binary); ok && (b.Op == syntax.LAND || b.Op == syntax.LOR) {
+		return c.logicalBinary(b, c.conditionOperand)
+	}
 	if _, ok := unparen(e).(*syntax.NilLit); ok {
-		c.warnf(e.ExprPos(), "esta condición nunca se cumple; quítala o revisa la prueba")
 		return &ir.Const{T: ir.Bool, Text: "false"}
 	}
 	x := c.readShared(c.optionalExpr(e), e.ExprPos())
-	switch v := x.(type) {
-	case *ir.Const:
-		if v.Type() == ir.Bool {
-			if v.Text == "true" {
-				c.warnf(e.ExprPos(), "esta condición siempre se cumple; quítala o revisa la prueba")
-			} else {
-				c.warnf(e.ExprPos(), "esta condición nunca se cumple; quítala o revisa la prueba")
-			}
-		}
-	}
 	switch x.Type().Kind() {
 	case ir.KBool, ir.KInvalid, ir.KNever:
 		return x
@@ -47,7 +51,6 @@ func (c *checker) cond(e syntax.Expr) ir.Expr {
 		c.errf(e.ExprPos(), "la condición necesita un valor; usa una expresión con resultado")
 		return bad
 	}
-	c.warnf(e.ExprPos(), "esta condición siempre se cumple; quítala o revisa la prueba")
 	return &ir.AlwaysTrue{X: x}
 }
 
@@ -80,6 +83,19 @@ func (c *checker) logicalCond(e syntax.Expr) ir.Expr {
 	return x
 }
 
+func (c *checker) logicalBinary(e *syntax.Binary, operand func(syntax.Expr) ir.Expr) ir.Expr {
+	x := operand(e.X)
+	before := c.st.copy()
+	c.facts(e.X, e.Op == syntax.LAND)
+	y := operand(e.Y)
+	if c.logicalFacts == nil {
+		c.logicalFacts = map[*syntax.Binary]optionalFacts{}
+	}
+	c.logicalFacts[e] = optionalFacts{vars: c.st.known, fields: c.st.fields}
+	c.st = merge(before, c.st)
+	return &ir.Binary{Op: binOps[e.Op], X: x, Y: y, T: ir.Bool}
+}
+
 func optionalTruth(x ir.Expr) ir.Expr {
 	if o, ok := x.Type().(*ir.Optional); ok {
 		if o.Elem == ir.Bool {
@@ -92,6 +108,9 @@ func optionalTruth(x ir.Expr) ir.Expr {
 
 // optionalExpr conserva el tipo declarado para preguntas sobre presencia.
 func (c *checker) optionalExpr(e syntax.Expr) ir.Expr {
+	if ix, ok := unparen(e).(*syntax.Index); ok {
+		return c.index(ix)
+	}
 	if sel, ok := unparen(e).(*syntax.Selector); ok && !sel.Optional {
 		x := c.field(sel, true)
 		if unwrap, ok := x.(*ir.Unwrap); ok {
@@ -119,6 +138,9 @@ func (c *checker) innerPresence(v *ir.Var) bool {
 }
 
 func (c *checker) refineLocal(v *ir.Var) ir.Expr {
+	if narrowed := c.narrowed(fieldPlace{v: v}); narrowed != nil {
+		return &ir.VarRef{Var: narrowed}
+	}
 	var x ir.Expr = &ir.VarRef{Var: v}
 	if o, ok := v.Type.(*ir.Optional); ok && c.st.known[localPresence{v: v}] {
 		x = &ir.Unwrap{X: x}
@@ -232,6 +254,10 @@ func (c *checker) facts(e syntax.Expr, truth bool) {
 			c.presence(id, truth == (e.Op == syntax.NEQ))
 		} else if sel, ok := x.(*syntax.Selector); ok {
 			c.fieldPresence(sel, truth == (e.Op == syntax.NEQ))
+		} else if ix, ok := x.(*syntax.Index); ok {
+			if k, stable := c.readIndexPlace(ix); stable {
+				c.setFieldPresence(k, truth == (e.Op == syntax.NEQ))
+			}
 		}
 	}
 }
@@ -254,6 +280,46 @@ func (c *checker) syntaxFieldPlace(e syntax.Expr) (fieldPlace, bool) {
 	return fieldPlace{}, false
 }
 
+// A fixed index in a read-only array parameter denotes the same element at each read.
+func (c *checker) readIndexPlace(ix *syntax.Index) (fieldPlace, bool) {
+	key, ok := c.syntaxFieldPlace(ix.X)
+	if !ok || key.path != "" || !key.v.Param || key.v.Mode != "" || len(ix.More) != 0 {
+		return fieldPlace{}, false
+	}
+	if _, ok := key.v.Type.(*ir.Array); !ok {
+		return fieldPlace{}, false
+	}
+	index, stable := c.stableIndex(ix.At)
+	if !stable {
+		return fieldPlace{}, false
+	}
+	key.path = "[" + index + "]"
+	return key, true
+}
+
+func (c *checker) stableIndex(e syntax.Expr) (string, bool) {
+	switch n := unparen(e).(type) {
+	case *syntax.IntLit:
+		return strings.ReplaceAll(n.Text, "_", "") + n.Suffix, true
+	case *syntax.Ident:
+		if vi := c.lookup(n.Name); vi != nil && vi.fixed && ir.IsInt(vi.v.Type) {
+			return fmt.Sprintf("%p", vi.v), true
+		}
+		if k := c.constants[n.Name]; k != nil && k.T != nil && ir.IsInt(k.T) {
+			return n.Name, true
+		}
+	case *syntax.Binary:
+		if ir.IsInt(c.typeHint(n.X)) && ir.IsInt(c.typeHint(n.Y)) {
+			a, ok := c.stableIndex(n.X)
+			b, other := c.stableIndex(n.Y)
+			if ok && other {
+				return "(" + a + n.Op.String() + b + ")", true
+			}
+		}
+	}
+	return "", false
+}
+
 func (c *checker) fieldPresence(sel *syntax.Selector, present bool) {
 	x := c.field(sel, false)
 	f, ok := x.(*ir.FieldRef)
@@ -261,13 +327,17 @@ func (c *checker) fieldPresence(sel *syntax.Selector, present bool) {
 		return
 	}
 	v, path := place(f)
-	if v == nil || strings.Contains(path, "[]") || !f.Field.Fixed && (v.Param || v.Borrowed || v.IsView) {
+	if v == nil || strings.Contains(path, "[]") || !f.Field.Fixed && (v.Param && v.Mode != "" || v.Borrowed || v.IsView) {
 		return
 	}
+	c.setFieldPresence(fieldPlace{v, path}, present)
+}
+
+func (c *checker) setFieldPresence(key fieldPlace, present bool) {
 	if c.st.fields == nil {
 		c.st.fields = map[fieldPlace]bool{}
 	}
-	c.st.fields[fieldPlace{v, path}] = present
+	c.st.fields[key] = present
 }
 
 func (c *checker) presence(id *syntax.Ident, present bool) {
@@ -478,7 +548,13 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.ArrayLit:
 		return c.arrayLit(e, want)
 	case *syntax.Index:
-		return c.index(e)
+		x := c.index(e)
+		if x.Type().Kind() == ir.KOptional {
+			if key, ok := c.readIndexPlace(e); ok && c.st.fields[key] {
+				return &ir.Unwrap{X: x}
+			}
+		}
+		return x
 	case *syntax.RuneLit:
 		return &ir.Const{T: ir.Rune, Text: e.Value}
 	case *syntax.StringLit:
@@ -508,6 +584,13 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		if ir.ContainsRustType(x.Type()) {
 			c.errf(e.Pos, "el adaptador no conoce Clone para %s; mueve el valor o usa una función de la biblioteca", x.Type())
 			return bad
+		}
+		if x.Type().Kind() == ir.KFunction {
+			if !c.cloneCallback(x, e.Pos) {
+				c.errf(e.Pos, "el callback no puede clonarse; comprueba sus capturas o usa el original")
+				return bad
+			}
+			return &ir.Clone{X: x}
 		}
 		if !ir.IsCloneable(x.Type()) {
 			c.errf(e.Pos, "todavía no: clone de una función o de un valor que contiene funciones o Yield")
@@ -597,11 +680,11 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			c.errf(e.Pos, "el retorno tiene %d valores; revisa la firma de la función", len(e.Elems))
 			return bad
 		}
-		out := &ir.TupleValue{}
+		out := &ir.TupleValue{Prepared: true, ValueOrError: c.provenTuple(e)}
 		for i, v := range e.Elems {
 			x := c.expr(v, wantTuple.Elems[i])
 			c.assignable(x, wantTuple.Elems[i], v.ExprPos())
-			x = c.consume(x, "return", v.ExprPos())
+			x = c.consume(x, "la tupla", v.ExprPos())
 			out.Elems = append(out.Elems, x)
 		}
 		return out
@@ -744,16 +827,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 	op := binOps[e.Op]
 	switch e.Op {
 	case syntax.LAND, syntax.LOR:
-		x := c.logicalCond(e.X)
-		before := c.st.copy()
-		c.facts(e.X, e.Op == syntax.LAND)
-		y := c.logicalCond(e.Y)
-		if c.logicalFacts == nil {
-			c.logicalFacts = map[*syntax.Binary]optionalFacts{}
-		}
-		c.logicalFacts[e] = optionalFacts{vars: c.st.known, fields: c.st.fields}
-		c.st = merge(before, c.st)
-		return &ir.Binary{Op: op, X: x, Y: y, T: ir.Bool}
+		return c.logicalBinary(e, c.logicalCond)
 	case syntax.EQL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ:
 		nx, ny := unparen(e.X), unparen(e.Y)
 		_, nilX := nx.(*syntax.NilLit)
@@ -1073,11 +1147,6 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			c.errf(f.Pos, "main() no se llama: el programa arranca ahí")
 		}
 	case *syntax.Selector:
-		if !f.Associated && f.Name == "replace" {
-			if _, field := unparen(f.X).(*syntax.Selector); field && (len(e.Args) == 1 || !ir.IsText(c.typeHint(f.X))) {
-				return c.fieldReplace(e, f)
-			}
-		}
 		if f.Associated {
 			if c.languageName(f.X) == "Text" {
 				return c.textConvert(e, f)
@@ -1355,6 +1424,12 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			c.observeTaskArgument(arg, e.Pos)
 		}
 	}
+	if len(out.Prepare) > 0 && borrowsCallTemporary(out, fn.ReturnBorrow) {
+		return c.implicitCopy(out, e.Pos, "el resultado sobrevive al argumento temporal")
+	}
+	if _, async := out.Type().(*ir.Async); async && c.taskPositions != nil {
+		c.taskPositions[out] = e.Pos
+	}
 	return out
 }
 
@@ -1446,9 +1521,7 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 	if i.Type() != ir.Invalid && !ir.IsInt(i.Type()) {
 		c.errf(e.At.ExprPos(), "el índice debe ser entero, es %s", i.Type())
 	}
-	if k, ok := i.(*ir.Const); ok && strings.HasPrefix(k.Text, "-") {
-		c.errf(e.At.ExprPos(), "un índice no puede ser negativo (%s)", k.Text)
-	}
+	c.checkIndexSign(i, e.At.ExprPos())
 	if x.Type() == ir.UTF {
 		c.errf(e.Pos, "UTF se indexa por runas con rune()[i]; para las unidades, convierte a una codificación concreta")
 		return bad
@@ -1471,6 +1544,11 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 
 // typeHint solo consulta tipos conocidos; no evalúa ni consume expresiones.
 func (c *checker) typeHint(e syntax.Expr) ir.Type {
+	if key, ok := c.syntaxFieldPlace(e); ok {
+		if v := c.narrowed(key); v != nil {
+			return v.Type
+		}
+	}
 	if t := c.enumHint(e); t != nil {
 		return t
 	}
@@ -1816,6 +1894,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return ir.Rune
 		}
 		if a, ok := sharedContent(c.typeHint(e.X)).(*ir.Array); ok {
+			if o, ok := a.Elem.(*ir.Optional); ok {
+				if key, stable := c.readIndexPlace(e); stable && c.st.fields[key] {
+					return o.Elem
+				}
+			}
 			return a.Elem
 		}
 	case *syntax.ArrayLit:

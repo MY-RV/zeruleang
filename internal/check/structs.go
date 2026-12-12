@@ -276,6 +276,11 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 }
 
 func (c *checker) refinedField(x ir.Expr) ir.Expr {
+	if v, path := place(x); v != nil {
+		if binding := c.narrowed(fieldPlace{v, path}); binding != nil {
+			return &ir.VarRef{Var: binding}
+		}
+	}
 	if f, ok := x.(*ir.FieldRef); ok && f.Type().Kind() == ir.KOptional {
 		if v, path := place(f); v != nil && c.st.fields[fieldPlace{v, path}] {
 			return &ir.Unwrap{X: f}
@@ -327,7 +332,7 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 	}
 	v, path := place(x)
 	if v != nil {
-		c.invalidateFields(v)
+		c.invalidateFields(v, path)
 	}
 	if v == nil {
 		c.errf(p, "el préstamo exclusivo necesita una variable mutable")
@@ -539,28 +544,4 @@ func genericCopyField(t ir.Type) bool {
 		return genericCopyField(o.Elem)
 	}
 	return smallField(t)
-}
-
-func (c *checker) fieldReplace(call *syntax.Call, sel *syntax.Selector) ir.Expr {
-	field := c.placeExpr(sel.X)
-	if _, ok := field.(*ir.FieldRef); !ok {
-		c.errf(sel.Pos, "replace necesita un campo de struct")
-		return bad
-	}
-	if len(call.Args) != 1 {
-		c.errf(call.Pos, "replace pide un valor nuevo")
-		return bad
-	}
-	if v, path := place(field); v != nil {
-		c.usePath(v, path, sel.Pos)
-	}
-	c.fieldReassignment(field, sel.Pos)
-	value := c.expr(call.Args[0], field.Type())
-	c.assignable(value, field.Type(), call.Args[0].ExprPos())
-	value = c.consume(value, "el campo reemplazado", call.Args[0].ExprPos())
-	if v, path := place(field); v != nil {
-		c.useRoot(&varInfo{v: v}, sel.Pos)
-		c.usePath(v, path, sel.Pos)
-	}
-	return &ir.FieldReplace{X: field, Value: value}
 }

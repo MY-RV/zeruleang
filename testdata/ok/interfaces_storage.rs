@@ -26,7 +26,7 @@ pub(crate) trait Named: 'static {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named>;
     fn __zr_tmp_1(&self) -> &dyn Named;
     fn __zr_tmp_2(&mut self) -> &mut dyn Named;
-    fn name(&self) -> String;
+    fn name<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
     fn clone(&self) -> Self { self.__zr_tmp_0() }
@@ -35,7 +35,7 @@ impl Named for ::std::boxed::Box<dyn Named> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { Named::__zr_tmp_0(&**self) }
     fn __zr_tmp_1(&self) -> &dyn Named { &**self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Named { &mut **self }
-    fn name(&self) -> String { Named::name(&**self) }
+    fn name<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { Named::name(&**self) }
 }
 
 #[derive(Clone)]
@@ -58,7 +58,7 @@ impl Named for Person {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_1(&self) -> &dyn Named { self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Named { self }
-    fn name(&self) -> String { Person::name(self) }
+    fn name<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err(Person::name(self)) }
 }
 
 fn optional<__zr_tmp_3: Named + ?Sized>(x: &__zr_tmp_3) -> Option<::std::boxed::Box<dyn Named>> {
@@ -74,17 +74,17 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     let mut xs: Vec<::std::boxed::Box<dyn Named>> = vec![];
     { let __zr_tmp_4 = ::std::boxed::Box::new(Person { s: String::from("push") }); let __zr_tmp_5 = &mut (xs); __zr_tmp_5.push(__zr_tmp_4);  };
-    println!("{}", Named::name(::std::convert::AsRef::<dyn Named>::as_ref(&((xs)[(0) as usize]))));
+    println!("{}", (match &(Named::name(::std::convert::AsRef::<dyn Named>::as_ref(&((xs)[(0) as usize])))) { Ok(__zr_view_6) => *__zr_view_6, Err(__zr_owned_7) => &**__zr_owned_7 }));
     let x: Option<::std::boxed::Box<dyn Named>> = optional(&(Person { s: String::from("optional") }));
     if (x).is_some() {
-        println!("{}", Named::name(::std::convert::AsRef::<dyn Named>::as_ref((x).as_ref().unwrap())));
+        println!("{}", (match &(Named::name(::std::convert::AsRef::<dyn Named>::as_ref((x).as_ref().unwrap()))) { Ok(__zr_view_8) => *__zr_view_8, Err(__zr_owned_9) => &**__zr_owned_9 }));
     }
     let h: Holder = Holder { item: Some(::std::boxed::Box::new(Person { s: String::from("field") })) };
     let v: Option<::std::boxed::Box<dyn Named>> = h.item;
     if (v).is_some() {
-        println!("{}", Named::name(::std::convert::AsRef::<dyn Named>::as_ref((v).as_ref().unwrap())));
+        println!("{}", (match &(Named::name(::std::convert::AsRef::<dyn Named>::as_ref((v).as_ref().unwrap()))) { Ok(__zr_view_10) => *__zr_view_10, Err(__zr_owned_11) => &**__zr_owned_11 }));
     }
     let e: ::std::boxed::Box<dyn Named> = ::std::boxed::Box::new(Person { s: String::from("owned") });
     let moved: ::std::boxed::Box<dyn Named> = own(e);
-    println!("{}", Named::name(::std::convert::AsRef::<dyn Named>::as_ref(&moved)));
+    println!("{}", (match &(Named::name(::std::convert::AsRef::<dyn Named>::as_ref(&moved))) { Ok(__zr_view_12) => *__zr_view_12, Err(__zr_owned_13) => &**__zr_owned_13 }));
 }

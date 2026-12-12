@@ -10,7 +10,7 @@ add(a: i32, b: i32): i32 => a + b
 say() => stdo.line("arrow")
 main() {
  g := Grade.A
- copy := g // WARNING: solo renombra g
+ copy := g
  stdo.line("{g} {g().points} {Code.Ok()} {g.passing()} {g().title}")
  stdo.line("{copy.identity()} {copy.isA()} {Grade:best()}")
  for c in Color { stdo.line(c) }

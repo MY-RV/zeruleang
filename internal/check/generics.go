@@ -523,7 +523,15 @@ func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []s
 				continue
 			}
 			if s.group != nil {
-				if lit, ok := unparen(a).(*syntax.GroupLit); ok {
+				if spread, ok := unparen(a).(*syntax.Spread); ok {
+					if st, ok := c.typeHint(spread.X).(*ir.Struct); ok {
+						for j, name := range s.group.Names {
+							if f := st.FieldByName(name); f != nil {
+								inferType(s.group.Types[j], f.Type, sub)
+							}
+						}
+					}
+				} else if lit, ok := unparen(a).(*syntax.GroupLit); ok {
 					for _, f := range lit.Fields {
 						for j, n := range s.group.Names {
 							if f.Name == n {

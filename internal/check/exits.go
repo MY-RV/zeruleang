@@ -200,7 +200,7 @@ func (c *checker) ifValue(e *syntax.IfExpr, want ir.Type, required bool) ir.Expr
 	}
 	c.finishValue(ctx, body, explicit, e.Pos, "el if tiene un camino sin return (rama o else ausente)", !required)
 	c.closeReturn(ctx)
-	return c.finishViewExpr(ctx, &ir.BlockExpr{T: ctx.want, Label: ctx.label, Body: body, ValueOrError: valueOrErrorReturns(ctx)})
+	return c.finishBlockExpr(ctx, &ir.BlockExpr{T: ctx.want, Label: ctx.label, Body: body, ValueOrError: valueOrErrorReturns(ctx)})
 }
 func (c *checker) forExpr(e *syntax.ForExpr, want ir.Type) ir.Expr { return c.forValue(e, want, true) }
 func (c *checker) forValue(e *syntax.ForExpr, want ir.Type, required bool) ir.Expr {
@@ -401,14 +401,15 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 	}
 	target := c.blockScopes[len(c.blockScopes)-1]
 	targetDepth := len(c.blockScopes) - 1
-	if s.Function {
+	function := s.Function || s.Label != "" && c.fn.Label == s.Label && c.taskReturn == nil
+	if function {
 		if c.deferDepth > 0 {
 			c.errf(s.Pos, "defer# no cruza otro defer; usa defer sin #")
 		}
 		target = c.blockScopes[0]
 		targetDepth = 0
 	}
-	if s.Label != "" {
+	if s.Label != "" && !function {
 		found := false
 		for p := c.blockReturn; p != nil; p = p.outer {
 			if p.name == s.Label {

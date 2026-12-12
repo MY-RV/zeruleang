@@ -22,8 +22,8 @@ mod zr_rt {
     }
 }
 
-fn copy(xs: &[i32]) -> Vec<i32> {
-    return xs.to_vec();
+fn copy<'zr>(xs: &'zr [i32]) -> &'zr [i32] {
+    return xs;
 }
 
 fn append(mut xs: Vec<i32>) -> Vec<i32> {
@@ -41,8 +41,8 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let mut xs: Vec<i32> = vec![1, 2];
-    let owned: Vec<i32> = copy(&(xs));
-    let added: Vec<i32> = append(owned);
+    let owned = copy(&(xs));
+    let added: Vec<i32> = append((owned).to_owned());
     println!("{} {} {}", (xs)[(0) as usize], (added)[(0) as usize], ((added).len()));
     let mut words: Vec<String> = vec![String::from("ana"), String::from("bea")];
     for (i, word) in (&(words)).iter().enumerate() {
@@ -80,7 +80,7 @@ fn zr_main() {
     for v in (&(append(consumed))).iter() {
         println!("{}", (*v));
     }
-    for v in (&(copy(&(xs)))).iter() {
+    for v in (copy(&(xs))).iter() {
         println!("{}", (*v));
     }
 }

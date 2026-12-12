@@ -1,4 +1,4 @@
 import { Item } from "./models"
 interface Local { describe(): text }
 apply(x: Local): text => x.describe()
-itn run(): text => apply(Item { name: "local" })
+itn run(): text => apply(Item { name: "local" }) // WARNING: el dueño deja de vivir

@@ -1,0 +1,18 @@
+guardar(texto: *text): *() => text {
+  f := () => texto
+  g := clone f
+  stdo.line(f())
+  return g
+}
+
+main() {
+  f := () => 7
+  g := clone f
+  stdo.line("{f()} {g()}")
+  dato := "ana"
+  ver := () => dato.len()
+  copia := clone ver
+  stdo.line("{ver()} {copia()}")
+  usar := guardar("uno")
+  stdo.line(usar())
+}

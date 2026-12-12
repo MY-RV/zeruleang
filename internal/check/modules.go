@@ -22,6 +22,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	if len(files) == 0 {
 		return prog, nil
 	}
+	taskReturns := map[*ir.Func][]ir.Expr{}
 	cs := map[*syntax.File]*checker{}
 	rustTypes := map[string]*ir.Struct{}
 	declarations := map[*syntax.File]map[string]ir.Declaration{}
@@ -42,7 +43,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	for _, file := range files {
 		m := &ir.Module{Path: file.Path, Package: file.Package}
 		prog.Modules = append(prog.Modules, m)
-		c := &checker{module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
+		c := &checker{taskReturns: taskReturns, module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
 		c.rustTypes = rustTypes
 		c.variadicRefs = references
 		c.clonedParams = clonedParams
@@ -643,6 +644,23 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		helper.owner.module.Funcs = append(helper.owner.module.Funcs, helper.fn)
 		prog.Funcs = append(prog.Funcs, helper.fn)
 		funcDecls[helper.fn] = helper.decl
+	}
+	// Once return origins stabilize, report copies made by the concrete
+	// interface adapters at the method that requires them.
+	for _, iface := range prog.Interfaces {
+		warned := map[*ir.Func]bool{}
+		for _, owner := range iface.Implementors {
+			for i, method := range iface.MethodSets[owner] {
+				want := iface.Methods[i].ReturnBorrow
+				origin := methodOrigin(method)
+				if want != nil && method.ReturnBorrow.ForSignature(want) != method.ReturnBorrow && !warned[origin] {
+					warned[origin] = true
+					if d := funcDecls[origin]; d != nil {
+						references.owners[origin.Module].warnf(d.Pos, "el resultado de %s se clona porque no proviene del préstamo de la interfaz %s; usa el método concreto para conservar la vista", method.Name, iface.Name)
+					}
+				}
+			}
+		}
 	}
 	for _, file := range files {
 		prog.Funcs = append(prog.Funcs, cs[file].module.Defaults...)

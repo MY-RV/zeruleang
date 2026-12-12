@@ -94,56 +94,63 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	ctx.depth--
 	out.Label = ctx.label
 	for _, b := range s.Branches {
-		branch := &ir.SwitchBranch{Else: b.Else, Member: -1}
+		branch := &ir.SwitchBranch{Else: b.Else}
 		c.push()
 		c.blockScopes = append(c.blockScopes, c.freshName("branch"))
 		loanCount := len(c.loans)
 		c.st = before.copy()
-		matchType := b.MatchType
-		if matchType == nil && t.Kind() == ir.KUnion {
-			matchType = c.bareUnionCase(b)
-		}
 		if b.Else {
 			if hasElse {
 				c.errf(b.Pos, "else repetido; escríbelo una vez")
 			}
 			hasElse = true
 
-		} else if matchType != nil {
-			mt := c.resolveType(matchType)
-			if u, ok := t.(*ir.Union); ok {
-				for i, m := range u.Members {
-					if m.Type == mt && m.Literal == nil {
-						branch.Member = i
-					}
-				}
-				if branch.Member < 0 {
-					c.errf(b.Pos, "%s no es un caso de esta unión", mt)
-				} else {
-					key := fmt.Sprintf("union:%d", branch.Member)
-					if seen[key] {
-						c.errf(b.Pos, "clave repetida en switch; quita el duplicado")
-					}
-					seen[key] = true
-					name := b.Binding
-					if name == "" {
-						name = c.freshName("case")
-					}
-					v := c.declare(name, b.Pos, mt, true)
-					v.Borrowed = true
-					branch.Binding = v
-					if id, ok := unparen(s.Subject).(*syntax.Ident); b.MatchType == nil && ok {
-						c.scope.vars[id.Name] = c.scope.vars[name]
-					}
-					if v, path := place(out.Subject); v != nil {
-						c.loans = append(c.loans, loan{v: v, path: path, mode: ""})
-					}
-				}
-			} else {
-				c.errf(b.Pos, "una rama tipada necesita una unión")
-			}
 		} else {
 			for _, k := range b.Keys {
+				if u, ok := t.(*ir.Union); ok {
+					if te := c.unionCaseType(k); te != nil {
+						mt := c.resolveType(te)
+						index := -1
+						for i, m := range u.Members {
+							if m.Type == mt && m.Literal == nil {
+								index = i
+								break
+							}
+						}
+						if index < 0 {
+							c.errf(k.ExprPos(), "%s no es un caso de esta unión", mt)
+							continue
+						}
+						key := fmt.Sprintf("union:%d", index)
+						if seen[key] {
+							c.errf(k.ExprPos(), "clave repetida en switch; quita el duplicado")
+						}
+						seen[key] = true
+						branch.Members = append(branch.Members, index)
+						if len(b.Keys) == 1 {
+							v := c.declare(c.freshName("case"), b.Pos, mt, true)
+							v.Borrowed = true
+							branch.Binding = v
+							if key, ok := c.syntaxFieldPlace(s.Subject); ok && sharedAccessOf(out.Subject) == nil {
+								c.scope.narrowed = map[fieldPlace]*ir.Var{key: v}
+								if key.path == "" {
+									v.Name = key.v.Name
+									c.loans = append(c.loans, loan{v: key.v})
+								} else {
+									if c.st.unionFields == nil {
+										c.st.unionFields = map[fieldPlace]*ir.Var{}
+									}
+									c.st.unionFields[key] = v
+								}
+							}
+						}
+						continue
+					}
+				}
+				if _, ok := k.(*syntax.TypeExpr); ok {
+					c.errf(k.ExprPos(), "una rama de tipo necesita una unión")
+					continue
+				}
 				var x ir.Expr
 				// Como Java: en un switch de enum basta el nombre del caso (High =>).
 				if en, ok := t.(*ir.Enum); ok {
@@ -270,24 +277,47 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		}
 		out.Rescue = nil
 	}
-	return c.finishViewExpr(ctx, out)
+	return c.finishBlockExpr(ctx, out)
 }
 
-func (c *checker) bareUnionCase(b *syntax.SwitchBranch) *syntax.TypeExpr {
-	if len(b.Keys) != 1 {
+func (c *checker) unionCaseType(key syntax.Expr) *syntax.TypeExpr {
+	if t, ok := key.(*syntax.TypeExpr); ok {
+		return t
+	}
+	name, ok := switchPath(key)
+	if !ok {
 		return nil
 	}
-	te := arrayTypeExpr(b.Keys[0])
-	if te == nil {
-		return nil
+	short, _ := qualifiedType(name)
+	_, primitive := ir.Lookup(short)
+	if primitive || c.structs[name] != nil || c.enums[name] != nil || c.interfaces[name] != nil || c.aliases[name] != nil {
+		return &syntax.TypeExpr{Pos: key.ExprPos(), Name: name}
 	}
-	n := te
-	for n.Elem != nil {
-		n = n.Elem
+	return nil
+}
+
+func switchPath(e syntax.Expr) (string, bool) {
+	switch e := unparen(e).(type) {
+	case *syntax.Ident:
+		return e.Name, true
+	case *syntax.Selector:
+		if !e.Associated && !e.Optional {
+			if prefix, ok := switchPath(e.X); ok {
+				return prefix + "." + e.Name, true
+			}
+		}
 	}
-	_, primitive := ir.Lookup(n.Name)
-	if primitive || c.structs[n.Name] != nil || c.enums[n.Name] != nil || c.interfaces[n.Name] != nil || c.aliases[n.Name] != nil {
-		return te
+	return "", false
+}
+
+func (c *checker) narrowed(key fieldPlace) *ir.Var {
+	for scope := c.scope; scope != nil; scope = scope.parent {
+		if v := scope.narrowed[key]; v != nil {
+			if key.path != "" && v.Borrowed && c.st.unionFields[key] != v {
+				return nil
+			}
+			return v
+		}
 	}
 	return nil
 }
@@ -368,17 +398,11 @@ func (c *checker) switchHint(s *syntax.SwitchExpr) ir.Type {
 	}
 	for _, b := range s.Branches {
 		old := c.scope
-		if _, ok := c.typeHint(s.Subject).(*ir.Union); ok {
-			matchType, name := b.MatchType, b.Binding
-			if matchType == nil {
-				matchType = c.bareUnionCase(b)
-				if id, ok := unparen(s.Subject).(*syntax.Ident); ok {
-					name = id.Name
+		if _, ok := c.typeHint(s.Subject).(*ir.Union); ok && len(b.Keys) == 1 {
+			if t := c.unionCaseType(b.Keys[0]); t != nil {
+				if key, ok := c.syntaxFieldPlace(s.Subject); ok {
+					c.scope = &scope{parent: old, vars: map[string]*varInfo{}, narrowed: map[fieldPlace]*ir.Var{key: {Type: c.resolveType(t)}}}
 				}
-			}
-			if matchType != nil {
-				c.scope = &scope{parent: old, vars: map[string]*varInfo{}}
-				bind(name, c.resolveType(matchType))
 			}
 		}
 		if b.Value != nil {

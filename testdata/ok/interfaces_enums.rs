@@ -15,7 +15,7 @@ pub(crate) trait Named: 'static {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named>;
     fn __zr_tmp_1(&self) -> &dyn Named;
     fn __zr_tmp_2(&mut self) -> &mut dyn Named;
-    fn name(&self) -> String;
+    fn name<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
     fn clone(&self) -> Self { self.__zr_tmp_0() }
@@ -24,7 +24,7 @@ impl Named for ::std::boxed::Box<dyn Named> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { Named::__zr_tmp_0(&**self) }
     fn __zr_tmp_1(&self) -> &dyn Named { &**self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Named { &mut **self }
-    fn name(&self) -> String { Named::name(&**self) }
+    fn name<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { Named::name(&**self) }
 }
 
 pub(crate) trait Match: 'static {
@@ -99,14 +99,14 @@ impl Named for Rating {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_1(&self) -> &dyn Named { self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Named { self }
-    fn name(&self) -> String { Rating::name(*self) }
+    fn name<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err(Rating::name(*self)) }
 }
 
 impl Named for Label {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_1(&self) -> &dyn Named { self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Named { self }
-    fn name(&self) -> String { Label::name(self) }
+    fn name<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err(Label::name(self)) }
 }
 
 impl Match for Rating {
@@ -117,7 +117,7 @@ impl Match for Rating {
     fn optional(&self, other: &Option<Rating>) -> bool { Rating::optional(*self, other) }
 }
 
-fn show<__zr_tmp_10: Named + ?Sized>(x: &__zr_tmp_10) -> String {
+fn show<'zr, __zr_tmp_10: Named + ?Sized>(x: &'zr __zr_tmp_10) -> ::std::result::Result<&'zr str, String> {
     return Named::name(x);
 }
 
@@ -130,10 +130,10 @@ fn optional<__zr_tmp_12: Match + ?Sized>(x: &__zr_tmp_12, other: Rating) -> bool
 }
 
 fn main() {
-    println!("{}", show(&(Rating::Good)));
+    println!("{}", (match &(show(&(Rating::Good))) { Ok(__zr_view_13) => *__zr_view_13, Err(__zr_owned_14) => &**__zr_owned_14 }));
     let values: Vec<::std::boxed::Box<dyn Named>> = vec![::std::boxed::Box::new(Rating::Bad), ::std::boxed::Box::new(Label { text: String::from("label") })];
     for value in (&(values)).iter() {
-        println!("{}", Named::name(::std::convert::AsRef::<dyn Named>::as_ref(value)));
+        println!("{}", (match &(Named::name(::std::convert::AsRef::<dyn Named>::as_ref(value))) { Ok(__zr_view_15) => *__zr_view_15, Err(__zr_owned_16) => &**__zr_owned_16 }));
     }
     println!("{}", same(&(Rating::Good), Rating::Good));
     println!("{}", optional(&(Rating::Bad), Rating::Bad));

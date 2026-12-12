@@ -190,7 +190,7 @@ func (e *emitter) textCall(x *ir.StringCall, c ctx) string {
 			return e.textOwned(code, x.T)
 		}
 		return code
-	case "push", "pop", "tryPop", "tryPopStart", "clear", "reserve", "cap":
+	case "push", "pop", "tryPop", "clear", "reserve", "cap":
 		return e.textMutation(x, c)
 	}
 	input := "(" + e.text8(x.X) + ")"
@@ -248,12 +248,8 @@ func (e *emitter) textMutation(x *ir.StringCall, c ctx) string {
 	}
 	b.WriteString("let " + recv + " = " + mut + "(" + place + "); ")
 	switch x.Name {
-	case "pop", "tryPop", "tryPopStart":
-		method := "text_pop"
-		if x.Name == "tryPopStart" {
-			method = "text_pop_start"
-		}
-		value := "crate::" + e.textModule + "::Utf::" + method + "(" + recv + ")"
+	case "pop", "tryPop":
+		value := "crate::" + e.textModule + "::Utf::text_pop(" + recv + ")"
 		b.WriteString(e.popValue(value, x.Name, "texto vacío") + " }")
 		return e.valueAdapt(b.String(), x.T, c)
 	}
@@ -400,7 +396,6 @@ const textRuntime = `
         fn from_text(s:&str)->Self;
         fn text_push(&mut self,s:&str);
         fn text_pop(&mut self)->Option<char>;
-        fn text_pop_start(&mut self)->Option<char>;
         fn text_cap(&self)->usize;
         fn text_clear(&mut self);
         fn text_reserve(&mut self,n:usize);
@@ -410,7 +405,6 @@ const textRuntime = `
         fn from_text(s:&str)->Self {s.to_string()}
         fn text_push(&mut self,s:&str){push8(self,s)}
         fn text_pop(&mut self)->Option<char>{pop8(self)}
-        fn text_pop_start(&mut self)->Option<char>{let c=self.chars().next()?;drop(self.drain(..c.len_utf8()));Some(c)}
         fn text_cap(&self)->usize{self.capacity()}
         fn text_clear(&mut self){self.clear()}
         fn text_reserve(&mut self,n:usize){self.reserve(n)}
@@ -420,7 +414,6 @@ const textRuntime = `
         fn from_text(s:&str)->Self {Self(s.encode_utf16().map(u16::to_ne_bytes).collect())}
         fn text_push(&mut self,s:&str){push16(self,s)}
         fn text_pop(&mut self)->Option<char>{pop16(self)}
-        fn text_pop_start(&mut self)->Option<char>{let c=self.runes().next()?;drop(self.0.drain(..c.len_utf16()));Some(c)}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
@@ -430,7 +423,6 @@ const textRuntime = `
         fn from_text(s:&str)->Self {Self(s.chars().map(encode32).collect())}
         fn text_push(&mut self,s:&str){push32(self,s)}
         fn text_pop(&mut self)->Option<char>{pop32(self)}
-        fn text_pop_start(&mut self)->Option<char>{if self.0.is_empty(){None}else{Some(decode32(&self.0.remove(0)))}}
         fn text_cap(&self)->usize{self.0.capacity()}
         fn text_clear(&mut self){self.0.clear()}
         fn text_reserve(&mut self,n:usize){self.0.reserve(n)}

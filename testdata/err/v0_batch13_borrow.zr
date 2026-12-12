@@ -1,0 +1,28 @@
+masLargo(a: text, b: text): text {
+  if a.len() >= b.len() { return a }
+  return b
+}
+
+main() {
+  a := "corto"
+  b := "más largo"
+  vista := masLargo(a, b)
+  b.push("!") // ERROR: b tiene una vista prestada activa
+  a.push("!") // ERROR: a tiene una vista prestada activa
+  stdo.line(vista)
+}
+
+struct Holder { f: () => i32 }
+identidad(h: Holder): Holder => h
+temporal() {
+  vista := identidad(Holder { f: () => 1 }) // ERROR: el resultado prestado no puede clonarse
+  stdo.line(vista.f())
+}
+
+aplicar(f: (s: text) => text, s: text): text => f(s)
+prueba() {
+  nombre := "ana"
+  vista := aplicar((s) => s, nombre)
+  nombre.push("!") // ERROR: nombre tiene una vista prestada activa
+  stdo.line(vista)
+}

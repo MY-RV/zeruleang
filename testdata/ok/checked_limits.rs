@@ -318,22 +318,12 @@ fn zr_main() {
                     },
                 }
             } else {
-                match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                    crate::zr_rt::fail(&("no").to_string());
-                })) {
-                    Ok(__zr_tmp_95) => {
-                        unreachable!()
-                    },
-                    Err(__zr_tmp_96) => {
-                        let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_96.as_ref()) };
-                        break '__zr_blk_90 0;
-                    },
-                }
+                crate::zr_rt::fail(&("no").to_string());
             }
         }
     };
     println!("{}", value);
-    let last: i32 = ('__zr_blk_97: {
+    let last: i32 = ('__zr_blk_94: {
     match 1 {
         1 => {
             match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
@@ -341,36 +331,36 @@ fn zr_main() {
                     crate::zr_rt::fail(&("valor").to_string());
                 }
             })) {
-                Ok(__zr_tmp_99) => {
+                Ok(__zr_tmp_96) => {
                     unreachable!()
                 },
-                Err(__zr_tmp_100) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_100.as_ref()) };
-                    break '__zr_blk_97 6;
+                Err(__zr_tmp_97) => {
+                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_97.as_ref()) };
+                    break '__zr_blk_94 6;
                 },
             }
         },
         _ => {
-            enum __zr_flow_101<Value, Exit0> {
+            enum __zr_flow_98<Value, Exit0> {
                 Value(Value),
                 Exit0(Exit0),
             }
-            match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_101<(), i32> {
-                __zr_flow_101::Value({
+            match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_98<(), i32> {
+                __zr_flow_98::Value({
                     {
-                        return __zr_flow_101::Exit0(0);
+                        return __zr_flow_98::Exit0(0);
                     }
                 })
             })) {
-                Ok(__zr_flow_101::Value(__zr_tmp_102)) => {
+                Ok(__zr_flow_98::Value(__zr_tmp_99)) => {
                     unreachable!()
                 },
-                Ok(__zr_flow_101::Exit0(__zr_tmp_102)) => {
-                    break '__zr_blk_97 __zr_tmp_102;
+                Ok(__zr_flow_98::Exit0(__zr_tmp_99)) => {
+                    break '__zr_blk_94 __zr_tmp_99;
                 },
-                Err(__zr_tmp_103) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_103.as_ref()) };
-                    break '__zr_blk_97 6;
+                Err(__zr_tmp_100) => {
+                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_100.as_ref()) };
+                    break '__zr_blk_94 6;
                 },
             }
         },
