@@ -804,7 +804,7 @@ async fn zr_main() {
     };
     let (value, err, taskErr) = (match (crate::zr_rt::any(vec![functionError], ::std::option::Option::take)).wait().await { ::std::result::Result::Ok(__zr_value_14) => (Some(__zr_value_14.0), Some(__zr_value_14.1), None), ::std::result::Result::Err(__zr_error_15) => (None, None, Some(__zr_error_15)) });
     if !(taskErr).is_some() {
-        println!("{}", ((value).unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        println!("{}", ((value).as_ref().unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
         println!("{}", ((err).as_ref().unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     }
     let empty: Vec<crate::zr_rt::Task<i32>> = vec![];

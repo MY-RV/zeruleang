@@ -1,6 +1,7 @@
 package rust
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -11,10 +12,14 @@ func viewLifetime(b, result *ir.BorrowResult) string {
 	if b.Static || len(b.Sources) == 0 {
 		return "'static"
 	}
-	if len(result.Sources) == 1 {
+	if result == nil || result.Fields == nil || len(result.Sources) == 1 {
 		return "'zr"
 	}
-	return "'zr_" + strconv.Itoa(b.Sources[0]+1)
+	name := "'zr"
+	for _, source := range b.Sources {
+		name += "_" + strconv.Itoa(source+1)
+	}
+	return name
 }
 
 func (e *emitter) viewReturnType(t ir.Type, b, result *ir.BorrowResult) string {
@@ -58,6 +63,16 @@ func (e *emitter) viewType(t ir.Type, lifetime string, mixed bool) string {
 	return ref
 }
 
+func (e *emitter) borrowedValue(x ir.Expr) string {
+	if x.Type().Kind() == ir.KStruct {
+		switch x.(type) {
+		case *ir.FieldRef, *ir.Index:
+			return "&(" + e.readPlace(x) + ")"
+		}
+	}
+	return e.expr(x, view)
+}
+
 func (e *emitter) viewReturn(x ir.Expr, b *ir.BorrowResult) string {
 	if b == nil || x.Type() == ir.Never {
 		return e.expr(x, owned)
@@ -66,6 +81,8 @@ func (e *emitter) viewReturn(x ir.Expr, b *ir.BorrowResult) string {
 		return e.expr(x, view)
 	}
 	switch x := x.(type) {
+	case *ir.GroupViews:
+		return e.adaptGroupViews(e.groupViews(x, viewStorage), x.Type().(*ir.Group), x.Result, b)
 	case *ir.ViewBlock:
 		code := e.expr(x.X, natural)
 		if g, ok := x.Type().(*ir.Group); ok {
@@ -87,7 +104,7 @@ func (e *emitter) viewReturn(x ir.Expr, b *ir.BorrowResult) string {
 		if x.Mixed {
 			return e.expr(x.X, viewStorage)
 		}
-		code := e.expr(x.X, view)
+		code := e.borrowedValue(x.X)
 		if b.Mixed {
 			code = "::std::result::Result::Ok(" + code + ")"
 		}
@@ -102,6 +119,57 @@ func (e *emitter) viewReturn(x ir.Expr, b *ir.BorrowResult) string {
 		return "::std::result::Result::Err(" + code + ")"
 	}
 	return code
+}
+
+// Group assignment may mix existing owned variables with borrowed locals.
+func (e *emitter) destructureValue(s *ir.Destructure, context ctx) string {
+	g, ok := s.Value.Type().(*ir.Group)
+	if !ok {
+		return e.expr(s.Value, context)
+	}
+	var source *ir.BorrowResult
+	switch x := s.Value.(type) {
+	case *ir.Call:
+		source = x.Func.ReturnBorrow
+	case *ir.GroupViews:
+		source = x.Result
+	case *ir.GroupValue:
+		fields := make([]*ir.BorrowResult, len(g.Types))
+		for i, field := range x.Elems {
+			switch value := field.(type) {
+			case *ir.ViewValue:
+				fields[i] = &ir.BorrowResult{Mixed: value.Mixed}
+			case *ir.VarRef:
+				if value.Var.IsView {
+					fields[i] = &ir.BorrowResult{Mixed: value.Var.MixedView}
+				}
+			}
+		}
+		source = &ir.BorrowResult{Fields: fields}
+	default:
+		return e.expr(s.Value, context)
+	}
+	var dest *ir.BorrowResult
+	for i, v := range s.Vars {
+		if v.IsView {
+			if dest == nil {
+				dest = &ir.BorrowResult{Fields: make([]*ir.BorrowResult, len(s.Vars))}
+			}
+			dest.Fields[i] = &ir.BorrowResult{Mixed: v.MixedView}
+		}
+	}
+	if dest == nil {
+		return e.expr(s.Value, owned)
+	}
+	return e.adaptGroupViews(e.expr(s.Value, viewStorage), g, source, dest)
+}
+
+func (e *emitter) groupViews(x *ir.GroupViews, c ctx) string {
+	want := x.Result
+	if c == owned {
+		want = nil
+	}
+	return e.adaptGroupViews(e.expr(x.Call, viewStorage), x.Type().(*ir.Group), x.Call.Func.ReturnBorrow, want)
 }
 
 func sameViewStorage(a, b *ir.BorrowResult) bool {
@@ -146,7 +214,7 @@ func (e *emitter) adaptGroupViews(code string, g *ir.Group, from, to *ir.BorrowR
 			values[i] = "::std::result::Result::Ok(" + names[i] + ")"
 		}
 	}
-	return "{ let " + tupleCode(names) + " = " + code + "; " + tupleCode(values) + " }"
+	return "(match " + code + " { " + tupleCode(names) + " => " + tupleCode(values) + " })"
 }
 
 func (e *emitter) ownView(code string, t ir.Type) string {
@@ -166,6 +234,9 @@ func (e *emitter) mixedView(code string, t ir.Type, c ctx, local bool) string {
 		target = "&(" + code + ")"
 	}
 	borrowedResult, valueResult := "*"+borrowed, "&**"+value
+	if !ir.IsText(t) && t.Kind() != ir.KArray {
+		valueResult = value
+	}
 	if t == ir.UTF {
 		valueResult = value + ".as_utf()"
 	}
@@ -183,10 +254,31 @@ func (e *emitter) mixedView(code string, t ir.Type, c ctx, local bool) string {
 
 func (e *emitter) viewSignature(f *ir.Func, params []string, generic string) (string, string) {
 	borrow := f.ReturnBorrow
-	lifetimes := []string{}
+	// A space may return individual fields with different, overlapping sets
+	// of origins. Each input must outlive every field that might borrow it.
+	var lifetimes []string
+	bounds := map[int][]string{}
+	for _, field := range borrow.Fields {
+		if field == nil || len(field.Sources) < 2 {
+			continue
+		}
+		lifetime := viewLifetime(field, borrow)
+		if !slices.Contains(lifetimes, lifetime) {
+			lifetimes = append(lifetimes, lifetime)
+			for _, source := range field.Sources {
+				bounds[source] = append(bounds[source], lifetime)
+			}
+		}
+	}
 	for _, source := range borrow.Sources {
 		lifetime := viewLifetime(&ir.BorrowResult{Sources: []int{source}}, borrow)
-		lifetimes = append(lifetimes, lifetime)
+		declaration := lifetime
+		if len(bounds[source]) > 0 {
+			declaration += ": " + strings.Join(bounds[source], " + ")
+		}
+		if !slices.Contains(lifetimes, declaration) {
+			lifetimes = append(lifetimes, declaration)
+		}
 		index := source
 		if f.Receiver != nil {
 			index++
@@ -220,7 +312,7 @@ func (e *emitter) localView(v *ir.Var, x ir.Expr) string {
 		}
 	}
 	if !v.MixedView {
-		return e.expr(x, view)
+		return e.borrowedValue(x)
 	}
 	borrowed := false
 	switch x := x.(type) {
@@ -236,13 +328,17 @@ func (e *emitter) localView(v *ir.Var, x ir.Expr) string {
 			}
 			borrowed = true
 		}
+	case *ir.Invoke:
+		if x.T.ReturnBorrow != nil {
+			return e.expr(x, viewStorage)
+		}
 	case *ir.StringCall:
 		borrowed = x.View
 	case *ir.VarRef, *ir.FieldRef, *ir.Index, *ir.Unwrap, *ir.Slice, *ir.ConstantRef:
 		borrowed = true
 	}
 	if borrowed {
-		return "::std::result::Result::Ok(" + e.expr(x, view) + ")"
+		return "::std::result::Result::Ok(" + e.borrowedValue(x) + ")"
 	}
 	return "::std::result::Result::Err(" + e.expr(x, owned) + ")"
 }

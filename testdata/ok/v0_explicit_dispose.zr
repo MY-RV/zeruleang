@@ -1,0 +1,69 @@
+struct File { name: text }
+File.[dispose]() { stdo.line("close {name}") }
+struct Remote { name: text }
+Remote.[dispose]() {
+  done := async { return 1 }
+  done.wait()
+  stdo.line("close {name}")
+}
+late(file: *File) {
+  defer file.dispose()
+  stdo.line(file.name)
+}
+main() {
+  a := File { name: "first" }
+  a.dispose()
+  b := File { name: "later" }
+  late(b)
+  c := Remote { name: "network" }
+  defer c.dispose()
+  stdo.line(c.name)
+  d := Remote { name: "now" }
+  d.dispose()
+  withReceipt()
+  fields()
+  blockForm()
+  disjoint()
+  once(File { name: "once" })
+}
+
+struct Handled {}
+Handled.[dispose](): Async<i32> => async { return 8 }
+withReceipt() {
+  h := Handled {}
+  receipt := h.dispose()
+  n, err := receipt.wait()
+  if err == nil { stdo.line(n) }
+}
+
+struct Connection { remote: Remote }
+fields() {
+  box := Connection { remote: Remote { name: "field" } }
+  defer box.remote.dispose()
+  stdo.line(box.remote.name)
+}
+
+blockForm() {
+  f := File { name: "block" }
+  defer {
+    stdo.line(f.name)
+    f.dispose()
+  }
+  stdo.line("before")
+}
+
+struct Files { first: File; second: File }
+disjoint() {
+  files := Files { first: File { name: "left" }, second: File { name: "right" } }
+  defer files.first.dispose()
+  defer { stdo.line(files.second.name); files.second.dispose() }
+  defer { stdo.line(files.first.name); stdo.line("reading") }
+}
+
+once(file: *File) {
+  for {
+    defer# file.dispose()
+    break
+  }
+  stdo.line(file.name)
+}

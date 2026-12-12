@@ -282,7 +282,7 @@ fn arrayPops() {
     let (nilLast, nilLastErr) = (match { let __zr_tmp_35 = &mut (optional); __zr_tmp_35.pop().ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_36) => (Some(__zr_value_36), None), ::std::result::Result::Err(__zr_error_37) => (None, Some(__zr_error_37)) });
     let (nilFirst, nilFirstErr) = (match { let __zr_tmp_38 = &mut (optional); (if __zr_tmp_38.is_empty() { None } else { Some(__zr_tmp_38.remove(0)) }).ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_39) => (Some(__zr_value_39), None), ::std::result::Result::Err(__zr_error_40) => (None, Some(__zr_error_40)) });
     if !(nilLastErr).is_some() && !(nilFirstErr).is_some() {
-        println!("array try nil {} {}", !((nilLast).unwrap()).is_some(), !((nilFirst).unwrap()).is_some());
+        println!("array try nil {} {}", !((nilLast).as_ref().unwrap()).is_some(), !((nilFirst).as_ref().unwrap()).is_some());
     }
     let (none, noneErr) = (match { let __zr_tmp_41 = &mut (optional); __zr_tmp_41.pop().ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_42) => (Some(__zr_value_42), None), ::std::result::Result::Err(__zr_error_43) => (None, Some(__zr_error_43)) });
     println!("array optional empty {} {}", !(none).is_some(), (noneErr).is_some());

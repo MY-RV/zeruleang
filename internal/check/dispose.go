@@ -1,0 +1,314 @@
+package check
+
+import (
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
+
+// Record possible implicit cleanups now, and check their effects after the
+// whole-program wait analysis has resolved calls (including callbacks).
+type cleanupSite struct {
+	fn     *ir.Func
+	erased ir.Type
+	pos    syntax.Pos
+}
+
+func (c *checker) recordCleanup(t ir.Type, pos syntax.Pos) {
+	c.recordPlaceCleanup(t, pos, fieldPlace{}, false)
+}
+
+// Bind erased types to the concrete types that reach them, including generic
+// forwarding chains. An owned parameter of T can drop its caller's value.
+func cleanupBindings(prog *ir.Program) map[ir.Type][]ir.Type {
+	out := map[ir.Type][]ir.Type{}
+	add := func(key, typ ir.Type) {
+		if key == typ || key == nil || typ == nil {
+			return
+		}
+		for _, t := range out[key] {
+			if t == typ {
+				return
+			}
+		}
+		out[key] = append(out[key], typ)
+	}
+	for _, fn := range prog.Funcs {
+		ir.Walk(fn.Body, func(node any) bool {
+			var f *ir.Func
+			switch x := node.(type) {
+			case *ir.Call:
+				f = x.Func
+			case *ir.FuncRef:
+				f = x.Func
+			case *ir.InterfaceValue:
+				add(x.Interface, x.X.Type())
+			}
+			if f != nil && f.Origin != nil {
+				for i, t := range f.TypeArgs {
+					if i < len(f.Origin.TypeParams) {
+						add(f.Origin.TypeParams[i], t)
+					}
+				}
+				if owner, ok := f.Owner.(*ir.Struct); ok && owner.Base != nil {
+					for i, t := range owner.Args {
+						add(owner.Base.TypeParams[i], t)
+					}
+				}
+			}
+			return true
+		})
+	}
+	return out
+}
+
+func (c *checker) checkAutomaticCleanups(bindings map[ir.Type][]ir.Type, waits map[*ir.Func]bool) {
+	var pending []cleanupSite
+	for site := range c.autoCleanups {
+		pending = append(pending, site)
+	}
+	reported := map[syntax.Pos]bool{}
+	for len(pending) > 0 {
+		site := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		if site.fn != nil {
+			_, receipt := site.fn.Ret.(*ir.Async)
+			if (receipt || waits[site.fn]) && !reported[site.pos] {
+				reported[site.pos] = true
+				c.errf(site.pos, "[dispose] no puede esperar en la limpieza automática; llama dispose() antes de salir")
+			}
+			continue
+		}
+		// The lexical place was already checked while collecting this site.
+		probe := *c
+		probe.st = &state{}
+		probe.autoCleanups = map[cleanupSite]bool{}
+		for _, t := range bindings[site.erased] {
+			probe.recordCleanup(t, site.pos)
+		}
+		for found := range probe.autoCleanups {
+			if !c.autoCleanups[found] {
+				c.autoCleanups[found] = true
+				pending = append(pending, found)
+			}
+		}
+	}
+}
+
+func (c *checker) recordPlaceCleanup(t ir.Type, pos syntax.Pos, place fieldPlace, exiting bool) {
+	if c.autoCleanups == nil || c.st == nil || c.st.dead {
+		return
+	}
+	active := map[ir.Type]bool{}
+	var record func(ir.Type, fieldPlace)
+	record = func(t ir.Type, p fieldPlace) {
+		if t == nil || active[t] {
+			return
+		}
+		if p.v != nil {
+			m, moved := c.st.holes[p.v][p.path]
+			if p.path == "" {
+				m, moved = c.st.moved[p.v]
+			}
+			if moved && !m.partial && (m.copy == nil || !m.copy.Clone) {
+				return
+			}
+			if exiting {
+				for key, take := range c.st.scheduled {
+					if key.place == p && take.to != "" && !take.partial {
+						return
+					}
+				}
+			}
+			if p.path == "" {
+				if present, ok := c.st.known[localPresence{v: p.v}]; ok && !present {
+					return
+				}
+			} else if present, ok := c.st.fields[p]; ok && !present {
+				return
+			}
+		}
+		active[t] = true
+		defer delete(active, t)
+		switch t := t.(type) {
+		case *ir.TypeParam, *ir.Interface:
+			c.autoCleanups[cleanupSite{erased: t, pos: pos}] = true
+		case *ir.Struct:
+			base := t
+			if base.Base != nil {
+				base = base.Base
+			}
+			if f := base.Protocols["[dispose]"]; f != nil {
+				c.autoCleanups[cleanupSite{fn: f, pos: pos}] = true
+			}
+			for _, field := range t.Fields {
+				child := fieldPlace{p.v, field.Name}
+				if p.path != "" {
+					child.path = p.path + "." + field.Name
+				}
+				record(field.Type, child)
+			}
+		case *ir.Enum:
+			if f := c.methods[t]["[dispose]"]; f != nil {
+				c.autoCleanups[cleanupSite{fn: f, pos: pos}] = true
+			}
+		case *ir.Optional:
+			record(t.Elem, p)
+		case *ir.Array:
+			record(t.Elem, fieldPlace{})
+		case *ir.Tuple:
+			for _, elem := range t.Elems {
+				record(elem, fieldPlace{})
+			}
+		case *ir.Union:
+			for _, member := range t.Members {
+				record(member.Type, p)
+			}
+		case *ir.Result:
+			record(t.Elem, p)
+		case *ir.Ref:
+			record(t.Elem, fieldPlace{})
+		case *ir.Async:
+			record(t.Elem, fieldPlace{})
+		}
+	}
+	record(t, place)
+}
+
+func (c *checker) recordLocalCleanup(v *ir.Var, pos syntax.Pos, exiting bool) {
+	if v.IsView || v.Borrowed || v.Param && v.Mode != "*" || c.st.initialization[v] == unassigned {
+		return
+	}
+	c.recordPlaceCleanup(v.Type, pos, fieldPlace{v, ""}, exiting)
+}
+
+// The same place may be captured for different exits. Reads and takes are
+// recorded on the current control-flow path, in registration order.
+type deferredPlace struct {
+	place  fieldPlace
+	target string
+}
+
+func (c *checker) pendingDisposeUse(p fieldPlace) bool {
+	for key := range c.st.scheduled {
+		if p.v == key.place.v && overlap(p.path, key.place.path) {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *checker) deferTargetDepth(target string) int {
+	for i, label := range c.blockScopes {
+		if target == label {
+			return i
+		}
+	}
+	for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
+		if ctx.label == target {
+			return ctx.depth
+		}
+	}
+	return -1
+}
+
+func (c *checker) retainDeferUse(place fieldPlace, target string, move movedAt, pos syntax.Pos) {
+	depth := c.deferTargetDepth(target)
+	for key, old := range c.st.scheduled {
+		if key.place.v != place.v || !overlap(key.place.path, place.path) {
+			continue
+		}
+		// A deeper exit runs first. Equal exits drain newest first.
+		oldDepth := c.deferTargetDepth(key.target)
+		if move.to != "" && depth >= oldDepth || old.to != "" && oldDepth > depth {
+			c.errf(pos, "%s tiene un defer pendiente; ordena las limpiezas para usar el valor antes de dispose()", place.v.Name)
+			return
+		}
+	}
+	if c.st.scheduled == nil {
+		c.st.scheduled = map[deferredPlace]movedAt{}
+	}
+	key := deferredPlace{place, target}
+	if prior := c.st.scheduled[key]; prior.to == "" || move.to != "" {
+		c.st.scheduled[key] = move
+	}
+	if move.to != "" {
+		place.v.DeferredTake = true
+	}
+}
+
+// Staged call arguments are absent from Captures. Record only live places,
+// preserving disjoint field paths within a captured struct.
+func (c *checker) retainDeferredReads(d *ir.Defer, pos syntax.Pos) {
+	live := map[*ir.Var]bool{}
+	for _, v := range d.Captures {
+		live[v] = true
+	}
+	for _, v := range d.Moves {
+		delete(live, v)
+	}
+	add := func(v *ir.Var, path string) {
+		if live[v] {
+			c.retainDeferUse(fieldPlace{v, path}, d.Target, movedAt{}, pos)
+		}
+	}
+	ir.Walk(d.Body, func(node any) bool {
+		switch x := node.(type) {
+		case *ir.FieldRef:
+			if v, path := place(x); v != nil {
+				add(v, path)
+				return false
+			}
+		case *ir.VarRef:
+			add(x.Var, "")
+		case *ir.Assign:
+			add(x.Var, "")
+		case *ir.Destructure:
+			if !x.Declare {
+				for _, v := range x.Vars {
+					add(v, "")
+				}
+			}
+		}
+		return true
+	})
+}
+
+func (c *checker) scheduleDispose(x ir.Expr, target string, pos syntax.Pos) {
+	v, path := place(x)
+	// Check the ownership transfer at registration, then apply its effects only
+	// to paths on which this scope actually drains the registered call.
+	live, frames := c.st, c.failureFrames
+	c.st, c.failureFrames = live.copy(), nil
+	c.st.scheduled = nil // the transfer occurs at target, not now
+	c.consume(x, "dispose()", pos)
+	m := c.st.moved[v]
+	if path != "" {
+		m = c.st.holes[v][path]
+		if field := structField(x); field != nil {
+			field.NeedsSlot = true
+		}
+	}
+	c.st, c.failureFrames = live, frames
+	c.retainDeferUse(fieldPlace{v, path}, target, m, pos)
+}
+
+func applyScheduled(st *state, target string) {
+	for key, take := range st.scheduled {
+		if key.target != target {
+			continue
+		}
+		delete(st.scheduled, key)
+		if take.to == "" {
+			continue
+		}
+		p := key.place
+		if p.path == "" {
+			st.moved[p.v] = take
+		} else {
+			if st.holes[p.v] == nil {
+				st.holes[p.v] = map[string]movedAt{}
+			}
+			st.holes[p.v][p.path] = take
+		}
+	}
+}

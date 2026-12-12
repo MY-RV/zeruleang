@@ -35,7 +35,7 @@ struct Flags {
 
 fn show(xs: &[Option<i32>]) {
     for (i, value) in (xs).iter().enumerate() {
-        println!("{}: {}", i, ((*value)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        println!("{}: {}", i, (value).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     }
 }
 
@@ -52,13 +52,13 @@ fn zr_main() {
         (xs)[__zr_tmp_5] = __zr_tmp_4;
     }
     show(&(xs));
-    let value: Option<i32> = (xs)[(0) as usize];
+    let value: Option<i32> = ((xs)[(0) as usize]).clone();
     if (value).is_some() {
         println!("{}", (value).unwrap() + 10);
     }
     for v in (&(xs)).iter() {
-        if ((*v)).is_some() {
-            println!("{}", ((*v)).unwrap() + 1);
+        if (v).is_some() {
+            println!("{}", (v).unwrap() + 1);
         }
     }
     let content: Vec<Option<String>> = vec![Some(String::from("one")), None];
@@ -68,22 +68,23 @@ fn zr_main() {
     }
     println!("{}", ((content)[(0) as usize]).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let points: Vec<Option<Point>> = vec![Some(Point { x: 7 }), None];
-    let p: Option<Point> = (points)[(0) as usize];
+    let p: Option<Point> = ((points)[(0) as usize]).clone();
     if (p).is_some() {
+        let original: i32 = (p).as_ref().unwrap().x;
         let q: Point = (p).unwrap();
-        println!("{} {}", (p).as_ref().unwrap().x, q.x);
+        println!("{} {}", original, q.x);
     }
     let mut flags: Flags = Flags { active: None, count: None };
     let flags2: Flags = flags.clone();
     println!("{} {}", (flags.active).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (flags2.count).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     flags.active = Some(false);
-    if (flags.active) == Some(true) {
+    if (flags.active).unwrap_or(false) {
         println!("error");
     } else {
         println!("false");
     }
     flags.active = Some(true);
-    if (flags.active) == Some(true) {
+    if (flags.active).unwrap_or(false) {
         println!("true");
     }
     let outer: Option<Vec<Option<i32>>> = Some(vec![None, Some(9)]);

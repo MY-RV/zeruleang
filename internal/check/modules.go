@@ -37,6 +37,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	constantDecls := map[*ir.Constant]*constantInfo{}
 	interfaceDecls := map[*ir.Interface]*syntax.InterfaceDecl{}
 	clonedParams := map[clonedParameter]bool{}
+	viewCopies := map[viewCopySite]bool{}
 	waitedTaskParams := map[*ir.Func]map[int]bool{}
 	for _, file := range files {
 		m := &ir.Module{Path: file.Path, Package: file.Package}
@@ -45,6 +46,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		c.rustTypes = rustTypes
 		c.variadicRefs = references
 		c.clonedParams = clonedParams
+		c.viewCopies = viewCopies
 		c.waitedTaskParams = waitedTaskParams
 		references.owners[m] = c
 		c.constants = map[string]*ir.Constant{}
@@ -583,8 +585,8 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		c := cs[file]
 		headerErrs[c] = append([]syntax.Error(nil), c.errs...)
 	}
-	for pass := 0; pass <= len(prog.Funcs); pass++ {
-		previousClones := len(clonedParams)
+	for {
+		previousClones, previousViews := len(clonedParams), len(viewCopies)
 		changed := false
 		for _, file := range files {
 			c := cs[file]
@@ -592,6 +594,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			c.concreteChanged = false
 			c.taskEffectsChanged = false
 			c.taskPositions = map[ir.Expr]syntax.Pos{}
+			c.autoCleanups = map[cleanupSite]bool{}
 			for _, fn := range c.module.Funcs {
 				if fn.Bridge != nil {
 					continue
@@ -632,7 +635,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				helper.owner.taskPositions[task] = pos
 			}
 		}
-		if !changed && len(clonedParams) == previousClones {
+		if !changed && len(clonedParams) == previousClones && len(viewCopies) == previousViews {
 			break
 		}
 	}
@@ -649,11 +652,13 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		cs[file].taskWarnings(cs[file].module.Funcs)
 	}
 	cleanupWaits, blockingWaits := ir.BlockingWaits(prog)
+	cleanups := cleanupBindings(prog)
 	for _, file := range files {
 		cs[file].checkSharedWaits(blockingWaits)
 	}
 	for _, file := range files {
 		c := cs[file]
+		c.checkAutomaticCleanups(cleanups, cleanupWaits)
 		for use := range c.stringableUses {
 			if ir.FuncWaits(use.method) {
 				c.errf(use.pos, "todavía no: [text] que espera mediante Stringable; usa el tipo concreto")
@@ -663,8 +668,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			if fn.Bridge != nil {
 				continue
 			}
-			if fn.Name == "[dispose]" && cleanupWaits[fn] {
-				c.errf(funcDecls[fn].Pos, "[dispose] no puede esperar; espera en un método normal antes de salir del scope")
+			if fn.Name == "[dispose]" {
+				_, receipt := fn.Ret.(*ir.Async)
+				fn.ExplicitCleanupOnly = receipt || cleanupWaits[fn]
 			} else if fn.Waits && (fn.Protocol && fn.Name != "[call]" && fn.Name != "[text]" || fn.Name == "next" && fn.Owner != nil) {
 				c.errf(funcDecls[fn].Pos, "todavía no: este protocolo espera; espera primero en una función normal")
 			}
@@ -817,6 +823,9 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 	base := owner
 	if st, ok := owner.(*ir.Struct); ok && st.Base != nil {
 		base = st.Base
+	}
+	if name == "dispose" && !associated && c.methods[base]["[dispose]"] != nil {
+		name = "[dispose]"
 	}
 	f := c.methods[base][name]
 	if !associated && c.extensions[base][name] != nil {

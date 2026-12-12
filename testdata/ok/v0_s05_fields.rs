@@ -238,14 +238,14 @@ fn zr_main() {
     let mut optional: Option<User> = Some(User { nick: Some(String::from("nested")), count: Some(8), part: Part { name: String::from("inside") }, fixed: String::from("constant") });
     if (optional).is_some() {
         keep(((optional).as_ref().unwrap().nick).clone());
-        keepCount((optional).as_ref().unwrap().count);
+        keepCount(((optional).as_ref().unwrap().count).clone());
         (optional).as_mut().unwrap().nick = None;
         (optional).as_mut().unwrap().count = None;
         println!("{} {}", !((optional).as_ref().unwrap().nick).is_some(), !((optional).as_ref().unwrap().count).is_some());
     }
     let mut rows: Vec<User> = vec![User { nick: Some(String::from("row")), count: Some(9), part: Part { name: String::from("row") }, fixed: String::from("constant") }];
     keep(((rows)[(0) as usize].nick).clone());
-    keepCount((rows)[(0) as usize].count);
+    keepCount(((rows)[(0) as usize].count).clone());
     {
         let __zr_tmp_2 = None;
         let __zr_tmp_3 = (0) as usize;

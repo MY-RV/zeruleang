@@ -17,8 +17,6 @@ main() {
   stdo.line(b > a)
   stdo.line(a == 10i64)
   stdo.line(a != b)
-  stdo.line(2u8 & 3u16)
-  stdo.line(2u8 << 2u16)
   assigned: i64 = a
   assigned = a + 1
   stdo.line(assigned)

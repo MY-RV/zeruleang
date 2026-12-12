@@ -32,7 +32,7 @@ pub(crate) trait Match: 'static {
     fn __zr_tmp_4(&self) -> &dyn Match;
     fn __zr_tmp_5(&mut self) -> &mut dyn Match;
     fn same(&self, other: Rating) -> bool;
-    fn optional(&self, other: Option<Rating>) -> bool;
+    fn optional(&self, other: &Option<Rating>) -> bool;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Match> {
     fn clone(&self) -> Self { self.__zr_tmp_3() }
@@ -42,7 +42,7 @@ impl Match for ::std::boxed::Box<dyn Match> {
     fn __zr_tmp_4(&self) -> &dyn Match { &**self }
     fn __zr_tmp_5(&mut self) -> &mut dyn Match { &mut **self }
     fn same(&self, other: Rating) -> bool { Match::same(&**self, other) }
-    fn optional(&self, other: Option<Rating>) -> bool { Match::optional(&**self, other) }
+    fn optional(&self, other: &Option<Rating>) -> bool { Match::optional(&**self, other) }
 }
 
 #[derive(Clone)]
@@ -76,7 +76,7 @@ impl Rating {
         return self == other;
     }
 
-    fn optional(self, other: Option<Rating>) -> bool {
+    fn optional(self, other: &Option<Rating>) -> bool {
         return (other).is_some();
     }
 }
@@ -114,7 +114,7 @@ impl Match for Rating {
     fn __zr_tmp_4(&self) -> &dyn Match { self }
     fn __zr_tmp_5(&mut self) -> &mut dyn Match { self }
     fn same(&self, other: Rating) -> bool { Rating::same(*self, other) }
-    fn optional(&self, other: Option<Rating>) -> bool { Rating::optional(*self, other) }
+    fn optional(&self, other: &Option<Rating>) -> bool { Rating::optional(*self, other) }
 }
 
 fn show<__zr_tmp_10: Named + ?Sized>(x: &__zr_tmp_10) -> String {
@@ -126,7 +126,7 @@ fn same<__zr_tmp_11: Match + ?Sized>(x: &__zr_tmp_11, other: Rating) -> bool {
 }
 
 fn optional<__zr_tmp_12: Match + ?Sized>(x: &__zr_tmp_12, other: Rating) -> bool {
-    return Match::optional(x, Some(other)) && !Match::optional(x, None);
+    return Match::optional(x, &Some(other)) && !Match::optional(x, &None);
 }
 
 fn main() {

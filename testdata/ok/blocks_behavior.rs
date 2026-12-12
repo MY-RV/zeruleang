@@ -731,7 +731,7 @@ async fn zr_main() {
         }
     } { ::std::result::Result::Ok(__zr_value_54) => (Some(__zr_value_54), None), ::std::result::Result::Err(__zr_error_55) => (None, Some(__zr_error_55)) });
     if !(partialErr).is_some() {
-        println!("{} {}", ((partial).unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (partialErr).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        println!("{} {}", ((partial).as_ref().unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (partialErr).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     }
     let (quietValue, quietErr) = (match {
         let __zr_origin_56 = crate::zr_rt::origin();
@@ -751,7 +751,7 @@ async fn zr_main() {
         }
     } { ::std::result::Result::Ok(__zr_value_62) => (Some(__zr_value_62), None), ::std::result::Result::Err(__zr_error_63) => (None, Some(__zr_error_63)) });
     if !(quietErr).is_some() {
-        println!("{}", ((quietValue).unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        println!("{}", ((quietValue).as_ref().unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     }
     let (n, e) = (match {
         let __zr_origin_64 = crate::zr_rt::origin();
@@ -889,7 +889,7 @@ async fn zr_main() {
         }
     } { ::std::result::Result::Ok(__zr_value_113) => (Some(__zr_value_113), None), ::std::result::Result::Err(__zr_error_114) => (None, Some(__zr_error_114)) });
     if !(ve).is_some() {
-        println!("{} {}", ((v).unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (ve).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        println!("{} {}", ((v).as_ref().unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (ve).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     }
     let t: crate::zr_rt::Task<Option<i32>> = {
         crate::zr_rt::launch_task!(move || async move {

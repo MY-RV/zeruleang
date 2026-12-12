@@ -41,13 +41,13 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let mut b: Option<bool> = None;
-    if (b) == Some(true) {
+    if (b).unwrap_or(false) {
         println!("incorrecto");
     } else {
         println!("nil: false");
     }
     b = Some(false);
-    if (b) == Some(true) {
+    if (b).unwrap_or(false) {
         println!("incorrecto");
     } else {
         println!("false: false");
@@ -56,23 +56,23 @@ fn zr_main() {
         println!("presente: {}", (b).unwrap());
     }
     b = Some(true);
-    if (b) == Some(true) {
+    if (b).unwrap_or(false) {
         println!("true: true");
     }
-    while (b) == Some(true) {
+    while (b).unwrap_or(false) {
         println!("vuelta");
         b = Some(false);
     }
-    println!("{}", !((b) == Some(true)));
-    if (b) == Some(true) || true {
+    println!("{}", !((b).unwrap_or(false)));
+    if (b).unwrap_or(false) || true {
         println!("or");
     }
-    if (b) == Some(true) && true {
+    if (b).unwrap_or(false) && true {
         println!("incorrecto");
     }
     let values: Vec<Option<bool>> = vec![None, Some(false), Some(true)];
     for v in (&(values)).iter() {
-        if ((*v)) == Some(true) {
+        if (v).unwrap_or(false) {
             println!("sí");
         } else {
             println!("no");
@@ -87,7 +87,7 @@ fn zr_main() {
     if (err).is_some() {
         return;
     }
-    if (value) == Some(true) {
+    if (value).unwrap_or(false) {
         println!("incorrecto");
     } else {
         println!("valor false");

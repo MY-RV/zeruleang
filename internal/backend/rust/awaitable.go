@@ -35,7 +35,13 @@ func (e *emitter) awaitableBound(f *ir.Function, mode string, send bool) string 
 		binder = "for<'cb> "
 		args = strings.ReplaceAll(args, "&", "&'cb ")
 	}
-	return binder + "crate::zr_rt::" + trait + "<" + args + ", " + e.rustType(f.Ret, false) + ">"
+	ret := e.rustType(f.Ret, false)
+	if f.ReturnBorrow != nil {
+		args = strings.ReplaceAll(args, "UtfView<'_>", "UtfView<'cb>")
+		binder = "for<'cb> "
+		ret = e.viewType(f.Ret, "'cb", true)
+	}
+	return binder + "crate::zr_rt::" + trait + "<" + args + ", " + ret + ">"
 }
 
 func (e *emitter) awaitableBox(f *ir.Function, mode string, send, local bool) string {
@@ -66,13 +72,14 @@ func (e *emitter) awaitableReference(x *ir.FuncRef) string {
 		names = append(names, name)
 		ps = append(ps, name+": "+e.paramType(p))
 	}
-	call := "(" + e.functionReference(x) + ")(" + strings.Join(names, ", ") + ")"
+	call := "(" + e.functionTarget(x) + ")(" + strings.Join(names, ", ") + ")"
+	if ir.FuncWaits(x.Func) {
+		call += ".await"
+	}
+	call = e.adaptBorrowedResult(call, x.T.Ret, x.Func.ReturnBorrow, x.T.ReturnBorrow)
 	if x.RustCallback && x.AwaitableSend {
 		// A newly owned argument outlives this call. Rust validates Send and
 		// borrows of concrete parameter types when checking the native bound.
-		if ir.FuncWaits(x.Func) {
-			call += ".await"
-		}
 		return "(::std::boxed::Box::new(move |" + e.awaitableParameters(x.T.Params, ps) + "| -> crate::zr_rt::ArrowFuture<'static, " + e.rustType(x.T.Ret, false) + "> { ::std::boxed::Box::pin(async move { " + call + " }) }) as " + e.awaitableBox(x.T, x.T.Mode, true, true) + ")"
 	}
 	if x.AwaitableSend && len(x.T.Params) == 0 {

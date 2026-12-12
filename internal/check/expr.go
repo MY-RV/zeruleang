@@ -685,6 +685,10 @@ func (c *checker) ident(e *syntax.Ident) ir.Expr {
 }
 
 func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
+	if op := binOps[e.Op]; bitOperator(op) {
+		c.errf(e.Pos, "el operador %s no está en v0; usa un método normal", op)
+		return bad
+	}
 	if e.Op == syntax.IDENTICAL {
 		x, y := c.expr(e.X, ir.Invalid), c.expr(e.Y, ir.Invalid)
 		if x.Type() == ir.Invalid || y.Type() == ir.Invalid {
@@ -869,8 +873,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		return bad
 	}
 
-	bits := op == "&" || op == "|" || op == "^" || op == "<<" || op == ">>"
-	if !(ir.IsNumeric(t) && (!bits || ir.IsInt(t)) || (t == ir.String && op == "+")) {
+	if !(ir.IsNumeric(t) || t == ir.String && op == "+") {
 		c.errf(e.Pos, "%s no aplica a %s", op, t)
 		return bad
 	}
@@ -1216,6 +1219,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		return bad
 	}
 
+	if fn.CopyBorrowResult {
+		c.warnf(e.Pos, "el resultado se clona porque la firma no identifica un único préstamo; usa un método concreto para conservar la vista")
+	}
 	out := &ir.Call{Func: fn, Receiver: recv}
 	native, inline := fn.Bridge.(*adapter.Call)
 	if inline {
@@ -1223,6 +1229,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		out.Site, out.File = ir.SourcePos{Line: pos.Line, Col: pos.Col}, c.module.Path
 	}
 	argument := func(x ir.Expr, mode string, p syntax.Pos) ir.Expr {
+		if mode != "*" && root(x) == nil {
+			c.recordCleanup(x.Type(), p)
+		}
 		if _, ok := x.(*ir.MutableTemp); ok {
 			return x
 		}
@@ -1258,11 +1267,18 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				mode = "&"
 			}
 			c.checkLoans(v, path, mode, p)
-			c.loans = append(c.loans, loan{v, path, mode})
+			c.loans = append(c.loans, loan{v: v, path: path, mode: mode})
 		}
 		return x
 	}
-	if recv != nil {
+	if recv != nil && fn.Name == "[dispose]" {
+		v, _ := place(recv)
+		if v != nil && (v.IsView || v.Borrowed || v.Param && v.Mode != "*" || indexed(recv) || v.Type.Kind() == ir.KRef) {
+			c.errf(e.Pos, "dispose necesita el dueño; entrega el valor con * o sácalo de su contenedor")
+		} else if c.deferringCall != e || v == nil {
+			out.Receiver = c.consume(recv, "dispose()", e.Pos)
+		}
+	} else if recv != nil {
 		out.Receiver = argument(recv, fn.Receiver.Mode, e.Fun.ExprPos())
 	}
 	for i, slot := range slots {
@@ -1292,7 +1308,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			wantParam = ir.Invalid
 		}
 		if ft, ok := wantParam.(*ir.Function); ok {
-			wantParam = ir.FunctionOf(ft.Params, ft.Ret, param.Mode)
+			wantParam = ir.FunctionWithResult(ft.Params, ft.Ret, param.Mode, ft.BorrowedReturn)
 		}
 		var x ir.Expr
 		if param.Mode == "*" {
@@ -1548,7 +1564,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				}
 				ps = append(ps, &ir.Var{Type: c.paramType(p.Type), Mode: p.Type.Mark})
 			}
-			return ir.FunctionOf(ps, c.resolveType(e.Ret), "")
+			return c.functionType(ps, e.Ret, "")
 		}
 		return ir.Invalid
 	case *syntax.Ident:
@@ -1562,7 +1578,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			if len(fn.TypeParams) > 0 {
 				return ir.Invalid
 			}
-			return ir.FunctionOf(fn.Params, fn.Ret, "")
+			return ir.FunctionWithResult(fn.Params, fn.Ret, "", fn.ReturnBorrow != nil && fn.ReturnBorrow.Fields == nil)
 		}
 		if c.fn != nil && c.fn.Receiver != nil {
 			if st, ok := c.fn.Owner.(*ir.Struct); ok {

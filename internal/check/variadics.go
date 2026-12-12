@@ -57,7 +57,7 @@ func (c *checker) variadicArgs(args []syntax.Expr, p *ir.Var, owner string) ir.E
 			c.borrowArrow(x, arg.ExprPos())
 			if v, path := place(x); v != nil {
 				c.checkLoans(v, path, p.VariadicMode, arg.ExprPos())
-				c.loans = append(c.loans, loan{v, path, p.VariadicMode})
+				c.loans = append(c.loans, loan{v: v, path: path, mode: p.VariadicMode})
 			}
 		}
 		inputParam := &ir.Var{Type: x.Type(), Mode: p.VariadicMode, Generic: p.VariadicGeneric && !isSpread}

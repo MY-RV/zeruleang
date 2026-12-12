@@ -77,6 +77,22 @@ func (e *emitter) blockContents(b *ir.Block) {
 			e.stmt(s)
 		}
 	}
+	if !target {
+		// An inner defer may take a variable bound in this outer scope.
+		for _, v := range directLocals(b.Stmts) {
+			if !v.DeferredTake || e.storageNames[v] != "" {
+				continue
+			}
+			if e.storageNames == nil {
+				e.storageNames = map[*ir.Var]string{}
+			}
+			n := e.fresh("live")
+			e.storageNames[v], e.hoisted[v] = n, true
+			e.line("let mut %s: crate::zr_rt::Live<%s> = crate::zr_rt::Live(::std::option::Option::None);", n, e.localType(v.Type))
+			defer delete(e.storageNames, v)
+			defer delete(e.hoisted, v)
+		}
+	}
 	if target {
 		if e.plainDefers(b, targets) {
 			return
@@ -609,7 +625,7 @@ func (e *emitter) deferredFrame(locals []*ir.Var, actions []*deferAction, stack 
 				// cursor loans never borrow the guard itself.
 				continue
 			}
-			if local[v] {
+			if local[v] || v.DeferredTake && e.storageNames[v] != "" {
 				add("&mut "+e.storageNames[v], func(n string) { e.storageNames[v] = "(*" + n + ")" })
 				continue
 			}

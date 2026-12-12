@@ -1,0 +1,25 @@
+type Parts = { title: &text, size: usize }
+interface Label {
+  parts(): Parts
+  first(): &text
+  pick(other: text): &text
+}
+
+struct Entry { title: text }
+Entry.parts(): Parts => ({ title: title[..], size: title.len() })
+Entry.first(): text => title[..]
+Entry.pick(other: text): text => other[..]
+
+show(item: Label, other: text) {
+  parts := item.parts()
+  stdo.line("{parts.title} {parts.size}")
+  label := item.first()
+  stdo.line(label)
+  separate := item.pick(other) // WARNING: el resultado se clona
+  stdo.line(separate)
+}
+
+main() {
+  item := Entry { title: "uno" }
+  show(item, "dos")
+}

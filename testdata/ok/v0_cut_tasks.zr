@@ -1,0 +1,21 @@
+struct Gate { ready: bool }
+struct File { name: text }
+File.[dispose]() { stdo.line("dispose {name}") }
+
+pending(gate: *ref Gate) {
+  file := File { name: "pendiente" }
+  defer stdo.line("defer {file.name}")
+  lock(gate) { gate.ready = true }
+  for gate.ready {}
+}
+
+main() {
+  a := ref(Gate { ready: false })
+  b := ref(Gate { ready: false })
+  aa := ref(a)
+  bb := ref(b)
+  async pending(ref(aa)) // WARNING: tarea huérfana
+  thread pending(ref(bb)) // WARNING: tarea huérfana
+  for !a.ready || !b.ready {}
+  defer stdo.line("fin")
+}

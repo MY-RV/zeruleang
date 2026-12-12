@@ -79,7 +79,7 @@ pub(crate) enum __zr_union_5 {
     Case1,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) enum __zr_union_6 {
     Case0(Option<i32>),
     Case1,
@@ -175,11 +175,11 @@ fn itemsLen(x: &__zr_union_5) -> usize {
 });
 }
 
-fn maybe(x: __zr_union_6) -> String {
+fn maybe(x: &__zr_union_6) -> String {
     return ('__zr_blk_2: {
-    match &(x) {
+    match x {
         __zr_union_6::Case0(n) => {
-            break '__zr_blk_2 format!("{}", ((*n)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+            break '__zr_blk_2 format!("{}", (n).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
         },
         __zr_union_6::Case1 => {
             break '__zr_blk_2 String::from("none");
@@ -211,7 +211,7 @@ fn zr_main() {
     println!("{}", itemsLen(&xs));
     let value: Option<i32> = None;
     let optional: __zr_union_6 = __zr_union_6::Case0(value);
-    println!("{}", maybe(optional));
+    println!("{}", maybe(&optional));
     let mut h: Holder = Holder { shape: __zr_union_1::Case0(Circle { name: String::from("round"), radius: 2 }), tag: 0 };
     match &(h.shape) {
         __zr_union_1::Case0(c) => {

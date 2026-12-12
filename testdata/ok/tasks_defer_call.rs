@@ -601,7 +601,7 @@ async fn zr_main() {
         let (__zr_tmp_16, __zr_tmp_17) = (match ((*__zr_live_3)).wait_copy().await { ::std::result::Result::Ok(__zr_value_18) => (Some(__zr_value_18), None), ::std::result::Result::Err(__zr_error_19) => (None, Some(__zr_error_19)) });
         __zr_live_4.0 = ::std::option::Option::Some(__zr_tmp_16);
         __zr_live_5.0 = ::std::option::Option::Some(__zr_tmp_17);
-        let mut __zr_task_arg_11 = (*__zr_live_4);
+        let mut __zr_task_arg_11 = __zr_live_4.0.take().unwrap();
         __zr_scope_10.state.1 = ::std::option::Option::Some((__zr_task_arg_11,));
         println!("body");
     }).await;

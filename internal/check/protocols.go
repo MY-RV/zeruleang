@@ -6,10 +6,22 @@ import (
 	"strings"
 )
 
-var operatorProtocol = map[string]string{"+": "[+]", "-": "[-]", "*": "[*]", "/": "[/]", "%": "[%]", "&": "[&]", "|": "[|]", "^": "[^]", "<<": "[<<]", ">>": "[>>]"}
+var operatorProtocol = map[string]string{"+": "[+]", "-": "[-]", "*": "[*]", "/": "[/]", "%": "[%]"}
+
+func bitOperator(op string) bool {
+	switch strings.TrimSuffix(op, "=") {
+	case "&", "|", "^", "<<", ">>":
+		return true
+	}
+	return false
+}
 
 func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 	n := fn.Name
+	if op := strings.Trim(n, "[]"); bitOperator(op) {
+		c.errf(p, "el operador %s no está en v0; usa un método normal", op)
+		return
+	}
 	self := selfType(fn.Owner)
 	valid := true
 	if len(fn.TypeParams) > 0 || fn.Associated {
@@ -24,7 +36,8 @@ func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 	case "[iterator]":
 		valid = len(fn.Params) == 0 && fn.Ret != ir.Void && fn.Receiver.Mode == ""
 	case "[dispose]":
-		valid = len(fn.Params) == 0 && fn.Ret == ir.Void && fn.Receiver.Mode == ""
+		_, receipt := fn.Ret.(*ir.Async)
+		valid = len(fn.Params) == 0 && (fn.Ret == ir.Void || receipt) && fn.Receiver.Mode == ""
 	case "[call]":
 		return
 	case "[[]]":
@@ -221,10 +234,6 @@ func (c *checker) compoundWant(t ir.Type, op string) ir.Type {
 }
 
 func (c *checker) compoundValue(t ir.Type, op string, value ir.Expr, p syntax.Pos) ir.Expr {
-	if ir.IsFloat(t) && (op == "&=" || op == "|=" || op == "^=" || op == "<<=" || op == ">>=") {
-		c.errf(p, "%s no aplica a %s", op, t)
-	}
-
 	if op != "=" && op != "" {
 		if fn := c.method(t, operatorProtocol[op[:len(op)-1]], false); fn != nil && len(fn.Params) == 1 {
 			if fn.Params[0].Mode == "*" {

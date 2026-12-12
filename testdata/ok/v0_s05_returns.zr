@@ -1,0 +1,5 @@
+pick(a: text, b: text, choose: bool): text {
+  if choose { return a.trim() }
+  return b.trim()
+}
+main() { stdo.line(pick(" hola ", " adiós ", true)) }

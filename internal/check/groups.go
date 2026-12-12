@@ -360,7 +360,7 @@ func makeBad(n int) []ir.Expr {
 	return xs
 }
 func (c *checker) groupLocal(s *syntax.DeclStmt, x ir.Expr, g *ir.Group) ir.Stmt {
-	x = c.consume(x, s.Name, s.Pos)
+	x = c.keepGroupFields(c.consume(x, s.Name, s.Pos), nil, s.Value.ExprPos())
 	v := c.declare(s.Name, s.Pos, g, s.Fixed)
 	binding := &ir.GroupValue{T: g}
 	if s.Name != "_" {
@@ -376,7 +376,7 @@ func (c *checker) groupLocal(s *syntax.DeclStmt, x ir.Expr, g *ir.Group) ir.Stmt
 		vars = append(vars, field)
 		binding.Elems = append(binding.Elems, &ir.VarRef{Var: field})
 		b, loans := c.groupFieldView(x, i)
-		c.bindViewResult(field, b, loans, s.Value.ExprPos())
+		c.bindViewResult(field, b, c.callLoans(x, s.Value.ExprPos(), i, loans), s.Value.ExprPos())
 		if field.IsView {
 			if c.viewNames == nil {
 				c.viewNames = map[*ir.Var]string{}
@@ -422,8 +422,6 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 		}
 		if s.Define {
 			vars[idx] = c.declare(n.Text, n.Pos, g.Types[idx], false)
-			b, loans := c.groupFieldView(x, idx)
-			c.bindViewResult(vars[idx], b, loans, n.Pos)
 		} else {
 			vi := c.lookup(n.Text)
 			if vi == nil {
@@ -441,8 +439,25 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 			vars[idx] = vi.v
 		}
 	}
+	x = c.bindGroupFields(x, vars, s.Pos, s.Define)
 	return &ir.Destructure{Vars: vars, Value: c.consume(x, "desarmar", s.Pos), Declare: s.Define}
 }
+func (c *checker) bindGroupFields(x ir.Expr, vars []*ir.Var, pos syntax.Pos, declare bool) ir.Expr {
+	x = c.keepGroupFields(x, vars, pos)
+	for i, v := range vars {
+		if v.Name == "_" || !declare && !v.IsView {
+			continue
+		}
+		b, loans := c.groupFieldView(x, i)
+		if b == nil && v.IsView {
+			v.MixedView = true
+			delete(c.st.viewLoans, v)
+		}
+		c.bindViewResult(v, b, c.callLoans(x, pos, i, loans), pos)
+	}
+	return x
+}
+
 func (c *checker) blockExpr(e *syntax.BlockExpr, want ir.Type) ir.Expr {
 	return c.blockValue(e, want, true)
 }
@@ -691,6 +706,7 @@ func (c *checker) groupAssign(s *syntax.AssignStmt, vi *varInfo) ir.Stmt {
 		c.invalidate(ref.Var)
 		out.Vars = append(out.Vars, ref.Var)
 	}
+	out.Value = c.bindGroupFields(x, out.Vars, s.Value.ExprPos(), false)
 	return out
 }
 

@@ -36,6 +36,7 @@ const (
 )
 
 type movedAt struct {
+	partial      bool // solo algunos caminos movieron este lugar
 	alternatives []movedAt
 	copy         *ir.Transfer
 	pos          syntax.Pos
@@ -49,6 +50,7 @@ func mergeMoves(a, b movedAt) movedAt {
 	if a.copy != nil && b.copy == nil {
 		a, b = b, a
 	}
+	a.partial = a.partial || b.partial
 	a.alternatives = append(append([]movedAt(nil), a.alternatives...), b)
 	return a
 }
@@ -69,6 +71,7 @@ type pairLink struct {
 }
 
 type state struct {
+	scheduled      map[deferredPlace]movedAt
 	taskReceipts   map[fieldPlace][]taskReceipt
 	waitedReceipts map[taskReceipt]bool
 	initialization map[*ir.Var]initialization
@@ -86,6 +89,10 @@ type state struct {
 
 func (s *state) copy() *state {
 	n := &state{moved: make(map[*ir.Var]movedAt, len(s.moved)), dead: s.dead, holes: map[*ir.Var]map[string]movedAt{}}
+	n.scheduled = make(map[deferredPlace]movedAt, len(s.scheduled))
+	for k, v := range s.scheduled {
+		n.scheduled[k] = v
+	}
 	n.mergeTaskReceipts(s)
 	for k, v := range s.moved {
 		n.moved[k] = v
@@ -234,6 +241,51 @@ func merge(ss ...*state) *state {
 			out.moved[k] = v
 		}
 	}
+	// A conditional move still forbids reads, but the other path can drop
+	// the value automatically. Keep both facts when checking cleanups.
+	for p, move := range out.moved {
+		for _, s := range ss {
+			if _, moved := s.moved[p]; !s.dead && !moved {
+				move.partial = true
+			}
+		}
+		out.moved[p] = move
+	}
+	for v, holes := range out.holes {
+		for path, move := range holes {
+			for _, branch := range ss {
+				if _, moved := branch.holes[v][path]; !branch.dead && !moved {
+					move.partial = true
+				}
+			}
+			holes[path] = move
+		}
+	}
+	out.scheduled = map[deferredPlace]movedAt{}
+	for _, s := range ss {
+		if s.dead {
+			continue
+		}
+		for key, use := range s.scheduled {
+			prior, ok := out.scheduled[key]
+			if !ok || use.to != "" {
+				use.partial = use.partial || prior.partial
+				out.scheduled[key] = use
+			}
+		}
+	}
+	for key, use := range out.scheduled {
+		if use.to == "" {
+			continue
+		}
+		for _, branch := range ss {
+			if !branch.dead && branch.scheduled[key].to == "" {
+				use.partial = true
+			}
+		}
+		out.scheduled[key] = use
+	}
+
 	return out
 }
 
@@ -299,11 +351,14 @@ type loopCtx struct {
 }
 
 type loan struct {
+	copyAt     viewCopySite
 	v          *ir.Var
 	path, mode string
 }
 
 type checker struct {
+	deferringCall      *syntax.Call
+	autoCleanups       map[cleanupSite]bool
 	rustTypes          map[string]*ir.Struct
 	clonedParams       map[clonedParameter]bool
 	cloneOwner         *ir.Func
@@ -352,6 +407,8 @@ type checker struct {
 	imports            map[string]bool
 	methods            map[ir.Type]map[string]*ir.Func
 	loans              []loan
+	viewCopies         map[viewCopySite]bool
+	viewScopeExits     map[string]liveViews
 	liveViewAfter      liveViews
 	liveViewReads      liveViews
 	liveViewLoop       *viewLoop
@@ -411,6 +468,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.st.arrowLoans = map[*ir.Arrow][]loan{}
 	c.loops = nil
 	c.loans = nil
+	c.viewScopeExits = map[string]liveViews{}
 	c.liveViewAfter, c.liveViewReads = nil, nil
 	c.liveViewLoop = nil
 	c.viewNames = map[*ir.Var]string{}
@@ -461,6 +519,7 @@ func (c *checker) lookup(name string) *varInfo {
 func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *ir.Var {
 	v := &ir.Var{Name: name, Type: t}
 	if name == "_" {
+		c.recordCleanup(t, pos)
 		return v
 	}
 	_, primitive := ir.Lookup(name)
@@ -537,6 +596,7 @@ func (c *checker) checkCleanup(until *scope) {
 			if c.arrow != nil && c.arrow.outer[info.v] {
 				continue
 			}
+			c.recordLocalCleanup(info.v, info.pos, true)
 			for _, move := range c.st.holes[info.v] {
 				c.checkCleanupMove(move)
 			}
@@ -677,6 +737,11 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		return x
 	}
 	v, path := place(x)
+	// A case still copies when its Rust enum implements Drop and therefore
+	// cannot derive Copy. An explicit dispose is always a strict take.
+	if en, ok := x.Type().(*ir.Enum); ok && en.Disposable && v != nil && to != "dispose()" {
+		return &ir.Clone{X: x}
+	}
 	field := structField(x)
 	optional := field != nil && field.Field.Optional
 	if x.Type() == ir.Invalid || ir.IsCopy(x.Type()) && !optional {
@@ -705,7 +770,7 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	if v.IsView {
 		return &ir.Clone{X: x}
 	}
-	if c.deferViews[v] {
+	if c.deferViews[v] && to != "dispose()" {
 		return &ir.Clone{X: x}
 	}
 
@@ -724,7 +789,11 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		}
 		return &ir.Clone{X: x}
 	}
-	if len(c.deferred[v]) > 0 && c.deferDepth == 0 {
+	if to == "dispose()" && c.pendingDisposeUse(fieldPlace{v, path}) {
+		c.errf(p, "%s tiene un defer pendiente; usa dispose() después de esa limpieza", v.Name)
+		return x
+	}
+	if to != "dispose()" && len(c.deferred[v]) > 0 && c.deferDepth == 0 {
 		c.errf(p, "%s tiene un defer pendiente; usa clone %s", v.Name, v.Name)
 		return x
 	}
@@ -745,6 +814,7 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	}
 	c.useRoot(&varInfo{v: v}, p)
 	c.usePath(v, path, p)
+	c.releaseReturnedViews(v, path)
 	c.checkLoans(v, path, "*", p)
 	c.capturePlace(x, "*")
 	var transfer *ir.Transfer
@@ -763,7 +833,7 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		disposable, disposePath := disposableParent(x)
 		if field != nil {
 			field.Take = true
-			field.NeedsSlot = disposable != nil
+			field.NeedsSlot = disposable != nil || to == "dispose()" && c.deferDepth != 0
 		}
 		if c.st.holes == nil {
 			c.st.holes = map[*ir.Var]map[string]movedAt{}

@@ -160,7 +160,7 @@ func checkedOperations(body *ir.Block, depth int) (arithmetic bool) {
 
 func checkedOperator(op string, t ir.Type) bool {
 	switch op {
-	case "+", "-", "*", "/", "%", "<<", ">>", "+=", "-=", "*=", "/=", "%=", "<<=", ">>=":
+	case "+", "-", "*", "/", "%", "+=", "-=", "*=", "/=", "%=":
 		return ir.IsInt(t)
 	}
 	return false
@@ -435,6 +435,9 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 		copy.Body = &syntax.Block{Pos: s.Pos, End: s.Pos, Rescue: s.Rescue}
 		out := c.deferStmt(&copy).(*ir.Defer)
 		out.Inputs = call.Inputs
+		if call.Take != nil {
+			c.scheduleDispose(call.Take, target, s.Pos)
+		}
 		for _, v := range call.Captures {
 			for i, scope := range c.blockScopes {
 				if scope == c.varScopes[v] && i > targetDepth {
@@ -462,6 +465,7 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 			c.deferredMut[target][v] = true
 		}
 		out.Body.Stmts = []ir.Stmt{call.Stmt}
+		c.retainDeferredReads(out, s.Pos)
 		return out
 	}
 	if s.Label == "" && !s.Function && s.Body.Rescue == nil && len(s.Body.Stmts) == 1 {
@@ -481,6 +485,9 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 		}
 	}
 	before := c.st.copy()
+	// This body's nested registrations run independently. Compare its net
+	// effect with older pending actions when registering it below.
+	c.st.scheduled = nil
 	oldViews := c.deferViews
 	c.deferViews = map[*ir.Var]bool{}
 	for v, on := range oldViews {
@@ -527,6 +534,7 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 	c.deferLoops = c.deferLoops[:len(c.deferLoops)-1]
 	c.deferDepth--
 	c.deferViews = oldViews
+	finished := c.st
 	c.st = before
 	out := &ir.Defer{Target: target, Body: body}
 	seen := map[*ir.Var]bool{}
@@ -593,6 +601,16 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 			c.consume(&ir.VarRef{Var: v}, "defer", s.Pos)
 			out.Moves = append(out.Moves, v)
 		} else {
+			// Explicit dispose inside a deferred block takes a live capture,
+			// just as its direct-call spelling does.
+			if m := finished.moved[v]; m.to == "dispose()" {
+				c.retainDeferUse(fieldPlace{v, ""}, target, m, m.pos)
+			}
+			for path, m := range finished.holes[v] {
+				if m.to == "dispose()" {
+					c.retainDeferUse(fieldPlace{v, path}, target, m, m.pos)
+				}
+			}
 			if ir.IsOwned(v.Type) {
 				if c.deferred[v] == nil {
 					c.deferred[v] = map[string]bool{}
@@ -608,6 +626,7 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 			}
 		}
 	}
+	c.retainDeferredReads(out, s.Pos)
 
 	return out
 }
@@ -642,6 +661,20 @@ func (c *checker) deferAllows(ctx *blockReturn) bool {
 	return false
 }
 func (c *checker) finishDeferred(target string) {
+	applyScheduled(c.st, target)
+	for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
+		for _, st := range ctx.exits {
+			applyScheduled(st, target)
+		}
+	}
+	for _, loop := range c.loops {
+		for _, st := range loop.breaks {
+			applyScheduled(st, target)
+		}
+		for _, st := range loop.conts {
+			applyScheduled(st, target)
+		}
+	}
 	for v := range c.deferredMut[target] {
 		c.invalidate(v)
 		for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {

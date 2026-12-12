@@ -128,7 +128,7 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	}
 	for _, f := range p.Funcs {
 		if f.Protocol {
-			names := map[string]string{"[text]": "string", "[==]": "eq", "[<]": "lt", "[+]": "add", "[-]": "sub", "[*]": "mul", "[/]": "div", "[%]": "rem", "[-u]": "neg", "[!]": "not", "[&]": "bitand", "[|]": "bitor", "[^]": "bitxor", "[<<]": "shl", "[>>]": "shr", "[[]]": "index", "[call]": "call", "[iterator]": "iterator", "[dispose]": "dispose"}
+			names := map[string]string{"[text]": "string", "[==]": "eq", "[<]": "lt", "[+]": "add", "[-]": "sub", "[*]": "mul", "[/]": "div", "[%]": "rem", "[-u]": "neg", "[!]": "not", "[[]]": "index", "[call]": "call", "[iterator]": "iterator", "[dispose]": "dispose"}
 			e.protocolNames[f] = e.generatedName("__zr_" + names[f.Name])
 		}
 		if f.Extension {
@@ -724,6 +724,8 @@ func (e *emitter) scan(p *ir.Program) {
 			expr(x.Body)
 		case *ir.MutableTemp:
 			expr(x.X)
+		case *ir.GroupViews:
+			expr(x.Call)
 		case *ir.ViewValue:
 			expr(x.X)
 		case *ir.ViewBlock:
@@ -1415,6 +1417,18 @@ func (e *emitter) emitFunction(f *ir.Func, checked string) {
 		}
 		e.ind--
 	} else {
+		for _, v := range append(append([]*ir.Var{}, f.Params...), f.Receiver) {
+			if v != nil && v.DeferredTake {
+				name := e.varName(v)
+				slot := e.fresh("live")
+				if e.storageNames == nil {
+					e.storageNames = map[*ir.Var]string{}
+				}
+				e.storageNames[v] = slot
+				defer delete(e.storageNames, v)
+				e.line("    let mut %s = crate::zr_rt::Live(::std::option::Option::Some(%s));", slot, name)
+			}
+		}
 		e.stmts(f.Body)
 	}
 	e.line("}")
@@ -1698,7 +1712,7 @@ func (e *emitter) destructure(s *ir.Destructure) {
 			for range s.Vars {
 				temps = append(temps, e.fresh())
 			}
-			e.line("let (%s) = %s;", tupleItems(temps), e.expr(s.Value, valueContext))
+			e.line("let (%s) = %s;", tupleItems(temps), e.destructureValue(s, valueContext))
 			for i, v := range s.Vars {
 				if v.Name == "_" {
 					continue
@@ -1726,7 +1740,7 @@ func (e *emitter) destructure(s *ir.Destructure) {
 		names = append(names, name)
 	}
 	if s.Declare {
-		e.line("let (%s) = %s;", tupleItems(names), e.expr(s.Value, valueContext))
+		e.line("let (%s) = %s;", tupleItems(names), e.destructureValue(s, valueContext))
 		return
 	}
 	var types []ir.Type
@@ -1743,7 +1757,7 @@ func (e *emitter) destructure(s *ir.Destructure) {
 		}
 	}
 	if !promote {
-		e.line("(%s) = %s;", tupleItems(names), e.expr(s.Value, valueContext))
+		e.line("(%s) = %s;", tupleItems(names), e.destructureValue(s, valueContext))
 		return
 	}
 	var temps []string
@@ -1754,7 +1768,7 @@ func (e *emitter) destructure(s *ir.Destructure) {
 			temps = append(temps, e.fresh())
 		}
 	}
-	e.line("let (%s) = %s;", tupleItems(temps), e.expr(s.Value, valueContext))
+	e.line("let (%s) = %s;", tupleItems(temps), e.destructureValue(s, valueContext))
 	for i, v := range s.Vars {
 		if v.Name == "_" {
 			continue
@@ -1891,14 +1905,6 @@ func prec(op string) int {
 		return 10
 	case "+", "-":
 		return 9
-	case "<<", ">>":
-		return 8
-	case "&":
-		return 7
-	case "^":
-		return 6
-	case "|":
-		return 5
 	case "==", "!=", "<", "<=", ">", ">=":
 		return 4
 	case "&&":
@@ -1967,6 +1973,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.valueAdapt(code, x.Type(), c)
 	case *ir.Generator:
 		return e.valueAdapt(e.generatorExpr(x), x.T, c)
+	case *ir.GroupViews:
+		return e.groupViews(x, c)
 	case *ir.ViewBlock:
 		code := e.expr(x.X, natural)
 		if g, ok := x.Type().(*ir.Group); ok {
@@ -1980,8 +1988,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.ViewValue:
-		if c == viewStorage && !x.Mixed {
-			c = view
+		if c == view || c == viewStorage && !x.Mixed {
+			return e.borrowedValue(x.X)
 		}
 		return e.expr(x.X, c)
 	case *ir.Task:
@@ -2008,7 +2016,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return e.awaitableReference(x)
 		}
 		code := "::std::boxed::Box::new(" + e.functionReference(x) + ")"
-		if e.async {
+		if e.async || x.T.ReturnBorrow != nil {
 			code = "(" + code + " as " + e.functionObjectType(x.T, x.ThreadSafe) + ")"
 		}
 		return code
@@ -2066,6 +2074,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		if len(prepared) > 0 {
 			code = "{ " + strings.Join(prepared, " ") + " " + code + " }"
+		}
+		if x.T.ReturnBorrow != nil {
+			return e.mixedView(code, x.Type(), c, false)
 		}
 		return e.valueAdapt(code, x.Type(), c)
 	case *ir.Stringify:
@@ -2485,6 +2496,18 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		code := "match " + e.expr(x.X, owned) + " { " + e.some + "(" + name + ") => " + present + ", " + e.none + " => " + e.expr(x.Y, owned) + " }"
 		return e.valueAdapt("("+code+")", x.T, c)
 	case *ir.Call:
+		if x.Func.Name == "[dispose]" {
+			value := e.expr(x.Receiver, owned)
+			if !baseFunc(x.Func).ExplicitCleanupOnly {
+				return "::std::mem::drop(" + value + ")"
+			}
+			n := e.fresh("disposing")
+			call := n + "." + e.funcName(x.Func) + "()"
+			if ir.FuncWaits(x.Func) {
+				call = "::std::boxed::Box::pin(" + call + ").await"
+			}
+			return "{ let " + n + " = " + value + "; " + call + " }"
+		}
 		if spec, ok := x.Func.Bridge.(*adapter.Call); ok {
 			return e.nativeCall(x, spec, c)
 		}
@@ -2884,7 +2907,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.OptionalTruth:
-		return "(" + e.expr(x.X, natural) + ") == " + e.some + "(true)"
+		return "(" + e.expr(x.X, natural) + ").unwrap_or(false)"
 	case *ir.AlwaysTrue:
 		return "{ let _ = " + e.expr(x.X, natural) + "; true }"
 	case *ir.ChoiceTruth:

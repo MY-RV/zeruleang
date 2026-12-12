@@ -48,7 +48,7 @@ pub(crate) trait MaybeSmall: 'static {
     fn __zr_tmp_3(&self) -> ::std::boxed::Box<dyn MaybeSmall>;
     fn __zr_tmp_4(&self) -> &dyn MaybeSmall;
     fn __zr_tmp_5(&mut self) -> &mut dyn MaybeSmall;
-    fn optional(&self, other: Option<Small>) -> bool;
+    fn optional(&self, other: &Option<Small>) -> bool;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn MaybeSmall> {
     fn clone(&self) -> Self { self.__zr_tmp_3() }
@@ -57,7 +57,7 @@ impl MaybeSmall for ::std::boxed::Box<dyn MaybeSmall> {
     fn __zr_tmp_3(&self) -> ::std::boxed::Box<dyn MaybeSmall> { MaybeSmall::__zr_tmp_3(&**self) }
     fn __zr_tmp_4(&self) -> &dyn MaybeSmall { &**self }
     fn __zr_tmp_5(&mut self) -> &mut dyn MaybeSmall { &mut **self }
-    fn optional(&self, other: Option<Small>) -> bool { MaybeSmall::optional(&**self, other) }
+    fn optional(&self, other: &Option<Small>) -> bool { MaybeSmall::optional(&**self, other) }
 }
 
 #[derive(Clone)]
@@ -94,8 +94,8 @@ impl Item {
 }
 
 impl Small {
-    fn optional(&self, other: Option<Small>) -> bool {
-        let value: Option<Small> = other;
+    fn optional(&self, other: &Option<Small>) -> bool {
+        let value: Option<Small> = (*other).clone();
         if !(value).is_some() {
             return false;
         }
@@ -117,7 +117,7 @@ impl MaybeSmall for Small {
     fn __zr_tmp_3(&self) -> ::std::boxed::Box<dyn MaybeSmall> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_4(&self) -> &dyn MaybeSmall { self }
     fn __zr_tmp_5(&mut self) -> &mut dyn MaybeSmall { self }
-    fn optional(&self, other: Option<Small>) -> bool { Small::optional(self, other) }
+    fn optional(&self, other: &Option<Small>) -> bool { Small::optional(self, other) }
 }
 
 fn staticBatch<__zr_tmp_6: Batch + ?Sized>(x: &__zr_tmp_6, item: &Item) -> bool {
@@ -136,8 +136,8 @@ fn staticCopies<__zr_tmp_9: Batch + ?Sized>(x: &__zr_tmp_9) -> Vec<Item> {
     return Batch::copies(x);
 }
 
-fn smallOptional<__zr_tmp_10: MaybeSmall + ?Sized>(x: &__zr_tmp_10, other: Option<Small>) -> bool {
-    return MaybeSmall::optional(x, other) && !MaybeSmall::optional(x, None);
+fn smallOptional<__zr_tmp_10: MaybeSmall + ?Sized>(x: &__zr_tmp_10, other: &Option<Small>) -> bool {
+    return MaybeSmall::optional(x, other) && !MaybeSmall::optional(x, &None);
 }
 
 fn main() { zr_rt::run(zr_main) }
@@ -150,5 +150,5 @@ fn zr_main() {
     println!("{}", item.name);
     let copies: Vec<Item> = staticCopies(&item);
     println!("{}", ((copies).len()));
-    println!("{}", smallOptional(&(Small { n: 4 }), Some(Small { n: 4 })));
+    println!("{}", smallOptional(&(Small { n: 4 }), &Some(Small { n: 4 })));
 }

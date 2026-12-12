@@ -21,8 +21,9 @@ main() {
   points: Point?[] = [Point { x: 7 }, nil]
   p := points[0]
   if p != nil {
+    original := p.x
     q := p // WARNING: solo renombra p
-    stdo.line("{p.x} {q.x}")
+    stdo.line("{original} {q.x}")
   }
   flags := Flags {}
   flags2 := clone flags

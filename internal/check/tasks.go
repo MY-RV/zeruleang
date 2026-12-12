@@ -467,6 +467,7 @@ func (c *checker) isOutputCall(call *syntax.Call) bool {
 }
 
 type deferredCall struct {
+	Take     ir.Expr
 	Inputs   []*ir.Let
 	Captures []*ir.Var
 	Stmt     ir.Stmt
@@ -525,7 +526,10 @@ func (c *checker) prepareDeferCall(source *syntax.Call) *deferredCall {
 		}
 		out.Stmt = print
 	} else {
+		prior := c.deferringCall
+		c.deferringCall = source
 		expr := c.call(source, ir.Invalid)
+		c.deferringCall = prior
 		switch call := expr.(type) {
 		case *ir.TaskJoin:
 			copy := *call
@@ -546,7 +550,10 @@ func (c *checker) prepareDeferCall(source *syntax.Call) *deferredCall {
 			copy.Prepare = nil
 			copy.ArgTemps = nil
 			stagedDefaults := map[*ir.Var]*ir.Var{}
-			if call.Receiver != nil {
+			if call.Func.Name == "[dispose]" && root(call.Receiver) != nil {
+				out.Take = call.Receiver
+				out.Captures = append(out.Captures, root(call.Receiver))
+			} else if call.Receiver != nil {
 				copy.Receiver = stage(call.Receiver, call.Func.Receiver.Mode, source.Pos)
 			}
 			copy.Args = nil

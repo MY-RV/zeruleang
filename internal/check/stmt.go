@@ -26,6 +26,10 @@ func (c *checker) block(b *syntax.Block) *ir.Block {
 			}
 		}
 	}()
+	if c.viewScopeExits != nil {
+		c.viewScopeExits[out.Label] = c.liveViewAfter
+		defer delete(c.viewScopeExits, out.Label)
+	}
 	before := c.st.copy()
 	failed := before.copy()
 	failed.dead = false
@@ -178,6 +182,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			val = c.consume(val, s.Name, s.Value.ExprPos())
 		}
 		v := c.declare(s.Name, s.Pos, t, s.Fixed)
+		val = c.keepReturnedView(v, val, s.Value.ExprPos())
 		c.bindView(v, val, s.Value.ExprPos())
 		c.bindCursor(v, val, s.Pos, true)
 		c.bindClosure(v, val, s.Pos)
@@ -212,7 +217,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			if p := c.printStmt(call); p != nil {
 				return p
 			}
-			return &ir.ExprStmt{X: c.expr(call, ir.Invalid)}
+			x := c.expr(call, ir.Invalid)
+			c.recordCleanup(x.Type(), s.Pos)
+			return &ir.ExprStmt{X: x}
 		}
 		c.expr(s.X, ir.Invalid)
 		c.errf(s.Pos, "esta expresión no hace nada: guárdala (x := …) o quítala")
@@ -299,7 +306,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 				if _, tuple := r.Value.(*ir.TupleValue); !tuple && c.arrow == nil {
 					r.Value = c.returnView(r.Value, s.Value.ExprPos())
 				} else if c.arrow != nil {
-					r.Value = c.consume(r.Value, "return", s.Value.ExprPos())
+					r.Value = c.arrowResult(r.Value, s.Value.ExprPos())
 				}
 			}
 		}
@@ -430,6 +437,10 @@ func (c *checker) findLoop(label string) *loopCtx {
 }
 
 func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
+	if op := assignOps[s.Op]; bitOperator(op) {
+		c.errf(s.Pos, "el operador %s no está en v0; usa un método normal", op)
+		return nil
+	}
 	if target, ok := unparen(s.Target).(*syntax.Index); ok {
 		// La asignación simple evalúa el valor antes del lugar de destino.
 		var v ir.Expr
@@ -455,6 +466,9 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		if x.X.Type() == ir.TextRunes {
 			c.errf(target.Pos, "la vista de runas es de lectura; usa toRune() para modificar una copia")
 			return nil
+		}
+		if s.Op == syntax.ASSIGN {
+			c.recordCleanup(x.Type(), s.Pos)
 		}
 		c.mutable(x.X, target.Pos)
 		defer c.hold(x.X)()
@@ -513,6 +527,9 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	if op != "=" {
 		c.use(vi, id.Pos)
 	}
+	if op == "=" {
+		c.releaseReturnedViews(vi.v, "")
+	}
 	c.capture(vi.v, "&")
 	c.checkLoans(vi.v, "", "&", id.Pos)
 	if op != "=" && c.method(vi.v.Type, operatorProtocol[op[:len(op)-1]], false) != nil {
@@ -533,11 +550,12 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		}
 	}
 	if op == "=" {
+		val = c.keepReturnedView(vi.v, val, s.Value.ExprPos())
 		if vi.v.IsView {
 			if !c.bindView(vi.v, val, s.Value.ExprPos()) {
 				var loans []loan
 				if v, path := place(val); v != nil {
-					loans = []loan{{v, path, ""}}
+					loans = []loan{{v: v, path: path, mode: ""}}
 				}
 				c.st.viewLoans[vi.v] = loans
 			}
@@ -552,6 +570,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		}
 	}
 	if op == "=" {
+		c.recordLocalCleanup(vi.v, s.Pos, false)
 		delete(c.st.moved, vi.v)
 		for _, move := range c.st.holes[vi.v] {
 			c.checkCleanupReplacement(move, "")
@@ -822,6 +841,11 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 	// Vuelta siguiente: lo movido adentro de algo declarado afuera ya no está.
 	back := merge(append(lc.conts, c.st)...)
 	if !back.dead {
+		for key, use := range back.scheduled {
+			if use.to != "" && entry.scheduled[key].to == "" {
+				c.errf(use.pos, "%s quedaría dos veces en defer; registra dispose() fuera del for", key.place.v.Name)
+			}
+		}
 		for v, init := range entry.initialization {
 			if init&unassigned != 0 && back.initialization[v]&assigned != 0 {
 				if binding := c.lookup(v.Name); binding != nil && binding.v == v && binding.fixed {
@@ -954,6 +978,7 @@ func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 			continue
 		}
 		if n.Text == "_" {
+			c.recordCleanup(tup.Elems[i], n.Pos)
 			out.Vars = append(out.Vars, &ir.Var{Name: "_", Type: tup.Elems[i]})
 			continue
 		}
@@ -972,6 +997,7 @@ func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 		}
 		c.checkLoans(vi.v, "", "&", n.Pos)
 		c.assignable(&ir.Const{T: tup.Elems[i]}, vi.v.Type, n.Pos)
+		c.recordLocalCleanup(vi.v, n.Pos, false)
 		delete(c.st.moved, vi.v)
 		delete(c.st.holes, vi.v)
 		c.markInitialized(vi.v)

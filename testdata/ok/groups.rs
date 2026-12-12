@@ -71,7 +71,7 @@ fn withDefault(a: i32) {
     println!("{}", a);
 }
 
-fn optional(a: Option<i32>) {
+fn optional(a: &Option<i32>) {
     println!("{}", (a).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }
 
@@ -110,8 +110,8 @@ fn zr_main() {
     let () = empty();
     withDefault(next());
     withDefault(1);
-    optional(None);
-    optional(Some(4));
+    optional(&None);
+    optional(&Some(4));
     let mut items: Vec<i32> = vec![1];
     let name: String = String::from("owned");
     modify(&mut items, name);

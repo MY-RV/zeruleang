@@ -28,3 +28,29 @@ type ViewBlock struct {
 }
 
 func (b *ViewBlock) Type() Type { return b.X.Type() }
+
+// SignatureBorrow is the provenance available when a signature has no body.
+// An owned branch permits an implementation to materialize the view itself.
+func SignatureBorrow(receiver *Var, params []*Var) *BorrowResult {
+	var sources []int
+	if receiver != nil && receiver.Mode != "*" {
+		sources = append(sources, -1)
+	}
+	for i, p := range params {
+		if p.Mode != "*" && (IsOwned(p.Type) || p.Type.Kind() == KStruct || p.Generic) {
+			sources = append(sources, i)
+		}
+	}
+	if len(sources) != 1 {
+		return nil
+	}
+	return &BorrowResult{Sources: sources, Mixed: true}
+}
+
+// GroupViews materializes just the fields whose origins cannot survive this use.
+type GroupViews struct {
+	Call   *Call
+	Result *BorrowResult
+}
+
+func (g *GroupViews) Type() Type { return g.Call.Type() }

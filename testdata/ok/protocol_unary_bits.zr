@@ -2,23 +2,10 @@ struct Bits { n: i32 }
 Bits.[-](): Bits { return Bits { n: -n } }
 Bits.[-](other: Bits): Bits { return Bits { n: n - other.n } }
 Bits.[!](): bool { return n == 0 }
-Bits.[&](other: Bits): Bits { return Bits { n: n & other.n } }
-Bits.[|](other: Bits): Bits { return Bits { n: n | other.n } }
-Bits.[^](other: Bits): Bits { return Bits { n: n ^ other.n } }
-Bits.[<<](other: Bits): Bits { return Bits { n: n << other.n } }
-Bits.[>>](other: Bits): Bits { return Bits { n: n >> other.n } }
 main() {
   a := Bits { n: 6 }
   b := Bits { n: 3 }
-  c := Bits { n: 1 }
   stdo.line((-a).n)
   stdo.line((a - b).n)
   stdo.line(!a)
-  stdo.line((a & b).n)
-  stdo.line((a | b).n)
-  stdo.line((a ^ b).n)
-  stdo.line((a << c).n)
-  stdo.line((a >> c).n)
-  a &= b
-  stdo.line(a.n)
 }

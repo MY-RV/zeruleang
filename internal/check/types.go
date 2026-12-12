@@ -80,7 +80,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 			normalizeVariadic(v)
 			ps = append(ps, v)
 		}
-		t := ir.Type(ir.FunctionOf(ps, c.resolveType(te.Ret), te.Mark))
+		t := ir.Type(c.functionType(ps, te.Ret, te.Mark))
 		if te.Optional {
 			t = ir.OptionalOf(t)
 		}
@@ -317,4 +317,11 @@ func containsOwnedType(t ir.Type, matches func(ir.Type) bool) bool {
 		return false
 	}
 	return visit(t)
+}
+
+func (c *checker) functionType(params []*ir.Var, ret *syntax.TypeExpr, mode string) *ir.Function {
+	if c.borrowedResultType(ret) {
+		return ir.FunctionWithResult(params, c.paramType(ret), mode, true)
+	}
+	return ir.FunctionOf(params, c.resolveType(ret), mode)
 }

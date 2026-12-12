@@ -231,8 +231,6 @@ fn zr_main() {
     println!("{}", b > i64::from(a));
     println!("{}", i64::from(a) == 10i64);
     println!("{}", i64::from(a) != b);
-    println!("{}", u16::from(2u8) & 3u16);
-    println!("{}", u16::from(2u8) << 2u16);
     let mut assigned: i64 = i64::from(a);
     assigned = i64::from(a + 1);
     println!("{}", assigned);

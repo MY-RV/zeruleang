@@ -156,7 +156,7 @@ fn choice(value: __zr_union_1) -> bool {
     return if (match &(value) { __zr_union_1::Case0(__zr_tmp_23) => *(__zr_tmp_23), __zr_union_1::Case1(__zr_tmp_24) => true }) { true } else { false };
 }
 
-fn truth(n: i32, s: &str, b: Option<bool>) {
+fn truth(n: i32, s: &str, b: &Option<bool>) {
     let __zr_call_origin_25 = crate::zr_rt::arrow_origin();
     let __zr_origin_26 = crate::zr_rt::Origin::enter(__zr_call_origin_25);
     if { let _ = n; true } {
@@ -165,7 +165,7 @@ fn truth(n: i32, s: &str, b: Option<bool>) {
     if { let _ = s; true } {
         println!("text");
     }
-    if (b) == Some(true) {
+    if (b).unwrap_or(false) {
         println!("optional true");
     }
 }
@@ -211,8 +211,8 @@ fn zr_main() {
     if { let _ = read(); true } {
         println!("call");
     }
-    truth(0, "", Some(false));
-    truth(1, "a", Some(true));
+    truth(0, "", &Some(false));
+    truth(1, "a", &Some(true));
     println!("{} {}", choice(__zr_union_1::Case0(false)), choice(__zr_union_1::Case1(0)));
     let _x: i32 = 0;
     let _x: i32 = 1;

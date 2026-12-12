@@ -1,0 +1,82 @@
+masLargo(a: &text, b: &text): &text {
+  if a.len() >= b.len() { return a }
+  return b
+}
+
+type Picks = { either: text, first: text }
+pick(a: text, b: text, right: bool): text {
+  if right { return b.trim() }
+  return a.trim()
+}
+forward(a: text, b: text, right: bool): Picks {
+  either := pick(a, b, right)
+  return ({ either, first: a[..1] })
+}
+
+rotar(a: text, b: text, c: text, vueltas: i32): &text {
+  if vueltas == 0 { return a }
+  return rotar(b, c, a, vueltas - 1)
+}
+
+struct Caja { valor: text }
+struct Paquete { caja: Caja }
+interior(p: Paquete): &Caja => p.caja
+extraer(caja: Caja): &text {
+  lugar := caja
+  alias := lugar.valor
+  return alias
+}
+
+scope(a: text, b: text): Picks {
+  local := "local"
+  return forward(a, local, true) // WARNING: el dueño deja de vivir
+}
+
+main() {
+  a := "uno"
+  b := " dos "
+  c := "tres"
+  mayor := masLargo(a, b)
+  stdo.line(mayor)
+  { either, first } := forward(a, b, true)
+  stdo.line(either)
+  b.push("!")
+  stdo.line(first)
+  stdo.line(rotar(a, b, c, 2))
+  escape := a[..]
+  otra := ""
+  if a.len() > 0 {
+    corta := "local"
+    escape = pick(a, corta, true) // WARNING: el resultado sobrevive a su origen
+    otra = pick(corta, a, false) // WARNING: el resultado sobrevive a su origen
+  }
+  stdo.line(escape)
+  stdo.line(otra)
+  temp := pick(a + " temporal", b, false) // WARNING: el resultado sobrevive a su origen
+  stdo.line(temp)
+  parcial := forward(a, b + " temporal", true) // WARNING: el campo either se clona
+  stdo.line(parcial.either)
+  stdo.line(parcial.first)
+  pasado := scope(a, b)
+  stdo.line(pasado.either)
+  stdo.line(pasado.first)
+  viejo := masLargo(a, b) // WARNING: el resultado sobrevive a su origen
+  nuevo! := b
+  stdo.line(viejo)
+  stdo.line(nuevo)
+  previa := pick(a, c, false) // WARNING: el resultado sobrevive a su origen
+  a = "reemplazo"
+  stdo.line(previa)
+  stdo.line(a)
+  grupo := forward(a, c, false)
+  if a.len() > 0 {
+    fugaz := "breve"
+    grupo = forward(a, fugaz, true) // WARNING: el campo either se clona
+  }
+  stdo.line(grupo.either)
+  stdo.line(grupo.first)
+  caja := Caja { valor: "campo" }
+  stdo.line(extraer(caja))
+  p := Paquete { caja }
+  stdo.line(interior(p).valor)
+}

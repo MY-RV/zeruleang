@@ -552,7 +552,7 @@ async fn zr_main() {
     println!("{}", ::std::boxed::Box::pin(describe(&w)).await);
     let present: Option<Worker> = Some(Worker {  });
     let missing: Option<Worker> = None;
-    println!("{} {}", match (present).as_ref() { Some(__zr_tmp_2) => ::std::boxed::Box::pin(__zr_tmp_2.__zr_string()).await, None => String::from("nil") }, match (missing).as_ref() { Some(__zr_tmp_3) => ::std::boxed::Box::pin(__zr_tmp_3.__zr_string()).await, None => String::from("nil") });
+    println!("{} {}", match (&present).as_ref() { Some(__zr_tmp_2) => ::std::boxed::Box::pin(__zr_tmp_2.__zr_string()).await, None => String::from("nil") }, match (&missing).as_ref() { Some(__zr_tmp_3) => ::std::boxed::Box::pin(__zr_tmp_3.__zr_string()).await, None => String::from("nil") });
 }
 
 impl crate::zr_rt::WorkerPool { const SYNC_CALLBACKS: bool = false; }

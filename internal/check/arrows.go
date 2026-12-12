@@ -23,7 +23,7 @@ func capability(mode string) int {
 	return 0
 }
 func functionFits(got, want *ir.Function) bool {
-	if len(got.Params) != len(want.Params) || got.Ret != want.Ret || capability(got.Mode) > capability(want.Mode) {
+	if len(got.Params) != len(want.Params) || got.Ret != want.Ret || got.BorrowedReturn != want.BorrowedReturn || capability(got.Mode) > capability(want.Mode) {
 		return false
 	}
 	for i, p := range got.Params {
@@ -95,8 +95,14 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 		fn.Receiver = c.fn.Receiver
 	}
 	inner.fn = fn
+	borrowed := expected != nil && expected.BorrowedReturn
 	if e.Ret != nil {
-		fn.Ret = inner.resolveType(e.Ret)
+		if inner.borrowedResultType(e.Ret) {
+			borrowed = true
+			fn.Ret = inner.paramType(e.Ret)
+		} else {
+			fn.Ret = inner.resolveType(e.Ret)
+		}
 	} else if expected != nil {
 		fn.Ret = expected.Ret
 	}
@@ -129,6 +135,10 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 		_, v.Generic = t.(*ir.TypeParam)
 		fn.Params = append(fn.Params, v)
 	}
+	if borrowed {
+		fn.BorrowedReturn = true
+		fn.ReturnBorrow = ir.SignatureBorrow(nil, fn.Params)
+	}
 	inner.escaping = inner.arrowEscapes(e.Body)
 	var print ir.Stmt
 	if call, ok := e.Value.(*syntax.Call); ok {
@@ -146,7 +156,7 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 			fn.Ret = x.Type()
 		}
 		inner.assignable(x, fn.Ret, e.Value.ExprPos())
-		x = inner.consume(x, "return", e.Pos)
+		x = inner.arrowResult(x, e.Pos)
 		if fn.Ret == ir.Void {
 			fn.Body = &ir.Block{Stmts: []ir.Stmt{&ir.ExprStmt{X: x}}}
 		} else {
@@ -168,7 +178,7 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 			mode = cap.Mode
 		}
 	}
-	a := &ir.Arrow{Line: e.Pos.Line, Col: e.Pos.Col, T: ir.FunctionOf(fn.Params, fn.Ret, mode), Func: fn, Captures: inner.arrow.captures}
+	a := &ir.Arrow{Line: e.Pos.Line, Col: e.Pos.Col, T: ir.FunctionWithResult(fn.Params, fn.Ret, mode, borrowed), Func: fn, Captures: inner.arrow.captures}
 	for _, cap := range a.Captures {
 		if len(c.locks) > 0 {
 			if _, ok := cap.Var.Type.(*ir.Ref); ok {
@@ -182,6 +192,32 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 	}
 	return a
 }
+
+// A callback with a known source can lend that input. Any other storage
+// belongs to its invocation or captures, so its result must own a copy.
+func (c *checker) arrowResult(x ir.Expr, pos syntax.Pos) ir.Expr {
+	if b := c.fn.ReturnBorrow; b != nil && x.Type() == c.fn.Ret {
+		source := c.fn.Params[b.Sources[0]]
+		v, _ := place(x)
+		if view, loans := c.viewOf(x); view != nil {
+			valid := true
+			for _, l := range loans {
+				valid = valid && l.v == source
+			}
+			if valid {
+				if view.Mixed && v != nil {
+					// Returning a view into a local owned branch would escape it.
+					return c.implicitCopy(x, pos, "el resultado puede pertenecer a una variable local")
+				}
+				return &ir.ViewValue{X: x, Mixed: view.Mixed}
+			}
+		} else if v == source && !ir.IsCopy(x.Type()) {
+			return &ir.ViewValue{X: x}
+		}
+	}
+	return c.consume(x, "return", pos)
+}
+
 func (c *checker) ownClosure(a *ir.Arrow, p syntax.Pos) {
 	if a.Own {
 		return
@@ -196,6 +232,9 @@ func (c *checker) ownClosure(a *ir.Arrow, p syntax.Pos) {
 // Tasks and escaping closures take ownership at the same lexical capture boundary.
 func (c *checker) ownCapture(x ir.Expr, owner string, p syntax.Pos) ir.Expr {
 	v := root(x)
+	if en, ok := x.Type().(*ir.Enum); ok && en.Disposable {
+		return &ir.Clone{X: x}
+	}
 	if owner == "la tarea" && ir.IsCopy(x.Type()) {
 		return x
 	}
@@ -264,7 +303,7 @@ func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
 			var loans []loan
 			for _, cap := range a.Captures {
 				c.checkLoans(cap.Var, cap.Path, cap.Mode, p)
-				loans = append(loans, loan{cap.Var, cap.Path, cap.Mode})
+				loans = append(loans, loan{v: cap.Var, path: cap.Path, mode: cap.Mode})
 			}
 			if c.st.arrowLoans == nil {
 				c.st.arrowLoans = map[*ir.Arrow][]loan{}
@@ -285,6 +324,13 @@ func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
 func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 	fn := c.funcs[e.Name]
 	if fn == nil || fn == c.entry {
+		if expected, ok := want.(*ir.Function); ok {
+			if local := c.lookup(e.Name); local != nil {
+				if actual, ok := local.v.Type.(*ir.Function); ok && actual.BorrowedReturn != expected.BorrowedReturn {
+					return c.adaptCallback(e, actual, expected)
+				}
+			}
+		}
 		return c.ident(e)
 	}
 	if _, inline := fn.Bridge.(*adapter.Call); inline {
@@ -313,17 +359,45 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		fn = c.specialize(fn, sub)
 		c.checkCloneArguments(fn, e.Pos)
 	}
-	if fn.ReturnBorrow != nil {
-		c.errf(e.Pos, "esta función devuelve una vista; llámala por su nombre o usa una arrow que devuelva clone")
-		return bad
+	borrowed := fn.ReturnBorrow != nil && fn.ReturnBorrow.Fields == nil
+	if expected, ok := want.(*ir.Function); ok {
+		borrowed = expected.BorrowedReturn
+	}
+	if fn.ReturnBorrow != nil && !borrowed {
+		c.warnf(e.Pos, "el resultado se clona porque el callback devuelve un valor propio; llama la función directamente para conservar la vista")
 	}
 	if fn.CursorBorrow != nil || ir.LazyCursorElem(fn.Ret) != nil && fn.Ret.Kind() == ir.KIterator {
 		c.errf(e.Pos, "todavía no: valor de función que devuelve un iterador prestado o que espera; llama la función por su nombre")
 		return bad
 	}
 	fn = c.variadicFunctionReference(fn)
-	return &ir.FuncRef{Line: e.Pos.Line, Col: e.Pos.Col, Func: fn, T: ir.FunctionOf(fn.Params, fn.Ret, "")}
+	return &ir.FuncRef{Line: e.Pos.Line, Col: e.Pos.Col, Func: fn, T: ir.FunctionWithResult(fn.Params, fn.Ret, "", borrowed)}
 }
+
+// Use an ordinary forwarding arrow so capture, move and waiting semantics
+// remain the same when the two callable ABIs differ only in their result.
+func (c *checker) adaptCallback(id *syntax.Ident, actual, expected *ir.Function) ir.Expr {
+	adjusted := *actual
+	adjusted.BorrowedReturn = expected.BorrowedReturn
+	if !functionFits(&adjusted, expected) {
+		return c.ident(id)
+	}
+	call := &syntax.Call{Pos: id.Pos, Fun: id}
+	arrow := &syntax.Arrow{Pos: id.Pos, Value: call}
+	for _, p := range expected.Params {
+		if p.Variadic {
+			return c.ident(id)
+		}
+		name := c.freshName("arg")
+		arrow.Params = append(arrow.Params, &syntax.Param{Name: name, Pos: id.Pos})
+		call.Args = append(call.Args, &syntax.Ident{Name: name, Pos: id.Pos})
+	}
+	if actual.ReturnBorrow != nil && !expected.BorrowedReturn {
+		c.warnf(id.Pos, "el resultado se clona porque el callback devuelve un valor propio; conserva el retorno prestado para evitar la copia")
+	}
+	return c.arrowExpr(arrow, expected)
+}
+
 func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr {
 	t, ok := fun.Type().(*ir.Function)
 	if !ok {
@@ -344,6 +418,9 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 	if mode == "*" {
 		fun = c.consume(fun, "la llamada", p)
 	}
+	if t.BorrowedReturn && t.ReturnBorrow == nil {
+		c.warnf(p, "el resultado se clona porque la firma no identifica un único préstamo; llama la función directamente para conservar la vista")
+	}
 	out := &ir.Invoke{Fun: fun, T: t, Mode: mode}
 	loanCount := len(c.loans)
 	defer func() { c.loans = c.loans[:loanCount] }()
@@ -356,7 +433,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 		a := args[i]
 		want := param.Type
 		if f, ok := want.(*ir.Function); ok {
-			want = ir.FunctionOf(f.Params, f.Ret, param.Mode)
+			want = ir.FunctionWithResult(f.Params, f.Ret, param.Mode, f.BorrowedReturn)
 		}
 		var x ir.Expr
 		if param.Mode == "*" {
@@ -379,7 +456,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 			c.borrowArrow(x, a.ExprPos())
 			if v, path := place(x); v != nil {
 				c.checkLoans(v, path, param.Mode, a.ExprPos())
-				c.loans = append(c.loans, loan{v, path, param.Mode})
+				c.loans = append(c.loans, loan{v: v, path: path, mode: param.Mode})
 			}
 		}
 		out.Args = append(out.Args, x)
@@ -618,7 +695,7 @@ func (c *checker) borrowArrow(x ir.Expr, p syntax.Pos) {
 		if !a.Own {
 			for _, cap := range a.Captures {
 				c.checkLoans(cap.Var, cap.Path, cap.Mode, p)
-				loans = append(loans, loan{cap.Var, cap.Path, cap.Mode})
+				loans = append(loans, loan{v: cap.Var, path: cap.Path, mode: cap.Mode})
 			}
 		}
 	}

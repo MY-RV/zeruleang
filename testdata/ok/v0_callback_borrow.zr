@@ -1,0 +1,23 @@
+head(s: text): text => s[..1]
+left(a: text, b: text): text => a[..1]
+
+own(f: (s: text) => text) { stdo.line(f("abc")) }
+via(f: (s: text) => &text, s: text): text => f(s)
+ambiguous(f: (a: text, b: text) => &text, a: text, b: text): text {
+  return f(a, b) // WARNING: el resultado se clona
+}
+
+main() {
+  callback := head
+  own(callback) // WARNING: el callback devuelve un valor propio
+  textA := "abc"
+  viewA := callback(textA)
+  stdo.line(viewA)
+  stdo.line(via(head, textA))
+  stdo.line(via((s) => { alias := s; return alias[..1] }, textA))
+  stdo.line(via((s) => s + "!", textA))
+  stdo.line(ambiguous(left, textA, "def"))
+  kept := callback(textA) // WARNING: el resultado sobrevive a su origen
+  textA = "nuevo"
+  stdo.line(kept)
+}

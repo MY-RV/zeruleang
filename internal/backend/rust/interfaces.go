@@ -24,6 +24,41 @@ func interfaceReceiver(f *ir.Func) string {
 	}
 }
 
+func (e *emitter) interfaceSignature(f *ir.Func, args []string) (string, string) {
+	if f.ReturnBorrow != nil {
+		ret, generic := e.viewSignature(f, args, "")
+		return generic, ret
+	}
+	if f.Ret == ir.Void {
+		return "", ""
+	}
+	return "", " -> " + e.rustType(f.Ret, false)
+}
+
+// A signature with one borrowed input can carry a view or an owned result.
+// At an ambiguous boundary the callable returns an independent value.
+func (e *emitter) adaptBorrowedResult(code string, t ir.Type, have, want *ir.BorrowResult) string {
+	if g, ok := t.(*ir.Group); ok {
+		return e.adaptGroupViews(code, g, have, want)
+	}
+	if want == nil {
+		if have == nil {
+			return code
+		}
+		if have.Mixed {
+			return e.mixedView(code, t, owned, false)
+		}
+		return e.ownView(code, t)
+	}
+	if have == nil {
+		return "::std::result::Result::Err(" + code + ")"
+	}
+	if have.Mixed {
+		return code
+	}
+	return "::std::result::Result::Ok(" + code + ")"
+}
+
 func (e *emitter) trait(i *ir.Interface) {
 	name := e.declarationName(i)
 	clone := e.interfaceClone(i)
@@ -42,11 +77,8 @@ func (e *emitter) trait(i *ir.Interface) {
 		for _, p := range f.Params {
 			args = append(args, ident(p.Name)+": "+e.paramType(p))
 		}
-		ret := ""
-		if f.Ret != ir.Void {
-			ret = " -> " + e.rustType(f.Ret, false)
-		}
-		e.line("fn %s(%s)%s;", e.funcName(f), strings.Join(args, ", "), ret)
+		generic, ret := e.interfaceSignature(f, args)
+		e.line("fn %s(%s)%s;", e.funcName(f)+generic, strings.Join(args, ", "), ret)
 	}
 	e.ind--
 	e.line("}")
@@ -90,10 +122,7 @@ func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 			args = append(args, ident(p.Name)+": "+e.paramType(p))
 			values = append(values, value)
 		}
-		ret := ""
-		if got.Ret != ir.Void {
-			ret = " -> " + e.rustType(got.Ret, false)
-		}
+		generic, ret := e.interfaceSignature(want, args)
 		ownerName := e.rustType(st, false)
 		if strings.Contains(ownerName, "<") {
 			ownerName = "<" + ownerName + ">"
@@ -102,7 +131,8 @@ func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 		if got.Extension {
 			callee = e.extensionPath(got) + "::" + e.funcName(got)
 		}
-		e.line("fn %s(%s)%s { %s(%s) }", e.funcName(want), strings.Join(args, ", "), ret, callee, strings.Join(values, ", "))
+		call := callee + "(" + strings.Join(values, ", ") + ")"
+		e.line("fn %s(%s)%s { %s }", e.funcName(want)+generic, strings.Join(args, ", "), ret, e.adaptBorrowedResult(call, got.Ret, got.ReturnBorrow, want.ReturnBorrow))
 	}
 	e.ind--
 	e.line("}")
@@ -237,11 +267,8 @@ func (e *emitter) interfaceBox(i *ir.Interface) {
 			args = append(args, ident(p.Name)+": "+e.paramType(p))
 			values = append(values, ident(p.Name))
 		}
-		ret := ""
-		if f.Ret != ir.Void {
-			ret = " -> " + e.rustType(f.Ret, false)
-		}
-		e.line("fn %s(%s)%s { %s::%s(%s) }", e.funcName(f), strings.Join(args, ", "), ret, name, e.funcName(f), strings.Join(values, ", "))
+		generic, ret := e.interfaceSignature(f, args)
+		e.line("fn %s(%s)%s { %s::%s(%s) }", e.funcName(f)+generic, strings.Join(args, ", "), ret, name, e.funcName(f), strings.Join(values, ", "))
 	}
 	e.ind--
 	e.line("}")

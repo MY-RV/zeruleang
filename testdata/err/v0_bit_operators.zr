@@ -1,0 +1,19 @@
+struct Bits { n: i32 }
+Bits.[&](b: Bits): Bits => b // ERROR: & no está en v0
+Bits.[|](b: Bits): Bits => b // ERROR: | no está en v0
+Bits.[^](b: Bits): Bits => b // ERROR: ^ no está en v0
+Bits.[<<](b: Bits): Bits => b // ERROR: << no está en v0
+Bits.[>>](b: Bits): Bits => b // ERROR: >> no está en v0
+main() {
+  n := 2
+  stdo.line(n & 1) // ERROR: & no está en v0
+  n &= 1 // ERROR: &= no está en v0
+  stdo.line(n | 1) // ERROR: | no está en v0
+  n |= 1 // ERROR: |= no está en v0
+  stdo.line(n ^ 1) // ERROR: ^ no está en v0
+  n ^= 1 // ERROR: ^= no está en v0
+  stdo.line(n << 1) // ERROR: << no está en v0
+  n <<= 1 // ERROR: <<= no está en v0
+  stdo.line(n >> 1) // ERROR: >> no está en v0
+  n >>= 1 // ERROR: >>= no está en v0
+}

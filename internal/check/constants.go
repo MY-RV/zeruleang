@@ -147,18 +147,12 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 		if a == nil || b == nil {
 			return v
 		}
-		ops := map[string]token.Token{"+": token.ADD, "-": token.SUB, "*": token.MUL, "/": token.QUO, "%": token.REM, "&": token.AND, "|": token.OR, "^": token.XOR, "<<": token.SHL, ">>": token.SHR, "&&": token.LAND, "||": token.LOR, "==": token.EQL, "!=": token.NEQ, "<": token.LSS, "<=": token.LEQ, ">": token.GTR, ">=": token.GEQ}
+		ops := map[string]token.Token{"+": token.ADD, "-": token.SUB, "*": token.MUL, "/": token.QUO, "%": token.REM, "&&": token.LAND, "||": token.LOR, "==": token.EQL, "!=": token.NEQ, "<": token.LSS, "<=": token.LEQ, ">": token.GTR, ">=": token.GEQ}
 		op := ops[v.Op]
 		var out constant.Value
 		switch {
 		case op == token.QUO && ir.IsInt(v.Type()):
 			out = constant.BinaryOp(a, token.QUO_ASSIGN, b)
-		case op == token.SHL || op == token.SHR:
-			count, ok := constant.Uint64Val(b)
-			if !ok || count > 64 {
-				panic("shift fuera de rango")
-			}
-			out = constant.Shift(a, op, uint(count))
 		case op >= token.EQL && op <= token.GEQ:
 			out = constant.MakeBool(constant.Compare(a, op, b))
 		default:

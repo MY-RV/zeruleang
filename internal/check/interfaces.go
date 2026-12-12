@@ -21,9 +21,26 @@ func (c *checker) interfaceSignatures(i *ir.Interface, d *syntax.InterfaceDecl) 
 		}
 		f := &ir.Func{Protocol: m.Protocol, Name: m.Name, Owner: i, Module: i.Module, Vis: i.Vis, Ret: ir.Void, Receiver: &ir.Var{Name: "this", Type: i, Mode: m.ReceiverMark, Param: true}}
 		if m.Ret != nil {
-			f.Ret = c.resolveType(m.Ret)
+			if c.borrowedResultType(m.Ret) {
+				f.Ret = c.paramType(m.Ret)
+			} else {
+				f.Ret = c.resolveType(m.Ret)
+			}
 		}
 		c.signature(f, m)
+		if c.borrowedResultType(m.Ret) {
+			f.ReturnBorrow = ir.SignatureBorrow(f.Receiver, f.Params)
+			f.CopyBorrowResult = f.ReturnBorrow == nil
+		} else if group := c.groupSyntax(m.Ret); group != nil && f.Ret.Kind() == ir.KGroup {
+			fields := make([]*ir.BorrowResult, len(group.Fields))
+			for i, field := range group.Fields {
+				if c.borrowedResultType(field.Type) {
+					fields[i] = ir.SignatureBorrow(f.Receiver, f.Params)
+					f.CopyBorrowResult = fields[i] == nil
+				}
+			}
+			f.ReturnBorrow = groupReturn(fields)
+		}
 		if f.Protocol {
 			c.protocolSignature(f, m.Pos)
 		}

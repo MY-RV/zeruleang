@@ -1,26 +1,64 @@
 struct Input {}
-Input.[dispose]() { stdi.line() } // ERROR: [dispose] no puede esperar
+Input.[dispose]() { stdi.line() }
 
 read(): text? => stdi.line()
 struct Indirect {}
-Indirect.[dispose]() { read() } // ERROR: [dispose] no puede esperar
+Indirect.[dispose]() { read() }
 
 struct Callback {}
-Callback.[dispose]() { // ERROR: [dispose] no puede esperar
+Callback.[dispose]() {
   f := () => stdi.line()
   f()
 }
 
 struct NamedCallback {}
-NamedCallback.[dispose]() { // ERROR: [dispose] no puede esperar
+NamedCallback.[dispose]() {
   f := read
   f()
 }
 
 struct Task {}
-Task.[dispose]() { // ERROR: [dispose] no puede esperar
+Task.[dispose]() {
   t := async { return 1 }
   t.wait()
 }
 
-main() {}
+main() {
+  _ := Input {} // ERROR: [dispose] no puede esperar
+  _ := Indirect {} // ERROR: [dispose] no puede esperar
+  _ := Callback {} // ERROR: [dispose] no puede esperar
+  _ := NamedCallback {} // ERROR: [dispose] no puede esperar
+  _ := Task {} // ERROR: [dispose] no puede esperar
+}
+
+struct Box { input: Input }
+
+lost(input: *Input) {} // ERROR: [dispose] no puede esperar
+borrow(input: Input) {}
+make(): Input => Input {}
+temporary() {
+  make() // ERROR: [dispose] no puede esperar
+  borrow(make()) // ERROR: [dispose] no puede esperar
+}
+partly(condition: bool) {
+  input := make() // ERROR: [dispose] no puede esperar
+  if condition { input.dispose() }
+}
+lostBeforeDefer(condition: bool) {
+  input := make() // ERROR: [dispose] no puede esperar
+  if condition { return }
+  defer input.dispose()
+}
+overwrite() {
+  input := make()
+  defer input.dispose()
+  input = make() // ERROR: [dispose] no puede esperar
+}
+nested() {
+  a := [make()] // ERROR: [dispose] no puede esperar
+  b := Box { input: make() } // ERROR: [dispose] no puede esperar
+}
+
+discard<T>(value: *T) {} // ERROR: [dispose] no puede esperar
+forward<T>(value: *T) { discard(value) }
+generic() { forward(make()) }

@@ -18,8 +18,23 @@ func (e *emitter) functionBound(f *ir.Function, mode string) string {
 	for _, p := range f.Params {
 		ps = append(ps, e.paramType(p))
 	}
-	return name + "(" + strings.Join(ps, ", ") + ") -> " + e.rustType(f.Ret, false)
+	ret := e.rustType(f.Ret, false)
+	if b := f.ReturnBorrow; b != nil {
+		const lifetime = "'zr_cb"
+		name = "for<" + lifetime + "> " + name
+		i := b.Sources[0]
+		ps[i] = callbackLifetime(ps[i], lifetime)
+		ret = e.viewType(f.Ret, lifetime, b.Mixed)
+	}
+	return name + "(" + strings.Join(ps, ", ") + ") -> " + ret
 }
+func callbackLifetime(param, lifetime string) string {
+	if strings.Contains(param, "UtfView<'_>") {
+		return strings.Replace(param, "UtfView<'_>", "UtfView<"+lifetime+">", 1)
+	}
+	return strings.Replace(param, "&", "&"+lifetime+" ", 1)
+}
+
 func (e *emitter) functionObjectType(t *ir.Function, threadSafe bool) string {
 	bound := e.functionBound(t, t.Mode)
 	if e.usesTasks || threadSafe && e.rustFunctionValues {
@@ -31,6 +46,21 @@ func (e *emitter) functionObjectType(t *ir.Function, threadSafe bool) string {
 }
 
 func (e *emitter) functionReference(x *ir.FuncRef) string {
+	code := e.functionTarget(x)
+	if x.T.ReturnBorrow == nil && x.Func.ReturnBorrow == nil {
+		return code
+	}
+	var ps, args []string
+	for _, p := range x.T.Params {
+		n := e.fresh("arg")
+		ps = append(ps, n+": "+e.paramType(p))
+		args = append(args, n)
+	}
+	call := "(" + code + ")(" + strings.Join(args, ", ") + ")"
+	return "|" + strings.Join(ps, ", ") + "| " + e.adaptBorrowedResult(call, x.T.Ret, x.Func.ReturnBorrow, x.T.ReturnBorrow)
+}
+
+func (e *emitter) functionTarget(x *ir.FuncRef) string {
 	code := e.declarationName(x.Func)
 	if len(x.Func.TypeArgs) > 0 {
 		var args []string
@@ -116,6 +146,9 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	oldChecked, oldReceiver, oldAsync, oldReturning := e.checked, e.receiver, e.async, e.returning
 	waits := ir.Waits(a.Func.Body)
 	e.async, e.returning = waits, nil
+	if a.T.ReturnBorrow != nil {
+		e.returning = a.Func
+	}
 	oldCatches, oldLoops := e.catches, e.loopLabels
 	e.catches, e.loopLabels = nil, nil
 
@@ -156,7 +189,7 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	var body string
 	if a.Func.Body.Rescue == nil && len(a.Func.Body.Stmts) == 1 {
 		if ret, ok := a.Func.Body.Stmts[0].(*ir.Return); ok && ret.Label == "" && ret.Value != nil {
-			body = e.expr(ret.Value, owned)
+			body = e.viewReturn(ret.Value, a.T.ReturnBorrow)
 		}
 	}
 	if body == "" {
@@ -177,6 +210,8 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 		} else {
 			code = "(::std::boxed::Box::new(async " + prefix + "|" + e.awaitableParameters(a.Func.Params, ps) + "| { " + body + " }) as " + e.awaitableBox(a.T, a.T.Mode, false, true) + ")"
 		}
+	} else if a.T.ReturnBorrow != nil {
+		code = "(" + code + " as " + strings.TrimSuffix(e.functionObjectType(a.T, a.ThreadSafe), ">") + " + '_>)"
 	} else if a.Own && oldAsync {
 		code = "(" + code + " as " + e.functionObjectType(a.T, a.ThreadSafe) + ")"
 	}

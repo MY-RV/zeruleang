@@ -595,7 +595,7 @@ async fn zr_main() {
     genericReference::<i32>(&(14));
     genericReference::<String>(&(("generic-ref").to_string()));
     println!("{}", nestedReference::<i32>(&(vec![15, 16])));
-    println!("{}", tupleReference::<i32>(&((17, 18))));
+    println!("{}", tupleReference::<i32>(&(17, 18)));
     let display: ::std::boxed::Box<dyn Fn(&[&str]) -> () + Send + Sync + '_> = ::std::boxed::Box::new(|items: &[&str]| {
         for item in (items).iter().copied() {
             println!("{}", item);

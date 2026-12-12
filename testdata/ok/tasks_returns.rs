@@ -607,7 +607,7 @@ async fn zr_main() {
     let (value, dataError, taskErr) = (match (pair).wait().await { ::std::result::Result::Ok(__zr_value_8) => (Some(__zr_value_8.0), Some(__zr_value_8.1), None), ::std::result::Result::Err(__zr_error_9) => (None, None, Some(__zr_error_9)) });
     println!("{}", (taskErr).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     if !(taskErr).is_some() {
-        println!("{}", ((value).unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        println!("{}", ((value).as_ref().unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
         println!("{}", ((dataError).as_ref().unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     }
     let other: crate::zr_rt::Task<(i32, String)> = {

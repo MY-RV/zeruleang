@@ -406,7 +406,7 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 	}
 	op := assignOps[s.Op]
 	if f.Type() == ir.String && op != "=" && v != nil {
-		c.loans = append(c.loans, loan{v, path, "&"})
+		c.loans = append(c.loans, loan{v: v, path: path, mode: "&"})
 	}
 	if op != "=" && c.method(f.Type(), operatorProtocol[op[:len(op)-1]], false) != nil {
 		defer c.hold(f)()
@@ -428,6 +428,8 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 		val = c.consume(val, "el campo "+path, s.Value.ExprPos())
 	}
 	if op == "=" {
+		c.recordPlaceCleanup(f.Type(), s.Pos, fieldPlace{v, path}, false)
+		c.releaseReturnedViews(v, path)
 		c.fieldReassignment(f, s.Target.ExprPos())
 		c.bindTaskReceipts(f, val)
 	}
@@ -502,7 +504,7 @@ func (c *checker) borrowExpr(x ir.Expr) {
 		if exclusiveResult(x) != nil {
 			mode = "&"
 		}
-		c.loans = append(c.loans, loan{v, path, mode})
+		c.loans = append(c.loans, loan{v: v, path: path, mode: mode})
 	}
 }
 

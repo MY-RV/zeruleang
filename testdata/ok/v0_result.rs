@@ -562,7 +562,7 @@ fn showFailure(err: &ZrError) {
     println!("falló");
 }
 
-fn takeTuple(value: (i32, i32)) {
+fn takeTuple(value: &(i32, i32)) {
     let __zr_call_origin_8 = crate::zr_rt::arrow_origin();
     let __zr_origin_9 = crate::zr_rt::Origin::enter(__zr_call_origin_8);
     println!("{}", value.0 + value.1);
@@ -601,7 +601,7 @@ async fn zr_main() {
     });
     let (whole, pairErr) = (match pair { ::std::result::Result::Ok(__zr_value_24) => (Some(__zr_value_24), None), ::std::result::Result::Err(__zr_error_25) => (None, Some(__zr_error_25)) });
     if !(pairErr).is_some() {
-        takeTuple((whole).unwrap());
+        takeTuple((whole).as_ref().unwrap());
     }
     let opt: crate::zr_rt::Task<Option<String>> = {
         crate::zr_rt::launch_task!(move || async move {

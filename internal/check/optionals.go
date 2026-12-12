@@ -48,7 +48,7 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 	default:
 		if v, path := place(x); v != nil {
 			c.checkLoans(v, path, mode, sel.Pos)
-			c.loans = append(c.loans, loan{v, path, mode})
+			c.loans = append(c.loans, loan{v: v, path: path, mode: mode})
 		}
 	}
 

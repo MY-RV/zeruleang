@@ -191,17 +191,6 @@ func isCopy(t Type, contained bool) bool {
 		// Rust's Copy layout is also used by the existing aggregate copy rules.
 		return s.Small && (contained || s.EnumData)
 	}
-	if o, ok := t.(*Optional); ok {
-		return isCopy(o.Elem, true)
-	}
-	if tup, ok := t.(*Tuple); ok {
-		for _, e := range tup.Elems {
-			if !isCopy(e, true) {
-				return false
-			}
-		}
-		return true
-	}
 	if en, ok := t.(*Enum); ok {
 		return !en.Disposable
 	}
@@ -383,8 +372,11 @@ type Program struct {
 }
 
 type Func struct {
+	ExplicitCleanupOnly  bool // el cuerpo de [dispose] puede esperar
 	Bridge               adapter.Bridge
 	ReceiverParams       []*TypeParam
+	CopyBorrowResult     bool // bodyless signature with no unique source
+	BorrowedReturn       bool // the signature requests a borrowed result
 	ReturnBorrow         *BorrowResult
 	CursorBorrow         *BorrowResult
 	ReturnsAwaitableSend bool // returned callback can suspend in a Send future
@@ -408,6 +400,7 @@ type Func struct {
 }
 
 type Var struct {
+	DeferredTake    bool // un defer toma el valor vivo al salir
 	AwaitableSend   bool // awaitable function returns a Send future
 	Awaitable       bool // ABI of a function value
 	Delayed         bool // se declara antes de recibir su primer valor
@@ -1064,7 +1057,7 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 			q.Type = Substitute(p.Type, sub)
 			ps[i] = &q
 		}
-		return FunctionOf(ps, Substitute(t.Ret, sub), t.Mode)
+		return FunctionWithResult(ps, Substitute(t.Ret, sub), t.Mode, t.BorrowedReturn)
 	case *TypeParam:
 		if a := sub[t]; a != nil {
 			return a
@@ -1179,9 +1172,11 @@ func instanceSmall(st *Struct) bool {
 
 // Function es una firma internada. Mode indica lectura, exclusivo o una sola entrega.
 type Function struct {
-	Params []*Var
-	Ret    Type
-	Mode   string
+	BorrowedReturn bool
+	ReturnBorrow   *BorrowResult
+	Params         []*Var
+	Ret            Type
+	Mode           string
 }
 
 func (*Function) Kind() Kind { return KFunction }
@@ -1190,13 +1185,21 @@ func (t *Function) String() string {
 	for _, p := range t.Params {
 		ps = append(ps, p.Mode+p.Type.String())
 	}
-	return t.Mode + "(" + strings.Join(ps, ", ") + ") => " + t.Ret.String()
+	mark := ""
+	if t.BorrowedReturn {
+		mark = "&"
+	}
+	return t.Mode + "(" + strings.Join(ps, ", ") + ") => " + mark + t.Ret.String()
 }
 
 var functions = map[string]*Function{}
 
 func FunctionOf(params []*Var, ret Type, mode string) *Function {
-	key := fmt.Sprintf("%s/%p", mode, ret)
+	return FunctionWithResult(params, ret, mode, false)
+}
+
+func FunctionWithResult(params []*Var, ret Type, mode string, borrowed bool) *Function {
+	key := fmt.Sprintf("%s/%p/%t", mode, ret, borrowed)
 	for _, p := range params {
 		mode := p.Mode
 		if IsPrimitive(p.Type) && !IsText(p.Type) {
@@ -1216,7 +1219,10 @@ func FunctionOf(params []*Var, ret Type, mode string) *Function {
 		_, q.Generic = p.Type.(*TypeParam)
 		ps[i] = q
 	}
-	t := &Function{Params: ps, Ret: ret, Mode: mode}
+	t := &Function{Params: ps, Ret: ret, Mode: mode, BorrowedReturn: borrowed}
+	if borrowed {
+		t.ReturnBorrow = SignatureBorrow(nil, ps)
+	}
 	functions[key] = t
 	return t
 }

@@ -681,7 +681,7 @@ async fn zr_main() {
         }
     } { ::std::result::Result::Ok(__zr_value_29) => (Some(__zr_value_29), None), ::std::result::Result::Err(__zr_error_30) => (None, Some(__zr_error_30)) });
     if !(checkedError).is_some() {
-        println!("{} {}", ((checkedValue).unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (checkedError).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        println!("{} {}", ((checkedValue).as_ref().unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (checkedError).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     }
     let picked: Option<i32> = {
         '__zr_blk_31: {

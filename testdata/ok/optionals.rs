@@ -22,7 +22,7 @@ mod zr_rt {
     }
 }
 
-fn take(x: Option<i32>) {
+fn take(x: &Option<i32>) {
     println!("{}", (x).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }
 
@@ -44,11 +44,11 @@ fn zr_main() {
         println!("string presente");
     }
     let b: Option<bool> = Some(false);
-    if (b) == Some(true) {
+    if (b).unwrap_or(false) {
         println!("bool presente");
     }
-    take(None);
-    take(Some(7));
+    take(&None);
+    take(&Some(7));
     println!("{}", (empty()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let wide: Option<i64> = Some(8i64);
     let decimal: Option<f32> = Some(2f32);

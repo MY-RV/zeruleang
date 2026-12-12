@@ -98,7 +98,7 @@ func (c *checker) generator(body *syntax.Block, t *ir.Yield, pos syntax.Pos) ir.
 				continue
 			}
 			if len(deps) == 0 {
-				deps = []loan{{v, "", mode}}
+				deps = []loan{{v: v, path: "", mode: mode}}
 			}
 			c.cursorExprLoans[out] = append(c.cursorExprLoans[out], deps...)
 		} else {

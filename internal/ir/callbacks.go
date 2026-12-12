@@ -67,6 +67,9 @@ func (groups callbackGroups) propagate() bool {
 // copied into that future. Borrowed mutable captures and callback parameters
 // need the lending AsyncFn representation instead.
 func callbackCanSend(a *Arrow) bool {
+	if a.T.ReturnBorrow != nil {
+		return false
+	}
 	for _, param := range a.T.Params {
 		if param.Mode == "&" || param.Mode != "*" && !IsCloneable(param.Type) {
 			return false

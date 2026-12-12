@@ -136,7 +136,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 						c.scope.vars[id.Name] = c.scope.vars[name]
 					}
 					if v, path := place(out.Subject); v != nil {
-						c.loans = append(c.loans, loan{v, path, ""})
+						c.loans = append(c.loans, loan{v: v, path: path, mode: ""})
 					}
 				}
 			} else {

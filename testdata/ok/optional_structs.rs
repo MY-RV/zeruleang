@@ -77,12 +77,12 @@ fn zr_main() {
     println!("{} {}", name, (j).as_ref().unwrap().name);
     (j).as_mut().unwrap().rename("deploy");
     println!("{}", (j).as_ref().unwrap().name);
-    if ((j).as_ref().unwrap().enabled) == Some(true) {
+    if ((j).as_ref().unwrap().enabled).unwrap_or(false) {
         println!("activo");
     } else {
         println!("inactivo");
     }
-    let n: Option<i32> = (j).as_ref().unwrap().attempts;
+    let n: Option<i32> = ((j).as_ref().unwrap().attempts).clone();
     if (n).is_some() {
         println!("{}", (n).unwrap() + 1);
     }

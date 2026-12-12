@@ -904,7 +904,7 @@ match 2 {
     },
 }
 }));
-        println!("{}", (match (*__zr_live_33) { Some(__zr_tmp_110) => __zr_tmp_110, None => 5 }));
+        println!("{}", (match __zr_live_33.0.take().unwrap() { Some(__zr_tmp_110) => __zr_tmp_110, None => 5 }));
         __zr_live_34.0 = ::std::option::Option::Some({
             crate::zr_rt::launch_task!(move || async move {
                 '__zr_blk_111: {
@@ -931,7 +931,7 @@ match 2 {
         __zr_live_39.0 = ::std::option::Option::Some(__zr_tmp_118);
         println!("{}", ((*__zr_live_38)).as_ref().and_then(|v| v.as_ref()).map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
         __zr_live_40.0 = ::std::option::Option::Some(None);
-        println!("{}", ((match (*__zr_live_40) { Some(__zr_tmp_121) => Some(__zr_tmp_121), None => None })).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        println!("{}", ((match __zr_live_40.0.take().unwrap() { Some(__zr_tmp_121) => Some(__zr_tmp_121), None => None })).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
         let __zr_defer_origin_12 = __zr_call_origin_10;
         __zr_scope_45.state.0 = ::std::option::Option::Some((__zr_defer_origin_12,));
         __zr_live_41.0 = ::std::option::Option::Some({

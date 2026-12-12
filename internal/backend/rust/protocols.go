@@ -315,7 +315,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 		e.line("fn ge(&self, other: &Self) -> bool { !self.%s(%s) }", e.funcName(lt), e.comparisonArg(lt))
 		end()
 	}
-	traits := map[string]string{"[+]": "Add", "[-]": "Sub", "[*]": "Mul", "[/]": "Div", "[%]": "Rem", "[&]": "BitAnd", "[|]": "BitOr", "[^]": "BitXor", "[<<]": "Shl", "[>>]": "Shr"}
+	traits := map[string]string{"[+]": "Add", "[-]": "Sub", "[*]": "Mul", "[/]": "Div", "[%]": "Rem"}
 	// Preserve source order for deterministic output.
 	for _, f := range fs {
 		trait := traits[f.Name]
@@ -336,7 +336,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 			end()
 		}
 	}
-	if f := methods["[dispose]"]; f != nil {
+	if f := methods["[dispose]"]; f != nil && !f.ExplicitCleanupOnly {
 		impl("::std::ops::Drop")
 		var checks []string
 		if st, ok := owner.(*ir.Struct); ok {

@@ -217,11 +217,11 @@ struct Owner {
 
 impl Reading {
     fn read(&self) -> i32 {
-        return (match self.n { Some(__zr_tmp_0) => __zr_tmp_0, None => 0 });
+        return (match (self.n).clone() { Some(__zr_tmp_0) => __zr_tmp_0, None => 0 });
     }
 
     fn maybe(&self) -> Option<i32> {
-        return self.n;
+        return (self.n).clone();
     }
 
     fn add(&self, n: i32) -> i32 {
@@ -233,25 +233,25 @@ impl Reading {
     }
 }
 
-fn readOrZero(r: Option<Reading>) -> i32 {
+fn readOrZero(r: &Option<Reading>) -> i32 {
     if !(r).is_some() {
         return 0;
     }
     return (r).as_ref().unwrap().read();
 }
 
-fn inGuard(r: Option<Reading>) -> i32 {
+fn inGuard(r: &Option<Reading>) -> i32 {
     if (r).is_some() {
         return (r).as_ref().unwrap().read();
     }
     return -1;
 }
 
-fn absentOrSmall(n: Option<i32>) -> bool {
+fn absentOrSmall(n: &Option<i32>) -> bool {
     return !(n).is_some() || (n).unwrap() < 1;
 }
 
-fn readIfPresent(r: Option<Reading>) -> Option<i32> {
+fn readIfPresent(r: &Option<Reading>) -> Option<i32> {
     return match (r).as_ref() { Some(__zr_optional_7) => Some(__zr_optional_7.read()), None => None };
 }
 
@@ -274,15 +274,15 @@ fn zr_main() {
     if (r.n).is_some() {
         println!("{}", (r.n).unwrap() + 1);
     }
-    println!("{}", readOrZero(Some(r)));
-    println!("{}", readOrZero(None));
-    println!("{}", inGuard(Some(r)));
-    println!("{}", inGuard(None));
-    println!("{}", absentOrSmall(None));
-    println!("{}", absentOrSmall(Some(0)));
-    println!("{}", absentOrSmall(Some(1)));
-    println!("{}", (readIfPresent(Some(r))).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{}", (readIfPresent(None)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{}", readOrZero(&Some((*(&r)).clone())));
+    println!("{}", readOrZero(&None));
+    println!("{}", inGuard(&Some((*(&r)).clone())));
+    println!("{}", inGuard(&None));
+    println!("{}", absentOrSmall(&None));
+    println!("{}", absentOrSmall(&Some(0)));
+    println!("{}", absentOrSmall(&Some(1)));
+    println!("{}", (readIfPresent(&Some((*(&r)).clone()))).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{}", (readIfPresent(&None)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     println!("{}", ownerLabel(&Some(Owner { label: String::from("Alex") })));
     println!("{}", ownerLabel(&None));
     let missing: Option<Reading> = None;

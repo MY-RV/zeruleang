@@ -1,5 +1,0 @@
-pick(a: text, b: text, choose: bool): text {
-  if choose { return a.trim() } // ERROR: devuelve un valor: con varios préstamos de entrada no se sabe de cuál viene
-  return b.trim() // ERROR: devuelve un valor: con varios préstamos de entrada no se sabe de cuál viene
-}
-main() {}

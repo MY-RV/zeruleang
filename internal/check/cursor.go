@@ -67,7 +67,7 @@ func (c *checker) cursorDeps(x ir.Expr) []loan {
 				if x.Func.CursorBorrow.Mutable {
 					mode = "&"
 				}
-				deps = append(deps, loan{v, path, mode})
+				deps = append(deps, loan{v: v, path: path, mode: mode})
 			}
 		}
 		return deps
