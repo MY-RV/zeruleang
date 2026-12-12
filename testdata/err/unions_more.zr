@@ -1,7 +1,5 @@
 interface Name {}
 enum Name { A } // ERROR: ya existe
-// Self es reservado para firmas de interfaces.
-type Self = "a" | "b" // ERROR: reservado
 struct Circle { n: i32 }
 struct Rect { n: i32 }
 type Shape = Circle | Rect

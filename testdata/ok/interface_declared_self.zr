@@ -1,0 +1,8 @@
+struct Self { value: i32 }
+interface Source { read(): Self }
+struct SourceImpl: Source {}
+SourceImpl.read(): Self => Self { value: 42 }
+main() {
+  source: Source = SourceImpl {}
+  stdo.line(source.read().value)
+}

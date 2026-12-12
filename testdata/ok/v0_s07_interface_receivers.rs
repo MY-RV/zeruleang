@@ -18,9 +18,8 @@ mod model {
 
     pub(crate) trait Named: 'static {
         fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named>;
-        fn __zr_tmp_1(&self) -> Self where Self: Sized;
-        fn __zr_tmp_2(&self) -> &dyn Named;
-        fn __zr_tmp_3(&mut self) -> &mut dyn Named;
+        fn __zr_tmp_1(&self) -> &dyn Named;
+        fn __zr_tmp_2(&mut self) -> &mut dyn Named;
         fn read(&self) -> i32;
     }
     impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
@@ -28,9 +27,8 @@ mod model {
     }
     impl Named for ::std::boxed::Box<dyn Named> {
         fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { Named::__zr_tmp_0(&**self) }
-        fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-        fn __zr_tmp_2(&self) -> &dyn Named { &**self }
-        fn __zr_tmp_3(&mut self) -> &mut dyn Named { &mut **self }
+        fn __zr_tmp_1(&self) -> &dyn Named { &**self }
+        fn __zr_tmp_2(&mut self) -> &mut dyn Named { &mut **self }
         fn read(&self) -> i32 { Named::read(&**self) }
     }
 
@@ -47,9 +45,8 @@ mod model {
 
     impl Named for User {
         fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-        fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-        fn __zr_tmp_2(&self) -> &dyn Named { self }
-        fn __zr_tmp_3(&mut self) -> &mut dyn Named { self }
+        fn __zr_tmp_1(&self) -> &dyn Named { self }
+        fn __zr_tmp_2(&mut self) -> &mut dyn Named { self }
         fn read(&self) -> i32 { User::read(self) }
     }
 }
@@ -60,7 +57,7 @@ mod ops_ext {
     pub(crate) trait ZrExtensionInspect {
         fn inspect(&mut self) -> i32;
     }
-    impl<__zr_tmp_4: Named + ?Sized> ZrExtensionInspect for __zr_tmp_4 {
+    impl<__zr_tmp_3: Named + ?Sized> ZrExtensionInspect for __zr_tmp_3 {
         fn inspect(&mut self) -> i32 {
             return Named::read(self);
         }
@@ -69,7 +66,7 @@ mod ops_ext {
     pub(crate) trait ZrExtensionConsume {
         fn consume(self) -> i32;
     }
-    impl<__zr_tmp_5: Named> ZrExtensionConsume for __zr_tmp_5 {
+    impl<__zr_tmp_4: Named> ZrExtensionConsume for __zr_tmp_4 {
         fn consume(self) -> i32 {
             return Named::read(&self);
         }

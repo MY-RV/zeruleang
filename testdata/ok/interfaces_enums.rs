@@ -13,9 +13,8 @@ impl std::fmt::Display for ZrError {
 
 pub(crate) trait Named: 'static {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named>;
-    fn __zr_tmp_1(&self) -> Self where Self: Sized;
-    fn __zr_tmp_2(&self) -> &dyn Named;
-    fn __zr_tmp_3(&mut self) -> &mut dyn Named;
+    fn __zr_tmp_1(&self) -> &dyn Named;
+    fn __zr_tmp_2(&mut self) -> &mut dyn Named;
     fn name(&self) -> String;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
@@ -23,22 +22,27 @@ impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
 }
 impl Named for ::std::boxed::Box<dyn Named> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { Named::__zr_tmp_0(&**self) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Named { &**self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Named { &mut **self }
+    fn __zr_tmp_1(&self) -> &dyn Named { &**self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Named { &mut **self }
     fn name(&self) -> String { Named::name(&**self) }
 }
 
 pub(crate) trait Match: 'static {
-    fn __zr_tmp_4(&self) -> ::std::boxed::Box<dyn Match>;
-    fn __zr_tmp_5(&self) -> Self where Self: Sized;
-    fn __zr_tmp_6(&self) -> &dyn Match;
-    fn __zr_tmp_7(&mut self) -> &mut dyn Match;
-    fn same(&self, other: &Self) -> bool where Self: Sized;
-    fn optional(&self, other: &Option<Self>) -> bool where Self: Sized;
+    fn __zr_tmp_3(&self) -> ::std::boxed::Box<dyn Match>;
+    fn __zr_tmp_4(&self) -> &dyn Match;
+    fn __zr_tmp_5(&mut self) -> &mut dyn Match;
+    fn same(&self, other: Rating) -> bool;
+    fn optional(&self, other: Option<Rating>) -> bool;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Match> {
-    fn clone(&self) -> Self { self.__zr_tmp_4() }
+    fn clone(&self) -> Self { self.__zr_tmp_3() }
+}
+impl Match for ::std::boxed::Box<dyn Match> {
+    fn __zr_tmp_3(&self) -> ::std::boxed::Box<dyn Match> { Match::__zr_tmp_3(&**self) }
+    fn __zr_tmp_4(&self) -> &dyn Match { &**self }
+    fn __zr_tmp_5(&mut self) -> &mut dyn Match { &mut **self }
+    fn same(&self, other: Rating) -> bool { Match::same(&**self, other) }
+    fn optional(&self, other: Option<Rating>) -> bool { Match::optional(&**self, other) }
 }
 
 #[derive(Clone)]
@@ -53,10 +57,10 @@ enum Rating {
     Bad,
 }
 impl Rating {
-    fn __zr_values_9() -> &'static [Self; 2] {
+    fn __zr_values_7() -> &'static [Self; 2] {
         &[Self::Good, Self::Bad]
     }
-    fn __zr_from_key_10(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_8(value: &str) -> (Option<Self>, Option<ZrError>) {
         match value {
             "Good" => (Some(Self::Good), None),
             "Bad" => (Some(Self::Bad), None),
@@ -93,39 +97,36 @@ impl Label {
 
 impl Named for Rating {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Named { self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Named { self }
+    fn __zr_tmp_1(&self) -> &dyn Named { self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Named { self }
     fn name(&self) -> String { Rating::name(*self) }
 }
 
 impl Named for Label {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Named { self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Named { self }
+    fn __zr_tmp_1(&self) -> &dyn Named { self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Named { self }
     fn name(&self) -> String { Label::name(self) }
 }
 
 impl Match for Rating {
-    fn __zr_tmp_4(&self) -> ::std::boxed::Box<dyn Match> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-    fn __zr_tmp_5(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_6(&self) -> &dyn Match { self }
-    fn __zr_tmp_7(&mut self) -> &mut dyn Match { self }
-    fn same(&self, other: &Self) -> bool { Rating::same(*self, *other) }
-    fn optional(&self, other: &Option<Self>) -> bool { Rating::optional(*self, *other) }
+    fn __zr_tmp_3(&self) -> ::std::boxed::Box<dyn Match> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
+    fn __zr_tmp_4(&self) -> &dyn Match { self }
+    fn __zr_tmp_5(&mut self) -> &mut dyn Match { self }
+    fn same(&self, other: Rating) -> bool { Rating::same(*self, other) }
+    fn optional(&self, other: Option<Rating>) -> bool { Rating::optional(*self, other) }
 }
 
-fn show<__zr_tmp_12: Named + ?Sized>(x: &__zr_tmp_12) -> String {
+fn show<__zr_tmp_10: Named + ?Sized>(x: &__zr_tmp_10) -> String {
     return Named::name(x);
 }
 
-fn same<__zr_tmp_13: Match>(x: &__zr_tmp_13) -> bool {
-    return Match::same(x, x);
+fn same<__zr_tmp_11: Match + ?Sized>(x: &__zr_tmp_11, other: Rating) -> bool {
+    return Match::same(x, other);
 }
 
-fn optional<__zr_tmp_14: Match>(x: &__zr_tmp_14) -> bool {
-    return Match::optional(x, &Some(Match::__zr_tmp_5(x))) && !Match::optional(x, &None);
+fn optional<__zr_tmp_12: Match + ?Sized>(x: &__zr_tmp_12, other: Rating) -> bool {
+    return Match::optional(x, Some(other)) && !Match::optional(x, None);
 }
 
 fn main() {
@@ -134,6 +135,6 @@ fn main() {
     for value in (&(values)).iter() {
         println!("{}", Named::name(::std::convert::AsRef::<dyn Named>::as_ref(value)));
     }
-    println!("{}", same(&(Rating::Good)));
-    println!("{}", optional(&(Rating::Bad)));
+    println!("{}", same(&(Rating::Good), Rating::Good));
+    println!("{}", optional(&(Rating::Bad), Rating::Bad));
 }

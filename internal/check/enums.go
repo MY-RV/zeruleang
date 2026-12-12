@@ -8,7 +8,7 @@ import (
 func (c *checker) enumHeaders(f *syntax.File, p *ir.Program) {
 	for _, d := range f.Enums {
 		_, primitive := ir.Lookup(d.Name)
-		if primitive || prelude[d.Name] || d.Name == "this" || d.Name == "Self" || c.interfaces[d.Name] != nil || c.enums[d.Name] != nil || c.structs[d.Name] != nil || c.funcs[d.Name] != nil || c.aliases[d.Name] != nil {
+		if primitive || prelude[d.Name] || d.Name == "this" || c.interfaces[d.Name] != nil || c.enums[d.Name] != nil || c.structs[d.Name] != nil || c.funcs[d.Name] != nil || c.aliases[d.Name] != nil {
 			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
 			continue
 		}

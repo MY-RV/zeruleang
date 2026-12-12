@@ -1,5 +1,5 @@
 interface Named { name(): text }
-interface Match { same(other: Self): bool; optional(other: Self?): bool }
+interface Match { same(other: Rating): bool; optional(other: Rating?): bool }
 enum Rating { Good, Bad }
 Rating.name(): text => "{this}"
 Rating.same(other: Rating): bool => this == other
@@ -7,12 +7,12 @@ Rating.optional(other: Rating?): bool => other != nil
 struct Label { text: text }
 Label.name(): text => this.text // WARNING: this.text se clona
 show(x: Named): text => x.name()
-same(x: Match): bool => x.same(x)
-optional(x: Match): bool => x.optional(x) && !x.optional(nil)
+same(x: Match, other: Rating): bool => x.same(other)
+optional(x: Match, other: Rating): bool => x.optional(other) && !x.optional(nil)
 main() {
  stdo.line(show(Rating.Good))
  values: Named[] = [Rating.Bad, Label { text: "label" }]
  for value in values { stdo.line(value.name()) }
- stdo.line(same(Rating.Good))
- stdo.line(optional(Rating.Bad))
+ stdo.line(same(Rating.Good, Rating.Good))
+ stdo.line(optional(Rating.Bad, Rating.Bad))
 }

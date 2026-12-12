@@ -5,9 +5,8 @@
 
 pub(crate) trait Getter: 'static {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Getter>;
-    fn __zr_tmp_1(&self) -> Self where Self: Sized;
-    fn __zr_tmp_2(&self) -> &dyn Getter;
-    fn __zr_tmp_3(&mut self) -> &mut dyn Getter;
+    fn __zr_tmp_1(&self) -> &dyn Getter;
+    fn __zr_tmp_2(&mut self) -> &mut dyn Getter;
     fn get(&self) -> String;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Getter> {
@@ -15,9 +14,8 @@ impl ::std::clone::Clone for ::std::boxed::Box<dyn Getter> {
 }
 impl Getter for ::std::boxed::Box<dyn Getter> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Getter> { Getter::__zr_tmp_0(&**self) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Getter { &**self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Getter { &mut **self }
+    fn __zr_tmp_1(&self) -> &dyn Getter { &**self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Getter { &mut **self }
     fn get(&self) -> String { Getter::get(&**self) }
 }
 
@@ -34,9 +32,8 @@ impl<T: ::std::clone::Clone + 'static> Box<T> {
 
 impl Getter for Box<String> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Getter> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Getter { self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Getter { self }
+    fn __zr_tmp_1(&self) -> &dyn Getter { self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Getter { self }
     fn get(&self) -> String { <Box<String>>::get(self) }
 }
 

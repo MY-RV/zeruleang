@@ -16,7 +16,7 @@ main() {
   stdo.line("{name} {jobs[0].name} {first.name}")
   jobs[0].rename("changed")
   stdo.line(jobs[0].describe())
-  done := jobs[1].finish() // WARNING: el elemento sigue en el arreglo
+  done := (clone jobs[1]).finish()
   stdo.line("{done} {jobs[1].name}")
   snapshot := clone jobs
   jobs[0].name = "later"

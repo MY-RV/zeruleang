@@ -8,6 +8,46 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
+func (c *checker) resolveReturnType(fn *ir.Func, te *syntax.TypeExpr) ir.Type {
+	if te.Mark != "&" || te.Function {
+		return c.resolveType(te)
+	}
+	if fn.Receiver == nil || fn.Receiver.Mode != "&" || fn.Owner.Kind() != ir.KStruct || fn.Protocol {
+		c.errf(te.Pos, "el retorno exclusivo requiere un método de struct con receptor &; revisa el receptor o quita & del retorno")
+		return ir.Invalid
+	}
+	unmarked := *te
+	unmarked.Mark = ""
+	t := c.resolveType(&unmarked)
+	if t == ir.Invalid {
+		return t
+	}
+	if t != fn.Receiver.Type {
+		c.errf(te.Pos, "el retorno exclusivo debe ser &%s; devuelve this", fn.Receiver.Type)
+		return ir.Invalid
+	}
+	fn.ReturnBorrow = &ir.BorrowResult{Sources: []int{-1}, Mutable: true}
+	return t
+}
+
+func exclusiveResult(x ir.Expr) *ir.Call {
+	switch x := x.(type) {
+	case *ir.Call:
+		if x.Func.ReturnBorrow != nil && x.Func.ReturnBorrow.Mutable {
+			return x
+		}
+	case *ir.FieldRef:
+		return exclusiveResult(x.X)
+	case *ir.Index:
+		return exclusiveResult(x.X)
+	case *ir.Unwrap:
+		return exclusiveResult(x.X)
+	case *ir.InterfaceValue:
+		return exclusiveResult(x.X)
+	}
+	return nil
+}
+
 func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 	switch x := x.(type) {
 	case *ir.Slice:
@@ -24,7 +64,7 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 		return c.viewOf(x.X)
 	case *ir.VarRef:
 		if x.Var.IsView {
-			return &ir.BorrowResult{Static: c.st.staticViews[x.Var], Mixed: x.Var.MixedView}, c.st.viewLoans[x.Var]
+			return &ir.BorrowResult{Static: c.st.staticViews[x.Var], Mixed: x.Var.MixedView, Mutable: x.Var.MutableView}, c.st.viewLoans[x.Var]
 		}
 	case *ir.Call:
 		b := x.Func.ReturnBorrow
@@ -51,8 +91,15 @@ func (c *checker) callView(x *ir.Call, b *ir.BorrowResult) (*ir.BorrowResult, []
 		if value, ok := input.(*ir.InterfaceValue); ok && value.Interface == ir.UTF {
 			input = value.X
 		}
-		if source, deps := c.viewOf(input); source != nil {
+		if sharedAccessOf(input) != nil && b.Mutable {
+			loans = append(loans, loan{})
+		} else if source, deps := c.viewOf(input); source != nil {
 			loans = append(loans, deps...)
+			if source.Mutable {
+				if ref, ok := input.(*ir.VarRef); ok {
+					loans = append(loans, loan{v: ref.Var, mode: param.Mode})
+				}
+			}
 			if source.Mixed {
 				// The borrowed result may point into storage owned by this value.
 				loans = append(loans, loan{v: root(input)})
@@ -63,11 +110,20 @@ func (c *checker) callView(x *ir.Call, b *ir.BorrowResult) (*ir.BorrowResult, []
 			loans = append(loans, loan{})
 		}
 	}
-	return &ir.BorrowResult{Static: len(loans) == 0, Mixed: b.Mixed}, loans
+	return &ir.BorrowResult{Static: len(loans) == 0, Mixed: b.Mixed, Mutable: b.Mutable}, loans
 }
 
 func (c *checker) bindView(v *ir.Var, x ir.Expr, pos syntax.Pos) bool {
 	b, loans := c.viewOf(x)
+	if v.IsView && v.MutableView != (b != nil && b.Mutable) {
+		c.errf(pos, "mantén el tipo de préstamo de %s; declara otra variable para este valor", v.Name)
+		return true
+	}
+	if b != nil && b.Mutable {
+		if ref, ok := x.(*ir.VarRef); ok && ref.Var != v {
+			loans = append(slices.Clone(loans), loan{v: ref.Var, mode: "&"})
+		}
+	}
 	if b != nil && b.Mixed {
 		if owner, path := place(x); owner != nil {
 			b = &ir.BorrowResult{}
@@ -84,11 +140,16 @@ func (c *checker) bindViewResult(v *ir.Var, b *ir.BorrowResult, loans []loan, po
 	}
 	for _, l := range loans {
 		if l.v == nil {
-			c.errf(pos, "la vista depende de un valor temporal; guarda su dueño antes de prestar")
+			if b.Mutable {
+				c.errf(pos, "el préstamo exclusivo depende de un valor temporal; úsalo en la misma cadena")
+			} else {
+				c.errf(pos, "la vista depende de un valor temporal; guarda su dueño antes de prestar")
+			}
 			break
 		}
 	}
 	v.IsView = true
+	v.MutableView = b.Mutable
 	v.MixedView = v.MixedView || b.Mixed
 	if b.Static {
 		if c.st.staticViews == nil {
@@ -119,6 +180,14 @@ type returnedBorrow struct {
 }
 
 func (c *checker) returnView(x ir.Expr, pos syntax.Pos) ir.Expr {
+	if c.fn.ReturnBorrow != nil && c.fn.ReturnBorrow.Mutable {
+		if x.Type() != ir.Invalid && x.Type() != ir.Never {
+			if ref, ok := x.(*ir.VarRef); !ok || ref.Var != c.fn.Receiver {
+				c.errf(pos, "el retorno exclusivo debe devolver this; usa return this")
+			}
+		}
+		return x
+	}
 	if x.Type() != c.fn.Ret {
 		return c.consume(x, "return", pos)
 	}
@@ -130,6 +199,9 @@ func (c *checker) returnView(x ir.Expr, pos syntax.Pos) ir.Expr {
 }
 
 func (c *checker) finishReturnedViews(fn *ir.Func) {
+	if fn.ReturnBorrow != nil && fn.ReturnBorrow.Mutable {
+		return
+	}
 	result := summarizeViews(c.returnViews)
 	if !reflect.DeepEqual(fn.ReturnBorrow, result) {
 		fn.ReturnBorrow = result

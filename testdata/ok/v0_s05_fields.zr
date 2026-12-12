@@ -35,7 +35,7 @@ main() {
     stdo.line("{optional.nick == nil} {optional.count == nil}")
   }
   rows := [User { nick: "row", count: 9, part: Part { name: "row" }, fixed: "constant" }]
-  keep(rows[0].nick) // WARNING: el elemento sigue en el arreglo
+  keep(clone rows[0].nick)
   keepCount(rows[0].count)
   rows[0].nick = nil
   rows[0].count = nil

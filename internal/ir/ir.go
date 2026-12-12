@@ -44,7 +44,6 @@ const (
 	KEnum
 	KUnion
 	KInterface
-	KSelf
 	KTypeParam
 	KIterator
 	KAsync
@@ -391,7 +390,6 @@ type Func struct {
 	ReturnsAwaitableSend bool // returned callback can suspend in a Send future
 	ReturnsAwaitable     bool // ABI of a returned function value
 	Waits                bool
-	StaticSelf           map[int]bool
 	TypeParams           []*TypeParam
 	Origin               *Func
 	TypeArgs             []Type
@@ -419,6 +417,7 @@ type Var struct {
 	VariadicMode    string
 	ViewElement     bool
 	IsView          bool
+	MutableView     bool
 	MixedView       bool
 	CallbackPattern *Function
 	Generic         bool
@@ -564,16 +563,15 @@ type CallPreparation struct {
 }
 
 type Call struct {
-	NativeResult     Type
-	Site             SourcePos
-	File             string
-	ErasedSelfResult Type
-	Prepare          []CallPreparation
-	ArgTemps         map[int]*Var
-	Checked          bool
-	Receiver         Expr
-	Func             *Func
-	Args             []Expr
+	NativeResult Type
+	Site         SourcePos
+	File         string
+	Prepare      []CallPreparation
+	ArgTemps     map[int]*Var
+	Checked      bool
+	Receiver     Expr
+	Func         *Func
+	Args         []Expr
 }
 
 // Cond: c ? a : b
@@ -619,9 +617,6 @@ func (e *Unary) Type() Type  { return e.X.Type() }
 func (e *Call) Type() Type {
 	if e.NativeResult != nil {
 		return e.NativeResult
-	}
-	if e.ErasedSelfResult != nil {
-		return e.ErasedSelfResult
 	}
 	return e.Func.Ret
 }

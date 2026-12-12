@@ -371,7 +371,6 @@ type checker struct {
 	pendingBounds      []typeBounds
 	interfaces         map[string]*ir.Interface
 	unionTypes         map[string]*ir.Union
-	allowSelf          bool
 	concreteChanged    bool
 	returnViews        []returnedBorrow
 	viewExprs          map[syntax.Expr]bool
@@ -691,15 +690,14 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 			return c.implicitCopy(x, p, "las vistas guardadas en campos necesitan un dueño")
 		}
 	}
-	if c.ruleB {
-		if copy := c.copyArrayArgument(x, p); copy != nil {
-			return copy
-		}
+	if c.ruleB && indexed(x) && ir.IsOwned(x.Type()) {
+		c.errf(p, "el elemento sigue en el arreglo; usa clone o quítalo del arreglo")
+		return x
 	}
 	if v == nil {
 		return x
 	}
-	borrowed := v.Borrowed || v.Param && v.Mode != "*"
+	borrowed := v.Borrowed || v.Param && v.Mode != "*" || exclusiveResult(x) != nil
 	if c.ruleB && field != nil && (borrowed || optionalField(x)) {
 		c.errf(p, "no se puede entregar el campo %s; usa clone para conservar el struct", field.Field.Name)
 		return x
@@ -820,17 +818,6 @@ func indexed(x ir.Expr) bool {
 		return indexed(x.X)
 	}
 	return false
-}
-
-func (c *checker) copyArrayArgument(x ir.Expr, p syntax.Pos) ir.Expr {
-	if !indexed(x) || !ir.IsOwned(x.Type()) {
-		return nil
-	}
-	if !ir.IsCloneable(x.Type()) {
-		c.errf(p, "el elemento sigue en el arreglo; usa un elemento que se pueda clonar")
-		return x
-	}
-	return c.implicitCopy(x, p, "el elemento sigue en el arreglo")
 }
 
 func (c *checker) usePlace(x ir.Expr, p syntax.Pos) {

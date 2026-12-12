@@ -38,8 +38,6 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	e := &emitter{sb: &strings.Builder{}, stringType: "String", vectorType: "Vec", optionType: "Option", errorType: "ZrError", some: "Some", none: "None", names: map[string]bool{}}
 	e.taskRuntime = options.Runtime
 	e.interfaceClones = map[*ir.Interface]string{}
-	e.interfaceTypedClones = map[*ir.Interface]string{}
-	e.selfResultMethods = map[*ir.Func]string{}
 	e.interfaceViews = map[*ir.Interface][2]string{}
 	e.allInterfaces = p.Interfaces
 	e.hoisted = map[*ir.Var]bool{}
@@ -451,91 +449,89 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 }
 
 type emitter struct {
-	rustFunctionValues   bool
-	rustCalls            []CallSite
-	usesAsyncBridge      bool
-	syncCallbacks        bool
-	localFutures         map[*ir.Func]bool
-	usesAwaitable        bool
-	usesText             bool
-	usesErasedUTF        bool
-	textModule           string
-	immutableSlots       map[*ir.Var]bool
-	usesYield            bool
-	generatorSink        string
-	checkedClones        map[*ir.Func]*ir.Func
-	sharedTypes          map[ir.Type]bool
-	sharedStructs        map[*ir.Struct]bool
-	sharedParams         map[*ir.TypeParam]bool
-	sharedCalls          []*ir.Func
-	disposableViews      map[ir.Expr]string
-	sharedTuples         map[int]bool
-	sharedNames          map[*ir.Struct][4]string
-	usesRefs             bool
-	sharedLocks          []sharedGuard
-	usesTasks            bool
-	taskRuntime          string
-	async                bool
-	sb                   *strings.Builder
-	ind                  int
-	receiver             *ir.Var
-	stringType           string
-	vectorType           string
-	names                map[string]bool
-	freshSerial          int
-	usesError            bool
-	optionType           string
-	errorType            string
-	some, none           string
-	root, current        *ir.Module
-	modules              map[*ir.Module]string
-	aliases              map[ir.Declaration]string
-	enumHelpers          map[*ir.Enum]*enumHelpers
-	switchLabels         map[*ir.Switch]string
-	loopLabels           []string
-	usesSwitch           bool
-	usesRuntime          bool
-	usesStdi             bool
-	targetLabels         map[string]bool
-	usesRaise            bool
-	usesRescue           bool
-	usesDefer            bool
-	usesDelayed          bool
-	usesResult           bool
-	usesChecked          bool
-	declNames            map[ir.Declaration]string
-	blockNames           map[string]string
-	runtime              string
-	checked              string
-	deferredOrigin       string
-	deferOwnedViews      map[*ir.Var]bool
-	catches              []*catchBoundary
-	returning            *ir.Func
-	hoisted              map[*ir.Var]bool
-	loopVars             map[*ir.Var]bool
-	deferTargets         map[string]bool
-	plainDeferSites      map[*ir.Defer]bool
-	deferActions         map[*ir.Defer]*deferAction
-	activeDefers         map[string]bool
-	deferAlias           map[string]string
-	captureNames         map[*ir.Var]string
-	storageNames         map[*ir.Var]string
-	captureOwned         map[*ir.Var]bool
-	structNames          map[*ir.Struct]string
-	movableFields        map[*ir.Struct]map[string]bool
-	fieldsPresent        map[*ir.Struct]string
-	interfaceClones      map[*ir.Interface]string
-	interfaceTypedClones map[*ir.Interface]string
-	selfResultMethods    map[*ir.Func]string
-	interfaceViews       map[*ir.Interface][2]string
-	allInterfaces        []*ir.Interface
-	protocolNames        map[*ir.Func]string
-	extensions           map[*ir.Func]string
-	iteratorRuntime      string
-	usesIterator         bool
-	inTraitImpl          bool
-	tmp                  int
-	tupleTemp            int
+	rustFunctionValues bool
+	rustCalls          []CallSite
+	usesAsyncBridge    bool
+	syncCallbacks      bool
+	localFutures       map[*ir.Func]bool
+	usesAwaitable      bool
+	usesText           bool
+	usesErasedUTF      bool
+	textModule         string
+	immutableSlots     map[*ir.Var]bool
+	usesYield          bool
+	generatorSink      string
+	checkedClones      map[*ir.Func]*ir.Func
+	sharedTypes        map[ir.Type]bool
+	sharedStructs      map[*ir.Struct]bool
+	sharedParams       map[*ir.TypeParam]bool
+	sharedCalls        []*ir.Func
+	disposableViews    map[ir.Expr]string
+	sharedTuples       map[int]bool
+	sharedNames        map[*ir.Struct][4]string
+	usesRefs           bool
+	sharedLocks        []sharedGuard
+	usesTasks          bool
+	taskRuntime        string
+	async              bool
+	sb                 *strings.Builder
+	ind                int
+	receiver           *ir.Var
+	stringType         string
+	vectorType         string
+	names              map[string]bool
+	freshSerial        int
+	usesError          bool
+	optionType         string
+	errorType          string
+	some, none         string
+	root, current      *ir.Module
+	modules            map[*ir.Module]string
+	aliases            map[ir.Declaration]string
+	enumHelpers        map[*ir.Enum]*enumHelpers
+	switchLabels       map[*ir.Switch]string
+	loopLabels         []string
+	usesSwitch         bool
+	usesRuntime        bool
+	usesStdi           bool
+	targetLabels       map[string]bool
+	usesRaise          bool
+	usesRescue         bool
+	usesDefer          bool
+	usesDelayed        bool
+	usesResult         bool
+	usesChecked        bool
+	declNames          map[ir.Declaration]string
+	blockNames         map[string]string
+	runtime            string
+	checked            string
+	deferredOrigin     string
+	deferOwnedViews    map[*ir.Var]bool
+	catches            []*catchBoundary
+	returning          *ir.Func
+	hoisted            map[*ir.Var]bool
+	loopVars           map[*ir.Var]bool
+	deferTargets       map[string]bool
+	plainDeferSites    map[*ir.Defer]bool
+	deferActions       map[*ir.Defer]*deferAction
+	activeDefers       map[string]bool
+	deferAlias         map[string]string
+	captureNames       map[*ir.Var]string
+	storageNames       map[*ir.Var]string
+	captureOwned       map[*ir.Var]bool
+	structNames        map[*ir.Struct]string
+	movableFields      map[*ir.Struct]map[string]bool
+	fieldsPresent      map[*ir.Struct]string
+	interfaceClones    map[*ir.Interface]string
+	interfaceViews     map[*ir.Interface][2]string
+	allInterfaces      []*ir.Interface
+	protocolNames      map[*ir.Func]string
+	extensions         map[*ir.Func]string
+	iteratorRuntime    string
+	usesIterator       bool
+	inTraitImpl        bool
+	tmp                int
+	tupleTemp          int
 }
 
 func (e *emitter) line(f string, a ...any) {
@@ -692,10 +688,6 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.UnionTest:
 			expr(x.X)
 			expr(x.Value)
-		case *ir.SelfArgument:
-			expr(x.X)
-		case *ir.SelfResult:
-			expr(x.X)
 		case *ir.NumberWiden:
 			expr(x.X)
 		case *ir.ResultOpen:
@@ -1504,7 +1496,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 	case *ir.Assign:
 		if s.Var.IsView {
 			value := e.localView(s.Var, s.Value)
-			if s.Var.Type != ir.String && !s.Var.MixedView {
+			if s.Var.Type != ir.String && !s.Var.MixedView && !s.Var.MutableView {
 				value = e.argument(s.Value, &ir.Var{Type: s.Var.Type})
 			}
 			if n := e.storageNames[s.Var]; n != "" && e.captureNames[s.Var] == "" {
@@ -1580,7 +1572,9 @@ func (e *emitter) stmt(s ir.Stmt) {
 			e.line("%s %s %s;", e.place(s.Target), s.Op, e.expr(s.Value, c))
 		}
 	case *ir.ExprStmt:
-		if s.X.Type().Kind() == ir.KResult {
+		if call, ok := s.X.(*ir.Call); ok && call.Func.ReturnBorrow != nil && call.Func.ReturnBorrow.Mutable {
+			e.line("%s;", e.expr(call, discarded))
+		} else if s.X.Type().Kind() == ir.KResult {
 			e.line("let _ = %s;", e.expr(s.X, natural))
 		} else {
 			e.line("%s;", e.expr(s.X, natural))
@@ -1874,6 +1868,7 @@ const (
 	view                   // &str (pasar a un parámetro)
 	asStr                  // &str para comparar con < >
 	viewStorage            // representación sin adaptar de una vista devuelta
+	discarded              // el resultado no sale de la sentencia
 )
 
 // adapt convierte un String recién creado al ctx pedido.
@@ -2101,10 +2096,6 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return "!" + code
 		}
 		return code
-	case *ir.SelfArgument:
-		return e.selfArgumentValue(x)
-	case *ir.SelfResult:
-		return e.selfResult(e.expr(x.X, owned), x.X.Type(), x.Interface)
 	case *ir.UnionValue:
 		code := e.declarationName(x.Union) + "::" + unionCase(x.Index)
 		if x.X != nil {
@@ -2543,7 +2534,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			name := e.fresh("receiver")
 			var recv string
 			if iface, ok := x.Func.Owner.(*ir.Interface); ok && !x.Func.Extension {
-				recv = e.interfaceCallReceiver(x, iface)
+				recv = e.interfaceArgument(x.Receiver, &ir.Var{Type: iface, Mode: x.Func.Receiver.Mode})
 			} else {
 				recv = e.argument(x.Receiver, x.Func.Receiver)
 			}
@@ -2613,11 +2604,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				}
 				args = append([]string{recv}, args...)
 			} else if iface, ok := x.Func.Owner.(*ir.Interface); ok {
-				if x.ErasedSelfResult != nil {
-					callee = e.selfResultMethod(x.Func)
-				}
 				callee = e.declarationName(iface) + "::" + callee
-				args = append([]string{e.interfaceCallReceiver(x, iface)}, args...)
+				args = append([]string{e.interfaceArgument(x.Receiver, &ir.Var{Type: iface, Mode: x.Func.Receiver.Mode})}, args...)
 			} else {
 				receiver := e.postfixBase(x.Receiver)
 				if x.Func.Receiver.Mode == "&" {
@@ -2684,6 +2672,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		if borrow := x.Func.ReturnBorrow; borrow != nil {
 			if c == viewStorage {
+				return code
+			}
+			if borrow.Mutable && c != owned {
 				return code
 			}
 			if g, ok := x.Type().(*ir.Group); ok {
@@ -2961,6 +2952,18 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		return e.expr(x, natural)
 	}
 	x = e.captureExpr(x)
+	if p.Mode != "*" && p.Type == x.Type() {
+		switch x := x.(type) {
+		case *ir.Call:
+			if b := x.Func.ReturnBorrow; b != nil && b.Mutable {
+				return e.expr(x, view)
+			}
+		case *ir.VarRef:
+			if x.Var.MutableView {
+				return e.varName(x.Var)
+			}
+		}
+	}
 	if p.Type == ir.UTF && p.Mode == "" && !p.Generic {
 		return e.utfView(x)
 	}
@@ -2990,12 +2993,6 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		}
 		return prefix + "(" + e.expr(x, natural) + ")"
 	}
-	if self, ok := x.(*ir.SelfArgument); ok && p.Mode == "" {
-		if _, cloned := self.X.(*ir.Clone); !cloned {
-			return e.interfaceArgument(self.X, &ir.Var{Type: self.Interface})
-		}
-	}
-
 	if u, ok := x.(*ir.UnionValue); ok && p.Mode != "*" && u.X != nil {
 		code := e.declarationName(u.Union) + "::" + unionCase(u.Index) + "(" + e.copyExpr(u.X) + ")"
 		if ir.IsCopy(p.Type) {

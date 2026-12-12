@@ -1,0 +1,26 @@
+struct Consulta { n: i32 }
+struct Otra { n: i32 }
+
+Consulta.lectura(): &Consulta => this // ERROR: el retorno exclusivo requiere un método de struct con receptor &
+&Consulta.otra(): &Otra => Otra { n: 0 } // ERROR: el retorno exclusivo debe ser &Consulta
+&Consulta.nueva(): &Consulta => Consulta { n: 0 } // ERROR: el retorno exclusivo debe devolver this
+
+&Consulta.orden(): &Consulta => this
+&Consulta.combina(otra: Consulta) { this.n += otra.n }
+Consulta.compara(otra: Consulta): bool => this.n == otra.n
+
+main() {
+  q := Consulta { n: 0 }
+  q.orden().combina(q) // ERROR: préstamos incompatibles
+  q.orden().compara(q) // ERROR: préstamos incompatibles
+  prestada := q.orden()
+  stdo.line(q.n) // ERROR: préstamo exclusivo activo
+  prestada.orden()
+
+  opcional: Consulta? = Consulta { n: 0 }
+  opcional?.orden() // ERROR: retorno exclusivo con ?.
+
+  compartida := ref(q, { autolock: true })
+  retenida := compartida.orden() // ERROR: préstamo exclusivo depende de un valor temporal
+  retenida.orden()
+}

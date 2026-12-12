@@ -107,7 +107,7 @@ El preludio permite usar los tipos base, `error`, `Async`, `Yield`, `Iterator`, 
 sus fallos son limitaciones capturables con `rescue` / `checked`.
 
 Genéricos en funciones, métodos y structs (`max<T: Ordered>`, `Box<T>`), con argumentos
-explícitos o inferidos y `Self`. Contratos internos `Ordered`, `Equatable`, `Stringable`,
+explícitos o inferidos. Contratos internos `Ordered`, `Equatable`, `Stringable`,
 `Iterator<T>` / `Iterable<T>` y las interfaces del usuario como constraints (`T: Named`).
 
 Protocolos `T.[text]`, `[==]`, `[<]`, operadores aritméticos / bits, unarios, `[[]]`,

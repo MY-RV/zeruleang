@@ -1,0 +1,22 @@
+struct Consulta { texto: text }
+
+&Consulta.orden(c: text): &Consulta {
+  this.texto.push(c)
+  return this
+}
+
+Consulta.ver(): text => clone this.texto
+
+main() {
+  q := Consulta { texto: "" }
+  q.orden("a").orden("b")
+  stdo.line(q.orden("c").ver())
+
+  prestada := q.orden("d")
+  prestada.orden("e")
+  stdo.line(q.ver())
+
+  compartida := ref(q, { autolock: true })
+  compartida.orden("f").orden("g")
+  stdo.line(q.ver())
+}

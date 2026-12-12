@@ -1,21 +1,24 @@
 interface Rebuild {
- next(): Self
- copies(): Self[]
- *restart(): Self
- *combine(other: Self): Self
+ next(): Rebuild
+ copies(): Counter[]
+ *restart(): Rebuild
+ *combine(other: Counter): Rebuild
  value(): i32
 }
 
 struct Counter { n: i32 }
-Counter.next(): Self => Counter { n: this.n + 1 }
-Counter.copies(): Self[] => [clone this]
-*Counter.restart(): Self => Counter { n: 0 }
-*Counter.combine(other: Self): Self => Counter { n: this.n + other.n }
+Counter.next(): Rebuild => Counter { n: this.n + 1 }
+Counter.copies(): Counter[] => [clone this]
+*Counter.restart(): Rebuild => Counter { n: 0 }
+*Counter.combine(other: Counter): Rebuild => Counter { n: this.n + other.n }
 Counter.value(): i32 => this.n
 
 next(x: Rebuild): Rebuild => x.next()
-nextConcrete<T: Rebuild>(x: T): T => x.next()
-double(x: Rebuild): Rebuild => x.combine(x)
+nextConcrete<T: Rebuild>(x: T): Rebuild => x.next()
+double(x: *Counter): Rebuild {
+ other := clone x
+ return x.combine(other)
+}
 
 main() {
  x: Rebuild = Counter { n: 1 }

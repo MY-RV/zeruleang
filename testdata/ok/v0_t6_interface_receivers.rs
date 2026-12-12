@@ -24,9 +24,8 @@ mod zr_rt {
 
 pub(crate) trait Counter: 'static {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Counter>;
-    fn __zr_tmp_1(&self) -> Self where Self: Sized;
-    fn __zr_tmp_2(&self) -> &dyn Counter;
-    fn __zr_tmp_3(&mut self) -> &mut dyn Counter;
+    fn __zr_tmp_1(&self) -> &dyn Counter;
+    fn __zr_tmp_2(&mut self) -> &mut dyn Counter;
     fn increment(&mut self);
     fn finish(self: ::std::boxed::Box<Self>) -> i32;
 }
@@ -35,9 +34,8 @@ impl ::std::clone::Clone for ::std::boxed::Box<dyn Counter> {
 }
 impl Counter for ::std::boxed::Box<dyn Counter> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Counter> { Counter::__zr_tmp_0(&**self) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Counter { &**self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Counter { &mut **self }
+    fn __zr_tmp_1(&self) -> &dyn Counter { &**self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Counter { &mut **self }
     fn increment(&mut self) { Counter::increment(&mut **self) }
     fn finish(self: ::std::boxed::Box<Self>) -> i32 { Counter::finish(*self) }
 }
@@ -59,14 +57,13 @@ impl Total {
 
 impl Counter for Total {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Counter> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Counter { self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Counter { self }
+    fn __zr_tmp_1(&self) -> &dyn Counter { self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Counter { self }
     fn increment(&mut self) { Total::increment(self) }
     fn finish(self: ::std::boxed::Box<Self>) -> i32 { Total::finish(*self) }
 }
 
-fn advance<__zr_tmp_4: Counter + ?Sized>(x: &mut __zr_tmp_4) {
+fn advance<__zr_tmp_3: Counter + ?Sized>(x: &mut __zr_tmp_3) {
     Counter::increment(&mut *x);
 }
 

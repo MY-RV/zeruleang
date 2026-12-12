@@ -53,9 +53,8 @@ mod models {
 
     pub(crate) trait Named: 'static {
         fn __zr_tmp_2(&self) -> ::std::boxed::Box<dyn Named>;
-        fn __zr_tmp_3(&self) -> Self where Self: Sized;
-        fn __zr_tmp_4(&self) -> &dyn Named;
-        fn __zr_tmp_5(&mut self) -> &mut dyn Named;
+        fn __zr_tmp_3(&self) -> &dyn Named;
+        fn __zr_tmp_4(&mut self) -> &mut dyn Named;
         fn describe(&self) -> String;
     }
     impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
@@ -63,27 +62,24 @@ mod models {
     }
     impl Named for ::std::boxed::Box<dyn Named> {
         fn __zr_tmp_2(&self) -> ::std::boxed::Box<dyn Named> { Named::__zr_tmp_2(&**self) }
-        fn __zr_tmp_3(&self) -> Self { ::std::clone::Clone::clone(self) }
-        fn __zr_tmp_4(&self) -> &dyn Named { &**self }
-        fn __zr_tmp_5(&mut self) -> &mut dyn Named { &mut **self }
+        fn __zr_tmp_3(&self) -> &dyn Named { &**self }
+        fn __zr_tmp_4(&mut self) -> &mut dyn Named { &mut **self }
         fn describe(&self) -> String { Named::describe(&**self) }
     }
 
     pub(crate) trait Ready: 'static {
-        fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Ready>;
-        fn __zr_tmp_7(&self) -> Self where Self: Sized;
-        fn __zr_tmp_8(&self) -> &dyn Ready;
-        fn __zr_tmp_9(&mut self) -> &mut dyn Ready;
+        fn __zr_tmp_5(&self) -> ::std::boxed::Box<dyn Ready>;
+        fn __zr_tmp_6(&self) -> &dyn Ready;
+        fn __zr_tmp_7(&mut self) -> &mut dyn Ready;
         fn ready(&self) -> bool;
     }
     impl ::std::clone::Clone for ::std::boxed::Box<dyn Ready> {
-        fn clone(&self) -> Self { self.__zr_tmp_6() }
+        fn clone(&self) -> Self { self.__zr_tmp_5() }
     }
     impl Ready for ::std::boxed::Box<dyn Ready> {
-        fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Ready> { Ready::__zr_tmp_6(&**self) }
-        fn __zr_tmp_7(&self) -> Self { ::std::clone::Clone::clone(self) }
-        fn __zr_tmp_8(&self) -> &dyn Ready { &**self }
-        fn __zr_tmp_9(&mut self) -> &mut dyn Ready { &mut **self }
+        fn __zr_tmp_5(&self) -> ::std::boxed::Box<dyn Ready> { Ready::__zr_tmp_5(&**self) }
+        fn __zr_tmp_6(&self) -> &dyn Ready { &**self }
+        fn __zr_tmp_7(&mut self) -> &mut dyn Ready { &mut **self }
         fn ready(&self) -> bool { Ready::ready(&**self) }
     }
 
@@ -115,37 +111,33 @@ mod models {
 
     impl Named for Item {
         fn __zr_tmp_2(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-        fn __zr_tmp_3(&self) -> Self { ::std::clone::Clone::clone(self) }
-        fn __zr_tmp_4(&self) -> &dyn Named { self }
-        fn __zr_tmp_5(&mut self) -> &mut dyn Named { self }
+        fn __zr_tmp_3(&self) -> &dyn Named { self }
+        fn __zr_tmp_4(&mut self) -> &mut dyn Named { self }
         fn describe(&self) -> String { Item::describe(self) }
     }
 
     impl Named for Other {
         fn __zr_tmp_2(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-        fn __zr_tmp_3(&self) -> Self { ::std::clone::Clone::clone(self) }
-        fn __zr_tmp_4(&self) -> &dyn Named { self }
-        fn __zr_tmp_5(&mut self) -> &mut dyn Named { self }
+        fn __zr_tmp_3(&self) -> &dyn Named { self }
+        fn __zr_tmp_4(&mut self) -> &mut dyn Named { self }
         fn describe(&self) -> String { Other::describe(self) }
     }
 
     impl Ready for Item {
-        fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Ready> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-        fn __zr_tmp_7(&self) -> Self { ::std::clone::Clone::clone(self) }
-        fn __zr_tmp_8(&self) -> &dyn Ready { self }
-        fn __zr_tmp_9(&mut self) -> &mut dyn Ready { self }
+        fn __zr_tmp_5(&self) -> ::std::boxed::Box<dyn Ready> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
+        fn __zr_tmp_6(&self) -> &dyn Ready { self }
+        fn __zr_tmp_7(&mut self) -> &mut dyn Ready { self }
         fn ready(&self) -> bool { Item::ready(self) }
     }
 
     impl crate::facade::Local for Item {
-        fn __zr_tmp_10(&self) -> ::std::boxed::Box<dyn crate::facade::Local> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-        fn __zr_tmp_11(&self) -> Self { ::std::clone::Clone::clone(self) }
-        fn __zr_tmp_12(&self) -> &dyn crate::facade::Local { self }
-        fn __zr_tmp_13(&mut self) -> &mut dyn crate::facade::Local { self }
+        fn __zr_tmp_8(&self) -> ::std::boxed::Box<dyn crate::facade::Local> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
+        fn __zr_tmp_9(&self) -> &dyn crate::facade::Local { self }
+        fn __zr_tmp_10(&mut self) -> &mut dyn crate::facade::Local { self }
         fn describe(&self) -> String { Item::describe(self) }
     }
 
-    pub(crate) fn show<__zr_tmp_14: Named + ?Sized>(x: &__zr_tmp_14) -> String {
+    pub(crate) fn show<__zr_tmp_11: Named + ?Sized>(x: &__zr_tmp_11) -> String {
         return Named::describe(x);
     }
 
@@ -158,24 +150,22 @@ mod facade {
     use crate::models::Item;
 
     pub(crate) trait Local: 'static {
-        fn __zr_tmp_10(&self) -> ::std::boxed::Box<dyn Local>;
-        fn __zr_tmp_11(&self) -> Self where Self: Sized;
-        fn __zr_tmp_12(&self) -> &dyn Local;
-        fn __zr_tmp_13(&mut self) -> &mut dyn Local;
+        fn __zr_tmp_8(&self) -> ::std::boxed::Box<dyn Local>;
+        fn __zr_tmp_9(&self) -> &dyn Local;
+        fn __zr_tmp_10(&mut self) -> &mut dyn Local;
         fn describe(&self) -> String;
     }
     impl ::std::clone::Clone for ::std::boxed::Box<dyn Local> {
-        fn clone(&self) -> Self { self.__zr_tmp_10() }
+        fn clone(&self) -> Self { self.__zr_tmp_8() }
     }
     impl Local for ::std::boxed::Box<dyn Local> {
-        fn __zr_tmp_10(&self) -> ::std::boxed::Box<dyn Local> { Local::__zr_tmp_10(&**self) }
-        fn __zr_tmp_11(&self) -> Self { ::std::clone::Clone::clone(self) }
-        fn __zr_tmp_12(&self) -> &dyn Local { &**self }
-        fn __zr_tmp_13(&mut self) -> &mut dyn Local { &mut **self }
+        fn __zr_tmp_8(&self) -> ::std::boxed::Box<dyn Local> { Local::__zr_tmp_8(&**self) }
+        fn __zr_tmp_9(&self) -> &dyn Local { &**self }
+        fn __zr_tmp_10(&mut self) -> &mut dyn Local { &mut **self }
         fn describe(&self) -> String { Local::describe(&**self) }
     }
 
-    fn apply<__zr_tmp_15: Local + ?Sized>(x: &__zr_tmp_15) -> String {
+    fn apply<__zr_tmp_12: Local + ?Sized>(x: &__zr_tmp_12) -> String {
         return Local::describe(x);
     }
 

@@ -25,7 +25,7 @@ main() {
   stdo.line(s.n)
 
   words := ["x"]
-  keep(words[0]) // WARNING: el elemento sigue en el arreglo
+  keep(clone words[0])
   stdo.line(words[0])
 
   a := [1]

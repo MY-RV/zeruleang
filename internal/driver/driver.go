@@ -11,6 +11,7 @@ import (
 
 	"github.com/my-rv/zeruleang/internal/backend/rust"
 	"github.com/my-rv/zeruleang/internal/check"
+	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
@@ -63,7 +64,14 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 	var files []*syntax.File
 	sources := map[string]string{}
 	loaded := map[string]*syntax.File{}
-	var errs []syntax.Error
+	var errs, warnings []syntax.Error
+	addDiagnostic := func(diagnostic syntax.Error) {
+		if diagnostic.Severity == syntax.Warning {
+			warnings = append(warnings, diagnostic)
+		} else {
+			errs = append(errs, diagnostic)
+		}
+	}
 	var load func(string, string, string, *projectConfig) *syntax.File
 	load = func(path, src, pkg string, local *projectConfig) *syntax.File {
 		path = filepath.Clean(path)
@@ -81,7 +89,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 		sources[path] = src
 		for _, e := range parseErrs {
 			e.File = path
-			errs = append(errs, e)
+			addDiagnostic(e)
 		}
 		if err := crates.addConfig(local); err != nil {
 			errs = append(errs, syntax.Error{File: path, Pos: syntax.Pos{Line: 1, Col: 1}, Msg: err.Error()})
@@ -161,27 +169,22 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 		files = append(files, modules...)
 		errs = append(errs, diagnostics...)
 	}
+	var p *ir.Program
 	if len(errs) == 0 {
-		p, diagnostics := check.CheckProgram(files)
+		var diagnostics []syntax.Error
+		p, diagnostics = check.CheckProgram(files)
 		if len(crates.pending) > 0 {
 			diagnostics = append(diagnostics, rustRuntimeDiagnostics(p, options.Runtime)...)
 		}
-		var failures []syntax.Error
-		var warnings []syntax.Error
 		for _, diagnostic := range diagnostics {
-			if diagnostic.Severity == syntax.Warning {
-				warnings = append(warnings, diagnostic)
-			} else {
-				failures = append(failures, diagnostic)
-			}
+			addDiagnostic(diagnostic)
 		}
-		if options.Warnings != nil && len(warnings) > 0 {
-			options.Warnings(FormatSources(sources, warnings))
-		}
-		errs = failures
-		if len(errs) == 0 {
-			return rust.EmitArtifact(p, filepath.Base(path), rust.Options{Runtime: options.Runtime}), nil
-		}
+	}
+	if options.Warnings != nil && len(warnings) > 0 {
+		options.Warnings(FormatSources(sources, warnings))
+	}
+	if len(errs) == 0 {
+		return rust.EmitArtifact(p, filepath.Base(path), rust.Options{Runtime: options.Runtime}), nil
 	}
 	return rust.Emission{}, &Diagnostics{Text: FormatSources(sources, errs)}
 }

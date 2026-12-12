@@ -1,0 +1,11 @@
+keep(value: *text) { stdo.line(value) }
+keepNumber(value: *i32) { stdo.line(value) }
+main() {
+  words := ["one", "two"]
+  keep(clone words[0])
+  keep(words.popAt(0))
+  stdo.line(words[0])
+  numbers := [7]
+  keepNumber(numbers[0])
+  stdo.line(numbers[0])
+}

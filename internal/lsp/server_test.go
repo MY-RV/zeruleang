@@ -359,10 +359,10 @@ func TestBrokenFilesAndUTF16(t *testing.T) {
 	}
 }
 
-func TestInferredTypesSelfAndBlockTargets(t *testing.T) {
+func TestInferredTypesAndBlockTargets(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "main.zr")
 	src := `struct Job { value: i32; owner!?: text }
-Job.same(): Self { return this }
+Job.same(): Job { return this }
 Job.Job(): i32 { return this.value }
 values(): i32, text { return 1, "hi" }
 main() {

@@ -147,19 +147,12 @@ func buildIndex(a driver.Analysis) *index {
 		}
 		for _, d := range f.Interfaces {
 			for _, m := range d.Methods {
-				env := scope(fi.global)
-				env.names["Self"] = fi.global.get(d.Name)
-				fi.funcs[m].ret = x.typeSymbol(fi, m.Ret, env)
+				fi.funcs[m].ret = x.typeSymbol(fi, m.Ret, fi.global)
 			}
 		}
 		for _, d := range f.Funcs {
 			s := fi.funcs[d]
-			retEnv := fi.global
-			if d.Receiver != "" {
-				retEnv = scope(fi.global)
-				retEnv.names["Self"] = x.namedType(fi, d.Receiver, fi.global)
-			}
-			s.ret = x.typeSymbol(fi, d.Ret, retEnv)
+			s.ret = x.typeSymbol(fi, d.Ret, fi.global)
 			if d.Receiver != "" {
 				owner := x.namedType(fi, d.Receiver, fi.global)
 				if owner != nil {
@@ -424,7 +417,6 @@ func (x *index) function(fi *fileIndex, d *syntax.FuncDecl) {
 			this.loc = owner.loc
 		}
 		e.names["this"] = this
-		e.names["Self"] = owner
 		if owner != nil {
 			for n, s := range owner.fields {
 				e.names[n] = s

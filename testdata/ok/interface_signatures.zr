@@ -18,7 +18,7 @@ main() {
  copied := copyMaybe(Number { n: 3 })
  stdo.line(copied != nil)
 }
-interface MaybeCopy { duplicate(): Self? }
+interface MaybeCopy { duplicate(): MaybeCopy? }
 struct Number: MaybeCopy { n: i32 }
-Number.duplicate(): Number? => Number { n: this.n }
+Number.duplicate(): MaybeCopy? => Number { n: this.n }
 copyMaybe(x: MaybeCopy): MaybeCopy? => x.duplicate()

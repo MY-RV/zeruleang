@@ -1,2 +1,2 @@
-"hola {name}: \n\t\r\0\\\"\{\} \x00\x7F \U0001F600\u00E9"
+"hola {name}: \n\t\r\0\\\"\{\} \x00\x7F \u01F600\u0000E9"
 "{f("nested {x}")}"

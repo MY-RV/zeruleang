@@ -21,6 +21,9 @@ func (e *emitter) viewReturnType(t ir.Type, b, result *ir.BorrowResult) string {
 	if b == nil {
 		return e.rustType(t, false)
 	}
+	if b.Mutable {
+		return "&" + viewLifetime(b, result) + " mut " + e.rustType(t, false)
+	}
 	if group, ok := t.(*ir.Group); ok {
 		fields := make([]string, len(group.Types))
 		for i, field := range group.Types {
@@ -58,6 +61,9 @@ func (e *emitter) viewType(t ir.Type, lifetime string, mixed bool) string {
 func (e *emitter) viewReturn(x ir.Expr, b *ir.BorrowResult) string {
 	if b == nil || x.Type() == ir.Never {
 		return e.expr(x, owned)
+	}
+	if b.Mutable {
+		return e.expr(x, view)
 	}
 	switch x := x.(type) {
 	case *ir.ViewBlock:
@@ -208,6 +214,11 @@ func prependLifetimes(generic string, lifetimes []string) string {
 }
 
 func (e *emitter) localView(v *ir.Var, x ir.Expr) string {
+	if v.MutableView {
+		if ref, ok := x.(*ir.VarRef); ok {
+			return "&mut *" + e.varName(ref.Var)
+		}
+	}
 	if !v.MixedView {
 		return e.expr(x, view)
 	}

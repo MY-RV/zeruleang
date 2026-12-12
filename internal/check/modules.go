@@ -66,7 +66,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		declarations[file] = map[string]ir.Declaration{}
 		for _, d := range file.Types {
 			_, primitive := ir.Lookup(d.Name)
-			if primitive || prelude[d.Name] || d.Name == "this" || d.Name == "Self" || declarations[file][d.Name] != nil {
+			if primitive || prelude[d.Name] || d.Name == "this" || declarations[file][d.Name] != nil {
 				c.errf(d.Pos, "%s ya existe o está reservado", d.Name)
 				continue
 			}
@@ -82,7 +82,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		}
 
 		for _, d := range file.Interfaces {
-			if declarations[file][d.Name] != nil || prelude[d.Name] || d.Name == "Self" || d.Name == "this" {
+			if declarations[file][d.Name] != nil || prelude[d.Name] || d.Name == "this" {
 				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
 				continue
 			}
@@ -102,7 +102,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		}
 		for _, d := range file.Structs {
 			_, primitive := ir.Lookup(d.Name)
-			if primitive || prelude[d.Name] || d.Name == "this" || d.Name == "Self" || declarations[file][d.Name] != nil {
+			if primitive || prelude[d.Name] || d.Name == "this" || declarations[file][d.Name] != nil {
 				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
 				continue
 			}
@@ -138,7 +138,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 
 		for _, d := range file.Constants {
 			_, primitive := ir.Lookup(d.Name)
-			if primitive || prelude[d.Name] || d.Name == "this" || d.Name == "Self" || declarations[file][d.Name] != nil {
+			if primitive || prelude[d.Name] || d.Name == "this" || declarations[file][d.Name] != nil {
 				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
 				continue
 			}
@@ -159,7 +159,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				continue
 			}
 			_, primitive := ir.Lookup(d.Name)
-			if primitive || prelude[d.Name] || d.Name == "this" || d.Name == "Self" || declarations[file][d.Name] != nil {
+			if primitive || prelude[d.Name] || d.Name == "this" || declarations[file][d.Name] != nil {
 				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
 				continue
 			}
@@ -208,7 +208,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 					continue
 				}
 				_, primitive := ir.Lookup(name.Alias)
-				if declarations[file][name.Alias] != nil || c.imports[name.Alias] || primitive || prelude[name.Alias] || name.Alias == "this" || name.Alias == "Self" {
+				if declarations[file][name.Alias] != nil || c.imports[name.Alias] || primitive || prelude[name.Alias] || name.Alias == "this" {
 					c.errf(imp.Pos, "%s ya existe en el módulo; renombra el import con as", name.Alias)
 					continue
 				}
@@ -387,7 +387,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			c.typeParams = c.functionTypes(fn)
 			d := funcDecls[fn]
 			if d.Ret != nil {
-				fn.Ret = c.resolveType(d.Ret)
+				fn.Ret = c.resolveReturnType(fn, d.Ret)
 			}
 			c.signature(fn, d)
 			if fn.Name == "next" && len(fn.Params) == 0 {

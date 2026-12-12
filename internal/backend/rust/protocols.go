@@ -210,7 +210,7 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 			ps = append(ps, "&self")
 		}
 	}
-	for index, p := range f.Params {
+	for _, p := range f.Params {
 		mut := ""
 		if p.Mode == "*" && (p.Reassigned || e.hoisted[p]) {
 			mut = "mut "
@@ -220,7 +220,7 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 			typ = e.functionParamType(p, true)
 		}
 		if p.Type.Kind() == ir.KInterface && p.Type != ir.UTF && p.Mode != "*" {
-			bound, t := e.interfaceGeneric(p, f.StaticSelf[index])
+			bound, t := e.interfaceGeneric(p)
 			ifaceBounds = append(ifaceBounds, bound)
 			typ = t
 		}

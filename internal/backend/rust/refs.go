@@ -92,6 +92,10 @@ func (e *emitter) sharedPlace(a *ir.SharedAccess, mutable bool) string {
 
 func sharedBase(x ir.Expr) *ir.SharedAccess {
 	switch x := x.(type) {
+	case *ir.Call:
+		if x.Func.ReturnBorrow != nil && x.Func.ReturnBorrow.Mutable {
+			return sharedBase(x.Receiver)
+		}
 	case *ir.SharedAccess:
 		return x
 	case *ir.Index:
@@ -536,7 +540,11 @@ func (e *emitter) sharedCall(call *ir.Call, c ctx) (string, bool) {
 		}
 		priorAsync := e.async
 		e.async = false
-		e.line("%s", e.expr(call, owned))
+		if c == discarded && call.Func.ReturnBorrow != nil && call.Func.ReturnBorrow.Mutable {
+			e.line("%s;", e.expr(call, discarded))
+		} else {
+			e.line("%s", e.expr(call, owned))
+		}
 		e.async = priorAsync
 		e.sharedLocks = old
 		e.ind--

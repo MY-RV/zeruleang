@@ -1216,12 +1216,6 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		return bad
 	}
 
-	if _, ok := fn.Owner.(*ir.Interface); ok && methodSelf(fn) && !ir.ErasableSelfResult(fn) {
-		c.requireConcrete(root(recv))
-		if !staticInterface(recv) {
-			c.errf(e.Pos, "todavía no: métodos con Self mediante una interface dinámica; pasa el tipo concreto")
-		}
-	}
 	out := &ir.Call{Func: fn, Receiver: recv}
 	native, inline := fn.Bridge.(*adapter.Call)
 	if inline {
@@ -1260,6 +1254,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			return c.consumeCall(x, fn.Name+"()", p)
 		}
 		if v != nil {
+			if exclusiveResult(x) != nil {
+				mode = "&"
+			}
 			c.checkLoans(v, path, mode, p)
 			c.loans = append(c.loans, loan{v, path, mode})
 		}
@@ -1289,16 +1286,6 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 
 		param := slot.vars[0]
-		if _, ok := fn.Owner.(*ir.Interface); ok && ir.HasSelf(param.Type) {
-			if param.Mode == "&" {
-				c.errf(a.ExprPos(), "todavía no: Self exclusivo junto al receptor prestado; usa un argumento de valor")
-				out.Args = append(out.Args, bad)
-				continue
-			}
-			x := c.selfArgument(a, param.Type, recv)
-			out.Args = append(out.Args, argument(x, param.Mode, a.ExprPos()))
-			continue
-		}
 		genericInput := inline && i < len(native.Inputs) && native.Inputs[i].Generic
 		wantParam := param.Type
 		if genericInput {
@@ -1333,12 +1320,6 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				}
 			}
 		}
-		if fn.StaticSelf != nil && fn.StaticSelf[len(out.Args)] {
-			c.requireConcrete(root(x))
-			if !staticInterface(x) {
-				c.errf(a.ExprPos(), "todavía no: pasar una interface dinámica con Self; pasa el tipo concreto")
-			}
-		}
 		if !genericInput {
 			c.assignable(x, wantParam, a.ExprPos())
 		}
@@ -1357,14 +1338,6 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		if waitsFor[i] {
 			c.observeTaskArgument(arg, e.Pos)
 		}
-	}
-	if i, ok := fn.Owner.(*ir.Interface); ok && ir.HasSelf(fn.Ret) {
-		result := ir.SubstituteSelf(fn.Ret, i)
-		if ir.ErasableSelfResult(fn) {
-			out.ErasedSelfResult = result
-			return out
-		}
-		return &ir.SelfResult{Interface: i, X: out, T: result}
 	}
 	return out
 }
@@ -1679,9 +1652,6 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				fn = c.method(st, f.Name, false)
 			}
 			if fn != nil {
-				if i, ok := fn.Owner.(*ir.Interface); ok && ir.HasSelf(fn.Ret) {
-					return ir.SubstituteSelf(fn.Ret, i)
-				}
 				return c.hintCall(fn, explicit, e.Args)
 			}
 		}

@@ -72,6 +72,10 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 	if body.Type() == ir.Invalid {
 		return bad
 	}
+	if exclusiveResult(body) != nil {
+		c.errf(sel.Pos, "todavía no: retorno exclusivo con ?.; comprueba el opcional con if antes de llamar")
+		return bad
+	}
 	bind.Borrowed = mode != "*"
 	return &ir.OptionalCall{X: x, Bind: bind, Body: body, Mode: mode}
 }

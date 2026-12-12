@@ -2,7 +2,7 @@ same(left: text, right: utf8): bool => left == right
 main() {
   // Content equality is independent of allocation and does not normalize Unicode.
   owned := clone "año"
-  stdo.line("{same(owned, "año")} {"é" == "e\u0301"} {"é" != "e\u0301"}")
+  stdo.line("{same(owned, "año")} {"é" == "e\u000301"} {"é" != "e\u000301"}")
   empty: text = ""
   joined := empty + "ñ"
   joined += empty

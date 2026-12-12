@@ -5,9 +5,8 @@
 
 pub(crate) trait Check: 'static {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Check>;
-    fn __zr_tmp_1(&self) -> Self where Self: Sized;
-    fn __zr_tmp_2(&self) -> &dyn Check;
-    fn __zr_tmp_3(&mut self) -> &mut dyn Check;
+    fn __zr_tmp_1(&self) -> &dyn Check;
+    fn __zr_tmp_2(&mut self) -> &mut dyn Check;
     fn check(&self, x: Option<i32>) -> bool;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Check> {
@@ -15,9 +14,8 @@ impl ::std::clone::Clone for ::std::boxed::Box<dyn Check> {
 }
 impl Check for ::std::boxed::Box<dyn Check> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Check> { Check::__zr_tmp_0(&**self) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Check { &**self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Check { &mut **self }
+    fn __zr_tmp_1(&self) -> &dyn Check { &**self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Check { &mut **self }
     fn check(&self, x: Option<i32>) -> bool { Check::check(&**self, x) }
 }
 
@@ -34,9 +32,8 @@ impl<T: ::std::clone::Clone + 'static> Box<T> {
 
 impl Check for Box<i32> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Check> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Check { self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Check { self }
+    fn __zr_tmp_1(&self) -> &dyn Check { self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Check { self }
     fn check(&self, x: Option<i32>) -> bool { <Box<i32>>::check(self, &x) }
 }
 

@@ -44,6 +44,13 @@ En el ejemplo, el parámetro de `get` tiene una restricción de trait. El adapta
 
 `zer check` verifica con rustc las obligaciones de los proyectos que usan crates. Si rustc rechaza una llamada, el driver utiliza los rangos del Rust generado para señalar el archivo y la expresión zerulean, incluso si hay varias llamadas en la misma línea. El editor puede usar una copia local de rustdoc para revisar las firmas sin iniciar Cargo.
 
+## Decidido por Minor
+
+- **Importar de un crate (12 dic):** `import { Router } from "rust:axum"` y `"rust:axum/routing"` para un submódulo. El prefijo `rust:` es para que no se confunda con un módulo de zerulean.
+- **Errores (12 dic):** el error de Rust se transforma en el `error` de zerulean, como un parse. El original no se guarda.
+- **Sin ABI (12 dic):** el puente con Rust no pasa por una ABI. Como zerulean compila a Rust, el adaptador lee la descripción publicada del crate y el compilador escribe llamadas de Rust normales; quien escribe zerulean no ve el puente. Más adelante, con LLVM, probablemente se use una ABI, pero con los lenguajes compilados se busca un puente directo como este.
+- **Entra en v0 (12 dic):** el adaptador queda listo en v0 para que funcione de forma transparente.
+
 ## Decisiones provisionales
 
 - **Declaración e importación.** Los crates se declaran en la sección YAML `rust:`, con una versión entre comillas o un mapa con `version`, `features`, `default-features` y `optional`. Las dos últimas claves aceptan `true` o `false`. Por ejemplo, `reqwest: { version: "0.12", default-features: false, features: [rustls-tls] }`. Cada paquete zerulean declara los crates que importa. Se usa `import { Router, serve } from "rust:axum"` en la raíz y `"rust:axum/routing"` para un submódulo. El import permite alias. El nombre del paquete se escribe como en Cargo y el nombre de biblioteca en el import conserva los guiones bajos de Rust.

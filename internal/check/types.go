@@ -89,23 +89,6 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 	if len(te.Union) > 0 || te.Literal != nil {
 		return c.unionType(te)
 	}
-	if te.Name == "Self" {
-		if c.allowSelf {
-			if te.Optional {
-				return ir.OptionalOf(ir.Self)
-			}
-			return ir.Self
-		}
-		if c.fn != nil && c.fn.Owner != nil {
-			t := selfType(c.fn.Owner)
-			if te.Optional {
-				return ir.OptionalOf(t)
-			}
-			return t
-		}
-		c.errf(te.Pos, "Self solo se usa en firmas de interfaces o métodos")
-		return ir.Invalid
-	}
 	if i := c.interfaces[te.Name]; i != nil {
 		if te.Optional {
 			return ir.OptionalOf(i)
@@ -159,8 +142,6 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		t = concrete
 	} else if p := c.typeParams[te.Name]; p != nil {
 		t = p
-	} else if te.Name == "Self" && c.fn != nil && c.fn.Owner != nil {
-		t = selfType(c.fn.Owner)
 	} else if te.Name == "UTF" {
 		t = ir.UTF
 	} else if te.Name == "Yield" {

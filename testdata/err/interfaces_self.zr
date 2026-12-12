@@ -1,20 +1,13 @@
 interface Batch {
- test(xs: Self[]): bool
- optional(other: Self?): bool
- own(other: *Self): bool
- exclusive(other: &Self): bool
+ test(xs: Self[]): bool // ERROR: tipo desconocido Self
+ optional(other: Self?): bool // ERROR: tipo desconocido Self
+ own(other: *Self): bool // ERROR: tipo desconocido Self
+ exclusive(other: &Self): bool // ERROR: tipo desconocido Self
+ copy(): Self // ERROR: tipo desconocido Self
 }
-struct Item: Batch { n: i32 }
-Item.test(xs: Item[]): bool => xs.len() == 1
-Item.optional(other: Item?): bool => true
-Item.own(other: *Item): bool => true
-Item.exclusive(other: &Item): bool => true
-wrongArray(x: Batch, y: Batch): bool => x.test([y]) // ERROR: Self exige el mismo tipo concreto
-wrongOptional(x: Batch, y: Batch): bool => x.optional(y) // ERROR: Self exige el mismo tipo concreto
-unknownArray(x: Batch, xs: Batch[]): bool => x.test(xs) // ERROR: todavía no: contenedores Self
-exclusive(x: Batch): bool => x.exclusive(x) // ERROR: todavía no: Self exclusivo
-main() {
- erased: Batch = Item { n: 1 }
- stdo.line(erased.test([erased])) // ERROR: todavía no: métodos con Self
+interface UnionSelf {
+ choose(x: Self | "none"): bool // ERROR: tipo desconocido Self
 }
-interface UnionSelf { choose(x: Self | "none"): bool } // ERROR: todavía no: Self dentro de una unión
+struct Item { n: i32 }
+Item.copy(): Self => clone this // ERROR: tipo desconocido Self
+main() {}

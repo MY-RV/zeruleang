@@ -52,10 +52,6 @@ func (c *checker) unionType(te *syntax.TypeExpr) ir.Type {
 					add(m)
 				}
 			} else if t != ir.Invalid {
-				if ir.HasSelf(t) {
-					c.errf(p.Pos, "todavía no: Self dentro de una unión; usa Self o Self?")
-					continue
-				}
 				if t.Kind() == ir.KGroup {
 					c.errf(p.Pos, "un space no se guarda en una unión; usa un struct")
 					continue

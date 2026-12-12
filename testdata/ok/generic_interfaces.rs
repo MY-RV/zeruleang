@@ -5,9 +5,8 @@
 
 pub(crate) trait Named: 'static {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named>;
-    fn __zr_tmp_1(&self) -> Self where Self: Sized;
-    fn __zr_tmp_2(&self) -> &dyn Named;
-    fn __zr_tmp_3(&mut self) -> &mut dyn Named;
+    fn __zr_tmp_1(&self) -> &dyn Named;
+    fn __zr_tmp_2(&mut self) -> &mut dyn Named;
     fn describe(&self) -> String;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
@@ -15,56 +14,58 @@ impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
 }
 impl Named for ::std::boxed::Box<dyn Named> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { Named::__zr_tmp_0(&**self) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Named { &**self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Named { &mut **self }
+    fn __zr_tmp_1(&self) -> &dyn Named { &**self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Named { &mut **self }
     fn describe(&self) -> String { Named::describe(&**self) }
 }
 
 pub(crate) trait Ready: 'static {
-    fn __zr_tmp_4(&self) -> ::std::boxed::Box<dyn Ready>;
-    fn __zr_tmp_5(&self) -> Self where Self: Sized;
-    fn __zr_tmp_6(&self) -> &dyn Ready;
-    fn __zr_tmp_7(&mut self) -> &mut dyn Ready;
+    fn __zr_tmp_3(&self) -> ::std::boxed::Box<dyn Ready>;
+    fn __zr_tmp_4(&self) -> &dyn Ready;
+    fn __zr_tmp_5(&mut self) -> &mut dyn Ready;
     fn ready(&self) -> bool;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Ready> {
-    fn clone(&self) -> Self { self.__zr_tmp_4() }
+    fn clone(&self) -> Self { self.__zr_tmp_3() }
 }
 impl Ready for ::std::boxed::Box<dyn Ready> {
-    fn __zr_tmp_4(&self) -> ::std::boxed::Box<dyn Ready> { Ready::__zr_tmp_4(&**self) }
-    fn __zr_tmp_5(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_6(&self) -> &dyn Ready { &**self }
-    fn __zr_tmp_7(&mut self) -> &mut dyn Ready { &mut **self }
+    fn __zr_tmp_3(&self) -> ::std::boxed::Box<dyn Ready> { Ready::__zr_tmp_3(&**self) }
+    fn __zr_tmp_4(&self) -> &dyn Ready { &**self }
+    fn __zr_tmp_5(&mut self) -> &mut dyn Ready { &mut **self }
     fn ready(&self) -> bool { Ready::ready(&**self) }
 }
 
 pub(crate) trait Ranked: 'static {
-    fn __zr_tmp_8(&self) -> ::std::boxed::Box<dyn Ranked>;
-    fn __zr_tmp_9(&self) -> Self where Self: Sized;
-    fn __zr_tmp_10(&self) -> &dyn Ranked;
-    fn __zr_tmp_11(&mut self) -> &mut dyn Ranked;
-    fn gt(&self, other: &Self) -> bool where Self: Sized;
+    fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Ranked>;
+    fn __zr_tmp_7(&self) -> &dyn Ranked;
+    fn __zr_tmp_8(&mut self) -> &mut dyn Ranked;
+    fn gt(&self, other: i32) -> bool;
+    fn rank(&self) -> i32;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Ranked> {
-    fn clone(&self) -> Self { self.__zr_tmp_8() }
+    fn clone(&self) -> Self { self.__zr_tmp_6() }
+}
+impl Ranked for ::std::boxed::Box<dyn Ranked> {
+    fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Ranked> { Ranked::__zr_tmp_6(&**self) }
+    fn __zr_tmp_7(&self) -> &dyn Ranked { &**self }
+    fn __zr_tmp_8(&mut self) -> &mut dyn Ranked { &mut **self }
+    fn gt(&self, other: i32) -> bool { Ranked::gt(&**self, other) }
+    fn rank(&self) -> i32 { Ranked::rank(&**self) }
 }
 
 pub(crate) trait Textual: 'static {
-    fn __zr_tmp_12(&self) -> ::std::boxed::Box<dyn Textual>;
-    fn __zr_tmp_13(&self) -> Self where Self: Sized;
-    fn __zr_tmp_14(&self) -> &dyn Textual;
-    fn __zr_tmp_15(&mut self) -> &mut dyn Textual;
+    fn __zr_tmp_9(&self) -> ::std::boxed::Box<dyn Textual>;
+    fn __zr_tmp_10(&self) -> &dyn Textual;
+    fn __zr_tmp_11(&mut self) -> &mut dyn Textual;
     fn __zr_contract_protocol(&self) -> String;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Textual> {
-    fn clone(&self) -> Self { self.__zr_tmp_12() }
+    fn clone(&self) -> Self { self.__zr_tmp_9() }
 }
 impl Textual for ::std::boxed::Box<dyn Textual> {
-    fn __zr_tmp_12(&self) -> ::std::boxed::Box<dyn Textual> { Textual::__zr_tmp_12(&**self) }
-    fn __zr_tmp_13(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_14(&self) -> &dyn Textual { &**self }
-    fn __zr_tmp_15(&mut self) -> &mut dyn Textual { &mut **self }
+    fn __zr_tmp_9(&self) -> ::std::boxed::Box<dyn Textual> { Textual::__zr_tmp_9(&**self) }
+    fn __zr_tmp_10(&self) -> &dyn Textual { &**self }
+    fn __zr_tmp_11(&mut self) -> &mut dyn Textual { &mut **self }
     fn __zr_contract_protocol(&self) -> String { Textual::__zr_contract_protocol(&**self) }
 }
 
@@ -94,8 +95,12 @@ impl Job {
 }
 
 impl Score {
-    fn gt(&self, other: &Score) -> bool {
-        return self.n > other.n;
+    fn gt(&self, other: i32) -> bool {
+        return self.n > other;
+    }
+
+    fn rank(&self) -> i32 {
+        return self.n;
     }
 
     fn __zr_string(&self) -> String {
@@ -111,41 +116,37 @@ impl<T: ::std::clone::Clone + 'static + Named> Box<T> {
 
 impl Named for Job {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Named { self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Named { self }
+    fn __zr_tmp_1(&self) -> &dyn Named { self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Named { self }
     fn describe(&self) -> String { Job::describe(self) }
 }
 
 impl<T: ::std::clone::Clone + 'static + Named> Named for Box<T> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Named { self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Named { self }
+    fn __zr_tmp_1(&self) -> &dyn Named { self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Named { self }
     fn describe(&self) -> String { <Box<T>>::describe(self) }
 }
 
 impl Ready for Job {
-    fn __zr_tmp_4(&self) -> ::std::boxed::Box<dyn Ready> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-    fn __zr_tmp_5(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_6(&self) -> &dyn Ready { self }
-    fn __zr_tmp_7(&mut self) -> &mut dyn Ready { self }
+    fn __zr_tmp_3(&self) -> ::std::boxed::Box<dyn Ready> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
+    fn __zr_tmp_4(&self) -> &dyn Ready { self }
+    fn __zr_tmp_5(&mut self) -> &mut dyn Ready { self }
     fn ready(&self) -> bool { Job::ready(self) }
 }
 
 impl Ranked for Score {
-    fn __zr_tmp_8(&self) -> ::std::boxed::Box<dyn Ranked> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-    fn __zr_tmp_9(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_10(&self) -> &dyn Ranked { self }
-    fn __zr_tmp_11(&mut self) -> &mut dyn Ranked { self }
-    fn gt(&self, other: &Self) -> bool { Score::gt(self, other) }
+    fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Ranked> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
+    fn __zr_tmp_7(&self) -> &dyn Ranked { self }
+    fn __zr_tmp_8(&mut self) -> &mut dyn Ranked { self }
+    fn gt(&self, other: i32) -> bool { Score::gt(self, other) }
+    fn rank(&self) -> i32 { Score::rank(self) }
 }
 
 impl Textual for Score {
-    fn __zr_tmp_12(&self) -> ::std::boxed::Box<dyn Textual> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-    fn __zr_tmp_13(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_14(&self) -> &dyn Textual { self }
-    fn __zr_tmp_15(&mut self) -> &mut dyn Textual { self }
+    fn __zr_tmp_9(&self) -> ::std::boxed::Box<dyn Textual> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
+    fn __zr_tmp_10(&self) -> &dyn Textual { self }
+    fn __zr_tmp_11(&mut self) -> &mut dyn Textual { self }
     fn __zr_contract_protocol(&self) -> String { Score::__zr_string(self) }
 }
 
@@ -168,7 +169,7 @@ fn ready<T: ::std::clone::Clone + 'static + Ready>(x: &T) -> bool {
 }
 
 fn max<T: ::std::clone::Clone + 'static + Ranked>(a: &T, b: &T) -> T {
-    return if Ranked::gt(a, b) { (*a).clone() } else { (*b).clone() };
+    return if Ranked::gt(a, Ranked::rank(b)) { (*a).clone() } else { (*b).clone() };
 }
 
 fn render<T: ::std::clone::Clone + 'static + Textual>(x: &T) -> String {
@@ -191,5 +192,5 @@ fn main() {
     let printable: ::std::boxed::Box<dyn Textual> = ::std::boxed::Box::new(Score { n: 8 });
     println!("{}", Textual::__zr_contract_protocol(::std::convert::AsRef::<dyn Textual>::as_ref(&printable)));
     let maybe: Option<::std::boxed::Box<dyn Textual>> = Some(::std::boxed::Box::new(Score { n: 9 }));
-    println!("{}", (&maybe).as_ref().map(|__zr_tmp_16| Textual::__zr_contract_protocol(::std::convert::AsRef::<dyn Textual>::as_ref(__zr_tmp_16))).unwrap_or_else(|| String::from("nil")));
+    println!("{}", (&maybe).as_ref().map(|__zr_tmp_12| Textual::__zr_contract_protocol(::std::convert::AsRef::<dyn Textual>::as_ref(__zr_tmp_12))).unwrap_or_else(|| String::from("nil")));
 }

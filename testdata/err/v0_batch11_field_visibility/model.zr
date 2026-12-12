@@ -1,0 +1,7 @@
+itn struct Record { prv secret: i32; local: i32; itn project: i32; pub visible: i32 }
+itn Record:new(): Record => Record { secret: 1, local: 2, project: 3, visible: 4 }
+Record.read(other: Record): i32 => this.secret + other.secret
+sameFile(r: Record): i32 => r.local
+free(r: Record): i32 => r.secret // ERROR: campo secret es prv
+struct Other { value: i32 }
+Other.read(r: Record): i32 => r.secret // ERROR: campo secret es prv

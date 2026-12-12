@@ -7,8 +7,6 @@ import (
 )
 
 func (c *checker) interfaceSignatures(i *ir.Interface, d *syntax.InterfaceDecl) {
-	c.allowSelf = true
-	defer func() { c.allowSelf = false }()
 	if c.methods[i] == nil {
 		c.methods[i] = map[string]*ir.Func{}
 	}
@@ -72,11 +70,6 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 		if source != i {
 			return fail("usa el mismo contrato o pasa el tipo concreto")
 		}
-		for _, f := range i.Methods {
-			if methodSelf(f) {
-				return fail("todavía no: una interface dinámica con Self como tipo genérico; pasa el tipo concreto")
-			}
-		}
 		return true
 	}
 	if tp, ok := st.(*ir.TypeParam); ok {
@@ -135,11 +128,11 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 		if rank[got.Vis] < rank[minimum] {
 			return fail("%s() tiene visibilidad %s; necesita al menos %s", expected.Name, got.Vis, minimum)
 		}
-		if len(got.Params) != len(expected.Params) || got.Ret != ir.SubstituteSelf(expected.Ret, selfType(st)) {
+		if len(got.Params) != len(expected.Params) || got.Ret != expected.Ret || got.ReturnBorrow != nil && got.ReturnBorrow.Mutable {
 			return fail("firma incompatible de %s(); revisa parámetros y retorno", expected.Name)
 		}
 		for n, param := range expected.Params {
-			if got.Params[n].Type != ir.SubstituteSelf(param.Type, selfType(st)) || got.Params[n].Mode != param.Mode {
+			if got.Params[n].Type != param.Type || got.Params[n].Mode != param.Mode {
 				return fail("firma incompatible de %s(); revisa parámetros y marcas", expected.Name)
 			}
 		}
@@ -197,101 +190,6 @@ func (c *checker) interfaceExtension(owner ir.Type, name string) *ir.Func {
 	}
 	return chosen
 }
-func staticInterface(x ir.Expr) bool {
-	if _, ok := x.(*ir.InterfaceValue); ok {
-		return true
-	}
-	if r, ok := x.(*ir.VarRef); ok {
-		return r.Var.Param && r.Var.Mode == ""
-	}
-	return false
-}
-
-func methodSelf(f *ir.Func) bool {
-	if ir.HasSelf(f.Ret) {
-		return true
-	}
-	for _, p := range f.Params {
-		if ir.HasSelf(p.Type) {
-			return true
-		}
-	}
-	return false
-}
-func (c *checker) requireConcrete(v *ir.Var) {
-	if v == nil || c.fn == nil {
-		return
-	}
-	for n, p := range c.fn.Params {
-		if p == v {
-			if c.fn.StaticSelf == nil {
-				c.fn.StaticSelf = map[int]bool{}
-			}
-			if !c.fn.StaticSelf[n] {
-				c.fn.StaticSelf[n] = true
-				c.concreteChanged = true
-			}
-		}
-	}
-}
-
-// selfArgument preserves the concrete receiver type instead of erasing it into
-// interface storage while building a container requested by a Self signature.
-func (c *checker) selfArgument(e syntax.Expr, want ir.Type, recv ir.Expr) ir.Expr {
-	if want == ir.Self {
-		x := c.expr(e, recv.Type())
-		c.assignable(x, recv.Type(), e.ExprPos())
-		source := x
-		for {
-			clone, ok := source.(*ir.Clone)
-			if !ok {
-				break
-			}
-			source = clone.X
-		}
-		v, path := place(source)
-		rv, rpath := place(recv)
-		if v == nil || v != rv || path != rpath {
-			c.errf(e.ExprPos(), "Self exige el mismo tipo concreto; usa el mismo receptor o clone del receptor")
-			return bad
-		}
-		i, ok := recv.Type().(*ir.Interface)
-		if !ok {
-			return bad
-		}
-		return &ir.SelfArgument{X: x, Interface: i}
-	}
-	switch want := want.(type) {
-	case *ir.Optional:
-		if _, ok := unparen(e).(*syntax.NilLit); ok {
-			return &ir.Nil{T: want}
-		}
-		return &ir.Some{X: c.selfArgument(e, want.Elem, recv)}
-	case *ir.Array:
-		if a, ok := unparen(e).(*syntax.ArrayLit); ok {
-			out := &ir.ArrayLit{T: want}
-			for _, e := range a.Elems {
-				out.Elems = append(out.Elems, c.selfArgument(e, want.Elem, recv))
-			}
-			return out
-		}
-	case *ir.Tuple:
-		if tuple, ok := unparen(e).(*syntax.TupleExpr); ok && len(tuple.Elems) == len(want.Elems) {
-			out := &ir.TupleValue{}
-			for n, e := range tuple.Elems {
-				out.Elems = append(out.Elems, c.selfArgument(e, want.Elems[n], recv))
-			}
-			return out
-		}
-	default:
-		x := c.expr(e, want)
-		c.assignable(x, want, e.ExprPos())
-		return c.consumeCall(x, "el argumento", e.ExprPos())
-	}
-	c.errf(e.ExprPos(), "todavía no: contenedores Self sin prueba del tipo concreto; usa un literal con el mismo receptor")
-	return bad
-}
-
 func (c *checker) constraintMethod(tp *ir.TypeParam, iface *ir.Interface, name string) *ir.Func {
 	for _, expected := range iface.Methods {
 		if expected.Name != name {
@@ -300,12 +198,10 @@ func (c *checker) constraintMethod(tp *ir.TypeParam, iface *ir.Interface, name s
 		f := *expected
 		f.Origin = expected
 		f.Owner = tp
-		f.Ret = ir.SubstituteSelf(expected.Ret, tp)
 		f.Params = nil
 		f.Receiver = &ir.Var{Name: "this", Type: tp, Mode: expected.Receiver.Mode, Param: true, Generic: true}
 		for _, old := range expected.Params {
 			p := *old
-			p.Type = ir.SubstituteSelf(p.Type, tp)
 			_, p.Generic = p.Type.(*ir.TypeParam)
 			f.Params = append(f.Params, &p)
 		}
@@ -316,9 +212,6 @@ func (c *checker) constraintMethod(tp *ir.TypeParam, iface *ir.Interface, name s
 			for range old.vars {
 				slot.vars = append(slot.vars, f.Params[offset])
 				offset++
-			}
-			if slot.group != nil {
-				slot.group = ir.SubstituteSelf(slot.group, tp).(*ir.Group)
 			}
 			c.slots[&f] = append(c.slots[&f], slot)
 		}

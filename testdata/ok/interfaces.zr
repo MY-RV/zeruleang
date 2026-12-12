@@ -1,10 +1,10 @@
 interface Named { describe(): text }
 explicit interface Retryable { retry(): bool }
-interface Duplicate { duplicate(): Self }
+interface Duplicate { duplicate(): Duplicate }
 struct Item: Duplicate { value: i32 }
-Item.duplicate(): Item => Item { value: this.value }
+Item.duplicate(): Duplicate => Item { value: this.value }
 dup(x: Duplicate): Duplicate => x.duplicate()
-interface Cheaper { cheaperThan(other: Self): bool; label(): text }
+interface Cheaper { cheaperThan(other: Cost): bool; label(): text }
 struct Job: Retryable, Named { name: text }
 Job.describe(): text => this.name // WARNING: this.name se clona
 Job.retry(): bool => true
@@ -17,7 +17,7 @@ costLabel(x: Cheaper): text => x.label()
 show(x: Named): text => x.describe()
 forward(x: Named): text => show(x)
 keep(x: Named): Named => x
-same(x: Cheaper): bool => x.cheaperThan(x)
+same(x: Cheaper, other: Cost): bool => x.cheaperThan(other)
 struct Holder { item: Named }
 main() {
  j := Job { name: "build" }
@@ -34,7 +34,7 @@ main() {
  stdo.line(copy.item.describe())
  owned := keep(j)
  stdo.line(owned.describe())
- stdo.line(same(Cost { amount: 3 }))
+ stdo.line(same(Cost { amount: 3 }, Cost { amount: 3 }))
  d := dup(Item { value: 7 })
  costs: Cheaper[] = [Cost { amount: 4 }]
  stdo.line(costs[0].label())

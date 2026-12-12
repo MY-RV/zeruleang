@@ -1,5 +1,0 @@
-main() {
-  value := `
- less // ERROR: la línea tiene menos sangría que la apertura
- `
-}

@@ -1,6 +1,6 @@
 interface Named { name(): text }
 explicit interface Retryable { retry(): bool }
-interface Cheaper { cheaperThan(other: Self): bool }
+interface Cheaper { cheaperThan(other: Cost): bool }
 struct Missing: Named {} // ERROR: falta el método name
 struct Wrong: Named {} // ERROR: firma incompatible
 Wrong.name(): i32 => 1
@@ -10,11 +10,11 @@ struct BadSelf: Cheaper {} // ERROR: firma incompatible
 BadSelf.cheaperThan(other: i32): bool => true
 struct Cost: Cheaper { n: i32 }
 Cost.cheaperThan(other: Cost): bool => this.n < other.n
-staticSame(x: Cheaper): bool => x.cheaperThan(x)
+staticSame(x: Cheaper, other: Cost): bool => x.cheaperThan(other)
 main() {
  wrong: Retryable = Similar {} // ERROR: declárala en struct Similar
  notNamed: Named = Similar {} // ERROR: falta el método name
  c: Cheaper = Cost { n: 1 }
- stdo.line(c.cheaperThan(c)) // ERROR: todavía no
- stdo.line(staticSame(c)) // ERROR: todavía no
+ stdo.line(c.cheaperThan(c)) // ERROR: esperaba Cost, llegó Cheaper
+ stdo.line(staticSame(c, c)) // ERROR: esperaba Cost, llegó Cheaper
 }

@@ -153,7 +153,7 @@ func (c *checker) makeTypeParams(ds []*syntax.TypeParam) []*ir.TypeParam {
 	}
 	var out []*ir.TypeParam
 	for _, d := range ds {
-		if _, primitive := ir.Lookup(d.Name); primitive || prelude[d.Name] || d.Name == "this" || d.Name == "Self" {
+		if _, primitive := ir.Lookup(d.Name); primitive || prelude[d.Name] || d.Name == "this" {
 			c.errf(d.Pos, "%s está reservado; usa otro parámetro de tipo", d.Name)
 		}
 		if c.typeParams[d.Name] != nil {

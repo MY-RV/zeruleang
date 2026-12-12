@@ -26,9 +26,8 @@ use crate::model::make;
 
 pub(crate) trait Named: 'static {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named>;
-    fn __zr_tmp_1(&self) -> Self where Self: Sized;
-    fn __zr_tmp_2(&self) -> &dyn Named;
-    fn __zr_tmp_3(&mut self) -> &mut dyn Named;
+    fn __zr_tmp_1(&self) -> &dyn Named;
+    fn __zr_tmp_2(&mut self) -> &mut dyn Named;
     fn full(&self) -> String;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
@@ -36,9 +35,8 @@ impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
 }
 impl Named for ::std::boxed::Box<dyn Named> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { Named::__zr_tmp_0(&**self) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Named { &**self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Named { &mut **self }
+    fn __zr_tmp_1(&self) -> &dyn Named { &**self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Named { &mut **self }
     fn full(&self) -> String { Named::full(&**self) }
 }
 
@@ -138,9 +136,8 @@ mod model {
 
     impl crate::Named for Usuario_direccion2 {
         fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn crate::Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-        fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-        fn __zr_tmp_2(&self) -> &dyn crate::Named { self }
-        fn __zr_tmp_3(&mut self) -> &mut dyn crate::Named { self }
+        fn __zr_tmp_1(&self) -> &dyn crate::Named { self }
+        fn __zr_tmp_2(&mut self) -> &mut dyn crate::Named { self }
         fn full(&self) -> String { Usuario_direccion2::full(self) }
     }
 

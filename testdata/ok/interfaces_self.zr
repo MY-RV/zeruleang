@@ -1,8 +1,8 @@
 interface Batch {
- test(xs: Self[]): bool
- optional(other: Self?): bool
- own(other: *Self): bool
- copies(): Self[]
+ test(xs: Item[]): bool
+ optional(other: Item?): bool
+ own(other: *Item): bool
+ copies(): Item[]
 }
 struct Item: Batch { n: i32, name: text }
 Item.test(xs: Item[]): bool => xs.len() == 1 && xs[0].n == this.n
@@ -13,25 +13,25 @@ Item.optional(other: Item?): bool {
 }
 Item.own(other: *Item): bool => other.n == this.n
 Item.copies(): Item[] => [clone this]
-staticBatch(x: Batch): bool => x.test([x]) && x.test([clone x])
-staticOptional(x: Batch): bool => x.optional(x) && !x.optional(nil)
-staticOwn(x: Batch): bool => x.own(x) && x.own(clone x)
-staticCopies(x: Batch): Batch[] => x.copies()
-interface MaybeSmall { optional(other: Self?): bool }
+staticBatch(x: Batch, item: Item): bool => x.test([clone item])
+staticOptional(x: Batch, item: Item?): bool => x.optional(item) && !x.optional(nil)
+staticOwn(x: Batch, item: *Item): bool => x.own(item)
+staticCopies(x: Batch): Item[] => x.copies()
+interface MaybeSmall { optional(other: Small?): bool }
 struct Small: MaybeSmall { n: i32 }
 Small.optional(other: Small?): bool {
  value := other
  if value == nil { return false }
  return value.n == this.n
 }
-smallOptional(x: MaybeSmall): bool => x.optional(x) && !x.optional(nil)
+smallOptional(x: MaybeSmall, other: Small?): bool => x.optional(other) && !x.optional(nil)
 main() {
  item := Item { n: 7, name: "kept" }
- stdo.line(staticBatch(item))
- stdo.line(staticOptional(item))
- stdo.line(staticOwn(item))
+ stdo.line(staticBatch(item, item))
+ stdo.line(staticOptional(item, clone item))
+ stdo.line(staticOwn(item, clone item))
  stdo.line(item.name)
  copies := staticCopies(item)
  stdo.line(copies.len())
- stdo.line(smallOptional(Small { n: 4 }))
+ stdo.line(smallOptional(Small { n: 4 }, Small { n: 4 }))
 }

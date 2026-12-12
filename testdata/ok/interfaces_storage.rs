@@ -24,9 +24,8 @@ mod zr_rt {
 
 pub(crate) trait Named: 'static {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named>;
-    fn __zr_tmp_1(&self) -> Self where Self: Sized;
-    fn __zr_tmp_2(&self) -> &dyn Named;
-    fn __zr_tmp_3(&mut self) -> &mut dyn Named;
+    fn __zr_tmp_1(&self) -> &dyn Named;
+    fn __zr_tmp_2(&mut self) -> &mut dyn Named;
     fn name(&self) -> String;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
@@ -34,9 +33,8 @@ impl ::std::clone::Clone for ::std::boxed::Box<dyn Named> {
 }
 impl Named for ::std::boxed::Box<dyn Named> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { Named::__zr_tmp_0(&**self) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Named { &**self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Named { &mut **self }
+    fn __zr_tmp_1(&self) -> &dyn Named { &**self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Named { &mut **self }
     fn name(&self) -> String { Named::name(&**self) }
 }
 
@@ -58,13 +56,12 @@ impl Person {
 
 impl Named for Person {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
-    fn __zr_tmp_1(&self) -> Self { ::std::clone::Clone::clone(self) }
-    fn __zr_tmp_2(&self) -> &dyn Named { self }
-    fn __zr_tmp_3(&mut self) -> &mut dyn Named { self }
+    fn __zr_tmp_1(&self) -> &dyn Named { self }
+    fn __zr_tmp_2(&mut self) -> &mut dyn Named { self }
     fn name(&self) -> String { Person::name(self) }
 }
 
-fn optional<__zr_tmp_4: Named + ?Sized>(x: &__zr_tmp_4) -> Option<::std::boxed::Box<dyn Named>> {
+fn optional<__zr_tmp_3: Named + ?Sized>(x: &__zr_tmp_3) -> Option<::std::boxed::Box<dyn Named>> {
     return Some(x.__zr_tmp_0());
 }
 
@@ -76,7 +73,7 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let mut xs: Vec<::std::boxed::Box<dyn Named>> = vec![];
-    { let __zr_tmp_5 = ::std::boxed::Box::new(Person { s: String::from("push") }); let __zr_tmp_6 = &mut (xs); __zr_tmp_6.push(__zr_tmp_5);  };
+    { let __zr_tmp_4 = ::std::boxed::Box::new(Person { s: String::from("push") }); let __zr_tmp_5 = &mut (xs); __zr_tmp_5.push(__zr_tmp_4);  };
     println!("{}", Named::name(::std::convert::AsRef::<dyn Named>::as_ref(&((xs)[(0) as usize]))));
     let x: Option<::std::boxed::Box<dyn Named>> = optional(&(Person { s: String::from("optional") }));
     if (x).is_some() {

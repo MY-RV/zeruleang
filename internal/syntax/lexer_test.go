@@ -114,11 +114,20 @@ func TestLexerGoldens(t *testing.T) {
 			}
 			var errs []Error
 			toks := Lex(string(src), Pos{1, 1}, &errs)
+			var warnings []Error
+			failures := errs[:0]
+			for _, e := range errs {
+				if e.Severity == Warning {
+					warnings = append(warnings, e)
+				} else {
+					failures = append(failures, e)
+				}
+			}
 			var b strings.Builder
 			ext := ".tokens"
-			if len(errs) > 0 {
+			if len(failures) > 0 {
 				ext = ".err"
-				for _, e := range errs {
+				for _, e := range failures {
 					fmt.Fprintln(&b, e.Error())
 				}
 			} else {
@@ -133,6 +142,9 @@ func TestLexerGoldens(t *testing.T) {
 					}
 					fmt.Fprintf(&b, "%s %s %s\n", tok.Pos, name, strconv.Quote(text))
 				}
+			}
+			for _, warning := range warnings {
+				fmt.Fprintf(&b, "%s: warning: %s\n", warning.Pos, warning.Msg)
 			}
 			golden := strings.TrimSuffix(path, ".zr") + ext
 			if *updateLex {

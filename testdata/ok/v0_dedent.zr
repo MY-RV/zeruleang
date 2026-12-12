@@ -1,0 +1,7 @@
+main() {
+    value := `
+    first
+      indented
+ less` // WARNING: la línea tiene menos sangría que la apertura
+    stdo.line(value)
+}

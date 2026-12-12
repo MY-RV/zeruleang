@@ -420,13 +420,12 @@ func escape(src string, i int, runeLiteral bool) (string, int, string) {
 		if runeLiteral {
 			return "'", 2, ""
 		}
-	case 'x', 'u', 'U':
+	case 'U':
+		return "", 2, "escape desconocido \\U; usa \\u con seis dígitos hexadecimales"
+	case 'x', 'u':
 		digits := 2
-		switch c {
-		case 'u':
-			digits = 4
-		case 'U':
-			digits = 8
+		if c == 'u' {
+			digits = 6
 		}
 		end := i + 2 + digits
 		const hex = "0123456789abcdefABCDEF"
@@ -598,7 +597,11 @@ func (l *lexer) dedentString(raw string, positions []Pos, first, indent int) (st
 		} else if strings.Trim(body, " \t\r") == "" {
 			off = lineEnd
 		} else {
-			l.errf(positions[off], "la línea tiene menos sangría que la apertura; alinéala con la primera línea")
+			*l.errs = append(*l.errs, Error{
+				Pos: positions[off], Severity: Warning,
+				Msg: "la línea tiene menos sangría que la apertura; alinéala con la primera línea",
+			})
+			off += n
 		}
 		offEnd := min(lineEnd+1, end)
 		b.WriteString(raw[off:offEnd])

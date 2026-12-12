@@ -11,9 +11,6 @@ var operatorProtocol = map[string]string{"+": "[+]", "-": "[-]", "*": "[*]", "/"
 func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 	n := fn.Name
 	self := selfType(fn.Owner)
-	if fn.Owner.Kind() == ir.KInterface {
-		self = ir.Self
-	}
 	valid := true
 	if len(fn.TypeParams) > 0 || fn.Associated {
 		c.errf(p, "un protocolo no es asociado ni genérico; mueve los tipos al struct")

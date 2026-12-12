@@ -96,6 +96,10 @@ func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.
 // place identifica una variable y una ruta de campos, sin crear préstamos duraderos.
 func place(x ir.Expr) (*ir.Var, string) {
 	switch x := x.(type) {
+	case *ir.Call:
+		if x.Func.ReturnBorrow != nil && x.Func.ReturnBorrow.Mutable {
+			return place(x.Receiver)
+		}
 	case *ir.InterfaceValue:
 		return place(x.X)
 	case *ir.SharedAccess:
@@ -113,12 +117,18 @@ func place(x ir.Expr) (*ir.Var, string) {
 		return place(x.X)
 	case *ir.Index:
 		v, p := place(x.X)
+		if exclusiveResult(x.X) != nil {
+			return v, p
+		}
 		if p != "" {
 			p += "."
 		}
 		return v, p + "[]"
 	case *ir.FieldRef:
 		v, p := place(x.X)
+		if exclusiveResult(x.X) != nil {
+			return v, p
+		}
 		if p != "" {
 			p += "."
 		}
@@ -327,7 +337,7 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 	if vi == nil {
 		return false
 	}
-	if v.IsView {
+	if v.IsView && !v.MutableView {
 		c.errf(p, "%s es una vista de lectura; usa clone para modificarla", v.Name)
 		return false
 	}
@@ -461,6 +471,10 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 		}
 		for _, l := range loans {
 			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
+				if view.MutableView {
+					c.errf(p, "%s tiene un préstamo exclusivo activo; termina de usar %s primero", v.Name, view.Name)
+					return
+				}
 				c.errf(p, "%s tiene una vista prestada activa; usa clone o termina su scope antes de modificar o mover", v.Name)
 				return
 			}
@@ -484,7 +498,11 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 
 func (c *checker) borrowExpr(x ir.Expr) {
 	if v, path := place(x); v != nil {
-		c.loans = append(c.loans, loan{v, path, ""})
+		mode := ""
+		if exclusiveResult(x) != nil {
+			mode = "&"
+		}
+		c.loans = append(c.loans, loan{v, path, mode})
 	}
 }
 

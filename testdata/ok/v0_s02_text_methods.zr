@@ -1,6 +1,6 @@
 main() {
   // trim returns a view and recognizes Unicode whitespace, including an all-space input.
-  source := "\t\u2003 año \n"
+  source := "\t\u002003 año \n"
   trimmed := source.trim()
   spaces := " \t\n"
   stdo.line("[{trimmed}] [{spaces.trim()}] [{"".trim()}]")

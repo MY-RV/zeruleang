@@ -1,0 +1,16 @@
+struct Job { name: text }
+keep(value: *text) { stdo.line(value) }
+keepJob(value: *Job) { stdo.line(value.name) }
+*Job.finish() { stdo.line(this.name) }
+borrowed(words: text[]) {
+  keep(words[0]) // ERROR: el elemento sigue en el arreglo; usa clone o quítalo del arreglo
+}
+main() {
+  words := ["one", "two"]
+  keep(words[0]) // ERROR: el elemento sigue en el arreglo; usa clone o quítalo del arreglo
+  keep(["temporary"][0]) // ERROR: el elemento sigue en el arreglo; usa clone o quítalo del arreglo
+  jobs := [Job { name: "three" }]
+  keepJob(jobs[0]) // ERROR: el elemento sigue en el arreglo; usa clone o quítalo del arreglo
+  keep(jobs[0].name) // ERROR: el elemento sigue en el arreglo; usa clone o quítalo del arreglo
+  jobs[0].finish() // ERROR: el elemento sigue en el arreglo; usa clone o quítalo del arreglo
+}
