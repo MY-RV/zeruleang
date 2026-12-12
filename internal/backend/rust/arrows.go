@@ -45,6 +45,11 @@ func (e *emitter) functionObjectType(t *ir.Function, threadSafe bool) string {
 	return "::std::boxed::Box<dyn " + bound + ">"
 }
 
+// La anotación vincula la vida del retorno con la del parámetro al inferir la clausura.
+func coerceBorrowedCallback(boxed, objectType string) string {
+	return "{ let __zr_callback: " + objectType + " = " + boxed + "; __zr_callback }"
+}
+
 func (e *emitter) functionReference(x *ir.FuncRef) string {
 	code := e.functionTarget(x)
 	if x.T.ReturnBorrow == nil && x.Func.ReturnBorrow == nil {
@@ -211,7 +216,8 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 			code = "(::std::boxed::Box::new(async " + prefix + "|" + e.awaitableParameters(a.Func.Params, ps) + "| { " + body + " }) as " + e.awaitableBox(a.T, a.T.Mode, false, true) + ")"
 		}
 	} else if a.T.ReturnBorrow != nil {
-		code = "(" + code + " as " + strings.TrimSuffix(e.functionObjectType(a.T, a.ThreadSafe), ">") + " + '_>)"
+		objectType := strings.TrimSuffix(e.functionObjectType(a.T, a.ThreadSafe), ">") + " + '_>"
+		code = coerceBorrowedCallback(code, objectType)
 	} else if a.Own && oldAsync {
 		code = "(" + code + " as " + e.functionObjectType(a.T, a.ThreadSafe) + ")"
 	}

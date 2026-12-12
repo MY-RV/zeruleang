@@ -2016,7 +2016,10 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return e.awaitableReference(x)
 		}
 		code := "::std::boxed::Box::new(" + e.functionReference(x) + ")"
-		if e.async || x.T.ReturnBorrow != nil {
+		if x.T.ReturnBorrow != nil {
+			return coerceBorrowedCallback(code, e.functionObjectType(x.T, x.ThreadSafe))
+		}
+		if e.async {
 			code = "(" + code + " as " + e.functionObjectType(x.T, x.ThreadSafe) + ")"
 		}
 		return code

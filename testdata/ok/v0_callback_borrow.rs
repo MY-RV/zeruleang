@@ -207,17 +207,17 @@ fn ambiguous(f: &impl Fn(&str, &str) -> String, a: &str, b: &str) -> String {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let callback: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String> + '_> = (::std::boxed::Box::new(|__zr_arg_0: &str| ::std::result::Result::Ok((head)(__zr_arg_0))) as ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String>>);
+    let callback: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String> + '_> = { let __zr_callback: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String>> = ::std::boxed::Box::new(|__zr_arg_0: &str| ::std::result::Result::Ok((head)(__zr_arg_0))); __zr_callback };
     own(&(::std::boxed::Box::new(|__zr_arg_15: &str| (match (callback)(__zr_arg_15) { Ok(__zr_view_1) => (__zr_view_1).to_owned(), Err(__zr_owned_2) => __zr_owned_2 }))));
     let mut textA: String = String::from("abc");
     let viewA = (callback)(&textA);
     println!("{}", (match &(viewA) { Ok(__zr_view_3) => *__zr_view_3, Err(__zr_owned_4) => &**__zr_owned_4 }));
-    println!("{}", (match &(via(&((::std::boxed::Box::new(|__zr_arg_5: &str| ::std::result::Result::Ok((head)(__zr_arg_5))) as ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String>>)), &textA)) { Ok(__zr_view_6) => *__zr_view_6, Err(__zr_owned_7) => &**__zr_owned_7 }));
-    println!("{}", (match &(via(&((::std::boxed::Box::new(|s: &str| {
+    println!("{}", (match &(via(&({ let __zr_callback: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String>> = ::std::boxed::Box::new(|__zr_arg_5: &str| ::std::result::Result::Ok((head)(__zr_arg_5))); __zr_callback }), &textA)) { Ok(__zr_view_6) => *__zr_view_6, Err(__zr_owned_7) => &**__zr_owned_7 }));
+    println!("{}", (match &(via(&({ let __zr_callback: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String> + '_> = ::std::boxed::Box::new(|s: &str| {
         let alias = s;
         return ::std::result::Result::Ok(crate::__zr_text::slice8(alias, 0usize, Some((1) as usize)));
-    }) as ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String> + '_>)), &textA)) { Ok(__zr_view_8) => *__zr_view_8, Err(__zr_owned_9) => &**__zr_owned_9 }));
-    println!("{}", (match &(via(&((::std::boxed::Box::new(|s: &str| ::std::result::Result::Err(format!("{}{}", (s).to_string(), ("!").to_string()))) as ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String> + '_>)), &textA)) { Ok(__zr_view_10) => *__zr_view_10, Err(__zr_owned_11) => &**__zr_owned_11 }));
+    }); __zr_callback }), &textA)) { Ok(__zr_view_8) => *__zr_view_8, Err(__zr_owned_9) => &**__zr_owned_9 }));
+    println!("{}", (match &(via(&({ let __zr_callback: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String> + '_> = ::std::boxed::Box::new(|s: &str| ::std::result::Result::Err(format!("{}{}", (s).to_string(), ("!").to_string()))); __zr_callback }), &textA)) { Ok(__zr_view_10) => *__zr_view_10, Err(__zr_owned_11) => &**__zr_owned_11 }));
     println!("{}", ambiguous(&(::std::boxed::Box::new(|__zr_arg_12: &str, __zr_arg_13: &str| ((left)(__zr_arg_12, __zr_arg_13)).to_owned())), &textA, "def"));
     let kept: String = (match (callback)(&textA) { Ok(__zr_view_14) => (__zr_view_14).to_owned(), Err(__zr_owned_15) => __zr_owned_15 });
     textA = String::from("nuevo");
