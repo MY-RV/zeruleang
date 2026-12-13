@@ -1,8 +1,8 @@
 # Open questions
 
-## En exploración: compartir valores entre tareas (hueco #1 del preview)
+## Decidido: compartir valores entre tareas
 
-No decidido. Así va (2026-12-07):
+Decidido (ver decisions.md):
 
 - Por defecto: valores con un dueño (préstamo / `&` / `*`). Una tarea no puede tomar prestado
   algo de quien la lanzó (podría vivir más): error con hint.
@@ -22,14 +22,14 @@ No decidido. Así va (2026-12-07):
 
 ## Revisar después de agregar tuplas
 
-- [ ] Ejemplos de `decisions.md` y `preview/` usan `print(...)`: pasar a `stdo.line(...)`
-- [ ] Firmas viejas `T?, error` → `T?, error?` (decidido 2026-12-07)
-- [ ] Los ejemplos viejos con `(i32, error)` y `return (0, error(...))` siguen válidos, pero ahora los paréntesis son opcionales; homogeneizar cuando se revise el spec
+- [x] Ejemplos con salida usan `stdo.line(...)`; no quedan usos de `print(...)`
+- [x] Firmas de pares: `T?, error?` (decidido 2026-12-07)
+- [x] Ejemplos de pares actualizados: `i32?, error?`, sin paréntesis innecesarios; `parseOrZero` conserva `i32, error?`
 - [x] `let` en ejemplos de zerulean → `:=` (2026-12-08)
 
 ## Propuestas de la IA: pendientes de revisión de Minor
 
-Detalle al final de `decisions.md`. Ninguna es decisión todavía.
+Detalle y aprobaciones al final de `decisions.md`.
 
 **Colores**
 - [x] 1. Closure que espera en callback síncrono de crate: igual que Rust, no compila (APROBADA, sin `blocking`)
@@ -40,7 +40,7 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 **Cancelación y tiempo**
 - [x] 5. `Duration` / `Instant` nativos (APROBADA); literales `5s` = horizonte
 - [x] 6. Definición de tarea, tokens, `[dispose]` del token y tokens encadenados (APROBADAS)
-- [x] 7. Timeout como opción (APROBADA). Tarea que devuelve `(T, error)`: `.wait()` entrega el par y el fallo de la tarea se propaga (APROBADA, lo más transparente con Rust)
+- [x] 7. Timeout como opción (APROBADA). Tarea que devuelve `T?, error?`: `.result()` entrega el par y el fallo de la tarea se propaga; `.wait()` devuelve `error?` (APROBADA, lo más transparente con Rust)
 - [x] 8. Cascada vía token (APROBADA): la decide quien pasa el token; sin `detached`
 - [x] 9. `sleep` / tickers: fuera de v0
 
@@ -64,10 +64,10 @@ Detalle al final de `decisions.md`. Ninguna es decisión todavía.
 **Otros**
 - [x] 21. Config `zerulean.comp` en YAML (Minor)
 - [x] 22. Opciones de `zerulean.comp`: después de v0 (Minor: no frena v0). Lista en preview/zerulean.comp
-- [ ] 23. Préstamos ambiguos: sin sintaxis en v0 (devolver un valor)
-- [ ] 24. Comodín en uniones: fuera de v0
-- [ ] 25. Macros propias: después de v0
-- [ ] 26. Nombre de los spaces: "spaces" hasta que algo convenza
+- [x] 23. Préstamos ambiguos: sin sintaxis en v0 (devolver un valor)
+- [x] 24. Comodín en uniones: fuera de v0
+- [x] 25. Macros propias: después de v0
+- [x] 26. Nombre decidido: "space"
 
 ## Ideas abiertas (no descartadas)
 

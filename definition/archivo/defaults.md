@@ -8,16 +8,16 @@ Formato: regla · referente · ejemplo corto.
 
 ## Strings
 
-- Recortar un string es por **bytes**; cortar a mitad de un carácter se detiene (limitación). · Rust `&s[a..b]`
-- Interpolación `"{expr}"`; `{{` y `}}` escriben llaves literales. · Rust `format!`
+- Recortar un texto es por **bytes**; cortar a mitad de un carácter se detiene (limitación). · Rust `&s[a..b]`
+- Interpolación `"{expr}"`; `\{` y `\}` escriben llaves literales. · Decisiones de zerulean
 
 ## Arrays
 
-- `.len` es una propiedad de tipo `i32`, sin paréntesis. · Java/C# (Rust usa `usize`)
+- ~~`.len` es una propiedad de tipo `i32`, sin paréntesis~~ → reemplazado: `len()` devuelve `usize` (decisions.md, 2026-12-09). · Java/C# (Rust usa `usize`)
 - Guardar o entregar un elemento no copiable de un array (o uno de sus campos) lo clona;
   leerlo no lo mueve. · Rust `Clone`, regla de vistas de zerulean
-- `&[T]` presta el array completo de forma exclusiva y permite `push`; `[T]` solo presta
-  una vista de lectura y `*[T]` entrega el valor. · Rust `&mut Vec<T>` / `&[T]` / `Vec<T>`
+- `&T[]` presta el array completo de forma exclusiva y permite `push`; `T[]` solo presta
+  una vista de lectura y `*T[]` entrega el valor. · Rust `&mut Vec<T>` / `&[T]` / `Vec<T>`
 - El método para agregar un elemento se llama `push`. · TS/Rust
 - En `for i, v in xs`, el índice `i` es `i32`. · Sintaxis de Go; tipo como Java/C#
 - Los índices se evalúan en orden; `=` evalúa primero el valor, `+=` primero el destino,
@@ -41,7 +41,7 @@ Formato: regla · referente · ejemplo corto.
 
 - Los parámetros no se reasignan (son préstamos). · Rust
 - `for _ in 0..3 { }`: `_` descarta la variable del for. · Rust, Go
-- Mover un string adentro de un `for` (declarado afuera) no compila: la vuelta siguiente
+- Mover un texto adentro de un `for` (declarado afuera) no compila: la vuelta siguiente
   ya no lo tiene; `clone` o reasignar. · Rust
 - En `a, _ := f()` y `a, _ = f()`, `_` descarta ese componente y no declara una variable;
   `_nombre` conserva el valor y admite otra declaración. · Rust / Go (descarte), regla de zerulean (`_nombre`)
@@ -58,13 +58,13 @@ Formato: regla · referente · ejemplo corto.
   · Rust `Option::as_ref` y `Display`; nombre del vacío de Go / zerulean
 - Una asignación de tupla evalúa el retorno una sola vez y promueve cada componente `T`
   que tenga destino `T?`. · Rust (evaluación de tuplas), TS (asignabilidad opcional)
-- `error(mensaje)` toma prestado el string y guarda una copia; el mensaje original sigue
+- `error(mensaje)` toma prestado el texto y guarda una copia; el mensaje original sigue
   disponible. · Parámetros prestados de zerulean, Rust `String::from`
 
 ## Strings (operadores)
 
-- `a + b` concatena strings (crea uno nuevo). · TS, Go
-- `<` `>` en strings comparan por bytes (orden lexicográfico). · Rust, Go
+- `a + b` concatena textos (crea uno nuevo). · TS, Go
+- `<` `>` en textos comparan por bytes (orden lexicográfico). · Rust, Go
 
 ## Sintaxis
 
@@ -73,11 +73,11 @@ Formato: regla · referente · ejemplo corto.
 
 ## Structs
 
-- Struct chico = todos sus campos primitivos sin `string`, u opcionales de esos tipos;
+- Struct chico = todos sus campos primitivos sin `text`, u opcionales de esos tipos;
   se copia al asignar o entregar. · Rust `Copy`
 - Los demás structs poseen sus campos; `clone` copia el contenido completo. · Rust `Clone`
-- Los campos `string` se guardan como valores propios; un literal o préstamo se convierte al guardar. · Rust `String`
-- Los parámetros de string, array y struct sin marca prestan; `&T` presta exclusivo y `*T` entrega el valor. · Rust `&T` / `&mut T` / `T`
+- Los campos `text` se guardan como valores propios; un literal o préstamo se convierte al guardar. · Rust `String`
+- Los parámetros de texto, array y struct sin marca prestan; `&T` presta exclusivo y `*T` entrega el valor. · Rust `&T` / `&mut T` / `T`
 - Mover un campo propio deja un hueco; reasignarlo lo rellena. Los campos fijos o prestados se clonan al entregar. · Rust (regla de copias de zerulean)
 - Los ciclos de campos por valor no compilan: el tipo necesita tamaño finito. · Rust
 - Un opcional no rompe un ciclo de campos por valor; un array sí aporta indirección.
@@ -128,7 +128,7 @@ Formato: regla · referente · ejemplo corto.
   cambia la tabla del enum. · Rust (valores propios)
 - Las claves de `switch` son literales o casos del mismo tipo que el sujeto; no hay
   fallthrough entre ramas. `else` puede aparecer en cualquier posición. · Rust `match`, Go `switch`
-- Un `switch` sentencia de enteros o strings sin `else` no hace nada si ninguna clave
+- Un `switch` sentencia de enteros o textos sin `else` no hace nada si ninguna clave
   coincide; como valor, cualquier caso sin cubrir produce nil. Las sentencias de enum,
   unión o bool conservan su comprobación de exhaustividad. · Go `switch`, inferencia de
   bloques decidida por zerulean
@@ -164,8 +164,7 @@ Formato: regla · referente · ejemplo corto.
 - Los imports no reexportan automáticamente sus nombres; solo se importan declaraciones
   propias del archivo destino. Los métodos viajan con la identidad del tipo importado.
   · JS (reexportación explícita), Rust (métodos inherentes)
-- Las rutas `zr:…` responden «todavía no»; la biblioteca estándar queda pendiente.
-  Los métodos de tipos ajenos se cargan exclusivamente con `extend`. · Decisiones de zerulean
+- Los métodos de tipos ajenos se cargan exclusivamente con `extend`. · Decisiones de zerulean
 
 - `type Nombre = { … }` sigue las mismas marcas de visibilidad e imports que las demás
   declaraciones; importar su nombre no crea un valor en ejecución. Los tipos de sus campos
@@ -225,7 +224,7 @@ Formato: regla · referente · ejemplo corto.
   Rust `match` sobre un préstamo
 - Las claves literales sobre un miembro de tipo completo comparan su valor; no cubren
   todo ese tipo para exhaustividad. Se agrega `n: Tipo => …` o `else`. · Rust (patrones y guards)
-- Las uniones literales admiten strings, enteros con signo/sufijo y bool; conservan la
+- Las uniones literales admiten textos, enteros con signo/sufijo y bool; conservan la
   representación y los límites del primitivo. `s as Kind` devuelve `Kind?, error?`, con
   exactamente un componente presente, igual que la validación de enums. · TS (sintaxis),
   contrato de errores y narrowing de zerulean
@@ -239,7 +238,7 @@ Formato: regla · referente · ejemplo corto.
 - En una llamada estática a un método de interface con parámetro `Self`, pasar el mismo
   receptor conserva la prueba del tipo concreto; combinar dos receptores borrados exige
   una prueba que todavía no está implementada. · Rust (identidad de `Self`)
-- Al pasar `Self?` o `[Self]` a un método estático, `nil` y los literales construidos con
+- Al pasar `Self?` o `Self[]` a un método estático, `nil` y los literales construidos con
   el mismo receptor (también `clone receptor`) conservan la prueba del tipo concreto.
   Los elementos que necesitan propiedad y `*Self` copian el receptor prestado antes de
   entregarlo; un `Self` prestado directo no copia. · Rust (`Self`, préstamos y `Clone`),
@@ -253,7 +252,7 @@ Formato: regla · referente · ejemplo corto.
   `Iterator<T>` / `Iterable<T>` también permite inferir su elemento. Si falta información,
   se exigen argumentos explícitos. · TS (sintaxis), Rust (inferencia y límites)
 - Los contratos internos son `Equatable` (`==`), `Ordered` (`<` y derivados) y `Stringable`
-  (`[string]`), además de `Iterator<T>` / `Iterable<T>`. Los primitivos satisfacen los
+  (`[text]`), además de `Iterator<T>` / `Iterable<T>`. Los primitivos satisfacen los
   contratos de sus operadores; los structs deben aportar el protocolo visible.
   Las interfaces del usuario también sirven como constraints. · Rust (trait bounds)
 - `Ordered` incluye igualdad en el contrato genérico. Cuando solo existe `[<]`, el soporte
@@ -261,7 +260,7 @@ Formato: regla · referente · ejemplo corto.
   el tipo concreto sin `[==]`. · Rust (`PartialOrd: PartialEq`), limitado al contrato interno
 - Un parámetro genérico sin marca presta una vista de `T`; devolverla o guardarla copia
   su contenido, igual que los demás préstamos de zerulean. Las instancias de structs con campos
-  primitivos copiables se copian; con strings u otros campos propios, se mueven.
+  primitivos copiables se copian; con textos u otros campos propios, se mueven.
   Los tipos genéricos se conservan en la salida, con límites para las copias. · Rust (`Clone`, `Copy`)
 - `Self` en un método significa el tipo receptor completo, incluidos sus argumentos.
   Los parámetros del receptor se declaran en el struct; especializar métodos solamente
@@ -301,16 +300,16 @@ Formato: regla · referente · ejemplo corto.
   · Decisiones de zerulean, JS (alias y módulos), C# (extensiones)
 - Las llamadas a extensiones eligen explícitamente el método importado, incluso cuando
   el tipo de salida tiene un método del mismo nombre. Las extensiones sobre interfaces
-  se aplican a los tipos que cumplen el contrato visible en ese archivo. · C# (scope de extensiones), decisiones de zerulean
+  se aplican a los tipos que cumplen la interface por su definición. · C# (scope de extensiones), decisiones de zerulean
 
 - Las interfaces declaradas e importadas sirven como constraints de funciones, métodos
   y structs; su identidad es la declaración, también bajo alias. Una interface del
   usuario llamada `Ordered` tiene prioridad sobre el contrato interno de ese nombre.
   · Rust (bounds nominales), scope léxico de TS
-- Los métodos visibles de extensiones cuentan al comprobar una interface, incluso con
-  alias y sobre primitivos; el adaptador conserva la función elegida y rechaza selecciones
-  contradictorias para el mismo par tipo/interface. Los protocolos se declaran en la
-  firma de la interface con su nombre entre corchetes. · Go (conformidad), decisiones de zerulean
+- ~~Los métodos visibles de extensiones cuentan al comprobar una interface~~ → vetado por
+  Minor 2026-12-09 (decisions.md, Interfaces): las extensiones no cumplen interfaces.
+- Los protocolos se declaran en la firma de la interface con su nombre entre corchetes.
+  · decisiones de zerulean
 - Un parámetro `T: A` solo acredita los bounds declarados; para enviarlo a `T: B` se
   agrega también `B`. Las interfaces sin `Self` almacenadas como valores pueden usarse
   como tipos genéricos que cumplen su propia interface. · Rust (prueba explícita de bounds)
@@ -541,14 +540,6 @@ Formato: regla · referente · ejemplo corto.
   responde «todavía no», igual que los protocolos que esperan. `Queue<T>` / `Yield<T>`
   concretos en firmas genéricas y fábricas `[iterator]` de Yield sí funcionan.
   · Límites explícitos de las ABI de iteradores y genéricos existentes
-
-  argumentos genéricos que exigen copiar el cursor. Borrar un `Yield<T>` como
-  `Iterator<T>` en un retorno o una local conserva el avance que puede esperar y no
-  habilita `clone`. El borrado de Queue/View o de un `Iterable<T>` que espera sigue
-  pendiente, al igual que las firmas y constraints que exigen cursores síncronos.
-  `Queue<T>` y `Yield<T>` concretos en firmas genéricas siguen funcionando.
-  CancelToken y cancelación quedan fuera de esta integración. · Límites explícitos
-  de las ABI de iteradores y genéricos existentes
 - Devolver un cursor prestado desde una arrow todavía requiere una función nombrada:
   el tipo de arrow actual no expresa la relación de vida entre entrada y retorno.
   · Rust (lifetimes en tipos `Fn`), límite actual de la ABI de arrows
@@ -651,7 +642,7 @@ Formato: regla · referente · ejemplo corto.
 - Crear refs de funciones, tipos borrados o parámetros genéricos sin prueba de
   transferencia todavía se rechaza, igual que trasladarlos a un hilo. Los operadores
   compuestos de protocolos sobre una pieza compartida todavía piden un método exclusivo;
-  asignación, compuestos numéricos y `string +=` sí están soportados.
+  asignación, compuestos numéricos y `text +=` sí están soportados.
   · Rust (`Send` y operaciones bajo un guard), límites explícitos de esta implementación
 
 ## Configuración e interop externo
@@ -663,7 +654,7 @@ Formato: regla · referente · ejemplo corto.
   (descubrimiento ascendente y dependencias), YAML (tipos explícitos)
 - La configuración rechaza claves desconocidas, valores de otro tipo, claves duplicadas
   y varios documentos. Los checks aceptan `implicitClone: warning|error`,
-  `dynamicDispatch: allow|warn|forbid`, `extraGroupFields: error|ignore`,
+  `dynamicDispatch: allow|warn|forbid`, `extraGroupFields: error|ignore` (→ `extraSpaceFields` al revisar zerulean.comp),
   `orphanTasks: warning|error|stop`, `overflow: checked|unchecked` y
   `limitations: stop|stop-in-dev`. Sus defaults son respectivamente `warning`, `allow`,
   `error`, `warning`, `checked` y `stop`. Se conectan `orphanTasks: error` y overflow
@@ -710,7 +701,7 @@ Formato: regla · referente · ejemplo corto.
   nativa. El verificador final comprueba las vidas de esos contenedores.
   · Decisión 10.3 (opacidad sin garantías inventadas), Rust (E nominal y lifetimes)
 - Las constantes externas usan las mismas adaptaciones de valores que las llamadas;
-  una constante `&str` conserva una vista estática y `clone` produce el string propio.
+  una constante `&str` conserva una vista estática y `clone` produce el texto propio.
   Las constantes con contenedores de referencias conservan su representación opaca.
   · Rust (constantes y referencias estáticas), regla de vistas de zerulean
 
@@ -765,29 +756,8 @@ Formato: regla · referente · ejemplo corto.
   promoción y préstamos de structs ordinarios siguen vigentes.
   · Rust `Arc::clone`, decisión `ref struct` de zerulean
 
-La implementación de CancelToken reemplaza estas expectativas históricas; se
-conservan aquí literalmente porque la regla aprobada cambió:
-
-```zr
-import { CancelToken } from "zr:sync" // ERROR: todavía no: CancelToken
-```
-
-```go
-{`import { CancelToken } from "zr:sync"
-main() {}`, "todavía no: CancelToken"},
-```
-
-También quedan reemplazados por sus errores concretos de tipo/opciones/inferencia
-estos casos de `tasks_scope.zr` (los tres siguen siendo inválidos):
-
-```zr
-  c := async({ token: 1 }) { return 1 } // ERROR: todavía no: opciones de tareas // WARNING: tarea huérfana
-  d.wait(1) // ERROR: todavía no: opciones
-  e := Async:any([]) // ERROR: todavía no: Async:any
-```
-
 - Las dependencias externas también aceptan `{ version: "0.12", features: [stream],
-  default-features: false }`; `features` es una lista de strings y `default-features`
+  default-features: false }`; `features` es una lista de textos y `default-features`
   un booleano. Se conservan al generar Cargo, incluyendo las features de tokio que
   necesita el runtime. · Cargo (features aditivas y activación de defaults)
 - Un paquete zerulean local se declara como `deps: { nombre: ../ruta }` y se importa con
@@ -808,23 +778,23 @@ estos casos de `tasks_scope.zr` (los tres siguen siendo inválidos):
   · Rust (Future, aliases y reexports), decisión de zerulean de no colorear las llamadas
 - Las rutas `rust:crate/submodulo` seleccionan un módulo público del crate. `rust:std/str`
   no requiere deps; en el toolchain sin JSON de std se usa la declaración manual
-  de `from_utf8`, siempre comprobada por cargo. Ese adaptador devuelve `string?, error?`
-  y copia el `&str` exitoso a un string propio; los demás contenedores de referencias
+  de `from_utf8`, siempre comprobada por cargo. Ese adaptador devuelve `text?, error?`
+  y copia el `&str` exitoso a un texto propio; los demás contenedores de referencias
   conservan su opacidad anterior. Los parámetros `&[T]` aceptan las coerciones de préstamo
   que verifica el compilador externo (incluidos `Bytes` y `Vec<u8>` hacia `&[u8]`).
   · Respaldo manual del pipeline 10.5, Rust (Deref/coerciones de slices), representación
-  propia de strings de zerulean en las parejas de resultado
+  propia de textos de zerulean en las parejas de resultado
 
 ## Strings, recortes y constantes de preview
 
-- Los métodos `trim`, `trim_start` y `trim_end` producen vistas de lectura y reconocen
-  whitespace Unicode; `to_uppercase`, `to_lowercase` y `replace` producen dueños.
-  `starts_with`, `ends_with`, `contains` e `is_empty` devuelven bool; `find` devuelve
+- Los métodos `trim`, `trimStart` y `trimEnd` producen vistas de lectura y reconocen
+  whitespace Unicode; `toUpper`, `toLower` y `replace` producen dueños.
+  `startsWith`, `endsWith`, `contains` e `isEmpty` devuelven bool; `find` devuelve
   `usize?` con el desplazamiento en bytes y `len()` cuenta bytes como `usize`.
   · Rust `str` y `usize`
-- `split(sep)` devuelve un array dueño de strings propios; conserva vacíos, incluidos
+- `split(sep)` devuelve un array dueño de textos propios; conserva vacíos, incluidos
   los extremos, y el separador vacío corta entre caracteres Unicode, no entre bytes.
-  · Rust `str::split`, copiando cada fragmento por el contrato `[string]` de zerulean
+  · Rust `str::split`, copiando cada fragmento por el contrato `text[]` de zerulean
 - `s[a..]`, `s[..b]`, `s[a..b]` (también arrays) son vistas de lectura; `clone`
   obtiene un dueño. Los límites son enteros, se evalúan una vez y el límite superior
   queda excluido. `..` tiene menor precedencia que `+`; los límites fuera de rango o
@@ -834,7 +804,7 @@ estos casos de `tasks_scope.zr` (los tres siguen siendo inválidos):
 - `NAME! := expresión` declara una constante del módulo: literales, operadores puros,
   arrays, structs y referencias a otras constantes, también adelantadas, sin llamadas ni ciclos.
   Se evalúan los operadores al compilar y se rechazan errores aritméticos y overflow;
-  los strings constantes son vistas estáticas. Las marcas de visibilidad y la prohibición
+  los textos constantes son vistas estáticas. Las marcas de visibilidad y la prohibición
   de shadowing son las mismas que para funciones. · Rust `const`, marca fija de zerulean
 - `(A, B)` es un tipo tupla también dentro de arrays y argumentos de tipos; `(...) => T`
   conserva su significado de tipo función. · Rust (tuplas) y TS (arrows)

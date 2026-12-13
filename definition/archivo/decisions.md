@@ -24,9 +24,108 @@ m: i64 = 42       // anotado
   (byte en C, media unidad UTF-16 en Java/C#, grafema en Swift); `rune` solo significa esto.
 - Un emoji simple es una runa (😀); uno compuesto es un grafema de varias runas
   (👨‍👩‍👧‍👦 = 7 runas, 25 bytes).
-- **Grafema = `string`** (Minor 2026-12-08). No hay tipo propio: lo que una persona ve como una letra es una vista de string,
-  como en Mojo y Elixir. `for g in s.graphemes()` da strings; vive en la librería estándar
-  (después de v0, necesita las tablas de Unicode). `==` de strings sigue comparando bytes.
+- **Grafema = `text`** (Minor 2026-12-08). No hay tipo propio: lo que una persona ve como una letra es una vista de texto,
+  como en Mojo y Elixir. `for g in s.grph()` da textos; vive en la librería estándar
+  (después de v0, necesita las tablas de Unicode). `==` de textos compara el contenido
+  (runas, sin normalizar); en la misma codificación equivale a bytes.
+- **Arrays: primitivo de segundo nivel** (Minor 2026-12-09): del lenguaje es la sintaxis (`T[]`,
+  `[1, 2]`, índice, recorte); en concepto son un struct genérico (cabecera `ptr`, `len`, `cap`)
+  cuya definición trae sus métodos nativos.
+- **Métodos de arrays** (Minor 2026-12-09). Modifican el array directo (como Rust `Vec`); para
+  conservar el original, `clone`. Los hereda `text`.
+  - **Nativos** (la definición; tocan la cabecera por dentro): `len()`, `cap()`, `push`, `pop`,
+    `reserve(n)`, `clear()`. Crear: `i32[]:new({ cap: 5 })` (espacio sin valores) o
+    `i32[]:new({ len: 5, fill: 0 })` (valores explícitos; sin cero automático).
+  - **Dos escrituras, como TS:** `T[]` y `Array<T>` son el mismo tipo (un array es un struct).
+  - Quitar (`pop`, `clear`…) baja `len` pero no devuelve la memoria; `cap` solo crece al llenarse.
+- **Qué puede hacer cada forma de tener un array** (Minor 2026-12-09); igual para `text`:
+
+| Cómo lo tienes | Leer | Cambiar elementos | Crecer (`push`, `cap`, `reserve`, `clear`) | Rust |
+|--|--|--|--|--|
+| dueño: `xs := []`, campo, `*T[]` | sí | sí | sí | `Vec<T>` |
+| préstamo exclusivo: `xs: &T[]` | sí | sí | sí | `&mut Vec<T>` |
+| vista: `xs: T[]`, recorte `xs[0..3]` | sí | no | no (no compila) | `&[T]` |
+
+  Una vista nunca crece, así que nunca pisa memoria ajena (el bug de `append` en Go).
+  Arrays de tamaño fijo en el stack (`[T; N]`): después de v0.
+  - **Extensiones** (librería): `pushStart`, `pushAt`, `popStart`, `popAt`.
+  - **Lo demás** (Minor 2026-12-09): `get`, `map`, `filter`, `contains`, `sort`… son extensiones de
+    la librería sobre `Iterable<T>`, estilo LINQ (sirven para todo lo recorrible).
+
+```zr
+xs.len()               // usize
+xs.push(a, b)          // al final; variádico (...items: T[])
+x := xs.pop()          // del final: T? (nil si está vacío)
+
+xs.pushStart(...ys)    // extensión: al inicio
+xs.pushAt(3, a)        // extensión: en una posición
+y := xs.popStart()     // extensión: T?
+z := xs.popAt(3)       // extensión: T (fuera de rango se detiene, como el índice)
+```
+
+  Nombres: el verbo estándar para el final (como Python `append` / `appendleft`); `Start` y `At`
+  marcan lo demás. `popAt` como el `pop(i)` de Python.
+- **`text` es azúcar sobre `byte[]`** (Minor 2026-12-09): primitivo del
+  lenguaje, pero no en concepto. **Todo texto sigue las mismas reglas que un arreglo de bytes**
+  (índice, recorte, `for`, métodos, tipos de retorno), más sus superpoderes de texto.
+  `s[i]` da un `byte` y `for b in s` recorre bytes.
+- **Tres tipos de texto, nombrados como los números** (Minor 2026-12-09):
+  `utf8` (`u8[]` con texto), `utf16` (`u16[]` con texto: CJK más compacto, habla con JS/Java/Windows)
+  y `utf32` (`rune[]`: índice por runa inmediato).
+- **`text` es el alias de `utf8`** (Minor 2026-12-09), como `byte` de `u8`. **Reemplaza a `string`**:
+  `string` era una metáfora (hilo de cuentas); `text` dice lo que es (como `text` de PostgreSQL).
+- **Familia de texto** (Minor 2026-12-09):
+  - **`Utf`**: la interface que cumplen todas las representaciones de texto (`utf8`, `utf16`, `utf32`).
+  - **`Text`**: struct usado como espacio de nombres de funciones estáticas de conversión
+    (`Text:toUtf16(x)`, `Text:toText(x)`…). No es un valor: `text` es el primitivo; `Text`, las funciones.
+  - **Mezclar codificaciones** (`utf8 + utf16`, `push`): gana la de la izquierda, **con warning**.
+- **Idea para después de v0** (Minor 2026-12-09): `utf8i` (nombre aceptado por Minor, revisable), UTF-8 con
+  migajas explícitas (índice cada ~64 runas) para saltar por runa; en Swift son automáticas e invisibles.
+- **Literales de texto** (Minor 2026-12-09; al final del día, después de probar `$"…"` y `${…}`):
+  - **Sin prefijo: las llaves interpolan siempre**, como al inicio: `"hola {name}"`. Una llave
+    literal se escapa con `\{` y `\}` (Minor: con `\` y la llave basta; sin `{{` / `}}`).
+  - **Sin strings crudos** (Minor: Java no los tiene y Go casi no). Para
+    rutas o regex se escribe `\\`.
+  - Multilínea con backticks, como JS (interpola igual que `"…"`). **Sangría: la marca el cierre**
+    (Minor; C# 11, Swift, Java y PHP 7.3): si el backtick de apertura termina su
+    línea y el de cierre está solo en la suya, se quitan ese primer y último salto y, de cada línea,
+    la sangría del cierre. Una línea con menos sangría, o tabs y espacios mezclados, no compila.
+  - Escapes: `\x41` (byte, 2 dígitos); el de runa, **largo fijo rellenado con ceros** (Minor: las
+    llaves se ven como ruido): `\u` + 6 dígitos (`\u01F600`); los 6 dígitos son el valor por defecto.
+- **`push` sobre texto suma texto** (Minor 2026-12-09), igual que `+`: `s.push("abc")`.
+- **Métodos de texto** (Minor 2026-12-09): librería estándar, como extensiones sobre `Utf` (sirven
+  para los tres), en camelCase: `trim`, `split`, `replace`, `toUpper`, `toLower`, `startsWith`,
+  `endsWith`. Unir: `a + b` y `push`. Convertir: `as` (`"42" as i32`) y la librería.
+- **Todo texto es válido siempre** (Minor 2026-12-09). El compilador valida los literales; lo que
+  entra de afuera pasa por `as` (`bytes as utf8` → `utf8?, error?`). Sin escotilla sin validar;
+  bytes libres = `u8[]`, que ya no es texto.
+- **Accesos, como métodos** (sin propiedades): `s.byte()`, `s.rune()`, `s.grph()`.
+- **El índice de `for i, v in xs` es `usize`** (Minor 2026-12-09), como `len()`: `if i < xs.len()`
+  compila directo.
+- **Cada texto es un arreglo de su pieza** (Minor 2026-12-09): `s[i]`, `len()`, `for` y el recorte van por la pieza del tipo: byte en `utf8`, `u16`
+  en `utf16`, runa en `utf32`.
+- **Grafemas después de v0** (Minor 2026-12-09): `s.grph()` / `s.toGrph()` necesitan las tablas de
+  Unicode; en v0 solo `byte` y `rune`.
+- **Convertir entre `utfX` nunca falla** (Minor 2026-12-09):
+  `Text:toUtf8/toUtf16/toUtf32(x)`. `as` queda para lo que sí puede fallar (bytes → texto, texto → número).
+- **`==` entre codificaciones compara el contenido** (Minor 2026-12-09, como `equals` de Java):
+  `utf8("año") == utf16("año")` es `true`.
+- **`===` es identidad, solo para `ref`** (Minor 2026-12-09, como Swift y Kotlin): ¿las dos llaves
+  apuntan al mismo objeto? `==` siempre compara contenido. `<=>` queda libre (en otros lenguajes ordena).
+- **Sin `to` se mira, con `to` se tiene** (Minor 2026-12-09; como `toSorted` de JS y `as_`/`to_` de
+  Rust): `s.byte()`, `s.rune()`, `s.grph()` son vistas (sin copiar); `s.toByte()`, `s.toRune()`,
+  `s.toGrph()` devuelven copias modificables (`byte[]`, `rune[]`, `text[]`). `.byte()` es una vista
+  real (índice inmediato); `.rune()` y `.grph()` son recorridos que decodifican al vuelo.
+- **Quitar de un texto, como Rust** (Minor 2026-12-09): `pop` (y `popStart`, `popAt`) quita el
+  **carácter completo** y lo devuelve (`rune?`), nunca medio carácter. Tocar bytes a mano que partan un
+  carácter (escribir `s[i]`, recortar a la mitad) **se detiene**. Para trabajar con bytes libres:
+  `s.toByte()` da un `byte[]`, y de vuelta con `as`. Así el texto siempre es válido.
+- **Límite conocido:** para modificar por grafemas se copia con `toGrph()`, se modifica la copia y
+  se arma un texto nuevo.
+- **Arrays y textos son structs** (Minor 2026-12-09): por debajo, una cabecera binaria
+  (`ptr`, `len`, `cap`) con superpoderes (adjuntar texto, etc.). Todo lo suyo es **método**,
+  estandarizado en ambos: `xs.len()` y `s.len()`, nunca `.len` sin paréntesis.
+- **`isize`, `i128`, `u128`: sí** (Rust los soporta; lo que no se usa no pesa en el binario).
 
 ## Errores
 
@@ -130,7 +229,9 @@ código zerulean → FRONTEND → IR propia → BACKEND → ejecutable
 
 ## Módulos
 
-- **Reglas de módulos JS:** 1 archivo = 1 módulo, `import` / `export`.
+- ~~**Reglas de módulos JS:** 1 archivo = 1 módulo, `import` / `export`.~~
+- **1 archivo = 1 módulo, `import` sin `export`** (Minor 2026-12-10): la marca de visibilidad es la
+  exportación (sin marca = `loc`), como `pub` en Rust. El `export` venía del primer resumen, no de Minor.
 
 ## Visibilidad
 
@@ -153,17 +254,17 @@ Cuatro niveles, como sugarlang (`itn`, no `int`, para no chocar con enteros):
 - **Sobre interfaces: sí.** `Named.greet()` aplica a todo lo que cumpla `Named`. El cuidado
   queda del lado de quien la escribe.
 - **Sobre primitivos: sí** (`i32.clamp(min, max)`).
-- **Una extensión nunca afecta el valor real:** solo lee (borrow). Sin `&` ni `*` en
-  extensiones, sea primitivo o struct.
+- **Una extensión puede modificar** (Minor 2026-12-09, reemplaza "solo lee, sin `&` ni `*`"). Usa los mismos receivers que un método: `Tipo.m()` mira,
+  `&Tipo.m()` modifica, `*Tipo.m()` se lo queda. La firma decide qué versión necesita.
 
 ```zr
-// strings.ext.zr (nombre ilustrativo)
+// textos.ext.zr (nombre ilustrativo)
 i32.clamp(min: i32, max: i32): i32 {
   return this < min ? min : this > max ? max : this
 }
 
 // main.zr
-extend { clamp } from "./strings.ext"
+extend { clamp } from "./textos.ext"
 extend { describe as describeJob } from "./jobs.ext"   // alias si choca
 ```
 
@@ -174,8 +275,8 @@ extend { describe as describeJob } from "./jobs.ext"   // alias si choca
 // jobs.ext.zr
 import { Job } from "./jobs"
 
-Job.shout(): string {       // extensión: Job no está declarado aquí
-  return name.upper()
+Job.shout(): text {       // extensión: Job no está declarado aquí
+  return name.toUpper()
 }
 ```
 
@@ -190,7 +291,7 @@ pub max<T: Ordered>(a: T, b: T): T
 
 ## Retorno
 
-- **Funciones: `return` siempre**, como TS.
+- **Funciones: con cuerpo `{ }`, `return` siempre; con `=> expr`, la expresión es el valor.**
 - **Arrows sin bloque: el valor es el retorno.** Arrows con `{}`: `return`, como funciones.
 
 ```zr
@@ -237,7 +338,9 @@ switch x {
 ```
 
 Inspiración: dispatch por tabla `({ [key: T]: () => R })[t]`.
-Exhaustividad: se decide junto con enums.
+`switch` sobre uniones y enums es exhaustivo; `else` cubre los casos restantes.
+`switch` sobre números o texto no pide `else` (Minor 2026-12-10): como sentencia, si nada coincide no pasa
+nada; si da valor, sin coincidencia da nil (`T?`), y si el destino exige `T`, no compila.
 
 ## Salir de scopes: `return`, `break` y `#`
 
@@ -328,7 +431,7 @@ for { }                 // infinito
 
 - No hay `while`, `loop` ni `for` estilo C (`for (;;)`); el rango cubre ese caso.
 - Rangos como Rust: `0..10` llega a 9 (sin el final), `0..=10` llega a 10.
-  `for i in 0..items.len` nunca se pasa.
+  `for i in 0..items.len()` nunca se pasa.
 - Índice + valor, como Go: `for i, v in items { }`.
 - Todas las formas aceptan nombre: `for#rows r in rows { }`.
 
@@ -338,7 +441,6 @@ for { }                 // infinito
   declaraciones**. En expresiones, `? :` es ternario, `!` negación, `*` multiplicación,
   `&` AND de bits. La posición deja claro qué es.
 - **`nil`** (no `null`; decidido 2026-12-07): el valor vacío, linaje Lisp → Pascal → Go.
-- **`nil`, no `null`** (decidido 2026-12-07): el valor vacío. Linaje Lisp → Pascal → Go.
 - **Falsy: solo `nil` (vacío) y `false`.** `0` y `""` son valores normales.
 - **`if` acepta `bool` o `T?`.** `if val { }` = "¿tiene valor?". `if count` con `count: i32`
   no compila.
@@ -366,7 +468,6 @@ x = 2               // asignar (sin `:` no declara)
 ```
 
 - Mutable por defecto, igual que los campos.
-- Los ejemplos anteriores con `let` son provisionales; la forma real es esta.
 
 ### Sin redeclaraciones ni shadowing
 
@@ -403,6 +504,10 @@ Sin palabra clave, como sugarlang.
   solo ilustrativos.
 - Por eso no hay ambigüedad: `nombre(...)` en el top level es declaración; dentro de una
   función es llamada. No hace falta regla de llaves.
+- **Variádicos** (Minor 2026-12-09), como TS:
+  `log(level: text, ...parts: text[])`. Solo el último parámetro; adentro es una vista `T[]`;
+  quien llama pasa sueltos (`log("info", a, b)`) o esparce un array (`log("info", ...xs)`).
+  En Rust se baja a un recorte, sin costo.
 
 ```zr
 add(a: i32, b: i32): i32 {
@@ -410,7 +515,7 @@ add(a: i32, b: i32): i32 {
 }
 
 pub max<T: Ordered>(a: T, b: T): T {
-  return a > b ? a : b
+  return a.gt(b) ? a : b
 }
 ```
 
@@ -421,15 +526,15 @@ Como sugarlang: valor, sin `class`.
 ```zr
 struct Job {
   id!: i64            // fijo, se exige en el literal
-  name: string        // mutable, se exige en el literal
+  name: text        // mutable, se exige en el literal
   retries?: i32       // puede no venir; arranca vacío
 }
 
-Job.describe(): string { ... }          // borrow
+Job.describe(): text { ... }          // borrow
 &Job.retry() { ... }                    // exclusive
 *Job.finish(): Report { ... }           // value
 
-Job:new({ name: string, retries: i32 = 4 }): Job {
+Job:new({ name: text, retries: i32 = 4 }): Job {
   return Job { id: nextId(), name, retries }
 }
 
@@ -450,18 +555,23 @@ main() {
 Decide quien escribe la interface:
 
 ```zr
-interface Named { describe(): string }             // implícita: como Go
+interface Named { describe(): text }             // implícita: como Go
 explicit interface Sorted { get(i: i32): i32 }     // explícita: hay que declararla
 ```
 
-- **Implícita:** si un tipo tiene los métodos, la cumple. Se comprueba con los métodos
-  **visibles en ese archivo** (incluye extensiones importadas).
+- **Implícita:** si un tipo tiene los métodos, la cumple. Solo cuentan los métodos **de su
+  definición**: **las extensiones no hacen que un tipo cumpla una interface** (Minor 2026-12-09). Así un tipo
+  cumple lo mismo en todos los módulos, importe lo que importe.
+- **Visibilidad** (Minor 2026-12-09, como C#): un método solo cuenta para una interface si es **al menos tan visible como la
+  interface**. `pub` → solo métodos `pub`; `itn` → `itn` o `pub`; `loc` → `loc`, `itn` o `pub`;
+  un método `prv` nunca cumple una interface. La visibilidad de los métodos sigue las mismas
+  reglas que todo lo demás.
 - **Explícita:** el tipo tiene que declarar que la cumple, aunque ya tenga los métodos.
   Para contratos con significado, no solo de forma. En un tipo propio, en la declaración:
 
 ```zr
 struct Numbers: Sorted, Named {
-  items: [i32]
+  items: i32[]
 }
 ```
 - La explícita **solo se declara en la definición del struct**. Un tipo ajeno no puede
@@ -475,7 +585,7 @@ struct Numbers: Sorted, Named {
   ambos casos, solo cambia la velocidad.
 - El compilador ve el programa completo y elige: **estático** (una copia por tipo,
   llamada directa, inlining) siempre que puede; **dinámico** (vtable) solo donde los
-  tipos se mezclan, p. ej. `things: [Named] = [job, user]`.
+  tipos se mezclan, p. ej. `things: Named[] = [job, user]`.
 - `zerulean.comp`: opción para avisar o prohibir el despacho dinámico.
 - Futuro: librerías precompiladas o plugins (el compilador ya no ve todo). Más fácil que
   en sugarlang: con IR y backend propios no hay que heredar reglas de nombres de Go
@@ -494,7 +604,7 @@ k, err := s as Kind      // valida; "z" → err
 if err != nil { return# err }
 ```
 
-- `as` es la palabra de TS, pero en zerulean **siempre valida** y devuelve `(T, error)`.
+- `as` es la palabra de TS, pero en zerulean **siempre valida** y devuelve `T?, error?`.
 - `type` no tiene métodos (eso es de structs), por eso no es `Kind:from(s)`.
 - Escotilla sin validar para power users: no por ahora.
 - "Fallar" en zerulean **nunca** es tronar: es recibir un `err` y decidir.
@@ -541,7 +651,7 @@ total, err := checked {
 - Acepta cualquier cosa adentro (loops, `if`, `switch`).
 - **Léxico**, como C#: solo se chequea lo escrito dentro de las llaves, no lo que hay
   dentro de las funciones que se llaman.
-- Es un **scope de return** más (junto a funciones y ramas de `switch`); devuelve `(T, error)`.
+- Es un **scope de return** más (junto a funciones y ramas de `switch`); devuelve `T?, error?`.
 - Costo: una comparación por operación; en loops se pierde la vectorización (SIMD).
 
 ### Bloques y `rescue`: try/catch sin try/catch
@@ -578,7 +688,7 @@ main() {
 }
 ```
 
-- `raise` acepta un string o un `error`. `e` en `rescue(e)` es un **`error`, el struct
+- `raise` acepta un texto o un `error`. `e` en `rescue(e)` es un **`error`, el struct
   nativo** del modelo Go. Así se puede **redisparar** desde un `rescue`:
 
 ```zr
@@ -595,7 +705,7 @@ res := {
 
 ## Concurrencia: base
 
-- **Sin colores, como Go.** No hay `async`/`await`: cualquier función puede esperar y
+- **Sin colores, como Go.** No hay `async fn` ni `await`: cualquier función puede esperar y
   cualquiera se puede lanzar en paralelo. Nada se contagia (easy to refactor).
 - Por debajo: muchas tareas ligeras sobre pocos hilos reales. El compilador decide qué
   funciones esperan y genera el `async` de Rust; el usuario nunca lo ve.
@@ -610,9 +720,9 @@ res := {
 
 ```zr
 user := async getUser(id)                   // Async<User>
-heavy := thread crunch(bigData)             // Async<Result>
+heavy := thread crunch(bigData)             // Async<T>
 // … otras cosas …
-u := user.wait()
+u := user.result()
 ```
 
 - `async { }` y `thread { }` son **scopes de return** (como funciones).
@@ -692,16 +802,17 @@ switch size {
 
 - **Paréntesis opcionales** en condiciones: `if x > 0 { }` y `if (x > 0) { }` valen igual.
   Las llaves siguen siendo obligatorias.
-- **`break` en `switch`: opcional**, y solo en un `switch` **sin** valor (sin `return` en
-  las ramas). En un `switch` con valor, cada rama termina con `return`; `break` no compila.
+- ~~**`break` en `switch`: opcional**, y solo en un `switch` **sin** valor (sin `return` en
+  las ramas). En un `switch` con valor, cada rama da su valor (`=> expr` o `return` en `{ }`);
+  `break` no compila.~~ → reemplazado por "Bloques: referencia" § 6 (2026-12-08, manda la referencia): un `break` en un bloque que da valor es un camino sin valor (nil).
 
 ## Combinadores de `Async`: los de JS
 
 ```zr
-pages := Async:all([a, b, c]).wait()           // todas; falla con la primera que falla
-results := Async:allSettled([a, b, c]).wait()  // todas, con éxito o fallo de cada una
-fastest := Async:any([a, b, c]).wait()         // la primera que sale bien
-first := Async:race([a, b, c]).wait()          // la primera que termina, bien o mal
+pages := Async:all([a, b, c]).result()           // todas; falla con la primera que falla
+results := Async:allSettled([a, b, c]).result()  // todas, con éxito o fallo de cada una
+fastest := Async:any([a, b, c]).result()         // la primera que sale bien
+first := Async:race([a, b, c]).result()          // la primera que termina, bien o mal
 ```
 
 - Ninguna dispara nada: las tareas ya corren; solo deciden cómo escuchar.
@@ -717,7 +828,7 @@ for x in algo { }                           // funciona con todo lo que cumpla I
 
 - Interface implícita: cualquier tipo con `next(): T?` se puede recorrer con `for`.
 - Mismo estándar que Rust (`next → Option`), JS y Python.
-- `yield`, si llega, sería solo una forma cómoda de escribir un `Iterator` (sin urgencia).
+- `yield` produce los valores de un `Yield<T>`, que cumple `Iterator<T>`.
 - **`for` pide el recorrido en silencio** (como JS, Rust, Python): si el valor tiene
   `[iterator]`, el `for` lo llama y recorre un iterador nuevo cada vez. Esa magia existe
   en todos los lenguajes; no hay razón para jugar de especial.
@@ -742,21 +853,21 @@ File.[dispose]() { close(fd) }                // corre solo al cerrar el scope
 |--|--|
 | `[iterator]` | `for x in algo` |
 | `[dispose]` | el cierre del scope (`}`), también con unwinding; el `Drop` de Rust |
-| `[string]` | interpolación `"{x}"` |
+| `[text]` | interpolación `"{x}"` (antes `[string]`; renombrado con `text`, Minor 2026-12-09) |
 | `[==]` | `==` y `!=` |
 | `[<]` | `<`, `>`, `<=`, `>=` (derivados: `a > b` = `b < a`, `a <= b` = `!(b < a)`) |
 | `[+]` (y demás operadores) | `a + b` |
 | `[call]` | `x()`: structs llamables |
 
 ```zr
-struct Money { amount: i64, currency: string }
+struct Money { amount: i64, currency: text }
 
-Money.[string](): string { return "{amount} {currency}" }
+Money.[text](): text { return "{amount} {currency}" }
 Money.[==](other: Money): bool { return amount == other.amount && currency == other.currency }
 Money.[<](other: Money): bool { return amount < other.amount }
 Money.[+](other: Money): Money { return Money { amount: amount + other.amount, currency } }
 
-print("total: {a + b}")       // [+] y luego [string]
+stdo.line("total: {a + b}")       // [+] y luego `[text]`
 
 struct Counter { n: i32 }
 Counter.[call](): i32 { return n }
@@ -794,28 +905,26 @@ async {
 ```
 
 - **Huérfanas:** el `rescue` va pegado a la tarea; nada se pierde aunque nadie espere.
-- **Con `.wait()`:** si hay `rescue`, `.wait()` devuelve lo que devuelva el `rescue`.
+- **Con `.result()`:** si hay `rescue`, `.result()` devuelve lo que devuelva el `rescue`.
 - **Sin `rescue`:** `.wait()` devuelve cómo terminó (`error?`) y `.result()` lo que devolvió; ver
   "`.wait()` y `.result()`". Lo de la izquierda nunca cambia el comportamiento (Minor
   2026-12-08): se quitó la regla anterior de `u := t.wait()` vs `u, err := t.wait()`.
 
-- **En un par `(T, error)` lo decide la firma**, sin magia: el lenguaje no convierte nada.
+- **En un par `T?, error?` lo decide la firma**, sin magia: el lenguaje no convierte nada.
   No hay valor cero automático; quien escribe la función siempre devuelve algo explícito.
 
 ```zr
-parseOrZero(s: string): (i32, error) {
-  return (0, error("no es número"))      // un 0 a propósito, como Go
+parseOrZero(s: text): i32, error? {
+  return 0, error("no es número")      // un 0 a propósito, como Go
 }
 
-parse(s: string): (i32?, error) {
-  return (nil, error("no es número"))   // vacío a propósito
+parse(s: text): i32?, error? {
+  return nil, error("no es número")   // vacío a propósito
 }
 
 n, err := parseOrZero("abc")   // n: i32  → 0 (limitación conocida, visible en la API)
 m, err2 := parse("abc")        // m: i32? → vacío
 ```
-
-- `.wait()` con dos valores devuelve `T?`: si la tarea se detuvo, no hay valor que inventar.
 
 ### Tareas huérfanas
 
@@ -845,7 +954,7 @@ warning: función huérfana sin manejo de error (handle.zr:2)
 | `defer# { }` | la función (como Go) |
 
 ```zr
-procesar(files: [string]) {
+procesar(files: text[]) {
   log := openLog()
   defer# log.close()              // al salir de la función
 
@@ -894,7 +1003,7 @@ Grade.passing(): bool => this().points > 0   // métodos: extensiones normales
 | `g.passing()` | métodos |
 | `Grade:values()` | todos los casos |
 | `for g in Grade { }` | recorre los casos (`[iterator]`) |
-| `"{g}"` | la key: `"A"` (`[string]`) |
+| `"{g}"` | la key: `"A"` (`[text]`) |
 | `"{g()}"` | el valor, como cualquier expresión |
 | `Code:fromKey("Ok")` | valida lo de afuera por key → `Code?, error?` |
 | `Code:fromValue(200)` | valida lo de afuera por valor → `Code?, error?` |
@@ -941,14 +1050,14 @@ operation(Operation { kind: "+", num1: 14, num2: 24 })
 - **Se pueden devolver y desarmar:**
 
 ```zr
-minMax(xs: [i32]): { min: i32, max: i32 } { ... }
+minMax(xs: i32[]): { min: i32, max: i32 } { ... }
 { min, max } := minMax(xs)          // en Rust: min, max := min_max(&xs);
 ```
 
 - El orden no importa (van por nombre). Rust no tiene nada así: lo pone el compilador de zerulean.
 - **No se guardan** en campos ni arrays. Si hace falta, se declara `Struct.SubStruct`
   (struct real, tipado, anidado bajo su dueño).
-- **Defaults:** `{ name: string, retries: i32 = 4 }`, misma forma que una variable.
+- **Defaults:** `{ name: text, retries: i32 = 4 }`, misma forma que una variable.
 - **Dos formas de recibir, ambas válidas** (decide quien escribe la función; quien llama
   escribe igual):
 
@@ -969,7 +1078,7 @@ operation(args: { kind: Kind, num1: i32, num2: i32 }) {  // con nombre
 - **Mezclar con parámetros normales, en cualquier posición y varios spaces:**
 
 ```zr
-send(to: string, body: string, { retries: i32 = 3, timeout: i32 = 30 }) { ... }
+send(to: text, body: text, { retries: i32 = 3, timeout: i32 = 30 }) { ... }
 send("a@b.c", "hola", { retries: 5 })
 
 something(0, { a: 1 }, "", { b: true })   // Rust: something(0, 1, "", true)
@@ -980,7 +1089,7 @@ something(0, { a: 1 }, "", { b: true })   // Rust: something(0, 1, "", true)
   guardarse en campos ni arrays.
 
 ```zr
-opts := { retries: 5, timeout: 10 }
+opts := ({ retries: 5, timeout: 10 })
 send("a@b.c", "hola", opts)
 send("x@y.z", "chao", opts)
 ```
@@ -990,10 +1099,10 @@ send("x@y.z", "chao", opts)
   **por posición, y luego revisa por nombre.** Todos los choques son errores de compilación.
 
 ```zr
-something(n: i32, { a: i32 }, s: string, { b: bool })
+something(n: i32, { a: i32 }, s: text, { b: bool })
 
-opts1 := { a: 1 }
-opts2 := { b: true }
+opts1 := ({ a: 1 })
+opts2 := ({ b: true })
 something(0, opts1, "", opts2)     // ✅ posición 2 → { a }, posición 4 → { b }
 something(0, opts2, "", opts1)     // ❌ posición 2 espera { a }, llegó { b }
 ```
@@ -1011,7 +1120,7 @@ something(0, opts2, "", opts1)     // ❌ posición 2 espera { a }, llegó { b }
   power user indica de cuál viene (forma pendiente).
 
 ```zr
-first(xs: [Item]): Item { return xs[0] }   // préstamo de xs, sin copiar
+first(xs: Item[]): Item { return xs[0] }   // préstamo de xs, sin copiar
 ```
 
 ## Narrowing de `T?` y `?.`
@@ -1023,10 +1132,10 @@ user := findUser(id)          // User?
 if user == nil {
   return# error("no existe")  // vale también break, raise, cualquier salida
 }
-print(user.name)              // ✅ aquí user es User
+stdo.line(user.name)              // ✅ aquí user es User
 
 v := findUser(id)
-print(v.name)                 // ❌ no compila: v puede estar vacío
+stdo.line(v.name)                 // ❌ no compila: v puede estar vacío
 ```
 
 - **Solo si el valor no puede cambiar** entre la revisión y el uso (regla de Kotlin):
@@ -1038,7 +1147,7 @@ print(v.name)                 // ❌ no compila: v puede estar vacío
 | campo mutable de un struct | no (otra función o tarea podría cambiarlo); copiar a una local primero |
 
 - **`user?.name`** (comodidad, como TS): si `user` está vacío, el resultado es vacío
-  (`string?`). Solo encadena; no es el escape `x?` en comparaciones que se descartó.
+  (`text?`). Solo encadena; no es el escape `x?` en comparaciones que se descartó.
 
 ## Macros como Rust
 
@@ -1122,7 +1231,7 @@ count.update((v) => v + 1)
 view := count.readonly()         // punta de solo lectura (el asComputed de un experimento anterior)
 
 double := Computed<i32>:new(() => count() * 2)
-Effect:new(() => print("doble: {double()}"))
+Effect:new(() => stdo.line("doble: {double()}"))
 ```
 
 ### Dependencias: lo escrito en el cuerpo, la llamada a función es la frontera
@@ -1177,8 +1286,8 @@ rows, err := sqlx.query("select 1").fetch_all(pool)   // nombres tal cual, snake
 |--|--|
 | `i32`, `bool`, `f64`, … | igual |
 | `Option<T>` | `T?` |
-| `Result<T, E>` | `(T, error)`; el error de Rust se envuelve en el `error` nativo |
-| `Vec<T>` | `[T]` |
+| `Result<T, E>` | `T?, error?`; el error de Rust se envuelve en el `error` nativo |
+| `Vec<T>` | `T[]` |
 | `&T` / `&mut T` / `T` | sin marca / `&` / `*` |
 | `panic!` dentro del crate | limitación: la atrapa `rescue` |
 
@@ -1234,7 +1343,7 @@ Decidido por Minor 2026-12-07, por la interop transparente: Rust usa tuplas en t
 ### Paréntesis solo cuando hacen falta (como Go)
 
 ```zr
-parse(s: string): i32?, error {     // tipo de retorno: sin paréntesis
+parse(s: text): i32?, error? {     // tipo de retorno: sin paréntesis
   if s == "" {
     return nil, error("vacío")     // return: sin paréntesis
   }
@@ -1248,7 +1357,7 @@ Obligatorios solo si hay ambigüedad:
 
 ```zr
 p := ("ana", 30)                    // tupla como valor suelto en una expresión
-pares: [(string, i32)]              // tupla dentro de otro tipo
+pares: (text, i32)[]              // tupla dentro de otro tipo
 (a, b), c := anidada()              // desarmar algo anidado
 ```
 
@@ -1280,7 +1389,7 @@ warning: bloque innecesario; escribe x := heavy()
 
 ## "O valor, o error": narrowing de la pareja
 
-Decidido por Minor 2026-12-07. `as`, `checked { }` y `.wait()` devuelven `T?, error` y
+Decidido por Minor 2026-12-07. `as` y `checked { }` devuelven `T?, error?` y
 cumplen siempre: **o hay valor, o hay error; nunca los dos ni ninguno**. Con revisar uno,
 el compilador sabe el otro (mismo narrowing de `T?`):
 
@@ -1290,7 +1399,7 @@ if err != nil { return# err }
 use(k)                       // ✅ aquí k es Kind
 ```
 
-- Funciones propias `T?, error`: aplica igual **si el compilador puede verificarlo**, es decir,
+- Funciones propias `T?, error?`: aplica igual **si el compilador puede verificarlo**, es decir,
   si cada `return` pone exactamente uno de los dos (`return v, nil` o `return nil, err`).
 
 ## `if` / `elif` / `else` y `continue`
@@ -1331,7 +1440,7 @@ err := t.wait()                  // espera; error de la TAREA (detenida, cancela
 if err != nil { return# err }
 u := t.result()                  // User; como err fue nil, el compilador sabe que no falla
 
-t2 := async parse(s)             // devuelve (i32?, error)
+t2 := async parse(s)             // devuelve i32?, error?
 n, perr := t2.result()           // la tupla tal cual: nunca ambiguo
 ```
 
@@ -1347,7 +1456,7 @@ n, perr := t2.result()           // la tupla tal cual: nunca ambiguo
 Decidido por Minor 2026-12-07.
 
 ```zr
-struct User { name: string, address: Address, nick?: string }
+struct User { name: text, address: Address, nick?: text }
 
 peek(a: Address) { ... }       // solo mira
 fix(a: &Address) { ... }       // modifica
@@ -1368,7 +1477,7 @@ keep(a: *Address) { ... }      // se lo queda
 
 ```zr
 keep(u.address)                    // hueco en u.address
-print(u.name)                      // ✅
+stdo.line(u.name)                      // ✅
 save(u)                            // ❌ falta address
 u.address = Address:new({ ... })   // relleno
 save(u)                            // ✅
@@ -1404,8 +1513,8 @@ stde.line("falló: {e}")       // stderr
 
 | En el preludio | Por qué |
 |--|--|
-| `i8`…`i64`, `u8`…`u64`, `f32`, `f64`, `bool`, `string` | tipos base |
-| `error` | lo usan `(T, error)`, `raise`, `rescue` |
+| `i8`…`i64`, `u8`…`u64`, `f32`, `f64`, `bool`, `text` | tipos base |
+| `error` | lo usan `T?, error?`, `raise`, `rescue` |
 | `Async` | lo devuelven `async { }` / `thread { }` |
 | `Yield` | lo exige `yield` |
 | `Iterator`, `Iterable` | los usa `for x in` |
@@ -1427,8 +1536,8 @@ Decidido por Minor 2026-12-07 (regla de Rust, sin sorpresas a medias como Go):
 
 ```zr
 struct Team {
-  name: string            // se copia
-  members: [User]         // se copia completo (cada User también)
+  name: text            // se copia
+  members: User[]         // se copia completo (cada User también)
   store: ref Store        // NO se copia: la copia apunta al mismo store
 }
 ```
@@ -1446,7 +1555,7 @@ struct Team {
 | Costo | un contador | copiar los datos |
 
 - Primitivos y structs chicos (`i32`, `bool`, `Point { x, y }`): copia gratis, sin aviso.
-- Lo que tenga strings, arrays u otros structs grandes: el clon implícito avisa (regla B).
+- Lo que tenga textos, arrays u otros structs grandes: el clon implícito avisa (regla B).
 - Contraste: Go copia el struct pero comparte el array de adentro (bug clásico); JS no copia.
 
 ## Números: defaults y sufijos
@@ -1455,6 +1564,12 @@ Decidido por Minor 2026-12-07 (lo más estándar: Rust y C).
 
 - Sin anotación ni contexto: entero → **`i32`**, decimal → **`f64`**. Si el contexto
   (anotación, parámetro) dice otro tipo, manda el contexto.
+- **Mezclar tamaños** (Minor 2026-12-09):
+  - **Agrandar, solo:** si el valor siempre cabe (`i32` → `i64`, `u8` → `usize`), se convierte
+    sin escribir nada, como C#. `i32 + i64` da `i64`.
+  - **Achicar o cambiar de signo, con `as`**, que valida y devuelve `T?, error?`: `b as i32`,
+    `a as usize`. Nunca corta en silencio (`300 as u8` es error, no 44 como en Rust).
+  - `i32 + usize` no se mezcla solo: ninguno cabe siempre en el otro.
 - Sufijos como Rust y guiones bajos para leer:
 
 ```zr
@@ -1619,8 +1734,9 @@ type#tag(args) { body } rescue(e) { }
 └──── header ────┘ └ body ┘ └ security ┘
 ```
 
-- **Familias de type:** flujo (`if`, `for`, `switch`), concurrencia (`async`, `thread`) y los
-  demás (funciones, arrows, `lock`, `checked`, `defer`, bloque suelto). Todos esperan un body.
+- **Familias de type:** Flujo (`if`, `for`, `switch`), Comportamiento (`async`, `thread`,
+  `lock`, `checked`, `defer`), Invocables (funciones, métodos, arrows) y Ámbito (bloque suelto).
+  Todos esperan un body (ver "Bloques: referencia").
 - **Se llama "bloque"** (Minor 2026-12-07). Equivale a las *special forms* de Lisp: un
   puñado fijo con la misma forma que todo lo demás; las macros pueden crear bloques nuevos
   con la misma anatomía.
@@ -1653,8 +1769,7 @@ pub load(id: i64): User {        // función: también es un scope
 
 - **El ternario `c ? a : b` convive**: es la versión ligera del `if` compacto.
 - **`if` como valor** (ternario de varias ramas): ramas con `=>` para una sola expresión,
-  o con bloque; cada bloque puede llevar su propio `rescue`. Una rama `=>` no es bloque, así
-  que no lleva `rescue`.
+  o con bloque; cada bloque puede llevar su propio `rescue`.
 
 ```zr
 label := if n > 0 => "positivo" elif n < 0 => "negativo" else => "cero"
@@ -1676,9 +1791,9 @@ Decidido por Minor 2026-12-07 (facilita la traducción a Rust).
 - Un parámetro sin marca ya es un préstamo, o sea una **vista**:
 
 ```zr
-count(s: string): i32 { … }       // vista      → Rust: fn count(s: &str)
-keep(s: *string) { … }            // dueño      → Rust: fn keep(s: String)
-sum(xs: [i32]): i32 { … }         // vista      → Rust: fn sum(xs: &[i32])
+count(s: text): i32 { … }       // vista      → Rust: fn count(s: &str)
+keep(s: *text) { … }            // dueño      → Rust: fn keep(s: String)
+sum(xs: i32[]): i32 { … }         // vista      → Rust: fn sum(xs: &[i32])
 ```
 
 - **Recortar da una vista:**
@@ -1766,14 +1881,13 @@ Decidido por Minor 2026-12-07. Un error que puede ser `nil` se escribe `error?`,
 cualquier otro valor que puede estar vacío. Corrige la firma de tuplas:
 
 ```zr
-parse(s: string): i32?, error? {
+parse(s: text): i32?, error? {
   if s == "" { return nil, error("vacío") }
   return 42, nil
 }
 ```
 
 - Coincide con `.wait(): error?`.
-- Los ejemplos viejos con `, error` se homogeneizan al revisar el spec.
 
 
 ## Lo no decidido: como el referente
@@ -1804,9 +1918,9 @@ No se declara aparte.
 
 ```zr
 struct Usuario {
-  nombre: string
+  nombre: text
   direccion: {
-    calle: string
+    calle: text
     numero: i32
   }
 }
@@ -1877,9 +1991,12 @@ thread { for { checked { lock(x) { … } } } }
 | | type | `return` adentro |
 |--|--|--|
 | Flujo | `if`, `for`, `switch` | lo deja pasar (salvo usado como valor o con `#`) |
-| Concurrencia | `async`, `thread` | lo corta: termina la tarea |
-| Scopes de return | funciones, arrows, `checked`, `{ }` suelto | lo cortan |
-| Guardas | `lock`, `defer` | lo dejan pasar |
+| Comportamiento | `async`, `thread` | lo corta: termina la tarea |
+| Comportamiento | `checked` | lo corta |
+| Comportamiento | `lock` | lo deja pasar |
+| Comportamiento | `defer` | lo corta: termina el defer (Minor 2026-12-10) |
+| Invocables | funciones, métodos, arrows | lo cortan |
+| Ámbito | `{ }` suelto | lo corta |
 
 - El orden importa, y todas las combinaciones son válidas:
 
@@ -1896,7 +2013,7 @@ los caminos: **si todos terminan con `return`, es `T`; si alguno puede terminar 
 (nil por ese camino). Vale para todo bloque: `if` sin `else`, `for`, `switch` sin cubrir, etc.
 
 ```zr
-label := if n > 0 => "positivo"            // string?: sin else puede no haber valor
+label := if n > 0 => "positivo"            // text?: sin else puede no haber valor
 first := for v in xs {                     // i32?: el primer return gana; si no hay, nil
   if v > 10 { return v }
 }
@@ -1907,9 +2024,9 @@ first := for v in xs {                     // i32?: el primer return gana; si no
   `type#tag(args): T { body } rescue(e) { }`. El tipo escrito manda sobre la inferencia.
 
 ```zr
-x := if(ok): string { … }      // todos los caminos deben devolver; si no, no compila
-x: string = if(ok) { … }       // lo mismo, con el tipo en la variable
-y := if(ok): string? { … }     // nil aceptado a propósito
+x := if(ok): text { … }      // todos los caminos deben devolver; si no, no compila
+x: text = if(ok) { … }       // lo mismo, con el tipo en la variable
+y := if(ok): text? { … }     // nil aceptado a propósito
 t := async(): i32 { … }        // Async<i32>: el tipo es del body, la envoltura va afuera
 n := checked: i32 { … }        // i32?, error?
 ```
@@ -1997,7 +2114,8 @@ type#tag(args): T { body } rescue(e) { }
 | `for` | deja pasar | corta | corta |
 | `switch` | deja pasar | corta | — |
 | `if` | deja pasar | — | — |
-| `lock`, `defer` | deja pasar | — | — |
+| `lock` | deja pasar | — | — |
+| `defer` | corta: termina el defer; `return valor` no compila (Minor 2026-12-10) | — | — |
 
 - Un bloque de flujo **cuyo valor alguien espera** (o con `#tag`) se vuelve destino: el `return`
   de adentro da su valor.
@@ -2099,8 +2217,8 @@ decisiones hasta que Minor los apruebe.** Siguen los principios de `goals.md` y 
 ```zr
 users.sort_by((a, b) => score(a).cmp(score(b)))    // ❌ score espera; sort_by de Rust no puede pausarse
 
-scored := users.map((u) => { score: score(u), u })  // ✅ primero espera
-scored.sort_by((a, b) => a.score.cmp(b.score))      //    después ordena
+scored := users.map((u) => (score(u), u))  // ✅ primero espera
+scored.sort_by((a, b) => a.0.cmp(b.0))     //    después ordena
 ```
 - **Tareas y valores locales:** `async { }` es movible entre hilos por defecto. Si la tarea
   captura valores locales a su tarea (signals, `Rc`, etc.), el compilador la corre como tarea
@@ -2115,7 +2233,7 @@ scored.sort_by((a, b) => a.score.cmp(b.score))      //    después ordena
 pub fetchUser(id: i64): User { ... }     // espera adentro (base de datos)
 
 // otro paquete
-u := fetchUser(5).wait()                 // se consume como Async<User>
+u := fetchUser(5).result()                 // se consume como Async<User>
 ```
 - **Overflow rescatable siempre** (APROBADA por Minor 2026-12-07): el chequeo de overflow
   queda activo también en builds optimizados. `zerulean.comp` puede apagarlo por rendimiento.
@@ -2132,17 +2250,17 @@ u := fetchUser(5).wait()                 // se consume como Async<User>
   Estados: corriendo, terminada, detenida (limitación), cancelada.
 - Al cancelar, la tarea se detiene en su siguiente punto de espera (nunca a mitad de una
   operación); corren sus `defer` y `[dispose]`.
-- **Timeout como option** (APROBADA por Minor 2026-12-07): `u := t.wait({ timeout: 5s })`
-  (vencido = limitación, o `T?` + `err` con la forma de dos valores).
+- **Timeout como option** (APROBADA por Minor 2026-12-07): `err := t.wait({ timeout: 5s })`
+  (vencido = error de la tarea; `.wait()` devuelve `error?`).
 - `Async<T>` lleva cualquier `T` (spaces, pares). **Sin fusionar errores** y **sin tuplas
   anidadas** (Go no las tiene). Criterio de Minor: lo más transparente con Rust (APROBADA
-  2026-12-07). Si la tarea devuelve un par `(T, error)`, `.wait()` entrega ese par y **el
-  fallo de la tarea se propaga** (lo atrapa un `rescue`), como el Rust real:
-  `handle.await.unwrap()` + `?`. Si devuelve un `T` solo, sigue `u, err := t.wait()`.
+  2026-12-07). Si la tarea devuelve un par `T?, error?`,
+  `.result()` entrega ese par y **el fallo de la tarea se propaga** (lo atrapa un `rescue`),
+  como el Rust real: `handle.await.unwrap()` + `?`. Si devuelve un `T` solo, `.result()` entrega `T`.
 
 ```zr
-t := async parse(s)                 // (i32?, error)
-n, err := t.wait()                  // err: el de parse; si la tarea se detiene, se propaga
+t := async parse(s)                 // i32?, error?
+n, err := t.result()                  // err: el de parse; si la tarea se detiene, se propaga
 ```
 
 - **Cancelación con tokens** (APROBADA por Minor 2026-12-07, como C#): el token da el control;
@@ -2260,6 +2378,5 @@ switch s {
 - **Devolver préstamos ambiguos:** en v0 no hay sintaxis; el compilador pide devolver un
   valor. Se diseña si aparece un caso real.
 - **Comodín en uniones (`| else "other"`):** fuera de v0; `as` con `err` ya cubre el caso.
-- **Sintaxis para definir macros:** después de v0. En v0 se usan las macros de crates y las
-  integradas (`embed!`).
+- **Sintaxis para definir macros:** después de v0. En v0 se usan las macros de crates.
 - **Nombre:** **space** (espacio de nombres). Minor siempre los llamó así; "grupo" fue un nombre que se coló (corregido 2026-12-08).

@@ -5,21 +5,21 @@
 `zerulean` es un **experimento**: ir más allá de lo que se logró con
 `sugarlang`, que transpilaba a Go.
 
-## Norte: "TS de bajo nivel"
+## Por qué existe zerulean
 
-**Rápido como Rust para los power users, simple como TS para los joy users.**
+Un lenguaje de propósito general que reúne ideas útiles de varios, sin buscar sustituir a ninguno.
 
 Un lenguaje tipado, con checks en compilación, que **no obligue a crear tipos para todo**:
-tipos inline, uniones de literales y `match` sobre ellos, como en TypeScript, pero
+tipos inline, uniones de literales y `switch` sobre ellos, pero
 compilado a código nativo sin costo extra.
 
 ```zr
 operation({ kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }) {
-  return match kind {
-    "*" => num1 * num2,
-    "/" => num1 / num2,
-    "+" => num1 + num2,
-    "-" => num1 - num2,
+  return switch kind {
+    "*" => num1 * num2
+    "/" => num1 / num2
+    "+" => num1 + num2
+    "-" => num1 - num2
   }
 }
 
@@ -30,11 +30,11 @@ O sin desestructurar:
 
 ```zr
 operation(args: { kind: "*" | "/" | "+" | "-", num1: i32, num2: i32 }) {
-  return match args.kind {
-    "*" => args.num1 * args.num2,
-    "/" => args.num1 / args.num2,
-    "+" => args.num1 + args.num2,
-    "-" => args.num1 - args.num2,
+  return switch args.kind {
+    "*" => args.num1 * args.num2
+    "/" => args.num1 / args.num2
+    "+" => args.num1 + args.num2
+    "-" => args.num1 - args.num2
   }
 }
 ```
@@ -71,8 +71,8 @@ Un lenguaje personal. No pretende gustarle a todos. Una comodidad
 | **Things at hand** | lo que necesitas está a la mano, sin crear tipos para todo | spaces inline, defaults en parámetros, `{ name }` |
 | **Workspace control** | sabes siempre qué nombre es qué y de dónde sales | sin shadowing, `_nombre`, scopes de return/break, `#` |
 | **Easy to refactor** | renombrar o mover no rompe cosas lejanas | `return#` sin nombre de función, imports renombrables |
-| **Cinturón de seguridad** | nada truena por datos malos; todo error es un valor (sin `throw`, modelo Go) | `as` devuelve `(T, error)`, `else` en `switch` |
-| **Verbose necesario** | se escribe más solo donde aporta | `explicit interface`, `return` siempre, expresiones completas |
+| **Cinturón de seguridad** | errores de datos = valores (`T?, error?`); las limitaciones detienen el bloque y las atrapa `rescue`; `raise` a propósito | `as` devuelve `T?, error?`, `else` en `switch` |
+| **Verbose necesario** | se escribe más solo donde aporta | `explicit interface`, con cuerpo `{ }`, `return` siempre; con `=> expr`, la expresión es el valor |
 
 ## Target
 
@@ -99,5 +99,4 @@ probar el lenguaje y la base para el criterio del primer milestone.
 
 ## Pendiente
 
-- [ ] Frase de propósito en una línea
 - [ ] Criterio de éxito del primer milestone
