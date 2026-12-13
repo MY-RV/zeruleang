@@ -79,12 +79,12 @@ fn owned(a: String, b: &str) -> String {
     return format!("{} {}", a, b);
 }
 
-fn same<T: ::std::clone::Clone + 'static>(a: &T, b: &T) -> T {
-    return (*b).clone();
+fn same<'zr, T: ::std::clone::Clone + 'static>(a: &T, b: &'zr T) -> &'zr T {
+    return b;
 }
 
-fn relay<T: ::std::clone::Clone + 'static>(n: &T) -> T {
-    return { let __zr_arg_9 = n; let __zr_tmp_0 = &(__zr_default_10(__zr_arg_9)); same::<T>(__zr_arg_9, __zr_tmp_0) };
+fn relay<'zr, T: ::std::clone::Clone + 'static>(n: &'zr T) -> &'zr T {
+    return { let __zr_arg_38 = n; let __zr_tmp_0 = __zr_arg_38; same::<T>(__zr_arg_38, __zr_tmp_0) };
 }
 
 fn say(a: i32, b: i32) {
@@ -98,18 +98,18 @@ fn zr_main() {
     let __zr_once_17 = crate::zr_rt::Once;
     let mut __zr_result_18 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
         ::std::mem::drop(__zr_once_17);
-        println!("{}", { let __zr_arg_13 = number(3); let __zr_tmp_7 = __zr_default_14(__zr_arg_13); copy(__zr_arg_13, __zr_tmp_7) });
+        println!("{}", { let __zr_arg_41 = number(3); let __zr_tmp_7 = __zr_default_13(__zr_arg_41); copy(__zr_arg_41, __zr_tmp_7) });
         println!("{}", copy(1, 2));
-        println!("{}", { let __zr_arg_15 = number(5); let __zr_arg_17 = __zr_default_16(__zr_arg_15); let __zr_tmp_8 = __zr_default_18(__zr_arg_17); cascade(__zr_arg_15, __zr_arg_17, __zr_tmp_8) });
-        println!("{}", { let __zr_tmp_9 = 0; let __zr_arg_19 = number(7); let __zr_tmp_10 = __zr_default_18(__zr_arg_19); cascade(__zr_tmp_9, __zr_arg_19, __zr_tmp_10) });
-        println!("{}", { let __zr_arg_20 = number(9); let __zr_tmp_11 = __zr_default_21(__zr_arg_20); named(__zr_arg_20, __zr_tmp_11) });
-        println!("{}", { let __zr_arg_22 = String::from("ok"); let __zr_tmp_12 = &__zr_default_23(&__zr_arg_22); owned(__zr_arg_22, __zr_tmp_12) });
-        println!("{}", { let __zr_arg_24 = number(10); let __zr_tmp_13 = crate::lib::__zr_default_1(__zr_arg_24); external(__zr_arg_24, __zr_tmp_13) });
-        println!("{}", { let __zr_arg_25 = number(20); let __zr_tmp_14 = crate::lib::__zr_default_2(__zr_arg_25); grouped(__zr_arg_25, __zr_tmp_14) });
-        println!("{}", relay::<i32>(&(30)));
-        let mut __zr_task_arg_28 = number(40);
-        let mut __zr_task_arg_29 = __zr_default_27(__zr_task_arg_28);
-        __zr_pending_5 = ::std::option::Option::Some((__zr_task_arg_28, __zr_task_arg_29));
+        println!("{}", { let __zr_arg_42 = number(5); let __zr_arg_43 = __zr_default_15(__zr_arg_42); let __zr_tmp_8 = __zr_default_17(__zr_arg_43); cascade(__zr_arg_42, __zr_arg_43, __zr_tmp_8) });
+        println!("{}", { let __zr_tmp_9 = 0; let __zr_arg_44 = number(7); let __zr_tmp_10 = __zr_default_17(__zr_arg_44); cascade(__zr_tmp_9, __zr_arg_44, __zr_tmp_10) });
+        println!("{}", { let __zr_arg_45 = number(9); let __zr_tmp_11 = __zr_default_20(__zr_arg_45); named(__zr_arg_45, __zr_tmp_11) });
+        println!("{}", { let __zr_arg_46 = String::from("ok"); let __zr_tmp_12 = &__zr_default_22(&__zr_arg_46); owned(__zr_arg_46, __zr_tmp_12) });
+        println!("{}", { let __zr_arg_47 = number(10); let __zr_tmp_13 = crate::lib::__zr_default_1(__zr_arg_47); external(__zr_arg_47, __zr_tmp_13) });
+        println!("{}", { let __zr_arg_48 = number(20); let __zr_tmp_14 = crate::lib::__zr_default_2(__zr_arg_48); grouped(__zr_arg_48, __zr_tmp_14) });
+        println!("{}", (*(relay::<i32>(&(30)))));
+        let mut __zr_task_arg_50 = number(40);
+        let mut __zr_task_arg_51 = __zr_default_26(__zr_task_arg_50);
+        __zr_pending_5 = ::std::option::Option::Some((__zr_task_arg_50, __zr_task_arg_51));
     }));
     let __zr_failed_19 = __zr_result_18.is_err();
     let mut __zr_cleanup_result_20: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
@@ -131,31 +131,27 @@ fn zr_main() {
     }
 }
 
-pub(crate) fn __zr_default_10<T: ::std::clone::Clone + 'static>(a: &T) -> T {
-    return (*a).clone();
-}
-
-pub(crate) fn __zr_default_14(a: i32) -> i32 {
+pub(crate) fn __zr_default_13(a: i32) -> i32 {
     return a;
 }
 
-pub(crate) fn __zr_default_16(a: i32) -> i32 {
+pub(crate) fn __zr_default_15(a: i32) -> i32 {
     return a;
 }
 
-pub(crate) fn __zr_default_18(b: i32) -> i32 {
+pub(crate) fn __zr_default_17(b: i32) -> i32 {
     return b + 1;
 }
 
-pub(crate) fn __zr_default_21(__zr_group_1: i32) -> i32 {
+pub(crate) fn __zr_default_20(__zr_group_1: i32) -> i32 {
     return __zr_group_1;
 }
 
-pub(crate) fn __zr_default_23(a: &str) -> String {
+pub(crate) fn __zr_default_22(a: &str) -> String {
     return a.to_string();
 }
 
-pub(crate) fn __zr_default_27(a: i32) -> i32 {
+pub(crate) fn __zr_default_26(a: i32) -> i32 {
     return a;
 }
 

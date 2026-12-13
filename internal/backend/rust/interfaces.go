@@ -136,6 +136,9 @@ func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 			callee = e.extensionPath(got) + "::" + e.funcName(got)
 		}
 		call := callee + "(" + strings.Join(values, ", ") + ")"
+		if got.ReturnBorrow != nil {
+			call = e.concreteReturnView(call, got)
+		}
 		e.line("fn %s(%s)%s { %s }", e.funcName(want)+generic, strings.Join(args, ", "), ret, e.adaptBorrowedResult(call, got.Ret, got.ReturnBorrow, want.ReturnBorrow))
 	}
 	e.ind--
@@ -189,8 +192,21 @@ func (e *emitter) interfaceArgument(x ir.Expr, p *ir.Var) string {
 		}
 		return "::std::convert::AsMut::<dyn " + e.declarationName(p.Type.(*ir.Interface)) + ">::as_mut(&mut (" + place + "))"
 	}
+	if ref, ok := x.(*ir.VarRef); ok && ref.Var.IsView || returnedInterfaceView(x) {
+		return e.expr(x, view)
+	}
 	return "::std::convert::AsRef::<dyn " + e.declarationName(p.Type.(*ir.Interface)) + ">::as_ref(" + e.expr(x, view) + ")"
 }
+func returnedInterfaceView(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.Call:
+		return x.Func.ReturnBorrow != nil
+	case *ir.Invoke:
+		return x.T.ReturnBorrow != nil
+	}
+	return false
+}
+
 func (e *emitter) interfaceGeneric(p *ir.Var) (string, string) {
 	i := p.Type.(*ir.Interface)
 	name := e.fresh()

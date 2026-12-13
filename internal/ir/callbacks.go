@@ -276,10 +276,59 @@ func (v *Var) NeedsCallbackAdapter() bool {
 		return false
 	}
 	actual := v.Type.(*Function)
+	if (actual.ReturnBorrow == nil) != (v.CallbackPattern.ReturnBorrow == nil) || CallbackViewProjection(v.CallbackPattern, actual.Ret) {
+		return true
+	}
 	for i, p := range v.CallbackPattern.Params {
 		if p.Type.Kind() == KTypeParam && actual.Params[i].Type.Kind() != KTypeParam && p.Mode != "*" {
 			return true
 		}
 	}
 	return false
+}
+
+// A bare type parameter is represented by &T. Some concrete callback views
+// instead refer to the payload of T (a slice, string or trait object).
+func CallbackViewProjection(pattern *Function, result Type) bool {
+	if pattern == nil || pattern.ReturnBorrow == nil || pattern.Ret.Kind() != KTypeParam || IsText(pattern.Ret) {
+		return false
+	}
+	return IsText(result) || result.Kind() == KArray || result.Kind() == KInterface
+}
+
+// IsWholeCallbackView is true when every borrowed exit returns the input itself.
+// Owned exits can always pass through the adapter unchanged.
+func IsWholeCallbackView(x Expr, source int) bool {
+	var fn *Func
+	switch x := x.(type) {
+	case *Arrow:
+		fn = x.Func
+	case *FuncRef:
+		fn = x.Func
+		if fn.ReturnBorrow == nil {
+			return true // the function adapter only delivers owned values
+		}
+		if b := fn.ReturnBorrow; b.Static || len(b.Sources) != 1 || b.Sources[0] != source {
+			return false
+		}
+	default:
+		return false
+	}
+	if fn.Body == nil || source >= len(fn.Params) {
+		return false
+	}
+	whole := true
+	Walk(fn.Body, func(n any) bool {
+		switch n := n.(type) {
+		case *Arrow, *Task, *Generator:
+			return false
+		case *ViewValue:
+			ref, ok := n.X.(*VarRef)
+			whole = whole && ok && ref.Var == fn.Params[source] && !n.Mixed
+		case *ViewBlock:
+			whole = false
+		}
+		return whole
+	})
+	return whole
 }

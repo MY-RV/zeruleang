@@ -25,8 +25,8 @@ struct Box<T: ::std::clone::Clone + 'static> {
 }
 
 impl<T: ::std::clone::Clone + 'static> Box<T> {
-    fn get(&self) -> T {
-        return (self.value).clone();
+    fn get<'zr>(&'zr self) -> &'zr T {
+        return &(self.value);
     }
 }
 
@@ -34,7 +34,7 @@ impl Getter for Box<String> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Getter> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_1(&self) -> &dyn Getter { self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Getter { self }
-    fn get<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err(<Box<String>>::get(self)) }
+    fn get<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Ok((<Box<String>>::get(self)).as_str()) }
 }
 
 fn show<'zr, T: ::std::clone::Clone + 'static + Getter>(x: &'zr T) -> ::std::result::Result<&'zr str, String> {

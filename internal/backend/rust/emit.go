@@ -474,6 +474,7 @@ type emitter struct {
 	usesRefs           bool
 	sharedLocks        []sharedGuard
 	usesTasks          bool
+	borrowedTaskWait   bool
 	taskRuntime        string
 	async              bool
 	sb                 *strings.Builder
@@ -682,6 +683,7 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 			stmt(x.Body)
 		case *ir.TaskJoin:
+			e.borrowedTaskWait = e.borrowedTaskWait || x.Borrowed && !x.Repeat
 			expr(x.X)
 		case *ir.TaskCombine:
 			expr(x.X)
@@ -1488,7 +1490,11 @@ func (e *emitter) stmt(s ir.Stmt) {
 			if s.Var.Reassigned {
 				mut = "mut "
 			}
-			e.line("let %s%s = %s;", mut, ident(s.Var.Name), value)
+			annotation := ""
+			if s.Var.InitiallyOwned {
+				annotation = ": " + e.viewType(s.Var.Type, "'_", true)
+			}
+			e.line("let %s%s%s = %s;", mut, ident(s.Var.Name), annotation, value)
 			return
 		}
 		if n := e.storageNames[s.Var]; n != "" {
@@ -1631,7 +1637,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 			}
 			code := e.expr(s.Iter, owned)
 			if it, ok := s.Iter.Type().(*ir.Iterator); ok && it.Iterable {
-				code = "crate::" + e.iteratorRuntime + "IterableTrait::zr_iterator(&(" + code + "))"
+				code = "crate::" + e.iteratorRuntime + "IterableTrait::zr_iterator(" + e.expr(s.Iter, view) + ")"
 			}
 			if tp, ok := s.Iter.Type().(*ir.TypeParam); ok && tp.Has("Iterable") {
 				code = "crate::" + e.iteratorRuntime + "IterableTrait::zr_iterator(&(" + code + "))"
@@ -2008,6 +2014,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		mode := owned
 		if x.Repeat {
 			method, mode = "wait_copy", natural
+		} else if x.Borrowed {
+			method, mode = "wait_borrowed", view
 		}
 		code := "(" + e.expr(x.X, mode) + ")." + method + "().await"
 		return e.valueAdapt(code, x.Type(), c)
@@ -2070,6 +2078,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				}
 			}
 			arg := e.argument(a, p)
+			if iface, ok := p.Type.(*ir.Interface); ok && iface != ir.UTF && p.Mode != "*" && !p.Generic {
+				arg = "(" + arg + ")." + e.interfaceView(iface, p.Mode == "&") + "()"
+			}
 			if hasPrepare {
 				name := e.fresh()
 				annotation := ""
@@ -2089,6 +2100,16 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		if len(prepared) > 0 {
 			code = "{ " + strings.Join(prepared, " ") + " " + code + " }"
+		}
+		if f, ok := x.Fun.(*ir.FieldRef); ok && f.Field.CallbackPattern != nil {
+			pattern := f.Field.CallbackPattern
+			have, want := pattern.ReturnBorrow, x.T.ReturnBorrow
+			if have != nil && want != nil && ir.CallbackViewProjection(pattern, x.Type()) {
+				name := e.fresh("view")
+				code = "(" + code + ").map(|" + name + "| " + e.callbackProjection(name, x.Type()) + ")"
+			} else if (have == nil) != (want == nil) {
+				code = e.adaptBorrowedResult(code, x.Type(), have, want)
+			}
 		}
 		if x.T.ReturnBorrow != nil {
 			return e.mixedView(code, x.Type(), c, false)
@@ -2387,7 +2408,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				n = "(" + n + ").as_str()"
 			}
 			if c == owned {
-				return "(" + n + ").to_owned()"
+				return e.ownView(n, x.Type())
 			}
 			if c == natural && ir.IsCopy(x.Type()) {
 				return "(*" + n + ")"
@@ -2705,6 +2726,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if elem := ir.LazyCursorElem(x.Func.Owner); elem != nil && elem.Kind() == ir.KOptional && x.Func.Name == "next" {
 			code = "(" + code + ").flatten()"
 		}
+		if x.Func.ReturnBorrow != nil && !x.Func.ReturnBorrow.Mutable {
+			code = e.concreteReturnView(code, x.Func)
+		}
 		if len(prepared) > 0 {
 			if borrow := x.Func.ReturnBorrow; borrow != nil && c == owned {
 				code = e.adaptBorrowedResult(code, x.Type(), borrow, nil)
@@ -2723,6 +2747,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				return e.adaptGroupViews(code, g, borrow, nil)
 			}
 			if borrow.Mixed {
+				if ir.IsCopy(x.Type()) && c == natural {
+					return e.mixedView(code, x.Type(), owned, false)
+				}
 				return e.mixedView(code, x.Type(), c, false)
 			}
 		}
@@ -2734,7 +2761,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				return code
 			}
 			if c == owned {
-				return "(" + code + ").to_owned()"
+				return e.ownView(code, x.Type())
 			}
 			if c == natural && ir.IsCopy(x.Type()) {
 				return "(*(" + code + "))"
@@ -2860,7 +2887,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			if v.Var.MixedView {
 				return e.valueAdapt(e.mixedView(e.varName(v.Var), x.Type(), owned, true), x.Type(), c)
 			}
-			code := "(" + e.varName(v.Var) + ").to_owned()"
+			code := e.ownView(e.varName(v.Var), x.Type())
 			if x.Type() == ir.String {
 				return adapt(code, c, true)
 			}
@@ -3048,6 +3075,13 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		return "&(" + code + ")"
 	}
 	if p.Generic && p.Mode != "*" {
+		if ref, ok := x.(*ir.VarRef); ok && ref.Var.Param && ref.Var.Mode == "&" && ref.Type().Kind() != ir.KInterface && !ir.IsCopy(ref.Type()) {
+			return e.varName(ref.Var)
+		}
+		if call, ok := x.(*ir.Call); ok && call.Func.ReturnBorrow != nil && !ir.IsCopy(x.Type()) &&
+			!ir.IsText(x.Type()) && x.Type().Kind() != ir.KArray && x.Type().Kind() != ir.KInterface {
+			return e.expr(call, view)
+		}
 		if ref, ok := x.(*ir.VarRef); ok && ref.Var.IsView && ir.IsText(x.Type()) {
 			return "&(" + e.copyExpr(x) + ")"
 		}
@@ -3057,6 +3091,9 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		}
 		if ref, ok := x.(*ir.VarRef); ok && (ref.Var.IsView || ref.Var.Borrowed || ref.Var.Param && ref.Var.Mode != "*") {
 			if ref.Var.Borrowed || ref.Var.Generic || ref.Var.Type.Kind() == ir.KStruct || ir.IsOwned(ref.Type()) && !ir.IsText(ref.Type()) && ref.Type().Kind() != ir.KArray && ref.Type().Kind() != ir.KInterface {
+				if ref.Var.MixedView {
+					return e.expr(x, view)
+				}
 				return e.varName(ref.Var)
 			}
 			return prefix + "(" + e.copyExpr(x) + ")"
@@ -3191,6 +3228,9 @@ func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 	case *ir.SharedAccess:
 		return e.sharedPlace(x, mutable)
 	case *ir.VarRef:
+		if x.Var.InitiallyOwned && mutable {
+			return "(*(" + e.varName(x.Var) + ").as_mut().err().unwrap())"
+		}
 		if x.Var.MixedView && !mutable {
 			return e.expr(x, view)
 		}

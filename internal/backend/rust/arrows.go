@@ -242,18 +242,34 @@ func (e *emitter) callbackArgument(x ir.Expr, p *ir.Var) string {
 		return e.argument(x, &q)
 	}
 	name := e.fresh("callback")
-	var ps, args []string
+	var ps, args, names, types []string
 	for i, v := range expected.Params {
 		n := e.fresh("arg")
 		q := &ir.Var{Name: n, Type: v.Type, Param: true, Mode: v.Mode, Variadic: v.Variadic, VariadicMode: v.VariadicMode}
+		_, q.Generic = v.Type.(*ir.TypeParam)
 		typ := e.paramType(q)
 		if _, ok := p.CallbackPattern.Params[i].Type.(*ir.TypeParam); ok && v.Type.Kind() != ir.KTypeParam && v.Mode != "*" {
-			typ = "&" + e.rustType(v.Type, false)
+			mark := "&"
+			if v.Mode == "&" {
+				mark = "&mut "
+			}
+			typ = mark + e.rustType(v.Type, false)
 			q.Borrowed = true
 			q.Generic = true
 		}
 		ps = append(ps, n+": "+typ)
-		args = append(args, e.argument(&ir.VarRef{Var: q}, actual.Params[i]))
+		names = append(names, n)
+		types = append(types, typ)
+		arg := e.argument(&ir.VarRef{Var: q}, actual.Params[i])
+		if q.Generic && v.Type == ir.UTF {
+			arg = n + ".as_utf()"
+		} else if q.Generic && v.Type.Kind() == ir.KInterface {
+			arg = n + ".as_ref()"
+			if v.Mode == "&" {
+				arg = n + ".as_mut()"
+			}
+		}
+		args = append(args, arg)
 	}
 	prefix := "&"
 	if p.Mode == "&" {
@@ -279,7 +295,104 @@ func (e *emitter) callbackArgument(x ir.Expr, p *ir.Var) string {
 		q.CallbackPattern = nil
 		value = e.argument(x, &q)
 	}
-	return prefix + "({ let " + mut + name + " = " + value + "; move |" + strings.Join(ps, ", ") + "| (" + name + ")(" + strings.Join(args, ", ") + ") })"
+	pattern := p.CallbackPattern
+	call := "(" + name + ")(" + strings.Join(args, ", ") + ")"
+	body := e.callbackAdapterResult(x, pattern, actual, call, names)
+	closure := "move |" + strings.Join(ps, ", ") + "| " + body
+	if b := pattern.ReturnBorrow; b != nil {
+		// Coerce the closure where Rust can relate its result to this input.
+		const life = "'zr_cb"
+		i := b.Sources[0]
+		types[i] = callbackLifetime(types[i], life)
+		ret := e.viewType(actual.Ret, life, true)
+		if pattern.Ret.Kind() == ir.KTypeParam && !ir.IsText(pattern.Ret) {
+			owned := e.rustType(actual.Ret, false)
+			ret = "::std::result::Result<&" + life + " " + owned + ", " + owned + ">"
+		}
+		mode := map[string]string{"&": "FnMut", "*": "FnOnce"}[actual.Mode]
+		if mode == "" {
+			mode = "Fn"
+		}
+		bound := "dyn for<" + life + "> " + mode + "(" + strings.Join(types, ", ") + ") -> " + ret + " + '_"
+		if e.usesTasks {
+			bound += " + Send + Sync"
+		}
+		closure = coerceBorrowedCallback("::std::boxed::Box::new("+closure+")", "::std::boxed::Box<"+bound+">")
+	}
+	if p.Mode == "*" && pattern.ReturnBorrow != nil {
+		return "{ let " + mut + name + " = " + value + "; " + closure + " }"
+	}
+	return prefix + "({ let " + mut + name + " = " + value + "; " + closure + " })"
+}
+
+// Adapt a concrete callback to the result expected by its generic declaration.
+func (e *emitter) callbackAdapterResult(x ir.Expr, pattern, actual *ir.Function, call string, inputs []string) string {
+	have, want := actual.ReturnBorrow, pattern.ReturnBorrow
+	if want == nil || have == nil {
+		return e.adaptBorrowedResult(call, actual.Ret, have, want)
+	}
+	if !ir.CallbackViewProjection(pattern, actual.Ret) {
+		return e.adaptBorrowedResult(call, actual.Ret, have, want)
+	}
+	// A whole slice can be reborrowed through the original String or Vec.
+	// A subslice cannot, since it has no separate owning container.
+	source := want.Sources[0]
+	view, owned := e.fresh("view"), e.fresh("owned")
+	arms, prepare := "", ""
+	wholeView := false
+	if pattern.Params[source].Type == pattern.Ret {
+		input := inputs[source]
+		whole := "Ok(" + input + ")"
+		wholeView = ir.IsWholeCallbackView(x, source)
+		if wholeView {
+			arms = "Ok(_) => " + whole + ", "
+		} else {
+			// Save the identity before a possible exclusive call. Holding the
+			// slice itself would borrow its owner during the callback.
+			ptr := e.fresh("origin")
+			original := e.callbackProjection(input, actual.Ret)
+			equal := "::std::ptr::eq(" + view + ", " + ptr + ")"
+			if actual.Ret == ir.UTF {
+				prepare = "let " + ptr + " = " + e.utfRegion(original) + "; "
+				equal = e.utfRegion(view) + " == " + ptr
+			} else {
+				prepare = "let " + ptr + " = " + original + " as *const _; "
+			}
+			arms = "Ok(" + view + ") if " + equal + " => " + whole + ", "
+		}
+	}
+	if !wholeView {
+		arms += "Ok(" + view + ") => Err(" + e.ownView(view, actual.Ret) + "), "
+	}
+	return "{ " + prepare + "match " + call + " { " + arms + "Err(" + owned + ") => Err(" + owned + ") } }"
+}
+
+// The tag distinguishes equal byte addresses interpreted as different encodings.
+func (e *emitter) utfRegion(view string) string {
+	base := "crate::" + e.textModule + "::UtfView::"
+	var arms []string
+	for _, variant := range []string{"U8", "U16", "U32"} {
+		arms = append(arms, base+variant+"(s) => ("+strings.TrimPrefix(variant, "U")+", s.as_ptr().cast::<u8>(), s.len())")
+	}
+	return "(match " + view + " { " + strings.Join(arms, ", ") + " })"
+}
+
+func (e *emitter) callbackProjection(code string, t ir.Type) string {
+	if t.Kind() == ir.KTypeParam && ir.IsText(t) {
+		return "crate::" + e.textModule + "::Source::text_slice(" + code + ", 0, " + e.none + ")"
+	}
+	switch t {
+	case ir.String:
+		return code + ".as_str()"
+	case ir.Utf16, ir.Utf32:
+		return code + ".0.as_slice()"
+	case ir.UTF:
+		return code + ".as_utf()"
+	}
+	if t.Kind() == ir.KArray {
+		return code + ".as_slice()"
+	}
+	return code + ".as_ref()"
 }
 
 func (e *emitter) functionParamType(v *ir.Var, generic bool) string {

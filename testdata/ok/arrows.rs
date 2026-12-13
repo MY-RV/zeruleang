@@ -26,7 +26,7 @@ fn double(x: i32) -> i32 {
     return x * 2;
 }
 
-fn apply<T: ::std::clone::Clone + 'static>(x: &T, f: &impl Fn(&T) -> T) -> T {
+fn apply<'zr, T: ::std::clone::Clone + 'static>(x: &'zr T, f: &impl for<'zr_cb> Fn(&'zr_cb T) -> ::std::result::Result<&'zr_cb T, T>) -> ::std::result::Result<&'zr T, T> {
     return (f)(x);
 }
 
@@ -49,6 +49,10 @@ fn zr_main() {
     println!("{}", (inferred)(3));
     println!("{}", (empty)());
     println!("{}", (blocked)(3));
-    println!("{}", apply::<i32>(&(3), &({ let __zr_callback_2 = ::std::boxed::Box::new(double); move |__zr_arg_3: &i32| (__zr_callback_2)((*__zr_arg_3)) })));
+    println!("{}", __zr_concrete_7(3, &(::std::boxed::Box::new(double))));
     println!("{}", (map(&(vec![1, 2]), &(::std::boxed::Box::new(|x: i32| x + 1))))[(1) as usize]);
+}
+
+pub(crate) fn __zr_concrete_7(x: i32, f: &impl Fn(i32) -> i32) -> i32 {
+    return (f)(x);
 }

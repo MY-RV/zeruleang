@@ -707,6 +707,13 @@ func (c *checker) cloneTransfer(m movedAt, name string, p syntax.Pos) {
 	m.copy.Clone = true
 	c.warnf(m.pos, "%s se clona en la línea %d porque se usa después (línea %d). Usa clone %s para pedir la copia explícitamente", name, m.pos.Line, p.Line, name)
 }
+func copyAdvice(t ir.Type) string {
+	if t.Kind() == ir.KAsync || t.Kind() == ir.KRef {
+		return "Usa ref para pedir otra referencia explícitamente"
+	}
+	return "Usa clone para pedir la copia explícitamente"
+}
+
 func (c *checker) implicitCopy(x ir.Expr, p syntax.Pos, reason string) ir.Expr {
 	name := "el valor"
 	if v, path := place(x); v != nil {
@@ -715,7 +722,7 @@ func (c *checker) implicitCopy(x ir.Expr, p syntax.Pos, reason string) ir.Expr {
 			name += "." + path
 		}
 	}
-	c.warnf(p, "%s se clona porque %s. Usa clone para pedir la copia explícitamente", name, reason)
+	c.warnf(p, "%s se clona porque %s. %s", name, reason, copyAdvice(x.Type()))
 	return &ir.Clone{X: x}
 }
 
@@ -736,8 +743,13 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		return &ir.Clone{X: x}
 	}
 	if _, ok := x.Type().(*ir.Ref); ok {
-		if _, fresh := x.(*ir.RefNew); !fresh && to != "la tarea" {
-			c.errf(p, "para otra llave escribe ref(%s)", sharedName(x))
+		switch x.(type) {
+		case *ir.RefNew, *ir.Call, *ir.Invoke, *ir.Clone:
+			// A returned or materialized key is already a value of its own.
+		default:
+			if to != "la tarea" {
+				c.errf(p, "para otra llave escribe ref(%s)", sharedName(x))
+			}
 		}
 	}
 	if to != "local arrow" && to != "el ternario" && to != "el bloque" {
@@ -794,6 +806,24 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	if strings.HasPrefix(to, "el campo ") {
 		if view, _ := c.viewOf(x); view != nil || v != nil && (v.Borrowed || v.Param && v.Mode != "*") {
 			return c.implicitCopy(x, p, "las vistas guardadas en campos necesitan un dueño")
+		}
+	}
+	if extendedViewType(x.Type()) {
+		borrowed := false
+		switch value := x.(type) {
+		case *ir.Call:
+			borrowed = value.Func.ReturnBorrow != nil
+		case *ir.Invoke:
+			borrowed = value.T.ReturnBorrow != nil
+		case *ir.VarRef:
+			borrowed = value.Var.IsView
+		}
+		if borrowed {
+			if !ir.IsCloneable(x.Type()) {
+				c.errf(p, "el resultado prestado no puede clonarse; conserva su origen hasta el último uso")
+				return x
+			}
+			return c.implicitCopy(x, p, to+" necesita un valor propio")
 		}
 	}
 	if c.ruleB && indexed(x) && ir.IsOwned(x.Type()) {

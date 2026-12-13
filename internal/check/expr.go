@@ -624,24 +624,28 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return c.field(e, true)
 	case *syntax.Ternary:
 		cond := c.cond(e.Cond)
+		branch := func(expr syntax.Expr, typ ir.Type) ir.Expr {
+			value := c.expr(expr, typ)
+			if c.viewExprs[e] {
+				return value // returnedView determines ownership for each branch.
+			}
+			return c.consumeCursor(value, "el ternario", expr.ExprPos())
+		}
 		before := c.st.copy()
 		// Un nil recibe contexto de la anotación o de la otra rama opcional.
 		_, nilA := unparen(e.A).(*syntax.NilLit)
 		var a, b ir.Expr
 		if (nilA || isUntyped(e.A) && !isUntyped(e.B) || isTextLiteral(e.A) && !isTextLiteral(e.B) && ir.IsText(c.typeHint(e.B))) && want == ir.Invalid {
 			c.facts(e.Cond, false)
-			b = c.expr(e.B, want)
-			b = c.consumeCursor(b, "el ternario", e.B.ExprPos())
+			b = branch(e.B, want)
 			afterB := c.st
 			c.st = before.copy()
 			c.facts(e.Cond, true)
-			a = c.expr(e.A, b.Type())
-			a = c.consumeCursor(a, "el ternario", e.A.ExprPos())
+			a = branch(e.A, b.Type())
 			c.st = merge(c.st, afterB)
 		} else {
 			c.facts(e.Cond, true)
-			a = c.expr(e.A, want)
-			a = c.consumeCursor(a, "el ternario", e.A.ExprPos())
+			a = branch(e.A, want)
 			afterA := c.st
 			c.st = before.copy()
 			c.facts(e.Cond, false)
@@ -651,8 +655,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 					bwant = a.Type()
 				}
 			}
-			b = c.expr(e.B, bwant)
-			b = c.consumeCursor(b, "el ternario", e.B.ExprPos())
+			b = branch(e.B, bwant)
 			c.st = merge(afterA, c.st)
 		}
 		if a.Type() != ir.Invalid && b.Type() != ir.Invalid && a.Type() != ir.Never && b.Type() != ir.Never && a.Type() != b.Type() {
@@ -1267,6 +1270,14 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 	fn = c.inferOwner(fn, e.Args, want, e.Pos)
 	fn = c.genericCall(fn, explicit, e.Args, want, e.Pos)
 	c.checkCloneArguments(fn, e.Pos)
+	if fn.Owner == nil && fn.Origin != nil {
+		for _, param := range fn.Params {
+			if param.NeedsCallbackAdapter() {
+				fn = c.concreteFunction(fn)
+				break
+			}
+		}
+	}
 	if fn.Owner != nil {
 		c.memberVisible(fn.Vis, fn.Owner, e.Pos, "método "+fn.Name)
 		if fn.Module != c.module {
@@ -1405,6 +1416,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				}
 			}
 		}
+		c.callbackViewCopy(x, param.CallbackPattern, a.ExprPos())
 		if !genericInput {
 			c.assignable(x, wantParam, a.ExprPos())
 		}
@@ -1415,6 +1427,17 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			out.Args = append(out.Args, ref)
 		} else {
 			out.Args = append(out.Args, argument(x, param.Mode, a.ExprPos()))
+		}
+	}
+
+	if fn.Owner == nil && fn.Origin != nil && fn.ReturnBorrow != nil {
+		for _, source := range fn.ReturnBorrow.Sources {
+			if source >= 0 && source < len(out.Args) && fn.Params[source].Generic && (genericViewTemporary(out.Args[source]) || !ir.IsCloneable(out.Args[source].Type())) {
+				// Pass a concrete slice or trait object through the call directly.
+				out.Func = c.concreteFunction(fn)
+				fn = out.Func
+				break
+			}
 		}
 	}
 

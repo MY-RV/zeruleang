@@ -35,7 +35,7 @@ main() {
  owned := keep(j)
  stdo.line(owned.describe())
  stdo.line(same(Cost { amount: 3 }, Cost { amount: 3 }))
- d := dup(Item { value: 7 })
+ d := dup(Item { value: 7 }) // WARNING: el resultado sobrevive a su origen
  costs: Cheaper[] = [Cost { amount: 4 }]
  stdo.line(costs[0].label())
  stdo.line(costLabel(costs[0]))

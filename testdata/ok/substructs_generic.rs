@@ -26,8 +26,8 @@ struct Wrap_tag {
 }
 
 impl<T: ::std::clone::Clone + 'static> Wrap_data<T> {
-    fn get(&self) -> T {
-        return (self.value).clone();
+    fn get<'zr>(&'zr self) -> &'zr T {
+        return &(self.value);
     }
 
     fn make(value: &T) -> Wrap_data<T> {
@@ -35,15 +35,15 @@ impl<T: ::std::clone::Clone + 'static> Wrap_data<T> {
     }
 }
 
-fn accept<T: ::std::clone::Clone + 'static>(d: &Wrap_data<T>) -> T {
+fn accept<'zr, T: ::std::clone::Clone + 'static>(d: &'zr Wrap_data<T>) -> &'zr T {
     return d.get();
 }
 
 fn main() {
     let a: Wrap<String> = Wrap::<String> { data: Wrap_data::<String> { value: String::from("hello"), deep: Wrap_data_deep::<String> { item: String::from("nested") } }, tag: Wrap_tag { n: 2 } };
-    println!("{}", accept::<String>(&a.data));
+    println!("{}", (accept::<String>(&a.data)).as_str());
     let b: Wrap_data<String> = Wrap_data::<String>::make(&(("factory").to_string()));
-    println!("{}", b.get());
+    println!("{}", (b.get()).as_str());
     println!("{}", a.data.deep.item);
     let c: Wrap_tag = Wrap_tag { n: 3 };
     println!("{}", c.n);

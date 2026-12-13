@@ -38,8 +38,8 @@ impl ::std::fmt::Display for K {
     }
 }
 
-fn id<T: ::std::clone::Clone + 'static>(x: &T) -> T {
-    return (*x).clone();
+fn id<'zr, T: ::std::clone::Clone + 'static>(x: &'zr T) -> &'zr T {
+    return x;
 }
 
 fn main() {

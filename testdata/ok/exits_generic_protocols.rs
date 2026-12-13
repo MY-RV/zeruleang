@@ -167,12 +167,12 @@ impl Tag {
 }
 
 impl<T: ::std::clone::Clone + 'static + Named> Box<T> {
-    fn get(&self, ok: bool) -> T {
+    fn get<'zr>(&'zr self, ok: bool) -> &'zr T {
         enum __zr_flow_10<Value, Exit0> {
             Value(Value),
             Exit0(Exit0),
         }
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_10<(), T> {
+        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_10<(), &'zr T> {
             __zr_flow_10::Value({
                 let mut __zr_pending_13: ::std::option::Option<()> = ::std::option::Option::None;
                 enum __zr_flow_14<Value, Exit0> {
@@ -180,14 +180,14 @@ impl<T: ::std::clone::Clone + 'static + Named> Box<T> {
                     Exit0(Exit0),
                 }
                 let __zr_once_18 = crate::zr_rt::Once;
-                let mut __zr_result_19 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_14<(), T> {
+                let mut __zr_result_19 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_14<(), &'zr T> {
                     ::std::mem::drop(__zr_once_18);
                     __zr_flow_14::Value({
                         __zr_pending_13 = ::std::option::Option::Some(());
                         return __zr_flow_14::Exit0({
                             '__zr_blk_15: {
                                 if ok {
-                                    break '__zr_blk_15 (self.value).clone();
+                                    break '__zr_blk_15 &(self.value);
                                 } else {
                                     crate::zr_rt::fail(&("get").to_string());
                                 }
@@ -230,11 +230,11 @@ impl<T: ::std::clone::Clone + 'static + Named> Box<T> {
                     Exit0(Exit0),
                 }
                 let __zr_once_31 = crate::zr_rt::Once;
-                let mut __zr_result_32 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_28<(), T> {
+                let mut __zr_result_32 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_28<(), &'zr T> {
                     ::std::mem::drop(__zr_once_31);
                     __zr_flow_28::Value({
                         __zr_pending_27 = ::std::option::Option::Some(());
-                        return __zr_flow_28::Exit0((self.value).clone());
+                        return __zr_flow_28::Exit0(&(self.value));
                     })
                 }));
                 let __zr_failed_33 = __zr_result_32.is_err();
@@ -353,12 +353,12 @@ impl Pair {
 }
 
 impl<T: ::std::clone::Clone + 'static> Reader<T> {
-    fn __zr_call(&self, ok: bool) -> T {
+    fn __zr_call<'zr>(&'zr self, ok: bool) -> &'zr T {
         enum __zr_flow_72<Value, Exit0> {
             Value(Value),
             Exit0(Exit0),
         }
-        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_72<(), T> {
+        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_72<(), &'zr T> {
             __zr_flow_72::Value({
                 let mut __zr_pending_75: ::std::option::Option<()> = ::std::option::Option::None;
                 enum __zr_flow_76<Value, Exit0> {
@@ -366,14 +366,14 @@ impl<T: ::std::clone::Clone + 'static> Reader<T> {
                     Exit0(Exit0),
                 }
                 let __zr_once_80 = crate::zr_rt::Once;
-                let mut __zr_result_81 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_76<(), T> {
+                let mut __zr_result_81 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_76<(), &'zr T> {
                     ::std::mem::drop(__zr_once_80);
                     __zr_flow_76::Value({
                         __zr_pending_75 = ::std::option::Option::Some(());
                         return __zr_flow_76::Exit0({
                             '__zr_blk_77: {
                                 if ok {
-                                    break '__zr_blk_77 (self.value).clone();
+                                    break '__zr_blk_77 &(self.value);
                                 } else {
                                     crate::zr_rt::fail(&("call").to_string());
                                 }
@@ -410,7 +410,7 @@ impl<T: ::std::clone::Clone + 'static> Reader<T> {
             },
             Err(__zr_tmp_86) => {
                 let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_86.as_ref()) };
-                return (self.value).clone();
+                return &(self.value);
             },
         }
     }
@@ -445,12 +445,12 @@ impl ::std::ops::Drop for Pair {
     fn drop(&mut self) { self.__zr_dispose2(); }
 }
 
-fn pick<T: ::std::clone::Clone + 'static>(x: &T, ok: bool) -> T {
+fn pick<'zr, T: ::std::clone::Clone + 'static>(x: &'zr T, ok: bool) -> &'zr T {
     enum __zr_flow_87<Value, Exit0> {
         Value(Value),
         Exit0(Exit0),
     }
-    match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_87<(), T> {
+    match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_87<(), &'zr T> {
         __zr_flow_87::Value({
             let mut __zr_pending_90: ::std::option::Option<()> = ::std::option::Option::None;
             enum __zr_flow_91<Value, Exit0> {
@@ -458,14 +458,14 @@ fn pick<T: ::std::clone::Clone + 'static>(x: &T, ok: bool) -> T {
                 Exit0(Exit0),
             }
             let __zr_once_95 = crate::zr_rt::Once;
-            let mut __zr_result_96 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_91<(), T> {
+            let mut __zr_result_96 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_91<(), &'zr T> {
                 ::std::mem::drop(__zr_once_95);
                 __zr_flow_91::Value({
                     __zr_pending_90 = ::std::option::Option::Some(());
                     return __zr_flow_91::Exit0({
                         '__zr_blk_92: {
                             if ok {
-                                break '__zr_blk_92 (*x).clone();
+                                break '__zr_blk_92 x;
                             } else {
                                 crate::zr_rt::fail(&("pick").to_string());
                             }
@@ -502,7 +502,7 @@ fn pick<T: ::std::clone::Clone + 'static>(x: &T, ok: bool) -> T {
         },
         Err(__zr_tmp_101) => {
             let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_101.as_ref()) };
-            return (*x).clone();
+            return x;
         },
     }
 }
@@ -570,10 +570,10 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let r#box: Box<Tag> = Box::<Tag> { value: Tag { text: String::from("box") } };
-    let tag: Tag = r#box.get(false);
+    let tag = r#box.get(false);
     println!("{}", tag.name());
-    println!("{}", pick::<String>(&(("genérico").to_string()), false));
-    println!("{}", (match &(render::<Tag>(&(tag), false)) { Ok(__zr_view_108) => *__zr_view_108, Err(__zr_owned_109) => &**__zr_owned_109 }));
+    println!("{}", __zr_concrete_27("genérico", false));
+    println!("{}", (match &(render::<Tag>(tag, false)) { Ok(__zr_view_108) => *__zr_view_108, Err(__zr_owned_109) => &**__zr_owned_109 }));
     let named: ::std::boxed::Box<dyn Named> = make(true);
     println!("{}", (match &(Named::name(::std::convert::AsRef::<dyn Named>::as_ref(&named))) { Ok(__zr_view_110) => *__zr_view_110, Err(__zr_owned_111) => &**__zr_owned_111 }));
     let status: ::std::boxed::Box<dyn Ready> = ready(true);
@@ -616,7 +616,7 @@ fn zr_main() {
         }
     };
     let reader: Reader<String> = Reader::<String> { value: String::from("protocolo") };
-    println!("{}", reader.__zr_call(false));
+    println!("{}", (reader.__zr_call(false)).as_str());
     {
         '__zr_blk_123: {
             let mut __zr_live_124: crate::zr_rt::Live<Lease<String>> = crate::zr_rt::Live(::std::option::Option::None);
@@ -768,4 +768,66 @@ fn zr_main() {
             },
         }
     };
+}
+
+pub(crate) fn __zr_concrete_27<'zr>(x: &'zr str, ok: bool) -> &'zr str {
+    enum __zr_flow_182<Value, Exit0> {
+        Value(Value),
+        Exit0(Exit0),
+    }
+    match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_182<(), &'zr str> {
+        __zr_flow_182::Value({
+            let mut __zr_pending_185: ::std::option::Option<()> = ::std::option::Option::None;
+            enum __zr_flow_186<Value, Exit0> {
+                Value(Value),
+                Exit0(Exit0),
+            }
+            let __zr_once_190 = crate::zr_rt::Once;
+            let mut __zr_result_191 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_186<(), &'zr str> {
+                ::std::mem::drop(__zr_once_190);
+                __zr_flow_186::Value({
+                    __zr_pending_185 = ::std::option::Option::Some(());
+                    return __zr_flow_186::Exit0({
+                        '__zr_blk_187: {
+                            if ok {
+                                break '__zr_blk_187 x;
+                            } else {
+                                crate::zr_rt::fail(&("pick").to_string());
+                            }
+                        }
+                    });
+                })
+            }));
+            let __zr_failed_192 = __zr_result_191.is_err();
+            let mut __zr_cleanup_result_193: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+            if let ::std::option::Option::Some(()) = __zr_pending_185.take() {
+                crate::zr_rt::cleanup(&mut __zr_cleanup_result_193, __zr_failed_192, || {
+                    println!("pick defer");
+                });
+            }
+            if let ::std::result::Result::Err(__zr_cleanup_failure_194) = __zr_cleanup_result_193 { __zr_result_191 = ::std::result::Result::Err(__zr_cleanup_failure_194); }
+            match __zr_result_191 {
+                Ok(__zr_flow_186::Value(__zr_tmp_188)) => {
+                    unreachable!()
+                },
+                Ok(__zr_flow_186::Exit0(__zr_tmp_188)) => {
+                    return __zr_flow_182::Exit0(__zr_tmp_188);
+                },
+                Err(__zr_tmp_189) => {
+                    ::std::panic::resume_unwind(__zr_tmp_189)
+                },
+            }
+        })
+    })) {
+        Ok(__zr_flow_182::Value(__zr_tmp_195)) => {
+            unreachable!()
+        },
+        Ok(__zr_flow_182::Exit0(__zr_tmp_195)) => {
+            return __zr_tmp_195;
+        },
+        Err(__zr_tmp_196) => {
+            let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_196.as_ref()) };
+            return x;
+        },
+    }
 }

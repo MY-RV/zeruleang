@@ -205,8 +205,8 @@ fn pos() -> i32 {
     return 0;
 }
 
-fn leer<T: ::std::clone::Clone + 'static>(dato: &T) -> T {
-    return (*dato).clone();
+fn leer<'zr, T: ::std::clone::Clone + 'static>(dato: &'zr T) -> &'zr T {
+    return dato;
 }
 
 fn fabricar() -> Datos {
@@ -224,7 +224,7 @@ fn zr_main() {
     enviar("hola", ajustes.urgente, ajustes.intentos, 5);
     { let __zr_tmp_0 = "otra"; let __zr_spread_18 = crear(); let __zr_tmp_1 = __zr_spread_18.urgente; let __zr_tmp_2 = __zr_spread_18.intentos; let __zr_tmp_3 = 6; enviar(__zr_tmp_0, __zr_tmp_1, __zr_tmp_2, __zr_tmp_3) };
     let lista: Vec<Datos> = vec![fabricar()];
-    println!("{}", { let __zr_spread_19 = pos(); let __zr_tmp_4 = &((lista)[(__zr_spread_19) as usize].dato); leer::<String>(__zr_tmp_4) });
+    println!("{}", { let __zr_spread_19 = pos(); let __zr_tmp_4 = &((lista)[(__zr_spread_19) as usize].dato); (leer::<String>(__zr_tmp_4)).as_str() });
     let v: String = { let __zr_spread_20 = fabricar(); let __zr_tmp_5 = &__zr_spread_20.dato; (vista(__zr_tmp_5)).to_owned() };
     println!("{}", v);
 }

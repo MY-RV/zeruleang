@@ -45,8 +45,8 @@ impl ::std::cmp::PartialEq for Code {
     fn eq(&self, other: &Self) -> bool { self.__zr_eq(other) }
 }
 
-fn max<T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd>(a: &T, b: &T) -> T {
-    return if { let __zr_tmp_0 = &a; let __zr_tmp_1 = &b; __zr_tmp_1 < __zr_tmp_0 } { (*a).clone() } else { (*b).clone() };
+fn max<'zr, T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd>(a: &'zr T, b: &'zr T) -> &'zr T {
+    return if { let __zr_tmp_0 = &a; let __zr_tmp_1 = &b; __zr_tmp_1 < __zr_tmp_0 } { a } else { b };
 }
 
 fn equal<T: ::std::clone::Clone + 'static + ::std::cmp::PartialEq>(a: &T, b: &T) -> bool {
@@ -54,8 +54,12 @@ fn equal<T: ::std::clone::Clone + 'static + ::std::cmp::PartialEq>(a: &T, b: &T)
 }
 
 fn main() {
-    let a: Rank = max::<Rank>(&(Rank { n: 2 }), &(Rank { n: 7 }));
+    let a: Rank = max::<Rank>(&(Rank { n: 2 }), &(Rank { n: 7 })).clone();
     println!("{}", a.n);
     println!("{}", equal::<Code>(&(Code { n: 3 }), &(Code { n: 3 })));
-    println!("{}", max::<String>(&(("a").to_string()), &(("z").to_string())));
+    println!("{}", __zr_concrete_4("a", "z"));
+}
+
+pub(crate) fn __zr_concrete_4<'zr>(a: &'zr str, b: &'zr str) -> &'zr str {
+    return if a > b { a } else { b };
 }

@@ -1,6 +1,6 @@
 interface Getter { get(): text }
 struct Box<T> { value: T }
-Box<T>.get(): T => this.value // WARNING: this.value se clona
+Box<T>.get(): T => this.value
 show<T: Getter>(x: T): text => x.get()
 main() {
  b := Box { value: "text" }

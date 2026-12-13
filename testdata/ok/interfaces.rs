@@ -58,7 +58,7 @@ pub(crate) trait Duplicate: 'static {
     fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Duplicate>;
     fn __zr_tmp_7(&self) -> &dyn Duplicate;
     fn __zr_tmp_8(&mut self) -> &mut dyn Duplicate;
-    fn duplicate(&self) -> ::std::boxed::Box<dyn Duplicate>;
+    fn duplicate<'zr>(&'zr self) -> ::std::result::Result<&'zr dyn Duplicate, ::std::boxed::Box<dyn Duplicate>>;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn Duplicate> {
     fn clone(&self) -> Self { self.__zr_tmp_6() }
@@ -67,7 +67,7 @@ impl Duplicate for ::std::boxed::Box<dyn Duplicate> {
     fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Duplicate> { Duplicate::__zr_tmp_6(&**self) }
     fn __zr_tmp_7(&self) -> &dyn Duplicate { &**self }
     fn __zr_tmp_8(&mut self) -> &mut dyn Duplicate { &mut **self }
-    fn duplicate(&self) -> ::std::boxed::Box<dyn Duplicate> { Duplicate::duplicate(&**self) }
+    fn duplicate<'zr>(&'zr self) -> ::std::result::Result<&'zr dyn Duplicate, ::std::boxed::Box<dyn Duplicate>> { Duplicate::duplicate(&**self) }
 }
 
 pub(crate) trait Cheaper: 'static {
@@ -170,7 +170,7 @@ impl Duplicate for Item {
     fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Duplicate> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_7(&self) -> &dyn Duplicate { self }
     fn __zr_tmp_8(&mut self) -> &mut dyn Duplicate { self }
-    fn duplicate(&self) -> ::std::boxed::Box<dyn Duplicate> { Item::duplicate(self) }
+    fn duplicate<'zr>(&'zr self) -> ::std::result::Result<&'zr dyn Duplicate, ::std::boxed::Box<dyn Duplicate>> { ::std::result::Result::Err(Item::duplicate(self)) }
 }
 
 impl Cheaper for Cost {
@@ -181,7 +181,7 @@ impl Cheaper for Cost {
     fn label<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err(Cost::label(self)) }
 }
 
-fn dup<__zr_tmp_12: Duplicate + ?Sized>(x: &__zr_tmp_12) -> ::std::boxed::Box<dyn Duplicate> {
+fn dup<'zr, __zr_tmp_12: Duplicate + ?Sized>(x: &'zr __zr_tmp_12) -> ::std::result::Result<&'zr dyn Duplicate, ::std::boxed::Box<dyn Duplicate>> {
     return Duplicate::duplicate(x);
 }
 
@@ -197,8 +197,8 @@ fn forward<'zr, __zr_tmp_15: Named + ?Sized>(x: &'zr __zr_tmp_15) -> ::std::resu
     return show(x);
 }
 
-fn keep<__zr_tmp_16: Named + ?Sized>(x: &__zr_tmp_16) -> ::std::boxed::Box<dyn Named> {
-    return x.__zr_tmp_0();
+fn keep<'zr, __zr_tmp_16: Named + ?Sized>(x: &'zr __zr_tmp_16) -> &'zr dyn Named {
+    return (x).__zr_tmp_1();
 }
 
 fn same<__zr_tmp_17: Cheaper + ?Sized>(x: &__zr_tmp_17, other: &Cost) -> bool {
@@ -222,11 +222,11 @@ fn zr_main() {
     let h: Holder = Holder { item: ::std::boxed::Box::new(User { name: String::from("field") }) };
     let copy: Holder = h.clone();
     println!("{}", (match &(Named::describe(::std::convert::AsRef::<dyn Named>::as_ref(&(copy.item)))) { Ok(__zr_view_26) => *__zr_view_26, Err(__zr_owned_27) => &**__zr_owned_27 }));
-    let owned: ::std::boxed::Box<dyn Named> = keep(&j);
-    println!("{}", (match &(Named::describe(::std::convert::AsRef::<dyn Named>::as_ref(&owned))) { Ok(__zr_view_28) => *__zr_view_28, Err(__zr_owned_29) => &**__zr_owned_29 }));
+    let owned = (keep(&j)).__zr_tmp_1();
+    println!("{}", (match &(Named::describe(owned)) { Ok(__zr_view_28) => *__zr_view_28, Err(__zr_owned_29) => &**__zr_owned_29 }));
     println!("{}", same(&(Cost { amount: 3 }), &(Cost { amount: 3 })));
-    let d: ::std::boxed::Box<dyn Duplicate> = dup(&(Item { value: 7 }));
+    let d: ::std::boxed::Box<dyn Duplicate> = (match dup(&(Item { value: 7 })) { Ok(__zr_view_30) => (__zr_view_30).__zr_tmp_6(), Err(__zr_owned_31) => __zr_owned_31 });
     let costs: Vec<::std::boxed::Box<dyn Cheaper>> = vec![::std::boxed::Box::new(Cost { amount: 4 })];
-    println!("{}", (match &(Cheaper::label(::std::convert::AsRef::<dyn Cheaper>::as_ref(&((costs)[(0) as usize])))) { Ok(__zr_view_30) => *__zr_view_30, Err(__zr_owned_31) => &**__zr_owned_31 }));
-    println!("{}", (match &(costLabel(::std::convert::AsRef::<dyn Cheaper>::as_ref(&((costs)[(0) as usize])))) { Ok(__zr_view_32) => *__zr_view_32, Err(__zr_owned_33) => &**__zr_owned_33 }));
+    println!("{}", (match &(Cheaper::label(::std::convert::AsRef::<dyn Cheaper>::as_ref(&((costs)[(0) as usize])))) { Ok(__zr_view_32) => *__zr_view_32, Err(__zr_owned_33) => &**__zr_owned_33 }));
+    println!("{}", (match &(costLabel(::std::convert::AsRef::<dyn Cheaper>::as_ref(&((costs)[(0) as usize])))) { Ok(__zr_view_34) => *__zr_view_34, Err(__zr_owned_35) => &**__zr_owned_35 }));
 }

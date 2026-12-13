@@ -653,6 +653,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			for i, method := range iface.MethodSets[owner] {
 				want := iface.Methods[i].ReturnBorrow
 				origin := methodOrigin(method)
+				// Conformance may have cached a specialized method before its
+				// body had a stable set of return origins.
+				method.ReturnBorrow = origin.ReturnBorrow
 				if want != nil && method.ReturnBorrow.ForSignature(want) != method.ReturnBorrow && !warned[origin] {
 					warned[origin] = true
 					if d := funcDecls[origin]; d != nil {

@@ -27,7 +27,7 @@ main() {
  things: Named[] = [Job { name: "mixed-one" }, Box { item: Job { name: "mixed-box" } }]
  describeAll(things)
  stdo.line(ready(j))
- s := max(Score { n: 2 }, Score { n: 7 })
+ s := max(Score { n: 2 }, Score { n: 7 }) // WARNING: el resultado sobrevive a su origen
  stdo.line(render(s))
  printable: Textual = Score { n: 8 }
  stdo.line(printable)

@@ -74,7 +74,7 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let r#box: Box<String> = Box::<String> { value: String::from("extensión") };
-    println!("{}", crate::ops_ext::ZrExtensionRecover::recover(&(r#box), false));
+    println!("{}", (crate::ops_ext::ZrExtensionRecover::recover(&(r#box), false)).as_str());
 }
 
 mod model {
@@ -89,15 +89,15 @@ mod ops_ext {
     use crate::model::Box;
 
     pub(crate) trait ZrExtensionRecover<T: ::std::clone::Clone + 'static> {
-        fn recover(&self, ok: bool) -> T;
+        fn recover<'zr>(&'zr self, ok: bool) -> &'zr T;
     }
     impl<T: ::std::clone::Clone + 'static> ZrExtensionRecover<T> for Box<T> {
-        fn recover(&self, ok: bool) -> T {
+        fn recover<'zr>(&'zr self, ok: bool) -> &'zr T {
             enum __zr_flow_0<Value, Exit0> {
                 Value(Value),
                 Exit0(Exit0),
             }
-            match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_0<(), T> {
+            match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_0<(), &'zr T> {
                 __zr_flow_0::Value({
                     let mut __zr_pending_3: ::std::option::Option<()> = ::std::option::Option::None;
                     enum __zr_flow_4<Value, Exit0> {
@@ -105,14 +105,14 @@ mod ops_ext {
                         Exit0(Exit0),
                     }
                     let __zr_once_8 = crate::zr_rt::Once;
-                    let mut __zr_result_9 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_4<(), T> {
+                    let mut __zr_result_9 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_4<(), &'zr T> {
                         ::std::mem::drop(__zr_once_8);
                         __zr_flow_4::Value({
                             __zr_pending_3 = ::std::option::Option::Some(());
                             return __zr_flow_4::Exit0({
                                 '__zr_blk_5: {
                                     if ok {
-                                        break '__zr_blk_5 (self.value).clone();
+                                        break '__zr_blk_5 &(self.value);
                                     } else {
                                         crate::zr_rt::fail(&("ext").to_string());
                                     }
@@ -149,7 +149,7 @@ mod ops_ext {
                 },
                 Err(__zr_tmp_14) => {
                     let mut e = crate::ZrError { msg: crate::zr_rt::message(__zr_tmp_14.as_ref()) };
-                    return (self.value).clone();
+                    return &(self.value);
                 },
             }
         }

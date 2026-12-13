@@ -31,8 +31,9 @@ type Task struct {
 func (e *Task) Type() Type { return e.T }
 
 type TaskJoin struct {
-	X      Expr
-	Repeat bool
+	X        Expr
+	Repeat   bool
+	Borrowed bool
 }
 
 func (e *TaskJoin) Type() Type {

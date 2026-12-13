@@ -567,7 +567,18 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	}
 	if op == "=" {
 		val = c.keepReturnedView(vi.v, val, s.Value.ExprPos())
-		if vi.v.IsView {
+		view, _ := c.viewOf(val)
+		if !vi.v.IsView && view != nil && !view.Mutable && !vi.v.Param {
+			vi.v.InitiallyOwned, vi.v.MixedView = true, true
+		}
+		if vi.v.InitiallyOwned {
+			if c.bindView(vi.v, val, s.Value.ExprPos()) {
+				val = &ir.ViewValue{X: val, Mixed: view.Mixed}
+			} else {
+				delete(c.st.viewLoans, vi.v)
+				val = c.consume(val, id.Name, s.Value.ExprPos())
+			}
+		} else if vi.v.IsView {
 			if !c.bindView(vi.v, val, s.Value.ExprPos()) {
 				var loans []loan
 				if v, path := place(val); v != nil {
@@ -837,7 +848,13 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 						}
 						c.cursorSourceVisible(dep, c.scope, s.Pos)
 					}
-					out.Iter = c.consumeCursor(out.Iter, "el for", s.Pos)
+					if view, _ := c.viewOf(out.Iter); view != nil && out.Iter.Type().Kind() == ir.KIterator {
+						if !out.Iter.Type().(*ir.Iterator).Iterable {
+							out.Iter = c.implicitCopy(out.Iter, s.Pos, "el recorrido necesita avanzar un cursor propio")
+						}
+					} else {
+						out.Iter = c.consumeCursor(out.Iter, "el for", s.Pos)
+					}
 					out.Next = c.method(out.Iter.Type(), "next", false)
 					c.iterationVisible(out.Iter.Type(), false, s.Pos)
 				}

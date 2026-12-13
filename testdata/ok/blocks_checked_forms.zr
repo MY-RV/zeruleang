@@ -1,7 +1,7 @@
 struct Counter { n: i8 }
 &Counter.bump(): i8 { this.n += 100i8; return# this.n }
 struct Box<T> { v: T }
-Box<T>.get(ok: bool): T { if !ok { raise "get" }; return this.v } // WARNING: this.v se clona
+Box<T>.get(ok: bool): T { if !ok { raise "get" }; return this.v }
 pick<T>(x: T, ok: bool): T { if !ok { raise "pick" }; return x }
 cleanup(): i32 { defer# { raise "cleanup" }; return# 2 }
 main() {

@@ -811,10 +811,10 @@ async fn zr_main() {
     println!("{}", (reraised).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }
 
-fn id<T: ::std::clone::Clone + 'static + Send + Sync>(x: &T) -> T {
+fn id<'zr, T: ::std::clone::Clone + 'static + Send + Sync>(x: &'zr T) -> &'zr T {
     let __zr_call_origin_51 = crate::zr_rt::arrow_origin();
     let __zr_origin_52 = crate::zr_rt::Origin::enter(__zr_call_origin_51);
-    return (*x).clone();
+    return x;
 }
 
 impl crate::zr_rt::WorkerPool { const SYNC_CALLBACKS: bool = false; }

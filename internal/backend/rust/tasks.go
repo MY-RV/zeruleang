@@ -71,6 +71,11 @@ func (e *emitter) taskSupport() {
 		code = strings.ReplaceAll(code, "// RESTORE_ORIGIN", "this.origin = CURRENT_ORIGIN.with(|c| c.replace(previous));")
 	}
 	e.runtimeLines(code)
+	if e.borrowedTaskWait {
+		e.line("impl<T> Task<T> {")
+		e.line("    pub(crate) async fn wait_borrowed(&self) -> Result<T, super::%s> { self.poll_result(Option::take).await }", e.errorType)
+		e.line("}")
+	}
 	if e.taskRuntime == "std" {
 		e.runtimeLines(stdTaskRuntime)
 	} else {

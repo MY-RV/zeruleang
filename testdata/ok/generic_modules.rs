@@ -7,8 +7,8 @@ use crate::lib::max as greater;
 
 fn main() {
     let b: Crate<String> = Crate::<String>::new(&(("hola").to_string()));
-    println!("{}", b.get());
-    println!("{}", crate::lib::max::<i32>(&(3), &(7)));
+    println!("{}", (b.get()).as_str());
+    println!("{}", (*(crate::lib::max::<i32>(&(3), &(7)))));
     let nested: Crate<Crate<i32>> = Crate::<Crate<i32>> { v: Crate::<i32> { v: 9 } };
     println!("{}", nested.v.v);
 }
@@ -25,12 +25,12 @@ mod lib {
             return Box::<T> { v: (*v).clone() };
         }
 
-        pub(crate) fn get(&self) -> T {
-            return (self.v).clone();
+        pub(crate) fn get<'zr>(&'zr self) -> &'zr T {
+            return &(self.v);
         }
     }
 
-    pub(crate) fn max<T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd>(a: &T, b: &T) -> T {
-        return if { let __zr_tmp_0 = &a; let __zr_tmp_1 = &b; __zr_tmp_1 < __zr_tmp_0 } { (*a).clone() } else { (*b).clone() };
+    pub(crate) fn max<'zr, T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd>(a: &'zr T, b: &'zr T) -> &'zr T {
+        return if { let __zr_tmp_0 = &a; let __zr_tmp_1 = &b; __zr_tmp_1 < __zr_tmp_0 } { a } else { b };
     }
 }

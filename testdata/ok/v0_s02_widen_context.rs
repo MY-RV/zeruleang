@@ -205,8 +205,8 @@ mod zr_rt {
     }
 }
 
-fn echo<T: ::std::clone::Clone + 'static>(x: &T) -> T {
-    return (*x).clone();
+fn echo<'zr, T: ::std::clone::Clone + 'static>(x: &'zr T) -> &'zr T {
+    return x;
 }
 
 fn take(n: i64) -> i64 {
@@ -240,7 +240,7 @@ fn zr_main() {
     decimal += f64::from(a);
     println!("{}", decimal);
     println!("{}", take(i64::from(a)));
-    println!("{}", echo::<i64>(&(i64::from(2) + 3i64)));
+    println!("{}", (*(echo::<i64>(&(i64::from(2) + 3i64)))));
     let literal: u8 = 255u8;
     println!("{}", literal + 0u8);
     let optional: Option<i64> = Some(i64::from(a));

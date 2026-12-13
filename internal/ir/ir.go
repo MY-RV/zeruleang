@@ -414,6 +414,7 @@ type Var struct {
 	IsView          bool
 	MutableView     bool
 	MixedView       bool
+	InitiallyOwned  bool // initialized with a value before a later assignment borrows
 	CallbackPattern *Function
 	Generic         bool
 	Mode            string // "" préstamo, "&" exclusivo, "*" valor

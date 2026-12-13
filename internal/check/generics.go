@@ -26,12 +26,26 @@ type variadicReferences struct {
 
 // A function value uses the same slice ABI as an ordinary arrow. Recheck its
 // source with substituted types instead of allocating an adapter slice.
-func (c *checker) variadicFunctionReference(fn *ir.Func) *ir.Func {
+func (c *checker) concreteFunctionReference(fn *ir.Func) *ir.Func {
 	needsHelper := false
 	for _, p := range fn.Params {
 		needsHelper = needsHelper || p.VariadicGeneric && p.VariadicMode != "*"
 	}
-	if !needsHelper || fn.Origin == nil || len(fn.TypeArgs) == 0 {
+	if fn.ReturnBorrow != nil {
+		for _, source := range fn.ReturnBorrow.Sources {
+			if source >= 0 && fn.Params[source].Generic && fn.Params[source].Type.Kind() != ir.KTypeParam {
+				needsHelper = true
+			}
+		}
+	}
+	if !needsHelper {
+		return fn
+	}
+	return c.concreteFunction(fn)
+}
+
+func (c *checker) concreteFunction(fn *ir.Func) *ir.Func {
+	if fn.Origin == nil || len(fn.TypeArgs) == 0 {
 		return fn
 	}
 	refs := c.variadicRefs
@@ -44,7 +58,14 @@ func (c *checker) variadicFunctionReference(fn *ir.Func) *ir.Func {
 		return fn
 	}
 	helper := *fn
-	helper.Name, helper.Vis = owner.freshName("variadic_ref"), "itn"
+	name := "concrete"
+	for _, param := range fn.Params {
+		if param.VariadicGeneric {
+			name = "variadic_ref"
+			break
+		}
+	}
+	helper.Name, helper.Vis = owner.freshName(name), "itn"
 	helper.Origin, helper.TypeArgs, helper.TypeParams = nil, nil, nil
 	helper.TypeParams = freeTypeParams(fn.TypeArgs)
 	helper.Params = nil

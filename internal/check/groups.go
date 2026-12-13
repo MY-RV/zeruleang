@@ -865,6 +865,9 @@ func (c *checker) parameterDefault(fn *ir.Func, slot, field int, e syntax.Expr, 
 	if len(inputs) == 0 {
 		return c.emitDefault(owner, e, t, x)
 	}
+	if source, ok := x.(*ir.VarRef); ok && len(inputs) == 1 && source.Var == inputs[0] && extendedViewType(t) {
+		return args[0]
+	}
 	return &ir.Call{Func: owner.defaultHelper(e, t, inputs, x), Args: args}
 }
 

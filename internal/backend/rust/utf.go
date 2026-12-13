@@ -52,6 +52,10 @@ func (e *emitter) utfView(x ir.Expr) string {
 		if x.Func.ReturnBorrow != nil {
 			return e.expr(x, view)
 		}
+	case *ir.Invoke:
+		if x.T.ReturnBorrow != nil {
+			return e.expr(x, view)
+		}
 	case *ir.ViewValue:
 		return e.utfView(x.X)
 	case *ir.ViewBlock:

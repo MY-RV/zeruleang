@@ -1,7 +1,7 @@
 struct Record { pair: (text, i32); entries: (text, i32)[] }
 pair(): text, i32 { return "return", 2 }
 nested(): (text, text), i32 { return ("left", "right"), 3 }
-identity<T>(value: (T, i32)): T { return value.0 } // WARNING: value.0 se clona
+identity<T>(value: (T, i32)): T { return value.0 }
 main() {
  p := ("ana", 30)
  stdo.line("{p.0}:{p.1}")

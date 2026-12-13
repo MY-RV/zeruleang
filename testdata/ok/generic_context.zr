@@ -5,7 +5,7 @@ Box<T>.copy(): Box<T> { return Box<T> { value } } // WARNING: this.value se clon
 main() {
   n: i64 = id(1)
   nested: i64 = id(id(2))
-  b: Box<i64> = id(Box { value: 3 })
+  b: Box<i64> = id(Box { value: 3 }) // WARNING: el resultado sobrevive a su origen
   c := max(1, 2i64)
   stdo.line("{n}/{nested}/{b.value}/{c}")
   copy := b.copy()

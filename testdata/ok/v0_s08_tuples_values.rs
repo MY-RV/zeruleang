@@ -36,8 +36,8 @@ fn nested() -> ((String, String), i32) {
     return ((String::from("left"), String::from("right")), 3);
 }
 
-fn identity<T: ::std::clone::Clone + 'static>(value: &(T, i32)) -> T {
-    return (value.0).clone();
+fn identity<'zr, T: ::std::clone::Clone + 'static>(value: &'zr (T, i32)) -> &'zr T {
+    return &(value.0);
 }
 
 fn main() { zr_rt::run(zr_main) }
@@ -51,12 +51,12 @@ fn zr_main() {
     println!("{}:{}:{}", n.0.0, n.0.1, n.1);
     let (a, b) = pair();
     println!("{}:{}", a, b);
-    let __zr_tuple_5: ((String, String), i32) = nested();
-    let (mut left, mut right, mut count) = (__zr_tuple_5.0.0, __zr_tuple_5.0.1, __zr_tuple_5.1);
+    let __zr_tuple_12: ((String, String), i32) = nested();
+    let (mut left, mut right, mut count) = (__zr_tuple_12.0.0, __zr_tuple_12.0.1, __zr_tuple_12.1);
     println!("{}:{}:{}", left, right, count);
     for i in 0..2 {
-        let __zr_tuple_7: ((String, String), i32) = nested();
-        (left, right, count) = (__zr_tuple_7.0.0, __zr_tuple_7.0.1, __zr_tuple_7.1);
+        let __zr_tuple_14: ((String, String), i32) = nested();
+        (left, right, count) = (__zr_tuple_14.0.0, __zr_tuple_14.0.1, __zr_tuple_14.1);
     }
     println!("{}:{}:{}", left, right, count);
     let mut records: Vec<(String, i32)> = vec![(String::from("array"), 6)];
@@ -70,5 +70,5 @@ fn zr_main() {
     let mut record: Record = Record { pair: (String::from("field"), 8), entries: records };
     record.pair.1 = 9;
     println!("{}:{}:{}", record.pair.0, record.pair.1, (record.entries)[(0) as usize].1);
-    println!("{}", identity::<String>(&(("generic").to_string(), 10)));
+    println!("{}", (identity::<String>(&(("generic").to_string(), 10))).as_str());
 }

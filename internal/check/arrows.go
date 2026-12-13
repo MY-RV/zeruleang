@@ -137,7 +137,7 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 	}
 	if borrowed {
 		fn.BorrowedReturn = true
-		fn.ReturnBorrow, _ = ir.SignatureBorrow(nil, fn.Params)
+		fn.ReturnBorrow, fn.CopyBorrowResult = ir.SignatureBorrow(nil, fn.Params)
 	}
 	inner.escaping = inner.arrowEscapes(e.Body)
 	var print ir.Stmt
@@ -196,6 +196,11 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 // A callback with a known source can lend that input. Any other storage
 // belongs to its invocation or captures, so its result must own a copy.
 func (c *checker) arrowResult(x ir.Expr, pos syntax.Pos) ir.Expr {
+	if c.fn.CopyBorrowResult && x.Type().Kind() == ir.KRef {
+		if v, _ := place(x); v != nil && v.Param && v.Mode != "*" {
+			return &ir.Clone{X: x} // the invocation reports the ambiguous origin
+		}
+	}
 	if b := c.fn.ReturnBorrow; b != nil && x.Type() == c.fn.Ret {
 		source := c.fn.Params[b.Sources[0]]
 		v, _ := place(x)
@@ -392,6 +397,21 @@ func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
 		}
 	}
 }
+
+// A callback stored as (T) => T can return &T, but an arbitrary slice
+// of its concrete input cannot be represented by a reference to the container.
+func (c *checker) callbackViewCopy(x ir.Expr, pattern *ir.Function, pos syntax.Pos) {
+	actual, ok := x.Type().(*ir.Function)
+	if !ok || actual.ReturnBorrow == nil || !ir.CallbackViewProjection(pattern, actual.Ret) {
+		return
+	}
+	source := pattern.ReturnBorrow.Sources[0]
+	if pattern.Params[source].Type == pattern.Ret && ir.IsWholeCallbackView(x, source) {
+		return
+	}
+	c.warnf(pos, "la vista del callback se clona si no corresponde al valor entero del parámetro; usa una firma concreta para conservar la vista")
+}
+
 func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 	fn := c.funcs[e.Name]
 	if fn == nil || fn == c.entry {
@@ -430,6 +450,7 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		fn = c.specialize(fn, sub)
 		c.checkCloneArguments(fn, e.Pos)
 	}
+	fn = c.concreteFunctionReference(fn)
 	borrowed := fn.ReturnBorrow != nil && fn.ReturnBorrow.Fields == nil
 	if expected, ok := want.(*ir.Function); ok {
 		borrowed = expected.BorrowedReturn
@@ -441,7 +462,6 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		c.errf(e.Pos, "todavía no: valor de función que devuelve un iterador prestado o que espera; llama la función por su nombre")
 		return bad
 	}
-	fn = c.variadicFunctionReference(fn)
 	return &ir.FuncRef{Line: e.Pos.Line, Col: e.Pos.Col, Func: fn, T: ir.FunctionWithResult(fn.Params, fn.Ret, "", borrowed)}
 }
 
@@ -474,6 +494,14 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 	t, ok := fun.Type().(*ir.Function)
 	if !ok {
 		return nil
+	}
+	// A generic field keeps its declared Rust storage in every instantiation.
+	// An ambiguous signature therefore still owns its result when a concrete
+	// parameter stops borrowing (for example, when T becomes i32).
+	if f, ok := fun.(*ir.FieldRef); ok && f.Field.CallbackPattern != nil && f.Field.CallbackPattern.CopyBorrowResult {
+		signature := *t
+		signature.ReturnBorrow, signature.CopyBorrowResult = nil, true
+		t = &signature
 	}
 	mode := t.Mode
 	if v := root(fun); v != nil && v.Param && capability(v.Mode) > capability(mode) {

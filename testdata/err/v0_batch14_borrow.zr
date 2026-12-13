@@ -1,0 +1,64 @@
+elegir<T>(a: T, b: T, primero: bool): T {
+  if primero { return a }
+  return b
+}
+maximo<T: Ordered>(a: T, b: T): T => a > b ? a : b
+interface Valor { leer(): i32 }
+struct Numero { n: i32 }
+Numero.leer(): i32 => n
+interfaz(x: Valor): Valor => x
+iterador(x: Iterator<i32>): Iterator<i32> => x
+usar(x: Iterator<i32>) {}
+fachada(x: Async<i32>): Async<i32> => x
+modificar(t: &Async<i32>) {}
+llave(k: ref i32): ref i32 => k
+genericos() {
+  a := "a"
+  b := "b"
+  vista := elegir(a, b, false)
+  a.push("!") // ERROR: a tiene una vista prestada activa
+  b.push("!") // ERROR: b tiene una vista prestada activa
+  stdo.line(vista)
+  mayor := maximo(a, b)
+  b.push("!") // ERROR: b tiene una vista prestada activa
+  stdo.line(mayor)
+}
+dinamico() {
+  a := Numero { n: 1 }
+  vista := interfaz(a)
+  a.n += 1 // ERROR: a tiene una vista prestada activa
+  stdo.line(vista.leer())
+  otra: Valor = Numero { n: 0 }
+  otra = interfaz(a)
+  a.n += 8 // ERROR: a tiene una vista prestada activa
+  stdo.line(otra.leer())
+}
+cursor(a: &Iterator<i32>) {
+  vista := iterador(a)
+  a.next() // ERROR: a tiene una vista prestada activa
+  usar(vista)
+}
+tareas(a: &Async<i32>) {
+  vista := fachada(a)
+  modificar(a) // ERROR: a tiene una vista prestada activa
+  vista.wait()
+}
+compartir(a: ref i32) {
+  vista := llave(a)
+  lock(a) { a += 1 } // ERROR: a tiene una vista prestada activa
+  stdo.line(vista === a)
+}
+prestada(t: Async<text>): Async<text> => t
+palabra(): text => "hola"
+esperar() {
+  t := async palabra()
+  prestada(t).wait()
+  t.wait() // ERROR: el resultado de la tarea ya se entregó
+}
+struct Operacion { f: () => i32 }
+temporal() {
+  a := Operacion { f: () => 1 }
+  vista := elegir(a, Operacion { f: () => 2 }, false) // ERROR: el resultado prestado no puede clonarse
+  stdo.line(vista.f())
+}
+main() {}

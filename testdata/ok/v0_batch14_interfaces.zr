@@ -1,0 +1,33 @@
+interface Valor { leer(): i32 }
+struct Numero { n: i32 }
+Numero.leer(): i32 => n
+elegir(a: Valor, b: Valor, primero: bool): Valor {
+  if primero { return a }
+  return b
+}
+borrar(n: Numero): Valor => n
+struct Caja { campo: Numero }
+extraer(c: Caja): Valor => c.campo
+guardar(x: *Valor) => stdo.line(x.leer())
+mostrar(x: Valor) => stdo.line(x.leer())
+identidad(x: Valor): Valor => x
+aplicar(f: (x: Valor) => Valor, x: Valor): Valor => f(x)
+main() {
+  a := Numero { n: 3 }
+  b := Numero { n: 7 }
+  vista := elegir(a, b, false)
+  mostrar(vista)
+  mostrar(aplicar(identidad, vista))
+  copia := elegir(a, Numero { n: 9 }, false) // WARNING: el resultado sobrevive a su origen
+  mostrar(copia)
+  guardar(identidad(b)) // WARNING: necesita un valor propio
+  mostrar(borrar(b))
+  caja := Caja { campo: Numero { n: 11 } }
+  mostrar(extraer(caja))
+  reasignada: Valor = Numero { n: 0 }
+  mostrar(reasignada)
+  reasignada = elegir(a, b, true)
+  mostrar(reasignada)
+  b.n = 12
+  mostrar(b)
+}

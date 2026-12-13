@@ -173,6 +173,11 @@ func (c *checker) coerceIterator(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr 
 		return x
 	}
 	c.iterationVisible(x.Type(), t.Iterable, p)
+	if c.fn != nil && c.fn.Ret == want {
+		if v, _ := place(x); v != nil && (v.Param && v.Mode != "*" || v.IsView) {
+			x = c.implicitCopy(x, p, "el iterador necesita guardar el cursor concreto")
+		}
+	}
 	return &ir.IteratorValue{X: c.consumeCursor(x, "el iterador", p), T: t}
 }
 

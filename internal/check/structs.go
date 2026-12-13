@@ -78,6 +78,7 @@ func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.
 		seen[f.Name] = true
 		x := c.expr(f.Value, field.Type)
 		c.assignable(x, field.Type, f.Value.ExprPos())
+		c.callbackViewCopy(x, field.CallbackPattern, f.Value.ExprPos())
 		x = c.consume(x, "el campo "+f.Name, f.Value.ExprPos())
 		out.Fields = append(out.Fields, ir.FieldValue{Field: field, Value: x})
 	}
@@ -342,7 +343,8 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 	if vi == nil {
 		return false
 	}
-	if v.IsView && !v.MutableView {
+	_, hasLoan := c.st.viewLoans[v]
+	if v.IsView && !v.MutableView && (!v.InitiallyOwned || hasLoan) {
 		c.errf(p, "%s es una vista de lectura; usa clone para modificarla", v.Name)
 		return false
 	}
@@ -420,6 +422,7 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 		val = c.expr(s.Value, c.compoundWant(f.Type(), op))
 	}
 	c.assignable(val, c.compoundWant(f.Type(), op), s.Value.ExprPos())
+	c.callbackViewCopy(val, f.Field.CallbackPattern, s.Value.ExprPos())
 	val = c.compoundValue(f.Type(), op, val, s.Value.ExprPos())
 	if v != nil {
 		if vi := c.lookup(v.Name); vi != nil {

@@ -168,8 +168,8 @@ fn ready<T: ::std::clone::Clone + 'static + Ready>(x: &T) -> bool {
     return Ready::ready(x);
 }
 
-fn max<T: ::std::clone::Clone + 'static + Ranked>(a: &T, b: &T) -> T {
-    return if Ranked::gt(a, Ranked::rank(b)) { (*a).clone() } else { (*b).clone() };
+fn max<'zr, T: ::std::clone::Clone + 'static + Ranked>(a: &'zr T, b: &'zr T) -> &'zr T {
+    return if Ranked::gt(a, Ranked::rank(b)) { a } else { b };
 }
 
 fn render<T: ::std::clone::Clone + 'static + Textual>(x: &T) -> String {
@@ -187,7 +187,7 @@ fn main() {
     let things: Vec<::std::boxed::Box<dyn Named>> = vec![::std::boxed::Box::new(Job { name: String::from("mixed-one") }), ::std::boxed::Box::new(Box::<Job> { item: Job { name: String::from("mixed-box") } })];
     describeAll::<::std::boxed::Box<dyn Named>>(&(things));
     println!("{}", ready::<Job>(&(j)));
-    let s: Score = max::<Score>(&(Score { n: 2 }), &(Score { n: 7 }));
+    let s: Score = max::<Score>(&(Score { n: 2 }), &(Score { n: 7 })).clone();
     println!("{}", render::<Score>(&(s)));
     let printable: ::std::boxed::Box<dyn Textual> = ::std::boxed::Box::new(Score { n: 8 });
     println!("{}", (match &(Textual::__zr_contract_protocol(::std::convert::AsRef::<dyn Textual>::as_ref(&printable))) { Ok(__zr_view_22) => *__zr_view_22, Err(__zr_owned_23) => &**__zr_owned_23 }));

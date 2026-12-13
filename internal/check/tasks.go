@@ -206,13 +206,16 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 	}
 	repeat := ir.RepeatableTaskResult(recv.Type().(*ir.Async).Elem)
 	c.observeTaskArgument(recv, call.Pos)
+	view, _ := c.viewOf(recv)
 	if !repeat {
 		if v := root(recv); v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
 			c.errf(call.Pos, "wait() necesita el Async por valor; usa un parámetro *Async<T>")
 		}
-		recv = c.consume(recv, "wait()", call.Pos)
+		if view == nil {
+			recv = c.consume(recv, "wait()", call.Pos)
+		}
 	}
-	return &ir.TaskJoin{X: recv, Repeat: repeat}
+	return &ir.TaskJoin{X: recv, Repeat: repeat, Borrowed: view != nil}
 }
 
 func (c *checker) optionFields(value syntax.Expr) []syntax.FieldValue {
@@ -625,10 +628,22 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		var tasks func(ir.Expr) []ir.Expr
 		tasks = func(x ir.Expr) []ir.Expr {
 			switch x := x.(type) {
-			case *ir.Task, *ir.Call:
-				if _, ok := x.Type().(*ir.Async); ok {
-					return []ir.Expr{x}
+			case *ir.Task:
+				return []ir.Expr{x}
+			case *ir.Call, *ir.Invoke:
+				if x.Type().Kind() == ir.KAsync {
+					inputs, own := borrowedTaskInputs(x)
+					var out []ir.Expr
+					for _, input := range inputs {
+						out = append(out, tasks(input)...)
+					}
+					if own {
+						out = append(out, x)
+					}
+					return out
 				}
+			case *ir.ViewValue:
+				return tasks(x.X)
 			case *ir.VarRef:
 				return values[x.Var]
 			case *ir.Transfer:

@@ -14,19 +14,19 @@ impl<T: ::std::clone::Clone + 'static> Box<T> {
     }
 }
 
-fn id<T: ::std::clone::Clone + 'static>(x: &T) -> T {
-    return (*x).clone();
+fn id<'zr, T: ::std::clone::Clone + 'static>(x: &'zr T) -> &'zr T {
+    return x;
 }
 
-fn max<T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd>(a: &T, b: &T) -> T {
-    return if { let __zr_tmp_0 = &a; let __zr_tmp_1 = &b; __zr_tmp_1 < __zr_tmp_0 } { (*a).clone() } else { (*b).clone() };
+fn max<'zr, T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd>(a: &'zr T, b: &'zr T) -> &'zr T {
+    return if { let __zr_tmp_0 = &a; let __zr_tmp_1 = &b; __zr_tmp_1 < __zr_tmp_0 } { a } else { b };
 }
 
 fn main() {
-    let n: i64 = id::<i64>(&(1i64));
-    let nested: i64 = id::<i64>(&(id::<i64>(&(2i64))));
-    let b: Box<i64> = id::<Box<i64>>(&(Box::<i64> { value: 3i64 }));
-    let c: i64 = max::<i64>(&(1i64), &(2i64));
+    let n: i64 = (id::<i64>(&(1i64))).to_owned();
+    let nested: i64 = (id::<i64>(&((id::<i64>(&(2i64))).to_owned()))).to_owned();
+    let b: Box<i64> = id::<Box<i64>>(&(Box::<i64> { value: 3i64 })).clone();
+    let c: i64 = (max::<i64>(&(1i64), &(2i64))).to_owned();
     println!("{}/{}/{}/{}", n, nested, b.value, c);
     let copy: Box<i64> = b.copy();
     println!("{}", copy.value);

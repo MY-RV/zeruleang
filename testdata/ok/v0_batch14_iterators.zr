@@ -1,0 +1,24 @@
+struct Cursor { n: i32 }
+&Cursor.next(): i32? {
+  if n == 0 { return nil }
+  n -= 1
+  return n + 1
+}
+identidad(x: Iterator<i32>): Iterator<i32> => x
+secuencia(x: Iterable<i32>): Iterable<i32> => x
+borrar(x: Cursor): Iterator<i32> => x // WARNING: el iterador necesita guardar el cursor concreto
+main() {
+  cursor: Iterator<i32> = Cursor { n: 2 }
+  vista := identidad(cursor)
+  copia := clone vista
+  stdo.line(copia.next())
+  stdo.line(cursor.next())
+  for n in identidad(cursor) { stdo.line(n) } // WARNING: el recorrido necesita avanzar un cursor propio
+  temporal := identidad(Cursor { n: 6 }) // WARNING: el resultado sobrevive a su origen
+  stdo.line(temporal.next())
+  concreto := Cursor { n: 8 }
+  borrado := borrar(concreto)
+  stdo.line(borrado.next())
+  items: Iterable<i32> = [4, 5]
+  for n in secuencia(items) { stdo.line(n) }
+}

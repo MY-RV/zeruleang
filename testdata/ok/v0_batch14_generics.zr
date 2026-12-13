@@ -1,0 +1,44 @@
+elegir<T>(a: T, b: T, primero: bool): T {
+  if primero { return a }
+  return b
+}
+maximo<T: Ordered>(a: T, b: T): T => a > b ? a : b
+reenviar<T>(a: T, b: T): T {
+  alias := elegir(a, b, false)
+  return alias
+}
+struct Caja<T> { valor: T }
+caja<T>(x: Caja<T>): Caja<T> => x
+extraer<T>(x: Caja<T>): T {
+  original := x
+  alias := caja(original)
+  return alias.valor
+}
+struct Operacion { f: () => i32 }
+separar<T>(a: T, b: T): { izquierda: T, derecha: T } => ({ izquierda: a, derecha: b })
+mixto<T>(a: T, b: *T, primero: bool): T {
+  if primero { return a }
+  return b
+}
+main() {
+  a := "uno"
+  b := "dos"
+  stdo.line(reenviar(a, b))
+  stdo.line(maximo(a, b))
+  copia := elegir(a, a + b, false) // WARNING: el resultado sobrevive a su origen
+  stdo.line(copia)
+  a.push("!")
+  stdo.line(a)
+  x := Operacion { f: () => 3 }
+  y := Operacion { f: () => 6 }
+  op := elegir(x, y, false)
+  stdo.line(op.f())
+  dato := Caja { valor: "campo" }
+  stdo.line(extraer(dato))
+  lados := separar(a, b)
+  stdo.line(lados.izquierda)
+  a.push("!")
+  stdo.line(lados.derecha)
+  num := mixto(7, 8, false)
+  stdo.line(num + 1)
+}

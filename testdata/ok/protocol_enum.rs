@@ -91,8 +91,8 @@ impl ::std::ops::Add<Level> for Level {
     fn add(self, mut other: Level) -> Self::Output { self.__zr_add(other) }
 }
 
-fn max<T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd>(a: &T, b: &T) -> T {
-    return if { let __zr_tmp_6 = &a; let __zr_tmp_7 = &b; __zr_tmp_7 < __zr_tmp_6 } { (*a).clone() } else { (*b).clone() };
+fn max<'zr, T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd>(a: &'zr T, b: &'zr T) -> &'zr T {
+    return if { let __zr_tmp_6 = &a; let __zr_tmp_7 = &b; __zr_tmp_7 < __zr_tmp_6 } { a } else { b };
 }
 
 fn main() {
@@ -100,5 +100,5 @@ fn main() {
     let b: Level = Level::High;
     println!("{}/{}/{}", a, b, { let __zr_tmp_8 = &a; let __zr_tmp_9 = &b; __zr_tmp_8.__zr_eq(*__zr_tmp_9) });
     println!("{}", { let __zr_tmp_10 = &a; let __zr_tmp_11 = &b; __zr_tmp_10.__zr_add(*__zr_tmp_11) });
-    println!("{}", max::<Level>(&(a), &(b)));
+    println!("{}", (*(max::<Level>(&(a), &(b)))));
 }

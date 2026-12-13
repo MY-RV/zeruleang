@@ -49,8 +49,52 @@ func taskReceiptElement(t ir.Type) ir.Type {
 	return nil
 }
 
+// A returned facade observes the same task as its source. A mixed result
+// can also contain a task launched by the callee.
+func borrowedTaskInputs(x ir.Expr) (inputs []ir.Expr, mayOwn bool) {
+	var b *ir.BorrowResult
+	var receiver ir.Expr
+	var args []ir.Expr
+	switch x := x.(type) {
+	case *ir.Call:
+		b, receiver, args = x.Func.ReturnBorrow, x.Receiver, x.Args
+	case *ir.Invoke:
+		b, args = x.T.ReturnBorrow, x.Args
+	}
+	if b == nil || x.Type().Kind() != ir.KAsync {
+		return nil, true
+	}
+	mayOwn = b.Mixed
+	for _, source := range b.Sources {
+		input := receiver
+		if source >= 0 && source < len(args) {
+			input = args[source]
+		}
+		if input != nil && input.Type() == x.Type() {
+			inputs = append(inputs, input)
+		} else {
+			// The task may be a field of this input.
+			mayOwn = true
+		}
+	}
+	return inputs, mayOwn
+}
+
 func (s *state) receipts(x ir.Expr) []taskReceipt {
 	switch x := x.(type) {
+	case *ir.Call, *ir.Invoke:
+		if inputs, own := borrowedTaskInputs(x); len(inputs) != 0 {
+			var out []taskReceipt
+			for _, input := range inputs {
+				out = append(out, s.receipts(input)...)
+			}
+			if own {
+				out = append(out, taskReceipt{origin: x})
+			}
+			return out
+		}
+	case *ir.ViewValue:
+		return s.receipts(x.X)
 	case *ir.Clone:
 		return s.receipts(x.X)
 	case *ir.Transfer:

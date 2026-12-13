@@ -53,6 +53,9 @@ func (e *emitter) viewType(t ir.Type, lifetime string, mixed bool) string {
 	if a, ok := t.(*ir.Array); ok {
 		typ = "[" + e.rustType(a.Elem, false) + "]"
 	}
+	if i, ok := t.(*ir.Interface); ok && i != ir.UTF {
+		typ = "dyn " + e.declarationName(i)
+	}
 	ref := "&" + lifetime + " " + typ
 	if t == ir.UTF {
 		ref = "crate::" + e.textModule + "::UtfView<" + lifetime + ">"
@@ -64,6 +67,17 @@ func (e *emitter) viewType(t ir.Type, lifetime string, mixed bool) string {
 }
 
 func (e *emitter) borrowedValue(x ir.Expr) string {
+	if i, ok := x.Type().(*ir.Interface); ok && i != ir.UTF {
+		if source, ok := x.(*ir.InterfaceValue); ok {
+			return "(" + e.interfaceArgument(source, &ir.Var{Type: i}) + ")." + e.interfaceView(i, false) + "()"
+		}
+		return "(" + e.expr(x, natural) + ")." + e.interfaceView(i, false) + "()"
+	}
+	if _, ok := x.Type().(*ir.TypeParam); ok && ir.IsText(x.Type()) {
+		if ref, ok := x.(*ir.VarRef); ok && !ref.Var.IsView {
+			return "crate::" + e.textModule + "::Source::text_slice(" + e.expr(x, view) + ", 0, " + e.none + ")"
+		}
+	}
 	if x.Type().Kind() == ir.KStruct {
 		switch x.(type) {
 		case *ir.FieldRef, *ir.Index:
@@ -217,7 +231,24 @@ func (e *emitter) adaptGroupViews(code string, g *ir.Group, from, to *ir.BorrowR
 	return "(match " + code + " { " + tupleCode(names) + " => " + tupleCode(values) + " })"
 }
 
+// A generic method lends &T even when its concrete caller expects a
+// slice or a trait object. Normalize it before adapting a mixed result.
+func (e *emitter) concreteReturnView(code string, f *ir.Func) string {
+	if f.Origin == nil || f.Origin.Ret.Kind() != ir.KTypeParam || ir.IsText(f.Origin.Ret) ||
+		f.Ret.Kind() == ir.KTypeParam || !(ir.IsText(f.Ret) || f.Ret.Kind() == ir.KArray || f.Ret.Kind() == ir.KInterface) {
+		return code
+	}
+	if f.ReturnBorrow.Mixed {
+		name := e.fresh("view")
+		return "(" + code + ").map(|" + name + "| " + e.callbackProjection(name, f.Ret) + ")"
+	}
+	return e.callbackProjection("("+code+")", f.Ret)
+}
+
 func (e *emitter) ownView(code string, t ir.Type) string {
+	if i, ok := t.(*ir.Interface); ok && i != ir.UTF {
+		return "(" + code + ")." + e.interfaceClone(i) + "()"
+	}
 	if ir.IsText(t) {
 		return e.textOwned(code, t)
 	}
@@ -240,7 +271,10 @@ func (e *emitter) mixedView(code string, t ir.Type, c ctx, local bool) string {
 	if t == ir.UTF {
 		valueResult = value + ".as_utf()"
 	}
-	if _, generic := t.(*ir.TypeParam); generic {
+	if i, ok := t.(*ir.Interface); ok && i != ir.UTF {
+		valueResult = value + ".as_ref()"
+	}
+	if _, generic := t.(*ir.TypeParam); generic && ir.IsText(t) {
 		valueResult = "crate::" + e.textModule + "::Source::text_slice(" + value + ", 0, " + e.none + ")"
 	}
 	if c == owned {
@@ -314,13 +348,18 @@ func (e *emitter) localView(v *ir.Var, x ir.Expr) string {
 	if !v.MixedView {
 		return e.borrowedValue(x)
 	}
+	if v.InitiallyOwned {
+		if _, borrowed := x.(*ir.ViewValue); !borrowed {
+			return "::std::result::Result::Err(" + e.expr(x, owned) + ")"
+		}
+	}
 	borrowed := false
 	switch x := x.(type) {
 	case *ir.ViewValue:
 		if x.Mixed {
 			return e.expr(x.X, viewStorage)
 		}
-		borrowed = true
+		return "::std::result::Result::Ok(" + e.borrowedValue(x.X) + ")"
 	case *ir.Call:
 		if x.Func.ReturnBorrow != nil {
 			if x.Func.ReturnBorrow.Mixed {
