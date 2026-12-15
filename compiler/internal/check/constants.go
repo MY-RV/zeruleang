@@ -29,6 +29,8 @@ func (c *checker) resolveConstant(v *ir.Constant) {
 	info.active = true
 	defer func() { info.active = false }()
 	if !c.topConstantSyntax(info.syntax.Value) {
+		// Marca la constante como resuelta: cada uso la vuelve a pedir y el error saldría repetido.
+		v.Value = bad
 		return
 	}
 	if c.st == nil {

@@ -81,3 +81,11 @@ func TestFloatLiteralRangeAndIntegerContext(t *testing.T) {
 		}
 	}
 }
+
+// Una constante inválida se informa una sola vez, aunque se use varias veces.
+func TestInvalidConstantReportedOnce(t *testing.T) {
+	_, errs := checkedSource(t, "calc(): i32 => 4\nTAM! := calc()\nmain() {\n  stdo.line(TAM)\n  stdo.line(TAM + 1)\n}\n")
+	if len(errs) != 1 || errs[0].Pos.Line != 2 {
+		t.Fatalf("esperaba un solo error en la línea 2, llegó %v", errs)
+	}
+}
