@@ -6,6 +6,7 @@ import (
 )
 
 type parser struct {
+	stringsByPos       interpolations
 	toks               []Token
 	p                  int
 	errs               *[]Error
@@ -20,9 +21,21 @@ type bail struct{}
 
 // Parse lee un archivo completo.
 func Parse(src string) (*File, []Error) {
+	f, _, errs := ParseWithTokens(src)
+	return f, errs
+}
+
+// ParseWithTokens devuelve también los tokens exteriores para el índice del editor.
+func ParseWithTokens(src string) (*File, []Token, []Error) {
 	var errs []Error
-	toks := Lex(src, Pos{1, 1}, &errs)
-	ps := &parser{toks: toks, errs: &errs, structNames: map[string]bool{}}
+	parts := make(interpolations)
+	toks := lex(src, Pos{1, 1}, &errs, parts)
+	f := parseTokens(toks, parts, &errs)
+	return f, toks, errs
+}
+
+func parseTokens(toks []Token, parts interpolations, errs *[]Error) *File {
+	ps := &parser{toks: toks, errs: errs, structNames: map[string]bool{}, stringsByPos: parts}
 	for i := 0; i+1 < len(toks); i++ {
 
 		if (toks[i].Kind == STRUCT || toks[i].Kind == ENUM) && toks[i+1].Kind == IDENT {
@@ -39,8 +52,7 @@ func Parse(src string) (*File, []Error) {
 			}
 		}
 	}
-	f := ps.file()
-	return f, errs
+	return ps.file()
 }
 
 func (ps *parser) tok() Token { return ps.toks[ps.p] }
@@ -1217,7 +1229,7 @@ func (ps *parser) primary() Expr {
 		return &RuneLit{Pos: t.Pos, Value: t.Text}
 	case STRING:
 		ps.next()
-		return &StringLit{Pos: t.Pos, Parts: ps.stringParts(t.Text, Pos{t.Pos.Line, t.Pos.Col + 1}, t.ContentPositions)}
+		return &StringLit{Pos: t.Pos, Parts: ps.stringParts(t)}
 	case LBRACK:
 		ps.next()
 		oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
@@ -1296,162 +1308,48 @@ func (ps *parser) structLit(t Token) Expr {
 	return x
 }
 
-// stringParts separa "hola {name}!" en partes. raw es el contenido sin comillas y
-// start la posición de su primer byte.
-func (ps *parser) stringParts(raw string, start Pos, positions []Pos) []StrPart {
+func (ps *parser) stringParts(t Token) []StrPart {
 	var parts []StrPart
-	var lit strings.Builder
-	flush := func() {
-		if lit.Len() > 0 {
-			parts = append(parts, StrPart{Lit: lit.String()})
-			lit.Reset()
+	literal := func(s string) bool {
+		value, ok := stringLiteral(s)
+		if value != "" {
+			parts = append(parts, StrPart{Lit: value})
 		}
+		return ok
 	}
-	at := func(i int) Pos {
-		if i < len(positions) {
-			return positions[i]
+	start := 0
+	for _, span := range ps.stringsByPos[t.Pos] {
+		if !literal(t.Text[start:span.open]) {
+			return parts
 		}
-		p := start
-		for j := 0; j < i && j < len(raw); j++ {
-			if raw[j] == '\n' {
-				p.Line++
-				p.Col = 1
-			} else {
-				p.Col++
+		if strings.TrimSpace(t.Text[span.open+1:span.close]) == "" {
+			*ps.errs = append(*ps.errs, Error{Pos: span.pos, Msg: "interpolación vacía {}"})
+		} else {
+			sub := &parser{toks: span.tokens, errs: ps.errs, structNames: ps.structNames, stringsByPos: ps.stringsByPos}
+			if e := sub.interpolatedExpr(); e != nil {
+				parts = append(parts, StrPart{Expr: e})
 			}
 		}
-		return p
+		start = span.close + 1
 	}
-	for i := 0; i < len(raw); {
-		switch raw[i] {
-		case '\\':
-			v, n, _ := escape(raw, i, false)
-			lit.WriteString(v)
-			i += n
-		case '{':
-			if i+1 < len(raw) && raw[i+1] == '{' {
-				i += 2
-				continue
-			}
-			j := matchBrace(raw, i)
-			if j < 0 {
-				return parts
-			}
-			flush()
-			inner := raw[i+1 : j]
-			if strings.TrimSpace(inner) == "" {
-				*ps.errs = append(*ps.errs, Error{Pos: at(i), Msg: "interpolación vacía {}"})
-			} else {
-				var lexicalErrors []Error
-				toks := Lex(inner, at(i+1), &lexicalErrors)
-				// Lex positions in an interpolation span dedented lines; map them back.
-				innerStart := at(i + 1)
-				mapped := make(map[Pos]Pos, len(inner)+1)
-				pos := innerStart
-				for rel := 0; rel <= len(inner); rel++ {
-					mapped[pos] = at(i + 1 + rel)
-					if rel < len(inner) {
-						if inner[rel] == '\n' {
-							pos.Line++
-							pos.Col = 1
-						} else {
-							pos.Col++
-						}
-					}
-				}
-				for k := range toks {
-					if original, ok := mapped[toks[k].Pos]; ok {
-						toks[k].Pos = original
-					}
-					for n, contentPos := range toks[k].ContentPositions {
-						if original, ok := mapped[contentPos]; ok {
-							toks[k].ContentPositions[n] = original
-						}
-					}
-				}
-				sub := &parser{toks: toks, errs: ps.errs, structNames: ps.structNames}
-				func() {
-					defer func() {
-						if r := recover(); r != nil {
-							if _, ok := r.(bail); !ok {
-								panic(r)
-							}
-						}
-					}()
-					e := sub.expr()
-					sub.skipNewlines()
-					if !sub.at(EOF) {
-						sub.fail(sub.tok().Pos, "sobra %s dentro de {…}", describe(sub.tok()))
-					}
-					parts = append(parts, StrPart{Expr: e})
-				}()
-			}
-			i = j + 1
-		case '}':
-			i++
-		default:
-			lit.WriteByte(raw[i])
-			i++
-		}
-	}
-	flush()
+	literal(t.Text[start:])
 	return parts
 }
 
-// matchBrace devuelve el índice de la } que cierra la { en i, o -1.
-func matchBrace(s string, i int) int {
-	depth := 0
-	for j := i; j < len(s); j++ {
-		switch s[j] {
-		case '{':
-			depth++
-		case '}':
-			depth--
-			if depth == 0 {
-				return j
-			}
-		case '"', '\'', '`':
-			j = quotedEnd(s, j)
-			if j < 0 {
-				return -1
-			}
-		case '/':
-			if j+1 < len(s) && s[j+1] == '/' {
-				for j < len(s) && s[j] != '\n' {
-					j++
-				}
-			}
-			if j+1 < len(s) && s[j+1] == '*' {
-				end := strings.Index(s[j+2:], "*/")
-				if end < 0 {
-					return -1
-				}
-				j += end + 3
+func (ps *parser) interpolatedExpr() Expr {
+	defer func() {
+		if r := recover(); r != nil {
+			if _, ok := r.(bail); !ok {
+				panic(r)
 			}
 		}
+	}()
+	e := ps.expr()
+	ps.skipNewlines()
+	if !ps.at(EOF) {
+		ps.fail(ps.tok().Pos, "sobra %s dentro de {…}", describe(ps.tok()))
 	}
-	return -1
-}
-
-// quotedEnd skips a nested literal, including interpolations of its own.
-func quotedEnd(s string, start int) int {
-	delimiter := s[start]
-	for j := start + 1; j < len(s); j++ {
-		if s[j] == '\\' {
-			j++
-			continue
-		}
-		if s[j] == delimiter {
-			return j
-		}
-		if s[j] == '{' && delimiter != '\'' {
-			j = matchBrace(s, j)
-			if j < 0 {
-				return -1
-			}
-		}
-	}
-	return -1
+	return e
 }
 
 func (ps *parser) groupLit() Expr {

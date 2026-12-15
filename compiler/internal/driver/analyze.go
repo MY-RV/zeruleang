@@ -14,6 +14,7 @@ import (
 type Analysis struct {
 	Files       []*syntax.File
 	Sources     map[string]string
+	Tokens      map[string][]syntax.Token // Outer tokens for each source in this snapshot.
 	Diagnostics []syntax.Error
 }
 
@@ -25,6 +26,7 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 		}
 	}()
 	out.Sources = map[string]string{}
+	out.Tokens = map[string][]syntax.Token{}
 	var crates crateImports
 	loaded := map[string]*syntax.File{}
 	var load func(string, string, *projectConfig) *syntax.File
@@ -50,11 +52,12 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 			}
 			src = string(data)
 		}
-		f, errs := syntax.Parse(src)
+		f, tokens, errs := syntax.ParseWithTokens(src)
 		f.Path, f.Package = path, pkg
 		loaded[key] = f
 		out.Files = append(out.Files, f)
 		out.Sources[path] = src
+		out.Tokens[path] = tokens
 		for _, e := range errs {
 			e.File = path
 			out.Diagnostics = append(out.Diagnostics, e)

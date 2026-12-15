@@ -65,9 +65,7 @@ func buildIndex(a driver.Analysis) *index {
 	x.primitives["byte"] = x.primitives["u8"]
 	x.primitives["text"] = x.primitives["utf8"]
 	for _, f := range a.Files {
-		var errs []syntax.Error
-		fi := &fileIndex{ast: f, src: a.Sources[f.Path], global: scope(nil), uses: map[int]binding{}, methods: map[*symbol]map[string]*symbol{}, funcs: map[*syntax.FuncDecl]*symbol{}}
-		fi.tokens = syntax.Lex(fi.src, syntax.Pos{Line: 1, Col: 1}, &errs)
+		fi := &fileIndex{ast: f, src: a.Sources[f.Path], tokens: a.Tokens[f.Path], global: scope(nil), uses: map[int]binding{}, methods: map[*symbol]map[string]*symbol{}, funcs: map[*syntax.FuncDecl]*symbol{}}
 		x.files[f.Path] = fi
 		x.byAST[f] = fi
 		for _, d := range f.Structs {

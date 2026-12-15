@@ -1,6 +1,9 @@
 package syntax
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestStructsAndMethods(t *testing.T) {
 	f, errs := Parse(`Job.describe(): text { return "{this.name}" }
@@ -129,5 +132,117 @@ func TestMalformedLiteralsDoNotPanic(t *testing.T) {
 		if len(errs) == 0 {
 			t.Errorf("accepted malformed %q", src)
 		}
+	}
+}
+
+func TestParserConsumesInterpolationTokens(t *testing.T) {
+	src := `main() { s := "año \{x\} {saludar("hola {nombre}" /* } */)} {id}" }`
+	var errs []Error
+	parts := make(interpolations)
+	toks := lex(src, Pos{1, 1}, &errs, parts)
+	if len(errs) != 0 || len(parts) != 2 {
+		t.Fatalf("strings: %v, errors: %v", parts, errs)
+	}
+	outer := parts[toks[6].Pos]
+	if len(outer) != 2 || len(outer[0].tokens) < 3 {
+		t.Fatalf("interpolations: %+v", outer)
+	}
+	inner := parts[outer[0].tokens[2].Pos]
+	if len(inner) != 1 || inner[0].tokens[0].Text != "nombre" {
+		t.Fatalf("inner interpolation: %+v", inner)
+	}
+	// Si el parser volviera a leer el texto original, obtendría "nombre".
+	inner[0].tokens[0].Text = "otro"
+	f := parseTokens(toks, parts, &errs)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	s := f.Funcs[0].Body.Stmts[0].(*DeclStmt).Value.(*StringLit)
+	if len(s.Parts) != 4 || s.Parts[0].Lit != "año {x} " || s.Parts[3].Expr.(*Ident).Name != "id" {
+		t.Fatalf("parts: %+v", s.Parts)
+	}
+	arg := s.Parts[1].Expr.(*Call).Args[0].(*StringLit)
+	if got := arg.Parts[1].Expr.(*Ident).Name; got != "otro" {
+		t.Fatalf("nested name: %s", got)
+	}
+}
+
+func TestInterpolationUsesFileTypeNames(t *testing.T) {
+	f, toks, errs := ParseWithTokens(`main() { v := "{true ? Point:new() : value()}" }
+struct Point { x: i32 }`)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	if toks[6].Kind != STRING || toks[7].Kind != RBRACE {
+		t.Fatalf("interpolation leaked into outer tokens: %+v", toks)
+	}
+	s := f.Funcs[0].Body.Stmts[0].(*DeclStmt).Value.(*StringLit)
+	if !s.Parts[0].Expr.(*Ternary).A.(*Call).Fun.(*Selector).Associated {
+		t.Fatal("type declared after interpolation was not recognized")
+	}
+}
+
+func TestInterpolationOriginalPositions(t *testing.T) {
+	src := "main() {\n  s := `\n  año {f(\"{nombre}\")}\n  {id}\n  `\n}"
+	f, errs := Parse(src)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	s := f.Funcs[0].Body.Stmts[0].(*DeclStmt).Value.(*StringLit)
+	inner := s.Parts[1].Expr.(*Call).Args[0].(*StringLit)
+	if inner.Parts[0].Expr.ExprPos() != (Pos{3, 13}) || s.Parts[3].Expr.ExprPos() != (Pos{4, 4}) {
+		t.Fatalf("positions after dedent: %v, %v", inner.Parts[0].Expr.ExprPos(), s.Parts[3].Expr.ExprPos())
+	}
+	for _, tt := range []struct {
+		value, msg string
+		col        int
+	}{
+		{"{a @}", "carácter inesperado '@'", 11},
+		{"{  }", "interpolación vacía {}", 8},
+		{"{a + * 2}", "esperaba una expresión, encontré '*'", 13},
+	} {
+		_, errs := Parse("main() {\n  s := `\n  año " + tt.value + "\n  `\n}")
+		if len(errs) != 1 || errs[0].Msg != tt.msg || errs[0].Pos != (Pos{3, tt.col}) {
+			t.Errorf("%s: %v", tt.value, errs)
+		}
+	}
+}
+
+func TestInterpolationRecovery(t *testing.T) {
+	for _, tt := range []struct{ text, want string }{
+		{`{{old}}`, "old"},
+		{`}`, ""},
+		{`\q`, ""},
+		{`start {missing`, ""},
+	} {
+		f, errs := Parse(`main() { s := "` + tt.text + `" }`)
+		if len(errs) == 0 {
+			t.Fatalf("accepted malformed text %q", tt.text)
+		}
+		parts := f.Funcs[0].Body.Stmts[0].(*DeclStmt).Value.(*StringLit).Parts
+		if tt.want == "" && len(parts) != 0 || tt.want != "" && (len(parts) != 1 || parts[0].Lit != tt.want) {
+			t.Errorf("recovered %q as %+v", tt.text, parts)
+		}
+	}
+}
+
+func BenchmarkParseStrings(b *testing.B) {
+	for _, tc := range []struct {
+		name  string
+		depth int
+	}{{"literal", 0}, {"short", 1}, {"nest4", 4}, {"nest8", 8}} {
+		b.Run(tc.name, func(b *testing.B) {
+			expr := `"abc"`
+			if tc.depth > 0 {
+				expr = strings.Repeat(`"{`, tc.depth) + "1" + strings.Repeat(`}"`, tc.depth)
+			}
+			src := "main() {\n" + strings.Repeat("v := "+expr+"\n", 128) + "}\n"
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, errs := Parse(src); len(errs) > 0 {
+					b.Fatal(errs)
+				}
+			}
+		})
 	}
 }

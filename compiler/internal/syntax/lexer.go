@@ -175,27 +175,42 @@ func (k Kind) String() string {
 }
 
 type Token struct {
-	ContentPositions []Pos // source positions of string content after dedent
-	Label            string
-	HasLabel         bool
-	Kind             Kind
-	Text             string // nombre, dígitos, o contenido crudo de un string
-	Suffix           string // sufijo numérico: i64, u8, f32…
-	Pos              Pos
+	Label    string
+	HasLabel bool
+	Kind     Kind
+	Text     string // nombre, dígitos, o contenido crudo de un string
+	Suffix   string // sufijo numérico: i64, u8, f32…
+	Pos      Pos
 }
 
+// Los límites son índices de las llaves en Token.Text, ya sin sangría.
+// La tabla se comparte con los lexers anidados y se descarta al terminar el parseo.
+type interpolation struct {
+	pos         Pos
+	open, close int
+	tokens      []Token
+}
+
+type interpolations map[Pos][]interpolation
+
 type lexer struct {
-	src       string
-	off       int
-	line, col int
-	toks      []Token
-	errs      *[]Error
+	stringsByPos interpolations
+	positions    []Pos // bytes de una interpolación, incluida la llave final para EOF
+	src          string
+	off          int
+	line, col    int
+	toks         []Token
+	errs         *[]Error
 }
 
 // Lex convierte src en tokens. start es la posición del primer byte (para strings
 // interpolados). Inserta NEWLINE al final de línea como Go.
 func Lex(src string, start Pos, errs *[]Error) []Token {
-	l := &lexer{src: src, line: start.Line, col: start.Col, errs: errs}
+	return lex(src, start, errs, nil)
+}
+
+func lex(src string, start Pos, errs *[]Error, parts interpolations) []Token {
+	l := &lexer{src: src, line: start.Line, col: start.Col, errs: errs, stringsByPos: parts}
 	if !utf8.ValidString(src) {
 		for l.off < len(src) {
 			_, n := utf8.DecodeRuneInString(src[l.off:])
@@ -212,7 +227,12 @@ func Lex(src string, start Pos, errs *[]Error) []Token {
 	return l.toks
 }
 
-func (l *lexer) pos() Pos { return Pos{l.line, l.col} }
+func (l *lexer) pos() Pos {
+	if l.positions != nil {
+		return l.positions[l.off]
+	}
+	return Pos{l.line, l.col}
+}
 
 func (l *lexer) errf(p Pos, f string, a ...any) {
 	*l.errs = append(*l.errs, Error{Pos: p, Msg: fmt.Sprintf(f, a...)})
@@ -388,7 +408,8 @@ func (l *lexer) lexNumber(p Pos) {
 	if l.off < len(l.src) && isIdentStart(l.src[l.off:]) {
 		s := l.off
 		for l.off < len(l.src) && isIdentPart(l.src[l.off:]) {
-			l.advance(1)
+			_, sz := utf8.DecodeRuneInString(l.src[l.off:])
+			l.advance(sz)
 		}
 		suffix = l.src[s:l.off]
 		if !numSuffixes[suffix] {
@@ -497,15 +518,27 @@ func (l *lexer) lexString(p Pos) {
 	l.advance(1)
 	start := l.off
 	var positions []Pos
+	var spans []interpolation
+	consume := func(n int) {
+		if delimiter == '"' {
+			l.advance(n)
+			return
+		}
+		for j := 0; j < n; j++ {
+			positions = append(positions, l.pos())
+			l.advance(1)
+		}
+	}
+	var scan string
 	for {
 		if l.off >= len(l.src) || delimiter == '"' && l.src[l.off] == '\n' {
 			l.errf(p, "text sin cerrar")
-			l.emitString(l.src[start:l.off], positions, p, delimiter, indent)
+			l.emitString(l.src[start:l.off], positions, spans, p, delimiter, indent)
 			return
 		}
 		c := l.src[l.off]
 		if c == delimiter {
-			l.emitString(l.src[start:l.off], positions, p, delimiter, indent)
+			l.emitString(l.src[start:l.off], positions, spans, p, delimiter, indent)
 			l.advance(1)
 			return
 		}
@@ -516,57 +549,76 @@ func (l *lexer) lexString(p Pos) {
 			}
 			// Do not consume a closing quote or newline after an incomplete escape.
 			n = min(n, len(l.src)-l.off)
-			for j := 0; j < n; j++ {
-				positions = append(positions, l.pos())
-				l.advance(1)
-			}
+			consume(n)
 			continue
 		}
 		if c == '{' && l.off+1 < len(l.src) && l.src[l.off+1] == '{' || c == '}' && l.off+1 < len(l.src) && l.src[l.off+1] == '}' {
 			l.errf(l.pos(), "usa \\{ y \\}")
-			for j := 0; j < 2; j++ {
-				positions = append(positions, l.pos())
-				l.advance(1)
-			}
+			consume(2)
 			continue
 		}
 		if c == '{' {
-			scan := l.src
-			if delimiter == '"' {
-				if end := strings.IndexByte(l.src[l.off:], '\n'); end >= 0 {
-					scan = l.src[:l.off+end]
+			if scan == "" {
+				scan = l.src
+				if delimiter == '"' {
+					if end := strings.IndexByte(l.src[l.off:], '\n'); end >= 0 {
+						scan = l.src[:l.off+end]
+					}
 				}
 			}
 			end := matchBrace(scan, l.off)
 			if end < 0 {
 				l.errf(l.pos(), "{ sin cerrar en el text (para una llave literal usa \\{)")
-				positions = append(positions, l.pos())
-				l.advance(1)
+				consume(1)
 				continue
 			}
-			// Lex the interpolation separately to validate nested literals and UTF-8.
-			var nested []Error
-			Lex(l.src[l.off+1:end], Pos{l.line, l.col + 1}, &nested)
-			*l.errs = append(*l.errs, nested...)
-			for l.off <= end {
-				positions = append(positions, l.pos())
-				l.advance(1)
-			}
+			spans = append(spans, interpolation{pos: l.pos(), open: l.off - start, close: end - start})
+			consume(end - l.off + 1)
 			continue
 		}
 		if c == '}' {
 			l.errf(l.pos(), "} suelto en el text (para una llave literal usa \\})")
 		}
-		positions = append(positions, l.pos())
-		l.advance(1)
+		consume(1)
 	}
 }
 
-func (l *lexer) emitString(raw string, positions []Pos, p Pos, delimiter byte, indent int) {
+func (l *lexer) emitString(raw string, positions []Pos, spans []interpolation, p Pos, delimiter byte, indent int) {
 	if first := strings.IndexByte(raw, '\n'); delimiter == '`' && first >= 0 {
+		original := positions
 		raw, positions = l.dedentString(raw, positions, first, indent)
+		// Quitar sangría solo elimina blancos. Las llaves sobreviven en orden.
+		cursor := 0
+		locate := func(pos Pos) int {
+			for positions[cursor] != pos {
+				cursor++
+			}
+			return cursor
+		}
+		for i, span := range spans {
+			spans[i].open = locate(original[span.open])
+			spans[i].close = locate(original[span.close])
+		}
 	}
-	l.toks = append(l.toks, Token{Kind: STRING, Text: raw, Pos: p, ContentPositions: positions})
+	for i, span := range spans {
+		// La fuente ya pasó la validación UTF-8. El sublexer comparte las
+		// posiciones originales y emite EOF en la llave de cierre.
+		start := span.open + 1
+		sub := lexer{
+			src: raw[start:span.close], line: span.pos.Line, col: span.pos.Col + 1,
+			toks: make([]Token, 0, 3), // Una expresión simple, NEWLINE y EOF.
+			errs: l.errs, stringsByPos: l.stringsByPos,
+		}
+		if positions != nil {
+			sub.positions = positions[start : span.close+1]
+		}
+		sub.run()
+		spans[i].tokens = sub.toks
+	}
+	if len(spans) > 0 && l.stringsByPos != nil {
+		l.stringsByPos[p] = spans
+	}
+	l.toks = append(l.toks, Token{Kind: STRING, Text: raw, Pos: p})
 }
 
 func (l *lexer) dedentString(raw string, positions []Pos, first, indent int) (string, []Pos) {
@@ -609,4 +661,89 @@ func (l *lexer) dedentString(raw string, positions []Pos, first, indent int) (st
 		off = offEnd
 	}
 	return b.String(), mapped
+}
+
+// matchBrace devuelve el índice de la } que cierra la { en i, o -1.
+func matchBrace(s string, i int) int {
+	depth := 0
+	for j := i; j < len(s); j++ {
+		switch s[j] {
+		case '{':
+			depth++
+		case '}':
+			depth--
+			if depth == 0 {
+				return j
+			}
+		case '"', '\'', '`':
+			j = quotedEnd(s, j)
+			if j < 0 {
+				return -1
+			}
+		case '/':
+			if j+1 < len(s) && s[j+1] == '/' {
+				for j < len(s) && s[j] != '\n' {
+					j++
+				}
+			}
+			if j+1 < len(s) && s[j+1] == '*' {
+				end := strings.Index(s[j+2:], "*/")
+				if end < 0 {
+					return -1
+				}
+				j += end + 3
+			}
+		}
+	}
+	return -1
+}
+
+// quotedEnd skips a nested literal, including interpolations of its own.
+func quotedEnd(s string, start int) int {
+	delimiter := s[start]
+	for j := start + 1; j < len(s); j++ {
+		if s[j] == '\\' {
+			j++
+			continue
+		}
+		if s[j] == delimiter {
+			return j
+		}
+		if s[j] == '{' && delimiter != '\'' {
+			j = matchBrace(s, j)
+			if j < 0 {
+				return -1
+			}
+		}
+	}
+	return -1
+}
+
+// stringLiteral decodifica un tramo fuera de las interpolaciones. Las llaves
+// sueltas ya se diagnosticaron en lexString. Una apertura sin cierre corta
+// la recuperación del texto en la última expresión completa.
+func stringLiteral(s string) (string, bool) {
+	if !strings.ContainsAny(s, "\\{}") {
+		return s, true
+	}
+	var lit strings.Builder
+	for i := 0; i < len(s); {
+		switch s[i] {
+		case '\\':
+			v, n, _ := escape(s, i, false)
+			lit.WriteString(v)
+			i += n
+		case '{':
+			if i+1 >= len(s) || s[i+1] != '{' {
+				return "", false
+			}
+			i += 2
+		case '}':
+			i++
+		default:
+			lit.WriteByte(s[i])
+			i++
+		}
+	}
+	return lit.String(), true
 }

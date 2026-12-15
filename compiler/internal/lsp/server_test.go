@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/my-rv/zeruleang/internal/driver"
 )
 
 type wireMessage struct {
@@ -324,6 +326,30 @@ func TestImportDiagnosticsAndUnsavedDependency(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("unsaved dependency not checked: %+v", root[1])
+	}
+}
+
+func TestIndexReusesTokensFromAnalysis(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "main.zr")
+	dep := filepath.Join(dir, "dep.zr")
+	src := "import { value } from \"./dep\"\nmain() { año := value(); stdo.line(\"😀 {año}\") }\n"
+	overlays := map[string]string{path: src, dep: "itn value(): i32 { return 1 }\n"}
+	a := driver.Analyze(path, overlays)
+	if len(a.Diagnostics) != 0 {
+		t.Fatal(a.Diagnostics)
+	}
+	idx := buildIndex(a)
+	for file := range overlays {
+		tokens := a.Tokens[file]
+		fi := idx.files[file]
+		if len(tokens) == 0 || fi == nil || len(fi.tokens) != len(tokens) || &tokens[0] != &fi.tokens[0] {
+			t.Fatalf("index did not reuse tokens from %s", file)
+		}
+	}
+	sym, _, _ := idx.lookup(path, protocolPos(src, strings.Index(src, "{año}")+1))
+	if sym == nil || sym.loc.Range.Start != protocolPos(src, strings.Index(src, "año :=")) {
+		t.Fatalf("definition inside interpolation: %+v", sym)
 	}
 }
 
