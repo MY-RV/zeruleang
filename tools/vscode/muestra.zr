@@ -1,8 +1,6 @@
-// muestra.zr: archivo para ver cómo pinta el editor (no todo compila todavía).
+// muestra.zr: archivo para ver cómo pinta el editor. Compila con v0.
 /* comentario
    de bloque */
-
-import { Topic } from "zr:sync"
 
 itn enum Priority { Low, Normal, High }
 
@@ -19,15 +17,16 @@ Job.describe(): text {
 }
 
 &Job.retry(): bool {
-  if this.retries == nil || this.retries! < 1 { return false }
-  this.retries = this.retries! - 1
+  left := clone this.retries
+  if left == nil || left < 1 { return false }
+  this.retries = left - 1
   return true
 }
 
 *Job.finish(): text { return this.name }
 
 Job:new(id: i64, name: text): Job {
-  return Job { id, name, tags: [], priority: Priority.Normal }
+  return Job { id, name: clone name, tags: [], priority: Priority.Normal }
 }
 
 find(xs: Job[], name: text): Job?, error? {

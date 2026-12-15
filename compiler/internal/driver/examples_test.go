@@ -1,5 +1,3 @@
-//go:build examples
-
 package driver
 
 import (

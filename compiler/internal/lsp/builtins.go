@@ -1,6 +1,6 @@
 package lsp
 
-// Short Spanish reference excerpts paraphrased from definition/v0.md, sections
+// Short Spanish reference excerpts paraphrased from language/v0.md, sections
 // 2-15. Kept in Go so the installed binary needs no checkout or network access.
 var builtinDocs = map[string]string{
 	"UTF":        "Interface de utf8, utf16 y utf32; constraint <T: UTF> para texto siempre válido.",

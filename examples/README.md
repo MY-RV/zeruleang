@@ -62,10 +62,10 @@ Desde la raíz, con Lima encendida, ejecuta los ejemplos y los proyectos con bib
 
 ```sh
 cd compiler
-go test -tags examples -count=1 -run '^TestExamples' ./internal/driver
+go test -count=1 -run '^TestExamples' ./internal/driver
 ```
 
 Para repetir solo el caso de desbordamiento desde `compiler/`, usa
-`go test -tags examples -count=1 -run '^TestExamples$/^io$/^numbers[.]zr$/^overflow$' ./internal/driver`.
+`go test -count=1 -run '^TestExamples$/^io$/^numbers[.]zr$/^overflow$' ./internal/driver`.
 
 Los programas en `projects/` tienen pruebas de integración específicas. Por ejemplo, la prueba del servidor web hace peticiones a dos rutas y comprueba el código HTTP y el contenido de cada respuesta.

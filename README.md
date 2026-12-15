@@ -57,12 +57,11 @@ Desde `compiler/`, elige la prueba según el cambio. Las dos primeras filas func
 | --- | --- |
 | Lexer, parser, tipos, representación intermedia y emisión de Rust | `go test ./internal/syntax ./internal/check ./internal/ir ./internal/backend/rust` |
 | [Traducciones y diagnósticos](compiler/testdata/) | `go test -run '^(TestGolden\|TestErrors\|TestWarnings\|TestGoldenSafeRust)$' ./internal/driver` |
-| Compilador completo, con ejecución en Lima | `go test ./...` |
-| Solo los [ejemplos y proyectos](examples/README.md#cómo-se-valida-un-ejemplo), con Lima | `go test -tags examples -count=1 -run '^TestExamples' ./internal/driver` |
+| Compilador y ejemplos, con ejecución en Lima | `go test ./...` |
+| Solo los [ejemplos y proyectos](examples/README.md#cómo-se-valida-un-ejemplo), con Lima | `go test -count=1 -run '^TestExamples' ./internal/driver` |
 
-La suite del compilador usa sus propios casos y funciona aunque falte la carpeta `examples/`.
-La etiqueta `examples` activa las [pruebas de ejemplos](compiler/internal/driver/examples_test.go).
-Para correr ambas suites con Lima y las dependencias preparadas, usa `go test -tags examples -count=1 ./...`.
+`go test ./...` también corre las [pruebas de ejemplos](compiler/internal/driver/examples_test.go).
+Sin Lima, esas pruebas y las que ejecutan programas se saltan; las demás corren igual.
 
 ## Editor
 
