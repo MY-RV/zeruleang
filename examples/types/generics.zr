@@ -1,0 +1,13 @@
+struct Par<T> { izquierda: T; derecha: T }
+
+&Par<T>.invertir() {
+  tmp := clone this.izquierda
+  this.izquierda = clone this.derecha
+  this.derecha = tmp
+}
+
+main() {
+  par := Par<i32> { izquierda: 2, derecha: 5 }
+  par.invertir()
+  stdo.line("{par.izquierda}, {par.derecha}")
+}

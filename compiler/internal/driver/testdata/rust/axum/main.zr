@@ -1,0 +1,14 @@
+import { Router, serve } from "rust:axum"
+import { get } from "rust:axum/routing"
+import { TcpListener } from "rust:tokio/net"
+
+first(): text => "one"
+second(): text => "two"
+
+main() {
+  app := Router:new().route("/a", get(first)).route("/b", get(second))
+  listener, err := TcpListener:bind("127.0.0.1:0")
+  if err != nil { raise err }
+  _, failed := serve(listener, app)
+  if failed != nil { raise failed }
+}

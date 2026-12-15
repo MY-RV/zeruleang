@@ -1,0 +1,9 @@
+cuadrado(n: i32): i32 => n * n
+
+main() {
+  a := async cuadrado(3)
+  b := async cuadrado(4)
+  resultados, err := Async:all([a, b]).wait()
+  if err != nil { raise err }
+  stdo.line(resultados[0] + resultados[1])
+}

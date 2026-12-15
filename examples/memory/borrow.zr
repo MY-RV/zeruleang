@@ -1,0 +1,15 @@
+agregarUno(valores: &i32[]) {
+  valores.push(1)
+}
+
+sumar(valores: i32[]): i32 {
+  total := 0
+  for n in valores { total += n }
+  return total
+}
+
+main() {
+  datos := [10, 20]
+  agregarUno(datos)
+  stdo.line(sumar(datos))
+}

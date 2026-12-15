@@ -1,0 +1,7 @@
+main() {
+  paginas: text[] = []
+  paginas.push("inicio", "buscar", "detalle")
+  for paginas.len() > 0 {
+    stdo.line(paginas.pop())
+  }
+}

@@ -1,0 +1,34 @@
+struct Jugador {
+  nombre: text
+  vida: i32
+  posicion: {          // sub-struct anónimo: su tipo es Jugador.posicion
+    x: i32
+    y: i32
+  }
+}
+
+enum Arma { Espada, Arco }
+
+&Jugador.recibir(golpe: i32) {
+  this.vida -= golpe
+}
+
+Jugador.estado(): text => this.vida > 0 ? "vivo" : "fuera"
+
+danio(a: Arma): i32 => switch a {
+  Espada => 30
+  Arco => 15
+}
+
+main() {
+  j := Jugador { nombre: "Minor", vida: 100, posicion: { x: 0, y: 0 } }
+  golpes := [Arma.Espada, Arma.Arco, Arma.Espada, Arma.Espada]
+
+  for i, a in golpes {
+    j.recibir(danio(a))
+    stdo.line("golpe {i + 1} con {a}: vida {j.vida} ({j.estado()})")
+    if j.vida <= 0 { break }
+  }
+
+  stdo.line("{j.nombre} termina con {j.vida} de vida")
+}

@@ -1,0 +1,8 @@
+main() {
+  total := 0
+  for n in 1..=5 {
+    total += n
+    if total >= 6 { break }
+  }
+  stdo.line("Hasta {total}")
+}

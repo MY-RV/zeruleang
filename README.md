@@ -2,70 +2,78 @@
 
 Un lenguaje de propósito general que reúne ideas útiles de varios, sin buscar sustituir a ninguno.
 
-- La definición del lenguaje está en [`definition/v0.md`](definition/v0.md).
-- Compilador `zer`, en Go: zerulean → IR propia → Rust → ejecutable.
+| Carpeta | Qué hay |
+| --- | --- |
+| [language/](language/) | [Definición de v0](language/v0.md), decisiones, discusiones y bocetos. |
+| [compiler/](compiler/) | El compilador `zer`, su servidor de lenguaje, las pruebas de cada etapa y los [apuntes para estudiar su implementación](compiler/learning/). |
+| [examples/](examples/) | Programas de zerulean por tema y [proyectos con bibliotecas de Rust](language/rust-adapter.md). |
+| [tools/](tools/) | La VM de [Lima](tools/lima/) y la [extensión de Cursor y VS Code](tools/vscode/). |
 
-## Requisitos
+## Probar un programa
 
-- **Go** (el compilador `zer` está escrito en Go) y **Lima** (`brew install lima`).
-- **Rust no se instala en el Mac.** Por seguridad (desde 2026-12-08), cargo y los ejecutables
-  generados corren dentro de la VM de Lima `zerulean`. Del Mac solo ve, en **solo lectura**:
-  - el repo,
-  - `~/.cache/zerulean/vendor` (crates descargados).
-  Nada más del home, y no puede escribir en el Mac. Así ni personas ni agentes compilan o corren
-  Rust en el Mac.
-
-```sh
-limactl create --name=zerulean scripts/lima-zerulean.yaml   # una vez: Ubuntu 24.04 ARM + rustup (stable, minimal)
-limactl start zerulean                                  # al reiniciar el Mac
-scripts/vendor-deps.sh                             # Tokio sin red, con cargo de la VM
-```
-
-- `zer` (en el Mac) revisa y genera el Rust; para compilar y correr llama a la VM
-  (`limactl shell zerulean -- cargo …`). Los ejecutables son Linux ARM: corren dentro de la VM.
-  `zer build` deja un binario de Linux.
-- Variables: `ZERULEAN_RUNNER=lima` (por defecto) o `local` (solo si alguien instala Rust a propósito);
-  `ZERULEAN_LIMA_VM` cambia el nombre de la VM; `ZERULEAN_VENDOR` cambia la carpeta de crates.
-- Los proyectos cargo (`Cargo.toml`, `main.rs`, `target/`) viven en el disco propio de la VM, en
-  `~/zerulean-build/<archivo>-<hash>`, como un volumen de Docker: nunca cruzan el mount compartido (que
-  puede mostrar versiones viejas y es lento con `target/`). zer manda los archivos por un tar
-  (solo reemplaza los que cambiaron) y lee de vuelta el binario de `zer build`.
-- Limpiar builds: `limactl shell zerulean -- rm -rf ~/zerulean-build`.
-- Borrar todo: `limactl delete --force zerulean` y `rm -rf ~/.cache/zerulean`.
-- Rust que se instaló en el Mac al principio (2026-12-07) y se quitó el 2026-12-08: `brew uninstall
-  rustup`, `~/.rustup`, `~/.cargo` y `/opt/homebrew/etc/rustup` (brew no borra esa al desinstalar).
-
-## Uso
-
-Para tener `zer` como comando: `go install ./cmd/zer` (queda en `~/go/bin`).
-En Cursor: abre un `.zr` y `Cmd+Shift+B` lo corre (tarea en `.vscode/tasks.json`; los errores
-salen en Problemas). Para experimentar: `playground/`.
+El módulo de Go vive en `compiler/`. Desde la raíz del repositorio, instala el comando
+y mira el Rust generado para el [primer programa](examples/basics/hello.zr).
 
 ```sh
-go run ./cmd/zer run testdata/ok/hola.zr     # compila y corre (en la VM de Lima)
-go run ./cmd/zer emit testdata/ok/hola.zr    # muestra el Rust generado
-go test ./...                               # casos en testdata/
+cd compiler
+go install ./cmd/zer
+go run ./cmd/zer emit ../examples/basics/hello.zr
 ```
+
+Para ejecutar un programa, enciende la VM de Lima. Con `zer` en el `PATH`, desde la raíz
+puedes usar `zer run examples/basics/hello.zr`. Para experimentar, crea tus archivos en
+`playground/`, que queda fuera de Git.
+
+## Preparar Lima
+
+`zer` está escrito en Go y traduce zerulean a una representación intermedia propia. De ahí
+genera Rust. En el Mac solo se necesitan Go y Lima (`brew install lima`). **Rust, Cargo y
+los ejecutables generados corren dentro de la VM `zerulean`.** La VM monta en modo de solo
+lectura el repositorio y `~/.cache/zerulean/vendor`, donde se guardan los crates.
+
+Desde la raíz del repositorio, crea la VM una sola vez y prepara las dependencias.
+
+```sh
+limactl create --name=zerulean tools/lima/lima-zerulean.yaml
+limactl start zerulean
+tools/lima/vendor-deps.sh
+```
+
+Al reiniciar el Mac basta con `limactl start zerulean`. Los proyectos de Cargo viven en
+`~/zerulean-build/<archivo>-<hash>` dentro de la VM. El compilador envía los archivos que cambian
+y `zer build` recupera un ejecutable de Linux ARM. `ZERULEAN_RUNNER` usa `lima` por defecto,
+`ZERULEAN_LIMA_VM` elige la VM y `ZERULEAN_VENDOR` permite cambiar la carpeta de crates.
+
+Para limpiar únicamente las compilaciones de la VM, usa
+`limactl shell zerulean -- sh -c 'rm -rf "$HOME/zerulean-build"'`. Para quitar la VM entera,
+`limactl delete --force zerulean`. Los crates descargados se conservan en el Mac
+hasta que se borre `~/.cache/zerulean`.
+
+## Verificar el compilador
+
+Desde `compiler/`, elige la prueba según el cambio. Las dos primeras filas funcionan sin Lima.
+
+| Qué quieres comprobar | Comando |
+| --- | --- |
+| Lexer, parser, tipos, representación intermedia y emisión de Rust | `go test ./internal/syntax ./internal/check ./internal/ir ./internal/backend/rust` |
+| [Traducciones y diagnósticos](compiler/testdata/) | `go test -run '^(TestGolden\|TestErrors\|TestWarnings\|TestGoldenSafeRust)$' ./internal/driver` |
+| Compilador completo, con ejecución en Lima | `go test ./...` |
+| Solo los [ejemplos y proyectos](examples/README.md#cómo-se-valida-un-ejemplo), con Lima | `go test -tags examples -count=1 -run '^TestExamples' ./internal/driver` |
+
+La suite del compilador usa sus propios casos y funciona aunque falte la carpeta `examples/`.
+La etiqueta `examples` activa las [pruebas de ejemplos](compiler/internal/driver/examples_test.go).
+Para correr ambas suites con Lima y las dependencias preparadas, usa `go test -tags examples -count=1 ./...`.
 
 ## Editor
 
-Colores, errores y advertencias en vivo, Ctrl/Cmd+click para ir a la definición y hover
-con firmas y documentación. Construye el servidor en el Mac (solo Go):
+Instala [`zerulean-0.4.1.vsix`](tools/vscode/zerulean-0.4.1.vsix) con **Extensions: Install from VSIX…**.
+Al abrir un archivo `.zr`, la extensión inicia `zer lsp`. Si el editor no encuentra
+el comando, indica su ruta absoluta en `zerulean.server.path`. El servidor puede revisar
+el código y mostrar diagnósticos, firmas y definiciones sin encender Lima.
 
-```sh
-mkdir -p ~/go/bin
-go build -o ~/go/bin/zer ./cmd/zer
-```
-
-En Cursor / VS Code: **Extensions: Install from VSIX…** →
-[`editors/vscode/zerulean-0.4.0.vsix`](editors/vscode/zerulean-0.4.0.vsix). Abre un `.zr`;
-la extensión inicia `zer lsp`. Si `~/go/bin` no está en el PATH del editor, configura
-`zerulean.server.path` con la ruta absoluta a `zer` y reinicia el editor.
-El servidor solo revisa fuentes, sin ejecutar cargo/rustc ni necesitar Lima.
-
-Para quitarlo: desinstala **zerulean** (`my-rv.zerulean`) desde Extensiones y elimina el binario
-con `rm ~/go/bin/zer`. Más detalles y limitaciones en
-[`editors/vscode/README.md`](editors/vscode/README.md).
+Con el repositorio abierto, `Cmd+Shift+B` ejecuta el archivo actual mediante
+[la tarea del editor](.vscode/tasks.json). Para esa tarea sí hace falta Lima.
+La [guía de la extensión](tools/vscode/README.md) explica cómo instalarla, rehacerla y quitarla.
 
 ## Lo que ya compila
 

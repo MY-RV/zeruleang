@@ -1,0 +1,6 @@
+import { Router } from "rust:axum"
+import { get } from "rust:axum/routing"
+
+main() {
+  app := Router:new().route("/bad", get(12345))
+}

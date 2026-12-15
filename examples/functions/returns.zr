@@ -1,0 +1,8 @@
+separar(minutos: i32): i32, i32 {
+  return minutos / 60, minutos % 60
+}
+
+main() {
+  horas, resto := separar(135)
+  stdo.line("{horas} h {resto} min")
+}

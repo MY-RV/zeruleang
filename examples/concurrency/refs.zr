@@ -1,0 +1,12 @@
+struct Contador { valor: i32 }
+
+main() {
+  contador := ref(Contador { valor: 0 })
+  otro := ref(contador)
+  tarea := thread {
+    lock(otro) { otro.valor += 1 }
+  }
+  lock(contador) { contador.valor += 1 }
+  tarea.wait()
+  stdo.line(contador.valor)
+}

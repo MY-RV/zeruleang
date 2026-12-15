@@ -1,0 +1,7 @@
+saludar(nombre: text) {
+  stdo.line("Hola, {nombre}")
+}
+
+main() {
+  saludar("Ana")
+}

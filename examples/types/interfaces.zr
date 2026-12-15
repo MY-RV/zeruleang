@@ -1,0 +1,16 @@
+interface Describible { describir(): text }
+
+struct Archivo { nombre: text }
+Archivo.describir(): text => "Archivo {this.nombre}"
+
+struct Carpeta { cantidad: i32 }
+Carpeta.describir(): text => "Carpeta con {this.cantidad} archivos"
+
+mostrar(item: Describible) {
+  stdo.line(item.describir())
+}
+
+main() {
+  mostrar(Archivo { nombre: "notas.txt" })
+  mostrar(Carpeta { cantidad: 3 })
+}
