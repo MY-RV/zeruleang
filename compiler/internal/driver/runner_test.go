@@ -75,6 +75,21 @@ func TestZrrtMemory(t *testing.T) {
 	}
 }
 
+func assertZrrtSources(t *testing.T, runner *Runner, dir string) {
+	t.Helper()
+	for _, name := range []string{
+		"Cargo.toml", "src/atomic.rs", "src/buffer.rs", "src/global.rs", "src/lib.rs",
+		"src/lock.rs", "src/lock_word.rs", "src/owner.rs", "src/pointer.rs", "src/raw.rs",
+		"src/refs.rs", "src/task.rs", "src/wait.rs",
+	} {
+		want, err := zrrt.Files.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertCargoFile(t, runner, filepath.Join(dir, name), string(want))
+	}
+}
+
 func TestZrrtTransportLocal(t *testing.T) {
 	entry := filepath.Join(t.TempDir(), "main.zr")
 	const source = "main() { stdo.line(42) }\n"
@@ -120,13 +135,7 @@ func TestZrrtTransportLocal(t *testing.T) {
 	apply()
 	assertCargoFile(t, runner, filepath.Join(dir, "Cargo.toml"), toml)
 	assertCargoFile(t, runner, filepath.Join(dir, "src", "main.rs"), emission.Code)
-	for _, name := range []string{"Cargo.toml", "src/lib.rs", "src/owner.rs", "src/buffer.rs", "src/lock.rs", "src/pointer.rs", "src/raw.rs", "src/atomic.rs", "src/wait.rs"} {
-		want, err := zrrt.Files.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		assertCargoFile(t, runner, filepath.Join(dir, "zrrt", name), string(want))
-	}
+	assertZrrtSources(t, runner, filepath.Join(dir, "zrrt"))
 	if _, err := os.Stat(filepath.Join(dir, "zrrt", "tests")); !os.IsNotExist(err) {
 		t.Fatalf("se materializaron las pruebas del runtime: %v", err)
 	}
@@ -201,13 +210,7 @@ func TestZrrtTransportPrunesOldTree(t *testing.T) {
 			if _, err := os.Lstat(filepath.Dir(oldOwner)); !os.IsNotExist(err) {
 				t.Fatalf("quedó el módulo obsoleto %s: %v", oldOwner, err)
 			}
-			for _, name := range []string{"owner.rs", "buffer.rs", "lock.rs", "pointer.rs", "raw.rs", "atomic.rs", "wait.rs"} {
-				want, err := zrrt.Files.ReadFile("src/" + name)
-				if err != nil {
-					t.Fatal(err)
-				}
-				assertCargoFile(t, runner, filepath.Join(runtimeDir, "src", name), string(want))
-			}
+			assertZrrtSources(t, runner, runtimeDir)
 			stat, err := os.Stat(lib)
 			if err != nil {
 				t.Fatal(err)

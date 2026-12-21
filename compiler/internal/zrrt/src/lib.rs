@@ -12,9 +12,12 @@ pub mod atomic;
 pub mod buffer;
 pub mod global;
 pub mod lock;
+mod lock_word;
 pub mod owner;
 pub mod pointer;
 pub mod raw;
+pub mod refs;
+pub mod task;
 mod wait;
 
 /// Instancia sin estado del asignador global.

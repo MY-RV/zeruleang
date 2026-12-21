@@ -1,0 +1,122 @@
+//! Una identidad por ejecución de zerulean, independiente del hilo y de Tokio.
+
+use std::cell::RefCell;
+use std::future::{poll_fn, Future};
+use std::sync::{Arc, Mutex};
+
+#[derive(Default)]
+pub(crate) struct Task {
+    held: Mutex<Vec<usize>>,
+}
+
+thread_local! {
+    // Ejecución raíz de main o de un thread, también entre sondeos de fibras.
+    static CURRENT: RefCell<Arc<Task>> = RefCell::default();
+}
+
+pub(crate) fn current() -> Arc<Task> {
+    CURRENT.with(|slot| slot.borrow().clone())
+}
+
+struct Restore(Arc<Task>);
+
+impl Drop for Restore {
+    fn drop(&mut self) {
+        CURRENT.with(|slot| std::mem::swap(&mut *slot.borrow_mut(), &mut self.0));
+    }
+}
+
+/// Envolver una vez el futuro raíz de cada Runnable o fiber, antes del primer
+/// sondeo. Las llamadas y callbacks de la tarea heredan la identidad. Al salir
+/// del poll, incluso con pánico, vuelve la tarea anterior del trabajador.
+#[doc(hidden)]
+pub async fn __zr_task<F: Future>(future: F) -> F::Output {
+    let task = Arc::<Task>::default();
+    let mut future = std::pin::pin!(future);
+    poll_fn(|cx| {
+        let _restore = Restore(CURRENT.with(|slot| slot.replace(task.clone())));
+        future.as_mut().poll(cx)
+    })
+    .await
+}
+
+impl Task {
+    // Sin token, incluso una segunda lectura de la misma tarea es reentrada.
+    // Reservar antes de tomar la palabra: después solo queda publicar la dirección.
+    pub(crate) fn try_take(
+        &self,
+        addr: usize,
+        take: impl FnOnce() -> bool,
+    ) -> Result<bool, &'static str> {
+        let mut held = self.held.lock().unwrap();
+        if held.contains(&addr) {
+            return Err("deadlock consigo misma");
+        }
+        held.reserve(1);
+        if !take() {
+            return Ok(false);
+        }
+        held.push(addr);
+        Ok(true)
+    }
+
+    pub(crate) fn remove(&self, addr: usize) {
+        self.held.lock().unwrap().retain(|&other| other != addr);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::refs::{Mode, Ref};
+    use std::task::{Context, Waker};
+    use std::thread;
+
+    #[test]
+    fn la_espera_migra_con_su_tarea_y_la_tarea_se_retira() {
+        let r = Ref::__zr_new(0);
+        let root = current();
+        let p = r.__zr_lock(Mode::Write).unwrap();
+        let mut future = Box::pin(__zr_task(async {
+            let before = current();
+            let p = r.__zr_lock_async(Mode::Read).await.unwrap();
+            assert!(Arc::ptr_eq(&before, &current()));
+            assert!(r.__zr_lock(Mode::Read).is_err());
+            drop(p);
+            Arc::downgrade(&before)
+        }));
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(future.as_mut().poll(&mut cx).is_pending());
+        assert!(Arc::ptr_eq(&root, &current()));
+        drop(p);
+        thread::scope(|scope| {
+            scope.spawn(move || {
+                let worker = current();
+                let mut cx = Context::from_waker(Waker::noop());
+                let std::task::Poll::Ready(weak) = future.as_mut().poll(&mut cx) else {
+                    panic!("se perdió el aviso al cambiar de hilo");
+                };
+                assert!(Arc::ptr_eq(&worker, &current()));
+                drop(future);
+                assert!(weak.upgrade().is_none());
+            });
+        });
+    }
+
+    #[test]
+    fn muchas_tareas_cortas_no_dejan_registro() {
+        let r = Ref::__zr_new(0);
+        let mut cx = Context::from_waker(Waker::noop());
+        for _ in 0..4096 {
+            let mut future = Box::pin(__zr_task(async {
+                let _p = r.__zr_lock(Mode::Read).unwrap();
+                Arc::downgrade(&current())
+            }));
+            let std::task::Poll::Ready(weak) = future.as_mut().poll(&mut cx) else {
+                panic!("tarea sin contención");
+            };
+            drop(future);
+            assert!(weak.upgrade().is_none());
+        }
+    }
+}

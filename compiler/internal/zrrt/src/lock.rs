@@ -284,6 +284,23 @@ mod tests {
     }
 
     #[test]
+    fn retirar_registros_de_la_caja_aun_con_panico() {
+        use crate::refs::{Mode, Ref};
+        use std::panic::AssertUnwindSafe;
+
+        let r = Ref::__zr_new(PanicsOnDrop([0; 4]));
+        let interior = {
+            let p = r.__zr_lock(Mode::Read).unwrap();
+            let v = p.__zr_get();
+            addr(&v.0[1])
+        };
+        let registration = register_at(interior);
+        let panic = catch_unwind(AssertUnwindSafe(move || drop(r))).unwrap_err();
+        assert_eq!(panic.downcast_ref::<&str>(), Some(&"panic al destruir el valor"));
+        assert!(!has_registration(interior, &registration));
+    }
+
+    #[test]
     fn retirar_registros_del_valor_y_de_la_arena() {
         use std::panic::AssertUnwindSafe;
 
