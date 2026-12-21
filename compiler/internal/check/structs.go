@@ -507,13 +507,7 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 }
 
 func (c *checker) borrowExpr(x ir.Expr) {
-	if v, path := place(x); v != nil {
-		mode := ""
-		if exclusiveResult(x) != nil {
-			mode = "&"
-		}
-		c.loans = append(c.loans, loan{v: v, path: path, mode: mode})
-	}
+	c.loans = append(c.loans, c.loanOrigins(x)...)
 }
 
 func syntaxIndexed(e syntax.Expr) bool {

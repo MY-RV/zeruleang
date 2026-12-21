@@ -50,7 +50,7 @@ func (e *emitter) viewType(t ir.Type, lifetime string, mixed bool) string {
 	case ir.Utf16, ir.Utf32:
 		typ = wideTextUnits(t)
 	}
-	if a, ok := t.(*ir.Array); ok {
+	if a, ok := t.(*ir.Array); ok && a.Len == nil {
 		typ = "[" + e.rustType(a.Elem, false) + "]"
 	}
 	if i, ok := t.(*ir.Interface); ok && i != ir.UTF {
@@ -265,7 +265,7 @@ func (e *emitter) mixedView(code string, t ir.Type, c ctx, local bool) string {
 		target = "&(" + code + ")"
 	}
 	borrowedResult, valueResult := "*"+borrowed, "&**"+value
-	if !ir.IsText(t) && t.Kind() != ir.KArray {
+	if !ir.IsText(t) && (t.Kind() != ir.KArray || ir.IsFixedArray(t)) {
 		valueResult = value
 	}
 	if t == ir.UTF {

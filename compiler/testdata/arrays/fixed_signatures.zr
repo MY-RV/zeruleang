@@ -1,0 +1,10 @@
+conCopia(x: text[1], y: text[1] = clone x) {
+  y[0] = "b"
+  stdo.line("{x[0]} {y[0]}")
+}
+
+main() {
+  conCopia(["a"])
+  f: (x: i32[1]) => usize = (x) => x.len()
+  stdo.line(f([1]))
+}

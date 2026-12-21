@@ -632,6 +632,7 @@ func (e *emitter) scan(p *ir.Program) {
 			}
 		case *ir.Array:
 			typ(t.Elem)
+			typ(t.Len)
 		case *ir.Struct:
 			for _, arg := range t.Args {
 				typ(arg)
@@ -764,8 +765,12 @@ func (e *emitter) scan(p *ir.Program) {
 			typ(x.T)
 			expr(x.X)
 			switch x.Name {
-			case "pushAt", "pop", "popStart", "popAt":
+			case "pushAt", "pop", "popStart", "popAt", "swap":
 				e.usesRuntime = true
+			case "copyFrom":
+				if !ir.IsFixedArray(x.Args[0].Type()) {
+					e.usesRuntime = true
+				}
 			}
 			for _, arg := range x.Args {
 				expr(arg)
@@ -1129,10 +1134,20 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		return "()"
 	}
 	if a, ok := t.(*ir.Array); ok {
+		if a.Len != nil {
+			code := "[" + e.rustType(a.Elem, false) + "; " + e.rustType(a.Len, false) + "]"
+			if param {
+				return "&" + code
+			}
+			return code
+		}
 		if param {
 			return "&[" + e.rustType(a.Elem, false) + "]"
 		}
 		return e.vectorType + "<" + e.rustType(a.Elem, false) + ">"
+	}
+	if p, ok := t.(*ir.TypeParam); ok && p.Numeric {
+		return ident(p.Name)
 	}
 	if unit, ok := t.(*ir.TextUnitType); ok {
 		return "<" + e.rustType(unit.Text, false) + " as crate::" + e.textModule + "::Source>::Unit"
@@ -2256,7 +2271,11 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		for _, el := range x.Elems {
 			elems = append(elems, e.expr(el, owned))
 		}
-		return arrayAdapt("vec!["+strings.Join(elems, ", ")+"]", c)
+		literal := "[" + strings.Join(elems, ", ") + "]"
+		if x.T.Len == nil {
+			literal = "vec!" + literal
+		}
+		return arrayAdapt(literal, c)
 	case *ir.Index:
 		if code, ok := e.enumTablePlace(x); ok {
 			return e.enumTableRead(code, x.Type(), c)
@@ -2427,6 +2446,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if x.Var.Type.Kind() == ir.KArray {
 			if borrowed {
 				if c == owned {
+					if ir.IsFixedArray(x.Type()) {
+						return name + ".clone()"
+					}
 					return name + ".to_vec()"
 				}
 				return name
@@ -2904,7 +2926,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return code
 		}
 		if x.Type().Kind() == ir.KArray {
-			return arrayAdapt("("+e.expr(x.X, view)+").to_vec()", c)
+			return arrayAdapt(e.copyExpr(x.X), c)
 		}
 		if x.Type().Kind() == ir.KStruct {
 			code := e.postfixBase(x.X)
@@ -3086,7 +3108,7 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 			prefix = "&mut "
 		}
 		if ref, ok := x.(*ir.VarRef); ok && (ref.Var.IsView || ref.Var.Borrowed || ref.Var.Param && ref.Var.Mode != "*") {
-			if ref.Var.Borrowed || ref.Var.Generic || ref.Var.Type.Kind() == ir.KStruct || ir.IsOwned(ref.Type()) && !ir.IsText(ref.Type()) && ref.Type().Kind() != ir.KArray && ref.Type().Kind() != ir.KInterface {
+			if ref.Var.Borrowed || ref.Var.Generic || ref.Var.Type.Kind() == ir.KStruct || ir.IsFixedArray(ref.Type()) || ir.IsOwned(ref.Type()) && !ir.IsText(ref.Type()) && ref.Type().Kind() != ir.KArray && ref.Type().Kind() != ir.KInterface {
 				if ref.Var.MixedView {
 					return e.expr(x, view)
 				}
@@ -3167,6 +3189,9 @@ func (e *emitter) copyExpr(x ir.Expr) string {
 		return "(" + e.expr(x, view) + ").to_string()"
 	}
 	if x.Type().Kind() == ir.KArray {
+		if ir.IsFixedArray(x.Type()) {
+			return "(" + e.expr(x, view) + ").clone()"
+		}
 		return "(" + e.expr(x, view) + ").to_vec()"
 	}
 	switch x := x.(type) {
@@ -3319,9 +3344,9 @@ func (e *emitter) collectionReceiverPlace(x ir.Expr, method string) (string, str
 		return code, "*(" + place + ")"
 	}
 	switch method {
-	case "pop", "popStart", "popAt", "tryPop", "tryPopStart":
+	case "pop", "popStart", "popAt", "tryPop", "tryPopStart", "copyFrom":
 		// An optional call or a narrowed optional already holds the exclusive reference.
-		if _, unwrapped := x.(*ir.Unwrap); unwrapped || isVar && ref.Var.Borrowed {
+		if _, unwrapped := x.(*ir.Unwrap); unwrapped || isVar && (ref.Var.Borrowed || method == "copyFrom" && ref.Var.MutableView) {
 			return code, "*(" + place + ")"
 		}
 	}

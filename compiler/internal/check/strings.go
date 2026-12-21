@@ -221,6 +221,9 @@ func (c *checker) slice(x ir.Expr, r *syntax.RangeExpr) ir.Expr {
 		return bad
 	}
 	out := &ir.Slice{X: x, Pos: ir.SourcePos{Line: r.Pos.Line, Col: r.Pos.Col}}
+	if a, ok := x.Type().(*ir.Array); ok && a.Len != nil {
+		out.T = ir.ArrayOf(a.Elem)
+	}
 	defer c.hold(x)()
 	bound := func(e syntax.Expr) ir.Expr {
 		if e == nil {

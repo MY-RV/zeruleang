@@ -84,8 +84,8 @@ func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
 	if t.Kind() == ir.KArray && name == "sort" && c.iterableExtension(t, name) {
 		return "&"
 	}
-	if a, ok := t.(*ir.Array); ok && arrayMethodType(name, a.Elem) != nil {
-		if name != "len" && name != "cap" {
+	if a, ok := t.(*ir.Array); ok && arrayMethodType(name, a) != nil {
+		if name != "len" && name != "cap" && name != "toArray" {
 			return "&"
 		}
 		return ""
@@ -121,7 +121,7 @@ func (c *checker) optionalCallHint(call *syntax.Call, sel *syntax.Selector, expl
 	var t ir.Type
 	switch a := owner.(type) {
 	case *ir.Array:
-		t = arrayMethodType(sel.Name, a.Elem)
+		t = arrayMethodType(sel.Name, a)
 	case *ir.Struct:
 		if f := a.FieldByName(sel.Name); f != nil {
 			if ft, ok := f.Type.(*ir.Function); ok {

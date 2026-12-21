@@ -1,0 +1,58 @@
+recibir<N>(xs: i32[N]): usize { return xs.len() }
+
+main() {
+  xs: i32[4] = [1, 2, 3, 4]
+  xs.push(5) // ERROR: i32[4] no tiene el método push
+  _mal: i32[4] = [1, 2] // ERROR: el literal tiene largo 2, se esperaba 4
+  corto: i32[2] = [1, 2]
+  xs.copyFrom(corto) // ERROR: copyFrom necesita dos arreglos del mismo largo
+
+  movido: i32[4] = xs
+  stdo.line(xs.len()) // ERROR: xs ya no tiene valor: se movió
+  stdo.line(recibir(movido))
+  stdo.line(movido.len()) // ERROR: movido ya no tiene valor: se movió
+}
+
+condicion(a: i32[1]): bool => false
+
+condicionConRetorno() {
+  xs: i32[1] = [1]
+  for condicion(xs) { return }
+  stdo.line(xs.len()) // ERROR: xs ya no tiene valor: se movió
+}
+
+condicionConReasignacion() {
+  xs: i32[1] = [1]
+  for condicion(xs) { xs = [2] }
+  stdo.line(xs.len()) // ERROR: xs ya no tiene valor: se movió
+}
+
+condicionQueSeRepite() {
+  xs: i32[1] = [1]
+  for condicion(xs) { continue } // ERROR: xs se mueve dentro del for
+}
+
+struct Caja {
+  datos: text[]
+}
+
+condicionDinamica(a: *text[]): bool => false
+
+condicionConCampoDinamico() {
+  caja := Caja { datos: ["a"] }
+  for condicionDinamica(caja.datos) { return }
+  stdo.line(caja.datos.len()) // ERROR: caja no está completo: falta datos
+}
+
+omisionFija(x: text[1], y: text[1] = x) {} // ERROR: usa clone x
+omisionEntera(x: i32[1], y: i32[1] = x) {} // ERROR: usa clone x
+omisionExclusiva(x: &i32[1], y: i32[1] = x) {} // ERROR: usa clone x
+omisionOpcional(x: text[1], y: text[1]? = x) {} // ERROR: usa clone x
+omisionDinamica(x: *text[], y: *text[] = x) {} // ERROR: usa clone x
+
+arrowInferida() {
+  f: (x: i32[1]) => usize = (x) => x.len()
+  xs: i32[1] = [1]
+  stdo.line(f(xs))
+  stdo.line(xs.len()) // ERROR: xs ya no tiene valor: se movió
+}

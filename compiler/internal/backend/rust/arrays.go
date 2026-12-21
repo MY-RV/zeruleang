@@ -2,8 +2,9 @@ package rust
 
 import (
 	"fmt"
-	"github.com/my-rv/zeruleang/internal/ir"
 	"strings"
+
+	"github.com/my-rv/zeruleang/internal/ir"
 )
 
 func (e *emitter) arrayNew(x *ir.ArrayNew, c ctx) string {
@@ -18,6 +19,12 @@ func (e *emitter) arrayNew(x *ir.ArrayNew, c ctx) string {
 	return e.valueAdapt(code, x.Type(), c)
 }
 func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
+	switch x.Name {
+	case "toArray":
+		return arrayAdapt("("+e.expr(x.X, view)+").to_vec()", c)
+	case "as":
+		return e.fixedArrayCast(x, c)
+	}
 	if x.Name == "cap" {
 		if code, ok := e.enumTablePlace(x.X); ok {
 			// Constant array literals have no spare capacity in the static table.
@@ -37,6 +44,7 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 	b.WriteString("{ " + indices)
 	var args []stagedArrayArg
 	var fixed string
+	var second string
 	switch x.Name {
 	case "push", "pushStart":
 		args = e.stageArrayArgs(&b, x.X, x.Args)
@@ -45,6 +53,25 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 		args = e.stageArrayArgs(&b, x.X, x.Args[1:])
 	case "popAt", "reserve":
 		fixed = e.stageArrayFixedArg(&b, x.Args[0])
+	case "swap":
+		fixed = e.stageArrayFixedArg(&b, x.Args[0])
+		second = e.stageArrayFixedArg(&b, x.Args[1])
+	case "fill", "copyFrom":
+		fixed = e.temp()
+		value := ""
+		if x.Name == "copyFrom" {
+			// Evaluate and copy the source before exclusively borrowing the destination.
+			source := x.Args[0]
+			if ir.IsFixedArray(source.Type()) {
+				value = e.copyExpr(source)
+			} else {
+				value = e.fixedArrayFromSlice(x.X.Type().(*ir.Array), e.arraySlice(source)) +
+					".unwrap_or_else(|_| panic!(\"copyFrom necesita dos arreglos del mismo largo\"))"
+			}
+		} else {
+			value = e.expr(x.Args[0], owned)
+		}
+		b.WriteString("let " + fixed + " = " + value + "; ")
 	}
 	recv := e.temp()
 	b.WriteString("let " + recv + " = &mut (" + receiver + "); ")
@@ -72,9 +99,33 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 		b.WriteString(recv + ".clear(); ")
 	case "sort":
 		b.WriteString(e.sortArray(recv, x.Order))
+	case "swap":
+		b.WriteString(recv + ".swap(" + fixed + ", " + second + "); ")
+	case "fill":
+		b.WriteString(recv + ".fill(" + fixed + "); ")
+	case "copyFrom":
+		b.WriteString("*" + recv + " = " + fixed + "; ")
 	}
 	b.WriteString(" }")
 	return e.valueAdapt(b.String(), x.Type(), c)
+}
+
+func (e *emitter) fixedArrayCast(x *ir.ArrayCall, c ctx) string {
+	target := x.T.(*ir.Result).Elem.(*ir.Array)
+	source := e.temp()
+	message := "format!(\"largo de arreglo incorrecto: se esperaba {}, llegó {}\", " + e.rustType(target.Len, false) + ", " + source + ".len())"
+	code := "{ let " + source + " = " + e.arraySlice(x.X) + "; " +
+		e.fixedArrayFromSlice(target, source) + ".map_err(|_| " + e.basicError(message) + ") }"
+	return e.valueAdapt(code, x.Type(), c)
+}
+
+func (e *emitter) arraySlice(x ir.Expr) string {
+	return "&(" + e.expr(x, view) + ")[..]"
+}
+
+func (e *emitter) fixedArrayFromSlice(target *ir.Array, source string) string {
+	slice := "&[" + e.rustType(target.Elem, false) + "]"
+	return "<&" + e.rustType(target, false) + " as ::std::convert::TryFrom<" + slice + ">>::try_from(" + source + ").cloned()"
 }
 
 func (e *emitter) stageArrayFixedArg(b *strings.Builder, arg ir.Expr) string {
@@ -218,6 +269,9 @@ func sameArrayPlace(a, b ir.Expr) bool {
 }
 
 func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
+	if x.Name == "map" && ir.IsFixedArray(x.T) {
+		return e.fixedArrayMap(x, c)
+	}
 	var b strings.Builder
 	b.WriteString("{ ")
 	cursor, item := e.temp(), e.temp()
@@ -236,7 +290,7 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 		}
 	} else if array {
 		source := e.temp()
-		b.WriteString("let " + source + " = " + e.expr(x.X, view) + "; ")
+		b.WriteString("let " + source + " = " + e.iterableArrayView(x.X) + "; ")
 		code = source + ".iter().cloned()"
 	}
 	if it, ok := x.X.Type().(*ir.Iterator); ok && it.Iterable {
@@ -254,12 +308,7 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	case "contains":
 		b.WriteString("let " + arg + " = " + e.copyExpr(x.Arg) + "; ")
 	default:
-		ft := x.Arg.Type().(*ir.Function)
-		mode := ""
-		if ft.Mode == "&" {
-			mode = "&"
-		}
-		b.WriteString("let " + arg + " = " + e.argument(x.Arg, &ir.Var{Type: ft, Mode: mode}) + "; ")
+		b.WriteString("let " + arg + " = " + e.iterableCallback(x.Arg) + "; ")
 	}
 	result := e.temp()
 	index := e.temp()
@@ -288,11 +337,7 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 		comparison := e.expr(&ir.Binary{Op: "==", X: ref, Y: &ir.VarRef{Var: target}, T: ir.Bool, Protocol: x.Equality}, natural)
 		b.WriteString("if " + comparison + " { " + result + " = true; break; } ")
 	case "map", "filter":
-		ft := x.Arg.Type().(*ir.Function)
-		invoke := "(" + arg + ")(" + e.argument(ref, ft.Params[0]) + ")"
-		if ir.AwaitableValue(x.Arg) {
-			invoke = e.awaitableInvoke(arg, []string{e.argument(ref, ft.Params[0])}, ft.Mode, false, false)
-		}
+		invoke := e.iterableInvoke(x.Arg, arg, ref)
 		if x.Name == "map" {
 			b.WriteString(result + ".push(" + invoke + "); ")
 		} else {
@@ -307,6 +352,49 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	}
 	b.WriteString(result + " }")
 	return e.valueAdapt(b.String(), x.Type(), c)
+}
+
+func (e *emitter) iterableArrayView(x ir.Expr) string {
+	code := e.expr(x, view)
+	if ref, ok := x.(*ir.VarRef); ok && !e.captureOwned[ref.Var] && (ref.Var.MutableView || ref.Var.Param && ref.Var.Mode == "&") {
+		// A temporary binding would move a mutable reference without a reborrow.
+		return "&*(" + code + ")"
+	}
+	return code
+}
+
+func (e *emitter) iterableCallback(arg ir.Expr) string {
+	ft := arg.Type().(*ir.Function)
+	mode := ""
+	if ft.Mode == "&" {
+		mode = "&"
+	}
+	return e.argument(arg, &ir.Var{Type: ft, Mode: mode})
+}
+
+func (e *emitter) iterableInvoke(callback ir.Expr, name string, elem ir.Expr) string {
+	ft := callback.Type().(*ir.Function)
+	arg := e.argument(elem, ft.Params[0])
+	if ir.AwaitableValue(callback) {
+		return e.awaitableInvoke(name, []string{arg}, ft.Mode, false, false)
+	}
+	return "(" + name + ")(" + arg + ")"
+}
+
+func (e *emitter) fixedArrayMap(x *ir.IterableCall, c ctx) string {
+	source, arg, index, item := e.temp(), e.temp(), e.temp(), e.temp()
+	target := x.T.(*ir.Array)
+	v := &ir.Var{Name: item, Type: x.Elem, Borrowed: true}
+	_, v.Generic = x.Elem.(*ir.TypeParam)
+	receiver, callback := e.iterableArrayView(x.X), e.iterableCallback(x.Arg)
+	invoke := e.iterableInvoke(x.Arg, arg, &ir.VarRef{Var: v})
+	ft := x.Arg.Type().(*ir.Function)
+	invoke = e.adaptBorrowedResult(invoke, target.Elem, ft.ReturnBorrow, nil)
+	code := "{ let " + source + " = " + receiver + "; " +
+		"let " + arg + " = " + callback + "; " +
+		"::std::array::from_fn::<_, " + e.rustType(target.Len, false) + ", _>(|" + index +
+		"| { let " + item + " = &" + source + "[" + index + "]; " + invoke + " }) }"
+	return arrayAdapt(code, c)
 }
 
 func (e *emitter) sortArray(array string, order *ir.Func) string {

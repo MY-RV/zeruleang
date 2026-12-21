@@ -389,6 +389,9 @@ func (e *emitter) callbackProjection(code string, t ir.Type) string {
 	case ir.UTF:
 		return code + ".as_utf()"
 	}
+	if ir.IsFixedArray(t) {
+		return code
+	}
 	if t.Kind() == ir.KArray {
 		return code + ".as_slice()"
 	}

@@ -895,7 +895,10 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 		entry = c.st.copy()
 	}
 	c.loops = append(c.loops, lc)
+	noIteration := entry
 	if s.Kind == syntax.ForCond {
+		// La primera prueba también se evalúa si el cuerpo nunca se ejecuta.
+		noIteration = c.st.copy()
 		c.facts(s.Cond, true)
 	}
 	after, outer := c.liveViewAfter, c.liveViewLoop
@@ -950,7 +953,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 	if s.Kind == syntax.ForInfinite {
 		c.st = merge(lc.breaks...)
 	} else {
-		c.st = merge(append([]*state{entry, back}, lc.breaks...)...)
+		c.st = merge(append([]*state{noIteration, back}, lc.breaks...)...)
 	}
 	if named != nil {
 		c.st = merge(append(named.exits, c.st)...)

@@ -125,6 +125,7 @@ func freeTypeParams(types []ir.Type) []*ir.TypeParam {
 			}
 		case *ir.Array:
 			visit(t.Elem)
+			visit(t.Len)
 		case *ir.Optional:
 			visit(t.Elem)
 		case *ir.Ref:
@@ -192,6 +193,48 @@ func (c *checker) makeTypeParams(ds []*syntax.TypeParam) []*ir.TypeParam {
 	return out
 }
 
+func (c *checker) makeFunctionTypeParams(d *syntax.FuncDecl) []*ir.TypeParam {
+	params := c.makeTypeParams(d.TypeParams)
+	if len(params) == 0 {
+		return params
+	}
+	lengths := map[string]bool{}
+	var visit func(*syntax.TypeExpr)
+	visit = func(t *syntax.TypeExpr) {
+		if t == nil {
+			return
+		}
+		if n, ok := t.Len.(*syntax.Ident); ok {
+			lengths[n.Name] = true
+		}
+		visit(t.Elem)
+		visit(t.Ref)
+		visit(t.Ret)
+		for _, types := range [][]*syntax.TypeExpr{t.Args, t.Union, t.Elems} {
+			for _, item := range types {
+				visit(item)
+			}
+		}
+		for _, p := range t.Params {
+			visit(p.Type)
+		}
+		for _, f := range t.Fields {
+			visit(f.Type)
+		}
+	}
+	for _, p := range d.Params {
+		visit(p.Type)
+	}
+	visit(d.Ret)
+	for i, p := range params {
+		p.Numeric = lengths[p.Name]
+		if p.Numeric && len(d.TypeParams[i].Constraints) != 0 {
+			c.errf(d.TypeParams[i].Pos, "%s es un parámetro de largo; quita sus restricciones de tipo", p.Name)
+		}
+	}
+	return params
+}
+
 type typeBounds struct {
 	ps      []*ir.TypeParam
 	ds      []*syntax.TypeParam
@@ -206,6 +249,9 @@ func (c *checker) resolveBounds() {
 	for _, item := range pending {
 		c.typeParams = item.context
 		for i, d := range item.ds {
+			if item.ps[i].Numeric {
+				continue
+			}
 			for _, bound := range d.Constraints {
 				name, global := qualifiedType(bound.Name)
 				b := ir.Constraint{Name: name}
@@ -295,6 +341,12 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 			continue
 		}
 		if t == ir.Invalid {
+			continue
+		}
+		if tp.Numeric {
+			if !isArrayLength(t) {
+				c.errf(p, "%s necesita un largo entero, llegó %s", tp.Name, t)
+			}
 			continue
 		}
 		for _, b := range tp.Constraints {
@@ -387,7 +439,7 @@ func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 			}
 		}
 	case *ir.TypeParam:
-		if actual != ir.Invalid && actual != ir.Never {
+		if actual != nil && actual != ir.Invalid && actual != ir.Never && p.Numeric == isArrayLength(actual) {
 			if sub[p] == nil {
 				sub[p] = actual
 			}
@@ -407,6 +459,9 @@ func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 	case *ir.Array:
 		if a, ok := actual.(*ir.Array); ok {
 			inferType(p.Elem, a.Elem, sub)
+			if p.Len != nil && a.Len != nil {
+				inferType(p.Len, a.Len, sub)
+			}
 		}
 	case *ir.Optional:
 		if a, ok := actual.(*ir.Optional); ok {
@@ -507,6 +562,38 @@ func (c *checker) specializeOwner(fn *ir.Func, owner ir.Type) *ir.Func {
 	}
 	return c.specialize(fn, sub)
 }
+
+func (c *checker) genericArgument(p *ir.TypeParam, arg *syntax.TypeExpr) ir.Type {
+	if !p.Numeric {
+		return c.resolveType(arg)
+	}
+	if arg.Len == nil && arg.Elem == nil && arg.Mark == "" && !arg.Optional && len(arg.Args) == 0 {
+		if arg.Literal != nil {
+			return c.arrayLength(arg.Literal)
+		}
+		if arg.Name != "" {
+			return c.arrayLength(&syntax.Ident{Pos: arg.Pos, Name: arg.Name})
+		}
+	}
+	c.errf(arg.Pos, "%s necesita un entero o un parámetro de largo", p.Name)
+	return ir.Invalid
+}
+
+func (c *checker) inferArgument(pattern ir.Type, arg syntax.Expr, sub map[*ir.TypeParam]ir.Type) {
+	if p, ok := pattern.(*ir.Array); ok && p.Len != nil {
+		if lit, ok := unparen(arg).(*syntax.ArrayLit); ok {
+			inferType(p.Len, ir.ArrayLength(len(lit.Elems)), sub)
+			if ir.IsFixedArray(p.Elem) {
+				for _, elem := range lit.Elems {
+					c.inferArgument(p.Elem, elem, sub)
+				}
+				return
+			}
+		}
+	}
+	inferType(pattern, c.typeHint(arg), sub)
+}
+
 func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []syntax.Expr, want ir.Type, p syntax.Pos) *ir.Func {
 	if len(fn.TypeParams) == 0 {
 		if len(explicit) > 0 {
@@ -521,7 +608,7 @@ func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []s
 			return fn
 		}
 		for i, a := range explicit {
-			sub[fn.TypeParams[i]] = c.resolveType(a)
+			sub[fn.TypeParams[i]] = c.genericArgument(fn.TypeParams[i], a)
 		}
 	} else {
 		if want != ir.Invalid {
@@ -569,13 +656,13 @@ func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []s
 					for _, f := range lit.Fields {
 						for j, n := range s.group.Names {
 							if f.Name == n {
-								inferType(s.group.Types[j], c.typeHint(f.Value), sub)
+								c.inferArgument(s.group.Types[j], f.Value, sub)
 							}
 						}
 					}
 				}
 			} else {
-				inferType(s.vars[0].Type, c.typeHint(a), sub)
+				c.inferArgument(s.vars[0].Type, a, sub)
 			}
 		}
 		if want != ir.Invalid {
@@ -587,7 +674,11 @@ func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []s
 	for _, tp := range fn.TypeParams {
 		t := sub[tp]
 		if t == nil {
-			c.errf(p, "no se puede inferir %s; escribe %s<T>(…)", tp.Name, fn.Name)
+			if tp.Numeric {
+				c.errf(p, "no se puede inferir el largo %s; escribe %s<%s>(…) con el largo", tp.Name, fn.Name, tp.Name)
+			} else {
+				c.errf(p, "no se puede inferir %s; escribe %s<T>(…)", tp.Name, fn.Name)
+			}
 			t = ir.Invalid
 			sub[tp] = t
 		}
@@ -604,7 +695,7 @@ func (c *checker) hintCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []synt
 	sub := map[*ir.TypeParam]ir.Type{}
 	if len(explicit) == len(fn.TypeParams) {
 		for i, a := range explicit {
-			sub[fn.TypeParams[i]] = c.resolveType(a)
+			sub[fn.TypeParams[i]] = c.genericArgument(fn.TypeParams[i], a)
 		}
 	} else {
 		for i, a := range args {
@@ -619,7 +710,7 @@ func (c *checker) hintCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []synt
 				pattern, actual := c.variadicInference(fn.Params[idx], a)
 				inferType(pattern, actual, sub)
 			} else if idx == i {
-				inferType(fn.Params[i].Type, c.typeHint(a), sub)
+				c.inferArgument(fn.Params[i].Type, a, sub)
 			}
 		}
 	}
@@ -736,7 +827,7 @@ func usesParamSeen(t ir.Type, p *ir.TypeParam, seen map[ir.Type]bool) bool {
 			}
 		}
 	case *ir.Array:
-		return usesParamSeen(t.Elem, p, seen)
+		return usesParamSeen(t.Elem, p, seen) || usesParamSeen(t.Len, p, seen)
 	case *ir.Optional:
 		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Iterator:
@@ -763,7 +854,7 @@ func (c *checker) validateStructLayout(st *ir.Struct, p syntax.Pos) {
 		case *ir.Async:
 			return walk(t.Elem, true, path)
 		case *ir.Array:
-			return walk(t.Elem, true, path)
+			return walk(t.Elem, indirect || t.Len == nil, path)
 		case *ir.Struct:
 			base := t
 			if t.Base != nil {

@@ -30,6 +30,10 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 	}
 	var xs []string
 	for _, p := range ps {
+		if p.Numeric {
+			xs = append(xs, "const "+ident(p.Name)+": usize")
+			continue
+		}
 		bounds := []string{"::std::clone::Clone", "'static"}
 		if e.usesTasks {
 			bounds = append(bounds, "Send", "Sync")

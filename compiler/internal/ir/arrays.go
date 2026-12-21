@@ -1,5 +1,18 @@
 package ir
 
+import "strconv"
+
+// ArrayLength is a constant argument in a generic substitution.
+type ArrayLength uint64
+
+func (n ArrayLength) Kind() Kind     { return KArrayLength }
+func (n ArrayLength) String() string { return strconv.FormatUint(uint64(n), 10) }
+
+func IsFixedArray(t Type) bool {
+	a, ok := t.(*Array)
+	return ok && a.Len != nil
+}
+
 // ArrayCall includes the header methods and compiler-provided library extensions.
 // pushStart/pushAt/popStart/popAt conceptually are library methods with & receivers.
 type ArrayCall struct {

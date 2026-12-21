@@ -657,16 +657,27 @@ func (ps *parser) typeAtom(beforeBody bool) *TypeExpr {
 			te.Args = ps.typeArgs()
 		}
 	}
-	for ps.at(QUESTION) || ps.at(LBRACK) && ps.peek(1) == RBRACK {
+	for ps.at(QUESTION) || ps.at(LBRACK) {
 		if ps.at(QUESTION) {
 			ps.next()
 			te.Optional = true
 		} else {
 			ps.next()
-			ps.next()
+			var length Expr
+			switch ps.tok().Kind {
+			case INT:
+				length = ps.intLit()
+			case IDENT:
+				t := ps.next()
+				length = &Ident{Pos: t.Pos, Name: t.Text}
+			case RBRACK:
+			default:
+				ps.fail(ps.tok().Pos, "el largo de un array fijo necesita un entero no negativo o un parámetro de largo")
+			}
+			ps.expect(RBRACK)
 			mark := te.Mark
 			te.Mark = ""
-			te = &TypeExpr{Pos: te.Pos, Elem: te, Mark: mark}
+			te = &TypeExpr{Pos: te.Pos, Elem: te, Len: length, Mark: mark}
 		}
 	}
 	return te
@@ -1367,14 +1378,7 @@ func (ps *parser) primary() Expr {
 		}
 		return &Ident{Pos: t.Pos, Name: t.Text}
 	case INT:
-		ps.next()
-		// Conserva la escritura original en el token y usa base diez en el AST.
-		if strings.HasPrefix(t.Text, "0x") {
-			if n, ok := new(big.Int).SetString(t.Text, 0); ok {
-				t.Text = n.String()
-			}
-		}
-		return &IntLit{Pos: t.Pos, Text: t.Text, Suffix: t.Suffix}
+		return ps.intLit()
 	case FLOAT:
 		ps.next()
 		return &FloatLit{Pos: t.Pos, Text: t.Text, Suffix: t.Suffix}
@@ -1885,6 +1889,17 @@ func (ps *parser) closeTypes() {
 	}
 	ps.expect(GTR)
 }
+func (ps *parser) intLit() *IntLit {
+	t := ps.expect(INT)
+	// Conserva la escritura original en el token y usa base diez en el AST.
+	if strings.HasPrefix(t.Text, "0x") {
+		if n, ok := new(big.Int).SetString(t.Text, 0); ok {
+			t.Text = n.String()
+		}
+	}
+	return &IntLit{Pos: t.Pos, Text: t.Text, Suffix: t.Suffix}
+}
+
 func (ps *parser) typeParams() []*TypeParam {
 	ps.expect(LSS)
 	ps.skipNewlines()

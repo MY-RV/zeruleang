@@ -475,6 +475,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		if ir.IsNumeric(target) {
 			return c.numberAs(e, target)
 		}
+		if a, ok := target.(*ir.Array); ok && a.Len != nil {
+			return c.fixedArrayAs(e, a)
+		}
 		u, ok := target.(*ir.Union)
 		if !ok {
 			c.errf(e.Pos, "as necesita una unión literal; usa un type de literales")
@@ -1175,7 +1178,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			return c.arrayNew(e, te)
 		}
 		if !f.Associated {
-			if a, ok := sharedContent(c.typeHint(f.X)).(*ir.Array); ok && arrayMethodType(f.Name, a.Elem) != nil {
+			if a, ok := sharedContent(c.typeHint(f.X)).(*ir.Array); ok && arrayMethodType(f.Name, a) != nil {
 				return c.arrayCall(e, f)
 			}
 			if t := sharedContent(c.typeHint(f.X)); c.iterableExtension(t, f.Name) {
@@ -1220,7 +1223,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			}
 			// A chained callback may infer its return only while checking its
 			// body. Resolve built-in extensions from that actual receiver too.
-			if a, ok := recv.Type().(*ir.Array); ok && arrayMethodType(f.Name, a.Elem) != nil {
+			if a, ok := recv.Type().(*ir.Array); ok && arrayMethodType(f.Name, a) != nil {
 				return c.arrayCallResolved(e, f, recv)
 			}
 			if t := recv.Type(); c.iterableExtension(t, f.Name) {
@@ -1344,20 +1347,13 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				c.invalidate(ref.Var)
 			}
 		}
-		v, path := place(x)
 		if mode != "*" {
 			c.borrowArrow(x, p)
 		}
 		if mode == "*" {
 			return c.consumeCall(x, fn.Name+"()", p)
 		}
-		if v != nil {
-			if exclusiveResult(x) != nil {
-				mode = "&"
-			}
-			c.checkLoans(v, path, mode, p)
-			c.loans = append(c.loans, loan{v: v, path: path, mode: mode})
-		}
+		c.borrowArgument(x, mode, p)
 		return x
 	}
 	if recv != nil && fn.Name == "[dispose]" {
@@ -1427,6 +1423,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 		c.callbackViewCopy(x, param.CallbackPattern, a.ExprPos())
 		if !genericInput {
+			x = c.arrayArgumentView(x, param, a.ExprPos())
 			c.assignable(x, wantParam, a.ExprPos())
 		}
 		if inline && native.ReturnInput == param.Name {
@@ -1477,8 +1474,13 @@ func (c *checker) printError(p syntax.Pos, t ir.Type, verb string) {
 
 func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 	t := ir.Invalid
-	if a, ok := want.(*ir.Array); ok {
+	a, typed := want.(*ir.Array)
+	if typed {
 		t = a.Elem
+		if a.Len != nil && a.Len != ir.ArrayLength(len(e.Elems)) {
+			c.errf(e.Pos, "el literal tiene largo %d, se esperaba %s", len(e.Elems), a.Len)
+			return bad
+		}
 	}
 	if len(e.Elems) == 0 && t == ir.Invalid {
 		c.errf(e.Pos, "[] necesita un tipo: escribe xs: T[] = []")
@@ -1514,8 +1516,10 @@ func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 		x = c.consume(x, "el array", elem.ExprPos())
 		elems = append(elems, x)
 	}
-	out := &ir.ArrayLit{T: ir.ArrayOf(t), Elems: elems}
-	return out
+	if !typed || a.Len == nil {
+		a = ir.ArrayOf(t)
+	}
+	return &ir.ArrayLit{T: a, Elems: elems}
 }
 
 func (c *checker) index(e *syntax.Index) ir.Expr {
@@ -1765,7 +1769,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				}
 			} else if st := sharedContent(c.typeHint(f.X)); st != ir.Invalid {
 				if a, ok := st.(*ir.Array); ok {
-					if t := arrayMethodType(f.Name, a.Elem); t != nil {
+					if t := arrayMethodType(f.Name, a); t != nil {
 						return t
 					}
 				}
@@ -1917,7 +1921,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		return sharedContent(c.typeHint(e.X))
 	case *syntax.Index:
 		if _, ok := unparen(e.At).(*syntax.RangeExpr); ok {
-			return c.typeHint(e.X)
+			t := c.typeHint(e.X)
+			if a, ok := sharedContent(t).(*ir.Array); ok && a.Len != nil {
+				return ir.ArrayOf(a.Elem)
+			}
+			return t
 		}
 		if fn := c.method(c.typeHint(e.X), "[[]]", false); fn != nil {
 			return fn.Ret

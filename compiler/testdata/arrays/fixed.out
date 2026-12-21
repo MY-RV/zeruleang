@@ -1,0 +1,12 @@
+vista 10 4
+largo de arreglo incorrecto: se esperaba 4, llegó 5
+swap 2 10
+sort 2 10
+fill 7 7
+copyFrom 10 10 5
+copyFrom dinámico 5
+map v10 4
+buscar 2 true true false
+as 5
+genéricos 3 0 19
+19

@@ -27,7 +27,8 @@ func functionFits(got, want *ir.Function) bool {
 		return false
 	}
 	for i, p := range got.Params {
-		if p.Type != want.Params[i].Type || p.Mode != want.Params[i].Mode || p.Variadic != want.Params[i].Variadic || p.VariadicMode != want.Params[i].VariadicMode {
+		q := want.Params[i]
+		if p.Type != q.Type || p.Mode != q.Mode || p.Variadic != q.Variadic || p.Variadic && p.VariadicMode != q.VariadicMode {
 			return false
 		}
 	}
@@ -114,7 +115,7 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 		t, mode := ir.Invalid, ""
 		if p.Type != nil {
 			t = inner.paramType(p.Type)
-			mode = p.Type.Mark
+			mode = parameterMode(t, p.Type.Mark)
 		} else if expected != nil && i < len(expected.Params) {
 			t = expected.Params[i].Type
 			mode = expected.Params[i].Mode
@@ -124,8 +125,8 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 		v := inner.declare(p.Name, p.Pos, t, true)
 		v.Param = true
 		v.Mode = mode
-		v.Variadic, v.VariadicMode = p.Variadic, mode
 		if p.Variadic {
+			v.Variadic, v.VariadicMode = true, mode
 			v.Mode = ""
 			if mode == "&" {
 				v.Mode = "&"
@@ -545,6 +546,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 		} else {
 			x = c.expr(a, want)
 		}
+		x = c.arrayArgumentView(x, param, a.ExprPos())
 		c.assignable(x, want, a.ExprPos())
 		if param.Mode == "*" {
 			x = c.consumeCall(x, "la llamada", a.ExprPos())
@@ -558,10 +560,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 		}
 		if param.Mode != "*" {
 			c.borrowArrow(x, a.ExprPos())
-			if v, path := place(x); v != nil {
-				c.checkLoans(v, path, param.Mode, a.ExprPos())
-				c.loans = append(c.loans, loan{v: v, path: path, mode: param.Mode})
-			}
+			c.borrowArgument(x, param.Mode, a.ExprPos())
 		}
 		out.Args = append(out.Args, x)
 	}

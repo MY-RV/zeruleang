@@ -1,6 +1,9 @@
 package check
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
@@ -78,8 +81,10 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		c.validateVariadics(te.Params)
 		var ps []*ir.Var
 		for _, p := range te.Params {
-			v := &ir.Var{Type: c.paramType(p.Type), Mode: p.Type.Mark, Variadic: p.Variadic, VariadicMode: p.Type.Mark}
+			pt := c.paramType(p.Type)
+			v := &ir.Var{Type: pt, Mode: parameterMode(pt, p.Type.Mark)}
 			if p.Variadic {
+				v.Variadic, v.VariadicMode = true, p.Type.Mark
 				v.Mode = ""
 				if p.Type.Mark == "&" {
 					v.Mode = "&"
@@ -146,6 +151,13 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 			return ir.Invalid
 		}
 		t = ir.ArrayOf(elem)
+		if te.Len != nil {
+			length := c.arrayLength(te.Len)
+			if length == ir.Invalid {
+				return ir.Invalid
+			}
+			t = ir.FixedArrayOf(elem, length)
+		}
 	} else if concrete := c.concreteTypes[te.Name]; concrete != nil {
 		t = concrete
 	} else if p := c.typeParams[te.Name]; p != nil {
@@ -227,6 +239,10 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 			return ir.Invalid
 		}
 	}
+	if isArrayLength(t) {
+		c.errf(te.Pos, "%s es un parámetro de largo; úsalo en T[%s]", te.Name, te.Name)
+		return ir.Invalid
+	}
 	if len(te.Args) > 0 {
 		switch t.(type) {
 		case *ir.Struct, *ir.Iterator, *ir.Async, *ir.Yield, *ir.Result:
@@ -242,6 +258,55 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		return ir.OptionalOf(t)
 	}
 	return t
+}
+
+func isArrayLength(t ir.Type) bool {
+	switch t := t.(type) {
+	case ir.ArrayLength:
+		return true
+	case *ir.TypeParam:
+		return t.Numeric
+	}
+	return false
+}
+
+func (c *checker) arrayLength(x syntax.Expr) ir.Type {
+	switch x := x.(type) {
+	case *syntax.IntLit:
+		if x.Suffix != "" {
+			t, _ := ir.Lookup(x.Suffix)
+			if t == nil || !ir.IsInt(t) {
+				c.errf(x.Pos, "el largo del array fijo necesita un entero")
+				return ir.Invalid
+			}
+			if c.intLit(x.Pos, x.Text, x.Suffix, false, ir.Usize).Type() == ir.Invalid {
+				return ir.Invalid
+			}
+		}
+		n, err := strconv.ParseUint(strings.ReplaceAll(x.Text, "_", ""), 10, 64)
+		if err == nil {
+			return ir.ArrayLength(n)
+		}
+		c.errf(x.Pos, "el largo del array fijo debe caber en usize")
+	case *syntax.Ident:
+		if t := c.concreteTypes[x.Name]; isArrayLength(t) {
+			return t
+		}
+		if t := c.typeParams[x.Name]; t != nil && t.Numeric {
+			return t
+		}
+		c.errf(x.Pos, "%s no es un parámetro de largo; usa un entero o decláralo en la firma", x.Name)
+	default:
+		c.errf(x.ExprPos(), "el largo de un array fijo necesita un entero no negativo o un parámetro de largo")
+	}
+	return ir.Invalid
+}
+
+func parameterMode(t ir.Type, mark string) string {
+	if mark == "" && ir.IsFixedArray(t) {
+		return "*"
+	}
+	return mark
 }
 
 func containsStoredGroup(t ir.Type) bool {

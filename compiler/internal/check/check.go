@@ -736,7 +736,17 @@ func (c *checker) consume(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 }
 
 func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
+	fixed := ir.IsFixedArray(x.Type())
+	if fixed {
+		old := c.ruleB
+		c.ruleB = false
+		defer func() { c.ruleB = old }()
+	}
 	if _, ok := x.(*ir.SharedAccess); ok {
+		if fixed {
+			c.errf(p, "el array fijo pertenece a un préstamo; usa clone para copiarlo")
+			return x
+		}
 		if _, key := x.Type().(*ir.Ref); key && to != "la tarea" {
 			c.errf(p, "para otra llave escribe ref(%s)", sharedName(x))
 		}
@@ -803,6 +813,14 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	if unwrapped, ok := x.(*ir.Unwrap); ok && field == nil && ir.IsCopy(unwrapped.X.Type()) {
 		return x
 	}
+	borrowed := v != nil && (v.Borrowed || v.Param && v.Mode != "*") || exclusiveResult(x) != nil
+	if fixed {
+		view, _ := c.viewOf(x)
+		if borrowed || indexed(x) || view != nil || v != nil && (v.IsView || c.deferViews[v]) {
+			c.errf(p, "no se puede mover el array fijo desde un préstamo o elemento de array; usa clone para copiarlo")
+			return x
+		}
+	}
 	if strings.HasPrefix(to, "el campo ") {
 		if view, _ := c.viewOf(x); view != nil || v != nil && (v.Borrowed || v.Param && v.Mode != "*") {
 			return c.implicitCopy(x, p, "las vistas guardadas en campos necesitan un dueño")
@@ -833,7 +851,6 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 	if v == nil {
 		return x
 	}
-	borrowed := v.Borrowed || v.Param && v.Mode != "*" || exclusiveResult(x) != nil
 	if c.ruleB && field != nil && (borrowed || optionalField(x)) {
 		c.errf(p, "no se puede entregar el campo %s; usa clone para conservar el struct", field.Field.Name)
 		return x
@@ -856,7 +873,7 @@ func (c *checker) consumeValue(x ir.Expr, to string, p syntax.Pos) ir.Expr {
 		return &ir.Clone{X: x}
 	}
 
-	if borrowed || indexed(x) || optionalField(x) {
+	if borrowed || indexed(x) || optionalField(x) && !fixed {
 		if !ir.IsCloneable(x.Type()) {
 			c.errf(p, "todavía no: copiar una función desde un préstamo; entrega el valor con * en la firma o usa su dueño directamente")
 			return x

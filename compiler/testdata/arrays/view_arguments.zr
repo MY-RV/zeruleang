@@ -1,0 +1,11 @@
+view(x: text[]): &text[] => x
+
+observe(first: text[], second: *text[]) {
+  second[0] = "b"
+  stdo.line("{first[0]} {second[0]}")
+}
+
+main() {
+  xs := ["a"]
+  observe(view(xs[..]), xs) // WARNING: xs se clona
+}

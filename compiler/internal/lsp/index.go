@@ -17,6 +17,7 @@ type symbol struct {
 	typ, ret, alias       *symbol
 	fields                map[string]*symbol
 	elem                  *symbol
+	arrayLen              string
 	elems                 []*symbol
 }
 type binding struct {
@@ -328,7 +329,7 @@ func symbolType(s *symbol) string {
 		return "?"
 	}
 	if s.elem != nil {
-		return symbolType(s.elem) + "[]"
+		return symbolType(s.elem) + "[" + s.arrayLen + "]"
 	}
 	if len(s.elems) > 0 {
 		ts := []string{}
@@ -369,7 +370,11 @@ func (x *index) typeSymbol(fi *fileIndex, t *syntax.TypeExpr, e *environment) *s
 		return s
 	}
 	if t.Elem != nil {
-		return x.arrayType(x.typeSymbol(fi, t.Elem, e))
+		elem := x.typeSymbol(fi, t.Elem, e)
+		if t.Len != nil {
+			return &symbol{name: "array", elem: elem, arrayLen: arrayLengthText(t.Len)}
+		}
+		return x.arrayType(elem)
 	}
 	if t.Ref != nil {
 		return x.typeSymbol(fi, t.Ref, e)
@@ -950,6 +955,16 @@ func fieldSignature(f *syntax.FieldDecl) string {
 	}
 	return name + ": " + t
 }
+func arrayLengthText(length syntax.Expr) string {
+	switch n := length.(type) {
+	case *syntax.IntLit:
+		return n.Text + n.Suffix
+	case *syntax.Ident:
+		return n.Name
+	}
+	return ""
+}
+
 func typeText(t *syntax.TypeExpr) string {
 	if t == nil {
 		return "?"
@@ -959,7 +974,7 @@ func typeText(t *syntax.TypeExpr) string {
 	case t.Ref != nil:
 		s = "ref " + typeText(t.Ref)
 	case t.Elem != nil:
-		s = typeText(t.Elem) + "[]"
+		s = typeText(t.Elem) + "[" + arrayLengthText(t.Len) + "]"
 	case t.Group:
 		var fs []string
 		for _, f := range t.Fields {

@@ -63,6 +63,12 @@ func exclusiveResult(x ir.Expr) *ir.Call {
 func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 	switch x := x.(type) {
 	case *ir.Slice:
+		if x.Lo == nil && x.Hi == nil && ir.IsFixedArray(x.X.Type()) && root(x.X) == nil {
+			if loans := c.loanOrigins(x.X); len(loans) != 0 {
+				return &ir.BorrowResult{}, loans
+			}
+			return &ir.BorrowResult{}, []loan{{}}
+		}
 		return c.sourceView(x.X, x.Pos)
 	case *ir.StringCall:
 		if x.View {
@@ -151,6 +157,76 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 	return nil, nil
 }
 
+func (c *checker) arrayArgumentView(x ir.Expr, param *ir.Var, pos syntax.Pos) ir.Expr {
+	src, srcArray := x.Type().(*ir.Array)
+	dst, dstArray := param.Type.(*ir.Array)
+	if param.Mode != "" || !srcArray || src.Len == nil || !dstArray || dst.Len != nil || src.Elem != dst.Elem {
+		return x
+	}
+	return &ir.Slice{X: x, T: dst, Pos: ir.SourcePos{Line: pos.Line, Col: pos.Col}}
+}
+
+// Loan origins can outlive evaluation of a view even when the result is
+// not itself a place. Projections of a borrowed result keep the full origin.
+func (c *checker) loanOrigins(x ir.Expr) []loan {
+	for {
+		if v, path := place(x); v != nil {
+			l := loan{v: v, path: path}
+			if exclusiveResult(x) != nil {
+				l.mode = "&"
+			}
+			return []loan{l}
+		}
+		switch e := x.(type) {
+		case *ir.Slice:
+			x = e.X
+		case *ir.Index:
+			x = e.X
+		case *ir.FieldRef:
+			x = e.X
+		case *ir.Unwrap:
+			x = e.X
+		case *ir.ViewValue:
+			x = e.X
+		case *ir.InterfaceValue:
+			x = e.X
+		case *ir.StringCall:
+			if !e.View {
+				return nil
+			}
+			x = e.X
+		case *ir.Call, *ir.Invoke:
+			_, loans := c.viewOf(x)
+			return loans
+		default:
+			return nil
+		}
+	}
+}
+
+func (c *checker) borrowArgument(x ir.Expr, mode string, p syntax.Pos) {
+	// The direct place needs its capability checked here. A temporary view
+	// already checked its sources during evaluation, where any leases on the
+	// aliases it used are still in context.
+	if v, path := place(x); v != nil {
+		if exclusiveResult(x) != nil {
+			mode = "&"
+		}
+		c.checkLoans(v, path, mode, p)
+	} else if ir.IsCopy(x.Type()) && x.Type().Kind() != ir.KStruct {
+		return
+	}
+	for _, l := range c.loanOrigins(x) {
+		if l.v == nil {
+			continue
+		}
+		if mode == "&" {
+			l.mode = mode
+		}
+		c.loans = append(c.loans, l)
+	}
+}
+
 func (c *checker) callView(x *ir.Call, b *ir.BorrowResult) (*ir.BorrowResult, []loan) {
 	if b == nil {
 		return nil, nil
@@ -193,6 +269,8 @@ func (c *checker) callView(x *ir.Call, b *ir.BorrowResult) (*ir.BorrowResult, []
 			}
 		} else if v, path := place(input); v != nil {
 			loans = append(loans, loan{v: v, path: path, mode: param.Mode})
+		} else if origins := c.loanOrigins(input); len(origins) != 0 {
+			loans = append(loans, origins...)
 		} else if _, static := input.(*ir.Str); !static {
 			loans = append(loans, loan{})
 		}
@@ -570,6 +648,9 @@ func (c *checker) sourceView(x ir.Expr, pos ir.SourcePos) (*ir.BorrowResult, []l
 	}
 	if v, path := place(x); v != nil {
 		return &ir.BorrowResult{}, []loan{{v: v, path: path, mode: ""}}
+	}
+	if loans := c.loanOrigins(x); len(loans) != 0 {
+		return &ir.BorrowResult{}, loans
 	}
 	if _, ok := x.(*ir.Str); ok {
 		return &ir.BorrowResult{Static: true}, nil

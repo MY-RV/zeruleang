@@ -344,7 +344,11 @@ func (e *emitter) enumTableType(t ir.Type) string {
 	}
 	switch t := t.(type) {
 	case *ir.Array:
-		return "&'static [" + e.enumTableType(t.Elem) + "]"
+		elem := e.enumTableType(t.Elem)
+		if t.Len != nil {
+			return "&'static [" + elem + "; " + e.rustType(t.Len, false) + "]"
+		}
+		return "&'static [" + elem + "]"
 	case *ir.Optional:
 		return e.optionType + "<" + e.enumTableType(t.Elem) + ">"
 	case *ir.Struct:
@@ -396,6 +400,11 @@ func (e *emitter) enumTableOwned(code string, t ir.Type) string {
 	}
 	switch t := t.(type) {
 	case *ir.Array:
+		if t.Len != nil {
+			entry, index := e.fresh("entry"), e.fresh("index")
+			return "{ let " + entry + " = " + code + "; ::std::array::from_fn::<_, " + e.rustType(t.Len, false) +
+				", _>(|" + index + "| " + e.enumTableOwned(entry+"["+index+"]", t.Elem) + ") }"
+		}
 		item := e.fresh("item")
 		return "(" + code + ").iter().map(|" + item + "| " + e.enumTableOwned("(*"+item+")", t.Elem) + ").collect()"
 	case *ir.Optional:
@@ -502,6 +511,9 @@ func (e *emitter) enumTableRead(code string, t ir.Type, c ctx) string {
 	}
 	if c == owned {
 		return e.enumTableOwned(code, t)
+	}
+	if ir.IsFixedArray(t) && e.enumTableType(t) != "&'static "+e.rustType(t, false) {
+		return e.valueAdapt(e.enumTableOwned(code, t), t, c)
 	}
 	return code
 }

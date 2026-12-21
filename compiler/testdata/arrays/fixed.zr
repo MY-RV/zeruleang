@@ -1,0 +1,41 @@
+sumar<N>(xs: i32[N]): i32 {
+  total := 0
+  for x in xs { total += x }
+  return total
+}
+
+resumir<N>(xs: i32[N]): i32 { return sumar<N>(clone xs) }
+
+primero(xs: i32[]): i32 { return xs[0] }
+
+main() {
+  xs: i32[4] = [1, 2, 3, 4]
+  xs[0] = 10
+  stdo.line("vista {primero(xs)} {xs.len()}")
+  lista := xs.toArray()
+  lista.push(5)
+  ys, err := lista as i32[4]
+  if err != nil { stdo.line(err.errmsg()) } else { stdo.line(ys.len()) }
+
+  copia := clone xs
+  copia.swap(0, 1)
+  stdo.line("swap {copia[0]} {copia[1]}")
+  copia.sort()
+  stdo.line("sort {copia[0]} {copia[3]}")
+  copia.fill(7)
+  stdo.line("fill {copia[0]} {copia[3]}")
+  copia.copyFrom(xs)
+  stdo.line("copyFrom {copia[0]} {xs[0]} {lista.len()}")
+  ampliado: i32[5] = [0, 0, 0, 0, 0]
+  ampliado.copyFrom(lista)
+  stdo.line("copyFrom dinámico {ampliado[4]}")
+
+  etiquetas: text[4] = copia.map((n) => "v{n}")
+  stdo.line("map {etiquetas[0]} {etiquetas.len()}")
+  stdo.line("buscar {copia.get(1)} {copia.get(4) == nil} {copia.contains(10)} {copia.contains(5)}")
+  vuelta, fallo := lista as i32[5]
+  if fallo != nil { stdo.line(fallo.errmsg()) } else { stdo.line("as {vuelta[4]}") }
+
+  stdo.line("genéricos {sumar([1, 2])} {sumar<0>([])} {resumir(clone xs)}")
+  stdo.line("{sumar(xs)}")
+}

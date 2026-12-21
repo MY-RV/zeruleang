@@ -20,6 +20,9 @@ func (e *emitter) variadicOwnedElement(code string, t ir.Type) string {
 	if t == ir.String {
 		return "(" + code + ").to_string()"
 	}
+	if ir.IsFixedArray(t) {
+		return "(" + code + ").clone()"
+	}
 	if t.Kind() == ir.KArray {
 		return "(" + code + ").to_vec()"
 	}

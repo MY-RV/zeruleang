@@ -180,7 +180,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				fn.Waits = d.Bridge.Waits()
 				fn.Body = &ir.Block{}
 			}
-			fn.TypeParams = c.makeTypeParams(d.TypeParams)
+			fn.TypeParams = c.makeFunctionTypeParams(d)
 			c.typeParams = nil
 			c.funcs[d.Name], c.fpos[d.Name], declarations[file][d.Name], funcDecls[fn] = fn, d.Pos, fn, d
 			m.Funcs = append(m.Funcs, fn)
@@ -356,7 +356,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				fn.Body = &ir.Block{}
 			}
 			c.typeParams = c.functionTypes(fn)
-			fn.TypeParams = c.makeTypeParams(d.TypeParams)
+			fn.TypeParams = c.makeFunctionTypeParams(d)
 			if !d.Associated {
 				fn.Receiver = &ir.Var{Name: "this", Type: selfType(owner), Param: true, Mode: d.ReceiverMark}
 			}
@@ -757,7 +757,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 
 func builtinReceiverMethod(owner ir.Type, name string) bool {
 	if a, ok := owner.(*ir.Array); ok {
-		return arrayMethodType(name, a.Elem) != nil
+		return arrayMethodType(name, a) != nil
 	}
 	return ir.IsText(owner) && stringMethodType(name, owner) != nil
 }

@@ -50,10 +50,11 @@ const (
 	KRef
 	KYield
 	KResult
+	KArrayLength
 )
 
-// Type es un tipo de zerulean. Los tipos se internan: dos tipos iguales son el mismo
-// puntero, así que se comparan con ==.
+// Type es un tipo de zerulean o un largo usado como argumento genérico.
+// Los tipos se internan y los largos constantes se comparan por valor.
 type Type interface {
 	Kind() Kind
 	String() string
@@ -263,11 +264,20 @@ func (s *Struct) FieldByName(n string) *Field {
 	return nil
 }
 
-// Array: [T].
-type Array struct{ Elem Type }
+// Array: T[] o T[N].
+type Array struct {
+	Elem Type
+	Len  Type // nil para T[]; ArrayLength o un TypeParam numérico para T[N]
+}
 
-func (a *Array) Kind() Kind     { return KArray }
-func (a *Array) String() string { return a.Elem.String() + "[]" }
+func (a *Array) Kind() Kind { return KArray }
+func (a *Array) String() string {
+	length := ""
+	if a.Len != nil {
+		length = a.Len.String()
+	}
+	return a.Elem.String() + "[" + length + "]"
+}
 
 // Optional: T?.
 type Optional struct{ Elem Type }
@@ -318,19 +328,23 @@ func (t *Tuple) String() string {
 }
 
 var (
-	arrays    = map[Type]*Array{}
+	arrays    = map[Array]*Array{}
 	optionals = map[Type]*Optional{}
 	tuples    = map[string]*Tuple{}
 )
 
-// ArrayOf devuelve el tipo [elem] internado.
+// ArrayOf devuelve el tipo elem[] internado.
 func ArrayOf(elem Type) *Array {
-	if a, ok := arrays[elem]; ok {
+	return FixedArrayOf(elem, nil)
+}
+
+func FixedArrayOf(elem, length Type) *Array {
+	key := Array{Elem: elem, Len: length}
+	if a, ok := arrays[key]; ok {
 		return a
 	}
-	a := &Array{Elem: elem}
-	arrays[elem] = a
-	return a
+	arrays[key] = &key
+	return &key
 }
 
 // OptionalOf devuelve el tipo elem? internado. T?? es T?.
@@ -350,7 +364,11 @@ func OptionalOf(elem Type) Type {
 func TupleOf(elems ...Type) *Tuple {
 	key := ""
 	for _, e := range elems {
-		key += fmt.Sprintf(",%p", e)
+		if n, ok := e.(ArrayLength); ok {
+			key += ",#" + n.String()
+		} else {
+			key += fmt.Sprintf(",%p", e)
+		}
 	}
 	if t, ok := tuples[key]; ok {
 		return t
@@ -962,6 +980,7 @@ func (*Defer) isStmt() {}
 // TypeParam conserva un contrato mínimo independiente de las interfaces declaradas.
 type TypeParam struct {
 	Name        string
+	Numeric     bool
 	Constraints []Constraint
 }
 type Constraint struct {
@@ -1077,7 +1096,7 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 	case *Ref:
 		return RefOf(Substitute(t.Elem, sub), t.Auto)
 	case *Array:
-		return ArrayOf(Substitute(t.Elem, sub))
+		return FixedArrayOf(Substitute(t.Elem, sub), Substitute(t.Len, sub))
 	case *Optional:
 		return OptionalOf(Substitute(t.Elem, sub))
 	case *Tuple:
@@ -1367,9 +1386,15 @@ func (e *Coalesce) Type() Type { return e.T }
 type Slice struct {
 	X, Lo, Hi Expr
 	Pos       SourcePos
+	T         Type
 }
 
-func (e *Slice) Type() Type { return e.X.Type() }
+func (e *Slice) Type() Type {
+	if e.T != nil {
+		return e.T
+	}
+	return e.X.Type()
+}
 
 // StringCall is a built-in string operation; View operations borrow X.
 type StringCall struct {

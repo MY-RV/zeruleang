@@ -146,7 +146,7 @@ type Param struct {
 	Type     *TypeExpr
 }
 
-// TypeExpr: [&|*]Tipo con sufijos [] y ?.
+// TypeExpr: [&|*]Tipo con sufijos [], [N] y ?.
 type TypeExpr struct {
 	RustPath string // Identity of an opaque type in an adapter signature.
 	Ref      *TypeExpr
@@ -161,7 +161,8 @@ type TypeExpr struct {
 	Pos      Pos
 	Mark     string // "", "&", "*"
 	Name     string
-	Elem     *TypeExpr // T[]
+	Elem     *TypeExpr // T[] o T[N]
+	Len      Expr      // entero o nombre de un parámetro de largo
 	Optional bool
 	Elems    []*TypeExpr // retorno múltiple
 }

@@ -118,10 +118,12 @@ func (c *checker) signature(fn *ir.Func, d *syntax.FuncDecl) {
 				if p.Name != "" {
 					name = c.freshName("group")
 				}
-				s.vars = append(s.vars, &ir.Var{Name: name, Type: s.group.Types[i], Param: true, Mode: f.Type.Mark})
+				t := s.group.Types[i]
+				s.vars = append(s.vars, &ir.Var{Name: name, Type: t, Param: true, Mode: parameterMode(t, f.Type.Mark)})
 			}
 		} else {
-			s.vars = []*ir.Var{{Name: p.Name, Type: c.paramType(p.Type), Param: true, Mode: p.Type.Mark}}
+			t := c.paramType(p.Type)
+			s.vars = []*ir.Var{{Name: p.Name, Type: t, Param: true, Mode: parameterMode(t, p.Type.Mark)}}
 		}
 		if p.Variadic && len(s.vars) == 1 {
 			s.vars[0].Variadic = true
@@ -188,7 +190,7 @@ func (s paramSlot) defaultAt(i int) syntax.Expr {
 	return s.defaultValue
 }
 
-func (c *checker) defaultExpr(e syntax.Expr, t ir.Type, params *scope) ir.Expr {
+func (c *checker) defaultExpr(e syntax.Expr, t ir.Type, params *scope, ownedArray bool) ir.Expr {
 	if c.defaultActive[e] {
 		c.errf(e.ExprPos(), "default recursivo; pasa el campo explícitamente")
 		return bad
@@ -229,7 +231,29 @@ func (c *checker) defaultExpr(e syntax.Expr, t ir.Type, params *scope) ir.Expr {
 		c.loans = oldLoans
 		c.unsafeLevel = oldUnsafe
 	}()
-	return c.expr(e, t)
+	x := c.expr(e, t)
+	value := x
+	for {
+		some, ok := value.(*ir.Some)
+		if !ok {
+			break
+		}
+		value = some.X
+	}
+	if a, ok := layoutType(t).(*ir.Array); ok && x.Type() == t && (a.Len != nil || ownedArray) {
+		// Default helpers read earlier arguments, even when the call owns them.
+		v := root(value)
+		view, _ := c.viewOf(value)
+		if v != nil && v.Param || view != nil {
+			if id, ok := unparen(e).(*syntax.Ident); ok {
+				c.errf(e.ExprPos(), "el valor por defecto necesita su propio arreglo; usa clone %s", id.Name)
+			} else {
+				c.errf(e.ExprPos(), "el valor por defecto necesita su propio arreglo; usa clone para copiarlo")
+			}
+			return bad
+		}
+	}
+	return x
 }
 func (c *checker) groupBinding(e syntax.Expr) (*ir.GroupValue, bool) {
 	if id, ok := unparen(e).(*syntax.Ident); ok {
@@ -339,7 +363,7 @@ func (c *checker) matchGroup(g *ir.GroupValue, want *ir.Group, fields []*syntax.
 		}
 		if x == nil {
 			if fields != nil && fields[i].Default != nil {
-				x = c.defaultExpr(fields[i].Default, want.Types[i], nil)
+				x = c.defaultExpr(fields[i].Default, want.Types[i], nil, false)
 			} else if fields != nil && fields[i].Optional {
 				x = &ir.Nil{T: want.Types[i]}
 			} else {
@@ -652,6 +676,7 @@ func (c *checker) groupCallArgs(a syntax.Expr, slot int, call *ir.Call, argument
 			c.errf(pos, "falta el campo %s", n)
 			x = bad
 		}
+		x = c.arrayArgumentView(x, p, pos)
 		c.assignable(x, p.Type, pos)
 		if o, ok := p.Type.(*ir.Optional); ok && x.Type() == o.Elem {
 			x = &ir.Some{X: x}
@@ -839,7 +864,7 @@ func (c *checker) parameterDefault(fn *ir.Func, slot, field int, e syntax.Expr, 
 		}
 	}
 	owner := s.owner
-	x := c.checkDefault(owner, fn, e, t, params)
+	x := c.checkDefault(owner, fn, e, t, params, s.vars[field].Mode == "*")
 	if call == nil || x.Type() == ir.Invalid {
 		return x
 	}
@@ -882,10 +907,10 @@ func (c *checker) defaultFrom(owner *checker, context *ir.Func, e syntax.Expr, t
 	if owner == nil {
 		owner = c
 	}
-	return c.emitDefault(owner, e, t, c.checkDefault(owner, context, e, t, nil))
+	return c.emitDefault(owner, e, t, c.checkDefault(owner, context, e, t, nil, false))
 }
 
-func (c *checker) checkDefault(owner *checker, context *ir.Func, e syntax.Expr, t ir.Type, params *scope) ir.Expr {
+func (c *checker) checkDefault(owner *checker, context *ir.Func, e syntax.Expr, t ir.Type, params *scope, ownedArray bool) ir.Expr {
 	prior, priorTypes, priorConcrete := owner.fn, owner.typeParams, owner.concreteTypes
 	owner.fn = context
 	owner.typeParams, owner.concreteTypes = nil, nil
@@ -905,7 +930,7 @@ func (c *checker) checkDefault(owner *checker, context *ir.Func, e syntax.Expr, 
 		owner.fn, owner.typeParams, owner.concreteTypes = prior, priorTypes, priorConcrete
 	}()
 	n := len(owner.errs)
-	x := owner.defaultExpr(e, t, params)
+	x := owner.defaultExpr(e, t, params, ownedArray)
 	owner.assignable(x, t, e.ExprPos())
 	if len(owner.errs) > n {
 		x = bad

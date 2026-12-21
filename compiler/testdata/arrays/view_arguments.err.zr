@@ -1,0 +1,93 @@
+editFixed(view: i32[], owner: &i32[1]) {
+  owner[0] = 2
+  stdo.line(view[0])
+}
+
+editDynamic(view: i32[], owner: &i32[]) {
+  owner[0] = 2
+  stdo.line(view[0])
+}
+
+viewInts(x: i32[]): &i32[] => x
+viewText(x: text[]): &text[] => x
+
+readAndTakeFixed(view: text[], owner: text[1]) {}
+readAndTakeDynamic(view: text[], owner: *text[]) {}
+
+struct Texts {
+  values: text[]
+}
+
+fixedSlices() {
+  xs: i32[1] = [1]
+  editFixed(xs[..], xs) // ERROR: préstamos incompatibles
+  editFixed(xs[0..1], xs) // ERROR: préstamos incompatibles
+  editFixed(viewInts(xs), xs) // ERROR: préstamos incompatibles
+}
+
+dynamicSlices() {
+  xs := [1]
+  editDynamic(xs[..], xs) // ERROR: préstamos incompatibles
+  editDynamic(xs[0..1], xs) // ERROR: préstamos incompatibles
+  editDynamic(viewInts(xs), xs) // ERROR: préstamos incompatibles
+}
+
+nestedSlices() {
+  fixed: i32[1][1] = [[1]]
+  dynamic := [[1]]
+  editFixed(fixed[0][..], fixed[0]) // ERROR: préstamos incompatibles
+  editDynamic(dynamic[0][..], dynamic[0]) // ERROR: préstamos incompatibles
+  editFixed(fixed[..][0][..], fixed[0]) // ERROR: préstamos incompatibles
+  editDynamic(dynamic[..][0][..], dynamic[0]) // ERROR: préstamos incompatibles
+  editFixed(viewInts(fixed[..][0]), fixed[0]) // ERROR: préstamos incompatibles
+  editDynamic(viewInts(dynamic[..][0]), dynamic[0]) // ERROR: préstamos incompatibles
+}
+
+invokeWithSlice() {
+  xs: i32[1] = [1]
+  apply := editFixed
+  apply(xs[..], xs) // ERROR: préstamos incompatibles
+}
+
+change(xs: &i32[]): i32 {
+  xs[0] = 2
+  return 1
+}
+
+changeFixed(xs: &i32[1]): i32 {
+  xs[0] = 2
+  return 0
+}
+
+indexSlice() {
+  fixed: i32[1] = [1]
+  dynamic := [1]
+  stdo.line(fixed[..][changeFixed(fixed)]) // ERROR: préstamos incompatibles
+  stdo.line(dynamic[..][change(dynamic)]) // ERROR: préstamos incompatibles
+}
+
+variadic(...xs: i32[]) {}
+
+spreadSlice() {
+  xs := [1]
+  variadic(...xs[..], change(xs)) // ERROR: préstamos incompatibles
+}
+
+moveFixedSlice() {
+  xs: text[1] = ["a"]
+  readAndTakeFixed(xs[..], xs) // ERROR: préstamos incompatibles
+}
+
+moveFixedView() {
+  xs: text[1] = ["a"]
+  readAndTakeFixed(viewText(xs), xs) // ERROR: préstamos incompatibles
+}
+
+moveDynamicField() {
+  first := Texts{values: ["a"]}
+  second := Texts{values: ["a"]}
+  readAndTakeDynamic(first.values[..], first.values) // ERROR: préstamos incompatibles
+  readAndTakeDynamic(viewText(second.values), second.values) // ERROR: préstamos incompatibles
+}
+
+main() {}

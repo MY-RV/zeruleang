@@ -26,7 +26,7 @@ func (c *checker) validateVariadics(ps []*syntax.Param) {
 			c.errf(p.Pos, "el variádico es de lectura; usa ...%s: T[] sin %s", p.Name, p.Type.Mark)
 		}
 		t := c.paramType(p.Type)
-		if _, ok := t.(*ir.Array); !ok {
+		if a, ok := t.(*ir.Array); !ok || a.Len != nil {
 			c.errf(p.Pos, "el parámetro variádico necesita un tipo T[]")
 		}
 	}
@@ -58,10 +58,7 @@ func (c *checker) variadicArgs(args []syntax.Expr, p *ir.Var, owner string) ir.E
 				}
 			}
 			c.borrowArrow(x, arg.ExprPos())
-			if v, path := place(x); v != nil {
-				c.checkLoans(v, path, p.VariadicMode, arg.ExprPos())
-				c.loans = append(c.loans, loan{v: v, path: path, mode: p.VariadicMode})
-			}
+			c.borrowArgument(x, p.VariadicMode, arg.ExprPos())
 		}
 		inputParam := &ir.Var{Type: x.Type(), Mode: p.VariadicMode, Generic: p.VariadicGeneric && !isSpread}
 		v := &ir.Var{Name: c.freshName("variadic"), Type: x.Type(), Param: p.VariadicMode != "*", Mode: p.VariadicMode, Generic: inputParam.Generic}
