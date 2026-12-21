@@ -14,6 +14,15 @@ func (s *LockExpr) ExprPos() Pos { return s.Pos }
 
 // Análisis de lock y bindings asociados.
 
+func (ps *parser) callArgument(fun Expr) Expr {
+	if sel, ok := fun.(*Selector); ok && sel.Associated && sel.Name == "keys" {
+		if name, ok := ExprPath(sel.X); ok && (name == "Lock" || name == "zr.Lock") {
+			return ps.readExpr(lockTupleElem)
+		}
+	}
+	return ps.expr()
+}
+
 func (ps *parser) lockHeader() (Expr, Expr) {
 	if !ps.at(LPAREN) {
 		old := ps.noStructLit

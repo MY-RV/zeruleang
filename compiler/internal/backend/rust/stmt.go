@@ -32,6 +32,25 @@ func (e *emitter) stmt(s ir.Stmt) {
 	case *ir.PointerAssign:
 		e.pointerAssign(s)
 	case *ir.Let:
+		if s.Var.LockAddress && s.Value != nil {
+			defer func() {
+				if e.lockLocals == nil {
+					e.lockLocals = make(map[*ir.Var]string)
+				}
+				name := e.generatedName("__zr_local")
+				e.lockLocals[s.Var] = name
+				e.line("let %s = ::zrrt::lock::__zr_local(&%s);", name, e.varName(s.Var))
+			}()
+		}
+		if keys, ok := s.Value.(*ir.LockKeys); ok {
+			value := e.lockKeys(keys)
+			if n := e.storageNames[s.Var]; n != "" {
+				e.line("%s.0 = ::std::option::Option::Some(%s);", n, value)
+			} else {
+				e.line("let %s = %s;", ident(s.Var.Name), value)
+			}
+			return
+		}
 		if s.Value == nil {
 			if n := e.storageNames[s.Var]; n != "" && !e.hoisted[s.Var] {
 				typ := e.localStorage(s.Var)

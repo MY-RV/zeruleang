@@ -72,6 +72,7 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     let r: ::zrrt::refs::Ref<i32> = ::zrrt::refs::Ref::__zr_new(3);
     let n: i32 = 1;
+    let __zr_local = ::zrrt::lock::__zr_local(&n);
     let __zr_group_2: String = String::from("immediate");
     let __zr_group_3: String = String::from("error");
     let __zr_group_4: Option<&::zrrt::refs::LockToken> = None;
@@ -82,6 +83,7 @@ fn zr_main() {
         let __zr_group_5 = ::zrrt::refs::Group::new(::std::vec![__zr_port_2.__zr_target(), __zr_address_3]).__zr_options(::zrrt::refs::LockOptions { immediate: ((&__zr_group_2).to_string() == ("immediate").to_string()), poisoned_error: ((&__zr_group_3).to_string() == ("error").to_string()), token: __zr_group_4 });
         let __zr_permit_6 = match __zr_group_5.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_1 = &mut *__zr_port_2.__zr_get_mut(&__zr_permit_6);
+        let __zr_permit_6_body = __zr_permit_6.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_7: {
                 (*__zr_locked_1) += n;
@@ -112,6 +114,7 @@ fn zr_main() {
                 let __zr_group_19 = ::zrrt::refs::Group::new(::std::vec![__zr_port_18.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: ((&__zr_group_2).to_string() == ("immediate").to_string()), poisoned_error: ((&__zr_group_3).to_string() == ("error").to_string()), token: __zr_group_4 });
                 let __zr_permit_20 = match __zr_group_19.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_16 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
                 let __zr_locked_17 = &mut *__zr_port_18.__zr_get_mut(&__zr_permit_20);
+                let __zr_permit_20_body = __zr_permit_20.__zr_body();
                 ::std::result::Result::<_, ZrError>::Ok({
                     '__zr_blk_21: {
                         crate::zr_rt::fail(&("fallo del cuerpo").to_string());

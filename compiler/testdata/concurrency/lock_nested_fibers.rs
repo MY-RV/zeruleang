@@ -589,6 +589,7 @@ async fn sumar(a: &::zrrt::refs::Ref<i32>, b: &::zrrt::refs::Ref<i32>, veces: i3
             let __zr_port_2 = __zr_port_2.__zr_write();
             let __zr_permit_3 = match __zr_port_2.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
             let __zr_locked_1 = &mut *__zr_permit_3.__zr_get_mut();
+            let __zr_permit_3_body = __zr_permit_3.__zr_body();
             ::std::result::Result::<_, ZrError>::Ok({
                 '__zr_blk_4: {
                     (*__zr_locked_1) += 1;
@@ -597,6 +598,7 @@ async fn sumar(a: &::zrrt::refs::Ref<i32>, b: &::zrrt::refs::Ref<i32>, veces: i3
                         let __zr_port_8 = __zr_port_8.__zr_write();
                         let __zr_permit_9 = match crate::zr_rt::execute(__zr_port_8.__zr_lock_async()) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_5 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
                         let __zr_locked_7 = &mut *__zr_permit_9.__zr_get_mut();
+                        let __zr_permit_9_body = __zr_permit_9.__zr_body();
                         ::std::result::Result::<_, ZrError>::Ok({
                             '__zr_blk_10: {
                                 (*__zr_locked_7) += 1;
@@ -656,6 +658,7 @@ async fn escribir(b: &::zrrt::refs::Ref<i32>, veces: i32) {
             let __zr_port_23 = __zr_port_23.__zr_write();
             let __zr_permit_24 = match __zr_port_23.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_21 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
             let __zr_locked_22 = &mut *__zr_permit_24.__zr_get_mut();
+            let __zr_permit_24_body = __zr_permit_24.__zr_body();
             ::std::result::Result::<_, ZrError>::Ok({
                 '__zr_blk_25: {
                     (*__zr_locked_22) += 0;

@@ -84,6 +84,7 @@ fn cobrar(p: &::zrrt::refs::WriteLock<Cuentas>, n: i32) {
         let __zr_port_2 = &(p);
         let __zr_permit_3 = match __zr_port_2.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_1 = &mut *__zr_permit_3.__zr_get_mut();
+        let __zr_permit_3_body = __zr_permit_3.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_4: {
                 (*__zr_locked_1).a -= n;
@@ -107,6 +108,7 @@ fn zr_main() {
         let __zr_port_7 = __zr_port_7.__zr_write();
         let __zr_permit_8 = match __zr_port_7.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_5 };
         let __zr_locked_6 = &mut *__zr_permit_8.__zr_get_mut();
+        let __zr_permit_8_body = __zr_permit_8.__zr_body();
         {
             (*__zr_locked_6).b += 1;
         }
@@ -126,6 +128,7 @@ fn zr_main() {
         let __zr_port_15 = __zr_port_15.__zr_write();
         let __zr_permit_16 = match __zr_port_15.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_13 };
         let __zr_locked_14 = &mut *__zr_permit_16.__zr_get_mut();
+        let __zr_permit_16_body = __zr_permit_16.__zr_body();
         {
             (*__zr_locked_14) = 5;
             (*__zr_locked_14) += 1;

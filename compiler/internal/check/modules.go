@@ -363,6 +363,9 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 					continue
 				}
 				t := c.resolveType(d.Type)
+				if containsKeys(t) {
+					c.errf(d.Pos, "las llaves de lock no se guardan en campos; pásalas como parámetro")
+				}
 				if containsToken(t) {
 					c.errf(d.Pos, "el token de lock no se guarda en campos; pásalo como parámetro")
 				}

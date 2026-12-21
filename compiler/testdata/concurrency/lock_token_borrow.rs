@@ -83,6 +83,7 @@ fn agregar(r: &::zrrt::refs::Ref<Datos>, suma: i32, t: &::zrrt::refs::LockToken)
         let __zr_group_3 = ::zrrt::refs::Group::new(::std::vec![__zr_port_2.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: Some(t) });
         let __zr_permit_4 = match __zr_group_3.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_1 = &mut *__zr_port_2.__zr_get_mut(&__zr_permit_4);
+        let __zr_permit_4_body = __zr_permit_4.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_5: {
                 { let __zr_tmp_6 = suma; let __zr_tmp_7 = &mut ((*__zr_locked_1).xs); __zr_tmp_7.push(__zr_tmp_6);  };
@@ -101,6 +102,7 @@ fn zr_main() {
         let __zr_group_11 = ::zrrt::refs::Group::new(::std::vec![__zr_port_10.__zr_target()]);
         let __zr_permit_12 = match __zr_group_11.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_8 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let token = __zr_permit_12.__zr_token();
+        let __zr_permit_12_body = __zr_permit_12.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_13: {
                 let mut __zr_loan_14 = __zr_port_10.__zr_get_mut(&__zr_permit_12);

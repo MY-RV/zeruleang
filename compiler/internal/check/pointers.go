@@ -10,6 +10,10 @@ func (c *checker) address(e *syntax.AddressExpr, forLock bool) ir.Expr {
 	if x.Type() == ir.Invalid {
 		return bad
 	}
+	if containsKeys(x.Type()) {
+		c.errf(e.Pos, "no se puede tomar la dirección de las llaves de lock")
+		return bad
+	}
 	if containsToken(x.Type()) {
 		c.errf(e.Pos, "no se puede tomar la dirección de un token de lock")
 		return bad

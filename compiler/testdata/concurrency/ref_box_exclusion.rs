@@ -85,6 +85,7 @@ fn zr_main() {
         let __zr_port_2 = __zr_port_2.__zr_write();
         let __zr_permit_3 = match __zr_port_2.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 };
         let __zr_locked_1 = &mut *__zr_permit_3.__zr_get_mut();
+        let __zr_permit_3_body = __zr_permit_3.__zr_body();
         {
             setBoth(&mut (*__zr_locked_1).left, &mut (*__zr_locked_1).right);
             let readErr: Option<ZrError> = ('__zr_acquire_4: {
@@ -103,6 +104,7 @@ fn zr_main() {
                 let __zr_port_12 = __zr_port_12.__zr_write();
                 let __zr_permit_13 = match __zr_port_12.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_10 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
                 let __zr_locked_11 = &mut *__zr_permit_13.__zr_get_mut();
+                let __zr_permit_13_body = __zr_permit_13.__zr_body();
                 ::std::result::Result::<_, ZrError>::Ok({
                     '__zr_blk_14: {
                         (*__zr_locked_11).right.n = 100;

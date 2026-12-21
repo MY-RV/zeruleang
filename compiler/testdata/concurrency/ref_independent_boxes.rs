@@ -563,6 +563,7 @@ async fn zr_main() {
                     let __zr_port_6 = __zr_port_6.__zr_write();
                     let __zr_permit_7 = match __zr_port_6.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_4 };
                     let __zr_locked_5 = &mut *__zr_permit_7.__zr_get_mut();
+                    let __zr_permit_7_body = __zr_permit_7.__zr_body();
                     {
                         ((*(__zr_capture_1).__zr_get())).set(true, ::std::sync::atomic::Ordering::SeqCst);
                         while !((*(__zr_capture_2).__zr_get())).get(::std::sync::atomic::Ordering::SeqCst) {
@@ -584,6 +585,7 @@ async fn zr_main() {
                     let __zr_port_14 = __zr_port_14.__zr_write();
                     let __zr_permit_15 = match __zr_port_14.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_12 };
                     let __zr_locked_13 = &mut *__zr_permit_15.__zr_get_mut();
+                    let __zr_permit_15_body = __zr_permit_15.__zr_body();
                     {
                         ((*(__zr_capture_9).__zr_get())).set(true, ::std::sync::atomic::Ordering::SeqCst);
                         while !((*(__zr_capture_10).__zr_get())).get(::std::sync::atomic::Ordering::SeqCst) {

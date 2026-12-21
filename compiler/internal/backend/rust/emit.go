@@ -169,6 +169,8 @@ type emitter struct {
 	deferAlias          map[string]string
 	captureNames        map[*ir.Var]string
 	lockLoans           []lockLoan
+	lockLocals          map[*ir.Var]string
+	keyChecks           map[*ir.LockTarget]string
 	captureFields       []capturedField
 	lendingBody         *ir.Func
 	storageNames        map[*ir.Var]string

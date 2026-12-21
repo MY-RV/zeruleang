@@ -4,7 +4,6 @@ use super::{task, Group, GroupPermit, GroupRead, Mode, RefLock, Round};
 use crate::lock::Watching;
 use crate::lock_word::LockWord;
 use crate::wait::{block, Deadline, TIMEOUT};
-use std::rc::Rc;
 
 // También cubre el prefijo de una ronda incompleta, la marca y el pánico
 // de la condición. Solo un permiso entregado al cuerpo publica escrituras.
@@ -27,7 +26,7 @@ impl Drop for Attempt<'_> {
         for held in &self.0.held {
             // Lo que presta el token lo tomó un lock de arriba, que sí pudo
             // escribir: su versión no es de este intento.
-            if held.mode == Mode::Write && Rc::strong_count(&held.acquired) == 1 {
+            if held.mode == Mode::Write && held.own {
                 held.word.discard_write();
             }
         }
@@ -41,7 +40,7 @@ impl Drop for Attempt<'_> {
 /// let r = Ref::__zr_new(0);
 /// let w = r.__zr_write();
 /// let g = Group::new(vec![w.__zr_target()]);
-/// let _ = g.__zr_lock_until(None, false, |view| {
+/// let _ = g.__zr_lock_until(None, |view| {
 ///     *w.__zr_get_mut(view) = 1;
 ///     true
 /// });
@@ -92,7 +91,6 @@ fn probe<'a>(
     group: &'a Group<'_>,
     waited: Option<usize>,
     deadline: Deadline,
-    reject_poison: bool,
     condition: &mut impl FnMut(&View<'_, '_>) -> bool,
 ) -> Result<Probe<'a>, &'static str> {
     deadline.check()?;
@@ -101,9 +99,6 @@ fn probe<'a>(
         Round::Ready(permit) => Attempt(permit),
     };
     deadline.check()?;
-    if reject_poison && attempt.0.held.iter().any(|p| p.word.poisoned()) {
-        return Err("candado envenenado");
-    }
     let enter = condition(&View(&attempt.0));
     deadline.check()?;
     if enter {
@@ -119,27 +114,24 @@ impl Group<'_> {
     pub fn __zr_lock_until(
         &self,
         timeout_ns: Option<i128>,
-        reject_poison: bool,
         condition: impl FnMut(&View<'_, '_>) -> bool,
     ) -> Result<GroupPermit<'_>, &'static str> {
-        block(self.acquire_until(Deadline::new(timeout_ns), reject_poison, condition))
+        block(self.acquire_until(Deadline::new(timeout_ns), condition))
     }
 
     pub async fn __zr_lock_until_async(
         &self,
         timeout_ns: Option<i128>,
-        reject_poison: bool,
         condition: impl FnMut(&View<'_, '_>) -> bool,
     ) -> Result<GroupPermit<'_>, &'static str> {
         let deadline = Deadline::new(timeout_ns);
-        self.acquire_until(deadline, reject_poison, condition).await
+        self.acquire_until(deadline, condition).await
     }
 
     // Los [lock] propios reciben el mismo Deadline, no otra duración.
     pub(crate) async fn acquire_until(
         &self,
         deadline: Deadline,
-        reject_poison: bool,
         mut condition: impl FnMut(&View<'_, '_>) -> bool,
     ) -> Result<GroupPermit<'_>, &'static str> {
         if self.targets.is_empty() {
@@ -148,7 +140,7 @@ impl Group<'_> {
         let mut waited = None;
         let mut queued = None;
         loop {
-            let retry = match probe(self, waited, deadline, reject_poison, &mut condition)? {
+            let retry = match probe(self, waited, deadline, &mut condition)? {
                 Probe::Ready(permit) => return Ok(permit),
                 Probe::Retry(retry) => retry,
             };
@@ -212,7 +204,7 @@ mod tests {
         let calls = Cell::new(0);
         let word = &r.boxed().word;
         for ns in [0, -1] {
-            let failed = group.__zr_lock_until(Some(ns), false, |view| {
+            let failed = group.__zr_lock_until(Some(ns), |view| {
                 calls.set(calls.get() + 1);
                 *view.__zr_get(w.__zr_read()) == 2
             });
@@ -221,7 +213,7 @@ mod tests {
             assert_eq!(lock::waiting(word), 0);
         }
         assert_eq!(calls.get(), 2);
-        let p = group.__zr_lock_until(Some(0), false, |view| {
+        let p = group.__zr_lock_until(Some(0), |view| {
             *view.__zr_get(w.__zr_read()) == 1
         }).unwrap();
         assert_eq!(word.version(), 0);
@@ -243,7 +235,7 @@ mod tests {
         let attempt = |n| {
             let calls = &calls;
             let read = r.__zr_read();
-            __zr_task(g.__zr_lock_until_async(None, false, move |v| {
+            __zr_task(g.__zr_lock_until_async(None, move |v| {
                 calls.set(calls.get() + 1);
                 *v.__zr_get(read) == n
             }))
@@ -274,7 +266,7 @@ mod tests {
         let g = Group::new(vec![r.__zr_write().__zr_target()]);
         let word = &r.boxed().word;
         let mut cx = Context::from_waker(Waker::noop());
-        let Probe::Retry(Retry::Change(watch)) = probe(&g, None, Deadline::Forever, false, &mut |_| false).unwrap()
+        let Probe::Retry(Retry::Change(watch)) = probe(&g, None, Deadline::Forever, &mut |_| false).unwrap()
             else { panic!() };
         assert_eq!(lock::waiting(word), 0);
         drop(r.__zr_write().__zr_lock().unwrap());
@@ -295,9 +287,12 @@ mod tests {
         let a = Ref::__zr_new(0);
         let b = Ref::__zr_new(0);
         let g = Group::new(vec![a.__zr_write().__zr_target(), b.__zr_read().__zr_target()]);
+        let strict = Group::new(g.targets.clone()).__zr_options(crate::refs::LockOptions {
+            poisoned_error: true, ..Default::default()
+        });
         let calls = Cell::new(0);
         let mut cx = Context::from_waker(Waker::noop());
-        let mut f = Box::pin(__zr_task(g.__zr_lock_until_async(None, true, |v| {
+        let mut f = Box::pin(__zr_task(strict.__zr_lock_until_async(None, |v| {
             calls.set(calls.get() + 1);
             *v.__zr_get(a.__zr_read()) + *v.__zr_get(b.__zr_read()) > 1
         })));
@@ -305,16 +300,17 @@ mod tests {
         *b.__zr_write().__zr_lock().unwrap().__zr_get_mut() = 1;
         assert!(f.as_mut().poll(&mut cx).is_pending());
         assert_eq!(calls.get(), 2);
-        {
+        assert!(catch_unwind(AssertUnwindSafe(|| {
             let p = a.__zr_write().__zr_lock().unwrap();
+            let _body = p.__zr_body();
             *p.__zr_get_mut() = 1;
-            a.boxed().word.poison();
-        }
+            panic!("escritor");
+        })).is_err());
         assert!(matches!(f.as_mut().poll(&mut cx), Poll::Ready(Err("candado envenenado"))));
         assert_eq!(calls.get(), 2);
         assert_eq!(lock::waiting(&a.boxed().word), 0);
         assert_eq!(lock::waiting(&b.boxed().word), 0);
-        assert!(g.__zr_lock_until(Some(0), false, |_| true).is_ok());
+        assert!(g.__zr_lock_until(Some(0), |_| true).is_ok());
     }
 
     // h06 y h14.
@@ -329,15 +325,15 @@ mod tests {
         let b = Ref::__zr_new(0);
         let g = Group::new(vec![a.__zr_write().__zr_target(), b.__zr_write().__zr_target()]);
         assert!(catch_unwind(AssertUnwindSafe(|| {
-            let _ = g.__zr_lock_until(None, false, |_| panic!("condición"));
+            let _ = g.__zr_lock_until(None, |_| panic!("condición"));
         })).is_err());
         assert_eq!(a.boxed().word.version(), 0);
         assert_eq!(b.boxed().word.version(), 0);
         let broken = Waker::from(Arc::new(Broken));
         let count = Arc::<Count>::default();
         let waker = Waker::from(count.clone());
-        let mut first = Box::pin(__zr_task(g.__zr_lock_until_async(None, false, |_| false)));
-        let mut last = Box::pin(__zr_task(g.__zr_lock_until_async(None, false, |_| false)));
+        let mut first = Box::pin(__zr_task(g.__zr_lock_until_async(None, |_| false)));
+        let mut last = Box::pin(__zr_task(g.__zr_lock_until_async(None, |_| false)));
         assert!(first.as_mut().poll(&mut Context::from_waker(&broken)).is_pending());
         assert!(last.as_mut().poll(&mut Context::from_waker(&waker)).is_pending());
         let p = g.__zr_lock().unwrap();
@@ -348,7 +344,10 @@ mod tests {
             assert_eq!(lock::waiting(t.word()), 0);
             assert_eq!(t.word().version(), 1);
         }
-        assert!(g.__zr_lock_until(Some(0), true, |_| true).is_ok());
+        let g = g.__zr_options(crate::refs::LockOptions {
+            poisoned_error: true, ..Default::default()
+        });
+        assert!(g.__zr_lock_until(Some(0), |_| true).is_ok());
     }
 
     struct Ring(mpsc::Sender<()>);
@@ -372,7 +371,7 @@ mod tests {
             let (tx, rx) = mpsc::channel();
             let waker = Waker::from(Arc::new(Ring(tx)));
             let mut cx = Context::from_waker(&waker);
-            let attempt = |ns| __zr_task(g.__zr_lock_until_async(Some(ns), false, |_| panic!()));
+            let attempt = |ns| __zr_task(g.__zr_lock_until_async(Some(ns), |_| panic!()));
             let mut zero = Box::pin(attempt(0));
             assert!(matches!(zero.as_mut().poll(&mut cx), Poll::Ready(Err(TIMEOUT))));
             let mut cancelled = Box::pin(attempt(60_000_000_000));
@@ -406,7 +405,7 @@ mod tests {
         let g = Group::new(vec![a.__zr_write().__zr_target(), b.__zr_read().__zr_target()]);
         let mut cx = Context::from_waker(Waker::noop());
         for notified in [false, true] {
-            let mut f = Box::pin(__zr_task(g.__zr_lock_until_async(None, false, |_| false)));
+            let mut f = Box::pin(__zr_task(g.__zr_lock_until_async(None, |_| false)));
             assert!(f.as_mut().poll(&mut cx).is_pending());
             if notified {
                 drop(a.__zr_write().__zr_lock().unwrap());
@@ -428,7 +427,7 @@ mod tests {
         let waker = Waker::from(Arc::new(Ring(tx)));
         let mut cx = Context::from_waker(&waker);
         let calls = Cell::new(0);
-        let mut f = Box::pin(__zr_task(g.__zr_lock_until_async(Some(50_000_000), false, |v| {
+        let mut f = Box::pin(__zr_task(g.__zr_lock_until_async(Some(50_000_000), |v| {
             calls.set(calls.get() + 1);
             *v.__zr_get(r.__zr_read())
         })));
@@ -446,7 +445,7 @@ mod tests {
         let b = Ref::__zr_new(0);
         let g = Group::new(vec![a.__zr_write().__zr_target(), b.__zr_read().__zr_target()]);
         fn send(_: impl Send) {}
-        send(g.__zr_lock_until_async(None, false, |_| true));
+        send(g.__zr_lock_until_async(None, |_| true));
         let (tx, rx) = mpsc::channel();
         thread::scope(|scope| {
             let b = &b;
@@ -454,7 +453,7 @@ mod tests {
                 rx.recv_timeout(Duration::from_secs(5)).unwrap();
                 *b.__zr_write().__zr_lock().unwrap().__zr_get_mut() = 42;
             });
-            let p = g.__zr_lock_until(Some(5_000_000_000), false, |view| {
+            let p = g.__zr_lock_until(Some(5_000_000_000), |view| {
                 if *view.__zr_get(b.__zr_read()) == 0 {
                     tx.send(()).unwrap();
                     return false;
@@ -474,10 +473,10 @@ mod tests {
         let mut cx = Context::from_waker(Waker::noop());
         let held = a.__zr_write().__zr_lock().unwrap();
         for ns in [None, Some(60_000_000_000)] {
-            let failed = g.__zr_lock_until(ns, false, |_| false);
+            let failed = g.__zr_lock_until(ns, |_| false);
             assert_eq!(failed.err(), Some(HOLDING));
         }
-        assert!(g.__zr_lock_until(None, false, |_| true).is_ok());
+        assert!(g.__zr_lock_until(None, |_| true).is_ok());
         let (enter, entered) = mpsc::channel();
         let (leave, left) = mpsc::channel();
         thread::scope(|scope| {
@@ -488,7 +487,7 @@ mod tests {
                 left.recv_timeout(Duration::from_secs(5)).unwrap();
             });
             entered.recv_timeout(Duration::from_secs(5)).unwrap();
-            let mut f = std::pin::pin!(g.__zr_lock_until_async(Some(50_000_000), false, |_| panic!()));
+            let mut f = std::pin::pin!(g.__zr_lock_until_async(Some(50_000_000), |_| panic!()));
             assert!(matches!(f.as_mut().poll(&mut cx), Poll::Ready(Err(TIMEOUT))));
             assert_eq!(lock::waiting(&b.boxed().word), 0);
             leave.send(()).unwrap();
@@ -512,7 +511,7 @@ mod tests {
                 let _held = outer.__zr_write().__zr_lock().unwrap();
                 let g = Group::new(vec![inner.__zr_write().__zr_target()]);
                 gate.wait();
-                let mut f = std::pin::pin!(g.__zr_lock_until_async(None, false, |_| true));
+                let mut f = std::pin::pin!(g.__zr_lock_until_async(None, |_| true));
                 let mut cx = Context::from_waker(Waker::noop());
                 let Poll::Ready(result) = f.as_mut().poll(&mut cx) else {
                     panic!("se suspendió con un permiso tomado");

@@ -551,6 +551,7 @@ async fn nieto(y: &::zrrt::refs::Ref<i32>, a: &::zrrt::refs::Ref<i32>, t: &::zrr
         let __zr_permit_7 = match __zr_group_6.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_1 = &mut *__zr_port_2.__zr_get_mut(&__zr_permit_7);
         let __zr_locked_4 = &mut *__zr_port_5.__zr_get_mut(&__zr_permit_7);
+        let __zr_permit_7_body = __zr_permit_7.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_8: {
                 (*__zr_locked_1) += 2;
@@ -574,6 +575,7 @@ async fn hijo(x: &::zrrt::refs::Ref<i32>, y: &::zrrt::refs::Ref<i32>, a: &::zrrt
         let __zr_group_20 = ::zrrt::refs::Group::new(::std::vec![__zr_port_12.__zr_target(), __zr_port_14.__zr_target(), __zr_port_19.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: Some(t) });
         let __zr_permit_21 = match __zr_group_20.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_9 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let token = __zr_permit_21.__zr_token();
+        let __zr_permit_21_body = __zr_permit_21.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_22: {
                 let mut __zr_loan_23 = __zr_port_12.__zr_get_mut(&__zr_permit_21);
@@ -609,6 +611,7 @@ async fn probar() {
         let __zr_group_35 = ::zrrt::refs::Group::new(::std::vec![__zr_port_30.__zr_target(), __zr_port_32.__zr_target(), __zr_port_34.__zr_target()]);
         let __zr_permit_36 = match __zr_group_35.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_28 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let token = __zr_permit_36.__zr_token();
+        let __zr_permit_36_body = __zr_permit_36.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_37: {
                 crate::zr_rt::execute(hijo(&x, &y, &a, &b, token));

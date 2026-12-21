@@ -553,16 +553,19 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
     let mut n: i32 = 4;
+    let __zr_local = ::zrrt::lock::__zr_local(&n);
     '__zr_acquire_1: {
         let __zr_address_2 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_addr((&raw const n).cast_mut())).addr());
         let __zr_group_3 = ::zrrt::refs::Group::new(::std::vec![__zr_address_2]);
         let __zr_permit_4 = match __zr_group_3.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_1 };
+        let __zr_permit_4_body = __zr_permit_4.__zr_body();
         {
             n += 1;
             let err: Option<ZrError> = ('__zr_acquire_5: {
                 let __zr_address_6 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_addr((&raw const n).cast_mut())).addr());
                 let __zr_group_7 = ::zrrt::refs::Group::new(::std::vec![__zr_address_6]);
                 let __zr_permit_8 = match crate::zr_rt::execute(__zr_group_7.__zr_lock_async()) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_5 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
+                let __zr_permit_8_body = __zr_permit_8.__zr_body();
                 ::std::result::Result::<_, ZrError>::Ok({
                     '__zr_blk_9: {
                         n = 0;
@@ -580,11 +583,13 @@ async fn zr_main() {
             let __zr_address_11 = ::zrrt::refs::Target::address((p).addr());
             let __zr_group_12 = ::zrrt::refs::Group::new(::std::vec![__zr_address_11]);
             let __zr_permit_13 = match __zr_group_12.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_10 };
+            let __zr_permit_13_body = __zr_permit_13.__zr_body();
             {
                 let err: Option<ZrError> = ('__zr_acquire_14: {
                     let __zr_address_15 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_addr((&raw const n).cast_mut())).addr());
                     let __zr_group_16 = ::zrrt::refs::Group::new(::std::vec![__zr_address_15]);
                     let __zr_permit_17 = match crate::zr_rt::execute(__zr_group_16.__zr_lock_async()) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_14 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
+                    let __zr_permit_17_body = __zr_permit_17.__zr_body();
                     ::std::result::Result::<_, ZrError>::Ok({
                         '__zr_blk_18: {
                             n = 0;
@@ -603,15 +608,18 @@ async fn zr_main() {
     };
     println!("{}", n);
     let mut local: Dato = Dato { a: 10, b: 20 };
+    let __zr_local2 = ::zrrt::lock::__zr_local(&local);
     '__zr_acquire_21: {
         let __zr_address_22 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_addr((&raw const local.a).cast_mut())).addr());
         let __zr_group_23 = ::zrrt::refs::Group::new(::std::vec![__zr_address_22]);
         let __zr_permit_24 = match __zr_group_23.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_21 };
+        let __zr_permit_24_body = __zr_permit_24.__zr_body();
         {
             '__zr_acquire_25: {
                 let __zr_address_26 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_addr((&raw const local.b).cast_mut())).addr());
                 let __zr_group_27 = ::zrrt::refs::Group::new(::std::vec![__zr_address_26]);
                 let __zr_permit_28 = match crate::zr_rt::execute(__zr_group_27.__zr_lock_async()) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_25 };
+                let __zr_permit_28_body = __zr_permit_28.__zr_body();
                 {
                     local.b += local.a;
                 }
@@ -625,6 +633,7 @@ async fn zr_main() {
                 '__zr_acquire_30: {
                     let __zr_key_31 = crate::__zr_global_0.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
                     let __zr_permit_32 = match __zr_key_31.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_30 };
+                    let __zr_permit_32_body = __zr_permit_32.__zr_body();
                     {
                         {
                             let __zr_tmp_33 = 3;
@@ -633,6 +642,7 @@ async fn zr_main() {
                         let err: Option<ZrError> = ('__zr_acquire_34: {
                             let __zr_key_35 = crate::__zr_global_0.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
                             let __zr_permit_36 = match crate::zr_rt::execute(__zr_key_35.__zr_lock_async()) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_34 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
+                            let __zr_permit_36_body = __zr_permit_36.__zr_body();
                             ::std::result::Result::<_, ZrError>::Ok({
                                 '__zr_blk_37: {
                                     {
@@ -654,6 +664,7 @@ async fn zr_main() {
     '__zr_acquire_39: {
         let __zr_key_40 = crate::__zr_global_0.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
         let __zr_permit_41 = match __zr_key_40.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_39 };
+        let __zr_permit_41_body = __zr_permit_41.__zr_body();
         {
             println!("{}", (*crate::__zr_global_0.__zr_read()).a + (*crate::__zr_global_0.__zr_read()).b);
             let campo: ::zrrt::pointer::Ptr<i32> = { crate::__zr_global_0.__zr_expose(); ::zrrt::pointer::Ptr::__zr_addr(&raw mut (*crate::__zr_global_0.__zr_write()).b) };
@@ -662,6 +673,7 @@ async fn zr_main() {
                     let __zr_address_43 = ::zrrt::refs::Target::address((campo).addr());
                     let __zr_group_44 = ::zrrt::refs::Group::new(::std::vec![__zr_address_43]);
                     let __zr_permit_45 = match crate::zr_rt::execute(__zr_group_44.__zr_lock_async()) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_42 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
+                    let __zr_permit_45_body = __zr_permit_45.__zr_body();
                     ::std::result::Result::<_, ZrError>::Ok({
                         '__zr_blk_46: {
                             println!("no entra");

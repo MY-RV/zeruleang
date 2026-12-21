@@ -547,14 +547,31 @@ struct Lease {
     right: i32,
 }
 
+#[derive(Clone)]
+struct Limpieza {
+    falla: bool,
+}
+
 impl Lease {
     fn __zr_dispose(&self) {
         println!("drop {} {}", self.left, self.right);
     }
 }
 
+impl Limpieza {
+    fn __zr_dispose2(&self) {
+        if self.falla {
+            crate::zr_rt::fail(&("limpieza").to_string());
+        }
+    }
+}
+
 impl ::std::ops::Drop for Lease {
     fn drop(&mut self) { self.__zr_dispose(); }
+}
+
+impl ::std::ops::Drop for Limpieza {
+    fn drop(&mut self) { self.__zr_dispose2(); }
 }
 
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
@@ -572,6 +589,7 @@ async fn zr_main() {
                     let __zr_port_4 = __zr_port_4.__zr_write();
                     let __zr_permit_5 = match __zr_port_4.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_2 };
                     let __zr_locked_3 = &mut *__zr_permit_5.__zr_get_mut();
+                    let __zr_permit_5_body = __zr_permit_5.__zr_body();
                     {
                         (*__zr_locked_3).left = 2;
                     }
@@ -588,6 +606,7 @@ async fn zr_main() {
                     let __zr_port_10 = __zr_port_10.__zr_write();
                     let __zr_permit_11 = match __zr_port_10.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_8 };
                     let __zr_locked_9 = &mut *__zr_permit_11.__zr_get_mut();
+                    let __zr_permit_11_body = __zr_permit_11.__zr_body();
                     {
                         (*__zr_locked_9).right = 3;
                     }
@@ -604,6 +623,7 @@ async fn zr_main() {
                 let __zr_port_15 = __zr_port_15.__zr_write();
                 let __zr_permit_16 = match __zr_port_15.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_13 };
                 let __zr_locked_14 = &mut *__zr_permit_16.__zr_get_mut();
+                let __zr_permit_16_body = __zr_permit_16.__zr_body();
                 {
                     (*__zr_locked_14).left += 1;
                     (*__zr_locked_14).right += 1;
@@ -620,13 +640,48 @@ async fn zr_main() {
             },
         }
     };
-    '__zr_acquire_19: {
-        let __zr_port_21 = &(lease);
-        let __zr_port_21 = __zr_port_21.__zr_read();
-        let __zr_permit_22 = match __zr_port_21.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_19 };
-        let __zr_locked_20 = &*__zr_permit_22.__zr_get();
+    let mut __zr_targets_19 = ::std::vec![];
+    let __zr_saved_port_14 = &(lease);
+    let __zr_saved_port_14 = __zr_saved_port_14.__zr_read();
+    __zr_targets_19.push(__zr_saved_port_14.__zr_target());
+    let llaves = ::zrrt::refs::LockKey::__zr_keys(__zr_targets_19);
+    println!("{}", (llaves).__zr_any_poisoned());
+    (llaves).__zr_clear_poison();
+    let _: Option<ZrError> = ({
+        match crate::zr_rt::catch_future(async {
+            '__zr_acquire_21: {
+                let __zr_port_23 = &(lease);
+                let __zr_port_23 = __zr_port_23.__zr_write();
+                let __zr_group_24 = ::zrrt::refs::Group::new(::std::vec![__zr_port_23.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: false, poisoned_error: true, token: None });
+                let __zr_permit_25 = match __zr_group_24.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_21 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
+                let __zr_locked_22 = &mut *__zr_port_23.__zr_get_mut(&__zr_permit_25);
+                let __zr_permit_25_body = __zr_permit_25.__zr_body();
+                ::std::result::Result::<_, ZrError>::Ok({
+                    '__zr_blk_26: {
+                        let local: Limpieza = Limpieza { falla: true };
+                    }
+                })
+            }
+        }).await {
+            Ok(__zr_tmp_27) => __zr_tmp_27,
+            Err(__zr_tmp_28) => {
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_28);
+                ::std::result::Result::<_, ZrError>::Ok({
+                    '__zr_blk_26: {
+                        println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
+                        println!("{}", (llaves).__zr_any_poisoned());
+                    }
+                })
+            },
+        }
+    }).err();
+    '__zr_acquire_29: {
+        let __zr_port_31 = &(lease);
+        let __zr_port_31 = __zr_port_31.__zr_read();
+        let __zr_permit_32 = match __zr_port_31.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_29 };
+        let __zr_locked_30 = &*__zr_permit_32.__zr_get();
         {
-            println!("{} {}", (*__zr_locked_20).left, (*__zr_locked_20).right);
+            println!("{} {}", (*__zr_locked_30).left, (*__zr_locked_30).right);
         }
     };
 }

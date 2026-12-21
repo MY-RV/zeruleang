@@ -97,9 +97,12 @@ impl LockWord {
         self.0.load(Acquire) & POISONED != 0
     }
 
-    #[cfg(test)]
     pub(crate) fn poison(&self) {
         self.0.fetch_or(POISONED, Release);
+    }
+
+    pub(crate) fn clear_poison(&self) {
+        self.0.fetch_and(!POISONED, Release);
     }
 
     pub(crate) fn version(&self) -> u64 {

@@ -69,6 +69,8 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 	}
 	recv := e.temp()
 	b.WriteString("let " + recv + " = &mut (" + receiver + "); ")
+	resize := e.lockResize(x, recv, fixed)
+	b.WriteString(resize)
 	switch x.Name {
 	case "push":
 		e.appendArrayArgs(&b, recv, args)
@@ -99,6 +101,9 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 		b.WriteString(recv + ".fill(" + fixed + "); ")
 	case "copyFrom":
 		b.WriteString("*" + recv + " = " + fixed + "; ")
+	}
+	if resize != "" {
+		b.WriteString(" })")
 	}
 	b.WriteString(" }")
 	return e.valueAdapt(b.String(), x.Type(), c)

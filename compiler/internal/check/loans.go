@@ -137,6 +137,12 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 			continue
 		}
 		for _, l := range loans {
+			if l.pinned {
+				if c.checkPinned(l, v, path, mode, p) {
+					return
+				}
+				continue
+			}
 			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
 				if view.MutableView {
 					c.errf(p, "%s tiene un préstamo exclusivo activo; termina de usar %s primero", v.Name, view.Name)
@@ -157,22 +163,8 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 	}
 	for _, l := range c.loans {
 		if l.pinned {
-			if l.v == v && overlap(l.path, path) {
-				writePath := path
-				if mode == "[]" {
-					if writePath != "" {
-						writePath += "."
-					}
-					writePath += "[]"
-				}
-				switch {
-				case mode == "*":
-					c.errf(p, "lock mantiene viva la dirección de %s; no se puede mover ni soltar hasta salir del bloque", v.Name)
-					return
-				case mode != "" && (l.ownerAddress || writePath != l.path && (writePath == "" || strings.HasPrefix(l.path, writePath+"."))):
-					c.errf(p, "lock mantiene viva la dirección en %s; no se puede reemplazar su origen ni cambiar el largo del array", v.Name)
-					return
-				}
+			if c.checkPinned(l, v, path, mode, p) {
+				return
 			}
 			continue
 		}
@@ -190,7 +182,20 @@ func (c *checker) borrowExpr(x ir.Expr) {
 // almacenamiento de origen, aunque ese sea el último uso de la vista.
 func (c *checker) pinAddress(x ir.Expr) {
 	v, path := place(x)
-	c.loans = append(c.loans, loan{v: v, path: path, pinned: true, ownerAddress: x.Type().Kind() == ir.KOwner})
+	c.pinPlace(v, path, x.Type().Kind() == ir.KOwner)
+}
+
+func (c *checker) pinPointerOrigin(x ir.Expr) {
+	if origin := c.pointerTarget(x); origin.v != nil {
+		c.pinPlace(origin.v, origin.path, origin.v.Type.Kind() == ir.KOwner)
+	}
+}
+
+func (c *checker) pinPlace(v *ir.Var, path string, owner bool) {
+	if v != nil && v.Global == nil && !v.IsView && !v.Param && !v.LockValue && !v.Borrowed && v.Type.Kind() != ir.KOwner {
+		v.LockAddress = true
+	}
+	c.loans = append(c.loans, loan{v: v, path: path, pinned: true, ownerAddress: owner})
 	for _, l := range c.st.viewLoans[v] {
 		if l.v != nil {
 			l.pinned = true
@@ -201,4 +206,25 @@ func (c *checker) pinAddress(x ir.Expr) {
 			c.loans = append(c.loans, l)
 		}
 	}
+}
+
+func (c *checker) checkPinned(l loan, v *ir.Var, path, mode string, p syntax.Pos) bool {
+	if l.v == v && overlap(l.path, path) {
+		writePath := path
+		if mode == "[]" {
+			if writePath != "" {
+				writePath += "."
+			}
+			writePath += "[]"
+		}
+		switch {
+		case mode == "*":
+			c.errf(p, "lock mantiene viva la dirección de %s; no se puede mover ni soltar hasta salir del bloque", v.Name)
+			return true
+		case mode != "" && (l.ownerAddress || writePath != l.path && (writePath == "" || strings.HasPrefix(l.path, writePath+"."))):
+			c.errf(p, "lock mantiene viva la dirección en %s; no se puede reemplazar su origen ni cambiar el largo del array", v.Name)
+			return true
+		}
+	}
+	return false
 }

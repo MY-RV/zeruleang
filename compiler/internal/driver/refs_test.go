@@ -56,6 +56,14 @@ func TestRefsLockToken(t *testing.T) {
 	testRefFixtures(t, "concurrency/lock_token", "concurrency/lock_token_subset", "concurrency/lock_token_borrow")
 }
 
+func TestRefsLockPoison(t *testing.T) {
+	testRefFixtures(t, "concurrency/lock_poison", "concurrency/lock_poison_defer", "concurrency/lock_poison_token", "memory/refs_dispose_safe")
+}
+
+func TestRefsLockKeys(t *testing.T) {
+	testRefFixtures(t, "concurrency/lock_keys", "concurrency/lock_key_repair", "concurrency/lock_keys_lifetime")
+}
+
 func TestRefsLockTargets(t *testing.T) {
 	testRefFixtures(t, "concurrency/lock_multi", "concurrency/lock_address", "memory/lock_lifetime", "memory/lock_arena")
 }
@@ -104,13 +112,20 @@ func TestRefsSynchronousRescue(t *testing.T) {
   lock(caja.write:{v}) {
     { if v == 0 { raise "fallo" } } rescue(e) { v += 1 }
   }
+  llaves := Lock:keys(caja.write:{v})
+  lock(llaves, { poisoned: "error" }) as {key} {
+    defer key.clearPoison()
+    { if v == 0 { raise "fallo" } } rescue(e) { v += 1 }
+  }
 }`
 	code, err := CompileSource("refs_rescue.zr", source)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(code, "__zr_lock_async().await") ||
-		!strings.Contains(code, "match ::std::panic::catch_unwind(") ||
+	entry, body, rescue := strings.LastIndex(code, "__zr_lock_async().await"), strings.LastIndex(code, ".__zr_body()"), strings.LastIndex(code, "match ::std::panic::catch_unwind(")
+	if entry < 0 || body < entry || rescue < body || !strings.Contains(code, "poisoned_error: true") ||
+		!strings.Contains(code[body:], ".__zr_clear_poison()") || strings.Contains(code[body:], ".await") ||
+		strings.Count(code, "match ::std::panic::catch_unwind(") < 2 || strings.Count(code, "__zr_lock_async().await") < 2 ||
 		strings.Contains(code, "catch_future(async {") {
 		t.Fatal("el lock debe esperar antes de entrar y ejecutar su rescue sin suspender con el permiso tomado")
 	}

@@ -529,6 +529,14 @@ func (c *checker) prepareDeferCall(source *syntax.Call) *deferredCall {
 			}
 			copy.X = stage(recv, "*", source.Pos)
 			out.Stmt = &ir.ExprStmt{X: &copy}
+		case *ir.Poison:
+			v := root(call.X)
+			if v == nil {
+				c.errf(source.Pos, "guarda las llaves en una variable antes de defer")
+				return nil
+			}
+			out.Captures = append(out.Captures, v)
+			out.Stmt = &ir.ExprStmt{X: call}
 		case *ir.ReadLine:
 			out.Stmt = &ir.ExprStmt{X: call}
 		case *ir.Call:

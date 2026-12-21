@@ -284,7 +284,7 @@ func newThreadBoundSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.
 			case *ir.Let:
 				bind(x.Var, x.Value, nil, nil)
 			case *ir.Lock:
-				for _, target := range x.Targets {
+				for _, target := range ir.Destinations(x.Targets) {
 					if target.Port == nil {
 						continue
 					}

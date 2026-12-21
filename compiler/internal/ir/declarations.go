@@ -80,8 +80,11 @@ func (g *Global) DeclModule() *Module { return g.Module }
 func (g *Global) Visibility() string  { return g.Vis }
 
 type Var struct {
-	LockValue       bool // lugar prestado durante el cuerpo de lock
-	MemoryBacked    bool // el almacenamiento lo proporciona una Memory prestada
+	KeyTargets      []*LockTarget // destinos conocidos de unas llaves locales
+	KeyValue        bool          // desarmado al crear las llaves, solo visible con su permiso
+	LockAddress     bool          // retirar las marcas de la dirección local al salir
+	LockValue       bool          // lugar prestado durante el cuerpo de lock
+	MemoryBacked    bool          // el almacenamiento lo proporciona una Memory prestada
 	Global          *Global
 	AddressParam    bool // la función necesita la dirección del valor, no solo su vista
 	CloneCallback   bool // preserve Clone when erasing this callable's concrete type

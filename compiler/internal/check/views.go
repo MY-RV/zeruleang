@@ -410,12 +410,14 @@ func (c *checker) viewEscapes(v *ir.Var, loans []loan) bool {
 			return true
 		}
 		if l.v.LockValue && v != nil {
-			// Un destino declarado antes del permiso sobreviviría a su préstamo.
+			// Un desarme de Lock:keys se declara antes de tomar el permiso.
+			// Lo que delimita la vista es la cabecera que lo habilitó.
+			permit := c.lockValueScope(l.v)
 			for s := c.scope; s != nil; s = s.parent {
 				if info := s.vars[v.Name]; info != nil && info.v == v {
 					break
 				}
-				if info := s.vars[l.v.Name]; info != nil && info.v == l.v {
+				if s == permit {
 					return true
 				}
 			}
@@ -480,15 +482,19 @@ func (c *checker) bindViewResult(v *ir.Var, b *ir.BorrowResult, loans []loan, po
 		}
 	}
 	v.IsView = true
+	recordViewOwners(v, loans)
+	v.MutableView = b.Mutable
+	v.MixedView = v.MixedView || b.Mixed
+	c.st.viewLoans[v] = loans
+	return true
+}
+
+func recordViewOwners(v *ir.Var, loans []loan) {
 	for _, l := range loans {
 		if l.v != nil && l.v != v && !slices.Contains(v.ViewOwners, l.v) {
 			v.ViewOwners = append(v.ViewOwners, l.v)
 		}
 	}
-	v.MutableView = b.Mutable
-	v.MixedView = v.MixedView || b.Mixed
-	c.st.viewLoans[v] = loans
-	return true
 }
 
 func (c *checker) groupFieldView(x ir.Expr, index int) (*ir.BorrowResult, []loan) {
@@ -552,6 +558,10 @@ type returnedBorrow struct {
 }
 
 func (c *checker) returnView(x ir.Expr, pos syntax.Pos) ir.Expr {
+	if containsKeys(x.Type()) {
+		c.errf(pos, "no se pueden devolver las llaves de lock; conservan destinos prestados")
+		return x
+	}
 	if containsToken(x.Type()) {
 		c.errf(pos, "no se puede devolver el token de lock")
 		return x

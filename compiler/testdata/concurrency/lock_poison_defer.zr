@@ -1,0 +1,25 @@
+fallar() { raise "defer" }
+
+main() {
+  r := ref 1
+  s := ref 2
+  _ := lock (r.write, s.read) {
+    defer fallar()
+    r.write.v += s.read.v
+  } rescue(e) {
+    stdo.line(e)
+    err := lock(r.read, { poisoned: "error" }) { stdo.line("no entra") }
+    stdo.line(err != nil)
+    _ := lock(s.write, { poisoned: "error" }) { stdo.line(s.write.v) }
+  }
+  _ := lock r.read { stdo.line(r.read.v) }
+  _ := lock s.write {
+    { defer fallar() } rescue(e) { s.write.v += 2 }
+  }
+  _ := lock(s.read, { poisoned: "error" }) { stdo.line(s.read.v) }
+  _ := lock r.write as {key} {
+    defer key.clearPoison()
+    stdo.line(key.anyPoisoned())
+  }
+  stdo.line(Lock:keys(r.read).anyPoisoned())
+}

@@ -1,0 +1,29 @@
+hijo(x: Ref<i32>, y: Ref<i32>, t: @LockToken) {
+  _ := lock((x.write, y.write), { token: t }) {
+    x.write.v += 1
+    y.write.v += 2
+    raise "hijo"
+  }
+}
+
+main() {
+  x := ref 0
+  y := ref 0
+  _ := lock x.write as {token} {
+    { hijo(x, y, token) } rescue(e) {
+      stdo.line(e)
+      stdo.line(Lock:keys(x.read).anyPoisoned())
+      stdo.line(Lock:keys(y.read).anyPoisoned())
+      mal := lock((x.write, y.read), { token, poisoned: "error" }) { stdo.line("no entra") }
+      stdo.line(mal != nil)
+      ocupado := lock(x.read, { entry: "immediate" }) { stdo.line("soltó al padre") }
+      stdo.line(ocupado != nil)
+    }
+    stdo.line(x.write.v)
+  }
+  _ := lock(x.write, { poisoned: "error" }) as {token} {
+    hijo(x, y, token)
+  } rescue(e) {
+    stdo.line(Lock:keys(x.read).anyPoisoned())
+  }
+}

@@ -5,6 +5,9 @@ main() {
   lock @n { // WARNING: se ignora un Result
     arena.dispose() // ERROR: arena está prestada a n
   }
+  llaves := Lock:keys(@n)
+  n.dispose() // ERROR: lock mantiene viva la dirección
+  _ := lock llaves {}
   otra := ArenaMem:new()
   xs := otra.alloc<i32>(2, { fill: 0 })
   lock @xs[1] { // WARNING: se ignora un Result

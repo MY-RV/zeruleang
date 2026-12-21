@@ -200,6 +200,11 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		t = concrete
 	} else if p := c.typeParams[te.Name]; p != nil {
 		t = p
+	} else if te.Name == "Lock" || te.Name == "LockKey" {
+		t = ir.LockType
+		if te.Name == "LockKey" {
+			t = ir.LockKey
+		}
 	} else if te.Name == "UTF" {
 		t = ir.UTF
 	} else if te.Name == "Error" {

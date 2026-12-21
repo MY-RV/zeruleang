@@ -3,11 +3,12 @@
 use crate::lock_word::LockWord;
 use std::collections::{BTreeMap, VecDeque};
 use std::marker::PhantomData;
+use std::mem::size_of;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
 // Las llaves y los intentos en espera comparten la misma palabra. La tabla
-// no mantiene viva una dirección local al salir de su último lock.
+// conserva las marcas hasta que se limpie o se retire la dirección.
 static BARE: OnceLock<Mutex<BTreeMap<usize, Arc<LockWord>>>> = OnceLock::new();
 
 pub(crate) struct Bare {
@@ -36,7 +37,7 @@ impl Drop for Bare {
         let Some(current) = table.get(&self.address) else { return };
         if Arc::ptr_eq(current, &word) {
             drop(word);
-            if Arc::strong_count(current) == 1 {
+            if Arc::strong_count(current) == 1 && !current.poisoned() {
                 table.remove(&self.address);
             }
         }
@@ -83,7 +84,7 @@ fn parking() -> &'static Mutex<Parking> {
 
 fn addr<T>(target: &T) -> usize {
     assert!(
-        std::mem::size_of::<T>() != 0,
+        size_of::<T>() != 0,
         "la espera necesita una dirección de memoria"
     );
     target as *const T as usize
@@ -290,6 +291,70 @@ fn notify_all(signals: VecDeque<Arc<Signal>>) {
     }
 }
 
+// No retiene un préstamo de la variable: se puede escribir en ella.
+#[doc(hidden)]
+pub fn __zr_local<T>(value: &T) -> Local {
+    Local {
+        _slot: Retire(value as *const T as usize, size_of::<T>()),
+        elements: Mutex::default(),
+    }
+}
+
+// Los elementos de un Vec quedan fuera del tramo de la variable local.
+// Conservar solo la identidad de las palabras que llegaron a usarse.
+// Si otra reserva reutilizó la dirección, su palabra ya es otra.
+#[doc(hidden)]
+pub struct Local {
+    _slot: Retire,
+    elements: Mutex<BTreeMap<usize, std::sync::Weak<LockWord>>>,
+}
+
+impl Local {
+    pub(crate) fn track(&self, bare: &Bare) {
+        let word = Arc::downgrade(bare.word.as_ref().unwrap());
+        self.elements.lock().unwrap().insert(bare.address, word);
+    }
+
+    fn retire(&self, start: usize, len: usize) {
+        let Some(table) = BARE.get() else { return };
+        let mut elements = self.elements.lock().unwrap();
+        if elements.is_empty() { return; }
+        let mut table = table.lock().unwrap();
+        elements.retain(|&addr, word| {
+            if addr.wrapping_sub(start) >= len {
+                return word.strong_count() != 0;
+            }
+            if table.get(&addr).is_some_and(|w| Arc::as_ptr(w) == word.as_ptr()) {
+                table.remove(&addr);
+            }
+            false
+        });
+    }
+
+    pub fn __zr_resize<T, R>(&self, xs: &mut Vec<T>, at: usize, change: impl FnOnce(&mut Vec<T>) -> R) -> R {
+        let base = xs.as_ptr() as usize;
+        let len = xs.len();
+        let result = change(xs);
+        let keep = if xs.as_ptr() as usize != base { 0 }
+            else if xs.len() == len { len }
+            else { at.min(len).min(xs.len()) };
+        if keep < len {
+            self.retire(base + keep * size_of::<T>(), (len - keep) * size_of::<T>());
+        }
+        result
+    }
+
+    pub fn __zr_drop<T>(&self, xs: Vec<T>) {
+        self.retire(xs.as_ptr() as usize, std::mem::size_of_val(&xs[..]));
+    }
+}
+
+impl Drop for Local {
+    fn drop(&mut self) {
+        self.retire(0, usize::MAX);
+    }
+}
+
 // Después de destruir el valor, también si falla su destructor.
 pub(crate) struct Retire(pub(crate) usize, pub(crate) usize);
 
@@ -336,7 +401,13 @@ mod tests {
     fn ultima_llave_local_y_reutilizacion_del_tramo() {
         let local = [0u8; 4];
         let address = addr(&local[1]);
+        {
+            let _scope = __zr_local(&local);
+            bare(address).word().poison();
+            assert!(bare(address).word().poisoned());
+        }
         let first = bare(address);
+        assert!(!first.word().poisoned());
         assert!(same_word(&first, &bare(address)));
         freed(addr(&local), local.len());
         let next = bare(address);
@@ -345,6 +416,29 @@ mod tests {
         assert!(same_word(&next, &bare(address)));
         drop(next);
         assert!(!BARE.get().unwrap().lock().unwrap().contains_key(&address));
+    }
+
+    #[test]
+    fn la_marca_no_sobrevive_al_elemento_de_un_vec() {
+        let mut xs = vec![1, 2];
+        let scope = __zr_local(&xs);
+        let head = bare(addr(&xs[0]));
+        let tail = bare(addr(&xs[1]));
+        scope.track(&head);
+        scope.track(&tail);
+        head.word().poison();
+        tail.word().poison();
+        assert_eq!(scope.__zr_resize(&mut xs, usize::MAX, Vec::pop), Some(2));
+        xs.push(3);
+        assert!(bare(addr(&xs[0])).word().poisoned());
+        assert!(!bare(addr(&xs[1])).word().poisoned());
+        let next = bare(tail.address);
+        scope.track(&next);
+        freed(tail.address, size_of::<i32>());
+        let reused = bare(tail.address);
+        drop(scope);
+        assert!(!bare(head.address).word().poisoned());
+        assert!(same_word(&reused, &bare(tail.address)));
     }
 
     #[test]
@@ -375,7 +469,10 @@ mod tests {
         };
         for _ in 0..2 {
             let owner = borrow(&m).create([0u8; 4]);
-            m.previous.replace(Some(bare(owner.addr() + 1)));
+            let inside = bare(owner.addr() + 1);
+            assert!(!inside.word().poisoned());
+            inside.word().poison();
+            m.previous.replace(Some(inside));
             owner.dispose();
         }
         crate::MEM.release(m.slot, 4, 1);
@@ -384,11 +481,15 @@ mod tests {
         let mut xs = borrow(&arena).alloc::<u32>(1);
         xs.push(1);
         let old = bare(addr(&xs[0]));
+        old.word().poison();
         xs.push(2);
+        assert!(!bare(old.address).word().poisoned());
         assert!(!same_word(&old, &bare(old.address)));
         let last = bare(addr(&xs[1]));
+        last.word().poison();
         assert_eq!(xs.pop(), Some(2));
         xs.push(3);
+        assert!(!bare(addr(&xs[1])).word().poisoned());
         assert!(!same_word(&last, &bare(addr(&xs[1]))));
         let head = bare(addr(&xs[0]));
         xs.clear();

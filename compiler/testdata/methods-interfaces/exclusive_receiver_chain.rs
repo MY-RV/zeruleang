@@ -190,6 +190,7 @@ fn main() {
         let __zr_port_4 = __zr_port_4.__zr_write();
         let __zr_permit_5 = match __zr_port_4.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_2 };
         let __zr_locked_3 = &mut *__zr_permit_5.__zr_get_mut();
+        let __zr_permit_5_body = __zr_permit_5.__zr_body();
         {
             (*__zr_locked_3).orden("f").orden("g");
         }

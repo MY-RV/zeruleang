@@ -191,7 +191,7 @@ func (ps *parser) postfix(x Expr) Expr {
 				} else if ps.at(LBRACE) {
 					c.Args = append(c.Args, ps.groupLit())
 				} else {
-					c.Args = append(c.Args, ps.expr())
+					c.Args = append(c.Args, ps.callArgument(c.Fun))
 				}
 				ps.skipNewlines()
 				if !ps.at(RPAREN) {
@@ -605,6 +605,8 @@ func (ps *parser) methodName() (string, bool) {
 	if t.Kind == LBRACK {
 		ps.expect(RBRACK)
 		name = "[]"
+	} else if t.Kind == LOCK {
+		ps.fail(t.Pos, "todavía no: candados con [lock] propio")
 	} else if t.Kind != IDENT && precOf(t.Kind) == 0 && t.Kind != NOT {
 		ps.fail(t.Pos, "protocolo desconocido; usa [text], [iterator] o un operador")
 	}

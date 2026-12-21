@@ -9,6 +9,10 @@ import (
 )
 
 func (c *checker) structLit(e *syntax.StructLit, want ir.Type) ir.Expr {
+	if name, _ := qualifiedType(e.Name); name == "Lock" || name == "LockKey" {
+		c.errf(e.Pos, "%s no se fabrica con un literal; usa Lock:keys o as {key}", name)
+		return bad
+	}
 	s := c.namedStruct(e.Name)
 	if s == nil {
 		c.errf(e.Pos, "tipo desconocido %s", e.Name)

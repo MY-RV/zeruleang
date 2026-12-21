@@ -22,6 +22,16 @@ func (c *checker) lockTarget(target syntax.Expr) *ir.LockTarget {
 	if x.Type() == ir.Invalid {
 		return nil
 	}
+	if x.Type() == ir.LockType {
+		t := &ir.LockTarget{Keys: x}
+		c.borrowExpr(x)
+		if v := root(x); v != nil {
+			c.loans = append(c.loans, c.st.viewLoans[v]...)
+		} else {
+			c.borrowKeyTargets(t.Members())
+		}
+		return t
+	}
 	if ptr, ok := x.Type().(*ir.Pointer); ok {
 		if !c.checkLockSize(ptr.Elem, pos) {
 			return nil
@@ -37,6 +47,7 @@ func (c *checker) lockTarget(target syntax.Expr) *ir.LockTarget {
 			}
 		} else {
 			c.requireUnsafe(ir.UnsafeStructured, pos, "lock sobre una dirección guardada solo se usa")
+			c.pinPointerOrigin(x)
 		}
 		return t
 	}

@@ -77,6 +77,7 @@ fn zr_main() {
     '__zr_acquire_2: {
         let __zr_key_3 = crate::__zr_global_0.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
         let __zr_permit_4 = match __zr_key_3.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_2 };
+        let __zr_permit_4_body = __zr_permit_4.__zr_body();
         {
             {
                 let __zr_tmp_5 = 1;
@@ -89,6 +90,7 @@ fn zr_main() {
         let __zr_key_8 = crate::__zr_global_1.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
         let __zr_group_9 = ::zrrt::refs::Group::new(::std::vec![__zr_key_7.__zr_target(), __zr_key_8.__zr_target()]);
         let __zr_permit_10 = match __zr_group_9.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_6 };
+        let __zr_permit_10_body = __zr_permit_10.__zr_body();
         {
             {
                 let __zr_tmp_11 = 2;
@@ -105,6 +107,7 @@ fn zr_main() {
         let __zr_key_15 = crate::__zr_global_1.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
         let __zr_group_16 = ::zrrt::refs::Group::new(::std::vec![__zr_key_14.__zr_target(), __zr_key_15.__zr_target()]);
         let __zr_permit_17 = match __zr_group_16.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_13 };
+        let __zr_permit_17_body = __zr_permit_17.__zr_body();
         {
             {
                 let __zr_tmp_18 = 8;
@@ -119,6 +122,7 @@ fn zr_main() {
     '__zr_acquire_20: {
         let __zr_key_21 = crate::__zr_global_0.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
         let __zr_permit_22 = match __zr_key_21.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_20 };
+        let __zr_permit_22_body = __zr_permit_22.__zr_body();
         {
             {
                 let __zr_tmp_23 = 32;
@@ -129,6 +133,7 @@ fn zr_main() {
     '__zr_acquire_24: {
         let __zr_key_25 = crate::__zr_global_1.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
         let __zr_permit_26 = match __zr_key_25.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_24 };
+        let __zr_permit_26_body = __zr_permit_26.__zr_body();
         {
             println!("{}", crate::__zr_global_1.__zr_copy());
         }
@@ -138,6 +143,7 @@ fn zr_main() {
         let __zr_key_29 = crate::__zr_global_1.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
         let __zr_group_30 = ::zrrt::refs::Group::new(::std::vec![__zr_key_28.__zr_target(), __zr_key_29.__zr_target()]);
         let __zr_permit_31 = match __zr_group_30.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_27 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
+        let __zr_permit_31_body = __zr_permit_31.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_32: {
                 break '__zr_blk_32 crate::__zr_global_0.__zr_copy() + crate::__zr_global_1.__zr_copy();
@@ -160,6 +166,7 @@ fn zr_main() {
         let __zr_permit_42 = match __zr_group_41.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_35 };
         let __zr_locked_36 = &mut *__zr_port_37.__zr_get_mut(&__zr_permit_42);
         let __zr_locked_38 = &*__zr_port_39.__zr_get(&__zr_permit_42);
+        let __zr_permit_42_body = __zr_permit_42.__zr_body();
         {
             (*__zr_locked_36) += (*__zr_locked_38);
         }

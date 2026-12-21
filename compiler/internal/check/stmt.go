@@ -196,6 +196,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			c.lookup(s.Name).fixedInteger = c.integerConstant(val, s.Pos)
 		}
 		c.bindOptionField(v, val, s.Pos)
+		c.bindKeys(v, val, s.Pos)
 		c.recordOptionalWrite(v, val)
 		for _, other := range partners {
 			c.linkPair(v, other)
@@ -550,6 +551,13 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 			c.errf(id.Pos, "%s no existe; para declararla usa %s := …", id.Name, id.Name)
 		}
 		c.expr(s.Value, ir.Invalid)
+		return nil
+	}
+	if vi.v.KeyValue && s.Op == syntax.ASSIGN {
+		c.checkKeyValue(vi.v, id.Pos)
+	}
+	if ir.IsKeyType(vi.v.Type) {
+		c.errf(id.Pos, "declara otras llaves para cambiar los destinos de %s", vi.v.Name)
 		return nil
 	}
 	init := c.st.initialization[vi.v]

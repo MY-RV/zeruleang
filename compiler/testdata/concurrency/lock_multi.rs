@@ -77,16 +77,18 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     let cajas: Vec<::zrrt::refs::Ref<i32>> = vec![::zrrt::refs::Ref::__zr_new(3), ::zrrt::refs::Ref::__zr_new(4)];
     let mut xs: Vec<i32> = vec![5, 6];
+    let __zr_local = ::zrrt::lock::__zr_local(&xs);
     let (n, err) = (match '__zr_acquire_0: {
         let __zr_port_2 = &((cajas)[(indice(1)) as usize]);
         let __zr_port_2 = __zr_port_2.__zr_write();
-        let __zr_address_3 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_index(&(xs), (indice(0)) as usize)).addr());
+        let __zr_address_3 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_index(&(xs), (indice(0)) as usize)).addr()).__zr_local(&__zr_local);
         let __zr_port_5 = &((cajas)[(indice(0)) as usize]);
         let __zr_port_5 = __zr_port_5.__zr_read();
         let __zr_group_6 = ::zrrt::refs::Group::new(::std::vec![__zr_port_2.__zr_target(), __zr_address_3, __zr_port_5.__zr_target()]);
         let __zr_permit_7 = match __zr_group_6.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_1 = &mut *__zr_port_2.__zr_get_mut(&__zr_permit_7);
         let __zr_locked_4 = &*__zr_port_5.__zr_get(&__zr_permit_7);
+        let __zr_permit_7_body = __zr_permit_7.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_8: {
                 (*__zr_locked_1) += (*__zr_locked_4);

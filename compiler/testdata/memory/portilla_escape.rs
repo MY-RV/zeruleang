@@ -98,6 +98,7 @@ fn zr_main() {
         let __zr_port_14 = __zr_port_14.__zr_write();
         let __zr_permit_15 = match __zr_port_14.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_12 };
         let __zr_locked_13 = &mut *__zr_permit_15.__zr_get_mut();
+        let __zr_permit_15_body = __zr_permit_15.__zr_body();
         {
             (*__zr_locked_13).nombre = String::from("otro");
         }

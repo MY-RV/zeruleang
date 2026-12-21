@@ -197,6 +197,10 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 	case *ir.Lock:
 		scan(x.Body)
 		delete(live, x.Token)
+		delete(live, x.Key)
+		for _, target := range ir.Destinations(x.Targets) {
+			delete(live, target.Value)
+		}
 		if u := x.Options.Until; u != nil {
 			scan(u.Condition)
 		}
@@ -207,7 +211,6 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 		}
 		inputs := held
 		for _, target := range x.Targets {
-			delete(live, target.Value)
 			inputs = append(inputs, target.Expr())
 		}
 		if x.Suspend {

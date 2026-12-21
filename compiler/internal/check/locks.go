@@ -46,19 +46,16 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 	}
 	invalidHeader := false
 	if s.As != nil {
-		seenToken := false
+		seen := map[string]bool{}
 		for _, name := range s.As.Names {
-			switch name.Text {
-			case "token":
-				if !seenToken {
-					seenToken = true
-					continue
-				}
-				c.errf(name.Pos, "campo token repetido")
-			case "key":
-				c.errf(name.Pos, "todavía no: extraer la llave con as {key} en lock")
-			default:
+			switch {
+			case name.Text != "token" && name.Text != "key":
 				c.errf(name.Pos, "campo desconocido %s en as de lock", name.Text)
+			case seen[name.Text]:
+				c.errf(name.Pos, "campo %s repetido", name.Text)
+			default:
+				seen[name.Text] = true
+				continue
 			}
 			invalidHeader = true
 		}
@@ -89,35 +86,19 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 		c.activeLock = frame.parent
 	}()
 	out := &ir.Lock{Line: s.Pos.Line, Col: s.Pos.Col, T: ir.Void, Value: value}
-	bindings := make([]*syntax.LockDestructure, len(targets))
-	for i, target := range targets {
-		if d, ok := unparen(target).(*syntax.LockDestructure); ok {
-			bindings[i], target = d, d.X
-		}
-		t := c.lockTarget(target)
-		if t == nil {
-			return bad
-		}
-		if d := bindings[i]; d != nil && t.Port == nil {
-			c.errf(d.Pos, "solo se desarma una portilla de lock; usa read o write")
-			return bad
-		}
-		for _, other := range out.Targets {
-			if (t.Write || other.Write) && t.SameDestination(other) {
-				c.errf(target.ExprPos(), "lock repite una pieza; solo se puede repetir para leer")
-				return bad
-			}
-		}
-		out.Targets = append(out.Targets, t)
+	pieces, bindings := c.lockTargets(targets)
+	if pieces == nil {
+		return bad
 	}
+	out.Targets = pieces
 	opts, condition, valid := c.lockOptions(options)
 	if !valid {
 		return bad
 	}
-	out.Options, frame.targets = opts, out.Targets
+	out.Options, frame.targets = opts, ir.Destinations(out.Targets)
 	if opts.Token != nil {
 		frame.tokens = c.tokenOrigins(opts.Token)
-		c.checkToken(opts.Token, frame.tokens, out.Targets, options.ExprPos())
+		c.checkToken(opts.Token, frame.tokens, frame.targets, options.ExprPos())
 	}
 	if result, ok := want.(*ir.Result); ok {
 		want = result.Elem
@@ -133,39 +114,38 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 	defer c.pop()
 	frame.scope, c.activeLock = c.scope, frame
 	if s.As != nil {
-		out.Token = c.declare("token", s.As.Names[0].Pos, ir.LockToken, true)
-		frame.tokens = append(frame.tokens, loan{v: out.Token})
-		c.st.tokenLoans[out.Token] = frame.tokens
+		for _, name := range s.As.Names {
+			if name.Text == "key" {
+				out.Key = c.declare("key", name.Pos, ir.LockKey, true)
+				c.st.viewLoans[out.Key] = append([]loan(nil), c.loans[frame.loans:]...)
+			} else {
+				out.Token = c.declare("token", name.Pos, ir.LockToken, true)
+				frame.tokens = append(frame.tokens, loan{v: out.Token})
+				c.st.tokenLoans[out.Token] = frame.tokens
+			}
+		}
 	}
-	for i, port := range out.Targets {
+	for i, t := range out.Targets {
+		if t.Port != nil && !c.lockBinding(t, bindings[i], s.Pos) {
+			return bad
+		}
+	}
+	for _, port := range frame.targets {
 		if port.Global != nil {
 			c.locks = append(c.locks, port.Global)
 		}
-		if port.Port == nil {
-			continue
-		}
-		name, pos := c.freshName("locked"), s.Pos
-		if destructure := bindings[i]; destructure != nil {
-			if len(destructure.Fields) != 1 || destructure.Fields[0].Field.Text != "v" {
-				c.errf(destructure.Pos, "la portilla de lock solo se desarma con :{v} o :{v: nombre}")
-				return bad
+		if port.Port != nil {
+			if port.Value.KeyValue {
+				c.st.invalidate(port.Value)
 			}
-			if binding := destructure.Fields[0].Name; binding.Text != "_" {
-				name, pos = binding.Text, binding.Pos
-			}
+			c.ports = append(c.ports, port)
 		}
-		elem := ir.ProjectedType(port.Port.Type().(*ir.Struct).Args[0])
-		port.Value = c.declare(name, pos, elem, !port.Write)
-		port.Value.LockValue = true
-		c.ports = append(c.ports, port)
 	}
 	if condition != nil {
+		// La condición lee con el permiso tomado, pero nunca escribe.
+		c.setWritable(frame.targets, "")
 		opts.Until.Condition = c.lockCondition(condition, frame)
-	}
-	for _, port := range out.Targets {
-		if port.Write && port.Value != nil {
-			port.Value.Mode = "&"
-		}
+		c.setWritable(frame.targets, "&")
 	}
 	if value {
 		b := *s.Body
@@ -187,6 +167,14 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 	// A failed acquisition leaves all of the body's effects unapplied.
 	c.st = merge(failed, c.st)
 	return out
+}
+
+func (c *checker) setWritable(targets []*ir.LockTarget, mode string) {
+	for _, t := range targets {
+		if t.Write && t.Value != nil {
+			t.Value.Mode = mode
+		}
+	}
 }
 
 func (c *checker) checkLockWaits(blockingWaits func(any) bool) {

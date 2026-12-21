@@ -52,6 +52,8 @@ const (
 	KUninit
 	KExclusive
 	KLockToken
+	KLockKeys
+	KLockKey
 )
 
 // Type es un tipo de zerulean o un largo usado como argumento genérico.
@@ -427,6 +429,9 @@ func IsCloneable(t Type) bool {
 	seen := map[Type]bool{}
 	var check func(Type) bool
 	check = func(t Type) bool {
+		if IsKeyType(t) {
+			return false
+		}
 		if seen[t] {
 			return true
 		}

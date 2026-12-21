@@ -1,0 +1,32 @@
+import { Time } from "zr:time"
+
+// Quien espera despierta con la escritura, ve la marca y no llega a probar.
+romper(r: Ref<i32>) {
+  _ := lock r.write {
+    r.write.v = 5
+    raise "a medias"
+  }
+}
+
+main() {
+  r := ref 0
+  otra := clone r
+  rota := fiber romper(otra)
+  err := lock(r.write:{v}, {
+    entry: Async:until(() => v == 5, { timeout: Time:asSeconds(5) }), poisoned: "error"
+  }) { stdo.line("no entra") }
+  if err != nil { stdo.line(err.errmsg()) }
+  fallo := rota.wait()
+  if fallo != nil { stdo.line(fallo.errmsg()) }
+
+  // Sin pedir el error se entra igual, y la condición también vale con llaves.
+  llaves := Lock:keys(r.write:{v: n})
+  _ := lock(llaves, { entry: Async:until(() => n == 5) }) as {key} {
+    stdo.line(key.anyPoisoned())
+    n += 1
+    key.clearPoison()
+  }
+  _ := lock(llaves, {
+    entry: Async:until(() => n == 6, { timeout: Time:asNs(0) }), poisoned: "error"
+  }) { stdo.line(n) }
+}

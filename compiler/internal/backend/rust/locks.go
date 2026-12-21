@@ -21,11 +21,11 @@ func (e *emitter) lockOptions(opts ir.LockOptions) string {
 	return fmt.Sprintf("::zrrt::refs::LockOptions { immediate: %s, poisoned_error: %s, token: %s }", flag(opts.Immediate), flag(opts.PoisonedError), token)
 }
 
-func (e *emitter) lockPermit(l *ir.Lock, key, exit, options string, views []lockView) string {
+func (e *emitter) lockPermit(l *ir.Lock, key, exit string, views []lockView) string {
 	permit := e.fresh("permit")
 	acquire := key + ".__zr_lock()"
 	if u := l.Options.Until; u != nil {
-		acquire = e.lockUntil(u, key, options, views)
+		acquire = e.lockUntil(u, key, views)
 	} else if e.usesTasks && !l.Options.AlwaysImmediate() {
 		future := key + ".__zr_lock_async()"
 		if e.async {
@@ -89,9 +89,30 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 		var keys []string
 		var checks []string
 		withOptions := l.Options != (ir.LockOptions{})
-		group := len(l.Targets) > 1 || withOptions || l.Token != nil
+		group := len(l.Targets) > 1 || withOptions || l.Token != nil || l.Key != nil
+		list := ""
+		writer := false
+		for _, t := range l.Targets {
+			writer = writer || t.Write || t.Keys != nil
+			if t.Keys != nil && list == "" {
+				list = e.fresh("targets")
+				e.line("let mut %s = ::std::vec![];", list)
+				group = true
+			}
+		}
 		for _, t := range l.Targets {
 			switch {
+			case t.Keys != nil:
+				e.extendKeys(list, t.Keys)
+				for _, member := range ir.Destinations(t.Members()) {
+					if place := e.keyChecks[member]; place != "" {
+						checks = append(checks, place)
+					}
+					if member.Port != nil {
+						views = append(views, lockView{member, member.Saved, e.fresh("locked")})
+					}
+				}
+				continue
 			case t.Global != nil:
 				if addr := t.Address.(*ir.Address); indexedPlace(addr.X) {
 					checks = append(checks, e.lockGlobalPlace(addr.X))
@@ -102,18 +123,11 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 			case t.Address != nil:
 				group = true
 				key := e.fresh("address")
-				e.line("let %s = ::zrrt::refs::Target::address((%s).addr());", key, e.expr(t.Address, natural))
+				e.line("let %s = %s;", key, e.lockAddress(t.Address))
 				keys = append(keys, key)
 			default:
 				name, key := e.fresh("locked"), e.fresh("port")
-				if f := ir.PortProjection(t.Port); f != nil {
-					e.line("let %s = &(%s);", key, e.readPlace(f.X))
-					if !t.Frozen {
-						e.line("let %s = %s.__zr_%s();", key, key, f.Field.Name)
-					}
-				} else {
-					e.line("let %s = &(%s);", key, e.readPlace(t.Port))
-				}
+				e.lockPort(t, key)
 				views = append(views, lockView{t, key, name})
 				if !t.Frozen {
 					keys = append(keys, key)
@@ -122,35 +136,43 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 			if group && !t.Frozen && (t.Port != nil || t.Global != nil) {
 				keys[len(keys)-1] += ".__zr_target()"
 			}
+			if list != "" && len(keys) > 0 {
+				e.line("%s.push(%s);", list, keys[0])
+				keys = nil
+			}
 		}
 		permit := ""
-		if len(keys) != 0 || l.Token != nil || withOptions {
-			var key, options string
+		if len(keys) != 0 || list != "" || l.Token != nil || l.Key != nil || withOptions {
+			var key string
 			if group {
 				key = e.fresh("group")
 				opts := ""
 				if withOptions {
-					options = e.lockOptions(l.Options)
-					if l.Options.Until != nil {
-						name := e.fresh("options")
-						e.line("let %s = %s;", name, options)
-						options = name
-					}
-					opts = ".__zr_options(" + options + ")"
+					opts = ".__zr_options(" + e.lockOptions(l.Options) + ")"
 				}
-				e.line("let %s = ::zrrt::refs::Group::new(::std::vec![%s])%s;", key, strings.Join(keys, ", "), opts)
+				if list == "" {
+					list = "::std::vec![" + strings.Join(keys, ", ") + "]"
+				}
+				e.line("let %s = ::zrrt::refs::Group::new(%s)%s;", key, list, opts)
 			} else {
 				key = keys[0]
 			}
-			permit = e.lockPermit(l, key, exit, options, views)
+			permit = e.lockPermit(l, key, exit, views)
+		}
+		if l.Key != nil {
+			e.line("let %s = %s.__zr_key();", ident(l.Key.Name), permit)
 		}
 		if l.Token != nil {
 			e.line("let %s = %s.__zr_token();", ident(l.Token.Name), permit)
 		}
 		for _, place := range checks {
-			e.line("let _ = &(%s);", place)
+			e.line("{ let _ = &(%s); }", place)
 		}
 		loanCount := len(e.lockLoans)
+		previous := map[*ir.Var]string{}
+		for _, v := range views {
+			previous[v.target.Value] = e.captureNames[v.target.Value]
+		}
 		for _, v := range views {
 			source, arg := permit, ""
 			if group {
@@ -179,10 +201,17 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 		// Con el permiso tomado nada se suspende: un lock de dentro bloquea
 		// el hilo, así que el permiso nunca cruza un await.
 		e.async = false
+		if writer {
+			e.line("let %s = %s.__zr_body();", e.generatedName(permit+"_body"), permit)
+		}
 		e.lockBody(l)
 		e.lockLoans = e.lockLoans[:loanCount]
-		for _, v := range views {
-			delete(e.captureNames, v.target.Value)
+		for v, name := range previous {
+			if name == "" {
+				delete(e.captureNames, v)
+			} else {
+				e.captureNames[v] = name
+			}
 		}
 		e.async = prior
 		e.ind--

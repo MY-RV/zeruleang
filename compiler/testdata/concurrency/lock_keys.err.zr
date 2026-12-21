@@ -1,0 +1,35 @@
+vista(s: text): text => s[..1]
+
+main() {
+  r := ref 1
+  s := ref 2
+  _ := Lock:keys() // ERROR: Lock:keys necesita al menos un destino
+  _ := Lock:keys(r.read, { entry: "immediate" }) // ERROR: Lock:keys no recibe opciones
+  opciones := ({ poisoned: "error" })
+  _ := Lock:keys((r.read, s.read), opciones) // ERROR: Lock:keys no recibe opciones
+  _ := Lock:keys((r.write, r.read)) // ERROR: lock repite una pieza
+  _ := LockKey {} // ERROR: LockKey no se fabrica
+  _ := LockKey:new() // ERROR: LockKey no se fabrica
+  _ := Lock {} // ERROR: Lock no se fabrica
+  llaves := Lock:keys(r.write:{v})
+  v = 3 // ERROR: v solo se puede usar dentro de lock sobre sus llaves
+  _ := lock s.read { stdo.line(v) } // ERROR: v solo se puede usar dentro de lock sobre sus llaves
+  _ := lock r.write { v += 1 } // ERROR: v solo se puede usar dentro de lock sobre sus llaves
+  _ := lock llaves { raise "sale" } rescue(e) {
+    stdo.line(v) // ERROR: v solo se puede usar dentro de lock sobre sus llaves
+  }
+  stdo.line(v) // ERROR: v solo se puede usar dentro de lock sobre sus llaves
+  _ := lock (llaves, r.read) {} // ERROR: lock repite una pieza
+  llaves.clearPoison(1) // ERROR: clearPoison() no recibe argumentos
+  _ := lock r.read as {key} {
+    _ := key.anyPoisoned(r) // ERROR: anyPoisoned() no recibe argumentos
+  }
+  _ := key // ERROR: key no existe
+  texto := ref "zerulean"
+  k := Lock:keys(texto.read:{v: dato})
+  fuera := "x"
+  _ := lock k {
+    fuera = vista(dato) // ERROR: la vista no puede sobrevivir al lock
+  }
+  stdo.line(fuera)
+}

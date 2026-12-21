@@ -592,6 +592,7 @@ async fn intentar(p: &::zrrt::refs::WriteLock<Counter>) -> bool {
         let __zr_port_2 = &(p);
         let __zr_permit_3 = match __zr_port_2.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_1 = &mut *__zr_permit_3.__zr_get_mut();
+        let __zr_permit_3_body = __zr_permit_3.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_4: {
                 (*__zr_locked_1).n += 1;
@@ -619,6 +620,7 @@ async fn zr_main() {
                 let __zr_port_9 = __zr_port_9.__zr_write();
                 let __zr_permit_10 = match __zr_port_9.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_7 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
                 let __zr_locked_8 = &mut *__zr_permit_10.__zr_get_mut();
+                let __zr_permit_10_body = __zr_permit_10.__zr_body();
                 ::std::result::Result::<_, ZrError>::Ok({
                     '__zr_blk_11: {
                         println!("{}", (callback)(&(*(alias).__zr_write())));

@@ -8,6 +8,9 @@ main() {
     unsafe { xs[1] += p@ }
   }
   stdo.line(xs[1])
+  llaves := Lock:keys(@n, @xs[0])
+  _ := lock llaves { xs[0] += 1 }
+  _ := lock llaves { stdo.line(xs[0]) }
   n.dispose()
   xs.push(4)
   xs.dispose()

@@ -89,6 +89,7 @@ fn zr_main() {
                 let __zr_port_7 = __zr_port_7.__zr_write();
                 let __zr_permit_8 = match __zr_port_7.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_5 };
                 let __zr_locked_6 = &mut *__zr_permit_8.__zr_get_mut();
+                let __zr_permit_8_body = __zr_permit_8.__zr_body();
                 {
                     crate::zr_rt::fail(&("fallo").to_string());
                 }
@@ -117,6 +118,7 @@ fn zr_main() {
         let __zr_port_17 = __zr_port_17.__zr_write();
         let __zr_permit_18 = match __zr_port_17.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_15 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_16 = &mut *__zr_permit_18.__zr_get_mut();
+        let __zr_permit_18_body = __zr_permit_18.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_19: {
                 let intento: Option<ZrError> = ('__zr_acquire_20: {
@@ -152,6 +154,7 @@ fn zr_main() {
                 let __zr_port_33 = __zr_port_33.__zr_write();
                 let __zr_permit_34 = match __zr_port_33.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_31 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
                 let __zr_locked_32 = &mut *__zr_permit_34.__zr_get_mut();
+                let __zr_permit_34_body = __zr_permit_34.__zr_body();
                 ::std::result::Result::<_, ZrError>::Ok({
                     '__zr_blk_35: {
                         (*__zr_locked_32) = 0;

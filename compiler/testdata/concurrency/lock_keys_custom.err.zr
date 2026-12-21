@@ -1,0 +1,6 @@
+struct Propio { n: i32 }
+Propio.[lock]() {} // ERROR: todavía no: candados con [lock] propio
+main() {
+  x := Propio { n: 1 }
+  _ := Lock:keys(x)
+}

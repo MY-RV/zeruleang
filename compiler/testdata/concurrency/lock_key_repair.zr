@@ -1,0 +1,33 @@
+marca(k: LockKey): bool { return k.anyPoisoned() }
+
+main() {
+  x := ref 10
+  y := ref 20
+  otras := Lock:keys((x.read, y.read))
+  ambas := Lock:keys(x.write:{v: a}, y.write:{v: b})
+  _ := lock ambas {
+    a -= 5
+    raise "a medias"
+  } rescue(e) {
+    stdo.line(otras.anyPoisoned())
+  }
+  _ := lock ambas as {key, token} {
+    if marca(key) {
+      a += 5
+      key.clearPoison()
+    }
+    _ := lock(x.read, { token, poisoned: "error" }) { stdo.line(x.read.v) }
+    stdo.line(key.anyPoisoned())
+  }
+  _ := lock(ambas, { poisoned: "error" }) {
+    b += 1
+    raise "otra vez"
+  } rescue(e) {}
+  stdo.line(Lock:keys(x.read).anyPoisoned())
+  stdo.line(Lock:keys(y.read).anyPoisoned())
+  otras.clearPoison()
+  _ := lock(ambas, { poisoned: "error" }) as {key} {
+    stdo.line(key.anyPoisoned())
+    stdo.line(a + b)
+  }
+}

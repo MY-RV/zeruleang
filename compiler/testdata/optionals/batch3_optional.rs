@@ -129,6 +129,7 @@ fn zr_main() {
         let __zr_port_3 = __zr_port_3.__zr_write();
         let __zr_permit_4 = match __zr_port_3.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_1 };
         let __zr_locked_2 = &mut *__zr_permit_4.__zr_get_mut();
+        let __zr_permit_4_body = __zr_permit_4.__zr_body();
         {
             match ((*__zr_locked_2)).as_mut() { Some(__zr_optional_21) => __zr_optional_21.clear(), None => () };
         }

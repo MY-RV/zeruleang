@@ -70,6 +70,7 @@ fn zr_main() {
         let __zr_group_5 = ::zrrt::refs::Group::new(::std::vec![__zr_key_2.__zr_target(), __zr_port_4.__zr_target()]);
         let __zr_permit_6 = match __zr_group_5.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_1 };
         let __zr_locked_3 = &*__zr_port_4.__zr_get(&__zr_permit_6);
+        let __zr_permit_6_body = __zr_permit_6.__zr_body();
         {
             {
                 let __zr_tmp_7 = (*__zr_locked_3);
@@ -84,6 +85,7 @@ fn zr_main() {
         let __zr_group_14 = ::zrrt::refs::Group::new(::std::vec![__zr_key_9.__zr_target(), __zr_port_13.__zr_target()]);
         let __zr_permit_15 = match __zr_group_14.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_8 };
         let __zr_locked_12 = &*__zr_port_13.__zr_get(&__zr_permit_15);
+        let __zr_permit_15_body = __zr_permit_15.__zr_body();
         {
             println!("{}", crate::cuenta::__zr_global_0.__zr_copy());
         }
@@ -115,6 +117,7 @@ fn zr_main() {
         let __zr_permit_31 = match __zr_group_30.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_25 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_26 = &mut *__zr_port_27.__zr_get_mut(&__zr_permit_31);
         let __zr_locked_28 = &*__zr_port_29.__zr_get(&__zr_permit_31);
+        let __zr_permit_31_body = __zr_permit_31.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_32: {
                 println!("no entra");
@@ -133,6 +136,7 @@ fn zr_main() {
         let __zr_permit_39 = match __zr_group_38.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_33 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_34 = &mut *__zr_port_35.__zr_get_mut(&__zr_permit_39);
         let __zr_locked_36 = &mut *__zr_port_37.__zr_get_mut(&__zr_permit_39);
+        let __zr_permit_39_body = __zr_permit_39.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_40: {
                 println!("no entra");
@@ -143,12 +147,14 @@ fn zr_main() {
         println!("dos escrituras");
     }
     let mut xs: Vec<i32> = vec![2];
+    let __zr_local = ::zrrt::lock::__zr_local(&xs);
     let i: i32 = 0;
     let fallo: Option<ZrError> = ('__zr_acquire_41: {
-        let __zr_address_42 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_index(&(xs), (0) as usize)).addr());
-        let __zr_address_43 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_index(&(xs), (i) as usize)).addr());
+        let __zr_address_42 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_index(&(xs), (0) as usize)).addr()).__zr_local(&__zr_local);
+        let __zr_address_43 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_index(&(xs), (i) as usize)).addr()).__zr_local(&__zr_local);
         let __zr_group_44 = ::zrrt::refs::Group::new(::std::vec![__zr_address_42, __zr_address_43]);
         let __zr_permit_45 = match __zr_group_44.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_41 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
+        let __zr_permit_45_body = __zr_permit_45.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_46: {
                 {

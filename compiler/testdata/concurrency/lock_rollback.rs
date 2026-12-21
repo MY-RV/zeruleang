@@ -74,6 +74,7 @@ fn probar(a: &::zrrt::refs::Ref<i32>, b: &::zrrt::refs::Ref<i32>, c: &::zrrt::re
         let __zr_port_2 = __zr_port_2.__zr_write();
         let __zr_permit_3 = match __zr_port_2.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 };
         let __zr_locked_1 = &mut *__zr_permit_3.__zr_get_mut();
+        let __zr_permit_3_body = __zr_permit_3.__zr_body();
         {
             let err: Option<ZrError> = ('__zr_acquire_4: {
                 let __zr_port_8 = &(a);
@@ -87,6 +88,7 @@ fn probar(a: &::zrrt::refs::Ref<i32>, b: &::zrrt::refs::Ref<i32>, c: &::zrrt::re
                 let __zr_locked_7 = &mut *__zr_port_8.__zr_get_mut(&__zr_permit_15);
                 let __zr_locked_9 = &mut *__zr_port_10.__zr_get_mut(&__zr_permit_15);
                 let __zr_locked_12 = &*__zr_port_13.__zr_get(&__zr_permit_15);
+                let __zr_permit_15_body = __zr_permit_15.__zr_body();
                 ::std::result::Result::<_, ZrError>::Ok({
                     '__zr_blk_16: {
                         println!("no entra");
@@ -105,6 +107,7 @@ fn probar(a: &::zrrt::refs::Ref<i32>, b: &::zrrt::refs::Ref<i32>, c: &::zrrt::re
                 let __zr_permit_26 = match __zr_group_25.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_17 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
                 let __zr_locked_18 = &mut *__zr_port_19.__zr_get_mut(&__zr_permit_26);
                 let __zr_locked_23 = &mut *__zr_port_24.__zr_get_mut(&__zr_permit_26);
+                let __zr_permit_26_body = __zr_permit_26.__zr_body();
                 ::std::result::Result::<_, ZrError>::Ok({
                     '__zr_blk_27: {
                         (*__zr_locked_23) += 1;

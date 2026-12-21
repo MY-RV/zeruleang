@@ -1,5 +1,7 @@
 struct Lease { left: i32; right: i32 }
 Lease.[dispose]() { stdo.line("drop {left} {right}") }
+struct Limpieza { falla: bool }
+Limpieza.[dispose]() { if falla { raise "limpieza" } }
 main() {
   lease := Ref:new(Lease { left: 0, right: 0 })
   first := clone lease
@@ -13,5 +15,14 @@ main() {
     v.right += 1
     raise "restored"
   } rescue(e) { stdo.line(e) }
+  llaves := Lock:keys(lease.read)
+  stdo.line(llaves.anyPoisoned())
+  llaves.clearPoison()
+  _ := lock(lease.write, { poisoned: "error" }) {
+    local := Limpieza { falla: true }
+  } rescue(e) {
+    stdo.line(e)
+    stdo.line(llaves.anyPoisoned())
+  }
   lock(lease.read:{v}) { stdo.line("{v.left} {v.right}") } // WARNING: se ignora un Result
 }

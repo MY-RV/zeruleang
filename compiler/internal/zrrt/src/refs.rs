@@ -51,7 +51,7 @@
 
 #[path = "group.rs"]
 mod group;
-pub use group::{Group, GroupPermit, GroupRead, LockOptions, LockToken, Target};
+pub use group::{Group, GroupPermit, GroupRead, LockKey, LockOptions, LockToken, Target};
 pub use crate::lock_word::Mode;
 use crate::{lock, lock_word::LockWord, task};
 use std::cell::{RefCell, UnsafeCell};
@@ -375,7 +375,29 @@ pub struct Permit<'a, T> {
     held: WordPermit<'a>,
 }
 
+// Se instala después de entrar y antes de ejecutar el cuerpo. Los defer
+// y dispose terminan primero. Solo el fallo que aún se propaga al salir
+// atraviesa este guardián, antes de soltar la primera palabra.
+#[doc(hidden)]
+pub struct Body<'a>(&'a [WordPermit<'a>], bool);
+
+impl Drop for Body<'_> {
+    fn drop(&mut self) {
+        if !self.1 && std::thread::panicking() {
+            for p in self.0 {
+                if p.own && p.mode == Mode::Write {
+                    p.word.poison();
+                }
+            }
+        }
+    }
+}
+
 impl<T> Permit<'_, T> {
+    pub fn __zr_body(&self) -> Body<'_> {
+        Body(std::slice::from_ref(&self.held), std::thread::panicking())
+    }
+
     #[doc(hidden)]
     pub fn __zr_get(&self) -> Seen<'_, T> {
         self.held.get(self.boxed)
@@ -400,6 +422,7 @@ struct WordPermit<'a> {
     word: &'a LockWord,
     mode: Mode, // puede ser solo lectura aunque se tomara para escribir
     acquired: Rc<Acquisition>,
+    own: bool,
 }
 
 impl<'a> WordPermit<'a> {
@@ -409,7 +432,7 @@ impl<'a> WordPermit<'a> {
             return Ok(None);
         }
         let acquired = Rc::new(Acquisition { mode, task, loans: RefCell::new(()) });
-        Ok(Some(Self { word, mode, acquired }))
+        Ok(Some(Self { word, mode, acquired, own: true }))
     }
 
     fn check_task(&self) {

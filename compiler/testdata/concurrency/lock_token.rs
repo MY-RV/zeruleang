@@ -82,6 +82,7 @@ fn abonar(r: &::zrrt::refs::Ref<Cuentas>, t: Option<&::zrrt::refs::LockToken>) {
         let __zr_group_4 = ::zrrt::refs::Group::new(::std::vec![__zr_port_2.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: ((&__zr_group_3).to_string() == ("immediate").to_string()), poisoned_error: false, token: __zr_group_2 });
         let __zr_permit_5 = match __zr_group_4.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_1 = &mut *__zr_port_2.__zr_get_mut(&__zr_permit_5);
+        let __zr_permit_5_body = __zr_permit_5.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_6: {
                 (*__zr_locked_1).b += 10;
@@ -108,6 +109,7 @@ fn zr_main() {
         let __zr_group_10 = ::zrrt::refs::Group::new(::std::vec![__zr_port_9.__zr_target()]);
         let __zr_permit_11 = match __zr_group_10.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_7 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let token = __zr_permit_11.__zr_token();
+        let __zr_permit_11_body = __zr_permit_11.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_12: {
                 let mut __zr_loan_13 = __zr_port_9.__zr_get_mut(&__zr_permit_11);
@@ -139,6 +141,7 @@ fn zr_main() {
                     let __zr_group_25 = ::zrrt::refs::Group::new(::std::vec![__zr_port_24.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: Some(token) });
                     let __zr_permit_26 = match __zr_group_25.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_22 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
                     let __zr_locked_23 = &mut *__zr_port_24.__zr_get_mut(&__zr_permit_26);
+                    let __zr_permit_26_body = __zr_permit_26.__zr_body();
                     ::std::result::Result::<_, ZrError>::Ok({
                         '__zr_blk_27: {
                             (*__zr_locked_23).b += 1;
@@ -169,6 +172,7 @@ fn zr_main() {
                     let __zr_group_39 = ::zrrt::refs::Group::new(::std::vec![__zr_port_38.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: Some(token) });
                     let __zr_permit_40 = match __zr_group_39.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_36 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
                     let __zr_locked_37 = &mut *__zr_port_38.__zr_get_mut(&__zr_permit_40);
+                    let __zr_permit_40_body = __zr_permit_40.__zr_body();
                     ::std::result::Result::<_, ZrError>::Ok({
                         '__zr_blk_41: {
                             println!("no sube");

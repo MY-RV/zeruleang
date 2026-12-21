@@ -86,6 +86,7 @@ fn locked() -> i32 {
                 let __zr_port_8 = __zr_port_8.__zr_write();
                 let __zr_permit_9 = match __zr_port_8.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_6 };
                 let __zr_locked_7 = &mut *__zr_permit_9.__zr_get_mut();
+                let __zr_permit_9_body = __zr_permit_9.__zr_body();
                 {
                     (*__zr_locked_7).inc();
                     return __zr_flow_5::Exit0(9);
@@ -122,6 +123,7 @@ fn plain(c: &::zrrt::refs::Ref<Counter>) -> i32 {
         let __zr_port_19 = __zr_port_19.__zr_write();
         let __zr_permit_20 = match __zr_port_19.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_17 };
         let __zr_locked_18 = &mut *__zr_permit_20.__zr_get_mut();
+        let __zr_permit_20_body = __zr_permit_20.__zr_body();
         {
             (*__zr_locked_18).inc();
             return 10;
@@ -136,6 +138,7 @@ fn tagged(c: &::zrrt::refs::Ref<Counter>) -> i32 {
         let __zr_port_23 = __zr_port_23.__zr_write();
         let __zr_permit_24 = match __zr_port_23.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_21 };
         let __zr_locked_22 = &mut *__zr_permit_24.__zr_get_mut();
+        let __zr_permit_24_body = __zr_permit_24.__zr_body();
         {
             (*__zr_locked_22).inc();
             return 11;

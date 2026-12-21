@@ -565,6 +565,7 @@ async fn zr_main() {
         let __zr_group_9 = ::zrrt::refs::Group::new(::std::vec![__zr_port_8.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: true, poisoned_error: false, token: None });
         let __zr_permit_10 = match __zr_group_9.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_5 };
         let __zr_locked_7 = &mut *__zr_port_8.__zr_get_mut(&__zr_permit_10);
+        let __zr_permit_10_body = __zr_permit_10.__zr_body();
         {
             (*__zr_locked_7) += 1;
         }

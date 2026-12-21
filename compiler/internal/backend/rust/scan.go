@@ -28,7 +28,7 @@ func (e *plan) scan(p *ir.Program) {
 	seenLists := map[*ir.TypeList]bool{}
 	var typ func(ir.Type)
 	typ = func(t ir.Type) {
-		if t == ir.LockToken {
+		if t == ir.LockToken || ir.IsKeyType(t) {
 			e.needsZrrt = true
 		}
 		if t == ir.UTF {
@@ -223,7 +223,22 @@ func (e *plan) scan(p *ir.Program) {
 			expr(x.X)
 		case *ir.HandleNew:
 			expr(x.X)
+		case *ir.Poison:
+			expr(x.X)
+		case *ir.LockKeys:
+			e.needsZrrt, e.usesHandles = true, true
+			for _, target := range x.Targets {
+				expr(target.Expr())
+				variable(target.Value)
+				if target.Saved != "" {
+					names[target.Saved] = true
+				}
+				if target.Address != nil {
+					e.usesGlobalLocks = true
+				}
+			}
 		case *ir.Lock:
+			variable(x.Key)
 			if u := x.Options.Until; u != nil {
 				expr(u.Timeout)
 				expr(u.Condition)

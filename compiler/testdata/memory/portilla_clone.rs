@@ -118,6 +118,7 @@ fn zr_main() {
         let __zr_port_12 = &(puertas.salida);
         let __zr_permit_13 = match __zr_port_12.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_10 };
         let __zr_locked_11 = &mut *__zr_permit_13.__zr_get_mut();
+        let __zr_permit_13_body = __zr_permit_13.__zr_body();
         {
             (*__zr_locked_11) += 2;
         }

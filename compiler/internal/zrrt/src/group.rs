@@ -71,6 +71,7 @@ impl LockToken {
     }
 }
 
+#[derive(Clone)]
 enum Word<'a> {
     Shared(&'a LockWord, u64),
     Bare(Arc<lock::Bare>),
@@ -78,6 +79,7 @@ enum Word<'a> {
 }
 
 #[doc(hidden)]
+#[derive(Clone)]
 pub struct Target<'a> {
     word: Word<'a>,
     mode: Mode,
@@ -91,6 +93,13 @@ impl Target<'_> {
             return key.__zr_target();
         }
         Self { word: Word::Bare(Arc::new(lock::bare(addr))), mode: Mode::Write }
+    }
+
+    pub fn __zr_local(self, scope: &lock::Local) -> Self {
+        if let Word::Bare(entry) = &self.word {
+            scope.track(entry);
+        }
+        self
     }
 
     fn word(&self) -> &LockWord {
@@ -120,7 +129,7 @@ impl Target<'_> {
             return Err("no se puede subir un permiso de lectura a escritura");
         }
         let acquired = p.acquired.upgrade().ok_or(STALE)?;
-        Ok(Some(WordPermit { word: self.word(), mode: self.mode, acquired }))
+        Ok(Some(WordPermit { word: self.word(), mode: self.mode, acquired, own: false }))
     }
 }
 
@@ -218,6 +227,14 @@ impl Drop for GroupPermit<'_> {
 }
 
 impl GroupPermit<'_> {
+    pub fn __zr_body(&self) -> super::Body<'_> {
+        super::Body(&self.held, std::thread::panicking())
+    }
+
+    pub fn __zr_key(&self) -> LockKey<'_> {
+        LockKey(self.targets.to_vec())
+    }
+
     pub fn __zr_token(&self) -> &LockToken {
         assert!(Arc::ptr_eq(&self.task, &task::current()), "permiso de otra tarea");
         self.token.get_or_init(|| {
@@ -247,6 +264,40 @@ impl GroupPermit<'_> {
             |p| p.word as *const LockWord as usize,
         ).expect("permiso de otra caja");
         &self.held[index]
+    }
+}
+
+/// Conservar el orden y los duplicados hasta la toma, incluso al combinar
+/// varias llaves. La consulta y la limpieza no toman permisos.
+///
+/// ```compile_fail
+/// use zrrt::refs::{LockKey, Ref};
+/// let r = Ref::__zr_new(0);
+/// let k = LockKey::__zr_keys(vec![r.__zr_read().__zr_target()]);
+/// drop(r);
+/// k.__zr_clear_poison();
+/// ```
+#[doc(hidden)]
+pub struct LockKey<'a>(Vec<Target<'a>>);
+
+impl<'a> LockKey<'a> {
+    pub fn __zr_keys(mut targets: Vec<Target<'a>>) -> Self {
+        targets.retain(|t| !matches!(t.word, Word::Frozen));
+        Self(targets)
+    }
+
+    pub fn __zr_targets(&self) -> Vec<Target<'a>> {
+        self.0.clone()
+    }
+
+    pub fn __zr_any_poisoned(&self) -> bool {
+        self.0.iter().any(|t| t.word().poisoned())
+    }
+
+    pub fn __zr_clear_poison(&self) {
+        for t in &self.0 {
+            t.word().clear_poison();
+        }
     }
 }
 
@@ -319,6 +370,9 @@ impl<'a> Group<'a> {
         }?;
         Ok(match blocked {
             Some(index) => Round::Wait(index),
+            None if self.options.poisoned_error && held.iter().any(|p| p.word.poisoned()) => {
+                return Err("candado envenenado");
+            }
             None => Round::Ready(attempt.accept()),
         })
     }
@@ -378,6 +432,94 @@ mod tests {
 
     fn immediate(token: Option<&LockToken>) -> LockOptions<'_> {
         LockOptions { token, immediate: true, ..Default::default() }
+    }
+
+    #[test]
+    fn solo_marca_al_cruzar_el_cuerpo_y_antes_de_soltar() {
+        let x = Ref::__zr_new(1);
+        let y = Ref::__zr_new(2);
+        let z = Ref::__zr_new(3);
+        let alias = x.clone();
+        let keys = LockKey::__zr_keys(vec![
+            alias.__zr_read().__zr_target(), y.__zr_read().__zr_target(),
+        ]);
+        let g = Group::new(vec![
+            x.__zr_write().__zr_target(), y.__zr_write().__zr_target(),
+            z.__zr_read().__zr_target(),
+        ]);
+        let p = g.__zr_lock().unwrap();
+        {
+            let _body = p.__zr_body();
+            assert!(catch_unwind(|| panic!("rescue interior")).is_err());
+        }
+        assert!(!keys.__zr_any_poisoned());
+        assert!(catch_unwind(AssertUnwindSafe(|| {
+            let _body = p.__zr_body();
+            panic!("sale del cuerpo");
+        })).is_err());
+        assert!(p.__zr_key().__zr_any_poisoned());
+        assert!(x.boxed().word.poisoned() && y.boxed().word.poisoned());
+        assert!(!z.boxed().word.poisoned());
+        drop(p);
+
+        let strict = Group::new(keys.__zr_targets()).__zr_options(LockOptions {
+            poisoned_error: true, ..Default::default()
+        });
+        assert_eq!(strict.__zr_lock().err(), Some("candado envenenado"));
+        assert!(g.__zr_lock().is_ok());
+        assert!(keys.__zr_any_poisoned());
+        keys.__zr_clear_poison();
+        assert!(!keys.__zr_any_poisoned());
+        assert!(strict.__zr_lock().is_ok());
+    }
+
+    #[test]
+    fn el_hijo_no_marca_ni_descarta_lo_prestado() {
+        let x = Ref::__zr_new(1);
+        let y = Ref::__zr_new(2);
+        let outer = Group::new(vec![x.__zr_write().__zr_target()]);
+        let parent = outer.__zr_lock().unwrap();
+        let child = Group::new(vec![
+            x.__zr_write().__zr_target(), y.__zr_write().__zr_target(),
+        ]).__zr_options(immediate(Some(parent.__zr_token())));
+        assert!(catch_unwind(AssertUnwindSafe(|| {
+            let p = child.__zr_lock().unwrap();
+            let _body = p.__zr_body();
+            panic!("hijo");
+        })).is_err());
+        assert!(!parent.__zr_key().__zr_any_poisoned());
+        assert!(y.boxed().word.poisoned());
+        let strict = child.__zr_options(LockOptions {
+            poisoned_error: true, ..immediate(Some(parent.__zr_token()))
+        });
+        assert_eq!(strict.__zr_lock().err(), Some("candado envenenado"));
+        assert!(x.__zr_read().__zr_lock().is_err());
+        assert_eq!(y.boxed().word.version(), 1);
+        assert_eq!(x.boxed().word.version(), 0);
+        drop(strict);
+        drop(parent);
+        assert_eq!(x.boxed().word.version(), 1);
+        assert!(y.__zr_write().__zr_lock().is_ok());
+    }
+
+    // h17: una limpieza que entra durante otro fallo y termina bien.
+    #[test]
+    fn panico_previo_no_envenena() {
+        struct Cleanup(Ref<i32>);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                let p = self.0.__zr_write().__zr_lock().unwrap();
+                let _body = p.__zr_body();
+                *p.__zr_get_mut() = 1;
+            }
+        }
+        let r = Ref::__zr_new(0);
+        assert!(catch_unwind(AssertUnwindSafe(|| {
+            let _cleanup = Cleanup(r.clone());
+            panic!("ajeno");
+        })).is_err());
+        assert!(!r.boxed().word.poisoned());
+        assert_eq!(*r.__zr_read().__zr_lock().unwrap().__zr_get(), 1);
     }
 
     #[test]

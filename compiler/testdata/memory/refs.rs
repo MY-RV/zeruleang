@@ -575,6 +575,7 @@ async fn zr_main() {
                         let __zr_port_4 = __zr_port_4.__zr_write();
                         let __zr_permit_5 = match __zr_port_4.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_2 };
                         let __zr_locked_3 = &mut *__zr_permit_5.__zr_get_mut();
+                        let __zr_permit_5_body = __zr_permit_5.__zr_body();
                         {
                             (*__zr_locked_3).add(1);
                         }
@@ -593,6 +594,7 @@ async fn zr_main() {
                         let __zr_port_10 = __zr_port_10.__zr_write();
                         let __zr_permit_11 = match __zr_port_10.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_8 };
                         let __zr_locked_9 = &mut *__zr_permit_11.__zr_get_mut();
+                        let __zr_permit_11_body = __zr_permit_11.__zr_body();
                         {
                             (*__zr_locked_9).n += 1;
                         }
@@ -654,6 +656,7 @@ async fn zr_main() {
         let __zr_port_33 = __zr_port_33.__zr_write();
         let __zr_permit_34 = match __zr_port_33.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_31 };
         let __zr_locked_32 = &mut *__zr_permit_34.__zr_get_mut();
+        let __zr_permit_34_body = __zr_permit_34.__zr_body();
         {
             (*__zr_locked_32).add(10);
             '__zr_acquire_35: {
@@ -661,6 +664,7 @@ async fn zr_main() {
                 let __zr_port_37 = __zr_port_37.__zr_write();
                 let __zr_permit_38 = match crate::zr_rt::execute(__zr_port_37.__zr_lock_async()) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_35 };
                 let __zr_locked_36 = &mut *__zr_permit_38.__zr_get_mut();
+                let __zr_permit_38_body = __zr_permit_38.__zr_body();
                 {
                     (*__zr_locked_36).add(20);
                 }
@@ -696,6 +700,7 @@ async fn zr_main() {
                     let __zr_port_51 = __zr_port_51.__zr_write();
                     let __zr_permit_52 = match __zr_port_51.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_49 };
                     let __zr_locked_50 = &mut *__zr_permit_52.__zr_get_mut();
+                    let __zr_permit_52_body = __zr_permit_52.__zr_body();
                     {
                         (*__zr_locked_50).add(3);
                     }

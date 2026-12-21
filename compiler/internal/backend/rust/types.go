@@ -17,6 +17,12 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 	if f, ok := t.(*ir.Function); ok {
 		return e.functionObjectType(f, false)
 	}
+	if ir.IsKeyType(t) {
+		if param {
+			return "&::zrrt::refs::LockKey<'_>"
+		}
+		return "::zrrt::refs::LockKey<'_>"
+	}
 	if t == ir.LockToken {
 		return "&::zrrt::refs::LockToken"
 	}

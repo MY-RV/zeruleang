@@ -1,0 +1,30 @@
+import { ArenaMem } from "zr:memory"
+
+main() {
+  n := 0
+  _ := lock @n { n += 1; raise "local" } rescue(e) {}
+  local := Lock:keys(@n)
+  stdo.line(local.anyPoisoned())
+  local.clearPoison()
+  _ := lock local { n += 2 }
+  stdo.line(n)
+  arena := ArenaMem:new()
+  xs := arena.alloc<i32>(2, { fill: 4 })
+  dueño := arena.create(5)
+  llaves := Lock:keys(@xs[0], @dueño)
+  _ := lock llaves { xs[0] += 1; raise "arena" } rescue(e) {}
+  stdo.line(llaves.anyPoisoned())
+  llaves.clearPoison()
+  _ := lock llaves { stdo.line(xs[0]) }
+  xs.push(8)
+  xs.dispose()
+  dueño.dispose()
+  arena.dispose()
+  lista := [10, 20]
+  _ := lock @lista[1] { raise "último" } rescue(e) {}
+  stdo.line(Lock:keys(@lista[1]).anyPoisoned())
+  lista.pop()
+  lista.push(30)
+  stdo.line(Lock:keys(@lista[1]).anyPoisoned())
+  lista.dispose()
+}

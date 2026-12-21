@@ -52,6 +52,7 @@ fn zr_main() {
         let __zr_port_2 = __zr_port_2.__zr_write();
         let __zr_permit_3 = match __zr_port_2.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 };
         let __zr_locked_1 = &mut *__zr_permit_3.__zr_get_mut();
+        let __zr_permit_3_body = __zr_permit_3.__zr_body();
         {
             (*__zr_locked_1).n += 1;
             println!("{} {} {}", ((r).__zr_read()).__zr_same_box((alias).__zr_read()), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::Ref<Dato>>(&(r), &(alias)), (((*(alias).__zr_write())).__zr_read()).__zr_same_box(&((*(vista).__zr_read()))));

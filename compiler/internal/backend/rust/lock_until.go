@@ -13,7 +13,7 @@ type lockView struct {
 
 // El runtime vuelve a prestar una View en cada intento. Los GroupRead
 // terminan con la llamada, antes de dormir o de prestar el valor al cuerpo.
-func (e *emitter) lockUntil(u *ir.LockUntil, key, options string, views []lockView) string {
+func (e *emitter) lockUntil(u *ir.LockUntil, key string, views []lockView) string {
 	timeout := e.none
 	if u.Timeout != nil {
 		timeout = e.some + "(" + e.timeTicks(u.Timeout) + ")"
@@ -42,7 +42,7 @@ func (e *emitter) lockUntil(u *ir.LockUntil, key, options string, views []lockVi
 		e.ind--
 		e.line("}")
 	})
-	args := "(" + timeout + ", " + options + ".poisoned_error, " + strings.TrimSpace(condition) + ")"
+	args := "(" + timeout + ", " + strings.TrimSpace(condition) + ")"
 	if !e.usesTasks {
 		return key + ".__zr_lock_until" + args
 	}

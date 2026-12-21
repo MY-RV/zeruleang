@@ -706,6 +706,7 @@ async fn cruzar(mia: &::zrrt::refs::WriteLock<i32>, otra: &::zrrt::refs::WriteLo
         let __zr_port_2 = &(mia);
         let __zr_permit_3 = match __zr_port_2.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_1 = &mut *__zr_permit_3.__zr_get_mut();
+        let __zr_permit_3_body = __zr_permit_3.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_4: {
                 ((*(listos).__zr_get())).add(1, ::std::sync::atomic::Ordering::SeqCst);
@@ -718,6 +719,7 @@ async fn cruzar(mia: &::zrrt::refs::WriteLock<i32>, otra: &::zrrt::refs::WriteLo
                     let __zr_permit_11 = match crate::zr_rt::execute(__zr_group_10.__zr_lock_async()) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_5 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
                     let __zr_locked_6 = &mut *__zr_port_7.__zr_get_mut(&__zr_permit_11);
                     let __zr_locked_8 = &mut *__zr_port_9.__zr_get_mut(&__zr_permit_11);
+                    let __zr_permit_11_body = __zr_permit_11.__zr_body();
                     ::std::result::Result::<_, ZrError>::Ok({
                         '__zr_blk_12: {
                             (*__zr_locked_6) += 1;
@@ -742,6 +744,7 @@ async fn lenta(a: &::zrrt::refs::WriteLock<i32>, marca: &::zrrt::refs::IRef<::zr
         let __zr_port_15 = &(a);
         let __zr_permit_16 = match __zr_port_15.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_13 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_14 = &mut *__zr_permit_16.__zr_get_mut();
+        let __zr_permit_16_body = __zr_permit_16.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_17: {
                 ((*(marca).__zr_get())).add(1, ::std::sync::atomic::Ordering::SeqCst);
@@ -869,6 +872,7 @@ async fn zr_main() {
         let __zr_port_54 = __zr_port_54.__zr_write();
         let __zr_permit_55 = match __zr_port_54.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_52 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_53 = &mut *__zr_permit_55.__zr_get_mut();
+        let __zr_permit_55_body = __zr_permit_55.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_56: {
                 let err: Option<ZrError> = ('__zr_acquire_57: {
@@ -878,6 +882,7 @@ async fn zr_main() {
                     let __zr_group_61 = ::zrrt::refs::Group::new(::std::vec![__zr_port_59.__zr_target(), __zr_address_60]);
                     let __zr_permit_62 = match crate::zr_rt::execute(__zr_group_61.__zr_lock_async()) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_57 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
                     let __zr_locked_58 = &mut *__zr_port_59.__zr_get_mut(&__zr_permit_62);
+                    let __zr_permit_62_body = __zr_permit_62.__zr_body();
                     ::std::result::Result::<_, ZrError>::Ok({
                         '__zr_blk_63: {
                             (*__zr_locked_58) += 1;

@@ -557,6 +557,7 @@ async fn send(message: Message) {
         let __zr_port_2 = __zr_port_2.__zr_write();
         let __zr_permit_3 = match __zr_port_2.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 };
         let __zr_locked_1 = &mut *__zr_permit_3.__zr_get_mut();
+        let __zr_permit_3_body = __zr_permit_3.__zr_body();
         {
             (*__zr_locked_1).n += 1;
         }

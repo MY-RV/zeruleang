@@ -561,6 +561,7 @@ fn zr_main() {
             let __zr_port_33 = __zr_port_33.__zr_write();
             let __zr_permit_34 = match __zr_port_33.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_31 };
             let __zr_locked_32 = &mut *__zr_permit_34.__zr_get_mut();
+            let __zr_permit_34_body = __zr_permit_34.__zr_body();
             {
                 { let __zr_tmp_35 = crate::__zr_text2::Source::text(&[const { 33u16.to_ne_bytes() }][..]); let __zr_tmp_36 = &mut ((*__zr_locked_32)); crate::__zr_text2::push16(__zr_tmp_36, &__zr_tmp_35);  };
                 println!("{} {}", (&(*__zr_locked_32)[..]).len(), { let __zr_tmp_37 = &mut ((*__zr_locked_32)); crate::__zr_text2::Utf::text_pop(__zr_tmp_37).expect("texto vacío: usa tryPop()") });
@@ -589,6 +590,7 @@ fn zr_main() {
             let __zr_port_47 = __zr_port_47.__zr_write();
             let __zr_permit_48 = match __zr_port_47.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_45 };
             let __zr_locked_46 = &mut *__zr_permit_48.__zr_get_mut();
+            let __zr_permit_48_body = __zr_permit_48.__zr_body();
             {
                 { let __zr_tmp_49 = crate::__zr_text2::Source::text(&[const { 128512u32.to_ne_bytes() }][..]); let __zr_tmp_50 = &mut ((*__zr_locked_46)); crate::__zr_text2::push32(__zr_tmp_50, &__zr_tmp_49);  };
                 println!("{} {}", { let __zr_tmp_51 = &mut ((*__zr_locked_46)); crate::__zr_text2::Utf::text_pop(__zr_tmp_51).expect("texto vacío: usa tryPop()") }, crate::__zr_text2::Source::text(&(<crate::__zr_text2::Utf16 as crate::__zr_text2::Utf>::from_text(&(crate::__zr_text2::Source::text(&(*__zr_locked_46)[..]))))));
@@ -600,6 +602,7 @@ fn zr_main() {
             let __zr_port_54 = __zr_port_54.__zr_write();
             let __zr_permit_55 = match __zr_port_54.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_52 };
             let __zr_locked_53 = &mut *__zr_permit_55.__zr_get_mut();
+            let __zr_permit_55_body = __zr_permit_55.__zr_body();
             {
                 { let __zr_tmp_56 = ("😀").to_string(); let __zr_tmp_57 = &mut ((*__zr_locked_53)); crate::__zr_text2::push8(__zr_tmp_57, &__zr_tmp_56);  };
                 println!("{} {} {}", (&(*__zr_locked_53)).len(), { let __zr_tmp_58 = &mut ((*__zr_locked_53)); crate::__zr_text2::Utf::text_pop(__zr_tmp_58).expect("texto vacío: usa tryPop()") }, crate::__zr_text2::Source::text(&(<crate::__zr_text2::Utf32 as crate::__zr_text2::Utf>::from_text(&((&(*__zr_locked_53)).to_string())))));

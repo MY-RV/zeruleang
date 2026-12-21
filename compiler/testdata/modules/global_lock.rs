@@ -561,6 +561,7 @@ async fn zr_main() {
                     let __zr_key_6 = crate::counter::__zr_global_1.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
                     let __zr_group_7 = ::zrrt::refs::Group::new(::std::vec![__zr_key_5.__zr_target(), __zr_key_6.__zr_target()]);
                     let __zr_permit_8 = match __zr_group_7.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_4 };
+                    let __zr_permit_8_body = __zr_permit_8.__zr_body();
                     {
                         {
                             let __zr_tmp_9 = 10;
@@ -582,6 +583,7 @@ async fn zr_main() {
         let __zr_key_13 = crate::counter::__zr_global_1.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
         let __zr_group_14 = ::zrrt::refs::Group::new(::std::vec![__zr_key_12.__zr_target(), __zr_key_13.__zr_target()]);
         let __zr_permit_15 = match __zr_group_14.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_11 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
+        let __zr_permit_15_body = __zr_permit_15.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_16: {
                 break '__zr_blk_16 crate::counter::__zr_global_0.__zr_copy() + crate::counter::__zr_global_1.__zr_copy();
@@ -598,6 +600,7 @@ async fn zr_main() {
                 '__zr_acquire_21: {
                     let __zr_key_22 = crate::counter::__zr_global_0.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
                     let __zr_permit_23 = match __zr_key_22.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_21 };
+                    let __zr_permit_23_body = __zr_permit_23.__zr_body();
                     {
                         {
                             let __zr_tmp_24 = 1;
@@ -621,6 +624,7 @@ async fn zr_main() {
     '__zr_acquire_27: {
         let __zr_key_28 = crate::counter::__zr_global_0.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
         let __zr_permit_29 = match __zr_key_28.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_27 };
+        let __zr_permit_29_body = __zr_permit_29.__zr_body();
         {
             println!("{}", crate::counter::__zr_global_0.__zr_copy());
         }
@@ -639,6 +643,7 @@ mod counter {
             let __zr_key_32 = crate::counter::__zr_global_0.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();
             let __zr_group_33 = ::zrrt::refs::Group::new(::std::vec![__zr_key_31.__zr_target(), __zr_key_32.__zr_target()]);
             let __zr_permit_34 = match __zr_group_33.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_30 };
+            let __zr_permit_34_body = __zr_permit_34.__zr_body();
             {
                 {
                     let __zr_tmp_35 = 1;

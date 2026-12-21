@@ -1012,6 +1012,15 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				}
 			}
 			switch c.languageName(f.X) {
+			case "Lock":
+				if f.Name == "keys" && len(explicit) == 0 {
+					return c.lockKeys(e)
+				}
+				c.errf(f.Pos, "usa Lock:keys(…) para armar las llaves")
+				return bad
+			case "LockKey":
+				c.errf(f.Pos, "LockKey no se fabrica; usa as {key}")
+				return bad
 			case "Text":
 				return c.textConvert(e, f)
 			case "Thread":
@@ -1104,6 +1113,13 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				recv = c.placeExpr(f.X)
 			} else {
 				recv = c.expr(f.X, ir.Invalid)
+			}
+			if ir.IsKeyType(recv.Type()) && (f.Name == "anyPoisoned" || f.Name == "clearPoison") {
+				if len(e.Args) != 0 || len(explicit) != 0 {
+					c.errf(f.Pos, "%s() no recibe argumentos ni tipos", f.Name)
+					return bad
+				}
+				return &ir.Poison{X: recv, Clear: f.Name == "clearPoison"}
 			}
 			if memoryMethod(recv.Type(), f.Name) {
 				return c.memCall(e, f, recv, explicit)

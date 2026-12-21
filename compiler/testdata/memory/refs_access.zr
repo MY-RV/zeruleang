@@ -34,6 +34,9 @@ main() {
   lock(c.write:{v}) v.add(10) // WARNING: se ignora un Result
   lock(c.read:{v}) { stdo.line(v.get()) } // WARNING: se ignora un Result
   lock(c.write:{v}) { v.add(1); raise "fallo" } rescue(e) { stdo.line(e) } // WARNING: se ignora un Result
+  vista := vref c
+  rechazado := lock(vista.read, { poisoned: "error" }) { stdo.line("no entra") }
+  stdo.line(rechazado != nil)
   lock(c.write:{v}) v.add(2) // WARNING: se ignora un Result
   lock(c.read:{v}) { stdo.line(v.get()) } // WARNING: se ignora un Result
   leases := Ref:new(Leases { items: [Lease { id: 1 }] })

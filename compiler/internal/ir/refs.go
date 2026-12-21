@@ -12,18 +12,46 @@ func (b *Binary) HandleComparison() bool {
 // En @lugar, Address conserva también el lugar que debe seguir vivo.
 // Global identifica la declaración completa, incluso para @alias.campo.
 type LockTarget struct {
-	Port, Address Expr
-	Global        *Global
-	Value         *Var
-	Write, Frozen bool
-	Reentries     map[Expr]bool // usos del token que necesitan el dato sin préstamos
+	Port, Address, Keys Expr
+	Saved               string // portilla guardada al armar las llaves
+	Global              *Global
+	Value               *Var
+	Write, Frozen       bool
+	Reentries           map[Expr]bool // usos del token que necesitan el dato sin préstamos
 }
 
 func (t *LockTarget) Expr() Expr {
+	if t.Keys != nil {
+		return t.Keys
+	}
 	if t.Port != nil {
 		return t.Port
 	}
 	return t.Address
+}
+
+// Los destinos conocidos describen permisos, no expresiones a reevaluar.
+// Un parámetro Lock puede traer destinos que solo se conocen al correr.
+func (t *LockTarget) Members() []*LockTarget {
+	switch x := t.Keys.(type) {
+	case *VarRef:
+		return x.Var.KeyTargets
+	case *LockKeys:
+		return x.Targets
+	}
+	return nil
+}
+
+func Destinations(targets []*LockTarget) []*LockTarget {
+	var out []*LockTarget
+	for _, t := range targets {
+		if t.Keys != nil {
+			out = append(out, Destinations(t.Members())...)
+		} else {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // Para el permiso de .v importa la portilla exacta. Para detectar dos
@@ -45,6 +73,29 @@ func (t *LockTarget) SameDestination(other *LockTarget) bool {
 		return SameSharedKey(a.X, b.X)
 	}
 	return t.Address != nil && other.Address != nil && SameSharedKey(t.Address, other.Address)
+}
+
+var (
+	LockType Type = &Basic{KLockKeys, "Lock"}
+	LockKey  Type = &Basic{KLockKey, "LockKey"}
+)
+
+func IsKeyType(t Type) bool { return t == LockType || t == LockKey }
+
+type LockKeys struct{ Targets []*LockTarget }
+
+func (*LockKeys) Type() Type { return LockType }
+
+type Poison struct {
+	X     Expr
+	Clear bool
+}
+
+func (p *Poison) Type() Type {
+	if p.Clear {
+		return Void
+	}
+	return Bool
 }
 
 // Es una capacidad opaca del runtime, sin operaciones de puntero crudo.
@@ -76,15 +127,15 @@ func (opts LockOptions) AlwaysImmediate() bool {
 }
 
 type Lock struct {
-	Options   LockOptions
-	Token     *Var
-	Targets   []*LockTarget
-	Suspend   bool
-	Line, Col int
-	Body      *Block
-	T         Type
-	Label     string
-	Value     bool
+	Options    LockOptions
+	Token, Key *Var
+	Targets    []*LockTarget
+	Suspend    bool
+	Line, Col  int
+	Body       *Block
+	T          Type
+	Label      string
+	Value      bool
 }
 
 func (r *Lock) Type() Type {

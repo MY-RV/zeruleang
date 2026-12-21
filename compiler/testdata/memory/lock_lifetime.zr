@@ -9,5 +9,8 @@ main() {
   d.xs.push(5)
   lock @d.n { d.xs.push(6) } // WARNING: se ignora un Result
   stdo.line(d.xs.len())
+  llaves := Lock:keys(@d.xs[0])
+  _ := lock llaves { d.xs[0] += 1 }
+  _ := lock llaves { stdo.line(d.xs[0]) }
   d.xs.dispose()
 }

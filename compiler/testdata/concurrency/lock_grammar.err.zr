@@ -21,7 +21,7 @@ main() {
     r.write:{v: c},
     { token: t } // ERROR: token de lock necesita @LockToken o nil
   ) {}
-  _ := lock(r.write:{v: c}) as {key} {} // ERROR: todavía no: extraer la llave con as {key}
+  _ := lock(r.write:{v: c}) as {key, key} {} // ERROR: campo key repetido
   lock r as {token} {} // ERROR: lock necesita una portilla, no una manija
   lock((r.write, r.read), { entry: "immediate" }) {} // ERROR: lock repite una pieza
 }

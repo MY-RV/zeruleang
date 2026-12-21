@@ -37,6 +37,7 @@ func (c *checker) lockCondition(arg syntax.Expr, frame *lockScope) ir.Expr {
 		return x
 	}
 	inner := c.arrowChecker()
+	inner.activeLock = frame // con las llaves de este lock, también sus nombres
 	inner.locks = c.locks[frame.globals:]
 	inner.ports = c.ports[frame.ports:]
 	for _, t := range frame.targets {

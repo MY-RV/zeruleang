@@ -596,6 +596,7 @@ async fn mover(a: &::zrrt::refs::Ref<i32>, b: &::zrrt::refs::Ref<i32>, veces: i3
             let __zr_permit_8 = match __zr_group_7.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_1 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
             let __zr_locked_2 = &mut *__zr_port_3.__zr_get_mut(&__zr_permit_8);
             let __zr_locked_4 = &mut *__zr_port_5.__zr_get_mut(&__zr_permit_8);
+            let __zr_permit_8_body = __zr_permit_8.__zr_body();
             ::std::result::Result::<_, ZrError>::Ok({
                 '__zr_blk_9: {
                     (*__zr_locked_2) -= 1;
@@ -750,6 +751,7 @@ async fn zr_main() {
         let __zr_permit_46 = match __zr_group_45.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_39 };
         let __zr_locked_40 = &*__zr_port_41.__zr_get(&__zr_permit_46);
         let __zr_locked_42 = &*__zr_port_43.__zr_get(&__zr_permit_46);
+        let __zr_permit_46_body = __zr_permit_46.__zr_body();
         {
             println!("{} {} {}", (*__zr_locked_40), (*__zr_locked_42), crate::__zr_global_0.__zr_copy());
         }

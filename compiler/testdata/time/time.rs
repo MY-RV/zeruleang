@@ -877,6 +877,7 @@ async fn zr_main() {
         let __zr_port_36 = __zr_port_36.__zr_write();
         let __zr_permit_37 = match __zr_port_36.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_34 };
         let __zr_locked_35 = &mut *__zr_permit_37.__zr_get_mut();
+        let __zr_permit_37_body = __zr_permit_37.__zr_body();
         {
             (*__zr_locked_35) = true;
         }
@@ -894,15 +895,14 @@ async fn zr_main() {
     let cerrado: Option<ZrError> = ('__zr_acquire_44: {
         let __zr_port_46 = &(gate);
         let __zr_port_46 = __zr_port_46.__zr_read();
-        let __zr_options_48 = ::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: None };
-        let __zr_group_47 = ::zrrt::refs::Group::new(::std::vec![__zr_port_46.__zr_target()]).__zr_options(__zr_options_48);
-        let __zr_permit_49 = match __zr_group_47.__zr_lock_until_async(Some((crate::zr_rt::Time::new((-1i128))).ticks()), __zr_options_48.poisoned_error, |__zr_view_50| {
-            let __zr_locked_45 = &*__zr_view_50.__zr_get(__zr_port_46);
-            { let __zr_arrow_origin_51 = crate::zr_rt::arrow_origin(); let __zr_origin_52 = crate::zr_rt::Origin::enter(__zr_arrow_origin_51); !(*__zr_locked_45) }
+        let __zr_group_47 = ::zrrt::refs::Group::new(::std::vec![__zr_port_46.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: None });
+        let __zr_permit_48 = match __zr_group_47.__zr_lock_until_async(Some((crate::zr_rt::Time::new((-1i128))).ticks()), |__zr_view_49| {
+            let __zr_locked_45 = &*__zr_view_49.__zr_get(__zr_port_46);
+            { let __zr_arrow_origin_50 = crate::zr_rt::arrow_origin(); let __zr_origin_51 = crate::zr_rt::Origin::enter(__zr_arrow_origin_50); !(*__zr_locked_45) }
         }).await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_44 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
-        let __zr_locked_45 = &*__zr_port_46.__zr_get(&__zr_permit_49);
+        let __zr_locked_45 = &*__zr_port_46.__zr_get(&__zr_permit_48);
         ::std::result::Result::<_, ZrError>::Ok({
-            '__zr_blk_53: {
+            '__zr_blk_52: {
                 println!("no entra");
             }
         })

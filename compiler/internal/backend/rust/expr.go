@@ -115,6 +115,17 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.textCall(x, c)
 	case *ir.HandleNew:
 		return e.handleNew(x)
+	case *ir.LockKeys:
+		return e.keysExpr(x, "", x.Type(), c)
+	case *ir.Poison:
+		method := "__zr_any_poisoned"
+		if x.Clear {
+			method = "__zr_clear_poison"
+		}
+		if keys, ok := x.X.(*ir.LockKeys); ok {
+			return e.keysExpr(keys, "."+method+"()", x.Type(), c)
+		}
+		return "(" + e.expr(x.X, natural) + ")." + method + "()"
 	case *ir.Lock:
 		return e.lockValue(x, c)
 	case *ir.Generator:
@@ -698,6 +709,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if x.Func.Name == "[dispose]" {
 			value := e.expr(x.Receiver, owned)
 			if !baseFunc(x.Func).ExplicitCleanupOnly {
+				if local := e.lockArray(x.Receiver); local != "" {
+					return local + ".__zr_drop(" + value + ")"
+				}
 				return "::std::mem::drop(" + value + ")"
 			}
 			n := e.fresh("disposing")

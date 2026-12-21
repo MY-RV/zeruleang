@@ -1,0 +1,33 @@
+normal(r: Ref<i32>): i32 {
+  lock r.write { return r.write.v } // WARNING: se ignora un Result
+  return 0
+}
+
+main() {
+  r := ref 7
+  otro := clone r
+  _ := lock r.read { raise "lector" } rescue(e) { stdo.line(e) }
+  stdo.line(normal(r))
+  for i in 0..2 {
+    lock r.write { break } // WARNING: se ignora un Result
+  }
+  valor, entrada := lock r.write { return error("valor") }
+  if entrada == nil { stdo.line(valor.errmsg()) }
+  _ := lock(r.write, { poisoned: "error" }) {
+    { raise "dentro" } rescue(e) { r.write.v += 1 }
+    stdo.line(r.write.v)
+  }
+  err := lock r.write {
+    r.write.v -= 2
+    raise "fuera"
+  } rescue(e) {
+    stdo.line(e)
+    fallo := lock(otro.read, { poisoned: "error" }) { stdo.line("no entra") }
+    stdo.line(fallo != nil)
+    _ := lock(otro.read, { entry: "immediate" }) { stdo.line(otro.read.v) }
+  }
+  stdo.line(err == nil)
+  _ := lock(otro.write, { poisoned: "default" }) { otro.write.v += 2 }
+  marca := lock(r.read, { poisoned: "error" }) { stdo.line("sigue marcada") }
+  stdo.line(marca != nil)
+}

@@ -1,0 +1,42 @@
+valores := [5, 6]
+
+indice(): i32 { stdo.line("índice"); return 1 }
+consultar(llaves: Lock): bool { return llaves.anyPoisoned() }
+
+main() {
+  cajas := [ref 2, ref 4]
+  r := ref 3
+  n := 0
+  llaves := Lock:keys(cajas[indice()].write:{v: a}, r.read:{v: b}, @n)
+  stdo.line(consultar(llaves))
+  _ := lock llaves {
+    a += b
+    n += a
+    stdo.line(llaves.anyPoisoned())
+  }
+  _ := lock(llaves, { entry: "immediate" }) {
+    a += r.read.v
+    n += a
+    stdo.line(n)
+  }
+  otras := Lock:keys((cajas[1].read:{v: uno}, r.read:{v: dos}))
+  total, err := lock otras { return uno + dos }
+  if err == nil { stdo.line(total) }
+  _ := lock (otras, @n) { stdo.line(uno + n) }
+  _ := lock Lock:keys(r.read:{v: directo}) as {key} {
+    stdo.line(directo)
+    stdo.line(key.anyPoisoned())
+  }
+  conjunto := Lock:keys(otras, @n)
+  _ := lock conjunto { stdo.line(uno + dos) }
+  globales := Lock:keys(@valores[indice()])
+  _ := lock globales { valores[1] += 2 }
+  _ := lock globales { stdo.line(valores[1]) }
+  fijo := IRef:new(12)
+  lectura := zr.Lock:keys(fijo.read:{v: dato}) // WARNING: lock sobre IRef.read es innecesario
+  _ := lock lectura { stdo.line(dato) }
+  stdo.line(lectura.anyPoisoned())
+  originales := Lock:keys(r.read:{v: prestado})
+  movidas := originales // WARNING: movidas solo renombra originales
+  _ := lock movidas { stdo.line(prestado) }
+}

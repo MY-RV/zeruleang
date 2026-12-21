@@ -716,6 +716,7 @@ async fn zr_main() {
                     let __zr_port_6 = __zr_port_6.__zr_write();
                     let __zr_permit_7 = match __zr_port_6.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_3 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
                     let __zr_locked_5 = &mut *__zr_permit_7.__zr_get_mut();
+                    let __zr_permit_7_body = __zr_permit_7.__zr_body();
                     ::std::result::Result::<_, ZrError>::Ok({
                         '__zr_blk_8: {
                             ((*(__zr_capture_1).__zr_get())).set(1, ::std::sync::atomic::Ordering::SeqCst);
@@ -740,6 +741,7 @@ async fn zr_main() {
         let __zr_permit_17 = match __zr_group_16.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_9 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_12 = &mut *__zr_port_13.__zr_get_mut(&__zr_permit_17);
         let __zr_locked_14 = &*__zr_port_15.__zr_get(&__zr_permit_17);
+        let __zr_permit_17_body = __zr_permit_17.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_18: {
                 println!("no entra");
@@ -756,6 +758,7 @@ async fn zr_main() {
         let __zr_group_24 = ::zrrt::refs::Group::new(::std::vec![__zr_port_23.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: ((&__zr_group_9).to_string() == ("immediate").to_string()), poisoned_error: false, token: None });
         let __zr_permit_25 = match __zr_group_24.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_21 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_22 = &mut *__zr_port_23.__zr_get_mut(&__zr_permit_25);
+        let __zr_permit_25_body = __zr_permit_25.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
             '__zr_blk_26: {
                 (*__zr_locked_22) += 1;
