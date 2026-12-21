@@ -15,13 +15,13 @@ stopped() {
   x := for { break } // ERROR: este bloque no devuelve nada // WARNING: break deja el for sin valor
 }
 selection(c: bool) {
-  x := switch c { true => { run() }; false => { run() } } // ERROR: este bloque no devuelve nada
+  x := match c { true => { run() }; false => { run() } } // ERROR: este bloque no devuelve nada
 }
 partialSelection() {
-  x := switch 1 { 1 => {} } // ERROR: este bloque no devuelve nada
+  x := match 1 { 1 => {} } // ERROR: este bloque no devuelve nada
 }
 stoppedSelection() {
-  x := switch 1 { 1 => { break }; else => {} } // ERROR: este bloque no devuelve nada
+  x := match 1 { 1 => { break }; else => {} } // ERROR: este bloque no devuelve nada
 }
 divergentBranch(c: bool) {
   x := if c => raise "failure" // ERROR: este bloque no devuelve nada

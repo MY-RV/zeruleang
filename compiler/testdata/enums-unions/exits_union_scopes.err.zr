@@ -3,13 +3,13 @@ struct Rect { width: i32 }
 type Shape = Circle | Rect
 main() {
   shape: Shape = Circle { radius: 1 }
-  switch#statement shape {
+  match#statement shape {
     Circle => { return#statement shape.radius }
     Rect => {}
   }
-  value : i32 = switch#value shape { Circle => { break#value }; Rect => 1 } // ERROR: falta return
-  switch#again shape { Circle => { continue#again }; Rect => {} } // ERROR: no hay un for
+  value : i32 = match#value shape { Circle => { break#value }; Rect => 1 } // ERROR: falta return
+  match#again shape { Circle => { continue#again }; Rect => {} } // ERROR: no hay un for
   stdo.line(c.radius) // ERROR: no existe
   maybe: Shape? = nil
-  n := maybe?.radius // ERROR: revisa la unión con switch
+  n := maybe?.radius // ERROR: revisa la unión con match
 }

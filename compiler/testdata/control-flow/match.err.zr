@@ -1,0 +1,3 @@
+main() {
+ switch n { 1 => stdo.line("one"); else => {} } // ERROR: en zerulean es 'match', no 'switch'
+}

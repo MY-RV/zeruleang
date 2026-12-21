@@ -1,17 +1,17 @@
 enum K { A; B }
 id<T>(x: T): T { return x }
 main() {
- stdo.line(id(switch 2 { 1 => 4; else => nil }))
- typed := for n in [1] switch n: i64 { 1 => 7; else => 8 }
+ stdo.line(id(match 2 { 1 => 4; else => nil }))
+ typed := for n in [1] match n: i64 { 1 => 7; else => 8 }
  stdo.line(typed)
- a := switch K.A { A => 1; B => nil }
+ a := match K.A { A => 1; B => nil }
  stdo.line(a)
- b := switch false { true => 2; false => nil }
+ b := match false { true => 2; false => nil }
  stdo.line(b)
- c := switch 1 { 1 => nil; else => 3 }
+ c := match 1 { 1 => nil; else => 3 }
  stdo.line(c)
- d := switch 1: i64? { 1 => 4; else => nil }
+ d := match 1: i64? { 1 => 4; else => nil }
  stdo.line(d)
- e := for n in [1] switch n { 1 => { return 5 }; else => {} }
+ e := for n in [1] match n { 1 => { return 5 }; else => {} }
  stdo.line(e)
 }

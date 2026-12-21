@@ -15,7 +15,7 @@ enum Arma { Espada, Arco }
 
 Jugador.estado(): text => this.vida > 0 ? "vivo" : "fuera"
 
-danio(a: Arma): i32 => switch a {
+danio(a: Arma): i32 => match a {
   Espada => 30
   Arco => 15
 }

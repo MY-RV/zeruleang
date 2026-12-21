@@ -159,7 +159,7 @@ main() {
  child := thread work(waitInput())
  childValue, _childErr := child.wait()
  stdo.line(childValue)
- async switch 0 { else => { raise "handled switch" } } rescue(e) {}
+ async match 0 { else => { raise "handled match" } } rescue(e) {}
  async for i in 0..1 { raise "handled for" } rescue(e) {}
 }`
 	out, stderr, err := runTaskSource(t, source, false)

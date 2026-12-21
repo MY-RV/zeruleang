@@ -22,7 +22,7 @@ var tokenKindNames = map[Kind]string{
 	RUNE:       "RUNE",
 	STRUCT:     "STRUCT",
 	ENUM:       "ENUM",
-	SWITCH:     "SWITCH",
+	MATCH:      "MATCH",
 	IF:         "IF",
 	ELIF:       "ELIF",
 	ELSE:       "ELSE",

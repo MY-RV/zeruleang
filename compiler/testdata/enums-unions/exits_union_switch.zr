@@ -4,9 +4,9 @@ struct Rect { width: i32 }
 type Shape = Circle | Rect
 type Kind = "circle" | "rect"
 area(s: Shape, p: Priority): i32 {
-  return switch#pick s {
+  return match#pick s {
     Circle => {
-      switch p { High => { return#pick s.radius }; Low => {} }
+      match p { High => { return#pick s.radius }; Low => {} }
       for i in 0..2 { if i == 1 { return#pick s.radius + 1 } }
       return 0
     }
@@ -14,7 +14,7 @@ area(s: Shape, p: Priority): i32 {
   }
 } rescue(e) { return -1 }
 returnFunction(s: Shape): i32 {
-  value := switch s { Circle => { return# s.radius }; Rect => 0 }
+  value := match s { Circle => { return# s.radius }; Rect => 0 }
   return value + 10
 }
 fail<T>(): T { raise "genérico" }
@@ -27,7 +27,7 @@ main() {
   stdo.line(returnFunction(Circle { radius: 9 }))
   for#outer i in 0..3 {
     shape: Shape = Circle { radius: i }
-    switch#choice shape {
+    match#choice shape {
       Circle => {
         if shape.radius == 0 { break }
         for j in 0..2 { if j == 0 { break }; stdo.line("no") }
@@ -39,7 +39,7 @@ main() {
     stdo.line("después {i}")
   }
   deferredShape := shapeForDefer()
-  delayed := switch#delayed deferredShape {
+  delayed := match#delayed deferredShape {
     Circle => { defer#delayed { stdo.line("binding {deferredShape.radius}") }; return#delayed deferredShape.radius }
     Rect => deferredShape.width
   }
@@ -47,6 +47,6 @@ main() {
   kind, err := "circle" as Kind
   if err == nil { stdo.line(kind) }
   shape := neverUnion(true)
-  switch shape { Circle => stdo.line(shape.radius); Rect => stdo.line(shape.width) }
+  match shape { Circle => stdo.line(shape.radius); Rect => stdo.line(shape.width) }
   { stdo.line(fail<i32>()) } rescue(e) { stdo.line(e) }
 }

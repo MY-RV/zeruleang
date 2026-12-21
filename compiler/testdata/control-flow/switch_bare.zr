@@ -1,6 +1,6 @@
 enum Priority { Low, Normal, High }
 
-label(p: Priority): text => switch p {
+label(p: Priority): text => match p {
   High => "urgente"
   Low, Normal => "normal"
 }
@@ -9,7 +9,7 @@ main() {
   for p in Priority {
     stdo.line("{p}: {label(p)}")
   }
-  switch Priority.Low {
+  match Priority.Low {
     Priority.Low => stdo.line("calificado también vale")
     else => stdo.line("otro")
   }

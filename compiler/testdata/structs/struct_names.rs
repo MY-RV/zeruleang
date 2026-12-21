@@ -24,7 +24,7 @@ mod zr_rt {
 
 #[derive(Clone)]
 struct r#type {
-    r#match: ::std::string::String,
+    switch: ::std::string::String,
     self_: i32,
 }
 
@@ -35,15 +35,15 @@ struct String {
 
 impl r#type {
     fn new() -> r#type {
-        return r#type { r#match: ::std::string::String::from("ok"), self_: 1 };
+        return r#type { switch: ::std::string::String::from("ok"), self_: 1 };
     }
 
     fn r#loop(&mut self) {
         self.self_ += 1;
     }
 
-    fn r#match(&self) -> ::std::string::String {
-        return self.r#match.clone();
+    fn switch(&self) -> ::std::string::String {
+        return self.switch.clone();
     }
 }
 
@@ -52,7 +52,7 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     let mut t: r#type = r#type::new();
     t.r#loop();
-    println!("{} {}", t.r#match(), t.self_);
+    println!("{} {}", t.switch(), t.self_);
     let s: String = String { value: ::std::string::String::from("text") };
     println!("{}", s.value);
 }

@@ -1,5 +1,5 @@
 type V = (i32, bool) | "otro"
-ver(v: V): i32 => switch v { (i32, bool) => v.0; "otro" => 7 }
+ver(v: V): i32 => match v { (i32, bool) => v.0; "otro" => 7 }
 type Ancho = (i64, bool) | "otro"
-ancho(v: Ancho): i64 => switch v { (i64, bool) => v.0; "otro" => 0 }
+ancho(v: Ancho): i64 => match v { (i64, bool) => v.0; "otro" => 0 }
 main() { stdo.line(ver((3,true))); stdo.line(ancho((3000000000, true))) }

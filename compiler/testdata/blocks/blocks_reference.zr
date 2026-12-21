@@ -28,7 +28,7 @@ main() {
   stdo.line("{a} {ae != nil}")
   b, be := checked: i32 { return 4 }
   stdo.line("{b} {be}")
-  sw := switch (2) { 1 => 10; else => nil }
+  sw := match (2) { 1 => 10; else => nil }
   stdo.line(sw ?? 5)
   t := async(): i32 { return 12 }
   tValue, _tErr := t.wait()

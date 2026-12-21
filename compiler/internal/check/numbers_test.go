@@ -37,7 +37,7 @@ func TestNumericMixCannotUseOuterCommonType(t *testing.T) {
 	for _, source := range []string{
 		`main() { a:=1i32; b:=1u32; result:i64=a+b }`,
 		`main() { a:=1i32; b:=1u32; result:f64=a+b }`,
-		`main() { a:=1i32; b:=1u32; result:i64=(switch 0 { 0=>a; else=>a })+b }`,
+		`main() { a:=1i32; b:=1u32; result:i64=(match 0 { 0=>a; else=>a })+b }`,
 	} {
 		_, errs := checkedSource(t, source)
 		if len(errs) != 1 || !strings.Contains(errs[0].Msg, "convierte con as:") {

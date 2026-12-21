@@ -66,7 +66,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	out := &ir.Switch{Subject: c.expr(s.Subject, ir.Invalid), T: ir.Void}
 	t := out.Subject.Type()
 	if t != ir.Invalid && t.Kind() != ir.KEnum && t.Kind() != ir.KUnion && !ir.IsNumeric(t) && t != ir.String && t != ir.Bool {
-		c.errf(s.Subject.ExprPos(), "switch necesita un enum, unión, número, text o bool; llegó %s", t)
+		c.errf(s.Subject.ExprPos(), "match necesita un enum, unión, número, text o bool; llegó %s", t)
 	}
 	before := c.st.copy()
 	failed := before.copy()
@@ -123,7 +123,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 						}
 						key := fmt.Sprintf("union:%d", index)
 						if seen[key] {
-							c.errf(k.ExprPos(), "clave repetida en switch; quita el duplicado")
+							c.errf(k.ExprPos(), "clave repetida en match; quita el duplicado")
 						}
 						seen[key] = true
 						branch.Members = append(branch.Members, index)
@@ -169,11 +169,11 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 				c.assignable(x, t, k.ExprPos())
 				key, ok := switchKey(x)
 				if !ok && x.Type() != ir.Invalid {
-					c.errf(k.ExprPos(), "la clave del switch debe ser un literal, un caso de enum o un tipo de la unión")
+					c.errf(k.ExprPos(), "la clave del match debe ser un literal, un caso de enum o un tipo de la unión")
 				}
 				if ok && x.Type() == t {
 					if seen[key] {
-						c.errf(k.ExprPos(), "clave %s repetida en switch; quita el duplicado", key)
+						c.errf(k.ExprPos(), "clave %s repetida en match; quita el duplicado", key)
 					}
 					seen[key] = true
 				}
@@ -237,7 +237,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 			}
 		}
 		if len(missing) > 0 {
-			c.errf(s.Pos, "switch no cubre %s; agrega las ramas o else", strings.Join(missing, ", "))
+			c.errf(s.Pos, "match no cubre %s; agrega las ramas o else", strings.Join(missing, ", "))
 		}
 
 	}
@@ -261,7 +261,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	}
 	if value {
 		body := &ir.Block{}
-		c.finishValue(ctx, body, explicit, s.Pos, "el switch tiene una rama, rescue o caso sin valor", !required)
+		c.finishValue(ctx, body, explicit, s.Pos, "el match tiene una rama, rescue o caso sin valor", !required)
 		out.T = ctx.want
 		out.ValueOrError = valueOrErrorReturns(ctx)
 		if len(body.Stmts) > 0 {

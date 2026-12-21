@@ -1,7 +1,7 @@
 main() {
   first := "owned"
   a := {
-    inner := switch true {
+    inner := match true {
       true => { return { return first } }
       false => ""
     }
@@ -9,9 +9,9 @@ main() {
   }
   stdo.line(first) // ERROR: ya no tiene valor
   second := "owned"
-  b := switch true {
+  b := match true {
     true => {
-      inner := { return switch false { true => ""; false => { return second } } }
+      inner := { return match false { true => ""; false => { return second } } }
       return inner
     }
     false => ""

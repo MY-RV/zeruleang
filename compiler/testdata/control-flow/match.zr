@@ -1,0 +1,10 @@
+enum Mode { On, Off }
+label(m: Mode): text => match m {
+ On => "on"
+ Off => "off"
+}
+main() {
+ stdo.line(label(Mode.On))
+ n := 2
+ stdo.line(match n { 1 => "one"; else => "other" })
+}

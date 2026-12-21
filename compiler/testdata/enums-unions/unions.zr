@@ -7,16 +7,16 @@ type Choice = "x" | Circle
 isX(x: Choice): bool => x == "x"
 struct Task { kind: Kind, shape: Shape }
 kind(): Kind => "email"
-label(k: Kind): text => switch k {
+label(k: Kind): text => match k {
  "llm" => "model"
  "email", "cleanup" => "other"
 }
-area(s: Shape): i32 => switch s {
+area(s: Shape): i32 => match s {
  Circle => s.radius * s.radius
  Rect => s.width
 }
 parse(s: text): Kind?, error? => s as Kind
-size(s: u32 | "unbounded"): u32 => switch s {
+size(s: u32 | "unbounded"): u32 => match s {
  u32 => s
  "unbounded" => 99u32
 }
@@ -26,7 +26,7 @@ main() {
  stdo.line(k == "email")
  stdo.line("llm" != k)
  code: Code = -1
- switch code { -1 => stdo.line("negative"); 0, 2 => stdo.line("positive") }
+ match code { -1 => stdo.line("negative"); 0, 2 => stdo.line("positive") }
  t := Task { kind: "cleanup", shape: Circle { radius: 3 } }
  stdo.line(area(t.shape))
  shape: Shape = Rect { width: 8 }

@@ -1,5 +1,5 @@
 enum Grade { points: i32; A = { points: 4 }; F = { points: 0 } }
-label(g: Grade): text => switch g {
+label(g: Grade): text => match g {
  Grade.A => "top"
  Grade.F => {
   t := "low"
@@ -7,12 +7,12 @@ label(g: Grade): text => switch g {
  }
 }
 guard(n: i32): i32 {
- switch n {
+ match n {
   1, 2 => { return 10 }
   else => { return 20 }
  }
 }
-choose(b: bool): i32 => switch b {
+choose(b: bool): i32 => match b {
  true => {
   for {
    if b { return 3 }
@@ -22,37 +22,37 @@ choose(b: bool): i32 => switch b {
  }
  false => 5
 }
-voidSwitch() => switch true { true => stdo.line("void switch"); false => stdo.line("no") }
+voidSwitch() => match true { true => stdo.line("void switch"); false => stdo.line("no") }
 main() {
  voidSwitch()
  stdo.line("{label(Grade.A)} {label(Grade.F)}")
  n := Grade:values().len()
- switch n {
+ match n {
   1, 2 => stdo.line("pocos")
   else => stdo.line("varios")
  }
- switch n { 1 => stdo.line("no"); else => {} }
+ match n { 1 => stdo.line("no"); else => {} }
  s := "hola"
- stdo.line(switch s { "hola", "hi" => "saludo"; else => "otro" })
- switch "bye" { "bye" => stdo.line("despedida"); else => {} }
- switch true { true => stdo.line("sí"); false => stdo.line("no") }
+ stdo.line(match s { "hola", "hi" => "saludo"; else => "otro" })
+ match "bye" { "bye" => stdo.line("despedida"); else => {} }
+ match true { true => stdo.line("sí"); false => stdo.line("no") }
  stdo.line("{guard(1)} {guard(3)} {choose(true)} {choose(false)}")
- optional: i32? = switch false { true => 1; false => nil }
+ optional: i32? = match false { true => 1; false => nil }
  stdo.line(optional)
- count := (switch true { true => [Grade.A]; false => [Grade.F] }).len()
+ count := (match true { true => [Grade.A]; false => [Grade.F] }).len()
  stdo.line(count)
- switch s { "hola" => { s = "cambio" }; else => { } }
+ match s { "hola" => { s = "cambio" }; else => { } }
  stdo.line(s)
- nested := switch 0 {
+ nested := match 0 {
   else => {
-   switch true { true => { return 8 }; false => { return 9 } }
+   match true { true => { return 8 }; false => { return 9 } }
   }
  }
  stdo.line(nested)
  i := 0
  for i < 3 {
   i += 1
-  x := switch true {
+  x := match true {
    true => {
     if i == 1 { continue }
     return i

@@ -4,7 +4,7 @@ import "testing"
 
 func TestLabelTokens(t *testing.T) {
 	var errs []Error
-	tokens := Lex("if#pick return#pick return# defer# for#rows switch#choice checked#math", Pos{1, 1}, &errs)
+	tokens := Lex("if#pick return#pick return# defer# for#rows match#choice checked#math", Pos{1, 1}, &errs)
 	if len(errs) != 0 {
 		t.Fatal(errs)
 	}
@@ -20,7 +20,7 @@ func TestLabelTokens(t *testing.T) {
 }
 
 func TestInvalidScopeLabels(t *testing.T) {
-	for _, src := range []string{"if# true {}", "for# {}", "switch# 1 {}", "break#", "continue#", "checked# {}", "for#123 {}"} {
+	for _, src := range []string{"if# true {}", "for# {}", "match# 1 {}", "break#", "continue#", "checked# {}", "for#123 {}"} {
 		var errs []Error
 		Lex(src, Pos{1, 1}, &errs)
 		if len(errs) == 0 {

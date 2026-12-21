@@ -25,7 +25,7 @@ main() {
  stdo.line(ignored)
  loopValue := for#found i in 0..3 { if i == 1 { return#found i } }
  stdo.line(loopValue)
- switchValue := switch#found true { true => { return#found 6 }; false => 7 }
+ switchValue := match#found true { true => { return#found 6 }; false => 7 }
  stdo.line(switchValue)
  counter := ref(Counter { n: 0 })
  stdo.line(plain(counter))
@@ -35,7 +35,7 @@ main() {
  stdo.line("after if")
  for#loop i in 0..2 { return#loop 5 }
  stdo.line("after for")
- switch#choice true { true => { return#choice 6 }; false => 7 }
+ match#choice true { true => { return#choice 6 }; false => 7 }
  #scope { return#scope 8 }
  cut := if#cut true { break#cut } else => 7 // WARNING: esta condición siempre se cumple
  stdo.line(cut)

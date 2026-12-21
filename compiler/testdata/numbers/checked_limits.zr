@@ -19,6 +19,6 @@ main() {
   { onlyRaise, err8 := checked { raise "never" } } rescue(e) { stdo.line(e) }
   value := if true { return 5 } rescue(e) { return 0 } else => raise "no" // WARNING: esta condición siempre se cumple
   stdo.line(value)
-  last := switch#pick 1 { 1 => { raise "valor" }; else => 0 } rescue(e) { return#pick 6 }
+  last := match#pick 1 { 1 => { raise "valor" }; else => 0 } rescue(e) { return#pick 6 }
   stdo.line(last)
 }

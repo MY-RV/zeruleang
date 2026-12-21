@@ -25,7 +25,7 @@ main() {
   for#direct i in 0..2 { temp := "local {i}"; defer#direct { stdo.line(temp) } }
   #named { local := "etiqueta"; defer#named { stdo.line(local) }; return#named }
   if#branch true { localIf := "if"; defer#branch { stdo.line(localIf) }; return#branch } // WARNING: esta condición siempre se cumple
-  switch#selection 1 {
+  match#selection 1 {
     1 => { localSwitch := "switch"; defer#selection { stdo.line(localSwitch) }; break#selection }
     else => stdo.line("no")
   }

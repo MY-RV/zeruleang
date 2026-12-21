@@ -376,7 +376,7 @@ func (c *checker) optionalField(e *syntax.Selector) ir.Expr {
 		return bad
 	}
 	if t.Kind() == ir.KUnion {
-		c.errf(e.Pos, "revisa la unión con switch nombre: Tipo antes de usar sus campos")
+		c.errf(e.Pos, "revisa la unión con match nombre: Tipo antes de usar sus campos")
 		return bad
 	}
 	if t != ir.Invalid {

@@ -1,7 +1,7 @@
 flush() { stdo.line("flush") }
 main() {
   kind := "llm"
-  choice := async switch kind {
+  choice := async match kind {
     "llm" => 2
     else => 1
   }
@@ -44,6 +44,6 @@ main() {
     stdo.line(i)
   }
   control.wait()
-  async switch 1 { else => { raise "switch rescued" } } rescue(e) {}
+  async match 1 { else => { raise "switch rescued" } } rescue(e) {}
   async for i in 0..1 { raise "for rescued" } rescue(e) {}
 }

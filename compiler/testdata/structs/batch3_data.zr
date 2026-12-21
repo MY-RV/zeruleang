@@ -6,7 +6,7 @@ spaceTuple(): Shape, i32 { return ({ value: 6 }), 7 }
 
 struct Circle { radius: i32 }
 type Figure = Circle | i32
-radius(u: Figure): i32 => switch u { Circle => u.radius; i32 => u }
+radius(u: Figure): i32 => match u { Circle => u.radius; i32 => u }
 
 type Letter = 'a' | 'b'
 type Fraction = 1.5 | 2.5
@@ -15,8 +15,8 @@ enum ByteCode { A = 1u8; B = 2 }
 enum Data { A = [1]; B = [2, 3] }
 
 main() {
-  switch 1.5 { 1.4, 1.5 => stdo.line("decimal") }
-  switch 1.0 { else => stdo.line("else") }
+  match 1.5 { 1.4, 1.5 => stdo.line("decimal") }
+  match 1.0 { else => stdo.line("else") }
 
   v := space()
   stdo.line(v.a.b)
@@ -29,9 +29,9 @@ main() {
   stdo.line(radius(Circle { radius: 8 }))
   stdo.line(radius(9))
   l: Letter = 'a'
-  switch l { 'a' => stdo.line("a"); 'b' => stdo.line("b") }
+  match l { 'a' => stdo.line("a"); 'b' => stdo.line("b") }
   f: Fraction = 1.50
-  switch f { 1.5 => stdo.line("uno"); 2.5 => stdo.line("dos") }
+  match f { 1.5 => stdo.line("uno"); 2.5 => stdo.line("dos") }
   x: f32 = 2.5
   small: SmallFraction = 1.50
   found, _ := x as SmallFraction

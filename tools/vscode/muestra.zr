@@ -73,7 +73,7 @@ main() {
   nivel := ratio > 0.5 ? "alto" : "bajo"
   stdo.line("{copia.describe()} {nivel} {big} \{llaves\} \n fin")
 
-  switch j.priority {
+  match j.priority {
     Priority.High => stdo.line("urgente")
     else => stdo.line("normal")
   }

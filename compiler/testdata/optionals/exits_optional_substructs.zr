@@ -16,10 +16,10 @@ main() {
   stdo.line(street)
   stdo.line(user?.direccion.geo.numero)
   kind := user?.direccion.tipo
-  if kind != nil { switch#kind kind { "casa" => { stdo.line("casa"); break#kind }; "oficina" => stdo.line("oficina") } }
+  if kind != nil { match#kind kind { "casa" => { stdo.line("casa"); break#kind }; "oficina" => stdo.line("oficina") } }
   shape := user?.shape
   if shape != nil {
-    size := switch#size shape { Circle => { return#size shape.radius }; Rect => shape.width }
+    size := match#size shape { Circle => { return#size shape.radius }; Rect => shape.width }
     stdo.line(size)
   }
   if user != nil { stdo.line(user?.direccion.calle); stdo.line(user.direccion.calle) }

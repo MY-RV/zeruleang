@@ -1,10 +1,10 @@
 main() {
  n := 7
- switch n { 1 => stdo.line("uno") }
- switch "b" { "a" => stdo.line("a") }
- x := switch n { 1 => 10 }
+ match n { 1 => stdo.line("uno") }
+ match "b" { "a" => stdo.line("a") }
+ x := match n { 1 => 10 }
  stdo.line(x ?? -1)
- y := switch n { 7 => 70 }
+ y := match n { 7 => 70 }
  stdo.line(y ?? -1)
  stdo.line("fin")
 }

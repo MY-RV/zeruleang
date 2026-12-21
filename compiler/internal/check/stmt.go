@@ -112,7 +112,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			copy.Type = nil
 			out := c.switchExpr(&copy, ir.Void, false).(*ir.Switch)
 			if !c.st.dead && !nullableValue(t) {
-				c.errf(s.Pos, "falta return: el switch tipado tiene un caso sin valor; usa %s?", t)
+				c.errf(s.Pos, "falta return: el match tipado tiene un caso sin valor; usa %s?", t)
 			}
 			return out
 		}
@@ -346,7 +346,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 					ctx.exits = append(ctx.exits, st)
 					c.st.dead = true
 					if ctx.valueRequired {
-						c.errf(s.Pos, "falta return: un switch con resultado no admite break; devuelve un valor")
+						c.errf(s.Pos, "falta return: un match con resultado no admite break; devuelve un valor")
 					}
 					if ctx.want != ir.Void {
 						ctx.empty = true

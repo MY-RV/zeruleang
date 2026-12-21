@@ -4,11 +4,11 @@ struct Caja { valor: U }
 cambia(c: &Caja) { c.valor = "otro" }
 main() {
  c := Caja { valor: A { dato: 3 } }
- switch c.valor {
+ match c.valor {
    A => { c.valor = "otro"; stdo.line(c.valor.dato) } // ERROR: no tiene campos
    else => {}
  }
- switch c.valor {
+ match c.valor {
    A => { cambia(c); stdo.line(c.valor.dato) } // ERROR: no tiene campos
    else => {}
  }

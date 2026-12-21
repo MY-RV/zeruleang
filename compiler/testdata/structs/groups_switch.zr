@@ -1,7 +1,7 @@
 enum Mode { First, Second }
 grouped(n: i32): { a: i32, b: i32 } => ({ a: n, b: n + 1 })
 choose(mode: Mode): i32 => {
-  choice := switch mode {
+  choice := match mode {
     Mode.First => {
       inner := { return 4 }
       return inner + 1
@@ -12,12 +12,12 @@ choose(mode: Mode): i32 => {
 }
 effectReturn(flag: bool): i32 {
   return {
-    switch flag { true => { return 6 }; false => { return 7 } }
+    match flag { true => { return 6 }; false => { return 7 } }
   }
 }
 main() {
   value := {
-    selected := switch Mode.First {
+    selected := match Mode.First {
       Mode.First => { return { base := 4; return base + 1 } }
       Mode.Second => { return 7 }
     }
@@ -25,9 +25,9 @@ main() {
   }
   stdo.line(value)
   stdo.line("{choose(Mode.First)} {choose(Mode.Second)}")
-  nested := switch true {
+  nested := match true {
     true => {
-      first := { return switch false { true => 0; false => { return 3 } } }
+      first := { return match false { true => 0; false => { return 3 } } }
       return first + 1
     }
     false => 0
@@ -35,7 +35,7 @@ main() {
   stdo.line(nested)
   { b, a } := grouped(2)
   stdo.line("{a} {b}")
-  optional: i32? = { return switch false { true => 1; false => nil } }
+  optional: i32? = { return match false { true => 1; false => nil } }
   stdo.line(optional)
   stdo.line("{effectReturn(true)} {effectReturn(false)}")
 }

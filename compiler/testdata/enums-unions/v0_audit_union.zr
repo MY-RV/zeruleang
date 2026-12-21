@@ -2,18 +2,18 @@ struct A { dato: i32 }
 struct B { dato: text }
 struct CajaGenerica<T> { valor: T }
 type Extra = CajaGenerica<i32> | i32[]
-extra(x: Extra): usize => switch x { CajaGenerica<i32> => 1; i32[] => x.len() }
+extra(x: Extra): usize => match x { CajaGenerica<i32> => 1; i32[] => x.len() }
 struct Sitio { acceso: { puerta: i32 } }
 type V = A | B | Sitio.acceso | i32? | (i32, bool) | "otro"
 struct Caja { valor: V }
-ver(c: Caja): i32 => switch c.valor {
+ver(c: Caja): i32 => match c.valor {
   A => c.valor.dato
   B, "otro" => 1
   Sitio.acceso => c.valor.puerta
   i32? => c.valor ?? 0
   (i32, bool) => c.valor.0
 }
-grupo(v: V): i32 => switch v { A, B => 1; else => 0 }
+grupo(v: V): i32 => match v { A, B => 1; else => 0 }
 main() {
   stdo.line(ver(Caja { valor: A { dato: 2 } }))
   stdo.line(ver(Caja { valor: Sitio.acceso { puerta: 3 } }))
@@ -23,7 +23,7 @@ main() {
   stdo.line(ver(Caja { valor: par }))
   stdo.line(grupo(B { dato: "b" }))
   c := Caja { valor: B { dato: "cambio" } }
-  switch c.valor { B => { stdo.line(c.valor.dato); c.valor = "otro"; stdo.line(grupo(c.valor)) }; else => {} }
+  match c.valor { B => { stdo.line(c.valor.dato); c.valor = "otro"; stdo.line(grupo(c.valor)) }; else => {} }
   stdo.line(extra(CajaGenerica<i32> { valor: 3 }))
   stdo.line(extra([1,2]))
 }

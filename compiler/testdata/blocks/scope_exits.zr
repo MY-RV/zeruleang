@@ -7,7 +7,7 @@ choose(n: i32): text {
 } rescue(e) { return "recuperado: {e}" }
 
 escape(): i32 {
-  value := switch 1 {
+  value := match 1 {
     1 => { result := { return# 42 } rescue(e) { return 0 }; return result }
     else => 0
   }
@@ -15,7 +15,7 @@ escape(): i32 {
 }
 
 guardSwitch(c: bool): i32 {
-  switch c { true => { return 2 }; false => { stdo.line("guard") } }
+  match c { true => { return 2 }; false => { stdo.line("guard") } }
   return 3
 }
 nested(): i32 {
@@ -26,7 +26,7 @@ nested(): i32 {
   return a
 }
 escapeError(): error? {
-  value := switch 1 { 1 => { return# error("salida error") }; else => 0 }
+  value := match 1 { 1 => { return# error("salida error") }; else => 0 }
   return nil
 }
 main() {
@@ -44,7 +44,7 @@ main() {
   }
   stdo.line(value)
   if#stop true { stdo.line("antes"); return#stop; stdo.line("no") } // WARNING: esta condición siempre se cumple
-  switch#done 1 { 1 => { break#done }; else => stdo.line("no") }
+  match#done 1 { 1 => { break#done }; else => stdo.line("no") }
   for#rows i in 0..3 {
     { if i == 0 { continue#rows }; if i == 2 { break#rows } } rescue(e) { stdo.line(e) }
     stdo.line(i)

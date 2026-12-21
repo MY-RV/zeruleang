@@ -1,14 +1,14 @@
 main() {
  s := "owned"
- x := switch true { true => { return s }; false => "" }
+ x := match true { true => { return s }; false => "" }
  stdo.line(s) // ERROR: ya no tiene valor
  t := "maybe"
- switch 1 { 0 => { moved := t }; else => {} } // WARNING: solo renombra t
+ match 1 { 0 => { moved := t }; else => {} } // WARNING: solo renombra t
  stdo.line(t) // ERROR: ya no tiene valor
  opt: i32? = 1
  if opt == nil { return }
  for {
   stdo.line(opt + 1) // ERROR: puede estar vacío
-  switch true { true => { opt = nil }; false => { } }
+  match true { true => { opt = nil }; false => { } }
  }
 }

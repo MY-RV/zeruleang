@@ -79,6 +79,22 @@ func (ps *parser) fail(p Pos, f string, a ...any) {
 	panic(bail{})
 }
 
+func (ps *parser) legacySwitchAt(p Pos) {
+	ps.fail(p, "en zerulean es 'match', no 'switch'")
+}
+
+func (ps *parser) tokIsLegacySwitchHeader() bool {
+	if !ps.at(IDENT) || ps.tok().Text != "switch" {
+		return false
+	}
+	switch ps.peek(1) {
+	case LPAREN, DOT, DEFINE, COMMA, COLON, NOT, HASH, RPAREN, RBRACE, EOF, NEWLINE:
+		return false
+	default:
+		return true
+	}
+}
+
 func (ps *parser) expect(k Kind) Token {
 	if !ps.at(k) {
 		t := ps.tok()
@@ -641,7 +657,7 @@ func (ps *parser) stmt() Stmt {
 		return m
 	}
 	switch t.Kind {
-	case SWITCH:
+	case MATCH:
 		return ps.switchExpr()
 	case IF:
 		return ps.ifStmt()
@@ -722,6 +738,9 @@ func (ps *parser) stmt() Stmt {
 		}
 		return ps.block()
 	case IDENT:
+		if t.Text == "switch" && ps.tokIsLegacySwitchHeader() {
+			ps.legacySwitchAt(t.Pos)
+		}
 		switch {
 		case ps.peek(1) == NOT && (ps.peek(2) == DEFINE || ps.peek(2) == COLON):
 			return ps.decl()
@@ -1153,7 +1172,7 @@ func (ps *parser) primary() Expr {
 			task.Body = ps.block()
 		case IF:
 			task.Target = ps.ifStmt()
-		case SWITCH:
+		case MATCH:
 			task.Target = ps.switchExpr()
 		case FOR:
 			task.Target = ps.forStmt()
@@ -1204,9 +1223,12 @@ func (ps *parser) primary() Expr {
 		b := ps.block()
 		b.Label = name
 		return &BlockExpr{Pos: t.Pos, Body: b}
-	case SWITCH:
+	case MATCH:
 		return ps.switchExpr()
 	case IDENT:
+		if t.Text == "switch" && ps.tokIsLegacySwitchHeader() {
+			ps.legacySwitchAt(t.Pos)
+		}
 		ps.next()
 		if ps.at(LBRACE) && !ps.noStructLit {
 			return ps.structLit(t)
@@ -1414,7 +1436,7 @@ func (ps *parser) enumDecl() *EnumDecl {
 }
 
 func (ps *parser) switchExpr() *SwitchExpr {
-	t := ps.expect(SWITCH)
+	t := ps.expect(MATCH)
 	x := &SwitchExpr{Pos: t.Pos, Label: t.Label}
 	x.Subject = ps.headExpr()
 	x.Type = ps.blockType()
@@ -1505,7 +1527,7 @@ func (ps *parser) noBehaviorArrow(word string) {
 // Flow headers compose with other headers, but direct calls need explicit syntax.
 func (ps *parser) flowBody() *Block {
 	switch ps.tok().Kind {
-	case LBRACE, ARROW, IF, FOR, SWITCH, ASYNC, THREAD, CHECKED, LOCK, DEFER:
+	case LBRACE, ARROW, IF, FOR, MATCH, ASYNC, THREAD, CHECKED, LOCK, DEFER:
 		return ps.branchBlock()
 	}
 	start := ps.p
@@ -1540,7 +1562,7 @@ func (ps *parser) branchBlock() *Block {
 		st = ps.ifStmt()
 	case FOR:
 		st = ps.forStmt()
-	case SWITCH:
+	case MATCH:
 		st = ps.switchExpr()
 	case DEFER, LOCK:
 		st = ps.stmt()

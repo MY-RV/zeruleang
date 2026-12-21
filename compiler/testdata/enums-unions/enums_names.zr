@@ -7,9 +7,9 @@ enum String { as_str = "a"; Other = "b" }
 struct Box { e: E }
 E.same(): bool => this == E.A
 E.copy(): E => this
-E.value(): i32 => switch this { E.A => 1; else => 0 }
+E.value(): i32 => match this { E.A => 1; else => 0 }
 voidArrow() => stdo.line("arrow")
-f(p: bool): i32 => switch p {
+f(p: bool): i32 => match p {
   true => {
     for { if p { return 3 }; break }
     return 4
@@ -26,25 +26,25 @@ main() {
   stdo.line("{box.e} {box2.e}")
   stdo.line("{f(true)} {f(false)}")
   s := "a"
-  switch s { "a" => { s = "b" }; else => {} }
+  match s { "a" => { s = "b" }; else => {} }
   stdo.line(s)
   stringCase, stringErr := String:fromValue("a")
   if stringErr != nil { return }
   stdo.line("{stringCase} {stringCase()}")
   all := true ? E:values() : E:values() // WARNING: esta condición siempre se cumple
   stdo.line(all.len())
-  switch true { true => voidArrow(); false => stdo.line("wrong") }
-  count := (switch true { true => [E.A]; false => [E.values] }).len()
+  match true { true => voidArrow(); false => stdo.line("wrong") }
+  count := (match true { true => [E.A]; false => [E.values] }).len()
   stdo.line(count)
   for i in 0..2 {
-    x := switch i {
+    x := match i {
       0 => { continue }
       else => 7
     }
     stdo.line(x)
   }
   for#outer {
-    x2 := switch true { true => { break#outer }; false => 9 }
+    x2 := match true { true => { break#outer }; false => 9 }
     stdo.line(x2)
   }
 }

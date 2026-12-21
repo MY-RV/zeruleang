@@ -1,12 +1,12 @@
-struct type { match: text; self: i32 }
-type:new(): type { return type { match: "ok", self: 1 } }
+struct type { switch: text; self: i32 }
+type:new(): type { return type { switch: "ok", self: 1 } }
 &type.loop() { this.self += 1 }
-type.match(): text { return this.match } // WARNING: this.match se clona
+type.switch(): text { return this.switch } // WARNING: this.switch se clona
 struct String { value: text }
 main() {
   t := type:new()
   t.loop()
-  stdo.line("{t.match()} {t.self}")
+  stdo.line("{t.switch()} {t.self}")
   s := String { value: "text" }
   stdo.line(s.value)
 }

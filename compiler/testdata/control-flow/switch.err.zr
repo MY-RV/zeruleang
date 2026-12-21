@@ -1,30 +1,30 @@
 enum E { A, B, C }
 enum Other { A }
 main() {
- switch E.A { E.A => stdo.line("a") } // ERROR: no cubre E.B, E.C
- switch true { true => stdo.line("a") } // ERROR: no cubre false
- enumValue: i32 = switch E.A { E.A => 1 } // ERROR: falta return
- boolValue: i32 = switch false { true => 1 } // ERROR: falta return
- n: i32 = switch 1 { 1 => 2 } // ERROR: falta return
- s: text = switch "a" { "a" => "b" } // ERROR: falta return
- switch 1 { 1 => 2; 01 => 3 } // ERROR: clave 1 repetida
- switch 0 { -0 => 2; 0 => 3 } // ERROR: clave 0 repetida
- switch 10 { 1_0 => 2; 10i32 => 3 } // ERROR: clave 10 repetida
- switch "a" { "a" => 2; "a" => 3 } // ERROR: clave string:a repetida
- switch true { true => 2; true => 3; false => 4 } // ERROR: clave true repetida
- switch E.A { E.A => 2; E.A => 3; else => 4 } // ERROR: clave E.A repetida
- switch 1 { else => 2; else => 3 } // ERROR: else repetido
- switch E.A { Other.A => 1; else => 2 } // ERROR: esperaba E, llegó Other
- switch 1 { "a" => 1 } // ERROR: esperaba i32, llegó text
+ match E.A { E.A => stdo.line("a") } // ERROR: no cubre E.B, E.C
+ match true { true => stdo.line("a") } // ERROR: no cubre false
+ enumValue: i32 = match E.A { E.A => 1 } // ERROR: falta return
+ boolValue: i32 = match false { true => 1 } // ERROR: falta return
+ n: i32 = match 1 { 1 => 2 } // ERROR: falta return
+ s: text = match "a" { "a" => "b" } // ERROR: falta return
+ match 1 { 1 => 2; 01 => 3 } // ERROR: clave 1 repetida
+ match 0 { -0 => 2; 0 => 3 } // ERROR: clave 0 repetida
+ match 10 { 1_0 => 2; 10i32 => 3 } // ERROR: clave 10 repetida
+ match "a" { "a" => 2; "a" => 3 } // ERROR: clave string:a repetida
+ match true { true => 2; true => 3; false => 4 } // ERROR: clave true repetida
+ match E.A { E.A => 2; E.A => 3; else => 4 } // ERROR: clave E.A repetida
+ match 1 { else => 2; else => 3 } // ERROR: else repetido
+ match E.A { Other.A => 1; else => 2 } // ERROR: esperaba E, llegó Other
+ match 1 { "a" => 1 } // ERROR: esperaba i32, llegó text
  key := 1
- switch 1 { key => 2 } // ERROR: debe ser un literal
- mismatch := switch true { true => 1; false => "x" } // ERROR: esperaba text, llegó i32
- novalue := switch true { true => stdo.line("x"); false => 2 } // ERROR: no devuelve nada
- missing: i32 = switch true { // ERROR: falta return
+ match 1 { key => 2 } // ERROR: debe ser un literal
+ mismatch := match true { true => 1; false => "x" } // ERROR: esperaba text, llegó i32
+ novalue := match true { true => stdo.line("x"); false => 2 } // ERROR: no devuelve nada
+ missing: i32 = match true { // ERROR: falta return
   true => { stdo.line("x") }
   false => 1
  }
- empty := switch true {
+ empty := match true {
   true => { return } // ERROR: necesita un valor
   false => 1
  }

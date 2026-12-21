@@ -42,7 +42,7 @@ main() {
  if err == nil { stdo.line(n + 1) }
  if#stop true { return#stop }
  #outer { defer#outer { stdo.line("done") }; return#outer }
- switch#pick 1 { 1 => { break#pick }; else => stdo.line("x") }
+ match#pick 1 { 1 => { break#pick }; else => stdo.line("x") }
  for#rows i in 0..2 { for j in 0..2 { defer#rows { stdo.line(j) } } }
  stdo.line(choose(2))
 }`)
@@ -100,12 +100,12 @@ func TestValuedBlockPartialReturnsAndDivergence(t *testing.T) {
 		{"scope_partial", `{ if true { return 1 } }`, ir.OptionalOf(ir.I32)},
 		{"if_partial", `if true { return 1 }`, ir.OptionalOf(ir.I32)},
 		{"for_partial", `for n in [1] { return n }`, ir.OptionalOf(ir.I32)},
-		{"switch_partial", `switch 1 { 1 => 4; else => {} }`, ir.OptionalOf(ir.I32)},
+		{"match_partial", `match 1 { 1 => 4; else => {} }`, ir.OptionalOf(ir.I32)},
 		{"scope_loop", `{ for {} }`, ir.Never},
 		{"scope_raise", `{ raise "failure" }`, ir.Never},
 		{"if_raises", `if true => raise "first" else => raise "second"`, ir.Never},
 		{"for_raise", `for { raise "failure" }`, ir.Never},
-		{"switch_raises", `switch true { true => raise "first"; false => raise "second" }`, ir.Never},
+		{"match_raises", `match true { true => raise "first"; false => raise "second" }`, ir.Never},
 		{"nested_return_then_loop", `{ { return# }; for {} }`, ir.Never},
 	}
 	for _, tc := range cases {
@@ -153,7 +153,7 @@ func TestFailureScopeAndFlowSafety(t *testing.T) {
 	cases := []struct{ src, want string }{
 		{`main() { x := { inner := 1; raise "x" } rescue(e) { return inner } }`, "inner no existe"},
 		{`main() { x:i32?=1; if x!=nil { { x=nil; raise "x" } rescue(e) { stdo.line(x+1) } } }`, "puede estar vacío"},
-		{`main() { s:="x"; switch true { true=>{ t:=s; raise "x" }; else=>{} } rescue(e) { stdo.line(s) } }`, "ya no tiene valor"},
+		{`main() { s:="x"; match true { true=>{ t:=s; raise "x" }; else=>{} } rescue(e) { stdo.line(s) } }`, "ya no tiene valor"},
 		{`main() { x:i32?=1; if x!=nil { defer { stdo.line(x+1) } } }`, "puede estar vacío"},
 		{`main() { x:i32?=1; if x!=nil { { defer { x=nil } }; stdo.line(x+1) } }`, "puede estar vacío"},
 		{`main() { partial: i32 = { if true { return 1 } }; infinite:i32={ for {} } }`, "falta return"},
@@ -219,7 +219,7 @@ main() {
 }
 
 func TestDeferredBoundaryAndLocalControl(t *testing.T) {
-	_, errs := checkedSource(t, `main() { defer { for i in 0..2 { break }; switch true { true=>{break};else=>{} }; x:={ return 1 };stdo.line(x);defer {stdo.line("ok")} } }`)
+	_, errs := checkedSource(t, `main() { defer { for i in 0..2 { break }; match true { true=>{break};else=>{} }; x:={ return 1 };stdo.line(x);defer {stdo.line("ok")} } }`)
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -235,7 +235,7 @@ func TestDeferredBoundaryAndLocalControl(t *testing.T) {
 
 func TestSwitchRescuePreservesBranchDivergence(t *testing.T) {
 	p, errs := checkedSource(t, `main() {
-  value := switch true { true => 1; false => 0 } rescue => 2
+  value := match true { true => 1; false => 0 } rescue => 2
   stdo.line(value)
  }`)
 	if len(errs) != 0 {

@@ -14,8 +14,8 @@ main() {
   if n == 1 { _outer := 2 } // ERROR: _outer ya existe
   _dato! := 1
   _dato := 2 // ERROR: _dato es fija (!)
-  x := switch 1 { 1 => { break }; else => 2 } // ERROR: un switch con resultado no admite break
-  y := switch#s 1 { 1 => { break#s }; else => 2 } // ERROR: un switch con resultado no admite break
+  x := match 1 { 1 => { break }; else => 2 } // ERROR: un match con resultado no admite break
+  y := match#s 1 { 1 => { break#s }; else => 2 } // ERROR: un match con resultado no admite break
   a,b := if stdi.line() != nil => 1,2 // ERROR: un if con varios resultados necesita else
   v,e := checked { if stdi.line() != nil { return 1 } } // ERROR: falta return: checked
   q,qe := checked { return 10 / 0 } // ERROR: división por cero

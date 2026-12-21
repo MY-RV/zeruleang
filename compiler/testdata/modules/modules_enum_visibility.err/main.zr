@@ -4,6 +4,6 @@ main() {
   stdo.line(P.Low.hidden()) // ERROR: prv
   stdo.line(P.Low.fileOnly()) // ERROR: loc
   P:privateNew() // ERROR: prv
-  switch P.Low { Other.Low => 1; Other.High => 2 } // ERROR: esperaba Priority
+  match P.Low { Other.Low => 1; Other.High => 2 } // ERROR: esperaba Priority
   wrong := P.Low == Other.Low // ERROR: no se comparan Priority y Priority
 }

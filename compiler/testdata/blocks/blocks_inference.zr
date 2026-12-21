@@ -10,7 +10,7 @@ main() {
  a := async { return if false => 8 } // WARNING: esta condición nunca se cumple
  aValue, _aErr := a.wait()
  stdo.line(aValue)
- s := switch 3 { 1 => (if false => 9); else => (if true => 10) } // WARNING: esta condición nunca se cumple // WARNING: esta condición siempre se cumple
+ s := match 3 { 1 => (if false => 9); else => (if true => 10) } // WARNING: esta condición nunca se cumple // WARNING: esta condición siempre se cumple
  stdo.line(s)
  b := { if false { return 11 } } // WARNING: esta condición nunca se cumple
  stdo.line(b)

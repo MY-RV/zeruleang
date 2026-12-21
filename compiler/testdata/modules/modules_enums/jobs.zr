@@ -1,5 +1,5 @@
 itn enum Priority { points: i32; Low = { points: 1 }; High = { points: 4 } }
-itn Priority.label(): text => switch this { Priority.Low => "low"; Priority.High => "high" }
+itn Priority.label(): text => match this { Priority.Low => "low"; Priority.High => "high" }
 itn Priority.score(): i32 => this.secret()
 prv Priority.secret(): i32 => this().points
 loc Priority.fileOnly(): text => "jobs"

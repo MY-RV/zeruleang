@@ -6,12 +6,12 @@ type Shape = Circle | Rect
 main() {
  s: Shape = Circle { n: 3 }
  for {
-  x : i32 = switch s { Circle => { break }; Rect => s.n } // ERROR: falta return
+  x : i32 = match s { Circle => { break }; Rect => s.n } // ERROR: falta return
   stdo.line(x)
   break
  }
- switch s { Circle => { s = Rect { n: 2 }; stdo.line(s.n) }; else => {} } // ERROR: préstamos incompatibles
+ match s { Circle => { s = Rect { n: 2 }; stdo.line(s.n) }; else => {} } // ERROR: préstamos incompatibles
 }
 partial(n: i32 | "none") {
- switch n { 1 => stdo.line("one"); "none" => stdo.line("none") } // ERROR: switch no cubre
+ match n { 1 => stdo.line("one"); "none" => stdo.line("none") } // ERROR: match no cubre
 }
