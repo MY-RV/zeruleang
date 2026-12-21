@@ -52,6 +52,7 @@ type functionContext struct {
 	yieldElem        ir.Type
 	refPrelude       []ir.Stmt
 	locks            []*ir.SharedAccess
+	ports            []portScope
 	deferringCall    *syntax.Call
 	refDeclaration   *syntax.Call
 	closures         map[*ir.Var][]*ir.Arrow
@@ -124,6 +125,7 @@ func (c *checker) captureChecker() *checker {
 	inner.functionContext = functionContext{
 		bodyContext:     newBodyContext(c.scope, c.st.copyForCapture()),
 		arrow:           &captureContext{outer: visible},
+		ports:           c.ports,
 		cloneOwner:      c.cloneOwner,
 		deferringCall:   c.deferringCall,
 		refDeclaration:  c.refDeclaration,

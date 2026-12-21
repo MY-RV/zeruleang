@@ -1,0 +1,21 @@
+struct Cuentas { a: i32, b: i32 }
+&Cuentas.depositar(n: i32) { this.b += n }
+
+cobrar(p: RefLock<&Cuentas>, n: i32) {
+  err := lock p {
+    p.v.a -= n
+    p.v.depositar(n)
+  }
+  if err != nil { raise err }
+}
+
+main() {
+  r := Ref:new(Cuentas { a: 10, b: 1 })
+  v := vref r
+  cobrar(r.write, 3)
+  lock r.write { r.write.v.b += 1 }
+  lock v.read { stdo.line("{v.read.v.a} {v.read.v.b}") }
+  n := Ref:new(1)
+  lock n.write { n.write.v = 5; n.write.v += 1 }
+  lock n.read { stdo.line(n.read.v) }
+}

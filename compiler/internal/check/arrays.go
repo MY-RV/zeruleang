@@ -127,7 +127,7 @@ func (c *checker) arrayCapability(x ir.Expr, p syntax.Pos) bool {
 			return false
 		}
 		if x.Type().Kind() == ir.KArray {
-			if view, _ := c.viewOf(x); view != nil && !throughExclusive(x) && !ir.ContainsExclusive(x.Type()) {
+			if view, _ := c.viewOf(x); view != nil && !lockedPlace(x) && !throughExclusive(x) && !ir.ContainsExclusive(x.Type()) {
 				c.arrayViewError(x, p)
 				return false
 			}

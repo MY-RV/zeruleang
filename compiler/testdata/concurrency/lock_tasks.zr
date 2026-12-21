@@ -1,0 +1,69 @@
+import { Atomic } from "zr:sync"
+
+sumar(r: Ref<i32>) {
+  err := lock(r.write:{v}) { v += 1 }
+  if err != nil { raise err }
+}
+
+leer(r: Ref<i32>): i32 {
+  n, err := lock r.read { return r.read.v }
+  if err != nil { raise err }
+  return n
+}
+
+main() {
+  r := Ref:new(0)
+  a := clone r
+  b := clone r
+  c := clone r
+  tarea := async sumar(a)
+  fibra := fiber {
+    lock b.write {
+      b.write.v += 1
+      intento := lock b.read { stdo.line("no entra") }
+      if intento == nil { raise "reentrada" }
+    }
+  }
+  hilo := thread sumar(c)
+  sumar(r)
+  lock r.read {
+    async {} rescue(e) { stdo.line(e) }
+  }
+  err := tarea.wait()
+  if err != nil { raise err }
+  fallo := fibra.wait()
+  if fallo != nil { raise fallo }
+  otro := hilo.wait()
+  if otro != nil { raise otro }
+  stdo.line(leer(r))
+  consultar := leer
+  stdo.line(consultar(r))
+  lock r.read { stdo.line(r.read.v) }
+
+  // La primera fibra conserva x esperando y. El callback que pide x
+  // debe seguir atendiendo la fibra en este mismo hilo.
+  x := Ref:new(1)
+  y := Ref:new(0)
+  paso := IRef:new(Atomic<i32>:new(0))
+  aviso := clone paso
+  libre := clone y
+  titular := thread {
+    lock libre.write {
+      aviso.v.set(1)
+      for aviso.v.get() == 1 {}
+    }
+  }
+  for paso.v.get() == 0 {}
+  copia := clone x
+  primera := fiber {
+    lock copia.write {
+      lock y.read { copia.write.v += 1 }
+    }
+  }
+  segunda := fiber {}
+  _ := segunda.wait()
+  paso.v.set(2)
+  stdo.line(consultar(x))
+  _ := primera.wait()
+  _ := titular.wait()
+}

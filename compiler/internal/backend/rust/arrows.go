@@ -64,7 +64,7 @@ func coerceBorrowedCallback(boxed, objectType string) string {
 
 func (e *emitter) functionReference(x *ir.FuncRef) string {
 	code := e.functionTarget(x)
-	if x.T.ReturnBorrow == nil && x.Func.ReturnBorrow == nil {
+	if !baseFunc(x.Func).LockWait && x.T.ReturnBorrow == nil && x.Func.ReturnBorrow == nil {
 		return code
 	}
 	var ps, args []string
@@ -74,6 +74,9 @@ func (e *emitter) functionReference(x *ir.FuncRef) string {
 		args = append(args, n)
 	}
 	call := "(" + code + ")(" + strings.Join(args, ", ") + ")"
+	if baseFunc(x.Func).LockWait {
+		call = e.blockOnCallback(call)
+	}
 	return "|" + strings.Join(ps, ", ") + "| " + e.adaptBorrowedResult(call, x.T.Ret, x.Func.ReturnBorrow, x.T.ReturnBorrow)
 }
 

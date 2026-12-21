@@ -5,8 +5,8 @@ borrow(c: i32[]) {
  task.wait()
 }
 main() {
- c := ref(Counter { n: 0 })
- lock(c) {
-   defer# { c.add() } // ERROR: no puede sobrevivir al lock
+ c := Ref:new(Counter { n: 0 })
+ lock(c.write:{v: valor}) {
+   defer# { valor.add() } // ERROR: no puede sobrevivir al lock
  }
 }

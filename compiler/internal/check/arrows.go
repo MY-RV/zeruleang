@@ -266,6 +266,10 @@ func (c *checker) ownClosure(a *ir.Arrow, policy copyPolicy, p syntax.Pos) {
 // Tasks and escaping closures take ownership at the same lexical capture boundary.
 func (c *checker) ownCapture(x ir.Expr, owner transferPurpose, p syntax.Pos) ir.Expr {
 	v := root(x)
+	if v != nil && (v.LockValue || hasLockLoan(c.st.viewLoans[v])) {
+		c.errf(p, "el préstamo de la captura no puede sobrevivir al lock; usa clone antes de capturarlo")
+		return x
+	}
 	if ir.ContainsExclusive(x.Type()) {
 		c.errf(p, "no se puede capturar %s en %s: contiene un préstamo exclusivo", x.Type(), owner.destination())
 		return x

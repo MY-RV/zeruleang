@@ -250,7 +250,7 @@ mod zr_rt {
     where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> {
         let task = receipt();
         let state = task.state.clone();
-        ::std::thread::spawn(move || { complete(state, execute(catch_future(body()))); });
+        ::std::thread::spawn(move || { complete(state, execute(::zrrt::task::__zr_task(catch_future(body())))); });
         task
     }
     pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
@@ -415,7 +415,7 @@ mod zr_rt {
     fn spawn<T, F, Fut>(body: F) -> Task<T>
     where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> + Send + 'static {
         queue_task(|state| Box::new(move || {
-            let future = Box::pin(async move { complete(state, catch_future(body()).await); });
+            let future = Box::pin(async move { complete(state, ::zrrt::task::__zr_task(catch_future(body())).await); });
             Arc::new(Runnable { state: Mutex::new(RunState { future: Some(future), notified: false }) }).poll();
         }))
     }
@@ -484,7 +484,7 @@ mod zr_rt {
     impl<Fut: Future + 'static> LaunchTask<Fut> for &Launch<Fut> where Fut::Output: Send + 'static {
         fn launch(self, body: impl FnOnce() -> Fut + Send + 'static) -> Task<Fut::Output> {
             queue_task(|state| Box::new(move || {
-                let future = async move { complete(state, catch_future(body()).await); };
+                let future = async move { complete(state, ::zrrt::task::__zr_task(catch_future(body())).await); };
                 if WorkerPool::SYNC_CALLBACKS {
                     // A synchronous wait must never strand a sibling on this thread.
                     execute(future);

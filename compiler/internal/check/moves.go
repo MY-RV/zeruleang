@@ -288,6 +288,12 @@ func (c *checker) consumePart(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Ex
 	return c.consumeMemory(x, to, p)
 }
 func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
+	if len(c.ports) > 0 && ir.IsOwned(x.Type()) {
+		if _, loans := c.viewOf(x); lockedPlace(x) || hasLockLoan(loans) {
+			c.errf(p, "no se puede mover el valor prestado por lock; usa clone")
+			return x
+		}
+	}
 	if projection := ir.HandleProjection(x); projection != nil && ir.IsOwned(x.Type()) {
 		c.errf(p, "no se puede mover el valor prestado de %s; usa clone", projectionName(projection))
 		return x
@@ -325,7 +331,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 			}
 		}
 	}
-	if to.escapes() {
+	if to.escapes() || to.kind == moveBlock && len(c.ports) > 0 && x.Type().Kind() == ir.KFunction {
 		c.escapeClosure(x, to.policy, p)
 	}
 	switch x := x.(type) {

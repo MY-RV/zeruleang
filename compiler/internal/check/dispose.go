@@ -238,7 +238,7 @@ func (c *checker) recordPlaceCleanup(t ir.Type, pos syntax.Pos, place fieldPlace
 }
 
 func (c *checker) recordLocalCleanup(v *ir.Var, pos syntax.Pos, exiting bool) {
-	if v.IsView || v.Borrowed || v.Param && v.Mode != "*" || c.st.initialization[v] == unassigned {
+	if exiting && v.LockValue || v.IsView || v.Borrowed || v.Param && v.Mode != "*" || c.st.initialization[v] == unassigned {
 		return
 	}
 	c.recordPlaceCleanup(v.Type, pos, fieldPlace{v, ""}, exiting)

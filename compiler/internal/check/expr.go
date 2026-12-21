@@ -406,7 +406,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.LockExpr:
 		return c.lockExpr(e, want, true)
 	case *syntax.LockDestructure:
-		c.errf(e.Pos, "todavía no: desarmar un destino de lock con :{…}; faltan las portillas")
+		c.errf(e.Pos, "el desarme :{…} va directamente en el destino de lock")
 		return bad
 	case *syntax.AddressExpr:
 		return c.address(e)
@@ -1283,7 +1283,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		if field := structField(x); field != nil && field.Field.Optional && mode == "*" {
 			return c.consume(x, callArgument(fn.Name), p)
 		}
-		if mode == "&" && ir.IsCopy(x.Type()) && (fn.Extension && x == recv || ir.HandleProjection(x) != nil) {
+		if mode == "&" && ir.IsCopy(x.Type()) && (fn.Extension && x == recv || ir.HandleProjection(x) != nil || lockedPlace(x)) {
 			c.mutable(x, p)
 			return x
 		}

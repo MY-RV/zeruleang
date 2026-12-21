@@ -69,12 +69,63 @@ func InferWaits(p *Program) {
 		}
 	}
 	callbacks.markAtomicWaits()
+	inferLockWaits(p)
 }
+
+// La adquisición puede suspender a la tarea, pero no cuenta como una
+// espera externa dentro de otro lock. Las firmas de protocolos, interfaces
+// y callbacks síncronos conservan su ABI y conducen la espera en su hilo.
+func inferLockWaits(p *Program) {
+	fixed := map[*Func]bool{}
+	fix := func(f *Func) {
+		for f != nil && f.Origin != nil {
+			f = f.Origin
+		}
+		fixed[f] = true
+	}
+	for _, i := range p.Interfaces {
+		for _, methods := range i.MethodSets {
+			for _, m := range methods {
+				fix(m)
+			}
+		}
+	}
+	var locks []*Lock
+	light := false
+	for _, f := range p.Funcs {
+		Walk(f.Body, func(node any) bool {
+			switch x := node.(type) {
+			case *Task:
+				light = light || !x.Thread
+			case *Lock:
+				if x.Target != nil && !x.Target.Frozen {
+					locks = append(locks, x)
+				}
+			}
+			return true
+		})
+	}
+	if !light || len(locks) == 0 {
+		return
+	}
+	for _, l := range locks {
+		l.Suspend = true
+	}
+	for changed := true; changed; {
+		changed = false
+		for _, f := range p.Funcs {
+			if f.Origin == nil && !f.Waits && !f.LockWait && !fixed[f] && !f.Protocol && !(f.Name == "next" && f.Owner != nil) && Waits(f.Body) {
+				f.LockWait, changed = true, true
+			}
+		}
+	}
+}
+
 func FuncWaits(f *Func) bool {
 	if f.Origin != nil {
 		return FuncWaits(f.Origin)
 	}
-	return f.Waits
+	return f.Waits || f.LockWait
 }
 func Waits(root any) bool {
 	return walkWaits(root, FuncWaits, nil)
@@ -198,6 +249,8 @@ func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
 			return false
 		case *Arrow, *Generator:
 			return false
+		case *Lock:
+			waits = waits || invokes == nil && x.Suspend
 		case *IterableCall:
 			if LazyCursorElem(x.X.Type()) != nil {
 				waits = true

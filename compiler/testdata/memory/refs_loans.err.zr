@@ -2,6 +2,6 @@ struct Inner { n: i32 }
 struct State { a: Inner; b: Inner }
 change(a: &Inner, n: i32) { a.n += n }
 main() {
- r := ref(State { a: Inner { n: 1 }, b: Inner { n: 2 } })
- lock(r) { change(r.a, r.a.n) } // ERROR: préstamo
+ r := Ref:new(State { a: Inner { n: 1 }, b: Inner { n: 2 } })
+ lock(r.write:{v}) { change(v.a, r.write.v.a.n) } // ERROR: préstamo
 }

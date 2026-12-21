@@ -234,9 +234,71 @@ impl<T> Ref<T> {
         Arc::ptr_eq(self.boxed(), other.boxed())
     }
 
+    #[doc(hidden)]
+    pub fn __zr_lock(&self, mode: Mode) -> Result<Permit<'_, T>, &'static str> {
+        self.boxed().lock(mode)
+    }
+
+    #[doc(hidden)]
+    pub async fn __zr_lock_async(&self, mode: Mode) -> Result<Permit<'_, T>, &'static str> {
+        self.boxed().lock_async(mode).await
+    }
+}
+
+impl<T> WriteLock<T> {
+    fn boxed(&self) -> &RefBox<T> {
+        match &self.read.0 {
+            Source::Shared(b) => b,
+            Source::Frozen(_) => unreachable!("solo Ref ofrece escritura"),
+        }
+    }
+
+    pub fn __zr_lock(&self) -> Result<Permit<'_, T>, &'static str> {
+        self.boxed().lock(Mode::Write)
+    }
+
+    pub async fn __zr_lock_async(&self) -> Result<Permit<'_, T>, &'static str> {
+        self.boxed().lock_async(Mode::Write).await
+    }
+}
+
+// La misma portilla sirve para ambas procedencias. En la congelada solo
+// adaptamos la vista a Seen, sin consultar la tarea ni tomar una palabra.
+#[doc(hidden)]
+pub enum ReadPermit<'a, T> {
+    Shared(Permit<'a, T>),
+    Frozen(RefCell<&'a T>),
+}
+
+impl<T> ReadPermit<'_, T> {
+    pub fn __zr_get(&self) -> Seen<'_, T> {
+        match self {
+            Self::Shared(permit) => permit.__zr_get(),
+            Self::Frozen(value) => Seen::map(value.borrow(), |v| *v),
+        }
+    }
+}
+
+impl<T> RefLock<T> {
+    pub fn __zr_lock(&self) -> Result<ReadPermit<'_, T>, &'static str> {
+        match &self.0 {
+            Source::Shared(b) => b.lock(Mode::Read).map(ReadPermit::Shared),
+            Source::Frozen(b) => Ok(ReadPermit::Frozen(RefCell::new(b))),
+        }
+    }
+
+    pub async fn __zr_lock_async(&self) -> Result<ReadPermit<'_, T>, &'static str> {
+        match &self.0 {
+            Source::Shared(b) => b.lock_async(Mode::Read).await.map(ReadPermit::Shared),
+            Source::Frozen(b) => Ok(ReadPermit::Frozen(RefCell::new(b))),
+        }
+    }
+}
+
+impl<T> RefBox<T> {
     fn try_lock(&self, mode: Mode, waited: bool) -> Result<Option<Permit<'_, T>>, &'static str> {
         let task = task::current();
-        let boxed = self.boxed();
+        let boxed = self;
         if !task.try_take(boxed.addr(), || boxed.word.try_acquire(mode, waited))? {
             return Ok(None);
         }
@@ -250,12 +312,11 @@ impl<T> Ref<T> {
     }
 
     /// Solo para el camino bloqueante de un hilo dedicado.
-    #[doc(hidden)]
-    pub fn __zr_lock(&self, mode: Mode) -> Result<Permit<'_, T>, &'static str> {
+    fn lock(&self, mode: Mode) -> Result<Permit<'_, T>, &'static str> {
         if let Some(permit) = self.try_lock(mode, false)? {
             return Ok(permit);
         }
-        let word = &self.boxed().word;
+        let word = &self.word;
         let _queued = word.queue(mode);
         let mut checks = 0;
         loop {
@@ -267,12 +328,11 @@ impl<T> Ref<T> {
     }
 
     /// Para async y fiber. Solo la espera puede migrar, nunca el permiso.
-    #[doc(hidden)]
-    pub async fn __zr_lock_async(&self, mode: Mode) -> Result<Permit<'_, T>, &'static str> {
+    async fn lock_async(&self, mode: Mode) -> Result<Permit<'_, T>, &'static str> {
         if let Some(permit) = self.try_lock(mode, false)? {
             return Ok(permit);
         }
-        let word = &self.boxed().word;
+        let word = &self.word;
         let _queued = word.queue(mode);
         let mut checks = 0;
         loop {
@@ -418,6 +478,26 @@ mod tests {
     }
 
     #[test]
+    fn permisos_por_portilla() {
+        let r = Ref::__zr_new(1);
+        let v = r.__zr_view();
+        {
+            let write = r.__zr_write().__zr_lock().unwrap();
+            *write.__zr_get_mut() += 2;
+            assert!(v.__zr_read().__zr_lock().is_err());
+        }
+        let read = v.__zr_read().__zr_lock().unwrap();
+        assert_eq!(*read.__zr_get(), 3);
+        assert!(r.__zr_write().__zr_lock().is_err());
+
+        let i = IRef::__zr_new(4);
+        let view = i.__zr_view();
+        let a = view.__zr_read().__zr_lock().unwrap();
+        let b = i.__zr_read().__zr_lock().unwrap();
+        assert!(std::ptr::eq(&*a.__zr_get(), &*b.__zr_get()));
+    }
+
+    #[test]
     fn una_caja_que_guarda_otra_manija() {
         let a = Ref::__zr_new(5);
         let b = a.clone();
@@ -468,7 +548,7 @@ mod tests {
             drop(p);
             drop(b);
             assert_eq!(lock::waiting(&r.boxed().word), 0);
-            assert!(r.try_lock(Mode::Write, false).unwrap().is_some());
+            assert!(r.boxed().try_lock(Mode::Write, false).unwrap().is_some());
         }
     }
 }

@@ -36,6 +36,10 @@ func TestRefsRuntimes(t *testing.T) {
 	testRefFixtures(t, "memory/refs", "memory/refs_values", "memory/refs_access", "concurrency/v0_lock_tuple")
 }
 
+func TestPortLockTasks(t *testing.T) {
+	testRefFixtures(t, "concurrency/lock_tasks")
+}
+
 func TestRefsDeadlockBetweenThreads(t *testing.T) {
 	testRefFixtures(t, "concurrency/v0_lock_deadlock")
 }

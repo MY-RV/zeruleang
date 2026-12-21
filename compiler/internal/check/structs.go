@@ -148,7 +148,11 @@ func (c *checker) placeExpr(e syntax.Expr) ir.Expr {
 		if e.Optional {
 			return c.optionalField(e)
 		}
-		return c.refinedField(c.field(e, false))
+		x := c.field(e, false)
+		if ref, ok := x.(*ir.VarRef); ok && ref.Var.LockValue {
+			return c.refineLocal(ref.Var)
+		}
+		return c.refinedField(x)
 	default:
 		return c.expr(e, ir.Invalid)
 	}
@@ -197,6 +201,20 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 }
 
 func (c *checker) structField(x ir.Expr, s *ir.Struct, f *ir.Field, p syntax.Pos, read bool) ir.Expr {
+	if ir.HandleName(s) == "RefLock" {
+		for i := len(c.ports) - 1; i >= 0; i-- {
+			port := c.ports[i]
+			if ir.SameSharedKey(port.Port, x) {
+				v := port.Value
+				if read {
+					c.capture(v, "")
+					c.checkLoans(v, "", "", p)
+					return c.refineLocal(v)
+				}
+				return &ir.VarRef{Var: v}
+			}
+		}
+	}
 	if c.needsLock(s, p) {
 		return bad
 	}
@@ -309,6 +327,10 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 	_, hasLoan := c.st.viewLoans[v]
 	if v.IsView && !v.MutableView && (!v.InitiallyOwned || hasLoan) {
 		c.errf(p, "%s es una vista de lectura; usa clone para modificarla", v.Name)
+		return false
+	}
+	if v.LockValue && v.Mode == "" {
+		c.errf(p, "el permiso de lectura de lock no permite modificar ni prestar con &")
 		return false
 	}
 	if v.Borrowed || v.Param && v.Mode == "" {

@@ -130,7 +130,7 @@ func (e *plan) scan(p *ir.Program) {
 			typ(t.Len)
 		case *ir.Struct:
 			if ir.IsHandleType(t) {
-				e.needsZrrt = true
+				e.needsZrrt, e.usesHandles = true, true
 				for _, arg := range t.Args {
 					typ(arg)
 				}
@@ -235,7 +235,12 @@ func (e *plan) scan(p *ir.Program) {
 		case *ir.SharedAccess:
 			expr(x.Key)
 		case *ir.Lock:
-			e.usesRefs, e.usesRuntime = true, true
+			if x.Target != nil {
+				expr(x.Target.Port)
+				variable(x.Target.Value)
+			} else {
+				e.usesRefs, e.usesRuntime = true, true
+			}
 			for _, access := range x.Accesses {
 				expr(access)
 			}

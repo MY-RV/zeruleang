@@ -886,7 +886,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 								break
 							}
 						}
-					} else if !value.RustCallback && ir.FuncWaits(value.Func) {
+					} else if !value.RustCallback && methodOrigin(value.Func).Waits {
 						c.errf(syntax.Pos{Line: value.Line, Col: value.Col}, "todavía no: valor de función que espera; llama la función por su nombre")
 					}
 				}

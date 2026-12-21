@@ -354,6 +354,10 @@ func (c *checker) facts(e syntax.Expr, truth bool) {
 }
 func (c *checker) fieldPresence(sel *syntax.Selector, present bool) {
 	x := c.field(sel, false)
+	if ref, ok := x.(*ir.VarRef); ok && ref.Var.LockValue {
+		c.presence(&syntax.Ident{Name: ref.Var.Name, Pos: sel.Pos}, present)
+		return
+	}
 	f, ok := x.(*ir.FieldRef)
 	if !ok || f.Type().Kind() != ir.KOptional {
 		return

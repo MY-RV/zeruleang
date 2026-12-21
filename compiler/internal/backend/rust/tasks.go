@@ -99,6 +99,10 @@ func (e *emitter) taskSupport() {
 		"$LOCAL_JOBS", localJobs, "$LOCAL_STEP", localStep, "$CAN_RETIRE", canRetire,
 		"$DRAIN", drain, "$STOP", stop, "$LEAVE", leave, "$PARK", park, "$COMBINERS", combiners,
 	).Replace(taskRuntime)
+	if e.usesHandles {
+		// Una identidad por futuro raíz, restaurada después de cada poll.
+		code = strings.ReplaceAll(code, "catch_future(body())", "::zrrt::task::__zr_task(catch_future(body()))")
+	}
 	code = strings.ReplaceAll(code, "$ERROR", "super::"+e.errorType)
 	finishedField, finishedInit, finishedAssign := "", "", ""
 	if e.usesTimedWait {

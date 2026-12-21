@@ -137,7 +137,7 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 			base = x.X
 		}
 		if base != nil {
-			if b, origins := c.viewOf(base); b != nil && (extendedViewType(x.Type()) || hasCaptureLoan(origins) || hasFrozenLoan(origins) ||
+			if b, origins := c.viewOf(base); b != nil && (extendedViewType(x.Type()) || hasCaptureLoan(origins) || hasFrozenLoan(origins) || hasLockLoan(origins) ||
 				throughExclusive(x) || ir.ContainsExclusive(x.Type()) || !ir.ContainsExclusive(base.Type()) && hasExclusiveOrigin(origins)) {
 				loans := slices.Clone(origins)
 				if b.Mixed {
@@ -159,6 +159,9 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 	if c.fn != nil && x != nil && ir.IsOwned(x.Type()) {
 		// Preserve direct borrowed inputs and their projections through local aliases.
 		if v, path := place(x); v != nil {
+			if v.LockValue && implicitViewType(x.Type()) {
+				return &ir.BorrowResult{}, []loan{{v: v, path: path}}
+			}
 			// Guardar la proyección en otro nombre presta el dato. La
 			// escritura directa sigue comprobando el permiso de la raíz.
 			if projection := ir.HandleProjection(x); projection != nil && projection.Field.Name == "v" && implicitViewType(x.Type()) {
@@ -295,6 +298,12 @@ func (c *checker) callView(x *ir.Call, b *ir.BorrowResult) (*ir.BorrowResult, []
 		} else if param.Generic && genericViewTemporary(input) {
 			loans = append(loans, loan{})
 		} else if source, deps := c.viewOf(input); source != nil {
+			if b.Mutable && hasLockLoan(deps) {
+				deps = slices.Clone(deps)
+				for i := range deps {
+					deps[i].mode = "&"
+				}
+			}
 			loans = append(loans, deps...)
 			if source.Mutable {
 				if ref, ok := input.(*ir.VarRef); ok {
@@ -367,6 +376,9 @@ func (c *checker) callLoans(x ir.Expr, pos syntax.Pos, field int, loans []loan) 
 	default:
 		return loans
 	}
+	if hasLockLoan(loans) {
+		return loans
+	}
 	loans = slices.Clone(loans)
 	for i := range loans {
 		if !loans[i].capture {
@@ -380,6 +392,10 @@ func (c *checker) callLoans(x ir.Expr, pos syntax.Pos, field int, loans []loan) 
 // after a temporary or a nested lexical owner has gone away.
 func (c *checker) keepReturnedView(v *ir.Var, x ir.Expr, pos syntax.Pos) ir.Expr {
 	b, loans := c.viewOf(x)
+	if hasLockLoan(loans) && c.viewEscapes(v, loans) {
+		c.errf(pos, "la vista no puede sobrevivir al lock; usa clone")
+		return x
+	}
 	if b == nil || b.Mutable {
 		return x
 	}
@@ -408,6 +424,17 @@ func (c *checker) viewEscapes(v *ir.Var, loans []loan) bool {
 		// Una vista de una global depende del préstamo temporal de la celda.
 		if l.v == nil || l.v.Global != nil {
 			return true
+		}
+		if l.v.LockValue && v != nil {
+			// Un destino declarado antes del permiso sobreviviría a su préstamo.
+			for s := c.scope; s != nil; s = s.parent {
+				if info := s.vars[v.Name]; info != nil && info.v == v {
+					break
+				}
+				if info := s.vars[l.v.Name]; info != nil && info.v == l.v {
+					return true
+				}
+			}
 		}
 		if v == nil || c.varScopes[l.v] == c.varScopes[v] {
 			continue
@@ -510,6 +537,10 @@ func (c *checker) keepGroupFields(x ir.Expr, vars []*ir.Var, pos syntax.Pos) ir.
 		}
 		_, loans := c.callView(call, field)
 		if c.viewCopies[viewCopySite{c.cloneOwner, pos, i}] || c.viewEscapes(dest, loans) {
+			if hasLockLoan(loans) {
+				c.errf(pos, "la vista no puede sobrevivir al lock; usa clone")
+				continue
+			}
 			if fields == nil {
 				fields = slices.Clone(call.Func.ReturnBorrow.Fields)
 			}
@@ -615,6 +646,10 @@ func (c *checker) returnedView(x ir.Expr, pos syntax.Pos, prepared bool) (ir.Exp
 
 func (c *checker) returnSources(b *ir.BorrowResult, loans []loan, pos syntax.Pos, t ir.Type) *ir.BorrowResult {
 	if b == nil {
+		return nil
+	}
+	if hasLockLoan(loans) {
+		c.errf(pos, "la vista no puede sobrevivir al lock; usa clone")
 		return nil
 	}
 	result := &ir.BorrowResult{Static: len(loans) == 0, Mixed: b.Mixed}

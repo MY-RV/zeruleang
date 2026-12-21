@@ -49,6 +49,7 @@ type Func struct {
 	ReturnsAwaitableSend bool          // returned callback can suspend in a Send future
 	ReturnsAwaitable     bool          // ABI of a returned function value
 	Waits                bool
+	LockWait             bool // solo puede suspender al adquirir una portilla
 	TypeParams           []*TypeParam
 	Origin               *Func
 	TypeArgs             []Type
@@ -79,6 +80,7 @@ func (g *Global) DeclModule() *Module { return g.Module }
 func (g *Global) Visibility() string  { return g.Vis }
 
 type Var struct {
+	LockValue       bool // lugar prestado durante el cuerpo de lock
 	MemoryBacked    bool // el almacenamiento lo proporciona una Memory prestada
 	Global          *Global
 	AddressParam    bool // la función necesita la dirección del valor, no solo su vista

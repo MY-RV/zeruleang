@@ -1,0 +1,17 @@
+struct Cuentas { a: i32, b: i32 }
+
+total(p: RefLock<Cuentas>): i32 {
+  n, err := lock p { return p.v.a + p.v.b }
+  if err != nil { raise err }
+  return n
+}
+
+main() {
+  r := Ref:new(Cuentas { a: 2, b: 3 })
+  i := iref Cuentas { a: 7, b: 4 }
+  v := vref r
+  stdo.line(total(r.read))
+  stdo.line(total(v.read))
+  stdo.line(total(i.read))
+  lock(r.read) stdo.line(r.read.v.b)
+}

@@ -153,6 +153,9 @@ func (e *emitter) sharedCall(call *ir.Call, c ctx) (string, bool) {
 }
 
 func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
+	if l.Target != nil {
+		return e.portLock(l, c)
+	}
 	code := e.buffered(func() {
 		exit := e.fresh("acquire")
 		e.line("'%s: {", exit)
@@ -241,17 +244,99 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 		}
 		priorAsync := e.async
 		e.async = false // Even rescue must use a synchronous catch while holding a guard.
-		if l.Value {
-			e.line("::std::result::Result::<_, %s>::Ok({", e.errorName())
-			e.ind++
-			e.rescueValue(l.Body, l.T, l.Label)
-			e.ind--
-			e.line("})")
-		} else {
-			e.stmt(l.Body)
-		}
+		e.lockBody(l)
 		e.async = priorAsync
 		e.sharedLocks = old
+		e.ind--
+		e.line("}")
+	})
+	return e.valueAdapt(strings.TrimSpace(code), l.Type(), c)
+}
+
+func (e *emitter) lockBody(l *ir.Lock) {
+	if l.Value {
+		e.line("::std::result::Result::<_, %s>::Ok({", e.errorName())
+		e.ind++
+		e.rescueValue(l.Body, l.T, l.Label)
+		e.ind--
+		e.line("})")
+	} else {
+		e.stmt(l.Body)
+	}
+}
+
+// El permiso guarda la caja. Un solo re-préstamo de Held permite separar
+// campos hermanos y deja a Rust terminar cada préstamo en su último uso.
+func (e *emitter) portLock(l *ir.Lock, c ctx) string {
+	if rescue := l.Body.Rescue; rescue != nil {
+		// La guarda debe destruirse al cruzar el límite del fallo, antes
+		// de que el manejador vuelva a intentar tomar la misma portilla.
+		body, inner := *l.Body, *l
+		body.Rescue, inner.Body = nil, &body
+		code := e.buffered(func() {
+			e.line("{")
+			e.ind++
+			e.protected(l.Type(), func() {
+				e.line("%s", e.portLock(&inner, natural))
+			}, func(payload string) {
+				e.line("let %s = crate::%s::caught_error(%s);", rescueBinding(rescue.Error.Name), e.runtime, payload)
+				handler := *l
+				handler.Body = rescue.Body
+				e.lockBody(&handler)
+			})
+			e.ind--
+			e.line("}")
+		})
+		return e.valueAdapt(strings.TrimSpace(code), l.Type(), c)
+	}
+	t := l.Target
+	code := e.buffered(func() {
+		exit, view := e.fresh("acquire"), e.fresh("locked")
+		e.line("'%s: {", exit)
+		e.ind++
+		// La manija puede ser temporal. La referencia prolonga su vida sin
+		// duplicar el Arc ni volver a evaluar la expresión de la cabecera.
+		key := e.fresh("port")
+		if f, ok := t.Port.(*ir.FieldRef); ok && ir.IsHandleType(f.X.Type()) {
+			e.line("let %s = &(%s);", key, e.readPlace(f.X))
+			if !t.Frozen {
+				e.line("let %s = %s.__zr_%s();", key, key, f.Field.Name)
+			}
+		} else {
+			e.line("let %s = &(%s);", key, e.readPlace(t.Port))
+		}
+		if t.Frozen {
+			e.line("let %s = %s.__zr_get();", view, key)
+		} else {
+			permit := e.fresh("permit")
+			acquire := key + ".__zr_lock()"
+			if e.usesTasks {
+				future := key + ".__zr_lock_async()"
+				if e.async {
+					acquire = future + ".await"
+				} else {
+					acquire = e.blockOnCallback(future)
+				}
+			}
+			failure := "break '" + exit
+			if l.Value {
+				failure += " ::std::result::Result::Err(" + e.basicError(e.stringType+"::from(msg)") + ")"
+			}
+			e.line("let %s = match %s { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => %s };", permit, acquire, failure)
+			if t.Write {
+				e.line("let %s = &mut *%s.__zr_get_mut();", view, permit)
+			} else {
+				e.line("let %s = &*%s.__zr_get();", view, permit)
+			}
+		}
+		prior := e.async
+		// Solo otra adquisición puede suspender aquí. Al conservar un
+		// Permit local el ejecutor elige su variante de futuro no Send.
+		e.async = prior && ir.Waits(l.Body)
+		e.captureNames[t.Value] = "(*" + view + ")"
+		e.lockBody(l)
+		delete(e.captureNames, t.Value)
+		e.async = prior
 		e.ind--
 		e.line("}")
 	})

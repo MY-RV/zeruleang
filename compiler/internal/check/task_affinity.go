@@ -194,6 +194,16 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 			scan(st)
 		}
 		return
+	case *ir.Lock:
+		if x.Target != nil {
+			scan(x.Body)
+			delete(live, x.Target.Value)
+			if x.Suspend {
+				a.suspend(x, "lock", live, append(held, x.Target.Port), frame)
+			}
+			scan(x.Target.Port)
+			return
+		}
 	case *ir.Defer:
 		for _, input := range slices.Backward(x.Inputs) {
 			scan(input)

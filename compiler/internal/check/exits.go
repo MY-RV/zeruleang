@@ -408,7 +408,7 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 			return c.deferStmt(&copy)
 		}
 	}
-	if len(c.locks) > 0 && (s.Function || s.Label != "") {
+	if c.inLock() && (s.Function || s.Label != "") {
 		c.errf(s.Pos, "el préstamo de defer no puede sobrevivir al lock; registra defer dentro del candado sin #")
 	}
 	target := c.blockScopes[len(c.blockScopes)-1]

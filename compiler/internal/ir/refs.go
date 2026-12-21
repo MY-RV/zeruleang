@@ -95,7 +95,17 @@ type SharedAssign struct {
 
 func (*SharedAssign) isStmt() {}
 
+// La portilla identifica la caja y su modo. Las proyecciones interiores
+// parten de Value, tanto por .v como por el nombre del desarme.
+type LockTarget struct {
+	Port          Expr
+	Value         *Var
+	Write, Frozen bool
+}
+
 type Lock struct {
+	Target    *LockTarget
+	Suspend   bool
 	Accesses  []*SharedAccess
 	Line, Col int
 	Body      *Block
@@ -118,6 +128,18 @@ func SameSharedKey(a, b Expr) bool {
 	case *VarRef:
 		b, ok := b.(*VarRef)
 		return ok && a.Var == b.Var
+	case *Unwrap:
+		b, ok := b.(*Unwrap)
+		return ok && SameSharedKey(a.X, b.X)
+	case *Index:
+		b, ok := b.(*Index)
+		if !ok || !SameSharedKey(a.X, b.X) {
+			return false
+		}
+		// Un índice calculado podría cambiar entre la cabecera y el uso.
+		i, left := a.At.(*Const)
+		j, right := b.At.(*Const)
+		return left && right && i.T == j.T && i.Text == j.Text
 	case *SharedAccess:
 		b, ok := b.(*SharedAccess)
 		return ok && SharedRelation(a, b) == SharedEqual

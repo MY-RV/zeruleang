@@ -19,6 +19,11 @@ type fieldPlace struct {
 
 func root(x ir.Expr) *ir.Var { v, _ := place(x); return v }
 
+func lockedPlace(x ir.Expr) bool {
+	v := root(x)
+	return v != nil && v.LockValue
+}
+
 // Incluso el dueño de Caja<&T> solo tiene prestado el valor tras el campo.
 func throughExclusive(x ir.Expr) bool {
 	switch x := x.(type) {

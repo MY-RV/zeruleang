@@ -83,10 +83,12 @@ func (c *checker) blockWithUnsafe(b *syntax.Block, frame *unsafeFrame) *ir.Block
 		c.st = failed
 		bodyScope := c.scope
 		c.scope = bodyScope.parent
+		restore := c.enterLockRescue()
 		c.push()
 		e := c.declare(b.Rescue.Name, b.Rescue.Pos, c.errorType, true)
 		out.Rescue = &ir.Rescue{Error: e, Body: c.block(b.Rescue.Body)}
 		c.pop()
+		restore()
 		c.scope = bodyScope
 		c.st = merge(normal, c.st)
 	}
@@ -102,6 +104,10 @@ var assignOps = map[syntax.Kind]string{
 func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 	switch s := s.(type) {
 	case *syntax.YieldStmt:
+		if c.inLock() {
+			c.errf(s.Pos, "dentro de lock no se puede hacer yield; suelta el permiso primero")
+			return nil
+		}
 		if c.yieldElem == nil || c.deferDepth > 0 {
 			c.errf(s.Pos, "yield solo se usa en un cuerpo Yield<T>, fuera de defer")
 			return nil
@@ -562,6 +568,8 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	}
 	op := assignOps[s.Op]
 	switch {
+	case vi.v.LockValue && vi.v.Mode == "":
+		c.errf(id.Pos, "el permiso de lectura de lock no permite modificar ni prestar con &")
 	case vi.v.Param && !(c.fn != nil && vi.v == c.fn.Receiver && vi.v.Mode == "&"):
 		c.errf(id.Pos, "%s es un parámetro (préstamo); no se reasigna", id.Name)
 	case vi.fixed && (op != "=" || init != unassigned):
@@ -598,7 +606,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	if op == "=" {
 		val = c.keepReturnedView(vi.v, val, s.Value.ExprPos())
 		view, _ := c.viewOf(val)
-		if vi.v.Global == nil && !vi.v.IsView && view != nil && !view.Mutable && !vi.v.Param {
+		if !vi.v.LockValue && vi.v.Global == nil && !vi.v.IsView && view != nil && !view.Mutable && !vi.v.Param {
 			vi.v.InitiallyOwned, vi.v.MixedView = true, true
 		}
 		if vi.v.Global != nil && view != nil {

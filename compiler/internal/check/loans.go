@@ -17,6 +17,15 @@ type loan struct {
 	path, mode   string
 }
 
+func hasLockLoan(loans []loan) bool {
+	for _, l := range loans {
+		if l.v != nil && l.v.LockValue {
+			return true
+		}
+	}
+	return false
+}
+
 func hasFrozenLoan(loans []loan) bool {
 	for _, l := range loans {
 		if l.frozen {

@@ -1,0 +1,19 @@
+struct Parte { n: i32 }
+struct Datos { a: Parte, b: Parte, xs: i32[] }
+
+mover(a: &Parte, b: &Parte) { a.n -= 1; b.n += 1 }
+tomar(p: *Parte) { stdo.line(p.n) }
+primero(xs: i32[]): i32[] => xs[..1]
+
+main() {
+  r := Ref:new(Datos { a: Parte { n: 8 }, b: Parte { n: 1 }, xs: [4] })
+  lock(r.write:{v: d}) {
+    mover(d.a, r.write.v.b)
+    tomar(clone d.b)
+    vista := primero(d.xs)
+    stdo.line(vista[0])
+    d.xs.push(5)
+    defer { d.a.n += 1 }
+  }
+  lock(r.read:{v}) { stdo.line("{v.a.n} {v.b.n} {v.xs.len()}") }
+}

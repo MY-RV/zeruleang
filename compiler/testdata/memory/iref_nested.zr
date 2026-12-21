@@ -1,14 +1,18 @@
-struct Config { nombre: text, visitas: Ref<i32> }
+struct Contador { n: i32 }
+struct Config { nombre: text, visitas: Ref<Contador> }
 struct Perfil { config: IRef<Config> }
 
-portilla(p: RefLock<&i32>) { stdo.line("escritura") }
+portilla(p: RefLock<&Contador>) { stdo.line("escritura") }
 mostrar(perfil: IRef<Perfil>) {
   stdo.line(perfil.v.config.v.nombre)
   portilla(perfil.v.config.v.visitas.write)
 }
 
 main() {
-  config := iref Config { nombre: "zerulean", visitas: Ref:new(0) }
+  config := iref Config { nombre: "zerulean", visitas: Ref:new(Contador { n: 0 }) }
   perfil := iref Perfil { config }
   mostrar(perfil)
+  err := lock(perfil.v.config.v.visitas.write:{v: c}) { c.n += 1 }
+  if err != nil { raise err }
+  lock perfil.v.config.v.visitas.read { stdo.line(perfil.v.config.v.visitas.read.v.n) }
 }

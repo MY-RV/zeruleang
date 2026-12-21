@@ -1,0 +1,22 @@
+struct Parte { n: i32 }
+struct Datos { a: Parte, b: Parte, xs: i32[] }
+
+tomar(d: *Datos) {}
+tomarParte(p: *Parte) {}
+mover(a: &Parte, b: &Parte) {}
+primero(xs: i32[]): i32[] => xs[..1]
+
+main() {
+  r := Ref:new(Datos { a: Parte { n: 8 }, b: Parte { n: 1 }, xs: [4] })
+  lock(r.write:{v}) {
+    tomar(v) // ERROR: no se puede mover el valor prestado por lock
+    tomarParte(r.write.v.a) // ERROR: no se puede mover el valor prestado por lock
+    f := tomarParte
+    f(v.b) // ERROR: no se puede mover el valor prestado por lock
+    mover(v.a, r.write.v.a) // ERROR: préstamo
+    vista := primero(v.xs)
+    r.write.v.xs.push(2) // ERROR: vista prestada activa
+    stdo.line(vista[0])
+    r = Ref:new(Datos { a: Parte { n: 1 }, b: Parte { n: 2 }, xs: [3] }) // ERROR: préstamo activo
+  }
+}

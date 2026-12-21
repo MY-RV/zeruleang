@@ -28,6 +28,7 @@ type plan struct {
 	usesErasedUTF      bool
 	usesIterator       bool
 	usesRefs           bool
+	usesHandles        bool
 	usesTasks          bool
 	usesAsyncTasks     bool
 	usesFibers         bool

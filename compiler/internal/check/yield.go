@@ -69,6 +69,10 @@ func (c *checker) generator(body *syntax.Block, t *ir.Yield, pos syntax.Pos) ir.
 			continue
 		}
 		seen[v] = true
+		if v.LockValue || hasLockLoan(c.st.viewLoans[v]) {
+			c.errf(pos, "el préstamo del iterador no puede sobrevivir al lock")
+			continue
+		}
 		out.Captures = append(out.Captures, v)
 		if v.Param && v.Mode != "*" && (v.Type.Kind() == ir.KStruct || !ir.IsCopy(v.Type) || v.Generic) || !ir.IsCopy(v.Type) && (v.Borrowed || v.IsView) {
 			mode := ""

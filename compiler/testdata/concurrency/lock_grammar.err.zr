@@ -1,21 +1,21 @@
 struct State { write: i32; read: i32 }
 
 main() {
-  r := ref(State { write: 0, read: 0 })
+  r := Ref:new(State { write: 0, read: 0 })
   t := 0
   lock({}, r) {} // ERROR: las opciones de lock van al final
   lock(r.write, {}, r.read) {} // ERROR: las opciones de lock van al final
   lock(r.write, r.read, {}) {} // ERROR: con varios destinos, van en su propia tupla
   _ := r as {token} // ERROR: as {…} solo se usa en la cabecera de lock
 
-  _ := lock(r.write:{v: c}) {} // ERROR: todavía no: desarmar un destino de lock
-  _ := lock(r.write:{v}) {} // ERROR: todavía no: desarmar un destino de lock
-  lock(t == 0 ? (r.write:{v}) : r.read) {} // ERROR: todavía no: desarmar un destino de lock
+  _ := lock(r.write:{otro: c}) {} // ERROR: la portilla de lock solo se desarma
+  _ := lock(r.write:{v, v}) {} // ERROR: la portilla de lock solo se desarma
+  lock(t == 0 ? (r.write:{v}) : r.read) {} // ERROR: el desarme :{…} va directamente
   _ := lock(
-    r.write:{v: c} // ERROR: todavía no: desarmar un destino de lock
+    r.write:{v: c}
   ) as {token} {} // ERROR: todavía no: extraer el token o la llave
   _ := lock(
-    r.write:{v: c}, // ERROR: todavía no: desarmar un destino de lock
+    r.write:{v: c},
     { token: t } // ERROR: todavía no: la opción token de lock
   ) {}
   _ := lock(r.write:{v: c}) as {key} {} // ERROR: todavía no: extraer el token o la llave

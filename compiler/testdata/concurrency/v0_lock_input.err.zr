@@ -1,20 +1,20 @@
 read(): text? => stdi.line()
 through(): text? => read()
-callback(p: ref i32, receive: () => text?) {
+callback(p: RefLock<i32>, receive: () => text?) {
   lock(p) { stdo.line(receive()) } // ERROR: dentro de lock nada puede esperar
 }
 interface Reader { read(): text? }
 struct Input: Reader { count: i32 }
 Input.read(): text? => stdi.line()
-dynamic(p: ref i32, input: Reader) {
+dynamic(p: RefLock<i32>, input: Reader) {
   lock(p) { stdo.line(input.read()) } // ERROR: dentro de lock nada puede esperar
 }
 main() {
-  p := ref(0)
-  lock(p) { stdo.line(stdi.line()) } // ERROR: dentro de lock nada puede esperar
-  lock(p) { stdo.line(through()) } // ERROR: dentro de lock nada puede esperar
+  r := Ref:new(0)
+  lock(r.read) { stdo.line(stdi.line()) } // ERROR: dentro de lock nada puede esperar
+  lock(r.read) { stdo.line(through()) } // ERROR: dentro de lock nada puede esperar
   f := () => stdi.line()
-  lock(p) { stdo.line(f()) } // ERROR: dentro de lock nada puede esperar
-  callback(p, () => stdi.line())
-  dynamic(p, Input { count: 0 })
+  lock(r.read) { stdo.line(f()) } // ERROR: dentro de lock nada puede esperar
+  callback(r.read, () => stdi.line())
+  dynamic(r.read, Input { count: 0 })
 }

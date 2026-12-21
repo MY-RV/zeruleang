@@ -5,6 +5,34 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
+type portScope struct {
+	*ir.LockTarget
+	scope     *scope
+	loanStart int
+}
+
+// Un cuerpo capturante hereda los nombres para comprobar los préstamos,
+// pero sus propias salidas no pertenecen al lock que lo creó.
+func (c *checker) inLock() bool {
+	n := len(c.ports)
+	return len(c.locks) != 0 || n != 0 && (c.arrow == nil || !c.arrow.outer[c.ports[n-1].Value])
+}
+
+// El rescue pegado al lock ya no tiene ni el permiso ni el nombre
+// desarmado. Los rescates interiores conservan ambos.
+func (c *checker) enterLockRescue() func() {
+	n := len(c.ports)
+	if n == 0 || c.ports[n-1].scope != c.scope || !c.inLock() {
+		return func() {}
+	}
+	port := c.ports[n-1]
+	ports, loans, bindings := c.ports, c.loans, c.scope.vars
+	c.ports = ports[: n-1 : n-1]
+	c.loans = loans[:port.loanStart:port.loanStart]
+	c.scope.vars = nil
+	return func() { c.ports, c.loans, port.scope.vars = ports, loans, bindings }
+}
+
 func (c *checker) hasLock(a *ir.SharedAccess) bool {
 	for _, l := range c.locks {
 		if ir.SharedRelation(l, a).Covers() {
@@ -40,9 +68,6 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 				c.errf(x.ExprPos(), "las opciones de lock van al final, en (destinos, opciones)")
 			}
 			invalidHeader = true
-		case *syntax.LockDestructure:
-			c.expr(x, ir.Invalid)
-			invalidHeader = true
 		}
 	}
 	for _, field := range c.optionFields(options) {
@@ -52,6 +77,7 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 			invalidHeader = true
 		default:
 			c.errf(field.Pos, "opción desconocida %s; quita la opción", field.Name)
+			invalidHeader = true
 		}
 	}
 	if invalidHeader {
@@ -59,6 +85,8 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 	}
 
 	var accesses []*ir.SharedAccess
+	var port *ir.LockTarget
+	var destructure *syntax.LockDestructure
 	for _, target := range targets {
 		// La cabecera toma la identidad del lugar sin leer su valor.
 		if addr, ok := unparen(target).(*syntax.AddressExpr); ok {
@@ -77,9 +105,32 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 				continue
 			}
 		}
+		if d, ok := unparen(target).(*syntax.LockDestructure); ok {
+			destructure, target = d, d.X
+		}
 		x := c.expr(target, ir.Invalid)
 		if ir.HandleName(x.Type()) == "RefLock" {
-			c.errf(target.ExprPos(), "todavía no: lock sobre una portilla")
+			if len(targets) != 1 {
+				c.errf(s.Pos, "todavía no: lock con varios destinos de portillas")
+				return bad
+			}
+			if options != nil {
+				c.errf(options.ExprPos(), "todavía no: opciones de lock sobre una portilla")
+				return bad
+			}
+			port = &ir.LockTarget{Port: x, Write: x.Type().(*ir.Struct).Args[0].Kind() == ir.KExclusive}
+			if field, ok := x.(*ir.FieldRef); ok && ir.HandleName(field.X.Type()) == "IRef" {
+				port.Frozen = true
+				c.warnf(s.Pos, "lock sobre IRef.read es innecesario; lee directamente con .v")
+			}
+			continue
+		}
+		if destructure != nil {
+			c.errf(destructure.Pos, "solo se desarma una portilla de lock; usa read o write")
+			return bad
+		}
+		if ir.IsHandleType(x.Type()) {
+			c.errf(target.ExprPos(), "lock necesita una portilla, no una manija %s; usa .read o .write según el permiso", x.Type())
 			continue
 		}
 		a := sharedAccessOf(x)
@@ -97,7 +148,7 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 		c.capturePlace(a, "")
 		accesses = append(accesses, a)
 	}
-	if len(accesses) != len(targets) {
+	if port == nil && len(accesses) != len(targets) {
 		return bad
 	}
 	if result, ok := want.(*ir.Result); ok {
@@ -113,7 +164,31 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 	c.locks = append(append([]*ir.SharedAccess{}, old...), accesses...)
 	defer func() { c.locks = old }()
 	failed := c.st.copy()
-	out := &ir.Lock{Accesses: accesses, Line: s.Pos.Line, Col: s.Pos.Col, T: ir.Void, Value: value}
+	if port != nil {
+		c.push()
+		defer c.pop()
+		name, pos := c.freshName("locked"), s.Pos
+		if destructure != nil {
+			if len(destructure.Fields) != 1 || destructure.Fields[0].Field.Text != "v" {
+				c.errf(destructure.Pos, "la portilla de lock solo se desarma con :{v} o :{v: nombre}")
+				return bad
+			}
+			if binding := destructure.Fields[0].Name; binding.Text != "_" {
+				name, pos = binding.Text, binding.Pos
+			}
+		}
+		elem := ir.ProjectedType(port.Port.Type().(*ir.Struct).Args[0])
+		port.Value = c.declare(name, pos, elem, !port.Write)
+		port.Value.LockValue = true
+		if port.Write {
+			port.Value.Mode = "&"
+		}
+		previous := c.ports
+		c.ports = append(c.ports, portScope{port, c.scope, len(c.loans)})
+		defer func() { c.ports = previous }()
+		defer c.hold(port.Port)()
+	}
+	out := &ir.Lock{Target: port, Accesses: accesses, Line: s.Pos.Line, Col: s.Pos.Col, T: ir.Void, Value: value}
 	if value {
 		b := *s.Body
 		b.Label = s.Label
@@ -186,7 +261,11 @@ func (c *checker) checkSharedWaits(blockingWaits func(any) bool) {
 					}
 					seen = append(seen, access)
 				}
-				if blockingWaits(l.Body) {
+				var protected any = l.Body
+				if l.Target != nil {
+					protected = l.Body.Stmts
+				}
+				if blockingWaits(protected) {
 					c.errf(pos, "dentro de lock nada puede esperar; espera antes de tomar el candado")
 					return false
 				}

@@ -908,7 +908,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			code = "crate::zr_rt::checked_arrow(" + e.expr(e.checkedCallOrigin(), natural) + ", || " + code + ")"
 		}
 		if ir.FuncWaits(x.Func) {
-			if e.generatorSink != "" && e.localFutures[baseFunc(x.Func)] {
+			if !e.async || e.generatorSink != "" && e.localFutures[baseFunc(x.Func)] {
 				code = e.blockOnCallback(code)
 			} else {
 				code = "::std::boxed::Box::pin(" + code + ").await"

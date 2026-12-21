@@ -1,0 +1,26 @@
+struct Datos { n: i32, xs: i32[] }
+&Datos.cambiar() { this.n += 1 }
+cambiar(d: &Datos) { d.cambiar() }
+
+main() {
+  a := Ref:new(Datos { n: 1, xs: [2] })
+  b := Ref:new(Datos { n: 3, xs: [4] })
+  lock a {} // ERROR: lock necesita una portilla
+  lock(a.read, b.read) {} // ERROR: todavía no: lock con varios destinos
+  lock(a.read:{v}) {
+    v.n = 5 // ERROR: permiso de lectura
+    v.xs.push(3) // ERROR: permiso de lectura
+    a.read.v.cambiar() // ERROR: permiso de lectura
+    cambiar(v) // ERROR: permiso de lectura
+    stdo.line(b.read.v.n) // ERROR: el campo v de RefLock requiere lock
+    a.write.v.n += 1 // ERROR: el campo v de RefLock requiere lock
+  }
+  stdo.line(v.n) // ERROR: v no existe
+  stdo.line(a.read.v.n) // ERROR: el campo v de RefLock requiere lock
+  lock(a.read:{v: dato}) { raise "fallo" } rescue(e) {
+    stdo.line(dato.n) // ERROR: dato no existe
+    stdo.line(a.read.v.n) // ERROR: el campo v de RefLock requiere lock
+  }
+  n := Ref:new(1)
+  lock n.read { n.read.v = 2 } // ERROR: permiso de lectura
+}
