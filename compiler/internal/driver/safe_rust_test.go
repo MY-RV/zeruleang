@@ -126,7 +126,7 @@ main() {
   defer stdo.line("done")
   content := "borrowed"
   cursor := values(content)
-  stdo.line(cursor.next())
+  for value in cursor { stdo.line(value) }
 }`
 	taskRuntimes(t, func(t *testing.T, runtime string) {
 		if got := runTaskRuntimeSource(t, runtime, source); got != "borrowed\ndone\n" {
@@ -145,7 +145,7 @@ main() {
   second := Lease { n: 2 }
   content := "borrowed"
   cursor := values(content)
-  stdo.line(cursor.next())
+  for value in cursor { stdo.line(value) }
 }`
 	taskRuntimes(t, func(t *testing.T, runtime string) {
 		if got := runTaskRuntimeSource(t, runtime, source); got != "borrowed\ndefer 1\ndispose 2\ndispose 1\n" {
@@ -160,7 +160,7 @@ main() {
   content := "borrowed"
   defer# { stdo.line(content) }
   cursor := values(content)
-  stdo.line(cursor.next())
+  for value in cursor { stdo.line(value) }
 }`
 	taskRuntimes(t, func(t *testing.T, runtime string) {
 		if got := runTaskRuntimeSource(t, runtime, source); got != "borrowed\nborrowed\n" {
@@ -180,8 +180,8 @@ main() {
   defer# { stdo.line(item.n); stdo.line(data.len()) }
   cursor := values(item)
   row := rows(data)
-  stdo.line(cursor.next())
-  stdo.line(row.next())
+  for value in cursor { stdo.line(value) }
+  for value in row { stdo.line(value) }
 }`
 	taskRuntimes(t, func(t *testing.T, runtime string) {
 		if got := runTaskRuntimeSource(t, runtime, source); got != "7\n9\n7\n1\ndispose 7\n" {

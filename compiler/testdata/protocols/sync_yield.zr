@@ -11,7 +11,6 @@ relay(jobs: *text[]): Yield<text> {
 main() {
   lazy := naturals()
   stdo.line("creado")
-  stdo.line(lazy.next())
   for value in lazy {
     if value > 2 { break }
     stdo.line(value)
@@ -24,6 +23,7 @@ main() {
   for index, value in evens { stdo.line("par {index}: {value}") }
   for job in relay(["primero", "segundo"]) { stdo.line(job) }
   empty := Yield<i32>:new(() => {})
-  stdo.line(empty.next())
-  stdo.line(empty.next())
+  for value in empty { stdo.line(value) }
+  optionals := Yield<i32?>:new(() => { yield 1; yield nil; yield 3 })
+  for value in optionals { stdo.line("opcional {value}") }
 }

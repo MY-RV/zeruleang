@@ -1,8 +1,8 @@
 struct Cursor { remaining: i32 }
-&Cursor.next(): i32? {
-  if remaining == 0 { return nil }
+&Cursor.next(): (i32, bool) {
+  if remaining == 0 { return 0, true }
   remaining -= 1
-  return remaining
+  return remaining, false
 }
 struct Sequence { count: i32 }
 Sequence.[iterator](): Iterator<i32> => Cursor { remaining: count }
@@ -11,9 +11,11 @@ main() {
   empty := Sequence { count: 0 }
   for value in empty { total += 1 }
   cursor := Cursor { remaining: 1 }
-  first := cursor.next()
+  first, _ := cursor.next()
   // Exhaustion is stable, both through next() and a second for.
-  stdo.line("{total} {first} {cursor.next() == nil} {cursor.next() == nil}")
+  _, done := cursor.next()
+  _, doneAgain := cursor.next()
+  stdo.line("{total} {first} {done} {doneAgain}")
   for value in cursor { total += 10 }
   stdo.line(total)
 }

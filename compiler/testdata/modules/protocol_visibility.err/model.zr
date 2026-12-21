@@ -4,4 +4,4 @@ loc Stamp.[==](other: Stamp): bool { return n == other.n }
 loc Stamp.[<](other: Stamp): bool { return n < other.n }
 loc Stamp.[iterator](): Iterator<i32> { return Cursor { n: 0 } }
 itn struct Cursor { itn n: i32 }
-loc &Cursor.next(): i32? { return nil }
+loc &Cursor.next(): (i32, bool) { return 0, true }

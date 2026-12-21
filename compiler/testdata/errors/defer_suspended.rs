@@ -678,8 +678,19 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
     let stream: crate::zr_rt::Yield<'_, i32> = values();
-    println!("{}", ((stream).next().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{}", ((stream).next().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    {
+        match stream { __zr_cursor_17 => {
+            let mut __zr_index_18: usize = 0;
+            while let Some(value) = __zr_cursor_17.next().await {
+                let index: usize = __zr_index_18;
+                __zr_index_18 += 1;
+                println!("{}", value);
+                if index == 1usize {
+                    break;
+                }
+            }
+        } }
+    }
 }
 
 impl crate::zr_rt::WorkerPool { const SYNC_CALLBACKS: bool = false; }

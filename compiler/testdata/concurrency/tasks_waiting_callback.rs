@@ -847,7 +847,7 @@ async fn round() -> i32 {
                         crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
                     }
                     return __zr_arrow_arg_14 + (value).unwrap();
-                } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_17 = ::std::vec::Vec::new(); while let Some(__zr_tmp_10) = __zr_tmp_9.next() { __zr_tmp_17.push(crate::zr_rt::execute((__zr_tmp_12).call((__zr_tmp_10,)))); } __zr_tmp_17 };
+                } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_17 = ::std::vec::Vec::new(); while let Some(__zr_tmp_10) = ::std::iter::Iterator::next(&mut __zr_tmp_9) { __zr_tmp_17.push(crate::zr_rt::execute((__zr_tmp_12).call((__zr_tmp_10,)))); } __zr_tmp_17 };
                 break '__zr_blk_8 (result)[(0) as usize];
             }
         })
@@ -874,7 +874,7 @@ async fn round() -> i32 {
                         crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
                     }
                     return __zr_arrow_arg_32 + (value).unwrap();
-                } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_35 = ::std::vec::Vec::new(); while let Some(__zr_tmp_28) = __zr_tmp_27.next() { __zr_tmp_35.push(crate::zr_rt::execute((__zr_tmp_30).call((__zr_tmp_28,)))); } __zr_tmp_35 };
+                } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_35 = ::std::vec::Vec::new(); while let Some(__zr_tmp_28) = ::std::iter::Iterator::next(&mut __zr_tmp_27) { __zr_tmp_35.push(crate::zr_rt::execute((__zr_tmp_30).call((__zr_tmp_28,)))); } __zr_tmp_35 };
                 break '__zr_blk_21 (result)[(0) as usize];
             }
         })
@@ -912,7 +912,7 @@ async fn chain() -> i32 {
                             crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
                         }
                         return (value).unwrap() + __zr_arrow_arg_49;
-                    } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_52 = ::std::vec::Vec::new(); while let Some(__zr_tmp_45) = __zr_tmp_44.next() { __zr_tmp_52.push(crate::zr_rt::execute((__zr_tmp_47).call((__zr_tmp_45,)))); } __zr_tmp_52 };
+                    } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_52 = ::std::vec::Vec::new(); while let Some(__zr_tmp_45) = ::std::iter::Iterator::next(&mut __zr_tmp_44) { __zr_tmp_52.push(crate::zr_rt::execute((__zr_tmp_47).call((__zr_tmp_45,)))); } __zr_tmp_52 };
                     break '__zr_blk_43 (result)[(0) as usize];
                 }
             })

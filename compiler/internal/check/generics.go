@@ -302,6 +302,10 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 				c.errf(p, "todavía no: iterador que espera como constraint; recibe Yield<T> directamente")
 				continue
 			}
+			if b.Name == "Iterator" && compilerSequence(t) {
+				c.errf(p, "%s no cumple Iterator: %s", t, iteratorMissingEndValue)
+				continue
+			}
 			if b.Interface != nil {
 				c.conforms(t, b.Interface, p, true)
 				continue
@@ -339,6 +343,9 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 					}
 				case "Iterator", "Iterable":
 					elem := c.iterElement(t, b.Name == "Iterable")
+					if elem == nil && b.Name == "Iterator" && c.invalidIteratorNext(t, p) {
+						continue
+					}
 					ok = elem != nil && elem == ir.Substitute(b.Elem, sub)
 				}
 			}
@@ -408,7 +415,7 @@ func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 			inferType(p.Elem, actual, sub)
 		}
 	case *ir.Iterator:
-		if a, ok := actual.(*ir.Iterator); ok {
+		if a, ok := actual.(*ir.Iterator); ok && a.Iterable == p.Iterable && a.Traversal == p.Traversal {
 			inferType(p.Elem, a.Elem, sub)
 		}
 	case *ir.Struct:

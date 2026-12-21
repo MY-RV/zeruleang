@@ -1,0 +1,45 @@
+struct Cursor { remaining: i32 }
+
+&Cursor.next(): i32? {
+  if remaining == 0 { return nil }
+  remaining -= 1
+  return remaining
+}
+
+values(): Yield<i32> { yield 1 }
+
+directYield() {
+  stream := values()
+  stream.next() // ERROR: al terminar no tiene un valor que entregar en next
+  empty := Yield<i32>:new(() => {})
+  empty.next() // ERROR: al terminar no tiene un valor que entregar en next
+}
+
+eraseYield(): Iterator<i32> {
+  return values() // ERROR: Iterator
+}
+
+struct Source {}
+Source.[iterator](): Iterator<i32> {
+  return values() // ERROR: Iterator
+}
+
+useCursor<I: Iterator<i32>>(cursor: I) {}
+
+directTraversal() {
+  erasedArray: Iterator<i32> = [1] // ERROR: Iterator
+  items: Iterable<i32> = [1]
+  cursor := items.[iterator]()
+  useCursor(cursor) // ERROR: Iterator
+  cursor.next() // ERROR: al terminar no tiene un valor que entregar en next
+  erased: Iterator<i32> = cursor // ERROR: Iterator
+  word := "a"
+  runes := word.rune()
+  runes.next() // ERROR: al terminar no tiene un valor que entregar en next
+  erasedRunes: Iterator<rune> = runes // ERROR: Iterator
+}
+
+main() {
+  it := Cursor { remaining: 1 }
+  for value in it { stdo.line(value) } // ERROR: next debe tener la firma &next(): (T, bool)
+}

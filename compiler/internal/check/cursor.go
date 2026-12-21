@@ -160,17 +160,7 @@ func (c *checker) bindCursor(v *ir.Var, x ir.Expr, p syntax.Pos, declare bool) {
 	c.st.cursorLoans[v] = deps
 }
 
-func isWaitingCursorWidening(got, want ir.Type) bool {
-	g, ok := got.(*ir.Iterator)
-	w, wanted := want.(*ir.Iterator)
-	return ok && wanted && g.Waiting && !w.Waiting && !w.Iterable && g.Elem == w.Elem
-}
-
 func (c *checker) cursorReturn(x ir.Expr, p syntax.Pos) ir.Expr {
-	if isWaitingCursorWidening(x.Type(), c.fn.Ret) {
-		c.fn.Ret = x.Type()
-		c.concreteChanged = true
-	}
 	deps := c.cursorDeps(x)
 	if len(deps) > 0 {
 		if c.arrow != nil {

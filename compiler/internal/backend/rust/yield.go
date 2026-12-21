@@ -71,12 +71,12 @@ func (e *emitter) yieldLoop(loop *ir.Loop, label string) {
 	index := ""
 	if loop.Key != nil {
 		index = e.fresh("index")
-		e.line("let mut %s: i32 = 0;", index)
+		e.line("let mut %s: usize = 0;", index)
 	}
 	e.line("%swhile let %s(%s) = %s {", label, e.some, ident(loop.Var.Name), cursor+".next().await")
 	if index != "" {
 		e.ind++
-		e.line("let %s: i32 = %s;", ident(loop.Key.Name), index)
+		e.line("let %s: usize = %s;", ident(loop.Key.Name), index)
 		e.line("%s += 1;", index)
 		e.ind--
 	}

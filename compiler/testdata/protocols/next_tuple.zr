@@ -1,0 +1,25 @@
+struct Cursor { values: i32?[], index: usize }
+
+&Cursor.next(): (i32?, bool) {
+  if index == values.len() { return 42, true }
+  value := clone values[index]
+  index += 1
+  return value, false
+}
+
+main() {
+  cursor := Cursor { values: [1, nil, 3], index: 0 }
+  for value in cursor { stdo.line(value) }
+
+  it := Cursor { values: [nil], index: 0 }
+  x, fin := it.next()
+  stdo.line("{x} {fin}")
+  x, fin = it.next()
+  stdo.line("{x} {fin}")
+
+  erased: Iterator<i32?> = Cursor { values: [nil], index: 0 }
+  x, fin = erased.next()
+  stdo.line("{x} {fin}")
+  x, fin = erased.next()
+  stdo.line("{x} {fin}")
+}

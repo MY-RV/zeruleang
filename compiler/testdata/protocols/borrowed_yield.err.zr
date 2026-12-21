@@ -15,7 +15,7 @@ ambiguous(a: i32[], b: i32[]): Yield<i32> { // ERROR: ambiguo: el iterador devue
 }
 
 struct Bag { values: i32[] }
-Bag.[iterator](): Iterator<i32> {
+Bag.[iterator](): Yield<i32> {
   return values(this.values)
 }
 

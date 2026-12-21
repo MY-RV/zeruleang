@@ -32,7 +32,7 @@ main() {
   stdo.line(push(changing))
   stdo.line(push(changing))
   s := seq(other)
-  stdo.line(s.next())
+  for value in s { stdo.line(value) }
   textTask := async { return 3 }
   read := (msg: text) => {
     value, err := textTask.wait()

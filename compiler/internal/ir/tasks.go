@@ -194,8 +194,6 @@ func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
 			return false
 		case *Arrow, *Generator:
 			return false
-		case *YieldNext:
-			waits = true
 		case *IterableCall:
 			if LazyCursorElem(x.X.Type()) != nil {
 				waits = true

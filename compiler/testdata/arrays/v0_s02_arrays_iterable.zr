@@ -1,8 +1,8 @@
 struct Cursor { left: i32 }
-&Cursor.next(): i32? {
-  if left == 0 { return nil }
+&Cursor.next(): (i32, bool) {
+  if left == 0 { return 0, true }
   left -= 1
-  return left + 1
+  return left + 1, false
 }
 struct Count { n: i32 }
 Count.[iterator](): Iterator<i32> { return Cursor { left: n } }

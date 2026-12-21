@@ -685,7 +685,6 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 async fn zr_main() {
     let lazy: crate::zr_rt::Yield<'_, i32> = naturals();
     println!("creado");
-    println!("{}", ((lazy).next().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     {
         match lazy { __zr_cursor_19 => {
             while let Some(value) = __zr_cursor_19.next().await {
@@ -710,9 +709,9 @@ async fn zr_main() {
     };
     {
         match evens { __zr_cursor_23 => {
-            let mut __zr_index_24: i32 = 0;
+            let mut __zr_index_24: usize = 0;
             while let Some(value) = __zr_cursor_23.next().await {
-                let index: i32 = __zr_index_24;
+                let index: usize = __zr_index_24;
                 __zr_index_24 += 1;
                 println!("par {}: {}", index, value);
             }
@@ -731,8 +730,29 @@ async fn zr_main() {
             }
         })
     };
-    println!("{}", ((empty).next().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{}", ((empty).next().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    {
+        match empty { __zr_cursor_28 => {
+            while let Some(value) = __zr_cursor_28.next().await {
+                println!("{}", value);
+            }
+        } }
+    }
+    let optionals: crate::zr_rt::Yield<'_, Option<i32>> = {
+        crate::zr_rt::Yield::new(move |__zr_yield_29| async move {
+            '__zr_blk_30: {
+                __zr_yield_29.emit(Some(1)).await;
+                __zr_yield_29.emit(None).await;
+                __zr_yield_29.emit(Some(3)).await;
+            }
+        })
+    };
+    {
+        match optionals { __zr_cursor_31 => {
+            while let Some(value) = __zr_cursor_31.next().await {
+                println!("opcional {}", (value).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+            }
+        } }
+    }
 }
 
 impl crate::zr_rt::WorkerPool { const SYNC_CALLBACKS: bool = false; }

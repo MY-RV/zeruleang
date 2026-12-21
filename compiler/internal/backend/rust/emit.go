@@ -123,7 +123,7 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	e.protocolNames = map[*ir.Func]string{}
 	e.extensions = map[*ir.Func]string{}
 	e.iteratorRuntime = "__Zr"
-	for e.names[e.iteratorRuntime+"Iterator"] || e.names[e.iteratorRuntime+"Iterable"] || e.names[e.iteratorRuntime+"Cursor"] || e.names[e.iteratorRuntime+"IterableTrait"] {
+	for e.names[e.iteratorRuntime+"Iterator"] || e.names[e.iteratorRuntime+"Iterable"] || e.names[e.iteratorRuntime+"Cursor"] || e.names[e.iteratorRuntime+"IterableTrait"] || e.names[e.iteratorRuntime+"Next"] || e.names[e.iteratorRuntime+"Traversal"] || e.names[e.iteratorRuntime+"NativeCursor"] {
 		e.iteratorRuntime = "_" + e.iteratorRuntime
 	}
 	for _, iface := range p.Interfaces {
@@ -144,7 +144,7 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 				e.extensions[clone] = e.extensions[f]
 			}
 		}
-		if f.Name == "next" && len(f.Params) == 0 && f.Ret.Kind() == ir.KOptional {
+		if ir.NextElement(f) != nil {
 			e.usesIterator = true
 		}
 		if f.Name == "[iterator]" && ir.LazyCursorElem(f.Ret) == nil {
@@ -600,11 +600,7 @@ func (e *emitter) scan(p *ir.Program) {
 			e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
 			typ(t.Elem)
 		case *ir.Iterator:
-			if t.Waiting {
-				e.usesYield, e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true, true
-			} else {
-				e.usesIterator = true
-			}
+			e.usesIterator = true
 			typ(t.Elem)
 		case *ir.TypeParam:
 			e.names[t.Name] = true
@@ -668,8 +664,6 @@ func (e *emitter) scan(p *ir.Program) {
 				expr(access)
 			}
 			stmt(x.Body)
-		case *ir.YieldNext:
-			expr(x.X)
 		case *ir.Generator:
 			for _, capture := range x.Captures {
 				variable(capture)
@@ -1204,12 +1198,11 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 	case *ir.Async:
 		return "crate::zr_rt::Task<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Iterator:
-		if t.Waiting {
-			return e.cursorType(t.Elem, "'static")
-		}
 		n := "Iterator"
 		if t.Iterable {
 			n = "Iterable"
+		} else if t.Traversal {
+			n = "Traversal"
 		}
 		return "crate::" + e.iteratorRuntime + n + "<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Result:
@@ -1985,12 +1978,6 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.sharedValue(x, c)
 	case *ir.Lock:
 		return e.lockValue(x, c)
-	case *ir.YieldNext:
-		code := "(" + e.expr(x.X, natural) + ").next().await"
-		if ir.LazyCursorElem(x.X.Type()).Kind() == ir.KOptional {
-			code += ".flatten()"
-		}
-		return e.valueAdapt(code, x.Type(), c)
 	case *ir.Generator:
 		return e.valueAdapt(e.generatorExpr(x), x.T, c)
 	case *ir.GroupViews:
@@ -2577,6 +2564,11 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if code, ok := e.disposableCall(x, c); ok {
 			return code
 		}
+		if usesIteratorStep(x.Func) {
+			receiver := e.argument(x.Receiver, x.Func.Receiver)
+			code := "crate::" + e.iteratorRuntime + "Next::zr_step(" + receiver + ")"
+			return e.valueAdapt(code, x.Type(), c)
+		}
 		for index, a := range x.Args {
 			if a.Type() != ir.Never || len(x.ArgTemps) > 0 {
 				continue
@@ -2732,9 +2724,6 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 		}
 		if optionalReturnFlattens(x.Func) {
-			code = "(" + code + ").flatten()"
-		}
-		if elem := ir.LazyCursorElem(x.Func.Owner); elem != nil && elem.Kind() == ir.KOptional && x.Func.Name == "next" {
 			code = "(" + code + ").flatten()"
 		}
 		if x.Func.ReturnBorrow != nil && !x.Func.ReturnBorrow.Mutable {

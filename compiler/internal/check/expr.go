@@ -172,10 +172,6 @@ func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
 	if got == ir.Invalid || want == ir.Invalid || got == ir.Never || got == want {
 		return
 	}
-	if isWaitingCursorWidening(got, want) {
-		c.errf(p, "todavía no: entregar un iterador que espera a esta firma Iterator; usa Yield<T> en la fábrica y el parámetro")
-		return
-	}
 	if o, ok := want.(*ir.Optional); ok && o.Elem == got {
 		return
 	}
@@ -1223,9 +1219,6 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				return c.iterableCallResolved(e, f, recv)
 			}
 
-			if t, ok := recv.Type().(*ir.Yield); ok && f.Name == "next" {
-				return c.yieldNext(e, f, recv, t)
-			}
 			if _, ok := recv.Type().(*ir.Async); ok {
 				return c.taskJoin(e, f, recv)
 			}
@@ -1236,7 +1229,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				}
 				fn = c.method(owner, name, false)
 				if fn == nil {
-					if c.methodAmbiguities[methodKey{owner, name}] {
+					if name == "next" && compilerSequence(owner) {
+						c.errf(f.Pos, "%s se recorre con for: %s", owner, iteratorMissingEndValue)
+					} else if c.methodAmbiguities[methodKey{owner, name}] {
 						c.errf(f.Pos, "más de una extensión %s aplica a %s; importa con alias", name, owner)
 					} else {
 						c.errf(f.Pos, "%s no tiene el método %s", owner.String(), f.Name)

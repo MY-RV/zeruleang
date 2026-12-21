@@ -401,11 +401,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				fn.Ret = c.resolveReturnType(fn, d.Ret)
 			}
 			c.signature(fn, d)
-			if fn.Name == "next" && len(fn.Params) == 0 {
-				if opt, ok := fn.Ret.(*ir.Optional); ok {
-					if st, ok := fn.Owner.(*ir.Struct); ok {
-						st.IteratorElem = opt.Elem
-					}
+			if elem := ir.NextElement(fn); elem != nil {
+				if st, ok := fn.Owner.(*ir.Struct); ok {
+					st.IteratorElem = elem
 				}
 			}
 			if fn.Protocol {
@@ -466,7 +464,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		c := cs[file]
 		for _, fn := range c.module.Funcs {
 			if fn.Name == "[iterator]" && c.iterElement(fn.Ret, false) == nil {
-				c.errf(funcDecls[fn].Pos, "[iterator] debe devolver un Iterator<T>; agrega next(): T? al retorno")
+				c.errf(funcDecls[fn].Pos, "[iterator] debe devolver un Iterator<T>; agrega %s al tipo devuelto", iteratorNextSignature)
 			}
 		}
 	}
@@ -817,10 +815,10 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 				ret := ir.Type(nil)
 				mode := ""
 				if b.Name == "Iterable" && name == "[iterator]" {
-					ret = ir.IteratorOf(b.Elem, false)
+					ret = ir.TraversalOf(b.Elem)
 				}
 				if b.Name == "Iterator" && name == "next" {
-					ret = ir.OptionalOf(b.Elem)
+					ret = ir.TupleOf(b.Elem, ir.Bool)
 					mode = "&"
 				}
 				if ret != nil {
@@ -831,17 +829,15 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 		if it, ok := owner.(*ir.Iterator); ok {
 			ret := ir.Type(nil)
 			mode := ""
-			if name == "next" && !it.Iterable {
-				ret = ir.OptionalOf(it.Elem)
-				if !it.Waiting {
-					mode = "&"
-				}
+			if name == "next" && !it.Iterable && !it.Traversal {
+				ret = ir.TupleOf(it.Elem, ir.Bool)
+				mode = "&"
 			}
 			if name == "[iterator]" && it.Iterable {
-				ret = ir.IteratorOf(it.Elem, false)
+				ret = ir.TraversalOf(it.Elem)
 			}
 			if ret != nil {
-				f := &ir.Func{Name: name, Owner: owner, Vis: "pub", Ret: ret, Waits: it.Waiting, Receiver: &ir.Var{Name: "this", Type: owner, Param: true, Mode: mode}}
+				f := &ir.Func{Name: name, Owner: owner, Vis: "pub", Ret: ret, Receiver: &ir.Var{Name: "this", Type: owner, Param: true, Mode: mode}}
 				return f
 			}
 		}

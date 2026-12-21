@@ -271,11 +271,11 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	default:
 		b.WriteString("let mut " + result + " = ::std::vec::Vec::new(); ")
 	}
-	next := cursor + ".next()"
 	if waiting {
-		next += ".await"
+		b.WriteString("while let Some(" + item + ") = " + cursor + ".next().await { ")
+	} else {
+		b.WriteString("while let Some(" + item + ") = ::std::iter::Iterator::next(&mut " + cursor + ") { ")
 	}
-	b.WriteString("while let Some(" + item + ") = " + next + " { ")
 	v := &ir.Var{Name: item, Type: x.Elem}
 	_, v.Generic = x.Elem.(*ir.TypeParam)
 	ref := &ir.VarRef{Var: v}

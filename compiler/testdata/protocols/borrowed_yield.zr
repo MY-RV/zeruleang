@@ -8,7 +8,7 @@ WORD! := "constante"
 struct Iteration {}
 Iteration.[dispose]() { stdo.line("cerró") }
 
-JobStore.[iterator](): Iterator<text> {
+JobStore.[iterator](): Yield<text> {
   return Yield<text>:new(() => {
     cleanup := Iteration {}
     stdo.line("abrió")
@@ -17,9 +17,9 @@ JobStore.[iterator](): Iterator<text> {
   })
 }
 
-forward(rows: text[]): Iterator<text> { return erase(rows) }
+forward(rows: text[]): Yield<text> { return forwardCursor(rows) }
 
-erase(rows: text[]): Iterator<text> {
+forwardCursor(rows: text[]): Yield<text> {
   cursor := kept(rows)
   return cursor
 }
@@ -53,8 +53,7 @@ main() {
   content := "bo" + "rrow"
   for segment in borrowed(content) { stdo.line(segment) }
   values := ["uno", "dos"]
-  cursor: Iterator<text> = forward(values)
-  stdo.line(cursor.next())
+  cursor: Yield<text> = forward(values)
   for value in cursor { stdo.line(value) }
   values.push("tres")
   store := JobStore { jobs: values }

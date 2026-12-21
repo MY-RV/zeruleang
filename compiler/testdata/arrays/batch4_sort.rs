@@ -804,7 +804,7 @@ async fn zr_main() {
     let mut ranks: Vec<Rank> = vec![Rank { n: 2 }, Rank { n: 1 }];
     { let __zr_tmp_9 = &mut (ranks); __zr_tmp_9.sort_by(|__zr_tmp_10, __zr_tmp_11| if __zr_tmp_10.__zr_lt(__zr_tmp_11) { ::std::cmp::Ordering::Less } else if __zr_tmp_11.__zr_lt(__zr_tmp_10) { ::std::cmp::Ordering::Greater } else { ::std::cmp::Ordering::Equal });  };
     println!("{}", (ranks)[(0) as usize].n);
-    println!("{}", ({ let mut __zr_tmp_12 = crate::__zr_text::Runes::from8("ba"); let mut __zr_tmp_15 = ::std::vec::Vec::new(); while let Some(__zr_tmp_13) = __zr_tmp_12.next() { __zr_tmp_15.push(__zr_tmp_13); } __zr_tmp_15.sort(); __zr_tmp_15 })[(0) as usize]);
+    println!("{}", ({ let mut __zr_tmp_12 = crate::__zr_text::Runes::from8("ba"); let mut __zr_tmp_15 = ::std::vec::Vec::new(); while let Some(__zr_tmp_13) = ::std::iter::Iterator::next(&mut __zr_tmp_12) { __zr_tmp_15.push(__zr_tmp_13); } __zr_tmp_15.sort(); __zr_tmp_15 })[(0) as usize]);
 }
 
 impl crate::zr_rt::WorkerPool { const SYNC_CALLBACKS: bool = false; }

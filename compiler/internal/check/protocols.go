@@ -8,6 +8,19 @@ import (
 
 var operatorProtocol = map[string]string{"+": "[+]", "-": "[-]", "*": "[*]", "/": "[/]", "%": "[%]"}
 
+const iteratorNextSignature = "&next(): (T, bool)"
+const iteratorMissingEndValue = "al terminar no tiene un valor que entregar en next"
+
+func compilerSequence(t ir.Type) bool {
+	if cursor, ok := t.(*ir.Iterator); ok {
+		return cursor.Traversal || cursor.Iterable
+	}
+	if param, ok := t.(*ir.TypeParam); ok {
+		return param.Has("Iterable") && !param.Has("Iterator")
+	}
+	return ir.LazyCursorElem(t) != nil || t == ir.TextRunes || ir.IsText(t) || t.Kind() == ir.KArray
+}
+
 func bitOperator(op string) bool {
 	switch strings.TrimSuffix(op, "=") {
 	case "&", "|", "^", "<<", ">>":
@@ -150,26 +163,35 @@ func (c *checker) iterElement(t ir.Type, iterable bool) ir.Type {
 		}
 		return nil
 	}
-	if fn := c.method(t, "next", false); fn != nil && len(fn.Params) == 0 && fn.Receiver.Mode != "*" {
-		if o, ok := fn.Ret.(*ir.Optional); ok {
-			return o.Elem
-		}
-	}
-	return nil
+	return ir.NextElement(c.method(t, "next", false))
 }
+
+func (c *checker) invalidIteratorNext(t ir.Type, p syntax.Pos) bool {
+	next := c.method(t, "next", false)
+	if next == nil || ir.NextElement(next) != nil {
+		return false
+	}
+	c.errf(p, "%s.next debe tener la firma %s", t, iteratorNextSignature)
+	return true
+}
+
 func (c *checker) coerceIterator(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr {
 	t, ok := want.(*ir.Iterator)
 	if !ok || x.Type() == want || x.Type() == ir.Invalid {
 		return x
 	}
-	if !t.Iterable && ir.LazyCursorElem(x.Type()) == t.Elem {
-		return &ir.IteratorValue{X: c.consumeCursor(x, "el iterador", p), T: ir.WaitingIteratorOf(t.Elem)}
+	if !t.Iterable && compilerSequence(x.Type()) {
+		c.errf(p, "%s se recorre con for: %s; no se puede guardar como %s", x.Type(), iteratorMissingEndValue, want)
+		return bad
 	}
 	if c.waitingIterator(x.Type(), t.Iterable) {
 		c.errf(p, "todavía no: borrar un iterador que espera; conserva el tipo Yield")
 		return bad
 	}
-	if c.iterElement(x.Type(), t.Iterable) != t.Elem {
+	if elem := c.iterElement(x.Type(), t.Iterable); elem != t.Elem {
+		if elem == nil && !t.Iterable && c.invalidIteratorNext(x.Type(), p) {
+			return bad
+		}
 		return x
 	}
 	c.iterationVisible(x.Type(), t.Iterable, p)

@@ -265,7 +265,7 @@ func (e *emitter) refSupport() {
 		}
 	}
 	if e.usesIterator {
-		for _, suffix := range []string{"Iterator", "Iterable"} {
+		for _, suffix := range []string{"Iterator", "Iterable", "Traversal"} {
 			e.line("impl<T: 'static> SharedValue for crate::%s%s<T> { type Storage = Leaf<Self>; }", e.iteratorRuntime, suffix)
 		}
 	}

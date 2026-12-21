@@ -60,7 +60,7 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 			case "Stringable":
 				bounds = append(bounds, "::std::fmt::Display")
 			case "Iterator":
-				bounds = append(bounds, "::std::iter::Iterator<Item = "+e.rustType(c.Elem, false)+">")
+				bounds = append(bounds, "crate::"+e.iteratorRuntime+"Next<Item = "+e.rustType(c.Elem, false)+">")
 			case "Iterable":
 				bounds = append(bounds, "crate::"+e.iteratorRuntime+"IterableTrait<"+e.rustType(c.Elem, false)+">")
 			}
@@ -109,25 +109,48 @@ func (e *emitter) iteratorSupport() {
 		bounds = " + Send + Sync"
 	}
 	e.line("")
+	e.line("pub(crate) trait %sNext: ::std::iter::Iterator {", n)
+	e.line("    fn zr_step(&mut self) -> (Self::Item, bool);")
+	e.line("}")
 	e.line("trait %sCursor<T>: 'static%s {", n, bounds)
-	e.line("    fn step_cursor(&mut self) -> ::std::option::Option<T>;")
+	e.line("    fn step_cursor(&mut self) -> (T, bool);")
 	e.line("    fn copy_cursor(&self) -> ::std::boxed::Box<dyn %sCursor<T>>;", n)
 	e.line("}")
-	e.line("impl<T: 'static, I: ::std::iter::Iterator<Item = T> + ::std::clone::Clone + 'static%s> %sCursor<T> for I {", bounds, n)
-	e.line("    fn step_cursor(&mut self) -> ::std::option::Option<T> { ::std::iter::Iterator::next(self) }")
+	e.line("impl<T: 'static, I: %sNext<Item = T> + ::std::clone::Clone + 'static%s> %sCursor<T> for I {", n, bounds, n)
+	e.line("    fn step_cursor(&mut self) -> (T, bool) { self.zr_step() }")
 	e.line("    fn copy_cursor(&self) -> ::std::boxed::Box<dyn %sCursor<T>> { ::std::boxed::Box::new(self.clone()) }", n)
 	e.line("}")
 	e.line("pub(crate) struct %sIterator<T: 'static>(::std::boxed::Box<dyn %sCursor<T>>);", n, n)
 	e.line("impl<T: 'static> ::std::clone::Clone for %sIterator<T> { fn clone(&self) -> Self { Self(self.0.copy_cursor()) } }", n)
 	e.line("impl<T: 'static> ::std::iter::Iterator for %sIterator<T> {", n)
 	e.line("    type Item = T;")
-	e.line("    fn next(&mut self) -> ::std::option::Option<T> { self.0.step_cursor() }")
+	e.line("    fn next(&mut self) -> ::std::option::Option<T> {")
+	e.line("        let (value, done) = self.zr_step();")
+	e.line("        if done { ::std::option::Option::None } else { ::std::option::Option::Some(value) }")
+	e.line("    }")
 	e.line("}")
-	e.line("pub(crate) trait %sIterableTrait<T: 'static> { fn zr_iterator(&self) -> %sIterator<T>; }", n, n)
-	e.line("pub(crate) struct %sIterable<T: 'static>(%s<dyn ::std::ops::Fn() -> %sIterator<T>%s>);", n, e.iterablePointer(), n, bounds)
+	e.line("impl<T: 'static> %sNext for %sIterator<T> {", n, n)
+	e.line("    fn zr_step(&mut self) -> (T, bool) { self.0.step_cursor() }")
+	e.line("}")
+	e.line("trait %sNativeCursor<T>: 'static%s {", n, bounds)
+	e.line("    fn step_native(&mut self) -> ::std::option::Option<T>;")
+	e.line("    fn copy_native(&self) -> ::std::boxed::Box<dyn %sNativeCursor<T>>;", n)
+	e.line("}")
+	e.line("impl<T: 'static, I: ::std::iter::Iterator<Item = T> + ::std::clone::Clone + 'static%s> %sNativeCursor<T> for I {", bounds, n)
+	e.line("    fn step_native(&mut self) -> ::std::option::Option<T> { ::std::iter::Iterator::next(self) }")
+	e.line("    fn copy_native(&self) -> ::std::boxed::Box<dyn %sNativeCursor<T>> { ::std::boxed::Box::new(self.clone()) }", n)
+	e.line("}")
+	e.line("pub(crate) struct %sTraversal<T: 'static>(::std::boxed::Box<dyn %sNativeCursor<T>>);", n, n)
+	e.line("impl<T: 'static> ::std::clone::Clone for %sTraversal<T> { fn clone(&self) -> Self { Self(self.0.copy_native()) } }", n)
+	e.line("impl<T: 'static> ::std::iter::Iterator for %sTraversal<T> {", n)
+	e.line("    type Item = T;")
+	e.line("    fn next(&mut self) -> ::std::option::Option<T> { self.0.step_native() }")
+	e.line("}")
+	e.line("pub(crate) trait %sIterableTrait<T: 'static> { fn zr_iterator(&self) -> %sTraversal<T>; }", n, n)
+	e.line("pub(crate) struct %sIterable<T: 'static>(%s<dyn ::std::ops::Fn() -> %sTraversal<T>%s>);", n, e.iterablePointer(), n, bounds)
 	e.line("impl<T: 'static> ::std::clone::Clone for %sIterable<T> { fn clone(&self) -> Self { Self(self.0.clone()) } }", n)
-	e.line("impl<T: 'static> %sIterableTrait<T> for %sIterable<T> { fn zr_iterator(&self) -> %sIterator<T> { (self.0)() } }", n, n, n)
-	e.line("impl<T: ::std::clone::Clone + 'static%s> %sIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> %sIterator<T> { %sIterator(::std::boxed::Box::new(self.clone().into_iter())) } }", bounds, n, n, n)
+	e.line("impl<T: 'static> %sIterableTrait<T> for %sIterable<T> { fn zr_iterator(&self) -> %sTraversal<T> { (self.0)() } }", n, n, n)
+	e.line("impl<T: ::std::clone::Clone + 'static%s> %sIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> %sTraversal<T> { %sTraversal(::std::boxed::Box::new(self.clone().into_iter())) } }", bounds, n, n, n)
 }
 func (e *emitter) iterablePointer() string {
 	if e.usesTasks {
@@ -135,6 +158,20 @@ func (e *emitter) iterablePointer() string {
 	}
 	return "::std::rc::Rc"
 }
+
+func usesIteratorStep(fn *ir.Func) bool {
+	if fn.Name != "next" || fn.Origin != nil || fn.Module != nil {
+		return false
+	}
+	switch t := fn.Owner.(type) {
+	case *ir.Iterator:
+		return !t.Iterable && !t.Traversal
+	case *ir.TypeParam:
+		return t.Has("Iterator")
+	}
+	return false
+}
+
 func (e *emitter) extension(f *ir.Func) {
 	trait := e.extensions[f]
 	ps := e.ownerParams(f.Owner)
@@ -354,27 +391,31 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 		}
 		end()
 	}
-	if next := methods["next"]; next != nil && len(next.Params) == 0 && next.Receiver.Mode != "*" {
-		if opt, ok := next.Ret.(*ir.Optional); ok {
-			impl("::std::iter::Iterator")
-			e.line("type Item = %s;", e.rustType(opt.Elem, false))
-			recv := "self"
-			if enum && ir.IsCopy(owner) {
-				recv = "*self"
-			}
-			e.line("fn next(&mut self) -> ::std::option::Option<Self::Item> { <%s>::%s(%s) }", typ, e.funcName(next), recv)
-			end()
+	next := methods["next"]
+	if elem := ir.NextElement(next); elem != nil {
+		impl("::std::iter::Iterator")
+		e.line("type Item = %s;", e.rustType(elem, false))
+		e.line("fn next(&mut self) -> ::std::option::Option<Self::Item> {")
+		e.ind++
+		e.line("let (value, done) = crate::%sNext::zr_step(self);", e.iteratorRuntime)
+		e.line("if done { %s } else { %s(value) }", e.none, e.some)
+		e.ind--
+		e.line("}")
+		end()
+		impl("crate::" + e.iteratorRuntime + "Next")
+		recv := "self"
+		if enum && ir.IsCopy(owner) {
+			recv = "*self"
 		}
+		e.line("fn zr_step(&mut self) -> (Self::Item, bool) { <%s>::%s(%s) }", typ, e.funcName(next), recv)
+		end()
 	}
 	if f := methods["[iterator]"]; f != nil && ir.LazyCursorElem(f.Ret) == nil {
 		elem := iteratorElement(f.Ret)
 		if elem != nil {
 			impl("crate::" + e.iteratorRuntime + "IterableTrait<" + e.rustType(elem, false) + ">")
-			code := "self." + e.funcName(f) + "()"
-			if _, ok := f.Ret.(*ir.Iterator); !ok {
-				code = "crate::" + e.iteratorRuntime + "Iterator(::std::boxed::Box::new(" + code + "))"
-			}
-			e.line("fn zr_iterator(&self) -> crate::%sIterator<%s> { %s }", e.iteratorRuntime, e.rustType(elem, false), code)
+			code := "crate::" + e.iteratorRuntime + "Traversal(::std::boxed::Box::new(self." + e.funcName(f) + "()))"
+			e.line("fn zr_iterator(&self) -> crate::%sTraversal<%s> { %s }", e.iteratorRuntime, e.rustType(elem, false), code)
 			end()
 			life := "<'a>"
 			if params != "" {
@@ -383,7 +424,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 			e.line("impl%s ::std::iter::IntoIterator for &'a %s {", life, typ)
 			e.ind++
 			e.line("type Item = %s;", e.rustType(elem, false))
-			e.line("type IntoIter = crate::%sIterator<Self::Item>;", e.iteratorRuntime)
+			e.line("type IntoIter = crate::%sTraversal<Self::Item>;", e.iteratorRuntime)
 			e.line("fn into_iter(self) -> Self::IntoIter { %s }", code)
 			e.ind--
 			e.line("}")
@@ -518,19 +559,10 @@ func (e *emitter) iteratorValue(x *ir.IteratorValue, c ctx) string {
 	n := "crate::" + e.iteratorRuntime
 	value := e.expr(x.X, owned)
 	code := ""
-	if x.T.Waiting {
-		code = value
-		if ir.LazyCursorElem(x.X.Type()) == nil {
-			cursor, sender, item := e.fresh("cursor"), e.fresh("yield"), e.fresh("item")
-			code = "{ let " + cursor + " = " + value + "; crate::zr_rt::Yield::new(move |" + sender + "| async move { for " + item + " in " + cursor + " { " + sender + ".emit(" + item + ").await; } }) }"
-		}
-	} else if x.T.Iterable {
+	if x.T.Iterable {
 		v := e.temp()
 		code = "{ let " + v + " = " + value + "; " + n + "Iterable(" + e.iterablePointer() + "::new(move || " + n + "IterableTrait::zr_iterator(&" + v + "))) }"
 	} else {
-		if x.X.Type().Kind() == ir.KArray {
-			value = "(" + value + ").into_iter()"
-		}
 		code = n + "Iterator(::std::boxed::Box::new(" + value + "))"
 	}
 	if c == view {

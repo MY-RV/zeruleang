@@ -17,22 +17,10 @@ func YieldOf(elem Type) *Yield {
 	return t
 }
 
-type YieldNext struct {
-	X Expr
-	T Type
-}
-
-func (e *YieldNext) Type() Type { return e.T }
-
 // LazyCursorElem gives the element type of an owning or borrowed lazy cursor.
 func LazyCursorElem(t Type) Type {
-	switch t := t.(type) {
-	case *Yield:
-		return t.Elem
-	case *Iterator:
-		if t.Waiting {
-			return t.Elem
-		}
+	if y, ok := t.(*Yield); ok {
+		return y.Elem
 	}
 	return nil
 }

@@ -719,20 +719,26 @@ async fn zr_main() {
     println!("{}", ::std::boxed::Box::pin(push(&mut *(changing))).await);
     println!("{}", ::std::boxed::Box::pin(push(&mut *(changing))).await);
     let s: crate::zr_rt::Yield<'_, i32> = seq(other);
-    println!("{}", ((s).next().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    {
+        match s { __zr_cursor_13 => {
+            while let Some(value) = __zr_cursor_13.next().await {
+                println!("{}", value);
+            }
+        } }
+    }
     let textTask: crate::zr_rt::Task<i32> = {
         crate::zr_rt::launch_task!(move || async move {
-            '__zr_blk_13: {
-                break '__zr_blk_13 3;
+            '__zr_blk_14: {
+                break '__zr_blk_14 3;
             }
         })
     };
-    let read: ::std::boxed::Box<dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), i32> + Send + Sync + '_> = (::std::boxed::Box::new(|(msg,): (&str,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_14 = (textTask).clone(); let __zr_arrow_arg_15 = msg.to_string(); ::std::boxed::Box::pin(async move { {
-        let (value, err) = (match (__zr_arrow_capture_14).wait_copy().await { ::std::result::Result::Ok(__zr_value_16) => (Some(__zr_value_16), None), ::std::result::Result::Err(__zr_error_17) => (None, Some(__zr_error_17)) });
+    let read: ::std::boxed::Box<dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), i32> + Send + Sync + '_> = (::std::boxed::Box::new(|(msg,): (&str,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_15 = (textTask).clone(); let __zr_arrow_arg_16 = msg.to_string(); ::std::boxed::Box::pin(async move { {
+        let (value, err) = (match (__zr_arrow_capture_15).wait_copy().await { ::std::result::Result::Ok(__zr_value_17) => (Some(__zr_value_17), None), ::std::result::Result::Err(__zr_error_18) => (None, Some(__zr_error_18)) });
         if (err).is_some() {
             crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
         }
-        if ((&__zr_arrow_arg_15).to_string() == ("ok").to_string()) {
+        if ((&__zr_arrow_arg_16).to_string() == ("ok").to_string()) {
             return (value).unwrap();
         }
         return 0;

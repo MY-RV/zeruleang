@@ -82,12 +82,10 @@ func TestYieldFailureRuntimes(t *testing.T) {
 }
 main() {
   values := broken()
-  stdo.line(values.next())
-  { values.next() } rescue(e) { stdo.line(e) }
-  stdo.line(values.next())
+  { for value in values { stdo.line(value) } } rescue(e) { stdo.line(e) }
 }`
 	taskRuntimes(t, func(t *testing.T, runtime string) {
-		if got := runTaskRuntimeSource(t, runtime, source); got != "1\nlimpio\ngenerador\nnil\n" {
+		if got := runTaskRuntimeSource(t, runtime, source); got != "1\nlimpio\ngenerador\n" {
 			t.Fatalf("stdout=%q", got)
 		}
 	})

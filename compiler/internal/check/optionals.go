@@ -99,9 +99,6 @@ func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
 	if fn := c.method(t, name, false); fn != nil {
 		return fn.Receiver.Mode
 	}
-	if _, ok := t.(*ir.Yield); ok && name == "next" {
-		return "&"
-	}
 	if _, ok := t.(*ir.Async); ok && name == "result" {
 		return "*"
 	}

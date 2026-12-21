@@ -162,11 +162,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		if s.Type == nil {
 			t = val.Type()
 		} else {
-			if isWaitingCursorWidening(val.Type(), want) {
-				t = val.Type()
-			} else {
-				c.assignable(val, want, s.Value.ExprPos())
-			}
+			c.assignable(val, want, s.Value.ExprPos())
 		}
 		if val.Type() == ir.Void {
 			c.errf(s.Value.ExprPos(), "eso no devuelve nada; no hay valor que guardar en %s", s.Name)
@@ -837,7 +833,9 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 				}
 				t = c.iterElement(out.Iter.Type(), false)
 				if t == nil {
-					c.errf(s.Iter.ExprPos(), "for … in necesita un array, Iterator<T> o [iterator], llegó %s", out.Iter.Type())
+					if !c.invalidIteratorNext(out.Iter.Type(), s.Iter.ExprPos()) {
+						c.errf(s.Iter.ExprPos(), "for … in necesita un array, Iterator<T> o [iterator], llegó %s", out.Iter.Type())
+					}
 					t = ir.Invalid
 				} else {
 					out.Kind = ir.LoopIterator

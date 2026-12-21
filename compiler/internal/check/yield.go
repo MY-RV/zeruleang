@@ -50,16 +50,6 @@ func (c *checker) yieldConstructor(call *syntax.Call, sel *syntax.Selector, want
 	return c.generator(a.Body, t, a.Pos), true
 }
 
-func (c *checker) yieldNext(call *syntax.Call, sel *syntax.Selector, recv ir.Expr, t *ir.Yield) ir.Expr {
-	if v, path := place(recv); v != nil {
-		c.checkLoans(v, path, "", sel.Pos)
-	}
-	if len(call.Args) != 0 {
-		c.errf(call.Pos, "next() pide 0 argumento(s), recibió %d", len(call.Args))
-	}
-	return &ir.YieldNext{X: recv, T: ir.OptionalOf(t.Elem)}
-}
-
 func (c *checker) generator(body *syntax.Block, t *ir.Yield, pos syntax.Pos) ir.Expr {
 	inner, visible := c.taskChecker()
 	inner.yieldElem = t.Elem
@@ -114,18 +104,12 @@ func (c *checker) generator(body *syntax.Block, t *ir.Yield, pos syntax.Pos) ir.
 
 func (c *checker) yieldCallHint(call *syntax.Call) ir.Type {
 	sel, ok := call.Fun.(*syntax.Selector)
-	if !ok {
+	if !ok || !sel.Associated || sel.Name != "new" {
 		return nil
 	}
-	if sel.Associated {
-		if app, ok := sel.X.(*syntax.TypeApply); ok && sel.Name == "new" && len(app.Args) == 1 {
-			if id, ok := app.X.(*syntax.Ident); ok && id.Name == "Yield" {
-				return ir.YieldOf(c.resolveType(app.Args[0]))
-			}
-		}
-	} else if sel.Name == "next" {
-		if t, ok := c.typeHint(sel.X).(*ir.Yield); ok {
-			return ir.OptionalOf(t.Elem)
+	if app, ok := sel.X.(*syntax.TypeApply); ok && len(app.Args) == 1 {
+		if id, ok := app.X.(*syntax.Ident); ok && id.Name == "Yield" {
+			return ir.YieldOf(c.resolveType(app.Args[0]))
 		}
 	}
 	return nil
@@ -187,12 +171,7 @@ func generatorSyntax(body *syntax.Block) bool {
 
 func containsOwnedYield(t ir.Type) bool {
 	return containsOwnedType(t, func(t ir.Type) bool {
-		switch t := t.(type) {
-		case *ir.Yield:
-			return true
-		case *ir.Iterator:
-			return t.Waiting
-		}
-		return false
+		_, ok := t.(*ir.Yield)
+		return ok
 	})
 }

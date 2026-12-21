@@ -22,25 +22,48 @@ mod zr_rt {
     }
 }
 
+pub(crate) trait __ZrNext: ::std::iter::Iterator {
+    fn zr_step(&mut self) -> (Self::Item, bool);
+}
 trait __ZrCursor<T>: 'static {
-    fn step_cursor(&mut self) -> ::std::option::Option<T>;
+    fn step_cursor(&mut self) -> (T, bool);
     fn copy_cursor(&self) -> ::std::boxed::Box<dyn __ZrCursor<T>>;
 }
-impl<T: 'static, I: ::std::iter::Iterator<Item = T> + ::std::clone::Clone + 'static> __ZrCursor<T> for I {
-    fn step_cursor(&mut self) -> ::std::option::Option<T> { ::std::iter::Iterator::next(self) }
+impl<T: 'static, I: __ZrNext<Item = T> + ::std::clone::Clone + 'static> __ZrCursor<T> for I {
+    fn step_cursor(&mut self) -> (T, bool) { self.zr_step() }
     fn copy_cursor(&self) -> ::std::boxed::Box<dyn __ZrCursor<T>> { ::std::boxed::Box::new(self.clone()) }
 }
 pub(crate) struct __ZrIterator<T: 'static>(::std::boxed::Box<dyn __ZrCursor<T>>);
 impl<T: 'static> ::std::clone::Clone for __ZrIterator<T> { fn clone(&self) -> Self { Self(self.0.copy_cursor()) } }
 impl<T: 'static> ::std::iter::Iterator for __ZrIterator<T> {
     type Item = T;
-    fn next(&mut self) -> ::std::option::Option<T> { self.0.step_cursor() }
+    fn next(&mut self) -> ::std::option::Option<T> {
+        let (value, done) = self.zr_step();
+        if done { ::std::option::Option::None } else { ::std::option::Option::Some(value) }
+    }
 }
-pub(crate) trait __ZrIterableTrait<T: 'static> { fn zr_iterator(&self) -> __ZrIterator<T>; }
-pub(crate) struct __ZrIterable<T: 'static>(::std::rc::Rc<dyn ::std::ops::Fn() -> __ZrIterator<T>>);
+impl<T: 'static> __ZrNext for __ZrIterator<T> {
+    fn zr_step(&mut self) -> (T, bool) { self.0.step_cursor() }
+}
+trait __ZrNativeCursor<T>: 'static {
+    fn step_native(&mut self) -> ::std::option::Option<T>;
+    fn copy_native(&self) -> ::std::boxed::Box<dyn __ZrNativeCursor<T>>;
+}
+impl<T: 'static, I: ::std::iter::Iterator<Item = T> + ::std::clone::Clone + 'static> __ZrNativeCursor<T> for I {
+    fn step_native(&mut self) -> ::std::option::Option<T> { ::std::iter::Iterator::next(self) }
+    fn copy_native(&self) -> ::std::boxed::Box<dyn __ZrNativeCursor<T>> { ::std::boxed::Box::new(self.clone()) }
+}
+pub(crate) struct __ZrTraversal<T: 'static>(::std::boxed::Box<dyn __ZrNativeCursor<T>>);
+impl<T: 'static> ::std::clone::Clone for __ZrTraversal<T> { fn clone(&self) -> Self { Self(self.0.copy_native()) } }
+impl<T: 'static> ::std::iter::Iterator for __ZrTraversal<T> {
+    type Item = T;
+    fn next(&mut self) -> ::std::option::Option<T> { self.0.step_native() }
+}
+pub(crate) trait __ZrIterableTrait<T: 'static> { fn zr_iterator(&self) -> __ZrTraversal<T>; }
+pub(crate) struct __ZrIterable<T: 'static>(::std::rc::Rc<dyn ::std::ops::Fn() -> __ZrTraversal<T>>);
 impl<T: 'static> ::std::clone::Clone for __ZrIterable<T> { fn clone(&self) -> Self { Self(self.0.clone()) } }
-impl<T: 'static> __ZrIterableTrait<T> for __ZrIterable<T> { fn zr_iterator(&self) -> __ZrIterator<T> { (self.0)() } }
-impl<T: ::std::clone::Clone + 'static> __ZrIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> __ZrIterator<T> { __ZrIterator(::std::boxed::Box::new(self.clone().into_iter())) } }
+impl<T: 'static> __ZrIterableTrait<T> for __ZrIterable<T> { fn zr_iterator(&self) -> __ZrTraversal<T> { (self.0)() } }
+impl<T: ::std::clone::Clone + 'static> __ZrIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> __ZrTraversal<T> { __ZrTraversal(::std::boxed::Box::new(self.clone().into_iter())) } }
 
 #[derive(Clone, Copy)]
 struct Cursor {
@@ -48,18 +71,25 @@ struct Cursor {
 }
 
 impl Cursor {
-    fn next(&mut self) -> Option<i32> {
+    fn next(&mut self) -> (i32, bool) {
         if self.n == 0 {
-            return None;
+            return (0, true);
         }
         self.n -= 1;
-        return Some(self.n + 1);
+        return (self.n + 1, false);
     }
 }
 
 impl ::std::iter::Iterator for Cursor {
     type Item = i32;
-    fn next(&mut self) -> ::std::option::Option<Self::Item> { <Cursor>::next(self) }
+    fn next(&mut self) -> ::std::option::Option<Self::Item> {
+        let (value, done) = crate::__ZrNext::zr_step(self);
+        if done { None } else { Some(value) }
+    }
+}
+
+impl crate::__ZrNext for Cursor {
+    fn zr_step(&mut self) -> (Self::Item, bool) { <Cursor>::next(self) }
 }
 
 fn identidad<'zr>(x: &'zr crate::__ZrIterator<i32>) -> &'zr crate::__ZrIterator<i32> {
@@ -80,16 +110,20 @@ fn zr_main() {
     let mut cursor: crate::__ZrIterator<i32> = crate::__ZrIterator(::std::boxed::Box::new(Cursor { n: 2 }));
     let vista = identidad(&cursor);
     let mut copia: crate::__ZrIterator<i32> = (vista).to_owned();
-    println!("{}", (copia.next()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{}", (cursor.next()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    let (copied, _) = crate::__ZrNext::zr_step(&mut copia);
+    println!("{}", copied);
+    let (current, _) = crate::__ZrNext::zr_step(&mut cursor);
+    println!("{}", current);
     for n in (identidad(&cursor)).to_owned() {
         println!("{}", n);
     }
     let mut temporal: crate::__ZrIterator<i32> = (identidad(&crate::__ZrIterator(::std::boxed::Box::new(Cursor { n: 6 })))).to_owned();
-    println!("{}", (temporal.next()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    let (temporary, _) = crate::__ZrNext::zr_step(&mut temporal);
+    println!("{}", temporary);
     let concreto: Cursor = Cursor { n: 8 };
     let mut borrado: crate::__ZrIterator<i32> = borrar(&concreto);
-    println!("{}", (borrado.next()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    let (erased, _) = crate::__ZrNext::zr_step(&mut borrado);
+    println!("{}", erased);
     let items: crate::__ZrIterable<i32> = { let __zr_tmp_0 = vec![4, 5]; crate::__ZrIterable(::std::rc::Rc::new(move || crate::__ZrIterableTrait::zr_iterator(&__zr_tmp_0))) };
     for n in crate::__ZrIterableTrait::zr_iterator(secuencia(&items)) {
         println!("{}", n);

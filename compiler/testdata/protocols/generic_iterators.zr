@@ -1,13 +1,13 @@
 struct Box<T> { v: T }
-struct Count<T> { values: T[], index: usize }
-&Count<T>.next(): T? {
-  if index == values.len() { return nil }
+struct Count<T> { values: T[], index: usize, end: T }
+&Count<T>.next(): (T, bool) {
+  if index == values.len() { return clone end, true }
   value := values[index] // WARNING: this.values.[] se clona
   index += 1
-  return value
+  return value, false
 }
-struct Items<T> { values: T[] }
-Items<T>.[iterator](): Iterator<T> { return Count<T> { values, index: 0 } } // WARNING: this.values se clona
+struct Items<T> { values: T[], end: T }
+Items<T>.[iterator](): Iterator<T> { return Count<T> { values, index: 0, end: clone end } } // WARNING: this.values se clona
 show<T: Stringable, I: Iterator<T>>(cursor: I) {
   for x in cursor { stdo.write("{x} ") }
   stdo.line()
@@ -17,21 +17,32 @@ showAll<T: Stringable, I: Iterable<T>>(items: I) {
   stdo.line()
 }
 main() {
-  stdo.line(first(Count<i32> { values: [9], index: 0 }))
-  items := Items<text> { values: ["a", "b"] }
+  stdo.line(first(Count<i32> { values: [9], index: 0, end: 0 }))
+  items := Items<text> { values: ["a", "b"], end: "" }
   for x in items { stdo.write(x) }
   stdo.line()
-  show<text, Count<text>>(Count<text> { values: ["c", "d"], index: 0 })
+  show<text, Count<text>>(Count<text> { values: ["c", "d"], index: 0, end: "" })
   showAll<text, Items<text>>(items)
   showAll<i32, i32[]>([4, 5])
   abstract: Iterable<text> = items
   for x in abstract { stdo.write(x) }
   stdo.line()
-  cursor: Iterator<text> = Count<text> { values: ["e", "f"], index: 0 }
-  head := cursor.next()
+  cursor: Iterator<text> = Count<text> { values: ["e", "f"], index: 0, end: "fin" }
+  head: text = ""
+  head, _ = cursor.next()
   stdo.line(head)
   for x in cursor { stdo.write(x) }
   stdo.line()
+  empty: Iterator<text> = Count<text> { values: [], index: 0, end: "fin" }
+  end, done := advance<text, Iterator<text>>(empty)
+  stdo.line("{end} {done}")
+  native: Iterable<i32> = [6, 7]
+  traversal := native.[iterator]()
+  for x in traversal { stdo.write(x) }
+  stdo.line()
+}
+advance<T, I: Iterator<T>>(cursor: &I): (T, bool) {
+  return cursor.next()
 }
 first<T, I: Iterator<T>>(cursor: I): T? {
   for x in cursor { return x }

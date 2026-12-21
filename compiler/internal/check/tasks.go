@@ -544,10 +544,6 @@ func (c *checker) prepareDeferCall(source *syntax.Call) *deferredCall {
 			out.Stmt = &ir.ExprStmt{X: &copy}
 		case *ir.ReadLine:
 			out.Stmt = &ir.ExprStmt{X: call}
-		case *ir.YieldNext:
-			copy := *call
-			copy.X = stage(call.X, "", source.Pos)
-			out.Stmt = &ir.ExprStmt{X: &copy}
 		case *ir.Call:
 			copy := *call
 			copy.Prepare = nil

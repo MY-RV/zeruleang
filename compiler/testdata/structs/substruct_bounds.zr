@@ -1,8 +1,8 @@
 struct Cursor { n: i32 }
-&Cursor.next(): i32? {
- if this.n == 0 { return nil }
+&Cursor.next(): (i32, bool) {
+ if this.n == 0 { return 0, true }
  this.n -= 1
- return this.n + 1
+ return this.n + 1, false
 }
 struct Wrap<T, U: Iterator<T>> { seed: T; child: { cursor: U } }
 main() {

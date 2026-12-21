@@ -458,8 +458,8 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 	if fn.ReturnBorrow != nil && !borrowed {
 		c.warnf(e.Pos, "el resultado se clona porque el callback devuelve un valor propio; llama la función directamente para conservar la vista")
 	}
-	if fn.CursorBorrow != nil || ir.LazyCursorElem(fn.Ret) != nil && fn.Ret.Kind() == ir.KIterator {
-		c.errf(e.Pos, "todavía no: valor de función que devuelve un iterador prestado o que espera; llama la función por su nombre")
+	if fn.CursorBorrow != nil {
+		c.errf(e.Pos, "todavía no: valor de función que devuelve un iterador prestado; llama la función por su nombre")
 		return bad
 	}
 	return &ir.FuncRef{Line: e.Pos.Line, Col: e.Pos.Col, Func: fn, T: ir.FunctionWithResult(fn.Params, fn.Ret, "", borrowed)}

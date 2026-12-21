@@ -849,7 +849,13 @@ async fn zr_main() {
     }
     let collected: crate::zr_rt::Yield<'_, i32> = empty();
     println!("created empty");
-    println!("{}", ((collected).next().await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    {
+        match collected { __zr_cursor_53 => {
+            '__zr_blk_52: while let Some(n) = __zr_cursor_53.next().await {
+                println!("{}", n);
+            }
+        } }
+    }
 }
 
 impl crate::zr_rt::WorkerPool { const SYNC_CALLBACKS: bool = false; }

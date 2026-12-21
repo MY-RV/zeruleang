@@ -808,10 +808,10 @@ fn borrowed<'zr>(value: &'zr str) -> crate::zr_rt::Yield<'zr, String> {
 }
 
 fn forward<'zr>(rows: &'zr [String]) -> crate::zr_rt::Yield<'zr, String> {
-    return erase(rows);
+    return forwardCursor(rows);
 }
 
-fn erase<'zr>(rows: &'zr [String]) -> crate::zr_rt::Yield<'zr, String> {
+fn forwardCursor<'zr>(rows: &'zr [String]) -> crate::zr_rt::Yield<'zr, String> {
     let cursor: crate::zr_rt::Yield<'_, String> = kept(rows);
     return cursor;
 }
@@ -923,7 +923,6 @@ async fn zr_main() {
     }
     let mut values: Vec<String> = vec![String::from("uno"), String::from("dos")];
     let cursor: crate::zr_rt::Yield<'_, String> = forward(&(values));
-    println!("{}", (::std::boxed::Box::pin(cursor.next()).await).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     {
         match cursor { __zr_cursor_25 => {
             while let Some(value) = __zr_cursor_25.next().await {

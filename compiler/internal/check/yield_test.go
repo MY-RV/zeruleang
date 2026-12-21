@@ -66,10 +66,13 @@ main() {}`, "préstamo de local local"},
 }
 
 func TestYieldTaskCallsAndGenericTypes(t *testing.T) {
-	f := moduleFile(t, "main.zr", `read<T>(values: *Yield<T>): T? { return values.next() }
+	f := moduleFile(t, "main.zr", `read<T>(values: *Yield<T>): T? {
+  for value in values { return value }
+  return nil
+}
 main() {
   values := Yield<text>:new(() => { yield "one" })
-  task := async values.next()
+  task := async read(values)
   received, err := task.wait()
   if err == nil { stdo.line(received) }
   stdo.line(read(Yield<text>:new(() => { yield "two" })))
@@ -79,7 +82,7 @@ main() {
 		t.Fatal(errs)
 	}
 	if !p.Funcs[0].Waits {
-		t.Fatal("a generic call to Yield.next must infer waiting")
+		t.Fatal("a generic for over Yield must infer waiting")
 	}
 	var task *ir.Task
 	ir.Walk(p.Funcs[1].Body, func(node any) bool {
@@ -89,7 +92,7 @@ main() {
 		return true
 	})
 	if task == nil || len(task.Captures) != 1 || !ir.Waits(task.Body) {
-		t.Fatal("a direct Yield.next task must capture its receiver and wait inside the task")
+		t.Fatal("a task reading a Yield must capture its cursor and wait inside the task")
 	}
 }
 

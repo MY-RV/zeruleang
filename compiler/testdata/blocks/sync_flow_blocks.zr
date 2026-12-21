@@ -41,5 +41,5 @@ main() {
   if taskErr == nil && result != nil { stdo.line(result.name) }
   collected := empty()
   stdo.line("created empty")
-  stdo.line(collected.next())
+  for n in collected { stdo.line(n) }
 }

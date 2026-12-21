@@ -747,25 +747,48 @@ mod zr_rt {
     }
 }
 
+pub(crate) trait __ZrNext: ::std::iter::Iterator {
+    fn zr_step(&mut self) -> (Self::Item, bool);
+}
 trait __ZrCursor<T>: 'static + Send + Sync {
-    fn step_cursor(&mut self) -> ::std::option::Option<T>;
+    fn step_cursor(&mut self) -> (T, bool);
     fn copy_cursor(&self) -> ::std::boxed::Box<dyn __ZrCursor<T>>;
 }
-impl<T: 'static, I: ::std::iter::Iterator<Item = T> + ::std::clone::Clone + 'static + Send + Sync> __ZrCursor<T> for I {
-    fn step_cursor(&mut self) -> ::std::option::Option<T> { ::std::iter::Iterator::next(self) }
+impl<T: 'static, I: __ZrNext<Item = T> + ::std::clone::Clone + 'static + Send + Sync> __ZrCursor<T> for I {
+    fn step_cursor(&mut self) -> (T, bool) { self.zr_step() }
     fn copy_cursor(&self) -> ::std::boxed::Box<dyn __ZrCursor<T>> { ::std::boxed::Box::new(self.clone()) }
 }
 pub(crate) struct __ZrIterator<T: 'static>(::std::boxed::Box<dyn __ZrCursor<T>>);
 impl<T: 'static> ::std::clone::Clone for __ZrIterator<T> { fn clone(&self) -> Self { Self(self.0.copy_cursor()) } }
 impl<T: 'static> ::std::iter::Iterator for __ZrIterator<T> {
     type Item = T;
-    fn next(&mut self) -> ::std::option::Option<T> { self.0.step_cursor() }
+    fn next(&mut self) -> ::std::option::Option<T> {
+        let (value, done) = self.zr_step();
+        if done { ::std::option::Option::None } else { ::std::option::Option::Some(value) }
+    }
 }
-pub(crate) trait __ZrIterableTrait<T: 'static> { fn zr_iterator(&self) -> __ZrIterator<T>; }
-pub(crate) struct __ZrIterable<T: 'static>(::std::sync::Arc<dyn ::std::ops::Fn() -> __ZrIterator<T> + Send + Sync>);
+impl<T: 'static> __ZrNext for __ZrIterator<T> {
+    fn zr_step(&mut self) -> (T, bool) { self.0.step_cursor() }
+}
+trait __ZrNativeCursor<T>: 'static + Send + Sync {
+    fn step_native(&mut self) -> ::std::option::Option<T>;
+    fn copy_native(&self) -> ::std::boxed::Box<dyn __ZrNativeCursor<T>>;
+}
+impl<T: 'static, I: ::std::iter::Iterator<Item = T> + ::std::clone::Clone + 'static + Send + Sync> __ZrNativeCursor<T> for I {
+    fn step_native(&mut self) -> ::std::option::Option<T> { ::std::iter::Iterator::next(self) }
+    fn copy_native(&self) -> ::std::boxed::Box<dyn __ZrNativeCursor<T>> { ::std::boxed::Box::new(self.clone()) }
+}
+pub(crate) struct __ZrTraversal<T: 'static>(::std::boxed::Box<dyn __ZrNativeCursor<T>>);
+impl<T: 'static> ::std::clone::Clone for __ZrTraversal<T> { fn clone(&self) -> Self { Self(self.0.copy_native()) } }
+impl<T: 'static> ::std::iter::Iterator for __ZrTraversal<T> {
+    type Item = T;
+    fn next(&mut self) -> ::std::option::Option<T> { self.0.step_native() }
+}
+pub(crate) trait __ZrIterableTrait<T: 'static> { fn zr_iterator(&self) -> __ZrTraversal<T>; }
+pub(crate) struct __ZrIterable<T: 'static>(::std::sync::Arc<dyn ::std::ops::Fn() -> __ZrTraversal<T> + Send + Sync>);
 impl<T: 'static> ::std::clone::Clone for __ZrIterable<T> { fn clone(&self) -> Self { Self(self.0.clone()) } }
-impl<T: 'static> __ZrIterableTrait<T> for __ZrIterable<T> { fn zr_iterator(&self) -> __ZrIterator<T> { (self.0)() } }
-impl<T: ::std::clone::Clone + 'static + Send + Sync> __ZrIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> __ZrIterator<T> { __ZrIterator(::std::boxed::Box::new(self.clone().into_iter())) } }
+impl<T: 'static> __ZrIterableTrait<T> for __ZrIterable<T> { fn zr_iterator(&self) -> __ZrTraversal<T> { (self.0)() } }
+impl<T: ::std::clone::Clone + 'static + Send + Sync> __ZrIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> __ZrTraversal<T> { __ZrTraversal(::std::boxed::Box::new(self.clone().into_iter())) } }
 
 #[derive(Clone, Copy)]
 struct Cursor {
@@ -778,12 +801,12 @@ struct Count {
 }
 
 impl Cursor {
-    fn next(&mut self) -> Option<i32> {
+    fn next(&mut self) -> (i32, bool) {
         if self.left == 0 {
-            return None;
+            return (0, true);
         }
         self.left -= 1;
-        return Some(self.left + 1);
+        return (self.left + 1, false);
     }
 }
 
@@ -795,16 +818,23 @@ impl Count {
 
 impl ::std::iter::Iterator for Cursor {
     type Item = i32;
-    fn next(&mut self) -> ::std::option::Option<Self::Item> { <Cursor>::next(self) }
+    fn next(&mut self) -> ::std::option::Option<Self::Item> {
+        let (value, done) = crate::__ZrNext::zr_step(self);
+        if done { None } else { Some(value) }
+    }
+}
+
+impl crate::__ZrNext for Cursor {
+    fn zr_step(&mut self) -> (Self::Item, bool) { <Cursor>::next(self) }
 }
 
 impl crate::__ZrIterableTrait<i32> for Count {
-    fn zr_iterator(&self) -> crate::__ZrIterator<i32> { self.__zr_iterator() }
+    fn zr_iterator(&self) -> crate::__ZrTraversal<i32> { crate::__ZrTraversal(::std::boxed::Box::new(self.__zr_iterator())) }
 }
 impl<'a> ::std::iter::IntoIterator for &'a Count {
     type Item = i32;
-    type IntoIter = crate::__ZrIterator<Self::Item>;
-    fn into_iter(self) -> Self::IntoIter { self.__zr_iterator() }
+    type IntoIter = crate::__ZrTraversal<Self::Item>;
+    fn into_iter(self) -> Self::IntoIter { crate::__ZrTraversal(::std::boxed::Box::new(self.__zr_iterator())) }
 }
 
 fn sequence() -> crate::zr_rt::Yield<'static, i32> {
@@ -824,9 +854,9 @@ fn double(n: i32) -> i64 {
 }
 
 fn showAll<I: ::std::clone::Clone + 'static + Send + Sync + crate::__ZrIterableTrait<i32>>(items: &I) {
-    println!("generic {} {}", ({ let mut __zr_tmp_2 = crate::__ZrIterableTrait::zr_iterator(items); let __zr_tmp_4 = 0usize; let mut __zr_tmp_5 = None; let mut __zr_tmp_6: usize = 0; while let Some(__zr_tmp_3) = __zr_tmp_2.next() { if __zr_tmp_6 == __zr_tmp_4 { __zr_tmp_5 = Some(__zr_tmp_3); break; } __zr_tmp_6 += 1; } __zr_tmp_5 }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), { let mut __zr_tmp_7 = crate::__ZrIterableTrait::zr_iterator(items); let __zr_tmp_9 = 2; let mut __zr_tmp_10 = false; while let Some(__zr_tmp_8) = __zr_tmp_7.next() { if __zr_tmp_8 == __zr_tmp_9 { __zr_tmp_10 = true; break; } } __zr_tmp_10 });
-    let mapped: Vec<i32> = { let mut __zr_tmp_12 = crate::__ZrIterableTrait::zr_iterator(items); let __zr_tmp_14 = &(::std::boxed::Box::new(|n: i32| n + 1)); let mut __zr_tmp_15 = ::std::vec::Vec::new(); while let Some(__zr_tmp_13) = __zr_tmp_12.next() { __zr_tmp_15.push((__zr_tmp_14)(__zr_tmp_13)); } __zr_tmp_15 };
-    let filtered: Vec<i32> = { let mut __zr_tmp_17 = crate::__ZrIterableTrait::zr_iterator(items); let __zr_tmp_19 = &(::std::boxed::Box::new(|n: i32| n > 1)); let mut __zr_tmp_20 = ::std::vec::Vec::new(); while let Some(__zr_tmp_18) = __zr_tmp_17.next() { if (__zr_tmp_19)(__zr_tmp_18) { __zr_tmp_20.push(__zr_tmp_18); } } __zr_tmp_20 };
+    println!("generic {} {}", ({ let mut __zr_tmp_2 = crate::__ZrIterableTrait::zr_iterator(items); let __zr_tmp_4 = 0usize; let mut __zr_tmp_5 = None; let mut __zr_tmp_6: usize = 0; while let Some(__zr_tmp_3) = ::std::iter::Iterator::next(&mut __zr_tmp_2) { if __zr_tmp_6 == __zr_tmp_4 { __zr_tmp_5 = Some(__zr_tmp_3); break; } __zr_tmp_6 += 1; } __zr_tmp_5 }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), { let mut __zr_tmp_7 = crate::__ZrIterableTrait::zr_iterator(items); let __zr_tmp_9 = 2; let mut __zr_tmp_10 = false; while let Some(__zr_tmp_8) = ::std::iter::Iterator::next(&mut __zr_tmp_7) { if __zr_tmp_8 == __zr_tmp_9 { __zr_tmp_10 = true; break; } } __zr_tmp_10 });
+    let mapped: Vec<i32> = { let mut __zr_tmp_12 = crate::__ZrIterableTrait::zr_iterator(items); let __zr_tmp_14 = &(::std::boxed::Box::new(|n: i32| n + 1)); let mut __zr_tmp_15 = ::std::vec::Vec::new(); while let Some(__zr_tmp_13) = ::std::iter::Iterator::next(&mut __zr_tmp_12) { __zr_tmp_15.push((__zr_tmp_14)(__zr_tmp_13)); } __zr_tmp_15 };
+    let filtered: Vec<i32> = { let mut __zr_tmp_17 = crate::__ZrIterableTrait::zr_iterator(items); let __zr_tmp_19 = &(::std::boxed::Box::new(|n: i32| n > 1)); let mut __zr_tmp_20 = ::std::vec::Vec::new(); while let Some(__zr_tmp_18) = ::std::iter::Iterator::next(&mut __zr_tmp_17) { if (__zr_tmp_19)(__zr_tmp_18) { __zr_tmp_20.push(__zr_tmp_18); } } __zr_tmp_20 };
     println!("generic-lists {} {}", (mapped)[(0) as usize], ((filtered).len()));
 }
 
@@ -834,21 +864,21 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
     let xs: Vec<i32> = vec![1, 2, 3];
-    println!("get {} {}", ({ let __zr_tmp_24 = &(xs); let mut __zr_tmp_22 = __zr_tmp_24.iter().cloned(); let __zr_tmp_25 = 0usize; let mut __zr_tmp_26 = None; let mut __zr_tmp_27: usize = 0; while let Some(__zr_tmp_23) = __zr_tmp_22.next() { if __zr_tmp_27 == __zr_tmp_25 { __zr_tmp_26 = Some(__zr_tmp_23); break; } __zr_tmp_27 += 1; } __zr_tmp_26 }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), !({ let __zr_tmp_30 = &(xs); let mut __zr_tmp_28 = __zr_tmp_30.iter().cloned(); let __zr_tmp_31 = 3usize; let mut __zr_tmp_32 = None; let mut __zr_tmp_33: usize = 0; while let Some(__zr_tmp_29) = __zr_tmp_28.next() { if __zr_tmp_33 == __zr_tmp_31 { __zr_tmp_32 = Some(__zr_tmp_29); break; } __zr_tmp_33 += 1; } __zr_tmp_32 }).is_some());
-    println!("contains {} {}", { let __zr_tmp_36 = &(xs); let mut __zr_tmp_34 = __zr_tmp_36.iter().cloned(); let __zr_tmp_37 = 2; let mut __zr_tmp_38 = false; while let Some(__zr_tmp_35) = __zr_tmp_34.next() { if __zr_tmp_35 == __zr_tmp_37 { __zr_tmp_38 = true; break; } } __zr_tmp_38 }, { let __zr_tmp_42 = &(xs); let mut __zr_tmp_40 = __zr_tmp_42.iter().cloned(); let __zr_tmp_43 = 4; let mut __zr_tmp_44 = false; while let Some(__zr_tmp_41) = __zr_tmp_40.next() { if __zr_tmp_41 == __zr_tmp_43 { __zr_tmp_44 = true; break; } } __zr_tmp_44 });
-    let mapped: Vec<i64> = { let __zr_tmp_48 = &(xs); let mut __zr_tmp_46 = __zr_tmp_48.iter().cloned(); let __zr_tmp_49 = &((::std::boxed::Box::new(double) as ::std::boxed::Box<dyn Fn(i32) -> i64 + Send + Sync>)); let mut __zr_tmp_50 = ::std::vec::Vec::new(); while let Some(__zr_tmp_47) = __zr_tmp_46.next() { __zr_tmp_50.push((__zr_tmp_49)(__zr_tmp_47)); } __zr_tmp_50 };
-    let filtered: Vec<i32> = { let __zr_tmp_54 = &(xs); let mut __zr_tmp_52 = __zr_tmp_54.iter().cloned(); let __zr_tmp_55 = &(::std::boxed::Box::new(|n: i32| n > 1)); let mut __zr_tmp_56 = ::std::vec::Vec::new(); while let Some(__zr_tmp_53) = __zr_tmp_52.next() { if (__zr_tmp_55)(__zr_tmp_53) { __zr_tmp_56.push(__zr_tmp_53); } } __zr_tmp_56 };
+    println!("get {} {}", ({ let __zr_tmp_24 = &(xs); let mut __zr_tmp_22 = __zr_tmp_24.iter().cloned(); let __zr_tmp_25 = 0usize; let mut __zr_tmp_26 = None; let mut __zr_tmp_27: usize = 0; while let Some(__zr_tmp_23) = ::std::iter::Iterator::next(&mut __zr_tmp_22) { if __zr_tmp_27 == __zr_tmp_25 { __zr_tmp_26 = Some(__zr_tmp_23); break; } __zr_tmp_27 += 1; } __zr_tmp_26 }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), !({ let __zr_tmp_30 = &(xs); let mut __zr_tmp_28 = __zr_tmp_30.iter().cloned(); let __zr_tmp_31 = 3usize; let mut __zr_tmp_32 = None; let mut __zr_tmp_33: usize = 0; while let Some(__zr_tmp_29) = ::std::iter::Iterator::next(&mut __zr_tmp_28) { if __zr_tmp_33 == __zr_tmp_31 { __zr_tmp_32 = Some(__zr_tmp_29); break; } __zr_tmp_33 += 1; } __zr_tmp_32 }).is_some());
+    println!("contains {} {}", { let __zr_tmp_36 = &(xs); let mut __zr_tmp_34 = __zr_tmp_36.iter().cloned(); let __zr_tmp_37 = 2; let mut __zr_tmp_38 = false; while let Some(__zr_tmp_35) = ::std::iter::Iterator::next(&mut __zr_tmp_34) { if __zr_tmp_35 == __zr_tmp_37 { __zr_tmp_38 = true; break; } } __zr_tmp_38 }, { let __zr_tmp_42 = &(xs); let mut __zr_tmp_40 = __zr_tmp_42.iter().cloned(); let __zr_tmp_43 = 4; let mut __zr_tmp_44 = false; while let Some(__zr_tmp_41) = ::std::iter::Iterator::next(&mut __zr_tmp_40) { if __zr_tmp_41 == __zr_tmp_43 { __zr_tmp_44 = true; break; } } __zr_tmp_44 });
+    let mapped: Vec<i64> = { let __zr_tmp_48 = &(xs); let mut __zr_tmp_46 = __zr_tmp_48.iter().cloned(); let __zr_tmp_49 = &((::std::boxed::Box::new(double) as ::std::boxed::Box<dyn Fn(i32) -> i64 + Send + Sync>)); let mut __zr_tmp_50 = ::std::vec::Vec::new(); while let Some(__zr_tmp_47) = ::std::iter::Iterator::next(&mut __zr_tmp_46) { __zr_tmp_50.push((__zr_tmp_49)(__zr_tmp_47)); } __zr_tmp_50 };
+    let filtered: Vec<i32> = { let __zr_tmp_54 = &(xs); let mut __zr_tmp_52 = __zr_tmp_54.iter().cloned(); let __zr_tmp_55 = &(::std::boxed::Box::new(|n: i32| n > 1)); let mut __zr_tmp_56 = ::std::vec::Vec::new(); while let Some(__zr_tmp_53) = ::std::iter::Iterator::next(&mut __zr_tmp_52) { if (__zr_tmp_55)(__zr_tmp_53) { __zr_tmp_56.push(__zr_tmp_53); } } __zr_tmp_56 };
     println!("arrays {} {} {} {} {}", (mapped)[(0) as usize], (mapped)[(2) as usize], ((filtered).len()), (filtered)[(0) as usize], ((xs).len()));
     let empty: Vec<i32> = vec![];
-    println!("empty {} {} {} {}", !({ let __zr_tmp_60 = &(empty); let mut __zr_tmp_58 = __zr_tmp_60.iter().cloned(); let __zr_tmp_61 = 0usize; let mut __zr_tmp_62 = None; let mut __zr_tmp_63: usize = 0; while let Some(__zr_tmp_59) = __zr_tmp_58.next() { if __zr_tmp_63 == __zr_tmp_61 { __zr_tmp_62 = Some(__zr_tmp_59); break; } __zr_tmp_63 += 1; } __zr_tmp_62 }).is_some(), { let __zr_tmp_66 = &(empty); let mut __zr_tmp_64 = __zr_tmp_66.iter().cloned(); let __zr_tmp_67 = 1; let mut __zr_tmp_68 = false; while let Some(__zr_tmp_65) = __zr_tmp_64.next() { if __zr_tmp_65 == __zr_tmp_67 { __zr_tmp_68 = true; break; } } __zr_tmp_68 }, (({ let __zr_tmp_72 = &(empty); let mut __zr_tmp_70 = __zr_tmp_72.iter().cloned(); let __zr_tmp_73 = &(::std::boxed::Box::new(|n: i32| n + 1)); let mut __zr_tmp_74 = ::std::vec::Vec::new(); while let Some(__zr_tmp_71) = __zr_tmp_70.next() { __zr_tmp_74.push((__zr_tmp_73)(__zr_tmp_71)); } __zr_tmp_74 }).len()), (({ let __zr_tmp_78 = &(empty); let mut __zr_tmp_76 = __zr_tmp_78.iter().cloned(); let __zr_tmp_79 = &(::std::boxed::Box::new(|n: i32| true)); let mut __zr_tmp_80 = ::std::vec::Vec::new(); while let Some(__zr_tmp_77) = __zr_tmp_76.next() { if (__zr_tmp_79)(__zr_tmp_77) { __zr_tmp_80.push(__zr_tmp_77); } } __zr_tmp_80 }).len()));
+    println!("empty {} {} {} {}", !({ let __zr_tmp_60 = &(empty); let mut __zr_tmp_58 = __zr_tmp_60.iter().cloned(); let __zr_tmp_61 = 0usize; let mut __zr_tmp_62 = None; let mut __zr_tmp_63: usize = 0; while let Some(__zr_tmp_59) = ::std::iter::Iterator::next(&mut __zr_tmp_58) { if __zr_tmp_63 == __zr_tmp_61 { __zr_tmp_62 = Some(__zr_tmp_59); break; } __zr_tmp_63 += 1; } __zr_tmp_62 }).is_some(), { let __zr_tmp_66 = &(empty); let mut __zr_tmp_64 = __zr_tmp_66.iter().cloned(); let __zr_tmp_67 = 1; let mut __zr_tmp_68 = false; while let Some(__zr_tmp_65) = ::std::iter::Iterator::next(&mut __zr_tmp_64) { if __zr_tmp_65 == __zr_tmp_67 { __zr_tmp_68 = true; break; } } __zr_tmp_68 }, (({ let __zr_tmp_72 = &(empty); let mut __zr_tmp_70 = __zr_tmp_72.iter().cloned(); let __zr_tmp_73 = &(::std::boxed::Box::new(|n: i32| n + 1)); let mut __zr_tmp_74 = ::std::vec::Vec::new(); while let Some(__zr_tmp_71) = ::std::iter::Iterator::next(&mut __zr_tmp_70) { __zr_tmp_74.push((__zr_tmp_73)(__zr_tmp_71)); } __zr_tmp_74 }).len()), (({ let __zr_tmp_78 = &(empty); let mut __zr_tmp_76 = __zr_tmp_78.iter().cloned(); let __zr_tmp_79 = &(::std::boxed::Box::new(|n: i32| true)); let mut __zr_tmp_80 = ::std::vec::Vec::new(); while let Some(__zr_tmp_77) = ::std::iter::Iterator::next(&mut __zr_tmp_76) { if (__zr_tmp_79)(__zr_tmp_77) { __zr_tmp_80.push(__zr_tmp_77); } } __zr_tmp_80 }).len()));
     let items: Count = Count { n: 3 };
-    println!("user {} {} {} {}", ({ let mut __zr_tmp_82 = items.__zr_iterator(); let __zr_tmp_84 = 0usize; let mut __zr_tmp_85 = None; let mut __zr_tmp_86: usize = 0; while let Some(__zr_tmp_83) = __zr_tmp_82.next() { if __zr_tmp_86 == __zr_tmp_84 { __zr_tmp_85 = Some(__zr_tmp_83); break; } __zr_tmp_86 += 1; } __zr_tmp_85 }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), !({ let mut __zr_tmp_87 = items.__zr_iterator(); let __zr_tmp_89 = 9usize; let mut __zr_tmp_90 = None; let mut __zr_tmp_91: usize = 0; while let Some(__zr_tmp_88) = __zr_tmp_87.next() { if __zr_tmp_91 == __zr_tmp_89 { __zr_tmp_90 = Some(__zr_tmp_88); break; } __zr_tmp_91 += 1; } __zr_tmp_90 }).is_some(), { let mut __zr_tmp_92 = items.__zr_iterator(); let __zr_tmp_94 = 2; let mut __zr_tmp_95 = false; while let Some(__zr_tmp_93) = __zr_tmp_92.next() { if __zr_tmp_93 == __zr_tmp_94 { __zr_tmp_95 = true; break; } } __zr_tmp_95 }, { let mut __zr_tmp_97 = items.__zr_iterator(); let __zr_tmp_99 = 5; let mut __zr_tmp_100 = false; while let Some(__zr_tmp_98) = __zr_tmp_97.next() { if __zr_tmp_98 == __zr_tmp_99 { __zr_tmp_100 = true; break; } } __zr_tmp_100 });
-    let userMapped: Vec<i32> = { let mut __zr_tmp_102 = items.__zr_iterator(); let __zr_tmp_104 = &(::std::boxed::Box::new(|n: i32| n * 2)); let mut __zr_tmp_105 = ::std::vec::Vec::new(); while let Some(__zr_tmp_103) = __zr_tmp_102.next() { __zr_tmp_105.push((__zr_tmp_104)(__zr_tmp_103)); } __zr_tmp_105 };
-    let userFiltered: Vec<i32> = { let mut __zr_tmp_107 = items.__zr_iterator(); let __zr_tmp_109 = &(::std::boxed::Box::new(|n: i32| n > 1)); let mut __zr_tmp_110 = ::std::vec::Vec::new(); while let Some(__zr_tmp_108) = __zr_tmp_107.next() { if (__zr_tmp_109)(__zr_tmp_108) { __zr_tmp_110.push(__zr_tmp_108); } } __zr_tmp_110 };
+    println!("user {} {} {} {}", ({ let mut __zr_tmp_82 = items.__zr_iterator(); let __zr_tmp_84 = 0usize; let mut __zr_tmp_85 = None; let mut __zr_tmp_86: usize = 0; while let Some(__zr_tmp_83) = ::std::iter::Iterator::next(&mut __zr_tmp_82) { if __zr_tmp_86 == __zr_tmp_84 { __zr_tmp_85 = Some(__zr_tmp_83); break; } __zr_tmp_86 += 1; } __zr_tmp_85 }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), !({ let mut __zr_tmp_87 = items.__zr_iterator(); let __zr_tmp_89 = 9usize; let mut __zr_tmp_90 = None; let mut __zr_tmp_91: usize = 0; while let Some(__zr_tmp_88) = ::std::iter::Iterator::next(&mut __zr_tmp_87) { if __zr_tmp_91 == __zr_tmp_89 { __zr_tmp_90 = Some(__zr_tmp_88); break; } __zr_tmp_91 += 1; } __zr_tmp_90 }).is_some(), { let mut __zr_tmp_92 = items.__zr_iterator(); let __zr_tmp_94 = 2; let mut __zr_tmp_95 = false; while let Some(__zr_tmp_93) = ::std::iter::Iterator::next(&mut __zr_tmp_92) { if __zr_tmp_93 == __zr_tmp_94 { __zr_tmp_95 = true; break; } } __zr_tmp_95 }, { let mut __zr_tmp_97 = items.__zr_iterator(); let __zr_tmp_99 = 5; let mut __zr_tmp_100 = false; while let Some(__zr_tmp_98) = ::std::iter::Iterator::next(&mut __zr_tmp_97) { if __zr_tmp_98 == __zr_tmp_99 { __zr_tmp_100 = true; break; } } __zr_tmp_100 });
+    let userMapped: Vec<i32> = { let mut __zr_tmp_102 = items.__zr_iterator(); let __zr_tmp_104 = &(::std::boxed::Box::new(|n: i32| n * 2)); let mut __zr_tmp_105 = ::std::vec::Vec::new(); while let Some(__zr_tmp_103) = ::std::iter::Iterator::next(&mut __zr_tmp_102) { __zr_tmp_105.push((__zr_tmp_104)(__zr_tmp_103)); } __zr_tmp_105 };
+    let userFiltered: Vec<i32> = { let mut __zr_tmp_107 = items.__zr_iterator(); let __zr_tmp_109 = &(::std::boxed::Box::new(|n: i32| n > 1)); let mut __zr_tmp_110 = ::std::vec::Vec::new(); while let Some(__zr_tmp_108) = ::std::iter::Iterator::next(&mut __zr_tmp_107) { if (__zr_tmp_109)(__zr_tmp_108) { __zr_tmp_110.push(__zr_tmp_108); } } __zr_tmp_110 };
     println!("user-lists {} {} {} {}", (userMapped)[(0) as usize], (userMapped)[(2) as usize], ((userFiltered).len()), (userFiltered)[(0) as usize]);
     let itemsForAbstract: Count = items.clone();
     let r#abstract: crate::__ZrIterable<i32> = { let __zr_tmp_112 = itemsForAbstract; crate::__ZrIterable(::std::sync::Arc::new(move || crate::__ZrIterableTrait::zr_iterator(&__zr_tmp_112))) };
-    println!("abstract {}", { let mut __zr_tmp_113 = crate::__ZrIterableTrait::zr_iterator(&(r#abstract)); let __zr_tmp_115 = 2; let mut __zr_tmp_116 = false; while let Some(__zr_tmp_114) = __zr_tmp_113.next() { if __zr_tmp_114 == __zr_tmp_115 { __zr_tmp_116 = true; break; } } __zr_tmp_116 });
+    println!("abstract {}", { let mut __zr_tmp_113 = crate::__ZrIterableTrait::zr_iterator(&(r#abstract)); let __zr_tmp_115 = 2; let mut __zr_tmp_116 = false; while let Some(__zr_tmp_114) = ::std::iter::Iterator::next(&mut __zr_tmp_113) { if __zr_tmp_114 == __zr_tmp_115 { __zr_tmp_116 = true; break; } } __zr_tmp_116 });
     showAll::<Vec<i32>>(&(xs));
     showAll::<Count>(&(items));
     println!("yield {} {}", ({ let mut __zr_tmp_118 = sequence(); let __zr_tmp_120 = 1usize; let mut __zr_tmp_121 = None; let mut __zr_tmp_122: usize = 0; while let Some(__zr_tmp_119) = __zr_tmp_118.next().await { if __zr_tmp_122 == __zr_tmp_120 { __zr_tmp_121 = Some(__zr_tmp_119); break; } __zr_tmp_122 += 1; } __zr_tmp_121 }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), { let mut __zr_tmp_123 = sequence(); let __zr_tmp_125 = 2; let mut __zr_tmp_126 = false; while let Some(__zr_tmp_124) = __zr_tmp_123.next().await { if __zr_tmp_124 == __zr_tmp_125 { __zr_tmp_126 = true; break; } } __zr_tmp_126 });
@@ -856,10 +886,10 @@ async fn zr_main() {
     let yieldFiltered: Vec<i32> = { let mut __zr_tmp_133 = sequence(); let __zr_tmp_135 = &(::std::boxed::Box::new(|n: i32| n > 1)); let mut __zr_tmp_136 = ::std::vec::Vec::new(); while let Some(__zr_tmp_134) = __zr_tmp_133.next().await { if (__zr_tmp_135)(__zr_tmp_134) { __zr_tmp_136.push(__zr_tmp_134); } } __zr_tmp_136 };
     println!("yield-lists {} {} {} {}", (yieldMapped)[(0) as usize], (yieldMapped)[(2) as usize], ((yieldFiltered).len()), (yieldFiltered)[(0) as usize]);
     let words: Vec<String> = vec![String::from("a"), String::from("bb")];
-    let sizes: Vec<usize> = { let __zr_tmp_140 = &(words); let mut __zr_tmp_138 = __zr_tmp_140.iter().cloned(); let __zr_tmp_141 = &(::std::boxed::Box::new(|s: &str| (s).len())); let mut __zr_tmp_142 = ::std::vec::Vec::new(); while let Some(__zr_tmp_139) = __zr_tmp_138.next() { __zr_tmp_142.push((__zr_tmp_141)(&__zr_tmp_139)); } __zr_tmp_142 };
-    let long: Vec<String> = { let __zr_tmp_146 = &(words); let mut __zr_tmp_144 = __zr_tmp_146.iter().cloned(); let __zr_tmp_147 = &(::std::boxed::Box::new(|s: &str| (s).len() > 1usize)); let mut __zr_tmp_148 = ::std::vec::Vec::new(); while let Some(__zr_tmp_145) = __zr_tmp_144.next() { if (__zr_tmp_147)(&__zr_tmp_145) { __zr_tmp_148.push(__zr_tmp_145); } } __zr_tmp_148 };
-    let hasBB: bool = { let __zr_tmp_152 = &(words); let mut __zr_tmp_150 = __zr_tmp_152.iter().cloned(); let __zr_tmp_153 = ("bb").to_string(); let mut __zr_tmp_154 = false; while let Some(__zr_tmp_151) = __zr_tmp_150.next() { if ((&__zr_tmp_151).to_string() == (&__zr_tmp_153).to_string()) { __zr_tmp_154 = true; break; } } __zr_tmp_154 };
-    println!("text {} {} {} {}", hasBB, (sizes)[(1) as usize], ((long)[(0) as usize]).as_str(), ({ let __zr_tmp_158 = &(words); let mut __zr_tmp_156 = __zr_tmp_158.iter().cloned(); let __zr_tmp_159 = 0usize; let mut __zr_tmp_160 = None; let mut __zr_tmp_161: usize = 0; while let Some(__zr_tmp_157) = __zr_tmp_156.next() { if __zr_tmp_161 == __zr_tmp_159 { __zr_tmp_160 = Some(__zr_tmp_157); break; } __zr_tmp_161 += 1; } __zr_tmp_160 }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    let sizes: Vec<usize> = { let __zr_tmp_140 = &(words); let mut __zr_tmp_138 = __zr_tmp_140.iter().cloned(); let __zr_tmp_141 = &(::std::boxed::Box::new(|s: &str| (s).len())); let mut __zr_tmp_142 = ::std::vec::Vec::new(); while let Some(__zr_tmp_139) = ::std::iter::Iterator::next(&mut __zr_tmp_138) { __zr_tmp_142.push((__zr_tmp_141)(&__zr_tmp_139)); } __zr_tmp_142 };
+    let long: Vec<String> = { let __zr_tmp_146 = &(words); let mut __zr_tmp_144 = __zr_tmp_146.iter().cloned(); let __zr_tmp_147 = &(::std::boxed::Box::new(|s: &str| (s).len() > 1usize)); let mut __zr_tmp_148 = ::std::vec::Vec::new(); while let Some(__zr_tmp_145) = ::std::iter::Iterator::next(&mut __zr_tmp_144) { if (__zr_tmp_147)(&__zr_tmp_145) { __zr_tmp_148.push(__zr_tmp_145); } } __zr_tmp_148 };
+    let hasBB: bool = { let __zr_tmp_152 = &(words); let mut __zr_tmp_150 = __zr_tmp_152.iter().cloned(); let __zr_tmp_153 = ("bb").to_string(); let mut __zr_tmp_154 = false; while let Some(__zr_tmp_151) = ::std::iter::Iterator::next(&mut __zr_tmp_150) { if ((&__zr_tmp_151).to_string() == (&__zr_tmp_153).to_string()) { __zr_tmp_154 = true; break; } } __zr_tmp_154 };
+    println!("text {} {} {} {}", hasBB, (sizes)[(1) as usize], ((long)[(0) as usize]).as_str(), ({ let __zr_tmp_158 = &(words); let mut __zr_tmp_156 = __zr_tmp_158.iter().cloned(); let __zr_tmp_159 = 0usize; let mut __zr_tmp_160 = None; let mut __zr_tmp_161: usize = 0; while let Some(__zr_tmp_157) = ::std::iter::Iterator::next(&mut __zr_tmp_156) { if __zr_tmp_161 == __zr_tmp_159 { __zr_tmp_160 = Some(__zr_tmp_157); break; } __zr_tmp_161 += 1; } __zr_tmp_160 }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }
 
 impl crate::zr_rt::WorkerPool { const SYNC_CALLBACKS: bool = false; }

@@ -981,13 +981,16 @@ func (t *TypeParam) Has(name string) bool {
 }
 
 type Iterator struct {
-	Elem     Type
-	Iterable bool
-	Waiting  bool // erased lazy producer whose next can wait
+	Elem      Type
+	Iterable  bool
+	Traversal bool // cursor without a Zerulean next method
 }
 
 func (t *Iterator) Kind() Kind { return KIterator }
 func (t *Iterator) String() string {
+	if t.Traversal {
+		return "recorrido de " + t.Elem.String()
+	}
 	n := "Iterator"
 	if t.Iterable {
 		n = "Iterable"
@@ -1001,16 +1004,16 @@ func IteratorOf(elem Type, iterable bool) *Iterator {
 	return iteratorOf(elem, iterable, false)
 }
 
-func WaitingIteratorOf(elem Type) *Iterator {
+func TraversalOf(elem Type) *Iterator {
 	return iteratorOf(elem, false, true)
 }
 
-func iteratorOf(elem Type, iterable, waiting bool) *Iterator {
-	k := fmt.Sprintf("%p/%t/%t", elem, iterable, waiting)
+func iteratorOf(elem Type, iterable, traversal bool) *Iterator {
+	k := fmt.Sprintf("%p/%t/%t", elem, iterable, traversal)
 	if t := iterators[k]; t != nil {
 		return t
 	}
-	t := &Iterator{Elem: elem, Iterable: iterable, Waiting: waiting}
+	t := &Iterator{Elem: elem, Iterable: iterable, Traversal: traversal}
 	iterators[k] = t
 	return t
 }
@@ -1089,7 +1092,7 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 		}
 		return GroupOf(t.Names, ts)
 	case *Iterator:
-		return iteratorOf(Substitute(t.Elem, sub), t.Iterable, t.Waiting)
+		return iteratorOf(Substitute(t.Elem, sub), t.Iterable, t.Traversal)
 	case *Struct:
 		base, args := t.Base, t.Args
 		if base == nil {
@@ -1312,8 +1315,6 @@ func IsCloneable(t Type) bool {
 			return false
 		case *Result:
 			return !ContainsRustType(t.Elem)
-		case *Iterator:
-			return !t.Waiting
 		case *Function:
 			return false
 		case *Array:
