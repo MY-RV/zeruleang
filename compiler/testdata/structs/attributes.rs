@@ -136,12 +136,14 @@ impl<T: 'static> ::std::clone::Clone for __ZrIterable<T> { fn clone(&self) -> Se
 impl<T: 'static> __ZrIterableTrait<T> for __ZrIterable<T> { fn zr_iterator(&self) -> __ZrTraversal<T> { (self.0)() } }
 impl<T: ::std::clone::Clone + 'static> __ZrIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> __ZrTraversal<T> { __ZrTraversal(::std::boxed::Box::new(self.clone().into_iter())) } }
 
+#[repr(C)]
 #[derive(Clone, Copy)]
 struct Punto {
     x: i32,
     y: i32,
 }
 
+#[repr(C)]
 #[derive(Clone, Copy)]
 struct Contador {
     n: i32,

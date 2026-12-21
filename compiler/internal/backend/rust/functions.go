@@ -150,6 +150,15 @@ func (e *emitter) errorName() string {
 	return e.errorType
 }
 
+func (e *emitter) structAttributes(st *ir.Struct, derive string) {
+	if st.Attrs.LayoutC {
+		e.line("#[repr(C)]")
+	}
+	if ir.IsCloneable(st) {
+		e.line("#[derive(%s)]", derive)
+	}
+}
+
 func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*ir.Func) {
 	for _, st := range structs {
 		if st.RustPath != "" {
@@ -165,9 +174,7 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 			e.sharedStructStorage(st)
 			continue
 		}
-		if ir.IsCloneable(st) {
-			e.line("#[derive(%s)]", derive)
-		}
+		e.structAttributes(st, derive)
 		e.line("%sstruct %s%s {", visibility(st.Vis), e.declarationName(st), e.genericParams(st.TypeParams))
 		e.ind++
 		for _, f := range st.Fields {

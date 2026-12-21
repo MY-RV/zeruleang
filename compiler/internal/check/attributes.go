@@ -1,13 +1,19 @@
 package check
 
-import "github.com/my-rv/zeruleang/internal/syntax"
+import (
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
 
-func (c *checker) checkFileAttrs(file *syntax.File) {
+func (c *checker) checkFileAttrs(file *syntax.File) map[*syntax.StructDecl]ir.StructAttrs {
 	for _, a := range file.MisplacedAttrs {
 		c.errf(a.Pos, "un atributo debe ir delante de una declaración")
 	}
+	structAttrs := map[*syntax.StructDecl]ir.StructAttrs{}
 	for _, d := range file.Structs {
-		c.checkAttrs(d.Attrs, true)
+		if len(d.Attrs) > 0 {
+			structAttrs[d] = c.checkAttrs(d.Attrs, true)
+		}
 	}
 	for _, d := range file.Funcs {
 		c.checkAttrs(d.Attrs, false)
@@ -27,9 +33,11 @@ func (c *checker) checkFileAttrs(file *syntax.File) {
 	for _, d := range file.Imports {
 		c.checkAttrs(d.Attrs, false)
 	}
+	return structAttrs
 }
 
-func (c *checker) checkAttrs(attrs []syntax.Attr, onStruct bool) {
+func (c *checker) checkAttrs(attrs []syntax.Attr, onStruct bool) ir.StructAttrs {
+	var checked ir.StructAttrs
 	seen := map[string]bool{}
 	for _, a := range attrs {
 		if seen[a.Name] {
@@ -43,11 +51,13 @@ func (c *checker) checkAttrs(attrs []syntax.Attr, onStruct bool) {
 				c.errf(a.Pos, "#[local] no recibe argumentos")
 				continue
 			}
+			checked.Local = onStruct
 		case "layout":
 			if a.Value == nil || *a.Value != "c" {
 				c.errf(a.Pos, `#[layout] pide "c"; escribe #[layout("c")]`)
 				continue
 			}
+			checked.LayoutC = onStruct
 		default:
 			c.errf(a.Pos, "atributo desconocido #[%s]", a.Name)
 			continue
@@ -56,4 +66,5 @@ func (c *checker) checkAttrs(attrs []syntax.Attr, onStruct bool) {
 			c.errf(a.Pos, "solo se permiten atributos delante de un struct")
 		}
 	}
+	return checked
 }

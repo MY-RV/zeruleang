@@ -18,7 +18,7 @@ func Instantiate(base *Struct, args []Type) *Struct {
 	if s := instances[key]; s != nil {
 		return s
 	}
-	st := &Struct{Name: base.Name, Vis: base.Vis, Module: base.Module, Base: base, Args: append([]Type(nil), args...), Protocols: base.Protocols, Interfaces: base.Interfaces, Parent: base.Parent, Children: base.Children}
+	st := &Struct{Name: base.Name, Vis: base.Vis, Module: base.Module, Attrs: base.Attrs, Base: base, Args: append([]Type(nil), args...), Protocols: base.Protocols, Interfaces: base.Interfaces, Parent: base.Parent, Children: base.Children}
 	instances[key] = st
 	sub := map[*TypeParam]Type{}
 	for i, p := range base.TypeParams {

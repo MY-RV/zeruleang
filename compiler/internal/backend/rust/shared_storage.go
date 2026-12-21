@@ -47,9 +47,7 @@ func (e *emitter) sharedStructDeclaration(st *ir.Struct, derive string) {
 	name, typ := e.declarationName(st), e.structType(st)
 	generic := e.genericParams(st.TypeParams)
 	backing := e.sharedStructName(st, 2)
-	if ir.IsCloneable(st) {
-		e.line("#[derive(%s)]", derive)
-	}
+	e.structAttributes(st, derive)
 	e.line("%sstruct %s%s { pub(crate) %s: ::std::option::Option<%s> }", visibility(st.Vis), name, generic, e.sharedNames[st][3], backing)
 	e.line("impl%s ::std::ops::Deref for %s {", generic, typ)
 	e.line("    type Target = %s;", backing)
@@ -58,9 +56,7 @@ func (e *emitter) sharedStructDeclaration(st *ir.Struct, derive string) {
 	e.line("impl%s ::std::ops::DerefMut for %s {", generic, typ)
 	e.line("    fn deref_mut(&mut self) -> &mut Self::Target { self.%s.as_mut().unwrap() }", e.sharedNames[st][3])
 	e.line("}")
-	if ir.IsCloneable(st) {
-		e.line("#[derive(%s)]", derive)
-	}
+	e.structAttributes(st, derive)
 	vis := visibility(st.Vis)
 	if vis == "" {
 		vis = "pub(crate) "

@@ -192,6 +192,12 @@ func Bits(t Type) uint {
 	return 0
 }
 
+// StructAttrs contiene las marcas validadas de una declaración de struct.
+type StructAttrs struct {
+	LayoutC bool
+	Local   bool
+}
+
 // Struct: nominal, un puntero por declaración.
 type Struct struct {
 	RustPath, RustPublic string
@@ -208,6 +214,7 @@ type Struct struct {
 	Module               *Module
 	Vis                  string
 	Small                bool
+	Attrs                StructAttrs
 	Name                 string
 	Fields               []*Field
 }

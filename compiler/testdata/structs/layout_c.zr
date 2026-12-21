@@ -1,0 +1,19 @@
+#[layout("c")]
+struct LayoutPair { tag: u8, value: i32, flags: u8 }
+
+#[layout("c")]
+struct LayoutFrame { kind: u8, pair: LayoutPair, code: u16 }
+
+struct LayoutNative { tag: u8, value: i32, flags: u8 }
+
+#[layout("c")]
+struct LayoutBox<T> { tag: u8, value: T }
+
+main() {
+  frame := LayoutFrame { kind: 1, pair: LayoutPair { tag: 2, value: 3, flags: 4 }, code: 5 }
+  native := LayoutNative { tag: 6, value: 7, flags: 8 }
+  boxed := LayoutBox<i32> { tag: 9, value: 10 }
+  stdo.line("{frame.kind} {frame.pair.tag} {frame.pair.value} {frame.pair.flags} {frame.code}")
+  stdo.line("{native.tag} {native.value} {native.flags}")
+  stdo.line("{boxed.tag} {boxed.value}")
+}

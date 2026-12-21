@@ -76,7 +76,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		c.headers = true
 		c.extensions = map[ir.Type]map[string]*ir.Func{}
 		c.typeParams = map[string]*ir.TypeParam{}
-		c.checkFileAttrs(file)
+		attrs := c.checkFileAttrs(file)
 		c.reserveSyntax(file)
 		cs[file] = c
 		declarations[file] = map[string]ir.Declaration{}
@@ -126,7 +126,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			if vis == "prv" {
 				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
 			}
-			st := &ir.Struct{Name: d.Name, Vis: vis, Module: m, Protocols: map[string]*ir.Func{}}
+			st := &ir.Struct{Name: d.Name, Vis: vis, Module: m, Attrs: attrs[d], Protocols: map[string]*ir.Func{}}
 			if d.RustPath != "" {
 				if prior := rustTypes[d.RustPath]; prior != nil {
 					if prior.RustPublic == "" && d.RustPublic != "" {
