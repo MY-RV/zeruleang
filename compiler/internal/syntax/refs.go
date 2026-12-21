@@ -5,6 +5,7 @@ type LockExpr struct {
 	Label   string
 	X       Expr
 	Options Expr
+	As      *LockBindings
 	Type    *TypeExpr
 	Body    *Block
 }

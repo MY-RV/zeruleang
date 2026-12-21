@@ -555,6 +555,35 @@ type AsExpr struct {
 
 func (e *AsExpr) ExprPos() Pos { return e.Pos }
 
+// LockBindings nombra lo que entrega una cabecera de lock mediante as {…}.
+type LockBindings struct {
+	Pos   Pos
+	Names []Token
+}
+
+// AsBindingsExpr conserva un as {…} fuera de la cabecera para diagnosticarlo.
+type AsBindingsExpr struct {
+	Pos      Pos
+	X        Expr
+	Bindings *LockBindings
+}
+
+func (e *AsBindingsExpr) ExprPos() Pos { return e.Pos }
+
+// LockDestructure desarma un destino de lock con :{…}.
+type LockDestructure struct {
+	Pos    Pos
+	X      Expr
+	Fields []LockField
+}
+
+type LockField struct {
+	Field Token
+	Name  Token
+}
+
+func (e *LockDestructure) ExprPos() Pos { return e.Pos }
+
 // TaskExpr launches a separate return scope. Options follow the common block anatomy.
 type TaskExpr struct {
 	Type    *TypeExpr

@@ -127,21 +127,49 @@ func (c *checker) hasLock(a *ir.SharedAccess) bool {
 	return false
 }
 func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr {
-	if s.Options != nil {
-		_, literal := unparen(s.Options).(*syntax.GroupLit)
-		_, bound := c.groupBinding(s.Options)
-		if !literal && !bound {
-			c.errf(s.Options.ExprPos(), "lock necesita un espacio de opciones al final; usa {} u omite las opciones")
+	target, options := s.X, s.Options
+	if tuple, ok := unparen(target).(*syntax.TupleExpr); ok && options == nil && len(tuple.Elems) == 2 {
+		// Un espacio declarado también servía como opciones en lock(x, opciones).
+		if _, bound := c.groupBinding(tuple.Elems[1]); bound {
+			target, options = tuple.Elems[0], tuple.Elems[1]
 		}
-		for _, field := range c.optionFields(s.Options) {
+	}
+	targets := []syntax.Expr{target}
+	if tuple, ok := unparen(target).(*syntax.TupleExpr); ok {
+		targets = tuple.Elems
+	}
+	invalidHeader := false
+	if s.As != nil {
+		c.errf(s.As.Pos, "todavía no: extraer el token o la llave con as {…} en lock")
+		invalidHeader = true
+	}
+	for i, target := range targets {
+		switch x := unparen(target).(type) {
+		case *syntax.GroupLit, *syntax.BraceValue:
+			if i == len(targets)-1 && len(targets) > 2 {
+				c.errf(x.ExprPos(), "con varios destinos, van en su propia tupla: lock((a, b), opciones)")
+			} else {
+				c.errf(x.ExprPos(), "las opciones de lock van al final, en (destinos, opciones)")
+			}
+			invalidHeader = true
+		case *syntax.LockDestructure:
+			c.expr(x, ir.Invalid)
+			invalidHeader = true
+		}
+	}
+	for _, field := range c.optionFields(options) {
+		switch field.Name {
+		case "entry", "token":
+			c.errf(field.Pos, "todavía no: la opción %s de lock", field.Name)
+			invalidHeader = true
+		default:
 			c.errf(field.Pos, "opción desconocida %s; quita la opción", field.Name)
 		}
 	}
-
-	targets := []syntax.Expr{s.X}
-	if tuple, ok := unparen(s.X).(*syntax.TupleExpr); ok {
-		targets = tuple.Elems
+	if invalidHeader {
+		return bad
 	}
+
 	var accesses []*ir.SharedAccess
 	for _, target := range targets {
 		x := c.expr(target, ir.Invalid)

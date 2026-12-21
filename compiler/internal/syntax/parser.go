@@ -15,6 +15,7 @@ type parser struct {
 	noStructLit        bool
 	interfaceSignature bool
 	ternaryMiddle      bool
+	exprMode           exprMode
 	structNames        map[string]bool
 }
 
@@ -993,7 +994,26 @@ func (ps *parser) forStmt() *ForStmt {
 
 // ---- expresiones ----
 
-func (ps *parser) expr() Expr { return ps.ternary() }
+type exprMode uint8
+
+const (
+	ordinaryExpr exprMode = iota
+	lockTupleElem
+	bareLockTarget
+)
+
+func (ps *parser) expr() Expr { return ps.readExpr(ordinaryExpr) }
+
+func (ps *parser) readExpr(mode exprMode) Expr {
+	old := ps.exprMode
+	ps.exprMode = mode
+	defer func() { ps.exprMode = old }()
+	x := ps.ternary()
+	if mode != ordinaryExpr && ps.at(COLON) && ps.peek(1) == LBRACE {
+		return ps.lockDestructure(x)
+	}
+	return x
+}
 
 func (ps *parser) ternary() Expr {
 	c := ps.binary(1)
@@ -1049,6 +1069,13 @@ func (ps *parser) binary(min int) Expr {
 		prec := precOf(op.Kind)
 		if prec == 0 || prec < min {
 			return x
+		}
+		if op.Kind == AS && ps.looksLockBindings() {
+			if ps.exprMode == bareLockTarget {
+				return x
+			}
+			x = &AsBindingsExpr{Pos: op.Pos, X: x, Bindings: ps.lockBindings()}
+			continue
 		}
 		ps.next()
 		if op.Kind == AS {
@@ -1233,24 +1260,10 @@ func (ps *parser) primary() Expr {
 	case LOCK:
 		ps.next()
 		s := &LockExpr{Pos: t.Pos, Label: t.Label}
-		ps.expect(LPAREN)
-		ps.skipNewlines()
-		s.X = ps.expr()
-		ps.skipNewlines()
-		if ps.at(COMMA) {
-			ps.next()
-			ps.skipNewlines()
-			if ps.at(LBRACE) {
-				s.Options = ps.groupLit()
-			} else {
-				s.Options = ps.expr()
-			}
-			ps.skipNewlines()
-		}
-		ps.expect(RPAREN)
-		if ps.at(COLON) {
-			ps.next()
-			s.Type = ps.typeExpr()
+		s.X, s.Options = ps.lockHeader()
+		s.Type = ps.blockType()
+		if ps.looksLockBindings() {
+			s.As = ps.lockBindings()
 		}
 		ps.noBehaviorArrow("lock(x)")
 		if ps.at(LBRACE) {
@@ -1404,33 +1417,135 @@ func (ps *parser) primary() Expr {
 		if ps.looksArrow() {
 			return ps.arrow()
 		}
-		ps.next()
-		ps.skipNewlines()
-		oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
-		ps.noStructLit, ps.ternaryMiddle = false, false
-		var x Expr
-		if ps.at(LBRACE) {
-			x = ps.groupLit()
-		} else {
-			x = ps.expr()
-		}
-		ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
-		ps.skipNewlines()
-		if ps.at(COMMA) {
-			tuple := &TupleExpr{Pos: t.Pos, Elems: []Expr{x}}
-			for ps.at(COMMA) {
-				ps.next()
-				ps.skipNewlines()
-				tuple.Elems = append(tuple.Elems, ps.expr())
-				ps.skipNewlines()
-			}
-			x = tuple
-		}
-		ps.expect(RPAREN)
-		return &Paren{Pos: t.Pos, X: x}
+		return ps.parenExpr(ps.exprMode != ordinaryExpr)
 	}
 	ps.fail(t.Pos, "esperaba una expresión, encontré %s", describe(t))
 	return nil
+}
+
+func (ps *parser) parenExpr(lockTarget bool) *Paren {
+	t := ps.expect(LPAREN)
+	ps.skipNewlines()
+	oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
+	ps.noStructLit, ps.ternaryMiddle = false, false
+	defer func() { ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle }()
+
+	var x Expr
+	if ps.at(LBRACE) && (!lockTarget || ps.looksGroup()) {
+		x = ps.groupLit()
+	} else if lockTarget {
+		x = ps.readExpr(lockTupleElem)
+	} else {
+		x = ps.expr()
+	}
+	if !lockTarget {
+		ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle
+	}
+	ps.skipNewlines()
+	if ps.at(COMMA) {
+		tuple := &TupleExpr{Pos: t.Pos, Elems: []Expr{x}}
+		for ps.at(COMMA) {
+			ps.next()
+			ps.skipNewlines()
+			var elem Expr
+			switch {
+			case lockTarget && ps.at(LBRACE) && ps.looksGroup():
+				elem = ps.groupLit()
+			case lockTarget:
+				elem = ps.readExpr(lockTupleElem)
+			default:
+				elem = ps.expr()
+			}
+			tuple.Elems = append(tuple.Elems, elem)
+			ps.skipNewlines()
+		}
+		x = tuple
+	}
+	ps.expect(RPAREN)
+	return &Paren{Pos: t.Pos, X: x}
+}
+
+func (ps *parser) lockHeader() (Expr, Expr) {
+	if !ps.at(LPAREN) {
+		old := ps.noStructLit
+		ps.noStructLit = true
+		defer func() { ps.noStructLit = old }()
+		return ps.readExpr(bareLockTarget), nil
+	}
+	x := ps.parenExpr(true).X
+	if tuple, ok := lockUnparen(x).(*TupleExpr); ok && len(tuple.Elems) == 2 {
+		dest, options := tuple.Elems[0], tuple.Elems[1]
+		_, misplaced := lockUnparen(dest).(*GroupLit)
+		if _, group := lockUnparen(options).(*GroupLit); group && !misplaced {
+			return dest, options
+		}
+	}
+	return x, nil
+}
+
+func lockUnparen(x Expr) Expr {
+	for {
+		p, ok := x.(*Paren)
+		if !ok {
+			return x
+		}
+		x = p.X
+	}
+}
+
+func (ps *parser) looksLockBindings() bool {
+	if !ps.at(AS) || ps.peek(1) != LBRACE {
+		return false
+	}
+	i := 2
+	for ps.peek(i) == NEWLINE {
+		i++
+	}
+	if ps.peek(i) != IDENT {
+		return false
+	}
+	for ps.peek(i) == IDENT || ps.peek(i) == COMMA || ps.peek(i) == NEWLINE {
+		i++
+	}
+	return ps.peek(i) == RBRACE
+}
+
+func (ps *parser) lockBindings() *LockBindings {
+	x := &LockBindings{Pos: ps.expect(AS).Pos}
+	ps.expect(LBRACE)
+	ps.skipNewlines()
+	for !ps.at(RBRACE) {
+		x.Names = append(x.Names, ps.expect(IDENT))
+		ps.skipNewlines()
+		if !ps.at(RBRACE) {
+			ps.expect(COMMA)
+			ps.skipNewlines()
+		}
+	}
+	ps.expect(RBRACE)
+	return x
+}
+
+func (ps *parser) lockDestructure(target Expr) *LockDestructure {
+	x := &LockDestructure{Pos: ps.expect(COLON).Pos, X: target}
+	ps.expect(LBRACE)
+	ps.skipNewlines()
+	for !ps.at(RBRACE) {
+		field := ps.expect(IDENT)
+		name := field
+		if ps.at(COLON) {
+			ps.next()
+			name = ps.expect(IDENT)
+		}
+		x.Fields = append(x.Fields, LockField{Field: field, Name: name})
+		ps.skipNewlines()
+		if !ps.at(RBRACE) {
+			ps.expect(COMMA)
+			ps.skipNewlines()
+		}
+	}
+	ps.expect(RBRACE)
+	return x
 }
 
 func (ps *parser) structLit(t Token) Expr {

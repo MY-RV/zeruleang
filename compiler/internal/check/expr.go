@@ -464,6 +464,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return c.task(e, want)
 	case *syntax.Arrow:
 		return c.arrowExpr(e, want)
+	case *syntax.AsBindingsExpr:
+		c.errf(e.Pos, "as {…} solo se usa en la cabecera de lock")
+		return bad
 	case *syntax.AsExpr:
 		target := c.resolveType(e.Target)
 		if ir.IsText(target) {
@@ -576,6 +579,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return c.unary(e, want)
 	case *syntax.LockExpr:
 		return c.lockExpr(e, want, true)
+	case *syntax.LockDestructure:
+		c.errf(e.Pos, "todavía no: desarmar un destino de lock con :{…}; faltan las portillas")
+		return bad
 	case *syntax.CloneExpr:
 		x := c.expr(e.X, want)
 		if _, ok := x.Type().(*ir.Ref); ok {

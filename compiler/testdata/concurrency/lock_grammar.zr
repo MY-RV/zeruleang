@@ -1,0 +1,15 @@
+struct State { a: i32; b: i32 }
+
+main() {
+  p := ref(State { a: 0, b: 0 })
+  lock p { p.a += 1 }
+  lock (p.a, p.b) { p.a += 2; p.b += 0x4 }
+  lock((p.a, p.b), {}) { p.a += 8; p.b += 16 }
+
+  options := ({})
+  lock(p.a, options) { p.a += 32 }
+  lock(p.b) stdo.line(p.b)
+  n, err := lock#total(p): i32 { return#total p.a + p.b }
+  if err != nil { raise err }
+  stdo.line(n)
+}

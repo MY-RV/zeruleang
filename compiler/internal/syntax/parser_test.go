@@ -144,6 +144,88 @@ main() {
 	}
 }
 
+func TestLockHeaderAST(t *testing.T) {
+	f, errs := Parse(`main() {
+  lock a {}
+  lock (a, b) {}
+  lock((a, b), { entry: "immediate" }) {}
+  lock(r.write:{v: c}) {}
+  lock(r.write:{v: c}) as {token} {}
+  lock(r.write:{v: c}, { token: t }) {}
+  lock(r.write:{v: c}) as {key} {}
+  lock r.write:{v} as {token} {}
+  lock ((r.write:{v}, b), {}) {}
+}`)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	stmts := f.Funcs[0].Body.Stmts
+	lock := func(i int) *LockExpr { return stmts[i].(*ExprStmt).X.(*LockExpr) }
+	if got := lock(0).X.(*Ident).Name; got != "a" {
+		t.Fatalf("destino de lock: %q", got)
+	}
+	if tuple := lock(1).X.(*TupleExpr); len(tuple.Elems) != 2 || lock(1).Options != nil {
+		t.Fatalf("tupla de destinos: %+v", lock(1))
+	}
+	if tuple := lock(2).X.(*Paren).X.(*TupleExpr); len(tuple.Elems) != 2 || lock(2).Options.(*GroupLit).Fields[0].Name != "entry" {
+		t.Fatalf("tupla con opciones: %+v", lock(2))
+	}
+	d := lock(3).X.(*LockDestructure)
+	if d.X.(*Selector).Name != "write" || d.Fields[0].Field.Text != "v" || d.Fields[0].Name.Text != "c" || d.Pos != (Pos{5, 15}) {
+		t.Fatalf("desarme con alias: %+v", d)
+	}
+	if got := lock(5).Options.(*GroupLit).Fields[0]; got.Name != "token" || got.Value.(*Ident).Name != "t" {
+		t.Fatalf("opción token: %+v", got)
+	}
+	for row, name := range map[int]string{4: "token", 6: "key", 7: "token"} {
+		if got := lock(row).As; len(got.Names) != 1 || got.Names[0].Text != name || got.Names[0].Pos.Line != row+2 {
+			t.Fatalf("as en la línea %d: %+v", row+2, got)
+		}
+	}
+	if field := lock(7).X.(*LockDestructure).Fields[0]; field.Field != field.Name || field.Name.Text != "v" {
+		t.Fatalf("desarme abreviado: %+v", field)
+	}
+	if first := lock(8).X.(*Paren).X.(*TupleExpr).Elems[0]; first.(*LockDestructure).Fields[0].Name.Text != "v" {
+		t.Fatalf("desarme de un destino de la tupla: %+v", first)
+	}
+}
+
+func TestLockHeaderPreservesAmbiguousForms(t *testing.T) {
+	f, errs := Parse(`main() {
+  lock#guard(p): i32 (consume())
+  lock({ return ref(1) }) {}
+  lock(p, ({})) {}
+  lock({ entry: "immediate" }, p) {}
+  p as {token}
+  p as { val: i32 }
+}`)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	stmts := f.Funcs[0].Body.Stmts
+	expr := func(i int) Expr { return stmts[i].(*ExprStmt).X }
+	typed := expr(0).(*LockExpr)
+	if typed.Label != "guard" || typed.Type.Name != "i32" || typed.Body.Stmts[0].(*ExprStmt).X.(*Paren).X.(*Call).Fun.(*Ident).Name != "consume" {
+		t.Fatalf("lock con etiqueta, tipo y cuerpo compacto: %+v", typed)
+	}
+	if _, ok := expr(1).(*LockExpr).X.(*BlockExpr); !ok {
+		t.Fatalf("bloque como destino: %T", expr(1).(*LockExpr).X)
+	}
+	if _, ok := expr(2).(*LockExpr).Options.(*Paren).X.(*GroupLit); !ok {
+		t.Fatalf("opciones entre paréntesis: %+v", expr(2))
+	}
+	misplaced := expr(3).(*LockExpr)
+	if _, ok := misplaced.X.(*TupleExpr).Elems[0].(*GroupLit); !ok || misplaced.Options != nil {
+		t.Fatalf("opciones fuera de lugar: %+v", misplaced)
+	}
+	if got := expr(4).(*AsBindingsExpr).Bindings.Names[0].Text; got != "token" {
+		t.Fatalf("as fuera de la cabecera de lock: %q", got)
+	}
+	if typ := expr(5).(*AsExpr).Target; !typ.Group || typ.Fields[0].Name != "val" {
+		t.Fatalf("conversión a espacio: %+v", typ)
+	}
+}
+
 func TestImportsAndVisibility(t *testing.T) {
 	f, errs := Parse(`main() { j := Work { name: "x" } }
 import { Job as Work, greet } from "./util/jobs"
