@@ -68,6 +68,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		c.headers = true
 		c.extensions = map[ir.Type]map[string]*ir.Func{}
 		c.typeParams = map[string]*ir.TypeParam{}
+		c.checkFileAttrs(file)
 		c.reserveSyntax(file)
 		cs[file] = c
 		declarations[file] = map[string]ir.Declaration{}

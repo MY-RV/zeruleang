@@ -1,0 +1,26 @@
+#[layout("c")]
+struct Punto { x: i32, y: i32 }
+
+#[local]
+#[layout("c")]
+struct Contador { n: i32 }
+
+&Contador.next(): (i32, bool) {
+  if n == 0 { return 0, true }
+  n -= 1
+  return n, false
+}
+
+main() {
+  x, fallo := 4.9 as i32
+  if fallo != nil { stdo.line(fallo.errmsg()); return }
+  punto := Punto { x: x, y: 0x2 }
+  contador := Contador { n: punto.x + punto.y }
+  primero, fin := contador.next()
+  valor := match#paso fin { true => 0; false => { return#paso primero } }
+  #salida {
+    defer#salida { stdo.line(error("fin").errmsg()) }
+    stdo.line(valor)
+    return#salida
+  }
+}

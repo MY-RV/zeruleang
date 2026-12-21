@@ -175,12 +175,15 @@ func (k Kind) String() string {
 }
 
 type Token struct {
-	Label    string
-	HasLabel bool
-	Kind     Kind
-	Text     string // nombre, dígitos, o contenido crudo de un string
-	Suffix   string // sufijo numérico: i64, u8, f32…
-	Pos      Pos
+	Label     string
+	HasLabel  bool
+	quote     byte // delimitador de un STRING
+	semicolon bool // NEWLINE explícito
+	lineStart bool // HASH de '#[' precedido solo por sangría
+	Kind      Kind
+	Text      string // nombre, dígitos, o contenido crudo de un string
+	Suffix    string // sufijo numérico: i64, u8, f32…
+	Pos       Pos
 }
 
 // Los límites son índices de las llaves en Token.Text, ya sin sangría.
@@ -283,7 +286,7 @@ func (l *lexer) run() {
 		rest := l.src[l.off:]
 		switch {
 		case c == ';':
-			l.emit(NEWLINE, "", p)
+			l.toks = append(l.toks, Token{Kind: NEWLINE, Pos: p, semicolon: true})
 			l.advance(1)
 		case c == '\n':
 			if l.needSemi() {
@@ -350,6 +353,10 @@ func (l *lexer) run() {
 			for _, pu := range puncts {
 				if strings.HasPrefix(rest, pu.s) {
 					l.emit(pu.k, pu.s, p)
+					if pu.k == HASH && strings.HasPrefix(rest, "#[") {
+						line := strings.LastIndexByte(l.src[:l.off], '\n') + 1
+						l.toks[len(l.toks)-1].lineStart = strings.Trim(l.src[line:l.off], " \t\r") == ""
+					}
 					l.advance(len(pu.s))
 					matched = true
 					break
@@ -661,7 +668,7 @@ func (l *lexer) emitString(raw string, positions []Pos, spans []interpolation, p
 	if len(spans) > 0 && l.stringsByPos != nil {
 		l.stringsByPos[p] = spans
 	}
-	l.toks = append(l.toks, Token{Kind: STRING, Text: raw, Pos: p})
+	l.toks = append(l.toks, Token{Kind: STRING, Text: raw, Pos: p, quote: delimiter})
 }
 
 func (l *lexer) dedentString(raw string, positions []Pos, first, indent int) (string, []Pos) {

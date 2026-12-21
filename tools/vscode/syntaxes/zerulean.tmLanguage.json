@@ -10,6 +10,9 @@
       "include": "#comments"
     },
     {
+      "include": "#attributes"
+    },
+    {
       "include": "#declarations"
     },
     {
@@ -427,6 +430,34 @@
               "include": "#code"
             }
           ]
+        }
+      ]
+    },
+    "attributes": {
+      "patterns": [
+        {
+          "name": "meta.attribute.zr",
+          "match": "^\\s*(#\\[)([A-Za-z_][A-Za-z0-9_]*)(?:(\\()(\"[^\"]*\")(\\)))?(\\])",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.attribute.zr"
+            },
+            "2": {
+              "name": "entity.name.function.attribute.zr"
+            },
+            "3": {
+              "name": "punctuation.section.parens.begin.zr"
+            },
+            "4": {
+              "name": "string.quoted.double.zr"
+            },
+            "5": {
+              "name": "punctuation.section.parens.end.zr"
+            },
+            "6": {
+              "name": "punctuation.definition.attribute.zr"
+            }
+          }
         }
       ]
     }

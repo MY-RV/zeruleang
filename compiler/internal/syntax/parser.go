@@ -9,6 +9,7 @@ import (
 type parser struct {
 	stringsByPos       interpolations
 	toks               []Token
+	misplacedAttrs     []Attr
 	p                  int
 	errs               *[]Error
 	noStructLit        bool
@@ -161,15 +162,23 @@ func (ps *parser) file() *File {
 	for {
 		ps.skipNewlines()
 		if ps.at(EOF) {
+			f.MisplacedAttrs = ps.misplacedAttrs
 			return f
 		}
 		start := ps.p
 		ps.guard(func() {
+			attrs := ps.attrs()
+			if ps.at(EOF) {
+				ps.misplacedAttrs = append(ps.misplacedAttrs, attrs...)
+				return
+			}
 			if ps.at(EXPORT) {
 				ps.fail(ps.tok().Pos, "zerulean no usa export: marca la declaración con itn o pub")
 			}
 			if ps.at(IMPORT) || ps.at(EXTEND) {
-				f.Imports = append(f.Imports, ps.importDecl())
+				d := ps.importDecl()
+				d.Attrs = attrs
+				f.Imports = append(f.Imports, d)
 				return
 			}
 			vis := ps.visibility()
@@ -178,24 +187,24 @@ func (ps *parser) file() *File {
 				name := ps.expect(IDENT)
 				ps.expect(ASSIGN)
 				te := ps.typeExpr()
-				f.Types = append(f.Types, &TypeDecl{Pos: t.Pos, Name: name.Text, Type: te, Vis: vis})
+				f.Types = append(f.Types, &TypeDecl{Pos: t.Pos, Name: name.Text, Type: te, Vis: vis, Attrs: attrs})
 				return
 			}
 			if ps.at(IDENT) && (ps.tok().Text == "interface" || ps.tok().Text == "explicit") {
 				d := ps.interfaceDecl()
-				d.Vis = vis
+				d.Vis, d.Attrs = vis, attrs
 				f.Interfaces = append(f.Interfaces, d)
 				return
 			}
 			if ps.at(ENUM) {
 				d := ps.enumDecl()
-				d.Vis = vis
+				d.Vis, d.Attrs = vis, attrs
 				f.Enums = append(f.Enums, d)
 				return
 			}
 			if ps.at(STRUCT) {
 				d := ps.structDecl()
-				d.Vis = vis
+				d.Vis, d.Attrs = vis, attrs
 				f.Structs = append(f.Structs, d)
 				return
 			}
@@ -203,10 +212,18 @@ func (ps *parser) file() *File {
 				t := ps.next()
 				ps.next()
 				ps.next()
-				f.Constants = append(f.Constants, &ConstDecl{Pos: t.Pos, Name: t.Text, Vis: vis, Value: ps.expr()})
+				f.Constants = append(f.Constants, &ConstDecl{Pos: t.Pos, Name: t.Text, Vis: vis, Value: ps.expr(), Attrs: attrs})
 				return
 			}
+			if len(attrs) > 0 {
+				switch ps.tok().Kind {
+				case IDENT, LSS, AND, MUL:
+				default:
+					ps.fail(attrs[0].Pos, "un atributo debe ir delante de una declaración")
+				}
+			}
 			if fd := ps.topDecl(vis); fd != nil {
+				fd.Attrs = attrs
 				f.Funcs = append(f.Funcs, fd)
 			}
 		})
@@ -214,6 +231,75 @@ func (ps *parser) file() *File {
 			ps.next()
 		}
 	}
+}
+
+func (ps *parser) atAttr() bool {
+	return ps.at(HASH) && ps.peek(1) == LBRACK
+}
+
+func (ps *parser) attrs() []Attr {
+	var attrs []Attr
+	for ps.atAttr() {
+		if attr, ok := ps.attr(); ok {
+			attrs = append(attrs, attr)
+		}
+		ps.skipNewlines()
+	}
+	return attrs
+}
+
+func (ps *parser) attr() (_ Attr, ok bool) {
+	hash := ps.next()
+	pos := hash.Pos
+	defer func() {
+		if r := recover(); r != nil {
+			if _, failed := r.(bail); !failed {
+				panic(r)
+			}
+			depth := 0
+			for ps.tok().Pos.Line == pos.Line && !ps.at(EOF) {
+				switch ps.tok().Kind {
+				case LBRACE:
+					depth++
+				case RBRACE:
+					if depth == 0 {
+						return
+					}
+					depth--
+				}
+				ps.next()
+			}
+		}
+	}()
+	if ps.tok().Pos != (Pos{pos.Line, pos.Col + 1}) {
+		ps.fail(pos, "escribe '#[' sin espacios")
+	}
+	if !hash.lineStart {
+		ps.fail(pos, "un atributo va en su propia línea")
+	}
+	ps.next()
+	expect := func(kind Kind) Token {
+		if ps.tok().Pos.Line != pos.Line || ps.at(NEWLINE) || ps.at(EOF) {
+			ps.fail(pos, "un atributo va en su propia línea")
+		}
+		return ps.expect(kind)
+	}
+	attr := Attr{Pos: pos, Name: expect(IDENT).Text}
+	if ps.at(LPAREN) {
+		expect(LPAREN)
+		t := expect(STRING)
+		if t.quote != '"' || len(ps.stringsByPos[t.Pos]) > 0 {
+			ps.fail(t.Pos, "el argumento de un atributo debe ser un text entre comillas dobles y sin interpolación")
+		}
+		value, _ := stringLiteral(t.Text)
+		attr.Value = &value
+		expect(RPAREN)
+	}
+	expect(RBRACK)
+	if t := ps.tok(); t.Pos.Line == pos.Line && (t.semicolon || t.Kind != NEWLINE && t.Kind != EOF) {
+		ps.fail(pos, "un atributo va en su propia línea")
+	}
+	return attr, true
 }
 
 func (ps *parser) visibility() string {
@@ -582,6 +668,7 @@ func (ps *parser) callbackResultBeforeBody() (result *TypeExpr) {
 	trial.next()
 	result = trial.parseType(true)
 	end := trial.p
+	misplacedAttrs := trial.misplacedAttrs
 	for trial.at(COMMA) {
 		trial.next()
 		trial.parseType(true)
@@ -589,6 +676,7 @@ func (ps *parser) callbackResultBeforeBody() (result *TypeExpr) {
 	trial.skipNewlines()
 	if trial.at(LBRACE) || trial.at(ARROW) {
 		ps.p = end
+		ps.misplacedAttrs = misplacedAttrs
 		return result
 	}
 	return nil
@@ -600,6 +688,10 @@ func (ps *parser) block() *Block {
 		ps.skipNewlines()
 		if ps.at(RBRACE) || ps.at(EOF) {
 			break
+		}
+		if ps.atAttr() {
+			ps.misplacedAttrs = append(ps.misplacedAttrs, ps.attrs()...)
+			continue
 		}
 		start := ps.p
 		ps.guard(func() {
@@ -1358,6 +1450,7 @@ func (ps *parser) stringParts(t Token) []StrPart {
 			if e := sub.interpolatedExpr(); e != nil {
 				parts = append(parts, StrPart{Expr: e})
 			}
+			ps.misplacedAttrs = append(ps.misplacedAttrs, sub.misplacedAttrs...)
 		}
 		start = span.close + 1
 	}
@@ -1781,6 +1874,7 @@ func (ps *parser) compoundTypeKey() (result *TypeExpr) {
 		return nil
 	}
 	ps.p, ps.toks = trial.p, trial.toks
+	ps.misplacedAttrs = trial.misplacedAttrs
 	return t
 }
 

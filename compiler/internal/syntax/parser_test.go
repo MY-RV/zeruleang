@@ -5,6 +5,77 @@ import (
 	"testing"
 )
 
+func TestAttributeDeclarations(t *testing.T) {
+	f, errs := Parse(`#[local]
+  #[layout("\u000063")] // el valor ya viene decodificado
+pub struct Point { x: i32 }
+#[local]
+import { Other } from "./other"
+#[local]
+type Shape = { x: i32 }
+#[local]
+interface Getter { get(): i32 }
+#[local]
+enum Choice { First }
+#[local]
+LIMIT! := 3
+#[local]
+read#done(): i32 {
+  #[local]
+  #inner { return#done 1 }
+  return 2
+}
+#[local]`)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	st := f.Structs[0]
+	if st.Vis != "pub" || len(st.Attrs) != 2 {
+		t.Fatalf("struct: %+v", st)
+	}
+	if attr := st.Attrs[1]; attr.Name != "layout" || attr.Pos != (Pos{2, 3}) || attr.Value == nil || *attr.Value != "c" {
+		t.Fatalf("layout: %+v", attr)
+	}
+	for _, attrs := range [][]Attr{st.Attrs[:1], f.Imports[0].Attrs, f.Types[0].Attrs, f.Interfaces[0].Attrs,
+		f.Enums[0].Attrs, f.Constants[0].Attrs, f.Funcs[0].Attrs} {
+		if len(attrs) != 1 || attrs[0].Name != "local" || attrs[0].Value != nil {
+			t.Fatalf("atributos: %+v", attrs)
+		}
+	}
+	if len(f.MisplacedAttrs) != 2 || f.MisplacedAttrs[0].Pos.Line != 16 || f.MisplacedAttrs[1].Pos.Line != 20 {
+		t.Fatalf("atributos fuera de declaración: %+v", f.MisplacedAttrs)
+	}
+	fn := f.Funcs[0]
+	b := fn.Body.Stmts[0].(*Block)
+	if b.Label != "inner" || fn.Label != "done" || b.Stmts[0].(*ReturnStmt).Label != "done" {
+		t.Fatalf("etiquetas: %+v, %+v", b, fn)
+	}
+}
+
+func TestMalformedAttributeLine(t *testing.T) {
+	for _, tt := range []struct{ src, msg string }{
+		{`#[local] struct Bad { x: i32 }`, "un atributo va en su propia línea"},
+		{`#[local];`, "un atributo va en su propia línea"},
+		{`;#[local]`, "un atributo va en su propia línea"},
+		{`/* comentario */ #[local]`, "un atributo va en su propia línea"},
+		{`#[layout(`, "un atributo va en su propia línea"},
+		{`# [local]`, "escribe '#[' sin espacios"},
+		{`#[layout("{c}")]`, "entre comillas dobles y sin interpolación"},
+		{"#[layout(`c`)]", "entre comillas dobles y sin interpolación"},
+		{"#[local]\nreturn", "un atributo debe ir delante de una declaración"},
+	} {
+		t.Run(tt.src, func(t *testing.T) {
+			f, errs := Parse(tt.src + "\nstruct Next { x: i32 }")
+			if len(errs) != 1 || errs[0].Pos.Line != 1 || !strings.Contains(errs[0].Msg, tt.msg) {
+				t.Fatalf("diagnósticos: %v", errs)
+			}
+			if len(f.Structs) != 1 || f.Structs[0].Name != "Next" || len(f.Structs[0].Attrs) != 0 {
+				t.Fatalf("recuperación: %+v", f.Structs)
+			}
+		})
+	}
+}
+
 func TestStructsAndMethods(t *testing.T) {
 	f, errs := Parse(`Job.describe(): text { return "{this.name}" }
 &Job.rename(n: text) { this.name = n }

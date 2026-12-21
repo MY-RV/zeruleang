@@ -1,0 +1,29 @@
+#[desconocido] // ERROR: atributo desconocido
+struct Desconocido { n: i32 }
+
+#[layout("otro")] // ERROR: #[layout] pide
+struct OtroLayout { n: i32 }
+
+#[layout] // ERROR: #[layout] pide
+struct SinLayout { n: i32 }
+
+#[local("valor")] // ERROR: #[local] no recibe argumentos
+struct LocalConValor { n: i32 }
+
+#[local]
+#[local] // ERROR: atributo #[local] repetido
+struct LocalRepetido { n: i32 }
+
+#[local] // ERROR: solo se permiten atributos delante de un struct
+actuar() {}
+
+#[layout("c")] // ERROR: solo se permiten atributos delante de un struct
+enum Opcion { Una, Otra }
+
+#[local] // ERROR: solo se permiten atributos delante de un struct
+Desconocido.valor(): i32 => n
+
+main() {
+  #[local] // ERROR: un atributo debe ir delante de una declaración
+  actuar()
+}

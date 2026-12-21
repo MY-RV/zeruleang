@@ -2,23 +2,31 @@ package syntax
 
 import "github.com/my-rv/zeruleang/internal/adapter"
 
-// File es un archivo .zr.
+type Attr struct {
+	Pos   Pos
+	Name  string
+	Value *string // nil si el atributo no tiene argumento
+}
+
 type ConstDecl struct {
 	Pos       Pos
 	Name, Vis string
 	Value     Expr
+	Attrs     []Attr
 }
 
+// File es un archivo .zr.
 type File struct {
-	Package    string // Identidad del paquete asignada por el driver.
-	Constants  []*ConstDecl
-	Interfaces []*InterfaceDecl
-	Types      []*TypeDecl
-	Path       string
-	Imports    []*ImportDecl
-	Funcs      []*FuncDecl
-	Structs    []*StructDecl
-	Enums      []*EnumDecl
+	Package        string // Identidad del paquete asignada por el driver.
+	Constants      []*ConstDecl
+	Interfaces     []*InterfaceDecl
+	Types          []*TypeDecl
+	Path           string
+	Imports        []*ImportDecl
+	Funcs          []*FuncDecl
+	Structs        []*StructDecl
+	Enums          []*EnumDecl
+	MisplacedAttrs []Attr // atributos en bloques o sin declaración al final del archivo
 }
 
 type TypeParam struct {
@@ -33,6 +41,7 @@ type ImportDecl struct {
 	Path   string
 	Names  []ImportName
 	Target *File
+	Attrs  []Attr
 }
 
 type ImportName struct {
@@ -46,6 +55,7 @@ type InterfaceDecl struct {
 	Name     string
 	Explicit bool
 	Methods  []*FuncDecl
+	Attrs    []Attr
 }
 
 type StructDecl struct {
@@ -56,6 +66,7 @@ type StructDecl struct {
 	Pos                  Pos
 	Name                 string
 	Fields               []*FieldDecl
+	Attrs                []Attr
 }
 
 type FieldDecl struct {
@@ -83,13 +94,15 @@ type FuncDecl struct {
 	Params         []*Param
 	Ret            *TypeExpr // nil = no devuelve nada
 	Body           *Block
+	Attrs          []Attr
 }
 
 type TypeDecl struct {
-	Vis  string
-	Pos  Pos
-	Name string
-	Type *TypeExpr
+	Vis   string
+	Pos   Pos
+	Name  string
+	Type  *TypeExpr
+	Attrs []Attr
 }
 
 type Param struct {
@@ -417,6 +430,7 @@ type EnumDecl struct {
 	Name   string
 	Fields []*FieldDecl
 	Cases  []*EnumCaseDecl
+	Attrs  []Attr
 }
 type EnumCaseDecl struct {
 	Pos   Pos
