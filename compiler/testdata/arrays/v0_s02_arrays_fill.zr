@@ -1,6 +1,6 @@
-struct Box { values: i32[] }
+struct Caja { values: i32[] }
 main() {
-  boxes := Array<Box>:new({ len: 2, fill: Box { values: [1] } })
+  boxes := Array<Caja>:new({ len: 2, fill: Caja { values: [1] } })
   boxes[0].values.push(2)
   stdo.line("{boxes[0].values.len()} {boxes[1].values.len()}")
   xs := [1, 2]

@@ -1,14 +1,14 @@
 struct Counter { n: i8 }
 &Counter.bump(): i8 { this.n += 100i8; return# this.n }
-struct Box<T> { v: T }
-Box<T>.get(ok: bool): T { if !ok { raise "get" }; return this.v }
+struct Caja<T> { v: T }
+Caja<T>.get(ok: bool): T { if !ok { raise "get" }; return this.v }
 pick<T>(x: T, ok: bool): T { if !ok { raise "pick" }; return x }
 cleanup(): i32 { defer# { raise "cleanup" }; return# 2 }
 main() {
  c := Counter { n: 100i8 }
  n,overflow := checked({ depth: 1 }) c.bump()
  stdo.line(overflow)
- b := Box<i32> { v: 4 }
+ b := Caja<i32> { v: 4 }
  { v,err := checked b.get(false) } rescue(e) { stdo.line(e) } // WARNING: checked sin cuentas locales
  good,ge := checked({ depth: 1 }) pick<i32>(7,true)
  if ge == nil { stdo.line(good + 1) }

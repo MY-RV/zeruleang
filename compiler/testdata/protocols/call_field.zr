@@ -1,0 +1,35 @@
+struct Paso { base: i64 }
+Paso.[call](n: i64): i64 => this.base + n
+
+struct Operaciones {
+  directa: Paso
+  opcional: Paso?
+  ambos: Paso
+  funcion: () => i32
+}
+
+Operaciones.ambos(n: i64): i64 => 100 + n
+Operaciones.funcion(): i32 => 1000
+
+struct Turno { numero: i32 }
+&Turno.[call](): i32 {
+  this.numero += 1
+  return this.numero
+}
+struct Ronda { turno: Turno }
+
+main() {
+  ops := Operaciones {
+    directa: Paso { base: 2 },
+    opcional: Paso { base: 2 },
+    ambos: Paso { base: 2 },
+    funcion: () => 20
+  }
+  stdo.line(ops.directa(3))
+  if ops.opcional != nil { stdo.line(ops.opcional(4)) }
+  stdo.line(ops.ambos(5))
+  stdo.line(ops.funcion())
+
+  ronda: Ronda? = Ronda { turno: Turno { numero: 6 } }
+  stdo.line(ronda?.turno())
+}

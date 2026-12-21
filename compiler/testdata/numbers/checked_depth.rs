@@ -137,11 +137,11 @@ impl Reader for ::std::boxed::Box<dyn Reader> {
 }
 
 #[derive(Clone, Copy)]
-struct Box {
+struct Caja {
     n: i32,
 }
 
-impl Box {
+impl Caja {
     fn read(&self) -> i32 {
         let __zr_call_origin_9 = crate::zr_rt::arrow_origin();
         let __zr_origin_10 = crate::zr_rt::Origin::enter(__zr_call_origin_9);
@@ -149,11 +149,11 @@ impl Box {
     }
 }
 
-impl Reader for Box {
+impl Reader for Caja {
     fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Reader> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_7(&self) -> &dyn Reader { self }
     fn __zr_tmp_8(&mut self) -> &mut dyn Reader { self }
-    fn read(&self) -> i32 { Box::read(self) }
+    fn read(&self) -> i32 { Caja::read(self) }
 }
 
 fn double(n: i32) -> i32 {
@@ -479,11 +479,11 @@ fn zr_main() {
     if !(blockError).is_some() {
         println!("{}", (blockLength).unwrap() + 1usize);
     }
-    let (value, readError) = (match read(&(Box { n: 7 })) { ::std::result::Result::Ok(__zr_value_135) => (Some(__zr_value_135), None), ::std::result::Result::Err(__zr_error_136) => (None, Some(__zr_error_136)) });
+    let (value, readError) = (match read(&(Caja { n: 7 })) { ::std::result::Result::Ok(__zr_value_135) => (Some(__zr_value_135), None), ::std::result::Result::Err(__zr_error_136) => (None, Some(__zr_error_136)) });
     if !(readError).is_some() {
         println!("{}", (value).unwrap() + 1);
     }
-    let (_, deepError) = (match readDeep(&(Box { n: 2000000000 })) { ::std::result::Result::Ok(__zr_value_137) => (Some(__zr_value_137), None), ::std::result::Result::Err(__zr_error_138) => (None, Some(__zr_error_138)) });
+    let (_, deepError) = (match readDeep(&(Caja { n: 2000000000 })) { ::std::result::Result::Ok(__zr_value_137) => (Some(__zr_value_137), None), ::std::result::Result::Err(__zr_error_138) => (None, Some(__zr_error_138)) });
     println!("{}", (deepError).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let (_, deferError) = (match {
         let __zr_origin_139 = crate::zr_rt::origin();

@@ -1,6 +1,6 @@
-import { Box } from "./model"
+import { Caja } from "./model"
 extend { recover } from "./ops.ext"
 main() {
-  box := Box { value: "extensión" }
+  box := Caja { value: "extensión" }
   stdo.line(box.recover(false))
 }

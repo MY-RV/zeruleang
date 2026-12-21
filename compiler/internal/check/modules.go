@@ -2,6 +2,7 @@ package check
 
 import (
 	"maps"
+	"slices"
 	"sort"
 	"strings"
 
@@ -19,9 +20,18 @@ func visibility(vis, fallback string) string {
 // CheckProgram registra todos los módulos antes de resolver firmas o cuerpos:
 // los ciclos de imports no cambian la disponibilidad de los nombres.
 func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
+	return CheckProgramWithPrelude(files, nil)
+}
+
+// CheckProgramWithPrelude revisa el preludio junto con los demás módulos.
+func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*ir.Program, []syntax.Error) {
 	prog := &ir.Program{}
 	if len(files) == 0 {
 		return prog, nil
+	}
+	library := &sourcePrelude{structs: map[string]*ir.Struct{}}
+	if preludeFile != nil {
+		files = append(slices.Clone(files), preludeFile)
 	}
 	integer := preludeInteger()
 	prog.Error = preludeError()
@@ -50,9 +60,18 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	unsafeUses := map[unsafeBlockSite]bool{}
 	waitedTaskParams := map[*ir.Func]map[int]bool{}
 	for _, file := range files {
+		if file == preludeFile && !mentionsPrelude(file, reserved) {
+			// Los módulos de usuario ya pasaron por reserveSyntax.
+			files = files[:len(files)-1]
+			preludeFile = nil
+			break
+		}
 		m := &ir.Module{Path: file.Path, Package: file.Package}
 		prog.Modules = append(prog.Modules, m)
 		c := &checker{taskReturns: taskReturns, module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
+		if file != preludeFile {
+			c.sourcePrelude = library
+		}
 		c.depth = map[*ir.Var]int{}
 		c.rustTypes = rustTypes
 		c.variadicRefs = references
@@ -120,7 +139,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		}
 		for _, d := range file.Structs {
 			_, primitive := ir.Lookup(d.Name)
-			if primitive || prelude[d.Name] || d.Name == "this" || declarations[file][d.Name] != nil {
+			if primitive || (prelude[d.Name] && file != preludeFile) || d.Name == "this" || declarations[file][d.Name] != nil {
 				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
 				continue
 			}
@@ -143,6 +162,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			st.TypeParams = c.makeTypeParams(d.TypeParams)
 			c.typeParams = nil
 			c.structs[d.Name] = st
+			if file == preludeFile {
+				library.structs[d.Name] = st
+			}
 			declarations[file][d.Name] = st
 			structDecls[st] = d
 			m.Structs = append(m.Structs, st)
@@ -803,6 +825,11 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	for _, file := range files {
 		prog.Unions = append(prog.Unions, cs[file].module.Unions...)
 	}
+	if preludeFile != nil && !library.used {
+		// Una coincidencia de nombre (por ejemplo, un campo llamado Box) pudo
+		// activar el preludio. Sus pasadas de inferencia no deben alterar el Rust.
+		return CheckProgram(files[:len(files)-1])
+	}
 	return prog, errs
 }
 
@@ -1091,7 +1118,7 @@ func (c *checker) ownerType(name string) ir.Type {
 	if t, ok := ir.Lookup(name); ok {
 		return t
 	}
-	if st := c.structs[name]; st != nil {
+	if st := c.namedStruct(name); st != nil {
 		return st
 	}
 	if en := c.enums[name]; en != nil {

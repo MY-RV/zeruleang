@@ -1,5 +1,5 @@
-struct Box { value: i32 }
-Box.read(t: *Async<i32>): i32 {
+struct Caja { value: i32 }
+Caja.read(t: *Async<i32>): i32 {
   received, err := t.wait()
   if err != nil { raise err }
   return this.value + received
@@ -18,7 +18,7 @@ main() {
   stdo.line(get(async { return 21 }))
   job := async number()
   stdo.line(get(job))
-  box := Box { value: 3 }
+  box := Caja { value: 3 }
   stdo.line(box.read(launch()))
   content := "anidado"
   nested := async {

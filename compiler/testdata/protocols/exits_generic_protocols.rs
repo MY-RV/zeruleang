@@ -152,7 +152,7 @@ struct Tag {
 }
 
 #[derive(Clone, Copy)]
-struct Box<T: ::std::clone::Clone + 'static + Named> {
+struct Caja<T: ::std::clone::Clone + 'static + Named> {
     value: T,
 }
 
@@ -195,7 +195,7 @@ impl Tag {
     }
 }
 
-impl<T: ::std::clone::Clone + 'static + Named> Box<T> {
+impl<T: ::std::clone::Clone + 'static + Named> Caja<T> {
     fn get<'zr>(&'zr self, ok: bool) -> &'zr T {
         enum __zr_flow_10<Value, Exit0> {
             Value(Value),
@@ -598,7 +598,7 @@ fn fail<T: ::std::clone::Clone + 'static>() -> T {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let r#box: Box<Tag> = Box::<Tag> { value: Tag { text: String::from("box") } };
+    let r#box: Caja<Tag> = Caja::<Tag> { value: Tag { text: String::from("box") } };
     let tag = r#box.get(false);
     println!("{}", tag.name());
     println!("{}", __zr_concrete_27("genérico", false));

@@ -1,0 +1,8 @@
+struct Dato { leer: () => i32 }
+
+main() {
+  caja := Box:new(Dato { leer: () => 7 })
+  primera := caja()
+  segunda := caja()
+  stdo.line(primera.leer() + segunda.leer())
+}

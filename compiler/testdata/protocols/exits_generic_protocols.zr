@@ -5,8 +5,8 @@ struct Tag: Named, Ready, Duplicate { text: text }
 Tag.name(): text => this.text // WARNING: this.text se clona
 Tag.ready(): bool => true
 Tag.duplicate(): Tag { return if true => clone this else => raise "Self" } // WARNING: esta condición siempre se cumple
-struct Box<T: Named> { value: T }
-Box<T>.get(ok: bool): T {
+struct Caja<T: Named> { value: T }
+Caja<T>.get(ok: bool): T {
   defer { stdo.line("get defer") } // WARNING: bloque innecesario: escribe defer f(…)
   return if ok => this.value else => raise "get"
 } rescue(e) { defer { stdo.line("get rescue defer") }; return this.value } // WARNING: bloque innecesario: escribe defer f(…)
@@ -35,7 +35,7 @@ Reader<T>.[call](ok: bool): T {
   return if ok => this.value else => raise "call"
 } rescue(e) { return this.value }
 main() {
-  box := Box { value: Tag { text: "box" } }
+  box := Caja { value: Tag { text: "box" } }
   tag := box.get(false)
   stdo.line(tag.name())
   stdo.line(pick("genérico", false))

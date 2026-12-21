@@ -5,7 +5,7 @@
 use crate::box_2::newBox;
 
 fn main() {
-    let r#box: crate::box_2::Box = newBox();
+    let r#box: crate::box_2::Caja = newBox();
     let item: crate::items::Item = r#box.item;
     println!("{}", item.read());
 }
@@ -15,12 +15,12 @@ mod box_2 {
     use crate::items::make;
 
     #[derive(Clone)]
-    pub(crate) struct Box {
+    pub(crate) struct Caja {
         pub(crate) item: Item,
     }
 
-    pub(crate) fn newBox() -> Box {
-        return Box { item: make() };
+    pub(crate) fn newBox() -> Caja {
+        return Caja { item: make() };
     }
 }
 

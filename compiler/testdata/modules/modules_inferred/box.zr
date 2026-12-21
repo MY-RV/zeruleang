@@ -1,3 +1,3 @@
 import { Item, make } from "./items"
-itn struct Box { itn item: Item }
-itn newBox(): Box { return Box { item: make() } }
+itn struct Caja { itn item: Item }
+itn newBox(): Caja { return Caja { item: make() } }

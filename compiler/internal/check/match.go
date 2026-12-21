@@ -290,7 +290,7 @@ func (c *checker) unionCaseType(key syntax.Expr) *syntax.TypeExpr {
 	}
 	short, _ := qualifiedType(name)
 	_, primitive := ir.Lookup(short)
-	if primitive || c.structs[name] != nil || c.enums[name] != nil || c.interfaces[name] != nil || c.aliases[name] != nil {
+	if primitive || c.namedStruct(name) != nil || c.enums[name] != nil || c.interfaces[name] != nil || c.aliases[name] != nil {
 		return &syntax.TypeExpr{Pos: key.ExprPos(), Name: name}
 	}
 	return nil

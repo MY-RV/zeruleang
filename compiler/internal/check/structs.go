@@ -9,7 +9,7 @@ import (
 )
 
 func (c *checker) structLit(e *syntax.StructLit, want ir.Type) ir.Expr {
-	s := c.structs[e.Name]
+	s := c.namedStruct(e.Name)
 	if s == nil {
 		c.errf(e.Pos, "tipo desconocido %s", e.Name)
 		return bad
@@ -176,9 +176,13 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 		c.errf(e.Pos, "%s no tiene el campo %s", s.Name, e.Name)
 		return bad
 	}
-	c.memberVisible(f.Vis, s, e.Pos, "campo "+f.Name)
+	return c.structField(x, s, f, e.Pos, read)
+}
+
+func (c *checker) structField(x ir.Expr, s *ir.Struct, f *ir.Field, p syntax.Pos, read bool) ir.Expr {
+	c.memberVisible(f.Vis, s, p, "campo "+f.Name)
 	if s.Module != c.module {
-		c.typeVisible(f.Type, e.Pos)
+		c.typeVisible(f.Type, p)
 	}
 	if access, ok := x.(*ir.SharedAccess); ok {
 		out := *access
@@ -186,16 +190,16 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 		out.T = f.Type
 		c.capturePlace(&out, "")
 		if v, path := place(&out); read && v != nil {
-			c.usePath(v, path, e.Pos)
-			c.checkLoans(v, path, "", e.Pos)
+			c.usePath(v, path, p)
+			c.checkLoans(v, path, "", p)
 		}
 		return &out
 	}
 	out := &ir.FieldRef{X: x, Field: f}
 	if v, path := place(out); v != nil && read {
 		c.capturePlace(out, "")
-		c.usePath(v, path, e.Pos)
-		c.checkLoans(v, path, "", e.Pos)
+		c.usePath(v, path, p)
+		c.checkLoans(v, path, "", p)
 	}
 	if read {
 		return c.refinedField(out)

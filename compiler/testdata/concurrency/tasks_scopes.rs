@@ -542,7 +542,7 @@ mod zr_rt {
 }
 
 #[derive(Clone, Copy)]
-struct Box {
+struct Caja {
     value: i32,
 }
 
@@ -556,7 +556,7 @@ struct Holder_inner<T: ::std::clone::Clone + 'static + Send + Sync> {
     task: crate::zr_rt::Task<T>,
 }
 
-impl Box {
+impl Caja {
     async fn read(&self, t: crate::zr_rt::Task<i32>) -> i32 {
         let (received, err) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_0) => (Some(__zr_value_0), None), ::std::result::Result::Err(__zr_error_1) => (None, Some(__zr_error_1)) });
         if (err).is_some() {
@@ -625,7 +625,7 @@ async fn zr_main() {
         })
     };
     println!("{}", ::std::boxed::Box::pin(get::<i32>(job)).await);
-    let r#box: Box = Box { value: 3 };
+    let r#box: Caja = Caja { value: 3 };
     println!("{}", ::std::boxed::Box::pin(r#box.read(launch())).await);
     let content: String = String::from("anidado");
     let nested: crate::zr_rt::Task<String> = {

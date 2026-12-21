@@ -4,7 +4,7 @@ enum Vec { A }
 enum ZrError { A }
 enum E { values, fromKey, A }
 enum String { as_str = "a"; Other = "b" }
-struct Box { e: E }
+struct Caja { e: E }
 E.same(): bool => this == E.A
 E.copy(): E => this
 E.value(): i32 => match this { E.A => 1; else => 0 }
@@ -21,7 +21,7 @@ main() {
   a, err := E:fromKey("A")
   if err != nil { return }
   stdo.line("{a.same()} {a.copy()} {a.value()} {E:values().len()}")
-  box := Box { e: a }
+  box := Caja { e: a }
   box2 := clone box
   stdo.line("{box.e} {box2.e}")
   stdo.line("{f(true)} {f(false)}")

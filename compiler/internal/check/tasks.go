@@ -754,7 +754,7 @@ func (c *checker) directTaskCallable(call *syntax.Call) bool {
 	case *syntax.Selector:
 		if fun.Associated {
 			if id, ok := fun.X.(*syntax.Ident); ok {
-				return c.structs[id.Name] != nil || c.enums[id.Name] != nil
+				return c.namedStruct(id.Name) != nil || c.enums[id.Name] != nil
 			}
 			return false
 		}

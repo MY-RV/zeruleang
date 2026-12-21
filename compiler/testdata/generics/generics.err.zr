@@ -5,8 +5,8 @@ unused<T>(): i32 { return 1 }
 max<T: Ordered>(a: T, b: T): T { return a > b ? a : b }
 readInts<I: Iterator<i32>>(x: I) { }
 forward<I: Iterator<text>>(x: I) { readInts(x) } // ERROR: no cumple Iterator
-struct Box<T> { v: T }
-Box<i32>.special(): i32 { return 1 }
+struct Caja<T> { v: T }
+Caja<i32>.special(): i32 { return 1 }
 struct Empty<T> { n: i32 } // ERROR: no se usa en los campos
 main() {
   stdo.line(id<i32, i64>(1)) // ERROR: pide 1 tipos
@@ -15,8 +15,8 @@ main() {
   stdo.line(max(true, false)) // ERROR: no cumple Ordered
   stdo.line(id<i32>("x")) // ERROR: esperaba i32
   n: i32<text> = 1 // ERROR: no recibe argumentos de tipo
-  b: Box = Box { v: 2 } // ERROR: necesita argumentos de tipo
-  stdo.line(Box<bool> { v: false }.special()) // ERROR: el método special solo existe cuando T es i32
+  b: Caja = Caja { v: 2 } // ERROR: necesita argumentos de tipo
+  stdo.line(Caja<bool> { v: false }.special()) // ERROR: el método special solo existe cuando T es i32
 }
 reserved<i32>(n: i32): i32 { return n } // ERROR: está reservado
 bare() { if id<i32> { } } // ERROR: los argumentos de tipo necesitan una llamada

@@ -1,2 +1,2 @@
-itn struct Box<T> { itn v: T }
-itn Box<T>.get(): T { return v }
+itn struct Caja<T> { itn v: T }
+itn Caja<T>.get(): T { return v }

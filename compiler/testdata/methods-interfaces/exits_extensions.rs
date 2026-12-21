@@ -97,30 +97,30 @@ mod zr_rt {
         }
     }
 }
-use crate::model::Box;
+use crate::model::Caja;
 
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let r#box: Box<String> = Box::<String> { value: String::from("extensión") };
+    let r#box: Caja<String> = Caja::<String> { value: String::from("extensión") };
     println!("{}", (crate::ops_ext::ZrExtensionRecover::recover(&(r#box), false)).as_str());
 }
 
 mod model {
 
     #[derive(Clone, Copy)]
-    pub(crate) struct Box<T: ::std::clone::Clone + 'static> {
+    pub(crate) struct Caja<T: ::std::clone::Clone + 'static> {
         pub(crate) value: T,
     }
 }
 
 mod ops_ext {
-    use crate::model::Box;
+    use crate::model::Caja;
 
     pub(crate) trait ZrExtensionRecover<T: ::std::clone::Clone + 'static> {
         fn recover<'zr>(&'zr self, ok: bool) -> &'zr T;
     }
-    impl<T: ::std::clone::Clone + 'static> ZrExtensionRecover<T> for Box<T> {
+    impl<T: ::std::clone::Clone + 'static> ZrExtensionRecover<T> for Caja<T> {
         fn recover<'zr>(&'zr self, ok: bool) -> &'zr T {
             enum __zr_flow_0<Value, Exit0> {
                 Value(Value),

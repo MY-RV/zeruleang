@@ -13,6 +13,7 @@ import (
 // Analysis is a source-only snapshot. Analyze never emits code or runs a toolchain.
 type Analysis struct {
 	Files       []*syntax.File
+	Prelude     *syntax.File
 	Sources     map[string]string
 	Tokens      map[string][]syntax.Token // Outer tokens for each source in this snapshot.
 	Diagnostics []syntax.Error
@@ -27,6 +28,11 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 	}()
 	out.Sources = map[string]string{}
 	out.Tokens = map[string][]syntax.Token{}
+	prelude, tokens, preludeDiagnostics := loadPrelude(out.Sources)
+	out.Prelude = prelude
+	out.Tokens[prelude.Path] = tokens
+	out.Diagnostics = append(out.Diagnostics, preludeDiagnostics...)
+	preludeTypes := preludeTypeNames(prelude)
 	var crates crateImports
 	loaded := map[string]*syntax.File{}
 	var load func(string, string, *projectConfig) *syntax.File
@@ -52,7 +58,7 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 			}
 			src = string(data)
 		}
-		f, tokens, errs := syntax.ParseWithTokens(src)
+		f, tokens, errs := syntax.ParseWithTokens(src, preludeTypes...)
 		f.Path, f.Package = path, pkg
 		loaded[key] = f
 		out.Files = append(out.Files, f)
@@ -132,7 +138,7 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 		out.Diagnostics = append(out.Diagnostics, ds...)
 	}
 	// The checker accepts recovered ASTs, so valid portions still receive diagnostics.
-	program, diagnostics := check.CheckProgram(out.Files)
+	program, diagnostics := check.CheckProgramWithPrelude(out.Files, prelude)
 	if len(crates.pending) > 0 {
 		diagnostics = append(diagnostics, rustRuntimeDiagnostics(program, cfg.Runtime.Use)...)
 	}

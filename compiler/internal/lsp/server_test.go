@@ -353,6 +353,33 @@ func TestIndexReusesTokensFromAnalysis(t *testing.T) {
 	}
 }
 
+func TestSourcePreludeBoxHover(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "main.zr")
+	src := `mostrar(primero: bool) {
+  b: Box<i32> = primero ? Box:new(7) : zr.Box:new(8)
+  stdo.line(b())
+}
+main() { mostrar(true) }`
+	c := newConversation(t)
+	c.open(path, src)
+	box := c.at("hover", path, src, "Box<i32>", 0)
+	newBox := c.at("hover", path, src, "Box:new", len("Box:"))
+	definition := c.at("definition", path, src, "Box<i32>", 0)
+	msgs := c.finish()
+	if got := string(response(t, msgs, box)); !strings.Contains(got, "struct Box") || !strings.Contains(got, "Guarda un valor aparte") {
+		t.Errorf("hover de Box: %s", got)
+	}
+	if got := string(response(t, msgs, newBox)); !strings.Contains(got, "Box:new") || !strings.Contains(got, "Toma posesión de valor") {
+		t.Errorf("hover de Box:new: %s", got)
+	}
+	if got := string(response(t, msgs, definition)); got != "null" {
+		t.Errorf("la definición embebida no tiene archivo local: %s", got)
+	}
+	if ds := diagnostics(t, msgs, path); len(ds) != 1 || len(ds[0]) != 0 {
+		t.Errorf("diagnósticos de Box: %v", ds)
+	}
+}
+
 func TestTimeImportHover(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "main.zr")
 	src := `import { Time as Span, Instant, DateTime } from "zr:time"

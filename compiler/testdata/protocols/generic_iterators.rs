@@ -66,7 +66,7 @@ impl<T: 'static> __ZrIterableTrait<T> for __ZrIterable<T> { fn zr_iterator(&self
 impl<T: ::std::clone::Clone + 'static> __ZrIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> __ZrTraversal<T> { __ZrTraversal(::std::boxed::Box::new(self.clone().into_iter())) } }
 
 #[derive(Clone, Copy)]
-struct Box<T: ::std::clone::Clone + 'static> {
+struct Caja<T: ::std::clone::Clone + 'static> {
     v: T,
 }
 

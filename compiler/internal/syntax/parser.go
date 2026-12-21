@@ -27,16 +27,20 @@ func Parse(src string) (*File, []Error) {
 }
 
 // ParseWithTokens devuelve también los tokens exteriores para el índice del editor.
-func ParseWithTokens(src string) (*File, []Token, []Error) {
+// Los nombres de tipos del preludio ayudan a distinguir Tipo:metodo() de un ternario.
+func ParseWithTokens(src string, preludeTypes ...string) (*File, []Token, []Error) {
 	var errs []Error
 	parts := make(interpolations)
 	toks := lex(src, Pos{1, 1}, &errs, parts)
-	f := parseTokens(toks, parts, &errs)
+	f := parseTokens(toks, parts, &errs, preludeTypes...)
 	return f, toks, errs
 }
 
-func parseTokens(toks []Token, parts interpolations, errs *[]Error) *File {
+func parseTokens(toks []Token, parts interpolations, errs *[]Error, preludeTypes ...string) *File {
 	ps := &parser{toks: toks, errs: errs, structNames: map[string]bool{}, stringsByPos: parts}
+	for _, name := range preludeTypes {
+		ps.structNames[name] = true
+	}
 	for i := 0; i+1 < len(toks); i++ {
 
 		if (toks[i].Kind == STRUCT || toks[i].Kind == ENUM) && toks[i+1].Kind == IDENT {

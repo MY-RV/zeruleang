@@ -217,6 +217,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			if fn != nil {
 				return c.hintCall(fn, explicit, e.Args)
 			}
+			if !f.Associated {
+				if fn := c.method(c.typeHint(f), "[call]", false); fn != nil {
+					return c.hintCall(fn, explicit, e.Args)
+				}
+			}
 		}
 		if f, ok := fun.(*syntax.Ident); ok {
 
@@ -273,7 +278,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 		return c.typeHint(e.A)
 	case *syntax.StructLit:
-		if st := c.structs[e.Name]; st != nil {
+		if st := c.namedStruct(e.Name); st != nil {
 			if len(st.TypeParams) > 0 {
 				var ts []ir.Type
 				if len(e.TypeArgs) > 0 {

@@ -28,13 +28,13 @@ main() {
   stdo.line(x)
   stdo.line(xs.len())
 }`, "xs ya no tiene valor: se movió a take() (línea 5)"},
-		{"escaping capture then field", `struct Box { item: text }
+		{"escaping capture then field", `struct Caja { item: text }
 main() {
   x := "a"
   fs: Array<() => text> = []
   fs.push(() => "{x}")
   stdo.line(x)
-  box := Box { item: x }
+  box := Caja { item: x }
   stdo.line(x)
   stdo.line(box.item)
 }`, "x ya no tiene valor: se movió a el campo item (línea 7)"},

@@ -1,11 +1,11 @@
-struct Box<T> { v: T }
-Box<T>:new(v: T): Box<T> { return Box<T> { v } } // WARNING: v se clona
-Box<T>:choose<U>(v: T, other: U): U { return other }
-Box<T>.get(): T { return v }
+struct Caja<T> { v: T }
+Caja<T>:new(v: T): Caja<T> { return Caja<T> { v } } // WARNING: v se clona
+Caja<T>:choose<U>(v: T, other: U): U { return other }
+Caja<T>.get(): T { return v }
 main() {
-  a := Box<i64>:new(4)
-  b: Box<text> = Box:new("cinco")
-  c := Box:new(6)
+  a := Caja<i64>:new(4)
+  b: Caja<text> = Caja:new("cinco")
+  c := Caja:new(6)
   stdo.line("{a.get()}/{b.get()}/{c.get()}")
-  stdo.line(Box<i64>:choose<text>(3, "siete"))
+  stdo.line(Caja<i64>:choose<text>(3, "siete"))
 }

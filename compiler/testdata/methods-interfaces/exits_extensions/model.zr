@@ -1,1 +1,1 @@
-itn struct Box<T> { itn value: T }
+itn struct Caja<T> { itn value: T }

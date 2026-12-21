@@ -4,13 +4,13 @@
     dead_code, unreachable_code, non_snake_case)]
 
 #[derive(Clone, Copy)]
-struct Box<T: ::std::clone::Clone + 'static> {
+struct Caja<T: ::std::clone::Clone + 'static> {
     v: T,
 }
 
-impl<T: ::std::clone::Clone + 'static> Box<T> {
-    fn new(v: &T) -> Box<T> {
-        return Box::<T> { v: (*v).clone() };
+impl<T: ::std::clone::Clone + 'static> Caja<T> {
+    fn new(v: &T) -> Caja<T> {
+        return Caja::<T> { v: (*v).clone() };
     }
 
     fn choose<'zr, U: ::std::clone::Clone + 'static>(v: &T, other: &'zr U) -> &'zr U {
@@ -23,9 +23,9 @@ impl<T: ::std::clone::Clone + 'static> Box<T> {
 }
 
 fn main() {
-    let a: Box<i64> = Box::<i64>::new(&(4i64));
-    let b: Box<String> = Box::<String>::new(&(("cinco").to_string()));
-    let c: Box<i32> = Box::<i32>::new(&(6));
+    let a: Caja<i64> = Caja::<i64>::new(&(4i64));
+    let b: Caja<String> = Caja::<String>::new(&(("cinco").to_string()));
+    let c: Caja<i32> = Caja::<i32>::new(&(6));
     println!("{}/{}/{}", (*(a.get())), (b.get()).as_str(), (*(c.get())));
-    println!("{}", (Box::<i64>::choose::<String>(&(3i64), &(("siete").to_string()))).as_str());
+    println!("{}", (Caja::<i64>::choose::<String>(&(3i64), &(("siete").to_string()))).as_str());
 }

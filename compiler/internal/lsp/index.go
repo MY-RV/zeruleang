@@ -3,6 +3,7 @@ package lsp
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/my-rv/zeruleang/internal/driver"
@@ -42,13 +43,14 @@ func (e *environment) get(name string) *symbol {
 }
 
 type fileIndex struct {
-	ast     *syntax.File
-	src     string
-	tokens  []syntax.Token
-	global  *environment
-	uses    map[int]binding
-	methods map[*symbol]map[string]*symbol
-	funcs   map[*syntax.FuncDecl]*symbol
+	ast      *syntax.File
+	src      string
+	tokens   []syntax.Token
+	global   *environment
+	uses     map[int]binding
+	methods  map[*symbol]map[string]*symbol
+	funcs    map[*syntax.FuncDecl]*symbol
+	embedded bool
 }
 type index struct {
 	files      map[string]*fileIndex
@@ -70,13 +72,22 @@ func buildIndex(a driver.Analysis) *index {
 	x.primitives["error"] = &symbol{name: "error", signature: "error(message: text): Error", ret: err}
 	putMethod(x.native, err, "errmsg", &symbol{name: "errmsg", signature: "errmsg(): text", ret: x.primitives["text"]})
 	x.timeTypes = x.timeBuiltins()
-	for _, f := range a.Files {
-		fi := &fileIndex{ast: f, src: a.Sources[f.Path], tokens: a.Tokens[f.Path], global: scope(nil), uses: map[int]binding{}, methods: map[*symbol]map[string]*symbol{}, funcs: map[*syntax.FuncDecl]*symbol{}}
+	files := a.Files
+	if a.Prelude != nil {
+		files = append(slices.Clone(files), a.Prelude)
+	}
+	preludeScope := scope(nil)
+	for _, f := range files {
+		fi := &fileIndex{ast: f, src: a.Sources[f.Path], tokens: a.Tokens[f.Path], global: scope(preludeScope), uses: map[int]binding{}, methods: map[*symbol]map[string]*symbol{}, funcs: map[*syntax.FuncDecl]*symbol{}, embedded: f == a.Prelude}
 		x.files[f.Path] = fi
 		x.byAST[f] = fi
 		for _, d := range f.Structs {
 			s := fi.declare(d.Pos, d.Name, "struct "+d.Name)
 			fi.global.names[d.Name] = s
+			if fi.embedded {
+				preludeScope.names[d.Name] = s
+				x.primitives[d.Name] = s
+			}
 			x.fields(fi, s, d.Fields)
 		}
 		for _, d := range f.Enums {
@@ -118,7 +129,7 @@ func buildIndex(a driver.Analysis) *index {
 	}
 	// Resolve imports after all headers exist, including cycles and aliases.
 	for pass := 0; pass <= len(a.Files); pass++ {
-		for _, f := range a.Files {
+		for _, f := range files {
 			fi := x.byAST[f]
 			for _, imp := range f.Imports {
 				other := x.byAST[imp.Target]
@@ -146,7 +157,7 @@ func buildIndex(a driver.Analysis) *index {
 			}
 		}
 	}
-	for _, f := range a.Files {
+	for _, f := range files {
 		fi := x.byAST[f]
 		for _, d := range f.Types {
 			fi.global.get(d.Name).alias = x.typeSymbol(fi, d.Type, fi.global)
@@ -169,14 +180,14 @@ func buildIndex(a driver.Analysis) *index {
 				owner := x.namedType(fi, d.Receiver, fi.global)
 				if owner != nil {
 					putMethod(fi.methods, owner, d.Name, s)
-					if owner.loc.URI == pathURI(f.Path) {
+					if fi.embedded || owner.loc.URI == pathURI(f.Path) {
 						putMethod(x.native, owner, d.Name, s)
 					}
 				}
 			}
 		}
 	}
-	for _, f := range a.Files {
+	for _, f := range files {
 		fi := x.byAST[f]
 		for _, imp := range f.Imports {
 			if !imp.Extend {
@@ -200,7 +211,7 @@ func buildIndex(a driver.Analysis) *index {
 			}
 		}
 	}
-	for _, f := range a.Files {
+	for _, f := range files {
 		fi := x.byAST[f]
 		for _, d := range f.Types {
 			x.walkType(fi, d.Type, fi.global)
@@ -284,7 +295,10 @@ func (fi *fileIndex) methodPos(d *syntax.FuncDecl) syntax.Pos {
 }
 func (fi *fileIndex) declare(p syntax.Pos, name, signature string) *symbol {
 	p = fi.namePos(p, name)
-	s := &symbol{name: name, signature: signature, docs: docComment(fi.src, p), loc: location{URI: pathURI(fi.ast.Path), Range: sourceSpan(fi.src, p, name)}, fields: map[string]*symbol{}}
+	s := &symbol{name: name, signature: signature, docs: docComment(fi.src, p), fields: map[string]*symbol{}}
+	if !fi.embedded {
+		s.loc = location{URI: pathURI(fi.ast.Path), Range: sourceSpan(fi.src, p, name)}
+	}
 	fi.record(p, name, s)
 	return s
 }
@@ -465,7 +479,11 @@ func (x *index) walkType(fi *fileIndex, t *syntax.TypeExpr, e *environment) {
 		return
 	}
 	if t.Name != "" {
-		fi.recordName(t.Pos, t.Name, e.get(t.Name))
+		if short, ok := strings.CutPrefix(t.Name, "zr."); ok {
+			fi.recordName(t.Pos, short, x.primitives[short])
+		} else {
+			fi.recordName(t.Pos, t.Name, e.get(t.Name))
+		}
 	}
 	x.walkGeneric(fi, t, e)
 }
@@ -621,7 +639,9 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 	case *syntax.Ident:
 		s := e.get(n.Name)
 		if short, ok := strings.CutPrefix(n.Name, "zr."); ok {
-			return x.primitives[short]
+			s := x.primitives[short]
+			fi.recordName(n.Pos, short, s)
+			return s
 		}
 		fi.record(n.Pos, n.Name, s)
 		if s != nil {

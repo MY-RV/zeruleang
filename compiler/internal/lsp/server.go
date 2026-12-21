@@ -307,6 +307,9 @@ func (s *server) refresh() error {
 			}
 		}
 		for p := range a.Sources {
+			if a.Prelude != nil && p == a.Prelude.Path {
+				continue
+			}
 			if all[p] == nil {
 				all[p] = []diagnostic{}
 			}

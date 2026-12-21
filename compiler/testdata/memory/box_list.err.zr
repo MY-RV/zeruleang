@@ -1,0 +1,14 @@
+struct EnLinea { siguiente: EnLinea? } // ERROR: contiene un ciclo de campos por valor
+struct Box { dato: i32 } // ERROR: Box ya existe o está reservado
+struct Nodo { next: Box<Nodo>? }
+
+sinComprobar(n: Nodo) {
+  n.next() // ERROR: el valor puede estar vacío; revisa != nil antes
+}
+
+escapar(): text {
+  caja := Box:new("local")
+  return caja() // ERROR: el préstamo de la captura sobrevive a su dueño
+}
+
+main() {}

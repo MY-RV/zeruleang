@@ -636,7 +636,7 @@ func (c *checker) arrowEscapes(root any) map[string]bool {
 				} else {
 					switch v := unparen(n.Value).(type) {
 					case *syntax.StructLit:
-						if st := c.structs[v.Name]; st != nil {
+						if st := c.namedStruct(v.Name); st != nil {
 							types[n.Name] = st
 						}
 					case *syntax.Ident:

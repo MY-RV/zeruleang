@@ -31,7 +31,7 @@ main() {
   _ := Task {} // ERROR: [dispose] no puede esperar
 }
 
-struct Box { input: Input }
+struct Caja { input: Input }
 
 lost(input: *Input) {} // ERROR: [dispose] no puede esperar
 borrow(input: Input) {}
@@ -56,7 +56,7 @@ overwrite() {
 }
 nested() {
   a := [make()] // ERROR: [dispose] no puede esperar
-  b := Box { input: make() } // ERROR: [dispose] no puede esperar
+  b := Caja { input: make() } // ERROR: [dispose] no puede esperar
 }
 
 discard<T>(value: *T) {} // ERROR: [dispose] no puede esperar

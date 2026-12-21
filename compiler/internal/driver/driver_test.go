@@ -74,6 +74,27 @@ func TestGolden(t *testing.T) {
 	}
 }
 
+func TestUnusedSourcePreludeKeepsRust(t *testing.T) {
+	src := `struct Dato { n: i32 }
+Dato.leer(): i32 => n
+main() {
+  stdo.line("Box")
+  d: Dato? = Dato { n: 7 }
+  stdo.line(d?.leer())
+}`
+	got, err := CompileSource("main.zr", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := CompileSource("main.zr", strings.Replace(src, `"Box"`, `"Otro"`, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != strings.Replace(want, `"Otro"`, `"Box"`, 1) {
+		t.Errorf("mencionar Box como texto cambió el Rust:\n%s", got)
+	}
+}
+
 var errMark = regexp.MustCompile(`// ERROR: (.*?)(?:\s+// WARNING:|\s+\*/|$)`)
 var diagLine = regexp.MustCompile(`^(.+):(\d+):\d+: error: (.*)$`)
 

@@ -9,8 +9,8 @@ struct Score: Ranked, Textual { n: i32 }
 Score.gt(other: i32): bool => this.n > other
 Score.rank(): i32 => this.n
 Score.[text](): text => "score:{this.n}"
-struct Box<T: Named>: Named { item: T }
-Box<T>.describe(): text => this.item.describe()
+struct Caja<T: Named>: Named { item: T }
+Caja<T>.describe(): text => this.item.describe()
 describeAll<T: Named>(xs: T[]) { for x in xs { stdo.line(x.describe()) } }
 forward<T: Named>(x: T): text => x.describe()
 ready<T: Ready>(x: T): bool => x.ready()
@@ -19,12 +19,12 @@ render<T: Textual>(x: T): text => "{x}"
 main() {
  j := Job { name: "one" }
  describeAll([clone j, Job { name: "two" }])
- b := Box { item: Job { name: "boxed" } }
+ b := Caja { item: Job { name: "boxed" } }
  stdo.line(forward(b))
- erased: Named = Box { item: Job { name: "erased" } }
+ erased: Named = Caja { item: Job { name: "erased" } }
  stdo.line(erased.describe())
  stdo.line(forward(erased))
- things: Named[] = [Job { name: "mixed-one" }, Box { item: Job { name: "mixed-box" } }]
+ things: Named[] = [Job { name: "mixed-one" }, Caja { item: Job { name: "mixed-box" } }]
  describeAll(things)
  stdo.line(ready(j))
  s := max(Score { n: 2 }, Score { n: 7 }) // WARNING: el resultado sobrevive a su origen

@@ -48,6 +48,7 @@ type loopCtx struct {
 }
 
 type checker struct {
+	sourcePrelude *sourcePrelude
 	functionContext
 	autoCleanups       map[cleanupSite]bool
 	unsafeUses         map[unsafeBlockSite]bool

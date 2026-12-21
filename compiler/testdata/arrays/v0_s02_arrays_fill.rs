@@ -23,14 +23,14 @@ mod zr_rt {
 }
 
 #[derive(Clone)]
-struct Box {
+struct Caja {
     values: Vec<i32>,
 }
 
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let mut boxes: Vec<Box> = { let __zr_tmp_0 = 2usize; let __zr_tmp_1 = Box { values: vec![1] }; vec![__zr_tmp_1; __zr_tmp_0] };
+    let mut boxes: Vec<Caja> = { let __zr_tmp_0 = 2usize; let __zr_tmp_1 = Caja { values: vec![1] }; vec![__zr_tmp_1; __zr_tmp_0] };
     { let __zr_tmp_2 = (0) as usize; let _ = &((boxes)[__zr_tmp_2]); let __zr_tmp_3 = 2; let __zr_tmp_4 = &mut ((boxes)[__zr_tmp_2].values); __zr_tmp_4.push(__zr_tmp_3);  };
     println!("{} {}", (((boxes)[(0) as usize].values).len()), (((boxes)[(1) as usize].values).len()));
     let mut xs: Vec<i32> = vec![1, 2];

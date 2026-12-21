@@ -1,10 +1,10 @@
 interface Getter { get(): text }
-struct Box<T> { value: T }
-Box<T>.get(): T => this.value
+struct Caja<T> { value: T }
+Caja<T>.get(): T => this.value
 show<T: Getter>(x: T): text => x.get()
 main() {
- b := Box { value: "text" }
+ b := Caja { value: "text" }
  stdo.line(show(b))
- erased: Getter = Box { value: "erased" }
+ erased: Getter = Caja { value: "erased" }
  stdo.line(erased.get())
 }

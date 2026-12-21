@@ -4,11 +4,11 @@
     dead_code, unreachable_code, non_snake_case)]
 
 #[derive(Clone, Copy)]
-struct Box<T: ::std::clone::Clone + 'static> {
+struct Caja<T: ::std::clone::Clone + 'static> {
     v: T,
 }
 
-impl<T: ::std::clone::Clone + 'static> Box<T> {
+impl<T: ::std::clone::Clone + 'static> Caja<T> {
     fn get<'zr>(&'zr self) -> &'zr T {
         return &(self.v);
     }
@@ -19,9 +19,9 @@ impl<T: ::std::clone::Clone + 'static> Box<T> {
 }
 
 fn main() {
-    let b: Box<String> = Box::<String> { v: String::from("hola") };
+    let b: Caja<String> = Caja::<String> { v: String::from("hola") };
     println!("{}", (b.get()).as_str());
     println!("{}", (*(b.pick::<i32>(&(9)))));
-    let nested: Box<Box<i32>> = Box::<Box<i32>> { v: Box::<i32> { v: 3 } };
+    let nested: Caja<Caja<i32>> = Caja::<Caja<i32>> { v: Caja::<i32> { v: 3 } };
     println!("{}", nested.v.v);
 }

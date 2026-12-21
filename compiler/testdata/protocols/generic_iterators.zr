@@ -1,4 +1,4 @@
-struct Box<T> { v: T }
+struct Caja<T> { v: T }
 struct Count<T> { values: T[], index: usize, end: T }
 &Count<T>.next(): (T, bool) {
   if index == values.len() { return clone end, true }

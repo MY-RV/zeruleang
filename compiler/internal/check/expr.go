@@ -1036,7 +1036,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				id, ok = app.X.(*syntax.Ident)
 				ownerArgs = app.Args
 			}
-			if !ok || (c.structs[id.Name] == nil && c.enums[id.Name] == nil) {
+			if !ok || (c.namedStruct(id.Name) == nil && c.enums[id.Name] == nil) {
 				if ok && timeExport(id.Name) != nil && !c.userName(id.Name) {
 					c.errf(f.Pos, "tipo desconocido %s; impórtalo de %s", id.Name, timeModule)
 					break
@@ -1065,7 +1065,13 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			if t, ok := c.typeHint(f).(*ir.Function); ok {
 				return c.invoke(c.callable(f, t), e.Args, e.Pos)
 			}
-			recv = c.expr(f.X, ir.Invalid)
+			hint := sharedContent(c.typeHint(f.X))
+			if c.invocableField(hint, f.Name) != nil && c.method(hint, f.Name, false) == nil {
+				// Leer un campo no requiere que los demás campos sigan presentes.
+				recv = c.placeExpr(f.X)
+			} else {
+				recv = c.expr(f.X, ir.Invalid)
+			}
 			if _, ok := recv.Type().(*ir.Ref); ok {
 				recv = c.sharedAccess(recv, f.Pos)
 			}
@@ -1102,7 +1108,23 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 						}
 						return c.numberCall(e, f, recv, method)
 					} else if !c.conditionalMethodError(owner, name, f.Pos) {
-						c.errf(f.Pos, "%s no tiene el método %s", owner.String(), f.Name)
+						field := c.invocableField(owner, name)
+						if field == nil {
+							c.errf(f.Pos, "%s no tiene el método %s", owner.String(), f.Name)
+							break
+						}
+						recv = c.structField(recv, owner.(*ir.Struct), field, f.Pos, true)
+						if recv.Type().Kind() == ir.KOptional {
+							c.emptyError(recv, f.Pos)
+							break
+						}
+						if x := c.invoke(recv, e.Args, e.Pos); x != nil {
+							return x
+						}
+						fn = c.method(recv.Type(), "[call]", false)
+						if fn == nil {
+							c.errf(f.Pos, "%s no es una función; agrega [call]", f.Name)
+						}
 					}
 				}
 			} else if recv.Type() != ir.Invalid {

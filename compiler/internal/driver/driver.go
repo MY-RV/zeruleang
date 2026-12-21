@@ -74,6 +74,11 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 			errs = append(errs, diagnostic)
 		}
 	}
+	prelude, _, preludeDiagnostics := loadPrelude(sources)
+	preludeTypes := preludeTypeNames(prelude)
+	for _, diagnostic := range preludeDiagnostics {
+		addDiagnostic(diagnostic)
+	}
 	var load func(string, string, string, *projectConfig) *syntax.File
 	load = func(path, src, pkg string, local *projectConfig) *syntax.File {
 		path = filepath.Clean(path)
@@ -84,7 +89,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 		if f := loaded[key]; f != nil {
 			return f
 		}
-		f, parseErrs := syntax.Parse(src)
+		f, _, parseErrs := syntax.ParseWithTokens(src, preludeTypes...)
 		f.Path, f.Package = path, pkg
 		loaded[key] = f // Registrar antes de seguir imports permite ciclos.
 		files = append(files, f)
@@ -174,7 +179,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 	var p *ir.Program
 	if len(errs) == 0 {
 		var diagnostics []syntax.Error
-		p, diagnostics = check.CheckProgram(files)
+		p, diagnostics = check.CheckProgramWithPrelude(files, prelude)
 		if len(crates.pending) > 0 {
 			diagnostics = append(diagnostics, rustRuntimeDiagnostics(p, options.Runtime)...)
 		}

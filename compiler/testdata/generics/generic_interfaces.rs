@@ -80,7 +80,7 @@ struct Score {
 }
 
 #[derive(Clone, Copy)]
-struct Box<T: ::std::clone::Clone + 'static + Named> {
+struct Caja<T: ::std::clone::Clone + 'static + Named> {
     item: T,
 }
 
@@ -108,7 +108,7 @@ impl Score {
     }
 }
 
-impl<T: ::std::clone::Clone + 'static + Named> Box<T> {
+impl<T: ::std::clone::Clone + 'static + Named> Caja<T> {
     fn describe<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> {
         return Named::describe(&(self.item));
     }
@@ -121,11 +121,11 @@ impl Named for Job {
     fn describe<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err(Job::describe(self)) }
 }
 
-impl<T: ::std::clone::Clone + 'static + Named> Named for Box<T> {
+impl<T: ::std::clone::Clone + 'static + Named> Named for Caja<T> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Named> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_1(&self) -> &dyn Named { self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Named { self }
-    fn describe<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { <Box<T>>::describe(self) }
+    fn describe<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { <Caja<T>>::describe(self) }
 }
 
 impl Ready for Job {
@@ -179,12 +179,12 @@ fn render<T: ::std::clone::Clone + 'static + Textual>(x: &T) -> String {
 fn main() {
     let j: Job = Job { name: String::from("one") };
     describeAll::<Job>(&(vec![j.clone(), Job { name: String::from("two") }]));
-    let b: Box<Job> = Box::<Job> { item: Job { name: String::from("boxed") } };
-    println!("{}", (match &(forward::<Box<Job>>(&(b))) { Ok(__zr_view_16) => *__zr_view_16, Err(__zr_owned_17) => &**__zr_owned_17 }));
-    let erased: ::std::boxed::Box<dyn Named> = ::std::boxed::Box::new(Box::<Job> { item: Job { name: String::from("erased") } });
+    let b: Caja<Job> = Caja::<Job> { item: Job { name: String::from("boxed") } };
+    println!("{}", (match &(forward::<Caja<Job>>(&(b))) { Ok(__zr_view_16) => *__zr_view_16, Err(__zr_owned_17) => &**__zr_owned_17 }));
+    let erased: ::std::boxed::Box<dyn Named> = ::std::boxed::Box::new(Caja::<Job> { item: Job { name: String::from("erased") } });
     println!("{}", (match &(Named::describe(::std::convert::AsRef::<dyn Named>::as_ref(&erased))) { Ok(__zr_view_18) => *__zr_view_18, Err(__zr_owned_19) => &**__zr_owned_19 }));
     println!("{}", (match &(forward::<::std::boxed::Box<dyn Named>>(&(erased))) { Ok(__zr_view_20) => *__zr_view_20, Err(__zr_owned_21) => &**__zr_owned_21 }));
-    let things: Vec<::std::boxed::Box<dyn Named>> = vec![::std::boxed::Box::new(Job { name: String::from("mixed-one") }), ::std::boxed::Box::new(Box::<Job> { item: Job { name: String::from("mixed-box") } })];
+    let things: Vec<::std::boxed::Box<dyn Named>> = vec![::std::boxed::Box::new(Job { name: String::from("mixed-one") }), ::std::boxed::Box::new(Caja::<Job> { item: Job { name: String::from("mixed-box") } })];
     describeAll::<::std::boxed::Box<dyn Named>>(&(things));
     println!("{}", ready::<Job>(&(j)));
     let s: Score = max::<Score>(&(Score { n: 2 }), &(Score { n: 7 })).clone();

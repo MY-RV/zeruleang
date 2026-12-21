@@ -1,7 +1,7 @@
 #[local]
 struct Local { value: i32 }
-struct Box<T> { item: T }
-struct Packet { items: Box<Local?>[] }
+struct Caja<T> { item: T }
+struct Packet { items: Caja<Local?>[] }
 struct Handler { read: () => i32 }
 interface Readable { count(): i32 }
 Local.count(): i32 => value
@@ -43,7 +43,7 @@ main() {
   d := thread { return Local { value: 2 } } // ERROR: devolver Local: el tipo Local está marcado #[local]
   d.wait()
 
-  packet := Packet { items: [Box<Local?> { item: make() }] }
+  packet := Packet { items: [Caja<Local?> { item: make() }] }
   e := async { return packet.items.len() } // ERROR: campo items → elemento del array → campo item → valor opcional llega al tipo Local marcado #[local]
   e.wait()
 

@@ -11,6 +11,25 @@ var operatorProtocol = map[string]string{"+": "[+]", "-": "[-]", "*": "[*]", "/"
 const iteratorNextSignature = "&next(): (T, bool)"
 const iteratorMissingEndValue = "al terminar no tiene un valor que entregar en next"
 
+func (c *checker) invocableField(owner ir.Type, name string) *ir.Field {
+	st, ok := owner.(*ir.Struct)
+	if !ok {
+		return nil
+	}
+	field := st.FieldByName(name)
+	if field == nil {
+		return nil
+	}
+	t := field.Type
+	if opt, ok := t.(*ir.Optional); ok {
+		t = opt.Elem
+	}
+	if t.Kind() == ir.KFunction || c.method(t, "[call]", false) != nil {
+		return field
+	}
+	return nil
+}
+
 func compilerSequence(t ir.Type) bool {
 	if cursor, ok := t.(*ir.Iterator); ok {
 		return cursor.Traversal || cursor.Iterable

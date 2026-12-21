@@ -2,7 +2,7 @@
 // Generado por zer desde main.zr. No editar.
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case)]
-use crate::lib::Box as Crate;
+use crate::lib::Caja as Crate;
 use crate::lib::max as greater;
 
 fn main() {
@@ -16,13 +16,13 @@ fn main() {
 mod lib {
 
     #[derive(Clone, Copy)]
-    pub(crate) struct Box<T: ::std::clone::Clone + 'static> {
+    pub(crate) struct Caja<T: ::std::clone::Clone + 'static> {
         pub(crate) v: T,
     }
 
-    impl<T: ::std::clone::Clone + 'static> Box<T> {
-        pub(crate) fn new(v: &T) -> Box<T> {
-            return Box::<T> { v: (*v).clone() };
+    impl<T: ::std::clone::Clone + 'static> Caja<T> {
+        pub(crate) fn new(v: &T) -> Caja<T> {
+            return Caja::<T> { v: (*v).clone() };
         }
 
         pub(crate) fn get<'zr>(&'zr self) -> &'zr T {

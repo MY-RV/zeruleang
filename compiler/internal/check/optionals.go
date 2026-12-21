@@ -76,6 +76,10 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 		c.errf(sel.Pos, "todavía no: retorno exclusivo con ?.; comprueba el opcional con if antes de llamar")
 		return bad
 	}
+	if invoked, ok := body.(*ir.Call); ok && invoked.Func.Name == "[call]" && invoked.Func.ReturnBorrow != nil && !ir.IsCloneable(body.Type()) {
+		c.errf(sel.Pos, "el resultado prestado no puede clonarse; comprueba el opcional con if antes de llamar")
+		return bad
+	}
 	bind.Borrowed = mode != "*"
 	return &ir.OptionalCall{X: x, Bind: bind, Body: body, Mode: mode}
 }
@@ -99,6 +103,11 @@ func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
 	}
 	if extension.result != nil {
 		if fn := c.method(t, "[iterator]", false); fn != nil {
+			return fn.Receiver.Mode
+		}
+	}
+	if field := c.invocableField(t, name); field != nil {
+		if fn := c.method(field.Type, "[call]", false); fn != nil {
 			return fn.Receiver.Mode
 		}
 	}
@@ -130,6 +139,10 @@ func (c *checker) optionalCallHint(call *syntax.Call, sel *syntax.Selector, expl
 			t = c.hintCall(fn, explicit, call.Args)
 		} else if family == builtinNumber {
 			t = method.result(owner)
+		} else if field := c.invocableField(owner, sel.Name); field != nil {
+			if fn := c.method(field.Type, "[call]", false); fn != nil {
+				t = c.hintCall(fn, explicit, call.Args)
+			}
 		}
 	}
 	if t == nil || t == ir.Invalid {

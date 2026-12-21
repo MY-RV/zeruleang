@@ -227,7 +227,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		t = native
 	} else if en := c.enums[te.Name]; en != nil {
 		t = en
-	} else if st := c.structs[te.Name]; st != nil {
+	} else if st := c.namedStruct(te.Name); st != nil {
 		t = st
 		if len(st.TypeParams) > 0 {
 			args := []ir.Type{}

@@ -1,4 +1,4 @@
-import { Box as Crate, max as greater } from "./lib"
+import { Caja as Crate, max as greater } from "./lib"
 main() {
  b := Crate<text>:new("hola")
  stdo.line(b.get())

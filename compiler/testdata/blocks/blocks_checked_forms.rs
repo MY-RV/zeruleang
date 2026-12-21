@@ -131,7 +131,7 @@ struct Counter {
 }
 
 #[derive(Clone, Copy)]
-struct Box<T: ::std::clone::Clone + 'static> {
+struct Caja<T: ::std::clone::Clone + 'static> {
     v: T,
 }
 
@@ -151,7 +151,7 @@ impl Counter {
     }
 }
 
-impl<T: ::std::clone::Clone + 'static> Box<T> {
+impl<T: ::std::clone::Clone + 'static> Caja<T> {
     fn get<'zr>(&'zr self, ok: bool) -> &'zr T {
         let __zr_call_origin_12 = crate::zr_rt::arrow_origin();
         let __zr_origin_13 = crate::zr_rt::Origin::enter(__zr_call_origin_12);
@@ -284,7 +284,7 @@ fn zr_main() {
         }
     } { ::std::result::Result::Ok(__zr_value_58) => (Some(__zr_value_58), None), ::std::result::Result::Err(__zr_error_59) => (None, Some(__zr_error_59)) });
     println!("{}", (overflow).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    let b: Box<i32> = Box::<i32> { v: 4 };
+    let b: Caja<i32> = Caja::<i32> { v: 4 };
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             '__zr_blk_61: {

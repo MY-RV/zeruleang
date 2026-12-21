@@ -20,21 +20,21 @@ impl Check for ::std::boxed::Box<dyn Check> {
 }
 
 #[derive(Clone, Copy)]
-struct Box<T: ::std::clone::Clone + 'static> {
+struct Caja<T: ::std::clone::Clone + 'static> {
     value: T,
 }
 
-impl<T: ::std::clone::Clone + 'static> Box<T> {
+impl<T: ::std::clone::Clone + 'static> Caja<T> {
     fn check(&self, x: &Option<T>) -> bool {
         return (x).is_some();
     }
 }
 
-impl Check for Box<i32> {
+impl Check for Caja<i32> {
     fn __zr_tmp_0(&self) -> ::std::boxed::Box<dyn Check> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_1(&self) -> &dyn Check { self }
     fn __zr_tmp_2(&mut self) -> &mut dyn Check { self }
-    fn check(&self, x: &Option<i32>) -> bool { <Box<i32>>::check(self, x) }
+    fn check(&self, x: &Option<i32>) -> bool { <Caja<i32>>::check(self, x) }
 }
 
 fn present<T: ::std::clone::Clone + 'static>(x: &Option<T>) -> bool {
@@ -53,5 +53,5 @@ fn main() {
     println!("{}", present::<i32>(&Some(3)));
     println!("{}", present::<i32>(&None));
     println!("{}", forward(&Some(4)));
-    println!("{}", check::<Box<i32>>(&(Box::<i32> { value: 1 })));
+    println!("{}", check::<Caja<i32>>(&(Caja::<i32> { value: 1 })));
 }

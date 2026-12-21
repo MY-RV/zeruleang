@@ -1,0 +1,17 @@
+struct Nodo {
+  valor: i32
+  next: Box<Nodo>?
+}
+
+sumar(n: Nodo): i32 {
+  if n.next == nil { return n.valor }
+  return n.valor + sumar(n.next())
+}
+
+main() {
+  lista := Nodo {
+    valor: 1,
+    next: Box:new(Nodo { valor: 2, next: nil })
+  }
+  stdo.line("{sumar(lista)}")
+}
