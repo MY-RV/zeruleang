@@ -22,6 +22,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	if len(files) == 0 {
 		return prog, nil
 	}
+	integer := preludeInteger()
 	prog.Error = preludeError()
 	prog.Interfaces = append(prog.Interfaces, prog.Error)
 	taskReturns := map[*ir.Func][]ir.Expr{}
@@ -31,8 +32,10 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	structDecls := map[*ir.Struct]*syntax.StructDecl{}
 	funcDecls := map[*ir.Func]*syntax.FuncDecl{}
 	references := &variadicReferences{decls: funcDecls, owners: map[*ir.Module]*checker{}, cache: map[variadicReferenceKey]*ir.Func{}}
-	errmsg := prog.Error.Methods[0]
-	methods := map[ir.Type]map[string]*ir.Func{prog.Error: {errmsg.Name: errmsg}}
+	methods := map[ir.Type]map[string]*ir.Func{prog.Error: {}}
+	for _, fn := range prog.Error.Methods {
+		methods[prog.Error][fn.Name] = fn
+	}
 	slots := map[*ir.Func][]paramSlot{}
 	defaultActive := map[syntax.Expr]bool{}
 	reserved := map[string]bool{}
@@ -46,7 +49,8 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	for _, file := range files {
 		m := &ir.Module{Path: file.Path, Package: file.Package}
 		prog.Modules = append(prog.Modules, m)
-		c := &checker{taskReturns: taskReturns, module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, depth: map[*ir.Var]int{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
+		c := &checker{taskReturns: taskReturns, module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
+		c.depth = map[*ir.Var]int{}
 		c.rustTypes = rustTypes
 		c.variadicRefs = references
 		c.clonedParams = clonedParams
@@ -57,6 +61,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		c.constantDecls = constantDecls
 		c.interfaces = map[string]*ir.Interface{}
 		c.errorType = prog.Error
+		c.integerList = integer
 		c.unionTypes = unionTypes
 		c.defaultHelpers = map[defaultHelperKey]*ir.Func{}
 		c.stringableUses = map[stringableUse]bool{}
@@ -290,19 +295,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				c.errf(d.Pos, "tipo desconocido %s", d.Receiver)
 				continue
 			}
-			if st, ok := owner.(*ir.Struct); ok && len(d.ReceiverArgs) > 0 {
-				valid := len(d.ReceiverArgs) == len(st.TypeParams)
-				if valid {
-					for i, a := range d.ReceiverArgs {
-						if a.Name != st.TypeParams[i].Name || len(a.Args) > 0 {
-							valid = false
-						}
-					}
-				}
-				if !valid {
-					c.errf(d.Pos, "todavía no: especializar el receptor; usa los parámetros de %s", st.Name)
-					continue
-				}
+			target, receiverParams, conditional := c.receiverTarget(d, owner, receiverParams)
+			if target == ir.Invalid {
+				continue
 			}
 			extension := true
 			fallback := "loc"
@@ -315,7 +310,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			if owner.Kind() == ir.KInterface {
 				extension = true
 			}
-			if extension && (d.Associated || d.Protocol) {
+			if (extension || conditional) && (d.Associated || d.Protocol) {
 				c.errf(d.Pos, "una extensión no declara métodos asociados ni protocolos")
 				continue
 			}
@@ -323,8 +318,10 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				fallback = "itn"
 			}
 			table := methods
+			key := owner
 			if extension {
 				table = c.extensions
+				key = target
 			}
 			if en, ok := owner.(*ir.Enum); ok {
 				if d.Associated && (d.Name == "values" || d.Name == "fromKey" || d.Name == "fromValue") {
@@ -335,21 +332,21 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 					c.errf(d.Pos, "los casos de %s se copian; quita la marca del receptor", en.Name)
 				}
 			}
-			if table[owner] == nil {
-				table[owner] = map[string]*ir.Func{}
+			if table[key] == nil {
+				table[key] = map[string]*ir.Func{}
 			}
 			if ir.IsError(owner) && methods[owner][d.Name] != nil {
 				c.errf(d.Pos, "%s ya existe en %s", d.Name, d.Receiver)
 				continue
 			}
-			if table[owner][d.Name] != nil {
-				if d.Bridge != nil && table[owner][d.Name].Bridge != nil {
+			if table[key][d.Name] != nil {
+				if d.Bridge != nil && table[key][d.Name].Bridge != nil {
 					continue
 				}
 				c.errf(d.Pos, "%s ya existe en %s", d.Name, d.Receiver)
 				continue
 			}
-			fn := &ir.Func{ReceiverParams: receiverParams, Name: d.Name, Owner: owner, Associated: d.Associated, Vis: visibility(d.Vis, fallback), Module: c.module, Ret: ir.Void, Extension: extension, Protocol: d.Protocol}
+			fn := &ir.Func{ReceiverParams: receiverParams, Name: d.Name, Owner: target, Associated: d.Associated, Vis: visibility(d.Vis, fallback), Module: c.module, Ret: ir.Void, Extension: extension, ConditionalReceiver: conditional, Protocol: d.Protocol}
 			fn.Bridge = d.Bridge
 			if d.Bridge != nil {
 				fn.Waits = d.Bridge.Waits()
@@ -358,9 +355,9 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			c.typeParams = c.functionTypes(fn)
 			fn.TypeParams = c.makeFunctionTypeParams(d)
 			if !d.Associated {
-				fn.Receiver = &ir.Var{Name: "this", Type: selfType(owner), Param: true, Mode: d.ReceiverMark}
+				fn.Receiver = &ir.Var{Name: "this", Type: selfType(target), Param: true, Mode: d.ReceiverMark}
 			}
-			table[owner][d.Name], funcDecls[fn] = fn, d
+			table[key][d.Name], funcDecls[fn] = fn, d
 			if d.Protocol {
 				if en, ok := owner.(*ir.Enum); ok && d.Name == "[dispose]" {
 					en.Disposable = true
@@ -384,6 +381,11 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	}
 	for _, file := range files {
 		cs[file].resolveBounds()
+	}
+	for _, fn := range prog.Funcs {
+		if fn.ConditionalReceiver {
+			inheritReceiverBounds(fn)
+		}
 	}
 	for _, file := range files {
 		c := cs[file]
@@ -441,7 +443,11 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 					if n.Alias == "_" {
 						continue
 					}
-					if builtinReceiverMethod(owner, n.Alias) || methods[owner][n.Alias] != nil || c.extensions[owner][n.Alias] != nil {
+					base := owner
+					if st, ok := owner.(*ir.Struct); ok && st.Base != nil {
+						base = st.Base
+					}
+					if builtinReceiverMethod(owner, n.Alias) || methods[base][n.Alias] != nil || c.extensions[owner][n.Alias] != nil {
 						c.errf(n.Pos, "la extensión %s choca con otro método; renómbrala con as", n.Alias)
 						continue
 					}
@@ -676,6 +682,13 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		prog.Funcs = append(prog.Funcs, cs[file].module.Defaults...)
 	}
 	ir.InferWaits(prog)
+	lists := []*ir.TypeList{integer}
+	for _, union := range unionTypes {
+		if union.TypeList != nil {
+			lists = append(lists, union.TypeList)
+		}
+	}
+	finishTypeListMethods(lists, references)
 	for _, file := range files {
 		cs[file].taskWarnings(cs[file].module.Funcs)
 	}
@@ -699,7 +712,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			if fn.Name == "[dispose]" {
 				_, receipt := fn.Ret.(*ir.Async)
 				fn.ExplicitCleanupOnly = receipt || cleanupWaits[fn]
-			} else if fn.Waits && (fn.Protocol && fn.Name != "[call]" && fn.Name != "[text]" || fn.Name == "next" && fn.Owner != nil) {
+			} else if fn.Waits && (fn.Protocol && fn.Name != "[call]" && fn.Name != "[text]" || fn.Name == "next" && fn.Owner != nil && !fn.ConditionalReceiver) {
 				c.errf(funcDecls[fn].Pos, "todavía no: este protocolo espera; espera primero en una función normal")
 			}
 			if fn.Waits && fn.Owner != nil {
@@ -756,10 +769,8 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 }
 
 func builtinReceiverMethod(owner ir.Type, name string) bool {
-	if a, ok := owner.(*ir.Array); ok {
-		return arrayMethodType(name, a) != nil
-	}
-	return ir.IsText(owner) && stringMethodType(name, owner) != nil
+	family, _ := lookupBuiltinMethod(owner, name)
+	return family.isArray() || family == builtinNumber || family == builtinText
 }
 
 func (c *checker) extensionNameOverlaps(fn *ir.Func, name string) bool {
@@ -780,18 +791,13 @@ func (c *checker) receiverMatches(fn *ir.Func, owner ir.Type) bool {
 	if len(fn.ReceiverParams) == 0 || owner.Kind() == ir.KInterface {
 		return false
 	}
-	sub := map[*ir.TypeParam]ir.Type{}
-	inferType(fn.Owner, owner, sub)
-	if ir.Substitute(fn.Owner, sub) != owner {
+	sub := receiverSubstitution(fn.Owner, owner, fn.ReceiverParams)
+	if sub == nil {
 		return false
 	}
 	args := make([]ir.Type, 0, len(fn.ReceiverParams))
 	for _, p := range fn.ReceiverParams {
-		t := sub[p]
-		if t == nil {
-			return false
-		}
-		args = append(args, t)
+		args = append(args, sub[p])
 	}
 	if len(freeTypeParams(args)) != 0 {
 		return true
@@ -813,34 +819,16 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 					}
 					continue
 				}
-				ret := ir.Type(nil)
-				mode := ""
-				if b.Name == "Iterable" && name == "[iterator]" {
-					ret = ir.TraversalOf(b.Elem)
-				}
-				if b.Name == "Iterator" && name == "next" {
-					ret = ir.TupleOf(b.Elem, ir.Bool)
-					mode = "&"
-				}
-				if ret != nil {
-					return &ir.Func{Name: name, Owner: owner, Vis: "pub", Ret: ret, Receiver: &ir.Var{Name: "this", Type: owner, Param: true, Mode: mode, Generic: true}}
+				if f := constraintBuiltinMethod(tp, b, name); f != nil {
+					return f
 				}
 			}
-		}
-		if it, ok := owner.(*ir.Iterator); ok {
-			ret := ir.Type(nil)
-			mode := ""
-			if name == "next" && !it.Iterable && !it.Traversal {
-				ret = ir.TupleOf(it.Elem, ir.Bool)
-				mode = "&"
-			}
-			if name == "[iterator]" && it.Iterable {
-				ret = ir.TraversalOf(it.Elem)
-			}
-			if ret != nil {
-				f := &ir.Func{Name: name, Owner: owner, Vis: "pub", Ret: ret, Receiver: &ir.Var{Name: "this", Type: owner, Param: true, Mode: mode}}
+			if f := c.typeListMethod(tp, name); f != nil {
 				return f
 			}
+		}
+		if f := iteratorBuiltinMethod(owner, name); f != nil {
+			return f
 		}
 	}
 	if owner == nil {
@@ -854,6 +842,13 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 		name = "[dispose]"
 	}
 	f := c.methods[base][name]
+	if f != nil && f.ConditionalReceiver {
+		if associated {
+			f = nil
+		} else {
+			f = c.conditionalMethod(f, owner)
+		}
+	}
 	if !associated && c.extensions[base][name] != nil {
 		f = c.extensions[base][name]
 	}
@@ -861,29 +856,27 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 		var generic *ir.Func
 		for target, ms := range c.extensions {
 			ext := ms[name]
-			if ext == nil || len(ext.ReceiverParams) == 0 {
+			if ext == nil || len(ext.ReceiverParams) == 0 && !ext.ConditionalReceiver {
 				continue
 			}
-			sub := map[*ir.TypeParam]ir.Type{}
-			inferType(target, owner, sub)
-			if ir.Substitute(target, sub) != owner {
-				continue
-			}
-			complete := true
-			for _, p := range ext.ReceiverParams {
-				if sub[p] == nil {
-					complete = false
+			var candidate *ir.Func
+			if ext.ConditionalReceiver {
+				candidate = c.conditionalMethod(ext, owner)
+			} else {
+				sub := receiverSubstitution(target, owner, ext.ReceiverParams)
+				if sub != nil {
+					candidate = c.specialize(ext, sub)
 				}
 			}
-			if !complete {
+			if candidate == nil {
 				continue
 			}
 			if f != nil && f != ext || generic != nil {
-				if !c.receiverMatches(ext, owner) {
+				if !ext.ConditionalReceiver && !c.receiverMatches(ext, owner) {
 					continue
 				}
-				if f == nil && !c.receiverMatches(methodOrigin(generic), owner) {
-					generic = c.specialize(ext, sub)
+				if f == nil && !generic.ConditionalReceiver && !c.receiverMatches(methodOrigin(generic), owner) {
+					generic = candidate
 					continue
 				}
 				if c.methodAmbiguities == nil {
@@ -892,7 +885,7 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 				c.methodAmbiguities[methodKey{owner, name}] = true
 				return nil
 			}
-			generic = c.specialize(ext, sub)
+			generic = candidate
 		}
 		if generic != nil {
 			key := methodKey{owner, name}
@@ -903,7 +896,7 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 			return generic
 		}
 	}
-	if f != nil && owner != base {
+	if f != nil && !f.ConditionalReceiver && owner != base {
 		return c.specializeOwner(f, owner)
 	}
 	if f != nil && f.Associated == associated {
@@ -958,6 +951,11 @@ func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 		for _, b := range t.Constraints {
 			if b.Interface != nil {
 				c.typeVisible(b.Interface, p)
+			}
+			if b.List != nil {
+				for _, member := range b.List.Members {
+					c.typeVisible(member, p)
+				}
 			}
 			if b.Elem != nil {
 				c.typeVisible(b.Elem, p)
@@ -1020,6 +1018,11 @@ func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 	return true
 }
 func (c *checker) signatureVisible(fn *ir.Func, p syntax.Pos) {
+	if fn.ConditionalReceiver {
+		for _, tp := range methodOrigin(fn).ReceiverParams {
+			c.typeVisible(tp, p)
+		}
+	}
 	for _, tp := range fn.TypeParams {
 		c.typeVisible(tp, p)
 	}

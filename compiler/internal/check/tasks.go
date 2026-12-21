@@ -124,7 +124,7 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 			out.CaptureValues = map[*ir.Var]ir.Expr{}
 		}
 		ref := &ir.VarRef{Var: v}
-		out.CaptureValues[v] = c.ownCapture(ref, "la tarea", s.Pos)
+		out.CaptureValues[v] = c.ownCapture(ref, transferPurpose{kind: moveTaskCapture}, s.Pos)
 		c.st.receipts(ref)
 		for location, receipts := range c.st.taskReceipts {
 			if location.v == v {
@@ -184,7 +184,7 @@ func (c *checker) checkCloneArguments(fn *ir.Func, pos syntax.Pos) {
 }
 
 func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr) ir.Expr {
-	if sel.Name != "wait" {
+	if family, _ := lookupBuiltinMethod(recv.Type(), sel.Name); family != builtinAsync {
 		c.errf(sel.Pos, "Async no tiene el método %s; usa wait()", sel.Name)
 		return bad
 	}
@@ -212,7 +212,7 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 			c.errf(call.Pos, "wait() necesita el Async por valor; usa un parámetro *Async<T>")
 		}
 		if view == nil {
-			recv = c.consume(recv, "wait()", call.Pos)
+			recv = c.consume(recv, transferPurpose{kind: moveWait}, call.Pos)
 		}
 	}
 	return &ir.TaskJoin{X: recv, Repeat: repeat, Borrowed: view != nil}
@@ -232,7 +232,8 @@ func (c *checker) optionFields(value syntax.Expr) []syntax.FieldValue {
 }
 
 func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.Type) ir.Expr {
-	if sel.Name != "all" && sel.Name != "race" && sel.Name != "any" && sel.Name != "allSettled" {
+	method := builtinTaskCombiners[sel.Name]
+	if method.result == nil {
 		c.errf(sel.Pos, "Async no tiene la función %s; usa all, race, any o allSettled", sel.Name)
 		return bad
 	}
@@ -242,18 +243,7 @@ func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.T
 	}
 	hint := ir.Invalid
 	if a, ok := want.(*ir.Async); ok {
-		t := a.Elem
-		if sel.Name == "all" || sel.Name == "allSettled" {
-			if arr, ok := t.(*ir.Array); ok {
-				t = arr.Elem
-			}
-		}
-		if sel.Name == "allSettled" {
-			if result, ok := t.(*ir.Result); ok {
-				t = result.Elem
-			}
-		}
-		hint = ir.ArrayOf(ir.AsyncOf(t))
+		hint = ir.ArrayOf(ir.AsyncOf(method.sourceHint(a.Elem)))
 	}
 	x := c.expr(call.Args[0], hint)
 	arr, ok := x.Type().(*ir.Array)
@@ -269,13 +259,7 @@ func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.T
 		return bad
 	}
 	c.observeTaskArgument(x, call.Pos)
-	t := a.Elem
-	if sel.Name == "all" {
-		t = ir.ArrayOf(t)
-	} else if sel.Name == "allSettled" {
-		t = ir.ArrayOf(ir.ResultOf(t))
-	}
-	return &ir.TaskCombine{X: c.consume(x, "Async:"+sel.Name, call.Pos), Name: sel.Name, T: ir.AsyncOf(t)}
+	return &ir.TaskCombine{X: c.consume(x, transferPurpose{kind: moveCombine, name: sel.Name}, call.Pos), Name: sel.Name, T: ir.AsyncOf(method.result(a.Elem))}
 }
 
 // Local erased values and unconstrained generic parameters cannot cross an OS thread.
@@ -381,36 +365,6 @@ func (c *checker) threadTransferValue(x ir.Expr) bool {
 	return true
 }
 
-func (c *checker) taskChecker() (*checker, map[*ir.Var]bool) {
-	// Each task isolates control flow and cleanup but retains lexical names.
-	inner := *c
-	inner.locks, inner.refPrelude = nil, nil
-	inner.yieldElem = nil
-	inner.st = c.st.copy()
-	inner.st.fields = nil
-	inner.blockReturn, inner.taskReturn = nil, nil
-	inner.taskReceiptWaits = map[taskReceipt]bool{}
-	inner.loops, inner.loans, inner.blockScopes, inner.failureFrames = nil, nil, nil, nil
-	inner.deferDepth = 0
-	inner.deferReturns, inner.deferLoops = nil, nil
-	inner.deferred = map[*ir.Var]map[string]bool{}
-	inner.deferredMut = map[string]map[*ir.Var]bool{}
-	inner.deferViews = map[*ir.Var]bool{}
-	inner.varScopes = map[*ir.Var]string{}
-	inner.varIterations = map[*ir.Var]*loopCtx{}
-	visible := map[*ir.Var]bool{}
-	for scope := c.scope; scope != nil; scope = scope.parent {
-		for _, info := range scope.vars {
-			visible[info.v] = true
-		}
-	}
-
-	inner.arrow = &captureContext{outer: visible}
-	inner.ownArrow = false
-	inner.escaping = nil
-	return &inner, visible
-}
-
 func taskSwitchHasValue(s *syntax.SwitchExpr) bool {
 	for _, branch := range s.Branches {
 		if branch.Body != nil {
@@ -507,7 +461,7 @@ func (c *checker) prepareDeferCall(source *syntax.Call) *deferredCall {
 			x = temporary.X
 		}
 		if mode != "*" {
-			x = c.consume(x, "defer", pos)
+			x = c.consume(x, transferPurpose{kind: moveDefer}, pos)
 		}
 		variable := &ir.Var{Name: c.freshName("task_arg"), Type: x.Type()}
 		out.Inputs = append(out.Inputs, &ir.Let{Var: variable, Value: x})

@@ -14,7 +14,7 @@ type taskReceipt struct {
 	place  fieldPlace
 }
 
-func (s *state) mergeTaskReceipts(other *state) {
+func (s *flowState) mergeTaskReceipts(other *flowState) {
 	for location, receipts := range other.taskReceipts {
 		if s.taskReceipts == nil {
 			s.taskReceipts = map[fieldPlace][]taskReceipt{}
@@ -80,7 +80,7 @@ func borrowedTaskInputs(x ir.Expr) (inputs []ir.Expr, mayOwn bool) {
 	return inputs, mayOwn
 }
 
-func (s *state) receipts(x ir.Expr) []taskReceipt {
+func (s *flowState) receipts(x ir.Expr) []taskReceipt {
 	switch x := x.(type) {
 	case *ir.Call, *ir.Invoke:
 		if inputs, own := borrowedTaskInputs(x); len(inputs) != 0 {
@@ -207,7 +207,7 @@ func (c *checker) forgetTaskReceipts(x ir.Expr) {
 	if location.v == nil {
 		return
 	}
-	for _, st := range append([]*state{c.st}, c.failureFrames...) {
+	for _, st := range append([]*flowState{c.st}, c.failureFrames...) {
 		for p := range st.taskReceipts {
 			if p.v == location.v && (location.path == "" || p.path == location.path || strings.HasPrefix(p.path, location.path+".")) {
 				st.taskReceipts[p] = nil
@@ -239,7 +239,7 @@ func (c *checker) recordTaskWait(receipt taskReceipt, consumes bool) {
 	if !consumes {
 		return
 	}
-	for _, st := range append([]*state{c.st}, c.failureFrames...) {
+	for _, st := range append([]*flowState{c.st}, c.failureFrames...) {
 		if st.waitedReceipts == nil {
 			st.waitedReceipts = map[taskReceipt]bool{}
 		}

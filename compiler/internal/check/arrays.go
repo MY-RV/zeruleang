@@ -68,7 +68,7 @@ func (c *checker) arrayNew(call *syntax.Call, te *syntax.TypeExpr) ir.Expr {
 			if !ir.IsCloneable(a.Elem) {
 				c.errf(f.Pos, "fill necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield")
 			}
-			out.Fill = c.consume(out.Fill, "fill", f.Pos)
+			out.Fill = c.consume(out.Fill, transferPurpose{kind: moveFill}, f.Pos)
 		default:
 			c.errf(f.Pos, "new de array no tiene el campo %s", f.Name)
 		}
@@ -87,42 +87,15 @@ func (c *checker) arrayNew(call *syntax.Call, te *syntax.TypeExpr) ir.Expr {
 	}
 	return out
 }
-func arrayMethodType(name string, a *ir.Array) ir.Type {
-	if a.Len != nil {
-		switch name {
-		case "len":
-			return ir.Usize
-		case "fill", "swap", "copyFrom":
-			return ir.Void
-		case "toArray":
-			return ir.ArrayOf(a.Elem)
-		}
-		return nil
-	}
-	switch name {
-	case "len", "cap":
-		return ir.Usize
-	case "push", "pushStart", "pushAt", "reserve", "clear":
-		return ir.Void
-	case "pop", "popStart", "popAt":
-		return a.Elem
-	case "tryPop", "tryPopStart":
-		return ir.ResultOf(a.Elem)
-	}
-	return nil
-}
-func iterableMethod(name string) bool {
-	return name == "get" || name == "contains" || name == "map" || name == "filter" || name == "sort"
-}
-
 func (c *checker) iterableExtension(t ir.Type, name string) bool {
-	if t == ir.UTF || name == "filter" && ir.IsFixedArray(t) {
+	method := builtinIterableExtensions[name]
+	if method.result == nil || t == ir.UTF || method.excludesFixedArray && ir.IsFixedArray(t) {
 		return false
 	}
 	if ir.IsText(t) {
-		return (name == "map" || name == "filter" || name == "sort") && c.method(t, name, false) == nil
+		return method.text && c.method(t, name, false) == nil
 	}
-	return iterableMethod(name) && c.method(t, name, false) == nil && (c.iterElement(t, true) != nil || c.iterElement(t, false) != nil)
+	return c.method(t, name, false) == nil && (c.iterElement(t, true) != nil || c.iterElement(t, false) != nil)
 }
 
 func (c *checker) extensionElement(t ir.Type) ir.Type {
@@ -185,29 +158,27 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 	if !ok {
 		return bad
 	}
+	_, method := lookupBuiltinMethod(a, sel.Name)
 	if sel.Name == "len" {
-		if len(call.Args) != 0 {
+		if len(call.Args) != len(method.params) {
 			c.errf(call.Pos, "len() pide 0 argumentos")
 			return bad
 		}
 		return &ir.Len{X: x}
 	}
 	if a.Len != nil {
-		return c.fixedArrayCall(call, sel, x, a)
+		return c.fixedArrayCall(call, sel, x, a, method)
 	}
 	if !c.arrayCapability(x, sel.Pos) {
 		return bad
 	}
-	if sel.Name != "cap" {
+	if method.mode == "&" || method.result == nil {
 		c.mutable(x, sel.Pos)
 	}
 	defer c.hold(x)()
-	out := &ir.ArrayCall{X: x, Name: sel.Name, T: arrayMethodType(sel.Name, a), Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}}
-	variadic := sel.Name == "push" || sel.Name == "pushStart" || sel.Name == "pushAt"
-	fixed := 0
-	if sel.Name == "pushAt" || sel.Name == "popAt" || sel.Name == "reserve" {
-		fixed = 1
-	}
+	out := &ir.ArrayCall{X: x, Name: sel.Name, T: method.returnType(a), Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}}
+	variadic := method.variadic != nil
+	fixed := len(method.params)
 	if variadic && len(call.Args) <= fixed {
 		c.errf(call.Pos, "%s necesita al menos un elemento; agrega un valor", sel.Name)
 		return bad
@@ -218,8 +189,9 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 	}
 	for i, arg := range call.Args {
 		if i < fixed {
-			v := c.expr(arg, ir.Usize)
-			c.assignable(v, ir.Usize, arg.ExprPos())
+			want := method.params[i](a)
+			v := c.expr(arg, want)
+			c.assignable(v, want, arg.ExprPos())
 			out.Args = append(out.Args, v)
 			continue
 		}
@@ -233,45 +205,37 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 			out.Args = append(out.Args, &ir.Clone{X: v})
 			continue
 		}
-		v := c.expr(arg, a.Elem)
-		if v.Type() != ir.Invalid && v.Type() != a.Elem {
-			c.errf(arg.ExprPos(), "argumento de %s: se esperaba %s, llegó %s", sel.Name, a.Elem, v.Type())
+		want := method.variadic(a)
+		v := c.expr(arg, want)
+		if v.Type() != ir.Invalid && v.Type() != want {
+			c.errf(arg.ExprPos(), "argumento de %s: se esperaba %s, llegó %s", sel.Name, want, v.Type())
 		} else {
-			c.assignable(v, a.Elem, arg.ExprPos())
+			c.assignable(v, want, arg.ExprPos())
 		}
-		v = c.consumeCall(v, sel.Name, arg.ExprPos())
+		v = c.consume(v, transferPurpose{kind: moveArgument, name: sel.Name}, arg.ExprPos())
 		out.Args = append(out.Args, &ir.ArrayLit{T: a, Elems: []ir.Expr{v}})
 	}
 	c.usePlace(x, call.Pos)
 	return out
 }
 
-func (c *checker) fixedArrayCall(call *syntax.Call, sel *syntax.Selector, x ir.Expr, a *ir.Array) ir.Expr {
+func (c *checker) fixedArrayCall(call *syntax.Call, sel *syntax.Selector, x ir.Expr, a *ir.Array, method builtinMethod) ir.Expr {
 	name := sel.Name
-	var params []ir.Type
-	switch name {
-	case "fill":
-		params = []ir.Type{a.Elem}
-	case "copyFrom":
-		params = []ir.Type{a}
-	case "swap":
-		params = []ir.Type{ir.Usize, ir.Usize}
-	}
-	if len(call.Args) != len(params) {
-		c.errf(call.Pos, "%s() pide %d argumento(s)", name, len(params))
+	if len(call.Args) != len(method.params) {
+		c.errf(call.Pos, "%s() pide %d argumento(s)", name, len(method.params))
 		return bad
 	}
 	if name != "swap" && !ir.IsCloneable(a.Elem) {
 		c.errf(sel.Pos, "%s necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield", name)
 		return bad
 	}
-	if name != "toArray" && !c.mutable(x, sel.Pos) {
+	if (method.mode == "&" || method.result == nil) && !c.mutable(x, sel.Pos) {
 		return bad
 	}
 	defer c.hold(x)()
-	out := &ir.ArrayCall{X: x, Name: name, T: arrayMethodType(name, a), Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}}
+	out := &ir.ArrayCall{X: x, Name: name, T: method.returnType(a), Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}}
 	for i, arg := range call.Args {
-		want := params[i]
+		want := method.params[i](a)
 		v := c.expr(arg, want)
 		if src, ok := v.Type().(*ir.Array); name == "copyFrom" && ok {
 			if src.Len == nil {
@@ -283,7 +247,7 @@ func (c *checker) fixedArrayCall(call *syntax.Call, sel *syntax.Selector, x ir.E
 		}
 		c.assignable(v, want, arg.ExprPos())
 		if name == "fill" {
-			v = c.consume(v, "fill", arg.ExprPos())
+			v = c.consume(v, transferPurpose{kind: moveFill}, arg.ExprPos())
 		}
 		out.Args = append(out.Args, v)
 	}
@@ -308,13 +272,6 @@ func (c *checker) fixedArrayAs(e *syntax.AsExpr, target *ir.Array) ir.Expr {
 	return &ir.ArrayCall{X: x, Name: "as", T: ir.ResultOf(target), Pos: ir.SourcePos{Line: e.Pos.Line, Col: e.Pos.Col}}
 }
 
-func mappedArray(source, elem ir.Type) *ir.Array {
-	if a, ok := source.(*ir.Array); ok && a.Len != nil {
-		return ir.FixedArrayOf(elem, a.Len)
-	}
-	return ir.ArrayOf(elem)
-}
-
 func (c *checker) iterableCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 	return c.iterableCallResolved(call, sel, c.readShared(c.expr(sel.X, ir.Invalid), sel.Pos))
 }
@@ -333,6 +290,7 @@ func (c *checker) sortOrder(elem ir.Type, pos syntax.Pos) (*ir.Func, bool) {
 }
 
 func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, x ir.Expr) ir.Expr {
+	method := builtinIterableExtensions[sel.Name]
 	sort := sel.Name == "sort"
 	if a, ok := x.Type().(*ir.Array); !sort && ok && !ir.IsCloneable(a.Elem) {
 		c.errf(sel.Pos, "%s sobre arrays necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield", sel.Name)
@@ -345,7 +303,7 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 	}
 	var order *ir.Func
 	if sort {
-		if len(call.Args) != 0 {
+		if len(call.Args) != method.arity {
 			c.errf(call.Pos, "sort() pide 0 argumentos; quita los argumentos")
 			return bad
 		}
@@ -359,9 +317,9 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 				return bad
 			}
 			c.usePlace(x, call.Pos)
-			return &ir.ArrayCall{X: x, Name: sel.Name, T: ir.Void, Order: order, Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}}
+			return &ir.ArrayCall{X: x, Name: sel.Name, T: method.result(x.Type(), elem, nil), Order: order, Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}}
 		}
-	} else if len(call.Args) != 1 {
+	} else if len(call.Args) != method.arity {
 		c.errf(call.Pos, "%s pide un argumento", sel.Name)
 		return bad
 	}
@@ -370,22 +328,20 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 			x = c.protocolCall(factory, x, nil, sel.Pos)
 		}
 		c.iterationVisible(x.Type(), false, sel.Pos)
-		x = c.consumeCursor(x, "el recorrido", sel.Pos)
+		x = c.consumeCursor(x, transferPurpose{kind: moveTraversal}, sel.Pos)
 	}
 	defer c.hold(x)()
-	out := &ir.IterableCall{X: x, Name: sel.Name, Elem: elem}
+	out := &ir.IterableCall{X: x, Name: sel.Name, Elem: elem, T: method.result(x.Type(), elem, nil)}
 	if sort {
-		out.T, out.Order = ir.ArrayOf(elem), order
+		out.Order = order
 		return out
 	}
 	arg := call.Args[0]
 	switch sel.Name {
 	case "get":
-		out.T = ir.OptionalOf(elem)
 		out.Arg = c.expr(arg, ir.Usize)
 		c.assignable(out.Arg, ir.Usize, arg.ExprPos())
 	case "contains":
-		out.T = ir.Bool
 		out.Arg = c.expr(arg, elem)
 		c.assignable(out.Arg, elem, arg.ExprPos())
 		out.Equality = c.method(elem, "[==]", false)
@@ -419,13 +375,12 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		c.borrowArrow(out.Arg, arg.ExprPos())
 		if sel.Name == "filter" {
 			c.assignable(&ir.Const{T: ft.Ret}, ir.Bool, arg.ExprPos())
-			out.T = ir.ArrayOf(elem)
 		} else {
 			if ft.Ret == ir.Void || ft.Ret == ir.Invalid {
 				c.errf(arg.ExprPos(), "map necesita una función que devuelva un valor")
 				return bad
 			}
-			out.T = mappedArray(x.Type(), ft.Ret)
+			out.T = method.result(x.Type(), elem, ft.Ret)
 		}
 	}
 	return out
@@ -436,58 +391,48 @@ func (c *checker) iterableHint(call *syntax.Call, sel *syntax.Selector, t ir.Typ
 	if elem == nil {
 		return ir.Invalid
 	}
-	switch sel.Name {
-	case "get":
-		return ir.OptionalOf(elem)
-	case "contains":
-		return ir.Bool
-	case "filter":
-		return ir.ArrayOf(elem)
-	case "sort":
-		if t.Kind() == ir.KArray {
-			return ir.Void
+	method := builtinIterableExtensions[sel.Name]
+	if result := method.result(t, elem, nil); result != nil {
+		return result
+	}
+	if len(call.Args) != method.arity {
+		return ir.Invalid
+	}
+	if arrow, ok := call.Args[0].(*syntax.Arrow); ok {
+		if arrow.Ret != nil {
+			return method.result(t, elem, c.resolveType(arrow.Ret))
 		}
-		return ir.ArrayOf(elem)
-	case "map":
-		if len(call.Args) != 1 {
-			return ir.Invalid
+		saved := c.scope
+		c.scope = &scope{parent: saved, vars: map[string]*varInfo{}}
+		defer func() { c.scope = saved }()
+		for _, p := range arrow.Params {
+			pt := elem
+			if p.Type != nil {
+				pt = c.resolveType(p.Type)
+			}
+			c.scope.vars[p.Name] = &varInfo{v: &ir.Var{Name: p.Name, Type: pt, Param: true}, pos: p.Pos}
 		}
-		if arrow, ok := call.Args[0].(*syntax.Arrow); ok {
-			if arrow.Ret != nil {
-				return mappedArray(t, c.resolveType(arrow.Ret))
+		if arrow.Value != nil {
+			if ret := c.typeHint(arrow.Value); ret != ir.Invalid {
+				return method.result(t, elem, ret)
 			}
-			saved := c.scope
-			c.scope = &scope{parent: saved, vars: map[string]*varInfo{}}
-			defer func() { c.scope = saved }()
-			for _, p := range arrow.Params {
-				pt := elem
-				if p.Type != nil {
-					pt = c.resolveType(p.Type)
-				}
-				c.scope.vars[p.Name] = &varInfo{v: &ir.Var{Name: p.Name, Type: pt, Param: true}, pos: p.Pos}
-			}
-			if arrow.Value != nil {
-				if ret := c.typeHint(arrow.Value); ret != ir.Invalid {
-					return mappedArray(t, ret)
-				}
-			}
-			if arrow.Body != nil {
-				for _, s := range arrow.Body.Stmts {
-					if ret, ok := s.(*syntax.ReturnStmt); ok && ret.Value != nil {
-						if rt := c.typeHint(ret.Value); rt != ir.Invalid {
-							return mappedArray(t, rt)
-						}
+		}
+		if arrow.Body != nil {
+			for _, s := range arrow.Body.Stmts {
+				if ret, ok := s.(*syntax.ReturnStmt); ok && ret.Value != nil {
+					if rt := c.typeHint(ret.Value); rt != ir.Invalid {
+						return method.result(t, elem, rt)
 					}
 				}
 			}
 		}
-		if ft, ok := c.typeHint(call.Args[0]).(*ir.Function); ok {
-			return mappedArray(t, ft.Ret)
-		}
-		if id, ok := call.Args[0].(*syntax.Ident); ok {
-			if fn := c.funcs[id.Name]; fn != nil {
-				return mappedArray(t, fn.Ret)
-			}
+	}
+	if ft, ok := c.typeHint(call.Args[0]).(*ir.Function); ok {
+		return method.result(t, elem, ft.Ret)
+	}
+	if id, ok := call.Args[0].(*syntax.Ident); ok {
+		if fn := c.funcs[id.Name]; fn != nil {
+			return method.result(t, elem, fn.Ret)
 		}
 	}
 	return ir.Invalid

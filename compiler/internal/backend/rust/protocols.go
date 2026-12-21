@@ -1,9 +1,10 @@
 package rust
 
 import (
-	"fmt"
-	"github.com/my-rv/zeruleang/internal/ir"
+	"slices"
 	"strings"
+
+	"github.com/my-rv/zeruleang/internal/ir"
 )
 
 func baseFunc(f *ir.Func) *ir.Func {
@@ -46,6 +47,9 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 			bounds = append(bounds, shared)
 		}
 		for _, c := range p.Constraints {
+			if c.List != nil {
+				continue
+			}
 			if c.Interface != nil {
 				bounds = append(bounds, e.declarationName(c.Interface))
 				continue
@@ -69,6 +73,7 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 				bounds = append(bounds, "crate::"+e.iteratorRuntime+"IterableTrait<"+e.rustType(c.Elem, false)+">")
 			}
 		}
+		bounds = append(bounds, e.typeListBounds(p)...)
 		xs = append(xs, ident(p.Name)+": "+strings.Join(bounds, " + "))
 	}
 	return "<" + strings.Join(xs, ", ") + ">"
@@ -178,8 +183,10 @@ func usesIteratorStep(fn *ir.Func) bool {
 
 func (e *emitter) extension(f *ir.Func) {
 	trait := e.extensions[f]
-	ps := e.ownerParams(f.Owner)
-	ps = append(append([]*ir.TypeParam{}, ps...), f.ReceiverParams...)
+	ps := f.ReceiverParams
+	if !f.ConditionalReceiver {
+		ps = append(append([]*ir.TypeParam{}, e.ownerParams(f.Owner)...), ps...)
+	}
 	generic := e.genericParams(ps)
 	var args []string
 	for _, p := range ps {
@@ -460,7 +467,8 @@ func (e *emitter) protocolBinary(x *ir.Binary, c ctx) string {
 	if x.Op == "==" || x.Op == "!=" {
 		left, lok := x.X.(*ir.SharedAccess)
 		right, rok := x.Y.(*ir.SharedAccess)
-		if lok && rok && left.Type() == right.Type() && sharedPath(left) == sharedPath(right) {
+		// The keys may alias at runtime even if they differ in the IR.
+		if lok && rok && left.Type() == right.Type() && slices.Equal(left.Fields, right.Fields) {
 			lr, lok := left.Key.Type().(*ir.Ref)
 			rr, rok := right.Key.Type().(*ir.Ref)
 			if lok && rok && lr.Elem == rr.Elem {
@@ -573,15 +581,6 @@ func (e *emitter) iteratorValue(x *ir.IteratorValue, c ctx) string {
 		return "&(" + code + ")"
 	}
 	return code
-}
-
-func (e *emitter) generatedName(base string) string {
-	n := base
-	for i := 2; e.names[n]; i++ {
-		n = base + fmt.Sprint(i)
-	}
-	e.names[n] = true
-	return n
 }
 
 func (e *emitter) comparisonArg(f *ir.Func) string {

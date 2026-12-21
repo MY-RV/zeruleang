@@ -1,0 +1,32 @@
+struct Caja<T> { v: T }
+
+f<T: Integer>(x: T): T => x.min(x)
+Caja<T: Integer>.doble(): (T, T) { return f(v), f(v) }
+Caja<T: Ordered>.mayor(o: Caja<T>): T => v > o.v ? v : o.v
+Caja<bool>.estado(): bool => v
+
+struct Par { n: i32 }
+struct Impar { n: i32 }
+Par.codigo(): i32 => n
+Impar.codigo(): i32 => n
+type Paridad = Par | Impar
+codigo<T: Paridad>(x: T): i32 => x.codigo()
+
+type Corto = i8 | u8
+duplicar<T: Corto>(caja: Caja<T>): (T, T) => caja.doble()
+
+main() {
+  caja := Caja<i32> { v: 0x0B }
+  a, b := caja.doble()
+  stdo.line("{a}/{b}")
+  otra := Caja<i32> { v: 7 }
+  stdo.line(caja.mayor(otra))
+  stdo.line(f(9usize))
+  bandera := Caja<bool> { v: true }
+  stdo.line(bandera.estado())
+  stdo.line(codigo(Par { n: 4 }))
+  stdo.line(codigo(Impar { n: 5 }))
+  corto := Caja<u8> { v: 6 }
+  c, d := duplicar(corto)
+  stdo.line("{c}/{d}")
+}

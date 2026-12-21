@@ -69,14 +69,14 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		c.errf(s.Subject.ExprPos(), "match necesita un enum, unión, número, text o bool; llegó %s", t)
 	}
 	before := c.st.copy()
-	failed := before.copy()
-	failed.dead = false
+	var failed *flowState
 	if s.Rescue != nil {
+		failed = before.liveCopy()
 		c.failureFrames = append(c.failureFrames, failed)
 	}
 	seen := map[string]bool{}
 	hasElse := false
-	var ends []*state
+	var ends []*flowState
 	prior := c.blockReturn
 	transport := !value && prior != nil && prior.implicit && prior.want != ir.Void
 	defer func() { c.closeReturn(c.blockReturn); c.blockReturn = prior }()
@@ -268,7 +268,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 			out.Fallback = body.Stmts[0].(*ir.Return).Value
 		}
 	} else {
-		c.st = merge(append([]*state{c.st}, ctx.exits...)...)
+		c.st = merge(append([]*flowState{c.st}, ctx.exits...)...)
 	}
 
 	if out.Rescue != nil {

@@ -11,7 +11,7 @@ func structBase(st *ir.Struct) *ir.Struct {
 	}
 	return st
 }
-func (e *emitter) splitDisposable(st *ir.Struct) bool {
+func (e *plan) splitDisposable(st *ir.Struct) bool {
 	return e.sharedStructs[structBase(st)] && structBase(st).Protocols["[dispose]"] != nil
 }
 func (e *emitter) sharedStructName(st *ir.Struct, index int) string {
@@ -211,7 +211,7 @@ func (e *emitter) sharedLeaf(typ, generic string) {
 // Only types that actually back a ref need a split representation. Propagate
 // the corresponding generic obligations through instantiations and calls;
 // unrelated structs and generic code retain their ordinary representation.
-func (e *emitter) planShared(p *ir.Program) {
+func (e *plan) planShared(types map[ir.Type]bool, calls []*ir.Func) {
 	e.sharedStructs = map[*ir.Struct]bool{}
 	e.sharedParams = map[*ir.TypeParam]bool{}
 	if !e.usesRefs {
@@ -244,14 +244,14 @@ func (e *emitter) planShared(p *ir.Program) {
 			}
 		}
 	}
-	for t := range e.sharedTypes {
+	for t := range types {
 		if r, ok := t.(*ir.Ref); ok {
 			require(r.Elem)
 		}
 	}
 	for changed {
 		changed = false
-		for t := range e.sharedTypes {
+		for t := range types {
 			if st, ok := t.(*ir.Struct); ok {
 				base := structBase(st)
 				for i, arg := range st.Args {
@@ -261,7 +261,7 @@ func (e *emitter) planShared(p *ir.Program) {
 				}
 			}
 		}
-		for _, fn := range e.sharedCalls {
+		for _, fn := range calls {
 			base := baseFunc(fn)
 			for i, arg := range fn.TypeArgs {
 				if i < len(base.TypeParams) && e.sharedParams[base.TypeParams[i]] {
@@ -274,7 +274,7 @@ func (e *emitter) planShared(p *ir.Program) {
 
 func (e *emitter) disposableView(x ir.Expr) (string, bool) {
 	for parent, name := range e.disposableViews {
-		if sameSharedKey(parent, x) {
+		if ir.SameSharedKey(parent, x) {
 			return name, true
 		}
 	}
@@ -295,7 +295,7 @@ func (e *emitter) disposableCall(call *ir.Call, c ctx) (string, bool) {
 			return
 		}
 		for i := range parents {
-			if sameSharedKey(parents[i].parent, parent) {
+			if ir.SameSharedKey(parents[i].parent, parent) {
 				parents[i].count++
 				parents[i].mutable = parents[i].mutable || mutable
 				return

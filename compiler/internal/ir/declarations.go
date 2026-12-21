@@ -1,0 +1,116 @@
+// Declaraciones de programa y módulos, y contrato Declaration.
+package ir
+
+import (
+	"github.com/my-rv/zeruleang/internal/adapter"
+)
+
+type Program struct {
+	Error      *Interface
+	Interfaces []*Interface
+	Unions     []*Union
+	Modules    []*Module
+	Structs    []*Struct
+	Enums      []*Enum
+	Funcs      []*Func
+}
+
+type Func struct {
+	Label                string
+	Unsafe               bool
+	ExplicitCleanupOnly  bool // el cuerpo de [dispose] puede esperar
+	Bridge               adapter.Bridge
+	ReceiverParams       []*TypeParam
+	ConditionalReceiver  bool
+	CopyBorrowResult     bool // bodyless signature with multiple possible borrow sources
+	BorrowedReturn       bool // the signature requests a borrowed result
+	ReturnBorrow         *BorrowResult
+	CursorBorrow         *BorrowResult
+	ReturnsAwaitableSend bool // returned callback can suspend in a Send future
+	ReturnsAwaitable     bool // ABI of a returned function value
+	Waits                bool
+	TypeParams           []*TypeParam
+	Origin               *Func
+	TypeArgs             []Type
+	Extension            bool
+	Protocol             bool
+	Module               *Module
+	Vis                  string
+	ValueOrError         bool // cada retorno tiene exactamente un valor o un error
+	Owner                Type
+	Receiver             *Var
+	Associated           bool
+	Name                 string
+	Params               []*Var
+	Ret                  Type // Void si no devuelve
+	Body                 *Block
+}
+
+type Var struct {
+	CloneCallback   bool // preserve Clone when erasing this callable's concrete type
+	DeferredTake    bool // un defer toma el valor vivo al salir
+	AwaitableSend   bool // awaitable function returns a Send future
+	Awaitable       bool // ABI of a function value
+	Delayed         bool // se declara antes de recibir su primer valor
+	ThreadSafe      bool // los valores de función preservan Send al borrar su tipo concreto
+	VariadicGeneric bool
+	Variadic        bool
+	VariadicMode    string
+	ViewElement     bool
+	IsView          bool
+	MutableView     bool
+	MixedView       bool
+	InitiallyOwned  bool // initialized with a value before a later assignment borrows
+	CallbackPattern *Function
+	Generic         bool
+	Mode            string // "" préstamo, "&" exclusivo, "*" valor
+	Name            string
+	Type            Type
+	Param           bool // parámetro
+	Borrowed        bool // elemento prestado de un for; los parámetros usan Mode
+	Reassigned      bool // se reasigna o modifica después de declararla
+}
+type Declaration interface {
+	DeclName() string
+	DeclModule() *Module
+	Visibility() string
+}
+
+func (s *Struct) DeclName() string    { return s.Name }
+func (s *Struct) DeclModule() *Module { return s.Module }
+func (s *Struct) Visibility() string  { return s.Vis }
+func (f *Func) DeclName() string      { return f.Name }
+func (f *Func) DeclModule() *Module   { return f.Module }
+func (f *Func) Visibility() string    { return f.Vis }
+
+func (e *Enum) DeclName() string    { return e.Name }
+func (e *Enum) DeclModule() *Module { return e.Module }
+func (e *Enum) Visibility() string  { return e.Vis }
+
+type Module struct {
+	Package string
+
+	Interfaces []*Interface
+	Unions     []*Union
+	Defaults   []*Func
+	Enums      []*Enum
+	Path       string
+	Structs    []*Struct
+	Funcs      []*Func
+	Imports    []Import
+}
+type Import struct {
+	Name string
+	Decl Declaration
+}
+
+// GroupDecl da identidad de módulo a un nombre de forma; no existe en ejecución.
+type GroupDecl struct {
+	Name, Vis string
+	Module    *Module
+	Shape     Type
+}
+
+func (g *GroupDecl) DeclName() string    { return g.Name }
+func (g *GroupDecl) DeclModule() *Module { return g.Module }
+func (g *GroupDecl) Visibility() string  { return g.Vis }

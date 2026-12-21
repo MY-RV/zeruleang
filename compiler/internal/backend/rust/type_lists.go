@@ -1,0 +1,115 @@
+package rust
+
+import (
+	"strings"
+
+	"github.com/my-rv/zeruleang/internal/ir"
+)
+
+func (e *plan) nameTypeLists() {
+	e.typeListNames = map[*ir.TypeList]string{}
+	for _, list := range e.typeLists {
+		e.typeListNames[list] = e.reserved.generatedName("ZrTypeList" + strings.ReplaceAll(list.Name, "_", ""))
+		for _, method := range list.Methods {
+			e.protocolNames[method.Signature] = e.reserved.generatedName("__zr_list_" + method.Signature.Name)
+		}
+	}
+}
+
+func (e *emitter) typeListBounds(p *ir.TypeParam) []string {
+	members := p.ListMembers()
+	if members == nil {
+		return nil
+	}
+	var bounds []string
+	for _, list := range e.typeLists {
+		if list.Admits(p) {
+			path := "crate::"
+			if module := e.modules[list.Module]; module != "" {
+				path += module + "::"
+			}
+			bounds = append(bounds, path+e.typeListNames[list])
+		}
+	}
+	// Keep the ABI of a type parameter and add only the concrete capabilities
+	// guaranteed by every member.
+	for _, capability := range []struct{ name, trait string }{
+		{"Ordered", "::std::cmp::PartialOrd"},
+		{"Equatable", "::std::cmp::PartialEq"},
+		{"Stringable", "::std::fmt::Display"},
+	} {
+		if ir.TypeListSupports(members, capability.name) {
+			bounds = append(bounds, capability.trait)
+		}
+	}
+	return bounds
+}
+
+func (e *emitter) emitTypeLists(module *ir.Module) {
+	prior := e.inTraitImpl
+	e.inTraitImpl = true
+	defer func() { e.inTraitImpl = prior }()
+	for _, list := range e.typeLists {
+		home := list.Module
+		if home == nil {
+			home = e.root
+		}
+		if home != module {
+			continue
+		}
+		name := e.typeListNames[list]
+		e.line("")
+		if len(list.Methods) == 0 {
+			e.line("pub(crate) trait %s {}", name)
+		} else {
+			e.line("pub(crate) trait %s: Sized {", name)
+			e.ind++
+			for _, method := range list.Methods {
+				e.line("%s;", e.fnSignature(method.Signature))
+			}
+			e.ind--
+			e.line("}")
+		}
+		for i, member := range list.Members {
+			typ := e.rustType(member, false)
+			if len(list.Methods) == 0 {
+				e.line("impl %s for %s {}", name, typ)
+				continue
+			}
+			e.line("impl %s for %s {", name, typ)
+			e.ind++
+			for _, method := range list.Methods {
+				e.typeListMethod(method.Signature, method.Implementations[i], member)
+			}
+			e.ind--
+			e.line("}")
+		}
+	}
+}
+
+func (e *emitter) typeListMethod(signature, implementation *ir.Func, member ir.Type) {
+	receiver := "self"
+	if implementation.IsNumberMethod() || member.Kind() == ir.KEnum && ir.IsCopy(member) {
+		receiver = "*self"
+	}
+	args := []string{receiver}
+	for i, p := range signature.Params {
+		value := ident(p.Name)
+		actual := implementation.Params[i]
+		if p.Type == signature.Owner && ir.IsCopy(actual.Type) && actual.Type.Kind() != ir.KStruct && !actual.Generic && p.Mode != "*" {
+			value = "*" + value
+		}
+		args = append(args, value)
+	}
+	call := ""
+	if implementation.IsNumberMethod() {
+		call = e.numberMethod(member, implementation.Name, args)
+	} else {
+		call = "<" + e.rustType(member, false) + ">::" + e.funcName(implementation) + "(" + strings.Join(args, ", ") + ")"
+		if implementation.ReturnBorrow != nil {
+			call = e.concreteReturnView(call, implementation)
+			call = e.adaptBorrowedResult(call, implementation.Ret, implementation.ReturnBorrow, nil)
+		}
+	}
+	e.line("%s { %s }", e.fnSignature(signature), call)
+}

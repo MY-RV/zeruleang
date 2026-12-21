@@ -1,0 +1,44 @@
+main() {
+  positive, positiveErr := 1.9 as i32
+  if positiveErr == nil { stdo.line(positive) }
+  negative, negativeErr := -1.9 as i32
+  if negativeErr == nil { stdo.line(negative) }
+  rounded, roundedErr := 2.6.round() as i32
+  if roundedErr == nil { stdo.line(rounded) }
+  _, rangeErr := 300.5 as i8
+  stdo.line(rangeErr)
+
+  low, lowErr := -128.9 as i8
+  high, highErr := 127.9 as i8
+  unsignedZero, unsignedErr := -0.9f32 as u8
+  if lowErr == nil && highErr == nil && unsignedErr == nil {
+    stdo.line("{low} {high} {unsignedZero}")
+  }
+  _, signedUpperErr := 2147483648.0f32 as i32
+  _, unsignedUpperErr := 340282366920938463463374607431768211456.0 as u128
+  stdo.line("{signedUpperErr} / {unsignedUpperErr}")
+  zero := 0.0
+  _, nanErr := (zero / zero) as i128
+  _, infiniteErr := (1.0 / zero) as usize
+  stdo.line("{nanErr} / {infiniteErr}")
+
+  stdo.line("{(-2.5f32).round()} {2.5f64.round()} {(-2.6f32).trunc()} {2.6f64.trunc()}")
+  stdo.line("{(-7i8).abs()} {7u64.abs()} {(-2.5).abs()}")
+  minSigned := -128i8
+  _, absErr := checked { return minSigned.abs() }
+  stdo.line(absErr)
+  stdo.line("{4i32.min(-3)} {4i32.max(-3)} {4u8.min(3)} {4u8.max(3)} {4.5.min(3.5)} {4.5.max(3.5)}")
+  nearest, nearestErr := (16777216 + 1) as f32
+  if nearestErr == nil { stdo.line(nearest) } else { stdo.line(nearestErr) }
+  one, oneErr := 1i64 as f64
+  if oneErr == nil { stdo.line(one) } else { stdo.line(oneErr) }
+  nearest64, nearest64Err := 9007199254740993i64 as f64
+  if nearest64Err == nil { stdo.line(nearest64) } else { stdo.line(nearest64Err) }
+
+  wideUnsigned, wideUnsignedErr := 9007199254740993u64 as f64
+  wideSigned, wideSignedErr := -9007199254740993i128 as f64
+  wideTo32, wideTo32Err := 16777217u128 as f32
+  if wideUnsignedErr == nil && wideSignedErr == nil && wideTo32Err == nil {
+    stdo.line("{wideUnsigned} {wideSigned} {wideTo32}")
+  }
+}

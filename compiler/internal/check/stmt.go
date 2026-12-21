@@ -2,9 +2,10 @@ package check
 
 import (
 	"fmt"
+	"strconv"
+
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
-	"strconv"
 )
 
 func (c *checker) block(b *syntax.Block) *ir.Block {
@@ -21,11 +22,7 @@ func (c *checker) blockWithUnsafe(b *syntax.Block, level syntax.UnsafeLevel) *ir
 	out := &ir.Block{Label: c.freshName("scope")}
 	c.blockScopes = append(c.blockScopes, out.Label)
 	defer func() {
-		for a := range c.st.arrowLoans {
-			if a.Scope == out.Label {
-				delete(c.st.arrowLoans, a)
-			}
-		}
+		c.st.releaseBlock(out.Label)
 		c.finishDeferred(out.Label)
 		c.blockScopes = c.blockScopes[:len(c.blockScopes)-1]
 		for v, targets := range c.deferred {
@@ -39,10 +36,9 @@ func (c *checker) blockWithUnsafe(b *syntax.Block, level syntax.UnsafeLevel) *ir
 		c.viewScopeExits[out.Label] = c.liveViewAfter
 		defer delete(c.viewScopeExits, out.Label)
 	}
-	before := c.st.copy()
-	failed := before.copy()
-	failed.dead = false
+	var failed *flowState
 	if b.Rescue != nil {
+		failed = c.st.liveCopy()
 		c.failureFrames = append(c.failureFrames, failed)
 	}
 	after, reads := c.liveViewAfter, c.liveViewReads
@@ -107,7 +103,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		}
 		x := c.ownedExpr(s.Value, c.yieldElem)
 		c.assignable(x, c.yieldElem, s.Pos)
-		return &ir.YieldStmt{Value: c.consume(x, "yield", s.Pos)}
+		return &ir.YieldStmt{Value: c.consume(x, transferPurpose{kind: moveYield}, s.Pos)}
 	case *syntax.SwitchExpr:
 		if s.Type != nil && c.blockReturn != nil && c.blockReturn.implicit && c.blockReturn.want != ir.Void {
 			t := c.resolveType(s.Type)
@@ -181,12 +177,12 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		partners := c.pairPartners(val)
 		if _, ok := t.(*ir.Function); ok {
 			if _, ok := val.(*ir.Arrow); !ok {
-				val = c.consume(val, "local arrow", s.Value.ExprPos())
+				val = c.consume(val, transferPurpose{kind: moveLocalArrow}, s.Value.ExprPos())
 			}
 		} else if ir.LazyCursorElem(t) != nil || t == ir.TextRunes {
-			val = c.consumeCursor(val, s.Name, s.Value.ExprPos())
+			val = c.consumeCursor(val, assignmentTo(s.Name), s.Value.ExprPos())
 		} else if view, _ := c.viewOf(val); view == nil {
-			val = c.consume(val, s.Name, s.Value.ExprPos())
+			val = c.consume(val, assignmentTo(s.Name), s.Value.ExprPos())
 		}
 		v := c.declare(s.Name, s.Pos, t, s.Fixed)
 		if s.Fixed && s.Name != "_" && ir.IsInt(t) {
@@ -300,7 +296,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			} else {
 				r.Value = c.ownedExpr(s.Value, ir.Invalid)
 				c.fn.Ret = r.Value.Type()
-				r.Value = c.consume(r.Value, "return", s.Pos)
+				r.Value = c.consume(r.Value, transferPurpose{kind: moveReturn}, s.Pos)
 				c.checkCleanup(nil)
 				c.st.dead = true
 				return r
@@ -349,9 +345,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 					}
 
 					c.checkCleanup(ctx.scope)
-					st := c.st.copy()
-					st.dead = false
-					ctx.exits = append(ctx.exits, st)
+					ctx.exits = append(ctx.exits, c.st.liveCopy())
 					c.st.dead = true
 					if ctx.valueRequired {
 						c.errf(s.Pos, "falta return: un match con resultado no admite break; devuelve un valor")
@@ -470,7 +464,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		var v ir.Expr
 		if s.Op == syntax.ASSIGN {
 			v = c.expr(s.Value, c.typeHint(target))
-			v = c.consume(v, "el elemento", s.Value.ExprPos())
+			v = c.consume(v, transferPurpose{kind: moveElement}, s.Value.ExprPos())
 		}
 		checked := c.index(target)
 		x, ok := checked.(*ir.Index)
@@ -583,8 +577,8 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 			if c.bindView(vi.v, val, s.Value.ExprPos()) {
 				val = &ir.ViewValue{X: val, Mixed: view.Mixed}
 			} else {
-				delete(c.st.viewLoans, vi.v)
-				val = c.consume(val, id.Name, s.Value.ExprPos())
+				c.st.releaseView(vi.v)
+				val = c.consume(val, assignmentTo(id.Name), s.Value.ExprPos())
 			}
 		} else if vi.v.IsView {
 			if !c.bindView(vi.v, val, s.Value.ExprPos()) {
@@ -595,13 +589,13 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 				c.st.viewLoans[vi.v] = loans
 			}
 		} else if t.Kind() == ir.KFunction {
-			val = c.consume(val, "local arrow", s.Value.ExprPos())
+			val = c.consume(val, transferPurpose{kind: moveLocalArrow}, s.Value.ExprPos())
 			c.bindClosure(vi.v, val, s.Pos)
 		} else if ir.LazyCursorElem(t) != nil || t == ir.TextRunes {
-			val = c.consumeCursor(val, id.Name, s.Value.ExprPos())
+			val = c.consumeCursor(val, assignmentTo(id.Name), s.Value.ExprPos())
 			c.bindCursor(vi.v, val, s.Pos, false)
 		} else {
-			val = c.consume(val, id.Name, s.Value.ExprPos())
+			val = c.consume(val, assignmentTo(id.Name), s.Value.ExprPos())
 		}
 	}
 	if op == "=" {
@@ -619,25 +613,6 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	}
 	vi.v.Reassigned = true
 	return &ir.Assign{Var: vi.v, Op: op, Value: val, Protocol: c.compoundProtocol(t, op, val, s.Pos)}
-}
-
-// An impossible branch cannot exit a surrounding loop. Nested loops are
-// checked independently, even inside a branch known to be unreachable.
-func (c *checker) unreachableBreaks(impossible bool) func() {
-	var changed []*loopCtx
-	if impossible {
-		for _, lc := range c.loops {
-			if !lc.unreachable {
-				lc.unreachable = true
-				changed = append(changed, lc)
-			}
-		}
-	}
-	return func() {
-		for _, lc := range changed {
-			lc.unreachable = false
-		}
-	}
 }
 
 func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
@@ -719,25 +694,6 @@ func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
 	}
 	c.st = merge(afterThen, c.st)
 	return out
-}
-
-// A tagged branch in a value chain returns its result to the waiting parent.
-func (c *checker) flowValueStmt(x ir.Expr, parent *blockReturn, pos syntax.Pos) ir.Stmt {
-	if parent == nil || !parent.implicit || parent.want == ir.Void || x.Type() == ir.Void {
-		return &ir.ExprStmt{X: x}
-	}
-	if parent.want == ir.Invalid {
-		parent.want = x.Type()
-	} else if !parent.explicit {
-		parent.want = joinValueType(parent.want, x.Type())
-	}
-	c.assignable(x, parent.want, pos)
-	r := &ir.Return{Label: parent.label, Value: x}
-	parent.returns = append(parent.returns, r)
-	parent.exits = append(parent.exits, c.st.copy())
-	parent.hasValue = true
-	c.st.dead = true
-	return r
 }
 
 func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt { return c.forLoop(s, nil) }
@@ -863,7 +819,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 							out.Iter = c.implicitCopy(out.Iter, s.Pos, "el recorrido necesita avanzar un cursor propio")
 						}
 					} else {
-						out.Iter = c.consumeCursor(out.Iter, "el for", s.Pos)
+						out.Iter = c.consumeCursor(out.Iter, transferPurpose{kind: moveFor}, s.Pos)
 					}
 					out.Next = c.method(out.Iter.Type(), "next", false)
 					c.iterationVisible(out.Iter.Type(), false, s.Pos)
@@ -913,7 +869,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 	back := merge(append(lc.conts, c.st)...)
 	if !back.dead {
 		for key, use := range back.scheduled {
-			if use.to != "" && entry.scheduled[key].to == "" {
+			if use.takesValue() && !entry.scheduled[key].takesValue() {
 				c.errf(use.pos, "%s quedaría dos veces en defer; registra dispose() fuera del for", key.place.v.Name)
 			}
 		}
@@ -953,7 +909,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 	if s.Kind == syntax.ForInfinite {
 		c.st = merge(lc.breaks...)
 	} else {
-		c.st = merge(append([]*state{noIteration, back}, lc.breaks...)...)
+		c.st = merge(append([]*flowState{noIteration, back}, lc.breaks...)...)
 	}
 	if named != nil {
 		c.st = merge(append(named.exits, c.st)...)
@@ -1085,227 +1041,11 @@ func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 	return out
 }
 
-// Los hechos de antes del loop no valen en vueltas posteriores si hay escrituras.
-func (c *checker) invalidateLoop(b *syntax.Block) {
-	if b == nil {
-		return
-	}
-	for _, s := range b.Stmts {
-		switch s := s.(type) {
-		case *syntax.DeferStmt:
-			c.invalidateLoop(s.Body)
-		case *syntax.SwitchExpr:
-			c.invalidateLoopExpr(s)
-		case *syntax.DeclStmt:
-			c.invalidateLoopExpr(s.Value)
-		case *syntax.ExprStmt:
-			c.invalidateLoopExpr(s.X)
-		case *syntax.ReturnStmt:
-			c.invalidateLoopExpr(s.Value)
-		case *syntax.AssignStmt:
-			c.invalidateLoopExpr(s.Target)
-			c.invalidateLoopExpr(s.Value)
-			if id, ok := s.Target.(*syntax.Ident); ok {
-				if v := c.lookup(id.Name); v != nil {
-					c.invalidate(v.v)
-				}
-			} else {
-				c.invalidateFieldRoot(s.Target)
-			}
-		case *syntax.MultiStmt:
-			c.invalidateLoopExpr(s.Value)
-			if !s.Define {
-				for _, n := range tuplePatternNames(s) {
-					if v := c.lookup(n.Text); v != nil {
-						c.invalidate(v.v)
-					}
-				}
-			}
-		case *syntax.IfStmt:
-			c.invalidateLoopExpr(s.Cond)
-			c.invalidateLoop(s.Then)
-			switch e := s.Else.(type) {
-			case *syntax.Block:
-				c.invalidateLoop(e)
-			case *syntax.IfStmt:
-				c.invalidateLoop(&syntax.Block{Stmts: []syntax.Stmt{e}})
-			}
-		case *syntax.ForStmt:
-			c.invalidateLoopExpr(s.Cond)
-			c.invalidateLoopExpr(s.Iter)
-			c.invalidateLoop(s.Body)
-		case *syntax.Block:
-			c.invalidateLoop(s)
-		}
-	}
-	if b.Rescue != nil {
-		c.invalidateLoop(b.Rescue.Body)
-	}
-}
-
-// Prestar el opcional completo de forma exclusiva también puede cambiar su presencia.
-func (c *checker) invalidateLoopExpr(e syntax.Expr) {
-	if e == nil {
-		return
-	}
-	switch e := unparen(e).(type) {
-	case *syntax.CheckedExpr:
-		c.invalidateLoop(e.Body)
-	case *syntax.UnsafeExpr:
-		c.invalidateLoop(e.Body)
-	case *syntax.IfExpr:
-		c.invalidateLoop(&syntax.Block{Stmts: []syntax.Stmt{e.If}})
-	case *syntax.RaiseExpr:
-		c.invalidateLoopExpr(e.X)
-	case *syntax.GroupLit:
-		for _, f := range e.Fields {
-			c.invalidateLoopExpr(f.Value)
-		}
-	case *syntax.BlockExpr:
-		c.invalidateLoop(e.Body)
-	case *syntax.SwitchExpr:
-		c.invalidateLoopExpr(e.Subject)
-		for _, b := range e.Branches {
-			c.invalidateLoopExpr(b.Value)
-			if b.Body != nil {
-				c.invalidateLoop(b.Body)
-			}
-		}
-		if e.Rescue != nil {
-			c.invalidateLoop(e.Rescue.Body)
-		}
-	case *syntax.Call:
-		var fn *ir.Func
-		switch f := e.Fun.(type) {
-		case *syntax.Ident:
-			fn = c.funcs[f.Name]
-		case *syntax.Selector:
-			if f.Associated {
-				if id, ok := f.X.(*syntax.Ident); ok {
-					fn = c.method(c.ownerType(id.Name), f.Name, true)
-				}
-			} else if st := c.typeHint(f.X); st.Kind() == ir.KStruct || st.Kind() == ir.KEnum {
-				fn = c.method(st, f.Name, false)
-			}
-		}
-		if fn != nil && fn.Receiver != nil && fn.Receiver.Mode == "&" {
-			if sel, ok := e.Fun.(*syntax.Selector); ok {
-				c.invalidateFieldRoot(sel.X)
-			}
-		}
-		for i, a := range e.Args {
-			if fn != nil && i < len(c.slots[fn]) {
-				s := c.slots[fn][i]
-				if s.group == nil {
-					c.invalidatePassed(a, s.vars[0])
-				} else if lit, ok := unparen(a).(*syntax.GroupLit); ok {
-					for _, f := range lit.Fields {
-						for j, n := range s.group.Names {
-							if n == f.Name {
-								c.invalidatePassed(f.Value, s.vars[j])
-							}
-						}
-					}
-				} else if g, ok := c.groupBinding(a); ok {
-					for j, n := range s.group.Names {
-						for k, got := range g.T.Names {
-							if n == got {
-								c.invalidatePassedRef(g.Elems[k], s.vars[j])
-							}
-						}
-					}
-				}
-			}
-			c.invalidateLoopExpr(a)
-		}
-
-		c.invalidateLoopExpr(e.Fun)
-	case *syntax.Binary:
-		c.invalidateLoopExpr(e.X)
-		c.invalidateLoopExpr(e.Y)
-	case *syntax.Unary:
-		c.invalidateLoopExpr(e.X)
-	case *syntax.CloneExpr:
-		c.invalidateLoopExpr(e.X)
-	case *syntax.Selector:
-		c.invalidateLoopExpr(e.X)
-	case *syntax.Index:
-		c.invalidateLoopExpr(e.X)
-		c.invalidateLoopExpr(e.At)
-	case *syntax.Ternary:
-		c.invalidateLoopExpr(e.Cond)
-		c.invalidateLoopExpr(e.A)
-		c.invalidateLoopExpr(e.B)
-	case *syntax.StringLit:
-		for _, p := range e.Parts {
-			c.invalidateLoopExpr(p.Expr)
-		}
-	case *syntax.ArrayLit:
-		for _, x := range e.Elems {
-			c.invalidateLoopExpr(x)
-		}
-	case *syntax.TupleExpr:
-		for _, x := range e.Elems {
-			c.invalidateLoopExpr(x)
-		}
-	case *syntax.StructLit:
-		for _, f := range e.Fields {
-			c.invalidateLoopExpr(f.Value)
-		}
-	case *syntax.RangeExpr:
-		c.invalidateLoopExpr(e.Lo)
-		c.invalidateLoopExpr(e.Hi)
-	}
-}
-
-func (c *checker) invalidateFieldRoot(x syntax.Expr) {
-	switch x := unparen(x).(type) {
-	case *syntax.Ident:
-		if v := c.lookup(x.Name); v != nil {
-			c.invalidateFields(v.v, "")
-		}
-	case *syntax.Selector:
-		c.invalidateFieldRoot(x.X)
-	case *syntax.Index:
-		c.invalidateFieldRoot(x.X)
-	}
-}
-
-func (c *checker) invalidatePassed(a syntax.Expr, p *ir.Var) {
-	if p.Mode == "&" {
-		c.invalidateFieldRoot(a)
-	}
-	if id, ok := unparen(a).(*syntax.Ident); ok {
-		if vi := c.lookup(id.Name); vi != nil {
-			c.invalidatePassedRef(&ir.VarRef{Var: vi.v}, p)
-		}
-	} else if sel, ok := unparen(a).(*syntax.Selector); ok {
-		if g, ok := c.groupBinding(sel.X); ok {
-			for i, n := range g.T.Names {
-				if n == sel.Name {
-					c.invalidatePassedRef(g.Elems[i], p)
-				}
-			}
-		}
-	}
-}
-func (c *checker) invalidatePassedRef(x ir.Expr, p *ir.Var) {
-	if p.Mode == "&" {
-		if ref, ok := x.(*ir.VarRef); ok && ref.Var.Type == p.Type {
-			if p.Type.Kind() == ir.KOptional {
-				c.invalidate(ref.Var)
-			} else {
-				c.invalidateFields(ref.Var, "")
-			}
-		}
-	}
-}
-
 // A Rust tuple pattern copies or moves each bound field independently.
 func (c *checker) takeTupleParts(value ir.Expr, names []syntax.Token, pos syntax.Pos) ir.Expr {
 	v, _ := place(value)
 	if v == nil || v.Param && v.Mode != "*" || v.Borrowed || indexed(value) {
-		return c.consume(value, "desarmar", pos)
+		return c.consume(value, transferPurpose{kind: moveDestructure}, pos)
 	}
 	elems := value.Type().(*ir.Tuple).Elems
 	allMoved := true
@@ -1313,14 +1053,14 @@ func (c *checker) takeTupleParts(value ir.Expr, names []syntax.Token, pos syntax
 		allMoved = allMoved && names[i].Text != "_" && !ir.IsCopy(typ)
 	}
 	if allMoved {
-		return c.consume(value, "desarmar", pos)
+		return c.consume(value, transferPurpose{kind: moveDestructure}, pos)
 	}
 	for i, typ := range elems {
 		if names[i].Text == "_" || ir.IsCopy(typ) {
 			continue
 		}
 		field := &ir.Field{Name: strconv.Itoa(i), Type: typ}
-		c.consume(&ir.FieldRef{X: value, Field: field}, "desarmar", pos)
+		c.consume(&ir.FieldRef{X: value, Field: field}, transferPurpose{kind: moveDestructure}, pos)
 	}
 	return value
 }
@@ -1331,7 +1071,7 @@ func (c *checker) tupleDestructure(patterns []*syntax.TuplePattern, value ir.Exp
 	out := &ir.Sequence{}
 	if root(value) == nil || indexed(value) {
 		temp := c.declare(c.freshName("tuple"), pos, value.Type(), false)
-		out.Stmts = append(out.Stmts, &ir.Let{Var: temp, Value: c.consume(value, "desarmar", pos)})
+		out.Stmts = append(out.Stmts, &ir.Let{Var: temp, Value: c.consume(value, transferPurpose{kind: moveDestructure}, pos)})
 		value = &ir.VarRef{Var: temp}
 	}
 	s := &syntax.MultiStmt{Pos: pos, Define: define}

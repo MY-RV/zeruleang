@@ -2,12 +2,13 @@ package check
 
 import (
 	"fmt"
-	"github.com/my-rv/zeruleang/internal/adapter"
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
 	"math/big"
 	"strconv"
 	"strings"
+
+	"github.com/my-rv/zeruleang/internal/adapter"
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
 func (c *checker) cond(e syntax.Expr) ir.Expr {
@@ -83,19 +84,6 @@ func (c *checker) logicalCond(e syntax.Expr) ir.Expr {
 	return x
 }
 
-func (c *checker) logicalBinary(e *syntax.Binary, operand func(syntax.Expr) ir.Expr) ir.Expr {
-	x := operand(e.X)
-	before := c.st.copy()
-	c.facts(e.X, e.Op == syntax.LAND)
-	y := operand(e.Y)
-	if c.logicalFacts == nil {
-		c.logicalFacts = map[*syntax.Binary]optionalFacts{}
-	}
-	c.logicalFacts[e] = optionalFacts{vars: c.st.known, fields: c.st.fields}
-	c.st = merge(before, c.st)
-	return &ir.Binary{Op: binOps[e.Op], X: x, Y: y, T: ir.Bool}
-}
-
 func optionalTruth(x ir.Expr) ir.Expr {
 	if o, ok := x.Type().(*ir.Optional); ok {
 		if o.Elem == ir.Bool {
@@ -130,25 +118,6 @@ func (c *checker) optionalExpr(e syntax.Expr) ir.Expr {
 		}
 	}
 	return c.expr(e, ir.Invalid)
-}
-
-func (c *checker) innerPresence(v *ir.Var) bool {
-	o, ok := v.Type.(*ir.Optional)
-	return ok && o.Elem.Kind() == ir.KOptional && c.st.known[localPresence{v: v}]
-}
-
-func (c *checker) refineLocal(v *ir.Var) ir.Expr {
-	if narrowed := c.narrowed(fieldPlace{v: v}); narrowed != nil {
-		return &ir.VarRef{Var: narrowed}
-	}
-	var x ir.Expr = &ir.VarRef{Var: v}
-	if o, ok := v.Type.(*ir.Optional); ok && c.st.known[localPresence{v: v}] {
-		x = &ir.Unwrap{X: x}
-		if o.Elem.Kind() == ir.KOptional && c.st.known[localPresence{v: v, inner: true}] {
-			x = &ir.Unwrap{X: x}
-		}
-	}
-	return x
 }
 
 func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
@@ -195,160 +164,6 @@ func (c *checker) emptyError(x ir.Expr, p syntax.Pos) {
 		c.errf(p, "%s puede estar vacío; revisa %s != nil antes", ref.Var.Name, ref.Var.Name)
 	} else {
 		c.errf(p, "el valor puede estar vacío; revisa != nil antes")
-	}
-}
-
-// facts agrega las pruebas verdaderas en el camino elegido.
-func (c *checker) facts(e syntax.Expr, truth bool) {
-	switch e := unparen(e).(type) {
-	case *syntax.Selector:
-		if !truth {
-			if t, ok := c.field(e, false).Type().(*ir.Optional); ok && conditionCanFail(t.Elem) {
-				return
-			}
-		}
-		c.fieldPresence(e, truth)
-	case *syntax.Ident:
-		vi := c.lookup(e.Name)
-		if vi != nil {
-			if o, ok := vi.v.Type.(*ir.Optional); ok && conditionCanFail(o.Elem) && !truth {
-				return
-			}
-		}
-		c.presence(e, truth)
-	case *syntax.Unary:
-		if e.Op == syntax.NOT {
-			c.facts(e.X, !truth)
-		}
-	case *syntax.Binary:
-		if e.Op == syntax.LAND && truth || e.Op == syntax.LOR && !truth {
-			// El operando derecho pudo invalidar las pruebas del izquierdo.
-			proven := c.logicalFacts[e]
-			for v, present := range proven.vars {
-				c.st.known[v] = present
-			}
-			if c.st.fields == nil && len(proven.fields) != 0 {
-				c.st.fields = map[fieldPlace]bool{}
-			}
-			for field, present := range proven.fields {
-				c.st.fields[field] = present
-			}
-			c.facts(e.Y, truth)
-			return
-		}
-		if e.Op != syntax.EQL && e.Op != syntax.NEQ {
-			return
-		}
-		x, y := unparen(e.X), unparen(e.Y)
-		if _, ok := x.(*syntax.NilLit); ok {
-			x, y = y, x
-		}
-		if _, ok := y.(*syntax.NilLit); !ok {
-			return
-		}
-		if id, ok := x.(*syntax.Ident); ok {
-			c.presence(id, truth == (e.Op == syntax.NEQ))
-		} else if sel, ok := x.(*syntax.Selector); ok {
-			c.fieldPresence(sel, truth == (e.Op == syntax.NEQ))
-		} else if ix, ok := x.(*syntax.Index); ok {
-			if k, stable := c.readIndexPlace(ix); stable {
-				c.setFieldPresence(k, truth == (e.Op == syntax.NEQ))
-			}
-		}
-	}
-}
-
-func (c *checker) syntaxFieldPlace(e syntax.Expr) (fieldPlace, bool) {
-	switch x := unparen(e).(type) {
-	case *syntax.Ident:
-		if vi := c.lookup(x.Name); vi != nil {
-			return fieldPlace{v: vi.v}, true
-		}
-	case *syntax.Selector:
-		if key, ok := c.syntaxFieldPlace(x.X); ok {
-			if key.path != "" {
-				key.path += "."
-			}
-			key.path += x.Name
-			return key, true
-		}
-	}
-	return fieldPlace{}, false
-}
-
-// A fixed index in a read-only array parameter denotes the same element at each read.
-func (c *checker) readIndexPlace(ix *syntax.Index) (fieldPlace, bool) {
-	key, ok := c.syntaxFieldPlace(ix.X)
-	if !ok || key.path != "" || !key.v.Param || key.v.Mode != "" || len(ix.More) != 0 {
-		return fieldPlace{}, false
-	}
-	if _, ok := key.v.Type.(*ir.Array); !ok {
-		return fieldPlace{}, false
-	}
-	index, stable := c.stableIndex(ix.At)
-	if !stable {
-		return fieldPlace{}, false
-	}
-	key.path = "[" + index + "]"
-	return key, true
-}
-
-func (c *checker) stableIndex(e syntax.Expr) (string, bool) {
-	switch n := unparen(e).(type) {
-	case *syntax.IntLit:
-		return strings.ReplaceAll(n.Text, "_", "") + n.Suffix, true
-	case *syntax.Ident:
-		if vi := c.lookup(n.Name); vi != nil && vi.fixed && ir.IsInt(vi.v.Type) {
-			return fmt.Sprintf("%p", vi.v), true
-		}
-		if k := c.constants[n.Name]; k != nil && k.T != nil && ir.IsInt(k.T) {
-			return n.Name, true
-		}
-	case *syntax.Binary:
-		if ir.IsInt(c.typeHint(n.X)) && ir.IsInt(c.typeHint(n.Y)) {
-			a, ok := c.stableIndex(n.X)
-			b, other := c.stableIndex(n.Y)
-			if ok && other {
-				return "(" + a + n.Op.String() + b + ")", true
-			}
-		}
-	}
-	return "", false
-}
-
-func (c *checker) fieldPresence(sel *syntax.Selector, present bool) {
-	x := c.field(sel, false)
-	f, ok := x.(*ir.FieldRef)
-	if !ok || f.Type().Kind() != ir.KOptional {
-		return
-	}
-	v, path := place(f)
-	if v == nil || strings.Contains(path, "[]") || !f.Field.Fixed && (v.Param && v.Mode != "" || v.Borrowed || v.IsView) {
-		return
-	}
-	c.setFieldPresence(fieldPlace{v, path}, present)
-}
-
-func (c *checker) setFieldPresence(key fieldPlace, present bool) {
-	if c.st.fields == nil {
-		c.st.fields = map[fieldPlace]bool{}
-	}
-	c.st.fields[key] = present
-}
-
-func (c *checker) presence(id *syntax.Ident, present bool) {
-	vi := c.lookup(id.Name)
-	if vi == nil || vi.v.Type.Kind() != ir.KOptional {
-		return
-	}
-	inner := c.innerPresence(vi.v)
-	c.st.known[localPresence{v: vi.v, inner: inner}] = present
-	if !present && !inner {
-		for link := range c.st.pairs {
-			if link.absent == vi.v {
-				c.st.known[localPresence{v: link.present}] = true
-			}
-		}
 	}
 }
 
@@ -419,7 +234,7 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 	}
 	if coalesce, ok := unparen(e).(*syntax.Binary); ok && coalesce.Op == syntax.COALESCE {
 		if _, nilLeft := unparen(coalesce.X).(*syntax.NilLit); nilLeft {
-			y := c.consume(c.expr(coalesce.Y, want), "??", coalesce.Pos)
+			y := c.consume(c.expr(coalesce.Y, want), transferPurpose{kind: moveCoalesce}, coalesce.Pos)
 			if y.Type() == ir.Invalid {
 				return bad
 			}
@@ -641,7 +456,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			if c.viewExprs[e] {
 				return value // returnedView determines ownership for each branch.
 			}
-			return c.consumeCursor(value, "el ternario", expr.ExprPos())
+			return c.consumeCursor(value, transferPurpose{kind: moveConditional}, expr.ExprPos())
 		}
 		before := c.st.copy()
 		// Un nil recibe contexto de la anotación o de la otra rama opcional.
@@ -699,7 +514,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		for i, v := range e.Elems {
 			x := c.expr(v, wantTuple.Elems[i])
 			c.assignable(x, wantTuple.Elems[i], v.ExprPos())
-			x = c.consume(x, "la tupla", v.ExprPos())
+			x = c.consume(x, transferPurpose{kind: moveTuple}, v.ExprPos())
 			out.Elems = append(out.Elems, x)
 		}
 		return out
@@ -816,7 +631,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 			}
 			return bad
 		}
-		x = c.consume(x, "??", e.Pos)
+		x = c.consume(x, transferPurpose{kind: moveCoalesce}, e.Pos)
 		before := c.st.copy()
 		hint := o.Elem
 		if want.Kind() == ir.KOptional || c.typeHint(e.Y).Kind() == ir.KOptional {
@@ -833,7 +648,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		y := c.expr(e.Y, rhsHint)
 		hint = joinValueType(hint, y.Type())
 		c.assignable(y, hint, e.Y.ExprPos())
-		y = c.consume(y, "??", e.Pos)
+		y = c.consume(y, transferPurpose{kind: moveCoalesce}, e.Pos)
 		c.st = merge(before, c.st)
 		return &ir.Coalesce{X: x, Y: y, T: hint}
 	}
@@ -1155,7 +970,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				if fn == nil {
 					c.errf(f.Pos, "%s no es una función; agrega [call]", f.Name)
 				}
-			} else {
+			} else if c.fn == nil || c.fn.Receiver == nil || !c.conditionalMethodError(c.fn.Owner, f.Name, f.Pos) {
 				c.errf(f.Pos, "la función %s no existe", f.Name)
 			}
 		} else if fn == c.entry {
@@ -1167,10 +982,13 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				return c.textConvert(e, f)
 			}
 		}
-		if !f.Associated && ir.IsText(sharedContent(c.typeHint(f.X))) && (stringMethodType(f.Name, sharedContent(c.typeHint(f.X))) != nil || oldTextNames[f.Name] != "" || f.Name == "grph" || f.Name == "toGrph") {
-			return c.stringCall(e, f)
+		if !f.Associated && ir.IsText(sharedContent(c.typeHint(f.X))) {
+			method := lookupBuiltinInFamily(builtinText, sharedContent(c.typeHint(f.X)), f.Name)
+			if method.result != nil || oldTextNames[f.Name] != "" || f.Name == "grph" || f.Name == "toGrph" {
+				return c.stringCall(e, f)
+			}
 		}
-		if !f.Associated && sharedContent(c.typeHint(f.X)) == ir.UTF && stringMethodType(f.Name, ir.String) != nil {
+		if !f.Associated && sharedContent(c.typeHint(f.X)) == ir.UTF && lookupBuiltinInFamily(builtinText, ir.String, f.Name).result != nil {
 			c.errf(f.Pos, "%s necesita una codificación concreta; usa Text:toUtf8, Text:toUtf16 o Text:toUtf32", f.Name)
 			return bad
 		}
@@ -1178,7 +996,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			return c.arrayNew(e, te)
 		}
 		if !f.Associated {
-			if a, ok := sharedContent(c.typeHint(f.X)).(*ir.Array); ok && arrayMethodType(f.Name, a) != nil {
+			if family, _ := lookupBuiltinMethod(sharedContent(c.typeHint(f.X)), f.Name); family.isArray() {
 				return c.arrayCall(e, f)
 			}
 			if t := sharedContent(c.typeHint(f.X)); c.iterableExtension(t, f.Name) {
@@ -1223,7 +1041,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			}
 			// A chained callback may infer its return only while checking its
 			// body. Resolve built-in extensions from that actual receiver too.
-			if a, ok := recv.Type().(*ir.Array); ok && arrayMethodType(f.Name, a) != nil {
+			if family, _ := lookupBuiltinMethod(recv.Type(), f.Name); family.isArray() {
 				return c.arrayCallResolved(e, f, recv)
 			}
 			if t := recv.Type(); c.iterableExtension(t, f.Name) {
@@ -1244,7 +1062,13 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 						c.errf(f.Pos, "%s se recorre con for: %s", owner, iteratorMissingEndValue)
 					} else if c.methodAmbiguities[methodKey{owner, name}] {
 						c.errf(f.Pos, "más de una extensión %s aplica a %s; importa con alias", name, owner)
-					} else {
+					} else if family, method := lookupBuiltinMethod(owner, name); family == builtinNumber {
+						if len(explicit) != 0 {
+							c.errf(e.Pos, "%s no es genérica; quita <…>", name)
+							return bad
+						}
+						return c.numberCall(e, f, recv, method)
+					} else if !c.conditionalMethodError(owner, name, f.Pos) {
 						c.errf(f.Pos, "%s no tiene el método %s", owner.String(), f.Name)
 					}
 				}
@@ -1328,7 +1152,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			return x
 		}
 		if field := structField(x); field != nil && field.Field.Optional && mode == "*" {
-			return c.consumeCall(x, fn.Name+"()", p)
+			return c.consume(x, callArgument(fn.Name), p)
 		}
 		if mode == "&" && fn.Extension && x == recv && ir.IsCopy(x.Type()) {
 			c.mutable(x, p)
@@ -1351,7 +1175,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			c.borrowArrow(x, p)
 		}
 		if mode == "*" {
-			return c.consumeCall(x, fn.Name+"()", p)
+			return c.consume(x, callArgument(fn.Name), p)
 		}
 		c.borrowArgument(x, mode, p)
 		return x
@@ -1361,14 +1185,14 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		if v != nil && (v.IsView || v.Borrowed || v.Param && v.Mode != "*" || indexed(recv) || v.Type.Kind() == ir.KRef) {
 			c.errf(e.Pos, "dispose necesita el dueño; entrega el valor con * o sácalo de su contenedor")
 		} else if c.deferringCall != e || v == nil {
-			out.Receiver = c.consume(recv, "dispose()", e.Pos)
+			out.Receiver = c.consume(recv, transferPurpose{kind: moveDispose}, e.Pos)
 		}
 	} else if recv != nil {
 		out.Receiver = argument(recv, fn.Receiver.Mode, e.Fun.ExprPos())
 	}
 	for i, slot := range slots {
 		if len(slot.vars) == 1 && slot.vars[0].Variadic {
-			out.Args = append(out.Args, c.variadicArgs(e.Args[min(i, len(e.Args)):], slot.vars[0], fn.Name+"()"))
+			out.Args = append(out.Args, c.variadicArgs(e.Args[min(i, len(e.Args)):], slot.vars[0], callArgument(fn.Name)))
 			break
 		}
 		if i >= len(e.Args) {
@@ -1413,7 +1237,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			if ref, ok := x.(*ir.FuncRef); ok {
 				ref.RustCallback = true
 			} else {
-				c.escapeClosure(x, a.ExprPos())
+				c.escapeClosure(x, strictMove, a.ExprPos())
 				if ft := x.Type().(*ir.Function); ft.Mode != "" {
 					c.errf(a.ExprPos(), "%s necesita un callback que pueda repetirse sin capturas exclusivas ni consumidas", native.Path)
 				} else if !c.threadTransferValue(x) {
@@ -1513,7 +1337,7 @@ func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 			t = ir.Invalid
 		}
 		c.assignable(x, t, elem.ExprPos())
-		x = c.consume(x, "el array", elem.ExprPos())
+		x = c.consume(x, transferPurpose{kind: moveArray}, elem.ExprPos())
 		elems = append(elems, x)
 	}
 	if !typed || a.Len == nil {
@@ -1576,390 +1400,6 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 		return bad
 	}
 	return &ir.Index{X: x, At: i, T: a.Elem}
-}
-
-// typeHint solo consulta tipos conocidos; no evalúa ni consume expresiones.
-func (c *checker) typeHint(e syntax.Expr) ir.Type {
-	if key, ok := c.syntaxFieldPlace(e); ok {
-		if v := c.narrowed(key); v != nil {
-			return v.Type
-		}
-	}
-	if t := c.enumHint(e); t != nil {
-		return t
-	}
-	switch e := unparen(e).(type) {
-	case *syntax.TaskExpr:
-		if e.Value != nil {
-			return ir.AsyncOf(c.typeHint(e.Value))
-		}
-		if e.Call != nil {
-			return ir.AsyncOf(c.typeHint(e.Call))
-		}
-		switch target := e.Target.(type) {
-		case *syntax.SwitchExpr:
-			return ir.AsyncOf(c.switchHint(target))
-		case *syntax.IfStmt:
-			return ir.AsyncOf(c.ifHint(target))
-		case *syntax.ForStmt:
-			return ir.AsyncOf(ir.Void)
-		}
-		return ir.AsyncOf(c.switchHint(&syntax.SwitchExpr{Label: e.Label, Branches: []*syntax.SwitchBranch{{Body: e.Body}}}))
-	case *syntax.AsExpr:
-		return ir.ResultOf(c.resolveType(e.Target))
-	case *syntax.CheckedExpr:
-		if e.Type != nil {
-			return ir.ResultOf(c.resolveType(e.Type))
-		}
-		if e.Call != nil {
-			return ir.ResultOf(c.typeHint(e.Call))
-		}
-		t := c.switchHint(&syntax.SwitchExpr{Label: e.Label, Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
-		return ir.ResultOf(t)
-	case *syntax.UnsafeExpr:
-		return c.switchHint(&syntax.SwitchExpr{Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
-	case *syntax.LockExpr:
-		if e.Type != nil {
-			return ir.ResultOf(c.resolveType(e.Type))
-		}
-		t := c.switchHint(&syntax.SwitchExpr{Label: e.Label, Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
-		if t != ir.Invalid && syntaxFalls(e.Body) {
-			t = optionalValue(t)
-		}
-		return ir.ResultOf(t)
-	case *syntax.IntLit:
-		if e.Suffix != "" {
-			t, _ := ir.Lookup(e.Suffix)
-			return t
-		}
-		return ir.I32
-	case *syntax.FloatLit:
-		if e.Suffix != "" {
-			t, _ := ir.Lookup(e.Suffix)
-			return t
-		}
-		return ir.F64
-	case *syntax.RaiseExpr:
-		return ir.Never
-	case *syntax.IfExpr:
-		if e.If.Type != nil {
-			return c.resolveType(e.If.Type)
-		}
-		t := c.ifHint(e.If)
-		if t != ir.Invalid && syntaxFalls(e.If) {
-			t = optionalValue(t)
-		}
-		return t
-	case *syntax.ForExpr:
-		if e.For.Type != nil {
-			return c.resolveType(e.For.Type)
-		}
-		t := c.switchHint(&syntax.SwitchExpr{Label: e.For.Label, Branches: []*syntax.SwitchBranch{{Body: &syntax.Block{Stmts: []syntax.Stmt{e.For}}}}})
-		if t != ir.Invalid && syntaxFalls(e.For) {
-			t = optionalValue(t)
-		}
-		return t
-	case *syntax.BlockExpr:
-		t := c.switchHint(&syntax.SwitchExpr{Label: e.Body.Label, Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
-		if t != ir.Invalid && syntaxFalls(e.Body) {
-			t = optionalValue(t)
-		}
-		return t
-	case *syntax.RuneLit:
-		return ir.Rune
-	case *syntax.StringLit:
-		return ir.String
-	case *syntax.BoolLit:
-		return ir.Bool
-	case *syntax.Arrow:
-		if e.Ret != nil {
-			var ps []*ir.Var
-			for _, p := range e.Params {
-				if p.Type == nil {
-					return ir.Invalid
-				}
-				ps = append(ps, &ir.Var{Type: c.paramType(p.Type), Mode: p.Type.Mark})
-			}
-			return c.functionType(ps, e.Ret, "")
-		}
-		return ir.Invalid
-	case *syntax.Ident:
-		if d := c.constants[e.Name]; d != nil {
-			if d.Value == nil && c.constantDecls[d] != nil {
-				c.resolveConstant(d)
-			}
-			return d.T
-		}
-		if fn := c.funcs[e.Name]; fn != nil {
-			if len(fn.TypeParams) > 0 {
-				return ir.Invalid
-			}
-			return ir.FunctionWithResult(fn.Params, fn.Ret, "", fn.ReturnBorrow != nil && fn.ReturnBorrow.Fields == nil)
-		}
-		if c.fn != nil && c.fn.Receiver != nil {
-			if st, ok := c.fn.Owner.(*ir.Struct); ok {
-				if f := st.FieldByName(e.Name); f != nil && c.lookup(e.Name) == nil {
-					return f.Type
-				}
-			}
-		}
-		if v := c.lookup(e.Name); v != nil {
-			t := c.refineLocal(v.v).Type()
-			if r, ok := t.(*ir.Ref); ok && ir.IsPrimitive(r.Elem) {
-				return r.Elem
-			}
-			return t
-		}
-	case *syntax.Call:
-		if c.isRefCall(e) && len(e.Args) > 0 {
-			if task, ok := c.typeHint(e.Args[0]).(*ir.Async); ok {
-				return task
-			}
-		}
-		if c.languageName(e.Fun) == "error" {
-			return c.errorType
-		}
-		if sel, ok := e.Fun.(*syntax.Selector); ok && !sel.Associated && c.languageName(sel.X) == "stdi" && sel.Name == "line" {
-			return ir.OptionalOf(ir.String)
-		}
-		if t := c.yieldCallHint(e); t != nil {
-			return t
-		}
-		if ft, ok := c.typeHint(e.Fun).(*ir.Function); ok {
-			return ft.Ret
-		}
-		fun := e.Fun
-		var explicit []*syntax.TypeExpr
-		if app, ok := fun.(*syntax.TypeApply); ok {
-			fun = app.X
-			explicit = app.Args
-		}
-		if f, ok := fun.(*syntax.Selector); ok {
-			if f.Optional {
-				return c.optionalCallHint(e, f, explicit)
-			}
-			if a, ok := c.typeHint(f.X).(*ir.Async); ok && !f.Associated && f.Name == "wait" {
-				return ir.ResultOf(a.Elem)
-			}
-			if c.languageName(f.X) == "Async" && f.Associated && len(e.Args) == 1 {
-				if arr, ok := c.typeHint(e.Args[0]).(*ir.Array); ok {
-					if a, ok := arr.Elem.(*ir.Async); ok {
-						if f.Name == "all" {
-							return ir.AsyncOf(ir.ArrayOf(a.Elem))
-						}
-						if f.Name == "allSettled" {
-							return ir.AsyncOf(ir.ArrayOf(ir.ResultOf(a.Elem)))
-						}
-						if f.Name == "race" || f.Name == "any" {
-							return a
-						}
-					}
-				}
-			}
-			var fn *ir.Func
-			if te := c.arrayConstructor(f); te != nil {
-				return c.resolveType(te)
-			}
-			if f.Associated {
-				if c.languageName(f.X) == "Text" {
-					return textConversionType(f.Name)
-				}
-				if id, ok := f.X.(*syntax.Ident); ok {
-					fn = c.method(c.ownerType(id.Name), f.Name, true)
-				}
-			} else if st := sharedContent(c.typeHint(f.X)); st != ir.Invalid {
-				if a, ok := st.(*ir.Array); ok {
-					if t := arrayMethodType(f.Name, a); t != nil {
-						return t
-					}
-				}
-				if c.iterableExtension(st, f.Name) {
-					return c.iterableHint(e, f, st)
-				}
-				if ir.IsText(st) {
-					if t := stringMethodType(f.Name, st); t != nil {
-						return t
-					}
-				}
-				fn = c.method(st, f.Name, false)
-			}
-			if fn != nil {
-				return c.hintCall(fn, explicit, e.Args)
-			}
-		}
-		if f, ok := fun.(*syntax.Ident); ok {
-
-			if c.fn != nil && c.fn.Receiver != nil {
-				if fn := c.method(c.fn.Owner, f.Name, false); fn != nil {
-					return c.hintCall(fn, explicit, e.Args)
-				}
-			}
-			if fn := c.funcs[f.Name]; fn != nil {
-				return c.hintCall(fn, explicit, e.Args)
-			}
-			if vi := c.lookup(f.Name); vi != nil {
-				if fn := c.method(vi.v.Type, "[call]", false); fn != nil {
-					return c.hintCall(fn, explicit, e.Args)
-				}
-			}
-		}
-	case *syntax.Unary:
-		n := "[-u]"
-		if e.Op == syntax.NOT {
-			n = "[!]"
-		}
-		if fn := c.method(c.typeHint(e.X), n, false); fn != nil {
-			return fn.Ret
-		}
-		return c.typeHint(e.X)
-	case *syntax.Binary:
-		if e.Op == syntax.COALESCE {
-			if _, nilLeft := unparen(e.X).(*syntax.NilLit); nilLeft {
-				return c.typeHint(e.Y)
-			}
-		}
-		if fn := c.method(c.typeHint(e.X), operatorProtocol[binOps[e.Op]], false); fn != nil {
-			return fn.Ret
-		}
-		switch e.Op {
-		case syntax.EQL, syntax.IDENTICAL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ, syntax.LAND, syntax.LOR:
-			return ir.Bool
-		}
-		if isUntyped(e.X) && !isUntyped(e.Y) || isTextLiteral(e.X) && !isTextLiteral(e.Y) && ir.IsText(c.typeHint(e.Y)) {
-			return c.typeHint(e.Y)
-		}
-		left, right := c.typeHint(e.X), c.typeHint(e.Y)
-		if !isUntyped(e.Y) && ir.CanWiden(left, right) {
-			return right
-		}
-		return left
-	case *syntax.Ternary:
-		if isUntyped(e.A) && !isUntyped(e.B) || isTextLiteral(e.A) && !isTextLiteral(e.B) && ir.IsText(c.typeHint(e.B)) {
-			return c.typeHint(e.B)
-		}
-		return c.typeHint(e.A)
-	case *syntax.StructLit:
-		if st := c.structs[e.Name]; st != nil {
-			if len(st.TypeParams) > 0 {
-				var ts []ir.Type
-				if len(e.TypeArgs) > 0 {
-					for _, a := range e.TypeArgs {
-						ts = append(ts, c.resolveType(a))
-					}
-				} else {
-					sub := map[*ir.TypeParam]ir.Type{}
-					for _, f := range e.Fields {
-						if field := st.FieldByName(f.Name); field != nil {
-							c.inferStructField(field.Type, f.Value, sub)
-						}
-					}
-					for _, p := range st.TypeParams {
-						t := sub[p]
-						if t == nil {
-							return ir.Invalid
-						}
-						ts = append(ts, t)
-					}
-				}
-				if len(ts) == len(st.TypeParams) {
-					return ir.Instantiate(st, ts)
-				}
-				return ir.Invalid
-			}
-			return st
-		}
-	case *syntax.Selector:
-		if e.Optional {
-			t := c.typeHint(e.X)
-			if o, ok := t.(*ir.Optional); ok {
-				t = o.Elem
-			}
-			if st, ok := t.(*ir.Struct); ok {
-				if f := st.FieldByName(e.Name); f != nil {
-					return ir.OptionalOf(f.Type)
-				}
-			}
-			if _, ok := t.(*ir.Array); ok && e.Name == "len" {
-				return ir.OptionalOf(ir.I32)
-			}
-			return ir.Invalid
-		}
-		if tuple, ok := c.typeHint(e.X).(*ir.Tuple); ok {
-			for i, t := range tuple.Elems {
-				if fmt.Sprint(i) == e.Name {
-					return t
-				}
-			}
-		}
-		if g, ok := c.typeHint(e.X).(*ir.Group); ok {
-			for i, n := range g.Names {
-				if n == e.Name {
-					return g.Types[i]
-				}
-			}
-		}
-		if st, ok := sharedContent(c.typeHint(e.X)).(*ir.Struct); ok {
-			if f := st.FieldByName(e.Name); f != nil {
-				if o, ok := f.Type.(*ir.Optional); ok {
-					if key, ok := c.syntaxFieldPlace(e); ok && c.st.fields[key] {
-						return o.Elem
-					}
-				}
-				return f.Type
-			}
-		}
-		if e.Name == "len" && sharedContent(c.typeHint(e.X)).Kind() == ir.KArray {
-			return ir.I32
-		}
-	case *syntax.TupleExpr:
-		ts := []ir.Type{}
-		for _, v := range e.Elems {
-			ts = append(ts, c.typeHint(v))
-		}
-		return ir.TupleOf(ts...)
-	case *syntax.CloneExpr:
-		return sharedContent(c.typeHint(e.X))
-	case *syntax.Index:
-		if _, ok := unparen(e.At).(*syntax.RangeExpr); ok {
-			t := c.typeHint(e.X)
-			if a, ok := sharedContent(t).(*ir.Array); ok && a.Len != nil {
-				return ir.ArrayOf(a.Elem)
-			}
-			return t
-		}
-		if fn := c.method(c.typeHint(e.X), "[[]]", false); fn != nil {
-			return fn.Ret
-		}
-		if t := sharedContent(c.typeHint(e.X)); ir.IsText(t) {
-			return ir.TextUnit(t)
-		} else if t == ir.TextRunes {
-			return ir.Rune
-		}
-		if a, ok := sharedContent(c.typeHint(e.X)).(*ir.Array); ok {
-			if o, ok := a.Elem.(*ir.Optional); ok {
-				if key, stable := c.readIndexPlace(e); stable && c.st.fields[key] {
-					return o.Elem
-				}
-			}
-			return a.Elem
-		}
-	case *syntax.ArrayLit:
-		t := ir.Invalid
-		for _, elem := range e.Elems {
-			hint := c.typeHint(elem)
-			if t == ir.Invalid {
-				t = hint
-			}
-			if len(e.Elems) > 0 && (isUntyped(e.Elems[0]) && ir.IsNumeric(hint) || isTextLiteral(e.Elems[0]) && ir.IsText(hint)) && !isUntyped(elem) && !isTextLiteral(elem) {
-				t = hint
-				break
-			}
-		}
-		if t != ir.Invalid {
-			return ir.ArrayOf(t)
-		}
-	}
-	return ir.Invalid
 }
 
 func (c *checker) floatFits(p syntax.Pos, text string, t ir.Type) bool {

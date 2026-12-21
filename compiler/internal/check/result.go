@@ -52,7 +52,7 @@ func (c *checker) resultDestructure(s *syntax.MultiStmt, value ir.Expr, t *ir.Re
 		types = []ir.Type{resultPresence(t.Elem)}
 	}
 	types = append(types, ir.OptionalOf(c.errorType))
-	open := &ir.ResultOpen{X: c.consume(value, "desarmar", s.Pos), Paths: paths, T: ir.TupleOf(types...)}
+	open := &ir.ResultOpen{X: c.consume(value, transferPurpose{kind: moveDestructure}, s.Pos), Paths: paths, T: ir.TupleOf(types...)}
 	binding := *s
 	binding.Names = names
 	stmt := c.multiValue(&binding, open)
@@ -85,7 +85,7 @@ func (c *checker) returnResult(x ir.Expr, want ir.Type, pos syntax.Pos) ir.Expr 
 	if t, ok := x.Type().(*ir.Result); ok && pairType(want) {
 		pair := ir.TupleOf(resultPresence(t.Elem), ir.OptionalOf(c.errorType))
 		if pair == want {
-			return &ir.ResultOpen{X: c.consume(x, "return", pos), Paths: [][]int{nil}, T: pair}
+			return &ir.ResultOpen{X: c.consume(x, transferPurpose{kind: moveReturn}, pos), Paths: [][]int{nil}, T: pair}
 		}
 	}
 	return x

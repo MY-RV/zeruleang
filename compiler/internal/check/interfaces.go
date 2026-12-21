@@ -117,11 +117,14 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 			base = owner.Base
 		}
 		got := c.methods[base][expected.Name]
+		if got != nil && got.ConditionalReceiver {
+			got = nil
+		}
 		if got != nil && base != st {
 			got = c.specializeOwner(got, st)
 		}
 		if got == nil {
-			if ext := c.method(st, expected.Name, false); ext != nil && ext.Extension {
+			if ext := c.method(st, expected.Name, false); ext != nil && (ext.Extension || ext.ConditionalReceiver) {
 				return fail("una extensión no hace que %s cumpla %s: declara el método junto al tipo", st.String(), i.Name)
 			}
 			return fail("falta el método %s()", expected.Name)

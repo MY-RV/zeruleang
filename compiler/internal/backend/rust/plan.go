@@ -1,0 +1,225 @@
+package rust
+
+import (
+	"strings"
+
+	"github.com/my-rv/zeruleang/internal/ir"
+)
+
+// plan reúne las decisiones del programa completo. La emisión solo lo consulta.
+type plan struct {
+	program *ir.Program
+
+	// Soporte de runtime y adaptadores.
+	usesRuntime        bool
+	usesStdi           bool
+	usesRaise          bool
+	usesError          bool
+	usesErrorRaise     bool
+	usesRescue         bool
+	usesDefer          bool
+	usesDelayed        bool
+	usesResult         bool
+	usesChecked        bool
+	usesText           bool
+	usesErasedUTF      bool
+	usesIterator       bool
+	usesRefs           bool
+	usesTasks          bool
+	usesYield          bool
+	needsTokio         bool
+	borrowedTaskWait   bool
+	usesAwaitable      bool
+	usesAsyncBridge    bool
+	usesCallbackClone  bool
+	cloneSignatures    map[*ir.Block][]*ir.Function
+	rustFunctionValues bool
+	localFutures       map[*ir.Func]bool
+	checkedClones      map[*ir.Func]*ir.Func
+
+	// Representación de valores y hechos recogidos en los cuerpos.
+	sharedStructs map[*ir.Struct]bool
+	sharedParams  map[*ir.TypeParam]bool
+	sharedTuples  []int
+	movableFields map[*ir.Struct]map[string]bool
+	loopVars      map[*ir.Var]bool
+	targetLabels  map[string]bool
+	deferTargets  map[string]bool
+	usesSwitch    bool
+
+	// Nombres globales, incluidas las reservas para los temporales.
+	reserved        nameAllocator
+	runtime         string
+	iteratorRuntime string
+	textModule      string
+	stringType      string
+	vectorType      string
+	optionType      string
+	some, none      string
+	errorInterface  *ir.Interface
+	errorType       string
+	errorTrait      string
+	errorBasic      string
+	errorClone      string
+	errorViews      [2]string
+	root            *ir.Module
+	modules         map[*ir.Module]string
+	declNames       map[ir.Declaration]string
+	structNames     map[*ir.Struct]string
+	sharedNames     map[*ir.Struct][4]string
+	fieldsPresent   map[*ir.Struct]string
+	protocolNames   map[*ir.Func]string
+	extensions      map[*ir.Func]string
+	typeLists       []*ir.TypeList
+	typeListNames   map[*ir.TypeList]string
+}
+
+func planProgram(p *ir.Program, options Options) *plan {
+	e := &plan{
+		program:         p,
+		reserved:        nameAllocator{names: map[string]bool{}},
+		stringType:      "String",
+		vectorType:      "Vec",
+		optionType:      "Option",
+		errorType:       "ZrError",
+		some:            "Some",
+		none:            "None",
+		errorInterface:  p.Error,
+		cloneSignatures: map[*ir.Block][]*ir.Function{},
+		loopVars:        map[*ir.Var]bool{},
+		targetLabels:    map[string]bool{},
+		deferTargets:    map[string]bool{},
+		movableFields:   map[*ir.Struct]map[string]bool{},
+	}
+	e.scan(p)
+	e.needsTokio = e.usesTasks && options.Runtime != "std"
+	e.planNames(p)
+	return e
+}
+
+// El orden de reserva fija también la numeración de los temporales de emisión.
+func (e *plan) planNames(p *ir.Program) {
+	names := e.reserved.names
+	e.planFieldChecks(p.Structs)
+	if e.usesText {
+		e.textModule = e.reserved.generatedName("__zr_text")
+	}
+	e.sharedNames = map[*ir.Struct][4]string{}
+	if e.usesRefs {
+		for _, st := range p.Structs {
+			for _, field := range st.Fields {
+				names[field.Name] = true
+			}
+		}
+		for _, st := range p.Structs {
+			if !e.sharedStructs[st] {
+				continue
+			}
+			e.sharedNames[st] = [4]string{e.reserved.fresh("pieces"), e.reserved.fresh("held"), e.reserved.fresh("fields"), e.reserved.fresh("payload")}
+		}
+	}
+	for _, f := range p.Funcs {
+		if e.checkedClones[f] != nil {
+			clone := *f
+			clone.Name = e.reserved.fresh("checked")
+			clone.Origin = nil
+			clone.Params = append(append([]*ir.Var{}, f.Params...), &ir.Var{Name: e.reserved.fresh("origin_param"), Type: ir.U64})
+			e.checkedClones[f] = &clone
+		}
+	}
+	e.runtime = "zr_rt"
+	if e.usesRuntime {
+		names[e.runtime] = true
+		names["zr_main"] = true
+		e.renameRuntimeSymbols(p)
+	}
+	e.structNames = map[*ir.Struct]string{}
+	for _, st := range p.Structs {
+		if strings.Contains(st.Name, ".") {
+			e.structNames[st] = e.reserved.generatedName(strings.ReplaceAll(st.Name, ".", "_"))
+		}
+	}
+	if names["Vec"] {
+		e.vectorType = "::std::vec::Vec"
+	}
+	if names["Option"] {
+		e.optionType = "::std::option::Option"
+	}
+	if names["String"] {
+		e.stringType = "::std::string::String"
+	}
+	if names["Some"] || names["None"] || e.optionType != "Option" {
+		e.some, e.none = "::std::option::Option::Some", "::std::option::Option::None"
+	}
+	for names[e.errorType] {
+		e.errorType = "_" + e.errorType
+	}
+	names[e.errorType] = true
+	if e.usesError {
+		e.errorTrait = e.reserved.generatedName("ZrErrorTrait")
+		e.errorBasic = e.reserved.generatedName("ZrBasicError")
+		e.errorClone = e.reserved.generatedName("__zr_clone_error")
+		e.errorViews = [2]string{e.reserved.generatedName("__zr_error_view"), e.reserved.generatedName("__zr_error_view_mut")}
+	}
+	e.moduleNames(p.Modules)
+	e.planProtocolNames(p)
+}
+
+func (e *plan) planProtocolNames(p *ir.Program) {
+	names := e.reserved.names
+	e.protocolNames = map[*ir.Func]string{}
+	e.nameTypeLists()
+	e.extensions = map[*ir.Func]string{}
+	e.iteratorRuntime = "__Zr"
+	for names[e.iteratorRuntime+"Iterator"] || names[e.iteratorRuntime+"Iterable"] || names[e.iteratorRuntime+"Cursor"] || names[e.iteratorRuntime+"IterableTrait"] || names[e.iteratorRuntime+"Next"] || names[e.iteratorRuntime+"Traversal"] || names[e.iteratorRuntime+"NativeCursor"] {
+		e.iteratorRuntime = "_" + e.iteratorRuntime
+	}
+	for _, iface := range p.Interfaces {
+		for _, f := range iface.Methods {
+			if f.Protocol {
+				e.protocolNames[f] = e.reserved.generatedName("__zr_contract_protocol")
+			}
+		}
+	}
+	for _, f := range p.Funcs {
+		if f.Protocol {
+			names := map[string]string{"[text]": "string", "[==]": "eq", "[<]": "lt", "[+]": "add", "[-]": "sub", "[*]": "mul", "[/]": "div", "[%]": "rem", "[-u]": "neg", "[!]": "not", "[[]]": "index", "[call]": "call", "[iterator]": "iterator", "[dispose]": "dispose"}
+			e.protocolNames[f] = e.reserved.generatedName("__zr_" + names[f.Name])
+		}
+		if f.Extension {
+			e.extensions[f] = e.reserved.generatedName("ZrExtension" + strings.ToUpper(f.Name[:1]) + f.Name[1:])
+			if clone := e.checkedClones[f]; clone != nil {
+				e.extensions[clone] = e.extensions[f]
+			}
+		}
+	}
+}
+
+// La primera aparición de cada firma determina el orden de sus temporales.
+func distinctSignatures(signatures []*ir.Function) []*ir.Function {
+	seen := map[*ir.Function]bool{}
+	distinct := signatures[:0]
+	for _, t := range signatures {
+		if !seen[t] {
+			distinct = append(distinct, t)
+			seen[t] = true
+		}
+	}
+	return distinct
+}
+
+// Un generador puede cambiar de trabajador entre yields. Las llamadas que
+// llegan a un futuro local deben completarse antes de volver a ceder el control.
+// Propagamos sobre las aristas de scan, sin volver a recorrer los cuerpos.
+func callbackFutures(callers map[*ir.Func][]*ir.Func, pending []*ir.Func) map[*ir.Func]bool {
+	local := map[*ir.Func]bool{}
+	for len(pending) != 0 {
+		f := pending[0]
+		pending = pending[1:]
+		if !local[f] {
+			local[f] = true
+			pending = append(pending, callers[f]...)
+		}
+	}
+	return local
+}

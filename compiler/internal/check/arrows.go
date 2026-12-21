@@ -62,40 +62,8 @@ func (c *checker) ownedExpr(e syntax.Expr, want ir.Type) ir.Expr {
 }
 func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 	expected, _ := want.(*ir.Function)
-	inner := *c
-	inner.locks, inner.refPrelude = nil, nil
-	inner.yieldElem = nil
-	inner.arrow = &captureContext{outer: map[*ir.Var]bool{}}
-	for s := c.scope; s != nil; s = s.parent {
-		for _, v := range s.vars {
-			inner.arrow.outer[v.v] = true
-		}
-	}
-	inner.depth = map[*ir.Var]int{}
-	for v := range inner.arrow.outer {
-		inner.depth[v] = 0
-	}
-	inner.scope = &scope{parent: c.scope, vars: map[string]*varInfo{}}
-	inner.st = c.st.copy()
-	inner.st.fields = nil
-	inner.loops, inner.loans, inner.blockReturn, inner.blockScopes = nil, nil, nil, nil
-	inner.taskReturn = nil
-	inner.taskReceiptWaits = nil
-	inner.failureFrames, inner.deferReturns, inner.deferLoops = nil, nil, nil
-	inner.deferred = map[*ir.Var]map[string]bool{}
-	inner.deferViews = map[*ir.Var]bool{}
-	inner.deferredMut = map[string]map[*ir.Var]bool{}
-	inner.varScopes = map[*ir.Var]string{}
-	inner.varIterations = map[*ir.Var]*loopCtx{}
-	inner.deferDepth = 0
-	inner.ownArrow = false
-	inner.escaping = nil
-	fn := &ir.Func{Name: "arrow", Module: c.module, Ret: ir.Invalid}
-	if c.fn != nil {
-		fn.Owner = c.fn.Owner
-		fn.Receiver = c.fn.Receiver
-	}
-	inner.fn = fn
+	inner := c.arrowChecker()
+	fn := inner.fn
 	borrowed := expected != nil && expected.BorrowedReturn
 	if e.Ret != nil {
 		if inner.borrowedResultType(e.Ret) {
@@ -189,7 +157,7 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 		c.capturePlace(cap.Value, cap.Mode)
 	}
 	if c.ownArrow || mode == "*" {
-		c.ownClosure(a, e.Pos)
+		c.ownClosure(a, strictMove, e.Pos)
 	}
 	return a
 }
@@ -221,45 +189,42 @@ func (c *checker) arrowResult(x ir.Expr, pos syntax.Pos) ir.Expr {
 			return &ir.ViewValue{X: x}
 		}
 	}
-	return c.consume(x, "return", pos)
+	return c.consume(x, transferPurpose{kind: moveReturn}, pos)
 }
 
-func (c *checker) ownClosure(a *ir.Arrow, p syntax.Pos) {
+func (c *checker) ownClosure(a *ir.Arrow, policy copyPolicy, p syntax.Pos) {
 	if a.Own {
 		return
 	}
 	a.Own = true
-	delete(c.st.arrowLoans, a)
+	c.st.releaseArrow(a)
 	for _, cap := range a.Captures {
-		c.ownCapture(cap.Value, "la arrow", p)
+		c.ownCapture(cap.Value, transferPurpose{kind: moveArrowCapture, policy: policy}, p)
 	}
 }
 
 // Tasks and escaping closures take ownership at the same lexical capture boundary.
-func (c *checker) ownCapture(x ir.Expr, owner string, p syntax.Pos) ir.Expr {
+func (c *checker) ownCapture(x ir.Expr, owner transferPurpose, p syntax.Pos) ir.Expr {
 	v := root(x)
 	if en, ok := x.Type().(*ir.Enum); ok && en.Disposable {
 		return &ir.Clone{X: x}
 	}
-	if owner == "la tarea" && ir.IsCopy(x.Type()) {
+	if owner.kind == moveTaskCapture && ir.IsCopy(x.Type()) {
 		return x
 	}
 	if v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
-		if owner == "la tarea" {
+		if owner.kind == moveTaskCapture {
 			c.errf(p, "la tarea no puede capturar el préstamo %s; crea clone %s antes de lanzarla o usa un parámetro *", v.Name, v.Name)
 		} else {
 			c.errf(p, "la arrow escapa y %s es un préstamo que no puede sobrevivir a su scope; usa *%s en la firma o captura una copia local con clone", v.Name, v.Type)
 		}
 		return x
 	}
-	if owner == "la tarea" {
+	if owner.kind == moveTaskCapture {
 		if view, _ := c.viewOf(x); view != nil && !view.Static {
 			c.errf(p, "la tarea no puede capturar una vista prestada; usa clone antes de lanzarla")
 			return x
 		}
-		old := c.ruleB
-		c.ruleB = false
-		defer func() { c.ruleB = old }()
 	}
 	return c.consume(x, owner, p)
 }
@@ -353,24 +318,24 @@ func (c *checker) closureValues(x ir.Expr) []*ir.Arrow {
 	}
 	return nil
 }
-func (c *checker) escapeClosure(x ir.Expr, p syntax.Pos) {
+func (c *checker) escapeClosure(x ir.Expr, policy copyPolicy, p syntax.Pos) {
 	for _, a := range c.closureValues(x) {
-		c.ownClosure(a, p)
+		c.ownClosure(a, policy, p)
 	}
 }
 func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
 	for _, a := range c.closures[v] {
-		delete(c.st.arrowLoans, a)
+		c.st.releaseArrow(a)
 	}
 	arrows := c.closureValues(x)
 	for _, a := range arrows {
-		delete(c.st.arrowLoans, a)
+		c.st.releaseArrow(a)
 	}
 	c.closures[v] = arrows
 	pending := map[*ir.Arrow][]loan{}
 	for _, a := range arrows {
 		if c.escaping[v.Name] {
-			c.ownClosure(a, p)
+			c.ownClosure(a, strictMove, p)
 		}
 		if !a.Own {
 			a.Scope = c.varScopes[v]
@@ -378,9 +343,6 @@ func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
 			for _, cap := range a.Captures {
 				c.checkLoans(cap.Var, cap.Path, cap.Mode, p)
 				loans = append(loans, loan{v: cap.Var, path: cap.Path, mode: cap.Mode})
-			}
-			if c.st.arrowLoans == nil {
-				c.st.arrowLoans = map[*ir.Arrow][]loan{}
 			}
 			pending[a] = loans
 		}
@@ -521,7 +483,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 		c.mutable(fun, p)
 	}
 	if mode == "*" {
-		fun = c.consume(fun, "la llamada", p)
+		fun = c.consume(fun, transferPurpose{kind: moveInvoke}, p)
 	}
 	if t.CopyBorrowResult {
 		c.warnf(p, "el resultado se clona porque la firma no identifica un único préstamo; llama la función directamente para conservar la vista")
@@ -532,7 +494,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 	c.borrowExpr(fun)
 	for i, param := range t.Params {
 		if param.Variadic {
-			out.Args = append(out.Args, c.variadicArgs(args[i:], param, "la llamada"))
+			out.Args = append(out.Args, c.variadicArgs(args[i:], param, transferPurpose{kind: moveInvokeArgument}))
 			break
 		}
 		a := args[i]
@@ -549,7 +511,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 		x = c.arrayArgumentView(x, param, a.ExprPos())
 		c.assignable(x, want, a.ExprPos())
 		if param.Mode == "*" {
-			x = c.consumeCall(x, "la llamada", a.ExprPos())
+			x = c.consume(x, transferPurpose{kind: moveInvokeArgument}, a.ExprPos())
 		} else if param.Mode == "&" {
 			c.checkUTFExclusive(x, a.ExprPos())
 			c.mutable(x, a.ExprPos())

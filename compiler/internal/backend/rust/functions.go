@@ -1,0 +1,332 @@
+// Módulos, declaraciones y emisión de funciones.
+package rust
+
+import (
+	"fmt"
+	"path/filepath"
+	"strings"
+	"unicode"
+
+	"github.com/my-rv/zeruleang/internal/adapter"
+	"github.com/my-rv/zeruleang/internal/ir"
+)
+
+func visibility(vis string) string {
+	switch vis {
+	case "itn":
+		return "pub(crate) "
+	case "pub":
+		return "pub "
+	}
+	return ""
+}
+
+// Cada archivo conserva su espacio de nombres, incluso si comparte basename.
+func (e *plan) moduleNames(ms []*ir.Module) {
+	e.modules = map[*ir.Module]string{}
+	if len(ms) == 0 {
+		return
+	}
+	e.root = ms[0]
+	e.modules[e.root] = ""
+	reserved := map[string]bool{}
+	for _, name := range []string{"String", "Vec", "Option", "Some", "None", "std"} {
+		reserved[name] = true
+	}
+	for name := range e.reserved.names {
+		reserved[ident(name)] = true
+	}
+	for _, m := range ms[1:] {
+		path, err := filepath.Rel(filepath.Dir(e.root.Path), m.Path)
+		if strings.HasPrefix(m.Path, "rust:") {
+			path = m.Path
+		} else if err != nil {
+			path = filepath.Base(m.Path)
+		}
+		path = strings.TrimSuffix(filepath.ToSlash(path), filepath.Ext(path))
+		var b strings.Builder
+		for _, r := range path {
+			if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_' {
+				b.WriteRune(r)
+			} else {
+				b.WriteByte('_')
+			}
+		}
+		base := b.String()
+		if base == "" || base == "_" || unicode.IsDigit([]rune(base)[0]) {
+			base = "zr_" + base
+		}
+		name := base
+		for i := 2; reserved[ident(name)]; i++ {
+			name = fmt.Sprintf("%s_%d", base, i)
+		}
+		name = ident(name)
+		reserved[name] = true
+		e.reserved.names[name] = true
+		e.modules[m] = name
+	}
+}
+
+func inlineModule(m *ir.Module) bool {
+	if !strings.HasPrefix(m.Path, "rust:") {
+		return false
+	}
+	for _, f := range m.Funcs {
+		if _, ok := f.Bridge.(*adapter.Call); !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func (e *emitter) module(m *ir.Module) {
+	e.current = m
+	e.aliases = map[ir.Declaration]string{}
+	for _, imp := range m.Imports {
+		if st, ok := imp.Decl.(*ir.Struct); ok && st.RustPath != "" {
+			continue
+		}
+		if f, ok := imp.Decl.(*ir.Func); ok {
+			if _, inline := f.Bridge.(*adapter.Call); inline {
+				continue
+			}
+		}
+		if _, ok := imp.Decl.(*ir.Constant); ok {
+			continue
+		}
+		if _, ok := imp.Decl.(*ir.GroupDecl); ok {
+			continue
+		}
+		name := ident(imp.Name)
+		if e.usesRuntime && m == e.root && (imp.Name == "zr_rt" || imp.Name == "zr_main") {
+			name = e.fresh("user")
+		}
+		if name == e.symbolName(imp.Decl) {
+			e.line("use %s;", e.qualified(imp.Decl))
+		} else {
+			e.line("use %s as %s;", e.qualified(imp.Decl), name)
+		}
+		if _, ok := e.aliases[imp.Decl]; !ok && imp.Name != "_" {
+			e.aliases[imp.Decl] = name
+		}
+	}
+	funcs := append([]*ir.Func(nil), m.Funcs...)
+	funcs = append(funcs, m.Defaults...)
+	for _, u := range m.Unions {
+		e.union(u)
+	}
+	for _, i := range m.Interfaces {
+		e.trait(i)
+	}
+	e.emitTypeLists(m)
+	e.declarations(m.Structs, m.Enums, funcs)
+}
+
+func (e *emitter) qualified(d ir.Declaration) string {
+	path := "crate::"
+	if name := e.modules[d.DeclModule()]; name != "" {
+		path += name + "::"
+	}
+	return path + e.declIdent(d)
+}
+
+func (e *emitter) declarationName(d ir.Declaration) string {
+	if d.DeclModule() == e.current {
+		return e.declIdent(d)
+	}
+	if alias, ok := e.aliases[d]; ok {
+		return alias
+	}
+	return e.qualified(d)
+}
+
+func (e *emitter) errorName() string {
+	if e.current != e.root {
+		return "crate::" + e.errorType
+	}
+	return e.errorType
+}
+
+func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*ir.Func) {
+	for _, st := range structs {
+		if st.RustPath != "" {
+			continue
+		}
+		e.line("")
+		derive := "Clone"
+		if st.Small || st.CopyGeneric {
+			derive += ", Copy"
+		}
+		if e.splitDisposable(st) {
+			e.sharedStructDeclaration(st, derive)
+			e.sharedStructStorage(st)
+			continue
+		}
+		if ir.IsCloneable(st) {
+			e.line("#[derive(%s)]", derive)
+		}
+		e.line("%sstruct %s%s {", visibility(st.Vis), e.declarationName(st), e.genericParams(st.TypeParams))
+		e.ind++
+		for _, f := range st.Fields {
+			e.line("%s%s: %s,", visibility(f.Vis), ident(f.Name), e.fieldType(st, f))
+		}
+		e.ind--
+		e.line("}")
+		e.sharedStructStorage(st)
+	}
+	for _, en := range enums {
+		e.enum(en, funcs)
+	}
+	for _, st := range structs {
+		if st.RustPath != "" {
+			continue
+		}
+		var methods []*ir.Func
+		for _, f := range funcs {
+			if f.Owner == st && !f.Extension {
+				methods = append(methods, f)
+			}
+		}
+		fieldsPresent := e.fieldsPresent[st]
+		if len(methods) == 0 && fieldsPresent == "" {
+			continue
+		}
+		e.line("")
+		e.line("impl%s %s {", e.genericParams(st.TypeParams), e.structType(st))
+		e.ind++
+		for i, f := range methods {
+			if i > 0 {
+				e.line("")
+			}
+			e.fn(f)
+		}
+		if fieldsPresent != "" {
+			if len(methods) > 0 {
+				e.line("")
+			}
+			e.line("pub(crate) fn %s(&self) -> bool { %s }", fieldsPresent, e.completeFields(st, "self"))
+		}
+		e.ind--
+		e.line("}")
+	}
+	for _, iface := range e.program.Interfaces {
+		for _, owner := range iface.Implementors {
+			home := iface.Module
+			if d, ok := owner.(ir.Declaration); ok {
+				home = d.DeclModule()
+			}
+			if home == e.current {
+				e.traitImpl(owner, iface, funcs)
+			}
+		}
+	}
+	for _, st := range structs {
+		e.traitProtocols(st, funcs)
+	}
+	for _, f := range funcs {
+		if f.ConditionalReceiver && !f.Extension {
+			e.line("")
+			e.line("impl%s %s {", e.genericParams(f.ReceiverParams), e.rustType(f.Owner, false))
+			e.ind++
+			e.fn(f)
+			e.ind--
+			e.line("}")
+		}
+	}
+	for _, en := range enums {
+		e.traitProtocols(en, funcs)
+	}
+	for _, f := range funcs {
+		if f.Extension {
+			e.extension(f)
+		}
+	}
+	for _, f := range funcs {
+		if _, inline := f.Bridge.(*adapter.Call); inline {
+			continue
+		}
+		if f.Owner == nil {
+			e.line("")
+			e.fn(f)
+		}
+	}
+}
+
+// ---- funciones y statements ----
+
+func (e *emitter) fn(f *ir.Func) {
+	e.emitFunction(f, "")
+	if clone := e.checkedClones[f]; clone != nil {
+		e.line("")
+		e.emitFunction(clone, clone.Params[len(clone.Params)-1].Name)
+	}
+}
+func (e *emitter) emitFunction(f *ir.Func, checked string) {
+	priorReturning := e.returning
+	e.returning = f
+	defer func() { e.returning = priorReturning }()
+	priorChecked, priorDeferred := e.checked, e.deferredOrigin
+	e.checked, e.deferredOrigin = checked, ""
+	defer func() { e.checked, e.deferredOrigin = priorChecked, priorDeferred }()
+	priorAsync := e.async
+	e.async = ir.FuncWaits(f)
+	defer func() { e.async = priorAsync }()
+	e.receiver = f.Receiver
+	defer func() { e.receiver = nil }()
+	if f.Name == "main" && f.Owner == nil && f.Module == e.root && e.usesRuntime {
+		if e.usesTasks {
+			call := "zr_main();"
+			if ir.FuncWaits(f) {
+				call = "zr_main().await;"
+			}
+			e.line("fn main() { zr_rt::run_tasks(async { %s }) }", call)
+		} else {
+			e.line("fn main() { zr_rt::run(zr_main) }")
+		}
+		e.line("")
+	}
+	e.line("%s {", e.fnSignature(f))
+	if e.usesCallbackClone {
+		e.declareCloneCallbacks(f)
+	}
+	if e.usesChecked {
+		e.ind++
+		origin := "crate::zr_rt::arrow_origin()"
+		if checked != "" {
+			origin = "Some(" + checked + ")"
+		}
+		originValue := e.fresh("call_origin")
+		e.line("let %s = %s;", originValue, origin)
+		e.deferredOrigin = originValue
+		e.line("let %s = crate::zr_rt::Origin::enter(%s);", e.fresh("origin"), originValue)
+		e.ind--
+	}
+	if f.Bridge != nil {
+		e.ind++
+		if f.Bridge.Waits() {
+			e.line("crate::zr_rt::poll_rust(async move {")
+			e.ind++
+		}
+		e.runtimeLines(f.Bridge.(adapter.Wrapper).RustBody(e.errorName()))
+		if f.Bridge.Waits() {
+			e.ind--
+			e.line("}).await")
+		}
+		e.ind--
+	} else {
+		for _, v := range append(append([]*ir.Var{}, f.Params...), f.Receiver) {
+			if v != nil && v.DeferredTake {
+				name := e.varName(v)
+				slot := e.fresh("live")
+				if e.storageNames == nil {
+					e.storageNames = map[*ir.Var]string{}
+				}
+				e.storageNames[v] = slot
+				defer delete(e.storageNames, v)
+				e.line("    let mut %s = crate::zr_rt::Live(::std::option::Option::Some(%s));", slot, name)
+			}
+		}
+		e.stmts(f.Body)
+	}
+	e.line("}")
+}

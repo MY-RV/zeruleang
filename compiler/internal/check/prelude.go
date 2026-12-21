@@ -8,19 +8,10 @@ import (
 )
 
 // Nombres del preludio: no se pueden declarar.
-var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Result": true, "Error": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true}
+var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Result": true, "Error": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true, "Integer": true}
 
-// Cada programa registra sus propias implementaciones de Error.
-func preludeError() *ir.Interface {
-	i := &ir.Interface{Name: "Error", Vis: "pub", Explicit: true}
-	i.Methods = []*ir.Func{{
-		Name:     "errmsg",
-		Owner:    i,
-		Vis:      i.Vis,
-		Ret:      ir.String,
-		Receiver: &ir.Var{Name: "this", Type: i, Param: true},
-	}}
-	return i
+func preludeInteger() *ir.TypeList {
+	return &ir.TypeList{Name: "Integer", Members: []ir.Type{ir.I8, ir.I16, ir.I32, ir.I64, ir.U8, ir.U16, ir.U32, ir.U64, ir.Usize}}
 }
 
 func (c *checker) userName(name string) bool {

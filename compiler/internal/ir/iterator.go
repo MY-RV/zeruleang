@@ -2,7 +2,7 @@ package ir
 
 // NextElement returns the element of a method that implements the iterator protocol.
 func NextElement(fn *Func) Type {
-	if fn == nil || fn.Name != "next" || fn.Associated ||
+	if fn == nil || fn.Name != "next" || fn.Associated || fn.ConditionalReceiver ||
 		fn.Receiver == nil || fn.Receiver.Mode != "&" ||
 		len(fn.Params) != 0 || len(fn.TypeParams) != 0 {
 		return nil

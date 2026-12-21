@@ -21,7 +21,7 @@ func markFieldOwnerMutable(x ir.Expr) {
 
 // Rust forbids moving fields out of values that implement Drop. Only fields
 // involved in such moves need a slot, so ordinary structs keep their layout.
-func (e *emitter) movableField(owner ir.Type, field *ir.Field) bool {
+func (e *plan) movableField(owner ir.Type, field *ir.Field) bool {
 	st, ok := owner.(*ir.Struct)
 	return ok && e.movableFields[structBase(st)][field.Name]
 }
@@ -53,7 +53,7 @@ func (e *emitter) fieldPlace(base string, owner ir.Type, field *ir.Field, mutabl
 	return place
 }
 
-func (e *emitter) planFieldChecks(structs []*ir.Struct) {
+func (e *plan) planFieldChecks(structs []*ir.Struct) {
 	e.fieldsPresent = map[*ir.Struct]string{}
 	memo := map[*ir.Struct]bool{}
 	var hasSlot func(*ir.Struct) bool
@@ -76,7 +76,7 @@ func (e *emitter) planFieldChecks(structs []*ir.Struct) {
 			if child, nested := f.Type.(*ir.Struct); nested && child.Module != st.Module && hasSlot(child) {
 				base := structBase(child)
 				if e.fieldsPresent[base] == "" {
-					e.fieldsPresent[base] = e.generatedName("__zr_fields_present")
+					e.fieldsPresent[base] = e.reserved.generatedName("__zr_fields_present")
 				}
 			}
 		}

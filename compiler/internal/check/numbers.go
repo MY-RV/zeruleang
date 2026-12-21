@@ -112,9 +112,26 @@ func (c *checker) numberAs(e *syntax.AsExpr, target ir.Type) ir.Expr {
 	if from == ir.Invalid {
 		return bad
 	}
-	if ir.IsText(from) || ir.IsInt(from) && ir.IsInt(target) || ir.CanWiden(from, target) {
+	if ir.IsText(from) || ir.IsInt(from) || ir.IsFloat(from) && ir.IsInt(target) || ir.CanWiden(from, target) {
 		return &ir.NumberLookup{X: x, T: target}
 	}
 	c.errf(e.Pos, "todavía no: as de %s a %s", from, target)
 	return bad
+}
+
+func (c *checker) numberCall(call *syntax.Call, sel *syntax.Selector, recv ir.Expr, method builtinMethod) ir.Expr {
+	arity := len(method.params)
+	if len(call.Args) != arity {
+		c.errf(call.Pos, "%s() pide %d argumento(s), recibió %d", sel.Name, arity, len(call.Args))
+		return bad
+	}
+	fn := method.numberSignature(recv.Type(), sel.Name)
+	out := &ir.Call{Func: fn, Receiver: recv}
+	for i, param := range fn.Params {
+		arg := call.Args[i]
+		x := c.expr(arg, param.Type)
+		c.assignable(x, param.Type, arg.ExprPos())
+		out.Args = append(out.Args, x)
+	}
+	return out
 }

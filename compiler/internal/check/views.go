@@ -394,7 +394,7 @@ func (c *checker) bindView(v *ir.Var, x ir.Expr, pos syntax.Pos) bool {
 }
 
 func (c *checker) bindViewResult(v *ir.Var, b *ir.BorrowResult, loans []loan, pos syntax.Pos) bool {
-	delete(c.st.staticViews, v)
+	c.st.setStaticView(v, b != nil && b.Static)
 	if b == nil {
 		return false
 	}
@@ -411,12 +411,6 @@ func (c *checker) bindViewResult(v *ir.Var, b *ir.BorrowResult, loans []loan, po
 	v.IsView = true
 	v.MutableView = b.Mutable
 	v.MixedView = v.MixedView || b.Mixed
-	if b.Static {
-		if c.st.staticViews == nil {
-			c.st.staticViews = map[*ir.Var]bool{}
-		}
-		c.st.staticViews[v] = true
-	}
 	c.st.viewLoans[v] = loans
 	return true
 }
@@ -483,7 +477,7 @@ func (c *checker) returnView(x ir.Expr, pos syntax.Pos) ir.Expr {
 		return x
 	}
 	if x.Type() != c.fn.Ret {
-		return c.consume(x, "return", pos)
+		return c.consume(x, transferPurpose{kind: moveReturn}, pos)
 	}
 	y, result := c.returnedView(x, pos, false)
 	if x.Type() != ir.Never {
@@ -552,7 +546,7 @@ func (c *checker) returnedView(x ir.Expr, pos syntax.Pos, prepared bool) (ir.Exp
 		return &ir.ViewValue{X: x, Mixed: b.Mixed}, result
 	}
 	if !prepared {
-		x = c.consume(x, "return", pos)
+		x = c.consume(x, transferPurpose{kind: moveReturn}, pos)
 	}
 	return x, nil
 }

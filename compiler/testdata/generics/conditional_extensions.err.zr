@@ -1,0 +1,22 @@
+struct Caja<T> { v: T }
+
+f<T: Integer>(x: T): T => x.min(x)
+Caja<T: Integer>.doble(): (T, T) { return f(v), f(v) }
+Caja<T: Ordered>.mayor(o: Caja<T>): T => v > o.v ? v : o.v
+Caja<bool>.estado(): bool => v
+
+struct A { n: i32 }
+struct B { n: i32 }
+A.codigo(): i32 => n
+type Cuenta = A | B
+codigo<T: Cuenta>(x: T): i32 => x.codigo() // ERROR: T no tiene el método codigo
+
+main() {
+  bandera := Caja<bool> { v: true }
+  bandera.doble() // ERROR: solo existe cuando T cumple Integer
+  bandera.mayor(bandera) // ERROR: solo existe cuando T cumple Ordered
+  f(1.5) // ERROR: no cumple Integer
+  f(1i128) // ERROR: no cumple Integer
+  caja := Caja<i32> { v: 1 }
+  caja.estado() // ERROR: solo existe cuando T es bool
+}

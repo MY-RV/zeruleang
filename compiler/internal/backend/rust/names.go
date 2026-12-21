@@ -1,19 +1,57 @@
 package rust
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
+	"fmt"
+	"maps"
 	"strings"
+
+	"github.com/my-rv/zeruleang/internal/ir"
 )
 
+type nameAllocator struct {
+	names       map[string]bool
+	freshSerial int
+}
+
+// Los nombres locales continúan la secuencia del plan sin modificar sus reservas.
+func (e nameAllocator) clone() nameAllocator {
+	e.names = maps.Clone(e.names)
+	return e
+}
+
+func (e *nameAllocator) fresh(prefix ...string) string {
+	kind := "tmp"
+	if len(prefix) > 0 {
+		kind = prefix[0]
+	}
+	for {
+		name := fmt.Sprintf("__zr_%s_%d", kind, e.freshSerial)
+		e.freshSerial++
+		if !e.names[name] {
+			e.names[name] = true
+			return name
+		}
+	}
+}
+
+func (e *nameAllocator) generatedName(base string) string {
+	n := base
+	for i := 2; e.names[n]; i++ {
+		n = base + fmt.Sprint(i)
+	}
+	e.names[n] = true
+	return n
+}
+
 // Los helpers conservan sus nombres; las declaraciones zerulean que coinciden se renombran.
-func (e *emitter) renameRuntimeSymbols(p *ir.Program) {
+func (e *plan) renameRuntimeSymbols(p *ir.Program) {
 	if len(p.Modules) > 0 {
 		e.root = p.Modules[0]
 	}
 	e.declNames = map[ir.Declaration]string{}
 	reserve := func(d ir.Declaration) {
 		if d.DeclModule() == e.root && (d.DeclName() == "zr_rt" || d.DeclName() == "zr_main") {
-			e.declNames[d] = e.fresh("user")
+			e.declNames[d] = e.reserved.fresh("user")
 		}
 	}
 	for _, s := range p.Structs {

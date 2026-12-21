@@ -102,6 +102,21 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 	if len(te.Union) > 0 || te.Literal != nil {
 		return c.unionType(te)
 	}
+	if te.Name == "Integer" {
+		if len(te.Args) != 0 {
+			c.errf(te.Pos, "%s no recibe tipos", te.Name)
+			return ir.Invalid
+		}
+		var parts []*syntax.TypeExpr
+		for _, t := range c.integerList.Members {
+			parts = append(parts, &syntax.TypeExpr{Pos: te.Pos, Name: t.String()})
+		}
+		t := c.unionType(&syntax.TypeExpr{Pos: te.Pos, Union: parts})
+		if te.Optional {
+			return ir.OptionalOf(t)
+		}
+		return t
+	}
 	if i := c.interfaces[te.Name]; i != nil {
 		if te.Optional {
 			return ir.OptionalOf(i)

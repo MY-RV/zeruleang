@@ -1,5 +1,7 @@
 package ir
 
+import "slices"
+
 // Ref is an owning key. Accesses carry the content type, never the key type.
 type Ref struct {
 	Elem Type
@@ -44,6 +46,39 @@ type SharedAccess struct {
 
 func (r *SharedAccess) Type() Type { return r.T }
 
+// AccessRelation describes the first access relative to the second.
+type AccessRelation uint8
+
+const (
+	SharedIndependent AccessRelation = iota
+	SharedEqual
+	SharedAncestor
+	SharedDescendant
+)
+
+func (r AccessRelation) Covers() bool   { return r == SharedEqual || r == SharedAncestor }
+func (r AccessRelation) Overlaps() bool { return r != SharedIndependent }
+
+// SharedRelation compares field identities under a stable key. Resolving
+// aliases, when appropriate, is the caller's responsibility.
+func SharedRelation(a, b *SharedAccess) AccessRelation {
+	if !SameSharedKey(a.Key, b.Key) {
+		return SharedIndependent
+	}
+	n := min(len(a.Fields), len(b.Fields))
+	if !slices.Equal(a.Fields[:n], b.Fields[:n]) {
+		return SharedIndependent
+	}
+	switch {
+	case len(a.Fields) < len(b.Fields):
+		return SharedAncestor
+	case len(a.Fields) > len(b.Fields):
+		return SharedDescendant
+	default:
+		return SharedEqual
+	}
+}
+
 type SharedAssign struct {
 	Target *SharedAccess
 	Op     string
@@ -77,15 +112,7 @@ func SameSharedKey(a, b Expr) bool {
 		return ok && a.Var == b.Var
 	case *SharedAccess:
 		b, ok := b.(*SharedAccess)
-		if !ok || !SameSharedKey(a.Key, b.Key) || len(a.Fields) != len(b.Fields) {
-			return false
-		}
-		for i, f := range a.Fields {
-			if f != b.Fields[i] {
-				return false
-			}
-		}
-		return true
+		return ok && SharedRelation(a, b) == SharedEqual
 	case *FieldRef:
 		b, ok := b.(*FieldRef)
 		return ok && a.Field == b.Field && SameSharedKey(a.X, b.X)

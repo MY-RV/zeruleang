@@ -113,7 +113,7 @@ func (e *emitter) awaitableInvoke(fun string, args []string, mode string, checke
 // This is the only synchronous entry to execute from generated Zerulean code.
 // Without such a bridge, thread-local futures can safely share a worker.
 func (e *emitter) blockOnCallback(future string) string {
-	e.syncCallbacks = true
+	e.emittedSyncCallback = true
 	return "crate::zr_rt::execute(" + future + ")"
 }
 
@@ -195,33 +195,4 @@ func (e *emitter) localFunctionType(v *ir.Var, f *ir.Function) string {
 		return e.awaitableBox(f, f.Mode, v.AwaitableSend, true)
 	}
 	return strings.TrimSuffix(e.functionObjectType(f, v.ThreadSafe), ">") + " + '_>"
-}
-
-// A generator can move between workers between yields. At its boundary, drive
-// calls with a thread-local erased future to completion before yielding again.
-func callbackFutures(p *ir.Program) map[*ir.Func]bool {
-	local := map[*ir.Func]bool{}
-	for changed := true; changed; {
-		changed = false
-		for _, f := range p.Funcs {
-			if local[f] || !ir.FuncWaits(f) {
-				continue
-			}
-			ir.Walk(f.Body, func(node any) bool {
-				switch x := node.(type) {
-				case *ir.Task, *ir.Generator, *ir.Arrow:
-					return false
-				case *ir.Invoke:
-					local[f] = local[f] || x.Waits
-				case *ir.Call:
-					local[f] = local[f] || local[baseFunc(x.Func)]
-				case *ir.Stringify:
-					local[f] = local[f] || local[baseFunc(x.Method)]
-				}
-				return !local[f]
-			})
-			changed = changed || local[f]
-		}
-	}
-	return local
 }

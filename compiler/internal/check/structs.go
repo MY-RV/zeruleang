@@ -1,7 +1,6 @@
 package check
 
 import (
-	"sort"
 	"strconv"
 	"strings"
 
@@ -79,7 +78,7 @@ func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.
 		x := c.expr(f.Value, field.Type)
 		c.assignable(x, field.Type, f.Value.ExprPos())
 		c.callbackViewCopy(x, field.CallbackPattern, f.Value.ExprPos())
-		x = c.consume(x, "el campo "+f.Name, f.Value.ExprPos())
+		x = c.consume(x, fieldTarget(f.Name), f.Value.ExprPos())
 		out.Fields = append(out.Fields, ir.FieldValue{Field: field, Value: x})
 	}
 	for _, f := range s.Fields {
@@ -92,50 +91,6 @@ func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.
 		}
 	}
 	return out
-}
-
-// place identifica una variable y una ruta de campos, sin crear préstamos duraderos.
-func place(x ir.Expr) (*ir.Var, string) {
-	switch x := x.(type) {
-	case *ir.Call:
-		if x.Func.ReturnBorrow != nil && x.Func.ReturnBorrow.Mutable {
-			return place(x.Receiver)
-		}
-	case *ir.InterfaceValue:
-		return place(x.X)
-	case *ir.SharedAccess:
-		v, p := place(x.Key)
-		for _, f := range x.Fields {
-			if p != "" {
-				p += "."
-			}
-			p += f.Name
-		}
-		return v, p
-	case *ir.VarRef:
-		return x.Var, ""
-	case *ir.Unwrap:
-		return place(x.X)
-	case *ir.Index:
-		v, p := place(x.X)
-		if exclusiveResult(x.X) != nil {
-			return v, p
-		}
-		if p != "" {
-			p += "."
-		}
-		return v, p + "[]"
-	case *ir.FieldRef:
-		v, p := place(x.X)
-		if exclusiveResult(x.X) != nil {
-			return v, p
-		}
-		if p != "" {
-			p += "."
-		}
-		return v, p + x.Field.Name
-	}
-	return nil, ""
 }
 
 func fixedField(x ir.Expr) bool {
@@ -156,35 +111,6 @@ func (c *checker) fieldReassignment(x ir.Expr, p syntax.Pos) bool {
 		return false
 	}
 	return c.mutable(x, p)
-}
-
-func overlap(a, b string) bool {
-	// No se separan préstamos de elementos de un array por sus índices ni campos.
-	if i := strings.Index(a, "[]"); i >= 0 && strings.HasPrefix(b, a[:i]+"[]") {
-		return true
-	}
-	return a == b || a == "" || b == "" || strings.HasPrefix(a, b+".") || strings.HasPrefix(b, a+".")
-}
-
-func (c *checker) usePath(v *ir.Var, path string, p syntax.Pos) {
-	var paths []string
-	for h := range c.st.holes[v] {
-		if overlap(h, path) {
-			paths = append(paths, h)
-		}
-	}
-	sort.Strings(paths)
-	if len(paths) > 0 && !c.st.dead {
-		h := paths[0]
-		m := c.st.holes[v][h]
-		if m.copy != nil {
-			c.cloneTransfer(m, v.Name+"."+h, p)
-			delete(c.st.holes[v], h)
-			c.usePath(v, path, p)
-			return
-		}
-		c.errf(p, "%s no está completo: falta %s, movido en la línea %d; reasigna el campo o usa clone", v.Name, h, m.pos.Line)
-	}
 }
 
 // placeExpr lee los antecesores sin exigir que sus otros campos estén completos.
@@ -379,7 +305,7 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 	// Un índice puede ejecutar código; = evalúa primero el valor completo.
 	if s.Op == syntax.ASSIGN && syntaxIndexed(e) {
 		val = c.expr(s.Value, c.typeHint(e))
-		val = c.consume(val, "el campo "+e.Name, s.Value.ExprPos())
+		val = c.consume(val, fieldTarget(e.Name), s.Value.ExprPos())
 	}
 	x := c.field(e, false)
 	if ref, ok := x.(*ir.VarRef); ok {
@@ -433,7 +359,7 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 		c.errf(s.Pos, "%s no aplica a %s", op, f.Type())
 	}
 	if op == "=" && !syntaxIndexed(e) {
-		val = c.consume(val, "el campo "+path, s.Value.ExprPos())
+		val = c.consume(val, fieldTarget(path), s.Value.ExprPos())
 	}
 	if op == "=" {
 		c.recordPlaceCleanup(f.Type(), s.Pos, fieldPlace{v, path}, false)
@@ -450,64 +376,6 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 		}
 	}
 	return &ir.FieldAssign{Target: f, Op: op, Value: val, Protocol: c.compoundProtocol(f.Type(), op, val, s.Pos)}
-}
-
-func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
-	if v == nil {
-		return
-	}
-	checkCursor := func(loans []loan) bool {
-		for _, l := range loans {
-			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
-				c.errf(p, "%s tiene un préstamo activo de un iterador; termina el recorrido antes de modificar o mover", v.Name)
-				return true
-			}
-		}
-		return false
-	}
-	for _, loans := range c.st.cursorLoans {
-		if checkCursor(loans) {
-			return
-		}
-	}
-	for _, loop := range c.loops {
-		if checkCursor(loop.cursorLoans) {
-			return
-		}
-	}
-	for view, loans := range c.st.viewLoans {
-		if !c.viewLive(view) {
-			continue
-		}
-		for _, l := range loans {
-			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
-				if view.MutableView {
-					c.errf(p, "%s tiene un préstamo exclusivo activo; termina de usar %s primero", v.Name, view.Name)
-					return
-				}
-				c.errf(p, "%s tiene una vista prestada activa; usa clone o termina su scope antes de modificar o mover", v.Name)
-				return
-			}
-		}
-	}
-	for _, loans := range c.st.arrowLoans {
-		for _, l := range loans {
-			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
-				c.errf(p, "%s tiene un préstamo activo de una arrow; usa clone o termina su scope antes de modificar o mover", v.Name)
-				return
-			}
-		}
-	}
-	for _, l := range c.loans {
-		if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
-			c.errf(p, "%s se usa con préstamos incompatibles en la misma expresión (préstamo activo); usa otra variable o clone", v.Name)
-			return
-		}
-	}
-}
-
-func (c *checker) borrowExpr(x ir.Expr) {
-	c.loans = append(c.loans, c.loanOrigins(x)...)
 }
 
 func syntaxIndexed(e syntax.Expr) bool {

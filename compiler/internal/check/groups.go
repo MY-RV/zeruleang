@@ -53,7 +53,7 @@ type blockReturn struct {
 	loopDepth       int
 	want            ir.Type
 	label           string
-	exits           []*state
+	exits           []*flowState
 	outer           *blockReturn
 }
 
@@ -197,40 +197,9 @@ func (c *checker) defaultExpr(e syntax.Expr, t ir.Type, params *scope, ownedArra
 	}
 	c.defaultActive[e] = true
 	defer delete(c.defaultActive, e)
-	oldScope, oldState := c.scope, c.st
-	oldLoops, oldLoans := c.loops, c.loans
-	oldUnsafe := c.unsafeLevel
-	c.unsafeLevel = ""
-	c.loops = nil
-	c.loans = nil
-	c.scope = &scope{parent: params, vars: map[string]*varInfo{}}
-	c.st = (&state{}).copy()
-	oldReturn := c.blockReturn
-	oldBlocks, oldDeferred, oldVarScopes := c.blockScopes, c.deferred, c.varScopes
-	oldViews, oldMut, oldFrames, oldIterations := c.deferViews, c.deferredMut, c.failureFrames, c.varIterations
-	oldDeferDepth, oldDeferReturns, oldDeferLoops := c.deferDepth, c.deferReturns, c.deferLoops
-	c.deferViews = map[*ir.Var]bool{}
-	c.deferredMut = map[string]map[*ir.Var]bool{}
-	c.failureFrames = nil
-	c.varIterations = map[*ir.Var]*loopCtx{}
-	c.deferDepth = 0
-	c.deferReturns = nil
-	c.deferLoops = nil
-	c.blockScopes = nil
-	c.deferred = map[*ir.Var]map[string]bool{}
-	c.varScopes = map[*ir.Var]string{}
-	c.blockReturn = nil
-	defer func() {
-		c.scope = oldScope
-		c.st = oldState
-		c.blockReturn = oldReturn
-		c.blockScopes, c.deferred, c.varScopes = oldBlocks, oldDeferred, oldVarScopes
-		c.deferViews, c.deferredMut, c.failureFrames, c.varIterations = oldViews, oldMut, oldFrames, oldIterations
-		c.deferDepth, c.deferReturns, c.deferLoops = oldDeferDepth, oldDeferReturns, oldDeferLoops
-		c.loops = oldLoops
-		c.loans = oldLoans
-		c.unsafeLevel = oldUnsafe
-	}()
+	prior := c.bodyContext
+	c.bodyContext = newBodyContext(&scope{parent: params, vars: map[string]*varInfo{}}, newFlowState())
+	defer func() { c.bodyContext = prior }()
 	x := c.expr(e, t)
 	value := x
 	for {
@@ -337,7 +306,7 @@ func (c *checker) groupLit(e *syntax.GroupLit, want ir.Type) ir.Expr {
 		names = append(names, f.Name)
 		ts = append(ts, x.Type())
 		if b, _ := c.viewOf(x); b == nil {
-			x = c.consume(x, "el space", f.Pos)
+			x = c.consume(x, transferPurpose{kind: moveGroup}, f.Pos)
 		} else {
 			x = &ir.ViewValue{X: x, Mixed: b.Mixed}
 		}
@@ -392,7 +361,7 @@ func makeBad(n int) []ir.Expr {
 	return xs
 }
 func (c *checker) groupLocal(s *syntax.DeclStmt, x ir.Expr, g *ir.Group) ir.Stmt {
-	x = c.keepGroupFields(c.consume(x, s.Name, s.Pos), nil, s.Value.ExprPos())
+	x = c.keepGroupFields(c.consume(x, assignmentTo(s.Name), s.Pos), nil, s.Value.ExprPos())
 	v := c.declare(s.Name, s.Pos, g, s.Fixed)
 	binding := &ir.GroupValue{T: g}
 	if s.Name != "_" {
@@ -472,7 +441,7 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 		}
 	}
 	x = c.bindGroupFields(x, vars, s.Pos, s.Define)
-	return &ir.Destructure{Vars: vars, Value: c.consume(x, "desarmar", s.Pos), Declare: s.Define}
+	return &ir.Destructure{Vars: vars, Value: c.consume(x, transferPurpose{kind: moveDestructure}, s.Pos), Declare: s.Define}
 }
 func (c *checker) bindGroupFields(x ir.Expr, vars []*ir.Var, pos syntax.Pos, declare bool) ir.Expr {
 	x = c.keepGroupFields(x, vars, pos)
@@ -483,7 +452,7 @@ func (c *checker) bindGroupFields(x ir.Expr, vars []*ir.Var, pos syntax.Pos, dec
 		b, loans := c.groupFieldView(x, i)
 		if b == nil && v.IsView {
 			v.MixedView = true
-			delete(c.st.viewLoans, v)
+			c.st.releaseView(v)
 		}
 		c.bindViewResult(v, b, c.callLoans(x, pos, i, loans), pos)
 	}
@@ -573,9 +542,9 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 				ctx.views = append(ctx.views, returnedBorrow{pos: s.Value.ExprPos(), view: view, stmt: r})
 			}
 		} else if _, tuple := r.Value.(*ir.TupleValue); !tuple {
-			owner := "el bloque"
+			owner := transferPurpose{kind: moveBlock}
 			if ctx == c.taskReturn {
-				owner = "return"
+				owner = transferPurpose{kind: moveReturn}
 			}
 			if ctx != c.taskReturn && ir.LazyCursorElem(r.Value.Type()) != nil {
 				for _, dep := range c.cursorDeps(r.Value) {
@@ -596,9 +565,7 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 		if r.Value != nil && r.Value.Type() != ir.Never && r.Value.Type() != ir.Void && r.Value.Type() != ir.Invalid {
 			ctx.hasValue = true
 		}
-		st := c.st.copy()
-		st.dead = false
-		ctx.exits = append(ctx.exits, st)
+		ctx.exits = append(ctx.exits, c.st.liveCopy())
 	}
 	c.st.dead = true
 	return r
@@ -647,7 +614,7 @@ func (c *checker) groupCallArgs(a syntax.Expr, slot int, call *ir.Call, argument
 			return
 		}
 		v := &ir.Var{Name: c.freshName("forward"), Type: g}
-		call.Prepare = append(call.Prepare, ir.CallPreparation{At: len(call.Args), Binding: &ir.Let{Var: v, Value: c.consume(x, "el argumento", pos)}})
+		call.Prepare = append(call.Prepare, ir.CallPreparation{At: len(call.Args), Binding: &ir.Let{Var: v, Value: c.consume(x, transferPurpose{kind: movePreparedArgument}, pos)}})
 		for i, n := range g.Names {
 			refs[n] = &ir.FieldRef{X: &ir.VarRef{Var: v}, Field: &ir.Field{Name: fmt.Sprint(i), Type: g.Types[i]}}
 		}
@@ -716,7 +683,7 @@ func (c *checker) spreadSource(x ir.Expr, call *ir.Call, pos syntax.Pos) ir.Expr
 		x.At = prepare(x.At)
 		return x
 	default:
-		return prepare(c.consume(x, "el argumento", pos))
+		return prepare(c.consume(x, transferPurpose{kind: movePreparedArgument}, pos))
 	}
 }
 
@@ -798,7 +765,7 @@ func (c *checker) groupAssign(s *syntax.AssignStmt, vi *varInfo) ir.Stmt {
 	}
 	x := c.expr(s.Value, vi.v.Type)
 	c.assignable(x, vi.v.Type, s.Pos)
-	x = c.consume(x, vi.v.Name, s.Pos)
+	x = c.consume(x, assignmentTo(vi.v.Name), s.Pos)
 	out := &ir.Destructure{Value: x, Declare: false}
 	for _, field := range vi.group.Elems {
 		ref := field.(*ir.VarRef)

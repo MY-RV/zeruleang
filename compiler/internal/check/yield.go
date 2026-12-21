@@ -95,7 +95,7 @@ func (c *checker) generator(body *syntax.Block, t *ir.Yield, pos syntax.Pos) ir.
 			c.capture(v, "")
 			x := &ir.VarRef{Var: v}
 			deps := c.cursorDeps(x)
-			c.consumeCursor(x, "el Yield", pos)
+			c.consumeCursor(x, transferPurpose{kind: moveYieldSource}, pos)
 			c.cursorExprLoans[out] = append(c.cursorExprLoans[out], deps...)
 		}
 	}

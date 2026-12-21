@@ -34,7 +34,7 @@ func (c *checker) resolveConstant(v *ir.Constant) {
 		return
 	}
 	if c.st == nil {
-		c.st = &state{moved: map[*ir.Var]movedAt{}, known: map[localPresence]bool{}, pairs: map[pairLink]bool{}, holes: map[*ir.Var]map[string]movedAt{}, viewLoans: map[*ir.Var][]loan{}, arrowLoans: map[*ir.Arrow][]loan{}}
+		c.st = newFlowState()
 	}
 	v.Value = c.foldConstant(c.expr(info.syntax.Value, ir.Invalid), info.syntax.Value.ExprPos())
 	v.T = v.Value.Type()

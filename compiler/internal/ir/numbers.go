@@ -39,10 +39,15 @@ type NumberWiden struct {
 
 func (x *NumberWiden) Type() Type { return x.T }
 
-// NumberLookup validates a numeric conversion or parses text.
+// NumberLookup returns the result of an explicit numeric conversion or text parse.
 type NumberLookup struct {
 	X Expr
 	T Type
 }
 
 func (x *NumberLookup) Type() Type { return ResultOf(x.T) }
+
+// IsNumberMethod reports whether f is a built-in method on a numeric primitive.
+func (f *Func) IsNumberMethod() bool {
+	return f.Module == nil && f.Owner != nil && IsNumeric(f.Owner)
+}

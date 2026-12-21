@@ -82,7 +82,7 @@ func (c *checker) protocolCall(fn *ir.Func, recv ir.Expr, args []ir.Expr, p synt
 	for i, a := range args {
 		c.assignable(a, fn.Params[i].Type, p)
 		if fn.Params[i].Mode == "*" {
-			args[i] = c.consumeCall(a, fn.Name, p)
+			args[i] = c.consume(a, transferPurpose{kind: moveArgument, name: fn.Name}, p)
 		} else if fn.Params[i].Mode == "&" {
 			c.mutable(a, p)
 		}
@@ -109,7 +109,7 @@ func (c *checker) protocolBinary(op string, x, y ir.Expr, p syntax.Pos) ir.Expr 
 	c.memberVisible(fn.Vis, x.Type(), p, "protocolo "+fn.Name)
 	c.assignable(y, fn.Params[0].Type, p)
 	if fn.Params[0].Mode == "*" {
-		y = c.consumeCall(y, fn.Name, p)
+		y = c.consume(y, transferPurpose{kind: moveArgument, name: fn.Name}, p)
 	} else if fn.Params[0].Mode == "&" {
 		c.mutable(y, p)
 	}
@@ -202,7 +202,7 @@ func (c *checker) coerceIterator(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr 
 			x = c.implicitCopy(x, p, "el iterador necesita guardar el cursor concreto")
 		}
 	}
-	return &ir.IteratorValue{X: c.consumeCursor(x, "el iterador", p), T: t}
+	return &ir.IteratorValue{X: c.consumeCursor(x, transferPurpose{kind: moveIterator}, p), T: t}
 }
 
 func (c *checker) waitingIterator(t ir.Type, iterable bool) bool {
@@ -267,7 +267,7 @@ func (c *checker) compoundValue(t ir.Type, op string, value ir.Expr, p syntax.Po
 		if fn := c.method(t, operatorProtocol[op[:len(op)-1]], false); fn != nil && len(fn.Params) == 1 {
 			c.checkUnsafeCall(fn, p)
 			if fn.Params[0].Mode == "*" {
-				return c.consumeCall(value, fn.Name, p)
+				return c.consume(value, transferPurpose{kind: moveArgument, name: fn.Name}, p)
 			}
 			if fn.Params[0].Mode == "&" {
 				c.mutable(value, p)

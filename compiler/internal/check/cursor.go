@@ -104,14 +104,14 @@ func (c *checker) cursorBlockDeps(b *ir.Block, label string) []loan {
 	return deps
 }
 
-func (c *checker) consumeCursor(x ir.Expr, to string, p syntax.Pos) ir.Expr {
+func (c *checker) consumeCursor(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
 	if deps := c.cursorDeps(x); len(deps) > 0 {
 		if c.cursorExprLoans == nil {
 			c.cursorExprLoans = map[ir.Expr][]loan{}
 		}
 		c.cursorExprLoans[x] = deps
 		if ref, ok := x.(*ir.VarRef); ok {
-			delete(c.st.cursorLoans, ref.Var)
+			c.st.releaseCursor(ref.Var)
 		}
 	}
 	return c.consumeValue(x, to, p)
@@ -139,7 +139,7 @@ func (c *checker) bindCursor(v *ir.Var, x ir.Expr, p syntax.Pos, declare bool) {
 	}
 	deps := c.cursorDeps(x)
 	if len(deps) == 0 {
-		delete(c.st.cursorLoans, v)
+		c.st.releaseCursor(v)
 		return
 	}
 	s := c.scope
@@ -165,7 +165,7 @@ func (c *checker) cursorReturn(x ir.Expr, p syntax.Pos) ir.Expr {
 	if len(deps) > 0 {
 		if c.arrow != nil {
 			c.errf(p, "todavía no: devolver un iterador con préstamo desde una arrow; usa una función nombrada")
-			return c.consumeCursor(x, "return", p)
+			return c.consumeCursor(x, transferPurpose{kind: moveReturn}, p)
 		}
 		for _, dep := range deps {
 			index := -2
@@ -203,5 +203,5 @@ func (c *checker) cursorReturn(x ir.Expr, p syntax.Pos) ir.Expr {
 			}
 		}
 	}
-	return c.consumeCursor(x, "return", p)
+	return c.consumeCursor(x, transferPurpose{kind: moveReturn}, p)
 }

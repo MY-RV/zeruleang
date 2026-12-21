@@ -1,0 +1,163 @@
+package check
+
+import (
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
+
+// El control de flujo y las limpiezas también se aíslan al evaluar un default.
+type bodyContext struct {
+	scope         *scope
+	st            *flowState
+	loops         []*loopCtx
+	loans         []loan
+	blockReturn   *blockReturn
+	blockScopes   []string
+	failureFrames []*flowState
+	unsafeLevel   syntax.UnsafeLevel
+	deferred      map[*ir.Var]map[string]bool
+	deferredMut   map[string]map[*ir.Var]bool
+	deferViews    map[*ir.Var]bool
+	varScopes     map[*ir.Var]string
+	varIterations map[*ir.Var]*loopCtx
+	deferDepth    int
+	deferReturns  []*blockReturn
+	deferLoops    []int
+}
+
+func newBodyContext(scope *scope, st *flowState) bodyContext {
+	return bodyContext{
+		scope:         scope,
+		st:            st,
+		deferred:      map[*ir.Var]map[string]bool{},
+		deferredMut:   map[string]map[*ir.Var]bool{},
+		deferViews:    map[*ir.Var]bool{},
+		varScopes:     map[*ir.Var]string{},
+		varIterations: map[*ir.Var]*loopCtx{},
+	}
+}
+
+type functionContext struct {
+	bodyContext
+	fn               *ir.Func
+	cloneOwner       *ir.Func
+	depth            map[*ir.Var]int
+	arrow            *captureContext
+	ownArrow         bool
+	escaping         map[string]bool
+	taskReturn       *blockReturn
+	taskReceiptWaits map[taskReceipt]bool
+	yieldElem        ir.Type
+	refPrelude       []ir.Stmt
+	locks            []*ir.SharedAccess
+	deferringCall    *syntax.Call
+	refDeclaration   *syntax.Call
+	closures         map[*ir.Var][]*ir.Arrow
+	closureBindings  map[*ir.Var][]ir.Expr
+	cursorExprLoans  map[ir.Expr][]loan
+	logicalFacts     map[*syntax.Binary]optionalFacts
+	viewScopeExits   map[string]liveViews
+	liveViewAfter    liveViews
+	liveViewReads    liveViews
+	liveViewLoop     *viewLoop
+	viewNames        map[*ir.Var]string
+	returnViews      []returnedBorrow
+	viewExprs        map[syntax.Expr]bool
+}
+
+func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
+	fn.Label = d.Label
+	delete(c.taskReturns, fn)
+	c.fn = fn
+	c.typeParams = c.functionTypes(fn)
+	// El análisis de escapes resuelve tipos antes de sustituir el ámbito.
+	// Adelantar el cambio altera los diagnósticos de nombres reservados.
+	escaping := c.arrowEscapes(d.Body)
+	c.functionContext = functionContext{
+		bodyContext:      newBodyContext(&scope{vars: map[string]*varInfo{}}, newFlowState()),
+		fn:               fn,
+		escaping:         escaping,
+		cloneOwner:       fn,
+		depth:            c.depth,
+		taskReceiptWaits: map[taskReceipt]bool{},
+		closures:         map[*ir.Var][]*ir.Arrow{},
+		closureBindings:  map[*ir.Var][]ir.Expr{},
+		cursorExprLoans:  map[ir.Expr][]loan{},
+		viewScopeExits:   map[string]liveViews{},
+		viewNames:        map[*ir.Var]string{},
+	}
+	if fn.Receiver != nil {
+		c.scope.vars["this"] = &varInfo{v: fn.Receiver, pos: d.Pos, fixed: fn.Receiver.Mode == ""}
+		c.depth[fn.Receiver] = 0
+	}
+	c.bindParams(fn, d)
+	defer c.warnUnusedErrors()
+
+	if t, ok := fn.Ret.(*ir.Yield); ok && generatorSyntax(d.Body) {
+		g := c.generator(d.Body, t, d.Pos)
+		g = c.cursorReturn(g, d.Pos)
+		fn.Body = &ir.Block{Stmts: []ir.Stmt{&ir.Return{Value: g}}}
+		return
+	}
+	fn.Body = c.block(d.Body)
+	c.finishTaskParams(fn)
+	c.checkCleanup(nil)
+	c.finishReturnedViews(fn)
+	if fn.Ret != ir.Void && fn.Ret != ir.Invalid && !c.st.dead {
+		c.errf(d.Body.End, "falta return: %s() debe devolver %s en todos los caminos", fn.Name, fn.Ret)
+	}
+}
+
+// Las capturas heredan los nombres, las vistas y el nivel unsafe. Cada cuerpo
+// tiene sus propias salidas, limpiezas y préstamos temporales.
+func (c *checker) captureChecker() *checker {
+	visible := map[*ir.Var]bool{}
+	for s := c.scope; s != nil; s = s.parent {
+		for _, info := range s.vars {
+			visible[info.v] = true
+		}
+	}
+	inner := *c
+	inner.functionContext = functionContext{
+		bodyContext:     newBodyContext(c.scope, c.st.copyForCapture()),
+		arrow:           &captureContext{outer: visible},
+		cloneOwner:      c.cloneOwner,
+		deferringCall:   c.deferringCall,
+		refDeclaration:  c.refDeclaration,
+		closures:        c.closures,
+		closureBindings: c.closureBindings,
+		cursorExprLoans: c.cursorExprLoans,
+		logicalFacts:    c.logicalFacts,
+		viewScopeExits:  c.viewScopeExits,
+		liveViewAfter:   c.liveViewAfter,
+		liveViewReads:   c.liveViewReads,
+		liveViewLoop:    c.liveViewLoop,
+		viewNames:       c.viewNames,
+		returnViews:     c.returnViews,
+		viewExprs:       c.viewExprs,
+	}
+	inner.unsafeLevel = c.unsafeLevel
+	return &inner
+}
+
+func (c *checker) arrowChecker() *checker {
+	inner := c.captureChecker()
+	inner.depth = map[*ir.Var]int{}
+	for v := range inner.arrow.outer {
+		inner.depth[v] = 0
+	}
+	inner.push()
+	inner.fn = &ir.Func{Name: "arrow", Module: c.module, Ret: ir.Invalid}
+	if c.fn != nil {
+		inner.fn.Owner = c.fn.Owner
+		inner.fn.Receiver = c.fn.Receiver
+	}
+	return inner
+}
+
+func (c *checker) taskChecker() (*checker, map[*ir.Var]bool) {
+	inner := c.captureChecker()
+	inner.fn, inner.depth = c.fn, c.depth
+	inner.taskReceiptWaits = map[taskReceipt]bool{}
+	return inner, inner.arrow.outer
+}

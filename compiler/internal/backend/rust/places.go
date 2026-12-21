@@ -1,0 +1,168 @@
+// Lugares: accesos, índices y asignaciones indexadas.
+package rust
+
+import (
+	"strings"
+
+	"github.com/my-rv/zeruleang/internal/ir"
+)
+
+func (e *emitter) readPlace(x ir.Expr) string { return e.placeMode(x, false) }
+func (e *emitter) place(x ir.Expr) string     { return e.placeMode(x, true) }
+
+func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
+	switch x := x.(type) {
+	case *ir.SharedAccess:
+		return e.sharedPlace(x, mutable)
+	case *ir.VarRef:
+		if x.Var.InitiallyOwned && mutable {
+			return "(*(" + e.varName(x.Var) + ").as_mut().err().unwrap())"
+		}
+		if x.Var.MixedView && !mutable {
+			return e.expr(x, view)
+		}
+		return e.varName(x.Var)
+	case *ir.Unwrap:
+		method := "as_ref"
+		if mutable {
+			method = "as_mut"
+		}
+		return "(" + e.expr(x.X, natural) + ")." + method + "().unwrap()"
+	case *ir.FieldRef:
+		if fields, ok := e.disposableView(x.X); ok {
+			return e.fieldPlace(fields, x.X.Type(), x.Field, mutable)
+		}
+		return e.fieldPlace(e.placeMode(x.X, mutable), x.X.Type(), x.Field, mutable)
+	case *ir.Index:
+		if !mutable && (ir.IsText(x.X.Type()) || x.X.Type() == ir.TextRunes) {
+			return e.expr(x, natural)
+		}
+		base := e.placeMode(x.X, mutable)
+		index := "(" + e.expr(x.At, natural) + ") as usize"
+		return "(" + base + ")[" + index + "]"
+	default:
+		return e.expr(x, natural)
+	}
+}
+
+func (e *emitter) temp() string { return e.fresh("tmp") }
+
+// stagePlace evalúa los índices de afuera hacia adentro antes del préstamo exclusivo.
+func (e *emitter) stagePlace(x ir.Expr) string {
+	if f, ok := x.(*ir.FieldRef); ok {
+		return e.fieldPlace(e.stagePlace(f.X), f.X.Type(), f.Field, true)
+	}
+	if index, ok := x.(*ir.Index); ok {
+		base := e.stagePlace(index.X)
+		idx := e.temp()
+		e.line("let %s = (%s) as usize;", idx, e.expr(index.At, natural))
+		place := "(" + base + ")[" + idx + "]"
+		e.line("let _ = &(%s);", place)
+		return place
+	}
+	return e.place(x)
+}
+
+func (e *emitter) placeCode(x ir.Expr) (string, string) {
+	if f, ok := x.(*ir.FieldRef); ok {
+		code, base := e.placeCode(f.X)
+		return code, e.fieldPlace(base, f.X.Type(), f.Field, true)
+	}
+	if index, ok := x.(*ir.Index); ok {
+		code, base := e.placeCode(index.X)
+		idx := e.temp()
+		code += "let " + idx + " = (" + e.expr(index.At, natural) + ") as usize; "
+		place := "(" + base + ")[" + idx + "]"
+		code += "let _ = &(" + place + "); "
+		return code, place
+	}
+	return "", e.place(x)
+}
+
+func (e *emitter) collectionReceiverPlace(x ir.Expr, method string) (string, string) {
+	code, place := e.placeCode(x)
+	ref, isVar := x.(*ir.VarRef)
+	if isVar && ref.Var.Param && ref.Var.Mode == "&" {
+		return code, "*(" + place + ")"
+	}
+	switch method {
+	case "pop", "popStart", "popAt", "tryPop", "tryPopStart", "copyFrom":
+		// An optional call or a narrowed optional already holds the exclusive reference.
+		if _, unwrapped := x.(*ir.Unwrap); unwrapped || isVar && (ref.Var.Borrowed || method == "copyFrom" && ref.Var.MutableView) {
+			return code, "*(" + place + ")"
+		}
+	}
+	return code, place
+}
+
+func indexedPlace(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.Index:
+		return true
+	case *ir.FieldRef:
+		return indexedPlace(x.X)
+	}
+	return false
+}
+
+func (e *emitter) indexedAssign(place ir.Expr, op string, value ir.Expr) {
+	if index, ok := place.(*ir.Index); ok && ir.IsText(index.X.Type()) {
+		suffix := "8"
+		if index.X.Type() == ir.Utf16 {
+			suffix = "16"
+		}
+		if index.X.Type() == ir.Utf32 {
+			suffix = "32"
+		}
+		v, i := e.temp(), e.temp()
+		e.line("{")
+		e.ind++
+		code, base := e.placeCode(index.X)
+		if ref, ok := index.X.(*ir.VarRef); ok && ref.Var.Param && ref.Var.Mode == "&" {
+			base = "*(" + base + ")"
+		}
+		if op != "=" {
+			if code != "" {
+				e.line("%s", strings.TrimSpace(code))
+				code = ""
+			}
+			e.line("let %s = (%s) as usize;", i, e.expr(index.At, natural))
+			unit := e.textUnitAt("&("+base+")", i, index.X.Type())
+			e.line("let %s = %s %s (%s);", v, unit, strings.TrimSuffix(op, "="), e.expr(value, natural))
+		} else {
+			e.line("let %s = %s;", v, e.expr(value, natural))
+			e.line("let %s = (%s) as usize;", i, e.expr(index.At, natural))
+		}
+		if _, generic := index.X.Type().(*ir.TypeParam); generic {
+			e.line("%s crate::"+e.textModule+"::Utf::text_set(&mut (%s), %s, %s);", code, base, i, v)
+			e.ind--
+			e.line("}")
+			return
+		}
+		e.line("%s crate::"+e.textModule+"::set%s(&mut (%s), %s, %s);", code, suffix, base, i, v)
+		e.ind--
+		e.line("}")
+		return
+	}
+
+	e.line("{")
+	e.ind++
+	v := e.temp()
+	var target string
+	if op != "=" {
+		target = e.stagePlace(place)
+	}
+	if op == "+=" && place.Type() == ir.String {
+		value = &ir.Clone{X: value}
+	}
+	e.line("let %s = %s;", v, e.expr(value, owned))
+	if op == "=" {
+		target = e.stagePlace(place)
+	}
+	if op == "+=" && place.Type() == ir.String {
+		v = "&" + v
+	}
+	e.line("%s %s %s;", target, op, v)
+	e.ind--
+	e.line("}")
+}

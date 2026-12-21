@@ -950,7 +950,7 @@ fn zr_main() {
     } else {
         println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref((sameErr).as_ref().unwrap())));
     }
-    let (precise, preciseErr) = (match (match <f64 as ::std::convert::TryFrom<i32>>::try_from(2147483647) { ::std::result::Result::Ok(__zr_tmp_584) => ::std::result::Result::Ok(__zr_tmp_584), ::std::result::Result::Err(__zr_tmp_585) => ::std::result::Result::Err(ZrError::from(__zr_tmp_585.to_string())) }) { ::std::result::Result::Ok(__zr_value_586) => (Some(__zr_value_586), None), ::std::result::Result::Err(__zr_error_587) => (None, Some(__zr_error_587)) });
+    let (precise, preciseErr) = (match ::std::result::Result::<f64, ZrError>::Ok((2147483647) as f64) { ::std::result::Result::Ok(__zr_value_584) => (Some(__zr_value_584), None), ::std::result::Result::Err(__zr_error_585) => (None, Some(__zr_error_585)) });
     if !(preciseErr).is_some() {
         println!("{}", (precise).unwrap());
     } else {

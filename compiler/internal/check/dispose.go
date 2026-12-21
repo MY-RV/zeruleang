@@ -80,7 +80,7 @@ func (c *checker) checkAutomaticCleanups(bindings map[ir.Type][]ir.Type, waits m
 		}
 		// The lexical place was already checked while collecting this site.
 		probe := *c
-		probe.st = &state{}
+		probe.st = newFlowState()
 		probe.autoCleanups = map[cleanupSite]bool{}
 		for _, t := range bindings[site.erased] {
 			probe.recordCleanup(t, site.pos)
@@ -114,7 +114,7 @@ func (c *checker) recordPlaceCleanup(t ir.Type, pos syntax.Pos, place fieldPlace
 			}
 			if exiting {
 				for key, take := range c.st.scheduled {
-					if key.place == p && take.to != "" && !take.partial {
+					if key.place == p && take.takesValue() && !take.partial {
 						return
 					}
 				}
@@ -219,7 +219,7 @@ func (c *checker) retainDeferUse(place fieldPlace, target string, move movedAt, 
 		}
 		// A deeper exit runs first. Equal exits drain newest first.
 		oldDepth := c.deferTargetDepth(key.target)
-		if move.to != "" && depth >= oldDepth || old.to != "" && oldDepth > depth {
+		if move.takesValue() && depth >= oldDepth || old.takesValue() && oldDepth > depth {
 			c.errf(pos, "%s tiene un defer pendiente; ordena las limpiezas para usar el valor antes de dispose()", place.v.Name)
 			return
 		}
@@ -228,10 +228,10 @@ func (c *checker) retainDeferUse(place fieldPlace, target string, move movedAt, 
 		c.st.scheduled = map[deferredPlace]movedAt{}
 	}
 	key := deferredPlace{place, target}
-	if prior := c.st.scheduled[key]; prior.to == "" || move.to != "" {
+	if prior := c.st.scheduled[key]; !prior.takesValue() || move.takesValue() {
 		c.st.scheduled[key] = move
 	}
-	if move.to != "" {
+	if move.takesValue() {
 		place.v.DeferredTake = true
 	}
 }
@@ -280,7 +280,7 @@ func (c *checker) scheduleDispose(x ir.Expr, target string, pos syntax.Pos) {
 	live, frames := c.st, c.failureFrames
 	c.st, c.failureFrames = live.copy(), nil
 	c.st.scheduled = nil // the transfer occurs at target, not now
-	c.consume(x, "dispose()", pos)
+	c.consume(x, transferPurpose{kind: moveDispose}, pos)
 	m := c.st.moved[v]
 	if path != "" {
 		m = c.st.holes[v][path]
@@ -292,13 +292,13 @@ func (c *checker) scheduleDispose(x ir.Expr, target string, pos syntax.Pos) {
 	c.retainDeferUse(fieldPlace{v, path}, target, m, pos)
 }
 
-func applyScheduled(st *state, target string) {
+func applyScheduled(st *flowState, target string) {
 	for key, take := range st.scheduled {
 		if key.target != target {
 			continue
 		}
 		delete(st.scheduled, key)
-		if take.to == "" {
+		if !take.takesValue() {
 			continue
 		}
 		p := key.place

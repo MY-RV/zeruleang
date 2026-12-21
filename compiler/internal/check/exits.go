@@ -87,12 +87,10 @@ func (c *checker) checkedValue(e *syntax.CheckedExpr, want ir.Type, required boo
 		b.Stmts = []syntax.Stmt{&syntax.ReturnStmt{Pos: e.Call.Pos, Value: e.Call}}
 		bodySyntax = &b
 	}
-	before := c.st.copy()
+	failed := c.st.liveCopy()
 	ctx := c.returnContext(e.Label, valueType, true, false, e.Pos)
 	ctx.checked = true
 	ctx.explicit = valueType != ir.Invalid
-	failed := before.copy()
-	failed.dead = false
 	c.failureFrames = append(c.failureFrames, failed)
 	errs := len(c.errs)
 	body := c.block(bodySyntax)
@@ -142,7 +140,10 @@ func checkedOperations(body *ir.Block, depth int) (arithmetic bool) {
 		case *ir.SharedAssign:
 			arithmetic = arithmetic || checkedOperator(x.Op, x.Target.Type())
 		case *ir.Call:
-			if depth == 1 {
+			if x.Func.IsNumberMethod() {
+				_, method := lookupBuiltinMethod(x.Func.Owner, x.Func.Name)
+				arithmetic = arithmetic || method.checkedArithmetic != nil && method.checkedArithmetic(x.Func.Owner)
+			} else if depth == 1 {
 				x.Checked = true
 				arithmetic = true
 			}
@@ -255,7 +256,7 @@ func (c *checker) finishValue(ctx *blockReturn, body *ir.Block, explicit ir.Type
 			r.Value = nilValue(ctx.want)
 		}
 	}
-	ends := append([]*state{}, ctx.exits...)
+	ends := append([]*flowState{}, ctx.exits...)
 	if canFall {
 		ends = append(ends, c.st)
 		if ctx.want != ir.Void {
@@ -515,7 +516,7 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 			c.deferViews[v] = true
 		}
 		if mutable[v] {
-			invalidateState(c.st, v)
+			c.st.invalidate(v)
 		}
 	}
 	c.deferDepth++
@@ -599,16 +600,16 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 	walk(reflect.ValueOf(body))
 	for _, v := range out.Captures {
 		if moveCapture(v) {
-			c.consume(&ir.VarRef{Var: v}, "defer", s.Pos)
+			c.consume(&ir.VarRef{Var: v}, transferPurpose{kind: moveDefer}, s.Pos)
 			out.Moves = append(out.Moves, v)
 		} else {
 			// Explicit dispose inside a deferred block takes a live capture,
 			// just as its direct-call spelling does.
-			if m := finished.moved[v]; m.to == "dispose()" {
+			if m := finished.moved[v]; m.to.isDispose() {
 				c.retainDeferUse(fieldPlace{v, ""}, target, m, m.pos)
 			}
 			for path, m := range finished.holes[v] {
-				if m.to == "dispose()" {
+				if m.to.isDispose() {
 					c.retainDeferUse(fieldPlace{v, path}, target, m, m.pos)
 				}
 			}
@@ -636,7 +637,7 @@ func (c *checker) closeReturn(ctx *blockReturn) {
 	c.finishDeferred(ctx.label)
 	for _, st := range ctx.exits {
 		for v := range c.deferredMut[ctx.label] {
-			invalidateState(st, v)
+			st.invalidate(v)
 		}
 	}
 	delete(c.deferredMut, ctx.label)
@@ -680,15 +681,15 @@ func (c *checker) finishDeferred(target string) {
 		c.invalidate(v)
 		for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
 			for _, st := range ctx.exits {
-				invalidateState(st, v)
+				st.invalidate(v)
 			}
 		}
 		for _, lc := range c.loops {
 			for _, st := range lc.breaks {
-				invalidateState(st, v)
+				st.invalidate(v)
 			}
 			for _, st := range lc.conts {
-				invalidateState(st, v)
+				st.invalidate(v)
 			}
 		}
 	}

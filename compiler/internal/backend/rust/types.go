@@ -1,0 +1,282 @@
+// Emisión de tipos Rust, identificadores y literales de formato.
+package rust
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/my-rv/zeruleang/internal/ir"
+)
+
+// ---- tipos y nombres ----
+
+func (e *emitter) rustType(t ir.Type, param bool) string {
+	if r, ok := t.(*ir.Ref); ok {
+		prefix := ""
+		if param {
+			prefix = "&"
+		}
+		return prefix + "crate::zr_rt::Shared<" + e.rustType(r.Elem, false) + ">"
+	}
+	if f, ok := t.(*ir.Function); ok {
+		return e.functionObjectType(f, false)
+	}
+	if t == ir.Void || t == ir.Never {
+		return "()"
+	}
+	if a, ok := t.(*ir.Array); ok {
+		if a.Len != nil {
+			code := "[" + e.rustType(a.Elem, false) + "; " + e.rustType(a.Len, false) + "]"
+			if param {
+				return "&" + code
+			}
+			return code
+		}
+		if param {
+			return "&[" + e.rustType(a.Elem, false) + "]"
+		}
+		return e.vectorType + "<" + e.rustType(a.Elem, false) + ">"
+	}
+	if p, ok := t.(*ir.TypeParam); ok && p.Numeric {
+		return ident(p.Name)
+	}
+	if unit, ok := t.(*ir.TextUnitType); ok {
+		return "<" + e.rustType(unit.Text, false) + " as crate::" + e.textModule + "::Source>::Unit"
+	}
+	if t == ir.TextRunes {
+		return "crate::" + e.textModule + "::Runes<'_>"
+	}
+	if t == ir.Utf16 || t == ir.Utf32 {
+		name := "Utf16"
+		if t == ir.Utf32 {
+			name = "Utf32"
+		}
+		if param {
+			return "&" + wideTextUnits(t)
+		}
+		return "crate::" + e.textModule + "::" + name
+	}
+	if t == ir.Rune {
+		return "char"
+	}
+	if t == ir.String {
+		if param {
+			return "&str" // parámetro sin marca = préstamo = vista
+		}
+		return e.stringType
+	}
+	if u, ok := t.(*ir.Union); ok {
+		if param && !ir.IsCopy(u) {
+			return "&" + e.declarationName(u)
+		}
+		return e.declarationName(u)
+	}
+	if t == ir.UTF {
+		if param {
+			return "crate::" + e.textModule + "::UtfView<'_>"
+		}
+		return "crate::" + e.textModule + "::UtfValue"
+	}
+	if ir.IsError(t) && !param {
+		return e.errorName()
+	}
+	if i, ok := t.(*ir.Interface); ok {
+		if param {
+			return "&dyn " + e.declarationName(i)
+		}
+		return "::std::boxed::Box<dyn " + e.declarationName(i) + ">"
+	}
+	if en, ok := t.(*ir.Enum); ok {
+		return e.declarationName(en)
+	}
+	if st, ok := t.(*ir.Struct); ok {
+		if param {
+			return "&" + e.structType(st)
+		}
+		return e.structType(st)
+	}
+	if param && !ir.IsCopy(t) {
+		return "&" + e.rustType(t, false)
+	}
+	switch t := t.(type) {
+	case *ir.Yield:
+		return e.cursorType(t.Elem, "'static")
+	case *ir.Async:
+		return "crate::zr_rt::Task<" + e.rustType(t.Elem, false) + ">"
+	case *ir.Iterator:
+		n := "Iterator"
+		if t.Iterable {
+			n = "Iterable"
+		} else if t.Traversal {
+			n = "Traversal"
+		}
+		return "crate::" + e.iteratorRuntime + n + "<" + e.rustType(t.Elem, false) + ">"
+	case *ir.Result:
+		return "::std::result::Result<" + e.rustType(t.Elem, false) + ", " + e.errorName() + ">"
+	case *ir.Optional:
+		return e.optionType + "<" + e.rustType(t.Elem, false) + ">"
+	case *ir.Group:
+		var elems []string
+		for _, t := range t.Types {
+			elems = append(elems, e.rustType(t, false))
+		}
+		return tupleCode(elems)
+	case *ir.Tuple:
+		var elems []string
+		for _, elem := range t.Elems {
+			elems = append(elems, e.rustType(elem, false))
+		}
+		return "(" + strings.Join(elems, ", ") + ")"
+	}
+	return t.String()
+}
+
+func (e *emitter) cursorType(elem ir.Type, lifetime string) string {
+	return "crate::zr_rt::Yield<" + lifetime + ", " + e.rustType(elem, false) + ">"
+}
+
+func (e *emitter) localType(t ir.Type) string {
+	if ir.ContainsRustType(t) {
+		return "_"
+	}
+	if elem := ir.LazyCursorElem(t); elem != nil {
+		return e.cursorType(elem, "'_")
+	}
+	return e.rustType(t, false)
+}
+
+func (e *emitter) paramType(v *ir.Var) string {
+	if v.Variadic {
+		a, ok := v.Type.(*ir.Array)
+		if ok {
+			elem := e.variadicElementType(a.Elem, v.VariadicMode)
+			if v.VariadicGeneric && v.VariadicMode != "*" {
+				elem = "&" + e.rustType(a.Elem, false)
+			}
+			prefix := "&"
+			if v.VariadicMode == "&" {
+				prefix = "&mut "
+			}
+			return prefix + "[" + elem + "]"
+		}
+	}
+	if elem := ir.LazyCursorElem(v.Type); elem != nil && v.Mode != "*" {
+		if v.Mode == "&" {
+			return "&mut " + e.cursorType(elem, "'_")
+		}
+		return "&" + e.cursorType(elem, "'_")
+	}
+	if _, ok := v.Type.(*ir.Function); ok {
+		return e.functionParamType(v, false)
+	}
+	if i, ok := v.Type.(*ir.Interface); ok && i != ir.UTF && v.Mode == "&" {
+		return "&mut dyn " + e.declarationName(i)
+	}
+	if ir.IsOwned(v.Type) || v.Type.Kind() == ir.KStruct {
+		switch v.Mode {
+		case "*":
+			return e.rustType(v.Type, false)
+		case "&":
+			return "&mut " + e.rustType(v.Type, false)
+		}
+	}
+	return e.rustType(v.Type, true)
+}
+
+func (e *emitter) varName(v *ir.Var) string {
+	if name, ok := e.captureNames[v]; ok {
+		return name
+	}
+	if n := e.storageNames[v]; n != "" {
+		if e.immutableSlots[v] {
+			return "(*" + n + ".get().unwrap())"
+		}
+		return "(*" + n + ")"
+	}
+	if v == e.receiver {
+		return "self"
+	}
+	return ident(v.Name)
+}
+
+var rustKeywords = map[string]bool{}
+
+func init() {
+	for _, k := range strings.Fields(`as break const continue crate else enum extern false fn for
+		if impl in let loop match mod move mut pub ref return self Self static struct super trait
+		true type unsafe use where while async await dyn abstract become box do final macro
+		override priv typeof unsized virtual yield try gen`) {
+		rustKeywords[k] = true
+	}
+}
+
+func ident(name string) string {
+	switch name {
+	case "self", "Self", "super", "crate":
+		return name + "_"
+	}
+	if rustKeywords[name] {
+		return "r#" + name
+	}
+	return name
+}
+
+func quote(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '\\':
+			b.WriteString(`\\`)
+		case '"':
+			b.WriteString(`\"`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\t':
+			b.WriteString(`\t`)
+		case '\r':
+			b.WriteString(`\r`)
+		case 0:
+			b.WriteString(`\0`)
+		default:
+			if r < 0x20 {
+				fmt.Fprintf(&b, `\u{%x}`, r)
+			} else {
+				b.WriteRune(r)
+			}
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
+// fmtLit escapa texto para un string de formato (llaves dobles).
+func fmtLit(s string) string {
+	q := quote(s)
+	q = q[1 : len(q)-1]
+	q = strings.ReplaceAll(q, "{", "{{")
+	return strings.ReplaceAll(q, "}", "}}")
+}
+func tupleItems(xs []string) string {
+	s := strings.Join(xs, ", ")
+	if len(xs) == 1 {
+		s += ","
+	}
+	return s
+}
+func tupleCode(xs []string) string { return "(" + tupleItems(xs) + ")" }
+
+func (e *emitter) declIdent(d ir.Declaration) string {
+	if d == e.errorInterface {
+		return e.errorTrait
+	}
+	if st, ok := d.(*ir.Struct); ok {
+		if st.Base != nil {
+			st = st.Base
+		}
+		if name := e.structNames[st]; name != "" {
+			return ident(name)
+		}
+	}
+	return e.symbolName(d)
+}

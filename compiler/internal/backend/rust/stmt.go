@@ -1,0 +1,462 @@
+// Emisión de sentencias y bloques.
+package rust
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/my-rv/zeruleang/internal/ir"
+)
+
+func (e *emitter) stmts(b *ir.Block) {
+	e.ind++
+	e.rescueValue(b, ir.Void, "")
+	e.ind--
+}
+
+func (e *emitter) stmt(s ir.Stmt) {
+	switch s := s.(type) {
+	case *ir.YieldStmt:
+		e.line("%s.emit(%s).await;", e.generatorSink, e.expr(s.Value, owned))
+	case *ir.Sequence:
+		for _, s := range s.Stmts {
+			e.stmt(s)
+		}
+	case *ir.Switch:
+		e.emitSwitch(s)
+		if s.T != ir.Void {
+			e.line(";")
+		}
+	case *ir.Defer:
+		e.emitDefer(s)
+	case *ir.SharedAssign:
+		e.withShared(s.Target, func() {
+			e.line("%s %s %s;", e.sharedPlace(s.Target, true), s.Op, e.expr(s.Value, owned))
+		})
+	case *ir.Let:
+		if s.Value == nil {
+			if n := e.storageNames[s.Var]; n != "" && !e.hoisted[s.Var] {
+				typ := e.localType(s.Var.Type)
+				if f, ok := s.Var.Type.(*ir.Function); ok {
+					typ = e.localFunctionType(s.Var, f)
+				}
+				e.line("let mut %s: crate::zr_rt::Live<%s> = crate::zr_rt::Live(::std::option::Option::None);", n, typ)
+			}
+			return
+		}
+		if s.Var.Name == "_" && ir.LazyCursorElem(s.Var.Type) != nil {
+			e.line("::std::mem::drop(%s);", e.expr(s.Value, owned))
+			return
+		}
+		if s.Var.IsView {
+			value := e.localView(s.Var, s.Value)
+			if n := e.storageNames[s.Var]; n != "" {
+				if e.deferOwnedViews[s.Var] {
+					value = e.textOwned(value, s.Var.Type)
+				}
+				e.line("%s.0 = ::std::option::Option::Some(%s);", n, value)
+				return
+			}
+			mut := ""
+			if s.Var.Reassigned {
+				mut = "mut "
+			}
+			annotation := ""
+			if s.Var.InitiallyOwned {
+				annotation = ": " + e.viewType(s.Var.Type, "'_", true)
+			}
+			e.line("let %s%s%s = %s;", mut, ident(s.Var.Name), annotation, value)
+			return
+		}
+		if n := e.storageNames[s.Var]; n != "" {
+			if e.immutableSlots[s.Var] {
+				e.line("assert!(%s.set(%s).is_ok());", n, e.expr(s.Value, owned))
+			} else {
+				e.line("%s.0 = ::std::option::Option::Some(%s);", n, e.expr(s.Value, owned))
+			}
+			return
+		}
+		mut := ""
+		if s.Var.Reassigned {
+			mut = "mut "
+		}
+		typ := e.localType(s.Var.Type)
+		if f, ok := s.Var.Type.(*ir.Function); ok {
+			typ = e.localFunctionType(s.Var, f)
+		}
+		e.line("let %s%s: %s = %s;", mut, ident(s.Var.Name), typ, e.expr(s.Value, owned))
+	case *ir.Assign:
+		if s.Var.IsView {
+			value := e.localView(s.Var, s.Value)
+			if s.Var.Type != ir.String && !s.Var.MixedView && !s.Var.MutableView {
+				value = e.argument(s.Value, &ir.Var{Type: s.Var.Type})
+			}
+			if n := e.storageNames[s.Var]; n != "" && e.captureNames[s.Var] == "" {
+				if e.deferOwnedViews[s.Var] {
+					value = e.textOwned(value, s.Var.Type)
+				}
+				e.line("%s.0 = ::std::option::Option::Some(%s);", n, value)
+			} else {
+				e.line("%s %s %s;", e.varName(s.Var), s.Op, value)
+			}
+			return
+		}
+		if s.Protocol != nil {
+			e.protocolAssign(&ir.VarRef{Var: s.Var}, s.Protocol, s.Value)
+			return
+		}
+		if n := e.storageNames[s.Var]; n != "" && e.captureNames[s.Var] == "" && s.Op == "=" {
+			e.line("%s.0 = ::std::option::Option::Some(%s);", n, e.expr(s.Value, owned))
+			return
+		}
+		c := owned
+		if s.Op == "+=" && s.Var.Type == ir.String {
+			c = view
+		}
+		target := e.varName(s.Var)
+		if s.Var == e.receiver && s.Var.Mode == "&" {
+			target = "(*self)"
+		}
+		e.line("%s %s %s;", target, s.Op, e.expr(s.Value, c))
+	case *ir.Destructure:
+		e.destructure(s)
+	case *ir.IndexAssign:
+		if a := sharedBase(s.Target); a != nil {
+			if _, held := e.sharedHeld(a); !held {
+				e.withShared(a, func() { e.stmt(s) })
+				return
+			}
+		}
+		if s.Protocol != nil {
+			e.protocolAssign(s.Target, s.Protocol, s.Value)
+			return
+		}
+		e.indexedAssign(s.Target, s.Op, s.Value)
+	case *ir.FieldAssign:
+		if a := sharedBase(s.Target); a != nil {
+			if _, held := e.sharedHeld(a); !held {
+				e.withShared(a, func() { e.stmt(s) })
+				return
+			}
+		}
+		if s.Protocol != nil {
+			e.protocolAssign(s.Target, s.Protocol, s.Value)
+			return
+		}
+		if s.Op == "=" && e.movableField(s.Target.X.Type(), s.Target.Field) {
+			code, base := e.placeCode(s.Target.X)
+			value := e.fieldValue(s.Target.X.Type(), s.Target.Field, e.storedFunction(s.Value, s.Target.Field))
+			rhs := e.temp()
+			e.line("{ let %s = %s; %s%s.%s = %s; }", rhs, value, code, base, ident(s.Target.Field.Name), rhs)
+			return
+		}
+		if indexedPlace(s.Target) {
+			e.indexedAssign(s.Target, s.Op, s.Value)
+			return
+		}
+		c := owned
+		if s.Op == "+=" && s.Target.Type() == ir.String {
+			c = view
+		}
+		if _, ok := s.Target.Type().(*ir.Function); ok && s.Op == "=" {
+			e.line("%s = %s;", e.place(s.Target), e.storedFunction(s.Value, s.Target.Field))
+		} else {
+			e.line("%s %s %s;", e.place(s.Target), s.Op, e.expr(s.Value, c))
+		}
+	case *ir.ExprStmt:
+		if call, ok := s.X.(*ir.Call); ok && call.Func.ReturnBorrow != nil && call.Func.ReturnBorrow.Mutable {
+			e.line("%s;", e.expr(call, discarded))
+		} else if s.X.Type().Kind() == ir.KResult {
+			e.line("let _ = %s;", e.expr(s.X, natural))
+		} else {
+			e.line("%s;", e.expr(s.X, natural))
+		}
+	case *ir.Return:
+		e.exit("return", s.Label, s.Value, s.Borrow)
+	case *ir.If:
+		e.ifChain(s, "")
+	case *ir.Loop:
+		if e.deferTargets[s.Label] && !e.activeDefers[s.Label] {
+			e.line("{")
+			e.ind++
+			e.deferredScope(s, []string{s.Label}, nil, ir.Void, false, func() { e.stmt(s) })
+			e.ind--
+			e.line("}")
+			return
+		}
+		lbl := ""
+		loopLabel := s.Label
+		if loopLabel == "" && (e.usesSwitch || e.usesRescue || e.usesChecked) {
+			loopLabel = e.fresh("blk")
+		}
+		if loopLabel != "" {
+			lbl = e.label(loopLabel) + ": "
+		}
+		done := e.localLabel(loopLabel)
+		defer done()
+		e.loopLabels = append(e.loopLabels, loopLabel)
+		defer func() { e.loopLabels = e.loopLabels[:len(e.loopLabels)-1] }()
+		switch s.Kind {
+		case ir.LoopInfinite:
+			e.line("%sloop {", lbl)
+		case ir.LoopWhile:
+			e.line("%swhile %s {", lbl, e.expr(s.Cond, natural))
+		case ir.LoopIterator:
+			if ir.LazyCursorElem(s.Iter.Type()) != nil {
+				e.yieldLoop(s, lbl)
+				return
+			}
+			code := e.expr(s.Iter, owned)
+			if it, ok := s.Iter.Type().(*ir.Iterator); ok && it.Iterable {
+				code = "crate::" + e.iteratorRuntime + "IterableTrait::zr_iterator(" + e.expr(s.Iter, view) + ")"
+			}
+			if tp, ok := s.Iter.Type().(*ir.TypeParam); ok && tp.Has("Iterable") {
+				code = "crate::" + e.iteratorRuntime + "IterableTrait::zr_iterator(&(" + code + "))"
+			}
+			if s.Key == nil {
+				e.line("%sfor %s in %s {", lbl, ident(s.Var.Name), code)
+			} else {
+				e.line("%sfor (%s, %s) in (%s).enumerate() {", lbl, ident(s.Key.Name), ident(s.Var.Name), code)
+			}
+		case ir.LoopArray:
+			iter := e.expr(s.Iter, view)
+			t := s.Iter.Type()
+			if ir.IsText(t) {
+				iter = e.textView(s.Iter)
+			}
+			if t == ir.String {
+				iter = "(" + iter + ").as_bytes()"
+			}
+			iterator := "(" + iter + ").iter()"
+			bind := ident(s.Var.Name)
+			if ir.IsText(t) && t != ir.String {
+				iterator = e.textUnits(iter)
+				bind = "ref " + bind
+			} else if s.Var.ViewElement {
+				if s.Var.Mode == "&" {
+					iterator = "(" + iter + ").iter_mut()"
+				} else {
+					iterator += ".copied()"
+				}
+			}
+			if s.Key == nil {
+				e.line("%sfor %s in %s {", lbl, bind, iterator)
+			} else {
+				e.line("%sfor (%s, %s) in %s.enumerate() {", lbl, ident(s.Key.Name), bind, iterator)
+			}
+		case ir.LoopRange:
+			op := ".."
+			if s.Incl {
+				op = "..="
+			}
+			hi := ""
+			if s.Hi != nil {
+				hi = e.operand(s.Hi, 1, true)
+			}
+			e.line("%sfor %s in %s%s%s {", lbl, ident(s.Var.Name), e.operand(s.Lo, 1, false), op, hi)
+		}
+		e.stmts(s.Body)
+		e.line("}")
+	case *ir.Break:
+		e.branch("break", s.Label)
+	case *ir.Continue:
+		e.branch("continue", s.Label)
+	case *ir.Print:
+		e.print(s)
+	case *ir.Block:
+		e.line("{")
+		e.stmts(s)
+		e.line("}")
+	default:
+		panic(fmt.Sprintf("stmt %T", s))
+	}
+}
+
+func (e *emitter) preparedBinding(binding *ir.Let) string {
+	mut := ""
+	if binding.Var.Reassigned {
+		mut = "mut "
+	}
+	return "let " + mut + e.varName(binding.Var) + " = " + e.expr(binding.Value, owned) + ";"
+}
+
+func (e *emitter) destructure(s *ir.Destructure) {
+	valueContext := owned
+	if s.Declare {
+		for _, v := range s.Vars {
+			if v.IsView {
+				valueContext = viewStorage
+				break
+			}
+		}
+		hoist := false
+		for _, v := range s.Vars {
+			hoist = hoist || e.hoisted[v]
+		}
+		if hoist {
+			var temps []string
+			for range s.Vars {
+				temps = append(temps, e.fresh())
+			}
+			e.line("let (%s) = %s;", tupleItems(temps), e.destructureValue(s, valueContext))
+			for i, v := range s.Vars {
+				if v.Name == "_" {
+					continue
+				}
+				if e.hoisted[v] {
+					e.line("%s.0 = ::std::option::Option::Some(%s);", e.storageNames[v], temps[i])
+				} else {
+					mut := ""
+					if v.Reassigned {
+						mut = "mut "
+					}
+					e.line("let %s%s = %s;", mut, ident(v.Name), temps[i])
+				}
+			}
+			return
+		}
+	}
+
+	var names []string
+	for _, v := range s.Vars {
+		name := e.varName(v)
+		if s.Declare && v.Reassigned && v.Name != "_" {
+			name = "mut " + name
+		}
+		names = append(names, name)
+	}
+	if s.Declare {
+		e.line("let (%s) = %s;", tupleItems(names), e.destructureValue(s, valueContext))
+		return
+	}
+	var types []ir.Type
+	switch t := s.Value.Type().(type) {
+	case *ir.Tuple:
+		types = t.Elems
+	case *ir.Group:
+		types = t.Types
+	}
+	promote := false
+	for i, v := range s.Vars {
+		if v.Name != "_" && (v.Type != types[i] || e.storageNames[v] != "" && e.captureNames[v] == "") {
+			promote = true
+		}
+	}
+	if !promote {
+		e.line("(%s) = %s;", tupleItems(names), e.destructureValue(s, valueContext))
+		return
+	}
+	var temps []string
+	for _, v := range s.Vars {
+		if v.Name == "_" {
+			temps = append(temps, "_")
+		} else {
+			temps = append(temps, e.fresh())
+		}
+	}
+	e.line("let (%s) = %s;", tupleItems(temps), e.destructureValue(s, valueContext))
+	for i, v := range s.Vars {
+		if v.Name == "_" {
+			continue
+		}
+		value := temps[i]
+		if v.Type != types[i] {
+			value = e.some + "(" + value + ")"
+		}
+		if n := e.storageNames[v]; n != "" && e.captureNames[v] == "" {
+			e.line("%s.0 = ::std::option::Option::Some(%s);", n, value)
+		} else {
+			e.line("%s = %s;", e.varName(v), value)
+		}
+	}
+}
+
+func (e *emitter) branch(word, l string) {
+	if l == "" && len(e.loopLabels) > 0 {
+		l = e.loopLabels[len(e.loopLabels)-1]
+	}
+	if l == "" {
+		e.line("%s;", word)
+		return
+	}
+	e.exitCode(word, l, "()", ir.Void, "")
+}
+
+func (e *emitter) ifChain(s *ir.If, prefix string) {
+	e.line("%sif %s {", prefix, e.expr(s.Cond, natural))
+	e.stmts(s.Then)
+	switch els := s.Else.(type) {
+	case nil:
+		e.line("}")
+	case *ir.If:
+		e.ifChain(els, "} else ")
+	case *ir.Block:
+		e.line("} else {")
+		e.stmts(els)
+		e.line("}")
+	}
+}
+
+func (e *emitter) print(s *ir.Print) {
+	mac := "print"
+	if s.Stderr {
+		mac = "eprint"
+	}
+	if s.Newline {
+		mac += "ln"
+	}
+	switch a := s.Arg.(type) {
+	case nil:
+		e.line("%s!();", mac)
+	case *ir.Str:
+		e.line("%s!(\"%s\");", mac, fmtLit(a.Value))
+	case *ir.Interp:
+		f, args := e.format(a)
+		e.line("%s!(%s);", mac, strings.Join(append([]string{f}, args...), ", "))
+	default:
+		e.line("%s!(\"{}\", %s);", mac, e.printable(a))
+	}
+}
+
+func (e *emitter) format(in *ir.Interp) (string, []string) {
+	var f strings.Builder
+	var args []string
+	f.WriteByte('"')
+	for _, p := range in.Parts {
+		if p.Expr == nil {
+			f.WriteString(fmtLit(p.Lit))
+			continue
+		}
+		f.WriteString("{}")
+		args = append(args, e.printable(p.Expr))
+	}
+	f.WriteByte('"')
+	return f.String(), args
+}
+
+func (e *emitter) printable(x ir.Expr) string {
+	if ir.IsText(x.Type()) && x.Type() != ir.String {
+		return e.text8(x)
+	}
+	if ir.IsError(x.Type()) {
+		method := e.errorInterface.Methods[0]
+		return e.declarationName(e.errorInterface) + "::" + e.funcName(method) + "(" + e.argument(x, method.Receiver) + ")"
+	}
+	code := e.expr(x, natural)
+	if optional, ok := x.Type().(*ir.Optional); ok {
+		code = "(" + code + ").as_ref()"
+		elem := optional.Elem
+		if inner, ok := elem.(*ir.Optional); ok {
+			code += ".and_then(|v| v.as_ref())"
+			elem = inner.Elem
+		}
+		if elem == ir.UTF {
+			return code + ".map(|v| v.as_utf().text()).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
+		}
+		if ir.IsText(elem) && elem != ir.String {
+			return code + ".map(|v| crate::" + e.textModule + "::Source::text(v)).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
+		}
+		return code + ".map(|v| v.to_string()).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
+	}
+	return code
+}

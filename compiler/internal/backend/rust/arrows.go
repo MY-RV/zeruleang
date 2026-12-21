@@ -460,27 +460,7 @@ func (e *emitter) storedFunction(x ir.Expr, field *ir.Field) string {
 // FnMut or FnOnce. Emit the trait only for signatures cloned in this function.
 func (e *emitter) declareCloneCallbacks(f *ir.Func) {
 	e.cloneCallbacks = map[*ir.Function]string{}
-	ir.Walk(f.Body, func(node any) bool {
-		var t *ir.Function
-		switch x := node.(type) {
-		case *ir.Arrow:
-			if x.CloneCallback {
-				t = x.T
-			}
-		case *ir.FuncRef:
-			if x.CloneCallback {
-				t = x.T
-			}
-		case *ir.VarRef:
-			if x.Var.CloneCallback {
-				t, _ = x.Type().(*ir.Function)
-			}
-		case *ir.Clone:
-			t, _ = x.Type().(*ir.Function)
-		}
-		if t == nil || e.cloneCallbacks[t] != "" {
-			return true
-		}
+	for _, t := range e.cloneSignatures[f.Body] {
 		name := e.fresh("CloneCallback")
 		e.cloneCallbacks[t] = name
 		ps := implementationParams(t)
@@ -505,8 +485,7 @@ func (e *emitter) declareCloneCallbacks(f *ir.Func) {
 		e.line("    fn clone(&self) -> Self { %s::duplicate(&**self) }", name)
 		e.line("}")
 		e.ind--
-		return true
-	})
+	}
 }
 func (e *emitter) cloneCallbackType(f *ir.Function) string {
 	args := []string{"'_"}

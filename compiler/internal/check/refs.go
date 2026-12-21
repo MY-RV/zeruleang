@@ -1,9 +1,6 @@
 package check
 
 import (
-	"slices"
-	"strings"
-
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
@@ -97,7 +94,7 @@ func (c *checker) refCall(call *syntax.Call) ir.Expr {
 		c.errf(call.Pos, "todavía no: convertir una pieza en llave; comparte el dueño con ref(x) y usa lock(x.pieza), o copia la pieza con clone")
 		return bad
 	}
-	return &ir.RefNew{X: c.consume(x, "ref", call.Pos), T: r, Create: true}
+	return &ir.RefNew{X: c.consume(x, transferPurpose{kind: moveRef}, call.Pos), T: r, Create: true}
 }
 func (c *checker) sharedAccess(x ir.Expr, p syntax.Pos) *ir.SharedAccess {
 	r := x.Type().(*ir.Ref)
@@ -116,116 +113,7 @@ func sharedAccessOf(x ir.Expr) *ir.SharedAccess {
 	}
 	return nil
 }
-func (c *checker) hasLock(a *ir.SharedAccess) bool {
-	_, p := place(a)
-	for _, l := range c.locks {
-		_, lp := place(l)
-		if ir.SameSharedKey(a.Key, l.Key) && (lp == "" || lp == p || strings.HasPrefix(p, lp+".")) {
-			return true
-		}
-	}
-	return false
-}
-func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr {
-	target, options := s.X, s.Options
-	if tuple, ok := unparen(target).(*syntax.TupleExpr); ok && options == nil && len(tuple.Elems) == 2 {
-		// Un espacio declarado también servía como opciones en lock(x, opciones).
-		if _, bound := c.groupBinding(tuple.Elems[1]); bound {
-			target, options = tuple.Elems[0], tuple.Elems[1]
-		}
-	}
-	targets := []syntax.Expr{target}
-	if tuple, ok := unparen(target).(*syntax.TupleExpr); ok {
-		targets = tuple.Elems
-	}
-	invalidHeader := false
-	if s.As != nil {
-		c.errf(s.As.Pos, "todavía no: extraer el token o la llave con as {…} en lock")
-		invalidHeader = true
-	}
-	for i, target := range targets {
-		switch x := unparen(target).(type) {
-		case *syntax.GroupLit, *syntax.BraceValue:
-			if i == len(targets)-1 && len(targets) > 2 {
-				c.errf(x.ExprPos(), "con varios destinos, van en su propia tupla: lock((a, b), opciones)")
-			} else {
-				c.errf(x.ExprPos(), "las opciones de lock van al final, en (destinos, opciones)")
-			}
-			invalidHeader = true
-		case *syntax.LockDestructure:
-			c.expr(x, ir.Invalid)
-			invalidHeader = true
-		}
-	}
-	for _, field := range c.optionFields(options) {
-		switch field.Name {
-		case "entry", "token":
-			c.errf(field.Pos, "todavía no: la opción %s de lock", field.Name)
-			invalidHeader = true
-		default:
-			c.errf(field.Pos, "opción desconocida %s; quita la opción", field.Name)
-		}
-	}
-	if invalidHeader {
-		return bad
-	}
 
-	var accesses []*ir.SharedAccess
-	for _, target := range targets {
-		x := c.expr(target, ir.Invalid)
-		a := sharedAccessOf(x)
-		if _, ok := x.Type().(*ir.Ref); ok {
-			a = c.sharedAccess(x, target.ExprPos())
-		}
-		if a == nil {
-			if x.Type().Kind() == ir.KTuple {
-				c.errf(target.ExprPos(), "lock necesita una tupla literal; escribe las piezas dentro de lock")
-			} else {
-				c.errf(target.ExprPos(), "lock necesita una llave ref o una pieza compartida; usa ref(x)")
-			}
-			continue
-		}
-		c.capturePlace(a, "")
-		accesses = append(accesses, a)
-	}
-	if len(accesses) != len(targets) {
-		return bad
-	}
-	if result, ok := want.(*ir.Result); ok {
-		want = result.Elem
-	} else if pairType(want) {
-		want = want.(*ir.Tuple).Elems[0].(*ir.Optional).Elem
-	}
-	if s.Type != nil {
-		want = c.resolveType(s.Type)
-	}
-
-	old := c.locks
-	c.locks = append(append([]*ir.SharedAccess{}, old...), accesses...)
-	defer func() { c.locks = old }()
-	failed := c.st.copy()
-	out := &ir.Lock{Accesses: accesses, Line: s.Pos.Line, Col: s.Pos.Col, T: ir.Void, Value: value}
-	if value {
-		b := *s.Body
-		b.Label = s.Label
-		result := c.blockValue(&syntax.BlockExpr{Pos: s.Pos, Body: &b}, want, false).(*ir.BlockExpr)
-		out.Body, out.Label, out.T = result.Body, result.Label, result.T
-	} else {
-		if s.Label != "" {
-			ctx := c.returnContext(s.Label, ir.Invalid, false, false, s.Pos)
-			out.Body = c.block(s.Body)
-			c.finishValue(ctx, out.Body, ir.Invalid, s.Pos, "el lock puede terminar sin valor", true)
-			c.closeReturn(ctx)
-			out.Label, out.T = ctx.label, ctx.want
-			out.Value = ctx.want != ir.Void
-		} else {
-			out.Body = c.block(s.Body)
-		}
-	}
-	// A failed acquisition leaves all of the body's effects unapplied.
-	c.st = merge(failed, c.st)
-	return out
-}
 func (c *checker) sharedAssign(s *syntax.AssignStmt, a *ir.SharedAccess) ir.Stmt {
 	c.fieldReassignment(a, s.Pos)
 	op := assignOps[s.Op]
@@ -236,89 +124,9 @@ func (c *checker) sharedAssign(s *syntax.AssignStmt, a *ir.SharedAccess) ir.Stmt
 	}
 	val = c.compoundValue(a.Type(), op, val, s.Pos)
 	if op == "=" {
-		val = c.consume(val, "la pieza compartida", s.Pos)
+		val = c.consume(val, transferPurpose{kind: moveSharedPiece}, s.Pos)
 	}
 	return &ir.SharedAssign{Target: a, Op: op, Value: val}
-}
-func (c *checker) checkSharedWaits(waits func(any) bool) {
-	for _, fn := range append(append([]*ir.Func{}, c.module.Funcs...), c.module.Defaults...) {
-		aliases := map[*ir.Var]*ir.Var{}
-		ir.Walk(fn.Body, func(node any) bool {
-			if let, ok := node.(*ir.Let); ok {
-				if alias, ok := let.Value.(*ir.RefNew); ok && !alias.Create {
-					if key, ok := alias.X.(*ir.VarRef); ok {
-						aliases[let.Var] = key.Var
-					}
-				}
-			}
-			return true
-		})
-		var canonical func(ir.Expr) ir.Expr
-		canonical = func(key ir.Expr) ir.Expr {
-			switch x := key.(type) {
-			case *ir.VarRef:
-				source := x.Var
-				for aliases[source] != nil {
-					source = aliases[source]
-				}
-				return &ir.VarRef{Var: source}
-			case *ir.RefNew:
-				if !x.Create {
-					return canonical(x.X)
-				}
-			case *ir.SharedAccess:
-				copy := *x
-				copy.Key = canonical(x.Key)
-				return &copy
-			}
-			return key
-		}
-		ir.Walk(fn.Body, func(node any) bool {
-			if l, ok := node.(*ir.Lock); ok {
-				pos := syntax.Pos{Line: l.Line, Col: l.Col}
-				for i, a := range l.Accesses {
-					key := canonical(a.Key)
-					for _, b := range l.Accesses[:i] {
-						if ir.SameSharedKey(key, canonical(b.Key)) && slices.Equal(a.Fields, b.Fields) {
-							c.errf(pos, "lock repite una pieza; escribe cada pieza una vez")
-							break
-						}
-					}
-				}
-				if waits(l.Body) {
-					c.errf(pos, "dentro de lock nada puede esperar; espera antes de tomar el candado")
-					return false
-				}
-			}
-			switch node.(type) {
-			case *ir.BlockExpr, *ir.Checked:
-				return true
-			case ir.Expr, *ir.SharedAssign, *ir.FieldAssign, *ir.IndexAssign, *ir.Print:
-				if _, ok := node.(*ir.Task); ok {
-					return true
-				}
-				if !ir.Waits(node) {
-					return true
-				}
-				var access *ir.SharedAccess
-				ir.Walk(node, func(n any) bool {
-					switch n.(type) {
-					case *ir.Task, *ir.Arrow, *ir.Lock:
-						return false
-					}
-					if a, ok := n.(*ir.SharedAccess); ok {
-						access = a
-					}
-					return true
-				})
-				if access != nil {
-					c.errf(syntax.Pos{Line: access.Line, Col: access.Col}, "un acceso compartido no puede esperar con el candado activo; espera primero y guarda el resultado")
-					return false
-				}
-			}
-			return true
-		})
-	}
 }
 
 func sharedContent(t ir.Type) ir.Type {

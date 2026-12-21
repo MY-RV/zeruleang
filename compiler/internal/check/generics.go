@@ -266,6 +266,15 @@ func (c *checker) resolveBounds() {
 					if len(bound.Args) > 0 {
 						c.errf(bound.Pos, "%s no recibe argumentos de tipo", bound.Name)
 					}
+				} else if name == "Integer" || !global && c.aliases[name] != nil {
+					b.List = c.resolveTypeList(name)
+					if b.List == nil {
+						c.errf(bound.Pos, "%s no es una lista de tipos; usa type %s = A | B sin literales", bound.Name, name)
+						continue
+					}
+					if len(bound.Args) > 0 {
+						c.errf(bound.Pos, "%s no recibe tipos", bound.Name)
+					}
 				} else {
 					switch name {
 					case "Utf":
@@ -290,12 +299,40 @@ func (c *checker) resolveBounds() {
 		}
 	}
 }
+
+func (c *checker) resolveTypeList(name string) *ir.TypeList {
+	if name == "Integer" {
+		return c.integerList
+	}
+	a := c.aliases[name]
+	prior := a.owner.typeParams
+	a.owner.typeParams = nil
+	t := a.owner.resolveAlias(a)
+	a.owner.typeParams = prior
+	u, ok := t.(*ir.Union)
+	if !ok {
+		return nil
+	}
+	if u.TypeList != nil {
+		return u.TypeList
+	}
+	list := &ir.TypeList{Name: a.decl.Name, Module: u.Module}
+	for _, member := range u.Members {
+		if member.Literal != nil {
+			return nil
+		}
+		list.Members = append(list.Members, member.Type)
+	}
+	u.TypeList = list
+	return list
+}
+
 func (c *checker) functionTypes(fn *ir.Func) map[string]*ir.TypeParam {
 	ps := map[string]*ir.TypeParam{}
 	for _, p := range fn.ReceiverParams {
 		ps[p.Name] = p
 	}
-	if st, ok := fn.Owner.(*ir.Struct); ok {
+	if st, ok := fn.Owner.(*ir.Struct); ok && !fn.ConditionalReceiver {
 		if st.Base != nil {
 			st = st.Base
 		}
@@ -350,6 +387,12 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 			continue
 		}
 		for _, b := range tp.Constraints {
+			if b.List != nil {
+				if !b.List.Admits(t) {
+					c.errf(p, "%s no cumple %s; usa un tipo de la lista", t, b.Name)
+				}
+				continue
+			}
 			if (b.Name == "Iterator" || b.Name == "Iterable") && c.waitingIterator(t, b.Name == "Iterable") {
 				c.errf(p, "todavía no: iterador que espera como constraint; recibe Yield<T> directamente")
 				continue
@@ -421,6 +464,7 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 		}
 	}
 }
+
 func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 	switch p := pattern.(type) {
 	case *ir.Tuple:

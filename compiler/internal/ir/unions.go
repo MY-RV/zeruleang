@@ -8,9 +8,91 @@ type UnionMember struct {
 	Literal Expr
 }
 type Union struct {
+	Name     string
+	Module   *Module
+	Members  []UnionMember
+	TypeList *TypeList
+}
+
+// TypeList is the exact set of types admitted by a named union constraint.
+type TypeList struct {
 	Name    string
 	Module  *Module
-	Members []UnionMember
+	Members []Type
+	Methods []*TypeListMethod
+}
+
+type TypeListMethod struct {
+	Signature       *Func
+	Implementations []*Func // aligned with the members of the list
+}
+
+func (l *TypeList) Contains(t Type) bool {
+	for _, member := range l.Members {
+		if member == t {
+			return true
+		}
+	}
+	return false
+}
+
+func (l *TypeList) Admits(t Type) bool {
+	if param, ok := t.(*TypeParam); ok {
+		members := param.ListMembers()
+		if members == nil {
+			return false
+		}
+		for _, member := range members {
+			if !l.Contains(member) {
+				return false
+			}
+		}
+		return true
+	}
+	return l.Contains(t)
+}
+
+// ListMembers is nil when the parameter has no list constraint.
+func (t *TypeParam) ListMembers() []Type {
+	var members []Type
+	for _, c := range t.Constraints {
+		if c.List == nil {
+			continue
+		}
+		if members == nil {
+			members = append([]Type{}, c.List.Members...)
+			continue
+		}
+		kept := members[:0]
+		for _, member := range members {
+			if c.List.Contains(member) {
+				kept = append(kept, member)
+			}
+		}
+		members = kept
+	}
+	return members
+}
+
+func TypeListSupports(members []Type, name string) bool {
+	if len(members) == 0 {
+		return false
+	}
+	for _, t := range members {
+		switch name {
+		case "Ordered":
+			if !IsNumeric(t) && t != String {
+				return false
+			}
+		case "Equatable", "Stringable":
+			if !IsPrimitive(t) || IsText(t) && t != String {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func (*Union) Kind() Kind { return KUnion }

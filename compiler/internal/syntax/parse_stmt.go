@@ -1,0 +1,475 @@
+package syntax
+
+import "strings"
+
+// Bloques, sentencias y constructos de control.
+
+func (ps *parser) block() *Block {
+	b := &Block{Pos: ps.expect(LBRACE).Pos}
+	for {
+		ps.skipNewlines()
+		if ps.at(RBRACE) || ps.at(EOF) {
+			break
+		}
+		if ps.atAttr() {
+			ps.misplacedAttrs = append(ps.misplacedAttrs, ps.attrs()...)
+			continue
+		}
+		start := ps.p
+		ps.guard(func() {
+			s := ps.stmt()
+			b.Stmts = append(b.Stmts, s)
+			if !ps.at(NEWLINE) && !ps.at(RBRACE) {
+				t := ps.tok()
+				ps.fail(t.Pos, "esperaba fin de línea, encontré %s", describe(t))
+			}
+		})
+		if ps.p == start {
+			ps.next()
+		}
+	}
+	if ps.at(EOF) {
+		b.End = ps.tok().Pos
+		*ps.errs = append(*ps.errs, Error{Pos: b.End, Msg: "esperaba '}', encontré fin de archivo"})
+		return b
+	}
+	b.End = ps.expect(RBRACE).Pos
+	b.Rescue = ps.rescue()
+	return b
+}
+
+func (ps *parser) stmt() Stmt {
+	t := ps.tok()
+	if (ps.at(LPAREN) || ps.at(IDENT) && ps.peek(1) == COMMA) && ps.looksTupleDestructure() {
+		m := &MultiStmt{Pos: t.Pos}
+		for {
+			m.Patterns = append(m.Patterns, ps.tuplePattern())
+			if !ps.at(COMMA) {
+				break
+			}
+			ps.next()
+		}
+		if len(m.Patterns) == 1 && len(m.Patterns[0].Elems) != 0 {
+			m.Patterns = m.Patterns[0].Elems
+		}
+		m.Define = ps.at(DEFINE)
+		if m.Define {
+			ps.next()
+		} else {
+			ps.expect(ASSIGN)
+		}
+		m.Value = ps.expr()
+		flat := true
+		for _, p := range m.Patterns {
+			flat = flat && len(p.Elems) == 0
+		}
+		if flat {
+			for _, p := range m.Patterns {
+				m.Names = append(m.Names, p.Name)
+			}
+			m.Patterns = nil
+		}
+		return m
+	}
+	switch t.Kind {
+	case MATCH:
+		return ps.switchExpr()
+	case IF:
+		return ps.ifStmt()
+	case FOR:
+		return ps.forStmt()
+	case YIELD:
+		ps.next()
+		return &YieldStmt{Pos: t.Pos, Value: ps.expr()}
+	case RETURN:
+		ps.next()
+		r := &ReturnStmt{Pos: t.Pos, Label: t.Label, Function: t.HasLabel && t.Label == ""}
+		if !ps.at(NEWLINE) && !ps.at(RBRACE) {
+			r.Value = ps.expr()
+			if b, ok := r.Value.(*BraceValue); ok {
+				b.Loose = true
+			}
+			if ps.at(COMMA) {
+				tup := &TupleExpr{Pos: r.Value.ExprPos(), Elems: []Expr{r.Value}}
+				for ps.at(COMMA) {
+					ps.next()
+					tup.Elems = append(tup.Elems, ps.expr())
+				}
+				r.Value = tup
+			}
+		}
+		return r
+	case BREAK, CONTINUE:
+		ps.next()
+		s := &BranchStmt{Pos: t.Pos, Tok: t.Kind, Label: t.Label}
+		if ps.at(HASH) {
+			ps.next()
+			s.Label = ps.expect(IDENT).Text
+		}
+		return s
+	case DEFER:
+		ps.next()
+		s := &DeferStmt{Pos: t.Pos, Label: t.Label, Function: t.HasLabel && t.Label == ""}
+		if ps.at(IDENT) {
+			call, ok := ps.postfix(ps.primary()).(*Call)
+			if !ok {
+				ps.fail(t.Pos, "defer necesita un bloque o una llamada")
+			}
+			s.Call, s.Rescue = call, ps.rescue()
+		} else {
+			ps.noBehaviorArrow("defer")
+			s.Body = ps.branchBlock()
+		}
+		return s
+	case HASH:
+		ps.next()
+		name := ps.expect(IDENT).Text
+		b := ps.block()
+		b.Label = name
+		return b
+	case LBRACE:
+		if ps.groupDestructure() {
+			m := &MultiStmt{Pos: t.Pos, Group: true}
+			ps.next()
+			ps.skipNewlines()
+			for !ps.at(RBRACE) {
+				m.Names = append(m.Names, ps.expect(IDENT))
+				if ps.at(COMMA) {
+					ps.next()
+					ps.skipNewlines()
+				} else {
+					break
+				}
+			}
+			ps.expect(RBRACE)
+			if ps.at(DEFINE) {
+				m.Define = true
+				ps.next()
+			} else {
+				ps.expect(ASSIGN)
+			}
+			m.Value = ps.expr()
+			return m
+		}
+		return ps.block()
+	case IDENT:
+		if t.Text == "switch" && ps.tokIsLegacySwitchHeader() {
+			ps.legacySwitchAt(t.Pos)
+		}
+		switch {
+		case ps.peek(1) == NOT && (ps.peek(2) == DEFINE || ps.peek(2) == COLON):
+			return ps.decl()
+		case ps.peek(1) == DEFINE || (ps.peek(1) == COLON && !(ps.peek(2) == IDENT && ps.peek(3) == LPAREN)):
+			return ps.decl()
+		case ps.peek(1) == COMMA:
+			m := &MultiStmt{Pos: t.Pos}
+			m.Names = append(m.Names, ps.next())
+			for ps.at(COMMA) {
+				ps.next()
+				if ps.at(LPAREN) {
+					ps.fail(ps.tok().Pos, "todavía no: destructuring anidado")
+				}
+				m.Names = append(m.Names, ps.expect(IDENT))
+			}
+			if ps.at(DEFINE) {
+				m.Define = true
+				ps.next()
+			} else {
+				ps.expect(ASSIGN)
+			}
+			m.Value = ps.expr()
+			return m
+		}
+	}
+	x := ps.expr()
+	switch ps.tok().Kind {
+	case ASSIGN, ADD_ASSIGN, SUB_ASSIGN, MUL_ASSIGN, QUO_ASSIGN, REM_ASSIGN, AND_ASSIGN, OR_ASSIGN, XOR_ASSIGN, SHL_ASSIGN, SHR_ASSIGN:
+		op := ps.next()
+		return &AssignStmt{Pos: op.Pos, Target: x, Op: op.Kind, Value: ps.expr()}
+	}
+	return &ExprStmt{Pos: t.Pos, X: x}
+}
+
+func (ps *parser) decl() *DeclStmt {
+	name := ps.next()
+	d := &DeclStmt{Pos: name.Pos, Name: name.Text}
+	if ps.at(NOT) {
+		ps.next()
+		d.Fixed = true
+	}
+	if ps.at(COLON) {
+		ps.next()
+		d.Type = ps.typeExpr()
+		if !ps.at(ASSIGN) {
+			return d
+		}
+		ps.next()
+	} else {
+		ps.expect(DEFINE)
+	}
+	d.Value = ps.expr()
+	if b, ok := d.Value.(*BraceValue); ok {
+		b.Loose = true
+	}
+	return d
+}
+
+func (ps *parser) ifStmt() *IfStmt {
+	t := ps.next()
+	s := &IfStmt{Pos: t.Pos, Label: t.Label}
+	s.Cond = ps.headExpr()
+	s.Type = ps.blockType()
+	s.Then = ps.flowBody()
+	switch {
+	case ps.afterNewlines(ELIF):
+		ps.skipNewlines()
+		s.Else = ps.ifStmt() // elif se lee como if
+	case ps.afterNewlines(ELSE):
+		ps.skipNewlines()
+		tag := ps.next().Label
+		if ps.at(IF) {
+			ps.fail(ps.tok().Pos, "en zerulean es 'elif', no 'else if'")
+		}
+		b := ps.flowBody()
+		b.Label = tag
+		s.Else = b
+	}
+	s.Rescue = ps.rescue()
+	if s.Then.Rescue != nil && s.Else == nil {
+		s.Rescue = s.Then.Rescue
+		s.Then.Rescue = nil
+	}
+	if b, ok := s.Else.(*Block); ok && b.Rescue != nil {
+		s.Rescue = b.Rescue
+		b.Rescue = nil
+	}
+	return s
+}
+
+func (ps *parser) forStmt() *ForStmt {
+	t := ps.next()
+	s := &ForStmt{Pos: t.Pos, Label: t.Label}
+	if ps.at(HASH) {
+		ps.next()
+		s.Label = ps.expect(IDENT).Text
+	}
+	paren := ps.at(LPAREN) && (ps.peek(1) == RPAREN || ps.peek(1) == IDENT && (ps.peek(2) == IN || ps.peek(2) == COMMA))
+	if paren {
+		ps.next()
+	}
+	switch {
+	case ps.at(LBRACE) || ps.at(RPAREN) || ps.at(ARROW) || ps.at(COLON) || ps.at(CHECKED) || ps.at(IF) || ps.at(FOR) || ps.at(ASYNC) || ps.at(THREAD):
+		s.Kind = ForInfinite
+	case ps.at(IDENT) && ps.peek(1) == IN:
+		s.Kind = ForIn
+		s.Value = ps.next().Text
+		ps.next()
+		s.Iter = ps.headExpr()
+	case ps.at(IDENT) && ps.peek(1) == COMMA && ps.peek(2) == IDENT && ps.peek(3) == IN:
+		s.Kind = ForIn
+		s.Key = ps.next().Text
+		ps.next()
+		s.Value = ps.next().Text
+		ps.next()
+		s.Iter = ps.headExpr()
+	default:
+		s.Kind = ForCond
+		s.Cond = ps.headExpr()
+	}
+	if paren {
+		ps.expect(RPAREN)
+	}
+	s.Type = ps.blockType()
+	s.Body = ps.flowBody()
+	return s
+}
+
+func (ps *parser) switchExpr() *SwitchExpr {
+	t := ps.expect(MATCH)
+	x := &SwitchExpr{Pos: t.Pos, Label: t.Label}
+	x.Subject = ps.headExpr()
+	x.Type = ps.blockType()
+	ps.expect(LBRACE)
+	ps.skipNewlines()
+	oldLit, oldMiddle := ps.noStructLit, ps.ternaryMiddle
+	ps.noStructLit, ps.ternaryMiddle = false, false
+	defer func() { ps.noStructLit, ps.ternaryMiddle = oldLit, oldMiddle }()
+	for !ps.at(RBRACE) && !ps.at(EOF) {
+		b := &SwitchBranch{Pos: ps.tok().Pos}
+		if ps.at(ELSE) {
+			ps.next()
+			b.Else = true
+		} else {
+			if ps.typedBranch() {
+				*ps.errs = append(*ps.errs, Error{Pos: b.Pos, Msg: "la rama de tipo conserva el nombre del valor; quita el nombre y los dos puntos"})
+				ps.next()
+				ps.next()
+			}
+			b.Keys = append(b.Keys, ps.switchKey())
+			for ps.at(COMMA) {
+				ps.next()
+				ps.skipNewlines()
+				b.Keys = append(b.Keys, ps.switchKey())
+			}
+		}
+		ps.expect(ARROW)
+		if ps.at(LBRACE) {
+			b.Body = ps.block()
+		} else {
+			b.Value = ps.expr()
+		}
+		x.Branches = append(x.Branches, b)
+		if ps.at(COMMA) {
+			ps.next()
+		} else if !ps.at(NEWLINE) && !ps.at(RBRACE) {
+			ps.fail(ps.tok().Pos, "separa las ramas con fin de línea o ;")
+		}
+		ps.skipNewlines()
+	}
+	ps.expect(RBRACE)
+	x.Rescue = ps.rescue()
+	return x
+}
+
+func (ps *parser) rescue() *Rescue {
+	if !ps.afterNewlines(RESCUE) {
+		return nil
+	}
+	ps.skipNewlines()
+	t := ps.next()
+	name := "_"
+	if ps.at(LPAREN) {
+		ps.next()
+		name = ps.expect(IDENT).Text
+		ps.expect(RPAREN)
+	}
+	return &Rescue{Pos: t.Pos, Name: name, Body: ps.branchBlock()}
+}
+func (ps *parser) behaviorOptions() Expr {
+	ps.expect(LPAREN)
+	var options Expr
+	if ps.at(LBRACE) {
+		options = ps.groupLit()
+	} else {
+		options = ps.expr()
+	}
+	ps.expect(RPAREN)
+	return options
+}
+
+func (ps *parser) bodyExpr() Expr {
+	x := ps.expr()
+	if ps.at(COMMA) {
+		t := &TupleExpr{Pos: x.ExprPos(), Elems: []Expr{x}}
+		for ps.at(COMMA) {
+			ps.next()
+			t.Elems = append(t.Elems, ps.expr())
+		}
+		x = t
+	}
+	return x
+}
+
+// noBehaviorArrow: los bloques de comportamiento (async, thread, defer, lock, checked) no llevan
+// `=> expr`: su body es un bloque `{ … }` o una composición (Minor 2026-12-08).
+func (ps *parser) noBehaviorArrow(word string) {
+	if ps.at(ARROW) {
+		ps.fail(ps.tok().Pos, "%s no lleva =>: escribe %s f(…) o %s { … }", word, word, word)
+	}
+}
+
+// Flow headers compose with other headers, but direct calls need explicit syntax.
+func (ps *parser) flowBody() *Block {
+	switch ps.tok().Kind {
+	case LBRACE, ARROW, IF, FOR, MATCH, ASYNC, THREAD, CHECKED, UNSAFE, LOCK, DEFER:
+		return ps.branchBlock()
+	}
+	start := ps.p
+	pos := ps.tok().Pos
+	ps.postfix(ps.primary())
+	var call strings.Builder
+	for _, token := range ps.toks[start:ps.p] {
+		call.WriteString(token.Text)
+	}
+	ps.fail(pos, "usa { %s } o => %s", call.String(), call.String())
+	return nil
+}
+
+func (ps *parser) branchBlock() *Block {
+	if ps.at(LBRACE) {
+		return ps.block()
+	}
+	if ps.at(ARROW) {
+		ps.next()
+		if ps.at(LBRACE) {
+			return ps.block()
+		}
+		x := ps.bodyExpr()
+		b := &Block{Arrow: true, Pos: x.ExprPos(), End: x.ExprPos(), Stmts: []Stmt{&ReturnStmt{Pos: x.ExprPos(), Value: x}}}
+		b.Rescue = ps.rescue()
+		return b
+	}
+	t := ps.tok()
+	var st Stmt
+	switch t.Kind {
+	case IF:
+		st = ps.ifStmt()
+	case FOR:
+		st = ps.forStmt()
+	case MATCH:
+		st = ps.switchExpr()
+	case DEFER, LOCK:
+		st = ps.stmt()
+	default:
+		x := ps.postfix(ps.primary())
+		switch x.(type) {
+		case *Call, *CheckedExpr, *UnsafeExpr, *TaskExpr, *BlockExpr:
+		default:
+			ps.fail(t.Pos, "el body necesita un bloque, una llamada o => expresión")
+		}
+		if _, ok := x.(*Call); ok {
+			if rescue := ps.rescue(); rescue != nil {
+				x = &BlockExpr{Pos: t.Pos, Body: &Block{Pos: t.Pos, End: t.Pos, Rescue: rescue, Stmts: []Stmt{&ReturnStmt{Pos: t.Pos, Value: x}}}}
+			}
+		}
+		st = &ReturnStmt{Pos: t.Pos, Value: x, Composed: true}
+	}
+	return &Block{Pos: t.Pos, End: t.Pos, Stmts: []Stmt{st}}
+}
+func (ps *parser) looksTupleDestructure() bool {
+	depth := 0
+	for i := ps.p; i < len(ps.toks); i++ {
+		switch ps.toks[i].Kind {
+		case LPAREN:
+			depth++
+		case RPAREN:
+			depth--
+			if depth < 0 {
+				return false
+			}
+		case DEFINE, ASSIGN:
+			return depth == 0
+		case IDENT, COMMA:
+		default:
+			return false
+		}
+	}
+	return false
+}
+func (ps *parser) tuplePattern() *TuplePattern {
+	p := &TuplePattern{}
+	if !ps.at(LPAREN) {
+		p.Name = ps.expect(IDENT)
+		return p
+	}
+	ps.next()
+	for {
+		p.Elems = append(p.Elems, ps.tuplePattern())
+		if !ps.at(COMMA) {
+			break
+		}
+		ps.next()
+	}
+	ps.expect(RPAREN)
+	return p
+}

@@ -8,72 +8,21 @@ import (
 
 var oldTextNames = map[string]string{"trim_start": "trimStart", "trim_end": "trimEnd", "to_uppercase": "toUpper", "to_lowercase": "toLower", "starts_with": "startsWith", "ends_with": "endsWith", "is_empty": "isEmpty"}
 
-func stringMethodType(name string, receiver ir.Type) ir.Type {
-	if receiver == ir.UTF {
-		switch name {
-		case "trim", "split", "replace", "toUpper", "toLower", "rune", "toRune":
-		default:
-			return nil
-		}
-	}
-	switch name {
-	case "trim", "trimStart", "trimEnd", "toUpper", "toLower", "replace":
-		return receiver
-	case "startsWith", "endsWith", "isEmpty":
-		return ir.Bool
-	case "len", "cap":
-		return ir.Usize
-	case "split":
-		return ir.ArrayOf(receiver)
-	case "push", "reserve", "clear":
-		return ir.Void
-	case "pop":
-		return ir.Rune
-	case "tryPop":
-		return ir.ResultOf(ir.Rune)
-	case "byte", "toByte":
-		return ir.ArrayOf(ir.U8)
-	case "rune":
-		return ir.TextRunes
-	case "toRune":
-		return ir.ArrayOf(ir.Rune)
-	}
-	return nil
-}
-
-func mutatesText(name string) bool {
-	switch name {
-	case "push", "pop", "tryPop", "clear", "reserve":
-		return true
-	}
-	return false
-}
-
 func (c *checker) checkUTFExclusive(x ir.Expr, pos syntax.Pos) {
 	if value, ok := x.(*ir.InterfaceValue); ok && value.Interface == ir.UTF {
 		c.errf(pos, "todavía no: presta &UTF desde una variable UTF")
 	}
 }
 
-func textConversionType(name string) ir.Type {
-	switch name {
-	case "toUtf8", "toText":
-		return ir.String
-	case "toUtf16":
-		return ir.Utf16
-	case "toUtf32":
-		return ir.Utf32
-	}
-	return ir.Invalid
-}
 func (c *checker) textConvert(call *syntax.Call, sel *syntax.Selector) ir.Expr {
-	target := textConversionType(sel.Name)
-	if target == ir.Invalid {
+	method := lookupBuiltinInFamily(builtinTextNamespace, ir.UTF, sel.Name)
+	target := method.returnType(ir.UTF)
+	if target == nil {
 		c.errf(sel.Pos, "Text no tiene la conversión %s", sel.Name)
 		return bad
 	}
-	if len(call.Args) != 1 {
-		c.errf(call.Pos, "%s pide 1 argumento", sel.Name)
+	if len(call.Args) != len(method.params) {
+		c.errf(call.Pos, "%s pide %d argumento", sel.Name, len(method.params))
 		return bad
 	}
 	x := c.readShared(c.expr(call.Args[0], ir.Invalid), call.Args[0].ExprPos())
@@ -128,7 +77,9 @@ func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 		c.errf(sel.Pos, "usa %s", hint)
 		return bad
 	}
-	t := stringMethodType(sel.Name, x.Type())
+	// The selector has already been recognized using its text type hint.
+	method := lookupBuiltinInFamily(builtinText, x.Type(), sel.Name)
+	t := method.returnType(x.Type())
 	if t == nil {
 		if sel.Name == "grph" || sel.Name == "toGrph" {
 			c.errf(sel.Pos, "grafemas después de v0")
@@ -141,18 +92,13 @@ func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 		c.errf(sel.Pos, "%s necesita una codificación concreta; convierte con Text:toUtf8, Text:toUtf16 o Text:toUtf32", sel.Name)
 		return bad
 	}
-	n := 0
-	switch sel.Name {
-	case "startsWith", "endsWith", "split", "reserve":
-		n = 1
-	case "replace":
-		n = 2
-	}
-	if sel.Name != "push" && len(e.Args) != n {
+	n := len(method.params)
+	variadic := method.variadic != nil
+	if len(e.Args) < n || !variadic && len(e.Args) != n {
 		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", sel.Name, n, len(e.Args))
 		return bad
 	}
-	mut := mutatesText(sel.Name)
+	mut := method.mode == "&"
 	if mut || sel.Name == "cap" {
 		if !c.textCapability(x, sel.Pos) {
 			return bad
@@ -161,11 +107,11 @@ func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 			c.mutable(x, sel.Pos)
 		}
 	}
-	out := &ir.StringCall{Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}, X: x, Name: sel.Name, T: t, View: strings.HasPrefix(sel.Name, "trim") || sel.Name == "byte"}
+	out := &ir.StringCall{Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}, X: x, Name: sel.Name, T: t, View: method.view}
 
 	defer c.hold(x)()
-	for _, a := range e.Args {
-		if spread, ok := a.(*syntax.Spread); ok && sel.Name == "push" {
+	for i, a := range e.Args {
+		if spread, ok := a.(*syntax.Spread); ok && i >= n {
 			hint := ir.Invalid
 			if literal, ok := unparen(spread.X).(*syntax.ArrayLit); ok {
 				contextual := true
@@ -188,13 +134,15 @@ func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 			out.Args = append(out.Args, &ir.Clone{X: v})
 			continue
 		}
-		want := x.Type()
-		if sel.Name == "reserve" {
-			want = ir.Usize
+		var want ir.Type
+		if i < n {
+			want = method.params[i](x.Type())
+		} else {
+			want = method.variadic(x.Type())
 		}
 		v := c.expr(a, want)
 		if ir.IsText(want) && ir.IsText(v.Type()) {
-			if sel.Name == "push" {
+			if i >= n {
 				c.textMix(want, v.Type(), a.ExprPos())
 			}
 		} else {

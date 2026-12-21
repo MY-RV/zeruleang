@@ -39,7 +39,7 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 	defer func() { c.loans = c.loans[:loanCount] }()
 	switch mode {
 	case "*":
-		x = c.consumeCall(x, sel.Name+"()", sel.Pos)
+		x = c.consume(x, callArgument(sel.Name), sel.Pos)
 	case "&":
 		if root(x) != nil {
 			c.mutable(&ir.Unwrap{X: x}, sel.Pos)
@@ -81,20 +81,12 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 }
 
 func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
-	if t.Kind() == ir.KArray && name == "sort" && c.iterableExtension(t, name) {
-		return "&"
+	extension := builtinIterableExtensions[name]
+	if extension.optionalArrayMode != "" && t.Kind() == ir.KArray && c.iterableExtension(t, name) {
+		return extension.optionalArrayMode
 	}
-	if a, ok := t.(*ir.Array); ok && arrayMethodType(name, a) != nil {
-		if name != "len" && name != "cap" && name != "toArray" {
-			return "&"
-		}
-		return ""
-	}
-	if ir.IsText(t) && stringMethodType(name, t) != nil {
-		if mutatesText(name) {
-			return "&"
-		}
-		return ""
+	if family, method := lookupBuiltinMethod(t, name); family.isArray() || family == builtinText {
+		return method.mode
 	}
 	if fn := c.method(t, name, false); fn != nil {
 		return fn.Receiver.Mode
@@ -102,10 +94,10 @@ func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
 	if _, ok := t.(*ir.Async); ok && name == "result" {
 		return "*"
 	}
-	if name == "sort" && ir.LazyCursorElem(t) != nil && c.iterableExtension(t, name) {
-		return "*"
+	if extension.optionalCursorMode != "" && ir.LazyCursorElem(t) != nil && c.iterableExtension(t, name) {
+		return extension.optionalCursorMode
 	}
-	if iterableMethod(name) {
+	if extension.result != nil {
 		if fn := c.method(t, "[iterator]", false); fn != nil {
 			return fn.Receiver.Mode
 		}
@@ -119,25 +111,25 @@ func (c *checker) optionalCallHint(call *syntax.Call, sel *syntax.Selector, expl
 		owner = o.Elem
 	}
 	var t ir.Type
-	switch a := owner.(type) {
-	case *ir.Array:
-		t = arrayMethodType(sel.Name, a)
-	case *ir.Struct:
-		if f := a.FieldByName(sel.Name); f != nil {
+	family, method := lookupBuiltinMethod(owner, sel.Name)
+	if family.isArray() || family == builtinText {
+		t = method.result(owner)
+	}
+	if st, ok := owner.(*ir.Struct); ok {
+		if f := st.FieldByName(sel.Name); f != nil {
 			if ft, ok := f.Type.(*ir.Function); ok {
 				t = ft.Ret
 			}
 		}
 	}
-	if t == nil && ir.IsText(owner) {
-		t = stringMethodType(sel.Name, owner)
-	}
-	if t == nil && sel.Name == "sort" && c.iterableExtension(owner, sel.Name) {
+	if t == nil && builtinIterableExtensions[sel.Name].optionalHint && c.iterableExtension(owner, sel.Name) {
 		t = c.iterableHint(call, sel, owner)
 	}
 	if t == nil {
 		if fn := c.method(owner, sel.Name, false); fn != nil {
 			t = c.hintCall(fn, explicit, call.Args)
+		} else if family == builtinNumber {
+			t = method.result(owner)
 		}
 	}
 	if t == nil || t == ir.Invalid {

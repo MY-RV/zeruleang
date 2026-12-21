@@ -76,7 +76,7 @@ func (e *emitter) taskSupport() {
 		e.line("    pub(crate) async fn wait_borrowed(&self) -> Result<T, super::%s> { self.poll_result(Option::take).await }", e.errorType)
 		e.line("}")
 	}
-	if e.taskRuntime == "std" {
+	if !e.needsTokio {
 		e.runtimeLines(stdTaskRuntime)
 	} else {
 		builder := "::tokio::runtime::Builder::new_multi_thread().worker_threads(2).max_blocking_threads(count).build().unwrap()"
