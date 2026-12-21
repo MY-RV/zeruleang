@@ -1,0 +1,33 @@
+#[layout("c")]
+struct Hueco { a: u8, b: u32 }
+#[layout("c")]
+struct Cola { a: u16, b: u8 }
+#[layout("c")]
+struct Anidado { datos: Cola[2] }
+
+main() {
+  x := 5
+  unsafe { // WARNING: bloque unsafe innecesario
+    _a := mem.bytes(@x) // ERROR: unstructured
+  }
+  hueco := Hueco { a: 1, b: 2 }
+  cola := Anidado { datos: [Cola { a: 1, b: 2 }, Cola { a: 3, b: 4 }] }
+  s := "zerulean"
+  unsafe({ level: "unstructured" }) {
+    _b := mem.bytes(x) // ERROR: necesita una dirección
+    _c := mem.bytes(@hueco) // ERROR: sin relleno ni nada que soltar
+    _d := mem.bytes(@cola) // ERROR: sin relleno ni nada que soltar
+    _e := mem.bytes(@s) // ERROR: sin relleno ni nada que soltar
+    mem.bytes(@x)[0] = 2 // ERROR: es una vista
+    mem.bytes(@x).push(1) // ERROR: es una vista
+    bytes := mem.bytes(@x)
+    bytes[0] = 1 // ERROR: es una vista
+    x = 9 // ERROR: tiene una vista prestada activa
+    stdo.line(bytes.len())
+    p := @x
+    alias := clone p
+    vista := mem.bytes(alias.add(0))
+    x = 7 // ERROR: x tiene una vista prestada activa
+    stdo.line(vista[0])
+  }
+}

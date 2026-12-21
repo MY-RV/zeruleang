@@ -431,6 +431,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			return &ir.Clone{X: x}
 		}
 		if !ir.IsCloneable(x.Type()) {
+			if containsUninit(x.Type()) {
+				c.errf(e.Pos, "la reserva de mem.uninit no se puede clonar")
+				return bad
+			}
 			if containsOwner(x.Type()) {
 				c.errf(e.Pos, "el dueño de mem.create no se puede clonar")
 				return bad
@@ -1098,8 +1102,13 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			if ir.IsAtomic(recv.Type()) {
 				return c.atomicCall(e, f, recv, recv.Type(), explicit)
 			}
-			if family, _ := lookupBuiltinMethod(recv.Type(), f.Name); family == builtinTime {
+			switch family, method := lookupBuiltinMethod(recv.Type(), f.Name); family {
+			case builtinTime:
 				return c.timeReader(e, f, recv, explicit)
+			case builtinPointer:
+				return c.pointerCall(e, f, recv, explicit, method)
+			case builtinUninit:
+				return c.assumeInit(e, f, recv, explicit)
 			}
 			// A chained callback may infer its return only while checking its
 			// body. Resolve built-in extensions from that actual receiver too.

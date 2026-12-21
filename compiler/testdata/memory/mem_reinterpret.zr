@@ -1,0 +1,16 @@
+#[layout("c")]
+struct Par { a: u16, b: u16 }
+
+main() {
+  unsafe({ level: "unstructured" }) {
+    bits := mem.reinterpret<u32>(1.0f32)
+    valor := mem.reinterpret<f32>(bits)
+    stdo.line("{bits} {valor}")
+    bytes: u8[4] = [1, 1, 2, 2]
+    par := mem.reinterpret<Par>(bytes)
+    stdo.line("{par.a} {par.b}")
+    vuelta := mem.reinterpret<u8[4]>(par)
+    stdo.line("{vuelta[0]} {vuelta[3]}")
+    stdo.line(mem.reinterpret<u8>(true))
+  }
+}

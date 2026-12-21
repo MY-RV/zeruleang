@@ -42,6 +42,9 @@ func (e *plan) scan(p *ir.Program) {
 			e.usesError = true
 		}
 		switch t := t.(type) {
+		case *ir.Uninit:
+			e.needsZrrt = true
+			typ(t.Elem)
 		case *ir.Owner:
 			e.needsZrrt = true
 			typ(t.Elem)
@@ -174,6 +177,17 @@ func (e *plan) scan(p *ir.Program) {
 		}
 		typ(x.Type())
 		switch x := x.(type) {
+		case *ir.PointerCall:
+			expr(x.X)
+			for _, arg := range x.Args {
+				expr(arg)
+			}
+		case *ir.RawMem:
+			if x.Name == "at" {
+				e.usesRuntime = true // dirección nula
+			}
+			expr(x.Receiver)
+			expr(x.Arg)
 		case *ir.Address:
 			expr(x.X)
 		case *ir.Deref:

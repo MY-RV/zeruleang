@@ -1,0 +1,20 @@
+struct Recurso { id: i32 }
+Recurso.[dispose]() { stdo.line("suelta {id}") }
+
+iniciar(p: @Recurso) { unsafe { p@ = Recurso { id: 7 } } }
+
+main() {
+  unsafe({ level: "unstructured" }) {
+    _sinUsar := mem.uninit<Recurso>()
+    lugar := mem.uninit<Recurso>()
+    p: @Recurso = @lugar
+    iniciar(clone p)
+    p@ = Recurso { id: 8 }
+    valor := lugar.assumeInit()
+    stdo.line(valor.id)
+    numero := mem.uninit<u32>()
+    q := @numero
+    q.writeVolatile(17)
+    stdo.line(numero.assumeInit())
+  }
+}

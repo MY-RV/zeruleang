@@ -10,6 +10,7 @@ pub mod global;
 pub mod lock;
 pub mod owner;
 pub mod pointer;
+pub mod raw;
 mod wait;
 
 /// Instancia sin estado del asignador global.

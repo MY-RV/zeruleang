@@ -39,3 +39,26 @@ type MemAlloc struct {
 }
 
 func (x *MemAlloc) Type() Type { return x.T }
+
+// Uninit es una reserva, no un T. Solo assumeInit entrega el valor que se suelta.
+type Uninit struct{ Elem Type }
+
+func (*Uninit) Kind() Kind       { return KUninit }
+func (t *Uninit) String() string { return "la reserva de mem.uninit<" + t.Elem.String() + ">" }
+
+var uninitialized = map[Type]*Uninit{}
+
+func UninitOf(elem Type) *Uninit {
+	if uninitialized[elem] == nil {
+		uninitialized[elem] = &Uninit{Elem: elem}
+	}
+	return uninitialized[elem]
+}
+
+type RawMem struct {
+	Receiver, Arg Expr
+	Name          string
+	T             Type
+}
+
+func (x *RawMem) Type() Type { return x.T }

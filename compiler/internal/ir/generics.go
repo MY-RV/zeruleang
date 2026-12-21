@@ -87,6 +87,8 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 		return AsyncOf(Substitute(t.Elem, sub))
 	case *Result:
 		return ResultOf(Substitute(t.Elem, sub))
+	case *Uninit:
+		return UninitOf(Substitute(t.Elem, sub))
 	case *Owner:
 		return OwnerOf(t.Allocator, Substitute(t.Elem, sub))
 	case *Pointer:

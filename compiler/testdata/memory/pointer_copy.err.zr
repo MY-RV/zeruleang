@@ -1,0 +1,23 @@
+struct Ficha { id: i32 }
+Ficha.[dispose]() {}
+struct Datos { campos: text[2] }
+
+main() {
+  n := 1
+  p := @n
+  p.copyTo(p, 1) // ERROR: copyTo() solo se llama dentro de un bloque unsafe
+  p.copyToNonOverlapping(p, 0) // ERROR: copyToNonOverlapping() solo se llama dentro de un bloque unsafe
+  f := Ficha { id: 5 }
+  datos := Datos { campos: ["uno", "dos"] }
+  xs := [1]
+  texto := "zerulean"
+  otro := 0u32
+  unsafe {
+    p.copyTo(@otro, 1) // ERROR: esperaba @i32, llegó @u32
+    p.copyToNonOverlapping(p, n) // ERROR: esperaba usize, llegó i32
+    (@texto).copyTo(@texto, 1) // ERROR: usa clone
+    (@xs).copyToNonOverlapping(@xs, 1) // ERROR: usa clone
+    (@f).copyTo(@f, 1) // ERROR: usa clone
+    (@datos).copyTo(@datos, 1) // ERROR: usa clone
+  }
+}

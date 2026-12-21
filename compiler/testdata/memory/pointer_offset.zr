@@ -1,0 +1,12 @@
+main() {
+  xs: u16[4] = [10, 20, 30, 40]
+  p := @xs[1]
+  unsafe {
+    fin := p.add(3)
+    ultimo := fin.sub(1)
+    primero := p.sub(1)
+    ultimo@ = primero@ + 5
+    stdo.line("{primero@} {p@} {ultimo@}")
+  }
+  unsafe({ level: "unstructured" }) { _mismo := p.add(0) } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "unstructured"
+}

@@ -21,6 +21,8 @@ const (
 	builtinAsync
 	builtinTime
 	builtinMem
+	builtinPointer
+	builtinUninit
 )
 
 type builtinType func(ir.Type) ir.Type
@@ -111,6 +113,17 @@ var builtinMethods = map[builtinFamily]map[string]builtinMethod{
 	},
 	builtinAsync: {
 		"wait": {result: func(owner ir.Type) ir.Type { return ir.ResultOf(owner.(*ir.Async).Elem) }},
+	},
+	builtinPointer: {
+		"add":                  {result: builtinSelf, params: []builtinType{builtinUsize}},
+		"sub":                  {result: builtinSelf, params: []builtinType{builtinUsize}},
+		"readVolatile":         {result: builtinPointerElem},
+		"writeVolatile":        {result: builtinVoid, params: []builtinType{builtinPointerElem}},
+		"copyTo":               {result: builtinVoid, params: []builtinType{builtinSelf, builtinUsize}},
+		"copyToNonOverlapping": {result: builtinVoid, params: []builtinType{builtinSelf, builtinUsize}},
+	},
+	builtinUninit: {
+		"assumeInit": {result: func(t ir.Type) ir.Type { return t.(*ir.Uninit).Elem }, mode: "*"},
 	},
 	builtinTime: timeReaders(),
 }
@@ -215,6 +228,7 @@ func builtinConstantType(t ir.Type) builtinType {
 
 func builtinSelf(owner ir.Type) ir.Type { return owner }
 
+func builtinPointerElem(owner ir.Type) ir.Type { return owner.(*ir.Pointer).Elem }
 func builtinArrayElem(owner ir.Type) ir.Type   { return owner.(*ir.Array).Elem }
 func builtinArrayResult(owner ir.Type) ir.Type { return ir.ResultOf(builtinArrayElem(owner)) }
 func builtinDynamicArray(owner ir.Type) ir.Type {
@@ -275,6 +289,12 @@ func constraintBuiltinMethod(owner ir.Type, constraint ir.Constraint, name strin
 }
 
 func builtinFamilyOf(owner ir.Type) builtinFamily {
+	switch owner.(type) {
+	case *ir.Pointer:
+		return builtinPointer
+	case *ir.Uninit:
+		return builtinUninit
+	}
 	if owner == ir.Mem {
 		return builtinMem
 	}

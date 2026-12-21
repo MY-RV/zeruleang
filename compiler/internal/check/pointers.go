@@ -94,3 +94,52 @@ func (c *checker) pointerAssign(s *syntax.AssignStmt, target *syntax.DerefExpr) 
 	value = c.compoundValue(t, op, value, s.Value.ExprPos())
 	return &ir.PointerAssign{Target: x, Op: op, Value: value, Protocol: c.compoundProtocol(t, op, value, s.Pos)}
 }
+
+func (c *checker) pointerCall(call *syntax.Call, sel *syntax.Selector, recv ir.Expr, types []*syntax.TypeExpr, method builtinMethod) ir.Expr {
+	c.requireUnsafe(ir.UnsafeStructured, sel.Pos, sel.Name+"() solo se llama")
+	if len(types) != 0 {
+		c.errf(sel.Pos, "%s no es genérica; quita <…>", sel.Name)
+		return bad
+	}
+	if len(call.Args) != len(method.params) {
+		c.errf(call.Pos, "%s() pide %d argumento(s), recibió %d", sel.Name, len(method.params), len(call.Args))
+		return bad
+	}
+	elem := builtinPointerElem(recv.Type())
+	if sel.Name != "add" && sel.Name != "sub" && !rawCopyable(elem) {
+		c.errf(sel.Pos, "%s necesita un tipo sin nada que soltar, llegó %s; usa clone para copiarlo", sel.Name, elem)
+		return bad
+	}
+	n := len(c.loans)
+	defer func() { c.loans = c.loans[:n] }()
+	c.borrowArgument(recv, "", sel.Pos)
+	out := &ir.PointerCall{X: recv, Name: sel.Name, T: method.result(recv.Type())}
+	for i, arg := range call.Args {
+		want := method.params[i](recv.Type())
+		value := c.expr(arg, want)
+		c.assignable(value, want, arg.ExprPos())
+		if sel.Name == "writeVolatile" {
+			value = c.consume(value, callArgument(sel.Name), arg.ExprPos())
+		} else {
+			c.borrowArgument(value, "", arg.ExprPos())
+		}
+		out.Args = append(out.Args, value)
+	}
+	return out
+}
+
+// IsCopy decide los movimientos de zerulean. Una copia cruda admite además
+// direcciones y agregados, siempre que no duplique un dueño o un destructor.
+func rawCopyable(t ir.Type) bool {
+	return !containsOwnedType(t, func(t ir.Type) bool {
+		switch t := t.(type) {
+		case *ir.Pointer:
+			return false
+		case *ir.Array:
+			return t.Len == nil
+		case *ir.Struct:
+			return t.RustPath != "" || t.Protocols["[dispose]"] != nil
+		}
+		return !ir.IsNumeric(t) && t != ir.Bool && t != ir.Rune
+	})
+}

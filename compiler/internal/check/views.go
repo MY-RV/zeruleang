@@ -62,6 +62,10 @@ func exclusiveResult(x ir.Expr) *ir.Call {
 
 func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 	switch x := x.(type) {
+	case *ir.RawMem:
+		if x.Name == "bytes" {
+			return &ir.BorrowResult{}, c.byteOrigins(x.Arg)
+		}
 	case *ir.Slice:
 		if x.Lo == nil && x.Hi == nil && ir.IsFixedArray(x.X.Type()) && root(x.X) == nil {
 			if loans := c.loanOrigins(x.X); len(loans) != 0 {
@@ -204,7 +208,7 @@ func (c *checker) loanOrigins(x ir.Expr) []loan {
 				return nil
 			}
 			x = e.X
-		case *ir.Call, *ir.Invoke:
+		case *ir.Call, *ir.Invoke, *ir.RawMem:
 			_, loans := c.viewOf(x)
 			return loans
 		default:
@@ -591,7 +595,7 @@ func (c *checker) returnSources(b *ir.BorrowResult, loans []loan, pos syntax.Pos
 			continue
 		}
 		index := slices.Index(c.fn.Params, l.v)
-		if l.v == nil || index < 0 || l.v.Mode == "*" {
+		if l.v == nil || index < 0 || !ir.BorrowedInput(l.v) {
 			if l.capture {
 				c.errf(pos, "el préstamo de la captura sobrevive a su dueño; conserva la función hasta el último uso")
 				return nil
@@ -661,6 +665,58 @@ func mergeReturnedViews(a, b *ir.BorrowResult) *ir.BorrowResult {
 		result.Sources = slices.Compact(result.Sources)
 	}
 	return &result
+}
+
+func pointerBase(p ir.Expr) ir.Expr {
+	for {
+		switch x := p.(type) {
+		case *ir.PointerCall:
+			if x.Name == "add" || x.Name == "sub" {
+				p = x.X
+				continue
+			}
+		case *ir.Clone:
+			p = x.X
+			continue
+		case *ir.Transfer:
+			p = x.X
+			continue
+		case *ir.Address:
+			if d, ok := x.X.(*ir.Deref); ok {
+				p = d.X
+				continue
+			}
+		}
+		return p
+	}
+}
+
+func (c *checker) pointerTarget(p ir.Expr) fieldPlace {
+	switch x := pointerBase(p).(type) {
+	case *ir.Address:
+		v, path := place(x.X)
+		return fieldPlace{v, path}
+	case *ir.VarRef:
+		if info := c.lookup(x.Var.Name); info != nil && info.v == x.Var && !x.Var.Reassigned {
+			return info.pointerTarget
+		}
+	}
+	return fieldPlace{}
+}
+
+// Solo la vista presta el dato. Al perder la procedencia (por ejemplo tras
+// una llamada), quien escribió el unsafe garantiza su vigencia e inmovilidad.
+func (c *checker) byteOrigins(p ir.Expr) []loan {
+	p = pointerBase(p)
+	if a, ok := p.(*ir.Address); ok {
+		p = a.X
+	} else if target := c.pointerTarget(p); target.v != nil {
+		return append(c.loanOrigins(p), loan{v: target.v, path: target.path})
+	}
+	if origins := c.loanOrigins(p); len(origins) != 0 {
+		return origins
+	}
+	return []loan{{}}
 }
 
 func (c *checker) sourceView(x ir.Expr, pos ir.SourcePos) (*ir.BorrowResult, []loan) {

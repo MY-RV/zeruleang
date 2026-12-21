@@ -1,0 +1,21 @@
+struct Estado { activo: bool, marcas: rune[2] }
+
+main() {
+  n := 3u32
+  p := @n
+  actual := Estado { activo: false, marcas: ['x', 'y'] }
+  registro := @actual
+  otro := 42u32
+  destino := @otro
+  pp := @p
+  unsafe {
+    p.writeVolatile(p.readVolatile() + 4)
+    stdo.line(p.readVolatile())
+    registro.writeVolatile(Estado { activo: true, marcas: ['a', 'ñ'] })
+    leido := registro.readVolatile()
+    stdo.line("{leido.activo} {leido.marcas[1]}")
+    pp.writeVolatile(destino)
+    copia := pp.readVolatile()
+    stdo.line(copia@)
+  }
+}

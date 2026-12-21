@@ -20,8 +20,11 @@ type Address struct{ X Expr }
 func (a *Address) Type() Type { return AddressType(a.X.Type()) }
 
 func AddressType(t Type) Type {
-	if owner, ok := t.(*Owner); ok {
-		t = owner.Elem
+	switch storage := t.(type) {
+	case *Owner:
+		t = storage.Elem
+	case *Uninit:
+		t = storage.Elem
 	}
 	return PointerOf(t)
 }
@@ -38,3 +41,13 @@ type PointerAssign struct {
 }
 
 func (*PointerAssign) isStmt() {}
+
+// PointerCall conserva el receptor y los argumentos en orden de evaluación.
+type PointerCall struct {
+	X    Expr
+	Name string
+	Args []Expr
+	T    Type
+}
+
+func (x *PointerCall) Type() Type { return x.T }

@@ -48,3 +48,26 @@ func (e *emitter) memAlloc(x *ir.MemAlloc, c ctx) string {
 	b.WriteString(result + " }")
 	return e.valueAdapt(b.String(), x.T, c)
 }
+
+func (e *emitter) rawMem(x *ir.RawMem, c ctx) string {
+	if x.Name == "assumeInit" {
+		return e.valueAdapt("("+e.expr(x.Receiver, owned)+").__zr_assume_init()", x.T, c)
+	}
+	method := e.postfixBase(x.Receiver) + ".__zr_" + x.Name
+	var code string
+	switch x.Name {
+	case "at":
+		code = method + "::<" + e.rustType(x.T.(*ir.Pointer).Elem, false) + ">(" + e.expr(x.Arg, natural) + ")"
+	case "uninit":
+		code = method + "::<" + e.rustType(x.T.(*ir.Uninit).Elem, false) + ">()"
+	case "bytes":
+		code = method + "(" + e.expr(x.Arg, view) + ")"
+		if c == owned {
+			return code + ".to_vec()"
+		}
+		return code
+	case "reinterpret":
+		code = method + "::<" + e.rustType(x.T, false) + ", _>(" + e.expr(x.Arg, owned) + ")"
+	}
+	return e.valueAdapt(code, x.T, c)
+}

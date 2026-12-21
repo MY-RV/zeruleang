@@ -45,11 +45,11 @@ func (c *checker) concreteFunctionReference(fn *ir.Func) *ir.Func {
 }
 
 // La firma genérica en Rust pide Clone. No lo implementan los callbacks borrados,
-// las direcciones, los dueños de mem.create ni los atómicos.
+// las direcciones, las reservas de mem.create y mem.uninit ni los atómicos.
 func needsConcreteCallableArgs(args []ir.Type) bool {
 	for _, arg := range args {
 		if containsOwnedType(arg, func(t ir.Type) bool {
-			return t.Kind() == ir.KFunction || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || ir.IsAtomic(t)
+			return t.Kind() == ir.KFunction || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || t.Kind() == ir.KUninit || ir.IsAtomic(t)
 		}) {
 			return true
 		}
@@ -142,6 +142,8 @@ func freeTypeParams(types []ir.Type) []*ir.TypeParam {
 			visit(t.Elem)
 			visit(t.Len)
 		case *ir.Optional:
+			visit(t.Elem)
+		case *ir.Uninit:
 			visit(t.Elem)
 		case *ir.Owner:
 			visit(t.Elem)
@@ -536,6 +538,10 @@ func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 		if a, ok := actual.(*ir.Async); ok {
 			inferType(p.Elem, a.Elem, sub)
 		}
+	case *ir.Uninit:
+		if a, ok := actual.(*ir.Uninit); ok {
+			inferType(p.Elem, a.Elem, sub)
+		}
 	case *ir.Owner:
 		if a, ok := actual.(*ir.Owner); ok && a.Allocator == p.Allocator {
 			inferType(p.Elem, a.Elem, sub)
@@ -925,6 +931,8 @@ func usesParamSeen(t ir.Type, p *ir.TypeParam, seen map[ir.Type]bool) bool {
 				return true
 			}
 		}
+	case *ir.Uninit:
+		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Owner:
 		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Pointer:

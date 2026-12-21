@@ -193,6 +193,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			val = c.consume(val, assignmentTo(s.Name), s.Value.ExprPos())
 		}
 		v := c.declare(s.Name, s.Pos, t, s.Fixed)
+		if s.Name != "_" && t.Kind() == ir.KPointer {
+			c.lookup(s.Name).pointerTarget = c.pointerTarget(val)
+		}
 		if s.Fixed && s.Name != "_" && ir.IsInt(t) {
 			c.lookup(s.Name).fixedInteger = c.integerConstant(val, s.Pos)
 		}

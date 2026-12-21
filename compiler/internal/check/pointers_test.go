@@ -49,3 +49,44 @@ main() {
 		t.Fatal(errs)
 	}
 }
+
+func TestRawMemoryLayout(t *testing.T) {
+	pair := func(a, b ir.Type) *ir.Struct {
+		return &ir.Struct{Attrs: ir.StructAttrs{LayoutC: true}, Fields: []*ir.Field{{Type: a}, {Type: b}}}
+	}
+	for _, test := range []struct {
+		typ  ir.Type
+		want memoryLayout
+	}{
+		{pair(ir.U32, ir.U8), memoryLayout{8, 4, false, true}},
+		{pair(ir.U8, ir.U32), memoryLayout{8, 4, false, true}},
+		{pair(ir.Rune, ir.F32), memoryLayout{8, 4, true, false}},
+		{ir.FixedArrayOf(pair(ir.U8, ir.U64), ir.ArrayLength(3)), memoryLayout{48, 8, false, true}},
+		{pair(ir.PointerOf(ir.String), ir.U64), memoryLayout{16, 8, true, false}},
+		{ir.FixedArrayOf(ir.U64, ir.ArrayLength(1<<62)), memoryLayout{}},
+		{pair(ir.Usize, ir.String), memoryLayout{}},
+		{ir.UninitOf(ir.U32), memoryLayout{}},
+	} {
+		if got := rawLayout(test.typ); got != test.want {
+			t.Errorf("%v: %v, se esperaba %v", test.typ, got, test.want)
+		}
+	}
+}
+
+func TestRawByteViewOrigins(t *testing.T) {
+	_, errs := checkedSource(t, `main() {
+ x := 1
+ p := @x
+ unsafe({level:"unstructured"}) {
+  a := mem.bytes(@x)
+  x = 2
+  stdo.line(a[0])
+  b := mem.bytes(p.add(0))
+  p = @x
+  stdo.line(b[0])
+ }
+}`)
+	if len(errs) != 2 || !strings.Contains(errs[0].Msg, "x tiene una vista prestada activa") || !strings.Contains(errs[1].Msg, "p tiene una vista prestada activa") {
+		t.Fatal(errs)
+	}
+}

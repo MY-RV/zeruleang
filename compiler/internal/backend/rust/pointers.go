@@ -10,6 +10,9 @@ import (
 // Las proyecciones heredan el permiso de la raíz. Un parámetro de lectura
 // puede prestar su dirección, pero no da permiso para escribir a través de ella.
 func (e *emitter) address(x ir.Expr) string {
+	if x.Type().Kind() == ir.KUninit {
+		return "(" + e.place(x) + ").__zr_ptr()"
+	}
 	if x.Type().Kind() == ir.KOwner {
 		return "(" + e.readPlace(x) + ").ptr()"
 	}
@@ -37,6 +40,23 @@ func (e *emitter) rawAddress(x, root ir.Expr) string {
 		v := ref.Var
 		indirect = v.Borrowed || v.IsView || v.Param && v.Mode != "*" && (v.Generic || ir.IsOwned(v.Type) || v == e.receiver)
 		mutable = !indirect || v.Mode == "&" || v.MutableView
+	}
+	// IndexMut de Vec solo presta el elemento. Deriva la dirección del
+	// buffer completo para que add y sub puedan alcanzar los vecinos.
+	if i, ok := x.(*ir.Index); ok && i.X.Type().Kind() == ir.KArray && !ir.IsFixedArray(i.X.Type()) {
+		index := "(" + e.expr(i.At, natural) + ") as usize"
+		if !mutable {
+			return "::zrrt::pointer::Ptr::__zr_index(&(" + e.readPlace(i.X) + "), " + index + ")"
+		}
+		code, base := e.placeCode(i.X)
+		if _, variable := i.X.(*ir.VarRef); !variable || !indirect {
+			base = "&mut (" + base + ")"
+		}
+		call := "::zrrt::pointer::Ptr::__zr_index_mut(" + index + ", " + base + ")"
+		if code != "" {
+			return "{ " + code + call + " }"
+		}
+		return call
 	}
 	place := e.placeMode(x, mutable)
 	_, variable := x.(*ir.VarRef)
@@ -149,4 +169,24 @@ func (e *emitter) pointerStructClone(st *ir.Struct) {
 	e.line("        %s", e.sharedStructLiteral(st, strings.Join(fields, ", ")))
 	e.line("    }")
 	e.line("}")
+}
+
+func (e *emitter) pointerCall(x *ir.PointerCall, c ctx) string {
+	recv := "(" + e.expr(x.X, natural) + ").__zr_"
+	var code string
+	switch x.Name {
+	case "add", "sub":
+		code = recv + x.Name + "(" + e.expr(x.Args[0], natural) + ")"
+	case "readVolatile":
+		code = recv + "read_volatile()"
+	case "writeVolatile":
+		code = recv + "write_volatile(" + e.expr(x.Args[0], owned) + ")"
+	case "copyTo", "copyToNonOverlapping":
+		method := "copy_to"
+		if x.Name == "copyToNonOverlapping" {
+			method = "copy_to_non_overlapping"
+		}
+		code = recv + method + "(" + e.expr(x.Args[0], view) + ", " + e.expr(x.Args[1], natural) + ")"
+	}
+	return e.valueAdapt(code, x.T, c)
 }

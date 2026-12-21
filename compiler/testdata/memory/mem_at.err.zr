@@ -1,0 +1,11 @@
+main() {
+  _a := mem.at<u32>(1) // ERROR: unstructured
+  unsafe { // WARNING: bloque unsafe innecesario
+    _b := mem.at<u32>(1) // ERROR: unstructured
+  }
+  unsafe({ level: "unstructured" }) {
+    _c := mem.at<u8>(false) // ERROR: esperaba usize, llegó bool
+    _d := mem.at(1) // ERROR: pide un tipo explícito
+    _e := mem.at<u8>() // ERROR: pide un argumento
+  }
+}

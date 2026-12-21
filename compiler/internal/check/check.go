@@ -10,13 +10,14 @@ import (
 )
 
 type varInfo struct {
-	fixedInteger *ir.Const
-	group        *ir.GroupValue
-	v            *ir.Var
-	pos          syntax.Pos
-	fixed        bool
-	used         bool
-	depth        int // cuántos for la rodean
+	fixedInteger  *ir.Const
+	pointerTarget fieldPlace // origen conocido para mem.bytes, sin préstamo al tomar @
+	group         *ir.GroupValue
+	v             *ir.Var
+	pos           syntax.Pos
+	fixed         bool
+	used          bool
+	depth         int // cuántos for la rodean
 }
 
 type scope struct {

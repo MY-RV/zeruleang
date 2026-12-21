@@ -1,0 +1,10 @@
+main() {
+  sistema := mem
+  unsafe({ level: "unstructured" }) {
+    // Solo se construye la dirección. No hay hardware en esta prueba.
+    reg: @u32 = sistema.at<u32>(0x3F20_001C)
+    _copia := clone reg
+    stdo.line("dirección creada")
+    { _nula := mem.at<u8>(0) } rescue(e) { stdo.line(e) }
+  }
+}

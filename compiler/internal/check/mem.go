@@ -1,6 +1,8 @@
 package check
 
 import (
+	"math"
+
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
@@ -10,6 +12,15 @@ func containsOwner(t ir.Type) bool {
 }
 
 func (c *checker) memHint(call *syntax.Call, sel *syntax.Selector, receiver ir.Type, types []*syntax.TypeExpr) ir.Type {
+	switch sel.Name {
+	case "at", "uninit", "reinterpret":
+		if len(types) == 1 {
+			return rawResult(sel.Name, c.resolveType(types[0]))
+		}
+		return ir.Invalid
+	case "bytes":
+		return ir.ArrayOf(ir.U8)
+	}
 	m, ok := builtinMemMethods[sel.Name]
 	if !ok {
 		return ir.Invalid
@@ -24,6 +35,10 @@ func (c *checker) memHint(call *syntax.Call, sel *syntax.Selector, receiver ir.T
 }
 
 func (c *checker) memCall(call *syntax.Call, sel *syntax.Selector, receiver ir.Expr, types []*syntax.TypeExpr) ir.Expr {
+	switch sel.Name {
+	case "at", "uninit", "reinterpret", "bytes":
+		return c.rawMemCall(call, sel, receiver, types)
+	}
 	m, ok := builtinMemMethods[sel.Name]
 	if !ok {
 		c.errf(sel.Pos, "%s no tiene el método %s", receiver.Type(), sel.Name)
@@ -113,4 +128,183 @@ func (c *checker) memAlloc(call *syntax.Call, sel *syntax.Selector, receiver ir.
 		return bad
 	}
 	return out
+}
+
+func containsUninit(t ir.Type) bool {
+	return containsOwnedType(t, func(t ir.Type) bool { return t.Kind() == ir.KUninit })
+}
+
+func rawResult(name string, elem ir.Type) ir.Type {
+	if elem == ir.Invalid {
+		return ir.Invalid
+	}
+	switch name {
+	case "at":
+		return ir.PointerOf(elem)
+	case "uninit":
+		return ir.UninitOf(elem)
+	}
+	return elem
+}
+
+func (c *checker) assumeInit(call *syntax.Call, sel *syntax.Selector, receiver ir.Expr, types []*syntax.TypeExpr) ir.Expr {
+	c.requireUnsafe(ir.UnsafeUnstructured, sel.Pos, "assumeInit() solo se llama")
+	if len(types) != 0 || len(call.Args) != 0 {
+		c.errf(call.Pos, "assumeInit() no recibe tipos ni argumentos")
+		return bad
+	}
+	elem := receiver.Type().(*ir.Uninit).Elem
+	receiver = c.consume(receiver, callArgument(sel.Name), sel.Pos)
+	return &ir.RawMem{Receiver: receiver, Name: sel.Name, T: elem}
+}
+
+func (c *checker) rawMemCall(call *syntax.Call, sel *syntax.Selector, receiver ir.Expr, types []*syntax.TypeExpr) ir.Expr {
+	c.requireUnsafe(ir.UnsafeUnstructured, sel.Pos, "mem."+sel.Name+"() solo se llama")
+	out := &ir.RawMem{Receiver: receiver, Name: sel.Name}
+	if sel.Name == "bytes" {
+		if len(types) != 0 || len(call.Args) != 1 {
+			c.errf(call.Pos, "usa mem.bytes(p) con una dirección @T")
+			return bad
+		}
+		out.Arg = c.expr(call.Args[0], ir.Invalid)
+		if out.Arg.Type() == ir.Invalid {
+			return bad
+		}
+		ptr, ok := out.Arg.Type().(*ir.Pointer)
+		if !ok {
+			c.errf(call.Pos, "mem.bytes necesita una dirección @T, llegó %s", out.Arg.Type())
+			return bad
+		}
+		layout := rawLayout(ptr.Elem)
+		if !layout.readable {
+			c.errf(call.Pos, "mem.bytes necesita un tipo sin relleno ni nada que soltar, llegó %s; usa números o un struct #[layout(\"c\")] sin relleno", ptr.Elem)
+			return bad
+		}
+		out.T = ir.ArrayOf(ir.U8)
+		return out
+	}
+	if len(types) != 1 {
+		c.errf(call.Pos, "mem.%s pide un tipo explícito; usa mem.%s<T>(…)", sel.Name, sel.Name)
+		return bad
+	}
+	elem := c.resolveType(types[0])
+	if elem == ir.Invalid {
+		return bad
+	}
+	if containsStoredGroup(elem) {
+		c.errf(types[0].Pos, "un space no se guarda en memoria; usa un struct")
+		return bad
+	}
+	out.T = rawResult(sel.Name, elem)
+	if sel.Name == "uninit" {
+		if len(call.Args) != 0 {
+			c.errf(call.Pos, "mem.uninit<T>() no recibe argumentos")
+			return bad
+		}
+		return out
+	}
+	if len(call.Args) != 1 {
+		c.errf(call.Pos, "mem.%s<T>() pide un argumento", sel.Name)
+		return bad
+	}
+	arg := call.Args[0]
+	if sel.Name == "at" {
+		out.Arg = c.expr(arg, ir.Usize)
+		c.assignable(out.Arg, ir.Usize, arg.ExprPos())
+		return out
+	}
+	value := c.expr(arg, ir.Invalid)
+	if value.Type() == ir.Invalid {
+		return bad
+	}
+	from, to := rawLayout(value.Type()), rawLayout(elem)
+	switch {
+	case !to.anyBits:
+		c.errf(types[0].Pos, "mem.reinterpret necesita un destino donde valga cualquier combinación de bits, llegó %s", elem)
+	case !from.readable:
+		c.errf(arg.ExprPos(), "mem.reinterpret necesita un origen sin relleno ni nada que soltar, llegó %s", value.Type())
+	case from.size != to.size:
+		c.errf(call.Pos, "mem.reinterpret necesita el mismo tamaño: %s ocupa %d bytes y %s ocupa %d", value.Type(), from.size, elem, to.size)
+	default:
+		out.Arg = c.consume(value, callArgument(sel.Name), arg.ExprPos())
+		return out
+	}
+	return bad
+}
+
+// El ABI de zerulean usa usize de 64 bits. Leer todos los bytes exige ausencia
+// de relleno, mientras que el destino puede tenerlo si admite todo patrón.
+type memoryLayout struct {
+	size, align       uint64
+	readable, anyBits bool
+}
+
+func rawLayout(t ir.Type) memoryLayout {
+	seen := map[ir.Type]memoryLayout{}
+	var layout func(ir.Type) memoryLayout
+	layout = func(t ir.Type) (result memoryLayout) {
+		if l, ok := seen[t]; ok {
+			return l
+		}
+		seen[t] = memoryLayout{}
+		defer func() { seen[t] = result }()
+		var size uint64
+		switch {
+		case ir.IsInt(t):
+			size = uint64(ir.Bits(t)) / 8
+		case t == ir.F64 || t.Kind() == ir.KPointer:
+			size = 8
+		case t == ir.F32 || t == ir.Rune:
+			size = 4
+		case t == ir.Bool:
+			size = 1
+		}
+		if size != 0 {
+			return memoryLayout{size, size, true, ir.IsNumeric(t)}
+		}
+		switch t := t.(type) {
+		case *ir.Array:
+			n, ok := t.Len.(ir.ArrayLength)
+			if !ok {
+				return memoryLayout{}
+			}
+			l := layout(t.Elem)
+			if n != 0 && l.size > math.MaxInt64/uint64(n) {
+				return memoryLayout{}
+			}
+			l.size *= uint64(n)
+			return l
+		case *ir.Struct:
+			if !t.Attrs.LayoutC || t.RustPath != "" || t.Protocols["[dispose]"] != nil {
+				return memoryLayout{}
+			}
+			l := memoryLayout{0, 1, true, true}
+			pad := func(align uint64) {
+				if rem := l.size % align; rem != 0 {
+					l.size += align - rem
+					l.readable = false
+				}
+			}
+			for _, f := range t.Fields {
+				field := layout(f.Type)
+				if field.align == 0 {
+					return memoryLayout{}
+				}
+				pad(field.align)
+				if l.size > math.MaxInt64-field.size {
+					return memoryLayout{}
+				}
+				l.size += field.size
+				l.align = max(l.align, field.align)
+				l.readable = l.readable && field.readable
+				l.anyBits = l.anyBits && field.anyBits
+			}
+			pad(l.align)
+			if l.size <= math.MaxInt64 {
+				return l
+			}
+		}
+		return memoryLayout{}
+	}
+	return layout(t)
 }

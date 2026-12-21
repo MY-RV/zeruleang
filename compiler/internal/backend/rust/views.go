@@ -377,6 +377,8 @@ func (e *emitter) localView(v *ir.Var, x ir.Expr) string {
 			}
 			borrowed = true
 		}
+	case *ir.RawMem:
+		borrowed = x.Name == "bytes"
 	case *ir.StringCall:
 		borrowed = x.View
 	case *ir.VarRef, *ir.FieldRef, *ir.Index, *ir.Unwrap, *ir.Slice, *ir.ConstantRef:

@@ -1,0 +1,25 @@
+enum Color { Azul, Rojo }
+#[layout("c")]
+struct Bandera { activa: bool }
+#[layout("c")]
+struct Relleno { dato: u8, n: u32 }
+struct Nativo { n: u32 }
+
+main() {
+  unsafe { // WARNING: bloque unsafe innecesario
+    _a := mem.reinterpret<u32>(1.0f32) // ERROR: unstructured
+  }
+  unsafe({ level: "unstructured" }) {
+    _b := mem.reinterpret<u64>(1u32) // ERROR: mismo tamaño
+    _c := mem.reinterpret<bool>(1u8) // ERROR: cualquier combinación de bits
+    _d := mem.reinterpret<rune>(1u32) // ERROR: cualquier combinación de bits
+    _e := mem.reinterpret<@i32>(0u64) // ERROR: cualquier combinación de bits
+    _f := mem.reinterpret<text>(1) // ERROR: cualquier combinación de bits
+    _g := mem.reinterpret<Color>(1u8) // ERROR: cualquier combinación de bits
+    _h := mem.reinterpret<Bandera>(1u8) // ERROR: cualquier combinación de bits
+    _i := mem.reinterpret<Nativo>(1u32) // ERROR: cualquier combinación de bits
+    _j := mem.reinterpret<bool[2]>(1u16) // ERROR: cualquier combinación de bits
+    _k := mem.reinterpret<u64>(Relleno { dato: 1, n: 2 }) // ERROR: origen sin relleno
+    _l := mem.reinterpret<u64>("zerulean") // ERROR: origen sin relleno
+  }
+}

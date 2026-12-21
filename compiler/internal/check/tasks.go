@@ -270,6 +270,8 @@ func threadTransfer(t ir.Type, seen map[ir.Type]bool, functions bool) bool {
 		return threadTransfer(t.Elem, seen, functions)
 	case *ir.Result:
 		return threadTransfer(t.Elem, seen, functions)
+	case *ir.Uninit:
+		return threadTransfer(t.Elem, seen, functions)
 	case *ir.Owner:
 		return threadTransfer(t.Elem, seen, functions)
 	case *ir.Array:

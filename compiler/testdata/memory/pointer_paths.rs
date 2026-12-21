@@ -47,7 +47,7 @@ fn direccionTexto(s: &String) -> ::zrrt::pointer::Ptr<String> {
 }
 
 fn primeroDe(xs: &[i32]) -> ::zrrt::pointer::Ptr<i32> {
-    return ::zrrt::pointer::Ptr::__zr_addr((&raw const (xs)[(0) as usize]).cast_mut());
+    return ::zrrt::pointer::Ptr::__zr_index(&(xs), (0) as usize);
 }
 
 fn sumar(p: ::zrrt::pointer::Ptr<i32>, mut n: i32) {
@@ -88,7 +88,7 @@ fn zr_main() {
         println!("{}", (*(texto).__zr_borrow()));
     };
     let mut xs: Vec<i32> = vec![4, 5];
-    let primero: ::zrrt::pointer::Ptr<i32> = ::zrrt::pointer::Ptr::__zr_addr(&raw mut (xs)[(0) as usize]);
+    let primero: ::zrrt::pointer::Ptr<i32> = ::zrrt::pointer::Ptr::__zr_index_mut((0) as usize, &mut (xs));
     {
         { let __zr_tmp_4 = 6; (primero).__zr_write(__zr_tmp_4); }
     };
@@ -96,7 +96,7 @@ fn zr_main() {
     { let __zr_tmp_5 = 9; let __zr_tmp_6 = &mut (xs); __zr_tmp_6.push(__zr_tmp_5);  };
     let _copia: ::zrrt::pointer::Ptr<i32> = (primero).clone_ptr();
     println!("{}", ((xs).len()));
-    sumar(::zrrt::pointer::Ptr::__zr_addr(&raw mut (xs)[(0) as usize]), 1);
+    sumar(::zrrt::pointer::Ptr::__zr_index_mut((0) as usize, &mut (xs)), 1);
     let inicio: ::zrrt::pointer::Ptr<i32> = primeroDe(&(xs));
     {
         println!("{}", (*(inicio).__zr_borrow()));

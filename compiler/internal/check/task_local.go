@@ -57,6 +57,8 @@ func taskLocalType(typ ir.Type, parameter func(*ir.TypeParam, []string)) *taskLo
 					return found
 				}
 			}
+		case *ir.Uninit:
+			return step(t.Elem, "reserva de mem.uninit")
 		case *ir.Owner:
 			return step(t.Elem, "valor de mem.create")
 		case *ir.Array:

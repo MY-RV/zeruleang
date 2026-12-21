@@ -1,0 +1,27 @@
+#[layout("c")]
+struct Cabecera { clase: u8, datos: u8[2] }
+
+prestados(c: Cabecera): u8[] => unsafe({ level: "unstructured" }) { return mem.bytes(@c) }
+
+locales(): u8[] => unsafe({ level: "unstructured" }) {
+  x := 11u8
+  return mem.bytes(@x) // WARNING: se clona porque el dueño deja de vivir
+}
+
+main() {
+  cabecera := Cabecera { clase: 3, datos: [5, 7] }
+  numeros: u16[2] = [0, 0]
+  p := @numeros
+  unsafe({ level: "unstructured" }) {
+    vista := mem.bytes(@cabecera)
+    stdo.line("{vista.len()} {vista[0]} {vista[1]} {vista[2]}")
+    copia := clone vista
+    copia[1] = 9
+    stdo.line("{copia[1]} {vista[1]}")
+    bytes := mem.bytes(p)
+    stdo.line("{bytes.len()} {bytes[3]}")
+  }
+  cabecera.clase = 8
+  stdo.line(prestados(cabecera)[0])
+  stdo.line(locales()[0])
+}

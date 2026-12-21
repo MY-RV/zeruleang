@@ -102,6 +102,8 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		return "&" + e.rustType(t, false)
 	}
 	switch t := t.(type) {
+	case *ir.Uninit:
+		return "::zrrt::raw::Uninit<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Owner:
 		return "::zrrt::owner::Owned<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Pointer:

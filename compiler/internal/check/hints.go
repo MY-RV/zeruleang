@@ -223,7 +223,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				if c.iterableExtension(st, f.Name) {
 					return c.iterableHint(e, f, st)
 				}
-				if family == builtinText || family == builtinTime {
+				if family == builtinText || family == builtinTime || family == builtinPointer || family == builtinUninit {
 					return method.result(st)
 				}
 				fn = c.method(st, f.Name, false)

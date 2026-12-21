@@ -93,7 +93,7 @@ func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
 	if extension.optionalArrayMode != "" && t.Kind() == ir.KArray && c.iterableExtension(t, name) {
 		return extension.optionalArrayMode
 	}
-	if family, method := lookupBuiltinMethod(t, name); family.isArray() || family == builtinText {
+	if family, method := lookupBuiltinMethod(t, name); family.isArray() || family == builtinText || family == builtinPointer || family == builtinUninit {
 		return method.mode
 	}
 	if fn := c.method(t, name, false); fn != nil {
@@ -125,7 +125,7 @@ func (c *checker) optionalCallHint(call *syntax.Call, sel *syntax.Selector, expl
 	}
 	var t ir.Type
 	family, method := lookupBuiltinMethod(owner, sel.Name)
-	if family.isArray() || family == builtinText || family == builtinTime {
+	if family.isArray() || family == builtinText || family == builtinTime || family == builtinPointer || family == builtinUninit {
 		t = method.result(owner)
 	}
 	if st, ok := owner.(*ir.Struct); ok {

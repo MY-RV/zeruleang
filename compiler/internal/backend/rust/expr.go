@@ -76,6 +76,10 @@ func (e *emitter) operand(x ir.Expr, p int, right bool) string {
 func (e *emitter) expr(x ir.Expr, c ctx) string {
 	x = e.captureExpr(x)
 	switch x := x.(type) {
+	case *ir.RawMem:
+		return e.rawMem(x, c)
+	case *ir.PointerCall:
+		return e.pointerCall(x, c)
 	case *ir.Address:
 		return e.valueAdapt(e.address(x.X), x.Type(), c)
 	case *ir.Deref:

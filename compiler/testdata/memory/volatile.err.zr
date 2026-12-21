@@ -1,0 +1,16 @@
+struct Caja { valor: text }
+
+main() {
+  x := 1
+  p := @x
+  _a := p.readVolatile() // ERROR: readVolatile() solo se llama dentro de un bloque unsafe
+  p.writeVolatile(2) // ERROR: writeVolatile() solo se llama dentro de un bloque unsafe
+  texto := "zerulean"
+  caja := Caja { valor: "uno" }
+  unsafe {
+    p.writeVolatile(false) // ERROR: esperaba i32, llegó bool
+    _b := (@texto).readVolatile() // ERROR: usa clone
+    (@caja).writeVolatile(caja) // ERROR: usa clone
+    _c := p.readVolatile(1) // ERROR: readVolatile() pide
+  }
+}

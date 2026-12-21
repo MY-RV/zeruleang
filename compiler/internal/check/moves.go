@@ -217,7 +217,9 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 			delete(c.st.moved, vi.v)
 			return
 		}
-		if containsOwner(vi.v.Type) {
+		if containsUninit(vi.v.Type) {
+			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). La reserva de mem.uninit no se puede clonar", vi.v.Name, m.to.movedTo(), m.pos.Line)
+		} else if containsOwner(vi.v.Type) {
 			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). El dueño de mem.create no se puede clonar", vi.v.Name, m.to.movedTo(), m.pos.Line)
 		} else if containsOwnedType(vi.v.Type, ir.IsAtomic) {
 			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). Un atómico no se clona", vi.v.Name, m.to.movedTo(), m.pos.Line)
@@ -259,7 +261,7 @@ func (c *checker) implicitCopy(x ir.Expr, p syntax.Pos, reason string) ir.Expr {
 }
 
 func requiresExplicitClone(t ir.Type) bool {
-	return ir.IsTime(t) || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || ir.IsAtomic(t)
+	return ir.IsTime(t) || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || t.Kind() == ir.KUninit || ir.IsAtomic(t)
 }
 
 // consume: guardar o devolver una variable dueña la mueve (x := y mueve).
@@ -379,6 +381,10 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 	if strictValue {
 		view, _ := c.viewOf(x)
 		if borrowed || indexed(x) || view != nil || v != nil && (v.IsView || c.deferViews[v]) {
+			if containsUninit(x.Type()) {
+				c.errf(p, "no se puede mover la reserva de mem.uninit desde un préstamo o elemento de array")
+				return x
+			}
 			if containsOwner(x.Type()) {
 				c.errf(p, "no se puede mover el dueño de mem.create desde un préstamo o elemento de array")
 				return x

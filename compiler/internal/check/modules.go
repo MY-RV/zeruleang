@@ -877,7 +877,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 
 func builtinReceiverMethod(owner ir.Type, name string) bool {
 	family, _ := lookupBuiltinMethod(owner, name)
-	return family.isArray() || family == builtinNumber || family == builtinText || family == builtinTime
+	return family.isArray() || family == builtinNumber || family == builtinText || family == builtinTime || family == builtinPointer || family == builtinUninit
 }
 
 func (c *checker) extensionNameOverlaps(fn *ir.Func, name string) bool {

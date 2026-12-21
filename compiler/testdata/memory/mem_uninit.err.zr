@@ -1,0 +1,22 @@
+main() {
+  unsafe { // WARNING: bloque unsafe innecesario
+    _a := mem.uninit<i32>() // ERROR: unstructured
+  }
+  lugar := unsafe({ level: "unstructured" }) { return mem.uninit<i32>() }
+  p := @lugar
+  unsafe {
+    p@ = 5
+    _b := lugar.assumeInit() // ERROR: unstructured
+  }
+  unsafe({ level: "unstructured" }) {
+    otro := mem.uninit<i32>()
+    _c := clone otro // ERROR: no se puede clonar
+    _d: i32 = otro // ERROR: esperaba i32
+    usado := mem.uninit<i32>()
+    q := @usado
+    q@ = 7
+    _e := usado.assumeInit()
+    _f := usado.assumeInit() // ERROR: usado ya no tiene valor
+    _g := mem.uninit<i32>(1) // ERROR: no recibe argumentos
+  }
+}
