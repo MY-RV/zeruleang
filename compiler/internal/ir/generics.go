@@ -138,7 +138,10 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 func RefreshInstances() {
 	// Las portillas apuntan a tipos internados. Una vez declarados todos
 	// sus campos, no dependen del tamaño ni de los protocolos de T.
-	for pass := 0; pass <= len(instances); pass++ {
+	// Se detiene en cuanto una vuelta no cambia nada: casi siempre la segunda.
+	for pass, changed := 0, true; changed && pass <= len(instances); pass++ {
+		known := len(instances)
+		changed = false
 		for _, st := range instances {
 			base := st.Base
 			if IsHandleType(base) && len(st.Fields) == len(base.Fields) {
@@ -157,13 +160,29 @@ func RefreshInstances() {
 				}
 				fields = append(fields, &nf)
 			}
+			small, elem := st.Small, st.IteratorElem
+			changed = changed || !sameFieldTypes(st.Fields, fields)
 			st.Fields = fields
 			st.Small = instanceSmall(st)
 			st.Protocols = base.Protocols
 			st.Interfaces = base.Interfaces
 			st.IteratorElem = SubstituteMaybe(base.IteratorElem, sub)
+			changed = changed || st.Small != small || st.IteratorElem != elem
+		}
+		changed = changed || len(instances) != known
+	}
+}
+
+func sameFieldTypes(a, b []*Field) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].Type != b[i].Type {
+			return false
 		}
 	}
+	return true
 }
 
 func SubstituteMaybe(t Type, sub map[*TypeParam]Type) Type {
