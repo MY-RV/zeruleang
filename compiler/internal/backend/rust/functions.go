@@ -68,6 +68,9 @@ func (e *plan) moduleNames(ms []*ir.Module) {
 }
 
 func inlineModule(m *ir.Module) bool {
+	if m.Package == "zr:prelude" && len(m.Funcs) == 0 {
+		return true
+	}
 	if strings.HasPrefix(m.Path, "c:") {
 		return len(m.Structs) == 0
 	}
@@ -185,6 +188,9 @@ func (e *emitter) structAttributes(st *ir.Struct, derive string) {
 
 func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*ir.Func) {
 	for _, st := range structs {
+		if ir.IsHandleType(st) {
+			continue
+		}
 		if ir.IsSystemMem(st) {
 			e.line("pub(crate) use ::zrrt::System as SystemMem;")
 			continue
@@ -265,7 +271,9 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 		}
 	}
 	for _, st := range structs {
-		e.traitProtocols(st, funcs)
+		if !ir.IsHandleType(st) {
+			e.traitProtocols(st, funcs)
+		}
 	}
 	for _, f := range funcs {
 		if f.ConditionalReceiver && !f.Extension {

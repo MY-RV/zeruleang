@@ -370,6 +370,13 @@ func (c *checker) optionalField(e *syntax.Selector) ir.Expr {
 			c.errf(e.Pos, "%s no tiene el campo %s", st, e.Name)
 			return bad
 		}
+		if c.needsLock(st, e.Pos) {
+			return bad
+		}
+		if ir.IsHandleType(st) && !ir.IsCopy(f.Type) {
+			c.errf(e.Pos, "la proyección de %s es prestada; revisa el opcional antes de acceder al campo", st.Name)
+			return bad
+		}
 		c.memberVisible(f.Vis, st, e.Pos, "campo "+f.Name)
 		if st.Module != c.module {
 			c.typeVisible(f.Type, e.Pos)

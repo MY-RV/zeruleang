@@ -1,0 +1,20 @@
+struct Dato { n: i32 }
+tomar(r: Ref<Dato>) {}
+struct Sobre { campo: Ref<Dato> }
+invalida(i: IRef<&Dato>) {} // ERROR: IRef necesita un valor propio
+
+prestado(d: Dato) {
+  r := Ref:new(d) // ERROR: Ref:new no puede mover un préstamo
+}
+
+main() {
+  dato := Dato { n: 3 }
+  r := Ref:new(dato)
+  stdo.line(dato.n) // ERROR: dato ya no tiene valor: se movió a Ref:new
+  otro! := r
+  tomar(r) // ERROR: r ya no tiene valor
+  tomar(otro)
+  sobre := Sobre { campo: otro }
+  viejo := ref(sobre) // ERROR: ref no acepta Sobre
+  falso := Ref<Dato> {} // ERROR: Ref no se construye con un literal
+}

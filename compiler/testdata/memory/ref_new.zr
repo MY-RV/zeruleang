@@ -1,0 +1,12 @@
+struct Dato { nombre: text }
+
+guardar<T>(valor: *T): Ref<T> => Ref:new(valor)
+usar(r: Ref<Dato>) { stdo.line("dato") }
+
+main() {
+  dato := Dato { nombre: "zerulean" }
+  r := Ref:new(dato)
+  usar(r)
+  usar(clone r)
+  usar(guardar(Dato { nombre: "otro" }))
+}

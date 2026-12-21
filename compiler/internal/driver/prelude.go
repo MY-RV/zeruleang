@@ -19,7 +19,7 @@ func (lib *library) load(module string, types ...string) *syntax.File {
 		return f
 	}
 	source, ok := stdlib.Source(module)
-	if !ok || module == "zr:box" {
+	if !ok || module == "zr:box" || module == "zr:refs" {
 		return nil
 	}
 	file, tokens, diagnostics := parseLibrary(source, module+".zr", module, types...)
@@ -38,6 +38,8 @@ func (lib *library) load(module string, types ...string) *syntax.File {
 
 func loadPrelude(sources map[string]string) (*syntax.File, []syntax.Token, []syntax.Error) {
 	source, _ := stdlib.Source("zr:box")
+	refs, _ := stdlib.Source("zr:refs")
+	source += "\n" + refs
 	sources["zr:prelude/box.zr"] = source
 	return parseLibrary(source, "zr:prelude/box.zr", "zr:prelude")
 }

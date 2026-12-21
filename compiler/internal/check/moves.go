@@ -131,6 +131,9 @@ func (to transferPurpose) destination() string {
 	case moveInvoke, moveInvokeArgument:
 		return "la llamada"
 	case moveRef:
+		if to.name != "" {
+			return to.name
+		}
 		return "ref"
 	case moveSharedPiece:
 		return "la pieza compartida"
@@ -285,6 +288,10 @@ func (c *checker) consumePart(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Ex
 	return c.consumeMemory(x, to, p)
 }
 func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
+	if projection := ir.HandleProjection(x); projection != nil && ir.IsOwned(x.Type()) {
+		c.errf(p, "no se puede mover el valor prestado de %s; usa clone", projectionName(projection))
+		return x
+	}
 	if indirectPlace(x) && ir.IsOwned(x.Type()) {
 		c.errf(p, "no se puede mover %s a través de una dirección; usa clone para copiarlo", x.Type())
 		return x

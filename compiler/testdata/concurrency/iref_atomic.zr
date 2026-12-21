@@ -1,0 +1,19 @@
+import { Atomic } from "zr:sync"
+
+main() {
+  listo := IRef:new(Atomic<bool>:new(false))
+  aviso := clone listo
+  lector := async {
+    listo.v.waitWhileEq(false)
+    return listo.v.get()
+  }
+  t := thread {
+    aviso.v.set(true)
+    aviso.v.wakeAll()
+  }
+  err := t.wait()
+  if err != nil { raise err }
+  valor, fallo := lector.wait()
+  if fallo != nil { raise fallo }
+  stdo.line(valor)
+}

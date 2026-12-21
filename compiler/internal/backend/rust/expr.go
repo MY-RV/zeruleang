@@ -108,6 +108,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return code
 	case *ir.StringCall:
 		return e.textCall(x, c)
+	case *ir.HandleNew:
+		return e.handleNew(x)
 	case *ir.RefNew:
 		if !x.Create {
 			return "(" + e.expr(x.X, natural) + ").clone()"

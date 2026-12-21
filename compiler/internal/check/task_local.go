@@ -49,6 +49,9 @@ func threadBoundType(typ ir.Type, parameter func(*ir.TypeParam, []string)) *thre
 				parameter(t, path)
 			}
 		case *ir.Struct:
+			if ir.IsHandleType(t) && len(t.Args) == 1 {
+				return step(ir.ProjectedType(t.Args[0]), "contenido de "+t.Name)
+			}
 			if t.Attrs.SingleThread {
 				return &threadBound{typ: t, path: path}
 			}
@@ -856,6 +859,15 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 			return selectOrigin(x, call)
 		}
 		return hidden("implementación de "+x.Interface.Name, x.X)
+	case *ir.HandleNew:
+		if x.T.Name == "VRef" {
+			return find(x.X)
+		}
+		// read.v, write.v y el v de IRef tienen un solo origen.
+		if len(at) > 0 && (at[0] == "campo read" || at[0] == "campo write") {
+			at = at[1:]
+		}
+		return piece("campo v", x.X)
 	case *ir.RefNew:
 		return piece("contenido de ref", x.X)
 	case *ir.IteratorValue:

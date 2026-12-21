@@ -1,0 +1,12 @@
+struct Contador { n: i32 }
+
+anidada(r: Ref<Ref<Contador>>) { stdo.line("dos cajas") }
+directa(r: Ref<Contador>) { stdo.line("una caja") }
+
+main() {
+  a := Ref:new(Contador { n: 0 })
+  b := clone a
+  caja := Ref:new(a)
+  anidada(caja)
+  directa(b)
+}

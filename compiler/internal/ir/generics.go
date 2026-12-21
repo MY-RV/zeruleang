@@ -136,9 +136,14 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 
 // RefreshInstances completa las instancias nombradas antes de conocer todos los campos.
 func RefreshInstances() {
+	// Las portillas apuntan a tipos internados. Una vez declarados todos
+	// sus campos, no dependen del tamaño ni de los protocolos de T.
 	for pass := 0; pass <= len(instances); pass++ {
 		for _, st := range instances {
 			base := st.Base
+			if IsHandleType(base) && len(st.Fields) == len(base.Fields) {
+				continue
+			}
 			sub := map[*TypeParam]Type{}
 			for i, p := range base.TypeParams {
 				sub[p] = st.Args[i]
@@ -172,7 +177,7 @@ func instanceSmall(st *Struct) bool {
 	if st.Base == nil {
 		return st.Small
 	}
-	if IsAtomic(st) || st.Base.Protocols["[dispose]"] != nil {
+	if IsHandleType(st) || IsAtomic(st) || st.Base.Protocols["[dispose]"] != nil {
 		return false
 	}
 	var small func(Type) bool

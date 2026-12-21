@@ -3,7 +3,17 @@
 //!
 //! ```compile_fail
 //! let r = zrrt::refs::Ref::__zr_new(0);
-//! let _ = &r.0.word;
+//! let _ = &r.boxed().word;
+//! ```
+//!
+//! Una vista no devuelve la escritura. El dato congelado solo se presta para leer.
+//!
+//! ```compile_fail
+//! *zrrt::refs::IRef::__zr_new(1).__zr_get() = 2;
+//! ```
+//!
+//! ```compile_fail
+//! zrrt::refs::Ref::__zr_new(1).__zr_view().__zr_write();
 //! ```
 //!
 //! El préstamo no sobrevive al permiso, ni el permiso a la manija prestada.
@@ -51,7 +61,7 @@ use std::sync::Arc;
 #[repr(C)]
 struct RefBox<T> {
     word: LockWord,
-    value: ManuallyDrop<UnsafeCell<T>>,
+    value: UnsafeCell<T>,
 }
 
 // SAFETY: la palabra excluye escritores concurrentes y lectores con escritor.
@@ -64,7 +74,25 @@ impl<T> RefBox<T> {
     }
 }
 
-impl<T> Drop for RefBox<T> {
+// El mismo final de vida para ambas cajas, sin palabra en la congelada.
+#[repr(transparent)]
+struct Stored<T>(ManuallyDrop<T>);
+
+impl<T> Stored<T> {
+    fn new(value: T) -> Arc<Self> {
+        Arc::new(Self(ManuallyDrop::new(value)))
+    }
+}
+
+impl<T> std::ops::Deref for Stored<T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+impl<T> Drop for Stored<T> {
     fn drop(&mut self) {
         // Incluso si T falla al destruirse, retirar las esperas interiores
         // después de su destructor y antes de devolver la reserva del Arc.
@@ -74,43 +102,146 @@ impl<T> Drop for RefBox<T> {
                 lock::freed(self.0, self.1);
             }
         }
-        let _cleanup = Cleanup(self.addr(), std::mem::size_of::<Self>());
+        let _cleanup = Cleanup(self as *mut Self as usize, std::mem::size_of::<Self>());
         // SAFETY: el último Arc tiene acceso exclusivo. ManuallyDrop impide
         // que Rust vuelva a destruir el valor, también durante un pánico.
-        unsafe { ManuallyDrop::drop(&mut self.value) };
+        unsafe { ManuallyDrop::drop(&mut self.0) };
     }
 }
 
+// Cada manija conserva un solo Arc. Las portillas se prestan sin duplicarlo.
+// Solo la construcción de Ref puede envolver una lectura con WriteLock.
+enum Source<T> {
+    Shared(Arc<Stored<RefBox<T>>>),
+    Frozen(Arc<Stored<T>>),
+}
+
 #[doc(hidden)]
-pub struct Ref<T>(Arc<RefBox<T>>);
+pub struct RefLock<T>(Source<T>);
+
+#[doc(hidden)]
+pub struct WriteLock<T> {
+    read: RefLock<T>,
+}
+
+#[doc(hidden)]
+pub struct Ref<T> {
+    write: WriteLock<T>,
+}
+
+#[doc(hidden)]
+pub struct IRef<T> {
+    read: RefLock<T>,
+}
+
+#[doc(hidden)]
+pub struct VRef<T> {
+    read: RefLock<T>,
+}
+
+// Ninguna de estas copias necesita T: Clone.
+impl<T> Clone for RefLock<T> {
+    fn clone(&self) -> Self {
+        Self(match &self.0 {
+            Source::Shared(b) => Source::Shared(b.clone()),
+            Source::Frozen(b) => Source::Frozen(b.clone()),
+        })
+    }
+}
+
+impl<T> Clone for WriteLock<T> {
+    fn clone(&self) -> Self {
+        Self { read: self.read.clone() }
+    }
+}
 
 impl<T> Clone for Ref<T> {
     fn clone(&self) -> Self {
-        Self(self.0.clone())
+        Self { write: self.write.clone() }
+    }
+}
+
+impl<T> Clone for IRef<T> {
+    fn clone(&self) -> Self {
+        Self { read: self.read.clone() }
+    }
+}
+
+impl<T> Clone for VRef<T> {
+    fn clone(&self) -> Self {
+        Self { read: self.read.clone() }
+    }
+}
+
+impl<T> IRef<T> {
+    pub fn __zr_new(value: T) -> Self {
+        Self { read: RefLock(Source::Frozen(Stored::new(value))) }
+    }
+
+    pub fn __zr_get(&self) -> &T {
+        match &self.read.0 {
+            Source::Frozen(b) => b,
+            Source::Shared(_) => unreachable!("un IRef siempre está congelado"),
+        }
+    }
+
+    pub fn __zr_read(&self) -> &RefLock<T> {
+        &self.read
+    }
+
+    pub fn __zr_view(&self) -> VRef<T> {
+        VRef { read: self.read.clone() }
+    }
+}
+
+impl<T> VRef<T> {
+    pub fn __zr_read(&self) -> &RefLock<T> {
+        &self.read
     }
 }
 
 impl<T> Ref<T> {
     #[doc(hidden)]
     pub fn __zr_new(value: T) -> Self {
-        Self(Arc::new(RefBox {
+        let b = Stored::new(RefBox {
             word: LockWord::default(),
-            value: ManuallyDrop::new(UnsafeCell::new(value)),
-        }))
+            value: UnsafeCell::new(value),
+        });
+        Self { write: WriteLock { read: RefLock(Source::Shared(b)) } }
+    }
+
+    fn boxed(&self) -> &Arc<Stored<RefBox<T>>> {
+        match &self.write.read.0 {
+            Source::Shared(b) => b,
+            Source::Frozen(_) => unreachable!("un Ref siempre tiene candado"),
+        }
+    }
+
+    pub fn __zr_read(&self) -> &RefLock<T> {
+        &self.write.read
+    }
+
+    pub fn __zr_write(&self) -> &WriteLock<T> {
+        &self.write
+    }
+
+    pub fn __zr_view(&self) -> VRef<T> {
+        VRef { read: self.write.read.clone() }
     }
 
     #[doc(hidden)]
     pub fn __zr_same_box(&self, other: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &other.0)
+        Arc::ptr_eq(self.boxed(), other.boxed())
     }
 
     fn try_lock(&self, mode: Mode, waited: bool) -> Result<Option<Permit<'_, T>>, &'static str> {
         let task = task::current();
-        if !task.try_take(self.0.addr(), || self.0.word.try_acquire(mode, waited))? {
+        let boxed = self.boxed();
+        if !task.try_take(boxed.addr(), || boxed.word.try_acquire(mode, waited))? {
             return Ok(None);
         }
         Ok(Some(Permit {
-            boxed: &self.0,
+            boxed,
             mode,
             task,
             loans: RefCell::new(()),
@@ -124,7 +255,7 @@ impl<T> Ref<T> {
         if let Some(permit) = self.try_lock(mode, false)? {
             return Ok(permit);
         }
-        let word = &self.0.word;
+        let word = &self.boxed().word;
         let _queued = word.queue(mode);
         let mut checks = 0;
         loop {
@@ -141,7 +272,7 @@ impl<T> Ref<T> {
         if let Some(permit) = self.try_lock(mode, false)? {
             return Ok(permit);
         }
-        let word = &self.0.word;
+        let word = &self.boxed().word;
         let _queued = word.queue(mode);
         let mut checks = 0;
         loop {
@@ -248,8 +379,8 @@ mod tests {
         assert_eq!(size_of::<RefBox<u64>>(), 16);
         let drops = Arc::<AtomicUsize>::default();
         let r = Ref::__zr_new(Value(drops.clone()));
-        let addr = r.0.addr();
-        assert_eq!(addr, &r.0.word as *const LockWord as usize);
+        let addr = r.boxed().addr();
+        assert_eq!(addr, &r.boxed().word as *const LockWord as usize);
         let p = r.__zr_lock(Mode::Write).unwrap();
         let value = {
             let held = p.__zr_get_mut();
@@ -257,19 +388,66 @@ mod tests {
         };
         assert_ne!(addr, value);
         let handles = vec![r.clone(); 4096];
-        assert_eq!(Arc::strong_count(&r.0), handles.len() + 1);
+        assert_eq!(Arc::strong_count(r.boxed()), handles.len() + 1);
         drop(p);
         drop(r);
         for handle in &handles {
             assert!(handles[0].__zr_same_box(handle));
-            assert_eq!(handle.0.addr(), addr);
-            assert_eq!(size_of_val(&handle.0.word), 8);
+            assert_eq!(handle.boxed().addr(), addr);
+            assert_eq!(size_of_val(&handle.boxed().word), 8);
             let p = handle.__zr_lock(Mode::Read).unwrap();
             assert_eq!(&*p.__zr_get() as *const Value as usize, value);
         }
         assert_eq!(drops.load(Relaxed), 0);
         drop(handles);
         assert_eq!(drops.load(Relaxed), 1);
+    }
+
+    #[test]
+    fn portillas_de_una_sola_caja() {
+        let r = Ref::__zr_new(1);
+        assert!(std::ptr::eq(r.__zr_read(), &r.__zr_write().read));
+        assert_eq!(Arc::strong_count(r.boxed()), 1);
+        let v = r.__zr_view();
+        let Source::Shared(b) = &v.__zr_read().0 else { panic!() };
+        assert!(Arc::ptr_eq(b, r.boxed()));
+        assert_eq!(Arc::strong_count(b), 2);
+        *r.__zr_lock(Mode::Write).unwrap().__zr_get_mut() = 2;
+        drop(r);
+        assert_eq!(Arc::strong_count(b), 1);
+    }
+
+    #[test]
+    fn una_caja_que_guarda_otra_manija() {
+        let a = Ref::__zr_new(5);
+        let b = a.clone();
+        let outer = Ref::__zr_new(a);
+        let permit = outer.__zr_lock(Mode::Read).unwrap();
+        let inner = permit.__zr_get();
+        assert!(inner.__zr_same_box(&b));
+        assert_ne!(outer.boxed().addr(), b.boxed().addr());
+        *inner.__zr_lock(Mode::Write).unwrap().__zr_get_mut() = 7;
+        assert_eq!(*b.__zr_lock(Mode::Read).unwrap().__zr_get(), 7);
+    }
+
+    #[test]
+    fn vista_congelada_sin_candado() {
+        use crate::atomic::Atomic;
+        assert_eq!(size_of::<Stored<u8>>(), 1);
+        let i = IRef::__zr_new(Atomic::new(false));
+        let Source::Frozen(original) = &i.__zr_read().0 else { panic!() };
+        assert_eq!(Arc::strong_count(original), 1);
+        let v = i.__zr_view();
+        let Source::Frozen(b) = &v.__zr_read().0 else { panic!() };
+        assert!(Arc::ptr_eq(original, b));
+        let other = i.clone();
+        assert!(std::ptr::eq(i.__zr_get(), other.__zr_get()));
+        other.__zr_get().set(true, Relaxed);
+        assert!(i.__zr_get().get(Relaxed));
+        drop(other);
+        drop(i);
+        assert_eq!(Arc::strong_count(b), 1);
+        assert!(b.get(Relaxed));
     }
 
     // h07: tanto antes del aviso como después, descartar el futuro no deja
@@ -284,12 +462,12 @@ mod tests {
             let mut b = Box::pin(task::__zr_task(r.__zr_lock_async(Mode::Write)));
             assert!(a.as_mut().poll(&mut cx).is_pending());
             assert!(b.as_mut().poll(&mut cx).is_pending());
-            assert_eq!(lock::waiting(&r.0.word), 2);
+            assert_eq!(lock::waiting(&r.boxed().word), 2);
             drop(a);
-            assert_eq!(lock::waiting(&r.0.word), 1);
+            assert_eq!(lock::waiting(&r.boxed().word), 1);
             drop(p);
             drop(b);
-            assert_eq!(lock::waiting(&r.0.word), 0);
+            assert_eq!(lock::waiting(&r.boxed().word), 0);
             assert!(r.try_lock(Mode::Write, false).unwrap().is_some());
         }
     }

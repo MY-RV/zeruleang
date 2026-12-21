@@ -1,0 +1,35 @@
+escribir(p: RefLock<&i32>) {}
+leer(p: RefLock<i32>) {}
+sinPermiso(p: RefLock<i32>) {
+  stdo.line(p.v) // ERROR: el campo v de RefLock requiere lock
+}
+
+llamar(p: RefLock<() => i32>): i32 => p.v() // ERROR: el campo v de RefLock requiere lock
+
+opcional(p: RefLock<i32>?) {
+  dato := p?.v // ERROR: el campo v de RefLock requiere lock
+}
+
+main() {
+  r := Ref:new(1)
+  otro := Ref:new(2)
+  i := iref 3
+  v := vref r
+  r.read = otro.read // ERROR: el campo es fijo
+  r.write = otro.write // ERROR: el campo es fijo
+  i.read = otro.read // ERROR: el campo es fijo
+  v.read = otro.read // ERROR: el campo es fijo
+  escribir(i.write) // ERROR: IRef no tiene el campo write
+  escribir(v.write) // ERROR: VRef no tiene el campo write
+  escribir(r.read) // ERROR: esperaba RefLock<&i32>, llegó RefLock<i32>
+  leer(r.write) // ERROR: esperaba RefLock<i32>, llegó RefLock<&i32>
+  stdo.line(r.read.v) // ERROR: el campo v de RefLock requiere lock
+  stdo.line(r.write.v) // ERROR: el campo v de RefLock requiere lock
+  r.write.v = 3 // ERROR: el campo v de RefLock requiere lock
+  stdo.line(i.read.v) // ERROR: el campo v de RefLock requiere lock
+  lock r.read {} // ERROR: todavía no: lock sobre una portilla
+  falsa := RefLock<i32> { v: 2 } // ERROR: RefLock no se construye con un literal
+  anidada := iref Ref:new(8)
+  interior := anidada.v.write // ERROR: no se puede mover el valor prestado de la portilla
+  suelta := r.read // ERROR: no se puede mover el valor prestado de la portilla
+}

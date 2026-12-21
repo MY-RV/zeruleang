@@ -90,6 +90,9 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 	return "<" + strings.Join(xs, ", ") + ">"
 }
 func (e *emitter) structType(st *ir.Struct) string {
+	if ir.IsHandleType(st) {
+		return e.handleType(st)
+	}
 	if ir.IsAtomic(st) {
 		return "::zrrt::atomic::Atomic<" + e.rustType(st.Args[0], false) + ">"
 	}

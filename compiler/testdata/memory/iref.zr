@@ -1,0 +1,19 @@
+struct Datos { nombre: text, valores: i32[] }
+
+leer(i: IRef<Datos>): i32 => i.v.valores[1]
+mostrar(d: Datos) { stdo.line(d.nombre) }
+
+main() {
+  d := Datos { nombre: "zerulean", valores: [2, 7] }
+  i := iref d
+  mostrar(i.v)
+  stdo.line(leer(i))
+  datos := i.v
+  stdo.line(datos.valores[0])
+  otro := clone i
+  stdo.line(otro.v.nombre)
+  direccion := @i.v.valores[0]
+  unsafe { stdo.line(direccion@) }
+  n := IRef<i64>:new(8)
+  stdo.line(n.v)
+}

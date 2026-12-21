@@ -8,12 +8,22 @@ import (
 // Préstamos de vistas, cursores y arrows.
 
 type loan struct {
+	frozen       bool // proyección de IRef.v, también a través de un alias
 	systemMemory bool // almacenamiento directo del sistema, aun si se presta la variable
 	staticMemory bool // un parámetro Memory recibió una constante
 	copyAt       viewCopySite
 	capture      bool // el entorno debe seguir en su lugar hasta el último uso
 	v            *ir.Var
 	path, mode   string
+}
+
+func hasFrozenLoan(loans []loan) bool {
+	for _, l := range loans {
+		if l.frozen {
+			return true
+		}
+	}
+	return false
 }
 
 func hasCaptureLoan(loans []loan) bool {

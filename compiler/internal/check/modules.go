@@ -67,6 +67,14 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			preludeFile = nil
 			break
 		}
+		if file == preludeFile && !reserved["Box"] && !reserved["zr.Box"] {
+			// Usar una manija no requiere las funciones ni el entorno de Box.
+			selected := *file
+			selected.Structs = slices.DeleteFunc(slices.Clone(file.Structs), func(s *syntax.StructDecl) bool { return s.Name == "Box" })
+			selected.Funcs = slices.DeleteFunc(slices.Clone(file.Funcs), func(f *syntax.FuncDecl) bool { return f.Receiver == "Box" })
+			file, preludeFile = &selected, &selected
+			files[len(files)-1] = file
+		}
 		m := &ir.Module{Path: file.Path, Package: file.Package}
 		prog.Modules = append(prog.Modules, m)
 		c := &checker{taskReturns: taskReturns, module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
@@ -455,7 +463,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	}
 	// The enum methods can change whether a field is copyable.
 	for _, st := range prog.Structs {
-		st.Small = !ir.IsArenaMem(st) && st.RustPath == "" && st.Protocols["[dispose]"] == nil
+		st.Small = !ir.IsHandleType(st) && !ir.IsArenaMem(st) && st.RustPath == "" && st.Protocols["[dispose]"] == nil
 		st.CopyGeneric = st.Small && len(st.TypeParams) > 0
 		for _, f := range st.Fields {
 			st.Small = st.Small && smallField(f.Type)
@@ -1226,6 +1234,9 @@ func layoutStructs(t ir.Type) []*ir.Struct {
 		}
 		return out
 	case *ir.Struct:
+		if ir.IsHandleType(t) {
+			return nil // su contenido va aparte
+		}
 		return []*ir.Struct{t}
 	}
 	return nil

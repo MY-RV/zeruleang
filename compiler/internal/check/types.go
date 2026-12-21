@@ -32,7 +32,11 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		concrete := map[string]ir.Type{}
 		for i, arg := range te.Args {
 			key := "__zr_type_arg_" + string(rune('a'+i))
-			concrete[key] = c.resolveType(arg)
+			if name == "RefLock" {
+				concrete[key] = c.valueTypeArg(arg)
+			} else {
+				concrete[key] = c.resolveType(arg)
+			}
 			args[i] = &syntax.TypeExpr{Pos: arg.Pos, Name: key}
 		}
 		copy.Args = args
@@ -84,7 +88,12 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		return p
 	}
 	if te.Ref != nil {
-		return ir.RefOf(c.resolveType(te.Ref), false)
+		elem := c.resolveType(te.Ref)
+		if ir.ContainsOwned(elem, ir.IsHandleType) {
+			c.errf(te.Pos, "el tipo ref no admite manijas nuevas; usa Ref<%s>", elem)
+			return ir.Invalid
+		}
+		return ir.RefOf(elem, false)
 	}
 	if te.Name == "void" && te.Mark == "" && !te.Optional {
 		return ir.Void
@@ -259,6 +268,10 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 			}
 			if len(args) != len(st.TypeParams) {
 				c.errf(te.Pos, "%s pide %d tipos, recibió %d", st.Name, len(st.TypeParams), len(args))
+				return ir.Invalid
+			}
+			if ir.IsHandleType(st) && st.Name != "RefLock" && ir.ContainsExclusive(args[0]) {
+				c.errf(te.Pos, "%s necesita un valor propio; el permiso de escritura se declara en RefLock<&T>", st.Name)
 				return ir.Invalid
 			}
 			c.checkConstraints(st.TypeParams, args, te.Pos)

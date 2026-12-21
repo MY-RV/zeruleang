@@ -293,3 +293,18 @@ fn nadie_se_queda_sin_turno() {
         }
     });
 }
+
+#[test]
+fn atomico_congelado_entre_tareas() {
+    bounded(|| {
+        let listo = zrrt::refs::IRef::__zr_new(zrrt::atomic::Atomic::new(false));
+        let aviso = listo.clone();
+        let t = thread::spawn(move || {
+            aviso.__zr_get().set(true, Relaxed);
+            aviso.__zr_get().wake_all();
+        });
+        listo.__zr_get().wait_while_eq(false, Relaxed);
+        t.join().unwrap();
+        assert!(listo.__zr_get().get(Relaxed));
+    });
+}

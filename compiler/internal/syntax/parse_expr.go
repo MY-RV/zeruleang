@@ -119,6 +119,14 @@ func (ps *parser) unary() Expr {
 	case AT:
 		ps.next()
 		return &AddressExpr{Pos: t.Pos, X: ps.unary()}
+	case IREF, VREF:
+		ps.next()
+		name := "IRef"
+		if t.Kind == VREF {
+			name = "VRef"
+		}
+		owner := &Ident{Pos: t.Pos, Name: name}
+		return &Call{Pos: t.Pos, Fun: &Selector{Pos: t.Pos, X: owner, Associated: true, Name: "new"}, Args: []Expr{ps.unary()}}
 	case CLONE:
 		ps.next()
 		return &CloneExpr{Pos: t.Pos, X: ps.unary()}

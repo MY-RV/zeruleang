@@ -41,6 +41,9 @@ func (e *emitter) rawAddress(x, root ir.Expr) string {
 		indirect = v.Borrowed || v.IsView || v.Param && v.Mode != "*" && (v.Generic || ir.IsOwned(v.Type) || v == e.receiver)
 		mutable = !indirect || v.Mode == "&" || v.MutableView
 	}
+	if ir.HandleProjection(x) != nil {
+		mutable = false
+	}
 	// IndexMut de Vec solo presta el elemento. Deriva la dirección del
 	// buffer completo para que add y sub puedan alcanzar los vecinos.
 	if i, ok := x.(*ir.Index); ok && i.X.Type().Kind() == ir.KArray && !ir.IsFixedArray(i.X.Type()) {

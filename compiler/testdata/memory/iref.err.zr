@@ -1,0 +1,29 @@
+struct Datos { n: i32, xs: i32[] }
+cambiar(d: &Datos) { d.n += 1 }
+tomar(d: *Datos) {}
+numero(n: &i32) {}
+&Datos.avanzar(): &Datos { n += 1; return this }
+
+main() {
+  d := Datos { n: 1, xs: [2] }
+  i := IRef:new(d)
+  stdo.line(d.n) // ERROR: d ya no tiene valor: se movió a IRef:new
+  i.v = Datos { n: 2, xs: [] } // ERROR: el campo es fijo
+  i.v.n += 1 // ERROR: IRef.v es un préstamo de lectura
+  entero := iref 1
+  numero(entero.v) // ERROR: IRef.v es un préstamo de lectura
+  numero(i.v.n) // ERROR: IRef.v es un préstamo de lectura
+  cambiar(i.v) // ERROR: IRef.v es un préstamo de lectura
+  tomar(i.v) // ERROR: no se puede mover el valor prestado de IRef.v
+  i.v.xs.push(3) // ERROR: préstamo de lectura
+  i.v.xs[0] = 4 // ERROR: préstamo de lectura
+  i.v.avanzar().avanzar() // ERROR: préstamo de lectura
+  a := i.v
+  a.n = 0 // ERROR: vista de lectura
+  interior := a.xs
+  interior.push(5) // ERROR: vista
+  cambiarDesdeArrow := () => { i.v.n = 5 } // ERROR: IRef.v es un préstamo de lectura
+  cambiarDesdeArrow()
+  xs := i.v.xs
+  xs.push(1) // ERROR: vista
+}

@@ -445,6 +445,9 @@ func IsCloneable(t Type) bool {
 		case *Optional:
 			return check(t.Elem)
 		case *Struct:
+			if IsHandleType(t) {
+				return true
+			}
 			if IsAtomic(t) || t.RustPath != "" {
 				return false
 			}
@@ -488,6 +491,9 @@ func ContainsOwned(t Type, matches func(Type) bool) bool {
 		seen[t] = true
 		if matches(t) {
 			return true
+		}
+		if IsHandleType(t) {
+			return false
 		}
 		switch t := t.(type) {
 		case *Owner:

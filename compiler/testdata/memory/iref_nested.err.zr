@@ -1,0 +1,28 @@
+struct Dato { n: i32 }
+struct Datos { lista: Dato[] }
+&Dato.cambiar(): &Dato { n += 1; return this }
+
+#[sglthrd]
+struct Local { n: i32 }
+
+interface Lectura { leer(): i32 }
+Local.leer(): i32 => n
+ocultar(): Lectura => Local { n: 2 }
+recibir(v: VRef<Lectura>) {}
+
+main() {
+  i := iref Datos { lista: [Dato { n: 1 }] }
+  i.v.lista[0].n = 2 // ERROR: préstamo de lectura
+  i.v.lista[0].cambiar().cambiar() // ERROR: préstamo de lectura
+  local := iref Local { n: 1 }
+  t := thread stdo.line(local.v.n) // ERROR: marcado #[sglthrd]
+  t.wait()
+  r := Ref:new(ocultar())
+  v := vref r
+  u := async recibir(v) // ERROR: marcado #[sglthrd]
+  u.wait()
+  ordinaria := iref 5
+  tarea := thread stdo.line(ordinaria.v)
+  tarea.wait()
+  stdo.line(ordinaria.v) // ERROR: ordinaria ya no tiene valor: se movió a la tarea
+}

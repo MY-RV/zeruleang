@@ -27,7 +27,7 @@ func (c *checker) address(e *syntax.AddressExpr) ir.Expr {
 		}
 	}
 	// Una dirección cruda no conserva un préstamo del dueño.
-	if v := root(x); v != nil && !v.Borrowed && !v.IsView && sharedAccessOf(x) == nil {
+	if v := root(x); v != nil && !v.Borrowed && !v.IsView && sharedAccessOf(x) == nil && ir.HandleProjection(x) == nil {
 		byValue := !v.Generic && ir.IsCopy(v.Type) && v.Type.Kind() != ir.KStruct
 		if !v.Param || v.Mode != "" || byValue {
 			v.Reassigned = true
@@ -146,7 +146,7 @@ func rawCopyable(t ir.Type) bool {
 		case *ir.Array:
 			return t.Len == nil
 		case *ir.Struct:
-			return t.RustPath != "" || t.Protocols["[dispose]"] != nil
+			return ir.IsHandleType(t) || t.RustPath != "" || t.Protocols["[dispose]"] != nil
 		}
 		return !ir.IsNumeric(t) && t != ir.Bool && t != ir.Rune
 	})

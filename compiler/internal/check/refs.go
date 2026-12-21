@@ -44,6 +44,10 @@ func (c *checker) refCall(call *syntax.Call) ir.Expr {
 		}
 	}
 	x := c.expr(call.Args[0], ir.Invalid)
+	if ir.ContainsOwned(x.Type(), ir.IsHandleType) {
+		c.errf(call.Pos, "ref no acepta %s; usa clone para duplicar una manija o Ref:new para una caja nueva", x.Type())
+		return bad
+	}
 	if a, ok := x.(*ir.SharedAccess); ok && len(a.Fields) == 0 {
 		x = a.Key
 	}

@@ -1,0 +1,21 @@
+struct Usuario { n: i32 }
+Usuario.read(): i32 => n
+Usuario.own(): i32 => n + 1
+
+leer<T>(p: RefLock<T>) { stdo.line("lectura") }
+escribir(p: zr.RefLock<&Usuario>) { stdo.line("escritura") }
+usar(r: Ref<Usuario>) {
+  leer(r.read)
+  escribir(r.write)
+}
+
+main() {
+  r := Ref:new(Usuario { n: 1 })
+  i := iref Usuario { n: 2 }
+  v := vref r
+  usar(r)
+  leer(i.read)
+  leer(v.read)
+  stdo.line(i.v.read())
+  stdo.line(i.v.own())
+}

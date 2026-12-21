@@ -1016,6 +1016,13 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			break
 		}
 		if f.Associated {
+			if base, args := c.handleOwner(f); base != nil {
+				if len(explicit) != 0 {
+					c.errf(f.Pos, "el tipo va en la manija; usa %s<T>:new(…)", base.Name)
+					return bad
+				}
+				return c.handleCall(e, base, args, want)
+			}
 			if te := c.atomicOwner(f.X); te != nil {
 				return c.atomicCall(e, f, nil, c.resolveType(te), explicit)
 			}
@@ -1108,7 +1115,11 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			}
 		} else {
 			if t, ok := c.typeHint(f).(*ir.Function); ok {
-				return c.invoke(c.callable(f, t), e.Args, e.Pos)
+				fun := c.callable(f, t)
+				if fun.Type() == ir.Invalid {
+					return bad
+				}
+				return c.invoke(fun, e.Args, e.Pos)
 			}
 			hint := sharedContent(c.typeHint(f.X))
 			if c.invocableField(hint, f.Name) != nil && c.method(hint, f.Name, false) == nil {
@@ -1272,7 +1283,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		if field := structField(x); field != nil && field.Field.Optional && mode == "*" {
 			return c.consume(x, callArgument(fn.Name), p)
 		}
-		if mode == "&" && fn.Extension && x == recv && ir.IsCopy(x.Type()) {
+		if mode == "&" && ir.IsCopy(x.Type()) && (fn.Extension && x == recv || ir.HandleProjection(x) != nil) {
 			c.mutable(x, p)
 			return x
 		}

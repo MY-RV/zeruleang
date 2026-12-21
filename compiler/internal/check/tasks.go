@@ -303,6 +303,9 @@ func threadTransfer(t ir.Type, seen map[ir.Type]bool, functions bool) bool {
 			}
 		}
 	case *ir.Struct:
+		if ir.IsHandleType(t) && len(t.Args) == 1 {
+			return threadTransfer(ir.ProjectedType(t.Args[0]), seen, functions)
+		}
 		for _, f := range t.Fields {
 			if !threadTransfer(f.Type, seen, functions) {
 				return false

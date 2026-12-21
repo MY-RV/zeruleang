@@ -62,6 +62,11 @@ func exclusiveResult(x ir.Expr) *ir.Call {
 
 func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 	switch x := x.(type) {
+	case *ir.FieldRef:
+		if ir.IsHandleType(x.X.Type()) && x.Field.Name != "v" {
+			// Una portilla solo se presta en la llamada, no como alias local.
+			return nil, nil
+		}
 	case *ir.RawMem:
 		if x.Name == "bytes" {
 			return &ir.BorrowResult{}, c.byteOrigins(x.Arg)
@@ -132,7 +137,7 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 			base = x.X
 		}
 		if base != nil {
-			if b, origins := c.viewOf(base); b != nil && (extendedViewType(x.Type()) || hasCaptureLoan(origins) ||
+			if b, origins := c.viewOf(base); b != nil && (extendedViewType(x.Type()) || hasCaptureLoan(origins) || hasFrozenLoan(origins) ||
 				throughExclusive(x) || ir.ContainsExclusive(x.Type()) || !ir.ContainsExclusive(base.Type()) && hasExclusiveOrigin(origins)) {
 				loans := slices.Clone(origins)
 				if b.Mixed {
@@ -156,6 +161,9 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 		if v, path := place(x); v != nil {
 			// Guardar la proyección en otro nombre presta el dato. La
 			// escritura directa sigue comprobando el permiso de la raíz.
+			if projection := ir.HandleProjection(x); projection != nil && projection.Field.Name == "v" && implicitViewType(x.Type()) {
+				return &ir.BorrowResult{}, []loan{{v: v, path: path, frozen: true}}
+			}
 			if implicitViewType(x.Type()) && (throughExclusive(x) ||
 				v.Param && ir.BorrowedInput(v) && ir.ContainsExclusive(x.Type())) {
 				return &ir.BorrowResult{}, []loan{{v: v, path: path}}

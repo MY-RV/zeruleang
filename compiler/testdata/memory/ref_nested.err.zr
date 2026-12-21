@@ -1,0 +1,8 @@
+simple(r: Ref<i32>) {}
+
+main() {
+  a := Ref:new(1)
+  b := Ref:new(a)
+  simple(a) // ERROR: a ya no tiene valor: se movió a Ref:new
+  simple(b) // ERROR: esperaba Ref<i32>, llegó Ref<Ref<i32>>
+}

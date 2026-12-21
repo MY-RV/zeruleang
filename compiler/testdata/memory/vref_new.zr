@@ -1,0 +1,16 @@
+ver(v: VRef<i32>) { stdo.line("vista") }
+original(r: Ref<i32>) { stdo.line("original") }
+vista<T>(r: Ref<T>): VRef<T> => vref r
+
+main() {
+  r := Ref:new(5)
+  i := IRef:new(6)
+  a := VRef:new(r)
+  b := VRef:new(i)
+  ver(a)
+  ver(b)
+  ver(vista(r))
+  ver(vref i)
+  original(r)
+  stdo.line(i.v)
+}

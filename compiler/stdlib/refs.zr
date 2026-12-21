@@ -1,0 +1,18 @@
+// El runtime guarda la caja. El campo de la portilla requiere lock.
+pub struct RefLock<T> {
+  pub v: T
+}
+
+pub struct Ref<T> {
+  pub read!: RefLock<T>,
+  pub write!: RefLock<&T>
+}
+
+pub struct IRef<T> {
+  pub read!: RefLock<T>,
+  pub v!: T
+}
+
+pub struct VRef<T> {
+  pub read!: RefLock<T>
+}

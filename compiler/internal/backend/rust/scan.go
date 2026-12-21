@@ -129,6 +129,13 @@ func (e *plan) scan(p *ir.Program) {
 			typ(t.Elem)
 			typ(t.Len)
 		case *ir.Struct:
+			if ir.IsHandleType(t) {
+				e.needsZrrt = true
+				for _, arg := range t.Args {
+					typ(arg)
+				}
+				return
+			}
 			if ir.IsAtomic(t) {
 				e.usesAtomic, e.needsZrrt = true, true
 			}
@@ -220,6 +227,8 @@ func (e *plan) scan(p *ir.Program) {
 		case *ir.Address:
 			expr(x.X)
 		case *ir.Deref:
+			expr(x.X)
+		case *ir.HandleNew:
 			expr(x.X)
 		case *ir.RefNew:
 			expr(x.X)
@@ -728,6 +737,9 @@ func (e *plan) scan(p *ir.Program) {
 		}
 	}
 	for _, st := range p.Structs {
+		if ir.IsHandleType(st) {
+			continue
+		}
 		names[st.Name] = true
 		typ(st)
 		e.planLentParams(st)

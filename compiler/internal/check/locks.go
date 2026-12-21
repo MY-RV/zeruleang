@@ -78,6 +78,10 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 			}
 		}
 		x := c.expr(target, ir.Invalid)
+		if ir.HandleName(x.Type()) == "RefLock" {
+			c.errf(target.ExprPos(), "todavía no: lock sobre una portilla")
+			continue
+		}
 		a := sharedAccessOf(x)
 		if _, ok := x.Type().(*ir.Ref); ok {
 			a = c.sharedAccess(x, target.ExprPos())

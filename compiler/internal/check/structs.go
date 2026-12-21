@@ -52,6 +52,10 @@ func (c *checker) structLit(e *syntax.StructLit, want ir.Type) ir.Expr {
 }
 
 func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.FieldValue) ir.Expr {
+	if ir.IsHandleType(s) {
+		c.errf(pos, "%s no se construye con un literal; usa una manija y sus portillas", s.Name)
+		return bad
+	}
 	if ir.IsArenaMem(s) {
 		c.errf(pos, "ArenaMem es opaca; usa ArenaMem:new()")
 		return bad
@@ -193,6 +197,9 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 }
 
 func (c *checker) structField(x ir.Expr, s *ir.Struct, f *ir.Field, p syntax.Pos, read bool) ir.Expr {
+	if c.needsLock(s, p) {
+		return bad
+	}
 	c.memberVisible(f.Vis, s, p, "campo "+f.Name)
 	if s.Module != c.module {
 		c.typeVisible(f.Type, p)
@@ -254,6 +261,10 @@ func (c *checker) aggregateField(t ir.Type, name string, p syntax.Pos) *ir.Field
 }
 
 func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
+	if projection := ir.HandleProjection(x); projection != nil {
+		c.errf(p, "%s es un préstamo de lectura; no se puede modificar ni prestar con &", projectionName(projection))
+		return false
+	}
 	if !c.arrayCapability(x, p) {
 		return false
 	}

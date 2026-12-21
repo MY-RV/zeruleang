@@ -174,6 +174,23 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				return c.optionalCallHint(e, f, explicit)
 			}
 			if f.Associated && f.Name == "new" {
+				if base, args := c.handleOwner(f); base != nil && len(e.Args) == 1 {
+					if len(args) == 1 {
+						probe := *c
+						return ir.Instantiate(base, []ir.Type{probe.resolveType(args[0])})
+					}
+					elem := c.typeHint(e.Args[0])
+					if base.Name == "VRef" {
+						if name := ir.HandleName(elem); name != "IRef" && name != "Ref" {
+							return ir.Invalid
+						}
+						elem = elem.(*ir.Struct).Args[0]
+					}
+					if elem == ir.Invalid {
+						return ir.Invalid
+					}
+					return ir.Instantiate(base, []ir.Type{elem})
+				}
 				if te := c.atomicOwner(f.X); te != nil && len(te.Args) == 1 {
 					probe := *c
 					return probe.resolveType(te)

@@ -42,6 +42,9 @@ func (e *emitter) fieldValue(owner ir.Type, field *ir.Field, value string) strin
 }
 
 func (e *emitter) fieldPlace(base string, owner ir.Type, field *ir.Field, mutable bool) string {
+	if ir.IsHandleType(owner) {
+		return handleField(base, field.Name)
+	}
 	place := base + "." + ident(field.Name)
 	if e.movableField(owner, field) {
 		method := ".as_ref()"

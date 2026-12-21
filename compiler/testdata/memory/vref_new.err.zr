@@ -1,0 +1,18 @@
+ver(v: VRef<i32>) {}
+escribir(r: Ref<i32>) {}
+congelar(i: IRef<i32>) {}
+
+main() {
+  a := VRef:new(3) // ERROR: VRef:new necesita un Ref o un IRef
+  b := vref 5 // ERROR: VRef:new necesita un Ref o un IRef
+  r := Ref:new(1)
+  i := iref 2
+  v := vref r
+  ver(r) // ERROR: esperaba VRef<i32>, llegó Ref<i32>
+  ver(i) // ERROR: esperaba VRef<i32>, llegó IRef<i32>
+  escribir(v) // ERROR: esperaba Ref<i32>, llegó VRef<i32>
+  congelar(v) // ERROR: esperaba IRef<i32>, llegó VRef<i32>
+  c := VRef:new(v) // ERROR: VRef:new necesita un Ref o un IRef
+  d := ref(v) // ERROR: ref no acepta VRef
+  e := ref(i) // ERROR: ref no acepta IRef
+}
