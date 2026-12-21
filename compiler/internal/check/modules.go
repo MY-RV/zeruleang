@@ -1,6 +1,7 @@
 package check
 
 import (
+	"maps"
 	"sort"
 	"strings"
 
@@ -45,6 +46,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	interfaceDecls := map[*ir.Interface]*syntax.InterfaceDecl{}
 	clonedParams := map[clonedParameter]bool{}
 	viewCopies := map[viewCopySite]bool{}
+	unsafeUses := map[unsafeBlockSite]bool{}
 	waitedTaskParams := map[*ir.Func]map[int]bool{}
 	for _, file := range files {
 		m := &ir.Module{Path: file.Path, Package: file.Package}
@@ -55,6 +57,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		c.variadicRefs = references
 		c.clonedParams = clonedParams
 		c.viewCopies = viewCopies
+		c.unsafeUses = unsafeUses
 		c.waitedTaskParams = waitedTaskParams
 		references.owners[m] = c
 		c.constants = map[string]*ir.Constant{}
@@ -595,6 +598,8 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		entry.errf(syntax.Pos{Line: 1, Col: 1}, "falta main(): el programa arranca ahí")
 	} else if d := funcDecls[main]; len(d.Params) > 0 || d.Ret != nil || len(d.TypeParams) > 0 {
 		entry.errf(d.Pos, "main() no recibe parámetros ni tipos ni devuelve nada")
+	} else if main.UnsafeLevel != ir.UnsafeNone {
+		entry.errf(funcDecls[main].Pos, "main() no se marca unsafe: el programa arranca ahí")
 	}
 	for _, file := range files {
 		for _, d := range file.Constants {
@@ -604,11 +609,14 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		}
 	}
 	headerErrs := map[*checker][]syntax.Error{}
+	headerUnsafeUses := maps.Clone(unsafeUses)
 	for _, file := range files {
 		c := cs[file]
 		headerErrs[c] = append([]syntax.Error(nil), c.errs...)
 	}
 	for {
+		clear(unsafeUses)
+		maps.Copy(unsafeUses, headerUnsafeUses)
 		previousClones, previousViews := len(clonedParams), len(viewCopies)
 		changed := false
 		for _, file := range files {
@@ -764,7 +772,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			})
 		}
 	}
-	var errs []syntax.Error
+	errs := unusedUnsafeWarnings(unsafeUses)
 	for _, file := range files {
 		errs = append(errs, cs[file].errs...)
 	}

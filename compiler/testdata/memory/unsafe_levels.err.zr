@@ -1,0 +1,61 @@
+unsafe bajo(): i32 { return 1 }
+unsafe({ level: "unstructured" }) alto(): i32 { return 2 }
+unsafe({ level: "unstructured" }) altoGenerico<T>(x: T): i32 { return 3 }
+
+unsafe({ level: "unstructured" }) marcado(): i32 { return bajo() } // ERROR: solo se llama dentro de un bloque unsafe
+
+struct Medidor<T> { base: i32; etiqueta: T }
+unsafe({ level: "unstructured" }) Medidor<T>.[call](paso: i32): i32 {
+  return this.base + paso
+}
+unsafe({ level: "unstructured" }) Medidor<T>.leer(): i32 { return this.base }
+
+struct Nombre {}
+unsafe({ level: "unstructured" }) Nombre.[text](): text { return "texto" }
+
+interface Lectura { unsafe leer(): i32 }
+interface LecturaSegura { leer(): i32 }
+interface LecturaAlta { unsafe({ level: "unstructured" }) leer(): i32 }
+struct Sensor {}
+unsafe({ level: "unstructured" }) Sensor.leer(): i32 { return 7 }
+
+ignorar<T: Stringable>(x: T) {}
+leerPorContrato<T: LecturaAlta>(x: T): i32 { return x.leer() } // ERROR: solo se llama dentro de un bloque unsafe
+
+struct Recurso {}
+unsafe Recurso.[dispose]() {} // ERROR: [dispose]
+
+main() {
+  stdo.line(bajo()) // ERROR: solo se llama dentro de un bloque unsafe
+  stdo.line(alto()) // ERROR: solo se llama dentro de un bloque unsafe
+  unsafe {
+    stdo.line(bajo())
+    stdo.line(alto()) // ERROR: unstructured
+    stdo.line(altoGenerico(0)) // ERROR: unstructured
+    medidor := Medidor { base: 4, etiqueta: 0 }
+    stdo.line(medidor.leer()) // ERROR: unstructured
+    stdo.line(medidor(1)) // ERROR: unstructured
+    nombre := Nombre {}
+    stdo.line(nombre) // ERROR: unstructured
+    stdo.line("{nombre}") // ERROR: unstructured
+    callback := () => alto() // ERROR: unstructured
+    stdo.line(callback())
+    tarea := async alto() // ERROR: unstructured
+    tarea.wait()
+  }
+  _ := () => alto() // ERROR: solo se llama dentro de un bloque unsafe
+  _ := bajo // ERROR: solo se llama por su nombre dentro de un bloque unsafe
+  _contrato: Lectura = Sensor {} // ERROR: unstructured
+  _seguro: LecturaSegura = Sensor {} // ERROR: el contrato necesita un método seguro
+  unsafe({ level: "unstructured" }) {
+    stdo.line(alto())
+    ignorar(Nombre {}) // ERROR: Stringable
+  }
+  unsafe {
+    stdo.line(bajo())
+    xs := [1, 2]
+    ys := xs // WARNING: ys solo renombra xs
+    stdo.line(xs.len()) // ERROR: xs ya no tiene valor
+    stdo.line(ys.len())
+  }
+}

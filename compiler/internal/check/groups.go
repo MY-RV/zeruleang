@@ -96,9 +96,11 @@ func (c *checker) groupType(te *syntax.TypeExpr) ir.Type {
 	return ir.GroupOf(names, ts)
 }
 func (c *checker) signature(fn *ir.Func, d *syntax.FuncDecl) {
-	fn.Unsafe = d.Unsafe
 	if d.Unsafe {
-		d.UnsafeLevel = c.unsafeOptions(d.UnsafeConfig)
+		fn.UnsafeLevel = c.unsafeOptions(d.UnsafeConfig)
+		if fn.UnsafeLevel == ir.UnsafeNone {
+			fn.UnsafeLevel = ir.UnsafeStructured
+		}
 	}
 	c.validateVariadics(d.Params)
 	for _, p := range d.Params {

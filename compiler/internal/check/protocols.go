@@ -49,6 +49,9 @@ func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 	case "[iterator]":
 		valid = len(fn.Params) == 0 && fn.Ret != ir.Void && fn.Receiver.Mode == ""
 	case "[dispose]":
+		if fn.UnsafeLevel != ir.UnsafeNone {
+			c.errf(p, "[dispose] no se marca unsafe: la limpieza automática necesita una firma segura")
+		}
 		_, receipt := fn.Ret.(*ir.Async)
 		valid = len(fn.Params) == 0 && (fn.Ret == ir.Void || receipt) && fn.Receiver.Mode == ""
 	case "[call]":
@@ -196,7 +199,9 @@ func (c *checker) coerceIterator(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr 
 		}
 		return x
 	}
-	c.iterationVisible(x.Type(), t.Iterable, p)
+	if !c.checkIteration(x.Type(), t.Iterable, p, t.String()) {
+		return bad
+	}
 	if c.fn != nil && c.fn.Ret == want {
 		if v, _ := place(x); v != nil && (v.Param && v.Mode != "*" || v.IsView) {
 			x = c.implicitCopy(x, p, "el iterador necesita guardar el cursor concreto")
@@ -286,6 +291,13 @@ func (c *checker) compoundValue(t ir.Type, op string, value ir.Expr, p syntax.Po
 	return value
 }
 
+func (c *checker) textProtocol(t ir.Type) *ir.Func {
+	if opt, ok := t.(*ir.Optional); ok {
+		t = opt.Elem
+	}
+	return c.method(t, "[text]", false)
+}
+
 func (c *checker) printable(t ir.Type, p syntax.Pos) bool {
 	if opt, ok := t.(*ir.Optional); ok {
 		return c.printable(opt.Elem, p)
@@ -296,23 +308,34 @@ func (c *checker) printable(t ir.Type, p syntax.Pos) bool {
 	}
 	return ir.IsPrintable(t)
 }
-func (c *checker) iterationVisible(t ir.Type, iterable bool, p syntax.Pos) {
+
+// checkIteration comprueba una llamada concreta o las firmas de un contrato
+// que podrá invocar el iterador fuera del bloque donde se obtuvo.
+func (c *checker) checkIteration(t ir.Type, iterable bool, p syntax.Pos, contract string) bool {
+	name := "next"
 	if iterable {
-		if f := c.method(t, "[iterator]", false); f != nil {
-			c.memberVisible(f.Vis, t, p, "protocolo [iterator]")
-			c.iterationVisible(f.Ret, false, p)
-		}
-	} else if f := c.method(t, "next", false); f != nil {
-		c.memberVisible(f.Vis, t, p, "método next")
+		name = "[iterator]"
 	}
+	fn := c.method(t, name, false)
+	if fn == nil {
+		return true
+	}
+	if contract == "" {
+		c.checkUnsafeCall(fn, p)
+	} else if !c.safeProtocol(fn, contract, p) {
+		return false
+	}
+	if iterable {
+		c.memberVisible(fn.Vis, t, p, "protocolo [iterator]")
+		return c.checkIteration(fn.Ret, false, p, contract)
+	}
+	c.memberVisible(fn.Vis, t, p, "método next")
+	return true
 }
 
-func (c *checker) stringValue(x ir.Expr) ir.Expr {
-	t := x.Type()
-	if o, ok := t.(*ir.Optional); ok {
-		t = o.Elem
-	}
-	if f := c.method(t, "[text]", false); f != nil {
+func (c *checker) stringValue(x ir.Expr, p syntax.Pos) ir.Expr {
+	if f := c.textProtocol(x.Type()); f != nil {
+		c.checkUnsafeCall(f, p)
 		return &ir.Stringify{X: x, Method: f}
 	}
 	return x

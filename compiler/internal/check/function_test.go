@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
 func TestCaptureContexts(t *testing.T) {
@@ -14,7 +13,7 @@ func TestCaptureContexts(t *testing.T) {
 	c.fn = &ir.Func{Receiver: &ir.Var{}}
 	c.cloneOwner = c.fn
 	c.depth = map[*ir.Var]int{v: 2}
-	c.unsafeLevel = syntax.UnsafeStructured
+	c.unsafeFrame = &unsafeFrame{level: ir.UnsafeStructured}
 	c.st.fields = map[fieldPlace]bool{{v: v, path: "a"}: true}
 	c.st.moved[v] = movedAt{}
 	c.loops = []*loopCtx{{}}
@@ -30,7 +29,7 @@ func TestCaptureContexts(t *testing.T) {
 	arrow := c.arrowChecker()
 	task, visible := c.taskChecker()
 	for name, inner := range map[string]*checker{"arrow": arrow, "task": task} {
-		if !inner.arrow.outer[v] || inner.lookup("x") != c.lookup("x") || inner.cloneOwner != c.fn || inner.unsafeLevel != c.unsafeLevel {
+		if !inner.arrow.outer[v] || inner.lookup("x") != c.lookup("x") || inner.cloneOwner != c.fn || inner.unsafeFrame != c.unsafeFrame {
 			t.Errorf("%s lost lexical context", name)
 		}
 		if len(inner.loops) != 0 || len(inner.loans) != 0 || len(inner.failureFrames) != 0 ||

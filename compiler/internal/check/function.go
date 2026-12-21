@@ -14,7 +14,7 @@ type bodyContext struct {
 	blockReturn   *blockReturn
 	blockScopes   []string
 	failureFrames []*flowState
-	unsafeLevel   syntax.UnsafeLevel
+	unsafeFrame   *unsafeFrame
 	deferred      map[*ir.Var]map[string]bool
 	deferredMut   map[string]map[*ir.Var]bool
 	deferViews    map[*ir.Var]bool
@@ -108,7 +108,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	}
 }
 
-// Las capturas heredan los nombres, las vistas y el nivel unsafe. Cada cuerpo
+// Las capturas heredan los nombres, las vistas y los bloques unsafe. Cada cuerpo
 // tiene sus propias salidas, limpiezas y préstamos temporales.
 func (c *checker) captureChecker() *checker {
 	visible := map[*ir.Var]bool{}
@@ -136,7 +136,7 @@ func (c *checker) captureChecker() *checker {
 		returnViews:     c.returnViews,
 		viewExprs:       c.viewExprs,
 	}
-	inner.unsafeLevel = c.unsafeLevel
+	inner.unsafeFrame = c.unsafeFrame
 	return &inner
 }
 

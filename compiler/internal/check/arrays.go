@@ -282,6 +282,7 @@ func (c *checker) sortOrder(elem ir.Type, pos syntax.Pos) (*ir.Func, bool) {
 	}
 	if fn := c.method(elem, "[<]", false); fn != nil && len(fn.Params) == 1 &&
 		fn.Receiver.Mode == "" && fn.Params[0].Mode == "" && fn.Params[0].Type == elem {
+		c.checkUnsafeCall(fn, pos)
 		c.memberVisible(fn.Vis, elem, pos, "protocolo [<]")
 		return fn, true
 	}
@@ -327,7 +328,7 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		if factory := c.method(x.Type(), "[iterator]", false); factory != nil {
 			x = c.protocolCall(factory, x, nil, sel.Pos)
 		}
-		c.iterationVisible(x.Type(), false, sel.Pos)
+		c.checkIteration(x.Type(), false, sel.Pos, "")
 		x = c.consumeCursor(x, transferPurpose{kind: moveTraversal}, sel.Pos)
 	}
 	defer c.hold(x)()
@@ -350,6 +351,7 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 			equatable = tp.Has("Equatable")
 		}
 		if out.Equality != nil {
+			c.checkUnsafeCall(out.Equality, sel.Pos)
 			c.memberVisible(out.Equality.Vis, elem, sel.Pos, "protocolo [==]")
 		} else if !equatable {
 			c.errf(sel.Pos, "contains necesita == para %s", elem)

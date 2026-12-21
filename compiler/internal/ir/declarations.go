@@ -15,9 +15,28 @@ type Program struct {
 	Funcs      []*Func
 }
 
+type UnsafeLevel uint8
+
+const (
+	UnsafeNone UnsafeLevel = iota
+	UnsafeStructured
+	UnsafeUnstructured
+)
+
+func (level UnsafeLevel) String() string {
+	switch level {
+	case UnsafeStructured:
+		return "structured"
+	case UnsafeUnstructured:
+		return "unstructured"
+	default:
+		return ""
+	}
+}
+
 type Func struct {
 	Label                string
-	Unsafe               bool
+	UnsafeLevel          UnsafeLevel
 	ExplicitCleanupOnly  bool // el cuerpo de [dispose] puede esperar
 	Bridge               adapter.Bridge
 	ReceiverParams       []*TypeParam

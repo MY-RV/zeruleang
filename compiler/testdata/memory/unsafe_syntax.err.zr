@@ -13,7 +13,7 @@ main() {
   stdo.line(tag()) // ERROR: solo se llama dentro de un bloque unsafe
   item := Item { value: 1 }
   stdo.line(item.get()) // ERROR: solo se llama dentro de un bloque unsafe
-  unsafe { raise "falló" } rescue(e) {
+  unsafe { raise "falló" } rescue(e) { // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "structured"
     stdo.line(tag()) // ERROR: solo se llama dentro de un bloque unsafe
   }
 }

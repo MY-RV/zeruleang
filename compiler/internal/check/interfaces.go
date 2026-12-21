@@ -132,8 +132,11 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 		if got.Associated || got.Receiver == nil {
 			return fail("%s() necesita un método de instancia", expected.Name)
 		}
-		if got.Unsafe && !expected.Unsafe {
-			return fail("%s() está marcado unsafe; el contrato necesita un método seguro", expected.Name)
+		if got.UnsafeLevel > expected.UnsafeLevel {
+			if expected.UnsafeLevel == ir.UnsafeNone {
+				return fail("%s() está marcado unsafe; el contrato necesita un método seguro", expected.Name)
+			}
+			return fail("%s() está marcado unsafe %q; el contrato admite hasta el nivel %q", expected.Name, got.UnsafeLevel, expected.UnsafeLevel)
 		}
 		if got.Receiver.Mode != expected.Receiver.Mode {
 			if expected.Receiver.Mode == "" {

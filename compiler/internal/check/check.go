@@ -50,6 +50,7 @@ type loopCtx struct {
 type checker struct {
 	functionContext
 	autoCleanups       map[cleanupSite]bool
+	unsafeUses         map[unsafeBlockSite]bool
 	rustTypes          map[string]*ir.Struct
 	clonedParams       map[clonedParameter]bool
 	variadicRefs       *variadicReferences

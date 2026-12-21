@@ -61,6 +61,7 @@ func (c *checker) commonListSignature(list *ir.TypeList, name string) *ir.Func {
 				return nil
 			}
 		}
+		sig.UnsafeLevel = max(sig.UnsafeLevel, fn.UnsafeLevel)
 		method.Implementations = append(method.Implementations, fn)
 	}
 	for _, previous := range list.Methods {

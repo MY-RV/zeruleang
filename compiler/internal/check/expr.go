@@ -564,7 +564,7 @@ func (c *checker) stringLit(e *syntax.StringLit, want ir.Type) ir.Expr {
 			c.printError(p.Expr.ExprPos(), t, "interpolar")
 		}
 		releases = append(releases, c.hold(x))
-		out.Parts = append(out.Parts, ir.Part{Expr: c.stringValue(x)})
+		out.Parts = append(out.Parts, ir.Part{Expr: c.stringValue(x, p.Expr.ExprPos())})
 	}
 	return out
 }

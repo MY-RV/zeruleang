@@ -1,0 +1,84 @@
+unsafe({ level: "structured" }) bajo(): i32 { return 1 }
+unsafe({ level: "unstructured" }) alto(): i32 { return 2 }
+unsafe({ level: "unstructured" }) altoGenerico<T>(x: T): i32 { return 3 }
+
+struct Medidor<T> { base: i32; etiqueta: T }
+unsafe({ level: "unstructured" }) Medidor<T>.[call](paso: i32): i32 {
+  return this.base + paso
+}
+unsafe({ level: "unstructured" }) Medidor<T>.leer(): i32 { return this.base }
+
+struct Nombre {}
+unsafe({ level: "unstructured" }) Nombre.[text](): text { return "texto" }
+
+interface Lectura { unsafe({ level: "unstructured" }) leer(): i32 }
+struct Sensor: Lectura {}
+unsafe Sensor.leer(): i32 { return 7 }
+
+leerPorContrato<T: Lectura>(sensor: T): i32 {
+  n := unsafe({ level: "unstructured" }) { return sensor.leer() }
+  return n
+}
+
+puente(): i32 {
+  n := unsafe({ level: "unstructured" }) { return alto() }
+  return n
+}
+
+porDefecto(n: i32 = unsafe { return 8 }): i32 { return n } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "structured"
+
+main() {
+  unsafe { stdo.line(bajo()) }
+  unsafe({ level: "unstructured" }) {
+    stdo.line(bajo())
+    stdo.line(alto())
+    stdo.line(altoGenerico(0))
+  }
+  stdo.line(puente())
+  unsafe { stdo.line(1) } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "structured"
+  unsafe({ level: "unstructured" }) { stdo.line(bajo()) } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "unstructured"
+  unsafe({ level: "unstructured" }) { // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "unstructured"
+    unsafe({ level: "unstructured" }) { stdo.line(alto()) }
+  }
+  unsafe({ level: "unstructured" }) {
+    unsafe { stdo.line(alto()) } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "structured"
+  }
+  unsafe { // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "structured"
+    unsafe({ level: "unstructured" }) {
+      stdo.line(bajo())
+      stdo.line(alto())
+    }
+  }
+  callback := unsafe({ level: "unstructured" }) {
+    return () => alto()
+  }
+  stdo.line(callback())
+  unsafe({ level: "unstructured" }) {
+    tarea := async alto()
+    n, err := tarea.wait()
+    if err != nil { raise err }
+    stdo.line(n)
+  }
+  unsafe({ level: "unstructured" }) {
+    tarea := thread { n := alto(); return n }
+    n, err := tarea.wait()
+    if err != nil { raise err }
+    stdo.line(n)
+  }
+  unsafe({ level: "unstructured" }) {
+    { raise "falló" } rescue(e) { stdo.line(alto()) }
+  }
+  unsafe({ level: "unstructured" }) {
+    unsafe { raise "falló" } rescue(e) { stdo.line(alto()) } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "structured"
+  }
+  medidor := Medidor { base: 4, etiqueta: 0 }
+  unsafe({ level: "unstructured" }) { stdo.line(medidor(1)) }
+  unsafe({ level: "unstructured" }) { stdo.line(medidor.leer()) }
+  nombre := Nombre {}
+  unsafe({ level: "unstructured" }) { stdo.line(nombre) }
+  sensor: Lectura = Sensor {}
+  unsafe({ level: "unstructured" }) { stdo.line(sensor.leer()) }
+  stdo.line(leerPorContrato(Sensor {}))
+  stdo.line(porDefecto())
+  stdo.line(porDefecto())
+}

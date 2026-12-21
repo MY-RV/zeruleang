@@ -1,0 +1,29 @@
+struct Dato { n: i32 }
+unsafe Dato.[+](otro: Dato): Dato { return Dato { n: this.n + otro.n } }
+unsafe({ level: "unstructured" }) Dato.[<](otro: Dato): bool { return this.n < otro.n }
+unsafe({ level: "unstructured" }) Dato.[==](otro: Dato): bool { return this.n == otro.n }
+
+struct Cursor { queda: i32 }
+unsafe({ level: "unstructured" }) &Cursor.next(): (i32, bool) {
+  if queda == 0 { return 0, true }
+  queda -= 1
+  return queda + 1, false
+}
+
+struct Serie {}
+unsafe Serie.[iterator](): Cursor { return Cursor { queda: 2 } }
+
+main() {
+  a := Dato { n: 1 }
+  b := Dato { n: 2 }
+  unsafe { a += b }
+  stdo.line(a.n)
+  datos := [a, b]
+  unsafe({ level: "unstructured" }) { datos.sort() }
+  stdo.line(datos[0].n)
+  unsafe({ level: "unstructured" }) { stdo.line(datos.contains(Dato { n: 2 })) }
+  unsafe({ level: "unstructured" }) {
+    serie := Serie {}
+    for n in serie { stdo.line(n) }
+  }
+}

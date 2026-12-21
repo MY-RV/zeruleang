@@ -1,47 +1,88 @@
 package check
 
 import (
+	"fmt"
+
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-func (c *checker) unsafeOptions(config syntax.Expr) syntax.UnsafeLevel {
+type unsafeFrame struct {
+	outer *unsafeFrame
+	level ir.UnsafeLevel
+	used  bool
+}
+
+type unsafeBlockSite struct {
+	file  string
+	pos   syntax.Pos
+	level ir.UnsafeLevel
+}
+
+func (c *checker) unsafeOptions(config syntax.Expr) ir.UnsafeLevel {
 	if config == nil {
-		return syntax.UnsafeStructured
+		return ir.UnsafeStructured
 	}
 	space, ok := unparen(config).(*syntax.GroupLit)
 	if !ok {
 		c.errf(config.ExprPos(), "las opciones de unsafe deben ser un space: usa { level: \"structured\" } o { level: \"unstructured\" }")
-		return syntax.UnsafeStructured
+		return ir.UnsafeNone
 	}
 	for _, field := range space.Fields {
 		if field.Name != "level" {
 			c.errf(field.Pos, "opción desconocida %s en unsafe; usa level", field.Name)
-			return syntax.UnsafeStructured
+			return ir.UnsafeNone
 		}
 	}
 	if len(space.Fields) != 1 {
 		c.errf(space.Pos, "las opciones de unsafe necesitan exactamente un campo level")
-		return syntax.UnsafeStructured
+		return ir.UnsafeNone
 	}
 	field := space.Fields[0]
 	level, ok := syntax.UnsafeLevelLiteral(field.Value)
 	if !ok {
 		c.errf(field.Pos, "level de unsafe necesita un literal \"structured\" o \"unstructured\"")
-		return syntax.UnsafeStructured
+		return ir.UnsafeNone
 	}
 	switch level {
-	case syntax.UnsafeStructured, syntax.UnsafeUnstructured:
-		return level
+	case syntax.UnsafeStructured:
+		return ir.UnsafeStructured
+	case syntax.UnsafeUnstructured:
+		return ir.UnsafeUnstructured
 	default:
 		c.errf(field.Pos, "nivel de unsafe desconocido %q; usa \"structured\" o \"unstructured\"", level)
-		return syntax.UnsafeStructured
+		return ir.UnsafeNone
 	}
 }
 
 func (c *checker) checkUnsafeCall(fn *ir.Func, pos syntax.Pos) {
-	if fn.Unsafe && c.unsafeLevel == "" {
-		c.errf(pos, "%s() solo se llama dentro de un bloque unsafe", fn.Name)
+	if fn.UnsafeLevel != ir.UnsafeNone {
+		c.requireUnsafe(fn.UnsafeLevel, pos, fn.Name+"() solo se llama")
+	}
+}
+
+// Los contratos implícitos sin nivel propio necesitan métodos seguros.
+func (c *checker) safeProtocol(fn *ir.Func, contract string, pos syntax.Pos) bool {
+	if fn == nil || fn.UnsafeLevel == ir.UnsafeNone {
+		return true
+	}
+	c.errf(pos, "%s() está marcado unsafe; %s necesita un método seguro", fn.Name, contract)
+	return false
+}
+
+// requireUnsafe registra el uso en el bloque más interno que lo permite.
+// Un uso de structured no justifica que ese bloque sea unstructured.
+func (c *checker) requireUnsafe(level ir.UnsafeLevel, pos syntax.Pos, action string) {
+	for frame := c.unsafeFrame; frame != nil; frame = frame.outer {
+		if frame.level >= level {
+			frame.used = frame.used || frame.level == level
+			return
+		}
+	}
+	if level == ir.UnsafeStructured {
+		c.errf(pos, "%s dentro de un bloque unsafe", action)
+	} else {
+		c.errf(pos, "%s dentro de un bloque unsafe de nivel %q", action, level)
 	}
 }
 
@@ -56,7 +97,16 @@ func (c *checker) unsafeBlock(e *syntax.UnsafeExpr, want ir.Type, required bool)
 	ctx.explicit = explicit != ir.Invalid
 	ctx.returnsView = c.viewExprs[e]
 
-	body := c.blockWithUnsafe(e.Body, level)
+	frame := &unsafeFrame{outer: c.unsafeFrame, level: level}
+	if level == ir.UnsafeNone {
+		frame.level = ir.UnsafeStructured // conserva el contexto al recuperar de una opción inválida
+	}
+	body := c.blockWithUnsafe(e.Body, frame)
+	if level != ir.UnsafeNone {
+		// Los defaults y las especializaciones pueden revisar el mismo bloque otra vez.
+		site := unsafeBlockSite{file: c.module.Path, pos: e.Pos, level: level}
+		c.unsafeUses[site] = c.unsafeUses[site] || frame.used
+	}
 
 	if required && (!c.st.dead || ctx.empty) {
 		c.errf(e.Pos, "falta return: unsafe puede terminar sin valor; devuelve un valor en cada camino")
@@ -71,4 +121,19 @@ func (c *checker) unsafeBlock(e *syntax.UnsafeExpr, want ir.Type, required bool)
 		block.Label = ctx.label
 	}
 	return c.finishBlockExpr(ctx, block)
+}
+
+func unusedUnsafeWarnings(uses map[unsafeBlockSite]bool) []syntax.Error {
+	var warnings []syntax.Error
+	for site, used := range uses {
+		if !used {
+			warnings = append(warnings, syntax.Error{
+				Severity: syntax.Warning,
+				File:     site.file,
+				Pos:      site.pos,
+				Msg:      fmt.Sprintf("bloque unsafe innecesario: no usa operaciones de nivel %q", site.level),
+			})
+		}
+	}
+	return warnings
 }

@@ -9,13 +9,13 @@ import (
 )
 
 func (c *checker) block(b *syntax.Block) *ir.Block {
-	return c.blockWithUnsafe(b, c.unsafeLevel)
+	return c.blockWithUnsafe(b, c.unsafeFrame)
 }
 
-func (c *checker) blockWithUnsafe(b *syntax.Block, level syntax.UnsafeLevel) *ir.Block {
-	outerUnsafe := c.unsafeLevel
-	c.unsafeLevel = level
-	defer func() { c.unsafeLevel = outerUnsafe }()
+func (c *checker) blockWithUnsafe(b *syntax.Block, frame *unsafeFrame) *ir.Block {
+	outerUnsafe := c.unsafeFrame
+	c.unsafeFrame = frame
+	defer func() { c.unsafeFrame = outerUnsafe }()
 
 	c.push()
 	defer c.pop()
@@ -71,7 +71,7 @@ func (c *checker) blockWithUnsafe(b *syntax.Block, level syntax.UnsafeLevel) *ir
 		}
 	}
 	if b.Rescue != nil {
-		c.unsafeLevel = outerUnsafe
+		c.unsafeFrame = outerUnsafe
 		c.liveViewAfter = after
 		normal := c.st
 		c.failureFrames = c.failureFrames[:len(c.failureFrames)-1]
@@ -822,7 +822,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 						out.Iter = c.consumeCursor(out.Iter, transferPurpose{kind: moveFor}, s.Pos)
 					}
 					out.Next = c.method(out.Iter.Type(), "next", false)
-					c.iterationVisible(out.Iter.Type(), false, s.Pos)
+					c.checkIteration(out.Iter.Type(), false, s.Pos, "")
 				}
 			}
 			if out.Kind == ir.LoopArray {
@@ -962,7 +962,7 @@ func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
 		if t := p.Arg.Type(); t != ir.Invalid && !c.printable(t, call.Args[0].ExprPos()) {
 			c.printError(call.Args[0].ExprPos(), t, "imprimir")
 		}
-		p.Arg = c.stringValue(p.Arg)
+		p.Arg = c.stringValue(p.Arg, call.Args[0].ExprPos())
 	}
 	return p
 }

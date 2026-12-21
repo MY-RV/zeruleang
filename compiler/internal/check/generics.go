@@ -430,7 +430,10 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 					ok = ir.IsPrimitive(t) || t.Kind() == ir.KEnum || c.method(t, "[==]", false) != nil
 				case "Stringable":
 					ok = c.printable(t, p)
-					if f := c.method(t, "[text]", false); f != nil {
+					if f := c.textProtocol(t); f != nil {
+						if !c.safeProtocol(f, b.Name, p) {
+							continue
+						}
 						for f.Origin != nil {
 							f = f.Origin
 						}
@@ -447,15 +450,24 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 			if ok {
 				switch b.Name {
 				case "Ordered":
+					if !c.safeProtocol(c.method(t, "[==]", false), b.Name, p) {
+						continue
+					}
 					if f := c.method(t, "[<]", false); f != nil {
+						if !c.safeProtocol(f, b.Name, p) {
+							continue
+						}
 						c.memberVisible(f.Vis, t, p, "protocolo [<]")
 					}
 				case "Equatable":
 					if f := c.method(t, "[==]", false); f != nil {
+						if !c.safeProtocol(f, b.Name, p) {
+							continue
+						}
 						c.memberVisible(f.Vis, t, p, "protocolo [==]")
 					}
 				case "Iterator", "Iterable":
-					c.iterationVisible(t, b.Name == "Iterable", p)
+					c.checkIteration(t, b.Name == "Iterable", p, b.Name)
 				}
 			}
 			if !ok {

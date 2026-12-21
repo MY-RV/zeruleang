@@ -1,0 +1,51 @@
+struct Dato { n: i32 }
+unsafe Dato.[+](otro: Dato): Dato { return Dato { n: this.n + otro.n } }
+unsafe({ level: "unstructured" }) Dato.[<](otro: Dato): bool { return this.n < otro.n }
+unsafe({ level: "unstructured" }) Dato.[==](otro: Dato): bool { return this.n == otro.n }
+
+struct Cursor { queda: i32 }
+unsafe({ level: "unstructured" }) &Cursor.next(): (i32, bool) {
+  if queda == 0 { return 0, true }
+  queda -= 1
+  return queda + 1, false
+}
+
+struct Serie {}
+unsafe Serie.[iterator](): Cursor { return Cursor { queda: 2 } }
+
+struct Otro {}
+Otro.codigo(): i32 { return 1 }
+unsafe({ level: "unstructured" }) Dato.codigo(): i32 { return this.n }
+type Codificable = Dato | Otro
+codigo<T: Codificable>(x: T): i32 { return x.codigo() } // ERROR: unstructured
+
+struct ConIgualdad {}
+ConIgualdad.[<](otro: ConIgualdad): bool { return false }
+unsafe ConIgualdad.[==](otro: ConIgualdad): bool { return true }
+
+ordenado<T: Ordered>(x: T) {}
+comparable<T: Equatable>(x: T) {}
+recorrer<T: Iterable<i32>>(x: T) {}
+
+unsafe main() { // ERROR: main() no se marca unsafe
+  a := Dato { n: 1 }
+  b := Dato { n: 2 }
+  _ := a + b // ERROR: solo se llama dentro de un bloque unsafe
+  a += b // ERROR: solo se llama dentro de un bloque unsafe
+  datos := [clone a, clone b]
+  datos.sort() // ERROR: unstructured
+  stdo.line(datos.contains(Dato { n: 2 })) // ERROR: unstructured
+  serie := Serie {}
+  unsafe {
+    for n in serie { stdo.line(n) } // ERROR: unstructured
+  }
+  unsafe({ level: "unstructured" }) {
+    stdo.line(a < b)
+    ordenado(a) // ERROR: Ordered
+    ordenado(ConIgualdad {}) // ERROR: Ordered
+    comparable(a) // ERROR: Equatable
+    recorrer(serie) // ERROR: Iterable
+    _iter: Iterator<i32> = Cursor { queda: 2 } // ERROR: Iterator
+    _serie: Iterable<i32> = serie // ERROR: Iterable
+  }
+}

@@ -387,7 +387,7 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		}
 		return c.ident(e)
 	}
-	if fn.Unsafe {
+	if fn.UnsafeLevel != ir.UnsafeNone {
 		c.errf(e.Pos, "%s() solo se llama por su nombre dentro de un bloque unsafe; usa una arrow con su propio bloque", fn.Name)
 		return bad
 	}
