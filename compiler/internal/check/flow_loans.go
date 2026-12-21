@@ -11,7 +11,7 @@ import (
 // cada mapa y comprueba la copia, la fusión y el fin de su vigencia.
 type flowLoans struct {
 	viewLoans   map[*ir.Var][]loan
-	cursorLoans map[*ir.Var][]loan
+	ownerLoans  map[*ir.Var][]loan
 	arrowLoans  map[*ir.Arrow][]loan
 	staticViews map[*ir.Var]bool
 }
@@ -19,7 +19,7 @@ type flowLoans struct {
 func (l flowLoans) copy() flowLoans {
 	return flowLoans{
 		viewLoans:   cloneLoans(l.viewLoans),
-		cursorLoans: cloneLoans(l.cursorLoans),
+		ownerLoans:  cloneLoans(l.ownerLoans),
 		arrowLoans:  cloneLoans(l.arrowLoans),
 		staticViews: writableClone(l.staticViews),
 	}
@@ -37,7 +37,7 @@ func cloneLoans[K comparable](src map[K][]loan) map[K][]loan {
 // registro de cada arrow prevalece. Una vista debe ser estática en cada rama.
 func (l *flowLoans) merge(other flowLoans, first bool) {
 	mergeOrigins(l.viewLoans, other.viewLoans)
-	mergeOrigins(l.cursorLoans, other.cursorLoans)
+	mergeOrigins(l.ownerLoans, other.ownerLoans)
 	for a, loans := range other.arrowLoans {
 		l.arrowLoans[a] = slices.Clone(loans)
 	}
@@ -73,11 +73,11 @@ func (l *flowLoans) setStaticView(v *ir.Var, static bool) {
 func (l *flowLoans) releaseLocal(v *ir.Var) {
 	l.setStaticView(v, false)
 	l.releaseView(v)
-	l.releaseCursor(v)
+	l.releaseOwner(v)
 }
 
 func (l *flowLoans) releaseView(v *ir.Var)    { delete(l.viewLoans, v) }
-func (l *flowLoans) releaseCursor(v *ir.Var)  { delete(l.cursorLoans, v) }
+func (l *flowLoans) releaseOwner(v *ir.Var)   { delete(l.ownerLoans, v) }
 func (l *flowLoans) releaseArrow(a *ir.Arrow) { delete(l.arrowLoans, a) }
 
 func (l *flowLoans) releaseBlock(label string) {

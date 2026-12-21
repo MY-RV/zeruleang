@@ -1,11 +1,41 @@
 package ir
 
-// Mem es el tipo interno de la instancia del preludio. No tiene nombre en zerulean.
-var Mem Type = &Basic{KMem, "mem"}
+// La identidad del módulo se conserva con cualquier alias del import.
+const MemoryModule = "zr:memory"
 
-type MemInstance struct{}
+func IsMemoryInterface(i *Interface) bool {
+	return i != nil && i.Module != nil && i.Module.Package == MemoryModule && i.Name == "Memory"
+}
 
-func (*MemInstance) Type() Type { return Mem }
+func IsSystemMem(t Type) bool { return nativeMemory(t, "SystemMem") }
+func IsArenaMem(t Type) bool  { return nativeMemory(t, "ArenaMem") }
+func nativeMemory(t Type, name string) bool {
+	st, ok := t.(*Struct)
+	return ok && st != nil && st.Module != nil && st.Module.Package == MemoryModule && st.Name == name
+}
+
+func IsMemory(t Type) bool {
+	switch t := t.(type) {
+	case *Interface:
+		return IsMemoryInterface(t)
+	case *TypeParam:
+		for _, b := range t.Constraints {
+			if IsMemoryInterface(b.Interface) {
+				return true
+			}
+		}
+	case *Struct:
+		if t.Base != nil {
+			t = t.Base
+		}
+		for _, i := range t.Interfaces {
+			if IsMemoryInterface(i) {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 // Owner mantiene la identidad del asignador y la del valor incluso al moverse.
 type Owner struct{ Allocator, Elem Type }

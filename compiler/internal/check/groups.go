@@ -550,7 +550,17 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 			ctx.want = joinValueType(ctx.want, r.Value.Type())
 		}
 		c.assignable(r.Value, ctx.want, s.Pos)
-		if ctx.returnsView && canReturnView(ctx.want) && r.Value.Type() == ctx.want {
+		if deps := c.memoryDeps(r.Value); len(deps) != 0 {
+			for _, dep := range deps {
+				if !dep.staticMemory {
+					c.memoryVisible(dep, ctx.scope, s.Pos)
+				}
+			}
+			if ctx == c.taskReturn {
+				c.errf(s.Pos, "la tarea no puede devolver un dueño que presta su memoria")
+			}
+			r.Value = c.consume(r.Value, transferPurpose{kind: moveBlock}, s.Pos)
+		} else if ctx.returnsView && canReturnView(ctx.want) && r.Value.Type() == ctx.want {
 			var view *ir.BorrowResult
 			r.Value, view = c.returnedView(r.Value, s.Value.ExprPos(), false)
 			if r.Value.Type() != ir.Never {

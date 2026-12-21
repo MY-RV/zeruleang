@@ -1,0 +1,53 @@
+import { mem, Memory, SystemMem, ArenaMem } from "zr:memory"
+
+segundo<T>(uno: *T, dos: *T): T => dos
+
+agregar(xs: &i32[]) { xs.push(6, 7) }
+lista(m: Memory): i32[] => m.alloc<i32>(1, { fill: 5 })
+
+cargar(m: Memory) {
+  crear := (origen: Memory) => origen.create(42)
+  n := crear(m)
+  p: @i32 = @n
+  xs := lista(m)
+  agregar(xs)
+  unsafe { stdo.line("{p@} {xs[0]} {xs[2]}") }
+}
+
+generica<M: Memory>(m: M) {
+  n := m.tryCreate(8)
+  if n != nil {
+    p := @n
+    unsafe { stdo.line(p@) }
+  }
+  xs := m.tryAlloc<usize>(3, { map: (i) => i + 1 })
+  if xs != nil { stdo.line(xs[2]) }
+}
+
+mezclar(m: Memory, sistema: bool): i32[] {
+  if sistema { return mem.alloc<i32>(1, { fill: 9 }) }
+  return lista(m)
+}
+
+main() {
+  cargar(mem)
+  arena := ArenaMem:new()
+  cargar(arena)
+  generica(mem)
+  generica(arena)
+  xs := mem.alloc<i32>(0)
+  xs = mezclar(arena, false)
+  stdo.line(xs[0])
+  xs = mezclar(mem, true)
+  stdo.line(xs[0])
+  xs.dispose()
+  anidado := mem.create(arena.create(3))
+  anidado.dispose()
+  otra := ArenaMem:new()
+  n := segundo(otra.create(1), arena.create(2))
+  otra.dispose()
+  n.dispose()
+  arena.dispose()
+  sistema := SystemMem {}
+  cargar(sistema)
+}

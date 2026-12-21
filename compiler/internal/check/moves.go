@@ -282,7 +282,7 @@ func (c *checker) consumePart(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Ex
 		c.errf(p, "el iterador conserva un préstamo y no puede entregarlo a %s; consúmelo dentro de su scope", to.destination())
 		return x
 	}
-	return c.consumeValue(x, to, p)
+	return c.consumeMemory(x, to, p)
 }
 func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
 	if indirectPlace(x) && ir.IsOwned(x.Type()) {
@@ -487,7 +487,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		c.errf(p, "%s tiene un defer pendiente; usa clone %s", v.Name, v.Name)
 		return x
 	}
-	canCopyOnReuse := to.policy == copyOnReuse && field == nil && ir.IsCloneable(x.Type())
+	canCopyOnReuse := to.policy == copyOnReuse && field == nil && ir.IsCloneable(x.Type()) && !c.memoryLent(v, path)
 	if c.borrowedPath(v, path) {
 		if canCopyOnReuse {
 			transfer := &ir.Transfer{X: x}

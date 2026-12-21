@@ -37,6 +37,9 @@ func (e *emitter) exit(kind, target string, value ir.Expr, borrow *ir.BorrowResu
 }
 func (e *emitter) returnValue(value ir.Expr, label string, borrow *ir.BorrowResult) (string, string) {
 	if label == "" && e.returning != nil {
+		if b := e.returning.MemoryBorrow; b != nil && !b.SystemMemory {
+			return e.storageValue(value, owned, true), e.memoryType(e.returning.Ret, "'_")
+		}
 		borrow = e.returning.ReturnBorrow
 		if f, ok := e.returning.Ret.(*ir.Function); ok && e.returning.ReturnsAwaitable {
 			return e.expr(value, owned), e.awaitableBox(f, f.Mode, e.returning.ReturnsAwaitableSend, false)

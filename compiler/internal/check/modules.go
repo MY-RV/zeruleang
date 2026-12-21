@@ -241,7 +241,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		c := cs[file]
 		for _, imp := range file.Imports {
 			standard := imp.Path == timeModule || imp.Path == syncModule
-			if strings.HasPrefix(imp.Path, "zr:") && !standard {
+			if strings.HasPrefix(imp.Path, "zr:") && !standard && imp.Target == nil {
 				c.errf(imp.Pos, "módulo estándar desconocido %s; revisa el import", imp.Path)
 				continue
 			}
@@ -325,6 +325,9 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 				}
 			}
 
+			if ir.IsSystemMem(st) || ir.IsArenaMem(st) {
+				c.nativeMemoryMethods(st)
+			}
 			for _, d := range structDecls[st].Fields {
 				if st.FieldByName(d.Name) != nil {
 					c.errf(d.Pos, "campo %s repetido en %s", d.Name, st.Name)
@@ -430,7 +433,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	}
 	// The enum methods can change whether a field is copyable.
 	for _, st := range prog.Structs {
-		st.Small = st.RustPath == "" && st.Protocols["[dispose]"] == nil
+		st.Small = !ir.IsArenaMem(st) && st.RustPath == "" && st.Protocols["[dispose]"] == nil
 		st.CopyGeneric = st.Small && len(st.TypeParams) > 0
 		for _, f := range st.Fields {
 			st.Small = st.Small && smallField(f.Type)
@@ -830,6 +833,9 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			ir.Walk(fn.Body, func(node any) bool {
 				switch value := node.(type) {
 				case *ir.Task:
+					if value.Direct != nil && value.Direct.MemoryBorrow != nil {
+						c.errf(c.taskPositions[value], "la tarea no puede devolver un dueño que presta su memoria")
+					}
 					if value.Direct != nil && value.Direct.CursorBorrow != nil {
 						c.errf(c.taskPositions[value], "la tarea no puede devolver un iterador con un préstamo de sus argumentos; recórrelo dentro de la tarea")
 					}

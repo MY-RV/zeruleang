@@ -21,9 +21,6 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 	if f, ok := t.(*ir.Function); ok {
 		return e.functionObjectType(f, false)
 	}
-	if t == ir.Mem {
-		return "::zrrt::System"
-	}
 	if t == ir.Void || t == ir.Never {
 		return "()"
 	}
@@ -105,6 +102,9 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 	case *ir.Uninit:
 		return "::zrrt::raw::Uninit<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Owner:
+		if !ir.IsSystemMem(t.Allocator) {
+			return e.memoryType(t, "'_")
+		}
 		return "::zrrt::owner::Owned<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Pointer:
 		return "::zrrt::pointer::Ptr<" + e.rustType(t.Elem, false) + ">"
@@ -157,6 +157,9 @@ func (e *emitter) localType(t ir.Type) string {
 }
 
 func (e *emitter) paramType(v *ir.Var) string {
+	if a, ok := v.Type.(*ir.Array); ok && a.Len == nil && v.Mode == "&" && e.usesBuffers && !v.Variadic {
+		return "&mut dyn ::zrrt::buffer::Array<" + e.rustType(a.Elem, false) + ">"
+	}
 	if v.AddressParam {
 		return "&" + e.rustType(v.Type, false)
 	}

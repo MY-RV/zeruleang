@@ -38,7 +38,7 @@ func (e *plan) moduleNames(ms []*ir.Module) {
 	}
 	for _, m := range ms[1:] {
 		path, err := filepath.Rel(filepath.Dir(e.root.Path), m.Path)
-		if strings.HasPrefix(m.Path, "rust:") {
+		if strings.HasPrefix(m.Path, "rust:") || strings.HasPrefix(m.Path, "zr:") && m.Package != "zr:prelude" {
 			path = m.Path
 		} else if err != nil {
 			path = filepath.Base(m.Path)
@@ -122,6 +122,10 @@ func (e *emitter) module(m *ir.Module) {
 		e.union(u)
 	}
 	for _, i := range m.Interfaces {
+		if ir.IsMemoryInterface(i) {
+			e.line("pub(crate) use ::zrrt::owner::Memory;")
+			continue
+		}
 		e.trait(i)
 	}
 	e.emitTypeLists(m)
@@ -172,6 +176,14 @@ func (e *emitter) structAttributes(st *ir.Struct, derive string) {
 
 func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*ir.Func) {
 	for _, st := range structs {
+		if ir.IsSystemMem(st) {
+			e.line("pub(crate) use ::zrrt::System as SystemMem;")
+			continue
+		}
+		if ir.IsArenaMem(st) {
+			e.line("pub(crate) use ::zrrt::owner::Arena as ArenaMem;")
+			continue
+		}
 		if st.RustPath != "" {
 			continue
 		}
@@ -234,6 +246,9 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 	}
 	for _, iface := range e.program.Interfaces {
 		for _, owner := range iface.Implementors {
+			if ir.IsMemoryInterface(iface) && (ir.IsSystemMem(owner) || ir.IsArenaMem(owner)) {
+				continue
+			}
 			home := iface.Module
 			if d, ok := owner.(ir.Declaration); ok {
 				home = d.DeclModule()

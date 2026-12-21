@@ -205,7 +205,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		}
 		val = c.keepReturnedView(v, val, s.Value.ExprPos())
 		c.bindView(v, val, s.Value.ExprPos())
-		c.bindCursor(v, val, s.Pos, true)
+		c.bindOwner(v, val, s.Pos, true)
 		c.bindClosure(v, val, s.Pos)
 		c.bindTaskReceipts(&ir.VarRef{Var: v}, val)
 		return &ir.Let{Var: v, Value: val}
@@ -307,7 +307,11 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			} else {
 				r.Value = c.ownedExpr(s.Value, ir.Invalid)
 				c.fn.Ret = r.Value.Type()
-				r.Value = c.consume(r.Value, transferPurpose{kind: moveReturn}, s.Pos)
+				if len(c.memoryDeps(r.Value)) != 0 {
+					r.Value = c.memoryReturn(r.Value, s.Pos)
+				} else {
+					r.Value = c.consume(r.Value, transferPurpose{kind: moveReturn}, s.Pos)
+				}
 				c.checkCleanup(nil)
 				c.st.dead = true
 				return r
@@ -326,7 +330,10 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 				c.fn.Ret = lending
 				c.concreteChanged = true
 			}
-			if ir.LazyCursorElem(r.Value.Type()) != nil {
+			if len(c.memoryDeps(r.Value)) != 0 {
+				c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
+				r.Value = c.memoryReturn(r.Value, s.Value.ExprPos())
+			} else if ir.LazyCursorElem(r.Value.Type()) != nil {
 				r.Value = c.cursorReturn(r.Value, s.Value.ExprPos())
 				c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
 			} else {
@@ -535,8 +542,8 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		}
 	}
 	if vi == nil {
-		if c.languageName(id) == "mem" {
-			c.errf(id.Pos, "mem es una instancia inmutable; no se reasigna")
+		if c.constants[id.Name] != nil {
+			c.errf(id.Pos, "%s es una constante; no se reasigna", id.Name)
 		} else if c.funcs[id.Name] != nil {
 			c.errf(id.Pos, "%s es una función; no se le asigna", id.Name)
 		} else {
@@ -620,9 +627,12 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 			c.bindClosure(vi.v, val, s.Pos)
 		} else if ir.LazyCursorElem(t) != nil || t == ir.TextRunes {
 			val = c.consumeCursor(val, assignmentTo(id.Name), s.Value.ExprPos())
-			c.bindCursor(vi.v, val, s.Pos, false)
+			c.bindOwner(vi.v, val, s.Pos, false)
 		} else {
 			val = c.consume(val, assignmentTo(id.Name), s.Value.ExprPos())
+			if len(c.st.ownerLoans[vi.v]) != 0 || len(c.memoryDeps(val)) != 0 {
+				c.bindOwner(vi.v, val, s.Pos, false)
+			}
 		}
 	}
 	if op == "=" {

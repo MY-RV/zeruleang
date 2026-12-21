@@ -9,6 +9,7 @@ type SourcePos struct {
 // BorrowResult identifies the inputs borrowed by a returned view or iterator.
 // -1 is the receiver; other indices address Params. Static has no dependency.
 type BorrowResult struct {
+	SystemMemory    bool // préstamo sin despacho indirecto de SystemMem
 	Sources         []int
 	Static, Mutable bool
 	Capture         bool            // el préstamo depende del entorno de un callback

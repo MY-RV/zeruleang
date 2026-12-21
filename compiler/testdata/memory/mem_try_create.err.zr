@@ -1,3 +1,5 @@
+import { mem } from "zr:memory"
+
 main() {
   n := mem.tryCreate(5)
   n.dispose() // ERROR: no tiene el método dispose

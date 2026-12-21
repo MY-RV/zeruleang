@@ -1,3 +1,5 @@
+import { mem } from "zr:memory"
+
 struct Remoto {}
 Remoto.[dispose](): Async<i32> => async { return 1 }
 main() {

@@ -97,7 +97,6 @@ func (e *emitter) trait(i *ir.Interface) {
 }
 func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 	name := e.declarationName(i)
-	clone := e.interfaceClone(i)
 	generics := e.genericParams(implementationParams(st))
 	where := ""
 	if i == e.errorInterface && e.usesErrorRaise && !e.usesTasks && generics != "" {
@@ -106,9 +105,11 @@ func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 	e.line("")
 	e.line("impl%s %s for %s%s {", generics, name, e.rustType(st, false), where)
 	e.ind++
-	e.line("fn %s(&self) -> ::std::boxed::Box<dyn %s> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }", clone, name)
-	e.line("fn %s(&self) -> &dyn %s { self }", e.interfaceView(i, false), name)
-	e.line("fn %s(&mut self) -> &mut dyn %s { self }", e.interfaceView(i, true), name)
+	if !ir.IsMemoryInterface(i) {
+		e.line("fn %s(&self) -> ::std::boxed::Box<dyn %s> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }", e.interfaceClone(i), name)
+		e.line("fn %s(&self) -> &dyn %s { self }", e.interfaceView(i, false), name)
+		e.line("fn %s(&mut self) -> &mut dyn %s { self }", e.interfaceView(i, true), name)
+	}
 	for _, want := range i.Methods {
 		var got *ir.Func
 		for n, candidate := range i.Methods {

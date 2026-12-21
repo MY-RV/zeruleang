@@ -49,6 +49,9 @@ func (c *checker) concreteFunctionReference(fn *ir.Func) *ir.Func {
 func needsConcreteCallableArgs(args []ir.Type) bool {
 	for _, arg := range args {
 		if ir.ContainsOwned(arg, func(t ir.Type) bool {
+			if i, ok := t.(*ir.Interface); ok && ir.IsMemoryInterface(i) {
+				return true
+			}
 			return t.Kind() == ir.KFunction || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || t.Kind() == ir.KUninit || ir.IsAtomic(t)
 		}) {
 			return true

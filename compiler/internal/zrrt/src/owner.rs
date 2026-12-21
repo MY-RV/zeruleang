@@ -2,9 +2,9 @@
 
 use crate::lock::freed;
 use std::alloc::{alloc, dealloc, handle_alloc_error, Layout};
-use std::cell::RefCell;
 use std::marker::PhantomData;
 use std::ptr::NonNull;
+use std::sync::{Arc, Mutex};
 
 /// Dirección sin préstamo del dueño. La copia requiere `clone_ptr` explícito.
 ///
@@ -73,18 +73,39 @@ impl<T> Ptr<T> {
     }
 }
 
-/// Dueño de un valor que conserva su dirección al mover el dueño.
-pub struct Owned<T> {
-    ptr: NonNull<T>,
-    _own: PhantomData<T>,
+/// ABI interno de zr:memory. Una implementación entrega tramos exclusivos,
+/// alineados y válidos hasta release, o None si no puede reservar. Solo zer
+/// llama a release, tras comprobar el permiso unsafe de zerulean: la dirección
+/// pertenece a esta memoria, sigue viva, tiene exactamente ese tamaño y
+/// alineación, y no se volverá a usar. Como en pointer, el contrato lo asume
+/// el autor del código de bajo nivel de zerulean.
+pub trait Memory {
+    fn reserve(&self, bytes: usize, align: usize) -> Option<Ptr<u8>>;
+    fn release(&self, p: Ptr<u8>, bytes: usize, align: usize);
 }
 
-// SAFETY: mover el dueño transfiere su reserva exclusiva, cuyo valor es `Send`.
-unsafe impl<T: Send> Send for Owned<T> {}
-// SAFETY: compartir el dueño solo presta `&T`. Seguir un puntero suelto exige su propio contrato.
-unsafe impl<T: Sync> Sync for Owned<T> {}
-
 impl crate::System {
+    pub fn reserve(&self, bytes: usize, align: usize) -> Option<Ptr<u8>> {
+        let layout = Layout::from_size_align(bytes, align).ok()?;
+        if bytes == 0 {
+            return None;
+        }
+        #[cfg(test)]
+        if crate::fail_reservation() {
+            return None;
+        }
+        // SAFETY: layout válido y no vacío. Un puntero nulo indica fallo.
+        NonNull::new(unsafe { alloc(layout) }).map(|ptr| Ptr { ptr })
+    }
+
+    pub fn release(&self, p: Ptr<u8>, bytes: usize, align: usize) {
+        let layout = Layout::from_size_align(bytes, align).expect("reserva inválida");
+        assert_ne!(bytes, 0);
+        // SAFETY: por el contrato de release, es la reserva viva original
+        // del asignador global y el mismo layout con el que se obtuvo.
+        unsafe { dealloc(p.ptr.as_ptr(), layout) };
+    }
+
     pub fn create<T>(&self, value: T) -> Owned<T> {
         Owned::new(value)
     }
@@ -94,29 +115,84 @@ impl crate::System {
     }
 }
 
+impl Memory for crate::System {
+    fn reserve(&self, bytes: usize, align: usize) -> Option<Ptr<u8>> {
+        self.reserve(bytes, align)
+    }
+
+    fn release(&self, p: Ptr<u8>, bytes: usize, align: usize) {
+        self.release(p, bytes, align)
+    }
+}
+
+/// El préstamo se mueve junto con cada dueño. La ruta directa del sistema
+/// usa System (tamaño cero) en su lugar y conserva el despacho estático.
+#[derive(Clone, Copy)]
+pub struct Loan<'a>(&'a dyn Memory);
+
+pub fn borrow(memory: &dyn Memory) -> Loan<'_> {
+    Loan(memory)
+}
+
+impl Memory for Loan<'_> {
+    fn reserve(&self, bytes: usize, align: usize) -> Option<Ptr<u8>> {
+        self.0.reserve(bytes, align)
+    }
+
+    fn release(&self, p: Ptr<u8>, bytes: usize, align: usize) {
+        self.0.release(p, bytes, align)
+    }
+}
+
+impl<'a> Loan<'a> {
+    pub fn create<T>(self, value: T) -> Borrowed<'a, T> {
+        self.try_create(value).unwrap_or_else(|| handle_alloc_error(Layout::new::<T>()))
+    }
+
+    pub fn try_create<T>(self, value: T) -> Option<Borrowed<'a, T>> {
+        Owned::try_in(value, self)
+    }
+}
+
+/// Dueño de un valor que conserva su dirección al mover el dueño.
+pub struct Owned<T, M: Memory + Copy = crate::System> {
+    ptr: NonNull<T>,
+    memory: M,
+    _own: PhantomData<T>,
+}
+
+pub type Borrowed<'a, T> = Owned<T, Loan<'a>>;
+pub type ArenaOwned<'a, T> = Borrowed<'a, T>;
+
+// SAFETY: se transfiere la reserva exclusiva con su valor y su memoria.
+unsafe impl<T: Send, M: Memory + Copy + Send> Send for Owned<T, M> {}
+// SAFETY: compartir el dueño solo presta &T y la memoria es compartible.
+unsafe impl<T: Sync, M: Memory + Copy + Sync> Sync for Owned<T, M> {}
+
 impl<T> Owned<T> {
     pub fn new(value: T) -> Self {
         Self::try_new(value).unwrap_or_else(|| handle_alloc_error(Layout::new::<T>()))
     }
 
     pub fn try_new(value: T) -> Option<Self> {
+        Self::try_in(value, crate::MEM)
+    }
+}
+
+impl<T, M: Memory + Copy> Owned<T, M> {
+    fn try_in(value: T, memory: M) -> Option<Self> {
         let layout = Layout::new::<T>();
         let ptr = if layout.size() == 0 {
             NonNull::dangling()
         } else {
-            #[cfg(test)]
-            if crate::fail_reservation() {
-                return None;
-            }
-            // SAFETY: el layout es válido y no vacío. Si alloc devuelve un puntero
-            // nulo se sale con None y se destruye value sin haberlo movido.
-            NonNull::new(unsafe { alloc(layout) })?.cast::<T>()
+            memory.reserve(layout.size(), layout.align())?.ptr.cast::<T>()
         };
         // SAFETY: es una reserva exclusiva, alineada y del tamaño de T. Para
         // tamaño cero basta el puntero no nulo y alineado de dangling.
         unsafe { ptr.as_ptr().write(value) };
         Some(Self {
             ptr,
+            memory,
             _own: PhantomData,
         })
     }
@@ -144,29 +220,34 @@ impl<T> Owned<T> {
     }
 }
 
-impl<T> Drop for Owned<T> {
+impl<T, M: Memory + Copy> Drop for Owned<T, M> {
     fn drop(&mut self) {
-        // El guardián retira los registros y libera la reserva incluso si `T::drop` falla.
+        // El guardián devuelve la reserva incluso si T::drop falla.
         let _allocation = Allocation {
             ptr: self.ptr.cast(),
             layout: Layout::new::<T>(),
+            memory: self.memory,
         };
         // SAFETY: la reserva es exclusiva y contiene el valor inicializado que debemos destruir.
         unsafe { self.ptr.as_ptr().drop_in_place() };
     }
 }
 
-struct Allocation {
-    ptr: NonNull<u8>,
-    layout: Layout,
+pub(crate) struct Allocation<M: Memory> {
+    pub(crate) ptr: NonNull<u8>,
+    pub(crate) layout: Layout,
+    pub(crate) memory: M,
 }
 
-impl Drop for Allocation {
+impl<M: Memory> Drop for Allocation<M> {
     fn drop(&mut self) {
         if self.layout.size() != 0 {
             freed(self.ptr.as_ptr() as usize, self.layout.size());
-            // SAFETY: es la reserva viva original del asignador global, con su mismo layout.
-            unsafe { dealloc(self.ptr.as_ptr(), self.layout) };
+            self.memory.release(
+                Ptr { ptr: self.ptr },
+                self.layout.size(),
+                self.layout.align(),
+            );
         }
     }
 }
@@ -181,32 +262,34 @@ impl Drop for Allocation {
 /// drop(arena);
 /// assert_eq!(*value.get(), 5);
 /// ```
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Arena {
-    chunks: RefCell<Vec<Chunk>>,
+    chunks: Arc<Mutex<Vec<Chunk>>>,
 }
 
 const CHUNK_SIZE: usize = 64 * 1024;
 
 struct Chunk {
-    allocation: Allocation,
+    allocation: Allocation<crate::System>,
     used: usize,
 }
 
+// SAFETY: el bloque solo posee bytes sin tipo. La arena sincroniza los
+// desplazamientos con el mutex y no accede a los datos de sus clientes.
+unsafe impl Send for Chunk {}
+
 impl Chunk {
-    fn new(required: Layout) -> Self {
+    fn new(required: Layout) -> Option<Self> {
         let layout = Layout::from_size_align(
             required.size().max(CHUNK_SIZE),
             required.align().max(16),
         )
         .unwrap_or(required);
-        // SAFETY: `required` tiene tamaño positivo y `layout` es válido y no vacío.
-        let ptr = unsafe { alloc(layout) };
-        let ptr = NonNull::new(ptr).unwrap_or_else(|| handle_alloc_error(layout));
-        Self {
-            allocation: Allocation { ptr, layout },
+        let ptr = crate::MEM.reserve(layout.size(), layout.align())?.ptr;
+        Some(Self {
+            allocation: Allocation { ptr, layout, memory: crate::MEM },
             used: 0,
-        }
+        })
     }
 
     fn bump(&mut self, layout: Layout) -> Option<NonNull<u8>> {
@@ -231,88 +314,41 @@ impl Arena {
         Self::default()
     }
 
-    fn bump(&self, layout: Layout) -> NonNull<u8> {
-        let mut chunks = self.chunks.borrow_mut();
-        if let Some(ptr) = chunks.last_mut().and_then(|chunk| chunk.bump(layout)) {
-            return ptr;
+    pub fn reserve(&self, bytes: usize, align: usize) -> Option<Ptr<u8>> {
+        let layout = Layout::from_size_align(bytes, align).ok()?;
+        if bytes == 0 {
+            return None;
         }
-        let mut chunk = Chunk::new(layout);
-        let ptr = chunk.bump(layout).expect("el valor cabe en el bloque nuevo");
+        let mut chunks = self.chunks.lock().unwrap();
+        if let Some(ptr) = chunks.last_mut().and_then(|chunk| chunk.bump(layout)) {
+            return Some(Ptr { ptr });
+        }
+        chunks.try_reserve(1).ok()?;
+        let mut chunk = Chunk::new(layout)?;
+        let ptr = chunk.bump(layout)?;
         chunks.push(chunk);
-        ptr
+        Some(Ptr { ptr })
+    }
+
+    pub fn release(&self, _p: Ptr<u8>, _bytes: usize, _align: usize) {
+        // Los bloques completos se devuelven al soltar la última referencia.
     }
 
     pub fn create<T>(&self, value: T) -> ArenaOwned<'_, T> {
-        let layout = Layout::new::<T>();
-        let ptr = if layout.size() == 0 {
-            NonNull::dangling()
-        } else {
-            self.bump(layout).cast::<T>()
-        };
-        // SAFETY: el tramo no usado está alineado y puede guardar `T`. Si `T` tiene tamaño
-        // cero basta el puntero alineado de `dangling`.
-        unsafe { ptr.as_ptr().write(value) };
-        ArenaOwned {
-            ptr,
-            _arena: PhantomData,
-            _own: PhantomData,
-        }
+        borrow(self).create(value)
     }
 
     pub fn chunks(&self) -> usize {
-        self.chunks.borrow().len()
+        self.chunks.lock().unwrap().len()
     }
 }
 
-/// Dueño que presta su arena para conservar la reserva de su valor.
-pub struct ArenaOwned<'a, T> {
-    ptr: NonNull<T>,
-    _arena: PhantomData<&'a Arena>,
-    _own: PhantomData<T>,
-}
-
-impl<T> ArenaOwned<'_, T> {
-    pub fn get(&self) -> &T {
-        // SAFETY: el dueño prestado conserva el valor y mantiene viva la arena.
-        unsafe { self.ptr.as_ref() }
+impl Memory for Arena {
+    fn reserve(&self, bytes: usize, align: usize) -> Option<Ptr<u8>> {
+        self.reserve(bytes, align)
     }
 
-    pub fn get_mut(&mut self) -> &mut T {
-        // SAFETY: el dueño prestado en exclusiva conserva el único tramo con este valor.
-        unsafe { self.ptr.as_mut() }
-    }
-
-    pub fn addr(&self) -> usize {
-        self.ptr.as_ptr() as usize
-    }
-
-    pub fn ptr(&self) -> Ptr<T> {
-        Ptr { ptr: self.ptr }
-    }
-
-    pub fn dispose(self) {
-        drop(self);
-    }
-}
-
-impl<T> Drop for ArenaOwned<'_, T> {
-    fn drop(&mut self) {
-        struct Forget {
-            start: usize,
-            len: usize,
-        }
-
-        impl Drop for Forget {
-            fn drop(&mut self) {
-                freed(self.start, self.len);
-            }
-        }
-
-        let _forget = Forget {
-            start: self.addr(),
-            len: std::mem::size_of::<T>(),
-        };
-        // SAFETY: el dueño tiene el valor inicializado en su tramo y la arena sigue prestada.
-        unsafe { self.ptr.as_ptr().drop_in_place() };
+    fn release(&self, p: Ptr<u8>, bytes: usize, align: usize) {
+        self.release(p, bytes, align)
     }
 }

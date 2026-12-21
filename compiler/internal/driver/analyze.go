@@ -33,6 +33,7 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 	out.Tokens[prelude.Path] = tokens
 	out.Diagnostics = append(out.Diagnostics, preludeDiagnostics...)
 	preludeTypes := preludeTypeNames(prelude)
+	lib := library{loaded: map[string]*syntax.File{}, sources: out.Sources, tokens: out.Tokens}
 	var crates crateImports
 	loaded := map[string]*syntax.File{}
 	var load func(string, string, *projectConfig) *syntax.File
@@ -82,6 +83,7 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 				continue
 			}
 			if strings.HasPrefix(imp.Path, "zr:") {
+				imp.Target = lib.load(imp.Path, preludeTypes...)
 				continue
 			}
 			target, targetPkg, targetCfg := "", pkg, cfg
@@ -130,6 +132,8 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 		pkg = real
 	}
 	load(entry, pkg, cfg)
+	out.Files = append(out.Files, lib.files...)
+	out.Diagnostics = append(out.Diagnostics, lib.diagnostics...)
 	cfg.Rust = crates.deps
 	if len(crates.pending) > 0 {
 		manifest := cfg.manifest(crateName(entry), manifestNeeds{tokio: cfg.adapterNeedsTokio(cfg.Runtime.Use)})

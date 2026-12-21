@@ -38,7 +38,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 	case *ir.Let:
 		if s.Value == nil {
 			if n := e.storageNames[s.Var]; n != "" && !e.hoisted[s.Var] {
-				typ := e.localType(s.Var.Type)
+				typ := e.localStorage(s.Var)
 				if f, ok := s.Var.Type.(*ir.Function); ok {
 					typ = e.localFunctionType(s.Var, f)
 				}
@@ -47,7 +47,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 			return
 		}
 		if s.Var.Name == "_" && ir.LazyCursorElem(s.Var.Type) != nil {
-			e.line("::std::mem::drop(%s);", e.expr(s.Value, owned))
+			e.line("::std::mem::drop(%s);", e.storageValue(s.Value, owned, s.Var.MemoryBacked))
 			return
 		}
 		if s.Var.IsView {
@@ -72,9 +72,9 @@ func (e *emitter) stmt(s ir.Stmt) {
 		}
 		if n := e.storageNames[s.Var]; n != "" {
 			if e.immutableSlots[s.Var] {
-				e.line("assert!(%s.set(%s).is_ok());", n, e.expr(s.Value, owned))
+				e.line("assert!(%s.set(%s).is_ok());", n, e.storageValue(s.Value, owned, s.Var.MemoryBacked))
 			} else {
-				e.line("%s.0 = ::std::option::Option::Some(%s);", n, e.expr(s.Value, owned))
+				e.line("%s.0 = ::std::option::Option::Some(%s);", n, e.storageValue(s.Value, owned, s.Var.MemoryBacked))
 			}
 			return
 		}
@@ -82,11 +82,11 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if s.Var.Reassigned {
 			mut = "mut "
 		}
-		typ := e.localType(s.Var.Type)
+		typ := e.localStorage(s.Var)
 		if f, ok := s.Var.Type.(*ir.Function); ok {
 			typ = e.localFunctionType(s.Var, f)
 		}
-		e.line("let %s%s: %s = %s;", mut, ident(s.Var.Name), typ, e.expr(s.Value, owned))
+		e.line("let %s%s: %s = %s;", mut, ident(s.Var.Name), typ, e.storageValue(s.Value, owned, s.Var.MemoryBacked))
 	case *ir.Assign:
 		if s.Var.IsView {
 			value := e.localView(s.Var, s.Value)
@@ -108,7 +108,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 			return
 		}
 		if n := e.storageNames[s.Var]; n != "" && e.captureNames[s.Var] == "" && s.Op == "=" {
-			e.line("%s.0 = ::std::option::Option::Some(%s);", n, e.expr(s.Value, owned))
+			e.line("%s.0 = ::std::option::Option::Some(%s);", n, e.storageValue(s.Value, owned, s.Var.MemoryBacked))
 			return
 		}
 		c := owned
@@ -124,7 +124,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if s.Var == e.receiver && s.Var.Mode == "&" {
 			target = "(*self)"
 		}
-		e.line("%s %s %s;", target, s.Op, e.expr(s.Value, c))
+		e.line("%s %s %s;", target, s.Op, e.storageValue(s.Value, c, s.Var.MemoryBacked))
 	case *ir.Destructure:
 		e.destructure(s)
 	case *ir.IndexAssign:

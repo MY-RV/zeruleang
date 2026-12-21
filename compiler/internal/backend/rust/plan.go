@@ -12,6 +12,7 @@ type plan struct {
 
 	// Soporte de runtime y adaptadores.
 	usesRuntime        bool
+	usesBuffers        bool
 	usesStdi           bool
 	usesRaise          bool
 	usesError          bool

@@ -6,7 +6,7 @@ import (
 )
 
 func builtinDispose(t ir.Type) bool {
-	return t != nil && (t.Kind() == ir.KOwner || t.Kind() == ir.KArray && !ir.IsFixedArray(t))
+	return t != nil && (ir.IsArenaMem(t) || t.Kind() == ir.KOwner || t.Kind() == ir.KArray && !ir.IsFixedArray(t))
 }
 
 // También en ?.dispose() el cierre consume el dueño, sin copiarlo al reusarlo.

@@ -26,7 +26,7 @@ func capability(mode string) int {
 	return 0
 }
 func functionFits(got, want *ir.Function) bool {
-	if got.LendsCapture != want.LendsCapture || got.LendsCapture && got.Mode != want.Mode {
+	if !reflect.DeepEqual(got.MemoryBorrow, want.MemoryBorrow) || got.LendsCapture != want.LendsCapture || got.LendsCapture && got.Mode != want.Mode {
 		return false
 	}
 	if len(got.Params) != len(want.Params) || got.Ret != want.Ret || (got.ReturnBorrow == nil) != (want.ReturnBorrow == nil) || capability(got.Mode) > capability(want.Mode) {
@@ -163,6 +163,11 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 		}
 	}
 	t := ir.FunctionWithResult(fn.Params, fn.Ret, mode, borrowed)
+	if fn.MemoryBorrow != nil {
+		signature := *t
+		signature.MemoryBorrow = fn.MemoryBorrow
+		t = &signature
+	}
 	if inner.arrow.lent && mode != "*" {
 		t = t.Lending()
 		fn.ReturnBorrow = t.ReturnBorrow
@@ -185,6 +190,9 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 // Una firma repetible puede prestar el lugar que guarda en su entorno.
 // Sin esa firma, devolver la captura sigue infiriendo una sola entrega.
 func (c *checker) arrowResult(x ir.Expr, pos syntax.Pos) ir.Expr {
+	if len(c.memoryDeps(x)) != 0 {
+		return c.memoryReturn(x, pos)
+	}
 	if c.arrow.lend && x.Type() == c.fn.Ret && ir.IsOwned(x.Type()) {
 		switch x.(type) {
 		case *ir.VarRef, *ir.FieldRef:
@@ -480,6 +488,10 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 	}
 	if fn.ReturnBorrow != nil && !borrowed {
 		c.warnf(e.Pos, "el resultado se clona porque el callback devuelve un valor propio; llama la función directamente para conservar la vista")
+	}
+	if fn.MemoryBorrow != nil {
+		c.errf(e.Pos, "la función devuelve un dueño que presta su memoria; llámala por su nombre")
+		return bad
 	}
 	if fn.CursorBorrow != nil {
 		c.errf(e.Pos, "todavía no: valor de función que devuelve un iterador prestado; llama la función por su nombre")

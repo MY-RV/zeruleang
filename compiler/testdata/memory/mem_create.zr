@@ -1,3 +1,5 @@
+import { mem } from "zr:memory"
+
 struct Recurso { id: i32 }
 Recurso.[dispose]() { stdo.line("suelta {id}") }
 pasar<T>(valor: *T): T => valor
@@ -24,7 +26,7 @@ main() {
   movido := r // WARNING: solo renombra r
   movido.dispose()
   {
-    automatico := zr.mem.create(Recurso { id: 2 })
+    automatico := mem.create(Recurso { id: 2 })
     stdo.line("antes")
   }
   {

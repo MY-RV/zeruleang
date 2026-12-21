@@ -120,7 +120,7 @@ fn pasar<T: ::std::clone::Clone + 'static>(valor: T) -> T {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let mut __zr_live_0: crate::zr_rt::Live<::zrrt::System> = crate::zr_rt::Live(::std::option::Option::None);
+    let mut __zr_live_0: crate::zr_rt::Live<crate::zr_memory::SystemMem> = crate::zr_rt::Live(::std::option::Option::None);
     let mut __zr_live_1: crate::zr_rt::Live<::zrrt::owner::Owned<i32>> = crate::zr_rt::Live(::std::option::Option::None);
     let mut __zr_live_2: crate::zr_rt::Live<::zrrt::pointer::Ptr<i32>> = crate::zr_rt::Live(::std::option::Option::None);
     let mut __zr_live_3: crate::zr_rt::Live<::zrrt::owner::Owned<i32>> = crate::zr_rt::Live(::std::option::Option::None);
@@ -135,7 +135,7 @@ fn zr_main() {
     let __zr_once_24 = crate::zr_rt::Once;
     let mut __zr_result_25 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
         ::std::mem::drop(__zr_once_24);
-        __zr_live_0.0 = ::std::option::Option::Some(::zrrt::MEM);
+        __zr_live_0.0 = ::std::option::Option::Some((::zrrt::System));
         __zr_live_1.0 = ::std::option::Option::Some((*__zr_live_0).create(5));
         __zr_live_2.0 = ::std::option::Option::Some(((*__zr_live_1)).ptr());
         __zr_live_3.0 = ::std::option::Option::Some(__zr_concrete_3(__zr_live_1.0.take().unwrap()));
@@ -149,26 +149,26 @@ fn zr_main() {
             println!("{}", (*((*__zr_live_4)).__zr_borrow()));
         };
         ::std::mem::drop(__zr_live_3.0.take().unwrap());
-        __zr_live_5.0 = ::std::option::Option::Some(::std::boxed::Box::new(|| ::zrrt::MEM.create(String::from("inferencia"))));
+        __zr_live_5.0 = ::std::option::Option::Some(::std::boxed::Box::new(|| (::zrrt::System).create(String::from("inferencia"))));
         __zr_live_6.0 = ::std::option::Option::Some(((*__zr_live_5))());
         __zr_live_7.0 = ::std::option::Option::Some(((*__zr_live_6)).ptr());
         {
             println!("{}", (*((*__zr_live_7)).__zr_borrow()));
         };
         ::std::mem::drop(__zr_live_6.0.take().unwrap());
-        __zr_live_8.0 = ::std::option::Option::Some(::zrrt::MEM.create(Recurso { id: 1 }));
+        __zr_live_8.0 = ::std::option::Option::Some((::zrrt::System).create(Recurso { id: 1 }));
         __zr_live_9.0 = ::std::option::Option::Some(__zr_live_8.0.take().unwrap());
         ::std::mem::drop(__zr_live_9.0.take().unwrap());
         {
             '__zr_blk_17: {
-                let automatico: ::zrrt::owner::Owned<Recurso> = ::zrrt::MEM.create(Recurso { id: 2 });
+                let automatico: ::zrrt::owner::Owned<Recurso> = (::zrrt::System).create(Recurso { id: 2 });
                 println!("antes");
             }
         };
         {
             match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
                 '__zr_blk_19: {
-                    let enFallo: ::zrrt::owner::Owned<Recurso> = ::zrrt::MEM.create(Recurso { id: 3 });
+                    let enFallo: ::zrrt::owner::Owned<Recurso> = (::zrrt::System).create(Recurso { id: 3 });
                     crate::zr_rt::fail(&("fallo").to_string());
                 }
             })) {
@@ -183,7 +183,7 @@ fn zr_main() {
                 },
             }
         };
-        __zr_live_10.0 = ::std::option::Option::Some(::zrrt::MEM.create(Recurso { id: 4 }));
+        __zr_live_10.0 = ::std::option::Option::Some((::zrrt::System).create(Recurso { id: 4 }));
         __zr_pending_13 = ::std::option::Option::Some(());
         println!("fin");
     }));
@@ -207,4 +207,10 @@ fn zr_main() {
 
 pub(crate) fn __zr_concrete_3(valor: ::zrrt::owner::Owned<i32>) -> ::zrrt::owner::Owned<i32> {
     return valor;
+}
+
+mod zr_memory {
+    pub(crate) use ::zrrt::owner::Memory;
+    pub(crate) use ::zrrt::System as SystemMem;
+    pub(crate) use ::zrrt::owner::Arena as ArenaMem;
 }

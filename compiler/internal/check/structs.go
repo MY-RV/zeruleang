@@ -52,6 +52,10 @@ func (c *checker) structLit(e *syntax.StructLit, want ir.Type) ir.Expr {
 }
 
 func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.FieldValue) ir.Expr {
+	if ir.IsArenaMem(s) {
+		c.errf(pos, "ArenaMem es opaca; usa ArenaMem:new()")
+		return bad
+	}
 	if ir.IsAtomic(s) {
 		c.errf(pos, "Atomic es opaco; usa Atomic<T>:new(v)")
 		return bad

@@ -1,0 +1,42 @@
+import { mem, Memory } from "zr:memory"
+import { Atomic } from "zr:sync"
+
+struct Cuenta: Memory { vivos: Atomic<usize> }
+
+Cuenta.reserve(bytes: usize, align: usize): @u8? {
+  p := mem.reserve(bytes, align)
+  if p != nil { vivos.add(bytes) }
+  return p
+}
+
+unsafe Cuenta.release(p: @u8, bytes: usize, align: usize) {
+  vivos.set(vivos.get() - bytes)
+  unsafe { mem.release(p, bytes, align) }
+}
+
+general<M: Memory>(m: M) {
+  x := m.create(1)
+  x.dispose()
+}
+
+probar(m: Memory) {
+  general(m)
+  uno := m.tryCreate(12)
+  uno?.dispose()
+  dos := m.tryAlloc<u8>(2, { fill: 1 })
+  dos?.dispose()
+}
+
+main() {
+  cuenta := Cuenta { vivos: Atomic<usize>:new(0) }
+  n := cuenta.create(3u64)
+  xs := cuenta.alloc<u32>(2, { fill: 10 })
+  stdo.line(cuenta.vivos.get())
+  xs.push(12)
+  n.dispose()
+  probar(cuenta)
+  general(cuenta)
+  stdo.line(xs[2])
+  xs.dispose()
+  stdo.line(cuenta.vivos.get())
+}

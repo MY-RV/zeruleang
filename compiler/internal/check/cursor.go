@@ -15,11 +15,13 @@ func directCursorCall(x ir.Expr) bool {
 
 // Cursor dependencies belong to the owned cursor, which can be moved without
 // moving the data borrowed by its suspended producer.
+func cursorType(t ir.Type) bool { return ir.LazyCursorElem(t) != nil || t == ir.TextRunes }
+
 func (c *checker) cursorDeps(x ir.Expr) []loan {
-	if x == nil || ir.LazyCursorElem(x.Type()) == nil && x.Type() != ir.TextRunes {
+	if x == nil || !cursorType(x.Type()) {
 		return nil
 	}
-	if deps, ok := c.cursorExprLoans[x]; ok {
+	if deps, ok := c.ownerExprLoans[x]; ok {
 		return deps
 	}
 	switch x := x.(type) {
@@ -31,7 +33,7 @@ func (c *checker) cursorDeps(x ir.Expr) []loan {
 			return deps
 		}
 	case *ir.VarRef:
-		return c.st.cursorLoans[x.Var]
+		return c.st.ownerLoans[x.Var]
 	case *ir.IteratorValue:
 		return c.cursorDeps(x.X)
 	case *ir.Call:
@@ -89,6 +91,9 @@ func (c *checker) cursorDeps(x ir.Expr) []loan {
 }
 
 func (c *checker) cursorBlockDeps(b *ir.Block, label string) []loan {
+	return blockDeps(b, label, c.cursorDeps)
+}
+func blockDeps(b *ir.Block, label string, origins func(ir.Expr) []loan) []loan {
 	var deps []loan
 	ir.Walk(b, func(node any) bool {
 		switch node := node.(type) {
@@ -96,7 +101,7 @@ func (c *checker) cursorBlockDeps(b *ir.Block, label string) []loan {
 			return false
 		case *ir.Return:
 			if node.Label == label {
-				deps = append(deps, c.cursorDeps(node.Value)...)
+				deps = append(deps, origins(node.Value)...)
 			}
 		}
 		return true
@@ -106,15 +111,15 @@ func (c *checker) cursorBlockDeps(b *ir.Block, label string) []loan {
 
 func (c *checker) consumeCursor(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
 	if deps := c.cursorDeps(x); len(deps) > 0 {
-		if c.cursorExprLoans == nil {
-			c.cursorExprLoans = map[ir.Expr][]loan{}
+		if c.ownerExprLoans == nil {
+			c.ownerExprLoans = map[ir.Expr][]loan{}
 		}
-		c.cursorExprLoans[x] = deps
+		c.ownerExprLoans[x] = deps
 		if ref, ok := x.(*ir.VarRef); ok {
-			c.st.releaseCursor(ref.Var)
+			c.st.releaseOwner(ref.Var)
 		}
 	}
-	return c.consumeValue(x, to, p)
+	return c.consumeMemory(x, to, p)
 }
 
 func (c *checker) cursorSourceVisible(dep loan, scope *scope, p syntax.Pos) bool {
@@ -133,13 +138,23 @@ func (c *checker) cursorSourceVisible(dep loan, scope *scope, p syntax.Pos) bool
 	return false
 }
 
-func (c *checker) bindCursor(v *ir.Var, x ir.Expr, p syntax.Pos, declare bool) {
+func (c *checker) bindOwner(v *ir.Var, x ir.Expr, p syntax.Pos, declare bool) {
+	deps := c.cursorDeps(x)
+	if memory := c.memoryDeps(x); len(memory) != 0 {
+		deps = memory
+		for _, dep := range memory {
+			v.MemoryBacked = v.MemoryBacked || !dep.systemMemory
+		}
+	} else if v.MemoryBacked {
+		// Una reasignación desde el sistema conserva la representación del
+		// trozo, pero ya no presta la memoria anterior.
+		deps = []loan{{staticMemory: true}}
+	}
 	if v.Name == "_" {
 		return
 	}
-	deps := c.cursorDeps(x)
 	if len(deps) == 0 {
-		c.st.releaseCursor(v)
+		c.st.releaseOwner(v)
 		return
 	}
 	s := c.scope
@@ -147,17 +162,28 @@ func (c *checker) bindCursor(v *ir.Var, x ir.Expr, p syntax.Pos, declare bool) {
 		s = s.parent
 	}
 	for _, dep := range deps {
-		if !c.cursorSourceVisible(dep, s, p) {
+		if dep.staticMemory {
+			continue
+		}
+		if !cursorType(v.Type) {
+			if !c.memoryVisible(dep, s, p) {
+				continue
+			}
+		} else if !c.cursorSourceVisible(dep, s, p) {
 			continue
 		}
 		if !declare && s != nil && s.vars[dep.v.Name] != nil {
 			source, dest := s.vars[dep.v.Name].pos, s.vars[v.Name].pos
 			if source.Line > dest.Line || source.Line == dest.Line && source.Col > dest.Col {
-				c.errf(p, "el iterador conserva el préstamo de %s, que se suelta antes que %s; declara el dueño primero", dep.v.Name, v.Name)
+				if !cursorType(v.Type) {
+					c.errf(p, "%s se suelta antes que %s; declara primero la memoria", dep.v.Name, v.Name)
+				} else {
+					c.errf(p, "el iterador conserva el préstamo de %s, que se suelta antes que %s; declara el dueño primero", dep.v.Name, v.Name)
+				}
 			}
 		}
 	}
-	c.st.cursorLoans[v] = deps
+	c.st.ownerLoans[v] = deps
 }
 
 func (c *checker) cursorReturn(x ir.Expr, p syntax.Pos) ir.Expr {

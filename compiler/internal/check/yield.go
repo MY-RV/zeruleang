@@ -60,8 +60,8 @@ func (c *checker) generator(body *syntax.Block, t *ir.Yield, pos syntax.Pos) ir.
 	inner.closeReturn(ctx)
 	c.errs, c.serial = inner.errs, inner.serial
 	seen := map[*ir.Var]bool{}
-	if c.cursorExprLoans == nil {
-		c.cursorExprLoans = map[ir.Expr][]loan{}
+	if c.ownerExprLoans == nil {
+		c.ownerExprLoans = map[ir.Expr][]loan{}
 	}
 	for _, cap := range inner.arrow.captures {
 		v := cap.Var
@@ -90,13 +90,13 @@ func (c *checker) generator(body *syntax.Block, t *ir.Yield, pos syntax.Pos) ir.
 			if len(deps) == 0 {
 				deps = []loan{{v: v, path: "", mode: mode}}
 			}
-			c.cursorExprLoans[out] = append(c.cursorExprLoans[out], deps...)
+			c.ownerExprLoans[out] = append(c.ownerExprLoans[out], deps...)
 		} else {
 			c.capture(v, "")
 			x := &ir.VarRef{Var: v}
 			deps := c.cursorDeps(x)
 			c.consumeCursor(x, transferPurpose{kind: moveYieldSource}, pos)
-			c.cursorExprLoans[out] = append(c.cursorExprLoans[out], deps...)
+			c.ownerExprLoans[out] = append(c.ownerExprLoans[out], deps...)
 		}
 	}
 	return out

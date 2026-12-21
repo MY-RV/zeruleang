@@ -22,7 +22,16 @@ func (e *emitter) functionBound(f *ir.Function, mode string) string {
 		ps = append(ps, e.paramType(p))
 	}
 	ret := e.rustType(f.Ret, false)
-	if b := f.ReturnBorrow; b != nil {
+	if b := f.MemoryBorrow; b != nil && !b.SystemMemory {
+		lifetime := "'static"
+		if !b.Static {
+			lifetime = "'zr_cb"
+			name = "for<" + lifetime + "> " + name
+			i := b.Sources[0]
+			ps[i] = callbackLifetime(ps[i], lifetime)
+		}
+		ret = e.memoryType(f.Ret, lifetime)
+	} else if b := f.ReturnBorrow; b != nil {
 		const lifetime = "'zr_cb"
 		name = "for<" + lifetime + "> " + name
 		i := b.Sources[0]
@@ -161,7 +170,7 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	oldChecked, oldReceiver, oldAsync, oldReturning := e.checked, e.receiver, e.async, e.returning
 	waits := ir.Waits(a.Func.Body)
 	e.async, e.returning = waits, nil
-	if a.T.ReturnBorrow != nil {
+	if a.T.ReturnBorrow != nil || a.T.MemoryBorrow != nil {
 		e.returning = a.Func
 	}
 	oldCatches, oldLoops := e.catches, e.loopLabels
@@ -233,7 +242,7 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 		}
 	} else if a.CloneCallback && (a.T.ReturnBorrow != nil || a.Own && oldAsync) {
 		code = coerceBorrowedCallback(code, e.cloneCallbackType(a.T))
-	} else if a.T.ReturnBorrow != nil {
+	} else if a.T.ReturnBorrow != nil || a.T.MemoryBorrow != nil {
 		objectType := strings.TrimSuffix(e.functionObjectType(a.T, a.ThreadSafe), ">") + " + '_>"
 		code = coerceBorrowedCallback(code, objectType)
 	} else if a.Own && oldAsync {

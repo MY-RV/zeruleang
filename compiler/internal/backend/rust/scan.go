@@ -13,6 +13,9 @@ import (
 func (e *plan) scan(p *ir.Program) {
 	names := e.reserved.names
 	for _, m := range p.Modules {
+		if m.Package == ir.MemoryModule {
+			e.needsZrrt = true
+		}
 		for _, imp := range m.Imports {
 			names[imp.Name] = true
 		}
@@ -318,12 +321,13 @@ func (e *plan) scan(p *ir.Program) {
 				}
 				stmt(b.Body)
 			}
-		case *ir.MemInstance:
-			e.needsZrrt = true
 		case *ir.MemCreate:
+			e.needsZrrt = true
 			expr(x.Receiver)
 			expr(x.Value)
 		case *ir.MemAlloc:
+			e.usesBuffers = e.usesBuffers || !ir.IsSystemMem(x.Receiver.Type())
+			e.needsZrrt = true
 			expr(x.Receiver)
 			expr(x.Capacity)
 			expr(x.Fill)

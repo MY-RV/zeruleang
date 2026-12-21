@@ -40,7 +40,7 @@ impl ::std::ops::Drop for Dato {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let mut dato: Option<::zrrt::owner::Owned<Dato>> = ::zrrt::MEM.try_create(Dato { texto: String::from("uno") });
+    let mut dato: Option<::zrrt::owner::Owned<Dato>> = (::zrrt::System).try_create(Dato { texto: String::from("uno") });
     if (dato).is_some() {
         let p: ::zrrt::pointer::Ptr<Dato> = ((dato).as_ref().unwrap()).ptr();
         {
@@ -48,8 +48,14 @@ fn zr_main() {
         };
         ::std::mem::drop((dato).unwrap());
     }
-    let segundo: Option<::zrrt::owner::Owned<Dato>> = ::zrrt::MEM.try_create(Dato { texto: String::from("dos") });
+    let segundo: Option<::zrrt::owner::Owned<Dato>> = (::zrrt::System).try_create(Dato { texto: String::from("dos") });
     match segundo { Some(__zr_optional_5) => ::std::mem::drop(__zr_optional_5), None => () };
-    let ultimo: Option<::zrrt::owner::Owned<Dato>> = ::zrrt::MEM.try_create(Dato { texto: String::from("tres") });
+    let ultimo: Option<::zrrt::owner::Owned<Dato>> = (::zrrt::System).try_create(Dato { texto: String::from("tres") });
     println!("fin");
+}
+
+mod zr_memory {
+    pub(crate) use ::zrrt::owner::Memory;
+    pub(crate) use ::zrrt::System as SystemMem;
+    pub(crate) use ::zrrt::owner::Arena as ArenaMem;
 }

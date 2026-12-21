@@ -1,3 +1,5 @@
+import { mem } from "zr:memory"
+
 main() {
   ceros := mem.alloc<i32>(10, { fill: 0 })
   dobles := mem.alloc<usize>(4, { map: (i) => i * 2 })

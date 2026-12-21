@@ -59,7 +59,7 @@ impl<T> Ptr<T> {
     }
 
     #[doc(hidden)]
-    pub fn __zr_index_mut(index: usize, values: &mut Vec<T>) -> Self {
+    pub fn __zr_index_mut(index: usize, values: &mut [T]) -> Self {
         assert!(index < values.len(), "índice fuera de rango");
         Self::__zr_addr(values.as_mut_ptr().wrapping_add(index))
     }

@@ -28,7 +28,7 @@ func (c *checker) interfaceSignatures(i *ir.Interface, d *syntax.InterfaceDecl) 
 			}
 		}
 		c.signature(f, m)
-		if c.borrowedResultType(m.Ret) || implicitViewType(f.Ret) {
+		if c.borrowedResultType(m.Ret) || implicitViewType(f.Ret) && !ir.IsMemoryInterface(i) {
 			f.ReturnBorrow, f.CopyBorrowResult = ir.SignatureBorrow(f.Receiver, f.Params)
 		} else if group := c.groupSyntax(m.Ret); group != nil && f.Ret.Kind() == ir.KGroup {
 			fields := make([]*ir.BorrowResult, len(group.Fields))

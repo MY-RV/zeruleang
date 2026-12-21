@@ -56,7 +56,7 @@ type functionContext struct {
 	refDeclaration   *syntax.Call
 	closures         map[*ir.Var][]*ir.Arrow
 	closureBindings  map[*ir.Var][]ir.Expr
-	cursorExprLoans  map[ir.Expr][]loan
+	ownerExprLoans   map[ir.Expr][]loan
 	logicalFacts     map[*syntax.Binary]optionalFacts
 	viewScopeExits   map[string]liveViews
 	liveViewAfter    liveViews
@@ -85,7 +85,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 		taskReceiptWaits: map[taskReceipt]bool{},
 		closures:         map[*ir.Var][]*ir.Arrow{},
 		closureBindings:  map[*ir.Var][]ir.Expr{},
-		cursorExprLoans:  map[ir.Expr][]loan{},
+		ownerExprLoans:   map[ir.Expr][]loan{},
 		viewScopeExits:   map[string]liveViews{},
 		viewNames:        map[*ir.Var]string{},
 	}
@@ -129,7 +129,7 @@ func (c *checker) captureChecker() *checker {
 		refDeclaration:  c.refDeclaration,
 		closures:        c.closures,
 		closureBindings: c.closureBindings,
-		cursorExprLoans: c.cursorExprLoans,
+		ownerExprLoans:  c.ownerExprLoans,
 		logicalFacts:    c.logicalFacts,
 		viewScopeExits:  c.viewScopeExits,
 		liveViewAfter:   c.liveViewAfter,

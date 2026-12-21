@@ -388,9 +388,6 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.StringLit:
 		return c.stringLit(e, want)
 	case *syntax.Ident:
-		if e.Name == "mem" && c.languageName(e) == "mem" {
-			return &ir.MemInstance{}
-		}
 		if d := c.constants[e.Name]; d != nil {
 			if d.Value == nil && c.constantDecls[d] != nil {
 				c.resolveConstant(d)
@@ -431,6 +428,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			return &ir.Clone{X: x}
 		}
 		if !ir.IsCloneable(x.Type()) {
+			if i, ok := x.Type().(*ir.Interface); ok && ir.IsMemoryInterface(i) {
+				c.errf(e.Pos, "Memory no se puede clonar; conserva el préstamo o clona el tipo concreto")
+				return bad
+			}
 			if containsUninit(x.Type()) {
 				c.errf(e.Pos, "la reserva de mem.uninit no se puede clonar")
 				return bad
@@ -452,9 +453,6 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.StructLit:
 		return c.structLit(e, want)
 	case *syntax.Selector:
-		if e.Name == "mem" && c.languageName(e) == "mem" {
-			return &ir.MemInstance{}
-		}
 		if e.Optional {
 			return c.optionalField(e)
 		}
@@ -604,6 +602,8 @@ func (c *checker) ident(e *syntax.Ident) ir.Expr {
 			c.errf(e.Pos, "this solo existe dentro de un método de instancia")
 		case c.funcs[e.Name] != nil:
 			c.errf(e.Pos, "%s es una función; llámala: %s(…)", e.Name, e.Name)
+		case e.Name == "mem":
+			c.errf(e.Pos, "mem no existe; usa import { mem } from \"zr:memory\"")
 		case prelude[e.Name]:
 			c.errf(e.Pos, "%s se usa así: %s.line(…)", e.Name, e.Name)
 		default:
@@ -1096,7 +1096,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			if _, ok := recv.Type().(*ir.Ref); ok {
 				recv = c.sharedAccess(recv, f.Pos)
 			}
-			if builtinFamilyOf(recv.Type()) == builtinMem {
+			if memoryMethod(recv.Type(), f.Name) {
 				return c.memCall(e, f, recv, explicit)
 			}
 			if ir.IsAtomic(recv.Type()) {

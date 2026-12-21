@@ -70,7 +70,7 @@ fn primero(xs: &[i32]) -> i32 {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let mut xs: Vec<i32> = ::zrrt::MEM.alloc::<i32>(2usize);
+    let mut xs: Vec<i32> = (::zrrt::System).alloc::<i32>(2usize);
     println!("{} {}", ((xs).len()), (xs).capacity());
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
@@ -99,11 +99,17 @@ fn zr_main() {
     println!("{} {} {}", ((xs).len()), primero(&(xs)), (xs)[(1) as usize]);
     println!("{}", { let __zr_tmp_10 = &mut (xs); __zr_tmp_10.pop().expect("arreglo vacío: usa tryPop()") });
     ::std::mem::drop(xs);
-    let mut ys: Option<Vec<String>> = ::zrrt::MEM.try_alloc::<String>(3usize);
+    let mut ys: Option<Vec<String>> = (::zrrt::System).try_alloc::<String>(3usize);
     if (ys).is_some() {
         println!("{} {}", ((ys).as_ref().unwrap()).capacity(), (((ys).as_ref().unwrap()).len()));
         { let __zr_tmp_11 = String::from("hola"); let __zr_tmp_12 = &mut ((ys).as_mut().unwrap()); __zr_tmp_12.push(__zr_tmp_11);  };
         println!("{}", (((ys).as_ref().unwrap())[(0) as usize]).as_str());
         ::std::mem::drop((ys).unwrap());
     }
+}
+
+mod zr_memory {
+    pub(crate) use ::zrrt::owner::Memory;
+    pub(crate) use ::zrrt::System as SystemMem;
+    pub(crate) use ::zrrt::owner::Arena as ArenaMem;
 }

@@ -218,7 +218,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				}
 			}
 			arg := e.argument(a, p)
-			if iface, ok := p.Type.(*ir.Interface); ok && iface != ir.UTF && p.Mode != "*" && !p.Generic {
+			if iface, ok := p.Type.(*ir.Interface); ok && iface != ir.UTF && !ir.IsMemoryInterface(iface) && p.Mode != "*" && !p.Generic {
 				arg = "(" + arg + ")." + e.interfaceView(iface, p.Mode == "&") + "()"
 			}
 			if hasPrepare {
@@ -398,14 +398,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return "&(" + code + ")"
 		}
 		return "(" + code + ")"
-	case *ir.MemInstance:
-		return "::zrrt::MEM"
 	case *ir.MemCreate:
 		method := "create"
 		if x.Try {
 			method = "try_create"
 		}
-		code := e.expr(x.Receiver, natural) + "." + method + "(" + e.expr(x.Value, owned) + ")"
+		code := e.memoryReceiver(x.Receiver) + "." + method + "(" + e.expr(x.Value, owned) + ")"
 		return e.valueAdapt(code, x.Type(), c)
 	case *ir.MemAlloc:
 		return e.memAlloc(x, c)
@@ -688,6 +686,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.StructLit:
+		if ir.IsSystemMem(x.Struct) {
+			return "::zrrt::System"
+		}
 		var fields []string
 		for _, f := range x.Fields {
 			fields = append(fields, ident(f.Field.Name)+": "+e.fieldValue(x.Struct, f.Field, e.storedFunction(f.Value, f.Field)))
@@ -702,7 +703,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if x.T.Kind() == ir.KOptional && x.X.Type().(*ir.Optional).Elem != x.T {
 			present = e.some + "(" + present + ")"
 		}
-		code := "match " + e.expr(x.X, owned) + " { " + e.some + "(" + name + ") => " + present + ", " + e.none + " => " + e.expr(x.Y, owned) + " }"
+		buffer := e.usesBuffers && bufferExpr(x)
+		code := "match " + e.storageValue(x.X, owned, buffer) + " { " + e.some + "(" + name + ") => " + present + ", " + e.none + " => " + e.storageValue(x.Y, owned, buffer) + " }"
 		return e.valueAdapt("("+code+")", x.T, c)
 	case *ir.Call:
 		if x.Func.IsNumberMethod() {
@@ -812,7 +814,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				arg = name
 			}
 			if _, ok := x.Func.Owner.(*ir.Interface); ok && !x.Func.Extension {
-				if iface, ok := x.Func.Params[i].Type.(*ir.Interface); ok && iface != ir.UTF && x.Func.Params[i].Mode != "*" {
+				if iface, ok := x.Func.Params[i].Type.(*ir.Interface); ok && iface != ir.UTF && !ir.IsMemoryInterface(iface) && x.Func.Params[i].Mode != "*" {
 					mutable := x.Func.Params[i].Mode == "&"
 					arg = "(" + arg + ")." + e.interfaceView(iface, mutable) + "()"
 				}
@@ -1021,7 +1023,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if ir.IsOwned(x.Type()) || x.Type().Kind() == ir.KStruct {
 			bc = owned
 		}
-		code := fmt.Sprintf("if %s { %s } else { %s }", e.expr(x.C, natural), e.expr(x.A, bc), e.expr(x.B, bc))
+		buffer := e.usesBuffers && bufferExpr(x)
+		code := fmt.Sprintf("if %s { %s } else { %s }", e.expr(x.C, natural), e.storageValue(x.A, bc, buffer), e.storageValue(x.B, bc, buffer))
 		if x.Type() == ir.String {
 			if c == view {
 				return "&(" + code + ")"

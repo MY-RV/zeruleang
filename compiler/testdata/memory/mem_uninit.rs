@@ -26,16 +26,22 @@ fn iniciar(p: ::zrrt::pointer::Ptr<Recurso>) {
 
 fn main() {
     {
-        let _sinUsar: ::zrrt::raw::Uninit<Recurso> = ::zrrt::MEM.__zr_uninit::<Recurso>();
-        let mut lugar: ::zrrt::raw::Uninit<Recurso> = ::zrrt::MEM.__zr_uninit::<Recurso>();
+        let _sinUsar: ::zrrt::raw::Uninit<Recurso> = (::zrrt::System).__zr_uninit::<Recurso>();
+        let mut lugar: ::zrrt::raw::Uninit<Recurso> = (::zrrt::System).__zr_uninit::<Recurso>();
         let p: ::zrrt::pointer::Ptr<Recurso> = (lugar).__zr_ptr();
         iniciar((p).clone_ptr());
         { let __zr_tmp_1 = Recurso { id: 8 }; (p).__zr_write(__zr_tmp_1); }
         let valor: Recurso = (lugar).__zr_assume_init();
         println!("{}", valor.id);
-        let mut numero: ::zrrt::raw::Uninit<u32> = ::zrrt::MEM.__zr_uninit::<u32>();
+        let mut numero: ::zrrt::raw::Uninit<u32> = (::zrrt::System).__zr_uninit::<u32>();
         let q: ::zrrt::pointer::Ptr<u32> = (numero).__zr_ptr();
         (q).__zr_write_volatile(17u32);
         println!("{}", (numero).__zr_assume_init());
     };
+}
+
+mod zr_memory {
+    pub(crate) use ::zrrt::owner::Memory;
+    pub(crate) use ::zrrt::System as SystemMem;
+    pub(crate) use ::zrrt::owner::Arena as ArenaMem;
 }

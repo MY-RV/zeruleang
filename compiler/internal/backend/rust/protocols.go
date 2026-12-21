@@ -273,7 +273,7 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 		if _, ok := p.Type.(*ir.Function); ok && !p.Generic {
 			typ = e.functionParamType(p, true)
 		}
-		if p.Type.Kind() == ir.KInterface && p.Type != ir.UTF && p.Mode != "*" {
+		if i, ok := p.Type.(*ir.Interface); ok && i != ir.UTF && !ir.IsMemoryInterface(i) && p.Mode != "*" {
 			bound, t := e.interfaceGeneric(p)
 			ifaceBounds = append(ifaceBounds, bound)
 			typ = t
@@ -287,22 +287,36 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 		if ft, ok := f.Ret.(*ir.Function); ok && f.ReturnsAwaitable {
 			ret = " -> " + e.awaitableBox(ft, ft.Mode, f.ReturnsAwaitableSend, false)
 		}
-		if borrow := f.CursorBorrow; borrow != nil {
+		borrow := f.CursorBorrow
+		if f.MemoryBorrow != nil && !f.MemoryBorrow.SystemMemory {
+			borrow = f.MemoryBorrow
+		}
+		if borrow != nil {
 			lifetime := "'zr"
 			if borrow.Static {
 				lifetime = "'static"
 			}
-			ret = " -> " + e.cursorType(ir.LazyCursorElem(f.Ret), lifetime)
+			if f.MemoryBorrow != nil {
+				ret = " -> " + e.memoryType(f.Ret, lifetime)
+			} else {
+				ret = " -> " + e.cursorType(ir.LazyCursorElem(f.Ret), lifetime)
+			}
 			for _, source := range borrow.Sources {
 				index := source
 				if f.Receiver != nil {
 					index++
 				}
 				if index >= 0 && index < len(ps) {
-					ps[index] = strings.Replace(ps[index], "&", "&'zr ", 1)
+					if f.MemoryBorrow != nil && source >= 0 && f.Params[source].Mode == "*" {
+						ps[index] = strings.Replace(ps[index], "'_", "'zr", 1)
+					} else {
+						ps[index] = strings.Replace(ps[index], "&", "&'zr ", 1)
+					}
 				}
 			}
-			generic = prependLifetimes(generic, []string{"'zr"})
+			if !borrow.Static || f.MemoryBorrow == nil {
+				generic = prependLifetimes(generic, []string{"'zr"})
+			}
 		} else if f.ReturnBorrow != nil {
 			ret, generic = e.viewSignature(f, ps, generic)
 		}

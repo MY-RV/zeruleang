@@ -62,7 +62,7 @@ mod zr_rt {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let sistema: ::zrrt::System = ::zrrt::MEM;
+    let sistema: crate::zr_memory::SystemMem = (::zrrt::System);
     {
         let reg: ::zrrt::pointer::Ptr<u32> = sistema.__zr_at::<u32>(1059061788usize);
         let _copia: ::zrrt::pointer::Ptr<u32> = (reg).clone_ptr();
@@ -70,7 +70,7 @@ fn zr_main() {
         {
             match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
                 '__zr_blk_1: {
-                    let _nula: ::zrrt::pointer::Ptr<u8> = ::zrrt::MEM.__zr_at::<u8>(0usize);
+                    let _nula: ::zrrt::pointer::Ptr<u8> = (::zrrt::System).__zr_at::<u8>(0usize);
                 }
             })) {
                 Ok(__zr_tmp_2) => {
@@ -85,4 +85,10 @@ fn zr_main() {
             }
         };
     };
+}
+
+mod zr_memory {
+    pub(crate) use ::zrrt::owner::Memory;
+    pub(crate) use ::zrrt::System as SystemMem;
+    pub(crate) use ::zrrt::owner::Arena as ArenaMem;
 }

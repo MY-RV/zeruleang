@@ -1,3 +1,5 @@
+import { mem } from "zr:memory"
+
 vista(xs: i32[]) {
   xs.dispose() // ERROR: dispose necesita el dueño
 }

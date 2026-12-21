@@ -1,3 +1,5 @@
+import { mem } from "zr:memory"
+
 #[layout("c")]
 struct Cabecera { clase: u8, datos: u8[2] }
 

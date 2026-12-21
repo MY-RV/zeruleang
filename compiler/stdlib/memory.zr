@@ -1,0 +1,12 @@
+// reserve entrega bytes exclusivos y alineados, válidos hasta release,
+// o nil si no puede cumplirlo. Quien implementa Memory garantiza ese
+// contrato. release recibe una sola vez la misma dirección, tamaño y alineación.
+pub explicit interface Memory {
+  reserve(bytes: usize, align: usize): @u8?
+  unsafe release(p: @u8, bytes: usize, align: usize)
+}
+
+pub struct SystemMem: Memory { }
+pub mem! := SystemMem {}
+
+pub struct ArenaMem: Memory { }

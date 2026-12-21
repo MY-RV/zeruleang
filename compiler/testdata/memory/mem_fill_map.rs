@@ -183,17 +183,17 @@ mod zr_rt {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let ceros: Vec<i32> = { let __zr_tmp_0 = 10usize; let __zr_tmp_1 = 0; let mut __zr_tmp_2 = ::zrrt::MEM.alloc::<i32>(__zr_tmp_0); __zr_tmp_2.resize(__zr_tmp_0, __zr_tmp_1); __zr_tmp_2 };
-    let dobles: Vec<usize> = { let __zr_tmp_3 = 4usize; let __zr_tmp_4 = &(::std::boxed::Box::new(|i: usize| i * 2usize)); let mut __zr_tmp_5 = ::zrrt::MEM.alloc::<usize>(__zr_tmp_3); for __zr_tmp_6 in 0..__zr_tmp_3 { __zr_tmp_5.push((__zr_tmp_4)(__zr_tmp_6)); } __zr_tmp_5 };
-    let vacio: Vec<i32> = ::zrrt::MEM.alloc::<i32>(8usize);
+    let ceros: Vec<i32> = { let __zr_tmp_0 = 10usize; let __zr_tmp_1 = 0; let mut __zr_tmp_2 = (::zrrt::System).alloc::<i32>(__zr_tmp_0); __zr_tmp_2.resize(__zr_tmp_0, __zr_tmp_1); __zr_tmp_2 };
+    let dobles: Vec<usize> = { let __zr_tmp_3 = 4usize; let __zr_tmp_4 = &(::std::boxed::Box::new(|i: usize| i * 2usize)); let mut __zr_tmp_5 = (::zrrt::System).alloc::<usize>(__zr_tmp_3); for __zr_tmp_6 in 0..__zr_tmp_3 { __zr_tmp_5.push((__zr_tmp_4)(__zr_tmp_6)); } __zr_tmp_5 };
+    let vacio: Vec<i32> = (::zrrt::System).alloc::<i32>(8usize);
     println!("{} {} {} {} {}", ((ceros).len()), (ceros)[(9) as usize], (dobles)[(3) as usize], ((vacio).len()), (vacio).capacity());
-    let mut palabras: Option<Vec<String>> = { let __zr_tmp_7 = 2usize; let __zr_tmp_8 = String::from("a"); let mut __zr_tmp_9 = ::zrrt::MEM.try_alloc::<String>(__zr_tmp_7); if let Some(__zr_tmp_10) = __zr_tmp_9.as_mut() { __zr_tmp_10.resize(__zr_tmp_7, __zr_tmp_8); } __zr_tmp_9 };
+    let mut palabras: Option<Vec<String>> = { let __zr_tmp_7 = 2usize; let __zr_tmp_8 = String::from("a"); let mut __zr_tmp_9 = (::zrrt::System).try_alloc::<String>(__zr_tmp_7); if let Some(__zr_tmp_10) = __zr_tmp_9.as_mut() { __zr_tmp_10.resize(__zr_tmp_7, __zr_tmp_8); } __zr_tmp_9 };
     if (palabras).is_some() {
         { let __zr_tmp_11 = (0) as usize; let _ = &(((palabras).as_mut().unwrap())[__zr_tmp_11]); let __zr_tmp_12 = ("b").to_string(); let __zr_tmp_13 = &mut (((palabras).as_mut().unwrap())[__zr_tmp_11]); crate::__zr_text::push8(__zr_tmp_13, &__zr_tmp_12);  };
         println!("{} {}", (((palabras).as_ref().unwrap())[(0) as usize]).as_str(), (((palabras).as_ref().unwrap())[(1) as usize]).as_str());
     }
     let base: usize = 3usize;
-    let otros: Option<Vec<usize>> = { let __zr_tmp_14 = 2usize; let __zr_tmp_15 = &(::std::boxed::Box::new(|i: usize| i + base)); let mut __zr_tmp_16 = ::zrrt::MEM.try_alloc::<usize>(__zr_tmp_14); if let Some(__zr_tmp_17) = __zr_tmp_16.as_mut() { for __zr_tmp_18 in 0..__zr_tmp_14 { __zr_tmp_17.push((__zr_tmp_15)(__zr_tmp_18)); } } __zr_tmp_16 };
+    let otros: Option<Vec<usize>> = { let __zr_tmp_14 = 2usize; let __zr_tmp_15 = &(::std::boxed::Box::new(|i: usize| i + base)); let mut __zr_tmp_16 = (::zrrt::System).try_alloc::<usize>(__zr_tmp_14); if let Some(__zr_tmp_17) = __zr_tmp_16.as_mut() { for __zr_tmp_18 in 0..__zr_tmp_14 { __zr_tmp_17.push((__zr_tmp_15)(__zr_tmp_18)); } } __zr_tmp_16 };
     if (otros).is_some() {
         println!("{}", ((otros).as_ref().unwrap())[(1) as usize]);
     }
@@ -201,14 +201,20 @@ fn zr_main() {
     let numeros: Vec<usize> = { let __zr_tmp_19 = 3usize; let __zr_tmp_20 = &mut (|i: usize| {
         llamadas += 1usize;
         return llamadas + i;
-    }); let mut __zr_tmp_21 = ::zrrt::MEM.alloc::<usize>(__zr_tmp_19); for __zr_tmp_22 in 0..__zr_tmp_19 { __zr_tmp_21.push((__zr_tmp_20)(__zr_tmp_22)); } __zr_tmp_21 };
+    }); let mut __zr_tmp_21 = (::zrrt::System).alloc::<usize>(__zr_tmp_19); for __zr_tmp_22 in 0..__zr_tmp_19 { __zr_tmp_21.push((__zr_tmp_20)(__zr_tmp_22)); } __zr_tmp_21 };
     println!("{} {}", (numeros)[(2) as usize], llamadas);
     let __zr_group_5: i32 = 9;
-    let conOpciones: Vec<i32> = { let __zr_tmp_23 = 1usize; let __zr_tmp_24 = __zr_group_5; let mut __zr_tmp_25 = ::zrrt::MEM.alloc::<i32>(__zr_tmp_23); __zr_tmp_25.resize(__zr_tmp_23, __zr_tmp_24); __zr_tmp_25 };
+    let conOpciones: Vec<i32> = { let __zr_tmp_23 = 1usize; let __zr_tmp_24 = __zr_group_5; let mut __zr_tmp_25 = (::zrrt::System).alloc::<i32>(__zr_tmp_23); __zr_tmp_25.resize(__zr_tmp_23, __zr_tmp_24); __zr_tmp_25 };
     println!("{}", (conOpciones)[(0) as usize]);
     let mut numero: i32 = 7;
-    let ptrs: Vec<::zrrt::pointer::Ptr<i32>> = { let __zr_tmp_26 = 2usize; let __zr_tmp_27 = ::zrrt::pointer::Ptr::__zr_addr(&raw mut numero); let mut __zr_tmp_28 = ::zrrt::MEM.alloc::<::zrrt::pointer::Ptr<i32>>(__zr_tmp_26); for _ in 1..__zr_tmp_26 { __zr_tmp_28.push((__zr_tmp_27).clone_ptr()); } if __zr_tmp_26 != 0 { __zr_tmp_28.push(__zr_tmp_27); } __zr_tmp_28 };
+    let ptrs: Vec<::zrrt::pointer::Ptr<i32>> = { let __zr_tmp_26 = 2usize; let __zr_tmp_27 = ::zrrt::pointer::Ptr::__zr_addr(&raw mut numero); let mut __zr_tmp_28 = (::zrrt::System).alloc::<::zrrt::pointer::Ptr<i32>>(__zr_tmp_26); for _ in 1..__zr_tmp_26 { __zr_tmp_28.push((__zr_tmp_27).clone_ptr()); } if __zr_tmp_26 != 0 { __zr_tmp_28.push(__zr_tmp_27); } __zr_tmp_28 };
     {
         println!("{}", (*((ptrs)[(1) as usize]).__zr_borrow()));
     };
+}
+
+mod zr_memory {
+    pub(crate) use ::zrrt::owner::Memory;
+    pub(crate) use ::zrrt::System as SystemMem;
+    pub(crate) use ::zrrt::owner::Arena as ArenaMem;
 }

@@ -88,7 +88,7 @@ func (e *emitter) blockContents(b *ir.Block) {
 			}
 			n := e.fresh("live")
 			e.storageNames[v], e.hoisted[v] = n, true
-			e.line("let mut %s: crate::zr_rt::Live<%s> = crate::zr_rt::Live(::std::option::Option::None);", n, e.localType(v.Type))
+			e.line("let mut %s: crate::zr_rt::Live<%s> = crate::zr_rt::Live(::std::option::Option::None);", n, e.localStorage(v))
 			defer delete(e.storageNames, v)
 			defer delete(e.hoisted, v)
 		}
@@ -264,7 +264,7 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 		if v.IsView && !v.MixedView && ir.IsText(v.Type) {
 			e.deferOwnedViews[v] = true
 		}
-		t := e.localType(v.Type)
+		t := e.localStorage(v)
 		if v.MixedView {
 			t = e.viewType(v.Type, "'_", true)
 		} else if v.IsView && !e.deferOwnedViews[v] {
@@ -295,7 +295,7 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 		e.deferActions[a.statement] = a
 		var ts []string
 		for _, v := range a.payload {
-			t := e.localType(v.Type)
+			t := e.localStorage(v)
 			if f, ok := v.Type.(*ir.Function); ok {
 				t = e.localFunctionType(v, f)
 			}

@@ -1,0 +1,16 @@
+import { Memory, mem } from "zr:memory"
+
+struct Parcial: Memory {} // ERROR: falta el método release()
+Parcial.reserve(bytes: usize, align: usize): @u8? => mem.reserve(bytes, align)
+
+main() {}
+
+struct Propia: Memory {}
+Propia.reserve(bytes: usize, align: usize): @u8? => mem.reserve(bytes, align)
+unsafe Propia.release(p: @u8, bytes: usize, align: usize) {
+  unsafe { mem.release(p, bytes, align) }
+}
+
+sinPermiso(m: Propia, p: @u8) {
+  m.release(p, 8, 8) // ERROR: release() solo se llama dentro de un bloque unsafe
+}

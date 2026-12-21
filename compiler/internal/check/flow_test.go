@@ -21,7 +21,7 @@ func TestFlowState(t *testing.T) {
 	s := &flowState{
 		flowLoans: flowLoans{
 			viewLoans:   map[*ir.Var][]loan{v: {origin}},
-			cursorLoans: map[*ir.Var][]loan{v: {origin}},
+			ownerLoans:  map[*ir.Var][]loan{v: {origin}},
 			arrowLoans:  map[*ir.Arrow][]loan{a: {origin}},
 			staticViews: map[*ir.Var]bool{v: true},
 		},
@@ -51,7 +51,7 @@ func TestFlowState(t *testing.T) {
 			t.Fatalf("%s perdió datos de flujo: %#v", name, got)
 		}
 		got.viewLoans[v][0].path = "changed"
-		got.cursorLoans[v][0].path = "changed"
+		got.ownerLoans[v][0].path = "changed"
 		got.arrowLoans[a][0].path = "changed"
 		got.taskReceipts[p][0] = taskReceipt{}
 		delete(got.holes[v], "a")
@@ -64,7 +64,7 @@ func TestFlowState(t *testing.T) {
 		if !reflect.DeepEqual(got.flowLoans, newFlowState().flowLoans) {
 			t.Errorf("%s: quedaron préstamos fuera del ámbito: %#v", name, got.flowLoans)
 		}
-		if s.viewLoans[v][0] != origin || s.cursorLoans[v][0] != origin || s.arrowLoans[a][0] != origin ||
+		if s.viewLoans[v][0] != origin || s.ownerLoans[v][0] != origin || s.arrowLoans[a][0] != origin ||
 			s.taskReceipts[p][0] != receipt || len(s.holes[v]) != 1 || !s.staticViews[v] || len(s.known) != 2 {
 			t.Fatalf("%s modificó el camino de origen", name)
 		}
@@ -85,17 +85,17 @@ func TestMergeFlowLoans(t *testing.T) {
 	a := &ir.Arrow{Scope: "outer"}
 	x, y := loan{v: v, path: "x"}, loan{v: v, path: "y"}
 	left, right := newFlowState(), newFlowState()
-	left.viewLoans[v], left.cursorLoans[v], left.arrowLoans[a] = []loan{x}, []loan{x}, []loan{x}
+	left.viewLoans[v], left.ownerLoans[v], left.arrowLoans[a] = []loan{x}, []loan{x}, []loan{x}
 	left.staticViews[v] = true
-	right.viewLoans[v], right.cursorLoans[v], right.arrowLoans[a] = []loan{x, y}, []loan{y, x}, []loan{y}
+	right.viewLoans[v], right.ownerLoans[v], right.arrowLoans[a] = []loan{x, y}, []loan{y, x}, []loan{y}
 	got := merge(left, right)
-	if !slices.Equal(got.viewLoans[v], []loan{x, y}) || !slices.Equal(got.cursorLoans[v], []loan{x, y}) ||
+	if !slices.Equal(got.viewLoans[v], []loan{x, y}) || !slices.Equal(got.ownerLoans[v], []loan{x, y}) ||
 		!slices.Equal(got.arrowLoans[a], []loan{y}) || got.staticViews[v] {
 		t.Fatalf("fusión de préstamos: %#v", got.flowLoans)
 	}
 	got.releaseBlock("inner")
-	got.releaseCursor(v)
-	if len(got.cursorLoans) != 0 || len(got.viewLoans) != 1 || len(got.arrowLoans) != 1 {
+	got.releaseOwner(v)
+	if len(got.ownerLoans) != 0 || len(got.viewLoans) != 1 || len(got.arrowLoans) != 1 {
 		t.Error("se liberó un préstamo ajeno")
 	}
 }

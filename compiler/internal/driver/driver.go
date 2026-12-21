@@ -76,6 +76,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 	}
 	prelude, _, preludeDiagnostics := loadPrelude(sources)
 	preludeTypes := preludeTypeNames(prelude)
+	lib := library{loaded: map[string]*syntax.File{}, sources: sources}
 	for _, diagnostic := range preludeDiagnostics {
 		addDiagnostic(diagnostic)
 	}
@@ -110,6 +111,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 				continue
 			}
 			if strings.HasPrefix(imp.Path, "zr:") {
+				imp.Target = lib.load(imp.Path, preludeTypes...)
 				continue
 			}
 			target, targetPkg, targetConfig := "", pkg, local
@@ -165,6 +167,10 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 		rootPkg = real
 	}
 	load(path, src, rootPkg, cfg)
+	files = append(files, lib.files...)
+	for _, d := range lib.diagnostics {
+		addDiagnostic(d)
+	}
 	cfg.Rust = crates.deps
 	if len(errs) == 0 && len(crates.pending) != 0 {
 		read := options.readRustdoc

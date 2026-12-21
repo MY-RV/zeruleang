@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/stdlib"
 )
 
 func TestPointerPlaces(t *testing.T) {
@@ -74,7 +76,8 @@ func TestRawMemoryLayout(t *testing.T) {
 }
 
 func TestRawByteViewOrigins(t *testing.T) {
-	_, errs := checkedSource(t, `main() {
+	main := moduleFile(t, "main.zr", `import { mem } from "zr:memory"
+main() {
  x := 1
  p := @x
  unsafe({level:"unstructured"}) {
@@ -86,6 +89,11 @@ func TestRawByteViewOrigins(t *testing.T) {
   stdo.line(b[0])
  }
 }`)
+	source, _ := stdlib.Source(ir.MemoryModule)
+	memory := moduleFile(t, "zr:memory.zr", source)
+	memory.Package = ir.MemoryModule
+	main.Imports[0].Target = memory
+	_, errs := CheckProgram([]*syntax.File{main, memory})
 	if len(errs) != 2 || !strings.Contains(errs[0].Msg, "x tiene una vista prestada activa") || !strings.Contains(errs[1].Msg, "p tiene una vista prestada activa") {
 		t.Fatal(errs)
 	}

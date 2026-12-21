@@ -1,3 +1,5 @@
+import { mem } from "zr:memory"
+
 main() {
   sistema := mem
   unsafe({ level: "unstructured" }) {

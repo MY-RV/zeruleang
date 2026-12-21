@@ -7,6 +7,56 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
+func (c *checker) usesMemory() bool {
+	if c.module == nil {
+		return false
+	}
+	if c.module.Package == ir.MemoryModule {
+		return true
+	}
+	for _, imp := range c.module.Imports {
+		if m := imp.Decl.DeclModule(); m != nil && m.Package == ir.MemoryModule {
+			return true
+		}
+	}
+	return false
+}
+
+// Los métodos nativos tienen exactamente la firma del contrato zerulean. Los
+// proporciona el runtime, igual que el constructor de la arena.
+func (c *checker) nativeMemoryMethods(st *ir.Struct) {
+	methods := map[string]*ir.Func{}
+	c.methods[st] = methods
+	for _, method := range c.interfaces["Memory"].Methods {
+		f := *method
+		f.Owner = st
+		f.Receiver = &ir.Var{Name: "this", Type: st, Param: true}
+		c.slots[&f] = c.slots[method]
+		methods[f.Name] = &f
+	}
+	if ir.IsArenaMem(st) {
+		methods["new"] = &ir.Func{Name: "new", Owner: st, Module: st.Module, Vis: "pub", Associated: true, Ret: st}
+	}
+}
+
+// El dueño inferido y las opciones de inicialización todavía no se pueden
+// expresar como una firma zerulean. Una sola extensión sirve a todo Memory.
+func memoryMethod(t ir.Type, name string) bool {
+	switch name {
+	case "at", "uninit", "reinterpret", "bytes":
+		return ir.IsSystemMem(t)
+	}
+	_, ok := builtinMemMethods[name]
+	return ok && ir.IsMemory(t)
+}
+
+func memoryName(sel *syntax.Selector) string {
+	if id, ok := unparen(sel.X).(*syntax.Ident); ok {
+		return id.Name
+	}
+	return "memoria"
+}
+
 func containsOwner(t ir.Type) bool {
 	return ir.ContainsOwned(t, func(t ir.Type) bool { return t.Kind() == ir.KOwner })
 }
@@ -44,11 +94,12 @@ func (c *checker) memCall(call *syntax.Call, sel *syntax.Selector, receiver ir.E
 		c.errf(sel.Pos, "%s no tiene el método %s", receiver.Type(), sel.Name)
 		return bad
 	}
+	defer c.hold(receiver)()
 	if m.array {
 		return c.memAlloc(call, sel, receiver, types, m)
 	}
 	if len(types) != 0 || len(call.Args) != 1 {
-		c.errf(call.Pos, "%s pide un valor e infiere su tipo; usa %s.%s(valor)", sel.Name, receiver.Type(), sel.Name)
+		c.errf(call.Pos, "%s pide un valor e infiere su tipo; usa %s.%s(valor)", sel.Name, memoryName(sel), sel.Name)
 		return bad
 	}
 	arg := call.Args[0]
@@ -70,7 +121,7 @@ func (c *checker) memCall(call *syntax.Call, sel *syntax.Selector, receiver ir.E
 
 func (c *checker) memAlloc(call *syntax.Call, sel *syntax.Selector, receiver ir.Expr, types []*syntax.TypeExpr, m memMethod) ir.Expr {
 	if len(types) != 1 || len(call.Args) < 1 || len(call.Args) > 2 {
-		c.errf(call.Pos, "usa %s.%s<T>(n) con un tipo y una capacidad; puedes añadir { fill: valor } o { map: función }", receiver.Type(), sel.Name)
+		c.errf(call.Pos, "usa %s.%s<T>(n) con un tipo y una capacidad; puedes añadir { fill: valor } o { map: función }", memoryName(sel), sel.Name)
 		return bad
 	}
 	elem := c.resolveType(types[0])

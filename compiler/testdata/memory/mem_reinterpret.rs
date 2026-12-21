@@ -33,14 +33,20 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     {
-        let bits: u32 = ::zrrt::MEM.__zr_reinterpret::<u32, _>(1.0f32);
-        let valor: f32 = ::zrrt::MEM.__zr_reinterpret::<f32, _>(bits);
+        let bits: u32 = (::zrrt::System).__zr_reinterpret::<u32, _>(1.0f32);
+        let valor: f32 = (::zrrt::System).__zr_reinterpret::<f32, _>(bits);
         println!("{} {}", bits, valor);
         let bytes: [u8; 4] = [1u8, 1u8, 2u8, 2u8];
-        let par: Par = ::zrrt::MEM.__zr_reinterpret::<Par, _>(bytes);
+        let par: Par = (::zrrt::System).__zr_reinterpret::<Par, _>(bytes);
         println!("{} {}", par.a, par.b);
-        let vuelta: [u8; 4] = ::zrrt::MEM.__zr_reinterpret::<[u8; 4], _>(par);
+        let vuelta: [u8; 4] = (::zrrt::System).__zr_reinterpret::<[u8; 4], _>(par);
         println!("{} {}", (vuelta)[(0) as usize], (vuelta)[(3) as usize]);
-        println!("{}", ::zrrt::MEM.__zr_reinterpret::<u8, _>(true));
+        println!("{}", (::zrrt::System).__zr_reinterpret::<u8, _>(true));
     };
+}
+
+mod zr_memory {
+    pub(crate) use ::zrrt::owner::Memory;
+    pub(crate) use ::zrrt::System as SystemMem;
+    pub(crate) use ::zrrt::owner::Arena as ArenaMem;
 }

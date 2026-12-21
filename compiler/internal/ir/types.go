@@ -49,7 +49,6 @@ const (
 	KArrayLength
 	KTime
 	KPointer
-	KMem
 	KOwner
 	KUninit
 )
@@ -176,7 +175,7 @@ func isCopy(t Type, contained bool) bool {
 	if en, ok := t.(*Enum); ok {
 		return !en.Disposable
 	}
-	return t == Mem || t.Kind() == KTextUnit || t == Bool || t == Rune || IsNumeric(t)
+	return t.Kind() == KTextUnit || t == Bool || t == Rune || IsNumeric(t)
 }
 
 // Bits: tamaño de un entero.
@@ -376,6 +375,7 @@ func (t *Iterator) String() string {
 
 // Function es una firma internada. Mode indica lectura, exclusivo o una sola entrega.
 type Function struct {
+	MemoryBorrow     *BorrowResult
 	LendsCapture     bool // el origen -1 es el entorno de esta función
 	CopyBorrowResult bool
 	BorrowedReturn   bool
@@ -430,6 +430,8 @@ func IsCloneable(t Type) bool {
 		}
 		seen[t] = true
 		switch t := t.(type) {
+		case *Interface:
+			return !IsMemoryInterface(t)
 		case *Yield, *Owner, *Uninit:
 			return false
 		case *Result:

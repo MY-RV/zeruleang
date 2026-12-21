@@ -1,0 +1,67 @@
+import { ArenaMem, Memory, mem } from "zr:memory"
+
+tomar(m: *ArenaMem) { m.dispose() }
+lista(m: Memory): u8[] => m.alloc<u8>(2)
+
+soltar() {
+  arena := ArenaMem:new()
+  n := arena.create(5)
+  arena.dispose() // ERROR: arena está prestada a n
+}
+
+mover() {
+  arena := ArenaMem:new()
+  xs := arena.alloc<i32>(2)
+  tomar(arena) // ERROR: arena está prestada a xs
+}
+
+renombrar() {
+  arena := ArenaMem:new()
+  uno := arena.create(5)
+  dos := uno // WARNING: solo renombra uno
+  arena.dispose() // ERROR: arena está prestada a dos
+}
+
+devolver(): u8[] {
+  arena := ArenaMem:new()
+  return lista(arena) // ERROR: no se puede devolver un dueño de la memoria local arena
+}
+
+main() {
+  crear := () => {
+    arena := ArenaMem:new()
+    return arena.create(5) // ERROR: no se puede devolver un dueño de la memoria local arena
+  }
+  a := ArenaMem:new()
+  posible := a.tryCreate(42)
+  a.dispose() // ERROR: a está prestada a posible
+  b := ArenaMem:new()
+  via := (m: Memory) => m.create(7)
+  n := via(b)
+  b.dispose() // ERROR: b está prestada a n
+  c := ArenaMem:new()
+  xs := lista(c)
+  c.dispose() // ERROR: c está prestada a xs
+}
+
+segundo<T>(uno: *T, dos: *T): T => dos
+
+reenvio() {
+  a := ArenaMem:new()
+  b := ArenaMem:new()
+  n := segundo(a.create(1), b.create(2))
+  a.dispose()
+  b.dispose() // ERROR: b está prestada a n
+}
+
+opcional() {
+  arena: ArenaMem? = ArenaMem:new()
+  n := arena?.create(42)
+  arena = nil // ERROR: arena está prestada a n
+}
+
+anidado() {
+  a := ArenaMem:new()
+  externo := mem.create(a.create(3))
+  a.dispose() // ERROR: a está prestada a externo
+}

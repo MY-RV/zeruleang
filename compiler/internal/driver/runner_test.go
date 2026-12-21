@@ -64,7 +64,7 @@ func TestRebuildAfterChange(t *testing.T) {
 func TestZrrtMemory(t *testing.T) {
 	for _, expr := range []string{"mem.create(1)", "mem.tryCreate(1)", "mem.alloc<i32>(2)", "mem.tryAlloc<i32>(2)"} {
 		t.Run(expr, func(t *testing.T) {
-			out, err := compileSource("mem.zr", "main() { x := "+expr+" }", Options{Runtime: "std"})
+			out, err := compileSource("mem.zr", "import { mem } from \"zr:memory\"\nmain() { x := "+expr+" }", Options{Runtime: "std"})
 			if err != nil {
 				t.Fatal(err)
 			}

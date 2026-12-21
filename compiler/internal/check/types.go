@@ -73,6 +73,14 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		return c.resolveType(&copy)
 	}
 	if te.Pointer != nil {
+		// El contrato de zr:memory usa @T? para una dirección opcional.
+		// Sin ese módulo se conserva el significado anterior (puntero a
+		// opcional), incluido el ABI de las firmas ya compiladas.
+		if te.Pointer.Optional && c.usesMemory() {
+			elem := *te.Pointer
+			elem.Optional = false
+			return ir.OptionalOf(ir.PointerOf(c.resolveType(&elem)))
+		}
 		return ir.PointerOf(c.resolveType(te.Pointer))
 	}
 	if te.Ref != nil {

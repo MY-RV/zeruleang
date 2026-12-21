@@ -20,7 +20,6 @@ const (
 	builtinIterable
 	builtinAsync
 	builtinTime
-	builtinMem
 	builtinPointer
 	builtinUninit
 )
@@ -294,9 +293,6 @@ func builtinFamilyOf(owner ir.Type) builtinFamily {
 		return builtinPointer
 	case *ir.Uninit:
 		return builtinUninit
-	}
-	if owner == ir.Mem {
-		return builtinMem
 	}
 	if owner == ir.Time {
 		return builtinTime

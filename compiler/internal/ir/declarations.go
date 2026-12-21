@@ -45,8 +45,9 @@ type Func struct {
 	BorrowedReturn       bool // the signature requests a borrowed result
 	ReturnBorrow         *BorrowResult
 	CursorBorrow         *BorrowResult
-	ReturnsAwaitableSend bool // returned callback can suspend in a Send future
-	ReturnsAwaitable     bool // ABI of a returned function value
+	MemoryBorrow         *BorrowResult // el resultado posee su valor y presta la memoria
+	ReturnsAwaitableSend bool          // returned callback can suspend in a Send future
+	ReturnsAwaitable     bool          // ABI of a returned function value
 	Waits                bool
 	TypeParams           []*TypeParam
 	Origin               *Func
@@ -78,6 +79,7 @@ func (g *Global) DeclModule() *Module { return g.Module }
 func (g *Global) Visibility() string  { return g.Vis }
 
 type Var struct {
+	MemoryBacked    bool // el almacenamiento lo proporciona una Memory prestada
 	Global          *Global
 	AddressParam    bool // la función necesita la dirección del valor, no solo su vista
 	CloneCallback   bool // preserve Clone when erasing this callable's concrete type

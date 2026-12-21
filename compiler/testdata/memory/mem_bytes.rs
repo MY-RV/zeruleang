@@ -32,7 +32,7 @@ struct Cabecera {
 fn prestados<'zr>(c: &'zr Cabecera) -> &'zr [u8] {
     return {
         '__zr_blk_0: {
-            break '__zr_blk_0 ::zrrt::MEM.__zr_bytes(&(::zrrt::pointer::Ptr::__zr_addr((&raw const *(c)).cast_mut())));
+            break '__zr_blk_0 (::zrrt::System).__zr_bytes(&(::zrrt::pointer::Ptr::__zr_addr((&raw const *(c)).cast_mut())));
         }
     };
 }
@@ -41,7 +41,7 @@ fn locales() -> Vec<u8> {
     return {
         '__zr_blk_1: {
             let mut x: u8 = 11u8;
-            break '__zr_blk_1 (::zrrt::MEM.__zr_bytes(&(::zrrt::pointer::Ptr::__zr_addr(&raw mut x)))).to_vec();
+            break '__zr_blk_1 ((::zrrt::System).__zr_bytes(&(::zrrt::pointer::Ptr::__zr_addr(&raw mut x)))).to_vec();
         }
     };
 }
@@ -53,7 +53,7 @@ fn zr_main() {
     let mut numeros: [u16; 2] = [0u16, 0u16];
     let p: ::zrrt::pointer::Ptr<[u16; 2]> = ::zrrt::pointer::Ptr::__zr_addr(&raw mut numeros);
     {
-        let vista = ::zrrt::MEM.__zr_bytes(&(::zrrt::pointer::Ptr::__zr_addr(&raw mut cabecera)));
+        let vista = (::zrrt::System).__zr_bytes(&(::zrrt::pointer::Ptr::__zr_addr(&raw mut cabecera)));
         println!("{} {} {} {}", ((vista).len()), (vista)[(0) as usize], (vista)[(1) as usize], (vista)[(2) as usize]);
         let mut copia: Vec<u8> = (vista).to_owned();
         {
@@ -63,10 +63,16 @@ fn zr_main() {
             (copia)[__zr_tmp_3] = __zr_tmp_2;
         }
         println!("{} {}", (copia)[(1) as usize], (vista)[(1) as usize]);
-        let bytes = ::zrrt::MEM.__zr_bytes(&p);
+        let bytes = (::zrrt::System).__zr_bytes(&p);
         println!("{} {}", ((bytes).len()), (bytes)[(3) as usize]);
     };
     cabecera.clase = 8u8;
     println!("{}", (prestados(&cabecera))[(0) as usize]);
     println!("{}", (locales())[(0) as usize]);
+}
+
+mod zr_memory {
+    pub(crate) use ::zrrt::owner::Memory;
+    pub(crate) use ::zrrt::System as SystemMem;
+    pub(crate) use ::zrrt::owner::Arena as ArenaMem;
 }

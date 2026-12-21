@@ -1,3 +1,5 @@
+import { mem } from "zr:memory"
+
 struct Recurso { id: i32 }
 Recurso.[dispose]() { stdo.line("suelta {id}") }
 

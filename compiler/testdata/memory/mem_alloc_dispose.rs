@@ -91,7 +91,7 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     {
         '__zr_blk_0: {
-            let mut fichas: Vec<Ficha> = { let __zr_tmp_1 = 3usize; let __zr_tmp_2 = &(::std::boxed::Box::new(|i: usize| Ficha { id: i + 10usize })); let mut __zr_tmp_3 = ::zrrt::MEM.alloc::<Ficha>(__zr_tmp_1); for __zr_tmp_4 in 0..__zr_tmp_1 { __zr_tmp_3.push((__zr_tmp_2)(__zr_tmp_4)); } __zr_tmp_3 };
+            let mut fichas: Vec<Ficha> = { let __zr_tmp_1 = 3usize; let __zr_tmp_2 = &(::std::boxed::Box::new(|i: usize| Ficha { id: i + 10usize })); let mut __zr_tmp_3 = (::zrrt::System).alloc::<Ficha>(__zr_tmp_1); for __zr_tmp_4 in 0..__zr_tmp_1 { __zr_tmp_3.push((__zr_tmp_2)(__zr_tmp_4)); } __zr_tmp_3 };
             { let __zr_tmp_5 = Ficha { id: 13usize }; let __zr_tmp_6 = &mut (fichas); __zr_tmp_6.push(__zr_tmp_5);  };
             ::std::mem::drop(fichas);
             println!("cerrado");
@@ -99,14 +99,14 @@ fn zr_main() {
     };
     {
         '__zr_blk_7: {
-            let mut pocas: Vec<Ficha> = ::zrrt::MEM.alloc::<Ficha>(8usize);
+            let mut pocas: Vec<Ficha> = (::zrrt::System).alloc::<Ficha>(8usize);
             { let __zr_tmp_8 = Ficha { id: 20usize }; let __zr_tmp_9 = Ficha { id: 21usize }; let __zr_tmp_10 = &mut (pocas); __zr_tmp_10.extend([__zr_tmp_8, __zr_tmp_9]);  };
         }
     };
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             '__zr_blk_12: {
-                let parcial: Option<Vec<Ficha>> = { let __zr_tmp_13 = 5usize; let __zr_tmp_14 = &(::std::boxed::Box::new(hacer)); let mut __zr_tmp_15 = ::zrrt::MEM.try_alloc::<Ficha>(__zr_tmp_13); if let Some(__zr_tmp_16) = __zr_tmp_15.as_mut() { for __zr_tmp_17 in 0..__zr_tmp_13 { __zr_tmp_16.push((__zr_tmp_14)(__zr_tmp_17)); } } __zr_tmp_15 };
+                let parcial: Option<Vec<Ficha>> = { let __zr_tmp_13 = 5usize; let __zr_tmp_14 = &(::std::boxed::Box::new(hacer)); let mut __zr_tmp_15 = (::zrrt::System).try_alloc::<Ficha>(__zr_tmp_13); if let Some(__zr_tmp_16) = __zr_tmp_15.as_mut() { for __zr_tmp_17 in 0..__zr_tmp_13 { __zr_tmp_16.push((__zr_tmp_14)(__zr_tmp_17)); } } __zr_tmp_15 };
                 println!("inesperado");
             }
         })) {
@@ -121,5 +121,11 @@ fn zr_main() {
             },
         }
     };
-    let relleno: Vec<Ficha> = { let __zr_tmp_20 = 2usize; let __zr_tmp_21 = Ficha { id: 30usize }; let mut __zr_tmp_22 = ::zrrt::MEM.alloc::<Ficha>(__zr_tmp_20); __zr_tmp_22.resize(__zr_tmp_20, __zr_tmp_21); __zr_tmp_22 };
+    let relleno: Vec<Ficha> = { let __zr_tmp_20 = 2usize; let __zr_tmp_21 = Ficha { id: 30usize }; let mut __zr_tmp_22 = (::zrrt::System).alloc::<Ficha>(__zr_tmp_20); __zr_tmp_22.resize(__zr_tmp_20, __zr_tmp_21); __zr_tmp_22 };
+}
+
+mod zr_memory {
+    pub(crate) use ::zrrt::owner::Memory;
+    pub(crate) use ::zrrt::System as SystemMem;
+    pub(crate) use ::zrrt::owner::Arena as ArenaMem;
 }

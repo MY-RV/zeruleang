@@ -1,3 +1,5 @@
+import { mem } from "zr:memory"
+
 main() {
   n := mem.create(5)
   _copia := clone n // ERROR: el dueño de mem.create no se puede clonar
@@ -12,8 +14,8 @@ main() {
   otro.dispose()
   _sin := mem.create() // ERROR: create pide un valor
   _con := mem.create(1, { allocator: mem }) // ERROR: create pide un valor
-  mem = mem // ERROR: mem es una instancia inmutable
-  mem := 1 // ERROR: mem es del preludio
+  mem = mem // ERROR: mem es una constante
+  mem := 1 // ERROR: mem ya existe: es un import
 }
 
 #[sglthrd]

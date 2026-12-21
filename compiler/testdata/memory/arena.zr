@@ -1,0 +1,27 @@
+import { ArenaMem } from "zr:memory"
+
+struct Ficha { id: usize }
+Ficha.[dispose]() { stdo.line("suelta {id}") }
+
+main() {
+  arena := ArenaMem:new()
+  primero := arena.create(55u64)
+  p := @primero
+  for i in 1usize..300usize {
+    xs := arena.alloc<u8>(i, { fill: 7 })
+    ys := arena.alloc<u64>(i, { fill: 11 })
+    zs := arena.alloc<u128>(i, { fill: 13 })
+    if xs[i - 1] != 7 || ys[0] != 11 || zs[i - 1] != 13 { raise "dato incorrecto" }
+  }
+  unsafe { stdo.line(p@) }
+  primero.dispose()
+  {
+    a := arena.create(Ficha { id: 1 })
+    fichas := arena.alloc<Ficha>(2, { map: (i) => Ficha { id: i + 2 } })
+    fichas.push(Ficha { id: 4 })
+    a.dispose()
+    stdo.line("antes")
+  }
+  stdo.line("arena")
+  arena.dispose()
+}

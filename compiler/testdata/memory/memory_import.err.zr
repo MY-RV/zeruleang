@@ -1,0 +1,3 @@
+main() {
+  x := mem.create(5) // ERROR: usa import { mem } from "zr:memory"
+}

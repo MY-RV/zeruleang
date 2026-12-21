@@ -116,9 +116,6 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 		return ir.Invalid
 	case *syntax.Ident:
-		if e.Name == "mem" && c.languageName(e) == "mem" {
-			return ir.Mem
-		}
 		if d := c.constants[e.Name]; d != nil {
 			if d.Value == nil && c.constantDecls[d] != nil {
 				c.resolveConstant(d)
@@ -208,7 +205,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 					fn = c.method(c.ownerType(id.Name), f.Name, true)
 				}
 			} else if st := sharedContent(c.typeHint(f.X)); st != ir.Invalid {
-				if builtinFamilyOf(st) == builtinMem {
+				if memoryMethod(st, f.Name) {
 					return c.memHint(e, f, st, explicit)
 				}
 				if ir.IsAtomic(st) {
@@ -325,9 +322,6 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return st
 		}
 	case *syntax.Selector:
-		if e.Name == "mem" && c.languageName(e) == "mem" {
-			return ir.Mem
-		}
 		if e.Optional {
 			t := c.typeHint(e.X)
 			if o, ok := t.(*ir.Optional); ok {

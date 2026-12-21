@@ -1,3 +1,5 @@
+import { mem } from "zr:memory"
+
 main() {
   unsafe { // WARNING: bloque unsafe innecesario
     _a := mem.uninit<i32>() // ERROR: unstructured

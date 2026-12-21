@@ -8,10 +8,12 @@ import (
 // Préstamos de vistas, cursores y arrows.
 
 type loan struct {
-	copyAt     viewCopySite
-	capture    bool // el entorno debe seguir en su lugar hasta el último uso
-	v          *ir.Var
-	path, mode string
+	systemMemory bool // almacenamiento directo del sistema, aun si se presta la variable
+	staticMemory bool // un parámetro Memory recibió una constante
+	copyAt       viewCopySite
+	capture      bool // el entorno debe seguir en su lugar hasta el último uso
+	v            *ir.Var
+	path, mode   string
 }
 
 func hasCaptureLoan(loans []loan) bool {
@@ -54,7 +56,7 @@ func (c *checker) hasReadLoan(v *ir.Var, path string) bool {
 			return true
 		}
 	}
-	for _, ls := range c.st.cursorLoans {
+	for _, ls := range c.st.ownerLoans {
 		if read(ls) {
 			return true
 		}
@@ -79,7 +81,16 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 		}
 		return false
 	}
-	for _, loans := range c.st.cursorLoans {
+	for owner, loans := range c.st.ownerLoans {
+		if !cursorType(owner.Type) {
+			for _, l := range loans {
+				if l.v == v && overlap(l.path, path) && mode != "" {
+					c.errf(p, "%s está prestada a %s; suelta el dueño antes de mover o soltar la memoria", v.Name, owner.Name)
+					return
+				}
+			}
+			continue
+		}
 		if checkCursor(loans) {
 			return
 		}
