@@ -156,6 +156,10 @@ type clonedParameter struct {
 }
 
 func (c *checker) checkTaskClone(t ir.Type, pos syntax.Pos) bool {
+	if ir.ContainsExclusive(t) {
+		c.errf(pos, "no se puede clonar %s: contiene un préstamo exclusivo", t)
+		return false
+	}
 	if ir.ContainsOwned(t, ir.IsAtomic) {
 		c.errf(pos, "un atómico no se clona; mueve el valor o lee el contenido con get()")
 		return false

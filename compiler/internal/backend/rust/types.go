@@ -11,6 +11,9 @@ import (
 // ---- tipos y nombres ----
 
 func (e *emitter) rustType(t ir.Type, param bool) string {
+	if x, ok := t.(*ir.Exclusive); ok {
+		return e.exclusiveType(x)
+	}
 	if r, ok := t.(*ir.Ref); ok {
 		prefix := ""
 		if param {

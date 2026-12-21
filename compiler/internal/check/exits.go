@@ -374,7 +374,7 @@ func (c *checker) optionalField(e *syntax.Selector) ir.Expr {
 		if st.Module != c.module {
 			c.typeVisible(f.Type, e.Pos)
 		}
-		return &ir.OptionalField{X: x, Field: f, T: f.Type}
+		return &ir.OptionalField{X: x, Field: f, T: ir.ProjectedType(f.Type)}
 	}
 	if e.Name == "len" && (t.Kind() == ir.KArray || t == ir.String) {
 		c.errf(e.Pos, "usa .len()")

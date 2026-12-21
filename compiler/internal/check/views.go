@@ -132,7 +132,8 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 			base = x.X
 		}
 		if base != nil {
-			if b, origins := c.viewOf(base); b != nil && (extendedViewType(x.Type()) || hasCaptureLoan(origins)) {
+			if b, origins := c.viewOf(base); b != nil && (extendedViewType(x.Type()) || hasCaptureLoan(origins) ||
+				throughExclusive(x) || ir.ContainsExclusive(x.Type()) || !ir.ContainsExclusive(base.Type()) && hasExclusiveOrigin(origins)) {
 				loans := slices.Clone(origins)
 				if b.Mixed {
 					loans = append(loans, loan{v: root(base)})
@@ -153,6 +154,12 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 	if c.fn != nil && x != nil && ir.IsOwned(x.Type()) {
 		// Preserve direct borrowed inputs and their projections through local aliases.
 		if v, path := place(x); v != nil {
+			// Guardar la proyección en otro nombre presta el dato. La
+			// escritura directa sigue comprobando el permiso de la raíz.
+			if implicitViewType(x.Type()) && (throughExclusive(x) ||
+				v.Param && ir.BorrowedInput(v) && ir.ContainsExclusive(x.Type())) {
+				return &ir.BorrowResult{}, []loan{{v: v, path: path}}
+			}
 			if c.fn.BorrowedReturn && v.IsView && !v.MixedView && !v.MutableView {
 				return &ir.BorrowResult{Static: c.st.staticViews[v]}, c.st.viewLoans[v]
 			}

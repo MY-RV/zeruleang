@@ -261,7 +261,7 @@ func (c *checker) implicitCopy(x ir.Expr, p syntax.Pos, reason string) ir.Expr {
 }
 
 func requiresExplicitClone(t ir.Type) bool {
-	return ir.IsTime(t) || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || t.Kind() == ir.KUninit || ir.IsAtomic(t)
+	return ir.IsTime(t) || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || t.Kind() == ir.KUninit || t.Kind() == ir.KExclusive || ir.IsAtomic(t)
 }
 
 // consume: guardar o devolver una variable dueña la mueve (x := y mueve).
@@ -377,10 +377,14 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		}
 		return &ir.Clone{X: x}
 	}
-	borrowed := v != nil && (v.Borrowed || v.Param && v.Mode != "*") || exclusiveResult(x) != nil
+	borrowed := v != nil && (v.Borrowed || v.Param && v.Mode != "*") || exclusiveResult(x) != nil || throughExclusive(x)
 	if strictValue {
 		view, _ := c.viewOf(x)
 		if borrowed || indexed(x) || view != nil || v != nil && (v.IsView || c.deferViews[v]) {
+			if ir.ContainsExclusive(x.Type()) {
+				c.errf(p, "no se puede mover %s desde un préstamo: contiene un préstamo exclusivo", x.Type())
+				return x
+			}
 			if containsUninit(x.Type()) {
 				c.errf(p, "no se puede mover la reserva de mem.uninit desde un préstamo o elemento de array")
 				return x

@@ -153,6 +153,7 @@ type emitter struct {
 	sb                  *strings.Builder
 	ind                 int
 	receiver            *ir.Var
+	argLifetime         string
 	current             *ir.Module
 	aliases             map[ir.Declaration]string
 	enumHelpers         map[*ir.Enum]*enumHelpers

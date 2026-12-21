@@ -205,13 +205,7 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 			e.sharedStructDeclaration(st, derive)
 		} else {
 			e.structAttributes(st, derive)
-			e.line("%sstruct %s%s {", visibility(st.Vis), e.declarationName(st), e.genericParams(st.TypeParams))
-			e.ind++
-			for _, f := range st.Fields {
-				e.line("%s%s: %s,", visibility(f.Vis), ident(f.Name), e.fieldType(st, f))
-			}
-			e.ind--
-			e.line("}")
+			e.structDeclaration(st)
 		}
 		if pointerFields(st) && ir.IsCloneable(st) {
 			e.pointerStructClone(st)
@@ -239,7 +233,7 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 			continue
 		}
 		e.line("")
-		e.line("impl%s %s {", e.genericParams(st.TypeParams), e.structType(st))
+		e.inherentImpl(st, st.TypeParams)
 		e.ind++
 		for i, f := range methods {
 			if i > 0 {
@@ -276,7 +270,7 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 	for _, f := range funcs {
 		if f.ConditionalReceiver && !f.Extension {
 			e.line("")
-			e.line("impl%s %s {", e.genericParams(f.ReceiverParams), e.rustType(f.Owner, false))
+			e.inherentImpl(f.Owner, f.ReceiverParams)
 			e.ind++
 			e.fn(f)
 			e.ind--

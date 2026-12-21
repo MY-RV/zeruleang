@@ -1,0 +1,50 @@
+struct Caja<T> { v: T }
+struct Par<T> { a: Caja<T>, b: Caja<T> }
+struct Sobre<T> { caja: Caja<&T>, otros: i32[] }
+struct Lista<T> { datos: T[] }
+
+&Caja<&T>.poner(nuevo: *T) { this.v = nuevo }
+
+conservar<T>(c: Caja<T>): Caja<T> => c
+
+reenviar(s: &Sobre<i32>) {
+  vista := conservar(s.caja)
+  s.otros.push(1)
+  stdo.line(vista.v)
+  s.caja.poner(4)
+  stdo.line(conservar<&i32>(s.caja).v)
+}
+
+interior(l: &Lista<&i32[]>) {
+  l.datos[0].push(1)
+}
+
+reemplazar<T>(c: &Caja<&T>, nuevo: *T) {
+  c.v = nuevo
+}
+
+doblar(c: &Caja<&i32>) { c.v += c.v }
+
+adelantar(p: &Par<&i32>) {
+  reemplazar(p.a, 7)
+  doblar(p.b)
+}
+
+agregar(c: &Caja<Caja<&i32[]>>) {
+  xs := c.v.v[..]
+  stdo.line(xs.len())
+  c.v.v.push(3)
+}
+
+primero<T>(p: Par<T>): T => p.a.v
+
+main() {
+  par := Par { a: Caja { v: 2 }, b: Caja { v: 4 } }
+  par.a.v += par.b.v
+  stdo.line(primero(par))
+  c := Caja { v: Caja { v: [1, 2] } }
+  xs := c.v.v[..]
+  stdo.line(xs.len())
+  c.v.v.push(3)
+  stdo.line(c.v.v[2])
+}

@@ -39,6 +39,10 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 		if e.lentParams[p] {
 			bounds = bounds[1:]
 		}
+		if e.exclusiveParams[p] {
+			// &mut T no implementa Clone ni exige que el préstamo sea 'static.
+			bounds = nil
+		}
 		if e.usesTasks {
 			bounds = append(bounds, "Send", "Sync")
 		}
@@ -77,7 +81,11 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 			}
 		}
 		bounds = append(bounds, e.typeListBounds(p)...)
-		xs = append(xs, ident(p.Name)+": "+strings.Join(bounds, " + "))
+		name := ident(p.Name)
+		if len(bounds) != 0 {
+			name += ": " + strings.Join(bounds, " + ")
+		}
+		xs = append(xs, name)
 	}
 	return "<" + strings.Join(xs, ", ") + ">"
 }
@@ -99,11 +107,18 @@ func (e *emitter) structType(st *ir.Struct) string {
 		}
 	}
 	name := e.declarationName(base)
-	if len(args) > 0 {
-		var xs []string
-		for _, a := range args {
-			xs = append(xs, e.rustType(a, false))
+	var xs []string
+	if ir.ContainsExclusive(base) {
+		lifetime := e.argLifetime
+		if lifetime == "" {
+			lifetime = "'_"
 		}
+		xs = append(xs, lifetime)
+	}
+	for _, a := range args {
+		xs = append(xs, e.rustType(a, false))
+	}
+	if len(xs) > 0 {
 		name += "<" + strings.Join(xs, ", ") + ">"
 	}
 	return name
@@ -242,6 +257,10 @@ func (e *emitter) extensionPath(f *ir.Func) string {
 	return name
 }
 func (e *emitter) fnSignature(f *ir.Func) string {
+	if ir.ContainsExclusive(f.Ret) {
+		e.argLifetime = argLifetime
+		defer func() { e.argLifetime = "" }()
+	}
 	var ps []string
 	var ifaceBounds []string
 	if f.Receiver != nil {
@@ -281,6 +300,9 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 		ps = append(ps, mut+ident(p.Name)+": "+typ)
 	}
 	generic := e.genericParams(f.TypeParams)
+	if e.argLifetime != "" && (f.Extension || !ir.ContainsExclusive(f.Owner)) {
+		generic = prependLifetimes(generic, []string{e.argLifetime})
+	}
 	ret := ""
 	if f.Ret != ir.Void {
 		ret = " -> " + e.rustType(f.Ret, false)
@@ -339,7 +361,7 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 	if ir.FuncWaits(f) {
 		vis += "async "
 	}
-	return vis + "fn " + name + generic + "(" + strings.Join(ps, ", ") + ")" + ret
+	return vis + "fn " + name + generic + "(" + strings.Join(ps, ", ") + ")" + ret + e.methodBounds(f)
 }
 func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 	methods := map[string]*ir.Func{}

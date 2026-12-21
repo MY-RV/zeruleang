@@ -25,6 +25,15 @@ func hasCaptureLoan(loans []loan) bool {
 	return false
 }
 
+func hasExclusiveOrigin(loans []loan) bool {
+	for _, l := range loans {
+		if l.v != nil && ir.ContainsExclusive(l.v.Type) {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *checker) borrowed(v *ir.Var) bool { return c.borrowedPath(v, "") }
 func (c *checker) borrowedPath(v *ir.Var, path string) bool {
 	for _, loop := range c.loops {

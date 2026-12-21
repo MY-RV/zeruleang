@@ -1093,7 +1093,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			if st, yes := owner.(*ir.Struct); yes && len(ownerArgs) > 0 {
 				var ts []ir.Type
 				for _, a := range ownerArgs {
-					ts = append(ts, c.resolveType(a))
+					ts = append(ts, c.valueTypeArg(a))
 				}
 				if len(ts) != len(st.TypeParams) {
 					c.errf(e.Pos, "%s pide %d tipos", st.Name, len(st.TypeParams))

@@ -55,16 +55,18 @@ type plan struct {
 	checkedClones      map[*ir.Func]*ir.Func
 
 	// Representación de valores y hechos recogidos en los cuerpos.
-	globalTypes   map[ir.Type]bool
-	sharedStructs map[*ir.Struct]bool
-	sharedParams  map[*ir.TypeParam]bool
-	lentParams    map[*ir.TypeParam]bool
-	sharedTuples  []int
-	movableFields map[*ir.Struct]map[string]bool
-	loopVars      map[*ir.Var]bool
-	targetLabels  map[string]bool
-	deferTargets  map[string]bool
-	usesSwitch    bool
+	globalTypes     map[ir.Type]bool
+	sharedStructs   map[*ir.Struct]bool
+	sharedParams    map[*ir.TypeParam]bool
+	lentParams      map[*ir.TypeParam]bool
+	exclusiveParams map[*ir.TypeParam]bool
+	methodClones    map[*ir.Block][]*ir.TypeParam
+	sharedTuples    []int
+	movableFields   map[*ir.Struct]map[string]bool
+	loopVars        map[*ir.Var]bool
+	targetLabels    map[string]bool
+	deferTargets    map[string]bool
+	usesSwitch      bool
 
 	asmLexicalTargets map[*ir.AsmExec]asmTargets
 
@@ -108,6 +110,7 @@ func planProgram(p *ir.Program, options Options) *plan {
 		none:            "None",
 		errorInterface:  p.Error,
 		cloneSignatures: map[*ir.Block][]*ir.Function{},
+		methodClones:    map[*ir.Block][]*ir.TypeParam{},
 		loopVars:        map[*ir.Var]bool{},
 		targetLabels:    map[string]bool{},
 		deferTargets:    map[string]bool{},

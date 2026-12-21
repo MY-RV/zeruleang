@@ -72,7 +72,7 @@ func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 		}
 		base := e.placeMode(x.X, mutable)
 		index := "(" + e.expr(x.At, natural) + ") as usize"
-		return "(" + base + ")[" + index + "]"
+		return projectedPlace("("+base+")["+index+"]", x.T)
 	default:
 		return e.expr(x, natural)
 	}
@@ -94,7 +94,7 @@ func (e *emitter) stagePlace(x ir.Expr) string {
 		base := e.stagePlace(index.X)
 		idx := e.temp()
 		e.line("let %s = (%s) as usize;", idx, e.expr(index.At, natural))
-		place := "(" + base + ")[" + idx + "]"
+		place := projectedPlace("("+base+")["+idx+"]", index.T)
 		if globalBase(index) != nil {
 			// El préstamo de comprobación no debe llegar a la escritura.
 			e.line("{ let _ = &(%s); }", place)
@@ -118,7 +118,7 @@ func (e *emitter) placeCode(x ir.Expr) (string, string) {
 		code, base := e.placeCode(index.X)
 		idx := e.temp()
 		code += "let " + idx + " = (" + e.expr(index.At, natural) + ") as usize; "
-		place := "(" + base + ")[" + idx + "]"
+		place := projectedPlace("("+base+")["+idx+"]", index.T)
 		if globalBase(index) != nil {
 			code += "{ let _ = &(" + place + "); } "
 		} else {

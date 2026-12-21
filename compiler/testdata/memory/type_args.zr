@@ -1,0 +1,44 @@
+struct Caja<T> { v: T }
+struct Datos { n: i32, xs: i32[] }
+
+&Datos.avanzar() { n += 1 }
+Caja<T>.leerDato(): T => this.v
+Caja<T>.copiarDato(): T => clone this.v
+
+leer(c: Caja<Datos>): i32 => c.v.n + c.v.xs[0]
+
+cambiar(c: &Caja<Datos>) {
+  c.v.avanzar()
+  c.v.xs.push(5)
+}
+
+prestada(c: Caja<&Datos>): i32 => c.v.n + c.v.xs[0]
+
+propia(c: *Caja<&Datos>) {
+  dato := c.leerDato()
+  stdo.line(dato.n)
+  c.v.avanzar()
+}
+
+exclusiva(c: &Caja<&Datos>) {
+  c.v.n += 1
+  c.v.xs.push(6)
+  c.v.avanzar()
+}
+
+numero(c: &Caja<&i32>) {
+  c.v += 1
+  stdo.line(c.v)
+}
+
+opcional(c: Caja<&i32>?): i32? => c?.v
+
+main() {
+  c := Caja { v: Datos { n: 1, xs: [2] } }
+  c.v.n = 3
+  c.v.xs[0] += 2
+  cambiar(c)
+  stdo.line(leer(c))
+  copia := c.copiarDato()
+  stdo.line(copia.xs[1])
+}

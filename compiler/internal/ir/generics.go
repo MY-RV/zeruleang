@@ -67,6 +67,8 @@ func (s *Struct) LendField(name string) bool {
 
 func Substitute(t Type, sub map[*TypeParam]Type) Type {
 	switch t := t.(type) {
+	case *Exclusive:
+		return ExclusiveOf(Substitute(t.Elem, sub))
 	case *TextUnitType:
 		return TextUnit(Substitute(t.Text, sub))
 	case *Function:

@@ -183,6 +183,9 @@ func (e *Call) Type() Type {
 	if e.NativeResult != nil {
 		return e.NativeResult
 	}
+	if e.Func.ReturnBorrow != nil {
+		return ProjectedType(e.Func.Ret)
+	}
 	return e.Func.Ret
 }
 func (e *Cond) Type() Type {
@@ -280,7 +283,7 @@ type Len struct{ X Expr }
 type Push struct{ X, Value Expr }
 
 func (e *ArrayLit) Type() Type { return e.T }
-func (e *Index) Type() Type    { return e.T }
+func (e *Index) Type() Type    { return ProjectedType(e.T) }
 func (e *Len) Type() Type      { return Usize }
 func (e *Push) Type() Type     { return Void }
 func IsOwned(t Type) bool      { return !IsCopy(t) && t != Invalid && t != Void && t != Never }
@@ -292,7 +295,7 @@ type FieldRef struct {
 	NeedsSlot bool // this field lies under a destructor
 }
 
-func (e *FieldRef) Type() Type { return e.Field.Type }
+func (e *FieldRef) Type() Type { return ProjectedType(e.Field.Type) }
 
 type StructLit struct {
 	Struct *Struct

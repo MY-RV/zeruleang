@@ -45,14 +45,15 @@ func (c *checker) concreteFunctionReference(fn *ir.Func) *ir.Func {
 }
 
 // La firma genérica en Rust pide Clone. No lo implementan los callbacks borrados,
-// las direcciones, las reservas de mem.create y mem.uninit ni los atómicos.
+// las direcciones, los préstamos exclusivos, las reservas de mem.create y
+// mem.uninit ni los atómicos.
 func needsConcreteCallableArgs(args []ir.Type) bool {
 	for _, arg := range args {
 		if ir.ContainsOwned(arg, func(t ir.Type) bool {
 			if i, ok := t.(*ir.Interface); ok && ir.IsMemoryInterface(i) {
 				return true
 			}
-			return t.Kind() == ir.KFunction || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || t.Kind() == ir.KUninit || ir.IsAtomic(t)
+			return t.Kind() == ir.KFunction || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || t.Kind() == ir.KUninit || t.Kind() == ir.KExclusive || ir.IsAtomic(t)
 		}) {
 			return true
 		}
@@ -74,6 +75,7 @@ func (c *checker) concreteFunction(fn *ir.Func) *ir.Func {
 		return fn
 	}
 	helper := *fn
+	helper.Ret = ir.ProjectedType(fn.Ret)
 	name := "concrete"
 	for _, param := range fn.Params {
 		if param.VariadicGeneric {
@@ -136,6 +138,8 @@ func freeTypeParams(types []ir.Type) []*ir.TypeParam {
 		}
 		seen[t] = true
 		switch t := t.(type) {
+		case *ir.Exclusive:
+			visit(t.Elem)
 		case *ir.TypeParam:
 			out = append(out, t)
 			for _, constraint := range t.Constraints {
@@ -509,6 +513,10 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 
 func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 	switch p := pattern.(type) {
+	case *ir.Exclusive:
+		if a, ok := actual.(*ir.Exclusive); ok {
+			inferType(p.Elem, a.Elem, sub)
+		}
 	case *ir.Tuple:
 		if a, ok := actual.(*ir.Tuple); ok && len(p.Elems) == len(a.Elems) {
 			for i, t := range p.Elems {
@@ -674,7 +682,7 @@ func specializationArguments(fn *ir.Func) map[*ir.TypeParam]ir.Type {
 
 func (c *checker) genericArgument(p *ir.TypeParam, arg *syntax.TypeExpr) ir.Type {
 	if !p.Numeric {
-		return c.resolveType(arg)
+		return c.valueTypeArg(arg)
 	}
 	if arg.Len == nil && arg.Elem == nil && arg.Mark == "" && !arg.Optional && len(arg.Args) == 0 {
 		if arg.Literal != nil {
@@ -757,7 +765,7 @@ func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []s
 					if st, ok := c.typeHint(spread.X).(*ir.Struct); ok {
 						for j, name := range s.group.Names {
 							if f := st.FieldByName(name); f != nil {
-								inferType(s.group.Types[j], f.Type, sub)
+								inferType(s.group.Types[j], ir.ProjectedType(f.Type), sub)
 							}
 						}
 					}
@@ -799,7 +807,7 @@ func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []s
 
 func (c *checker) hintCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []syntax.Expr) ir.Type {
 	if len(fn.TypeParams) == 0 {
-		return fn.Ret
+		return ir.ProjectedType(fn.Ret)
 	}
 	sub := map[*ir.TypeParam]ir.Type{}
 	if len(explicit) == len(fn.TypeParams) {
@@ -829,7 +837,7 @@ func (c *checker) hintCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []synt
 			return ir.Invalid
 		}
 	}
-	return ir.Substitute(fn.Ret, sub)
+	return ir.ProjectedType(ir.Substitute(fn.Ret, sub))
 }
 
 func selfType(t ir.Type) ir.Type {
@@ -911,6 +919,8 @@ func usesParamSeen(t ir.Type, p *ir.TypeParam, seen map[ir.Type]bool) bool {
 	}
 	seen[t] = true
 	switch t := t.(type) {
+	case *ir.Exclusive:
+		return usesParamSeen(t.Elem, p, seen)
 	case *ir.TypeParam:
 		if t == p {
 			return true

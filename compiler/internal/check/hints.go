@@ -131,7 +131,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		if c.fn != nil && c.fn.Receiver != nil {
 			if st, ok := c.fn.Owner.(*ir.Struct); ok {
 				if f := st.FieldByName(e.Name); f != nil && c.lookup(e.Name) == nil {
-					return f.Type
+					return ir.ProjectedType(f.Type)
 				}
 			}
 		}
@@ -309,7 +309,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				var ts []ir.Type
 				if len(e.TypeArgs) > 0 {
 					for _, a := range e.TypeArgs {
-						ts = append(ts, c.resolveType(a))
+						ts = append(ts, c.valueTypeArg(a))
 					}
 				} else {
 					sub := map[*ir.TypeParam]ir.Type{}
@@ -341,7 +341,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			}
 			if st, ok := t.(*ir.Struct); ok {
 				if f := st.FieldByName(e.Name); f != nil {
-					return ir.OptionalOf(f.Type)
+					return ir.OptionalOf(ir.ProjectedType(f.Type))
 				}
 			}
 			if _, ok := t.(*ir.Array); ok && e.Name == "len" {
@@ -365,12 +365,13 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 		if st, ok := sharedContent(c.typeHint(e.X)).(*ir.Struct); ok {
 			if f := st.FieldByName(e.Name); f != nil {
-				if o, ok := f.Type.(*ir.Optional); ok {
+				t := ir.ProjectedType(f.Type)
+				if o, ok := t.(*ir.Optional); ok {
 					if key, ok := c.syntaxFieldPlace(e); ok && c.st.fields[key] {
 						return o.Elem
 					}
 				}
-				return f.Type
+				return t
 			}
 		}
 		if e.Name == "len" && sharedContent(c.typeHint(e.X)).Kind() == ir.KArray {
@@ -409,12 +410,13 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return ir.Rune
 		}
 		if a, ok := sharedContent(c.typeHint(e.X)).(*ir.Array); ok {
-			if o, ok := a.Elem.(*ir.Optional); ok {
+			elem := ir.ProjectedType(a.Elem)
+			if o, ok := elem.(*ir.Optional); ok {
 				if key, stable := c.readIndexPlace(e); stable && c.st.fields[key] {
 					return o.Elem
 				}
 			}
-			return a.Elem
+			return elem
 		}
 	case *syntax.ArrayLit:
 		t := ir.Invalid

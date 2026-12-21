@@ -347,7 +347,7 @@ func (e *emitter) optionalField(x *ir.OptionalField, c ctx) string {
 	if x.Len {
 		access = "(" + value + ".len() as i32)"
 	} else {
-		access += "." + ident(x.Field.Name)
+		access = e.fieldPlace(value, x.X.Type().(*ir.Optional).Elem, x.Field, false)
 	}
 	method := "map"
 	if x.T.Kind() == ir.KOptional {

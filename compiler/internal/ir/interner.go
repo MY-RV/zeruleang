@@ -5,6 +5,15 @@ import (
 	"fmt"
 )
 
+var exclusives = map[Type]*Exclusive{}
+
+func ExclusiveOf(elem Type) *Exclusive {
+	if exclusives[elem] == nil {
+		exclusives[elem] = &Exclusive{Elem: elem}
+	}
+	return exclusives[elem]
+}
+
 var textUnits = map[Type]*TextUnitType{}
 
 func TextUnit(t Type) Type {

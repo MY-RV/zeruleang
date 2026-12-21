@@ -1085,6 +1085,8 @@ func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 	c.visibleActive[t] = true
 	defer delete(c.visibleActive, t)
 	switch t := t.(type) {
+	case *ir.Exclusive:
+		return c.typeVisible(t.Elem, p)
 	case *ir.Function:
 		if !c.typeVisible(t.Ret, p) {
 			return false

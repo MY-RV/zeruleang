@@ -50,7 +50,11 @@ func (c *checker) receiverTarget(d *syntax.FuncDecl, owner ir.Type, params []*ir
 		seen[name] = true
 	}
 	for i, arg := range d.ReceiverArgs {
-		name := receiverParamName(arg.Type)
+		typ := *arg.Type
+		if typ.Mark == "&" {
+			typ.Mark = ""
+		}
+		name := receiverParamName(&typ)
 		if name == st.TypeParams[i].Name && !seen[name] && c.typeParams[name] == nil {
 			declarations = append(declarations, &syntax.TypeParam{Pos: arg.Type.Pos, Name: name})
 		}
@@ -58,7 +62,7 @@ func (c *checker) receiverTarget(d *syntax.FuncDecl, owner ir.Type, params []*ir
 	params = append(params, c.makeTypeParams(declarations)...)
 	var args []ir.Type
 	for _, arg := range d.ReceiverArgs {
-		t := c.resolveType(arg.Type)
+		t := c.valueTypeArg(arg.Type)
 		if t == ir.Invalid {
 			return ir.Invalid, nil, false
 		}

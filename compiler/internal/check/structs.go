@@ -19,7 +19,7 @@ func (c *checker) structLit(e *syntax.StructLit, want ir.Type) ir.Expr {
 		args := []ir.Type{}
 		if len(e.TypeArgs) > 0 {
 			for _, a := range e.TypeArgs {
-				args = append(args, c.resolveType(a))
+				args = append(args, c.valueTypeArg(a))
 			}
 		} else if hint, ok := want.(*ir.Struct); ok && hint.Base == s {
 			args = hint.Args
@@ -62,6 +62,10 @@ func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.
 	}
 	if s.RustPath != "" || s.COpaque {
 		c.errf(pos, "%s es opaco: usa una función de la biblioteca para construirlo", s.Name)
+		return bad
+	}
+	if ir.ContainsExclusive(s) {
+		c.errf(pos, "todavía no: guardar un préstamo exclusivo en un campo de %s", s)
 		return bad
 	}
 	for _, field := range s.Fields {

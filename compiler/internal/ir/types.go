@@ -51,6 +51,7 @@ const (
 	KPointer
 	KOwner
 	KUninit
+	KExclusive
 )
 
 // Type es un tipo de zerulean o un largo usado como argumento genérico.
@@ -433,7 +434,7 @@ func IsCloneable(t Type) bool {
 		switch t := t.(type) {
 		case *Interface:
 			return !IsMemoryInterface(t)
-		case *Yield, *Owner, *Uninit:
+		case *Yield, *Owner, *Uninit, *Exclusive:
 			return false
 		case *Result:
 			return !ContainsRustType(t.Elem) && check(t.Elem)

@@ -18,6 +18,20 @@ type fieldPlace struct {
 }
 
 func root(x ir.Expr) *ir.Var { v, _ := place(x); return v }
+
+// Incluso el dueño de Caja<&T> solo tiene prestado el valor tras el campo.
+func throughExclusive(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.FieldRef:
+		return x.Field.Type.Kind() == ir.KExclusive || throughExclusive(x.X)
+	case *ir.Index:
+		return x.T.Kind() == ir.KExclusive || throughExclusive(x.X)
+	case *ir.Unwrap:
+		return throughExclusive(x.X)
+	}
+	return false
+}
+
 func structField(x ir.Expr) *ir.FieldRef {
 	if u, ok := x.(*ir.Unwrap); ok {
 		x = u.X

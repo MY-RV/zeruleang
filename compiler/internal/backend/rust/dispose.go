@@ -48,9 +48,9 @@ func (e *emitter) fieldPlace(base string, owner ir.Type, field *ir.Field, mutabl
 		if mutable {
 			method = ".as_mut()"
 		}
-		return "(*" + place + method + ".unwrap())"
+		place = "(*" + place + method + ".unwrap())"
 	}
-	return place
+	return projectedPlace(place, field.Type)
 }
 
 func (e *plan) planFieldChecks(structs []*ir.Struct) {

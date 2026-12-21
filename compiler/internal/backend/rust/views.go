@@ -237,6 +237,10 @@ func (e *emitter) adaptGroupViews(code string, g *ir.Group, from, to *ir.BorrowR
 // A generic method lends &T even when its concrete caller expects a
 // slice or a trait object. Normalize it before adapting a mixed result.
 func (e *emitter) concreteReturnView(code string, f *ir.Func) string {
+	if _, ok := f.Ret.(*ir.Exclusive); ok {
+		// Un método genérico que presta T devuelve &&mut U al usar T = &U.
+		return "(&**(" + code + "))"
+	}
 	if f.Origin == nil || f.Origin.Ret.Kind() != ir.KTypeParam || ir.IsText(f.Origin.Ret) ||
 		f.Ret.Kind() == ir.KTypeParam || !(ir.IsText(f.Ret) || f.Ret.Kind() == ir.KArray || f.Ret.Kind() == ir.KInterface) {
 		return code

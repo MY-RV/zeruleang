@@ -1,0 +1,42 @@
+struct Caja<T> { v: T }
+struct Datos { n: i32, xs: i32[] }
+
+&Datos.avanzar() { n += 1 }
+Caja<T>.copiarDato(): T => clone this.v
+editar(d: &Datos) { d.n += 1 }
+tomar(d: *Datos) {}
+
+lectura(c: Caja<Datos>) {
+  c.v.n = 1 // ERROR: c es un préstamo de lectura
+  c.v.xs.push(4) // ERROR: c es un préstamo de lectura
+  c.v.avanzar() // ERROR: c es un préstamo de lectura
+}
+
+interior(c: Caja<&Datos>) {
+  c.v.n += 1 // ERROR: c es un préstamo de lectura
+  c.v.xs[0] = 4 // ERROR: c es un préstamo de lectura
+  c.v.xs.push(4) // ERROR: c es un préstamo de lectura
+  c.v.avanzar() // ERROR: c es un préstamo de lectura
+  editar(c.v) // ERROR: c es un préstamo de lectura
+  vista := c.v
+  vista.n += 1 // ERROR: vista es una vista de lectura
+  vista.xs.push(2) // ERROR: vista es una vista de lectura
+  vista.avanzar() // ERROR: vista es una vista de lectura
+}
+
+propia(c: *Caja<&Datos>) {
+  tomar(c.v) // ERROR: no se puede entregar el campo
+  copia := clone c // ERROR: préstamo exclusivo
+  dato := c.copiarDato() // ERROR: préstamo exclusivo
+}
+
+capturar(c: *Caja<&Datos>) {
+  tarea := async stdo.line(c.v.n) // ERROR: no se puede capturar Caja<&Datos> en la tarea
+  tarea.wait()
+}
+
+main() {
+  d := Datos { n: 1, xs: [1] }
+  c := Caja<&Datos> { v: d } // ERROR: todavía no: guardar un préstamo exclusivo
+  otra: Caja<&i32> = Caja { v: 1 } // ERROR: todavía no: guardar un préstamo exclusivo
+}

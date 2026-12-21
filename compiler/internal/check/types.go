@@ -246,7 +246,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		if len(st.TypeParams) > 0 {
 			args := []ir.Type{}
 			for _, a := range te.Args {
-				args = append(args, c.resolveType(a))
+				args = append(args, c.valueTypeArg(a))
 			}
 			if len(args) == 0 {
 				for _, p := range st.TypeParams {

@@ -45,6 +45,8 @@ func (e *plan) scan(p *ir.Program) {
 			e.usesError = true
 		}
 		switch t := t.(type) {
+		case *ir.Exclusive:
+			typ(t.Elem)
 		case *ir.Uninit:
 			e.needsZrrt = true
 			typ(t.Elem)
@@ -133,7 +135,13 @@ func (e *plan) scan(p *ir.Program) {
 			for _, p := range t.TypeParams {
 				typ(p)
 			}
-			for _, arg := range t.Args {
+			for i, arg := range t.Args {
+				if t.Base != nil && ir.ContainsExclusive(arg) {
+					if e.exclusiveParams == nil {
+						e.exclusiveParams = map[*ir.TypeParam]bool{}
+					}
+					e.exclusiveParams[t.Base.TypeParams[i]] = true
+				}
 				typ(arg)
 			}
 			for _, field := range t.Fields {
@@ -157,6 +165,15 @@ func (e *plan) scan(p *ir.Program) {
 	var stmt func(ir.Stmt)
 	var expr func(ir.Expr)
 	asmScope := asmAll
+
+	var scanning *ir.Func
+	requireClone := func(t ir.Type) {
+		e.requireClone(t)
+		if scanning == nil || scanning.Owner == nil {
+			return
+		}
+		e.methodClones[scanning.Body] = append(e.methodClones[scanning.Body], implementationParams(t)...)
+	}
 
 	// Solo las funciones que esperan propagan futuros locales. Tareas,
 	// generadores y arrows ejecutan sus cuerpos de forma independiente.
@@ -348,7 +365,7 @@ func (e *plan) scan(p *ir.Program) {
 			expr(x.Fill)
 			expr(x.Map)
 			if x.Fill != nil {
-				e.requireClone(x.Elem)
+				requireClone(x.Elem)
 			}
 		case *ir.ArrayNew:
 			typ(x.T)
@@ -505,7 +522,7 @@ func (e *plan) scan(p *ir.Program) {
 			typ(x.Func.Owner)
 			for _, arg := range x.Func.TypeArgs {
 				typ(arg)
-				e.requireClone(arg)
+				requireClone(arg)
 			}
 			if ir.FuncWaits(x.Func) {
 				e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
@@ -527,11 +544,11 @@ func (e *plan) scan(p *ir.Program) {
 			expr(x.B)
 		case *ir.Transfer:
 			if x.Clone {
-				e.requireClone(x.Type())
+				requireClone(x.Type())
 			}
 			expr(x.X)
 		case *ir.Clone:
-			e.requireClone(x.Type())
+			requireClone(x.Type())
 			if t, ok := x.Type().(*ir.Function); ok {
 				e.usesCallbackClone = true
 				clones = append(clones, t)
@@ -736,7 +753,9 @@ func (e *plan) scan(p *ir.Program) {
 			variable(param)
 		}
 		clones = nil
+		scanning = f
 		stmt(f.Body)
+		scanning = nil
 		if len(clones) > 0 {
 			e.cloneSignatures[f.Body] = distinctSignatures(clones)
 		}
