@@ -1,0 +1,67 @@
+// Cuatro productores y cuatro consumidores, con las tres clases de tarea.
+// Cada número tiene que salir de la cola una sola vez.
+struct Cola { items: usize[], cerrada: bool }
+
+poner(c: Ref<Cola>, desde: usize, hasta: usize) {
+  for n in desde..hasta {
+    err := lock(c.write:{v}, { entry: Async:until(() => v.items.len() < 4) }) { v.items.push(n) }
+    if err != nil { raise err }
+  }
+}
+
+sacar(c: Ref<Cola>, vistos: Ref<i32[]>) {
+  for {
+    n, err := lock(c.write:{v}, { entry: Async:until(() => v.items.len() > 0 || v.cerrada) }) {
+      if v.items.len() == 0 { return nil }
+      return v.items.popStart()
+    }
+    if err != nil { raise err }
+    if n == nil { return }
+    err = lock(vistos.write:{v}) { v[n] += 1 }
+    if err != nil { raise err }
+  }
+}
+
+main() {
+  c := ref Cola { items: [], cerrada: false }
+  ceros: i32[] = []
+  for n in 0..800 { ceros.push(0) }
+  vistos := ref ceros
+  c0, c1, c2, c3 := (clone c, clone c, clone c, clone c)
+  p0 := async poner(c0, 0, 200)
+  p1 := thread poner(c1, 200, 400)
+  p2 := fiber poner(c2, 400, 600)
+  p3 := async poner(c3, 600, 800)
+  d0, d1, d2, d3 := (clone c, clone c, clone c, clone c)
+  v0, v1, v2, v3 := (clone vistos, clone vistos, clone vistos, clone vistos)
+  s0 := async sacar(d0, v0)
+  s1 := thread sacar(d1, v1)
+  s2 := fiber sacar(d2, v2)
+  s3 := async sacar(d3, v3)
+
+  err := p0.wait()
+  if err != nil { raise err }
+  err = p1.wait()
+  if err != nil { raise err }
+  err = p2.wait()
+  if err != nil { raise err }
+  err = p3.wait()
+  if err != nil { raise err }
+  err = lock(c.write:{v}) { v.cerrada = true }
+  if err != nil { raise err }
+  err = s0.wait()
+  if err != nil { raise err }
+  err = s1.wait()
+  if err != nil { raise err }
+  err = s2.wait()
+  if err != nil { raise err }
+  err = s3.wait()
+  if err != nil { raise err }
+
+  err = lock(vistos.read:{v}) {
+    mal := 0
+    for veces in v { if veces != 1 { mal += 1 } }
+    stdo.line("{v.len()} {mal}")
+  }
+  if err != nil { raise err }
+}

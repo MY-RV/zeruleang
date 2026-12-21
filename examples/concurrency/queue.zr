@@ -1,0 +1,68 @@
+struct Estado<T> { items: T[], tope: usize, cerrada: bool }
+
+// Quien clona la cola comparte la misma caja.
+struct Cola<T> { estado: Ref<Estado<T>> }
+
+Cola<T>:new(tope: usize): Cola<T> {
+  return Cola<T> { estado: ref Estado<T> { items: [], tope, cerrada: false } }
+}
+
+// Espera a que haya sitio.
+Cola<T>.poner(item: *T) {
+  err := lock(this.estado.write:{v}, {
+    entry: Async:until(() => v.items.len() < v.tope || v.cerrada)
+  }) {
+    if v.cerrada { raise "la cola está cerrada" }
+    v.items.push(item)
+  }
+  if err != nil { raise err }
+}
+
+// Espera a que haya algo. Da nil cuando ya no va a llegar nada más.
+Cola<T>.sacar(): T? {
+  item, err := lock(this.estado.write:{v}, {
+    entry: Async:until(() => v.items.len() > 0 || v.cerrada)
+  }) {
+    if v.items.len() == 0 { return nil }
+    return v.items.popStart()
+  }
+  if err != nil { raise err }
+  return item
+}
+
+Cola<T>.cerrar() {
+  err := lock(this.estado.write:{v}) { v.cerrada = true }
+  if err != nil { raise err }
+}
+
+producir(cola: Cola<i32>, desde: i32, hasta: i32) {
+  for n in desde..hasta { cola.poner(n) }
+}
+
+consumir(cola: Cola<i32>): i32 {
+  suma := 0
+  for {
+    n := cola.sacar()
+    if n == nil { return suma }
+    suma += n
+  }
+}
+
+main() {
+  cola := Cola<i32>:new(8)
+  a, b, c, d := (clone cola, clone cola, clone cola, clone cola)
+  primero := async producir(a, 0, 500)
+  segundo := thread producir(b, 500, 1000)
+  uno := async consumir(c)
+  dos := thread consumir(d)
+
+  err := primero.wait()
+  if err != nil { raise err }
+  err = segundo.wait()
+  if err != nil { raise err }
+  cola.cerrar()
+
+  sumas, fallo := Async:all([uno, dos]).wait()
+  if fallo != nil { raise fallo }
+  stdo.line(sumas[0] + sumas[1])
+}

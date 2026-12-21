@@ -1,0 +1,12 @@
+struct Pieza { nombre: text }
+struct Cola { items: Pieza[], cerrada: bool }
+
+main() {
+  c := ref Cola { items: [], cerrada: false }
+  tope: usize = 4
+  _ := lock(c.write:{v}, { entry: Async:until(() => v.items.len() < tope) }) { // ERROR: solo puede leer los destinos
+    v.items.push(Pieza { nombre: "a" })
+  }
+  pieza, err := lock(c.read:{v}) { return v.items.pop() } // ERROR: el permiso de lectura de lock no permite modificar
+  prestada, fallo := lock(c.write:{v}) { return v.items[0] } // ERROR: no se puede mover el valor prestado por lock
+}

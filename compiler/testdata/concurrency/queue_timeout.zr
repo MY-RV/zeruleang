@@ -1,0 +1,38 @@
+import { Time } from "zr:time"
+
+struct Cola { items: text[], cerrada: bool }
+
+sacar(c: Ref<Cola>, plazo: Time): Result<text?> {
+  return lock(c.write:{v}, {
+    entry: Async:until(() => v.items.len() > 0 || v.cerrada, { timeout: plazo })
+  }) {
+    if v.items.len() == 0 { return nil }
+    return v.items.popStart()
+  }
+}
+
+mostrar(c: Ref<Cola>, plazo: Time) {
+  item, err := sacar(c, plazo)
+  if err != nil {
+    stdo.line("nada a tiempo")
+    return
+  }
+  stdo.line(item ?? "cerrada")
+}
+
+main() {
+  c := ref Cola { items: [], cerrada: false }
+  mostrar(c, Time:asMs(0))
+  mostrar(c, Time:asMs(20))
+  otra := clone c
+  tarea := thread {
+    _ := lock(otra.write:{v}) { v.items.push("uno"); v.items.push("dos") }
+  }
+  mostrar(c, Time:asSeconds(10))
+  mostrar(c, Time:asSeconds(10))
+  err := tarea.wait()
+  if err != nil { raise err }
+  // Cerrada y vacía: no espera el plazo.
+  _ := lock(c.write:{v}) { v.cerrada = true }
+  mostrar(c, Time:asSeconds(10))
+}
