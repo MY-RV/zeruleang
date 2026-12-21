@@ -1,0 +1,35 @@
+// Las dos tareas piden los mismos candados en orden contrario. El lock que no
+// puede tomar uno suelta los demás y empieza por ese, así que no se traban.
+struct Banco { saldo: Ref<i32> }
+pub Banco.[lock](opciones: LockOptions): Result<ActiveLock> {
+  return Lock:keys(this.saldo.write).lock(opciones)
+}
+
+sumar(r: Ref<i32>, token: @LockToken) {
+  err := lock(r.write, { token }) { r.write.v += 1 }
+  if err != nil { raise err }
+}
+
+mover(uno: Ref<i32>, dos: Ref<i32>) {
+  x := Banco { saldo: clone uno }
+  y := Banco { saldo: clone dos }
+  for i in 0..500 {
+    err := lock(x, y) as {token} {
+      sumar(uno, token)
+      sumar(dos, token)
+    }
+    if err != nil { raise err }
+  }
+}
+
+main() {
+  a := ref 0
+  b := ref 0
+  otraA := clone a
+  otraB := clone b
+  tarea := thread mover(otraB, otraA)
+  mover(a, b)
+  err := tarea.wait()
+  if err != nil { raise err }
+  _ := lock(a.read:{v: x}, b.read:{v: y}) { stdo.line("{x} {y}") }
+}

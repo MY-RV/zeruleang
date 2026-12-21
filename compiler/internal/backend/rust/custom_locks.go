@@ -1,35 +1,43 @@
 package rust
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/my-rv/zeruleang/internal/ir"
 )
 
-// Las piezas ordinarias se normalizan juntas. El resto se adopta en
-// orden de cabecera. Cada salida por ? retira el prefijo sin marcarlo.
+// Las piezas ordinarias se normalizan juntas y cuentan como un destino más.
+// El runtime llama a cada uno por su número y decide el orden de la toma.
 func (e *emitter) customPermit(l *ir.Lock, exit, list string, custom []string, views []lockView) string {
-	keys := ""
+	index, options, batch := e.fresh("index"), e.fresh("options"), e.fresh("batch")
+	var takes []string
 	if list != "" {
-		keys = e.fresh("keys")
+		keys := e.fresh("keys")
 		e.line("let %s = ::zrrt::refs::LockKey::__zr_keys(%s);", keys, list)
+		plain := keys + ".__zr_manual(" + options + ", |_| true)"
+		if e.usesTasks {
+			plain = e.blockOnCallback(keys + ".__zr_manual_async(" + options + ", |_| true)")
+		}
+		takes = append(takes, plain+".map_err(|msg| "+e.errorName()+"::from(::std::string::String::from(msg)))")
 	}
-	options, batch := e.fresh("options"), e.fresh("batch")
+	for _, method := range custom {
+		takes = append(takes, method+"("+options+")")
+	}
 	take := e.buffered(func() {
-		e.line("|%s| {", options)
+		if len(takes) == 1 {
+			e.line("|_, %s| %s", options, takes[0])
+			return
+		}
+		e.line("|%s, %s| match %s {", index, options, index)
 		e.ind++
-		e.line("let mut %s = ::zrrt::refs::Batch::new(%s);", batch, options)
-		if keys != "" {
-			plain := keys + ".__zr_manual(" + options + ", |_| true)"
-			if e.usesTasks {
-				plain = e.blockOnCallback(keys + ".__zr_manual_async(" + options + ", |_| true)")
+		for i, call := range takes {
+			pattern := strconv.Itoa(i)
+			if i == len(takes)-1 {
+				pattern = "_"
 			}
-			e.line("%s.adopt(%s.map_err(::std::string::String::from)?).map_err(::std::string::String::from)?;", batch, plain)
+			e.line("%s => %s,", pattern, call)
 		}
-		for _, method := range custom {
-			e.line("%s.adopt(%s(%s)?).map_err(::std::string::String::from)?;", batch, method, options)
-		}
-		e.line("::std::result::Result::Ok(%s)", batch)
 		e.ind--
 		e.line("}")
 	})
@@ -37,7 +45,7 @@ func (e *emitter) customPermit(l *ir.Lock, exit, list string, custom []string, v
 	if e.usesTasks {
 		method += "_async"
 	}
-	acquire := method + "::<" + e.errorName() + ">(" + e.activeOptions(l.Options) + ", " + strings.TrimSpace(take) + ", " + e.lockTest(l.Options.Until, views) + ")"
+	acquire := method + "::<" + e.errorName() + ">(" + e.activeOptions(l.Options) + ", " + strconv.Itoa(len(takes)) + ", " + strings.TrimSpace(take) + ", " + e.lockTest(l.Options.Until, views) + ")"
 	if e.usesTasks {
 		if e.async {
 			acquire += ".await"

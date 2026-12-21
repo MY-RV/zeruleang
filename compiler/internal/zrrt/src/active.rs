@@ -1,22 +1,34 @@
 //! Un permiso manual conserva los destinos, no el vector local de Group.
 //! Cada pieza comparte la adquisición y su contador de préstamos con
 //! WordPermit. No se prolonga ninguna referencia al devolver un [lock].
-use super::{condition, task, Acquired, Acquisition, Group, GroupPermit, LockKey, LockOptions, LockToken, Mode, Target, WordPermit, TOKENS};
+use super::{condition, task, Acquired, Acquisition, Group, GroupPermit, LockKey, LockOptions, LockToken, Mode, Target, WordPermit, BUSY, TOKENS};
 use crate::wait::{block, Deadline, TIMEOUT};
 use std::cell::OnceCell;
 use std::mem::ManuallyDrop;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 
 #[derive(Clone, Copy)]
 pub struct Options<'a> {
     options: LockOptions<'a>,
     deadline: Deadline,
+    // Presente si no poder entrar solo significa reintentar el grupo.
+    // Atómico para que las opciones puedan cruzar un await.
+    busy: Option<&'a AtomicBool>,
 }
 
 impl<'a> Options<'a> {
     pub fn new(options: LockOptions<'a>, timeout: Option<i128>) -> Self {
-        Self { options, deadline: Deadline::new(timeout) }
+        Self { options, deadline: Deadline::new(timeout), busy: None }
+    }
+
+    fn attempt<'b>(self, busy: &'b AtomicBool) -> Options<'b> where 'a: 'b {
+        if self.options.immediate {
+            return self;
+        }
+        let options = LockOptions { immediate: true, ..self.options };
+        Options { options, deadline: self.deadline, busy: Some(busy) }
     }
 }
 
@@ -171,7 +183,11 @@ impl<'a> LockKey<'a> {
             opts.deadline.check()?;
             permit
         } else {
-            group.acquire_until(opts.deadline, condition).await?
+            group.acquire_until(opts.deadline, condition).await.inspect_err(|&msg| {
+                if let Some(busy) = opts.busy.filter(|_| msg == BUSY) {
+                    busy.store(true, Relaxed);
+                }
+            })?
         };
         let mut batch = Batch::new(opts);
         // La vida de los destinos viene de las llaves originales. La del
@@ -191,6 +207,33 @@ impl<'a> LockKey<'a> {
     }
 }
 
+// Como std::lock de C++: solo se espera con las manos vacías. Si otro
+// destino está ocupado, se suelta todo y se vuelve a empezar por ese. Así
+// dos tareas que piden lo mismo en otro orden no se traban entre sí.
+fn take_all<'a, E: From<String>>(
+    opts: Options<'_>, count: usize,
+    take: &mut impl FnMut(usize, Options<'_>) -> Result<ActiveLock<'a>, E>,
+) -> Result<Batch<'a>, E> {
+    let busy = AtomicBool::new(false);
+    let mut first = 0;
+    'retry: loop {
+        let mut batch = Batch::new(opts);
+        for k in 0..count {
+            let i = (first + k) % count;
+            busy.store(false, Relaxed);
+            match take(i, if k == 0 { opts } else { opts.attempt(&busy) }) {
+                Ok(active) => batch.adopt(active).map_err(String::from)?,
+                Err(_) if busy.load(Relaxed) => {
+                    first = i;
+                    continue 'retry;
+                }
+                Err(err) => return Err(err),
+            }
+        }
+        return Ok(batch);
+    }
+}
+
 // La condición se prueba una sola vez, después de adoptar todo el grupo.
 // No conservar Rc ni permisos entre una prueba falsa y el siguiente sondeo.
 enum Probe<'a> {
@@ -199,11 +242,12 @@ enum Probe<'a> {
 }
 
 fn probe<'a, E: From<String>>(
-    opts: Options<'_>, take: &mut impl FnMut(Options<'_>) -> Result<Batch<'a>, E>,
+    opts: Options<'_>, count: usize,
+    take: &mut impl FnMut(usize, Options<'_>) -> Result<ActiveLock<'a>, E>,
     test: &mut impl FnMut(&condition::View<'_, '_>) -> bool,
 ) -> Result<Probe<'a>, E> {
     opts.deadline.check().map_err(String::from)?;
-    let mut batch = take(opts)?;
+    let mut batch = take_all(opts, count, take)?;
     opts.deadline.check().map_err(String::from)?;
     let enter = test(&condition::View(&batch.__zr_permit()));
     opts.deadline.check().map_err(String::from)?;
@@ -218,11 +262,12 @@ fn probe<'a, E: From<String>>(
 }
 
 pub async fn dynamic_async<'a, E: From<String>>(
-    opts: Options<'_>, mut take: impl FnMut(Options<'_>) -> Result<Batch<'a>, E>,
+    opts: Options<'_>, count: usize,
+    mut take: impl FnMut(usize, Options<'_>) -> Result<ActiveLock<'a>, E>,
     mut test: impl FnMut(&condition::View<'_, '_>) -> bool,
 ) -> Result<Batch<'a>, E> {
     loop {
-        let targets = match probe(opts, &mut take, &mut test)? {
+        let targets = match probe(opts, count, &mut take, &mut test)? {
             Probe::Ready(batch) => return Ok(batch),
             Probe::Retry(targets) => targets,
         };
@@ -235,10 +280,11 @@ pub async fn dynamic_async<'a, E: From<String>>(
 }
 
 pub fn dynamic<'a, E: From<String>>(
-    opts: Options<'_>, take: impl FnMut(Options<'_>) -> Result<Batch<'a>, E>,
+    opts: Options<'_>, count: usize,
+    take: impl FnMut(usize, Options<'_>) -> Result<ActiveLock<'a>, E>,
     test: impl FnMut(&condition::View<'_, '_>) -> bool,
 ) -> Result<Batch<'a>, E> {
-    block(dynamic_async(opts, take, test))
+    block(dynamic_async(opts, count, take, test))
 }
 
 #[cfg(test)]
@@ -281,18 +327,13 @@ mod tests {
             token: Some(guard.__zr_token()), ..Default::default()
         }, Some(0));
         let keys = LockKey::__zr_keys(vec![a.clone(), b.clone()]);
-        let take = |o: Options<'_>| {
-            let mut batch = Batch::new(o);
-            batch.adopt(keys.__zr_manual(o, |_| true)?)?;
-            Ok(batch)
-        };
-        assert!(dynamic::<String>(opts, take, |_| false).is_err());
+        let take = |_, o: Options<'_>| keys.__zr_manual(o, |_| true).map_err(String::from);
+        assert!(dynamic(opts, 1, take, |_| false).is_err());
         assert!(catch_unwind(AssertUnwindSafe(|| {
-            let _ = dynamic::<String>(opts, take, |_| panic!("falló la condición"));
+            let _ = dynamic(opts, 1, take, |_| panic!("falló la condición"));
         })).is_err());
-        assert!(dynamic::<String>(opts, |o| {
-            let _first = take(o)?;
-            Err("falló el segundo".to_owned())
+        assert!(dynamic(opts, 2, |i, o| {
+            if i == 0 { take(i, o) } else { Err("falló el segundo".to_owned()) }
         }, |_| true).is_err());
         assert!(x.__zr_write().__zr_lock().is_err());
         assert_eq!(initial.1, b.word().version());
@@ -300,5 +341,38 @@ mod tests {
         drop(guard);
         assert_ne!(initial.0, a.word().version());
         assert!(y.__zr_write().__zr_lock().is_ok());
+    }
+
+    // Cada orden toma el primero a la vez que el otro. Sin soltar para
+    // reintentar, una de las dos recibiría siempre un deadlock.
+    #[test]
+    fn crossed_groups_back_off() {
+        let x = Ref::__zr_new(0);
+        let y = Ref::__zr_new(0);
+        let gate = std::sync::Barrier::new(2);
+        let run = |refs: [&Ref<i32>; 2]| {
+            let keys = refs.map(|r| LockKey::__zr_keys(vec![r.__zr_write().__zr_target()]));
+            let mut met = false;
+            let opts = Options::new(LockOptions::default(), None);
+            for _ in 0..500 {
+                let batch = dynamic::<String>(opts, 2, |i, o| {
+                    let taken = keys[i].__zr_manual(o, |_| true).map_err(String::from);
+                    if !met {
+                        met = true;
+                        gate.wait();
+                    }
+                    taken
+                }, |_| true).unwrap();
+                let permit = batch.__zr_permit();
+                *refs[0].__zr_write().__zr_get_mut(&permit) += 1;
+                *refs[1].__zr_write().__zr_get_mut(&permit) += 1;
+            }
+        };
+        std::thread::scope(|s| {
+            s.spawn(|| run([&x, &y]));
+            s.spawn(|| run([&y, &x]));
+        });
+        assert_eq!(*x.__zr_read().__zr_lock().unwrap().__zr_get(), 1000);
+        assert_eq!(*y.__zr_read().__zr_lock().unwrap().__zr_get(), 1000);
     }
 }

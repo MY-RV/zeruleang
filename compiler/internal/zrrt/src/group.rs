@@ -74,6 +74,8 @@ impl LockToken {
     }
 }
 
+const BUSY: &str = "candado ocupado";
+
 #[derive(Clone)]
 enum Word<'a> {
     Shared(&'a LockWord, u64),
@@ -362,7 +364,7 @@ impl<'a> Group<'a> {
                     t.word(), t.mode, waited == Some(i), Some(route),
                 )? else {
                     return if self.options.immediate {
-                        Err("candado ocupado")
+                        Err(BUSY)
                     } else {
                         Ok(Some(i))
                     };

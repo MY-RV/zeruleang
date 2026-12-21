@@ -121,97 +121,87 @@ fn zr_main() {
             '__zr_acquire_2: {
                 let __zr_custom_3 = &(x);
                 let __zr_custom_4 = &(z);
-                let __zr_batch_6 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: None }, None), |__zr_options_5| {
-                    let mut __zr_batch_6 = ::zrrt::refs::Batch::new(__zr_options_5);
-                    __zr_batch_6.adopt(__zr_custom_3.__zr_lock(__zr_options_5)?).map_err(::std::string::String::from)?;
-                    __zr_batch_6.adopt(__zr_custom_4.__zr_lock2(__zr_options_5)?).map_err(::std::string::String::from)?;
-                    ::std::result::Result::Ok(__zr_batch_6)
+                let __zr_batch_7 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: None }, None), 2, |__zr_index_5, __zr_options_6| match __zr_index_5 {
+                    0 => __zr_custom_3.__zr_lock(__zr_options_6),
+                    _ => __zr_custom_4.__zr_lock2(__zr_options_6),
                 }, |_| true) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_2 ::std::result::Result::Err(err) };
-                let __zr_permit_7 = __zr_batch_6.__zr_permit();
-                let __zr_permit_7_body = __zr_permit_7.__zr_body();
+                let __zr_permit_8 = __zr_batch_7.__zr_permit();
+                let __zr_permit_8_body = __zr_permit_8.__zr_body();
                 ::std::result::Result::<_, ZrError>::Ok({
-                    '__zr_blk_8: {
+                    '__zr_blk_9: {
                         println!("no entra");
                     }
                 })
             }
         })) {
-            Ok(__zr_tmp_9) => __zr_tmp_9,
-            Err(__zr_tmp_10) => {
-                let mut e = crate::zr_rt::caught_error(__zr_tmp_10);
+            Ok(__zr_tmp_10) => __zr_tmp_10,
+            Err(__zr_tmp_11) => {
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_11);
                 ::std::result::Result::<_, ZrError>::Ok({
-                    '__zr_blk_8: {
+                    '__zr_blk_9: {
                     }
                 })
             },
         }
     }).err();
-    let _: Option<ZrError> = ('__zr_acquire_11: {
-        let __zr_custom_12 = &(x);
-        let __zr_batch_14 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: true, poisoned_error: false, token: None }, None), |__zr_options_13| {
-            let mut __zr_batch_14 = ::zrrt::refs::Batch::new(__zr_options_13);
-            __zr_batch_14.adopt(__zr_custom_12.__zr_lock(__zr_options_13)?).map_err(::std::string::String::from)?;
-            ::std::result::Result::Ok(__zr_batch_14)
-        }, |_| true) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_11 ::std::result::Result::Err(err) };
-        let __zr_permit_15 = __zr_batch_14.__zr_permit();
-        let __zr_permit_15_body = __zr_permit_15.__zr_body();
+    let _: Option<ZrError> = ('__zr_acquire_12: {
+        let __zr_custom_13 = &(x);
+        let __zr_batch_16 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: true, poisoned_error: false, token: None }, None), 1, |_, __zr_options_15| __zr_custom_13.__zr_lock(__zr_options_15), |_| true) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_12 ::std::result::Result::Err(err) };
+        let __zr_permit_17 = __zr_batch_16.__zr_permit();
+        let __zr_permit_17_body = __zr_permit_17.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
-            '__zr_blk_16: {
+            '__zr_blk_18: {
                 println!("retirado");
             }
         })
     }).err();
     println!("{}", {
-        let mut __zr_targets_17 = ::std::vec![];
-        __zr_targets_17.push(::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_addr((&raw const x.n).cast_mut())).addr()));
-        ::zrrt::refs::LockKey::__zr_keys(__zr_targets_17).__zr_any_poisoned()
+        let mut __zr_targets_19 = ::std::vec![];
+        __zr_targets_19.push(::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_addr((&raw const x.n).cast_mut())).addr()));
+        ::zrrt::refs::LockKey::__zr_keys(__zr_targets_19).__zr_any_poisoned()
     });
-    let _: Option<ZrError> = ('__zr_acquire_18: {
-        let __zr_address_19 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_addr((&raw const y.n).cast_mut())).addr());
-        let __zr_group_20 = ::zrrt::refs::Group::new(::std::vec![__zr_address_19]);
-        let __zr_permit_21 = match __zr_group_20.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_18 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
-        let __zr_permit_21_body = __zr_permit_21.__zr_body();
+    let _: Option<ZrError> = ('__zr_acquire_20: {
+        let __zr_address_21 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_addr((&raw const y.n).cast_mut())).addr());
+        let __zr_group_22 = ::zrrt::refs::Group::new(::std::vec![__zr_address_21]);
+        let __zr_permit_23 = match __zr_group_22.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_20 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
+        let __zr_permit_23_body = __zr_permit_23.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
-            '__zr_blk_22: {
-                let err: Option<ZrError> = ('__zr_acquire_23: {
-                    let __zr_port_25 = &(r);
-                    let __zr_port_25 = __zr_port_25.__zr_write();
-                    let __zr_custom_26 = &(x);
-                    let __zr_custom_27 = &(y);
-                    let __zr_keys_28 = ::zrrt::refs::LockKey::__zr_keys(::std::vec![__zr_port_25.__zr_target()]);
-                    let __zr_batch_30 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: true, poisoned_error: false, token: None }, None), |__zr_options_29| {
-                        let mut __zr_batch_30 = ::zrrt::refs::Batch::new(__zr_options_29);
-                        __zr_batch_30.adopt(__zr_keys_28.__zr_manual(__zr_options_29, |_| true).map_err(::std::string::String::from)?).map_err(::std::string::String::from)?;
-                        __zr_batch_30.adopt(__zr_custom_26.__zr_lock(__zr_options_29)?).map_err(::std::string::String::from)?;
-                        __zr_batch_30.adopt(__zr_custom_27.__zr_lock(__zr_options_29)?).map_err(::std::string::String::from)?;
-                        ::std::result::Result::Ok(__zr_batch_30)
-                    }, |_| true) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_23 ::std::result::Result::Err(err) };
-                    let __zr_permit_31 = __zr_batch_30.__zr_permit();
-                    let __zr_locked_24 = &mut *__zr_port_25.__zr_get_mut(&__zr_permit_31);
-                    let __zr_permit_31_body = __zr_permit_31.__zr_body();
+            '__zr_blk_24: {
+                let err: Option<ZrError> = ('__zr_acquire_25: {
+                    let __zr_port_27 = &(r);
+                    let __zr_port_27 = __zr_port_27.__zr_write();
+                    let __zr_custom_28 = &(x);
+                    let __zr_custom_29 = &(y);
+                    let __zr_keys_33 = ::zrrt::refs::LockKey::__zr_keys(::std::vec![__zr_port_27.__zr_target()]);
+                    let __zr_batch_32 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: true, poisoned_error: false, token: None }, None), 3, |__zr_index_30, __zr_options_31| match __zr_index_30 {
+                        0 => __zr_keys_33.__zr_manual(__zr_options_31, |_| true).map_err(|msg| ZrError::from(::std::string::String::from(msg))),
+                        1 => __zr_custom_28.__zr_lock(__zr_options_31),
+                        _ => __zr_custom_29.__zr_lock(__zr_options_31),
+                    }, |_| true) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_25 ::std::result::Result::Err(err) };
+                    let __zr_permit_34 = __zr_batch_32.__zr_permit();
+                    let __zr_locked_26 = &mut *__zr_port_27.__zr_get_mut(&__zr_permit_34);
+                    let __zr_permit_34_body = __zr_permit_34.__zr_body();
                     ::std::result::Result::<_, ZrError>::Ok({
-                        '__zr_blk_32: {
+                        '__zr_blk_35: {
                             println!("no entra");
                         }
                     })
                 }).err();
                 println!("{}", (err).is_some());
-                let _: Option<ZrError> = ('__zr_acquire_33: {
-                    let __zr_custom_34 = &(x);
-                    let __zr_port_36 = &(r);
-                    let __zr_port_36 = __zr_port_36.__zr_read();
-                    let __zr_keys_37 = ::zrrt::refs::LockKey::__zr_keys(::std::vec![__zr_port_36.__zr_target()]);
-                    let __zr_batch_39 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: true, poisoned_error: false, token: None }, None), |__zr_options_38| {
-                        let mut __zr_batch_39 = ::zrrt::refs::Batch::new(__zr_options_38);
-                        __zr_batch_39.adopt(__zr_keys_37.__zr_manual(__zr_options_38, |_| true).map_err(::std::string::String::from)?).map_err(::std::string::String::from)?;
-                        __zr_batch_39.adopt(__zr_custom_34.__zr_lock(__zr_options_38)?).map_err(::std::string::String::from)?;
-                        ::std::result::Result::Ok(__zr_batch_39)
-                    }, |_| true) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_33 ::std::result::Result::Err(err) };
-                    let __zr_permit_40 = __zr_batch_39.__zr_permit();
-                    let __zr_locked_35 = &*__zr_port_36.__zr_get(&__zr_permit_40);
-                    let __zr_permit_40_body = __zr_permit_40.__zr_body();
+                let _: Option<ZrError> = ('__zr_acquire_36: {
+                    let __zr_custom_37 = &(x);
+                    let __zr_port_39 = &(r);
+                    let __zr_port_39 = __zr_port_39.__zr_read();
+                    let __zr_keys_43 = ::zrrt::refs::LockKey::__zr_keys(::std::vec![__zr_port_39.__zr_target()]);
+                    let __zr_batch_42 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: true, poisoned_error: false, token: None }, None), 2, |__zr_index_40, __zr_options_41| match __zr_index_40 {
+                        0 => __zr_keys_43.__zr_manual(__zr_options_41, |_| true).map_err(|msg| ZrError::from(::std::string::String::from(msg))),
+                        _ => __zr_custom_37.__zr_lock(__zr_options_41),
+                    }, |_| true) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_36 ::std::result::Result::Err(err) };
+                    let __zr_permit_44 = __zr_batch_42.__zr_permit();
+                    let __zr_locked_38 = &*__zr_port_39.__zr_get(&__zr_permit_44);
+                    let __zr_permit_44_body = __zr_permit_44.__zr_body();
                     ::std::result::Result::<_, ZrError>::Ok({
-                        '__zr_blk_41: {
+                        '__zr_blk_45: {
                             println!("libres");
                         }
                     })
@@ -219,47 +209,43 @@ fn zr_main() {
             }
         })
     }).err();
-    let _: Option<ZrError> = ('__zr_acquire_42: {
-        let __zr_port_44 = &(r);
-        let __zr_port_44 = __zr_port_44.__zr_write();
-        let __zr_custom_45 = &(x);
-        let __zr_custom_46 = &(y);
-        let __zr_keys_47 = ::zrrt::refs::LockKey::__zr_keys(::std::vec![__zr_port_44.__zr_target()]);
-        let __zr_batch_49 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: None }, Some((crate::zr_rt::Time::new((0i128) * 1000000i128)).ticks())), |__zr_options_48| {
-            let mut __zr_batch_49 = ::zrrt::refs::Batch::new(__zr_options_48);
-            __zr_batch_49.adopt(__zr_keys_47.__zr_manual(__zr_options_48, |_| true).map_err(::std::string::String::from)?).map_err(::std::string::String::from)?;
-            __zr_batch_49.adopt(__zr_custom_45.__zr_lock(__zr_options_48)?).map_err(::std::string::String::from)?;
-            __zr_batch_49.adopt(__zr_custom_46.__zr_lock(__zr_options_48)?).map_err(::std::string::String::from)?;
-            ::std::result::Result::Ok(__zr_batch_49)
-        }, |__zr_view_50| {
-            let __zr_locked_43 = &*__zr_view_50.__zr_get(__zr_port_44.__zr_read());
-            x.n + y.n > (*__zr_locked_43)
-        }) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_42 ::std::result::Result::Err(err) };
-        let __zr_permit_51 = __zr_batch_49.__zr_permit();
-        let __zr_locked_43 = &mut *__zr_port_44.__zr_get_mut(&__zr_permit_51);
-        let __zr_permit_51_body = __zr_permit_51.__zr_body();
+    let _: Option<ZrError> = ('__zr_acquire_46: {
+        let __zr_port_48 = &(r);
+        let __zr_port_48 = __zr_port_48.__zr_write();
+        let __zr_custom_49 = &(x);
+        let __zr_custom_50 = &(y);
+        let __zr_keys_54 = ::zrrt::refs::LockKey::__zr_keys(::std::vec![__zr_port_48.__zr_target()]);
+        let __zr_batch_53 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: None }, Some((crate::zr_rt::Time::new((0i128) * 1000000i128)).ticks())), 3, |__zr_index_51, __zr_options_52| match __zr_index_51 {
+            0 => __zr_keys_54.__zr_manual(__zr_options_52, |_| true).map_err(|msg| ZrError::from(::std::string::String::from(msg))),
+            1 => __zr_custom_49.__zr_lock(__zr_options_52),
+            _ => __zr_custom_50.__zr_lock(__zr_options_52),
+        }, |__zr_view_55| {
+            let __zr_locked_47 = &*__zr_view_55.__zr_get(__zr_port_48.__zr_read());
+            x.n + y.n > (*__zr_locked_47)
+        }) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_46 ::std::result::Result::Err(err) };
+        let __zr_permit_56 = __zr_batch_53.__zr_permit();
+        let __zr_locked_47 = &mut *__zr_port_48.__zr_get_mut(&__zr_permit_56);
+        let __zr_permit_56_body = __zr_permit_56.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
-            '__zr_blk_52: {
-                (*__zr_locked_43) += x.n + y.n;
-                println!("{}", (*__zr_locked_43));
+            '__zr_blk_57: {
+                (*__zr_locked_47) += x.n + y.n;
+                println!("{}", (*__zr_locked_47));
             }
         })
     }).err();
-    let fallo: Option<ZrError> = ('__zr_acquire_53: {
-        let __zr_custom_54 = &(x);
-        let __zr_custom_55 = &(y);
-        let __zr_batch_57 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: None }, Some((crate::zr_rt::Time::new((0i128) * 1000000i128)).ticks())), |__zr_options_56| {
-            let mut __zr_batch_57 = ::zrrt::refs::Batch::new(__zr_options_56);
-            __zr_batch_57.adopt(__zr_custom_54.__zr_lock(__zr_options_56)?).map_err(::std::string::String::from)?;
-            __zr_batch_57.adopt(__zr_custom_55.__zr_lock(__zr_options_56)?).map_err(::std::string::String::from)?;
-            ::std::result::Result::Ok(__zr_batch_57)
-        }, |__zr_view_58| {
+    let fallo: Option<ZrError> = ('__zr_acquire_58: {
+        let __zr_custom_59 = &(x);
+        let __zr_custom_60 = &(y);
+        let __zr_batch_63 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: None }, Some((crate::zr_rt::Time::new((0i128) * 1000000i128)).ticks())), 2, |__zr_index_61, __zr_options_62| match __zr_index_61 {
+            0 => __zr_custom_59.__zr_lock(__zr_options_62),
+            _ => __zr_custom_60.__zr_lock(__zr_options_62),
+        }, |__zr_view_64| {
             x.n == y.n
-        }) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_53 ::std::result::Result::Err(err) };
-        let __zr_permit_59 = __zr_batch_57.__zr_permit();
-        let __zr_permit_59_body = __zr_permit_59.__zr_body();
+        }) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_58 ::std::result::Result::Err(err) };
+        let __zr_permit_65 = __zr_batch_63.__zr_permit();
+        let __zr_permit_65_body = __zr_permit_65.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
-            '__zr_blk_60: {
+            '__zr_blk_66: {
                 println!("no entra");
             }
         })

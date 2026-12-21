@@ -116,15 +116,11 @@ impl __ZrMustLock for Par {
 fn tomar<__zr_tmp_4: __ZrMustLock + ?Sized>(portilla: &__zr_tmp_4) {
     let err: Option<ZrError> = ('__zr_acquire_5: {
         let __zr_custom_6 = &(portilla);
-        let __zr_batch_8 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: None }, None), |__zr_options_7| {
-            let mut __zr_batch_8 = ::zrrt::refs::Batch::new(__zr_options_7);
-            __zr_batch_8.adopt(__zr_custom_6.__zr_contract_protocol(__zr_options_7)?).map_err(::std::string::String::from)?;
-            ::std::result::Result::Ok(__zr_batch_8)
-        }, |_| true) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_5 ::std::result::Result::Err(err) };
-        let __zr_permit_9 = __zr_batch_8.__zr_permit();
-        let __zr_permit_9_body = __zr_permit_9.__zr_body();
+        let __zr_batch_9 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: None }, None), 1, |_, __zr_options_8| __zr_custom_6.__zr_contract_protocol(__zr_options_8), |_| true) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_5 ::std::result::Result::Err(err) };
+        let __zr_permit_10 = __zr_batch_9.__zr_permit();
+        let __zr_permit_10_body = __zr_permit_10.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
-            '__zr_blk_10: {
+            '__zr_blk_11: {
                 println!("portilla");
             }
         })
@@ -141,17 +137,13 @@ fn zr_main() {
     tomar(&(*(r).__zr_write()));
     let mut p: Par = Par { a: 2, b: 3 };
     let __zr_local = ::zrrt::lock::__zr_local(&p);
-    let _: Option<ZrError> = ('__zr_acquire_11: {
-        let __zr_custom_12 = &(p);
-        let __zr_batch_14 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: None }, None), |__zr_options_13| {
-            let mut __zr_batch_14 = ::zrrt::refs::Batch::new(__zr_options_13);
-            __zr_batch_14.adopt(__zr_custom_12.__zr_lock(__zr_options_13)?).map_err(::std::string::String::from)?;
-            ::std::result::Result::Ok(__zr_batch_14)
-        }, |_| true) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_11 ::std::result::Result::Err(err) };
-        let __zr_permit_15 = __zr_batch_14.__zr_permit();
-        let __zr_permit_15_body = __zr_permit_15.__zr_body();
+    let _: Option<ZrError> = ('__zr_acquire_12: {
+        let __zr_custom_13 = &(p);
+        let __zr_batch_16 = match ::zrrt::refs::dynamic::<ZrError>(::zrrt::refs::Options::new(::zrrt::refs::LockOptions { immediate: false, poisoned_error: false, token: None }, None), 1, |_, __zr_options_15| __zr_custom_13.__zr_lock(__zr_options_15), |_| true) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(err) => break '__zr_acquire_12 ::std::result::Result::Err(err) };
+        let __zr_permit_17 = __zr_batch_16.__zr_permit();
+        let __zr_permit_17_body = __zr_permit_17.__zr_body();
         ::std::result::Result::<_, ZrError>::Ok({
-            '__zr_blk_16: {
+            '__zr_blk_18: {
                 p.a += p.b;
                 println!("{}", p.a);
             }
