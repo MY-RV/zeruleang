@@ -5,14 +5,38 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
+func builtinDispose(t ir.Type) bool {
+	return t != nil && (t.Kind() == ir.KOwner || t.Kind() == ir.KArray && !ir.IsFixedArray(t))
+}
+
+// También en ?.dispose() el cierre consume el dueño, sin copiarlo al reusarlo.
+func (c *checker) disposeReceiver(x ir.Expr, pos syntax.Pos, deferred bool) ir.Expr {
+	if x.Type().Kind() == ir.KArray {
+		if view, _ := c.viewOf(x); view != nil {
+			c.errf(pos, "es una vista; dispose necesita el dueño del array")
+			return x
+		}
+	}
+	v, _ := place(x)
+	if v != nil && (v.IsView || v.Borrowed || v.Param && v.Mode != "*" || indexed(x) || v.Type.Kind() == ir.KRef) {
+		c.errf(pos, "dispose necesita el dueño; entrega el valor con * o sácalo de su contenedor")
+		return x
+	}
+	if deferred && v != nil {
+		return x
+	}
+	return c.consume(x, transferPurpose{kind: moveDispose}, pos)
+}
+
 // Record possible implicit cleanups now, and check their effects after the
 // whole-program wait analysis has resolved calls (including callbacks).
 type cleanupSite struct {
-	fn     *ir.Func
-	erased ir.Type
-	pos    syntax.Pos
-	block  *ir.Block
-	owner  *ir.Func
+	fn        *ir.Func
+	erased    ir.Type
+	pos       syntax.Pos
+	block     *ir.Block
+	owner     *ir.Func
+	container bool
 }
 
 func (c *checker) recordCleanup(t ir.Type, pos syntax.Pos) {
@@ -76,12 +100,22 @@ func (c *checker) checkAutomaticCleanups(bindings map[ir.Type][]ir.Type, waits m
 		}
 	}
 	reported := map[syntax.Pos]bool{}
+	// La reserva y la variable que recibe el valor pueden registrar la
+	// misma limpieza en dos columnas de la declaración.
+	containers := map[int]syntax.Pos{}
 	for len(pending) > 0 {
 		site := pending[len(pending)-1]
 		pending = pending[:len(pending)-1]
 		if site.fn != nil {
 			_, receipt := site.fn.Ret.(*ir.Async)
-			if (receipt || waits[site.fn]) && !reported[site.pos] {
+			if !receipt && !waits[site.fn] {
+				continue
+			}
+			if site.container {
+				if p, ok := containers[site.pos.Line]; !ok || site.pos.Col < p.Col {
+					containers[site.pos.Line] = site.pos
+				}
+			} else if !reported[site.pos] {
 				reported[site.pos] = true
 				c.errf(site.pos, "[dispose] no puede esperar en la limpieza automática; llama dispose() antes de salir")
 			}
@@ -96,11 +130,15 @@ func (c *checker) checkAutomaticCleanups(bindings map[ir.Type][]ir.Type, waits m
 			probe.recordCleanup(t, site.pos)
 		}
 		for found := range probe.autoCleanups {
+			found.container = found.container || site.container
 			if !c.autoCleanups[found] {
 				c.autoCleanups[found] = true
 				pending = append(pending, found)
 			}
 		}
+	}
+	for _, pos := range containers {
+		c.errf(pos, "[dispose] no puede esperar al soltar los valores de un array o del dueño de mem.create")
 	}
 }
 
@@ -144,6 +182,10 @@ func (c *checker) recordPlaceCleanup(t ir.Type, pos syntax.Pos, place fieldPlace
 		}
 		active[t] = true
 		defer delete(active, t)
+		if !site.container && builtinDispose(t) {
+			site.container = true
+			defer func() { site.container = false }()
+		}
 		switch t := t.(type) {
 		case *ir.TypeParam, *ir.Interface:
 			remember(nil, t)
@@ -168,6 +210,8 @@ func (c *checker) recordPlaceCleanup(t ir.Type, pos syntax.Pos, place fieldPlace
 			}
 		case *ir.Optional:
 			record(t.Elem, p)
+		case *ir.Owner:
+			record(t.Elem, fieldPlace{})
 		case *ir.Array:
 			record(t.Elem, fieldPlace{})
 		case *ir.Tuple:

@@ -1,0 +1,22 @@
+import { Atomic } from "zr:sync"
+
+struct Contador { valor: Atomic<u8> }
+
+sumar<T: Integer>(a: Atomic<T>, n: T): T => a.add(n, { order: "relaxed" })
+actualizar(c: Contador) {
+  c.valor.set(255, { order: "release" })
+  stdo.line(sumar(c.valor, 1u8))
+  stdo.line(c.valor.get({ order: "acquire" }))
+  stdo.line(c.valor.change((0, 5), { order: "acqrel" }))
+  stdo.line(c.valor.change((0, 9), { order: "release" }))
+  stdo.line(c.valor.get())
+}
+
+main() {
+  valor := Atomic<u8>:new(1)
+  fijo! := Contador { valor: valor }
+  actualizar(fijo)
+  a := Atomic<i8>:new(127)
+  stdo.line(a.add(1, { order: "seqcst" }))
+  stdo.line(a.get({ order: "relaxed" }))
+}

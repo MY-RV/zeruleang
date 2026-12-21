@@ -49,6 +49,8 @@ const (
 	KArrayLength
 	KTime
 	KPointer
+	KMem
+	KOwner
 )
 
 // Type es un tipo de zerulean o un largo usado como argumento genérico.
@@ -173,7 +175,7 @@ func isCopy(t Type, contained bool) bool {
 	if en, ok := t.(*Enum); ok {
 		return !en.Disposable
 	}
-	return t.Kind() == KTextUnit || t == Bool || t == Rune || IsNumeric(t)
+	return t == Mem || t.Kind() == KTextUnit || t == Bool || t == Rune || IsNumeric(t)
 }
 
 // Bits: tamaño de un entero.
@@ -427,10 +429,10 @@ func IsCloneable(t Type) bool {
 		}
 		seen[t] = true
 		switch t := t.(type) {
-		case *Yield:
+		case *Yield, *Owner:
 			return false
 		case *Result:
-			return !ContainsRustType(t.Elem)
+			return !ContainsRustType(t.Elem) && check(t.Elem)
 		case *Function:
 			return false
 		case *Array:
@@ -438,7 +440,7 @@ func IsCloneable(t Type) bool {
 		case *Optional:
 			return check(t.Elem)
 		case *Struct:
-			if t.RustPath != "" {
+			if IsAtomic(t) || t.RustPath != "" {
 				return false
 			}
 			for _, f := range t.Fields {

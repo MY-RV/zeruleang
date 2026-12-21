@@ -27,6 +27,11 @@ type TypeListMethod struct {
 	Implementations []*Func // aligned with the members of the list
 }
 
+// Cada programa conserva sus propias firmas de métodos de Integer.
+func IntegerList() *TypeList {
+	return &TypeList{Name: "Integer", Members: []Type{I8, I16, I32, I64, U8, U16, U32, U64, Usize}}
+}
+
 func (l *TypeList) Contains(t Type) bool {
 	for _, member := range l.Members {
 		if member == t {

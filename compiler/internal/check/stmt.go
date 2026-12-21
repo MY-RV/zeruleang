@@ -532,7 +532,9 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		}
 	}
 	if vi == nil {
-		if c.funcs[id.Name] != nil {
+		if c.languageName(id) == "mem" {
+			c.errf(id.Pos, "mem es una instancia inmutable; no se reasigna")
+		} else if c.funcs[id.Name] != nil {
 			c.errf(id.Pos, "%s es una función; no se le asigna", id.Name)
 		} else {
 			c.errf(id.Pos, "%s no existe; para declararla usa %s := …", id.Name, id.Name)

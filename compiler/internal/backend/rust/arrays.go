@@ -368,6 +368,12 @@ func (e *emitter) iterableCallback(arg ir.Expr) string {
 	mode := ""
 	if ft.Mode == "&" {
 		mode = "&"
+		// Sin la caja, Rust deduce FnMut del cuerpo; Box lo fijaría antes como Fn.
+		if arrow, ok := arg.(*ir.Arrow); ok && !ir.AwaitableValue(arg) {
+			if closure, boxed := strings.CutPrefix(e.expr(arrow, owned), "::std::boxed::Box::new("); boxed {
+				return "&mut (" + closure
+			}
+		}
 	}
 	return e.argument(arg, &ir.Var{Type: ft, Mode: mode})
 }

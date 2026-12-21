@@ -17,7 +17,14 @@ func PointerOf(elem Type) *Pointer {
 
 type Address struct{ X Expr }
 
-func (a *Address) Type() Type { return PointerOf(a.X.Type()) }
+func (a *Address) Type() Type { return AddressType(a.X.Type()) }
+
+func AddressType(t Type) Type {
+	if owner, ok := t.(*Owner); ok {
+		t = owner.Elem
+	}
+	return PointerOf(t)
+}
 
 type Deref struct{ X Expr }
 

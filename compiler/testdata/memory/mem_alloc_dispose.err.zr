@@ -1,0 +1,6 @@
+struct Remoto {}
+Remoto.[dispose](): Async<i32> => async { return 1 }
+main() {
+  _lista := mem.alloc<Remoto>(2, { map: (i) => Remoto {} }) // ERROR: [dispose] no puede esperar
+  _valor := mem.tryCreate(Remoto {}) // ERROR: [dispose] no puede esperar
+}

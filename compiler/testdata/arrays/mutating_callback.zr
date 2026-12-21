@@ -1,0 +1,14 @@
+// La función puede cambiar lo de afuera mientras recorre el arreglo.
+main() {
+  c := 0
+  ys := [1, 2].map((n) => { c += 1; return n + c })
+  stdo.line("{ys[1]} {c}")
+  fijo: i32[2] = [4, 5]
+  zs := fijo.map((n) => { c += 1; return n + c })
+  stdo.line("{zs[1]} {c}")
+  par := [1, 2, 3].filter((n) => { c += 1; return n > 1 })
+  stdo.line("{par.len()} {c}")
+  f: &(n: i32) => i32 = (n) => { c += n; return c }
+  ws := [1].map(f)
+  stdo.line(ws[0])
+}

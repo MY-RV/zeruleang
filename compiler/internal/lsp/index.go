@@ -59,6 +59,7 @@ type index struct {
 	primitives map[string]*symbol
 	native     map[*symbol]map[string]*symbol
 	timeTypes  map[string]*symbol
+	atomic     *symbol
 }
 
 func buildIndex(a driver.Analysis) *index {
@@ -72,6 +73,7 @@ func buildIndex(a driver.Analysis) *index {
 	x.primitives["error"] = &symbol{name: "error", signature: "error(message: text): Error", ret: err}
 	putMethod(x.native, err, "errmsg", &symbol{name: "errmsg", signature: "errmsg(): text", ret: x.primitives["text"]})
 	x.timeTypes = x.timeBuiltins()
+	x.atomic = &symbol{name: "Atomic", signature: "Atomic<T>", docs: "Valor atómico de `zr:sync`. Admite bool, Integer y @T. Se mueve y no se clona."}
 	files := a.Files
 	if a.Prelude != nil {
 		files = append(slices.Clone(files), a.Prelude)
@@ -133,13 +135,17 @@ func buildIndex(a driver.Analysis) *index {
 			fi := x.byAST[f]
 			for _, imp := range f.Imports {
 				other := x.byAST[imp.Target]
-				standard := imp.Path == "zr:time"
+				standard := imp.Path == "zr:time" || imp.Path == "zr:sync"
 				if imp.Extend || other == nil && !standard {
 					continue
 				}
 				for _, n := range imp.Names {
 					var s *symbol
-					if standard {
+					if imp.Path == "zr:sync" {
+						if n.Name == "Atomic" {
+							s = x.atomic
+						}
+					} else if standard {
 						s = x.timeTypes[n.Name]
 					} else {
 						s = other.global.get(n.Name)
@@ -412,7 +418,11 @@ func (x *index) typeSymbol(fi *fileIndex, t *syntax.TypeExpr, e *environment) *s
 		}
 		return s
 	}
-	return x.namedType(fi, t.Name, e)
+	s := x.namedType(fi, t.Name, e)
+	if s == x.atomic && len(t.Args) == 1 {
+		return x.atomicType(fi, t.Args[0], e)
+	}
+	return s
 }
 func (x *index) member(fi *fileIndex, owner *symbol, name string) *symbol {
 	owner = valueType(owner)
@@ -732,6 +742,9 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		for _, t := range n.Args {
 			x.walkType(fi, t, e)
 		}
+		if v == x.atomic && len(n.Args) == 1 {
+			return x.atomicType(fi, n.Args[0], e)
+		}
 		return v
 	case *syntax.Binary:
 		a := x.expr(fi, n.X, e)
@@ -1009,6 +1022,8 @@ func typeText(t *syntax.TypeExpr) string {
 	}
 	s := t.Name
 	switch {
+	case t.Pointer != nil:
+		s = "@" + typeText(t.Pointer)
 	case t.Ref != nil:
 		s = "ref " + typeText(t.Ref)
 	case t.Elem != nil:

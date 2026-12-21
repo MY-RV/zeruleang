@@ -1,0 +1,37 @@
+struct Recurso { id: i32 }
+Recurso.[dispose]() { stdo.line("suelta {id}") }
+pasar<T>(valor: *T): T => valor
+
+main() {
+  sistema := mem
+  n := sistema.create(5)
+  p: @i32 = @n
+  otro := pasar(n)
+  q := @otro
+  unsafe {
+    p@ += 2
+    stdo.line(q@)
+  }
+  otro.dispose()
+
+  construir := () => mem.create("inferencia")
+  texto := construir()
+  direccion: @text = @texto
+  unsafe { stdo.line(direccion@) }
+  texto.dispose()
+
+  r := mem.create(Recurso { id: 1 })
+  movido := r // WARNING: solo renombra r
+  movido.dispose()
+  {
+    automatico := zr.mem.create(Recurso { id: 2 })
+    stdo.line("antes")
+  }
+  {
+    enFallo := mem.create(Recurso { id: 3 })
+    raise "fallo"
+  } rescue(e) { stdo.line(e) }
+  tarde := mem.create(Recurso { id: 4 })
+  defer tarde.dispose()
+  stdo.line("fin")
+}

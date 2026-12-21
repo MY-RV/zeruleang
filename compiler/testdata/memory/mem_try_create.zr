@@ -1,0 +1,15 @@
+struct Dato { texto: text }
+Dato.[dispose]() { stdo.line("suelta {texto}") }
+
+main() {
+  dato := mem.tryCreate(Dato { texto: "uno" })
+  if dato != nil {
+    p: @Dato = @dato
+    unsafe { stdo.line(p@.texto) }
+    dato.dispose()
+  }
+  segundo := mem.tryCreate(Dato { texto: "dos" })
+  segundo?.dispose()
+  ultimo := mem.tryCreate(Dato { texto: "tres" })
+  stdo.line("fin")
+}

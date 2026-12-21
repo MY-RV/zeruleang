@@ -95,6 +95,12 @@ func (e *emitter) awaitableReference(x *ir.FuncRef) string {
 	return "(::std::boxed::Box::new(async move |" + e.awaitableParameters(x.T.Params, ps) + "| { " + call + " }) as " + e.awaitableBox(x.T, x.T.Mode, false, true) + ")"
 }
 
+// Una tarea con un préstamo del atómico usa la cola local. Ejecutar ese
+// futuro hasta el final aquí impediría que el trabajador atendiese al emisor.
+func (e *emitter) suspendInvoke(x *ir.Invoke) bool {
+	return e.async && e.generatorSink == "" && (x.AwaitableSend || x.AtomicWait)
+}
+
 func (e *emitter) awaitableInvoke(fun string, args []string, mode string, checked, suspend bool) string {
 	method := "call"
 	switch mode {

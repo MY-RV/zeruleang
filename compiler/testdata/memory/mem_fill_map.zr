@@ -1,0 +1,26 @@
+main() {
+  ceros := mem.alloc<i32>(10, { fill: 0 })
+  dobles := mem.alloc<usize>(4, { map: (i) => i * 2 })
+  vacio := mem.alloc<i32>(8)
+  stdo.line("{ceros.len()} {ceros[9]} {dobles[3]} {vacio.len()} {vacio.cap()}")
+  palabras := mem.tryAlloc<text>(2, { fill: "a" })
+  if palabras != nil {
+    palabras[0].push("b")
+    stdo.line("{palabras[0]} {palabras[1]}")
+  }
+  base := 3usize
+  otros := mem.tryAlloc<usize>(2, { map: (i) => i + base })
+  if otros != nil { stdo.line(otros[1]) }
+  llamadas := 0usize
+  numeros := mem.alloc<usize>(3, { map: (i) => {
+    llamadas += 1
+    return llamadas + i
+  } })
+  stdo.line("{numeros[2]} {llamadas}")
+  opciones := ({ fill: 9 })
+  conOpciones := mem.alloc<i32>(1, opciones)
+  stdo.line(conOpciones[0])
+  numero := 7
+  ptrs := mem.alloc<@i32>(2, { fill: @numero })
+  unsafe { stdo.line(ptrs[1]@) }
+}

@@ -1,0 +1,16 @@
+import { Atomic } from "zr:sync"
+
+esperar(a: Atomic<i32>) { a.waitWhileEq(0) }
+
+main() {
+  a := Atomic<i32>:new(0)
+  a.waitWhileEq(true) // ERROR: esperaba i32, llegó bool
+  a.waitWhileEq(0, { order: "release" }) // ERROR: waitWhileEq no admite el orden
+  compartido := ref(Atomic<i32>:new(0))
+  compartido.waitWhileEq(0) // ERROR: un acceso compartido no puede esperar
+  p := ref(0)
+  lock(p) { a.waitWhileEq(0) } // ERROR: dentro de lock nada puede esperar
+  lock(p) { esperar(a) } // ERROR: dentro de lock nada puede esperar
+  t := Async:until(() => { a.waitWhileEq(0); return true }) // ERROR: la condición de Async:until no puede esperar
+  t.wait()
+}

@@ -78,6 +78,7 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	ctx.explicit = elem != ir.Invalid
 	ctx.directTask = s.Call != nil
 	inner.taskReturn = ctx
+	inner.blockingThread = s.Thread
 	body := inner.block(bodySyntax)
 	inner.closeReturn(ctx)
 	inner.finishValue(ctx, body, elem, s.Pos, "la tarea puede terminar sin valor", true)
@@ -149,6 +150,10 @@ type clonedParameter struct {
 }
 
 func (c *checker) checkTaskClone(t ir.Type, pos syntax.Pos) bool {
+	if containsOwnedType(t, ir.IsAtomic) {
+		c.errf(pos, "un atómico no se clona; mueve el valor o lee el contenido con get()")
+		return false
+	}
 	if containsOwnedType(t, func(member ir.Type) bool {
 		if param, ok := member.(*ir.TypeParam); ok {
 			c.clonedParams[clonedParameter{c.cloneOwner, param}] = true
@@ -264,6 +269,8 @@ func threadTransfer(t ir.Type, seen map[ir.Type]bool, functions bool) bool {
 	case *ir.Async:
 		return threadTransfer(t.Elem, seen, functions)
 	case *ir.Result:
+		return threadTransfer(t.Elem, seen, functions)
+	case *ir.Owner:
 		return threadTransfer(t.Elem, seen, functions)
 	case *ir.Array:
 		return threadTransfer(t.Elem, seen, functions)

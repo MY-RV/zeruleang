@@ -44,11 +44,13 @@ func (c *checker) concreteFunctionReference(fn *ir.Func) *ir.Func {
 	return c.concreteFunction(fn)
 }
 
-// La firma genérica en Rust pide Clone. Los callbacks borrados y las
-// direcciones solo se duplican mediante sus operaciones explícitas.
+// La firma genérica en Rust pide Clone. No lo implementan los callbacks borrados,
+// las direcciones, los dueños de mem.create ni los atómicos.
 func needsConcreteCallableArgs(args []ir.Type) bool {
 	for _, arg := range args {
-		if containsOwnedType(arg, func(t ir.Type) bool { return t.Kind() == ir.KFunction || t.Kind() == ir.KPointer }) {
+		if containsOwnedType(arg, func(t ir.Type) bool {
+			return t.Kind() == ir.KFunction || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || ir.IsAtomic(t)
+		}) {
 			return true
 		}
 	}
@@ -140,6 +142,8 @@ func freeTypeParams(types []ir.Type) []*ir.TypeParam {
 			visit(t.Elem)
 			visit(t.Len)
 		case *ir.Optional:
+			visit(t.Elem)
+		case *ir.Owner:
 			visit(t.Elem)
 		case *ir.Pointer:
 			visit(t.Elem)
@@ -389,6 +393,10 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 			break
 		}
 		t := args[i]
+		if tp == ir.Atomic.TypeParams[0] && t != ir.Invalid && t != ir.Bool && t.Kind() != ir.KPointer && !c.integerList.Admits(t) {
+			c.errf(p, "Atomic no admite %s; usa bool, un entero de 8 a 64 bits, usize o @T", t)
+			continue
+		}
 		if !ir.IsCloneable(t) && containsOwnedYield(t) {
 			c.errf(p, "todavía no: Yield como argumento genérico que exige copias; usa Yield<T> directamente en la firma")
 			continue
@@ -526,6 +534,10 @@ func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 		}
 	case *ir.Async:
 		if a, ok := actual.(*ir.Async); ok {
+			inferType(p.Elem, a.Elem, sub)
+		}
+	case *ir.Owner:
+		if a, ok := actual.(*ir.Owner); ok && a.Allocator == p.Allocator {
 			inferType(p.Elem, a.Elem, sub)
 		}
 	case *ir.Pointer:
@@ -913,6 +925,8 @@ func usesParamSeen(t ir.Type, p *ir.TypeParam, seen map[ir.Type]bool) bool {
 				return true
 			}
 		}
+	case *ir.Owner:
+		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Pointer:
 		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Array:

@@ -4,6 +4,24 @@
 //! `#![forbid(unsafe_code)]`. El código que siga punteros sueltos debe cumplir los contratos
 //! de seguridad documentados en [`owner::Ptr`].
 
+pub mod atomic;
+pub mod buffer;
 pub mod lock;
 pub mod owner;
 pub mod pointer;
+mod wait;
+
+/// Instancia sin estado del asignador global.
+#[derive(Clone, Copy)]
+pub struct System;
+pub const MEM: System = System;
+
+#[cfg(test)]
+thread_local! {
+    static FAIL_NEXT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+fn fail_reservation() -> bool {
+    FAIL_NEXT.with(|flag| flag.replace(false))
+}

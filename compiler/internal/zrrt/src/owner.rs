@@ -84,13 +84,41 @@ unsafe impl<T: Send> Send for Owned<T> {}
 // SAFETY: compartir el dueño solo presta `&T`. Seguir un puntero suelto exige su propio contrato.
 unsafe impl<T: Sync> Sync for Owned<T> {}
 
+impl crate::System {
+    pub fn create<T>(&self, value: T) -> Owned<T> {
+        Owned::new(value)
+    }
+
+    pub fn try_create<T>(&self, value: T) -> Option<Owned<T>> {
+        Owned::try_new(value)
+    }
+}
+
 impl<T> Owned<T> {
     pub fn new(value: T) -> Self {
-        let ptr = NonNull::new(Box::into_raw(Box::new(value))).unwrap();
-        Self {
+        Self::try_new(value).unwrap_or_else(|| handle_alloc_error(Layout::new::<T>()))
+    }
+
+    pub fn try_new(value: T) -> Option<Self> {
+        let layout = Layout::new::<T>();
+        let ptr = if layout.size() == 0 {
+            NonNull::dangling()
+        } else {
+            #[cfg(test)]
+            if crate::fail_reservation() {
+                return None;
+            }
+            // SAFETY: el layout es válido y no vacío. Si alloc devuelve un puntero
+            // nulo se sale con None y se destruye value sin haberlo movido.
+            NonNull::new(unsafe { alloc(layout) })?.cast::<T>()
+        };
+        // SAFETY: es una reserva exclusiva, alineada y del tamaño de T. Para
+        // tamaño cero basta el puntero no nulo y alineado de dangling.
+        unsafe { ptr.as_ptr().write(value) };
+        Some(Self {
             ptr,
             _own: PhantomData,
-        }
+        })
     }
 
     pub fn get(&self) -> &T {

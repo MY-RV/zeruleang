@@ -1,0 +1,25 @@
+struct Ficha { id: usize }
+Ficha.[dispose]() { stdo.line("suelta {id}") }
+
+hacer(i: usize): Ficha {
+  if i == 2 { raise "falló map" }
+  return Ficha { id: i }
+}
+
+main() {
+  {
+    fichas := mem.alloc<Ficha>(3, { map: (i) => Ficha { id: i + 10 } })
+    fichas.push(Ficha { id: 13 })
+    fichas.dispose()
+    stdo.line("cerrado")
+  }
+  {
+    pocas := mem.alloc<Ficha>(8)
+    pocas.push(Ficha { id: 20 }, Ficha { id: 21 })
+  }
+  {
+    parcial := mem.tryAlloc<Ficha>(5, { map: hacer })
+    stdo.line("inesperado")
+  } rescue(e) { stdo.line(e) }
+  relleno := mem.alloc<Ficha>(2, { fill: Ficha { id: 30 } })
+}

@@ -1,0 +1,9 @@
+import { Atomic } from "zr:sync"
+
+main() {
+  b := Atomic<bool>:new(false)
+  b.add(1) // ERROR: Atomic<bool> no tiene el método add
+  b.or(1) // ERROR: esperaba bool, llegó i32
+  b.and() // ERROR: and necesita un argumento
+  b.change(false, true) // ERROR: esperaba (bool, bool)
+}

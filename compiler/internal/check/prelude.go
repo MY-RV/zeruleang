@@ -8,7 +8,7 @@ import (
 )
 
 // Nombres del preludio: no se pueden declarar.
-var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Thread": true, "Result": true, "Error": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true, "Integer": true, "Box": true}
+var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Thread": true, "Result": true, "Error": true, "stdo": true, "stde": true, "stdi": true, "mem": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true, "Integer": true, "Box": true}
 
 // sourcePrelude comparte declaraciones y registra si el programa las usa.
 type sourcePrelude struct {
@@ -37,10 +37,6 @@ func (c *checker) namedStruct(name string) *ir.Struct {
 		return st
 	}
 	return nil
-}
-
-func preludeInteger() *ir.TypeList {
-	return &ir.TypeList{Name: "Integer", Members: []ir.Type{ir.I8, ir.I16, ir.I32, ir.I64, ir.U8, ir.U16, ir.U32, ir.U64, ir.Usize}}
 }
 
 func (c *checker) userName(name string) bool {

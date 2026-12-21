@@ -1,0 +1,14 @@
+import { Atomic } from "zr:sync"
+
+main() {
+  a := Atomic<bool>:new(false)
+  p := @a
+  lector := thread {
+    unsafe { p@.waitWhileEq(false) }
+  }
+  a.set(true)
+  a.wake()
+  err := lector.wait()
+  if err != nil { raise err }
+  stdo.line(a.get())
+}

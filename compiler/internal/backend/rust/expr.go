@@ -143,6 +143,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		code := "(" + e.expr(x.X, mode) + ")." + method + "().await"
 		return e.valueAdapt(code, x.Type(), c)
+	case *ir.AtomicCall:
+		return e.atomicCall(x, c)
 	case *ir.TimeCall:
 		return e.timeCall(x, c)
 	case *ir.TaskSleep:
@@ -227,7 +229,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			code = "(" + fun + ").call(" + callbackTuple(args) + ")"
 		}
 		if x.Waits {
-			code = e.awaitableInvoke(fun, args, x.Mode, x.Checked, e.async && e.generatorSink == "" && x.AwaitableSend)
+			code = e.awaitableInvoke(fun, args, x.Mode, x.Checked, e.suspendInvoke(x))
 		} else if x.Checked {
 			code = "crate::zr_rt::checked_arrow(" + e.expr(e.checkedCallOrigin(), natural) + ", || " + code + ")"
 		}
@@ -388,6 +390,17 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return "&(" + code + ")"
 		}
 		return "(" + code + ")"
+	case *ir.MemInstance:
+		return "::zrrt::MEM"
+	case *ir.MemCreate:
+		method := "create"
+		if x.Try {
+			method = "try_create"
+		}
+		code := e.expr(x.Receiver, natural) + "." + method + "(" + e.expr(x.Value, owned) + ")"
+		return e.valueAdapt(code, x.Type(), c)
+	case *ir.MemAlloc:
+		return e.memAlloc(x, c)
 	case *ir.ArrayNew:
 		return e.arrayNew(x, c)
 	case *ir.ArrayCall:

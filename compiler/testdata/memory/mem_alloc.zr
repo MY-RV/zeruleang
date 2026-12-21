@@ -1,0 +1,20 @@
+agregar(xs: &i32[]) { xs.push(10, 20, 30) }
+primero(xs: i32[]): i32 => xs[0]
+
+main() {
+  xs: i32[] = mem.alloc<i32>(2)
+  stdo.line("{xs.len()} {xs.cap()}")
+  { stdo.line(xs[0]) } rescue(e) { stdo.line(e) }
+  agregar(xs)
+  xs[1] += 1
+  stdo.line("{xs.len()} {primero(xs)} {xs[1]}")
+  stdo.line(xs.pop())
+  xs.dispose()
+  ys := mem.tryAlloc<text>(3)
+  if ys != nil {
+    stdo.line("{ys.cap()} {ys.len()}")
+    ys.push("hola")
+    stdo.line(ys[0])
+    ys.dispose()
+  }
+}

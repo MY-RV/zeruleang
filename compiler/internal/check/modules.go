@@ -33,7 +33,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	if preludeFile != nil {
 		files = append(slices.Clone(files), preludeFile)
 	}
-	integer := preludeInteger()
+	integer := ir.IntegerList()
 	prog.Error = preludeError()
 	prog.Interfaces = append(prog.Interfaces, prog.Error)
 	taskReturns := map[*ir.Func][]ir.Expr{}
@@ -222,18 +222,20 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	for _, file := range files {
 		c := cs[file]
 		for _, imp := range file.Imports {
-			isTime := imp.Path == timeModule
-			if strings.HasPrefix(imp.Path, "zr:") && !isTime {
+			standard := imp.Path == timeModule || imp.Path == syncModule
+			if strings.HasPrefix(imp.Path, "zr:") && !standard {
 				c.errf(imp.Pos, "módulo estándar desconocido %s; revisa el import", imp.Path)
 				continue
 			}
-			if imp.Extend || imp.Target == nil && !isTime {
+			if imp.Extend || imp.Target == nil && !standard {
 				continue
 			}
 			for _, name := range imp.Names {
 				d := declarations[imp.Target][name.Name]
-				if isTime {
+				if imp.Path == timeModule {
 					d = timeExport(name.Name)
+				} else if imp.Path == syncModule && name.Name == "Atomic" {
+					d = ir.Atomic
 				}
 				if d == nil {
 					c.errf(imp.Pos, "%s no existe en %s; revisa el nombre importado", name.Name, imp.Path)
@@ -891,6 +893,10 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 			if f := c.typeListMethod(tp, name); f != nil {
 				return f
 			}
+		}
+		if name == "dispose" && builtinDispose(owner) {
+			return &ir.Func{Name: "[dispose]", Owner: owner, Module: c.module, Vis: "pub", Ret: ir.Void,
+				Receiver: &ir.Var{Name: "this", Type: owner, Param: true, Mode: "*"}}
 		}
 		if f := iteratorBuiltinMethod(owner, name); f != nil {
 			return f

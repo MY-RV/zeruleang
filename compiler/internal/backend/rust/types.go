@@ -21,6 +21,9 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 	if f, ok := t.(*ir.Function); ok {
 		return e.functionObjectType(f, false)
 	}
+	if t == ir.Mem {
+		return "::zrrt::System"
+	}
 	if t == ir.Void || t == ir.Never {
 		return "()"
 	}
@@ -99,6 +102,8 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		return "&" + e.rustType(t, false)
 	}
 	switch t := t.(type) {
+	case *ir.Owner:
+		return "::zrrt::owner::Owned<" + e.rustType(t.Elem, false) + ">"
 	case *ir.Pointer:
 		return "::zrrt::pointer::Ptr<" + e.rustType(t.Elem, false) + ">"
 	case *ir.TimeType:

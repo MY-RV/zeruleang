@@ -385,6 +385,8 @@ func containsOwnedType(t ir.Type, matches func(ir.Type) bool) bool {
 			return true
 		}
 		switch t := t.(type) {
+		case *ir.Owner:
+			return visit(t.Elem)
 		case *ir.Array:
 			return visit(t.Elem)
 		case *ir.Result:

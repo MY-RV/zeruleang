@@ -89,6 +89,7 @@ type checker struct {
 	interfaces         map[string]*ir.Interface
 	errorType          *ir.Interface
 	integerList        *ir.TypeList
+	atomicMethods      map[string]*ir.Func
 	unionTypes         map[string]*ir.Union
 	concreteChanged    bool
 	visibleActive      map[ir.Type]bool

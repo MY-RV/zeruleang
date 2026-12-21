@@ -1,0 +1,8 @@
+import { Otra } from "zr:sync" // ERROR: Otra no existe en zr:sync
+import { Atomic as Celda } from "zr:sync"
+
+main() {
+  _ := Atomic<i32>:new(0) // ERROR: tipo desconocido Atomic
+  _ := Celda:new(0) // ERROR: Atomic necesita argumentos de tipo
+  _ := Celda<bool>:otra(false) // ERROR: Atomic<bool> no tiene la función asociada otra
+}

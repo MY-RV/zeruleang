@@ -116,6 +116,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 		return ir.Invalid
 	case *syntax.Ident:
+		if e.Name == "mem" && c.languageName(e) == "mem" {
+			return ir.Mem
+		}
 		if d := c.constants[e.Name]; d != nil {
 			if d.Value == nil && c.constantDecls[d] != nil {
 				c.resolveConstant(d)
@@ -170,6 +173,12 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			if f.Optional {
 				return c.optionalCallHint(e, f, explicit)
 			}
+			if f.Associated && f.Name == "new" {
+				if te := c.atomicOwner(f.X); te != nil && len(te.Args) == 1 {
+					probe := *c
+					return probe.resolveType(te)
+				}
+			}
 			if t := c.timeCallHint(f); t != nil {
 				return t
 			}
@@ -199,6 +208,14 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 					fn = c.method(c.ownerType(id.Name), f.Name, true)
 				}
 			} else if st := sharedContent(c.typeHint(f.X)); st != ir.Invalid {
+				if builtinFamilyOf(st) == builtinMem {
+					return c.memHint(e, f, st, explicit)
+				}
+				if ir.IsAtomic(st) {
+					if t := c.atomicResult(st, f.Name); t != nil {
+						return t
+					}
+				}
 				family, method := lookupBuiltinMethod(st, f.Name)
 				if family.isArray() {
 					return method.result(st)
@@ -308,6 +325,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return st
 		}
 	case *syntax.Selector:
+		if e.Name == "mem" && c.languageName(e) == "mem" {
+			return ir.Mem
+		}
 		if e.Optional {
 			t := c.typeHint(e.X)
 			if o, ok := t.(*ir.Optional); ok {
@@ -358,7 +378,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		return ir.TupleOf(ts...)
 	case *syntax.AddressExpr:
 		if t := c.typeHint(e.X); t != ir.Invalid {
-			return ir.PointerOf(t)
+			return ir.AddressType(t)
 		}
 	case *syntax.DerefExpr:
 		if t, ok := c.typeHint(e.X).(*ir.Pointer); ok {

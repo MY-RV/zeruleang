@@ -184,6 +184,10 @@ func callbackFlows(p *Program) callbackGroups {
 					fixed[v] = true
 				}
 				fixed[f] = true
+			case *MemAlloc:
+				if n.Map != nil {
+					used[n.Map] = true
+				}
 			case *IterableCall:
 				// The builtin drives this callback through the blocking bridge.
 				if isFunction(n.Arg) {

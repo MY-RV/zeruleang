@@ -1,0 +1,9 @@
+struct Accion { hacer: () => i32 }
+main() {
+  _a := mem.alloc<i32>(2, { fill: "a" }) // ERROR: esperaba i32
+  _b := mem.alloc<i32>(2, { fill: 1, map: (i) => 2 }) // ERROR: una sola opción
+  _c := mem.alloc<Accion>(2, { fill: Accion { hacer: () => 1 } }) // ERROR: fill necesita elementos que se puedan clonar
+  _d := mem.alloc<i32>(2, { map: (i: i32) => i }) // ERROR: map necesita una función que reciba usize
+  _e := mem.tryAlloc<i32>(2, { map: (i) => "mal" }) // ERROR: esperaba i32
+  _f := mem.tryAlloc<i32>(2, { map: 4 }) // ERROR: map necesita una función
+}

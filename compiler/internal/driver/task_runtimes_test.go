@@ -45,6 +45,9 @@ func taskRuntimes(t *testing.T, test func(*testing.T, string)) {
 func TestTaskAndYieldRuntimes(t *testing.T) {
 	taskRuntimes(t, func(t *testing.T, runtime string) {
 		for _, name := range []string{
+			"concurrency/atomic_wait",
+			"concurrency/atomic_wake",
+			"concurrency/atomic_wake_all",
 			"concurrency/local",
 			"concurrency/local_replaced",
 			"concurrency/task_transfer",

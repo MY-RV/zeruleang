@@ -1,0 +1,38 @@
+import { Atomic } from "zr:sync"
+
+struct Caja { n: Atomic<i32> }
+struct Dato { n: i32 }
+
+tomar(a: *Atomic<i32>) { a.get() }
+copiar(a: Atomic<i32>) { tomar(a) } // ERROR: un atómico no se clona
+
+main() {
+  _ := Atomic<i128>:new(0) // ERROR: Atomic no admite i128
+  _ := Atomic<u128>:new(0) // ERROR: Atomic no admite u128
+  _ := Atomic<isize>:new(0) // ERROR: Atomic no admite isize
+  _ := Atomic<f32>:new(0.0) // ERROR: Atomic no admite f32
+  _ := Atomic<f64>:new(0.0) // ERROR: Atomic no admite f64
+  _ := Atomic<rune>:new('a') // ERROR: Atomic no admite rune
+  _ := Atomic<text>:new("a") // ERROR: Atomic no admite text
+  _ := Atomic<Dato>:new(Dato { n: 1 }) // ERROR: Atomic no admite Dato
+  _ := Atomic<i32[]>:new([1]) // ERROR: Atomic no admite i32[]
+  _ := Atomic<i32> {} // ERROR: Atomic es opaco
+  _ := Atomic<i32>:new(false) // ERROR: esperaba i32, llegó bool
+  n := Atomic<i32>:new(0)
+  n.get({ order: "release" }) // ERROR: get no admite el orden "release"
+  n.get({ order: "acqrel" }) // ERROR: get no admite el orden "acqrel"
+  n.set(1, { order: "acquire" }) // ERROR: set no admite el orden "acquire"
+  n.set(1, { order: "acqrel" }) // ERROR: set no admite el orden "acqrel"
+  n.change((1, 2), { order: "consume" }) // ERROR: orden desconocido "consume"
+  n.add(1, { order: 1 }) // ERROR: order necesita un literal de texto
+  n.add(1, { otro: "relaxed" }) // ERROR: opción desconocida otro
+  n.get({ order: "acquire", order: "relaxed" }) // ERROR: opción order repetida
+  n.set(false) // ERROR: esperaba i32, llegó bool
+  n.change((1, false)) // ERROR: esperaba i32, llegó bool
+  n.and(true) // ERROR: Atomic<i32> no tiene el método and
+  n.or(false) // ERROR: Atomic<i32> no tiene el método or
+  _ := clone n // ERROR: un atómico no se clona
+  caja := Caja { n: n }
+  _ := clone caja // ERROR: un atómico no se clona
+  n.get() // ERROR: se movió
+}

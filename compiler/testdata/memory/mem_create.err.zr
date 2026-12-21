@@ -1,0 +1,25 @@
+main() {
+  n := mem.create(5)
+  _copia := clone n // ERROR: el dueño de mem.create no se puede clonar
+  p := @n
+  stdo.line(p@) // ERROR: una dirección solo se sigue dentro de un bloque unsafe
+  _valor := n.get() // ERROR: el dueño de mem.create no tiene el método get
+  n.dispose()
+  n.dispose() // ERROR: n ya no tiene valor
+  anterior := mem.create("a")
+  otro := anterior // WARNING: solo renombra anterior
+  _viejo := @anterior // ERROR: anterior ya no tiene valor
+  otro.dispose()
+  _sin := mem.create() // ERROR: create pide un valor
+  _con := mem.create(1, { allocator: mem }) // ERROR: create pide un valor
+  mem = mem // ERROR: mem es una instancia inmutable
+  mem := 1 // ERROR: mem es del preludio
+}
+
+#[local]
+struct Local { n: i32 }
+trasladar() {
+  dato := mem.create(Local { n: 3 })
+  tarea := thread { dato.dispose(); return 1 } // ERROR: valor de mem.create llega al tipo Local marcado #[local]
+  tarea.wait()
+}

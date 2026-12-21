@@ -479,6 +479,7 @@ type FuncRef struct {
 func (e *FuncRef) Type() Type { return e.T }
 
 type Invoke struct {
+	AtomicWait    bool // la espera debe poder ceder incluso con un futuro local
 	AwaitableSend bool
 	Waits         bool
 	Checked       bool

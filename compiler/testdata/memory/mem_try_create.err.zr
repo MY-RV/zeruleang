@@ -1,0 +1,9 @@
+main() {
+  n := mem.tryCreate(5)
+  n.dispose() // ERROR: no tiene el método dispose
+  if n != nil {
+    n.dispose()
+    n.dispose() // ERROR: n ya no tiene valor
+  }
+  _mal := mem.tryCreate(1, 2) // ERROR: tryCreate pide un valor
+}

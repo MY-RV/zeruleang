@@ -1,0 +1,11 @@
+import { Atomic } from "zr:sync"
+
+main() {
+  n := 1
+  b := true
+  p := Atomic<@i32>:new(@n)
+  p.add(1) // ERROR: Atomic<@i32> no tiene el método add
+  p.or(true) // ERROR: Atomic<@i32> no tiene el método or
+  p.set(@b) // ERROR: esperaba @i32, llegó @bool
+  p.waitWhileEq(@b) // ERROR: esperaba @i32, llegó @bool
+}

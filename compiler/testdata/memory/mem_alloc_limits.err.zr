@@ -1,0 +1,6 @@
+main() {
+  _negativo := mem.alloc<i32>(-1) // ERROR: no cabe en usize
+  _grande := mem.tryAlloc<i32>(18446744073709551616usize) // ERROR: no cabe en usize
+  cantidad := 2
+  _conSigno := mem.tryAlloc<i32>(cantidad) // ERROR: esperaba usize
+}

@@ -1,0 +1,16 @@
+vista(xs: i32[]) {
+  xs.dispose() // ERROR: dispose necesita el dueño
+}
+main() {
+  _a := mem.alloc(1) // ERROR: usa mem.alloc<T>(n)
+  _b := mem.alloc<i32>() // ERROR: usa mem.alloc<T>(n)
+  _c := mem.tryAlloc<i32>("tres") // ERROR: esperaba usize
+  _d := mem.alloc<i32>(3, { allocator: mem }) // ERROR: no tiene la opción allocator
+  posible := mem.tryAlloc<i32>(1)
+  posible?.dispose()
+  posible?.dispose() // ERROR: posible ya no tiene valor
+  xs := mem.alloc<i32>(1)
+  xs.dispose()
+  xs.dispose() // ERROR: xs ya no tiene valor
+  stdo.line(xs.len()) // ERROR: xs ya no tiene valor
+}

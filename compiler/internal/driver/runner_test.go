@@ -61,6 +61,20 @@ func TestRebuildAfterChange(t *testing.T) {
 	}
 }
 
+func TestZrrtMemory(t *testing.T) {
+	for _, expr := range []string{"mem.create(1)", "mem.tryCreate(1)", "mem.alloc<i32>(2)", "mem.tryAlloc<i32>(2)"} {
+		t.Run(expr, func(t *testing.T) {
+			out, err := compileSource("mem.zr", "main() { x := "+expr+" }", Options{Runtime: "std"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !out.NeedsZrrt {
+				t.Fatalf("%s necesita zrrt incluso sin tomar direcciones", expr)
+			}
+		})
+	}
+}
+
 func TestZrrtTransportLocal(t *testing.T) {
 	entry := filepath.Join(t.TempDir(), "main.zr")
 	const source = "main() { stdo.line(42) }\n"
@@ -106,7 +120,7 @@ func TestZrrtTransportLocal(t *testing.T) {
 	apply()
 	assertCargoFile(t, runner, filepath.Join(dir, "Cargo.toml"), toml)
 	assertCargoFile(t, runner, filepath.Join(dir, "src", "main.rs"), emission.Code)
-	for _, name := range []string{"Cargo.toml", "src/lib.rs", "src/owner.rs", "src/lock.rs", "src/pointer.rs"} {
+	for _, name := range []string{"Cargo.toml", "src/lib.rs", "src/owner.rs", "src/buffer.rs", "src/lock.rs", "src/pointer.rs", "src/atomic.rs", "src/wait.rs"} {
 		want, err := zrrt.Files.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
@@ -187,7 +201,7 @@ func TestZrrtTransportPrunesOldTree(t *testing.T) {
 			if _, err := os.Lstat(filepath.Dir(oldOwner)); !os.IsNotExist(err) {
 				t.Fatalf("quedó el módulo obsoleto %s: %v", oldOwner, err)
 			}
-			for _, name := range []string{"owner.rs", "lock.rs", "pointer.rs"} {
+			for _, name := range []string{"owner.rs", "buffer.rs", "lock.rs", "pointer.rs", "atomic.rs", "wait.rs"} {
 				want, err := zrrt.Files.ReadFile("src/" + name)
 				if err != nil {
 					t.Fatal(err)

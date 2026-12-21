@@ -66,6 +66,7 @@ func InferWaits(p *Program) {
 			}
 		}
 	}
+	callbacks.markAtomicWaits()
 }
 func FuncWaits(f *Func) bool {
 	if f.Origin != nil {
@@ -205,6 +206,8 @@ func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
 					waits = true
 				}
 			}
+		case *AtomicCall:
+			waits = waits || x.Name == "waitWhileEq" && (!x.Blocking || invokes != nil)
 		case *TaskJoin:
 			waits = true
 		case *ReadLine:

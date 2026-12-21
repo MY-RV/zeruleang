@@ -20,6 +20,7 @@ const (
 	builtinIterable
 	builtinAsync
 	builtinTime
+	builtinMem
 )
 
 type builtinType func(ir.Type) ir.Type
@@ -274,6 +275,9 @@ func constraintBuiltinMethod(owner ir.Type, constraint ir.Constraint, name strin
 }
 
 func builtinFamilyOf(owner ir.Type) builtinFamily {
+	if owner == ir.Mem {
+		return builtinMem
+	}
 	if owner == ir.Time {
 		return builtinTime
 	}
@@ -328,4 +332,31 @@ func (m builtinMethod) numberSignature(owner ir.Type, name string) *ir.Func {
 		fn.Params = append(fn.Params, &ir.Var{Name: "other", Type: param(owner), Param: true})
 	}
 	return fn
+}
+
+// Los métodos del asignador calculan el resultado con el tipo del valor
+// entregado (create) o con el argumento de tipo explícito (alloc).
+type memMethod struct{ array, try bool }
+
+var builtinMemMethods = map[string]memMethod{
+	"create":    {},
+	"tryCreate": {try: true},
+	"alloc":     {array: true},
+	"tryAlloc":  {array: true, try: true},
+}
+
+func (m memMethod) result(receiver, elem ir.Type) ir.Type {
+	if elem == nil || elem == ir.Invalid {
+		return ir.Invalid
+	}
+	var t ir.Type
+	if m.array {
+		t = ir.ArrayOf(elem)
+	} else {
+		t = ir.OwnerOf(receiver, elem)
+	}
+	if m.try {
+		return ir.OptionalOf(t)
+	}
+	return t
 }

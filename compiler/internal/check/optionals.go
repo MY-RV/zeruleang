@@ -39,7 +39,11 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 	defer func() { c.loans = c.loans[:loanCount] }()
 	switch mode {
 	case "*":
-		x = c.consume(x, callArgument(sel.Name), sel.Pos)
+		if sel.Name == "dispose" && builtinDispose(o.Elem) {
+			x = c.disposeReceiver(x, sel.Pos, false)
+		} else {
+			x = c.consume(x, callArgument(sel.Name), sel.Pos)
+		}
 	case "&":
 		if root(x) != nil {
 			c.mutable(&ir.Unwrap{X: x}, sel.Pos)

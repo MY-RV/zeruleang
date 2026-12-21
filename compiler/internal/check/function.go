@@ -47,6 +47,7 @@ type functionContext struct {
 	ownArrow         bool
 	escaping         map[string]bool
 	taskReturn       *blockReturn
+	blockingThread   bool // main y el cuerpo de thread tienen un hilo propio
 	taskReceiptWaits map[taskReceipt]bool
 	yieldElem        ir.Type
 	refPrelude       []ir.Stmt
@@ -77,6 +78,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.functionContext = functionContext{
 		bodyContext:      newBodyContext(&scope{vars: map[string]*varInfo{}}, newFlowState()),
 		fn:               fn,
+		blockingThread:   fn == c.entry,
 		escaping:         escaping,
 		cloneOwner:       fn,
 		depth:            c.depth,

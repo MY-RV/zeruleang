@@ -73,6 +73,9 @@ func (e *emitter) sharedValue(a *ir.SharedAccess, c ctx) string {
 func (e *emitter) refSupport() {
 	e.runtimeLines(refRuntime)
 	e.runtimeLines(lockRuntime)
+	if e.usesAtomic {
+		e.line("impl<T: ::zrrt::atomic::Value> SharedValue for ::zrrt::atomic::Atomic<T> { type Storage = Leaf<Self>; }")
+	}
 	if e.needsZrrt {
 		e.line("impl<T> SharedValue for ::zrrt::pointer::Ptr<T> { type Storage = Leaf<Self>; }")
 	}

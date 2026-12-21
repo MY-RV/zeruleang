@@ -182,7 +182,7 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 		for _, capture := range a.Captures {
 			name := e.fresh("arrow_capture")
 			value := e.expr(capture.Value, owned)
-			sendValues = append(sendValues, "let "+name+" = ("+value+").clone();")
+			sendValues = append(sendValues, "let "+name+" = "+e.clonePlace(value, capture.Value.Type())+";")
 			e.captureNames[capture.Var] = name
 			e.captureOwned[capture.Var] = true
 		}

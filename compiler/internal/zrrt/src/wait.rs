@@ -1,0 +1,188 @@
+//! La misma condición sirve para la espera bloqueante y la que suspende
+//! solo la tarea. El registro es de un solo uso, incluso si el valor no cambió.
+
+use crate::lock::{register, Registration};
+
+fn prepare<'a, T>(target: &'a T, equal: &mut impl FnMut() -> bool) -> Option<Registration<'a>> {
+    if !equal() {
+        return None;
+    }
+    // Si el aviso se adelantó al registro, la segunda lectura ve el cambio.
+    // Desde el registro, Signal conserva el aviso aunque aún no durmamos.
+    let registration = register(target);
+    equal().then_some(registration)
+}
+
+pub(crate) fn while_eq<T>(target: &T, mut equal: impl FnMut() -> bool) {
+    while let Some(registration) = prepare(target, &mut equal) {
+        registration.wait();
+    }
+}
+
+pub(crate) async fn while_eq_async<T>(target: &T, mut equal: impl FnMut() -> bool) {
+    while let Some(registration) = prepare(target, &mut equal) {
+        registration.wait_async().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{atomic::Atomic, lock::waiting};
+    use std::future::Future;
+    use std::sync::atomic::{AtomicUsize, Ordering::*};
+    use std::sync::{Arc, Barrier};
+    use std::task::{Context, Wake, Waker};
+    use std::thread;
+
+    // Frenar justo después de la primera o segunda lectura. Para la tarea,
+    // el aviso ya se dio antes de que el futuro pueda devolver Pending.
+    #[test]
+    fn cambio_antes_del_registro_o_antes_de_dormir() {
+        for task in [false, true] {
+            for pause_at in [1, 2] {
+                let gate = Barrier::new(2);
+                let value = Atomic::new(false);
+                thread::scope(|scope| {
+                    scope.spawn(|| {
+                        let mut reads = 0;
+                        let equal = || {
+                            let old = value.get(Relaxed);
+                            reads += 1;
+                            if reads == pause_at {
+                                gate.wait();
+                                gate.wait();
+                            }
+                            !old
+                        };
+                        if task {
+                            let mut future = std::pin::pin!(while_eq_async(&value, equal));
+                            let mut cx = Context::from_waker(Waker::noop());
+                            assert!(future.as_mut().poll(&mut cx).is_ready());
+                        } else {
+                            while_eq(&value, equal);
+                        }
+                    });
+                    gate.wait();
+                    value.set(true, Relaxed);
+                    value.wake();
+                    gate.wait();
+                });
+                assert_eq!(waiting(&value), 0);
+            }
+        }
+    }
+
+    #[test]
+    fn un_aviso_por_lector_y_luego_todos() {
+        const READERS: usize = 6;
+        const ROUNDS: usize = 500;
+        let value = Atomic::new(0usize);
+        let gate = Barrier::new(READERS + 1);
+        thread::scope(|scope| {
+            for _ in 0..READERS {
+                scope.spawn(|| {
+                    for round in 0..ROUNDS {
+                        let mut reads = 0;
+                        while_eq(&value, || {
+                            let old = value.get(Acquire);
+                            reads += 1;
+                            if reads == 2 {
+                                gate.wait();
+                            }
+                            old == round
+                        });
+                        assert_eq!(value.get(Acquire), round + 1);
+                        gate.wait();
+                    }
+                });
+            }
+            for round in 0..ROUNDS {
+                gate.wait();
+                value.set(round + 1, Release);
+                value.wake();
+                assert_eq!(waiting(&value), READERS - 1);
+                value.wake();
+                assert_eq!(waiting(&value), READERS - 2);
+                value.wake_all();
+                assert_eq!(waiting(&value), 0);
+                gate.wait();
+            }
+        });
+    }
+
+    #[test]
+    fn un_panico_en_la_segunda_lectura_retira_el_registro() {
+        let target = 0u8;
+        let result = std::panic::catch_unwind(|| {
+            while_eq(&target, || {
+                assert_eq!(waiting(&target), 0);
+                true
+            });
+        });
+        assert!(result.is_err());
+        assert_eq!(waiting(&target), 0);
+    }
+
+    #[derive(Default)]
+    struct Counter(AtomicUsize);
+
+    impl Wake for Counter {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, Relaxed);
+        }
+    }
+
+    // Se ejecuta con el Waker de std y con Notify al activar la feature tokio.
+    #[test]
+    fn cancelar_recomprobar_y_despertar_tareas() {
+        let value = Atomic::new(false);
+        let other = Atomic::new(false);
+        let count = Arc::<Counter>::default();
+        let waker = Waker::from(count.clone());
+        let mut cx = Context::from_waker(&waker);
+        let mut cancelled = Box::pin(value.wait_while_eq_async(false, SeqCst));
+        let mut first = Box::pin(value.wait_while_eq_async(false, SeqCst));
+        let mut second = Box::pin(value.wait_while_eq_async(false, SeqCst));
+        assert!(cancelled.as_mut().poll(&mut cx).is_pending());
+        assert!(first.as_mut().poll(&mut cx).is_pending());
+        assert!(second.as_mut().poll(&mut cx).is_pending());
+        drop(cancelled);
+        assert_eq!(waiting(&value), 2);
+        other.wake_all();
+        assert_eq!(count.0.load(Relaxed), 0);
+        value.wake();
+        assert_eq!(count.0.load(Relaxed), 1);
+        assert!(first.as_mut().poll(&mut cx).is_pending());
+        assert_eq!(waiting(&value), 2);
+        value.set(true, SeqCst);
+        value.wake_all();
+        assert_eq!(count.0.load(Relaxed), 3);
+        assert!(first.as_mut().poll(&mut cx).is_ready());
+        assert!(second.as_mut().poll(&mut cx).is_ready());
+        assert_eq!(waiting(&value), 0);
+    }
+
+    // El aviso elige al registro más antiguo. Si ese no llega a dormir, le toca al siguiente.
+    #[test]
+    fn un_aviso_sin_usar_pasa_al_siguiente() {
+        let value = Atomic::new(false);
+        let count = Arc::<Counter>::default();
+        let waker = Waker::from(count.clone());
+        let mut cx = Context::from_waker(&waker);
+        let unused = register(&value);
+        let mut cancelled = Box::pin(value.wait_while_eq_async(false, SeqCst));
+        let mut asleep = Box::pin(value.wait_while_eq_async(false, SeqCst));
+        assert!(cancelled.as_mut().poll(&mut cx).is_pending());
+        assert!(asleep.as_mut().poll(&mut cx).is_pending());
+        value.set(true, SeqCst);
+        value.wake();
+        assert_eq!(count.0.load(Relaxed), 0);
+        drop(unused);
+        assert_eq!(count.0.load(Relaxed), 1);
+        drop(cancelled);
+        assert_eq!(count.0.load(Relaxed), 2);
+        assert!(asleep.as_mut().poll(&mut cx).is_ready());
+        assert_eq!(waiting(&value), 0);
+    }
+}

@@ -1,6 +1,9 @@
 package lsp
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import (
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
 
 // Short Spanish reference excerpts paraphrased from language/v0.md, sections
 // 2-15. Kept in Go so the installed binary needs no checkout or network access.
@@ -138,4 +141,31 @@ func (x *index) timeBuiltins() map[string]*symbol {
 		"Instant":  moment("Instant", "Momento de un reloj monótono. Se importa de `zr:time`."),
 		"DateTime": moment("DateTime", "Momento del reloj de pared en UTC. Se importa de `zr:time`."),
 	}
+}
+
+func (x *index) atomicType(fi *fileIndex, arg *syntax.TypeExpr, env *environment) *symbol {
+	t := typeText(arg)
+	elem := x.typeSymbol(fi, arg, env)
+	name := "Atomic<" + t + ">"
+	a := &symbol{name: name, signature: name, docs: x.atomic.docs, fields: map[string]*symbol{}}
+	a.fields["new"] = &symbol{name: "new", signature: name + ":new(v: " + t + "): " + name, ret: a, docs: "Crea un atómico con el valor inicial."}
+	method := func(name, signature, docs string, ret *symbol) {
+		putMethod(x.native, a, name, &symbol{name: name, signature: name + signature, docs: docs, ret: ret})
+	}
+	const order = " El orden predeterminado es `seqcst`."
+	const options = ", { order: text }?)"
+	method("get", "({ order: text }?): "+t, "Lee el valor."+order, elem)
+	method("set", "(v: "+t+options, "Guarda el valor."+order, nil)
+	method("change", "((de, a): ("+t+", "+t+")"+options+": bool", "Cambia el valor si coincide con de y devuelve si lo logró."+order, x.primitives["bool"])
+	method("waitWhileEq", "(v: "+t+options, "Espera mientras valga v. En async suspende la tarea."+order, nil)
+	method("wake", "()", "Despierta a uno de los que esperan en este atómico.", nil)
+	method("wakeAll", "()", "Despierta a todos los que esperan en este atómico.", nil)
+	if elem == x.primitives["bool"] {
+		for _, op := range []string{"and", "or"} {
+			method(op, "(v: bool"+options+": bool", "Aplica "+op+" y devuelve el valor anterior."+order, elem)
+		}
+	} else if typ, ok := ir.Lookup(t); ok && ir.IntegerList().Contains(typ) {
+		method("add", "(n: "+t+options+": "+t, "Suma y devuelve el valor anterior. Al desbordarse da la vuelta."+order, elem)
+	}
+	return a
 }

@@ -1,0 +1,28 @@
+import { Atomic } from "zr:sync"
+
+leer(p: @Atomic<i32>, r: @Atomic<i32>): i32 => unsafe {
+  r@.add(1)
+  r@.wake()
+  p@.waitWhileEq(0)
+  return p@.get()
+}
+
+main() {
+  a := Atomic<i32>:new(0)
+  listos := Atomic<i32>:new(0)
+  p := @a
+  r := @listos
+  q := clone p
+  s := clone r
+  uno := async leer(p, r)
+  dos := thread leer(q, s)
+  listos.waitWhileEq(0)
+  listos.waitWhileEq(1)
+  a.set(21)
+  a.wakeAll()
+  x, e := uno.wait()
+  y, f := dos.wait()
+  if e != nil { raise e }
+  if f != nil { raise f }
+  stdo.line(x + y)
+}

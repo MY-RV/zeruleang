@@ -1,0 +1,10 @@
+import { Atomic } from "zr:sync"
+
+main() {
+  a := Atomic<i32>:new(0)
+  a.set(7)
+  a.waitWhileEq(0, { order: "acquire" })
+  a.wake()
+  a.wakeAll()
+  stdo.line(a.get())
+}

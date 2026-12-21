@@ -655,3 +655,29 @@ main() {
 		}
 	}
 }
+
+func TestAtomicImportHover(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "main.zr")
+	src := `import { Atomic as Celda } from "zr:sync"
+leer(b: Celda<bool>) { b.or(true) }
+main() {
+  n := Celda<u8>:new(1)
+  n.add(1)
+  n.waitWhileEq(0)
+}`
+	c := newConversation(t)
+	c.open(path, src)
+	checks := map[int]string{
+		c.at("hover", path, src, "Celda<u8>", 1):   "zr:sync",
+		c.at("hover", path, src, "new(1)", 1):      "new(v: u8)",
+		c.at("hover", path, src, "b.or", 3):        "or(v: bool",
+		c.at("hover", path, src, "n.add", 3):       "add(n: u8",
+		c.at("hover", path, src, "waitWhileEq", 1): "waitWhileEq(v: u8",
+	}
+	messages := c.finish()
+	for id, want := range checks {
+		if got := string(response(t, messages, id)); !strings.Contains(got, want) {
+			t.Fatalf("hover wants %q, got %s", want, got)
+		}
+	}
+}

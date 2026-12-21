@@ -1,0 +1,9 @@
+import { Atomic as Celda } from "zr:sync"
+
+leer(c: Celda<usize>): usize => c.get()
+
+main() {
+  a := Celda<usize>:new(41)
+  a.add(1)
+  stdo.line(leer(a))
+}

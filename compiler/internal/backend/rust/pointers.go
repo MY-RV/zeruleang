@@ -10,6 +10,9 @@ import (
 // Las proyecciones heredan el permiso de la raíz. Un parámetro de lectura
 // puede prestar su dirección, pero no da permiso para escribir a través de ella.
 func (e *emitter) address(x ir.Expr) string {
+	if x.Type().Kind() == ir.KOwner {
+		return "(" + e.readPlace(x) + ").ptr()"
+	}
 	if d, ok := x.(*ir.Deref); ok {
 		return "(" + e.expr(d.X, natural) + ").clone_ptr()"
 	}

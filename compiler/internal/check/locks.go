@@ -177,7 +177,8 @@ func (c *checker) checkSharedWaits(blockingWaits func(any) bool) {
 				if _, ok := node.(*ir.Task); ok {
 					return true
 				}
-				if !ir.Waits(node) {
+				atomic, _ := node.(*ir.AtomicCall)
+				if !ir.Waits(node) && (atomic == nil || !atomic.Blocking) {
 					return true
 				}
 				var access *ir.SharedAccess

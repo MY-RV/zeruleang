@@ -1,0 +1,17 @@
+struct Vacio {}
+Vacio.[dispose]() { stdo.line("vacío") }
+
+main() {
+  ninguno := mem.alloc<i32>(0, { map: (i) => { stdo.line(i); return 1 } })
+  stdo.line("{ninguno.len()} {ninguno.cap()}")
+  n := 18446744073709551615usize
+  desborde := mem.tryAlloc<u64>(n, { map: (i) => { stdo.line(i); return 1 } })
+  if desborde == nil { stdo.line("sin memoria") }
+  vacios := mem.tryAlloc<Vacio>(n)
+  if vacios != nil {
+    stdo.line(vacios.len())
+    vacios.push(Vacio {}, Vacio {})
+  }
+  cero := mem.alloc<Vacio>(0, { fill: Vacio {} })
+  stdo.line(cero.len())
+}

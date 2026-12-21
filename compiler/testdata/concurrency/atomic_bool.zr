@@ -1,0 +1,10 @@
+import { Atomic } from "zr:sync"
+
+main() {
+  b! := Atomic<bool>:new(false)
+  stdo.line(b.or(true, { order: "acquire" }))
+  stdo.line(b.and(false, { order: "release" }))
+  stdo.line(b.change((true, false)))
+  stdo.line(b.change((false, true)))
+  stdo.line(b.get())
+}

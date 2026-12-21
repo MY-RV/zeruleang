@@ -42,6 +42,9 @@ func (e *plan) scan(p *ir.Program) {
 			e.usesError = true
 		}
 		switch t := t.(type) {
+		case *ir.Owner:
+			e.needsZrrt = true
+			typ(t.Elem)
 		case *ir.Pointer:
 			e.needsZrrt = true
 			typ(t.Elem)
@@ -118,6 +121,9 @@ func (e *plan) scan(p *ir.Program) {
 			typ(t.Elem)
 			typ(t.Len)
 		case *ir.Struct:
+			if ir.IsAtomic(t) {
+				e.usesAtomic, e.needsZrrt = true, true
+			}
 			for _, p := range t.TypeParams {
 				typ(p)
 			}
@@ -197,6 +203,12 @@ func (e *plan) scan(p *ir.Program) {
 			e.usesTimedWait = e.usesTimedWait || x.Timeout != nil
 			expr(x.Timeout)
 			expr(x.X)
+		case *ir.AtomicCall:
+			if x.Name == "waitWhileEq" && !x.Blocking {
+				e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
+			}
+			expr(x.Receiver)
+			expr(x.Arg)
 		case *ir.TimeCall:
 			e.usesMonotonic = e.usesMonotonic || x.T == ir.Instant
 			e.usesCalendar = e.usesCalendar || x.T == ir.DateTime
@@ -288,6 +300,19 @@ func (e *plan) scan(p *ir.Program) {
 					expr(k)
 				}
 				stmt(b.Body)
+			}
+		case *ir.MemInstance:
+			e.needsZrrt = true
+		case *ir.MemCreate:
+			expr(x.Receiver)
+			expr(x.Value)
+		case *ir.MemAlloc:
+			expr(x.Receiver)
+			expr(x.Capacity)
+			expr(x.Fill)
+			expr(x.Map)
+			if x.Fill != nil {
+				e.requireClone(x.Elem)
 			}
 		case *ir.ArrayNew:
 			typ(x.T)

@@ -388,6 +388,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.StringLit:
 		return c.stringLit(e, want)
 	case *syntax.Ident:
+		if e.Name == "mem" && c.languageName(e) == "mem" {
+			return &ir.MemInstance{}
+		}
 		if d := c.constants[e.Name]; d != nil {
 			if d.Value == nil && c.constantDecls[d] != nil {
 				c.resolveConstant(d)
@@ -428,6 +431,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			return &ir.Clone{X: x}
 		}
 		if !ir.IsCloneable(x.Type()) {
+			if containsOwner(x.Type()) {
+				c.errf(e.Pos, "el dueño de mem.create no se puede clonar")
+				return bad
+			}
 			c.errf(e.Pos, "todavía no: clone de una función o de un valor que contiene funciones o Yield")
 			return bad
 		}
@@ -441,6 +448,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.StructLit:
 		return c.structLit(e, want)
 	case *syntax.Selector:
+		if e.Name == "mem" && c.languageName(e) == "mem" {
+			return &ir.MemInstance{}
+		}
 		if e.Optional {
 			return c.optionalField(e)
 		}
@@ -987,6 +997,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 	case *syntax.Selector:
 		if f.Associated {
+			if te := c.atomicOwner(f.X); te != nil {
+				return c.atomicCall(e, f, nil, c.resolveType(te), explicit)
+			}
 			if owner := c.timeOwner(f.X); owner != nil {
 				return c.timeConstructor(e, f, owner, explicit)
 			}
@@ -1037,6 +1050,10 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				ownerArgs = app.Args
 			}
 			if !ok || (c.namedStruct(id.Name) == nil && c.enums[id.Name] == nil) {
+				if ok && id.Name == "Atomic" && !c.userName(id.Name) {
+					c.errf(f.Pos, "tipo desconocido Atomic; impórtalo de %s", syncModule)
+					break
+				}
 				if ok && timeExport(id.Name) != nil && !c.userName(id.Name) {
 					c.errf(f.Pos, "tipo desconocido %s; impórtalo de %s", id.Name, timeModule)
 					break
@@ -1074,6 +1091,12 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			}
 			if _, ok := recv.Type().(*ir.Ref); ok {
 				recv = c.sharedAccess(recv, f.Pos)
+			}
+			if builtinFamilyOf(recv.Type()) == builtinMem {
+				return c.memCall(e, f, recv, explicit)
+			}
+			if ir.IsAtomic(recv.Type()) {
+				return c.atomicCall(e, f, recv, recv.Type(), explicit)
 			}
 			if family, _ := lookupBuiltinMethod(recv.Type(), f.Name); family == builtinTime {
 				return c.timeReader(e, f, recv, explicit)
@@ -1238,12 +1261,10 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		return x
 	}
 	if recv != nil && fn.Name == "[dispose]" {
-		v, _ := place(recv)
-		if v != nil && (v.IsView || v.Borrowed || v.Param && v.Mode != "*" || indexed(recv) || v.Type.Kind() == ir.KRef) {
-			c.errf(e.Pos, "dispose necesita el dueño; entrega el valor con * o sácalo de su contenedor")
-		} else if c.deferringCall != e || v == nil {
-			out.Receiver = c.consume(recv, transferPurpose{kind: moveDispose}, e.Pos)
+		if builtinDispose(recv.Type()) {
+			c.recordCleanup(recv.Type(), e.Pos)
 		}
+		out.Receiver = c.disposeReceiver(recv, e.Pos, c.deferringCall == e)
 	} else if recv != nil {
 		out.Receiver = argument(recv, fn.Receiver.Mode, e.Fun.ExprPos())
 	}

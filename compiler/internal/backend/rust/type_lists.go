@@ -22,6 +22,9 @@ func (e *emitter) typeListBounds(p *ir.TypeParam) []string {
 		return nil
 	}
 	var bounds []string
+	if e.usesAtomic && ir.IntegerList().Admits(p) {
+		bounds = append(bounds, "::zrrt::atomic::Integer")
+	}
 	for _, list := range e.typeLists {
 		if list.Admits(p) {
 			path := "crate::"

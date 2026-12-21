@@ -1,0 +1,13 @@
+import { Atomic } from "zr:sync"
+
+main() {
+  uno := 1
+  dos := 2
+  p := Atomic<@i32>:new(@uno)
+  stdo.line(p.change((@dos, @uno)))
+  stdo.line(p.change((@uno, @dos), { order: "acqrel" }))
+  actual := p.get()
+  unsafe { stdo.line(actual@) }
+  p.set(@uno)
+  unsafe { stdo.line(p.get()@) }
+}

@@ -57,6 +57,8 @@ func taskLocalType(typ ir.Type, parameter func(*ir.TypeParam, []string)) *taskLo
 					return found
 				}
 			}
+		case *ir.Owner:
+			return step(t.Elem, "valor de mem.create")
 		case *ir.Array:
 			return step(t.Elem, "elemento del array")
 		case *ir.Optional:
@@ -802,6 +804,10 @@ func (s *taskLocalSources) trace(expr ir.Expr, at, path []string, call *taskLoca
 				return found
 			}
 		}
+	case *ir.MemCreate:
+		return piece("valor de mem.create", x.Value)
+	case *ir.MemAlloc:
+		return piece("elemento del array", x.Fill)
 	case *ir.ArrayNew:
 		return piece("elemento del array", x.Fill)
 	case *ir.ArrayCall:
