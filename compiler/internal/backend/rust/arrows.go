@@ -7,6 +7,9 @@ import (
 )
 
 func (e *emitter) functionBound(f *ir.Function, mode string) string {
+	if f.LendsCapture {
+		return e.lendingBound(f)
+	}
 	name := "Fn"
 	if mode == "&" {
 		name = "FnMut"
@@ -119,9 +122,16 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 		e.captureOwned[v] = b
 	}
 	defer func() { e.captureNames, e.captureOwned = oldNames, oldOwned }()
+	var lend func([]string, string) string
+	if a.T.LendsCapture {
+		fields, prior := e.captureFields, e.lendingBody
+		defer func() { e.captureFields, e.lendingBody = fields, prior }()
+		lend = e.lendingEnvironment(a)
+		e.lendingBody = a.Func
+	}
 	for _, cap := range a.Captures {
 		v := cap.Var
-		if a.Own && ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*" && (v.Generic || v.Type.Kind() == ir.KStruct)) {
+		if lend == nil && a.Own && ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*" && (v.Generic || v.Type.Kind() == ir.KStruct)) {
 			name := e.fresh("capture")
 			mut := ""
 			if cap.Mode == "&" {
@@ -209,7 +219,9 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 		body = "{ let " + arrowOrigin + " = crate::zr_rt::arrow_origin(); let " + e.fresh("origin") + " = crate::zr_rt::Origin::enter(" + arrowOrigin + "); " + body + " }"
 	}
 	code := "::std::boxed::Box::new(" + prefix + "|" + strings.Join(ps, ", ") + "| " + body + ")"
-	if a.Awaitable {
+	if lend != nil {
+		code = lend(ps, body)
+	} else if a.Awaitable {
 		if sendFuture {
 			code = "(::std::boxed::Box::new(" + prefix + "|" + e.awaitableParameters(a.Func.Params, ps) + "| -> crate::zr_rt::ArrowFuture<'static, " + e.rustType(a.T.Ret, false) + "> { " + strings.Join(sendValues, " ") + " ::std::boxed::Box::pin(async move { " + body + " }) }) as " + e.awaitableBox(a.T, a.T.Mode, true, true) + ")"
 		} else {

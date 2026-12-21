@@ -76,6 +76,7 @@ func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.
 		}
 		seen[f.Name] = true
 		x := c.expr(f.Value, field.Type)
+		c.bindStoredField(s, field, x)
 		c.assignable(x, field.Type, f.Value.ExprPos())
 		c.callbackViewCopy(x, field.CallbackPattern, f.Value.ExprPos())
 		x = c.consume(x, fieldTarget(f.Name), f.Value.ExprPos())
@@ -346,6 +347,9 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 	}
 	if val == nil {
 		val = c.expr(s.Value, c.compoundWant(f.Type(), op))
+	}
+	if st, ok := f.X.Type().(*ir.Struct); ok {
+		c.bindStoredField(st, f.Field, val)
 	}
 	c.assignable(val, c.compoundWant(f.Type(), op), s.Value.ExprPos())
 	c.callbackViewCopy(val, f.Field.CallbackPattern, s.Value.ExprPos())

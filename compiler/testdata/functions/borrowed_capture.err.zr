@@ -1,0 +1,16 @@
+struct Dato { nombre: text }
+entregar(v: *Dato): *() => Dato => () => v
+consumir(v: *Dato): Dato => v
+mal(v: *Dato): () => Dato {
+  return () => consumir(v) // ERROR: la arrow necesita *
+}
+main() {
+  dato := Dato { nombre: "fuera" }
+  f: () => Dato = () => dato
+  stdo.line(dato.nombre) // ERROR: dato ya no tiene valor
+  stdo.line(f().nombre)
+
+  tomar := entregar(Dato { nombre: "una vez" })
+  stdo.line(tomar().nombre)
+  stdo.line(tomar().nombre) // ERROR: tomar ya no tiene valor
+}

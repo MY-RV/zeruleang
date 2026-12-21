@@ -596,6 +596,9 @@ impl<T> ::std::ops::DerefMut for Live<T> {
 `
 
 func (e *emitter) captureExpr(x ir.Expr) ir.Expr {
+	if field := e.capturedField(x); field != nil {
+		return field
+	}
 	if ref, ok := x.(*ir.VarRef); ok && e.captureOwned[ref.Var] {
 		v := *ref.Var
 		v.Name = e.captureNames[ref.Var]

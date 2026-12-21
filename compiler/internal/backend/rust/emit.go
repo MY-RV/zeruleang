@@ -85,6 +85,9 @@ func emitProgram(pl *plan, source string) Emission {
 	if e.usesIterator {
 		e.iteratorSupport()
 	}
+	if e.usesLending {
+		e.lendingSupport()
+	}
 	if len(p.Modules) == 0 {
 		e.emitTypeLists(nil)
 		e.declarations(p.Structs, p.Enums, p.Funcs)
@@ -157,6 +160,8 @@ type emitter struct {
 	activeDefers        map[string]bool
 	deferAlias          map[string]string
 	captureNames        map[*ir.Var]string
+	captureFields       []capturedField
+	lendingBody         *ir.Func
 	storageNames        map[*ir.Var]string
 	captureOwned        map[*ir.Var]bool
 	interfaceClones     map[*ir.Interface]string

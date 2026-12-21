@@ -36,6 +36,9 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 			continue
 		}
 		bounds := []string{"::std::clone::Clone", "'static"}
+		if e.lentParams[p] {
+			bounds = bounds[1:]
+		}
 		if e.usesTasks {
 			bounds = append(bounds, "Send", "Sync")
 		}

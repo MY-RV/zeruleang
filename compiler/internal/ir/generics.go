@@ -38,6 +38,33 @@ func Instantiate(base *Struct, args []Type) *Struct {
 	st.IteratorElem = SubstituteMaybe(base.IteratorElem, sub)
 	return st
 }
+
+// El campo tiene una sola representación en todas las instancias, incluidas
+// las que ya se resolvieron antes de revisar el cuerpo del constructor.
+func (s *Struct) LendField(name string) bool {
+	if s.Base != nil {
+		s = s.Base
+	}
+	field := s.FieldByName(name)
+	fn, ok := field.Type.(*Function)
+	if !ok {
+		return false // el campo genérico entero es un parámetro de tipo
+	}
+	pattern := fn.Lending()
+	field.Type = pattern
+	if len(s.TypeParams) == 0 {
+		return true
+	}
+	for _, instance := range instances {
+		if instance.Base == s {
+			f := instance.FieldByName(name)
+			f.Type = f.Type.(*Function).Lending()
+			f.CallbackPattern = pattern
+		}
+	}
+	return true
+}
+
 func Substitute(t Type, sub map[*TypeParam]Type) Type {
 	switch t := t.(type) {
 	case *TextUnitType:
@@ -49,7 +76,7 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 			q.Type = Substitute(p.Type, sub)
 			ps[i] = &q
 		}
-		return FunctionWithResult(ps, Substitute(t.Ret, sub), t.Mode, t.BorrowedReturn)
+		return functionWithResult(ps, Substitute(t.Ret, sub), t.Mode, t.BorrowedReturn, t.LendsCapture)
 	case *TypeParam:
 		if a := sub[t]; a != nil {
 			return a

@@ -172,7 +172,10 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		if s.Type == nil {
 			t = val.Type()
 		} else {
-			c.assignable(val, want, s.Value.ExprPos())
+			if lending, ok := lendingBinding(t, val); ok {
+				t = lending
+			}
+			c.assignable(val, t, s.Value.ExprPos())
 		}
 		if val.Type() == ir.Void {
 			c.errf(s.Value.ExprPos(), "eso no devuelve nada; no hay valor que guardar en %s", s.Name)
@@ -316,6 +319,10 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			closeViewExpr := c.openViewExpr(s.Value, c.fn.Ret, c.arrow == nil)
 			r.Value = c.returnResult(c.ownedExpr(s.Value, c.fn.Ret), c.fn.Ret, s.Pos)
 			closeViewExpr()
+			if lending, ok := lendingBinding(c.fn.Ret, r.Value); ok && c.arrow == nil {
+				c.fn.Ret = lending
+				c.concreteChanged = true
+			}
 			if ir.LazyCursorElem(r.Value.Type()) != nil {
 				r.Value = c.cursorReturn(r.Value, s.Value.ExprPos())
 				c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())

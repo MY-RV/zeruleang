@@ -9,8 +9,18 @@ import (
 
 type loan struct {
 	copyAt     viewCopySite
+	capture    bool // el entorno debe seguir en su lugar hasta el último uso
 	v          *ir.Var
 	path, mode string
+}
+
+func hasCaptureLoan(loans []loan) bool {
+	for _, l := range loans {
+		if l.capture {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *checker) borrowed(v *ir.Var) bool { return c.borrowedPath(v, "") }

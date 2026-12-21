@@ -1,0 +1,40 @@
+struct Unico { leer: () => i32 }
+struct Dueno { f: () => Unico }
+Dueno.[call](): Unico => this.f()
+mover(d: *Dueno) { stdo.line(d().leer()) }
+
+contador(v: *text): &() => text {
+  n := 0
+  return () => {
+    n += 1
+    stdo.line(n)
+    return v
+  }
+}
+
+elegir(a: *text, b: *text): (bool) => text {
+  return (primero) => {
+    if primero { return a }
+    return b
+  }
+}
+
+main() {
+  dato := Unico { leer: () => 7 }
+  d := Dueno { f: () => dato }
+  a := d.f()
+  b := d()
+  stdo.line(a.leer() + b.leer())
+  mover(d)
+
+  f := contador("lectura")
+  primera := f()
+  stdo.line(primera)
+  segunda := f()
+  stdo.line(segunda)
+
+  g := elegir("uno", "dos")
+  izquierda := g(true)
+  derecha := g(false)
+  stdo.line("{izquierda}/{derecha}")
+}

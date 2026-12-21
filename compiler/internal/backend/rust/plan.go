@@ -40,6 +40,7 @@ type plan struct {
 	needsZrrt          bool // Las primitivas que lo requieren empiezan en la tanda de punteros.
 	borrowedTaskWait   bool
 	usesAwaitable      bool
+	usesLending        bool
 	usesAsyncBridge    bool
 	usesCallbackClone  bool
 	cloneSignatures    map[*ir.Block][]*ir.Function
@@ -50,6 +51,7 @@ type plan struct {
 	// Representación de valores y hechos recogidos en los cuerpos.
 	sharedStructs map[*ir.Struct]bool
 	sharedParams  map[*ir.TypeParam]bool
+	lentParams    map[*ir.TypeParam]bool
 	sharedTuples  []int
 	movableFields map[*ir.Struct]map[string]bool
 	loopVars      map[*ir.Var]bool
@@ -62,6 +64,7 @@ type plan struct {
 	runtime         string
 	iteratorRuntime string
 	textModule      string
+	lendingModule   string
 	stringType      string
 	vectorType      string
 	optionType      string
@@ -113,6 +116,9 @@ func (e *plan) planNames(p *ir.Program) {
 	e.planFieldChecks(p.Structs)
 	if e.usesText {
 		e.textModule = e.reserved.generatedName("__zr_text")
+	}
+	if e.usesLending {
+		e.lendingModule = e.reserved.generatedName("__zr_lending")
 	}
 	e.sharedNames = map[*ir.Struct][4]string{}
 	if e.usesRefs {

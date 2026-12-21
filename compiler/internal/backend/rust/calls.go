@@ -81,6 +81,9 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		return "&(" + code + ")"
 	}
 	if p.Generic && p.Mode != "*" {
+		if call, ok := x.(*ir.Invoke); ok && call.T.LendsCapture {
+			return e.expr(call, viewStorage)
+		}
 		if ref, ok := x.(*ir.VarRef); ok && ref.Var.Param && ref.Var.Mode == "&" && ref.Type().Kind() != ir.KInterface && !ir.IsCopy(ref.Type()) {
 			return e.varName(ref.Var)
 		}

@@ -1,0 +1,59 @@
+struct Caja<T> { f: () => T }
+Caja<T>:new(v: *T): Caja<T> => Caja<T> { f: () => v }
+Caja<T>.[call](): T => this.f()
+mover(c: *Caja<text>) {}
+leer(c: Caja<text>): text => c()
+struct Dato { nombre: text }
+struct Unico { leer: () => i32 }
+tomar(v: *Unico) {}
+entrega() {
+  c := Caja:new(Unico { leer: () => 7 })
+  tomar(c()) // ERROR: el resultado prestado no puede clonarse
+  vista := c.f()
+  tomar(vista) // ERROR: el resultado prestado no puede clonarse
+}
+guardar(v: *Dato): () => Dato => () => v
+proyeccion() {
+  f := guardar(Dato { nombre: "campo" })
+  nombre := f().nombre
+  otra: () => Dato = f // ERROR: f tiene una vista prestada activa
+  stdo.line(nombre)
+}
+temporal() {
+  vista := Caja:new("efímero")() // ERROR: la vista depende de un valor temporal
+  stdo.line(vista)
+}
+mezclar(vista: text, dueno: *Caja<text>) {}
+expresion() {
+  c := Caja:new("prestado")
+  mezclar(c.f(), c) // ERROR: préstamos incompatibles
+}
+directo() {
+  c := Caja:new("uno")
+  vista := c.f()
+  mover(c) // ERROR: c tiene una vista prestada activa
+  stdo.line(vista)
+}
+reenviado() {
+  c := Caja:new("dos")
+  vista := leer(c)
+  mover(c) // ERROR: c tiene una vista prestada activa
+  stdo.line(vista)
+}
+reemplazo() {
+  c := Caja:new("tres")
+  vista := c()
+  c = Caja:new("otro") // ERROR: c tiene una vista prestada activa
+  stdo.line(vista)
+}
+escape(): text {
+  c := Caja:new("cuatro")
+  return c.f() // ERROR: el préstamo de la captura sobrevive a su dueño
+}
+main() {
+  v := "cinco"
+  f: &() => text = () => { v.push("!"); return v }
+  vista := f()
+  stdo.line(f()) // ERROR: f tiene una vista prestada activa
+  stdo.line(vista)
+}

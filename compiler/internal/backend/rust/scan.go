@@ -45,6 +45,7 @@ func (e *plan) scan(p *ir.Program) {
 		case *ir.TimeType:
 			e.usesTime, e.usesRuntime = true, true
 		case *ir.Function:
+			e.usesLending = e.usesLending || t.LendsCapture
 			typ(t.Ret)
 			for _, p := range t.Params {
 				typ(p.Type)
@@ -434,6 +435,7 @@ func (e *plan) scan(p *ir.Program) {
 			typ(x.Func.Owner)
 			for _, arg := range x.Func.TypeArgs {
 				typ(arg)
+				e.requireClone(arg)
 			}
 			if ir.FuncWaits(x.Func) {
 				e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
@@ -454,8 +456,12 @@ func (e *plan) scan(p *ir.Program) {
 			expr(x.A)
 			expr(x.B)
 		case *ir.Transfer:
+			if x.Clone {
+				e.requireClone(x.Type())
+			}
 			expr(x.X)
 		case *ir.Clone:
+			e.requireClone(x.Type())
 			if t, ok := x.Type().(*ir.Function); ok {
 				e.usesCallbackClone = true
 				clones = append(clones, t)
@@ -625,6 +631,7 @@ func (e *plan) scan(p *ir.Program) {
 	for _, st := range p.Structs {
 		names[st.Name] = true
 		typ(st)
+		e.planLentParams(st)
 	}
 	scanFunc := func(f *ir.Func) {
 		if _, inline := f.Bridge.(*adapter.Call); inline {

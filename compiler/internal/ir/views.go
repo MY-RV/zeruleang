@@ -11,6 +11,7 @@ type SourcePos struct {
 type BorrowResult struct {
 	Sources         []int
 	Static, Mutable bool
+	Capture         bool            // el préstamo depende del entorno de un callback
 	Mixed           bool            // el resultado puede tener dueño o ser una vista
 	Fields          []*BorrowResult // espacios: nil en los campos propios
 }

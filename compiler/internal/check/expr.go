@@ -132,6 +132,10 @@ func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
 			if functionFits(g, w) {
 				return
 			}
+			if g.LendsCapture != w.LendsCapture && capability(g.Mode) <= capability(w.Mode) {
+				c.errf(p, "esta firma mezcla funciones que prestan su captura con funciones que entregan el resultado; usa firmas separadas")
+				return
+			}
 			if capability(g.Mode) > capability(w.Mode) {
 				c.errf(p, "la arrow necesita %s en su tipo de función: modifica o entrega capturas; usa %s%s", g.Mode, g.Mode, w)
 				return
@@ -962,8 +966,8 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 		fn = c.funcs[f.Name]
 		if fn == nil {
-			if c.lookup(f.Name) != nil {
-				recv = c.expr(f, ir.Invalid)
+			if local := c.lookup(f.Name); local != nil {
+				recv = c.callable(f, local.v.Type)
 				if x := c.invoke(recv, e.Args, e.Pos); x != nil {
 					return x
 				}
@@ -1054,8 +1058,8 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				c.errf(f.Pos, "%s no tiene la función asociada %s", id.Name, f.Name)
 			}
 		} else {
-			if _, ok := c.typeHint(f).(*ir.Function); ok {
-				return c.invoke(c.expr(f, ir.Invalid), e.Args, e.Pos)
+			if t, ok := c.typeHint(f).(*ir.Function); ok {
+				return c.invoke(c.callable(f, t), e.Args, e.Pos)
 			}
 			recv = c.expr(f.X, ir.Invalid)
 			if _, ok := recv.Type().(*ir.Ref); ok {

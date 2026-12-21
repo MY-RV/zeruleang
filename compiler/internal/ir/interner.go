@@ -140,7 +140,16 @@ func FunctionOf(params []*Var, ret Type, mode string) *Function {
 }
 
 func FunctionWithResult(params []*Var, ret Type, mode string, borrowed bool) *Function {
-	key := fmt.Sprintf("%s/%p/%t", mode, ret, borrowed)
+	return functionWithResult(params, ret, mode, borrowed, false)
+}
+
+// Lending conserva separadas las firmas iguales con distinto origen del resultado.
+func (t *Function) Lending() *Function {
+	return functionWithResult(t.Params, t.Ret, t.Mode, t.BorrowedReturn, true)
+}
+
+func functionWithResult(params []*Var, ret Type, mode string, borrowed, capture bool) *Function {
+	key := fmt.Sprintf("%s/%p/%t/%t", mode, ret, borrowed, capture)
 	for _, p := range params {
 		mode := p.Mode
 		if IsPrimitive(p.Type) && !IsText(p.Type) {
@@ -161,7 +170,10 @@ func FunctionWithResult(params []*Var, ret Type, mode string, borrowed bool) *Fu
 		ps[i] = q
 	}
 	t := &Function{Params: ps, Ret: ret, Mode: mode, BorrowedReturn: borrowed}
-	if borrowed {
+	if capture {
+		t.LendsCapture = true
+		t.ReturnBorrow = &BorrowResult{Sources: []int{-1}, Capture: true}
+	} else if borrowed {
 		t.ReturnBorrow, t.CopyBorrowResult = SignatureBorrow(nil, ps)
 	}
 	functions[key] = t

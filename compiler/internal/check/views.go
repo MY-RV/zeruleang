@@ -86,6 +86,14 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 		}
 	case *ir.Invoke:
 		if b := x.T.ReturnBorrow; b != nil {
+			if x.T.LendsCapture {
+				if ir.IsCopy(x.Type()) {
+					return nil, nil
+				}
+				// El entorno ocupa el lugar del receptor de un método.
+				receiver := &ir.Var{Type: x.T, Mode: x.T.Mode}
+				return c.callView(&ir.Call{Receiver: x.Fun, Func: &ir.Func{Receiver: receiver}}, b)
+			}
 			call := &ir.Call{Func: &ir.Func{Params: x.T.Params}, Args: x.Args}
 			if f, ok := x.Fun.(*ir.FieldRef); ok && f.Field.CallbackPattern != nil {
 				call.Func = &ir.Func{Params: f.Field.CallbackPattern.Params}
@@ -98,7 +106,7 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 			return c.callView(x, b)
 		}
 	}
-	if x != nil && extendedViewType(x.Type()) {
+	if x != nil && implicitViewType(x.Type()) {
 		var base ir.Expr
 		var field string
 		switch x := x.(type) {
@@ -110,13 +118,14 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 			base = x.X
 		}
 		if base != nil {
-			if b, origins := c.viewOf(base); b != nil {
+			if b, origins := c.viewOf(base); b != nil && (extendedViewType(x.Type()) || hasCaptureLoan(origins)) {
 				loans := slices.Clone(origins)
 				if b.Mixed {
 					loans = append(loans, loan{v: root(base)})
 				}
 				for i := range loans {
-					if field != "" {
+					// El campo proyectado está en el entorno, no en el dueño.
+					if field != "" && !loans[i].capture {
 						if loans[i].path != "" {
 							loans[i].path += "."
 						}
@@ -275,6 +284,12 @@ func (c *checker) callView(x *ir.Call, b *ir.BorrowResult) (*ir.BorrowResult, []
 			loans = append(loans, loan{})
 		}
 	}
+	if b.Capture {
+		for i := range loans {
+			loans[i].capture = true
+			loans[i].copyAt = viewCopySite{}
+		}
+	}
 	return &ir.BorrowResult{Static: len(loans) == 0, Mixed: b.Mixed, Mutable: b.Mutable}, loans
 }
 
@@ -285,6 +300,8 @@ func genericViewTemporary(x ir.Expr) bool {
 		return false
 	}
 	switch x := x.(type) {
+	case *ir.Invoke:
+		return !x.T.LendsCapture
 	case *ir.VarRef:
 		return x.Var.IsView || x.Var.Param && !x.Var.Generic && (x.Var.Mode == "" || x.Var.Mode == "&" && x.Type().Kind() == ir.KInterface)
 	case *ir.FieldRef, *ir.Index:
@@ -323,7 +340,9 @@ func (c *checker) callLoans(x ir.Expr, pos syntax.Pos, field int, loans []loan) 
 	}
 	loans = slices.Clone(loans)
 	for i := range loans {
-		loans[i].copyAt = viewCopySite{c.cloneOwner, pos, field}
+		if !loans[i].capture {
+			loans[i].copyAt = viewCopySite{c.cloneOwner, pos, field}
+		}
 	}
 	return loans
 }
@@ -336,6 +355,14 @@ func (c *checker) keepReturnedView(v *ir.Var, x ir.Expr, pos syntax.Pos) ir.Expr
 		return x
 	}
 	if c.viewEscapes(v, loans) || c.viewCopies[viewCopySite{c.cloneOwner, pos, -1}] {
+		for _, l := range loans {
+			if l.capture {
+				if l.v != nil {
+					c.errf(pos, "el préstamo de la captura sobrevive a su dueño; conserva la función hasta el último uso")
+				}
+				return x
+			}
+		}
 		if !ir.IsCloneable(x.Type()) {
 			c.errf(pos, "el resultado prestado no puede clonarse; conserva su origen hasta el último uso")
 			return x
@@ -557,12 +584,17 @@ func (c *checker) returnSources(b *ir.BorrowResult, loans []loan, pos syntax.Pos
 	}
 	result := &ir.BorrowResult{Static: len(loans) == 0, Mixed: b.Mixed}
 	for _, l := range loans {
+		result.Capture = result.Capture || l.capture
 		if l.v != nil && l.v == c.fn.Receiver && l.v.Mode != "*" {
 			result.Sources = append(result.Sources, -1)
 			continue
 		}
 		index := slices.Index(c.fn.Params, l.v)
 		if l.v == nil || index < 0 || l.v.Mode == "*" {
+			if l.capture {
+				c.errf(pos, "el préstamo de la captura sobrevive a su dueño; conserva la función hasta el último uso")
+				return nil
+			}
 			if !ir.IsCloneable(t) {
 				c.errf(pos, "el resultado prestado no puede clonarse; conserva su origen hasta el último uso")
 				return nil
@@ -622,6 +654,7 @@ func mergeReturnedViews(a, b *ir.BorrowResult) *ir.BorrowResult {
 	} else {
 		result.Static = a.Static && b.Static
 		result.Mixed = a.Mixed || b.Mixed
+		result.Capture = a.Capture || b.Capture
 		result.Sources = append(slices.Clone(a.Sources), b.Sources...)
 		slices.Sort(result.Sources)
 		result.Sources = slices.Compact(result.Sources)

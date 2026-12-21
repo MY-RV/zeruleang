@@ -1,0 +1,43 @@
+struct Caja<T> { f: () => T }
+Caja<T>.[call](): T => this.f()
+Caja<T>:new(v: *T): Caja<T> => Caja<T> { f: () => v }
+
+struct Dato { nombre: text }
+struct Unico { leer: () => i32 }
+struct Par { uno: text; dos: text }
+
+guardar(v: *Dato): () => Dato => () => v
+entregar(v: *Dato): *() => Dato => () => v
+identidad<T>(v: T): T => v
+
+main() {
+  caja := Caja:new(Dato { nombre: "caja" })
+  a := caja()
+  b := caja()
+  stdo.line("{a.nombre}/{b.nombre}")
+
+  unica := Caja:new(Unico { leer: () => 8 })
+  primera := unica()
+  segunda := unica()
+  stdo.line(primera.leer() + segunda.leer())
+
+  leer := guardar(Dato { nombre: "guardado" })
+  nombre := leer().nombre
+  stdo.line(nombre)
+  stdo.line(leer().nombre)
+  crear: () => Dato = () => Dato { nombre: "nuevo" }
+  stdo.line(crear().nombre)
+
+  par := Par { uno: "primero", dos: "segundo" }
+  parte: () => text = () => par.uno
+  stdo.line("{parte()}/{par.dos}/{parte()}")
+
+  palabra := Caja:new("texto")
+  stdo.line("{identidad(palabra.f())}/{palabra()}")
+  numero := Caja:new(12)
+  stdo.line(numero.f() + numero())
+
+  tomar := entregar(Dato { nombre: "entregado" })
+  propio := tomar()
+  stdo.line(propio.nombre)
+}

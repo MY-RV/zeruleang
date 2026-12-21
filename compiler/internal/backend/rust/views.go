@@ -115,6 +115,9 @@ func (e *emitter) viewReturn(x ir.Expr, b *ir.BorrowResult) string {
 		}
 		return tupleCode(elems)
 	case *ir.ViewValue:
+		if e.lendingBody != nil && e.returning == e.lendingBody && b == e.lendingBody.ReturnBorrow {
+			return "&(" + e.readPlace(x.X) + ")"
+		}
 		if x.Mixed {
 			return e.expr(x.X, viewStorage)
 		}
@@ -369,7 +372,10 @@ func (e *emitter) localView(v *ir.Var, x ir.Expr) string {
 		}
 	case *ir.Invoke:
 		if x.T.ReturnBorrow != nil {
-			return e.expr(x, viewStorage)
+			if x.T.ReturnBorrow.Mixed {
+				return e.expr(x, viewStorage)
+			}
+			borrowed = true
 		}
 	case *ir.StringCall:
 		borrowed = x.View

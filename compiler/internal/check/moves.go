@@ -367,6 +367,14 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 			return x
 		}
 	}
+	// Ni la llamada ni un alias de su resultado pueden extraer un valor
+	// no clonable del entorno de una función que conserva la captura.
+	if (v == nil || v.IsView) && !ir.IsCloneable(x.Type()) {
+		if _, origins := c.viewOf(x); hasCaptureLoan(origins) {
+			c.errf(p, "el resultado prestado no puede clonarse; conserva su origen hasta el último uso")
+			return x
+		}
+	}
 	if to.kind == moveField {
 		if view, _ := c.viewOf(x); view != nil || v != nil && (v.Borrowed || v.Param && v.Mode != "*") {
 			return c.implicitCopy(x, p, "las vistas guardadas en campos necesitan un dueño")

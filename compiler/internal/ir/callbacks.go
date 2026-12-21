@@ -231,6 +231,7 @@ func callbackFlows(p *Program) callbackGroups {
 				group.refs = append(group.refs, ref)
 			}
 			if a, ok := v.(*Arrow); ok {
+				group.syncOnly = group.syncOnly || a.T.LendsCapture
 				group.arrows = append(group.arrows, a)
 			}
 			work = append(work, links[v]...)
@@ -276,6 +277,9 @@ func (v *Var) NeedsCallbackAdapter() bool {
 		return false
 	}
 	actual := v.Type.(*Function)
+	if actual.LendsCapture {
+		return false
+	}
 	if (actual.ReturnBorrow == nil) != (v.CallbackPattern.ReturnBorrow == nil) || CallbackViewProjection(v.CallbackPattern, actual.Ret) {
 		return true
 	}

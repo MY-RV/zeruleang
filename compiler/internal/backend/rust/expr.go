@@ -219,6 +219,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			args = append(args, arg)
 		}
 		code := "(" + fun + ")(" + strings.Join(args, ", ") + ")"
+		if x.T.LendsCapture {
+			code = "(" + fun + ").call(" + callbackTuple(args) + ")"
+		}
 		if x.Waits {
 			code = e.awaitableInvoke(fun, args, x.Mode, x.Checked, e.async && e.generatorSink == "" && x.AwaitableSend)
 		} else if x.Checked {
@@ -226,6 +229,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		if len(prepared) > 0 {
 			code = "{ " + strings.Join(prepared, " ") + " " + code + " }"
+		}
+		if x.T.LendsCapture {
+			return e.lendingResult(code, x.Type(), c)
 		}
 		if f, ok := x.Fun.(*ir.FieldRef); ok && f.Field.CallbackPattern != nil {
 			pattern := f.Field.CallbackPattern

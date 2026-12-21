@@ -11,6 +11,9 @@ func (e *emitter) readPlace(x ir.Expr) string { return e.placeMode(x, false) }
 func (e *emitter) place(x ir.Expr) string     { return e.placeMode(x, true) }
 
 func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
+	if field := e.capturedField(x); field != nil {
+		return field.Var.Name
+	}
 	switch x := x.(type) {
 	case *ir.SharedAccess:
 		return e.sharedPlace(x, mutable)

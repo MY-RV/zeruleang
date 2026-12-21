@@ -11,6 +11,9 @@ import (
 type captureContext struct {
 	outer    map[*ir.Var]bool
 	captures []ir.Capture
+	lend     bool // el destino pide una función que puede llamarse varias veces
+	lent     bool
+	owned    bool
 }
 
 func capability(mode string) int {
@@ -23,6 +26,9 @@ func capability(mode string) int {
 	return 0
 }
 func functionFits(got, want *ir.Function) bool {
+	if got.LendsCapture != want.LendsCapture || got.LendsCapture && got.Mode != want.Mode {
+		return false
+	}
 	if len(got.Params) != len(want.Params) || got.Ret != want.Ret || (got.ReturnBorrow == nil) != (want.ReturnBorrow == nil) || capability(got.Mode) > capability(want.Mode) {
 		return false
 	}
@@ -108,6 +114,7 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 		fn.BorrowedReturn = true
 		fn.ReturnBorrow, fn.CopyBorrowResult = ir.SignatureBorrow(nil, fn.Params)
 	}
+	inner.arrow.lend = expected != nil && expected.Mode != "*" && fn.ReturnBorrow == nil && !fn.CopyBorrowResult
 	inner.escaping = inner.arrowEscapes(e.Body)
 	var print ir.Stmt
 	if call, ok := e.Value.(*syntax.Call); ok {
@@ -147,7 +154,20 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 			mode = cap.Mode
 		}
 	}
-	a := &ir.Arrow{Line: e.Pos.Line, Col: e.Pos.Col, T: ir.FunctionWithResult(fn.Params, fn.Ret, mode, borrowed), Func: fn, Captures: inner.arrow.captures}
+	if inner.arrow.lent {
+		if inner.arrow.owned {
+			c.errf(e.Pos, "la arrow no puede mezclar un préstamo de su captura con un resultado propio")
+		}
+		if capability(expected.Mode) > capability(mode) {
+			mode = expected.Mode
+		}
+	}
+	t := ir.FunctionWithResult(fn.Params, fn.Ret, mode, borrowed)
+	if inner.arrow.lent && mode != "*" {
+		t = t.Lending()
+		fn.ReturnBorrow = t.ReturnBorrow
+	}
+	a := &ir.Arrow{Line: e.Pos.Line, Col: e.Pos.Col, T: t, Func: fn, Captures: inner.arrow.captures}
 	for _, cap := range a.Captures {
 		if len(c.locks) > 0 {
 			if _, ok := cap.Var.Type.(*ir.Ref); ok {
@@ -156,15 +176,25 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 		}
 		c.capturePlace(cap.Value, cap.Mode)
 	}
-	if c.ownArrow || mode == "*" {
+	if c.ownArrow || mode == "*" || t.LendsCapture {
 		c.ownClosure(a, strictMove, e.Pos)
 	}
 	return a
 }
 
-// A callback with a known source can lend that input. Any other storage
-// belongs to its invocation or captures, so its result must own a copy.
+// Una firma repetible puede prestar el lugar que guarda en su entorno.
+// Sin esa firma, devolver la captura sigue infiriendo una sola entrega.
 func (c *checker) arrowResult(x ir.Expr, pos syntax.Pos) ir.Expr {
+	if c.arrow.lend && x.Type() == c.fn.Ret && ir.IsOwned(x.Type()) {
+		switch x.(type) {
+		case *ir.VarRef, *ir.FieldRef:
+			if v := root(x); c.arrow.outer[v] && !indexed(x) {
+				c.arrow.lent = true
+				return &ir.ViewValue{X: x}
+			}
+		}
+		c.arrow.owned = true
+	}
 	if c.fn.CopyBorrowResult && x.Type().Kind() == ir.KRef {
 		if v, _ := place(x); v != nil && v.Param && v.Mode != "*" {
 			return &ir.Clone{X: x} // the invocation reports the ambiguous origin
@@ -192,6 +222,24 @@ func (c *checker) arrowResult(x ir.Expr, pos syntax.Pos) ir.Expr {
 	return c.consume(x, transferPurpose{kind: moveReturn}, pos)
 }
 
+// El préstamo se infiere por destino, sin cambiar las demás funciones que
+// comparten la firma escrita. La siguiente pasada revisa también sus usos previos.
+func lendingBinding(want ir.Type, value ir.Expr) (*ir.Function, bool) {
+	got, ok := value.Type().(*ir.Function)
+	target, typed := want.(*ir.Function)
+	if !ok || !typed || !got.LendsCapture || target.LendsCapture || target.Mode == "*" || target.ReturnBorrow != nil {
+		return nil, false
+	}
+	t := target.Lending()
+	return t, functionFits(got, t)
+}
+
+func (c *checker) bindStoredField(s *ir.Struct, field *ir.Field, x ir.Expr) {
+	if _, ok := lendingBinding(field.Type, x); ok && s.LendField(field.Name) {
+		c.concreteChanged = true
+	}
+}
+
 func (c *checker) ownClosure(a *ir.Arrow, policy copyPolicy, p syntax.Pos) {
 	if a.Own {
 		return
@@ -199,6 +247,10 @@ func (c *checker) ownClosure(a *ir.Arrow, policy copyPolicy, p syntax.Pos) {
 	a.Own = true
 	c.st.releaseArrow(a)
 	for _, cap := range a.Captures {
+		if a.T.LendsCapture && cap.Var.IsView && !ir.IsCopy(cap.Value.Type()) {
+			c.errf(p, "la arrow no puede guardar la vista prestada %s; usa clone antes de capturarla", cap.Var.Name)
+			continue
+		}
 		c.ownCapture(cap.Value, transferPurpose{kind: moveArrowCapture, policy: policy}, p)
 	}
 }
@@ -241,6 +293,9 @@ func (c *checker) cloneCallback(x ir.Expr, pos syntax.Pos) bool {
 			marks[&x.CloneCallback] = true
 			return true
 		case *ir.Arrow:
+			if x.T.LendsCapture {
+				return false
+			}
 			if marks[&x.CloneCallback] {
 				return true
 			}
@@ -365,7 +420,7 @@ func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
 // of its concrete input cannot be represented by a reference to the container.
 func (c *checker) callbackViewCopy(x ir.Expr, pattern *ir.Function, pos syntax.Pos) {
 	actual, ok := x.Type().(*ir.Function)
-	if !ok || actual.ReturnBorrow == nil || !ir.CallbackViewProjection(pattern, actual.Ret) {
+	if !ok || actual.LendsCapture || actual.ReturnBorrow == nil || !ir.CallbackViewProjection(pattern, actual.Ret) {
 		return
 	}
 	source := pattern.ReturnBorrow.Sources[0]
@@ -380,7 +435,7 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 	if fn == nil || fn == c.entry {
 		if expected, ok := want.(*ir.Function); ok {
 			if local := c.lookup(e.Name); local != nil {
-				if actual, ok := local.v.Type.(*ir.Function); ok && (actual.ReturnBorrow == nil) != (expected.ReturnBorrow == nil) {
+				if actual, ok := local.v.Type.(*ir.Function); ok && !actual.LendsCapture && !expected.LendsCapture && (actual.ReturnBorrow == nil) != (expected.ReturnBorrow == nil) {
 					return c.adaptCallback(e, actual, expected)
 				}
 			}
@@ -458,6 +513,19 @@ func (c *checker) adaptCallback(id *syntax.Ident, actual, expected *ir.Function)
 	return c.arrowExpr(arrow, expected)
 }
 
+// La llamada mutable revisa el acceso exclusivo en invoke. Leer antes el
+// mismo lugar duplicaría el diagnóstico si el préstamo anterior sigue vivo.
+func (c *checker) callable(e syntax.Expr, t ir.Type) ir.Expr {
+	if fn, ok := t.(*ir.Function); ok && fn.LendsCapture && fn.Mode == "&" {
+		x := c.placeExpr(e)
+		if v, path := place(x); v != nil {
+			c.usePath(v, path, e.ExprPos())
+		}
+		return x
+	}
+	return c.expr(e, ir.Invalid)
+}
+
 func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr {
 	t, ok := fun.Type().(*ir.Function)
 	if !ok {
@@ -472,7 +540,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 		t = &signature
 	}
 	mode := t.Mode
-	if v := root(fun); v != nil && v.Param && capability(v.Mode) > capability(mode) {
+	if v := root(fun); v != nil && v.Param && !t.LendsCapture && capability(v.Mode) > capability(mode) {
 		mode = v.Mode
 	}
 	variadic := len(t.Params) > 0 && t.Params[len(t.Params)-1].Variadic
