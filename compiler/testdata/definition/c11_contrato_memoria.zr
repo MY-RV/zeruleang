@@ -1,0 +1,28 @@
+// Otras memorias: `Memory`
+import { Memory, mem } from "zr:memory"
+
+// Declaración de referencia. El programa usa la interfaz de zr:memory.
+/*
+pub explicit interface Memory {
+  reserve(bytes: usize, align: usize): @u8?
+  unsafe release(p: @u8, bytes: usize, align: usize)
+}
+*/
+
+struct Propia: Memory {}
+
+Propia.reserve(bytes: usize, align: usize): @u8? => mem.reserve(bytes, align)
+
+unsafe Propia.release(p: @u8, bytes: usize, align: usize) {
+  unsafe { mem.release(p, bytes, align) }
+}
+
+probar(m: Memory) {
+  p := m.reserve(8, 8)
+  stdo.line(p != nil)
+  if p != nil {
+    unsafe { m.release(p, 8, 8) }
+  }
+}
+
+main() { probar(Propia {}) }

@@ -1,0 +1,21 @@
+// Flechas
+leerNumero(): i32 => 0
+registrar(n: i32) { stdo.line(n) }
+avisar() { stdo.line("aviso") }
+
+main() {
+  n := leerNumero()
+  signo := if n < 0 => -1 elif n > 0 => 1 else => 0
+
+  precio := match n {
+    0 => 100
+    1, 2 => {
+      registrar(n)
+      return 80
+    }
+    else => 50
+  }
+
+  if n == 0 => avisar()
+  stdo.line("{signo} {precio}")
+}

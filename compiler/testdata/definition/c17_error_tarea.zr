@@ -1,0 +1,11 @@
+// Esperar y atender fallos
+leerEdad(s: text): (i32, Error?) {
+  if s == "42" { return 42, nil }
+  return 0, error("edad inválida")
+}
+
+main() {
+  t := async leerEdad("42")
+  (edad, e), err := t.wait()     // err: la tarea falló; e: lo que devolvió leerEdad
+  if err == nil && e == nil { stdo.line("{edad}") }
+}

@@ -1,0 +1,14 @@
+// 16. Protocolos, operadores y recorridos
+struct Monto { centavos: i64 }
+
+Monto.[==](otro: Monto): bool => this.centavos == otro.centavos
+Monto.[<](otro: Monto): bool => this.centavos < otro.centavos
+Monto.[+](otro: Monto): Monto => Monto { centavos: this.centavos + otro.centavos }
+Monto.[text](): text => "{this.centavos} centavos"
+
+main() {
+  a := Monto { centavos: 100 }
+  b := Monto { centavos: 50 }
+  a += b
+  if a >= b { stdo.line("{a}") }   // 150 centavos
+}

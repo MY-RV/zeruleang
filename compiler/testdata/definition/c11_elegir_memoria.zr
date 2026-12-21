@@ -1,0 +1,15 @@
+// Otras memorias: `Memory`
+import { mem, Memory, ArenaMem } from "zr:memory"
+
+cargar(m: Memory) {
+  a := m.create(5)
+  xs := m.alloc<i32>(100)
+  p := @a
+  unsafe { stdo.line("{p@} {xs.len()}") }
+}
+
+main() {
+  cargar(mem)               // la memoria del sistema
+  arena := ArenaMem:new()
+  cargar(arena)             // la misma función, con una arena
+}

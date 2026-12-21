@@ -1,0 +1,16 @@
+// Assembly: `Asm`
+import { Asm } from "zr:asm"
+
+sumar(a: u64, b: u64): u64 {
+  return unsafe({ level: "unstructured" }) {
+    return match Asm:arch() {
+      Arm64 => Asm:exec<u64>("add {out}, {a}, {b}")
+      X64 => Asm:exec<u64>("lea {out}, [{a} + {b}]")
+      else => a + b
+    }
+  }
+}
+
+main() {
+  stdo.line(sumar(20, 22))
+}

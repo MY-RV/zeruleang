@@ -1,0 +1,19 @@
+// Tus propios candados
+/*
+pub struct RefLock<T>: MustLock<T> {
+  pub v: T
+}
+*/
+
+struct Cuentas { a: i32 }
+
+leer(p: RefLock<Cuentas>): i32 {
+  n, err := lock p { return p.v.a }
+  if err != nil { raise err }
+  return n
+}
+
+main() {
+  r := ref Cuentas { a: 7 }
+  stdo.line(leer(r.read))
+}

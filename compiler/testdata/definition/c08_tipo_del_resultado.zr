@@ -1,0 +1,9 @@
+// El tipo del resultado
+hayDatos(): bool => true
+
+main() {
+  listo := hayDatos()
+  n: i32 = if listo => 1 else => 0
+  nombre := if(listo): text { return "sí" } else { return "no" }
+  stdo.line("{n} {nombre}")
+}

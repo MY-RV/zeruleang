@@ -1,0 +1,10 @@
+// Extensiones
+import { probarExtensiones } from "./utiles.ext"
+
+extend { saludar, vacio as estaVacio } from "./utiles.ext"
+
+main() {
+  xs: i32[] = []
+  if xs.estaVacio() { stdo.line("no hay nada") }
+  probarExtensiones()
+}

@@ -1,0 +1,24 @@
+// Esperar una condición
+import { Time } from "zr:time"
+
+struct Pedido { id: i32 }
+struct Trabajo { pendientes: Pedido[] }
+
+siguiente(trabajo: Ref<Trabajo>): Pedido? {
+  pedido, err := lock(trabajo.write:{v: w}, {
+    entry: Async:until(() => w.pendientes.len() > 0, { timeout: Time:asSeconds(5) })
+  }) {
+    return w.pendientes.popStart()
+  }
+  if err != nil { return nil }
+  return pedido
+}
+
+main() {
+  t := ref Trabajo { pendientes: [Pedido { id: 7 }, Pedido { id: 8 }] }
+  primero := siguiente(t)
+  segundo := siguiente(t)
+  if primero != nil && segundo != nil {
+    stdo.line("{primero.id} {segundo.id}")
+  }
+}

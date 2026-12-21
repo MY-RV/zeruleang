@@ -1,0 +1,10 @@
+// Esperar y atender fallos
+cargar(n: i32): i32 => n * 2
+
+main() {
+  a := async cargar(1)
+  b := async cargar(2)
+  grupo := Async:all([a, b])
+  valores, err := grupo.wait()
+  if err == nil { stdo.line("{valores[0]} {valores[1]}") }
+}

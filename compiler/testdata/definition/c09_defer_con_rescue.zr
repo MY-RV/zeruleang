@@ -1,0 +1,11 @@
+// `defer`
+struct Base { ruta: text }
+Base.cerrar() { raise "sin conexión" }
+
+main() {
+  db := Base { ruta: "datos" }
+defer { db.cerrar() } rescue(e) {
+  stdo.line("al cerrar: {e}")
+}
+  stdo.line("uso")
+}

@@ -1,0 +1,22 @@
+// `raise` y `rescue`
+hayDatos(): bool => true
+leerNumero(): i32 => 0
+calcular(): i32 { raise "sin cálculo" }
+cargar(): i32 => 7
+
+main() {
+  listo := hayDatos()
+  x := leerNumero()
+  y := leerNumero()
+
+  // protege solo la primera rama
+  a := if listo { return calcular() } rescue { return 0 } else { return cargar() }
+
+  // protege las dos
+  b := if listo { return calcular() } else { return cargar() } rescue { return 0 }
+
+  // con flechas; cada camino entrega una pareja
+  c, e := if y != 0 => x / y, nil else => nil, error("división por cero") rescue => nil, error("no cabe")
+  stdo.line("{a} {b} {c}")
+  stdo.line(e)
+}

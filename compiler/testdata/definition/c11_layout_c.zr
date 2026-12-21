@@ -1,0 +1,11 @@
+// Punteros y `unsafe`
+#[layout("c")]
+pub struct Punto {
+  x: f64
+  y: f64
+}
+
+main() {
+  p := Punto { x: 1.0, y: 2.0 }
+  stdo.line("{p.x} {p.y}")
+}

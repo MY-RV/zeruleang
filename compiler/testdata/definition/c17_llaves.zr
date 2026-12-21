@@ -1,0 +1,16 @@
+// Las llaves y el permiso a mano
+struct Cuentas { a: i32; b: i32 }
+
+revisar(origen: Ref<Cuentas>, destino: Ref<Cuentas>) {
+  llaves := Lock:keys(origen.write, destino.write)
+  if llaves.anyPoisoned() {
+    stdo.line("alguna de las dos quedó a medias")
+  }
+}
+
+main() {
+  a := ref Cuentas { a: 30, b: 2 }
+  b := ref Cuentas { a: 8, b: 5 }
+  _ := lock a.write { raise "corte" } rescue(e) {}
+  revisar(a, b)
+}

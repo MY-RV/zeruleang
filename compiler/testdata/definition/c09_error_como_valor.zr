@@ -1,0 +1,12 @@
+// Errores como valores
+leerEdad(entrada: text): i32?, Error? {
+  n, e := entrada as i32
+  if e != nil { return nil, e }
+  if n < 0 { return nil, error("la edad no puede ser negativa") }
+  return n, nil
+}
+
+main() {
+  edad, e := leerEdad("42")
+  if e == nil { stdo.line("tiene {edad} años") }
+}

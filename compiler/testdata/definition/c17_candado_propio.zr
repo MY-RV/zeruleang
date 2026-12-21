@@ -1,0 +1,17 @@
+// Tus propios candados
+struct Cuentas: Lockeable {
+  a: i32
+  b: i32
+}
+
+pub Cuentas.[lock](opciones: LockOptions): Result<ActiveLock> {
+  llaves := Lock:keys(@this.a, @this.b)
+  return llaves.lock(opciones)
+}
+
+main() {
+  c := Cuentas { a: 30, b: 2 }
+  _ := lock c { c.a -= 10; raise "corte" } rescue(e) {}
+  stdo.line(Lock:keys(@c.a).anyPoisoned())
+  stdo.line(Lock:keys(@c.b).anyPoisoned())
+}

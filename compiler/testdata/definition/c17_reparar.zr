@@ -1,0 +1,19 @@
+// Las llaves y el permiso a mano
+struct Cuentas { a: i32; b: i32 }
+
+reparar(r: Ref<Cuentas>) {
+  err := lock(r.write:{v: c}) as {key} {
+    if key.anyPoisoned() {
+      c.a += 10
+      key.clearPoison()
+    }
+  }
+}
+
+main() {
+  r := ref Cuentas { a: 30, b: 2 }
+  _ := lock(r.write:{v}) { v.a -= 10; raise "corte" } rescue(e) {}
+  reparar(r)
+  _ := lock r.read { stdo.line(r.read.v.a) }
+  stdo.line(Lock:keys(r.read).anyPoisoned())
+}

@@ -1,0 +1,21 @@
+// Entregar un campo
+struct Usuario {
+  nombre: text
+  direccion: { calle: text }
+}
+
+guardar(direccion: *Usuario.direccion) { stdo.line(direccion.calle) }
+guardarUsuario(u: *Usuario) { stdo.line(u.direccion.calle) }
+
+mudar(u: *Usuario, nueva: *Usuario.direccion) {
+  guardar(u.direccion)      // guardar pide *: el campo se va
+  stdo.line(u.nombre)       // los otros siguen ahí
+  u.direccion = nueva       // se repone
+  guardarUsuario(u)         // vuelve a estar completo
+}
+
+main() {
+  casa := Usuario.direccion { calle: "Sol" }
+  nueva := Usuario.direccion { calle: "Luna" }
+  mudar(Usuario { nombre: "Ana", direccion: casa }, nueva)
+}

@@ -1,0 +1,14 @@
+// Lanzar una tarea
+calcular(n: i32): i32 => n * 2
+lista(): i32[] => [1]
+procesar(n: i32) {}
+
+main() {
+  t := async calcular(10)        // una función
+  u := thread for x in lista() { // un bloque  // WARNING: tarea huérfana sin manejo de error
+    procesar(x)
+  }
+
+  n, err := t.wait()
+  if err == nil { stdo.line("{n}") }
+}

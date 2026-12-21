@@ -1,0 +1,6 @@
+// 12. Arreglos
+main() {
+  xs := [1, 2, 3]
+  ys := xs.map((x) => x + 1)
+  stdo.line("{ys[0]} {ys[1]} {ys[2]} {xs[0]}")
+}

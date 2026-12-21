@@ -1,0 +1,32 @@
+// 6. Enums y uniones
+enum Direccion { Arriba, Abajo }
+
+enum Codigo {
+  Ok = 200
+  Ausente = 404
+}
+
+enum Nota {
+  puntos: i32
+  aprueba: bool
+  A = { puntos: 4, aprueba: true }
+  F = { puntos: 0, aprueba: false }
+}
+
+Nota.buena(): bool => this().puntos > 3
+
+main() {
+  c := Codigo.Ok
+  stdo.line("{c} {c()}")              // Ok 200
+  puntos := Nota.A().puntos           // 4
+  buena := Nota.A.buena()             // true
+
+  for nota in Nota { stdo.line("{nota}") }   // A y F
+
+  porClave := Codigo:fromKey("Ok")
+  porValor := Codigo:fromValue(404)
+  stdo.line("{puntos} {buena}")
+  clave, errClave := porClave
+  valor, errValor := porValor
+  if errClave == nil && errValor == nil { stdo.line("{clave} {valor}") }
+}

@@ -1,0 +1,15 @@
+// Espacios
+avisar(mensaje: text, canal: i32) { stdo.line("{mensaje} {canal}") }
+reintentar(intentos: i32) { stdo.line(intentos) }
+
+enviar(mensaje: text, { urgente: bool = false, intentos: i32 = 1 }, canal: i32) {
+  if urgente { avisar(mensaje, canal) }
+  reintentar(intentos)
+}
+
+main() {
+  enviar("hola", { urgente: true }, 5)      // intentos vale 1
+
+  opciones := ({ intentos: 3, urgente: false })
+  enviar("adiós", opciones, 5)
+}

@@ -1,0 +1,7 @@
+// 10. Los límites de los números
+main() {
+  x := 2.7
+  a, e := x as i32            // 2
+  b, e2 := x.round() as i32   // 3
+  if e == nil && e2 == nil { stdo.line("{a} {b}") }
+}

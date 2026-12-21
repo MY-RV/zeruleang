@@ -1,0 +1,28 @@
+// Proteger lo compartido
+struct Cuentas {
+  a: i32
+  b: i32
+}
+
+transferir(r: Ref<Cuentas>) {
+  err := lock r.write {
+    r.write.v.a -= 10
+    r.write.v.b += 10
+  }
+  if err != nil { stdo.line("no se pudo: {err}") }
+}
+
+total(p: RefLock<Cuentas>): i32 {
+  t, err := lock p {
+    return p.v.a + p.v.b
+  }
+  if err != nil { return 0 }
+  return t
+}
+
+main() {
+  r := ref Cuentas { a: 30, b: 2 }
+  transferir(r)
+  stdo.line(total(r.read))
+  _ := lock r.read { stdo.line(r.read.v.a) }
+}

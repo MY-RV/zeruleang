@@ -1,0 +1,17 @@
+// Métodos
+struct Contador { n: i32 }
+
+Contador:new(inicio: i32): Contador => Contador { n: inicio }
+
+Contador.leer(): i32 => this.n
+
+&Contador.avanzar() { this.n += 1 }
+
+*Contador.cerrar(): i32 => this.n
+
+main() {
+  c := Contador:new(10)
+  c.avanzar()
+  stdo.line("{c.leer()}")   // 11
+  ultimo := c.cerrar()      // c ya no está
+}

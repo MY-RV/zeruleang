@@ -1,0 +1,13 @@
+// 16. Protocolos, operadores y recorridos
+struct Conexion { puerto: i32 }
+Conexion.[dispose]() { stdo.line("cerrado {puerto}") }
+abrir(): Conexion => Conexion { puerto: 3 }
+
+main() {
+  {
+conexion := abrir()
+defer conexion.dispose()   // se cierra al salir de este bloque, ni antes ni después
+    stdo.line("abierto")
+  }
+  stdo.line("fuera")
+}

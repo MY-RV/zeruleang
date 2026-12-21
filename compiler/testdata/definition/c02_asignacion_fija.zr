@@ -1,0 +1,14 @@
+// 2. Variables y tipos básicos
+main() {
+  n := 1
+  total: i64 = 0
+  n = n + 1
+
+  limite!: i32 = 10
+  // limite = 20    no compila: es fija
+
+  xs! := [1, 2]
+  xs.push(3)       // sí
+  // xs = [4]       no compila
+  stdo.line("{n} {total} {limite} {xs.len()}")
+}

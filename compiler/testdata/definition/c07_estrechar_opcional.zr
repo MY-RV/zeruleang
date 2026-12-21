@@ -1,0 +1,12 @@
+// 7. Valores que pueden faltar
+struct Usuario { nombre: text }
+
+saludo(usuario: Usuario?): text {
+  if usuario == nil { return "Hola" }
+  return "Hola, {usuario.nombre}"
+}
+
+main() {
+  stdo.line(saludo(nil))
+  stdo.line(saludo(Usuario { nombre: "Ana" }))
+}

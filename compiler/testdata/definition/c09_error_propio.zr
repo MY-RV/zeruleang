@@ -1,0 +1,18 @@
+// Errores como valores
+// Esta declaración describe la interfaz Error del preludio.
+/*
+pub explicit interface Error {
+  errmsg(): text
+}
+*/
+
+pub struct SinSaldo: Error {
+  pub falta!: i64
+}
+
+pub SinSaldo.errmsg(): text => "faltan {this.falta} centavos"
+
+main() {
+  e: Error = SinSaldo { falta: 5 }
+  stdo.line(e.errmsg())
+}

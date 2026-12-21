@@ -1,0 +1,13 @@
+// Las llaves y el permiso a mano
+struct Cuentas { a: i32; b: i32 }
+
+main() {
+  r := ref Cuentas { a: 10, b: 2 }
+llaves := Lock:keys(r.write:{v})
+err := lock llaves {
+  v.b += v.a
+  v.a = 0
+}
+  if err != nil { raise err }
+  _ := lock r.read { stdo.line("{r.read.v.a} {r.read.v.b}") }
+}

@@ -1,0 +1,10 @@
+// Esperar y atender fallos
+import { Time } from "zr:time"
+
+calcular(n: i32): i32 => n
+
+main() {
+  t := async calcular(10)
+  n, err := t.wait({ timeout: Time:asSeconds(5) })
+  if err == nil { stdo.line(n) }
+}

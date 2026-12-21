@@ -1,0 +1,13 @@
+// 3. Funciones
+aplicar(f: (x: i32) => i32, n: i32): i32 => f(n)
+
+contar(...xs: i32[]): usize => xs.len()
+
+main() {
+  seis := aplicar((x: i32) => x * 2, 3)
+
+  numeros := [4, 5, 6]
+  a := contar(1, 2)        // 2
+  b := contar(...numeros)  // 3
+  stdo.line("{seis} {a} {b}")
+}

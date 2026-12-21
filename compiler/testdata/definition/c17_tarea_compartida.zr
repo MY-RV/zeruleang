@@ -1,0 +1,13 @@
+// Esperar y atender fallos
+struct Config { nombre: text }
+cargarConfig(): Config => Config { nombre: "local" }
+
+main() {
+  t := async cargarConfig()
+  s := iref t
+  s2 := clone s
+  a, err := s.v.wait()
+  b, err2 := s2.v.wait()     // el mismo resultado que a
+  if err2 == nil { stdo.line(b.v.nombre) }
+  if err == nil && err2 == nil { stdo.line(a == b) }
+}

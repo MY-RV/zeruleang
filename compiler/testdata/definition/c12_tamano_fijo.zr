@@ -1,0 +1,17 @@
+// Arreglos de tamaño fijo
+sumar<N>(xs: i32[N]): i32 {
+  total := 0
+  for x in xs { total += x }
+  return total
+}
+
+main() {
+  xs: i32[4] = [1, 2, 3, 4]
+  xs[0] = 10
+  // xs.push(5)          no compila: el largo es fijo
+  lista := xs.toArray()   // un i32[] aparte
+  lista.push(5)
+  ys, err := lista as i32[4]   // error: lista tiene 5
+  stdo.line("{sumar(xs)}")     // 19
+  stdo.line("{ys == nil} {err != nil}")
+}

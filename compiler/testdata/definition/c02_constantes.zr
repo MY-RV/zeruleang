@@ -1,0 +1,8 @@
+// 2. Variables y tipos básicos
+TAM! := 4 * 1024
+NOMBRES! := ["ana", "luis"]
+// INICIO! := calcular()   no compila: no se puede calcular al compilar
+
+main() {
+  stdo.line("{TAM} {NOMBRES[0]} {NOMBRES[1]}")
+}

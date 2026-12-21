@@ -1,0 +1,11 @@
+// Structs
+struct Usuario {
+  nombre: text
+  direccion: { calle: text }
+}
+
+main() {
+  casa := Usuario.direccion { calle: "Sol" }
+  ana := Usuario { nombre: "Ana", direccion: casa }
+  stdo.line("{ana.nombre} {ana.direccion.calle}")
+}

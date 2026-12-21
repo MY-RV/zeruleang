@@ -1,0 +1,28 @@
+// Interfaces
+interface Nombrado {
+  nombre(): text
+}
+
+explicit interface Cerrable {
+  &cerrar()
+}
+
+struct Archivo: Cerrable {
+  ruta: text
+  abierto: bool
+}
+
+Archivo.nombre(): text => "archivo {this.ruta}"
+
+&Archivo.cerrar() { this.abierto = false }
+
+describir(a: Nombrado): text => a.nombre()
+
+cerrar(a: &Cerrable) { a.cerrar() }
+
+main() {
+  a := Archivo { ruta: "nota", abierto: true }
+  stdo.line(describir(a))
+  cerrar(a)
+  stdo.line(a.abierto)
+}

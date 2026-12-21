@@ -1,0 +1,17 @@
+// 4. Decidir y repetir
+describir(n: i32) {
+  if n < 0 {
+    stdo.line("negativo")
+  } elif n == 0 {
+    stdo.line("cero")
+  } else {
+    stdo.line(n > 100 ? "grande" : "pequeño")
+  }
+}
+
+main() {
+  describir(-1)
+  describir(0)
+  describir(100)
+  describir(101)
+}

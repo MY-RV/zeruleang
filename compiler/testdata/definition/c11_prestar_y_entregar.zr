@@ -1,0 +1,15 @@
+// Prestar y entregar
+guardarEnDisco(xs: *i32[]) {}
+
+contar(xs: i32[]): usize => xs.len()
+
+agregar(xs: &i32[]) { xs.push(4) }
+
+archivar(xs: *i32[]) { guardarEnDisco(xs) }
+
+main() {
+  datos := [1, 2, 3]
+  agregar(datos)
+  stdo.line("{contar(datos)}")   // 4
+  archivar(datos)
+}

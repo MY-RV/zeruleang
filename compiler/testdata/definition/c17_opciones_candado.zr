@@ -1,0 +1,17 @@
+// Esperar una condición
+/*
+{
+  token: @LockToken? = nil,
+  entry: Async<void> | "immediate" | "default" = "default",
+  poisoned: "error" | "default" = "default",
+}
+*/
+
+main() {
+  r := ref 1
+  _ := lock r.write { raise "corte" } rescue(e) {}
+  _ := lock r.read { stdo.line(r.read.v) }
+  _ := lock(r.read, { token: nil, entry: "default", poisoned: "default" }) {
+    stdo.line(r.read.v)
+  }
+}

@@ -1,0 +1,26 @@
+// Extensiones
+interface Nombrado {
+  nombre(): text
+}
+
+Nombrado.saludar(): text => "Hola, {this.nombre()}"
+
+i32.esCero(): bool => this == 0
+
+&i32[].agregarCero() { this.push(0) }
+
+<T>T[].vacio(): bool => this.len() == 0
+
+struct Persona {}
+Persona.nombre(): text => "Ana"
+
+itn probarExtensiones() {
+  p := Persona {}
+  stdo.line(p.saludar())
+  stdo.line(0.esCero())
+  xs: i32[] = []
+  xs.agregarCero()
+  stdo.line(xs[0])
+  ys: text[] = []
+  stdo.line(ys.vacio())
+}

@@ -1,0 +1,14 @@
+// Structs
+struct Cuenta {
+  id!: i64
+  saldo: i64
+  alias?: text
+}
+
+main() {
+  id := 7i64
+  cuenta := Cuenta { id, saldo: 100 }
+  cuenta.saldo = 50
+  // cuenta.id = 8    no compila: el campo es fijo
+  stdo.line("{cuenta.id} {cuenta.saldo} {cuenta.alias}")
+}

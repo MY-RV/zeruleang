@@ -1,0 +1,18 @@
+// A quién le llega un `return`
+precioFinal(esSocio: bool, cantidad: i32): i32 {
+  if cantidad == 0 { return 0 }      // sale de la función
+
+  precio := if esSocio {
+    descuento := 20
+    return 100 - descuento           // le da 80 a precio
+  } else {
+    return 100
+  }
+  return precio * cantidad
+}
+
+main() {
+  stdo.line(precioFinal(true, 0))
+  stdo.line(precioFinal(true, 2))
+  stdo.line(precioFinal(false, 2))
+}

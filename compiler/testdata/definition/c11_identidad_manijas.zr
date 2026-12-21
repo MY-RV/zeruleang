@@ -1,0 +1,10 @@
+// Compartir con `ref`
+main() {
+a := ref 5
+b := ref a
+c := ref 5
+mismaCaja := a == b      // true
+otraCaja := a == c       // false
+mismaManija := a === b   // false: son dos manijas distintas
+  stdo.line("{mismaCaja} {otraCaja} {mismaManija}")
+}

@@ -1,0 +1,18 @@
+// Vistas
+masLargo(a: text, b: text): text {
+  if a.len() >= b.len() { return a }
+  return b
+}
+
+main() {
+  a := "corto"
+  b := "más largo"
+  stdo.line(masLargo(a, b))
+  stdo.line(masLargo(b, a))
+  resultado := ""
+  {
+    local := "local largo"
+    resultado = masLargo(a, local) // WARNING: el resultado sobrevive a su origen
+  }
+  stdo.line(resultado)
+}

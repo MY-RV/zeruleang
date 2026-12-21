@@ -1,0 +1,30 @@
+// Esperar y atender fallos
+import { Time } from "zr:time"
+
+atendido := false
+
+struct Pedido { id: i32 }
+atender(p: Pedido) { raise "pedido {p.id}" }
+
+registrarFallo(e: Error) {
+  stdo.line(e)
+  _ := lock @atendido { atendido = true }
+}
+
+servir(pedido: *Pedido) {
+  async {
+    atender(pedido)
+  } rescue(e) {
+    registrarFallo(e)
+  }
+}
+
+main() {
+  servir(Pedido { id: 1 })
+  for {
+    listo, err := lock @atendido { return atendido }
+    if err != nil { raise err }
+    if listo { break }
+    Thread:sleep(Time:asMs(1))
+  }
+}

@@ -1,0 +1,12 @@
+// `Result`
+usar(n: i32) { stdo.line(n) }
+partir(a: i32, b: i32): i32, i32 { return a / b, a % b }
+
+main() {
+  n, e := "42" as i32
+  if e == nil { usar(n) }               // aquí n ya es un i32
+
+  t := async partir(10, 3)              // partir devuelve (i32, i32)
+  (cociente, resto), err := t.wait()
+  if err == nil { stdo.line("{cociente} {resto}") }
+}

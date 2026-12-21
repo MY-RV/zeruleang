@@ -1,0 +1,42 @@
+// Compartir con `ref`
+// Declaraciones de referencia. El programa usa los tipos del preludio.
+/*
+pub struct RefLock<T>: MustLock<T> {
+  pub v: T
+}
+
+pub struct VRef<T> {
+  pub read!: RefLock<T>
+}
+
+pub struct Ref<T> {
+  pub read!: RefLock<T>
+  pub write!: RefLock<&T>
+}
+
+pub struct IRef<T> {
+  pub read!: RefLock<T>
+  pub v!: T
+}
+*/
+
+mostrar(p: RefLock<i32>) {
+  err := lock p { stdo.line(p.v) }
+  if err != nil { raise err }
+}
+
+aumentar(p: RefLock<&i32>) {
+  err := lock p { p.v += 1 }
+  if err != nil { raise err }
+}
+
+main() {
+  r: Ref<i32> = ref 3
+  v: VRef<i32> = vref r
+  i: IRef<i32> = iref 5
+  aumentar(r.write)
+  mostrar(r.read)
+  mostrar(v.read)
+  mostrar(i.read)
+  stdo.line(i.v)
+}

@@ -1,0 +1,11 @@
+// 3. Funciones
+sumar(a: i32, b: i32): i32 {
+  return a + b
+}
+
+doble(n: i32): i32 => n * 2
+
+main() {
+  triple := (n: i32) => n * 3
+  stdo.line("{sumar(1, 2)} {doble(4)} {triple(5)}")   // 3 8 15
+}

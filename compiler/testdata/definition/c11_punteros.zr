@@ -1,0 +1,9 @@
+// Punteros y `unsafe`
+main() {
+  x := 5
+  p := @x
+  // stdo.line("{p@}")    no compila: seguir un @ pide unsafe
+  unsafe {
+    stdo.line("{p@}")
+  }
+}

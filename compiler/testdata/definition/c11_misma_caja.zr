@@ -1,0 +1,16 @@
+// Compartir con `ref`
+struct Contador { n: i32 }
+
+main() {
+  a := ref Contador { n: 0 }
+  b := ref a              // otra manija, la misma caja
+  err := lock a.write {
+    a.write.v.n += 1
+  }
+  n, err2 := lock b.read {
+    return b.read.v.n     // 1: es la misma caja
+  }
+  if err != nil { raise err }
+  if err2 != nil { raise err2 }
+  stdo.line(n)
+}

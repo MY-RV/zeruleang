@@ -1,0 +1,13 @@
+// 16. Protocolos, operadores y recorridos
+pares(hasta: i32): Yield<i32> {
+  for n in 0..hasta {
+    if n % 2 == 0 { yield n }
+  }
+}
+
+main() {
+  for p in pares(10) { stdo.line("{p}") }       // 0, 2, 4, 6, 8
+
+  nums := Yield<i32>:new(() => { yield 1 })
+  for n in nums { stdo.line(n) }
+}

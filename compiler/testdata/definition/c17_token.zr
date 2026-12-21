@@ -1,0 +1,21 @@
+// Proteger lo compartido
+struct Cuentas { a: i32; b: i32 }
+
+mover(r: Ref<Cuentas>) {
+  err := lock(r.write:{v: c}) as {token} {
+    c.a -= 10
+    abonar(r, token)       // entra sin esperarse
+  }
+}
+
+abonar(r: Ref<Cuentas>, t: @LockToken) {
+  err := lock(r.write:{v: c}, { token: t }) {
+    c.b += 10
+  }
+}
+
+main() {
+  r := ref Cuentas { a: 30, b: 2 }
+  mover(r)
+  _ := lock r.read { stdo.line("{r.read.v.a} {r.read.v.b}") }
+}

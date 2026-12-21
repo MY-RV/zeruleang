@@ -1,0 +1,21 @@
+// Compartir con `ref`
+struct Contador { n: i32 }
+
+struct Config {
+  nombre: text
+  visitas: Ref<Contador>
+}
+
+main() {
+  config := iref Config {
+    nombre: "zerulean",
+    visitas: ref Contador { n: 0 }
+  }
+  stdo.line(config.v.nombre)     // sin candado
+  err := lock(config.v.visitas.write:{v: c}) {
+    c.n += 1
+  }
+  if err != nil { raise err }
+  lectura := lock config.v.visitas.read { stdo.line(config.v.visitas.read.v.n) }
+  if lectura != nil { raise lectura }
+}

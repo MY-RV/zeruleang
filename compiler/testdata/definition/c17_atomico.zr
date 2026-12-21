@@ -1,0 +1,18 @@
+// Atómicos
+import { Atomic } from "zr:sync"
+
+cargarDatos() { stdo.line("cargando") }
+
+main() {
+listo := IRef:new(Atomic<bool>:new(false))
+aviso := clone listo
+
+thread {  // WARNING: tarea huérfana sin manejo de error
+  cargarDatos()
+  aviso.v.set(true)
+  aviso.v.wakeAll()
+}
+
+listo.v.waitWhileEq(false)
+stdo.line("ya cargó")
+}

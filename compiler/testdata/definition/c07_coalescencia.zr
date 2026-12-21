@@ -1,0 +1,15 @@
+// 7. Valores que pueden faltar
+struct Usuario { nombre: text }
+
+mostrar(usuario: Usuario?, bandera: bool?) {
+  nombre := usuario?.nombre ?? "anónimo"
+  activa := bandera ?? true
+  if bandera != nil { stdo.line("{nombre} ya eligió") }
+  stdo.line(activa)
+}
+
+main() {
+  mostrar(nil, false)
+  mostrar(Usuario { nombre: "Ana" }, true)
+  mostrar(nil, nil)
+}

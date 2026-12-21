@@ -1,0 +1,7 @@
+// 14. Módulos y proyecto
+// main.zr
+import { sumar as sumarEnteros } from "./numeros"
+
+main() {
+  stdo.line("{sumarEnteros(2, 3)}")
+}

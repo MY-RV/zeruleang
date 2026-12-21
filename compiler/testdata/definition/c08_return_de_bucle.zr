@@ -1,0 +1,7 @@
+// A quién le llega un `return`
+main() {
+  numeros := [-3, 5, 8]
+  primero := for n in numeros { if n > 0 { return n } }   // 5; el tipo es i32?
+  resultado: i32? = primero
+  stdo.line(resultado)
+}

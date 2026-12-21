@@ -1,0 +1,23 @@
+// 4. Decidir y repetir
+usar(n: i32) { stdo.line(n) }
+mostrar(i: usize, x: i32) { stdo.line("{i}:{x}") }
+procesados := 0
+hayMas(): bool => procesados < 1
+procesar() {
+  procesados += 1
+  stdo.line("procesado")
+}
+terminado(): bool => procesados == 1
+
+main() {
+  xs := [10, 20, 30]
+
+  for x in xs { usar(x) }              // cada elemento
+  for i, x in xs { mostrar(i, x) }     // con su posición
+  for i in 0..10 { usar(i) }           // de 0 a 9
+  for i in 0..=10 { usar(i) }          // de 0 a 10
+  for hayMas() { procesar() }          // mientras se cumpla la condición
+  for {                                // sin fin, hasta que algo lo corte
+    if terminado() { break }
+  }
+}

@@ -1,0 +1,26 @@
+// Los datos de una tarea
+import { Time } from "zr:time"
+
+struct Estado { visitas: i32 }
+
+procesar(datos: *i32[]) { datos.push(4) }
+leer(datos: i32[]) { stdo.line(datos.len()) }
+mostrar(estado: Ref<Estado>) {
+  _ := lock estado.write { estado.write.v.visitas += 1 }
+}
+
+main() {
+  datos := [1, 2, 3]
+  copia := clone datos
+  async procesar(copia)      // la tarea se queda con copia  // WARNING: tarea huérfana sin manejo de error
+  leer(datos)
+
+  estado := ref Estado { visitas: 0 }
+  otro := ref estado
+  async mostrar(otro)        // la tarea se queda con otro, que llega a la misma caja  // WARNING: tarea huérfana sin manejo de error
+  mostrar(estado)
+  err := lock(estado.read:{v}, {
+    entry: Async:until(() => v.visitas == 2, { timeout: Time:asSeconds(5) })
+  }) { stdo.line(v.visitas) }
+  if err != nil { raise err }
+}

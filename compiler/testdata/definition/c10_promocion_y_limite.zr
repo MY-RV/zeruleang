@@ -1,0 +1,11 @@
+// 10. Los límites de los números
+main() {
+  a := 10
+  b: i64 = 20
+  suma := a + b                // i64
+
+  grande := 500
+  pequeno, e := grande as u8   // e trae un error: en u8 cabe hasta 255
+  stdo.line(suma)
+  stdo.line(e != nil)
+}

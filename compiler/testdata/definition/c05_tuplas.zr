@@ -1,0 +1,15 @@
+// Tuplas
+dividir(a: i32, b: i32): i32, Error? {
+  if b == 0 { return 0, error("división por cero") }
+  return a / b, nil
+}
+
+main() {
+  cociente, e := dividir(10, 2)
+
+  punto := (3, 4)
+  x, y := punto       // 3 y 4
+  primero := punto.0  // 3
+  stdo.line("{cociente} {e}")
+  stdo.line("{x} {y} {primero}")
+}

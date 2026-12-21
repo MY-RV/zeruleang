@@ -1,0 +1,12 @@
+// Proteger lo compartido
+struct Cuentas { a: i32 }
+
+main() {
+  r := ref Cuentas { a: 10 }
+err := lock(r.write:{v: c}) {
+  // n, e := t.wait()    no compila: no se espera con un permiso tomado
+  c.a += 1
+}
+  if err != nil { raise err }
+  _ := lock r.read { stdo.line(r.read.v.a) }
+}

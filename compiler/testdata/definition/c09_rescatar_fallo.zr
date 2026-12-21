@@ -1,0 +1,21 @@
+// `raise` y `rescue`
+contarLineas(ruta: text): i32 { raise "sin archivo" }
+registrar(e: Error) { stdo.line(e.errmsg()) }
+procesar(n: i32) { stdo.line(n) }
+
+cargar(ruta: text): i32 {
+  if ruta == "" { raise "falta la ruta" }
+  return contarLineas(ruta)
+} rescue(e) {
+  registrar(e)
+  return 0
+}
+
+main() {
+  n := { return cargar("datos.txt") * 2 } rescue => 0
+
+  { procesar(n) } rescue(e) {
+    registrar(e)
+    raise e
+  }
+}

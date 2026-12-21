@@ -1,0 +1,11 @@
+// Espacios
+type Extremos = { max: i32, min: i32 }
+
+extremos(a: i32, b: i32): Extremos {
+  return a > b ? ({ max: a, min: b }) : ({ max: b, min: a })
+}
+
+main() {
+  { min, max } := extremos(3, 8)
+  stdo.line("{min} {max}")
+}

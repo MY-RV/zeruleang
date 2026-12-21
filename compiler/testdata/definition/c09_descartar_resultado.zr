@@ -1,0 +1,8 @@
+// `Result`
+trabajar() { stdo.line("tarea") }
+
+main() {
+  t := async trabajar()
+_ := t.wait()
+  stdo.line("continúa")
+}

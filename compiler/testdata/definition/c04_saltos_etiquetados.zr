@@ -1,0 +1,14 @@
+// 4. Decidir y repetir
+usar(n: i32) { stdo.line(n) }
+
+main() {
+  filas := [[1, 2], [-1, 5], [3, 0]]
+
+  for#filas fila in filas {
+    for n in fila {
+      if n < 0 { continue#filas }   // deja esta fila y pasa a la siguiente
+      if n == 0 { break#filas }     // termina los dos bucles
+      usar(n)
+    }
+  }
+}

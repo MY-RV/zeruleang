@@ -1,0 +1,19 @@
+// 4. Decidir y repetir
+registrar(codigo: i32) { stdo.line(codigo) }
+
+responder(codigo: i32) {
+  match codigo {
+    200, 201 => stdo.line("bien")
+    404 => {
+      registrar(codigo)
+      stdo.line("no existe")
+    }
+  }
+}
+
+main() {
+  responder(200)
+  responder(201)
+  responder(404)
+  responder(500)
+}

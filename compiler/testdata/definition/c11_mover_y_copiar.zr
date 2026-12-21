@@ -1,0 +1,12 @@
+// Mover y copiar
+main() {
+  a := [1, 2, 3]
+  b := a          // se mueve, con un aviso // WARNING: solo renombra a
+  // leer(a)        no compila: a ya no tiene el arreglo
+
+  c := clone b    // copia: b y c son independientes
+  n := 5
+  m := n          // un número se copia solo
+  c[0] = 9
+  stdo.line("{b[0]} {c[0]} {n} {m}")
+}

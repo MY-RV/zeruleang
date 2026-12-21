@@ -1,0 +1,21 @@
+// A quién le llega un `return`
+buscar(filas: i32[][], x: i32): text {
+  donde := for#filas fila in filas {
+    if fila.len() == 0 { return# "hay una fila vacía" }   // sale de buscar
+
+    posicion := for i, n in fila {
+      if n < 0 { return#filas "fila descartada" }         // se lo da a donde
+      if n == x { return i }                              // se lo da a posicion
+    }
+    if posicion != nil { return "en la posición {posicion}" }   // se lo da a donde
+  }
+  return donde ?? "no está"
+}
+
+main() {
+  stdo.line(buscar([[1, 7]], 7))
+  stdo.line(buscar([[-1, 7]], 7))
+  vacia: i32[] = []
+  stdo.line(buscar([vacia], 7))
+  stdo.line(buscar([[1, 2]], 7))
+}

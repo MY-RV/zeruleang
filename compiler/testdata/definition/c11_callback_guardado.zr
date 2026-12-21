@@ -1,0 +1,16 @@
+// Callbacks
+struct Accion { ejecutar: *() => void }
+
+alGuardar(f: *() => void) {
+  accion := Accion { ejecutar: f }
+  accion.ejecutar()
+}
+
+leer(xs: i32[]) { stdo.line(xs.len()) }
+
+main() {
+  dato := [1, 2, 3]
+  copia := clone dato
+  alGuardar(() => leer(copia))   // el callback se queda con copia
+  leer(dato)                     // dato sigue aquí
+}

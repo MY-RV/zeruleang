@@ -1,0 +1,9 @@
+// Vistas
+struct Solicitud { ruta: text }
+
+main() {
+  linea := "GET /inicio"
+  ruta := linea[4..11]      // vista de "/inicio"
+  s := Solicitud { ruta }   // el campo guarda una copia, con aviso // WARNING: las vistas guardadas en campos necesitan un dueño
+  stdo.line(s.ruta)
+}

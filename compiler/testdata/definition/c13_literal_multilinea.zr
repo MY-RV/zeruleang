@@ -1,0 +1,10 @@
+// Escribir literales
+main() {
+  tabla := "usuarios"
+  consulta := `
+  SELECT *
+    FROM {tabla}
+  `
+  // "SELECT *\n  FROM usuarios"
+  stdo.line(consulta)
+}

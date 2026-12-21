@@ -1,0 +1,27 @@
+// Las llaves y el permiso a mano
+struct Cuentas { a: i32; b: i32 }
+
+restar(r: Ref<Cuentas>, token: @LockToken) {
+  _ := lock(r.write:{v}, { token: token }) { v.a -= 10 }
+}
+
+sumar(r: Ref<Cuentas>, token: @LockToken) {
+  _ := lock(r.write:{v}, { token: token }) { v.b += 10 }
+}
+
+mover(r: Ref<Cuentas>) {
+  activo, err := Lock:keys(r.write).lock({ poisoned: "error" })
+  if err != nil {
+    stdo.line("no se pudo tomar: {err}")
+    return
+  }
+  defer activo.release()
+  restar(r, activo.token)
+  sumar(r, activo.token)
+}
+
+main() {
+  r := ref Cuentas { a: 30, b: 2 }
+  mover(r)
+  _ := lock r.read { stdo.line("{r.read.v.a} {r.read.v.b}") }
+}

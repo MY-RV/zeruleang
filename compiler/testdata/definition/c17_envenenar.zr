@@ -1,0 +1,22 @@
+// Si un `lock` falla a la mitad
+struct Cuentas { a: i32; b: i32 }
+revisar(c: Cuentas) { raise "saldo rechazado" }
+
+transferir(r: Ref<Cuentas>) {
+  err := lock(r.write:{v: c}) {
+    c.a -= 10
+    revisar(c)   // falla aquí
+    c.b += 10    // nunca corre
+  } rescue(e) {
+    stdo.line("la transferencia falló: {e}")
+  }
+  if err != nil { stdo.line("no se pudo entrar: {err}") }
+}
+
+main() {
+  r := ref Cuentas { a: 30, b: 2 }
+  transferir(r)
+  fallo := lock(r.read, { poisoned: "error" }) { stdo.line("entró") }
+  stdo.line(fallo != nil)
+  _ := lock r.read { stdo.line("{r.read.v.a} {r.read.v.b}") }
+}

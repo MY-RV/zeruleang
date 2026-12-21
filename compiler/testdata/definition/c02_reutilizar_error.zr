@@ -1,0 +1,9 @@
+// 2. Variables y tipos básicos
+primera(): i32, Error? { return 1, nil }
+segunda(): i32, Error? { return 2, error("segunda") }
+
+main() {
+  a, _err := primera() // WARNING: _err no se usa
+  b, _err := segunda()
+  stdo.line("{a} {b} {_err}")
+}

@@ -1,0 +1,30 @@
+// 6. Enums y uniones
+enum Direccion { Arriba, Abajo }
+subir() { stdo.line("subir") }
+bajar() { stdo.line("bajar") }
+
+type Modo = "leer" | "escribir"
+type Tamano = u32 | "sin límite"
+
+struct Circulo { radio: f64 }
+struct Cuadrado { lado: f64 }
+type Figura = Circulo | Cuadrado
+
+area(figura: Figura): f64 => match figura {
+  Circulo => 3.1416 * figura.radio * figura.radio
+  Cuadrado => figura.lado * figura.lado
+}
+
+mover(d: Direccion) {
+  match d {
+    Arriba => subir()
+    Abajo => bajar()
+  }
+}
+
+main() {
+  stdo.line(area(Circulo { radio: 1.0 }))
+  stdo.line(area(Cuadrado { lado: 3.0 }))
+  mover(Direccion.Arriba)
+  mover(Direccion.Abajo)
+}

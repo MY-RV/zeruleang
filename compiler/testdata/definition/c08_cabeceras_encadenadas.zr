@@ -1,0 +1,6 @@
+// Flechas
+main() {
+  filas := [[1, 2], [3, 4]]
+  existe := (for fila in filas for n in fila if n == 3 => true) ?? false
+  stdo.line(existe)
+}

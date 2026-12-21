@@ -1,0 +1,19 @@
+// Compartir con `ref`
+struct Contador { n: i32 }
+
+total(p: RefLock<Contador>): i32 {
+  n, err := lock p {
+    return p.v.n
+  }
+  if err != nil { return 0 }
+  return n
+}
+
+main() {
+  r := ref Contador { n: 3 }
+  i := iref Contador { n: 5 }
+  a := total(r.read)
+  b := total(i.read)
+  lector := clone r.read    // otra manija que solo lee
+  stdo.line("{a} {b} {total(lector)}")
+}

@@ -1,0 +1,22 @@
+// Las llaves y el permiso a mano
+/*
+pub struct ActiveLock {
+  pub token!: @LockToken
+  pub key!: LockKey
+}
+*/
+
+sumar(r: Ref<i32>, token: @LockToken) {
+  _ := lock(r.write:{v}, { token: token }) { v += 1 }
+}
+
+main() {
+  r := ref 1
+  activo, err := Lock:keys(r.write).lock()
+  if err != nil { raise err }
+  defer activo.release()
+  stdo.line(activo.key.anyPoisoned())
+  sumar(r, activo.token)
+  activo.release()
+  _ := lock r.read { stdo.line(r.read.v) }
+}

@@ -1,0 +1,19 @@
+// Los datos de una tarea
+struct Caja<T> { valor: T }
+
+#[sglthrd]
+pub struct MiRc<T> {
+  caja: @Caja<T>
+}
+
+mostrar(r: MiRc<i32>) {
+  unsafe { stdo.line(r.caja@.valor) }
+}
+
+main() {
+  x := Caja<i32> { valor: 7 }
+  r := MiRc<i32> { caja: @x }
+  f := fiber mostrar(r)
+  err := f.wait()
+  if err != nil { raise err }
+}

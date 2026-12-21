@@ -1,0 +1,9 @@
+// Memoria de bajo nivel: `mem`
+import { mem } from "zr:memory"
+
+main() {
+  ceros := mem.alloc<i32>(10, { fill: 0 })
+  dobles := mem.alloc<usize>(4, { map: (i) => i * 2 })
+  vacio := mem.alloc<i32>(8)    // capacidad 8, largo 0
+  stdo.line("{ceros.len()} {ceros[9]} {dobles.len()} {dobles[3]} {vacio.len()} {vacio.cap()}")
+}
