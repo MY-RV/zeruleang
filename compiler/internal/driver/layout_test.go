@@ -42,7 +42,7 @@ const _: () = {
 	}
 	cfg := projectConfig{}
 	if err := runner.Apply(map[string]string{
-		filepath.Join(dir, "Cargo.toml"):     cfg.manifest(name, false),
+		filepath.Join(dir, "Cargo.toml"):     cfg.manifest(name, manifestNeeds{}),
 		filepath.Join(dir, "src", "main.rs"): code + assertions,
 	}, nil); err != nil {
 		t.Fatal(err)
