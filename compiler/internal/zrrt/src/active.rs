@@ -1,7 +1,7 @@
 //! Un permiso manual conserva los destinos, no el vector local de Group.
 //! Cada pieza comparte la adquisición y su contador de préstamos con
 //! WordPermit. No se prolonga ninguna referencia al devolver un [lock].
-use super::{condition, task, Acquisition, Group, GroupPermit, LockKey, LockOptions, LockToken, Mode, Target, WordPermit, TOKENS};
+use super::{condition, task, Acquired, Acquisition, Group, GroupPermit, LockKey, LockOptions, LockToken, Mode, Target, WordPermit, TOKENS};
 use crate::wait::{block, Deadline, TIMEOUT};
 use std::cell::OnceCell;
 use std::mem::ManuallyDrop;
@@ -30,7 +30,8 @@ struct Share {
 impl Share {
     fn permit<'a>(&self, target: &'a Target<'_>) -> WordPermit<'a> {
         WordPermit {
-            word: target.word(), mode: target.mode, acquired: self.acquired.clone(), own: self.own,
+            word: target.word(), mode: target.mode, own: self.own,
+            acquired: Acquired::Shared(self.acquired.clone()),
         }
     }
 }
@@ -72,7 +73,7 @@ impl<'a> Batch<'a> {
     }
 
     pub fn __zr_permit(&self) -> GroupPermit<'_> {
-        assert!(Arc::ptr_eq(&self.task, &task::current()));
+        assert!(task::is_current(&self.task));
         GroupPermit {
             held: self.guards(), targets: &self.targets, parent: self.parent,
             task: self.task.clone(), token: OnceCell::new(),
@@ -177,7 +178,7 @@ impl<'a> LockKey<'a> {
         // token puede ser más corta y solo se conserva su identidad.
         batch.targets = Group::new(self.__zr_targets()).targets;
         batch.shares = permit.held.iter().map(|p| Share {
-            acquired: p.acquired.clone(), own: p.own,
+            acquired: p.acquired.shared().clone(), own: p.own,
         }).collect();
         batch.pending = false;
         Ok(ActiveLock { block: None, inner: Some(ManuallyDrop::new(batch)), token: OnceCell::new() })

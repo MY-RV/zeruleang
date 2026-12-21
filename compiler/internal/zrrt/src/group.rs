@@ -250,12 +250,9 @@ impl GroupPermit<'_> {
                     Word::Bare(entry) => Identity::Bare(entry.clone()),
                     Word::Frozen => unreachable!(),
                 };
-                let Acquired::Shared(acquired) = &p.acquired else {
-                    unreachable!("una portilla directa no entrega token");
-                };
                 let share = Share {
                     mode: p.mode,
-                    acquired: std::rc::Rc::downgrade(acquired),
+                    acquired: std::rc::Rc::downgrade(p.acquired.shared()),
                     identity,
                 };
                 (t.id(), share)

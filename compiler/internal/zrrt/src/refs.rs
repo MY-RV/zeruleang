@@ -425,6 +425,15 @@ enum Acquired {
     Shared(Rc<Acquisition>),
 }
 
+impl Acquired {
+    fn shared(&self) -> &Rc<Acquisition> {
+        match self {
+            Self::Shared(a) => a,
+            Self::Direct(_) => unreachable!("una portilla directa no comparte su permiso"),
+        }
+    }
+}
+
 impl std::ops::Deref for Acquired {
     type Target = Acquisition;
 
