@@ -50,7 +50,7 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 				continue
 			}
 			if c.Interface != nil {
-				bounds = append(bounds, e.declarationName(c.Interface))
+				bounds = append(bounds, e.interfaceType(c.Interface))
 				continue
 			}
 			switch c.Name {
@@ -229,7 +229,8 @@ func (e *emitter) extension(f *ir.Func) {
 		if f.Receiver.Mode == "*" {
 			bound = ""
 		}
-		e.line("impl<%s: %s%s> %s for %s {", target, e.declarationName(iface), bound, trait, target)
+		impl := prependLifetimes(generic, []string{target + ": " + e.interfaceType(iface) + bound})
+		e.line("impl%s %s%s for %s {", impl, trait, applied, target)
 	} else {
 		e.line("impl%s %s%s for %s {", generic, trait, applied, e.rustType(f.Owner, false))
 	}
@@ -287,7 +288,7 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 		if _, ok := p.Type.(*ir.Function); ok && !p.Generic {
 			typ = e.functionParamType(p, true)
 		}
-		if i, ok := p.Type.(*ir.Interface); ok && i != ir.UTF && !ir.IsMemoryInterface(i) && p.Mode != "*" {
+		if borrowedInterfaceParam(p) {
 			bound, t := e.interfaceGeneric(p)
 			ifaceBounds = append(ifaceBounds, bound)
 			typ = t

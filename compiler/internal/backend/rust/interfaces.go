@@ -6,6 +6,7 @@ import (
 )
 
 func (e *emitter) interfaceClone(i *ir.Interface) string {
+	i = interfaceBase(i)
 	if n := e.interfaceClones[i]; n != "" {
 		return n
 	}
@@ -27,6 +28,10 @@ func interfaceReceiver(f *ir.Func) string {
 func (e *emitter) interfaceSignature(f *ir.Func, args []string) (string, string) {
 	if f.ReturnBorrow != nil {
 		ret, generic := e.viewSignature(f, args, "")
+		if projectedGenericResult(f) {
+			typ := e.rustType(f.Ret, false)
+			ret = " -> ::std::result::Result<&" + viewLifetime(f.ReturnBorrow, f.ReturnBorrow) + " " + typ + ", " + typ + ">"
+		}
 		return generic, ret
 	}
 	if f.Ret == ir.Void {
@@ -64,7 +69,7 @@ func (e *emitter) adaptBorrowedResult(code string, t ir.Type, have, want *ir.Bor
 }
 
 func (e *emitter) trait(i *ir.Interface) {
-	name := e.declarationName(i)
+	name := e.interfaceType(i)
 	clone := e.interfaceClone(i)
 	e.line("")
 	bounds := "'static"
@@ -83,7 +88,7 @@ func (e *emitter) trait(i *ir.Interface) {
 	if bounds != "" {
 		bounds = ": " + bounds
 	}
-	e.line("pub(crate) trait %s%s {", name, bounds)
+	e.line("pub(crate) trait %s%s%s {", e.declarationName(i), e.genericParams(i.TypeParams), bounds)
 	e.ind++
 	e.line("fn %s(&self) -> ::std::boxed::Box<dyn %s>%s;", clone, name, cloneBound)
 	e.line("fn %s(&self) -> &dyn %s;", e.interfaceView(i, false), name)
@@ -98,7 +103,7 @@ func (e *emitter) trait(i *ir.Interface) {
 	}
 	e.ind--
 	e.line("}")
-	e.line("impl ::std::clone::Clone for ::std::boxed::Box<dyn %s> {", name)
+	e.line("impl%s ::std::clone::Clone for ::std::boxed::Box<dyn %s> {", e.genericParams(i.TypeParams), name)
 	e.ind++
 	e.line("fn clone(&self) -> Self { self.%s() }", clone)
 	e.ind--
@@ -115,7 +120,7 @@ func (e *emitter) trait(i *ir.Interface) {
 	}
 }
 func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
-	name := e.declarationName(i)
+	name := e.interfaceType(i)
 	generics := e.genericParams(implementationParams(st))
 	where := ""
 	if i == e.errorInterface && e.usesErrorRaise && !e.usesTasks && generics != "" {
@@ -145,12 +150,9 @@ func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 			receiver = "*self"
 		}
 		values := []string{receiver}
-		for _, p := range got.Params {
-			value := ident(p.Name)
-			if p.Generic && p.Mode == "" && ir.IsCopy(p.Type) && p.Type.Kind() != ir.KStruct {
-				value = "&" + value
-			}
-			args = append(args, ident(p.Name)+": "+e.paramType(p))
+		for n, p := range got.Params {
+			typ, value := e.interfaceParam(want.Params[n], p)
+			args = append(args, ident(p.Name)+": "+typ)
 			values = append(values, value)
 		}
 		generic, ret := e.interfaceSignature(want, args)
@@ -163,10 +165,18 @@ func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 			callee = e.extensionPath(got) + "::" + e.funcName(got)
 		}
 		call := callee + "(" + strings.Join(values, ", ") + ")"
-		if got.ReturnBorrow != nil {
-			call = e.concreteReturnView(call, got)
+		borrow := got.ReturnBorrow
+		if borrow != nil {
+			if projectedGenericResult(want) {
+				if !projectedGenericResult(got) {
+					call = e.adaptBorrowedResult(call, got.Ret, borrow, nil)
+					borrow = nil
+				}
+			} else {
+				call = e.concreteReturnView(call, got)
+			}
 		}
-		e.line("fn %s(%s)%s { %s }", e.funcName(want)+generic, strings.Join(args, ", "), ret, e.adaptBorrowedResult(call, got.Ret, got.ReturnBorrow, want.ReturnBorrow))
+		e.line("fn %s(%s)%s { %s }", e.funcName(want)+generic, strings.Join(args, ", "), ret, e.adaptBorrowedResult(call, got.Ret, borrow, want.ReturnBorrow))
 	}
 	e.ind--
 	e.line("}")
@@ -217,12 +227,12 @@ func (e *emitter) interfaceArgument(x ir.Expr, p *ir.Var) string {
 		if ref, ok := x.(*ir.VarRef); ok && ref.Var.Borrowed {
 			place = "*" + place
 		}
-		return "::std::convert::AsMut::<dyn " + e.declarationName(p.Type.(*ir.Interface)) + ">::as_mut(&mut (" + place + "))"
+		return "::std::convert::AsMut::<dyn " + e.interfaceType(p.Type.(*ir.Interface)) + ">::as_mut(&mut (" + place + "))"
 	}
 	if ref, ok := x.(*ir.VarRef); ok && ref.Var.IsView || returnedInterfaceView(x) {
 		return e.expr(x, view)
 	}
-	return "::std::convert::AsRef::<dyn " + e.declarationName(p.Type.(*ir.Interface)) + ">::as_ref(" + e.expr(x, view) + ")"
+	return "::std::convert::AsRef::<dyn " + e.interfaceType(p.Type.(*ir.Interface)) + ">::as_ref(" + e.expr(x, view) + ")"
 }
 func returnedInterfaceView(x ir.Expr) bool {
 	switch x := x.(type) {
@@ -237,7 +247,7 @@ func returnedInterfaceView(x ir.Expr) bool {
 func (e *emitter) interfaceGeneric(p *ir.Var) (string, string) {
 	i := p.Type.(*ir.Interface)
 	name := e.fresh()
-	bound := e.declarationName(i) + " + ?Sized"
+	bound := e.interfaceType(i) + " + ?Sized"
 	mark := "&"
 	if p.Mode == "&" {
 		mark = "&mut "
@@ -246,6 +256,7 @@ func (e *emitter) interfaceGeneric(p *ir.Var) (string, string) {
 }
 
 func (e *emitter) interfaceView(i *ir.Interface, mutable bool) string {
+	i = interfaceBase(i)
 	names, ok := e.interfaceViews[i]
 	if !ok {
 		names = [2]string{e.fresh(), e.fresh()}
@@ -299,10 +310,10 @@ func implementationParams(t ir.Type) []*ir.TypeParam {
 }
 
 func (e *emitter) interfaceBox(i *ir.Interface) {
-	name := e.declarationName(i)
-	e.line("impl %s for ::std::boxed::Box<dyn %s> {", name, name)
+	name := e.interfaceType(i)
+	e.line("impl%s %s for ::std::boxed::Box<dyn %s> {", e.genericParams(i.TypeParams), name, name)
 	e.ind++
-	e.line("fn %s(&self) -> ::std::boxed::Box<dyn %s> { %s::%s(&**self) }", e.interfaceClone(i), name, name, e.interfaceClone(i))
+	e.line("fn %s(&self) -> ::std::boxed::Box<dyn %s> { %s::%s(&**self) }", e.interfaceClone(i), name, rustCtor(name), e.interfaceClone(i))
 	e.line("fn %s(&self) -> &dyn %s { &**self }", e.interfaceView(i, false), name)
 	e.line("fn %s(&mut self) -> &mut dyn %s { &mut **self }", e.interfaceView(i, true), name)
 	for _, f := range i.Methods {
@@ -320,7 +331,7 @@ func (e *emitter) interfaceBox(i *ir.Interface) {
 			values = append(values, ident(p.Name))
 		}
 		generic, ret := e.interfaceSignature(f, args)
-		e.line("fn %s(%s)%s { %s::%s(%s) }", e.funcName(f)+generic, strings.Join(args, ", "), ret, name, e.funcName(f), strings.Join(values, ", "))
+		e.line("fn %s(%s)%s { %s::%s(%s) }", e.funcName(f)+generic, strings.Join(args, ", "), ret, rustCtor(name), e.funcName(f), strings.Join(values, ", "))
 	}
 	e.ind--
 	e.line("}")

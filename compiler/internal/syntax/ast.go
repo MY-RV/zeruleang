@@ -57,12 +57,13 @@ type ImportName struct {
 }
 
 type InterfaceDecl struct {
-	Vis      string
-	Pos      Pos
-	Name     string
-	Explicit bool
-	Methods  []*FuncDecl
-	Attrs    []Attr
+	TypeParams []*TypeParam
+	Vis        string
+	Pos        Pos
+	Name       string
+	Explicit   bool
+	Methods    []*FuncDecl
+	Attrs      []Attr
 }
 
 type StructDecl struct {

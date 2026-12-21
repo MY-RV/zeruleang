@@ -1,0 +1,42 @@
+struct Fila { n: i32 }
+struct Tabla { cabecera: Fila, filas: Fila[] }
+struct Caja<T> { valor: T }
+
+&Tabla.primera(): &Fila => this.filas[0]
+&Tabla.elegir(inicio: bool): &Fila {
+  if inicio { return this.cabecera }
+  return this.primera()
+}
+&Tabla.ultima(): &Fila => this.filas[this.filas.len() - 1]
+&Tabla.numero(): &i32 => this.primera().n
+&Tabla.todas(): &Fila[] => this.filas
+&Tabla.extremo(inicio: bool): &Fila => inicio ? this.filas[0] : this.ultima()
+&Caja<T>.abrir(): &T => this.valor
+&Caja<T>.delegar(): &T {
+  parte := this.abrir()
+  return parte
+}
+
+main() {
+  t := Tabla { cabecera: Fila { n: 1 }, filas: [Fila { n: 2 }, Fila { n: 3 }] }
+  t.primera().n = 4
+  stdo.line(t.filas[0].n)
+  t.elegir(true).n += 5
+  f := t.elegir(false)
+  f.n += 3
+  stdo.line(t.cabecera.n)
+  stdo.line(t.numero() + 1)
+  n := t.numero()
+  n += 2
+  stdo.line(t.filas[0].n)
+  t.todas().push(Fila { n: 9 })
+  t.ultima().n += 1
+  stdo.line(t.filas[2].n)
+  t.todas()[1].n += 2
+  stdo.line(t.filas[1].n)
+  t.extremo(false).n += 1
+  stdo.line(t.filas[2].n)
+  c := Caja<Fila> { valor: Fila { n: 0 } }
+  c.delegar().n = 12
+  stdo.line(c.valor.n)
+}

@@ -347,7 +347,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 				c.fn.Ret = lending
 				c.concreteChanged = true
 			}
-			if len(c.memoryDeps(r.Value)) != 0 {
+			if b := c.fn.ReturnBorrow; b != nil && b.Mutable {
+				r.Value = c.returnView(r.Value, s.Value.ExprPos())
+			} else if len(c.memoryDeps(r.Value)) != 0 {
 				c.assignable(r.Value, c.fn.Ret, s.Value.ExprPos())
 				r.Value = c.memoryReturn(r.Value, s.Value.ExprPos())
 			} else if ir.LazyCursorElem(r.Value.Type()) != nil {

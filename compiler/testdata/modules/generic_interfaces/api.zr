@@ -1,0 +1,4 @@
+pub explicit interface Extraer<T> { sacar(): T }
+pub struct Caja<T>: Extraer<T> { pub dato: T }
+Caja<T>.sacar(): T => this.dato
+pub leer<T, F: Extraer<T>>(f: F): T => f.sacar()

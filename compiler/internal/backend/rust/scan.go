@@ -66,6 +66,15 @@ func (e *plan) scan(p *ir.Program) {
 			}
 		case *ir.Interface:
 			names[t.Name] = true
+			if t.Base != nil {
+				typ(t.Base)
+			}
+			for _, a := range t.Args {
+				typ(a)
+			}
+			for _, p := range t.TypeParams {
+				typ(p)
+			}
 			for _, f := range t.Methods {
 				names[f.Name] = true
 				typ(f.Ret)

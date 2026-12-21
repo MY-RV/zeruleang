@@ -151,6 +151,10 @@ type UnionLookup struct {
 func (v *UnionLookup) Type() Type { return ResultOf(v.Union) }
 
 type Interface struct {
+	TypeParams                    []*TypeParam
+	Base                          *Interface
+	Args                          []Type
+	Instances                     []*Interface
 	LockKeys, LockRead, LockWrite bool // implementaciones nativas usadas
 	LockArg                       Type // T en el contrato explícito MustLock<T>
 	ExternOnly                    bool // Solo aporta firmas, sin valores de interfaz en el programa.
@@ -163,7 +167,6 @@ type Interface struct {
 }
 
 func (*Interface) Kind() Kind            { return KInterface }
-func (i *Interface) String() string      { return i.Name }
 func (i *Interface) DeclName() string    { return i.Name }
 func (i *Interface) DeclModule() *Module { return i.Module }
 func (i *Interface) Visibility() string  { return i.Vis }

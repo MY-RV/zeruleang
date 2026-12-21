@@ -275,6 +275,9 @@ func (ps *parser) interfaceDecl() *InterfaceDecl {
 		}
 	}
 	d.Name = ps.expect(IDENT).Text
+	if ps.at(LSS) {
+		d.TypeParams = ps.typeParams()
+	}
 	ps.expect(LBRACE)
 	ps.skipNewlines()
 	old := ps.interfaceSignature

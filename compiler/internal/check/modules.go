@@ -34,7 +34,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		files = append(slices.Clone(files), preludeFile)
 	}
 	integer := ir.IntegerList()
-	contracts := &lockContracts{program: prog, byArg: map[ir.Type]*ir.Interface{}}
+	contracts := &lockContracts{program: prog}
 	prog.Error = preludeError()
 	prog.Interfaces = append(prog.Interfaces, prog.Error)
 	taskReturns := map[*ir.Func][]ir.Expr{}
@@ -144,6 +144,8 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			if i.Vis == "prv" {
 				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
 			}
+			i.TypeParams = c.makeTypeParams(d.TypeParams)
+			c.typeParams = nil
 			c.interfaces[d.Name] = i
 			declarations[file][d.Name] = i
 			interfaceDecls[i] = d
@@ -342,7 +344,12 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 
 		for _, i := range c.module.Interfaces {
 			if d := interfaceDecls[i]; d != nil {
+				c.typeParams = map[string]*ir.TypeParam{}
+				for _, p := range i.TypeParams {
+					c.typeParams[p.Name] = p
+				}
 				c.interfaceSignatures(i, d)
+				c.typeParams = nil
 			}
 		}
 		for _, st := range c.module.Structs {
@@ -786,6 +793,13 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		prog.Funcs = append(prog.Funcs, helper.fn)
 		funcDecls[helper.fn] = helper.decl
 	}
+	for _, iface := range prog.Interfaces {
+		for _, instance := range iface.Instances {
+			if len(instance.Implementors) > 0 {
+				prog.Interfaces = append(prog.Interfaces, instance)
+			}
+		}
+	}
 	// Once return origins stabilize, report copies made by the concrete
 	// interface adapters at the method that requires them.
 	for _, iface := range prog.Interfaces {
@@ -973,6 +987,9 @@ func (c *checker) receiverMatches(fn *ir.Func, owner ir.Type) bool {
 
 func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 	if !associated {
+		if i, ok := owner.(*ir.Interface); ok {
+			c.interfaceMethods(i)
+		}
 		if tp, ok := owner.(*ir.TypeParam); ok {
 			for _, b := range tp.Constraints {
 				if b.Interface != nil {
@@ -1133,6 +1150,14 @@ func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 		if t.Module != c.module && t.Vis != "itn" && t.Vis != "pub" {
 			c.errf(p, "el tipo %s es loc; usa itn o pub para exponerlo a otro archivo", t.Name)
 			return false
+		}
+		for _, a := range t.Args {
+			if !c.typeVisible(a, p) {
+				return false
+			}
+		}
+		if t.Base != nil && t.LockArg == nil {
+			return c.typeVisible(t.Base, p)
 		}
 		for _, m := range t.Methods {
 			c.signatureVisible(m, p)

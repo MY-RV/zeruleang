@@ -1242,7 +1242,11 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 	if len(fn.ReceiverParams) > 0 && recv != nil {
 		origin := methodOrigin(fn)
 		sub := map[*ir.TypeParam]ir.Type{}
-		inferType(origin.Owner, recv.Type(), sub)
+		if _, ok := origin.Owner.(*ir.Interface); ok {
+			inferType(origin.Owner, fn.Owner, sub)
+		} else {
+			inferType(origin.Owner, recv.Type(), sub)
+		}
 		var args []ir.Type
 		for _, p := range fn.ReceiverParams {
 			args = append(args, sub[p])

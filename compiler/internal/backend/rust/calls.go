@@ -29,7 +29,7 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		return e.expr(x, natural)
 	}
 	x = e.captureExpr(x)
-	if p.Mode != "*" && p.Type == x.Type() {
+	if p.Mode != "*" && p.Type == x.Type() && (ir.BorrowedInput(p) || p.AddressParam) {
 		switch x := x.(type) {
 		case *ir.Call:
 			if b := x.Func.ReturnBorrow; b != nil && b.Mutable {

@@ -1,0 +1,54 @@
+interface Fuente<T> {
+  &siguiente(): T?
+}
+explicit interface Destino<T> { &poner(valor: T) }
+struct Caja<T> { valor: T }
+&Caja<T>.siguiente(): T? => clone this.valor
+
+struct Contador: Fuente<i32>, Destino<i32> { n: i32 }
+&Contador.siguiente(): i32? {
+  this.n += 1
+  return this.n
+}
+&Contador.poner(valor: i32) { this.n = valor }
+
+struct Lector<T> { fuente: Fuente<T> }
+&Lector<T>.abrir(): &Fuente<T> => this.fuente
+&Fuente<T>.tomar(): T? => this.siguiente()
+&Fuente<i32>.entero(): i32 => this.tomar() ?? 0
+obtener<T>(f: &Fuente<T>): T? => f.siguiente()
+leer(f: &Fuente<i32>): i32 {
+  n := f.siguiente()
+  if n == nil { return -1 }
+  return n
+}
+sacar<F: Fuente<i32>>(f: &F): i32 {
+  n := f.siguiente()
+  if n == nil { return -1 }
+  return n
+}
+poner(d: &Destino<i32>, n: i32) { d.poner(n) }
+
+main() {
+  c := Contador { n: 0 }
+  poner(c, 4)
+  stdo.line(leer(c))
+  stdo.line(sacar(c))
+  caja := Caja<i32> { valor: 7 }
+  stdo.line(sacar(caja))
+  dato := obtener(caja)
+  if dato != nil { stdo.line(dato) }
+  l := Lector<i32> { fuente: caja }
+  stdo.line(leer(l.fuente))
+  prestada := l.abrir()
+  stdo.line(prestada.siguiente() ?? 0)
+  fs: Fuente<i32>[] = [c, Caja<i32> { valor: 9 }]
+  stdo.line(leer(fs[0]))
+  stdo.line(leer(fs[1]))
+  stdo.line(fs[1].entero())
+  otra := Caja<i32> { valor: 10 }
+  stdo.line(otra.tomar() ?? 0)
+  t: Fuente<text> = Caja<text> { valor: "texto" }
+  s := t.siguiente()
+  if s != nil { stdo.line(s) }
+}

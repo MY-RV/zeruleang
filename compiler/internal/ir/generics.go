@@ -18,7 +18,7 @@ func Instantiate(base *Struct, args []Type) *Struct {
 	if s := instances[key]; s != nil {
 		return s
 	}
-	st := &Struct{Name: base.Name, Vis: base.Vis, Module: base.Module, Attrs: base.Attrs, Base: base, Args: append([]Type(nil), args...), Protocols: base.Protocols, Interfaces: base.Interfaces, Parent: base.Parent, Children: base.Children}
+	st := &Struct{Name: base.Name, Vis: base.Vis, Module: base.Module, Attrs: base.Attrs, Base: base, Args: append([]Type(nil), args...), Protocols: base.Protocols, Parent: base.Parent, Children: base.Children}
 	instances[key] = st
 	sub := map[*TypeParam]Type{}
 	for i, p := range base.TypeParams {
@@ -26,6 +26,7 @@ func Instantiate(base *Struct, args []Type) *Struct {
 			sub[p] = args[i]
 		}
 	}
+	st.Interfaces = substituteInterfaces(base, sub)
 	for _, f := range base.Fields {
 		nf := *f
 		nf.Type = Substitute(f.Type, sub)
@@ -113,6 +114,14 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 		return GroupOf(t.Names, ts)
 	case *Iterator:
 		return iteratorOf(Substitute(t.Elem, sub), t.Iterable, t.Traversal)
+	case *Interface:
+		if t.Base != nil && t.LockArg == nil {
+			args := make([]Type, len(t.Args))
+			for n, a := range t.Args {
+				args[n] = Substitute(a, sub)
+			}
+			return t.Base.Instantiate(args)
+		}
 	case *Struct:
 		base, args := t.Base, t.Args
 		if base == nil {
@@ -163,7 +172,7 @@ func RefreshInstances() {
 			st.Fields = fields
 			st.Small = instanceSmall(st)
 			st.Protocols = base.Protocols
-			st.Interfaces = base.Interfaces
+			st.Interfaces = substituteInterfaces(base, sub)
 			st.IteratorElem = SubstituteMaybe(base.IteratorElem, sub)
 			changed = changed || st.Small != small || st.IteratorElem != elem
 		}

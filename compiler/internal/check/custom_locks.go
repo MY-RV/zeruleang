@@ -8,8 +8,8 @@ import (
 // Cada programa comparte un contrato base y una instancia por argumento
 // de MustLock. Las tablas de implementaciones pertenecen al programa.
 type lockContracts struct {
-	program *ir.Program
-	byArg   map[ir.Type]*ir.Interface
+	program            *ir.Program
+	lockable, mustLock *ir.Interface
 }
 
 func (c *checker) lockContract(te *syntax.TypeExpr) ir.Type {
@@ -25,16 +25,27 @@ func (c *checker) lockContract(te *syntax.TypeExpr) ir.Type {
 		return ir.Invalid
 	}
 	contracts := c.lockContracts
-	if i := contracts.byArg[arg]; i != nil {
-		return i
-	}
 	prog := contracts.program
 	m := prog.Modules[0]
-	i := &ir.Interface{Name: te.Name, Vis: "pub", Module: m, Explicit: arg != nil, LockArg: arg}
+	var i *ir.Interface
+	if arg == nil {
+		if contracts.lockable == nil {
+			contracts.lockable = &ir.Interface{Name: te.Name, Vis: "pub", Module: m}
+		}
+		i = contracts.lockable
+	} else {
+		if contracts.mustLock == nil {
+			contracts.mustLock = &ir.Interface{Name: te.Name, Vis: "pub", Module: m, Explicit: true}
+		}
+		i = contracts.mustLock.Instantiate([]ir.Type{arg})
+		i.LockArg = arg
+	}
+	if len(i.Methods) != 0 {
+		return i
+	}
 	f := &ir.Func{Protocol: true, Name: "[lock]", Owner: i, Module: m, Vis: "pub", Ret: ir.ResultOf(ir.ActiveLock), Receiver: &ir.Var{Name: "this", Type: i, Param: true}, Params: []*ir.Var{{Name: "opciones", Type: ir.LockOptionsType, Param: true}}}
 	i.Methods = []*ir.Func{f}
 	c.methods[i] = map[string]*ir.Func{f.Name: f}
-	contracts.byArg[arg] = i
 	prog.Interfaces = append(prog.Interfaces, i)
 	m.Interfaces = append(m.Interfaces, i)
 	return i

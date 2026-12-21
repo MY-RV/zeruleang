@@ -1,0 +1,23 @@
+interface Fuente<T> { &siguiente(): T? }
+explicit interface Marca<T> { nombre(): text }
+struct Caja<T> { valor: T }
+&Caja<T>.siguiente(): T? => clone this.valor
+struct Entero: Marca<i32> {}
+Entero.nombre(): text => "entero"
+struct Incompleta: Fuente<text> {} // ERROR: falta el método siguiente
+struct Lectura: Fuente<i32> {} // ERROR: siguiente() necesita receptor &
+Lectura.siguiente(): i32? => nil
+sinTipo(x: Fuente) {} // ERROR: Fuente necesita argumentos de tipo
+dosTipos(x: Fuente<i32, text>) {} // ERROR: Fuente pide 1 tipos, recibió 2
+texto(x: Fuente<text>) {}
+marca(x: Marca<text>) {}
+exigir<T: Fuente<text>>(x: T) {}
+otra(x: Fuente<i32>) {
+  texto(x) // ERROR: Fuente<i32> no cumple Fuente<text>
+}
+main() {
+  c := Caja<i32> { valor: 2 }
+  texto(c) // ERROR: Caja<i32> no cumple Fuente<text>
+  exigir(c) // ERROR: Caja<i32> no cumple Fuente<text>
+  marca(Entero {}) // ERROR: declárala en struct Entero: Marca<text>
+}

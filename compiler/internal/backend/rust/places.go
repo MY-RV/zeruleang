@@ -77,9 +77,12 @@ func (e *emitter) temp() string { return e.fresh("tmp") }
 
 // stagePlace evalúa los índices de afuera hacia adentro antes del préstamo exclusivo.
 func (e *emitter) stagePlace(x ir.Expr) string {
-	if d, ok := x.(*ir.Deref); ok {
-		code, place := e.pointerPlaceCode(d)
-		e.line("%s", strings.TrimSpace(code))
+	switch x.(type) {
+	case *ir.Deref, *ir.Call:
+		code, place := e.placeCode(x)
+		if code != "" {
+			e.line("%s", strings.TrimSpace(code))
+		}
 		return place
 	}
 	if f, ok := x.(*ir.FieldRef); ok {
@@ -102,6 +105,11 @@ func (e *emitter) stagePlace(x ir.Expr) string {
 }
 
 func (e *emitter) placeCode(x ir.Expr) (string, string) {
+	// El chequeo de índice y la escritura deben usar la misma llamada.
+	if call, ok := x.(*ir.Call); ok && call.Func.ReturnBorrow != nil && call.Func.ReturnBorrow.Mutable {
+		name := e.temp()
+		return "let " + name + " = " + e.expr(call, view) + "; ", "(*" + name + ")"
+	}
 	if d, ok := x.(*ir.Deref); ok {
 		return e.pointerPlaceCode(d)
 	}

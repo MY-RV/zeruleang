@@ -842,7 +842,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 					callee = strings.Replace(callee, "<", "::<", 1)
 				}
 			} else if iface, ok := baseFunc(x.Func).Owner.(*ir.Interface); ok && x.Func.Owner.Kind() == ir.KTypeParam {
-				callee = e.declarationName(iface) + "::" + callee
+				callee = rustCtor(e.interfaceType(iface)) + "::" + callee
 				mode := x.Func.Receiver.Mode
 				recv := e.argument(x.Receiver, &ir.Var{Type: x.Receiver.Type(), Mode: mode, Generic: true})
 				if mode == "*" {
@@ -850,7 +850,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				}
 				args = append([]string{recv}, args...)
 			} else if iface, ok := x.Func.Owner.(*ir.Interface); ok {
-				callee = e.declarationName(iface) + "::" + callee
+				callee = rustCtor(e.interfaceType(iface)) + "::" + callee
 				args = append([]string{e.interfaceArgument(x.Receiver, &ir.Var{Type: iface, Mode: x.Func.Receiver.Mode})}, args...)
 			} else {
 				receiver := e.postfixBase(x.Receiver)
@@ -866,28 +866,15 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				callee = receiver + "." + callee
 			}
 		}
-		if len(x.Func.TypeArgs) > 0 {
-			var ts []string
-			for _, t := range x.Func.TypeArgs {
-				ts = append(ts, e.rustType(t, false))
-			}
-			callee += "::<" + strings.Join(ts, ", ") + ">"
-		}
 		if x.Func.Extension {
 			callee = e.extensionPath(x.Func) + "::" + e.funcName(x.Func)
-			if len(x.Func.TypeArgs) > 0 {
-				var ts []string
-				for _, t := range x.Func.TypeArgs {
-					ts = append(ts, e.rustType(t, false))
-				}
-				callee += "::<" + strings.Join(ts, ", ") + ">"
-			}
 			recv := e.argument(x.Receiver, &ir.Var{Type: x.Receiver.Type(), Mode: x.Func.Receiver.Mode, Generic: true})
 			if iface, ok := x.Func.Owner.(*ir.Interface); ok && x.Receiver.Type() == iface {
 				recv = e.interfaceArgument(x.Receiver, &ir.Var{Type: iface, Mode: x.Func.Receiver.Mode})
 			}
 			args = append([]string{recv}, args...)
 		}
+		callee += e.callTypeArgs(x.Func)
 		genericIterable := false
 		if tp, ok := x.Func.Owner.(*ir.TypeParam); ok {
 			genericIterable = tp.Has("Iterable") && x.Func.Name == "[iterator]"
@@ -924,7 +911,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			if c == viewStorage {
 				return code
 			}
-			if borrow.Mutable && c != owned {
+			if borrow.Mutable && c != owned && !(c == natural && ir.IsCopy(x.Type())) {
 				return code
 			}
 			if g, ok := x.Type().(*ir.Group); ok {

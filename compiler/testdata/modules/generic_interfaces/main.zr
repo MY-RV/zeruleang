@@ -1,0 +1,19 @@
+import { Extraer as Fuente, Caja, leer } from "./api"
+
+struct Valor: Fuente<i32> { n: i32 }
+Valor.sacar(): i32 => this.n
+
+struct Nombre: Fuente<text> { n: text }
+Nombre.sacar(): text => clone this.n
+
+mostrar(f: Fuente<i32>) { stdo.line(f.sacar()) }
+main() {
+  caja := Caja<i32> { dato: 12 }
+  mostrar(caja)
+  stdo.line(leer(caja))
+  mostrar(Valor { n: 14 })
+  f: Fuente<text> = Caja<text> { dato: "otro" }
+  stdo.line(f.sacar())
+  nombre: Fuente<text> = Nombre { n: "nombre" }
+  stdo.line(nombre.sacar())
+}

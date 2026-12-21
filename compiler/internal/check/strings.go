@@ -89,11 +89,11 @@ func (c *checker) textCapability(x ir.Expr, p syntax.Pos) bool {
 		c.errf(p, "es una vista; usa &text o *text")
 		return false
 	}
-	if view, _ := c.viewOf(x); view != nil && !lockedPlace(x) {
+	if view, _ := c.viewOf(x); view != nil && !view.Mutable && !lockedPlace(x) {
 		c.errf(p, "es una vista; usa &text o *text")
 		return false
 	}
-	if v := root(x); v != nil && (v.IsView || v.Borrowed || v.Param && v.Mode == "") {
+	if v := root(x); v != nil && (v.IsView && !v.MutableView || v.Borrowed || v.Param && v.Mode == "") {
 		c.errf(p, "es una vista; usa &text o *text")
 		return false
 	}

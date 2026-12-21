@@ -387,7 +387,7 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 	if f.Type() == ir.String && op != "=" && v != nil {
 		c.loans = append(c.loans, loan{v: v, path: path, mode: "&"})
 	}
-	if op != "=" && c.method(f.Type(), operatorProtocol[op[:len(op)-1]], false) != nil {
+	if op != "=" && (indexed(f) && exclusiveResult(f) != nil || c.method(f.Type(), operatorProtocol[op[:len(op)-1]], false) != nil) {
 		defer c.hold(f)()
 	}
 	if val == nil {

@@ -174,6 +174,10 @@ func freeTypeParams(types []ir.Type) []*ir.TypeParam {
 			for _, elem := range t.Types {
 				visit(elem)
 			}
+		case *ir.Interface:
+			for _, arg := range t.Args {
+				visit(arg)
+			}
 		case *ir.Struct:
 			for _, arg := range t.Args {
 				visit(arg)
@@ -288,10 +292,9 @@ func (c *checker) resolveBounds() {
 					iface = nil
 				}
 				if iface != nil {
-					iface.ExternOnly = false
-					b.Interface = iface
-					if len(bound.Args) > 0 {
-						c.errf(bound.Pos, "%s no recibe argumentos de tipo", bound.Name)
+					b.Interface, _ = c.interfaceType(iface, bound).(*ir.Interface)
+					if b.Interface == nil {
+						continue
 					}
 				} else if name == "Integer" || !global && c.aliases[name] != nil {
 					b.List = c.resolveTypeList(name)
@@ -433,7 +436,7 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 				continue
 			}
 			if b.Interface != nil {
-				c.conforms(t, b.Interface, p, true)
+				c.conforms(t, ir.Substitute(b.Interface, sub).(*ir.Interface), p, true)
 				continue
 			}
 			if t.Kind() == ir.KInterface {
@@ -576,6 +579,12 @@ func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 		if a, ok := actual.(*ir.Iterator); ok && a.Iterable == p.Iterable && a.Traversal == p.Traversal {
 			inferType(p.Elem, a.Elem, sub)
 		}
+	case *ir.Interface:
+		if a, ok := actual.(*ir.Interface); ok && p.Base != nil && p.Base == a.Base {
+			for i, t := range p.Args {
+				inferType(t, a.Args[i], sub)
+			}
+		}
 	case *ir.Struct:
 		if a, ok := actual.(*ir.Struct); ok {
 			base := p.Base
@@ -705,7 +714,12 @@ func (c *checker) inferArgument(pattern ir.Type, arg syntax.Expr, sub map[*ir.Ty
 			}
 		}
 	}
-	inferType(pattern, c.typeHint(arg), sub)
+	actual := c.typeHint(arg)
+	if i, ok := pattern.(*ir.Interface); ok {
+		c.inferInterfaceArgs(i, actual, sub)
+		return
+	}
+	inferType(pattern, actual, sub)
 }
 
 func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []syntax.Expr, want ir.Type, p syntax.Pos) *ir.Func {
@@ -954,6 +968,12 @@ func usesParamSeen(t ir.Type, p *ir.TypeParam, seen map[ir.Type]bool) bool {
 		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Iterator:
 		return usesParamSeen(t.Elem, p, seen)
+	case *ir.Interface:
+		for _, a := range t.Args {
+			if usesParamSeen(a, p, seen) {
+				return true
+			}
+		}
 	case *ir.Struct:
 		for _, a := range t.Args {
 			if usesParamSeen(a, p, seen) {
@@ -1034,6 +1054,9 @@ func (c *checker) inferConstraints(ps []*ir.TypeParam, sub map[*ir.TypeParam]ir.
 				continue
 			}
 			for _, b := range p.Constraints {
+				if b.Interface != nil {
+					c.inferInterfaceArgs(b.Interface, t, sub)
+				}
 				if b.Elem != nil {
 					elem := c.iterElement(t, b.Name == "Iterable")
 					if elem != nil {

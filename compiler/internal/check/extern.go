@@ -46,7 +46,7 @@ func (c *checker) bindExtern(d *syntax.ConstDecl, prog *ir.Program, decls map[*i
 	}
 	te := types[0]
 	iface := c.interfaces[te.Name]
-	if iface == nil || len(te.Args) != 0 || te.Optional || te.Mark != "" {
+	if iface == nil || len(iface.TypeParams) != 0 || len(te.Args) != 0 || te.Optional || te.Mark != "" {
 		c.errf(te.Pos, "Extern:new necesita una interfaz sin genéricos")
 		return
 	}

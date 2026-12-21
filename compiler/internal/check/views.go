@@ -24,7 +24,7 @@ func (c *checker) resolveReturnType(fn *ir.Func, te *syntax.TypeExpr) ir.Type {
 	if t == ir.Invalid {
 		return t
 	}
-	if fn.Receiver == nil || ir.IsText(t) || t.Kind() == ir.KArray {
+	if fn.Receiver == nil || fn.Receiver.Mode != "&" && (ir.IsText(t) || t.Kind() == ir.KArray) {
 		fn.BorrowedReturn = true
 		// Start recursive calls at the empty set of origins.
 		fn.ReturnBorrow = &ir.BorrowResult{Static: true}
@@ -32,10 +32,6 @@ func (c *checker) resolveReturnType(fn *ir.Func, te *syntax.TypeExpr) ir.Type {
 	}
 	if fn.Receiver.Mode != "&" || fn.Owner.Kind() != ir.KStruct || fn.Protocol {
 		c.errf(te.Pos, "el retorno exclusivo requiere un método de struct con receptor &; revisa el receptor o quita & del retorno")
-		return ir.Invalid
-	}
-	if t != fn.Receiver.Type {
-		c.errf(te.Pos, "el retorno exclusivo debe ser &%s; devuelve this", fn.Receiver.Type)
 		return ir.Invalid
 	}
 	fn.ReturnBorrow = &ir.BorrowResult{Sources: []int{-1}, Mutable: true}
@@ -570,12 +566,8 @@ func (c *checker) returnView(x ir.Expr, pos syntax.Pos) ir.Expr {
 		c.errf(pos, "no se puede devolver el token de lock")
 		return x
 	}
-	if c.fn.ReturnBorrow != nil && c.fn.ReturnBorrow.Mutable {
-		if x.Type() != ir.Invalid && x.Type() != ir.Never {
-			if ref, ok := x.(*ir.VarRef); !ok || ref.Var != c.fn.Receiver {
-				c.errf(pos, "el retorno exclusivo debe devolver this; usa return this")
-			}
-		}
+	if b := c.fn.ReturnBorrow; b != nil && b.Mutable {
+		c.exclusiveReturn(x, pos)
 		return x
 	}
 	if x.Type() != c.fn.Ret {

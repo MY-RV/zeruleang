@@ -110,7 +110,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 		}
 		e.line("let %s%s: %s = %s;", mut, ident(s.Var.Name), typ, e.storageValue(s.Value, owned, s.Var.MemoryBacked))
 	case *ir.Assign:
-		if s.Var.IsView {
+		if s.Var.IsView && (!s.Var.MutableView || s.Op == "=") {
 			value := e.localView(s.Var, s.Value)
 			if s.Var.Type != ir.String && !s.Var.MixedView && !s.Var.MutableView {
 				value = e.argument(s.Value, &ir.Var{Type: s.Var.Type})
@@ -143,8 +143,8 @@ func (e *emitter) stmt(s ir.Stmt) {
 			return
 		}
 		target := e.varName(s.Var)
-		if s.Var == e.receiver && s.Var.Mode == "&" {
-			target = "(*self)"
+		if s.Var.MutableView || s.Var == e.receiver && s.Var.Mode == "&" {
+			target = "(*" + target + ")"
 		}
 		e.line("%s %s %s;", target, s.Op, e.storageValue(s.Value, c, s.Var.MemoryBacked))
 	case *ir.Destructure:

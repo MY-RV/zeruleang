@@ -54,7 +54,7 @@ func (e *emitter) viewType(t ir.Type, lifetime string, mixed bool) string {
 		typ = "[" + e.rustType(a.Elem, false) + "]"
 	}
 	if i, ok := t.(*ir.Interface); ok && i != ir.UTF {
-		typ = "dyn " + e.declarationName(i)
+		typ = "dyn " + e.interfaceType(i)
 	}
 	ref := "&" + lifetime + " " + typ
 	if t == ir.UTF {
@@ -91,8 +91,11 @@ func (e *emitter) viewReturn(x ir.Expr, b *ir.BorrowResult) string {
 	if b == nil || x.Type() == ir.Never {
 		return e.expr(x, owned)
 	}
+	if cond, ok := x.(*ir.Cond); ok {
+		return "if " + e.expr(cond.C, natural) + " { " + e.viewReturn(cond.A, b) + " } else { " + e.viewReturn(cond.B, b) + " }"
+	}
 	if b.Mutable {
-		return e.expr(x, view)
+		return e.exclusiveReturn(x)
 	}
 	switch x := x.(type) {
 	case *ir.GroupViews:
@@ -106,8 +109,6 @@ func (e *emitter) viewReturn(x ir.Expr, b *ir.BorrowResult) string {
 			code = "::std::result::Result::Ok(" + code + ")"
 		}
 		return code
-	case *ir.Cond:
-		return "if " + e.expr(x.C, natural) + " { " + e.viewReturn(x.A, b) + " } else { " + e.viewReturn(x.B, b) + " }"
 	case *ir.GroupValue:
 		elems := make([]string, len(x.Elems))
 		for i, elem := range x.Elems {
@@ -241,8 +242,7 @@ func (e *emitter) concreteReturnView(code string, f *ir.Func) string {
 		// Un método genérico que presta T devuelve &&mut U al usar T = &U.
 		return "(&**(" + code + "))"
 	}
-	if f.Origin == nil || f.Origin.Ret.Kind() != ir.KTypeParam || ir.IsText(f.Origin.Ret) ||
-		f.Ret.Kind() == ir.KTypeParam || !(ir.IsText(f.Ret) || f.Ret.Kind() == ir.KArray || f.Ret.Kind() == ir.KInterface) {
+	if !projectedGenericResult(f) {
 		return code
 	}
 	if f.ReturnBorrow.Mixed {
@@ -351,6 +351,7 @@ func (e *emitter) localView(v *ir.Var, x ir.Expr) string {
 		if ref, ok := x.(*ir.VarRef); ok {
 			return "&mut *" + e.varName(ref.Var)
 		}
+		return e.expr(x, view)
 	}
 	if !v.MixedView {
 		return e.borrowedValue(x)

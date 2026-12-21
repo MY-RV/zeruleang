@@ -94,7 +94,7 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 	defer delete(c.conformanceActive, key)
 	fail := func(s string, a ...any) bool {
 		if report {
-			c.errf(p, "%s no cumple %s: %s", st.String(), i.Name, fmt.Sprintf(s, a...))
+			c.errf(p, "%s no cumple %s: %s", st.String(), i, fmt.Sprintf(s, a...))
 		}
 		return false
 	}
@@ -110,7 +110,7 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 				return true
 			}
 		}
-		return fail("agrega %s a sus constraints", i.Name)
+		return fail("agrega %s a sus constraints", i)
 	}
 	if i.Explicit {
 		declared := false
@@ -124,11 +124,11 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 			}
 		}
 		if !declared {
-			return fail("declárala en struct %s: %s", st.String(), i.Name)
+			return fail("declárala en struct %s: %s", st.String(), i)
 		}
 	}
 	var selected []*ir.Func
-	for _, expected := range i.Methods {
+	for _, expected := range c.interfaceMethods(i) {
 		base := st
 		if owner, ok := st.(*ir.Struct); ok && owner.Base != nil {
 			base = owner.Base
@@ -142,7 +142,7 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 		}
 		if got == nil {
 			if ext := c.method(st, expected.Name, false); ext != nil && (ext.Extension || ext.ConditionalReceiver) {
-				return fail("una extensión no hace que %s cumpla %s: declara el método junto al tipo", st.String(), i.Name)
+				return fail("una extensión no hace que %s cumpla %s: declara el método junto al tipo", st.String(), i)
 			}
 			return fail("falta el método %s()", expected.Name)
 		}
@@ -186,7 +186,7 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 		return true
 	}
 	if instance, ok := st.(*ir.Struct); ok && instance.Base != nil {
-		if c.conforms(instance.Base, i, p, false) {
+		if c.genericConformance(instance, i, p) {
 			return true
 		}
 	}
@@ -220,19 +220,33 @@ func (c *checker) interfaceExtension(owner ir.Type, name string) *ir.Func {
 		if !ok || target == owner || methods[name] == nil {
 			continue
 		}
+		candidate := methods[name]
+		if len(candidate.ReceiverParams) != 0 {
+			// El receptor de interfaz ya se resuelve como extensión directa.
+			if _, direct := owner.(*ir.Interface); direct {
+				continue
+			}
+			sub := map[*ir.TypeParam]ir.Type{}
+			c.inferInterfaceArgs(iface, owner, sub)
+			if len(sub) != len(candidate.ReceiverParams) {
+				continue
+			}
+			candidate = c.specialize(candidate, sub)
+			iface = candidate.Owner.(*ir.Interface)
+		}
 		if !c.conforms(owner, iface, syntax.Pos{}, false) {
 			continue
 		}
-		if chosen != nil && chosen != methods[name] {
+		if chosen != nil && chosen != candidate {
 			c.methodAmbiguities[key] = true
 			return nil
 		}
-		chosen = methods[name]
+		chosen = candidate
 	}
 	return chosen
 }
 func (c *checker) constraintMethod(tp *ir.TypeParam, iface *ir.Interface, name string) *ir.Func {
-	for _, expected := range iface.Methods {
+	for _, expected := range c.interfaceMethods(iface) {
 		if expected.Name != name {
 			continue
 		}
@@ -243,7 +257,7 @@ func (c *checker) constraintMethod(tp *ir.TypeParam, iface *ir.Interface, name s
 		f.Receiver = &ir.Var{Name: "this", Type: tp, Mode: expected.Receiver.Mode, Param: true, Generic: true}
 		for _, old := range expected.Params {
 			p := *old
-			_, p.Generic = p.Type.(*ir.TypeParam)
+			p.Generic = old.Generic || p.Type.Kind() == ir.KTypeParam
 			f.Params = append(f.Params, &p)
 		}
 		offset := 0

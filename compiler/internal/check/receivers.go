@@ -16,6 +16,9 @@ func receiverParamName(t *syntax.TypeExpr) string {
 }
 
 func (c *checker) receiverTarget(d *syntax.FuncDecl, owner ir.Type, params []*ir.TypeParam) (ir.Type, []*ir.TypeParam, bool) {
+	if i, ok := owner.(*ir.Interface); ok && len(i.TypeParams) != 0 {
+		return c.interfaceReceiver(d, i, params)
+	}
 	if len(d.ReceiverArgs) == 0 {
 		return owner, params, false
 	}

@@ -127,11 +127,11 @@ func (c *checker) arrayCapability(x ir.Expr, p syntax.Pos) bool {
 			return false
 		}
 		if x.Type().Kind() == ir.KArray {
-			if view, _ := c.viewOf(x); view != nil && !lockedPlace(x) && !throughExclusive(x) && !ir.ContainsExclusive(x.Type()) {
+			if view, _ := c.viewOf(x); view != nil && !view.Mutable && !lockedPlace(x) && !throughExclusive(x) && !ir.ContainsExclusive(x.Type()) {
 				c.arrayViewError(x, p)
 				return false
 			}
-			if v := root(x); v != nil && v.Type.Kind() == ir.KArray && (v.Variadic || v.IsView || v.Borrowed || v.Param && v.Mode == "") {
+			if v := root(x); v != nil && v.Type.Kind() == ir.KArray && (v.Variadic || v.IsView && !v.MutableView || v.Borrowed || v.Param && v.Mode == "") {
 				c.arrayViewError(x, p)
 				return false
 			}

@@ -81,14 +81,7 @@ func (e *emitter) functionReference(x *ir.FuncRef) string {
 }
 
 func (e *emitter) functionTarget(x *ir.FuncRef) string {
-	code := e.declarationName(x.Func)
-	if len(x.Func.TypeArgs) > 0 {
-		var args []string
-		for _, a := range x.Func.TypeArgs {
-			args = append(args, e.rustType(a, false))
-		}
-		code += "::<" + strings.Join(args, ", ") + ">"
-	}
+	code := e.declarationName(x.Func) + e.callTypeArgs(x.Func)
 	for _, p := range x.Func.Params {
 		variadicBridge := p.VariadicGeneric && p.VariadicMode != "*"
 		if array, ok := p.Type.(*ir.Array); ok && array.Elem.Kind() == ir.KTypeParam {

@@ -136,11 +136,11 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		return t
 	}
 	if i := c.interfaces[te.Name]; i != nil {
-		i.ExternOnly = false
-		if te.Optional {
-			return ir.OptionalOf(i)
+		t := c.interfaceType(i, te)
+		if te.Optional && t != ir.Invalid {
+			return ir.OptionalOf(t)
 		}
-		return i
+		return t
 	}
 	if te.Group {
 		if te.Mark != "" || te.Optional {

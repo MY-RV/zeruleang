@@ -96,9 +96,9 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 	}
 	if i, ok := t.(*ir.Interface); ok {
 		if param {
-			return "&dyn " + e.declarationName(i)
+			return "&dyn " + e.interfaceType(i)
 		}
-		return "::std::boxed::Box<dyn " + e.declarationName(i) + ">"
+		return "::std::boxed::Box<dyn " + e.interfaceType(i) + ">"
 	}
 	if en, ok := t.(*ir.Enum); ok {
 		return e.declarationName(en)
@@ -215,7 +215,7 @@ func (e *emitter) paramType(v *ir.Var) string {
 		return e.functionParamType(v, false)
 	}
 	if i, ok := v.Type.(*ir.Interface); ok && i != ir.UTF && v.Mode == "&" {
-		return "&mut dyn " + e.declarationName(i)
+		return "&mut dyn " + e.interfaceType(i)
 	}
 	if ir.IsOwned(v.Type) || v.Type.Kind() == ir.KStruct {
 		switch v.Mode {
