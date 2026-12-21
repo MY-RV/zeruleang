@@ -1,0 +1,24 @@
+sumar(p: RefLock<&i32>, y: Ref<i32>, t: @LockToken) {
+  _ := lock((p, y.write), { token: t }) {
+    p.v += 2
+    y.write.v += 3
+    raise "falló el hijo"
+  }
+}
+
+main() {
+  x := ref 1
+  y := ref 0
+  alias := clone x.write
+  _ := lock x.write as {token} {
+    { sumar(alias, y, token) } rescue(e) { stdo.line(e) }
+    mal := lock((alias, y.read), { token, poisoned: "error" }) { stdo.line("entró") }
+    stdo.line(mal != nil)
+    sin := lock(alias, { entry: "immediate" }) { stdo.line("soltó al padre") }
+    stdo.line(sin != nil)
+    _ := lock(alias, { token }) { alias.v += 4 }
+    stdo.line(x.write.v)
+  }
+  _ := lock(x.read, { poisoned: "error" }) { stdo.line(x.read.v) }
+  stdo.line(Lock:keys(y.read).anyPoisoned())
+}

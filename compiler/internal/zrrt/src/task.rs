@@ -1,12 +1,15 @@
 //! Una identidad por ejecución de zerulean, independiente del hilo y de Tokio.
 
+mod fast;
 mod graph;
+pub(crate) use fast::Route;
 
 use crate::lock;
 use crate::lock_word::{LockWord, Mode};
 use crate::wait::{block, Deadline};
 use std::cell::RefCell;
 use std::future::{poll_fn, Future};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Copy)]
@@ -18,6 +21,9 @@ struct HeldEntry {
 #[derive(Default)]
 pub(crate) struct Task {
     held: Mutex<Vec<HeldEntry>>,
+    // Solo la tarea modifica sus permisos. El detector lee held bajo el
+    // mutex y no consulta esta copia de !held.is_empty().
+    registered: AtomicBool,
 }
 
 thread_local! {
@@ -29,10 +35,15 @@ pub(crate) fn current() -> Arc<Task> {
     CURRENT.with(|slot| slot.borrow().clone())
 }
 
+pub(crate) fn is_current(task: &Arc<Task>) -> bool {
+    CURRENT.with(|slot| Arc::ptr_eq(&slot.borrow(), task))
+}
+
 struct Restore(Arc<Task>);
 
 impl Drop for Restore {
     fn drop(&mut self) {
+        fast::publish();
         CURRENT.with(|slot| std::mem::swap(&mut *slot.borrow_mut(), &mut self.0));
     }
 }
@@ -45,6 +56,7 @@ pub async fn __zr_task<F: Future>(future: F) -> F::Output {
     let task = Arc::<Task>::default();
     let mut future = std::pin::pin!(future);
     poll_fn(|cx| {
+        fast::publish();
         let _restore = Restore(CURRENT.with(|slot| slot.replace(task.clone())));
         future.as_mut().poll(cx)
     })
@@ -53,7 +65,9 @@ pub async fn __zr_task<F: Future>(future: F) -> F::Output {
 
 impl Task {
     pub(crate) fn has_permissions(&self) -> bool {
-        !self.held.lock().unwrap().is_empty()
+        // La espera bloqueante puede publicar la arista inmediatamente.
+        fast::publish();
+        self.registered.load(Relaxed)
     }
 
     // Sin token, incluso una segunda lectura de la misma tarea es reentrada.
@@ -73,11 +87,8 @@ impl Task {
             return Ok(false);
         }
         held.push(HeldEntry { addr, mode });
+        self.registered.store(true, Relaxed);
         Ok(true)
-    }
-
-    pub(crate) fn remove(&self, addr: usize) {
-        self.held.lock().unwrap().retain(|h| h.addr != addr);
     }
 }
 

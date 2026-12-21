@@ -326,7 +326,7 @@ impl<T> RefLock<T> {
 
 impl<T> RefBox<T> {
     fn try_lock(&self, mode: Mode, waited: bool) -> Result<Option<Permit<'_, T>>, &'static str> {
-        Ok(WordPermit::try_take(&self.word, mode, waited)?
+        Ok(WordPermit::try_take(&self.word, mode, waited, None)?
             .map(|held| Permit { boxed: self, held }))
     }
 
@@ -418,28 +418,54 @@ struct Acquisition {
     loans: RefCell<()>,
 }
 
+// Solo un grupo puede dar un token. La portilla directa rápida guarda
+// el contador en el permiso, sin reservar un Rc que nadie compartiría.
+enum Acquired {
+    Direct(Acquisition),
+    Shared(Rc<Acquisition>),
+}
+
+impl std::ops::Deref for Acquired {
+    type Target = Acquisition;
+
+    fn deref(&self) -> &Acquisition {
+        match self {
+            Self::Direct(a) => a,
+            Self::Shared(a) => a,
+        }
+    }
+}
+
 struct WordPermit<'a> {
     word: &'a LockWord,
     mode: Mode, // puede ser solo lectura aunque se tomara para escribir
-    acquired: Rc<Acquisition>,
+    acquired: Acquired,
     own: bool,
 }
 
 impl<'a> WordPermit<'a> {
-    fn try_take(word: &'a LockWord, mode: Mode, waited: bool) -> Result<Option<Self>, &'static str> {
+    fn try_take(
+        word: &'a LockWord,
+        mode: Mode,
+        waited: bool,
+        group: Option<task::Route>,
+    ) -> Result<Option<Self>, &'static str> {
         let task = task::current();
-        if !task.try_take(word as *const LockWord as usize, mode, || word.try_acquire(mode, waited))? {
+        let route = group.unwrap_or_else(|| task.route(!waited));
+        if !route.take(&task, word, mode, waited)? {
             return Ok(None);
         }
-        let acquired = Rc::new(Acquisition { mode, task, loans: RefCell::new(()) });
+        let acquisition = Acquisition { mode, task, loans: RefCell::new(()) };
+        let acquired = if group.is_none() && route == task::Route::Fast {
+            Acquired::Direct(acquisition)
+        } else {
+            Acquired::Shared(Rc::new(acquisition))
+        };
         Ok(Some(Self { word, mode, acquired, own: true }))
     }
 
     fn check_task(&self) {
-        assert!(
-            Arc::ptr_eq(&self.acquired.task, &task::current()),
-            "permiso de otra tarea"
-        );
+        assert!(task::is_current(&self.acquired.task), "permiso de otra tarea");
     }
 
     fn get<'b, T>(&'b self, boxed: &'b RefBox<T>) -> Seen<'b, T> {
@@ -473,7 +499,7 @@ impl Drop for WordPermit<'_> {
     fn drop(&mut self) {
         // Normalmente suelta el padre. Incluso si Rust lo destruye primero,
         // la palabra sigue tomada hasta que salga el último hijo.
-        if Rc::strong_count(&self.acquired) != 1 {
+        if matches!(&self.acquired, Acquired::Shared(a) if Rc::strong_count(a) != 1) {
             return;
         }
         self.acquired.task.remove(self.word as *const LockWord as usize);

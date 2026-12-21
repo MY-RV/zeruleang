@@ -6,6 +6,8 @@ publish = false
 
 [features]
 default = []
+# Misma batería y banco de pruebas sin el camino rápido.
+slow-locks = []
 tokio = ["dep:tokio"]
 
 [dependencies]

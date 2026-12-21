@@ -4,7 +4,7 @@
 #[path = "condition.rs"]
 mod condition;
 
-use super::{Acquisition, Held, Mode, RefLock, Seen, Source, WordPermit, WriteLock};
+use super::{Acquired, Acquisition, Held, Mode, RefLock, Seen, Source, WordPermit, WriteLock};
 use crate::{lock, lock_word::LockWord, task};
 use std::cell::{OnceCell, RefCell};
 use std::collections::BTreeMap;
@@ -129,7 +129,9 @@ impl Target<'_> {
             return Err("no se puede subir un permiso de lectura a escritura");
         }
         let acquired = p.acquired.upgrade().ok_or(STALE)?;
-        Ok(Some(WordPermit { word: self.word(), mode: self.mode, acquired, own: false }))
+        Ok(Some(WordPermit {
+            word: self.word(), mode: self.mode, acquired: Acquired::Shared(acquired), own: false,
+        }))
     }
 }
 
@@ -236,7 +238,7 @@ impl GroupPermit<'_> {
     }
 
     pub fn __zr_token(&self) -> &LockToken {
-        assert!(Arc::ptr_eq(&self.task, &task::current()), "permiso de otra tarea");
+        assert!(task::is_current(&self.task), "permiso de otra tarea");
         self.token.get_or_init(|| {
             let token = LockToken(super::next_id());
             let words = self.targets.iter().zip(&self.held).map(|(t, p)| {
@@ -245,9 +247,12 @@ impl GroupPermit<'_> {
                     Word::Bare(entry) => Identity::Bare(entry.clone()),
                     Word::Frozen => unreachable!(),
                 };
+                let Acquired::Shared(acquired) = &p.acquired else {
+                    unreachable!("una portilla directa no entrega token");
+                };
                 let share = Share {
                     mode: p.mode,
-                    acquired: std::rc::Rc::downgrade(&p.acquired),
+                    acquired: std::rc::Rc::downgrade(acquired),
                     identity,
                 };
                 (t.id(), share)
@@ -330,7 +335,7 @@ impl<'a> Group<'a> {
         self
     }
 
-    fn round(&self, waited: Option<usize>) -> Result<Round<'_>, &'static str> {
+    fn round(&self, waited: Option<usize>, conditional: bool) -> Result<Round<'_>, &'static str> {
         if self.conflict {
             return Err("deadlock consigo misma");
         }
@@ -343,9 +348,9 @@ impl<'a> Group<'a> {
             task: task::current(),
             token: OnceCell::new(),
         });
-        // Como en graph::wait, un lector con permisos no cede el turno
-        // a un escritor en fila. El intento inmediato no pasa por wait.
-        let nested = task::holding();
+        let route = attempt.0.task.route(
+            !conditional && waited.is_none() && self.options.token.is_none() && !self.targets.is_empty(),
+        );
         let held = &mut attempt.0.held;
         let mut take = |chain: &[&Record]| {
             for (i, t) in self.targets.iter().enumerate() {
@@ -353,7 +358,9 @@ impl<'a> Group<'a> {
                     held.push(shared);
                     continue;
                 }
-                let Some(permit) = WordPermit::try_take(t.word(), t.mode, nested || waited == Some(i))? else {
+                let Some(permit) = WordPermit::try_take(
+                    t.word(), t.mode, waited == Some(i), Some(route),
+                )? else {
                     return if self.options.immediate {
                         Err("candado ocupado")
                     } else {
@@ -381,7 +388,7 @@ impl<'a> Group<'a> {
         let mut waited = None;
         let mut _queued = None;
         loop {
-            let index = match self.round(waited)? {
+            let index = match self.round(waited, false)? {
                 Round::Ready(permit) => return Ok(permit),
                 Round::Wait(index) => index,
             };
@@ -400,7 +407,7 @@ impl<'a> Group<'a> {
         let mut waited = None;
         let mut _queued = None;
         loop {
-            let index = match self.round(waited)? {
+            let index = match self.round(waited, false)? {
                 Round::Ready(permit) => return Ok(permit),
                 Round::Wait(index) => index,
             };

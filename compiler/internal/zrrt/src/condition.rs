@@ -94,7 +94,7 @@ fn probe<'a>(
     condition: &mut impl FnMut(&View<'_, '_>) -> bool,
 ) -> Result<Probe<'a>, &'static str> {
     deadline.check()?;
-    let attempt = match group.round(waited)? {
+    let attempt = match group.round(waited, true)? {
         Round::Wait(i) => return Ok(Probe::Retry(Retry::Busy(i))),
         Round::Ready(permit) => Attempt(permit),
     };
@@ -367,7 +367,7 @@ mod tests {
         let g = Group::new(vec![a.__zr_write().__zr_target(), b.__zr_write().__zr_target()]);
         for t in &g.targets {
             let word = t.word();
-            let parent = WordPermit::try_take(word, Mode::Read, false).unwrap().unwrap();
+            let parent = WordPermit::try_take(word, Mode::Read, false, None).unwrap().unwrap();
             let (tx, rx) = mpsc::channel();
             let waker = Waker::from(Arc::new(Ring(tx)));
             let mut cx = Context::from_waker(&waker);

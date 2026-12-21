@@ -1,0 +1,17 @@
+main() {
+  x := ref 3
+  y := ref 5
+  alias := clone x
+  _ := lock x.write {
+    x.write.v += 1
+    _ := lock y.write { y.write.v += x.write.v }
+    sin := lock alias.read { stdo.line("entró sin token") }
+    stdo.line(sin != nil)
+    x.write.v += 2
+    raise "falló la escritura"
+  } rescue(e) { stdo.line(e) }
+  marcado := lock(alias.read, { poisoned: "error" }) { stdo.line("ignoró la marca") }
+  stdo.line(marcado != nil)
+  _ := lock alias.read { stdo.line(alias.read.v) }
+  _ := lock(y.read, { poisoned: "error" }) { stdo.line(y.read.v) }
+}
