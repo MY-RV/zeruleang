@@ -1,9 +1,10 @@
 package check
 
 import (
+	"strings"
+
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
-	"strings"
 )
 
 var oldTextNames = map[string]string{"trim_start": "trimStart", "trim_end": "trimEnd", "to_uppercase": "toUpper", "to_lowercase": "toLower", "starts_with": "startsWith", "ends_with": "endsWith", "is_empty": "isEmpty"}
@@ -14,10 +15,20 @@ func (c *checker) checkUTFExclusive(x ir.Expr, pos syntax.Pos) {
 	}
 }
 
+func (c *checker) textNamespaceType(name string, input ir.Type) ir.Type {
+	method := lookupBuiltinInFamily(builtinTextNamespace, input, name)
+	if t := method.returnType(input); t != nil {
+		if name == "repair" {
+			return ir.TupleOf(t, ir.OptionalOf(c.errorType))
+		}
+		return t
+	}
+	return ir.Invalid
+}
+
 func (c *checker) textConvert(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 	method := lookupBuiltinInFamily(builtinTextNamespace, ir.UTF, sel.Name)
-	target := method.returnType(ir.UTF)
-	if target == nil {
+	if method.result == nil {
 		c.errf(sel.Pos, "Text no tiene la conversión %s", sel.Name)
 		return bad
 	}
@@ -26,6 +37,16 @@ func (c *checker) textConvert(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 		return bad
 	}
 	x := c.readShared(c.expr(call.Args[0], ir.Invalid), call.Args[0].ExprPos())
+	target := c.textNamespaceType(sel.Name, x.Type())
+	if sel.Name == "repair" {
+		if target == ir.Invalid {
+			if x.Type() != ir.Invalid {
+				c.errf(call.Pos, "Text:repair necesita byte[] o u16[]; llegó %s", x.Type())
+			}
+			return bad
+		}
+		return &ir.StringCall{X: x, Name: sel.Name, T: target}
+	}
 	if !ir.IsText(x.Type()) {
 		c.errf(call.Pos, "%s necesita UTF, llegó %s", sel.Name, x.Type())
 		return bad
@@ -34,13 +55,20 @@ func (c *checker) textConvert(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 }
 func (c *checker) textAs(e *syntax.AsExpr, target ir.Type) ir.Expr {
 	x := c.readShared(c.expr(e.X, ir.Invalid), e.X.ExprPos())
-	if a, ok := x.Type().(*ir.Array); ok && a.Elem == ir.U8 && target == ir.String {
-		return &ir.StringCall{X: x, Name: "fromBytes", T: ir.ResultOf(ir.String)}
+	unit, name := ir.U8, "fromBytes"
+	switch target {
+	case ir.Utf16:
+		unit, name = ir.U16, "fromUnits"
+	case ir.Utf32:
+		unit, name = ir.U32, "fromUnits"
+	}
+	if a, ok := x.Type().(*ir.Array); ok && a.Elem == unit && target != ir.UTF {
+		return &ir.StringCall{X: x, Name: name, T: ir.ResultOf(target)}
 	}
 	if ir.IsText(x.Type()) {
 		c.errf(e.Pos, "as entre codificaciones no se admite; usa Text:to%s", strings.ToUpper(target.String()[:1])+target.String()[1:])
 	} else {
-		c.errf(e.Pos, "as necesita una unión literal o bytes para texto; as a %s necesita u8[]; llegó %s", target, x.Type())
+		c.errf(e.Pos, "as necesita una unión literal o unidades para texto; as a %s necesita %s[]; llegó %s", target, unit, x.Type())
 	}
 	return bad
 }
@@ -77,8 +105,11 @@ func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 		c.errf(sel.Pos, "usa %s", hint)
 		return bad
 	}
-	// The selector has already been recognized using its text type hint.
-	method := lookupBuiltinInFamily(builtinText, x.Type(), sel.Name)
+	_, method := lookupBuiltinMethod(x.Type(), sel.Name)
+	return c.stringCallResolved(e, sel, x, method)
+}
+
+func (c *checker) stringCallResolved(e *syntax.Call, sel *syntax.Selector, x ir.Expr, method builtinMethod) ir.Expr {
 	t := method.returnType(x.Type())
 	if t == nil {
 		if sel.Name == "grph" || sel.Name == "toGrph" {
@@ -110,7 +141,26 @@ func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 	out := &ir.StringCall{Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}, X: x, Name: sel.Name, T: t, View: method.view}
 
 	defer c.hold(x)()
+	raw := rawTextType(x.Type())
 	for i, a := range e.Args {
+		if raw != nil {
+			array := x.Type().(*ir.Array)
+			want := ir.Type(ir.ArrayOf(array.Elem))
+			if isTextLiteral(a) {
+				want = raw
+			}
+			v := c.readShared(c.expr(a, want), a.ExprPos())
+			argArray, isArray := v.Type().(*ir.Array)
+			if v.Type() != raw && !(isArray && argArray.Elem == array.Elem) {
+				if v.Type() != ir.Invalid {
+					c.errf(a.ExprPos(), "%s necesita %s[] o %s; llegó %s", sel.Name, array.Elem, raw, v.Type())
+				}
+				return bad
+			}
+			out.Args = append(out.Args, v)
+			defer c.hold(v)()
+			continue
+		}
 		if spread, ok := a.(*syntax.Spread); ok && i >= n {
 			hint := ir.Invalid
 			if literal, ok := unparen(spread.X).(*syntax.ArrayLit); ok {

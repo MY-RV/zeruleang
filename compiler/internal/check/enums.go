@@ -228,6 +228,7 @@ func (c *checker) enumSelector(e *syntax.Selector) (ir.Expr, bool) {
 		return nil, false
 	}
 	if ec := en.Case(e.Name); ec != nil {
+		c.useAsmEnum(en)
 		return ec, true
 	}
 	c.errf(e.Pos, "%s no tiene el caso %s; en el tipo con . solo hay casos", en.Name, e.Name)
@@ -243,6 +244,7 @@ func (c *checker) enumCall(e *syntax.Call) (ir.Expr, bool) {
 				if len(e.Args) != 0 {
 					c.errf(e.Pos, "%s:values() no recibe argumentos", en.Name)
 				}
+				c.useAsmEnum(en)
 				return &ir.EnumValues{Enum: en}, true
 			case "fromKey", "fromValue":
 				want := en.ValueType
@@ -262,6 +264,7 @@ func (c *checker) enumCall(e *syntax.Call) (ir.Expr, bool) {
 				if en.Module != c.module && want != ir.String {
 					c.typeVisible(want, e.Pos)
 				}
+				c.useAsmEnum(en)
 				return &ir.EnumLookup{Enum: en, Key: f.Name == "fromKey", X: x, T: c.enumLookupType(en)}, true
 			}
 		}

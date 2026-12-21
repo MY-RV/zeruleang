@@ -1,0 +1,18 @@
+utf8 trim 3 195 128
+utf8 extremos true true
+utf8 split 2 195 128
+utf8 replace 4 195 177 128
+utf16 trim 3 55357 56832
+utf16 extremos true true
+utf16 split 2 55357 56832
+utf16 replace 4 55357 56832 56832
+válido utf8 trim true
+válido utf8 extremos true true
+válido utf8 replace true
+válido utf8 split true true true
+coincidencias [a] [aaa] [xabxa]
+válido utf16 trim true
+válido utf16 extremos true true
+válido utf16 replace true
+válido utf16 split true true 2
+fijo [ñ,] [ ñ! ]

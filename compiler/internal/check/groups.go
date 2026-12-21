@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 
+	"github.com/my-rv/zeruleang/internal/adapter"
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
@@ -96,7 +97,9 @@ func (c *checker) groupType(te *syntax.TypeExpr) ir.Type {
 	return ir.GroupOf(names, ts)
 }
 func (c *checker) signature(fn *ir.Func, d *syntax.FuncDecl) {
-	if d.Unsafe {
+	if _, ok := fn.Bridge.(*adapter.CFunction); ok {
+		fn.UnsafeLevel = ir.UnsafeUnstructured
+	} else if d.Unsafe {
 		fn.UnsafeLevel = c.unsafeOptions(d.UnsafeConfig)
 		if fn.UnsafeLevel == ir.UnsafeNone {
 			fn.UnsafeLevel = ir.UnsafeStructured

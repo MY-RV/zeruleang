@@ -7,21 +7,6 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-func (c *checker) usesMemory() bool {
-	if c.module == nil {
-		return false
-	}
-	if c.module.Package == ir.MemoryModule {
-		return true
-	}
-	for _, imp := range c.module.Imports {
-		if m := imp.Decl.DeclModule(); m != nil && m.Package == ir.MemoryModule {
-			return true
-		}
-	}
-	return false
-}
-
 // Los métodos nativos tienen exactamente la firma del contrato zerulean. Los
 // proporciona el runtime, igual que el constructor de la arena.
 func (c *checker) nativeMemoryMethods(st *ir.Struct) {
@@ -283,8 +268,8 @@ func (c *checker) rawMemCall(call *syntax.Call, sel *syntax.Selector, receiver i
 	return bad
 }
 
-// El ABI de zerulean usa usize de 64 bits. Leer todos los bytes exige ausencia
-// de relleno, mientras que el destino puede tenerlo si admite todo patrón.
+// Leer todos los bytes exige ausencia de relleno, mientras que el destino puede
+// tenerlo si admite todo patrón. El relleno depende del ancho de las direcciones.
 type memoryLayout struct {
 	size, align       uint64
 	readable, anyBits bool
@@ -301,9 +286,11 @@ func rawLayout(t ir.Type) memoryLayout {
 		defer func() { seen[t] = result }()
 		var size uint64
 		switch {
+		case t == ir.Usize || t == ir.Isize || t.Kind() == ir.KPointer:
+			size = ir.TargetPointerBits / 8
 		case ir.IsInt(t):
 			size = uint64(ir.Bits(t)) / 8
-		case t == ir.F64 || t.Kind() == ir.KPointer:
+		case t == ir.F64:
 			size = 8
 		case t == ir.F32 || t == ir.Rune:
 			size = 4
@@ -326,7 +313,7 @@ func rawLayout(t ir.Type) memoryLayout {
 			l.size *= uint64(n)
 			return l
 		case *ir.Struct:
-			if !t.Attrs.LayoutC || t.RustPath != "" || t.Protocols["[dispose]"] != nil {
+			if !t.Attrs.LayoutC || t.COpaque || t.RustPath != "" || t.Protocols["[dispose]"] != nil {
 				return memoryLayout{}
 			}
 			l := memoryLayout{0, 1, true, true}

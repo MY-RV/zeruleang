@@ -23,6 +23,8 @@ type plan struct {
 	usesResult         bool
 	usesChecked        bool
 	usesText           bool
+	usesTextUnits      bool
+	usesTextDecode     bool
 	usesErasedUTF      bool
 	usesIterator       bool
 	usesRefs           bool
@@ -63,6 +65,8 @@ type plan struct {
 	targetLabels  map[string]bool
 	deferTargets  map[string]bool
 	usesSwitch    bool
+
+	asmLexicalTargets map[*ir.AsmExec]asmTargets
 
 	// Nombres globales, incluidas las reservas para los temporales.
 	reserved        nameAllocator

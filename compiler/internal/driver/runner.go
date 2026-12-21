@@ -110,14 +110,14 @@ func (r *Runner) ExecCmd(ctx context.Context, env []string, bin string, args ...
 // Apply escribe archivos y borra otros, del lado donde corre cargo. Un archivo igual al que ya
 // está no se toca (su fecha no cambia y cargo no recompila de más).
 func (r *Runner) Apply(writes map[string]string, removes []string) error {
-	return r.apply(writes, removes, "")
+	return r.apply(writes, removes)
 }
 
-// syncDir, cuando se indica, es un árbol generado completo por writes.
-// Sus rutas obsoletas se retiran antes de escribir, incluidos los cambios entre directorio y archivo.
-func (r *Runner) apply(writes map[string]string, removes []string, syncDir string) error {
+// syncDirs contiene árboles generados completos por writes. Antes de escribir se retiran sus
+// rutas obsoletas, incluidos los cambios entre directorio y archivo.
+func (r *Runner) apply(writes map[string]string, removes []string, syncDirs ...string) error {
 	if r.Kind == "local" {
-		if syncDir != "" {
+		for _, syncDir := range syncDirs {
 			if err := pruneGeneratedTree(syncDir, writes); err != nil {
 				return err
 			}
@@ -128,9 +128,12 @@ func (r *Runner) apply(writes map[string]string, removes []string, syncDir strin
 				return err
 			}
 			tempDir := dir
-			if syncDir != "" && strings.HasPrefix(path, syncDir+string(filepath.Separator)) {
-				// Otra actualización puede podar el árbol mientras se escribe este temporal.
-				tempDir = filepath.Dir(syncDir)
+			for _, syncDir := range syncDirs {
+				if strings.HasPrefix(path, syncDir+string(filepath.Separator)) {
+					// Otra actualización puede podar el árbol mientras se escribe este temporal.
+					tempDir = filepath.Dir(syncDir)
+					break
+				}
 			}
 			if err := writeIfChangedIn(path, content, tempDir); err != nil {
 				return err
@@ -143,7 +146,7 @@ func (r *Runner) apply(writes map[string]string, removes []string, syncDir strin
 		}
 		return nil
 	}
-	if len(writes) == 0 && len(removes) == 0 {
+	if len(writes) == 0 && len(removes) == 0 && len(syncDirs) == 0 {
 		return nil
 	}
 	// En la VM: el tar se extrae en un temporal y cada archivo reemplaza al suyo solo si cambió.
@@ -162,12 +165,14 @@ func (r *Runner) apply(writes map[string]string, removes []string, syncDir strin
 		return err
 	}
 	script := `set -eo pipefail
-sync_dir="$1"; shift
+sync_count="$1"; shift
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 tar -x -m -f - -C "$tmp" --no-same-owner
 cd "$tmp"
-for f in "$@"; do rm -f -- "$f"; done
-if [ -n "$sync_dir" ] && { [ -e "$sync_dir" ] || [ -L "$sync_dir" ]; }; then
+while [ "$sync_count" -gt 0 ]; do
+  sync_dir="$1"; shift
+  sync_count=$((sync_count - 1))
+  if [ ! -e "$sync_dir" ] && [ ! -L "$sync_dir" ]; then continue; fi
   find "$sync_dir" -depth -print0 | while IFS= read -r -d '' dst; do
     src=".$dst"
     if [ ! -L "$dst" ] && [ -d "$dst" ]; then
@@ -176,12 +181,14 @@ if [ -n "$sync_dir" ] && { [ -e "$sync_dir" ] || [ -L "$sync_dir" ]; }; then
       rm -f -- "$dst"
     fi
   done
-fi
+done
+for f in "$@"; do rm -f -- "$f"; done
 find . -type f -print0 | while IFS= read -r -d '' f; do
   dst="/${f#./}"
   if ! cmp -s "$f" "$dst"; then mkdir -p "$(dirname "$dst")"; mv -f "$f" "$dst"; fi
 done`
-	args := append([]string{"shell", r.VM, "--", "bash", "-c", script, "apply", syncDir}, removes...)
+	args := append([]string{"shell", r.VM, "--", "bash", "-c", script, "apply", fmt.Sprint(len(syncDirs))}, syncDirs...)
+	args = append(args, removes...)
 	cmd := exec.Command("limactl", args...)
 	cmd.Stdin = &buf
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -191,9 +198,12 @@ done`
 }
 
 func pruneGeneratedTree(root string, writes map[string]string) error {
-	dirs := map[string]bool{root: true}
+	dirs := map[string]bool{}
 	prefix := root + string(filepath.Separator)
 	for file := range writes {
+		if strings.HasPrefix(file, prefix) {
+			dirs[root] = true
+		}
 		for dir := filepath.Dir(file); strings.HasPrefix(dir, prefix); dir = filepath.Dir(dir) {
 			dirs[dir] = true
 		}

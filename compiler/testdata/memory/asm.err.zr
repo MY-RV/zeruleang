@@ -1,0 +1,28 @@
+import { Asm } from "zr:asm"
+
+main() {
+  a := 1u32
+  b := true
+  grande := 1u128
+  texto := "nop"
+  Asm:exec("nop") // ERROR: unstructured
+  unsafe { // WARNING: bloque unsafe innecesario
+    Asm:exec("nop") // ERROR: unstructured
+  }
+  unsafe({ level: "unstructured" }) {
+    Asm:exec(texto) // ERROR: Asm:exec necesita un literal de texto
+    Asm:exec("no" + "p") // ERROR: Asm:exec necesita un literal de texto
+    Asm:exec("{a + 1}") // ERROR: debe ser el nombre de una variable
+    Asm:exec("{b}") // ERROR: el operando b de Asm:exec tiene tipo bool
+    Asm:exec("{grande}") // ERROR: el operando grande de Asm:exec tiene tipo u128
+    Asm:exec("{out}") // ERROR: {out} en Asm:exec necesita un tipo de resultado
+    _sin := Asm:exec<u32>("nop") // ERROR: Asm:exec<T> necesita {out}
+    _tipo := Asm:exec<text>("{out}") // ERROR: el resultado de Asm:exec tiene tipo text
+    match Asm:arch() {
+      Arm => Asm:exec("{a + 1}") // ERROR: debe ser el nombre de una variable
+      else => {}
+    }
+  }
+  _has := Asm:has("caracteristica-inventada") // ERROR: Asm:has no conoce la característica
+  _literal := Asm:has(texto) // ERROR: Asm:has necesita un literal de texto
+}

@@ -14,6 +14,7 @@ import (
 )
 
 type projectConfig struct {
+	C       map[string]cDependency     `yaml:"c"`
 	Name    string                     `yaml:"name"`
 	Deps    map[string]string          `yaml:"deps"`
 	Rust    map[string]crateDependency `yaml:"rust"`
@@ -21,7 +22,8 @@ type projectConfig struct {
 	Runtime struct {
 		Use string `yaml:"use"`
 	} `yaml:"runtime"`
-	path string
+	path     string
+	cLibDirs []string
 }
 
 // Cargo package spelling is kept in the manifest. Rust import paths use underscores.
@@ -187,6 +189,7 @@ type manifestNeeds struct {
 	tokio     bool
 	zrrt      bool
 	zrrtTokio bool // El código generado lanza tareas async con Tokio.
+	bridges   map[string]string
 }
 
 func (c *projectConfig) manifest(name string, needs manifestNeeds) string {
@@ -206,7 +209,7 @@ func (c *projectConfig) manifest(name string, needs manifestNeeds) string {
 		t.Features = append(slices.Clone(t.Features), "rt-multi-thread")
 		deps["tokio"] = t
 	}
-	if len(deps) > 0 || needs.zrrt {
+	if len(deps) > 0 || needs.zrrt || len(needs.bridges) > 0 {
 		out += "\n[dependencies]\n"
 	}
 	if needs.zrrt {
@@ -215,6 +218,9 @@ func (c *projectConfig) manifest(name string, needs manifestNeeds) string {
 			out += `, features = ["tokio"]`
 		}
 		out += " }\n"
+	}
+	for _, name := range slices.Sorted(maps.Keys(needs.bridges)) {
+		out += fmt.Sprintf("%s = { path = %s }\n", tomlString(name), tomlString(name))
 	}
 	var activeOptional []string
 	for _, name := range slices.Sorted(maps.Keys(deps)) {
@@ -265,6 +271,18 @@ func validateConfigNodes(n *yaml.Node, section string) error {
 		if key.Kind != yaml.ScalarNode || key.Tag != "!!str" {
 			return fmt.Errorf("clave inválida en config")
 		}
+		if strings.HasPrefix(section, "c.") {
+			switch key.Value {
+			case "include", "lib":
+				continue
+			case "header", "link":
+				if strings.ContainsAny(value.Value, "<>\r\n\x00") || key.Value == "header" && strings.TrimSpace(value.Value) == "" {
+					return fmt.Errorf("valor inválido de %s.%s", section, key.Value)
+				}
+			default:
+				return fmt.Errorf("opción desconocida %q: quítala de zerulean.comp", section+"."+key.Value)
+			}
+		}
 		switch section {
 		case "":
 			switch key.Value {
@@ -278,7 +296,7 @@ func validateConfigNodes(n *yaml.Node, section string) error {
 					}
 				}
 				continue
-			case "deps", "runtime", "rust":
+			case "deps", "runtime", "rust", "c":
 				if err := validateConfigNodes(value, key.Value); err != nil {
 					return err
 				}
@@ -287,9 +305,17 @@ func validateConfigNodes(n *yaml.Node, section string) error {
 			default:
 				return fmt.Errorf("opción desconocida %q: quítala de zerulean.comp", key.Value)
 			}
+		case "c":
+			if !packageName.MatchString(key.Value) || value.Kind != yaml.MappingNode {
+				return fmt.Errorf("librería de C inválida %q", key.Value)
+			}
+			if err := validateConfigNodes(value, "c."+key.Value); err != nil {
+				return err
+			}
+			continue
 		case "rust":
-			if key.Value == "zrrt" {
-				return fmt.Errorf("zrrt es interno del compilador")
+			if internalRustCrate(key.Value) {
+				return fmt.Errorf("%s es interno del compilador", key.Value)
 			}
 			if !packageName.MatchString(key.Value) || value.Tag == "!!null" {
 				return fmt.Errorf("dependencia Rust inválida %q", key.Value)

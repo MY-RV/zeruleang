@@ -9,6 +9,10 @@ import (
 )
 
 func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
+	return c.resolveTypeAt(te, false)
+}
+
+func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type {
 	if te.RustPath != "" {
 		st := c.rustTypes[te.RustPath]
 		if st == nil {
@@ -73,15 +77,11 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		return c.resolveType(&copy)
 	}
 	if te.Pointer != nil {
-		// El contrato de zr:memory usa @T? para una dirección opcional.
-		// Sin ese módulo se conserva el significado anterior (puntero a
-		// opcional), incluido el ABI de las firmas ya compiladas.
-		if te.Pointer.Optional && c.usesMemory() {
-			elem := *te.Pointer
-			elem.Optional = false
-			return ir.OptionalOf(ir.PointerOf(c.resolveType(&elem)))
+		p := ir.PointerOf(c.resolveTypeAt(te.Pointer, true))
+		if te.Optional {
+			return ir.OptionalOf(p)
 		}
-		return ir.PointerOf(c.resolveType(te.Pointer))
+		return p
 	}
 	if te.Ref != nil {
 		return ir.RefOf(c.resolveType(te.Ref), false)
@@ -130,6 +130,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		return t
 	}
 	if i := c.interfaces[te.Name]; i != nil {
+		i.ExternOnly = false
 		if te.Optional {
 			return ir.OptionalOf(i)
 		}
@@ -143,6 +144,10 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 	}
 	if alias := c.aliases[te.Name]; alias != nil {
 		t := alias.owner.resolveAlias(alias)
+		if st, ok := t.(*ir.Struct); ok && st.COpaque && !behindPointer {
+			c.errf(te.Pos, "%s es opaco en C; úsalo solo detrás de @", te.Name)
+			return ir.Invalid
+		}
 		if t.Kind() == ir.KGroup && (te.Mark != "" || te.Optional) {
 			c.errf(te.Pos, "un space no lleva marcas ni ?; marca sus campos")
 			return ir.Invalid
@@ -234,6 +239,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 	} else if native := c.timeImports[te.Name]; native != nil {
 		t = native
 	} else if en := c.enums[te.Name]; en != nil {
+		c.useAsmEnum(en)
 		t = en
 	} else if st := c.namedStruct(te.Name); st != nil {
 		t = st
@@ -267,6 +273,10 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 			c.errf(te.Pos, "tipo desconocido %s", te.Name)
 			return ir.Invalid
 		}
+	}
+	if st, ok := t.(*ir.Struct); ok && st.COpaque && !behindPointer {
+		c.errf(te.Pos, "%s es opaco en C; úsalo solo detrás de @", te.Name)
+		return ir.Invalid
 	}
 	if isArrayLength(t) {
 		c.errf(te.Pos, "%s es un parámetro de largo; úsalo en T[%s]", te.Name, te.Name)
@@ -374,7 +384,7 @@ func (c *checker) resolveAlias(a *groupAlias) ir.Type {
 		return ir.Invalid
 	}
 	c.aliasActive[name] = true
-	t := c.resolveType(a.syntax)
+	t := c.resolveTypeAt(a.syntax, strings.HasPrefix(c.module.Path, "c:"))
 	delete(c.aliasActive, name)
 	a.decl.Shape = t
 	return t

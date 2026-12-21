@@ -203,6 +203,7 @@ type StructAttrs struct {
 
 // Struct: nominal, un puntero por declaración.
 type Struct struct {
+	COpaque              bool
 	RustPath, RustPublic string
 	Parent               *Struct
 	Children             map[string]*Struct

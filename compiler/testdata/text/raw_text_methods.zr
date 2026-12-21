@@ -1,0 +1,68 @@
+utf8Of(datos: byte[]): text {
+  s, e := datos as text
+  if e == nil { return s }
+  raise "UTF-8 inesperadamente inválido"
+}
+
+utf16Of(datos: u16[]): utf16 {
+  s, e := datos as utf16
+  if e == nil { return s }
+  raise "UTF-16 inesperadamente inválido"
+}
+
+broken8() {
+  datos: byte[] = [32, 0xE2, 0x80, 0x83, 0xC3, 44, 0x80, 32]
+  vista := datos[0..8].trim()
+  stdo.line("utf8 trim {vista.len()} {vista[0]} {vista[2]}")
+  stdo.line("utf8 extremos {vista.startsWith([0xC3])} {vista.endsWith([0x80])}")
+  partes := vista.split(",")
+  stdo.line("utf8 split {partes.len()} {partes[0][0]} {partes[1][0]}")
+  reemplazo := vista.replace([0xC3], "ñ")
+  stdo.line("utf8 replace {reemplazo.len()} {reemplazo[0]} {reemplazo[1]} {reemplazo[3]}")
+}
+
+broken16() {
+  datos: u16[] = [32, 0x2003, 0xD83D, 44, 0xDE00, 32]
+  vista := datos[0..6].trim()
+  stdo.line("utf16 trim {vista.len()} {vista[0]} {vista[2]}")
+  stdo.line("utf16 extremos {vista.startsWith([0xD83D])} {vista.endsWith([0xDE00])}")
+  partes := vista.split([44])
+  stdo.line("utf16 split {partes.len()} {partes[0][0]} {partes[1][0]}")
+  reemplazo := vista.replace([0xD83D], "😀")
+  stdo.line("utf16 replace {reemplazo.len()} {reemplazo[0]} {reemplazo[1]} {reemplazo[3]}")
+}
+
+valid8() {
+  s := "\u002003ñ,😀 "
+  datos := s.toByte()
+  stdo.line("válido utf8 trim {utf8Of(datos.trim()) == s.trim()}")
+  stdo.line("válido utf8 extremos {datos.startsWith("\u002003") == s.startsWith("\u002003")} {datos.endsWith(" ") == s.endsWith(" ")}")
+  stdo.line("válido utf8 replace {utf8Of(datos.replace("", "|")) == s.replace("", "|")}")
+  partes := datos.split(",")
+  esperadas := s.split(",")
+  stdo.line("válido utf8 split {partes.len() == esperadas.len()} {utf8Of(partes[0]) == esperadas[0]} {utf8Of(partes[1]) == esperadas[1]}")
+  repetido := "aaabaaa".toByte()
+  bordes := repetido.split("aab")
+  stdo.line("coincidencias [{utf8Of(bordes[0])}] [{utf8Of(bordes[1])}] [{utf8Of(repetido.replace("aa", "x"))}]")
+}
+
+valid16() {
+  s: utf16 = "\u002003ñ,😀 "
+  datos: u16[] = [0x2003, 0xF1, 44, 0xD83D, 0xDE00, 32]
+  inicio: utf16 = "\u002003"
+  stdo.line("válido utf16 trim {utf16Of(datos.trim()) == s.trim()}")
+  stdo.line("válido utf16 extremos {datos.startsWith(inicio) == s.startsWith(inicio)} {datos.endsWith(" ") == s.endsWith(" ")}")
+  stdo.line("válido utf16 replace {utf16Of(datos.replace(",", "/")) == s.replace(",", "/")}")
+  partes := datos.split("")
+  esperadas := s.split("")
+  stdo.line("válido utf16 split {partes.len() == esperadas.len()} {utf16Of(partes[4]) == esperadas[4]} {partes[4].len()}")
+}
+
+main() {
+  broken8()
+  broken16()
+  valid8()
+  valid16()
+  fijo: u8[5] = [32, 195, 177, 44, 32]
+  stdo.line("fijo [{utf8Of(fijo.trim())}] [{utf8Of(fijo.replace(",", "!"))}]")
+}

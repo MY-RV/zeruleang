@@ -1,0 +1,39 @@
+{
+  "kind": "TranslationUnitDecl",
+  "inner": [
+    {
+      "kind": "FunctionDecl",
+      "name": "sqlite3_libversion_number",
+      "type": {
+        "qualType": "int (void)"
+      }
+    },
+    {
+      "kind": "RecordDecl",
+      "name": "sqlite3",
+      "tagUsed": "struct"
+    },
+    {
+      "kind": "TypedefDecl",
+      "name": "sqlite3",
+      "type": {
+        "qualType": "struct sqlite3"
+      }
+    },
+    {
+      "kind": "FunctionDecl",
+      "name": "sqlite3_close",
+      "type": {
+        "qualType": "int (sqlite3 *)"
+      },
+      "inner": [
+        {
+          "kind": "ParmVarDecl",
+          "type": {
+            "qualType": "sqlite3 *"
+          }
+        }
+      ]
+    }
+  ]
+}

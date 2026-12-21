@@ -60,7 +60,7 @@ func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.
 		c.errf(pos, "Atomic es opaco; usa Atomic<T>:new(v)")
 		return bad
 	}
-	if s.RustPath != "" {
+	if s.RustPath != "" || s.COpaque {
 		c.errf(pos, "%s es opaco: usa una función de la biblioteca para construirlo", s.Name)
 		return bad
 	}

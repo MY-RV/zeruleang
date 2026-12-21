@@ -1,0 +1,21 @@
+{
+  "kind": "TranslationUnitDecl",
+  "inner": [
+    {
+      "kind": "FunctionDecl",
+      "name": "printf",
+      "type": {
+        "qualType": "int (const char *restrict, ...)"
+      },
+      "variadic": true,
+      "inner": [
+        {
+          "kind": "ParmVarDecl",
+          "type": {
+            "qualType": "const char *restrict"
+          }
+        }
+      ]
+    }
+  ]
+}

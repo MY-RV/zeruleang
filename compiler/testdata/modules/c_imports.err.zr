@@ -1,0 +1,5 @@
+import { M_PI } from "c:math" // ERROR: es una macro de C
+import { printf } from "c:stdio" // ERROR: función variádica
+import { absent } from "c:string" // ERROR: absent no existe en c:string
+
+main() {}

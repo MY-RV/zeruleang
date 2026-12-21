@@ -76,6 +76,12 @@ func (e *emitter) operand(x ir.Expr, p int, right bool) string {
 func (e *emitter) expr(x ir.Expr, c ctx) string {
 	x = e.captureExpr(x)
 	switch x := x.(type) {
+	case *ir.AsmExec:
+		return e.asmExec(x, c)
+	case *ir.AsmArch:
+		return e.asmArch(x)
+	case *ir.AsmHas:
+		return asmHas(x)
 	case *ir.RawMem:
 		return e.rawMem(x, c)
 	case *ir.PointerCall:
@@ -721,6 +727,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				call = "::std::boxed::Box::pin(" + call + ").await"
 			}
 			return "{ let " + n + " = " + value + "; " + call + " }"
+		}
+		if _, ok := x.Func.Bridge.(*adapter.CFunction); ok {
+			return e.cCall(x, c)
 		}
 		if spec, ok := x.Func.Bridge.(*adapter.Call); ok {
 			return e.nativeCall(x, spec, c)

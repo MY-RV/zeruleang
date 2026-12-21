@@ -1,0 +1,86 @@
+import { Asm } from "zr:asm"
+
+sumar(a: u64, b: u64): u64 {
+  return unsafe({ level: "unstructured" }) {
+    return match Asm:arch() {
+      Arm64 => Asm:exec<u64>("add {out}, {a}, {b}")
+      X64 => Asm:exec<u64>("lea {out}, [{a} + {b}]")
+      else => a + b
+    }
+  }
+}
+
+decimales(a: f32, b: f32): f32 {
+  return unsafe({ level: "unstructured" }) {
+    return match Asm:arch() {
+      Arm64 => Asm:exec<f32>("fadd {out}, {a}, {b}")
+      X64 => Asm:exec<f32>("movss {out}, {a}\naddss {out}, {b}")
+      else => a + b
+    }
+  }
+}
+
+doble(a: f64): f64 {
+  return unsafe({ level: "unstructured" }) {
+    return match Asm:arch() {
+      Arm64 => Asm:exec<f64>("fadd {out}, {a}, {a}")
+      X64 => Asm:exec<f64>("movsd {out}, {a}\naddsd {out}, {a}")
+      else => a + a
+    }
+  }
+}
+
+leer(p: @u32): u32 {
+  return unsafe({ level: "unstructured" }) {
+    return match Asm:arch() {
+      Arm64 => Asm:exec<u32>("ldr {out}, [{p}]")
+      X64 => Asm:exec<u32>("mov {out}, dword ptr [{p}]")
+      else => p@
+    }
+  }
+}
+
+mismaDireccion<T>(p: @T): @T {
+  return unsafe({ level: "unstructured" }) {
+    return match Asm:arch() {
+      Arm64 => Asm:exec<@T>("mov {out}, {p}")
+      X64 => Asm:exec<@T>("mov {out}, {p}")
+      else => clone p
+    }
+  }
+}
+
+sinResultado() {
+  unsafe({ level: "unstructured" }) {
+    Asm:exec("nop")
+    match Asm:arch() {
+      Arm64 => Asm:exec("mov x0, xzr // \{literal\}", { clobbers: ["x0"] })
+      X64 => Asm:exec("xor eax, eax", { clobbers: ["rax"] })
+      else => {}
+    }
+  }
+}
+
+main() {
+  sinResultado()
+  a := 23u64
+  stdo.line(sumar(a, 19u64))
+  stdo.line(a)
+  stdo.line("{decimales(1.5f32, 0.75f32)} {doble(1.25f64)}")
+  x := 37u32
+  p := @x
+  stdo.line(leer(mismaDireccion(clone p)))
+  stdo.line(leer(p))
+  arquitectura := Asm:arch()
+  stdo.line(match arquitectura {
+    Arm64 => Asm:has("sse2")
+    X64 => Asm:has("neon")
+    else => false
+  })
+  stdo.line(match Asm:arch() {
+    Arm64 => Asm:has("neon")
+    X64 => Asm:has("sse2")
+    else => true
+  })
+  stdo.line(arquitectura == Asm:arch())
+}

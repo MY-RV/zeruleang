@@ -36,6 +36,8 @@ func (ps *parser) typeAtom(beforeBody bool) *TypeExpr {
 	if ps.at(AT) {
 		ps.next()
 		te.Pointer = ps.typeAtom(beforeBody)
+		// En @T? la dirección es opcional.
+		te.Optional, te.Pointer.Optional = te.Pointer.Optional, false
 		return te
 	}
 	if ps.at(IDENT) && ps.tok().Text == "ref" {

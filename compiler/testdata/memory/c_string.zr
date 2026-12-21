@@ -1,0 +1,14 @@
+import { strlen, strchr } from "c:string"
+
+main() {
+  texto: u8[4] = [115, 117, 103, 0]
+  p := @texto[0]
+  unsafe({ level: "unstructured" }) {
+    n: usize = strlen(p)
+    stdo.line(n)
+    fin: @u8? = strchr(p, 120)
+    stdo.line(fin == nil)
+    letra := strchr(p, 117)
+    if letra != nil { stdo.line(letra@) }
+  }
+}

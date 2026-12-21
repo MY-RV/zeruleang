@@ -50,16 +50,13 @@ main() { mem := SystemMem {}; otra := ArenaMem {} }`
 	}
 }
 
-func TestOptionalPointerCompatibility(t *testing.T) {
-	for _, test := range []struct {
-		imports, pointer string
-	}{
-		{"", "::zrrt::pointer::Ptr<Option<u8>>"},
-		{"import { mem } from \"zr:memory\"\n", "Option<::zrrt::pointer::Ptr<u8>>"},
-	} {
-		out, err := CompileSource("main.zr", test.imports+"recibir(p: @u8?) {}\nmain() {}")
-		if err != nil || !strings.Contains(out, test.pointer) {
-			t.Fatalf("se esperaba %s: %v\n%s", test.pointer, err, out)
+// @T? es siempre una dirección opcional, con o sin zr:memory.
+func TestOptionalPointer(t *testing.T) {
+	const want = "Option<::zrrt::pointer::Ptr<u8>>"
+	for _, imports := range []string{"", "import { mem } from \"zr:memory\"\n"} {
+		out, err := CompileSource("main.zr", imports+"recibir(p: @u8?) {}\nmain() {}")
+		if err != nil || !strings.Contains(out, want) {
+			t.Fatalf("se esperaba %s: %v\n%s", want, err, out)
 		}
 	}
 }

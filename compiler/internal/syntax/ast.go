@@ -66,6 +66,7 @@ type InterfaceDecl struct {
 }
 
 type StructDecl struct {
+	COpaque              bool   // An incomplete C record can only be used through a pointer.
 	RustPath, RustPublic string // Canonical and public paths of an imported opaque type.
 	Interfaces           []*TypeExpr
 	TypeParams           []*TypeParam

@@ -1,0 +1,11 @@
+interface Matematica {
+  pow(x: f64, y: f64): f64
+}
+
+mate! := Extern:new<Matematica>("m")
+
+main() {
+  unsafe({ level: "unstructured" }) {
+    stdo.line(mate.pow(3.0, 2.0))
+  }
+}

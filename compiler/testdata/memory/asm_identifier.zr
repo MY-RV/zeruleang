@@ -1,0 +1,4 @@
+main() {
+  asm := 42
+  stdo.line(asm)
+}

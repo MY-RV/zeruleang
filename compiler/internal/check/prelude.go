@@ -8,7 +8,7 @@ import (
 )
 
 // Nombres del preludio: no se pueden declarar.
-var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Thread": true, "Result": true, "Error": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true, "Integer": true, "Box": true}
+var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Thread": true, "Result": true, "Error": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true, "Integer": true, "Box": true, "Extern": true}
 
 // sourcePrelude comparte declaraciones y registra si el programa las usa.
 type sourcePrelude struct {
@@ -28,6 +28,11 @@ func mentionsPrelude(file *syntax.File, names map[string]bool) bool {
 func (c *checker) namedStruct(name string) *ir.Struct {
 	if st := c.structs[name]; st != nil {
 		return st
+	}
+	if a := c.aliases[name]; a != nil {
+		if st, ok := a.decl.Shape.(*ir.Struct); ok {
+			return st
+		}
 	}
 	if c.sourcePrelude != nil {
 		st := c.sourcePrelude.structs[strings.TrimPrefix(name, "zr.")]

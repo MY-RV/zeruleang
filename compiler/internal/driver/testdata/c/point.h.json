@@ -1,0 +1,96 @@
+{
+  "kind": "TranslationUnitDecl",
+  "inner": [
+    {
+      "kind": "RecordDecl",
+      "name": "point",
+      "tagUsed": "struct",
+      "completeDefinition": true,
+      "inner": [
+        {
+          "kind": "FieldDecl",
+          "name": "x",
+          "type": {
+            "qualType": "int"
+          }
+        },
+        {
+          "kind": "FieldDecl",
+          "name": "y",
+          "type": {
+            "qualType": "int"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "TypedefDecl",
+      "name": "Point",
+      "type": {
+        "qualType": "struct point"
+      }
+    },
+    {
+      "kind": "FunctionDecl",
+      "name": "moved",
+      "type": {
+        "qualType": "Point (Point, int)"
+      },
+      "inner": [
+        {
+          "kind": "ParmVarDecl",
+          "name": "p",
+          "type": {
+            "qualType": "Point"
+          }
+        },
+        {
+          "kind": "ParmVarDecl",
+          "name": "dx",
+          "type": {
+            "qualType": "int"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "FunctionDecl",
+      "name": "move_x",
+      "type": {
+        "qualType": "void (Point *, int)"
+      },
+      "inner": [
+        {
+          "kind": "ParmVarDecl",
+          "name": "p",
+          "type": {
+            "qualType": "Point *"
+          }
+        },
+        {
+          "kind": "ParmVarDecl",
+          "name": "dx",
+          "type": {
+            "qualType": "int"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "FunctionDecl",
+      "name": "same",
+      "type": {
+        "qualType": "Point *(Point *)"
+      },
+      "inner": [
+        {
+          "kind": "ParmVarDecl",
+          "name": "p",
+          "type": {
+            "qualType": "Point *"
+          }
+        }
+      ]
+    }
+  ]
+}

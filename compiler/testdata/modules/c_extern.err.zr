@@ -1,0 +1,13 @@
+type Par = { x: i32, y: i32 }
+interface Agrupada { f(p: Par): i32 }
+interface Invalida { puts(s: text): i32 }
+interface Matematica { cos(x: f64): f64 }
+
+grupo! := Extern:new<Agrupada>("c") // ERROR: sin marcas, space
+mala! := Extern:new<Invalida>("c") // ERROR: no cruza a C
+global := Extern:new<Matematica>("m") // ERROR: constante de nivel superior
+otro! := Extern:new<i32>("m") // ERROR: una interfaz sin genéricos
+
+main() {
+  _local := Extern:new<Matematica>("m") // ERROR: constante de nivel superior
+}

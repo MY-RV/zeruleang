@@ -70,6 +70,7 @@ func TestProjectConfig(t *testing.T) {
 		{"rust: { x: { version: \"1\", optional: 1 } }", "optional necesita true o false"},
 		{"rust: { x: { version: \"1\", default-features: true, default-features: false } }", "campo repetido"},
 		{"rust: { zrrt: \"1\" }", "zrrt es interno del compilador"},
+		{"rust: { asmbridge: \"1\" }", "asmbridge es interno del compilador"},
 		{"checks:\n  overflow: unchecked\n", `opción desconocida "checks"`},
 		{"checks:\n  implicitClone: error\n", `opción desconocida "checks"`},
 		{"checks:\n  dynamicDispatch: allow\n", `opción desconocida "checks"`},

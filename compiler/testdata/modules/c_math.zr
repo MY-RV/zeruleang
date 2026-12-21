@@ -1,0 +1,8 @@
+import { cos as coseno, pow } from "c:math"
+
+main() {
+  unsafe({ level: "unstructured" }) {
+    stdo.line(coseno(0.0))
+    stdo.line(pow(2.0, 3.0))
+  }
+}

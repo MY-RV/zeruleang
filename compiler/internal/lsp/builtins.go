@@ -9,20 +9,21 @@ import (
 // 2-17. Kept in Go so the installed binary needs no checkout or network access.
 var builtinDocs = map[string]string{
 	"UTF":        "Interface de utf8, utf16 y utf32; constraint <T: UTF> para texto siempre válido.",
-	"Text":       "Conversiones infalibles Text:toUtf8(x), Text:toText(x), Text:toUtf16(x), Text:toUtf32(x).",
+	"Text":       "Conversiones infalibles entre codificaciones y reparación de datos crudos con Text:repair(datos).",
+	"repair":     "Lee byte[] o u16[] prestado, también como vista. Reemplaza los tramos inválidos por U+FFFD y devuelve el texto junto con Error?, que indica cuántos tramos se reemplazaron y dónde empieza el primero.",
 	"toUtf8":     "Convierte cualquier UTF a utf8 sin fallar.",
 	"toText":     "Alias de Text:toUtf8: convierte cualquier UTF a text sin fallar.",
 	"toUtf16":    "Convierte cualquier UTF a utf16 sin fallar.",
 	"toUtf32":    "Convierte cualquier UTF a utf32 sin fallar.",
-	"trim":       "Vista del texto sin espacios Unicode en ambos extremos; conserva su codificación.",
+	"trim":       "Vista sin espacios Unicode en ambos extremos. En datos crudos conserva los tramos inválidos.",
 	"trimStart":  "Vista del texto sin espacios Unicode al inicio.",
 	"trimEnd":    "Vista del texto sin espacios Unicode al final.",
-	"split":      "Divide un texto y devuelve un array de textos en la misma codificación.",
-	"replace":    "Copia con todas las coincidencias reemplazadas; conserva la codificación.",
+	"split":      "Devuelve un array de piezas propias. En datos crudos busca el separador por unidades y conserva los tramos inválidos de las piezas.",
+	"replace":    "Copia con todas las coincidencias reemplazadas. En datos crudos busca por unidades.",
 	"toUpper":    "Copia en mayúsculas Unicode, con la codificación del receptor.",
 	"toLower":    "Copia en minúsculas Unicode, con la codificación del receptor.",
-	"startsWith": "Comprueba si el texto empieza con otro texto.",
-	"endsWith":   "Comprueba si el texto termina con otro texto.",
+	"startsWith": "Comprueba si el receptor empieza con el argumento. En datos crudos compara unidades.",
+	"endsWith":   "Comprueba si el receptor termina con el argumento. En datos crudos compara unidades.",
 	"isEmpty":    "Indica si el texto está vacío.",
 	"toByte":     "Copia modificable byte[] de los bytes en el orden de la máquina.",
 	"toRune":     "Copia modificable rune[] con los escalares Unicode de cualquier UTF.",
@@ -103,6 +104,45 @@ func init() {
 	for _, name := range []string{"i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize", "f32", "f64"} {
 		builtinDocs[name] = "Tipo numérico `" + name + "`; una anotación o parámetro determina el tipo del literal.\n\n```zr\nn: " + name + " = 1\n```"
 	}
+}
+
+func (x *index) rawTextBuiltins() {
+	const repairSignature = "Text:repair(datos: byte[]): (text, Error?)\nText:repair(datos: u16[]): (utf16, Error?)"
+	x.primitives["Text"] = &symbol{name: "Text", signature: "Text", docs: builtinDocs["Text"], fields: map[string]*symbol{
+		"repair": {name: "repair", signature: repairSignature, docs: builtinDocs["repair"]},
+	}}
+	for _, width := range []struct{ units, text string }{{"u8", "text"}, {"u16", "utf16"}} {
+		array := x.arrayType(x.primitives[width.units])
+		arrayName := width.units + "[]"
+		pattern := arrayName + " | " + width.text
+		method := func(name, signature string, ret *symbol) {
+			putMethod(x.native, array, name, &symbol{
+				name: name, signature: name + signature, docs: builtinDocs[name], ret: ret,
+			})
+		}
+		method("trim", "(): "+arrayName, array)
+		method("split", "(separador: "+pattern+"): "+arrayName+"[]", x.arrayType(array))
+		method("replace", "(buscar: "+pattern+", reemplazo: "+pattern+"): "+arrayName, array)
+		method("startsWith", "(prefijo: "+pattern+"): bool", x.primitives["bool"])
+		method("endsWith", "(sufijo: "+pattern+"): bool", x.primitives["bool"])
+	}
+}
+
+func (x *index) textRepairResult(input *symbol) *symbol {
+	var text *symbol
+	switch input {
+	case x.arrayType(x.primitives["u8"]):
+		text = &symbol{name: "text", alias: x.primitives["text"]}
+	case x.arrayType(x.primitives["u16"]):
+		text = x.primitives["utf16"]
+	default:
+		return nil
+	}
+	return &symbol{elems: []*symbol{text, x.textErrorOptional()}}
+}
+
+func (x *index) textErrorOptional() *symbol {
+	return &symbol{name: "Error?", alias: x.primitives["Error"]}
 }
 
 func (x *index) timeBuiltins() map[string]*symbol {

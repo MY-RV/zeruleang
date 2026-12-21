@@ -193,6 +193,123 @@ mod __zr_text {
             }
         }
     }
+
+    // The width of an invalid span matches Rust's lossy decoders.
+    pub(crate) trait TextUnit: Copy + Eq {
+        const MAX_WIDTH: usize;
+        fn next_part(data: &[Self]) -> (Option<char>, usize);
+    }
+
+    impl TextUnit for u8 {
+        const MAX_WIDTH: usize = 4;
+        fn next_part(data: &[Self]) -> (Option<char>, usize) {
+            if data[0].is_ascii() {
+                return (Some(data[0] as char), 1);
+            }
+            let prefix = &data[..data.len().min(Self::MAX_WIDTH)];
+            let valid = match std::str::from_utf8(prefix) {
+                Ok(s) => s,
+                Err(err) if err.valid_up_to() == 0 => {
+                    return (None, err.error_len().unwrap_or(prefix.len()));
+                }
+                Err(err) => std::str::from_utf8(&prefix[..err.valid_up_to()]).unwrap(),
+            };
+            let rune = valid.chars().next().unwrap();
+            (Some(rune), rune.len_utf8())
+        }
+    }
+
+    fn next16(first: u16, second: Option<u16>) -> (Option<char>, usize) {
+        let rune = std::char::decode_utf16(std::iter::once(first).chain(second)).next().unwrap().ok();
+        (rune, rune.map_or(1, char::len_utf16))
+    }
+
+    impl TextUnit for u16 {
+        const MAX_WIDTH: usize = 2;
+        fn next_part(data: &[Self]) -> (Option<char>, usize) {
+            next16(data[0], data.get(1).copied())
+        }
+    }
+
+    impl TextUnit for [u8; 2] {
+        const MAX_WIDTH: usize = 2;
+        fn next_part(data: &[Self]) -> (Option<char>, usize) {
+            next16(decode16(&data[0]), data.get(1).map(decode16))
+        }
+    }
+
+    impl TextUnit for [u8; 4] {
+        const MAX_WIDTH: usize = 1;
+        fn next_part(data: &[Self]) -> (Option<char>, usize) {
+            (Some(decode32(&data[0])), 1)
+        }
+    }
+
+    pub(crate) fn strict8(data: &[u8]) -> Result<String, String> {
+        std::str::from_utf8(data).map(str::to_owned).map_err(|err| {
+            let why = if err.error_len().is_none() { "incompleta" } else { "inválida" };
+            format!("secuencia UTF-8 {why} en la posición {}", err.valid_up_to())
+        })
+    }
+
+    pub(crate) fn strict16(data: &[u16]) -> Result<Utf16, String> {
+        let mut at = 0;
+        while at < data.len() {
+            let (rune, width) = u16::next_part(&data[at..]);
+            if rune.is_none() {
+                let why = if data[at] <= 0xDBFF {
+                    "sustituto alto sin sustituto bajo"
+                } else {
+                    "sustituto bajo sin sustituto alto"
+                };
+                return Err(format!("UTF-16 inválido en la posición {at}: {why}"));
+            }
+            at += width;
+        }
+        Ok(Utf16(data.iter().copied().map(u16::to_ne_bytes).collect()))
+    }
+
+    pub(crate) fn strict32(data: &[u32]) -> Result<Utf32, String> {
+        for (at, &unit) in data.iter().enumerate() {
+            if char::from_u32(unit).is_none() {
+                let why = if unit > 0x10FFFF { "valor mayor que U+10FFFF" } else { "sustituto UTF-16" };
+                return Err(format!("UTF-32 inválido en la posición {at}: {why}"));
+            }
+        }
+        Ok(Utf32(data.iter().copied().map(u32::to_ne_bytes).collect()))
+    }
+
+    fn repair<U: TextUnit>(data: &[U], mut write: impl FnMut(char)) -> Option<String> {
+        let mut at = 0;
+        let mut first = None;
+        let mut count = 0;
+        while at < data.len() {
+            let (rune, width) = U::next_part(&data[at..]);
+            if rune.is_none() {
+                first.get_or_insert(at);
+                count += 1;
+            }
+            write(rune.unwrap_or(char::REPLACEMENT_CHARACTER));
+            at += width;
+        }
+        first.map(|at| if count == 1 {
+            format!("se reemplazó 1 tramo inválido; el primero en la posición {at}")
+        } else {
+            format!("se reemplazaron {count} tramos inválidos; el primero en la posición {at}")
+        })
+    }
+
+    pub(crate) fn repair8(data: &[u8]) -> (String, Option<String>) {
+        let mut value = String::with_capacity(data.len());
+        let warning = repair(data, |rune| value.push(rune));
+        (value, warning)
+    }
+
+    pub(crate) fn repair16(data: &[u16]) -> (Utf16, Option<String>) {
+        let mut value = Vec::with_capacity(data.len());
+        let warning = repair(data, |rune| value.extend(rune.encode_utf16(&mut [0; 2]).iter().copied().map(u16::to_ne_bytes)));
+        (Utf16(value), warning)
+    }
 }
 
 mod zr_rt {
@@ -248,12 +365,12 @@ fn zr_main() {
     { let __zr_tmp_2 = '\u{21}'; let __zr_tmp_3 = &mut (copiedRunes); __zr_tmp_3.push(__zr_tmp_2);  };
     let moreRunes: Vec<char> = (crate::__zr_text::Source::text(&c[..])).chars().collect::<Vec<char>>();
     println!("{} {} {} {}", a, (copiedBytes)[(0) as usize], ((copiedRunes).len()), ((moreRunes).len()));
-    let (decoded, err) = (match ::std::string::String::from_utf8((&(copiedBytes)).to_vec()).map_err(|err| ZrError::from(err.to_string())) { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
+    let (decoded, err) = (match crate::__zr_text::strict8(&(&(copiedBytes))[..]).map_err(ZrError::from) { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
     if !(err).is_some() {
         println!("{} {}", (decoded).as_deref().unwrap(), ((decoded).as_deref().unwrap()).len());
     }
     let invalid: Vec<u8> = vec![255u8];
-    let (failed, bad) = (match ::std::string::String::from_utf8((&(invalid)).to_vec()).map_err(|err| ZrError::from(err.to_string())) { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
+    let (failed, bad) = (match crate::__zr_text::strict8(&(&(invalid))[..]).map_err(ZrError::from) { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
     println!("{} {}", !(failed).is_some(), (bad).is_some());
     let mut utf8Runes: Vec<char> = ((&a).to_string()).chars().collect::<Vec<char>>();
     {

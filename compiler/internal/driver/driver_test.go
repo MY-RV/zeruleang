@@ -52,7 +52,7 @@ func TestGolden(t *testing.T) {
 	files := programFiles(t, "ok")
 	for _, f := range files {
 		t.Run(strings.TrimPrefix(f, root+string(filepath.Separator)), func(t *testing.T) {
-			got, err := Compile(f)
+			got, err := CompileWithOptions(f, Options{readCHeader: fixtureCHeader})
 			if err != nil {
 				t.Fatalf("no compiló:\n%v", err)
 			}
@@ -138,7 +138,7 @@ func TestErrors(t *testing.T) {
 					}
 				}
 			}
-			_, err := Compile(f)
+			_, err := CompileWithOptions(f, Options{readCHeader: fixtureCHeader})
 			d, ok := err.(*Diagnostics)
 			if !ok {
 				t.Fatalf("esperaba errores de zerulean, llegó %v", err)
@@ -186,7 +186,11 @@ func TestRun(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			bin, err := Build(f, false)
+			entry := f
+			if programBase(f) == filepath.Join(root, "modules", "c_point") {
+				entry = preparePointLibrary(t, mustRunner(t), f)
+			}
+			bin, err := Build(entry, false)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -1,0 +1,37 @@
+check16(label: text, datos: u16[]) {
+  estricto, fallo := datos as utf16
+  if fallo == nil {
+    stdo.line("{label} as [{estricto}]")
+  } else {
+    stdo.line("{label} as {estricto == nil} {fallo.errmsg()}")
+  }
+  reparado, aviso := Text:repair(datos)
+  stdo.line("{label} repair [{reparado}] {reparado.len()} unidades")
+  if aviso != nil { stdo.line(aviso.errmsg()) } else { stdo.line("sin cambios") }
+  stdo.write("{label} crudo")
+  for u in datos { stdo.write(" {u}") }
+  stdo.line("")
+}
+
+check32(datos: u32[]) {
+  estricto, fallo := datos as utf32
+  if fallo == nil { stdo.line("utf32 [{estricto}]") }
+  else { stdo.line("utf32 {estricto == nil} {fallo.errmsg()}") }
+}
+
+main() {
+  final: u16[] = [65, 0xD83D]
+  check16("mitad al final", final)
+  medio: u16[] = [65, 0xD83D, 66]
+  check16("mitad en medio", medio)
+  reves: u16[] = [0xDE00, 0xD83D]
+  check16("mitades al revés", reves)
+  limpio: u16[] = [0xFFFD, 0xD83D, 0xDE00]
+  check16("limpio", limpio)
+  desdeVista, aviso := Text:repair(limpio[2..3])
+  if aviso != nil { stdo.line("vista [{desdeVista}] {aviso.errmsg()}") }
+  stdo.line("original {limpio.len()} {limpio[2]}")
+  check32([65, 0x1F600])
+  check32([65, 0xDFFF])
+  check32([0x110000])
+}

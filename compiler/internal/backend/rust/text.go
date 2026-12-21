@@ -58,6 +58,9 @@ func (e *emitter) textLiteral(x *ir.Str, c ctx) string {
 		}
 		return quote(x.Value)
 	}
+	if x.Value == "" && c != owned {
+		return "(&[] as &" + wideTextUnits(x.Type()) + ")"
+	}
 	code := wideTextLiteral(x.Value, x.Type())
 	if c != owned {
 		return "&" + code + "[..]"
@@ -128,13 +131,16 @@ func (e *emitter) textCall(x *ir.StringCall, c ctx) string {
 	if x.X.Type() == ir.UTF && x.Name != "convert" {
 		return e.utfCall(x, c)
 	}
+	if textDecodeCall(x.Name) {
+		return e.decodeText(x, c)
+	}
+	if textUnitCall(x) {
+		return e.textUnitCall(x, c)
+	}
 	recv := func() string { return e.textView(x.X) }
 	switch x.Name {
 	case "convert":
 		return e.valueAdapt(e.textBuild(e.text8(x.X), x.T), x.T, c)
-	case "fromBytes":
-		code := "::std::string::String::from_utf8((" + recv() + ").to_vec()).map_err(|err| " + e.basicError("err.to_string()") + ")"
-		return e.valueAdapt(code, x.T, c)
 	case "byte", "toByte":
 		code := "(" + recv() + ")"
 		switch x.X.Type() {
@@ -167,24 +173,7 @@ func (e *emitter) textCall(x *ir.StringCall, c ctx) string {
 		}
 		return "(" + recv() + ").len()"
 	case "trim", "trimStart", "trimEnd":
-		if _, ok := x.X.Type().(*ir.TypeParam); ok {
-			code := "crate::" + e.textModule + "::Source::text_trim(" + recv() + ", " + fmt.Sprint(x.Name != "trimEnd") + ", " + fmt.Sprint(x.Name != "trimStart") + ")"
-			if c == owned {
-				return e.textOwned(code, x.T)
-			}
-			return code
-		}
-		name := map[string]string{"trim": "trim", "trimStart": "trim_start", "trimEnd": "trim_end"}[x.Name]
-		var code string
-		if x.X.Type() == ir.String {
-			code = "(" + recv() + ")." + name + "()"
-		} else {
-			suffix := "16"
-			if x.X.Type() == ir.Utf32 {
-				suffix = "32"
-			}
-			code = "crate::" + e.textModule + "::trim" + suffix + "(" + recv() + ", " + fmt.Sprint(x.Name != "trimEnd") + ", " + fmt.Sprint(x.Name != "trimStart") + ")"
-		}
+		code := "crate::" + e.textModule + "::Source::text_trim(" + recv() + ", " + fmt.Sprint(x.Name != "trimEnd") + ", " + fmt.Sprint(x.Name != "trimStart") + ")"
 		if c == owned {
 			return e.textOwned(code, x.T)
 		}
@@ -312,6 +301,15 @@ func (e *emitter) textSupport() {
 			"type Unit: Copy + std::fmt::Display + PartialEq + Send + Sync + 'static;", 1)
 	}
 	e.sb.WriteString(runtime)
+	if e.usesTextUnits || e.usesTextDecode {
+		e.sb.WriteString(textScalarsRuntime)
+	}
+	if e.usesTextUnits {
+		e.sb.WriteString(textUnitsRuntime)
+	}
+	if e.usesTextDecode {
+		e.sb.WriteString(textDecodeRuntime)
+	}
 	if e.usesErasedUTF {
 		e.sb.WriteString(erasedUTFRuntime)
 	}

@@ -1,5 +1,10 @@
 package ir
 
+// TargetPointerBits es el ancho de usize y de las direcciones en el destino.
+// zrrt no compila para otro ancho: un destino nuevo, como Wasm, tiene que
+// pasar por aquí antes de calcular tamaños.
+const TargetPointerBits = 64
+
 // Pointer representa una dirección sin vínculo de préstamo con el dueño.
 type Pointer struct{ Elem Type }
 

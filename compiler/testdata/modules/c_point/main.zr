@@ -1,0 +1,13 @@
+import { Point as Punto, moved, move_x, same } from "c:points"
+
+main() {
+  p := Punto { x: 2, y: 3 }
+  unsafe({ level: "unstructured" }) {
+    q := moved(p, 4)
+    stdo.line(q.x)
+    stdo.line(p.x)
+    move_x(@p, 5)
+    stdo.line(p.x)
+    stdo.line(same(nil) == nil)
+  }
+}

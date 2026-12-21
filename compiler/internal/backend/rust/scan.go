@@ -156,6 +156,7 @@ func (e *plan) scan(p *ir.Program) {
 	}
 	var stmt func(ir.Stmt)
 	var expr func(ir.Expr)
+	asmScope := asmAll
 
 	// Solo las funciones que esperan propagan futuros locales. Tareas,
 	// generadores y arrows ejecutan sus cuerpos de forma independiente.
@@ -180,6 +181,14 @@ func (e *plan) scan(p *ir.Program) {
 		}
 		typ(x.Type())
 		switch x := x.(type) {
+		case *ir.AsmExec:
+			if e.asmLexicalTargets == nil {
+				e.asmLexicalTargets = make(map[*ir.AsmExec]asmTargets)
+			}
+			e.asmLexicalTargets[x] |= asmScope
+			for _, arg := range x.Inputs {
+				expr(arg)
+			}
 		case *ir.PointerCall:
 			expr(x.X)
 			for _, arg := range x.Args {
@@ -315,12 +324,18 @@ func (e *plan) scan(p *ir.Program) {
 				stmt(x.Rescue.Body)
 			}
 			expr(x.Subject)
+			branches := asmBranches(x)
+			outer := asmScope
 			for _, b := range x.Branches {
+				if branches != nil {
+					asmScope = branches[b] & outer
+				}
 				for _, k := range b.Keys {
 					expr(k)
 				}
 				stmt(b.Body)
 			}
+			asmScope = outer
 		case *ir.MemCreate:
 			e.needsZrrt = true
 			expr(x.Receiver)
@@ -373,9 +388,11 @@ func (e *plan) scan(p *ir.Program) {
 			expr(x.Hi)
 		case *ir.StringCall:
 			e.usesText = true
-			if x.Name == "fromBytes" {
+			if textDecodeCall(x.Name) {
+				e.usesTextDecode = true
 				e.usesError = true
 			}
+			e.usesTextUnits = e.usesTextUnits || textUnitCall(x)
 			if x.Name == "pop" {
 				e.usesRuntime = true
 			}

@@ -31,3 +31,14 @@ type Input struct {
 }
 
 func (c *Call) Waits() bool { return c.Async }
+
+// CFunction keeps the original linker symbol even when zerulean renames the import.
+type CFunction struct {
+	Link, Symbol string
+	// Un char por valor llega a zerulean como u8, pero su signo en la llamada
+	// depende del destino.
+	CharParams map[int]bool
+	CharRet    bool
+}
+
+func (*CFunction) Waits() bool { return false }

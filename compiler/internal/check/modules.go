@@ -59,6 +59,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	viewCopies := map[viewCopySite]bool{}
 	unsafeUses := map[unsafeBlockSite]bool{}
 	waitedTaskParams := map[*ir.Func]map[int]bool{}
+	var asm *asmModuleState
 	for _, file := range files {
 		if file == preludeFile && !mentionsPrelude(file, reserved) {
 			// Los módulos de usuario ya pasaron por reserveSyntax.
@@ -149,7 +150,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			if vis == "prv" {
 				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
 			}
-			st := &ir.Struct{Name: d.Name, Vis: vis, Module: m, Attrs: attrs[d], Protocols: map[string]*ir.Func{}}
+			st := &ir.Struct{COpaque: d.COpaque, Name: d.Name, Vis: vis, Module: m, Attrs: attrs[d], Protocols: map[string]*ir.Func{}}
 			if d.RustPath != "" {
 				if prior := rustTypes[d.RustPath]; prior != nil {
 					if prior.RustPublic == "" && d.RustPublic != "" {
@@ -240,7 +241,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	for _, file := range files {
 		c := cs[file]
 		for _, imp := range file.Imports {
-			standard := imp.Path == timeModule || imp.Path == syncModule
+			standard := imp.Path == timeModule || imp.Path == syncModule || imp.Path == asmModule
 			if strings.HasPrefix(imp.Path, "zr:") && !standard && imp.Target == nil {
 				c.errf(imp.Pos, "módulo estándar desconocido %s; revisa el import", imp.Path)
 				continue
@@ -254,6 +255,11 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 					d = timeExport(name.Name)
 				} else if imp.Path == syncModule && name.Name == "Atomic" {
 					d = ir.Atomic
+				} else if imp.Path == asmModule && name.Name == "Asm" {
+					if asm == nil {
+						asm = newAsmModule()
+					}
+					d = asm.arch
 				}
 				if d == nil {
 					c.errf(imp.Pos, "%s no existe en %s; revisa el nombre importado", name.Name, imp.Path)
@@ -292,6 +298,9 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 					c.importSubstructs(name.Alias, d)
 				case *ir.Enum:
 					c.enums[name.Alias] = d
+					if imp.Path == asmModule {
+						c.asm = asm
+					}
 				case *ir.Func:
 					c.funcs[name.Alias], c.fpos[name.Alias] = d, name.Pos
 				case *ir.TimeType:
@@ -299,6 +308,18 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 						c.timeImports = map[string]*ir.TimeType{}
 					}
 					c.timeImports[name.Alias] = d
+				}
+			}
+		}
+	}
+	// Una interfaz de Extern puede usarse también como tipo de zerulean. Al
+	// resolver esos usos ordinarios se conserva el trait correspondiente.
+	for _, file := range files {
+		c := cs[file]
+		for _, d := range file.Constants {
+			if _, ts := c.externNew(d.Value); len(ts) == 1 {
+				if i := c.interfaces[ts[0].Name]; i != nil {
+					i.ExternOnly = true
 				}
 			}
 		}
@@ -356,6 +377,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 				c.errf(d.Pos, "tipo desconocido %s", d.Receiver)
 				continue
 			}
+			c.useAsmEnum(owner)
 			target, receiverParams, conditional := c.receiverTarget(d, owner, receiverParams)
 			if target == ir.Invalid {
 				continue
@@ -552,7 +574,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			a := c.aliases[d.Name]
 			if a != nil && a.owner == c {
 				t := c.resolveAlias(a)
-				if t != ir.Invalid && t.Kind() != ir.KGroup && t.Kind() != ir.KUnion {
+				if t != ir.Invalid && t.Kind() != ir.KGroup && t.Kind() != ir.KUnion && !strings.HasPrefix(file.Path, "c:") {
 					c.errf(d.Pos, "type necesita una forma de space o una unión: type %s = { campos } o A | B", d.Name)
 				}
 			}
@@ -649,6 +671,11 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		entry.errf(d.Pos, "main() no recibe parámetros ni tipos ni devuelve nada")
 	} else if main.UnsafeLevel != ir.UnsafeNone {
 		entry.errf(funcDecls[main].Pos, "main() no se marca unsafe: el programa arranca ahí")
+	}
+	for _, file := range files {
+		for _, d := range file.Constants {
+			cs[file].bindExtern(d, prog, interfaceDecls)
+		}
 	}
 	for _, file := range files {
 		c := cs[file]
@@ -877,6 +904,9 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		// Una coincidencia de nombre (por ejemplo, un campo llamado Box) pudo
 		// activar el preludio. Sus pasadas de inferencia no deben alterar el Rust.
 		return CheckProgram(files[:len(files)-1])
+	}
+	if asm != nil {
+		asm.finish(prog)
 	}
 	return prog, errs
 }

@@ -193,6 +193,162 @@ mod __zr_text {
             }
         }
     }
+
+    // The width of an invalid span matches Rust's lossy decoders.
+    pub(crate) trait TextUnit: Copy + Eq {
+        const MAX_WIDTH: usize;
+        fn next_part(data: &[Self]) -> (Option<char>, usize);
+    }
+
+    impl TextUnit for u8 {
+        const MAX_WIDTH: usize = 4;
+        fn next_part(data: &[Self]) -> (Option<char>, usize) {
+            if data[0].is_ascii() {
+                return (Some(data[0] as char), 1);
+            }
+            let prefix = &data[..data.len().min(Self::MAX_WIDTH)];
+            let valid = match std::str::from_utf8(prefix) {
+                Ok(s) => s,
+                Err(err) if err.valid_up_to() == 0 => {
+                    return (None, err.error_len().unwrap_or(prefix.len()));
+                }
+                Err(err) => std::str::from_utf8(&prefix[..err.valid_up_to()]).unwrap(),
+            };
+            let rune = valid.chars().next().unwrap();
+            (Some(rune), rune.len_utf8())
+        }
+    }
+
+    fn next16(first: u16, second: Option<u16>) -> (Option<char>, usize) {
+        let rune = std::char::decode_utf16(std::iter::once(first).chain(second)).next().unwrap().ok();
+        (rune, rune.map_or(1, char::len_utf16))
+    }
+
+    impl TextUnit for u16 {
+        const MAX_WIDTH: usize = 2;
+        fn next_part(data: &[Self]) -> (Option<char>, usize) {
+            next16(data[0], data.get(1).copied())
+        }
+    }
+
+    impl TextUnit for [u8; 2] {
+        const MAX_WIDTH: usize = 2;
+        fn next_part(data: &[Self]) -> (Option<char>, usize) {
+            next16(decode16(&data[0]), data.get(1).map(decode16))
+        }
+    }
+
+    impl TextUnit for [u8; 4] {
+        const MAX_WIDTH: usize = 1;
+        fn next_part(data: &[Self]) -> (Option<char>, usize) {
+            (Some(decode32(&data[0])), 1)
+        }
+    }
+
+    fn trim_bounds<U: TextUnit>(data: &[U], start: bool, end: bool) -> std::ops::Range<usize> {
+        let mut lo = 0;
+        let mut hi = data.len();
+        if start {
+            while lo < hi {
+                let (rune, width) = U::next_part(&data[lo..hi]);
+                if !rune.is_some_and(char::is_whitespace) {
+                    break;
+                }
+                lo += width;
+            }
+        }
+        if end {
+            while lo < hi {
+                // A valid scalar at the end starts within the last MAX_WIDTH units.
+                let from = lo.max(hi.saturating_sub(U::MAX_WIDTH));
+                let whitespace = (from..hi).rev().find(|&at| {
+                    let (rune, width) = U::next_part(&data[at..hi]);
+                    width == hi - at && rune.is_some_and(char::is_whitespace)
+                });
+                match whitespace {
+                    Some(at) => hi = at,
+                    None => break,
+                }
+            }
+        }
+        lo..hi
+    }
+
+    pub(crate) fn trim_units<U: TextUnit>(data: &[U], start: bool, end: bool) -> &[U] {
+        &data[trim_bounds(data, start, end)]
+    }
+
+    pub(crate) fn trim_text8(data: &str, start: bool, end: bool) -> &str {
+        &data[trim_bounds(data.as_bytes(), start, end)]
+    }
+
+    fn advance_match<U: Eq>(pattern: &[U], prefix: &[usize], mut matched: usize, unit: &U) -> usize {
+        while matched > 0 && pattern[matched] != *unit {
+            matched = prefix[matched - 1];
+        }
+        if pattern[matched] == *unit {
+            matched += 1;
+        }
+        matched
+    }
+
+    fn each_part<U: TextUnit>(mut data: &[U], sep: &[U], mut part: impl FnMut(&[U])) {
+        if sep.is_empty() {
+            part(&data[..0]);
+            while !data.is_empty() {
+                let (_, width) = U::next_part(data);
+                part(&data[..width]);
+                data = &data[width..];
+            }
+            part(data);
+            return;
+        }
+        if sep.len() == 1 {
+            data.split(|unit| *unit == sep[0]).for_each(part);
+            return;
+        }
+        if sep.len() > data.len() {
+            part(data);
+            return;
+        }
+
+        // Prefix lengths let both operations search for a literal in one pass.
+        let mut prefix = vec![0; sep.len()];
+        for i in 1..sep.len() {
+            prefix[i] = advance_match(sep, &prefix, prefix[i - 1], &sep[i]);
+        }
+        let mut start = 0;
+        let mut matched = 0;
+        for (i, unit) in data.iter().enumerate() {
+            matched = advance_match(sep, &prefix, matched, unit);
+            if matched == sep.len() {
+                let end = i + 1;
+                part(&data[start..end - sep.len()]);
+                start = end;
+                matched = 0;
+            }
+        }
+        part(&data[start..]);
+    }
+
+    pub(crate) fn split_units<U: TextUnit, T>(data: &[U], sep: &[U], mut build: impl FnMut(&[U]) -> T) -> Vec<T> {
+        let mut parts = Vec::new();
+        each_part(data, sep, |part| parts.push(build(part)));
+        parts
+    }
+
+    pub(crate) fn replace_units<U: TextUnit>(data: &[U], from: &[U], to: &[U]) -> Vec<U> {
+        let mut result = Vec::with_capacity(data.len());
+        let mut first = true;
+        each_part(data, from, |part| {
+            if !first {
+                result.extend_from_slice(to);
+            }
+            result.extend_from_slice(part);
+            first = false;
+        });
+        result
+    }
 }
 
 mod zr_rt {
@@ -715,7 +871,7 @@ impl Label {
 }
 
 fn head<'zr>(s: &'zr str) -> &'zr str {
-    return (crate::__zr_text::slice8(s, 0usize, Some((4) as usize))).trim_end();
+    return crate::__zr_text::trim_text8(crate::__zr_text::slice8(s, 0usize, Some((4) as usize)), false, true);
 }
 
 fn tail<'zr>(xs: &'zr [i32]) -> &'zr [i32] {
@@ -725,25 +881,25 @@ fn tail<'zr>(xs: &'zr [i32]) -> &'zr [i32] {
 fn main() { zr_rt::run_tasks(async { zr_main(); }) }
 
 fn zr_main() {
-    println!("{}", (("  HéLLo  ")).trim());
-    println!("{}", (("  HéLLo  ")).trim_start());
-    println!("{}", (("  HéLLo  ")).trim_end());
+    println!("{}", crate::__zr_text::trim_text8(("  HéLLo  "), true, true));
+    println!("{}", crate::__zr_text::trim_text8(("  HéLLo  "), true, false));
+    println!("{}", crate::__zr_text::trim_text8(("  HéLLo  "), false, true));
     println!("{}", ((("  HéLLo  ")).to_string()).to_uppercase());
     println!("{}", ((("  HéLLo  ")).to_string()).to_lowercase());
-    println!("{}", ((("  HéLLo  ")).to_string()).starts_with((&(("  H").to_string())).as_str()));
-    println!("{}", ((("  HéLLo  ")).to_string()).ends_with((&(("  ").to_string())).as_str()));
-    println!("{}", ((("  HéLLo  ")).to_string()).replace((&(("L").to_string())).as_str(), (&(("x").to_string())).as_str()));
+    println!("{}", ((("  HéLLo  ")).as_bytes()).starts_with(("  H").as_bytes()));
+    println!("{}", ((("  HéLLo  ")).as_bytes()).ends_with(("  ").as_bytes()));
+    println!("{}", ::std::string::String::from_utf8(crate::__zr_text::replace_units((("  HéLLo  ")).as_bytes(), ("L").as_bytes(), ("x").as_bytes())).expect("valid UTF-8"));
     let size: usize = ("é").len();
     println!("{}", size);
     let one: usize = 1usize;
     println!("{}", crate::__zr_text::slice8("é", 0usize, Some((one + 1usize) as usize)));
     println!("{}", (("").to_string()).is_empty());
-    let pieces: Vec<String> = (("a,,b,").to_string()).split((&((",").to_string())).as_str()).map(|s| s.to_string()).collect::<Vec<_>>();
-    '__zr_blk_0: for piece in (&(pieces)).iter() {
+    let pieces: Vec<String> = crate::__zr_text::split_units(("a,,b,").as_bytes(), (",").as_bytes(), |__zr_tmp_0| ::std::string::String::from_utf8(__zr_tmp_0.to_vec()).expect("valid UTF-8"));
+    '__zr_blk_1: for piece in (&(pieces)).iter() {
         println!("[{}]", piece.as_str());
     }
-    let empty: Vec<String> = (("é").to_string()).split((&(("").to_string())).as_str()).map(|s| s.to_string()).collect::<Vec<_>>();
-    '__zr_blk_1: for piece in (&(empty)).iter() {
+    let empty: Vec<String> = crate::__zr_text::split_units(("é").as_bytes(), ("").as_bytes(), |__zr_tmp_2| ::std::string::String::from_utf8(__zr_tmp_2.to_vec()).expect("valid UTF-8"));
+    '__zr_blk_3: for piece in (&(empty)).iter() {
         println!("<{}>", piece.as_str());
     }
     let mut pending: String = String::from("one\ntwo");
@@ -752,36 +908,36 @@ fn zr_main() {
     pending = (crate::__zr_text::slice8(&pending, (cut + 1usize) as usize, None)).to_owned();
     println!("{}", pending);
     let line: String = String::from("data: hello ");
-    let payload = (crate::__zr_text::slice8(&line, (5) as usize, None)).trim();
+    let payload = crate::__zr_text::trim_text8(crate::__zr_text::slice8(&line, (5) as usize, None), true, true);
     println!("{}", payload);
     println!("{}", head(&line));
     println!("{}", crate::__zr_text::slice8(&line, 0usize, Some((4) as usize)));
     let xs: Vec<i32> = vec![10, 20, 30, 40];
     let slice = &(&(xs))[(0) as usize..(1) as usize];
     let middle = &(&(xs))[(1) as usize..(3) as usize];
-    '__zr_blk_2: for n in (middle).iter() {
+    '__zr_blk_4: for n in (middle).iter() {
         println!("{}", (*n));
     }
     let mut copied: Vec<i32> = (&(&(xs))[(1 + 1) as usize..]).to_vec();
-    { let __zr_tmp_3 = 50; let __zr_tmp_4 = &mut (copied); __zr_tmp_4.push(__zr_tmp_3);  };
+    { let __zr_tmp_5 = 50; let __zr_tmp_6 = &mut (copied); __zr_tmp_6.push(__zr_tmp_5);  };
     println!("{}", ((xs).len()));
     println!("{}", ((copied).len()));
     let rest = tail(&(xs));
     println!("{}", ((rest).len()));
     let caught: bool = {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_6: {
+            '__zr_blk_8: {
                 println!("{}", crate::__zr_text::slice8(&line, (1) as usize, Some((100) as usize)));
-                break '__zr_blk_6 false;
+                break '__zr_blk_8 false;
             }
         })) {
-            Ok(__zr_tmp_7) => {
-                __zr_tmp_7
+            Ok(__zr_tmp_9) => {
+                __zr_tmp_9
             },
-            Err(__zr_tmp_8) => {
-                let _ = crate::zr_rt::caught_error(__zr_tmp_8);
-                '__zr_blk_6: {
-                    break '__zr_blk_6 true;
+            Err(__zr_tmp_10) => {
+                let _ = crate::zr_rt::caught_error(__zr_tmp_10);
+                '__zr_blk_8: {
+                    break '__zr_blk_8 true;
                 }
             },
         }
@@ -790,7 +946,7 @@ fn zr_main() {
     println!("{}", ("data: "));
     println!("{}", (3) + (3));
     let label: Label = Label { text: String::from("hola") };
-    println!("{}", (((&label.describe()).trim()).to_string()).to_lowercase());
+    println!("{}", ((crate::__zr_text::trim_text8(&label.describe(), true, true)).to_string()).to_lowercase());
     let tasks: Vec<crate::zr_rt::Task<(Option<String>, Option<ZrError>)>> = vec![];
     println!("{}", ((tasks).len()));
 }

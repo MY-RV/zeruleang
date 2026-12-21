@@ -27,6 +27,7 @@ type Options struct {
 	Runtime string
 	// Warnings receives formatted, nonblocking diagnostics; nil keeps library calls silent.
 	Warnings    func(string)
+	readCHeader cHeaderReader
 	readRustdoc rustdocReader // Fixture injection for Go-only compiler tests.
 }
 
@@ -63,6 +64,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 		return rust.Emission{}, fmt.Errorf("runtime desconocido %q: usa tokio o std", options.Runtime)
 	}
 	var crates crateImports
+	var headers cImports
 	var files []*syntax.File
 	sources := map[string]string{}
 	loaded := map[string]*syntax.File{}
@@ -99,6 +101,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 			e.File = path
 			addDiagnostic(e)
 		}
+		headers.addFile(f, local)
 		if err := crates.addConfig(local); err != nil {
 			errs = append(errs, syntax.Error{File: path, Pos: syntax.Pos{Line: 1, Col: 1}, Msg: err.Error()})
 		}
@@ -108,6 +111,9 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 				if err := crates.add(path, local, imp); err != nil {
 					report(err.Error())
 				}
+				continue
+			}
+			if strings.HasPrefix(imp.Path, "c:") {
 				continue
 			}
 			if strings.HasPrefix(imp.Path, "zr:") {
@@ -172,6 +178,15 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 		addDiagnostic(d)
 	}
 	cfg.Rust = crates.deps
+	if len(errs) == 0 && len(headers.pending) > 0 {
+		read := options.readCHeader
+		if read == nil {
+			read = clangHeader(path)
+		}
+		modules, ds := headers.resolve(read)
+		files = append(files, modules...)
+		errs = append(errs, ds...)
+	}
 	if len(errs) == 0 && len(crates.pending) != 0 {
 		read := options.readRustdoc
 		if read == nil {
@@ -197,6 +212,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 		options.Warnings(FormatSources(sources, warnings))
 	}
 	if len(errs) == 0 {
+		cfg.cLibDirs = headers.link(p)
 		return rust.EmitArtifact(p, filepath.Base(path), rust.Options{Runtime: options.Runtime}), nil
 	}
 	return rust.Emission{}, &Diagnostics{Text: FormatSources(sources, errs)}
@@ -320,6 +336,7 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 		tokio:     outCode.NeedsTokio || cfg.adapterNeedsTokio(options.Runtime),
 		zrrt:      outCode.NeedsZrrt,
 		zrrtTokio: outCode.NeedsTokio && outCode.UsesAsyncTasks,
+		bridges:   outCode.Bridges,
 	}
 	toml := cfg.manifest(name, needs)
 	if cfg.Name != "" {
@@ -328,7 +345,7 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 	if !outCode.NeedsZrrt && !outCode.NeedsTokio && len(cfg.Rust) == 0 {
 		vendor = ""
 	}
-	if err := writeCargoProject(runner, dir, toml, vendor, outCode); err != nil {
+	if err := writeCargoProject(runner, dir, toml, vendor, outCode, cfg.cLibDirs...); err != nil {
 		return "", err
 	}
 	action := "build"
@@ -359,14 +376,15 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 	return filepath.Join(dir, "target", profile, name), nil
 }
 
-func writeCargoProject(runner *Runner, dir, toml, vendor string, emission rust.Emission) error {
+func writeCargoProject(runner *Runner, dir, toml, vendor string, emission rust.Emission, cLibDirs ...string) error {
 	writes := map[string]string{
 		filepath.Join(dir, "Cargo.toml"):     toml,
 		filepath.Join(dir, "src", "main.rs"): emission.Code,
 	}
-	var runtimeDir string
+	generatedDirs := addBridgeCrates(dir, writes, emission.Bridges)
 	if emission.NeedsZrrt {
-		runtimeDir = filepath.Join(dir, "zrrt")
+		runtimeDir := filepath.Join(dir, "zrrt")
+		generatedDirs = append(generatedDirs, runtimeDir)
 		err := fs.WalkDir(zrrt.Files, ".", func(path string, entry fs.DirEntry, err error) error {
 			if err != nil || entry.IsDir() {
 				return err
@@ -386,10 +404,18 @@ func writeCargoProject(runner *Runner, dir, toml, vendor string, emission rust.E
 	var removes []string
 	if vendor != "" {
 		writes[configPath] = vendorConfig(vendor)
-	} else {
+	}
+	if emission.Bridges["cbridge"] != "" && len(cLibDirs) > 0 {
+		var flags []string
+		for _, path := range cLibDirs {
+			flags = append(flags, tomlString("-Lnative="+path))
+		}
+		writes[configPath] += "[build]\nrustflags = [" + strings.Join(flags, ", ") + "]\n"
+	}
+	if writes[configPath] == "" {
 		removes = append(removes, configPath)
 	}
-	return runner.apply(writes, removes, runtimeDir)
+	return runner.apply(writes, removes, generatedDirs...)
 }
 
 // FindCargo se conserva para los tests: falla si no hay dónde compilar Rust.

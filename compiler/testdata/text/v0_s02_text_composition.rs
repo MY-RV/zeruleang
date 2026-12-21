@@ -193,6 +193,228 @@ mod __zr_text2 {
             }
         }
     }
+
+    // The width of an invalid span matches Rust's lossy decoders.
+    pub(crate) trait TextUnit: Copy + Eq {
+        const MAX_WIDTH: usize;
+        fn next_part(data: &[Self]) -> (Option<char>, usize);
+    }
+
+    impl TextUnit for u8 {
+        const MAX_WIDTH: usize = 4;
+        fn next_part(data: &[Self]) -> (Option<char>, usize) {
+            if data[0].is_ascii() {
+                return (Some(data[0] as char), 1);
+            }
+            let prefix = &data[..data.len().min(Self::MAX_WIDTH)];
+            let valid = match std::str::from_utf8(prefix) {
+                Ok(s) => s,
+                Err(err) if err.valid_up_to() == 0 => {
+                    return (None, err.error_len().unwrap_or(prefix.len()));
+                }
+                Err(err) => std::str::from_utf8(&prefix[..err.valid_up_to()]).unwrap(),
+            };
+            let rune = valid.chars().next().unwrap();
+            (Some(rune), rune.len_utf8())
+        }
+    }
+
+    fn next16(first: u16, second: Option<u16>) -> (Option<char>, usize) {
+        let rune = std::char::decode_utf16(std::iter::once(first).chain(second)).next().unwrap().ok();
+        (rune, rune.map_or(1, char::len_utf16))
+    }
+
+    impl TextUnit for u16 {
+        const MAX_WIDTH: usize = 2;
+        fn next_part(data: &[Self]) -> (Option<char>, usize) {
+            next16(data[0], data.get(1).copied())
+        }
+    }
+
+    impl TextUnit for [u8; 2] {
+        const MAX_WIDTH: usize = 2;
+        fn next_part(data: &[Self]) -> (Option<char>, usize) {
+            next16(decode16(&data[0]), data.get(1).map(decode16))
+        }
+    }
+
+    impl TextUnit for [u8; 4] {
+        const MAX_WIDTH: usize = 1;
+        fn next_part(data: &[Self]) -> (Option<char>, usize) {
+            (Some(decode32(&data[0])), 1)
+        }
+    }
+
+    fn trim_bounds<U: TextUnit>(data: &[U], start: bool, end: bool) -> std::ops::Range<usize> {
+        let mut lo = 0;
+        let mut hi = data.len();
+        if start {
+            while lo < hi {
+                let (rune, width) = U::next_part(&data[lo..hi]);
+                if !rune.is_some_and(char::is_whitespace) {
+                    break;
+                }
+                lo += width;
+            }
+        }
+        if end {
+            while lo < hi {
+                // A valid scalar at the end starts within the last MAX_WIDTH units.
+                let from = lo.max(hi.saturating_sub(U::MAX_WIDTH));
+                let whitespace = (from..hi).rev().find(|&at| {
+                    let (rune, width) = U::next_part(&data[at..hi]);
+                    width == hi - at && rune.is_some_and(char::is_whitespace)
+                });
+                match whitespace {
+                    Some(at) => hi = at,
+                    None => break,
+                }
+            }
+        }
+        lo..hi
+    }
+
+    pub(crate) fn trim_units<U: TextUnit>(data: &[U], start: bool, end: bool) -> &[U] {
+        &data[trim_bounds(data, start, end)]
+    }
+
+    pub(crate) fn trim_text8(data: &str, start: bool, end: bool) -> &str {
+        &data[trim_bounds(data.as_bytes(), start, end)]
+    }
+
+    fn advance_match<U: Eq>(pattern: &[U], prefix: &[usize], mut matched: usize, unit: &U) -> usize {
+        while matched > 0 && pattern[matched] != *unit {
+            matched = prefix[matched - 1];
+        }
+        if pattern[matched] == *unit {
+            matched += 1;
+        }
+        matched
+    }
+
+    fn each_part<U: TextUnit>(mut data: &[U], sep: &[U], mut part: impl FnMut(&[U])) {
+        if sep.is_empty() {
+            part(&data[..0]);
+            while !data.is_empty() {
+                let (_, width) = U::next_part(data);
+                part(&data[..width]);
+                data = &data[width..];
+            }
+            part(data);
+            return;
+        }
+        if sep.len() == 1 {
+            data.split(|unit| *unit == sep[0]).for_each(part);
+            return;
+        }
+        if sep.len() > data.len() {
+            part(data);
+            return;
+        }
+
+        // Prefix lengths let both operations search for a literal in one pass.
+        let mut prefix = vec![0; sep.len()];
+        for i in 1..sep.len() {
+            prefix[i] = advance_match(sep, &prefix, prefix[i - 1], &sep[i]);
+        }
+        let mut start = 0;
+        let mut matched = 0;
+        for (i, unit) in data.iter().enumerate() {
+            matched = advance_match(sep, &prefix, matched, unit);
+            if matched == sep.len() {
+                let end = i + 1;
+                part(&data[start..end - sep.len()]);
+                start = end;
+                matched = 0;
+            }
+        }
+        part(&data[start..]);
+    }
+
+    pub(crate) fn split_units<U: TextUnit, T>(data: &[U], sep: &[U], mut build: impl FnMut(&[U]) -> T) -> Vec<T> {
+        let mut parts = Vec::new();
+        each_part(data, sep, |part| parts.push(build(part)));
+        parts
+    }
+
+    pub(crate) fn replace_units<U: TextUnit>(data: &[U], from: &[U], to: &[U]) -> Vec<U> {
+        let mut result = Vec::with_capacity(data.len());
+        let mut first = true;
+        each_part(data, from, |part| {
+            if !first {
+                result.extend_from_slice(to);
+            }
+            result.extend_from_slice(part);
+            first = false;
+        });
+        result
+    }
+
+    pub(crate) fn strict8(data: &[u8]) -> Result<String, String> {
+        std::str::from_utf8(data).map(str::to_owned).map_err(|err| {
+            let why = if err.error_len().is_none() { "incompleta" } else { "inválida" };
+            format!("secuencia UTF-8 {why} en la posición {}", err.valid_up_to())
+        })
+    }
+
+    pub(crate) fn strict16(data: &[u16]) -> Result<Utf16, String> {
+        let mut at = 0;
+        while at < data.len() {
+            let (rune, width) = u16::next_part(&data[at..]);
+            if rune.is_none() {
+                let why = if data[at] <= 0xDBFF {
+                    "sustituto alto sin sustituto bajo"
+                } else {
+                    "sustituto bajo sin sustituto alto"
+                };
+                return Err(format!("UTF-16 inválido en la posición {at}: {why}"));
+            }
+            at += width;
+        }
+        Ok(Utf16(data.iter().copied().map(u16::to_ne_bytes).collect()))
+    }
+
+    pub(crate) fn strict32(data: &[u32]) -> Result<Utf32, String> {
+        for (at, &unit) in data.iter().enumerate() {
+            if char::from_u32(unit).is_none() {
+                let why = if unit > 0x10FFFF { "valor mayor que U+10FFFF" } else { "sustituto UTF-16" };
+                return Err(format!("UTF-32 inválido en la posición {at}: {why}"));
+            }
+        }
+        Ok(Utf32(data.iter().copied().map(u32::to_ne_bytes).collect()))
+    }
+
+    fn repair<U: TextUnit>(data: &[U], mut write: impl FnMut(char)) -> Option<String> {
+        let mut at = 0;
+        let mut first = None;
+        let mut count = 0;
+        while at < data.len() {
+            let (rune, width) = U::next_part(&data[at..]);
+            if rune.is_none() {
+                first.get_or_insert(at);
+                count += 1;
+            }
+            write(rune.unwrap_or(char::REPLACEMENT_CHARACTER));
+            at += width;
+        }
+        first.map(|at| if count == 1 {
+            format!("se reemplazó 1 tramo inválido; el primero en la posición {at}")
+        } else {
+            format!("se reemplazaron {count} tramos inválidos; el primero en la posición {at}")
+        })
+    }
+
+    pub(crate) fn repair8(data: &[u8]) -> (String, Option<String>) {
+        let mut value = String::with_capacity(data.len());
+        let warning = repair(data, |rune| value.push(rune));
+        (value, warning)
+    }
+
+    pub(crate) fn repair16(data: &[u16]) -> (Utf16, Option<String>) {
+        let mut value = Vec::with_capacity(data.len());
+        let warning = repair(data, |rune| value.extend(rune.encode_utf16(&mut [0; 2]).iter().copied().map(u16::to_ne_bytes)));
+        (Utf16(value), warning)
+    }
 }
 
 mod zr_rt {
@@ -545,7 +767,7 @@ fn zr_main() {
             let mut __zr_lock_51 = crate::zr_rt::SharedGuard::new(__zr_held_50);
             let __zr_locked_52 = &mut *__zr_lock_51;
             {
-                let v = crate::__zr_text2::trim16(&((*__zr_locked_52)), true, true);
+                let v = crate::__zr_text2::trim_units(&(&((*__zr_locked_52)))[..], true, true);
                 println!("{}", crate::__zr_text2::Source::text(v));
                 for r in crate::__zr_text2::Runes::from16(&((*__zr_locked_52))) {
                     print!("{}", r);
@@ -571,7 +793,7 @@ fn zr_main() {
             }
         };
         __zr_live_22.0 = ::std::option::Option::Some(crate::zr_rt::Shared::new(vec![65u8, 195u8, 177u8]));
-        let (__zr_tmp_67, __zr_tmp_68) = (match ::std::string::String::from_utf8((&({ let __zr_read_key_69 = ((*__zr_live_22)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_69).inner), "__zr_read_key_69")); let value = (*guard).clone(); value })).to_vec()).map_err(|err| ZrError::from(err.to_string())) { ::std::result::Result::Ok(__zr_value_70) => (Some(__zr_value_70), None), ::std::result::Result::Err(__zr_error_71) => (None, Some(__zr_error_71)) });
+        let (__zr_tmp_67, __zr_tmp_68) = (match crate::__zr_text2::strict8(&(&({ let __zr_read_key_69 = ((*__zr_live_22)).clone(); let guard = crate::zr_rt::SharedGuard::new(crate::zr_rt::Storage::lock_implicit(&(**(__zr_read_key_69).inner), "__zr_read_key_69")); let value = (*guard).clone(); value }))[..]).map_err(ZrError::from) { ::std::result::Result::Ok(__zr_value_70) => (Some(__zr_value_70), None), ::std::result::Result::Err(__zr_error_71) => (None, Some(__zr_error_71)) });
         __zr_live_23.0 = ::std::option::Option::Some(__zr_tmp_67);
         __zr_live_24.0 = ::std::option::Option::Some(__zr_tmp_68);
         if !((*__zr_live_24)).is_some() {
@@ -579,8 +801,8 @@ fn zr_main() {
         }
         __zr_live_25.0 = ::std::option::Option::Some(crate::__zr_text2::Utf16((&[const { 32u16.to_ne_bytes() }, const { 241u16.to_ne_bytes() }, const { 49u16.to_ne_bytes() }, const { 54u16.to_ne_bytes() }, const { 32u16.to_ne_bytes() }]).to_vec()));
         __zr_live_26.0 = ::std::option::Option::Some(crate::__zr_text2::Utf32((&[const { 32u32.to_ne_bytes() }, const { 241u32.to_ne_bytes() }, const { 51u32.to_ne_bytes() }, const { 50u32.to_ne_bytes() }, const { 32u32.to_ne_bytes() }]).to_vec()));
-        __zr_live_27.0 = ::std::option::Option::Some(crate::__zr_text2::Utf16((crate::__zr_text2::trim16(&(*__zr_live_25)[..], true, true)).to_vec()));
-        __zr_live_28.0 = ::std::option::Option::Some(crate::__zr_text2::Utf32((crate::__zr_text2::trim32(&(*__zr_live_26)[..], true, true)).to_vec()));
+        __zr_live_27.0 = ::std::option::Option::Some(crate::__zr_text2::Utf16((crate::__zr_text2::trim_units(&(&(*__zr_live_25)[..])[..], true, true)).to_vec()));
+        __zr_live_28.0 = ::std::option::Option::Some(crate::__zr_text2::Utf32((crate::__zr_text2::trim_units(&(&(*__zr_live_26)[..])[..], true, true)).to_vec()));
         __zr_pending_33 = ::std::option::Option::Some(());
         __zr_live_29.0 = ::std::option::Option::Some(Counter { n: 0 });
         __zr_live_30.0 = ::std::option::Option::Some(vec![crate::__zr_text2::Utf16((&[const { 65u16.to_ne_bytes() }]).to_vec())]);

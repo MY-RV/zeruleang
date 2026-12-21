@@ -217,6 +217,21 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 		e.ind++
 	}
 
+	if branches := asmBranches(x); branches != nil {
+		e.asmSwitch(x, branches)
+	} else {
+		e.switchArms(x)
+	}
+	if x.Fallback != nil {
+		e.line("%s", e.expr(x.Fallback, owned))
+	}
+	if value || switchBreak(x) {
+		e.ind--
+		e.line("}")
+	}
+}
+
+func (e *emitter) switchArms(x *ir.Switch) {
 	subject := e.expr(x.Subject, natural)
 	if x.Subject.Type().Kind() == ir.KUnion {
 		subject = e.expr(x.Subject, view)
@@ -294,13 +309,6 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 	}
 	e.ind--
 	e.line("}")
-	if x.Fallback != nil {
-		e.line("%s", e.expr(x.Fallback, owned))
-	}
-	if value || switchBreak(x) {
-		e.ind--
-		e.line("}")
-	}
 }
 
 func switchBreak(x *ir.Switch) bool {

@@ -151,6 +151,7 @@ type UnionLookup struct {
 func (v *UnionLookup) Type() Type { return ResultOf(v.Union) }
 
 type Interface struct {
+	ExternOnly   bool // Solo aporta firmas, sin valores de interfaz en el programa.
 	Name, Vis    string
 	Module       *Module
 	Explicit     bool

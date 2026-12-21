@@ -392,6 +392,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			if d.Value == nil && c.constantDecls[d] != nil {
 				c.resolveConstant(d)
 			}
+			if info := c.constantDecls[d]; info != nil && info.extern != nil {
+				c.errf(e.Pos, "%s solo se usa para llamar a sus funciones de C", d.Name)
+				return bad
+			}
 			return &ir.ConstantRef{Decl: d}
 		}
 		return c.functionValue(e, want)
@@ -928,6 +932,10 @@ func (c *checker) floatLit(p syntax.Pos, text, suffix string, neg bool, want ir.
 }
 
 func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
+	if call, _ := c.externNew(e); call != nil {
+		c.errf(e.Pos, externPlacement)
+		return bad
+	}
 	if sel, app := optionalSelector(e.Fun); sel != nil {
 		return c.optionalCall(e, sel, app, want)
 	}
@@ -1000,12 +1008,24 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			c.errf(f.Pos, "main() no se llama: el programa arranca ahí")
 		}
 	case *syntax.Selector:
+		if direct, ok := c.externMethod(f); ok {
+			fn = direct
+			if fn == nil {
+				c.errf(f.Pos, "la interfaz de C no declara %s()", f.Name)
+			}
+			break
+		}
 		if f.Associated {
 			if te := c.atomicOwner(f.X); te != nil {
 				return c.atomicCall(e, f, nil, c.resolveType(te), explicit)
 			}
 			if owner := c.timeOwner(f.X); owner != nil {
 				return c.timeConstructor(e, f, owner, explicit)
+			}
+			if c.asmOwner(f.X) {
+				if x := c.asmCall(e, f, explicit); x != nil {
+					return x
+				}
 			}
 			switch c.languageName(f.X) {
 			case "Text":
@@ -1062,6 +1082,10 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 					c.errf(f.Pos, "tipo desconocido %s; impórtalo de %s", id.Name, timeModule)
 					break
 				}
+				if ok && id.Name == "Asm" && !c.userName(id.Name) {
+					c.errf(f.Pos, "tipo desconocido Asm; impórtalo de %s", asmModule)
+					break
+				}
 				c.errf(f.Pos, "una función asociada se llama Tipo:%s(…)", f.Name)
 				break
 			}
@@ -1103,6 +1127,8 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				return c.atomicCall(e, f, recv, recv.Type(), explicit)
 			}
 			switch family, method := lookupBuiltinMethod(recv.Type(), f.Name); family {
+			case builtinText:
+				return c.stringCallResolved(e, f, recv, method)
 			case builtinTime:
 				return c.timeReader(e, f, recv, explicit)
 			case builtinPointer:
@@ -1129,7 +1155,10 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				}
 				fn = c.method(owner, name, false)
 				if fn == nil {
-					if name == "next" && compilerSequence(owner) {
+					if raw := rawTextType(owner); raw != nil && (name == "toUpper" || name == "toLower") {
+						c.errf(f.Pos, "%s no tiene el método %s; convierte a %s primero", owner, name, raw)
+						return bad
+					} else if name == "next" && compilerSequence(owner) {
 						c.errf(f.Pos, "%s se recorre con for: %s", owner, iteratorMissingEndValue)
 					} else if c.methodAmbiguities[methodKey{owner, name}] {
 						c.errf(f.Pos, "más de una extensión %s aplica a %s; importa con alias", name, owner)

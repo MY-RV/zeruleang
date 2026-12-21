@@ -459,6 +459,45 @@ func TestBrokenFilesAndUTF16(t *testing.T) {
 	}
 }
 
+func TestRawTextHover(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "main.zr")
+	src := `main() {
+  units: u16[] = [0xD83D, 44]
+  bytes: u8[2] = [0xC3, 44]
+  parts := units[0..2].split(",")
+  vista := bytes.trim()
+  repaired, warning := Text:repair(units[0..1])
+  decoded, failure := vista as text
+  stdo.line(parts.len())
+  stdo.line(repaired)
+  if warning != nil { stdo.line(warning.errmsg()) }
+  if failure == nil { stdo.line(decoded) }
+}
+`
+	c := newConversation(t)
+	c.open(path, src)
+	checks := map[int]string{
+		c.at("hover", path, src, ".split", 1):         "split(separador: u16[] | utf16): u16[][]",
+		c.at("hover", path, src, ".trim", 1):          "trim(): u8[]",
+		c.at("hover", path, src, "Text:repair", 5):    "Text:repair(datos: u16[]): (utf16, Error?)",
+		c.at("hover", path, src, "line(parts", 5):     "parts: u16[][]",
+		c.at("hover", path, src, "line(repaired", 5):  "repaired: utf16",
+		c.at("hover", path, src, "warning.errmsg", 1): "warning: Error?",
+		c.at("hover", path, src, "line(decoded", 5):   "decoded: text?",
+	}
+	messages := c.finish()
+	for id, want := range checks {
+		if got := string(response(t, messages, id)); !strings.Contains(got, want) {
+			t.Errorf("hover quiere %q, recibió %s", want, got)
+		}
+	}
+	for _, batch := range diagnostics(t, messages, path) {
+		if len(batch) != 0 {
+			t.Errorf("diagnósticos inesperados: %+v", batch)
+		}
+	}
+}
+
 func TestInferredTypesAndBlockTargets(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "main.zr")
 	src := `struct Job { value: i32; owner!?: text }

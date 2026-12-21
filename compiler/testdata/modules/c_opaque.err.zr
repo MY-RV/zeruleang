@@ -1,0 +1,10 @@
+import { sqlite3 as Conexion } from "c:sqlite3"
+
+incorrecto(x: Conexion) {} // ERROR: opaco en C
+leer(p: @Conexion) {
+  unsafe { _dato := p@ } // ERROR: no se puede seguir su dirección
+}
+
+main() {
+  _db := Conexion {} // ERROR: es opaco
+}

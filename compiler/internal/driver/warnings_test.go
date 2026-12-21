@@ -48,7 +48,7 @@ func TestWarnings(t *testing.T) {
 					}
 				}
 				var diagnostics strings.Builder
-				_, _ = CompileWithOptions(file, Options{Warnings: func(text string) { diagnostics.WriteString(text) }})
+				_, _ = CompileWithOptions(file, Options{readCHeader: fixtureCHeader, Warnings: func(text string) { diagnostics.WriteString(text) }})
 				got := map[errorLine][]string{}
 				for _, line := range strings.Split(diagnostics.String(), "\n") {
 					if match := warningLine.FindStringSubmatch(line); match != nil {

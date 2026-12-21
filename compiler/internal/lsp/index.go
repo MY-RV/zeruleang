@@ -67,11 +67,14 @@ func buildIndex(a driver.Analysis) *index {
 	for _, name := range strings.Fields("bool text utf8 utf16 utf32 byte rune i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 Error Async Thread Array Iterator Iterable") {
 		x.primitives[name] = &symbol{name: name, signature: name, fields: map[string]*symbol{}}
 	}
+	x.primitives["Extern"] = &symbol{name: "Extern", signature: "Extern", docs: "Funciones de C declaradas mediante una interfaz."}
+	putMethod(x.native, x.primitives["Extern"], "new", &symbol{name: "new", signature: "Extern:new<I>(lib: text): I", docs: "Solo en constantes de nivel superior. Llamar a C requiere unsafe de nivel unstructured."})
 	x.primitives["byte"] = x.primitives["u8"]
 	x.primitives["text"] = x.primitives["utf8"]
 	err := x.primitives["Error"]
 	x.primitives["error"] = &symbol{name: "error", signature: "error(message: text): Error", ret: err}
 	putMethod(x.native, err, "errmsg", &symbol{name: "errmsg", signature: "errmsg(): text", ret: x.primitives["text"]})
+	x.rawTextBuiltins()
 	x.timeTypes = x.timeBuiltins()
 	x.atomic = &symbol{name: "Atomic", signature: "Atomic<T>", docs: "Valor atómico de `zr:sync`. Admite bool, Integer y @T. Se mueve y no se clona."}
 	files := a.Files
@@ -151,6 +154,15 @@ func buildIndex(a driver.Analysis) *index {
 						s = other.global.get(n.Name)
 					}
 					if s != nil {
+						// Las cabeceras de la VM pueden no existir en el editor.
+						// Navega al nombre importado en este archivo.
+						if strings.HasPrefix(imp.Path, "c:") {
+							local := *s
+							local.alias = s
+							local.loc = location{URI: pathURI(f.Path), Range: sourceSpan(fi.src, n.Pos, n.Name)}
+							local.docs = imp.Path
+							s = &local
+						}
 						if n.Alias != "_" && (!standard || fi.global.names[n.Alias] == nil) {
 							fi.global.names[n.Alias] = s
 						}
@@ -444,6 +456,9 @@ func (x *index) member(fi *fileIndex, owner *symbol, name string) *symbol {
 		if s := fi.methods[x.arrayType(nil)][name]; s != nil {
 			return s
 		}
+		if owner.elem == x.primitives["u8"] {
+			return x.native[x.arrayType(owner.elem)][name]
+		}
 	}
 	return x.native[owner][name]
 }
@@ -657,7 +672,11 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		if s != nil {
 			return s
 		}
-		return x.primitives[n.Name]
+		s = x.primitives[n.Name]
+		if n.Name == "Extern" || n.Name == "Text" {
+			fi.record(n.Pos, n.Name, s)
+		}
+		return s
 	case *syntax.IntLit:
 		typ := n.Suffix
 		if typ == "" {
@@ -705,10 +724,20 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 				fi.recordName(sel.Pos, sel.Name, f)
 			}
 		}
-		for _, arg := range n.Args {
-			x.expr(fi, arg, e)
+		var firstArg *symbol
+		for i, arg := range n.Args {
+			v := x.expr(fi, arg, e)
+			if i == 0 {
+				firstArg = valueType(v)
+			}
+		}
+		if f == x.primitives["Text"].fields["repair"] && len(n.Args) == 1 {
+			return x.textRepairResult(firstArg)
 		}
 		if f != nil {
+			if f.alias != nil && f.alias.ret != nil {
+				return f.alias.ret
+			}
 			if f.ret != nil {
 				return f.ret
 			}
@@ -742,6 +771,9 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		for _, t := range n.Args {
 			x.walkType(fi, t, e)
 		}
+		if v == x.native[x.primitives["Extern"]]["new"] && len(n.Args) == 1 {
+			return &symbol{ret: x.typeSymbol(fi, n.Args[0], e)}
+		}
 		if v == x.atomic && len(n.Args) == 1 {
 			return x.atomicType(fi, n.Args[0], e)
 		}
@@ -770,6 +802,17 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 			x.expr(fi, v, e)
 		}
 		if a != nil && a.elem != nil {
+			at := n.At
+			for {
+				p, ok := at.(*syntax.Paren)
+				if !ok {
+					break
+				}
+				at = p.X
+			}
+			if _, ok := at.(*syntax.RangeExpr); ok {
+				return x.arrayType(a.elem)
+			}
 			return a.elem
 		}
 		return a
@@ -795,7 +838,15 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 	case *syntax.AsExpr:
 		x.expr(fi, n.X, e)
 		x.walkType(fi, n.Target, e)
-		return x.typeSymbol(fi, n.Target, e)
+		target := x.typeSymbol(fi, n.Target, e)
+		switch target {
+		case x.primitives["text"], x.primitives["utf16"], x.primitives["utf32"]:
+			return &symbol{elems: []*symbol{
+				{name: typeText(n.Target) + "?", alias: target},
+				x.textErrorOptional(),
+			}}
+		}
+		return target
 	case *syntax.BlockExpr:
 		x.block(fi, n.Body, e)
 	case *syntax.IfExpr:

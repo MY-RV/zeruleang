@@ -1,0 +1,17 @@
+useText(s: text) { stdo.line(s) }
+
+main() {
+  bytes: byte[] = [0xC3]
+  units: u16[] = [0xD83D]
+  s: text = ","
+  bytes.toUpper() // ERROR: convierte a text primero
+  units[0..1].toLower() // ERROR: convierte a utf16 primero
+  Text:repair(s) // ERROR: Text:repair necesita byte[] o u16[]
+  Text:repair([1i32]) // ERROR: Text:repair necesita byte[] o u16[]
+  units.startsWith(s) // ERROR: startsWith necesita u16[] o utf16; llegó text
+  decoded, e := bytes as text
+  useText(decoded) // ERROR: decoded puede estar vacío
+  shared := ref(bytes)
+  vista := shared.trim() // ERROR: una vista de datos crudos compartidos necesita lock
+  stdo.line(vista.len())
+}

@@ -1,0 +1,3 @@
+import { call0 } from "rust:cbridge" // ERROR: cbridge es interno del compilador
+
+main() {}

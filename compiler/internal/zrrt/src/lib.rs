@@ -4,6 +4,10 @@
 //! `#![forbid(unsafe_code)]`. El código que siga punteros sueltos debe cumplir los contratos
 //! de seguridad documentados en [`owner::Ptr`].
 
+// zer calcula tamaños y rellenos con ir.TargetPointerBits.
+#[cfg(not(target_pointer_width = "64"))]
+compile_error!("zerulean todavía no admite destinos con direcciones de otro ancho que 64 bits");
+
 pub mod atomic;
 pub mod buffer;
 pub mod global;

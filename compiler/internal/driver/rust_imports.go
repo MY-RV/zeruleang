@@ -72,8 +72,8 @@ func mergeCargoFlag(a, b *bool, implicit bool) *bool {
 func (c *crateImports) add(file string, cfg *projectConfig, imp *syntax.ImportDecl) error {
 	module := strings.TrimPrefix(imp.Path, "rust:")
 	crate, _, _ := strings.Cut(module, "/")
-	if crate == "zrrt" {
-		return fmt.Errorf("zrrt es interno del compilador")
+	if internalRustCrate(crate) {
+		return fmt.Errorf("%s es interno del compilador", crate)
 	}
 	pkg := c.packages[crate]
 	if _, ok := cfg.Rust[pkg]; !ok || pkg == "" {

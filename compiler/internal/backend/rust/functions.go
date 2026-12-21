@@ -38,7 +38,7 @@ func (e *plan) moduleNames(ms []*ir.Module) {
 	}
 	for _, m := range ms[1:] {
 		path, err := filepath.Rel(filepath.Dir(e.root.Path), m.Path)
-		if strings.HasPrefix(m.Path, "rust:") || strings.HasPrefix(m.Path, "zr:") && m.Package != "zr:prelude" {
+		if strings.HasPrefix(m.Path, "rust:") || strings.HasPrefix(m.Path, "c:") || strings.HasPrefix(m.Path, "zr:") && m.Package != "zr:prelude" {
 			path = m.Path
 		} else if err != nil {
 			path = filepath.Base(m.Path)
@@ -68,6 +68,9 @@ func (e *plan) moduleNames(ms []*ir.Module) {
 }
 
 func inlineModule(m *ir.Module) bool {
+	if strings.HasPrefix(m.Path, "c:") {
+		return len(m.Structs) == 0
+	}
 	if !strings.HasPrefix(m.Path, "rust:") {
 		return false
 	}
@@ -87,9 +90,13 @@ func (e *emitter) module(m *ir.Module) {
 			continue
 		}
 		if f, ok := imp.Decl.(*ir.Func); ok {
-			if _, inline := f.Bridge.(*adapter.Call); inline {
+			switch f.Bridge.(type) {
+			case *adapter.Call, *adapter.CFunction:
 				continue
 			}
+		}
+		if i, ok := imp.Decl.(*ir.Interface); ok && i.ExternOnly {
+			continue
 		}
 		if _, ok := imp.Decl.(*ir.Global); ok {
 			continue // Cada acceso usa la ruta de la declaración, incluso con varios alias.
@@ -126,7 +133,9 @@ func (e *emitter) module(m *ir.Module) {
 			e.line("pub(crate) use ::zrrt::owner::Memory;")
 			continue
 		}
-		e.trait(i)
+		if !i.ExternOnly {
+			e.trait(i)
+		}
 	}
 	e.emitTypeLists(m)
 	for _, g := range m.Globals {
@@ -207,6 +216,9 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 		if pointerFields(st) && ir.IsCloneable(st) {
 			e.pointerStructClone(st)
 		}
+		if name := e.cbridge.records[st]; name != "" {
+			e.cConversions(st, name)
+		}
 		e.sharedStructStorage(st)
 	}
 	for _, en := range enums {
@@ -280,7 +292,8 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 		}
 	}
 	for _, f := range funcs {
-		if _, inline := f.Bridge.(*adapter.Call); inline {
+		switch f.Bridge.(type) {
+		case *adapter.Call, *adapter.CFunction:
 			continue
 		}
 		if f.Owner == nil {

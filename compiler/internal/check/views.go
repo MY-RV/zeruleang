@@ -76,6 +76,16 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 		return c.sourceView(x.X, x.Pos)
 	case *ir.StringCall:
 		if x.View {
+			if rawTextType(x.X.Type()) != nil {
+				source := x.X
+				for slice, ok := source.(*ir.Slice); ok; slice, ok = source.(*ir.Slice) {
+					source = slice.X
+				}
+				if a := sharedAccessOf(source); a != nil && !c.hasLock(a) {
+					c.errf(syntax.Pos{Line: x.Pos.Line, Col: x.Pos.Col}, "una vista de datos crudos compartidos necesita lock")
+					return &ir.BorrowResult{}, nil
+				}
+			}
 			return c.sourceView(x.X, x.Pos)
 		}
 	case *ir.ConstantRef:

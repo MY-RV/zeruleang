@@ -10,6 +10,7 @@ import (
 )
 
 type constantInfo struct {
+	extern map[string]*ir.Func
 	owner  *checker
 	syntax *syntax.ConstDecl
 	active bool
@@ -57,6 +58,10 @@ func (c *checker) constantInitializer(e syntax.Expr, want ir.Type) ir.Expr {
 }
 
 func (c *checker) topConstantSyntax(e syntax.Expr) bool {
+	if call, _ := c.externNew(e); call != nil {
+		c.errf(call.Pos, externPlacement)
+		return false
+	}
 	switch e := unparen(e).(type) {
 	case *syntax.Ident:
 		if c.constants[e.Name] != nil {

@@ -1,0 +1,44 @@
+{
+  "kind": "TranslationUnitDecl",
+  "inner": [
+    {
+      "kind": "FunctionDecl",
+      "name": "strchr",
+      "type": {
+        "qualType": "char *(const char *, int)"
+      },
+      "inner": [
+        {
+          "kind": "ParmVarDecl",
+          "name": "__s",
+          "type": {
+            "qualType": "const char *"
+          }
+        },
+        {
+          "kind": "ParmVarDecl",
+          "name": "__c",
+          "type": {
+            "qualType": "int"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "FunctionDecl",
+      "name": "strlen",
+      "type": {
+        "qualType": "size_t (const char *)"
+      },
+      "inner": [
+        {
+          "kind": "ParmVarDecl",
+          "name": "__s",
+          "type": {
+            "qualType": "const char *"
+          }
+        }
+      ]
+    }
+  ]
+}

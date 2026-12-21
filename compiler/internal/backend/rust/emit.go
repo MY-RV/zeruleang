@@ -25,6 +25,7 @@ type Emission struct {
 	CallRanges     []CallRange
 	RustCalls      []CallSite
 	Code           string
+	Bridges        map[string]string // Nombre del crate y contenido de src/lib.rs.
 	NeedsTokio     bool
 	NeedsZrrt      bool
 	UsesAsyncTasks bool
@@ -42,8 +43,10 @@ func emitProgram(pl *plan, source string) Emission {
 	p := pl.program
 	e := &emitter{
 		plan:            pl,
+		cbridge:         planCBridge(p),
 		nameAllocator:   pl.reserved.clone(),
 		sb:              &strings.Builder{},
+		asmTargets:      asmAll,
 		interfaceClones: map[*ir.Interface]string{},
 		interfaceViews:  map[*ir.Interface][2]string{},
 		enumHelpers:     map[*ir.Enum]*enumHelpers{},
@@ -122,6 +125,7 @@ func emitProgram(pl *plan, source string) Emission {
 	code, ranges := extractCallRanges(e.sb.String())
 	return Emission{
 		Code:           code,
+		Bridges:        e.bridges(),
 		CallRanges:     ranges,
 		RustCalls:      e.rustCalls,
 		NeedsTokio:     e.needsTokio,
@@ -131,8 +135,12 @@ func emitProgram(pl *plan, source string) Emission {
 }
 
 type emitter struct {
+	cbridge *cBridge
 	*plan
 	nameAllocator
+	asmTargets          asmTargets
+	asmFunctions        map[*ir.AsmExec]*asmFunction
+	asmBridges          []*asmFunction
 	cloneCallbacks      map[*ir.Function]string
 	rustCalls           []CallSite
 	emittedSyncCallback bool

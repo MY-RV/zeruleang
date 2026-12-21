@@ -1,0 +1,6 @@
+c:
+  points:
+    header: point.h
+    link: point
+    include: ./include
+    lib: ./lib

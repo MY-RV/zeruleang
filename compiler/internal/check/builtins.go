@@ -28,6 +28,7 @@ type builtinType func(ir.Type) ir.Type
 
 type builtinMethod struct {
 	result            builtinType
+	rawResult         builtinType
 	params            []builtinType
 	variadic          builtinType
 	mode              string
@@ -73,18 +74,18 @@ var builtinMethods = map[builtinFamily]map[string]builtinMethod{
 		"toArray":  {result: builtinDynamicArray},
 	},
 	builtinText: {
-		"trim":       {result: builtinSelf, view: true},
+		"trim":       {result: builtinSelf, rawResult: builtinDynamicArray, view: true},
 		"trimStart":  {result: builtinSelf, view: true, applicable: builtinNotUTF},
 		"trimEnd":    {result: builtinSelf, view: true, applicable: builtinNotUTF},
 		"toUpper":    {result: builtinSelf},
 		"toLower":    {result: builtinSelf},
-		"replace":    {result: builtinSelf, params: []builtinType{builtinSelf, builtinSelf}},
-		"startsWith": {result: builtinBool, params: []builtinType{builtinSelf}, applicable: builtinNotUTF},
-		"endsWith":   {result: builtinBool, params: []builtinType{builtinSelf}, applicable: builtinNotUTF},
+		"replace":    {result: builtinSelf, rawResult: builtinDynamicArray, params: []builtinType{builtinSelf, builtinSelf}},
+		"startsWith": {result: builtinBool, rawResult: builtinBool, params: []builtinType{builtinSelf}, applicable: builtinNotUTF},
+		"endsWith":   {result: builtinBool, rawResult: builtinBool, params: []builtinType{builtinSelf}, applicable: builtinNotUTF},
 		"isEmpty":    {result: builtinBool, applicable: builtinNotUTF},
 		"len":        {result: builtinUsize, applicable: builtinNotUTF},
 		"cap":        {result: builtinUsize, applicable: builtinNotUTF},
-		"split":      {result: builtinTextArray, params: []builtinType{builtinSelf}},
+		"split":      {result: builtinTextArray, rawResult: builtinRawSplit, params: []builtinType{builtinSelf}},
 		"push":       {result: builtinVoid, variadic: builtinSelf, mode: "&", applicable: builtinNotUTF},
 		"reserve":    {result: builtinVoid, params: []builtinType{builtinUsize}, mode: "&", applicable: builtinNotUTF},
 		"clear":      {result: builtinVoid, mode: "&", applicable: builtinNotUTF},
@@ -100,6 +101,7 @@ var builtinMethods = map[builtinFamily]map[string]builtinMethod{
 		"toText":  {result: builtinConstantType(ir.String), params: []builtinType{builtinUTF}},
 		"toUtf16": {result: builtinConstantType(ir.Utf16), params: []builtinType{builtinUTF}},
 		"toUtf32": {result: builtinConstantType(ir.Utf32), params: []builtinType{builtinUTF}},
+		"repair":  {result: builtinRepairType, params: []builtinType{builtinSelf}},
 	},
 	builtinError: {
 		"errmsg": {result: builtinConstantType(ir.String)},
@@ -214,11 +216,25 @@ func taskArrayElement(owner ir.Type) ir.Type {
 	return owner
 }
 
-func textConversionType(name string) ir.Type {
-	if t := lookupBuiltinInFamily(builtinTextNamespace, ir.UTF, name).returnType(ir.UTF); t != nil {
-		return t
+func builtinRepairType(input ir.Type) ir.Type {
+	if a, ok := input.(*ir.Array); ok && a.Len == nil {
+		return rawTextType(a)
 	}
-	return ir.Invalid
+	return nil
+}
+
+func rawTextType(input ir.Type) ir.Type {
+	if a, ok := input.(*ir.Array); ok {
+		switch a.Elem {
+		case ir.U8:
+			return ir.String
+		case ir.U16:
+			if a.Len == nil {
+				return ir.Utf16
+			}
+		}
+	}
+	return nil
 }
 
 func builtinConstantType(t ir.Type) builtinType {
@@ -236,6 +252,7 @@ func builtinDynamicArray(owner ir.Type) ir.Type {
 
 func builtinNotUTF(owner ir.Type) bool       { return owner != ir.UTF }
 func builtinTextArray(owner ir.Type) ir.Type { return ir.ArrayOf(owner) }
+func builtinRawSplit(owner ir.Type) ir.Type  { return ir.ArrayOf(builtinDynamicArray(owner)) }
 func builtinByteArray(ir.Type) ir.Type       { return ir.ArrayOf(ir.U8) }
 func builtinRuneArray(ir.Type) ir.Type       { return ir.ArrayOf(ir.Rune) }
 func builtinRuneResult(ir.Type) ir.Type      { return ir.ResultOf(ir.Rune) }
@@ -321,6 +338,13 @@ func lookupBuiltinMethod(owner ir.Type, name string) (builtinFamily, builtinMeth
 	family := builtinFamilyOf(owner)
 	method := lookupBuiltinInFamily(family, owner, name)
 	if method.result == nil {
+		if family.isArray() && rawTextType(owner) != nil {
+			textMethod := lookupBuiltinInFamily(builtinText, owner, name)
+			if textMethod.rawResult != nil {
+				textMethod.result = textMethod.rawResult
+				return builtinText, textMethod
+			}
+		}
 		return 0, builtinMethod{}
 	}
 	return family, method

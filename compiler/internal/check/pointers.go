@@ -62,6 +62,10 @@ func (c *checker) deref(e *syntax.DerefExpr) ir.Expr {
 		return bad
 	}
 	c.requireUnsafe(ir.UnsafeStructured, e.Pos, "una dirección solo se sigue")
+	if st, ok := x.Type().(*ir.Pointer).Elem.(*ir.Struct); ok && st.COpaque {
+		c.errf(e.Pos, "%s es opaco en C; no se puede seguir su dirección", st.Name)
+		return bad
+	}
 	return &ir.Deref{X: x}
 }
 
@@ -106,6 +110,10 @@ func (c *checker) pointerCall(call *syntax.Call, sel *syntax.Selector, recv ir.E
 		return bad
 	}
 	elem := builtinPointerElem(recv.Type())
+	if st, ok := elem.(*ir.Struct); ok && st.COpaque {
+		c.errf(sel.Pos, "%s es opaco en C; no se conoce su tamaño", st.Name)
+		return bad
+	}
 	if sel.Name != "add" && sel.Name != "sub" && !rawCopyable(elem) {
 		c.errf(sel.Pos, "%s necesita un tipo sin nada que soltar, llegó %s; usa clone para copiarlo", sel.Name, elem)
 		return bad

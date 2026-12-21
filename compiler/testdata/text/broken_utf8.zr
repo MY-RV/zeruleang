@@ -1,0 +1,32 @@
+check8(label: text, datos: byte[]) {
+  estricto, fallo := datos as text
+  if fallo == nil {
+    stdo.line("{label} as [{estricto}]")
+  } else {
+    stdo.line("{label} as {estricto == nil} {fallo.errmsg()}")
+  }
+  reparado, aviso := Text:repair(datos)
+  stdo.line("{label} repair [{reparado}]")
+  if aviso != nil { stdo.line(aviso.errmsg()) } else { stdo.line("sin cambios") }
+  stdo.write("{label} crudo")
+  for b in datos { stdo.write(" {b}") }
+  stdo.line("")
+}
+
+main() {
+  cortada: byte[] = [97, 0xC3, 0xB1]
+  check8("ñ cortada", cortada[0..2])
+  suelto: byte[] = [0x80, 65]
+  check8("byte suelto", suelto)
+  larga: byte[] = [0xE0, 0x80, 0x80, 97]
+  check8("secuencia demasiado larga", larga)
+  incompleta: byte[] = [0xF0, 0x9F, 0x98]
+  check8("tres bytes incompletos", incompleta)
+  limpio: byte[] = [97, 0xC3, 0xB1, 0xEF, 0xBF, 0xBD]
+  check8("limpio", limpio)
+  vacio: byte[] = []
+  check8("vacío", vacio)
+  desdeVista, aviso := Text:repair(cortada[1..2])
+  if aviso != nil { stdo.line("vista [{desdeVista}] {aviso.errmsg()}") }
+  stdo.line("original {cortada.len()} {cortada[2]}")
+}

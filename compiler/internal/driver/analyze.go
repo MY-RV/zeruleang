@@ -35,6 +35,7 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 	preludeTypes := preludeTypeNames(prelude)
 	lib := library{loaded: map[string]*syntax.File{}, sources: out.Sources, tokens: out.Tokens}
 	var crates crateImports
+	var headers cImports
 	loaded := map[string]*syntax.File{}
 	var load func(string, string, *projectConfig) *syntax.File
 	load = func(path, pkg string, cfg *projectConfig) *syntax.File {
@@ -69,6 +70,7 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 			e.File = path
 			out.Diagnostics = append(out.Diagnostics, e)
 		}
+		headers.addFile(f, cfg)
 		if err := crates.addConfig(cfg); err != nil {
 			out.Diagnostics = append(out.Diagnostics, syntax.Error{File: path, Pos: syntax.Pos{Line: 1, Col: 1}, Msg: err.Error()})
 		}
@@ -80,6 +82,9 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 				if err := crates.add(path, cfg, imp); err != nil {
 					report(err.Error())
 				}
+				continue
+			}
+			if strings.HasPrefix(imp.Path, "c:") {
 				continue
 			}
 			if strings.HasPrefix(imp.Path, "zr:") {
@@ -135,6 +140,11 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 	out.Files = append(out.Files, lib.files...)
 	out.Diagnostics = append(out.Diagnostics, lib.diagnostics...)
 	cfg.Rust = crates.deps
+	if len(headers.pending) > 0 {
+		modules, ds := headers.resolve(cachedCHeader(entry))
+		out.Files = append(out.Files, modules...)
+		out.Diagnostics = append(out.Diagnostics, ds...)
+	}
 	if len(crates.pending) > 0 {
 		manifest := cfg.manifest(crateName(entry), manifestNeeds{tokio: cfg.adapterNeedsTokio(cfg.Runtime.Use)})
 		modules, ds := crates.resolve(cachedRustdoc(entry, manifest), cfg.Runtime.Use)

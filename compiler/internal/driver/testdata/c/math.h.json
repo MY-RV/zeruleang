@@ -1,0 +1,41 @@
+{
+  "kind": "TranslationUnitDecl",
+  "inner": [
+    {
+      "kind": "FunctionDecl",
+      "name": "cos",
+      "type": {
+        "qualType": "double (double)"
+      },
+      "inner": [
+        {
+          "kind": "ParmVarDecl",
+          "type": {
+            "qualType": "double"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "FunctionDecl",
+      "name": "pow",
+      "type": {
+        "qualType": "double (double, double)"
+      },
+      "inner": [
+        {
+          "kind": "ParmVarDecl",
+          "type": {
+            "qualType": "double"
+          }
+        },
+        {
+          "kind": "ParmVarDecl",
+          "type": {
+            "qualType": "double"
+          }
+        }
+      ]
+    }
+  ]
+}

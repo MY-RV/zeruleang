@@ -1,0 +1,3 @@
+#define __SIZEOF_DOUBLE__ 8
+#define __SIZEOF_INT__ 4
+#define __SIZEOF_LONG__ 8

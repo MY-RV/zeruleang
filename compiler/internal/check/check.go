@@ -79,6 +79,7 @@ type checker struct {
 	module             *ir.Module
 	imports            map[string]bool
 	timeImports        map[string]*ir.TimeType
+	asm                *asmModuleState
 	methods            map[ir.Type]map[string]*ir.Func
 	viewCopies         map[viewCopySite]bool
 	structs            map[string]*ir.Struct

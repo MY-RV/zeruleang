@@ -287,6 +287,7 @@ func (c *checker) resolveBounds() {
 					iface = nil
 				}
 				if iface != nil {
+					iface.ExternOnly = false
 					b.Interface = iface
 					if len(bound.Args) > 0 {
 						c.errf(bound.Pos, "%s no recibe argumentos de tipo", bound.Name)

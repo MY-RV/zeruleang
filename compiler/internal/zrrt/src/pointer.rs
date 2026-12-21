@@ -26,6 +26,11 @@ impl<T> Ptr<T> {
     }
 
     #[doc(hidden)]
+    pub fn __zr_raw(&self) -> *mut T {
+        self.ptr.as_ptr()
+    }
+
+    #[doc(hidden)]
     pub fn __zr_borrow(&self) -> &T {
         // SAFETY: el bloque de zerulean mantiene el dato válido y sin mutaciones
         // incompatibles mientras se use el préstamo de lectura.

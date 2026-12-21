@@ -1,0 +1,13 @@
+import { cos } from "c:math"
+
+interface Matematica { pow(x: f64, y: f64): f64 }
+mate! := Extern:new<Matematica>("m")
+
+main() {
+  stdo.line(cos(0.0)) // ERROR: dentro de un bloque unsafe de nivel "unstructured"
+  stdo.line(mate.pow(2.0, 3.0)) // ERROR: dentro de un bloque unsafe de nivel "unstructured"
+  unsafe { // WARNING: bloque unsafe innecesario
+    stdo.line(cos(0.0)) // ERROR: unstructured
+    stdo.line(mate.pow(2.0, 3.0)) // ERROR: unstructured
+  }
+}

@@ -167,6 +167,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			explicit = app.Args
 		}
 		if f, ok := fun.(*syntax.Selector); ok {
+			if fn, ok := c.externMethod(f); ok && fn != nil {
+				return fn.Ret
+			}
 			if f.Optional {
 				return c.optionalCallHint(e, f, explicit)
 			}
@@ -178,6 +181,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			}
 			if t := c.timeCallHint(f); t != nil {
 				return t
+			}
+			if f.Associated && c.asmOwner(f.X) {
+				if t := c.asmHint(f, explicit); t != nil {
+					return t
+				}
 			}
 			if a, ok := c.typeHint(f.X).(*ir.Async); ok && !f.Associated {
 				if family, method := lookupBuiltinMethod(a, f.Name); family == builtinAsync {
@@ -199,7 +207,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			}
 			if f.Associated {
 				if c.languageName(f.X) == "Text" {
-					return textConversionType(f.Name)
+					input := ir.Type(ir.Invalid)
+					if len(e.Args) == 1 {
+						input = sharedContent(c.typeHint(e.Args[0]))
+					}
+					return c.textNamespaceType(f.Name, input)
 				}
 				if id, ok := f.X.(*syntax.Ident); ok {
 					fn = c.method(c.ownerType(id.Name), f.Name, true)
