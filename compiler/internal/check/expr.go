@@ -429,7 +429,7 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 	hint := want
 	if o, ok := want.(*ir.Optional); ok {
 		switch unparen(e).(type) {
-		case *syntax.Ternary, *syntax.CloneExpr, *syntax.BlockExpr, *syntax.SwitchExpr, *syntax.IfExpr, *syntax.ForExpr:
+		case *syntax.Ternary, *syntax.CloneExpr, *syntax.BlockExpr, *syntax.UnsafeExpr, *syntax.SwitchExpr, *syntax.IfExpr, *syntax.ForExpr:
 		default:
 			hint = o.Elem
 		}
@@ -528,6 +528,8 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return c.ifExpr(e, want)
 	case *syntax.CheckedExpr:
 		return c.checked(e, want)
+	case *syntax.UnsafeExpr:
+		return c.unsafeBlock(e, want, true)
 	case *syntax.BlockExpr:
 		return c.blockExpr(e, want)
 	case *syntax.SwitchExpr:
@@ -816,7 +818,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		}
 		rhsHint := hint
 		switch unparen(e.Y).(type) {
-		case *syntax.IfExpr, *syntax.ForExpr, *syntax.BlockExpr, *syntax.SwitchExpr:
+		case *syntax.IfExpr, *syntax.ForExpr, *syntax.BlockExpr, *syntax.UnsafeExpr, *syntax.SwitchExpr:
 			rhsHint = ir.Invalid
 		}
 		y := c.expr(e.Y, rhsHint)
@@ -1257,6 +1259,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 		return bad
 	}
+	c.checkUnsafeCall(fn, e.Pos)
 	if len(fn.ReceiverParams) > 0 && recv != nil {
 		origin := methodOrigin(fn)
 		sub := map[*ir.TypeParam]ir.Type{}
@@ -1603,6 +1606,8 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 		t := c.switchHint(&syntax.SwitchExpr{Label: e.Label, Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
 		return ir.ResultOf(t)
+	case *syntax.UnsafeExpr:
+		return c.switchHint(&syntax.SwitchExpr{Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
 	case *syntax.LockExpr:
 		if e.Type != nil {
 			return ir.ResultOf(c.resolveType(e.Type))

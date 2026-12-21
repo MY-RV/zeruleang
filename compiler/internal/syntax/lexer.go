@@ -67,6 +67,7 @@ const (
 	RESCUE
 	DEFER
 	CHECKED
+	UNSAFE
 	LOCK
 	ASYNC
 	THREAD
@@ -126,7 +127,7 @@ const (
 const PIPE Kind = OR
 
 var keywords = map[string]Kind{
-	"yield": YIELD, "async": ASYNC, "thread": THREAD, "raise": RAISE, "rescue": RESCUE, "defer": DEFER, "checked": CHECKED, "lock": LOCK,
+	"yield": YIELD, "async": ASYNC, "thread": THREAD, "raise": RAISE, "rescue": RESCUE, "defer": DEFER, "checked": CHECKED, "unsafe": UNSAFE, "lock": LOCK,
 	"struct": STRUCT, "enum": ENUM, "match": MATCH,
 	"if": IF, "elif": ELIF, "else": ELSE, "for": FOR, "in": IN,
 	"return": RETURN, "break": BREAK, "continue": CONTINUE,

@@ -96,6 +96,10 @@ func (c *checker) groupType(te *syntax.TypeExpr) ir.Type {
 	return ir.GroupOf(names, ts)
 }
 func (c *checker) signature(fn *ir.Func, d *syntax.FuncDecl) {
+	fn.Unsafe = d.Unsafe
+	if d.Unsafe {
+		d.UnsafeLevel = c.unsafeOptions(d.UnsafeConfig)
+	}
 	c.validateVariadics(d.Params)
 	for _, p := range d.Params {
 		s := paramSlot{name: p.Name, pos: p.Pos, owner: c, defaultValue: p.Default}
@@ -193,6 +197,8 @@ func (c *checker) defaultExpr(e syntax.Expr, t ir.Type, params *scope) ir.Expr {
 	defer delete(c.defaultActive, e)
 	oldScope, oldState := c.scope, c.st
 	oldLoops, oldLoans := c.loops, c.loans
+	oldUnsafe := c.unsafeLevel
+	c.unsafeLevel = ""
 	c.loops = nil
 	c.loans = nil
 	c.scope = &scope{parent: params, vars: map[string]*varInfo{}}
@@ -221,6 +227,7 @@ func (c *checker) defaultExpr(e syntax.Expr, t ir.Type, params *scope) ir.Expr {
 		c.deferDepth, c.deferReturns, c.deferLoops = oldDeferDepth, oldDeferReturns, oldDeferLoops
 		c.loops = oldLoops
 		c.loans = oldLoans
+		c.unsafeLevel = oldUnsafe
 	}()
 	return c.expr(e, t)
 }
@@ -511,7 +518,7 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 		want := ctx.want
 		if !ctx.explicit {
 			switch unparen(s.Value).(type) {
-			case *syntax.IfExpr, *syntax.ForExpr, *syntax.BlockExpr, *syntax.SwitchExpr:
+			case *syntax.IfExpr, *syntax.ForExpr, *syntax.BlockExpr, *syntax.UnsafeExpr, *syntax.SwitchExpr:
 				want = ir.Invalid
 			}
 		}

@@ -399,6 +399,7 @@ type checker struct {
 	refDeclaration     *syntax.Call
 	refPrelude         []ir.Stmt
 	locks              []*ir.SharedAccess
+	unsafeLevel        syntax.UnsafeLevel
 	yieldElem          ir.Type
 	constants          map[string]*ir.Constant
 	constantDecls      map[*ir.Constant]*constantInfo
@@ -486,6 +487,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	delete(c.taskReturns, fn)
 	c.taskReceiptWaits = map[taskReceipt]bool{}
 	c.returnViews, c.viewExprs = nil, nil
+	c.unsafeLevel = ""
 	c.yieldElem = nil
 	c.arrow = nil
 	c.ownArrow = false

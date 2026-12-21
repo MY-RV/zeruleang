@@ -783,6 +783,9 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		x.walkType(fi, n.Type, inner)
 		x.expr(fi, n.Call, inner)
 		x.block(fi, n.Body, inner)
+	case *syntax.UnsafeExpr:
+		x.expr(fi, n.Config, e)
+		x.block(fi, n.Body, e)
 	case *syntax.LockExpr:
 		inner := x.label(fi, n.Pos, n.Label, scope(e))
 		x.walkType(fi, n.Type, inner)
@@ -920,6 +923,12 @@ func functionSignature(d *syntax.FuncDecl) string {
 	sig += "(" + strings.Join(ps, ", ") + ")"
 	if d.Ret != nil {
 		sig += ": " + typeText(d.Ret)
+	}
+	if d.UnsafeLevel == syntax.UnsafeUnstructured {
+		return `unsafe({ level: "unstructured" }) ` + sig
+	}
+	if d.Unsafe {
+		return "unsafe " + sig
 	}
 	return sig
 }

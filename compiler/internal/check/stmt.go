@@ -8,6 +8,14 @@ import (
 )
 
 func (c *checker) block(b *syntax.Block) *ir.Block {
+	return c.blockWithUnsafe(b, c.unsafeLevel)
+}
+
+func (c *checker) blockWithUnsafe(b *syntax.Block, level syntax.UnsafeLevel) *ir.Block {
+	outerUnsafe := c.unsafeLevel
+	c.unsafeLevel = level
+	defer func() { c.unsafeLevel = outerUnsafe }()
+
 	c.push()
 	defer c.pop()
 	out := &ir.Block{Label: c.freshName("scope")}
@@ -67,6 +75,7 @@ func (c *checker) block(b *syntax.Block) *ir.Block {
 		}
 	}
 	if b.Rescue != nil {
+		c.unsafeLevel = outerUnsafe
 		c.liveViewAfter = after
 		normal := c.st
 		c.failureFrames = c.failureFrames[:len(c.failureFrames)-1]
@@ -200,6 +209,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		return c.assign(s)
 
 	case *syntax.ExprStmt:
+		if e, ok := unparen(s.X).(*syntax.UnsafeExpr); ok {
+			return &ir.ExprStmt{X: c.unsafeBlock(e, ir.Void, false)}
+		}
 		if lock, ok := unparen(s.X).(*syntax.LockExpr); ok {
 			return &ir.ExprStmt{X: c.lockExpr(lock, ir.Void, false)}
 		}
@@ -1135,6 +1147,8 @@ func (c *checker) invalidateLoopExpr(e syntax.Expr) {
 	}
 	switch e := unparen(e).(type) {
 	case *syntax.CheckedExpr:
+		c.invalidateLoop(e.Body)
+	case *syntax.UnsafeExpr:
 		c.invalidateLoop(e.Body)
 	case *syntax.IfExpr:
 		c.invalidateLoop(&syntax.Block{Stmts: []syntax.Stmt{e.If}})

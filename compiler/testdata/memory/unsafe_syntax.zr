@@ -1,0 +1,28 @@
+struct Cursor { value: i32; done: bool }
+
+&Cursor.next(): (i32, bool) {
+  if done { return 0, true }
+  done = true
+  return value, false
+}
+
+unsafe tag(): i32 { return 0x2A }
+
+unsafe({ level: "unstructured" }) Cursor.peek(): i32 { return this.value }
+
+read(cursor: Cursor): i32 {
+  result := unsafe({ level: "unstructured" }) {
+    return cursor.peek()
+  }
+  return result
+}
+
+main() {
+  unsafe { stdo.line(tag()) }
+  cursor := Cursor { value: 9, done: false }
+  stdo.line(read(cursor))
+  value, done := cursor.next()
+  stdo.line(match done { true => 0; false => value })
+  valueFromDecimal, err := 2.9 as i32
+  if err == nil { stdo.line(valueFromDecimal) } else { stdo.line(err.errmsg()) }
+}

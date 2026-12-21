@@ -424,6 +424,10 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		}
 		return c.ident(e)
 	}
+	if fn.Unsafe {
+		c.errf(e.Pos, "%s() solo se llama por su nombre dentro de un bloque unsafe; usa una arrow con su propio bloque", fn.Name)
+		return bad
+	}
 	if _, inline := fn.Bridge.(*adapter.Call); inline {
 		c.errf(e.Pos, "esta función Rust se adapta en la llamada; llámala por su nombre")
 		return bad

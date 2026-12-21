@@ -62,24 +62,34 @@
           }
         },
         {
-          "begin": "^(?:(pub|prv|loc|itn)\\s+)?([&*])?(?:([A-Z]\\w*(?:\\.[A-Z]\\w*)*)([.:]))?([A-Za-z_][A-Za-z0-9_]*)\\s*(<[^>]*>)?\\s*(\\()",
+          "begin": "^(?:(pub|prv|loc|itn)\\s+)?(?:(unsafe)\\b(?:\\s*(\\(\\s*\\{[^}]*\\}\\s*\\)))?\\s*)?([&*])?(?:([A-Z]\\w*(?:\\.[A-Z]\\w*)*)([.:]))?(?!unsafe\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*(<[^>]*>)?\\s*(\\()",
           "beginCaptures": {
             "1": {
               "name": "storage.modifier.zr"
             },
             "2": {
-              "name": "keyword.operator.borrow.zr"
+              "name": "storage.modifier.zr"
             },
             "3": {
-              "name": "entity.name.type.class.zr"
+              "patterns": [
+                {
+                  "include": "#code"
+                }
+              ]
             },
             "4": {
-              "name": "punctuation.accessor.zr"
+              "name": "keyword.operator.borrow.zr"
             },
             "5": {
-              "name": "entity.name.function.zr"
+              "name": "entity.name.type.class.zr"
+            },
+            "6": {
+              "name": "punctuation.accessor.zr"
             },
             "7": {
+              "name": "entity.name.function.zr"
+            },
+            "9": {
               "name": "punctuation.definition.parameters.begin.zr"
             }
           },
@@ -220,7 +230,7 @@
       "patterns": [
         {
           "name": "keyword.control.zr",
-          "match": "\\b(if|elif|else|for|in|match|return|break|continue|raise|rescue|defer|yield|select|await|async|thread|checked|lock)\\b"
+          "match": "\\b(if|elif|else|for|in|match|return|break|continue|raise|rescue|defer|yield|select|await|async|thread|checked|lock|unsafe)\\b"
         },
         {
           "name": "keyword.control.import.zr",

@@ -73,6 +73,7 @@ func (c *checker) protocolCall(fn *ir.Func, recv ir.Expr, args []ir.Expr, p synt
 	if fn == nil {
 		return bad
 	}
+	c.checkUnsafeCall(fn, p)
 	c.memberVisible(fn.Vis, fn.Owner, p, "protocolo "+fn.Name)
 	if len(args) != len(fn.Params) {
 		c.errf(p, "%s pide %d argumentos", fn.Name, len(fn.Params))
@@ -104,6 +105,7 @@ func (c *checker) protocolBinary(op string, x, y ir.Expr, p syntax.Pos) ir.Expr 
 	if len(fn.Params) != 1 {
 		return bad
 	}
+	c.checkUnsafeCall(fn, p)
 	c.memberVisible(fn.Vis, x.Type(), p, "protocolo "+fn.Name)
 	c.assignable(y, fn.Params[0].Type, p)
 	if fn.Params[0].Mode == "*" {
@@ -263,6 +265,7 @@ func (c *checker) compoundWant(t ir.Type, op string) ir.Type {
 func (c *checker) compoundValue(t ir.Type, op string, value ir.Expr, p syntax.Pos) ir.Expr {
 	if op != "=" && op != "" {
 		if fn := c.method(t, operatorProtocol[op[:len(op)-1]], false); fn != nil && len(fn.Params) == 1 {
+			c.checkUnsafeCall(fn, p)
 			if fn.Params[0].Mode == "*" {
 				return c.consumeCall(value, fn.Name, p)
 			}

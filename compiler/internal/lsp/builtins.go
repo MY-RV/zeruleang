@@ -54,6 +54,7 @@ var builtinDocs = map[string]string{
 	"defer":     "Ejecuta al salir del bloque; `defer#` se asocia a la función.\n\n```zr\ndefer conn.close()\n```",
 	"lock":      "Obtiene acceso exclusivo a un valor compartido con `ref`.\n\n```zr\nlock(shared) { shared.inc() }\n```",
 	"checked":   "Captura limitaciones de máquina escritas en su bloque como `T?, Error?`. Es léxico.\n\n```zr\nvalue, err := checked { return 1 / 0 }\n```",
+	"unsafe":    "Marca funciones y delimita los bloques desde los que se pueden llamar. El nivel por defecto es `structured`. La opción `{ level: \"unstructured\" }` selecciona el otro nivel.\n\n```zr\nunsafe f() {}\nmain() { unsafe { f() } }\n```",
 	"rescue":    "Maneja limitaciones y `raise` del bloque anterior. Recibe un `Error`.\n\n```zr\n{ work() } rescue(e) { stde.line(e.errmsg()) }\n```",
 	"raise":     "Lanza un fallo a partir de `text` o `Error`. Un `rescue` exterior puede atenderlo.\n\n```zr\nraise \"sin config\"\n```",
 	"ref":       "Crea una llave compartida entre tareas; cada llave nueva se escribe con `ref`.\n\n```zr\nshared := ref(value)\n```",

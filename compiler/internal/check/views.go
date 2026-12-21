@@ -628,7 +628,7 @@ func (c *checker) openViewExpr(x syntax.Expr, t ir.Type, enabled bool) func() {
 		var mark func(syntax.Expr)
 		mark = func(x syntax.Expr) {
 			switch x := unparen(x).(type) {
-			case *syntax.BlockExpr, *syntax.IfExpr, *syntax.SwitchExpr:
+			case *syntax.BlockExpr, *syntax.UnsafeExpr, *syntax.IfExpr, *syntax.SwitchExpr:
 				c.viewExprs[x] = true
 			case *syntax.Ternary:
 				c.viewExprs[x] = true

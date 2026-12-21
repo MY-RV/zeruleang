@@ -372,6 +372,7 @@ type Program struct {
 
 type Func struct {
 	Label                string
+	Unsafe               bool
 	ExplicitCleanupOnly  bool // el cuerpo de [dispose] puede esperar
 	Bridge               adapter.Bridge
 	ReceiverParams       []*TypeParam

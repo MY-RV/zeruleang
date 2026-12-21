@@ -340,16 +340,24 @@ func (ps *parser) importDecl() *ImportDecl {
 }
 
 func (ps *parser) topDecl(vis string) *FuncDecl {
-	var receiverParams []*TypeParam
+	fd := &FuncDecl{Vis: vis}
+	if ps.at(UNSAFE) {
+		ps.next()
+		fd.Unsafe = true
+		if ps.at(LPAREN) {
+			fd.UnsafeConfig = ps.behaviorOptions()
+		}
+		fd.UnsafeLevel = unsafeDeclLevel(fd.UnsafeConfig)
+	}
 	if ps.at(LSS) {
-		receiverParams = ps.typeParams()
+		fd.ReceiverParams = ps.typeParams()
 	}
 	mark := ""
 	if ps.at(AND) || ps.at(MUL) {
 		mark = ps.next().Text
 	}
 	t := ps.tok()
-	fd := &FuncDecl{Pos: t.Pos, Vis: vis, ReceiverParams: receiverParams}
+	fd.Pos = t.Pos
 	if ps.interfaceSignature && ps.at(LBRACK) {
 		fd.Name, fd.Protocol = ps.methodName()
 	} else {
@@ -457,6 +465,18 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 		fd.Body = ps.block()
 	}
 	return fd
+}
+
+func unsafeDeclLevel(config Expr) UnsafeLevel {
+	if config == nil {
+		return UnsafeStructured
+	}
+	space, ok := withoutParens(config).(*GroupLit)
+	if !ok || len(space.Fields) != 1 || space.Fields[0].Name != "level" {
+		return ""
+	}
+	level, _ := UnsafeLevelLiteral(space.Fields[0].Value)
+	return level
 }
 
 func (ps *parser) structDecl() *StructDecl {
@@ -1269,7 +1289,7 @@ func (ps *parser) primary() Expr {
 			task.Target = ps.switchExpr()
 		case FOR:
 			task.Target = ps.forStmt()
-		case CHECKED, HASH, ASYNC, THREAD, LOCK:
+		case CHECKED, UNSAFE, HASH, ASYNC, THREAD, LOCK:
 			task.Value = ps.primary()
 		default:
 			call, ok := ps.postfix(ps.primary()).(*Call)
@@ -1293,9 +1313,7 @@ func (ps *parser) primary() Expr {
 		ps.next()
 		x := &CheckedExpr{Pos: t.Pos, Label: t.Label}
 		if ps.at(LPAREN) && ps.peek(1) == LBRACE {
-			ps.next()
-			x.Options = ps.groupLit()
-			ps.expect(RPAREN)
+			x.Options = ps.behaviorOptions()
 		}
 		x.Type = ps.blockType()
 		if ps.at(IDENT) {
@@ -1309,6 +1327,14 @@ func (ps *parser) primary() Expr {
 			ps.noBehaviorArrow("checked")
 			x.Body = ps.branchBlock()
 		}
+		return x
+	case UNSAFE:
+		ps.next()
+		x := &UnsafeExpr{Pos: t.Pos}
+		if ps.at(LPAREN) {
+			x.Config = ps.behaviorOptions()
+		}
+		x.Body = ps.block()
 		return x
 	case HASH:
 		ps.next()
@@ -1603,6 +1629,19 @@ func (ps *parser) blockType() *TypeExpr {
 	ps.next()
 	return ps.typeExpr()
 }
+
+func (ps *parser) behaviorOptions() Expr {
+	ps.expect(LPAREN)
+	var options Expr
+	if ps.at(LBRACE) {
+		options = ps.groupLit()
+	} else {
+		options = ps.expr()
+	}
+	ps.expect(RPAREN)
+	return options
+}
+
 func (ps *parser) bodyExpr() Expr {
 	x := ps.expr()
 	if ps.at(COMMA) {
@@ -1627,7 +1666,7 @@ func (ps *parser) noBehaviorArrow(word string) {
 // Flow headers compose with other headers, but direct calls need explicit syntax.
 func (ps *parser) flowBody() *Block {
 	switch ps.tok().Kind {
-	case LBRACE, ARROW, IF, FOR, MATCH, ASYNC, THREAD, CHECKED, LOCK, DEFER:
+	case LBRACE, ARROW, IF, FOR, MATCH, ASYNC, THREAD, CHECKED, UNSAFE, LOCK, DEFER:
 		return ps.branchBlock()
 	}
 	start := ps.p
@@ -1669,7 +1708,7 @@ func (ps *parser) branchBlock() *Block {
 	default:
 		x := ps.postfix(ps.primary())
 		switch x.(type) {
-		case *Call, *CheckedExpr, *TaskExpr, *BlockExpr:
+		case *Call, *CheckedExpr, *UnsafeExpr, *TaskExpr, *BlockExpr:
 		default:
 			ps.fail(t.Pos, "el body necesita un bloque, una llamada o => expresión")
 		}

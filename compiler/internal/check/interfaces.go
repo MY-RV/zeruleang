@@ -129,6 +129,9 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 		if got.Associated || got.Receiver == nil {
 			return fail("%s() necesita un método de instancia", expected.Name)
 		}
+		if got.Unsafe && !expected.Unsafe {
+			return fail("%s() está marcado unsafe; el contrato necesita un método seguro", expected.Name)
+		}
 		if got.Receiver.Mode != expected.Receiver.Mode {
 			if expected.Receiver.Mode == "" {
 				return fail("%s() necesita receptor prestado; quita la marca delante del tipo", expected.Name)
