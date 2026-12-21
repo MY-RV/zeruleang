@@ -1,0 +1,10 @@
+yield 3
+yield 4
+limpia 3
+async 4
+limpia 4
+thread 5
+limpia 5
+fiber 6
+limpia 6
+fin

@@ -131,7 +131,7 @@ func (c *checker) pointerCall(call *syntax.Call, sel *syntax.Selector, recv ir.E
 // IsCopy decide los movimientos de zerulean. Una copia cruda admite además
 // direcciones y agregados, siempre que no duplique un dueño o un destructor.
 func rawCopyable(t ir.Type) bool {
-	return !containsOwnedType(t, func(t ir.Type) bool {
+	return !ir.ContainsOwned(t, func(t ir.Type) bool {
 		switch t := t.(type) {
 		case *ir.Pointer:
 			return false

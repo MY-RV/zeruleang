@@ -40,6 +40,11 @@ func (e *emitter) generatorExpr(g *ir.Generator) string {
 		sink := e.fresh("yield")
 		e.line("crate::zr_rt::Yield::new(move |%s| async move {", sink)
 		e.ind++
+		for _, v := range g.Captures {
+			if keep := e.keepCapture(v); keep != "" {
+				e.line("%s", keep)
+			}
+		}
 		catches, checked, async, priorSink := e.catches, e.checked, e.async, e.generatorSink
 
 		priorDeferred := e.deferredOrigin

@@ -48,7 +48,7 @@ func (c *checker) concreteFunctionReference(fn *ir.Func) *ir.Func {
 // las direcciones, las reservas de mem.create y mem.uninit ni los atómicos.
 func needsConcreteCallableArgs(args []ir.Type) bool {
 	for _, arg := range args {
-		if containsOwnedType(arg, func(t ir.Type) bool {
+		if ir.ContainsOwned(arg, func(t ir.Type) bool {
 			return t.Kind() == ir.KFunction || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || t.Kind() == ir.KUninit || ir.IsAtomic(t)
 		}) {
 			return true

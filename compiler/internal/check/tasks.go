@@ -156,11 +156,11 @@ type clonedParameter struct {
 }
 
 func (c *checker) checkTaskClone(t ir.Type, pos syntax.Pos) bool {
-	if containsOwnedType(t, ir.IsAtomic) {
+	if ir.ContainsOwned(t, ir.IsAtomic) {
 		c.errf(pos, "un atómico no se clona; mueve el valor o lee el contenido con get()")
 		return false
 	}
-	if containsOwnedType(t, func(member ir.Type) bool {
+	if ir.ContainsOwned(t, func(member ir.Type) bool {
 		if param, ok := member.(*ir.TypeParam); ok {
 			c.clonedParams[clonedParameter{c.cloneOwner, param}] = true
 		}

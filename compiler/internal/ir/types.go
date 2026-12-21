@@ -472,3 +472,68 @@ func IsCloneable(t Type) bool {
 	}
 	return check(t)
 }
+
+// References own a handle, so scanning the owned fields stops at a ref.
+func ContainsOwned(t Type, matches func(Type) bool) bool {
+	seen := map[Type]bool{}
+	var visit func(Type) bool
+	visit = func(t Type) bool {
+		if t == nil || seen[t] {
+			return false
+		}
+		seen[t] = true
+		if matches(t) {
+			return true
+		}
+		switch t := t.(type) {
+		case *Owner:
+			return visit(t.Elem)
+		case *Array:
+			return visit(t.Elem)
+		case *Result:
+			return visit(t.Elem)
+		case *Optional:
+			return visit(t.Elem)
+		case *Struct:
+			for _, f := range t.Fields {
+				if visit(f.Type) {
+					return true
+				}
+			}
+		case *Tuple:
+			for _, e := range t.Elems {
+				if visit(e) {
+					return true
+				}
+			}
+		case *Group:
+			for _, e := range t.Types {
+				if visit(e) {
+					return true
+				}
+			}
+		case *Union:
+			for _, m := range t.Members {
+				if visit(m.Type) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return visit(t)
+}
+
+// RunsDispose dice si soltar un valor de este tipo corre algún [dispose].
+func RunsDispose(t Type) bool {
+	return ContainsOwned(t, func(t Type) bool {
+		st, ok := t.(*Struct)
+		if !ok {
+			return false
+		}
+		if st.Base != nil {
+			st = st.Base
+		}
+		return st.Protocols["[dispose]"] != nil
+	})
+}

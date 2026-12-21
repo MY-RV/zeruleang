@@ -8,7 +8,7 @@ import (
 )
 
 func containsOwner(t ir.Type) bool {
-	return containsOwnedType(t, func(t ir.Type) bool { return t.Kind() == ir.KOwner })
+	return ir.ContainsOwned(t, func(t ir.Type) bool { return t.Kind() == ir.KOwner })
 }
 
 func (c *checker) memHint(call *syntax.Call, sel *syntax.Selector, receiver ir.Type, types []*syntax.TypeExpr) ir.Type {
@@ -131,7 +131,7 @@ func (c *checker) memAlloc(call *syntax.Call, sel *syntax.Selector, receiver ir.
 }
 
 func containsUninit(t ir.Type) bool {
-	return containsOwnedType(t, func(t ir.Type) bool { return t.Kind() == ir.KUninit })
+	return ir.ContainsOwned(t, func(t ir.Type) bool { return t.Kind() == ir.KUninit })
 }
 
 func rawResult(name string, elem ir.Type) ir.Type {

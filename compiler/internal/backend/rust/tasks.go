@@ -43,6 +43,11 @@ func (e *emitter) taskExpr(task *ir.Task) string {
 		}
 		e.line("crate::%s::%s(move || async move {", e.runtime, launch)
 		e.ind++
+		for _, v := range task.Captures {
+			if keep := e.keepCapture(v); keep != "" {
+				e.line("%s", keep)
+			}
+		}
 		oldLocks := e.sharedLocks
 		e.sharedLocks = nil
 		catches, checked, async, sink := e.catches, e.checked, e.async, e.generatorSink
@@ -63,6 +68,15 @@ func (e *emitter) taskExpr(task *ir.Task) string {
 		e.ind--
 		e.line("}")
 	}))
+}
+
+// keepCapture captura el valor entero. Si el cuerpo solo lee un campo que se
+// copia, Rust capturaría ese campo y correría el [dispose] antes de tiempo.
+func (e *emitter) keepCapture(v *ir.Var) string {
+	if !e.captureOwned[v] || !ir.RunsDispose(v.Type) {
+		return ""
+	}
+	return "let _ = &" + e.captureNames[v] + ";"
 }
 
 func (e *emitter) taskSupport() {

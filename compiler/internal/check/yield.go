@@ -170,7 +170,7 @@ func generatorSyntax(body *syntax.Block) bool {
 }
 
 func containsOwnedYield(t ir.Type) bool {
-	return containsOwnedType(t, func(t ir.Type) bool {
+	return ir.ContainsOwned(t, func(t ir.Type) bool {
 		_, ok := t.(*ir.Yield)
 		return ok
 	})

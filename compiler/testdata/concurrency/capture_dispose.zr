@@ -1,0 +1,29 @@
+// Una tarea o un Yield se queda con el valor entero: la limpieza corre al
+// terminar, aunque el cuerpo solo lea un número de adentro.
+struct C { n: i32 }
+C.[dispose]() { stdo.line("limpia {n}") }
+
+partes(c: *C): Yield<i32> { yield c.n; yield c.n + 1 }
+
+main() {
+  for x in partes(C { n: 3 }) { stdo.line("yield {x}") }
+  a := C { n: 4 }
+  t := async {
+    n := a.n
+    stdo.line("async {n}")
+  }
+  _ := t.wait()
+  b := C { n: 5 }
+  u := thread {
+    n := b.n
+    stdo.line("thread {n}")
+  }
+  _ := u.wait()
+  c := C { n: 6 }
+  v := fiber {
+    n := c.n
+    stdo.line("fiber {n}")
+  }
+  _ := v.wait()
+  stdo.line("fin")
+}

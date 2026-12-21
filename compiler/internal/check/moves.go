@@ -221,7 +221,7 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). La reserva de mem.uninit no se puede clonar", vi.v.Name, m.to.movedTo(), m.pos.Line)
 		} else if containsOwner(vi.v.Type) {
 			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). El dueño de mem.create no se puede clonar", vi.v.Name, m.to.movedTo(), m.pos.Line)
-		} else if containsOwnedType(vi.v.Type, ir.IsAtomic) {
+		} else if ir.ContainsOwned(vi.v.Type, ir.IsAtomic) {
 			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). Un atómico no se clona", vi.v.Name, m.to.movedTo(), m.pos.Line)
 		} else {
 			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). Usa clone %s si necesitas una copia", vi.v.Name, m.to.movedTo(), m.pos.Line, vi.v.Name)
@@ -290,7 +290,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		return x
 	}
 	fixed := ir.IsFixedArray(x.Type())
-	strictValue := containsOwnedType(x.Type(), requiresExplicitClone)
+	strictValue := ir.ContainsOwned(x.Type(), requiresExplicitClone)
 	if fixed || strictValue {
 		to.policy = strictMove
 	}
@@ -389,7 +389,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 				c.errf(p, "no se puede mover el dueño de mem.create desde un préstamo o elemento de array")
 				return x
 			}
-			if containsOwnedType(x.Type(), ir.IsAtomic) {
+			if ir.ContainsOwned(x.Type(), ir.IsAtomic) {
 				c.errf(p, "no se puede mover %s desde un préstamo o elemento de array; un atómico no se clona", x.Type())
 				return x
 			}
