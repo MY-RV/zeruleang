@@ -96,6 +96,7 @@ func TestRustAdapterRunCrates(t *testing.T) {
 	}
 	for _, tc := range []struct{ pkg, want string }{{"strsim", "1\n"}, {"tokio", "listo\n"}} {
 		t.Run(tc.pkg, func(t *testing.T) {
+			cleanBuilds(t)
 			binary, err := Build(filepath.Join(rustFixtures, tc.pkg, "main.zr"), false)
 			if err != nil {
 				t.Fatal(err)

@@ -190,6 +190,7 @@ func TestRun(t *testing.T) {
 			if programBase(f) == filepath.Join(root, "modules", "c_point") {
 				entry = preparePointLibrary(t, mustRunner(t), f)
 			}
+			cleanBuilds(t)
 			bin, err := Build(entry, false)
 			if err != nil {
 				t.Fatal(err)

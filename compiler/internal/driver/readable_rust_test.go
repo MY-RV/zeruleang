@@ -70,6 +70,7 @@ func TestMinimalRuntimeFailures(t *testing.T) {
 				if err := os.WriteFile(path, []byte("main(){"+tc.body+"}"), 0o644); err != nil {
 					t.Fatal(err)
 				}
+				cleanBuilds(t)
 				bin, err := Build(path, release)
 				if err != nil {
 					t.Fatal(err)

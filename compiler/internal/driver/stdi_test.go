@@ -50,6 +50,7 @@ func TestStdiFailureIsLimitation(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tc.source), 0o644); err != nil {
 				t.Fatal(err)
 			}
+			cleanBuilds(t)
 			bin, err := Build(path, false)
 			if err != nil {
 				t.Fatal(err)

@@ -16,6 +16,7 @@ func runTaskRuntimeSource(t *testing.T, runtime, source string) string {
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	cleanBuilds(t)
 	bin, err := BuildWithOptions(path, false, Options{Runtime: runtime})
 	if err != nil {
 		t.Fatal(err)

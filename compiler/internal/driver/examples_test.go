@@ -44,6 +44,7 @@ func TestExamples(t *testing.T) {
 	for _, source := range slices.Sorted(maps.Keys(cases)) {
 		t.Run(strings.TrimPrefix(source, examples+"/"), func(t *testing.T) {
 			runner := mustRunner(t)
+			cleanBuilds(t)
 			bin, err := BuildWithOptions(source, false, Options{Warnings: func(w string) { t.Error(w) }})
 			if err != nil {
 				t.Fatal(err)
@@ -93,6 +94,7 @@ func TestExamplesAsync(t *testing.T) {
 		{"async-http", "el cliente recibió: hola desde zerulean\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			cleanBuilds(t)
 			binary, err := Build(filepath.Join(projectExamples, tc.name, "main.zr"), false)
 			if err != nil {
 				t.Fatal(err)

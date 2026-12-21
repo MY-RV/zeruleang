@@ -16,6 +16,7 @@ func runRefSource(t *testing.T, source, runtime string, release bool) (string, s
 	if err := os.WriteFile(file, []byte(source), 0644); err != nil {
 		t.Fatal(err)
 	}
+	cleanBuilds(t)
 	binary, err := BuildWithOptions(file, release, Options{Runtime: runtime})
 	if err != nil {
 		t.Fatal(err)

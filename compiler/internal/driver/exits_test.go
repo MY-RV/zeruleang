@@ -35,6 +35,7 @@ func TestUnrescuedLimitations(t *testing.T) {
 				if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 					t.Fatal(err)
 				}
+				cleanBuilds(t)
 				bin, err := Build(path, release)
 				if err != nil {
 					t.Fatal(err)
