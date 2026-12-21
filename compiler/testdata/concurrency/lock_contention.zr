@@ -1,0 +1,33 @@
+// Muchas tareas de las tres clases sobre la misma caja: el total siempre cuadra.
+struct Banco { a: i64, b: i64, movs: i32 }
+
+mover(b: RefLock<&Banco>, n: i64) {
+  err := lock(b:{v}) {
+    v.a -= n
+    v.b += n
+    v.movs += 1
+  }
+  if err != nil { raise err }
+}
+
+main() {
+  r := Ref:new(Banco { a: 100000, b: 0, movs: 0 })
+  tareas: Async<void>[] = []
+  for i in 0..4 {
+    x := clone r.write
+    tareas.push(async { for k in 0..500 { mover(x, 1) } })
+    y := clone r.write
+    tareas.push(thread { for k in 0..500 { mover(y, 2) } })
+    z := clone r.write
+    tareas.push(fiber { for k in 0..500 { mover(z, 3) } })
+    w := vref r
+    tareas.push(thread {
+      for k in 0..500 {
+        lock(w.read:{v}) { if v.a + v.b != 100000 { raise "se rompió" } }
+      }
+    })
+  }
+  _, err := Async:all(tareas).wait()
+  if err != nil { stdo.line(err) }
+  lock(r.read:{v}) { stdo.line("{v.a} {v.b} {v.movs}") }
+}
