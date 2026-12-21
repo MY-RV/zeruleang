@@ -5,7 +5,7 @@ main() {
   x := 1
   f := () => x
   t := thread { stdo.line(f()) } // WARNING: bloque innecesario: escribe thread f(…)
-  t.wait()
+  t.wait() // WARNING: se ignora un Result
   stdo.line(x)
 
   g := (n: i32) => n + x

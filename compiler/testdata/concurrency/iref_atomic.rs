@@ -255,7 +255,7 @@ mod zr_rt {
     }
     pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
         run(|| {});
-        let result = execute(catch_future(main));
+        let result = execute(::zrrt::task::__zr_task(catch_future(main)));
         if let Err(error) = result {
             eprintln!("limitación: {}", message(error.as_ref()));
             ::std::process::exit(1);
@@ -541,36 +541,58 @@ mod zr_rt {
     }
 }
 
+fn cargarDatos() {
+    println!("cargando");
+}
+
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
     let listo: ::zrrt::refs::IRef<::zrrt::atomic::Atomic<bool>> = ::zrrt::refs::IRef::__zr_new(::zrrt::atomic::Atomic::<bool>::new(false));
-    let aviso: ::zrrt::refs::IRef<::zrrt::atomic::Atomic<bool>> = listo.clone();
-    let lector: crate::zr_rt::Task<bool> = {
-        let mut __zr_capture_0 = listo;
-        crate::zr_rt::launch_task!(move || async move {
+    let aviso: ::zrrt::refs::IRef<::zrrt::atomic::Atomic<bool>> = <::zrrt::refs::IRef<::zrrt::atomic::Atomic<bool>> as ::std::clone::Clone>::clone(&(listo));
+    let carga: crate::zr_rt::Task<()> = {
+        let mut __zr_capture_0 = aviso;
+        crate::zr_rt::thread(move || async move {
             '__zr_blk_1: {
-                ((*(__zr_capture_0).__zr_get())).wait_while_eq_async(false, ::std::sync::atomic::Ordering::SeqCst).await;
-                break '__zr_blk_1 ((*(__zr_capture_0).__zr_get())).get(::std::sync::atomic::Ordering::SeqCst);
+                cargarDatos();
+                ((*(__zr_capture_0).__zr_get())).set(true, ::std::sync::atomic::Ordering::SeqCst);
+                ((*(__zr_capture_0).__zr_get())).wake_all();
+            }
+        })
+    };
+    ((*(listo).__zr_get())).wait_while_eq(false, ::std::sync::atomic::Ordering::SeqCst);
+    println!("ya cargó");
+    let err: Option<ZrError> = ((carga).wait().await).err();
+    if (err).is_some() {
+        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+    }
+    let compartido: ::zrrt::refs::IRef<::zrrt::atomic::Atomic<bool>> = ::zrrt::refs::IRef::__zr_new(::zrrt::atomic::Atomic::<bool>::new(false));
+    let otro: ::zrrt::refs::IRef<::zrrt::atomic::Atomic<bool>> = <::zrrt::refs::IRef<::zrrt::atomic::Atomic<bool>> as ::std::clone::Clone>::clone(&(compartido));
+    let lector: crate::zr_rt::Task<bool> = {
+        let mut __zr_capture_2 = compartido;
+        crate::zr_rt::launch_task!(move || async move {
+            '__zr_blk_3: {
+                ((*(__zr_capture_2).__zr_get())).wait_while_eq_async(false, ::std::sync::atomic::Ordering::SeqCst).await;
+                break '__zr_blk_3 ((*(__zr_capture_2).__zr_get())).get(::std::sync::atomic::Ordering::SeqCst);
             }
         })
     };
     let t: crate::zr_rt::Task<()> = {
-        let mut __zr_capture_2 = aviso;
+        let mut __zr_capture_4 = otro;
         crate::zr_rt::thread(move || async move {
-            '__zr_blk_3: {
-                ((*(__zr_capture_2).__zr_get())).set(true, ::std::sync::atomic::Ordering::SeqCst);
-                ((*(__zr_capture_2).__zr_get())).wake_all();
+            '__zr_blk_5: {
+                ((*(__zr_capture_4).__zr_get())).set(true, ::std::sync::atomic::Ordering::SeqCst);
+                ((*(__zr_capture_4).__zr_get())).wake_all();
             }
         })
     };
-    let err: Option<ZrError> = ((t).wait().await).err();
-    if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
-    }
-    let (valor, fallo) = (match (lector).wait_copy().await { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
+    let fallo: Option<ZrError> = ((t).wait().await).err();
     if (fallo).is_some() {
         crate::zr_rt::raise((*((fallo).as_ref().unwrap())).clone());
+    }
+    let (valor, falloLectura) = (match (lector).wait_copy().await { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
+    if (falloLectura).is_some() {
+        crate::zr_rt::raise((*((falloLectura).as_ref().unwrap())).clone());
     }
     println!("{}", (valor).unwrap());
 }

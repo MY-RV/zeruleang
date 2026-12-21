@@ -156,8 +156,6 @@ func freeTypeParams(types []ir.Type) []*ir.TypeParam {
 			visit(t.Elem)
 		case *ir.Pointer:
 			visit(t.Elem)
-		case *ir.Ref:
-			visit(t.Elem)
 		case *ir.Async:
 			visit(t.Elem)
 		case *ir.Result:
@@ -236,7 +234,6 @@ func (c *checker) makeFunctionTypeParams(d *syntax.FuncDecl) []*ir.TypeParam {
 			lengths[n.Name] = true
 		}
 		visit(t.Elem)
-		visit(t.Ref)
 		visit(t.Pointer)
 		visit(t.Ret)
 		for _, types := range [][]*syntax.TypeExpr{t.Args, t.Union, t.Elems} {

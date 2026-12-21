@@ -1,33 +1,29 @@
 struct Holder { task: Async<i32[]> }
+prestada(t: Async<i32[]>): Async<i32[]> => t
 
 main() {
   task := async { return [1] }
-  receipt := ref(task)
-  task.wait()
-  receipt.wait() // ERROR: el resultado de la tarea ya se entregó
+  prestada(task).wait() // WARNING: se ignora un Result
+  task.wait() // ERROR: el resultado de la tarea ya se entregó // WARNING: se ignora un Result
 
   original := async { return [2] }
-  again := ref(original)
   group := Async:allSettled([original])
-  again.wait() // ERROR: el resultado de la tarea ya se entregó
-  group.wait()
+  original.wait() // ERROR: el resultado de la tarea ya se entregó // WARNING: se ignora un Result
+  group.wait() // WARNING: se ignora un Result
 
   nested := async { return [3] }
-  outside := ref(nested)
   waiter := async nested.wait()
-  outside.wait() // ERROR: el resultado de la tarea ya se entregó
-  waiter.wait()
+  nested.wait() // ERROR: el resultado de la tarea ya se entregó // WARNING: se ignora un Result
+  waiter.wait() // WARNING: se ignora un Result
 
   viaCall := async { return [4] }
-  other := ref(viaCall)
   forward(viaCall)
-  other.wait() // ERROR: el resultado de la tarea ya se entregó
+  viaCall.wait() // ERROR: el resultado de la tarea ya se entregó // WARNING: se ignora un Result
 
-  recordTask := async { return [5] }
-  record := Holder { task: ref(recordTask) }
-  record.task.wait()
-  recordTask.wait() // ERROR: el resultado de la tarea ya se entregó
+  record := Holder { task: async { return [5] } rescue { return [6] } }
+  prestada(record.task).wait() // WARNING: se ignora un Result
+  record.task.wait() // ERROR: el resultado de la tarea ya se entregó // WARNING: se ignora un Result
 }
 
 forward(task: *Async<i32[]>) { join(task) }
-join(task: *Async<i32[]>) { task.wait() }
+join(task: *Async<i32[]>) { task.wait() } // WARNING: se ignora un Result

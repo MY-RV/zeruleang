@@ -6,10 +6,10 @@ lista(): bool => unsafe { return compartida == 2 }
 
 main() {
   t := thread aumentar()
-  t.wait()
+  t.wait() // WARNING: se ignora un Result
   condicion := () => lista()
   espera := Async:until(condicion)
-  espera.wait()
+  espera.wait() // WARNING: se ignora un Result
   soloMain += 2
   unsafe({ level: "structured" }) { stdo.line(compartida) }
   unsafe({ level: "unstructured" }) { compartida += 1 } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "unstructured"

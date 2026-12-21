@@ -9,7 +9,8 @@ import (
 
 // Las proyecciones heredan el permiso de la raíz. Un parámetro de lectura
 // puede prestar su dirección, pero no da permiso para escribir a través de ella.
-func (e *emitter) address(x ir.Expr) string {
+func (e *emitter) address(a *ir.Address) string {
+	x := a.X
 	if x.Type().Kind() == ir.KUninit {
 		return "(" + e.place(x) + ").__zr_ptr()"
 	}
@@ -29,19 +30,23 @@ func (e *emitter) address(x ir.Expr) string {
 		case *ir.Unwrap:
 			root = p.X
 		default:
-			return e.rawAddress(x, e.captureExpr(root))
+			addr := e.rawAddress(x, e.captureExpr(root), a.ForLock)
+			if g := globalBase(x); g != nil && e.usesGlobalLocks {
+				return "{ " + e.qualified(g) + ".__zr_expose(); " + addr + " }"
+			}
+			return addr
 		}
 	}
 }
 
-func (e *emitter) rawAddress(x, root ir.Expr) string {
+func (e *emitter) rawAddress(x, root ir.Expr, forLock bool) string {
 	mutable, indirect := true, false
 	if ref, ok := root.(*ir.VarRef); ok {
 		v := ref.Var
 		indirect = v.Borrowed || v.IsView || v.Param && v.Mode != "*" && (v.Generic || ir.IsOwned(v.Type) || v == e.receiver)
 		mutable = !indirect || v.Mode == "&" || v.MutableView
 	}
-	if ir.HandleProjection(x) != nil {
+	if forLock || ir.HandleProjection(x) != nil {
 		mutable = false
 	}
 	// IndexMut de Vec solo presta el elemento. Deriva la dirección del
@@ -169,7 +174,7 @@ func (e *emitter) pointerStructClone(st *ir.Struct) {
 		}
 		fields = append(fields, name+": "+e.clonePlace("self."+name, typ))
 	}
-	e.line("        %s", e.sharedStructLiteral(st, strings.Join(fields, ", ")))
+	e.line("        %s", e.structLiteral(st, strings.Join(fields, ", ")))
 	e.line("    }")
 	e.line("}")
 }

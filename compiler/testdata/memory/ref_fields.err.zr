@@ -27,7 +27,7 @@ main() {
   stdo.line(r.write.v) // ERROR: el campo v de RefLock requiere lock
   r.write.v = 3 // ERROR: el campo v de RefLock requiere lock
   stdo.line(i.read.v) // ERROR: el campo v de RefLock requiere lock
-  lock r.read { stdo.line(r.write.v) } // ERROR: el campo v de RefLock requiere lock
+  lock r.read { stdo.line(r.write.v) } // ERROR: el campo v de RefLock requiere lock // WARNING: se ignora un Result
   falsa := RefLock<i32> { v: 2 } // ERROR: RefLock no se construye con un literal
   anidada := iref Ref:new(8)
   interior := anidada.v.write // ERROR: no se puede mover el valor prestado de la portilla

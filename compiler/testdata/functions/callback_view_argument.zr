@@ -1,0 +1,12 @@
+// Lo que devuelve una función guardada pasa directo a otra función.
+struct Dato { nombre: text; n: i32 }
+
+leer(d: Dato): i32 => d.n
+devolver(d: Dato): Dato => d
+aplicar(f: (p: Dato) => Dato, d: Dato): i32 => leer(f(d))
+
+main() {
+  d := Dato { nombre: "a", n: 7 }
+  stdo.line(aplicar(devolver, d))
+  stdo.line(aplicar((x) => Dato { nombre: "b", n: x.n + 1 }, d))
+}

@@ -12,7 +12,7 @@ main() {
   stdo.line(aplicar(() => privada))
   f := () => compartida
   t := thread aplicar(f)
-  t.wait()
+  _ := t.wait()
 }`},
 		{"interface", `interface Lectura { leer(): i32 }
 struct Uno {}
@@ -23,7 +23,7 @@ leer(x: Lectura): i32 => x.leer()
 main() {
   stdo.line(leer(Uno {}))
   t := async leer(Dos {})
-  t.wait()
+  _ := t.wait()
 }`},
 		{"generic", `interface Lectura { leer(): i32 }
 struct Uno {}
@@ -34,7 +34,7 @@ leer<T: Lectura>(x: T): i32 => x.leer()
 main() {
   stdo.line(leer(Uno {}))
   t := thread leer(Dos {})
-  t.wait()
+  _ := t.wait()
 }`},
 		{"recursion", `leer(x: i32): i32 {
   if x == 0 { return compartida }
@@ -43,7 +43,7 @@ main() {
 main() {
   stdo.line(privada)
   t := thread leer(3)
-  t.wait()
+  _ := t.wait()
 }`},
 		{"cleanup", `struct Recurso {}
 Recurso.[dispose]() { compartida += 1 }
@@ -51,7 +51,7 @@ usar<T>(x: *T) {}
 main() {
   stdo.line(privada)
   t := thread usar(Recurso {})
-  t.wait()
+  _ := t.wait()
 }`},
 		{"unknown", `lanzar(f: *() => i32): Async<i32> => thread f()
 main() { stdo.line(compartida) }`},

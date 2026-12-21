@@ -72,11 +72,7 @@ func (e *emitter) blockContents(b *ir.Block) {
 			target = target || e.deferTargets[from]
 		}
 	}
-	body := func() {
-		for _, s := range b.Stmts {
-			e.stmt(s)
-		}
-	}
+	body := func() { e.lockStatements(b.Stmts) }
 	if !target {
 		// An inner defer may take a variable bound in this outer scope.
 		for _, v := range directLocals(b.Stmts) {
@@ -153,11 +149,6 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 				}
 				for _, v := range n.Moves {
 					add(v)
-				}
-				for _, v := range n.Captures {
-					if _, key := v.Type.(*ir.Ref); key {
-						add(v)
-					}
 				}
 				actions = append(actions, a)
 			}
@@ -440,9 +431,6 @@ func (e *emitter) emitDefer(s *ir.Defer) {
 	var values []string
 	for _, v := range a.payload {
 		value := e.expr(&ir.VarRef{Var: v}, owned)
-		if _, key := v.Type.(*ir.Ref); key {
-			value = "(" + e.expr(&ir.VarRef{Var: v}, natural) + ").clone()"
-		}
 		values = append(values, value)
 	}
 	payload := "(" + tupleItems(values) + ")"
@@ -571,7 +559,7 @@ func (e *emitter) plainDefers(b *ir.Block, targets []string) bool {
 }
 
 func (e *emitter) deferredFrame(locals []*ir.Var, actions []*deferAction, stack *string, drain func(string, string), run func(func(string))) {
-	oldNames, oldOwned, oldLocks := e.captureNames, e.captureOwned, e.sharedLocks
+	oldNames, oldOwned := e.captureNames, e.captureOwned
 	e.captureNames = map[*ir.Var]string{}
 	e.captureOwned = map[*ir.Var]bool{}
 	for k, v := range oldNames {
@@ -580,8 +568,7 @@ func (e *emitter) deferredFrame(locals []*ir.Var, actions []*deferAction, stack 
 	for k, v := range oldOwned {
 		e.captureOwned[k] = v
 	}
-	e.sharedLocks = append([]sharedGuard{}, oldLocks...)
-	defer func() { e.captureNames, e.captureOwned, e.sharedLocks = oldNames, oldOwned, oldLocks }()
+	defer func() { e.captureNames, e.captureOwned = oldNames, oldOwned }()
 	var values []string
 	var setters []func(string)
 	add := func(value string, set func(string)) {
@@ -642,10 +629,6 @@ func (e *emitter) deferredFrame(locals []*ir.Var, actions []*deferAction, stack 
 				add(borrow+name, func(n string) { e.captureNames[v] = "(*" + n + ")" })
 			}
 		}
-	}
-	for i, g := range oldLocks {
-		i := i
-		add("&mut *"+g.Name, func(n string) { e.sharedLocks[i].Name = n })
 	}
 	guard, state, original := e.fresh("scope"), e.fresh("state"), e.fresh("original_failure")
 	e.line("let mut %s = crate::zr_rt::Scope::new((%s), |%s, %s| {", guard, tupleItems(values), state, original)

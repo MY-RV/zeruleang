@@ -40,10 +40,8 @@ func (ps *parser) typeAtom(beforeBody bool) *TypeExpr {
 		te.Optional, te.Pointer.Optional = te.Pointer.Optional, false
 		return te
 	}
-	if ps.at(IDENT) && ps.tok().Text == "ref" {
-		ps.next()
-		te.Ref = ps.typeAtom(beforeBody)
-		return te
+	if ps.at(REF) {
+		ps.fail(ps.tok().Pos, "el tipo ref T se escribe Ref<T>")
 	}
 	if ps.at(LPAREN) {
 		te.Function = true

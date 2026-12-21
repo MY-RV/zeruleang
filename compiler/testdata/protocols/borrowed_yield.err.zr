@@ -39,7 +39,7 @@ main() {
   other := values([5]) // ERROR: préstamo temporal
 
   _task := async values(data) // ERROR: la tarea no puede devolver un iterador
-  _task.wait()
+  _task.wait() // WARNING: se ignora un Result
   separate := [8]
   reader := exclusive(separate)
   stdo.line(separate.len()) // ERROR: préstamo activo de un iterador

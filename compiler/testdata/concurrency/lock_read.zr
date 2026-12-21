@@ -13,5 +13,5 @@ main() {
   stdo.line(total(r.read))
   stdo.line(total(v.read))
   stdo.line(total(i.read))
-  lock(r.read) stdo.line(r.read.v.b)
+  lock(r.read) stdo.line(r.read.v.b) // WARNING: se ignora un Result
 }

@@ -2,7 +2,7 @@ struct Datos { nombre: text }
 vista(s: text): text => s[..1]
 
 salir(r: Ref<Datos>): text {
-  lock(r.read:{v}) {
+  lock(r.read:{v}) { // WARNING: se ignora un Result
     x := vista(v.nombre)
     return x // ERROR: la vista no puede sobrevivir al lock
   }
@@ -16,7 +16,7 @@ main() {
   }
   guardada := () => "sin dato"
   fuera := "otra"
-  lock(r.read:{v}) {
+  lock(r.read:{v}) { // WARNING: se ignora un Result
     guardada = () => clone v.nombre // ERROR: no puede sobrevivir al lock
     f := vista
     fuera = f(v.nombre) // ERROR: la vista no puede sobrevivir al lock

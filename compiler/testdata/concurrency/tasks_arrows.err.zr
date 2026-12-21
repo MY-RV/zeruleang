@@ -1,7 +1,7 @@
 waited(): i32 { t := async { return 1 }; joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined }
 borrowed(value: text) {
  t := async { return () => value } // ERROR: la arrow escapa
- t.wait()
+ t.wait() // WARNING: se ignora un Result
 }
 main() {
  f := waited // ERROR: todavía no: valor de función que espera
@@ -10,13 +10,13 @@ main() {
 borrowedClosure(value: text) {
  f := () => "{value}" // ERROR: la arrow escapa
  t := async f()
- t.wait()
+ t.wait() // WARNING: se ignora un Result
 }
 movedClosure() {
  g := (x: i32) => x
  t := async g(1)
  stdo.line(g(2)) // ERROR: g ya no tiene valor
- t.wait()
+ t.wait() // WARNING: se ignora un Result
 }
 
 failClosure(): () => text { raise "fail" }
@@ -27,5 +27,5 @@ rescueMove() {
   stdo.line(content) // ERROR: content ya no tiene valor
   return f
  }
- t.wait()
+ t.wait() // WARNING: se ignora un Result
 }

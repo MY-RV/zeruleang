@@ -1,0 +1,47 @@
+import { Atomic } from "zr:sync"
+
+struct Recurso { id: Atomic<i32> }
+Recurso.[dispose]() { stdo.line("suelta {id.get()}") }
+
+struct Portillas {
+  lectura: RefLock<Recurso>;
+  escritura: RefLock<&Recurso>;
+}
+
+duplicar<T>(r: Ref<T>): Ref<T> => clone r
+duplicarLectura<T>(p: RefLock<T>): RefLock<T> => clone p
+mismaCaja<T>(r: Ref<T>, v: VRef<T>): bool => r == v
+
+portillas(): Portillas {
+  r := Ref:new(Recurso { id: Atomic<i32>:new(3) })
+  lectura := clone r.read
+  return Portillas { lectura, escritura: clone r.write }
+}
+
+main() {
+  {
+    r := Ref:new(Recurso { id: Atomic<i32>:new(1) })
+    copia := duplicar(r)
+    v := vref r
+    vista := clone v
+    stdo.line("{r == copia} {r === copia} {v == vista} {v === vista} {mismaCaja(copia, vista)}")
+    opcional: RefLock<Recurso>? = clone r.read
+    if opcional != nil { stdo.line(opcional == vista.read) }
+  }
+  {
+    i := iref Recurso { id: Atomic<i32>:new(2) }
+    copia := clone i
+    lector := duplicarLectura(i.read)
+    stdo.line("{i == copia} {i === copia} {i.read == lector} {i.read === lector}")
+    stdo.line(copia.v.id.get())
+  }
+  {
+    guardadas := portillas()
+    otraLectura := clone guardadas.lectura
+    otraEscritura := clone guardadas.escritura
+    stdo.line("{guardadas.lectura == otraLectura} {guardadas.lectura === otraLectura}")
+    stdo.line("{guardadas.escritura == otraEscritura} {guardadas.escritura === otraEscritura}")
+    stdo.line(otraLectura == otraEscritura)
+  }
+  stdo.line("fin")
+}

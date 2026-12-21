@@ -20,7 +20,8 @@ main() {
   opcional: Consulta? = Consulta { n: 0 }
   opcional?.orden() // ERROR: retorno exclusivo con ?.
 
-  compartida := ref(q, { autolock: true })
-  retenida := compartida.orden() // ERROR: préstamo exclusivo depende de un valor temporal
-  retenida.orden()
+  compartida := Ref:new(q)
+  _, err := lock(compartida.write:{v}) {
+    return v.orden() // ERROR: no se puede mover el valor prestado por lock
+  }
 }

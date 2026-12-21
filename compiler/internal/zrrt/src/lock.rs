@@ -1,12 +1,52 @@
 //! Registro de esperas por dirección, compartido entre hilos y tareas.
 
+use crate::lock_word::LockWord;
 use std::collections::{BTreeMap, VecDeque};
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
+// Las llaves y los intentos en espera comparten la misma palabra. La tabla
+// no mantiene viva una dirección local al salir de su último lock.
+static BARE: OnceLock<Mutex<BTreeMap<usize, Arc<LockWord>>>> = OnceLock::new();
+
+pub(crate) struct Bare {
+    address: usize,
+    word: Option<Arc<LockWord>>,
+}
+
+impl Bare {
+    pub(crate) fn word(&self) -> &LockWord {
+        self.word.as_deref().unwrap()
+    }
+}
+
+pub(crate) fn bare(address: usize) -> Bare {
+    let mut table = BARE.get_or_init(Mutex::default).lock().unwrap();
+    let word = table.entry(address).or_default().clone();
+    Bare { address, word: Some(word) }
+}
+
+impl Drop for Bare {
+    fn drop(&mut self) {
+        // También se descuenta bajo el mutex: dos últimas llaves que se
+        // sueltan a la vez no pueden dejar la palabra en la tabla.
+        let mut table = BARE.get().unwrap().lock().unwrap();
+        let word = self.word.take().unwrap();
+        let Some(current) = table.get(&self.address) else { return };
+        if Arc::ptr_eq(current, &word) {
+            drop(word);
+            if Arc::strong_count(current) == 1 {
+                table.remove(&self.address);
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 struct Signal {
+    // Una condición espera una escritura, no solo que quede sitio.
+    change: bool,
     notified: Mutex<bool>,
     ready: Condvar,
     /// El aviso era para un solo durmiente. Lo escribe wake_one bajo el mutex del registro.
@@ -50,7 +90,10 @@ fn addr<T>(target: &T) -> usize {
 }
 
 fn register_at(addr: usize) -> Arc<Signal> {
-    let signal = Arc::<Signal>::default();
+    enqueue(addr, Arc::default())
+}
+
+fn enqueue(addr: usize, signal: Arc<Signal>) -> Arc<Signal> {
     parking()
         .lock()
         .unwrap()
@@ -78,6 +121,29 @@ pub fn register<T>(target: &T) -> Registration<'_> {
         signal: register_at(addr),
         waited: false,
         _target: PhantomData,
+    }
+}
+
+// Todas las direcciones de una condición comparten una sola señal. La
+// retirada de cada dirección sigue a cargo de su Registration.
+pub(crate) struct Watching<'a>(Vec<Registration<'a>>);
+
+impl<'a> Watching<'a> {
+    pub(crate) fn new(words: impl Iterator<Item = &'a LockWord>) -> Self {
+        let signal = Arc::new(Signal { change: true, ..Signal::default() });
+        Self(words.map(|word| {
+            let addr = addr(word);
+            Registration {
+                addr,
+                signal: enqueue(addr, signal.clone()),
+                waited: false,
+                _target: PhantomData,
+            }
+        }).collect())
+    }
+
+    pub(crate) async fn wait(mut self) {
+        self.0.pop().unwrap().wait_async().await;
     }
 }
 
@@ -174,12 +240,38 @@ pub(crate) fn waiting<T>(target: &T) -> usize {
         .map_or(0, VecDeque::len)
 }
 
+// La salida de un lector, de la fila o de un intento incompleto
+// deja en su sitio las condiciones que siguen esperando una escritura.
+pub(crate) fn wake_available(word: &LockWord) {
+    let signals = {
+        let mut table = parking().lock().unwrap();
+        let addr = addr(word);
+        let Some(queue) = table.get_mut(&addr) else { return };
+        let mut ready = VecDeque::new();
+        queue.retain(|signal| {
+            if !signal.change {
+                ready.push_back(signal.clone());
+            }
+            signal.change
+        });
+        if queue.is_empty() {
+            table.remove(&addr);
+        }
+        ready
+    };
+    notify_all(signals);
+}
+
 /// Avisa a las esperas ya registradas para este destino de tamaño positivo.
 pub fn wake_all<T>(target: &T) {
-    use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
-
     let addr = addr(target);
     let signals = parking().lock().unwrap().remove(&addr).unwrap_or_default();
+    notify_all(signals);
+}
+
+fn notify_all(signals: VecDeque<Arc<Signal>>) {
+    use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
+
     // Un despertador puede ejecutar código del llamador. Despierta fuera del registro y
     // propaga el primer pánico después de haber avisado a todas las esperas.
     let mut first_panic = None;
@@ -198,22 +290,35 @@ pub fn wake_all<T>(target: &T) {
     }
 }
 
+// Después de destruir el valor, también si falla su destructor.
+pub(crate) struct Retire(pub(crate) usize, pub(crate) usize);
+
+impl Drop for Retire {
+    fn drop(&mut self) {
+        freed(self.0, self.1);
+    }
+}
+
 /// Retira registros obsoletos antes de liberar la memoria o dar por destruido un valor de arena.
 /// Una espera viva presta el destino, así que aquí solo pueden quedar registros abandonados.
 pub(crate) fn freed(start: usize, len: usize) {
     if len == 0 {
         return;
     }
-    if let Some(parking) = PARKING.get() {
-        let mut table = parking.lock().unwrap();
-        let addresses: Vec<_> = table
-            .range(start..)
-            .map(|(&addr, _)| addr)
-            .take_while(|&addr| addr - start < len)
-            .collect();
-        for addr in addresses {
-            table.remove(&addr);
+    if let Some(table) = BARE.get() {
+        remove_range(&mut table.lock().unwrap(), start, len);
+    }
+    if let Some(table) = PARKING.get() {
+        remove_range(&mut table.lock().unwrap(), start, len);
+    }
+}
+
+fn remove_range<T>(table: &mut BTreeMap<usize, T>, start: usize, len: usize) {
+    while let Some((&addr, _)) = table.range(start..).next() {
+        if addr - start >= len {
+            break;
         }
+        table.remove(&addr);
     }
 }
 
@@ -222,6 +327,73 @@ mod tests {
     use super::*;
     use crate::owner::{Arena, Owned};
     use std::panic::catch_unwind;
+
+    fn same_word(a: &Bare, b: &Bare) -> bool {
+        std::ptr::eq(a.word(), b.word())
+    }
+
+    #[test]
+    fn ultima_llave_local_y_reutilizacion_del_tramo() {
+        let local = [0u8; 4];
+        let address = addr(&local[1]);
+        let first = bare(address);
+        assert!(same_word(&first, &bare(address)));
+        freed(addr(&local), local.len());
+        let next = bare(address);
+        assert!(!same_word(&first, &next));
+        drop(first);
+        assert!(same_word(&next, &bare(address)));
+        drop(next);
+        assert!(!BARE.get().unwrap().lock().unwrap().contains_key(&address));
+    }
+
+    #[test]
+    fn retirar_antes_de_release_y_al_mudar_o_acortar_el_trozo() {
+        use crate::owner::{borrow, Memory, Ptr};
+
+        struct Reuse {
+            slot: Ptr<u8>,
+            previous: std::cell::RefCell<Option<Bare>>,
+        }
+
+        impl Memory for Reuse {
+            fn reserve(&self, bytes: usize, align: usize) -> Option<Ptr<u8>> {
+                assert_eq!((bytes, align), (4, 1));
+                Some(self.slot.clone_ptr())
+            }
+
+            fn release(&self, p: Ptr<u8>, _: usize, _: usize) {
+                assert_eq!(p.addr(), self.slot.addr());
+                let previous = self.previous.borrow_mut().take().unwrap();
+                assert!(!same_word(&previous, &bare(p.addr() + 1)));
+            }
+        }
+
+        let m = Reuse {
+            slot: crate::MEM.reserve(4, 1).unwrap(),
+            previous: std::cell::RefCell::new(None),
+        };
+        for _ in 0..2 {
+            let owner = borrow(&m).create([0u8; 4]);
+            m.previous.replace(Some(bare(owner.addr() + 1)));
+            owner.dispose();
+        }
+        crate::MEM.release(m.slot, 4, 1);
+
+        let arena = Arena::new();
+        let mut xs = borrow(&arena).alloc::<u32>(1);
+        xs.push(1);
+        let old = bare(addr(&xs[0]));
+        xs.push(2);
+        assert!(!same_word(&old, &bare(old.address)));
+        let last = bare(addr(&xs[1]));
+        assert_eq!(xs.pop(), Some(2));
+        xs.push(3);
+        assert!(!same_word(&last, &bare(addr(&xs[1]))));
+        let head = bare(addr(&xs[0]));
+        xs.clear();
+        assert!(!same_word(&head, &bare(head.address)));
+    }
 
     fn has(addr: usize) -> bool {
         parking().lock().unwrap().contains_key(&addr)

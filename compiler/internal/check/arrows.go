@@ -67,8 +67,11 @@ func (c *checker) ownedExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	return c.expr(e, want)
 }
 func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
+	return c.checkArrow(e, want, c.arrowChecker(), c.ownArrow)
+}
+
+func (c *checker) checkArrow(e *syntax.Arrow, want ir.Type, inner *checker, own bool) *ir.Arrow {
 	expected, _ := want.(*ir.Function)
-	inner := c.arrowChecker()
 	fn := inner.fn
 	borrowed := expected != nil && expected.BorrowedReturn
 	if e.Ret != nil {
@@ -174,14 +177,9 @@ func (c *checker) arrowExpr(e *syntax.Arrow, want ir.Type) ir.Expr {
 	}
 	a := &ir.Arrow{Line: e.Pos.Line, Col: e.Pos.Col, T: t, Func: fn, Captures: inner.arrow.captures}
 	for _, cap := range a.Captures {
-		if len(c.locks) > 0 {
-			if _, ok := cap.Var.Type.(*ir.Ref); ok {
-				c.errf(e.Pos, "el préstamo de una arrow no puede sobrevivir al lock; copia el contenido con clone antes de capturarlo")
-			}
-		}
 		c.capturePlace(cap.Value, cap.Mode)
 	}
-	if c.ownArrow || mode == "*" || t.LendsCapture {
+	if own || mode == "*" || t.LendsCapture {
 		c.ownClosure(a, strictMove, e.Pos)
 	}
 	return a
@@ -202,11 +200,6 @@ func (c *checker) arrowResult(x ir.Expr, pos syntax.Pos) ir.Expr {
 			}
 		}
 		c.arrow.owned = true
-	}
-	if c.fn.CopyBorrowResult && x.Type().Kind() == ir.KRef {
-		if v, _ := place(x); v != nil && v.Param && v.Mode != "*" {
-			return &ir.Clone{X: x} // the invocation reports the ambiguous origin
-		}
 	}
 	if b := c.fn.ReturnBorrow; b != nil && x.Type() == c.fn.Ret {
 		source := c.fn.Params[b.Sources[0]]
@@ -266,6 +259,10 @@ func (c *checker) ownClosure(a *ir.Arrow, policy copyPolicy, p syntax.Pos) {
 // Tasks and escaping closures take ownership at the same lexical capture boundary.
 func (c *checker) ownCapture(x ir.Expr, owner transferPurpose, p syntax.Pos) ir.Expr {
 	v := root(x)
+	if containsToken(x.Type()) {
+		c.errf(p, "el token de lock no se puede capturar en %s", owner.destination())
+		return x
+	}
 	if v != nil && (v.LockValue || hasLockLoan(c.st.viewLoans[v])) {
 		c.errf(p, "el préstamo de la captura no puede sobrevivir al lock; usa clone antes de capturarlo")
 		return x
@@ -486,7 +483,7 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		}
 		c.checkConstraints(fn.TypeParams, ts, e.Pos)
 		fn = c.specialize(fn, sub)
-		c.checkCloneArguments(fn, e.Pos)
+		c.checkParameterUses(fn, e.Pos)
 		c.checkTaskArguments(fn, e.Pos)
 	}
 	fn = c.concreteFunctionReference(fn)
@@ -615,6 +612,8 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 		}
 		out.Args = append(out.Args, x)
 	}
+	c.checkTokenArgs(out.Args, t.Params, p)
+	c.checkCapturedToken(fun, p)
 	if v := root(fun); v != nil {
 		for _, a := range c.closures[v] {
 			for _, cap := range a.Captures {

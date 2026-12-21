@@ -38,11 +38,6 @@ func (s *threadBoundSources) raiseOrigins(body any, call *threadBoundCall, find 
 				found = s.raiseOrigins(x.Rescue.Body, call, find)
 				return false
 			}
-		case *ir.Lock:
-			// Failure is stored in the Result when a lock is used as a value.
-			if x.Value {
-				return false
-			}
 		case *ir.Raise:
 			if ir.IsError(x.X.Type()) {
 				found = find(x.X, call)

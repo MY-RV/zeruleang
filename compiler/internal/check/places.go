@@ -102,15 +102,6 @@ func place(x ir.Expr) (*ir.Var, string) {
 		}
 	case *ir.InterfaceValue:
 		return place(x.X)
-	case *ir.SharedAccess:
-		v, p := place(x.Key)
-		for _, f := range x.Fields {
-			if p != "" {
-				p += "."
-			}
-			p += f.Name
-		}
-		return v, p
 	case *ir.VarRef:
 		return x.Var, ""
 	case *ir.Unwrap:
@@ -238,7 +229,7 @@ func indirectPlace(x ir.Expr) bool {
 
 func addressable(x ir.Expr) bool {
 	switch x := x.(type) {
-	case *ir.Deref, *ir.VarRef, *ir.SharedAccess:
+	case *ir.Deref, *ir.VarRef:
 		return true
 	case *ir.FieldRef:
 		return addressable(x.X)

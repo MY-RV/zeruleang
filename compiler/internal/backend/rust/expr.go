@@ -75,6 +75,11 @@ func (e *emitter) operand(x ir.Expr, p int, right bool) string {
 
 func (e *emitter) expr(x ir.Expr, c ctx) string {
 	x = e.captureExpr(x)
+	if len(e.lockLoans) != 0 && (c == natural || c == owned) && ir.IsPrimitive(x.Type()) && ir.IsCopy(x.Type()) && e.inlineLockPlace(x) {
+		// Copiar antes de evaluar el siguiente operando o de entrar a la llamada.
+		tmp := e.temp()
+		return "{ let " + tmp + " = " + e.readPlace(x) + "; " + tmp + " }"
+	}
 	switch x := x.(type) {
 	case *ir.AsmExec:
 		return e.asmExec(x, c)
@@ -87,7 +92,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.PointerCall:
 		return e.pointerCall(x, c)
 	case *ir.Address:
-		return e.valueAdapt(e.address(x.X), x.Type(), c)
+		return e.valueAdapt(e.address(x), x.Type(), c)
 	case *ir.Deref:
 		return e.valueAdapt(e.pointerPlace(x, false), x.Type(), c)
 	case *ir.Slice:
@@ -110,13 +115,6 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.textCall(x, c)
 	case *ir.HandleNew:
 		return e.handleNew(x)
-	case *ir.RefNew:
-		if !x.Create {
-			return "(" + e.expr(x.X, natural) + ").clone()"
-		}
-		return "crate::zr_rt::Shared::new(" + e.expr(x.X, owned) + ")"
-	case *ir.SharedAccess:
-		return e.sharedValue(x, c)
 	case *ir.Lock:
 		return e.lockValue(x, c)
 	case *ir.Generator:
@@ -143,6 +141,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.Task:
 		return e.taskExpr(x)
 	case *ir.TaskJoin:
+		if x.SharedResult != nil {
+			return e.sharedTaskJoin(x, c)
+		}
 		if x.Timeout != nil {
 			return e.timedTaskJoin(x, c)
 		}
@@ -443,11 +444,6 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			return code
 		}
-		if a := sharedBase(x); a != nil {
-			if _, held := e.sharedHeld(a); !held {
-				return e.sharedRead(x, a, c)
-			}
-		}
 		if ir.IsText(x.X.Type()) {
 			return e.textUnitAt(e.textView(x.X), "("+e.expr(x.At, natural)+") as usize", x.X.Type())
 		}
@@ -486,12 +482,6 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.Len:
-		if a := sharedBase(x.X); a != nil {
-			if _, held := e.sharedHeld(a); !held {
-				return e.sharedRead(x, a, c)
-			}
-			return "((" + e.readPlace(x.X) + ").len())"
-		}
 		return "((" + e.expr(x.X, natural) + ").len())"
 	case *ir.Push:
 		// Evaluar el valor antes de tomar el préstamo exclusivo del destino.
@@ -668,20 +658,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if code, ok := e.enumTablePlace(x); ok {
 			return e.enumTableRead(code, x.Type(), c)
 		}
-		if a := sharedBase(x); a != nil {
-			if _, held := e.sharedHeld(a); !held {
-				return e.sharedRead(x, a, c)
-			}
-			code := e.readPlace(x)
-			if c == owned && !ir.IsCopy(x.Type()) {
-				code = "(" + code + ").clone()"
-			}
-			return e.valueAdapt(code, x.Type(), c)
-		}
 		base := e.postfixBase(x.X)
-		if fields, ok := e.disposableView(x.X); ok {
-			base = fields
-		}
 		code := e.fieldPlace(base, x.X.Type(), x.Field, false)
 		if x.Type() == ir.String {
 			return adapt(code, c, true)
@@ -701,7 +678,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		for _, f := range x.Fields {
 			fields = append(fields, ident(f.Field.Name)+": "+e.fieldValue(x.Struct, f.Field, e.storedFunction(f.Value, f.Field)))
 		}
-		return e.sharedStructLiteral(x.Struct, strings.Join(fields, ", "))
+		return e.structLiteral(x.Struct, strings.Join(fields, ", "))
 	case *ir.Coalesce:
 		if _, nilLeft := x.X.(*ir.Nil); nilLeft {
 			return e.expr(x.Y, c)
@@ -748,12 +725,6 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			copy.Checked = false
 			copy.Args = append(append([]ir.Expr{}, x.Args...), e.checkedCallOrigin())
 			return e.expr(&copy, c)
-		}
-		if code, ok := e.sharedCall(x, c); ok {
-			return code
-		}
-		if code, ok := e.disposableCall(x, c); ok {
-			return code
 		}
 		if usesIteratorStep(x.Func) {
 			receiver := e.argument(x.Receiver, x.Func.Receiver)
@@ -976,8 +947,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.Binary:
-		if x.Op == "===" {
-			return "::std::sync::Arc::ptr_eq(&(" + e.expr(x.X, natural) + ").inner, &(" + e.expr(x.Y, natural) + ").inner)"
+		if x.HandleComparison() {
+			return e.handleComparison(x)
 		}
 		if x.Protocol != nil {
 			return e.protocolBinary(x, c)
@@ -1055,6 +1026,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.expr(x.X, c)
 	case *ir.Clone:
+		if ir.IsHandleType(x.Type()) {
+			return e.handleClone(x, c)
+		}
 		if needsPointerClone(x.Type()) {
 			return e.valueAdapt(e.clonePlace(e.expr(x.X, natural), x.Type()), x.Type(), c)
 		}
@@ -1072,17 +1046,6 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		if x.Type() == ir.Utf16 || x.Type() == ir.Utf32 {
 			return e.valueAdapt(e.textOwned(e.expr(x.X, view), x.Type()), x.Type(), c)
-		}
-		if a := sharedBase(x.X); a != nil {
-			if _, held := e.sharedHeld(a); !held {
-				return e.sharedRead(x, a, c)
-			}
-		}
-		if a, ok := x.X.(*ir.SharedAccess); ok {
-			return e.sharedValue(a, c)
-		}
-		if _, ok := x.Type().(*ir.Ref); ok {
-			return "(" + e.expr(x.X, natural) + ").clone()"
 		}
 		if v, ok := x.X.(*ir.VarRef); ok && v.Var.IsView {
 			if v.Var.MixedView {

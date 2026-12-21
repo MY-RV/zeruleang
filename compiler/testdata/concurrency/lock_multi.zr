@@ -1,0 +1,21 @@
+indice(i: i32): i32 {
+  stdo.line(i)
+  return i
+}
+
+main() {
+  cajas := [ref 3, ref 4]
+  xs := [5, 6]
+  n, err := lock (cajas[indice(1)].write:{v: a}, @xs[indice(0)], cajas[indice(0)].read:{v: b}) {
+    a += b
+    xs[0] += a
+    return xs[0]
+  }
+  if err != nil { raise err }
+  stdo.line(n)
+  r := ref 9
+  i := iref 2
+  lock (r.read:{v: uno}, r.read:{v: dos}, i.read) { // WARNING: lock sobre IRef.read es innecesario // WARNING: se ignora un Result
+    stdo.line(uno + dos + i.read.v)
+  }
+}

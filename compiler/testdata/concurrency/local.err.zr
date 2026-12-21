@@ -31,61 +31,61 @@ install(target: &Handler) {
 main() {
   item := make()
   a := async inspect(item) // ERROR: trasladar item: el tipo Local está marcado #[sglthrd]
-  a.wait()
+  a.wait() // WARNING: se ignora un Result
 
   other := make()
   b := thread inspect(other) // ERROR: trasladar other: el tipo Local está marcado #[sglthrd]
-  b.wait()
+  b.wait() // WARNING: se ignora un Result
 
   c := async make() // ERROR: devolver Local: el tipo Local está marcado #[sglthrd]
-  c.wait()
+  c.wait() // WARNING: se ignora un Result
 
   d := thread { return Local { value: 2 } } // ERROR: devolver Local: el tipo Local está marcado #[sglthrd]
-  d.wait()
+  d.wait() // WARNING: se ignora un Result
 
   packet := Packet { items: [Caja<Local?> { item: make() }] }
   e := async { return packet.items.len() } // ERROR: campo items → elemento del array → campo item → valor opcional llega al tipo Local marcado #[sglthrd]
-  e.wait()
+  e.wait() // WARNING: se ignora un Result
 
   pair := (0, make())
   f := thread { n, _ := pair; return n } // ERROR: posición 2 de la tupla llega al tipo Local marcado #[sglthrd]
-  f.wait()
+  f.wait() // WARNING: se ignora un Result
 
   local := make()
   read := () => inspect(local)
   g := async read() // ERROR: captura local llega al tipo Local marcado #[sglthrd]
-  g.wait()
+  g.wait() // WARNING: se ignora un Result
 
   saved := make()
   handler := Handler { read: () => inspect(saved) }
   h := thread { return handler.read() } // ERROR: campo read → captura saved llega al tipo Local marcado #[sglthrd]
-  h.wait()
+  h.wait() // WARNING: se ignora un Result
 
   i := async { // ERROR: devolver () => i32: captura inside llega al tipo Local marcado #[sglthrd]
     inside := make()
     return () => inspect(inside)
   }
-  i.wait()
+  i.wait() // WARNING: se ignora un Result
 
   erased: Readable = make()
   j := thread erased.count() // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
-  j.wait()
+  j.wait() // WARNING: se ignora un Result
 
   kept := make()
   stored := () => inspect(kept)
   reader := keep(stored)
   k := async reader() // ERROR: captura kept llega al tipo Local marcado #[sglthrd]
-  k.wait()
+  k.wait() // WARNING: se ignora un Result
 
   untilValue := make()
   l := Async:until(() => inspect(untilValue) == 1) // ERROR: condición de Async:until: captura untilValue llega al tipo Local marcado #[sglthrd]
-  l.wait()
+  l.wait() // WARNING: se ignora un Result
 
   thrown := async fail() // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-  thrown.wait()
+  thrown.wait() // WARNING: se ignora un Result
 
   boxed := async { return checked { fail(); return 1 } } // ERROR: error de Result → implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-  boxed.wait()
+  boxed.wait() // WARNING: se ignora un Result
 
   maker := () => {
     token := make()
@@ -93,22 +93,22 @@ main() {
   }
   made := maker()
   transferred := thread made() // ERROR: captura token llega al tipo Local marcado #[sglthrd]
-  transferred.wait()
+  transferred.wait() // WARNING: se ignora un Result
 
   configured := Handler { read: () => 1 }
   install(configured)
   mutated := thread { return configured.read() } // ERROR: campo read → captura secret llega al tipo Local marcado #[sglthrd]
-  mutated.wait()
+  mutated.wait() // WARNING: se ignora un Result
 
   built := thread { // ERROR: devolver () => i32: captura payload llega al tipo Local marcado #[sglthrd]
     factory: Factory = LocalFactory {}
     return factory.build()
   }
-  built.wait()
+  built.wait() // WARNING: se ignora un Result
 
   plain := thread {
     otherFactory: Factory = PlainFactory {}
     return otherFactory.build()
   }
-  plain.wait()
+  plain.wait() // WARNING: se ignora un Result
 }

@@ -316,6 +316,9 @@ func (c *checker) groupLit(e *syntax.GroupLit, want ir.Type) ir.Expr {
 				}
 			}
 		}
+		if _, empty := unparen(f.Value).(*syntax.NilLit); empty && f.Name == "token" && t == ir.Invalid {
+			t = ir.OptionalOf(ir.LockToken)
+		}
 		x := c.expr(f.Value, t)
 		if x.Type() == ir.Void {
 			c.errf(f.Pos, "el campo %s necesita un valor", f.Name)
@@ -402,6 +405,7 @@ func (c *checker) groupLocal(s *syntax.DeclStmt, x ir.Expr, g *ir.Group) ir.Stmt
 			c.viewNames[field] = s.Name + "." + g.Names[i]
 		}
 		if literal {
+			c.bindOptionField(field, gv.Elems[i], s.Pos)
 			out.Stmts = append(out.Stmts, &ir.Let{Var: field, Value: gv.Elems[i]})
 		}
 	}
@@ -464,6 +468,9 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 func (c *checker) bindGroupFields(x ir.Expr, vars []*ir.Var, pos syntax.Pos, declare bool) ir.Expr {
 	x = c.keepGroupFields(x, vars, pos)
 	for i, v := range vars {
+		if g, ok := x.(*ir.GroupValue); ok && i < len(g.Elems) && v.Name != "_" {
+			c.bindOptionField(v, g.Elems[i], pos)
+		}
 		if v.Name == "_" || !declare && !v.IsView {
 			continue
 		}

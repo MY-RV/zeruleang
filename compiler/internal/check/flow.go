@@ -19,6 +19,7 @@ type pairLink struct {
 	absent, present *ir.Var
 }
 type flowState struct {
+	optionTexts map[*ir.Var]optionTexts
 	flowLoans
 	unionFields     map[fieldPlace]*ir.Var
 	writtenPresence map[*ir.Var]bool // presencia establecida al asignar, para la prueba de valor/error
@@ -60,6 +61,7 @@ func writableClone[K comparable, V any](src map[K]V) map[K]V {
 
 func (s *flowState) copy() *flowState {
 	n := &flowState{
+		optionTexts:     writableClone(s.optionTexts),
 		flowLoans:       s.flowLoans.copy(),
 		unionFields:     maps.Clone(s.unionFields),
 		writtenPresence: maps.Clone(s.writtenPresence),
@@ -106,6 +108,7 @@ func merge(ss ...*flowState) *flowState {
 			out.initialization[v] |= init
 		}
 		if out.dead {
+			maps.Copy(out.optionTexts, s.optionTexts)
 			out.unionFields = maps.Clone(s.unionFields)
 			out.writtenPresence = maps.Clone(s.writtenPresence)
 			for k, v := range s.fields {
@@ -118,6 +121,13 @@ func merge(ss ...*flowState) *flowState {
 				out.pairs[k] = v
 			}
 		} else {
+			for k, v := range out.optionTexts {
+				if w, ok := s.optionTexts[k]; ok {
+					out.optionTexts[k] = v | w
+				} else {
+					delete(out.optionTexts, k)
+				}
+			}
 			for k, v := range out.unionFields {
 				if s.unionFields[k] != v {
 					delete(out.unionFields, k)
@@ -237,6 +247,7 @@ func (c *checker) invalidateFields(v *ir.Var, path string) {
 }
 
 func (s *flowState) invalidateFields(v *ir.Var, path string) {
+	delete(s.optionTexts, v)
 	for k := range s.unionFields {
 		if k.v == v && overlap(k.path, path) {
 			delete(s.unionFields, k)

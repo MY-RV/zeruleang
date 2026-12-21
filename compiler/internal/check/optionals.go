@@ -22,7 +22,7 @@ func optionalSelector(fun syntax.Expr) (*syntax.Selector, *syntax.TypeApply) {
 }
 
 func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syntax.TypeApply, want ir.Type) ir.Expr {
-	x := c.readShared(c.expr(sel.X, ir.Invalid), sel.Pos)
+	x := c.expr(sel.X, ir.Invalid)
 	if u, ok := x.(*ir.Unwrap); ok {
 		x = u.X
 	}
@@ -119,7 +119,7 @@ func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
 }
 
 func (c *checker) optionalCallHint(call *syntax.Call, sel *syntax.Selector, explicit []*syntax.TypeExpr) ir.Type {
-	owner := sharedContent(c.typeHint(sel.X))
+	owner := c.typeHint(sel.X)
 	if o, ok := owner.(*ir.Optional); ok {
 		owner = o.Elem
 	}

@@ -1,0 +1,12 @@
+leer(p: RefLock<i32>): i32 {
+  n, err := lock(p:{v}) { return v }
+  if err != nil { raise err }
+  return n
+}
+
+lanzar(p: RefLock<i32>) {
+  t := thread leer(p) // ERROR: no puede capturar el préstamo
+  t.wait() // WARNING: se ignora un Result
+}
+
+main() {}

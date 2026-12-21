@@ -5,9 +5,13 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-func (c *checker) address(e *syntax.AddressExpr) ir.Expr {
+func (c *checker) address(e *syntax.AddressExpr, forLock bool) ir.Expr {
 	x := c.expr(e.X, ir.Invalid)
 	if x.Type() == ir.Invalid {
+		return bad
+	}
+	if containsToken(x.Type()) {
+		c.errf(e.Pos, "no se puede tomar la dirección de un token de lock")
 		return bad
 	}
 	if !addressable(x) {
@@ -26,8 +30,11 @@ func (c *checker) address(e *syntax.AddressExpr) ir.Expr {
 			return bad
 		}
 	}
+	if forLock && x.Type().Kind() != ir.KUninit {
+		return &ir.Address{X: x, ForLock: true}
+	}
 	// Una dirección cruda no conserva un préstamo del dueño.
-	if v := root(x); v != nil && !v.Borrowed && !v.IsView && sharedAccessOf(x) == nil && ir.HandleProjection(x) == nil {
+	if v := root(x); v != nil && !v.Borrowed && !v.IsView && ir.HandleProjection(x) == nil {
 		byValue := !v.Generic && ir.IsCopy(v.Type) && v.Type.Kind() != ir.KStruct
 		if !v.Param || v.Mode != "" || byValue {
 			v.Reassigned = true

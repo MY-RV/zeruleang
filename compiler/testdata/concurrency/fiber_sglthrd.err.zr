@@ -16,28 +16,28 @@ main() {
   dato := make()
   same := fiber dato.read()
   stdo.line(dato.n) // ERROR: dato ya no tiene valor
-  same.wait()
+  same.wait() // WARNING: se ignora un Result
 
   a := make()
   direct := async a.read() // ERROR: trasladar a: el tipo Token está marcado #[sglthrd]
-  direct.wait()
+  direct.wait() // WARNING: se ignora un Result
   b := make()
   dedicated := thread b.read() // ERROR: trasladar b: el tipo Token está marcado #[sglthrd]
-  dedicated.wait()
+  dedicated.wait() // WARNING: se ignora un Result
 
   child := fiber make()
   moved := thread child.wait() // ERROR: trasladar child: resultado de Async llega al tipo Token marcado #[sglthrd]
-  moved.wait()
+  moved.wait() // WARNING: se ignora un Result
 
   erased := fiber hide()
   other := async erased.wait() // ERROR: trasladar erased: resultado de Async → implementación de Readable llega al tipo Token marcado #[sglthrd]
-  other.wait()
+  other.wait() // WARNING: se ignora un Result
 
   group := Async:all([fiber hide()])
   all := thread group.wait() // ERROR: trasladar group: elemento del array → resultado de Async → implementación de Readable llega al tipo Token marcado #[sglthrd]
-  all.wait()
+  all.wait() // WARNING: se ignora un Result
 
   failed := fiber fail()
   outside := thread failed.wait() // ERROR: trasladar failed: error de Result → implementación de Error llega al tipo Failure marcado #[sglthrd]
-  outside.wait()
+  outside.wait() // WARNING: se ignora un Result
 }

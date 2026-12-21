@@ -78,7 +78,6 @@ func (e *emitter) unionConvert(x *ir.UnionConvert, c ctx) string {
 	return code
 }
 func (e *emitter) union(u *ir.Union) {
-	e.sharedLeaf(e.declarationName(u), "")
 	name := e.declarationName(u)
 	e.line("")
 	derive := "Clone"

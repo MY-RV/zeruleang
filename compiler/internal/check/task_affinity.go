@@ -195,15 +195,31 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 		}
 		return
 	case *ir.Lock:
-		if x.Target != nil {
-			scan(x.Body)
-			delete(live, x.Target.Value)
-			if x.Suspend {
-				a.suspend(x, "lock", live, append(held, x.Target.Port), frame)
-			}
-			scan(x.Target.Port)
-			return
+		scan(x.Body)
+		delete(live, x.Token)
+		if u := x.Options.Until; u != nil {
+			scan(u.Condition)
 		}
+		for _, opt := range []ir.Expr{x.Options.Token, x.Options.PoisonedError, x.Options.Immediate} {
+			if opt != nil {
+				scan(opt)
+			}
+		}
+		inputs := held
+		for _, target := range x.Targets {
+			delete(live, target.Value)
+			inputs = append(inputs, target.Expr())
+		}
+		if x.Suspend {
+			a.suspend(x, "lock", live, inputs, frame)
+		}
+		if u := x.Options.Until; u != nil && u.Timeout != nil {
+			a.scan(u.Timeout, live, inputs, frame)
+		}
+		for i, target := range slices.Backward(x.Targets) {
+			a.scan(target.Expr(), live, inputs[:len(held)+i], frame)
+		}
+		return
 	case *ir.Defer:
 		for _, input := range slices.Backward(x.Inputs) {
 			scan(input)

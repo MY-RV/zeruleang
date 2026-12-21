@@ -8,6 +8,8 @@ import (
 func TestHandleRuntime(t *testing.T) {
 	for _, src := range []string{
 		"main() { r := Ref:new(1) }",
+		"main() { r := ref 1; s := ref(r) }",
+		"a := 0\nb := 0\nmain() { lock (@a, @b) { a += 1 } }",
 		"main() { i := iref 2; v := vref i }",
 		"leer(p: RefLock<i32>) {}\nmain() {}",
 		"escribir(p: RefLock<&i32>) {}\nmain() {}",

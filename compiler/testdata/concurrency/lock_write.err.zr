@@ -3,14 +3,14 @@ import { Atomic } from "zr:sync"
 esperar(a: Atomic<i32>) { a.waitWhileEq(0) }
 
 numeros(r: Ref<i32>): Yield<i32> {
-  lock r.read { yield r.read.v } // ERROR: dentro de lock no se puede hacer yield
+  lock r.read { yield r.read.v } // ERROR: dentro de lock no se puede hacer yield // WARNING: se ignora un Result
 }
 
 main() {
   r := Ref:new(0)
   a := Atomic<i32>:new(1)
   t := async {}
-  lock r.write { t.wait() } // ERROR: dentro de lock nada puede esperar
-  lock r.write { a.waitWhileEq(0) } // ERROR: dentro de lock nada puede esperar
-  lock r.read { esperar(a) } // ERROR: dentro de lock nada puede esperar
+  lock r.write { t.wait() } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result // WARNING: se ignora un Result
+  lock r.write { a.waitWhileEq(0) } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result
+  lock r.read { esperar(a) } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result
 }

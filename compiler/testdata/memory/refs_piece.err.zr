@@ -1,7 +1,8 @@
-struct State { a: i32; b: i32 }
 main() {
- state := ref(State { a: 0, b: 0 })
- lock(state.a) {
-  state.b += 1 // ERROR: se escribe sin candado
- }
+  a := Ref:new(0)
+  b := Ref:new(0)
+  lock(a.write:{v}) { // WARNING: se ignora un Result
+    v += 1
+    b.write.v += 1 // ERROR: requiere lock
+  }
 }

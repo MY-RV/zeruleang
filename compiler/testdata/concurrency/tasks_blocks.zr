@@ -15,16 +15,16 @@ main() {
   branchValue, _branchErr := branch.wait()
   stdo.line(branchValue)
   effect := async if ready { flush() }
-  effect.wait()
+  effect.wait() // WARNING: se ignora un Result
   arrow := async if ready => flush()
-  arrow.wait()
+  arrow.wait() // WARNING: se ignora un Result
   print := async if ready => stdo.line("arrow")
-  print.wait()
+  print.wait() // WARNING: se ignora un Result
   jobs := [1, 2]
   loop := async for j in jobs { stdo.line(j) }
-  loop.wait()
+  loop.wait() // WARNING: se ignora un Result
   none := thread for i in 0..0 { stdo.line(i) }
-  none.wait()
+  none.wait() // WARNING: se ignora un Result
   checkedTask := async checked { return 8 }
   checkedResult, taskErr := checkedTask.wait()
   if taskErr == nil {
@@ -43,7 +43,7 @@ main() {
     if i == 2 { break#rows }
     stdo.line(i)
   }
-  control.wait()
+  control.wait() // WARNING: se ignora un Result
   async match 1 { else => { raise "switch rescued" } } rescue(e) {}
   async for i in 0..1 { raise "for rescued" } rescue(e) {}
 }

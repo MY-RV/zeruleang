@@ -1,11 +1,18 @@
 struct Value { n: i32 }
 Value.[==](other: Value): bool => this.n == other.n
 main() {
-  // Distinct objects compare their contents through the equality protocol.
-  a := ref(Value { n: 0 })
-  b := ref(Value { n: 0 })
-  c := ref(Value { n: 1 })
-  stdo.line("{a == b} {a != c}")
-  lock(b) { b.n = 1 }
-  stdo.line("{a == b} {b == c}")
+  i := iref Value { n: 0 }
+  j := iref Value { n: 0 }
+  stdo.line("{i.v == j.v} {i == j}")
+
+  a := ref Value { n: 0 }
+  b := ref Value { n: 0 }
+  c := ref Value { n: 1 }
+  lock(a.read:{v: x}, b.read:{v: y}, c.read:{v: z}) { // WARNING: se ignora un Result
+    stdo.line("{x == y} {x != z}")
+  }
+  lock b.write { b.write.v.n = 1 } // WARNING: se ignora un Result
+  lock(a.read:{v: x}, b.read:{v: y}, c.read:{v: z}) { // WARNING: se ignora un Result
+    stdo.line("{x == y} {y == z}")
+  }
 }

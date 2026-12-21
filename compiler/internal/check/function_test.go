@@ -21,7 +21,7 @@ func TestCaptureContexts(t *testing.T) {
 	c.failureFrames = append(c.failureFrames, c.st)
 	c.deferDepth = 1
 	c.deferViews[v] = true
-	c.locks = []*ir.SharedAccess{{}}
+	c.locks = []*ir.Global{{}}
 	c.yieldElem = ir.Bool
 	c.taskReturn = &blockReturn{}
 	c.taskReceiptWaits = map[taskReceipt]bool{{}: true}

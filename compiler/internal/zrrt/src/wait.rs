@@ -2,6 +2,12 @@
 //! solo la tarea. El registro es de un solo uso, incluso si el valor no cambió.
 
 use crate::lock::{register, Registration};
+use std::collections::BTreeMap;
+use std::future::{poll_fn, Future};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::task::{Context, Poll, Wake, Waker};
+use std::thread;
+use std::time::{Duration, Instant};
 
 fn prepare<'a, T>(target: &'a T, equal: &mut impl FnMut() -> bool) -> Option<Registration<'a>> {
     if !equal() {
@@ -22,6 +28,147 @@ pub(crate) fn while_eq<T>(target: &T, mut equal: impl FnMut() -> bool) {
 pub(crate) async fn while_eq_async<T>(target: &T, mut equal: impl FnMut() -> bool) {
     while let Some(registration) = prepare(target, &mut equal) {
         registration.wait_async().await;
+    }
+}
+
+pub(crate) fn block<F: Future>(future: F) -> F::Output {
+    struct Unpark(thread::Thread);
+    impl Wake for Unpark {
+        fn wake(self: Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+    let waker = Waker::from(Arc::new(Unpark(thread::current())));
+    let mut future = std::pin::pin!(future);
+    loop {
+        if let Poll::Ready(result) = future.as_mut().poll(&mut Context::from_waker(&waker)) {
+            return result;
+        }
+        thread::park();
+    }
+}
+
+// Como Timer de backend/rust/time.go, un solo hilo perezoso para los dos
+// ejecutores. El crate no depende del programa emitido ni de tokio::time.
+fn now() -> u128 {
+    static ORIGIN: OnceLock<Instant> = OnceLock::new();
+    ORIGIN.get_or_init(Instant::now).elapsed().as_nanos()
+}
+
+pub(crate) const TIMEOUT: &str = "se acabó el tiempo";
+
+#[derive(Clone, Copy)]
+pub(crate) enum Deadline {
+    Forever,
+    Immediate,
+    At(u128),
+}
+
+impl Deadline {
+    // El plazo absoluto se copia también a cada [lock] del grupo.
+    pub(crate) fn new(nanos: Option<i128>) -> Self {
+        match nanos {
+            None => Self::Forever,
+            Some(n) if n <= 0 => Self::Immediate,
+            Some(n) => Self::At(now() + n as u128),
+        }
+    }
+
+    pub(crate) fn check(self) -> Result<(), &'static str> {
+        if matches!(self, Self::At(at) if now() >= at) {
+            return Err(TIMEOUT);
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn wait(
+        self,
+        future: impl Future<Output = Result<(), &'static str>>,
+    ) -> Result<(), &'static str> {
+        let at = match self {
+            Self::Forever => return future.await,
+            Self::Immediate => return Err(TIMEOUT),
+            Self::At(at) => at,
+        };
+        let mut future = std::pin::pin!(future);
+        let mut timer = Timer(None);
+        poll_fn(|cx| {
+            // También al reanudar tras un aviso: h12, puede haber llegado tarde.
+            if now() >= at {
+                return Poll::Ready(Err(TIMEOUT));
+            }
+            if let Poll::Ready(result) = future.as_mut().poll(cx) {
+                return Poll::Ready(result);
+            }
+            timer.arm(at, cx.waker());
+            Poll::Pending
+        }).await
+    }
+}
+
+type TimerKey = (u128, u64);
+
+struct Timers {
+    next: u64,
+    pending: BTreeMap<TimerKey, Waker>,
+}
+
+static TIMERS: Mutex<Timers> = Mutex::new(Timers { next: 0, pending: BTreeMap::new() });
+
+fn timer_thread() -> &'static thread::Thread {
+    static THREAD: OnceLock<thread::Thread> = OnceLock::new();
+    THREAD.get_or_init(|| thread::spawn(run_timers).thread().clone())
+}
+
+fn run_timers() {
+    loop {
+        let mut queue = TIMERS.lock().unwrap();
+        let Some((&key, _)) = queue.pending.first_key_value() else {
+            drop(queue);
+            thread::park();
+            continue;
+        };
+        let left = key.0.saturating_sub(now());
+        if left != 0 {
+            drop(queue);
+            thread::park_timeout(Duration::from_nanos(left.min(86_400_000_000_000) as u64));
+            continue;
+        }
+        let waker = queue.pending.remove(&key).unwrap();
+        drop(queue);
+        if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| waker.wake())) {
+            std::mem::forget(payload);
+        }
+    }
+}
+
+struct Timer(Option<TimerKey>);
+
+impl Timer {
+    fn arm(&mut self, at: u128, waker: &Waker) {
+        let worker = timer_thread();
+        let waker = waker.clone();
+        let mut queue = TIMERS.lock().unwrap();
+        let key = *self.0.get_or_insert_with(|| {
+            queue.next = queue.next.wrapping_add(1);
+            (at, queue.next)
+        });
+        let old = queue.pending.insert(key, waker);
+        drop(queue);
+        if old.is_none() {
+            worker.unpark();
+        }
+    }
+}
+
+impl Drop for Timer {
+    fn drop(&mut self) {
+        if let Some(key) = self.0 {
+            let old = TIMERS.lock().unwrap().pending.remove(&key);
+            if old.is_some() {
+                timer_thread().unpark();
+            }
+        }
     }
 }
 

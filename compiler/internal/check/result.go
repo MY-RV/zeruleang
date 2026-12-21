@@ -5,6 +5,13 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
+func (c *checker) warnIgnoredResult(x ir.Expr, p syntax.Pos) {
+	// Un lock como sentencia conserva los return de la función envolvente.
+	if _, lock := x.(*ir.Lock); lock || x.Type().Kind() == ir.KResult {
+		c.warnf(p, "se ignora un Result; usa _ := para descartarlo")
+	}
+}
+
 func (c *checker) resultDestructure(s *syntax.MultiStmt, value ir.Expr, t *ir.Result) ir.Stmt {
 	if s.Group {
 		c.errf(s.Pos, "abre Result con valor, error := …")

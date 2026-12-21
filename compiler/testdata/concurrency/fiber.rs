@@ -701,6 +701,12 @@ mod zr_rt {
     }
     impl<T> Task<T> {
         pub(crate) async fn wait_timeout(&self, duration: Time, extract: fn(&mut Option<T>) -> Option<T>) -> Result<T, super::ZrError> {
+            self.timed_result(duration, |state| match state.value.as_mut()? {
+                Ok(value) => Some(extract(value).ok_or_else(|| super::ZrError::from("el resultado de la tarea ya fue retirado".to_owned()))),
+                Err(error) => Some(Err(error.clone())),
+            }).await
+        }
+        async fn timed_result<U>(&self, duration: Time, mut deliver: impl FnMut(&mut State<T>) -> Option<Result<U, super::ZrError>>) -> Result<U, super::ZrError> {
             let mut timer = Timer::new(duration);
             let mut listener = TimedListener { task: self, wake: None };
             ::std::future::poll_fn(|cx| {
@@ -709,11 +715,7 @@ mod zr_rt {
                 // Waking the caller can lag both events. Check which came first
                 // before extracting the value, including an immediate deadline.
                 if state.finished_at <= timer.at {
-                    match &mut state.value {
-                        Some(Ok(value)) => return Poll::Ready(extract(value).ok_or_else(|| super::ZrError::from("el resultado de la tarea ya fue retirado".to_owned()))),
-                        Some(Err(error)) => return Poll::Ready(Err(error.clone())),
-                        None => {}
-                    }
+                    if let Some(result) = deliver(&mut state) { return Poll::Ready(result); }
                 }
                 if Pin::new(&mut timer).poll(cx).is_ready() { return Poll::Ready(Err(timeout_error())); }
                 listener.listen(&mut state, cx);

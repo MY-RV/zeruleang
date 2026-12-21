@@ -1,0 +1,36 @@
+import { Atomic } from "zr:sync"
+
+paso(lee: RefLock<i32>, escribe: RefLock<&i32>, listos: IRef<Atomic<i32>>): i32 {
+  errores := 0
+  externo := lock lee {
+    listos.v.add(1)
+    for listos.v.get() < 3 {}
+    interno := lock escribe { escribe.v += 1 }
+    if interno != nil { errores += 1 }
+  }
+  if externo != nil { raise externo }
+  return errores
+}
+
+main() {
+  a := ref 0
+  b := ref 0
+  c := ref 0
+  listos := iref Atomic<i32>:new(0)
+  x := clone a.read
+  y := clone b.write
+  uno := clone listos
+  hilo := thread paso(x, y, uno)
+  z := clone b.read
+  w := clone c.write
+  dos := clone listos
+  tarea := async paso(z, w, dos)
+  fibra := fiber paso(c.read, a.write, listos)
+  i, ei := fibra.wait()
+  if ei != nil { raise ei }
+  j, ej := hilo.wait()
+  if ej != nil { raise ej }
+  k, ek := tarea.wait()
+  if ek != nil { raise ek }
+  stdo.line(i + j + k)
+}

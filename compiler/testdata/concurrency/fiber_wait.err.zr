@@ -13,7 +13,7 @@ Token.read(): i32 => n
 
 make(): Token => Token { n: 1 }
 pause(): i32 {
-  Async:sleep(Time:asMs(1)).wait()
+  Async:sleep(Time:asMs(1)).wait() // WARNING: se ignora un Result
   return 2
 }
 borrow(token: Token): i32 {
@@ -39,83 +39,83 @@ inner(): i32 {
 main() {
   a := async { // ERROR: async no puede conservar token durante wait()
     token := make()
-    Async:sleep(Time:asMs(1)).wait()
+    Async:sleep(Time:asMs(1)).wait() // WARNING: se ignora un Result
     return token.n
   }
-  a.wait()
+  a.wait() // WARNING: se ignora un Result
   b := async { // ERROR: async no puede conservar loan durante borrow()
     loan := make()
     return borrow(loan)
   }
-  b.wait()
+  b.wait() // WARNING: se ignora un Result
   c := async { // ERROR: async no puede conservar wrapped durante pause()
     wrapped := Wrapper { item: make() }
     pause()
     return wrapped.item.n
   }
-  c.wait()
+  c.wait() // WARNING: se ignora un Result
   d := async sum(make(), pause()) // ERROR: async no puede conservar el temporal de tipo Token durante pause()
-  d.wait()
+  d.wait() // WARNING: se ignora un Result
   e := async { // ERROR: async no puede conservar saved durante pause()
     local := make()
     saved := () => local.read()
     pause()
     return saved()
   }
-  e.wait()
+  e.wait() // WARNING: se ignora un Result
   f := async { // ERROR: async no puede conservar erased durante pause()
     erased: Readable = make()
     pause()
     return erased.read()
   }
-  f.wait()
+  f.wait() // WARNING: se ignora un Result
   g := async retain(make()) // ERROR: async no puede conservar el temporal de tipo Token durante retain()
-  g.wait()
+  g.wait() // WARNING: se ignora un Result
   h := async inner() // ERROR: async no puede conservar local durante pause()
-  h.wait()
+  h.wait() // WARNING: se ignora un Result
   i := async { // ERROR: async no puede conservar local durante waitWhileEq()
     local := make()
     flag := Atomic<bool>:new(true)
     flag.waitWhileEq(false)
     return local.n
   }
-  i.wait()
+  i.wait() // WARNING: se ignora un Result
   j := async { // ERROR: async no puede conservar receipt durante wait()
     receipt := fiber make()
-    receipt.wait()
+    receipt.wait() // WARNING: se ignora un Result
   }
-  j.wait()
+  j.wait() // WARNING: se ignora un Result
   k := async { // ERROR: async no puede conservar view durante pause()
     label := Label { value: "hola" }
     view := label.view()
     pause()
     stdo.line(view)
   }
-  k.wait()
+  k.wait() // WARNING: se ignora un Result
   l := async { // ERROR: async no puede conservar deferred durante pause()
     { deferred := make(); defer# { stdo.line(deferred.n) } }
     pause()
   }
-  l.wait()
+  l.wait() // WARNING: se ignora un Result
   m := async { // ERROR: async no puede conservar saved durante pause()
     local := make()
     saved := () => local.n
     pause()
     return saved()
   }
-  m.wait()
+  m.wait() // WARNING: se ignora un Result
   o := async { // ERROR: async no puede conservar label durante pause()
     label := Label { value: "hola" }
     return readText(label.value, pause())
   }
-  o.wait()
+  o.wait() // WARNING: se ignora un Result
   p := async { // ERROR: async no puede conservar local durante map()
     local := make()
     xs := [1]
     ys := xs.map((n) => n + pause())
     return local.n + ys[0]
   }
-  p.wait()
+  p.wait() // WARNING: se ignora un Result
   q := async owned(make()) // ERROR: async no puede conservar token durante pause()
-  q.wait()
+  q.wait() // WARNING: se ignora un Result
 }

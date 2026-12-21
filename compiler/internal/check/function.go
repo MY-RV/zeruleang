@@ -50,11 +50,10 @@ type functionContext struct {
 	blockingThread   bool // main y el cuerpo de thread tienen un hilo propio
 	taskReceiptWaits map[taskReceipt]bool
 	yieldElem        ir.Type
-	refPrelude       []ir.Stmt
-	locks            []*ir.SharedAccess
-	ports            []portScope
+	locks            []*ir.Global
+	ports            []*ir.LockTarget
+	activeLock       *lockScope
 	deferringCall    *syntax.Call
-	refDeclaration   *syntax.Call
 	closures         map[*ir.Var][]*ir.Arrow
 	closureBindings  map[*ir.Var][]ir.Expr
 	ownerExprLoans   map[ir.Expr][]loan
@@ -128,7 +127,6 @@ func (c *checker) captureChecker() *checker {
 		ports:           c.ports,
 		cloneOwner:      c.cloneOwner,
 		deferringCall:   c.deferringCall,
-		refDeclaration:  c.refDeclaration,
 		closures:        c.closures,
 		closureBindings: c.closureBindings,
 		ownerExprLoans:  c.ownerExprLoans,

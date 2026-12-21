@@ -95,8 +95,6 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 		return OwnerOf(t.Allocator, Substitute(t.Elem, sub))
 	case *Pointer:
 		return PointerOf(Substitute(t.Elem, sub))
-	case *Ref:
-		return RefOf(Substitute(t.Elem, sub), t.Auto)
 	case *Array:
 		return FixedArrayOf(Substitute(t.Elem, sub), Substitute(t.Len, sub))
 	case *Optional:

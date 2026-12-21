@@ -1,0 +1,14 @@
+#[sglthrd]
+struct Local { n: i32 }
+struct Guarda<T> { portilla: RefLock<T> }
+
+main() {
+  r := Ref:new(Local { n: 42 })
+  guardada := Guarda { portilla: clone r.read }
+  t := fiber {
+    s := fiber {}
+    s.wait() // WARNING: se ignora un Result
+    lock(guardada.portilla:{v}) { stdo.line(v.n) } // WARNING: se ignora un Result
+  }
+  t.wait() // WARNING: se ignora un Result
+}

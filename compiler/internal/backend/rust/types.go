@@ -14,15 +14,11 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 	if x, ok := t.(*ir.Exclusive); ok {
 		return e.exclusiveType(x)
 	}
-	if r, ok := t.(*ir.Ref); ok {
-		prefix := ""
-		if param {
-			prefix = "&"
-		}
-		return prefix + "crate::zr_rt::Shared<" + e.rustType(r.Elem, false) + ">"
-	}
 	if f, ok := t.(*ir.Function); ok {
 		return e.functionObjectType(f, false)
+	}
+	if t == ir.LockToken {
+		return "&::zrrt::refs::LockToken"
 	}
 	if t == ir.Void || t == ir.Never {
 		return "()"
@@ -316,4 +312,17 @@ func (e *emitter) declIdent(d ir.Declaration) string {
 		}
 	}
 	return e.symbolName(d)
+}
+
+func structBase(st *ir.Struct) *ir.Struct {
+	if st.Base != nil {
+		return st.Base
+	}
+	return st
+}
+
+func rustCtor(name string) string { return strings.Replace(name, "<", "::<", 1) }
+
+func (e *emitter) structLiteral(st *ir.Struct, fields string) string {
+	return rustCtor(e.structType(st)) + " { " + fields + " }"
 }

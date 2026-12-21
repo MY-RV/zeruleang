@@ -1,0 +1,35 @@
+struct Trabajo { pendientes: i32[] }
+
+hay(t: Trabajo): bool => t.pendientes.len() > 0
+
+siguiente(p: RefLock<&Trabajo>): i32 {
+  pedido, err := lock(p:{v: w}, {
+    entry: Async:until(() => hay(w)), poisoned: "error"
+  }) {
+    return w.pendientes.popStart()
+  }
+  if err != nil { raise err }
+  return pedido
+}
+
+main() {
+  r := ref Trabajo { pendientes: [7, 8] }
+  stdo.line(siguiente(r.write))
+  n := 1
+  err := lock((r.read, @n), {
+    entry: Async:until(() => {
+      queda := r.read.v.pendientes.len()
+      return queda > 0 && n == 1
+    })
+  }) {
+    n += r.read.v.pendientes[0]
+  }
+  if err != nil { raise err }
+  stdo.line(n)
+  xs := [1, 0]
+  fijo := iref 1
+  _ := lock((@xs[0], fijo.read:{v}), { // WARNING: lock sobre IRef.read es innecesario
+    entry: Async:until(() => xs[0] == v)
+  }) { stdo.line(xs[0] + v) }
+  _ := lock(r.read, { entry: Async:until(() => true) }) { stdo.line("listo") }
+}

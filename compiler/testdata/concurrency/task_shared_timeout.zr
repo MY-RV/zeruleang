@@ -1,0 +1,22 @@
+import { Atomic } from "zr:sync"
+import { Time } from "zr:time"
+
+main() {
+  puerta := iref Atomic<bool>:new(false)
+  aviso := clone puerta
+  t := async {
+    aviso.v.waitWhileEq(false)
+    return [8]
+  }
+  s := iref t
+  otra := clone s
+  falta, plazo := s.v.wait({ timeout: Time:asNs(0) })
+  stdo.line("{falta == nil} {plazo}")
+  puerta.v.set(true)
+  puerta.v.wakeAll()
+  a, ea := otra.v.wait()
+  if ea != nil { raise ea }
+  b, eb := s.v.wait({ timeout: Time:asNs(0) })
+  if eb != nil { raise eb }
+  stdo.line("{a == b} {b.v[0]}")
+}

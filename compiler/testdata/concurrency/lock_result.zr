@@ -1,13 +1,13 @@
 primero(r: Ref<i32>): i32 {
-  lock r.read { return r.read.v }
+  lock r.read { return r.read.v } // WARNING: se ignora un Result
   return 0
 }
 
 main() {
   r := Ref:new(7)
   stdo.line(primero(r))
-  lock r.write { raise "fallo" } rescue(e) {
-    lock r.read { stdo.line(r.read.v) }
+  lock r.write { raise "fallo" } rescue(e) { // WARNING: se ignora un Result
+    lock r.read { stdo.line(r.read.v) } // WARNING: se ignora un Result
   }
   v := vref r
   n, err := lock#suma(r.write): i32 {
@@ -17,7 +17,7 @@ main() {
     return#suma r.write.v
   }
   if err == nil { stdo.line(n) }
-  lock r.read {
+  lock r.read { // WARNING: se ignora un Result
     _, fallo := lock r.write { r.write.v = 0; return 1 }
     if fallo != nil { stdo.line("sin escritura") }
     stdo.line(r.read.v)

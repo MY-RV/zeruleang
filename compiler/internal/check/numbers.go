@@ -107,7 +107,7 @@ func (c *checker) numericMismatch(p syntax.Pos, message string, x, y ir.Expr) {
 	}
 }
 func (c *checker) numberAs(e *syntax.AsExpr, target ir.Type) ir.Expr {
-	x := c.readShared(c.expr(e.X, ir.Invalid), e.X.ExprPos())
+	x := c.expr(e.X, ir.Invalid)
 	from := x.Type()
 	if from == ir.Invalid {
 		return bad

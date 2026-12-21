@@ -565,16 +565,16 @@ fn first<T: ::std::clone::Clone + 'static + Send + Sync>(items: &[&T]) -> T {
 }
 
 fn invoke(output: &(impl Fn(&[i32]) -> () + Send + Sync)) {
-    { let __zr_callable_0 = &(output); let __zr_variadic_5: i32 = 12; let __zr_variadic_6: i32 = 13; let __zr_tmp_1: &[i32] = &[__zr_variadic_5, __zr_variadic_6]; (__zr_callable_0)(__zr_tmp_1) };
+    { let __zr_callable_0 = &(output); let __zr_variadic_87: i32 = 12; let __zr_variadic_88: i32 = 13; let __zr_tmp_1: &[i32] = &[__zr_variadic_87, __zr_variadic_88]; (__zr_callable_0)(__zr_tmp_1) };
 }
 
 fn invokeText(output: &(impl Fn(&[&str]) -> () + Send + Sync)) {
-    { let __zr_callable_2 = &(output); let __zr_variadic_8: &str = "ref-a"; let __zr_variadic_9: &str = "ref-b"; let __zr_tmp_3: &[&str] = &[__zr_variadic_8, __zr_variadic_9]; (__zr_callable_2)(__zr_tmp_3) };
+    { let __zr_callable_2 = &(output); let __zr_variadic_90: &str = "ref-a"; let __zr_variadic_91: &str = "ref-b"; let __zr_tmp_3: &[&str] = &[__zr_variadic_90, __zr_variadic_91]; (__zr_callable_2)(__zr_tmp_3) };
 }
 
 fn genericReference<T: ::std::clone::Clone + 'static + Send + Sync + ::std::fmt::Display>(value: &T) {
     let output: ::std::boxed::Box<dyn Fn(&[&T]) -> () + Send + Sync + '_> = ::std::boxed::Box::new(__zr_variadic_ref_11::<T>);
-    { let __zr_callable_4 = &(output); let __zr_variadic_12: &T = value; let __zr_tmp_5: &[&T] = &[__zr_variadic_12]; (__zr_callable_4)(__zr_tmp_5) };
+    { let __zr_callable_4 = &(output); let __zr_variadic_93: &T = value; let __zr_tmp_5: &[&T] = &[__zr_variadic_93]; (__zr_callable_4)(__zr_tmp_5) };
 }
 
 fn length<T: ::std::clone::Clone + 'static + Send + Sync>(items: &[&T]) -> usize {
@@ -583,12 +583,12 @@ fn length<T: ::std::clone::Clone + 'static + Send + Sync>(items: &[&T]) -> usize
 
 fn nestedReference<T: ::std::clone::Clone + 'static + Send + Sync>(value: &[T]) -> usize {
     let output: ::std::boxed::Box<dyn Fn(&[&[T]]) -> usize + Send + Sync + '_> = ::std::boxed::Box::new(__zr_variadic_ref_15::<T>);
-    return { let __zr_callable_6 = &(output); let __zr_variadic_16: &[T] = value; let __zr_tmp_7: &[&[T]] = &[__zr_variadic_16]; (__zr_callable_6)(__zr_tmp_7) };
+    return { let __zr_callable_6 = &(output); let __zr_variadic_96: &[T] = value; let __zr_tmp_7: &[&[T]] = &[__zr_variadic_96]; (__zr_callable_6)(__zr_tmp_7) };
 }
 
 fn tupleReference<T: ::std::clone::Clone + 'static + Send + Sync>(value: &(T, i32)) -> usize {
     let output: ::std::boxed::Box<dyn Fn(&[&(T, i32)]) -> usize + Send + Sync + '_> = ::std::boxed::Box::new(__zr_variadic_ref_18::<T>);
-    return { let __zr_callable_8 = &(output); let __zr_variadic_19: &(T, i32) = value; let __zr_tmp_9: &[&(T, i32)] = &[__zr_variadic_19]; (__zr_callable_8)(__zr_tmp_9) };
+    return { let __zr_callable_8 = &(output); let __zr_variadic_98: &(T, i32) = value; let __zr_tmp_9: &[&(T, i32)] = &[__zr_variadic_98]; (__zr_callable_8)(__zr_tmp_9) };
 }
 
 async fn wait(items: &[&str]) -> usize {
@@ -607,19 +607,19 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
     show::<i32>(&[]);
-    { let __zr_variadic_24: &i32 = &(1); let __zr_variadic_25: &i32 = &(2); let __zr_tmp_11: &[&i32] = &[__zr_variadic_24, __zr_variadic_25]; show::<i32>(__zr_tmp_11) };
-    { let __zr_variadic_26: &String = &(("a").to_string()); let __zr_variadic_27: &String = &(("b").to_string()); let __zr_tmp_12: &[&String] = &[__zr_variadic_26, __zr_variadic_27]; show::<String>(__zr_tmp_12) };
+    { let __zr_variadic_103: &i32 = &(1); let __zr_variadic_104: &i32 = &(2); let __zr_tmp_11: &[&i32] = &[__zr_variadic_103, __zr_variadic_104]; show::<i32>(__zr_tmp_11) };
+    { let __zr_variadic_105: &String = &(("a").to_string()); let __zr_variadic_106: &String = &(("b").to_string()); let __zr_tmp_12: &[&String] = &[__zr_variadic_105, __zr_variadic_106]; show::<String>(__zr_tmp_12) };
     let xs: Vec<i32> = vec![3, 4];
-    { let __zr_variadic_28: &[i32] = &(xs); let __zr_tmp_15: &[&i32] = &({ let mut __zr_tmp_13: ::std::vec::Vec<&i32> = ::std::vec::Vec::new(); for __zr_tmp_14 in (__zr_variadic_28).iter() { __zr_tmp_13.push(__zr_tmp_14); } __zr_tmp_13 })[..]; show::<i32>(__zr_tmp_15) };
-    { let __zr_variadic_29: &i32 = &(5); let __zr_variadic_30: &[i32] = &(xs); let __zr_variadic_31: &i32 = &(6); let __zr_tmp_18: &[&i32] = &({ let mut __zr_tmp_16: ::std::vec::Vec<&i32> = ::std::vec::Vec::new(); __zr_tmp_16.push(__zr_variadic_29); for __zr_tmp_17 in (__zr_variadic_30).iter() { __zr_tmp_16.push(__zr_tmp_17); } __zr_tmp_16.push(__zr_variadic_31); __zr_tmp_16 })[..]; show::<i32>(__zr_tmp_18) };
-    println!("{}", { let __zr_variadic_32: &i32 = &(7); let __zr_variadic_33: &i32 = &(8); let __zr_tmp_19: &[&i32] = &[__zr_variadic_32, __zr_variadic_33]; first::<i32>(__zr_tmp_19) });
+    { let __zr_variadic_107: &[i32] = &(xs); let __zr_tmp_15: &[&i32] = &({ let mut __zr_tmp_13: ::std::vec::Vec<&i32> = ::std::vec::Vec::new(); for __zr_tmp_14 in (__zr_variadic_107).iter() { __zr_tmp_13.push(__zr_tmp_14); } __zr_tmp_13 })[..]; show::<i32>(__zr_tmp_15) };
+    { let __zr_variadic_108: &i32 = &(5); let __zr_variadic_109: &[i32] = &(xs); let __zr_variadic_110: &i32 = &(6); let __zr_tmp_18: &[&i32] = &({ let mut __zr_tmp_16: ::std::vec::Vec<&i32> = ::std::vec::Vec::new(); __zr_tmp_16.push(__zr_variadic_108); for __zr_tmp_17 in (__zr_variadic_109).iter() { __zr_tmp_16.push(__zr_tmp_17); } __zr_tmp_16.push(__zr_variadic_110); __zr_tmp_16 })[..]; show::<i32>(__zr_tmp_18) };
+    println!("{}", { let __zr_variadic_111: &i32 = &(7); let __zr_variadic_112: &i32 = &(8); let __zr_tmp_19: &[&i32] = &[__zr_variadic_111, __zr_variadic_112]; first::<i32>(__zr_tmp_19) });
     let logger: Logger = Logger { id: 9 };
-    { let __zr_receiver_20 = &logger; let __zr_variadic_34: &str = "c"; let __zr_variadic_35: &str = "d"; let __zr_tmp_21: &[&str] = &[__zr_variadic_34, __zr_variadic_35]; __zr_receiver_20.log(__zr_tmp_21) };
+    { let __zr_receiver_20 = &logger; let __zr_variadic_113: &str = "c"; let __zr_variadic_114: &str = "d"; let __zr_tmp_21: &[&str] = &[__zr_variadic_113, __zr_variadic_114]; __zr_receiver_20.log(__zr_tmp_21) };
     let count: ::std::boxed::Box<dyn Fn(&[i32]) -> usize + Send + Sync + '_> = (::std::boxed::Box::new(move |items: &[i32]| ((items).len())) as ::std::boxed::Box<dyn Fn(&[i32]) -> usize + Send + Sync>);
     println!("{}", (count)(&[]));
-    println!("{}", { let __zr_callable_22 = &(count); let __zr_variadic_36: i32 = 1; let __zr_variadic_37: &[i32] = &(xs); let __zr_variadic_38: i32 = 2; let __zr_tmp_25: &[i32] = &({ let mut __zr_tmp_23: ::std::vec::Vec<i32> = ::std::vec::Vec::new(); __zr_tmp_23.push(__zr_variadic_36); for __zr_tmp_24 in (__zr_variadic_37).iter() { __zr_tmp_23.push(*__zr_tmp_24); } __zr_tmp_23.push(__zr_variadic_38); __zr_tmp_23 })[..]; (__zr_callable_22)(__zr_tmp_25) });
+    println!("{}", { let __zr_callable_22 = &(count); let __zr_variadic_115: i32 = 1; let __zr_variadic_116: &[i32] = &(xs); let __zr_variadic_117: i32 = 2; let __zr_tmp_25: &[i32] = &({ let mut __zr_tmp_23: ::std::vec::Vec<i32> = ::std::vec::Vec::new(); __zr_tmp_23.push(__zr_variadic_115); for __zr_tmp_24 in (__zr_variadic_116).iter() { __zr_tmp_23.push(*__zr_tmp_24); } __zr_tmp_23.push(__zr_variadic_117); __zr_tmp_23 })[..]; (__zr_callable_22)(__zr_tmp_25) });
     let output: ::std::boxed::Box<dyn Fn(&[i32]) -> () + Send + Sync + '_> = (::std::boxed::Box::new(__zr_variadic_ref_39) as ::std::boxed::Box<dyn Fn(&[i32]) -> () + Send + Sync>);
-    { let __zr_callable_26 = &(output); let __zr_variadic_40: i32 = 10; let __zr_variadic_41: i32 = 11; let __zr_tmp_27: &[i32] = &[__zr_variadic_40, __zr_variadic_41]; (__zr_callable_26)(__zr_tmp_27) };
+    { let __zr_callable_26 = &(output); let __zr_variadic_118: i32 = 10; let __zr_variadic_119: i32 = 11; let __zr_tmp_27: &[i32] = &[__zr_variadic_118, __zr_variadic_119]; (__zr_callable_26)(__zr_tmp_27) };
     invoke(&(output));
     let textOutput: ::std::boxed::Box<dyn Fn(&[&str]) -> () + Send + Sync + '_> = (::std::boxed::Box::new(__zr_variadic_ref_42) as ::std::boxed::Box<dyn Fn(&[&str]) -> () + Send + Sync>);
     invokeText(&(textOutput));
@@ -632,7 +632,7 @@ async fn zr_main() {
             println!("{}", item);
         }
     });
-    { let __zr_callable_28 = &(display); let __zr_variadic_45: &str = "arrow"; let __zr_variadic_46: &[String] = &(vec![String::from("spread")]); let __zr_tmp_31: &[&str] = &({ let mut __zr_tmp_29: ::std::vec::Vec<&str> = ::std::vec::Vec::new(); __zr_tmp_29.push(__zr_variadic_45); for __zr_tmp_30 in (__zr_variadic_46).iter() { __zr_tmp_29.push(__zr_tmp_30.as_str()); } __zr_tmp_29 })[..]; (__zr_callable_28)(__zr_tmp_31) };
+    { let __zr_callable_28 = &(display); let __zr_variadic_122: &str = "arrow"; let __zr_variadic_123: &[String] = &(vec![String::from("spread")]); let __zr_tmp_31: &[&str] = &({ let mut __zr_tmp_29: ::std::vec::Vec<&str> = ::std::vec::Vec::new(); __zr_tmp_29.push(__zr_variadic_122); for __zr_tmp_30 in (__zr_variadic_123).iter() { __zr_tmp_29.push(__zr_tmp_30.as_str()); } __zr_tmp_29 })[..]; (__zr_callable_28)(__zr_tmp_31) };
     let mut total: i32 = 0;
     let mut accumulate: ::std::boxed::Box<dyn FnMut(&[i32]) -> i32 + Send + Sync + '_> = ::std::boxed::Box::new(|items: &[i32]| {
         for item in (items).iter() {
@@ -640,20 +640,20 @@ async fn zr_main() {
         }
         return total;
     });
-    println!("{}", { let __zr_callable_32 = &mut (accumulate); let __zr_variadic_49: i32 = 1; let __zr_variadic_50: i32 = 2; let __zr_tmp_33: &[i32] = &[__zr_variadic_49, __zr_variadic_50]; (__zr_callable_32)(__zr_tmp_33) });
-    println!("{}", { let __zr_callable_34 = &mut (accumulate); let __zr_variadic_51: &[i32] = &(xs); let __zr_variadic_52: i32 = 5; let __zr_tmp_37: &[i32] = &({ let mut __zr_tmp_35: ::std::vec::Vec<i32> = ::std::vec::Vec::new(); for __zr_tmp_36 in (__zr_variadic_51).iter() { __zr_tmp_35.push(*__zr_tmp_36); } __zr_tmp_35.push(__zr_variadic_52); __zr_tmp_35 })[..]; (__zr_callable_34)(__zr_tmp_37) });
+    println!("{}", { let __zr_callable_32 = &mut (accumulate); let __zr_variadic_126: i32 = 1; let __zr_variadic_127: i32 = 2; let __zr_tmp_33: &[i32] = &[__zr_variadic_126, __zr_variadic_127]; (__zr_callable_32)(__zr_tmp_33) });
+    println!("{}", { let __zr_callable_34 = &mut (accumulate); let __zr_variadic_128: &[i32] = &(xs); let __zr_variadic_129: i32 = 5; let __zr_tmp_37: &[i32] = &({ let mut __zr_tmp_35: ::std::vec::Vec<i32> = ::std::vec::Vec::new(); for __zr_tmp_36 in (__zr_variadic_128).iter() { __zr_tmp_35.push(*__zr_tmp_36); } __zr_tmp_35.push(__zr_variadic_129); __zr_tmp_35 })[..]; (__zr_callable_34)(__zr_tmp_37) });
     let owned: String = String::from("consumed");
     let consume: ::std::boxed::Box<dyn FnOnce(&[i32]) -> String + Send + Sync + '_> = (::std::boxed::Box::new(move |items: &[i32]| {
         println!("{}", ((items).len()));
         return owned;
     }) as ::std::boxed::Box<dyn FnOnce(&[i32]) -> String + Send + Sync>);
-    println!("{}", { let __zr_callable_38 = (consume); let __zr_variadic_54: i32 = 1; let __zr_variadic_55: i32 = 2; let __zr_tmp_39: &[i32] = &[__zr_variadic_54, __zr_variadic_55]; (__zr_callable_38)(__zr_tmp_39) });
+    println!("{}", { let __zr_callable_38 = (consume); let __zr_variadic_131: i32 = 1; let __zr_variadic_132: i32 = 2; let __zr_tmp_39: &[i32] = &[__zr_variadic_131, __zr_variadic_132]; (__zr_callable_38)(__zr_tmp_39) });
     let launched: crate::zr_rt::Task<usize> = {
         let mut __zr_capture_40 = count;
         let mut __zr_capture_41 = xs;
         crate::zr_rt::launch_task!(move || async move {
             '__zr_blk_42: {
-                break '__zr_blk_42 ({ let __zr_callable_43 = &(__zr_capture_40); let __zr_variadic_58: i32 = 1; let __zr_variadic_59: &[i32] = &(__zr_capture_41); let __zr_variadic_60: i32 = 2; let __zr_tmp_46: &[i32] = &({ let mut __zr_tmp_44: ::std::vec::Vec<i32> = ::std::vec::Vec::new(); __zr_tmp_44.push(__zr_variadic_58); for __zr_tmp_45 in (__zr_variadic_59).iter() { __zr_tmp_44.push(*__zr_tmp_45); } __zr_tmp_44.push(__zr_variadic_60); __zr_tmp_44 })[..]; (__zr_callable_43)(__zr_tmp_46) });
+                break '__zr_blk_42 ({ let __zr_callable_43 = &(__zr_capture_40); let __zr_variadic_135: i32 = 1; let __zr_variadic_136: &[i32] = &(__zr_capture_41); let __zr_variadic_137: i32 = 2; let __zr_tmp_46: &[i32] = &({ let mut __zr_tmp_44: ::std::vec::Vec<i32> = ::std::vec::Vec::new(); __zr_tmp_44.push(__zr_variadic_135); for __zr_tmp_45 in (__zr_variadic_136).iter() { __zr_tmp_44.push(*__zr_tmp_45); } __zr_tmp_44.push(__zr_variadic_137); __zr_tmp_44 })[..]; (__zr_callable_43)(__zr_tmp_46) });
             }
         })
     };
@@ -662,7 +662,7 @@ async fn zr_main() {
     let threaded: crate::zr_rt::Task<i32> = {
         crate::zr_rt::thread(move || async move {
             '__zr_blk_49: {
-                break '__zr_blk_49 ({ let __zr_variadic_63: &i32 = &(9); let __zr_variadic_64: &i32 = &(10); let __zr_tmp_50: &[&i32] = &[__zr_variadic_63, __zr_variadic_64]; first::<i32>(__zr_tmp_50) });
+                break '__zr_blk_49 ({ let __zr_variadic_140: &i32 = &(9); let __zr_variadic_141: &i32 = &(10); let __zr_tmp_50: &[&i32] = &[__zr_variadic_140, __zr_variadic_141]; first::<i32>(__zr_tmp_50) });
             }
         })
     };
@@ -688,13 +688,13 @@ async fn zr_main() {
         let mut __zr_capture_57 = finish;
         crate::zr_rt::launch_task!(move || async move {
             '__zr_blk_58: {
-                break '__zr_blk_58 ({ let __zr_callable_59 = (__zr_capture_57); let __zr_variadic_70: i32 = 1; let __zr_tmp_60: &[i32] = &[__zr_variadic_70]; (__zr_callable_59)(__zr_tmp_60) });
+                break '__zr_blk_58 ({ let __zr_callable_59 = (__zr_capture_57); let __zr_variadic_147: i32 = 1; let __zr_tmp_60: &[i32] = &[__zr_variadic_147]; (__zr_callable_59)(__zr_tmp_60) });
             }
         })
     };
     let (taskValue, _taskErr) = (match (task).wait().await { ::std::result::Result::Ok(__zr_value_61) => (Some(__zr_value_61), None), ::std::result::Result::Err(__zr_error_62) => (None, Some(__zr_error_62)) });
     println!("{}", (taskValue).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{}", { let __zr_variadic_71: &str = "wait"; let __zr_variadic_72: &str = "done"; let __zr_tmp_63: &[&str] = &[__zr_variadic_71, __zr_variadic_72]; ::std::boxed::Box::pin(wait(__zr_tmp_63)).await });
+    println!("{}", { let __zr_variadic_148: &str = "wait"; let __zr_variadic_149: &str = "done"; let __zr_tmp_63: &[&str] = &[__zr_variadic_148, __zr_variadic_149]; ::std::boxed::Box::pin(wait(__zr_tmp_63)).await });
 }
 
 pub(crate) fn __zr_variadic_ref_11<T: ::std::clone::Clone + 'static + Send + Sync + ::std::fmt::Display>(items: &[&T]) {

@@ -27,9 +27,9 @@ main() {
   runes := c.rune()
   c.push("x") // ERROR: tiene un préstamo activo de un iterador
   for r in runes { stdo.write(r) }
-  shared := ref("abc")
-  sharedView := shared.trim() // ERROR: una vista de texto compartido necesita lock
-  sharedRunes := shared.rune() // ERROR: una vista de texto compartido necesita lock
+  shared := Ref:new("abc")
+  sharedView := shared.read.v.trim() // ERROR: requiere lock
+  sharedRunes := shared.read.v.rune() // ERROR: requiere lock
   texts := ["abc"]
   texts[0..1][0].push("x") // ERROR: es una vista
   source := "abc"

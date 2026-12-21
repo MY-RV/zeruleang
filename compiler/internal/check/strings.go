@@ -36,7 +36,7 @@ func (c *checker) textConvert(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 		c.errf(call.Pos, "%s pide %d argumento", sel.Name, len(method.params))
 		return bad
 	}
-	x := c.readShared(c.expr(call.Args[0], ir.Invalid), call.Args[0].ExprPos())
+	x := c.expr(call.Args[0], ir.Invalid)
 	target := c.textNamespaceType(sel.Name, x.Type())
 	if sel.Name == "repair" {
 		if target == ir.Invalid {
@@ -54,7 +54,7 @@ func (c *checker) textConvert(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 	return &ir.StringCall{X: x, Name: "convert", T: target}
 }
 func (c *checker) textAs(e *syntax.AsExpr, target ir.Type) ir.Expr {
-	x := c.readShared(c.expr(e.X, ir.Invalid), e.X.ExprPos())
+	x := c.expr(e.X, ir.Invalid)
 	unit, name := ir.U8, "fromBytes"
 	switch target {
 	case ir.Utf16:
@@ -89,7 +89,7 @@ func (c *checker) textCapability(x ir.Expr, p syntax.Pos) bool {
 		c.errf(p, "es una vista; usa &text o *text")
 		return false
 	}
-	if view, _ := c.viewOf(x); view != nil {
+	if view, _ := c.viewOf(x); view != nil && !lockedPlace(x) {
 		c.errf(p, "es una vista; usa &text o *text")
 		return false
 	}
@@ -100,7 +100,7 @@ func (c *checker) textCapability(x ir.Expr, p syntax.Pos) bool {
 	return true
 }
 func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
-	x := c.readShared(c.expr(sel.X, ir.Invalid), sel.Pos)
+	x := c.expr(sel.X, ir.Invalid)
 	if hint := oldTextNames[sel.Name]; hint != "" {
 		c.errf(sel.Pos, "usa %s", hint)
 		return bad
@@ -149,7 +149,7 @@ func (c *checker) stringCallResolved(e *syntax.Call, sel *syntax.Selector, x ir.
 			if isTextLiteral(a) {
 				want = raw
 			}
-			v := c.readShared(c.expr(a, want), a.ExprPos())
+			v := c.expr(a, want)
 			argArray, isArray := v.Type().(*ir.Array)
 			if v.Type() != raw && !(isArray && argArray.Elem == array.Elem) {
 				if v.Type() != ir.Invalid {

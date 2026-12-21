@@ -18,7 +18,7 @@ main() {
   c := clone r
   tarea := async sumar(a)
   fibra := fiber {
-    lock b.write {
+    lock b.write { // WARNING: se ignora un Result
       b.write.v += 1
       intento := lock b.read { stdo.line("no entra") }
       if intento == nil { raise "reentrada" }
@@ -26,7 +26,7 @@ main() {
   }
   hilo := thread sumar(c)
   sumar(r)
-  lock r.read {
+  lock r.read { // WARNING: se ignora un Result
     async {} rescue(e) { stdo.line(e) }
   }
   err := tarea.wait()
@@ -38,31 +38,32 @@ main() {
   stdo.line(leer(r))
   consultar := leer
   stdo.line(consultar(r))
-  lock r.read { stdo.line(r.read.v) }
+  lock r.read { stdo.line(r.read.v) } // WARNING: se ignora un Result
 
-  // La primera fibra conserva x esperando y. El callback que pide x
-  // debe seguir atendiendo la fibra en este mismo hilo.
+  // La primera fibra bloquea este hilo con x en la mano hasta que titular
+  // suelta y. Nadie espera a otra tarea desde dentro de un lock.
   x := Ref:new(1)
   y := Ref:new(0)
   paso := IRef:new(Atomic<i32>:new(0))
   aviso := clone paso
   libre := clone y
   titular := thread {
-    lock libre.write {
+    _ := lock libre.write {
       aviso.v.set(1)
       for aviso.v.get() == 1 {}
     }
   }
   for paso.v.get() == 0 {}
   copia := clone x
+  suelta := clone paso
   primera := fiber {
-    lock copia.write {
-      lock y.read { copia.write.v += 1 }
+    _ := lock copia.write {
+      suelta.v.set(2)
+      _ := lock y.read { copia.write.v += 1 }
     }
   }
   segunda := fiber {}
   _ := segunda.wait()
-  paso.v.set(2)
   stdo.line(consultar(x))
   _ := primera.wait()
   _ := titular.wait()

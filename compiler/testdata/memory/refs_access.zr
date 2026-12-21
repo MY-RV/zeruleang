@@ -8,42 +8,57 @@ struct Counter { n: i32 }
 &Counter.add(n: i32) { this.n += n }
 Counter.get(): i32 { return this.n }
 echo(n: i32): i32 { return n }
+readLease(lease: Ref<Lease>): i32 {
+  lock(lease.read:{v}) { return v.get() } // WARNING: se ignora un Result
+  return 0
+}
 main() {
- r := ref(State { n: 2, items: [3] }, { autolock: true })
- r.n += r.n
- r.items[0] += r.items[0]
- stdo.line("{r.n} {r.items[0] + r.items[0]}")
- snapshot := r.n
- t := async echo(snapshot)
- r.n = 9
- tValue, _tErr := t.wait()
- stdo.line(tValue)
- stdo.line(r.n)
- c := ref(Counter { n: 0 })
- lock(c) { defer { c.add(2) }; c.add(1) }
- stdo.line(c.get())
- for i in 0..4 { lock(c) { c.add(1); if i == 1 { break } } }
- lock(c) c.add(10)
- stdo.line(c.get())
- lock(c) { c.add(1); raise "fallo" } rescue(e) { stdo.line(e) }
- lock(c) c.add(2)
- stdo.line(c.get())
- leases := ref(Leases { items: [Lease { id: 1 }] })
- stdo.line(leases.items.len())
- stdo.line(leases.items[0].id + leases.items[0].id)
- inspect(leases.items)
- { copied := clone leases.items; stdo.line(copied.len()) }
- stdo.line("read done")
- numbers := ref([1])
- lock(numbers) { numbers.push(2); numbers[0] += 3 }
- stdo.line(numbers.len())
- stdo.line(numbers[0] + numbers[1])
- taskKey := ref(Lease { id: 7 })
- work := thread { stdo.line(taskKey.id); stdo.line("task") }
- work.wait()
- stdo.line("task done")
- callKey := ref(Lease { id: 8 })
- call := thread callKey.get()
- callValue, _callErr := call.wait()
- stdo.line(callValue)
+  r := Ref:new(State { n: 2, items: [3] })
+  lock(r.write:{v}) { // WARNING: se ignora un Result
+    v.n += v.n
+    v.items[0] += v.items[0]
+    stdo.line("{v.n} {v.items[0] + v.items[0]}")
+  }
+  snapshot, snapshotErr := lock(r.read:{v}) { return v.n }
+  if snapshotErr != nil { raise snapshotErr }
+  n := snapshot ?? 0
+  t := async echo(n)
+  lock(r.write:{v}) { v.n = 9 } // WARNING: se ignora un Result
+  tValue, _tErr := t.wait()
+  stdo.line(tValue)
+  lock(r.read:{v}) { stdo.line(v.n) } // WARNING: se ignora un Result
+  c := Ref:new(Counter { n: 0 })
+  lock(c.write:{v}) { defer v.add(2); v.add(1) } // WARNING: se ignora un Result
+  lock(c.read:{v}) { stdo.line(v.get()) } // WARNING: se ignora un Result
+  for i in 0..4 { lock(c.write:{v}) { v.add(1); if i == 1 { break } } } // WARNING: se ignora un Result
+  lock(c.write:{v}) v.add(10) // WARNING: se ignora un Result
+  lock(c.read:{v}) { stdo.line(v.get()) } // WARNING: se ignora un Result
+  lock(c.write:{v}) { v.add(1); raise "fallo" } rescue(e) { stdo.line(e) } // WARNING: se ignora un Result
+  lock(c.write:{v}) v.add(2) // WARNING: se ignora un Result
+  lock(c.read:{v}) { stdo.line(v.get()) } // WARNING: se ignora un Result
+  leases := Ref:new(Leases { items: [Lease { id: 1 }] })
+  lock(leases.read:{v}) { // WARNING: se ignora un Result
+    stdo.line(v.items.len())
+    stdo.line(v.items[0].id + v.items[0].id)
+    inspect(v.items)
+    { copied := clone v.items; stdo.line(copied.len()) }
+  }
+  stdo.line("read done")
+  numbers := Ref:new([1])
+  lock(numbers.write:{v}) { v.push(2); v[0] += 3 } // WARNING: se ignora un Result
+  lock(numbers.read:{v}) { // WARNING: se ignora un Result
+    stdo.line(v.len())
+    stdo.line(v[0] + v[1])
+  }
+  taskKey := Ref:new(Lease { id: 7 })
+  work := thread {
+    lock(taskKey.read:{v}) { stdo.line(v.id) } // WARNING: se ignora un Result
+    stdo.line("task")
+  }
+  work.wait() // WARNING: se ignora un Result
+  stdo.line("task done")
+  callKey := Ref:new(Lease { id: 8 })
+  call := thread readLease(callKey)
+  callValue, _callErr := call.wait()
+  stdo.line(callValue)
 }

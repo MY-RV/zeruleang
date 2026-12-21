@@ -8,7 +8,7 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-// Moving a receipt or taking another handle with ref(t) preserves task identity.
+// Mover el dueño de una tarea ordinaria conserva la identidad de su entrega.
 type taskReceipt struct {
 	origin ir.Expr
 	place  fieldPlace
@@ -135,9 +135,7 @@ func receiptPlace(x ir.Expr) fieldPlace {
 	switch x.(type) {
 	case *ir.VarRef, *ir.FieldRef, *ir.Unwrap:
 		if v, path := place(x); v != nil && !strings.Contains(path, "[]") {
-			if _, shared := v.Type.(*ir.Ref); !shared {
-				return fieldPlace{v, path}
-			}
+			return fieldPlace{v, path}
 		}
 	}
 	return fieldPlace{}
@@ -179,7 +177,7 @@ func (c *checker) bindTaskReceipts(target, value ir.Expr) {
 			bindings[to] = c.st.receipts(from)
 			return
 		}
-		if st, ok := t.(*ir.Struct); ok && !seen[st] {
+		if st, ok := t.(*ir.Struct); ok && !ir.IsHandleType(st) && !seen[st] {
 			seen[st] = true
 			defer delete(seen, st)
 			for _, field := range st.Fields {
@@ -217,6 +215,14 @@ func (c *checker) forgetTaskReceipts(x ir.Expr) {
 }
 
 func (c *checker) observeSingleResultTask(x ir.Expr, pos syntax.Pos, consumes bool) {
+	for _, receipt := range c.pendingTaskReceipts(x, pos) {
+		c.recordTaskWait(receipt, consumes)
+	}
+}
+
+// Envolver la tarea tampoco puede recuperar un resultado ya retirado.
+// La mera construcción de la manija no cuenta como una espera.
+func (c *checker) pendingTaskReceipts(x ir.Expr, pos syntax.Pos) []taskReceipt {
 	receipts := c.st.receipts(x)
 	for _, receipt := range receipts {
 		if c.st.waitedReceipts[receipt] {
@@ -224,9 +230,7 @@ func (c *checker) observeSingleResultTask(x ir.Expr, pos syntax.Pos, consumes bo
 			break
 		}
 	}
-	for _, receipt := range receipts {
-		c.recordTaskWait(receipt, consumes)
-	}
+	return receipts
 }
 
 func (c *checker) recordTaskWait(receipt taskReceipt, consumes bool) {
@@ -277,4 +281,19 @@ func (c *checker) taskParams(fn *ir.Func) map[int]bool {
 		fn = fn.Origin
 	}
 	return c.waitedTaskParams[fn]
+}
+
+func (c *checker) sharedResult(elem ir.Type) ir.Type {
+	if elem == ir.Void {
+		return ir.Void
+	}
+	return ir.Instantiate(c.namedStruct("IRef"), []ir.Type{elem})
+}
+
+// La espera por la vista atiende la tarea sin gastar una entrega. Propaga
+// ese efecto al parámetro para que el llamador sepa que alguien la espera.
+func (c *checker) observeSharedTask(x ir.Expr) {
+	if v := root(x); v != nil && !c.st.dead {
+		c.recordTaskWait(taskReceipt{place: fieldPlace{v: v}}, false)
+	}
 }

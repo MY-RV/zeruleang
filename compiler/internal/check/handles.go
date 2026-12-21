@@ -5,6 +5,58 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
+func (c *checker) handleComparison(op string, x, y ir.Expr, p syntax.Pos) ir.Expr {
+	left, right := ir.HandleName(x.Type()), ir.HandleName(y.Type())
+	if left == "" && right == "" {
+		return nil
+	}
+	if op == "===" {
+		if x.Type() != y.Type() {
+			c.errf(p, "=== necesita manijas del mismo tipo; llegaron %s y %s", x.Type(), y.Type())
+			return bad
+		}
+	} else if !compatibleHandleBoxes(x.Type(), y.Type(), left, right) {
+		c.errf(p, "no se comparan %s y %s con %s", x.Type(), y.Type(), op)
+		return bad
+	}
+	return &ir.Binary{Op: op, X: x, Y: y, T: ir.Bool}
+}
+
+func compatibleHandleBoxes(x, y ir.Type, left, right string) bool {
+	if left == "" || right == "" || (left == "RefLock") != (right == "RefLock") {
+		return false
+	}
+	a, b := x.(*ir.Struct).Args[0], y.(*ir.Struct).Args[0]
+	if left == "RefLock" {
+		a, b = ir.ProjectedType(a), ir.ProjectedType(b)
+	}
+	return a == b
+}
+
+func cloneHandle(x ir.Expr) ir.Expr {
+	// La promoción del contexto va por fuera de la copia de la manija.
+	switch x := x.(type) {
+	case *ir.Some:
+		if cloned := cloneHandle(x.X); cloned != nil {
+			return &ir.Some{X: cloned}
+		}
+	case *ir.UnionValue:
+		if x.X != nil {
+			if cloned := cloneHandle(x.X); cloned != nil {
+				return &ir.UnionValue{Union: x.Union, Index: x.Index, X: cloned}
+			}
+		}
+	case *ir.InterfaceValue:
+		if cloned := cloneHandle(x.X); cloned != nil {
+			return &ir.InterfaceValue{Interface: x.Interface, X: cloned}
+		}
+	}
+	if ir.IsHandleType(x.Type()) {
+		return &ir.Clone{X: x}
+	}
+	return nil
+}
+
 // El tipo pertenece al preludio. Solo la construcción y los permisos
 // necesitan reglas que no tiene un struct ordinario.
 func (c *checker) handleOwner(sel *syntax.Selector) (*ir.Struct, []*syntax.TypeExpr) {
@@ -57,7 +109,25 @@ func (c *checker) handleCall(call *syntax.Call, base *ir.Struct, args []*syntax.
 		elem = source
 	} else {
 		arg := call.Args[0]
+		if call.RefWord && c.legacyAutolock(arg) {
+			return bad
+		}
 		x = c.expr(arg, elem)
+		if call.RefWord {
+			switch ir.HandleName(x.Type()) {
+			case "Ref":
+				return &ir.Clone{X: x}
+			case "IRef", "VRef":
+				c.errf(call.Pos, "ref no acepta %s; usa clone para pedir otra manija de la misma clase", x.Type())
+				return bad
+			}
+		}
+		if base.Name == "Ref" && !c.checkRefValue(x.Type(), call.Pos) {
+			return bad
+		}
+		if task, ok := x.Type().(*ir.Async); ok && !c.st.dead && !ir.RepeatableTaskResult(task.Elem) {
+			c.pendingTaskReceipts(x, call.Pos)
+		}
 		if x.Type() == ir.Invalid {
 			return bad
 		}
@@ -69,10 +139,6 @@ func (c *checker) handleCall(call *syntax.Call, base *ir.Struct, args []*syntax.
 			c.errf(call.Pos, "%s:new necesita un valor propio", base.Name)
 			return bad
 		}
-		if elem.Kind() == ir.KAsync {
-			c.errf(call.Pos, "todavía no: compartir una tarea con %s:new", base.Name)
-			return bad
-		}
 		if ir.IsOwned(x.Type()) {
 			v := root(x)
 			view, _ := c.viewOf(x)
@@ -81,7 +147,11 @@ func (c *checker) handleCall(call *syntax.Call, base *ir.Struct, args []*syntax.
 				return bad
 			}
 		}
-		x = c.consume(x, transferPurpose{kind: moveRef, name: base.Name + ":new"}, arg.ExprPos())
+		name := base.Name + ":new"
+		if call.RefWord {
+			name = "ref"
+		}
+		x = c.consume(x, transferPurpose{kind: moveRef, name: name}, arg.ExprPos())
 	}
 	return &ir.HandleNew{X: x, T: ir.Instantiate(base, []ir.Type{elem})}
 }

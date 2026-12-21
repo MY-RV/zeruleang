@@ -6,8 +6,8 @@ main() {
   a := Ref:new(Datos { n: 1, xs: [2] })
   b := Ref:new(Datos { n: 3, xs: [4] })
   lock a {} // ERROR: lock necesita una portilla
-  lock(a.read, b.read) {} // ERROR: todavía no: lock con varios destinos
-  lock(a.read:{v}) {
+  lock(a.read, b.read) { b.read.v.n += 1 } // ERROR: permiso de lectura // WARNING: se ignora un Result
+  lock(a.read:{v}) { // WARNING: se ignora un Result
     v.n = 5 // ERROR: permiso de lectura
     v.xs.push(3) // ERROR: permiso de lectura
     a.read.v.cambiar() // ERROR: permiso de lectura
@@ -17,10 +17,10 @@ main() {
   }
   stdo.line(v.n) // ERROR: v no existe
   stdo.line(a.read.v.n) // ERROR: el campo v de RefLock requiere lock
-  lock(a.read:{v: dato}) { raise "fallo" } rescue(e) {
+  lock(a.read:{v: dato}) { raise "fallo" } rescue(e) { // WARNING: se ignora un Result
     stdo.line(dato.n) // ERROR: dato no existe
     stdo.line(a.read.v.n) // ERROR: el campo v de RefLock requiere lock
   }
   n := Ref:new(1)
-  lock n.read { n.read.v = 2 } // ERROR: permiso de lectura
+  lock n.read { n.read.v = 2 } // ERROR: permiso de lectura // WARNING: se ignora un Result
 }

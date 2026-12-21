@@ -2,7 +2,7 @@ main() {
   one := async {
     value, err := checked {
       gate := async { return 1 }
-      gate.wait()
+      gate.wait() // WARNING: se ignora un Result
       zero := 0
       return 1 / zero
     }
@@ -11,7 +11,7 @@ main() {
   }
   two := async {
     gate := async { return 2 }
-    gate.wait()
+    gate.wait() // WARNING: se ignora un Result
     raise "otra tarea"
   } rescue(e) { return 20 }
   oneValue, _oneErr := one.wait()

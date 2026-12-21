@@ -1,0 +1,59 @@
+import { Atomic } from "zr:sync"
+
+struct Dato { contador: Atomic<i32> }
+Dato.[dispose]() { stdo.line("fin {contador.get()}") }
+
+esperar(s: IRef<Async<Dato>>, listos: IRef<Atomic<i32>>): IRef<Dato> {
+  listos.v.add(1)
+  listos.v.wakeAll()
+  valor, err := s.v.wait()
+  if err != nil { raise err }
+  return valor
+}
+
+compartir() {
+  puerta := iref Atomic<bool>:new(false)
+  aviso := clone puerta
+  t := async {
+    aviso.v.waitWhileEq(false)
+    stdo.line("una ejecución")
+    return Dato { contador: Atomic<i32>:new(40) }
+  }
+  s := iref t
+  a := clone s
+  b := clone s
+  listos := iref Atomic<i32>:new(0)
+  uno := clone listos
+  dos := clone listos
+  primero := async esperar(a, uno)
+  segundo := thread esperar(b, dos)
+  listos.v.waitWhileEq(0)
+  listos.v.waitWhileEq(1)
+  puerta.v.set(true)
+  puerta.v.wakeAll()
+  x, ex := primero.wait()
+  if ex != nil { raise ex }
+  y, ey := segundo.wait()
+  if ey != nil { raise ey }
+  x.v.contador.add(2)
+  z, ez := s.v.wait()
+  if ez != nil { raise ez }
+  stdo.line("{x == y} {y == z} {z.v.contador.get()}")
+}
+
+main() {
+  compartir()
+  // Una entrega primitiva ordinaria acredita que ya terminó antes de envolverla.
+  t := async { return 7 }
+  n, err := t.wait()
+  if err != nil { raise err }
+  m, err2 := t.wait()
+  if err2 != nil { raise err2 }
+  s := IRef:new(t)
+  a, ea := s.v.wait()
+  if ea != nil { raise ea }
+  vista := s.v
+  b, eb := vista.wait()
+  if eb != nil { raise eb }
+  stdo.line("{n} {m} {a.v} {b.v} {a == b}")
+}

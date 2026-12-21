@@ -55,6 +55,7 @@ const (
 	FALSE
 	NIL
 	CLONE
+	REF
 	IREF
 	VREF
 	PUB
@@ -135,7 +136,7 @@ var keywords = map[string]Kind{
 	"struct": STRUCT, "enum": ENUM, "match": MATCH,
 	"if": IF, "elif": ELIF, "else": ELSE, "for": FOR, "in": IN,
 	"return": RETURN, "break": BREAK, "continue": CONTINUE,
-	"true": TRUE, "false": FALSE, "nil": NIL, "clone": CLONE, "iref": IREF, "vref": VREF,
+	"true": TRUE, "false": FALSE, "nil": NIL, "clone": CLONE, "ref": REF, "iref": IREF, "vref": VREF,
 	"extend": EXTEND, "import": IMPORT, "from": FROM, "as": AS, "export": EXPORT,
 	"pub": PUB, "prv": PRV, "loc": LOC, "itn": ITN,
 }

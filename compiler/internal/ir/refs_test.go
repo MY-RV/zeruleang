@@ -2,13 +2,39 @@ package ir
 
 import "testing"
 
+func TestSameSharedKeyPortilla(t *testing.T) {
+	root, another := &Var{Name: "caja"}, &Var{Name: "caja"}
+	read, write := &Field{Name: "read"}, &Field{Name: "write"}
+	port := func(v *Var, field *Field) Expr {
+		return &FieldRef{X: &VarRef{Var: v}, Field: field}
+	}
+	for _, tc := range []struct {
+		name string
+		b    Expr
+		want bool
+	}{
+		{"misma portilla", port(root, read), true},
+		{"otro permiso de la misma manija", port(root, write), false},
+		{"otra manija del mismo nombre", port(another, read), false},
+	} {
+		a := port(root, read)
+		if SameSharedKey(a, tc.b) != tc.want || SameSharedKey(tc.b, a) != tc.want {
+			t.Errorf("%s: se esperaba %t en ambos sentidos", tc.name, tc.want)
+		}
+	}
+}
+
 func TestSameSharedKeyStoragePaths(t *testing.T) {
 	root := &Var{Name: "state"}
 	other := &Var{Name: "state"}
 	left, right := &Field{Name: "left"}, &Field{Name: "right"}
 	key := &Field{Name: "key"}
 	path := func(v *Var, fields ...*Field) Expr {
-		return &SharedAccess{Key: &VarRef{Var: v}, Fields: fields}
+		var x Expr = &VarRef{Var: v}
+		for _, f := range fields {
+			x = &FieldRef{X: x, Field: f}
+		}
+		return x
 	}
 	nested := path(root, left, key)
 	field := &FieldRef{X: &VarRef{Var: root}, Field: key}
@@ -25,43 +51,10 @@ func TestSameSharedKeyStoragePaths(t *testing.T) {
 		{"parent", nested, path(root, left), false},
 		{"same field", field, &FieldRef{X: &VarRef{Var: root}, Field: key}, true},
 		{"different owner", field, &FieldRef{X: &VarRef{Var: other}, Field: key}, false},
-		{"key and contents", field, &SharedAccess{Key: field}, false},
+		{"key and contents", field, &FieldRef{X: field, Field: &Field{Name: "v"}}, false},
 	} {
 		if SameSharedKey(tc.a, tc.b) != tc.want || SameSharedKey(tc.b, tc.a) != tc.want {
 			t.Errorf("%s: expected SameSharedKey to be %t in both directions", tc.name, tc.want)
-		}
-	}
-}
-
-func TestSharedRelation(t *testing.T) {
-	root := &VarRef{Var: &Var{Name: "state"}}
-	left, right := &Field{Name: "left"}, &Field{Name: "right"}
-	leaf := &Field{Name: "leaf"}
-	access := func(key Expr, fields ...*Field) *SharedAccess {
-		return &SharedAccess{Key: key, Fields: fields}
-	}
-	piece := access(root, left)
-	child := access(root, left, leaf)
-	for _, tc := range []struct {
-		name             string
-		a, b             *SharedAccess
-		want             AccessRelation
-		covers, overlaps bool
-	}{
-		{"whole", access(root), access(root), SharedEqual, true, true},
-		{"same piece", piece, access(&VarRef{Var: root.Var}, left), SharedEqual, true, true},
-		{"whole covers child", access(root), child, SharedAncestor, true, true},
-		{"parent", piece, child, SharedAncestor, true, true},
-		{"child", child, piece, SharedDescendant, false, true},
-		{"siblings", child, access(root, right, leaf), SharedIndependent, false, false},
-		{"different field with same name", piece, access(root, &Field{Name: "left"}), SharedIndependent, false, false},
-		{"different key with same name", piece, access(&VarRef{Var: &Var{Name: "state"}}, left), SharedIndependent, false, false},
-		{"key and contents", piece, access(piece), SharedIndependent, false, false},
-		{"nested key", access(piece), access(access(root, left), leaf), SharedAncestor, true, true},
-	} {
-		got := SharedRelation(tc.a, tc.b)
-		if got != tc.want || got.Covers() != tc.covers || got.Overlaps() != tc.overlaps {
-			t.Errorf("%s: got relation %d, covers %t, overlaps %t", tc.name, got, got.Covers(), got.Overlaps())
 		}
 	}
 }

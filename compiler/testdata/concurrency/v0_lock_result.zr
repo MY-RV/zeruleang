@@ -1,20 +1,20 @@
-early(key: ref i32): i32 {
-  lock(key) { return 7 }
+early(key: Ref<i32>): i32 {
+  lock(key.read) { return 7 } // WARNING: se ignora un Result
   return 0
 }
 
 main() {
-  values := ref([1])
-  err := lock(values) { values.push(2) }
+  values := Ref:new([1])
+  err := lock(values.write:{v}) { v.push(2) }
   if err == nil { stdo.line("listo") }
-  _, otherErr := lock(values) { values.push(3) }
+  _, otherErr := lock(values.write:{v}) { v.push(3) }
   if otherErr == nil { stdo.line("otra vez") }
-  n, lengthErr := lock(values) { return values.len() }
+  n, lengthErr := lock(values.read:{v}) { return v.len() }
   if lengthErr == nil { stdo.line(n + 1) }
-  key := ref(1)
+  key := Ref:new(1)
   stdo.line(early(key))
   value: i32 = 0
-  lock(key) { value = 1 }
+  lock(key.read) { value = 1 } // WARNING: se ignora un Result
   stdo.line(value)
   task := async {}
   taskErr := task.wait()

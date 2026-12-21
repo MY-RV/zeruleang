@@ -16,7 +16,7 @@ main() {
   prestada.orden("e")
   stdo.line(q.ver())
 
-  compartida := ref(q, { autolock: true })
-  compartida.orden("f").orden("g")
-  stdo.line(q.ver())
+  compartida := Ref:new(q)
+  lock(compartida.write:{v}) { v.orden("f").orden("g") } // WARNING: se ignora un Result
+  lock(compartida.read:{v}) { stdo.line(v.ver()) } // WARNING: se ignora un Result
 }

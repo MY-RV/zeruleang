@@ -1,0 +1,21 @@
+main() {
+  r := ref 1
+  s := ref 2
+  _ := lock(r.read, { entry: "ahora" }) {} // ERROR: entry de lock necesita
+  _ := lock(r.read, { poisoned: "ignore" }) {} // ERROR: poisoned de lock necesita
+  _ := lock(r.read, { entry: nil }) {} // ERROR: entry de lock no admite nil
+  _ := lock(r.read, { poisoned: nil }) {} // ERROR: poisoned de lock no admite nil
+  _ := lock(r.read, { entry: "default", entry: "immediate" }) {} // ERROR: campo entry repetido
+  _ := lock(r.read, { token: nil, token: nil }) {} // ERROR: campo token repetido
+  _ := lock(r.read, { timeout: 0 }) {} // ERROR: opción desconocida timeout
+  tarea := async {}
+  _ := lock(r.read, { entry: tarea }) {} // ERROR: entry de lock necesita Async:until directamente
+  _ := tarea.wait()
+  _ := lock(r.read, s.write, { entry: "default" }) {} // ERROR: con varios destinos
+  mal := ({ entry: "inmediato" })
+  _ := lock(r.read, mal) {} // ERROR: entry de lock necesita
+  cambia := ({ entry: "default" })
+  cambia.entry = "ayer"
+  _ := lock(r.read, cambia) {} // ERROR: entry de lock necesita
+  _ := lock(mal, r.write) {} // ERROR: las opciones de lock van al final
+}

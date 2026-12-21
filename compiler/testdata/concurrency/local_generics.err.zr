@@ -18,15 +18,15 @@ keep<T>(value: *T): T => value
 main() {
   erased: Runner = Caja<Local> { item: Local { n: 1 } }
   fromMethod := erased.run()
-  fromMethod.wait()
+  fromMethod.wait() // WARNING: se ignora un Result
 
   value: Readable = Local { n: 2 }
   stored: (*Readable) => Async<Readable> = launch
   fromStored := stored(value)
-  fromStored.wait()
+  fromStored.wait() // WARNING: se ignora un Result
 
   original: Readable = Local { n: 3 }
   copied := keep(keep(original))
   fromNested := thread copied.read() // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
-  fromNested.wait()
+  fromNested.wait() // WARNING: se ignora un Result
 }

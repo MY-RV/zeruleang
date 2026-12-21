@@ -1,15 +1,20 @@
-struct State { a: i32; b: i32 }
+a := 0
+b := 0
 
 main() {
-  p := ref(State { a: 0, b: 0 })
-  lock p { p.a += 1 }
-  lock (p.a, p.b) { p.a += 2; p.b += 0x4 }
-  lock((p.a, p.b), {}) { p.a += 8; p.b += 16 }
+  lock @a { a += 1 } // WARNING: se ignora un Result
+  lock (@a, @b) { a += 2; b += 0x4 } // WARNING: se ignora un Result
+  lock((@a, @b), {}) { a += 8; b += 16 } // WARNING: se ignora un Result
 
   options := ({})
-  lock(p.a, options) { p.a += 32 }
-  lock(p.b) stdo.line(p.b)
-  n, err := lock#total(p): i32 { return#total p.a + p.b }
+  lock(@a, options) { a += 32 } // WARNING: se ignora un Result
+  lock(@b) stdo.line(b) // WARNING: se ignora un Result
+  n, err := lock#total((@a, @b)): i32 { return#total a + b }
   if err != nil { raise err }
   stdo.line(n)
+
+  r := ref 7
+  s := ref 2
+  lock((r.write:{v: x}, s.read:{v: y}, @a), options) { x += y } // WARNING: se ignora un Result
+  lock (r.read, s.read) stdo.line(r.read.v + s.read.v) // WARNING: se ignora un Result
 }

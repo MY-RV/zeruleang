@@ -98,9 +98,6 @@ func (e *emitter) timeSupport() {
 	if e.usesTime {
 		for _, typ := range []*ir.TimeType{ir.Time, ir.Instant, ir.DateTime} {
 			e.runtimeLines(strings.ReplaceAll(timeValueRuntime, "$TYPE", typ.String()))
-			if e.usesRefs {
-				e.line("impl SharedValue for %s { type Storage = Leaf<Self>; }", typ)
-			}
 		}
 	}
 	if e.usesMonotonic || e.usesAsyncSleep || e.usesTimedWait || e.usesUntil {
@@ -321,6 +318,12 @@ impl<T> Drop for TimedListener<'_, T> {
 }
 impl<T> Task<T> {
     pub(crate) async fn wait_timeout(&self, duration: Time, extract: fn(&mut Option<T>) -> Option<T>) -> Result<T, $ERROR> {
+        self.timed_result(duration, |state| match state.value.as_mut()? {
+            Ok(value) => Some(extract(value).ok_or_else(|| $ERROR::from("el resultado de la tarea ya fue retirado".to_owned()))),
+            Err(error) => Some(Err(error.clone())),
+        }).await
+    }
+    async fn timed_result<U>(&self, duration: Time, mut deliver: impl FnMut(&mut State<T>) -> Option<Result<U, $ERROR>>) -> Result<U, $ERROR> {
         let mut timer = Timer::new(duration);
         let mut listener = TimedListener { task: self, wake: None };
         ::std::future::poll_fn(|cx| {
@@ -329,11 +332,7 @@ impl<T> Task<T> {
             // Waking the caller can lag both events. Check which came first
             // before extracting the value, including an immediate deadline.
             if state.finished_at <= timer.at {
-                match &mut state.value {
-                    Some(Ok(value)) => return Poll::Ready(extract(value).ok_or_else(|| $ERROR::from("el resultado de la tarea ya fue retirado".to_owned()))),
-                    Some(Err(error)) => return Poll::Ready(Err(error.clone())),
-                    None => {}
-                }
+                if let Some(result) = deliver(&mut state) { return Poll::Ready(result); }
             }
             if Pin::new(&mut timer).poll(cx).is_ready() { return Poll::Ready(Err(timeout_error())); }
             listener.listen(&mut state, cx);

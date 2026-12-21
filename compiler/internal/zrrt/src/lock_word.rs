@@ -10,13 +10,14 @@ pub enum Mode {
 }
 
 const WRITER: u64 = 1;
-// El bit 1 queda reservado para la marca de envenenamiento.
+const POISONED: u64 = 2;
 const PARKED: u64 = 4;
 const READER_ONE: u64 = 1 << 3;
 const READER_MASK: u64 = ((1 << 17) - 1) << 3;
 // Escritores que esperan. Un lector nuevo les cede el turno.
 const QUEUED_ONE: u64 = 1 << 20;
-const QUEUED_MASK: u64 = ((1 << 12) - 1) << 20;
+const QUEUED_MASK: u64 = ((1 << 11) - 1) << 20;
+const WATCHED: u64 = 1 << 31;
 const VERSION_ONE: u64 = 1 << 32;
 
 #[repr(transparent)]
@@ -46,7 +47,7 @@ impl Drop for Queued<'_> {
         // Si se va el último sin haber entrado, nadie más despertaría a los
         // lectores que le cedieron el turno.
         if old & QUEUED_MASK == QUEUED_ONE && old & PARKED != 0 && old & WRITER == 0 {
-            lock::wake_all(word);
+            lock::wake_available(word);
         }
     }
 }
@@ -92,6 +93,31 @@ impl LockWord {
         !available(self.0.fetch_or(PARKED, Relaxed), mode, waited)
     }
 
+    pub(crate) fn poisoned(&self) -> bool {
+        self.0.load(Acquire) & POISONED != 0
+    }
+
+    #[cfg(test)]
+    pub(crate) fn poison(&self) {
+        self.0.fetch_or(POISONED, Release);
+    }
+
+    pub(crate) fn version(&self) -> u64 {
+        self.0.load(Acquire) / VERSION_ONE
+    }
+
+    // Después del registro: una escritura anterior ya dejó su versión y
+    // una posterior encontrará WATCHED, incluso si antes sale un lector.
+    pub(crate) fn watch(&self) -> u64 {
+        self.0.fetch_or(WATCHED, Acquire) / VERSION_ONE
+    }
+
+    // Solo el dueño exclusivo puede descartar una escritura. Con WRITER
+    // no hay lectores, así que su contador está libre hasta la suelta.
+    pub(crate) fn discard_write(&self) {
+        self.0.fetch_or(READER_ONE, Relaxed);
+    }
+
     pub(crate) fn release(&self, mode: Mode) {
         // Despertar al último lector o al salir del límite del contador.
         let notify = |bits: u64| {
@@ -100,7 +126,8 @@ impl LockWord {
         let mut old = self.0.load(Relaxed);
         loop {
             let next = match mode {
-                Mode::Write => (old & !WRITER).wrapping_add(VERSION_ONE),
+                Mode::Write if old & READER_ONE != 0 => old & !(WRITER | READER_ONE),
+                Mode::Write => (old & !(WRITER | WATCHED)).wrapping_add(VERSION_ONE),
                 Mode::Read => old - READER_ONE,
             };
             let next = if notify(old) { next & !PARKED } else { next };
@@ -109,10 +136,12 @@ impl LockWord {
                 Err(current) => old = current,
             }
         }
-        if notify(old) && old & PARKED != 0 {
+        if mode == Mode::Write && old & READER_ONE == 0 && old & WATCHED != 0 {
+            lock::wake_all(self);
+        } else if notify(old) && old & PARKED != 0 {
             // Una misma cola reúne lectores y escritores. Un aviso individual
             // podría elegir al escritor cuando solo cabe otro lector.
-            lock::wake_all(self);
+            lock::wake_available(self);
         }
     }
 }

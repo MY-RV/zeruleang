@@ -1,0 +1,28 @@
+struct Lease { name: text; fails: bool }
+Lease.[dispose]() {
+  stdo.line("drop {name}")
+  if fails { raise "falló la limpieza" }
+}
+
+deliver(r: *Ref<Lease>) {
+  lock(r.read:{v}) { stdo.line("entrega {v.name}") } // WARNING: se ignora un Result
+}
+
+main() {
+  {
+    original := Ref:new(Lease { name: "último", fails: false })
+    another := clone original
+    deliver(original)
+    stdo.line("queda una manija")
+    lock(another.read:{v}) { stdo.line(v.name) } // WARNING: se ignora un Result
+  }
+  stdo.line("caja liberada")
+  {
+    older := Ref:new(Lease { name: "anterior", fails: false })
+    last := Ref:new(Lease { name: "con fallo", fails: true })
+    stdo.line("sale del bloque")
+  } rescue(e) {
+    stdo.line(e)
+  }
+  stdo.line("sigue")
+}

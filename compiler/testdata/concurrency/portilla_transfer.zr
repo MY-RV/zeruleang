@@ -1,0 +1,26 @@
+struct Guarda<T> { portilla: T }
+
+entregar<T>(dato: *T): T => dato
+
+main() {
+  original := Ref:new(20)
+  guardada := Guarda { portilla: clone original.write }
+  lectores := [clone original.read]
+  caja := IRef:new(clone original.read)
+  tarea := async {
+    p := entregar(guardada.portilla)
+    lock(p:{v}) { v += 2 } // WARNING: se ignora un Result
+    lock(lectores[0]:{v}) { stdo.line(v) } // WARNING: se ignora un Result
+    lock(caja.v:{v}) { stdo.line(v) } // WARNING: se ignora un Result
+    return p
+  }
+  recibida, fallo := tarea.wait()
+  if fallo != nil { raise fallo }
+  lock(recibida:{v}) { v += 1 } // WARNING: se ignora un Result
+  lock(original.read:{v}) { stdo.line(v) } // WARNING: se ignora un Result
+
+  otra := thread Ref:new(19)
+  manija, err := otra.wait()
+  if err != nil { raise err }
+  lock(manija.read:{v}) { stdo.line(v) } // WARNING: se ignora un Result
+}

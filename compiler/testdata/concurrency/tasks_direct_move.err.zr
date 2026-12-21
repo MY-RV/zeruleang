@@ -6,16 +6,16 @@ main() {
   content := "owned"
   t := async read(content)
   stdo.line(content) // ERROR: content ya no tiene valor
-  t.wait()
+  t.wait() // WARNING: se ignora un Result
   bad := async(): i32 if true => 1 // ERROR: falta return // WARNING: tarea huérfana // WARNING: esta condición siempre se cumple
 }
 
 interface Textual { [text](): text }
 printBorrowed(value: Textual) {
  t := async stdo.line(value) // ERROR: la tarea no puede capturar el préstamo
- t.wait()
+ t.wait() // WARNING: se ignora un Result
 }
 printThread(value: *Textual) {
  t := thread stdo.line(value)
- t.wait()
+ t.wait() // WARNING: se ignora un Result
 }

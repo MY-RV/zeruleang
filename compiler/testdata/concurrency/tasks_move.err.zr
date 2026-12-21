@@ -2,14 +2,14 @@ borrowed(content: text) {
   t := async { stdo.line(content) } // ERROR: no puede capturar el préstamo content // WARNING: bloque innecesario: escribe async f(…) // WARNING: tarea huérfana
 }
 borrowedResult(t: Async<i32[]>) {
-  t.wait() // ERROR: wait() necesita el Async por valor
+  t.wait() // ERROR: wait() necesita el Async por valor // WARNING: se ignora un Result
 }
 main() {
   content := "dueño"
   t := async { return content }
   stdo.line(content) // ERROR: content ya no tiene valor
-  t.wait()
-  t.wait() // ERROR: ya no tiene valor
+  t.wait() // WARNING: se ignora un Result
+  t.wait() // ERROR: ya no tiene valor // WARNING: se ignora un Result
   value := "nested"
   outer := async { joined, joinErr := (async { return value }).wait(); if joinErr != nil { raise joinErr }; return joined } // WARNING: tarea huérfana
   stdo.line(value) // ERROR: value ya no tiene valor

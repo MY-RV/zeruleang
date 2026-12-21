@@ -1,112 +1,85 @@
 package ir
 
-import "slices"
-
-// Ref is an owning key. Accesses carry the content type, never the key type.
-type Ref struct {
-	Elem Type
-	Auto bool
-}
-
-func (*Ref) Kind() Kind       { return KRef }
-func (r *Ref) String() string { return "ref " + r.Elem.String() }
-
-var refs = map[struct {
-	T    Type
-	Auto bool
-}]*Ref{}
-
-func RefOf(t Type, auto bool) *Ref {
-	k := struct {
-		T    Type
-		Auto bool
-	}{t, auto}
-	if r := refs[k]; r != nil {
-		return r
+func (b *Binary) HandleComparison() bool {
+	switch b.Op {
+	case "==", "!=", "===":
+		return IsHandleType(b.X.Type()) && IsHandleType(b.Y.Type())
 	}
-	r := &Ref{t, auto}
-	refs[k] = r
-	return r
+	return false
 }
 
-type RefNew struct {
-	X      Expr
-	T      *Ref
-	Create bool
-}
-
-func (r *RefNew) Type() Type { return r.T }
-
-type SharedAccess struct {
-	Key       Expr
-	Fields    []*Field
-	T         Type
-	Line, Col int
-}
-
-func (r *SharedAccess) Type() Type { return r.T }
-
-// Un destino @global identifica el almacenamiento, no una llave ref del usuario.
-func (r *SharedAccess) Global() *Global {
-	if key, ok := r.Key.(*VarRef); ok {
-		return key.Var.Global
-	}
-	return nil
-}
-
-// AccessRelation describes the first access relative to the second.
-type AccessRelation uint8
-
-const (
-	SharedIndependent AccessRelation = iota
-	SharedEqual
-	SharedAncestor
-	SharedDescendant
-)
-
-func (r AccessRelation) Covers() bool   { return r == SharedEqual || r == SharedAncestor }
-func (r AccessRelation) Overlaps() bool { return r != SharedIndependent }
-
-// SharedRelation compares field identities under a stable key. Resolving
-// aliases, when appropriate, is the caller's responsibility.
-func SharedRelation(a, b *SharedAccess) AccessRelation {
-	if !SameSharedKey(a.Key, b.Key) {
-		return SharedIndependent
-	}
-	n := min(len(a.Fields), len(b.Fields))
-	if !slices.Equal(a.Fields[:n], b.Fields[:n]) {
-		return SharedIndependent
-	}
-	switch {
-	case len(a.Fields) < len(b.Fields):
-		return SharedAncestor
-	case len(a.Fields) > len(b.Fields):
-		return SharedDescendant
-	default:
-		return SharedEqual
-	}
-}
-
-type SharedAssign struct {
-	Target *SharedAccess
-	Op     string
-	Value  Expr
-}
-
-func (*SharedAssign) isStmt() {}
-
-// La portilla identifica la caja y su modo. Las proyecciones interiores
-// parten de Value, tanto por .v como por el nombre del desarme.
+// Cada destino conserva una sola expresión, en orden de evaluación.
+// En @lugar, Address conserva también el lugar que debe seguir vivo.
+// Global identifica la declaración completa, incluso para @alias.campo.
 type LockTarget struct {
-	Port          Expr
+	Port, Address Expr
+	Global        *Global
 	Value         *Var
 	Write, Frozen bool
+	Reentries     map[Expr]bool // usos del token que necesitan el dato sin préstamos
+}
+
+func (t *LockTarget) Expr() Expr {
+	if t.Port != nil {
+		return t.Port
+	}
+	return t.Address
+}
+
+// Para el permiso de .v importa la portilla exacta. Para detectar dos
+// escrituras, read y write de la misma manija designan una sola caja.
+func (t *LockTarget) SameDestination(other *LockTarget) bool {
+	if t.Global != nil || other.Global != nil {
+		return t.Global != nil && t.Global == other.Global
+	}
+	if t.Port != nil && other.Port != nil {
+		a, b := PortProjection(t.Port), PortProjection(other.Port)
+		if a != nil && b != nil {
+			return SameSharedKey(a.X, b.X)
+		}
+		return SameSharedKey(t.Port, other.Port)
+	}
+	a, direct := t.Address.(*Address)
+	b, also := other.Address.(*Address)
+	if direct && also {
+		return SameSharedKey(a.X, b.X)
+	}
+	return t.Address != nil && other.Address != nil && SameSharedKey(t.Address, other.Address)
+}
+
+// Es una capacidad opaca del runtime, sin operaciones de puntero crudo.
+var LockToken Type = &Basic{KLockToken, "@LockToken"}
+
+func IsLockToken(t Type) bool {
+	if o, ok := t.(*Optional); ok {
+		t = o.Elem
+	}
+	return t == LockToken
+}
+
+// A diferencia de TaskUntil, la condición se presta para cada intento.
+// El plazo se evalúa en la cabecera, antes de tomar los permisos.
+type LockUntil struct {
+	Condition, Timeout Expr
+	Line, Col          int
+}
+
+type LockOptions struct {
+	Until                    *LockUntil
+	Immediate, PoisonedError Expr // booleanos; nil representa false
+	Token                    Expr // @LockToken?; nil si no hay permiso de origen
+}
+
+func (opts LockOptions) AlwaysImmediate() bool {
+	flag, ok := opts.Immediate.(*Const)
+	return ok && flag.Text == "true"
 }
 
 type Lock struct {
-	Target    *LockTarget
+	Options   LockOptions
+	Token     *Var
+	Targets   []*LockTarget
 	Suspend   bool
-	Accesses  []*SharedAccess
 	Line, Col int
 	Body      *Block
 	T         Type
@@ -121,8 +94,7 @@ func (r *Lock) Type() Type {
 	return r.T
 }
 
-// SameSharedKey compares stable storage routes without equating a nested key with
-// the object containing that key. Locking a key field never locks its contents.
+// SameSharedKey compara las rutas estables de dos lugares.
 func SameSharedKey(a, b Expr) bool {
 	switch a := a.(type) {
 	case *VarRef:
@@ -140,9 +112,6 @@ func SameSharedKey(a, b Expr) bool {
 		i, left := a.At.(*Const)
 		j, right := b.At.(*Const)
 		return left && right && i.T == j.T && i.Text == j.Text
-	case *SharedAccess:
-		b, ok := b.(*SharedAccess)
-		return ok && SharedRelation(a, b) == SharedEqual
 	case *FieldRef:
 		b, ok := b.(*FieldRef)
 		return ok && a.Field == b.Field && SameSharedKey(a.X, b.X)

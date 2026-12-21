@@ -52,7 +52,6 @@ const (
 	movePreparedArgument
 	moveInvoke
 	moveRef
-	moveSharedPiece
 	moveWait
 	moveYield
 	moveYieldSource
@@ -135,8 +134,6 @@ func (to transferPurpose) destination() string {
 			return to.name
 		}
 		return "ref"
-	case moveSharedPiece:
-		return "la pieza compartida"
 	case moveWait:
 		return "wait()"
 	case moveYield:
@@ -220,7 +217,9 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 			delete(c.st.moved, vi.v)
 			return
 		}
-		if containsUninit(vi.v.Type) {
+		if vi.v.Type.Kind() == ir.KAsync {
+			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). Usa iref t para compartir la tarea", vi.v.Name, m.to.movedTo(), m.pos.Line)
+		} else if containsUninit(vi.v.Type) {
 			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). La reserva de mem.uninit no se puede clonar", vi.v.Name, m.to.movedTo(), m.pos.Line)
 		} else if containsOwner(vi.v.Type) {
 			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). El dueño de mem.create no se puede clonar", vi.v.Name, m.to.movedTo(), m.pos.Line)
@@ -246,8 +245,8 @@ func (c *checker) cloneTransfer(m movedAt, name string, p syntax.Pos) {
 	c.warnf(m.pos, "%s se clona en la línea %d porque se usa después (línea %d). Usa clone %s para pedir la copia explícitamente", name, m.pos.Line, p.Line, name)
 }
 func copyAdvice(t ir.Type) string {
-	if t.Kind() == ir.KAsync || t.Kind() == ir.KRef {
-		return "Usa ref para pedir otra referencia explícitamente"
+	if t.Kind() == ir.KAsync {
+		return "Usa iref t para compartir la tarea"
 	}
 	return "Usa clone para pedir la copia explícitamente"
 }
@@ -269,13 +268,9 @@ func requiresExplicitClone(t ir.Type) bool {
 
 // consume: guardar o devolver una variable dueña la mueve (x := y mueve).
 func (c *checker) consume(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
-	// Solo importa si el argumento completo es una llave. Los componentes
-	// y las capturas de arrows que escapan heredan la política de la llamada.
 	switch to.kind {
 	case moveArgument, moveCallArgument, moveDisposeArgument, moveInvokeArgument:
-		if _, key := x.Type().(*ir.Ref); !key {
-			to.policy = copyOnReuse
-		}
+		to.policy = copyOnReuse
 	}
 	return c.consumePart(x, to, p)
 }
@@ -288,6 +283,12 @@ func (c *checker) consumePart(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Ex
 	return c.consumeMemory(x, to, p)
 }
 func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
+	if containsToken(x.Type()) {
+		c.checkTokenTransfer(to, p)
+		if to.kind == moveBlock || to.kind == moveReturn {
+			return x
+		}
+	}
 	if len(c.ports) > 0 && ir.IsOwned(x.Type()) {
 		if _, loans := c.viewOf(x); lockedPlace(x) || hasLockLoan(loans) {
 			c.errf(p, "no se puede mover el valor prestado por lock; usa clone")
@@ -304,32 +305,8 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 	}
 	fixed := ir.IsFixedArray(x.Type())
 	strictValue := ir.ContainsOwned(x.Type(), requiresExplicitClone)
-	if fixed || strictValue {
+	if fixed || strictValue || ir.ContainsOwned(x.Type(), func(t ir.Type) bool { return t.Kind() == ir.KAsync }) {
 		to.policy = strictMove
-	}
-	if _, ok := x.(*ir.SharedAccess); ok {
-		if fixed {
-			c.errf(p, "el array fijo pertenece a un préstamo; usa clone para copiarlo")
-			return x
-		}
-		if strictValue {
-			c.errf(p, "no se puede mover %s desde una pieza compartida; usa clone para copiarlo", x.Type())
-			return x
-		}
-		if _, key := x.Type().(*ir.Ref); key && to.kind != moveTaskCapture {
-			c.errf(p, "para otra llave escribe ref(%s)", sharedName(x))
-		}
-		return &ir.Clone{X: x}
-	}
-	if _, ok := x.Type().(*ir.Ref); ok {
-		switch x.(type) {
-		case *ir.RefNew, *ir.Call, *ir.Invoke, *ir.Clone:
-			// A returned or materialized key is already a value of its own.
-		default:
-			if to.kind != moveTaskCapture {
-				c.errf(p, "para otra llave escribe ref(%s)", sharedName(x))
-			}
-		}
 	}
 	if to.escapes() || to.kind == moveBlock && len(c.ports) > 0 && x.Type().Kind() == ir.KFunction {
 		c.escapeClosure(x, to.policy, p)
@@ -391,6 +368,12 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		return &ir.Clone{X: x}
 	}
 	borrowed := v != nil && (v.Borrowed || v.Param && v.Mode != "*") || exclusiveResult(x) != nil || throughExclusive(x)
+	if _, generic := x.Type().(*ir.TypeParam); generic || ir.HandleName(x.Type()) == "RefLock" {
+		view, _ := c.viewOf(x)
+		if (borrowed || view != nil) && !c.checkPortLoanMove(x.Type(), p) {
+			return x
+		}
+	}
 	if strictValue {
 		view, _ := c.viewOf(x)
 		if borrowed || indexed(x) || view != nil || v != nil && (v.IsView || c.deferViews[v]) {

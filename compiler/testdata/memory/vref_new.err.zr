@@ -13,6 +13,6 @@ main() {
   escribir(v) // ERROR: esperaba Ref<i32>, llegó VRef<i32>
   congelar(v) // ERROR: esperaba IRef<i32>, llegó VRef<i32>
   c := VRef:new(v) // ERROR: VRef:new necesita un Ref o un IRef
-  d := ref(v) // ERROR: ref no acepta VRef
-  e := ref(i) // ERROR: ref no acepta IRef
+  d := ref v // ERROR: ref no acepta VRef
+  e := ref i // ERROR: ref no acepta IRef
 }

@@ -151,7 +151,7 @@ func (c *checker) arrayCapability(x ir.Expr, p syntax.Pos) bool {
 }
 
 func (c *checker) arrayCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
-	return c.arrayCallResolved(call, sel, c.readShared(c.expr(sel.X, ir.Invalid), sel.Pos))
+	return c.arrayCallResolved(call, sel, c.expr(sel.X, ir.Invalid))
 }
 func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x ir.Expr) ir.Expr {
 	a, ok := x.Type().(*ir.Array)
@@ -229,7 +229,7 @@ func (c *checker) fixedArrayCall(call *syntax.Call, sel *syntax.Selector, x ir.E
 		c.errf(sel.Pos, "%s necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield", name)
 		return bad
 	}
-	if (method.mode == "&" || method.result == nil) && !c.mutable(x, sel.Pos) {
+	if (method.mode == "&" || method.result == nil) && !c.mutablePlace(x, sel.Pos, "[]") {
 		return bad
 	}
 	defer c.hold(x)()
@@ -257,7 +257,7 @@ func (c *checker) fixedArrayCall(call *syntax.Call, sel *syntax.Selector, x ir.E
 
 func (c *checker) fixedArrayAs(e *syntax.AsExpr, target *ir.Array) ir.Expr {
 	source := ir.ArrayOf(target.Elem)
-	x := c.readShared(c.expr(e.X, source), e.X.ExprPos())
+	x := c.expr(e.X, source)
 	if x.Type() == ir.Invalid {
 		return bad
 	}
@@ -273,7 +273,7 @@ func (c *checker) fixedArrayAs(e *syntax.AsExpr, target *ir.Array) ir.Expr {
 }
 
 func (c *checker) iterableCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
-	return c.iterableCallResolved(call, sel, c.readShared(c.expr(sel.X, ir.Invalid), sel.Pos))
+	return c.iterableCallResolved(call, sel, c.expr(sel.X, ir.Invalid))
 }
 
 func (c *checker) sortOrder(elem ir.Type, pos syntax.Pos) (*ir.Func, bool) {
@@ -314,7 +314,7 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 			return bad
 		}
 		if x.Type().Kind() == ir.KArray {
-			if !c.mutable(x, sel.Pos) {
+			if !c.mutablePlace(x, sel.Pos, "[]") {
 				return bad
 			}
 			c.usePlace(x, call.Pos)

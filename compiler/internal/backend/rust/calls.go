@@ -10,9 +10,6 @@ import (
 
 // postfixBase mantiene juntas las expresiones que reciben un campo o método.
 func (e *emitter) postfixBase(x ir.Expr) string {
-	if a, ok := x.(*ir.SharedAccess); ok {
-		return e.sharedPlace(a, false)
-	}
 	code := e.expr(x, natural)
 	switch x.(type) {
 	case *ir.Cond, *ir.Binary, *ir.Unary, *ir.StructLit:
@@ -46,13 +43,6 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 	}
 	if p.Type == ir.UTF && p.Mode == "" && !p.Generic {
 		return e.utfView(x)
-	}
-	if sharedBase(x) != nil && p.Mode != "*" && (p.Generic || !ir.IsCopy(p.Type) || p.Type.Kind() == ir.KStruct) {
-		prefix := "&"
-		if p.Mode == "&" {
-			prefix = "&mut "
-		}
-		return prefix + e.readPlace(x)
 	}
 	if _, ok := p.Type.(*ir.Function); ok {
 		if p.CallbackPattern != nil {
@@ -144,6 +134,9 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 	}
 	if (ir.IsText(p.Type) || p.Type.Kind() == ir.KArray) && p.Mode == "" {
 		return e.expr(x, view)
+	}
+	if call, ok := x.(*ir.Invoke); ok && p.Mode == "" && call.T.ReturnBorrow != nil && !call.T.LendsCapture {
+		return e.expr(x, view) // ya es una vista: otro & no compila
 	}
 	prefix := "&"
 	if p.Mode == "&" {

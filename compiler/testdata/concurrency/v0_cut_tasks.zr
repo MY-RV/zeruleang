@@ -1,21 +1,24 @@
-struct Gate { ready: bool }
+import { Atomic } from "zr:sync"
+
 struct File { name: text }
 File.[dispose]() { stdo.line("dispose {name}") }
 
-pending(gate: *ref Gate) {
+pending(gate: *IRef<Atomic<bool>>) {
   file := File { name: "pendiente" }
   defer stdo.line("defer {file.name}")
-  lock(gate) { gate.ready = true }
-  for gate.ready {}
+  gate.v.set(true)
+  gate.v.wakeAll()
+  gate.v.waitWhileEq(true)
 }
 
 main() {
-  a := ref(Gate { ready: false })
-  b := ref(Gate { ready: false })
-  aa := ref(a)
-  bb := ref(b)
-  async pending(ref(aa)) // WARNING: tarea huérfana
-  thread pending(ref(bb)) // WARNING: tarea huérfana
-  for !a.ready || !b.ready {}
+  a := IRef:new(Atomic<bool>:new(false))
+  b := IRef:new(Atomic<bool>:new(false))
+  aa := clone a
+  bb := clone b
+  async pending(aa) // WARNING: tarea huérfana
+  thread pending(bb) // WARNING: tarea huérfana
+  a.v.waitWhileEq(false)
+  b.v.waitWhileEq(false)
   defer stdo.line("fin")
 }

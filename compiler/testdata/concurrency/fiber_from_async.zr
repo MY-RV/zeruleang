@@ -14,7 +14,7 @@ main() {
   madre := async {
     propio := Dato { n: 41 }
     hija := fiber {
-      Async:sleep(Time:asMs(1)).wait()
+      Async:sleep(Time:asMs(1)).wait() // WARNING: se ignora un Result
       return propio.n + 1
     }
     n, err := hija.wait()
@@ -52,7 +52,7 @@ main() {
   usada := async {
     dato := Dato { n: 10 }
     n := dato.n
-    Async:sleep(Time:asMs(1)).wait()
+    Async:sleep(Time:asMs(1)).wait() // WARNING: se ignora un Result
     return enviar(Dato { n: n })
   }
   final, errorUso := usada.wait()

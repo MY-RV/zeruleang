@@ -1,7 +1,7 @@
 struct Worker {}
 Worker.[text](): text {
   t := async { return 1 }
-  t.wait()
+  t.wait() // WARNING: se ignora un Result
   return "value"
 }
 

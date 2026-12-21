@@ -2,18 +2,18 @@ struct Contador { n: i32 }
 
 main() {
   r := Ref:new(Contador { n: 2 })
-  lock(r.write:{v: c}) {
+  lock(r.write:{v: c}) { // WARNING: se ignora un Result
     c.n += 3
     r.write.v.n += c.n
   }
   n, err := lock(r.read:{v}) { return v.n }
   if err == nil { stdo.line(n) }
-  lock(r.read:{v: dato}) stdo.line(dato.n)
+  lock(r.read:{v: dato}) stdo.line(dato.n) // WARNING: se ignora un Result
   otros := [Ref:new(3), Ref:new(4)]
-  lock otros[1].read { stdo.line(otros[1].read.v) }
+  lock otros[1].read { stdo.line(otros[1].read.v) } // WARNING: se ignora un Result
   opcional: i32? = 7
   caja := Ref:new(opcional)
-  lock(caja.read:{v}) {
+  lock(caja.read:{v}) { // WARNING: se ignora un Result
     if v != nil { stdo.line(caja.read.v + 1) }
   }
 }

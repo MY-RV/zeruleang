@@ -32,7 +32,7 @@ propia(c: *Caja<&Datos>) {
 
 capturar(c: *Caja<&Datos>) {
   tarea := async stdo.line(c.v.n) // ERROR: no se puede capturar Caja<&Datos> en la tarea
-  tarea.wait()
+  tarea.wait() // WARNING: se ignora un Result
 }
 
 main() {

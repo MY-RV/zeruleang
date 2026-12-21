@@ -1,38 +1,37 @@
-struct Counter { n: i32 }
-struct Gate { a: bool; b: bool }
+import { Atomic } from "zr:sync"
+
+cruzar(a: RefLock<&i32>, b: RefLock<&i32>, listos: IRef<Atomic<i32>>): i32 {
+  errores := 0
+  externo := lock a {
+    listos.v.add(1)
+    for listos.v.get() < 2 {}
+    interno := lock b { b.v += 1 }
+    if interno != nil {
+      _ := interno.errmsg()
+      errores += 1
+    }
+  }
+  if externo != nil { raise externo }
+  return errores
+}
+
 main() {
-  left := ref(Counter { n: 0 })
-  right := ref(Counter { n: 0 })
-  gate := ref(Gate { a: false, b: false }, { autolock: true })
-  la := ref(left); lb := ref(left)
-  ra := ref(right); rb := ref(right)
-  ga := ref(gate); gb := ref(gate)
-
-  a := thread {
-    failed := false
-    outer := lock(la) {
-      ga.a = true
-      for !ga.b {}
-      inner := lock(ra) { ra.n += 1 }
-      failed = inner != nil
-    } rescue(e) { raise e }
-    if outer != nil { raise outer }
-    return failed
+  a := ref 0
+  b := ref 0
+  listos := iref Atomic<i32>:new(0)
+  x := clone a.write
+  y := clone b.write
+  aviso := clone listos
+  uno := thread cruzar(x, y, aviso)
+  otroA := clone a.write
+  otroB := clone b.write
+  dos := thread cruzar(otroB, otroA, listos)
+  n, e1 := uno.wait()
+  if e1 != nil { raise e1 }
+  m, e2 := dos.wait()
+  if e2 != nil { raise e2 }
+  stdo.line(n + m)
+  lock a.read { // WARNING: se ignora un Result
+    lock b.read { stdo.line(a.read.v + b.read.v) } // WARNING: se ignora un Result
   }
-  b := thread {
-    failed := false
-    outer := lock(rb) {
-      gb.b = true
-      for !gb.a {}
-      inner := lock(lb) { lb.n += 1 }
-      failed = inner != nil
-    } rescue(e) { raise e }
-    if outer != nil { raise outer }
-    return failed
-  }
-
-  aFailed, aErr := a.wait()
-  bFailed, bErr := b.wait()
-  if aErr == nil && bErr == nil { stdo.line(aFailed != bFailed) }
-  stdo.line(left.n + right.n)
 }

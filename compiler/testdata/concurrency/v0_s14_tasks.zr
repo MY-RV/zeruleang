@@ -2,7 +2,7 @@ inspect(t: Async<i32>) {}
 value(): i32 { return 4 }
 main() {
  a := thread for n in [1, 2] if n > 1 => stdo.line(n)
- a.wait()
+ a.wait() // WARNING: se ignora un Result
  b := async for n in [1, 2] { if n > 1 { return n } }
  bValue, _bErr := b.wait()
  stdo.line(bValue)
@@ -19,20 +19,22 @@ main() {
  missingValue, _missingErr := missing.wait()
  stdo.line(missingValue)
  cloned := async value()
- receipt := ref(cloned)
- receipt.wait()
+ receipt := iref cloned
+ other := clone receipt
+ receipt.v.wait() // WARNING: se ignora un Result
+ other.v.wait() // WARNING: se ignora un Result
  inspect(async value()) // WARNING: tarea huérfana
  old := async value() // WARNING: tarea huérfana
  old = async value()
- old.wait()
+ old.wait() // WARNING: se ignora un Result
  original := async value()
  alias := original // WARNING: solo renombra original
- alias.wait()
+ alias.wait() // WARNING: se ignora un Result
  ignored := async value() // WARNING: tarea huérfana
  inspect(ignored)
  child := async value()
- parent := async { child.wait() }
- parent.wait()
+ parent := async { child.wait() } // WARNING: se ignora un Result
+ parent.wait() // WARNING: se ignora un Result
  handled := async value() rescue { return 0 }
  inspect(handled)
 }

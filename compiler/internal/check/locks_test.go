@@ -21,8 +21,9 @@ func TestFailedLockDoesNotRefineFlow(t *testing.T) {
 }
 main() { read(nil) }`)
 	_, got := CheckProgramWithPrelude([]*syntax.File{main}, prelude)
-	if len(got) != 1 || got[0].Severity == syntax.Warning || got[0].Pos.Line != 7 ||
-		got[0].Msg != "value puede estar vacío; revisa value != nil antes" {
-		t.Fatalf("expected an optional value error only after lock, got %v", got)
+	if len(got) != 2 || got[0].Severity != syntax.Warning || got[0].Pos.Line != 3 || got[0].Msg != "se ignora un Result; usa _ := para descartarlo" ||
+		got[1].Severity == syntax.Warning || got[1].Pos.Line != 7 ||
+		got[1].Msg != "value puede estar vacío; revisa value != nil antes" {
+		t.Fatalf("expected ignored Result warning and an optional value error only after lock, got %v", got)
 	}
 }

@@ -1,0 +1,32 @@
+import { Time } from "zr:time"
+
+esperar(a: Ref<i32>, b: Ref<i32>): i32 {
+  total, err := lock((a.write:{v: x}, b.read:{v: y}), {
+    entry: Async:until(() => x + y > 0, { timeout: Time:asSeconds(5) })
+  }) {
+    x += y
+    return x
+  }
+  if err != nil { raise err }
+  return total
+}
+
+probar(primero: bool) {
+  a := ref 0
+  b := ref 0
+  destino := primero ? clone a : clone b
+  // La fibra solo puede escribir cuando esperar ceda este mismo hilo.
+  escritor := fiber {
+    err := lock destino.write { destino.write.v = 3 }
+    if err != nil { raise err }
+  }
+  stdo.line(esperar(a, b))
+  fin := escritor.wait()
+  if fin != nil { raise fin }
+  _ := lock (a.read, b.read) { stdo.line(a.read.v + b.read.v) }
+}
+
+main() {
+  probar(true)
+  probar(false)
+}

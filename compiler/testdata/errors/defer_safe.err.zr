@@ -2,7 +2,7 @@ struct Counter { n: i32 }
 &Counter.inc() { n += 1 }
 main() {
  shared := Ref:new(Counter { n: 0 })
- lock(shared.write) {
+ lock(shared.write) { // WARNING: se ignora un Result
   defer# shared.write.v.inc() // ERROR: el préstamo de defer no puede sobrevivir al lock
  }
  { local := Counter { n: 1 }; defer# local.inc() } // ERROR: el préstamo mutable de local no llega

@@ -78,9 +78,9 @@ func TestZrrtMemory(t *testing.T) {
 func assertZrrtSources(t *testing.T, runner *Runner, dir string) {
 	t.Helper()
 	for _, name := range []string{
-		"Cargo.toml", "src/atomic.rs", "src/buffer.rs", "src/global.rs", "src/lib.rs",
+		"Cargo.toml", "src/atomic.rs", "src/buffer.rs", "src/global.rs", "src/group.rs", "src/lib.rs",
 		"src/lock.rs", "src/lock_word.rs", "src/owner.rs", "src/pointer.rs", "src/raw.rs",
-		"src/refs.rs", "src/task.rs", "src/wait.rs",
+		"src/refs.rs", "src/task.rs", "src/task/graph.rs", "src/wait.rs",
 	} {
 		want, err := zrrt.Files.ReadFile(name)
 		if err != nil {

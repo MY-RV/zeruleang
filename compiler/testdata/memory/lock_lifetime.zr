@@ -1,0 +1,13 @@
+struct Datos { xs: i32[], n: i32 }
+main() {
+  d := Datos { xs: [1, 2], n: 3 }
+  lock @d.xs[0] { // WARNING: se ignora un Result
+    d.xs[0] += d.n
+    d.n += 1
+    stdo.line(d.xs[0])
+  }
+  d.xs.push(5)
+  lock @d.n { d.xs.push(6) } // WARNING: se ignora un Result
+  stdo.line(d.xs.len())
+  d.xs.dispose()
+}

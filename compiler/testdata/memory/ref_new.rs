@@ -20,6 +20,6 @@ fn main() {
     let dato: Dato = Dato { nombre: String::from("zerulean") };
     let r: ::zrrt::refs::Ref<Dato> = ::zrrt::refs::Ref::__zr_new(dato);
     usar(&r);
-    usar(&r.clone());
+    usar(&<::zrrt::refs::Ref<Dato> as ::std::clone::Clone>::clone(&(r)));
     usar(&guardar::<Dato>(Dato { nombre: String::from("otro") }));
 }

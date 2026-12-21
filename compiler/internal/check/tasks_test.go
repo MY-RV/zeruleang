@@ -16,8 +16,8 @@ func TestTaskCallWarningScopes(t *testing.T) {
 		{"wait in rescue handles captured task", `value(): i32 { return 1 }
 main() {
  outer := async value()
- task := async value() rescue { outer.wait(); return 0 }
- task.wait()
+ task := async value() rescue { _ := outer.wait(); return 0 }
+ _ := task.wait()
 }`, 0},
 		{"stored task warns when nobody waits", `value(): i32 { return 1 }
 main() {
@@ -29,7 +29,7 @@ ready(): bool => true
 main() {
  outer := async value()
  task := async read(if ready() { n, err := outer.wait(); if err != nil { raise err }; return n } else => 0)
- task.wait()
+ _ := task.wait()
 }`, 0},
 		{"discarded task warns", `value(): i32 { return 1 }
 main() {

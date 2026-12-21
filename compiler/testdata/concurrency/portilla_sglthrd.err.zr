@@ -1,0 +1,53 @@
+#[sglthrd]
+struct Local { n: i32 }
+struct Guarda<T> { dato: T }
+struct Accion { leer: () => i32 }
+
+leer(x: Local): i32 => x.n
+consumir(p: *RefLock<Local>) {}
+
+crear(): Accion {
+  x := Local { n: 7 }
+  return Accion { leer: () => leer(x) }
+}
+
+main() {
+  r := Ref:new(Local { n: 42 })
+  caja := IRef:new(Guarda { dato: clone r.read })
+  t := thread { // ERROR: tipo Local marcado #[sglthrd]
+    lock(caja.v.dato:{v}) { stdo.line(v.n) } // WARNING: se ignora un Result
+  }
+  t.wait() // WARNING: se ignora un Result
+
+  otra := Ref:new(Guarda { dato: crear() })
+  p := clone otra.read
+  u := thread { // ERROR: captura x llega al tipo Local marcado #[sglthrd]
+    lock(p:{v}) { stdo.line(v.dato.leer()) } // WARNING: se ignora un Result
+  }
+  u.wait() // WARNING: se ignora un Result
+
+  exterior := Ref:new(Accion { leer: () => 0 })
+  lector := clone exterior.read
+  lock(exterior.write:{v}) { v.leer = crear().leer } // WARNING: se ignora un Result
+  modificado := thread { // ERROR: captura x llega al tipo Local marcado #[sglthrd]
+    lock(lector:{v}) { stdo.line(v.leer()) } // WARNING: se ignora un Result
+  }
+  modificado.wait() // WARNING: se ignora un Result
+
+  devuelta := thread { // ERROR: no se puede devolver IRef<Accion>
+    interna := Ref:new(IRef:new(crear()))
+    dato, err := lock(interna.read:{v}) { return clone v }
+    if err != nil { raise err }
+    return dato
+  }
+  devuelta.wait() // WARNING: se ignora un Result
+
+  a := async { // ERROR: no puede conservar portilla durante wait()
+    local := IRef:new(Local { n: 6 })
+    portilla := clone local.read
+    b := fiber {}
+    b.wait() // WARNING: se ignora un Result
+    consumir(portilla)
+  }
+  a.wait() // WARNING: se ignora un Result
+}

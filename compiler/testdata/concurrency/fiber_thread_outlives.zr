@@ -1,23 +1,23 @@
-import { Time } from "zr:time"
-
-struct Estado { abierto: bool; acabado: bool }
+import { Atomic } from "zr:sync"
 
 main() {
-  estado := ref(Estado { abierto: false, acabado: false }, { autolock: true })
-  otro := ref(estado)
+  abierto := IRef:new(Atomic<bool>:new(false))
+  acabado := IRef:new(Atomic<bool>:new(false))
+  abrir := clone abierto
+  terminar := clone acabado
   hilo := thread {
     fiber { // WARNING: tarea huérfana
-      for !otro.abierto {
-        Async:sleep(Time:asMs(1)).wait()
-      }
+      abrir.v.waitWhileEq(false)
       stdo.line("fibra terminada")
-      otro.acabado = true
+      terminar.v.set(true)
+      terminar.v.wakeAll()
     }
     return 42
   }
   n, err := hilo.wait()
   if err != nil { raise err }
   stdo.line(n)
-  estado.abierto = true
-  for !estado.acabado {}
+  abierto.v.set(true)
+  abierto.v.wakeAll()
+  acabado.v.waitWhileEq(false)
 }

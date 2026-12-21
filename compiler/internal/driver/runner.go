@@ -103,8 +103,16 @@ func (r *Runner) ExecCmd(ctx context.Context, env []string, bin string, args ...
 		return cmd
 	}
 	full := append([]string{"shell", "--workdir", filepath.Dir(bin), r.VM, "--", "env"}, env...)
+	if deadline, ok := ctx.Deadline(); ok {
+		// Cancelar aquí solo mata la conexión: el programa seguiría vivo en
+		// la VM y con la salida abierta. Que el plazo corra también allá.
+		left := max(time.Until(deadline), time.Millisecond).Seconds()
+		full = append(full, "timeout", "-s", "KILL", fmt.Sprintf("%.3f", left))
+	}
 	full = append(full, bin)
-	return exec.CommandContext(ctx, "limactl", append(full, args...)...)
+	cmd := exec.CommandContext(ctx, "limactl", append(full, args...)...)
+	cmd.WaitDelay = 5 * time.Second
+	return cmd
 }
 
 // Apply escribe archivos y borra otros, del lado donde corre cargo. Un archivo igual al que ya

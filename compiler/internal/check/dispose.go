@@ -18,7 +18,7 @@ func (c *checker) disposeReceiver(x ir.Expr, pos syntax.Pos, deferred bool) ir.E
 		}
 	}
 	v, _ := place(x)
-	if v != nil && (v.IsView || v.Borrowed || v.Param && v.Mode != "*" || indexed(x) || v.Type.Kind() == ir.KRef) {
+	if v != nil && (v.IsView || v.Borrowed || v.Param && v.Mode != "*" || indexed(x)) {
 		c.errf(pos, "dispose necesita el dueño; entrega el valor con * o sácalo de su contenedor")
 		return x
 	}
@@ -228,8 +228,6 @@ func (c *checker) recordPlaceCleanup(t ir.Type, pos syntax.Pos, place fieldPlace
 			}
 		case *ir.Result:
 			record(t.Elem, p)
-		case *ir.Ref:
-			record(t.Elem, fieldPlace{})
 		case *ir.Async:
 			record(t.Elem, fieldPlace{})
 		}

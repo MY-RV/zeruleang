@@ -162,7 +162,6 @@ type Param struct {
 // TypeExpr: [&|*]Tipo con sufijos [], [N] y ?.
 type TypeExpr struct {
 	RustPath string // Identity of an opaque type in an adapter signature.
-	Ref      *TypeExpr
 	Pointer  *TypeExpr
 	Function bool
 	Params   []*Param
@@ -369,9 +368,10 @@ type ArrayType struct {
 func (e *ArrayType) ExprPos() Pos { return e.Pos }
 
 type Call struct {
-	Pos  Pos
-	Fun  Expr
-	Args []Expr
+	RefWord bool // ref r duplica la manija, Ref:new(r) la guarda.
+	Pos     Pos
+	Fun     Expr
+	Args    []Expr
 }
 
 type StructLit struct {

@@ -11,7 +11,7 @@ fn original(r: &::zrrt::refs::Ref<i32>) {
     println!("original");
 }
 
-fn vista<T: ::std::clone::Clone + 'static>(r: &::zrrt::refs::Ref<T>) -> ::zrrt::refs::VRef<T> {
+fn vista<T: 'static>(r: &::zrrt::refs::Ref<T>) -> ::zrrt::refs::VRef<T> {
     return r.__zr_view();
 }
 

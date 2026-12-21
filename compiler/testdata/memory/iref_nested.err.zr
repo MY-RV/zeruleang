@@ -16,13 +16,13 @@ main() {
   i.v.lista[0].cambiar().cambiar() // ERROR: préstamo de lectura
   local := iref Local { n: 1 }
   t := thread stdo.line(local.v.n) // ERROR: marcado #[sglthrd]
-  t.wait()
+  t.wait() // WARNING: se ignora un Result
   r := Ref:new(ocultar())
   v := vref r
   u := async recibir(v) // ERROR: marcado #[sglthrd]
-  u.wait()
+  u.wait() // WARNING: se ignora un Result
   ordinaria := iref 5
   tarea := thread stdo.line(ordinaria.v)
-  tarea.wait()
+  tarea.wait() // WARNING: se ignora un Result
   stdo.line(ordinaria.v) // ERROR: ordinaria ya no tiene valor: se movió a la tarea
 }

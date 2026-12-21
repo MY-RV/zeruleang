@@ -32,13 +32,17 @@ type Task struct {
 func (e *Task) Type() Type { return e.T }
 
 type TaskJoin struct {
-	X        Expr
-	Timeout  Expr
-	Repeat   bool
-	Borrowed bool
+	SharedResult Type // IRef<T> o void al esperar por IRef.v; nil para una entrega ordinaria.
+	X            Expr
+	Timeout      Expr
+	Repeat       bool
+	Borrowed     bool
 }
 
 func (e *TaskJoin) Type() Type {
+	if e.SharedResult != nil {
+		return ResultOf(e.SharedResult)
+	}
 	return ResultOf(e.X.Type().(*Async).Elem)
 }
 
@@ -98,8 +102,14 @@ func inferLockWaits(p *Program) {
 			case *Task:
 				light = light || !x.Thread
 			case *Lock:
-				if x.Target != nil && !x.Target.Frozen {
-					locks = append(locks, x)
+				if x.Options.AlwaysImmediate() {
+					break
+				}
+				for _, target := range x.Targets {
+					if !target.Frozen {
+						locks = append(locks, x)
+						break
+					}
 				}
 			}
 			return true
@@ -250,7 +260,9 @@ func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
 		case *Arrow, *Generator:
 			return false
 		case *Lock:
-			waits = waits || invokes == nil && x.Suspend
+			// Una condición espera un cambio externo incluso si la toma
+			// del candado en este programa solo bloquea el hilo.
+			waits = waits || invokes == nil && x.Suspend || invokes != nil && x.Options.Until != nil
 		case *IterableCall:
 			if LazyCursorElem(x.X.Type()) != nil {
 				waits = true

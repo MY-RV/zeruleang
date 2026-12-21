@@ -6,43 +6,31 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/check"
 	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
 func TestPlanReusable(t *testing.T) {
-	file, errs := syntax.Parse(`struct Item { n: i32 }
+	p := checkWithRefs(t, `struct Item { n: i32 }
 struct Holder<T> { value: T }
 struct Other { n: i32 }
 enum Status { Ready }
 values(): Yield<i32> { yield 1 }
 main() {
-  key := ref(Holder<Item> { value: Item { n: 1 } })
-  stdo.line(key.value.n)
+  key := Ref:new(Holder<Item> { value: Item { n: 1 } })
+  _ := lock(key.read:{v}) { stdo.line(v.value.n) }
   for n in values() { stdo.line(n) }
 }`)
-	if len(errs) != 0 {
-		t.Fatal(errs)
-	}
-	p, errs := check.Check(file)
-	if len(errs) != 0 {
-		t.Fatal(errs)
-	}
 	for _, runtime := range []string{"std", "tokio"} {
 		pl := planProgram(p, Options{Runtime: runtime})
-		if !pl.usesRuntime || !pl.usesRefs || !pl.usesTasks || !pl.usesYield || pl.needsTokio != (runtime == "tokio") {
+		if !pl.usesRuntime || !pl.usesHandles || !pl.needsZrrt || !pl.usesTasks || !pl.usesYield || pl.needsTokio != (runtime == "tokio") {
 			t.Fatalf("incomplete runtime plan for %s", runtime)
-		}
-		for _, st := range p.Structs {
-			want := st.Name == "Holder" || st.Name == "Item"
-			if pl.sharedStructs[st] != want || (pl.sharedNames[st][0] != "") != want {
-				t.Fatalf("wrong shared storage for %s", st.Name)
-			}
 		}
 		names := maps.Clone(pl.reserved.names)
 		first := emitProgram(pl, "plan.zr")
 		second := emitProgram(pl, "plan.zr")
+		if strings.Contains(first.Code, "SharedGuard") || strings.Contains(first.Code, "Storage::") || strings.Contains(first.Code, "__zr_pieces_") {
+			t.Fatal("se emitió almacenamiento por piezas para una caja")
+		}
 		if first.Code != second.Code || !maps.Equal(names, pl.reserved.names) {
 			t.Fatal("emission changed the plan's name reservations")
 		}

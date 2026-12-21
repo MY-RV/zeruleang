@@ -13,9 +13,9 @@ main() {
   r := Ref:new(Cuentas { a: 10, b: 1 })
   v := vref r
   cobrar(r.write, 3)
-  lock r.write { r.write.v.b += 1 }
-  lock v.read { stdo.line("{v.read.v.a} {v.read.v.b}") }
+  lock r.write { r.write.v.b += 1 } // WARNING: se ignora un Result
+  lock v.read { stdo.line("{v.read.v.a} {v.read.v.b}") } // WARNING: se ignora un Result
   n := Ref:new(1)
-  lock n.write { n.write.v = 5; n.write.v += 1 }
-  lock n.read { stdo.line(n.read.v) }
+  lock n.write { n.write.v = 5; n.write.v += 1 } // WARNING: se ignora un Result
+  lock n.read { stdo.line(n.read.v) } // WARNING: se ignora un Result
 }

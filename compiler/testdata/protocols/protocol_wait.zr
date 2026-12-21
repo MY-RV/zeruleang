@@ -2,13 +2,13 @@ struct Worker {}
 
 Worker.[call]() {
   t := async { return 1 }
-  t.wait()
+  t.wait() // WARNING: se ignora un Result
   stdo.line("call")
 }
 
 Worker.[text](): text {
   t := async { return 1 }
-  t.wait()
+  t.wait() // WARNING: se ignora un Result
   return "value"
 }
 

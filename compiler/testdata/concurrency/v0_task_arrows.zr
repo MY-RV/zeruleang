@@ -10,7 +10,7 @@ main() {
   n := 3
   captured := () => n
   job := thread { stdo.line(captured()) } // WARNING: bloque innecesario: escribe thread f(…)
-  job.wait()
+  job.wait() // WARNING: se ignora un Result
 
   factory := thread { return () => 17 }
   answer, failure := factory.wait()

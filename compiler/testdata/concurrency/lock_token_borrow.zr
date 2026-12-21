@@ -1,0 +1,20 @@
+struct Parte { n: i32 }
+struct Datos { a: Parte, b: Parte, xs: i32[] }
+
+cambiar(a: &Parte, b: &Parte) { a.n += 1; b.n += 2 }
+agregar(r: Ref<Datos>, suma: i32, t: @LockToken) {
+  _ := lock(r.write:{v}, { token: t }) { v.xs.push(suma) }
+}
+
+main() {
+  r := ref Datos { a: Parte { n: 1 }, b: Parte { n: 2 }, xs: [7] }
+  _ := lock(r.write:{v}) as {token} {
+    cambiar(v.a, v.b)
+    vista := v.xs[..1]
+    stdo.line(vista[0])
+    agregar(r, v.a.n + v.b.n, token)
+    for n in v.xs { stdo.line(n) }
+    agregar(r, v.a.n + v.b.n, token)
+    stdo.line(v.xs.len())
+  }
+}

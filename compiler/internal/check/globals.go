@@ -3,6 +3,7 @@ package check
 import (
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
+	"slices"
 )
 
 // La protección es léxica. La necesidad de proteger el lugar se conoce
@@ -14,7 +15,7 @@ type globalSite struct {
 
 func (c *checker) globalAccess(info *varInfo, pos syntax.Pos) {
 	v := info.v
-	if v.Global == nil || c.hasLock(&ir.SharedAccess{Key: &ir.VarRef{Var: v}}) {
+	if v.Global == nil || slices.Contains(c.locks, v.Global) {
 		return
 	}
 	c.globalUses[globalSite{info, pos}] = c.unsafeFrame
@@ -236,4 +237,22 @@ func (s *threadBoundSources) genericTaskMethod(x *ir.Call, call *threadBoundCall
 		}
 	}
 	return nil
+}
+
+// Solo la raíz de @global.campo es una identidad. Un índice calculado
+// puede leer otras globales (incluso la misma) y sigue necesitando permiso.
+func (c *checker) globalLockAddress(x syntax.Expr) {
+	for {
+		switch e := unparen(x).(type) {
+		case *syntax.Ident:
+			delete(c.globalUses, globalSite{c.lookup(e.Name), e.Pos})
+			return
+		case *syntax.Selector:
+			x = e.X
+		case *syntax.Index:
+			x = e.X
+		default:
+			return
+		}
+	}
 }

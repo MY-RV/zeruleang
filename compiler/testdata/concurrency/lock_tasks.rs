@@ -255,7 +255,7 @@ mod zr_rt {
     }
     pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
         run(|| {});
-        let result = execute(catch_future(main));
+        let result = execute(::zrrt::task::__zr_task(catch_future(main)));
         LOCAL.with(|slot| ::std::mem::forget(slot.take()));
         if let Err(error) = result {
             eprintln!("limitación: {}", message(error.as_ref()));
@@ -621,9 +621,9 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
     let r: ::zrrt::refs::Ref<i32> = ::zrrt::refs::Ref::__zr_new(0);
-    let a: ::zrrt::refs::Ref<i32> = r.clone();
-    let b: ::zrrt::refs::Ref<i32> = r.clone();
-    let c: ::zrrt::refs::Ref<i32> = r.clone();
+    let a: ::zrrt::refs::Ref<i32> = <::zrrt::refs::Ref<i32> as ::std::clone::Clone>::clone(&(r));
+    let b: ::zrrt::refs::Ref<i32> = <::zrrt::refs::Ref<i32> as ::std::clone::Clone>::clone(&(r));
+    let c: ::zrrt::refs::Ref<i32> = <::zrrt::refs::Ref<i32> as ::std::clone::Clone>::clone(&(r));
     let tarea: crate::zr_rt::Task<()> = {
         let mut __zr_capture_12 = a;
         crate::zr_rt::launch_task!(move || async move {
@@ -647,7 +647,7 @@ async fn zr_main() {
                         let intento: Option<ZrError> = ('__zr_acquire_20: {
                             let __zr_port_22 = &(__zr_capture_14);
                             let __zr_port_22 = __zr_port_22.__zr_read();
-                            let __zr_permit_23 = match __zr_port_22.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_20 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
+                            let __zr_permit_23 = match crate::zr_rt::execute(__zr_port_22.__zr_lock_async()) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_20 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
                             let __zr_locked_21 = &*__zr_permit_23.__zr_get();
                             ::std::result::Result::<_, ZrError>::Ok({
                                 '__zr_blk_24: {
@@ -726,63 +726,71 @@ async fn zr_main() {
     let x: ::zrrt::refs::Ref<i32> = ::zrrt::refs::Ref::__zr_new(1);
     let y: ::zrrt::refs::Ref<i32> = ::zrrt::refs::Ref::__zr_new(0);
     let paso: ::zrrt::refs::IRef<::zrrt::atomic::Atomic<i32>> = ::zrrt::refs::IRef::__zr_new(::zrrt::atomic::Atomic::<i32>::new(0));
-    let aviso: ::zrrt::refs::IRef<::zrrt::atomic::Atomic<i32>> = paso.clone();
-    let libre: ::zrrt::refs::Ref<i32> = y.clone();
+    let aviso: ::zrrt::refs::IRef<::zrrt::atomic::Atomic<i32>> = <::zrrt::refs::IRef<::zrrt::atomic::Atomic<i32>> as ::std::clone::Clone>::clone(&(paso));
+    let libre: ::zrrt::refs::Ref<i32> = <::zrrt::refs::Ref<i32> as ::std::clone::Clone>::clone(&(y));
     let titular: crate::zr_rt::Task<()> = {
         let mut __zr_capture_40 = libre;
         let mut __zr_capture_41 = aviso;
         crate::zr_rt::thread(move || async move {
             '__zr_blk_42: {
-                '__zr_acquire_43: {
-                    let __zr_port_46 = &(__zr_capture_40);
-                    let __zr_port_46 = __zr_port_46.__zr_write();
-                    let __zr_permit_47 = match __zr_port_46.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_43 };
-                    let __zr_locked_45 = &mut *__zr_permit_47.__zr_get_mut();
-                    {
-                        ((*(__zr_capture_41).__zr_get())).set(1, ::std::sync::atomic::Ordering::SeqCst);
-                        '__zr_blk_48: while ((*(__zr_capture_41).__zr_get())).get(::std::sync::atomic::Ordering::SeqCst) == 1 {
+                let _: Option<ZrError> = ('__zr_acquire_43: {
+                    let __zr_port_45 = &(__zr_capture_40);
+                    let __zr_port_45 = __zr_port_45.__zr_write();
+                    let __zr_permit_46 = match __zr_port_45.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_43 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
+                    let __zr_locked_44 = &mut *__zr_permit_46.__zr_get_mut();
+                    ::std::result::Result::<_, ZrError>::Ok({
+                        '__zr_blk_47: {
+                            ((*(__zr_capture_41).__zr_get())).set(1, ::std::sync::atomic::Ordering::SeqCst);
+                            '__zr_blk_48: while ((*(__zr_capture_41).__zr_get())).get(::std::sync::atomic::Ordering::SeqCst) == 1 {
+                            }
                         }
-                    }
-                };
+                    })
+                }).err();
             }
         })
     };
     '__zr_blk_49: while ((*(paso).__zr_get())).get(::std::sync::atomic::Ordering::SeqCst) == 0 {
     }
-    let copia: ::zrrt::refs::Ref<i32> = x.clone();
+    let copia: ::zrrt::refs::Ref<i32> = <::zrrt::refs::Ref<i32> as ::std::clone::Clone>::clone(&(x));
+    let suelta: ::zrrt::refs::IRef<::zrrt::atomic::Atomic<i32>> = <::zrrt::refs::IRef<::zrrt::atomic::Atomic<i32>> as ::std::clone::Clone>::clone(&(paso));
     let primera: crate::zr_rt::Task<()> = {
         let mut __zr_capture_50 = copia;
-        let mut __zr_capture_51 = y;
+        let mut __zr_capture_51 = suelta;
+        let mut __zr_capture_52 = y;
         crate::zr_rt::fiber(move || async move {
-            '__zr_blk_52: {
-                '__zr_acquire_53: {
-                    let __zr_port_55 = &(__zr_capture_50);
-                    let __zr_port_55 = __zr_port_55.__zr_write();
-                    let __zr_permit_56 = match __zr_port_55.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_53 };
-                    let __zr_locked_54 = &mut *__zr_permit_56.__zr_get_mut();
-                    {
-                        '__zr_acquire_57: {
-                            let __zr_port_59 = &(__zr_capture_51);
-                            let __zr_port_59 = __zr_port_59.__zr_read();
-                            let __zr_permit_60 = match __zr_port_59.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_57 };
-                            let __zr_locked_58 = &*__zr_permit_60.__zr_get();
-                            {
-                                (*__zr_locked_54) += 1;
-                            }
-                        };
-                    }
-                };
+            '__zr_blk_53: {
+                let _: Option<ZrError> = ('__zr_acquire_54: {
+                    let __zr_port_56 = &(__zr_capture_50);
+                    let __zr_port_56 = __zr_port_56.__zr_write();
+                    let __zr_permit_57 = match __zr_port_56.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_54 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
+                    let __zr_locked_55 = &mut *__zr_permit_57.__zr_get_mut();
+                    ::std::result::Result::<_, ZrError>::Ok({
+                        '__zr_blk_58: {
+                            ((*(__zr_capture_51).__zr_get())).set(2, ::std::sync::atomic::Ordering::SeqCst);
+                            let _: Option<ZrError> = ('__zr_acquire_59: {
+                                let __zr_port_61 = &(__zr_capture_52);
+                                let __zr_port_61 = __zr_port_61.__zr_read();
+                                let __zr_permit_62 = match crate::zr_rt::execute(__zr_port_61.__zr_lock_async()) { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_59 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
+                                let __zr_locked_60 = &*__zr_permit_62.__zr_get();
+                                ::std::result::Result::<_, ZrError>::Ok({
+                                    '__zr_blk_63: {
+                                        (*__zr_locked_55) += 1;
+                                    }
+                                })
+                            }).err();
+                        }
+                    })
+                }).err();
             }
         })
     };
     let segunda: crate::zr_rt::Task<()> = {
         crate::zr_rt::fiber(move || async move {
-            '__zr_blk_61: {
+            '__zr_blk_64: {
             }
         })
     };
     let _: Option<ZrError> = ((segunda).wait().await).err();
-    ((*(paso).__zr_get())).set(2, ::std::sync::atomic::Ordering::SeqCst);
     println!("{}", (consultar)(&x));
     let _: Option<ZrError> = ((primera).wait().await).err();
     let _: Option<ZrError> = ((titular).wait().await).err();

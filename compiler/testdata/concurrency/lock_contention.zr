@@ -23,11 +23,11 @@ main() {
     w := vref r
     tareas.push(thread {
       for k in 0..500 {
-        lock(w.read:{v}) { if v.a + v.b != 100000 { raise "se rompió" } }
+        lock(w.read:{v}) { if v.a + v.b != 100000 { raise "se rompió" } } // WARNING: se ignora un Result
       }
     })
   }
   _, err := Async:all(tareas).wait()
   if err != nil { stdo.line(err) }
-  lock(r.read:{v}) { stdo.line("{v.a} {v.b} {v.movs}") }
+  lock(r.read:{v}) { stdo.line("{v.a} {v.b} {v.movs}") } // WARNING: se ignora un Result
 }

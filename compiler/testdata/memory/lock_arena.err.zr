@@ -1,0 +1,14 @@
+import { ArenaMem } from "zr:memory"
+main() {
+  arena := ArenaMem:new()
+  n := arena.create(3)
+  lock @n { // WARNING: se ignora un Result
+    arena.dispose() // ERROR: arena está prestada a n
+  }
+  otra := ArenaMem:new()
+  xs := otra.alloc<i32>(2, { fill: 0 })
+  lock @xs[1] { // WARNING: se ignora un Result
+    xs.popStart() // ERROR: cambiar el largo
+    otra.dispose() // ERROR: otra está prestada a xs
+  }
+}

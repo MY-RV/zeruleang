@@ -43,7 +43,7 @@ main() {
   stdo.line("before async")
  }
  nested := async defer close()
- nested.wait()
+ nested.wait() // WARNING: se ignora un Result
  a := async one()
  aValue, _aErr := a.wait()
  stdo.line(aValue)

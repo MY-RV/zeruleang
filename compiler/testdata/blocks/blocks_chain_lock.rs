@@ -91,192 +91,6 @@ mod zr_rt {
         else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
         else { message.to_string() }
     }
-    // Each leaf owns its value behind a mutex. Aggregate guards move the values
-    // out while all descendant mutexes are held, then restore them before unlocking.
-    pub(crate) trait SharedValue: Sized { type Storage: Storage<Value = Self>; }
-    pub(crate) trait Storage: Sized {
-        type Value;
-        type Held<'a>: Held<Value = Self::Value> where Self: 'a;
-        const PIECES: usize;
-        fn new_at(value: Self::Value, next: &mut usize) -> Self;
-        fn into_value(self) -> Self::Value;
-        fn first_id(&self) -> usize;
-        fn lock(&self, name: &'static str, explicit: bool) -> Result<Self::Held<'_>, String>;
-
-        fn lock_implicit(&self, name: &'static str) -> Self::Held<'_> {
-            self.lock(name, false).unwrap_or_else(|msg| panic!("{}", msg))
-        }
-    }
-    pub(crate) trait Held {
-        type Value;
-        fn take(&mut self) -> Self::Value;
-        fn put(&mut self, value: Self::Value);
-    }
-    pub(crate) struct Shared<T: SharedValue> { pub(crate) inner: ::std::sync::Arc<SharedInner<T>> }
-    pub(crate) struct SharedInner<T: SharedValue> { storage: Option<T::Storage> }
-    impl<T: SharedValue> ::std::ops::Deref for SharedInner<T> {
-        type Target = T::Storage;
-        fn deref(&self) -> &Self::Target { self.storage.as_ref().unwrap() }
-    }
-    impl<T: SharedValue> Drop for SharedInner<T> {
-        fn drop(&mut self) { drop(self.storage.take().unwrap().into_value()); }
-    }
-    impl<T: SharedValue> Clone for Shared<T> { fn clone(&self) -> Self { Self { inner: self.inner.clone() } } }
-    impl<T: SharedValue> Shared<T> {
-        pub(crate) fn new(value: T) -> Self {
-            let mut next = NEXT_PIECE.fetch_add(T::Storage::PIECES, ::std::sync::atomic::Ordering::Relaxed);
-            let storage = T::Storage::new_at(value, &mut next);
-            Self { inner: ::std::sync::Arc::new(SharedInner { storage: Some(storage) }) }
-        }
-    }
-    pub(crate) struct Leaf<T> {
-        slot: ::std::sync::Mutex<PieceSlot<T>>,
-        ready: ::std::sync::Condvar,
-        owner: ::std::sync::Arc<::std::sync::atomic::AtomicUsize>,
-        id: usize,
-    }
-    struct PieceSlot<T> { value: Option<T>, waiters: usize }
-    pub(crate) struct PieceGuard<'a, T> { leaf: &'a Leaf<T>, value: Option<T> }
-    impl<T> Storage for Leaf<T> {
-        type Value = T;
-        type Held<'a> = PieceGuard<'a, T> where T: 'a;
-        const PIECES: usize = 1;
-        fn new_at(value: T, next: &mut usize) -> Self {
-            let id = *next;
-            *next += 1;
-            Self {
-                slot: ::std::sync::Mutex::new(PieceSlot { value: Some(value), waiters: 0 }),
-                ready: ::std::sync::Condvar::new(),
-                owner: ::std::sync::Arc::new(::std::sync::atomic::AtomicUsize::new(0)),
-                id,
-            }
-        }
-        fn into_value(self) -> T { self.slot.into_inner().unwrap_or_else(|e| e.into_inner()).value.unwrap() }
-        fn first_id(&self) -> usize { self.id }
-        fn lock(&self, name: &'static str, explicit: bool) -> Result<Self::Held<'_>, String> {
-            use ::std::sync::atomic::Ordering;
-            let me = shared_thread();
-            let mut slot = self.slot.lock().unwrap_or_else(|e| e.into_inner());
-            if slot.value.is_none() {
-                slot.waiters += 1;
-                let delay = ::std::time::Duration::from_secs(1);
-                let deadline = ::std::time::Instant::now() + delay;
-                let mut registered = false;
-                while slot.value.is_none() {
-                    let remaining = deadline.saturating_duration_since(::std::time::Instant::now());
-                    if remaining.is_zero() {
-                        let mut waits = lock_waits();
-                        if !registered {
-                            waits.insert(me, LockWait { id: self.id, name, explicit, owner: self.owner.clone() });
-                            registered = true;
-                        }
-                        if let Some(msg) = deadlock(&waits, me) {
-                            waits.remove(&me);
-                            slot.waiters -= 1;
-                            return Err(msg);
-                        }
-                    }
-                    let timeout = if remaining.is_zero() { delay } else { remaining };
-                    let (next, _) = self.ready.wait_timeout(slot, timeout).unwrap_or_else(|e| e.into_inner());
-                    slot = next;
-                }
-                if registered {
-                    lock_waits().remove(&me);
-                }
-                slot.waiters -= 1;
-            }
-            self.owner.store(me, Ordering::Release);
-            Ok(PieceGuard { leaf: self, value: slot.value.take() })
-        }
-    }
-    impl<T> Held for PieceGuard<'_, T> {
-        type Value = T;
-        fn take(&mut self) -> T { self.value.take().unwrap() }
-        fn put(&mut self, value: T) { self.value = Some(value); }
-    }
-    impl<T> Drop for PieceGuard<'_, T> {
-        fn drop(&mut self) {
-            let mut slot = self.leaf.slot.lock().unwrap_or_else(|e| e.into_inner());
-            self.leaf.owner.store(0, ::std::sync::atomic::Ordering::Release);
-            slot.value = self.value.take();
-            if slot.waiters > 0 {
-                self.leaf.ready.notify_one();
-            }
-        }
-    }
-    pub(crate) struct SharedGuard<H: Held> { value: Option<H::Value>, held: H }
-    impl<H: Held> SharedGuard<H> {
-        pub(crate) fn new(mut held: H) -> Self { let value = Some(held.take()); Self { value, held } }
-    }
-    impl<H: Held> ::std::ops::Deref for SharedGuard<H> {
-        type Target = H::Value;
-        fn deref(&self) -> &Self::Target { self.value.as_ref().unwrap() }
-    }
-    impl<H: Held> ::std::ops::DerefMut for SharedGuard<H> {
-        fn deref_mut(&mut self) -> &mut Self::Target { self.value.as_mut().unwrap() }
-    }
-    impl<H: Held> Drop for SharedGuard<H> {
-        fn drop(&mut self) { self.held.put(self.value.take().unwrap()); }
-    }
-    macro_rules! shared_leaf { ($($t:ty),*) => { $(impl SharedValue for $t { type Storage = Leaf<Self>; })* }; }
-    shared_leaf!((), bool, i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64, char, ::std::string::String);
-    impl<T> SharedValue for Vec<T> { type Storage = Leaf<Self>; }
-    impl<T> SharedValue for Option<T> { type Storage = Leaf<Self>; }
-    impl<T: ?Sized> SharedValue for Box<T> { type Storage = Leaf<Self>; }
-    impl<T: ?Sized> SharedValue for ::std::rc::Rc<T> { type Storage = Leaf<Self>; }
-    impl<T: ?Sized> SharedValue for ::std::sync::Arc<T> { type Storage = Leaf<Self>; }
-    impl<T: SharedValue> SharedValue for Shared<T> { type Storage = Leaf<Self>; }
-    // A contiguous ID range per allocation orders whole objects and their pieces
-    // consistently, even when other threads allocate objects concurrently.
-    static NEXT_PIECE: ::std::sync::atomic::AtomicUsize = ::std::sync::atomic::AtomicUsize::new(1);
-    fn shared_thread() -> usize {
-        use ::std::sync::atomic::{AtomicUsize, Ordering};
-        static NEXT_THREAD: AtomicUsize = AtomicUsize::new(1);
-        ::std::thread_local! { static ID: usize = NEXT_THREAD.fetch_add(1, Ordering::Relaxed); }
-        ID.with(|id| *id)
-    }
-
-    // Lock bodies run synchronously, so a thread holds its pieces until it leaves
-    // the block. Only waits that reach the timeout enter the graph.
-    struct LockWait {
-        id: usize,
-        name: &'static str,
-        explicit: bool,
-        owner: ::std::sync::Arc<::std::sync::atomic::AtomicUsize>,
-    }
-    type LockWaits = ::std::collections::HashMap<usize, LockWait>;
-    fn lock_waits() -> ::std::sync::MutexGuard<'static, LockWaits> {
-        static WAITS: ::std::sync::OnceLock<::std::sync::Mutex<LockWaits>> = ::std::sync::OnceLock::new();
-        WAITS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner())
-    }
-    fn deadlock(waits: &LockWaits, me: usize) -> Option<String> {
-        use ::std::sync::atomic::Ordering;
-        let mut task = me;
-        let mut chain = Vec::new();
-        let mut has_explicit = false;
-        for _ in 0..waits.len() {
-            let waiting = waits.get(&task)?;
-            let owner = waiting.owner.load(Ordering::Acquire);
-            has_explicit |= waiting.explicit;
-            chain.push((task, waiting, owner));
-            if owner == me {
-                // Prefer a lock with a Result over an implicit access without one.
-                if has_explicit && !waits[&me].explicit {
-                    return None;
-                }
-                let mut msg = String::from("deadlock:");
-                for (task, waiting, owner) in chain {
-                    msg.push_str(&format!(" tarea {} espera candado {} ({}) de tarea {};", task, waiting.id, waiting.name, owner));
-                }
-                return Some(msg);
-            }
-            task = owner;
-        }
-        None
-    }
-    impl<T, E> SharedValue for ::std::result::Result<T, E> { type Storage = Leaf<Self>; }
-    impl<T> SharedValue for Task<T> { type Storage = Leaf<Self>; }
-    impl<T0, T1> SharedValue for (T0, T1,) { type Storage = Leaf<Self>; }
     use ::std::collections::VecDeque;
     use ::std::future::Future;
     use ::std::pin::Pin;
@@ -462,12 +276,12 @@ mod zr_rt {
     where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> {
         let task = receipt();
         let state = task.state.clone();
-        ::std::thread::spawn(move || { complete(state, execute(catch_future(body()))); });
+        ::std::thread::spawn(move || { complete(state, execute(::zrrt::task::__zr_task(catch_future(body())))); });
         task
     }
     pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
         run(|| {});
-        let result = execute(catch_future(main));
+        let result = execute(::zrrt::task::__zr_task(catch_future(main)));
         if let Err(error) = result {
             eprintln!("limitación: {}", message(error.as_ref()));
             ::std::process::exit(1);
@@ -627,7 +441,7 @@ mod zr_rt {
     fn spawn<T, F, Fut>(body: F) -> Task<T>
     where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> + Send + 'static {
         queue_task(|state| Box::new(move || {
-            let future = Box::pin(async move { complete(state, catch_future(body()).await); });
+            let future = Box::pin(async move { complete(state, ::zrrt::task::__zr_task(catch_future(body())).await); });
             Arc::new(Runnable { state: Mutex::new(RunState { future: Some(future), notified: false }) }).poll();
         }))
     }
@@ -696,7 +510,7 @@ mod zr_rt {
     impl<Fut: Future + 'static> LaunchTask<Fut> for &Launch<Fut> where Fut::Output: Send + 'static {
         fn launch(self, body: impl FnOnce() -> Fut + Send + 'static) -> Task<Fut::Output> {
             queue_task(|state| Box::new(move || {
-                let future = async move { complete(state, catch_future(body()).await); };
+                let future = async move { complete(state, ::zrrt::task::__zr_task(catch_future(body())).await); };
                 if WorkerPool::SYNC_CALLBACKS {
                     // A synchronous wait must never strand a sibling on this thread.
                     execute(future);
@@ -770,8 +584,8 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 async fn zr_main() {
     let __zr_call_origin_6 = crate::zr_rt::arrow_origin();
     let __zr_origin_7 = crate::zr_rt::Origin::enter(__zr_call_origin_6);
-    let lista: crate::zr_rt::Shared<Vec<i32>> = crate::zr_rt::Shared::new(vec![0]);
-    let hilo: crate::zr_rt::Shared<Vec<i32>> = (lista).clone();
+    let lista: ::zrrt::refs::Ref<Vec<i32>> = ::zrrt::refs::Ref::__zr_new(vec![0]);
+    let hilo: ::zrrt::refs::Ref<Vec<i32>> = <::zrrt::refs::Ref<Vec<i32>> as ::std::clone::Clone>::clone(&(lista));
     let t: crate::zr_rt::Task<()> = {
         let mut __zr_capture_8 = hilo;
         crate::zr_rt::thread(move || async move {
@@ -780,12 +594,12 @@ async fn zr_main() {
                     {
                         '__zr_blk_11: {
                             '__zr_acquire_12: {
-                                let __zr_key_13 = (__zr_capture_8).clone();
-                                let __zr_held_14 = match crate::zr_rt::Storage::lock(&(**(__zr_key_13).inner), "hilo", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_12 };
-                                let mut __zr_lock_15 = crate::zr_rt::SharedGuard::new(__zr_held_14);
-                                let __zr_locked_16 = &mut *__zr_lock_15;
+                                let __zr_port_14 = &(__zr_capture_8);
+                                let __zr_port_14 = __zr_port_14.__zr_write();
+                                let __zr_permit_15 = match __zr_port_14.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_12 };
+                                let __zr_locked_13 = &mut *__zr_permit_15.__zr_get_mut();
                                 {
-                                    { let __zr_tmp_17 = i; let __zr_tmp_18 = &mut ((*__zr_locked_16)); __zr_tmp_18.push(__zr_tmp_17);  };
+                                    { let __zr_tmp_16 = i; let __zr_tmp_17 = &mut ((*__zr_locked_13)); __zr_tmp_17.push(__zr_tmp_16);  };
                                 }
                             };
                         }
@@ -795,73 +609,73 @@ async fn zr_main() {
         })
     };
     let _ = (t).wait().await;
-    '__zr_blk_19: for i in 4..6 {
-        '__zr_acquire_20: {
-            let __zr_key_21 = (lista).clone();
-            let __zr_held_22 = match crate::zr_rt::Storage::lock(&(**(__zr_key_21).inner), "lista", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_20 };
-            let mut __zr_lock_23 = crate::zr_rt::SharedGuard::new(__zr_held_22);
-            let __zr_locked_24 = &mut *__zr_lock_23;
+    '__zr_blk_18: for i in 4..6 {
+        '__zr_acquire_19: {
+            let __zr_port_21 = &(lista);
+            let __zr_port_21 = __zr_port_21.__zr_write();
+            let __zr_permit_22 = match __zr_port_21.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_19 };
+            let __zr_locked_20 = &mut *__zr_permit_22.__zr_get_mut();
             {
-                { let __zr_tmp_25 = i; let __zr_tmp_26 = &mut ((*__zr_locked_24)); __zr_tmp_26.push(__zr_tmp_25);  };
+                { let __zr_tmp_23 = i; let __zr_tmp_24 = &mut ((*__zr_locked_20)); __zr_tmp_24.push(__zr_tmp_23);  };
             }
         };
     }
-    '__zr_acquire_27: {
-        let __zr_key_28 = (lista).clone();
-        let __zr_held_29 = match crate::zr_rt::Storage::lock(&(**(__zr_key_28).inner), "lista", true) { ::std::result::Result::Ok(held) => held, ::std::result::Result::Err(_) => break '__zr_acquire_27 };
-        let mut __zr_lock_30 = crate::zr_rt::SharedGuard::new(__zr_held_29);
-        let __zr_locked_31 = &mut *__zr_lock_30;
+    '__zr_acquire_25: {
+        let __zr_port_27 = &(lista);
+        let __zr_port_27 = __zr_port_27.__zr_read();
+        let __zr_permit_28 = match __zr_port_27.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_25 };
+        let __zr_locked_26 = &*__zr_permit_28.__zr_get();
         {
-            println!("{}", (((*__zr_locked_31)).len()));
+            println!("{}", (((*__zr_locked_26)).len()));
         }
     };
     let (a, ea) = (match {
-        let __zr_origin_32 = crate::zr_rt::origin();
+        let __zr_origin_29 = crate::zr_rt::origin();
         match crate::zr_rt::catch_future(async {
-            let __zr_origin_34 = crate::zr_rt::Origin::enter(Some(__zr_origin_32));
-            '__zr_blk_35: {
-                break '__zr_blk_35 __zr_checked_0(2147483647, __zr_origin_32);
+            let __zr_origin_31 = crate::zr_rt::Origin::enter(Some(__zr_origin_29));
+            '__zr_blk_32: {
+                break '__zr_blk_32 __zr_checked_0(2147483647, __zr_origin_29);
             }
         }).await {
-            Ok(__zr_tmp_36) => {
-                ::std::result::Result::Ok(__zr_tmp_36)
+            Ok(__zr_tmp_33) => {
+                ::std::result::Result::Ok(__zr_tmp_33)
             },
-            Err(__zr_tmp_37) => {
-                if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_37.as_ref(), __zr_origin_32) { ::std::panic::resume_unwind(__zr_tmp_37); }
-                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_37))
+            Err(__zr_tmp_34) => {
+                if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_34.as_ref(), __zr_origin_29) { ::std::panic::resume_unwind(__zr_tmp_34); }
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_34))
             },
         }
-    } { ::std::result::Result::Ok(__zr_value_38) => (Some(__zr_value_38), None), ::std::result::Result::Err(__zr_error_39) => (None, Some(__zr_error_39)) });
+    } { ::std::result::Result::Ok(__zr_value_35) => (Some(__zr_value_35), None), ::std::result::Result::Err(__zr_error_36) => (None, Some(__zr_error_36)) });
     println!("checked f(): {} {}", (a).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (ea).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     {
         match crate::zr_rt::catch_future(async {
-            '__zr_blk_41: {
+            '__zr_blk_38: {
                 let (b, eb) = (match {
-                    let __zr_origin_42 = crate::zr_rt::origin();
+                    let __zr_origin_39 = crate::zr_rt::origin();
                     match crate::zr_rt::catch_future(async {
-                        let __zr_origin_44 = crate::zr_rt::Origin::enter(Some(__zr_origin_42));
-                        '__zr_blk_45: {
-                            break '__zr_blk_45 big(2147483647);
+                        let __zr_origin_41 = crate::zr_rt::Origin::enter(Some(__zr_origin_39));
+                        '__zr_blk_42: {
+                            break '__zr_blk_42 big(2147483647);
                         }
                     }).await {
-                        Ok(__zr_tmp_46) => {
-                            ::std::result::Result::Ok(__zr_tmp_46)
+                        Ok(__zr_tmp_43) => {
+                            ::std::result::Result::Ok(__zr_tmp_43)
                         },
-                        Err(__zr_tmp_47) => {
-                            if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_47.as_ref(), __zr_origin_42) { ::std::panic::resume_unwind(__zr_tmp_47); }
-                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_47))
+                        Err(__zr_tmp_44) => {
+                            if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_44.as_ref(), __zr_origin_39) { ::std::panic::resume_unwind(__zr_tmp_44); }
+                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_44))
                         },
                     }
-                } { ::std::result::Result::Ok(__zr_value_48) => (Some(__zr_value_48), None), ::std::result::Result::Err(__zr_error_49) => (None, Some(__zr_error_49)) });
+                } { ::std::result::Result::Ok(__zr_value_45) => (Some(__zr_value_45), None), ::std::result::Result::Err(__zr_error_46) => (None, Some(__zr_error_46)) });
                 println!("no llega: {} {}", (b).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (eb).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
             }
         }).await {
-            Ok(__zr_tmp_50) => {
-                __zr_tmp_50
+            Ok(__zr_tmp_47) => {
+                __zr_tmp_47
             },
-            Err(__zr_tmp_51) => {
-                let mut e = crate::zr_rt::caught_error(__zr_tmp_51);
-                '__zr_blk_41: {
+            Err(__zr_tmp_48) => {
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_48);
+                '__zr_blk_38: {
                     println!("checked {{ return f() }}: {}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }
             },

@@ -27,7 +27,8 @@ type plan struct {
 	usesTextDecode     bool
 	usesErasedUTF      bool
 	usesIterator       bool
-	usesRefs           bool
+	usesGlobalLocks    bool
+	usesSharedTasks    bool
 	usesHandles        bool
 	usesTasks          bool
 	usesAsyncTasks     bool
@@ -57,12 +58,10 @@ type plan struct {
 
 	// Representación de valores y hechos recogidos en los cuerpos.
 	globalTypes     map[ir.Type]bool
-	sharedStructs   map[*ir.Struct]bool
-	sharedParams    map[*ir.TypeParam]bool
 	lentParams      map[*ir.TypeParam]bool
+	handleParams    map[*ir.TypeParam]bool
 	exclusiveParams map[*ir.TypeParam]bool
 	methodClones    map[*ir.Block][]*ir.TypeParam
-	sharedTuples    []int
 	movableFields   map[*ir.Struct]map[string]bool
 	loopVars        map[*ir.Var]bool
 	targetLabels    map[string]bool
@@ -91,7 +90,6 @@ type plan struct {
 	modules         map[*ir.Module]string
 	declNames       map[ir.Declaration]string
 	structNames     map[*ir.Struct]string
-	sharedNames     map[*ir.Struct][4]string
 	fieldsPresent   map[*ir.Struct]string
 	protocolNames   map[*ir.Func]string
 	extensions      map[*ir.Func]string
@@ -118,6 +116,7 @@ func planProgram(p *ir.Program, options Options) *plan {
 		movableFields:   map[*ir.Struct]map[string]bool{},
 	}
 	e.scan(p)
+	e.planHandleParams(p.Funcs)
 	e.needsTokio = e.usesTasks && options.Runtime != "std"
 	e.planNames(p)
 	return e
@@ -132,20 +131,6 @@ func (e *plan) planNames(p *ir.Program) {
 	}
 	if e.usesLending {
 		e.lendingModule = e.reserved.generatedName("__zr_lending")
-	}
-	e.sharedNames = map[*ir.Struct][4]string{}
-	if e.usesRefs {
-		for _, st := range p.Structs {
-			for _, field := range st.Fields {
-				names[field.Name] = true
-			}
-		}
-		for _, st := range p.Structs {
-			if !e.sharedStructs[st] {
-				continue
-			}
-			e.sharedNames[st] = [4]string{e.reserved.fresh("pieces"), e.reserved.fresh("held"), e.reserved.fresh("fields"), e.reserved.fresh("payload")}
-		}
 	}
 	for _, f := range p.Funcs {
 		if e.checkedClones[f] != nil {

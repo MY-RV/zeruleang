@@ -1,0 +1,33 @@
+leer(n: i32?) {
+  r := ref 1
+  xs := [1]
+  lock (@xs[0], r.read) { // WARNING: se ignora un Result
+    if n == nil { return }
+    stdo.line(n + r.read.v)
+  }
+  stdo.line(n + 1) // ERROR: n puede estar vacío
+}
+
+crecer(xs: &i32[]): i32 { xs.push(2); return 0 }
+
+main() {
+  leer(nil)
+  r := ref 1
+  s := ref 2
+  xs := [0]
+  lock (r.read:{v: a}, @xs[0], s.write:{v: b}) { // WARNING: se ignora un Result
+    b += a
+    a += 1 // ERROR: permiso de lectura
+    xs.push(1) // ERROR: cambiar el largo
+  } rescue(e) {
+    stdo.line(a) // ERROR: a no existe
+    stdo.line(b) // ERROR: b no existe
+    stdo.line(r.read.v) // ERROR: el campo v de RefLock requiere lock
+    stdo.line(s.write.v) // ERROR: el campo v de RefLock requiere lock
+    xs.push(2)
+  }
+  cajas := [ref 1]
+  lock (@xs[0], cajas[crecer(xs)].read) {} // ERROR: cambiar el largo // WARNING: se ignora un Result
+  lock (@xs[0], @xs[0]) {} // ERROR: lock repite una pieza
+  lock (cajas[0].read, cajas[0].write) {} // ERROR: lock repite una pieza
+}

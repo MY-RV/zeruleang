@@ -118,7 +118,6 @@ func timeBinaryType(op string, left, right ir.Type) ir.Type {
 }
 
 func (c *checker) timeBinary(e *syntax.Binary, op string, x, y ir.Expr) ir.Expr {
-	y = c.readShared(y, e.Y.ExprPos())
 	t := timeBinaryType(op, x.Type(), y.Type())
 	if t == ir.Invalid {
 		c.errf(e.Pos, "%s no aplica a %s y %s", op, x.Type(), y.Type())
@@ -181,13 +180,28 @@ func (c *checker) taskSleep(call *syntax.Call, sel *syntax.Selector, thread bool
 	return &ir.TaskSleep{Duration: c.consume(duration, callArgument(owner+":sleep"), arg.ExprPos()), Thread: thread}
 }
 
+func (c *checker) untilWaits(condition ir.Expr, pos syntax.Pos, blockingWaits func(any) bool) bool {
+	if !blockingWaits(&ir.Invoke{Fun: condition}) {
+		return false
+	}
+	c.errf(pos, "la condición de Async:until no puede esperar; usa una condición que devuelva bool sin esperar")
+	return true
+}
+
+func (c *checker) untilArity(call *syntax.Call) bool {
+	if len(call.Args) < 1 || len(call.Args) > 2 {
+		c.errf(call.Pos, "Async:until pide una condición () => bool y un space de opciones { timeout }")
+		return false
+	}
+	return true
+}
+
 func (c *checker) taskUntil(call *syntax.Call, sel *syntax.Selector, explicit []*syntax.TypeExpr) ir.Expr {
 	if len(explicit) > 0 {
 		c.errf(sel.Pos, "until no es genérica; quita <…>")
 		return bad
 	}
-	if len(call.Args) < 1 || len(call.Args) > 2 {
-		c.errf(call.Pos, "Async:until pide una condición () => bool y un space de opciones { timeout }")
+	if !c.untilArity(call) {
 		return bad
 	}
 	arg := call.Args[0]

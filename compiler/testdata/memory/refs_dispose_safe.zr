@@ -1,14 +1,17 @@
 struct Lease { left: i32; right: i32 }
 Lease.[dispose]() { stdo.line("drop {left} {right}") }
-struct Gate { a: bool; b: bool }
 main() {
- lease := ref(Lease { left: 0, right: 0 })
- gate := ref(Gate { a: false, b: false }, { autolock: true })
- first := ref(lease); second := ref(lease)
- ga := ref(gate); gb := ref(gate)
- a := thread { lock(first.left) { ga.a = true; for !ga.b { }; first.left = 2 } }
- b := thread { lock(second.right) { gb.b = true; for !gb.a { }; second.right = 3 } }
- a.wait(); b.wait()
- lock(lease) { lease.left += 1; lease.right += 1; raise "restored" } rescue(e) { stdo.line(e) }
- stdo.line("{lease.left} {lease.right}")
+  lease := Ref:new(Lease { left: 0, right: 0 })
+  first := clone lease
+  second := clone lease
+  a := thread { lock(first.write:{v}) { v.left = 2 } } // WARNING: se ignora un Result
+  b := thread { lock(second.write:{v}) { v.right = 3 } } // WARNING: se ignora un Result
+  a.wait() // WARNING: se ignora un Result
+  b.wait() // WARNING: se ignora un Result
+  lock(lease.write:{v}) { // WARNING: se ignora un Result
+    v.left += 1
+    v.right += 1
+    raise "restored"
+  } rescue(e) { stdo.line(e) }
+  lock(lease.read:{v}) { stdo.line("{v.left} {v.right}") } // WARNING: se ignora un Result
 }

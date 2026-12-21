@@ -47,14 +47,14 @@ main() {
   if errorOpcion != nil { raise errorOpcion }
   stdo.line(elegido)
   bucle := fiber for i in 1..3 { stdo.line(i) }
-  bucle.wait()
+  bucle.wait() // WARNING: se ignora un Result
 
   {
     defer fiber cerrar() // WARNING: tarea huérfana
     stdo.line("antes de salir")
   }
   fin := fiber defer limpiar()
-  fin.wait()
+  fin.wait() // WARNING: se ignora un Result
 
   primera := fiber {
     xs := [1]

@@ -31,8 +31,8 @@ main() {
   stdo.line(literal + 0)
   optional: i64? = a
   if optional != nil { stdo.line(optional) }
-  key := ref(2i32)
-  stdo.line(take(key))
+  key := Ref:new(2i32)
+  lock(key.read:{v}) { stdo.line(take(v)) } // WARNING: se ignora un Result
   for i in 0i32..2i64 { stdo.line(i) }
   for j in 0i64..2i32 { stdo.line(j) }
   stdo.line(A)

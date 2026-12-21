@@ -13,10 +13,10 @@ main() {
     for item in seq() { return item }
     raise "empty"
   }
-  fromYield.wait()
+  fromYield.wait() // WARNING: se ignora un Result
 
   erased: Iterator<Readable> = Cursor {}
   item, _ := erased.next()
   fromIterator := thread item.read() // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
-  fromIterator.wait()
+  fromIterator.wait() // WARNING: se ignora un Result
 }

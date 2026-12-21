@@ -428,3 +428,20 @@ func TestPointerPrecedence(t *testing.T) {
 		t.Fatal("destino indirecto")
 	}
 }
+
+func TestRefWord(t *testing.T) {
+	f, errs := Parse("main() { ref x; ref(x); ref (x, y); Ref:new(x) }")
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	for i, s := range f.Funcs[0].Body.Stmts {
+		call := s.(*ExprStmt).X.(*Call)
+		sel := call.Fun.(*Selector)
+		if call.RefWord != (i < 3) || len(call.Args) != 1 || sel.X.(*Ident).Name != "Ref" || !sel.Associated || sel.Name != "new" {
+			t.Fatalf("ref %d: %+v", i, call)
+		}
+	}
+	if _, errs := Parse("ref(): i32 => 1"); len(errs) == 0 {
+		t.Fatal("ref debe ser palabra reservada")
+	}
+}

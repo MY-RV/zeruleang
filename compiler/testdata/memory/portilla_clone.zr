@@ -1,0 +1,30 @@
+struct Puertas<T> { entrada: RefLock<T>; salida: RefLock<&T> }
+
+leer(p: RefLock<i32>): i32 {
+  n, err := lock(p:{v}) { return v }
+  if err != nil { raise err }
+  return n
+}
+
+prestar<T>(p: T): T => p
+
+devolver(p: RefLock<i32>): RefLock<i32> => p
+
+aplicar(f: (p: RefLock<i32>) => RefLock<i32>, p: RefLock<i32>): i32 => leer(f(p))
+
+crear(): Puertas<i32> {
+  r := Ref:new(20)
+  stdo.line(aplicar(devolver, prestar(r.read)))
+  return Puertas { entrada: clone r.read, salida: clone r.write }
+}
+
+main() {
+  puertas := crear()
+  lectores := [clone puertas.entrada]
+  caja := IRef:new(clone lectores[0])
+  lock(puertas.salida:{v}) { v += 2 } // WARNING: se ignora un Result
+  stdo.line(leer(caja.v))
+  congelada := IRef:new(7)
+  p := clone congelada.read
+  stdo.line(leer(p))
+}

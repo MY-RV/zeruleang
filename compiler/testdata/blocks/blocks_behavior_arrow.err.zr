@@ -12,6 +12,6 @@ main() {
   a := async => one() // ERROR: async no lleva =>
   b := thread => one() // ERROR: thread no lleva =>
   c, e := checked => one() // ERROR: checked no lleva =>
-  x := ref([1])
-  lock(x) => x.push(2) // ERROR: lock(x) no lleva =>
+  x := Ref:new([1])
+  lock(x.write) => x.write.v.push(2) // ERROR: lock(x) no lleva =>
 }

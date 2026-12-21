@@ -45,7 +45,7 @@ fn zr_main() {
     println!("{}", leer(&i));
     let datos = &((*(i).__zr_get()));
     println!("{}", (datos.valores)[(0) as usize]);
-    let otro: ::zrrt::refs::IRef<Datos> = i.clone();
+    let otro: ::zrrt::refs::IRef<Datos> = <::zrrt::refs::IRef<Datos> as ::std::clone::Clone>::clone(&(i));
     println!("{}", (*(otro).__zr_get()).nombre);
     let direccion: ::zrrt::pointer::Ptr<i32> = ::zrrt::pointer::Ptr::__zr_index(&((*(i).__zr_get()).valores), (0) as usize);
     {

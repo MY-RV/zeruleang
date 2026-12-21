@@ -41,7 +41,7 @@ main() {
     callback := () => alto() // ERROR: unstructured
     stdo.line(callback())
     tarea := async alto() // ERROR: unstructured
-    tarea.wait()
+    tarea.wait() // WARNING: se ignora un Result
   }
   _ := () => alto() // ERROR: solo se llama dentro de un bloque unsafe
   _ := bajo // ERROR: solo se llama por su nombre dentro de un bloque unsafe

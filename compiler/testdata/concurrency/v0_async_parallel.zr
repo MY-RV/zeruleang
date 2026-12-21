@@ -1,16 +1,20 @@
-struct Gate { left: bool; right: bool }
+import { Atomic } from "zr:sync"
 
 main() {
-  gate := ref(Gate { left: false, right: false })
-  alias := ref(gate)
+  left := IRef:new(Atomic<bool>:new(false))
+  right := IRef:new(Atomic<bool>:new(false))
+  peerLeft := clone left
+  peerRight := clone right
   a := async {
-    lock(gate.left) { gate.left = true }
-    for !gate.right {}
+    left.v.set(true)
+    left.v.wakeAll()
+    right.v.waitWhileEq(false)
     return 20
   }
   b := async {
-    for !alias.left {}
-    lock(alias.right) { alias.right = true }
+    peerLeft.v.waitWhileEq(false)
+    peerRight.v.set(true)
+    peerRight.v.wakeAll()
     return 22
   }
   x, first := a.wait()

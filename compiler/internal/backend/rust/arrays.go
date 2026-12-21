@@ -30,12 +30,6 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 			// Constant array literals have no spare capacity in the static table.
 			return "(" + code + ").len()"
 		}
-		if a := sharedBase(x.X); a != nil {
-			if _, held := e.sharedHeld(a); !held {
-				return e.sharedRead(x, a, c)
-			}
-			return "(" + e.readPlace(x.X) + ").capacity()"
-		}
 		return "(" + e.expr(x.X, natural) + ").capacity()"
 	}
 	indices, receiver := e.collectionReceiverPlace(x.X, x.Name)

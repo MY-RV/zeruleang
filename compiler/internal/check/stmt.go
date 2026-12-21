@@ -66,11 +66,7 @@ func (c *checker) blockWithUnsafe(b *syntax.Block, frame *unsafeFrame) *ir.Block
 				}
 			}
 		}
-		prior := c.refPrelude
-		c.refPrelude = nil
 		st := c.stmt(s)
-		out.Stmts = append(out.Stmts, c.refPrelude...)
-		c.refPrelude = prior
 		if st != nil {
 			out.Stmts = append(out.Stmts, st)
 		}
@@ -134,12 +130,6 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		}
 		return c.switchExpr(s, ir.Void, s.Type != nil).(*ir.Switch)
 	case *syntax.DeclStmt:
-		previousRef := c.refDeclaration
-		c.refDeclaration = nil
-		if call, ok := unparen(s.Value).(*syntax.Call); ok && c.isRefCall(call) {
-			c.refDeclaration = call
-		}
-		defer func() { c.refDeclaration = previousRef }()
 		want := ir.Invalid
 		if s.Type != nil {
 			want = c.resolveType(s.Type)
@@ -205,6 +195,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		if s.Fixed && s.Name != "_" && ir.IsInt(t) {
 			c.lookup(s.Name).fixedInteger = c.integerConstant(val, s.Pos)
 		}
+		c.bindOptionField(v, val, s.Pos)
 		c.recordOptionalWrite(v, val)
 		for _, other := range partners {
 			c.linkPair(v, other)
@@ -226,7 +217,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			return &ir.ExprStmt{X: c.unsafeBlock(e, ir.Void, false)}
 		}
 		if lock, ok := unparen(s.X).(*syntax.LockExpr); ok {
-			return &ir.ExprStmt{X: c.lockExpr(lock, ir.Void, false)}
+			x := c.lockExpr(lock, ir.Void, false)
+			c.warnIgnoredResult(x, lock.Pos)
+			return &ir.ExprStmt{X: x}
 		}
 		if task, ok := s.X.(*syntax.TaskExpr); ok {
 			return &ir.ExprStmt{X: c.task(task, ir.Invalid)}
@@ -249,6 +242,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			}
 			x := c.expr(call, ir.Invalid)
 			c.recordCleanup(x.Type(), s.Pos)
+			c.warnIgnoredResult(x, call.Pos)
 			return &ir.ExprStmt{X: x}
 		}
 		c.expr(s.X, ir.Invalid)
@@ -519,7 +513,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		if s.Op == syntax.ASSIGN {
 			c.recordCleanup(x.Type(), s.Pos)
 		}
-		c.mutable(x.X, target.Pos)
+		c.mutablePlace(x.X, target.Pos, "[]")
 		defer c.hold(x.X)()
 		if v == nil {
 			v = c.expr(s.Value, c.compoundWant(x.Type(), assignOps[s.Op]))
@@ -527,7 +521,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		c.assignable(v, c.compoundWant(x.Type(), assignOps[s.Op]), s.Value.ExprPos())
 		op := assignOps[s.Op]
 		if op != "=" && x.Type() != ir.Invalid && c.method(x.Type(), operatorProtocol[op[:len(op)-1]], false) == nil && !(ir.IsNumeric(x.Type()) || x.Type() == ir.String && op == "+=") {
-			c.errf(s.Pos, "%s no aplica a %s", op, x.Type())
+			c.errf(s.Pos, "%s no aplica a %s%s", op, x.Type(), handleHint(x.Type()))
 		}
 		v = c.compoundValue(x.Type(), op, v, s.Value.ExprPos())
 		c.usePlace(x.X, s.Pos)
@@ -561,10 +555,6 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	init := c.st.initialization[vi.v]
 	if vi.group != nil {
 		return c.groupAssign(s, vi)
-	}
-	if _, ok := vi.v.Type.(*ir.Ref); ok && init != unassigned {
-		c.use(vi, id.Pos)
-		return c.sharedAssign(s, c.sharedAccess(&ir.VarRef{Var: vi.v}, id.Pos))
 	}
 	op := assignOps[s.Op]
 	switch {
@@ -600,7 +590,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	val = c.compoundValue(t, op, val, s.Value.ExprPos())
 	if op != "=" && t != ir.Invalid {
 		if c.method(t, operatorProtocol[op[:len(op)-1]], false) == nil && !(ir.IsNumeric(t) || (t == ir.String && op == "+=")) {
-			c.errf(s.Pos, "%s no aplica a %s", op, t)
+			c.errf(s.Pos, "%s no aplica a %s%s", op, t, handleHint(t))
 		}
 	}
 	if op == "=" {
@@ -652,6 +642,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		delete(c.st.holes, vi.v)
 		c.markInitialized(vi.v)
 		c.invalidate(vi.v)
+		c.bindOptionField(vi.v, val, s.Pos)
 		c.recordOptionalWrite(vi.v, val)
 		delete(c.st.holes, vi.v)
 		c.bindTaskReceipts(&ir.VarRef{Var: vi.v}, val)
@@ -829,7 +820,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 			if id, ok := unparen(s.Iter).(*syntax.Ident); ok && c.enums[id.Name] != nil {
 				out.Iter = &ir.EnumValues{Enum: c.enums[id.Name]}
 			} else {
-				out.Iter = c.readShared(c.expr(s.Iter, ir.Invalid), s.Iter.ExprPos())
+				out.Iter = c.expr(s.Iter, ir.Invalid)
 			}
 			if out.Iter.Type() == ir.UTF {
 				out.Iter = &ir.StringCall{X: out.Iter, Name: "rune", T: ir.TextRunes, Pos: ir.SourcePos{Line: s.Pos.Line, Col: s.Pos.Col}}
@@ -1001,9 +992,6 @@ func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
 		c.errf(call.Pos, "%s.write necesita un valor", name)
 	case len(call.Args) == 1:
 		p.Arg = c.expr(call.Args[0], ir.Invalid)
-		if _, ok := p.Arg.Type().(*ir.Ref); ok {
-			p.Arg = c.sharedAccess(p.Arg, call.Args[0].ExprPos())
-		}
 		if t := p.Arg.Type(); t != ir.Invalid && !c.printable(t, call.Args[0].ExprPos()) {
 			c.printError(call.Args[0].ExprPos(), t, "imprimir")
 		}

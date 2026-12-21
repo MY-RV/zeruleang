@@ -81,16 +81,6 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 		return c.sourceView(x.X, x.Pos)
 	case *ir.StringCall:
 		if x.View {
-			if rawTextType(x.X.Type()) != nil {
-				source := x.X
-				for slice, ok := source.(*ir.Slice); ok; slice, ok = source.(*ir.Slice) {
-					source = slice.X
-				}
-				if a := sharedAccessOf(source); a != nil && !c.hasLock(a) {
-					c.errf(syntax.Pos{Line: x.Pos.Line, Col: x.Pos.Col}, "una vista de datos crudos compartidos necesita lock")
-					return &ir.BorrowResult{}, nil
-				}
-			}
 			return c.sourceView(x.X, x.Pos)
 		}
 	case *ir.ConstantRef:
@@ -177,10 +167,6 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 			wholeView := ((path == "" && v.Mode == "") || extendedViewType(x.Type()) && ir.BorrowedInput(v)) &&
 				!v.Variadic && c.arrow == nil &&
 				implicitViewType(x.Type()) && inferredViewSource(x.Type(), c.fn.Ret)
-			if wholeView && sharedAccessOf(x) != nil {
-				// A lock guard owns the access, even if the key outlives the call.
-				return &ir.BorrowResult{}, []loan{{}}
-			}
 			if value, ok := x.(*ir.InterfaceValue); ok && value.Interface != ir.UTF && path == "" {
 				if !ir.BorrowedInput(v) {
 					return nil, nil
@@ -293,9 +279,7 @@ func (c *checker) callView(x *ir.Call, b *ir.BorrowResult) (*ir.BorrowResult, []
 		if value, ok := input.(*ir.InterfaceValue); ok && value.Interface == ir.UTF {
 			input = value.X
 		}
-		if access := sharedAccessOf(input); access != nil && (b.Mutable || !c.hasLock(access)) {
-			loans = append(loans, loan{})
-		} else if param.Generic && genericViewTemporary(input) {
+		if param.Generic && genericViewTemporary(input) {
 			loans = append(loans, loan{})
 		} else if source, deps := c.viewOf(input); source != nil {
 			if b.Mutable && hasLockLoan(deps) {
@@ -396,7 +380,7 @@ func (c *checker) keepReturnedView(v *ir.Var, x ir.Expr, pos syntax.Pos) ir.Expr
 		c.errf(pos, "la vista no puede sobrevivir al lock; usa clone")
 		return x
 	}
-	if b == nil || b.Mutable {
+	if b == nil || b.Mutable || ir.HandleName(x.Type()) == "RefLock" {
 		return x
 	}
 	if c.viewEscapes(v, loans) || c.viewCopies[viewCopySite{c.cloneOwner, pos, -1}] {
@@ -482,6 +466,9 @@ func (c *checker) bindViewResult(v *ir.Var, b *ir.BorrowResult, loans []loan, po
 	if b == nil {
 		return false
 	}
+	if !c.checkPortLoanMove(v.Type, pos) {
+		return true
+	}
 	for _, l := range loans {
 		if l.v == nil || l.v.Global != nil {
 			if b.Mutable {
@@ -528,6 +515,10 @@ func (c *checker) keepGroupFields(x ir.Expr, vars []*ir.Var, pos syntax.Pos) ir.
 	}
 	var fields []*ir.BorrowResult
 	for i, field := range call.Func.ReturnBorrow.Fields {
+		if ir.HandleName(call.Type().(*ir.Group).Types[i]) == "RefLock" {
+			// bindViewResult comprueba la portilla al guardar el campo.
+			continue
+		}
 		var dest *ir.Var
 		if vars != nil {
 			dest = vars[i]
@@ -561,6 +552,10 @@ type returnedBorrow struct {
 }
 
 func (c *checker) returnView(x ir.Expr, pos syntax.Pos) ir.Expr {
+	if containsToken(x.Type()) {
+		c.errf(pos, "no se puede devolver el token de lock")
+		return x
+	}
 	if c.fn.ReturnBorrow != nil && c.fn.ReturnBorrow.Mutable {
 		if x.Type() != ir.Invalid && x.Type() != ir.Never {
 			if ref, ok := x.(*ir.VarRef); !ok || ref.Var != c.fn.Receiver {
@@ -661,6 +656,9 @@ func (c *checker) returnSources(b *ir.BorrowResult, loans []loan, pos syntax.Pos
 		}
 		index := slices.Index(c.fn.Params, l.v)
 		if l.v == nil || index < 0 || !ir.BorrowedInput(l.v) {
+			if !c.checkPortLoanMove(t, pos) {
+				return nil
+			}
 			if l.capture {
 				c.errf(pos, "el préstamo de la captura sobrevive a su dueño; conserva la función hasta el último uso")
 				return nil
@@ -785,10 +783,6 @@ func (c *checker) byteOrigins(p ir.Expr) []loan {
 }
 
 func (c *checker) sourceView(x ir.Expr, pos ir.SourcePos) (*ir.BorrowResult, []loan) {
-	if a := sharedAccessOf(x); a != nil && ir.IsText(x.Type()) && !c.hasLock(a) {
-		c.errf(syntax.Pos{Line: pos.Line, Col: pos.Col}, "una vista de texto compartido necesita lock; usa toByte/toRune o una conversión para copiar")
-		return &ir.BorrowResult{}, nil
-	}
 	if b, loans := c.viewOf(x); b != nil {
 		if b.Mixed {
 			return &ir.BorrowResult{}, append(slices.Clone(loans), loan{v: root(x)})
@@ -840,7 +834,7 @@ func inferredViewSource(t, result ir.Type) bool {
 
 func extendedViewType(t ir.Type) bool {
 	switch t.Kind() {
-	case ir.KTypeParam, ir.KInterface, ir.KIterator, ir.KAsync, ir.KRef:
+	case ir.KTypeParam, ir.KInterface, ir.KIterator, ir.KAsync:
 		return true
 	}
 	return false

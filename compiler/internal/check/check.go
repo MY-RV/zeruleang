@@ -54,7 +54,7 @@ type checker struct {
 	autoCleanups       map[cleanupSite]bool
 	unsafeUses         map[unsafeBlockSite]bool
 	rustTypes          map[string]*ir.Struct
-	clonedParams       map[clonedParameter]bool
+	paramUses          map[parameterUse]bool
 	taskTypeParams     map[taskTypeParameter]string
 	variadicRefs       *variadicReferences
 	concreteTypes      map[string]ir.Type
@@ -184,6 +184,7 @@ func (c *checker) pop() {
 	c.warnUnusedErrors()
 	c.checkCleanup(c.scope.parent)
 	for _, v := range c.scope.locals {
+		delete(c.st.optionTexts, v)
 		delete(c.st.writtenPresence, v)
 		delete(c.st.initialization, v)
 		c.st.releaseLocal(v)

@@ -1,0 +1,17 @@
+main() {
+  r := Ref:new(1)
+  texto := iref "uno"
+  vista := vref r
+  stdo.line(r == texto) // ERROR: no se comparan Ref<i32> y IRef<text> con ==
+  stdo.line(r != 1) // ERROR: no se comparan Ref<i32> y i32 con !=
+  stdo.line(r == r.read) // ERROR: no se comparan Ref<i32> y RefLock<i32> con ==
+  stdo.line(r.write != texto.read) // ERROR: no se comparan RefLock<&i32> y RefLock<text> con !=
+  stdo.line(r === vista) // ERROR: === necesita manijas del mismo tipo
+  stdo.line(r.write === r.read) // ERROR: === necesita manijas del mismo tipo
+
+  caja := Ref:new(r)
+  stdo.line(r == vista) // ERROR: r ya no tiene valor
+  otro := Ref:new(2)
+  segundaCaja := Ref:new(otro)
+  stdo.line(otro === otro) // ERROR: otro ya no tiene valor
+}

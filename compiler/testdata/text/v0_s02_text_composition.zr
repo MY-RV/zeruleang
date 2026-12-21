@@ -14,30 +14,39 @@ main() {
   stdo.line(boxed.value)
   deferred(a)
   deferred(b)
-  key := ref(a, { autolock: true })
-  key.push("!")
-  stdo.line("{key.len()} {key.pop()}")
-  lock(key) { key.clear(); key.push("Aaño ") }
-  stdo.line(Text:toUtf8(key))
-  lock(key) {
-    v := key.trim()
-    stdo.line(v)
-    for r in key.rune() { stdo.write(r) }
+  key := Ref:new(a)
+  lock(key.write:{v}) { // WARNING: se ignora un Result
+    v.push("!")
+    stdo.line("{v.len()} {v.pop()}")
+    v.clear()
+    v.push("Aaño ")
+  }
+  lock(key.read:{v}) { // WARNING: se ignora un Result
+    stdo.line(Text:toUtf8(v))
+    trimmed := v.trim()
+    stdo.line(trimmed)
+    for r in v.rune() { stdo.write(r) }
     stdo.line()
   }
-  key32 := ref(b, { autolock: true })
-  key32.push("😀")
-  stdo.line("{key32.pop()} {Text:toUtf16(key32)}")
-  key8 := ref("ñ", { autolock: true })
-  key8.push("😀")
-  stdo.line("{key8.len()} {key8.pop()} {Text:toUtf32(key8)}")
-  lock(key8) {
-    bytes := key8.byte()
+  key32 := Ref:new(b)
+  lock(key32.write:{v}) { // WARNING: se ignora un Result
+    v.push("😀")
+    stdo.line("{v.pop()} {Text:toUtf16(v)}")
+  }
+  key8 := Ref:new("ñ")
+  lock(key8.write:{v}) { // WARNING: se ignora un Result
+    v.push("😀")
+    stdo.line("{v.len()} {v.pop()} {Text:toUtf32(v)}")
+  }
+  lock(key8.read:{v}) { // WARNING: se ignora un Result
+    bytes := v.byte()
     stdo.line("{bytes.len()} {bytes[0]}")
   }
-  raw := ref([65u8, 195u8, 177u8])
-  decoded, err := raw as text
-  if err == nil { stdo.line(decoded) }
+  raw := Ref:new([65u8, 195u8, 177u8])
+  lock(raw.read:{v}) { // WARNING: se ignora un Result
+    decoded, err := v as text
+    if err == nil { stdo.line(decoded) }
+  }
   source16: utf16 = " ñ16 "
   source32: utf32 = " ñ32 "
   view16 := source16.trim()

@@ -37,22 +37,22 @@ main() {
     Thread:sleep(Time:asMs(2))
     stdo.line(Instant:now() - start >= Time:asMs(1))
   }
-  onThread.wait()
+  onThread.wait() // WARNING: se ignora un Result
   onTask := async {
     start := Instant:now()
-    Async:sleep(Time:asMs(2)).wait()
+    Async:sleep(Time:asMs(2)).wait() // WARNING: se ignora un Result
     stdo.line(Instant:now() - start >= Time:asMs(1))
   }
-  onTask.wait()
+  onTask.wait() // WARNING: se ignora un Result
 
-  gate := ref(false)
-  workerGate := ref(gate)
+  gate := Ref:new(false)
+  workerGate := clone gate
   delayed := async {
     for {
-      open, lockErr := lock(workerGate) { return workerGate }
+      open, lockErr := lock(workerGate.read:{v}) { return v }
       if lockErr != nil { raise lockErr }
       if open { break }
-      Async:sleep(Time:asMs(1)).wait()
+      Async:sleep(Time:asMs(1)).wait() // WARNING: se ignora un Result
     }
     return "listo"
   }
@@ -60,7 +60,7 @@ main() {
   missing, timeout := delayed.wait(options)
   stdo.line(missing == nil)
   if timeout != nil { stdo.line(timeout.errmsg()) }
-  lock(gate) { gate = true }
+  lock(gate.write:{v}) { v = true } // WARNING: se ignora un Result
   result, waitErr := delayed.wait()
   if waitErr == nil { stdo.line(result) }
 
@@ -70,4 +70,9 @@ main() {
   ready := Async:until(() => true, { timeout: Time:asNs(0) })
   errReady := ready.wait()
   stdo.line(errReady == nil)
+
+  cerrado := lock(gate.read:{v}, {
+    entry: Async:until(() => !v, { timeout: Time:asNs(-1) })
+  }) { stdo.line("no entra") }
+  stdo.line(cerrado != nil)
 }

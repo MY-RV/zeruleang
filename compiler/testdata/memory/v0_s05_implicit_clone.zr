@@ -17,5 +17,5 @@ checks() {
   taskValue := clone value
   task := async read(taskValue)
   stdo.line(value)
-  task.wait()
+  task.wait() // WARNING: se ignora un Result
 }

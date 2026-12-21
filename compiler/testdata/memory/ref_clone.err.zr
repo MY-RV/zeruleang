@@ -1,0 +1,17 @@
+import { Atomic } from "zr:sync"
+
+struct Recurso { id: Atomic<i32> }
+
+main() {
+  congelada := iref Recurso { id: Atomic<i32>:new(1) }
+  dato := clone congelada.v // ERROR: un atómico no se clona
+
+  r := Ref:new(1)
+  lectura := r.read // ERROR: no se puede mover el valor prestado de la portilla read; usa clone
+  escritura := r.write // ERROR: no se puede mover el valor prestado de la portilla write; usa clone
+  caja := Ref:new(r)
+  copia := clone r // ERROR: r ya no tiene valor
+  otro := Ref:new(2)
+  segundaCaja := Ref:new(otro)
+  portilla := clone otro.read // ERROR: otro ya no tiene valor
+}

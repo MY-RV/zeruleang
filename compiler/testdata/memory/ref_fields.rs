@@ -37,7 +37,7 @@ impl Usuario {
     }
 }
 
-fn leer<T: ::std::clone::Clone + 'static>(p: &::zrrt::refs::RefLock<T>) {
+fn leer<T: 'static>(p: &::zrrt::refs::RefLock<T>) {
     println!("lectura");
 }
 

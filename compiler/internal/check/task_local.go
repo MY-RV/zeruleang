@@ -68,8 +68,6 @@ func threadBoundType(typ ir.Type, parameter func(*ir.TypeParam, []string)) *thre
 			return step(t.Elem, "elemento del array")
 		case *ir.Optional:
 			return step(t.Elem, "valor opcional")
-		case *ir.Ref:
-			return step(t.Elem, "contenido de ref")
 		case *ir.Async:
 			return step(t.Elem, "resultado de Async")
 		case *ir.Result:
@@ -128,6 +126,7 @@ type threadBoundSources struct {
 	cleanupTypes map[ir.Type][]ir.Type
 	rescues      map[*ir.Var]any
 	bindings     map[*ir.Var][]threadBoundBinding
+	boxWrites    map[*ir.HandleNew][]*ir.Var
 	active       map[threadBoundVisit]bool
 	sites        map[any]threadBoundSite
 	ends         map[*ir.Func]threadBoundSite
@@ -237,6 +236,7 @@ func newThreadBoundSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.
 	}
 	defers := map[string][]pendingDefer{}
 	var indirect []ir.Expr
+	var writeLocks []*ir.LockTarget
 	var scan func(any, *ir.Func, bool, *ir.Loop)
 	scan = func(body any, f *ir.Func, conditional bool, loop *ir.Loop) {
 		ir.Walk(body, func(node any) bool {
@@ -283,6 +283,16 @@ func newThreadBoundSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.
 				return false
 			case *ir.Let:
 				bind(x.Var, x.Value, nil, nil)
+			case *ir.Lock:
+				for _, target := range x.Targets {
+					if target.Port == nil {
+						continue
+					}
+					bind(target.Value, target.Port, []string{"campo v"}, nil)
+					if target.Write {
+						writeLocks = append(writeLocks, target)
+					}
+				}
 			case *ir.Assign:
 				if x.Op == "=" {
 					bind(x.Var, x.Value, nil, nil)
@@ -450,6 +460,7 @@ func newThreadBoundSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.
 		s.ends[f] = threadBoundSite{fn: f, order: order + 1}
 	}
 	s.bindIndirectCalls(indirect)
+	s.bindBoxWrites(writeLocks)
 	return s
 }
 
@@ -867,9 +878,13 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 		if len(at) > 0 && (at[0] == "campo read" || at[0] == "campo write") {
 			at = at[1:]
 		}
+		if selectOrigin != nil && len(at) == 0 {
+			return selectOrigin(x, call)
+		}
+		if found := s.boxWrite(x, at, path, selectOrigin); found != nil {
+			return found
+		}
 		return piece("campo v", x.X)
-	case *ir.RefNew:
-		return piece("contenido de ref", x.X)
 	case *ir.IteratorValue:
 		if selectOrigin != nil && len(at) == 0 {
 			return selectOrigin(x, call)
@@ -980,7 +995,17 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 			return find(x.X)
 		}
 		if len(at) > 0 && at[0] == "valor de Result" {
-			return s.trace(x.X, append([]string{"resultado de Async"}, at[1:]...), path, call, selectOrigin)
+			tail := at[1:]
+			if x.SharedResult != nil {
+				// La caja del resultado agrega una proyección, el error queda afuera.
+				if len(tail) > 0 && tail[0] == "campo read" {
+					tail = tail[1:]
+				}
+				if len(tail) > 0 && tail[0] == "campo v" {
+					tail = tail[1:]
+				}
+			}
+			return s.trace(x.X, append([]string{"resultado de Async"}, tail...), path, call, selectOrigin)
 		}
 	case *ir.ResultOpen:
 		if found := s.openedError(x, at, path, call, selectOrigin); found != nil {

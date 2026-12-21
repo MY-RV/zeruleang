@@ -418,9 +418,6 @@ func (x *index) typeSymbol(fi *fileIndex, t *syntax.TypeExpr, e *environment) *s
 		}
 		return x.arrayType(elem)
 	}
-	if t.Ref != nil {
-		return x.typeSymbol(fi, t.Ref, e)
-	}
 	if t.Group {
 		s := &symbol{name: typeText(t), fields: map[string]*symbol{}}
 		for _, f := range t.Fields {
@@ -1075,8 +1072,6 @@ func typeText(t *syntax.TypeExpr) string {
 	switch {
 	case t.Pointer != nil:
 		s = "@" + typeText(t.Pointer)
-	case t.Ref != nil:
-		s = "ref " + typeText(t.Ref)
 	case t.Elem != nil:
 		s = typeText(t.Elem) + "[" + arrayLengthText(t.Len) + "]"
 	case t.Group:

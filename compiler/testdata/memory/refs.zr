@@ -1,36 +1,38 @@
 struct Counter { n: i32 }
 &Counter.add(v: i32) { this.n += v }
 Counter.get(): i32 { return this.n }
-struct State { left: Counter; right: Counter }
 main() {
   c := Counter { n: 0 }
   stdo.line(c.get())
-  shared := ref(c)
-  first := ref(shared)
-  second := ref(shared)
-  a := thread { for _ in 0..100 { lock(first) first.add(1) } }
-  b := async { for _ in 0..100 { lock(second.n) { second.n += 1 } } }
-  a.wait()
-  b.wait()
-  stdo.line(c.get())
-  stdo.line(shared.get())
-  value, err := lock(shared): i32 { return shared.n + 1 }
+  shared := Ref:new(c)
+  first := clone shared
+  second := clone shared
+  observer := clone shared
+  a := thread { for _ in 0..100 { lock(first.write:{v}) v.add(1) } } // WARNING: se ignora un Result
+  b := async { for _ in 0..100 { lock(second.write:{v}) { v.n += 1 } } } // WARNING: se ignora un Result
+  a.wait() // WARNING: se ignora un Result
+  b.wait() // WARNING: se ignora un Result
+  lock(observer.read:{v}) { stdo.line(v.get()) } // WARNING: se ignora un Result
+  lock(shared.read:{v}) { stdo.line(v.get()) } // WARNING: se ignora un Result
+  value, err := lock(shared.read:{v}): i32 { return v.n + 1 }
   if err == nil { stdo.line(value) }
-  copy := clone shared
-  copy.add(2)
-  stdo.line(copy.get())
-  stdo.line(shared.get())
-  state := ref(State { left: Counter { n: 1 }, right: Counter { n: 2 } })
-  lock(state.left) {
-    state.left.add(10)
-    lock(state.right) { state.right.add(20) }
+  lock(shared.read:{v}) { // WARNING: se ignora un Result
+    copy := clone v
+    copy.add(2)
+    stdo.line(copy.get())
+    stdo.line(v.get())
   }
-  stdo.line(state.left.get())
-  stdo.line(state.right.get())
-  raw := Counter { n: 5 }
-  auto := zr.ref(raw, { autolock: true })
-  key := ref(auto)
-  task := async key.add(3)
-  task.wait()
-  stdo.line(auto.get())
+  left := Ref:new(Counter { n: 1 })
+  right := Ref:new(Counter { n: 2 })
+  lock(left.write:{v: l}) { // WARNING: se ignora un Result
+    l.add(10)
+    lock(right.write:{v: r}) { r.add(20) } // WARNING: se ignora un Result
+  }
+  lock(left.read:{v}) { stdo.line(v.get()) } // WARNING: se ignora un Result
+  lock(right.read:{v}) { stdo.line(v.get()) } // WARNING: se ignora un Result
+  count := Ref:new(Counter { n: 5 })
+  key := clone count
+  task := async { lock(key.write:{v}) v.add(3) } // WARNING: se ignora un Result
+  task.wait() // WARNING: se ignora un Result
+  lock(count.read:{v}) { stdo.line(v.get()) } // WARNING: se ignora un Result
 }

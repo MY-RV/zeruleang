@@ -1,0 +1,15 @@
+import { ArenaMem } from "zr:memory"
+main() {
+  arena := ArenaMem:new()
+  n := arena.create(7)
+  xs := arena.alloc<i32>(2, { fill: 3 })
+  lock (@n, @xs[1]) { // WARNING: se ignora un Result
+    p := @n
+    unsafe { xs[1] += p@ }
+  }
+  stdo.line(xs[1])
+  n.dispose()
+  xs.push(4)
+  xs.dispose()
+  arena.dispose()
+}

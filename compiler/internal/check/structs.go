@@ -114,8 +114,6 @@ func fixedField(x ir.Expr) bool {
 	switch x := x.(type) {
 	case *ir.FieldRef:
 		return x.Field.Fixed
-	case *ir.SharedAccess:
-		return len(x.Fields) > 0 && x.Fields[len(x.Fields)-1].Fixed
 	case *ir.Unwrap:
 		return fixedField(x.X)
 	}
@@ -167,9 +165,6 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 		return c.groupField(g, e.Name, e.Pos, read)
 	}
 	x := c.placeExpr(e.X)
-	if _, ok := x.Type().(*ir.Ref); ok {
-		x = c.sharedAccess(x, e.Pos)
-	}
 	if x.Type().Kind() == ir.KTuple || x.Type().Kind() == ir.KGroup {
 		f := c.aggregateField(x.Type(), e.Name, e.Pos)
 		if f == nil {
@@ -194,7 +189,7 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 	}
 	f := s.FieldByName(e.Name)
 	if f == nil {
-		c.errf(e.Pos, "%s no tiene el campo %s", s.Name, e.Name)
+		c.errf(e.Pos, "%s no tiene el campo %s%s", s.Name, e.Name, handleHint(s))
 		return bad
 	}
 	return c.structField(x, s, f, e.Pos, read)
@@ -221,17 +216,6 @@ func (c *checker) structField(x ir.Expr, s *ir.Struct, f *ir.Field, p syntax.Pos
 	c.memberVisible(f.Vis, s, p, "campo "+f.Name)
 	if s.Module != c.module {
 		c.typeVisible(f.Type, p)
-	}
-	if access, ok := x.(*ir.SharedAccess); ok {
-		out := *access
-		out.Fields = append(append([]*ir.Field{}, access.Fields...), f)
-		out.T = f.Type
-		c.capturePlace(&out, "")
-		if v, path := place(&out); read && v != nil {
-			c.usePath(v, path, p)
-			c.checkLoans(v, path, "", p)
-		}
-		return &out
 	}
 	out := &ir.FieldRef{X: x, Field: f}
 	if v, path := place(out); v != nil && read {
@@ -279,6 +263,11 @@ func (c *checker) aggregateField(t ir.Type, name string, p syntax.Pos) *ir.Field
 }
 
 func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
+	return c.mutablePlace(x, p, "&")
+}
+
+// Escribir un elemento no cambia el largo ni la dirección del array.
+func (c *checker) mutablePlace(x ir.Expr, p syntax.Pos, mode string) bool {
 	if projection := ir.HandleProjection(x); projection != nil {
 		c.errf(p, "%s es un préstamo de lectura; no se puede modificar ni prestar con &", projectionName(projection))
 		return false
@@ -287,20 +276,6 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 		return false
 	}
 
-	if access := sharedAccessOf(x); access != nil {
-		v, path := place(x)
-		c.checkLoans(v, path, "&", p)
-		c.capturePlace(x, "&")
-		if ir.IsCopy(x.Type()) && fixedField(x) {
-			c.errf(p, "el campo es fijo (!); no se reasigna")
-			return false
-		}
-		if !access.Key.Type().(*ir.Ref).Auto && !c.hasLock(access) {
-			c.errf(p, "%s se escribe sin candado; usa lock(%s) { … } o ref(x, { autolock: true })", sharedName(x), sharedName(x))
-			return false
-		}
-		return true
-	}
 	if indirectPlace(x) {
 		return true
 	}
@@ -351,7 +326,7 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 		c.errf(p, "%s tiene un préstamo activo; modifica después", v.Name)
 		return false
 	}
-	c.checkLoans(v, path, "&", p)
+	c.checkLoans(v, path, mode, p)
 	c.capturePlace(x, "&")
 	v.Reassigned = true
 	return true
@@ -369,9 +344,6 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 	x := c.field(e, false)
 	if ref, ok := x.(*ir.VarRef); ok {
 		return c.assign(&syntax.AssignStmt{Pos: s.Pos, Target: &syntax.Ident{Pos: e.Pos, Name: ref.Var.Name}, Op: s.Op, Value: s.Value})
-	}
-	if access, ok := x.(*ir.SharedAccess); ok {
-		return c.sharedAssign(s, access)
 	}
 	f, ok := x.(*ir.FieldRef)
 	if !ok {

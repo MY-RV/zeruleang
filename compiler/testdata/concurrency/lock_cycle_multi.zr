@@ -1,0 +1,79 @@
+import { Atomic } from "zr:sync"
+import { Time } from "zr:time"
+
+// Cada tarea tiene una caja y pide las otras dos juntas: hay ciclo.
+cruzar(mia: RefLock<&i32>, otra: RefLock<&i32>, libre: RefLock<&i32>, listos: IRef<Atomic<i32>>): i32 {
+  errores := 0
+  externo := lock mia {
+    listos.v.add(1)
+    for listos.v.get() < 2 {}
+    interno := lock (libre:{v: x}, otra:{v: y}) { x += 1; y += 1 }
+    if interno != nil { errores += 1 }
+  }
+  if externo != nil { raise externo }
+  return errores
+}
+
+// Tarda más que la revisión, pero termina: esperar mucho no es un ciclo.
+lenta(a: RefLock<&i32>, marca: IRef<Atomic<i32>>) {
+  err := lock a {
+    marca.v.add(1)
+    marca.v.wakeAll()
+    for marca.v.get() < 2 {}
+    a.v += 10
+  }
+  if err != nil { raise err }
+}
+
+soltar(marca: IRef<Atomic<i32>>) {
+  nunca := iref Atomic<i32>:new(0)
+  sola := clone nunca
+  dormida := async { sola.v.waitWhileEq(0) }
+  _, plazo := dormida.wait({ timeout: Time:asMs(300) })
+  if plazo == nil { raise "debía vencer" }
+  marca.v.add(1)
+  nunca.v.set(1)
+  nunca.v.wakeAll()
+}
+
+main() {
+  a := ref 0
+  b := ref 0
+  c := ref 0
+  listos := iref Atomic<i32>:new(0)
+  a1 := clone a.write
+  b1 := clone b.write
+  c1 := clone c.write
+  l1 := clone listos
+  uno := thread cruzar(a1, b1, c1, l1)
+  a2 := clone a.write
+  b2 := clone b.write
+  c2 := clone c.write
+  dos := async cruzar(b2, a2, c2, listos)
+  n, e1 := uno.wait()
+  if e1 != nil { raise e1 }
+  m, e2 := dos.wait()
+  if e2 != nil { raise e2 }
+  stdo.line("{n + m}")
+  lock (a.read, b.read, c.read) { stdo.line("{a.read.v + b.read.v} {c.read.v}") } // WARNING: se ignora un Result
+
+  d := ref 0
+  e := ref 0
+  marca := iref Atomic<i32>:new(0)
+  d1 := clone d.write
+  avisa := clone marca
+  luego := clone marca
+  t := thread lenta(d1, avisa)
+  marca.v.waitWhileEq(0)
+  s := thread soltar(luego)
+  externo := lock e.write {
+    err := lock (d.write, @n) { d.write.v += 1 }
+    if err != nil { raise err }
+  }
+  if externo != nil { raise externo }
+  _, e3 := t.wait()
+  if e3 != nil { raise e3 }
+  _, e4 := s.wait()
+  if e4 != nil { raise e4 }
+  lock d.read { stdo.line(d.read.v) } // WARNING: se ignora un Result
+}

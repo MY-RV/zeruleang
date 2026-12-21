@@ -1,0 +1,16 @@
+struct Contador { n: i32 }
+main() {
+  x := Contador { n: 0 }
+  a := ref x
+  b := ref(a)
+  c := ref b
+  lock a.write { a.write.v.n += 1 } // WARNING: se ignora un Result
+  lock b.read { stdo.line(b.read.v.n) } // WARNING: se ignora un Result
+  stdo.line("{a == c} {a === c}")
+  otra: Ref<Ref<Contador>> = Ref:new(b)
+  lock(otra.read:{v}) { stdo.line(v == a) } // WARNING: se ignora un Result
+  par := ref (3, 4)
+  lock(par.read:{v}) { stdo.line(v.0 + v.1) } // WARNING: se ignora un Result
+  n := ref(7)
+  lock n.read { stdo.line(n.read.v) } // WARNING: se ignora un Result
+}

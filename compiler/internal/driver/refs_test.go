@@ -36,12 +36,35 @@ func TestRefsRuntimes(t *testing.T) {
 	testRefFixtures(t, "memory/refs", "memory/refs_values", "memory/refs_access", "concurrency/v0_lock_tuple")
 }
 
-func TestPortLockTasks(t *testing.T) {
-	testRefFixtures(t, "concurrency/lock_tasks")
+// El caso rota la caja ocupada. En una de las tres vueltas el último
+// destino escrito es también el último en el orden físico. Sin salir del
+// lock exterior se vuelven a tomar los otros dos y se comprueba el padre.
+func TestRefsLockRollback(t *testing.T) {
+	testRefFixtures(t, "concurrency/lock_rollback")
 }
 
-func TestRefsDeadlockBetweenThreads(t *testing.T) {
-	testRefFixtures(t, "concurrency/v0_lock_deadlock")
+func TestRefsLockOptions(t *testing.T) {
+	testRefFixtures(t, "concurrency/lock_options", "concurrency/lock_immediate", "concurrency/lock_unused_result")
+}
+
+func TestRefsLockUntil(t *testing.T) {
+	testRefFixtures(t, "concurrency/lock_until", "concurrency/lock_until_multi", "concurrency/lock_until_timeout")
+}
+
+func TestRefsLockToken(t *testing.T) {
+	testRefFixtures(t, "concurrency/lock_token", "concurrency/lock_token_subset", "concurrency/lock_token_borrow")
+}
+
+func TestRefsLockTargets(t *testing.T) {
+	testRefFixtures(t, "concurrency/lock_multi", "concurrency/lock_address", "memory/lock_lifetime", "memory/lock_arena")
+}
+
+func TestPortLockTasks(t *testing.T) {
+	testRefFixtures(t, "concurrency/lock_tasks", "concurrency/portilla_transfer", "concurrency/portilla_sglthrd", "concurrency/iref_atomic")
+}
+
+func TestSharedTaskRuntimes(t *testing.T) {
+	testRefFixtures(t, "concurrency/task_shared", "concurrency/task_shared_failure", "concurrency/task_shared_timeout")
 }
 
 func testRefFixtures(t *testing.T, fixtures ...string) {
@@ -73,57 +96,37 @@ func testRefFixtures(t *testing.T, fixtures ...string) {
 }
 
 func TestRefsSynchronousRescue(t *testing.T) {
-	source, err := os.ReadFile(filepath.Join(root, "memory", "refs_access.zr"))
+	source := `main() {
+  t := async {}
+  t.wait()
+  caja := Ref:new(0)
+  lock(caja.write:{v}) {
+    { if v == 0 { raise "fallo" } } rescue(e) { v += 1 }
+  }
+}`
+	code, err := CompileSource("refs_rescue.zr", source)
 	if err != nil {
 		t.Fatal(err)
 	}
-	code, err := CompileSource("refs_access.zr", string(source))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(code, "catch_future(async {") {
-		t.Fatal("rescue dentro de lock introdujo un await mientras vive el guard")
+	if !strings.Contains(code, "__zr_lock_async().await") ||
+		!strings.Contains(code, "match ::std::panic::catch_unwind(") ||
+		strings.Contains(code, "catch_future(async {") {
+		t.Fatal("el lock debe esperar antes de entrar y ejecutar su rescue sin suspender con el permiso tomado")
 	}
 }
 
-// Each OS thread holds one piece while waiting for its sibling to enter the other
-// piece. A hidden aggregate lock would deadlock instead of producing 2.
-func TestRefsIndependentPieces(t *testing.T) {
-	source := `struct State { left: i32; right: i32 }
-struct Gate { a: bool; b: bool }
-main() {
- state := ref(State { left: 0, right: 0 })
- gate := ref(Gate { a: false, b: false }, { autolock: true })
- first := ref(state); second := ref(state)
- ga := ref(gate); gb := ref(gate)
- a := thread { lock(first.left) { ga.a = true; for !ga.b { }; first.left += 1 } }
- b := thread { lock(second.right) { gb.b = true; for !gb.a { }; second.right += 1 } }
- a.wait(); b.wait()
- stdo.line(state.left + state.right)
-}`
-	for _, runtime := range []string{"std", "tokio"} {
-		t.Run(runtime, func(t *testing.T) {
-			out, stderr, err := runRefSource(t, source, runtime, false)
-			if err != nil || out != "2\n" || stderr != "" {
-				t.Fatalf("out=%q stderr=%q error=%v", out, stderr, err)
-			}
-		})
-	}
+func TestRefsBoxExclusion(t *testing.T) {
+	testRefFixtures(t, "concurrency/ref_box_exclusion")
 }
+
+func TestRefsIndependentBoxes(t *testing.T) {
+	testRefFixtures(t, "concurrency/ref_independent_boxes")
+}
+
+func TestRefsDeadlockBetweenThreads(t *testing.T) {
+	testRefFixtures(t, "concurrency/v0_lock_deadlock")
+}
+
 func TestRefsDeadlock(t *testing.T) {
-	source := `struct Counter { n: i32 }
-main() {
- c := ref(Counter { n: 0 })
- alias := ref(c)
- outer := lock(c) {
-   inner := lock(alias) { alias.n += 1 }
-   stdo.line(inner)
- } rescue(e) { raise e }
- if outer != nil { raise outer }
- stdo.line(c.n)
-}`
-	out, stderr, err := runRefSource(t, source, "std", false)
-	if err != nil || stderr != "" || !strings.HasPrefix(out, "deadlock:") || !strings.Contains(out, "candado") || !strings.HasSuffix(out, "\n0\n") {
-		t.Fatalf("out=%q stderr=%q error=%v", out, stderr, err)
-	}
+	testRefFixtures(t, "concurrency/lock_cycle", "concurrency/lock_cycle_three", "concurrency/lock_same_task")
 }

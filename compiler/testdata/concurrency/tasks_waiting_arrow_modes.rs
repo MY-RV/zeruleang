@@ -79,11 +79,11 @@ mod zr_rt {
         handles: usize,
         wakers: Vec<Waker>,
     }
-    pub(crate) struct Task<T> { state: Arc<Mutex<State<T>>> }
+    pub(crate) struct Task<T> { state: Arc<Mutex<State<T>>>, published: Arc<OnceLock<Publication<T>>> }
     impl<T> Clone for Task<T> {
         fn clone(&self) -> Self {
             self.state.lock().unwrap().handles += 1;
-            Self { state: self.state.clone() }
+            Self { state: self.state.clone(), published: self.published.clone() }
         }
     }
     impl<T> Drop for Task<T> {
@@ -97,7 +97,7 @@ mod zr_rt {
             }
         }
     }
-    fn receipt<T>() -> Task<T> { Task { state: Arc::new(Mutex::new(State { value: None, order: 0, observed: false, handles: 1, wakers: Vec::new() })) } }
+    fn receipt<T>() -> Task<T> { Task { state: Arc::new(Mutex::new(State { value: None, order: 0, observed: false, handles: 1, wakers: Vec::new() })), published: Arc::new(OnceLock::new()) } }
     fn complete<T>(state: Arc<Mutex<State<T>>>, value: Result<T, Box<dyn ::std::any::Any + Send>>) {
         let value = value.map(Some).map_err(caught_error);
         let (orphan, wakers) = {
@@ -167,7 +167,7 @@ mod zr_rt {
             value
         }
     }
-    pub(super) fn all<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<T>> {
+    pub(super) fn all<T: Send + Sync + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<T>> {
         for t in &tasks { t.state.lock().unwrap().observed = true; }
         spawn(move || async move {
             let failure = ::std::future::poll_fn(|cx| {
@@ -193,7 +193,7 @@ mod zr_rt {
             values
         })
     }
-    pub(super) fn allSettled<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<Result<T, super::ZrError>>> {
+    pub(super) fn allSettled<T: Send + Sync + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<Result<T, super::ZrError>>> {
         for task in &tasks { task.state.lock().unwrap().observed = true; }
         spawn(move || async move {
             let mut values = Vec::with_capacity(tasks.len());
@@ -201,7 +201,7 @@ mod zr_rt {
             values
         })
     }
-    pub(super) fn race<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
+    pub(super) fn race<T: Send + Sync + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
         for t in &tasks { t.state.lock().unwrap().observed = true; }
         spawn(move || async move {
             let winner = ::std::future::poll_fn(|cx| {
@@ -219,7 +219,7 @@ mod zr_rt {
             tasks.into_iter().nth(winner).unwrap().poll_result(extract).await.unwrap_or_else(|error| raise(error))
         })
     }
-    pub(super) fn any<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
+    pub(super) fn any<T: Send + Sync + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
         for task in &tasks { task.state.lock().unwrap().observed = true; }
         spawn(move || async move {
             let winner = ::std::future::poll_fn(|cx| {
@@ -250,12 +250,12 @@ mod zr_rt {
     where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> {
         let task = receipt();
         let state = task.state.clone();
-        ::std::thread::spawn(move || { complete(state, execute(catch_future(body()))); });
+        ::std::thread::spawn(move || { complete(state, execute(::zrrt::task::__zr_task(catch_future(body())))); });
         task
     }
     pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
         run(|| {});
-        let result = execute(catch_future(main));
+        let result = execute(::zrrt::task::__zr_task(catch_future(main)));
         if let Err(error) = result {
             eprintln!("limitación: {}", message(error.as_ref()));
             ::std::process::exit(1);
@@ -415,7 +415,7 @@ mod zr_rt {
     fn spawn<T, F, Fut>(body: F) -> Task<T>
     where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> + Send + 'static {
         queue_task(|state| Box::new(move || {
-            let future = Box::pin(async move { complete(state, catch_future(body()).await); });
+            let future = Box::pin(async move { complete(state, ::zrrt::task::__zr_task(catch_future(body())).await); });
             Arc::new(Runnable { state: Mutex::new(RunState { future: Some(future), notified: false }) }).poll();
         }))
     }
@@ -484,7 +484,7 @@ mod zr_rt {
     impl<Fut: Future + 'static> LaunchTask<Fut> for &Launch<Fut> where Fut::Output: Send + 'static {
         fn launch(self, body: impl FnOnce() -> Fut + Send + 'static) -> Task<Fut::Output> {
             queue_task(|state| Box::new(move || {
-                let future = async move { complete(state, catch_future(body()).await); };
+                let future = async move { complete(state, ::zrrt::task::__zr_task(catch_future(body())).await); };
                 if WorkerPool::SYNC_CALLBACKS {
                     // A synchronous wait must never strand a sibling on this thread.
                     execute(future);
@@ -521,6 +521,44 @@ mod zr_rt {
             if let Poll::Ready(value) = future.as_mut().poll(&mut cx) { return value; }
             if blocked.is_none() { blocked = BlockedWorker::enter(); }
             while !signal.ready.swap(false, Ordering::AcqRel) { ::std::thread::park(); }
+        }
+    }
+    // Cada espera recibe una fachada del mismo error. No se ejecuta el clon
+    // del tipo que lo produjo.
+    #[derive(Clone)]
+    struct SharedFailure(Arc<dyn super::ZrErrorTrait>);
+    impl super::ZrErrorTrait for SharedFailure {
+        fn __zr_clone_error(&self) -> super::ZrError { Box::new(self.clone()) }
+        fn __zr_error_view(&self) -> &dyn super::ZrErrorTrait { self }
+        fn __zr_error_view_mut(&mut self) -> &mut dyn super::ZrErrorTrait { self }
+        fn errmsg(&self) -> String { self.0.errmsg() }
+    }
+    type Publication<T> = Result<::zrrt::refs::IRef<T>, SharedFailure>;
+    fn deliver<T>(value: &Publication<T>) -> Result<::zrrt::refs::IRef<T>, super::ZrError> {
+        value.clone().map_err(|error| Box::new(error) as super::ZrError)
+    }
+    impl<T> Task<T> {
+        // La primera espera que llega a tiempo publica bajo el mismo mutex
+        // que complete, aunque la tarea terminara antes de crear el iref.
+        fn publish(&self, state: &mut State<T>) -> Option<Result<::zrrt::refs::IRef<T>, super::ZrError>> {
+            let slot = state.value.as_mut()?;
+            let result = self.published.get_or_init(|| match ::std::mem::replace(slot, Ok(None)) {
+                Ok(Some(value)) => Ok(::zrrt::refs::IRef::__zr_new(value)),
+                Ok(None) => Err(SharedFailure(Arc::from(super::ZrError::from("el resultado de la tarea ya fue retirado".to_owned())))),
+                Err(error) => Err(SharedFailure(Arc::from(error))),
+            });
+            Some(deliver(result))
+        }
+        pub(crate) async fn wait_shared(&self) -> Result<::zrrt::refs::IRef<T>, super::ZrError> {
+            if let Some(result) = self.published.get() { return deliver(result); }
+            ::std::future::poll_fn(|cx| {
+                let mut state = self.state.lock().unwrap();
+                state.observed = true;
+                match self.publish(&mut state) {
+                    Some(result) => Poll::Ready(result),
+                    None => { listen(&mut state, cx); Poll::Pending }
+                }
+            }).await
         }
     }
     fn start_workers() -> WorkerPool {
@@ -659,17 +697,17 @@ fn plain() -> i32 {
     return 3;
 }
 
-fn seq(t: crate::zr_rt::Task<i32>) -> crate::zr_rt::Yield<'static, i32> {
+fn seq(t: ::zrrt::refs::IRef<crate::zr_rt::Task<i32>>) -> crate::zr_rt::Yield<'static, i32> {
     return {
         let mut __zr_capture_0 = t;
         crate::zr_rt::Yield::new(move |__zr_yield_1| async move {
             '__zr_blk_2: {
                 let f: ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_> = (::std::boxed::Box::new(|(): ()| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_3 = (__zr_capture_0).clone(); ::std::boxed::Box::pin(async move { {
-                    let (value, err) = (match (__zr_arrow_capture_3).wait_copy().await { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
+                    let (value, err) = (match ((*(__zr_arrow_capture_3).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
                     if (err).is_some() {
                         crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
                     }
-                    return (value).unwrap();
+                    return (*((value).as_ref().unwrap()).__zr_get());
                 } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_>);
                 __zr_yield_1.emit(crate::zr_rt::execute(call::<i32>(&*(f)))).await;
             }
@@ -691,13 +729,14 @@ async fn zr_main() {
             }
         })
     };
-    let other: crate::zr_rt::Task<i32> = (*(&a)).clone();
-    let f: ::std::boxed::Box<dyn crate::zr_rt::ArrowOnce<(), i32> + Send + Sync + '_> = forward((::std::boxed::Box::new(move |(): ()| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_7 = (a).clone(); ::std::boxed::Box::pin(async move { {
-        let (n, err) = (match (__zr_arrow_capture_7).wait_copy().await { ::std::result::Result::Ok(__zr_value_8) => (Some(__zr_value_8), None), ::std::result::Result::Err(__zr_error_9) => (None, Some(__zr_error_9)) });
+    let shared: ::zrrt::refs::IRef<crate::zr_rt::Task<i32>> = ::zrrt::refs::IRef::__zr_new(a);
+    let other: ::zrrt::refs::IRef<crate::zr_rt::Task<i32>> = <::zrrt::refs::IRef<crate::zr_rt::Task<i32>> as ::std::clone::Clone>::clone(&(shared));
+    let f: ::std::boxed::Box<dyn crate::zr_rt::ArrowOnce<(), i32> + Send + Sync + '_> = forward((::std::boxed::Box::new(move |(): ()| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_7 = (shared).clone(); ::std::boxed::Box::pin(async move { {
+        let (n, err) = (match ((*(__zr_arrow_capture_7).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_8) => (Some(__zr_value_8), None), ::std::result::Result::Err(__zr_error_9) => (None, Some(__zr_error_9)) });
         if (err).is_some() {
             crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
         }
-        return (n).unwrap();
+        return (*((n).as_ref().unwrap()).__zr_get());
     } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_>));
     println!("{}", (f).call_once(()).await + ::std::boxed::Box::pin(call::<i32>(&*((::std::boxed::Box::new(move |(): ()| -> crate::zr_rt::ArrowFuture<'static, i32> { ::std::boxed::Box::pin(async move { (plain)() }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_>)))).await);
     let mut counter: i32 = 1;

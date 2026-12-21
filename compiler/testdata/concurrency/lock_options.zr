@@ -1,0 +1,20 @@
+main() {
+  r := ref 3
+  n := 1
+  opciones := ({ entry: "immediate", poisoned: "error", token: nil })
+  total, err := lock((r.write:{v}, @n), opciones) {
+    v += n
+    return v
+  }
+  if err != nil { raise err }
+  stdo.line(total)
+  _ := lock(r.read, { entry: "default", poisoned: "default", token: nil }) {
+    stdo.line(r.read.v)
+  }
+  _ := lock(r.write, opciones) {
+    raise "fallo del cuerpo"
+  } rescue(e) {
+    stdo.line(e.errmsg())
+    _ := lock(r.read, { entry: "immediate" }) { stdo.line(r.read.v) }
+  }
+}

@@ -22,7 +22,7 @@ main() {
   parentValue, _parentErr := parent.wait()
   stdo.line(parentValue)
   directPrint := thread stdo.line("direct print")
-  directPrint.wait()
+  directPrint.wait() // WARNING: se ignora un Result
   label := "owned"
   group := async grouped({ one: input(), content: label })
   groupValue, _groupErr := group.wait()

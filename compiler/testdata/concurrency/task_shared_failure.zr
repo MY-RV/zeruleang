@@ -1,0 +1,26 @@
+fallar(): text { raise "falló la tarea" }
+leer(): i32?, Error? { return nil, error("error devuelto") }
+
+main() {
+  t := async leer()
+  s := iref t
+  a, ea := s.v.wait()
+  if ea != nil { raise ea }
+  b, eb := s.v.wait()
+  if eb != nil { raise eb }
+  stdo.line("{a == b} {a.v.0} {b.v.1}")
+
+  mala := thread fallar()
+  compartida := iref mala
+  otra := clone compartida
+  x, ex := compartida.v.wait()
+  y, ey := otra.v.wait()
+  stdo.line("{x == nil} {ex}")
+  stdo.line("{y == nil} {ey}")
+
+  sinValor := fiber { raise "sin valor" }
+  vacia := iref sinValor
+  e1 := vacia.v.wait()
+  e2 := vacia.v.wait()
+  stdo.line("{e1} {e2}")
+}

@@ -1,8 +1,8 @@
 fachada(t: Async<i32>): Async<i32> => t
-llave(k: ref i32): ref i32 => k
+llave(k: IRef<i32>): IRef<i32> => k
 prestar(t: Async<text>): Async<text> => t
 palabra(): text => "hola"
-ambigua(f: (a: ref i32, b: ref i32) => ref i32, a: ref i32, b: ref i32): ref i32 {
+ambigua(f: (a: IRef<i32>, b: IRef<i32>) => IRef<i32>, a: IRef<i32>, b: IRef<i32>): IRef<i32> {
   return f(a, b) // WARNING: la firma no identifica un único préstamo
 }
 numero(): i32 => 8
@@ -17,12 +17,12 @@ main() {
   recibo := fachada(async numero()) // WARNING: el resultado sobrevive a su origen
   otro, _ := recibo.wait()
   stdo.line(otro)
-  k := ref(3)
+  k := iref 3
   alias := llave(k)
   stdo.line(alias === k)
-  otra := ref(4)
+  otra := iref 4
   elegida := ambigua((a, b) => b, k, otra)
-  stdo.line(elegida === otra)
-  copia := llave(ref(9)) // WARNING: el resultado sobrevive a su origen
-  stdo.line(copia == 9)
+  stdo.line("{elegida == otra} {elegida === otra}")
+  copia := llave(iref 9) // WARNING: el resultado sobrevive a su origen
+  stdo.line(copia.v == 9)
 }

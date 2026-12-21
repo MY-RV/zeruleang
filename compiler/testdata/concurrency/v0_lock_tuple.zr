@@ -1,28 +1,34 @@
-struct State { a: i32; b: i32; lines: text[] }
-main() {
-  p := ref(State { a: 0, b: 0, lines: [] })
-  lock(p.lines, {}) { p.lines.push("listo") }
-  lock((p.a, p.lines), {}) {
-    p.a += 1
-    p.lines.push("también")
-  }
-  stdo.line(p.lines.len())
-  lock((p.b, p)) { p.b += 1 }
+a := 0
+b := 0
+lines: text[] = []
 
-  left := ref(p)
-  right := ref(p)
-  a := thread {
-    err := lock((left.a, left.b)) { left.a += 1; left.b += 2 }
+main() {
+  lock(@lines, {}) { lines.push("listo") } // WARNING: se ignora un Result
+  lock((@a, @lines), {}) { // WARNING: se ignora un Result
+    a += 1
+    lines.push("también")
+  }
+  lock @lines { stdo.line(lines.len()) } // WARNING: se ignora un Result
+  lock((@b, @a)) { b += 1 } // WARNING: se ignora un Result
+
+  x := ref 0
+  y := ref 0
+  x2 := clone x
+  y2 := clone y
+  left := thread {
+    err := lock((x.write, @a, y.write, @b)) { a += 1; b += 2; x.write.v += 1; y.write.v += 2 }
     if err != nil { raise err }
   }
-  b := thread {
-    err := lock((right.b, right.a)) { right.a += 3; right.b += 4 }
+  right := thread {
+    err := lock((@b, y2.write, @a, x2.write)) { a += 3; b += 4; x2.write.v += 3; y2.write.v += 4 }
     if err != nil { raise err }
   }
-  aErr := a.wait()
-  bErr := b.wait()
+  aErr := left.wait()
+  bErr := right.wait()
   if aErr != nil { raise aErr }
   if bErr != nil { raise bErr }
-  stdo.line(p.a)
-  stdo.line(p.b)
+  lock (@a, @b) { // WARNING: se ignora un Result
+    stdo.line(a)
+    stdo.line(b)
+  }
 }

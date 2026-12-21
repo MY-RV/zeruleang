@@ -2,11 +2,11 @@ struct Counter { n: i32 }
 &Counter.add() { this.n += 1 }
 borrow(c: i32[]) {
  task := thread { stdo.line(c.len()) } // ERROR: no puede capturar el préstamo // WARNING: bloque innecesario: escribe thread f(…)
- task.wait()
+ task.wait() // WARNING: se ignora un Result
 }
 main() {
  c := Ref:new(Counter { n: 0 })
- lock(c.write:{v: valor}) {
+ lock(c.write:{v: valor}) { // WARNING: se ignora un Result
    defer# { valor.add() } // ERROR: no puede sobrevivir al lock
  }
 }

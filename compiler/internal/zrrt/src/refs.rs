@@ -49,10 +49,14 @@
 //! std::thread::spawn(move || drop(r));
 //! ```
 
+#[path = "group.rs"]
+mod group;
+pub use group::{Group, GroupPermit, GroupRead, LockOptions, LockToken, Target};
 pub use crate::lock_word::Mode;
-use crate::{lock, lock_word::LockWord, task, wait};
+use crate::{lock, lock_word::LockWord, task};
 use std::cell::{RefCell, UnsafeCell};
-use std::marker::PhantomData;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::mem::ManuallyDrop;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
@@ -69,22 +73,30 @@ struct RefBox<T> {
 unsafe impl<T: Send + Sync> Sync for RefBox<T> {}
 
 impl<T> RefBox<T> {
+    #[cfg(test)]
     fn addr(&self) -> usize {
         self as *const Self as usize
     }
 }
 
-// El mismo final de vida para ambas cajas, sin palabra en la congelada.
-#[repr(transparent)]
-struct Stored<T>(ManuallyDrop<T>);
+// Ni un token ni una caja comparten identidad con uno anterior, incluso
+// si código Rust olvida un permiso y el asignador reutiliza la dirección.
+fn next_id() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed) // 64 bits no se agotan
+}
 
-impl<T> Stored<T> {
-    fn new(value: T) -> Arc<Self> {
-        Arc::new(Self(ManuallyDrop::new(value)))
+// La identidad va tras la caja mutable. No agranda la manija ni el IRef.
+#[repr(C)]
+struct Stored<T, I = ()>(ManuallyDrop<T>, I);
+
+impl<T, I> Stored<T, I> {
+    fn new(value: T, id: I) -> Arc<Self> {
+        Arc::new(Self(ManuallyDrop::new(value), id))
     }
 }
 
-impl<T> std::ops::Deref for Stored<T> {
+impl<T, I> std::ops::Deref for Stored<T, I> {
     type Target = T;
 
     fn deref(&self) -> &T {
@@ -92,17 +104,11 @@ impl<T> std::ops::Deref for Stored<T> {
     }
 }
 
-impl<T> Drop for Stored<T> {
+impl<T, I> Drop for Stored<T, I> {
     fn drop(&mut self) {
         // Incluso si T falla al destruirse, retirar las esperas interiores
         // después de su destructor y antes de devolver la reserva del Arc.
-        struct Cleanup(usize, usize);
-        impl Drop for Cleanup {
-            fn drop(&mut self) {
-                lock::freed(self.0, self.1);
-            }
-        }
-        let _cleanup = Cleanup(self as *mut Self as usize, std::mem::size_of::<Self>());
+        let _cleanup = lock::Retire(self as *mut Self as usize, std::mem::size_of::<Self>());
         // SAFETY: el último Arc tiene acceso exclusivo. ManuallyDrop impide
         // que Rust vuelva a destruir el valor, también durante un pánico.
         unsafe { ManuallyDrop::drop(&mut self.0) };
@@ -112,7 +118,7 @@ impl<T> Drop for Stored<T> {
 // Cada manija conserva un solo Arc. Las portillas se prestan sin duplicarlo.
 // Solo la construcción de Ref puede envolver una lectura con WriteLock.
 enum Source<T> {
-    Shared(Arc<Stored<RefBox<T>>>),
+    Shared(Arc<Stored<RefBox<T>, u64>>),
     Frozen(Arc<Stored<T>>),
 }
 
@@ -173,9 +179,32 @@ impl<T> Clone for VRef<T> {
     }
 }
 
+#[doc(hidden)]
+pub fn __zr_same_handle<T>(left: &T, right: &T) -> bool {
+    std::ptr::eq(left, right)
+}
+
+impl<T> RefLock<T> {
+    #[doc(hidden)]
+    pub fn __zr_same_box(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (Source::Shared(left), Source::Shared(right)) => Arc::ptr_eq(left, right),
+            (Source::Frozen(left), Source::Frozen(right)) => Arc::ptr_eq(left, right),
+            _ => false,
+        }
+    }
+}
+
+impl<T> WriteLock<T> {
+    #[doc(hidden)]
+    pub fn __zr_read(&self) -> &RefLock<T> {
+        &self.read
+    }
+}
+
 impl<T> IRef<T> {
     pub fn __zr_new(value: T) -> Self {
-        Self { read: RefLock(Source::Frozen(Stored::new(value))) }
+        Self { read: RefLock(Source::Frozen(Stored::new(value, ()))) }
     }
 
     pub fn __zr_get(&self) -> &T {
@@ -206,11 +235,11 @@ impl<T> Ref<T> {
         let b = Stored::new(RefBox {
             word: LockWord::default(),
             value: UnsafeCell::new(value),
-        });
+        }, next_id());
         Self { write: WriteLock { read: RefLock(Source::Shared(b)) } }
     }
 
-    fn boxed(&self) -> &Arc<Stored<RefBox<T>>> {
+    fn boxed(&self) -> &Arc<Stored<RefBox<T>, u64>> {
         match &self.write.read.0 {
             Source::Shared(b) => b,
             Source::Frozen(_) => unreachable!("un Ref siempre tiene candado"),
@@ -231,7 +260,7 @@ impl<T> Ref<T> {
 
     #[doc(hidden)]
     pub fn __zr_same_box(&self, other: &Self) -> bool {
-        Arc::ptr_eq(self.boxed(), other.boxed())
+        self.__zr_read().__zr_same_box(other.__zr_read())
     }
 
     #[doc(hidden)]
@@ -246,7 +275,7 @@ impl<T> Ref<T> {
 }
 
 impl<T> WriteLock<T> {
-    fn boxed(&self) -> &RefBox<T> {
+    fn boxed(&self) -> &Stored<RefBox<T>, u64> {
         match &self.read.0 {
             Source::Shared(b) => b,
             Source::Frozen(_) => unreachable!("solo Ref ofrece escritura"),
@@ -297,18 +326,8 @@ impl<T> RefLock<T> {
 
 impl<T> RefBox<T> {
     fn try_lock(&self, mode: Mode, waited: bool) -> Result<Option<Permit<'_, T>>, &'static str> {
-        let task = task::current();
-        let boxed = self;
-        if !task.try_take(boxed.addr(), || boxed.word.try_acquire(mode, waited))? {
-            return Ok(None);
-        }
-        Ok(Some(Permit {
-            boxed,
-            mode,
-            task,
-            loans: RefCell::new(()),
-            _local: PhantomData,
-        }))
+        Ok(WordPermit::try_take(&self.word, mode, waited)?
+            .map(|held| Permit { boxed: self, held }))
     }
 
     /// Solo para el camino bloqueante de un hilo dedicado.
@@ -318,9 +337,10 @@ impl<T> RefBox<T> {
         }
         let word = &self.word;
         let _queued = word.queue(mode);
-        let mut checks = 0;
+        let mut waited = false;
         loop {
-            wait::while_eq(word, || busy(word, mode, &mut checks));
+            task::wait(word, mode, waited)?;
+            waited = true;
             if let Some(permit) = self.try_lock(mode, true)? {
                 return Ok(permit);
             }
@@ -334,9 +354,10 @@ impl<T> RefBox<T> {
         }
         let word = &self.word;
         let _queued = word.queue(mode);
-        let mut checks = 0;
+        let mut waited = false;
         loop {
-            wait::while_eq_async(word, || busy(word, mode, &mut checks)).await;
+            task::wait_async(word, mode, waited).await?;
+            waited = true;
             if let Some(permit) = self.try_lock(mode, true)? {
                 return Ok(permit);
             }
@@ -344,66 +365,96 @@ impl<T> RefBox<T> {
     }
 }
 
-// wait comprueba antes y después de registrarse. Desde la tercera vez ya durmió.
-fn busy(word: &LockWord, mode: Mode, checks: &mut u32) -> bool {
-    *checks = checks.saturating_add(1);
-    word.busy(mode, *checks > 2)
-}
-
 pub type Seen<'a, T> = std::cell::Ref<'a, T>;
 pub type Held<'a, T> = std::cell::RefMut<'a, T>;
 
-/// El permiso cubre una sola caja y se suelta al salir del bloque. El contador
-/// de préstamos pertenece al permiso. Una reentrada futura con token deberá
-/// compartir este mismo contador con el padre.
+/// El permiso cubre una sola caja y se suelta al salir del bloque.
 #[doc(hidden)]
 pub struct Permit<'a, T> {
     boxed: &'a RefBox<T>,
-    mode: Mode,
-    task: Arc<task::Task>,
-    loans: RefCell<()>,
-    _local: PhantomData<*const ()>,
+    held: WordPermit<'a>,
 }
 
 impl<T> Permit<'_, T> {
-    fn check_task(&self) {
-        assert!(
-            Arc::ptr_eq(&self.task, &task::current()),
-            "permiso de otra tarea"
-        );
-    }
-
     #[doc(hidden)]
     pub fn __zr_get(&self) -> Seen<'_, T> {
-        self.check_task();
-        let loan = self.loans.try_borrow().expect("ya hay un préstamo exclusivo");
-        Seen::map(loan, |_| {
-            // SAFETY: el permiso mantiene la caja viva y excluye otros
-            // escritores. El préstamo de loans impide escribir por este permiso.
-            unsafe { &*self.boxed.value.get() }
-        })
+        self.held.get(self.boxed)
     }
 
     #[doc(hidden)]
     pub fn __zr_get_mut(&self) -> Held<'_, T> {
+        self.held.get_mut(self.boxed)
+    }
+}
+
+// Una adquisición física por palabra. Los permisos que la comparten
+// conservan una referencia propia a la palabra y un único contador de
+// préstamos. Rc impide llevar el permiso a otro hilo.
+struct Acquisition {
+    mode: Mode,
+    task: Arc<task::Task>,
+    loans: RefCell<()>,
+}
+
+struct WordPermit<'a> {
+    word: &'a LockWord,
+    mode: Mode, // puede ser solo lectura aunque se tomara para escribir
+    acquired: Rc<Acquisition>,
+}
+
+impl<'a> WordPermit<'a> {
+    fn try_take(word: &'a LockWord, mode: Mode, waited: bool) -> Result<Option<Self>, &'static str> {
+        let task = task::current();
+        if !task.try_take(word as *const LockWord as usize, mode, || word.try_acquire(mode, waited))? {
+            return Ok(None);
+        }
+        let acquired = Rc::new(Acquisition { mode, task, loans: RefCell::new(()) });
+        Ok(Some(Self { word, mode, acquired }))
+    }
+
+    fn check_task(&self) {
+        assert!(
+            Arc::ptr_eq(&self.acquired.task, &task::current()),
+            "permiso de otra tarea"
+        );
+    }
+
+    fn get<'b, T>(&'b self, boxed: &'b RefBox<T>) -> Seen<'b, T> {
         self.check_task();
+        assert!(std::ptr::eq(self.word, &boxed.word), "permiso de otra caja");
+        let loan = self.acquired.loans.try_borrow().expect("ya hay un préstamo exclusivo");
+        Seen::map(loan, |_| {
+            // SAFETY: el permiso mantiene la caja viva y excluye otros
+            // escritores. El préstamo de loans impide escribir por este permiso.
+            unsafe { &*boxed.value.get() }
+        })
+    }
+
+    fn get_mut<'b, T>(&'b self, boxed: &'b RefBox<T>) -> Held<'b, T> {
+        self.check_task();
+        assert!(std::ptr::eq(self.word, &boxed.word), "permiso de otra caja");
         assert!(
             self.mode == Mode::Write,
             "un permiso de lectura no permite escribir"
         );
-        let loan = self.loans.try_borrow_mut().expect("ya hay otro préstamo vivo");
+        let loan = self.acquired.loans.try_borrow_mut().expect("ya hay otro préstamo vivo");
         Held::map(loan, |_| {
             // SAFETY: el escritor es único y try_borrow_mut excluye todo otro
             // préstamo de este permiso hasta que se suelte el Held.
-            unsafe { &mut *self.boxed.value.get() }
+            unsafe { &mut *boxed.value.get() }
         })
     }
 }
 
-impl<T> Drop for Permit<'_, T> {
+impl Drop for WordPermit<'_> {
     fn drop(&mut self) {
-        self.task.remove(self.boxed.addr());
-        let release = || self.boxed.word.release(self.mode);
+        // Normalmente suelta el padre. Incluso si Rust lo destruye primero,
+        // la palabra sigue tomada hasta que salga el último hijo.
+        if Rc::strong_count(&self.acquired) != 1 {
+            return;
+        }
+        self.acquired.task.remove(self.word as *const LockWord as usize);
+        let release = || self.word.release(self.acquired.mode);
         if std::thread::panicking() {
             // La palabra ya está libre cuando se invoca al primer despertador.
             // Su fallo no debe abortar el proceso ni sustituir al fallo original.
@@ -495,6 +546,35 @@ mod tests {
         let a = view.__zr_read().__zr_lock().unwrap();
         let b = i.__zr_read().__zr_lock().unwrap();
         assert!(std::ptr::eq(&*a.__zr_get(), &*b.__zr_get()));
+    }
+
+    #[test]
+    fn identidad_y_clon_con_escritura_activa() {
+        struct Value(u8);
+
+        let r = Ref::__zr_new(Value(1));
+        let permit = r.__zr_lock(Mode::Write).unwrap();
+        let mut value = permit.__zr_get_mut();
+        let s = r.clone();
+        let v = r.__zr_view();
+        let read = r.__zr_read().clone();
+        let write = r.__zr_write().clone();
+        let frozen = IRef::__zr_new(Value(1));
+
+        assert!(__zr_same_handle(&r, &r));
+        assert!(!__zr_same_handle(&r, &s));
+        assert!(__zr_same_handle(r.__zr_read(), r.__zr_read()));
+        assert!(!__zr_same_handle(r.__zr_read(), &read));
+        assert!(r.__zr_read().__zr_same_box(v.__zr_read()));
+        assert!(read.__zr_same_box(write.__zr_read()));
+        assert!(!read.__zr_same_box(frozen.__zr_read()));
+        value.0 = 2;
+
+        drop(value);
+        drop(permit);
+        drop(r);
+        assert!(read.__zr_same_box(s.__zr_read()));
+        assert_eq!(s.__zr_lock(Mode::Read).unwrap().__zr_get().0, 2);
     }
 
     #[test]

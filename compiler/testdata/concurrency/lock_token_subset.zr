@@ -1,0 +1,39 @@
+nieto(y: Ref<i32>, a: Ref<i32>, t: @LockToken) {
+  err := lock((y.write, a.write), { token: t }) {
+    y.write.v += 2
+    a.write.v += 4
+  }
+  if err != nil { raise err }
+}
+
+hijo(x: Ref<i32>, y: Ref<i32>, a: Ref<i32>, b: Ref<i32>, t: @LockToken) {
+  err := lock((x.write, a.write, b.write), { token: t }) as {token} {
+    x.write.v += 1
+    b.write.v += 8
+    nieto(y, a, token)
+  }
+  if err != nil { raise err }
+}
+
+probar() {
+  x := ref 0
+  y := ref 0
+  z := ref 0
+  a := ref 0
+  b := ref 0
+  _ := lock (x.write, y.write, z.write) as {token} {
+    hijo(x, y, a, b, token)
+    _ := lock((a.read, b.read), { entry: "immediate" }) {
+      stdo.line(a.read.v + b.read.v)
+    }
+    ocupado := lock(x.read, { entry: "immediate" }) { stdo.line("soltó x") }
+    stdo.line(ocupado != nil)
+    stdo.line(x.write.v + y.write.v + z.write.v)
+  }
+}
+
+main() {
+  t := async probar()
+  err := t.wait()
+  if err != nil { raise err }
+}

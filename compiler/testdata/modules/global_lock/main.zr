@@ -2,20 +2,20 @@ import { cuenta as n, cuenta as alias, otra, sumar } from "./counter"
 
 main() {
   primero := thread sumar()
-  segundo := async lock (@n, @otra) {
+  segundo := async lock (@n, @otra) { // WARNING: se ignora un Result
     n += 10
     otra += 5
   }
-  primero.wait()
-  segundo.wait()
+  primero.wait() // WARNING: se ignora un Result
+  segundo.wait() // WARNING: se ignora un Result
   total, err := lock(@n, @otra): i32 { return n + otra }
   if err != nil { raise err }
   stdo.line(total)
   {
-    lock @n {
+    lock @n { // WARNING: se ignora un Result
       n += 1
       raise "falló el cuerpo"
     }
   } rescue(e) {}
-  lock @n { stdo.line(alias) }
+  lock @n { stdo.line(alias) } // WARNING: se ignora un Result
 }

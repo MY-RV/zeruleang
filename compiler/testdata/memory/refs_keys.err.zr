@@ -1,14 +1,20 @@
 struct Counter { n: i32 }
-Counter.get(): i32 { return this.n }
-struct Team { store: ref Counter }
-borrow(c: ref Counter) {
- t := thread c.get() // ERROR: no puede capturar el préstamo
- t.wait()
+struct Team { store: Ref<Counter> }
+take(c: *Ref<Counter>) {}
+borrow(c: Ref<Counter>) {
+  t := thread { lock(c.read:{v}) { stdo.line(v.n) } } // ERROR: no puede capturar el préstamo // WARNING: se ignora un Result
+  t.wait() // WARNING: se ignora un Result
 }
 main() {
- r := ref(Counter { n: 0 })
- team := ref(Team { store: ref(r) })
- alias := team.store // ERROR: para otra llave escribe ref
- n := ref(1)
- lock(n) { other := n } // ERROR: para otra llave escribe ref // WARNING: solo renombra n
+  r := Ref:new(Counter { n: 0 })
+  team := Ref:new(Team { store: clone r })
+  lock(team.read:{v}) { // WARNING: se ignora un Result
+    take(v.store) // ERROR: no se puede mover el valor prestado por lock
+  }
+  n := Ref:new(1)
+  lock(n.read:{v}) { // WARNING: se ignora un Result
+    dueña := clone n
+    otra := dueña // WARNING: solo renombra dueña
+    other := n.read // ERROR: no se puede mover el valor prestado de la portilla read
+  }
 }

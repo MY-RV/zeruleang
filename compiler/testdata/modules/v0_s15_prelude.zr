@@ -75,9 +75,11 @@ main() {
  for n in items { stdo.write(n) }
  for n in fullItems { stdo.write(n) }
  stdo.line()
- shared := ref(Cell { n: 8 })
- fullShared := zr.ref(Cell { n: 9 })
- zr.stdo.line("{shared.read()} {fullShared.read()}")
+ shared := ref Cell { n: 8 }
+ fullShared := zr.Ref:new(Cell { n: 9 })
+ lock(shared.read:{v: firstCell}) { // WARNING: se ignora un Result
+   lock(fullShared.read:{v: secondCell}) { zr.stdo.line("{firstCell.read()} {secondCell.read()}") } // WARNING: se ignora un Result
+ }
  stdi.line()
  zr.stdi.line()
  stde.write("")

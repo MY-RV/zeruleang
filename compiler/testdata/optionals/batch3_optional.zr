@@ -61,7 +61,7 @@ main() {
   if update.n != nil { update.n = update.n + 1 }
   stdo.line(update.n)
   sharedReading: Reading? = Reading { n: 8 }
-  key := ref(sharedReading)
-  lock(key) { key?.clear() }
-  stdo.line(key?.read())
+  key := Ref:new(sharedReading)
+  lock(key.write:{v}) { v?.clear() } // WARNING: se ignora un Result
+  lock(key.read:{v}) { stdo.line(v?.read()) } // WARNING: se ignora un Result
 }

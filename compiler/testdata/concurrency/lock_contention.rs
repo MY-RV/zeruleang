@@ -255,7 +255,7 @@ mod zr_rt {
     }
     pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
         run(|| {});
-        let result = execute(catch_future(main));
+        let result = execute(::zrrt::task::__zr_task(catch_future(main)));
         LOCAL.with(|slot| ::std::mem::forget(slot.take()));
         if let Err(error) = result {
             eprintln!("limitación: {}", message(error.as_ref()));

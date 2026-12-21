@@ -101,6 +101,8 @@ impl crate::System {
     pub fn release(&self, p: Ptr<u8>, bytes: usize, align: usize) {
         let layout = Layout::from_size_align(bytes, align).expect("reserva inválida");
         assert_ne!(bytes, 0);
+        // También hay reservas manuales que no pasan por Allocation.
+        freed(p.addr(), bytes);
         // SAFETY: por el contrato de release, es la reserva viva original
         // del asignador global y el mismo layout con el que se obtuvo.
         unsafe { dealloc(p.ptr.as_ptr(), layout) };
@@ -330,8 +332,9 @@ impl Arena {
         Some(Ptr { ptr })
     }
 
-    pub fn release(&self, _p: Ptr<u8>, _bytes: usize, _align: usize) {
-        // Los bloques completos se devuelven al soltar la última referencia.
+    pub fn release(&self, p: Ptr<u8>, bytes: usize, _align: usize) {
+        // El tramo deja de estar vivo aunque el bloque siga en la arena.
+        freed(p.addr(), bytes);
     }
 
     pub fn create<T>(&self, value: T) -> ArenaOwned<'_, T> {

@@ -1,10 +1,10 @@
-struct Gate { entered: bool }
+import { Atomic } from "zr:sync"
 
 round(): i32 {
-  gate := ref(Gate { entered: false })
-  peer := ref(gate)
+  gate := IRef:new(Atomic<bool>:new(false))
+  peer := clone gate
   b := thread {
-    for !peer.entered {}
+    peer.v.waitWhileEq(false)
     return 10
   }
   a := async {
@@ -16,14 +16,15 @@ round(): i32 {
     })
     return result[0]
   }
-  alias := ref(a)
+  alias := iref a
   c := async {
-    lock(gate.entered) { gate.entered = true }
+    gate.v.set(true)
+    gate.v.wakeAll()
     xs := [2]
     result := xs.map((n) => {
-      value, err := alias.wait()
+      value, err := alias.v.wait()
       if err != nil { raise err }
-      return n + value
+      return n + value.v
     })
     return result[0]
   }
@@ -34,28 +35,29 @@ round(): i32 {
 
 // The job that opens the gate is queued behind the waiting callbacks.
 chain(): i32 {
-  gate := ref(Gate { entered: false })
-  peer := ref(gate)
+  gate := IRef:new(Atomic<bool>:new(false))
+  peer := clone gate
   current := thread {
-    for !peer.entered {}
+    peer.v.waitWhileEq(false)
     return 0
   }
   for i in 0..32 {
-    prior := ref(current)
+    prior := iref current
     current = async {
       xs := [1]
       result := xs.map((n) => {
-        value, err := prior.wait()
+        value, err := prior.v.wait()
         if err != nil { raise err }
-        return value + n
+        return value.v + n
       })
       return result[0]
     }
   }
   release := async {
-    lock(gate.entered) { gate.entered = true }
+    gate.v.set(true)
+    gate.v.wakeAll()
   }
-  release.wait()
+  release.wait() // WARNING: se ignora un Result
   total, err := current.wait()
   if err != nil { raise err }
   return total

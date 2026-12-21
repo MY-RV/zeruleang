@@ -5,47 +5,37 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-type portScope struct {
-	*ir.LockTarget
-	scope     *scope
-	loanStart int
+// Un único marco por cabecera. El rescue pegado ya no ve ninguno de sus
+// permisos, pero conserva los de los bloques exteriores.
+type lockScope struct {
+	scope                 *scope
+	parent                *lockScope
+	loans, ports, globals int
+	targets               []*ir.LockTarget
+	tokens                []loan
 }
 
-// Un cuerpo capturante hereda los nombres para comprobar los préstamos,
-// pero sus propias salidas no pertenecen al lock que lo creó.
-func (c *checker) inLock() bool {
-	n := len(c.ports)
-	return len(c.locks) != 0 || n != 0 && (c.arrow == nil || !c.arrow.outer[c.ports[n-1].Value])
-}
+func (c *checker) inLock() bool { return c.activeLock != nil }
 
-// El rescue pegado al lock ya no tiene ni el permiso ni el nombre
-// desarmado. Los rescates interiores conservan ambos.
 func (c *checker) enterLockRescue() func() {
-	n := len(c.ports)
-	if n == 0 || c.ports[n-1].scope != c.scope || !c.inLock() {
+	frame := c.activeLock
+	if frame == nil || frame.scope != c.scope {
 		return func() {}
 	}
-	port := c.ports[n-1]
-	ports, loans, bindings := c.ports, c.loans, c.scope.vars
-	c.ports = ports[: n-1 : n-1]
-	c.loans = loans[:port.loanStart:port.loanStart]
-	c.scope.vars = nil
-	return func() { c.ports, c.loans, port.scope.vars = ports, loans, bindings }
-}
-
-func (c *checker) hasLock(a *ir.SharedAccess) bool {
-	for _, l := range c.locks {
-		if ir.SharedRelation(l, a).Covers() {
-			return true
-		}
+	ports, loans, globals, bindings := c.ports, c.loans, c.locks, c.scope.vars
+	c.ports = ports[:frame.ports:frame.ports]
+	c.loans = loans[:frame.loans:frame.loans]
+	c.locks = globals[:frame.globals:frame.globals]
+	c.activeLock, c.scope.vars = frame.parent, nil
+	return func() {
+		c.activeLock, c.ports, c.loans, c.locks, frame.scope.vars = frame, ports, loans, globals, bindings
 	}
-	return false
 }
 
 func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr {
 	target, options := s.X, s.Options
 	if tuple, ok := unparen(target).(*syntax.TupleExpr); ok && options == nil && len(tuple.Elems) == 2 {
-		// Un espacio declarado también servía como opciones en lock(x, opciones).
+		// El parser solo separa el espacio literal.
 		if _, bound := c.groupBinding(tuple.Elems[1]); bound {
 			target, options = tuple.Elems[0], tuple.Elems[1]
 		}
@@ -56,12 +46,29 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 	}
 	invalidHeader := false
 	if s.As != nil {
-		c.errf(s.As.Pos, "todavía no: extraer el token o la llave con as {…} en lock")
-		invalidHeader = true
+		seenToken := false
+		for _, name := range s.As.Names {
+			switch name.Text {
+			case "token":
+				if !seenToken {
+					seenToken = true
+					continue
+				}
+				c.errf(name.Pos, "campo token repetido")
+			case "key":
+				c.errf(name.Pos, "todavía no: extraer la llave con as {key} en lock")
+			default:
+				c.errf(name.Pos, "campo desconocido %s en as de lock", name.Text)
+			}
+			invalidHeader = true
+		}
 	}
 	for i, target := range targets {
-		switch x := unparen(target).(type) {
-		case *syntax.GroupLit, *syntax.BraceValue:
+		x := unparen(target)
+		_, group := x.(*syntax.GroupLit)
+		_, brace := x.(*syntax.BraceValue)
+		_, bound := c.groupBinding(x)
+		if group || brace || bound {
 			if i == len(targets)-1 && len(targets) > 2 {
 				c.errf(x.ExprPos(), "con varios destinos, van en su propia tupla: lock((a, b), opciones)")
 			} else {
@@ -70,86 +77,47 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 			invalidHeader = true
 		}
 	}
-	for _, field := range c.optionFields(options) {
-		switch field.Name {
-		case "entry", "token":
-			c.errf(field.Pos, "todavía no: la opción %s de lock", field.Name)
-			invalidHeader = true
-		default:
-			c.errf(field.Pos, "opción desconocida %s; quita la opción", field.Name)
-			invalidHeader = true
-		}
-	}
 	if invalidHeader {
 		return bad
 	}
 
-	var accesses []*ir.SharedAccess
-	var port *ir.LockTarget
-	var destructure *syntax.LockDestructure
-	for _, target := range targets {
-		// La cabecera toma la identidad del lugar sin leer su valor.
-		if addr, ok := unparen(target).(*syntax.AddressExpr); ok {
-			if id, ok := unparen(addr.X).(*syntax.Ident); ok {
-				if vi := c.lookup(id.Name); vi != nil && vi.v.Global != nil {
-					accesses = append(accesses, &ir.SharedAccess{Key: &ir.VarRef{Var: vi.v}, T: vi.v.Type, Line: id.Pos.Line, Col: id.Pos.Col})
-					continue
-				}
-			}
-			c.errf(addr.Pos, "todavía no: lock de esta dirección; usa @nombre de una variable del módulo")
-			continue
-		}
-		if id, ok := unparen(target).(*syntax.Ident); ok {
-			if vi := c.lookup(id.Name); vi != nil && vi.v.Global != nil {
-				c.errf(id.Pos, "todavía no: lock de un valor suelto; usa lock @%s", id.Name)
-				continue
-			}
-		}
+	// Los destinos se evalúan de izquierda a derecha. El siguiente ya no
+	// puede mover al anterior, pero aún no tiene permiso para usar su .v.
+	frame := &lockScope{parent: c.activeLock, loans: len(c.loans), ports: len(c.ports), globals: len(c.locks)}
+	defer func() {
+		c.loans, c.ports, c.locks = c.loans[:frame.loans], c.ports[:frame.ports], c.locks[:frame.globals]
+		c.activeLock = frame.parent
+	}()
+	out := &ir.Lock{Line: s.Pos.Line, Col: s.Pos.Col, T: ir.Void, Value: value}
+	bindings := make([]*syntax.LockDestructure, len(targets))
+	for i, target := range targets {
 		if d, ok := unparen(target).(*syntax.LockDestructure); ok {
-			destructure, target = d, d.X
+			bindings[i], target = d, d.X
 		}
-		x := c.expr(target, ir.Invalid)
-		if ir.HandleName(x.Type()) == "RefLock" {
-			if len(targets) != 1 {
-				c.errf(s.Pos, "todavía no: lock con varios destinos de portillas")
-				return bad
-			}
-			if options != nil {
-				c.errf(options.ExprPos(), "todavía no: opciones de lock sobre una portilla")
-				return bad
-			}
-			port = &ir.LockTarget{Port: x, Write: x.Type().(*ir.Struct).Args[0].Kind() == ir.KExclusive}
-			if field, ok := x.(*ir.FieldRef); ok && ir.HandleName(field.X.Type()) == "IRef" {
-				port.Frozen = true
-				c.warnf(s.Pos, "lock sobre IRef.read es innecesario; lee directamente con .v")
-			}
-			continue
-		}
-		if destructure != nil {
-			c.errf(destructure.Pos, "solo se desarma una portilla de lock; usa read o write")
+		t := c.lockTarget(target)
+		if t == nil {
 			return bad
 		}
-		if ir.IsHandleType(x.Type()) {
-			c.errf(target.ExprPos(), "lock necesita una portilla, no una manija %s; usa .read o .write según el permiso", x.Type())
-			continue
+		if d := bindings[i]; d != nil && t.Port == nil {
+			c.errf(d.Pos, "solo se desarma una portilla de lock; usa read o write")
+			return bad
 		}
-		a := sharedAccessOf(x)
-		if _, ok := x.Type().(*ir.Ref); ok {
-			a = c.sharedAccess(x, target.ExprPos())
-		}
-		if a == nil {
-			if x.Type().Kind() == ir.KTuple {
-				c.errf(target.ExprPos(), "lock necesita una tupla literal; escribe las piezas dentro de lock")
-			} else {
-				c.errf(target.ExprPos(), "todavía no: lock de un valor suelto; usa una llave ref o @nombre de una variable del módulo")
+		for _, other := range out.Targets {
+			if (t.Write || other.Write) && t.SameDestination(other) {
+				c.errf(target.ExprPos(), "lock repite una pieza; solo se puede repetir para leer")
+				return bad
 			}
-			continue
 		}
-		c.capturePlace(a, "")
-		accesses = append(accesses, a)
+		out.Targets = append(out.Targets, t)
 	}
-	if port == nil && len(accesses) != len(targets) {
+	opts, condition, valid := c.lockOptions(options)
+	if !valid {
 		return bad
+	}
+	out.Options, frame.targets = opts, out.Targets
+	if opts.Token != nil {
+		frame.tokens = c.tokenOrigins(opts.Token)
+		c.checkToken(opts.Token, frame.tokens, out.Targets, options.ExprPos())
 	}
 	if result, ok := want.(*ir.Result); ok {
 		want = result.Elem
@@ -160,15 +128,24 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 		want = c.resolveType(s.Type)
 	}
 
-	old := c.locks
-	c.locks = append(append([]*ir.SharedAccess{}, old...), accesses...)
-	defer func() { c.locks = old }()
 	failed := c.st.copy()
-	if port != nil {
-		c.push()
-		defer c.pop()
+	c.push()
+	defer c.pop()
+	frame.scope, c.activeLock = c.scope, frame
+	if s.As != nil {
+		out.Token = c.declare("token", s.As.Names[0].Pos, ir.LockToken, true)
+		frame.tokens = append(frame.tokens, loan{v: out.Token})
+		c.st.tokenLoans[out.Token] = frame.tokens
+	}
+	for i, port := range out.Targets {
+		if port.Global != nil {
+			c.locks = append(c.locks, port.Global)
+		}
+		if port.Port == nil {
+			continue
+		}
 		name, pos := c.freshName("locked"), s.Pos
-		if destructure != nil {
+		if destructure := bindings[i]; destructure != nil {
 			if len(destructure.Fields) != 1 || destructure.Fields[0].Field.Text != "v" {
 				c.errf(destructure.Pos, "la portilla de lock solo se desarma con :{v} o :{v: nombre}")
 				return bad
@@ -180,15 +157,16 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 		elem := ir.ProjectedType(port.Port.Type().(*ir.Struct).Args[0])
 		port.Value = c.declare(name, pos, elem, !port.Write)
 		port.Value.LockValue = true
-		if port.Write {
+		c.ports = append(c.ports, port)
+	}
+	if condition != nil {
+		opts.Until.Condition = c.lockCondition(condition, frame)
+	}
+	for _, port := range out.Targets {
+		if port.Write && port.Value != nil {
 			port.Value.Mode = "&"
 		}
-		previous := c.ports
-		c.ports = append(c.ports, portScope{port, c.scope, len(c.loans)})
-		defer func() { c.ports = previous }()
-		defer c.hold(port.Port)()
 	}
-	out := &ir.Lock{Target: port, Accesses: accesses, Line: s.Pos.Line, Col: s.Pos.Col, T: ir.Void, Value: value}
 	if value {
 		b := *s.Body
 		b.Label = s.Label
@@ -211,89 +189,16 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 	return out
 }
 
-func (c *checker) checkSharedWaits(blockingWaits func(any) bool) {
+func (c *checker) checkLockWaits(blockingWaits func(any) bool) {
 	for _, fn := range append(append([]*ir.Func{}, c.module.Funcs...), c.module.Defaults...) {
-		aliases := map[*ir.Var]*ir.Var{}
-		ir.Walk(fn.Body, func(node any) bool {
-			if let, ok := node.(*ir.Let); ok {
-				if alias, ok := let.Value.(*ir.RefNew); ok && !alias.Create {
-					if key, ok := alias.X.(*ir.VarRef); ok {
-						aliases[let.Var] = key.Var
-					}
-				}
-			}
-			return true
-		})
-		var canonical func(ir.Expr) ir.Expr
-		canonicalAccess := func(a *ir.SharedAccess) *ir.SharedAccess {
-			copy := *a
-			copy.Key = canonical(a.Key)
-			return &copy
-		}
-		canonical = func(key ir.Expr) ir.Expr {
-			switch x := key.(type) {
-			case *ir.VarRef:
-				source := x.Var
-				for aliases[source] != nil {
-					source = aliases[source]
-				}
-				return &ir.VarRef{Var: source}
-			case *ir.RefNew:
-				if !x.Create {
-					return canonical(x.X)
-				}
-			case *ir.SharedAccess:
-				return canonicalAccess(x)
-			}
-			return key
-		}
 		ir.Walk(fn.Body, func(node any) bool {
 			if l, ok := node.(*ir.Lock); ok {
 				pos := syntax.Pos{Line: l.Line, Col: l.Col}
-				var seen []*ir.SharedAccess
-				for _, a := range l.Accesses {
-					access := canonicalAccess(a)
-					for _, b := range seen {
-						if ir.SharedRelation(access, b) == ir.SharedEqual {
-							c.errf(pos, "lock repite una pieza; escribe cada pieza una vez")
-							break
-						}
-					}
-					seen = append(seen, access)
+				if u := l.Options.Until; u != nil {
+					c.checkLockCondition(u, blockingWaits)
 				}
-				var protected any = l.Body
-				if l.Target != nil {
-					protected = l.Body.Stmts
-				}
-				if blockingWaits(protected) {
+				if blockingWaits(l.Body.Stmts) {
 					c.errf(pos, "dentro de lock nada puede esperar; espera antes de tomar el candado")
-					return false
-				}
-			}
-			switch node.(type) {
-			case *ir.BlockExpr, *ir.Checked:
-				return true
-			case ir.Expr, *ir.SharedAssign, *ir.FieldAssign, *ir.IndexAssign, *ir.Print:
-				if _, ok := node.(*ir.Task); ok {
-					return true
-				}
-				atomic, _ := node.(*ir.AtomicCall)
-				if !ir.Waits(node) && (atomic == nil || !atomic.Blocking) {
-					return true
-				}
-				var access *ir.SharedAccess
-				ir.Walk(node, func(n any) bool {
-					switch n.(type) {
-					case *ir.Task, *ir.Arrow, *ir.Lock:
-						return false
-					}
-					if a, ok := n.(*ir.SharedAccess); ok {
-						access = a
-					}
-					return true
-				})
-				if access != nil {
-					c.errf(syntax.Pos{Line: access.Line, Col: access.Col}, "un acceso compartido no puede esperar con el candado activo; espera primero y guarda el resultado")
 					return false
 				}
 			}

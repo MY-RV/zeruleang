@@ -136,18 +136,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			}
 		}
 		if v := c.lookup(e.Name); v != nil {
-			t := c.refineLocal(v.v).Type()
-			if r, ok := t.(*ir.Ref); ok && ir.IsPrimitive(r.Elem) {
-				return r.Elem
-			}
-			return t
+			return c.refineLocal(v.v).Type()
 		}
 	case *syntax.Call:
-		if c.isRefCall(e) && len(e.Args) > 0 {
-			if task, ok := c.typeHint(e.Args[0]).(*ir.Async); ok {
-				return task
-			}
-		}
 		if c.languageName(e.Fun) == "error" {
 			return c.errorType
 		}
@@ -180,6 +171,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 						return ir.Instantiate(base, []ir.Type{probe.resolveType(args[0])})
 					}
 					elem := c.typeHint(e.Args[0])
+					if e.RefWord && ir.HandleName(elem) == "Ref" {
+						return elem
+					}
 					if base.Name == "VRef" {
 						if name := ir.HandleName(elem); name != "IRef" && name != "Ref" {
 							return ir.Invalid
@@ -206,6 +200,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			}
 			if a, ok := c.typeHint(f.X).(*ir.Async); ok && !f.Associated {
 				if family, method := lookupBuiltinMethod(a, f.Name); family == builtinAsync {
+					if field, ok := unparen(f.X).(*syntax.Selector); ok && field.Name == "v" && ir.HandleName(c.typeHint(field.X)) == "IRef" {
+						return ir.ResultOf(c.sharedResult(a.Elem))
+					}
 					return method.returnType(a)
 				}
 			}
@@ -226,14 +223,14 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				if c.languageName(f.X) == "Text" {
 					input := ir.Type(ir.Invalid)
 					if len(e.Args) == 1 {
-						input = sharedContent(c.typeHint(e.Args[0]))
+						input = c.typeHint(e.Args[0])
 					}
 					return c.textNamespaceType(f.Name, input)
 				}
 				if id, ok := f.X.(*syntax.Ident); ok {
 					fn = c.method(c.ownerType(id.Name), f.Name, true)
 				}
-			} else if st := sharedContent(c.typeHint(f.X)); st != ir.Invalid {
+			} else if st := c.typeHint(f.X); st != ir.Invalid {
 				if memoryMethod(st, f.Name) {
 					return c.memHint(e, f, st, explicit)
 				}
@@ -308,8 +305,8 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return c.typeHint(e.Y)
 		}
 		left, right := c.typeHint(e.X), c.typeHint(e.Y)
-		if ir.IsTime(sharedContent(left)) || ir.IsTime(sharedContent(right)) {
-			return timeBinaryType(binOps[e.Op], sharedContent(left), sharedContent(right))
+		if ir.IsTime(left) || ir.IsTime(right) {
+			return timeBinaryType(binOps[e.Op], left, right)
 		}
 		if !isUntyped(e.Y) && ir.CanWiden(left, right) {
 			return right
@@ -380,7 +377,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				}
 			}
 		}
-		if st, ok := sharedContent(c.typeHint(e.X)).(*ir.Struct); ok {
+		if st, ok := c.typeHint(e.X).(*ir.Struct); ok {
 			if f := st.FieldByName(e.Name); f != nil {
 				t := ir.ProjectedType(f.Type)
 				if o, ok := t.(*ir.Optional); ok {
@@ -391,7 +388,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				return t
 			}
 		}
-		if e.Name == "len" && sharedContent(c.typeHint(e.X)).Kind() == ir.KArray {
+		if e.Name == "len" && c.typeHint(e.X).Kind() == ir.KArray {
 			return ir.I32
 		}
 	case *syntax.TupleExpr:
@@ -409,11 +406,11 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return t.Elem
 		}
 	case *syntax.CloneExpr:
-		return sharedContent(c.typeHint(e.X))
+		return c.typeHint(e.X)
 	case *syntax.Index:
 		if _, ok := unparen(e.At).(*syntax.RangeExpr); ok {
 			t := c.typeHint(e.X)
-			if a, ok := sharedContent(t).(*ir.Array); ok && a.Len != nil {
+			if a, ok := t.(*ir.Array); ok && a.Len != nil {
 				return ir.ArrayOf(a.Elem)
 			}
 			return t
@@ -421,12 +418,12 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		if fn := c.method(c.typeHint(e.X), "[[]]", false); fn != nil {
 			return fn.Ret
 		}
-		if t := sharedContent(c.typeHint(e.X)); ir.IsText(t) {
+		if t := c.typeHint(e.X); ir.IsText(t) {
 			return ir.TextUnit(t)
 		} else if t == ir.TextRunes {
 			return ir.Rune
 		}
-		if a, ok := sharedContent(c.typeHint(e.X)).(*ir.Array); ok {
+		if a, ok := c.typeHint(e.X).(*ir.Array); ok {
 			elem := ir.ProjectedType(a.Elem)
 			if o, ok := elem.(*ir.Optional); ok {
 				if key, stable := c.readIndexPlace(e); stable && c.st.fields[key] {

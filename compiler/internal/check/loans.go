@@ -1,6 +1,8 @@
 package check
 
 import (
+	"strings"
+
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
@@ -8,6 +10,8 @@ import (
 // Préstamos de vistas, cursores y arrows.
 
 type loan struct {
+	pinned       bool // lock @lugar conserva el almacenamiento, sin impedir escrituras en él
+	ownerAddress bool // @dueño apunta a su reserva, no a la variable
 	frozen       bool // proyección de IRef.v, también a través de un alias
 	systemMemory bool // almacenamiento directo del sistema, aun si se presta la variable
 	staticMemory bool // un parámetro Memory recibió una constante
@@ -70,7 +74,7 @@ func (c *checker) hold(x ir.Expr) func() {
 func (c *checker) hasReadLoan(v *ir.Var, path string) bool {
 	read := func(ls []loan) bool {
 		for _, l := range ls {
-			if l.v == v && overlap(l.path, path) && l.mode == "" {
+			if !l.pinned && l.v == v && overlap(l.path, path) && l.mode == "" {
 				return true
 			}
 		}
@@ -152,6 +156,26 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 		}
 	}
 	for _, l := range c.loans {
+		if l.pinned {
+			if l.v == v && overlap(l.path, path) {
+				writePath := path
+				if mode == "[]" {
+					if writePath != "" {
+						writePath += "."
+					}
+					writePath += "[]"
+				}
+				switch {
+				case mode == "*":
+					c.errf(p, "lock mantiene viva la dirección de %s; no se puede mover ni soltar hasta salir del bloque", v.Name)
+					return
+				case mode != "" && (l.ownerAddress || writePath != l.path && (writePath == "" || strings.HasPrefix(l.path, writePath+"."))):
+					c.errf(p, "lock mantiene viva la dirección en %s; no se puede reemplazar su origen ni cambiar el largo del array", v.Name)
+					return
+				}
+			}
+			continue
+		}
 		if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
 			c.errf(p, "%s se usa con préstamos incompatibles en la misma expresión (préstamo activo); usa otra variable o clone", v.Name)
 			return
@@ -160,4 +184,21 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 }
 func (c *checker) borrowExpr(x ir.Expr) {
 	c.loans = append(c.loans, c.loanOrigins(x)...)
+}
+
+// Una llave no prolonga la vista que se usó para crearla, pero sí el
+// almacenamiento de origen, aunque ese sea el último uso de la vista.
+func (c *checker) pinAddress(x ir.Expr) {
+	v, path := place(x)
+	c.loans = append(c.loans, loan{v: v, path: path, pinned: true, ownerAddress: x.Type().Kind() == ir.KOwner})
+	for _, l := range c.st.viewLoans[v] {
+		if l.v != nil {
+			l.pinned = true
+			if l.path != "" {
+				l.path += "."
+			}
+			l.path += "[]"
+			c.loans = append(c.loans, l)
+		}
+	}
 }

@@ -1,0 +1,32 @@
+struct Cuentas { a: i32, b: i32 }
+
+abonar(r: Ref<Cuentas>, t: @LockToken?) {
+  opciones := ({ token: t, entry: "immediate" })
+  err := lock(r.write:{v: c}, opciones) { c.b += 10 }
+  if err != nil { raise err }
+}
+
+mover(r: Ref<Cuentas>, t: @LockToken) {
+  abonar(r, t)
+}
+
+main() {
+  r := ref Cuentas { a: 30, b: 0 }
+  alias := clone r
+  err := lock(r.write:{v: c}) as {token} {
+    c.a -= 10
+    mover(r, token)
+    stdo.line("{c.a} {c.b}")
+    sin := lock alias.read { stdo.line("no entra") }
+    if sin != nil { stdo.line(sin.errmsg()) }
+    _ := lock(alias.write, { token }) { alias.write.v.b += 1 }
+    stdo.line(c.b)
+  }
+  if err != nil { raise err }
+  abonar(r, nil)
+  _ := lock r.read as {token} {
+    intento := lock(alias.write, { token }) { stdo.line("no sube") }
+    stdo.line(intento != nil)
+    stdo.line(r.read.v.b)
+  }
+}

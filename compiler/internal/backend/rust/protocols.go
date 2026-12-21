@@ -1,7 +1,6 @@
 package rust
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/my-rv/zeruleang/internal/ir"
@@ -36,7 +35,7 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 			continue
 		}
 		bounds := []string{"::std::clone::Clone", "'static"}
-		if e.lentParams[p] {
+		if e.lentParams[p] || e.handleParams[p] {
 			bounds = bounds[1:]
 		}
 		if e.exclusiveParams[p] {
@@ -45,13 +44,6 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 		}
 		if e.usesTasks {
 			bounds = append(bounds, "Send", "Sync")
-		}
-		if e.sharedParams[p] {
-			shared := "crate::zr_rt::SharedValue"
-			if e.usesTasks {
-				shared += "<Storage: Send + Sync>"
-			}
-			bounds = append(bounds, shared)
 		}
 		for _, c := range p.Constraints {
 			if c.List != nil {
@@ -433,9 +425,6 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 		impl("::std::ops::Drop")
 		var checks []string
 		if st, ok := owner.(*ir.Struct); ok {
-			if e.splitDisposable(st) {
-				checks = append(checks, "self."+e.sharedNames[structBase(st)][3]+".is_some()")
-			}
 			if fields := e.completeFields(st, "self"); fields != "" {
 				checks = append(checks, fields)
 			}
@@ -509,68 +498,6 @@ func (e *emitter) rawArgument(value string, p *ir.Var) string {
 	return "&" + value
 }
 func (e *emitter) protocolBinary(x *ir.Binary, c ctx) string {
-	if x.Op == "==" || x.Op == "!=" {
-		left, lok := x.X.(*ir.SharedAccess)
-		right, rok := x.Y.(*ir.SharedAccess)
-		// The keys may alias at runtime even if they differ in the IR.
-		if lok && rok && left.Type() == right.Type() && slices.Equal(left.Fields, right.Fields) {
-			lr, lok := left.Key.Type().(*ir.Ref)
-			rr, rok := right.Key.Type().(*ir.Ref)
-			if lok && rok && lr.Elem == rr.Elem {
-				return e.sharedEquality(x, left, right, c)
-			}
-		}
-	}
-	return e.protocolBinaryDirect(x, c)
-}
-
-// Aliased keys compare through the protocol while borrowing their storage once.
-func (e *emitter) sharedEquality(x *ir.Binary, left, right *ir.SharedAccess, c ctx) string {
-	leftHeld, hasLeft := e.sharedHeld(left)
-	rightHeld, hasRight := e.sharedHeld(right)
-	lk := &ir.Var{Name: e.fresh("eq_key"), Type: left.Key.Type()}
-	rk := &ir.Var{Name: e.fresh("eq_key"), Type: right.Key.Type()}
-	code := "{ let " + lk.Name + " = (" + e.expr(left.Key, natural) + ").clone(); "
-	code += "let " + rk.Name + " = (" + e.expr(right.Key, natural) + ").clone(); "
-	l, r := *left, *right
-	l.Key, r.Key = &ir.VarRef{Var: lk}, &ir.VarRef{Var: rk}
-	comparison := *x
-	comparison.X, comparison.Y = &l, &r
-	old := e.sharedLocks
-	defer func() { e.sharedLocks = old }()
-
-	code += "if ::std::sync::Arc::ptr_eq(&" + lk.Name + ".inner, &" + rk.Name + ".inner) { "
-	place := leftHeld
-	if !hasLeft {
-		place = rightHeld
-		if !hasRight {
-			guard := e.fresh("eq_guard")
-			code += "let " + guard + " = " + e.sharedAcquire(&l) + "; "
-			place = "(*" + guard + ")"
-		}
-	}
-	view := e.fresh("eq_view")
-	code += "let " + view + " = &(" + place + "); "
-	e.sharedLocks = append(append([]sharedGuard{}, old...), sharedGuard{&l, view}, sharedGuard{&r, view})
-	code += e.protocolBinaryDirect(&comparison, c)
-	code += " } else { "
-
-	e.sharedLocks = append([]sharedGuard{}, old...)
-	if hasLeft {
-		view := e.fresh("eq_view")
-		code += "let " + view + " = &(" + leftHeld + "); "
-		e.sharedLocks = append(e.sharedLocks, sharedGuard{&l, view})
-	}
-	if hasRight {
-		view := e.fresh("eq_view")
-		code += "let " + view + " = &(" + rightHeld + "); "
-		e.sharedLocks = append(e.sharedLocks, sharedGuard{&r, view})
-	}
-	code += e.protocolBinaryDirect(&comparison, c)
-	return code + " } }"
-}
-
-func (e *emitter) protocolBinaryDirect(x *ir.Binary, c ctx) string {
 	l, r := e.temp(), e.temp()
 	fn := x.Protocol
 	// Borrow syntax operands once in source order, before choosing the receiver.

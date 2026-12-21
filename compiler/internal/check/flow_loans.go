@@ -10,6 +10,7 @@ import (
 // Préstamos persistentes de un camino. TestFlowState exige un caso para
 // cada mapa y comprueba la copia, la fusión y el fin de su vigencia.
 type flowLoans struct {
+	tokenLoans  map[*ir.Var][]loan
 	viewLoans   map[*ir.Var][]loan
 	ownerLoans  map[*ir.Var][]loan
 	arrowLoans  map[*ir.Arrow][]loan
@@ -18,6 +19,7 @@ type flowLoans struct {
 
 func (l flowLoans) copy() flowLoans {
 	return flowLoans{
+		tokenLoans:  cloneLoans(l.tokenLoans),
 		viewLoans:   cloneLoans(l.viewLoans),
 		ownerLoans:  cloneLoans(l.ownerLoans),
 		arrowLoans:  cloneLoans(l.arrowLoans),
@@ -36,6 +38,7 @@ func cloneLoans[K comparable](src map[K][]loan) map[K][]loan {
 // Una variable puede retener cualquiera de los orígenes. El último
 // registro de cada arrow prevalece. Una vista debe ser estática en cada rama.
 func (l *flowLoans) merge(other flowLoans, first bool) {
+	mergeOrigins(l.tokenLoans, other.tokenLoans)
 	mergeOrigins(l.viewLoans, other.viewLoans)
 	mergeOrigins(l.ownerLoans, other.ownerLoans)
 	for a, loans := range other.arrowLoans {
@@ -71,6 +74,7 @@ func (l *flowLoans) setStaticView(v *ir.Var, static bool) {
 }
 
 func (l *flowLoans) releaseLocal(v *ir.Var) {
+	delete(l.tokenLoans, v)
 	l.setStaticView(v, false)
 	l.releaseView(v)
 	l.releaseOwner(v)

@@ -19,7 +19,7 @@ struct Logger { id: i32 }
 Logger.log(...items: text[]) { for item in items { stdo.line("{this.id}:{item}") } }
 wait(...items: text[]): usize {
  task := async { return 1 }
- task.wait()
+ task.wait() // WARNING: se ignora un Result
  return items.len()
 }
 main() {

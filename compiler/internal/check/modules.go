@@ -54,7 +54,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	unionTypes := map[string]*ir.Union{}
 	constantDecls := map[*ir.Constant]*constantInfo{}
 	interfaceDecls := map[*ir.Interface]*syntax.InterfaceDecl{}
-	clonedParams := map[clonedParameter]bool{}
+	paramUses := map[parameterUse]bool{}
 	taskTypeParams := map[taskTypeParameter]string{}
 	viewCopies := map[viewCopySite]bool{}
 	unsafeUses := map[unsafeBlockSite]bool{}
@@ -84,7 +84,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		c.depth = map[*ir.Var]int{}
 		c.rustTypes = rustTypes
 		c.variadicRefs = references
-		c.clonedParams = clonedParams
+		c.paramUses = paramUses
 		c.taskTypeParams = taskTypeParams
 		c.viewCopies = viewCopies
 		c.unsafeUses = unsafeUses
@@ -363,6 +363,9 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 					continue
 				}
 				t := c.resolveType(d.Type)
+				if containsToken(t) {
+					c.errf(d.Pos, "el token de lock no se guarda en campos; pásalo como parámetro")
+				}
 				if containsStoredGroup(t) {
 					c.errf(d.Pos, "un space no se guarda en campos; usa un struct")
 					t = ir.Invalid
@@ -715,7 +718,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	for {
 		clear(unsafeUses)
 		maps.Copy(unsafeUses, headerUnsafeUses)
-		previousClones, previousViews, previousTransfers := len(clonedParams), len(viewCopies), len(taskTypeParams)
+		previousUses, previousViews, previousTransfers := len(paramUses), len(viewCopies), len(taskTypeParams)
 		changed := false
 		for _, file := range files {
 			c := cs[file]
@@ -764,7 +767,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 				helper.owner.taskPositions[task] = pos
 			}
 		}
-		if !changed && len(clonedParams) == previousClones && len(viewCopies) == previousViews && len(taskTypeParams) == previousTransfers {
+		if !changed && len(paramUses) == previousUses && len(viewCopies) == previousViews && len(taskTypeParams) == previousTransfers {
 			break
 		}
 	}
@@ -832,7 +835,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		}
 	}
 	for _, file := range files {
-		cs[file].checkSharedWaits(blockingWaits)
+		cs[file].checkLockWaits(blockingWaits)
 	}
 	for _, file := range files {
 		c := cs[file]
@@ -875,9 +878,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 						c.errf(c.taskPositions[value], "la tarea no puede devolver un iterador con un préstamo de sus argumentos; recórrelo dentro de la tarea")
 					}
 				case *ir.TaskUntil:
-					if blockingWaits(&ir.Invoke{Fun: value.Condition}) {
-						c.errf(c.taskPositions[value], "la condición de Async:until no puede esperar; usa una condición que devuelva bool sin esperar")
-					}
+					c.untilWaits(value.Condition, c.taskPositions[value], blockingWaits)
 				case *ir.FuncRef:
 					if value.RustCallback && value.Awaitable {
 						for _, p := range value.Func.Params {

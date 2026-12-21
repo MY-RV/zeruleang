@@ -1,20 +1,20 @@
-struct Gate { entered: bool }
+import { Atomic } from "zr:sync"
 
 call(read: () => i32): i32 => read()
 
-reader(task: *Async<i32>): () => i32 {
+reader(task: *IRef<Async<i32>>): () => i32 {
   return () => {
-    n, err := task.wait()
+    n, err := task.v.wait()
     if err != nil { raise err }
-    return n
+    return n.v
   }
 }
 
 round(forward: bool): i32 {
-  gate := ref(Gate { entered: false })
-  peer := ref(gate)
+  gate := IRef:new(Atomic<bool>:new(false))
+  peer := clone gate
   b := thread {
-    for !peer.entered {}
+    peer.v.waitWhileEq(false)
     return 10
   }
   a := async {
@@ -26,43 +26,46 @@ round(forward: bool): i32 {
     if forward { return call(waitB) }
     return waitB()
   }
-  alias := ref(a)
+  shared := iref a
+  alias := clone shared
   c := async {
-    lock(gate.entered) { gate.entered = true }
+    gate.v.set(true)
+    gate.v.wakeAll()
     waitA := reader(alias)
     if forward { return call(waitA) }
     return waitA()
   }
   n, err := c.wait()
   if err != nil { raise err }
-  original, originalErr := a.wait()
+  original, originalErr := shared.v.wait()
   if originalErr != nil { raise originalErr }
-  return n + original
+  return n + original.v
 }
 
 // All these arrows can suspend before the queued job opens the gate.
 many(): i32 {
-  gate := ref(Gate { entered: false })
-  peer := ref(gate)
+  gate := IRef:new(Atomic<bool>:new(false))
+  peer := clone gate
   last := thread {
-    for !peer.entered {}
+    peer.v.waitWhileEq(false)
     return 0
   }
   for i in 0..512 {
-    prior := ref(last)
+    prior := iref last
     last = async {
       read := () => {
-        value, err := prior.wait()
+        value, err := prior.v.wait()
         if err != nil { raise err }
-        return value
+        return value.v
       }
       return read() + 1
     }
   }
   release := async {
-    lock(gate.entered) { gate.entered = true }
+    gate.v.set(true)
+    gate.v.wakeAll()
   }
-  release.wait()
+  release.wait() // WARNING: se ignora un Result
   n, err := last.wait()
   if err != nil { raise err }
   return n

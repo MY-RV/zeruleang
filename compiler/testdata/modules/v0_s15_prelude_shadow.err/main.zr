@@ -4,7 +4,7 @@ type stdo = { value: i32 } // ERROR: ya existe o está reservado
 struct Async {} // ERROR: ya existe o está reservado
 enum Iterable { Case } // ERROR: ya existe o está reservado
 interface stdi { read(): i32 } // ERROR: ya existe o está reservado
-ref(): i32 => 1 // ERROR: ya existe o está reservado
+Ref(): i32 => 1 // ERROR: ya existe o está reservado
 text(): i32 => 1 // ERROR: ya existe o está reservado
 reserved<Iterator>(value: Iterator): Iterator => value // ERROR: está reservado
 main() {

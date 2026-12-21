@@ -40,5 +40,5 @@ main() {
   stdo.line(fallback ?? nil)
   defer async answer() // WARNING: tarea huérfana
   t3 := async defer answer()
-  t3.wait()
+  t3.wait() // WARNING: se ignora un Result
 }

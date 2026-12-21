@@ -14,7 +14,7 @@ var _ = flag.Bool("update", false, "golden update compatibility")
 
 func TestWarningsDoNotFailCommands(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "warning.zr")
-	if err := os.WriteFile(path, []byte("hello() { stdo.line(\"hello\") }\nmain() { t := async { hello() }; t.wait() }\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("hello() { stdo.line(\"hello\") }\nmain() { t := async { hello() }; _ := t.wait() }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for _, command := range []string{"check", "emit", "build", "run"} {
@@ -33,7 +33,7 @@ func TestWarningsDoNotFailCommands(t *testing.T) {
 }
 func TestWarningsAndErrors(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "bad.zr")
-	if err := os.WriteFile(path, []byte("work() {}\nmain() { t := async { work() }; t.wait(); missing() }\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("work() {}\nmain() { t := async { work() }; _ := t.wait(); missing() }\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer

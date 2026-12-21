@@ -43,7 +43,6 @@ const (
 	KIterator
 	KAsync
 	KFunction
-	KRef
 	KYield
 	KResult
 	KArrayLength
@@ -52,6 +51,7 @@ const (
 	KOwner
 	KUninit
 	KExclusive
+	KLockToken
 )
 
 // Type es un tipo de zerulean o un largo usado como argumento genérico.
@@ -176,7 +176,7 @@ func isCopy(t Type, contained bool) bool {
 	if en, ok := t.(*Enum); ok {
 		return !en.Disposable
 	}
-	return t.Kind() == KTextUnit || t == Bool || t == Rune || IsNumeric(t)
+	return IsLockToken(t) || t.Kind() == KTextUnit || t == Bool || t == Rune || IsNumeric(t)
 }
 
 // Bits: tamaño de un entero.

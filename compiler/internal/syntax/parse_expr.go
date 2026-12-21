@@ -119,14 +119,16 @@ func (ps *parser) unary() Expr {
 	case AT:
 		ps.next()
 		return &AddressExpr{Pos: t.Pos, X: ps.unary()}
-	case IREF, VREF:
+	case REF, IREF, VREF:
 		ps.next()
 		name := "IRef"
-		if t.Kind == VREF {
+		if t.Kind == REF {
+			name = "Ref"
+		} else if t.Kind == VREF {
 			name = "VRef"
 		}
 		owner := &Ident{Pos: t.Pos, Name: name}
-		return &Call{Pos: t.Pos, Fun: &Selector{Pos: t.Pos, X: owner, Associated: true, Name: "new"}, Args: []Expr{ps.unary()}}
+		return &Call{RefWord: t.Kind == REF, Pos: t.Pos, Fun: &Selector{Pos: t.Pos, X: owner, Associated: true, Name: "new"}, Args: []Expr{ps.unary()}}
 	case CLONE:
 		ps.next()
 		return &CloneExpr{Pos: t.Pos, X: ps.unary()}
@@ -290,6 +292,9 @@ func (ps *parser) primary() Expr {
 		ps.next()
 		s := &LockExpr{Pos: t.Pos, Label: t.Label}
 		s.X, s.Options = ps.lockHeader()
+		if ps.at(COMMA) {
+			ps.fail(ps.tok().Pos, "las opciones de lock van dentro de la tupla: lock(destino, opciones)")
+		}
 		s.Type = ps.blockType()
 		if ps.looksLockBindings() {
 			s.As = ps.lockBindings()

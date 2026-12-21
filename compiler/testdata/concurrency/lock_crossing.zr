@@ -1,0 +1,53 @@
+// Seis tareas toman los mismos candados en orden contrario, con lectores en medio.
+total := 0
+
+mover(a: Ref<i32>, b: Ref<i32>, veces: i32) {
+  for i in 0..veces {
+    err := lock (a.write:{v: x}, b.write:{v: y}, @total) { x -= 1; y += 1; total += 1 }
+    if err != nil { raise err }
+  }
+}
+
+mirar(a: Ref<i32>, b: Ref<i32>, veces: i32) {
+  for i in 0..veces {
+    suma, err := lock (b.read:{v: y}, a.read:{v: x}) { return x + y }
+    if err != nil { raise err }
+    if suma != 1000 { raise "suma rota: {suma}" }
+  }
+}
+
+main() {
+  a := ref 700
+  b := ref 300
+  x1 := clone a
+  y1 := clone b
+  t1 := thread mover(x1, y1, 3000)
+  x2 := clone b
+  y2 := clone a
+  t2 := thread mover(x2, y2, 2000)
+  x3 := clone b
+  y3 := clone a
+  t3 := async mover(x3, y3, 1500)
+  x4 := clone a
+  y4 := clone b
+  t4 := async mirar(x4, y4, 3000)
+  x5 := clone b
+  y5 := clone a
+  t5 := thread mirar(x5, y5, 3000)
+  x6 := clone a
+  y6 := clone b
+  t6 := fiber mover(x6, y6, 500)
+  e1 := t1.wait()
+  if e1 != nil { raise e1 }
+  e2 := t2.wait()
+  if e2 != nil { raise e2 }
+  e3 := t3.wait()
+  if e3 != nil { raise e3 }
+  e4 := t4.wait()
+  if e4 != nil { raise e4 }
+  e5 := t5.wait()
+  if e5 != nil { raise e5 }
+  e6 := t6.wait()
+  if e6 != nil { raise e6 }
+  lock (a.read, b.read, @total) { stdo.line("{a.read.v} {b.read.v} {total}") } // WARNING: se ignora un Result
+}

@@ -5,9 +5,9 @@ main() {
   stdo.line(items === items) // ERROR: === es solo para ref; usa ==
   value := Value { n: 1 }
   stdo.line(value === value) // ERROR: === es solo para ref; usa ==
-  key := ref(1)
-  stdo.line(key === 1) // ERROR: === es solo para ref; usa ==
-  stdo.line(value === key) // ERROR: === es solo para ref; usa ==
-  other := ref("one")
-  stdo.line(key === other) // ERROR: === necesita llaves ref del mismo tipo
+  key := Ref:new(1)
+  stdo.line(key === 1) // ERROR: === necesita manijas del mismo tipo
+  stdo.line(value === key) // ERROR: === necesita manijas del mismo tipo
+  other := Ref:new("one")
+  stdo.line(key === other) // ERROR: === necesita manijas del mismo tipo
 }

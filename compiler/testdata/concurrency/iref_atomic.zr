@@ -1,19 +1,33 @@
 import { Atomic } from "zr:sync"
 
+cargarDatos() { stdo.line("cargando") }
+
 main() {
   listo := IRef:new(Atomic<bool>:new(false))
   aviso := clone listo
-  lector := async {
-    listo.v.waitWhileEq(false)
-    return listo.v.get()
-  }
-  t := thread {
+  carga := thread {
+    cargarDatos()
     aviso.v.set(true)
     aviso.v.wakeAll()
   }
-  err := t.wait()
+  listo.v.waitWhileEq(false)
+  stdo.line("ya cargó")
+  err := carga.wait()
   if err != nil { raise err }
-  valor, fallo := lector.wait()
+
+  compartido := IRef:new(Atomic<bool>:new(false))
+  otro := clone compartido
+  lector := async {
+    compartido.v.waitWhileEq(false)
+    return compartido.v.get()
+  }
+  t := thread {
+    otro.v.set(true)
+    otro.v.wakeAll()
+  }
+  fallo := t.wait()
   if fallo != nil { raise fallo }
+  valor, falloLectura := lector.wait()
+  if falloLectura != nil { raise falloLectura }
   stdo.line(valor)
 }

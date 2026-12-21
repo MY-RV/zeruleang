@@ -308,3 +308,92 @@ fn atomico_congelado_entre_tareas() {
         assert!(listo.__zr_get().get(Relaxed));
     });
 }
+
+#[test]
+fn ciclos_bloqueantes_de_dos_y_tres_con_una_sola_victima() {
+    bounded(|| {
+        for n in [2, 3] {
+            let boxes: Vec<_> = (0..n).map(|_| Ref::__zr_new(0)).collect();
+            let gate = Barrier::new(n);
+            thread::scope(|scope| {
+                let mut jobs = Vec::new();
+                for i in 0..n {
+                    let (a, b, gate) = (&boxes[i], &boxes[(i + 1) % n], &gate);
+                    jobs.push(scope.spawn(move || {
+                        // Con un candado en la mano también bloquea la ruta async:
+                        // un solo sondeo basta para llegar al final.
+                        let mut task = Box::pin(__zr_task(async {
+                            let _reader = a.__zr_lock_async(Read).await.unwrap();
+                            gate.wait();
+                            if i % 2 == 0 { b.__zr_lock(Write).is_err() }
+                            else { b.__zr_lock_async(Write).await.is_err() }
+                        }));
+                        let mut cx = Context::from_waker(Waker::noop());
+                        match task.as_mut().poll(&mut cx) {
+                            Poll::Ready(failed) => failed,
+                            Poll::Pending => panic!("se aparcó con un candado tomado"),
+                        }
+                    }));
+                }
+                let errors = jobs.into_iter().map(|j| j.join().unwrap()).filter(|&e| e).count();
+                assert_eq!(errors, 1);
+            });
+            for b in boxes {
+                assert!(b.__zr_lock(Write).is_ok());
+            }
+        }
+    });
+}
+
+// El escritor ya fue avisado, pero nadie lo sondea: su turno puede necesitar
+// justo el hilo que ocupa el lector. Cederle el paso los colgaría a los dos.
+#[test]
+fn quien_tiene_un_candado_no_cede_el_turno() {
+    bounded(|| {
+        let x = Ref::__zr_new(0);
+        let y = Ref::__zr_new(0);
+        let reader = x.__zr_lock(Read).unwrap();
+        let mut cx = Context::from_waker(Waker::noop());
+        let mut writer = Box::pin(__zr_task(x.__zr_lock_async(Write)));
+        assert!(writer.as_mut().poll(&mut cx).is_pending());
+        let mut nested = || {
+            let mut f = Box::pin(__zr_task(async {
+                let _y = y.__zr_lock_async(Write).await.unwrap();
+                x.__zr_lock_async(Read).await.is_ok()
+            }));
+            assert!(matches!(f.as_mut().poll(&mut cx), Poll::Ready(true)));
+        };
+        nested();
+        drop(reader);
+        nested();
+        // Sin candados en la mano sí se respeta la fila.
+        let mut late = Box::pin(__zr_task(x.__zr_lock_async(Read)));
+        assert!(late.as_mut().poll(&mut cx).is_pending());
+        assert!(matches!(writer.as_mut().poll(&mut cx), Poll::Ready(Ok(_))));
+        assert!(matches!(late.as_mut().poll(&mut cx), Poll::Ready(Ok(_))));
+    });
+}
+
+#[test]
+fn una_espera_larga_con_varios_permisos_no_es_un_ciclo() {
+    bounded(|| {
+        let x = Ref::__zr_new(0);
+        let y = Ref::__zr_new(0);
+        let z = Ref::__zr_new(0);
+        let owner = z.__zr_lock(Write).unwrap();
+        thread::scope(|scope| {
+            let job = scope.spawn(|| {
+                let mut f = Box::pin(__zr_task(async {
+                    let _x = x.__zr_lock(Read).unwrap();
+                    let _y = y.__zr_lock(Write).unwrap();
+                    z.__zr_lock_async(Write).await.is_ok()
+                }));
+                matches!(f.as_mut().poll(&mut Context::from_waker(Waker::noop())), Poll::Ready(true))
+            });
+            thread::sleep(Duration::from_millis(250));
+            assert!(!job.is_finished());
+            drop(owner);
+            assert!(job.join().unwrap());
+        });
+    });
+}

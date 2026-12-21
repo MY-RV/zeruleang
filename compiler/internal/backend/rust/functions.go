@@ -143,8 +143,8 @@ func (e *emitter) module(m *ir.Module) {
 	e.emitTypeLists(m)
 	for _, g := range m.Globals {
 		key := ""
-		if e.usesRefs {
-			key = ", crate::zr_rt::Shared<()>"
+		if e.usesGlobalLocks {
+			key = ", ::zrrt::refs::Ref<()>"
 		}
 		e.line("#[allow(non_upper_case_globals)]")
 		e.line("%sstatic %s: ::zrrt::global::Global<%s%s> = ::zrrt::global::Global::__zr_new(|| %s);", visibility(g.Vis), e.symbolName(g), e.rustType(g.Var.Type, false), key, e.expr(g.Value, owned))
@@ -207,19 +207,14 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 		if st.Small || st.CopyGeneric {
 			derive += ", Copy"
 		}
-		if e.splitDisposable(st) {
-			e.sharedStructDeclaration(st, derive)
-		} else {
-			e.structAttributes(st, derive)
-			e.structDeclaration(st)
-		}
+		e.structAttributes(st, derive)
+		e.structDeclaration(st)
 		if pointerFields(st) && ir.IsCloneable(st) {
 			e.pointerStructClone(st)
 		}
 		if name := e.cbridge.records[st]; name != "" {
 			e.cConversions(st, name)
 		}
-		e.sharedStructStorage(st)
 	}
 	for _, en := range enums {
 		e.enum(en, funcs)

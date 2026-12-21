@@ -1,12 +1,17 @@
-struct State { a: i32; b: i32 }
+a := 0
+b := 0
+
 main() {
-  p := ref(State { a: 0, b: 0 })
-  alias := ref(p)
-  lock((p.a, p.a)) {} // ERROR: lock repite una pieza
-  lock((p.b, alias.b)) {} // ERROR: lock repite una pieza
-  lock((ref(p), p)) {} // ERROR: lock repite una pieza
+  lock((@a, @a)) {} // ERROR: lock repite una pieza
+  lock((@b, @b)) {} // ERROR: lock repite una pieza
+  lock((@a, @b, @a)) {} // ERROR: lock repite una pieza
+  r := ref 1
+  s := ref 2
+  lock (r.write, s.read, r.write) {} // ERROR: lock repite una pieza
+  lock (r.read, r.write) {} // ERROR: lock repite una pieza
+  lock (r.write, r.read) {} // ERROR: lock repite una pieza
   pair := (1, 2)
   lock(pair) {} // ERROR: lock necesita una tupla literal
-  lock(p, { wait: true }) {} // ERROR: opción desconocida wait
-  lock((p.a, p.b), { other: false }) {} // ERROR: opción desconocida other
+  lock(@a, { wait: true }) {} // ERROR: opción desconocida wait
+  lock((@a, @b), { other: false }) {} // ERROR: opción desconocida other
 }

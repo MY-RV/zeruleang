@@ -39,8 +39,6 @@ func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 	switch x := x.(type) {
 	case *ir.Deref:
 		return e.pointerPlace(x, mutable)
-	case *ir.SharedAccess:
-		return e.sharedPlace(x, mutable)
 	case *ir.VarRef:
 		if x.Var.Global != nil {
 			return e.globalPlace(x.Var.Global, mutable)
@@ -62,9 +60,6 @@ func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 		}
 		return "(" + e.expr(x.X, natural) + ")." + method + "().unwrap()"
 	case *ir.FieldRef:
-		if fields, ok := e.disposableView(x.X); ok {
-			return e.fieldPlace(fields, x.X.Type(), x.Field, mutable)
-		}
 		return e.fieldPlace(e.placeMode(x.X, mutable), x.X.Type(), x.Field, mutable)
 	case *ir.Index:
 		if !mutable && (ir.IsText(x.X.Type()) || x.X.Type() == ir.TextRunes) {

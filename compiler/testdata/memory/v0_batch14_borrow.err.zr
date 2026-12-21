@@ -11,7 +11,7 @@ iterador(x: Iterator<i32>): Iterator<i32> => x
 usar(x: Iterator<i32>) {}
 fachada(x: Async<i32>): Async<i32> => x
 modificar(t: &Async<i32>) {}
-llave(k: ref i32): ref i32 => k
+llave(k: Ref<i32>): Ref<i32> => k
 genericos() {
   a := "a"
   b := "b"
@@ -41,19 +41,20 @@ cursor(a: &Iterator<i32>) {
 tareas(a: &Async<i32>) {
   vista := fachada(a)
   modificar(a) // ERROR: a tiene una vista prestada activa
-  vista.wait()
+  vista.wait() // WARNING: se ignora un Result
 }
-compartir(a: ref i32) {
+cambiar(a: &Ref<i32>) {}
+compartir(a: &Ref<i32>) {
   vista := llave(a)
-  lock(a) { a += 1 } // ERROR: a tiene una vista prestada activa
+  cambiar(a) // ERROR: a tiene una vista prestada activa
   stdo.line(vista === a)
 }
 prestada(t: Async<text>): Async<text> => t
 palabra(): text => "hola"
 esperar() {
   t := async palabra()
-  prestada(t).wait()
-  t.wait() // ERROR: el resultado de la tarea ya se entregó
+  prestada(t).wait() // WARNING: se ignora un Result
+  t.wait() // ERROR: el resultado de la tarea ya se entregó // WARNING: se ignora un Result
 }
 struct Operacion { f: () => i32 }
 temporal() {

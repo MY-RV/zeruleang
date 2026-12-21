@@ -1,0 +1,32 @@
+struct Counter { n: i32 }
+
+intentar(p: RefLock<&Counter>): bool {
+  err := lock(p:{v}) { v.n += 1 }
+  if err != nil {
+    _ := err.errmsg()
+    return true
+  }
+  return false
+}
+
+main() {
+  c := Ref:new(Counter { n: 0 })
+  alias := clone c
+  otro := ref 7
+  callback := intentar
+  externo := lock c.write {
+    stdo.line(callback(alias.write))
+    lock otro.read { stdo.line(otro.read.v) } // WARNING: se ignora un Result
+  } rescue(e) { raise e }
+  if externo != nil { raise externo }
+  lock(c.read:{v}) { // WARNING: se ignora un Result
+    interno := lock alias.read { stdo.line("no entra") }
+    stdo.line(interno != nil)
+    stdo.line(v.n)
+  }
+  t := fiber intentar(alias.write)
+  fallo, err := t.wait()
+  if err != nil { raise err }
+  stdo.line(fallo)
+  lock c.read { stdo.line(c.read.v.n) } // WARNING: se ignora un Result
+}

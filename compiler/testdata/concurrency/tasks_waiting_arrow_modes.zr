@@ -2,11 +2,11 @@ call<T>(f: () => T): T => f()
 forward(f: *() => i32): *() => i32 => f
 push(f: &() => i32): i32 => f()
 plain(): i32 => 3
-seq(t: *Async<i32>): Yield<i32> {
+seq(t: *IRef<Async<i32>>): Yield<i32> {
   f := () => {
-    value, err := t.wait()
+    value, err := t.v.wait()
     if err != nil { raise err }
-    return value
+    return value.v
   }
   yield call(f)
 }
@@ -14,11 +14,12 @@ readText(f: (text) => i32, msg: text): i32 => f(msg)
 
 main() {
   a := async { return 2 }
-  other := ref(a)
+  shared := iref a
+  other := clone shared
   f := forward(() => {
-    n, err := a.wait()
+    n, err := shared.v.wait()
     if err != nil { raise err }
-    return n
+    return n.v
   })
   stdo.line(f() + call(plain))
   counter := 1

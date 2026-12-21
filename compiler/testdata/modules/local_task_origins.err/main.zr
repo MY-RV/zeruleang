@@ -11,5 +11,5 @@ main() {
   next := Caja<Readable> { v: clone original.get() }
   result := clone next.get()
   task := thread result.read() // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
-  task.wait()
+  task.wait() // WARNING: se ignora un Result
 }

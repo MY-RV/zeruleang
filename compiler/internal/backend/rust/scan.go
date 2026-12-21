@@ -3,7 +3,6 @@ package rust
 
 import (
 	"maps"
-	"slices"
 
 	"github.com/my-rv/zeruleang/internal/adapter"
 	"github.com/my-rv/zeruleang/internal/ir"
@@ -21,8 +20,6 @@ func (e *plan) scan(p *ir.Program) {
 		}
 	}
 	seen := map[ir.Type]bool{}
-	sharedTuples := map[int]bool{}
-	var sharedCalls []*ir.Func
 	plainDeferSites := map[*ir.Defer]bool{}
 	var takenFields []*ir.FieldRef
 	if len(p.Enums) > 0 {
@@ -31,6 +28,9 @@ func (e *plan) scan(p *ir.Program) {
 	seenLists := map[*ir.TypeList]bool{}
 	var typ func(ir.Type)
 	typ = func(t ir.Type) {
+		if t == ir.LockToken {
+			e.needsZrrt = true
+		}
 		if t == ir.UTF {
 			e.usesErasedUTF = true
 		}
@@ -78,9 +78,6 @@ func (e *plan) scan(p *ir.Program) {
 			for _, m := range t.Members {
 				typ(m.Type)
 			}
-		case *ir.Ref:
-			e.usesRefs, e.usesRuntime = true, true
-			typ(t.Elem)
 		case *ir.Yield:
 			e.usesYield, e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true, true
 			typ(t.Elem)
@@ -114,14 +111,10 @@ func (e *plan) scan(p *ir.Program) {
 		case *ir.Optional:
 			typ(t.Elem)
 		case *ir.Group:
-			if len(t.Types) > 1 {
-				sharedTuples[len(t.Types)] = true
-			}
 			for _, t := range t.Types {
 				typ(t)
 			}
 		case *ir.Tuple:
-			sharedTuples[len(t.Elems)] = true
 			for _, elem := range t.Elems {
 				typ(elem)
 			}
@@ -230,20 +223,27 @@ func (e *plan) scan(p *ir.Program) {
 			expr(x.X)
 		case *ir.HandleNew:
 			expr(x.X)
-		case *ir.RefNew:
-			expr(x.X)
-		case *ir.SharedAccess:
-			expr(x.Key)
 		case *ir.Lock:
-			if x.Target != nil {
-				expr(x.Target.Port)
-				variable(x.Target.Value)
-			} else {
-				e.usesRefs, e.usesRuntime = true, true
+			if u := x.Options.Until; u != nil {
+				expr(u.Timeout)
+				expr(u.Condition)
 			}
-			for _, access := range x.Accesses {
-				expr(access)
+			expr(x.Options.Immediate)
+			expr(x.Options.PoisonedError)
+			expr(x.Options.Token)
+			if x.Token != nil {
+				variable(x.Token)
 			}
+			for _, target := range x.Targets {
+				expr(target.Expr())
+				if target.Value != nil {
+					variable(target.Value)
+				}
+				if target.Address != nil {
+					e.usesGlobalLocks = true
+				}
+			}
+			e.needsZrrt, e.usesHandles = true, true
 			stmt(x.Body)
 		case *ir.Generator:
 			for _, capture := range x.Captures {
@@ -258,6 +258,7 @@ func (e *plan) scan(p *ir.Program) {
 			}
 			nestedBody(x.Body)
 		case *ir.TaskJoin:
+			e.usesSharedTasks = e.usesSharedTasks || x.SharedResult != nil
 			e.borrowedTaskWait = e.borrowedTaskWait || x.Borrowed && !x.Repeat && x.Timeout == nil
 			e.usesTimedWait = e.usesTimedWait || x.Timeout != nil
 			expr(x.Timeout)
@@ -497,7 +498,6 @@ func (e *plan) scan(p *ir.Program) {
 				cloneCallback(x.T)
 			}
 			e.usesAwaitable = e.usesAwaitable || x.Awaitable
-			sharedCalls = append(sharedCalls, x.Func)
 			typ(x.Func.Owner)
 			for _, arg := range x.Func.TypeArgs {
 				typ(arg)
@@ -532,7 +532,6 @@ func (e *plan) scan(p *ir.Program) {
 				variable(input.Binding.Var)
 				expr(input.Binding.Value)
 			}
-			sharedCalls = append(sharedCalls, x.Func)
 			typ(x.Func.Owner)
 			for _, arg := range x.Func.TypeArgs {
 				typ(arg)
@@ -637,9 +636,6 @@ func (e *plan) scan(p *ir.Program) {
 				stmt(child)
 			}
 		case *ir.PointerAssign:
-			expr(s.Target)
-			expr(s.Value)
-		case *ir.SharedAssign:
 			expr(s.Target)
 			expr(s.Value)
 		case *ir.Let:
@@ -807,6 +803,4 @@ func (e *plan) scan(p *ir.Program) {
 			markFieldOwnerMutable(field.X)
 		}
 	}
-	e.sharedTuples = slices.Sorted(maps.Keys(sharedTuples))
-	e.planShared(seen, sharedCalls)
 }

@@ -41,11 +41,6 @@ func (e *emitter) textView(x ir.Expr) string {
 	if x.Type() == ir.UTF {
 		return e.utfView(x)
 	}
-	if a := sharedBase(x); a != nil {
-		if _, held := e.sharedHeld(a); held {
-			return "&(" + e.readPlace(x) + ")"
-		}
-	}
 	return e.expr(x, view)
 }
 func (e *emitter) textLiteral(x *ir.Str, c ctx) string {

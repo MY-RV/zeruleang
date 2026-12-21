@@ -32,17 +32,17 @@ main() {
     valores[0] += 1 // ERROR: valores es compartida
     dato.n = 5 // ERROR: dato es compartida
   }
-  a.wait()
-  b.wait()
-  c.wait()
-  d.wait()
-  e.wait()
-  h.wait()
-  i.wait()
+  a.wait() // WARNING: se ignora un Result
+  b.wait() // WARNING: se ignora un Result
+  c.wait() // WARNING: se ignora un Result
+  d.wait() // WARNING: se ignora un Result
+  e.wait() // WARNING: se ignora un Result
+  h.wait() // WARNING: se ignora un Result
+  i.wait() // WARNING: se ignora un Result
   guardada += 1 // ERROR: guardada es compartida
-  lock @directa {
+  lock @directa { // WARNING: se ignora un Result
     thread { directa += 1 } rescue(err) {} // ERROR: directa es compartida
   }
-  r := ref(0)
-  unsafe { r += 1 } // ERROR: se escribe sin candado // WARNING: bloque unsafe innecesario
+  r := Ref:new(0)
+  unsafe { r.write.v += 1 } // ERROR: el campo v de RefLock requiere lock // WARNING: bloque unsafe innecesario
 }

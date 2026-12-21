@@ -1,17 +1,17 @@
 struct Counter { n: i32 }
 &Counter.inc() { this.n += 1 }
 locked(): i32 {
- c := ref(Counter { n: 0 })
+ c := Ref:new(Counter { n: 0 })
  defer stdo.line("function cleanup")
- lock#guard(c) { c.inc(); return 9 }
+ lock#guard(c.write:{v}) { v.inc(); return 9 } // WARNING: se ignora un Result
  return 0
 }
-plain(c: ref Counter): i32 {
- lock(c) { c.inc(); return 10 }
+plain(c: Ref<Counter>): i32 {
+ lock(c.write:{v}) { v.inc(); return 10 } // WARNING: se ignora un Result
  return 0
 }
-tagged(c: ref Counter): i32 {
- lock#release(c) { c.inc(); return 11 }
+tagged(c: Ref<Counter>): i32 {
+ lock#release(c.write:{v}) { v.inc(); return 11 } // WARNING: se ignora un Result
  return 0
 }
 main() {
@@ -27,10 +27,10 @@ main() {
  stdo.line(loopValue)
  switchValue := match#found true { true => { return#found 6 }; false => 7 }
  stdo.line(switchValue)
- counter := ref(Counter { n: 0 })
+ counter := Ref:new(Counter { n: 0 })
  stdo.line(plain(counter))
  stdo.line(tagged(counter))
- lock(counter) { stdo.line(counter.n) }
+ lock(counter.read:{v}) { stdo.line(v.n) } // WARNING: se ignora un Result
  if#effect true { return#effect 4 } // WARNING: esta condición siempre se cumple
  stdo.line("after if")
  for#loop i in 0..2 { return#loop 5 }

@@ -19,7 +19,7 @@ func Walk(root any, visit func(any) bool) {
 				return
 			}
 			switch v.Interface().(type) {
-			case Type, *Var, *Func, *Module, *EnumCase:
+			case Type, *Global, *Var, *Func, *Module, *EnumCase:
 				return
 			}
 			if visit(v.Interface()) {

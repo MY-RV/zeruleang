@@ -20,7 +20,12 @@ func PointerOf(elem Type) *Pointer {
 	return pointers[elem]
 }
 
-type Address struct{ X Expr }
+type Address struct {
+	X Expr
+	// La cabecera conserva el origen. Solo necesita su identidad, sin
+	// fabricar un puntero con permiso para modificar el lugar.
+	ForLock bool
+}
 
 func (a *Address) Type() Type { return AddressType(a.X.Type()) }
 

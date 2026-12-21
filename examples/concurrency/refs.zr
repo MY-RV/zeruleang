@@ -1,12 +1,16 @@
 struct Contador { valor: i32 }
 
+sumar(c: Ref<Contador>) {
+  err := lock(c.write:{v}) { v.valor += 1 }
+  if err != nil { raise err }
+}
+
 main() {
-  contador := ref(Contador { valor: 0 })
-  otro := ref(contador)
-  tarea := thread {
-    lock(otro) { otro.valor += 1 }
-  }
-  lock(contador) { contador.valor += 1 }
-  tarea.wait()
-  stdo.line(contador.valor)
+  contador := ref Contador { valor: 0 }
+  otro := clone contador
+  tarea := thread sumar(otro)
+  sumar(contador)
+  err := tarea.wait()
+  if err != nil { raise err }
+  _ := lock(contador.read:{v}) { stdo.line(v.valor) }
 }

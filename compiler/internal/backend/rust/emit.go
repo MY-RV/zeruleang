@@ -66,7 +66,7 @@ func emitProgram(pl *plan, source string) Emission {
 	e.line("// Generado por zer desde %s. No editar.", source)
 	e.line("#![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,")
 	allow := "    dead_code, unreachable_code, non_snake_case"
-	if e.usesRescue || e.usesChecked || e.usesRefs {
+	if e.usesRescue || e.usesChecked {
 		allow += ", non_camel_case_types"
 	}
 	if e.usesDefer {
@@ -146,8 +146,6 @@ type emitter struct {
 	emittedSyncCallback bool
 	immutableSlots      map[*ir.Var]bool
 	generatorSink       string
-	disposableViews     map[ir.Expr]string
-	sharedLocks         []sharedGuard
 	async               bool
 	inFiber             bool
 	sb                  *strings.Builder
@@ -170,6 +168,7 @@ type emitter struct {
 	activeDefers        map[string]bool
 	deferAlias          map[string]string
 	captureNames        map[*ir.Var]string
+	lockLoans           []lockLoan
 	captureFields       []capturedField
 	lendingBody         *ir.Func
 	storageNames        map[*ir.Var]string

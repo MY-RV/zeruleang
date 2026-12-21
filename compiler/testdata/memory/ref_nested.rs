@@ -18,7 +18,7 @@ fn directa(r: &::zrrt::refs::Ref<Contador>) {
 
 fn main() {
     let a: ::zrrt::refs::Ref<Contador> = ::zrrt::refs::Ref::__zr_new(Contador { n: 0 });
-    let b: ::zrrt::refs::Ref<Contador> = a.clone();
+    let b: ::zrrt::refs::Ref<Contador> = <::zrrt::refs::Ref<Contador> as ::std::clone::Clone>::clone(&(a));
     let caja: ::zrrt::refs::Ref<::zrrt::refs::Ref<Contador>> = ::zrrt::refs::Ref::__zr_new(a);
     anidada(&caja);
     directa(&b);

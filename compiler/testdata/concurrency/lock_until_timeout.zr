@@ -1,0 +1,40 @@
+import { Time } from "zr:time"
+import { Atomic } from "zr:sync"
+
+plazo(): Time {
+  stdo.line("plazo")
+  return Time:asMs(10)
+}
+
+main() {
+  r := ref 7
+  cero := ({ timeout: Time:asNs(0) })
+  ok := lock(r.write:{v}, { entry: Async:until(() => v == 7, cero) }) { v += 1 }
+  stdo.line(ok == nil)
+  fallo := lock(r.write, {
+    entry: Async:until(() => r.write.v == 7, { timeout: Time:asMs(0) })
+  }) { stdo.line("no entra") }
+  stdo.line(fallo != nil)
+
+  paso := iref Atomic<i32>:new(0)
+  aviso := clone paso
+  alias := clone r
+  titular := thread {
+    _ := lock alias.write {
+      aviso.v.set(1)
+      for aviso.v.get() == 1 {}
+    }
+  }
+  for paso.v.get() == 0 {}
+  otro := ref 0
+  vencido := lock((otro.write, r.read), {
+    entry: Async:until(() => r.read.v == 8, { timeout: plazo() })
+  }) { stdo.line("no entra") }
+  libre := lock(otro.write, { entry: "immediate" }) { otro.write.v += 1 }
+  paso.v.set(2)
+  fin := titular.wait()
+  if fin != nil { raise fin }
+  if vencido != nil { stdo.line(vencido.errmsg()) }
+  stdo.line(libre == nil)
+  _ := lock r.read { stdo.line(r.read.v) }
+}

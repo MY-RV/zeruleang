@@ -3,14 +3,16 @@ struct Dato { campo: i32 }
 dato := Dato { campo: 1 }
 main() {
   tarea := thread sumar()
-  tarea.wait()
+  tarea.wait() // WARNING: se ignora un Result
   stdo.line(n) // ERROR: usa lock @n
   lock (@n, @alias) {} // ERROR: lock repite una pieza
-  lock @n { stdo.line(stdi.line()) } // ERROR: dentro de lock nada puede esperar
-  lock n {} // ERROR: todavía no: lock de un valor suelto
+  lock @n { stdo.line(stdi.line()) } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result
+  lock n {} // ERROR: lock necesita una dirección
   local := 1
-  lock local {} // ERROR: todavía no: lock de un valor suelto
-  lock @local {} // ERROR: todavía no: lock de esta dirección
-  lock @dato.campo {} // ERROR: todavía no: lock de esta dirección
-  lock @n as {token} {} // ERROR: todavía no: extraer el token o la llave
+  lock local {} // ERROR: lock necesita una portilla o una dirección
+  lock @local { local += 1 } // WARNING: se ignora un Result
+  lock @dato.campo { dato.campo += 1 } // WARNING: se ignora un Result
+  lock (@dato, @dato.campo) {} // ERROR: lock repite una pieza
+  lock @n as {token} { _ := lock(@alias, { token }) {} } // WARNING: se ignora un Result
+  _ := token // ERROR: token no existe
 }

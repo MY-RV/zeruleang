@@ -40,8 +40,8 @@ main() {
   recValue, _recErr := rec.wait()
   stdo.line(recValue)
   shared := async { return "único" }
-  handle := ref(shared)
-  item, firstErr := handle.wait()
+  handle := iref shared
+  item, firstErr := handle.v.wait()
   stdo.line(firstErr)
-  stdo.line(item)
+  if firstErr == nil { stdo.line(item.v) }
 }

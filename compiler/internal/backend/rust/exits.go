@@ -460,9 +460,6 @@ func (e *emitter) runtimeSupport() {
 	e.line("else { message.to_string() }")
 	e.ind--
 	e.line("}")
-	if e.usesRefs {
-		e.refSupport()
-	}
 	e.timeSupport()
 	if e.usesTasks {
 		e.taskSupport()

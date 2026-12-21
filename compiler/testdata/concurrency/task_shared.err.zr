@@ -1,0 +1,36 @@
+#[sglthrd]
+struct Local: Error {}
+pub Local.errmsg(): text => "local"
+fallar() { raise Local {} }
+prestada(t: Async<i32[]>): Async<i32[]> => t
+
+envolver<T>(x: *T): Ref<T> => Ref:new(x)
+tomar(xs: *i32[]) {}
+main() {
+  t := async { return [1] }
+  s := iref t
+  t.wait() // ERROR: t ya no tiene valor // WARNING: se ignora un Result
+  clone s.v // ERROR: una tarea no se clona
+  lock s.write {} // ERROR: IRef no tiene el campo write
+  s.v = s.v // ERROR: el campo es fijo
+  x, err := s.v.wait()
+  if err != nil { raise err }
+  tomar(x.v) // ERROR: no se puede mover el valor prestado de IRef.v
+  x.v.push(2) // ERROR: es una vista; usa &T[] o *T[] (préstamo de lectura)
+
+  a := async { return 1 }
+  r := ref a // ERROR: usa iref t para compartirla
+  b := Ref:new(a) // ERROR: usa iref t para compartirla
+  a.wait() // WARNING: se ignora un Result
+  generica := async { return 4 } rescue { return 5 }
+  caja := envolver(generica) // ERROR: usa iref t para compartirla
+
+  ordinaria := async { return [3] }
+  prestada(ordinaria).wait() // WARNING: se ignora un Result
+  tarde := iref ordinaria // ERROR: el resultado de la tarea ya se entregó
+
+  local := fiber fallar()
+  compartida := iref local
+  fuera := thread compartida.v.wait() // ERROR: tipo Local marcado #[sglthrd]
+  fuera.wait() // WARNING: se ignora un Result
+}

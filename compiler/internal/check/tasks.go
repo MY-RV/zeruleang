@@ -148,12 +148,22 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	return out
 }
 
-// An explicit clone of T also constrains concrete instantiations of the
-// enclosing function. Propagate this through forwarding generic calls.
-type clonedParameter struct {
+// Las llamadas genéricas propagan las restricciones de cada operación
+// hasta conocer el argumento concreto.
+type parameterUse struct {
 	fn    *ir.Func
 	param *ir.TypeParam
+	use   genericUse
 }
+
+type genericUse uint8
+
+const (
+	cloneValue genericUse = iota
+	storeLoan
+	boxRef
+	lockValue
+)
 
 func (c *checker) checkTaskClone(t ir.Type, pos syntax.Pos) bool {
 	if ir.ContainsExclusive(t) {
@@ -166,22 +176,31 @@ func (c *checker) checkTaskClone(t ir.Type, pos syntax.Pos) bool {
 	}
 	if ir.ContainsOwned(t, func(member ir.Type) bool {
 		if param, ok := member.(*ir.TypeParam); ok {
-			c.clonedParams[clonedParameter{c.cloneOwner, param}] = true
+			c.paramUses[parameterUse{fn: c.cloneOwner, param: param, use: cloneValue}] = true
 		}
 		return member.Kind() == ir.KAsync
 	}) {
-		c.errf(pos, "una tarea no se clona: para otra fachada escribe ref(t)")
+		c.errf(pos, "una tarea no se clona: para compartirla escribe iref t")
 		return false
 	}
 	return true
 }
 
-func (c *checker) checkCloneArguments(fn *ir.Func, pos syntax.Pos) {
-	if fn.Origin == nil || len(c.clonedParams) == 0 {
+func (c *checker) checkParameterUses(fn *ir.Func, pos syntax.Pos) {
+	if fn.Origin == nil || len(c.paramUses) == 0 {
 		return
 	}
 	for param, arg := range specializationArguments(fn) {
-		if c.clonedParams[clonedParameter{fn.Origin, param}] && !c.checkTaskClone(arg, pos) {
+		if c.paramUses[parameterUse{fn: fn.Origin, param: param, use: cloneValue}] && !c.checkTaskClone(arg, pos) {
+			return
+		}
+		if c.paramUses[parameterUse{fn: fn.Origin, param: param, use: storeLoan}] && !c.checkPortLoanMove(arg, pos) {
+			return
+		}
+		if c.paramUses[parameterUse{fn: fn.Origin, param: param, use: lockValue}] && !c.checkLockSize(arg, pos) {
+			return
+		}
+		if c.paramUses[parameterUse{fn: fn.Origin, param: param, use: boxRef}] && !c.checkRefValue(arg, pos) {
 			return
 		}
 	}
@@ -192,23 +211,29 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 		c.errf(sel.Pos, "Async no tiene el método %s; usa wait()", sel.Name)
 		return bad
 	}
-	repeat := ir.RepeatableTaskResult(recv.Type().(*ir.Async).Elem)
-	view, _ := c.viewOf(recv)
+	elem := recv.Type().(*ir.Async).Elem
+	var timeout ir.Expr
 	if len(call.Args) > 1 {
 		c.errf(call.Pos, "wait() no recibe argumentos posicionales; usa { timeout }")
 		return bad
 	}
 	if len(call.Args) == 1 {
 		release := c.hold(recv)
-		timeout := c.taskTimeout(call.Args[0], "wait()")
+		timeout = c.taskTimeout(call.Args[0], "wait()")
 		release()
-		if timeout != nil {
-			c.observeTaskArgument(recv, call.Pos, false)
-			return &ir.TaskJoin{X: recv, Timeout: timeout, Repeat: repeat, Borrowed: view != nil}
-		}
 	}
-	c.observeTaskArgument(recv, call.Pos, true)
-	if !repeat {
+	view, origins := c.viewOf(recv)
+	if ir.HandleProjection(recv) != nil || hasFrozenLoan(origins) {
+		// La arrow conserva la manija, nunca extrae el Async de su vista.
+		if field := ir.HandleProjection(recv); field != nil {
+			c.capturePlace(field.X, "")
+		}
+		c.observeSharedTask(recv)
+		return &ir.TaskJoin{X: recv, Timeout: timeout, SharedResult: c.sharedResult(elem)}
+	}
+	repeat := ir.RepeatableTaskResult(elem)
+	c.observeTaskArgument(recv, call.Pos, timeout == nil)
+	if timeout == nil && !repeat {
 		if v := root(recv); v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
 			c.errf(call.Pos, "wait() necesita el Async por valor; usa un parámetro *Async<T>")
 		}
@@ -216,7 +241,7 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 			recv = c.consume(recv, transferPurpose{kind: moveWait}, call.Pos)
 		}
 	}
-	return &ir.TaskJoin{X: recv, Repeat: repeat, Borrowed: view != nil}
+	return &ir.TaskJoin{X: recv, Timeout: timeout, Repeat: repeat, Borrowed: view != nil}
 }
 
 func (c *checker) optionFields(value syntax.Expr) []syntax.FieldValue {
@@ -265,7 +290,7 @@ func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.T
 	return out
 }
 
-// Legacy restrictions of Rust adapters and ref storage, not Zerulean task boundaries.
+// Restrictions of Rust adapters, not Zerulean task boundaries.
 func threadTransfer(t ir.Type, seen map[ir.Type]bool, functions bool) bool {
 	if t == nil || seen[t] {
 		return true
@@ -276,8 +301,6 @@ func threadTransfer(t ir.Type, seen map[ir.Type]bool, functions bool) bool {
 		return functions
 	case *ir.Interface, *ir.Iterator, *ir.TypeParam, *ir.Yield:
 		return false
-	case *ir.Ref:
-		return threadTransfer(t.Elem, seen, functions)
 	case *ir.Async:
 		return threadTransfer(t.Elem, seen, functions)
 	case *ir.Result:
@@ -501,7 +524,7 @@ func (c *checker) prepareDeferCall(source *syntax.Call) *deferredCall {
 		case *ir.TaskJoin:
 			copy := *call
 			recv := copy.X
-			if copy.Repeat {
+			if copy.Repeat || copy.SharedResult != nil {
 				recv = &ir.Clone{X: recv}
 			}
 			copy.X = stage(recv, "*", source.Pos)
@@ -539,8 +562,8 @@ func (c *checker) prepareDeferCall(source *syntax.Call) *deferredCall {
 					if ref, ok := staged.(*ir.VarRef); ok {
 						stagedDefaults[temp] = ref.Var
 					} else {
-						// A shared argument keeps its key for the deferred call.
-						// Evaluate an owned snapshot for any defaults read now.
+						// Los valores predeterminados se evalúan ahora, aunque
+						// el argumento siga prestado hasta ejecutar el defer.
 						v := &ir.Var{Name: c.freshName("default_arg"), Type: staged.Type()}
 						out.Inputs = append(out.Inputs, &ir.Let{Var: v, Value: &ir.Clone{X: staged}})
 						stagedDefaults[temp] = v
@@ -601,6 +624,12 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 						out = append(out, x)
 					}
 					return out
+				}
+			case *ir.HandleNew:
+				return tasks(x.X)
+			case *ir.FieldRef:
+				if ir.HandleName(x.X.Type()) == "IRef" && x.Field.Name == "v" {
+					return tasks(x.X)
 				}
 			case *ir.ViewValue:
 				return tasks(x.X)

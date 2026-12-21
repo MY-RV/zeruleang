@@ -31,10 +31,6 @@ func (e *emitter) stmt(s ir.Stmt) {
 		e.emitDefer(s)
 	case *ir.PointerAssign:
 		e.pointerAssign(s)
-	case *ir.SharedAssign:
-		e.withShared(s.Target, func() {
-			e.line("%s %s %s;", e.sharedPlace(s.Target, true), s.Op, e.expr(s.Value, owned))
-		})
 	case *ir.Let:
 		if s.Value == nil {
 			if n := e.storageNames[s.Var]; n != "" && !e.hoisted[s.Var] {
@@ -128,24 +124,12 @@ func (e *emitter) stmt(s ir.Stmt) {
 	case *ir.Destructure:
 		e.destructure(s)
 	case *ir.IndexAssign:
-		if a := sharedBase(s.Target); a != nil {
-			if _, held := e.sharedHeld(a); !held {
-				e.withShared(a, func() { e.stmt(s) })
-				return
-			}
-		}
 		if s.Protocol != nil {
 			e.protocolAssign(s.Target, s.Protocol, s.Value)
 			return
 		}
 		e.indexedAssign(s.Target, s.Op, s.Value)
 	case *ir.FieldAssign:
-		if a := sharedBase(s.Target); a != nil {
-			if _, held := e.sharedHeld(a); !held {
-				e.withShared(a, func() { e.stmt(s) })
-				return
-			}
-		}
 		if s.Protocol != nil {
 			e.protocolAssign(s.Target, s.Protocol, s.Value)
 			return

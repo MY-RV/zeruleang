@@ -24,6 +24,15 @@ type HandleNew struct {
 
 func (h *HandleNew) Type() Type { return h.T }
 
+// PortProjection excluye .v aunque el dato guardado sea otra portilla.
+func PortProjection(x Expr) *FieldRef {
+	f, ok := x.(*FieldRef)
+	if ok && (f.Field.Name == "read" || f.Field.Name == "write") && IsHandleType(f.X.Type()) {
+		return f
+	}
+	return nil
+}
+
 // HandleProjection identifica el campo que presta el lugar, aunque esté
 // seguido de otros campos o índices. La portilla no proyecta su contenido.
 func HandleProjection(x Expr) *FieldRef {

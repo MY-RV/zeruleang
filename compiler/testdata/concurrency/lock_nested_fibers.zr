@@ -1,0 +1,84 @@
+// Fibras de un mismo hilo, tareas y un hilo aparte anidan candados siempre
+// en el mismo orden, con escritores en fila: nadie se cuelga ni recibe error.
+sumar(a: Ref<i32>, b: Ref<i32>, veces: i32) {
+  for i in 0..veces {
+    err := lock a.write {
+      a.write.v += 1
+      dentro := lock b.write { b.write.v += 1 }
+      if dentro != nil { raise dentro }
+    }
+    if err != nil { raise err }
+  }
+}
+
+comparar(a: Ref<i32>, b: Ref<i32>, veces: i32) {
+  for i in 0..veces {
+    err := lock a.read {
+      dentro := lock b.read {
+        if a.read.v != b.read.v { raise "quedaron distintos" }
+      }
+      if dentro != nil { raise dentro }
+    }
+    if err != nil { raise err }
+  }
+}
+
+escribir(b: Ref<i32>, veces: i32) {
+  for i in 0..veces {
+    err := lock b.write { b.write.v += 0 }
+    if err != nil { raise err }
+  }
+}
+
+main() {
+  a := ref 0
+  b := ref 0
+  a0 := clone a
+  b0 := clone b
+  t0 := fiber sumar(a0, b0, 1000)
+  a1 := clone a
+  b1 := clone b
+  t1 := fiber comparar(a1, b1, 1000)
+  b2 := clone b
+  t2 := fiber escribir(b2, 1000)
+  a3 := clone a
+  b3 := clone b
+  t3 := fiber comparar(a3, b3, 1000)
+  a4 := clone a
+  b4 := clone b
+  t4 := async sumar(a4, b4, 1000)
+  a5 := clone a
+  b5 := clone b
+  t5 := async comparar(a5, b5, 1000)
+  b6 := clone b
+  t6 := async escribir(b6, 1000)
+  a7 := clone a
+  b7 := clone b
+  t7 := thread sumar(a7, b7, 1000)
+  a8 := clone a
+  b8 := clone b
+  t8 := thread comparar(a8, b8, 1000)
+  b9 := clone b
+  t9 := thread escribir(b9, 1000)
+  _, e0 := t0.wait()
+  if e0 != nil { raise e0 }
+  _, e1 := t1.wait()
+  if e1 != nil { raise e1 }
+  _, e2 := t2.wait()
+  if e2 != nil { raise e2 }
+  _, e3 := t3.wait()
+  if e3 != nil { raise e3 }
+  _, e4 := t4.wait()
+  if e4 != nil { raise e4 }
+  _, e5 := t5.wait()
+  if e5 != nil { raise e5 }
+  _, e6 := t6.wait()
+  if e6 != nil { raise e6 }
+  _, e7 := t7.wait()
+  if e7 != nil { raise e7 }
+  _, e8 := t8.wait()
+  if e8 != nil { raise e8 }
+  _, e9 := t9.wait()
+  if e9 != nil { raise e9 }
+  lock (a.read, b.read) { stdo.line("{a.read.v} {b.read.v}") } // WARNING: se ignora un Result
+}

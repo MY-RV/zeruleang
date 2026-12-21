@@ -120,6 +120,10 @@ func (e *emitter) functionTarget(x *ir.FuncRef) string {
 	return code
 }
 func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
+	return e.arrowCode(a, c, false)
+}
+
+func (e *emitter) arrowCode(a *ir.Arrow, c ctx, condition bool) string {
 	sink := e.generatorSink
 	e.generatorSink = ""
 	defer func() { e.generatorSink = sink }()
@@ -166,12 +170,9 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	if a.Own {
 		prefix = "move "
 	}
-	oldLocks := e.sharedLocks
-	e.sharedLocks = nil
-	defer func() { e.sharedLocks = oldLocks }()
 	// Una arrow es una frontera para return, labels y checked.
 	oldChecked, oldReceiver, oldAsync, oldReturning := e.checked, e.receiver, e.async, e.returning
-	waits := ir.Waits(a.Func.Body)
+	waits := !condition && ir.Waits(a.Func.Body)
 	e.async, e.returning = waits, nil
 	if a.T.ReturnBorrow != nil || a.T.MemoryBorrow != nil {
 		e.returning = a.Func
@@ -233,6 +234,9 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 		body = "{ let " + arrowOrigin + " = crate::zr_rt::current_origin(); " + body + " }"
 	} else if e.usesChecked {
 		body = "{ let " + arrowOrigin + " = crate::zr_rt::arrow_origin(); let " + e.fresh("origin") + " = crate::zr_rt::Origin::enter(" + arrowOrigin + "); " + body + " }"
+	}
+	if condition {
+		return body
 	}
 	code := "::std::boxed::Box::new(" + prefix + "|" + strings.Join(ps, ", ") + "| " + body + ")"
 	if lend != nil {

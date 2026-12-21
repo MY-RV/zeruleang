@@ -1,0 +1,30 @@
+struct Dato { n: i32 }
+
+marcar(r: Ref<Dato>, lado: text): Ref<Dato> {
+  stdo.line(lado)
+  return r
+}
+
+main() {
+  r := Ref:new(Dato { n: 1 })
+  alias := ref r
+  otro := Ref:new(Dato { n: 1 })
+  vista := vref r
+  hielo := iref Dato { n: 1 }
+  vistaFria := vref hielo
+
+  stdo.line("{r == r} {r === r} {r == alias} {r === alias}")
+  stdo.line("{r == otro} {r != otro} {r === otro}")
+  stdo.line("{r == vista} {vista == r} {hielo == vistaFria} {vistaFria == hielo}")
+  stdo.line("{r == hielo} {hielo == r} {vista == vistaFria}")
+  stdo.line("{r.read == vista.read} {r.read == r.write} {r.write != hielo.read}")
+  stdo.line("{r.read === r.read} {r.read === alias.read} {r.write === alias.write}")
+
+  lock r.write { // WARNING: se ignora un Result
+    r.write.v.n += 1
+    stdo.line("{r == alias} {r === alias} {alias.write == vista.read}")
+  }
+
+  stdo.line(marcar(r, "izquierda ==") == marcar(alias, "derecha =="))
+  stdo.line(marcar(r, "izquierda ===") === marcar(r, "derecha ==="))
+}

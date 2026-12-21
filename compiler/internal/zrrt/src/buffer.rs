@@ -1,6 +1,7 @@
 //! El trozo del asignador global usa el mismo Vec que los demás arrays.
 //! El largo solo avanza al insertar valores ya construidos.
 
+use crate::lock::Retire;
 use crate::owner::{Allocation, Loan, Memory};
 use std::alloc::{handle_alloc_error, Layout};
 use std::marker::PhantomData;
@@ -79,6 +80,12 @@ impl<T> Buffer<'_, T> {
         self.allocation.ptr.cast::<T>().as_ptr()
     }
 
+    // Un desplazamiento también acaba la vida de las posiciones antiguas,
+    // aunque el tramo entero todavía no se devuelva a su memoria.
+    fn retire_tail(&self, at: usize) -> Retire {
+        Retire(self.data().wrapping_add(at) as usize, (self.len - at) * size_of::<T>())
+    }
+
     pub fn capacity(&self) -> usize {
         self.allocation.layout.size().checked_div(size_of::<T>()).unwrap_or(usize::MAX)
     }
@@ -111,7 +118,9 @@ impl<T> Buffer<'_, T> {
     }
 
     pub fn pop(&mut self) -> Option<T> {
-        self.len = self.len.checked_sub(1)?;
+        let last = self.len.checked_sub(1)?;
+        let _retire = self.retire_tail(last);
+        self.len = last;
         // SAFETY: se extrae la última posición iniciada una sola vez.
         Some(unsafe { self.data().add(self.len).read() })
     }
@@ -119,6 +128,7 @@ impl<T> Buffer<'_, T> {
     pub fn insert(&mut self, at: usize, value: T) {
         assert!(at <= self.len, "índice fuera de rango");
         self.reserve(1);
+        let _retire = self.retire_tail(at);
         // SAFETY: cabe una posición más. copy permite que se solapen
         // los tramos y write sustituye la copia que quedó al comienzo.
         unsafe {
@@ -131,6 +141,7 @@ impl<T> Buffer<'_, T> {
 
     pub fn remove(&mut self, at: usize) -> T {
         assert!(at < self.len, "índice fuera de rango");
+        let _retire = self.retire_tail(at);
         self.len -= 1;
         // SAFETY: la posición existe. Al mover la cola queda una copia
         // fuera del prefijo vivo que no se volverá a leer ni destruir.
@@ -169,6 +180,7 @@ impl<T> Buffer<'_, T> {
     }
 
     fn truncate(&mut self, n: usize) {
+        let _retire = self.retire_tail(n);
         let old = self.len;
         self.len = n;
         // SAFETY: la cola estaba iniciada. Se acorta antes de destruirla

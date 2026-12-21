@@ -56,7 +56,6 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	}
 	e.ind--
 	e.line("}")
-	e.sharedLeaf(name, "")
 	e.line("impl %s {", name)
 	e.ind++
 	if en.ValueType != ir.Void {
@@ -424,7 +423,7 @@ func (e *emitter) enumTableOwned(code string, t ir.Type) string {
 			value := e.enumTableOwned(fmt.Sprintf("(%s).%d", code, i), f.Type)
 			fields = append(fields, ident(f.Name)+": "+e.fieldValue(t, f, value))
 		}
-		return e.sharedStructLiteral(t, strings.Join(fields, ", "))
+		return e.structLiteral(t, strings.Join(fields, ", "))
 	case *ir.Enum:
 		if t.Disposable {
 			return "(" + code + ").clone()"

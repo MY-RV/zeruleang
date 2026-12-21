@@ -2,19 +2,19 @@ noop() {}
 value(): i32 { return 1 }
 main() {
   a := async { noop() } // WARNING: bloque innecesario: escribe async f(…)
-  a.wait()
+  a.wait() // WARNING: se ignora un Result
   b := thread { return value() } // WARNING: bloque innecesario: escribe thread f(…)
-  b.wait()
+  b.wait() // WARNING: se ignora un Result
   async { noop() } // WARNING: bloque innecesario: escribe async f(…) // WARNING: tarea huérfana
   async noop() // WARNING: tarea huérfana
   saved := thread value() // WARNING: tarea huérfana
   async rescued()
   async { noop() } rescue(e) {}
   labelled := async#label { noop() }
-  labelled.wait()
+  labelled.wait() // WARNING: se ignora un Result
   options := thread() { noop() } // WARNING: bloque innecesario: escribe thread f(…)
-  options.wait()
+  options.wait() // WARNING: se ignora un Result
   many := async { noop(); noop() }
-  many.wait()
+  many.wait() // WARNING: se ignora un Result
 }
 rescued() { raise "covered" } rescue(e) {}

@@ -1,0 +1,30 @@
+import { Atomic } from "zr:sync"
+
+main() {
+  r := ref 7
+  alias := clone r
+  paso := iref Atomic<i32>:new(0)
+  aviso := clone paso
+  titular := thread {
+    _ := lock alias.write {
+      aviso.v.set(1)
+      for aviso.v.get() == 1 {}
+    }
+  }
+  for paso.v.get() == 0 {}
+  otro := ref 0
+  opciones := ({ entry: "immediate" })
+  _, err := lock((otro.write, r.read), opciones) {
+    stdo.line("no entra")
+    return 1
+  }
+  if err != nil { stdo.line(err.errmsg().len() > 0) }
+  libre := lock(otro.write, opciones) { otro.write.v += 1 }
+  paso.v.set(2)
+  if libre != nil { raise libre }
+  fin := titular.wait()
+  if fin != nil { raise fin }
+  n, e := lock((r.read, otro.read), opciones) { return r.read.v + otro.read.v }
+  if e != nil { raise e }
+  stdo.line(n)
+}

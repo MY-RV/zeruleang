@@ -1,0 +1,33 @@
+import { Atomic } from "zr:sync"
+
+main() {
+  left := Ref:new(0)
+  right := Ref:new(0)
+  a := clone left
+  b := clone right
+  readyA := IRef:new(Atomic<bool>:new(false))
+  readyB := IRef:new(Atomic<bool>:new(false))
+  peerA := clone readyA
+  peerB := clone readyB
+  first := thread {
+    lock(a.write:{v}) { // WARNING: se ignora un Result
+      readyA.v.set(true)
+      for !readyB.v.get() {}
+      v += 1
+    }
+  }
+  second := thread {
+    lock(b.write:{v}) { // WARNING: se ignora un Result
+      peerB.v.set(true)
+      for !peerA.v.get() {}
+      v += 1
+    }
+  }
+  errA := first.wait()
+  errB := second.wait()
+  if errA != nil { raise errA }
+  if errB != nil { raise errB }
+  x, errLeft := lock(left.read:{v}) { return v }
+  y, errRight := lock(right.read:{v}) { return v }
+  if errLeft == nil && errRight == nil { stdo.line(x + y) }
+}

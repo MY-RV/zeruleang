@@ -1,0 +1,7 @@
+main() {
+  a := Ref:new(0)
+  b := Ref:new(0)
+  lock a.write { // WARNING: se ignora un Result
+    b.write.v += 1 // ERROR: el campo v de RefLock requiere lock
+  }
+}

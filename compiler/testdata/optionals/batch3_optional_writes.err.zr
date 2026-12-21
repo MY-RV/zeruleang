@@ -22,6 +22,6 @@ main() {
     stdo.line(r.n + 1) // ERROR: puede estar vacío
   }
   shared: Reading? = Reading { n: 1 }
-  key := ref(shared)
-  key?.clear() // ERROR: se escribe sin candado
+  key := Ref:new(shared)
+  key.write.v?.clear() // ERROR: requiere lock
 }

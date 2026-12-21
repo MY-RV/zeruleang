@@ -131,7 +131,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 							v := c.declare(c.freshName("case"), b.Pos, mt, true)
 							v.Borrowed = true
 							branch.Binding = v
-							if key, ok := c.syntaxFieldPlace(s.Subject); ok && sharedAccessOf(out.Subject) == nil {
+							if key, ok := c.syntaxFieldPlace(s.Subject); ok {
 								c.scope.narrowed = map[fieldPlace]*ir.Var{key: v}
 								if key.path == "" {
 									v.Name = key.v.Name

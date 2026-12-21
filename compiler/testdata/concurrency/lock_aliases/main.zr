@@ -1,0 +1,20 @@
+import { total as n, total as alias } from "./cuenta"
+
+main() {
+  a := ref 5
+  lock (@n, a.read) { alias += a.read.v } // WARNING: se ignora un Result
+  lock (@alias, a.read) { stdo.line(n) } // WARNING: se ignora un Result
+  b := clone a
+  v := vref a
+  lock (a.read, b.read, v.read) { // WARNING: se ignora un Result
+    stdo.line(a.read.v + b.read.v + v.read.v)
+  }
+  err := lock (a.write, b.read) { stdo.line("no entra") }
+  if err != nil { stdo.line("alias") }
+  otro := lock (b.write, a.write) { stdo.line("no entra") }
+  if otro != nil { stdo.line("dos escrituras") }
+  xs := [2]
+  i := 0
+  fallo := lock (@xs[0], @xs[i]) { xs[0] = 0 }
+  if fallo != nil { stdo.line(xs[0]) }
+}

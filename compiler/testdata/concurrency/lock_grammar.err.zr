@@ -6,6 +6,9 @@ main() {
   lock({}, r) {} // ERROR: las opciones de lock van al final
   lock(r.write, {}, r.read) {} // ERROR: las opciones de lock van al final
   lock(r.write, r.read, {}) {} // ERROR: con varios destinos, van en su propia tupla
+  opciones := ({})
+  lock(opciones, r.write) {} // ERROR: las opciones de lock van al final
+  lock(r.write, @t, opciones) {} // ERROR: con varios destinos, van en su propia tupla
   _ := r as {token} // ERROR: as {…} solo se usa en la cabecera de lock
 
   _ := lock(r.write:{otro: c}) {} // ERROR: la portilla de lock solo se desarma
@@ -13,12 +16,12 @@ main() {
   lock(t == 0 ? (r.write:{v}) : r.read) {} // ERROR: el desarme :{…} va directamente
   _ := lock(
     r.write:{v: c}
-  ) as {token} {} // ERROR: todavía no: extraer el token o la llave
+  ) as {token, token} {} // ERROR: campo token repetido
   _ := lock(
     r.write:{v: c},
-    { token: t } // ERROR: todavía no: la opción token de lock
+    { token: t } // ERROR: token de lock necesita @LockToken o nil
   ) {}
-  _ := lock(r.write:{v: c}) as {key} {} // ERROR: todavía no: extraer el token o la llave
-  lock r as {token} {} // ERROR: todavía no: extraer el token o la llave
-  lock((r.write, r.read), { entry: "immediate" }) {} // ERROR: todavía no: la opción entry de lock
+  _ := lock(r.write:{v: c}) as {key} {} // ERROR: todavía no: extraer la llave con as {key}
+  lock r as {token} {} // ERROR: lock necesita una portilla, no una manija
+  lock((r.write, r.read), { entry: "immediate" }) {} // ERROR: lock repite una pieza
 }

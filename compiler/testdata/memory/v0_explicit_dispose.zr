@@ -3,7 +3,7 @@ File.[dispose]() { stdo.line("close {name}") }
 struct Remote { name: text }
 Remote.[dispose]() {
   done := async { return 1 }
-  done.wait()
+  done.wait() // WARNING: se ignora un Result
   stdo.line("close {name}")
 }
 late(file: *File) {

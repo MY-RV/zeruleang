@@ -16,13 +16,19 @@ func TestRefsUnrelatedGenerics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mixed := strings.Replace(string(source), "main() {", "main() { unused := ref(0)", 1)
+	base, err := CompileSource("mixed.zr", string(source))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mixed := strings.Replace(string(source), "main() {", "main() { unused := Ref:new(0)", 1)
 	code, err := CompileSource("mixed.zr", mixed)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(code, "I: ::std::clone::Clone + 'static + crate::zr_rt::SharedValue") {
-		t.Fatal("ref ajeno agregó restricciones a genéricos sin almacenamiento compartido")
+	for _, line := range strings.Split(base, "\n") {
+		if strings.HasPrefix(line, "fn ") && strings.Contains(line, "<T:") && !strings.Contains(code, line) {
+			t.Fatalf("una caja ajena cambió la firma de una función genérica: %s", line)
+		}
 	}
 	out, stderr, err := runRefSource(t, mixed, "std", false)
 	if err != nil || stderr != "" || out != string(expected) {
@@ -37,9 +43,9 @@ change(a: &Part, b: &Part) { a.n += 1; b.n += 2 }
 main() {
  lease := Lease { left: Part { n: 0 }, right: Part { n: 0 } }
  change(lease.left, lease.right)
- shared := ref(lease)
- lock(shared) { change(shared.left, shared.right) }
- stdo.line(shared.left.n + shared.right.n)
+ shared := Ref:new(lease)
+ lock(shared.write:{v}) { change(v.left, v.right) }
+ lock(shared.read:{v}) { stdo.line(v.left.n + v.right.n) }
 }`
 	out, stderr, err := runRefSource(t, source, "std", false)
 	if err != nil || stderr != "" || out != "6\ndrop 2 4\n" {
@@ -47,7 +53,12 @@ main() {
 	}
 }
 func TestRefsDeferTaskCapture(t *testing.T) {
-	source := `main(){ n:=ref(0); defer# stdo.line("done"); t:=thread {stdo.line(n)}; t.wait() }`
+	source := `main(){
+ n := Ref:new(0)
+ defer# stdo.line("done")
+ t := thread { lock(n.read:{v}) { stdo.line(v) } }
+ t.wait()
+}`
 	out, stderr, err := runRefSource(t, source, "std", false)
 	if err != nil || stderr != "" || out != "0\ndone\n" {
 		t.Fatalf("out=%q stderr=%q error=%v", out, stderr, err)

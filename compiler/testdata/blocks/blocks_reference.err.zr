@@ -3,7 +3,7 @@ main() {
  a := if(true): text { return "yes" } // ERROR: falta return: el if // WARNING: esta condición siempre se cumple
  b: i32 = for v in [1] { return v } // ERROR: falta return: el for
  c := async(): i32 { if true { return 1 } } // ERROR: falta return: la tarea // WARNING: esta condición siempre se cumple
- c.wait()
+ c.wait() // WARNING: se ignora un Result
  d, de := checked: i32 { if true { return 1 } } // ERROR: falta return: checked // WARNING: esta condición siempre se cumple
  e := 1 ?? 2 // ERROR: ?? necesita un opcional
  f: i32? = nil

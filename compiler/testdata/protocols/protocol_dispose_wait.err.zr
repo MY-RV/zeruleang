@@ -20,7 +20,7 @@ NamedCallback.[dispose]() {
 struct Task {}
 Task.[dispose]() {
   t := async { return 1 }
-  t.wait()
+  t.wait() // WARNING: se ignora un Result
 }
 
 main() {

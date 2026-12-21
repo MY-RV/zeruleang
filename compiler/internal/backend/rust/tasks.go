@@ -48,8 +48,6 @@ func (e *emitter) taskExpr(task *ir.Task) string {
 				e.line("%s", keep)
 			}
 		}
-		oldLocks := e.sharedLocks
-		e.sharedLocks = nil
 		catches, checked, async, sink := e.catches, e.checked, e.async, e.generatorSink
 
 		priorDeferred := e.deferredOrigin
@@ -61,7 +59,6 @@ func (e *emitter) taskExpr(task *ir.Task) string {
 		e.rescueValue(task.Body, task.T.Elem, task.Label)
 		e.inFiber = wasFiber
 		e.catches, e.checked, e.async, e.generatorSink = catches, checked, async, sink
-		e.sharedLocks = oldLocks
 		e.ind--
 		e.line("})")
 		e.captureNames, e.captureOwned = priorNames, priorOwned
@@ -82,7 +79,17 @@ func (e *emitter) keepCapture(v *ir.Var) string {
 func (e *emitter) taskSupport() {
 	localJobs, localStep := localJobsRuntime, localWorkerStep
 	canRetire, drain, stop, leave, park := "", "", "", "", "::std::thread::park();"
-	combiners := taskCombiners("", "Send + ", "spawn")
+	send := "Send + "
+	sharedField, sharedInit, sharedClone := "", "", ""
+	if e.usesSharedTasks {
+		// Los combinadores trasladan el recibo con su publicación. El trabajador
+		// solo recibe State<T>, por lo que lanzar una tarea sigue pidiendo Send.
+		send = "Send + Sync + "
+		sharedField = ", published: Arc<OnceLock<Publication<T>>>"
+		sharedInit = ", published: Arc::new(OnceLock::new())"
+		sharedClone = ", published: self.published.clone()"
+	}
+	combiners := taskCombiners("", send, "spawn")
 	if e.usesFibers {
 		localJobs, localStep = fiberJobsRuntime, fiberWorkerStep
 		canRetire = " && !has_local()"
@@ -96,13 +103,19 @@ func (e *emitter) taskSupport() {
 		}
 	}
 	code := strings.NewReplacer(
+		"$SHARED_FIELD", sharedField, "$SHARED_INIT", sharedInit, "$SHARED_CLONE", sharedClone,
 		"$LOCAL_JOBS", localJobs, "$LOCAL_STEP", localStep, "$CAN_RETIRE", canRetire,
 		"$DRAIN", drain, "$STOP", stop, "$LEAVE", leave, "$PARK", park, "$COMBINERS", combiners,
 	).Replace(taskRuntime)
+	task, thread, main := "catch_future(body())", "catch_future(body())", "catch_future(main)"
 	if e.usesHandles {
-		// Una identidad por futuro raíz, restaurada después de cada poll.
-		code = strings.ReplaceAll(code, "catch_future(body())", "::zrrt::task::__zr_task(catch_future(body()))")
+		// Solo las raíces cambian la identidad en cada poll. Los puentes
+		// síncronos de callbacks y lock usan execute dentro de la misma tarea.
+		task = "::zrrt::task::__zr_task(" + task + ")"
+		thread = task
+		main = "::zrrt::task::__zr_task(" + main + ")"
 	}
+	code = strings.NewReplacer("$TASK_ROOT", task, "$THREAD_ROOT", thread, "$MAIN_ROOT", main).Replace(code)
 	code = strings.ReplaceAll(code, "$ERROR", "super::"+e.errorType)
 	finishedField, finishedInit, finishedAssign := "", "", ""
 	if e.usesTimedWait {
@@ -123,6 +136,9 @@ func (e *emitter) taskSupport() {
 		e.line("impl<T> Task<T> {")
 		e.line("    pub(crate) async fn wait_borrowed(&self) -> Result<T, super::%s> { self.poll_result(Option::take).await }", e.errorType)
 		e.line("}")
+	}
+	if e.usesSharedTasks {
+		e.sharedTaskSupport()
 	}
 	e.taskTimeSupport()
 	if !e.needsTokio {
@@ -298,7 +314,7 @@ struct LocalJobs {
 pub(super) fn fiber<T: 'static, Fut: Future<Output = T> + 'static>(body: impl FnOnce() -> Fut + 'static) -> Task<T> {
     let task = receipt();
     let state = task.state.clone();
-    start_local(Box::pin(async move { complete(state, catch_future(body()).await); }));
+    start_local(Box::pin(async move { complete(state, $TASK_ROOT.await); }));
     task
 }
 fn start_local(future: LocalFuture) {
@@ -365,11 +381,11 @@ struct State<T> {
     handles: usize,
     wakers: Vec<Waker>,
 }
-pub(crate) struct Task<T> { state: Arc<Mutex<State<T>>> }
+pub(crate) struct Task<T> { state: Arc<Mutex<State<T>>>$SHARED_FIELD }
 impl<T> Clone for Task<T> {
     fn clone(&self) -> Self {
         self.state.lock().unwrap().handles += 1;
-        Self { state: self.state.clone() }
+        Self { state: self.state.clone()$SHARED_CLONE }
     }
 }
 impl<T> Drop for Task<T> {
@@ -383,7 +399,7 @@ impl<T> Drop for Task<T> {
         }
     }
 }
-fn receipt<T>() -> Task<T> { Task { state: Arc::new(Mutex::new(State { value: None, order: 0,$FINISHED_INIT observed: false, handles: 1, wakers: Vec::new() })) } }
+fn receipt<T>() -> Task<T> { Task { state: Arc::new(Mutex::new(State { value: None, order: 0,$FINISHED_INIT observed: false, handles: 1, wakers: Vec::new() }))$SHARED_INIT } }
 fn complete<T>(state: Arc<Mutex<State<T>>>, value: Result<T, Box<dyn ::std::any::Any + Send>>) {
     let value = value.map(Some).map_err(caught_error);
     let (orphan, wakers) = {
@@ -458,12 +474,12 @@ pub(super) fn thread<T, F, Fut>(body: F) -> Task<T>
 where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> {
     let task = receipt();
     let state = task.state.clone();
-    ::std::thread::spawn(move || { complete(state, execute(catch_future(body())));$DRAIN });
+    ::std::thread::spawn(move || { complete(state, execute($THREAD_ROOT));$DRAIN });
     task
 }
 pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
     run(|| {});
-    let result = execute(catch_future(main));$STOP
+    let result = execute($MAIN_ROOT);$STOP
     if let Err(error) = result {
         eprintln!("limitación: {}", message(error.as_ref()));
         ::std::process::exit(1);
@@ -618,7 +634,7 @@ fn queue_task<T: Send + 'static>(make_job: impl FnOnce(Arc<Mutex<State<T>>>) -> 
 fn spawn<T, F, Fut>(body: F) -> Task<T>
 where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> + Send + 'static {
     queue_task(|state| Box::new(move || {
-        let future = Box::pin(async move { complete(state, catch_future(body()).await); });
+        let future = Box::pin(async move { complete(state, $TASK_ROOT.await); });
         Arc::new(Runnable { state: Mutex::new(RunState { future: Some(future), notified: false }) }).poll();
     }))
 }
@@ -656,7 +672,7 @@ impl<Fut: Future + Send + 'static> LaunchTask<Fut> for Launch<Fut> where Fut::Ou
 impl<Fut: Future + 'static> LaunchTask<Fut> for &Launch<Fut> where Fut::Output: Send + 'static {
     fn launch(self, body: impl FnOnce() -> Fut + Send + 'static) -> Task<Fut::Output> {
         queue_task(|state| Box::new(move || {
-            let future = async move { complete(state, catch_future(body()).await); };
+            let future = async move { complete(state, $TASK_ROOT.await); };
             if WorkerPool::SYNC_CALLBACKS {
                 // A synchronous wait must never strand a sibling on this thread.
                 execute(future);

@@ -22,13 +22,13 @@ main() {
  display(waited())
  consume(owned())
  launched := async consume(owned())
- launched.wait()
+ launched.wait() // WARNING: se ignora un Result
 }
 one(): {} { stdo.line("one"); return ({}) }
 two(): {} { stdo.line("two"); return ({}) }
 empty(left: {}, right: {}) { stdo.line("empty") }
 waited(): { name: text } {
  task := async { return 1 }
- task.wait()
+ task.wait() // WARNING: se ignora un Result
  return ({ name: "waited-space" })
 }

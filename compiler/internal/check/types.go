@@ -81,19 +81,16 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		return c.resolveType(&copy)
 	}
 	if te.Pointer != nil {
-		p := ir.PointerOf(c.resolveTypeAt(te.Pointer, true))
+		var p ir.Type
+		if name, _ := qualifiedType(te.Pointer.Name); name == "LockToken" && len(te.Pointer.Args) == 0 && te.Pointer.Mark == "" {
+			p = ir.LockToken
+		} else {
+			p = ir.PointerOf(c.resolveTypeAt(te.Pointer, true))
+		}
 		if te.Optional {
 			return ir.OptionalOf(p)
 		}
 		return p
-	}
-	if te.Ref != nil {
-		elem := c.resolveType(te.Ref)
-		if ir.ContainsOwned(elem, ir.IsHandleType) {
-			c.errf(te.Pos, "el tipo ref no admite manijas nuevas; usa Ref<%s>", elem)
-			return ir.Invalid
-		}
-		return ir.RefOf(elem, false)
 	}
 	if te.Name == "void" && te.Mark == "" && !te.Optional {
 		return ir.Void

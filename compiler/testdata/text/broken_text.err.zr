@@ -11,7 +11,7 @@ main() {
   units.startsWith(s) // ERROR: startsWith necesita u16[] o utf16; llegó text
   decoded, e := bytes as text
   useText(decoded) // ERROR: decoded puede estar vacío
-  shared := ref(bytes)
-  vista := shared.trim() // ERROR: una vista de datos crudos compartidos necesita lock
+  shared := ref bytes
+  vista := shared.read.v.trim() // ERROR: el campo v de RefLock requiere lock
   stdo.line(vista.len())
 }

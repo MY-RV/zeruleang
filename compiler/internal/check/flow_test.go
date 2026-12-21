@@ -19,7 +19,9 @@ func TestFlowState(t *testing.T) {
 	move := movedAt{to: assignmentTo("z")}
 	origin := loan{v: other, path: "b"}
 	s := &flowState{
+		optionTexts: map[*ir.Var]optionTexts{v: optionDefault},
 		flowLoans: flowLoans{
+			tokenLoans:  map[*ir.Var][]loan{v: {origin}},
 			viewLoans:   map[*ir.Var][]loan{v: {origin}},
 			ownerLoans:  map[*ir.Var][]loan{v: {origin}},
 			arrowLoans:  map[*ir.Arrow][]loan{a: {origin}},
@@ -50,13 +52,14 @@ func TestFlowState(t *testing.T) {
 		if !reflect.DeepEqual(got, s) {
 			t.Fatalf("%s perdió datos de flujo: %#v", name, got)
 		}
+		got.tokenLoans[v][0].path = "changed"
 		got.viewLoans[v][0].path = "changed"
 		got.ownerLoans[v][0].path = "changed"
 		got.arrowLoans[a][0].path = "changed"
 		got.taskReceipts[p][0] = taskReceipt{}
 		delete(got.holes[v], "a")
 		got.invalidate(v)
-		if len(got.known)+len(got.writtenPresence)+len(got.fields)+len(got.unionFields)+len(got.pairs) != 0 || !got.staticViews[v] {
+		if len(got.optionTexts)+len(got.known)+len(got.writtenPresence)+len(got.fields)+len(got.unionFields)+len(got.pairs) != 0 || !got.staticViews[v] {
 			t.Errorf("%s: la escritura debe invalidar solo los hechos del valor", name)
 		}
 		got.releaseBlock(a.Scope)
@@ -64,14 +67,14 @@ func TestFlowState(t *testing.T) {
 		if !reflect.DeepEqual(got.flowLoans, newFlowState().flowLoans) {
 			t.Errorf("%s: quedaron préstamos fuera del ámbito: %#v", name, got.flowLoans)
 		}
-		if s.viewLoans[v][0] != origin || s.ownerLoans[v][0] != origin || s.arrowLoans[a][0] != origin ||
+		if s.optionTexts[v] != optionDefault || s.tokenLoans[v][0] != origin || s.viewLoans[v][0] != origin || s.ownerLoans[v][0] != origin || s.arrowLoans[a][0] != origin ||
 			s.taskReceipts[p][0] != receipt || len(s.holes[v]) != 1 || !s.staticViews[v] || len(s.known) != 2 {
 			t.Fatalf("%s modificó el camino de origen", name)
 		}
 	}
 
 	joined := merge(s, newFlowState())
-	if !joined.moved[v].partial || !joined.holes[v]["a"].partial || !joined.scheduled[key].partial ||
+	if len(joined.optionTexts) != 0 || !slices.Contains(joined.tokenLoans[v], origin) || !joined.moved[v].partial || !joined.holes[v]["a"].partial || !joined.scheduled[key].partial ||
 		joined.initialization[v] != unassigned|assigned || !joined.waitedReceipts[receipt] {
 		t.Error("se perdieron efectos condicionales de un camino vivo")
 	}

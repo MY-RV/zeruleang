@@ -2,12 +2,12 @@
 big(n: i32): i32 { return n * 2 }
 
 main() {
-  lista := ref([0])
-  hilo := ref(lista)                       // la tarea se lleva su propia llave
-  t := thread for (i in 1..4) checked lock(hilo) { hilo.push(i) }
-  t.wait()
-  for (i in 4..6) lock(lista) { lista.push(i) }
-  lock(lista) stdo.line(lista.len())
+  lista := Ref:new([0])
+  hilo := clone lista
+  t := thread for (i in 1..4) checked lock(hilo.write:{v}) { v.push(i) } // WARNING: se ignora un Result
+  t.wait() // WARNING: se ignora un Result
+  for (i in 4..6) lock(lista.write:{v}) { v.push(i) } // WARNING: se ignora un Result
+  lock(lista.read:{v}) stdo.line(v.len()) // WARNING: se ignora un Result
   a, ea := checked({ depth: 1 }) big(2147483647)
   stdo.line("checked f(): {a} {ea}")
   {

@@ -11,24 +11,24 @@ drop<T>(value: *T) {}
 
 main() {
   rethrown := async { fail() } rescue(err) { raise err } // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-  rethrown.wait()
+  rethrown.wait() // WARNING: se ignora un Result
 
   until := Async:until(() => { fail(); return true }) // ERROR: devolver el error de Async:until: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-  until.wait()
+  until.wait() // WARNING: se ignora un Result
 
   _, opened := checked { fail(); return 1 }
   if opened != nil {
     afterChecked := thread opened.errmsg() // ERROR: trasladar opened: valor opcional → implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-    afterChecked.wait()
+    afterChecked.wait() // WARNING: se ignora un Result
   }
 
   consumes := thread { for n in seq() { stdo.line(n) } } // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-  consumes.wait()
+  consumes.wait() // WARNING: se ignora un Result
 
   cleanup := thread { obj := Guard {} } // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-  cleanup.wait()
+  cleanup.wait() // WARNING: se ignora un Result
 
   { drop(Guard {}) } rescue(err) { stdo.line(err.errmsg()) }
   plain := thread drop(1)
-  plain.wait()
+  plain.wait() // WARNING: se ignora un Result
 }

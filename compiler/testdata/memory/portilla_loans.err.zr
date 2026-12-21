@@ -8,7 +8,7 @@ primero(xs: i32[]): i32[] => xs[..1]
 
 main() {
   r := Ref:new(Datos { a: Parte { n: 8 }, b: Parte { n: 1 }, xs: [4] })
-  lock(r.write:{v}) {
+  lock(r.write:{v}) { // WARNING: se ignora un Result
     tomar(v) // ERROR: no se puede mover el valor prestado por lock
     tomarParte(r.write.v.a) // ERROR: no se puede mover el valor prestado por lock
     f := tomarParte

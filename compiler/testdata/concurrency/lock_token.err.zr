@@ -1,0 +1,25 @@
+usar(t: @LockToken) {}
+guardar(t: @LockToken): {token: @LockToken} => ({ token: t }) // ERROR: no se puede devolver el token
+devolver(t: @LockToken): @LockToken {
+  return t // ERROR: no se puede devolver el token
+}
+
+main() {
+  r := ref 1
+  guardado := ({ token: nil })
+  fuera: @LockToken? = nil
+  _ := lock r.read as {token} {
+    copia := token // WARNING: copia solo renombra token
+    guardado.token = copia // ERROR: el token no se puede guardar fuera
+    fuera = token // ERROR: el token no se puede guardar fuera
+    _ := lock(r.write, { token }) {} // ERROR: no puede subir un permiso de lectura a escritura
+    tarea := async usar(token) rescue(e) {} // ERROR: el token de lock no se puede capturar
+    _ := tarea
+    _ := [token] // ERROR: el token de lock no se puede guardar en el array
+    _ := @token // ERROR: no se puede tomar la dirección de un token
+  }
+  usar(token) // ERROR: token no existe
+  _ := lock r.write as {token} {
+    return token // ERROR: no se puede devolver el token
+  }
+}

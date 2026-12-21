@@ -1,8 +1,14 @@
 struct Counter { n: i32 }
-Counter.get(): i32 { return this.n }
+
+leer(r: Ref<Counter>): i32 {
+  n, err := lock(r.read:{v}) { return v.n }
+  if err != nil { raise err }
+  return n
+}
+
 main() {
-  shared := ref(Counter { n: 1 })
-  task := async { value := shared.get(); return value }
-  stdo.line(shared.get()) // ERROR: shared ya no tiene valor
-  task.wait()
+  shared := Ref:new(Counter { n: 1 })
+  task := async leer(shared)
+  stdo.line(leer(shared)) // ERROR: shared ya no tiene valor
+  task.wait() // WARNING: se ignora un Result
 }

@@ -1,12 +1,23 @@
 //! Una identidad por ejecución de zerulean, independiente del hilo y de Tokio.
 
+mod graph;
+
+use crate::lock;
+use crate::lock_word::{LockWord, Mode};
+use crate::wait::{block, Deadline};
 use std::cell::RefCell;
 use std::future::{poll_fn, Future};
 use std::sync::{Arc, Mutex};
 
+#[derive(Clone, Copy)]
+struct HeldEntry {
+    addr: usize,
+    mode: Mode,
+}
+
 #[derive(Default)]
 pub(crate) struct Task {
-    held: Mutex<Vec<usize>>,
+    held: Mutex<Vec<HeldEntry>>,
 }
 
 thread_local! {
@@ -41,28 +52,77 @@ pub async fn __zr_task<F: Future>(future: F) -> F::Output {
 }
 
 impl Task {
+    pub(crate) fn has_permissions(&self) -> bool {
+        !self.held.lock().unwrap().is_empty()
+    }
+
     // Sin token, incluso una segunda lectura de la misma tarea es reentrada.
     // Reservar antes de tomar la palabra: después solo queda publicar la dirección.
     pub(crate) fn try_take(
         &self,
         addr: usize,
+        mode: Mode,
         take: impl FnOnce() -> bool,
     ) -> Result<bool, &'static str> {
         let mut held = self.held.lock().unwrap();
-        if held.contains(&addr) {
+        if held.iter().any(|h| h.addr == addr) {
             return Err("deadlock consigo misma");
         }
         held.reserve(1);
         if !take() {
             return Ok(false);
         }
-        held.push(addr);
+        held.push(HeldEntry { addr, mode });
         Ok(true)
     }
 
     pub(crate) fn remove(&self, addr: usize) {
-        self.held.lock().unwrap().retain(|&other| other != addr);
+        self.held.lock().unwrap().retain(|h| h.addr != addr);
     }
+}
+
+// El primer intento ya falló. Sin candados tomados, la tarea cede su hilo.
+// Con uno en la mano lo bloquea: así quien tiene un candado siempre está
+// corriendo, nunca aparcado, y no puede dejar sin hilo a quien lo espera.
+pub(crate) async fn wait_async(word: &LockWord, mode: Mode, waited: bool) -> Result<(), &'static str> {
+    if !current().has_permissions() {
+        let registration = lock::register(word);
+        if word.busy(mode, waited) {
+            registration.wait_async().await;
+        }
+        return Ok(());
+    }
+    wait(word, mode, waited)
+}
+
+pub(crate) fn wait(word: &LockWord, mode: Mode, waited: bool) -> Result<(), &'static str> {
+    let task = current();
+    if !task.has_permissions() {
+        let registration = lock::register(word);
+        if word.busy(mode, waited) {
+            registration.wait();
+        }
+        return Ok(());
+    }
+    block(graph::wait(task, word, mode))
+}
+
+pub(crate) fn holding() -> bool {
+    current().has_permissions()
+}
+
+// Como wait, con el plazo de una entrada con condición. También vence
+// mientras el hilo está bloqueado por tener otro candado en la mano.
+pub(crate) async fn wait_until(
+    word: &LockWord,
+    mode: Mode,
+    waited: bool,
+    deadline: Deadline,
+) -> Result<(), &'static str> {
+    if holding() {
+        return block(deadline.wait(graph::wait(current(), word, mode)));
+    }
+    deadline.wait(wait_async(word, mode, waited)).await
 }
 
 #[cfg(test)]

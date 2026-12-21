@@ -1,20 +1,24 @@
-struct Gate { open: bool; done: bool }
-park(gate: *ref Gate) { for !gate.open {} }
+import { Atomic } from "zr:sync"
+
+park(open: *IRef<Atomic<bool>>) { open.v.waitWhileEq(false) }
 main() {
-  gate := ref(Gate { open: false, done: false }, { autolock: true })
-  other := ref(gate)
+  open := IRef:new(Atomic<bool>:new(false))
+  done := IRef:new(Atomic<bool>:new(false))
+  peerOpen := clone open
+  peerDone := clone done
   loser := async {
-    mine := ref(other)
-    parked := thread park(ref(mine))
-    parked.wait()
+    parked := thread park(peerOpen)
+    parked.wait() // WARNING: se ignora un Result
     stdo.line("race loser finished")
-    other.done = true
+    peerDone.v.set(true)
+    peerDone.v.wakeAll()
     return 0
   }
   failed: Async<i32> = async { raise "primero" }
   combined := Async:race([loser, failed])
   _, combinedErr := combined.wait()
   stdo.line(combinedErr)
-  gate.open = true
-  for !gate.done {}   // main no espera solo: al terminar se corta lo que siga
+  open.v.set(true)
+  open.v.wakeAll()
+  done.v.waitWhileEq(false)   // main no espera solo: al terminar se corta lo que siga
 }

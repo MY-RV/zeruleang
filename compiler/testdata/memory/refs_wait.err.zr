@@ -2,5 +2,5 @@ struct Counter { n: i32 }
 waiter(): i32 { t := async { return 1 }; joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined }
 main() {
  c := Ref:new(Counter { n: 0 })
- lock(c.write:{v: valor}) { valor.n = waiter() } // ERROR: dentro de lock nada puede esperar
+ lock(c.write:{v: valor}) { valor.n = waiter() } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result
 }

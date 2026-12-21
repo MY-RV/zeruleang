@@ -12,7 +12,7 @@ direct() {
 
 block() {
   task := async { stdo.line("block task"); return 3 }
-  defer { task.wait() }
+  defer { task.wait() } // WARNING: se ignora un Result
   raise "original"
 } rescue(e) { stdo.line(e) }
 

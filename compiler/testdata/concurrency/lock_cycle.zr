@@ -1,0 +1,32 @@
+import { Atomic } from "zr:sync"
+
+main() {
+  a := ref 0
+  b := ref 0
+  x := clone a
+  y := clone b
+  listos := iref Atomic<i32>:new(0)
+  aviso := clone listos
+  tarea := async {
+    fallo := false
+    externo := lock y.write {
+      aviso.v.add(1)
+      for aviso.v.get() < 2 {}
+      interno := lock x.write { x.write.v += 1 }
+      fallo = interno != nil
+    }
+    if externo != nil { raise externo }
+    return fallo
+  }
+  fallo := false
+  externo := lock a.read {
+    listos.v.add(1)
+    for listos.v.get() < 2 {}
+    interno := lock b.read { _ := b.read.v }
+    fallo = interno != nil
+  }
+  if externo != nil { raise externo }
+  otro, err := tarea.wait()
+  if err != nil { raise err }
+  stdo.line(fallo != otro)
+}
