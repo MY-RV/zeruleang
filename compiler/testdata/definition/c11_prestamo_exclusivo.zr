@@ -1,0 +1,12 @@
+// Vistas
+struct Fila { n: i32 }
+struct Tabla { filas: Fila[] }
+
+&Tabla.primera(): &Fila => this.filas[0]
+
+main() {
+  tabla := Tabla { filas: [Fila { n: 1 }] }
+  fila := tabla.primera()
+  fila.n = 7
+  stdo.line(tabla.filas[0].n)
+}

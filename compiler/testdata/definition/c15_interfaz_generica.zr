@@ -1,0 +1,18 @@
+// Interfaces
+struct Caja<T> { valor: T }
+
+mayor<T: Ordered>(a: T, b: T): T => a > b ? a : b
+
+interface Fuente<T> {
+  &siguiente(): T?
+}
+
+struct Numeros: Fuente<i32> { n: i32 }
+&Numeros.siguiente(): i32? => this.n
+leer(f: &Fuente<i32>): i32 => f.siguiente() ?? 0
+
+main() {
+  f := Numeros { n: 3 }
+  c := Caja<i32> { valor: 2 }
+  stdo.line(mayor(c.valor, leer(f)))
+}
