@@ -1,4 +1,4 @@
-#[local]
+#[sglthrd]
 struct Local { n: i32 }
 interface Readable { read(): i32 }
 Local.read(): i32 => n
@@ -9,7 +9,7 @@ struct Cursor {}
 &Cursor.next(): (Readable, bool) { return Local { n: 2 }, false }
 
 main() {
-  fromYield := thread { // ERROR: implementación de Readable llega al tipo Local marcado #[local]
+  fromYield := thread { // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
     for item in seq() { return item }
     raise "empty"
   }
@@ -17,6 +17,6 @@ main() {
 
   erased: Iterator<Readable> = Cursor {}
   item, _ := erased.next()
-  fromIterator := thread item.read() // ERROR: implementación de Readable llega al tipo Local marcado #[local]
+  fromIterator := thread item.read() // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
   fromIterator.wait()
 }

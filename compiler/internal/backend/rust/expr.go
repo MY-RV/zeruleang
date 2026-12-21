@@ -161,7 +161,11 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if ir.RepeatableTaskResult(elem) {
 			extract = "|value| *value"
 		}
-		return "crate::zr_rt::" + x.Name + "(" + e.expr(x.X, owned) + ", " + extract + ")"
+		name := x.Name
+		if e.usesFibers && x.ThreadBound {
+			name = "local_" + name
+		}
+		return "crate::zr_rt::" + name + "(" + e.expr(x.X, owned) + ", " + extract + ")"
 	case *ir.Arrow:
 		return e.arrowValue(x, c)
 	case *ir.FuncRef:

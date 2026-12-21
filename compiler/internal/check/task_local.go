@@ -15,33 +15,33 @@ type taskTypeParameter struct {
 	param *ir.TypeParam
 }
 
-type taskLocal struct {
+type threadBound struct {
 	typ    *ir.Struct
 	path   []string
 	hidden bool
 }
 
-func (r *taskLocal) String() string {
+func (r *threadBound) String() string {
 	if len(r.path) == 0 {
-		return fmt.Sprintf("el tipo %s está marcado #[local]", r.typ)
+		return fmt.Sprintf("el tipo %s está marcado #[sglthrd]", r.typ)
 	}
-	return fmt.Sprintf("%s llega al tipo %s marcado #[local]", strings.Join(r.path, " → "), r.typ)
+	return fmt.Sprintf("%s llega al tipo %s marcado #[sglthrd]", strings.Join(r.path, " → "), r.typ)
 }
 
 // Only stored pieces count here. A callback signature names inputs and outputs,
 // but only its saved captures live in the callback value itself.
-func taskLocalType(typ ir.Type, parameter func(*ir.TypeParam, []string)) *taskLocal {
+func threadBoundType(typ ir.Type, parameter func(*ir.TypeParam, []string)) *threadBound {
 	seen := map[ir.Type]bool{}
-	var visit func(ir.Type, []string) *taskLocal
-	visit = func(typ ir.Type, path []string) *taskLocal {
+	var visit func(ir.Type, []string) *threadBound
+	visit = func(typ ir.Type, path []string) *threadBound {
 		if typ == nil || seen[typ] {
 			return nil
 		}
 		seen[typ] = true
-		step := func(t ir.Type, part string) *taskLocal {
+		step := func(t ir.Type, part string) *threadBound {
 			return visit(t, append(path, part))
 		}
-		// @T (tanda 5) cruza como dirección aunque T sea #[local].
+		// @T (tanda 5) cruza como dirección aunque T sea #[sglthrd].
 		// Seguir la dirección en la otra tarea requiere unsafe.
 		switch t := typ.(type) {
 		case *ir.TypeParam:
@@ -49,8 +49,8 @@ func taskLocalType(typ ir.Type, parameter func(*ir.TypeParam, []string)) *taskLo
 				parameter(t, path)
 			}
 		case *ir.Struct:
-			if t.Attrs.Local {
-				return &taskLocal{typ: t, path: path}
+			if t.Attrs.SingleThread {
+				return &threadBound{typ: t, path: path}
 			}
 			for _, field := range t.Fields {
 				if found := step(field.Type, "campo "+field.Name); found != nil {
@@ -119,57 +119,58 @@ func (c *checker) taskParameter(fn *ir.Func, path string) func(*ir.TypeParam, []
 
 // Signatures erase the implementation of an interface and the environment of
 // a callback. Follow sources of those values through storage and return slots.
-type taskLocalSources struct {
+type threadBoundSources struct {
+	deferred     map[*ir.Block][]*ir.Block
 	cleanups     map[*ir.Block][]cleanupSite
 	cleanupTypes map[ir.Type][]ir.Type
 	rescues      map[*ir.Var]any
-	bindings     map[*ir.Var][]taskLocalBinding
-	active       map[taskLocalVisit]bool
-	sites        map[any]taskLocalSite
-	ends         map[*ir.Func]taskLocalSite
+	bindings     map[*ir.Var][]threadBoundBinding
+	active       map[threadBoundVisit]bool
+	sites        map[any]threadBoundSite
+	ends         map[*ir.Func]threadBoundSite
 	methods      map[ir.Type]map[string]*ir.Func
 }
 
-type taskLocalVisit struct {
+type threadBoundVisit struct {
 	node any
-	call *taskLocalCall
+	call *threadBoundCall
 }
 
-type taskLocalBinding struct {
+type threadBoundBinding struct {
 	value        ir.Expr
 	source, dest []string
-	site         taskLocalSite
-	mutation     *taskLocalMutation
-	context      *taskLocalCall
+	site         threadBoundSite
+	mutation     *threadBoundMutation
+	context      *threadBoundCall
 	erased       bool
 }
 
-type taskLocalMutation struct {
+type threadBoundMutation struct {
 	call  *ir.Call
 	param *ir.Var
 }
 
-type taskLocalSite struct {
+type threadBoundSite struct {
 	fn          *ir.Func
 	order       int
 	conditional bool
 	loop        *ir.Loop
 }
 
-func (s taskLocalSite) precedes(other taskLocalSite) bool {
+func (s threadBoundSite) precedes(other threadBoundSite) bool {
 	return s.fn == nil || s.fn != other.fn || s.order < other.order || s.loop != nil && s.loop == other.loop
 }
 
-type taskLocalCall struct {
+type threadBoundCall struct {
 	args            map[*ir.Var]ir.Expr
-	parent          *taskLocalCall
-	argumentContext *taskLocalCall
+	parent          *threadBoundCall
+	argumentContext *threadBoundCall
 	receiver        *ir.Var
-	receiverContext *taskLocalCall
+	receiverContext *threadBoundCall
 	site            any
 }
 
-type taskLocalOrigin func(ir.Expr, *taskLocalCall) *taskLocal
+type threadBoundOrigin func(ir.Expr, *threadBoundCall) *threadBound
 
 const taskYieldElement = "elemento producido por Yield"
 
@@ -187,7 +188,7 @@ func taskArrayPop(name string) bool {
 
 // A pop kills the old element only when the active straight-line assignment
 // created a singleton and no intervening write can have changed its length.
-func (s *taskLocalSources) oneArrayElement(v *ir.Var, site taskLocalSite, path []string) bool {
+func (s *threadBoundSources) oneArrayElement(v *ir.Var, site threadBoundSite, path []string) bool {
 	for _, b := range slices.Backward(s.bindings[v]) {
 		if !b.site.precedes(site) || !taskPathPrefix(b.dest, path) && !taskPathPrefix(path, b.dest) {
 			continue
@@ -199,29 +200,30 @@ func (s *taskLocalSources) oneArrayElement(v *ir.Var, site taskLocalSite, path [
 	return false
 }
 
-func taskLocalStorage(x ir.Expr) (*ir.Var, []string) {
+func threadBoundStorage(x ir.Expr) (*ir.Var, []string) {
 	switch x := x.(type) {
 	case *ir.VarRef:
 		return x.Var, nil
 	case *ir.FieldRef:
-		v, path := taskLocalStorage(x.X)
+		v, path := threadBoundStorage(x.X)
 		return v, append(path, "campo "+x.Field.Name)
 	case *ir.Index:
-		v, path := taskLocalStorage(x.X)
+		v, path := threadBoundStorage(x.X)
 		return v, append(path, "elemento del array")
 	case *ir.ViewValue:
-		return taskLocalStorage(x.X)
+		return threadBoundStorage(x.X)
 	}
 	return nil, nil
 }
 
-func newTaskLocalSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.Func) *taskLocalSources {
-	s := &taskLocalSources{
+func newThreadBoundSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.Func) *threadBoundSources {
+	s := &threadBoundSources{
+		deferred: map[*ir.Block][]*ir.Block{},
 		rescues:  map[*ir.Var]any{},
-		bindings: map[*ir.Var][]taskLocalBinding{},
-		active:   map[taskLocalVisit]bool{},
-		sites:    map[any]taskLocalSite{},
-		ends:     map[*ir.Func]taskLocalSite{},
+		bindings: map[*ir.Var][]threadBoundBinding{},
+		active:   map[threadBoundVisit]bool{},
+		sites:    map[any]threadBoundSite{},
+		ends:     map[*ir.Func]threadBoundSite{},
 		methods:  methods,
 	}
 	order := 0
@@ -236,11 +238,11 @@ func newTaskLocalSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.Fu
 	scan = func(body any, f *ir.Func, conditional bool, loop *ir.Loop) {
 		ir.Walk(body, func(node any) bool {
 			order++
-			site := taskLocalSite{fn: f, order: order, conditional: conditional, loop: loop}
+			site := threadBoundSite{fn: f, order: order, conditional: conditional, loop: loop}
 			s.sites[node] = site
 			bind := func(v *ir.Var, x ir.Expr, source, dest []string) {
 				if v != nil && x != nil {
-					s.bindings[v] = append(s.bindings[v], taskLocalBinding{value: x, source: source, dest: dest, site: site})
+					s.bindings[v] = append(s.bindings[v], threadBoundBinding{value: x, source: source, dest: dest, site: site})
 				}
 			}
 			switch x := node.(type) {
@@ -252,6 +254,9 @@ func newTaskLocalSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.Fu
 				defers[x.Label] = nil
 				for _, stmt := range x.Stmts {
 					scan(stmt, f, conditional, loop)
+				}
+				for _, d := range defers[x.Label] {
+					s.deferred[x] = append(s.deferred[x], d.body)
 				}
 				for _, d := range slices.Backward(defers[x.Label]) {
 					scan(d.body, f, d.conditional, d.loop)
@@ -280,17 +285,17 @@ func newTaskLocalSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.Fu
 					bind(x.Var, x.Value, nil, nil)
 				}
 			case *ir.FieldAssign:
-				v, path := taskLocalStorage(x.Target)
+				v, path := threadBoundStorage(x.Target)
 				bind(v, x.Value, nil, path)
 			case *ir.IndexAssign:
-				v, path := taskLocalStorage(x.Target)
+				v, path := threadBoundStorage(x.Target)
 				bind(v, x.Value, nil, path)
 			case *ir.Push:
-				v, path := taskLocalStorage(x.X)
+				v, path := threadBoundStorage(x.X)
 				bind(v, x.Value, nil, append(path, "elemento del array"))
 			case *ir.ArrayCall:
 				if (x.Name == "pushStart" || x.Name == "pushAt") && len(x.Args) > 0 {
-					v, path := taskLocalStorage(x.X)
+					v, path := threadBoundStorage(x.X)
 					start := 0
 					if x.Name == "pushAt" {
 						start = 1
@@ -304,11 +309,11 @@ func newTaskLocalSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.Fu
 					for _, arg := range x.Args {
 						scan(arg, f, conditional, loop)
 					}
-					if v, path := taskLocalStorage(x.X); v != nil && (x.Name == "clear" || s.oneArrayElement(v, site, path)) {
+					if v, path := threadBoundStorage(x.X); v != nil && (x.Name == "clear" || s.oneArrayElement(v, site, path)) {
 						// Extraction reads the previous contents, then empties the slot.
 						order++
 						site.order = order
-						s.bindings[v] = append(s.bindings[v], taskLocalBinding{site: site, dest: path})
+						s.bindings[v] = append(s.bindings[v], threadBoundBinding{site: site, dest: path})
 					}
 					return false
 				}
@@ -380,7 +385,7 @@ func newTaskLocalSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.Fu
 				callSite := site
 				// Parameters can be supplied from any point that calls this
 				// function. A particular result query supplies its own arguments.
-				site = taskLocalSite{}
+				site = threadBoundSite{}
 				bind(fn.Receiver, x.Receiver, nil, nil)
 				for i, arg := range x.Args {
 					if i < len(fn.Params) {
@@ -397,7 +402,7 @@ func newTaskLocalSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.Fu
 				var targets []target
 				mutable := func(param *ir.Var, arg ir.Expr) {
 					if param != nil && param.Mode == "&" {
-						if v, path := taskLocalStorage(arg); v != nil {
+						if v, path := threadBoundStorage(arg); v != nil {
 							targets = append(targets, target{v: v, param: param, path: path})
 						}
 					}
@@ -421,8 +426,8 @@ func newTaskLocalSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.Fu
 				order++
 				callSite.order = order
 				for _, t := range targets {
-					s.bindings[t.v] = append(s.bindings[t.v], taskLocalBinding{
-						dest: t.path, site: callSite, mutation: &taskLocalMutation{call: x, param: t.param},
+					s.bindings[t.v] = append(s.bindings[t.v], threadBoundBinding{
+						dest: t.path, site: callSite, mutation: &threadBoundMutation{call: x, param: t.param},
 					})
 				}
 				return false
@@ -434,12 +439,12 @@ func newTaskLocalSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.Fu
 	}
 	for _, m := range prog.Modules {
 		for _, g := range m.Globals {
-			s.bindings[g.Var] = []taskLocalBinding{{value: g.Value}}
+			s.bindings[g.Var] = []threadBoundBinding{{value: g.Value}}
 		}
 	}
 	for _, f := range prog.Funcs {
 		scan(f.Body, f, false, nil)
-		s.ends[f] = taskLocalSite{fn: f, order: order + 1}
+		s.ends[f] = threadBoundSite{fn: f, order: order + 1}
 	}
 	s.bindIndirectCalls(indirect)
 	return s
@@ -447,7 +452,7 @@ func newTaskLocalSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.Fu
 
 // These inputs reach task bodies in the selected callable even when its
 // concrete signature was erased at the invocation site.
-func (s *taskLocalSources) bindIndirectCalls(calls []ir.Expr) {
+func (s *threadBoundSources) bindIndirectCalls(calls []ir.Expr) {
 	type input struct {
 		call  ir.Expr
 		param *ir.Var
@@ -457,7 +462,7 @@ func (s *taskLocalSources) bindIndirectCalls(calls []ir.Expr) {
 	for changed := true; changed; {
 		changed = false
 		for _, expr := range calls {
-			bind := func(_ *ir.Func, frame *taskLocalCall) *taskLocal {
+			bind := func(_ *ir.Func, frame *threadBoundCall) *threadBound {
 				for param, value := range frame.args {
 					key := input{expr, param, value}
 					if param == nil || value == nil || seen[key] {
@@ -469,7 +474,7 @@ func (s *taskLocalSources) bindIndirectCalls(calls []ir.Expr) {
 					if receiver {
 						context = frame.receiverContext
 					}
-					s.bindings[param] = append(s.bindings[param], taskLocalBinding{value: value, context: context, erased: receiver})
+					s.bindings[param] = append(s.bindings[param], threadBoundBinding{value: value, context: context, erased: receiver})
 				}
 				return nil
 			}
@@ -483,8 +488,8 @@ func (s *taskLocalSources) bindIndirectCalls(calls []ir.Expr) {
 	}
 }
 
-func (s *taskLocalSources) result(body *ir.Block, label string, find func(ir.Expr) *taskLocal) *taskLocal {
-	var found *taskLocal
+func (s *threadBoundSources) result(body *ir.Block, label string, find func(ir.Expr) *threadBound) *threadBound {
+	var found *threadBound
 	ir.Walk(body, func(node any) bool {
 		switch x := node.(type) {
 		case *ir.Task, *ir.Arrow, *ir.Generator:
@@ -499,8 +504,8 @@ func (s *taskLocalSources) result(body *ir.Block, label string, find func(ir.Exp
 	return found
 }
 
-func taskLocalFrame(fn *ir.Func, recv ir.Expr, args []ir.Expr, caller *taskLocalCall) *taskLocalCall {
-	frame := &taskLocalCall{args: map[*ir.Var]ir.Expr{fn.Receiver: recv}, parent: caller, argumentContext: caller}
+func threadBoundFrame(fn *ir.Func, recv ir.Expr, args []ir.Expr, caller *threadBoundCall) *threadBoundCall {
+	frame := &threadBoundCall{args: map[*ir.Var]ir.Expr{fn.Receiver: recv}, parent: caller, argumentContext: caller}
 	for i, arg := range args {
 		if i < len(fn.Params) {
 			frame.args[fn.Params[i]] = arg
@@ -509,7 +514,7 @@ func taskLocalFrame(fn *ir.Func, recv ir.Expr, args []ir.Expr, caller *taskLocal
 	return frame
 }
 
-func taskLocalCallOnStack(site any, call *taskLocalCall) bool {
+func threadBoundCallOnStack(site any, call *threadBoundCall) bool {
 	for ; call != nil; call = call.argumentContext {
 		if call.site == site {
 			return true
@@ -520,13 +525,13 @@ func taskLocalCallOnStack(site any, call *taskLocalCall) bool {
 
 // A boxed receiver keeps its concrete implementation. Follow that receiver's
 // sources so unrelated implementations do not affect the result of this call.
-func (s *taskLocalSources) callTargets(x *ir.Call, call *taskLocalCall, find func(*ir.Func, *taskLocalCall) *taskLocal) *taskLocal {
-	if taskLocalCallOnStack(x, call) {
+func (s *threadBoundSources) callTargets(x *ir.Call, call *threadBoundCall, find func(*ir.Func, *threadBoundCall) *threadBound) *threadBound {
+	if threadBoundCallOnStack(x, call) {
 		return nil
 	}
 	fn := methodOrigin(x.Func)
 	if _, erased := fn.Owner.(*ir.Iterator); erased && fn.Body == nil && x.Receiver != nil {
-		return s.trace(x.Receiver, nil, nil, call, func(expr ir.Expr, origin *taskLocalCall) *taskLocal {
+		return s.trace(x.Receiver, nil, nil, call, func(expr ir.Expr, origin *threadBoundCall) *threadBound {
 			boxed, ok := expr.(*ir.IteratorValue)
 			if !ok {
 				return nil
@@ -540,14 +545,14 @@ func (s *taskLocalSources) callTargets(x *ir.Call, call *taskLocalCall, find fun
 				return nil
 			}
 			target = methodOrigin(target)
-			frame := taskLocalFrame(target, boxed.X, x.Args, call)
+			frame := threadBoundFrame(target, boxed.X, x.Args, call)
 			frame.site, frame.receiver, frame.receiverContext = x, target.Receiver, origin
 			return find(target, frame)
 		})
 	}
 	iface, erased := fn.Owner.(*ir.Interface)
 	if !erased || fn.Body != nil || x.Receiver == nil {
-		frame := taskLocalFrame(fn, x.Receiver, x.Args, call)
+		frame := threadBoundFrame(fn, x.Receiver, x.Args, call)
 		frame.site = x
 		return find(fn, frame)
 	}
@@ -555,7 +560,7 @@ func (s *taskLocalSources) callTargets(x *ir.Call, call *taskLocalCall, find fun
 	if index < 0 {
 		return nil
 	}
-	return s.trace(x.Receiver, nil, nil, call, func(expr ir.Expr, origin *taskLocalCall) *taskLocal {
+	return s.trace(x.Receiver, nil, nil, call, func(expr ir.Expr, origin *threadBoundCall) *threadBound {
 		boxed, ok := expr.(*ir.InterfaceValue)
 		if !ok {
 			return nil
@@ -569,17 +574,17 @@ func (s *taskLocalSources) callTargets(x *ir.Call, call *taskLocalCall, find fun
 			return nil
 		}
 		target := methodOrigin(methods[index])
-		frame := taskLocalFrame(target, boxed.X, x.Args, call)
+		frame := threadBoundFrame(target, boxed.X, x.Args, call)
 		frame.site, frame.receiver, frame.receiverContext = x, target.Receiver, origin
 		return find(target, frame)
 	})
 }
 
-func (s *taskLocalSources) invokeTargets(x *ir.Invoke, call *taskLocalCall, find func(*ir.Func, *taskLocalCall) *taskLocal) *taskLocal {
-	if taskLocalCallOnStack(x, call) {
+func (s *threadBoundSources) invokeTargets(x *ir.Invoke, call *threadBoundCall, find func(*ir.Func, *threadBoundCall) *threadBound) *threadBound {
+	if threadBoundCallOnStack(x, call) {
 		return nil
 	}
-	return s.trace(x.Fun, nil, nil, call, func(expr ir.Expr, origin *taskLocalCall) *taskLocal {
+	return s.trace(x.Fun, nil, nil, call, func(expr ir.Expr, origin *threadBoundCall) *threadBound {
 		var fn *ir.Func
 		switch expr := expr.(type) {
 		case *ir.Arrow:
@@ -589,7 +594,7 @@ func (s *taskLocalSources) invokeTargets(x *ir.Invoke, call *taskLocalCall, find
 		default:
 			return nil
 		}
-		frame := taskLocalFrame(fn, nil, x.Args, call)
+		frame := threadBoundFrame(fn, nil, x.Args, call)
 		// The arrow's captures belong to its creation site while the supplied
 		// arguments use the bindings at the invocation.
 		frame.site, frame.parent = x, origin
@@ -597,8 +602,8 @@ func (s *taskLocalSources) invokeTargets(x *ir.Invoke, call *taskLocalCall, find
 	})
 }
 
-func (s *taskLocalSources) variable(v *ir.Var, site taskLocalSite, at, path []string, call *taskLocalCall, writesOnly bool, selectOrigin taskLocalOrigin) *taskLocal {
-	visit := taskLocalVisit{node: v, call: call}
+func (s *threadBoundSources) variable(v *ir.Var, site threadBoundSite, at, path []string, call *threadBoundCall, writesOnly bool, selectOrigin threadBoundOrigin) *threadBound {
+	visit := threadBoundVisit{node: v, call: call}
 	if s.active[visit] {
 		return nil
 	}
@@ -608,7 +613,7 @@ func (s *taskLocalSources) variable(v *ir.Var, site taskLocalSite, at, path []st
 		return s.rescued(protected, call, s.errorOrigin(at, path, selectOrigin))
 	}
 	var argument ir.Expr
-	var caller *taskLocalCall
+	var caller *threadBoundCall
 	if !writesOnly {
 		for frame := call; frame != nil; frame = frame.parent {
 			if value := frame.args[v]; value != nil {
@@ -626,7 +631,7 @@ func (s *taskLocalSources) variable(v *ir.Var, site taskLocalSite, at, path []st
 		if !binding.site.precedes(site) || binding.site.fn == nil && (writesOnly || argument != nil) {
 			continue
 		}
-		var found *taskLocal
+		var found *threadBound
 		covers := taskPathPrefix(at, binding.dest)
 		switch {
 		case covers:
@@ -644,7 +649,7 @@ func (s *taskLocalSources) variable(v *ir.Var, site taskLocalSite, at, path []st
 	return s.trace(argument, at, path, caller, selectOrigin)
 }
 
-func (b taskLocalBinding) replaces(at []string) bool {
+func (b threadBoundBinding) replaces(at []string) bool {
 	if b.site.conditional || slices.Contains(b.dest, "elemento del array") {
 		return false
 	}
@@ -659,7 +664,7 @@ func (b taskLocalBinding) replaces(at []string) bool {
 	// A straight-line write on the way to a normal return replaces the old
 	// field. Keep both sources when an earlier exit can bypass that write.
 	for _, stmt := range body.Stmts {
-		if taskLocalReplacement(stmt, m.param, at[len(b.dest):], body.Label) {
+		if threadBoundReplacement(stmt, m.param, at[len(b.dest):], body.Label) {
 			return true
 		}
 		exits := false
@@ -679,15 +684,15 @@ func (b taskLocalBinding) replaces(at []string) bool {
 	return false
 }
 
-func taskLocalReplacement(stmt ir.Stmt, param *ir.Var, at []string, target string) bool {
+func threadBoundReplacement(stmt ir.Stmt, param *ir.Var, at []string, target string) bool {
 	switch write := stmt.(type) {
 	case *ir.FieldAssign:
-		v, dest := taskLocalStorage(write.Target)
+		v, dest := threadBoundStorage(write.Target)
 		return write.Op == "=" && v == param && !slices.Contains(dest, "elemento del array") && taskPathPrefix(at, dest)
 	case *ir.Defer:
 		if write.Target == target {
 			for _, child := range write.Body.Stmts {
-				if taskLocalReplacement(child, param, at, write.Body.Label) {
+				if threadBoundReplacement(child, param, at, write.Body.Label) {
 					return true
 				}
 			}
@@ -696,14 +701,14 @@ func taskLocalReplacement(stmt ir.Stmt, param *ir.Var, at []string, target strin
 	return false
 }
 
-func (s *taskLocalSources) bindingValue(binding taskLocalBinding, at, path []string, call *taskLocalCall, selectOrigin taskLocalOrigin) *taskLocal {
+func (s *threadBoundSources) bindingValue(binding threadBoundBinding, at, path []string, call *threadBoundCall, selectOrigin threadBoundOrigin) *threadBound {
 	if mutation := binding.mutation; mutation != nil {
 		x := mutation.call
-		if taskLocalCallOnStack(x, call) {
+		if threadBoundCallOnStack(x, call) {
 			return nil
 		}
 		fn := methodOrigin(x.Func)
-		frame := taskLocalFrame(fn, x.Receiver, x.Args, call)
+		frame := threadBoundFrame(fn, x.Receiver, x.Args, call)
 		frame.site = x
 		return s.variable(mutation.param, s.ends[fn], at, path, frame, true, selectOrigin)
 	}
@@ -717,17 +722,17 @@ func (s *taskLocalSources) bindingValue(binding taskLocalBinding, at, path []str
 	return found
 }
 
-func (s *taskLocalSources) value(expr ir.Expr, at, path []string, call *taskLocalCall) *taskLocal {
+func (s *threadBoundSources) value(expr ir.Expr, at, path []string, call *threadBoundCall) *threadBound {
 	return s.trace(expr, at, path, call, nil)
 }
 
-func (s *taskLocalSources) trace(expr ir.Expr, at, path []string, call *taskLocalCall, selectOrigin taskLocalOrigin) *taskLocal {
-	visit := taskLocalVisit{node: expr, call: call}
+func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *threadBoundCall, selectOrigin threadBoundOrigin) *threadBound {
+	visit := threadBoundVisit{node: expr, call: call}
 	if expr == nil || s.active[visit] {
 		return nil
 	}
 	if selectOrigin == nil && len(at) == 0 {
-		if found := taskLocalType(expr.Type(), nil); found != nil {
+		if found := threadBoundType(expr.Type(), nil); found != nil {
 			found.path = slices.Concat(path, found.path)
 			return found
 		}
@@ -737,11 +742,11 @@ func (s *taskLocalSources) trace(expr ir.Expr, at, path []string, call *taskLoca
 	}
 	s.active[visit] = true
 	defer delete(s.active, visit)
-	find := func(x ir.Expr) *taskLocal { return s.trace(x, at, path, call, selectOrigin) }
-	project := func(x ir.Expr, part string) *taskLocal {
+	find := func(x ir.Expr) *threadBound { return s.trace(x, at, path, call, selectOrigin) }
+	project := func(x ir.Expr, part string) *threadBound {
 		return s.trace(x, append([]string{part}, at...), path, call, selectOrigin)
 	}
-	piece := func(part string, x ir.Expr) *taskLocal {
+	piece := func(part string, x ir.Expr) *threadBound {
 		if len(at) == 0 && selectOrigin == nil {
 			return s.trace(x, nil, append(path, part), call, nil)
 		}
@@ -750,15 +755,15 @@ func (s *taskLocalSources) trace(expr ir.Expr, at, path []string, call *taskLoca
 		}
 		return nil
 	}
-	hidden := func(part string, x ir.Expr) *taskLocal {
+	hidden := func(part string, x ir.Expr) *threadBound {
 		found := piece(part, x)
 		if found != nil {
 			found.hidden = true
 		}
 		return found
 	}
-	returned := func(fn *ir.Func, frame *taskLocalCall) *taskLocal {
-		return s.result(fn.Body, "", func(value ir.Expr) *taskLocal {
+	returned := func(fn *ir.Func, frame *threadBoundCall) *threadBound {
+		return s.result(fn.Body, "", func(value ir.Expr) *threadBound {
 			return s.trace(value, at, path, frame, selectOrigin)
 		})
 	}
@@ -863,6 +868,12 @@ func (s *taskLocalSources) trace(expr ir.Expr, at, path []string, call *taskLoca
 			return selectOrigin(x, call)
 		}
 		for _, capture := range x.Captures {
+			// Una flecha que presta un campo conserva el préstamo del dueño.
+			if !x.Own && capture.Path != "" && len(at) == 0 && selectOrigin == nil {
+				if found := hidden("captura "+capture.Var.Name, &ir.VarRef{Var: capture.Var}); found != nil {
+					return found
+				}
+			}
 			if found := hidden("captura "+capture.Var.Name, capture.Value); found != nil {
 				return found
 			}
@@ -876,7 +887,7 @@ func (s *taskLocalSources) trace(expr ir.Expr, at, path []string, call *taskLoca
 			return selectOrigin(x, call)
 		}
 		if len(at) > 0 && at[0] == taskYieldElement {
-			var found *taskLocal
+			var found *threadBound
 			ir.Walk(x.Body, func(node any) bool {
 				switch stmt := node.(type) {
 				case *ir.Task, *ir.Arrow, *ir.Generator:
@@ -900,18 +911,48 @@ func (s *taskLocalSources) trace(expr ir.Expr, at, path []string, call *taskLoca
 			if found := s.resultError(x.Body, at, path, call, selectOrigin); found != nil {
 				return found
 			}
-			return s.result(x.Body, x.Label, func(value ir.Expr) *taskLocal { return piece("valor de Result", value) })
+			return s.result(x.Body, x.Label, func(value ir.Expr) *threadBound { return piece("valor de Result", value) })
 		}
 	case *ir.Checked:
 		if found := s.resultError(x.Body, at, path, call, selectOrigin); found != nil {
 			return found
 		}
-		return s.result(x.Body, x.Label, func(value ir.Expr) *taskLocal { return piece("valor de Result", value) })
-	case *ir.Task:
-		if len(at) > 0 && at[0] == taskResultError {
-			return s.raiseOrigins(x.Body, call, s.errorOrigin(at[1:], path, selectOrigin))
+		return s.result(x.Body, x.Label, func(value ir.Expr) *threadBound { return piece("valor de Result", value) })
+	case *ir.TaskCombine:
+		// El combinador conserva las tareas de entrada. all y allSettled
+		// añaden un array y allSettled además envuelve cada resultado.
+		if len(at) == 0 {
+			return find(x.X)
 		}
-		return s.result(x.Body, x.Label, func(value ir.Expr) *taskLocal { return piece("resultado de Async", value) })
+		source := at
+		if at[0] == "resultado de Async" && (x.Name == "all" || x.Name == "allSettled") {
+			if len(at) < 2 {
+				return s.trace(x.X, []string{"elemento del array"}, path, call, selectOrigin)
+			}
+			if at[1] != "elemento del array" {
+				return nil
+			}
+			tail := at[2:]
+			if x.Name == "allSettled" {
+				if len(tail) == 0 {
+					return s.trace(x.X, []string{"elemento del array"}, path, call, selectOrigin)
+				}
+				if tail[0] == taskResultError {
+					return s.trace(x.X, append([]string{"elemento del array"}, tail...), path, call, selectOrigin)
+				}
+				if tail[0] != "valor de Result" {
+					return nil
+				}
+				tail = tail[1:]
+			}
+			source = append([]string{"resultado de Async"}, tail...)
+		}
+		return s.trace(x.X, append([]string{"elemento del array"}, source...), path, call, selectOrigin)
+	case *ir.Task:
+		if found := s.resultError(x.Body, at, path, call, selectOrigin); found != nil {
+			return found
+		}
+		return s.result(x.Body, x.Label, func(value ir.Expr) *threadBound { return piece("resultado de Async", value) })
 	case *ir.TaskUntil:
 		if len(at) > 0 && at[0] == taskResultError {
 			return s.untilRaise(x, call, s.errorOrigin(at[1:], path, selectOrigin))
@@ -979,7 +1020,7 @@ func (s *taskLocalSources) trace(expr ir.Expr, at, path []string, call *taskLoca
 
 // Project nested fields before considering a whole-value initializer, so a
 // definite write to o.h.f kills just that field of the old o.
-func (s *taskLocalSources) structFields(expr ir.Expr, st *ir.Struct, at, path []string, call *taskLocalCall, active map[*ir.Struct]bool) *taskLocal {
+func (s *threadBoundSources) structFields(expr ir.Expr, st *ir.Struct, at, path []string, call *threadBoundCall, active map[*ir.Struct]bool) *threadBound {
 	if active[st] {
 		return nil
 	}
@@ -988,7 +1029,7 @@ func (s *taskLocalSources) structFields(expr ir.Expr, st *ir.Struct, at, path []
 	for _, field := range st.Fields {
 		part := "campo " + field.Name
 		next, route := append(at, part), append(path, part)
-		var found *taskLocal
+		var found *threadBound
 		if inner, ok := field.Type.(*ir.Struct); ok {
 			found = s.structFields(expr, inner, next, route, call, active)
 		} else {
@@ -1001,48 +1042,53 @@ func (s *taskLocalSources) structFields(expr ir.Expr, st *ir.Struct, at, path []
 	return nil
 }
 
-func taskLocalValueApplies(t ir.Type, found *taskLocal) bool {
+func threadBoundValueApplies(t ir.Type, found *threadBound) bool {
 	if found == nil {
 		return false
 	}
 	abstract := false
-	taskLocalType(t, func(*ir.TypeParam, []string) { abstract = true })
-	// A local type in a concrete generic argument is diagnosed at the
+	threadBoundType(t, func(*ir.TypeParam, []string) { abstract = true })
+	// A thread-bound type in a concrete generic argument is diagnosed at the
 	// instantiation. Keep discoveries that depend on the value's hidden data.
 	return found.hidden || !abstract
 }
 
-func (c *checker) checkTaskLocalValues(s *taskLocalSources, f *ir.Func) {
+func (c *checker) checkThreadBoundValues(s *threadBoundSources, f *ir.Func) {
 	ir.Walk(f.Body, func(node any) bool {
 		switch task := node.(type) {
+		case *ir.TaskCombine:
+			task.ThreadBound = s.value(task.X, nil, nil, nil) != nil || s.unknownAffinity(task.X, nil)
 		case *ir.Task:
 			pos := c.taskPositions[task]
+			if task.Fiber {
+				return true
+			}
 			if !task.Thread {
 				if found := s.affinityWitness(task.Body); found != nil {
-					c.warnf(pos, "todavía no: afinidad de hilo para una tarea async que conserva %s durante una espera", found.typ)
+					c.errf(pos, "async no puede conservar %s durante %s porque puede cambiar de hilo: %s; usa fiber", found.name, found.wait, found.reason)
 				}
 			}
 			for _, v := range task.Captures {
-				if taskLocalType(v.Type, nil) == nil {
-					if found := s.value(task.CaptureValues[v], nil, nil, nil); taskLocalValueApplies(v.Type, found) {
-						c.errf(pos, "la tarea no puede trasladar %s: %s", v.Name, found)
+				if threadBoundType(v.Type, nil) == nil {
+					if found := s.value(task.CaptureValues[v], nil, nil, nil); threadBoundValueApplies(v.Type, found) {
+						c.errf(pos, "no se puede trasladar %s: %s; no puede salir de su hilo, usa fiber", v.Name, found)
 					}
 				}
 			}
-			if taskLocalType(task.T.Elem, nil) == nil {
-				if found := s.result(task.Body, task.Label, func(x ir.Expr) *taskLocal { return s.value(x, nil, nil, nil) }); taskLocalValueApplies(task.T.Elem, found) {
-					c.errf(pos, "la tarea no puede devolver %s: %s", task.T.Elem, found)
+			if threadBoundType(task.T.Elem, nil) == nil {
+				if found := s.result(task.Body, task.Label, func(x ir.Expr) *threadBound { return s.value(x, nil, nil, nil) }); threadBoundValueApplies(task.T.Elem, found) {
+					c.errf(pos, "no se puede devolver %s: %s; no puede salir de su hilo, usa fiber", task.T.Elem, found)
 				}
 			}
 			if found := s.raised(task.Body, nil); found != nil {
-				c.errf(pos, "la tarea no puede devolver el error: %s", found)
+				c.errf(pos, "no se puede devolver el error: %s; no puede salir de su hilo, usa fiber", found)
 			}
 		case *ir.TaskUntil:
 			if found := s.value(task.Condition, nil, nil, nil); found != nil {
-				c.errf(c.taskPositions[task], "la tarea no puede trasladar la condición de Async:until: %s", found)
+				c.errf(c.taskPositions[task], "no se puede trasladar la condición de Async:until: %s; no puede salir de su hilo", found)
 			}
 			if found := s.untilRaise(task, nil, s.errorOrigin(nil, nil, nil)); found != nil {
-				c.errf(c.taskPositions[task], "la tarea no puede devolver el error de Async:until: %s", found)
+				c.errf(c.taskPositions[task], "no se puede devolver el error de Async:until: %s; no puede salir de su hilo", found)
 			}
 		}
 		return true
@@ -1050,8 +1096,8 @@ func (c *checker) checkTaskLocalValues(s *taskLocalSources, f *ir.Func) {
 }
 
 func (c *checker) checkTaskType(t ir.Type, name, action string, pos syntax.Pos) {
-	if found := taskLocalType(t, c.taskParameter(c.cloneOwner, name)); found != nil {
-		c.errf(pos, "la tarea no puede %s %s: %s", action, name, found)
+	if found := threadBoundType(t, c.taskParameter(c.cloneOwner, name)); found != nil {
+		c.errf(pos, "no se puede %s %s: %s; no puede salir de su hilo, usa fiber", action, name, found)
 	}
 }
 
@@ -1069,8 +1115,8 @@ func (c *checker) checkTaskArguments(fn *ir.Func, pos syntax.Pos) {
 	sort.Slice(params, func(i, j int) bool { return params[i].Name < params[j].Name })
 	for _, param := range params {
 		path := c.taskTypeParams[taskTypeParameter{fn.Origin, param}]
-		if found := taskLocalType(sub[param], c.taskParameter(c.cloneOwner, path)); found != nil {
-			c.errf(pos, "%s() traslada %s a otra tarea: %s", fn.Name, path, found)
+		if found := threadBoundType(sub[param], c.taskParameter(c.cloneOwner, path)); found != nil {
+			c.errf(pos, "%s() traslada %s a otro hilo: %s; usa fiber", fn.Name, path, found)
 			return
 		}
 	}

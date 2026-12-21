@@ -90,6 +90,7 @@ type Var struct {
 	Variadic        bool
 	VariadicMode    string
 	ViewElement     bool
+	ViewOwners      []*Var // dueños de los préstamos que puede conservar esta vista
 	IsView          bool
 	MutableView     bool
 	MixedView       bool

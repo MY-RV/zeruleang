@@ -7,23 +7,23 @@ struct OtroLayout { n: i32 }
 #[layout] // ERROR: #[layout] pide
 struct SinLayout { n: i32 }
 
-#[local("valor")] // ERROR: #[local] no recibe argumentos
+#[sglthrd("valor")] // ERROR: #[sglthrd] no recibe argumentos
 struct LocalConValor { n: i32 }
 
-#[local]
-#[local] // ERROR: atributo #[local] repetido
+#[sglthrd]
+#[sglthrd] // ERROR: atributo #[sglthrd] repetido
 struct LocalRepetido { n: i32 }
 
-#[local] // ERROR: solo se permiten atributos delante de un struct
+#[sglthrd] // ERROR: solo se permiten atributos delante de un struct
 actuar() {}
 
 #[layout("c")] // ERROR: solo se permiten atributos delante de un struct
 enum Opcion { Una, Otra }
 
-#[local] // ERROR: solo se permiten atributos delante de un struct
+#[sglthrd] // ERROR: solo se permiten atributos delante de un struct
 Desconocido.valor(): i32 => n
 
 main() {
-  #[local] // ERROR: un atributo debe ir delante de una declaración
+  #[sglthrd] // ERROR: un atributo debe ir delante de una declaración
   actuar()
 }

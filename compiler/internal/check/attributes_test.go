@@ -7,7 +7,7 @@ import (
 )
 
 func TestStructAttrsOnGenericInstance(t *testing.T) {
-	file := moduleFile(t, "layout.zr", `#[local]
+	file := moduleFile(t, "layout.zr", `#[sglthrd]
 #[layout("c")]
 struct Caja<T> { value: T }
 struct Outer { box: Caja<i32> }
@@ -17,7 +17,7 @@ main() {}`)
 		t.Fatal(errs)
 	}
 	box, outer := prog.Structs[0], prog.Structs[1]
-	want := ir.StructAttrs{LayoutC: true, Local: true}
+	want := ir.StructAttrs{LayoutC: true, SingleThread: true}
 	if box.Attrs != want {
 		t.Fatalf("marcas de Caja = %+v, se esperaba %+v", box.Attrs, want)
 	}

@@ -49,6 +49,7 @@ var tokenKindNames = map[Kind]string{
 	CHECKED:    "CHECKED",
 	LOCK:       "LOCK",
 	ASYNC:      "ASYNC",
+	FIBER:      "FIBER",
 	THREAD:     "THREAD",
 	YIELD:      "YIELD",
 	LPAREN:     "LPAREN",

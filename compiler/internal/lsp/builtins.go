@@ -6,7 +6,7 @@ import (
 )
 
 // Short Spanish reference excerpts paraphrased from language/v0.md, sections
-// 2-15. Kept in Go so the installed binary needs no checkout or network access.
+// 2-17. Kept in Go so the installed binary needs no checkout or network access.
 var builtinDocs = map[string]string{
 	"UTF":        "Interface de utf8, utf16 y utf32; constraint <T: UTF> para texto siempre válido.",
 	"Text":       "Conversiones infalibles Text:toUtf8(x), Text:toText(x), Text:toUtf16(x), Text:toUtf32(x).",
@@ -54,7 +54,9 @@ var builtinDocs = map[string]string{
 	"utf32":     "Texto UTF-32 válido; sus piezas son runas.\n\n```zr\ns := Text:toUtf32(\"hola\")\n```",
 	"byte":      "Como método de texto: vista de bytes en el orden de la máquina, sin copiar. Como tipo: alias de `u8`: entero sin signo de 8 bits, sin conversión entre ambos.\n\n```zr\nb: byte = 65\n```",
 	"rune":      "Como método de texto: vista sin copia que se puede recorrer e indexar. Como tipo: un carácter Unicode válido de 4 bytes.\n\n```zr\nc: rune = 'ñ'\n```",
-	"async":     "Ejecuta un bloque en una tarea virtual y devuelve `Async<T>`; `wait()` espera su resultado.\n\n```zr\nt := async getUser(id)\n```",
+	"async":     "Lanza una tarea ligera que puede cambiar de hilo al esperar. Devuelve `Async<T>`.\n\n```zr\nt := async getUser(id)\n```",
+	"fiber":     "Lanza una tarea ligera que permanece en el hilo que la lanzó. Admite valores `#[sglthrd]` y devuelve `Async<T>`.\n\n```zr\nt := fiber getUser(id)\n```",
+	"sglthrd":   "Marca un struct que no puede salir de su hilo. Usa `fiber` para conservarlo durante una espera.",
 	"thread":    "Ejecuta un bloque en un hilo real para CPU o llamadas que bloquean.\n\n```zr\nt := thread crunch(data)\n```",
 	"defer":     "Ejecuta al salir del bloque; `defer#` se asocia a la función.\n\n```zr\ndefer conn.close()\n```",
 	"lock":      "Obtiene acceso exclusivo a un valor compartido con `ref`.\n\n```zr\nlock(shared) { shared.inc() }\n```",
@@ -157,7 +159,7 @@ func (x *index) atomicType(fi *fileIndex, arg *syntax.TypeExpr, env *environment
 	method("get", "({ order: text }?): "+t, "Lee el valor."+order, elem)
 	method("set", "(v: "+t+options, "Guarda el valor."+order, nil)
 	method("change", "((de, a): ("+t+", "+t+")"+options+": bool", "Cambia el valor si coincide con de y devuelve si lo logró."+order, x.primitives["bool"])
-	method("waitWhileEq", "(v: "+t+options, "Espera mientras valga v. En async suspende la tarea."+order, nil)
+	method("waitWhileEq", "(v: "+t+options, "Espera mientras valga v. En async o fiber suspende la tarea."+order, nil)
 	method("wake", "()", "Despierta a uno de los que esperan en este atómico.", nil)
 	method("wakeAll", "()", "Despierta a todos los que esperan en este atómico.", nil)
 	if elem == x.primitives["bool"] {

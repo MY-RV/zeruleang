@@ -50,11 +50,14 @@ func (c *checker) checkAttrs(attrs []syntax.Attr, onStruct bool) ir.StructAttrs 
 		seen[a.Name] = true
 		switch a.Name {
 		case "local":
+			c.errf(a.Pos, "#[local] ya no existe; usa #[sglthrd]")
+			continue
+		case "sglthrd":
 			if a.Value != nil {
-				c.errf(a.Pos, "#[local] no recibe argumentos")
+				c.errf(a.Pos, "#[sglthrd] no recibe argumentos")
 				continue
 			}
-			checked.Local = onStruct
+			checked.SingleThread = onStruct
 		case "layout":
 			if a.Value == nil || *a.Value != "c" {
 				c.errf(a.Pos, `#[layout] pide "c"; escribe #[layout("c")]`)

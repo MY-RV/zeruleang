@@ -123,6 +123,28 @@ func writeSource(t *testing.T, path, src string) {
 	}
 }
 
+func TestFiberHover(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "main.zr")
+	src := `#[sglthrd]
+struct Item { n: i32 }
+main() {
+  item := Item { n: 1 }
+  t := fiber#read { return#read item.n }
+  t.wait()
+}`
+	c := newConversation(t)
+	c.open(path, src)
+	mark := c.at("hover", path, src, "sglthrd", 2)
+	launch := c.at("hover", path, src, "fiber#read", 2)
+	ms := c.finish()
+	if got := string(response(t, ms, mark)); !strings.Contains(got, "no puede salir de su hilo") {
+		t.Errorf("hover de #[sglthrd]: %s", got)
+	}
+	if got := string(response(t, ms, launch)); !strings.Contains(got, "#[sglthrd]") {
+		t.Errorf("hover de fiber: %s", got)
+	}
+}
+
 func TestInitializeAndDiagnosticsLifecycle(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "main.zr")
 	src := "work() {}\nmain() { t := async { work() }; t.wait(); missing() }\n"

@@ -1,9 +1,9 @@
-#[local]
+#[sglthrd]
 struct Local { n: i32 }
 read(value: Local): i32 => value.n
 
 main() {
-  t := async { // WARNING: todavía no: afinidad de hilo
+  t := fiber {
     local := Local { n: 7 }
     child := async { return 1 }
     child.wait()

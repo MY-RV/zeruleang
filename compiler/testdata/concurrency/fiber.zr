@@ -1,0 +1,77 @@
+import { Time } from "zr:time"
+
+numero(): i32 => 10
+segunda(): i32 {
+  stdo.line("segunda")
+  return 20
+}
+fallar(): i32 { raise "falló" }
+cerrar() { stdo.line("defer fiber") }
+limpiar() { stdo.line("fiber defer") }
+
+main() {
+  a := fiber#primera {
+    stdo.line("primera")
+    hija := fiber numero()
+    n, err := hija.wait()
+    if err != nil { raise err }
+    stdo.line("primera vuelve")
+    return#primera n
+  }
+  b := fiber segunda()
+  stdo.line("main")
+  valores, err := Async:all([a, b]).wait()
+  if err != nil { raise err }
+  for n in valores { stdo.line(n) }
+
+  mala := fiber fallar()
+  _, fallo := mala.wait()
+  stdo.line(fallo)
+  buena := fiber fallar() rescue(e) { return 30 }
+  recuperado, errorRescate := buena.wait()
+  if errorRescate != nil { raise errorRescate }
+  stdo.line(recuperado)
+
+  listo := true
+  condicion := fiber if listo => 40 else => 0
+  _, plazo := condicion.wait({ timeout: Time:asNs(0) })
+  stdo.line(plazo != nil)
+  valor, errorEspera := condicion.wait()
+  if errorEspera != nil { raise errorEspera }
+  stdo.line(valor)
+  opcion := fiber match listo {
+    true => 50
+    else => 0
+  }
+  elegido, errorOpcion := opcion.wait()
+  if errorOpcion != nil { raise errorOpcion }
+  stdo.line(elegido)
+  bucle := fiber for i in 1..3 { stdo.line(i) }
+  bucle.wait()
+
+  {
+    defer fiber cerrar() // WARNING: tarea huérfana
+    stdo.line("antes de salir")
+  }
+  fin := fiber defer limpiar()
+  fin.wait()
+
+  primera := fiber {
+    xs := [1]
+    ys := xs.map((x) => {
+      hija := fiber numero()
+      n, e := hija.wait()
+      if e != nil { raise e }
+      return x + n
+    })
+    return ys[0]
+  }
+  ultima := fiber {
+    n, e := primera.wait()
+    if e != nil { raise e }
+    return n
+  }
+  n, e := ultima.wait()
+  if e != nil { raise e }
+  stdo.line(n)
+}

@@ -68,6 +68,8 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 			word := "async"
 			if s.Thread {
 				word = "thread"
+			} else if s.Fiber {
+				word = "fiber"
 			}
 			c.warnf(s.Pos, "bloque innecesario: escribe %s f(…)", word)
 		}
@@ -82,7 +84,7 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	body := inner.block(bodySyntax)
 	inner.closeReturn(ctx)
 	inner.finishValue(ctx, body, elem, s.Pos, "la tarea puede terminar sin valor", true)
-	out := &ir.Task{T: ir.AsyncOf(ctx.want), Thread: s.Thread, Body: body, Label: ctx.label}
+	out := &ir.Task{T: ir.AsyncOf(ctx.want), Thread: s.Thread, Fiber: s.Fiber, Body: body, Label: ctx.label}
 	if s.Call != nil && !c.isOutputCall(s.Call) && len(ctx.returns) > 0 {
 		switch call := ctx.returns[0].Value.(type) {
 		case *ir.Call:
@@ -125,7 +127,9 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 			out.CaptureValues = map[*ir.Var]ir.Expr{}
 		}
 		ref := &ir.VarRef{Var: v}
-		c.checkTaskType(v.Type, v.Name, "trasladar", s.Pos)
+		if !s.Fiber {
+			c.checkTaskType(v.Type, v.Name, "trasladar", s.Pos)
+		}
 		out.CaptureValues[v] = c.ownCapture(ref, transferPurpose{kind: moveTaskCapture}, s.Pos)
 		c.st.receipts(ref)
 		for location, receipts := range c.st.taskReceipts {
@@ -138,7 +142,9 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 			}
 		}
 	}
-	c.checkTaskType(ctx.want, ctx.want.String(), "devolver", s.Pos)
+	if !s.Fiber {
+		c.checkTaskType(ctx.want, ctx.want.String(), "devolver", s.Pos)
+	}
 	return out
 }
 
@@ -250,7 +256,9 @@ func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.T
 		return bad
 	}
 	c.observeTaskArgument(x, call.Pos, true)
-	return &ir.TaskCombine{X: c.consume(x, transferPurpose{kind: moveCombine, name: sel.Name}, call.Pos), Name: sel.Name, T: ir.AsyncOf(method.result(a.Elem))}
+	out := &ir.TaskCombine{X: c.consume(x, transferPurpose{kind: moveCombine, name: sel.Name}, call.Pos), Name: sel.Name, T: ir.AsyncOf(method.result(a.Elem))}
+	c.taskPositions[out] = call.Pos
+	return out
 }
 
 // Legacy restrictions of Rust adapters and ref storage, not Zerulean task boundaries.

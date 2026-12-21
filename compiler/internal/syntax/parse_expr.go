@@ -294,9 +294,9 @@ func (ps *parser) primary() Expr {
 			s.Body = &Block{Pos: x.ExprPos(), End: x.ExprPos(), Stmts: []Stmt{&ExprStmt{Pos: x.ExprPos(), X: x}}}
 		}
 		return s
-	case ASYNC, THREAD:
+	case ASYNC, FIBER, THREAD:
 		ps.next()
-		task := &TaskExpr{Pos: t.Pos, Thread: t.Kind == THREAD, Label: t.Label}
+		task := &TaskExpr{Pos: t.Pos, Thread: t.Kind == THREAD, Fiber: t.Kind == FIBER, Label: t.Label}
 		if ps.at(LPAREN) {
 			ps.next()
 			if !ps.at(RPAREN) {
@@ -307,11 +307,7 @@ func (ps *parser) primary() Expr {
 		task.Type = ps.blockType()
 		switch ps.tok().Kind {
 		case ARROW:
-			if task.Thread {
-				ps.noBehaviorArrow("thread")
-			} else {
-				ps.noBehaviorArrow("async")
-			}
+			ps.noBehaviorArrow(t.Text)
 			task.Body = ps.branchBlock()
 		case DEFER:
 			task.Body = &Block{Pos: t.Pos, End: t.Pos, Stmts: []Stmt{ps.stmt()}}
@@ -323,12 +319,12 @@ func (ps *parser) primary() Expr {
 			task.Target = ps.switchExpr()
 		case FOR:
 			task.Target = ps.forStmt()
-		case CHECKED, UNSAFE, HASH, ASYNC, THREAD, LOCK:
+		case CHECKED, UNSAFE, HASH, ASYNC, FIBER, THREAD, LOCK:
 			task.Value = ps.primary()
 		default:
 			call, ok := ps.postfix(ps.primary()).(*Call)
 			if !ok {
-				ps.fail(t.Pos, "async y thread necesitan un bloque o una llamada")
+				ps.fail(t.Pos, "async, fiber y thread necesitan un bloque o una llamada")
 			}
 			task.Call = call
 			task.Rescue = ps.rescue()

@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -19,6 +20,11 @@ func runTaskRuntimeSource(t *testing.T, runtime, source string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return runTaskRuntimeBinary(t, runtime, bin)
+}
+
+func runTaskRuntimeBinary(t *testing.T, runtime, bin string) string {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	cmd := mustRunner(t).ExecCmd(ctx, nil, bin)
@@ -48,6 +54,11 @@ func TestTaskAndYieldRuntimes(t *testing.T) {
 			"concurrency/atomic_wait",
 			"concurrency/atomic_wake",
 			"concurrency/atomic_wake_all",
+			"concurrency/fiber",
+			"concurrency/fiber_sglthrd",
+			"concurrency/fiber_from_async",
+			"concurrency/fiber_thread_outlives",
+			"concurrency/local_affinity",
 			"concurrency/local",
 			"concurrency/local_replaced",
 			"concurrency/task_transfer",
@@ -94,6 +105,76 @@ main() {
 	taskRuntimes(t, func(t *testing.T, runtime string) {
 		if got := runTaskRuntimeSource(t, runtime, source); got != "1\nlimpio\ngenerador\n" {
 			t.Fatalf("stdout=%q", got)
+		}
+	})
+}
+
+func TestFiberThreadAffinity(t *testing.T) {
+	const source = `import { Time } from "zr:time"
+stamp() {}
+launch(): Async<i32> {
+  stamp()
+  return fiber {
+    stamp()
+    for i in 0..64 {
+      Async:sleep(Time:asMs(1)).wait()
+      stamp()
+    }
+    return 42
+  }
+}
+check(t: *Async<i32>) {
+  n, err := t.wait()
+  if err != nil { raise err }
+  if n != 42 { raise "resultado inesperado" }
+}
+main() {
+  check(launch())
+  dedicated := thread launch()
+  a, ea := dedicated.wait()
+  if ea != nil { raise ea }
+  check(a)
+  pooled := async launch()
+  b, eb := pooled.wait()
+  if eb != nil { raise eb }
+  check(b)
+}`
+	taskRuntimes(t, func(t *testing.T, runtime string) {
+		emission, err := compileSource("affinity.zr", source, Options{Runtime: runtime})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// La identidad de un hilo no está expuesta en zerulean. Instrumentar solo
+		// esta función conserva las llamadas y suspensiones del programa real.
+		const stamp = "fn stamp() {"
+		if strings.Count(emission.Code, stamp) != 1 {
+			t.Fatal("no se encontró stamp() en el Rust generado")
+		}
+		emission.Code = strings.Replace(emission.Code, stamp, stamp+` println!("{:?}", ::std::thread::current().id());`, 1)
+		runner := mustRunner(t)
+		dir, err := runner.BuildDir(filepath.Join(sharedTempDir(t), "affinity.zr"), "affinity")
+		if err != nil {
+			t.Fatal(err)
+		}
+		toml := (&projectConfig{}).manifest("affinity", manifestNeeds{tokio: emission.NeedsTokio})
+		if err := writeCargoProject(runner, dir, toml, VendorDirectory(), emission); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := runner.CargoCmd(dir, nil, "build", "--offline", "-q").CombinedOutput(); err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		ids := strings.Fields(runTaskRuntimeBinary(t, runtime, filepath.Join(dir, "target", "debug", "affinity")))
+		const samples = 2 + 64 // lanzamiento, primer turno y cada reanudación
+		if len(ids) != 3*samples {
+			t.Fatalf("se recibieron %d identificadores, se esperaban %d", len(ids), 3*samples)
+		}
+		for i, origin := range []string{"main", "thread", "async"} {
+			group := ids[i*samples : (i+1)*samples]
+			for j, id := range group {
+				if id != group[0] {
+					t.Fatalf("%s, muestra %d: hilo %s, se esperaba %s", origin, j, id, group[0])
+				}
+			}
 		}
 	})
 }

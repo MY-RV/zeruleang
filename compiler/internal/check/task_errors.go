@@ -9,15 +9,15 @@ import (
 
 const taskResultError = "error de Result"
 
-func (s *taskLocalSources) raised(body any, call *taskLocalCall) *taskLocal {
-	return s.raiseOrigins(body, call, func(value ir.Expr, frame *taskLocalCall) *taskLocal {
+func (s *threadBoundSources) raised(body any, call *threadBoundCall) *threadBound {
+	return s.raiseOrigins(body, call, func(value ir.Expr, frame *threadBoundCall) *threadBound {
 		return s.value(value, nil, nil, frame)
 	})
 }
 
-func (s *taskLocalSources) raiseOrigins(body any, call *taskLocalCall, find taskLocalOrigin) *taskLocal {
-	var found *taskLocal
-	called := func(fn *ir.Func, frame *taskLocalCall) *taskLocal {
+func (s *threadBoundSources) raiseOrigins(body any, call *threadBoundCall, find threadBoundOrigin) *threadBound {
+	var found *threadBound
+	called := func(fn *ir.Func, frame *threadBoundCall) *threadBound {
 		return s.callRaise(fn, frame, find)
 	}
 	ir.Walk(body, func(node any) bool {
@@ -63,8 +63,8 @@ func (s *taskLocalSources) raiseOrigins(body any, call *taskLocalCall, find task
 	return found
 }
 
-func (s *taskLocalSources) callRaise(fn *ir.Func, frame *taskLocalCall, find taskLocalOrigin) *taskLocal {
-	visit := taskLocalVisit{node: fn}
+func (s *threadBoundSources) callRaise(fn *ir.Func, frame *threadBoundCall, find threadBoundOrigin) *threadBound {
+	visit := threadBoundVisit{node: fn}
 	if fn.Body == nil || s.active[visit] {
 		return nil
 	}
@@ -73,13 +73,13 @@ func (s *taskLocalSources) callRaise(fn *ir.Func, frame *taskLocalCall, find tas
 	return s.raiseOrigins(fn.Body, frame, find)
 }
 
-func (s *taskLocalSources) cleanupRaise(body *ir.Block, call *taskLocalCall, find taskLocalOrigin) *taskLocal {
-	return s.cleanupTargets(body, call, func(fn *ir.Func) *taskLocal {
+func (s *threadBoundSources) cleanupRaise(body *ir.Block, call *threadBoundCall, find threadBoundOrigin) *threadBound {
+	return s.cleanupTargets(body, call, func(fn *ir.Func) *threadBound {
 		return s.callRaise(fn, call, find)
 	})
 }
 
-func (s *taskLocalSources) cleanupTargets(body *ir.Block, call *taskLocalCall, visit func(*ir.Func) *taskLocal) *taskLocal {
+func (s *threadBoundSources) cleanupTargets(body *ir.Block, call *threadBoundCall, visit func(*ir.Func) *threadBound) *threadBound {
 	for _, site := range s.cleanups[body] {
 		if site.fn != nil {
 			if found := visit(site.fn); found != nil {
@@ -106,7 +106,7 @@ func (s *taskLocalSources) cleanupTargets(body *ir.Block, call *taskLocalCall, v
 	return nil
 }
 
-func (s *taskLocalSources) erasedCleanups(typ ir.Type, visit func(*ir.Func) *taskLocal, seen map[ir.Type]bool) *taskLocal {
+func (s *threadBoundSources) erasedCleanups(typ ir.Type, visit func(*ir.Func) *threadBound, seen map[ir.Type]bool) *threadBound {
 	if typ == nil || seen[typ] {
 		return nil
 	}
@@ -130,12 +130,12 @@ func (s *taskLocalSources) erasedCleanups(typ ir.Type, visit func(*ir.Func) *tas
 	return nil
 }
 
-func (s *taskLocalSources) cursorRaise(cursor ir.Expr, next *ir.Func, call *taskLocalCall, find taskLocalOrigin) *taskLocal {
+func (s *threadBoundSources) cursorRaise(cursor ir.Expr, next *ir.Func, call *threadBoundCall, find threadBoundOrigin) *threadBound {
 	if cursor == nil {
 		return nil
 	}
 	if ir.LazyCursorElem(cursor.Type()) != nil {
-		return s.trace(cursor, nil, nil, call, func(origin ir.Expr, frame *taskLocalCall) *taskLocal {
+		return s.trace(cursor, nil, nil, call, func(origin ir.Expr, frame *threadBoundCall) *threadBound {
 			if gen, ok := origin.(*ir.Generator); ok {
 				return s.raiseOrigins(gen.Body, frame, find)
 			}
@@ -143,22 +143,22 @@ func (s *taskLocalSources) cursorRaise(cursor ir.Expr, next *ir.Func, call *task
 		})
 	}
 	if next != nil {
-		return s.callTargets(&ir.Call{Func: next, Receiver: cursor}, call, func(fn *ir.Func, frame *taskLocalCall) *taskLocal {
+		return s.callTargets(&ir.Call{Func: next, Receiver: cursor}, call, func(fn *ir.Func, frame *threadBoundCall) *threadBound {
 			return s.callRaise(fn, frame, find)
 		})
 	}
 	return nil
 }
 
-func (s *taskLocalSources) untilRaise(task *ir.TaskUntil, call *taskLocalCall, find taskLocalOrigin) *taskLocal {
-	return s.invokeTargets(&ir.Invoke{Fun: task.Condition}, call, func(fn *ir.Func, frame *taskLocalCall) *taskLocal {
+func (s *threadBoundSources) untilRaise(task *ir.TaskUntil, call *threadBoundCall, find threadBoundOrigin) *threadBound {
+	return s.invokeTargets(&ir.Invoke{Fun: task.Condition}, call, func(fn *ir.Func, frame *threadBoundCall) *threadBound {
 		return s.callRaise(fn, frame, find)
 	})
 }
 
 // A rescue parameter refers to failures of its protected body. Its own
 // handler is outside that protection and can raise one of those failures.
-func (s *taskLocalSources) rescued(body any, call *taskLocalCall, find taskLocalOrigin) *taskLocal {
+func (s *threadBoundSources) rescued(body any, call *threadBoundCall, find threadBoundOrigin) *threadBound {
 	switch body := body.(type) {
 	case *ir.Block:
 		if found := s.raiseOrigins(body.Stmts, call, find); found != nil {
@@ -179,8 +179,8 @@ func (s *taskLocalSources) rescued(body any, call *taskLocalCall, find taskLocal
 	return nil
 }
 
-func (s *taskLocalSources) errorOrigin(at, path []string, selectOrigin taskLocalOrigin) taskLocalOrigin {
-	return func(value ir.Expr, frame *taskLocalCall) *taskLocal {
+func (s *threadBoundSources) errorOrigin(at, path []string, selectOrigin threadBoundOrigin) threadBoundOrigin {
+	return func(value ir.Expr, frame *threadBoundCall) *threadBound {
 		if found := s.trace(value, at, path, frame, selectOrigin); found != nil {
 			found.hidden = true
 			return found
@@ -189,7 +189,7 @@ func (s *taskLocalSources) errorOrigin(at, path []string, selectOrigin taskLocal
 	}
 }
 
-func (s *taskLocalSources) resultError(body *ir.Block, at, path []string, call *taskLocalCall, selectOrigin taskLocalOrigin) *taskLocal {
+func (s *threadBoundSources) resultError(body *ir.Block, at, path []string, call *threadBoundCall, selectOrigin threadBoundOrigin) *threadBound {
 	switch {
 	case len(at) == 0 && selectOrigin == nil:
 		return s.raiseOrigins(body, call, s.errorOrigin(nil, append(path, taskResultError), nil))
@@ -199,7 +199,7 @@ func (s *taskLocalSources) resultError(body *ir.Block, at, path []string, call *
 	return nil
 }
 
-func (s *taskLocalSources) openedError(open *ir.ResultOpen, at, path []string, call *taskLocalCall, selectOrigin taskLocalOrigin) *taskLocal {
+func (s *threadBoundSources) openedError(open *ir.ResultOpen, at, path []string, call *threadBoundCall, selectOrigin threadBoundOrigin) *threadBound {
 	if len(open.Paths) != 0 {
 		part := tupleTaskPart(len(open.Paths))
 		switch {

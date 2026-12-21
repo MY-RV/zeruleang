@@ -441,6 +441,11 @@ func (c *checker) bindViewResult(v *ir.Var, b *ir.BorrowResult, loans []loan, po
 		}
 	}
 	v.IsView = true
+	for _, l := range loans {
+		if l.v != nil && l.v != v && !slices.Contains(v.ViewOwners, l.v) {
+			v.ViewOwners = append(v.ViewOwners, l.v)
+		}
+	}
 	v.MutableView = b.Mutable
 	v.MixedView = v.MixedView || b.Mixed
 	c.st.viewLoans[v] = loans

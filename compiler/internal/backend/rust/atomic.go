@@ -30,6 +30,11 @@ func (e *emitter) atomicCall(x *ir.AtomicCall, c ctx) string {
 		args = append(args, "::std::sync::atomic::Ordering::"+atomicOrders[x.Order])
 		if name == "waitWhileEq" {
 			name = "wait_while_eq"
+			if x.Blocking && e.usesFibers {
+				// main y thread pueden necesitar a una fibra de su propia cola.
+				future := recv + ".wait_while_eq_async(" + strings.Join(args, ", ") + ")"
+				return e.valueAdapt("crate::zr_rt::execute("+future+")", x.T, c)
+			}
 			if !x.Blocking {
 				// En una función compartida el ejecutor decide si se aparca
 				// el hilo del llamador o se suspende la tarea.

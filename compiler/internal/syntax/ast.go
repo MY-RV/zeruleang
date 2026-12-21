@@ -620,6 +620,7 @@ type TaskExpr struct {
 	Rescue  *Rescue
 	Pos     Pos
 	Thread  bool
+	Fiber   bool
 	Label   string
 	Options Expr
 	Body    *Block

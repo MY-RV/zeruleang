@@ -203,7 +203,7 @@
     "labels": {
       "patterns": [
         {
-          "match": "\\b(for|break|continue|return|match|if|lock|async|thread|checked)(#[A-Za-z_][A-Za-z0-9_]*)",
+          "match": "\\b(for|break|continue|return|match|if|lock|async|fiber|thread|checked)(#[A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
             "1": {
               "name": "keyword.control.zr"
@@ -214,7 +214,7 @@
           }
         },
         {
-          "match": "\\b(for|break|continue|return|match|if|lock|async|thread|checked)(#)",
+          "match": "\\b(for|break|continue|return|match|if|lock|async|fiber|thread|checked)(#)",
           "captures": {
             "1": {
               "name": "keyword.control.zr"
@@ -230,7 +230,7 @@
       "patterns": [
         {
           "name": "keyword.control.zr",
-          "match": "\\b(if|elif|else|for|in|match|return|break|continue|raise|rescue|defer|yield|select|await|async|thread|checked|lock|unsafe)\\b"
+          "match": "\\b(if|elif|else|for|in|match|return|break|continue|raise|rescue|defer|yield|select|await|async|fiber|thread|checked|lock|unsafe)\\b"
         },
         {
           "name": "keyword.control.import.zr",

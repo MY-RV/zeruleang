@@ -1,8 +1,8 @@
-#[local]
+#[sglthrd]
 struct Local { value: i32 }
 struct Handler { read: () => i32 }
 
-#[local]
+#[sglthrd]
 struct LocalFailure: Error { value: i32 }
 pub LocalFailure.errmsg(): text => "local {value}"
 

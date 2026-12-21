@@ -1,4 +1,4 @@
-#[local]
+#[sglthrd]
 struct LocalFailure: Error {}
 pub LocalFailure.errmsg(): text => "local"
 
@@ -10,22 +10,22 @@ Guard.[dispose]() { fail() }
 drop<T>(value: *T) {}
 
 main() {
-  rethrown := async { fail() } rescue(err) { raise err } // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[local]
+  rethrown := async { fail() } rescue(err) { raise err } // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
   rethrown.wait()
 
-  until := Async:until(() => { fail(); return true }) // ERROR: devolver el error de Async:until: implementación de Error llega al tipo LocalFailure marcado #[local]
+  until := Async:until(() => { fail(); return true }) // ERROR: devolver el error de Async:until: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
   until.wait()
 
   _, opened := checked { fail(); return 1 }
   if opened != nil {
-    afterChecked := thread opened.errmsg() // ERROR: trasladar opened: valor opcional → implementación de Error llega al tipo LocalFailure marcado #[local]
+    afterChecked := thread opened.errmsg() // ERROR: trasladar opened: valor opcional → implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
     afterChecked.wait()
   }
 
-  consumes := thread { for n in seq() { stdo.line(n) } } // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[local]
+  consumes := thread { for n in seq() { stdo.line(n) } } // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
   consumes.wait()
 
-  cleanup := thread { obj := Guard {} } // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[local]
+  cleanup := thread { obj := Guard {} } // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
   cleanup.wait()
 
   { drop(Guard {}) } rescue(err) { stdo.line(err.errmsg()) }

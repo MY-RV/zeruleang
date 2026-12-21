@@ -31,6 +31,7 @@ func (c *checker) disposeReceiver(x ir.Expr, pos syntax.Pos, deferred bool) ir.E
 // Record possible implicit cleanups now, and check their effects after the
 // whole-program wait analysis has resolved calls (including callbacks).
 type cleanupSite struct {
+	exitVar   *ir.Var
 	fn        *ir.Func
 	erased    ir.Type
 	pos       syntax.Pos
@@ -148,6 +149,9 @@ func (c *checker) recordPlaceCleanup(t ir.Type, pos syntax.Pos, place fieldPlace
 	}
 	active := map[ir.Type]bool{}
 	site := cleanupSite{pos: pos, block: c.cleanupBlock, owner: c.fn}
+	if exiting {
+		site.exitVar = place.v
+	}
 	remember := func(fn *ir.Func, erased ir.Type) {
 		site.fn, site.erased = fn, erased
 		c.autoCleanups[site] = true

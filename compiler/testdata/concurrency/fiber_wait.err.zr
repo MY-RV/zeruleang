@@ -1,0 +1,121 @@
+import { Time } from "zr:time"
+import { Atomic } from "zr:sync"
+
+#[sglthrd]
+struct Token { n: i32 }
+struct Wrapper { item: Token }
+#[sglthrd]
+struct Label { value: text }
+Label.view(): &text => this.value
+readText(s: text, n: i32): i32 { stdo.line(s); return n }
+interface Readable { read(): i32 }
+Token.read(): i32 => n
+
+make(): Token => Token { n: 1 }
+pause(): i32 {
+  Async:sleep(Time:asMs(1)).wait()
+  return 2
+}
+borrow(token: Token): i32 {
+  pause()
+  return token.n
+}
+owned(token: *Token): i32 {
+  pause()
+  return token.n
+}
+retain<T>(token: T): i32 {
+  pause()
+  _ := token
+  return 1
+}
+sum(item: Token, n: i32): i32 => item.n + n
+inner(): i32 {
+  local := make()
+  pause()
+  return local.n
+}
+
+main() {
+  a := async { // ERROR: async no puede conservar token durante wait()
+    token := make()
+    Async:sleep(Time:asMs(1)).wait()
+    return token.n
+  }
+  a.wait()
+  b := async { // ERROR: async no puede conservar loan durante borrow()
+    loan := make()
+    return borrow(loan)
+  }
+  b.wait()
+  c := async { // ERROR: async no puede conservar wrapped durante pause()
+    wrapped := Wrapper { item: make() }
+    pause()
+    return wrapped.item.n
+  }
+  c.wait()
+  d := async sum(make(), pause()) // ERROR: async no puede conservar el temporal de tipo Token durante pause()
+  d.wait()
+  e := async { // ERROR: async no puede conservar saved durante pause()
+    local := make()
+    saved := () => local.read()
+    pause()
+    return saved()
+  }
+  e.wait()
+  f := async { // ERROR: async no puede conservar erased durante pause()
+    erased: Readable = make()
+    pause()
+    return erased.read()
+  }
+  f.wait()
+  g := async retain(make()) // ERROR: async no puede conservar el temporal de tipo Token durante retain()
+  g.wait()
+  h := async inner() // ERROR: async no puede conservar local durante pause()
+  h.wait()
+  i := async { // ERROR: async no puede conservar local durante waitWhileEq()
+    local := make()
+    flag := Atomic<bool>:new(true)
+    flag.waitWhileEq(false)
+    return local.n
+  }
+  i.wait()
+  j := async { // ERROR: async no puede conservar receipt durante wait()
+    receipt := fiber make()
+    receipt.wait()
+  }
+  j.wait()
+  k := async { // ERROR: async no puede conservar view durante pause()
+    label := Label { value: "hola" }
+    view := label.view()
+    pause()
+    stdo.line(view)
+  }
+  k.wait()
+  l := async { // ERROR: async no puede conservar deferred durante pause()
+    { deferred := make(); defer# { stdo.line(deferred.n) } }
+    pause()
+  }
+  l.wait()
+  m := async { // ERROR: async no puede conservar saved durante pause()
+    local := make()
+    saved := () => local.n
+    pause()
+    return saved()
+  }
+  m.wait()
+  o := async { // ERROR: async no puede conservar label durante pause()
+    label := Label { value: "hola" }
+    return readText(label.value, pause())
+  }
+  o.wait()
+  p := async { // ERROR: async no puede conservar local durante map()
+    local := make()
+    xs := [1]
+    ys := xs.map((n) => n + pause())
+    return local.n + ys[0]
+  }
+  p.wait()
+  q := async owned(make()) // ERROR: async no puede conservar token durante pause()
+  q.wait()
+}

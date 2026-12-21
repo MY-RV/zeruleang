@@ -1,0 +1,43 @@
+#[sglthrd]
+struct Token { n: i32 }
+
+interface Readable { read(): i32 }
+Token.read(): i32 => n
+
+#[sglthrd]
+struct Failure: Error {}
+pub Failure.errmsg(): text => "falló"
+
+make(): Token => Token { n: 1 }
+hide(): Readable => make()
+fail() { raise Failure {} }
+
+main() {
+  dato := make()
+  same := fiber dato.read()
+  stdo.line(dato.n) // ERROR: dato ya no tiene valor
+  same.wait()
+
+  a := make()
+  direct := async a.read() // ERROR: trasladar a: el tipo Token está marcado #[sglthrd]
+  direct.wait()
+  b := make()
+  dedicated := thread b.read() // ERROR: trasladar b: el tipo Token está marcado #[sglthrd]
+  dedicated.wait()
+
+  child := fiber make()
+  moved := thread child.wait() // ERROR: trasladar child: resultado de Async llega al tipo Token marcado #[sglthrd]
+  moved.wait()
+
+  erased := fiber hide()
+  other := async erased.wait() // ERROR: trasladar erased: resultado de Async → implementación de Readable llega al tipo Token marcado #[sglthrd]
+  other.wait()
+
+  group := Async:all([fiber hide()])
+  all := thread group.wait() // ERROR: trasladar group: elemento del array → resultado de Async → implementación de Readable llega al tipo Token marcado #[sglthrd]
+  all.wait()
+
+  failed := fiber fail()
+  outside := thread failed.wait() // ERROR: trasladar failed: error de Result → implementación de Error llega al tipo Failure marcado #[sglthrd]
+  outside.wait()
+}

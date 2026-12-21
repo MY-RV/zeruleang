@@ -177,6 +177,10 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 		e.deferredOrigin = arrowOrigin
 	}
 	sendFuture := a.Awaitable && a.AwaitableSend
+	if sendFuture && e.inFiber {
+		e.inFiber = false
+		defer func() { e.inFiber = true }()
+	}
 	var sendValues []string
 	if sendFuture {
 		for _, capture := range a.Captures {

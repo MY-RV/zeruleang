@@ -1,0 +1,56 @@
+import { Atomic } from "zr:sync"
+
+#[sglthrd]
+struct Dato { n: i32 }
+
+main() {
+  turno := Atomic<bool>:new(false)
+  p := @turno
+  q := clone p
+  uno := Dato { n: 1 }
+  dos := Dato { n: 2 }
+  a := fiber {
+    stdo.line(uno.n)
+    unsafe { p@.waitWhileEq(false) }
+    stdo.line(uno.n)
+    return uno
+  }
+  b := fiber {
+    stdo.line(dos.n)
+    unsafe {
+      q@.set(true)
+      q@.wakeAll()
+    }
+    return dos
+  }
+  turno.waitWhileEq(false)
+  datos, e := Async:all([a, b]).wait()
+  if e != nil { raise e }
+  stdo.line(datos[0].n + datos[1].n)
+
+  primero, errorCarrera := Async:race([fiber { return Dato { n: 4 } }, fiber { return Dato { n: 5 } }]).wait()
+  if errorCarrera != nil { raise errorCarrera }
+  stdo.line(primero.n)
+  mala: Async<Dato> = fiber { raise "falló" }
+  bueno, errorAlguna := Async:any([mala, fiber { return Dato { n: 6 } }]).wait()
+  if errorAlguna != nil { raise errorAlguna }
+  stdo.line(bueno.n)
+  resultados, errorTodos := Async:allSettled([fiber { return Dato { n: 7 } }]).wait()
+  if errorTodos != nil { raise errorTodos }
+  for resultado in resultados {
+    valor, errorValor := clone resultado
+    if errorValor != nil { raise errorValor }
+    stdo.line(valor.n)
+  }
+
+  hilo := thread {
+    propio := Dato { n: 40 }
+    hija := fiber { return 2 }
+    n, err := hija.wait()
+    if err != nil { raise err }
+    return propio.n + n
+  }
+  total, eh := hilo.wait()
+  if eh != nil { raise eh }
+  stdo.line(total)
+}

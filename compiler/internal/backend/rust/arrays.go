@@ -337,7 +337,7 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 		comparison := e.expr(&ir.Binary{Op: "==", X: ref, Y: &ir.VarRef{Var: target}, T: ir.Bool, Protocol: x.Equality}, natural)
 		b.WriteString("if " + comparison + " { " + result + " = true; break; } ")
 	case "map", "filter":
-		invoke := e.iterableInvoke(x.Arg, arg, ref)
+		invoke := e.iterableInvoke(x.Arg, arg, ref, e.inFiber && e.async && e.generatorSink == "")
 		if x.Name == "map" {
 			b.WriteString(result + ".push(" + invoke + "); ")
 		} else {
@@ -378,11 +378,11 @@ func (e *emitter) iterableCallback(arg ir.Expr) string {
 	return e.argument(arg, &ir.Var{Type: ft, Mode: mode})
 }
 
-func (e *emitter) iterableInvoke(callback ir.Expr, name string, elem ir.Expr) string {
+func (e *emitter) iterableInvoke(callback ir.Expr, name string, elem ir.Expr, suspend bool) string {
 	ft := callback.Type().(*ir.Function)
 	arg := e.argument(elem, ft.Params[0])
 	if ir.AwaitableValue(callback) {
-		return e.awaitableInvoke(name, []string{arg}, ft.Mode, false, false)
+		return e.awaitableInvoke(name, []string{arg}, ft.Mode, false, suspend)
 	}
 	return "(" + name + ")(" + arg + ")"
 }
@@ -393,7 +393,7 @@ func (e *emitter) fixedArrayMap(x *ir.IterableCall, c ctx) string {
 	v := &ir.Var{Name: item, Type: x.Elem, Borrowed: true}
 	_, v.Generic = x.Elem.(*ir.TypeParam)
 	receiver, callback := e.iterableArrayView(x.X), e.iterableCallback(x.Arg)
-	invoke := e.iterableInvoke(x.Arg, arg, &ir.VarRef{Var: v})
+	invoke := e.iterableInvoke(x.Arg, arg, &ir.VarRef{Var: v}, false)
 	ft := x.Arg.Type().(*ir.Function)
 	invoke = e.adaptBorrowedResult(invoke, target.Elem, ft.ReturnBorrow, nil)
 	code := "{ let " + source + " = " + receiver + "; " +

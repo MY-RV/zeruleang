@@ -22,6 +22,7 @@ type Task struct {
 	Direct        *Func
 	T             *Async
 	Thread        bool
+	Fiber         bool
 	Body          *Block
 	Label         string
 	Captures      []*Var
@@ -46,9 +47,10 @@ func RepeatableTaskResult(t Type) bool {
 }
 
 type TaskCombine struct {
-	X    Expr
-	Name string
-	T    *Async
+	ThreadBound bool
+	X           Expr
+	Name        string
+	T           *Async
 }
 
 func (e *TaskCombine) Type() Type { return e.T }

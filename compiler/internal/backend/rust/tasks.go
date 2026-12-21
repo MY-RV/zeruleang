@@ -38,6 +38,8 @@ func (e *emitter) taskExpr(task *ir.Task) string {
 		launch := "launch_task!"
 		if task.Thread {
 			launch = "thread"
+		} else if task.Fiber {
+			launch = "fiber"
 		}
 		e.line("crate::%s::%s(move || async move {", e.runtime, launch)
 		e.ind++
@@ -49,7 +51,10 @@ func (e *emitter) taskExpr(task *ir.Task) string {
 		e.deferredOrigin = ""
 		defer func() { e.deferredOrigin = priorDeferred }()
 		e.catches, e.checked, e.async, e.generatorSink = nil, "", true, ""
+		wasFiber := e.inFiber
+		e.inFiber = task.Fiber
 		e.rescueValue(task.Body, task.T.Elem, task.Label)
+		e.inFiber = wasFiber
 		e.catches, e.checked, e.async, e.generatorSink = catches, checked, async, sink
 		e.sharedLocks = oldLocks
 		e.ind--
@@ -61,7 +66,25 @@ func (e *emitter) taskExpr(task *ir.Task) string {
 }
 
 func (e *emitter) taskSupport() {
-	code := taskRuntime
+	localJobs, localStep := localJobsRuntime, localWorkerStep
+	canRetire, drain, stop, leave, park := "", "", "", "", "::std::thread::park();"
+	combiners := taskCombiners("", "Send + ", "spawn")
+	if e.usesFibers {
+		localJobs, localStep = fiberJobsRuntime, fiberWorkerStep
+		canRetire = " && !has_local()"
+		drain = " drain_local();"
+		// Pending fibers are cut off with main, without running their cleanups.
+		forget := "LOCAL.with(|slot| ::std::mem::forget(slot.take()));"
+		stop, leave = "\n    "+forget, "\n            "+forget
+		park = "drive_local();"
+		if e.usesBoundCombiners {
+			combiners += "\n" + taskCombiners("local_", "", "fiber")
+		}
+	}
+	code := strings.NewReplacer(
+		"$LOCAL_JOBS", localJobs, "$LOCAL_STEP", localStep, "$CAN_RETIRE", canRetire,
+		"$DRAIN", drain, "$STOP", stop, "$LEAVE", leave, "$PARK", park, "$COMBINERS", combiners,
+	).Replace(taskRuntime)
 	code = strings.ReplaceAll(code, "$ERROR", "super::"+e.errorType)
 	finishedField, finishedInit, finishedAssign := "", "", ""
 	if e.usesTimedWait {
@@ -105,6 +128,209 @@ func (e *emitter) runtimeLines(code string) {
 		}
 	}
 }
+
+func taskCombiners(prefix, send, spawn string) string {
+	return strings.NewReplacer("$PREFIX", prefix, "$SEND", send, "$SPAWN", spawn).Replace(taskCombinerRuntime)
+}
+
+const taskCombinerRuntime = `pub(super) fn $PREFIXall<T: $SEND'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<T>> {
+    for t in &tasks { t.state.lock().unwrap().observed = true; }
+    $SPAWN(move || async move {
+        let failure = ::std::future::poll_fn(|cx| {
+            let epoch = FINISHED.load(Ordering::SeqCst);
+            let mut pending = false;
+            let mut failure = None;
+            for task in &tasks {
+                let mut s = task.state.lock().unwrap();
+                match &s.value {
+                    Some(Err(error)) => {
+                        if failure.as_ref().map_or(true, |(order, _)| s.order < *order) { failure = Some((s.order, error.clone())); }
+                    }
+                    Some(Ok(_)) => {},
+                    None => { pending = true; listen(&mut s, cx); }
+                }
+            }
+            if scan_changed(epoch, cx) { return Poll::Pending; }
+            if failure.is_some() || !pending { Poll::Ready(failure) } else { Poll::Pending }
+        }).await;
+        if let Some((_, error)) = failure { raise(error); }
+        let mut values = Vec::with_capacity(tasks.len());
+        for task in tasks { values.push(task.poll_result(extract).await.unwrap_or_else(|error| raise(error))); }
+        values
+    })
+}
+pub(super) fn $PREFIXallSettled<T: $SEND'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<Result<T, $ERROR>>> {
+    for task in &tasks { task.state.lock().unwrap().observed = true; }
+    $SPAWN(move || async move {
+        let mut values = Vec::with_capacity(tasks.len());
+        for task in tasks { values.push(task.poll_result(extract).await); }
+        values
+    })
+}
+pub(super) fn $PREFIXrace<T: $SEND'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
+    for t in &tasks { t.state.lock().unwrap().observed = true; }
+    $SPAWN(move || async move {
+        let winner = ::std::future::poll_fn(|cx| {
+            let epoch = FINISHED.load(Ordering::SeqCst);
+            let mut winner = None;
+            for (index, task) in tasks.iter().enumerate() {
+                let mut s = task.state.lock().unwrap();
+                if s.value.is_some() {
+                    if winner.map_or(true, |(_, order)| s.order < order) { winner = Some((index, s.order)); }
+                } else { listen(&mut s, cx); }
+            }
+            if scan_changed(epoch, cx) { return Poll::Pending; }
+            match winner { Some((index, _)) => Poll::Ready(index), None => Poll::Pending }
+        }).await;
+        tasks.into_iter().nth(winner).unwrap().poll_result(extract).await.unwrap_or_else(|error| raise(error))
+    })
+}
+pub(super) fn $PREFIXany<T: $SEND'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
+    for task in &tasks { task.state.lock().unwrap().observed = true; }
+    $SPAWN(move || async move {
+        let winner = ::std::future::poll_fn(|cx| {
+            let epoch = FINISHED.load(Ordering::SeqCst);
+            let mut winner = None;
+            let mut last_error = None;
+            let mut pending = false;
+            for (index, task) in tasks.iter().enumerate() {
+                let mut state = task.state.lock().unwrap();
+                match &state.value {
+                    Some(Ok(_)) => if winner.map_or(true, |(_, order)| state.order < order) { winner = Some((index, state.order)); },
+                    Some(Err(error)) => if last_error.as_ref().map_or(true, |(order, _)| state.order > *order) { last_error = Some((state.order, error.clone())); },
+                    None => { pending = true; listen(&mut state, cx); }
+                }
+            }
+            if scan_changed(epoch, cx) { return Poll::Pending; }
+            if let Some((index, _)) = winner { Poll::Ready(Ok(index)) }
+            else if pending { Poll::Pending }
+            else { Poll::Ready(Err(last_error.map_or_else(|| $ERROR::from("Async:any necesita al menos una tarea".to_owned()), |(_, error)| error))) }
+        }).await;
+        match winner {
+            Ok(index) => tasks.into_iter().nth(index).unwrap().poll_result(extract).await.unwrap_or_else(|error| raise(error)),
+            Err(error) => raise(error),
+        }
+    })
+}`
+
+const localWorkerStep = `        let local = if WorkerPool::SYNC_CALLBACKS { None } else { take_local() };
+        let job = work.jobs.pop_front();
+        if local.is_some() || job.is_some() {
+            drop(work);
+            if let Some((future, signal)) = local { poll_local(future, signal); }
+            if let Some(job) = job { job(); }`
+
+const fiberWorkerStep = `        if let Some((future, signal)) = take_local() {
+            // Don't reserve a pool job across a reentrant wait for that job.
+            // Its notification may have chosen this thread, so pass it on.
+            if !work.jobs.is_empty() {
+                if let Some(thread) = work.idle.pop() { thread.unpark(); }
+            }
+            drop(work);
+            poll_local(future, signal);
+            work = WORK.lock().unwrap();
+            if work.jobs.is_empty() { continue; }
+        }
+        if let Some(job) = work.jobs.pop_front() {
+            drop(work);
+            job();`
+
+const localJobsRuntime = `#[derive(Default)]
+struct LocalJobs {
+    next_id: u64,
+    ready: Arc<Mutex<VecDeque<u64>>>,
+    jobs: ::std::collections::HashMap<u64, (LocalFuture, Arc<LocalWake>)>,
+}
+::std::thread_local! { static LOCAL: ::std::cell::RefCell<LocalJobs> = Default::default(); }
+fn start_local(future: LocalFuture) {
+    let signal = LOCAL.with(|slot| {
+        let mut local = slot.borrow_mut();
+        let id = local.next_id;
+        local.next_id += 1;
+        Arc::new(LocalWake { id, thread: ::std::thread::current(), ready: local.ready.clone(), queued: AtomicBool::new(false) })
+    });
+    poll_local(future, signal);
+}
+fn poll_local(mut future: LocalFuture, signal: Arc<LocalWake>) {
+    signal.queued.store(false, Ordering::Release);
+    let waker = Waker::from(signal.clone());
+    if future.as_mut().poll(&mut Context::from_waker(&waker)).is_pending() {
+        LOCAL.with(|slot| slot.borrow_mut().jobs.insert(signal.id, (future, signal)));
+    }
+}
+fn take_local() -> Option<(LocalFuture, Arc<LocalWake>)> {
+    LOCAL.with(|slot| {
+        let mut local = slot.borrow_mut();
+        loop {
+            let id = local.ready.lock().unwrap().pop_front()?;
+            if let Some(job) = local.jobs.remove(&id) { return Some(job); }
+        }
+    })
+}`
+
+const fiberJobsRuntime = `type LocalJob = (LocalFuture, Arc<LocalWake>);
+#[derive(Default)]
+struct LocalJobs {
+    next_id: u64,
+    ready: Arc<Mutex<VecDeque<u64>>>,
+    // None means the future is already on this thread's poll stack.
+    jobs: ::std::collections::HashMap<u64, Option<LocalJob>>,
+}
+::std::thread_local! { static LOCAL: ::std::cell::RefCell<LocalJobs> = Default::default(); }
+pub(super) fn fiber<T: 'static, Fut: Future<Output = T> + 'static>(body: impl FnOnce() -> Fut + 'static) -> Task<T> {
+    let task = receipt();
+    let state = task.state.clone();
+    start_local(Box::pin(async move { complete(state, catch_future(body()).await); }));
+    task
+}
+fn start_local(future: LocalFuture) {
+    LOCAL.with(|slot| {
+        let mut local = slot.borrow_mut();
+        let id = local.next_id;
+        local.next_id += 1;
+        let signal = Arc::new(LocalWake { id, thread: ::std::thread::current(), ready: local.ready.clone(), queued: AtomicBool::new(true) });
+        local.jobs.insert(id, Some((future, signal)));
+        local.ready.lock().unwrap().push_back(id);
+    });
+}
+fn take_local() -> Option<LocalJob> {
+    LOCAL.with(|slot| {
+        let mut local = slot.borrow_mut();
+        let LocalJobs { jobs, ready, .. } = &mut *local;
+        let mut ready = ready.lock().unwrap();
+        for _ in 0..ready.len() {
+            let id = ready.pop_front().unwrap();
+            if let Some(job) = jobs.get_mut(&id) {
+                if job.is_some() { return job.take(); }
+                // A nested execute must leave this wake for the outer poll.
+                ready.push_back(id);
+            }
+        }
+        None
+    })
+}
+fn poll_local(mut future: LocalFuture, signal: Arc<LocalWake>) {
+    signal.queued.store(false, Ordering::Release);
+    let waker = Waker::from(signal.clone());
+    let pending = future.as_mut().poll(&mut Context::from_waker(&waker)).is_pending();
+    LOCAL.with(|slot| {
+        let mut local = slot.borrow_mut();
+        let id = signal.id;
+        if pending {
+            local.jobs.insert(id, Some((future, signal)));
+        } else {
+            local.jobs.remove(&id);
+        }
+    });
+}
+fn has_local() -> bool { LOCAL.with(|slot| !slot.borrow().jobs.is_empty()) }
+fn drive_local() {
+    if let Some((future, signal)) = take_local() { poll_local(future, signal); }
+    else { ::std::thread::park(); }
+}
+fn drain_local() {
+    while has_local() { drive_local(); }
+}`
 
 const taskRuntime = `
 use ::std::collections::VecDeque;
@@ -209,95 +435,17 @@ impl<F: Future> Future for Catch<F> {
         value
     }
 }
-pub(super) fn all<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<T>> {
-    for t in &tasks { t.state.lock().unwrap().observed = true; }
-    spawn(move || async move {
-        let failure = ::std::future::poll_fn(|cx| {
-            let epoch = FINISHED.load(Ordering::SeqCst);
-            let mut pending = false;
-            let mut failure = None;
-            for task in &tasks {
-                let mut s = task.state.lock().unwrap();
-                match &s.value {
-                    Some(Err(error)) => {
-                        if failure.as_ref().map_or(true, |(order, _)| s.order < *order) { failure = Some((s.order, error.clone())); }
-                    }
-                    Some(Ok(_)) => {},
-                    None => { pending = true; listen(&mut s, cx); }
-                }
-            }
-            if scan_changed(epoch, cx) { return Poll::Pending; }
-            if failure.is_some() || !pending { Poll::Ready(failure) } else { Poll::Pending }
-        }).await;
-        if let Some((_, error)) = failure { raise(error); }
-        let mut values = Vec::with_capacity(tasks.len());
-        for task in tasks { values.push(task.poll_result(extract).await.unwrap_or_else(|error| raise(error))); }
-        values
-    })
-}
-pub(super) fn allSettled<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<Result<T, $ERROR>>> {
-    for task in &tasks { task.state.lock().unwrap().observed = true; }
-    spawn(move || async move {
-        let mut values = Vec::with_capacity(tasks.len());
-        for task in tasks { values.push(task.poll_result(extract).await); }
-        values
-    })
-}
-pub(super) fn race<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
-    for t in &tasks { t.state.lock().unwrap().observed = true; }
-    spawn(move || async move {
-        let winner = ::std::future::poll_fn(|cx| {
-            let epoch = FINISHED.load(Ordering::SeqCst);
-            let mut winner = None;
-            for (index, task) in tasks.iter().enumerate() {
-                let mut s = task.state.lock().unwrap();
-                if s.value.is_some() {
-                    if winner.map_or(true, |(_, order)| s.order < order) { winner = Some((index, s.order)); }
-                } else { listen(&mut s, cx); }
-            }
-            if scan_changed(epoch, cx) { return Poll::Pending; }
-            match winner { Some((index, _)) => Poll::Ready(index), None => Poll::Pending }
-        }).await;
-        tasks.into_iter().nth(winner).unwrap().poll_result(extract).await.unwrap_or_else(|error| raise(error))
-    })
-}
-pub(super) fn any<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
-    for task in &tasks { task.state.lock().unwrap().observed = true; }
-    spawn(move || async move {
-        let winner = ::std::future::poll_fn(|cx| {
-            let epoch = FINISHED.load(Ordering::SeqCst);
-            let mut winner = None;
-            let mut last_error = None;
-            let mut pending = false;
-            for (index, task) in tasks.iter().enumerate() {
-                let mut state = task.state.lock().unwrap();
-                match &state.value {
-                    Some(Ok(_)) => if winner.map_or(true, |(_, order)| state.order < order) { winner = Some((index, state.order)); },
-                    Some(Err(error)) => if last_error.as_ref().map_or(true, |(order, _)| state.order > *order) { last_error = Some((state.order, error.clone())); },
-                    None => { pending = true; listen(&mut state, cx); }
-                }
-            }
-            if scan_changed(epoch, cx) { return Poll::Pending; }
-            if let Some((index, _)) = winner { Poll::Ready(Ok(index)) }
-            else if pending { Poll::Pending }
-            else { Poll::Ready(Err(last_error.map_or_else(|| $ERROR::from("Async:any necesita al menos una tarea".to_owned()), |(_, error)| error))) }
-        }).await;
-        match winner {
-            Ok(index) => tasks.into_iter().nth(index).unwrap().poll_result(extract).await.unwrap_or_else(|error| raise(error)),
-            Err(error) => raise(error),
-        }
-    })
-}
+$COMBINERS
 pub(super) fn thread<T, F, Fut>(body: F) -> Task<T>
 where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> {
     let task = receipt();
     let state = task.state.clone();
-    ::std::thread::spawn(move || { complete(state, execute(catch_future(body()))); });
+    ::std::thread::spawn(move || { complete(state, execute(catch_future(body())));$DRAIN });
     task
 }
 pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
     run(|| {});
-    let result = execute(catch_future(main));
+    let result = execute(catch_future(main));$STOP
     if let Err(error) = result {
         eprintln!("limitación: {}", message(error.as_ref()));
         ::std::process::exit(1);
@@ -415,19 +563,14 @@ fn service_queue(replacement: bool) {
     let thread = ::std::thread::current();
     let mut work = WORK.lock().unwrap();
     loop {
-        if STOP_WORKERS.load(Ordering::Acquire) || replacement && work.replacements > work.blocked {
+        if STOP_WORKERS.load(Ordering::Acquire) || replacement && work.replacements > work.blocked$CAN_RETIRE {
             if replacement { work.replacements -= 1; }
             if !work.jobs.is_empty() {
                 if let Some(thread) = work.idle.pop() { thread.unpark(); }
-            }
+            }$LEAVE
             return;
         }
-        let local = if WorkerPool::SYNC_CALLBACKS { None } else { take_local() };
-        let job = work.jobs.pop_front();
-        if local.is_some() || job.is_some() {
-            drop(work);
-            if let Some((future, signal)) = local { poll_local(future, signal); }
-            if let Some(job) = job { job(); }
+$LOCAL_STEP
             work = WORK.lock().unwrap();
         } else {
             work.idle.push(thread.clone());
@@ -478,38 +621,7 @@ impl ::std::task::Wake for LocalWake {
         }
     }
 }
-#[derive(Default)]
-struct LocalJobs {
-    next_id: u64,
-    ready: Arc<Mutex<VecDeque<u64>>>,
-    jobs: ::std::collections::HashMap<u64, (LocalFuture, Arc<LocalWake>)>,
-}
-::std::thread_local! { static LOCAL: ::std::cell::RefCell<LocalJobs> = Default::default(); }
-fn start_local(future: LocalFuture) {
-    let signal = LOCAL.with(|slot| {
-        let mut local = slot.borrow_mut();
-        let id = local.next_id;
-        local.next_id += 1;
-        Arc::new(LocalWake { id, thread: ::std::thread::current(), ready: local.ready.clone(), queued: AtomicBool::new(false) })
-    });
-    poll_local(future, signal);
-}
-fn poll_local(mut future: LocalFuture, signal: Arc<LocalWake>) {
-    signal.queued.store(false, Ordering::Release);
-    let waker = Waker::from(signal.clone());
-    if future.as_mut().poll(&mut Context::from_waker(&waker)).is_pending() {
-        LOCAL.with(|slot| slot.borrow_mut().jobs.insert(signal.id, (future, signal)));
-    }
-}
-fn take_local() -> Option<(LocalFuture, Arc<LocalWake>)> {
-    LOCAL.with(|slot| {
-        let mut local = slot.borrow_mut();
-        loop {
-            let id = local.ready.lock().unwrap().pop_front()?;
-            if let Some(job) = local.jobs.remove(&id) { return Some(job); }
-        }
-    })
-}
+$LOCAL_JOBS
 
 // Select at the concrete launch site, where Rust knows whether the future is
 // Send. By-value method lookup wins over the borrowed fallback for local views.
@@ -562,7 +674,7 @@ pub(super) fn execute<F: Future>(future: F) -> F::Output {
     loop {
         if let Poll::Ready(value) = future.as_mut().poll(&mut cx) { return value; }
         if blocked.is_none() { blocked = BlockedWorker::enter(); }
-        while !signal.ready.swap(false, Ordering::AcqRel) { ::std::thread::park(); }
+        while !signal.ready.swap(false, Ordering::AcqRel) { $PARK }
     }
 }
 `

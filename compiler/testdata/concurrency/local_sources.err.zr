@@ -1,4 +1,4 @@
-#[local]
+#[sglthrd]
 struct Local { n: i32 }
 read(value: Local): i32 => value.n
 struct Handler { f: () => i32 }
@@ -25,26 +25,26 @@ install(target: &Handler) {
 
 main() {
   h := make()
-  a := Async:until(() => h.f() == 7) // ERROR: captura h → captura x llega al tipo Local marcado #[local]
+  a := Async:until(() => h.f() == 7) // ERROR: captura h → captura x llega al tipo Local marcado #[sglthrd]
   a.wait()
 
-  b := thread make() // ERROR: campo f → captura x llega al tipo Local marcado #[local]
+  b := thread make() // ERROR: campo f → captura x llega al tipo Local marcado #[sglthrd]
   b.wait()
 
-  optional := thread { // ERROR: valor opcional → campo f → captura x llega al tipo Local marcado #[local]
+  optional := thread { // ERROR: valor opcional → campo f → captura x llega al tipo Local marcado #[sglthrd]
     available: Factory? = Factory {}
     return available?.build()
   }
   optional.wait()
 
   key := ref(0)
-  fromLock := thread { // ERROR: valor de Result → campo f → captura x llega al tipo Local marcado #[local]
+  fromLock := thread { // ERROR: valor de Result → campo f → captura x llega al tipo Local marcado #[sglthrd]
     return lock(key): Handler { return Factory {}.build() }
   }
   fromLock.wait()
 
   replaced := Handler { f: () => 1 }
   install(replaced)
-  deferred := thread { return replaced.f() } // ERROR: campo f → captura x llega al tipo Local marcado #[local]
+  deferred := thread { return replaced.f() } // ERROR: campo f → captura x llega al tipo Local marcado #[sglthrd]
   deferred.wait()
 }

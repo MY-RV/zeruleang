@@ -209,6 +209,7 @@ func (e *plan) scan(p *ir.Program) {
 			nestedBody(x.Body)
 		case *ir.Task:
 			e.usesAsyncTasks = e.usesAsyncTasks || !x.Thread
+			e.usesFibers = e.usesFibers || x.Fiber
 			for _, v := range x.Captures {
 				variable(v)
 			}
@@ -238,6 +239,7 @@ func (e *plan) scan(p *ir.Program) {
 			expr(x.Condition)
 			expr(x.Timeout)
 		case *ir.TaskCombine:
+			e.usesBoundCombiners = e.usesBoundCombiners || x.ThreadBound
 			expr(x.X)
 		case *ir.Stringify:
 			call(x.Method)

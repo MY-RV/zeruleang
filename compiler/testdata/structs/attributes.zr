@@ -1,7 +1,7 @@
 #[layout("c")]
 struct Punto { x: i32, y: i32 }
 
-#[local]
+#[sglthrd]
 #[layout("c")]
 struct Contador { n: i32 }
 

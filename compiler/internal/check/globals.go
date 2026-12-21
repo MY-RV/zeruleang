@@ -45,7 +45,7 @@ func (c *checker) checkGlobals(shared map[*ir.Var]bool) {
 
 // Reutiliza los orígenes de valores de las tareas. Una flecha guardada
 // ejecuta su cuerpo al invocarse, no en el lugar donde se construye.
-func (s *taskLocalSources) sharedGlobals(p *ir.Program) map[*ir.Var]bool {
+func (s *threadBoundSources) sharedGlobals(p *ir.Program) map[*ir.Var]bool {
 	shared := map[*ir.Var]bool{}
 	mark := func(v *ir.Var) {
 		if v != nil && v.Global != nil {
@@ -55,8 +55,8 @@ func (s *taskLocalSources) sharedGlobals(p *ir.Program) map[*ir.Var]bool {
 	unknown, unknownPointer := false, false
 	active := map[*ir.Func]bool{}
 	merged := map[*ir.Func]bool{}
-	var scan func(any, *taskLocalCall)
-	visit := func(fn *ir.Func, frame *taskLocalCall) {
+	var scan func(any, *threadBoundCall)
+	visit := func(fn *ir.Func, frame *threadBoundCall) {
 		if fn == nil {
 			return
 		}
@@ -82,22 +82,22 @@ func (s *taskLocalSources) sharedGlobals(p *ir.Program) map[*ir.Var]bool {
 		scan(fn.Body, frame)
 		delete(active, fn)
 	}
-	follow := func(expr ir.Expr, call *taskLocalCall) {
+	follow := func(expr ir.Expr, call *threadBoundCall) {
 		// Termina la consulta antes de explorar los destinos para que las
 		// marcas temporales de trace no oculten capturas de otra llamada.
 		type target struct {
 			fn    *ir.Func
-			frame *taskLocalCall
+			frame *threadBoundCall
 		}
 		var targets []target
-		add := func(fn *ir.Func, frame *taskLocalCall) *taskLocal {
+		add := func(fn *ir.Func, frame *threadBoundCall) *threadBound {
 			targets = append(targets, target{fn, frame})
 			return nil
 		}
 		switch x := expr.(type) {
 		case *ir.Call:
 			if target := s.genericTaskMethod(x, call); target != nil {
-				frame := taskLocalFrame(target, x.Receiver, x.Args, call)
+				frame := threadBoundFrame(target, x.Receiver, x.Args, call)
 				frame.site = x
 				add(target, frame)
 			} else {
@@ -113,7 +113,7 @@ func (s *taskLocalSources) sharedGlobals(p *ir.Program) map[*ir.Var]bool {
 			visit(target.fn, target.frame)
 		}
 	}
-	scan = func(body any, call *taskLocalCall) {
+	scan = func(body any, call *threadBoundCall) {
 		ir.Walk(body, func(node any) bool {
 			if unknown {
 				return false
@@ -132,7 +132,7 @@ func (s *taskLocalSources) sharedGlobals(p *ir.Program) map[*ir.Var]bool {
 				}
 			case *ir.Deref:
 				traced := false
-				s.trace(x.X, nil, nil, call, func(origin ir.Expr, _ *taskLocalCall) *taskLocal {
+				s.trace(x.X, nil, nil, call, func(origin ir.Expr, _ *threadBoundCall) *threadBound {
 					if addr, ok := origin.(*ir.Address); ok {
 						traced = true
 						mark(root(addr.X))
@@ -145,7 +145,7 @@ func (s *taskLocalSources) sharedGlobals(p *ir.Program) map[*ir.Var]bool {
 			case *ir.Invoke:
 				follow(x, call)
 			case *ir.Block:
-				s.cleanupTargets(x, call, func(fn *ir.Func) *taskLocal {
+				s.cleanupTargets(x, call, func(fn *ir.Func) *threadBound {
 					visit(fn, nil)
 					return nil
 				})
@@ -212,7 +212,7 @@ func (s *taskLocalSources) sharedGlobals(p *ir.Program) map[*ir.Var]bool {
 
 // Una restricción de interfaz sobre T no crea una caja de interfaz. Sigue
 // las sustituciones de la llamada que eligió el tipo concreto del receptor.
-func (s *taskLocalSources) genericTaskMethod(x *ir.Call, call *taskLocalCall) *ir.Func {
+func (s *threadBoundSources) genericTaskMethod(x *ir.Call, call *threadBoundCall) *ir.Func {
 	owner := x.Func.Owner
 	if _, ok := owner.(*ir.TypeParam); !ok || methodOrigin(x.Func).Body != nil {
 		return nil

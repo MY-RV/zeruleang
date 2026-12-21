@@ -772,23 +772,23 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	for _, file := range files {
 		cs[file].checkAutomaticCleanups(cleanups, cleanupWaits, cleanupEffects)
 	}
-	var localSources *taskLocalSources
+	var threadSources *threadBoundSources
 	for _, file := range files {
 		c := cs[file]
 		if len(c.taskPositions) > 0 {
-			if localSources == nil {
-				localSources = newTaskLocalSources(prog, methods)
-				localSources.cleanups = cleanupEffects
-				localSources.cleanupTypes = cleanups
+			if threadSources == nil {
+				threadSources = newThreadBoundSources(prog, methods)
+				threadSources.cleanups = cleanupEffects
+				threadSources.cleanupTypes = cleanups
 			}
 			for _, fn := range c.module.Funcs {
-				c.checkTaskLocalValues(localSources, fn)
+				c.checkThreadBoundValues(threadSources, fn)
 			}
 		}
 		c.taskWarnings(c.module.Funcs)
 	}
-	if localSources != nil && slices.ContainsFunc(prog.Modules, func(m *ir.Module) bool { return len(m.Globals) > 0 }) {
-		shared := localSources.sharedGlobals(prog)
+	if threadSources != nil && slices.ContainsFunc(prog.Modules, func(m *ir.Module) bool { return len(m.Globals) > 0 }) {
+		shared := threadSources.sharedGlobals(prog)
 		for _, file := range files {
 			cs[file].checkGlobals(shared)
 		}

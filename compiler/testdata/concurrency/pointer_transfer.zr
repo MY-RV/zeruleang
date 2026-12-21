@@ -1,4 +1,4 @@
-#[local]
+#[sglthrd]
 struct Local { valor: i32 }
 struct Envio { direccion: @Local }
 

@@ -1,4 +1,4 @@
-#[local]
+#[sglthrd]
 struct Local { value: i32 }
 
 launch<T>(value: *T) {
@@ -7,5 +7,5 @@ launch<T>(value: *T) {
 forward<T>(value: *T) { launch(value) }
 
 main() {
-  forward(Local { value: 1 }) // ERROR: forward() traslada value a otra tarea: el tipo Local está marcado #[local]
+  forward(Local { value: 1 }) // ERROR: forward() traslada value a otro hilo: el tipo Local está marcado #[sglthrd]
 }

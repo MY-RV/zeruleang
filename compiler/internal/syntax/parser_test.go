@@ -6,26 +6,26 @@ import (
 )
 
 func TestAttributeDeclarations(t *testing.T) {
-	f, errs := Parse(`#[local]
+	f, errs := Parse(`#[sglthrd]
   #[layout("\u000063")] // el valor ya viene decodificado
 pub struct Point { x: i32 }
-#[local]
+#[sglthrd]
 import { Other } from "./other"
-#[local]
+#[sglthrd]
 type Shape = { x: i32 }
-#[local]
+#[sglthrd]
 interface Getter { get(): i32 }
-#[local]
+#[sglthrd]
 enum Choice { First }
-#[local]
+#[sglthrd]
 LIMIT! := 3
-#[local]
+#[sglthrd]
 read#done(): i32 {
-  #[local]
+  #[sglthrd]
   #inner { return#done 1 }
   return 2
 }
-#[local]`)
+#[sglthrd]`)
 	if len(errs) != 0 {
 		t.Fatal(errs)
 	}
@@ -38,7 +38,7 @@ read#done(): i32 {
 	}
 	for _, attrs := range [][]Attr{st.Attrs[:1], f.Imports[0].Attrs, f.Types[0].Attrs, f.Interfaces[0].Attrs,
 		f.Enums[0].Attrs, f.Constants[0].Attrs, f.Funcs[0].Attrs} {
-		if len(attrs) != 1 || attrs[0].Name != "local" || attrs[0].Value != nil {
+		if len(attrs) != 1 || attrs[0].Name != "sglthrd" || attrs[0].Value != nil {
 			t.Fatalf("atributos: %+v", attrs)
 		}
 	}
@@ -54,15 +54,15 @@ read#done(): i32 {
 
 func TestMalformedAttributeLine(t *testing.T) {
 	for _, tt := range []struct{ src, msg string }{
-		{`#[local] struct Bad { x: i32 }`, "un atributo va en su propia línea"},
-		{`#[local];`, "un atributo va en su propia línea"},
-		{`;#[local]`, "un atributo va en su propia línea"},
-		{`/* comentario */ #[local]`, "un atributo va en su propia línea"},
+		{`#[sglthrd] struct Bad { x: i32 }`, "un atributo va en su propia línea"},
+		{`#[sglthrd];`, "un atributo va en su propia línea"},
+		{`;#[sglthrd]`, "un atributo va en su propia línea"},
+		{`/* comentario */ #[sglthrd]`, "un atributo va en su propia línea"},
 		{`#[layout(`, "un atributo va en su propia línea"},
-		{`# [local]`, "escribe '#[' sin espacios"},
+		{`# [sglthrd]`, "escribe '#[' sin espacios"},
 		{`#[layout("{c}")]`, "entre comillas dobles y sin interpolación"},
 		{"#[layout(`c`)]", "entre comillas dobles y sin interpolación"},
-		{"#[local]\nreturn", "un atributo debe ir delante de una declaración"},
+		{"#[sglthrd]\nreturn", "un atributo debe ir delante de una declaración"},
 	} {
 		t.Run(tt.src, func(t *testing.T) {
 			f, errs := Parse(tt.src + "\nstruct Next { x: i32 }")

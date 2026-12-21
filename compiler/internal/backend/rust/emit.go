@@ -141,6 +141,7 @@ type emitter struct {
 	disposableViews     map[ir.Expr]string
 	sharedLocks         []sharedGuard
 	async               bool
+	inFiber             bool
 	sb                  *strings.Builder
 	ind                 int
 	receiver            *ir.Var

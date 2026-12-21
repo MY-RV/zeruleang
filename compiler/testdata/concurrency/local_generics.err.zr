@@ -1,4 +1,4 @@
-#[local]
+#[sglthrd]
 struct Local { n: i32 }
 interface Readable { read(): i32 }
 Local.read(): i32 => n
@@ -6,11 +6,11 @@ Local.read(): i32 => n
 interface Runner { *run(): Async<i32> }
 struct Caja<T> { item: T }
 *Caja<T>.run(): Async<i32> {
-  return thread { x := this.item; return 1 } // ERROR: campo item llega al tipo Local marcado #[local]
+  return thread { x := this.item; return 1 } // ERROR: campo item llega al tipo Local marcado #[sglthrd]
 }
 
 launch<T>(value: *T): Async<T> {
-  return thread { return value } // ERROR: implementación de Readable llega al tipo Local marcado #[local]
+  return thread { return value } // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
 }
 
 keep<T>(value: *T): T => value
@@ -27,6 +27,6 @@ main() {
 
   original: Readable = Local { n: 3 }
   copied := keep(keep(original))
-  fromNested := thread copied.read() // ERROR: implementación de Readable llega al tipo Local marcado #[local]
+  fromNested := thread copied.read() // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
   fromNested.wait()
 }

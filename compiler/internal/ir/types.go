@@ -198,8 +198,8 @@ func Bits(t Type) uint {
 
 // StructAttrs contiene las marcas validadas de una declaración de struct.
 type StructAttrs struct {
-	LayoutC bool
-	Local   bool
+	LayoutC      bool
+	SingleThread bool
 }
 
 // Struct: nominal, un puntero por declaración.

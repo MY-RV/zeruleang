@@ -95,10 +95,10 @@ func (e *emitter) awaitableReference(x *ir.FuncRef) string {
 	return "(::std::boxed::Box::new(async move |" + e.awaitableParameters(x.T.Params, ps) + "| { " + call + " }) as " + e.awaitableBox(x.T, x.T.Mode, false, true) + ")"
 }
 
-// Una tarea con un préstamo del atómico usa la cola local. Ejecutar ese
-// futuro hasta el final aquí impediría que el trabajador atendiese al emisor.
+// Una fibra también puede suspenderse en una flecha cuyo futuro no es Send.
+// Bloquear aquí impediría que la tarea que la invocó recuperara el control.
 func (e *emitter) suspendInvoke(x *ir.Invoke) bool {
-	return e.async && e.generatorSink == "" && (x.AwaitableSend || x.AtomicWait)
+	return e.async && e.generatorSink == "" && (e.inFiber || x.AwaitableSend || x.AtomicWait)
 }
 
 func (e *emitter) awaitableInvoke(fun string, args []string, mode string, checked, suspend bool) string {
@@ -123,8 +123,7 @@ func (e *emitter) awaitableInvoke(fun string, args []string, mode string, checke
 	return e.blockOnCallback(future)
 }
 
-// This is the only synchronous entry to execute from generated Zerulean code.
-// Without such a bridge, thread-local futures can safely share a worker.
+// Identify synchronous callback bridges for the pool's non-Send fallback.
 func (e *emitter) blockOnCallback(future string) string {
 	e.emittedSyncCallback = true
 	return "crate::zr_rt::execute(" + future + ")"

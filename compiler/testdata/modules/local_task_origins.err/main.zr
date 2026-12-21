@@ -1,6 +1,6 @@
 import { Caja } from "./lib"
 
-#[local]
+#[sglthrd]
 struct Local { n: i32 }
 interface Readable { read(): i32 }
 Local.read(): i32 => n
@@ -10,6 +10,6 @@ main() {
   original := Caja<Readable> { v: erased }
   next := Caja<Readable> { v: clone original.get() }
   result := clone next.get()
-  task := thread result.read() // ERROR: implementación de Readable llega al tipo Local marcado #[local]
+  task := thread result.read() // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
   task.wait()
 }

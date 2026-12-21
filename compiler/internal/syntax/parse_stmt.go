@@ -258,7 +258,7 @@ func (ps *parser) forStmt() *ForStmt {
 		ps.next()
 	}
 	switch {
-	case ps.at(LBRACE) || ps.at(RPAREN) || ps.at(ARROW) || ps.at(COLON) || ps.at(CHECKED) || ps.at(IF) || ps.at(FOR) || ps.at(ASYNC) || ps.at(THREAD):
+	case ps.at(LBRACE) || ps.at(RPAREN) || ps.at(ARROW) || ps.at(COLON) || ps.at(CHECKED) || ps.at(IF) || ps.at(FOR) || ps.at(ASYNC) || ps.at(FIBER) || ps.at(THREAD):
 		s.Kind = ForInfinite
 	case ps.at(IDENT) && ps.peek(1) == IN:
 		s.Kind = ForIn
@@ -370,7 +370,7 @@ func (ps *parser) bodyExpr() Expr {
 	return x
 }
 
-// noBehaviorArrow: los bloques de comportamiento (async, thread, defer, lock, checked) no llevan
+// noBehaviorArrow: los bloques de comportamiento (async, fiber, thread, defer, lock, checked) no llevan
 // `=> expr`: su body es un bloque `{ … }` o una composición (Minor 2026-12-08).
 func (ps *parser) noBehaviorArrow(word string) {
 	if ps.at(ARROW) {
@@ -381,7 +381,7 @@ func (ps *parser) noBehaviorArrow(word string) {
 // Flow headers compose with other headers, but direct calls need explicit syntax.
 func (ps *parser) flowBody() *Block {
 	switch ps.tok().Kind {
-	case LBRACE, ARROW, IF, FOR, MATCH, ASYNC, THREAD, CHECKED, UNSAFE, LOCK, DEFER:
+	case LBRACE, ARROW, IF, FOR, MATCH, ASYNC, FIBER, THREAD, CHECKED, UNSAFE, LOCK, DEFER:
 		return ps.branchBlock()
 	}
 	start := ps.p

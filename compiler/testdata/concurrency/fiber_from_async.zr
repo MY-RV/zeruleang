@@ -1,0 +1,61 @@
+import { Time } from "zr:time"
+
+#[sglthrd]
+struct Dato { n: i32 }
+
+enviar(dato: *Dato): i32 {
+  hija := fiber { return dato.n }
+  n, err := hija.wait()
+  if err != nil { raise err }
+  return n
+}
+
+main() {
+  madre := async {
+    propio := Dato { n: 41 }
+    hija := fiber {
+      Async:sleep(Time:asMs(1)).wait()
+      return propio.n + 1
+    }
+    n, err := hija.wait()
+    if err != nil { raise err }
+    return n
+  }
+  valor, err := madre.wait()
+  if err != nil { raise err }
+  stdo.line(valor)
+
+  otra := async {
+    return fiber { return 7 }
+  }
+  pendiente, errorMadre := otra.wait()
+  if errorMadre != nil { raise errorMadre }
+  resultado, errorHija := pendiente.wait()
+  if errorHija != nil { raise errorHija }
+  stdo.line(resultado)
+
+  // Una flecha de map espera sin devolver el control al bucle de trabajadores.
+  puente := async {
+    xs := [1]
+    ys := xs.map((x) => {
+      hija := fiber { return 8 }
+      n, e := hija.wait()
+      if e != nil { raise e }
+      return x + n
+    })
+    return ys[0]
+  }
+  suma, fallo := puente.wait()
+  if fallo != nil { raise fallo }
+  stdo.line(suma)
+
+  usada := async {
+    dato := Dato { n: 10 }
+    n := dato.n
+    Async:sleep(Time:asMs(1)).wait()
+    return enviar(Dato { n: n })
+  }
+  final, errorUso := usada.wait()
+  if errorUso != nil { raise errorUso }
+  stdo.line(final)
+}

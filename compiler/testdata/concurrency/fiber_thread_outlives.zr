@@ -1,0 +1,23 @@
+import { Time } from "zr:time"
+
+struct Estado { abierto: bool; acabado: bool }
+
+main() {
+  estado := ref(Estado { abierto: false, acabado: false }, { autolock: true })
+  otro := ref(estado)
+  hilo := thread {
+    fiber { // WARNING: tarea huérfana
+      for !otro.abierto {
+        Async:sleep(Time:asMs(1)).wait()
+      }
+      stdo.line("fibra terminada")
+      otro.acabado = true
+    }
+    return 42
+  }
+  n, err := hilo.wait()
+  if err != nil { raise err }
+  stdo.line(n)
+  estado.abierto = true
+  for !estado.acabado {}
+}

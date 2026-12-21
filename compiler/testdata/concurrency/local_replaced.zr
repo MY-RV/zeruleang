@@ -1,4 +1,4 @@
-#[local]
+#[sglthrd]
 struct Local { n: i32 }
 read(value: Local): i32 => value.n
 interface Readable { value(): i32 }

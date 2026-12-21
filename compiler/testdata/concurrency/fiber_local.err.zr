@@ -1,0 +1,3 @@
+#[local] // ERROR: #[local] ya no existe; usa #[sglthrd]
+struct Old {}
+main() {}

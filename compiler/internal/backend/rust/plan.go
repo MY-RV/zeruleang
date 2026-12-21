@@ -27,6 +27,8 @@ type plan struct {
 	usesRefs           bool
 	usesTasks          bool
 	usesAsyncTasks     bool
+	usesFibers         bool
+	usesBoundCombiners bool
 	usesAtomic         bool
 	usesTime           bool
 	usesMonotonic      bool

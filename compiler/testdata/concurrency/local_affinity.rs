@@ -250,12 +250,13 @@ mod zr_rt {
     where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> {
         let task = receipt();
         let state = task.state.clone();
-        ::std::thread::spawn(move || { complete(state, execute(catch_future(body()))); });
+        ::std::thread::spawn(move || { complete(state, execute(catch_future(body()))); drain_local(); });
         task
     }
     pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
         run(|| {});
         let result = execute(catch_future(main));
+        LOCAL.with(|slot| ::std::mem::forget(slot.take()));
         if let Err(error) = result {
             eprintln!("limitación: {}", message(error.as_ref()));
             ::std::process::exit(1);
@@ -373,19 +374,28 @@ mod zr_rt {
         let thread = ::std::thread::current();
         let mut work = WORK.lock().unwrap();
         loop {
-            if STOP_WORKERS.load(Ordering::Acquire) || replacement && work.replacements > work.blocked {
+            if STOP_WORKERS.load(Ordering::Acquire) || replacement && work.replacements > work.blocked && !has_local() {
                 if replacement { work.replacements -= 1; }
                 if !work.jobs.is_empty() {
                     if let Some(thread) = work.idle.pop() { thread.unpark(); }
                 }
+                LOCAL.with(|slot| ::std::mem::forget(slot.take()));
                 return;
             }
-            let local = if WorkerPool::SYNC_CALLBACKS { None } else { take_local() };
-            let job = work.jobs.pop_front();
-            if local.is_some() || job.is_some() {
+            if let Some((future, signal)) = take_local() {
+                // Don't reserve a pool job across a reentrant wait for that job.
+                // Its notification may have chosen this thread, so pass it on.
+                if !work.jobs.is_empty() {
+                    if let Some(thread) = work.idle.pop() { thread.unpark(); }
+                }
                 drop(work);
-                if let Some((future, signal)) = local { poll_local(future, signal); }
-                if let Some(job) = job { job(); }
+                poll_local(future, signal);
+                work = WORK.lock().unwrap();
+                if work.jobs.is_empty() { continue; }
+            }
+            if let Some(job) = work.jobs.pop_front() {
+                drop(work);
+                job();
                 work = WORK.lock().unwrap();
             } else {
                 work.idle.push(thread.clone());
@@ -436,37 +446,68 @@ mod zr_rt {
             }
         }
     }
+    type LocalJob = (LocalFuture, Arc<LocalWake>);
     #[derive(Default)]
     struct LocalJobs {
         next_id: u64,
         ready: Arc<Mutex<VecDeque<u64>>>,
-        jobs: ::std::collections::HashMap<u64, (LocalFuture, Arc<LocalWake>)>,
+        // None means the future is already on this thread's poll stack.
+        jobs: ::std::collections::HashMap<u64, Option<LocalJob>>,
     }
     ::std::thread_local! { static LOCAL: ::std::cell::RefCell<LocalJobs> = Default::default(); }
+    pub(super) fn fiber<T: 'static, Fut: Future<Output = T> + 'static>(body: impl FnOnce() -> Fut + 'static) -> Task<T> {
+        let task = receipt();
+        let state = task.state.clone();
+        start_local(Box::pin(async move { complete(state, catch_future(body()).await); }));
+        task
+    }
     fn start_local(future: LocalFuture) {
-        let signal = LOCAL.with(|slot| {
+        LOCAL.with(|slot| {
             let mut local = slot.borrow_mut();
             let id = local.next_id;
             local.next_id += 1;
-            Arc::new(LocalWake { id, thread: ::std::thread::current(), ready: local.ready.clone(), queued: AtomicBool::new(false) })
+            let signal = Arc::new(LocalWake { id, thread: ::std::thread::current(), ready: local.ready.clone(), queued: AtomicBool::new(true) });
+            local.jobs.insert(id, Some((future, signal)));
+            local.ready.lock().unwrap().push_back(id);
         });
-        poll_local(future, signal);
+    }
+    fn take_local() -> Option<LocalJob> {
+        LOCAL.with(|slot| {
+            let mut local = slot.borrow_mut();
+            let LocalJobs { jobs, ready, .. } = &mut *local;
+            let mut ready = ready.lock().unwrap();
+            for _ in 0..ready.len() {
+                let id = ready.pop_front().unwrap();
+                if let Some(job) = jobs.get_mut(&id) {
+                    if job.is_some() { return job.take(); }
+                    // A nested execute must leave this wake for the outer poll.
+                    ready.push_back(id);
+                }
+            }
+            None
+        })
     }
     fn poll_local(mut future: LocalFuture, signal: Arc<LocalWake>) {
         signal.queued.store(false, Ordering::Release);
         let waker = Waker::from(signal.clone());
-        if future.as_mut().poll(&mut Context::from_waker(&waker)).is_pending() {
-            LOCAL.with(|slot| slot.borrow_mut().jobs.insert(signal.id, (future, signal)));
-        }
-    }
-    fn take_local() -> Option<(LocalFuture, Arc<LocalWake>)> {
+        let pending = future.as_mut().poll(&mut Context::from_waker(&waker)).is_pending();
         LOCAL.with(|slot| {
             let mut local = slot.borrow_mut();
-            loop {
-                let id = local.ready.lock().unwrap().pop_front()?;
-                if let Some(job) = local.jobs.remove(&id) { return Some(job); }
+            let id = signal.id;
+            if pending {
+                local.jobs.insert(id, Some((future, signal)));
+            } else {
+                local.jobs.remove(&id);
             }
-        })
+        });
+    }
+    fn has_local() -> bool { LOCAL.with(|slot| !slot.borrow().jobs.is_empty()) }
+    fn drive_local() {
+        if let Some((future, signal)) = take_local() { poll_local(future, signal); }
+        else { ::std::thread::park(); }
+    }
+    fn drain_local() {
+        while has_local() { drive_local(); }
     }
 
     // Select at the concrete launch site, where Rust knows whether the future is
@@ -520,7 +561,7 @@ mod zr_rt {
         loop {
             if let Poll::Ready(value) = future.as_mut().poll(&mut cx) { return value; }
             if blocked.is_none() { blocked = BlockedWorker::enter(); }
-            while !signal.ready.swap(false, Ordering::AcqRel) { ::std::thread::park(); }
+            while !signal.ready.swap(false, Ordering::AcqRel) { drive_local(); }
         }
     }
     fn start_workers() -> WorkerPool {
@@ -554,7 +595,7 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
     let t: crate::zr_rt::Task<i32> = {
-        crate::zr_rt::launch_task!(move || async move {
+        crate::zr_rt::fiber(move || async move {
             '__zr_blk_0: {
                 let local: Local = Local { n: 7 };
                 let child: crate::zr_rt::Task<i32> = {

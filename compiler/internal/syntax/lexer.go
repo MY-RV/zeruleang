@@ -70,6 +70,7 @@ const (
 	UNSAFE
 	LOCK
 	ASYNC
+	FIBER
 	THREAD
 	YIELD
 
@@ -128,7 +129,7 @@ const (
 const PIPE Kind = OR
 
 var keywords = map[string]Kind{
-	"yield": YIELD, "async": ASYNC, "thread": THREAD, "raise": RAISE, "rescue": RESCUE, "defer": DEFER, "checked": CHECKED, "unsafe": UNSAFE, "lock": LOCK,
+	"yield": YIELD, "async": ASYNC, "fiber": FIBER, "thread": THREAD, "raise": RAISE, "rescue": RESCUE, "defer": DEFER, "checked": CHECKED, "unsafe": UNSAFE, "lock": LOCK,
 	"struct": STRUCT, "enum": ENUM, "match": MATCH,
 	"if": IF, "elif": ELIF, "else": ELSE, "for": FOR, "in": IN,
 	"return": RETURN, "break": BREAK, "continue": CONTINUE,
@@ -326,7 +327,7 @@ func (l *lexer) run() {
 			word := l.src[start:l.off]
 			if k, ok := keywords[word]; ok {
 				l.emit(k, word, p)
-				if l.off < len(l.src) && l.src[l.off] == '#' && (k == RETURN || k == BREAK || k == CONTINUE || k == IF || k == ELIF || k == ELSE || k == MATCH || k == FOR || k == DEFER || k == CHECKED || k == LOCK || k == ASYNC || k == THREAD) {
+				if l.off < len(l.src) && l.src[l.off] == '#' && (k == RETURN || k == BREAK || k == CONTINUE || k == IF || k == ELIF || k == ELSE || k == MATCH || k == FOR || k == DEFER || k == CHECKED || k == LOCK || k == ASYNC || k == FIBER || k == THREAD) {
 					l.advance(1)
 					start := l.off
 					for l.off < len(l.src) && isIdentPart(l.src[l.off:]) {
