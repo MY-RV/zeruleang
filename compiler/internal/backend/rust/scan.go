@@ -179,6 +179,7 @@ func (e *plan) scan(p *ir.Program) {
 			}
 			nestedBody(x.Body)
 		case *ir.Task:
+			e.usesAsyncTasks = e.usesAsyncTasks || !x.Thread
 			for _, v := range x.Captures {
 				variable(v)
 			}

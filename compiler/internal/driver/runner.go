@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path"
@@ -109,12 +110,29 @@ func (r *Runner) ExecCmd(ctx context.Context, env []string, bin string, args ...
 // Apply escribe archivos y borra otros, del lado donde corre cargo. Un archivo igual al que ya
 // está no se toca (su fecha no cambia y cargo no recompila de más).
 func (r *Runner) Apply(writes map[string]string, removes []string) error {
+	return r.apply(writes, removes, "")
+}
+
+// syncDir, cuando se indica, es un árbol generado completo por writes.
+// Sus rutas obsoletas se retiran antes de escribir, incluidos los cambios entre directorio y archivo.
+func (r *Runner) apply(writes map[string]string, removes []string, syncDir string) error {
 	if r.Kind == "local" {
-		for path, content := range writes {
-			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		if syncDir != "" {
+			if err := pruneGeneratedTree(syncDir, writes); err != nil {
 				return err
 			}
-			if err := writeIfChanged(path, content); err != nil {
+		}
+		for path, content := range writes {
+			dir := filepath.Dir(path)
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return err
+			}
+			tempDir := dir
+			if syncDir != "" && strings.HasPrefix(path, syncDir+string(filepath.Separator)) {
+				// Otra actualización puede podar el árbol mientras se escribe este temporal.
+				tempDir = filepath.Dir(syncDir)
+			}
+			if err := writeIfChangedIn(path, content, tempDir); err != nil {
 				return err
 			}
 		}
@@ -143,22 +161,67 @@ func (r *Runner) Apply(writes map[string]string, removes []string) error {
 	if err := tw.Close(); err != nil {
 		return err
 	}
-	script := `set -e
-for f in "$@"; do rm -f -- "$f"; done
+	script := `set -eo pipefail
+sync_dir="$1"; shift
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 tar -x -m -f - -C "$tmp" --no-same-owner
 cd "$tmp"
-find . -type f | while IFS= read -r f; do
+for f in "$@"; do rm -f -- "$f"; done
+if [ -n "$sync_dir" ] && { [ -e "$sync_dir" ] || [ -L "$sync_dir" ]; }; then
+  find "$sync_dir" -depth -print0 | while IFS= read -r -d '' dst; do
+    src=".$dst"
+    if [ ! -L "$dst" ] && [ -d "$dst" ]; then
+      if [ ! -d "$src" ]; then rmdir -- "$dst"; fi
+    elif [ -L "$dst" ] || [ ! -f "$dst" ] || [ ! -f "$src" ]; then
+      rm -f -- "$dst"
+    fi
+  done
+fi
+find . -type f -print0 | while IFS= read -r -d '' f; do
   dst="/${f#./}"
   if ! cmp -s "$f" "$dst"; then mkdir -p "$(dirname "$dst")"; mv -f "$f" "$dst"; fi
 done`
-	args := append([]string{"shell", r.VM, "--", "bash", "-c", script, "apply"}, removes...)
+	args := append([]string{"shell", r.VM, "--", "bash", "-c", script, "apply", syncDir}, removes...)
 	cmd := exec.Command("limactl", args...)
 	cmd.Stdin = &buf
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("no pude escribir en la VM de Lima: %v\n%s", err, out)
 	}
 	return nil
+}
+
+func pruneGeneratedTree(root string, writes map[string]string) error {
+	dirs := map[string]bool{root: true}
+	prefix := root + string(filepath.Separator)
+	for file := range writes {
+		for dir := filepath.Dir(file); strings.HasPrefix(dir, prefix); dir = filepath.Dir(dir) {
+			dirs[dir] = true
+		}
+	}
+	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if dirs[path] {
+				return nil
+			}
+			if err := os.RemoveAll(path); err != nil {
+				return err
+			}
+			return filepath.SkipDir
+		}
+		if _, keep := writes[path]; keep && entry.Type().IsRegular() {
+			return nil
+		}
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	})
 }
 
 // ReadFile lee un archivo del lado donde corre cargo.

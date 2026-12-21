@@ -26,6 +26,7 @@ type plan struct {
 	usesIterator       bool
 	usesRefs           bool
 	usesTasks          bool
+	usesAsyncTasks     bool
 	usesTime           bool
 	usesMonotonic      bool
 	usesCalendar       bool
@@ -36,6 +37,7 @@ type plan struct {
 	usesTimedWait      bool
 	usesYield          bool
 	needsTokio         bool
+	needsZrrt          bool // Las primitivas que lo requieren empiezan en la tanda de punteros.
 	borrowedTaskWait   bool
 	usesAwaitable      bool
 	usesAsyncBridge    bool

@@ -1,0 +1,3 @@
+main() {
+  stdo.line(42)
+}

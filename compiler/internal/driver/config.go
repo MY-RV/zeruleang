@@ -182,7 +182,14 @@ func relativeModule(path, name, pkg string, local *projectConfig) (string, strin
 	}
 	return target, dir, cfg, nil
 }
-func (c *projectConfig) manifest(name string, tokio bool) string {
+
+type manifestNeeds struct {
+	tokio     bool
+	zrrt      bool
+	zrrtTokio bool // El código generado lanza tareas async con Tokio.
+}
+
+func (c *projectConfig) manifest(name string, needs manifestNeeds) string {
 	if c.Name != "" {
 		name = c.Name
 	}
@@ -191,7 +198,7 @@ func (c *projectConfig) manifest(name string, tokio bool) string {
 	for k, dep := range c.Rust {
 		deps[k] = dep
 	}
-	if tokio {
+	if needs.tokio {
 		t := deps["tokio"]
 		if t.Version == "" {
 			t.Version = "1"
@@ -199,8 +206,15 @@ func (c *projectConfig) manifest(name string, tokio bool) string {
 		t.Features = append(slices.Clone(t.Features), "rt-multi-thread")
 		deps["tokio"] = t
 	}
-	if len(deps) > 0 {
+	if len(deps) > 0 || needs.zrrt {
 		out += "\n[dependencies]\n"
+	}
+	if needs.zrrt {
+		out += `zrrt = { path = "zrrt"`
+		if needs.zrrtTokio {
+			out += `, features = ["tokio"]`
+		}
+		out += " }\n"
 	}
 	var activeOptional []string
 	for _, name := range slices.Sorted(maps.Keys(deps)) {
@@ -224,7 +238,7 @@ func (c *projectConfig) manifest(name string, tokio bool) string {
 		}
 		if dep.Optional != nil {
 			fields = append(fields, fmt.Sprintf("optional = %t", *dep.Optional))
-			if *dep.Optional && (dep.imported || name == "tokio" && tokio) {
+			if *dep.Optional && (dep.imported || name == "tokio" && needs.tokio) {
 				activeOptional = append(activeOptional, tomlString("dep:"+name))
 			}
 		}
@@ -274,6 +288,9 @@ func validateConfigNodes(n *yaml.Node, section string) error {
 				return fmt.Errorf("opción desconocida %q: quítala de zerulean.comp", key.Value)
 			}
 		case "rust":
+			if key.Value == "zrrt" {
+				return fmt.Errorf("zrrt es interno del compilador")
+			}
 			if !packageName.MatchString(key.Value) || value.Tag == "!!null" {
 				return fmt.Errorf("dependencia Rust inválida %q", key.Value)
 			}

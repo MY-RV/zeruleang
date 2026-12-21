@@ -4,6 +4,7 @@ package driver
 import (
 	"bytes"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/my-rv/zeruleang/internal/check"
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/internal/zrrt"
 )
 
 // Diagnostics: errores de compilación de zerulean, ya con formato.
@@ -162,7 +164,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 	if len(errs) == 0 && len(crates.pending) != 0 {
 		read := options.readRustdoc
 		if read == nil {
-			docs := cargoDocs{entry: path, manifest: cfg.manifest(crateName(path), cfg.adapterNeedsTokio(options.Runtime))}
+			docs := cargoDocs{entry: path, manifest: cfg.manifest(crateName(path), manifestNeeds{tokio: cfg.adapterNeedsTokio(options.Runtime)})}
 			read = docs.read
 		}
 		modules, diagnostics := crates.resolve(read, options.Runtime)
@@ -276,7 +278,6 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 		return "", err
 	}
 	outCode, err := compileConfigured(path, string(src), options, cfg)
-	code := outCode.Code
 	if err != nil {
 		return "", err
 	}
@@ -304,22 +305,19 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 	if err != nil {
 		return "", err
 	}
-	toml := cfg.manifest(name, outCode.NeedsTokio || cfg.adapterNeedsTokio(options.Runtime))
+	needs := manifestNeeds{
+		tokio:     outCode.NeedsTokio || cfg.adapterNeedsTokio(options.Runtime),
+		zrrt:      outCode.NeedsZrrt,
+		zrrtTokio: outCode.NeedsTokio && outCode.UsesAsyncTasks,
+	}
+	toml := cfg.manifest(name, needs)
 	if cfg.Name != "" {
 		name = cfg.Name
 	}
-	configPath := filepath.Join(dir, ".cargo", "config.toml")
-	writes := map[string]string{
-		filepath.Join(dir, "Cargo.toml"):     toml,
-		filepath.Join(dir, "src", "main.rs"): code,
+	if !outCode.NeedsZrrt && !outCode.NeedsTokio && len(cfg.Rust) == 0 {
+		vendor = ""
 	}
-	var removes []string
-	if (outCode.NeedsTokio || len(cfg.Rust) > 0) && vendor != "" {
-		writes[configPath] = vendorConfig(vendor)
-	} else {
-		removes = append(removes, configPath)
-	}
-	if err := runner.Apply(writes, removes); err != nil {
+	if err := writeCargoProject(runner, dir, toml, vendor, outCode); err != nil {
 		return "", err
 	}
 	action := "build"
@@ -330,7 +328,7 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 	if len(cfg.Rust) > 0 {
 		args = append(args, "--message-format=json")
 	}
-	if (outCode.NeedsTokio || len(cfg.Rust) > 0) && vendor != "" {
+	if vendor != "" {
 		args = append(args, "--offline")
 	}
 	profile := "debug"
@@ -350,16 +348,53 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 	return filepath.Join(dir, "target", profile, name), nil
 }
 
+func writeCargoProject(runner *Runner, dir, toml, vendor string, emission rust.Emission) error {
+	writes := map[string]string{
+		filepath.Join(dir, "Cargo.toml"):     toml,
+		filepath.Join(dir, "src", "main.rs"): emission.Code,
+	}
+	var runtimeDir string
+	if emission.NeedsZrrt {
+		runtimeDir = filepath.Join(dir, "zrrt")
+		err := fs.WalkDir(zrrt.Files, ".", func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() {
+				return err
+			}
+			data, err := zrrt.Files.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			writes[filepath.Join(runtimeDir, filepath.FromSlash(path))] = string(data)
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+	}
+	configPath := filepath.Join(dir, ".cargo", "config.toml")
+	var removes []string
+	if vendor != "" {
+		writes[configPath] = vendorConfig(vendor)
+	} else {
+		removes = append(removes, configPath)
+	}
+	return runner.apply(writes, removes, runtimeDir)
+}
+
 // FindCargo se conserva para los tests: falla si no hay dónde compilar Rust.
 func FindCargo() (*Runner, error) { return FindRunner() }
 
 func writeIfChanged(path, content string) error {
+	return writeIfChangedIn(path, content, filepath.Dir(path))
+}
+
+func writeIfChangedIn(path, content, tempDir string) error {
 	if old, err := os.ReadFile(path); err == nil && string(old) == content {
 		return nil
 	}
 	// Archivo nuevo + rename (atómico): la VM de Lima lee el repo por un mount compartido y
 	// reescribir en el mismo inode puede dejarle un tamaño viejo en caché (archivo cortado).
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-")
+	tmp, err := os.CreateTemp(tempDir, "."+filepath.Base(path)+".tmp-")
 	if err != nil {
 		return err
 	}
@@ -376,7 +411,11 @@ func writeIfChanged(path, content string) error {
 		os.Remove(tmp.Name())
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	return nil
 }
 
 // VendorDirectory is a read-only source cache, never an installation destination.

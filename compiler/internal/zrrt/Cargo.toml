@@ -1,0 +1,12 @@
+[package]
+name = "zrrt"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = []
+tokio = ["dep:tokio"]
+
+[dependencies]
+tokio = { version = "1", optional = true, default-features = false, features = ["sync"] }

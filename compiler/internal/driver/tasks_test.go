@@ -68,6 +68,9 @@ func TestTaskRuntimeSelection(t *testing.T) {
 			if got.NeedsTokio != (task && runtime != "std") {
 				t.Fatalf("runtime=%q tasks=%v: NeedsTokio=%v", runtime, task, got.NeedsTokio)
 			}
+			if got.UsesAsyncTasks != task || got.NeedsZrrt {
+				t.Fatalf("runtime=%q tasks=%v: UsesAsyncTasks=%v, NeedsZrrt=%v", runtime, task, got.UsesAsyncTasks, got.NeedsZrrt)
+			}
 			if task {
 				if strings.Contains(got.Code, "while ACTIVE.load") || strings.Contains(got.Code, "WORKERS.get().unwrap().stop()") {
 					t.Fatal("main no debe esperar tareas sin recibir")
@@ -89,6 +92,10 @@ func TestTaskRuntimeSelection(t *testing.T) {
 	}
 	if _, err := CompileSourceWithOptions("main.zr", "main() {}", Options{Runtime: "unknown"}); err == nil {
 		t.Fatal("runtime desconocido aceptado")
+	}
+	thread, err := compileSource("main.zr", `main() { task := thread { }; task.wait() }`, Options{Runtime: "tokio"})
+	if err != nil || thread.UsesAsyncTasks || thread.NeedsZrrt {
+		t.Fatalf("emisión de thread: UsesAsyncTasks=%v, NeedsZrrt=%v, error=%v", thread.UsesAsyncTasks, thread.NeedsZrrt, err)
 	}
 }
 

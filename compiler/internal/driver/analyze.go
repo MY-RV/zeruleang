@@ -126,7 +126,8 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 	load(entry, pkg, cfg)
 	cfg.Rust = crates.deps
 	if len(crates.pending) > 0 {
-		modules, ds := crates.resolve(cachedRustdoc(entry, cfg.manifest(crateName(entry), cfg.adapterNeedsTokio(cfg.Runtime.Use))), cfg.Runtime.Use)
+		manifest := cfg.manifest(crateName(entry), manifestNeeds{tokio: cfg.adapterNeedsTokio(cfg.Runtime.Use)})
+		modules, ds := crates.resolve(cachedRustdoc(entry, manifest), cfg.Runtime.Use)
 		out.Files = append(out.Files, modules...)
 		out.Diagnostics = append(out.Diagnostics, ds...)
 	}

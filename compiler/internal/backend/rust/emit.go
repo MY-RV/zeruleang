@@ -22,10 +22,12 @@ type CallSite struct {
 type CallRange struct{ Start, End, Call int }
 
 type Emission struct {
-	CallRanges []CallRange
-	RustCalls  []CallSite
-	Code       string
-	NeedsTokio bool
+	CallRanges     []CallRange
+	RustCalls      []CallSite
+	Code           string
+	NeedsTokio     bool
+	NeedsZrrt      bool
+	UsesAsyncTasks bool
 }
 
 func EmitWithOptions(p *ir.Program, source string, options Options) string {
@@ -115,7 +117,14 @@ func emitProgram(pl *plan, source string) Emission {
 		e.line("impl crate::zr_rt::WorkerPool { const SYNC_CALLBACKS: bool = %t; }", e.emittedSyncCallback)
 	}
 	code, ranges := extractCallRanges(e.sb.String())
-	return Emission{Code: code, CallRanges: ranges, RustCalls: e.rustCalls, NeedsTokio: e.needsTokio}
+	return Emission{
+		Code:           code,
+		CallRanges:     ranges,
+		RustCalls:      e.rustCalls,
+		NeedsTokio:     e.needsTokio,
+		NeedsZrrt:      e.needsZrrt,
+		UsesAsyncTasks: e.usesAsyncTasks,
+	}
 }
 
 type emitter struct {

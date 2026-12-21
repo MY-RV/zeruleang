@@ -81,7 +81,7 @@ main(){ uno(); dos() }`, Options{readRustdoc: read})
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest := cfg.manifest("main", true)
+	manifest := cfg.manifest("main", manifestNeeds{tokio: true})
 	for _, part := range []string{`"axum" = "0.8"`, `"tokio" = { version = "1", features = ["net", "rt-multi-thread"] }`} {
 		if !strings.Contains(manifest, part) {
 			t.Errorf("falta %s en %s", part, manifest)
@@ -136,7 +136,7 @@ func TestRustAdapterPackageScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(cfg.manifest("main", false), `"strsim" = "0.11"`) {
+	if !strings.Contains(cfg.manifest("main", manifestNeeds{}), `"strsim" = "0.11"`) {
 		t.Fatal("falta el crate del paquete local en Cargo.toml")
 	}
 	_, err = CompileSourceWithOptions(path, "import { jaro } from \"rust:strsim\"\n"+src, Options{readRustdoc: fixtureDoc})
