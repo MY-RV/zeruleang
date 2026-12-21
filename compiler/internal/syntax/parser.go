@@ -2,6 +2,7 @@ package syntax
 
 import (
 	"fmt"
+	"math/big"
 	"strings"
 )
 
@@ -1236,6 +1237,12 @@ func (ps *parser) primary() Expr {
 		return &Ident{Pos: t.Pos, Name: t.Text}
 	case INT:
 		ps.next()
+		// Conserva la escritura original en el token y usa base diez en el AST.
+		if strings.HasPrefix(t.Text, "0x") {
+			if n, ok := new(big.Int).SetString(t.Text, 0); ok {
+				t.Text = n.String()
+			}
+		}
 		return &IntLit{Pos: t.Pos, Text: t.Text, Suffix: t.Suffix}
 	case FLOAT:
 		ps.next()

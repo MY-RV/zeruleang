@@ -376,6 +376,10 @@ func isIdentPart(s string) bool {
 
 func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
+func isHexDigit(c byte) bool {
+	return isDigit(c) || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
+}
+
 var numSuffixes = map[string]bool{
 	"i8": true, "i16": true, "i32": true, "i64": true, "i128": true, "isize": true,
 	"byte": true, "u8": true, "u16": true, "u32": true, "u64": true, "u128": true, "usize": true,
@@ -384,6 +388,10 @@ var numSuffixes = map[string]bool{
 
 func (l *lexer) lexNumber(p Pos) {
 	start := l.off
+	if strings.HasPrefix(l.src[start:], "0x") {
+		l.lexHexNumber(p)
+		return
+	}
 	for l.off < len(l.src) && (isDigit(l.src[l.off]) || l.src[l.off] == '_') {
 		l.advance(1)
 	}
@@ -409,20 +417,50 @@ func (l *lexer) lexNumber(p Pos) {
 		}
 	}
 	text := l.src[start:l.off]
-	suffix := ""
-	if l.off < len(l.src) && isIdentStart(l.src[l.off:]) {
-		s := l.off
-		for l.off < len(l.src) && isIdentPart(l.src[l.off:]) {
-			_, sz := utf8.DecodeRuneInString(l.src[l.off:])
-			l.advance(sz)
-		}
-		suffix = l.src[s:l.off]
-		if !numSuffixes[suffix] {
-			l.errf(p, "sufijo numérico desconocido %q (usa i8…i128, isize, u8…u128, usize, f32, f64)", suffix)
-			suffix = ""
-		}
+	suffix := l.scanNumberSuffix()
+	if suffix != "" && !numSuffixes[suffix] {
+		l.errf(p, "sufijo numérico desconocido %q (usa i8…i128, isize, u8…u128, usize, f32, f64)", suffix)
+		suffix = ""
 	}
 	l.toks = append(l.toks, Token{Kind: kind, Text: text, Suffix: suffix, Pos: p})
+}
+
+func (l *lexer) lexHexNumber(p Pos) {
+	start := l.off
+	l.advance(2)
+	for l.off < len(l.src) && (isHexDigit(l.src[l.off]) || l.src[l.off] == '_') {
+		l.advance(1)
+	}
+	end := l.off
+	suffix := l.scanNumberSuffix()
+	// La b de byte se consume como dígito antes de encontrar el sufijo.
+	if suffix == "yte" && l.src[end-1] == 'b' {
+		end--
+		suffix = "byte"
+	}
+	digits := l.src[start+2 : end]
+	switch {
+	case strings.HasPrefix(digits, "_") || strings.HasSuffix(digits, "_") || strings.Contains(digits, "__"):
+		l.errf(p, "separador inválido en literal hexadecimal %q (usa _ entre dígitos)", l.src[start:l.off])
+	case digits == "" || suffix != "" && !numSuffixes[suffix]:
+		l.errf(p, "literal hexadecimal inválido %q", l.src[start:l.off])
+	default:
+		l.toks = append(l.toks, Token{Kind: INT, Text: l.src[start:end], Suffix: suffix, Pos: p})
+		return
+	}
+	l.emit(INT, "0", p)
+}
+
+func (l *lexer) scanNumberSuffix() string {
+	if l.off >= len(l.src) || !isIdentStart(l.src[l.off:]) {
+		return ""
+	}
+	start := l.off
+	for l.off < len(l.src) && isIdentPart(l.src[l.off:]) {
+		_, sz := utf8.DecodeRuneInString(l.src[l.off:])
+		l.advance(sz)
+	}
+	return l.src[start:l.off]
 }
 
 // escape decodes one escape at i. Width is measured in source bytes.

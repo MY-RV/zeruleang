@@ -1,0 +1,9 @@
+main() {
+  address := 0x3F20_001C
+  lower := 0xff
+  upper: u8 = 0xFF
+  stdo.line(address)
+  stdo.line(lower)
+  stdo.line(upper)
+  stdo.line(0x10 + 5)
+}

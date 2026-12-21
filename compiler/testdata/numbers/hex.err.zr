@@ -1,0 +1,7 @@
+main() {
+  badDigit := 0xG1 // ERROR: literal hexadecimal inválido
+  missingDigits := 0x // ERROR: literal hexadecimal inválido
+  leadingSeparator := 0x_FF // ERROR: separador inválido en literal hexadecimal
+  trailingSeparator := 0xFF_ // ERROR: separador inválido en literal hexadecimal
+  doubleSeparator := 0xF__F // ERROR: separador inválido en literal hexadecimal
+}
