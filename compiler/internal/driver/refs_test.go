@@ -69,7 +69,11 @@ func TestRefsActiveLock(t *testing.T) {
 }
 
 func TestRefsCustomLock(t *testing.T) {
-	testRefFixtures(t, "concurrency/lockeable", "concurrency/must_lock", "concurrency/lock_custom_group", "concurrency/lock_custom_poison")
+	testRefFixtures(t, "concurrency/lockeable", "concurrency/must_lock", "concurrency/lock_custom_group", "concurrency/lock_custom_poison", "concurrency/lock_custom_cross", "concurrency/lock_custom_fiber")
+}
+
+func TestRefsQueue(t *testing.T) {
+	testRefFixtures(t, "concurrency/queue_many", "concurrency/queue_timeout", "concurrency/result_reassign")
 }
 
 func TestRefsLockTargets(t *testing.T) {

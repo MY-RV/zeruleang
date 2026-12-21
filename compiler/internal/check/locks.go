@@ -104,6 +104,8 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 		want = result.Elem
 	} else if pairType(want) {
 		want = want.(*ir.Tuple).Elems[0].(*ir.Optional).Elem
+	} else if want == c.errorType {
+		want = ir.Invalid // err = lock …: el error es de la toma, no del cuerpo
 	}
 	if s.Type != nil {
 		want = c.resolveType(s.Type)

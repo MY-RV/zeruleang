@@ -1,0 +1,18 @@
+falla(aviso: text) { raise aviso }
+
+main() {
+  r := ref 1
+  uno := async falla("primera")
+  dos := async falla("segunda")
+  err := uno.wait()
+  if err != nil { stdo.line(err.errmsg()) }
+  err = dos.wait()
+  if err != nil { stdo.line(err.errmsg()) }
+  err = lock r.write { r.write.v += 1 }
+  stdo.line(err == nil)
+  err = lock r.write {
+    err = lock(r.read, { entry: "immediate" }) { stdo.line("no entra") }
+    if err != nil { stdo.line("ocupado") }
+  }
+  stdo.line(err == nil)
+}

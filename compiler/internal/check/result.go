@@ -91,6 +91,18 @@ func (c *checker) linkPair(a, b *ir.Var) {
 	}
 }
 
+// Un lock sin valor o la espera de una tarea sin valor solo pueden dar un
+// error, así que un nombre basta: err := t.wait() y después err = u.wait().
+func (c *checker) openVoidResult(x ir.Expr) ir.Expr {
+	if t, ok := x.Type().(*ir.Result); ok && t.Elem == ir.Void {
+		switch x.(type) {
+		case *ir.Lock, *ir.TaskJoin:
+			return &ir.ResultOpen{X: x, T: ir.OptionalOf(c.errorType)}
+		}
+	}
+	return x
+}
+
 func (c *checker) returnResult(x ir.Expr, want ir.Type, pos syntax.Pos) ir.Expr {
 	if t, ok := x.Type().(*ir.Result); ok && pairType(want) {
 		pair := ir.TupleOf(resultPresence(t.Elem), ir.OptionalOf(c.errorType))

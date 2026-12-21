@@ -161,11 +161,8 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 				}
 			}
 		}
-		if t, ok := val.Type().(*ir.Result); ok && t.Elem == ir.Void && want != t {
-			switch val.(type) {
-			case *ir.Lock, *ir.TaskJoin:
-				val = &ir.ResultOpen{X: val, T: ir.OptionalOf(c.errorType)}
-			}
+		if want != val.Type() {
+			val = c.openVoidResult(val)
 		}
 		if g, ok := val.Type().(*ir.Group); ok {
 			if s.Type != nil {
@@ -615,6 +612,9 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		val = c.ownedExpr(s.Value, c.compoundWant(vi.v.Type, op))
 	} else {
 		val = c.expr(s.Value, c.compoundWant(vi.v.Type, op))
+	}
+	if op == "=" && vi.v.Type == ir.OptionalOf(c.errorType) {
+		val = c.openVoidResult(val)
 	}
 	c.assignable(val, c.compoundWant(vi.v.Type, op), s.Value.ExprPos())
 	t := vi.v.Type
