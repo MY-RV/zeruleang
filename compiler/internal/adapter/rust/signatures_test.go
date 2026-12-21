@@ -104,7 +104,7 @@ func TestLibrarySignatures(t *testing.T) {
 		t.Fatal("associated function or receiver mode lost")
 	}
 	fcall := funcs["finish"].Bridge.(*adapter.Call)
-	if !fcall.Async || !fcall.Result || fcall.Convert == nil || fcall.Convert("v", "Err") != "v.map(|v| v.map(|v| v.to_owned())).map_err(|e| Err { msg: e.to_string() })" {
+	if !fcall.Async || !fcall.Result || fcall.Convert == nil || fcall.Convert("v", "Err") != "v.map(|v| v.map(|v| v.to_owned())).map_err(|e| Err::from(e.to_string()))" {
 		t.Fatal("lost IntoFuture output conversion")
 	}
 	if !funcs["later"].Bridge.Waits() || funcs["later"].Ret.Name != "i64" {

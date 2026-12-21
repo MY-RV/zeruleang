@@ -1,4 +1,4 @@
-wrapped(): i64?, error? { return checked { return 40 + 2 } }
+wrapped(): i64?, Error? { return checked { return 40 + 2 } }
 calledIndex(xs: i32[]): i32 { return xs[5] }
 main() {
   xs := [1]

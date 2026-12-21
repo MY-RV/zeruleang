@@ -252,7 +252,7 @@ func (e *emitter) rescueValue(b *ir.Block, t ir.Type, scope string) {
 		return
 	}
 	e.protectedResult(t, func() { e.labelledBody(b, t, scope) }, func(payload string) {
-		e.line("let %s = %s { msg: crate::%s::message(%s.as_ref()) };", rescueBinding(b.Rescue.Error.Name), e.errorName(), e.runtime, payload)
+		e.line("let %s = crate::%s::caught_error(%s);", rescueBinding(b.Rescue.Error.Name), e.runtime, payload)
 		prior := e.deferAlias[b.Label]
 		e.deferAlias[b.Label] = b.Rescue.Body.Label
 		e.labelledBody(b.Rescue.Body, t, scope)
@@ -328,7 +328,7 @@ func (e *emitter) checkedValue(x *ir.Checked, c ctx) string {
 			e.rescueValue(x.Body, x.T, x.Label)
 		}, func(payload string) {
 			e.line("if !crate::%s::is_arithmetic_origin(%s.as_ref(), %s) { ::std::panic::resume_unwind(%s); }", e.runtime, payload, origin, payload)
-			e.line("::std::result::Result::Err(%s { msg: crate::%s::message(%s.as_ref()) })", e.errorName(), e.runtime, payload)
+			e.line("::std::result::Result::Err(crate::%s::caught_error(%s))", e.runtime, payload)
 		}, func(value string) {
 			e.line("::std::result::Result::Ok(%s)", value)
 		})
@@ -395,6 +395,19 @@ func (e *emitter) runtimeSupport() {
 		e.ind--
 		e.line("}")
 	}
+	if e.usesErrorRaise || e.usesTasks {
+		e.line("pub(super) fn raise(error: super::%s) -> ! { ::std::panic::panic_any(error) }", e.errorType)
+	}
+	if e.usesError {
+		e.line("pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::%s {", e.errorType)
+		e.ind++
+		if e.usesErrorRaise || e.usesTasks {
+			e.line("let payload = match payload.downcast::<super::%s>() { Ok(error) => return *error, Err(payload) => payload };", e.errorType)
+		}
+		e.line("super::%s::from(message(payload.as_ref()))", e.errorType)
+		e.ind--
+		e.line("}")
+	}
 	if e.usesStdi {
 		e.line("pub(super) fn read_line() -> Option<::std::string::String> {")
 		e.ind++
@@ -428,6 +441,9 @@ func (e *emitter) runtimeSupport() {
 	e.ind++
 	if e.usesRaise {
 		e.line("if let Some(e) = payload.downcast_ref::<Failure>() { return e.message.clone(); }")
+	}
+	if e.usesErrorRaise || e.usesTasks {
+		e.line("if let Some(e) = payload.downcast_ref::<super::%s>() { return e.to_string(); }", e.errorType)
 	}
 	e.line("let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())")
 	e.line("    .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or(\"fallo de la máquina\");")

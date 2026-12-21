@@ -51,7 +51,7 @@ func (c *checker) resultDestructure(s *syntax.MultiStmt, value ir.Expr, t *ir.Re
 		paths = [][]int{nil}
 		types = []ir.Type{resultPresence(t.Elem)}
 	}
-	types = append(types, ir.OptionalOf(ir.Error))
+	types = append(types, ir.OptionalOf(c.errorType))
 	open := &ir.ResultOpen{X: c.consume(value, "desarmar", s.Pos), Paths: paths, T: ir.TupleOf(types...)}
 	binding := *s
 	binding.Names = names
@@ -83,7 +83,7 @@ func (c *checker) linkPair(a, b *ir.Var) {
 
 func (c *checker) returnResult(x ir.Expr, want ir.Type, pos syntax.Pos) ir.Expr {
 	if t, ok := x.Type().(*ir.Result); ok && pairType(want) {
-		pair := ir.TupleOf(resultPresence(t.Elem), ir.OptionalOf(ir.Error))
+		pair := ir.TupleOf(resultPresence(t.Elem), ir.OptionalOf(c.errorType))
 		if pair == want {
 			return &ir.ResultOpen{X: c.consume(x, "return", pos), Paths: [][]int{nil}, T: pair}
 		}
@@ -109,7 +109,7 @@ func (c *checker) recordOptionalWrite(v *ir.Var, value ir.Expr) {
 		c.st.writtenPresence = map[*ir.Var]bool{}
 	}
 	for other, otherPresent := range c.st.writtenPresence {
-		if other != v && present != otherPresent && (v.Type == ir.OptionalOf(ir.Error) || other.Type == ir.OptionalOf(ir.Error)) {
+		if other != v && present != otherPresent && (v.Type == ir.OptionalOf(c.errorType) || other.Type == ir.OptionalOf(c.errorType)) {
 			c.linkPair(v, other)
 		}
 	}
@@ -143,5 +143,5 @@ func (c *checker) provenTuple(e *syntax.TupleExpr) bool {
 		return false
 	}
 	left, right := c.lookup(a.Name), c.lookup(b.Name)
-	return left != nil && right != nil && right.v.Type == ir.OptionalOf(ir.Error) && c.st.pairs[pairLink{left.v, right.v}] && c.st.pairs[pairLink{right.v, left.v}]
+	return left != nil && right != nil && right.v.Type == ir.OptionalOf(c.errorType) && c.st.pairs[pairLink{left.v, right.v}] && c.st.pairs[pairLink{right.v, left.v}]
 }

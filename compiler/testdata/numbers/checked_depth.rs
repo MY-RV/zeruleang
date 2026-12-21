@@ -3,12 +3,38 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, non_camel_case_types, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
 
-#[derive(Clone, Debug)]
-struct ZrError { msg: String }
-impl std::fmt::Display for ZrError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> String { self.0.clone() }
+}
+impl ::std::convert::From<String> for ZrError {
+    fn from(message: String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
 mod zr_rt {
@@ -37,6 +63,9 @@ mod zr_rt {
         PANIC_ORIGIN.with(|p| p.get()) == Some(origin) && native.is_some_and(|message| {
             message.starts_with("attempt to ") && (message.ends_with("with overflow") || message.ends_with("by zero") || message.ends_with("divisor of zero"))
         })
+    }
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        super::ZrError::from(message(payload.as_ref()))
     }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| PANIC_ORIGIN.with(|p| p.set(CURRENT_ORIGIN.with(|c| c.get())))));
@@ -185,7 +214,7 @@ fn read<__zr_tmp_25: Reader + ?Sized>(r#box: &__zr_tmp_25) -> ::std::result::Res
             },
             Err(__zr_tmp_33) => {
                 if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_33.as_ref(), __zr_origin_28) { ::std::panic::resume_unwind(__zr_tmp_33); }
-                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_33.as_ref()) })
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_33))
             },
         }
     };
@@ -207,7 +236,7 @@ fn readDeep<__zr_tmp_34: Reader + ?Sized>(r#box: &__zr_tmp_34) -> ::std::result:
             },
             Err(__zr_tmp_43) => {
                 if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_43.as_ref(), __zr_origin_37) { ::std::panic::resume_unwind(__zr_tmp_43); }
-                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_43.as_ref()) })
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_43))
             },
         }
     };
@@ -231,7 +260,7 @@ fn zr_main() {
             },
             Err(__zr_tmp_51) => {
                 if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_51.as_ref(), __zr_origin_46) { ::std::panic::resume_unwind(__zr_tmp_51); }
-                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_51.as_ref()) })
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_51))
             },
         }
     } { ::std::result::Result::Ok(__zr_value_52) => (Some(__zr_value_52), None), ::std::result::Result::Err(__zr_error_53) => (None, Some(__zr_error_53)) });
@@ -249,7 +278,7 @@ fn zr_main() {
             },
             Err(__zr_tmp_59) => {
                 if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_59.as_ref(), __zr_origin_54) { ::std::panic::resume_unwind(__zr_tmp_59); }
-                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_59.as_ref()) })
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_59))
             },
         }
     } { ::std::result::Result::Ok(__zr_value_60) => (Some(__zr_value_60), None), ::std::result::Result::Err(__zr_error_61) => (None, Some(__zr_error_61)) });
@@ -270,7 +299,7 @@ fn zr_main() {
                         },
                         Err(__zr_tmp_69) => {
                             if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_69.as_ref(), __zr_origin_64) { ::std::panic::resume_unwind(__zr_tmp_69); }
-                            ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_69.as_ref()) })
+                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_69))
                         },
                     }
                 } { ::std::result::Result::Ok(__zr_value_70) => (Some(__zr_value_70), None), ::std::result::Result::Err(__zr_error_71) => (None, Some(__zr_error_71)) });
@@ -280,9 +309,9 @@ fn zr_main() {
                 __zr_tmp_72
             },
             Err(__zr_tmp_73) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_73.as_ref()) };
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_73);
                 '__zr_blk_63: {
-                    println!("llamada: {}", e);
+                    println!("llamada: {}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }
             },
         }
@@ -303,7 +332,7 @@ fn zr_main() {
                         },
                         Err(__zr_tmp_81) => {
                             if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_81.as_ref(), __zr_origin_76) { ::std::panic::resume_unwind(__zr_tmp_81); }
-                            ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_81.as_ref()) })
+                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_81))
                         },
                     }
                 } { ::std::result::Result::Ok(__zr_value_82) => (Some(__zr_value_82), None), ::std::result::Result::Err(__zr_error_83) => (None, Some(__zr_error_83)) });
@@ -313,9 +342,9 @@ fn zr_main() {
                 __zr_tmp_84
             },
             Err(__zr_tmp_85) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_85.as_ref()) };
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_85);
                 '__zr_blk_75: {
-                    println!("bloque: {}", e);
+                    println!("bloque: {}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }
             },
         }
@@ -336,7 +365,7 @@ fn zr_main() {
                         },
                         Err(__zr_tmp_93) => {
                             if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_93.as_ref(), __zr_origin_88) { ::std::panic::resume_unwind(__zr_tmp_93); }
-                            ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_93.as_ref()) })
+                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_93))
                         },
                     }
                 } { ::std::result::Result::Ok(__zr_value_94) => (Some(__zr_value_94), None), ::std::result::Result::Err(__zr_error_95) => (None, Some(__zr_error_95)) });
@@ -346,9 +375,9 @@ fn zr_main() {
                 __zr_tmp_96
             },
             Err(__zr_tmp_97) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_97.as_ref()) };
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_97);
                 '__zr_blk_87: {
-                    println!("profundidad: {}", e);
+                    println!("profundidad: {}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }
             },
         }
@@ -373,7 +402,7 @@ fn zr_main() {
                         },
                         Err(__zr_tmp_106) => {
                             if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_106.as_ref(), __zr_origin_100) { ::std::panic::resume_unwind(__zr_tmp_106); }
-                            ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_106.as_ref()) })
+                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_106))
                         },
                     }
                 } { ::std::result::Result::Ok(__zr_value_107) => (Some(__zr_value_107), None), ::std::result::Result::Err(__zr_error_108) => (None, Some(__zr_error_108)) });
@@ -383,9 +412,9 @@ fn zr_main() {
                 __zr_tmp_109
             },
             Err(__zr_tmp_110) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_110.as_ref()) };
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_110);
                 '__zr_blk_99: {
-                    println!("checked anidado: {}", e);
+                    println!("checked anidado: {}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }
             },
         }
@@ -404,7 +433,7 @@ fn zr_main() {
             },
             Err(__zr_tmp_116) => {
                 if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_116.as_ref(), __zr_origin_111) { ::std::panic::resume_unwind(__zr_tmp_116); }
-                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_116.as_ref()) })
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_116))
             },
         }
     } { ::std::result::Result::Ok(__zr_value_117) => (Some(__zr_value_117), None), ::std::result::Result::Err(__zr_error_118) => (None, Some(__zr_error_118)) });
@@ -423,7 +452,7 @@ fn zr_main() {
             },
             Err(__zr_tmp_124) => {
                 if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_124.as_ref(), __zr_origin_119) { ::std::panic::resume_unwind(__zr_tmp_124); }
-                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_124.as_ref()) })
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_124))
             },
         }
     } { ::std::result::Result::Ok(__zr_value_125) => (Some(__zr_value_125), None), ::std::result::Result::Err(__zr_error_126) => (None, Some(__zr_error_126)) });
@@ -443,7 +472,7 @@ fn zr_main() {
             },
             Err(__zr_tmp_132) => {
                 if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_132.as_ref(), __zr_origin_127) { ::std::panic::resume_unwind(__zr_tmp_132); }
-                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_132.as_ref()) })
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_132))
             },
         }
     } { ::std::result::Result::Ok(__zr_value_133) => (Some(__zr_value_133), None), ::std::result::Result::Err(__zr_error_134) => (None, Some(__zr_error_134)) });
@@ -505,7 +534,7 @@ fn zr_main() {
             },
             Err(__zr_tmp_159) => {
                 if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_159.as_ref(), __zr_origin_139) { ::std::panic::resume_unwind(__zr_tmp_159); }
-                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_159.as_ref()) })
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_159))
             },
         }
     } { ::std::result::Result::Ok(__zr_value_160) => (Some(__zr_value_160), None), ::std::result::Result::Err(__zr_error_161) => (None, Some(__zr_error_161)) });
@@ -524,7 +553,7 @@ fn zr_main() {
             },
             Err(__zr_tmp_167) => {
                 if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_167.as_ref(), __zr_origin_162) { ::std::panic::resume_unwind(__zr_tmp_167); }
-                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_167.as_ref()) })
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_167))
             },
         }
     };
@@ -543,7 +572,7 @@ fn zr_main() {
             },
             Err(__zr_tmp_173) => {
                 if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_173.as_ref(), __zr_origin_168) { ::std::panic::resume_unwind(__zr_tmp_173); }
-                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_173.as_ref()) })
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_173))
             },
         }
     };

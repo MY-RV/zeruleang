@@ -49,6 +49,14 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		c.errf(te.Pos, "usa text: string ya no existe")
 		return ir.Invalid
 	}
+	if te.Name == "error" {
+		if te.Optional {
+			c.errf(te.Pos, "usa Error?: el tipo error ya no existe")
+		} else {
+			c.errf(te.Pos, "usa Error: el tipo error ya no existe")
+		}
+		return ir.Invalid
+	}
 	if te.Name == "Array" && !c.userName("Array") {
 		if len(te.Args) != 1 {
 			c.errf(te.Pos, "Array pide un tipo: Array<T>")
@@ -144,6 +152,8 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		t = p
 	} else if te.Name == "UTF" {
 		t = ir.UTF
+	} else if te.Name == "Error" {
+		t = c.errorType
 	} else if te.Name == "Yield" {
 		if len(te.Args) != 1 {
 			c.errf(te.Pos, "Yield pide un tipo: Yield<T>")
@@ -156,12 +166,18 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		t = ir.YieldOf(elem)
 	} else if te.Name == "Result" && !c.userName("Result") {
 		if len(te.Args) < 1 || len(te.Args) > 2 {
-			c.errf(te.Pos, "Result pide Result<T> o Result<T, error>")
+			c.errf(te.Pos, "Result pide Result<T> o Result<T, Error>")
 			return ir.Invalid
 		}
-		if len(te.Args) == 2 && c.resolveType(te.Args[1]) != ir.Error {
-			c.errf(te.Args[1].Pos, "el segundo tipo de Result debe ser error; usa Result<T>")
-			return ir.Invalid
+		if len(te.Args) == 2 {
+			failure := c.resolveType(te.Args[1])
+			if failure == ir.Invalid {
+				return ir.Invalid
+			}
+			if failure != c.errorType {
+				c.errf(te.Args[1].Pos, "el segundo tipo de Result debe ser Error; usa Result<T>")
+				return ir.Invalid
+			}
 		}
 		t = ir.ResultOf(c.resolveType(te.Args[0]))
 	} else if te.Name == "Async" && !c.userName("Async") {

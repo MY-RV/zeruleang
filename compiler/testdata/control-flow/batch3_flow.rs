@@ -3,12 +3,38 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
 
-#[derive(Clone, Debug)]
-struct ZrError { msg: String }
-impl std::fmt::Display for ZrError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> String { self.0.clone() }
+}
+impl ::std::convert::From<String> for ZrError {
+    fn from(message: String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
 mod zr_rt {
@@ -37,6 +63,9 @@ mod zr_rt {
         PANIC_ORIGIN.with(|p| p.get()) == Some(origin) && native.is_some_and(|message| {
             message.starts_with("attempt to ") && (message.ends_with("with overflow") || message.ends_with("by zero") || message.ends_with("divisor of zero"))
         })
+    }
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        super::ZrError::from(message(payload.as_ref()))
     }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| PANIC_ORIGIN.with(|p| p.set(CURRENT_ORIGIN.with(|c| c.get())))));
@@ -119,7 +148,7 @@ fn protected(n: i32) -> i32 {
             },
             Err(__zr_tmp_14) => {
                 if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_14.as_ref(), __zr_origin_9) { ::std::panic::resume_unwind(__zr_tmp_14); }
-                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_14.as_ref()) })
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_14))
             },
         }
     };
@@ -140,7 +169,7 @@ fn recoverValue() -> i32 {
                 __zr_tmp_19
             },
             Err(__zr_tmp_20) => {
-                let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_20.as_ref()) };
+                let _ = crate::zr_rt::caught_error(__zr_tmp_20);
                 '__zr_blk_18: {
                     n = 6;
                 }
@@ -217,7 +246,7 @@ fn zr_main() {
     let _x: i32 = 0;
     let _x: i32 = 1;
     println!("{}", _x);
-    let _err: ZrError = ZrError { msg: ("unused").to_string() };
+    let _err: ZrError = ZrError::from(("unused").to_string());
     let picked: Option<i32> = {
         '__zr_blk_32: {
             '__zr_blk_33: for i in (&(vec![0])).iter() {

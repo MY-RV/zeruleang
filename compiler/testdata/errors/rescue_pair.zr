@@ -15,7 +15,7 @@ main() {
   }
 }
 
-runJob(n: i32): Report?, error? {
+runJob(n: i32): Report?, Error? {
   if n == 1 { return nil, error("falló") }
   if n == 2 { raise "se detuvo" }
   return Report { code: n }, nil

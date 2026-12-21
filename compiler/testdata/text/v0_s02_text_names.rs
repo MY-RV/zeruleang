@@ -3,12 +3,38 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
 
-#[derive(Clone, Debug)]
-struct ZrError { msg: ::std::string::String }
-impl std::fmt::Display for ZrError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> ::std::string::String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> ::std::string::String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(::std::string::String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> ::std::string::String { self.0.clone() }
+}
+impl ::std::convert::From<::std::string::String> for ZrError {
+    fn from(message: ::std::string::String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
 mod __zr_text {
@@ -170,6 +196,9 @@ mod __zr_text {
 }
 
 mod zr_rt {
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        super::ZrError::from(message(payload.as_ref()))
+    }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
         if let Err(error) = ::std::panic::catch_unwind(main) {
@@ -234,10 +263,10 @@ fn zr_main() {
     };
     { let __zr_tmp_1 = (&(parts)).iter().map(|v: &::std::string::String| v.to_string()).collect::<::std::vec::Vec<::std::string::String>>(); let __zr_tmp_2 = &mut (s); for __zr_tmp_3 in __zr_tmp_1 { crate::__zr_text::push8(__zr_tmp_2, &__zr_tmp_3); }  };
     let bytes: ::std::vec::Vec<u8> = (&s).as_bytes().to_vec();
-    let (decoded, err) = (match ::std::string::String::from_utf8((&(bytes)).to_vec()).map_err(|err| ZrError { msg: err.to_string() }) { ::std::result::Result::Ok(__zr_value_4) => (::std::option::Option::Some(__zr_value_4), ::std::option::Option::None), ::std::result::Result::Err(__zr_error_5) => (::std::option::Option::None, ::std::option::Option::Some(__zr_error_5)) });
+    let (decoded, err) = (match ::std::string::String::from_utf8((&(bytes)).to_vec()).map_err(|err| ZrError::from(err.to_string())) { ::std::result::Result::Ok(__zr_value_4) => (::std::option::Option::Some(__zr_value_4), ::std::option::Option::None), ::std::result::Result::Err(__zr_error_5) => (::std::option::Option::None, ::std::option::Option::Some(__zr_error_5)) });
     if !(err).is_some() {
         println!("{} {}", (decoded).as_deref().unwrap(), ((runes).len()));
     }
-    let (failed, bad) = (match ::std::string::String::from_utf8((&(vec![255u8])).to_vec()).map_err(|err| ZrError { msg: err.to_string() }) { ::std::result::Result::Ok(__zr_value_6) => (::std::option::Option::Some(__zr_value_6), ::std::option::Option::None), ::std::result::Result::Err(__zr_error_7) => (::std::option::Option::None, ::std::option::Option::Some(__zr_error_7)) });
+    let (failed, bad) = (match ::std::string::String::from_utf8((&(vec![255u8])).to_vec()).map_err(|err| ZrError::from(err.to_string())) { ::std::result::Result::Ok(__zr_value_6) => (::std::option::Option::Some(__zr_value_6), ::std::option::Option::None), ::std::result::Result::Err(__zr_error_7) => (::std::option::Option::None, ::std::option::Option::Some(__zr_error_7)) });
     println!("{} {}", !(failed).is_some(), (bad).is_some());
 }

@@ -209,7 +209,13 @@ func (c *checker) resolveBounds() {
 			for _, bound := range d.Constraints {
 				name, global := qualifiedType(bound.Name)
 				b := ir.Constraint{Name: name}
-				if iface := c.interfaces[name]; iface != nil && !global {
+				iface := c.interfaces[name]
+				if name == "Error" {
+					iface = c.errorType
+				} else if global {
+					iface = nil
+				}
+				if iface != nil {
 					b.Interface = iface
 					if len(bound.Args) > 0 {
 						c.errf(bound.Pos, "%s no recibe argumentos de tipo", bound.Name)

@@ -73,7 +73,7 @@ func (c *checker) checkedValue(e *syntax.CheckedExpr, want ir.Type, required boo
 	if result, ok := want.(*ir.Result); ok {
 		valueType = result.Elem
 	} else if tuple, ok := want.(*ir.Tuple); ok && len(tuple.Elems) == 2 {
-		if o, ok := tuple.Elems[0].(*ir.Optional); ok && tuple.Elems[1] == ir.OptionalOf(ir.Error) {
+		if o, ok := tuple.Elems[0].(*ir.Optional); ok && tuple.Elems[1] == ir.OptionalOf(c.errorType) {
 			valueType = o.Elem
 		}
 	}

@@ -1,4 +1,4 @@
-wrong(value: Result<i32, text>) {} // ERROR: el segundo tipo de Result debe ser error
+wrong(value: Result<i32, text>) {} // ERROR: el segundo tipo de Result debe ser Error
 takesNumber(n: i32) {}
 main() {
   r := "42" as i32

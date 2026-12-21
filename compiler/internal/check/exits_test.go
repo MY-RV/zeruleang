@@ -50,7 +50,7 @@ main() {
 		t.Fatal(errs)
 	}
 	fn := p.Funcs[0]
-	if fn.Body.Rescue == nil || fn.Body.Rescue.Error.Type != ir.Error {
+	if fn.Body.Rescue == nil || fn.Body.Rescue.Error.Type != p.Error {
 		t.Fatal("function rescue lost")
 	}
 	value := fn.Body.Stmts[0].(*ir.Let).Value.(*ir.BlockExpr)
@@ -171,9 +171,9 @@ func TestFailureScopeAndFlowSafety(t *testing.T) {
 }
 
 func TestCheckedContextAndValueOrErrorHandlers(t *testing.T) {
-	p, errs := checkedSource(t, `f():i64?,error? { return checked { return 1 } }
-g():i32?,error? { return 1,nil } rescue(e) { return nil,nil }
-h(c:bool):i32?,error? { if#x c { return# nil,nil }; return 1,nil }
+	p, errs := checkedSource(t, `f():i64?,Error? { return checked { return 1 } }
+g():i32?,Error? { return 1,nil } rescue(e) { return nil,nil }
+h(c:bool):i32?,Error? { if#x c { return# nil,nil }; return 1,nil }
 main() {}`)
 	if len(errs) > 0 {
 		t.Fatal(errs)

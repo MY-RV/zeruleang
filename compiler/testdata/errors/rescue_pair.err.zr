@@ -1,7 +1,7 @@
 struct Report { code: i32 }
 
-uncertain(): Report?, error? { return nil, nil }
-verified(): Report?, error? { return Report { code: 7 }, nil }
+uncertain(): Report?, Error? { return nil, nil }
+verified(): Report?, Error? { return Report { code: 7 }, nil }
 
 main() {
   report, err := { return uncertain() } rescue(e) { return nil, e }

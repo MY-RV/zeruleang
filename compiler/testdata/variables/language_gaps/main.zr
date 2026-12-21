@@ -54,6 +54,6 @@ main() {
   stdo.line(label.describe()
     .trim()
     .toLower())
-  tasks: Async<(text?, error?)>[] = []
+  tasks: Async<(text?, Error?)>[] = []
   stdo.line(tasks.len())
 }

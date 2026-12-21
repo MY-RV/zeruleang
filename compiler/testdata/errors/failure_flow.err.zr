@@ -1,5 +1,5 @@
 struct U { name: text }
-bad(c: bool): i32?, error? {
+bad(c: bool): i32?, Error? {
   if c { raise "x" }
   return 1, nil
 } rescue(e) { return nil, nil }

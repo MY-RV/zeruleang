@@ -3,12 +3,38 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
 
-#[derive(Clone, Debug)]
-struct ZrError { msg: String }
-impl std::fmt::Display for ZrError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> String { self.0.clone() }
+}
+impl ::std::convert::From<String> for ZrError {
+    fn from(message: String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
 mod __zr_text {
@@ -170,6 +196,9 @@ mod __zr_text {
 }
 
 mod zr_rt {
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        super::ZrError::from(message(payload.as_ref()))
+    }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
         if let Err(error) = ::std::panic::catch_unwind(main) {
@@ -197,9 +226,9 @@ fn zr_main() {
     println!("{} {} {}", { let __zr_tmp_0 = &mut (a); crate::__zr_text::Utf::text_pop(__zr_tmp_0).expect("texto vacío: usa tryPop()") }, { let __zr_tmp_1 = &mut (b); crate::__zr_text::Utf::text_pop(__zr_tmp_1).expect("texto vacío: usa tryPop()") }, { let __zr_tmp_2 = &mut (c); crate::__zr_text::Utf::text_pop(__zr_tmp_2).expect("texto vacío: usa tryPop()") });
     println!("{} {} {}", { let __zr_tmp_3 = &mut (a); crate::__zr_text::Utf::text_pop(__zr_tmp_3).expect("texto vacío: usa tryPop()") }, { let __zr_tmp_4 = &mut (b); crate::__zr_text::Utf::text_pop(__zr_tmp_4).expect("texto vacío: usa tryPop()") }, { let __zr_tmp_5 = &mut (c); crate::__zr_text::Utf::text_pop(__zr_tmp_5).expect("texto vacío: usa tryPop()") });
     println!("{} {} {}", { let __zr_tmp_6 = &mut (a); crate::__zr_text::Utf::text_pop(__zr_tmp_6).expect("texto vacío: usa tryPop()") }, { let __zr_tmp_7 = &mut (b); crate::__zr_text::Utf::text_pop(__zr_tmp_7).expect("texto vacío: usa tryPop()") }, { let __zr_tmp_8 = &mut (c); crate::__zr_text::Utf::text_pop(__zr_tmp_8).expect("texto vacío: usa tryPop()") });
-    let (empty8, _) = (match { let __zr_tmp_9 = &mut (a); crate::__zr_text::Utf::text_pop(__zr_tmp_9).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_10) => (Some(__zr_value_10), None), ::std::result::Result::Err(__zr_error_11) => (None, Some(__zr_error_11)) });
-    let (empty16, _) = (match { let __zr_tmp_12 = &mut (b); crate::__zr_text::Utf::text_pop(__zr_tmp_12).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_13) => (Some(__zr_value_13), None), ::std::result::Result::Err(__zr_error_14) => (None, Some(__zr_error_14)) });
-    let (empty32, _) = (match { let __zr_tmp_15 = &mut (c); crate::__zr_text::Utf::text_pop(__zr_tmp_15).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_16) => (Some(__zr_value_16), None), ::std::result::Result::Err(__zr_error_17) => (None, Some(__zr_error_17)) });
+    let (empty8, _) = (match { let __zr_tmp_9 = &mut (a); crate::__zr_text::Utf::text_pop(__zr_tmp_9).ok_or_else(|| ZrError::from(String::from("texto vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_10) => (Some(__zr_value_10), None), ::std::result::Result::Err(__zr_error_11) => (None, Some(__zr_error_11)) });
+    let (empty16, _) = (match { let __zr_tmp_12 = &mut (b); crate::__zr_text::Utf::text_pop(__zr_tmp_12).ok_or_else(|| ZrError::from(String::from("texto vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_13) => (Some(__zr_value_13), None), ::std::result::Result::Err(__zr_error_14) => (None, Some(__zr_error_14)) });
+    let (empty32, _) = (match { let __zr_tmp_15 = &mut (c); crate::__zr_text::Utf::text_pop(__zr_tmp_15).ok_or_else(|| ZrError::from(String::from("texto vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_16) => (Some(__zr_value_16), None), ::std::result::Result::Err(__zr_error_17) => (None, Some(__zr_error_17)) });
     println!("{} {} {}", (empty8).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (empty16).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (empty32).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let parts: Vec<String> = vec![String::from("ñ"), String::from("😀")];
     { let __zr_tmp_18 = ("a").to_string(); let __zr_tmp_19 = ("b").to_string(); let __zr_tmp_20 = (&(parts)).iter().map(|v: &String| v.to_string()).collect::<Vec<String>>(); let __zr_tmp_21 = &mut (a); crate::__zr_text::push8(__zr_tmp_21, &__zr_tmp_18); crate::__zr_text::push8(__zr_tmp_21, &__zr_tmp_19); for __zr_tmp_22 in __zr_tmp_20 { crate::__zr_text::push8(__zr_tmp_21, &__zr_tmp_22); }  };

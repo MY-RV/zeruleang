@@ -513,8 +513,13 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return c.groupLit(e, want)
 	case *syntax.RaiseExpr:
 		x := c.expr(e.X, ir.Invalid)
-		if x.Type() != ir.String && x.Type() != ir.Error && x.Type() != ir.Invalid {
-			c.errf(e.Pos, "raise necesita text o error")
+		switch x.Type().Kind() {
+		case ir.KStruct, ir.KTypeParam:
+			x = c.promote(x, c.errorType, e.Pos)
+		default:
+			if x.Type() != ir.String && x.Type() != c.errorType && x.Type() != ir.Invalid {
+				c.errf(e.Pos, "raise necesita text o Error")
+			}
 		}
 		for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
 			ctx.raised = true
@@ -872,8 +877,8 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 			c.emptyError(y, e.Y.ExprPos())
 			return bad
 		}
-		if t == ir.Error || y.Type() == ir.Error {
-			c.errf(e.Pos, "error solo se compara con nil; usa error?")
+		if t == c.errorType || y.Type() == c.errorType {
+			c.errf(e.Pos, "Error solo se compara con nil; usa Error?")
 			return bad
 		}
 		if call := c.protocolBinary(op, x, y, e.Pos); call != nil {
@@ -1086,7 +1091,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 		msg := c.expr(e.Args[0], ir.String)
 		c.assignable(msg, ir.String, e.Args[0].ExprPos())
-		return &ir.ErrorValue{Msg: msg}
+		return &ir.ErrorValue{Msg: msg, T: c.errorType}
 	}
 
 	if c.isRefCall(e) {
@@ -1702,7 +1707,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			}
 		}
 		if c.languageName(e.Fun) == "error" {
-			return ir.Error
+			return c.errorType
 		}
 		if sel, ok := e.Fun.(*syntax.Selector); ok && !sel.Associated && c.languageName(sel.X) == "stdi" && sel.Name == "line" {
 			return ir.OptionalOf(ir.String)

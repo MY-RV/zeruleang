@@ -3,15 +3,44 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
 
-#[derive(Clone, Debug)]
-pub(crate) struct ZrError { pub(crate) msg: String }
-impl std::fmt::Display for ZrError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> String { self.0.clone() }
+}
+impl ::std::convert::From<String> for ZrError {
+    fn from(message: String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
 mod zr_rt {
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        super::ZrError::from(message(payload.as_ref()))
+    }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
         if let Err(error) = ::std::panic::catch_unwind(main) {
@@ -46,7 +75,7 @@ impl Priority {
     fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
         match value {
             "Local" => (Some(Self::Local), None),
-            _ => (None, Some(ZrError { msg: String::from("key inválida para Priority") })),
+            _ => (None, Some(ZrError::from(String::from("key inválida para Priority")))),
         }
     }
 }
@@ -95,7 +124,7 @@ fn zr_main() {
     }
     let (bad, badErr) = P::__zr_from_key_7("bad");
     if !(bad).is_some() {
-        println!("{}", (badErr).as_ref().unwrap());
+        println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref((badErr).as_ref().unwrap())));
     }
 }
 
@@ -130,18 +159,18 @@ mod jobs {
             match value {
                 "Low" => (Some(Self::Low), None),
                 "High" => (Some(Self::High), None),
-                _ => (None, Some(crate::ZrError { msg: String::from("key inválida para Priority") })),
+                _ => (None, Some(crate::ZrError::from(String::from("key inválida para Priority")))),
             }
         }
         pub(crate) fn __zr_from_value_8(value: &__zr_Priority_data) -> (Option<Self>, Option<crate::ZrError>) {
             if value.points == (Self::__zr_data_5_table()[0]).0 { return (Some(Self::Low), None); }
             if value.points == (Self::__zr_data_5_table()[1]).0 { return (Some(Self::High), None); }
-            (None, Some(crate::ZrError { msg: String::from("valor inválido para Priority") }))
+            (None, Some(crate::ZrError::from(String::from("valor inválido para Priority"))))
         }
         pub(crate) fn __zr_from_value_8_static(value: &(i32,)) -> (Option<Self>, Option<crate::ZrError>) {
             if ((*value)).0 == (Self::__zr_data_5_table()[0]).0 { return (Some(Self::Low), None); }
             if ((*value)).0 == (Self::__zr_data_5_table()[1]).0 { return (Some(Self::High), None); }
-            (None, Some(crate::ZrError { msg: String::from("valor inválido para Priority") }))
+            (None, Some(crate::ZrError::from(String::from("valor inválido para Priority"))))
         }
 
         pub(crate) fn label(self) -> String {
@@ -206,18 +235,18 @@ mod jobs {
             match value {
                 "Ok" => (Some(Self::Ok), None),
                 "Missing" => (Some(Self::Missing), None),
-                _ => (None, Some(crate::ZrError { msg: String::from("key inválida para Code") })),
+                _ => (None, Some(crate::ZrError::from(String::from("key inválida para Code")))),
             }
         }
         pub(crate) fn __zr_from_value_14(value: i32) -> (Option<Self>, Option<crate::ZrError>) {
             if value == Self::__zr_data_11_table()[0] { return (Some(Self::Ok), None); }
             if value == Self::__zr_data_11_table()[1] { return (Some(Self::Missing), None); }
-            (None, Some(crate::ZrError { msg: String::from("valor inválido para Code") }))
+            (None, Some(crate::ZrError::from(String::from("valor inválido para Code"))))
         }
         pub(crate) fn __zr_from_value_14_static(value: &i32) -> (Option<Self>, Option<crate::ZrError>) {
             if (*value) == Self::__zr_data_11_table()[0] { return (Some(Self::Ok), None); }
             if (*value) == Self::__zr_data_11_table()[1] { return (Some(Self::Missing), None); }
-            (None, Some(crate::ZrError { msg: String::from("valor inválido para Code") }))
+            (None, Some(crate::ZrError::from(String::from("valor inválido para Code"))))
         }
     }
     impl ::std::fmt::Display for Code {
@@ -243,7 +272,7 @@ mod jobs {
             match value {
                 "Ready" => (Some(Self::Ready), None),
                 "Done" => (Some(Self::Done), None),
-                _ => (None, Some(crate::ZrError { msg: String::from("key inválida para Status") })),
+                _ => (None, Some(crate::ZrError::from(String::from("key inválida para Status")))),
             }
         }
     }
@@ -273,7 +302,7 @@ mod other {
             match value {
                 "Low" => (Some(Self::Low), None),
                 "High" => (Some(Self::High), None),
-                _ => (None, Some(crate::ZrError { msg: String::from("key inválida para Priority") })),
+                _ => (None, Some(crate::ZrError::from(String::from("key inválida para Priority")))),
             }
         }
 

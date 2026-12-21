@@ -70,6 +70,8 @@ func (e *emitter) trait(i *ir.Interface) {
 	bounds := "'static"
 	if e.usesTasks {
 		bounds += " + Send + Sync"
+	} else if i == e.errorInterface && e.usesErrorRaise {
+		bounds += " + Send"
 	}
 	e.line("pub(crate) trait %s: %s {", name, bounds)
 	e.ind++
@@ -96,8 +98,13 @@ func (e *emitter) trait(i *ir.Interface) {
 func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 	name := e.declarationName(i)
 	clone := e.interfaceClone(i)
+	generics := e.genericParams(implementationParams(st))
+	where := ""
+	if i == e.errorInterface && e.usesErrorRaise && !e.usesTasks && generics != "" {
+		where = " where Self: Send"
+	}
 	e.line("")
-	e.line("impl%s %s for %s {", e.genericParams(implementationParams(st)), name, e.rustType(st, false))
+	e.line("impl%s %s for %s%s {", generics, name, e.rustType(st, false), where)
 	e.ind++
 	e.line("fn %s(&self) -> ::std::boxed::Box<dyn %s> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }", clone, name)
 	e.line("fn %s(&self) -> &dyn %s { self }", e.interfaceView(i, false), name)

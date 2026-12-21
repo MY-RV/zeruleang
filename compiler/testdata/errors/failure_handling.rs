@@ -3,12 +3,38 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, non_camel_case_types, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
 
-#[derive(Clone, Debug)]
-struct ZrError { msg: String }
-impl std::fmt::Display for ZrError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
+pub(crate) trait ZrErrorTrait: 'static + Send {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> String { self.0.clone() }
+}
+impl ::std::convert::From<String> for ZrError {
+    fn from(message: String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
 mod zr_rt {
@@ -42,6 +68,11 @@ mod zr_rt {
     pub(super) fn fail(message: &str) -> ! {
         ::std::panic::panic_any(Failure { message: message.to_string() })
     }
+    pub(super) fn raise(error: super::ZrError) -> ! { ::std::panic::panic_any(error) }
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        let payload = match payload.downcast::<super::ZrError>() { Ok(error) => return *error, Err(payload) => payload };
+        super::ZrError::from(message(payload.as_ref()))
+    }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| PANIC_ORIGIN.with(|p| p.set(CURRENT_ORIGIN.with(|c| c.get())))));
         if let Err(error) = ::std::panic::catch_unwind(main) {
@@ -51,6 +82,7 @@ mod zr_rt {
     }
     pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
         if let Some(e) = payload.downcast_ref::<Failure>() { return e.message.clone(); }
+        if let Some(e) = payload.downcast_ref::<super::ZrError>() { return e.to_string(); }
         let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
             .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
         if message.contains("overflow") { "overflow entero".to_string() }
@@ -99,7 +131,7 @@ mod zr_rt {
 fn risky() -> i32 {
     let __zr_call_origin_0 = crate::zr_rt::arrow_origin();
     let __zr_origin_1 = crate::zr_rt::Origin::enter(__zr_call_origin_0);
-    crate::zr_rt::fail(&(ZrError { msg: ("falló").to_string() }).to_string());
+    crate::zr_rt::raise(ZrError::from(("falló").to_string()));
 }
 
 fn calleeOverflow() -> i32 {
@@ -144,7 +176,7 @@ fn rescued() -> i32 {
             unreachable!()
         },
         Err(__zr_tmp_22) => {
-            let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_22.as_ref()) };
+            let mut e = crate::zr_rt::caught_error(__zr_tmp_22);
             let mut __zr_pending_27: ::std::option::Option<(Option<u64>,)> = ::std::option::Option::None;
             enum __zr_flow_28<Value, Exit0> {
                 Value(Value),
@@ -165,7 +197,7 @@ fn rescued() -> i32 {
                 crate::zr_rt::cleanup(&mut __zr_cleanup_result_34, __zr_failed_33, || {
                     let mut __zr_deferred_24 = __zr_deferred_24;
                     let __zr_origin_35 = crate::zr_rt::Origin::enter(__zr_deferred_24);
-                    println!("limpieza handler: {}", e);
+                    println!("limpieza handler: {}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 });
             }
             if let ::std::result::Result::Err(__zr_cleanup_failure_36) = __zr_cleanup_result_34 { __zr_result_32 = ::std::result::Result::Err(__zr_cleanup_failure_36); }
@@ -250,9 +282,9 @@ fn zr_main() {
                     __zr_tmp_69
                 },
                 Err(__zr_tmp_70) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_70.as_ref()) };
+                    let mut e = crate::zr_rt::caught_error(__zr_tmp_70);
                     '__zr_blk_54: {
-                        println!("{}", e);
+                        println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                         break '__zr_blk_54 5;
                     }
                 },
@@ -272,7 +304,7 @@ fn zr_main() {
                 },
                 Err(__zr_tmp_78) => {
                     if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_78.as_ref(), __zr_origin_73) { ::std::panic::resume_unwind(__zr_tmp_78); }
-                    ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_78.as_ref()) })
+                    ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_78))
                 },
             }
         } { ::std::result::Result::Ok(__zr_value_79) => (Some(__zr_value_79), None), ::std::result::Result::Err(__zr_error_80) => (None, Some(__zr_error_80)) });
@@ -295,7 +327,7 @@ fn zr_main() {
                 },
                 Err(__zr_tmp_88) => {
                     if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_88.as_ref(), __zr_origin_83) { ::std::panic::resume_unwind(__zr_tmp_88); }
-                    ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_88.as_ref()) })
+                    ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_88))
                 },
             }
         } { ::std::result::Result::Ok(__zr_value_89) => (Some(__zr_value_89), None), ::std::result::Result::Err(__zr_error_90) => (None, Some(__zr_error_90)) });
@@ -316,7 +348,7 @@ fn zr_main() {
                 },
                 Err(__zr_tmp_98) => {
                     if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_98.as_ref(), __zr_origin_93) { ::std::panic::resume_unwind(__zr_tmp_98); }
-                    ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_98.as_ref()) })
+                    ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_98))
                 },
             }
         } { ::std::result::Result::Ok(__zr_value_99) => (Some(__zr_value_99), None), ::std::result::Result::Err(__zr_error_100) => (None, Some(__zr_error_100)) });
@@ -340,7 +372,7 @@ fn zr_main() {
                             },
                             Err(__zr_tmp_108) => {
                                 if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_108.as_ref(), __zr_origin_103) { ::std::panic::resume_unwind(__zr_tmp_108); }
-                                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_108.as_ref()) })
+                                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_108))
                             },
                         }
                     } { ::std::result::Result::Ok(__zr_value_109) => (Some(__zr_value_109), None), ::std::result::Result::Err(__zr_error_110) => (None, Some(__zr_error_110)) });
@@ -350,9 +382,9 @@ fn zr_main() {
                     __zr_tmp_111
                 },
                 Err(__zr_tmp_112) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_112.as_ref()) };
+                    let mut e = crate::zr_rt::caught_error(__zr_tmp_112);
                     '__zr_blk_102: {
-                        println!("raise: {}", e);
+                        println!("raise: {}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                     }
                 },
             }
@@ -373,7 +405,7 @@ fn zr_main() {
                             },
                             Err(__zr_tmp_120) => {
                                 if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_120.as_ref(), __zr_origin_115) { ::std::panic::resume_unwind(__zr_tmp_120); }
-                                ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_120.as_ref()) })
+                                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_120))
                             },
                         }
                     } { ::std::result::Result::Ok(__zr_value_121) => (Some(__zr_value_121), None), ::std::result::Result::Err(__zr_error_122) => (None, Some(__zr_error_122)) });
@@ -384,9 +416,9 @@ fn zr_main() {
                     __zr_tmp_123
                 },
                 Err(__zr_tmp_124) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_124.as_ref()) };
+                    let mut e = crate::zr_rt::caught_error(__zr_tmp_124);
                     '__zr_blk_114: {
-                        println!("afuera: {}", e);
+                        println!("afuera: {}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                     }
                 },
             }
@@ -469,21 +501,21 @@ fn zr_main() {
                     __zr_tmp_158
                 },
                 Err(__zr_tmp_159) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_159.as_ref()) };
+                    let mut e = crate::zr_rt::caught_error(__zr_tmp_159);
                     '__zr_blk_157: {
                         {
                             match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
                                 '__zr_blk_161: {
-                                    crate::zr_rt::fail(&(e).to_string());
+                                    crate::zr_rt::raise((*(&e)).clone());
                                 }
                             })) {
                                 Ok(__zr_tmp_162) => {
                                     __zr_tmp_162
                                 },
                                 Err(__zr_tmp_163) => {
-                                    let mut other = ZrError { msg: crate::zr_rt::message(__zr_tmp_163.as_ref()) };
+                                    let mut other = crate::zr_rt::caught_error(__zr_tmp_163);
                                     '__zr_blk_161: {
-                                        println!("redisparo: {}", other);
+                                        println!("redisparo: {}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&other)));
                                     }
                                 },
                             }
@@ -503,8 +535,8 @@ fn zr_main() {
                     __zr_tmp_166
                 },
                 Err(__zr_tmp_167) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_167.as_ref()) };
-                    println!("{}", e);
+                    let mut e = crate::zr_rt::caught_error(__zr_tmp_167);
+                    println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 },
             }
         }
@@ -545,9 +577,9 @@ fn zr_main() {
                     __zr_tmp_185
                 },
                 Err(__zr_tmp_186) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_186.as_ref()) };
+                    let mut e = crate::zr_rt::caught_error(__zr_tmp_186);
                     '__zr_blk_169: {
-                        println!("{}", e);
+                        println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                     }
                 },
             }
@@ -597,9 +629,9 @@ fn zr_main() {
                     __zr_tmp_207
                 },
                 Err(__zr_tmp_208) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_208.as_ref()) };
+                    let mut e = crate::zr_rt::caught_error(__zr_tmp_208);
                     '__zr_blk_188: {
-                        println!("{}", e);
+                        println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                     }
                 },
             }
@@ -639,9 +671,9 @@ fn zr_main() {
                     __zr_tmp_225
                 },
                 Err(__zr_tmp_226) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_226.as_ref()) };
+                    let mut e = crate::zr_rt::caught_error(__zr_tmp_226);
                     '__zr_blk_210: {
-                        println!("{}", e);
+                        println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                     }
                 },
             }
@@ -654,8 +686,8 @@ fn zr_main() {
                     __zr_tmp_228
                 },
                 Err(__zr_tmp_229) => {
-                    let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_229.as_ref()) };
-                    println!("{}", e);
+                    let mut e = crate::zr_rt::caught_error(__zr_tmp_229);
+                    println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 },
             }
         }
@@ -670,8 +702,8 @@ fn zr_main() {
                         __zr_tmp_231
                     },
                     Err(__zr_tmp_232) => {
-                        let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_232.as_ref()) };
-                        println!("{}", e);
+                        let mut e = crate::zr_rt::caught_error(__zr_tmp_232);
+                        println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                     },
                 }
             },
@@ -685,8 +717,8 @@ fn zr_main() {
                         __zr_tmp_234
                     },
                     Err(__zr_tmp_235) => {
-                        let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_235.as_ref()) };
-                        println!("{}", e);
+                        let mut e = crate::zr_rt::caught_error(__zr_tmp_235);
+                        println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                     },
                 }
             },

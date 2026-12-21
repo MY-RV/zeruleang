@@ -3,15 +3,44 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
 
-#[derive(Clone, Debug)]
-struct _ZrError { msg: ::std::string::String }
-impl std::fmt::Display for _ZrError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> ::std::string::String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> ::std::string::String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type _ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(::std::string::String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> _ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> ::std::string::String { self.0.clone() }
+}
+impl ::std::convert::From<::std::string::String> for _ZrError {
+    fn from(message: ::std::string::String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
 mod zr_rt {
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::_ZrError {
+        super::_ZrError::from(message(payload.as_ref()))
+    }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
         if let Err(error) = ::std::panic::catch_unwind(main) {
@@ -59,7 +88,7 @@ impl Point {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let e: ::std::option::Option<_ZrError> = ::std::option::Option::Some(_ZrError { msg: ("ok").to_string() });
+    let e: ::std::option::Option<_ZrError> = ::std::option::Option::Some(_ZrError::from(("ok").to_string()));
     println!("{}", (e).as_ref().map(|v| v.to_string()).unwrap_or_else(|| ::std::string::String::from("nil")));
     let mut p: ::std::option::Option<Point> = ::std::option::Option::Some(Point { x: 1 });
     if (p).is_some() {

@@ -53,9 +53,9 @@ var builtinDocs = map[string]string{
 	"thread":    "Ejecuta un bloque en un hilo real para CPU o llamadas que bloquean.\n\n```zr\nt := thread crunch(data)\n```",
 	"defer":     "Ejecuta al salir del bloque; `defer#` se asocia a la función.\n\n```zr\ndefer conn.close()\n```",
 	"lock":      "Obtiene acceso exclusivo a un valor compartido con `ref`.\n\n```zr\nlock(shared) { shared.inc() }\n```",
-	"checked":   "Captura limitaciones de máquina escritas en su bloque como `T?, error?`. Es léxico.\n\n```zr\nvalue, err := checked { return 1 / 0 }\n```",
-	"rescue":    "Maneja limitaciones y `raise` del bloque anterior; el parámetro es `error`.\n\n```zr\nchecked { work() } rescue(e) { stde.line(\"{e}\") }\n```",
-	"raise":     "Provoca una limitación con `text` o `error`; un `rescue` exterior puede atraparla.\n\n```zr\nraise \"sin config\"\n```",
+	"checked":   "Captura limitaciones de máquina escritas en su bloque como `T?, Error?`. Es léxico.\n\n```zr\nvalue, err := checked { return 1 / 0 }\n```",
+	"rescue":    "Maneja limitaciones y `raise` del bloque anterior. Recibe un `Error`.\n\n```zr\n{ work() } rescue(e) { stde.line(e.errmsg()) }\n```",
+	"raise":     "Lanza un fallo a partir de `text` o `Error`. Un `rescue` exterior puede atenderlo.\n\n```zr\nraise \"sin config\"\n```",
 	"ref":       "Crea una llave compartida entre tareas; cada llave nueva se escribe con `ref`.\n\n```zr\nshared := ref(value)\n```",
 	"clone":     "Copia independiente de lo poseído; los campos `ref` comparten su llave.\n\n```zr\ncopy := clone original\n```",
 	"struct":    "Declara un tipo con campos y métodos.\n\n```zr\nstruct User { name: text }\n```",
@@ -86,7 +86,9 @@ var builtinDocs = map[string]string{
 	"itn":       "Visibilidad interna al paquete.\n\n```zr\nitn helper() {}\n```",
 	"prv":       "Campo o método privado.\n\n```zr\nstruct User { prv id: i32 }\n```",
 	"zr":        "Espacio global del preludio del lenguaje.\n\n```zr\nshared := zr.ref(value)\n```",
-	"error":     "Valor de error; los errores de datos se devuelven como valores.\n\n```zr\nvalue, err := \"42\" as i32\n```",
+	"Error":     "Interfaz explícita para errores. Un struct que la declara implementa `errmsg(): text`.",
+	"errmsg":    "Devuelve el mensaje de un `Error`.",
+	"error":     "Crea un `Error` a partir de un mensaje `text`.\n\n```zr\nerr := error(\"dato inválido\")\n```",
 }
 
 func init() {

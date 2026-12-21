@@ -115,7 +115,7 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	for _, ec := range en.Cases {
 		e.line("%s => (%s(Self::%s), %s),", quote(ec.Name), e.some, ident(ec.Name), e.none)
 	}
-	e.line("_ => (%s, %s(%s { msg: %s::from(%s) })),", e.none, e.some, e.errorName(), e.stringType, quote("key inválida para "+en.Name))
+	e.line("_ => (%s, %s(%s)),", e.none, e.some, e.basicError(e.stringType+"::from("+quote("key inválida para "+en.Name)+")"))
 	e.ind--
 	e.line("}")
 	e.ind--
@@ -131,7 +131,7 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 			e.line("if %s { return (%s(Self::%s), %s); }", condition, e.some, ident(ec.Name), e.none)
 		}
 
-		e.line("(%s, %s(%s { msg: %s::from(%s) }))", e.none, e.some, e.errorName(), e.stringType, quote("valor inválido para "+en.Name))
+		e.line("(%s, %s(%s))", e.none, e.some, e.basicError(e.stringType+"::from("+quote("valor inválido para "+en.Name)+")"))
 		e.ind--
 		e.line("}")
 		e.line("%sfn %s(value: &%s) -> (%s<Self>, %s<%s>) {", visibility(en.Vis), h.staticValue, e.enumTableType(en.ValueType), e.optionType, e.optionType, e.errorName())
@@ -140,7 +140,7 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 			condition := e.enumStaticEqual("(*value)", fmt.Sprintf("Self::%s()[%d]", h.table(), i), en.ValueType)
 			e.line("if %s { return (%s(Self::%s), %s); }", condition, e.some, ident(ec.Name), e.none)
 		}
-		e.line("(%s, %s(%s { msg: %s::from(%s) }))", e.none, e.some, e.errorName(), e.stringType, quote("valor inválido para "+en.Name))
+		e.line("(%s, %s(%s))", e.none, e.some, e.basicError(e.stringType+"::from("+quote("valor inválido para "+en.Name)+")"))
 		e.ind--
 		e.line("}")
 	}
@@ -186,7 +186,7 @@ func (e *emitter) switchLabel(x *ir.Switch) string {
 func (e *emitter) emitSwitch(x *ir.Switch) {
 	if x.Rescue != nil {
 		e.protected(x.T, func() { e.rawSwitch(x) }, func(payload string) {
-			e.line("let %s = %s { msg: crate::%s::message(%s.as_ref()) };", rescueBinding(x.Rescue.Error.Name), e.errorName(), e.runtime, payload)
+			e.line("let %s = crate::%s::caught_error(%s);", rescueBinding(x.Rescue.Error.Name), e.runtime, payload)
 			body := x.Rescue.Body
 			if x.Fallback != nil {
 				copy := *body

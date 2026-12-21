@@ -1,4 +1,4 @@
-convert(n: i64): i32?, error? { return n as i32 }
+convert(n: i64): i32?, Error? { return n as i32 }
 main() {
   good, goodErr := convert(42)
   if goodErr == nil { stdo.line(good) } else { stdo.line(goodErr) }

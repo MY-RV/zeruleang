@@ -130,7 +130,7 @@ func (e *emitter) unionLookup(x *ir.UnionLookup) string {
 			cases = append(cases, fmt.Sprintf("%s => ::std::result::Result::Ok(%s::%s)", pattern, e.declarationName(x.Union), unionCase(i)))
 		}
 	}
-	cases = append(cases, fmt.Sprintf("_ => ::std::result::Result::Err(%s { msg: %s::from(%s) })", e.errorName(), e.stringType, quote("valor inválido para unión")))
+	cases = append(cases, "_ => ::std::result::Result::Err("+e.basicError(e.stringType+"::from("+quote("valor inválido para unión")+")")+")")
 	input := e.expr(x.X, natural)
 	if x.X.Type() == ir.String {
 		input = e.expr(x.X, asStr)

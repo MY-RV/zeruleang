@@ -1,0 +1,14 @@
+struct SinSaldo: Error { falta: i32 }
+
+pub SinSaldo.errmsg(): text => "faltan {this.falta} centavos"
+
+cobrar(): i32?, Error? => nil, SinSaldo { falta: 17 }
+
+main() {
+  stdo.line(error("básico").errmsg())
+  _, fallo := cobrar()
+  if fallo != nil {
+    stdo.line(fallo.errmsg())
+    { raise fallo } rescue(e) { stdo.line(e.errmsg()) }
+  }
+}

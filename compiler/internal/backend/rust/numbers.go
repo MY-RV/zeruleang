@@ -13,7 +13,7 @@ func (e *emitter) numberLookup(x *ir.NumberLookup) string {
 	value, failure := e.fresh(), e.fresh()
 	success := "::std::result::Result::Ok(" + value + ")"
 	if ir.IsText(x.X.Type()) && ir.IsFloat(x.T) {
-		success = "if " + value + ".is_finite() { " + success + " } else { ::std::result::Result::Err(" + e.errorName() + " { msg: " + e.stringType + "::from(" + quote("número fuera de rango") + ") }) }"
+		success = "if " + value + ".is_finite() { " + success + " } else { ::std::result::Result::Err(" + e.basicError(e.stringType+"::from("+quote("número fuera de rango")+")") + ") }"
 	}
-	return "(match " + input + " { ::std::result::Result::Ok(" + value + ") => " + success + ", ::std::result::Result::Err(" + failure + ") => ::std::result::Result::Err(" + e.errorName() + " { msg: " + failure + ".to_string() }) })"
+	return "(match " + input + " { ::std::result::Result::Ok(" + value + ") => " + success + ", ::std::result::Result::Err(" + failure + ") => ::std::result::Result::Err(" + e.basicError(failure+".to_string()") + ") })"
 }

@@ -3,15 +3,44 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
 
-#[derive(Clone, Debug)]
-struct _ZrError { msg: ::std::string::String }
-impl ::std::fmt::Display for _ZrError {
-    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> ::std::string::String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> ::std::string::String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type _ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(::std::string::String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> _ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> ::std::string::String { self.0.clone() }
+}
+impl ::std::convert::From<::std::string::String> for _ZrError {
+    fn from(message: ::std::string::String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
 mod zr_rt {
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::_ZrError {
+        super::_ZrError::from(message(payload.as_ref()))
+    }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
         if let Err(error) = ::std::panic::catch_unwind(main) {
@@ -47,7 +76,7 @@ impl std {
     fn __zr_from_key_2(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
         match value {
             "A" => (::std::option::Option::Some(Self::A), ::std::option::Option::None),
-            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("key inválida para std") })),
+            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("key inválida para std")))),
         }
     }
 }
@@ -73,7 +102,7 @@ impl Option {
         match value {
             "Some" => (::std::option::Option::Some(Self::Some), ::std::option::Option::None),
             "None" => (::std::option::Option::Some(Self::None), ::std::option::Option::None),
-            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("key inválida para Option") })),
+            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("key inválida para Option")))),
         }
     }
 }
@@ -98,7 +127,7 @@ impl Vec {
     fn __zr_from_key_10(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
         match value {
             "A" => (::std::option::Option::Some(Self::A), ::std::option::Option::None),
-            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("key inválida para Vec") })),
+            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("key inválida para Vec")))),
         }
     }
 }
@@ -122,7 +151,7 @@ impl ZrError {
     fn __zr_from_key_14(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
         match value {
             "A" => (::std::option::Option::Some(Self::A), ::std::option::Option::None),
-            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("key inválida para ZrError") })),
+            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("key inválida para ZrError")))),
         }
     }
 }
@@ -150,7 +179,7 @@ impl E {
             "values" => (::std::option::Option::Some(Self::values), ::std::option::Option::None),
             "fromKey" => (::std::option::Option::Some(Self::fromKey), ::std::option::Option::None),
             "A" => (::std::option::Option::Some(Self::A), ::std::option::Option::None),
-            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("key inválida para E") })),
+            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("key inválida para E")))),
         }
     }
 
@@ -209,18 +238,18 @@ impl String {
         match value {
             "as_str" => (::std::option::Option::Some(Self::as_str), ::std::option::Option::None),
             "Other" => (::std::option::Option::Some(Self::Other), ::std::option::Option::None),
-            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("key inválida para String") })),
+            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("key inválida para String")))),
         }
     }
     fn __zr_from_value_24(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
         if value == Self::__zr_data_21_table()[0] { return (::std::option::Option::Some(Self::as_str), ::std::option::Option::None); }
         if value == Self::__zr_data_21_table()[1] { return (::std::option::Option::Some(Self::Other), ::std::option::Option::None); }
-        (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("valor inválido para String") }))
+        (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("valor inválido para String"))))
     }
     fn __zr_from_value_24_static(value: &&'static str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
         if (*value) == Self::__zr_data_21_table()[0] { return (::std::option::Option::Some(Self::as_str), ::std::option::Option::None); }
         if (*value) == Self::__zr_data_21_table()[1] { return (::std::option::Option::Some(Self::Other), ::std::option::Option::None); }
-        (::std::option::Option::None, ::std::option::Option::Some(_ZrError { msg: ::std::string::String::from("valor inválido para String") }))
+        (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("valor inválido para String"))))
     }
 }
 impl ::std::fmt::Display for String {

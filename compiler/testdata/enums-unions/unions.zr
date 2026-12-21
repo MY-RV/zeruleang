@@ -15,7 +15,7 @@ area(s: Shape): i32 => match s {
  Circle => s.radius * s.radius
  Rect => s.width
 }
-parse(s: text): Kind?, error? => s as Kind
+parse(s: text): Kind?, Error? => s as Kind
 size(s: u32 | "unbounded"): u32 => match s {
  u32 => s
  "unbounded" => 99u32

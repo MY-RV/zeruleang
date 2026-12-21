@@ -3,15 +3,44 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
 
-#[derive(Clone, Debug)]
-struct ZrError { msg: String }
-impl std::fmt::Display for ZrError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> String { self.0.clone() }
+}
+impl ::std::convert::From<String> for ZrError {
+    fn from(message: String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
 mod zr_rt {
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        super::ZrError::from(message(payload.as_ref()))
+    }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
         if let Err(error) = ::std::panic::catch_unwind(main) {
@@ -78,18 +107,18 @@ impl Info {
         match value {
             "A" => (Some(Self::A), None),
             "B" => (Some(Self::B), None),
-            _ => (None, Some(ZrError { msg: String::from("key inválida para Info") })),
+            _ => (None, Some(ZrError::from(String::from("key inválida para Info")))),
         }
     }
     fn __zr_from_value_3(value: &___zr_Info_data) -> (Option<Self>, Option<ZrError>) {
         if value.point.x == ((Self::__zr_data_0_table()[0]).0).0 && value.point.y == ((Self::__zr_data_0_table()[0]).0).1 && value.nums.len() == ((Self::__zr_data_0_table()[0]).1).len() && value.nums.iter().zip(((Self::__zr_data_0_table()[0]).1).iter()).all(|(a, b)| (*a) == (*b)) && match ((value.maybe).as_ref(), (Self::__zr_data_0_table()[0]).2) { (Some(a), Some(b)) => (*a) == b, (None, None) => true, _ => false } && value.mode == (Self::__zr_data_0_table()[0]).3 { return (Some(Self::A), None); }
         if value.point.x == ((Self::__zr_data_0_table()[1]).0).0 && value.point.y == ((Self::__zr_data_0_table()[1]).0).1 && value.nums.len() == ((Self::__zr_data_0_table()[1]).1).len() && value.nums.iter().zip(((Self::__zr_data_0_table()[1]).1).iter()).all(|(a, b)| (*a) == (*b)) && match ((value.maybe).as_ref(), (Self::__zr_data_0_table()[1]).2) { (Some(a), Some(b)) => (*a) == b, (None, None) => true, _ => false } && value.mode == (Self::__zr_data_0_table()[1]).3 { return (Some(Self::B), None); }
-        (None, Some(ZrError { msg: String::from("valor inválido para Info") }))
+        (None, Some(ZrError::from(String::from("valor inválido para Info"))))
     }
     fn __zr_from_value_3_static(value: &((i32, i32), &'static [i32], Option<&'static str>, Later)) -> (Option<Self>, Option<ZrError>) {
         if (((*value)).0).0 == ((Self::__zr_data_0_table()[0]).0).0 && (((*value)).0).1 == ((Self::__zr_data_0_table()[0]).0).1 && (((*value)).1).len() == ((Self::__zr_data_0_table()[0]).1).len() && (((*value)).1).iter().zip(((Self::__zr_data_0_table()[0]).1).iter()).all(|(a, b)| (*a) == (*b)) && (match (((*value)).2, (Self::__zr_data_0_table()[0]).2) { (Some(a), Some(b)) => a == b, (None, None) => true, _ => false }) && ((*value)).3 == (Self::__zr_data_0_table()[0]).3 { return (Some(Self::A), None); }
         if (((*value)).0).0 == ((Self::__zr_data_0_table()[1]).0).0 && (((*value)).0).1 == ((Self::__zr_data_0_table()[1]).0).1 && (((*value)).1).len() == ((Self::__zr_data_0_table()[1]).1).len() && (((*value)).1).iter().zip(((Self::__zr_data_0_table()[1]).1).iter()).all(|(a, b)| (*a) == (*b)) && (match (((*value)).2, (Self::__zr_data_0_table()[1]).2) { (Some(a), Some(b)) => a == b, (None, None) => true, _ => false }) && ((*value)).3 == (Self::__zr_data_0_table()[1]).3 { return (Some(Self::B), None); }
-        (None, Some(ZrError { msg: String::from("valor inválido para Info") }))
+        (None, Some(ZrError::from(String::from("valor inválido para Info"))))
     }
 }
 impl ::std::fmt::Display for Info {
@@ -115,7 +144,7 @@ impl Later {
         match value {
             "B" => (Some(Self::B), None),
             "C" => (Some(Self::C), None),
-            _ => (None, Some(ZrError { msg: String::from("key inválida para Later") })),
+            _ => (None, Some(ZrError::from(String::from("key inválida para Later")))),
         }
     }
 }

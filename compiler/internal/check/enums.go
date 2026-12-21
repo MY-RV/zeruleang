@@ -5,6 +5,10 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
+func (c *checker) enumLookupType(en *ir.Enum) *ir.Tuple {
+	return ir.TupleOf(ir.OptionalOf(en), ir.OptionalOf(c.errorType))
+}
+
 func (c *checker) enumHeaders(f *syntax.File, p *ir.Program) {
 	for _, d := range f.Enums {
 		_, primitive := ir.Lookup(d.Name)
@@ -258,7 +262,7 @@ func (c *checker) enumCall(e *syntax.Call) (ir.Expr, bool) {
 				if en.Module != c.module && want != ir.String {
 					c.typeVisible(want, e.Pos)
 				}
-				return &ir.EnumLookup{Enum: en, Key: f.Name == "fromKey", X: x}, true
+				return &ir.EnumLookup{Enum: en, Key: f.Name == "fromKey", X: x, T: c.enumLookupType(en)}, true
 			}
 		}
 	}
@@ -305,7 +309,7 @@ func (c *checker) enumHint(e syntax.Expr) ir.Type {
 					return ir.ArrayOf(en)
 				}
 				if f.Name == "fromKey" || f.Name == "fromValue" {
-					return ir.TupleOf(ir.OptionalOf(en), ir.OptionalOf(ir.Error))
+					return c.enumLookupType(en)
 				}
 			}
 		}

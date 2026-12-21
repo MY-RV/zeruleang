@@ -1,6 +1,6 @@
-obtener(ok: bool): i32?, error? {
+obtener(ok: bool): i32?, Error? {
  numero: i32? = nil
- fallo: error? = nil
+ fallo: Error? = nil
  if ok { numero = 7 } else { fallo = error("fallo") }
  return numero, fallo
 }

@@ -1,0 +1,9 @@
+legacy(): error? => error("antiguo") // ERROR: usa Error?
+
+struct SinContrato { falta: i32 }
+
+pub SinContrato.errmsg(): text => "faltan {this.falta} centavos"
+
+cobrar(): Error? => SinContrato { falta: 17 } // ERROR: SinContrato no cumple Error
+
+main() {}

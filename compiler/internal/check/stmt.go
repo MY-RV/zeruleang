@@ -74,7 +74,7 @@ func (c *checker) block(b *syntax.Block) *ir.Block {
 		bodyScope := c.scope
 		c.scope = bodyScope.parent
 		c.push()
-		e := c.declare(b.Rescue.Name, b.Rescue.Pos, ir.Error, true)
+		e := c.declare(b.Rescue.Name, b.Rescue.Pos, c.errorType, true)
 		out.Rescue = &ir.Rescue{Error: e, Body: c.block(b.Rescue.Body)}
 		c.pop()
 		c.scope = bodyScope
@@ -149,7 +149,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		if t, ok := val.Type().(*ir.Result); ok && t.Elem == ir.Void && want != t {
 			switch val.(type) {
 			case *ir.Lock, *ir.TaskJoin:
-				val = &ir.ResultOpen{X: val, T: ir.OptionalOf(ir.Error)}
+				val = &ir.ResultOpen{X: val, T: ir.OptionalOf(c.errorType)}
 			}
 		}
 		if g, ok := val.Type().(*ir.Group); ok {

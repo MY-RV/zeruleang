@@ -1,4 +1,4 @@
-parse(): i32?, error? { return nil, error("dato inválido") }
+parse(): i32?, Error? { return nil, error("dato inválido") }
 outer(): i32 {
   {
     t := async { return 4 }

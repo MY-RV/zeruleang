@@ -78,6 +78,11 @@ func (i *Interface) DeclName() string    { return i.Name }
 func (i *Interface) DeclModule() *Module { return i.Module }
 func (i *Interface) Visibility() string  { return i.Vis }
 
+func IsError(t Type) bool {
+	i, ok := t.(*Interface)
+	return ok && i != nil && i.Module == nil && i.Name == "Error"
+}
+
 type InterfaceValue struct {
 	Interface *Interface
 	X         Expr

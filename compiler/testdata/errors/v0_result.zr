@@ -1,6 +1,6 @@
-parse(value: text): Result<i32, error> { return value as i32 }
+parse(value: text): Result<i32, Error> { return value as i32 }
 forward<T>(value: *Result<T>): Result<T> { return value }
-showFailure(err: error) { stdo.line("falló") }
+showFailure(err: Error) { stdo.line("falló") }
 takeTuple(value: (i32, i32)) { stdo.line(value.0 + value.1) }
 
 main() {

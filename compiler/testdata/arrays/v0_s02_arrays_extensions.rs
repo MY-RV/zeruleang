@@ -3,12 +3,38 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
 
-#[derive(Clone, Debug)]
-struct ZrError { msg: String }
-impl std::fmt::Display for ZrError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> String { self.0.clone() }
+}
+impl ::std::convert::From<String> for ZrError {
+    fn from(message: String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
 mod zr_rt {
@@ -37,6 +63,9 @@ mod zr_rt {
         PANIC_ORIGIN.with(|p| p.get()) == Some(origin) && native.is_some_and(|message| {
             message.starts_with("attempt to ") && (message.ends_with("with overflow") || message.ends_with("by zero") || message.ends_with("divisor of zero"))
         })
+    }
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        super::ZrError::from(message(payload.as_ref()))
     }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| PANIC_ORIGIN.with(|p| p.set(CURRENT_ORIGIN.with(|c| c.get())))));
@@ -79,11 +108,11 @@ fn zr_main() {
     println!();
     println!("capacity {}", (xs).capacity() == before);
     { let __zr_tmp_24 = &mut (xs); __zr_tmp_24.clear();  };
-    let (_, emptyErr) = (match { let __zr_tmp_25 = &mut (xs); (if __zr_tmp_25.is_empty() { None } else { Some(__zr_tmp_25.remove(0)) }).ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_26) => (Some(__zr_value_26), None), ::std::result::Result::Err(__zr_error_27) => (None, Some(__zr_error_27)) });
+    let (_, emptyErr) = (match { let __zr_tmp_25 = &mut (xs); (if __zr_tmp_25.is_empty() { None } else { Some(__zr_tmp_25.remove(0)) }).ok_or_else(|| ZrError::from(String::from("arreglo vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_26) => (Some(__zr_value_26), None), ::std::result::Result::Err(__zr_error_27) => (None, Some(__zr_error_27)) });
     println!("empty {}", (emptyErr).is_some());
     { let __zr_tmp_28 = 1; let __zr_tmp_29 = &mut (xs); if 0usize > __zr_tmp_29.len() { panic!("index out of bounds"); } __zr_tmp_29.insert(0usize, __zr_tmp_28);  };
     let single: i32 = { let __zr_tmp_30 = &mut (xs); (if __zr_tmp_30.is_empty() { None } else { Some(__zr_tmp_30.remove(0)) }).expect("arreglo vacío: usa tryPopStart()") };
-    let (_, singleErr) = (match { let __zr_tmp_31 = &mut (xs); (if __zr_tmp_31.is_empty() { None } else { Some(__zr_tmp_31.remove(0)) }).ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_32) => (Some(__zr_value_32), None), ::std::result::Result::Err(__zr_error_33) => (None, Some(__zr_error_33)) });
+    let (_, singleErr) = (match { let __zr_tmp_31 = &mut (xs); (if __zr_tmp_31.is_empty() { None } else { Some(__zr_tmp_31.remove(0)) }).ok_or_else(|| ZrError::from(String::from("arreglo vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_32) => (Some(__zr_value_32), None), ::std::result::Result::Err(__zr_error_33) => (None, Some(__zr_error_33)) });
     println!("single {} {}", single, (singleErr).is_some());
     { let __zr_tmp_34 = 0usize; let __zr_tmp_35 = 9; let __zr_tmp_36 = &mut (xs); if __zr_tmp_34 > __zr_tmp_36.len() { panic!("index out of bounds"); } __zr_tmp_36.insert(__zr_tmp_34, __zr_tmp_35);  };
     println!("insert-empty {} {}", { let __zr_tmp_37 = 0usize; let __zr_tmp_38 = &mut (xs); if __zr_tmp_37 >= __zr_tmp_38.len() { panic!("index out of bounds"); } __zr_tmp_38.remove(__zr_tmp_37) }, ((xs).len()));
@@ -103,7 +132,7 @@ fn zr_main() {
                         },
                         Err(__zr_tmp_48) => {
                             if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_48.as_ref(), __zr_origin_41) { ::std::panic::resume_unwind(__zr_tmp_48); }
-                            ::std::result::Result::Err(ZrError { msg: crate::zr_rt::message(__zr_tmp_48.as_ref()) })
+                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_48))
                         },
                     }
                 } { ::std::result::Result::Ok(__zr_value_49) => (Some(__zr_value_49), None), ::std::result::Result::Err(__zr_error_50) => (None, Some(__zr_error_50)) });
@@ -113,7 +142,7 @@ fn zr_main() {
                 __zr_tmp_51
             },
             Err(__zr_tmp_52) => {
-                let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_52.as_ref()) };
+                let _ = crate::zr_rt::caught_error(__zr_tmp_52);
                 '__zr_blk_40: {
                     println!("bounds");
                 }

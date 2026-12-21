@@ -40,6 +40,7 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	e.interfaceClones = map[*ir.Interface]string{}
 	e.interfaceViews = map[*ir.Interface][2]string{}
 	e.allInterfaces = p.Interfaces
+	e.errorInterface = p.Error
 	e.hoisted = map[*ir.Var]bool{}
 	e.loopVars = map[*ir.Var]bool{}
 	e.targetLabels = map[string]bool{}
@@ -112,6 +113,12 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 		e.errorType = "_" + e.errorType
 	}
 	e.names[e.errorType] = true
+	if e.usesError {
+		e.errorTrait = e.generatedName("ZrErrorTrait")
+		e.errorBasic = e.generatedName("ZrBasicError")
+		e.interfaceClones[e.errorInterface] = e.generatedName("__zr_clone_error")
+		e.interfaceViews[e.errorInterface] = [2]string{e.generatedName("__zr_error_view"), e.generatedName("__zr_error_view_mut")}
+	}
 	e.moduleNames(p.Modules)
 	e.protocolNames = map[*ir.Func]string{}
 	e.extensions = map[*ir.Func]string{}
@@ -159,25 +166,7 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 	}
 	e.line("%s)]", allow)
 	if e.usesError {
-		vis := ""
-		if len(p.Modules) > 1 {
-			vis = "pub(crate) "
-		}
-		std := "std"
-		if e.names["std"] {
-			std = "::std"
-		}
-		e.line("")
-		e.line("#[derive(Clone, Debug)]")
-		e.line("%sstruct %s { %smsg: %s }", vis, e.errorType, vis, e.stringType)
-		e.line("impl %s::fmt::Display for %s {", std, e.errorType)
-		e.line("    fn fmt(&self, f: &mut %s::fmt::Formatter<'_>) -> %s::fmt::Result {", std, std)
-		e.line("        write!(f, \"{}\", self.msg)")
-		e.line("    }")
-		e.line("}")
-	}
-	if e.usesError {
-		e.sharedLeaf(e.errorName(), "")
+		e.errorSupport()
 	}
 	if e.usesText {
 		e.textSupport()
@@ -194,7 +183,9 @@ func EmitArtifact(p *ir.Program, source string, options Options) Emission {
 			e.union(u)
 		}
 		for _, i := range p.Interfaces {
-			e.trait(i)
+			if i != e.errorInterface {
+				e.trait(i)
+			}
 		}
 	} else {
 		e.module(p.Modules[0])
@@ -487,6 +478,10 @@ type emitter struct {
 	usesError          bool
 	optionType         string
 	errorType          string
+	errorTrait         string
+	errorBasic         string
+	errorInterface     *ir.Interface
+	usesErrorRaise     bool
 	some, none         string
 	root, current      *ir.Module
 	modules            map[*ir.Module]string
@@ -572,7 +567,7 @@ func (e *emitter) scan(p *ir.Program) {
 			return
 		}
 		seen[t] = true
-		if t == ir.Error {
+		if ir.IsError(t) {
 			e.usesError = true
 		}
 		switch t := t.(type) {
@@ -614,6 +609,9 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.TypeParam:
 			e.names[t.Name] = true
 			for _, b := range t.Constraints {
+				if ir.IsError(b.Interface) {
+					typ(b.Interface)
+				}
 				if b.Name == "Iterator" || b.Name == "Iterable" {
 					e.usesIterator = true
 					typ(b.Elem)
@@ -714,6 +712,7 @@ func (e *emitter) scan(p *ir.Program) {
 		case *ir.Raise:
 			e.usesRuntime = true
 			e.usesRaise = true
+			e.usesErrorRaise = e.usesErrorRaise || ir.IsError(x.X.Type())
 			expr(x.X)
 		case *ir.Checked:
 			e.usesRuntime = true
@@ -1055,7 +1054,9 @@ func (e *emitter) scan(p *ir.Program) {
 		}
 	}
 	for _, i := range p.Interfaces {
-		typ(i)
+		if i != e.errorInterface || len(i.Implementors) != 0 {
+			typ(i)
+		}
 	}
 	for _, u := range p.Unions {
 		typ(u)
@@ -1176,6 +1177,9 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		}
 		return "crate::" + e.textModule + "::UtfValue"
 	}
+	if ir.IsError(t) && !param {
+		return e.errorName()
+	}
 	if i, ok := t.(*ir.Interface); ok {
 		if param {
 			return "&dyn " + e.declarationName(i)
@@ -1224,9 +1228,6 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 			elems = append(elems, e.rustType(elem, false))
 		}
 		return "(" + strings.Join(elems, ", ") + ")"
-	}
-	if t == ir.Error {
-		return e.errorName()
 	}
 	return t.String()
 }
@@ -1867,6 +1868,10 @@ func (e *emitter) printable(x ir.Expr) string {
 	if ir.IsText(x.Type()) && x.Type() != ir.String {
 		return e.text8(x)
 	}
+	if ir.IsError(x.Type()) {
+		method := e.errorInterface.Methods[0]
+		return e.declarationName(e.errorInterface) + "::" + e.funcName(method) + "(" + e.argument(x, method.Receiver) + ")"
+	}
 	code := e.expr(x, natural)
 	if optional, ok := x.Type().(*ir.Optional); ok {
 		code = "(" + code + ").as_ref()"
@@ -2164,12 +2169,18 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			return e.utfOwned(x.X)
 		}
-		return "::std::boxed::Box::new(" + e.expr(x.X, owned) + ")"
+		code := "::std::boxed::Box::new(" + e.expr(x.X, owned) + ")"
+		if ir.IsError(x.Interface) {
+			return e.valueAdapt("("+code+" as "+e.errorName()+")", x.Type(), c)
+		}
+		return code
 	case *ir.IteratorValue:
 		return e.iteratorValue(x, c)
 	case *ir.Raise:
-		code := "crate::" + e.runtime + "::fail(&(" + e.expr(x.X, natural) + ").to_string())"
-		return code
+		if ir.IsError(x.X.Type()) {
+			return "crate::" + e.runtime + "::raise(" + e.copyExpr(x.X) + ")"
+		}
+		return "crate::" + e.runtime + "::fail(&(" + e.expr(x.X, natural) + ").to_string())"
 	case *ir.Checked:
 		return e.checkedValue(x, c)
 	case *ir.OptionalField:
@@ -2979,11 +2990,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return "(" + code + ").as_ref()" + unwrap
 	case *ir.ErrorValue:
-		code := e.errorName() + " { msg: (" + e.expr(x.Msg, view) + ").to_string() }"
-		if c == view {
-			return "&(" + code + ")"
-		}
-		return code
+		return e.valueAdapt(e.basicError("("+e.expr(x.Msg, view)+").to_string()"), x.Type(), c)
 	case *ir.TupleValue:
 		var elems []string
 		for _, elem := range x.Elems {
@@ -3121,7 +3128,7 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 	if p.Mode == "*" {
 		return e.expr(x, owned)
 	}
-	if p.Mode == "" && (p.Type.Kind() == ir.KOptional || p.Type == ir.Error || p.Type.Kind() == ir.KTuple) {
+	if p.Mode == "" && (p.Type.Kind() == ir.KOptional || p.Type.Kind() == ir.KTuple) {
 		return e.expr(x, view)
 	}
 	if (ir.IsText(p.Type) || p.Type.Kind() == ir.KArray) && p.Mode == "" {
@@ -3414,6 +3421,9 @@ func tupleItems(xs []string) string {
 func tupleCode(xs []string) string { return "(" + tupleItems(xs) + ")" }
 
 func (e *emitter) declIdent(d ir.Declaration) string {
+	if d == e.errorInterface {
+		return e.errorTrait
+	}
 	if st, ok := d.(*ir.Struct); ok {
 		if st.Base != nil {
 			st = st.Base

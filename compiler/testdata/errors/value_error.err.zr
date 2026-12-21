@@ -1,7 +1,7 @@
-both(): i32?, error? { return 1, error("ambos") }
-neither(): i32?, error? { return nil, nil }
-uncertain(x: i32?): i32?, error? { return x, nil }
-good(): i32?, error? { return 1, nil }
+both(): i32?, Error? { return 1, error("ambos") }
+neither(): i32?, Error? { return nil, nil }
+uncertain(x: i32?): i32?, Error? { return x, nil }
+good(): i32?, Error? { return 1, nil }
 main() {
   a, ea := both()
   if ea != nil { return }
@@ -22,7 +22,7 @@ main() {
   stdo.line(f + 1)               // ERROR: f puede estar vacío
 }
 
-sometimes(b: bool): i32?, error? {
+sometimes(b: bool): i32?, Error? {
   if b { return 1, nil }
   return nil, nil
 }

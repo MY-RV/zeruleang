@@ -3,18 +3,47 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, non_camel_case_types, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
 
-#[derive(Clone, Debug)]
-struct ZrError { msg: String }
-impl std::fmt::Display for ZrError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> String { self.0.clone() }
+}
+impl ::std::convert::From<String> for ZrError {
+    fn from(message: String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
 mod zr_rt {
     pub(super) struct Failure { pub message: ::std::string::String }
     pub(super) fn fail(message: &str) -> ! {
         ::std::panic::panic_any(Failure { message: message.to_string() })
+    }
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        super::ZrError::from(message(payload.as_ref()))
     }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
@@ -223,7 +252,7 @@ impl<T: ::std::clone::Clone + 'static + Named> Box<T> {
                 return __zr_tmp_23;
             },
             Err(__zr_tmp_24) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_24.as_ref()) };
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_24);
                 let mut __zr_pending_27: ::std::option::Option<()> = ::std::option::Option::None;
                 enum __zr_flow_28<Value, Exit0> {
                     Value(Value),
@@ -295,13 +324,13 @@ impl<T: ::std::clone::Clone + 'static + ::std::fmt::Display> Lease<T> {
                 __zr_tmp_48
             },
             Err(__zr_tmp_49) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_49.as_ref()) };
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_49);
                 let mut __zr_pending_52: ::std::option::Option<()> = ::std::option::Option::None;
                 let __zr_once_56 = crate::zr_rt::Once;
                 let mut __zr_result_57 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
                     ::std::mem::drop(__zr_once_56);
                     __zr_pending_52 = ::std::option::Option::Some(());
-                    println!("dispose rescue: {}", e);
+                    println!("dispose rescue: {}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }));
                 let __zr_failed_58 = __zr_result_57.is_err();
                 let mut __zr_cleanup_result_59: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
@@ -409,7 +438,7 @@ impl<T: ::std::clone::Clone + 'static> Reader<T> {
                 return __zr_tmp_85;
             },
             Err(__zr_tmp_86) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_86.as_ref()) };
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_86);
                 return &(self.value);
             },
         }
@@ -501,7 +530,7 @@ fn pick<'zr, T: ::std::clone::Clone + 'static>(x: &'zr T, ok: bool) -> &'zr T {
             return __zr_tmp_100;
         },
         Err(__zr_tmp_101) => {
-            let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_101.as_ref()) };
+            let mut e = crate::zr_rt::caught_error(__zr_tmp_101);
             return x;
         },
     }
@@ -532,7 +561,7 @@ fn render<'zr, T: ::std::clone::Clone + 'static + Named>(x: &'zr T, ok: bool) ->
             return __zr_tmp_104;
         },
         Err(__zr_tmp_105) => {
-            let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_105.as_ref()) };
+            let mut e = crate::zr_rt::caught_error(__zr_tmp_105);
             return ::std::result::Result::Err(String::from("recuperado"));
         },
     }
@@ -591,9 +620,9 @@ fn zr_main() {
                 __zr_tmp_116
             },
             Err(__zr_tmp_117) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_117.as_ref()) };
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_117);
                 '__zr_blk_113: {
-                    println!("{}", e);
+                    println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }
             },
         }
@@ -608,9 +637,9 @@ fn zr_main() {
                 __zr_tmp_121
             },
             Err(__zr_tmp_122) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_122.as_ref()) };
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_122);
                 '__zr_blk_119: {
-                    println!("{}", e);
+                    println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }
             },
         }
@@ -761,9 +790,9 @@ fn zr_main() {
                 __zr_tmp_180
             },
             Err(__zr_tmp_181) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_181.as_ref()) };
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_181);
                 '__zr_blk_167: {
-                    println!("{}", e);
+                    println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }
             },
         }
@@ -826,7 +855,7 @@ pub(crate) fn __zr_concrete_27<'zr>(x: &'zr str, ok: bool) -> &'zr str {
             return __zr_tmp_195;
         },
         Err(__zr_tmp_196) => {
-            let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_196.as_ref()) };
+            let mut e = crate::zr_rt::caught_error(__zr_tmp_196);
             return x;
         },
     }

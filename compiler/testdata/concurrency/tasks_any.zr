@@ -1,6 +1,6 @@
 struct Gate { open: bool; done: bool }
 park(gate: *ref Gate) { for !gate.open {} }
-pair(): i32?, error? { return nil, error("función") }
+pair(): i32?, Error? { return nil, error("función") }
 main() {
   earlier: Async<i32> = async { raise "anterior" }
   earlier.wait()

@@ -3,18 +3,47 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, non_camel_case_types, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
 
-#[derive(Clone, Debug)]
-struct ZrError { msg: String }
-impl std::fmt::Display for ZrError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> String { self.0.clone() }
+}
+impl ::std::convert::From<String> for ZrError {
+    fn from(message: String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
 mod zr_rt {
     pub(super) struct Failure { pub message: ::std::string::String }
     pub(super) fn fail(message: &str) -> ! {
         ::std::panic::panic_any(Failure { message: message.to_string() })
+    }
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        super::ZrError::from(message(payload.as_ref()))
     }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
@@ -113,7 +142,7 @@ impl Priority {
         match value {
             "Low" => (Some(Self::Low), None),
             "High" => (Some(Self::High), None),
-            _ => (None, Some(ZrError { msg: String::from("key inválida para Priority") })),
+            _ => (None, Some(ZrError::from(String::from("key inválida para Priority")))),
         }
     }
 }
@@ -164,7 +193,7 @@ fn area(s: __zr_union_1, p: Priority) -> i32 {
             return __zr_tmp_7;
         },
         Err(__zr_tmp_8) => {
-            let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_8.as_ref()) };
+            let mut e = crate::zr_rt::caught_error(__zr_tmp_8);
             return -1;
         },
     }
@@ -281,7 +310,7 @@ fn zr_main() {
     }
 });
     println!("{}", delayed);
-    let (kind, err) = (match { match "circle" { "circle" => ::std::result::Result::Ok(__zr_union_2::Case0), "rect" => ::std::result::Result::Ok(__zr_union_2::Case1), _ => ::std::result::Result::Err(ZrError { msg: String::from("valor inválido para unión") }) } } { ::std::result::Result::Ok(__zr_value_26) => (Some(__zr_value_26), None), ::std::result::Result::Err(__zr_error_27) => (None, Some(__zr_error_27)) });
+    let (kind, err) = (match { match "circle" { "circle" => ::std::result::Result::Ok(__zr_union_2::Case0), "rect" => ::std::result::Result::Ok(__zr_union_2::Case1), _ => ::std::result::Result::Err(ZrError::from(String::from("valor inválido para unión"))) } } { ::std::result::Result::Ok(__zr_value_26) => (Some(__zr_value_26), None), ::std::result::Result::Err(__zr_error_27) => (None, Some(__zr_error_27)) });
     if !(err).is_some() {
         println!("{}", (kind).unwrap());
     }
@@ -304,9 +333,9 @@ fn zr_main() {
                 __zr_tmp_30
             },
             Err(__zr_tmp_31) => {
-                let mut e = ZrError { msg: crate::zr_rt::message(__zr_tmp_31.as_ref()) };
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_31);
                 '__zr_blk_29: {
-                    println!("{}", e);
+                    println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }
             },
         }

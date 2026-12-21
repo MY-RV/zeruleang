@@ -1,5 +1,5 @@
 struct Job { name: text }
-Job.optional(): Job?, error? { return this, nil }
+Job.optional(): Job?, Error? { return this, nil }
 inspect(j: Job?) {
   local := j
   if local != nil { stdo.line(local.name) }

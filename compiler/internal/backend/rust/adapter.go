@@ -91,7 +91,7 @@ func (e *emitter) nativeCall(call *ir.Call, spec *adapter.Call, context ctx) str
 	if spec.Convert != nil {
 		code = spec.Convert(code, e.errorName())
 	} else if spec.Result {
-		code += ".map_err(|e| " + e.errorName() + " { msg: e.to_string() })"
+		code += ".map_err(|e| " + e.basicError("e.to_string()") + ")"
 	}
 	if spec.Async {
 		code = "crate::zr_rt::poll_rust(async { " + code + " }).await"

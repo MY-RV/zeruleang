@@ -1,8 +1,8 @@
 echo(s: text) { stdo.line(s) }
 show(s: text?) { stdo.line(s) }
-showError(e: error) { stdo.line(e) }
+showError(e: Error) { stdo.line(e) }
 copyOptional(s: text?): text? { return s }
-copyError(e: error): error { return e }
+copyError(e: Error): Error { return e }
 
 main() {
   stdo.line(owned())
@@ -30,7 +30,7 @@ main() {
   stdo.line(s)
   stdo.line(copyOptional(s))
   stdo.line(s)
-  e: error? = error("falló")
+  e: Error? = error("falló")
   stdo.line("{e}")
   stdo.line(e)
   if e != nil {

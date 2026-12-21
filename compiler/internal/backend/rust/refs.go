@@ -197,7 +197,7 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 		}
 		failed := "::std::result::Result::Err(_) => break '" + exit
 		if l.Value {
-			failed = "::std::result::Result::Err(msg) => break '" + exit + " ::std::result::Result::Err(" + e.errorName() + " { msg })"
+			failed = "::std::result::Result::Err(msg) => break '" + exit + " ::std::result::Result::Err(" + e.basicError("msg") + ")"
 		}
 		held := func(t lockTarget) string {
 			return "match " + acquire(t) + " { ::std::result::Result::Ok(held) => held, " + failed + " }"

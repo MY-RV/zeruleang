@@ -22,6 +22,8 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	if len(files) == 0 {
 		return prog, nil
 	}
+	prog.Error = preludeError()
+	prog.Interfaces = append(prog.Interfaces, prog.Error)
 	taskReturns := map[*ir.Func][]ir.Expr{}
 	cs := map[*syntax.File]*checker{}
 	rustTypes := map[string]*ir.Struct{}
@@ -29,7 +31,8 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	structDecls := map[*ir.Struct]*syntax.StructDecl{}
 	funcDecls := map[*ir.Func]*syntax.FuncDecl{}
 	references := &variadicReferences{decls: funcDecls, owners: map[*ir.Module]*checker{}, cache: map[variadicReferenceKey]*ir.Func{}}
-	methods := map[ir.Type]map[string]*ir.Func{}
+	errmsg := prog.Error.Methods[0]
+	methods := map[ir.Type]map[string]*ir.Func{prog.Error: {errmsg.Name: errmsg}}
 	slots := map[*ir.Func][]paramSlot{}
 	defaultActive := map[syntax.Expr]bool{}
 	reserved := map[string]bool{}
@@ -53,6 +56,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		c.constants = map[string]*ir.Constant{}
 		c.constantDecls = constantDecls
 		c.interfaces = map[string]*ir.Interface{}
+		c.errorType = prog.Error
 		c.unionTypes = unionTypes
 		c.defaultHelpers = map[defaultHelperKey]*ir.Func{}
 		c.stringableUses = map[stringableUse]bool{}
@@ -332,6 +336,10 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 			}
 			if table[owner] == nil {
 				table[owner] = map[string]*ir.Func{}
+			}
+			if ir.IsError(owner) && methods[owner][d.Name] != nil {
+				c.errf(d.Pos, "%s ya existe en %s", d.Name, d.Receiver)
+				continue
 			}
 			if table[owner][d.Name] != nil {
 				if d.Bridge != nil && table[owner][d.Name].Bridge != nil {
@@ -1030,6 +1038,9 @@ func (c *checker) ownerType(name string) ir.Type {
 			return ir.ArrayOf(elem)
 		}
 		return nil
+	}
+	if name == "Error" {
+		return c.errorType
 	}
 	if t := c.typeParams[name]; t != nil {
 		return t

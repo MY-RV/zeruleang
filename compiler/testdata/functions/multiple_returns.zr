@@ -6,7 +6,7 @@ main() {
   stdo.line(_e)
   _v, _e := parse("1")
   a: i32? = nil
-  e: error? = nil
+  e: Error? = nil
   a, e = parse("1")
   if e != nil { return }
   stdo.line(a + 2)
@@ -39,7 +39,7 @@ main() {
   }
 }
 
-parse(s: text): i32?, error? {
+parse(s: text): i32?, Error? {
   if s == "" { return nil, error("vacío") }
   return 42, nil
 }

@@ -59,11 +59,14 @@ type index struct {
 
 func buildIndex(a driver.Analysis) *index {
 	x := &index{arrays: map[*symbol]*symbol{}, files: map[string]*fileIndex{}, byAST: map[*syntax.File]*fileIndex{}, primitives: map[string]*symbol{}, native: map[*symbol]map[string]*symbol{}}
-	for _, name := range strings.Fields("bool text utf8 utf16 utf32 byte rune i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 error Async Array Iterator Iterable") {
+	for _, name := range strings.Fields("bool text utf8 utf16 utf32 byte rune i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 Error Async Array Iterator Iterable") {
 		x.primitives[name] = &symbol{name: name, signature: name, fields: map[string]*symbol{}}
 	}
 	x.primitives["byte"] = x.primitives["u8"]
 	x.primitives["text"] = x.primitives["utf8"]
+	err := x.primitives["Error"]
+	x.primitives["error"] = &symbol{name: "error", signature: "error(message: text): Error", ret: err}
+	putMethod(x.native, err, "errmsg", &symbol{name: "errmsg", signature: "errmsg(): text", ret: x.primitives["text"]})
 	for _, f := range a.Files {
 		fi := &fileIndex{ast: f, src: a.Sources[f.Path], tokens: a.Tokens[f.Path], global: scope(nil), uses: map[int]binding{}, methods: map[*symbol]map[string]*symbol{}, funcs: map[*syntax.FuncDecl]*symbol{}}
 		x.files[f.Path] = fi
@@ -507,8 +510,8 @@ func (x *index) rescue(fi *fileIndex, r *syntax.Rescue, e *environment) {
 	}
 	e = scope(e)
 	if r.Name != "" {
-		s := fi.declare(r.Pos, r.Name, r.Name+": error")
-		s.typ = x.primitives["error"]
+		s := fi.declare(r.Pos, r.Name, r.Name+": Error")
+		s.typ = x.primitives["Error"]
 		e.names[r.Name] = s
 	}
 	x.block(fi, r.Body, e)

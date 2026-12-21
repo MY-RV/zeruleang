@@ -107,7 +107,7 @@ use ::std::sync::{Arc, Mutex, OnceLock};
 use ::std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 static FINISHED: AtomicU64 = AtomicU64::new(1);
 struct State<T> {
-    value: Option<Result<Option<T>, ::std::string::String>>,
+    value: Option<Result<Option<T>, $ERROR>>,
     order: u64,
     observed: bool,
     handles: usize,
@@ -125,23 +125,24 @@ impl<T> Drop for Task<T> {
         let mut s = self.state.lock().unwrap();
         s.handles -= 1;
         if s.handles == 0 && !s.observed {
-            if let Some(Err(error)) = &s.value { eprintln!("tarea huérfana: {}", error); }
+            let error = s.value.as_ref().and_then(|value| value.as_ref().err()).cloned();
+            drop(s);
+            if let Some(error) = error { eprintln!("tarea huérfana: {}", error); }
         }
     }
 }
 fn receipt<T>() -> Task<T> { Task { state: Arc::new(Mutex::new(State { value: None, order: 0, observed: false, handles: 1, wakers: Vec::new() })) } }
 fn complete<T>(state: Arc<Mutex<State<T>>>, value: Result<T, Box<dyn ::std::any::Any + Send>>) {
-    let value = value.map(Some).map_err(|error| message(error.as_ref()));
-    let wakers = {
+    let value = value.map(Some).map_err(caught_error);
+    let (orphan, wakers) = {
         let mut s = state.lock().unwrap();
-        if s.handles == 0 && !s.observed {
-            if let Err(error) = &value { eprintln!("tarea huérfana: {}", error); }
-        }
+        let orphan = if s.handles == 0 && !s.observed { value.as_ref().err().cloned() } else { None };
         s.order = FINISHED.fetch_add(1, Ordering::SeqCst);
         s.value = Some(value);
-        ::std::mem::take(&mut s.wakers)
+        (orphan, ::std::mem::take(&mut s.wakers))
     };
     for waker in wakers { waker.wake(); }
+    if let Some(error) = orphan { eprintln!("tarea huérfana: {}", error); }
     if let Err(error) = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| drop(state))) {
         eprintln!("tarea huérfana: {}", message(error.as_ref()));
     }
@@ -162,10 +163,8 @@ impl<T> Task<T> {
             let mut s = self.state.lock().unwrap();
             s.observed = true;
             match &mut s.value {
-                Some(Ok(value)) => Poll::Ready(extract(value).ok_or_else(|| $ERROR {
-                    msg: "el resultado de la tarea ya fue retirado".to_owned(),
-                })),
-                Some(Err(error)) => Poll::Ready(Err($ERROR { msg: error.clone() })),
+                Some(Ok(value)) => Poll::Ready(extract(value).ok_or_else(|| $ERROR::from("el resultado de la tarea ya fue retirado".to_owned()))),
+                Some(Err(error)) => Poll::Ready(Err(error.clone())),
                 None => { listen(&mut s, cx); Poll::Pending }
             }
         }).await
@@ -222,9 +221,9 @@ pub(super) fn all<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Optio
             if scan_changed(epoch, cx) { return Poll::Pending; }
             if failure.is_some() || !pending { Poll::Ready(failure) } else { Poll::Pending }
         }).await;
-        if let Some((_, error)) = failure { fail(&error); }
+        if let Some((_, error)) = failure { raise(error); }
         let mut values = Vec::with_capacity(tasks.len());
-        for task in tasks { values.push(task.poll_result(extract).await.unwrap_or_else(|error| fail(&error.msg))); }
+        for task in tasks { values.push(task.poll_result(extract).await.unwrap_or_else(|error| raise(error))); }
         values
     })
 }
@@ -251,7 +250,7 @@ pub(super) fn race<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Opti
             if scan_changed(epoch, cx) { return Poll::Pending; }
             match winner { Some((index, _)) => Poll::Ready(index), None => Poll::Pending }
         }).await;
-        tasks.into_iter().nth(winner).unwrap().poll_result(extract).await.unwrap_or_else(|error| fail(&error.msg))
+        tasks.into_iter().nth(winner).unwrap().poll_result(extract).await.unwrap_or_else(|error| raise(error))
     })
 }
 pub(super) fn any<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
@@ -273,11 +272,11 @@ pub(super) fn any<T: Send + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Optio
             if scan_changed(epoch, cx) { return Poll::Pending; }
             if let Some((index, _)) = winner { Poll::Ready(Ok(index)) }
             else if pending { Poll::Pending }
-            else { Poll::Ready(Err(last_error.map_or_else(|| "Async:any necesita al menos una tarea".to_owned(), |(_, error)| error))) }
+            else { Poll::Ready(Err(last_error.map_or_else(|| $ERROR::from("Async:any necesita al menos una tarea".to_owned()), |(_, error)| error))) }
         }).await;
         match winner {
-            Ok(index) => tasks.into_iter().nth(index).unwrap().poll_result(extract).await.unwrap_or_else(|error| fail(&error.msg)),
-            Err(error) => fail(&error),
+            Ok(index) => tasks.into_iter().nth(index).unwrap().poll_result(extract).await.unwrap_or_else(|error| raise(error)),
+            Err(error) => raise(error),
         }
     })
 }

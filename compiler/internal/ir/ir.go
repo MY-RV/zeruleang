@@ -35,7 +35,6 @@ const (
 	KString
 	KTextRunes
 	KTextUnit
-	KError
 	KStruct
 	KArray
 	KOptional
@@ -94,13 +93,12 @@ var (
 	Utf32     Type = &Basic{KString, "utf32"}
 	UTF            = &Interface{Name: "UTF"}
 	TextRunes Type = &Basic{KTextRunes, "rune view"}
-	Error     Type = &Basic{KError, "error"}
 )
 
 var byName = map[string]Type{}
 
 func init() {
-	for _, t := range []Type{Bool, I8, I16, I32, I64, I128, Isize, U8, U16, U32, U64, U128, Usize, F32, F64, Rune, String, Utf16, Utf32, Error} {
+	for _, t := range []Type{Bool, I8, I16, I32, I64, I128, Isize, U8, U16, U32, U64, U128, Usize, F32, F64, Rune, String, Utf16, Utf32} {
 		byName[t.String()] = t
 	}
 	byName["utf8"] = String
@@ -170,7 +168,7 @@ func IsPrintable(t Type) bool {
 		}
 		return s.Protocols["[text]"] != nil
 	}
-	return IsPrimitive(t) || t == UTF || t == Error || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
+	return IsPrimitive(t) || t == UTF || IsError(t) || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
 }
 
 // IsCopy indica valores que se pueden usar sin moverlos.
@@ -307,7 +305,7 @@ func ResultPresence(elem Type) Type {
 	return o
 }
 
-// Tuple: (A, B) — también el retorno T?, error?.
+// Tuple: (A, B) — también el retorno T?, Error?.
 type Tuple struct{ Elems []Type }
 
 func (t *Tuple) Kind() Kind { return KTuple }
@@ -363,6 +361,7 @@ func TupleOf(elems ...Type) *Tuple {
 }
 
 type Program struct {
+	Error      *Interface
 	Interfaces []*Interface
 	Unions     []*Union
 	Modules    []*Module
@@ -651,9 +650,12 @@ type ReadLine struct{}
 
 func (*ReadLine) Type() Type { return OptionalOf(String) }
 
-type ErrorValue struct{ Msg Expr }
+type ErrorValue struct {
+	Msg Expr
+	T   *Interface
+}
 
-func (e *ErrorValue) Type() Type { return Error }
+func (e *ErrorValue) Type() Type { return e.T }
 
 type TupleValue struct {
 	Elems        []Expr
@@ -834,9 +836,10 @@ type EnumLookup struct {
 	Enum *Enum
 	Key  bool
 	X    Expr
+	T    *Tuple
 }
 
-func (e *EnumLookup) Type() Type { return TupleOf(OptionalOf(e.Enum), OptionalOf(Error)) }
+func (e *EnumLookup) Type() Type { return e.T }
 
 type Switch struct {
 	Fallback     Expr

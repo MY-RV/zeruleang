@@ -252,7 +252,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		c.failureFrames = c.failureFrames[:len(c.failureFrames)-1]
 		c.st = failed
 		c.push()
-		e := c.declare(s.Rescue.Name, s.Rescue.Pos, ir.Error, true)
+		e := c.declare(s.Rescue.Name, s.Rescue.Pos, c.errorType, true)
 		out.Rescue = &ir.Rescue{Error: e, Body: c.block(s.Rescue.Body)}
 
 		c.pop()

@@ -8,7 +8,7 @@ Job.describe(): text { return this.name } // WARNING: this.name se clona
 &Job.rename(name: text) { this.name = name } // WARNING: name se clona
 *Job.finish(): text { return this.name }
 
-find(xs: Job[], name: text): Job?, error? {
+find(xs: Job[], name: text): Job?, Error? {
   for j in xs {
     if j.name == name { return j, nil }
   }

@@ -48,7 +48,7 @@ func TestNumericMixCannotUseOuterCommonType(t *testing.T) {
 
 func TestNumericAsPreservesValueOrErrorProof(t *testing.T) {
 	_, errs := checkedSource(t, `take(n:i32) {}
- parse(s:text):i32?,error? { return s as i32 }
+ parse(s:text):i32?,Error? { return s as i32 }
  main() {
   n, err := parse("42")
   if err == nil { take(n) }

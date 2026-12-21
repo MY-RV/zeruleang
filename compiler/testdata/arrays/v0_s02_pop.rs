@@ -3,12 +3,38 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
 
-#[derive(Clone, Debug)]
-struct ZrError { msg: String }
-impl std::fmt::Display for ZrError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.msg)
-    }
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> String { self.0.clone() }
+}
+impl ::std::convert::From<String> for ZrError {
+    fn from(message: String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
 mod __zr_text {
@@ -170,6 +196,9 @@ mod __zr_text {
 }
 
 mod zr_rt {
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        super::ZrError::from(message(payload.as_ref()))
+    }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
         if let Err(error) = ::std::panic::catch_unwind(main) {
@@ -193,9 +222,9 @@ fn arrayPops() {
     let last: i32 = { let __zr_tmp_0 = &mut (xs); __zr_tmp_0.pop().expect("arreglo vacío: usa tryPop()") };
     let first: i32 = { let __zr_tmp_1 = &mut (xs); (if __zr_tmp_1.is_empty() { None } else { Some(__zr_tmp_1.remove(0)) }).expect("arreglo vacío: usa tryPopStart()") };
     println!("array pop {} {}", last, first);
-    let result: ::std::result::Result<i32, ZrError> = { let __zr_tmp_2 = &mut (xs); __zr_tmp_2.pop().ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) };
+    let result: ::std::result::Result<i32, ZrError> = { let __zr_tmp_2 = &mut (xs); __zr_tmp_2.pop().ok_or_else(|| ZrError::from(String::from("arreglo vacío: comprueba len()"))) };
     let (back, backErr) = (match result { ::std::result::Result::Ok(__zr_value_3) => (Some(__zr_value_3), None), ::std::result::Result::Err(__zr_error_4) => (None, Some(__zr_error_4)) });
-    let (front, frontErr) = (match { let __zr_tmp_5 = &mut (xs); (if __zr_tmp_5.is_empty() { None } else { Some(__zr_tmp_5.remove(0)) }).ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
+    let (front, frontErr) = (match { let __zr_tmp_5 = &mut (xs); (if __zr_tmp_5.is_empty() { None } else { Some(__zr_tmp_5.remove(0)) }).ok_or_else(|| ZrError::from(String::from("arreglo vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
     if !(backErr).is_some() && !(frontErr).is_some() {
         println!("array try {} {}", (back).unwrap(), (front).unwrap());
     }
@@ -209,7 +238,7 @@ fn arrayPops() {
                 __zr_tmp_11
             },
             Err(__zr_tmp_12) => {
-                let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_12.as_ref()) };
+                let _ = crate::zr_rt::caught_error(__zr_tmp_12);
                 '__zr_blk_9: {
                     println!("array pop rescued");
                 }
@@ -226,15 +255,15 @@ fn arrayPops() {
                 __zr_tmp_16
             },
             Err(__zr_tmp_17) => {
-                let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_17.as_ref()) };
+                let _ = crate::zr_rt::caught_error(__zr_tmp_17);
                 '__zr_blk_14: {
                     println!("array popStart rescued");
                 }
             },
         }
     };
-    let (missingLast, lastErr) = (match { let __zr_tmp_18 = &mut (xs); __zr_tmp_18.pop().ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_19) => (Some(__zr_value_19), None), ::std::result::Result::Err(__zr_error_20) => (None, Some(__zr_error_20)) });
-    let (missingFirst, firstErr) = (match { let __zr_tmp_21 = &mut (xs); (if __zr_tmp_21.is_empty() { None } else { Some(__zr_tmp_21.remove(0)) }).ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_22) => (Some(__zr_value_22), None), ::std::result::Result::Err(__zr_error_23) => (None, Some(__zr_error_23)) });
+    let (missingLast, lastErr) = (match { let __zr_tmp_18 = &mut (xs); __zr_tmp_18.pop().ok_or_else(|| ZrError::from(String::from("arreglo vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_19) => (Some(__zr_value_19), None), ::std::result::Result::Err(__zr_error_20) => (None, Some(__zr_error_20)) });
+    let (missingFirst, firstErr) = (match { let __zr_tmp_21 = &mut (xs); (if __zr_tmp_21.is_empty() { None } else { Some(__zr_tmp_21.remove(0)) }).ok_or_else(|| ZrError::from(String::from("arreglo vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_22) => (Some(__zr_value_22), None), ::std::result::Result::Err(__zr_error_23) => (None, Some(__zr_error_23)) });
     println!("array empty {} {} {} {}", !(missingLast).is_some(), (lastErr).is_some(), !(missingFirst).is_some(), (firstErr).is_some());
     let mut optional: Vec<Option<i32>> = vec![None, None, None];
     let index: usize = ((optional).len());
@@ -249,7 +278,7 @@ fn arrayPops() {
                 __zr_tmp_26
             },
             Err(__zr_tmp_27) => {
-                let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_27.as_ref()) };
+                let _ = crate::zr_rt::caught_error(__zr_tmp_27);
                 '__zr_blk_25: {
                     println!("index rescued");
                 }
@@ -266,7 +295,7 @@ fn arrayPops() {
                 __zr_tmp_32
             },
             Err(__zr_tmp_33) => {
-                let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_33.as_ref()) };
+                let _ = crate::zr_rt::caught_error(__zr_tmp_33);
                 '__zr_blk_29: {
                     println!("popAt rescued");
                 }
@@ -275,15 +304,15 @@ fn arrayPops() {
     };
     println!("after bounds {}", ((optional).len()));
     println!("array pop nil {}", !({ let __zr_tmp_34 = &mut (optional); __zr_tmp_34.pop().expect("arreglo vacío: usa tryPop()") }).is_some());
-    let (nilLast, nilLastErr) = (match { let __zr_tmp_35 = &mut (optional); __zr_tmp_35.pop().ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_36) => (Some(__zr_value_36), None), ::std::result::Result::Err(__zr_error_37) => (None, Some(__zr_error_37)) });
-    let (nilFirst, nilFirstErr) = (match { let __zr_tmp_38 = &mut (optional); (if __zr_tmp_38.is_empty() { None } else { Some(__zr_tmp_38.remove(0)) }).ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_39) => (Some(__zr_value_39), None), ::std::result::Result::Err(__zr_error_40) => (None, Some(__zr_error_40)) });
+    let (nilLast, nilLastErr) = (match { let __zr_tmp_35 = &mut (optional); __zr_tmp_35.pop().ok_or_else(|| ZrError::from(String::from("arreglo vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_36) => (Some(__zr_value_36), None), ::std::result::Result::Err(__zr_error_37) => (None, Some(__zr_error_37)) });
+    let (nilFirst, nilFirstErr) = (match { let __zr_tmp_38 = &mut (optional); (if __zr_tmp_38.is_empty() { None } else { Some(__zr_tmp_38.remove(0)) }).ok_or_else(|| ZrError::from(String::from("arreglo vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_39) => (Some(__zr_value_39), None), ::std::result::Result::Err(__zr_error_40) => (None, Some(__zr_error_40)) });
     if !(nilLastErr).is_some() && !(nilFirstErr).is_some() {
         println!("array try nil {} {}", !((nilLast).as_ref().unwrap()).is_some(), !((nilFirst).as_ref().unwrap()).is_some());
     }
-    let (none, noneErr) = (match { let __zr_tmp_41 = &mut (optional); __zr_tmp_41.pop().ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_42) => (Some(__zr_value_42), None), ::std::result::Result::Err(__zr_error_43) => (None, Some(__zr_error_43)) });
+    let (none, noneErr) = (match { let __zr_tmp_41 = &mut (optional); __zr_tmp_41.pop().ok_or_else(|| ZrError::from(String::from("arreglo vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_42) => (Some(__zr_value_42), None), ::std::result::Result::Err(__zr_error_43) => (None, Some(__zr_error_43)) });
     println!("array optional empty {} {}", !(none).is_some(), (noneErr).is_some());
     let mut maybe: Option<Vec<i32>> = Some(vec![5, 6]);
-    let tried: Option<::std::result::Result<i32, ZrError>> = match (maybe).as_mut() { Some(__zr_optional_16) => Some({ let __zr_tmp_44 = &mut (*(__zr_optional_16)); (if __zr_tmp_44.is_empty() { None } else { Some(__zr_tmp_44.remove(0)) }).ok_or_else(|| ZrError { msg: String::from("arreglo vacío: comprueba len()") }) }), None => None };
+    let tried: Option<::std::result::Result<i32, ZrError>> = match (maybe).as_mut() { Some(__zr_optional_16) => Some({ let __zr_tmp_44 = &mut (*(__zr_optional_16)); (if __zr_tmp_44.is_empty() { None } else { Some(__zr_tmp_44.remove(0)) }).ok_or_else(|| ZrError::from(String::from("arreglo vacío: comprueba len()"))) }), None => None };
     if (tried).is_some() {
         let (value, err) = (match (tried).unwrap() { ::std::result::Result::Ok(__zr_value_45) => (Some(__zr_value_45), None), ::std::result::Result::Err(__zr_error_46) => (None, Some(__zr_error_46)) });
         if !(err).is_some() {
@@ -298,8 +327,8 @@ fn arrayPops() {
 fn textPops<T: ::std::clone::Clone + 'static + crate::__zr_text::Utf>(s: &mut T) {
     let last: char = { let __zr_tmp_48 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_48).expect("texto vacío: usa tryPop()") };
     println!("text pop {}", last);
-    let (first, frontErr) = (match { let __zr_tmp_49 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_49).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_50) => (Some(__zr_value_50), None), ::std::result::Result::Err(__zr_error_51) => (None, Some(__zr_error_51)) });
-    let (back, backErr) = (match { let __zr_tmp_52 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_52).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_53) => (Some(__zr_value_53), None), ::std::result::Result::Err(__zr_error_54) => (None, Some(__zr_error_54)) });
+    let (first, frontErr) = (match { let __zr_tmp_49 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_49).ok_or_else(|| ZrError::from(String::from("texto vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_50) => (Some(__zr_value_50), None), ::std::result::Result::Err(__zr_error_51) => (None, Some(__zr_error_51)) });
+    let (back, backErr) = (match { let __zr_tmp_52 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_52).ok_or_else(|| ZrError::from(String::from("texto vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_53) => (Some(__zr_value_53), None), ::std::result::Result::Err(__zr_error_54) => (None, Some(__zr_error_54)) });
     if !(frontErr).is_some() && !(backErr).is_some() {
         println!("text try {} {}", (first).unwrap(), (back).unwrap());
     }
@@ -313,15 +342,15 @@ fn textPops<T: ::std::clone::Clone + 'static + crate::__zr_text::Utf>(s: &mut T)
                 __zr_tmp_58
             },
             Err(__zr_tmp_59) => {
-                let _ = ZrError { msg: crate::zr_rt::message(__zr_tmp_59.as_ref()) };
+                let _ = crate::zr_rt::caught_error(__zr_tmp_59);
                 '__zr_blk_56: {
                     println!("text pop rescued");
                 }
             },
         }
     };
-    let (missingLast, lastErr) = (match { let __zr_tmp_60 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_60).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_61) => (Some(__zr_value_61), None), ::std::result::Result::Err(__zr_error_62) => (None, Some(__zr_error_62)) });
-    let (missingFirst, firstErr) = (match { let __zr_tmp_63 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_63).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) } { ::std::result::Result::Ok(__zr_value_64) => (Some(__zr_value_64), None), ::std::result::Result::Err(__zr_error_65) => (None, Some(__zr_error_65)) });
+    let (missingLast, lastErr) = (match { let __zr_tmp_60 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_60).ok_or_else(|| ZrError::from(String::from("texto vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_61) => (Some(__zr_value_61), None), ::std::result::Result::Err(__zr_error_62) => (None, Some(__zr_error_62)) });
+    let (missingFirst, firstErr) = (match { let __zr_tmp_63 = &mut (*(s)); crate::__zr_text::Utf::text_pop(__zr_tmp_63).ok_or_else(|| ZrError::from(String::from("texto vacío: comprueba len()"))) } { ::std::result::Result::Ok(__zr_value_64) => (Some(__zr_value_64), None), ::std::result::Result::Err(__zr_error_65) => (None, Some(__zr_error_65)) });
     println!("text empty {} {} {} {}", !(missingLast).is_some(), (lastErr).is_some(), !(missingFirst).is_some(), (firstErr).is_some());
 }
 
@@ -336,7 +365,7 @@ fn zr_main() {
     textPops::<crate::__zr_text::Utf16>(&mut (b));
     textPops::<crate::__zr_text::Utf32>(&mut (c));
     let mut maybe: Option<String> = Some(String::from("ñé"));
-    let tried: Option<::std::result::Result<char, ZrError>> = match (maybe).as_mut() { Some(__zr_optional_26) => Some({ let __zr_tmp_66 = &mut (*(__zr_optional_26)); crate::__zr_text::Utf::text_pop(__zr_tmp_66).ok_or_else(|| ZrError { msg: String::from("texto vacío: comprueba len()") }) }), None => None };
+    let tried: Option<::std::result::Result<char, ZrError>> = match (maybe).as_mut() { Some(__zr_optional_26) => Some({ let __zr_tmp_66 = &mut (*(__zr_optional_26)); crate::__zr_text::Utf::text_pop(__zr_tmp_66).ok_or_else(|| ZrError::from(String::from("texto vacío: comprueba len()"))) }), None => None };
     if (tried).is_some() {
         let (first, err) = (match (tried).unwrap() { ::std::result::Result::Ok(__zr_value_67) => (Some(__zr_value_67), None), ::std::result::Result::Err(__zr_error_68) => (None, Some(__zr_error_68)) });
         if !(err).is_some() {

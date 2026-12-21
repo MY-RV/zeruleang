@@ -56,7 +56,7 @@ func (s *valueShape) toZr(value, errType string) string {
 			value += ".map(|v| " + elem + ")"
 		}
 		if s.kind == resultType {
-			value += ".map_err(|e| " + errType + " { msg: e.to_string() })"
+			value += ".map_err(|e| " + errType + "::from(e.to_string()))"
 		}
 	}
 	return value

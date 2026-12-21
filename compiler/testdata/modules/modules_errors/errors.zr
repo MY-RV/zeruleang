@@ -1,1 +1,1 @@
-itn fail(): error { return error("desde otro archivo") }
+itn fail(): Error { return error("desde otro archivo") }

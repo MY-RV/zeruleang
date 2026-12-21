@@ -10,9 +10,6 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-// Nombres del preludio: no se pueden declarar.
-var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Result": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true}
-
 type varInfo struct {
 	fixedInteger *ir.Const
 	group        *ir.GroupValue
@@ -461,6 +458,7 @@ type checker struct {
 	methodAmbiguities  map[methodKey]bool
 	pendingBounds      []typeBounds
 	interfaces         map[string]*ir.Interface
+	errorType          *ir.Interface
 	unionTypes         map[string]*ir.Union
 	concreteChanged    bool
 	returnViews        []returnedBorrow
@@ -1006,7 +1004,11 @@ func valueOrError(f *ir.Func) bool {
 
 func pairType(t ir.Type) bool {
 	tuple, ok := t.(*ir.Tuple)
-	return ok && len(tuple.Elems) == 2 && tuple.Elems[0].Kind() == ir.KOptional && tuple.Elems[1] == ir.OptionalOf(ir.Error)
+	if !ok || len(tuple.Elems) != 2 || tuple.Elems[0].Kind() != ir.KOptional {
+		return false
+	}
+	err, ok := tuple.Elems[1].(*ir.Optional)
+	return ok && ir.IsError(err.Elem)
 }
 
 func verifiedPair(x ir.Expr) bool {

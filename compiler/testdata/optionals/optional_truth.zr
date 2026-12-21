@@ -1,4 +1,4 @@
-choose(ok: bool): bool?, error? {
+choose(ok: bool): bool?, Error? {
   if ok { return false, nil }
   return nil, error("falló")
 }

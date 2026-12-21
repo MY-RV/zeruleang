@@ -1,4 +1,4 @@
-inspect(pair: (i32?, error?)) { stdo.line("pair passed") }
+inspect(pair: (i32?, Error?)) { stdo.line("pair passed") }
 main() {
   n_0, err_0 := "42" as i32
   if err_0 == nil { stdo.line(n_0) } else { stdo.line(err_0) }
