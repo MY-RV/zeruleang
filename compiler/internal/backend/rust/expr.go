@@ -127,6 +127,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.Task:
 		return e.taskExpr(x)
 	case *ir.TaskJoin:
+		if x.Timeout != nil {
+			return e.timedTaskJoin(x, c)
+		}
 		method := "wait"
 		mode := owned
 		if x.Repeat {
@@ -136,6 +139,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		code := "(" + e.expr(x.X, mode) + ")." + method + "().await"
 		return e.valueAdapt(code, x.Type(), c)
+	case *ir.TimeCall:
+		return e.timeCall(x, c)
+	case *ir.TaskSleep:
+		return e.taskSleep(x, c)
+	case *ir.TaskUntil:
+		return e.taskUntil(x, c)
 	case *ir.TaskCombine:
 		elem := x.X.Type().(*ir.Array).Elem.(*ir.Async).Elem
 		extract := "::std::option::Option::take"
@@ -925,6 +934,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		if x.Protocol != nil {
 			return e.protocolBinary(x, c)
+		}
+		if ir.IsTime(x.X.Type()) || ir.IsTime(x.Y.Type()) {
+			return e.timeBinary(x, c)
 		}
 		if tp, ok := x.X.Type().(*ir.TypeParam); ok && tp.Has("Ordered") && isCmp(x.Op) {
 			l, r := e.temp(), e.temp()

@@ -1,0 +1,73 @@
+import { Time, Instant, DateTime } from "zr:time"
+
+timeByValue(t: *Time): i128 => t.ns()
+
+main() {
+  nano := Time:asNs(-1)
+  stdo.line("{nano.ns()} {nano.us()} {nano.ms()} {nano.seconds()}")
+  stdo.line("{Time:asUs(2).ns()} {Time:asMs(3).us()} {Time:asSeconds(4).ms()}")
+  stdo.line("{Time:asMinutes(2).seconds()} {Time:asHours(3).minutes()} {Time:asDays(4).hours()}")
+  stdo.line("{Time:asMonths(1).ms()} {Time:asYears(1).ms()}")
+  stdo.line("{Time:asDays(5).days()} {Time:asMonths(6).months()} {Time:asYears(7).years()}")
+
+  one := Time:asSeconds(1)
+  two := Time:asMs(2000u64)
+  three := one + two
+  stdo.line("{three == Time:asSeconds(3)} {two > one} {one < two} {two != three}")
+  difference := (one - two) * 4 / 2
+  stdo.line(difference.seconds())
+  stdo.line(timeByValue(clone one))
+  small, err := one.ms() as i64
+  if err == nil { stdo.line(small) }
+  _, tooWide := Time:asMs(9223372036854775808i128).ms() as i64
+  stdo.line(tooWide != nil)
+  longest := Time:asNs(170141183460469231731687303715884105727i128)
+  _, overflow := checked { return longest + Time:asNs(1) }
+  stdo.line(overflow != nil)
+
+  moment := DateTime:now()
+  later := moment + one
+  earlier := moment - one
+  stdo.line("{(later - moment) == one} {(earlier - moment).seconds()}")
+  instant := Instant:now()
+  stdo.line("{((instant + one) - instant).seconds()} {(instant - moment) != (instant - later)}")
+
+  onThread := thread {
+    start := Instant:now()
+    Thread:sleep(Time:asMs(2))
+    stdo.line(Instant:now() - start >= Time:asMs(1))
+  }
+  onThread.wait()
+  onTask := async {
+    start := Instant:now()
+    Async:sleep(Time:asMs(2)).wait()
+    stdo.line(Instant:now() - start >= Time:asMs(1))
+  }
+  onTask.wait()
+
+  gate := ref(false)
+  workerGate := ref(gate)
+  delayed := async {
+    for {
+      open, lockErr := lock(workerGate) { return workerGate }
+      if lockErr != nil { raise lockErr }
+      if open { break }
+      Async:sleep(Time:asMs(1)).wait()
+    }
+    return "listo"
+  }
+  options := ({ timeout: Time:asNs(-1) })
+  missing, timeout := delayed.wait(options)
+  stdo.line(missing == nil)
+  if timeout != nil { stdo.line(timeout.errmsg()) }
+  lock(gate) { gate = true }
+  result, waitErr := delayed.wait()
+  if waitErr == nil { stdo.line(result) }
+
+  pending := Async:until(() => false, { timeout: Time:asNs(-1) })
+  errUntil := pending.wait()
+  stdo.line(errUntil != nil)
+  ready := Async:until(() => true, { timeout: Time:asNs(0) })
+  errReady := ready.wait()
+  stdo.line(errReady == nil)
+}

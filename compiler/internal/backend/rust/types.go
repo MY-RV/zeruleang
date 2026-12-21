@@ -99,6 +99,8 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		return "&" + e.rustType(t, false)
 	}
 	switch t := t.(type) {
+	case *ir.TimeType:
+		return "crate::zr_rt::" + t.String()
 	case *ir.Yield:
 		return e.cursorType(t.Elem, "'static")
 	case *ir.Async:

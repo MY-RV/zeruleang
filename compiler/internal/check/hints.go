@@ -169,6 +169,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			if f.Optional {
 				return c.optionalCallHint(e, f, explicit)
 			}
+			if t := c.timeCallHint(f); t != nil {
+				return t
+			}
 			if a, ok := c.typeHint(f.X).(*ir.Async); ok && !f.Associated {
 				if family, method := lookupBuiltinMethod(a, f.Name); family == builtinAsync {
 					return method.returnType(a)
@@ -202,7 +205,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				if c.iterableExtension(st, f.Name) {
 					return c.iterableHint(e, f, st)
 				}
-				if family == builtinText {
+				if family == builtinText || family == builtinTime {
 					return method.result(st)
 				}
 				fn = c.method(st, f.Name, false)
@@ -256,6 +259,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return c.typeHint(e.Y)
 		}
 		left, right := c.typeHint(e.X), c.typeHint(e.Y)
+		if ir.IsTime(sharedContent(left)) || ir.IsTime(sharedContent(right)) {
+			return timeBinaryType(binOps[e.Op], sharedContent(left), sharedContent(right))
+		}
 		if !isUntyped(e.Y) && ir.CanWiden(left, right) {
 			return right
 		}

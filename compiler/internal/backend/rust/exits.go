@@ -424,6 +424,9 @@ func (e *emitter) runtimeSupport() {
 	}
 	e.line("pub(super) fn run(main: fn()) {")
 	e.ind++
+	if e.usesMonotonic {
+		e.line("monotonic_nanos();")
+	}
 	if e.usesChecked {
 		e.line("::std::panic::set_hook(::std::boxed::Box::new(|_| PANIC_ORIGIN.with(|p| p.set(CURRENT_ORIGIN.with(|c| c.get())))));")
 	} else {
@@ -457,6 +460,7 @@ func (e *emitter) runtimeSupport() {
 	if e.usesRefs {
 		e.refSupport()
 	}
+	e.timeSupport()
 	if e.usesTasks {
 		e.taskSupport()
 		if e.usesAwaitable {

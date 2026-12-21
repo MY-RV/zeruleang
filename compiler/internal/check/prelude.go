@@ -8,7 +8,7 @@ import (
 )
 
 // Nombres del preludio: no se pueden declarar.
-var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Result": true, "Error": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true, "Integer": true}
+var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Thread": true, "Result": true, "Error": true, "stdo": true, "stde": true, "stdi": true, "ref": true, "zr": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Stringable": true, "Integer": true}
 
 func preludeInteger() *ir.TypeList {
 	return &ir.TypeList{Name: "Integer", Members: []ir.Type{ir.I8, ir.I16, ir.I32, ir.I64, ir.U8, ir.U16, ir.U32, ir.U64, ir.Usize}}

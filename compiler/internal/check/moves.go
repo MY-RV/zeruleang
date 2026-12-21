@@ -273,12 +273,17 @@ func (c *checker) consumePart(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Ex
 }
 func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
 	fixed := ir.IsFixedArray(x.Type())
-	if fixed {
+	timeValue := containsOwnedType(x.Type(), ir.IsTime)
+	if fixed || timeValue {
 		to.policy = strictMove
 	}
 	if _, ok := x.(*ir.SharedAccess); ok {
 		if fixed {
 			c.errf(p, "el array fijo pertenece a un préstamo; usa clone para copiarlo")
+			return x
+		}
+		if timeValue {
+			c.errf(p, "no se puede mover %s desde una pieza compartida; usa clone para copiarlo", x.Type())
 			return x
 		}
 		if _, key := x.Type().(*ir.Ref); key && to.kind != moveTaskCapture {
@@ -348,6 +353,13 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		return x
 	}
 	borrowed := v != nil && (v.Borrowed || v.Param && v.Mode != "*") || exclusiveResult(x) != nil
+	if timeValue {
+		view, _ := c.viewOf(x)
+		if borrowed || indexed(x) || view != nil || v != nil && (v.IsView || c.deferViews[v]) {
+			c.errf(p, "no se puede mover %s desde un préstamo o elemento de array; usa clone para copiarlo", x.Type())
+			return x
+		}
+	}
 	if fixed {
 		view, _ := c.viewOf(x)
 		if borrowed || indexed(x) || view != nil || v != nil && (v.IsView || c.deferViews[v]) {

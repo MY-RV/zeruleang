@@ -42,6 +42,8 @@ func (e *plan) scan(p *ir.Program) {
 			e.usesError = true
 		}
 		switch t := t.(type) {
+		case *ir.TimeType:
+			e.usesTime, e.usesRuntime = true, true
 		case *ir.Function:
 			typ(t.Ret)
 			for _, p := range t.Params {
@@ -182,8 +184,23 @@ func (e *plan) scan(p *ir.Program) {
 			}
 			nestedBody(x.Body)
 		case *ir.TaskJoin:
-			e.borrowedTaskWait = e.borrowedTaskWait || x.Borrowed && !x.Repeat
+			e.borrowedTaskWait = e.borrowedTaskWait || x.Borrowed && !x.Repeat && x.Timeout == nil
+			e.usesTimedWait = e.usesTimedWait || x.Timeout != nil
+			expr(x.Timeout)
 			expr(x.X)
+		case *ir.TimeCall:
+			e.usesMonotonic = e.usesMonotonic || x.T == ir.Instant
+			e.usesCalendar = e.usesCalendar || x.T == ir.DateTime
+			e.usesWideTimeInt = e.usesWideTimeInt || x.T == ir.Time && x.X.Type() == ir.U128
+			expr(x.X)
+		case *ir.TaskSleep:
+			e.usesThreadSleep = e.usesThreadSleep || x.Thread
+			e.usesAsyncSleep = e.usesAsyncSleep || !x.Thread
+			expr(x.Duration)
+		case *ir.TaskUntil:
+			e.usesTime, e.usesUntil = true, true
+			expr(x.Condition)
+			expr(x.Timeout)
 		case *ir.TaskCombine:
 			expr(x.X)
 		case *ir.Stringify:
@@ -352,6 +369,9 @@ func (e *plan) scan(p *ir.Program) {
 		case *ir.Binary:
 			if ir.IsInt(x.T) && !isCmp(x.Op) {
 				e.usesRuntime = true
+			}
+			if x.T == ir.Time && x.Y.Type() == ir.U128 {
+				e.usesWideTimeInt = true
 			}
 			expr(x.X)
 			expr(x.Y)

@@ -97,6 +97,9 @@ func (e *emitter) module(m *ir.Module) {
 		if _, ok := imp.Decl.(*ir.GroupDecl); ok {
 			continue
 		}
+		if _, ok := imp.Decl.(*ir.TimeType); ok {
+			continue
+		}
 		name := ident(imp.Name)
 		if e.usesRuntime && m == e.root && (imp.Name == "zr_rt" || imp.Name == "zr_main") {
 			name = e.fresh("user")

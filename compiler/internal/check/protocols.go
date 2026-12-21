@@ -241,6 +241,11 @@ func (c *checker) binaryOperands(e *syntax.Binary, want ir.Type) (ir.Expr, ir.Ex
 		name = "[<]"
 	}
 	if !isUntyped(e.X) {
+		if left := sharedContent(c.typeHint(e.X)); left == ir.Time && (e.Op == syntax.MUL || e.Op == syntax.QUO) {
+			x := c.readShared(c.expr(e.X, ir.Time), e.X.ExprPos())
+			defer c.hold(x)()
+			return x, c.expr(e.Y, ir.I128)
+		}
 		if fn := c.method(c.typeHint(e.X), name, false); fn != nil && len(fn.Params) == 1 {
 			x := c.expr(e.X, want)
 			defer c.hold(x)()

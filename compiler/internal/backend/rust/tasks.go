@@ -63,6 +63,13 @@ func (e *emitter) taskExpr(task *ir.Task) string {
 func (e *emitter) taskSupport() {
 	code := taskRuntime
 	code = strings.ReplaceAll(code, "$ERROR", "super::"+e.errorType)
+	finishedField, finishedInit, finishedAssign := "", "", ""
+	if e.usesTimedWait {
+		finishedField = "\n    finished_at: u128,"
+		finishedInit = " finished_at: 0,"
+		finishedAssign = "\n        s.finished_at = monotonic_nanos();"
+	}
+	code = strings.NewReplacer("$FINISHED_FIELD", finishedField, "$FINISHED_INIT", finishedInit, "$FINISHED_ASSIGN", finishedAssign).Replace(code)
 	if e.usesChecked {
 		code = strings.ReplaceAll(code, "origin: None } }", "origin: CURRENT_ORIGIN.with(|c| c.get()) } }")
 		code = strings.ReplaceAll(code, "// SAVE_PANIC", "let original_panic = PANIC_ORIGIN.with(|p| p.get());")
@@ -76,6 +83,7 @@ func (e *emitter) taskSupport() {
 		e.line("    pub(crate) async fn wait_borrowed(&self) -> Result<T, super::%s> { self.poll_result(Option::take).await }", e.errorType)
 		e.line("}")
 	}
+	e.taskTimeSupport()
 	if !e.needsTokio {
 		e.runtimeLines(stdTaskRuntime)
 	} else {
@@ -108,7 +116,7 @@ use ::std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 static FINISHED: AtomicU64 = AtomicU64::new(1);
 struct State<T> {
     value: Option<Result<Option<T>, $ERROR>>,
-    order: u64,
+    order: u64,$FINISHED_FIELD
     observed: bool,
     handles: usize,
     wakers: Vec<Waker>,
@@ -131,13 +139,13 @@ impl<T> Drop for Task<T> {
         }
     }
 }
-fn receipt<T>() -> Task<T> { Task { state: Arc::new(Mutex::new(State { value: None, order: 0, observed: false, handles: 1, wakers: Vec::new() })) } }
+fn receipt<T>() -> Task<T> { Task { state: Arc::new(Mutex::new(State { value: None, order: 0,$FINISHED_INIT observed: false, handles: 1, wakers: Vec::new() })) } }
 fn complete<T>(state: Arc<Mutex<State<T>>>, value: Result<T, Box<dyn ::std::any::Any + Send>>) {
     let value = value.map(Some).map_err(caught_error);
     let (orphan, wakers) = {
         let mut s = state.lock().unwrap();
         let orphan = if s.handles == 0 && !s.observed { value.as_ref().err().cloned() } else { None };
-        s.order = FINISHED.fetch_add(1, Ordering::SeqCst);
+        s.order = FINISHED.fetch_add(1, Ordering::SeqCst);$FINISHED_ASSIGN
         s.value = Some(value);
         (orphan, ::std::mem::take(&mut s.wakers))
     };

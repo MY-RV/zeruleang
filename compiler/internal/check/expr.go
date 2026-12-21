@@ -703,6 +703,9 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 			c.errf(e.Pos, "Error solo se compara con nil; usa Error?")
 			return bad
 		}
+		if ir.IsTime(t) || ir.IsTime(sharedContent(y.Type())) {
+			return c.timeBinary(e, op, x, y)
+		}
 		if call := c.protocolBinary(op, x, y, e.Pos); call != nil {
 			return call
 		}
@@ -756,6 +759,9 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 	if y.Type().Kind() == ir.KOptional {
 		c.emptyError(y, e.Y.ExprPos())
 		return bad
+	}
+	if ir.IsTime(t) || ir.IsTime(sharedContent(y.Type())) {
+		return c.timeBinary(e, op, x, y)
 	}
 	if call := c.protocolBinary(op, x, y, e.Pos); call != nil {
 		return call
@@ -924,11 +930,6 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			return x
 		}
 	}
-	if sel, ok := e.Fun.(*syntax.Selector); ok && sel.Associated {
-		if c.languageName(sel.X) == "Async" {
-			return c.taskCombine(e, sel, want)
-		}
-	}
 	fun := e.Fun
 	var explicit []*syntax.TypeExpr
 	if app, ok := fun.(*syntax.TypeApply); ok {
@@ -978,8 +979,25 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 	case *syntax.Selector:
 		if f.Associated {
-			if c.languageName(f.X) == "Text" {
+			if owner := c.timeOwner(f.X); owner != nil {
+				return c.timeConstructor(e, f, owner, explicit)
+			}
+			switch c.languageName(f.X) {
+			case "Text":
 				return c.textConvert(e, f)
+			case "Thread":
+				if f.Name == "sleep" {
+					return c.taskSleep(e, f, true, explicit)
+				}
+			case "Async":
+				switch f.Name {
+				case "sleep":
+					return c.taskSleep(e, f, false, explicit)
+				case "until":
+					return c.taskUntil(e, f, explicit)
+				default:
+					return c.taskCombine(e, f, want)
+				}
 			}
 		}
 		if !f.Associated && ir.IsText(sharedContent(c.typeHint(f.X))) {
@@ -1011,6 +1029,10 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				ownerArgs = app.Args
 			}
 			if !ok || (c.structs[id.Name] == nil && c.enums[id.Name] == nil) {
+				if ok && timeExport(id.Name) != nil && !c.userName(id.Name) {
+					c.errf(f.Pos, "tipo desconocido %s; impórtalo de %s", id.Name, timeModule)
+					break
+				}
 				c.errf(f.Pos, "una función asociada se llama Tipo:%s(…)", f.Name)
 				break
 			}
@@ -1038,6 +1060,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			recv = c.expr(f.X, ir.Invalid)
 			if _, ok := recv.Type().(*ir.Ref); ok {
 				recv = c.sharedAccess(recv, f.Pos)
+			}
+			if family, _ := lookupBuiltinMethod(recv.Type(), f.Name); family == builtinTime {
+				return c.timeReader(e, f, recv, explicit)
 			}
 			// A chained callback may infer its return only while checking its
 			// body. Resolve built-in extensions from that actual receiver too.
@@ -1273,8 +1298,8 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 
 	waitsFor := c.taskParams(out.Func)
 	for i, arg := range out.Args {
-		if waitsFor[i] {
-			c.observeTaskArgument(arg, e.Pos)
+		if consumes, waits := waitsFor[i]; waits {
+			c.observeTaskArgument(arg, e.Pos, consumes)
 		}
 	}
 	if len(out.Prepare) > 0 && borrowsCallTemporary(out, fn.ReturnBorrow) {

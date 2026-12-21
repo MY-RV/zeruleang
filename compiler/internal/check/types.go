@@ -41,6 +41,7 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		global.aliases = nil
 		global.enums = nil
 		global.structs = nil
+		global.timeImports = nil
 		global.typeParams = nil
 		global.concreteTypes = concrete
 		t := global.resolveType(&copy)
@@ -219,6 +220,8 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 			return ir.Invalid
 		}
 		t = ir.IteratorOf(c.resolveType(te.Args[0]), te.Name == "Iterable")
+	} else if native := c.timeImports[te.Name]; native != nil {
+		t = native
 	} else if en := c.enums[te.Name]; en != nil {
 		t = en
 	} else if st := c.structs[te.Name]; st != nil {
@@ -318,7 +321,7 @@ func (c *checker) arrayLength(x syntax.Expr) ir.Type {
 }
 
 func parameterMode(t ir.Type, mark string) string {
-	if mark == "" && ir.IsFixedArray(t) {
+	if mark == "" && (ir.IsFixedArray(t) || ir.IsTime(t)) {
 		return "*"
 	}
 	return mark

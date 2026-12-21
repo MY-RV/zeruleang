@@ -353,6 +353,31 @@ func TestIndexReusesTokensFromAnalysis(t *testing.T) {
 	}
 }
 
+func TestTimeImportHover(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "main.zr")
+	src := `import { Time as Span, Instant, DateTime } from "zr:time"
+main() {
+  elapsed := Instant:now() - DateTime:now()
+  stdo.line(elapsed.ms())
+  Async:sleep(Span:asNs(0)).wait()
+}`
+	c := newConversation(t)
+	c.open(path, src)
+	alias := c.at("hover", path, src, "Span:asNs", 1)
+	constructor := c.at("hover", path, src, "Span:asNs", 6)
+	reader := c.at("hover", path, src, "elapsed.ms()", 9)
+	sleep := c.at("hover", path, src, "Async:sleep", 7)
+	messages := c.finish()
+	for _, q := range []struct {
+		id   int
+		want string
+	}{{alias, "zr:time"}, {constructor, "asNs(n: Integer): Time"}, {reader, "ms(): i128"}, {sleep, "Async:sleep(t: Time)"}} {
+		if got := string(response(t, messages, q.id)); !strings.Contains(got, q.want) {
+			t.Fatalf("hover wants %q, got %s", q.want, got)
+		}
+	}
+}
+
 func TestBrokenFilesAndUTF16(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "main.zr")
 	src := "// Lee un número.\ngood(x: i32): i32 { return x }\nmain() {\n message := \"😀\"; value := good(1); stdo.line(value)\n bad := @\n"

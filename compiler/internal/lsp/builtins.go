@@ -1,5 +1,7 @@
 package lsp
 
+import "github.com/my-rv/zeruleang/internal/ir"
+
 // Short Spanish reference excerpts paraphrased from language/v0.md, sections
 // 2-15. Kept in Go so the installed binary needs no checkout or network access.
 var builtinDocs = map[string]string{
@@ -95,5 +97,45 @@ var builtinDocs = map[string]string{
 func init() {
 	for _, name := range []string{"i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize", "f32", "f64"} {
 		builtinDocs[name] = "Tipo numérico `" + name + "`; una anotación o parámetro determina el tipo del literal.\n\n```zr\nn: " + name + " = 1\n```"
+	}
+}
+
+func (x *index) timeBuiltins() map[string]*symbol {
+	duration := &symbol{name: "Time", signature: "Time", docs: "Cantidad de tiempo con precisión de nanosegundos. Se importa de `zr:time`.", fields: map[string]*symbol{}}
+	for _, unit := range ir.TimeUnits {
+		duration.fields[unit.Constructor] = &symbol{
+			name: unit.Constructor, signature: "Time:" + unit.Constructor + "(n: Integer): Time", ret: duration,
+			docs: "Construye un `Time` a partir de una cantidad entera.",
+		}
+		putMethod(x.native, duration, unit.Reader, &symbol{
+			name: unit.Reader, signature: unit.Reader + "(): i128", ret: x.primitives["i128"],
+			docs: "Devuelve la cantidad en esta unidad, redondeada hacia menos infinito.",
+		})
+	}
+	moment := func(name, docs string) *symbol {
+		s := &symbol{name: name, signature: name, docs: docs, fields: map[string]*symbol{}}
+		s.fields["now"] = &symbol{name: "now", signature: name + ":now(): " + name, docs: docs, ret: s}
+		return s
+	}
+	receipt := &symbol{name: "Async<void>"}
+	putMethod(x.native, receipt, "wait", &symbol{
+		name: "wait", signature: "wait({ timeout: Time }?): Error?",
+		docs: "Espera la tarea. Si vence el plazo, devuelve un error y se puede volver a esperar.",
+	})
+	x.primitives["Async"].fields["sleep"] = &symbol{
+		name: "sleep", signature: "Async:sleep(t: Time): Async<void>", ret: receipt,
+		docs: "Espera sin bloquear el hilo.",
+	}
+	x.primitives["Async"].fields["until"] = &symbol{
+		name: "until", signature: "Async:until(condition: () => bool, { timeout: Time }?): Async<void>", ret: receipt,
+		docs: "Espera a que la condición sea verdadera o venza el plazo.",
+	}
+	x.primitives["Thread"].fields["sleep"] = &symbol{
+		name: "sleep", signature: "Thread:sleep(t: Time)", docs: "Detiene el hilo durante el tiempo indicado.",
+	}
+	return map[string]*symbol{
+		"Time":     duration,
+		"Instant":  moment("Instant", "Momento de un reloj monótono. Se importa de `zr:time`."),
+		"DateTime": moment("DateTime", "Momento del reloj de pared en UTC. Se importa de `zr:time`."),
 	}
 }

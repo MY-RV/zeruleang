@@ -56,11 +56,12 @@ type index struct {
 	arrays     map[*symbol]*symbol
 	primitives map[string]*symbol
 	native     map[*symbol]map[string]*symbol
+	timeTypes  map[string]*symbol
 }
 
 func buildIndex(a driver.Analysis) *index {
 	x := &index{arrays: map[*symbol]*symbol{}, files: map[string]*fileIndex{}, byAST: map[*syntax.File]*fileIndex{}, primitives: map[string]*symbol{}, native: map[*symbol]map[string]*symbol{}}
-	for _, name := range strings.Fields("bool text utf8 utf16 utf32 byte rune i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 Error Async Array Iterator Iterable") {
+	for _, name := range strings.Fields("bool text utf8 utf16 utf32 byte rune i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 Error Async Thread Array Iterator Iterable") {
 		x.primitives[name] = &symbol{name: name, signature: name, fields: map[string]*symbol{}}
 	}
 	x.primitives["byte"] = x.primitives["u8"]
@@ -68,6 +69,7 @@ func buildIndex(a driver.Analysis) *index {
 	err := x.primitives["Error"]
 	x.primitives["error"] = &symbol{name: "error", signature: "error(message: text): Error", ret: err}
 	putMethod(x.native, err, "errmsg", &symbol{name: "errmsg", signature: "errmsg(): text", ret: x.primitives["text"]})
+	x.timeTypes = x.timeBuiltins()
 	for _, f := range a.Files {
 		fi := &fileIndex{ast: f, src: a.Sources[f.Path], tokens: a.Tokens[f.Path], global: scope(nil), uses: map[int]binding{}, methods: map[*symbol]map[string]*symbol{}, funcs: map[*syntax.FuncDecl]*symbol{}}
 		x.files[f.Path] = fi
@@ -120,13 +122,21 @@ func buildIndex(a driver.Analysis) *index {
 			fi := x.byAST[f]
 			for _, imp := range f.Imports {
 				other := x.byAST[imp.Target]
-				if other == nil || imp.Extend {
+				standard := imp.Path == "zr:time"
+				if imp.Extend || other == nil && !standard {
 					continue
 				}
 				for _, n := range imp.Names {
-					s := other.global.get(n.Name)
+					var s *symbol
+					if standard {
+						s = x.timeTypes[n.Name]
+					} else {
+						s = other.global.get(n.Name)
+					}
 					if s != nil {
-						fi.global.names[n.Alias] = s
+						if n.Alias != "_" && (!standard || fi.global.names[n.Alias] == nil) {
+							fi.global.names[n.Alias] = s
+						}
 						fi.recordName(n.Pos, n.Name, s)
 						if n.Alias != n.Name {
 							fi.recordName(n.Pos, n.Alias, s)
@@ -279,7 +289,7 @@ func (fi *fileIndex) declare(p syntax.Pos, name, signature string) *symbol {
 	return s
 }
 func (fi *fileIndex) record(p syntax.Pos, name string, s *symbol) {
-	if s != nil && s.loc.URI != "" {
+	if s != nil && (s.loc.URI != "" || s.docs != "") {
 		off := offset(fi.src, p)
 		fi.uses[off] = binding{end: off + len(name), sym: s}
 	}
@@ -705,10 +715,14 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		return v
 	case *syntax.Binary:
 		a := x.expr(fi, n.X, e)
-		x.expr(fi, n.Y, e)
+		b := x.expr(fi, n.Y, e)
 		switch n.Op {
 		case syntax.EQL, syntax.IDENTICAL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ, syntax.LAND, syntax.LOR:
 			return x.primitives["bool"]
+		case syntax.SUB:
+			if x.isMoment(valueType(a)) && x.isMoment(valueType(b)) {
+				return x.timeTypes["Time"]
+			}
 		}
 		return a
 	case *syntax.Ternary:
@@ -810,6 +824,10 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		x.walkGeneric(fi, node, e)
 	}
 	return nil
+}
+
+func (x *index) isMoment(s *symbol) bool {
+	return s == x.timeTypes["Instant"] || s == x.timeTypes["DateTime"]
 }
 
 // Walk child AST values for containers without bindings. Scope-producing nodes

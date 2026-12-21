@@ -188,25 +188,22 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 		c.errf(sel.Pos, "Async no tiene el método %s; usa wait()", sel.Name)
 		return bad
 	}
-	if len(call.Args) > 0 {
-		var fields []syntax.FieldValue
-		options := false
-		if len(call.Args) == 1 {
-			fields = c.optionFields(call.Args[0])
-			_, literal := unparen(call.Args[0]).(*syntax.GroupLit)
-			_, bound := c.groupBinding(call.Args[0])
-			options = literal || bound
-		}
-		if !options {
-			c.errf(call.Pos, "wait() no recibe argumentos; llama wait()")
-		}
-		for _, field := range fields {
-			c.errf(field.Pos, "opción desconocida %s; llama wait() sin argumentos", field.Name)
+	repeat := ir.RepeatableTaskResult(recv.Type().(*ir.Async).Elem)
+	view, _ := c.viewOf(recv)
+	if len(call.Args) > 1 {
+		c.errf(call.Pos, "wait() no recibe argumentos posicionales; usa { timeout }")
+		return bad
+	}
+	if len(call.Args) == 1 {
+		release := c.hold(recv)
+		timeout := c.taskTimeout(call.Args[0], "wait()")
+		release()
+		if timeout != nil {
+			c.observeTaskArgument(recv, call.Pos, false)
+			return &ir.TaskJoin{X: recv, Timeout: timeout, Repeat: repeat, Borrowed: view != nil}
 		}
 	}
-	repeat := ir.RepeatableTaskResult(recv.Type().(*ir.Async).Elem)
-	c.observeTaskArgument(recv, call.Pos)
-	view, _ := c.viewOf(recv)
+	c.observeTaskArgument(recv, call.Pos, true)
 	if !repeat {
 		if v := root(recv); v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
 			c.errf(call.Pos, "wait() necesita el Async por valor; usa un parámetro *Async<T>")
@@ -258,7 +255,7 @@ func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.T
 		c.errf(call.Pos, "Async:%s necesita Async<T>[]", sel.Name)
 		return bad
 	}
-	c.observeTaskArgument(x, call.Pos)
+	c.observeTaskArgument(x, call.Pos, true)
 	return &ir.TaskCombine{X: c.consume(x, transferPurpose{kind: moveCombine, name: sel.Name}, call.Pos), Name: sel.Name, T: ir.AsyncOf(method.result(a.Elem))}
 }
 
@@ -578,7 +575,7 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		var tasks func(ir.Expr) []ir.Expr
 		tasks = func(x ir.Expr) []ir.Expr {
 			switch x := x.(type) {
-			case *ir.Task:
+			case *ir.Task, *ir.TaskUntil:
 				return []ir.Expr{x}
 			case *ir.Call, *ir.Invoke:
 				if x.Type().Kind() == ir.KAsync {
@@ -646,6 +643,8 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 				launched[n] = true
 				scope(n.Body, values)
 				return false
+			case *ir.TaskUntil:
+				launched[n] = true
 			case *ir.Let:
 				ir.Walk(n.Value, visit)
 				values[n.Var] = tasks(n.Value)
@@ -668,7 +667,7 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 			case *ir.Call:
 				params := c.taskParams(n.Func)
 				for i, arg := range n.Args {
-					if params[i] {
+					if _, waits := params[i]; waits {
 						markHandled(arg)
 					}
 				}
@@ -730,6 +729,8 @@ func (c *checker) unhandledTask(x ir.Expr, active map[*ir.Func]bool) bool {
 	switch x := x.(type) {
 	case *ir.Task:
 		return x.Body.Rescue == nil && !x.Handled && (x.Direct == nil || x.Direct.Body == nil || x.Direct.Body.Rescue == nil)
+	case *ir.TaskUntil:
+		return true
 	case *ir.Call:
 		fn := methodOrigin(x.Func)
 		if active[fn] {

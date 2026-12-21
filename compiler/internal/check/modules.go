@@ -195,15 +195,19 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	for _, file := range files {
 		c := cs[file]
 		for _, imp := range file.Imports {
-			if strings.HasPrefix(imp.Path, "zr:") {
+			isTime := imp.Path == timeModule
+			if strings.HasPrefix(imp.Path, "zr:") && !isTime {
 				c.errf(imp.Pos, "módulo estándar desconocido %s; revisa el import", imp.Path)
 				continue
 			}
-			if imp.Extend || imp.Target == nil {
+			if imp.Extend || imp.Target == nil && !isTime {
 				continue
 			}
 			for _, name := range imp.Names {
 				d := declarations[imp.Target][name.Name]
+				if isTime {
+					d = timeExport(name.Name)
+				}
 				if d == nil {
 					c.errf(imp.Pos, "%s no existe en %s; revisa el nombre importado", name.Name, imp.Path)
 					continue
@@ -241,6 +245,11 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 					c.enums[name.Alias] = d
 				case *ir.Func:
 					c.funcs[name.Alias], c.fpos[name.Alias] = d, name.Pos
+				case *ir.TimeType:
+					if c.timeImports == nil {
+						c.timeImports = map[string]*ir.TimeType{}
+					}
+					c.timeImports[name.Alias] = d
 				}
 			}
 		}
@@ -735,6 +744,10 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 					if value.Direct != nil && value.Direct.CursorBorrow != nil {
 						c.errf(c.taskPositions[value], "la tarea no puede devolver un iterador con un préstamo de sus argumentos; recórrelo dentro de la tarea")
 					}
+				case *ir.TaskUntil:
+					if blockingWaits(&ir.Invoke{Fun: value.Condition}) {
+						c.errf(c.taskPositions[value], "la condición de Async:until no puede esperar; usa una condición que devuelva bool sin esperar")
+					}
 				case *ir.FuncRef:
 					if value.RustCallback && value.Awaitable {
 						for _, p := range value.Func.Params {
@@ -770,7 +783,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 
 func builtinReceiverMethod(owner ir.Type, name string) bool {
 	family, _ := lookupBuiltinMethod(owner, name)
-	return family.isArray() || family == builtinNumber || family == builtinText
+	return family.isArray() || family == builtinNumber || family == builtinText || family == builtinTime
 }
 
 func (c *checker) extensionNameOverlaps(fn *ir.Func, name string) bool {

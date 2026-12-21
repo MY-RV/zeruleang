@@ -26,6 +26,14 @@ type plan struct {
 	usesIterator       bool
 	usesRefs           bool
 	usesTasks          bool
+	usesTime           bool
+	usesMonotonic      bool
+	usesCalendar       bool
+	usesWideTimeInt    bool
+	usesThreadSleep    bool
+	usesAsyncSleep     bool
+	usesUntil          bool
+	usesTimedWait      bool
 	usesYield          bool
 	needsTokio         bool
 	borrowedTaskWait   bool

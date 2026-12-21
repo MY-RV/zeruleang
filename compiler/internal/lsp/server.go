@@ -241,7 +241,7 @@ func (s *server) handle(req request) (exit bool, err error) {
 		sym, rng, word := idx.lookup(path, p.Position)
 		if req.Method == "textDocument/definition" {
 			var v any
-			if sym != nil {
+			if sym != nil && sym.loc.URI != "" {
 				v = sym.loc
 			}
 			return false, s.respond(req, v, 0, "")

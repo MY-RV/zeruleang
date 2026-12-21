@@ -32,6 +32,7 @@ func (e *Task) Type() Type { return e.T }
 
 type TaskJoin struct {
 	X        Expr
+	Timeout  Expr
 	Repeat   bool
 	Borrowed bool
 }
@@ -76,7 +77,7 @@ func Waits(root any) bool {
 	return walkWaits(root, FuncWaits, nil)
 }
 
-// BlockingWaits includes synchronous input and calls through function values.
+// BlockingWaits includes synchronous input, thread sleep and calls through function values.
 func BlockingWaits(p *Program) (map[*Func]bool, func(any) bool) {
 	blocking := map[*Func]bool{}
 	bindings := map[*Var][]Expr{}
@@ -208,6 +209,8 @@ func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
 			waits = true
 		case *ReadLine:
 			waits = waits || invokes != nil
+		case *TaskSleep:
+			waits = waits || x.Thread && invokes != nil
 		case *Invoke:
 			waits = waits || x.Waits || invokes != nil && invokes(x.Fun)
 		case *Call:

@@ -129,6 +129,8 @@ func checkedOperations(body *ir.Block, depth int) (arithmetic bool) {
 			return !x.CheckedScope
 		case *ir.Binary:
 			arithmetic = arithmetic || x.Protocol == nil && checkedOperator(x.Op, x.Type())
+		case *ir.TimeCall:
+			arithmetic = arithmetic || x.T == ir.Time && (x.Unit > 1 || x.X != nil && x.X.Type() == ir.U128)
 		case *ir.Unary:
 			arithmetic = arithmetic || x.Op == "-" && ir.IsInt(x.Type())
 		case *ir.Assign:
@@ -162,7 +164,7 @@ func checkedOperations(body *ir.Block, depth int) (arithmetic bool) {
 func checkedOperator(op string, t ir.Type) bool {
 	switch op {
 	case "+", "-", "*", "/", "%", "+=", "-=", "*=", "/=", "%=":
-		return ir.IsInt(t)
+		return ir.IsInt(t) || ir.IsTime(t)
 	}
 	return false
 }

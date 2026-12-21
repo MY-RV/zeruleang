@@ -209,6 +209,18 @@ func (c *checker) defaultExpr(e syntax.Expr, t ir.Type, params *scope, ownedArra
 		}
 		value = some.X
 	}
+	if x.Type() == t && containsOwnedType(t, ir.IsTime) {
+		// El helper lee los argumentos anteriores aunque la llamada los reciba por valor.
+		v := root(value)
+		if view, _ := c.viewOf(value); v != nil && v.Param || view != nil {
+			if id, ok := unparen(e).(*syntax.Ident); ok {
+				c.errf(e.ExprPos(), "el valor por defecto necesita su propio %s; usa clone %s", t, id.Name)
+			} else {
+				c.errf(e.ExprPos(), "el valor por defecto necesita su propio %s; usa clone para copiarlo", t)
+			}
+			return bad
+		}
+	}
 	if a, ok := layoutType(t).(*ir.Array); ok && x.Type() == t && (a.Len != nil || ownedArray) {
 		// Default helpers read earlier arguments, even when the call owns them.
 		v := root(value)

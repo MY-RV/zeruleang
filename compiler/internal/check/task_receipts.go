@@ -216,10 +216,7 @@ func (c *checker) forgetTaskReceipts(x ir.Expr) {
 	}
 }
 
-func (c *checker) waitForReceipts(x ir.Expr, pos syntax.Pos) {
-	if c.st.dead {
-		return
-	}
+func (c *checker) observeSingleResultTask(x ir.Expr, pos syntax.Pos, consumes bool) {
 	receipts := c.st.receipts(x)
 	for _, receipt := range receipts {
 		if c.st.waitedReceipts[receipt] {
@@ -228,7 +225,7 @@ func (c *checker) waitForReceipts(x ir.Expr, pos syntax.Pos) {
 		}
 	}
 	for _, receipt := range receipts {
-		c.recordTaskWait(receipt, true)
+		c.recordTaskWait(receipt, consumes)
 	}
 }
 
@@ -247,10 +244,10 @@ func (c *checker) recordTaskWait(receipt taskReceipt, consumes bool) {
 	}
 }
 
-func (c *checker) observeTaskArgument(x ir.Expr, pos syntax.Pos) {
+func (c *checker) observeTaskArgument(x ir.Expr, pos syntax.Pos, consumes bool) {
 	if elem := taskReceiptElement(x.Type()); elem != nil && !c.st.dead {
 		if !ir.RepeatableTaskResult(elem) {
-			c.waitForReceipts(x, pos)
+			c.observeSingleResultTask(x, pos, consumes)
 		} else {
 			for _, receipt := range c.st.receipts(x) {
 				c.recordTaskWait(receipt, false)
@@ -261,14 +258,16 @@ func (c *checker) observeTaskArgument(x ir.Expr, pos syntax.Pos) {
 
 func (c *checker) finishTaskParams(fn *ir.Func) {
 	for i, param := range fn.Params {
-		_, waits := c.taskReceiptWaits[taskReceipt{place: fieldPlace{v: param}}]
-		if !waits || c.waitedTaskParams[fn][i] {
+		// Una entrada false observa la tarea, pero puede dejar su resultado pendiente.
+		consumes, waits := c.taskReceiptWaits[taskReceipt{place: fieldPlace{v: param}}]
+		previouslyConsumes, previouslyWaits := c.waitedTaskParams[fn][i]
+		if !waits || previouslyWaits && (!consumes || previouslyConsumes) {
 			continue
 		}
 		if c.waitedTaskParams[fn] == nil {
 			c.waitedTaskParams[fn] = map[int]bool{}
 		}
-		c.waitedTaskParams[fn][i] = true
+		c.waitedTaskParams[fn][i] = consumes
 		c.taskEffectsChanged = true
 	}
 }

@@ -112,7 +112,7 @@ func (c *checker) optionalCallHint(call *syntax.Call, sel *syntax.Selector, expl
 	}
 	var t ir.Type
 	family, method := lookupBuiltinMethod(owner, sel.Name)
-	if family.isArray() || family == builtinText {
+	if family.isArray() || family == builtinText || family == builtinTime {
 		t = method.result(owner)
 	}
 	if st, ok := owner.(*ir.Struct); ok {

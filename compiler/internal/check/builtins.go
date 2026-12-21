@@ -19,6 +19,7 @@ const (
 	builtinIterator
 	builtinIterable
 	builtinAsync
+	builtinTime
 )
 
 type builtinType func(ir.Type) ir.Type
@@ -110,6 +111,7 @@ var builtinMethods = map[builtinFamily]map[string]builtinMethod{
 	builtinAsync: {
 		"wait": {result: func(owner ir.Type) ir.Type { return ir.ResultOf(owner.(*ir.Async).Elem) }},
 	},
+	builtinTime: timeReaders(),
 }
 
 // Iterable extensions have element-dependent results. map also needs the
@@ -272,6 +274,9 @@ func constraintBuiltinMethod(owner ir.Type, constraint ir.Constraint, name strin
 }
 
 func builtinFamilyOf(owner ir.Type) builtinFamily {
+	if owner == ir.Time {
+		return builtinTime
+	}
 	if _, ok := owner.(*ir.Async); ok {
 		return builtinAsync
 	}

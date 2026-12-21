@@ -47,6 +47,7 @@ const (
 	KYield
 	KResult
 	KArrayLength
+	KTime
 )
 
 // Type es un tipo de zerulean o un largo usado como argumento genérico.
