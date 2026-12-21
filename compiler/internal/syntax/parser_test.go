@@ -350,7 +350,7 @@ func TestInterpolationOriginalPositions(t *testing.T) {
 		value, msg string
 		col        int
 	}{
-		{"{a @}", "carácter inesperado '@'", 11},
+		{"{a $}", "carácter inesperado '$'", 11},
 		{"{  }", "interpolación vacía {}", 8},
 		{"{a + * 2}", "esperaba una expresión, encontré '*'", 13},
 	} {
@@ -397,5 +397,34 @@ func BenchmarkParseStrings(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+func TestPointerPrecedence(t *testing.T) {
+	f, errs := Parse(`f(p: @Caja) {
+ a := @this.caja
+ b := @xs[0]
+ c := @this.caja@.valor
+ p@.valor = 1
+ p@ = c@
+}`)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	fn := f.Funcs[0]
+	if fn.Params[0].Type.Pointer.Name != "Caja" {
+		t.Fatal("tipo de puntero")
+	}
+	body := fn.Body.Stmts
+	address := func(i int) Expr { return body[i].(*DeclStmt).Value.(*AddressExpr).X }
+	if address(0).(*Selector).Name != "caja" || address(1).(*Index).X.(*Ident).Name != "xs" {
+		t.Fatal("la dirección no abarca el camino")
+	}
+	if address(2).(*Selector).X.(*DerefExpr).X.(*Selector).Name != "caja" {
+		t.Fatal("camino anidado")
+	}
+	if body[3].(*AssignStmt).Target.(*Selector).X.(*DerefExpr).X.(*Ident).Name != "p" ||
+		body[4].(*AssignStmt).Target.(*DerefExpr).X.(*Ident).Name != "p" {
+		t.Fatal("destino indirecto")
 	}
 }

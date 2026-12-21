@@ -154,7 +154,7 @@ func (e *emitter) structAttributes(st *ir.Struct, derive string) {
 	if st.Attrs.LayoutC {
 		e.line("#[repr(C)]")
 	}
-	if ir.IsCloneable(st) {
+	if ir.IsCloneable(st) && !pointerFields(st) {
 		e.line("#[derive(%s)]", derive)
 	}
 }
@@ -171,17 +171,19 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 		}
 		if e.splitDisposable(st) {
 			e.sharedStructDeclaration(st, derive)
-			e.sharedStructStorage(st)
-			continue
+		} else {
+			e.structAttributes(st, derive)
+			e.line("%sstruct %s%s {", visibility(st.Vis), e.declarationName(st), e.genericParams(st.TypeParams))
+			e.ind++
+			for _, f := range st.Fields {
+				e.line("%s%s: %s,", visibility(f.Vis), ident(f.Name), e.fieldType(st, f))
+			}
+			e.ind--
+			e.line("}")
 		}
-		e.structAttributes(st, derive)
-		e.line("%sstruct %s%s {", visibility(st.Vis), e.declarationName(st), e.genericParams(st.TypeParams))
-		e.ind++
-		for _, f := range st.Fields {
-			e.line("%s%s: %s,", visibility(f.Vis), ident(f.Name), e.fieldType(st, f))
+		if pointerFields(st) && ir.IsCloneable(st) {
+			e.pointerStructClone(st)
 		}
-		e.ind--
-		e.line("}")
 		e.sharedStructStorage(st)
 	}
 	for _, en := range enums {

@@ -116,6 +116,9 @@ func (ps *parser) unary() Expr {
 	case SUB, NOT:
 		ps.next()
 		return &Unary{Pos: t.Pos, Op: t.Kind, X: ps.unary()}
+	case AT:
+		ps.next()
+		return &AddressExpr{Pos: t.Pos, X: ps.unary()}
 	case CLONE:
 		ps.next()
 		return &CloneExpr{Pos: t.Pos, X: ps.unary()}
@@ -138,6 +141,9 @@ func (ps *parser) postfix(x Expr) Expr {
 			t = ps.tok()
 		}
 		switch t.Kind {
+		case AT:
+			ps.next()
+			x = &DerefExpr{Pos: t.Pos, X: x}
 		case LSS:
 			if !ps.looksTypeApply() {
 				return x
@@ -637,7 +643,7 @@ func (ps *parser) switchKey() Expr {
 	for ps.at(IDENT) && ps.peek(i) == DOT && ps.peek(i+1) == IDENT {
 		i += 2
 	}
-	if ps.at(LPAREN) || ps.at(IDENT) && (ps.peek(i) == LSS || ps.peek(i) == QUESTION || ps.peek(i) == LBRACK) {
+	if ps.at(AT) || ps.at(LPAREN) || ps.at(IDENT) && (ps.peek(i) == LSS || ps.peek(i) == QUESTION || ps.peek(i) == LBRACK) {
 		if t := ps.compoundTypeKey(); t != nil {
 			return t
 		}

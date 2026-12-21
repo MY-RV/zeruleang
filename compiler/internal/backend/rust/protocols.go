@@ -263,7 +263,7 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 	}
 	for _, p := range f.Params {
 		mut := ""
-		if p.Mode == "*" && (p.Reassigned || e.hoisted[p]) {
+		if p.Reassigned && (p.Mode == "*" || ir.IsCopy(p.Type)) || p.Mode == "*" && e.hoisted[p] {
 			mut = "mut "
 		}
 		typ := e.paramType(p)

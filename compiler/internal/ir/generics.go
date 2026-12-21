@@ -87,6 +87,8 @@ func Substitute(t Type, sub map[*TypeParam]Type) Type {
 		return AsyncOf(Substitute(t.Elem, sub))
 	case *Result:
 		return ResultOf(Substitute(t.Elem, sub))
+	case *Pointer:
+		return PointerOf(Substitute(t.Elem, sub))
 	case *Ref:
 		return RefOf(Substitute(t.Elem, sub), t.Auto)
 	case *Array:

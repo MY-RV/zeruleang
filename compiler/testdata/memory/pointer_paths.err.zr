@@ -1,0 +1,11 @@
+struct Caja { valor: i32 }
+
+main() {
+  caja := Caja { valor: 1 }
+  p := @caja
+  _campo := p@.valor // ERROR: una dirección solo se sigue dentro de un bloque unsafe
+  p@.valor = 2 // ERROR: una dirección solo se sigue dentro de un bloque unsafe
+  _direccion := @p@.valor // ERROR: una dirección solo se sigue dentro de un bloque unsafe
+  _lector := () => p@.valor // ERROR: una dirección solo se sigue dentro de un bloque unsafe
+  _temporal := @Caja { valor: 3 }.valor // ERROR: @ necesita un lugar
+}

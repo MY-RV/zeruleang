@@ -110,6 +110,7 @@ const (
 	RANGE
 	RANGE_INCL
 	HASH
+	AT
 	ARROW
 	AND
 	OR
@@ -150,7 +151,7 @@ var puncts = []struct {
 	{"(", LPAREN}, {")", RPAREN}, {"{", LBRACE}, {"}", RBRACE}, {"[", LBRACK},
 	{"]", RBRACK}, {",", COMMA}, {":", COLON}, {"=", ASSIGN}, {"+", ADD}, {"-", SUB},
 	{"*", MUL}, {"/", QUO}, {"%", REM}, {"<", LSS}, {">", GTR}, {"!", NOT},
-	{"|", OR}, {"^", XOR}, {"?", QUESTION}, {".", DOT}, {"#", HASH}, {"&", AND},
+	{"|", OR}, {"^", XOR}, {"?", QUESTION}, {".", DOT}, {"#", HASH}, {"&", AND}, {"@", AT},
 }
 
 var kindNames = map[Kind]string{
@@ -264,7 +265,7 @@ func (l *lexer) needSemi() bool {
 	}
 	switch l.toks[len(l.toks)-1].Kind {
 	case IDENT, INT, FLOAT, STRING, RUNE, TRUE, FALSE, NIL, RETURN, BREAK, CONTINUE,
-		RPAREN, RBRACK, RBRACE, QUESTION:
+		RPAREN, RBRACK, RBRACE, QUESTION, AT:
 		return true
 	}
 	return false

@@ -1,0 +1,27 @@
+identidad<T>(valor: *T): T => valor
+leer(p: @i32): i32 => unsafe { return p@ }
+copiar<T>(p: @T): T => unsafe { return clone p@ }
+escribir<T>(p: @T, valor: *T) { unsafe { p@ = valor } }
+
+main() {
+  x := 5
+  p: @i32 = @x
+  stdo.line(leer(clone p))
+  unsafe {
+    p@ = p@ + 1
+    stdo.line("{p@}")
+    p@ += 2
+  }
+  unsafe({ level: "unstructured" }) { stdo.line(p@) } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "unstructured"
+  pp := @p
+  unsafe {
+    r := identidad<@i32>(clone pp@)
+    stdo.line(r@)
+  }
+
+  nombre := "antes"
+  q := @nombre
+  antes := copiar(clone q)
+  escribir(q, "después")
+  stdo.line("{antes} {nombre}")
+}

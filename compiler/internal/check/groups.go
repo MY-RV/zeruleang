@@ -211,7 +211,7 @@ func (c *checker) defaultExpr(e syntax.Expr, t ir.Type, params *scope, ownedArra
 		}
 		value = some.X
 	}
-	if x.Type() == t && containsOwnedType(t, ir.IsTime) {
+	if x.Type() == t && containsOwnedType(t, requiresExplicitClone) {
 		// El helper lee los argumentos anteriores aunque la llamada los reciba por valor.
 		v := root(value)
 		if view, _ := c.viewOf(value); v != nil && v.Param || view != nil {

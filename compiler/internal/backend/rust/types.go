@@ -99,6 +99,8 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		return "&" + e.rustType(t, false)
 	}
 	switch t := t.(type) {
+	case *ir.Pointer:
+		return "::zrrt::pointer::Ptr<" + e.rustType(t.Elem, false) + ">"
 	case *ir.TimeType:
 		return "crate::zr_rt::" + t.String()
 	case *ir.Yield:
@@ -148,6 +150,9 @@ func (e *emitter) localType(t ir.Type) string {
 }
 
 func (e *emitter) paramType(v *ir.Var) string {
+	if v.AddressParam {
+		return "&" + e.rustType(v.Type, false)
+	}
 	if v.Variadic {
 		a, ok := v.Type.(*ir.Array)
 		if ok {

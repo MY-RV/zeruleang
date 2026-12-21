@@ -1034,6 +1034,8 @@ func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 		return c.typeVisible(t.Elem, p)
 	case *ir.Async:
 		return c.typeVisible(t.Elem, p)
+	case *ir.Pointer:
+		return c.typeVisible(t.Elem, p)
 	case *ir.Array:
 		return c.typeVisible(t.Elem, p)
 	case *ir.Optional:

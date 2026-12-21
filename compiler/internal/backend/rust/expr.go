@@ -76,6 +76,10 @@ func (e *emitter) operand(x ir.Expr, p int, right bool) string {
 func (e *emitter) expr(x ir.Expr, c ctx) string {
 	x = e.captureExpr(x)
 	switch x := x.(type) {
+	case *ir.Address:
+		return e.valueAdapt(e.address(x.X), x.Type(), c)
+	case *ir.Deref:
+		return e.valueAdapt(e.pointerPlace(x, false), x.Type(), c)
 	case *ir.Slice:
 		if ir.IsText(x.Type()) {
 			return e.textSlice(x, c)
@@ -1013,6 +1017,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.expr(x.X, c)
 	case *ir.Clone:
+		if needsPointerClone(x.Type()) {
+			return e.valueAdapt(e.clonePlace(e.expr(x.X, natural), x.Type()), x.Type(), c)
+		}
+		if _, ok := x.X.(*ir.Deref); ok && !ir.IsCopy(x.Type()) {
+			return e.valueAdapt(e.clonePlace(e.readPlace(x.X), x.Type()), x.Type(), c)
+		}
 		if call, ok := x.X.(*ir.Call); ok && len(call.Prepare) > 0 && call.Func.ReturnBorrow != nil {
 			return e.valueAdapt(e.expr(call, owned), call.Type(), c)
 		}

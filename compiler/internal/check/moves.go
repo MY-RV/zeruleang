@@ -251,6 +251,10 @@ func (c *checker) implicitCopy(x ir.Expr, p syntax.Pos, reason string) ir.Expr {
 	return &ir.Clone{X: x}
 }
 
+func requiresExplicitClone(t ir.Type) bool {
+	return ir.IsTime(t) || t.Kind() == ir.KPointer
+}
+
 // consume: guardar o devolver una variable dueña la mueve (x := y mueve).
 func (c *checker) consume(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
 	// Solo importa si el argumento completo es una llave. Los componentes
@@ -272,9 +276,13 @@ func (c *checker) consumePart(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Ex
 	return c.consumeValue(x, to, p)
 }
 func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
+	if indirectPlace(x) && ir.IsOwned(x.Type()) {
+		c.errf(p, "no se puede mover %s a través de una dirección; usa clone para copiarlo", x.Type())
+		return x
+	}
 	fixed := ir.IsFixedArray(x.Type())
-	timeValue := containsOwnedType(x.Type(), ir.IsTime)
-	if fixed || timeValue {
+	strictValue := containsOwnedType(x.Type(), requiresExplicitClone)
+	if fixed || strictValue {
 		to.policy = strictMove
 	}
 	if _, ok := x.(*ir.SharedAccess); ok {
@@ -282,7 +290,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 			c.errf(p, "el array fijo pertenece a un préstamo; usa clone para copiarlo")
 			return x
 		}
-		if timeValue {
+		if strictValue {
 			c.errf(p, "no se puede mover %s desde una pieza compartida; usa clone para copiarlo", x.Type())
 			return x
 		}
@@ -353,7 +361,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		return x
 	}
 	borrowed := v != nil && (v.Borrowed || v.Param && v.Mode != "*") || exclusiveResult(x) != nil
-	if timeValue {
+	if strictValue {
 		view, _ := c.viewOf(x)
 		if borrowed || indexed(x) || view != nil || v != nil && (v.IsView || c.deferViews[v]) {
 			c.errf(p, "no se puede mover %s desde un préstamo o elemento de array; usa clone para copiarlo", x.Type())

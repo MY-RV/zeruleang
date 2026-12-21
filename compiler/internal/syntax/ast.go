@@ -155,6 +155,7 @@ type Param struct {
 type TypeExpr struct {
 	RustPath string // Identity of an opaque type in an adapter signature.
 	Ref      *TypeExpr
+	Pointer  *TypeExpr
 	Function bool
 	Params   []*Param
 	Ret      *TypeExpr
@@ -316,6 +317,19 @@ type Unary struct {
 	Op  Kind // SUB, NOT
 	X   Expr
 }
+
+type AddressExpr struct {
+	Pos Pos
+	X   Expr
+}
+
+type DerefExpr struct {
+	Pos Pos
+	X   Expr
+}
+
+func (e *AddressExpr) ExprPos() Pos { return e.Pos }
+func (e *DerefExpr) ExprPos() Pos   { return e.Pos }
 
 type CloneExpr struct {
 	Pos Pos

@@ -1,0 +1,18 @@
+struct Caja { nombre: text }
+consumir(s: *text) {}
+
+main() {
+  x := "hola"
+  p := @x
+  caja := Caja { nombre: "nombre" }
+  q := @caja
+  unsafe {
+    _dato := p@ // ERROR: no se puede mover text a través de una dirección
+    consumir(p@) // ERROR: no se puede mover text a través de una dirección
+    _campo := q@.nombre // ERROR: no se puede mover text a través de una dirección
+    _caja := q@ // ERROR: no se puede mover Caja a través de una dirección
+  }
+  destino := p // WARNING: solo renombra p
+  unsafe { stdo.line(destino@) }
+  _otra := clone p // ERROR: p ya no tiene valor
+}

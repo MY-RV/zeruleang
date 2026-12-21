@@ -15,6 +15,8 @@ func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 		return field.Var.Name
 	}
 	switch x := x.(type) {
+	case *ir.Deref:
+		return e.pointerPlace(x, mutable)
 	case *ir.SharedAccess:
 		return e.sharedPlace(x, mutable)
 	case *ir.VarRef:
@@ -52,6 +54,11 @@ func (e *emitter) temp() string { return e.fresh("tmp") }
 
 // stagePlace evalúa los índices de afuera hacia adentro antes del préstamo exclusivo.
 func (e *emitter) stagePlace(x ir.Expr) string {
+	if d, ok := x.(*ir.Deref); ok {
+		code, place := e.pointerPlaceCode(d)
+		e.line("%s", strings.TrimSpace(code))
+		return place
+	}
 	if f, ok := x.(*ir.FieldRef); ok {
 		return e.fieldPlace(e.stagePlace(f.X), f.X.Type(), f.Field, true)
 	}
@@ -67,6 +74,9 @@ func (e *emitter) stagePlace(x ir.Expr) string {
 }
 
 func (e *emitter) placeCode(x ir.Expr) (string, string) {
+	if d, ok := x.(*ir.Deref); ok {
+		return e.pointerPlaceCode(d)
+	}
 	if f, ok := x.(*ir.FieldRef); ok {
 		code, base := e.placeCode(f.X)
 		return code, e.fieldPlace(base, f.X.Type(), f.Field, true)

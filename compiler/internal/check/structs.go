@@ -255,6 +255,9 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 		}
 		return true
 	}
+	if indirectPlace(x) {
+		return true
+	}
 	if _, ok := x.(*ir.Arrow); ok {
 		return true
 	}
@@ -384,7 +387,7 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 
 func syntaxIndexed(e syntax.Expr) bool {
 	switch e := unparen(e).(type) {
-	case *syntax.Index:
+	case *syntax.Index, *syntax.DerefExpr:
 		return true
 	case *syntax.Selector:
 		return syntaxIndexed(e.X)

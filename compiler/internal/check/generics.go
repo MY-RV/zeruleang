@@ -44,10 +44,11 @@ func (c *checker) concreteFunctionReference(fn *ir.Func) *ir.Func {
 	return c.concreteFunction(fn)
 }
 
-// Rust's generic ABI requires Clone, which an erased callback cannot supply.
+// La firma genérica en Rust pide Clone. Los callbacks borrados y las
+// direcciones solo se duplican mediante sus operaciones explícitas.
 func needsConcreteCallableArgs(args []ir.Type) bool {
 	for _, arg := range args {
-		if containsOwnedType(arg, func(t ir.Type) bool { return t.Kind() == ir.KFunction }) {
+		if containsOwnedType(arg, func(t ir.Type) bool { return t.Kind() == ir.KFunction || t.Kind() == ir.KPointer }) {
 			return true
 		}
 	}
@@ -140,6 +141,8 @@ func freeTypeParams(types []ir.Type) []*ir.TypeParam {
 			visit(t.Len)
 		case *ir.Optional:
 			visit(t.Elem)
+		case *ir.Pointer:
+			visit(t.Elem)
 		case *ir.Ref:
 			visit(t.Elem)
 		case *ir.Async:
@@ -221,6 +224,7 @@ func (c *checker) makeFunctionTypeParams(d *syntax.FuncDecl) []*ir.TypeParam {
 		}
 		visit(t.Elem)
 		visit(t.Ref)
+		visit(t.Pointer)
 		visit(t.Ret)
 		for _, types := range [][]*syntax.TypeExpr{t.Args, t.Union, t.Elems} {
 			for _, item := range types {
@@ -522,6 +526,10 @@ func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
 		}
 	case *ir.Async:
 		if a, ok := actual.(*ir.Async); ok {
+			inferType(p.Elem, a.Elem, sub)
+		}
+	case *ir.Pointer:
+		if a, ok := actual.(*ir.Pointer); ok {
 			inferType(p.Elem, a.Elem, sub)
 		}
 	case *ir.Array:
@@ -905,6 +913,8 @@ func usesParamSeen(t ir.Type, p *ir.TypeParam, seen map[ir.Type]bool) bool {
 				return true
 			}
 		}
+	case *ir.Pointer:
+		return usesParamSeen(t.Elem, p, seen)
 	case *ir.Array:
 		return usesParamSeen(t.Elem, p, seen) || usesParamSeen(t.Len, p, seen)
 	case *ir.Optional:

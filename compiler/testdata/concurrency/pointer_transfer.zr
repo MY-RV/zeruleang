@@ -1,0 +1,20 @@
+#[local]
+struct Local { valor: i32 }
+struct Envio { direccion: @Local }
+
+leer(p: @Local): i32 => unsafe { return p@.valor }
+
+main() {
+  dato := Local { valor: 42 }
+  p := @dato
+  envio := Envio { direccion: clone p }
+  a := thread leer(p)
+  primero, err := a.wait()
+  if err != nil { raise err }
+  stdo.line(primero)
+  b := async leer(envio.direccion)
+  segundo, otroErr := b.wait()
+  if otroErr != nil { raise otroErr }
+  stdo.line(segundo)
+  stdo.line(dato.valor)
+}

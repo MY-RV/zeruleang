@@ -80,9 +80,15 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		}
 		return "&(" + code + ")"
 	}
-	if p.Generic && p.Mode != "*" {
+	if (p.Generic || p.AddressParam) && p.Mode != "*" {
 		if call, ok := x.(*ir.Invoke); ok && call.T.LendsCapture {
 			return e.expr(call, viewStorage)
+		}
+		if _, ok := x.(*ir.Deref); ok {
+			if p.Mode == "&" {
+				return "&mut " + e.place(x)
+			}
+			return "&" + e.readPlace(x)
 		}
 		if ref, ok := x.(*ir.VarRef); ok && ref.Var.Param && ref.Var.Mode == "&" && ref.Type().Kind() != ir.KInterface && !ir.IsCopy(ref.Type()) {
 			return e.varName(ref.Var)
@@ -99,7 +105,7 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 			prefix = "&mut "
 		}
 		if ref, ok := x.(*ir.VarRef); ok && (ref.Var.IsView || ref.Var.Borrowed || ref.Var.Param && ref.Var.Mode != "*") {
-			if ref.Var.Borrowed || ref.Var.Generic || ref.Var.Type.Kind() == ir.KStruct || ir.IsFixedArray(ref.Type()) || ir.IsOwned(ref.Type()) && !ir.IsText(ref.Type()) && ref.Type().Kind() != ir.KArray && ref.Type().Kind() != ir.KInterface {
+			if ref.Var.Borrowed || ref.Var.Generic || ref.Var.AddressParam || ref.Var.Type.Kind() == ir.KStruct || ir.IsFixedArray(ref.Type()) || ir.IsOwned(ref.Type()) && !ir.IsText(ref.Type()) && ref.Type().Kind() != ir.KArray && ref.Type().Kind() != ir.KInterface {
 				if ref.Var.MixedView {
 					return e.expr(x, view)
 				}
@@ -162,6 +168,9 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 
 // copyExpr conserva el origen al construir un valor para una llamada prestada.
 func (e *emitter) copyExpr(x ir.Expr) string {
+	if needsPointerClone(x.Type()) {
+		return e.clonePlace(e.expr(x, natural), x.Type())
+	}
 	if x.Type() == ir.UTF {
 		return e.textOwned(e.utfView(x), x.Type())
 	}
@@ -205,7 +214,7 @@ func (e *emitter) copyExpr(x ir.Expr) string {
 			return "(*" + e.varName(x.Var) + ").clone()"
 		}
 		return "(*(&" + e.varName(x.Var) + ")).clone()"
-	case *ir.FieldRef, *ir.Index:
+	case *ir.FieldRef, *ir.Index, *ir.Deref:
 		return "(" + e.readPlace(x) + ").clone()"
 	case *ir.Unwrap:
 		return "(*(" + e.expr(x, view) + ")).clone()"

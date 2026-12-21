@@ -1,0 +1,56 @@
+struct Caja { valor: i32 }
+struct Contenedor { caja: Caja }
+&Contenedor.direccion(): @Caja => @this.caja
+Contenedor.lectura(): @Caja => @this.caja
+
+direccionTexto(s: text): @text => @s
+primeroDe(xs: i32[]): @i32 => @xs[0]
+sumar(p: @i32, n: i32) {
+  otro := @n
+  unsafe { p@ += otro@ }
+}
+
+lector(p: @Caja): () => i32 {
+  return () => unsafe { return p@.valor }
+}
+
+main() {
+  c := Contenedor { caja: Caja { valor: 3 } }
+  p := c.direccion()
+  unsafe {
+    stdo.line(p@.valor)
+    p@.valor = 7
+    q := @p@.valor
+    q@ = 11
+  }
+  leer := lector(c.lectura())
+  stdo.line(leer())
+
+  nombre := "caja"
+  texto := direccionTexto(nombre)
+  unsafe { stdo.line(texto@) }
+
+  xs := [4, 5]
+  primero := @xs[0]
+  unsafe { primero@ = 6 }
+  stdo.line(xs[0])
+  xs.push(9)
+  // El puntero sigue existiendo, pero ya no se sigue tras el posible traslado.
+  _copia := clone primero
+  stdo.line(xs.len())
+
+  sumar(@xs[0], 1)
+  inicio := primeroDe(xs)
+  unsafe { stdo.line(inicio@) }
+
+  for i in 0..1 {
+    lugar := @i
+    unsafe { stdo.line(lugar@) }
+  }
+
+  lista := @xs
+  unsafe {
+    lista@[1] = 10
+    stdo.line(lista@[1])
+  }
+}

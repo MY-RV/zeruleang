@@ -29,6 +29,8 @@ func (e *emitter) stmt(s ir.Stmt) {
 		}
 	case *ir.Defer:
 		e.emitDefer(s)
+	case *ir.PointerAssign:
+		e.pointerAssign(s)
 	case *ir.SharedAssign:
 		e.withShared(s.Target, func() {
 			e.line("%s %s %s;", e.sharedPlace(s.Target, true), s.Op, e.expr(s.Value, owned))
@@ -214,9 +216,9 @@ func (e *emitter) stmt(s ir.Stmt) {
 				code = "crate::" + e.iteratorRuntime + "IterableTrait::zr_iterator(&(" + code + "))"
 			}
 			if s.Key == nil {
-				e.line("%sfor %s in %s {", lbl, ident(s.Var.Name), code)
+				e.line("%sfor %s in %s {", lbl, loopBinding(s.Var), code)
 			} else {
-				e.line("%sfor (%s, %s) in (%s).enumerate() {", lbl, ident(s.Key.Name), ident(s.Var.Name), code)
+				e.line("%sfor (%s, %s) in (%s).enumerate() {", lbl, loopBinding(s.Key), loopBinding(s.Var), code)
 			}
 		case ir.LoopArray:
 			iter := e.expr(s.Iter, view)
@@ -242,7 +244,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 			if s.Key == nil {
 				e.line("%sfor %s in %s {", lbl, bind, iterator)
 			} else {
-				e.line("%sfor (%s, %s) in %s.enumerate() {", lbl, ident(s.Key.Name), bind, iterator)
+				e.line("%sfor (%s, %s) in %s.enumerate() {", lbl, loopBinding(s.Key), bind, iterator)
 			}
 		case ir.LoopRange:
 			op := ".."
@@ -253,7 +255,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 			if s.Hi != nil {
 				hi = e.operand(s.Hi, 1, true)
 			}
-			e.line("%sfor %s in %s%s%s {", lbl, ident(s.Var.Name), e.operand(s.Lo, 1, false), op, hi)
+			e.line("%sfor %s in %s%s%s {", lbl, loopBinding(s.Var), e.operand(s.Lo, 1, false), op, hi)
 		}
 		e.stmts(s.Body)
 		e.line("}")
@@ -270,6 +272,13 @@ func (e *emitter) stmt(s ir.Stmt) {
 	default:
 		panic(fmt.Sprintf("stmt %T", s))
 	}
+}
+
+func loopBinding(v *ir.Var) string {
+	if v.Reassigned {
+		return "mut " + ident(v.Name)
+	}
+	return ident(v.Name)
 }
 
 func (e *emitter) preparedBinding(binding *ir.Let) string {

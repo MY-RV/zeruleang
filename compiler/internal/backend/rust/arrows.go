@@ -82,7 +82,7 @@ func (e *emitter) functionTarget(x *ir.FuncRef) string {
 		if array, ok := p.Type.(*ir.Array); ok && array.Elem.Kind() == ir.KTypeParam {
 			variadicBridge = false
 		}
-		if p.Generic && p.Type.Kind() != ir.KTypeParam && p.Mode != "*" || variadicBridge {
+		if p.AddressParam || p.Generic && p.Type.Kind() != ir.KTypeParam && p.Mode != "*" || variadicBridge {
 			var ps, args []string
 			for _, v := range x.T.Params {
 				n := e.fresh("arg")
@@ -145,7 +145,7 @@ func (e *emitter) arrowValue(a *ir.Arrow, c ctx) string {
 	var ps []string
 	for _, p := range a.Func.Params {
 		mut := ""
-		if p.Reassigned && p.Mode == "*" {
+		if p.Reassigned && (p.Mode == "*" || ir.IsCopy(p.Type)) {
 			mut = "mut "
 		}
 		ps = append(ps, mut+ident(p.Name)+": "+e.paramType(p))

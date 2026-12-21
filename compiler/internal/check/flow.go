@@ -564,6 +564,10 @@ func (c *checker) invalidateLoopExpr(e syntax.Expr) {
 		c.invalidateLoopExpr(e.Y)
 	case *syntax.Unary:
 		c.invalidateLoopExpr(e.X)
+	case *syntax.AddressExpr:
+		c.invalidateLoopExpr(e.X)
+	case *syntax.DerefExpr:
+		c.invalidateLoopExpr(e.X)
 	case *syntax.CloneExpr:
 		c.invalidateLoopExpr(e.X)
 	case *syntax.Selector:

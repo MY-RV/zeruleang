@@ -404,6 +404,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.LockDestructure:
 		c.errf(e.Pos, "todavía no: desarmar un destino de lock con :{…}; faltan las portillas")
 		return bad
+	case *syntax.AddressExpr:
+		return c.address(e)
+	case *syntax.DerefExpr:
+		return c.deref(e)
 	case *syntax.CloneExpr:
 		x := c.expr(e.X, want)
 		if _, ok := x.Type().(*ir.Ref); ok {

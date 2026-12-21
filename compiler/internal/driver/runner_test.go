@@ -88,8 +88,14 @@ func TestZrrtTransportLocal(t *testing.T) {
 		t.Fatalf("se materializó zrrt sin necesitarlo: %v", err)
 	}
 
-	// La marca interna permite probar el transporte antes de incorporar punteros en zerulean.
-	emission.NeedsZrrt = true
+	emission, err = compileSource(entry, "main() { x := 42; p := @x; unsafe { stdo.line(p@) } }", Options{Runtime: "std"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !emission.NeedsZrrt || !strings.Contains(emission.Code, "::zrrt::pointer::Ptr") ||
+		!strings.HasPrefix(emission.Code, "#![forbid(unsafe_code)]\n") || regexp.MustCompile(`\bunsafe\b`).MatchString(emission.Code) {
+		t.Fatalf("emisión inesperada con punteros:\n%s", emission.Code)
+	}
 	toml := cfg.manifest("main", manifestNeeds{zrrt: emission.NeedsZrrt})
 	apply := func() {
 		t.Helper()
@@ -100,7 +106,7 @@ func TestZrrtTransportLocal(t *testing.T) {
 	apply()
 	assertCargoFile(t, runner, filepath.Join(dir, "Cargo.toml"), toml)
 	assertCargoFile(t, runner, filepath.Join(dir, "src", "main.rs"), emission.Code)
-	for _, name := range []string{"Cargo.toml", "src/lib.rs", "src/owner.rs", "src/lock.rs"} {
+	for _, name := range []string{"Cargo.toml", "src/lib.rs", "src/owner.rs", "src/lock.rs", "src/pointer.rs"} {
 		want, err := zrrt.Files.ReadFile(name)
 		if err != nil {
 			t.Fatal(err)
@@ -181,7 +187,7 @@ func TestZrrtTransportPrunesOldTree(t *testing.T) {
 			if _, err := os.Lstat(filepath.Dir(oldOwner)); !os.IsNotExist(err) {
 				t.Fatalf("quedó el módulo obsoleto %s: %v", oldOwner, err)
 			}
-			for _, name := range []string{"owner.rs", "lock.rs"} {
+			for _, name := range []string{"owner.rs", "lock.rs", "pointer.rs"} {
 				want, err := zrrt.Files.ReadFile("src/" + name)
 				if err != nil {
 					t.Fatal(err)

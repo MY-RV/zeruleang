@@ -66,6 +66,7 @@ type Func struct {
 }
 
 type Var struct {
+	AddressParam    bool // la función necesita la dirección del valor, no solo su vista
 	CloneCallback   bool // preserve Clone when erasing this callable's concrete type
 	DeferredTake    bool // un defer toma el valor vivo al salir
 	AwaitableSend   bool // awaitable function returns a Send future

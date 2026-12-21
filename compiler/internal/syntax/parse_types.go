@@ -33,6 +33,11 @@ func (ps *parser) typeAtom(beforeBody bool) *TypeExpr {
 	if ps.at(AND) || ps.at(MUL) {
 		te.Mark = ps.next().Text
 	}
+	if ps.at(AT) {
+		ps.next()
+		te.Pointer = ps.typeAtom(beforeBody)
+		return te
+	}
 	if ps.at(IDENT) && ps.tok().Text == "ref" {
 		ps.next()
 		te.Ref = ps.typeAtom(beforeBody)
@@ -324,7 +329,7 @@ func (ps *parser) compoundTypeKey() (result *TypeExpr) {
 		}
 	}()
 	t := trial.parseType(true)
-	if len(errs) != 0 || !trial.at(ARROW) && !trial.at(COMMA) || !(t.Optional || len(t.Elems) > 0 || t.Elem != nil || len(t.Args) > 0) {
+	if len(errs) != 0 || !trial.at(ARROW) && !trial.at(COMMA) || !(t.Pointer != nil || t.Optional || len(t.Elems) > 0 || t.Elem != nil || len(t.Args) > 0) {
 		return nil
 	}
 	ps.p, ps.toks = trial.p, trial.toks

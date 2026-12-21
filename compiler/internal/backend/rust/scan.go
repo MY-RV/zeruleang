@@ -42,6 +42,9 @@ func (e *plan) scan(p *ir.Program) {
 			e.usesError = true
 		}
 		switch t := t.(type) {
+		case *ir.Pointer:
+			e.needsZrrt = true
+			typ(t.Elem)
 		case *ir.TimeType:
 			e.usesTime, e.usesRuntime = true, true
 		case *ir.Function:
@@ -165,6 +168,10 @@ func (e *plan) scan(p *ir.Program) {
 		}
 		typ(x.Type())
 		switch x := x.(type) {
+		case *ir.Address:
+			expr(x.X)
+		case *ir.Deref:
+			expr(x.X)
 		case *ir.RefNew:
 			expr(x.X)
 		case *ir.SharedAccess:
@@ -535,6 +542,9 @@ func (e *plan) scan(p *ir.Program) {
 			for _, child := range s.Stmts {
 				stmt(child)
 			}
+		case *ir.PointerAssign:
+			expr(s.Target)
+			expr(s.Value)
 		case *ir.SharedAssign:
 			expr(s.Target)
 			expr(s.Value)

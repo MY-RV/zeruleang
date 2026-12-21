@@ -471,6 +471,9 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		c.errf(s.Pos, "el operador %s no está en v0; usa un método normal", op)
 		return nil
 	}
+	if target, ok := unparen(s.Target).(*syntax.DerefExpr); ok {
+		return c.pointerAssign(s, target)
+	}
 	if target, ok := unparen(s.Target).(*syntax.Index); ok {
 		// La asignación simple evalúa el valor antes del lugar de destino.
 		var v ir.Expr

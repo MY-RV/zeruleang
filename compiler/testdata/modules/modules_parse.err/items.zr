@@ -1,1 +1,1 @@
-itn value(): i32 { return @ } // ERROR: carácter inesperado
+itn value(): i32 { return $ } // ERROR: carácter inesperado

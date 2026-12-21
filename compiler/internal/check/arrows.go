@@ -649,7 +649,8 @@ func (c *checker) arrowEscapes(root any) map[string]bool {
 								complete = false
 								break
 							}
-							ps = append(ps, &ir.Var{Type: c.paramType(p.Type), Mode: p.Type.Mark})
+							t := c.paramType(p.Type)
+							ps = append(ps, &ir.Var{Type: t, Mode: parameterMode(t, p.Type.Mark)})
 						}
 						if complete {
 							types[n.Name] = ir.FunctionOf(ps, ir.Invalid, "")

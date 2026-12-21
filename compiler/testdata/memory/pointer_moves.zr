@@ -1,0 +1,29 @@
+struct Recurso { nombre: text }
+Recurso.[dispose]() { stdo.line("suelta {nombre}") }
+mostrar(r: Recurso) { stdo.line(r.nombre) }
+pasar<T>(p: @T): @T => p
+
+main() {
+  r := Recurso { nombre: "uno" }
+  p := pasar(@r)
+  q := clone p
+  unsafe {
+    mostrar(p@)
+    antes := clone q@.nombre
+    p@ = Recurso { nombre: "dos" }
+    stdo.line(antes)
+    mostrar(q@)
+  }
+
+  s := "tres"
+  ptr := @s
+  unsafe {
+    copia := clone ptr@
+    ptr@ = "cuatro"
+    stdo.line("{copia} {ptr@}")
+  }
+  libre := @s
+  nuevo := s // WARNING: solo renombra s
+  _sinSeguir := clone libre
+  stdo.line(nuevo)
+}

@@ -72,6 +72,9 @@ func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
 		copy.Args = nil
 		return c.resolveType(&copy)
 	}
+	if te.Pointer != nil {
+		return ir.PointerOf(c.resolveType(te.Pointer))
+	}
 	if te.Ref != nil {
 		return ir.RefOf(c.resolveType(te.Ref), false)
 	}
@@ -321,7 +324,7 @@ func (c *checker) arrayLength(x syntax.Expr) ir.Type {
 }
 
 func parameterMode(t ir.Type, mark string) string {
-	if mark == "" && (ir.IsFixedArray(t) || ir.IsTime(t)) {
+	if mark == "" && (ir.IsFixedArray(t) || ir.IsTime(t) || t.Kind() == ir.KPointer) {
 		return "*"
 	}
 	return mark

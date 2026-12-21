@@ -73,6 +73,9 @@ func (e *emitter) sharedValue(a *ir.SharedAccess, c ctx) string {
 func (e *emitter) refSupport() {
 	e.runtimeLines(refRuntime)
 	e.runtimeLines(lockRuntime)
+	if e.needsZrrt {
+		e.line("impl<T> SharedValue for ::zrrt::pointer::Ptr<T> { type Storage = Leaf<Self>; }")
+	}
 	if e.usesText {
 		for _, name := range []string{"Utf16", "Utf32"} {
 			e.line("impl SharedValue for crate::"+e.textModule+"::%s { type Storage = Leaf<Self>; }", name)

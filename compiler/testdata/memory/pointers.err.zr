@@ -1,0 +1,14 @@
+tomar(x: @i32) {}
+
+main() {
+  x := 1
+  p := @x
+  stdo.line(p@) // ERROR: una dirección solo se sigue dentro de un bloque unsafe
+  p@ = 2 // ERROR: una dirección solo se sigue dentro de un bloque unsafe
+  _mal := x@ // ERROR: solo se sigue una dirección @T
+  _literal := @42 // ERROR: @ necesita un lugar
+  _temporal := @(x + 1) // ERROR: @ necesita un lugar
+  unsafe { p@ = "mal" } // ERROR: esperaba i32, llegó text
+  tomar(p)
+  tomar(p) // ERROR: p ya no tiene valor
+}

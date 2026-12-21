@@ -22,8 +22,9 @@ use std::ptr::NonNull;
 /// let ptr = owner.ptr();
 /// let _ = ptr.clone();
 /// ```
+#[repr(transparent)]
 pub struct Ptr<T> {
-    ptr: NonNull<T>,
+    pub(crate) ptr: NonNull<T>,
 }
 
 impl<T> Ptr<T> {

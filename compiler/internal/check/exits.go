@@ -135,6 +135,8 @@ func checkedOperations(body *ir.Block, depth int) (arithmetic bool) {
 			arithmetic = arithmetic || x.Op == "-" && ir.IsInt(x.Type())
 		case *ir.Assign:
 			arithmetic = arithmetic || x.Protocol == nil && checkedOperator(x.Op, x.Var.Type)
+		case *ir.PointerAssign:
+			arithmetic = arithmetic || x.Protocol == nil && checkedOperator(x.Op, x.Target.Type())
 		case *ir.IndexAssign:
 			arithmetic = arithmetic || x.Protocol == nil && checkedOperator(x.Op, x.Target.Type())
 		case *ir.FieldAssign:

@@ -200,3 +200,33 @@ func (c *checker) stableIndex(e syntax.Expr) (string, bool) {
 	}
 	return "", false
 }
+
+// Seguir un puntero da otro lugar, independiente de la variable que guarda
+// la dirección. Los campos e índices conservan esa condición.
+func indirectPlace(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.Deref:
+		return true
+	case *ir.FieldRef:
+		return indirectPlace(x.X)
+	case *ir.Index:
+		return indirectPlace(x.X)
+	case *ir.Unwrap:
+		return indirectPlace(x.X)
+	}
+	return false
+}
+
+func addressable(x ir.Expr) bool {
+	switch x := x.(type) {
+	case *ir.Deref, *ir.VarRef, *ir.SharedAccess:
+		return true
+	case *ir.FieldRef:
+		return addressable(x.X)
+	case *ir.Index:
+		return x.X.Type().Kind() == ir.KArray && addressable(x.X)
+	case *ir.Unwrap:
+		return addressable(x.X)
+	}
+	return false
+}

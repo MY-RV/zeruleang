@@ -109,7 +109,8 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				if p.Type == nil {
 					return ir.Invalid
 				}
-				ps = append(ps, &ir.Var{Type: c.paramType(p.Type), Mode: p.Type.Mark})
+				t := c.paramType(p.Type)
+				ps = append(ps, &ir.Var{Type: t, Mode: parameterMode(t, p.Type.Mark)})
 			}
 			return c.functionType(ps, e.Ret, "")
 		}
@@ -350,6 +351,14 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			ts = append(ts, c.typeHint(v))
 		}
 		return ir.TupleOf(ts...)
+	case *syntax.AddressExpr:
+		if t := c.typeHint(e.X); t != ir.Invalid {
+			return ir.PointerOf(t)
+		}
+	case *syntax.DerefExpr:
+		if t, ok := c.typeHint(e.X).(*ir.Pointer); ok {
+			return t.Elem
+		}
 	case *syntax.CloneExpr:
 		return sharedContent(c.typeHint(e.X))
 	case *syntax.Index:
