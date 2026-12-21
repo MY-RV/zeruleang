@@ -1,0 +1,44 @@
+#[local]
+struct Local { value: i32 }
+struct Handler { read: () => i32 }
+
+#[local]
+struct LocalFailure: Error { value: i32 }
+pub LocalFailure.errmsg(): text => "local {value}"
+
+inspect(item: Local): i32 => item.value
+identity<T>(item: *T): T => item
+fail() { raise LocalFailure { value: 40 } }
+replace(target: &Handler) { target.read = () => 50 }
+
+main() {
+  here := Local { value: 10 }
+  here = identity(here)
+  read := () => inspect(here)
+  stdo.line(read())
+
+  background := async {
+    own := Local { value: 20 }
+    callback := () => inspect(own)
+    return callback()
+  }
+  one, oneErr := background.wait()
+  if oneErr != nil { raise oneErr }
+  stdo.line(one)
+
+  dedicated := thread inspect(Local { value: 30 })
+  two, twoErr := dedicated.wait()
+  if twoErr != nil { raise twoErr }
+  stdo.line(two)
+
+  recovered := thread fail() rescue(err) { stdo.line(err.errmsg()) }
+  recovered.wait()
+
+  source := Local { value: 0 }
+  handler := Handler { read: () => inspect(source) }
+  replace(handler)
+  moved := thread { return handler.read() }
+  value, movedErr := moved.wait()
+  if movedErr != nil { raise movedErr }
+  stdo.line(value)
+}

@@ -168,7 +168,21 @@ func (e *emitter) paramType(v *ir.Var) string {
 		}
 		return "&" + e.cursorType(elem, "'_")
 	}
-	if _, ok := v.Type.(*ir.Function); ok {
+	if f, ok := v.Type.(*ir.Function); ok {
+		if v.Generic {
+			boxed := e.rustType(f, false)
+			if v.Awaitable {
+				boxed = e.awaitableBox(f, f.Mode, v.AwaitableSend, false)
+			}
+			switch v.Mode {
+			case "*":
+				return boxed
+			case "&":
+				return "&mut " + boxed
+			default:
+				return "&" + boxed
+			}
+		}
 		return e.functionParamType(v, false)
 	}
 	if i, ok := v.Type.(*ir.Interface); ok && i != ir.UTF && v.Mode == "&" {

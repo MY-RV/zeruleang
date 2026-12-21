@@ -45,6 +45,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	constantDecls := map[*ir.Constant]*constantInfo{}
 	interfaceDecls := map[*ir.Interface]*syntax.InterfaceDecl{}
 	clonedParams := map[clonedParameter]bool{}
+	taskTypeParams := map[taskTypeParameter]string{}
 	viewCopies := map[viewCopySite]bool{}
 	unsafeUses := map[unsafeBlockSite]bool{}
 	waitedTaskParams := map[*ir.Func]map[int]bool{}
@@ -56,6 +57,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		c.rustTypes = rustTypes
 		c.variadicRefs = references
 		c.clonedParams = clonedParams
+		c.taskTypeParams = taskTypeParams
 		c.viewCopies = viewCopies
 		c.unsafeUses = unsafeUses
 		c.waitedTaskParams = waitedTaskParams
@@ -617,7 +619,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	for {
 		clear(unsafeUses)
 		maps.Copy(unsafeUses, headerUnsafeUses)
-		previousClones, previousViews := len(clonedParams), len(viewCopies)
+		previousClones, previousViews, previousTransfers := len(clonedParams), len(viewCopies), len(taskTypeParams)
 		changed := false
 		for _, file := range files {
 			c := cs[file]
@@ -666,7 +668,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 				helper.owner.taskPositions[task] = pos
 			}
 		}
-		if !changed && len(clonedParams) == previousClones && len(viewCopies) == previousViews {
+		if !changed && len(clonedParams) == previousClones && len(viewCopies) == previousViews && len(taskTypeParams) == previousTransfers {
 			break
 		}
 	}
@@ -706,17 +708,32 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 		}
 	}
 	finishTypeListMethods(lists, references)
-	for _, file := range files {
-		cs[file].taskWarnings(cs[file].module.Funcs)
-	}
 	cleanupWaits, blockingWaits := ir.BlockingWaits(prog)
 	cleanups := cleanupBindings(prog)
+	cleanupEffects := map[*ir.Block][]cleanupSite{}
+	for _, file := range files {
+		cs[file].checkAutomaticCleanups(cleanups, cleanupWaits, cleanupEffects)
+	}
+	var localSources *taskLocalSources
+	for _, file := range files {
+		c := cs[file]
+		if len(c.taskPositions) > 0 {
+			if localSources == nil {
+				localSources = newTaskLocalSources(prog, methods)
+				localSources.cleanups = cleanupEffects
+				localSources.cleanupTypes = cleanups
+			}
+			for _, fn := range c.module.Funcs {
+				c.checkTaskLocalValues(localSources, fn)
+			}
+		}
+		c.taskWarnings(c.module.Funcs)
+	}
 	for _, file := range files {
 		cs[file].checkSharedWaits(blockingWaits)
 	}
 	for _, file := range files {
 		c := cs[file]
-		c.checkAutomaticCleanups(cleanups, cleanupWaits)
 		for use := range c.stringableUses {
 			if ir.FuncWaits(use.method) {
 				c.errf(use.pos, "todavía no: [text] que espera mediante Stringable; usa el tipo concreto")

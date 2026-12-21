@@ -54,7 +54,7 @@ mod __zr_text {
     }
 
     pub(crate) trait Source {
-        type Unit: Copy + std::fmt::Display + PartialEq;
+        type Unit: Copy + std::fmt::Display + PartialEq + Send + Sync + 'static;
         type View: Source<Unit=Self::Unit> + ?Sized;
         fn text(&self) -> String;
         fn unit_at(&self, index: usize) -> Self::Unit;

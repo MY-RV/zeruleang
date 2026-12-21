@@ -305,7 +305,13 @@ func (e *emitter) textMutation(x *ir.StringCall, c ctx) string {
 func (e *emitter) textSupport() {
 	e.line("")
 	e.line("mod %s {", e.textModule)
-	e.sb.WriteString(textRuntime)
+	runtime := textRuntime
+	if e.usesTasks {
+		runtime = strings.Replace(runtime,
+			"type Unit: Copy + std::fmt::Display + PartialEq;",
+			"type Unit: Copy + std::fmt::Display + PartialEq + Send + Sync + 'static;", 1)
+	}
+	e.sb.WriteString(runtime)
 	if e.usesErasedUTF {
 		e.sb.WriteString(erasedUTFRuntime)
 	}

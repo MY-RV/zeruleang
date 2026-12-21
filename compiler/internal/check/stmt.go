@@ -17,9 +17,14 @@ func (c *checker) blockWithUnsafe(b *syntax.Block, frame *unsafeFrame) *ir.Block
 	c.unsafeFrame = frame
 	defer func() { c.unsafeFrame = outerUnsafe }()
 
-	c.push()
-	defer c.pop()
 	out := &ir.Block{Label: c.freshName("scope")}
+	previousCleanup := c.cleanupBlock
+	c.cleanupBlock = out
+	c.push()
+	defer func() {
+		c.pop()
+		c.cleanupBlock = previousCleanup
+	}()
 	c.blockScopes = append(c.blockScopes, out.Label)
 	defer func() {
 		c.st.releaseBlock(out.Label)

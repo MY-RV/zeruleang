@@ -45,6 +45,10 @@ func taskRuntimes(t *testing.T, test func(*testing.T, string)) {
 func TestTaskAndYieldRuntimes(t *testing.T) {
 	taskRuntimes(t, func(t *testing.T, runtime string) {
 		for _, name := range []string{
+			"concurrency/local",
+			"concurrency/local_replaced",
+			"concurrency/task_transfer",
+			"concurrency/task_transfer_rust",
 			"concurrency/sync_tasks",
 			"protocols/sync_yield",
 			"protocols/sync_protocols",

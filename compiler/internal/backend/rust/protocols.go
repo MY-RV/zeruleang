@@ -264,7 +264,7 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 			mut = "mut "
 		}
 		typ := e.paramType(p)
-		if _, ok := p.Type.(*ir.Function); ok {
+		if _, ok := p.Type.(*ir.Function); ok && !p.Generic {
 			typ = e.functionParamType(p, true)
 		}
 		if p.Type.Kind() == ir.KInterface && p.Type != ir.UTF && p.Mode != "*" {

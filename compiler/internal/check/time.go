@@ -197,11 +197,7 @@ func (c *checker) taskUntil(call *syntax.Call, sel *syntax.Selector, explicit []
 		c.assignable(condition, want, arg.ExprPos())
 		return bad
 	}
-	condition = c.consume(condition, transferPurpose{kind: moveTaskCapture}, arg.ExprPos())
-	if !c.threadTransferValue(condition) {
-		c.errf(arg.ExprPos(), "la condición de Async:until debe poseer sus capturas y poder pasarse a otro hilo")
-		return bad
-	}
+	condition = c.ownCapture(condition, transferPurpose{kind: moveTaskCapture}, arg.ExprPos())
 	var timeout ir.Expr
 	if len(call.Args) == 2 {
 		timeout = c.taskTimeout(call.Args[1], "Async:until")

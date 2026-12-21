@@ -1,0 +1,63 @@
+interface Named { name(): text }
+struct Item { label: text }
+Item.name(): text => clone label
+
+struct Counter { n: i32 }
+&Counter.next(): (i32, bool) {
+  if n == 0 { return 0, true }
+  n -= 1
+  return n, false
+}
+
+numbers(): Yield<i32> { yield 4 }
+
+launch<T>(value: *T): Async<T> { return thread { return value } }
+forward<T>(value: *T): Async<T> { return launch(value) }
+
+makeReader(): () => text {
+  message := "callback"
+  return () => "{message}"
+}
+
+main() {
+  named: Named = Item { label: "interfaz" }
+  a := forward(named)
+  item, aErr := a.wait()
+  if aErr != nil { raise aErr }
+  stdo.line(item.name())
+
+  cursor: Iterator<i32> = Counter { n: 4 }
+  b := thread { n, _ := cursor.next(); return n }
+  first, bErr := b.wait()
+  if bErr != nil { raise bErr }
+  stdo.line(first)
+
+  sequence := numbers()
+  c := thread {
+    sum := 0
+    for n in sequence { sum += n }
+    return sum
+  }
+  sum, cErr := c.wait()
+  if cErr != nil { raise cErr }
+  stdo.line(sum)
+
+  read := makeReader()
+  d := thread read()
+  message, dErr := d.wait()
+  if dErr != nil { raise dErr }
+  stdo.line(message)
+
+  source := async { return 4 }
+  count := 1
+  callback := () => {
+    value, err := source.wait()
+    if err != nil { raise err }
+    count += value
+    return count
+  }
+  e := thread callback()
+  result, eErr := e.wait()
+  if eErr != nil { raise eErr }
+  stdo.line(result)
+}

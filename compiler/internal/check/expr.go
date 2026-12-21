@@ -1131,12 +1131,14 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 	fn = c.inferOwner(fn, e.Args, want, e.Pos)
 	fn = c.genericCall(fn, explicit, e.Args, want, e.Pos)
 	c.checkCloneArguments(fn, e.Pos)
+	c.checkTaskArguments(fn, e.Pos)
 	if fn.Owner == nil && fn.Origin != nil {
+		needsHelper := needsConcreteCallableArgs(fn.TypeArgs)
 		for _, param := range fn.Params {
-			if param.NeedsCallbackAdapter() {
-				fn = c.concreteFunction(fn)
-				break
-			}
+			needsHelper = needsHelper || param.NeedsCallbackAdapter()
+		}
+		if needsHelper {
+			fn = c.concreteFunction(fn)
 		}
 	}
 	if fn.Owner != nil {

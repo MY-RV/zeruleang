@@ -416,6 +416,7 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		c.checkConstraints(fn.TypeParams, ts, e.Pos)
 		fn = c.specialize(fn, sub)
 		c.checkCloneArguments(fn, e.Pos)
+		c.checkTaskArguments(fn, e.Pos)
 	}
 	fn = c.concreteFunctionReference(fn)
 	borrowed := fn.ReturnBorrow != nil && fn.ReturnBorrow.Fields == nil

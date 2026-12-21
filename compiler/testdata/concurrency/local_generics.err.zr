@@ -1,0 +1,32 @@
+#[local]
+struct Local { n: i32 }
+interface Readable { read(): i32 }
+Local.read(): i32 => n
+
+interface Runner { *run(): Async<i32> }
+struct Box<T> { item: T }
+*Box<T>.run(): Async<i32> {
+  return thread { x := this.item; return 1 } // ERROR: campo item llega al tipo Local marcado #[local]
+}
+
+launch<T>(value: *T): Async<T> {
+  return thread { return value } // ERROR: implementación de Readable llega al tipo Local marcado #[local]
+}
+
+keep<T>(value: *T): T => value
+
+main() {
+  erased: Runner = Box<Local> { item: Local { n: 1 } }
+  fromMethod := erased.run()
+  fromMethod.wait()
+
+  value: Readable = Local { n: 2 }
+  stored: (*Readable) => Async<Readable> = launch
+  fromStored := stored(value)
+  fromStored.wait()
+
+  original: Readable = Local { n: 3 }
+  copied := keep(keep(original))
+  fromNested := thread copied.read() // ERROR: implementación de Readable llega al tipo Local marcado #[local]
+  fromNested.wait()
+}

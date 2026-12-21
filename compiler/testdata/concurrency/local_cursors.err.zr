@@ -1,0 +1,22 @@
+#[local]
+struct Local { n: i32 }
+interface Readable { read(): i32 }
+Local.read(): i32 => n
+
+seq(): Yield<Readable> { yield Local { n: 1 } }
+
+struct Cursor {}
+&Cursor.next(): (Readable, bool) { return Local { n: 2 }, false }
+
+main() {
+  fromYield := thread { // ERROR: implementación de Readable llega al tipo Local marcado #[local]
+    for item in seq() { return item }
+    raise "empty"
+  }
+  fromYield.wait()
+
+  erased: Iterator<Readable> = Cursor {}
+  item, _ := erased.next()
+  fromIterator := thread item.read() // ERROR: implementación de Readable llega al tipo Local marcado #[local]
+  fromIterator.wait()
+}

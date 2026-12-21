@@ -44,11 +44,18 @@ func (e *emitter) awaitableBound(f *ir.Function, mode string, send bool) string 
 	return binder + "crate::zr_rt::" + trait + "<" + args + ", " + ret + ">"
 }
 
-func (e *emitter) awaitableBox(f *ir.Function, mode string, send, local bool) string {
-	bound := e.awaitableBound(f, mode, send)
-	if send {
+func (e *emitter) awaitableObjectBound(f *ir.Function, mode string, sendFuture bool) string {
+	bound := e.awaitableBound(f, mode, sendFuture)
+	// The callable can move to another task even when a lending future must
+	// be polled on one thread. Keep those properties separate at erasure.
+	if e.usesTasks || sendFuture {
 		bound += " + Send + Sync"
 	}
+	return bound
+}
+
+func (e *emitter) awaitableBox(f *ir.Function, mode string, sendFuture, local bool) string {
+	bound := e.awaitableObjectBound(f, mode, sendFuture)
 	if local {
 		bound += " + '_"
 	}

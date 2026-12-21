@@ -124,6 +124,7 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 			out.CaptureValues = map[*ir.Var]ir.Expr{}
 		}
 		ref := &ir.VarRef{Var: v}
+		c.checkTaskType(v.Type, v.Name, "trasladar", s.Pos)
 		out.CaptureValues[v] = c.ownCapture(ref, transferPurpose{kind: moveTaskCapture}, s.Pos)
 		c.st.receipts(ref)
 		for location, receipts := range c.st.taskReceipts {
@@ -135,13 +136,8 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 				}
 			}
 		}
-		if s.Thread && !c.threadTransferValue(out.CaptureValues[v]) {
-			c.errf(s.Pos, "todavía no: thread no puede trasladar %s de tipo %s; usa async o un valor concreto", v.Name, v.Type)
-		}
 	}
-	if s.Thread && !threadTransfer(ctx.want, map[ir.Type]bool{}, true) {
-		c.errf(s.Pos, "todavía no: thread no puede devolver %s; usa async o un valor concreto", ctx.want)
-	}
+	c.checkTaskType(ctx.want, ctx.want.String(), "devolver", s.Pos)
 	return out
 }
 
@@ -169,14 +165,7 @@ func (c *checker) checkCloneArguments(fn *ir.Func, pos syntax.Pos) {
 	if fn.Origin == nil || len(c.clonedParams) == 0 {
 		return
 	}
-	sub := map[*ir.TypeParam]ir.Type{}
-	if fn.Owner != nil {
-		inferType(selfType(fn.Origin.Owner), selfType(fn.Owner), sub)
-	}
-	for i, arg := range fn.TypeArgs {
-		sub[fn.Origin.TypeParams[i]] = arg
-	}
-	for param, arg := range sub {
+	for param, arg := range specializationArguments(fn) {
 		if c.clonedParams[clonedParameter{fn.Origin, param}] && !c.checkTaskClone(arg, pos) {
 			return
 		}
@@ -259,7 +248,7 @@ func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.T
 	return &ir.TaskCombine{X: c.consume(x, transferPurpose{kind: moveCombine, name: sel.Name}, call.Pos), Name: sel.Name, T: ir.AsyncOf(method.result(a.Elem))}
 }
 
-// Local erased values and unconstrained generic parameters cannot cross an OS thread.
+// Legacy restrictions of Rust adapters and ref storage, not Zerulean task boundaries.
 func threadTransfer(t ir.Type, seen map[ir.Type]bool, functions bool) bool {
 	if t == nil || seen[t] {
 		return true

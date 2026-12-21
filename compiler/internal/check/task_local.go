@@ -1,0 +1,1064 @@
+package check
+
+import (
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
+)
+
+type taskTypeParameter struct {
+	fn    *ir.Func
+	param *ir.TypeParam
+}
+
+type taskLocal struct {
+	typ    *ir.Struct
+	path   []string
+	hidden bool
+}
+
+func (r *taskLocal) String() string {
+	if len(r.path) == 0 {
+		return fmt.Sprintf("el tipo %s está marcado #[local]", r.typ)
+	}
+	return fmt.Sprintf("%s llega al tipo %s marcado #[local]", strings.Join(r.path, " → "), r.typ)
+}
+
+// Only stored pieces count here. A callback signature names inputs and outputs,
+// but only its saved captures live in the callback value itself.
+func taskLocalType(typ ir.Type, parameter func(*ir.TypeParam, []string)) *taskLocal {
+	seen := map[ir.Type]bool{}
+	var visit func(ir.Type, []string) *taskLocal
+	visit = func(typ ir.Type, path []string) *taskLocal {
+		if typ == nil || seen[typ] {
+			return nil
+		}
+		seen[typ] = true
+		step := func(t ir.Type, part string) *taskLocal {
+			return visit(t, append(path, part))
+		}
+		// @T (tanda 5) cruza como dirección aunque T sea #[local].
+		// Seguir la dirección en la otra tarea requiere unsafe.
+		switch t := typ.(type) {
+		case *ir.TypeParam:
+			if parameter != nil {
+				parameter(t, path)
+			}
+		case *ir.Struct:
+			if t.Attrs.Local {
+				return &taskLocal{typ: t, path: path}
+			}
+			for _, field := range t.Fields {
+				if found := step(field.Type, "campo "+field.Name); found != nil {
+					return found
+				}
+			}
+		case *ir.Array:
+			return step(t.Elem, "elemento del array")
+		case *ir.Optional:
+			return step(t.Elem, "valor opcional")
+		case *ir.Ref:
+			return step(t.Elem, "contenido de ref")
+		case *ir.Async:
+			return step(t.Elem, "resultado de Async")
+		case *ir.Result:
+			return step(t.Elem, "valor de Result")
+		case *ir.Iterator:
+			return step(t.Elem, "elemento del iterador")
+		case *ir.Yield:
+			return step(t.Elem, "elemento de Yield")
+		case *ir.Tuple:
+			for i, elem := range t.Elems {
+				if found := step(elem, tupleTaskPart(i)); found != nil {
+					return found
+				}
+			}
+		case *ir.Group:
+			for i, elem := range t.Types {
+				if found := step(elem, "campo "+t.Names[i]); found != nil {
+					return found
+				}
+			}
+		case *ir.Union:
+			for _, member := range t.Members {
+				if found := step(member.Type, "caso "+member.Type.String()); found != nil {
+					return found
+				}
+			}
+		}
+		return nil
+	}
+	return visit(typ, nil)
+}
+
+func tupleTaskPart(i int) string { return fmt.Sprintf("posición %d de la tupla", i+1) }
+
+func (c *checker) taskParameter(fn *ir.Func, path string) func(*ir.TypeParam, []string) {
+	return func(param *ir.TypeParam, parts []string) {
+		if fn == nil || c.taskTypeParams == nil {
+			return
+		}
+		key := taskTypeParameter{fn, param}
+		if _, exists := c.taskTypeParams[key]; !exists {
+			route := path
+			if len(parts) > 0 {
+				route += " → " + strings.Join(parts, " → ")
+			}
+			c.taskTypeParams[key] = route
+		}
+	}
+}
+
+// Signatures erase the implementation of an interface and the environment of
+// a callback. Follow sources of those values through storage and return slots.
+type taskLocalSources struct {
+	cleanups     map[*ir.Block][]cleanupSite
+	cleanupTypes map[ir.Type][]ir.Type
+	rescues      map[*ir.Var]any
+	bindings     map[*ir.Var][]taskLocalBinding
+	active       map[taskLocalVisit]bool
+	sites        map[any]taskLocalSite
+	ends         map[*ir.Func]taskLocalSite
+	methods      map[ir.Type]map[string]*ir.Func
+}
+
+type taskLocalVisit struct {
+	node any
+	call *taskLocalCall
+}
+
+type taskLocalBinding struct {
+	value        ir.Expr
+	source, dest []string
+	site         taskLocalSite
+	mutation     *taskLocalMutation
+	context      *taskLocalCall
+	erased       bool
+}
+
+type taskLocalMutation struct {
+	call  *ir.Call
+	param *ir.Var
+}
+
+type taskLocalSite struct {
+	fn          *ir.Func
+	order       int
+	conditional bool
+	loop        *ir.Loop
+}
+
+func (s taskLocalSite) precedes(other taskLocalSite) bool {
+	return s.fn == nil || s.fn != other.fn || s.order < other.order || s.loop != nil && s.loop == other.loop
+}
+
+type taskLocalCall struct {
+	args            map[*ir.Var]ir.Expr
+	parent          *taskLocalCall
+	argumentContext *taskLocalCall
+	receiver        *ir.Var
+	receiverContext *taskLocalCall
+	site            any
+}
+
+type taskLocalOrigin func(ir.Expr, *taskLocalCall) *taskLocal
+
+const taskYieldElement = "elemento producido por Yield"
+
+func taskPathPrefix(path, prefix []string) bool {
+	return len(path) >= len(prefix) && slices.Equal(path[:len(prefix)], prefix)
+}
+
+func taskArrayPop(name string) bool {
+	switch name {
+	case "pop", "popStart", "popAt", "tryPop", "tryPopStart":
+		return true
+	}
+	return false
+}
+
+// A pop kills the old element only when the active straight-line assignment
+// created a singleton and no intervening write can have changed its length.
+func (s *taskLocalSources) oneArrayElement(v *ir.Var, site taskLocalSite, path []string) bool {
+	for _, b := range slices.Backward(s.bindings[v]) {
+		if !b.site.precedes(site) || !taskPathPrefix(b.dest, path) && !taskPathPrefix(path, b.dest) {
+			continue
+		}
+		array, ok := b.value.(*ir.ArrayLit)
+		return ok && len(array.Elems) == 1 && !b.site.conditional && b.site.fn == site.fn &&
+			slices.Equal(b.dest, path) && len(b.source) == 0
+	}
+	return false
+}
+
+func taskLocalStorage(x ir.Expr) (*ir.Var, []string) {
+	switch x := x.(type) {
+	case *ir.VarRef:
+		return x.Var, nil
+	case *ir.FieldRef:
+		v, path := taskLocalStorage(x.X)
+		return v, append(path, "campo "+x.Field.Name)
+	case *ir.Index:
+		v, path := taskLocalStorage(x.X)
+		return v, append(path, "elemento del array")
+	case *ir.ViewValue:
+		return taskLocalStorage(x.X)
+	}
+	return nil, nil
+}
+
+func newTaskLocalSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.Func) *taskLocalSources {
+	s := &taskLocalSources{
+		rescues:  map[*ir.Var]any{},
+		bindings: map[*ir.Var][]taskLocalBinding{},
+		active:   map[taskLocalVisit]bool{},
+		sites:    map[any]taskLocalSite{},
+		ends:     map[*ir.Func]taskLocalSite{},
+		methods:  methods,
+	}
+	order := 0
+	type pendingDefer struct {
+		body        *ir.Block
+		conditional bool
+		loop        *ir.Loop
+	}
+	defers := map[string][]pendingDefer{}
+	var indirect []ir.Expr
+	var scan func(any, *ir.Func, bool, *ir.Loop)
+	scan = func(body any, f *ir.Func, conditional bool, loop *ir.Loop) {
+		ir.Walk(body, func(node any) bool {
+			order++
+			site := taskLocalSite{fn: f, order: order, conditional: conditional, loop: loop}
+			s.sites[node] = site
+			bind := func(v *ir.Var, x ir.Expr, source, dest []string) {
+				if v != nil && x != nil {
+					s.bindings[v] = append(s.bindings[v], taskLocalBinding{value: x, source: source, dest: dest, site: site})
+				}
+			}
+			switch x := node.(type) {
+			case *ir.Block:
+				if x.Rescue != nil {
+					s.rescues[x.Rescue.Error] = x
+				}
+				prior, had := defers[x.Label]
+				defers[x.Label] = nil
+				for _, stmt := range x.Stmts {
+					scan(stmt, f, conditional, loop)
+				}
+				for _, d := range slices.Backward(defers[x.Label]) {
+					scan(d.body, f, d.conditional, d.loop)
+				}
+				if had {
+					defers[x.Label] = prior
+				} else {
+					delete(defers, x.Label)
+				}
+				scan(x.Rescue, f, true, loop)
+				return false
+			case *ir.Defer:
+				for _, input := range x.Inputs {
+					scan(input, f, conditional, loop)
+				}
+				if _, visible := defers[x.Target]; visible {
+					defers[x.Target] = append(defers[x.Target], pendingDefer{x.Body, conditional, loop})
+				} else {
+					scan(x.Body, f, true, loop)
+				}
+				return false
+			case *ir.Let:
+				bind(x.Var, x.Value, nil, nil)
+			case *ir.Assign:
+				if x.Op == "=" {
+					bind(x.Var, x.Value, nil, nil)
+				}
+			case *ir.FieldAssign:
+				v, path := taskLocalStorage(x.Target)
+				bind(v, x.Value, nil, path)
+			case *ir.IndexAssign:
+				v, path := taskLocalStorage(x.Target)
+				bind(v, x.Value, nil, path)
+			case *ir.Push:
+				v, path := taskLocalStorage(x.X)
+				bind(v, x.Value, nil, append(path, "elemento del array"))
+			case *ir.ArrayCall:
+				if (x.Name == "pushStart" || x.Name == "pushAt") && len(x.Args) > 0 {
+					v, path := taskLocalStorage(x.X)
+					start := 0
+					if x.Name == "pushAt" {
+						start = 1
+					}
+					for _, values := range x.Args[start:] {
+						bind(v, values, []string{"elemento del array"}, append(path, "elemento del array"))
+					}
+				}
+				if x.Name == "clear" || taskArrayPop(x.Name) {
+					scan(x.X, f, conditional, loop)
+					for _, arg := range x.Args {
+						scan(arg, f, conditional, loop)
+					}
+					if v, path := taskLocalStorage(x.X); v != nil && (x.Name == "clear" || s.oneArrayElement(v, site, path)) {
+						// Extraction reads the previous contents, then empties the slot.
+						order++
+						site.order = order
+						s.bindings[v] = append(s.bindings[v], taskLocalBinding{site: site, dest: path})
+					}
+					return false
+				}
+			case *ir.OptionalCall:
+				bind(x.Bind, x.X, []string{"valor opcional"}, nil)
+				scan(x.X, f, conditional, loop)
+				scan(x.Body, f, true, loop)
+				return false
+			case *ir.Destructure:
+				for i, v := range x.Vars {
+					part := tupleTaskPart(i)
+					if group, ok := x.Value.Type().(*ir.Group); ok && i < len(group.Names) {
+						part = "campo " + group.Names[i]
+					}
+					bind(v, x.Value, []string{part}, nil)
+				}
+			case *ir.If:
+				scan(x.Cond, f, conditional, loop)
+				scan(x.Then, f, true, loop)
+				scan(x.Else, f, true, loop)
+				return false
+			case *ir.Switch:
+				if x.Rescue != nil {
+					s.rescues[x.Rescue.Error] = x
+				}
+				scan(x.Subject, f, conditional, loop)
+				for _, branch := range x.Branches {
+					scan(branch.Body, f, true, loop)
+				}
+				scan(x.Fallback, f, true, loop)
+				scan(x.Rescue, f, true, loop)
+				return false
+			case *ir.Loop:
+				if x.Kind == ir.LoopArray {
+					bind(x.Var, x.Iter, []string{"elemento del array"}, nil)
+				} else if x.Kind == ir.LoopIterator {
+					if ir.LazyCursorElem(x.Iter.Type()) != nil {
+						bind(x.Var, x.Iter, []string{taskYieldElement}, nil)
+					} else if x.Next != nil {
+						bind(x.Var, &ir.Call{Receiver: x.Iter, Func: x.Next}, []string{tupleTaskPart(0)}, nil)
+					}
+				}
+				scan(x.Cond, f, true, x)
+				scan(x.Lo, f, conditional, loop)
+				scan(x.Hi, f, conditional, loop)
+				scan(x.Iter, f, conditional, loop)
+				scan(x.Body, f, true, x)
+				return false
+			case *ir.Arrow:
+				scan(x.Func.Body, f, true, loop)
+				for _, capture := range x.Captures {
+					s.sites[capture.Value] = site
+				}
+				return false
+			case *ir.Task:
+				for _, capture := range x.CaptureValues {
+					ir.Walk(capture, func(node any) bool {
+						s.sites[node] = site
+						return true
+					})
+				}
+				scan(x.Body, f, true, loop)
+				return false
+			case *ir.Call:
+				fn := methodOrigin(x.Func)
+				if _, erased := fn.Owner.(*ir.Interface); erased && fn.Body == nil {
+					indirect = append(indirect, x)
+				}
+				callSite := site
+				// Parameters can be supplied from any point that calls this
+				// function. A particular result query supplies its own arguments.
+				site = taskLocalSite{}
+				bind(fn.Receiver, x.Receiver, nil, nil)
+				for i, arg := range x.Args {
+					if i < len(fn.Params) {
+						bind(fn.Params[i], arg, nil, nil)
+					}
+				}
+				if fn.Body == nil {
+					break
+				}
+				type target struct {
+					v, param *ir.Var
+					path     []string
+				}
+				var targets []target
+				mutable := func(param *ir.Var, arg ir.Expr) {
+					if param != nil && param.Mode == "&" {
+						if v, path := taskLocalStorage(arg); v != nil {
+							targets = append(targets, target{v: v, param: param, path: path})
+						}
+					}
+				}
+				mutable(fn.Receiver, x.Receiver)
+				for i, arg := range x.Args {
+					if i < len(fn.Params) {
+						mutable(fn.Params[i], arg)
+					}
+				}
+				if len(targets) == 0 {
+					break
+				}
+				for _, prep := range x.Prepare {
+					scan(prep.Binding, f, conditional, loop)
+				}
+				scan(x.Receiver, f, conditional, loop)
+				for _, arg := range x.Args {
+					scan(arg, f, conditional, loop)
+				}
+				order++
+				callSite.order = order
+				for _, t := range targets {
+					s.bindings[t.v] = append(s.bindings[t.v], taskLocalBinding{
+						dest: t.path, site: callSite, mutation: &taskLocalMutation{call: x, param: t.param},
+					})
+				}
+				return false
+			case *ir.Invoke:
+				indirect = append(indirect, x)
+			}
+			return true
+		})
+	}
+	for _, f := range prog.Funcs {
+		scan(f.Body, f, false, nil)
+		s.ends[f] = taskLocalSite{fn: f, order: order + 1}
+	}
+	s.bindIndirectCalls(indirect)
+	return s
+}
+
+// These inputs reach task bodies in the selected callable even when its
+// concrete signature was erased at the invocation site.
+func (s *taskLocalSources) bindIndirectCalls(calls []ir.Expr) {
+	type input struct {
+		call  ir.Expr
+		param *ir.Var
+		value ir.Expr
+	}
+	seen := map[input]bool{}
+	for changed := true; changed; {
+		changed = false
+		for _, expr := range calls {
+			bind := func(_ *ir.Func, frame *taskLocalCall) *taskLocal {
+				for param, value := range frame.args {
+					key := input{expr, param, value}
+					if param == nil || value == nil || seen[key] {
+						continue
+					}
+					seen[key], changed = true, true
+					receiver := param == frame.receiver
+					context := frame.argumentContext
+					if receiver {
+						context = frame.receiverContext
+					}
+					s.bindings[param] = append(s.bindings[param], taskLocalBinding{value: value, context: context, erased: receiver})
+				}
+				return nil
+			}
+			switch x := expr.(type) {
+			case *ir.Call:
+				s.callTargets(x, nil, bind)
+			case *ir.Invoke:
+				s.invokeTargets(x, nil, bind)
+			}
+		}
+	}
+}
+
+func (s *taskLocalSources) result(body *ir.Block, label string, find func(ir.Expr) *taskLocal) *taskLocal {
+	var found *taskLocal
+	ir.Walk(body, func(node any) bool {
+		switch x := node.(type) {
+		case *ir.Task, *ir.Arrow, *ir.Generator:
+			return false
+		case *ir.Return:
+			if x.Label == label && found == nil {
+				found = find(x.Value)
+			}
+		}
+		return found == nil
+	})
+	return found
+}
+
+func taskLocalFrame(fn *ir.Func, recv ir.Expr, args []ir.Expr, caller *taskLocalCall) *taskLocalCall {
+	frame := &taskLocalCall{args: map[*ir.Var]ir.Expr{fn.Receiver: recv}, parent: caller, argumentContext: caller}
+	for i, arg := range args {
+		if i < len(fn.Params) {
+			frame.args[fn.Params[i]] = arg
+		}
+	}
+	return frame
+}
+
+func taskLocalCallOnStack(site any, call *taskLocalCall) bool {
+	for ; call != nil; call = call.argumentContext {
+		if call.site == site {
+			return true
+		}
+	}
+	return false
+}
+
+// A boxed receiver keeps its concrete implementation. Follow that receiver's
+// sources so unrelated implementations do not affect the result of this call.
+func (s *taskLocalSources) callTargets(x *ir.Call, call *taskLocalCall, find func(*ir.Func, *taskLocalCall) *taskLocal) *taskLocal {
+	if taskLocalCallOnStack(x, call) {
+		return nil
+	}
+	fn := methodOrigin(x.Func)
+	if _, erased := fn.Owner.(*ir.Iterator); erased && fn.Body == nil && x.Receiver != nil {
+		return s.trace(x.Receiver, nil, nil, call, func(expr ir.Expr, origin *taskLocalCall) *taskLocal {
+			boxed, ok := expr.(*ir.IteratorValue)
+			if !ok {
+				return nil
+			}
+			owner := boxed.X.Type()
+			if st, ok := owner.(*ir.Struct); ok && st.Base != nil {
+				owner = st.Base
+			}
+			target := s.methods[owner][fn.Name]
+			if target == nil {
+				return nil
+			}
+			target = methodOrigin(target)
+			frame := taskLocalFrame(target, boxed.X, x.Args, call)
+			frame.site, frame.receiver, frame.receiverContext = x, target.Receiver, origin
+			return find(target, frame)
+		})
+	}
+	iface, erased := fn.Owner.(*ir.Interface)
+	if !erased || fn.Body != nil || x.Receiver == nil {
+		frame := taskLocalFrame(fn, x.Receiver, x.Args, call)
+		frame.site = x
+		return find(fn, frame)
+	}
+	index := slices.Index(iface.Methods, fn)
+	if index < 0 {
+		return nil
+	}
+	return s.trace(x.Receiver, nil, nil, call, func(expr ir.Expr, origin *taskLocalCall) *taskLocal {
+		boxed, ok := expr.(*ir.InterfaceValue)
+		if !ok {
+			return nil
+		}
+		t := boxed.X.Type()
+		methods := iface.MethodSets[t]
+		if st, ok := t.(*ir.Struct); ok && len(methods) == 0 && st.Base != nil {
+			methods = iface.MethodSets[st.Base]
+		}
+		if index >= len(methods) || methods[index] == nil {
+			return nil
+		}
+		target := methodOrigin(methods[index])
+		frame := taskLocalFrame(target, boxed.X, x.Args, call)
+		frame.site, frame.receiver, frame.receiverContext = x, target.Receiver, origin
+		return find(target, frame)
+	})
+}
+
+func (s *taskLocalSources) invokeTargets(x *ir.Invoke, call *taskLocalCall, find func(*ir.Func, *taskLocalCall) *taskLocal) *taskLocal {
+	if taskLocalCallOnStack(x, call) {
+		return nil
+	}
+	return s.trace(x.Fun, nil, nil, call, func(expr ir.Expr, origin *taskLocalCall) *taskLocal {
+		var fn *ir.Func
+		switch expr := expr.(type) {
+		case *ir.Arrow:
+			fn = expr.Func
+		case *ir.FuncRef:
+			fn = methodOrigin(expr.Func)
+		default:
+			return nil
+		}
+		frame := taskLocalFrame(fn, nil, x.Args, call)
+		// The arrow's captures belong to its creation site while the supplied
+		// arguments use the bindings at the invocation.
+		frame.site, frame.parent = x, origin
+		return find(fn, frame)
+	})
+}
+
+func (s *taskLocalSources) variable(v *ir.Var, site taskLocalSite, at, path []string, call *taskLocalCall, writesOnly bool, selectOrigin taskLocalOrigin) *taskLocal {
+	visit := taskLocalVisit{node: v, call: call}
+	if s.active[visit] {
+		return nil
+	}
+	s.active[visit] = true
+	defer delete(s.active, visit)
+	if protected := s.rescues[v]; protected != nil {
+		return s.rescued(protected, call, s.errorOrigin(at, path, selectOrigin))
+	}
+	var argument ir.Expr
+	var caller *taskLocalCall
+	if !writesOnly {
+		for frame := call; frame != nil; frame = frame.parent {
+			if value := frame.args[v]; value != nil {
+				argument, caller = value, frame.argumentContext
+				if v == frame.receiver {
+					caller = frame.receiverContext
+				}
+				break
+			}
+		}
+	}
+	bindings := s.bindings[v]
+	for i := len(bindings) - 1; i >= 0; i-- {
+		binding := bindings[i]
+		if !binding.site.precedes(site) || binding.site.fn == nil && (writesOnly || argument != nil) {
+			continue
+		}
+		var found *taskLocal
+		covers := taskPathPrefix(at, binding.dest)
+		switch {
+		case covers:
+			found = s.bindingValue(binding, at[len(binding.dest):], path, call, selectOrigin)
+		case taskPathPrefix(binding.dest, at):
+			found = s.bindingValue(binding, nil, slices.Concat(path, binding.dest[len(at):]), call, selectOrigin)
+		}
+		if found != nil {
+			return found
+		}
+		if covers && binding.site.fn != nil && binding.site.fn == site.fn && binding.replaces(at) {
+			return nil
+		}
+	}
+	return s.trace(argument, at, path, caller, selectOrigin)
+}
+
+func (b taskLocalBinding) replaces(at []string) bool {
+	if b.site.conditional || slices.Contains(b.dest, "elemento del array") {
+		return false
+	}
+	if b.mutation == nil {
+		return true
+	}
+	m := b.mutation
+	body := methodOrigin(m.call.Func).Body
+	if body == nil || body.Rescue != nil {
+		return false
+	}
+	// A straight-line write on the way to a normal return replaces the old
+	// field. Keep both sources when an earlier exit can bypass that write.
+	for _, stmt := range body.Stmts {
+		if taskLocalReplacement(stmt, m.param, at[len(b.dest):], body.Label) {
+			return true
+		}
+		exits := false
+		ir.Walk(stmt, func(node any) bool {
+			switch node.(type) {
+			case *ir.Arrow, *ir.Task, *ir.Generator:
+				return false
+			case *ir.Return:
+				exits = true
+			}
+			return !exits
+		})
+		if exits {
+			return false
+		}
+	}
+	return false
+}
+
+func taskLocalReplacement(stmt ir.Stmt, param *ir.Var, at []string, target string) bool {
+	switch write := stmt.(type) {
+	case *ir.FieldAssign:
+		v, dest := taskLocalStorage(write.Target)
+		return write.Op == "=" && v == param && !slices.Contains(dest, "elemento del array") && taskPathPrefix(at, dest)
+	case *ir.Defer:
+		if write.Target == target {
+			for _, child := range write.Body.Stmts {
+				if taskLocalReplacement(child, param, at, write.Body.Label) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func (s *taskLocalSources) bindingValue(binding taskLocalBinding, at, path []string, call *taskLocalCall, selectOrigin taskLocalOrigin) *taskLocal {
+	if mutation := binding.mutation; mutation != nil {
+		x := mutation.call
+		if taskLocalCallOnStack(x, call) {
+			return nil
+		}
+		fn := methodOrigin(x.Func)
+		frame := taskLocalFrame(fn, x.Receiver, x.Args, call)
+		frame.site = x
+		return s.variable(mutation.param, s.ends[fn], at, path, frame, true, selectOrigin)
+	}
+	if binding.site.fn == nil {
+		call = binding.context
+	}
+	found := s.trace(binding.value, slices.Concat(binding.source, at), path, call, selectOrigin)
+	if found != nil && binding.erased {
+		found.hidden = true
+	}
+	return found
+}
+
+func (s *taskLocalSources) value(expr ir.Expr, at, path []string, call *taskLocalCall) *taskLocal {
+	return s.trace(expr, at, path, call, nil)
+}
+
+func (s *taskLocalSources) trace(expr ir.Expr, at, path []string, call *taskLocalCall, selectOrigin taskLocalOrigin) *taskLocal {
+	visit := taskLocalVisit{node: expr, call: call}
+	if expr == nil || s.active[visit] {
+		return nil
+	}
+	if selectOrigin == nil && len(at) == 0 {
+		if found := taskLocalType(expr.Type(), nil); found != nil {
+			found.path = slices.Concat(path, found.path)
+			return found
+		}
+		if st, ok := expr.Type().(*ir.Struct); ok {
+			return s.structFields(expr, st, nil, path, call, map[*ir.Struct]bool{})
+		}
+	}
+	s.active[visit] = true
+	defer delete(s.active, visit)
+	find := func(x ir.Expr) *taskLocal { return s.trace(x, at, path, call, selectOrigin) }
+	project := func(x ir.Expr, part string) *taskLocal {
+		return s.trace(x, append([]string{part}, at...), path, call, selectOrigin)
+	}
+	piece := func(part string, x ir.Expr) *taskLocal {
+		if len(at) == 0 && selectOrigin == nil {
+			return s.trace(x, nil, append(path, part), call, nil)
+		}
+		if len(at) > 0 && at[0] == part {
+			return s.trace(x, at[1:], path, call, selectOrigin)
+		}
+		return nil
+	}
+	hidden := func(part string, x ir.Expr) *taskLocal {
+		found := piece(part, x)
+		if found != nil {
+			found.hidden = true
+		}
+		return found
+	}
+	returned := func(fn *ir.Func, frame *taskLocalCall) *taskLocal {
+		return s.result(fn.Body, "", func(value ir.Expr) *taskLocal {
+			return s.trace(value, at, path, frame, selectOrigin)
+		})
+	}
+	switch x := expr.(type) {
+	case *ir.VarRef:
+		return s.variable(x.Var, s.sites[x], at, path, call, false, selectOrigin)
+	case *ir.Clone:
+		return find(x.X)
+	case *ir.Transfer:
+		return find(x.X)
+	case *ir.MutableTemp:
+		return find(x.X)
+	case *ir.ViewValue:
+		return find(x.X)
+	case *ir.ViewBlock:
+		return find(x.X)
+	case *ir.Cond:
+		if found := find(x.A); found != nil {
+			return found
+		}
+		return find(x.B)
+	case *ir.Some:
+		return piece("valor opcional", x.X)
+	case *ir.Unwrap:
+		return project(x.X, "valor opcional")
+	case *ir.Coalesce:
+		if found := project(x.X, "valor opcional"); found != nil {
+			return found
+		}
+		return find(x.Y)
+	case *ir.OptionalField:
+		return piece("valor opcional", &ir.FieldRef{X: &ir.Unwrap{X: x.X}, Field: x.Field})
+	case *ir.OptionalCall:
+		return piece("valor opcional", x.Body)
+	case *ir.FieldRef:
+		return project(x.X, "campo "+x.Field.Name)
+	case *ir.Index:
+		return project(x.X, "elemento del array")
+	case *ir.Slice:
+		return find(x.X)
+	case *ir.StructLit:
+		for _, field := range x.Fields {
+			if found := piece("campo "+field.Field.Name, field.Value); found != nil {
+				return found
+			}
+		}
+	case *ir.ArrayLit:
+		for _, elem := range x.Elems {
+			if found := piece("elemento del array", elem); found != nil {
+				return found
+			}
+		}
+	case *ir.ArrayNew:
+		return piece("elemento del array", x.Fill)
+	case *ir.ArrayCall:
+		if taskArrayPop(x.Name) {
+			if _, result := x.Type().(*ir.Result); result {
+				if len(at) > 0 && at[0] == "valor de Result" {
+					return s.trace(x.X, append([]string{"elemento del array"}, at[1:]...), path, call, selectOrigin)
+				}
+				if len(at) == 0 && selectOrigin == nil {
+					return s.value(x.X, []string{"elemento del array"}, append(path, "valor de Result"), call)
+				}
+				return nil
+			}
+			return project(x.X, "elemento del array")
+		}
+	case *ir.TupleValue:
+		for i, elem := range x.Elems {
+			if found := piece(tupleTaskPart(i), elem); found != nil {
+				return found
+			}
+		}
+	case *ir.GroupValue:
+		for i, elem := range x.Elems {
+			if found := piece("campo "+x.T.Names[i], elem); found != nil {
+				return found
+			}
+		}
+	case *ir.UnionValue:
+		return piece("caso "+x.Union.Members[x.Index].Type.String(), x.X)
+	case *ir.UnionConvert:
+		return find(x.X)
+	case *ir.InterfaceValue:
+		if selectOrigin != nil && len(at) == 0 {
+			return selectOrigin(x, call)
+		}
+		return hidden("implementación de "+x.Interface.Name, x.X)
+	case *ir.RefNew:
+		return piece("contenido de ref", x.X)
+	case *ir.IteratorValue:
+		if selectOrigin != nil && len(at) == 0 {
+			return selectOrigin(x, call)
+		}
+		return hidden("origen del iterador", x.X)
+	case *ir.Arrow:
+		if selectOrigin != nil && len(at) == 0 {
+			return selectOrigin(x, call)
+		}
+		for _, capture := range x.Captures {
+			if found := hidden("captura "+capture.Var.Name, capture.Value); found != nil {
+				return found
+			}
+		}
+	case *ir.FuncRef:
+		if selectOrigin != nil && len(at) == 0 {
+			return selectOrigin(x, call)
+		}
+	case *ir.Generator:
+		if selectOrigin != nil && len(at) == 0 {
+			return selectOrigin(x, call)
+		}
+		if len(at) > 0 && at[0] == taskYieldElement {
+			var found *taskLocal
+			ir.Walk(x.Body, func(node any) bool {
+				switch stmt := node.(type) {
+				case *ir.Task, *ir.Arrow, *ir.Generator:
+					return false
+				case *ir.YieldStmt:
+					found = s.trace(stmt.Value, at[1:], path, call, selectOrigin)
+				}
+				return found == nil
+			})
+			return found
+		}
+		for _, v := range x.Captures {
+			if found := hidden("captura "+v.Name, &ir.VarRef{Var: v}); found != nil {
+				return found
+			}
+		}
+	case *ir.BlockExpr:
+		return s.result(x.Body, x.Label, find)
+	case *ir.Lock:
+		if x.Value {
+			if found := s.resultError(x.Body, at, path, call, selectOrigin); found != nil {
+				return found
+			}
+			return s.result(x.Body, x.Label, func(value ir.Expr) *taskLocal { return piece("valor de Result", value) })
+		}
+	case *ir.Checked:
+		if found := s.resultError(x.Body, at, path, call, selectOrigin); found != nil {
+			return found
+		}
+		return s.result(x.Body, x.Label, func(value ir.Expr) *taskLocal { return piece("valor de Result", value) })
+	case *ir.Task:
+		if len(at) > 0 && at[0] == taskResultError {
+			return s.raiseOrigins(x.Body, call, s.errorOrigin(at[1:], path, selectOrigin))
+		}
+		return s.result(x.Body, x.Label, func(value ir.Expr) *taskLocal { return piece("resultado de Async", value) })
+	case *ir.TaskUntil:
+		if len(at) > 0 && at[0] == taskResultError {
+			return s.untilRaise(x, call, s.errorOrigin(at[1:], path, selectOrigin))
+		}
+	case *ir.TaskJoin:
+		if len(at) == 0 && selectOrigin == nil {
+			if found := project(x.X, taskResultError); found != nil {
+				return found
+			}
+			return s.trace(x.X, []string{"resultado de Async"}, append(path, "valor de Result"), call, nil)
+		}
+		if len(at) > 0 && at[0] == taskResultError {
+			return find(x.X)
+		}
+		if len(at) > 0 && at[0] == "valor de Result" {
+			return s.trace(x.X, append([]string{"resultado de Async"}, at[1:]...), path, call, selectOrigin)
+		}
+	case *ir.ResultOpen:
+		if found := s.openedError(x, at, path, call, selectOrigin); found != nil {
+			return found
+		}
+		if len(at) == 0 && selectOrigin != nil {
+			return nil
+		}
+		for i, slots := range x.Paths {
+			part := tupleTaskPart(i)
+			var next []string
+			if len(at) == 0 {
+				next = append(path, part, "valor opcional")
+			} else if at[0] != part {
+				continue
+			} else {
+				next = path
+			}
+			source := []string{"valor de Result"}
+			for _, slot := range slots {
+				source = append(source, tupleTaskPart(slot))
+			}
+			if len(at) > 1 && at[1] == "valor opcional" {
+				source = append(source, at[2:]...)
+			}
+			if found := s.trace(x.X, source, next, call, selectOrigin); found != nil {
+				return found
+			}
+		}
+	case *ir.Switch:
+		for _, branch := range x.Branches {
+			if found := s.result(branch.Body, x.Label, find); found != nil {
+				return found
+			}
+		}
+		if x.Rescue != nil {
+			if found := s.result(x.Rescue.Body, x.Label, find); found != nil {
+				return found
+			}
+		}
+		return find(x.Fallback)
+	case *ir.Call:
+		return s.callTargets(x, call, returned)
+	case *ir.Invoke:
+		return s.invokeTargets(x, call, returned)
+	}
+	return nil
+}
+
+// Project nested fields before considering a whole-value initializer, so a
+// definite write to o.h.f kills just that field of the old o.
+func (s *taskLocalSources) structFields(expr ir.Expr, st *ir.Struct, at, path []string, call *taskLocalCall, active map[*ir.Struct]bool) *taskLocal {
+	if active[st] {
+		return nil
+	}
+	active[st] = true
+	defer delete(active, st)
+	for _, field := range st.Fields {
+		part := "campo " + field.Name
+		next, route := append(at, part), append(path, part)
+		var found *taskLocal
+		if inner, ok := field.Type.(*ir.Struct); ok {
+			found = s.structFields(expr, inner, next, route, call, active)
+		} else {
+			found = s.value(expr, next, route, call)
+		}
+		if found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+func taskLocalValueApplies(t ir.Type, found *taskLocal) bool {
+	if found == nil {
+		return false
+	}
+	abstract := false
+	taskLocalType(t, func(*ir.TypeParam, []string) { abstract = true })
+	// A local type in a concrete generic argument is diagnosed at the
+	// instantiation. Keep discoveries that depend on the value's hidden data.
+	return found.hidden || !abstract
+}
+
+func (c *checker) checkTaskLocalValues(s *taskLocalSources, f *ir.Func) {
+	ir.Walk(f.Body, func(node any) bool {
+		switch task := node.(type) {
+		case *ir.Task:
+			pos := c.taskPositions[task]
+			if !task.Thread {
+				if found := s.affinityWitness(task.Body); found != nil {
+					c.warnf(pos, "todavía no: afinidad de hilo para una tarea async que conserva %s durante una espera", found.typ)
+				}
+			}
+			for _, v := range task.Captures {
+				if taskLocalType(v.Type, nil) == nil {
+					if found := s.value(task.CaptureValues[v], nil, nil, nil); taskLocalValueApplies(v.Type, found) {
+						c.errf(pos, "la tarea no puede trasladar %s: %s", v.Name, found)
+					}
+				}
+			}
+			if taskLocalType(task.T.Elem, nil) == nil {
+				if found := s.result(task.Body, task.Label, func(x ir.Expr) *taskLocal { return s.value(x, nil, nil, nil) }); taskLocalValueApplies(task.T.Elem, found) {
+					c.errf(pos, "la tarea no puede devolver %s: %s", task.T.Elem, found)
+				}
+			}
+			if found := s.raised(task.Body, nil); found != nil {
+				c.errf(pos, "la tarea no puede devolver el error: %s", found)
+			}
+		case *ir.TaskUntil:
+			if found := s.value(task.Condition, nil, nil, nil); found != nil {
+				c.errf(c.taskPositions[task], "la tarea no puede trasladar la condición de Async:until: %s", found)
+			}
+			if found := s.untilRaise(task, nil, s.errorOrigin(nil, nil, nil)); found != nil {
+				c.errf(c.taskPositions[task], "la tarea no puede devolver el error de Async:until: %s", found)
+			}
+		}
+		return true
+	})
+}
+
+func (c *checker) checkTaskType(t ir.Type, name, action string, pos syntax.Pos) {
+	if found := taskLocalType(t, c.taskParameter(c.cloneOwner, name)); found != nil {
+		c.errf(pos, "la tarea no puede %s %s: %s", action, name, found)
+	}
+}
+
+func (c *checker) checkTaskArguments(fn *ir.Func, pos syntax.Pos) {
+	if fn.Origin == nil || len(c.taskTypeParams) == 0 {
+		return
+	}
+	sub := specializationArguments(fn)
+	var params []*ir.TypeParam
+	for param := range sub {
+		if _, required := c.taskTypeParams[taskTypeParameter{fn.Origin, param}]; required {
+			params = append(params, param)
+		}
+	}
+	sort.Slice(params, func(i, j int) bool { return params[i].Name < params[j].Name })
+	for _, param := range params {
+		path := c.taskTypeParams[taskTypeParameter{fn.Origin, param}]
+		if found := taskLocalType(sub[param], c.taskParameter(c.cloneOwner, path)); found != nil {
+			c.errf(pos, "%s() traslada %s a otra tarea: %s", fn.Name, path, found)
+			return
+		}
+	}
+}

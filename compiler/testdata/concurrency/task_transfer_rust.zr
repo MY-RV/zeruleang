@@ -1,0 +1,33 @@
+launch<T>(x: *T): Async<T> {
+  return thread { return x }
+}
+
+send<T: UTF>(s: T) {
+  forwarded := launch(s[0])
+  fv, fe := forwarded.wait()
+  if fe != nil { raise fe }
+  stdo.line(fv)
+
+  unit := s[0]
+  direct := thread { return unit }
+  dv, de := direct.wait()
+  if de != nil { raise de }
+  stdo.line(dv)
+}
+
+units<T: UTF>(s: *T): Yield<i32> {
+  unit := s[0]
+  yield 1
+  stdo.line(unit)
+}
+
+main() {
+  send("a")
+  for n in units("b") { stdo.line(n) }
+
+  callback := () => 3
+  moved := launch(callback)
+  f, err := moved.wait()
+  if err != nil { raise err }
+  stdo.line(f())
+}

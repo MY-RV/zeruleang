@@ -11,6 +11,8 @@ type cleanupSite struct {
 	fn     *ir.Func
 	erased ir.Type
 	pos    syntax.Pos
+	block  *ir.Block
+	owner  *ir.Func
 }
 
 func (c *checker) recordCleanup(t ir.Type, pos syntax.Pos) {
@@ -61,10 +63,17 @@ func cleanupBindings(prog *ir.Program) map[ir.Type][]ir.Type {
 	return out
 }
 
-func (c *checker) checkAutomaticCleanups(bindings map[ir.Type][]ir.Type, waits map[*ir.Func]bool) {
+func (c *checker) checkAutomaticCleanups(bindings map[ir.Type][]ir.Type, waits map[*ir.Func]bool, effects map[*ir.Block][]cleanupSite) {
 	var pending []cleanupSite
 	for site := range c.autoCleanups {
 		pending = append(pending, site)
+		block := site.block
+		if block == nil && site.owner != nil {
+			block = site.owner.Body
+		}
+		if block != nil {
+			effects[block] = append(effects[block], site)
+		}
 	}
 	reported := map[syntax.Pos]bool{}
 	for len(pending) > 0 {
@@ -81,6 +90,7 @@ func (c *checker) checkAutomaticCleanups(bindings map[ir.Type][]ir.Type, waits m
 		// The lexical place was already checked while collecting this site.
 		probe := *c
 		probe.st = newFlowState()
+		probe.cleanupBlock, probe.fn = site.block, site.owner
 		probe.autoCleanups = map[cleanupSite]bool{}
 		for _, t := range bindings[site.erased] {
 			probe.recordCleanup(t, site.pos)
@@ -99,6 +109,11 @@ func (c *checker) recordPlaceCleanup(t ir.Type, pos syntax.Pos, place fieldPlace
 		return
 	}
 	active := map[ir.Type]bool{}
+	site := cleanupSite{pos: pos, block: c.cleanupBlock, owner: c.fn}
+	remember := func(fn *ir.Func, erased ir.Type) {
+		site.fn, site.erased = fn, erased
+		c.autoCleanups[site] = true
+	}
 	var record func(ir.Type, fieldPlace)
 	record = func(t ir.Type, p fieldPlace) {
 		if t == nil || active[t] {
@@ -131,14 +146,14 @@ func (c *checker) recordPlaceCleanup(t ir.Type, pos syntax.Pos, place fieldPlace
 		defer delete(active, t)
 		switch t := t.(type) {
 		case *ir.TypeParam, *ir.Interface:
-			c.autoCleanups[cleanupSite{erased: t, pos: pos}] = true
+			remember(nil, t)
 		case *ir.Struct:
 			base := t
 			if base.Base != nil {
 				base = base.Base
 			}
 			if f := base.Protocols["[dispose]"]; f != nil {
-				c.autoCleanups[cleanupSite{fn: f, pos: pos}] = true
+				remember(f, nil)
 			}
 			for _, field := range t.Fields {
 				child := fieldPlace{p.v, field.Name}
@@ -149,7 +164,7 @@ func (c *checker) recordPlaceCleanup(t ir.Type, pos syntax.Pos, place fieldPlace
 			}
 		case *ir.Enum:
 			if f := c.methods[t]["[dispose]"]; f != nil {
-				c.autoCleanups[cleanupSite{fn: f, pos: pos}] = true
+				remember(f, nil)
 			}
 		case *ir.Optional:
 			record(t.Elem, p)

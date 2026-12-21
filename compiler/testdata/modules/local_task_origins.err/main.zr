@@ -1,0 +1,15 @@
+import { Box } from "./lib"
+
+#[local]
+struct Local { n: i32 }
+interface Readable { read(): i32 }
+Local.read(): i32 => n
+
+main() {
+  erased: Readable = Local { n: 1 }
+  original := Box<Readable> { v: erased }
+  next := Box<Readable> { v: clone original.get() }
+  result := clone next.get()
+  task := thread result.read() // ERROR: implementación de Readable llega al tipo Local marcado #[local]
+  task.wait()
+}

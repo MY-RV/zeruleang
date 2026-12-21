@@ -27,7 +27,7 @@ type variadicReferences struct {
 // A function value uses the same slice ABI as an ordinary arrow. Recheck its
 // source with substituted types instead of allocating an adapter slice.
 func (c *checker) concreteFunctionReference(fn *ir.Func) *ir.Func {
-	needsHelper := false
+	needsHelper := needsConcreteCallableArgs(fn.TypeArgs)
 	for _, p := range fn.Params {
 		needsHelper = needsHelper || p.VariadicGeneric && p.VariadicMode != "*"
 	}
@@ -42,6 +42,16 @@ func (c *checker) concreteFunctionReference(fn *ir.Func) *ir.Func {
 		return fn
 	}
 	return c.concreteFunction(fn)
+}
+
+// Rust's generic ABI requires Clone, which an erased callback cannot supply.
+func needsConcreteCallableArgs(args []ir.Type) bool {
+	for _, arg := range args {
+		if containsOwnedType(arg, func(t ir.Type) bool { return t.Kind() == ir.KFunction }) {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *checker) concreteFunction(fn *ir.Func) *ir.Func {
@@ -72,6 +82,8 @@ func (c *checker) concreteFunction(fn *ir.Func) *ir.Func {
 	for _, p := range fn.Params {
 		q := *p
 		_, q.Generic = q.Type.(*ir.TypeParam)
+		// Preserve the boxed callable layout of the substituted type argument.
+		q.Generic = q.Generic || p.Generic && q.Type.Kind() == ir.KFunction
 		q.VariadicGeneric, q.CallbackPattern = false, nil
 		normalizeVariadic(&q)
 		helper.Params = append(helper.Params, &q)
@@ -617,6 +629,17 @@ func (c *checker) specializeOwner(fn *ir.Func, owner ir.Type) *ir.Func {
 		sub[p] = st.Args[i]
 	}
 	return c.specialize(fn, sub)
+}
+
+func specializationArguments(fn *ir.Func) map[*ir.TypeParam]ir.Type {
+	sub := map[*ir.TypeParam]ir.Type{}
+	if fn.Owner != nil {
+		inferType(selfType(fn.Origin.Owner), selfType(fn.Owner), sub)
+	}
+	for i, arg := range fn.TypeArgs {
+		sub[fn.Origin.TypeParams[i]] = arg
+	}
+	return sub
 }
 
 func (c *checker) genericArgument(p *ir.TypeParam, arg *syntax.TypeExpr) ir.Type {

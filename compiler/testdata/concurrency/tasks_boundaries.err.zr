@@ -1,4 +1,11 @@
+#[local]
+struct Local { value: i32 }
+
 launch<T>(value: *T) {
-  t := thread { return value } // ERROR: todavía no: thread no puede // WARNING: tarea huérfana
+  t := thread { return value } // WARNING: tarea huérfana
 }
-main() {}
+forward<T>(value: *T) { launch(value) }
+
+main() {
+  forward(Local { value: 1 }) // ERROR: forward() traslada value a otra tarea: el tipo Local está marcado #[local]
+}

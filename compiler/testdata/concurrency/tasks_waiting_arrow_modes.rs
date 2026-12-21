@@ -651,7 +651,7 @@ fn forward(f: ::std::boxed::Box<dyn crate::zr_rt::ArrowOnce<(), i32> + Send + Sy
     return f;
 }
 
-async fn push(f: &mut (dyn crate::zr_rt::LocalArrowMut<(), i32>)) -> i32 {
+async fn push(f: &mut (dyn crate::zr_rt::LocalArrowMut<(), i32> + Send + Sync)) -> i32 {
     return crate::zr_rt::execute((f).call_mut(()));
 }
 
@@ -708,14 +708,14 @@ async fn zr_main() {
             }
         })
     };
-    let mut changing: ::std::boxed::Box<dyn crate::zr_rt::LocalArrowMut<(), i32> + '_> = (::std::boxed::Box::new(async |(): ()| { {
+    let mut changing: ::std::boxed::Box<dyn crate::zr_rt::LocalArrowMut<(), i32> + Send + Sync + '_> = (::std::boxed::Box::new(async |(): ()| { {
         let (n, err) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_11) => (Some(__zr_value_11), None), ::std::result::Result::Err(__zr_error_12) => (None, Some(__zr_error_12)) });
         if (err).is_some() {
             crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
         }
         counter += (n).unwrap();
         return counter;
-    } }) as ::std::boxed::Box<dyn crate::zr_rt::LocalArrowMut<(), i32> + '_>);
+    } }) as ::std::boxed::Box<dyn crate::zr_rt::LocalArrowMut<(), i32> + Send + Sync + '_>);
     println!("{}", ::std::boxed::Box::pin(push(&mut *(changing))).await);
     println!("{}", ::std::boxed::Box::pin(push(&mut *(changing))).await);
     let s: crate::zr_rt::Yield<'_, i32> = seq(other);

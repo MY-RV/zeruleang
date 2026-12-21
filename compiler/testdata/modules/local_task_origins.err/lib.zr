@@ -1,0 +1,2 @@
+itn struct Box<T> { itn v: T }
+itn Box<T>.get(): T { return v }

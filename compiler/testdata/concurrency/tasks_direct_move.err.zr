@@ -16,6 +16,6 @@ printBorrowed(value: Textual) {
  t.wait()
 }
 printThread(value: *Textual) {
- t := thread stdo.line(value) // ERROR: todavía no: thread no puede trasladar
+ t := thread stdo.line(value)
  t.wait()
 }

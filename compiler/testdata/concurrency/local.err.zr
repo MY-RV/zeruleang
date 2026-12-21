@@ -1,0 +1,114 @@
+#[local]
+struct Local { value: i32 }
+struct Box<T> { item: T }
+struct Packet { items: Box<Local?>[] }
+struct Handler { read: () => i32 }
+interface Readable { count(): i32 }
+Local.count(): i32 => value
+
+interface Factory { build(): () => i32 }
+struct LocalFactory: Factory {}
+struct PlainFactory: Factory {}
+LocalFactory.build(): () => i32 {
+  payload := make()
+  return () => inspect(payload)
+}
+PlainFactory.build(): () => i32 => () => 4
+
+#[local]
+struct LocalFailure: Error { value: i32 }
+pub LocalFailure.errmsg(): text => "local {value}"
+
+inspect(value: Local): i32 => value.value
+make(): Local => Local { value: 1 }
+keep<T>(value: *T): T => value
+fail() { raise LocalFailure { value: 1 } }
+install(target: &Handler) {
+  secret := make()
+  target.read = () => inspect(secret)
+}
+
+main() {
+  item := make()
+  a := async inspect(item) // ERROR: trasladar item: el tipo Local está marcado #[local]
+  a.wait()
+
+  other := make()
+  b := thread inspect(other) // ERROR: trasladar other: el tipo Local está marcado #[local]
+  b.wait()
+
+  c := async make() // ERROR: devolver Local: el tipo Local está marcado #[local]
+  c.wait()
+
+  d := thread { return Local { value: 2 } } // ERROR: devolver Local: el tipo Local está marcado #[local]
+  d.wait()
+
+  packet := Packet { items: [Box<Local?> { item: make() }] }
+  e := async { return packet.items.len() } // ERROR: campo items → elemento del array → campo item → valor opcional llega al tipo Local marcado #[local]
+  e.wait()
+
+  pair := (0, make())
+  f := thread { n, _ := pair; return n } // ERROR: posición 2 de la tupla llega al tipo Local marcado #[local]
+  f.wait()
+
+  local := make()
+  read := () => inspect(local)
+  g := async read() // ERROR: captura local llega al tipo Local marcado #[local]
+  g.wait()
+
+  saved := make()
+  handler := Handler { read: () => inspect(saved) }
+  h := thread { return handler.read() } // ERROR: campo read → captura saved llega al tipo Local marcado #[local]
+  h.wait()
+
+  i := async { // ERROR: devolver () => i32: captura inside llega al tipo Local marcado #[local]
+    inside := make()
+    return () => inspect(inside)
+  }
+  i.wait()
+
+  erased: Readable = make()
+  j := thread erased.count() // ERROR: implementación de Readable llega al tipo Local marcado #[local]
+  j.wait()
+
+  kept := make()
+  stored := () => inspect(kept)
+  reader := keep(stored)
+  k := async reader() // ERROR: captura kept llega al tipo Local marcado #[local]
+  k.wait()
+
+  untilValue := make()
+  l := Async:until(() => inspect(untilValue) == 1) // ERROR: condición de Async:until: captura untilValue llega al tipo Local marcado #[local]
+  l.wait()
+
+  thrown := async fail() // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[local]
+  thrown.wait()
+
+  boxed := async { return checked { fail(); return 1 } } // ERROR: error de Result → implementación de Error llega al tipo LocalFailure marcado #[local]
+  boxed.wait()
+
+  maker := () => {
+    token := make()
+    return () => inspect(token)
+  }
+  made := maker()
+  transferred := thread made() // ERROR: captura token llega al tipo Local marcado #[local]
+  transferred.wait()
+
+  configured := Handler { read: () => 1 }
+  install(configured)
+  mutated := thread { return configured.read() } // ERROR: campo read → captura secret llega al tipo Local marcado #[local]
+  mutated.wait()
+
+  built := thread { // ERROR: devolver () => i32: captura payload llega al tipo Local marcado #[local]
+    factory: Factory = LocalFactory {}
+    return factory.build()
+  }
+  built.wait()
+
+  plain := thread {
+    otherFactory: Factory = PlainFactory {}
+    return otherFactory.build()
+  }
+  plain.wait()
+}

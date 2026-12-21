@@ -1,0 +1,45 @@
+#[local]
+struct Local { n: i32 }
+read(value: Local): i32 => value.n
+interface Readable { value(): i32 }
+Local.value(): i32 => n
+
+struct Handler { f: () => i32 }
+struct Outer { h: Handler }
+
+install(target: &Handler) {
+  defer { target.f = () => 8 }
+  x := Local { n: 7 }
+  target.f = () => read(x)
+}
+
+main() {
+  first := Handler { f: () => 1 }
+  install(first)
+  a := thread { return first.f() }
+  av, ae := a.wait()
+  if ae != nil { raise ae }
+  stdo.line(av)
+
+  nested := Local { n: 2 }
+  outer := Outer { h: Handler { f: () => read(nested) } }
+  outer.h.f = () => 3
+  b := thread { return outer.h.f() }
+  bv, be := b.wait()
+  if be != nil { raise be }
+  stdo.line(bv)
+
+  cleared: Readable[] = [Local { n: 4 }]
+  cleared.clear()
+  c := thread { return cleared.len() }
+  cv, ce := c.wait()
+  if ce != nil { raise ce }
+  stdo.line(cv)
+
+  popped: Readable[] = [Local { n: 5 }]
+  _ := popped.pop()
+  d := thread { return popped.len() }
+  dv, de := d.wait()
+  if de != nil { raise de }
+  stdo.line(dv)
+}

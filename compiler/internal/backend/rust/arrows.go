@@ -412,10 +412,7 @@ func (e *emitter) functionParamType(v *ir.Var, generic bool) string {
 		if mode == "&" {
 			prefix = "&mut "
 		}
-		bound := e.awaitableBound(f, mode, v.AwaitableSend)
-		if v.AwaitableSend {
-			bound += " + Send + Sync"
-		}
+		bound := e.awaitableObjectBound(f, mode, v.AwaitableSend)
 		return prefix + "(dyn " + bound + ")"
 	}
 	bound := e.functionBound(f, mode)

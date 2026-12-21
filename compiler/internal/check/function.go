@@ -8,6 +8,7 @@ import (
 // El control de flujo y las limpiezas también se aíslan al evaluar un default.
 type bodyContext struct {
 	scope         *scope
+	cleanupBlock  *ir.Block
 	st            *flowState
 	loops         []*loopCtx
 	loans         []loan

@@ -552,7 +552,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return n
 		}
 		name := e.varName(x.Var)
-		if x.Type().Kind() == ir.KFunction && x.Var.Param && x.Var.Mode == "*" && c == owned && !x.Var.Awaitable {
+		if x.Type().Kind() == ir.KFunction && x.Var.Param && x.Var.Mode == "*" && c == owned && !x.Var.Awaitable && !x.Var.Generic {
 			return "::std::boxed::Box::new(" + name + ")"
 		}
 		if i, ok := x.Var.Type.(*ir.Interface); ok && i != ir.UTF && x.Var.Param && x.Var.Mode != "*" {

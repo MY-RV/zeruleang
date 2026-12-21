@@ -53,6 +53,7 @@ type checker struct {
 	unsafeUses         map[unsafeBlockSite]bool
 	rustTypes          map[string]*ir.Struct
 	clonedParams       map[clonedParameter]bool
+	taskTypeParams     map[taskTypeParameter]string
 	variadicRefs       *variadicReferences
 	concreteTypes      map[string]ir.Type
 	constants          map[string]*ir.Constant
