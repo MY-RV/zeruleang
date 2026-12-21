@@ -376,7 +376,8 @@ func (c *checker) keepReturnedView(v *ir.Var, x ir.Expr, pos syntax.Pos) ir.Expr
 
 func (c *checker) viewEscapes(v *ir.Var, loans []loan) bool {
 	for _, l := range loans {
-		if l.v == nil {
+		// Una vista de una global depende del préstamo temporal de la celda.
+		if l.v == nil || l.v.Global != nil {
 			return true
 		}
 		if v == nil || c.varScopes[l.v] == c.varScopes[v] {
@@ -426,7 +427,7 @@ func (c *checker) bindViewResult(v *ir.Var, b *ir.BorrowResult, loans []loan, po
 		return false
 	}
 	for _, l := range loans {
-		if l.v == nil {
+		if l.v == nil || l.v.Global != nil {
 			if b.Mutable {
 				c.errf(pos, "el préstamo exclusivo depende de un valor temporal; úsalo en la misma cadena")
 			} else {

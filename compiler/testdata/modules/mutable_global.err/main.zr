@@ -1,0 +1,10 @@
+import { privada } from "./values" // ERROR: privada es loc
+import { oculto } from "./values" // ERROR: el tipo Oculto es loc
+import { mutable } from "./values"
+
+valor(): i32 => 42
+dinamica := valor() // ERROR: expresión constante
+copia := mutable // ERROR: expresión constante
+fija! := mutable // ERROR: expresión constante
+mal: bool = 42 // ERROR: esperaba bool
+main() {}

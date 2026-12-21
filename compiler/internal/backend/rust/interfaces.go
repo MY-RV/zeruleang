@@ -68,7 +68,7 @@ func (e *emitter) trait(i *ir.Interface) {
 	clone := e.interfaceClone(i)
 	e.line("")
 	bounds := "'static"
-	if e.usesTasks {
+	if e.usesTasks || e.globalTypes[i] {
 		bounds += " + Send + Sync"
 	} else if i == e.errorInterface && e.usesErrorRaise {
 		bounds += " + Send"

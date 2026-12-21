@@ -198,6 +198,7 @@ func (c *checker) checkCleanupMove(move movedAt) {
 
 // use: leer una variable que ya se movió es error.
 func (c *checker) use(vi *varInfo, p syntax.Pos) {
+	c.globalAccess(vi, p)
 	c.capture(vi.v, "")
 	c.useRoot(vi, p)
 	c.usePath(vi.v, "", p)
@@ -365,6 +366,14 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 	}
 	if unwrapped, ok := x.(*ir.Unwrap); ok && field == nil && ir.IsCopy(unwrapped.X.Type()) {
 		return x
+	}
+	// Un movimiento no puede dejar un hueco en el almacenamiento del módulo.
+	if v != nil && v.Global != nil {
+		if !ir.IsCloneable(x.Type()) || to.isDispose() {
+			c.errf(p, "no se puede mover %s desde una variable del módulo", x.Type())
+			return x
+		}
+		return &ir.Clone{X: x}
 	}
 	borrowed := v != nil && (v.Borrowed || v.Param && v.Mode != "*") || exclusiveResult(x) != nil
 	if strictValue {

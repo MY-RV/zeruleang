@@ -129,6 +129,7 @@ func (c *checker) placeExpr(e syntax.Expr) ir.Expr {
 		if vi == nil {
 			return c.ident(e)
 		}
+		c.globalAccess(vi, e.Pos)
 		c.useRoot(vi, e.Pos)
 		return c.refineLocal(vi.v)
 	case *syntax.Selector:
@@ -277,9 +278,14 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 		c.errf(p, "el préstamo exclusivo necesita una variable mutable")
 		return false
 	}
-	vi := c.lookup(v.Name)
-	if vi == nil {
-		return false
+	// El nombre de una variable importada puede ser otro en este módulo.
+	fixed := false
+	if v.Global == nil {
+		vi := c.lookup(v.Name)
+		if vi == nil {
+			return false
+		}
+		fixed = vi.fixed
 	}
 	_, hasLoan := c.st.viewLoans[v]
 	if v.IsView && !v.MutableView && (!v.InitiallyOwned || hasLoan) {
@@ -291,7 +297,7 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 		return false
 	}
 	if ir.IsCopy(x.Type()) {
-		if path == "" && vi.fixed && !v.Param {
+		if path == "" && fixed && !v.Param {
 			c.errf(p, "%s es fija (!); no se reasigna", v.Name)
 			return false
 		}
@@ -365,7 +371,7 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 	c.assignable(val, c.compoundWant(f.Type(), op), s.Value.ExprPos())
 	c.callbackViewCopy(val, f.Field.CallbackPattern, s.Value.ExprPos())
 	val = c.compoundValue(f.Type(), op, val, s.Value.ExprPos())
-	if v != nil {
+	if v != nil && v.Global == nil {
 		if vi := c.lookup(v.Name); vi != nil {
 			c.useRoot(vi, e.Pos)
 		}

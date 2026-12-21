@@ -1,0 +1,48 @@
+privada := 0
+directa := 1
+guardada := 2
+dinamica := 3
+generica := 4
+condicion := false
+indirecta := 6
+valores := [1, 2]
+struct Dato { n: i32 }
+dato := Dato { n: 1 }
+
+escribir() { directa = 2 } // ERROR: directa es compartida
+llamar() { escribir() }
+leer<T>(x: T): i32 => generica // ERROR: generica es compartida
+interface Lectura { valor(): i32 }
+Dato.valor(): i32 => dinamica // ERROR: dinamica es compartida
+ver(x: Lectura): i32 => x.valor()
+porPuntero(p: @i32) { unsafe { p@ += 1 } }
+
+main() {
+  privada += 1
+  stdo.line(directa) // ERROR: directa es compartida
+  a := async llamar()
+  f := () => guardada // ERROR: guardada es compartida
+  b := thread f()
+  c := async ver(Dato { n: 0 })
+  d := thread leer(1)
+  e := Async:until(() => condicion) // ERROR: condicion es compartida
+  p := @indirecta // ERROR: indirecta es compartida
+  h := thread porPuntero(p)
+  i := async {
+    valores[0] += 1 // ERROR: valores es compartida
+    dato.n = 5 // ERROR: dato es compartida
+  }
+  a.wait()
+  b.wait()
+  c.wait()
+  d.wait()
+  e.wait()
+  h.wait()
+  i.wait()
+  guardada += 1 // ERROR: guardada es compartida
+  lock @directa {
+    thread { directa += 1 } rescue(err) {} // ERROR: directa es compartida
+  }
+  r := ref(0)
+  unsafe { r += 1 } // ERROR: se escribe sin candado // WARNING: bloque unsafe innecesario
+}

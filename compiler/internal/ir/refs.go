@@ -46,6 +46,14 @@ type SharedAccess struct {
 
 func (r *SharedAccess) Type() Type { return r.T }
 
+// Un destino @global identifica el almacenamiento, no una llave ref del usuario.
+func (r *SharedAccess) Global() *Global {
+	if key, ok := r.Key.(*VarRef); ok {
+		return key.Var.Global
+	}
+	return nil
+}
+
 // AccessRelation describes the first access relative to the second.
 type AccessRelation uint8
 

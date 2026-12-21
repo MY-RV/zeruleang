@@ -91,6 +91,9 @@ func (e *emitter) module(m *ir.Module) {
 				continue
 			}
 		}
+		if _, ok := imp.Decl.(*ir.Global); ok {
+			continue // Cada acceso usa la ruta de la declaración, incluso con varios alias.
+		}
 		if _, ok := imp.Decl.(*ir.Constant); ok {
 			continue
 		}
@@ -122,6 +125,14 @@ func (e *emitter) module(m *ir.Module) {
 		e.trait(i)
 	}
 	e.emitTypeLists(m)
+	for _, g := range m.Globals {
+		key := ""
+		if e.usesRefs {
+			key = ", crate::zr_rt::Shared<()>"
+		}
+		e.line("#[allow(non_upper_case_globals)]")
+		e.line("%sstatic %s: ::zrrt::global::Global<%s%s> = ::zrrt::global::Global::__zr_new(|| %s);", visibility(g.Vis), e.symbolName(g), e.rustType(g.Var.Type, false), key, e.expr(g.Value, owned))
+	}
 	e.declarations(m.Structs, m.Enums, funcs)
 }
 

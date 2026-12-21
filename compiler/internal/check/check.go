@@ -57,6 +57,8 @@ type checker struct {
 	taskTypeParams     map[taskTypeParameter]string
 	variadicRefs       *variadicReferences
 	concreteTypes      map[string]ir.Type
+	globals            map[string]*varInfo
+	globalUses         map[globalSite]*unsafeFrame
 	constants          map[string]*ir.Constant
 	constantDecls      map[*ir.Constant]*constantInfo
 	taskPositions      map[ir.Expr]syntax.Pos
@@ -115,7 +117,7 @@ func (c *checker) lookup(name string) *varInfo {
 			return v
 		}
 	}
-	return nil
+	return c.globals[name]
 }
 
 // declare registra una variable. Sin shadowing: el nombre no puede existir en ningún
@@ -130,6 +132,8 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 	switch old := c.lookup(name); {
 	case c.imports[name]:
 		c.errf(pos, "%s ya existe: es un import; renómbralo con as", name)
+	case old != nil && old.v.Global != nil:
+		c.errf(pos, "%s ya existe: es una variable del módulo; usa otro nombre", name)
 	case old != nil && c.scope.vars[name] == old && old.fixed && strings.HasPrefix(name, "_"):
 		c.errf(pos, "%s es fija (!); usa otro nombre", name)
 	case old != nil && strings.HasPrefix(name, "_") && c.scope.vars[name] != old:

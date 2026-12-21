@@ -15,10 +15,17 @@ type ConstDecl struct {
 	Attrs     []Attr
 }
 
+type GlobalDecl struct {
+	*DeclStmt
+	Vis   string
+	Attrs []Attr
+}
+
 // File es un archivo .zr.
 type File struct {
 	Package        string // Identidad del paquete asignada por el driver.
 	Constants      []*ConstDecl
+	Globals        []*GlobalDecl
 	Interfaces     []*InterfaceDecl
 	Types          []*TypeDecl
 	Path           string

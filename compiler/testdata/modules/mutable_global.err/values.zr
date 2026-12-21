@@ -1,0 +1,4 @@
+struct Oculto { valor: i32 }
+pub oculto := Oculto { valor: 2 }
+privada := 3
+pub mutable := 1

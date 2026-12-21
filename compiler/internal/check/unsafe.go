@@ -9,8 +9,8 @@ import (
 
 type unsafeFrame struct {
 	outer *unsafeFrame
+	site  unsafeBlockSite
 	level ir.UnsafeLevel
-	used  bool
 }
 
 type unsafeBlockSite struct {
@@ -75,7 +75,9 @@ func (c *checker) safeProtocol(fn *ir.Func, contract string, pos syntax.Pos) boo
 func (c *checker) requireUnsafe(level ir.UnsafeLevel, pos syntax.Pos, action string) {
 	for frame := c.unsafeFrame; frame != nil; frame = frame.outer {
 		if frame.level >= level {
-			frame.used = frame.used || frame.level == level
+			if frame.level == level && frame.site.level != ir.UnsafeNone {
+				c.unsafeUses[frame.site] = true
+			}
 			return
 		}
 	}
@@ -101,12 +103,15 @@ func (c *checker) unsafeBlock(e *syntax.UnsafeExpr, want ir.Type, required bool)
 	if level == ir.UnsafeNone {
 		frame.level = ir.UnsafeStructured // conserva el contexto al recuperar de una opción inválida
 	}
-	body := c.blockWithUnsafe(e.Body, frame)
 	if level != ir.UnsafeNone {
-		// Los defaults y las especializaciones pueden revisar el mismo bloque otra vez.
-		site := unsafeBlockSite{file: c.module.Path, pos: e.Pos, level: level}
-		c.unsafeUses[site] = c.unsafeUses[site] || frame.used
+		// La misma posición puede revisarse varias veces y los accesos a
+		// globales se validan incluso después de cerrar el bloque.
+		frame.site = unsafeBlockSite{file: c.module.Path, pos: e.Pos, level: level}
+		if _, seen := c.unsafeUses[frame.site]; !seen {
+			c.unsafeUses[frame.site] = false
+		}
 	}
+	body := c.blockWithUnsafe(e.Body, frame)
 
 	if required && (!c.st.dead || ctx.empty) {
 		c.errf(e.Pos, "falta return: unsafe puede terminar sin valor; devuelve un valor en cada camino")

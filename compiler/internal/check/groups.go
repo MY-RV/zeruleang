@@ -446,6 +446,7 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 			if vi.fixed && c.st.initialization[vi.v] != unassigned || vi.v.Param {
 				c.errf(n.Pos, "%s no se reasigna", n.Text)
 			}
+			c.globalAccess(vi, n.Pos)
 			c.assignable(&ir.Const{T: g.Types[idx]}, vi.v.Type, n.Pos)
 			vi.v.Reassigned = true
 			delete(c.st.moved, vi.v)

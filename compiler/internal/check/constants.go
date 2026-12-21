@@ -28,17 +28,34 @@ func (c *checker) resolveConstant(v *ir.Constant) {
 	}
 	info.active = true
 	defer func() { info.active = false }()
-	if !c.topConstantSyntax(info.syntax.Value) {
-		// Marca la constante como resuelta: cada uso la vuelve a pedir y el error saldría repetido.
-		v.Value = bad
-		return
+	v.Value = c.constantInitializer(info.syntax.Value, ir.Invalid)
+	v.T = v.Value.Type()
+}
+
+func (c *checker) resolveGlobal(g *ir.Global, d *syntax.GlobalDecl) {
+	want := ir.Invalid
+	if d.Type != nil {
+		want = c.resolveType(d.Type)
+	}
+	g.Value = c.constantInitializer(d.Value, want)
+	g.Var.Type = want
+	if d.Type == nil {
+		g.Var.Type = g.Value.Type()
+	}
+}
+
+func (c *checker) constantInitializer(e syntax.Expr, want ir.Type) ir.Expr {
+	if !c.topConstantSyntax(e) {
+		return bad
 	}
 	if c.st == nil {
 		c.st = newFlowState()
 	}
-	v.Value = c.foldConstant(c.expr(info.syntax.Value, ir.Invalid), info.syntax.Value.ExprPos())
-	v.T = v.Value.Type()
+	x := c.expr(e, want)
+	c.assignable(x, want, e.ExprPos())
+	return c.foldConstant(x, e.ExprPos())
 }
+
 func (c *checker) topConstantSyntax(e syntax.Expr) bool {
 	switch e := unparen(e).(type) {
 	case *syntax.Ident:

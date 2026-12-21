@@ -115,6 +115,11 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if s.Op == "+=" && s.Var.Type == ir.String {
 			c = view
 		}
+		if s.Var.Global != nil {
+			// Termina los préstamos de la derecha antes de escribir (n = n + 1).
+			e.indexedAssign(&ir.VarRef{Var: s.Var}, s.Op, s.Value)
+			return
+		}
 		target := e.varName(s.Var)
 		if s.Var == e.receiver && s.Var.Mode == "&" {
 			target = "(*self)"
@@ -152,7 +157,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 			e.line("{ let %s = %s; %s%s.%s = %s; }", rhs, value, code, base, ident(s.Target.Field.Name), rhs)
 			return
 		}
-		if indexedPlace(s.Target) {
+		if indexedPlace(s.Target) || globalBase(s.Target) != nil {
 			e.indexedAssign(s.Target, s.Op, s.Value)
 			return
 		}
@@ -347,7 +352,7 @@ func (e *emitter) destructure(s *ir.Destructure) {
 	}
 	promote := false
 	for i, v := range s.Vars {
-		if v.Name != "_" && (v.Type != types[i] || e.storageNames[v] != "" && e.captureNames[v] == "") {
+		if v.Name != "_" && (v.Global != nil || v.Type != types[i] || e.storageNames[v] != "" && e.captureNames[v] == "") {
 			promote = true
 		}
 	}
@@ -375,7 +380,7 @@ func (e *emitter) destructure(s *ir.Destructure) {
 		if n := e.storageNames[v]; n != "" && e.captureNames[v] == "" {
 			e.line("%s.0 = ::std::option::Option::Some(%s);", n, value)
 		} else {
-			e.line("%s = %s;", e.varName(v), value)
+			e.line("%s = %s;", e.place(&ir.VarRef{Var: v}), value)
 		}
 	}
 }

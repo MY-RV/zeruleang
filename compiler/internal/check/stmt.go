@@ -151,7 +151,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		}
 		if s.Type == nil && !s.Fixed && s.Name != "_" && val.Type() != ir.Invalid {
 			if id, ok := unparen(s.Value).(*syntax.Ident); ok && id.Name != s.Name {
-				if src := c.lookup(id.Name); src != nil && (!src.v.Param || src.v.Mode == "*") && src.v.Type.Kind() != ir.KEnum && !(ir.IsPrimitive(src.v.Type) && !ir.IsText(src.v.Type)) {
+				if src := c.lookup(id.Name); src != nil && src.v.Global == nil && (!src.v.Param || src.v.Mode == "*") && src.v.Type.Kind() != ir.KEnum && !(ir.IsPrimitive(src.v.Type) && !ir.IsText(src.v.Type)) {
 					c.warnf(s.Pos, "%s solo renombra %s; usa %s directamente", s.Name, id.Name, id.Name)
 				}
 			}
@@ -563,6 +563,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		c.use(vi, id.Pos)
 	}
 	if op == "=" {
+		c.globalAccess(vi, id.Pos)
 		c.releaseReturnedViews(vi.v, "")
 	}
 	c.capture(vi.v, "&")
@@ -587,10 +588,16 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	if op == "=" {
 		val = c.keepReturnedView(vi.v, val, s.Value.ExprPos())
 		view, _ := c.viewOf(val)
-		if !vi.v.IsView && view != nil && !view.Mutable && !vi.v.Param {
+		if vi.v.Global == nil && !vi.v.IsView && view != nil && !view.Mutable && !vi.v.Param {
 			vi.v.InitiallyOwned, vi.v.MixedView = true, true
 		}
-		if vi.v.InitiallyOwned {
+		if vi.v.Global != nil && view != nil {
+			if !ir.IsCloneable(t) {
+				c.errf(s.Value.ExprPos(), "la variable del módulo necesita un valor propio; no se puede copiar %s", t)
+			} else {
+				val = &ir.Clone{X: val}
+			}
+		} else if vi.v.InitiallyOwned {
 			if c.bindView(vi.v, val, s.Value.ExprPos()) {
 				val = &ir.ViewValue{X: val, Mixed: view.Mixed}
 			} else {
@@ -1042,6 +1049,7 @@ func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 		} else if c.borrowed(vi.v) {
 			c.errf(n.Pos, "%s tiene un préstamo activo; modifica después", n.Text)
 		}
+		c.globalAccess(vi, n.Pos)
 		c.checkLoans(vi.v, "", "&", n.Pos)
 		c.assignable(&ir.Const{T: tup.Elems[i]}, vi.v.Type, n.Pos)
 		c.recordLocalCleanup(vi.v, n.Pos, false)

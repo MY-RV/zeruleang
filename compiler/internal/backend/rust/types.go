@@ -210,6 +210,9 @@ func (e *emitter) paramType(v *ir.Var) string {
 }
 
 func (e *emitter) varName(v *ir.Var) string {
+	if v.Global != nil {
+		return e.globalPlace(v.Global, false)
+	}
 	if name, ok := e.captureNames[v]; ok {
 		return name
 	}

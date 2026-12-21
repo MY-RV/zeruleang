@@ -81,6 +81,8 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		c.unsafeUses = unsafeUses
 		c.waitedTaskParams = waitedTaskParams
 		references.owners[m] = c
+		c.globals = map[string]*varInfo{}
+		c.globalUses = map[globalSite]*unsafeFrame{}
 		c.constants = map[string]*ir.Constant{}
 		c.constantDecls = constantDecls
 		c.interfaces = map[string]*ir.Interface{}
@@ -190,6 +192,22 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			c.constants[d.Name], declarations[file][d.Name] = v, v
 			constantDecls[v] = &constantInfo{owner: c, syntax: d}
 		}
+		for _, d := range file.Globals {
+			_, primitive := ir.Lookup(d.Name)
+			if primitive || prelude[d.Name] || d.Name == "this" || declarations[file][d.Name] != nil {
+				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+				continue
+			}
+			vis := visibility(d.Vis, "loc")
+			if vis == "prv" {
+				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+			}
+			g := &ir.Global{Module: m, Vis: vis}
+			g.Var = &ir.Var{Name: d.Name, Type: ir.Invalid, Global: g}
+			c.globals[d.Name] = &varInfo{v: g.Var, pos: d.Pos}
+			declarations[file][d.Name] = g
+			m.Globals = append(m.Globals, g)
+		}
 		for _, d := range file.Funcs {
 			if d.Receiver != "" {
 				continue
@@ -263,6 +281,8 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 				switch d := d.(type) {
 				case *ir.Constant:
 					c.constants[name.Alias] = d
+				case *ir.Global:
+					c.globals[name.Alias] = &varInfo{v: d.Var, pos: name.Pos}
 				case *ir.Interface:
 					c.interfaces[name.Alias] = d
 				case *ir.GroupDecl:
@@ -628,9 +648,23 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		entry.errf(funcDecls[main].Pos, "main() no se marca unsafe: el programa arranca ahí")
 	}
 	for _, file := range files {
+		c := cs[file]
 		for _, d := range file.Constants {
-			if constant := cs[file].constants[d.Name]; constant != nil {
-				cs[file].resolveConstant(constant)
+			if constant := c.constants[d.Name]; constant != nil {
+				c.resolveConstant(constant)
+			}
+		}
+		for _, d := range file.Globals {
+			if g := c.globals[d.Name]; g != nil && g.v.Global.Value == nil {
+				c.resolveGlobal(g.v.Global, d)
+			}
+		}
+	}
+	for _, file := range files {
+		c := cs[file]
+		for _, info := range c.globals {
+			if info.v.Global.Module != c.module {
+				c.typeVisible(info.v.Type, info.pos)
 			}
 		}
 	}
@@ -752,6 +786,12 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			}
 		}
 		c.taskWarnings(c.module.Funcs)
+	}
+	if localSources != nil && slices.ContainsFunc(prog.Modules, func(m *ir.Module) bool { return len(m.Globals) > 0 }) {
+		shared := localSources.sharedGlobals(prog)
+		for _, file := range files {
+			cs[file].checkGlobals(shared)
+		}
 	}
 	for _, file := range files {
 		cs[file].checkSharedWaits(blockingWaits)

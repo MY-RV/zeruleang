@@ -50,6 +50,7 @@ type plan struct {
 	checkedClones      map[*ir.Func]*ir.Func
 
 	// Representación de valores y hechos recogidos en los cuerpos.
+	globalTypes   map[ir.Type]bool
 	sharedStructs map[*ir.Struct]bool
 	sharedParams  map[*ir.TypeParam]bool
 	lentParams    map[*ir.TypeParam]bool
@@ -149,6 +150,14 @@ func (e *plan) planNames(p *ir.Program) {
 		names[e.runtime] = true
 		names["zr_main"] = true
 		e.renameRuntimeSymbols(p)
+	}
+	for _, m := range p.Modules {
+		for _, g := range m.Globals {
+			if e.declNames == nil {
+				e.declNames = map[ir.Declaration]string{}
+			}
+			e.declNames[g] = e.reserved.fresh("global")
+		}
 	}
 	e.structNames = map[*ir.Struct]string{}
 	for _, st := range p.Structs {

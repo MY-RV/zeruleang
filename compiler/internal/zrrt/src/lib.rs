@@ -6,6 +6,7 @@
 
 pub mod atomic;
 pub mod buffer;
+pub mod global;
 pub mod lock;
 pub mod owner;
 pub mod pointer;

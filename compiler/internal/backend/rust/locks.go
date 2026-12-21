@@ -174,6 +174,12 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 			if covered {
 				continue
 			}
+			if g := a.Global(); g != nil {
+				key := e.fresh("key")
+				e.line("let %s = %s.__zr_key(|| crate::zr_rt::Shared::new(()));", key, e.qualified(g))
+				targets = append(targets, lockTarget{a, "&(**" + key + ".inner)", e.fresh("held")})
+				continue
+			}
 			// Retain the key even when the body moves the source key to a task.
 			key := &ir.Var{Name: e.fresh("key"), Type: a.Key.Type()}
 			e.line("let %s = (%s).clone();", key.Name, e.expr(a.Key, natural))
@@ -219,6 +225,11 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 		old := e.sharedLocks
 		e.sharedLocks = append([]sharedGuard{}, old...)
 		for _, t := range targets {
+			if t.access.Global() != nil {
+				// El permiso sobre () se suelta al salir del bloque. Los
+				// préstamos del valor solo duran mientras se esté usando.
+				continue
+			}
 			held := t.held
 			if len(targets) > 1 {
 				held += ".unwrap()"

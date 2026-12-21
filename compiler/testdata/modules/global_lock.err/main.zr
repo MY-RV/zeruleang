@@ -1,0 +1,16 @@
+import { cuenta as n, cuenta as alias, sumar } from "./counter"
+struct Dato { campo: i32 }
+dato := Dato { campo: 1 }
+main() {
+  tarea := thread sumar()
+  tarea.wait()
+  stdo.line(n) // ERROR: usa lock @n
+  lock (@n, @alias) {} // ERROR: lock repite una pieza
+  lock @n { stdo.line(stdi.line()) } // ERROR: dentro de lock nada puede esperar
+  lock n {} // ERROR: todavía no: lock de un valor suelto
+  local := 1
+  lock local {} // ERROR: todavía no: lock de un valor suelto
+  lock @local {} // ERROR: todavía no: lock de esta dirección
+  lock @dato.campo {} // ERROR: todavía no: lock de esta dirección
+  lock @n as {token} {} // ERROR: todavía no: extraer el token o la llave
+}

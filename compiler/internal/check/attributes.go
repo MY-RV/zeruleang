@@ -30,6 +30,9 @@ func (c *checker) checkFileAttrs(file *syntax.File) map[*syntax.StructDecl]ir.St
 	for _, d := range file.Constants {
 		c.checkAttrs(d.Attrs, false)
 	}
+	for _, d := range file.Globals {
+		c.checkAttrs(d.Attrs, false)
+	}
 	for _, d := range file.Imports {
 		c.checkAttrs(d.Attrs, false)
 	}

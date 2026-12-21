@@ -7,6 +7,28 @@ import (
 	"github.com/my-rv/zeruleang/internal/ir"
 )
 
+func globalBase(x ir.Expr) *ir.Global {
+	switch x := x.(type) {
+	case *ir.VarRef:
+		return x.Var.Global
+	case *ir.FieldRef:
+		return globalBase(x.X)
+	case *ir.Index:
+		return globalBase(x.X)
+	case *ir.Unwrap:
+		return globalBase(x.X)
+	}
+	return nil
+}
+
+func (e *emitter) globalPlace(g *ir.Global, mutable bool) string {
+	method := "__zr_read"
+	if mutable {
+		method = "__zr_write"
+	}
+	return "(*" + e.qualified(g) + "." + method + "())"
+}
+
 func (e *emitter) readPlace(x ir.Expr) string { return e.placeMode(x, false) }
 func (e *emitter) place(x ir.Expr) string     { return e.placeMode(x, true) }
 
@@ -20,6 +42,9 @@ func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 	case *ir.SharedAccess:
 		return e.sharedPlace(x, mutable)
 	case *ir.VarRef:
+		if x.Var.Global != nil {
+			return e.globalPlace(x.Var.Global, mutable)
+		}
 		if x.Var.InitiallyOwned && mutable {
 			return "(*(" + e.varName(x.Var) + ").as_mut().err().unwrap())"
 		}
@@ -31,6 +56,9 @@ func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 		method := "as_ref"
 		if mutable {
 			method = "as_mut"
+		}
+		if globalBase(x.X) != nil {
+			return "(" + e.placeMode(x.X, mutable) + ")." + method + "().unwrap()"
 		}
 		return "(" + e.expr(x.X, natural) + ")." + method + "().unwrap()"
 	case *ir.FieldRef:
@@ -67,7 +95,12 @@ func (e *emitter) stagePlace(x ir.Expr) string {
 		idx := e.temp()
 		e.line("let %s = (%s) as usize;", idx, e.expr(index.At, natural))
 		place := "(" + base + ")[" + idx + "]"
-		e.line("let _ = &(%s);", place)
+		if globalBase(index) != nil {
+			// El préstamo de comprobación no debe llegar a la escritura.
+			e.line("{ let _ = &(%s); }", place)
+		} else {
+			e.line("let _ = &(%s);", place)
+		}
 		return place
 	}
 	return e.place(x)
@@ -86,7 +119,11 @@ func (e *emitter) placeCode(x ir.Expr) (string, string) {
 		idx := e.temp()
 		code += "let " + idx + " = (" + e.expr(index.At, natural) + ") as usize; "
 		place := "(" + base + ")[" + idx + "]"
-		code += "let _ = &(" + place + "); "
+		if globalBase(index) != nil {
+			code += "{ let _ = &(" + place + "); } "
+		} else {
+			code += "let _ = &(" + place + "); "
+		}
 		return code, place
 	}
 	return "", e.place(x)

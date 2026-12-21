@@ -1,0 +1,5 @@
+base! := 2
+pub n := base * 3
+itn etiqueta: text = "inicio"
+pub sumar() { n += 1 }
+pub leer(): i32 => n

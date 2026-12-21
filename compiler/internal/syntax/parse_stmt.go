@@ -300,7 +300,7 @@ func (ps *parser) switchExpr() *SwitchExpr {
 			ps.next()
 			b.Else = true
 		} else {
-			if ps.typedBranch() {
+			if ps.typedNameBefore(ARROW) {
 				*ps.errs = append(*ps.errs, Error{Pos: b.Pos, Msg: "la rama de tipo conserva el nombre del valor; quita el nombre y los dos puntos"})
 				ps.next()
 				ps.next()

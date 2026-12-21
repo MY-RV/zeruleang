@@ -218,6 +218,11 @@ func (ps *parser) file() *File {
 				f.Constants = append(f.Constants, &ConstDecl{Pos: t.Pos, Name: t.Text, Vis: vis, Value: ps.expr(), Attrs: attrs})
 				return
 			}
+			// El = distingue una variable tipada de un método asociado Tipo:nombre(…).
+			if ps.at(IDENT) && (ps.peek(1) == DEFINE || ps.typedNameBefore(ASSIGN)) {
+				f.Globals = append(f.Globals, &GlobalDecl{DeclStmt: ps.decl(), Vis: vis, Attrs: attrs})
+				return
+			}
 			if len(attrs) > 0 {
 				switch ps.tok().Kind {
 				case IDENT, LSS, AND, MUL:

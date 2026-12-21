@@ -1,0 +1,17 @@
+compartida := 1
+soloMain := 5
+
+aumentar() { unsafe { compartida += 1 } }
+lista(): bool => unsafe { return compartida == 2 }
+
+main() {
+  t := thread aumentar()
+  t.wait()
+  condicion := () => lista()
+  espera := Async:until(condicion)
+  espera.wait()
+  soloMain += 2
+  unsafe({ level: "structured" }) { stdo.line(compartida) }
+  unsafe({ level: "unstructured" }) { compartida += 1 } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "unstructured"
+  unsafe { stdo.line(soloMain) } // WARNING: bloque unsafe innecesario
+}

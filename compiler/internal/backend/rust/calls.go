@@ -81,6 +81,9 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		return "&(" + code + ")"
 	}
 	if (p.Generic || p.AddressParam) && p.Mode != "*" {
+		if p.Mode == "&" && globalBase(x) != nil {
+			return "&mut " + e.place(x)
+		}
 		if call, ok := x.(*ir.Invoke); ok && call.T.LendsCapture {
 			return e.expr(call, viewStorage)
 		}

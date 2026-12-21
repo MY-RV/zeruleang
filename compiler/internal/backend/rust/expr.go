@@ -498,6 +498,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.valueAdapt(e.textBuild(code, x.Type()), x.Type(), c)
 	case *ir.VarRef:
+		if g := x.Var.Global; g != nil && ir.IsCopy(x.Type()) && ir.IsPrimitive(x.Type()) {
+			return e.qualified(g) + ".__zr_copy()"
+		}
 		if x.Var.ViewElement {
 			code := e.varName(x.Var)
 			if c == owned {

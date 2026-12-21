@@ -337,7 +337,7 @@ func (ps *parser) compoundTypeKey() (result *TypeExpr) {
 	return t
 }
 
-func (ps *parser) typedBranch() (ok bool) {
+func (ps *parser) typedNameBefore(next Kind) (ok bool) {
 	if !ps.at(IDENT) || ps.peek(1) != COLON {
 		return false
 	}
@@ -356,7 +356,7 @@ func (ps *parser) typedBranch() (ok bool) {
 	trial.next()
 	trial.next()
 	trial.typeExpr()
-	return len(errs) == 0 && trial.at(ARROW)
+	return len(errs) == 0 && trial.at(next)
 }
 
 func (ps *parser) takeVariadic() bool {

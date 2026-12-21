@@ -76,7 +76,7 @@ func (c *checker) refCall(call *syntax.Call) ir.Expr {
 			c.errf(call.Pos, "ref no puede compartir un préstamo; crea clone antes de compartir")
 			return bad
 		}
-		if vi == nil || c.scope.vars[v.Var.Name] != vi {
+		if vi == nil || vi.v != v.Var || c.scope.vars[v.Var.Name] != vi {
 			c.errf(call.Pos, "todavía no: convertir en ref un dueño de otro scope; crea ref antes de entrar al bloque")
 			return bad
 		}

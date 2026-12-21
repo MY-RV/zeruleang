@@ -1,0 +1,27 @@
+import { n as total, etiqueta, sumar, leer } from "./values"
+
+struct Recurso { valor: i32 }
+Recurso.[dispose]() { stdo.line("soltado") }
+recurso := Recurso { valor: 10 }
+n: i32 = 10
+numeros := [2, 3]
+struct Punto { x: i32 }
+punto := Punto { x: 1 }
+interface Lectura { leerX(): i32 }
+Punto.leerX(): i32 => x
+origen: Lectura = Punto { x: 9 }
+
+main() {
+  stdo.line(origen.leerX())
+  stdo.line(recurso.valor)
+  stdo.line(total)
+  total = total + n
+  sumar()
+  stdo.line(leer())
+  numeros[0] = total
+  punto.x += numeros[0]
+  stdo.line(punto.x)
+  anterior := etiqueta
+  etiqueta = "fin"
+  stdo.line("{anterior} {etiqueta}")
+}

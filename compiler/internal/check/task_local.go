@@ -430,6 +430,11 @@ func newTaskLocalSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.Fu
 			return true
 		})
 	}
+	for _, m := range prog.Modules {
+		for _, g := range m.Globals {
+			s.bindings[g.Var] = []taskLocalBinding{{value: g.Value}}
+		}
+	}
 	for _, f := range prog.Funcs {
 		scan(f.Body, f, false, nil)
 		s.ends[f] = taskLocalSite{fn: f, order: order + 1}
@@ -860,7 +865,7 @@ func (s *taskLocalSources) trace(expr ir.Expr, at, path []string, call *taskLoca
 				return found
 			}
 		}
-	case *ir.FuncRef:
+	case *ir.Address, *ir.FuncRef:
 		if selectOrigin != nil && len(at) == 0 {
 			return selectOrigin(x, call)
 		}

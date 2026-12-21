@@ -60,6 +60,23 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 
 	var accesses []*ir.SharedAccess
 	for _, target := range targets {
+		// La cabecera toma la identidad del lugar sin leer su valor.
+		if addr, ok := unparen(target).(*syntax.AddressExpr); ok {
+			if id, ok := unparen(addr.X).(*syntax.Ident); ok {
+				if vi := c.lookup(id.Name); vi != nil && vi.v.Global != nil {
+					accesses = append(accesses, &ir.SharedAccess{Key: &ir.VarRef{Var: vi.v}, T: vi.v.Type, Line: id.Pos.Line, Col: id.Pos.Col})
+					continue
+				}
+			}
+			c.errf(addr.Pos, "todavía no: lock de esta dirección; usa @nombre de una variable del módulo")
+			continue
+		}
+		if id, ok := unparen(target).(*syntax.Ident); ok {
+			if vi := c.lookup(id.Name); vi != nil && vi.v.Global != nil {
+				c.errf(id.Pos, "todavía no: lock de un valor suelto; usa lock @%s", id.Name)
+				continue
+			}
+		}
 		x := c.expr(target, ir.Invalid)
 		a := sharedAccessOf(x)
 		if _, ok := x.Type().(*ir.Ref); ok {
@@ -69,7 +86,7 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 			if x.Type().Kind() == ir.KTuple {
 				c.errf(target.ExprPos(), "lock necesita una tupla literal; escribe las piezas dentro de lock")
 			} else {
-				c.errf(target.ExprPos(), "lock necesita una llave ref o una pieza compartida; usa ref(x)")
+				c.errf(target.ExprPos(), "todavía no: lock de un valor suelto; usa una llave ref o @nombre de una variable del módulo")
 			}
 			continue
 		}

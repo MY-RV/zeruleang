@@ -65,7 +65,20 @@ type Func struct {
 	Body                 *Block
 }
 
+// Una declaración y un solo lugar, también al importarla con otro nombre.
+type Global struct {
+	Var    *Var
+	Module *Module
+	Vis    string
+	Value  Expr
+}
+
+func (g *Global) DeclName() string    { return g.Var.Name }
+func (g *Global) DeclModule() *Module { return g.Module }
+func (g *Global) Visibility() string  { return g.Vis }
+
 type Var struct {
+	Global          *Global
 	AddressParam    bool // la función necesita la dirección del valor, no solo su vista
 	CloneCallback   bool // preserve Clone when erasing this callable's concrete type
 	DeferredTake    bool // un defer toma el valor vivo al salir
@@ -112,6 +125,7 @@ type Module struct {
 
 	Interfaces []*Interface
 	Unions     []*Union
+	Globals    []*Global
 	Defaults   []*Func
 	Enums      []*Enum
 	Path       string

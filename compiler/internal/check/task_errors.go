@@ -74,9 +74,15 @@ func (s *taskLocalSources) callRaise(fn *ir.Func, frame *taskLocalCall, find tas
 }
 
 func (s *taskLocalSources) cleanupRaise(body *ir.Block, call *taskLocalCall, find taskLocalOrigin) *taskLocal {
+	return s.cleanupTargets(body, call, func(fn *ir.Func) *taskLocal {
+		return s.callRaise(fn, call, find)
+	})
+}
+
+func (s *taskLocalSources) cleanupTargets(body *ir.Block, call *taskLocalCall, visit func(*ir.Func) *taskLocal) *taskLocal {
 	for _, site := range s.cleanups[body] {
 		if site.fn != nil {
-			if found := s.callRaise(site.fn, call, find); found != nil {
+			if found := visit(site.fn); found != nil {
 				return found
 			}
 			continue
@@ -93,14 +99,14 @@ func (s *taskLocalSources) cleanupRaise(body *ir.Block, call *taskLocalCall, fin
 			}
 			typ = ir.Substitute(typ, sub)
 		}
-		if found := s.erasedCleanupRaise(typ, call, find, map[ir.Type]bool{}); found != nil {
+		if found := s.erasedCleanups(typ, visit, map[ir.Type]bool{}); found != nil {
 			return found
 		}
 	}
 	return nil
 }
 
-func (s *taskLocalSources) erasedCleanupRaise(typ ir.Type, call *taskLocalCall, find taskLocalOrigin, seen map[ir.Type]bool) *taskLocal {
+func (s *taskLocalSources) erasedCleanups(typ ir.Type, visit func(*ir.Func) *taskLocal, seen map[ir.Type]bool) *taskLocal {
 	if typ == nil || seen[typ] {
 		return nil
 	}
@@ -110,13 +116,13 @@ func (s *taskLocalSources) erasedCleanupRaise(typ ir.Type, call *taskLocalCall, 
 	probe.recordCleanup(typ, syntax.Pos{})
 	for site := range probe.autoCleanups {
 		if site.fn != nil {
-			if found := s.callRaise(site.fn, call, find); found != nil {
+			if found := visit(site.fn); found != nil {
 				return found
 			}
 			continue
 		}
 		for _, concrete := range s.cleanupTypes[site.erased] {
-			if found := s.erasedCleanupRaise(concrete, call, find, seen); found != nil {
+			if found := s.erasedCleanups(concrete, visit, seen); found != nil {
 				return found
 			}
 		}

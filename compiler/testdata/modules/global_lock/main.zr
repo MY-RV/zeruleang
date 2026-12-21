@@ -1,0 +1,21 @@
+import { cuenta as n, cuenta as alias, otra, sumar } from "./counter"
+
+main() {
+  primero := thread sumar()
+  segundo := async lock (@n, @otra) {
+    n += 10
+    otra += 5
+  }
+  primero.wait()
+  segundo.wait()
+  total, err := lock(@n, @otra): i32 { return n + otra }
+  if err != nil { raise err }
+  stdo.line(total)
+  {
+    lock @n {
+      n += 1
+      raise "falló el cuerpo"
+    }
+  } rescue(e) {}
+  lock @n { stdo.line(alias) }
+}

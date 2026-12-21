@@ -183,6 +183,7 @@ func (e *plan) scan(p *ir.Program) {
 		case *ir.SharedAccess:
 			expr(x.Key)
 		case *ir.Lock:
+			e.usesRefs, e.usesRuntime = true, true
 			for _, access := range x.Accesses {
 				expr(access)
 			}
@@ -647,6 +648,15 @@ func (e *plan) scan(p *ir.Program) {
 			expr(s.Arg)
 		}
 	}
+	// Los tipos guardados en un static deben ser Sync aun sin tareas.
+	for _, m := range p.Modules {
+		for _, g := range m.Globals {
+			e.needsZrrt = true
+			variable(g.Var)
+			expr(g.Value)
+		}
+	}
+	e.globalTypes = maps.Clone(seen)
 	for _, i := range p.Interfaces {
 		if i != e.errorInterface || len(i.Implementors) != 0 {
 			typ(i)
