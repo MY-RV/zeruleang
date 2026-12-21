@@ -6,6 +6,7 @@ type LockExpr struct {
 	X       Expr
 	Options Expr
 	As      *LockBindings
+	Active  *Token
 	Type    *TypeExpr
 	Body    *Block
 }

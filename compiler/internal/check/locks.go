@@ -15,7 +15,7 @@ type lockScope struct {
 	tokens                []loan
 }
 
-func (c *checker) inLock() bool { return c.activeLock != nil }
+func (c *checker) inLock() bool { return c.activeLock != nil || c.st.hasManual() }
 
 func (c *checker) enterLockRescue() func() {
 	frame := c.activeLock
@@ -49,7 +49,7 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 		seen := map[string]bool{}
 		for _, name := range s.As.Names {
 			switch {
-			case name.Text != "token" && name.Text != "key":
+			case name.Text != "token" && name.Text != "key" && name.Text != "release":
 				c.errf(name.Pos, "campo desconocido %s en as de lock", name.Text)
 			case seen[name.Text]:
 				c.errf(name.Pos, "campo %s repetido", name.Text)
@@ -113,9 +113,17 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 	c.push()
 	defer c.pop()
 	frame.scope, c.activeLock = c.scope, frame
+	if name := s.Active; name != nil {
+		out.Active = c.declare(name.Text, name.Pos, ir.ActiveLock, true)
+		frame.tokens = append(frame.tokens, loan{v: out.Active})
+		c.st.tokenLoans[out.Active] = frame.tokens
+		c.st.viewLoans[out.Active] = append([]loan(nil), c.loans[frame.loans:]...)
+	}
 	if s.As != nil {
 		for _, name := range s.As.Names {
-			if name.Text == "key" {
+			if name.Text == "release" {
+				out.Active = c.declare("release", name.Pos, ir.ActiveLock, true)
+			} else if name.Text == "key" {
 				out.Key = c.declare("key", name.Pos, ir.LockKey, true)
 				c.st.viewLoans[out.Key] = append([]loan(nil), c.loans[frame.loans:]...)
 			} else {
@@ -180,6 +188,25 @@ func (c *checker) setWritable(targets []*ir.LockTarget, mode string) {
 func (c *checker) checkLockWaits(blockingWaits func(any) bool) {
 	for _, fn := range append(append([]*ir.Func{}, c.module.Funcs...), c.module.Defaults...) {
 		ir.Walk(fn.Body, func(node any) bool {
+			if b, ok := node.(*ir.Block); ok {
+				for _, s := range b.Stmts {
+					if r := b.Manual[s]; r != nil {
+						var check any = s
+						switch v := s.(type) {
+						case *ir.If:
+							check = v.Cond
+						case *ir.Block:
+							continue
+						}
+						if blockingWaits(check) {
+							c.errf(syntax.Pos{Line: r.Line, Col: r.Col}, "con un permiso manual nada puede esperar; llama a release primero")
+						}
+					}
+				}
+			}
+			if m, ok := node.(*ir.ManualLock); ok && m.Options.Until != nil {
+				c.checkLockCondition(m.Options.Until, blockingWaits)
+			}
 			if l, ok := node.(*ir.Lock); ok {
 				pos := syntax.Pos{Line: l.Line, Col: l.Col}
 				if u := l.Options.Until; u != nil {

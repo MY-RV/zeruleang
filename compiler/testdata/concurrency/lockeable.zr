@@ -1,0 +1,34 @@
+struct Cuentas: Lockeable { a: i32, b: i32 }
+
+pub Cuentas.[lock](opciones: LockOptions): Result<ActiveLock> {
+  llaves := Lock:keys(@this.a, @this.b)
+  return llaves.lock(opciones)
+}
+
+struct Caja { dato: Ref<i32> }
+
+pub Caja.[lock](opciones: LockOptions): Result<ActiveLock> {
+  return Lock:keys(this.dato.write).lock(opciones)
+}
+
+probar(x: Lockeable) {
+  err := lock x { stdo.line("interfaz") }
+  if err != nil { raise err }
+}
+
+main() {
+  x := Cuentas { a: 4, b: 5 }
+  x.b += 1
+  probar(x)
+  r := ref 1
+  probar(r.read)
+  k := Lock:keys(r.write)
+  probar(k)
+  caja := Caja { dato: clone r }
+  _ := lock caja {
+    intento := lock(r.read, { entry: "immediate" }) { stdo.line("no entra") }
+    stdo.line(intento != nil)
+  }
+  _ := lock x { x.a += x.b }
+  stdo.line(x.a)
+}

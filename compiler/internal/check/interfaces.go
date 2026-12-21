@@ -66,6 +66,23 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 		}
 		return false
 	}
+	if i.Name == "Lockeable" || i.LockArg != nil {
+		if st == ir.LockType && i.LockArg == nil {
+			i.LockKeys = true
+			return true
+		}
+		if ir.HandleName(st) == "RefLock" {
+			arg := st.(*ir.Struct).Args[0]
+			if i.LockArg == nil || i.LockArg == arg {
+				if arg.Kind() == ir.KExclusive {
+					i.LockWrite = true
+				} else {
+					i.LockRead = true
+				}
+				return true
+			}
+		}
+	}
 	key := conformanceKey{st, i}
 	if c.conformanceActive == nil {
 		c.conformanceActive = map[conformanceKey]bool{}
@@ -146,7 +163,7 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 		}
 		rank := map[string]int{"prv": -1, "loc": 0, "itn": 1, "pub": 2}
 		minimum := i.Vis
-		if i.Explicit {
+		if i.Explicit && i.LockArg == nil {
 			minimum = "loc"
 		}
 		if rank[got.Vis] < rank[minimum] {

@@ -16,6 +16,11 @@ func containsToken(t ir.Type) bool {
 func (c *checker) tokenOrigins(x ir.Expr) []loan {
 	var origins []loan
 	ir.Walk(x, func(n any) bool {
+		if field, ok := n.(*ir.ActiveField); ok && field.Name == "token" {
+			if v := root(field.X); v != nil {
+				origins = append(origins, c.st.tokenLoans[v]...)
+			}
+		}
 		if ref, ok := n.(*ir.VarRef); ok && ir.IsLockToken(ref.Var.Type) {
 			ls := c.st.tokenLoans[ref.Var]
 			if ref.Var.Param {
@@ -62,7 +67,9 @@ func (c *checker) checkCapturedToken(x ir.Expr, p syntax.Pos) {
 	for _, a := range c.closureValues(x) {
 		for _, cap := range a.Captures {
 			if ir.IsLockToken(cap.Var.Type) {
-				c.checkToken(x, c.tokenOrigins(cap.Value), nil, p)
+				origins := c.tokenOrigins(cap.Value)
+				c.liveToken(origins, p)
+				c.checkToken(x, origins, nil, p)
 			}
 		}
 	}
@@ -87,7 +94,13 @@ func (c *checker) checkTokenArgs(args []ir.Expr, params []*ir.Var, p syntax.Pos)
 // El dato prestado es el .v de la cabecera, no la manija. Reentrar con
 // un parámetro también asocia el permiso nuevo con el token recibido.
 func (c *checker) checkToken(use ir.Expr, origins []loan, targets []*ir.LockTarget, p syntax.Pos) {
-	for f := c.activeLock; f != nil; f = f.parent {
+	frames := c.activeLock
+	for v, a := range c.st.manual {
+		if a.status == held {
+			frames = &lockScope{parent: frames, targets: a.targets, tokens: c.st.tokenLoans[v]}
+		}
+	}
+	for f := frames; f != nil; f = f.parent {
 		if !slices.ContainsFunc(origins, func(l loan) bool { return slices.Contains(f.tokens, l) }) {
 			continue
 		}

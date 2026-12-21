@@ -3,6 +3,7 @@
 package ir
 
 type Block struct {
+	Manual   map[Stmt]*ManualRegion
 	Diverges bool // todos los caminos salen del bloque
 	Label    string
 	Rescue   *Rescue

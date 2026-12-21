@@ -1,0 +1,40 @@
+perder(r: Ref<i32>) {
+  a, err := Lock:keys(r.write).lock() // WARNING: puede quedar tomado
+  if err != nil { return }
+  if r.write.v == 0 { a.release() }
+}
+
+cortar() { raise "corte" }
+saltar(r: Ref<i32>) {
+  a, err := Lock:keys(r.write).lock()
+  if err != nil { return }
+  cortar()
+  a.release()
+}
+
+probar(r: Ref<i32>) {
+  otro := clone r
+  intento := thread {
+    err := lock(otro.read, { entry: "immediate" }) { stdo.line("no entra") }
+    return err != nil
+  }
+  ocupado, err := intento.wait()
+  if err != nil { raise err }
+  stdo.line(ocupado)
+  stdo.line(Lock:keys(r.read).anyPoisoned())
+}
+
+main() {
+  x := ref 1
+  y := ref 2
+  copiaX := clone x
+  copiaY := clone y
+  primero := thread perder(copiaX)
+  fin := primero.wait()
+  if fin != nil { raise fin }
+  probar(x)
+  segundo := thread saltar(copiaY)
+  fallo := segundo.wait()
+  if fallo == nil { raise "faltó el fallo" }
+  probar(y)
+}

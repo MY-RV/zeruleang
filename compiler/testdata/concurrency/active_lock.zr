@@ -1,0 +1,23 @@
+sumar(r: Ref<i32>, t: @LockToken) {
+  _ := lock(r.write, { token: t }) { r.write.v += 4 }
+}
+main() {
+  r := ref 1
+  llaves := Lock:keys(r.write:{v})
+  a, err := llaves.lock()
+  if err != nil { raise err }
+  v += 2
+  stdo.line(r.write.v)
+  sumar(r, a.token)
+  stdo.line(a.key.anyPoisoned())
+  otro, fallo := llaves.lock({ entry: "immediate" })
+  if fallo == nil { otro.release() }
+  stdo.line(fallo != nil)
+  a.release()
+  a.release()
+  b, e := llaves.lock()
+  if e == nil {
+    stdo.line(v)
+    b.release()
+  }
+}

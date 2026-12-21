@@ -66,7 +66,15 @@ func (c *checker) blockWithUnsafe(b *syntax.Block, frame *unsafeFrame) *ir.Block
 				}
 			}
 		}
+		region := c.manualRegion(s)
 		st := c.stmt(s)
+		if region != nil && st != nil {
+			if out.Manual == nil {
+				out.Manual = map[ir.Stmt]*ir.ManualRegion{}
+			}
+			out.Manual[st] = region
+		}
+
 		if st != nil {
 			out.Stmts = append(out.Stmts, st)
 		}
@@ -88,6 +96,7 @@ func (c *checker) blockWithUnsafe(b *syntax.Block, frame *unsafeFrame) *ir.Block
 		c.scope = bodyScope
 		c.st = merge(normal, c.st)
 	}
+	c.closeActive(out.Label)
 	out.Diverges = c.st.dead
 	return out
 }
@@ -178,6 +187,11 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			t = ir.Invalid
 		}
 
+		if m, ok := val.(*ir.ManualLock); ok && s.Name == "_" {
+			v := c.declare(s.Name, s.Pos, t, s.Fixed)
+			c.bindActive(m, v, nil, &syntax.MultiStmt{Pos: s.Pos, Define: true})
+			return &ir.Let{Var: v, Value: val}
+		}
 		partners := c.pairPartners(val)
 		if _, ok := t.(*ir.Function); ok {
 			if _, ok := val.(*ir.Arrow); !ok {
@@ -226,6 +240,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			return &ir.ExprStmt{X: c.task(task, ir.Invalid)}
 		}
 		if _, ok := s.X.(*syntax.RaiseExpr); ok {
+			c.activeFailure()
 			return &ir.ExprStmt{X: c.expr(s.X, ir.Invalid)}
 		}
 		if e, ok := s.X.(*syntax.CheckedExpr); ok {
@@ -243,6 +258,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			}
 			x := c.expr(call, ir.Invalid)
 			c.recordCleanup(x.Type(), s.Pos)
+			if m, ok := x.(*ir.ManualLock); ok {
+				c.bindActive(m, &ir.Var{Name: "_", Type: m.Type()}, nil, &syntax.MultiStmt{Pos: s.Pos, Define: true})
+			}
 			c.warnIgnoredResult(x, call.Pos)
 			return &ir.ExprStmt{X: x}
 		}
@@ -301,6 +319,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
 			ctx.escaped = true
 		}
+		defer c.warnActiveExit()
 		r := &ir.Return{}
 		if c.arrow != nil && c.fn.Ret == ir.Invalid {
 			if s.Value == nil {
@@ -556,6 +575,10 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	if vi.v.KeyValue && s.Op == syntax.ASSIGN {
 		c.checkKeyValue(vi.v, id.Pos)
 	}
+	if containsActive(vi.v.Type) {
+		c.errf(s.Pos, "no se puede reasignar un ActiveLock")
+		return nil
+	}
 	if ir.IsKeyType(vi.v.Type) {
 		c.errf(id.Pos, "declara otras llaves para cambiar los destinos de %s", vi.v.Name)
 		return nil
@@ -724,13 +747,16 @@ func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
 		}
 	case *syntax.IfStmt:
 		parent := c.blockReturn
+		region := c.manualRegion(e)
 		other := c.ifStmt(e)
 		if e.Label != "" {
 			if expr, ok := other.(*ir.ExprStmt); ok {
 				other = c.flowValueStmt(expr.X, parent, e.Pos)
 			}
 		}
-		if chain, ok := other.(*ir.If); ok {
+		if region != nil && other != nil {
+			out.Else = &ir.Block{Stmts: []ir.Stmt{other}, Manual: map[ir.Stmt]*ir.ManualRegion{other: region}}
+		} else if chain, ok := other.(*ir.If); ok {
 			out.Else = chain
 		} else {
 			out.Else = &ir.Block{Stmts: []ir.Stmt{other}}

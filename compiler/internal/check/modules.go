@@ -34,6 +34,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		files = append(slices.Clone(files), preludeFile)
 	}
 	integer := ir.IntegerList()
+	contracts := &lockContracts{program: prog, byArg: map[ir.Type]*ir.Interface{}}
 	prog.Error = preludeError()
 	prog.Interfaces = append(prog.Interfaces, prog.Error)
 	taskReturns := map[*ir.Func][]ir.Expr{}
@@ -96,6 +97,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		c.constantDecls = constantDecls
 		c.interfaces = map[string]*ir.Interface{}
 		c.errorType = prog.Error
+		c.lockContracts = contracts
 		c.integerList = integer
 		c.unionTypes = unionTypes
 		c.defaultHelpers = map[defaultHelperKey]*ir.Func{}
@@ -339,7 +341,9 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		c := cs[file]
 
 		for _, i := range c.module.Interfaces {
-			c.interfaceSignatures(i, interfaceDecls[i])
+			if d := interfaceDecls[i]; d != nil {
+				c.interfaceSignatures(i, d)
+			}
 		}
 		for _, st := range c.module.Structs {
 			c.typeParams = map[string]*ir.TypeParam{}
@@ -363,6 +367,9 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 					continue
 				}
 				t := c.resolveType(d.Type)
+				if containsActive(t) {
+					c.errf(d.Pos, "ActiveLock y LockOptions no se guardan en campos")
+				}
 				if containsKeys(t) {
 					c.errf(d.Pos, "las llaves de lock no se guardan en campos; pásalas como parámetro")
 				}

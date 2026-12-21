@@ -64,6 +64,14 @@ func TestRefsLockKeys(t *testing.T) {
 	testRefFixtures(t, "concurrency/lock_keys", "concurrency/lock_key_repair", "concurrency/lock_keys_lifetime")
 }
 
+func TestRefsActiveLock(t *testing.T) {
+	testRefFixtures(t, "concurrency/active_lock", "concurrency/active_release", "concurrency/active_flow", "concurrency/active_lost")
+}
+
+func TestRefsCustomLock(t *testing.T) {
+	testRefFixtures(t, "concurrency/lockeable", "concurrency/must_lock", "concurrency/lock_custom_group", "concurrency/lock_custom_poison")
+}
+
 func TestRefsLockTargets(t *testing.T) {
 	testRefFixtures(t, "concurrency/lock_multi", "concurrency/lock_address", "memory/lock_lifetime", "memory/lock_arena")
 }
@@ -101,6 +109,31 @@ func testRefFixtures(t *testing.T, fixtures ...string) {
 				})
 			}
 		}
+	}
+}
+
+func TestRefsManualSynchronous(t *testing.T) {
+	code, err := CompileSource("manual.zr", `main() {
+  t := async {}
+  _ := t.wait()
+  r := ref 0
+  a, err := Lock:keys(r.write).lock()
+  if err != nil { return }
+  { _ := lock(r.write, { token: a.token }) { r.write.v += 1 } } rescue(e) {}
+  a.release()
+  _ := lock r.read { stdo.line(r.read.v) }
+}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, entry, ok := strings.Cut(code, ".__zr_manual_async(")
+	if !ok {
+		t.Fatal("falta la adquisición manual suspendible")
+	}
+	_, body, ok := strings.Cut(entry, ".await")
+	held, after, released := strings.Cut(body, ".__zr_release()")
+	if !ok || !released || !strings.Contains(held, ".__zr_lock_async()") || strings.Contains(held, ".await") || !strings.Contains(after, ".__zr_lock_async().await") {
+		t.Fatal("solo se puede suspender antes de tomar el permiso manual o después de soltarlo")
 	}
 }
 

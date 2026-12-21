@@ -223,6 +223,19 @@ func (e *plan) scan(p *ir.Program) {
 			expr(x.X)
 		case *ir.HandleNew:
 			expr(x.X)
+		case *ir.ActiveField:
+			expr(x.X)
+		case *ir.ManualLock:
+			e.needsZrrt, e.usesHandles, e.usesError = true, true, true
+			expr(x.Keys)
+			expr(x.Options.Forward)
+			expr(x.Options.Token)
+			expr(x.Options.Immediate)
+			expr(x.Options.PoisonedError)
+			if u := x.Options.Until; u != nil {
+				expr(u.Timeout)
+				expr(u.Condition)
+			}
 		case *ir.Poison:
 			expr(x.X)
 		case *ir.LockKeys:
@@ -239,6 +252,7 @@ func (e *plan) scan(p *ir.Program) {
 			}
 		case *ir.Lock:
 			variable(x.Key)
+			variable(x.Active)
 			if u := x.Options.Until; u != nil {
 				expr(u.Timeout)
 				expr(u.Condition)
@@ -637,6 +651,12 @@ func (e *plan) scan(p *ir.Program) {
 		case *ir.Switch:
 			expr(s)
 		case *ir.Block:
+			if len(s.Manual) > 0 {
+				if e.manual == nil {
+					e.manual = map[ir.Stmt]*ir.ManualRegion{}
+				}
+				maps.Copy(e.manual, s.Manual)
+			}
 			for _, action := range plainDeferActions(s, []string{s.Label}) {
 				plainDeferSites[action] = true
 			}

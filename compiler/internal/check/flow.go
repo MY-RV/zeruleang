@@ -19,6 +19,7 @@ type pairLink struct {
 	absent, present *ir.Var
 }
 type flowState struct {
+	manual      map[*ir.Var]activeState
 	optionTexts map[*ir.Var]optionTexts
 	flowLoans
 	unionFields     map[fieldPlace]*ir.Var
@@ -61,6 +62,7 @@ func writableClone[K comparable, V any](src map[K]V) map[K]V {
 
 func (s *flowState) copy() *flowState {
 	n := &flowState{
+		manual:          writableClone(s.manual),
 		optionTexts:     writableClone(s.optionTexts),
 		flowLoans:       s.flowLoans.copy(),
 		unionFields:     maps.Clone(s.unionFields),
@@ -91,6 +93,7 @@ func merge(ss ...*flowState) *flowState {
 		if s.dead {
 			continue
 		}
+		out.mergeActive(s)
 		out.flowLoans.merge(s.flowLoans, out.dead)
 		out.mergeTaskReceipts(s)
 		if len(s.initialization) != 0 && out.initialization == nil {
@@ -263,6 +266,12 @@ func (s *flowState) invalidateFields(v *ir.Var, path string) {
 // Una escritura invalida las pruebas sobre el valor. Los préstamos de la
 // nueva asignación ya pueden estar registrados y conservan su vigencia.
 func (s *flowState) invalidate(v *ir.Var) {
+	for owner, a := range s.manual {
+		if a.err == v {
+			a.err = nil
+			s.manual[owner] = a
+		}
+	}
 	s.invalidateFields(v, "")
 	delete(s.writtenPresence, v)
 	delete(s.known, localPresence{v: v})
@@ -390,6 +399,7 @@ func (c *checker) presence(id *syntax.Ident, present bool) {
 	if vi == nil || vi.v.Type.Kind() != ir.KOptional {
 		return
 	}
+	c.activePresence(vi.v, present)
 	inner := c.innerPresence(vi.v)
 	c.st.known[localPresence{v: vi.v, inner: inner}] = present
 	if !present && !inner {

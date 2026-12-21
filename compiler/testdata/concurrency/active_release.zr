@@ -1,0 +1,31 @@
+restar(r: Ref<i32>, t: @LockToken) {
+  _ := lock(r.write, { token: t }) { r.write.v -= 1 }
+}
+
+cambiar(r: Ref<i32>) {
+  activo, err := Lock:keys(r.write).lock({ poisoned: "error" })
+  if err != nil { return }
+  defer activo.release()
+  restar(r, activo.token)
+  r.write.v += 3
+}
+soltar(a: &ActiveLock) { a.release() }
+dos(accion: &() => void) { accion(); accion() }
+
+main() {
+  r := ref 3
+  cambiar(r)
+  activo, err := Lock:keys(r.read).lock()
+  if err != nil { return }
+  dos(activo.release)
+  otro, fallo := Lock:keys(r.write).lock()
+  if fallo != nil { raise fallo }
+  soltar(otro)
+  _ := lock r.write as guardia {
+    soltar(guardia)
+    guardia.release()
+    intento := lock r.read { stdo.line("no entra") }
+    stdo.line(intento != nil)
+    stdo.line(r.write.v)
+  }
+}

@@ -65,6 +65,9 @@ func (c *checker) resultDestructure(s *syntax.MultiStmt, value ir.Expr, t *ir.Re
 	stmt := c.multiValue(&binding, open)
 	if out, ok := stmt.(*ir.Destructure); ok {
 		err := out.Vars[len(out.Vars)-1]
+		if m, ok := value.(*ir.ManualLock); ok {
+			c.bindActive(m, out.Vars[0], err, s)
+		}
 		for i, v := range out.Vars[:len(out.Vars)-1] {
 			if v.Type.Kind() == ir.KOptional && v.Type == types[i] && err.Type == types[len(types)-1] {
 				c.linkPair(v, err)

@@ -173,7 +173,7 @@ func (ps *parser) structDecl() *StructDecl {
 	if ps.at(COLON) {
 		ps.next()
 		for {
-			d.Interfaces = append(d.Interfaces, &TypeExpr{Pos: ps.tok().Pos, Name: ps.expect(IDENT).Text})
+			d.Interfaces = append(d.Interfaces, ps.typeExpr())
 			if !ps.at(COMMA) {
 				break
 			}

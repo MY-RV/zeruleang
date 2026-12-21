@@ -117,6 +117,14 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.handleNew(x)
 	case *ir.LockKeys:
 		return e.keysExpr(x, "", x.Type(), c)
+	case *ir.ManualLock:
+		return e.manualLock(x)
+	case *ir.ActiveField:
+		recv := e.readPlace(x.X)
+		if x.Name == "release" {
+			recv = e.place(x.X)
+		}
+		return e.valueAdapt("("+recv+").__zr_"+x.Name+"()", x.Type(), c)
 	case *ir.Poison:
 		method := "__zr_any_poisoned"
 		if x.Clear {

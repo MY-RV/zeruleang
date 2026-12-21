@@ -1,0 +1,19 @@
+struct Par: MustLock<&i32> { a: i32, b: i32 }
+pub Par.[lock](opts: LockOptions): Result<ActiveLock> {
+  return Lock:keys(@this.a, @this.b).lock(opts)
+}
+
+tomar(portilla: MustLock<&i32>) {
+  err := lock portilla { stdo.line("portilla") }
+  if err != nil { raise err }
+}
+
+main() {
+  r := ref 0
+  tomar(r.write)
+  p := Par { a: 2, b: 3 }
+  _ := lock p {
+    p.a += p.b
+    stdo.line(p.a)
+  }
+}

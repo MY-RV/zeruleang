@@ -104,6 +104,21 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 	if v == nil {
 		return
 	}
+	for _, a := range c.st.manual {
+		if a.status&held == 0 {
+			continue
+		}
+		for _, l := range a.loans {
+			if l.pinned {
+				if c.checkPinned(l, v, path, mode, p) {
+					return
+				}
+			} else if mode != "" && l.v == v && overlap(l.path, path) {
+				c.errf(p, "%s tiene un permiso manual activo; llama a release antes de mover o modificar su origen", v.Name)
+				return
+			}
+		}
+	}
 	checkCursor := func(loans []loan) bool {
 		for _, l := range loans {
 			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {

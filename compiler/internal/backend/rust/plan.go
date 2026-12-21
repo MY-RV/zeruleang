@@ -9,6 +9,7 @@ import (
 // plan reúne las decisiones del programa completo. La emisión solo lo consulta.
 type plan struct {
 	program *ir.Program
+	manual  map[ir.Stmt]*ir.ManualRegion
 
 	// Soporte de runtime y adaptadores.
 	usesRuntime        bool
@@ -197,6 +198,9 @@ func (e *plan) planProtocolNames(p *ir.Program) {
 		e.iteratorRuntime = "_" + e.iteratorRuntime
 	}
 	for _, iface := range p.Interfaces {
+		if iface.LockArg != nil {
+			e.declNames[iface] = e.reserved.generatedName("__ZrMustLock")
+		}
 		for _, f := range iface.Methods {
 			if f.Protocol {
 				e.protocolNames[f] = e.reserved.generatedName("__zr_contract_protocol")
@@ -205,7 +209,7 @@ func (e *plan) planProtocolNames(p *ir.Program) {
 	}
 	for _, f := range p.Funcs {
 		if f.Protocol {
-			names := map[string]string{"[text]": "string", "[==]": "eq", "[<]": "lt", "[+]": "add", "[-]": "sub", "[*]": "mul", "[/]": "div", "[%]": "rem", "[-u]": "neg", "[!]": "not", "[[]]": "index", "[call]": "call", "[iterator]": "iterator", "[dispose]": "dispose"}
+			names := map[string]string{"[text]": "string", "[==]": "eq", "[<]": "lt", "[+]": "add", "[-]": "sub", "[*]": "mul", "[/]": "div", "[%]": "rem", "[-u]": "neg", "[!]": "not", "[[]]": "index", "[call]": "call", "[iterator]": "iterator", "[dispose]": "dispose", "[lock]": "lock"}
 			e.protocolNames[f] = e.reserved.generatedName("__zr_" + names[f.Name])
 		}
 		if f.Extension {

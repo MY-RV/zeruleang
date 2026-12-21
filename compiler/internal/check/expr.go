@@ -406,6 +406,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		return c.deref(e)
 	case *syntax.CloneExpr:
 		x := c.expr(e.X, want)
+		if containsActive(x.Type()) {
+			c.errf(e.Pos, "ActiveLock no se puede clonar")
+			return bad
+		}
 		if handle := cloneHandle(x); handle != nil {
 			return handle
 		}
@@ -451,6 +455,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.Selector:
 		if e.Optional {
 			return c.optionalField(e)
+		}
+		if e.Name == "release" && (c.typeHint(e.X) == ir.ActiveLock || c.typeHint(e.X) == ir.OptionalOf(ir.ActiveLock)) {
+			return c.arrowExpr(&syntax.Arrow{Pos: e.Pos, Value: &syntax.Call{Pos: e.Pos, Fun: e}}, want)
 		}
 		if en, ok := c.enumSelector(e); ok {
 			return en
@@ -912,6 +919,11 @@ func (c *checker) floatLit(p syntax.Pos, text, suffix string, neg bool, want ir.
 }
 
 func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
+	if id, ok := e.Fun.(*syntax.Ident); ok && id.Name == "release" {
+		if vi := c.lookup(id.Name); vi != nil && vi.v.Type == ir.ActiveLock {
+			return c.releaseActive(e, c.ident(id))
+		}
+	}
 	if call, _ := c.externNew(e); call != nil {
 		c.errf(e.Pos, externPlacement)
 		return bad
@@ -1018,6 +1030,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				}
 				c.errf(f.Pos, "usa Lock:keys(…) para armar las llaves")
 				return bad
+			case "ActiveLock", "LockOptions", "LockToken":
+				c.errf(f.Pos, "%s no se fabrica; lo entrega lock", c.languageName(f.X))
+				return bad
 			case "LockKey":
 				c.errf(f.Pos, "LockKey no se fabrica; usa as {key}")
 				return bad
@@ -1114,6 +1129,16 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			} else {
 				recv = c.expr(f.X, ir.Invalid)
 			}
+			if f.Name == "[lock]" {
+				c.errf(f.Pos, "[lock] entrega el permiso al bloque; usa lock o llaves.lock()")
+				return bad
+			}
+			if f.Name == "lock" && recv.Type() == ir.LockType {
+				return c.manualLock(e, recv)
+			}
+			if f.Name == "release" && (recv.Type() == ir.ActiveLock || recv.Type() == ir.OptionalOf(ir.ActiveLock)) {
+				return c.releaseActive(e, recv)
+			}
 			if ir.IsKeyType(recv.Type()) && (f.Name == "anyPoisoned" || f.Name == "clearPoison") {
 				if len(e.Args) != 0 || len(explicit) != 0 {
 					c.errf(f.Pos, "%s() no recibe argumentos ni tipos", f.Name)
@@ -1174,6 +1199,10 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 						if field == nil {
 							c.errf(f.Pos, "%s no tiene el método %s%s", owner.String(), f.Name, handleHint(owner))
 							break
+						}
+						if mustLockArg(owner.(*ir.Struct)) != nil && !c.hasCustomLock(recv) {
+							c.errf(f.Pos, "el campo %s de %s requiere lock porque cumple MustLock", field.Name, owner)
+							return bad
 						}
 						recv = c.structField(recv, owner.(*ir.Struct), field, f.Pos, true)
 						if recv.Type().Kind() == ir.KOptional {
@@ -1381,6 +1410,21 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 	}
 
 	c.checkTokenArgs(out.Args, fn.Params, e.Pos)
+	for i, x := range out.Args {
+		if x.Type().Kind() == ir.KFunction {
+			c.callbackRelease(x, directReleaseCallback(fn, i), e.Pos)
+		}
+		if x.Type() == ir.ActiveLock && i < len(fn.Params) {
+			v := root(x)
+			releases := directReleaseCallback(fn, i)
+			if a, ok := c.st.manual[v]; ok && a.status != held && !releases {
+				c.errf(e.Pos, "no se puede pasar un permiso que podría estar suelto después de release")
+			}
+			if fn.Params[i].Mode == "&" {
+				c.callbackActive(v, releases, e.Pos)
+			}
+		}
+	}
 	if fn.Owner == nil && fn.Origin != nil && fn.ReturnBorrow != nil {
 		for _, source := range fn.ReturnBorrow.Sources {
 			if source >= 0 && source < len(out.Args) && fn.Params[source].Generic && (genericViewTemporary(out.Args[source]) || !ir.IsCloneable(out.Args[source].Type())) {

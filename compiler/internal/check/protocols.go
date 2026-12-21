@@ -61,6 +61,11 @@ func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 		return
 	}
 	switch n {
+	case "[lock]":
+		valid = fn.Receiver != nil && fn.Receiver.Mode == "" && len(fn.Params) == 1 && fn.Params[0].Type == ir.LockOptionsType && fn.Params[0].Mode == "" && fn.Ret == ir.ResultOf(ir.ActiveLock) && fn.UnsafeLevel == ir.UnsafeNone
+		if fn.Vis != "pub" {
+			c.errf(p, "[lock] necesita visibilidad pub para cumplir Lockeable")
+		}
 	case "[text]":
 		valid = len(fn.Params) == 0 && fn.Ret == ir.String && fn.Receiver.Mode == ""
 	case "[==]", "[<]":

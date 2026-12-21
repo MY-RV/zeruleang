@@ -19,6 +19,7 @@ func TestFlowState(t *testing.T) {
 	move := movedAt{to: assignmentTo("z")}
 	origin := loan{v: other, path: "b"}
 	s := &flowState{
+		manual:      map[*ir.Var]activeState{v: {status: held, err: other}},
 		optionTexts: map[*ir.Var]optionTexts{v: optionDefault},
 		flowLoans: flowLoans{
 			tokenLoans:  map[*ir.Var][]loan{v: {origin}},
@@ -124,5 +125,31 @@ func TestInvalidateFailureFrames(t *testing.T) {
 		if len(s.unionFields)+len(s.known) != 0 {
 			t.Fatal("quedaron pruebas del valor anterior")
 		}
+	}
+}
+
+func TestManualReleaseFlow(t *testing.T) {
+	v, err := &ir.Var{Name: "a"}, &ir.Var{Name: "err"}
+	start := newFlowState()
+	start.manual[v] = activeState{status: held | missed, err: err}
+	c := &checker{}
+	c.st = start.copy()
+	c.activePresence(err, false)
+	if c.st.manual[v].status != held {
+		t.Fatal("falta el permiso tras comprobar el éxito")
+	}
+	other := c.st.copy()
+	other.manual[v] = activeState{status: released, err: err}
+	c.st = merge(c.st, other)
+	c.activePresence(err, false)
+	if c.st.manual[v].status != held|released {
+		t.Fatal("volver a probar el error reanimó el permiso")
+	}
+	failed := start.copy()
+	failed.invalidate(err)
+	c.st = merge(start, failed)
+	c.activePresence(err, false)
+	if c.st.manual[v].status != held|missed {
+		t.Fatal("un error reasignado acreditó el éxito")
 	}
 }

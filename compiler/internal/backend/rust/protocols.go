@@ -301,6 +301,9 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 	ret := ""
 	if f.Ret != ir.Void {
 		ret = " -> " + e.rustType(f.Ret, false)
+		if f.Name == "[lock]" && !f.LockBorrowsReceiver {
+			ret = strings.ReplaceAll(ret, "ActiveLock<'_>", "ActiveLock<'static>")
+		}
 		if ft, ok := f.Ret.(*ir.Function); ok && f.ReturnsAwaitable {
 			ret = " -> " + e.awaitableBox(ft, ft.Mode, f.ReturnsAwaitableSend, false)
 		}

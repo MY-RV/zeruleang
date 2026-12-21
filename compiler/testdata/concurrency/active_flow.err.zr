@@ -1,0 +1,55 @@
+import { Time } from "zr:time"
+import { mem } from "zr:memory"
+
+esperar() { Thread:sleep(Time:asMs(1)) }
+pasos(r: Ref<i32>): Yield<i32> {
+  a, e := Lock:keys(r.read).lock()
+  if e == nil {
+    yield 1 // ERROR: no se puede hacer yield
+    a.release()
+  }
+}
+rama(r: Ref<i32>, b: bool) {
+  k := Lock:keys(r.write:{v})
+  a, e := k.lock()
+  if e != nil { return }
+  if b { a.release() }
+  stdo.line(v) // ERROR: solo se puede usar dentro de lock
+  esperar() // ERROR: permiso manual nada puede esperar
+  a.release()
+}
+main() {
+  n := mem.create(1)
+  a, err := Lock:keys(@n).lock()
+  if err != nil { return }
+  n.dispose() // ERROR: mantiene viva la dirección
+  _ := stdi.line() // ERROR: permiso manual nada puede esperar
+  a.release()
+}
+
+vista(s: text): text => s[..1]
+guardar(r: Ref<text>) {
+  a, err := Lock:keys(r.read:{v: dato}).lock()
+  if err != nil { return }
+  parte := vista(dato) // ERROR: no se puede demostrar la vida de una vista del permiso manual
+  stdo.line(parte)
+  a.release()
+}
+
+olvidar(r: Ref<i32>) {
+  {
+    a, err := Lock:keys(r.read).lock() // WARNING: puede quedar tomado
+    if err != nil { return }
+  }
+  esperar() // ERROR: permiso manual nada puede esperar
+}
+
+fallar(r: Ref<i32>) {
+  {
+    a, err := Lock:keys(r.read).lock() // WARNING: puede quedar tomado
+    if err != nil { return }
+    raise "fallo"
+  } rescue(e) {
+    esperar() // ERROR: permiso manual nada puede esperar
+  }
+}

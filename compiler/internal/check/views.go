@@ -472,6 +472,10 @@ func (c *checker) bindViewResult(v *ir.Var, b *ir.BorrowResult, loans []loan, po
 		return true
 	}
 	for _, l := range loans {
+		if c.manualValue(l.v) {
+			c.errf(pos, "no se puede demostrar la vida de una vista del permiso manual; úsala en la misma expresión o clona el dato")
+			return true
+		}
 		if l.v == nil || l.v.Global != nil {
 			if b.Mutable {
 				c.errf(pos, "el préstamo exclusivo depende de un valor temporal; úsalo en la misma cadena")

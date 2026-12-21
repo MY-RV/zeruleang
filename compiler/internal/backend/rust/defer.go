@@ -310,9 +310,14 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 		e.line("}")
 		e.line("let mut %s: ::std::vec::Vec<%s<%s>> = ::std::vec::Vec::new();", stack, enum, strings.Join(types, ", "))
 	}
+	// La limpieza puede volver a entrar en otro lock. Cuando el registro
+	// se hizo con permiso, esa adquisición también bloquea el hilo.
+	canAwait := func(a *deferAction) bool {
+		return priorAsync && e.manual[a.statement] == nil && ir.Waits(a.statement.Body)
+	}
 	waitingCleanup := false
 	for _, a := range actions {
-		waitingCleanup = waitingCleanup || ir.Waits(a.statement.Body)
+		waitingCleanup = waitingCleanup || canAwait(a)
 	}
 	drain := func(result, failed string) {
 		emit := func(a *deferAction) {
@@ -328,7 +333,7 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 			for i, v := range a.payload {
 				e.captureNames[v], e.captureOwned[v] = a.names[i], true
 			}
-			await := ir.Waits(a.statement.Body)
+			await := canAwait(a)
 			if await {
 				e.line("crate::zr_rt::cleanup_async(&mut %s, %s, async {", result, failed)
 			} else {

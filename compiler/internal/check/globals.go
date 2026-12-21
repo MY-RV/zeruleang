@@ -18,6 +18,15 @@ func (c *checker) globalAccess(info *varInfo, pos syntax.Pos) {
 	if v.Global == nil || slices.Contains(c.locks, v.Global) {
 		return
 	}
+	for _, a := range c.st.manual {
+		if a.status == held {
+			for _, t := range a.targets {
+				if t.Global == v.Global {
+					return
+				}
+			}
+		}
+	}
 	c.globalUses[globalSite{info, pos}] = c.unsafeFrame
 }
 

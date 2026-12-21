@@ -1,6 +1,9 @@
 struct Propio { n: i32 }
-Propio.[lock]() {} // ERROR: todavía no: candados con [lock] propio
+pub Propio.[lock](opts: LockOptions): Result<ActiveLock> {
+  return Lock:keys(@this.n).lock(opts)
+}
 main() {
   x := Propio { n: 1 }
-  _ := Lock:keys(x)
+  _ := Lock:keys(x) // ERROR: todavía no: Lock:keys sobre un tipo con [lock] propio
+  _ := x.anyPoisoned() // ERROR: no tiene el método anyPoisoned
 }

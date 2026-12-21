@@ -151,13 +151,15 @@ type UnionLookup struct {
 func (v *UnionLookup) Type() Type { return ResultOf(v.Union) }
 
 type Interface struct {
-	ExternOnly   bool // Solo aporta firmas, sin valores de interfaz en el programa.
-	Name, Vis    string
-	Module       *Module
-	Explicit     bool
-	Methods      []*Func
-	Implementors []Type
-	MethodSets   map[Type][]*Func
+	LockKeys, LockRead, LockWrite bool // implementaciones nativas usadas
+	LockArg                       Type // T en el contrato explícito MustLock<T>
+	ExternOnly                    bool // Solo aporta firmas, sin valores de interfaz en el programa.
+	Name, Vis                     string
+	Module                        *Module
+	Explicit                      bool
+	Methods                       []*Func
+	Implementors                  []Type
+	MethodSets                    map[Type][]*Func
 }
 
 func (*Interface) Kind() Kind            { return KInterface }

@@ -1,0 +1,18 @@
+struct Cuentas: Lockeable { a: i32, b: i32 }
+pub Cuentas.[lock](opts: LockOptions): Result<ActiveLock> {
+  return Lock:keys(@this.a, @this.b).lock(opts)
+}
+
+main() {
+  x := Cuentas { a: 4, b: 5 }
+  _ := lock x { x.a -= 1; raise "corte" } rescue(e) {}
+  stdo.line(Lock:keys(@x.a).anyPoisoned())
+  stdo.line(Lock:keys(@x.b).anyPoisoned())
+  fallo := lock(x, { poisoned: "error" }) { stdo.line("no entra") }
+  stdo.line(fallo != nil)
+  _ := lock x as {key} {
+    x.b += 1
+    key.clearPoison()
+  }
+  stdo.line(Lock:keys(@x.a, @x.b).anyPoisoned())
+}

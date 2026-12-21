@@ -3,6 +3,9 @@
 
 #[path = "condition.rs"]
 mod condition;
+#[path = "active.rs"]
+mod active;
+pub use active::{ActiveLock, Batch, Options, dynamic, dynamic_async};
 
 use super::{Acquired, Acquisition, Held, Mode, RefLock, Seen, Source, WordPermit, WriteLock};
 use crate::{lock, lock_word::LockWord, task};

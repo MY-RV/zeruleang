@@ -1,0 +1,29 @@
+rama(r: Ref<i32>, temprano: bool) {
+  k := Lock:keys(r.write:{v})
+  a, err := k.lock()
+  if err != nil { return }
+  if temprano {
+    v += 2
+    a.release()
+    return
+  }
+  v += 3
+  a.release()
+}
+
+main() {
+  r := ref 1
+  copia := clone r
+  tarea := async rama(copia, true)
+  fin := tarea.wait()
+  if fin != nil { raise fin }
+  rama(r, false)
+  k := Lock:keys(r.write:{v})
+  a, err := k.lock()
+  if err == nil {
+    _ := lock(r.write, { token: a.token }) { r.write.v += 4 }
+    stdo.line(v)
+    a.release()
+  }
+  _ := lock k { stdo.line(v) }
+}

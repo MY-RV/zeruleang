@@ -35,6 +35,7 @@ func (level UnsafeLevel) String() string {
 }
 
 type Func struct {
+	LockBorrowsReceiver  bool // el permiso de [lock] conserva una portilla de this
 	Label                string
 	UnsafeLevel          UnsafeLevel
 	ExplicitCleanupOnly  bool // el cuerpo de [dispose] puede esperar

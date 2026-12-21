@@ -53,6 +53,7 @@ type functionContext struct {
 	locks            []*ir.Global
 	ports            []*ir.LockTarget
 	activeLock       *lockScope
+	lockAddressField syntax.Expr
 	deferringCall    *syntax.Call
 	closures         map[*ir.Var][]*ir.Arrow
 	closureBindings  map[*ir.Var][]ir.Expr
@@ -94,6 +95,12 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 		c.depth[fn.Receiver] = 0
 	}
 	c.bindParams(fn, d)
+	for _, v := range fn.Params {
+		if v.Type == ir.ActiveLock {
+			c.st.manual[v] = activeState{status: held}
+			c.st.tokenLoans[v] = []loan{{v: v}}
+		}
+	}
 	defer c.warnUnusedErrors()
 
 	if t, ok := fn.Ret.(*ir.Yield); ok && generatorSyntax(d.Body) {
@@ -161,6 +168,7 @@ func (c *checker) arrowChecker() *checker {
 func (c *checker) taskChecker() (*checker, map[*ir.Var]bool) {
 	inner := c.captureChecker()
 	inner.fn, inner.depth = c.fn, c.depth
+	clear(inner.st.manual)
 	inner.taskReceiptWaits = map[taskReceipt]bool{}
 	return inner, inner.arrow.outer
 }

@@ -85,6 +85,9 @@ func (ps *parser) binary(min int) Expr {
 		if prec == 0 || prec < min {
 			return x
 		}
+		if op.Kind == AS && ps.exprMode == bareLockTarget && ps.peek(1) == IDENT && ps.peek(2) == LBRACE {
+			return x
+		}
 		if op.Kind == AS && ps.looksLockBindings() {
 			if ps.exprMode == bareLockTarget {
 				return x
@@ -298,6 +301,10 @@ func (ps *parser) primary() Expr {
 		s.Type = ps.blockType()
 		if ps.looksLockBindings() {
 			s.As = ps.lockBindings()
+		} else if ps.at(AS) && ps.peek(1) == IDENT {
+			ps.next()
+			name := ps.next()
+			s.Active = &name
 		}
 		ps.noBehaviorArrow("lock(x)")
 		if ps.at(LBRACE) {
@@ -596,6 +603,9 @@ func (ps *parser) intLit() *IntLit {
 }
 
 func (ps *parser) methodName() (string, bool) {
+	if ps.at(LOCK) {
+		return ps.next().Text, false
+	}
 	if !ps.at(LBRACK) {
 		return ps.expect(IDENT).Text, false
 	}
@@ -606,7 +616,7 @@ func (ps *parser) methodName() (string, bool) {
 		ps.expect(RBRACK)
 		name = "[]"
 	} else if t.Kind == LOCK {
-		ps.fail(t.Pos, "todavía no: candados con [lock] propio")
+		name = "lock"
 	} else if t.Kind != IDENT && precOf(t.Kind) == 0 && t.Kind != NOT {
 		ps.fail(t.Pos, "protocolo desconocido; usa [text], [iterator] o un operador")
 	}

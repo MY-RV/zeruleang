@@ -1,0 +1,44 @@
+// El lector llega con el candado libre y un escritor en la fila de su mismo
+// hilo. Mientras espera, el hilo tiene que atender al escritor.
+import { Atomic } from "zr:sync"
+
+struct Caja { dato: Ref<i32> }
+pub Caja.[lock](opciones: LockOptions): Result<ActiveLock> {
+  return Lock:keys(this.dato.read).lock(opciones)
+}
+
+dueno(r: Ref<i32>, paso: IRef<Atomic<i32>>) {
+  _ := lock r.write {
+    paso.v.set(1)
+    for paso.v.get() == 1 {}
+  }
+  paso.v.set(3)
+}
+escribir(r: Ref<i32>, paso: IRef<Atomic<i32>>) {
+  _ := lock r.write { r.write.v += 1 }
+}
+leer(r: Ref<i32>, paso: IRef<Atomic<i32>>) {
+  caja := Caja { dato: clone r }
+  paso.v.set(2)
+  for paso.v.get() == 2 {}
+  _ := lock caja { stdo.line("leído") }
+}
+
+main() {
+  r := ref 0
+  paso := iref Atomic<i32>:new(0)
+  a := clone r
+  b := clone r
+  c := clone r
+  p := clone paso
+  q := clone paso
+  s := clone paso
+  t := thread dueno(a, p)
+  for paso.v.get() == 0 {}
+  f := fiber escribir(b, q)
+  g := fiber leer(c, s)
+  _ := f.wait()
+  _ := g.wait()
+  _ := t.wait()
+  _ := lock r.read { stdo.line(r.read.v) }
+}

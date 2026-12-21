@@ -64,6 +64,21 @@ func (c *checker) lockTarget(target syntax.Expr) *ir.LockTarget {
 		c.borrowExpr(x)
 		return t
 	}
+	if fn := c.method(x.Type(), "[lock]", false); fn != nil {
+		if fn.Vis != "pub" || fn.Extension {
+			c.errf(pos, "lock necesita un [lock] público declarado junto al tipo")
+			return nil
+		}
+		if root(x) == nil || !ir.SameSharedKey(x, x) {
+			c.errf(pos, "no se puede demostrar la vida del destino de [lock]; guárdalo en una variable")
+			return nil
+		}
+		c.pinAddress(x)
+		if methodOrigin(fn).LockBorrowsReceiver {
+			c.borrowExpr(x)
+		}
+		return &ir.LockTarget{Custom: x, Protocol: fn, Write: true}
+	}
 	switch {
 	case ir.IsHandleType(x.Type()):
 		c.errf(pos, "lock necesita una portilla, no una manija %s; usa .read o .write según el permiso", x.Type())

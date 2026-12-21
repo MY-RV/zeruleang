@@ -6,8 +6,17 @@ import (
 )
 
 func (c *checker) address(e *syntax.AddressExpr, forLock bool) ir.Expr {
+	old := c.lockAddressField
+	if forLock {
+		c.lockAddressField = unparen(e.X)
+	}
 	x := c.expr(e.X, ir.Invalid)
+	c.lockAddressField = old
 	if x.Type() == ir.Invalid {
+		return bad
+	}
+	if containsActive(x.Type()) {
+		c.errf(e.Pos, "no se puede tomar la dirección de ActiveLock")
 		return bad
 	}
 	if containsKeys(x.Type()) {

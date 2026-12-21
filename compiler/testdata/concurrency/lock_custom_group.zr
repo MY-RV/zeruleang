@@ -1,0 +1,36 @@
+import { Time } from "zr:time"
+
+struct Dato { n: i32 }
+pub Dato.[lock](opts: LockOptions): Result<ActiveLock> {
+  return Lock:keys(@this.n).lock(opts)
+}
+
+struct Fallido { n: i32 }
+pub Fallido.[lock](opts: LockOptions): Result<ActiveLock> {
+  raise "falló el segundo"
+}
+
+main() {
+  x := Dato { n: 2 }
+  y := Dato { n: 3 }
+  r := ref 4
+  z := Fallido { n: 0 }
+  _ := lock (x, z) { stdo.line("no entra") } rescue(e) {}
+  _ := lock(x, { entry: "immediate" }) { stdo.line("retirado") }
+  stdo.line(Lock:keys(@x.n).anyPoisoned())
+  _ := lock @y.n {
+    err := lock((r.write, x, y), { entry: "immediate" }) { stdo.line("no entra") }
+    stdo.line(err != nil)
+    _ := lock((x, r.read), { entry: "immediate" }) { stdo.line("libres") }
+  }
+  _ := lock((r.write:{v}, x, y), {
+    entry: Async:until(() => x.n + y.n > v, { timeout: Time:asMs(0) })
+  }) {
+    v += x.n + y.n
+    stdo.line(v)
+  }
+  fallo := lock((x, y), {
+    entry: Async:until(() => x.n == y.n, { timeout: Time:asMs(0) })
+  }) { stdo.line("no entra") }
+  stdo.line(fallo != nil)
+}

@@ -95,12 +95,17 @@ func inferLockWaits(p *Program) {
 		}
 	}
 	var locks []*Lock
+	var manual []*ManualLock
 	light := false
 	for _, f := range p.Funcs {
 		Walk(f.Body, func(node any) bool {
 			switch x := node.(type) {
 			case *Task:
 				light = light || !x.Thread
+			case *ManualLock:
+				if !x.Options.AlwaysImmediate() {
+					manual = append(manual, x)
+				}
 			case *Lock:
 				if x.Options.AlwaysImmediate() {
 					break
@@ -115,8 +120,11 @@ func inferLockWaits(p *Program) {
 			return true
 		})
 	}
-	if !light || len(locks) == 0 {
+	if !light || len(locks)+len(manual) == 0 {
 		return
+	}
+	for _, m := range manual {
+		m.Suspend = true
 	}
 	for _, l := range locks {
 		l.Suspend = true
@@ -259,6 +267,8 @@ func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
 			return false
 		case *Arrow, *Generator:
 			return false
+		case *ManualLock:
+			waits = waits || invokes == nil && x.Suspend || invokes != nil && x.Options.Until != nil
 		case *Lock:
 			// Una condición espera un cambio externo incluso si la toma
 			// del candado en este programa solo bloquea el hilo.

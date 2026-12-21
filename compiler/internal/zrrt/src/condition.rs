@@ -45,7 +45,7 @@ impl Drop for Attempt<'_> {
 ///     true
 /// });
 /// ```
-pub struct View<'p, 'a>(&'p GroupPermit<'a>);
+pub struct View<'p, 'a>(pub(super) &'p GroupPermit<'a>);
 
 impl View<'_, '_> {
     pub fn __zr_get<'b, T>(&'b self, port: &'b RefLock<T>) -> GroupRead<'b, T> {
@@ -61,7 +61,7 @@ fn watch_of<'a>(permit: &GroupPermit<'a>) -> Watch<'a> {
     permit.held.iter().map(|p| (p.word, p.word.version())).collect()
 }
 
-async fn wait_change(watch: &[(&LockWord, u64)]) -> Result<(), &'static str> {
+pub(super) async fn wait_change(watch: &[(&LockWord, u64)]) -> Result<(), &'static str> {
     loop {
         let watching = Watching::new(watch.iter().map(|&(word, _)| word));
         if watch.iter().any(|&(word, version)| word.watch() != version) {

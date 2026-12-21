@@ -1,0 +1,34 @@
+usar(t: @LockToken) {}
+main() {
+  r := ref 1
+  k := Lock:keys(r.write:{v})
+  a, err := k.lock()
+  stdo.line(v) // ERROR: solo se puede usar dentro de lock
+  usar(a.token) // ERROR: comprueba el éxito
+  if err != nil { return }
+  _ := clone a // ERROR: ActiveLock no se puede clonar
+  t := a.token
+  a.release()
+  usar(t) // ERROR: token ya no es válido
+  usar(a.token) // ERROR: después de release
+  _ := LockKey {} // ERROR: LockKey no se fabrica
+  stdo.line(v) // ERROR: solo se puede usar dentro de lock
+  _ := ActiveLock {} // ERROR: ActiveLock no se fabrica
+  _ := ActiveLock:new() // ERROR: ActiveLock no se fabrica
+  _ := LockToken {} // ERROR: LockToken no se fabrica
+}
+
+captura(r: Ref<i32>) {
+  a, err := Lock:keys(r.read).lock()
+  if err != nil { return }
+  accion := () => usar(a.token)
+  a.release()
+  accion() // ERROR: token ya no es válido
+}
+
+descartar(r: Ref<i32>) {
+  _, err := Lock:keys(r.read:{v}).lock() // WARNING: permiso descartado puede quedar tomado
+  if err == nil {
+    stdo.line(v) // ERROR: solo se puede usar dentro de lock
+  }
+}

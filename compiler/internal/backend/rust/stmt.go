@@ -15,6 +15,13 @@ func (e *emitter) stmts(b *ir.Block) {
 }
 
 func (e *emitter) stmt(s ir.Stmt) {
+	if region := e.manual[s]; region != nil {
+		if branch, ok := s.(*ir.If); ok {
+			e.ifChain(branch, "")
+			return
+		}
+		defer e.enterManual(region, s)()
+	}
 	switch s := s.(type) {
 	case *ir.YieldStmt:
 		e.line("%s.emit(%s).await;", e.generatorSink, e.expr(s.Value, owned))
@@ -400,7 +407,23 @@ func (e *emitter) branch(word, l string) {
 }
 
 func (e *emitter) ifChain(s *ir.If, prefix string) {
-	e.line("%sif %s {", prefix, e.expr(s.Cond, natural))
+	condition := ""
+	if region := e.manual[s]; region != nil {
+		condition = strings.TrimSpace(e.buffered(func() {
+			e.line("{")
+			e.ind++
+			close := e.enterManual(region, &ir.ExprStmt{X: s.Cond})
+			test := e.fresh("test")
+			e.line("let %s = %s;", test, e.expr(s.Cond, natural))
+			close()
+			e.line("%s", test)
+			e.ind--
+			e.line("}")
+		}))
+	} else {
+		condition = e.expr(s.Cond, natural)
+	}
+	e.line("%sif %s {", prefix, condition)
 	e.stmts(s.Then)
 	switch els := s.Else.(type) {
 	case nil:

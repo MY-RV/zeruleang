@@ -368,6 +368,10 @@ func (c *checker) optionalField(e *syntax.Selector) ir.Expr {
 			c.errf(e.Pos, "%s no tiene el campo %s", st, e.Name)
 			return bad
 		}
+		if mustLockArg(st) != nil {
+			c.errf(e.Pos, "el campo de %s requiere lock porque cumple MustLock", st)
+			return bad
+		}
 		if c.needsLock(st, e.Pos) {
 			return bad
 		}
@@ -469,7 +473,11 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 				c.deferred[v] = map[string]bool{}
 			}
 			c.deferred[v][target] = true
-			c.invalidate(v)
+			// release cambia el permiso al salir, nunca sustituye el
+			// opcional cuya presencia ya se comprobó.
+			if !containsActive(v.Type) {
+				c.invalidate(v)
+			}
 			if c.deferredMut[target] == nil {
 				c.deferredMut[target] = map[*ir.Var]bool{}
 			}
@@ -524,7 +532,7 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 		if !moveCapture(v) {
 			c.deferViews[v] = true
 		}
-		if mutable[v] {
+		if mutable[v] && !containsActive(v.Type) {
 			c.st.invalidate(v)
 		}
 	}
@@ -547,6 +555,12 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 	c.deferViews = oldViews
 	finished := c.st
 	c.st = before
+	for v, a := range before.manual {
+		if after, ok := finished.manual[v]; ok && after.status == released && a.status == held {
+			a.deferred = target
+			before.manual[v] = a
+		}
+	}
 	out := &ir.Defer{Target: target, Body: body}
 	seen := map[*ir.Var]bool{}
 	var walk func(reflect.Value)

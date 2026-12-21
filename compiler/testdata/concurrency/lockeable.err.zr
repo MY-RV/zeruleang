@@ -1,0 +1,13 @@
+struct Mal { n: i32 }
+pub Mal.[lock]() {} // ERROR: firma inválida para [lock]
+struct Privado { n: i32 }
+Privado.[lock](o: LockOptions): Result<ActiveLock> { // ERROR: necesita visibilidad pub
+  return Lock:keys(@this.n).lock(o)
+}
+struct Local { n: i32 }
+pub Local.[lock](o: LockOptions): Result<ActiveLock> {
+  n := 0
+  return Lock:keys(@n).lock(o) // ERROR: no se puede demostrar la vida del destino
+}
+struct Sin: Lockeable { n: i32 } // ERROR: falta el método [lock]
+main() {}

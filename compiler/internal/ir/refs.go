@@ -12,15 +12,19 @@ func (b *Binary) HandleComparison() bool {
 // En @lugar, Address conserva también el lugar que debe seguir vivo.
 // Global identifica la declaración completa, incluso para @alias.campo.
 type LockTarget struct {
-	Port, Address, Keys Expr
-	Saved               string // portilla guardada al armar las llaves
-	Global              *Global
-	Value               *Var
-	Write, Frozen       bool
-	Reentries           map[Expr]bool // usos del token que necesitan el dato sin préstamos
+	Port, Address, Keys, Custom Expr
+	Protocol                    *Func
+	Saved                       string // portilla guardada al armar las llaves
+	Global                      *Global
+	Value                       *Var
+	Write, Frozen               bool
+	Reentries                   map[Expr]bool // usos del token que necesitan el dato sin préstamos
 }
 
 func (t *LockTarget) Expr() Expr {
+	if t.Custom != nil {
+		return t.Custom
+	}
 	if t.Keys != nil {
 		return t.Keys
 	}
@@ -57,6 +61,9 @@ func Destinations(targets []*LockTarget) []*LockTarget {
 // Para el permiso de .v importa la portilla exacta. Para detectar dos
 // escrituras, read y write de la misma manija designan una sola caja.
 func (t *LockTarget) SameDestination(other *LockTarget) bool {
+	if t.Custom != nil && other.Custom != nil {
+		return SameSharedKey(t.Custom, other.Custom)
+	}
 	if t.Global != nil || other.Global != nil {
 		return t.Global != nil && t.Global == other.Global
 	}
@@ -76,8 +83,10 @@ func (t *LockTarget) SameDestination(other *LockTarget) bool {
 }
 
 var (
-	LockType Type = &Basic{KLockKeys, "Lock"}
-	LockKey  Type = &Basic{KLockKey, "LockKey"}
+	ActiveLock      Type = &Basic{KActiveLock, "ActiveLock"}
+	LockOptionsType Type = &Basic{KLockOptions, "LockOptions"}
+	LockType        Type = &Basic{KLockKeys, "Lock"}
+	LockKey         Type = &Basic{KLockKey, "LockKey"}
 )
 
 func IsKeyType(t Type) bool { return t == LockType || t == LockKey }
@@ -116,6 +125,7 @@ type LockUntil struct {
 }
 
 type LockOptions struct {
+	Forward                  Expr
 	Until                    *LockUntil
 	Immediate, PoisonedError Expr // booleanos; nil representa false
 	Token                    Expr // @LockToken?; nil si no hay permiso de origen
@@ -127,15 +137,15 @@ func (opts LockOptions) AlwaysImmediate() bool {
 }
 
 type Lock struct {
-	Options    LockOptions
-	Token, Key *Var
-	Targets    []*LockTarget
-	Suspend    bool
-	Line, Col  int
-	Body       *Block
-	T          Type
-	Label      string
-	Value      bool
+	Options            LockOptions
+	Token, Key, Active *Var
+	Targets            []*LockTarget
+	Suspend            bool
+	Line, Col          int
+	Body               *Block
+	T                  Type
+	Label              string
+	Value              bool
 }
 
 func (r *Lock) Type() Type {
@@ -168,4 +178,35 @@ func SameSharedKey(a, b Expr) bool {
 		return ok && a.Field == b.Field && SameSharedKey(a.X, b.X)
 	}
 	return false
+}
+
+// El resultado conserva las llaves. Solo el canal de éxito abre los destinos.
+type ManualLock struct {
+	Keys    Expr
+	Options LockOptions
+	Suspend bool
+}
+
+func (*ManualLock) Type() Type { return ResultOf(ActiveLock) }
+
+type ActiveField struct {
+	X    Expr
+	Name string
+}
+
+func (a *ActiveField) Type() Type {
+	switch a.Name {
+	case "token":
+		return LockToken
+	case "key":
+		return LockKey
+	}
+	return Void
+}
+
+// Una sentencia con permiso posible no puede suspender. Solo un permiso
+// seguro habilita las portillas, incluso después de unir dos ramas.
+type ManualRegion struct {
+	Line, Col int
+	Ports     map[*LockTarget]*Var
 }

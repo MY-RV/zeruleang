@@ -87,12 +87,13 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 		// Las portillas congeladas ni siquiera necesitan entrar al grupo.
 		var views []lockView
 		var keys []string
-		var checks []string
+		var checks, custom []string
 		withOptions := l.Options != (ir.LockOptions{})
-		group := len(l.Targets) > 1 || withOptions || l.Token != nil || l.Key != nil
+		group := len(l.Targets) > 1 || withOptions || l.Token != nil || l.Key != nil || l.Active != nil
 		list := ""
 		writer := false
 		for _, t := range l.Targets {
+			group = group || t.Custom != nil
 			writer = writer || t.Write || t.Keys != nil
 			if t.Keys != nil && list == "" {
 				list = e.fresh("targets")
@@ -102,6 +103,11 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 		}
 		for _, t := range l.Targets {
 			switch {
+			case t.Custom != nil:
+				name := e.fresh("custom")
+				e.line("let %s = &(%s);", name, e.readPlace(t.Custom))
+				custom = append(custom, name+"."+e.funcName(t.Protocol))
+				continue
 			case t.Keys != nil:
 				e.extendKeys(list, t.Keys)
 				for _, member := range ir.Destinations(t.Members()) {
@@ -142,7 +148,12 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 			}
 		}
 		permit := ""
-		if len(keys) != 0 || list != "" || l.Token != nil || l.Key != nil || withOptions {
+		if len(custom) > 0 {
+			if list == "" && len(keys) > 0 {
+				list = "::std::vec![" + strings.Join(keys, ", ") + "]"
+			}
+			permit = e.customPermit(l, exit, list, custom, views)
+		} else if len(keys) != 0 || list != "" || l.Token != nil || l.Key != nil || l.Active != nil || withOptions {
 			var key string
 			if group {
 				key = e.fresh("group")
@@ -158,6 +169,9 @@ func (e *emitter) lockValue(l *ir.Lock, c ctx) string {
 				key = keys[0]
 			}
 			permit = e.lockPermit(l, key, exit, views)
+		}
+		if l.Active != nil {
+			e.line("let mut %s = %s.__zr_active();", ident(l.Active.Name), permit)
 		}
 		if l.Key != nil {
 			e.line("let %s = %s.__zr_key();", ident(l.Key.Name), permit)

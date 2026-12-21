@@ -193,6 +193,8 @@ type Block struct {
 
 type Stmt interface{ stmtPos() Pos }
 
+func StatementPos(s Stmt) Pos { return s.stmtPos() }
+
 // DeclStmt: x := v · x: T = v · x! := v · x!: T = v
 type DeclStmt struct {
 	Pos   Pos

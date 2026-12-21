@@ -204,6 +204,9 @@ func (c *checker) use(vi *varInfo, p syntax.Pos) {
 	c.usePath(vi.v, "", p)
 }
 func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
+	if ir.IsLockToken(vi.v.Type) {
+		c.liveToken(c.st.tokenLoans[vi.v], p)
+	}
 	if vi.v.KeyValue {
 		c.checkKeyValue(vi.v, p)
 	}
@@ -286,6 +289,14 @@ func (c *checker) consumePart(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Ex
 	return c.consumeMemory(x, to, p)
 }
 func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
+	if containsActive(x.Type()) && to.kind != moveDestructure {
+		if m, ok := x.(*ir.ManualLock); ok && to.kind == moveReturn && c.fn.Name == "[lock]" {
+			c.checkLockReturn(m, p)
+			return x
+		}
+		c.errf(p, "no se puede demostrar la vida de ActiveLock en %s; usa activo, err := llaves.lock()", to.destination())
+		return x
+	}
 	if containsKeys(x.Type()) && to.kind != moveAssignment && to.kind != moveCallArgument && to.kind != moveInvokeArgument {
 		c.errf(p, "las llaves de lock no pueden salir de su ámbito en %s", to.destination())
 		return x
@@ -296,7 +307,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 			return x
 		}
 	}
-	if len(c.ports) > 0 && ir.IsOwned(x.Type()) {
+	if c.inLock() && ir.IsOwned(x.Type()) {
 		if _, loans := c.viewOf(x); lockedPlace(x) || hasLockLoan(loans) {
 			c.errf(p, "no se puede mover el valor prestado por lock; usa clone")
 			return x
@@ -315,7 +326,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 	if fixed || strictValue || ir.ContainsOwned(x.Type(), func(t ir.Type) bool { return t.Kind() == ir.KAsync }) {
 		to.policy = strictMove
 	}
-	if to.escapes() || to.kind == moveBlock && len(c.ports) > 0 && x.Type().Kind() == ir.KFunction {
+	if to.escapes() || to.kind == moveBlock && c.inLock() && x.Type().Kind() == ir.KFunction {
 		c.escapeClosure(x, to.policy, p)
 	}
 	switch x := x.(type) {
@@ -328,6 +339,10 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		}
 		return x
 	case *ir.InterfaceValue:
+		if x.X.Type() == ir.LockType {
+			c.errf(p, "no se puede demostrar la vida de las llaves en una interfaz propia; pásalas a un parámetro prestado")
+			return x
+		}
 		x.X = c.consumePart(x.X, to, p)
 		return x
 	case *ir.Some:

@@ -32,6 +32,10 @@ func (c *checker) lockKeys(call *syntax.Call) ir.Expr {
 		return bad
 	}
 	for i, t := range targets {
+		if t.Custom != nil {
+			c.errf(call.Pos, "todavía no: Lock:keys sobre un tipo con [lock] propio")
+			return bad
+		}
 		if t.Port != nil {
 			if !c.lockBinding(t, bindings[i], call.Pos) {
 				return bad
@@ -95,6 +99,15 @@ func (c *checker) lockBinding(port *ir.LockTarget, d *syntax.LockDestructure, po
 }
 
 func (c *checker) lockValueScope(v *ir.Var) *scope {
+	for _, a := range c.st.manual {
+		if a.status == held {
+			for _, t := range a.targets {
+				if t.Value == v {
+					return a.scope
+				}
+			}
+		}
+	}
 	for frame := c.activeLock; frame != nil; frame = frame.parent {
 		for _, target := range frame.targets {
 			if target.Value == v {
@@ -148,6 +161,13 @@ func (c *checker) bindKeys(v *ir.Var, x ir.Expr, p syntax.Pos) {
 		c.borrowKeyTargets(source.Targets)
 		c.st.viewLoans[v] = append([]loan(nil), c.loans[n:]...)
 		c.loans = c.loans[:n]
+	case *ir.ActiveField:
+		if owner := root(source.X); owner != nil {
+			c.st.viewLoans[v] = c.st.viewLoans[owner]
+			if a, ok := c.st.manual[owner]; ok {
+				c.st.viewLoans[v] = a.loans
+			}
+		}
 	case *ir.VarRef:
 		v.KeyTargets = source.Var.KeyTargets
 		c.st.viewLoans[v] = c.st.viewLoans[source.Var]

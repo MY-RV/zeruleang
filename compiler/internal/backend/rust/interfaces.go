@@ -73,9 +73,19 @@ func (e *emitter) trait(i *ir.Interface) {
 	} else if i == e.errorInterface && e.usesErrorRaise {
 		bounds += " + Send"
 	}
-	e.line("pub(crate) trait %s: %s {", name, bounds)
+	cloneBound := ""
+	if i.LockKeys {
+		// LockKey presta los destinos de la llamada. Solo los receptores
+		// independientes pueden producir una caja propia.
+		bounds = strings.TrimPrefix(strings.TrimPrefix(bounds, "'static"), " + ")
+		cloneBound = " where Self: 'static"
+	}
+	if bounds != "" {
+		bounds = ": " + bounds
+	}
+	e.line("pub(crate) trait %s%s {", name, bounds)
 	e.ind++
-	e.line("fn %s(&self) -> ::std::boxed::Box<dyn %s>;", clone, name)
+	e.line("fn %s(&self) -> ::std::boxed::Box<dyn %s>%s;", clone, name, cloneBound)
 	e.line("fn %s(&self) -> &dyn %s;", e.interfaceView(i, false), name)
 	e.line("fn %s(&mut self) -> &mut dyn %s;", e.interfaceView(i, true), name)
 	for _, f := range i.Methods {
@@ -94,6 +104,15 @@ func (e *emitter) trait(i *ir.Interface) {
 	e.ind--
 	e.line("}")
 	e.interfaceBox(i)
+	if i.LockRead {
+		e.nativeLockImpl(i, "RefLock")
+	}
+	if i.LockWrite {
+		e.nativeLockImpl(i, "WriteLock")
+	}
+	if i.LockKeys {
+		e.nativeLockImpl(i, "LockKey")
+	}
 }
 func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 	name := e.declarationName(i)

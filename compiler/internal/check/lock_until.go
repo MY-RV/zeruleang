@@ -41,7 +41,9 @@ func (c *checker) lockCondition(arg syntax.Expr, frame *lockScope) ir.Expr {
 	inner.locks = c.locks[frame.globals:]
 	inner.ports = c.ports[frame.ports:]
 	for _, t := range frame.targets {
-		if t.Global != nil {
+		if t.Custom != nil {
+			inner.borrowExpr(t.Custom)
+		} else if t.Global != nil {
 			inner.loans = append(inner.loans, loan{v: t.Global.Var})
 		} else if addr, ok := t.Address.(*ir.Address); ok {
 			inner.borrowExpr(addr.X)
@@ -75,6 +77,9 @@ func (c *checker) checkConditionCaptures(a *ir.Arrow, outer map[*ir.Var]bool, ta
 			return true
 		}
 		for _, t := range targets {
+			if t.Custom != nil && ir.SameSharedKey(t.Custom, x) {
+				return false
+			}
 			if addr, ok := t.Address.(*ir.Address); ok && ir.SameSharedKey(addr.X, x) {
 				return false
 			}
@@ -143,7 +148,7 @@ func (c *checker) checkLockCondition(u *ir.LockUntil, blockingWaits func(any) bo
 			invalid = ir.IsMoment(x.T) && x.X == nil
 		case *ir.AtomicCall:
 			invalid = x.Receiver != nil && x.Name != "get"
-		case *ir.Lock, *ir.Address, *ir.PointerAssign, *ir.Task, *ir.TaskUntil, *ir.TaskSleep, *ir.Print:
+		case *ir.Lock, *ir.ManualLock, *ir.ActiveField, *ir.Address, *ir.PointerAssign, *ir.Task, *ir.TaskUntil, *ir.TaskSleep, *ir.Print:
 			invalid = true
 		case *ir.Call:
 			follow(x.Func)

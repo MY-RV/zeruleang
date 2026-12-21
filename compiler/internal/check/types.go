@@ -32,7 +32,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		concrete := map[string]ir.Type{}
 		for i, arg := range te.Args {
 			key := "__zr_type_arg_" + string(rune('a'+i))
-			if name == "RefLock" {
+			if name == "RefLock" || name == "MustLock" {
 				concrete[key] = c.valueTypeArg(arg)
 			} else {
 				concrete[key] = c.resolveType(arg)
@@ -200,6 +200,13 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		t = concrete
 	} else if p := c.typeParams[te.Name]; p != nil {
 		t = p
+	} else if te.Name == "Lockeable" || te.Name == "MustLock" {
+		t = c.lockContract(te)
+	} else if te.Name == "ActiveLock" || te.Name == "LockOptions" {
+		t = ir.ActiveLock
+		if te.Name == "LockOptions" {
+			t = ir.LockOptionsType
+		}
 	} else if te.Name == "Lock" || te.Name == "LockKey" {
 		t = ir.LockType
 		if te.Name == "LockKey" {
@@ -297,7 +304,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		c.errf(te.Pos, "%s es un parámetro de largo; úsalo en T[%s]", te.Name, te.Name)
 		return ir.Invalid
 	}
-	if len(te.Args) > 0 {
+	if len(te.Args) > 0 && te.Name != "MustLock" {
 		switch t.(type) {
 		case *ir.Struct, *ir.Iterator, *ir.Async, *ir.Yield, *ir.Result:
 		default:

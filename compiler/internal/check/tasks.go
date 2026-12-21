@@ -529,6 +529,9 @@ func (c *checker) prepareDeferCall(source *syntax.Call) *deferredCall {
 			}
 			copy.X = stage(recv, "*", source.Pos)
 			out.Stmt = &ir.ExprStmt{X: &copy}
+		case *ir.ActiveField:
+			out.Captures = append(out.Captures, root(call.X))
+			out.Stmt = &ir.ExprStmt{X: call}
 		case *ir.Poison:
 			v := root(call.X)
 			if v == nil {

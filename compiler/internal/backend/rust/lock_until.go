@@ -18,6 +18,20 @@ func (e *emitter) lockUntil(u *ir.LockUntil, key string, views []lockView) strin
 	if u.Timeout != nil {
 		timeout = e.some + "(" + e.timeTicks(u.Timeout) + ")"
 	}
+	args := "(" + timeout + ", " + e.lockTest(u, views) + ")"
+	if !e.usesTasks {
+		return key + ".__zr_lock_until" + args
+	}
+	future := key + ".__zr_lock_until_async" + args
+	if e.async {
+		return future + ".await"
+	}
+	return e.blockOnCallback(future)
+}
+func (e *emitter) lockTest(u *ir.LockUntil, views []lockView) string {
+	if u == nil {
+		return "|_| true"
+	}
 	probe := e.fresh("view")
 	condition := e.buffered(func() {
 		e.line("|%s| {", probe)
@@ -42,13 +56,5 @@ func (e *emitter) lockUntil(u *ir.LockUntil, key string, views []lockView) strin
 		e.ind--
 		e.line("}")
 	})
-	args := "(" + timeout + ", " + strings.TrimSpace(condition) + ")"
-	if !e.usesTasks {
-		return key + ".__zr_lock_until" + args
-	}
-	future := key + ".__zr_lock_until_async" + args
-	if e.async {
-		return future + ".await"
-	}
-	return e.blockOnCallback(future)
+	return strings.TrimSpace(condition)
 }

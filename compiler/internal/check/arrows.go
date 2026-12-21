@@ -259,6 +259,10 @@ func (c *checker) ownClosure(a *ir.Arrow, policy copyPolicy, p syntax.Pos) {
 // Tasks and escaping closures take ownership at the same lexical capture boundary.
 func (c *checker) ownCapture(x ir.Expr, owner transferPurpose, p syntax.Pos) ir.Expr {
 	v := root(x)
+	if containsActive(x.Type()) {
+		c.errf(p, "ActiveLock y su release no se pueden capturar en %s", owner.destination())
+		return x
+	}
 	if containsKeys(x.Type()) {
 		c.errf(p, "las llaves de lock no se pueden capturar en %s", owner.destination())
 		return x
@@ -413,6 +417,9 @@ func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
 			a.Scope = c.varScopes[v]
 			var loans []loan
 			for _, cap := range a.Captures {
+				if c.manualValue(cap.Var) {
+					c.errf(p, "no se puede guardar una función que toma prestado un dato del permiso manual")
+				}
 				c.checkLoans(cap.Var, cap.Path, cap.Mode, p)
 				loans = append(loans, loan{v: cap.Var, path: cap.Path, mode: cap.Mode})
 			}
@@ -618,6 +625,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 	}
 	c.checkTokenArgs(out.Args, t.Params, p)
 	c.checkCapturedToken(fun, p)
+	c.callbackRelease(fun, true, p)
 	if v := root(fun); v != nil {
 		for _, a := range c.closures[v] {
 			for _, cap := range a.Captures {

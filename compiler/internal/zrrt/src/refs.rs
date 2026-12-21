@@ -51,7 +51,7 @@
 
 #[path = "group.rs"]
 mod group;
-pub use group::{Group, GroupPermit, GroupRead, LockKey, LockOptions, LockToken, Target};
+pub use group::{ActiveLock, Batch, Options, dynamic, dynamic_async, Group, GroupPermit, GroupRead, LockKey, LockOptions, LockToken, Target};
 pub use crate::lock_word::Mode;
 use crate::{lock, lock_word::LockWord, task};
 use std::cell::{RefCell, UnsafeCell};

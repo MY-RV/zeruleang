@@ -9,7 +9,7 @@ import (
 )
 
 func (c *checker) structLit(e *syntax.StructLit, want ir.Type) ir.Expr {
-	if name, _ := qualifiedType(e.Name); name == "Lock" || name == "LockKey" {
+	if name, _ := qualifiedType(e.Name); name == "Lock" || name == "LockKey" || name == "ActiveLock" || name == "LockToken" || name == "LockOptions" {
 		c.errf(e.Pos, "%s no se fabrica con un literal; usa Lock:keys o as {key}", name)
 		return bad
 	}
@@ -169,6 +169,9 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 		return c.groupField(g, e.Name, e.Pos, read)
 	}
 	x := c.placeExpr(e.X)
+	if x.Type() == ir.ActiveLock || x.Type() == ir.OptionalOf(ir.ActiveLock) {
+		return c.activeField(x, e.Name, e.Pos, read)
+	}
 	if x.Type().Kind() == ir.KTuple || x.Type().Kind() == ir.KGroup {
 		f := c.aggregateField(x.Type(), e.Name, e.Pos)
 		if f == nil {
@@ -196,13 +199,18 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 		c.errf(e.Pos, "%s no tiene el campo %s%s", s.Name, e.Name, handleHint(s))
 		return bad
 	}
+	if arg := mustLockArg(s); arg != nil && c.lockAddressField != e && !c.hasCustomLock(x) {
+		c.errf(e.Pos, "el campo %s de %s requiere lock porque cumple MustLock", f.Name, s)
+		return bad
+	}
 	return c.structField(x, s, f, e.Pos, read)
 }
 
 func (c *checker) structField(x ir.Expr, s *ir.Struct, f *ir.Field, p syntax.Pos, read bool) ir.Expr {
 	if ir.HandleName(s) == "RefLock" {
-		for i := len(c.ports) - 1; i >= 0; i-- {
-			port := c.ports[i]
+		ports := c.activePorts()
+		for i := len(ports) - 1; i >= 0; i-- {
+			port := ports[i]
 			if ir.SameSharedKey(port.Port, x) {
 				v := port.Value
 				if read {
@@ -272,6 +280,9 @@ func (c *checker) mutable(x ir.Expr, p syntax.Pos) bool {
 
 // Escribir un elemento no cambia el largo ni la dirección del array.
 func (c *checker) mutablePlace(x ir.Expr, p syntax.Pos, mode string) bool {
+	if !c.writableCustom(x, p) {
+		return false
+	}
 	if projection := ir.HandleProjection(x); projection != nil {
 		c.errf(p, "%s es un préstamo de lectura; no se puede modificar ni prestar con &", projectionName(projection))
 		return false

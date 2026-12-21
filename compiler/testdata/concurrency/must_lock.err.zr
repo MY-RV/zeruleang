@@ -1,0 +1,22 @@
+struct Lectura: MustLock<i32> { a: i32, b: i32 }
+pub Lectura.[lock](o: LockOptions): Result<ActiveLock> {
+  return Lock:keys(@this.a).lock(o)
+}
+Lectura.ver(): i32 {
+  return this.b // ERROR: requiere lock porque cumple MustLock
+}
+struct Libre: Lockeable { n: i32 }
+pub Libre.[lock](o: LockOptions): Result<ActiveLock> {
+  return Lock:keys(@this.n).lock(o)
+}
+exigir(x: MustLock<i32>) {}
+main() {
+  x := Lectura { a: 1, b: 2 }
+  stdo.line(x.a) // ERROR: requiere lock porque cumple MustLock
+  x.b = 3 // ERROR: requiere lock porque cumple MustLock
+  _ := lock x {
+    x.b += 1 // ERROR: MustLock de lectura
+  }
+  y := Libre { n: 1 }
+  exigir(y) // ERROR: declárala en struct
+}
