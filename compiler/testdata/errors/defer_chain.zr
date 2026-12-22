@@ -1,0 +1,20 @@
+main() {
+  {
+    defer stdo.line("limpio")
+    defer { raise error("cierre") }
+    raise "cuerpo"
+  } rescue(e) { stdo.line(e.errmsg()) }
+  {
+    defer { raise "último" }
+    defer { raise "primero" }
+  } rescue(e) { stdo.line(e) }
+  {
+    defer { raise "atendido" } rescue(e) { stdo.line(e) }
+    raise "inicial"
+  } rescue(e) { stdo.line(e) }
+  t := async {
+    defer { raise "tarea" }
+    raise "cuerpo"
+  } rescue(e) { stdo.line(e) }
+  _ := t.wait()
+}

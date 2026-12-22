@@ -22,7 +22,7 @@ main() {
       outside()
       return 1
     }
-    stdo.line("no: llamada capturada")
+    stdo.line("defer: {calledErr}")
   } rescue(e) { stdo.line("llamada: {e}") }
   { stdo.line(recursive(1)) } rescue(e) { stdo.line("recursión: {e}") }
   good, outerErr := checked {

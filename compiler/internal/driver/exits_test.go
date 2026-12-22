@@ -16,6 +16,9 @@ func TestUnrescuedLimitations(t *testing.T) {
 	cases := []struct{ name, body, message string }{
 		{"raise", `raise "sin configuración"`, "sin configuración"},
 		{"error", `raise error("falló")`, "falló"},
+		{"defer", `defer { raise "cierre" }; raise "cuerpo"`, "cierre\nfallo anterior: cuerpo"},
+		{"defers", `defer { raise "último" }; defer { raise "primero" }`, "último\nfallo anterior: primero"},
+		{"relanzado", `{ defer { raise error("cierre") }; raise "cuerpo" } rescue(e) { raise e }`, "cierre\nfallo anterior: cuerpo"},
 		{"overflow", `n := 2147483647; stdo.line(n + 1)`, "overflow entero"},
 		{"division", `divisor := 0; stdo.line(1 / divisor)`, "división entera por cero"},
 		{"index", `xs := [1]; stdo.line(xs[2])`, "índice fuera de rango"},

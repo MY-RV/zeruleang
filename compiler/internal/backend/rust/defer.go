@@ -11,39 +11,11 @@ import (
 // Las demás se leen al ejecutar el cuerpo diferido.
 type deferAction struct {
 	statement                  *ir.Defer
+	drop                       *ir.Var
 	origin                     *ir.Var
 	payload                    []*ir.Var
 	names                      []string
 	stack, enum, variant, slot string
-}
-
-func directLocals(stmts []ir.Stmt) []*ir.Var {
-	var vars []*ir.Var
-	var walk func(ir.Stmt)
-	walk = func(s ir.Stmt) {
-		switch s := s.(type) {
-		case *ir.Sequence:
-			for _, child := range s.Stmts {
-				walk(child)
-			}
-		case *ir.Let:
-			if s.Var.Name != "_" {
-				vars = append(vars, s.Var)
-			}
-		case *ir.Destructure:
-			if s.Declare {
-				for _, v := range s.Vars {
-					if v.Name != "_" {
-						vars = append(vars, v)
-					}
-				}
-			}
-		}
-	}
-	for _, s := range stmts {
-		walk(s)
-	}
-	return vars
 }
 
 func (e *emitter) blockContents(b *ir.Block) {
@@ -93,13 +65,13 @@ func (e *emitter) blockContents(b *ir.Block) {
 		if e.plainDefers(b, targets) {
 			return
 		}
-		e.deferredScope(b.Stmts, targets, directLocals(b.Stmts), ir.Void, b.Diverges, body)
+		e.deferredScope(b.Stmts, targets, ir.Void, b.Diverges, body)
 	} else {
 		body()
 	}
 }
 
-func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, typ ir.Type, diverges bool, body func()) {
+func (e *emitter) deferredScope(root any, targets []string, typ ir.Type, diverges bool, body func()) {
 	priorAsync := e.async
 	waits := ir.Waits(root)
 	ir.Walk(root, func(node any) bool {
@@ -157,31 +129,21 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 		body()
 		return
 	}
-	direct := map[*ir.Defer]bool{}
-	var mark func(ir.Stmt)
-	mark = func(s ir.Stmt) {
-		switch s := s.(type) {
-		case *ir.Sequence:
-			for _, child := range s.Stmts {
-				mark(child)
+	locals, actions, static := e.cleanupOrder(root, actions)
+	if !static {
+		defer func() {
+			for _, v := range locals {
+				delete(e.deferDrops, v)
 			}
-		case *ir.Defer:
-			direct[s] = true
-		}
-	}
-	if statements, ok := root.([]ir.Stmt); ok {
-		for _, s := range statements {
-			mark(s)
-		}
-	}
-	static := true
-	for _, a := range actions {
-		static = static && direct[a.statement]
+		}()
 	}
 	// Borrowed views have no destructor and normally stay inside the
 	// body. Only views needed by cleanup require a borrowed live slot.
 	captured := map[*ir.Var]bool{}
 	for _, a := range actions {
+		if a.drop != nil {
+			continue
+		}
 		for _, v := range a.statement.Captures {
 			captured[v] = true
 		}
@@ -207,6 +169,12 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 		hasCursor = hasCursor || ir.LazyCursorElem(v.Type) != nil
 	}
 	if hasCursor {
+		drops := map[*ir.Var]bool{}
+		for _, a := range actions {
+			if a.drop != nil {
+				drops[a.drop] = true
+			}
+		}
 		var immutable func(ir.Stmt)
 		immutable = func(stmt ir.Stmt) {
 			switch stmt := stmt.(type) {
@@ -216,7 +184,7 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 				}
 			case *ir.Let:
 				v := stmt.Var
-				if !v.Reassigned && !v.IsView && captured[v] {
+				if !v.Reassigned && !v.IsView && captured[v] && !drops[v] {
 					e.immutableSlots[v] = true
 				}
 			}
@@ -280,7 +248,11 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 	enum, stack := e.fresh("actions"), e.fresh("pending")
 	var params, types []string
 	for i, a := range actions {
-		e.deferActions[a.statement] = a
+		if a.drop == nil {
+			e.deferActions[a.statement] = a
+		} else if static {
+			continue
+		}
 		var ts []string
 		for _, v := range a.payload {
 			t := e.localStorage(v)
@@ -310,7 +282,7 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 	// La limpieza puede volver a entrar en otro lock. Cuando el registro
 	// se hizo con permiso, esa adquisición también bloquea el hilo.
 	canAwait := func(a *deferAction) bool {
-		return priorAsync && e.manual[a.statement] == nil && ir.Waits(a.statement.Body)
+		return a.drop == nil && priorAsync && e.manual[a.statement] == nil && ir.Waits(a.statement.Body)
 	}
 	waitingCleanup := false
 	for _, a := range actions {
@@ -318,6 +290,10 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 	}
 	drain := func(result, failed string) {
 		emit := func(a *deferAction) {
+			if a.drop != nil {
+				e.dropLive(a.drop, result, failed)
+				return
+			}
 			oldNames, oldOwned := e.captureNames, e.captureOwned
 			e.captureNames = map[*ir.Var]string{}
 			e.captureOwned = map[*ir.Var]bool{}
@@ -375,6 +351,10 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 		if static {
 			for i := len(actions) - 1; i >= 0; i-- {
 				a := actions[i]
+				if a.drop != nil {
+					emit(a)
+					continue
+				}
 				e.line("if let ::std::option::Option::Some(%s) = %s.take() {", pattern(a), a.slot)
 				e.ind++
 				emit(a)
@@ -419,7 +399,7 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 			e.line("let mut %s: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());", cleanupResult)
 			drain(cleanupResult, failed)
 			failure := e.fresh("cleanup_failure")
-			e.line("if let ::std::result::Result::Err(%s) = %s { %s = ::std::result::Result::Err(%s); }", failure, cleanupResult, result, failure)
+			e.line("if let ::std::result::Result::Err(%s) = %s { crate::zr_rt::cleanup_failed(&mut %s, %s); }", failure, cleanupResult, result, failure)
 		})
 	}
 }
@@ -583,6 +563,9 @@ func (e *emitter) deferredFrame(locals []*ir.Var, actions []*deferAction, stack 
 	if actions[0].slot != "" {
 		for _, a := range actions {
 			a := a
+			if a.drop != nil {
+				continue
+			}
 			add(a.slot, func(n string) { a.slot = n })
 		}
 	} else {
@@ -606,7 +589,7 @@ func (e *emitter) deferredFrame(locals []*ir.Var, actions []*deferAction, stack 
 		for _, v := range a.payload {
 			payload[v] = true
 		}
-		for _, v := range a.statement.Captures {
+		for _, v := range a.captures() {
 			if payload[v] || seen[v] {
 				continue
 			}
@@ -653,6 +636,6 @@ func (e *emitter) deferredFrame(locals []*ir.Var, actions []*deferAction, stack 
 		failed := e.fresh("failed")
 		e.line("let %s = %s.is_err();", failed, result)
 		failure := e.fresh("cleanup_failure")
-		e.line("if let ::std::option::Option::Some(%s) = %s.finish(%s) { %s = ::std::result::Result::Err(%s); }", failure, guard, failed, result, failure)
+		e.line("if let ::std::option::Option::Some(%s) = %s.finish(%s) { crate::zr_rt::cleanup_failed(&mut %s, %s); }", failure, guard, failed, result, failure)
 	})
 }

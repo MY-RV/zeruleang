@@ -7,6 +7,7 @@ pub(crate) trait ZrErrorTrait: 'static + Send + Sync {
     fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
     fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
     fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn __zr_report(&self) -> ::std::string::String { self.errmsg() }
     fn errmsg(&self) -> String;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
@@ -43,7 +44,20 @@ mod zr_rt {
         ::std::panic::panic_any(Failure { message: message.to_string() })
     }
     pub(super) fn raise(error: super::ZrError) -> ! { ::std::panic::panic_any(error) }
+    #[derive(Clone)]
+    struct ChainedError(super::ZrError, super::ZrError);
+    impl super::ZrErrorTrait for ChainedError {
+        fn __zr_clone_error(&self) -> super::ZrError { Box::new(self.clone()) }
+        fn __zr_error_view(&self) -> &dyn super::ZrErrorTrait { self }
+        fn __zr_error_view_mut(&mut self) -> &mut dyn super::ZrErrorTrait { self }
+        fn errmsg(&self) -> String { self.0.errmsg() }
+        fn __zr_report(&self) -> String { format!("{}\nfallo anterior: {}", self.0.as_ref().__zr_report(), self.1.as_ref().__zr_report()) }
+    }
     pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        let payload = match payload.downcast::<FailureChain>() {
+            Ok(chain) => return Box::new(ChainedError(caught_error(chain.latest), caught_error(chain.previous))),
+            Err(payload) => payload,
+        };
         let payload = match payload.downcast::<super::ZrError>() { Ok(error) => return *error, Err(payload) => payload };
         super::ZrError::from(message(payload.as_ref()))
     }
@@ -55,8 +69,9 @@ mod zr_rt {
         }
     }
     pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
+        if let Some(chain) = payload.downcast_ref::<FailureChain>() { return format!("{}\nfallo anterior: {}", message(chain.latest.as_ref()), message(chain.previous.as_ref())); }
         if let Some(e) = payload.downcast_ref::<Failure>() { return e.message.clone(); }
-        if let Some(e) = payload.downcast_ref::<super::ZrError>() { return e.to_string(); }
+        if let Some(e) = payload.downcast_ref::<super::ZrError>() { return e.as_ref().__zr_report(); }
         let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
             .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
         if message.contains("overflow") { "overflow entero".to_string() }
@@ -93,7 +108,7 @@ mod zr_rt {
             if s.handles == 0 && !s.observed {
                 let error = s.value.as_ref().and_then(|value| value.as_ref().err()).cloned();
                 drop(s);
-                if let Some(error) = error { eprintln!("tarea huérfana: {}", error); }
+                if let Some(error) = error { eprintln!("tarea huérfana: {}", error.as_ref().__zr_report()); }
             }
         }
     }
@@ -108,7 +123,7 @@ mod zr_rt {
             (orphan, ::std::mem::take(&mut s.wakers))
         };
         for waker in wakers { waker.wake(); }
-        if let Some(error) = orphan { eprintln!("tarea huérfana: {}", error); }
+        if let Some(error) = orphan { eprintln!("tarea huérfana: {}", error.as_ref().__zr_report()); }
         if let Err(error) = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| drop(state))) {
             eprintln!("tarea huérfana: {}", message(error.as_ref()));
         }
@@ -539,6 +554,16 @@ mod zr_rt {
         };
         WorkerPool { join: Mutex::new(Some(Box::new(join))) }
     }
+    struct FailureChain { latest: CleanupFailure, previous: CleanupFailure }
+    pub(super) fn cleanup_failed<T>(result: &mut Result<T, CleanupFailure>, error: CleanupFailure) {
+        match result {
+            Ok(_) => *result = Err(error),
+            Err(current) => {
+                let previous = ::std::mem::replace(current, Box::new(()));
+                *current = Box::new(FailureChain { latest: error, previous });
+            }
+        }
+    }
     pub(super) struct Once;
     type CleanupFailure = Box<dyn ::std::any::Any + Send>;
     // The future borrows state through this owner. Dropping a suspended future runs
@@ -555,7 +580,8 @@ mod zr_rt {
     }
     impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Drop for Scope<S, F> {
         fn drop(&mut self) {
-            if let Some(error) = self.finish(::std::thread::panicking()) { ::std::panic::resume_unwind(error); }
+            let unwinding = ::std::thread::panicking();
+            if let Some(error) = self.finish(unwinding) { if !unwinding { ::std::panic::resume_unwind(error); } }
         }
     }
     // Locals outlive the protected body so cleanup observes their final values.
@@ -569,13 +595,13 @@ mod zr_rt {
     }
     pub(super) fn cleanup<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl FnOnce()) {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
-            Err(error) if !original_failure => *result = Err(error),
+            Err(error) => cleanup_failed(result, error),
             _ => {}
         }
     }
     pub(super) async fn cleanup_async<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl Future<Output = ()>) {
         match catch_future(action).await {
-            Err(error) if !original_failure => *result = Err(error),
+            Err(error) => cleanup_failed(result, error),
             _ => {}
         }
     }
@@ -628,29 +654,28 @@ fn read(value: &Local) -> i32 {
 }
 
 fn install(target: &mut Handler) {
-    let mut __zr_live_3: crate::zr_rt::Live<Local> = crate::zr_rt::Live(::std::option::Option::None);
-    let mut __zr_pending_6: ::std::option::Option<()> = ::std::option::Option::None;
-    let __zr_once_10 = crate::zr_rt::Once;
-    let mut __zr_result_11 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-        ::std::mem::drop(__zr_once_10);
-        __zr_pending_6 = ::std::option::Option::Some(());
-        __zr_live_3.0 = ::std::option::Option::Some(Local { n: 7 });
-        target.f = ::std::boxed::Box::new(move || read(&(*__zr_live_3)));
+    let mut __zr_pending_5: ::std::option::Option<()> = ::std::option::Option::None;
+    let __zr_once_9 = crate::zr_rt::Once;
+    let mut __zr_result_10 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+        ::std::mem::drop(__zr_once_9);
+        __zr_pending_5 = ::std::option::Option::Some(());
+        let x: Local = Local { n: 7 };
+        target.f = ::std::boxed::Box::new(move || read(&x));
     }));
-    let __zr_failed_12 = __zr_result_11.is_err();
-    let mut __zr_cleanup_result_13: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-    if let ::std::option::Option::Some(()) = __zr_pending_6.take() {
-        crate::zr_rt::cleanup(&mut __zr_cleanup_result_13, __zr_failed_12, || {
+    let __zr_failed_11 = __zr_result_10.is_err();
+    let mut __zr_cleanup_result_12: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+    if let ::std::option::Option::Some(()) = __zr_pending_5.take() {
+        crate::zr_rt::cleanup(&mut __zr_cleanup_result_12, __zr_failed_11, || {
             target.f = ::std::boxed::Box::new(move || 8);
         });
     }
-    if let ::std::result::Result::Err(__zr_cleanup_failure_14) = __zr_cleanup_result_13 { __zr_result_11 = ::std::result::Result::Err(__zr_cleanup_failure_14); }
-    match __zr_result_11 {
-        Ok(__zr_tmp_8) => {
-            __zr_tmp_8
+    if let ::std::result::Result::Err(__zr_cleanup_failure_13) = __zr_cleanup_result_12 { crate::zr_rt::cleanup_failed(&mut __zr_result_10, __zr_cleanup_failure_13); }
+    match __zr_result_10 {
+        Ok(__zr_tmp_7) => {
+            __zr_tmp_7
         },
-        Err(__zr_tmp_9) => {
-            ::std::panic::resume_unwind(__zr_tmp_9)
+        Err(__zr_tmp_8) => {
+            ::std::panic::resume_unwind(__zr_tmp_8)
         },
     }
 }
@@ -661,14 +686,14 @@ async fn zr_main() {
     let mut first: Handler = Handler { f: (::std::boxed::Box::new(move || 1) as ::std::boxed::Box<dyn Fn() -> i32 + Send + Sync>) };
     install(&mut first);
     let a: crate::zr_rt::Task<i32> = {
-        let mut __zr_capture_15 = first;
+        let mut __zr_capture_14 = first;
         crate::zr_rt::thread(move || async move {
-            '__zr_blk_16: {
-                break '__zr_blk_16 (__zr_capture_15.f)();
+            '__zr_blk_15: {
+                break '__zr_blk_15 (__zr_capture_14.f)();
             }
         })
     };
-    let (av, ae) = (match (a).wait_copy().await { ::std::result::Result::Ok(__zr_value_17) => (Some(__zr_value_17), None), ::std::result::Result::Err(__zr_error_18) => (None, Some(__zr_error_18)) });
+    let (av, ae) = (match (a).wait_copy().await { ::std::result::Result::Ok(__zr_value_16) => (Some(__zr_value_16), None), ::std::result::Result::Err(__zr_error_17) => (None, Some(__zr_error_17)) });
     if (ae).is_some() {
         crate::zr_rt::raise((*((ae).as_ref().unwrap())).clone());
     }
@@ -677,44 +702,44 @@ async fn zr_main() {
     let mut outer: Outer = Outer { h: Handler { f: (::std::boxed::Box::new(move || read(&nested)) as ::std::boxed::Box<dyn Fn() -> i32 + Send + Sync>) } };
     outer.h.f = (::std::boxed::Box::new(move || 3) as ::std::boxed::Box<dyn Fn() -> i32 + Send + Sync>);
     let b: crate::zr_rt::Task<i32> = {
-        let mut __zr_capture_19 = outer;
+        let mut __zr_capture_18 = outer;
         crate::zr_rt::thread(move || async move {
-            '__zr_blk_20: {
-                break '__zr_blk_20 (__zr_capture_19.h.f)();
+            '__zr_blk_19: {
+                break '__zr_blk_19 (__zr_capture_18.h.f)();
             }
         })
     };
-    let (bv, be) = (match (b).wait_copy().await { ::std::result::Result::Ok(__zr_value_21) => (Some(__zr_value_21), None), ::std::result::Result::Err(__zr_error_22) => (None, Some(__zr_error_22)) });
+    let (bv, be) = (match (b).wait_copy().await { ::std::result::Result::Ok(__zr_value_20) => (Some(__zr_value_20), None), ::std::result::Result::Err(__zr_error_21) => (None, Some(__zr_error_21)) });
     if (be).is_some() {
         crate::zr_rt::raise((*((be).as_ref().unwrap())).clone());
     }
     println!("{}", (bv).unwrap());
     let mut cleared: Vec<::std::boxed::Box<dyn Readable>> = vec![::std::boxed::Box::new(Local { n: 4 })];
-    { let __zr_tmp_23 = &mut (cleared); __zr_tmp_23.clear();  };
+    { let __zr_tmp_22 = &mut (cleared); __zr_tmp_22.clear();  };
     let c: crate::zr_rt::Task<usize> = {
-        let mut __zr_capture_24 = cleared;
+        let mut __zr_capture_23 = cleared;
         crate::zr_rt::thread(move || async move {
-            '__zr_blk_25: {
-                break '__zr_blk_25 ((__zr_capture_24).len());
+            '__zr_blk_24: {
+                break '__zr_blk_24 ((__zr_capture_23).len());
             }
         })
     };
-    let (cv, ce) = (match (c).wait_copy().await { ::std::result::Result::Ok(__zr_value_26) => (Some(__zr_value_26), None), ::std::result::Result::Err(__zr_error_27) => (None, Some(__zr_error_27)) });
+    let (cv, ce) = (match (c).wait_copy().await { ::std::result::Result::Ok(__zr_value_25) => (Some(__zr_value_25), None), ::std::result::Result::Err(__zr_error_26) => (None, Some(__zr_error_26)) });
     if (ce).is_some() {
         crate::zr_rt::raise((*((ce).as_ref().unwrap())).clone());
     }
     println!("{}", (cv).unwrap());
     let mut popped: Vec<::std::boxed::Box<dyn Readable>> = vec![::std::boxed::Box::new(Local { n: 5 })];
-    let _: ::std::boxed::Box<dyn Readable> = { let __zr_tmp_28 = &mut (popped); __zr_tmp_28.pop().expect("arreglo vacío: usa tryPop()") };
+    let _: ::std::boxed::Box<dyn Readable> = { let __zr_tmp_27 = &mut (popped); __zr_tmp_27.pop().expect("arreglo vacío: usa tryPop()") };
     let d: crate::zr_rt::Task<usize> = {
-        let mut __zr_capture_29 = popped;
+        let mut __zr_capture_28 = popped;
         crate::zr_rt::thread(move || async move {
-            '__zr_blk_30: {
-                break '__zr_blk_30 ((__zr_capture_29).len());
+            '__zr_blk_29: {
+                break '__zr_blk_29 ((__zr_capture_28).len());
             }
         })
     };
-    let (dv, de) = (match (d).wait_copy().await { ::std::result::Result::Ok(__zr_value_31) => (Some(__zr_value_31), None), ::std::result::Result::Err(__zr_error_32) => (None, Some(__zr_error_32)) });
+    let (dv, de) = (match (d).wait_copy().await { ::std::result::Result::Ok(__zr_value_30) => (Some(__zr_value_30), None), ::std::result::Result::Err(__zr_error_31) => (None, Some(__zr_error_31)) });
     if (de).is_some() {
         crate::zr_rt::raise((*((de).as_ref().unwrap())).clone());
     }

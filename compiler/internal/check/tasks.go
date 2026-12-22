@@ -459,8 +459,10 @@ func (c *checker) isOutputCall(call *syntax.Call) bool {
 func (c *checker) taskWarnings(funcs []*ir.Func) {
 	handled := map[ir.Expr]bool{}
 	launched := map[ir.Expr]bool{}
-	var scope func(any, map[*ir.Var][]ir.Expr)
-	scope = func(body any, inherited map[*ir.Var][]ir.Expr) {
+	var scope func(any, map[*ir.Var][]ir.Expr, *flowState)
+	scope = func(body any, inherited map[*ir.Var][]ir.Expr, outer *flowState) {
+		fields := &flowState{}
+		fields.mergeTaskReceipts(outer)
 		values := make(map[*ir.Var][]ir.Expr, len(inherited))
 		for variable, tasks := range inherited {
 			values[variable] = append([]ir.Expr(nil), tasks...)
@@ -488,6 +490,13 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 				if ir.HandleName(x.X.Type()) == "IRef" && x.Field.Name == "v" {
 					return tasks(x.X)
 				}
+				var out []ir.Expr
+				for _, receipt := range fields.receipts(x) {
+					if receipt.origin != nil {
+						out = append(out, receipt.origin)
+					}
+				}
+				return out
 			case *ir.ViewValue:
 				return tasks(x.X)
 			case *ir.VarRef:
@@ -536,16 +545,17 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		visit = func(node any) bool {
 			switch n := node.(type) {
 			case *ir.Arrow:
-				scope(n.Func.Body, values)
+				scope(n.Func.Body, values, fields)
 				return false
 			case *ir.Task:
 				launched[n] = true
-				scope(n.Body, values)
+				scope(n.Body, values, fields)
 				return false
 			case *ir.TaskUntil:
 				launched[n] = true
 			case *ir.Let:
 				ir.Walk(n.Value, visit)
+				fields.bindTaskReceipts(&ir.VarRef{Var: n.Var}, n.Value)
 				values[n.Var] = tasks(n.Value)
 				if n.Var.Name == "_" {
 					for _, origin := range values[n.Var] {
@@ -555,7 +565,13 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 				return false
 			case *ir.Assign:
 				ir.Walk(n.Value, visit)
+				fields.bindTaskReceipts(&ir.VarRef{Var: n.Var}, n.Value)
 				values[n.Var] = tasks(n.Value)
+				return false
+			case *ir.FieldAssign:
+				ir.Walk(n.Target, visit)
+				ir.Walk(n.Value, visit)
+				fields.bindTaskReceipts(n.Target, n.Value)
 				return false
 			case *ir.Return:
 				markHandled(n.Value)
@@ -590,7 +606,7 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		ir.Walk(body, visit)
 	}
 	for _, fn := range funcs {
-		scope(fn.Body, nil)
+		scope(fn.Body, nil, &flowState{})
 	}
 	warn := func(expr ir.Expr) {
 		pos, present := c.taskPositions[expr]
@@ -612,7 +628,7 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 func (c *checker) unwaitedTaskOrigins(value ir.Expr) []ir.Expr {
 	var origins []ir.Expr
 	for _, receipt := range c.st.receipts(value) {
-		if receipt.origin == nil || c.st.waitedReceipts[receipt] {
+		if receipt.origin == nil || c.st.delivered(receipt) {
 			continue
 		}
 		if branches, ok := c.blockTasks[receipt.origin]; ok {
@@ -678,6 +694,9 @@ func (c *checker) directTaskCallable(call *syntax.Call) bool {
 }
 
 func taskIfHandled(s *syntax.IfStmt) bool {
+	if s.Rescue != nil {
+		return true
+	}
 	if s.Then.Rescue == nil {
 		return false
 	}

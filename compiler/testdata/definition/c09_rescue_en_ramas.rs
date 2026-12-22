@@ -115,97 +115,53 @@ fn zr_main() {
         }
     };
     let b: i32 = {
-        '__zr_blk_4: {
-            if listo {
-                enum __zr_flow_5<Value, Exit0> {
-                    Value(Value),
-                    Exit0(Exit0),
-                }
-                match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_5<(), i32> {
-                    __zr_flow_5::Value({
-                        return __zr_flow_5::Exit0(calcular());
-                    })
-                })) {
-                    Ok(__zr_flow_5::Value(__zr_tmp_6)) => {
-                        unreachable!()
-                    },
-                    Ok(__zr_flow_5::Exit0(__zr_tmp_6)) => {
-                        break '__zr_blk_4 __zr_tmp_6;
-                    },
-                    Err(__zr_tmp_7) => {
-                        let _ = crate::zr_rt::caught_error(__zr_tmp_7);
-                        break '__zr_blk_4 0;
-                    },
-                }
-            } else {
-                enum __zr_flow_8<Value, Exit0> {
-                    Value(Value),
-                    Exit0(Exit0),
-                }
-                match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_8<(), i32> {
-                    __zr_flow_8::Value({
-                        return __zr_flow_8::Exit0(cargar());
-                    })
-                })) {
-                    Ok(__zr_flow_8::Value(__zr_tmp_9)) => {
-                        unreachable!()
-                    },
-                    Ok(__zr_flow_8::Exit0(__zr_tmp_9)) => {
-                        break '__zr_blk_4 __zr_tmp_9;
-                    },
-                    Err(__zr_tmp_10) => {
-                        let _ = crate::zr_rt::caught_error(__zr_tmp_10);
-                        break '__zr_blk_4 0;
-                    },
+        let mut __zr_selected_12 = false;
+        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+            '__zr_blk_5: {
+                if listo {
+                    __zr_selected_12 = true;
+                    break '__zr_blk_5 calcular();
+                } else {
+                    __zr_selected_12 = true;
+                    break '__zr_blk_5 cargar();
                 }
             }
+        })) {
+            Ok(__zr_tmp_6) => {
+                __zr_tmp_6
+            },
+            Err(__zr_tmp_7) => {
+                if !__zr_selected_12 { ::std::panic::resume_unwind(__zr_tmp_7); }
+                let _ = crate::zr_rt::caught_error(__zr_tmp_7);
+                '__zr_blk_5: {
+                    break '__zr_blk_5 0;
+                }
+            },
         }
     };
     let (c, e) = {
-        '__zr_blk_11: {
-            if y != 0 {
-                enum __zr_flow_12<Value, Exit0> {
-                    Value(Value),
-                    Exit0(Exit0),
-                }
-                match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_12<(), (Option<i32>, Option<ZrError>)> {
-                    __zr_flow_12::Value({
-                        return __zr_flow_12::Exit0((Some(x / y), None));
-                    })
-                })) {
-                    Ok(__zr_flow_12::Value(__zr_tmp_13)) => {
-                        unreachable!()
-                    },
-                    Ok(__zr_flow_12::Exit0(__zr_tmp_13)) => {
-                        break '__zr_blk_11 __zr_tmp_13;
-                    },
-                    Err(__zr_tmp_14) => {
-                        let _ = crate::zr_rt::caught_error(__zr_tmp_14);
-                        break '__zr_blk_11 (None, Some(ZrError::from(("no cabe").to_string())));
-                    },
-                }
-            } else {
-                enum __zr_flow_15<Value, Exit0> {
-                    Value(Value),
-                    Exit0(Exit0),
-                }
-                match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_15<(), (Option<i32>, Option<ZrError>)> {
-                    __zr_flow_15::Value({
-                        return __zr_flow_15::Exit0((None, Some(ZrError::from(("división por cero").to_string()))));
-                    })
-                })) {
-                    Ok(__zr_flow_15::Value(__zr_tmp_16)) => {
-                        unreachable!()
-                    },
-                    Ok(__zr_flow_15::Exit0(__zr_tmp_16)) => {
-                        break '__zr_blk_11 __zr_tmp_16;
-                    },
-                    Err(__zr_tmp_17) => {
-                        let _ = crate::zr_rt::caught_error(__zr_tmp_17);
-                        break '__zr_blk_11 (None, Some(ZrError::from(("no cabe").to_string())));
-                    },
+        let mut __zr_selected_18 = false;
+        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+            '__zr_blk_9: {
+                if y != 0 {
+                    __zr_selected_18 = true;
+                    break '__zr_blk_9 (Some(x / y), None);
+                } else {
+                    __zr_selected_18 = true;
+                    break '__zr_blk_9 (None, Some(ZrError::from(("división por cero").to_string())));
                 }
             }
+        })) {
+            Ok(__zr_tmp_10) => {
+                __zr_tmp_10
+            },
+            Err(__zr_tmp_11) => {
+                if !__zr_selected_18 { ::std::panic::resume_unwind(__zr_tmp_11); }
+                let _ = crate::zr_rt::caught_error(__zr_tmp_11);
+                '__zr_blk_9: {
+                    break '__zr_blk_9 (None, Some(ZrError::from(("no cabe").to_string())));
+                }
+            },
         }
     };
     println!("{} {} {}", a, b, (c).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));

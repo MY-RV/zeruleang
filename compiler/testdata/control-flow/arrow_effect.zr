@@ -1,0 +1,30 @@
+registrar(n: i32): i32 { stdo.line(n); return 99 }
+elegir(n: i32): i32 {
+  if n == 0 => registrar(0) elif n == 1 => "otro tipo" else => registrar(2)
+  if n == 1 { return 10 }
+  return 20
+}
+etiquetas(b: bool): i32 {
+  if#caso b { return 11 } else => registrar(12)
+  for#bucle n in [13] { return n }
+  return 14
+}
+main() {
+  stdo.line(elegir(0))
+  stdo.line(elegir(1))
+  stdo.line(elegir(2))
+  bloque := {
+    for x in [3, 4] => registrar(x)
+    return 5
+  }
+  stdo.line(bloque)
+  for x in [6, 7] if x > 0 => registrar(x)
+  if bloque > 0 => for n in [8, 9] => registrar(n)
+  stdo.line(etiquetas(bloque > 0))
+  stdo.line(etiquetas(bloque < 0))
+  if bloque > 0: i32 => registrar(15) else => "otro tipo"
+  for n in [16, 17]: i32 => registrar(n)
+  texto := "fin"
+  if bloque > 0 => texto else => nil
+  stdo.line(texto)
+}

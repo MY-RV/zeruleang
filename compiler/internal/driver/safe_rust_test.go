@@ -148,7 +148,7 @@ main() {
   for value in cursor { stdo.line(value) }
 }`
 	taskRuntimes(t, func(t *testing.T, runtime string) {
-		if got := runTaskRuntimeSource(t, runtime, source); got != "borrowed\ndefer 1\ndispose 2\ndispose 1\n" {
+		if got := runTaskRuntimeSource(t, runtime, source); got != "borrowed\ndispose 2\ndefer 1\ndispose 1\n" {
 			t.Fatalf("stdout=%q", got)
 		}
 	})

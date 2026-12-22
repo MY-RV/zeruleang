@@ -6,8 +6,11 @@ import (
 )
 
 func (c *checker) warnIgnoredResult(x ir.Expr, p syntax.Pos) {
-	// Un lock como sentencia conserva los return de la función envolvente.
-	if _, lock := x.(*ir.Lock); lock || x.Type().Kind() == ir.KResult {
+	// Como sentencias, lock y checked pueden perder el envoltorio Result
+	// en la IR aunque se haya descartado el resultado en el fuente.
+	_, lock := x.(*ir.Lock)
+	block, plain := x.(*ir.BlockExpr)
+	if lock || plain && block.CheckedScope || x.Type().Kind() == ir.KResult {
 		c.warnf(p, "se ignora un Result; usa _ := para descartarlo")
 	}
 }
@@ -65,6 +68,9 @@ func (c *checker) resultDestructure(s *syntax.MultiStmt, value ir.Expr, t *ir.Re
 	stmt := c.multiValue(&binding, open)
 	if out, ok := stmt.(*ir.Destructure); ok {
 		err := out.Vars[len(out.Vars)-1]
+		if join, ok := value.(*ir.TaskJoin); ok {
+			c.st.bindTimedWait(join, out.Vars)
+		}
 		if m, ok := value.(*ir.ManualLock); ok {
 			c.bindActive(m, out.Vars[0], err, s)
 		}

@@ -75,9 +75,9 @@ func (ps *parser) stmt() Stmt {
 	case MATCH:
 		return ps.switchExpr()
 	case IF:
-		return ps.ifStmt()
+		return flowStatement(ps.ifStmt())
 	case FOR:
-		return ps.forStmt()
+		return flowStatement(ps.forStmt())
 	case YIELD:
 		ps.next()
 		return &YieldStmt{Pos: t.Pos, Value: ps.expr()}
@@ -225,7 +225,9 @@ func (ps *parser) ifStmt() *IfStmt {
 	switch {
 	case ps.afterNewlines(ELIF):
 		ps.skipNewlines()
-		s.Else = ps.ifStmt() // elif se lee como if
+		other := ps.ifStmt() // elif se lee como if
+		s.Else = other
+		s.Rescue, other.Rescue = other.Rescue, nil
 	case ps.afterNewlines(ELSE):
 		ps.skipNewlines()
 		tag := ps.next().Label
@@ -236,7 +238,9 @@ func (ps *parser) ifStmt() *IfStmt {
 		b.Label = tag
 		s.Else = b
 	}
-	s.Rescue = ps.rescue()
+	if s.Rescue == nil {
+		s.Rescue = ps.rescue()
+	}
 	if s.Then.Rescue != nil && s.Else == nil {
 		s.Rescue = s.Then.Rescue
 		s.Then.Rescue = nil

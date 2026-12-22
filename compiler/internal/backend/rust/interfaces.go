@@ -101,6 +101,9 @@ func (e *emitter) trait(i *ir.Interface) {
 	e.line("fn %s(&self) -> ::std::boxed::Box<dyn %s>%s;", clone, name, cloneBound)
 	e.line("fn %s(&self) -> &dyn %s;", e.interfaceView(i, false), name)
 	e.line("fn %s(&mut self) -> &mut dyn %s;", e.interfaceView(i, true), name)
+	if i == e.errorInterface && e.usesDefer {
+		e.line("fn __zr_report(&self) -> ::std::string::String { self.%s() }", e.funcName(i.Methods[0]))
+	}
 	for _, f := range i.Methods {
 		args := []string{interfaceReceiver(f)}
 		for _, p := range f.Params {

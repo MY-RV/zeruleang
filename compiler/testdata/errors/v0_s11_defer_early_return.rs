@@ -12,6 +12,7 @@ mod zr_rt {
         }
     }
     pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
+        if let Some(chain) = payload.downcast_ref::<FailureChain>() { return format!("{}\nfallo anterior: {}", message(chain.latest.as_ref()), message(chain.previous.as_ref())); }
         let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
             .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
         if message.contains("overflow") { "overflow entero".to_string() }
@@ -19,6 +20,16 @@ mod zr_rt {
         else if message.contains("index out of bounds") { "índice fuera de rango".to_string() }
         else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
         else { message.to_string() }
+    }
+    struct FailureChain { latest: CleanupFailure, previous: CleanupFailure }
+    pub(super) fn cleanup_failed<T>(result: &mut Result<T, CleanupFailure>, error: CleanupFailure) {
+        match result {
+            Ok(_) => *result = Err(error),
+            Err(current) => {
+                let previous = ::std::mem::replace(current, Box::new(()));
+                *current = Box::new(FailureChain { latest: error, previous });
+            }
+        }
     }
     pub(super) struct Once;
     type CleanupFailure = Box<dyn ::std::any::Any + Send>;
@@ -36,7 +47,8 @@ mod zr_rt {
     }
     impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Drop for Scope<S, F> {
         fn drop(&mut self) {
-            if let Some(error) = self.finish(::std::thread::panicking()) { ::std::panic::resume_unwind(error); }
+            let unwinding = ::std::thread::panicking();
+            if let Some(error) = self.finish(unwinding) { if !unwinding { ::std::panic::resume_unwind(error); } }
         }
     }
     // Locals outlive the protected body so cleanup observes their final values.
@@ -50,7 +62,7 @@ mod zr_rt {
     }
     pub(super) fn cleanup<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl FnOnce()) {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
-            Err(error) if !original_failure => *result = Err(error),
+            Err(error) => cleanup_failed(result, error),
             _ => {}
         }
     }
@@ -78,7 +90,7 @@ fn cerrar(listo: bool) {
             };
         });
     }
-    if let ::std::result::Result::Err(__zr_cleanup_failure_11) = __zr_cleanup_result_9 { __zr_result_7 = ::std::result::Result::Err(__zr_cleanup_failure_11); }
+    if let ::std::result::Result::Err(__zr_cleanup_failure_11) = __zr_cleanup_result_9 { crate::zr_rt::cleanup_failed(&mut __zr_result_7, __zr_cleanup_failure_11); }
     match __zr_result_7 {
         Ok(__zr_tmp_4) => {
             __zr_tmp_4
@@ -116,7 +128,7 @@ fn zr_main() {
                 };
             });
         }
-        if let ::std::result::Result::Err(__zr_cleanup_failure_24) = __zr_cleanup_result_22 { __zr_result_20 = ::std::result::Result::Err(__zr_cleanup_failure_24); }
+        if let ::std::result::Result::Err(__zr_cleanup_failure_24) = __zr_cleanup_result_22 { crate::zr_rt::cleanup_failed(&mut __zr_result_20, __zr_cleanup_failure_24); }
         match __zr_result_20 {
             Ok(__zr_tmp_17) => {
                 __zr_tmp_17

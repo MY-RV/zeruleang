@@ -52,6 +52,7 @@ type checker struct {
 	sourcePrelude *sourcePrelude
 	lockContracts *lockContracts
 	functionContext
+	selectionBodies    map[*syntax.Block]string
 	autoCleanups       map[cleanupSite]bool
 	unsafeUses         map[unsafeBlockSite]bool
 	rustTypes          map[string]*ir.Struct

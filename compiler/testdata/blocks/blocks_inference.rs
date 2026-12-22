@@ -739,53 +739,54 @@ async fn zr_main() {
     };
     println!("{}", (continued).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let rescued: Option<i32> = {
-        '__zr_blk_33: {
-            if true {
-                enum __zr_flow_34<Value, Exit0> {
-                    Value(Value),
-                    Exit0(Exit0),
+        let mut __zr_selected_116 = false;
+        match crate::zr_rt::catch_future(async {
+            '__zr_blk_34: {
+                if true {
+                    __zr_selected_116 = true;
+                    break '__zr_blk_34 Some(boom());
                 }
-                match crate::zr_rt::catch_future(async {
-                    __zr_flow_34::<(), Option<i32>>::Value({
-                        return __zr_flow_34::Exit0(Some(boom()));
-                    })
-                }).await {
-                    Ok(__zr_flow_34::Value(__zr_tmp_35)) => {
-                        unreachable!()
-                    },
-                    Ok(__zr_flow_34::Exit0(__zr_tmp_35)) => {
-                        break '__zr_blk_33 __zr_tmp_35;
-                    },
-                    Err(__zr_tmp_36) => {
-                        let _ = crate::zr_rt::caught_error(__zr_tmp_36);
-                        break '__zr_blk_33 Some(7);
-                    },
-                }
+                break '__zr_blk_34 None;
             }
-            break '__zr_blk_33 None;
+        }).await {
+            Ok(__zr_tmp_35) => {
+                __zr_tmp_35
+            },
+            Err(__zr_tmp_36) => {
+                if !__zr_selected_116 { ::std::panic::resume_unwind(__zr_tmp_36); }
+                let _ = crate::zr_rt::caught_error(__zr_tmp_36);
+                '__zr_blk_34: {
+                    break '__zr_blk_34 Some(7);
+                }
+            },
         }
     };
     println!("{}", (rescued).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let direct: i32 = (match {
         '__zr_blk_38: {
             '__zr_blk_39: for r in (&(vec![1, 2])).iter() {
-                if (*r) == 2 {
+                {
+                    let mut __zr_selected_122 = false;
                     enum __zr_flow_40<Value, Exit0> {
                         Value(Value),
                         Exit0(Exit0),
                     }
                     match crate::zr_rt::catch_future(async {
                         __zr_flow_40::<(), Option<i32>>::Value({
-                            return __zr_flow_40::Exit0(Some(boom()));
+                            if (*r) == 2 {
+                                __zr_selected_122 = true;
+                                return __zr_flow_40::Exit0(Some(boom()));
+                            }
                         })
                     }).await {
                         Ok(__zr_flow_40::Value(__zr_tmp_41)) => {
-                            unreachable!()
+                            __zr_tmp_41
                         },
                         Ok(__zr_flow_40::Exit0(__zr_tmp_41)) => {
                             break '__zr_blk_38 __zr_tmp_41;
                         },
                         Err(__zr_tmp_42) => {
+                            if !__zr_selected_122 { ::std::panic::resume_unwind(__zr_tmp_42); }
                             let _ = crate::zr_rt::caught_error(__zr_tmp_42);
                             break '__zr_blk_38 Some(9);
                         },
@@ -800,30 +801,26 @@ async fn zr_main() {
         match crate::zr_rt::catch_future(async {
             '__zr_blk_44: {
                 break '__zr_blk_44 ({
-                    '__zr_blk_45: {
-                        if true {
-                            enum __zr_flow_46<Value, Exit0> {
-                                Value(Value),
-                                Exit0(Exit0),
+                    let mut __zr_selected_129 = false;
+                    match crate::zr_rt::catch_future(async {
+                        '__zr_blk_46: {
+                            if true {
+                                __zr_selected_129 = true;
+                                break '__zr_blk_46 Some(boom());
                             }
-                            match crate::zr_rt::catch_future(async {
-                                __zr_flow_46::<(), Option<i32>>::Value({
-                                    return __zr_flow_46::Exit0(Some(boom()));
-                                })
-                            }).await {
-                                Ok(__zr_flow_46::Value(__zr_tmp_47)) => {
-                                    unreachable!()
-                                },
-                                Ok(__zr_flow_46::Exit0(__zr_tmp_47)) => {
-                                    break '__zr_blk_45 __zr_tmp_47;
-                                },
-                                Err(__zr_tmp_48) => {
-                                    let _ = crate::zr_rt::caught_error(__zr_tmp_48);
-                                    crate::zr_rt::fail(&("again").to_string());
-                                },
-                            }
+                            break '__zr_blk_46 None;
                         }
-                        break '__zr_blk_45 None;
+                    }).await {
+                        Ok(__zr_tmp_47) => {
+                            __zr_tmp_47
+                        },
+                        Err(__zr_tmp_48) => {
+                            if !__zr_selected_129 { ::std::panic::resume_unwind(__zr_tmp_48); }
+                            let _ = crate::zr_rt::caught_error(__zr_tmp_48);
+                            '__zr_blk_46: {
+                                crate::zr_rt::fail(&("again").to_string());
+                            }
+                        },
                     }
                 });
             }

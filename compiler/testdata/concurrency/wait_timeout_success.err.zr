@@ -1,0 +1,20 @@
+import { Time } from "zr:time"
+main() {
+  t := async { return [1] }
+  x, e := t.wait({ timeout: Time:asSeconds(1) })
+  if e != nil { return }
+  stdo.line(x[0])
+  _ := t.wait() // ERROR: el resultado de la tarea ya se entregó
+
+  u := async { return [2] }
+  y, _ := u.wait({ timeout: Time:asNs(0) })
+  if y != nil {
+    _ := u.wait({ timeout: Time:asNs(0) }) // ERROR: el resultado de la tarea ya se entregó
+  }
+
+  v := async { return [3] }
+  _, err := v.wait({ timeout: Time:asSeconds(1) })
+  if err != nil { return }
+  err = error("nuevo")
+  _ := v.wait() // ERROR: el resultado de la tarea ya se entregó
+}

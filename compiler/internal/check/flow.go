@@ -27,6 +27,7 @@ type flowState struct {
 	scheduled       map[deferredPlace]movedAt
 	taskReceipts    map[fieldPlace][]taskReceipt
 	waitedReceipts  map[taskReceipt]bool
+	timed           map[timedDelivery]bool
 	initialization  map[*ir.Var]initialization
 	fields          map[fieldPlace]bool
 	moved           map[*ir.Var]movedAt
@@ -63,6 +64,7 @@ func writableClone[K comparable, V any](src map[K]V) map[K]V {
 func (s *flowState) copy() *flowState {
 	n := &flowState{
 		manual:          writableClone(s.manual),
+		timed:           maps.Clone(s.timed),
 		optionTexts:     writableClone(s.optionTexts),
 		flowLoans:       s.flowLoans.copy(),
 		unionFields:     maps.Clone(s.unionFields),
@@ -112,6 +114,7 @@ func merge(ss ...*flowState) *flowState {
 		}
 		if out.dead {
 			maps.Copy(out.optionTexts, s.optionTexts)
+			out.timed = maps.Clone(s.timed)
 			out.unionFields = maps.Clone(s.unionFields)
 			out.writtenPresence = maps.Clone(s.writtenPresence)
 			for k, v := range s.fields {
@@ -124,6 +127,11 @@ func merge(ss ...*flowState) *flowState {
 				out.pairs[k] = v
 			}
 		} else {
+			for proof := range out.timed {
+				if !s.timed[proof] {
+					delete(out.timed, proof)
+				}
+			}
 			for k, v := range out.optionTexts {
 				if w, ok := s.optionTexts[k]; ok {
 					out.optionTexts[k] = v | w
@@ -274,6 +282,15 @@ func (s *flowState) invalidate(v *ir.Var) {
 	}
 	s.invalidateFields(v, "")
 	delete(s.writtenPresence, v)
+	for proof := range s.timed {
+		if proof.variable == v {
+			// Reasignar el indicador no devuelve una entrega ya comprobada.
+			if present, known := s.known[localPresence{v: v}]; known && present == proof.present {
+				s.markDelivered(proof.receipt)
+			}
+			delete(s.timed, proof)
+		}
+	}
 	delete(s.known, localPresence{v: v})
 	delete(s.known, localPresence{v: v, inner: true})
 	for link := range s.pairs {

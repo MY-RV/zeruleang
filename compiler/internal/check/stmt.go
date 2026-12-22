@@ -2,6 +2,7 @@ package check
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/my-rv/zeruleang/internal/ir"
@@ -17,7 +18,7 @@ func (c *checker) blockWithUnsafe(b *syntax.Block, frame *unsafeFrame) *ir.Block
 	c.unsafeFrame = frame
 	defer func() { c.unsafeFrame = outerUnsafe }()
 
-	out := &ir.Block{Label: c.freshName("scope")}
+	out := &ir.Block{Label: c.freshName("scope"), EnterSelection: c.selectionBodies[b]}
 	previousCleanup := c.cleanupBlock
 	c.cleanupBlock = out
 	c.push()
@@ -216,7 +217,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		c.bindView(v, val, s.Value.ExprPos())
 		c.bindOwner(v, val, s.Pos, true)
 		c.bindClosure(v, val, s.Pos)
-		c.bindTaskReceipts(&ir.VarRef{Var: v}, val)
+		c.st.bindTaskReceipts(&ir.VarRef{Var: v}, val)
 		return &ir.Let{Var: v, Value: val}
 
 	case *syntax.MultiStmt:
@@ -240,11 +241,18 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			c.activeFailure()
 			return &ir.ExprStmt{X: c.expr(s.X, ir.Invalid)}
 		}
-		if e, ok := s.X.(*syntax.CheckedExpr); ok {
+		if e, ok := unparen(s.X).(*syntax.CheckedExpr); ok {
+			before := len(c.errs)
+			var x ir.Expr
 			if e.Call == nil {
-				return c.checkedStatement(e)
+				x = c.checkedStatement(e)
+			} else {
+				x = c.checkedValue(e, ir.Invalid, false)
 			}
-			return &ir.ExprStmt{X: c.checkedValue(e, ir.Invalid, false)}
+			if !slices.ContainsFunc(c.errs[before:], func(d syntax.Error) bool { return d.Severity != syntax.Warning }) {
+				c.warnIgnoredResult(x, e.Pos)
+			}
+			return &ir.ExprStmt{X: x}
 		}
 		if sw, ok := unparen(s.X).(*syntax.SwitchExpr); ok {
 			return c.switchExpr(sw, ir.Void, false).(*ir.Switch)
@@ -261,7 +269,15 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			c.warnIgnoredResult(x, call.Pos)
 			return &ir.ExprStmt{X: x}
 		}
-		c.expr(s.X, ir.Invalid)
+		want := ir.Invalid
+		if _, nilLit := unparen(s.X).(*syntax.NilLit); s.Discard && nilLit {
+			want = ir.OptionalOf(ir.Never)
+		}
+		x := c.expr(s.X, want)
+		if _, cast := unparen(s.X).(*syntax.AsExpr); s.Discard || cast && x.Type().Kind() == ir.KResult {
+			c.warnIgnoredResult(x, s.Pos)
+			return &ir.ExprStmt{X: x, Discard: s.Discard}
+		}
 		c.errf(s.Pos, "esta expresión no hace nada: guárdala (x := …) o quítala")
 		return nil
 
@@ -678,14 +694,19 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		c.bindOptionField(vi.v, val, s.Pos)
 		c.recordOptionalWrite(vi.v, val)
 		delete(c.st.holes, vi.v)
-		c.bindTaskReceipts(&ir.VarRef{Var: vi.v}, val)
+		c.st.bindTaskReceipts(&ir.VarRef{Var: vi.v}, val)
 	}
 	vi.v.Reassigned = true
 	return &ir.Assign{Var: vi.v, Op: op, Value: val, Protocol: c.compoundProtocol(t, op, val, s.Pos)}
 }
 
 func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
-	if s.Type != nil {
+	if s.Type != nil && s.Then.Effect {
+		c.resolveType(s.Type)
+		copy := *s
+		copy.Type = nil
+		s = &copy
+	} else if s.Type != nil {
 		if c.blockReturn != nil && c.blockReturn.want != ir.Void {
 			t := c.resolveType(s.Type)
 			ctx := c.blockReturn
@@ -704,26 +725,11 @@ func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
 		}
 		return &ir.ExprStmt{X: c.ifExpr(&syntax.IfExpr{Pos: s.Pos, If: s}, ir.Invalid)}
 	}
-	if s.Rescue != nil {
-		copy := *s
-		copy.Rescue = nil
-		then := *s.Then
-		then.Rescue = s.Rescue
-		copy.Then = &then
-		switch e := s.Else.(type) {
-		case *syntax.Block:
-			other := *e
-			other.Rescue = s.Rescue
-			copy.Else = &other
-		case *syntax.IfStmt:
-			other := *e
-			other.Rescue = s.Rescue
-			copy.Else = &other
-		}
-		return c.ifStmt(&copy)
-	}
 	if s.Label != "" {
 		return &ir.ExprStmt{X: c.ifValue(&syntax.IfExpr{Pos: s.Pos, If: s}, ir.Invalid, false)}
+	}
+	if s.Rescue != nil {
+		return c.selectionBlock(s)
 	}
 
 	out := &ir.If{Cond: c.cond(s.Cond)}
@@ -771,7 +777,12 @@ func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
 func (c *checker) forStmt(s *syntax.ForStmt) ir.Stmt { return c.forLoop(s, nil) }
 
 func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
-	if s.Type != nil {
+	if s.Type != nil && s.Body.Effect {
+		c.resolveType(s.Type)
+		copy := *s
+		copy.Type = nil
+		s = &copy
+	} else if s.Type != nil {
 		if c.blockReturn != nil && c.blockReturn.want != ir.Void {
 			t := c.resolveType(s.Type)
 			ctx := c.blockReturn
@@ -790,12 +801,12 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 		}
 		return &ir.ExprStmt{X: c.forExpr(&syntax.ForExpr{Pos: s.Pos, For: s}, ir.Invalid)}
 	}
-	if hint := c.switchHint(&syntax.SwitchExpr{Label: s.Label, Branches: []*syntax.SwitchBranch{{Body: s.Body}}}); s.Label != "" && hint != ir.Invalid && hint != ir.Void && !(c.blockReturn != nil && c.blockReturn.name == s.Label && c.blockReturn.implicit) {
+	if hint := c.switchHint(&syntax.SwitchExpr{Label: s.Label, Branches: []*syntax.SwitchBranch{{Body: s.Body}}}); s.Label != "" && hint != ir.Invalid && hint != ir.Void && result == nil {
 		return &ir.ExprStmt{X: c.forValue(&syntax.ForExpr{Pos: s.Pos, For: s}, ir.Invalid, false)}
 	}
 	var named *blockReturn
-	if s.Label != "" && !(c.blockReturn != nil && c.blockReturn.name == s.Label && c.blockReturn.implicit) {
-		named = c.returnContext(s.Label, ir.Void, true, false, s.Pos)
+	if s.Label != "" && result == nil {
+		named = c.returnContext(s.Label, ir.Void, !s.Body.Effect, false, s.Pos)
 		named.depth--
 		defer func() { c.closeReturn(named) }()
 	}

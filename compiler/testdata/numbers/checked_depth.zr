@@ -19,7 +19,7 @@ main() {
   { _, e := checked({ depth: 1 }) indirect(2000000000) } rescue(e) { stdo.line("profundidad: {e}") }
   {
     _, innerError := checked({ depth: 1 }) {
-      checked { return double(2000000000) }
+      checked { return double(2000000000) } // WARNING: se ignora un Result
     }
   } rescue(e) { stdo.line("checked anidado: {e}") }
 
@@ -40,7 +40,7 @@ main() {
     return 1
   }
   stdo.line(deferError)
-  checked { max += 1; stdo.line("no llega") }
+  checked { max += 1; stdo.line("no llega") } // WARNING: se ignora un Result
   stdo.line("siguió")
   printed: Result<void> = checked stdo.line("void") // WARNING: checked sin cuentas locales
   _, printError := printed

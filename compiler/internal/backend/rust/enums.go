@@ -202,7 +202,7 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 	if e.deferTargets[x.Label] && !e.activeDefers[x.Label] {
 		e.line("{")
 		e.ind++
-		e.deferredScope(x, []string{x.Label}, nil, x.T, false, func() { e.rawSwitch(x) })
+		e.deferredScope(x, []string{x.Label}, x.T, false, func() { e.rawSwitch(x) })
 		e.ind--
 		e.line("}")
 		return

@@ -184,6 +184,7 @@ type TypeExpr struct {
 func (t *TypeExpr) ExprPos() Pos { return t.Pos }
 
 type Block struct {
+	Effect bool // cuerpo de if o for sin receptor
 	Arrow  bool
 	Label  string
 	Rescue *Rescue
@@ -214,8 +215,9 @@ type AssignStmt struct {
 }
 
 type ExprStmt struct {
-	Pos Pos
-	X   Expr
+	Discard bool // flecha sin receptor
+	Pos     Pos
+	X       Expr
 }
 
 type ReturnStmt struct {

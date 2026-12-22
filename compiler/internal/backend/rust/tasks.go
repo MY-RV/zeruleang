@@ -117,6 +117,9 @@ func (e *emitter) taskSupport() {
 	}
 	code = strings.NewReplacer("$TASK_ROOT", task, "$THREAD_ROOT", thread, "$MAIN_ROOT", main).Replace(code)
 	code = strings.ReplaceAll(code, "$ERROR", "super::"+e.errorType)
+	if e.usesDefer {
+		code = strings.ReplaceAll(code, `eprintln!("tarea huérfana: {}", error);`, `eprintln!("tarea huérfana: {}", error.as_ref().__zr_report());`)
+	}
 	finishedField, finishedInit, finishedAssign := "", "", ""
 	if e.usesTimedWait {
 		finishedField = "\n    finished_at: u128,"

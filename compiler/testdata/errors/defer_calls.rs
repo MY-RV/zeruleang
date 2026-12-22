@@ -7,6 +7,7 @@ pub(crate) trait ZrErrorTrait: 'static {
     fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
     fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
     fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn __zr_report(&self) -> ::std::string::String { self.errmsg() }
     fn errmsg(&self) -> String;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
@@ -42,7 +43,20 @@ mod zr_rt {
     pub(super) fn fail(message: &str) -> ! {
         ::std::panic::panic_any(Failure { message: message.to_string() })
     }
+    #[derive(Clone)]
+    struct ChainedError(super::ZrError, super::ZrError);
+    impl super::ZrErrorTrait for ChainedError {
+        fn __zr_clone_error(&self) -> super::ZrError { Box::new(self.clone()) }
+        fn __zr_error_view(&self) -> &dyn super::ZrErrorTrait { self }
+        fn __zr_error_view_mut(&mut self) -> &mut dyn super::ZrErrorTrait { self }
+        fn errmsg(&self) -> String { self.0.errmsg() }
+        fn __zr_report(&self) -> String { format!("{}\nfallo anterior: {}", self.0.as_ref().__zr_report(), self.1.as_ref().__zr_report()) }
+    }
     pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        let payload = match payload.downcast::<FailureChain>() {
+            Ok(chain) => return Box::new(ChainedError(caught_error(chain.latest), caught_error(chain.previous))),
+            Err(payload) => payload,
+        };
         super::ZrError::from(message(payload.as_ref()))
     }
     pub(super) fn run(main: fn()) {
@@ -53,6 +67,7 @@ mod zr_rt {
         }
     }
     pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
+        if let Some(chain) = payload.downcast_ref::<FailureChain>() { return format!("{}\nfallo anterior: {}", message(chain.latest.as_ref()), message(chain.previous.as_ref())); }
         if let Some(e) = payload.downcast_ref::<Failure>() { return e.message.clone(); }
         let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
             .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
@@ -61,6 +76,16 @@ mod zr_rt {
         else if message.contains("index out of bounds") { "índice fuera de rango".to_string() }
         else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
         else { message.to_string() }
+    }
+    struct FailureChain { latest: CleanupFailure, previous: CleanupFailure }
+    pub(super) fn cleanup_failed<T>(result: &mut Result<T, CleanupFailure>, error: CleanupFailure) {
+        match result {
+            Ok(_) => *result = Err(error),
+            Err(current) => {
+                let previous = ::std::mem::replace(current, Box::new(()));
+                *current = Box::new(FailureChain { latest: error, previous });
+            }
+        }
     }
     pub(super) struct Once;
     type CleanupFailure = Box<dyn ::std::any::Any + Send>;
@@ -78,7 +103,8 @@ mod zr_rt {
     }
     impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Drop for Scope<S, F> {
         fn drop(&mut self) {
-            if let Some(error) = self.finish(::std::thread::panicking()) { ::std::panic::resume_unwind(error); }
+            let unwinding = ::std::thread::panicking();
+            if let Some(error) = self.finish(unwinding) { if !unwinding { ::std::panic::resume_unwind(error); } }
         }
     }
     // Locals outlive the protected body so cleanup observes their final values.
@@ -92,7 +118,7 @@ mod zr_rt {
     }
     pub(super) fn cleanup<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl FnOnce()) {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
-            Err(error) if !original_failure => *result = Err(error),
+            Err(error) => cleanup_failed(result, error),
             _ => {}
         }
     }
@@ -136,7 +162,7 @@ fn finish(n: i32) -> i32 {
             println!("callee defer {}", n);
         });
     }
-    if let ::std::result::Result::Err(__zr_cleanup_failure_10) = __zr_cleanup_result_9 { __zr_result_7 = ::std::result::Result::Err(__zr_cleanup_failure_10); }
+    if let ::std::result::Result::Err(__zr_cleanup_failure_10) = __zr_cleanup_result_9 { crate::zr_rt::cleanup_failed(&mut __zr_result_7, __zr_cleanup_failure_10); }
     match __zr_result_7 {
         Ok(__zr_flow_3::Value(__zr_tmp_4)) => {
             unreachable!()
@@ -182,7 +208,7 @@ fn borrowed(value: &mut Counter) {
             value.bump();
         });
     }
-    if let ::std::result::Result::Err(__zr_cleanup_failure_24) = __zr_cleanup_result_23 { __zr_result_21 = ::std::result::Result::Err(__zr_cleanup_failure_24); }
+    if let ::std::result::Result::Err(__zr_cleanup_failure_24) = __zr_cleanup_result_23 { crate::zr_rt::cleanup_failed(&mut __zr_result_21, __zr_cleanup_failure_24); }
     match __zr_result_21 {
         Ok(__zr_tmp_18) => {
             __zr_tmp_18
@@ -224,7 +250,7 @@ fn mutable() {
             println!("counter {}", (*__zr_live_25).n);
         });
     }
-    if let ::std::result::Result::Err(__zr_cleanup_failure_38) = __zr_cleanup_result_37 { __zr_result_35 = ::std::result::Result::Err(__zr_cleanup_failure_38); }
+    if let ::std::result::Result::Err(__zr_cleanup_failure_38) = __zr_cleanup_result_37 { crate::zr_rt::cleanup_failed(&mut __zr_result_35, __zr_cleanup_failure_38); }
     match __zr_result_35 {
         Ok(__zr_tmp_32) => {
             __zr_tmp_32
@@ -239,15 +265,16 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let mut __zr_live_39: crate::zr_rt::Live<::std::boxed::Box<dyn Fn(i32) -> () + '_>> = crate::zr_rt::Live(::std::option::Option::None);
-    enum __zr_actions_40<P0, P1, P2, P3, P4, P5> {
+    enum __zr_actions_40<P0, P1, P2, P3, P4, P5, P6> {
         Action0(P0),
         Action1(P1),
         Action2(P2),
         Action3(P3),
         Action4(P4),
         Action5(P5),
+        Action6(P6),
     }
-    let mut __zr_pending_41: ::std::vec::Vec<__zr_actions_40<(), (), (), (), (), ()>> = ::std::vec::Vec::new();
+    let mut __zr_pending_41: ::std::vec::Vec<__zr_actions_40<(), (), (), (), (), (), ()>> = ::std::vec::Vec::new();
     let __zr_once_57 = crate::zr_rt::Once;
     let mut __zr_result_58 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
         ::std::mem::drop(__zr_once_57);
@@ -272,7 +299,7 @@ fn zr_main() {
                         println!("scope cleanup");
                     });
                 }
-                if let ::std::result::Result::Err(__zr_cleanup_failure_54) = __zr_cleanup_result_53 { __zr_result_51 = ::std::result::Result::Err(__zr_cleanup_failure_54); }
+                if let ::std::result::Result::Err(__zr_cleanup_failure_54) = __zr_cleanup_result_53 { crate::zr_rt::cleanup_failed(&mut __zr_result_51, __zr_cleanup_failure_54); }
                 match __zr_result_51 {
                     Ok(__zr_tmp_48) => {
                         __zr_tmp_48
@@ -286,6 +313,7 @@ fn zr_main() {
         __zr_live_39.0 = ::std::option::Option::Some(::std::boxed::Box::new(|x: i32| {
             println!("{}", x);
         }));
+        __zr_pending_41.push(__zr_actions_40::Action6(()));
         __zr_pending_41.push(__zr_actions_40::Action4(()));
         __zr_pending_41.push(__zr_actions_40::Action5(()));
         println!("body");
@@ -324,9 +352,12 @@ fn zr_main() {
                     println!("last");
                 });
             }
+            __zr_actions_40::Action6(()) => {
+                crate::zr_rt::cleanup(&mut __zr_cleanup_result_60, __zr_failed_59, || ::std::mem::drop(__zr_live_39.0.take()));
+            }
         }
     }
-    if let ::std::result::Result::Err(__zr_cleanup_failure_62) = __zr_cleanup_result_60 { __zr_result_58 = ::std::result::Result::Err(__zr_cleanup_failure_62); }
+    if let ::std::result::Result::Err(__zr_cleanup_failure_62) = __zr_cleanup_result_60 { crate::zr_rt::cleanup_failed(&mut __zr_result_58, __zr_cleanup_failure_62); }
     match __zr_result_58 {
         Ok(__zr_tmp_55) => {
             __zr_tmp_55

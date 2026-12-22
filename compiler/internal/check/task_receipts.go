@@ -157,7 +157,7 @@ func receiptField(x ir.Expr, field *ir.Field) ir.Expr {
 	return &ir.FieldRef{X: x, Field: field}
 }
 
-func (c *checker) bindTaskReceipts(target, value ir.Expr) {
+func (s *flowState) bindTaskReceipts(target, value ir.Expr) {
 	_, structType := target.Type().(*ir.Struct)
 	if !structType && taskReceiptElement(target.Type()) == nil {
 		return
@@ -174,7 +174,7 @@ func (c *checker) bindTaskReceipts(target, value ir.Expr) {
 			if bindings == nil {
 				bindings = map[fieldPlace][]taskReceipt{}
 			}
-			bindings[to] = c.st.receipts(from)
+			bindings[to] = s.receipts(from)
 			return
 		}
 		if st, ok := t.(*ir.Struct); ok && !ir.IsHandleType(st) && !seen[st] {
@@ -191,11 +191,11 @@ func (c *checker) bindTaskReceipts(target, value ir.Expr) {
 	}
 	bind(location, target.Type(), value)
 	if len(bindings) > 0 {
-		if c.st.taskReceipts == nil {
-			c.st.taskReceipts = map[fieldPlace][]taskReceipt{}
+		if s.taskReceipts == nil {
+			s.taskReceipts = map[fieldPlace][]taskReceipt{}
 		}
 		for place, receipts := range bindings {
-			c.st.taskReceipts[place] = receipts
+			s.taskReceipts[place] = receipts
 		}
 	}
 }
@@ -225,7 +225,7 @@ func (c *checker) observeSingleResultTask(x ir.Expr, pos syntax.Pos, consumes bo
 func (c *checker) pendingTaskReceipts(x ir.Expr, pos syntax.Pos) []taskReceipt {
 	receipts := c.st.receipts(x)
 	for _, receipt := range receipts {
-		if c.st.waitedReceipts[receipt] {
+		if c.st.delivered(receipt) {
 			c.errf(pos, "el resultado de la tarea ya se entregó; usa el valor de la primera espera")
 			break
 		}
@@ -241,11 +241,15 @@ func (c *checker) recordTaskWait(receipt taskReceipt, consumes bool) {
 		return
 	}
 	for _, st := range append([]*flowState{c.st}, c.failureFrames...) {
-		if st.waitedReceipts == nil {
-			st.waitedReceipts = map[taskReceipt]bool{}
-		}
-		st.waitedReceipts[receipt] = true
+		st.markDelivered(receipt)
 	}
+}
+
+func (s *flowState) markDelivered(receipt taskReceipt) {
+	if s.waitedReceipts == nil {
+		s.waitedReceipts = map[taskReceipt]bool{}
+	}
+	s.waitedReceipts[receipt] = true
 }
 
 func (c *checker) observeTaskArgument(x ir.Expr, pos syntax.Pos, consumes bool) {

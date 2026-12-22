@@ -132,10 +132,11 @@ func TestTaskCheckedCleanupProvenance(t *testing.T) {
   stdo.line(failure)
   return 1
  }
- received, _waitErr := t.wait()
+ received, waitErr := t.wait()
  stdo.line(received)
+ stdo.line(waitErr)
 }`, false)
-	if err != nil || out != "división entera por cero\n1\n" || stderr != "" {
+	if err != nil || out != "nil\nlimpieza\n" || stderr != "" {
 		t.Fatalf("stdout=%q stderr=%q err=%v", out, stderr, err)
 	}
 }

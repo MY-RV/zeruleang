@@ -50,7 +50,7 @@ main() {
  b := thread one()
  bValue, _bErr := b.wait()
  stdo.line(bValue)
- chain := thread for() checked { return# 8 }
+ chain := thread for() checked { return# 8 } // WARNING: se ignora un Result
  chainValue, _chainErr := chain.wait()
  stdo.line(chainValue)
 }

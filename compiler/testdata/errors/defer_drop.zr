@@ -1,0 +1,45 @@
+struct R { n: i32 }
+R.[dispose]() { stdo.line("drop {this.n}") }
+
+salir(): i32 {
+  defer stdo.line("A")
+  x := R { n: 1 }
+  defer stdo.line("B {x.n}")
+  return x.n
+}
+
+mover(): R {
+  defer stdo.line("movido")
+  x := R { n: 2 }
+  defer stdo.line("sale")
+  return x
+}
+
+main() {
+  {
+    defer stdo.line("primero")
+    x := R { n: 0 }
+    stdo.line(x.n)
+    defer stdo.line("último")
+  }
+  stdo.line(salir())
+  { y := mover(); stdo.line(y.n) }
+  {
+    defer stdo.line("antes")
+    x := R { n: 3 }
+    stdo.line(x.n)
+    raise "fallo"
+  } rescue(e) { stdo.line(e) }
+  for i in [4, 5, 6] {
+    defer stdo.line("vuelta")
+    x := R { n: i }
+    defer stdo.line(x.n)
+    if i == 4 { continue }
+    break
+  }
+  #salida {
+    for i in [7, 8] { defer#salida { stdo.line(i) } }
+    x := R { n: 9 }
+    defer#salida stdo.line(x.n)
+  }
+}

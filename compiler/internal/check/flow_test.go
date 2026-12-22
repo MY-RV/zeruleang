@@ -33,6 +33,7 @@ func TestFlowState(t *testing.T) {
 		scheduled:       map[deferredPlace]movedAt{key: move},
 		taskReceipts:    map[fieldPlace][]taskReceipt{p: {receipt}},
 		waitedReceipts:  map[taskReceipt]bool{receipt: true},
+		timed:           map[timedDelivery]bool{{v, true, receipt}: true},
 		initialization:  map[*ir.Var]initialization{v: unassigned},
 		fields:          map[fieldPlace]bool{p: false},
 		moved:           map[*ir.Var]movedAt{v: move},
@@ -60,7 +61,7 @@ func TestFlowState(t *testing.T) {
 		got.taskReceipts[p][0] = taskReceipt{}
 		delete(got.holes[v], "a")
 		got.invalidate(v)
-		if len(got.optionTexts)+len(got.known)+len(got.writtenPresence)+len(got.fields)+len(got.unionFields)+len(got.pairs) != 0 || !got.staticViews[v] {
+		if len(got.optionTexts)+len(got.known)+len(got.writtenPresence)+len(got.fields)+len(got.unionFields)+len(got.pairs)+len(got.timed) != 0 || !got.staticViews[v] {
 			t.Errorf("%s: la escritura debe invalidar solo los hechos del valor", name)
 		}
 		got.releaseBlock(a.Scope)
@@ -75,7 +76,7 @@ func TestFlowState(t *testing.T) {
 	}
 
 	joined := merge(s, newFlowState())
-	if len(joined.optionTexts) != 0 || !slices.Contains(joined.tokenLoans[v], origin) || !joined.moved[v].partial || !joined.holes[v]["a"].partial || !joined.scheduled[key].partial ||
+	if len(joined.timed) != 0 || len(joined.optionTexts) != 0 || !slices.Contains(joined.tokenLoans[v], origin) || !joined.moved[v].partial || !joined.holes[v]["a"].partial || !joined.scheduled[key].partial ||
 		joined.initialization[v] != unassigned|assigned || !joined.waitedReceipts[receipt] {
 		t.Error("se perdieron efectos condicionales de un camino vivo")
 	}

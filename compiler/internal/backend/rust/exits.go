@@ -250,11 +250,20 @@ func (e *emitter) protectedCleanup(t ir.Type, body func(), handler func(string),
 	e.line("}")
 }
 func (e *emitter) rescueValue(b *ir.Block, t ir.Type, scope string) {
+	if b.EnterSelection != "" {
+		e.line("%s = true;", b.EnterSelection)
+	}
 	if b.Rescue == nil {
 		e.labelledBody(b, t, scope)
 		return
 	}
+	if b.Rescue.Selection != "" {
+		e.line("let mut %s = false;", b.Rescue.Selection)
+	}
 	e.protectedResult(t, func() { e.labelledBody(b, t, scope) }, func(payload string) {
+		if b.Rescue.Selection != "" {
+			e.line("if !%s { ::std::panic::resume_unwind(%s); }", b.Rescue.Selection, payload)
+		}
 		e.line("let %s = crate::%s::caught_error(%s);", rescueBinding(b.Rescue.Error.Name), e.runtime, payload)
 		prior := e.deferAlias[b.Label]
 		e.deferAlias[b.Label] = b.Rescue.Body.Label
@@ -402,8 +411,17 @@ func (e *emitter) runtimeSupport() {
 		e.line("pub(super) fn raise(error: super::%s) -> ! { ::std::panic::panic_any(error) }", e.errorType)
 	}
 	if e.usesError {
+		if e.usesDefer {
+			e.chainedErrorSupport()
+		}
 		e.line("pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::%s {", e.errorType)
 		e.ind++
+		if e.usesDefer {
+			e.line("let payload = match payload.downcast::<FailureChain>() {")
+			e.line("    Ok(chain) => return Box::new(ChainedError(caught_error(chain.latest), caught_error(chain.previous))),")
+			e.line("    Err(payload) => payload,")
+			e.line("};")
+		}
 		if e.usesErrorRaise || e.usesTasks {
 			e.line("let payload = match payload.downcast::<super::%s>() { Ok(error) => return *error, Err(payload) => payload };", e.errorType)
 		}
@@ -445,11 +463,18 @@ func (e *emitter) runtimeSupport() {
 	e.line("}")
 	e.line("pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {")
 	e.ind++
+	if e.usesDefer {
+		e.line(`if let Some(chain) = payload.downcast_ref::<FailureChain>() { return format!("{}\nfallo anterior: {}", message(chain.latest.as_ref()), message(chain.previous.as_ref())); }`)
+	}
 	if e.usesRaise {
 		e.line("if let Some(e) = payload.downcast_ref::<Failure>() { return e.message.clone(); }")
 	}
 	if e.usesErrorRaise || e.usesTasks {
-		e.line("if let Some(e) = payload.downcast_ref::<super::%s>() { return e.to_string(); }", e.errorType)
+		if e.usesDefer {
+			e.line("if let Some(e) = payload.downcast_ref::<super::%s>() { return e.as_ref().__zr_report(); }", e.errorType)
+		} else {
+			e.line("if let Some(e) = payload.downcast_ref::<super::%s>() { return e.to_string(); }", e.errorType)
+		}
 	}
 	e.line("let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())")
 	e.line("    .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or(\"fallo de la máquina\");")
@@ -513,6 +538,9 @@ func (e *emitter) checkedSupport() {
 	e.line("}")
 	e.line("pub(super) fn is_arithmetic_origin(payload: &(dyn ::std::any::Any + Send), origin: u64) -> bool {")
 	e.ind++
+	if e.usesDefer {
+		e.line("if let Some(chain) = payload.downcast_ref::<FailureChain>() { return is_arithmetic_origin(chain.latest.as_ref(), origin); }")
+	}
 	e.line("let native = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())")
 	e.line("    .or_else(|| payload.downcast_ref::<&str>().copied());")
 	e.line("PANIC_ORIGIN.with(|p| p.get()) == Some(origin) && native.is_some_and(|message| {")
@@ -523,6 +551,7 @@ func (e *emitter) checkedSupport() {
 }
 
 func (e *emitter) deferSupport() {
+	e.runtimeLines(failureChainRuntime)
 	for _, line := range strings.Split(strings.TrimSpace(deferRuntime), "\n") {
 		e.line("%s", line)
 	}
@@ -550,7 +579,7 @@ func (e *emitter) cleanupSupport(wait bool) {
 	} else {
 		e.line("match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {")
 	}
-	e.line("    Err(error) if !original_failure => *result = Err(error),")
+	e.line("    Err(error) => cleanup_failed(result, error),")
 	if e.usesChecked {
 		e.line("    _ => { if original_failure || result.is_err() { PANIC_ORIGIN.with(|p| p.set(origin)); } }")
 	} else {
@@ -578,7 +607,8 @@ impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Scope<S, F> {
 }
 impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Drop for Scope<S, F> {
     fn drop(&mut self) {
-        if let Some(error) = self.finish(::std::thread::panicking()) { ::std::panic::resume_unwind(error); }
+        let unwinding = ::std::thread::panicking();
+        if let Some(error) = self.finish(unwinding) { if !unwinding { ::std::panic::resume_unwind(error); } }
     }
 }
 `

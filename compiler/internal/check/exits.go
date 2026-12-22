@@ -24,7 +24,7 @@ func (c *checker) returnContext(name string, want ir.Type, implicit, branch bool
 	return ctx
 }
 
-func (c *checker) checkedStatement(e *syntax.CheckedExpr) ir.Stmt {
+func (c *checker) checkedStatement(e *syntax.CheckedExpr) ir.Expr {
 	depth := c.checkedDepth(e.Options)
 	if e.Type != nil {
 		c.resolveType(e.Type)
@@ -38,10 +38,10 @@ func (c *checker) checkedStatement(e *syntax.CheckedExpr) ir.Stmt {
 	ends := append(ctx.exits, c.st)
 	if checkedOperations(body, depth) {
 		c.st = merge(append(ends, failed)...)
-		return &ir.ExprStmt{X: &ir.Checked{Body: body, Label: ctx.label, T: ir.Void}}
+		return &ir.Checked{Body: body, Label: ctx.label, T: ir.Void}
 	}
 	c.st = merge(ends...)
-	return &ir.ExprStmt{X: &ir.BlockExpr{T: ir.Void, Body: body, Label: ctx.label, CheckedScope: true}}
+	return &ir.BlockExpr{T: ir.Void, Body: body, Label: ctx.label, CheckedScope: true}
 }
 
 func (c *checker) checkedDepth(options syntax.Expr) int {
@@ -172,22 +172,45 @@ func checkedOperator(op string, t ir.Type) bool {
 }
 
 func (c *checker) ifExpr(e *syntax.IfExpr, want ir.Type) ir.Expr { return c.ifValue(e, want, true) }
+
+// El rescue final se comprueba una sola vez. Solo los cuerpos de esta
+// selección lo activan, incluso si la rama tiene su propio rescue o etiqueta.
+func (c *checker) selectionBlock(s *syntax.IfStmt) *ir.Block {
+	copy := *s
+	copy.Label, copy.Type, copy.Rescue = "", nil, nil
+	b := &syntax.Block{Pos: s.Pos, End: s.Pos, Stmts: []syntax.Stmt{&copy}, Rescue: s.Rescue}
+	if s.Rescue == nil {
+		return c.block(b)
+	}
+	outer := c.selectionBodies
+	defer func() { c.selectionBodies = outer }()
+	name := c.freshName("selected")
+	c.selectionBodies = map[*syntax.Block]string{}
+	for branch := s; branch != nil; branch, _ = branch.Else.(*syntax.IfStmt) {
+		c.selectionBodies[branch.Then] = name
+		if last, ok := branch.Else.(*syntax.Block); ok {
+			c.selectionBodies[last] = name
+		}
+	}
+	out := c.block(b)
+	out.Rescue.Selection = name
+	return out
+}
+
 func (c *checker) ifValue(e *syntax.IfExpr, want ir.Type, required bool) ir.Expr {
 	if e.If.Type != nil {
 		want = c.resolveType(e.If.Type)
 	}
 	explicit := want
-	if want == ir.Invalid {
+	if want == ir.Invalid && !e.If.Then.Effect {
 		want = c.ifHint(e.If)
 	}
-	ctx := c.returnContext(e.If.Label, want, true, true, e.Pos)
+	ctx := c.returnContext(e.If.Label, want, !e.If.Then.Effect, true, e.Pos)
 	ctx.returnsView = c.viewExprs[e]
 	ctx.valueRequired = required
 	ctx.explicit = explicit != ir.Invalid
 	ctx.depth--
-	copy := *e.If
-	copy.Label, copy.Type = "", nil
-	body := c.block(&syntax.Block{Pos: e.Pos, End: e.Pos, Stmts: []syntax.Stmt{&copy}})
+	body := c.selectionBlock(e.If)
 	if required {
 		if _, tuple := ctx.want.(*ir.Tuple); tuple {
 			var branch syntax.Stmt = e.If
@@ -213,7 +236,7 @@ func (c *checker) forValue(e *syntax.ForExpr, want ir.Type, required bool) ir.Ex
 		want = c.resolveType(e.For.Type)
 	}
 	explicit := want
-	ctx := c.returnContext(e.For.Label, want, true, false, e.Pos)
+	ctx := c.returnContext(e.For.Label, want, !e.For.Body.Effect, false, e.Pos)
 	ctx.valueRequired = required
 	ctx.explicit = explicit != ir.Invalid
 	ctx.depth--

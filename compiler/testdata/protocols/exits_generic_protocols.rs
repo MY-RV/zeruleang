@@ -7,6 +7,7 @@ pub(crate) trait ZrErrorTrait: 'static {
     fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
     fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
     fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn __zr_report(&self) -> ::std::string::String { self.errmsg() }
     fn errmsg(&self) -> String;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
@@ -42,7 +43,20 @@ mod zr_rt {
     pub(super) fn fail(message: &str) -> ! {
         ::std::panic::panic_any(Failure { message: message.to_string() })
     }
+    #[derive(Clone)]
+    struct ChainedError(super::ZrError, super::ZrError);
+    impl super::ZrErrorTrait for ChainedError {
+        fn __zr_clone_error(&self) -> super::ZrError { Box::new(self.clone()) }
+        fn __zr_error_view(&self) -> &dyn super::ZrErrorTrait { self }
+        fn __zr_error_view_mut(&mut self) -> &mut dyn super::ZrErrorTrait { self }
+        fn errmsg(&self) -> String { self.0.errmsg() }
+        fn __zr_report(&self) -> String { format!("{}\nfallo anterior: {}", self.0.as_ref().__zr_report(), self.1.as_ref().__zr_report()) }
+    }
     pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        let payload = match payload.downcast::<FailureChain>() {
+            Ok(chain) => return Box::new(ChainedError(caught_error(chain.latest), caught_error(chain.previous))),
+            Err(payload) => payload,
+        };
         super::ZrError::from(message(payload.as_ref()))
     }
     pub(super) fn run(main: fn()) {
@@ -53,6 +67,7 @@ mod zr_rt {
         }
     }
     pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
+        if let Some(chain) = payload.downcast_ref::<FailureChain>() { return format!("{}\nfallo anterior: {}", message(chain.latest.as_ref()), message(chain.previous.as_ref())); }
         if let Some(e) = payload.downcast_ref::<Failure>() { return e.message.clone(); }
         let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
             .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
@@ -61,6 +76,16 @@ mod zr_rt {
         else if message.contains("index out of bounds") { "índice fuera de rango".to_string() }
         else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
         else { message.to_string() }
+    }
+    struct FailureChain { latest: CleanupFailure, previous: CleanupFailure }
+    pub(super) fn cleanup_failed<T>(result: &mut Result<T, CleanupFailure>, error: CleanupFailure) {
+        match result {
+            Ok(_) => *result = Err(error),
+            Err(current) => {
+                let previous = ::std::mem::replace(current, Box::new(()));
+                *current = Box::new(FailureChain { latest: error, previous });
+            }
+        }
     }
     pub(super) struct Once;
     type CleanupFailure = Box<dyn ::std::any::Any + Send>;
@@ -78,7 +103,8 @@ mod zr_rt {
     }
     impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Drop for Scope<S, F> {
         fn drop(&mut self) {
-            if let Some(error) = self.finish(::std::thread::panicking()) { ::std::panic::resume_unwind(error); }
+            let unwinding = ::std::thread::panicking();
+            if let Some(error) = self.finish(unwinding) { if !unwinding { ::std::panic::resume_unwind(error); } }
         }
     }
     // Locals outlive the protected body so cleanup observes their final values.
@@ -92,7 +118,7 @@ mod zr_rt {
     }
     pub(super) fn cleanup<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl FnOnce()) {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
-            Err(error) if !original_failure => *result = Err(error),
+            Err(error) => cleanup_failed(result, error),
             _ => {}
         }
     }
@@ -231,7 +257,7 @@ impl<T: ::std::clone::Clone + 'static + Named> Caja<T> {
                         println!("get defer");
                     });
                 }
-                if let ::std::result::Result::Err(__zr_cleanup_failure_22) = __zr_cleanup_result_21 { __zr_result_19 = ::std::result::Result::Err(__zr_cleanup_failure_22); }
+                if let ::std::result::Result::Err(__zr_cleanup_failure_22) = __zr_cleanup_result_21 { crate::zr_rt::cleanup_failed(&mut __zr_result_19, __zr_cleanup_failure_22); }
                 match __zr_result_19 {
                     Ok(__zr_flow_14::Value(__zr_tmp_16)) => {
                         unreachable!()
@@ -273,7 +299,7 @@ impl<T: ::std::clone::Clone + 'static + Named> Caja<T> {
                         println!("get rescue defer");
                     });
                 }
-                if let ::std::result::Result::Err(__zr_cleanup_failure_35) = __zr_cleanup_result_34 { __zr_result_32 = ::std::result::Result::Err(__zr_cleanup_failure_35); }
+                if let ::std::result::Result::Err(__zr_cleanup_failure_35) = __zr_cleanup_result_34 { crate::zr_rt::cleanup_failed(&mut __zr_result_32, __zr_cleanup_failure_35); }
                 match __zr_result_32 {
                     Ok(__zr_flow_28::Value(__zr_tmp_29)) => {
                         unreachable!()
@@ -310,7 +336,7 @@ impl<T: ::std::clone::Clone + 'static + ::std::fmt::Display> Lease<T> {
                     println!("dispose defer {}", self.id);
                 });
             }
-            if let ::std::result::Result::Err(__zr_cleanup_failure_47) = __zr_cleanup_result_46 { __zr_result_44 = ::std::result::Result::Err(__zr_cleanup_failure_47); }
+            if let ::std::result::Result::Err(__zr_cleanup_failure_47) = __zr_cleanup_result_46 { crate::zr_rt::cleanup_failed(&mut __zr_result_44, __zr_cleanup_failure_47); }
             match __zr_result_44 {
                 Ok(__zr_tmp_41) => {
                     __zr_tmp_41
@@ -339,7 +365,7 @@ impl<T: ::std::clone::Clone + 'static + ::std::fmt::Display> Lease<T> {
                         println!("dispose rescue defer");
                     });
                 }
-                if let ::std::result::Result::Err(__zr_cleanup_failure_60) = __zr_cleanup_result_59 { __zr_result_57 = ::std::result::Result::Err(__zr_cleanup_failure_60); }
+                if let ::std::result::Result::Err(__zr_cleanup_failure_60) = __zr_cleanup_result_59 { crate::zr_rt::cleanup_failed(&mut __zr_result_57, __zr_cleanup_failure_60); }
                 match __zr_result_57 {
                     Ok(__zr_tmp_54) => {
                         __zr_tmp_54
@@ -369,7 +395,7 @@ impl Pair {
                 println!("pair dispose defer");
             });
         }
-        if let ::std::result::Result::Err(__zr_cleanup_failure_71) = __zr_cleanup_result_70 { __zr_result_68 = ::std::result::Result::Err(__zr_cleanup_failure_71); }
+        if let ::std::result::Result::Err(__zr_cleanup_failure_71) = __zr_cleanup_result_70 { crate::zr_rt::cleanup_failed(&mut __zr_result_68, __zr_cleanup_failure_71); }
         match __zr_result_68 {
             Ok(__zr_tmp_65) => {
                 __zr_tmp_65
@@ -417,7 +443,7 @@ impl<T: ::std::clone::Clone + 'static> Reader<T> {
                         println!("call defer");
                     });
                 }
-                if let ::std::result::Result::Err(__zr_cleanup_failure_84) = __zr_cleanup_result_83 { __zr_result_81 = ::std::result::Result::Err(__zr_cleanup_failure_84); }
+                if let ::std::result::Result::Err(__zr_cleanup_failure_84) = __zr_cleanup_result_83 { crate::zr_rt::cleanup_failed(&mut __zr_result_81, __zr_cleanup_failure_84); }
                 match __zr_result_81 {
                     Ok(__zr_flow_76::Value(__zr_tmp_78)) => {
                         unreachable!()
@@ -509,7 +535,7 @@ fn pick<'zr, T: ::std::clone::Clone + 'static>(x: &'zr T, ok: bool) -> &'zr T {
                     println!("pick defer");
                 });
             }
-            if let ::std::result::Result::Err(__zr_cleanup_failure_99) = __zr_cleanup_result_98 { __zr_result_96 = ::std::result::Result::Err(__zr_cleanup_failure_99); }
+            if let ::std::result::Result::Err(__zr_cleanup_failure_99) = __zr_cleanup_result_98 { crate::zr_rt::cleanup_failed(&mut __zr_result_96, __zr_cleanup_failure_99); }
             match __zr_result_96 {
                 Ok(__zr_flow_91::Value(__zr_tmp_93)) => {
                     unreachable!()
@@ -672,7 +698,7 @@ fn zr_main() {
                     println!("defer A");
                 });
             }
-            if let ::std::result::Result::Err(__zr_cleanup_failure_137) = __zr_cleanup_result_136 { __zr_result_134 = ::std::result::Result::Err(__zr_cleanup_failure_137); }
+            if let ::std::result::Result::Err(__zr_cleanup_failure_137) = __zr_cleanup_result_136 { crate::zr_rt::cleanup_failed(&mut __zr_result_134, __zr_cleanup_failure_137); }
             match __zr_result_134 {
                 Ok(__zr_tmp_131) => {
                     __zr_tmp_131
@@ -712,7 +738,7 @@ fn zr_main() {
                     }
                 }
             }
-            if let ::std::result::Result::Err(__zr_cleanup_failure_151) = __zr_cleanup_result_149 { __zr_result_147 = ::std::result::Result::Err(__zr_cleanup_failure_151); }
+            if let ::std::result::Result::Err(__zr_cleanup_failure_151) = __zr_cleanup_result_149 { crate::zr_rt::cleanup_failed(&mut __zr_result_147, __zr_cleanup_failure_151); }
             match __zr_result_147 {
                 Ok(__zr_tmp_144) => {
                     __zr_tmp_144
@@ -740,7 +766,7 @@ fn zr_main() {
                     println!("pair scope defer");
                 });
             }
-            if let ::std::result::Result::Err(__zr_cleanup_failure_164) = __zr_cleanup_result_163 { __zr_result_161 = ::std::result::Result::Err(__zr_cleanup_failure_164); }
+            if let ::std::result::Result::Err(__zr_cleanup_failure_164) = __zr_cleanup_result_163 { crate::zr_rt::cleanup_failed(&mut __zr_result_161, __zr_cleanup_failure_164); }
             match __zr_result_161 {
                 Ok(__zr_tmp_158) => {
                     __zr_tmp_158
@@ -775,7 +801,7 @@ fn zr_main() {
                         println!("defer fallo");
                     });
                 }
-                if let ::std::result::Result::Err(__zr_cleanup_failure_179) = __zr_cleanup_result_178 { __zr_result_176 = ::std::result::Result::Err(__zr_cleanup_failure_179); }
+                if let ::std::result::Result::Err(__zr_cleanup_failure_179) = __zr_cleanup_result_178 { crate::zr_rt::cleanup_failed(&mut __zr_result_176, __zr_cleanup_failure_179); }
                 match __zr_result_176 {
                     Ok(__zr_tmp_173) => {
                         __zr_tmp_173
@@ -834,7 +860,7 @@ pub(crate) fn __zr_concrete_27<'zr>(x: &'zr str, ok: bool) -> &'zr str {
                     println!("pick defer");
                 });
             }
-            if let ::std::result::Result::Err(__zr_cleanup_failure_194) = __zr_cleanup_result_193 { __zr_result_191 = ::std::result::Result::Err(__zr_cleanup_failure_194); }
+            if let ::std::result::Result::Err(__zr_cleanup_failure_194) = __zr_cleanup_result_193 { crate::zr_rt::cleanup_failed(&mut __zr_result_191, __zr_cleanup_failure_194); }
             match __zr_result_191 {
                 Ok(__zr_flow_186::Value(__zr_tmp_188)) => {
                     unreachable!()

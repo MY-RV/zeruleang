@@ -3,11 +3,12 @@
 package ir
 
 type Block struct {
-	Manual   map[Stmt]*ManualRegion
-	Diverges bool // todos los caminos salen del bloque
-	Label    string
-	Rescue   *Rescue
-	Stmts    []Stmt
+	EnterSelection string // activa el rescue común al entrar en esta rama
+	Manual         map[Stmt]*ManualRegion
+	Diverges       bool // todos los caminos salen del bloque
+	Label          string
+	Rescue         *Rescue
+	Stmts          []Stmt
 }
 
 type Stmt interface{ isStmt() }
@@ -31,7 +32,10 @@ type IndexAssign struct {
 	Value    Expr
 }
 
-type ExprStmt struct{ X Expr }
+type ExprStmt struct {
+	X       Expr
+	Discard bool // una flecha de efecto no mueve el lugar que lee
+}
 
 type Return struct {
 	Value  Expr
@@ -394,8 +398,9 @@ func (*Switch) isStmt()      {}
 // Declaration conserva la identidad de un nombre importado, cualquiera sea su clase.
 // Rescue recibe la limitación detenida como error.
 type Rescue struct {
-	Error *Var
-	Body  *Block
+	Selection string // vacío si protege el bloque completo
+	Error     *Var
+	Body      *Block
 }
 type Raise struct{ X Expr }
 

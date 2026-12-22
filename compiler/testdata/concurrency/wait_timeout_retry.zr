@@ -1,0 +1,13 @@
+import { Time } from "zr:time"
+main() {
+  t := async { return [7] }
+  x, e := t.wait({ timeout: Time:asNs(0) })
+  if e == nil { stdo.line(x[0]) }
+  if e != nil {
+    y, otro := t.wait()
+    if otro == nil { stdo.line(y[0]) }
+  }
+  p := async { return 8 }
+  _, err := p.wait({ timeout: Time:asSeconds(1) })
+  if err == nil { _ := p.wait() }
+}

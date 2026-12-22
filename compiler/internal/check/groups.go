@@ -496,10 +496,10 @@ func (c *checker) blockValue(e *syntax.BlockExpr, want ir.Type, required bool) i
 		}
 	}
 	explicit := want
-	if want == ir.Invalid {
+	if want == ir.Invalid && !e.Body.Effect {
 		want = c.switchHint(&syntax.SwitchExpr{Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
 	}
-	ctx := c.returnContext(e.Body.Label, want, true, false, e.Pos)
+	ctx := c.returnContext(e.Body.Label, want, !e.Body.Effect, false, e.Pos)
 	ctx.valueRequired = required
 	ctx.returnsView = c.viewExprs[e]
 	ctx.explicit = explicit != ir.Invalid

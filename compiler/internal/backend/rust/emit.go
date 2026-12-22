@@ -166,6 +166,7 @@ type emitter struct {
 	returning           *ir.Func
 	hoisted             map[*ir.Var]bool
 	deferActions        map[*ir.Defer]*deferAction
+	deferDrops          map[*ir.Var]*deferAction
 	activeDefers        map[string]bool
 	deferAlias          map[string]string
 	captureNames        map[*ir.Var]string

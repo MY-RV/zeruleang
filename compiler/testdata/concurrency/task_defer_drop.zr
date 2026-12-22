@@ -1,0 +1,16 @@
+struct R { n: i32 }
+R.[dispose]() { stdo.line("drop {this.n}") }
+
+main() {
+  t := async {
+    defer stdo.line("A")
+    x := R { n: 1 }
+    defer stdo.line("B {x.n}")
+    paso := async { return 3 }
+    v, e := paso.wait()
+    if e != nil { raise e }
+    return v
+  }
+  valor, err := t.wait()
+  if err == nil { stdo.line(valor) }
+}

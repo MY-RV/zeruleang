@@ -414,7 +414,7 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 		c.recordPlaceCleanup(f.Type(), s.Pos, fieldPlace{v, path}, false)
 		c.releaseReturnedViews(v, path)
 		c.fieldReassignment(f, s.Target.ExprPos())
-		c.bindTaskReceipts(f, val)
+		c.st.bindTaskReceipts(f, val)
 	}
 	if v != nil && op == "=" {
 		for h, move := range c.st.holes[v] {

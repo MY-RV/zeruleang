@@ -7,6 +7,7 @@ pub(crate) trait ZrErrorTrait: 'static + Send + Sync {
     fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
     fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
     fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn __zr_report(&self) -> ::std::string::String { self.errmsg() }
     fn errmsg(&self) -> String;
 }
 impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
@@ -43,7 +44,20 @@ mod zr_rt {
         ::std::panic::panic_any(Failure { message: message.to_string() })
     }
     pub(super) fn raise(error: super::ZrError) -> ! { ::std::panic::panic_any(error) }
+    #[derive(Clone)]
+    struct ChainedError(super::ZrError, super::ZrError);
+    impl super::ZrErrorTrait for ChainedError {
+        fn __zr_clone_error(&self) -> super::ZrError { Box::new(self.clone()) }
+        fn __zr_error_view(&self) -> &dyn super::ZrErrorTrait { self }
+        fn __zr_error_view_mut(&mut self) -> &mut dyn super::ZrErrorTrait { self }
+        fn errmsg(&self) -> String { self.0.errmsg() }
+        fn __zr_report(&self) -> String { format!("{}\nfallo anterior: {}", self.0.as_ref().__zr_report(), self.1.as_ref().__zr_report()) }
+    }
     pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        let payload = match payload.downcast::<FailureChain>() {
+            Ok(chain) => return Box::new(ChainedError(caught_error(chain.latest), caught_error(chain.previous))),
+            Err(payload) => payload,
+        };
         let payload = match payload.downcast::<super::ZrError>() { Ok(error) => return *error, Err(payload) => payload };
         super::ZrError::from(message(payload.as_ref()))
     }
@@ -55,8 +69,9 @@ mod zr_rt {
         }
     }
     pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
+        if let Some(chain) = payload.downcast_ref::<FailureChain>() { return format!("{}\nfallo anterior: {}", message(chain.latest.as_ref()), message(chain.previous.as_ref())); }
         if let Some(e) = payload.downcast_ref::<Failure>() { return e.message.clone(); }
-        if let Some(e) = payload.downcast_ref::<super::ZrError>() { return e.to_string(); }
+        if let Some(e) = payload.downcast_ref::<super::ZrError>() { return e.as_ref().__zr_report(); }
         let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
             .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
         if message.contains("overflow") { "overflow entero".to_string() }
@@ -93,7 +108,7 @@ mod zr_rt {
             if s.handles == 0 && !s.observed {
                 let error = s.value.as_ref().and_then(|value| value.as_ref().err()).cloned();
                 drop(s);
-                if let Some(error) = error { eprintln!("tarea huérfana: {}", error); }
+                if let Some(error) = error { eprintln!("tarea huérfana: {}", error.as_ref().__zr_report()); }
             }
         }
     }
@@ -108,7 +123,7 @@ mod zr_rt {
             (orphan, ::std::mem::take(&mut s.wakers))
         };
         for waker in wakers { waker.wake(); }
-        if let Some(error) = orphan { eprintln!("tarea huérfana: {}", error); }
+        if let Some(error) = orphan { eprintln!("tarea huérfana: {}", error.as_ref().__zr_report()); }
         if let Err(error) = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| drop(state))) {
             eprintln!("tarea huérfana: {}", message(error.as_ref()));
         }
@@ -539,6 +554,16 @@ mod zr_rt {
         };
         WorkerPool { join: Mutex::new(Some(Box::new(join))) }
     }
+    struct FailureChain { latest: CleanupFailure, previous: CleanupFailure }
+    pub(super) fn cleanup_failed<T>(result: &mut Result<T, CleanupFailure>, error: CleanupFailure) {
+        match result {
+            Ok(_) => *result = Err(error),
+            Err(current) => {
+                let previous = ::std::mem::replace(current, Box::new(()));
+                *current = Box::new(FailureChain { latest: error, previous });
+            }
+        }
+    }
     pub(super) struct Once;
     type CleanupFailure = Box<dyn ::std::any::Any + Send>;
     // The future borrows state through this owner. Dropping a suspended future runs
@@ -555,7 +580,8 @@ mod zr_rt {
     }
     impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Drop for Scope<S, F> {
         fn drop(&mut self) {
-            if let Some(error) = self.finish(::std::thread::panicking()) { ::std::panic::resume_unwind(error); }
+            let unwinding = ::std::thread::panicking();
+            if let Some(error) = self.finish(unwinding) { if !unwinding { ::std::panic::resume_unwind(error); } }
         }
     }
     // Locals outlive the protected body so cleanup observes their final values.
@@ -569,13 +595,13 @@ mod zr_rt {
     }
     pub(super) fn cleanup<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl FnOnce()) {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
-            Err(error) if !original_failure => *result = Err(error),
+            Err(error) => cleanup_failed(result, error),
             _ => {}
         }
     }
     pub(super) async fn cleanup_async<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl Future<Output = ()>) {
         match catch_future(action).await {
-            Err(error) if !original_failure => *result = Err(error),
+            Err(error) => cleanup_failed(result, error),
             _ => {}
         }
     }
@@ -611,7 +637,7 @@ async fn zr_main() {
                         println!("limpieza fallida");
                     });
                 }
-                if let ::std::result::Result::Err(__zr_cleanup_failure_11) = __zr_cleanup_result_10 { __zr_result_8 = ::std::result::Result::Err(__zr_cleanup_failure_11); }
+                if let ::std::result::Result::Err(__zr_cleanup_failure_11) = __zr_cleanup_result_10 { crate::zr_rt::cleanup_failed(&mut __zr_result_8, __zr_cleanup_failure_11); }
                 match __zr_result_8 {
                     Ok(__zr_flow_4::Value(__zr_tmp_5)) => {
                         unreachable!()
@@ -667,7 +693,7 @@ async fn zr_main() {
                             println!("limpieza hilo");
                         });
                     }
-                    if let ::std::result::Result::Err(__zr_cleanup_failure_32) = __zr_cleanup_result_31 { __zr_result_29 = ::std::result::Result::Err(__zr_cleanup_failure_32); }
+                    if let ::std::result::Result::Err(__zr_cleanup_failure_32) = __zr_cleanup_result_31 { crate::zr_rt::cleanup_failed(&mut __zr_result_29, __zr_cleanup_failure_32); }
                     match __zr_result_29 {
                         Ok(__zr_tmp_26) => {
                             unreachable!()
@@ -697,127 +723,123 @@ async fn zr_main() {
         crate::zr_rt::launch_task!(move || async move {
             '__zr_blk_37: {
                 let mut __zr_live_38: crate::zr_rt::Live<crate::zr_rt::Task<i32>> = crate::zr_rt::Live(::std::option::Option::None);
-                let mut __zr_live_39: crate::zr_rt::Live<Option<i32>> = crate::zr_rt::Live(::std::option::Option::None);
-                let mut __zr_live_40: crate::zr_rt::Live<Option<ZrError>> = crate::zr_rt::Live(::std::option::Option::None);
-                let mut __zr_pending_43: ::std::option::Option<()> = ::std::option::Option::None;
-                let mut __zr_scope_44 = crate::zr_rt::Scope::new((__zr_pending_43,), |__zr_state_45, __zr_original_failure_46| {
-                    let mut __zr_cleanup_result_47: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-                    if let ::std::option::Option::Some(()) = __zr_state_45.0.take() {
-                        crate::zr_rt::cleanup(&mut __zr_cleanup_result_47, __zr_original_failure_46, || {
+                let mut __zr_pending_41: ::std::option::Option<()> = ::std::option::Option::None;
+                let mut __zr_scope_42 = crate::zr_rt::Scope::new((__zr_pending_41,), |__zr_state_43, __zr_original_failure_44| {
+                    let mut __zr_cleanup_result_45: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+                    if let ::std::option::Option::Some(()) = __zr_state_43.0.take() {
+                        crate::zr_rt::cleanup(&mut __zr_cleanup_result_45, __zr_original_failure_44, || {
                             println!("limpieza espera");
                         });
                     }
-                    __zr_cleanup_result_47.err()
+                    __zr_cleanup_result_45.err()
                 });
-                enum __zr_flow_48<Value, Exit0> {
+                enum __zr_flow_46<Value, Exit0> {
                     Value(Value),
                     Exit0(Exit0),
                 }
-                let mut __zr_result_56 = crate::zr_rt::catch_future(async {
-                    __zr_flow_48::<(), i32>::Value({
+                let mut __zr_result_52 = crate::zr_rt::catch_future(async {
+                    __zr_flow_46::<(), i32>::Value({
                         __zr_live_38.0 = ::std::option::Option::Some({
                             crate::zr_rt::launch_task!(move || async move {
-                                '__zr_blk_49: {
-                                    break '__zr_blk_49 8;
+                                '__zr_blk_47: {
+                                    break '__zr_blk_47 8;
                                 }
                             })
                         });
-                        __zr_scope_44.state.0 = ::std::option::Option::Some(());
-                        let (__zr_tmp_50, __zr_tmp_51) = (match ((*__zr_live_38)).wait_copy().await { ::std::result::Result::Ok(__zr_value_52) => (Some(__zr_value_52), None), ::std::result::Result::Err(__zr_error_53) => (None, Some(__zr_error_53)) });
-                        __zr_live_39.0 = ::std::option::Option::Some(__zr_tmp_50);
-                        __zr_live_40.0 = ::std::option::Option::Some(__zr_tmp_51);
-                        if ((*__zr_live_40)).is_some() {
-                            crate::zr_rt::raise((*(((*__zr_live_40)).as_ref().unwrap())).clone());
+                        __zr_scope_42.state.0 = ::std::option::Option::Some(());
+                        let (value, joinErr) = (match ((*__zr_live_38)).wait_copy().await { ::std::result::Result::Ok(__zr_value_48) => (Some(__zr_value_48), None), ::std::result::Result::Err(__zr_error_49) => (None, Some(__zr_error_49)) });
+                        if (joinErr).is_some() {
+                            crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
                         }
-                        return __zr_flow_48::Exit0(((*__zr_live_39)).unwrap());
+                        return __zr_flow_46::Exit0((value).unwrap());
                     })
                 }).await;
-                let __zr_failed_57 = __zr_result_56.is_err();
-                if let ::std::option::Option::Some(__zr_cleanup_failure_58) = __zr_scope_44.finish(__zr_failed_57) { __zr_result_56 = ::std::result::Result::Err(__zr_cleanup_failure_58); }
-                match __zr_result_56 {
-                    Ok(__zr_flow_48::Value(__zr_tmp_54)) => {
+                let __zr_failed_53 = __zr_result_52.is_err();
+                if let ::std::option::Option::Some(__zr_cleanup_failure_54) = __zr_scope_42.finish(__zr_failed_53) { crate::zr_rt::cleanup_failed(&mut __zr_result_52, __zr_cleanup_failure_54); }
+                match __zr_result_52 {
+                    Ok(__zr_flow_46::Value(__zr_tmp_50)) => {
                         unreachable!()
                     },
-                    Ok(__zr_flow_48::Exit0(__zr_tmp_54)) => {
-                        break '__zr_blk_37 __zr_tmp_54;
+                    Ok(__zr_flow_46::Exit0(__zr_tmp_50)) => {
+                        break '__zr_blk_37 __zr_tmp_50;
                     },
-                    Err(__zr_tmp_55) => {
-                        ::std::panic::resume_unwind(__zr_tmp_55)
+                    Err(__zr_tmp_51) => {
+                        ::std::panic::resume_unwind(__zr_tmp_51)
                     },
                 }
             }
         })
     };
-    let (joinedValue, _joinedErr) = (match (joined).wait_copy().await { ::std::result::Result::Ok(__zr_value_59) => (Some(__zr_value_59), None), ::std::result::Result::Err(__zr_error_60) => (None, Some(__zr_error_60)) });
+    let (joinedValue, _joinedErr) = (match (joined).wait_copy().await { ::std::result::Result::Ok(__zr_value_55) => (Some(__zr_value_55), None), ::std::result::Result::Err(__zr_error_56) => (None, Some(__zr_error_56)) });
     println!("{}", (joinedValue).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let nested: crate::zr_rt::Task<i32> = {
         crate::zr_rt::thread(move || async move {
-            '__zr_blk_61: {
+            '__zr_blk_57: {
                 let local: crate::zr_rt::Task<i32> = {
                     crate::zr_rt::launch_task!(move || async move {
-                        '__zr_blk_62: {
-                            break '__zr_blk_62 5;
+                        '__zr_blk_58: {
+                            break '__zr_blk_58 5;
                         }
                     })
                 };
-                let (value, joinErr) = (match (local).wait_copy().await { ::std::result::Result::Ok(__zr_value_63) => (Some(__zr_value_63), None), ::std::result::Result::Err(__zr_error_64) => (None, Some(__zr_error_64)) });
+                let (value, joinErr) = (match (local).wait_copy().await { ::std::result::Result::Ok(__zr_value_59) => (Some(__zr_value_59), None), ::std::result::Result::Err(__zr_error_60) => (None, Some(__zr_error_60)) });
                 if (joinErr).is_some() {
                     crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
                 }
-                break '__zr_blk_61 (value).unwrap();
+                break '__zr_blk_57 (value).unwrap();
             }
         })
     };
-    let (nestedValue, _nestedErr) = (match (nested).wait_copy().await { ::std::result::Result::Ok(__zr_value_65) => (Some(__zr_value_65), None), ::std::result::Result::Err(__zr_error_66) => (None, Some(__zr_error_66)) });
+    let (nestedValue, _nestedErr) = (match (nested).wait_copy().await { ::std::result::Result::Ok(__zr_value_61) => (Some(__zr_value_61), None), ::std::result::Result::Err(__zr_error_62) => (None, Some(__zr_error_62)) });
     println!("{}", (nestedValue).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let native: crate::zr_rt::Task<i32> = {
         crate::zr_rt::launch_task!(move || async move {
-            '__zr_blk_67: {
+            '__zr_blk_63: {
                 let zero: i32 = 0;
-                break '__zr_blk_67 1 / zero;
+                break '__zr_blk_63 1 / zero;
             }
         })
     };
-    let (_, nativeErr) = (match (native).wait_copy().await { ::std::result::Result::Ok(__zr_value_68) => (Some(__zr_value_68), None), ::std::result::Result::Err(__zr_error_69) => (None, Some(__zr_error_69)) });
+    let (_, nativeErr) = (match (native).wait_copy().await { ::std::result::Result::Ok(__zr_value_64) => (Some(__zr_value_64), None), ::std::result::Result::Err(__zr_error_65) => (None, Some(__zr_error_65)) });
     println!("{}", (nativeErr).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let good: crate::zr_rt::Task<i32> = {
         crate::zr_rt::launch_task!(move || async move {
-            '__zr_blk_70: {
-                break '__zr_blk_70 2;
+            '__zr_blk_66: {
+                break '__zr_blk_66 2;
             }
         })
     };
     let bad: crate::zr_rt::Task<i32> = {
         crate::zr_rt::launch_task!(move || async move {
-            '__zr_blk_71: {
+            '__zr_blk_67: {
                 crate::zr_rt::fail(&("all").to_string());
             }
         })
     };
     let combined: crate::zr_rt::Task<Vec<i32>> = crate::zr_rt::all(vec![good, bad], |value| *value);
-    let (_, combinedErr) = (match (combined).wait().await { ::std::result::Result::Ok(__zr_value_72) => (Some(__zr_value_72), None), ::std::result::Result::Err(__zr_error_73) => (None, Some(__zr_error_73)) });
+    let (_, combinedErr) = (match (combined).wait().await { ::std::result::Result::Ok(__zr_value_68) => (Some(__zr_value_68), None), ::std::result::Result::Err(__zr_error_69) => (None, Some(__zr_error_69)) });
     println!("{}", (combinedErr).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let raceBad: crate::zr_rt::Task<i32> = {
         crate::zr_rt::launch_task!(move || async move {
-            '__zr_blk_74: {
+            '__zr_blk_70: {
                 crate::zr_rt::fail(&("race").to_string());
             }
         })
     };
-    let (_, raceBadErr) = (match (raceBad).wait_copy().await { ::std::result::Result::Ok(__zr_value_75) => (Some(__zr_value_75), None), ::std::result::Result::Err(__zr_error_76) => (None, Some(__zr_error_76)) });
+    let (_, raceBadErr) = (match (raceBad).wait_copy().await { ::std::result::Result::Ok(__zr_value_71) => (Some(__zr_value_71), None), ::std::result::Result::Err(__zr_error_72) => (None, Some(__zr_error_72)) });
     println!("{}", (raceBadErr).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let loser: crate::zr_rt::Task<i32> = {
         crate::zr_rt::launch_task!(move || async move {
-            '__zr_blk_77: {
-                break '__zr_blk_77 7;
+            '__zr_blk_73: {
+                break '__zr_blk_73 7;
             }
         })
     };
     let racing: crate::zr_rt::Task<i32> = crate::zr_rt::race(vec![raceBad, loser], |value| *value);
-    let (_, racingErr) = (match (racing).wait_copy().await { ::std::result::Result::Ok(__zr_value_78) => (Some(__zr_value_78), None), ::std::result::Result::Err(__zr_error_79) => (None, Some(__zr_error_79)) });
+    let (_, racingErr) = (match (racing).wait_copy().await { ::std::result::Result::Ok(__zr_value_74) => (Some(__zr_value_74), None), ::std::result::Result::Err(__zr_error_75) => (None, Some(__zr_error_75)) });
     println!("{}", (racingErr).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let array: Vec<crate::zr_rt::Task<i32>> = vec![];
-    let (empty, emptyErr) = (match (crate::zr_rt::all(array, |value| *value)).wait().await { ::std::result::Result::Ok(__zr_value_80) => (Some(__zr_value_80), None), ::std::result::Result::Err(__zr_error_81) => (None, Some(__zr_error_81)) });
+    let (empty, emptyErr) = (match (crate::zr_rt::all(array, |value| *value)).wait().await { ::std::result::Result::Ok(__zr_value_76) => (Some(__zr_value_76), None), ::std::result::Result::Err(__zr_error_77) => (None, Some(__zr_error_77)) });
     if !(emptyErr).is_some() {
         println!("{}", (((empty).as_ref().unwrap()).len()));
     }

@@ -39,6 +39,9 @@ func (e *emitter) stmt(s ir.Stmt) {
 	case *ir.PointerAssign:
 		e.pointerAssign(s)
 	case *ir.Let:
+		if e.deferDrops[s.Var] != nil {
+			defer e.registerDrop(s.Var)
+		}
 		if s.Var.LockAddress && s.Value != nil {
 			defer func() {
 				if e.lockLocals == nil {
@@ -157,6 +160,11 @@ func (e *emitter) stmt(s ir.Stmt) {
 		e.assign(target, s.Var.Type, s.Op, value)
 	case *ir.Destructure:
 		e.destructure(s)
+		if s.Declare && len(e.deferDrops) > 0 {
+			for _, v := range s.Vars {
+				e.registerDrop(v)
+			}
+		}
 	case *ir.IndexAssign:
 		if s.Protocol != nil {
 			e.protocolAssign(s.Target, s.Protocol, s.Value)
@@ -191,7 +199,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 	case *ir.ExprStmt:
 		if call, ok := s.X.(*ir.Call); ok && call.Func.ReturnBorrow != nil && call.Func.ReturnBorrow.Mutable {
 			e.line("%s;", e.expr(call, discarded))
-		} else if s.X.Type().Kind() == ir.KResult {
+		} else if s.Discard || s.X.Type().Kind() == ir.KResult {
 			e.line("let _ = %s;", e.expr(s.X, natural))
 		} else {
 			e.line("%s;", e.expr(s.X, natural))
@@ -204,7 +212,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if e.deferTargets[s.Label] && !e.activeDefers[s.Label] {
 			e.line("{")
 			e.ind++
-			e.deferredScope(s, []string{s.Label}, nil, ir.Void, false, func() { e.stmt(s) })
+			e.deferredScope(s, []string{s.Label}, ir.Void, false, func() { e.stmt(s) })
 			e.ind--
 			e.line("}")
 			return

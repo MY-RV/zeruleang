@@ -10,7 +10,7 @@ single(flag: bool): i32 {
 }
 bare(): i32 { { return 3 } }
 protected(n: i32): i32 {
-  checked { return n + 1 }
+  checked { return n + 1 } // WARNING: se ignora un Result
   return 0
 }
 recoverValue(): i32 {
