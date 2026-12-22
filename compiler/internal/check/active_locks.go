@@ -220,11 +220,7 @@ func (c *checker) releaseActive(call *syntax.Call, x ir.Expr) ir.Expr {
 		return &ir.ActiveField{X: x, Name: "release"}
 	}
 	c.checkRelease(v, a, call.Pos)
-	if c.deferringCall == call {
-		a.deferred = c.blockScopes[len(c.blockScopes)-1]
-	} else {
-		c.markRelease(v, &a, true)
-	}
+	c.markRelease(v, &a, true)
 	c.st.manual[v] = a
 	return &ir.ActiveField{X: x, Name: "release"}
 }
@@ -358,10 +354,6 @@ func (c *checker) callbackRelease(x ir.Expr, sure bool, p syntax.Pos) {
 func (c *checker) callbackActive(v *ir.Var, sure bool, p syntax.Pos) {
 	a, ok := c.st.manual[v]
 	if !ok {
-		return
-	}
-	if c.deferringCall != nil {
-		c.errf(p, "para diferir la liberación usa defer activo.release()")
 		return
 	}
 	c.checkRelease(v, a, p)

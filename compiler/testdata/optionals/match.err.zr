@@ -1,0 +1,21 @@
+struct A { n: i32 }
+struct B { m: i32 }
+&A.modify() { this.n += 1 }
+read(a: A?) {
+  match a { A => stdo.line(a.n) } // ERROR: match no cubre nil
+  match a { nil => {} } // ERROR: match no cubre A
+  match a { nil => {}; nil => {}; A => {} } // ERROR: clave repetida
+  match a { B => {}; else => {} } // ERROR: la rama de A? debe ser nil o A
+  match a { nil => stdo.line(a.n); A => {} } // ERROR: a puede estar vacío
+  match a { nil => {}; A => a.modify() } // ERROR: préstamo de lectura
+}
+check(v: (A | B)?) {
+  match v { nil => {}; A => {} } // ERROR: match no cubre B
+  match v { A => {}; B => {} } // ERROR: match no cubre nil
+}
+main() {
+  xs: i32?[] = [1, nil]
+  match xs[0] { nil => {}; i32 => {} } // ERROR: guarda el valor en una variable
+  n: i32? = 3
+  match n { nil => {}; i32 => { n = nil; stdo.line(n + 1) } } // ERROR: puede estar vacío
+}

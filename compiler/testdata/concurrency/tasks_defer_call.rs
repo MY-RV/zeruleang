@@ -596,54 +596,48 @@ fn arg() -> String {
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
-    let mut __zr_live_3: crate::zr_rt::Live<crate::zr_rt::Task<i32>> = crate::zr_rt::Live(::std::option::Option::None);
-    let mut __zr_live_4: crate::zr_rt::Live<Option<i32>> = crate::zr_rt::Live(::std::option::Option::None);
-    let mut __zr_live_5: crate::zr_rt::Live<Option<ZrError>> = crate::zr_rt::Live(::std::option::Option::None);
-    let mut __zr_pending_8: ::std::option::Option<(::std::boxed::Box<dyn Fn(&str) -> () + Send + Sync + '_>, String)> = ::std::option::Option::None;
-    let mut __zr_pending_9: ::std::option::Option<(Option<i32>,)> = ::std::option::Option::None;
-    let mut __zr_scope_10 = crate::zr_rt::Scope::new((__zr_pending_8, __zr_pending_9), |__zr_state_11, __zr_original_failure_12| {
-        let mut __zr_cleanup_result_13: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-        if let ::std::option::Option::Some((mut __zr_deferred_2,)) = __zr_state_11.1.take() {
-            crate::zr_rt::cleanup(&mut __zr_cleanup_result_13, __zr_original_failure_12, || {
-                let mut __zr_deferred_2 = __zr_deferred_2;
-                println!("{}", (__zr_deferred_2).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    let mut __zr_live_0: crate::zr_rt::Live<crate::zr_rt::Task<i32>> = crate::zr_rt::Live(::std::option::Option::None);
+    let mut __zr_live_1: crate::zr_rt::Live<Option<i32>> = crate::zr_rt::Live(::std::option::Option::None);
+    let mut __zr_live_2: crate::zr_rt::Live<Option<ZrError>> = crate::zr_rt::Live(::std::option::Option::None);
+    let mut __zr_pending_5: ::std::option::Option<()> = ::std::option::Option::None;
+    let mut __zr_pending_6: ::std::option::Option<()> = ::std::option::Option::None;
+    let mut __zr_scope_7 = crate::zr_rt::Scope::new((__zr_pending_5, __zr_pending_6, &mut __zr_live_1), |__zr_state_8, __zr_original_failure_9| {
+        let mut __zr_cleanup_result_10: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+        if let ::std::option::Option::Some(()) = __zr_state_8.1.take() {
+            crate::zr_rt::cleanup(&mut __zr_cleanup_result_10, __zr_original_failure_9, || {
+                println!("{}", ((*(*__zr_state_8.2))).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
             });
         }
-        if let ::std::option::Option::Some((mut __zr_deferred_0, mut __zr_deferred_1)) = __zr_state_11.0.take() {
-            crate::zr_rt::cleanup(&mut __zr_cleanup_result_13, __zr_original_failure_12, || {
-                let mut __zr_deferred_0 = __zr_deferred_0;
-                let mut __zr_deferred_1 = __zr_deferred_1;
-                (__zr_deferred_0)(&__zr_deferred_1);
+        if let ::std::option::Option::Some(()) = __zr_state_8.0.take() {
+            crate::zr_rt::cleanup(&mut __zr_cleanup_result_10, __zr_original_failure_9, || {
+                (make())(&arg());
             });
         }
-        __zr_cleanup_result_13.err()
+        __zr_cleanup_result_10.err()
     });
-    let mut __zr_result_22 = crate::zr_rt::catch_future(async {
-        let mut __zr_task_arg_5 = make();
-        let mut __zr_task_arg_6 = arg();
-        __zr_scope_10.state.0 = ::std::option::Option::Some((__zr_task_arg_5, __zr_task_arg_6));
-        __zr_live_3.0 = ::std::option::Option::Some({
+    let mut __zr_result_19 = crate::zr_rt::catch_future(async {
+        __zr_scope_7.state.0 = ::std::option::Option::Some(());
+        __zr_live_0.0 = ::std::option::Option::Some({
             crate::zr_rt::launch_task!(move || async move {
-                '__zr_blk_15: {
-                    break '__zr_blk_15 8;
+                '__zr_blk_12: {
+                    break '__zr_blk_12 8;
                 }
             })
         });
-        let (__zr_tmp_16, __zr_tmp_17) = (match ((*__zr_live_3)).wait_copy().await { ::std::result::Result::Ok(__zr_value_18) => (Some(__zr_value_18), None), ::std::result::Result::Err(__zr_error_19) => (None, Some(__zr_error_19)) });
-        __zr_live_4.0 = ::std::option::Option::Some(__zr_tmp_16);
-        __zr_live_5.0 = ::std::option::Option::Some(__zr_tmp_17);
-        let mut __zr_task_arg_11 = __zr_live_4.0.take().unwrap();
-        __zr_scope_10.state.1 = ::std::option::Option::Some((__zr_task_arg_11,));
+        let (__zr_tmp_13, __zr_tmp_14) = (match ((*__zr_live_0)).wait_copy().await { ::std::result::Result::Ok(__zr_value_15) => (Some(__zr_value_15), None), ::std::result::Result::Err(__zr_error_16) => (None, Some(__zr_error_16)) });
+        (*__zr_scope_7.state.2).0 = ::std::option::Option::Some(__zr_tmp_13);
+        __zr_live_2.0 = ::std::option::Option::Some(__zr_tmp_14);
+        __zr_scope_7.state.1 = ::std::option::Option::Some(());
         println!("body");
     }).await;
-    let __zr_failed_23 = __zr_result_22.is_err();
-    if let ::std::option::Option::Some(__zr_cleanup_failure_24) = __zr_scope_10.finish(__zr_failed_23) { __zr_result_22 = ::std::result::Result::Err(__zr_cleanup_failure_24); }
-    match __zr_result_22 {
-        Ok(__zr_tmp_20) => {
-            __zr_tmp_20
+    let __zr_failed_20 = __zr_result_19.is_err();
+    if let ::std::option::Option::Some(__zr_cleanup_failure_21) = __zr_scope_7.finish(__zr_failed_20) { __zr_result_19 = ::std::result::Result::Err(__zr_cleanup_failure_21); }
+    match __zr_result_19 {
+        Ok(__zr_tmp_17) => {
+            __zr_tmp_17
         },
-        Err(__zr_tmp_21) => {
-            ::std::panic::resume_unwind(__zr_tmp_21)
+        Err(__zr_tmp_18) => {
+            ::std::panic::resume_unwind(__zr_tmp_18)
         },
     }
 }

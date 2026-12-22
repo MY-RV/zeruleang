@@ -43,6 +43,9 @@ func functionFits(got, want *ir.Function) bool {
 func (c *checker) capture(v *ir.Var, mode string) { c.capturePlace(&ir.VarRef{Var: v}, mode) }
 func (c *checker) capturePlace(x ir.Expr, mode string) {
 	v, path := place(x)
+	if mode == "&" && c.deferWrites != nil {
+		c.deferWrites[v] = true
+	}
 	if c.arrow == nil || !c.arrow.outer[v] {
 		return
 	}
@@ -708,14 +711,6 @@ func (c *checker) arrowEscapes(root any) map[string]bool {
 	}
 	for _, node := range nodes {
 		switch n := node.(type) {
-		case *syntax.DeferStmt:
-			if n.Call != nil {
-				syntaxWalk(n.Call, true, func(node any) {
-					if id, ok := node.(*syntax.Ident); ok {
-						out[id.Name] = true
-					}
-				})
-			}
 		case *syntax.TaskExpr:
 			syntaxWalk(n, true, func(node any) {
 				if id, ok := node.(*syntax.Ident); ok {

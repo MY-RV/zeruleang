@@ -6,7 +6,7 @@ append(items: &i32[]) { items.push(2) }
 
 direct() {
   task := async { stdo.line("direct task"); return [2] }
-  defer task.wait()
+  defer task.wait() // WARNING: se ignora un Result
   stdo.line("direct body")
 }
 

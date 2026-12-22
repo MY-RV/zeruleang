@@ -618,7 +618,7 @@ fn dobla(n: i8) -> i8 {
 fn __zr_checked_0(n: i8, __zr_origin_param_1: u64) -> i8 {
     let __zr_call_origin_4 = Some(__zr_origin_param_1);
     let __zr_origin_5 = crate::zr_rt::Origin::enter(__zr_call_origin_4);
-    return n * 2i8;
+    return i8::checked_mul(n, 2i8).expect("attempt to calculate with overflow");
 }
 
 fn zero() -> i32 {

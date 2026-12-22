@@ -1,0 +1,20 @@
+struct File { name: text }
+File.show() { stdo.line(this.name) }
+&File.rename() { this.name = "new" }
+read(file: File) { file.show() }
+edit(file: &File) { file.rename() }
+take(file: *File) { file.show() }
+
+main() {
+  a := File { name: "one" }
+  defer read(a)
+  take(a) // ERROR: a tiene un defer pendiente
+  b := File { name: "two" }
+  defer b.show()
+  take(b) // ERROR: b tiene un defer pendiente
+  for#files i in 0..2 {
+    local := File { name: "temp" }
+    defer#files edit(local) // ERROR: el préstamo mutable de local no llega
+    defer#files { local.rename() } // ERROR: el préstamo mutable de local no llega
+  }
+}

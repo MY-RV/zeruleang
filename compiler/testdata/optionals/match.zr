@@ -1,0 +1,42 @@
+struct User { name: text }
+&User.rename() { this.name = "Eva" }
+enum Color { Red, Blue }
+struct A { n: i32 }
+struct B { count: i32 }
+
+number(n: i64?): i64 => match n { nil => 0; i64 => n + 1 }
+label(s: text?): text => match s { nil => "-"; else => "texto {s}" }
+color(c: Color?): bool => match c { Color => c == Color.Red; else => false }
+count(v: (A | B)?): i32 => match v { nil => 0; A => v.n; B => v.count }
+
+remaining(v: (A | B)?): i32 => match v { nil => 0; A => v.n; else => v.count }
+
+rename(u: &User?) {
+  match u { nil => {}; User => u.rename() }
+}
+show(u: User?) {
+  match u { nil => stdo.line("nadie"); else => stdo.line(u.name) }
+}
+take(u: *User?): User => match u { nil => User { name: "-" }; User => u }
+
+main() {
+  stdo.line(number(nil))
+  stdo.line(number(4))
+  stdo.line(label(nil))
+  stdo.line(label("ok"))
+  stdo.line(color(Color.Red))
+  stdo.line(color(nil))
+  stdo.line(count(nil))
+  stdo.line(count(A { n: 3 }))
+  stdo.line(count(B { count: 7 }))
+  stdo.line(remaining(B { count: 8 }))
+  u: User? = User { name: "Ana" }
+  show(u)
+  rename(u)
+  user := take(u)
+  stdo.line(user.name)
+  show(nil)
+  n: i32? = 4
+  x := match n { nil => 1; i32 => n }
+  stdo.line(x + 1)
+}

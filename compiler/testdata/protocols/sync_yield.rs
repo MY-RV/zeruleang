@@ -633,27 +633,25 @@ fn naturals() -> crate::zr_rt::Yield<'static, i32> {
     return {
         crate::zr_rt::Yield::new(move |__zr_yield_0| async move {
             '__zr_blk_1: {
-                let mut __zr_pending_5: ::std::option::Option<(String,)> = ::std::option::Option::None;
-                let mut __zr_scope_6 = crate::zr_rt::Scope::new((__zr_pending_5,), |__zr_state_7, __zr_original_failure_8| {
-                    let mut __zr_cleanup_result_9: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-                    if let ::std::option::Option::Some((mut __zr_deferred_2,)) = __zr_state_7.0.take() {
-                        crate::zr_rt::cleanup(&mut __zr_cleanup_result_9, __zr_original_failure_8, || {
-                            let mut __zr_deferred_2 = __zr_deferred_2;
-                            println!("{}", __zr_deferred_2);
+                let mut __zr_pending_4: ::std::option::Option<()> = ::std::option::Option::None;
+                let mut __zr_scope_5 = crate::zr_rt::Scope::new((__zr_pending_4,), |__zr_state_6, __zr_original_failure_7| {
+                    let mut __zr_cleanup_result_8: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+                    if let ::std::option::Option::Some(()) = __zr_state_6.0.take() {
+                        crate::zr_rt::cleanup(&mut __zr_cleanup_result_8, __zr_original_failure_7, || {
+                            println!("termina");
                         });
                     }
-                    __zr_cleanup_result_9.err()
+                    __zr_cleanup_result_8.err()
                 });
                 let mut __zr_result_13 = crate::zr_rt::catch_future(async {
                     println!("empieza");
-                    let mut __zr_task_arg_3 = String::from("termina");
-                    __zr_scope_6.state.0 = ::std::option::Option::Some((__zr_task_arg_3,));
-                    for value in 0.. {
+                    __zr_scope_5.state.0 = ::std::option::Option::Some(());
+                    '__zr_blk_10: for value in 0.. {
                         __zr_yield_0.emit(value).await;
                     }
                 }).await;
                 let __zr_failed_14 = __zr_result_13.is_err();
-                if let ::std::option::Option::Some(__zr_cleanup_failure_15) = __zr_scope_6.finish(__zr_failed_14) { __zr_result_13 = ::std::result::Result::Err(__zr_cleanup_failure_15); }
+                if let ::std::option::Option::Some(__zr_cleanup_failure_15) = __zr_scope_5.finish(__zr_failed_14) { __zr_result_13 = ::std::result::Result::Err(__zr_cleanup_failure_15); }
                 match __zr_result_13 {
                     Ok(__zr_tmp_11) => {
                         __zr_tmp_11
@@ -672,7 +670,7 @@ fn relay(jobs: Vec<String>) -> crate::zr_rt::Yield<'static, String> {
         let mut __zr_capture_16 = jobs;
         crate::zr_rt::Yield::new(move |__zr_yield_17| async move {
             '__zr_blk_18: {
-                for job in (&(__zr_capture_16)).iter() {
+                '__zr_blk_19: for job in (&(__zr_capture_16)).iter() {
                     __zr_yield_17.emit(job.to_string()).await;
                 }
             }
@@ -686,10 +684,10 @@ async fn zr_main() {
     let lazy: crate::zr_rt::Yield<'_, i32> = naturals();
     println!("creado");
     {
-        match lazy { __zr_cursor_19 => {
-            while let Some(value) = __zr_cursor_19.next().await {
+        match lazy { __zr_cursor_21 => {
+            '__zr_blk_20: while let Some(value) = __zr_cursor_21.next().await {
                 if value > 2 {
-                    break;
+                    break '__zr_blk_20;
                 }
                 println!("{}", value);
             }
@@ -698,57 +696,57 @@ async fn zr_main() {
     println!("después");
     let factor: i32 = 2;
     let evens: crate::zr_rt::Yield<'_, i32> = {
-        let mut __zr_capture_20 = factor;
-        crate::zr_rt::Yield::new(move |__zr_yield_21| async move {
-            '__zr_blk_22: {
-                for value in 0..3 {
-                    __zr_yield_21.emit(value * __zr_capture_20).await;
+        let mut __zr_capture_22 = factor;
+        crate::zr_rt::Yield::new(move |__zr_yield_23| async move {
+            '__zr_blk_24: {
+                '__zr_blk_25: for value in 0..3 {
+                    __zr_yield_23.emit(value * __zr_capture_22).await;
                 }
             }
         })
     };
     {
-        match evens { __zr_cursor_23 => {
-            let mut __zr_index_24: usize = 0;
-            while let Some(value) = __zr_cursor_23.next().await {
-                let index: usize = __zr_index_24;
-                __zr_index_24 += 1;
+        match evens { __zr_cursor_27 => {
+            let mut __zr_index_28: usize = 0;
+            '__zr_blk_26: while let Some(value) = __zr_cursor_27.next().await {
+                let index: usize = __zr_index_28;
+                __zr_index_28 += 1;
                 println!("par {}: {}", index, value);
             }
         } }
     }
     {
-        match relay(vec![String::from("primero"), String::from("segundo")]) { __zr_cursor_25 => {
-            while let Some(job) = __zr_cursor_25.next().await {
+        match relay(vec![String::from("primero"), String::from("segundo")]) { __zr_cursor_30 => {
+            '__zr_blk_29: while let Some(job) = __zr_cursor_30.next().await {
                 println!("{}", job);
             }
         } }
     }
     let empty: crate::zr_rt::Yield<'_, i32> = {
-        crate::zr_rt::Yield::new(move |__zr_yield_26| async move {
-            '__zr_blk_27: {
+        crate::zr_rt::Yield::new(move |__zr_yield_31| async move {
+            '__zr_blk_32: {
             }
         })
     };
     {
-        match empty { __zr_cursor_28 => {
-            while let Some(value) = __zr_cursor_28.next().await {
+        match empty { __zr_cursor_34 => {
+            '__zr_blk_33: while let Some(value) = __zr_cursor_34.next().await {
                 println!("{}", value);
             }
         } }
     }
     let optionals: crate::zr_rt::Yield<'_, Option<i32>> = {
-        crate::zr_rt::Yield::new(move |__zr_yield_29| async move {
-            '__zr_blk_30: {
-                __zr_yield_29.emit(Some(1)).await;
-                __zr_yield_29.emit(None).await;
-                __zr_yield_29.emit(Some(3)).await;
+        crate::zr_rt::Yield::new(move |__zr_yield_35| async move {
+            '__zr_blk_36: {
+                __zr_yield_35.emit(Some(1)).await;
+                __zr_yield_35.emit(None).await;
+                __zr_yield_35.emit(Some(3)).await;
             }
         })
     };
     {
-        match optionals { __zr_cursor_31 => {
-            while let Some(value) = __zr_cursor_31.next().await {
+        match optionals { __zr_cursor_38 => {
+            '__zr_blk_37: while let Some(value) = __zr_cursor_38.next().await {
                 println!("opcional {}", (value).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
             }
         } }

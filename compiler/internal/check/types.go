@@ -118,7 +118,11 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		return t
 	}
 	if len(te.Union) > 0 || te.Literal != nil {
-		return c.unionType(te)
+		t := c.unionType(te)
+		if te.Optional && t != ir.Invalid {
+			return ir.OptionalOf(t)
+		}
+		return t
 	}
 	if te.Name == "Integer" {
 		if len(te.Args) != 0 {

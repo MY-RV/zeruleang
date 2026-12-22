@@ -19,6 +19,7 @@ type bodyContext struct {
 	deferred      map[*ir.Var]map[string]bool
 	deferredMut   map[string]map[*ir.Var]bool
 	deferViews    map[*ir.Var]bool
+	deferWrites   map[*ir.Var]bool
 	varScopes     map[*ir.Var]string
 	varIterations map[*ir.Var]*loopCtx
 	deferDepth    int
@@ -54,7 +55,6 @@ type functionContext struct {
 	ports            []*ir.LockTarget
 	activeLock       *lockScope
 	lockAddressField syntax.Expr
-	deferringCall    *syntax.Call
 	closures         map[*ir.Var][]*ir.Arrow
 	closureBindings  map[*ir.Var][]ir.Expr
 	ownerExprLoans   map[ir.Expr][]loan
@@ -133,7 +133,6 @@ func (c *checker) captureChecker() *checker {
 		arrow:           &captureContext{outer: visible},
 		ports:           c.ports,
 		cloneOwner:      c.cloneOwner,
-		deferringCall:   c.deferringCall,
 		closures:        c.closures,
 		closureBindings: c.closureBindings,
 		ownerExprLoans:  c.ownerExprLoans,

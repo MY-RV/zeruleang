@@ -1,0 +1,39 @@
+struct File { name: text }
+File.show(label: text) { stdo.line("{label} {this.name}") }
+&File.rename(name: text) { this.name = clone name }
+*File.finish() { stdo.line("finish {this.name}") }
+read(file: File) { stdo.line("read {file.name}") }
+edit(file: &File) { file.rename("edited") }
+take(file: *File) { stdo.line("take {file.name}") }
+
+main() {
+  f := File { name: "old" }
+  label := "before"
+  {
+    defer f.show(label)
+    defer read(f)
+    defer take(f)
+    defer f.finish()
+    defer edit(f)
+    defer f.rename(label)
+    label = "after"
+    f.rename("new")
+    read(f)
+  }
+  read(f)
+  for#files i in 0..2 {
+    current := File { name: "first" }
+    defer#files f.show("end {i}")
+    defer current.show(label)
+    defer current.rename("item {i}")
+    label = "turn {i}"
+    if i == 0 { continue }
+    f.rename("last")
+  }
+  for#owned i in 0..2 {
+    left := File { name: "left {i}" }
+    right := File { name: "right {i}" }
+    defer#owned left.finish()
+    defer#owned take(right)
+  }
+}

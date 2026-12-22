@@ -125,7 +125,7 @@ fn zr_main() {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             let __zr_origin_37 = crate::zr_rt::Origin::enter(Some(__zr_origin_35));
             '__zr_blk_38: {
-                break '__zr_blk_38 ::std::primitive::i8::abs(minSigned);
+                break '__zr_blk_38 i8::checked_abs(minSigned).expect("attempt to calculate with overflow");
             }
         })) {
             Ok(__zr_tmp_39) => {

@@ -824,33 +824,33 @@ fn once(file: File) {
         Action0(P0),
     }
     let mut __zr_pending_73: ::std::vec::Vec<__zr_actions_72<()>> = ::std::vec::Vec::new();
-    let __zr_once_77 = crate::zr_rt::Once;
-    let mut __zr_result_78 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-        ::std::mem::drop(__zr_once_77);
-        loop {
+    let __zr_once_78 = crate::zr_rt::Once;
+    let mut __zr_result_79 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+        ::std::mem::drop(__zr_once_78);
+        '__zr_blk_75: loop {
             __zr_pending_73.push(__zr_actions_72::Action0(()));
-            break;
+            break '__zr_blk_75;
         }
         println!("{}", (*__zr_live_71).name);
     }));
-    let __zr_failed_79 = __zr_result_78.is_err();
-    let mut __zr_cleanup_result_80: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-    while let ::std::option::Option::Some(__zr_action_81) = __zr_pending_73.pop() {
-        match __zr_action_81 {
+    let __zr_failed_80 = __zr_result_79.is_err();
+    let mut __zr_cleanup_result_81: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+    while let ::std::option::Option::Some(__zr_action_82) = __zr_pending_73.pop() {
+        match __zr_action_82 {
             __zr_actions_72::Action0(()) => {
-                crate::zr_rt::cleanup(&mut __zr_cleanup_result_80, __zr_failed_79, || {
+                crate::zr_rt::cleanup(&mut __zr_cleanup_result_81, __zr_failed_80, || {
                     ::std::mem::drop(__zr_live_71.0.take().unwrap());
                 });
             }
         }
     }
-    if let ::std::result::Result::Err(__zr_cleanup_failure_82) = __zr_cleanup_result_80 { __zr_result_78 = ::std::result::Result::Err(__zr_cleanup_failure_82); }
-    match __zr_result_78 {
-        Ok(__zr_tmp_75) => {
-            __zr_tmp_75
+    if let ::std::result::Result::Err(__zr_cleanup_failure_83) = __zr_cleanup_result_81 { __zr_result_79 = ::std::result::Result::Err(__zr_cleanup_failure_83); }
+    match __zr_result_79 {
+        Ok(__zr_tmp_76) => {
+            __zr_tmp_76
         },
-        Err(__zr_tmp_76) => {
-            ::std::panic::resume_unwind(__zr_tmp_76)
+        Err(__zr_tmp_77) => {
+            ::std::panic::resume_unwind(__zr_tmp_77)
         },
     }
 }

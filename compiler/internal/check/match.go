@@ -65,8 +65,17 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	explicit := want
 	out := &ir.Switch{Subject: c.expr(s.Subject, ir.Invalid), T: ir.Void}
 	t := out.Subject.Type()
-	if t != ir.Invalid && t.Kind() != ir.KEnum && t.Kind() != ir.KUnion && !ir.IsNumeric(t) && t != ir.String && t != ir.Bool {
-		c.errf(s.Subject.ExprPos(), "match necesita un enum, unión, número, text o bool; llegó %s", t)
+	optional, _ := t.(*ir.Optional)
+	id, _ := unparen(s.Subject).(*syntax.Ident)
+	if optional != nil {
+		if id == nil {
+			c.errf(s.Subject.ExprPos(), "para estrechar un opcional con match, guarda el valor en una variable")
+		}
+		if u, ok := optional.Elem.(*ir.Union); ok {
+			t = u
+		}
+	} else if t != ir.Invalid && t.Kind() != ir.KEnum && t.Kind() != ir.KUnion && !ir.IsNumeric(t) && t != ir.String && t != ir.Bool {
+		c.errf(s.Subject.ExprPos(), "match necesita un enum, unión, opcional, número, text o bool; llegó %s", t)
 	}
 	before := c.st.copy()
 	var failed *flowState
@@ -99,14 +108,27 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		c.blockScopes = append(c.blockScopes, c.freshName("branch"))
 		loanCount := len(c.loans)
 		c.st = before.copy()
+		if optional != nil && id != nil {
+			if present, known := optionalBranchPresence(s, b); known {
+				c.presence(id, present)
+			}
+		}
 		if b.Else {
 			if hasElse {
 				c.errf(b.Pos, "else repetido; escríbelo una vez")
 			}
 			hasElse = true
-
+			if optional != nil {
+				if i, member := c.optionalRemainder(s, optional); member != nil {
+					branch.Members = []int{i}
+					c.bindUnionBranch(s, b, branch, member)
+				}
+			}
 		} else {
 			for _, k := range b.Keys {
+				if optional != nil && c.optionalMatchKey(k, optional, branch, seen) {
+					continue
+				}
 				if u, ok := t.(*ir.Union); ok {
 					if te := c.unionCaseType(k); te != nil {
 						mt := c.resolveType(te)
@@ -128,21 +150,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 						seen[key] = true
 						branch.Members = append(branch.Members, index)
 						if len(b.Keys) == 1 {
-							v := c.declare(c.freshName("case"), b.Pos, mt, true)
-							v.Borrowed = true
-							branch.Binding = v
-							if key, ok := c.syntaxFieldPlace(s.Subject); ok {
-								c.scope.narrowed = map[fieldPlace]*ir.Var{key: v}
-								if key.path == "" {
-									v.Name = key.v.Name
-									c.loans = append(c.loans, loan{v: key.v})
-								} else {
-									if c.st.unionFields == nil {
-										c.st.unionFields = map[fieldPlace]*ir.Var{}
-									}
-									c.st.unionFields[key] = v
-								}
-							}
+							c.bindUnionBranch(s, b, branch, mt)
 						}
 						continue
 					}
@@ -209,6 +217,14 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	}
 	missing := []string{}
 	if !hasElse {
+		if optional != nil {
+			if !seen["nil"] {
+				missing = append(missing, "nil")
+			}
+			if optional.Elem.Kind() != ir.KUnion && !seen["present"] {
+				missing = append(missing, optional.Elem.String())
+			}
+		}
 		if en, ok := t.(*ir.Enum); ok {
 			for _, ec := range en.Cases {
 				key, _ := switchKey(ec)
@@ -241,7 +257,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		}
 
 	}
-	out.Exhaustive = hasElse || (t.Kind() == ir.KEnum || t.Kind() == ir.KUnion) && len(missing) == 0 || t == ir.Bool && len(missing) == 0
+	out.Exhaustive = hasElse || (optional != nil || t.Kind() == ir.KEnum || t.Kind() == ir.KUnion || t == ir.Bool) && len(missing) == 0
 	if !out.Exhaustive {
 		ends = append(ends, before)
 	}
@@ -398,11 +414,9 @@ func (c *checker) switchHint(s *syntax.SwitchExpr) ir.Type {
 	}
 	for _, b := range s.Branches {
 		old := c.scope
-		if _, ok := c.typeHint(s.Subject).(*ir.Union); ok && len(b.Keys) == 1 {
-			if t := c.unionCaseType(b.Keys[0]); t != nil {
-				if key, ok := c.syntaxFieldPlace(s.Subject); ok {
-					c.scope = &scope{parent: old, vars: map[string]*varInfo{}, narrowed: map[fieldPlace]*ir.Var{key: {Type: c.resolveType(t)}}}
-				}
+		if t := c.branchTypeHint(s, b); t != nil {
+			if key, ok := c.syntaxFieldPlace(s.Subject); ok {
+				c.scope = &scope{parent: old, vars: map[string]*varInfo{}, narrowed: map[fieldPlace]*ir.Var{key: {Type: t}}}
 			}
 		}
 		if b.Value != nil {
@@ -499,6 +513,8 @@ func (c *checker) switchValueHint(s *syntax.SwitchExpr) ir.Type {
 	}
 	if !exhaustive {
 		switch subject := c.typeHint(s.Subject).(type) {
+		case *ir.Optional:
+			exhaustive = true // switchExpr exige cubrir nil y todos los tipos presentes.
 		case *ir.Enum:
 			exhaustive = true
 			for _, k := range subject.Cases {
@@ -514,4 +530,22 @@ func (c *checker) switchValueHint(s *syntax.SwitchExpr) ir.Type {
 		t = optionalValue(t)
 	}
 	return t
+}
+
+func (c *checker) bindUnionBranch(s *syntax.SwitchExpr, b *syntax.SwitchBranch, branch *ir.SwitchBranch, mt ir.Type) {
+	v := c.declare(c.freshName("case"), b.Pos, mt, true)
+	v.Borrowed = true
+	branch.Binding = v
+	if key, ok := c.syntaxFieldPlace(s.Subject); ok {
+		c.scope.narrowed = map[fieldPlace]*ir.Var{key: v}
+		if key.path == "" {
+			v.Name = key.v.Name
+			c.loans = append(c.loans, loan{v: key.v})
+		} else {
+			if c.st.unionFields == nil {
+				c.st.unionFields = map[fieldPlace]*ir.Var{}
+			}
+			c.st.unionFields[key] = v
+		}
+	}
 }

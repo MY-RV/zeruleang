@@ -40,7 +40,7 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 	switch mode {
 	case "*":
 		if sel.Name == "dispose" && builtinDispose(o.Elem) {
-			x = c.disposeReceiver(x, sel.Pos, false)
+			x = c.disposeReceiver(x, sel.Pos)
 		} else {
 			x = c.consume(x, callArgument(sel.Name), sel.Pos)
 		}

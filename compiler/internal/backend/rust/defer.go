@@ -7,8 +7,8 @@ import (
 	"github.com/my-rv/zeruleang/internal/ir"
 )
 
-// An action owns only values evaluated at registration. Live captures stay in
-// their enclosing scope and are borrowed after the protected body has finished.
+// Solo se guardan las capturas que no llegarían al cierre del scope.
+// Las demás se leen al ejecutar el cuerpo diferido.
 type deferAction struct {
 	statement                  *ir.Defer
 	origin                     *ir.Var
@@ -143,9 +143,6 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 				if e.usesChecked {
 					a.origin = &ir.Var{Name: e.fresh("defer_origin"), Type: ir.OptionalOf(ir.U64)}
 					add(a.origin)
-				}
-				for _, input := range n.Inputs {
-					add(input.Var)
 				}
 				for _, v := range n.Moves {
 					add(v)
@@ -351,6 +348,11 @@ func (e *emitter) deferredScope(root any, targets []string, locals []*ir.Var, ty
 			if a.origin != nil {
 				e.deferredOrigin = e.captureNames[a.origin]
 				e.line("let %s = crate::zr_rt::Origin::enter(%s);", e.fresh("origin"), e.deferredOrigin)
+				// Con #etiqueta la limpieza puede emitirse fuera del checked.
+				if priorChecked != "" || e.checkedDefers[a.statement] {
+					e.checked = e.fresh("origin")
+					e.line("let %s = %s.unwrap();", e.checked, e.deferredOrigin)
+				}
 			}
 			e.rescueValue(a.statement.Body, ir.Void, "")
 			e.checked, e.deferredOrigin = priorChecked, priorDeferred
@@ -430,9 +432,6 @@ func (e *emitter) emitDefer(s *ir.Defer) {
 	if a.origin != nil {
 		e.line("let %s = %s;", a.origin.Name, e.checkedOrigin())
 	}
-	for _, input := range s.Inputs {
-		e.line("let mut %s = %s;", e.varName(input.Var), e.expr(input.Value, owned))
-	}
 	var values []string
 	for _, v := range a.payload {
 		value := e.expr(&ir.VarRef{Var: v}, owned)
@@ -505,7 +504,7 @@ func plainDeferActions(b *ir.Block, targets []string) []*ir.Defer {
 	for i, s := range b.Stmts {
 		switch s := s.(type) {
 		case *ir.Defer:
-			if !target[s.Target] || s.Body.Rescue != nil || len(s.Inputs) > 0 || len(s.Moves) > 0 {
+			if !target[s.Target] || s.Body.Rescue != nil || len(s.Moves) > 0 {
 				return nil
 			}
 			for _, child := range s.Body.Stmts {

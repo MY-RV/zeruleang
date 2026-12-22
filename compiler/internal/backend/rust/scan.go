@@ -176,6 +176,8 @@ func (e *plan) scan(p *ir.Program) {
 	asmScope := asmAll
 
 	var scanning *ir.Func
+	var references []*ir.Func
+	insideChecked := false
 	requireClone := func(t ir.Type) {
 		e.requireClone(t)
 		if scanning == nil || scanning.Owner == nil {
@@ -196,10 +198,10 @@ func (e *plan) scan(p *ir.Program) {
 		}
 	}
 	nestedBody := func(body *ir.Block) {
-		outer := waiting
-		waiting = nil
+		outer, checked := waiting, insideChecked
+		waiting, insideChecked = nil, false
 		stmt(body)
-		waiting = outer
+		waiting, insideChecked = outer, checked
 	}
 	expr = func(x ir.Expr) {
 		if x == nil {
@@ -357,7 +359,10 @@ func (e *plan) scan(p *ir.Program) {
 			e.usesRuntime = true
 			e.usesChecked = true
 			e.usesError = true
+			prior := insideChecked
+			insideChecked = true
 			stmt(x.Body)
+			insideChecked = prior
 		case *ir.OptionalField:
 			expr(x.X)
 		case *ir.OptionalCall:
@@ -532,6 +537,7 @@ func (e *plan) scan(p *ir.Program) {
 			}
 			nestedBody(x.Func.Body)
 		case *ir.FuncRef:
+			references = append(references, x.Func)
 			if x.CloneCallback {
 				cloneCallback(x.T)
 			}
@@ -546,7 +552,7 @@ func (e *plan) scan(p *ir.Program) {
 				local = append(local, waiting)
 			}
 			if x.Checked {
-				e.usesChecked, e.usesRuntime = true, true
+				e.checkedInvoke, e.usesChecked, e.usesRuntime = true, true, true
 			}
 			expr(x.Fun)
 			for _, a := range x.Args {
@@ -578,12 +584,8 @@ func (e *plan) scan(p *ir.Program) {
 			if ir.FuncWaits(x.Func) {
 				e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
 			}
-			if x.Checked && !checkedInterfaceDispatch(x.Func) {
-				if e.checkedClones == nil {
-					e.checkedClones = map[*ir.Func]*ir.Func{}
-				}
-				base := baseFunc(x.Func)
-				e.checkedClones[base] = base
+			if x.Checked {
+				e.checkedTarget(x.Func)
 			}
 			expr(x.Receiver)
 			for _, arg := range x.Args {
@@ -640,9 +642,11 @@ func (e *plan) scan(p *ir.Program) {
 		case *ir.YieldStmt:
 			expr(s.Value)
 		case *ir.Defer:
-			for _, input := range s.Inputs {
-				variable(input.Var)
-				expr(input.Value)
+			if insideChecked {
+				if e.checkedDefers == nil {
+					e.checkedDefers = map[*ir.Defer]bool{}
+				}
+				e.checkedDefers[s] = true
 			}
 			if !plainDeferSites[s] {
 				e.usesRuntime = true
@@ -836,6 +840,13 @@ func (e *plan) scan(p *ir.Program) {
 			if !scanned[f] {
 				scanFunc(f)
 				scanned[f] = true
+			}
+		}
+	}
+	if e.checkedInvoke {
+		for _, f := range references {
+			if needsCheckedVariant(baseFunc(f).Body) {
+				e.checkedVariant(f)
 			}
 		}
 	}

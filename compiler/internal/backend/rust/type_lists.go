@@ -12,6 +12,12 @@ func (e *plan) nameTypeLists() {
 		e.typeListNames[list] = e.reserved.generatedName("ZrTypeList" + strings.ReplaceAll(list.Name, "_", ""))
 		for _, method := range list.Methods {
 			e.protocolNames[method.Signature] = e.reserved.generatedName("__zr_list_" + method.Signature.Name)
+			if e.usesChecked && method.HasCheckedAbs() {
+				if e.checkedListAbs == nil {
+					e.checkedListAbs = map[*ir.Func]string{}
+				}
+				e.checkedListAbs[method.Signature] = e.reserved.generatedName("__zr_list_checked_abs")
+			}
 		}
 	}
 }
@@ -69,6 +75,9 @@ func (e *emitter) emitTypeLists(module *ir.Module) {
 			e.ind++
 			for _, method := range list.Methods {
 				e.line("%s;", e.fnSignature(method.Signature))
+				if checked := e.checkedListAbs[method.Signature]; checked != "" {
+					e.line("fn %s(&self) -> Self { self.%s() }", checked, e.funcName(method.Signature))
+				}
 			}
 			e.ind--
 			e.line("}")
@@ -83,6 +92,9 @@ func (e *emitter) emitTypeLists(module *ir.Module) {
 			e.ind++
 			for _, method := range list.Methods {
 				e.typeListMethod(method.Signature, method.Implementations[i], member)
+				if checked := e.checkedListAbs[method.Signature]; checked != "" && ir.IsSigned(member) {
+					e.line("fn %s(&self) -> Self { %s }", checked, e.checkedInt(member, "abs", "*self"))
+				}
 			}
 			e.ind--
 			e.line("}")

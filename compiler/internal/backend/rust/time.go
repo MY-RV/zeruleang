@@ -11,16 +11,16 @@ func (e *emitter) timeCall(x *ir.TimeCall, c ctx) string {
 	var code string
 	switch x.T {
 	case ir.Instant:
-		code = "crate::zr_rt::Instant::new(crate::zr_rt::monotonic_nanos() as i128)"
+		code = "crate::zr_rt::Instant::new(crate::zr_rt::boot_nanos())"
 	case ir.DateTime:
 		code = "crate::zr_rt::DateTime::new(crate::zr_rt::unix_nanos())"
 	case ir.Time:
 		if x.X.Type() == ir.U128 {
-			code = fmt.Sprintf("crate::zr_rt::mul_time_u128(%di128, %s)", x.Unit, e.expr(x.X, natural))
+			code = e.mulTimeU128(fmt.Sprintf("%di128", x.Unit), e.expr(x.X, natural))
 		} else {
 			code = e.timeInteger(x.X)
 			if x.Unit != 1 {
-				code = fmt.Sprintf("%s * %di128", code, x.Unit)
+				code = e.intBinary(ir.I128, "*", code, fmt.Sprintf("%di128", x.Unit))
 			}
 		}
 		code = "crate::zr_rt::Time::new(" + code + ")"
@@ -50,15 +50,16 @@ func (e *emitter) timeBinary(x *ir.Binary, c ctx) string {
 	var code string
 	switch {
 	case ir.IsTime(x.Y.Type()):
-		code = left + " " + x.Op + " " + e.timeTicks(x.Y)
+		code = e.intBinary(ir.I128, x.Op, left, e.timeTicks(x.Y))
 	case x.Y.Type() == ir.U128:
-		fn := "mul_time_u128"
+		right := e.expr(x.Y, natural)
 		if x.Op == "/" {
-			fn = "div_time_u128"
+			code = "crate::zr_rt::div_time_u128(" + left + ", " + right + ")"
+		} else {
+			code = e.mulTimeU128(left, right)
 		}
-		code = "crate::zr_rt::" + fn + "(" + left + ", " + e.expr(x.Y, natural) + ")"
 	default:
-		code = left + " " + x.Op + " " + e.timeInteger(x.Y)
+		code = e.intBinary(ir.I128, x.Op, left, e.timeInteger(x.Y))
 	}
 	if isCmp(x.Op) {
 		return "(" + code + ")"
@@ -103,11 +104,17 @@ func (e *emitter) timeSupport() {
 	if e.usesMonotonic || e.usesAsyncSleep || e.usesTimedWait || e.usesUntil {
 		e.runtimeLines(monotonicTimeRuntime)
 	}
+	if e.usesMonotonic {
+		e.runtimeLines(bootTimeRuntime)
+	}
 	if e.usesCalendar {
 		e.runtimeLines(calendarTimeRuntime)
 	}
 	if e.usesWideTimeInt {
 		e.runtimeLines(wideTimeIntRuntime)
+		if e.usesChecked {
+			e.runtimeLines(checkedWideTimeIntRuntime)
+		}
 	}
 	if e.usesThreadSleep || e.usesAsyncSleep || e.usesTimedWait || e.usesUntil {
 		e.runtimeLines(sleepStepRuntime)
@@ -148,6 +155,22 @@ const monotonicTimeRuntime = `
 pub(super) fn monotonic_nanos() -> u128 {
     static ORIGIN: ::std::sync::OnceLock<::std::time::Instant> = ::std::sync::OnceLock::new();
     ORIGIN.get_or_init(::std::time::Instant::now).elapsed().as_nanos()
+}
+`
+
+// Instant cuenta desde el arranque de la máquina. Linux publica ese tiempo en
+// /proc/uptime, en centésimas; se lee una vez y desde ahí avanza el reloj
+// monotónico. Donde no exista, cuenta desde la primera consulta.
+const bootTimeRuntime = `
+pub(super) fn boot_nanos() -> i128 {
+    static OFFSET: ::std::sync::OnceLock<i128> = ::std::sync::OnceLock::new();
+    let offset = *OFFSET.get_or_init(|| {
+        let now = monotonic_nanos() as i128;
+        let uptime = ::std::fs::read_to_string("/proc/uptime").ok()
+            .and_then(|text| text.split_whitespace().next()?.parse::<f64>().ok());
+        uptime.map_or(0, |seconds| (seconds * 1e9) as i128 - now)
+    });
+    offset + monotonic_nanos() as i128
 }
 `
 

@@ -181,7 +181,7 @@ func (e *emitter) indexedAssign(place ir.Expr, op string, value ir.Expr) {
 			}
 			e.line("let %s = (%s) as usize;", i, e.expr(index.At, natural))
 			unit := e.textUnitAt("&("+base+")", i, index.X.Type())
-			e.line("let %s = %s %s (%s);", v, unit, strings.TrimSuffix(op, "="), e.expr(value, natural))
+			e.line("let %s = %s;", v, e.intBinary(index.T, strings.TrimSuffix(op, "="), unit, "("+e.expr(value, natural)+")"))
 		} else {
 			e.line("let %s = %s;", v, e.expr(value, natural))
 			e.line("let %s = (%s) as usize;", i, e.expr(index.At, natural))
@@ -215,7 +215,11 @@ func (e *emitter) indexedAssign(place ir.Expr, op string, value ir.Expr) {
 	if op == "+=" && place.Type() == ir.String {
 		v = "&" + v
 	}
-	e.line("%s %s %s;", target, op, v)
+	if method := checkedMethod(op); e.checked != "" && method != "" && ir.IsInt(place.Type()) {
+		e.checkedStore(target, place.Type(), method, v)
+	} else {
+		e.line("%s %s %s;", target, op, v)
+	}
 	e.ind--
 	e.line("}")
 }

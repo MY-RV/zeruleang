@@ -84,7 +84,7 @@ fn same<'zr, T: ::std::clone::Clone + 'static>(a: &T, b: &'zr T) -> &'zr T {
 }
 
 fn relay<'zr, T: ::std::clone::Clone + 'static>(n: &'zr T) -> &'zr T {
-    return { let __zr_arg_38 = n; let __zr_tmp_0 = __zr_arg_38; same::<T>(__zr_arg_38, __zr_tmp_0) };
+    return { let __zr_arg_36 = n; let __zr_tmp_0 = __zr_arg_36; same::<T>(__zr_arg_36, __zr_tmp_0) };
 }
 
 fn say(a: i32, b: i32) {
@@ -94,39 +94,35 @@ fn say(a: i32, b: i32) {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let mut __zr_pending_5: ::std::option::Option<(i32, i32)> = ::std::option::Option::None;
-    let __zr_once_17 = crate::zr_rt::Once;
-    let mut __zr_result_18 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-        ::std::mem::drop(__zr_once_17);
-        println!("{}", { let __zr_arg_41 = number(3); let __zr_tmp_7 = __zr_default_13(__zr_arg_41); copy(__zr_arg_41, __zr_tmp_7) });
+    let mut __zr_pending_3: ::std::option::Option<()> = ::std::option::Option::None;
+    let __zr_once_15 = crate::zr_rt::Once;
+    let mut __zr_result_16 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+        ::std::mem::drop(__zr_once_15);
+        println!("{}", { let __zr_arg_39 = number(3); let __zr_tmp_5 = __zr_default_13(__zr_arg_39); copy(__zr_arg_39, __zr_tmp_5) });
         println!("{}", copy(1, 2));
-        println!("{}", { let __zr_arg_42 = number(5); let __zr_arg_43 = __zr_default_15(__zr_arg_42); let __zr_tmp_8 = __zr_default_17(__zr_arg_43); cascade(__zr_arg_42, __zr_arg_43, __zr_tmp_8) });
-        println!("{}", { let __zr_tmp_9 = 0; let __zr_arg_44 = number(7); let __zr_tmp_10 = __zr_default_17(__zr_arg_44); cascade(__zr_tmp_9, __zr_arg_44, __zr_tmp_10) });
-        println!("{}", { let __zr_arg_45 = number(9); let __zr_tmp_11 = __zr_default_20(__zr_arg_45); named(__zr_arg_45, __zr_tmp_11) });
-        println!("{}", { let __zr_arg_46 = String::from("ok"); let __zr_tmp_12 = &__zr_default_22(&__zr_arg_46); owned(__zr_arg_46, __zr_tmp_12) });
-        println!("{}", { let __zr_arg_47 = number(10); let __zr_tmp_13 = crate::lib::__zr_default_1(__zr_arg_47); external(__zr_arg_47, __zr_tmp_13) });
-        println!("{}", { let __zr_arg_48 = number(20); let __zr_tmp_14 = crate::lib::__zr_default_2(__zr_arg_48); grouped(__zr_arg_48, __zr_tmp_14) });
+        println!("{}", { let __zr_arg_40 = number(5); let __zr_arg_41 = __zr_default_15(__zr_arg_40); let __zr_tmp_6 = __zr_default_17(__zr_arg_41); cascade(__zr_arg_40, __zr_arg_41, __zr_tmp_6) });
+        println!("{}", { let __zr_tmp_7 = 0; let __zr_arg_42 = number(7); let __zr_tmp_8 = __zr_default_17(__zr_arg_42); cascade(__zr_tmp_7, __zr_arg_42, __zr_tmp_8) });
+        println!("{}", { let __zr_arg_43 = number(9); let __zr_tmp_9 = __zr_default_20(__zr_arg_43); named(__zr_arg_43, __zr_tmp_9) });
+        println!("{}", { let __zr_arg_44 = String::from("ok"); let __zr_tmp_10 = &__zr_default_22(&__zr_arg_44); owned(__zr_arg_44, __zr_tmp_10) });
+        println!("{}", { let __zr_arg_45 = number(10); let __zr_tmp_11 = crate::lib::__zr_default_1(__zr_arg_45); external(__zr_arg_45, __zr_tmp_11) });
+        println!("{}", { let __zr_arg_46 = number(20); let __zr_tmp_12 = crate::lib::__zr_default_2(__zr_arg_46); grouped(__zr_arg_46, __zr_tmp_12) });
         println!("{}", (*(relay::<i32>(&(30)))));
-        let mut __zr_task_arg_50 = number(40);
-        let mut __zr_task_arg_51 = __zr_default_26(__zr_task_arg_50);
-        __zr_pending_5 = ::std::option::Option::Some((__zr_task_arg_50, __zr_task_arg_51));
+        __zr_pending_3 = ::std::option::Option::Some(());
     }));
-    let __zr_failed_19 = __zr_result_18.is_err();
-    let mut __zr_cleanup_result_20: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-    if let ::std::option::Option::Some((mut __zr_deferred_1, mut __zr_deferred_2)) = __zr_pending_5.take() {
-        crate::zr_rt::cleanup(&mut __zr_cleanup_result_20, __zr_failed_19, || {
-            let mut __zr_deferred_1 = __zr_deferred_1;
-            let mut __zr_deferred_2 = __zr_deferred_2;
-            say(__zr_deferred_1, __zr_deferred_2);
+    let __zr_failed_17 = __zr_result_16.is_err();
+    let mut __zr_cleanup_result_18: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+    if let ::std::option::Option::Some(()) = __zr_pending_3.take() {
+        crate::zr_rt::cleanup(&mut __zr_cleanup_result_18, __zr_failed_17, || {
+            { let __zr_arg_49 = number(40); let __zr_tmp_19 = __zr_default_28(__zr_arg_49); say(__zr_arg_49, __zr_tmp_19) };
         });
     }
-    if let ::std::result::Result::Err(__zr_cleanup_failure_21) = __zr_cleanup_result_20 { __zr_result_18 = ::std::result::Result::Err(__zr_cleanup_failure_21); }
-    match __zr_result_18 {
-        Ok(__zr_tmp_15) => {
-            __zr_tmp_15
+    if let ::std::result::Result::Err(__zr_cleanup_failure_20) = __zr_cleanup_result_18 { __zr_result_16 = ::std::result::Result::Err(__zr_cleanup_failure_20); }
+    match __zr_result_16 {
+        Ok(__zr_tmp_13) => {
+            __zr_tmp_13
         },
-        Err(__zr_tmp_16) => {
-            ::std::panic::resume_unwind(__zr_tmp_16)
+        Err(__zr_tmp_14) => {
+            ::std::panic::resume_unwind(__zr_tmp_14)
         },
     }
 }
@@ -151,7 +147,7 @@ pub(crate) fn __zr_default_22(a: &str) -> String {
     return a.to_string();
 }
 
-pub(crate) fn __zr_default_26(a: i32) -> i32 {
+pub(crate) fn __zr_default_28(a: i32) -> i32 {
     return a;
 }
 

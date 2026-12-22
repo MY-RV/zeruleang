@@ -296,7 +296,7 @@ fn zr_main() {
             match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
                 let __zr_origin_75 = crate::zr_rt::Origin::enter(Some(__zr_origin_73));
                 '__zr_blk_76: {
-                    break '__zr_blk_76 3 * 4;
+                    break '__zr_blk_76 i32::checked_mul(3, 4).expect("attempt to calculate with overflow");
                 }
             })) {
                 Ok(__zr_tmp_77) => {
@@ -319,7 +319,7 @@ fn zr_main() {
                 let __zr_origin_85 = crate::zr_rt::Origin::enter(Some(__zr_origin_83));
                 '__zr_blk_86: {
                     let max: i32 = 2147483647;
-                    break '__zr_blk_86 max + 1;
+                    break '__zr_blk_86 i32::checked_add(max, 1).expect("attempt to calculate with overflow");
                 }
             })) {
                 Ok(__zr_tmp_87) => {

@@ -10,7 +10,7 @@ func builtinDispose(t ir.Type) bool {
 }
 
 // También en ?.dispose() el cierre consume el dueño, sin copiarlo al reusarlo.
-func (c *checker) disposeReceiver(x ir.Expr, pos syntax.Pos, deferred bool) ir.Expr {
+func (c *checker) disposeReceiver(x ir.Expr, pos syntax.Pos) ir.Expr {
 	if x.Type().Kind() == ir.KArray {
 		if view, _ := c.viewOf(x); view != nil {
 			c.errf(pos, "es una vista; dispose necesita el dueño del array")
@@ -20,9 +20,6 @@ func (c *checker) disposeReceiver(x ir.Expr, pos syntax.Pos, deferred bool) ir.E
 	v, _ := place(x)
 	if v != nil && (v.IsView || v.Borrowed || v.Param && v.Mode != "*" || indexed(x)) {
 		c.errf(pos, "dispose necesita el dueño; entrega el valor con * o sácalo de su contenedor")
-		return x
-	}
-	if deferred && v != nil {
 		return x
 	}
 	return c.consume(x, transferPurpose{kind: moveDispose}, pos)
@@ -297,8 +294,7 @@ func (c *checker) retainDeferUse(place fieldPlace, target string, move movedAt, 
 	}
 }
 
-// Staged call arguments are absent from Captures. Record only live places,
-// preserving disjoint field paths within a captured struct.
+// Solo cuentan los lugares que siguen vivos, sin mezclar campos disjuntos.
 func (c *checker) retainDeferredReads(d *ir.Defer, pos syntax.Pos) {
 	live := map[*ir.Var]bool{}
 	for _, v := range d.Captures {
@@ -332,25 +328,6 @@ func (c *checker) retainDeferredReads(d *ir.Defer, pos syntax.Pos) {
 		}
 		return true
 	})
-}
-
-func (c *checker) scheduleDispose(x ir.Expr, target string, pos syntax.Pos) {
-	v, path := place(x)
-	// Check the ownership transfer at registration, then apply its effects only
-	// to paths on which this scope actually drains the registered call.
-	live, frames := c.st, c.failureFrames
-	c.st, c.failureFrames = live.copy(), nil
-	c.st.scheduled = nil // the transfer occurs at target, not now
-	c.consume(x, transferPurpose{kind: moveDispose}, pos)
-	m := c.st.moved[v]
-	if path != "" {
-		m = c.st.holes[v][path]
-		if field := structField(x); field != nil {
-			field.NeedsSlot = true
-		}
-	}
-	c.st, c.failureFrames = live, frames
-	c.retainDeferUse(fieldPlace{v, path}, target, m, pos)
 }
 
 func applyScheduled(st *flowState, target string) {

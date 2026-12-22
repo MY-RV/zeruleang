@@ -618,7 +618,7 @@ async fn zr_main() {
         match crate::zr_rt::catch_future(async {
             let __zr_origin_21 = crate::zr_rt::Origin::enter(Some(__zr_origin_19));
             '__zr_blk_22: {
-                break '__zr_blk_22 (4 + 5, 2);
+                break '__zr_blk_22 (i32::checked_add(4, 5).expect("attempt to calculate with overflow"), 2);
             }
         }).await {
             Ok(__zr_tmp_23) => {

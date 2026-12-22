@@ -121,7 +121,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 				}
 				e.line("%s.0 = ::std::option::Option::Some(%s);", n, value)
 			} else {
-				e.line("%s %s %s;", e.varName(s.Var), s.Op, value)
+				e.assign(e.varName(s.Var), s.Var.Type, s.Op, value)
 			}
 			return
 		}
@@ -146,7 +146,15 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if s.Var.MutableView || s.Var == e.receiver && s.Var.Mode == "&" {
 			target = "(*" + target + ")"
 		}
-		e.line("%s %s %s;", target, s.Op, e.storageValue(s.Value, c, s.Var.MemoryBacked))
+		value := e.storageValue(s.Value, c, s.Var.MemoryBacked)
+		if method := checkedMethod(s.Op); e.checked != "" && method != "" && ir.IsInt(s.Var.Type) {
+			switch s.Value.(type) {
+			case *ir.Const, *ir.VarRef:
+				e.line("%s = %s;", target, e.checkedInt(s.Var.Type, method, target, value))
+				return
+			}
+		}
+		e.assign(target, s.Var.Type, s.Op, value)
 	case *ir.Destructure:
 		e.destructure(s)
 	case *ir.IndexAssign:
@@ -178,7 +186,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if _, ok := s.Target.Type().(*ir.Function); ok && s.Op == "=" {
 			e.line("%s = %s;", e.place(s.Target), e.storedFunction(s.Value, s.Target.Field))
 		} else {
-			e.line("%s %s %s;", e.place(s.Target), s.Op, e.expr(s.Value, c))
+			e.assign(e.place(s.Target), s.Target.Type(), s.Op, e.expr(s.Value, c))
 		}
 	case *ir.ExprStmt:
 		if call, ok := s.X.(*ir.Call); ok && call.Func.ReturnBorrow != nil && call.Func.ReturnBorrow.Mutable {
@@ -203,7 +211,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 		}
 		lbl := ""
 		loopLabel := s.Label
-		if loopLabel == "" && (e.usesSwitch || e.usesRescue || e.usesChecked) {
+		if loopLabel == "" && (e.usesSwitch || e.usesRescue || e.usesChecked || e.usesDefer) {
 			loopLabel = e.fresh("blk")
 		}
 		if loopLabel != "" {

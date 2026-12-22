@@ -98,7 +98,7 @@ fn wrapped() -> (Option<i64>, Option<ZrError>) {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             let __zr_origin_4 = crate::zr_rt::Origin::enter(Some(__zr_origin_2));
             '__zr_blk_5: {
-                break '__zr_blk_5 40i64 + 2i64;
+                break '__zr_blk_5 i64::checked_add(40i64, 2i64).expect("attempt to calculate with overflow");
             }
         })) {
             Ok(__zr_tmp_6) => {
@@ -182,7 +182,7 @@ fn zr_main() {
             let __zr_origin_36 = crate::zr_rt::Origin::enter(Some(__zr_origin_34));
             '__zr_blk_37: {
                 let top: i8 = 127i8;
-                break '__zr_blk_37 top * 2i8;
+                break '__zr_blk_37 i8::checked_mul(top, 2i8).expect("attempt to calculate with overflow");
             }
         })) {
             Ok(__zr_tmp_38) => {
@@ -201,7 +201,7 @@ fn zr_main() {
             let __zr_origin_44 = crate::zr_rt::Origin::enter(Some(__zr_origin_42));
             '__zr_blk_45: {
                 let low: i8 = -128i8;
-                break '__zr_blk_45 -low;
+                break '__zr_blk_45 i8::checked_neg(low).expect("attempt to calculate with overflow");
             }
         })) {
             Ok(__zr_tmp_46) => {
@@ -238,7 +238,7 @@ fn zr_main() {
             let __zr_origin_60 = crate::zr_rt::Origin::enter(Some(__zr_origin_58));
             '__zr_blk_61: {
                 let mut x: i8 = 127i8;
-                x += 1i8;
+                x = i8::checked_add(x, 1i8).expect("attempt to calculate with overflow");
                 break '__zr_blk_61 x;
             }
         })) {

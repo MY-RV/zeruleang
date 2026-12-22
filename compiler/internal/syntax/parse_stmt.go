@@ -115,7 +115,9 @@ func (ps *parser) stmt() Stmt {
 			if !ok {
 				ps.fail(t.Pos, "defer necesita un bloque o una llamada")
 			}
-			s.Call, s.Rescue = call, ps.rescue()
+			// Una llamada diferida es un bloque, incluso para el análisis de capturas.
+			s.Direct = true
+			s.Body = &Block{Pos: t.Pos, End: call.Pos, Rescue: ps.rescue(), Stmts: []Stmt{&ExprStmt{Pos: call.Pos, X: call}}}
 		} else {
 			ps.noBehaviorArrow("defer")
 			s.Body = ps.branchBlock()

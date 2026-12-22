@@ -51,3 +51,39 @@ func (x *NumberLookup) Type() Type { return ResultOf(x.T) }
 func (f *Func) IsNumberMethod() bool {
 	return f.Module == nil && f.Owner != nil && IsNumeric(f.Owner)
 }
+
+// NumberListMethod identifica la firma sintética que reenvía a métodos
+// numéricos. No es una función zerulean a la que se pueda pasar un origen extra.
+func (f *Func) NumberListMethod() *TypeListMethod {
+	param, ok := f.Owner.(*TypeParam)
+	if !ok || f.Origin == nil {
+		return nil
+	}
+	for _, constraint := range param.Constraints {
+		if constraint.List == nil {
+			continue
+		}
+		for _, method := range constraint.List.Methods {
+			if method.Signature == f.Origin {
+				for _, impl := range method.Implementations {
+					if !impl.IsNumberMethod() {
+						return nil
+					}
+				}
+				return method
+			}
+		}
+	}
+	return nil
+}
+
+func (m *TypeListMethod) HasCheckedAbs() bool {
+	if m != nil && m.Signature.Name == "abs" {
+		for _, impl := range m.Implementations {
+			if impl.IsNumberMethod() && IsSigned(impl.Owner) {
+				return true
+			}
+		}
+	}
+	return false
+}

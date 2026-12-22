@@ -1,0 +1,19 @@
+// `defer`
+struct Archivo { ruta: text }
+abrir(ruta: text): Archivo => Archivo { ruta: clone ruta }
+Archivo.cerrar() { stdo.line("cerrar {this.ruta}") }
+Archivo.vacio(): bool => this.ruta == "vacio"
+leer(archivo: Archivo) { stdo.line("leer {archivo.ruta}") }
+
+procesar(rutas: text[]) {
+  for ruta in rutas {
+    archivo := abrir(ruta)
+    defer archivo.cerrar()
+    if archivo.vacio() { continue }
+    leer(archivo)
+  }
+}
+
+main() {
+  procesar(["vacio", "datos"])
+}

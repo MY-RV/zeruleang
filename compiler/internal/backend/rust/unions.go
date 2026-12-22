@@ -35,7 +35,7 @@ func (e *emitter) choiceTruth(t ir.Type, value string) string {
 	return "true"
 }
 
-func (e *emitter) unionPattern(u *ir.Union, index int, value ir.Expr) string {
+func (e *emitter) unionPattern(u *ir.Union, index int, value ir.Expr, optional bool) string {
 	pattern := e.declarationName(u) + "::" + unionCase(index)
 	if value == nil {
 		return pattern
@@ -45,7 +45,11 @@ func (e *emitter) unionPattern(u *ir.Union, index int, value ir.Expr) string {
 	if value.Type() == ir.String {
 		actual = name + ".as_str()"
 	}
-	return pattern + "(" + name + ") if " + actual + " == " + e.expr(value, natural)
+	pattern += "(" + name + ")"
+	if optional {
+		pattern = e.some + "(" + pattern + ")"
+	}
+	return pattern + " if " + actual + " == " + e.expr(value, natural)
 }
 
 func (e *emitter) unionConvert(x *ir.UnionConvert, c ctx) string {

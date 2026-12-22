@@ -568,8 +568,7 @@ type IfExpr struct {
 func (e *IfExpr) ExprPos() Pos { return e.Pos }
 
 type DeferStmt struct {
-	Call     *Call
-	Rescue   *Rescue
+	Direct   bool // llamada sin llaves
 	Pos      Pos
 	Label    string
 	Function bool

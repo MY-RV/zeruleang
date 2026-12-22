@@ -56,6 +56,9 @@ type plan struct {
 	rustFunctionValues bool
 	localFutures       map[*ir.Func]bool
 	checkedClones      map[*ir.Func]*ir.Func
+	checkedDefers      map[*ir.Defer]bool
+	checkedInvoke      bool
+	checkedListAbs     map[*ir.Func]string
 
 	// Representación de valores y hechos recogidos en los cuerpos.
 	globalTypes     map[ir.Type]bool

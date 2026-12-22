@@ -311,7 +311,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.UnionConvert:
 		return e.unionConvert(x, c)
 	case *ir.UnionTest:
-		pattern := e.unionPattern(x.X.Type().(*ir.Union), x.Index, x.Value)
+		pattern := e.unionPattern(x.X.Type().(*ir.Union), x.Index, x.Value, false)
 		code := "matches!(&(" + e.expr(x.X, natural) + "), " + pattern + ")"
 		if x.Neg {
 			return "!" + code
@@ -832,6 +832,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 		}
 		callee := e.funcName(x.Func)
+		if checked := e.checkedListAbs[baseFunc(x.Func)]; e.checked != "" && checked != "" {
+			callee = checked
+		}
 		if x.Func.Owner == nil {
 			callee = e.declarationName(x.Func)
 		}
@@ -997,9 +1000,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if isCmp(x.Op) && x.X.Type() == ir.String && x.Op != "==" && x.Op != "!=" {
 			return fmt.Sprintf("%s %s %s", e.expr(x.X, asStr), x.Op, e.expr(x.Y, asStr))
 		}
-		return fmt.Sprintf("%s %s %s", e.operand(x.X, p, false), x.Op, e.operand(x.Y, p, true))
+		return e.intBinary(x.T, x.Op, e.operand(x.X, p, false), e.operand(x.Y, p, true))
 	case *ir.Unary:
 		inner := e.expr(x.X, natural)
+		if e.checked != "" && x.Op == "-" && ir.IsInt(x.Type()) {
+			return e.checkedInt(x.Type(), "neg", inner)
+		}
 		switch y := x.X.(type) {
 		case *ir.Binary, *ir.Cond, *ir.OptionalTruth:
 			inner = "(" + inner + ")"

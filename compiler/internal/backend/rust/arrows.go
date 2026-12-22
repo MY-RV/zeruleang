@@ -81,34 +81,54 @@ func (e *emitter) functionReference(x *ir.FuncRef) string {
 }
 
 func (e *emitter) functionTarget(x *ir.FuncRef) string {
-	code := e.declarationName(x.Func) + e.callTypeArgs(x.Func)
+	typeArgs := e.callTypeArgs(x.Func)
+	code := e.declarationName(x.Func) + typeArgs
+	clone := e.checkedClones[baseFunc(x.Func)]
+	dispatch := e.checkedInvoke && clone != nil && clone != baseFunc(x.Func)
+	bridge := dispatch
 	for _, p := range x.Func.Params {
 		variadicBridge := p.VariadicGeneric && p.VariadicMode != "*"
 		if array, ok := p.Type.(*ir.Array); ok && array.Elem.Kind() == ir.KTypeParam {
 			variadicBridge = false
 		}
 		if p.AddressParam || p.Generic && p.Type.Kind() != ir.KTypeParam && p.Mode != "*" || variadicBridge {
-			var ps, args []string
-			for _, v := range x.T.Params {
-				n := e.fresh("arg")
-				q := &ir.Var{Name: n, Type: v.Type, Param: true, Mode: v.Mode, Variadic: v.Variadic, VariadicMode: v.VariadicMode}
-				ps = append(ps, n+": "+e.paramType(q))
-				target := x.Func.Params[len(args)]
-				if target.VariadicGeneric && target.VariadicMode != "*" {
-					array := target.Type.(*ir.Array)
-					if array.Elem.Kind() == ir.KTypeParam {
-						args = append(args, n)
-					} else if array.Elem == ir.String {
-						args = append(args, "&("+n+".iter().map(|v| v.to_string()).collect::<::std::vec::Vec<_>>()).iter().collect::<::std::vec::Vec<_>>()")
-					} else {
-						args = append(args, "&("+n+").iter().collect::<::std::vec::Vec<_>>()")
-					}
-				} else {
-					args = append(args, e.argument(&ir.VarRef{Var: q}, target))
-				}
-			}
-			return "|" + strings.Join(ps, ", ") + "| " + code + "(" + strings.Join(args, ", ") + ")"
+			bridge = true
 		}
+	}
+	if bridge {
+		var ps, args []string
+		for _, v := range x.T.Params {
+			n := e.fresh("arg")
+			q := &ir.Var{Name: n, Type: v.Type, Param: true, Mode: v.Mode, Variadic: v.Variadic, VariadicMode: v.VariadicMode}
+			ps = append(ps, n+": "+e.paramType(q))
+			target := x.Func.Params[len(args)]
+			if target.VariadicGeneric && target.VariadicMode != "*" {
+				array := target.Type.(*ir.Array)
+				if array.Elem.Kind() == ir.KTypeParam {
+					args = append(args, n)
+				} else if array.Elem == ir.String {
+					args = append(args, "&("+n+".iter().map(|v| v.to_string()).collect::<::std::vec::Vec<_>>()).iter().collect::<::std::vec::Vec<_>>()")
+				} else {
+					args = append(args, "&("+n+").iter().collect::<::std::vec::Vec<_>>()")
+				}
+			} else {
+				args = append(args, e.argument(&ir.VarRef{Var: q}, target))
+			}
+		}
+		prefix := ""
+		call := code + "(" + strings.Join(args, ", ") + ")"
+		if dispatch {
+			origin := "crate::zr_rt::arrow_origin()"
+			if x.Awaitable {
+				origin = "crate::zr_rt::current_origin()"
+			}
+			waits := ir.FuncWaits(x.Func)
+			if waits {
+				prefix = "async "
+			}
+			call = e.checkedDispatch(origin, call, e.declarationName(clone)+typeArgs, args, waits)
+		}
+		return prefix + "|" + strings.Join(ps, ", ") + "| " + call
 	}
 	return code
 }
@@ -211,14 +231,21 @@ func (e *emitter) arrowCode(a *ir.Arrow, c ctx, condition bool) string {
 		e.receiver = oldReceiver
 		e.catches, e.loopLabels = oldCatches, oldLoops
 	}()
-	var body string
-	if a.Func.Body.Rescue == nil && len(a.Func.Body.Stmts) == 1 {
-		if ret, ok := a.Func.Body.Stmts[0].(*ir.Return); ok && ret.Label == "" && ret.Value != nil {
-			body = e.viewReturn(ret.Value, a.T.ReturnBorrow)
+	emitBody := func() string {
+		if a.Func.Body.Rescue == nil && len(a.Func.Body.Stmts) == 1 {
+			if ret, ok := a.Func.Body.Stmts[0].(*ir.Return); ok && ret.Label == "" && ret.Value != nil {
+				return e.viewReturn(ret.Value, a.T.ReturnBorrow)
+			}
 		}
+		return strings.TrimSpace(e.buffered(func() { e.line("{"); e.stmts(a.Func.Body); e.line("}") }))
 	}
-	if body == "" {
-		body = strings.TrimSpace(e.buffered(func() { e.line("{"); e.stmts(a.Func.Body); e.line("}") }))
+	body := emitBody()
+	if e.checkedInvoke && !condition && needsCheckedVariant(a.Func.Body) {
+		param := e.fresh("origin")
+		e.checked = param
+		checked := emitBody()
+		e.checked = ""
+		body = "match " + arrowOrigin + " { ::std::option::Option::Some(" + param + ") => " + checked + ", _ => " + body + " }"
 	}
 	if waits && !a.Awaitable {
 		body = e.blockOnCallback("async { " + body + " }")

@@ -643,10 +643,7 @@ func (x *index) stmt(fi *fileIndex, node syntax.Stmt, e *environment) {
 		x.expr(fi, n.Value, e)
 	case *syntax.DeferStmt:
 		x.labelUse(fi, n.Pos, n.Label, e)
-		inner := scope(e)
-		x.expr(fi, n.Call, inner)
-		x.block(fi, n.Body, inner)
-		x.rescue(fi, n.Rescue, inner)
+		x.block(fi, n.Body, e)
 	case *syntax.SwitchExpr:
 		x.expr(fi, n, e)
 	default:

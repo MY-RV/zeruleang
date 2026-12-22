@@ -682,26 +682,26 @@ async fn zr_main() {
     };
     let (values, allErr) = (match (crate::zr_rt::all(vec![a, b], |value| *value)).wait().await { ::std::result::Result::Ok(__zr_value_23) => (Some(__zr_value_23), None), ::std::result::Result::Err(__zr_error_24) => (None, Some(__zr_error_24)) });
     if !(allErr).is_some() {
-        for v in ((values).as_ref().unwrap()).iter() {
+        '__zr_blk_25: for v in ((values).as_ref().unwrap()).iter() {
             println!("{}", (*v));
         }
     }
     let c: crate::zr_rt::Task<i32> = {
         crate::zr_rt::launch_task!(move || async move {
-            '__zr_blk_25: {
-                break '__zr_blk_25 3;
+            '__zr_blk_26: {
+                break '__zr_blk_26 3;
             }
         })
     };
     let d: crate::zr_rt::Task<i32> = {
         crate::zr_rt::launch_task!(move || async move {
-            '__zr_blk_26: {
-                break '__zr_blk_26 4;
+            '__zr_blk_27: {
+                break '__zr_blk_27 4;
             }
         })
     };
     let first: crate::zr_rt::Task<i32> = crate::zr_rt::race(vec![c, d], |value| *value);
-    let (winner, raceErr) = (match (first).wait_copy().await { ::std::result::Result::Ok(__zr_value_27) => (Some(__zr_value_27), None), ::std::result::Result::Err(__zr_error_28) => (None, Some(__zr_error_28)) });
+    let (winner, raceErr) = (match (first).wait_copy().await { ::std::result::Result::Ok(__zr_value_28) => (Some(__zr_value_28), None), ::std::result::Result::Err(__zr_error_29) => (None, Some(__zr_error_29)) });
     println!("{}", (raceErr).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     if !(raceErr).is_some() {
         println!("{}", (winner).unwrap() == 3 || (winner).unwrap() == 4);

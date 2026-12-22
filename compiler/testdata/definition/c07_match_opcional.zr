@@ -1,0 +1,14 @@
+// 7. Valores que pueden faltar
+struct Usuario { nombre: text }
+
+mostrarNombre(usuario: Usuario?) {
+  match usuario {
+    nil => stdo.line("anónimo")
+    Usuario => stdo.line(usuario.nombre)
+  }
+}
+
+main() {
+  mostrarNombre(nil)
+  mostrarNombre(Usuario { nombre: "Ana" })
+}

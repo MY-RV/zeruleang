@@ -1,0 +1,14 @@
+read new
+finish edited
+take edited
+read edited
+after edited
+read edited
+turn 0 item 0
+turn 1 item 1
+end 1 last
+end 0 last
+take right 1
+finish left 1
+take right 0
+finish left 0

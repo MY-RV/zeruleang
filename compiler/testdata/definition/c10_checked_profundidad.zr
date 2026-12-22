@@ -1,0 +1,7 @@
+// 10. Los límites de los números
+doble(n: i32): i32 => n * 2
+
+main() {
+  n, e := checked({ depth: 1 }) doble(2000000000)   // e trae el desbordamiento
+  stdo.line(e != nil)
+}

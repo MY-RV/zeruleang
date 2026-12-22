@@ -56,8 +56,13 @@ func (e *emitter) numberCall(x *ir.Call) string {
 }
 
 func (e *emitter) numberMethod(t ir.Type, name string, args []string) string {
-	if name == "abs" && ir.IsInt(t) && !ir.IsSigned(t) {
-		return "(" + args[0] + ")"
+	if name == "abs" && ir.IsInt(t) {
+		if !ir.IsSigned(t) {
+			return "(" + args[0] + ")"
+		}
+		if e.checked != "" {
+			return e.checkedInt(t, "abs", args[0])
+		}
 	}
 	owner := "::std::primitive::" + e.rustType(t, false)
 	if ir.IsInt(t) && (name == "min" || name == "max") {

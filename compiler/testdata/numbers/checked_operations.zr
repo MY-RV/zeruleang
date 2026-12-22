@@ -1,0 +1,45 @@
+import { Time, Instant, DateTime } from "zr:time"
+
+struct Counter { n: i8 }
+lower(b: &Counter) { b.n -= 1 }
+sum(xs: i32[]): i32 {
+  total := 0
+  for x in xs { total += x }
+  return total
+}
+
+absolute<T: Integer>(n: T): T => n.abs()
+absoluteHere<T: Integer>(n: T): Result<T> => checked({ depth: 1 }) n.abs()
+
+main() {
+  a := Counter { n: -128i8 }
+  _, err := checked({ depth: 1 }) lower(a)
+  stdo.line(err)
+  stdo.line(a.n)
+  xs := [100i8]
+  _, product := checked { xs[0] *= 2; return xs[0] }
+  stdo.line(product)
+  stdo.line(xs[0])
+  _, total := checked({ depth: 1 }) sum([2147483647, 1])
+  stdo.line(total)
+  _, generic := checked({ depth: 1 }) absolute(-128i8)
+  stdo.line(generic)
+  _, direct := absoluteHere(-128i8)
+  stdo.line(direct)
+  _, deferred := checked { n := 127i8; defer stdo.line(n + 1); return n }
+  stdo.line(deferred)
+  i := 255u8
+  _, index := checked { return xs[i + 1] }
+  stdo.line(index)
+  _, end := checked { return xs[0u8..(i + 1)].len() }
+  stdo.line(end)
+  n := 170141183460469231731687303715884105727i128
+  _, scale := checked Time:asMs(n)
+  stdo.line(scale)
+  _, wide := checked Time:asNs(170141183460469231731687303715884105728u128)
+  stdo.line(wide)
+  _, instant := checked { return Instant:now() + Time:asNs(1) + Time:asNs(n) }
+  stdo.line(instant)
+  _, date := checked { return DateTime:now() + Time:asNs(n) }
+  stdo.line(date)
+}

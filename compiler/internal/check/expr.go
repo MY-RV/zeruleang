@@ -1339,7 +1339,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		if builtinDispose(recv.Type()) {
 			c.recordCleanup(recv.Type(), e.Pos)
 		}
-		out.Receiver = c.disposeReceiver(recv, e.Pos, c.deferringCall == e)
+		out.Receiver = c.disposeReceiver(recv, e.Pos)
 	} else if recv != nil {
 		out.Receiver = argument(recv, fn.Receiver.Mode, e.Fun.ExprPos())
 	}

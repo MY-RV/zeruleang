@@ -272,9 +272,6 @@ func newThreadBoundSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.
 				scan(x.Rescue, f, true, loop)
 				return false
 			case *ir.Defer:
-				for _, input := range x.Inputs {
-					scan(input, f, conditional, loop)
-				}
 				if _, visible := defers[x.Target]; visible {
 					defers[x.Target] = append(defers[x.Target], pendingDefer{x.Body, conditional, loop})
 				} else {

@@ -232,7 +232,18 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 
 func (e *emitter) switchArms(x *ir.Switch) {
 	subject := e.expr(x.Subject, natural)
-	if x.Subject.Type().Kind() == ir.KUnion {
+	t := x.Subject.Type()
+	optional, _ := t.(*ir.Optional)
+	pattern := func(key string) string {
+		if optional != nil {
+			return e.some + "(" + key + ")"
+		}
+		return key
+	}
+	if optional != nil {
+		subject = "(" + subject + ").as_ref()"
+		t = optional.Elem
+	} else if t.Kind() == ir.KUnion {
 		subject = e.expr(x.Subject, view)
 		if ir.IsCopy(x.Subject.Type()) {
 			subject = "&(" + e.expr(x.Subject, natural) + ")"
@@ -246,7 +257,7 @@ func (e *emitter) switchArms(x *ir.Switch) {
 	hasElse := false
 	emit := func(b *ir.SwitchBranch) {
 		var keys []string
-		if b.Else {
+		if b.Else && b.Binding == nil {
 			keys = []string{"_"}
 			hasElse = true
 
@@ -258,35 +269,40 @@ func (e *emitter) switchArms(x *ir.Switch) {
 			}
 			keys = []string{name + " if " + strings.Join(tests, " || ")}
 		} else {
+			if b.Present {
+				keys = append(keys, pattern("_"))
+			}
 			for _, member := range b.Members {
 				name := "_"
 				if b.Binding != nil {
 					name = e.varName(b.Binding)
 				}
-				keys = append(keys, e.declarationName(x.Subject.Type().(*ir.Union))+"::"+unionCase(member)+"("+name+")")
+				keys = append(keys, pattern(e.declarationName(t.(*ir.Union))+"::"+unionCase(member)+"("+name+")"))
 			}
-			payloadKeys := false
+			var guarded []*ir.UnionValue
 			for _, k := range b.Keys {
-				if k, ok := k.(*ir.UnionValue); ok && k.X != nil {
-					payloadKeys = true
+				if v, ok := k.(*ir.UnionValue); ok {
+					if v.X != nil {
+						guarded = append(guarded, v)
+					} else {
+						keys = append(keys, pattern(e.expr(v, natural)))
+					}
+				} else {
+					keys = append(keys, e.expr(k, natural))
 				}
 			}
-			if payloadKeys {
+			if len(guarded) > 0 {
 				if len(keys) > 0 {
 					e.line("%s => {", strings.Join(keys, " | "))
 					e.stmts(b.Body)
 					e.line("},")
 				}
-				for _, k := range b.Keys {
-					v := k.(*ir.UnionValue)
-					e.line("%s => {", e.unionPattern(v.Union, v.Index, v.X))
+				for _, v := range guarded {
+					e.line("%s => {", e.unionPattern(v.Union, v.Index, v.X, optional != nil))
 					e.stmts(b.Body)
 					e.line("},")
 				}
 				return
-			}
-			for _, k := range b.Keys {
-				keys = append(keys, e.expr(k, natural))
 			}
 		}
 		e.line("%s => {", strings.Join(keys, " | "))

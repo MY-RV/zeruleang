@@ -224,9 +224,6 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 		}
 		return
 	case *ir.Defer:
-		for _, input := range slices.Backward(x.Inputs) {
-			scan(input)
-		}
 		return
 	case *ir.Sequence:
 		for _, st := range slices.Backward(x.Stmts) {

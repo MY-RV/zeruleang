@@ -39,7 +39,7 @@ main() {
  {
   defer async quietClose() // WARNING: tarea huérfana
   closing := async close()
-  defer closing.wait()
+  defer closing.wait() // WARNING: se ignora un Result
   stdo.line("before async")
  }
  nested := async defer close()

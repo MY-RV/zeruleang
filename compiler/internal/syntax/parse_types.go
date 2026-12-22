@@ -80,7 +80,11 @@ func (ps *parser) typeAtom(beforeBody bool) *TypeExpr {
 				}
 				te.Elems = append(te.Elems, p.Type)
 			}
-			if len(te.Elems) < 2 {
+			if len(te.Elems) == 1 && len(te.Elems[0].Union) > 0 && ps.at(QUESTION) && !te.Params[0].Variadic && te.Elems[0].Mark == "" {
+				// (A | B)? agrupa la unión completa antes de hacerla opcional.
+				te.Union = te.Elems[0].Union
+				te.Elems = nil
+			} else if len(te.Elems) < 2 {
 				ps.fail(te.Pos, "una tupla necesita al menos dos tipos")
 			}
 			te.Params = nil

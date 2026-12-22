@@ -380,6 +380,7 @@ type Switch struct {
 	Exhaustive   bool
 }
 type SwitchBranch struct {
+	Present bool // T en un match de T?
 	Binding *Var
 	Members []int
 	Keys    []Expr
@@ -432,7 +433,6 @@ func (e *OptionalCall) Type() Type {
 }
 
 type Defer struct {
-	Inputs   []*Let
 	Target   string
 	Body     *Block
 	Captures []*Var

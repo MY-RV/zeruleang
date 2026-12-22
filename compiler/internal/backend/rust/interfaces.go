@@ -160,11 +160,14 @@ func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 		if strings.Contains(ownerName, "<") {
 			ownerName = "<" + ownerName + ">"
 		}
-		callee := ownerName + "::" + e.funcName(got)
 		if got.Extension {
-			callee = e.extensionPath(got) + "::" + e.funcName(got)
+			ownerName = e.extensionPath(got)
 		}
+		callee := ownerName + "::" + e.funcName(got)
 		call := callee + "(" + strings.Join(values, ", ") + ")"
+		if clone := e.checkedClones[baseFunc(got)]; clone != nil {
+			call = e.checkedDispatch("crate::zr_rt::arrow_origin()", call, ownerName+"::"+e.funcName(clone), values, false)
+		}
 		borrow := got.ReturnBorrow
 		if borrow != nil {
 			if projectedGenericResult(want) {

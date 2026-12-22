@@ -576,7 +576,7 @@ fn big(n: i32) -> i32 {
 fn __zr_checked_0(n: i32, __zr_origin_param_1: u64) -> i32 {
     let __zr_call_origin_4 = Some(__zr_origin_param_1);
     let __zr_origin_5 = crate::zr_rt::Origin::enter(__zr_call_origin_4);
-    return n * 2;
+    return i32::checked_mul(n, 2).expect("attempt to calculate with overflow");
 }
 
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }

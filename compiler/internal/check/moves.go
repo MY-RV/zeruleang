@@ -396,9 +396,11 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 			return x
 		}
 	}
+	// dispose toma la captura al salir; las demás entregas ven un préstamo.
+	deferredView := c.deferViews[v] && !to.isDispose()
 	if strictValue {
 		view, _ := c.viewOf(x)
-		if borrowed || indexed(x) || view != nil || v != nil && (v.IsView || c.deferViews[v]) {
+		if borrowed || indexed(x) || view != nil || v != nil && (v.IsView || deferredView) {
 			if ir.ContainsExclusive(x.Type()) {
 				c.errf(p, "no se puede mover %s desde un préstamo: contiene un préstamo exclusivo", x.Type())
 				return x
@@ -421,7 +423,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 	}
 	if fixed {
 		view, _ := c.viewOf(x)
-		if borrowed || indexed(x) || view != nil || v != nil && (v.IsView || c.deferViews[v]) {
+		if borrowed || indexed(x) || view != nil || v != nil && (v.IsView || deferredView) {
 			c.errf(p, "no se puede mover el array fijo desde un préstamo o elemento de array; usa clone para copiarlo")
 			return x
 		}
@@ -482,7 +484,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 	if v.IsView {
 		return &ir.Clone{X: x}
 	}
-	if c.deferViews[v] && !to.isDispose() {
+	if deferredView {
 		return &ir.Clone{X: x}
 	}
 

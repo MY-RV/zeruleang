@@ -68,64 +68,62 @@ impl Counter {
 }
 
 fn locked() -> i32 {
-    let mut __zr_live_1: crate::zr_rt::Live<::zrrt::refs::Ref<Counter>> = crate::zr_rt::Live(::std::option::Option::None);
-    let mut __zr_pending_4: ::std::option::Option<(String,)> = ::std::option::Option::None;
-    enum __zr_flow_5<Value, Exit0> {
+    let mut __zr_live_0: crate::zr_rt::Live<::zrrt::refs::Ref<Counter>> = crate::zr_rt::Live(::std::option::Option::None);
+    let mut __zr_pending_3: ::std::option::Option<()> = ::std::option::Option::None;
+    enum __zr_flow_4<Value, Exit0> {
         Value(Value),
         Exit0(Exit0),
     }
-    let __zr_once_12 = crate::zr_rt::Once;
-    let mut __zr_result_13 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_5<(), i32> {
-        ::std::mem::drop(__zr_once_12);
-        __zr_flow_5::Value({
-            __zr_live_1.0 = ::std::option::Option::Some(::zrrt::refs::Ref::__zr_new(Counter { n: 0 }));
-            let mut __zr_task_arg_2 = String::from("function cleanup");
-            __zr_pending_4 = ::std::option::Option::Some((__zr_task_arg_2,));
-            '__zr_acquire_6: {
-                let __zr_port_8 = &((*__zr_live_1));
-                let __zr_port_8 = __zr_port_8.__zr_write();
-                let __zr_permit_9 = match __zr_port_8.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_6 };
-                let __zr_locked_7 = &mut *__zr_permit_9.__zr_get_mut();
-                let __zr_permit_9_body = __zr_permit_9.__zr_body();
+    let __zr_once_11 = crate::zr_rt::Once;
+    let mut __zr_result_12 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_4<(), i32> {
+        ::std::mem::drop(__zr_once_11);
+        __zr_flow_4::Value({
+            __zr_live_0.0 = ::std::option::Option::Some(::zrrt::refs::Ref::__zr_new(Counter { n: 0 }));
+            __zr_pending_3 = ::std::option::Option::Some(());
+            '__zr_acquire_5: {
+                let __zr_port_7 = &((*__zr_live_0));
+                let __zr_port_7 = __zr_port_7.__zr_write();
+                let __zr_permit_8 = match __zr_port_7.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_5 };
+                let __zr_locked_6 = &mut *__zr_permit_8.__zr_get_mut();
+                let __zr_permit_8_body = __zr_permit_8.__zr_body();
                 {
-                    (*__zr_locked_7).inc();
-                    return __zr_flow_5::Exit0(9);
+                    (*__zr_locked_6).inc();
+                    return __zr_flow_4::Exit0(9);
                 }
             };
-            return __zr_flow_5::Exit0(0);
+            return __zr_flow_4::Exit0(0);
         })
     }));
-    let __zr_failed_14 = __zr_result_13.is_err();
-    let mut __zr_cleanup_result_15: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-    if let ::std::option::Option::Some((mut __zr_deferred_0,)) = __zr_pending_4.take() {
-        crate::zr_rt::cleanup(&mut __zr_cleanup_result_15, __zr_failed_14, || {
-            let mut __zr_deferred_0 = __zr_deferred_0;
-            println!("{}", __zr_deferred_0);
+    let __zr_failed_13 = __zr_result_12.is_err();
+    let mut __zr_cleanup_result_14: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+    if let ::std::option::Option::Some(()) = __zr_pending_3.take() {
+        crate::zr_rt::cleanup(&mut __zr_cleanup_result_14, __zr_failed_13, || {
+            println!("function cleanup");
         });
     }
-    if let ::std::result::Result::Err(__zr_cleanup_failure_16) = __zr_cleanup_result_15 { __zr_result_13 = ::std::result::Result::Err(__zr_cleanup_failure_16); }
-    match __zr_result_13 {
-        Ok(__zr_flow_5::Value(__zr_tmp_10)) => {
+    if let ::std::result::Result::Err(__zr_cleanup_failure_15) = __zr_cleanup_result_14 { __zr_result_12 = ::std::result::Result::Err(__zr_cleanup_failure_15); }
+    match __zr_result_12 {
+        Ok(__zr_flow_4::Value(__zr_tmp_9)) => {
             unreachable!()
         },
-        Ok(__zr_flow_5::Exit0(__zr_tmp_10)) => {
-            return __zr_tmp_10;
+        Ok(__zr_flow_4::Exit0(__zr_tmp_9)) => {
+            return __zr_tmp_9;
         },
-        Err(__zr_tmp_11) => {
-            ::std::panic::resume_unwind(__zr_tmp_11)
+        Err(__zr_tmp_10) => {
+            ::std::panic::resume_unwind(__zr_tmp_10)
         },
     }
 }
 
 fn plain(c: &::zrrt::refs::Ref<Counter>) -> i32 {
-    '__zr_acquire_17: {
-        let __zr_port_19 = &(c);
-        let __zr_port_19 = __zr_port_19.__zr_write();
-        let __zr_permit_20 = match __zr_port_19.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_17 };
-        let __zr_locked_18 = &mut *__zr_permit_20.__zr_get_mut();
-        let __zr_permit_20_body = __zr_permit_20.__zr_body();
+    '__zr_acquire_16: {
+        let __zr_port_18 = &(c);
+        let __zr_port_18 = __zr_port_18.__zr_write();
+        let __zr_permit_19 = match __zr_port_18.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_16 };
+        let __zr_locked_17 = &mut *__zr_permit_19.__zr_get_mut();
+        let __zr_permit_19_body = __zr_permit_19.__zr_body();
         {
-            (*__zr_locked_18).inc();
+            (*__zr_locked_17).inc();
             return 10;
         }
     };
@@ -133,14 +131,14 @@ fn plain(c: &::zrrt::refs::Ref<Counter>) -> i32 {
 }
 
 fn tagged(c: &::zrrt::refs::Ref<Counter>) -> i32 {
-    '__zr_acquire_21: {
-        let __zr_port_23 = &(c);
-        let __zr_port_23 = __zr_port_23.__zr_write();
-        let __zr_permit_24 = match __zr_port_23.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_21 };
-        let __zr_locked_22 = &mut *__zr_permit_24.__zr_get_mut();
-        let __zr_permit_24_body = __zr_permit_24.__zr_body();
+    '__zr_acquire_20: {
+        let __zr_port_22 = &(c);
+        let __zr_port_22 = __zr_port_22.__zr_write();
+        let __zr_permit_23 = match __zr_port_22.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_20 };
+        let __zr_locked_21 = &mut *__zr_permit_23.__zr_get_mut();
+        let __zr_permit_23_body = __zr_permit_23.__zr_body();
         {
-            (*__zr_locked_22).inc();
+            (*__zr_locked_21).inc();
             return 11;
         }
     };
@@ -151,18 +149,18 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let a: i32 = {
-        '__zr_blk_25: {
+        '__zr_blk_24: {
             if false {
-                break '__zr_blk_25 1;
+                break '__zr_blk_24 1;
             } else {
-                break '__zr_blk_25 ({
-                    '__zr_blk_26: {
+                break '__zr_blk_24 ({
+                    '__zr_blk_25: {
                         if true {
-                            break '__zr_blk_26 2;
+                            break '__zr_blk_25 2;
                         } else {
-                            break '__zr_blk_26 ({
-                                '__zr_blk_27: {
-                                    break '__zr_blk_27 3;
+                            break '__zr_blk_25 ({
+                                '__zr_blk_26: {
+                                    break '__zr_blk_26 3;
                                 }
                             });
                         }
@@ -173,15 +171,15 @@ fn zr_main() {
     };
     println!("{}", a);
     let last: i32 = {
-        '__zr_blk_28: {
+        '__zr_blk_27: {
             if false {
-                break '__zr_blk_28 1;
+                break '__zr_blk_27 1;
             } else if false {
-                break '__zr_blk_28 2;
+                break '__zr_blk_27 2;
             } else {
-                break '__zr_blk_28 ({
-                    '__zr_blk_29: {
-                        break '__zr_blk_29 3;
+                break '__zr_blk_27 ({
+                    '__zr_blk_28: {
+                        break '__zr_blk_28 3;
                     }
                 });
             }
@@ -189,16 +187,16 @@ fn zr_main() {
     };
     println!("{}", last);
     let partial: Option<i32> = {
-        '__zr_blk_30: {
+        '__zr_blk_29: {
             if false {
-                break '__zr_blk_30 Some(1);
+                break '__zr_blk_29 Some(1);
             } else {
-                break '__zr_blk_30 ({
-                    '__zr_blk_31: {
+                break '__zr_blk_29 ({
+                    '__zr_blk_30: {
                         if false {
-                            break '__zr_blk_31 Some(2);
+                            break '__zr_blk_30 Some(2);
                         }
-                        break '__zr_blk_31 None;
+                        break '__zr_blk_30 None;
                     }
                 });
             }
@@ -206,37 +204,37 @@ fn zr_main() {
     };
     println!("{}", (partial).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let ignored: i32 = {
-        '__zr_blk_32: {
+        '__zr_blk_31: {
             {
-                '__zr_blk_33: {
+                '__zr_blk_32: {
                     if true {
-                        break '__zr_blk_33 Some(1);
+                        break '__zr_blk_32 Some(1);
                     }
-                    break '__zr_blk_33 None;
+                    break '__zr_blk_32 None;
                 }
             };
-            break '__zr_blk_32 2;
+            break '__zr_blk_31 2;
         }
     };
     println!("{}", ignored);
     let loopValue: Option<i32> = {
-        '__zr_blk_34: {
+        '__zr_blk_33: {
             'found: for i in 0..3 {
                 if i == 1 {
-                    break '__zr_blk_34 Some(i);
+                    break '__zr_blk_33 Some(i);
                 }
             }
-            break '__zr_blk_34 None;
+            break '__zr_blk_33 None;
         }
     };
     println!("{}", (loopValue).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    let switchValue: i32 = ('__zr_blk_35: {
+    let switchValue: i32 = ('__zr_blk_34: {
     match true {
         true => {
-            break '__zr_blk_35 6;
+            break '__zr_blk_34 6;
         },
         false => {
-            break '__zr_blk_35 7;
+            break '__zr_blk_34 7;
         },
     }
 });
@@ -244,104 +242,100 @@ fn zr_main() {
     let counter: ::zrrt::refs::Ref<Counter> = ::zrrt::refs::Ref::__zr_new(Counter { n: 0 });
     println!("{}", plain(&counter));
     println!("{}", tagged(&counter));
-    '__zr_acquire_36: {
-        let __zr_port_38 = &(counter);
-        let __zr_port_38 = __zr_port_38.__zr_read();
-        let __zr_permit_39 = match __zr_port_38.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_36 };
-        let __zr_locked_37 = &*__zr_permit_39.__zr_get();
+    '__zr_acquire_35: {
+        let __zr_port_37 = &(counter);
+        let __zr_port_37 = __zr_port_37.__zr_read();
+        let __zr_permit_38 = match __zr_port_37.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_35 };
+        let __zr_locked_36 = &*__zr_permit_38.__zr_get();
         {
-            println!("{}", (*__zr_locked_37).n);
+            println!("{}", (*__zr_locked_36).n);
         }
     };
     {
-        '__zr_blk_40: {
+        '__zr_blk_39: {
             if true {
-                break '__zr_blk_40 Some(4);
+                break '__zr_blk_39 Some(4);
             }
-            break '__zr_blk_40 None;
+            break '__zr_blk_39 None;
         }
     };
     println!("after if");
     {
-        '__zr_blk_41: {
+        '__zr_blk_40: {
             '__zr_label_loop: for i in 0..2 {
-                break '__zr_blk_41 Some(5);
+                break '__zr_blk_40 Some(5);
             }
-            break '__zr_blk_41 None;
+            break '__zr_blk_40 None;
         }
     };
     println!("after for");
-    '__zr_blk_42: {
+    '__zr_blk_41: {
         match true {
             true => {
-                break '__zr_blk_42 6;
+                break '__zr_blk_41 6;
             },
             false => {
-                break '__zr_blk_42 7;
+                break '__zr_blk_41 7;
             },
         }
     }
     ;
     {
-        '__zr_blk_43: {
-            break '__zr_blk_43 8;
+        '__zr_blk_42: {
+            break '__zr_blk_42 8;
         }
     };
     let cut: Option<i32> = {
-        '__zr_blk_44: {
+        '__zr_blk_43: {
             if true {
-                break '__zr_blk_44 None;
+                break '__zr_blk_43 None;
             } else {
-                break '__zr_blk_44 Some(7);
+                break '__zr_blk_43 Some(7);
             }
-            break '__zr_blk_44 None;
+            break '__zr_blk_43 None;
         }
     };
     println!("{}", (cut).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let scope: Option<i32> = {
-        '__zr_blk_45: {
+        '__zr_blk_44: {
             if true {
-                break '__zr_blk_45 None;
+                break '__zr_blk_44 None;
             }
-            break '__zr_blk_45 Some(8);
-            break '__zr_blk_45 None;
+            break '__zr_blk_44 Some(8);
+            break '__zr_blk_44 None;
         }
     };
     println!("{}", (scope).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     println!("{}", locked());
-    '__zr_blk_46: for i in 0..2 {
-        let mut __zr_pending_51: ::std::option::Option<(String,)> = ::std::option::Option::None;
-        let mut __zr_pending_52: ::std::option::Option<(String,)> = ::std::option::Option::None;
-        let __zr_once_56 = crate::zr_rt::Once;
-        let mut __zr_result_57 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            ::std::mem::drop(__zr_once_56);
-            let mut __zr_task_arg_69 = format!("defer {} first", i);
-            __zr_pending_51 = ::std::option::Option::Some((__zr_task_arg_69,));
-            let mut __zr_task_arg_72 = format!("defer {} second", i);
-            __zr_pending_52 = ::std::option::Option::Some((__zr_task_arg_72,));
+    '__zr_blk_45: for i in 0..2 {
+        let mut __zr_pending_48: ::std::option::Option<()> = ::std::option::Option::None;
+        let mut __zr_pending_49: ::std::option::Option<()> = ::std::option::Option::None;
+        let __zr_once_53 = crate::zr_rt::Once;
+        let mut __zr_result_54 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+            ::std::mem::drop(__zr_once_53);
+            __zr_pending_48 = ::std::option::Option::Some(());
+            __zr_pending_49 = ::std::option::Option::Some(());
             println!("body {}", i);
         }));
-        let __zr_failed_58 = __zr_result_57.is_err();
-        let mut __zr_cleanup_result_59: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-        if let ::std::option::Option::Some((mut __zr_deferred_48,)) = __zr_pending_52.take() {
-            crate::zr_rt::cleanup(&mut __zr_cleanup_result_59, __zr_failed_58, || {
-                let mut __zr_deferred_48 = __zr_deferred_48;
-                println!("{}", __zr_deferred_48);
+        let __zr_failed_55 = __zr_result_54.is_err();
+        let mut __zr_cleanup_result_56: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+        if let ::std::option::Option::Some(()) = __zr_pending_49.take() {
+            crate::zr_rt::cleanup(&mut __zr_cleanup_result_56, __zr_failed_55, || {
+                println!("defer {} second", i);
             });
         }
-        if let ::std::option::Option::Some((mut __zr_deferred_47,)) = __zr_pending_51.take() {
-            crate::zr_rt::cleanup(&mut __zr_cleanup_result_59, __zr_failed_58, || {
-                let mut __zr_deferred_47 = __zr_deferred_47;
-                println!("{}", __zr_deferred_47);
+        if let ::std::option::Option::Some(()) = __zr_pending_48.take() {
+            crate::zr_rt::cleanup(&mut __zr_cleanup_result_56, __zr_failed_55, || {
+                println!("defer {} first", i);
             });
         }
-        if let ::std::result::Result::Err(__zr_cleanup_failure_60) = __zr_cleanup_result_59 { __zr_result_57 = ::std::result::Result::Err(__zr_cleanup_failure_60); }
-        match __zr_result_57 {
-            Ok(__zr_tmp_54) => {
-                __zr_tmp_54
+        if let ::std::result::Result::Err(__zr_cleanup_failure_57) = __zr_cleanup_result_56 { __zr_result_54 = ::std::result::Result::Err(__zr_cleanup_failure_57); }
+        match __zr_result_54 {
+            Ok(__zr_tmp_51) => {
+                __zr_tmp_51
             },
-            Err(__zr_tmp_55) => {
-                ::std::panic::resume_unwind(__zr_tmp_55)
+            Err(__zr_tmp_52) => {
+                ::std::panic::resume_unwind(__zr_tmp_52)
             },
         }
     }

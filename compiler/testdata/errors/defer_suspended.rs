@@ -679,14 +679,14 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 async fn zr_main() {
     let stream: crate::zr_rt::Yield<'_, i32> = values();
     {
-        match stream { __zr_cursor_17 => {
-            let mut __zr_index_18: usize = 0;
-            while let Some(value) = __zr_cursor_17.next().await {
-                let index: usize = __zr_index_18;
-                __zr_index_18 += 1;
+        match stream { __zr_cursor_18 => {
+            let mut __zr_index_19: usize = 0;
+            '__zr_blk_17: while let Some(value) = __zr_cursor_18.next().await {
+                let index: usize = __zr_index_19;
+                __zr_index_19 += 1;
                 println!("{}", value);
                 if index == 1usize {
-                    break;
+                    break '__zr_blk_17;
                 }
             }
         } }

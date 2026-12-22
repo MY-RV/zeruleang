@@ -114,6 +114,16 @@ mod zr_rt {
         static ORIGIN: ::std::sync::OnceLock<::std::time::Instant> = ::std::sync::OnceLock::new();
         ORIGIN.get_or_init(::std::time::Instant::now).elapsed().as_nanos()
     }
+    pub(super) fn boot_nanos() -> i128 {
+        static OFFSET: ::std::sync::OnceLock<i128> = ::std::sync::OnceLock::new();
+        let offset = *OFFSET.get_or_init(|| {
+            let now = monotonic_nanos() as i128;
+            let uptime = ::std::fs::read_to_string("/proc/uptime").ok()
+                .and_then(|text| text.split_whitespace().next()?.parse::<f64>().ok());
+            uptime.map_or(0, |seconds| (seconds * 1e9) as i128 - now)
+        });
+        offset + monotonic_nanos() as i128
+    }
     pub(super) fn unix_nanos() -> i128 {
         use ::std::time::SystemTime;
         match SystemTime::now().duration_since(SystemTime::UNIX_EPOCH) {
@@ -797,7 +807,7 @@ async fn zr_main() {
         match crate::zr_rt::catch_future(async {
             let __zr_origin_14 = crate::zr_rt::Origin::enter(Some(__zr_origin_12));
             '__zr_blk_15: {
-                break '__zr_blk_15 crate::zr_rt::Time::new((longest).ticks() + (crate::zr_rt::Time::new((1i128))).ticks());
+                break '__zr_blk_15 crate::zr_rt::Time::new(i128::checked_add((longest).ticks(), (crate::zr_rt::Time::new((1i128))).ticks()).expect("attempt to calculate with overflow"));
             }
         }).await {
             Ok(__zr_tmp_16) => {
@@ -814,14 +824,14 @@ async fn zr_main() {
     let later: crate::zr_rt::DateTime = crate::zr_rt::DateTime::new((moment).ticks() + (one).ticks());
     let earlier: crate::zr_rt::DateTime = crate::zr_rt::DateTime::new((moment).ticks() - (one).ticks());
     println!("{} {}", ((crate::zr_rt::Time::new((later).ticks() - (moment).ticks())).ticks() == (one).ticks()), (crate::zr_rt::Time::new((earlier).ticks() - (moment).ticks())).ticks().div_euclid(1000000000i128));
-    let instant: crate::zr_rt::Instant = crate::zr_rt::Instant::new(crate::zr_rt::monotonic_nanos() as i128);
+    let instant: crate::zr_rt::Instant = crate::zr_rt::Instant::new(crate::zr_rt::boot_nanos());
     println!("{} {}", (crate::zr_rt::Time::new((crate::zr_rt::Instant::new((instant).ticks() + (one).ticks())).ticks() - (instant).ticks())).ticks().div_euclid(1000000000i128), ((crate::zr_rt::Time::new((instant).ticks() - (moment).ticks())).ticks() != (crate::zr_rt::Time::new((instant).ticks() - (later).ticks())).ticks()));
     let onThread: crate::zr_rt::Task<()> = {
         crate::zr_rt::thread(move || async move {
             '__zr_blk_20: {
-                let start: crate::zr_rt::Instant = crate::zr_rt::Instant::new(crate::zr_rt::monotonic_nanos() as i128);
+                let start: crate::zr_rt::Instant = crate::zr_rt::Instant::new(crate::zr_rt::boot_nanos());
                 crate::zr_rt::sleep_thread(crate::zr_rt::Time::new((2i128) * 1000000i128));
-                println!("{}", ((crate::zr_rt::Time::new((crate::zr_rt::Instant::new(crate::zr_rt::monotonic_nanos() as i128)).ticks() - (start).ticks())).ticks() >= (crate::zr_rt::Time::new((1i128) * 1000000i128)).ticks()));
+                println!("{}", ((crate::zr_rt::Time::new((crate::zr_rt::Instant::new(crate::zr_rt::boot_nanos())).ticks() - (start).ticks())).ticks() >= (crate::zr_rt::Time::new((1i128) * 1000000i128)).ticks()));
             }
         })
     };
@@ -829,9 +839,9 @@ async fn zr_main() {
     let onTask: crate::zr_rt::Task<()> = {
         crate::zr_rt::launch_task!(move || async move {
             '__zr_blk_21: {
-                let start: crate::zr_rt::Instant = crate::zr_rt::Instant::new(crate::zr_rt::monotonic_nanos() as i128);
+                let start: crate::zr_rt::Instant = crate::zr_rt::Instant::new(crate::zr_rt::boot_nanos());
                 let _ = (crate::zr_rt::sleep_async(crate::zr_rt::Time::new((2i128) * 1000000i128))).wait().await;
-                println!("{}", ((crate::zr_rt::Time::new((crate::zr_rt::Instant::new(crate::zr_rt::monotonic_nanos() as i128)).ticks() - (start).ticks())).ticks() >= (crate::zr_rt::Time::new((1i128) * 1000000i128)).ticks()));
+                println!("{}", ((crate::zr_rt::Time::new((crate::zr_rt::Instant::new(crate::zr_rt::boot_nanos())).ticks() - (start).ticks())).ticks() >= (crate::zr_rt::Time::new((1i128) * 1000000i128)).ticks()));
             }
         })
     };

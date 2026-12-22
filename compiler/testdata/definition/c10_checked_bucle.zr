@@ -1,0 +1,15 @@
+// 10. Los límites de los números
+sumarTodo(xs: i32[]): i32?, Error? {
+  return checked {
+    total := 0
+    for x in xs { total += x }
+    return total
+  }
+}
+
+main() {
+  suma, e := sumarTodo([1, 2, 3])
+  if e == nil { stdo.line("{suma}") }
+  _, desbordamiento := sumarTodo([2147483647, 1])
+  stdo.line(desbordamiento != nil)
+}

@@ -136,7 +136,7 @@ fn protected(n: i32) -> i32 {
             __zr_flow_10::Value({
                 let __zr_origin_11 = crate::zr_rt::Origin::enter(Some(__zr_origin_9));
                 '__zr_blk_12: {
-                    return __zr_flow_10::Exit0(n + 1);
+                    return __zr_flow_10::Exit0(i32::checked_add(n, 1).expect("attempt to calculate with overflow"));
                 }
             })
         })) {

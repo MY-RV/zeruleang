@@ -146,15 +146,17 @@ impl Counter {
     fn __zr_checked_4(&mut self, __zr_origin_param_5: u64) -> i8 {
         let __zr_call_origin_10 = Some(__zr_origin_param_5);
         let __zr_origin_11 = crate::zr_rt::Origin::enter(__zr_call_origin_10);
-        self.n += 100i8;
+        let __zr_tmp_12 = 100i8;
+        let __zr_tmp_13 = &mut self.n;
+        *__zr_tmp_13 = i8::checked_add(*__zr_tmp_13, __zr_tmp_12).expect("attempt to calculate with overflow");
         return self.n;
     }
 }
 
 impl<T: ::std::clone::Clone + 'static> Caja<T> {
     fn get<'zr>(&'zr self, ok: bool) -> &'zr T {
-        let __zr_call_origin_12 = crate::zr_rt::arrow_origin();
-        let __zr_origin_13 = crate::zr_rt::Origin::enter(__zr_call_origin_12);
+        let __zr_call_origin_14 = crate::zr_rt::arrow_origin();
+        let __zr_origin_15 = crate::zr_rt::Origin::enter(__zr_call_origin_14);
         if !ok {
             crate::zr_rt::fail(&("get").to_string());
         }
@@ -163,16 +165,7 @@ impl<T: ::std::clone::Clone + 'static> Caja<T> {
 }
 
 fn pick<'zr, T: ::std::clone::Clone + 'static>(x: &'zr T, ok: bool) -> &'zr T {
-    let __zr_call_origin_14 = crate::zr_rt::arrow_origin();
-    let __zr_origin_15 = crate::zr_rt::Origin::enter(__zr_call_origin_14);
-    if !ok {
-        crate::zr_rt::fail(&("pick").to_string());
-    }
-    return x;
-}
-
-fn __zr_checked_0<'zr, T: ::std::clone::Clone + 'static>(x: &'zr T, ok: bool, __zr_origin_param_1: u64) -> &'zr T {
-    let __zr_call_origin_16 = Some(__zr_origin_param_1);
+    let __zr_call_origin_16 = crate::zr_rt::arrow_origin();
     let __zr_origin_17 = crate::zr_rt::Origin::enter(__zr_call_origin_16);
     if !ok {
         crate::zr_rt::fail(&("pick").to_string());
@@ -180,82 +173,92 @@ fn __zr_checked_0<'zr, T: ::std::clone::Clone + 'static>(x: &'zr T, ok: bool, __
     return x;
 }
 
-fn cleanup() -> i32 {
-    let __zr_call_origin_18 = crate::zr_rt::arrow_origin();
+fn __zr_checked_0<'zr, T: ::std::clone::Clone + 'static>(x: &'zr T, ok: bool, __zr_origin_param_1: u64) -> &'zr T {
+    let __zr_call_origin_18 = Some(__zr_origin_param_1);
     let __zr_origin_19 = crate::zr_rt::Origin::enter(__zr_call_origin_18);
-    let mut __zr_pending_24: ::std::option::Option<(Option<u64>,)> = ::std::option::Option::None;
-    enum __zr_flow_25<Value, Exit0> {
+    if !ok {
+        crate::zr_rt::fail(&("pick").to_string());
+    }
+    return x;
+}
+
+fn cleanup() -> i32 {
+    let __zr_call_origin_20 = crate::zr_rt::arrow_origin();
+    let __zr_origin_21 = crate::zr_rt::Origin::enter(__zr_call_origin_20);
+    let mut __zr_pending_26: ::std::option::Option<(Option<u64>,)> = ::std::option::Option::None;
+    enum __zr_flow_27<Value, Exit0> {
         Value(Value),
         Exit0(Exit0),
     }
-    let __zr_once_28 = crate::zr_rt::Once;
-    let mut __zr_result_29 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_25<(), i32> {
-        ::std::mem::drop(__zr_once_28);
-        __zr_flow_25::Value({
-            let __zr_defer_origin_20 = __zr_call_origin_18;
-            __zr_pending_24 = ::std::option::Option::Some((__zr_defer_origin_20,));
-            return __zr_flow_25::Exit0(2);
+    let __zr_once_30 = crate::zr_rt::Once;
+    let mut __zr_result_31 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_27<(), i32> {
+        ::std::mem::drop(__zr_once_30);
+        __zr_flow_27::Value({
+            let __zr_defer_origin_22 = __zr_call_origin_20;
+            __zr_pending_26 = ::std::option::Option::Some((__zr_defer_origin_22,));
+            return __zr_flow_27::Exit0(2);
         })
     }));
-    let __zr_failed_30 = __zr_result_29.is_err();
-    let mut __zr_cleanup_result_31: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-    if let ::std::option::Option::Some((mut __zr_deferred_21,)) = __zr_pending_24.take() {
-        crate::zr_rt::cleanup(&mut __zr_cleanup_result_31, __zr_failed_30, || {
-            let mut __zr_deferred_21 = __zr_deferred_21;
-            let __zr_origin_32 = crate::zr_rt::Origin::enter(__zr_deferred_21);
+    let __zr_failed_32 = __zr_result_31.is_err();
+    let mut __zr_cleanup_result_33: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+    if let ::std::option::Option::Some((mut __zr_deferred_23,)) = __zr_pending_26.take() {
+        crate::zr_rt::cleanup(&mut __zr_cleanup_result_33, __zr_failed_32, || {
+            let mut __zr_deferred_23 = __zr_deferred_23;
+            let __zr_origin_34 = crate::zr_rt::Origin::enter(__zr_deferred_23);
             crate::zr_rt::fail(&("cleanup").to_string());
         });
     }
-    if let ::std::result::Result::Err(__zr_cleanup_failure_33) = __zr_cleanup_result_31 { __zr_result_29 = ::std::result::Result::Err(__zr_cleanup_failure_33); }
-    match __zr_result_29 {
-        Ok(__zr_flow_25::Value(__zr_tmp_26)) => {
+    if let ::std::result::Result::Err(__zr_cleanup_failure_35) = __zr_cleanup_result_33 { __zr_result_31 = ::std::result::Result::Err(__zr_cleanup_failure_35); }
+    match __zr_result_31 {
+        Ok(__zr_flow_27::Value(__zr_tmp_28)) => {
             unreachable!()
         },
-        Ok(__zr_flow_25::Exit0(__zr_tmp_26)) => {
-            return __zr_tmp_26;
+        Ok(__zr_flow_27::Exit0(__zr_tmp_28)) => {
+            return __zr_tmp_28;
         },
-        Err(__zr_tmp_27) => {
-            ::std::panic::resume_unwind(__zr_tmp_27)
+        Err(__zr_tmp_29) => {
+            ::std::panic::resume_unwind(__zr_tmp_29)
         },
     }
 }
 
 fn __zr_checked_2(__zr_origin_param_3: u64) -> i32 {
-    let __zr_call_origin_34 = Some(__zr_origin_param_3);
-    let __zr_origin_35 = crate::zr_rt::Origin::enter(__zr_call_origin_34);
-    let mut __zr_pending_40: ::std::option::Option<(Option<u64>,)> = ::std::option::Option::None;
-    enum __zr_flow_41<Value, Exit0> {
+    let __zr_call_origin_36 = Some(__zr_origin_param_3);
+    let __zr_origin_37 = crate::zr_rt::Origin::enter(__zr_call_origin_36);
+    let mut __zr_pending_42: ::std::option::Option<(Option<u64>,)> = ::std::option::Option::None;
+    enum __zr_flow_43<Value, Exit0> {
         Value(Value),
         Exit0(Exit0),
     }
-    let __zr_once_44 = crate::zr_rt::Once;
-    let mut __zr_result_45 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_41<(), i32> {
-        ::std::mem::drop(__zr_once_44);
-        __zr_flow_41::Value({
-            let __zr_defer_origin_36 = Some(__zr_origin_param_3);
-            __zr_pending_40 = ::std::option::Option::Some((__zr_defer_origin_36,));
-            return __zr_flow_41::Exit0(2);
+    let __zr_once_46 = crate::zr_rt::Once;
+    let mut __zr_result_47 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_43<(), i32> {
+        ::std::mem::drop(__zr_once_46);
+        __zr_flow_43::Value({
+            let __zr_defer_origin_38 = Some(__zr_origin_param_3);
+            __zr_pending_42 = ::std::option::Option::Some((__zr_defer_origin_38,));
+            return __zr_flow_43::Exit0(2);
         })
     }));
-    let __zr_failed_46 = __zr_result_45.is_err();
-    let mut __zr_cleanup_result_47: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
-    if let ::std::option::Option::Some((mut __zr_deferred_37,)) = __zr_pending_40.take() {
-        crate::zr_rt::cleanup(&mut __zr_cleanup_result_47, __zr_failed_46, || {
-            let mut __zr_deferred_37 = __zr_deferred_37;
-            let __zr_origin_48 = crate::zr_rt::Origin::enter(__zr_deferred_37);
+    let __zr_failed_48 = __zr_result_47.is_err();
+    let mut __zr_cleanup_result_49: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+    if let ::std::option::Option::Some((mut __zr_deferred_39,)) = __zr_pending_42.take() {
+        crate::zr_rt::cleanup(&mut __zr_cleanup_result_49, __zr_failed_48, || {
+            let mut __zr_deferred_39 = __zr_deferred_39;
+            let __zr_origin_50 = crate::zr_rt::Origin::enter(__zr_deferred_39);
+            let __zr_origin_51 = __zr_deferred_39.unwrap();
             crate::zr_rt::fail(&("cleanup").to_string());
         });
     }
-    if let ::std::result::Result::Err(__zr_cleanup_failure_49) = __zr_cleanup_result_47 { __zr_result_45 = ::std::result::Result::Err(__zr_cleanup_failure_49); }
-    match __zr_result_45 {
-        Ok(__zr_flow_41::Value(__zr_tmp_42)) => {
+    if let ::std::result::Result::Err(__zr_cleanup_failure_52) = __zr_cleanup_result_49 { __zr_result_47 = ::std::result::Result::Err(__zr_cleanup_failure_52); }
+    match __zr_result_47 {
+        Ok(__zr_flow_43::Value(__zr_tmp_44)) => {
             unreachable!()
         },
-        Ok(__zr_flow_41::Exit0(__zr_tmp_42)) => {
-            return __zr_tmp_42;
+        Ok(__zr_flow_43::Exit0(__zr_tmp_44)) => {
+            return __zr_tmp_44;
         },
-        Err(__zr_tmp_43) => {
-            ::std::panic::resume_unwind(__zr_tmp_43)
+        Err(__zr_tmp_45) => {
+            ::std::panic::resume_unwind(__zr_tmp_45)
         },
     }
 }
@@ -263,109 +266,109 @@ fn __zr_checked_2(__zr_origin_param_3: u64) -> i32 {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let __zr_call_origin_50 = crate::zr_rt::arrow_origin();
-    let __zr_origin_51 = crate::zr_rt::Origin::enter(__zr_call_origin_50);
+    let __zr_call_origin_53 = crate::zr_rt::arrow_origin();
+    let __zr_origin_54 = crate::zr_rt::Origin::enter(__zr_call_origin_53);
     let mut c: Counter = Counter { n: 100i8 };
     let (n, overflow) = (match {
-        let __zr_origin_52 = crate::zr_rt::origin();
+        let __zr_origin_55 = crate::zr_rt::origin();
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            let __zr_origin_54 = crate::zr_rt::Origin::enter(Some(__zr_origin_52));
-            '__zr_blk_55: {
-                break '__zr_blk_55 c.__zr_checked_4(__zr_origin_52);
+            let __zr_origin_57 = crate::zr_rt::Origin::enter(Some(__zr_origin_55));
+            '__zr_blk_58: {
+                break '__zr_blk_58 c.__zr_checked_4(__zr_origin_55);
             }
         })) {
-            Ok(__zr_tmp_56) => {
-                ::std::result::Result::Ok(__zr_tmp_56)
+            Ok(__zr_tmp_59) => {
+                ::std::result::Result::Ok(__zr_tmp_59)
             },
-            Err(__zr_tmp_57) => {
-                if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_57.as_ref(), __zr_origin_52) { ::std::panic::resume_unwind(__zr_tmp_57); }
-                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_57))
+            Err(__zr_tmp_60) => {
+                if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_60.as_ref(), __zr_origin_55) { ::std::panic::resume_unwind(__zr_tmp_60); }
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_60))
             },
         }
-    } { ::std::result::Result::Ok(__zr_value_58) => (Some(__zr_value_58), None), ::std::result::Result::Err(__zr_error_59) => (None, Some(__zr_error_59)) });
+    } { ::std::result::Result::Ok(__zr_value_61) => (Some(__zr_value_61), None), ::std::result::Result::Err(__zr_error_62) => (None, Some(__zr_error_62)) });
     println!("{}", (overflow).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let b: Caja<i32> = Caja::<i32> { v: 4 };
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_61: {
+            '__zr_blk_64: {
                 let (v, err) = (match {
-                    let __zr_origin_62 = crate::zr_rt::origin();
+                    let __zr_origin_65 = crate::zr_rt::origin();
                     match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                        let __zr_origin_64 = crate::zr_rt::Origin::enter(Some(__zr_origin_62));
-                        '__zr_blk_65: {
-                            break '__zr_blk_65 (b.get(false)).to_owned();
+                        let __zr_origin_67 = crate::zr_rt::Origin::enter(Some(__zr_origin_65));
+                        '__zr_blk_68: {
+                            break '__zr_blk_68 (b.get(false)).to_owned();
                         }
                     })) {
-                        Ok(__zr_tmp_66) => {
-                            ::std::result::Result::Ok(__zr_tmp_66)
+                        Ok(__zr_tmp_69) => {
+                            ::std::result::Result::Ok(__zr_tmp_69)
                         },
-                        Err(__zr_tmp_67) => {
-                            if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_67.as_ref(), __zr_origin_62) { ::std::panic::resume_unwind(__zr_tmp_67); }
-                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_67))
+                        Err(__zr_tmp_70) => {
+                            if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_70.as_ref(), __zr_origin_65) { ::std::panic::resume_unwind(__zr_tmp_70); }
+                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_70))
                         },
                     }
-                } { ::std::result::Result::Ok(__zr_value_68) => (Some(__zr_value_68), None), ::std::result::Result::Err(__zr_error_69) => (None, Some(__zr_error_69)) });
+                } { ::std::result::Result::Ok(__zr_value_71) => (Some(__zr_value_71), None), ::std::result::Result::Err(__zr_error_72) => (None, Some(__zr_error_72)) });
             }
         })) {
-            Ok(__zr_tmp_70) => {
-                __zr_tmp_70
+            Ok(__zr_tmp_73) => {
+                __zr_tmp_73
             },
-            Err(__zr_tmp_71) => {
-                let mut e = crate::zr_rt::caught_error(__zr_tmp_71);
-                '__zr_blk_61: {
+            Err(__zr_tmp_74) => {
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_74);
+                '__zr_blk_64: {
                     println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }
             },
         }
     };
     let (good, ge) = (match {
-        let __zr_origin_72 = crate::zr_rt::origin();
+        let __zr_origin_75 = crate::zr_rt::origin();
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            let __zr_origin_74 = crate::zr_rt::Origin::enter(Some(__zr_origin_72));
-            '__zr_blk_75: {
-                break '__zr_blk_75 (__zr_checked_0::<i32>(&(7), true, __zr_origin_72)).to_owned();
+            let __zr_origin_77 = crate::zr_rt::Origin::enter(Some(__zr_origin_75));
+            '__zr_blk_78: {
+                break '__zr_blk_78 (__zr_checked_0::<i32>(&(7), true, __zr_origin_75)).to_owned();
             }
         })) {
-            Ok(__zr_tmp_76) => {
-                ::std::result::Result::Ok(__zr_tmp_76)
+            Ok(__zr_tmp_79) => {
+                ::std::result::Result::Ok(__zr_tmp_79)
             },
-            Err(__zr_tmp_77) => {
-                if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_77.as_ref(), __zr_origin_72) { ::std::panic::resume_unwind(__zr_tmp_77); }
-                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_77))
+            Err(__zr_tmp_80) => {
+                if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_80.as_ref(), __zr_origin_75) { ::std::panic::resume_unwind(__zr_tmp_80); }
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_80))
             },
         }
-    } { ::std::result::Result::Ok(__zr_value_78) => (Some(__zr_value_78), None), ::std::result::Result::Err(__zr_error_79) => (None, Some(__zr_error_79)) });
+    } { ::std::result::Result::Ok(__zr_value_81) => (Some(__zr_value_81), None), ::std::result::Result::Err(__zr_error_82) => (None, Some(__zr_error_82)) });
     if !(ge).is_some() {
         println!("{}", (good).unwrap() + 1);
     }
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_81: {
+            '__zr_blk_84: {
                 let (bad, be) = (match {
-                    let __zr_origin_82 = crate::zr_rt::origin();
+                    let __zr_origin_85 = crate::zr_rt::origin();
                     match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                        let __zr_origin_84 = crate::zr_rt::Origin::enter(Some(__zr_origin_82));
-                        '__zr_blk_85: {
-                            break '__zr_blk_85 (__zr_checked_6("x", false, __zr_origin_82)).to_owned();
+                        let __zr_origin_87 = crate::zr_rt::Origin::enter(Some(__zr_origin_85));
+                        '__zr_blk_88: {
+                            break '__zr_blk_88 (__zr_checked_6("x", false, __zr_origin_85)).to_owned();
                         }
                     })) {
-                        Ok(__zr_tmp_86) => {
-                            ::std::result::Result::Ok(__zr_tmp_86)
+                        Ok(__zr_tmp_89) => {
+                            ::std::result::Result::Ok(__zr_tmp_89)
                         },
-                        Err(__zr_tmp_87) => {
-                            if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_87.as_ref(), __zr_origin_82) { ::std::panic::resume_unwind(__zr_tmp_87); }
-                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_87))
+                        Err(__zr_tmp_90) => {
+                            if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_90.as_ref(), __zr_origin_85) { ::std::panic::resume_unwind(__zr_tmp_90); }
+                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_90))
                         },
                     }
-                } { ::std::result::Result::Ok(__zr_value_88) => (Some(__zr_value_88), None), ::std::result::Result::Err(__zr_error_89) => (None, Some(__zr_error_89)) });
+                } { ::std::result::Result::Ok(__zr_value_91) => (Some(__zr_value_91), None), ::std::result::Result::Err(__zr_error_92) => (None, Some(__zr_error_92)) });
             }
         })) {
-            Ok(__zr_tmp_90) => {
-                __zr_tmp_90
+            Ok(__zr_tmp_93) => {
+                __zr_tmp_93
             },
-            Err(__zr_tmp_91) => {
-                let mut e = crate::zr_rt::caught_error(__zr_tmp_91);
-                '__zr_blk_81: {
+            Err(__zr_tmp_94) => {
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_94);
+                '__zr_blk_84: {
                     println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }
             },
@@ -373,32 +376,32 @@ fn zr_main() {
     };
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_93: {
+            '__zr_blk_96: {
                 let (cleaned, ce) = (match {
-                    let __zr_origin_94 = crate::zr_rt::origin();
+                    let __zr_origin_97 = crate::zr_rt::origin();
                     match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                        let __zr_origin_96 = crate::zr_rt::Origin::enter(Some(__zr_origin_94));
-                        '__zr_blk_97: {
-                            break '__zr_blk_97 __zr_checked_2(__zr_origin_94);
+                        let __zr_origin_99 = crate::zr_rt::Origin::enter(Some(__zr_origin_97));
+                        '__zr_blk_100: {
+                            break '__zr_blk_100 __zr_checked_2(__zr_origin_97);
                         }
                     })) {
-                        Ok(__zr_tmp_98) => {
-                            ::std::result::Result::Ok(__zr_tmp_98)
+                        Ok(__zr_tmp_101) => {
+                            ::std::result::Result::Ok(__zr_tmp_101)
                         },
-                        Err(__zr_tmp_99) => {
-                            if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_99.as_ref(), __zr_origin_94) { ::std::panic::resume_unwind(__zr_tmp_99); }
-                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_99))
+                        Err(__zr_tmp_102) => {
+                            if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_102.as_ref(), __zr_origin_97) { ::std::panic::resume_unwind(__zr_tmp_102); }
+                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_102))
                         },
                     }
-                } { ::std::result::Result::Ok(__zr_value_100) => (Some(__zr_value_100), None), ::std::result::Result::Err(__zr_error_101) => (None, Some(__zr_error_101)) });
+                } { ::std::result::Result::Ok(__zr_value_103) => (Some(__zr_value_103), None), ::std::result::Result::Err(__zr_error_104) => (None, Some(__zr_error_104)) });
             }
         })) {
-            Ok(__zr_tmp_102) => {
-                __zr_tmp_102
+            Ok(__zr_tmp_105) => {
+                __zr_tmp_105
             },
-            Err(__zr_tmp_103) => {
-                let mut e = crate::zr_rt::caught_error(__zr_tmp_103);
-                '__zr_blk_93: {
+            Err(__zr_tmp_106) => {
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_106);
+                '__zr_blk_96: {
                     println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }
             },
@@ -407,8 +410,8 @@ fn zr_main() {
 }
 
 pub(crate) fn __zr_concrete_21<'zr>(x: &'zr str, ok: bool) -> &'zr str {
-    let __zr_call_origin_104 = crate::zr_rt::arrow_origin();
-    let __zr_origin_105 = crate::zr_rt::Origin::enter(__zr_call_origin_104);
+    let __zr_call_origin_107 = crate::zr_rt::arrow_origin();
+    let __zr_origin_108 = crate::zr_rt::Origin::enter(__zr_call_origin_107);
     if !ok {
         crate::zr_rt::fail(&("pick").to_string());
     }
@@ -416,8 +419,8 @@ pub(crate) fn __zr_concrete_21<'zr>(x: &'zr str, ok: bool) -> &'zr str {
 }
 
 pub(crate) fn __zr_checked_6<'zr>(x: &'zr str, ok: bool, __zr_origin_param_7: u64) -> &'zr str {
-    let __zr_call_origin_106 = Some(__zr_origin_param_7);
-    let __zr_origin_107 = crate::zr_rt::Origin::enter(__zr_call_origin_106);
+    let __zr_call_origin_109 = Some(__zr_origin_param_7);
+    let __zr_origin_110 = crate::zr_rt::Origin::enter(__zr_call_origin_109);
     if !ok {
         crate::zr_rt::fail(&("pick").to_string());
     }
