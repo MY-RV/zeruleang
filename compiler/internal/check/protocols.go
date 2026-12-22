@@ -319,7 +319,13 @@ func (c *checker) textProtocol(t ir.Type) *ir.Func {
 	if opt, ok := t.(*ir.Optional); ok {
 		t = opt.Elem
 	}
-	return c.method(t, "[text]", false)
+	if f := c.method(t, "[text]", false); f != nil {
+		return f
+	}
+	if tp, ok := t.(*ir.TypeParam); ok && tp.Has("Stringable") {
+		return stringableMethod(tp)
+	}
+	return nil
 }
 
 func (c *checker) printable(t ir.Type, p syntax.Pos) bool {

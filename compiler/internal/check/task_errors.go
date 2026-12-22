@@ -43,7 +43,11 @@ func (s *threadBoundSources) raiseOrigins(body any, call *threadBoundCall, find 
 				found = find(x.X, call)
 			}
 		case *ir.Call:
-			found = s.callTargets(x, call, called)
+			found = s.dispatchTargets(x, call, called)
+		case *ir.Stringify:
+			if ir.FuncWaits(x.Method) {
+				found = s.dispatchTargets(&ir.Call{Func: x.Method, Receiver: x.X}, call, called)
+			}
 		case *ir.Invoke:
 			found = s.invokeTargets(x, call, called)
 		case *ir.Loop:

@@ -55,6 +55,11 @@ type plan struct {
 	cloneSignatures    map[*ir.Block][]*ir.Function
 	rustFunctionValues bool
 	localFutures       map[*ir.Func]bool
+	sendMethods        map[*ir.Func]bool
+	sendText           bool
+	textTypes          map[ir.Type]bool
+	stringable         string
+	stringify          string
 	checkedClones      map[*ir.Func]*ir.Func
 	checkedDefers      map[*ir.Defer]bool
 	checkedInvoke      bool
@@ -120,6 +125,7 @@ func planProgram(p *ir.Program, options Options) *plan {
 		movableFields:   map[*ir.Struct]map[string]bool{},
 	}
 	e.scan(p)
+	e.planSendMethods()
 	e.planHandleParams(p.Funcs)
 	e.needsTokio = e.usesTasks && options.Runtime != "std"
 	e.planNames(p)
@@ -189,6 +195,7 @@ func (e *plan) planNames(p *ir.Program) {
 	}
 	e.moduleNames(p.Modules)
 	e.planProtocolNames(p)
+	e.planStringable()
 }
 
 func (e *plan) planProtocolNames(p *ir.Program) {

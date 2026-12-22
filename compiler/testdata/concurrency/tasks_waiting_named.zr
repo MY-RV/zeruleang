@@ -1,0 +1,50 @@
+import { Atomic } from "zr:sync"
+
+waitAtomic(a: Atomic<i32>) { a.waitWhileEq(0) }
+plain(url: text): usize => 0
+struct Reader { read: (text) => usize }
+download(url: text): usize {
+  n := url.len()
+  task := async { return n }
+  size, err := task.wait()
+  if err != nil { raise err }
+  return size
+}
+apply(read: (text) => usize, url: text): usize => read(url)
+stored(reader: Reader): usize => reader.read("field")
+increment(n: i8): i8 {
+  task := async { return n }
+  value, err := task.wait()
+  if err != nil { raise err }
+  return value + 1
+}
+main() {
+  f := download
+  stdo.line(f("abc"))
+  stdo.line(apply(download, "abcd"))
+  reader := Reader { read: download }
+  stdo.line(stored(reader))
+  reader.read = plain
+  stdo.line(stored(reader))
+  wait := waitAtomic
+  a := Atomic<i32>:new(7)
+  wait(a)
+  stdo.line(a.get())
+  plus := increment
+  _, err := checked({ depth: 1 }) plus(127i8)
+  stdo.line(err)
+  bajarGuardado := bajar
+  stdo.line(bajarGuardado("local"))
+  usar(bajar)
+  web := Web { leer: bajar }
+  stdo.line(web.leer("campo"))
+}
+
+bajar(url: text): text {
+  task := async { return 1 }
+  _, err := task.wait()
+  if err != nil { raise err }
+  return "ok {url}"
+}
+struct Web { leer: (text) => text }
+usar(f: (text) => text) { stdo.line(f("arg")) }

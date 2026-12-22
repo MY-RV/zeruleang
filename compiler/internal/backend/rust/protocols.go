@@ -65,12 +65,19 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 				}
 				bounds = append(bounds, bound)
 			case "Stringable":
-				bounds = append(bounds, "::std::fmt::Display")
+				if ir.FuncWaits(p.StringMethod) {
+					bounds = append(bounds, "crate::"+e.stringable)
+				} else {
+					bounds = append(bounds, "::std::fmt::Display")
+				}
 			case "Iterator":
 				bounds = append(bounds, "crate::"+e.iteratorRuntime+"Next<Item = "+e.rustType(c.Elem, false)+">")
 			case "Iterable":
 				bounds = append(bounds, "crate::"+e.iteratorRuntime+"IterableTrait<"+e.rustType(c.Elem, false)+">")
 			}
+		}
+		if e.textTypes[p] && !ir.FuncWaits(p.StringMethod) {
+			bounds = append(bounds, "crate::"+e.stringable)
 		}
 		bounds = append(bounds, e.typeListBounds(p)...)
 		name := ident(p.Name)
@@ -339,7 +346,7 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 				generic = prependLifetimes(generic, []string{"'zr"})
 			}
 		} else if f.ReturnBorrow != nil {
-			ret, generic = e.viewSignature(f, ps, generic)
+			ret, generic = e.viewSignature(f, ps, generic, false)
 		}
 	}
 	vis := visibility(f.Vis)
@@ -376,6 +383,11 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 	if f := methods["[text]"]; f != nil && !ir.FuncWaits(f) {
 		impl("::std::fmt::Display")
 		e.line("fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { write!(f, \"{}\", self.%s()) }", e.funcName(f))
+		end()
+	}
+	if e.textTypes[owner] {
+		impl("crate::" + e.stringable)
+		e.stringableBody(methods["[text]"])
 		end()
 	}
 	eq, lt := methods["[==]"], methods["[<]"]

@@ -217,10 +217,10 @@ func (ps *parser) postfix(x Expr) Expr {
 			ps.noStructLit, ps.ternaryMiddle = false, false
 			ps.skipNewlines()
 			var at Expr
-			if ps.at(RANGE) {
+			if ps.at(RANGE) || ps.at(RANGE_INCL) {
 				r := ps.next()
-				at = &RangeExpr{Pos: r.Pos}
-				if !ps.at(RBRACK) {
+				at = &RangeExpr{Pos: r.Pos, Incl: r.Kind == RANGE_INCL}
+				if r.Kind == RANGE_INCL || !ps.at(RBRACK) {
 					at.(*RangeExpr).Hi = ps.expr()
 				}
 			} else {

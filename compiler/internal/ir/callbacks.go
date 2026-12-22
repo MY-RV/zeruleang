@@ -25,19 +25,23 @@ func (groups callbackGroups) propagate() bool {
 		for _, arrow := range group.arrows {
 			waits = waits || Waits(arrow.Func.Body)
 		}
-		if group.rust {
-			for _, ref := range group.refs {
-				// Direct references are emitted as native closures at the site.
-				waits = waits || !ref.RustCallback && FuncWaits(ref.Func)
-			}
+		for _, ref := range group.refs {
+			// Direct references to Rust callbacks are adapted at the call site.
+			waits = waits || !ref.RustCallback && FuncWaits(ref.Func)
 		}
 		if waits {
 			group.colored, group.send, changed = true, true, true
 			for _, other := range group.arrows {
 				group.send = group.send && callbackCanSend(other)
 			}
+			for _, ref := range group.refs {
+				group.send = group.send && callbackInputsCanSend(ref.T)
+			}
 			for _, value := range group.values {
 				switch v := value.(type) {
+				case *Field:
+					v.Awaitable = true
+					v.AwaitableSend = group.send
 				case *Var:
 					v.Awaitable = true
 					v.AwaitableSend = group.send
@@ -66,14 +70,21 @@ func (groups callbackGroups) propagate() bool {
 // A normal closure can return a Send-erased future when every capture can be
 // copied into that future. Borrowed mutable captures and callback parameters
 // need the lending AsyncFn representation instead.
-func callbackCanSend(a *Arrow) bool {
-	if a.T.ReturnBorrow != nil {
+func callbackInputsCanSend(t *Function) bool {
+	if t.ReturnBorrow != nil || t.MemoryBorrow != nil {
 		return false
 	}
-	for _, param := range a.T.Params {
-		if param.Mode == "&" || param.Mode != "*" && !IsCloneable(param.Type) {
+	for _, param := range t.Params {
+		if param.Variadic || param.Mode == "&" || param.Mode != "*" && !IsCloneable(param.Type) {
 			return false
 		}
+	}
+	return true
+}
+
+func callbackCanSend(a *Arrow) bool {
+	if !callbackInputsCanSend(a.T) {
+		return false
 	}
 	for _, capture := range a.Captures {
 		if capture.Mode == "&" || !IsCloneable(capture.Value.Type()) {
@@ -94,18 +105,26 @@ func callbackFlows(p *Program) callbackGroups {
 	fixed := map[any]bool{}
 	var values []Expr
 	var invokes []*Invoke
-	base := func(f *Func) *Func {
-		for f.Origin != nil {
-			f = f.Origin
-		}
-		return f
-	}
 	isFunction := func(x Expr) bool { return x != nil && x.Type() != nil && x.Type().Kind() == KFunction }
 	bind := func(slot any, x Expr) {
 		if isFunction(x) {
 			used[x] = true
 			link(slot, x)
 		}
+	}
+	// One field declaration has a single representation across instances.
+	fieldSlot := func(owner Type, field *Field) *Field {
+		if st, ok := owner.(*Struct); ok && st.Base != nil {
+			pattern := st.Base.FieldByName(field.Name)
+			if pattern != nil {
+				link(field, pattern)
+				param := &Var{Type: field.Type, CallbackPattern: field.CallbackPattern}
+				if pattern.Type.Kind() != KFunction || param.NeedsCallbackAdapter() {
+					fixed[pattern] = true
+				}
+			}
+		}
+		return field
 	}
 	var scan func(*Block, *Func)
 	scan = func(body *Block, fn *Func) {
@@ -115,6 +134,8 @@ func callbackFlows(p *Program) callbackGroups {
 				switch x := x.(type) {
 				case *VarRef:
 					link(x, x.Var)
+				case *FieldRef:
+					link(x, fieldSlot(x.X.Type(), x.Field))
 				case *Clone:
 					// The Clone adapter uses the synchronous callable ABI. A
 					// suspending body drives its future through the usual bridge.
@@ -126,7 +147,7 @@ func callbackFlows(p *Program) callbackGroups {
 					bind(x, x.A)
 					bind(x, x.B)
 				case *Call:
-					f := base(x.Func)
+					f := FuncOrigin(x.Func)
 					link(x, f)
 					if f.Ret.Kind() != KFunction {
 						fixed[f] = true
@@ -141,6 +162,17 @@ func callbackFlows(p *Program) callbackGroups {
 				bind(n.Var, n.Value)
 			case *Assign:
 				bind(n.Var, n.Value)
+			case *StructLit:
+				for _, fv := range n.Fields {
+					if isFunction(fv.Value) {
+						bind(fieldSlot(n.Struct, fv.Field), fv.Value)
+					}
+				}
+			case *FieldAssign:
+				if isFunction(n.Value) {
+					used[n.Target] = true
+					bind(fieldSlot(n.Target.X.Type(), n.Target.Field), n.Value)
+				}
 			case *Arrow:
 				scan(n.Func.Body, nil)
 				return false
@@ -152,7 +184,7 @@ func callbackFlows(p *Program) callbackGroups {
 					bind(fn, n.Value)
 				}
 			case *Call:
-				f := base(n.Func)
+				f := FuncOrigin(n.Func)
 				for i, arg := range n.Args {
 					if i >= len(f.Params) || !isFunction(arg) {
 						continue
@@ -179,7 +211,7 @@ func callbackFlows(p *Program) callbackGroups {
 					}
 				}
 			case *FuncRef:
-				f := base(n.Func)
+				f := FuncOrigin(n.Func)
 				for _, v := range f.Params {
 					fixed[v] = true
 				}
@@ -260,16 +292,14 @@ func AwaitableValue(x Expr) bool {
 		return x.Awaitable
 	case *VarRef:
 		return x.Var.Awaitable
+	case *FieldRef:
+		return x.Field.Awaitable
 	case *Transfer:
 		return AwaitableValue(x.X)
 	case *Cond:
 		return AwaitableValue(x.A) || AwaitableValue(x.B)
 	case *Call:
-		f := x.Func
-		for f.Origin != nil {
-			f = f.Origin
-		}
-		return f.ReturnsAwaitable
+		return FuncOrigin(x.Func).ReturnsAwaitable
 	}
 	return false
 }

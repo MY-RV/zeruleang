@@ -73,26 +73,39 @@ func (e *emitter) awaitableParameters(params []*ir.Var, declarations []string) s
 }
 
 func (e *emitter) awaitableReference(x *ir.FuncRef) string {
-	var names, ps []string
+	var names, ps, copies []string
 	for _, p := range x.T.Params {
 		name := e.fresh("arg")
-		names = append(names, name)
 		ps = append(ps, name+": "+e.paramType(p))
+		if x.AwaitableSend && !x.RustCallback && ir.BorrowedInput(p) {
+			// The Send ABI moves owned inputs into a 'static future. Reborrow
+			// those copies at the named function's original signature.
+			param := &ir.Var{Name: name, Type: p.Type, Param: true}
+			input := &ir.Var{Name: e.fresh("input"), Type: p.Type}
+			copies = append(copies, "let "+input.Name+" = "+e.expr(&ir.VarRef{Var: param}, owned)+"; ")
+			name = e.argument(&ir.VarRef{Var: input}, p)
+		}
+		names = append(names, name)
 	}
 	call := "(" + e.functionTarget(x) + ")(" + strings.Join(names, ", ") + ")"
 	if ir.FuncWaits(x.Func) {
 		call += ".await"
 	}
 	call = e.adaptBorrowedResult(call, x.T.Ret, x.Func.ReturnBorrow, x.T.ReturnBorrow)
-	if x.RustCallback && x.AwaitableSend {
-		// A newly owned argument outlives this call. Rust validates Send and
-		// borrows of concrete parameter types when checking the native bound.
-		return "(::std::boxed::Box::new(move |" + e.awaitableParameters(x.T.Params, ps) + "| -> crate::zr_rt::ArrowFuture<'static, " + e.rustType(x.T.Ret, false) + "> { ::std::boxed::Box::pin(async move { " + call + " }) }) as " + e.awaitableBox(x.T, x.T.Mode, true, true) + ")"
+	if x.AwaitableSend {
+		return "(::std::boxed::Box::new(move |" + e.awaitableParameters(x.T.Params, ps) + "| -> crate::zr_rt::ArrowFuture<'static, " + e.rustType(x.T.Ret, false) + "> { " + strings.Join(copies, "") + "::std::boxed::Box::pin(async move { " + call + " }) }) as " + e.awaitableBox(x.T, x.T.Mode, true, true) + ")"
 	}
-	if x.AwaitableSend && len(x.T.Params) == 0 {
-		return "(::std::boxed::Box::new(move |(): ()| -> crate::zr_rt::ArrowFuture<'static, " + e.rustType(x.T.Ret, false) + "> { ::std::boxed::Box::pin(async move { " + call + " }) }) as " + e.awaitableBox(x.T, x.T.Mode, true, true) + ")"
+	params := e.awaitableParameters(x.T.Params, ps)
+	callback := "async move |" + params + "| { " + call + " }"
+	if x.T.ReturnBorrow != nil && len(x.Func.TypeArgs) == 0 {
+		// Incluso si el cuerpo siempre entrega un valor propio (Err), la
+		// firma borrada liga la vida de Ok a la de la entrada prestada.
+		name := e.fresh("callback")
+		params = callbackLifetime(params, "'cb")
+		ret := e.viewType(x.T.Ret, "'cb", true)
+		callback = "{ async fn " + name + "<'cb>(" + params + ") -> " + ret + " { " + call + " } " + name + " }"
 	}
-	return "(::std::boxed::Box::new(async move |" + e.awaitableParameters(x.T.Params, ps) + "| { " + call + " }) as " + e.awaitableBox(x.T, x.T.Mode, false, true) + ")"
+	return "(::std::boxed::Box::new(" + callback + ") as " + e.awaitableBox(x.T, x.T.Mode, false, true) + ")"
 }
 
 // Una fibra también puede suspenderse en una flecha cuyo futuro no es Send.

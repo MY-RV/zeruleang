@@ -1,0 +1,44 @@
+interface Fuente<T> { leer(): T }
+struct Lenta { n: i32 }
+struct Rapida { n: i32 }
+#[sglthrd]
+struct Local { s: text }
+Local.vista(): &text => this.s
+pausa() {
+  t := async { return 1 }
+  _, e := t.wait()
+  if e != nil { raise e }
+}
+Lenta.leer(): i32 { pausa(); return this.n }
+Rapida.leer(): i32 => this.n
+leer<T>(x: Fuente<T>): T => x.leer()
+sacar<T: Fuente<i32>>(x: T): i32 => x.leer()
+struct Limpieza { x: Fuente<i32> }
+Limpieza.[dispose]() { stdo.line(this.x.leer()) }
+struct Dentro {}
+Dentro.leer(): i32 {
+  local := Local { s: "interno" }
+  pausa()
+  stdo.line(local.s)
+  return 1
+}
+main() {
+  guardada: Fuente<i32> = Lenta { n: 1 }
+  key := Ref:new(1)
+  _ := lock key.read { stdo.line(guardada.leer()) } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { stdo.line(leer(Rapida { n: 2 })) } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { stdo.line(sacar(Rapida { n: 3 })) } // ERROR: dentro de lock nada puede esperar
+  _ := Limpieza { x: Rapida { n: 4 } } // ERROR: [dispose] no puede esperar
+  a := async { // ERROR: async no puede conservar vista durante leer()
+    local := Local { s: "vivo" }
+    vista := local.vista()
+    stdo.line(guardada.leer())
+    stdo.line(vista)
+  }
+  _ := a.wait()
+  b := async { // ERROR: async no puede conservar local durante pausa()
+    dentro: Fuente<i32> = Dentro {}
+    return dentro.leer()
+  }
+  _ := b.wait()
+}

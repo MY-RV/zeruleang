@@ -97,10 +97,10 @@ func (e *emitter) textUnitAt(code, index string, t ir.Type) string {
 func (e *emitter) textSlice(x *ir.Slice, c ctx) string {
 	lo, hi := "0usize", e.none
 	if x.Lo != nil {
-		lo = "(" + e.expr(x.Lo, natural) + ") as usize"
+		lo = e.sliceBound(x.Lo, x.Incl, false)
 	}
 	if x.Hi != nil {
-		hi = e.some + "((" + e.expr(x.Hi, natural) + ") as usize)"
+		hi = e.some + "(" + e.sliceBound(x.Hi, x.Incl, true) + ")"
 	}
 	if _, ok := x.Type().(*ir.TypeParam); ok {
 		code := "crate::" + e.textModule + "::Source::text_slice(" + e.textView(x.X) + ", " + lo + ", " + hi + ")"

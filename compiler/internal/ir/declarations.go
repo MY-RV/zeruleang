@@ -6,6 +6,8 @@ import (
 )
 
 type Program struct {
+	Dispatch   Dispatch
+	Stringable StringableUses
 	Error      *Interface
 	Interfaces []*Interface
 	Unions     []*Union

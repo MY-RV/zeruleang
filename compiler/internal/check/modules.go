@@ -25,7 +25,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 
 // CheckProgramWithPrelude revisa el preludio junto con los demás módulos.
 func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*ir.Program, []syntax.Error) {
-	prog := &ir.Program{}
+	prog := &ir.Program{Stringable: ir.StringableUses{}}
 	if len(files) == 0 {
 		return prog, nil
 	}
@@ -101,7 +101,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		c.integerList = integer
 		c.unionTypes = unionTypes
 		c.defaultHelpers = map[defaultHelperKey]*ir.Func{}
-		c.stringableUses = map[stringableUse]bool{}
+		c.stringableUses = prog.Stringable
 		c.aliases = map[string]*groupAlias{}
 		c.aliasActive = map[string]bool{}
 		c.slots = slots
@@ -863,11 +863,6 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	}
 	for _, file := range files {
 		c := cs[file]
-		for use := range c.stringableUses {
-			if ir.FuncWaits(use.method) {
-				c.errf(use.pos, "todavía no: [text] que espera mediante Stringable; usa el tipo concreto")
-			}
-		}
 		for _, fn := range c.module.Funcs {
 			if fn.Bridge != nil {
 				continue
@@ -878,19 +873,8 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			} else if fn.Waits && (fn.Protocol && fn.Name != "[call]" && fn.Name != "[text]" || fn.Name == "next" && fn.Owner != nil && !fn.ConditionalReceiver) {
 				c.errf(funcDecls[fn].Pos, "todavía no: este protocolo espera; espera primero en una función normal")
 			}
-			if fn.Waits && fn.Owner != nil {
-				for _, iface := range prog.Interfaces {
-					for _, methods := range iface.MethodSets {
-						for _, method := range methods {
-							for method.Origin != nil {
-								method = method.Origin
-							}
-							if method == fn {
-								c.errf(funcDecls[fn].Pos, "todavía no: métodos que esperan mediante interfaces; usa el tipo concreto sin interface")
-							}
-						}
-					}
-				}
+			if fn.Waits && prog.Dispatch[prog.Error.Methods[0]][fn] {
+				c.errf(funcDecls[fn].Pos, "todavía no: errmsg() que espera mediante Error; prepara el mensaje antes de crear el error")
 			}
 			ir.Walk(fn.Body, func(node any) bool {
 				switch value := node.(type) {
@@ -911,8 +895,6 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 								break
 							}
 						}
-					} else if !value.RustCallback && methodOrigin(value.Func).Waits {
-						c.errf(syntax.Pos{Line: value.Line, Col: value.Col}, "todavía no: valor de función que espera; llama la función por su nombre")
 					}
 				}
 				return true
@@ -980,7 +962,7 @@ func (c *checker) receiverMatches(fn *ir.Func, owner ir.Type) bool {
 	}
 	probe := *c
 	probe.headers, probe.errs = false, nil
-	probe.stringableUses = map[stringableUse]bool{}
+	probe.stringableUses = ir.StringableUses{}
 	probe.checkConstraints(fn.ReceiverParams, args, syntax.Pos{})
 	return len(probe.errs) == 0
 }

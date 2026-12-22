@@ -1,0 +1,14 @@
+#[sglthrd]
+struct Local { n: i32 }
+struct UsesLocal {}
+UsesLocal.[text](): text {
+  local := Local { n: 3 }
+  t := async { return 1 }
+  _ := t.wait()
+  return "{local.n}"
+}
+describe<T: Stringable>(x: T): text => "{x}"
+main() {
+  t := async describe(UsesLocal {}) // ERROR: async no puede conservar local durante wait()
+  _ := t.wait()
+}

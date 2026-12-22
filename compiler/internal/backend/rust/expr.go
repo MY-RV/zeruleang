@@ -101,10 +101,10 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		lo, hi := "", ""
 		if x.Lo != nil {
-			lo = "(" + e.expr(x.Lo, natural) + ") as usize"
+			lo = e.sliceBound(x.Lo, x.Incl, false)
 		}
 		if x.Hi != nil {
-			hi = "(" + e.expr(x.Hi, natural) + ") as usize"
+			hi = e.sliceBound(x.Hi, x.Incl, true)
 		}
 		code := "&(" + e.expr(x.X, view) + ")[" + lo + ".." + hi + "]"
 		if c == owned {
@@ -292,7 +292,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.Stringify:
 		kind := x.Method.Owner.Kind()
 		waits := ir.FuncWaits(x.Method)
-		if kind != ir.KInterface && kind != ir.KTypeParam && !waits {
+		if !waits && (stringableMethod(x.Method) || kind != ir.KInterface && kind != ir.KTypeParam) {
 			return e.printable(x.X)
 		}
 		if optional, ok := x.X.Type().(*ir.Optional); ok {
@@ -891,11 +891,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			code = "crate::zr_rt::checked_arrow(" + e.expr(e.checkedCallOrigin(), natural) + ", || " + code + ")"
 		}
 		if ir.FuncWaits(x.Func) {
-			if !e.async || e.generatorSink != "" && e.localFutures[baseFunc(x.Func)] {
-				code = e.blockOnCallback(code)
-			} else {
-				code = "::std::boxed::Box::pin(" + code + ").await"
-			}
+			code = e.awaitCall(x.Func, code)
 		}
 		if optionalReturnFlattens(x.Func) {
 			code = "(" + code + ").flatten()"

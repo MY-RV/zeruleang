@@ -382,11 +382,6 @@ type constraintCheck struct {
 	pos  syntax.Pos
 }
 
-type stringableUse struct {
-	method *ir.Func
-	pos    syntax.Pos
-}
-
 func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos) {
 	if c.headers {
 		c.pending = append(c.pending, constraintCheck{ps: ps, args: args, pos: p})
@@ -464,15 +459,6 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 					ok = ir.IsPrimitive(t) || t.Kind() == ir.KEnum || c.method(t, "[==]", false) != nil
 				case "Stringable":
 					ok = c.printable(t, p)
-					if f := c.textProtocol(t); f != nil {
-						if !c.safeProtocol(f, b.Name, p) {
-							continue
-						}
-						for f.Origin != nil {
-							f = f.Origin
-						}
-						c.stringableUses[stringableUse{method: f, pos: p}] = true
-					}
 				case "Iterator", "Iterable":
 					elem := c.iterElement(t, b.Name == "Iterable")
 					if elem == nil && b.Name == "Iterator" && c.invalidIteratorNext(t, p) {
@@ -483,6 +469,10 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 			}
 			if ok {
 				switch b.Name {
+				case "Stringable":
+					if f := c.textProtocol(t); c.safeProtocol(f, b.Name, p) {
+						c.recordStringable(tp, t, f)
+					}
 				case "Ordered":
 					if !c.safeProtocol(c.method(t, "[==]", false), b.Name, p) {
 						continue

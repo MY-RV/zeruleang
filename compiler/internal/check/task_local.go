@@ -540,7 +540,7 @@ func (s *threadBoundSources) callTargets(x *ir.Call, call *threadBoundCall, find
 	if threadBoundCallOnStack(x, call) {
 		return nil
 	}
-	fn := methodOrigin(x.Func)
+	fn := ir.FuncOrigin(x.Func)
 	if _, erased := fn.Owner.(*ir.Iterator); erased && fn.Body == nil && x.Receiver != nil {
 		return s.trace(x.Receiver, nil, nil, call, func(expr ir.Expr, origin *threadBoundCall) *threadBound {
 			boxed, ok := expr.(*ir.IteratorValue)
@@ -577,9 +577,18 @@ func (s *threadBoundSources) callTargets(x *ir.Call, call *threadBoundCall, find
 			return nil
 		}
 		t := boxed.X.Type()
-		methods := iface.MethodSets[t]
+		methods := boxed.Interface.MethodSets[t]
 		if st, ok := t.(*ir.Struct); ok && len(methods) == 0 && st.Base != nil {
-			methods = iface.MethodSets[st.Base]
+			methods = boxed.Interface.MethodSets[st.Base]
+			// Caja<i32> puede cumplir Fuente<i32> mediante el único
+			// impl de Caja<T> para Fuente<T>.
+			if len(methods) == 0 && iface.Base == nil {
+				for _, instance := range iface.Instances {
+					if methods = instance.MethodSets[st.Base]; len(methods) != 0 {
+						break
+					}
+				}
+			}
 		}
 		if index >= len(methods) || methods[index] == nil {
 			return nil

@@ -1,0 +1,69 @@
+package rust
+
+import "github.com/my-rv/zeruleang/internal/ir"
+
+// launch_task! admite futuros locales y las fibras no cambian de hilo.
+// Los productores de Yield y los callbacks con futuro Send sí lo exigen,
+// incluidas las llamadas que hacen las implementaciones seleccionadas.
+func (p *plan) planSendMethods() {
+	needs := false
+	for method := range p.program.Dispatch {
+		needs = needs || ir.FuncWaits(method)
+	}
+	if !needs {
+		return
+	}
+	p.sendMethods = map[*ir.Func]bool{}
+	var visit func(*ir.Func)
+	var scan func(*ir.Block, bool)
+	visit = func(f *ir.Func) {
+		f = ir.FuncOrigin(f)
+		if !ir.FuncWaits(f) || p.sendMethods[f] {
+			return
+		}
+		p.sendMethods[f] = true
+		if stringableMethod(f) && !p.sendText {
+			p.sendText = true
+			for other := range p.program.Dispatch {
+				if stringableMethod(other) {
+					visit(other)
+				}
+			}
+		}
+		for impl := range p.program.Dispatch[f] {
+			visit(impl)
+		}
+		scan(f.Body, true)
+	}
+	scan = func(body *ir.Block, send bool) {
+		ir.Walk(body, func(node any) bool {
+			switch x := node.(type) {
+			case *ir.Task:
+				scan(x.Body, false)
+				return false
+			case *ir.Generator:
+				scan(x.Body, true)
+				return false
+			case *ir.Arrow:
+				scan(x.Func.Body, x.AwaitableSend)
+				return false
+			case *ir.FuncRef:
+				if x.AwaitableSend || x.RustCallback {
+					visit(x.Func)
+				}
+			case *ir.Call:
+				if send {
+					visit(x.Func)
+				}
+			case *ir.Stringify:
+				if send {
+					visit(x.Method)
+				}
+			}
+			return true
+		})
+	}
+	for _, f := range p.program.Funcs {
+		scan(f.Body, false)
+	}
+}

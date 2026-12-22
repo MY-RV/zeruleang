@@ -28,6 +28,9 @@ func (e *plan) movableField(owner ir.Type, field *ir.Field) bool {
 
 func (e *emitter) fieldType(owner ir.Type, field *ir.Field) string {
 	typ := e.rustType(field.Type, false)
+	if f, ok := field.Type.(*ir.Function); ok && field.Awaitable {
+		typ = e.awaitableBox(f, f.Mode, field.AwaitableSend, false)
+	}
 	if e.movableField(owner, field) {
 		return "::std::option::Option<" + typ + ">"
 	}

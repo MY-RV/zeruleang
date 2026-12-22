@@ -62,9 +62,13 @@ func (e *TaskCombine) Type() Type { return e.T }
 // InferWaits computes the least effect fixed point; launching a task and creating
 // an arrow are boundaries, invoking an awaitable arrow is a suspension point.
 func InferWaits(p *Program) {
+	p.collectDispatch()
 	callbacks := callbackFlows(p)
 	for changed := true; changed; {
 		changed = callbacks.propagate()
+		if p.Dispatch.propagate(FuncWaits, func(f *Func) { f.Waits = true }) {
+			changed = true
+		}
 		for _, f := range p.Funcs {
 			if !f.Waits && Waits(f.Body) {
 				f.Waits = true
@@ -72,7 +76,7 @@ func InferWaits(p *Program) {
 			}
 		}
 	}
-	callbacks.markAtomicWaits()
+	callbacks.markAtomicWaits(p.Dispatch)
 	inferLockWaits(p)
 }
 
@@ -140,10 +144,8 @@ func inferLockWaits(p *Program) {
 }
 
 func FuncWaits(f *Func) bool {
-	if f.Origin != nil {
-		return FuncWaits(f.Origin)
-	}
-	return f.Waits || f.LockWait
+	f = FuncOrigin(f)
+	return f != nil && (f.Waits || f.LockWait)
 }
 func Waits(root any) bool {
 	return walkWaits(root, FuncWaits, nil)
@@ -153,12 +155,6 @@ func Waits(root any) bool {
 func BlockingWaits(p *Program) (map[*Func]bool, func(any) bool) {
 	blocking := map[*Func]bool{}
 	bindings := map[*Var][]Expr{}
-	baseFunc := func(f *Func) *Func {
-		for f != nil && f.Origin != nil {
-			f = f.Origin
-		}
-		return f
-	}
 	addBinding := func(v *Var, x Expr) {
 		if v != nil && v.Type != nil && v.Type.Kind() == KFunction && x != nil {
 			bindings[v] = append(bindings[v], x)
@@ -172,7 +168,7 @@ func BlockingWaits(p *Program) (map[*Func]bool, func(any) bool) {
 			case *Assign:
 				addBinding(x.Var, x.Value)
 			case *Call:
-				for i, param := range baseFunc(x.Func).Params {
+				for i, param := range FuncOrigin(x.Func).Params {
 					if i < len(x.Args) {
 						addBinding(param, x.Args[i])
 					}
@@ -181,26 +177,7 @@ func BlockingWaits(p *Program) (map[*Func]bool, func(any) bool) {
 			return true
 		})
 	}
-	calls := func(f *Func) bool {
-		f = baseFunc(f)
-		if f == nil {
-			return false
-		}
-		if iface, ok := f.Owner.(*Interface); ok {
-			for i, method := range iface.Methods {
-				if method.Name != f.Name {
-					continue
-				}
-				for _, methods := range iface.MethodSets {
-					if i < len(methods) && blocking[baseFunc(methods[i])] {
-						return true
-					}
-				}
-				break
-			}
-		}
-		return blocking[f]
-	}
+	calls := func(f *Func) bool { return blocking[FuncOrigin(f)] }
 	active := map[Expr]bool{}
 	var invokes func(Expr) bool
 	invokes = func(x Expr) bool {
@@ -232,7 +209,7 @@ func BlockingWaits(p *Program) (map[*Func]bool, func(any) bool) {
 			return invokes(x.A) || invokes(x.B)
 		case *Call:
 			waits := false
-			Walk(baseFunc(x.Func).Body, func(node any) bool {
+			Walk(FuncOrigin(x.Func).Body, func(node any) bool {
 				switch n := node.(type) {
 				case *Task, *Arrow, *Generator:
 					return false
@@ -248,7 +225,7 @@ func BlockingWaits(p *Program) (map[*Func]bool, func(any) bool) {
 		return false
 	}
 	for changed := true; changed; {
-		changed = false
+		changed = p.Dispatch.propagate(calls, func(f *Func) { blocking[f] = true })
 		for _, f := range p.Funcs {
 			if !blocking[f] && (f.Waits || walkWaits(f.Body, calls, invokes)) {
 				blocking[f] = true

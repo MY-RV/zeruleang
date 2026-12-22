@@ -1,0 +1,76 @@
+interface Fuente<T> {
+  leer(): T
+  &avanzar(n: i32)
+  *terminar(): T
+  nombre(otro: text): &text
+  fijo(): i32
+}
+struct Lenta { n: i32; titulo: text }
+struct Rapida { n: i32; titulo: text }
+struct Grupo { fuente: Fuente<i32> }
+pausa() {
+  t := async { return 1 }
+  _, err := t.wait()
+  if err != nil { raise err }
+}
+
+Lenta.leer(): i32 { pausa(); return this.n * 2 }
+&Lenta.avanzar(n: i32) { pausa(); this.n += n }
+*Lenta.terminar(): i32 { pausa(); return this.n }
+Lenta.nombre(otro: text): &text { pausa(); return this.titulo }
+Lenta.fijo(): i32 => 5
+
+Rapida.leer(): i32 => this.n
+&Rapida.avanzar(n: i32) { this.n += n }
+*Rapida.terminar(): i32 => this.n
+Rapida.nombre(otro: text): &text => this.titulo
+Rapida.fijo(): i32 => 9
+
+leer<T>(x: Fuente<T>): T => x.leer()
+subir(x: &Fuente<i32>) { x.avanzar(2) }
+terminar<T: Fuente<i32>>(x: *T): i32 => x.terminar()
+doble(x: Fuente<i32>): Result<i32> => checked({ depth: 1 }) x.leer()
+mostrar(x: Fuente<i32>) {
+  n := x.nombre("otro")
+  stdo.line(n)
+}
+main() {
+  lenta := Lenta { n: 2, titulo: "lenta" }
+  subir(lenta)
+  stdo.line(leer(lenta))
+  mostrar(lenta)
+  g := Grupo { fuente: Lenta { n: 3, titulo: "grupo" } }
+  stdo.line(g.fuente.leer())
+  fs: Fuente<i32>[] = [Lenta { n: 4, titulo: "a" }, Rapida { n: 9, titulo: "b" }]
+  for x in fs { stdo.line(x.leer()); mostrar(x) }
+  guardada: Fuente<i32> = Lenta { n: 7, titulo: "guardada" }
+  guardada.avanzar(1)
+  stdo.line(guardada.fijo())
+  stdo.line(guardada.terminar())
+  stdo.line(terminar(lenta))
+  _, err := doble(Lenta { n: 2000000000, titulo: "checked" })
+  stdo.line(err)
+  t := fiber local()
+  v, e := t.wait()
+  if e != nil { raise e }
+  stdo.line(v)
+  fn := enviar
+  stdo.line(fn())
+  cierre := Cierre { fuente: Lenta { n: 11, titulo: "cierre" } }
+  cierre.dispose()
+}
+
+#[sglthrd]
+struct Local { n: i32 }
+local(): i32 {
+  item := Local { n: 1 }
+  f: Fuente<i32> = Lenta { n: 6, titulo: "local" }
+  return f.leer() + item.n
+}
+enviar(): i32 {
+  f: Fuente<i32> = Lenta { n: 5, titulo: "callback" }
+  return f.leer()
+}
+
+struct Cierre { fuente: Fuente<i32> }
+Cierre.[dispose]() { stdo.line(this.fuente.leer()) }

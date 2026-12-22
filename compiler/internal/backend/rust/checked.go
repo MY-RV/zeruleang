@@ -85,6 +85,14 @@ func (p *plan) checkedTarget(f *ir.Func) {
 		p.checkedVariant(f)
 		return
 	}
+	if ir.FuncWaits(f) {
+		// La llamada devuelve el futuro antes de entrar al cuerpo. También
+		// / y % necesitan recibir el origen al comenzar el sondeo.
+		for impl := range p.program.Dispatch[ir.FuncOrigin(f)] {
+			p.checkedVariant(impl)
+		}
+		return
+	}
 	base := baseFunc(f)
 	iface := base.Owner.(*ir.Interface)
 	for i, method := range iface.Methods {

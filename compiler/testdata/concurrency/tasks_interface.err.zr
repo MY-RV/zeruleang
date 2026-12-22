@@ -1,6 +1,6 @@
 interface Readable { read(): i32 }
 struct Reader<T> { value: T }
-Reader<T>.read(): i32 { // ERROR: todavía no: métodos que esperan mediante interfaces
+Reader<T>.read(): i32 {
   t := async { return 1 }
   joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined
 }
@@ -8,6 +8,8 @@ show(value: Readable) { stdo.line(value.read()) }
 main() {
   r := Reader { value: 1 }
   show(r)
+  key := Ref:new(1)
+  _ := lock key.read { show(r) } // ERROR: dentro de lock nada puede esperar
   erased: Readable = r
   t := thread { return erased } // WARNING: tarea huérfana
 }

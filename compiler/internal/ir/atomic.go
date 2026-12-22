@@ -32,30 +32,49 @@ func (e *AtomicCall) Type() Type { return e.T }
 
 // Un callback que presta un atómico puede suspenderse aunque su futuro no
 // sea Send. Sigue las llamadas de ese grupo, sin entrar en tareas nuevas.
-func (groups callbackGroups) markAtomicWaits() {
+func (groups callbackGroups) markAtomicWaits(dispatch Dispatch) {
 	for changed := true; changed; {
 		changed = false
 		for _, group := range groups {
 			if !group.colored || group.send {
 				continue
 			}
+			seen := map[*Func]bool{}
+			waits := false
 			for _, arrow := range group.arrows {
-				if !hasAtomicWait(arrow.Func.Body, map[*Func]bool{}) {
-					continue
+				waits = waits || dispatch.hasAtomicWait(arrow.Func.Body, seen)
+			}
+			for _, ref := range group.refs {
+				waits = waits || dispatch.hasAtomicWait(FuncOrigin(ref.Func).Body, seen)
+			}
+			if !waits {
+				continue
+			}
+			for _, v := range group.values {
+				if call, ok := v.(*Invoke); ok && !call.AtomicWait {
+					call.AtomicWait = true
+					changed = true
 				}
-				for _, v := range group.values {
-					if call, ok := v.(*Invoke); ok && !call.AtomicWait {
-						call.AtomicWait = true
-						changed = true
-					}
-				}
-				break
 			}
 		}
 	}
 }
 
-func hasAtomicWait(body *Block, seen map[*Func]bool) bool {
+func (d Dispatch) hasAtomicWait(body *Block, seen map[*Func]bool) bool {
+	var follow func(*Func) bool
+	follow = func(f *Func) bool {
+		f = FuncOrigin(f)
+		if !f.Waits || seen[f] {
+			return false
+		}
+		seen[f] = true
+		for impl := range d[f] {
+			if follow(impl) {
+				return true
+			}
+		}
+		return d.hasAtomicWait(f.Body, seen)
+	}
 	found := false
 	Walk(body, func(node any) bool {
 		if found {
@@ -69,14 +88,9 @@ func hasAtomicWait(body *Block, seen map[*Func]bool) bool {
 		case *Invoke:
 			found = x.AtomicWait
 		case *Call:
-			f := x.Func
-			for f.Origin != nil {
-				f = f.Origin
-			}
-			if f.Waits && !seen[f] {
-				seen[f] = true
-				found = hasAtomicWait(f.Body, seen)
-			}
+			found = follow(x.Func)
+		case *Stringify:
+			found = follow(x.Method)
 		}
 		return !found
 	})

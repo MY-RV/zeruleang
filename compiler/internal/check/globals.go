@@ -106,13 +106,7 @@ func (s *threadBoundSources) sharedGlobals(p *ir.Program) map[*ir.Var]bool {
 		}
 		switch x := expr.(type) {
 		case *ir.Call:
-			if target := s.genericTaskMethod(x, call); target != nil {
-				frame := threadBoundFrame(target, x.Receiver, x.Args, call)
-				frame.site = x
-				add(target, frame)
-			} else {
-				s.callTargets(x, call, add)
-			}
+			s.dispatchTargets(x, call, add)
 		case *ir.Invoke:
 			s.invokeTargets(x, call, add)
 		}
@@ -160,7 +154,11 @@ func (s *threadBoundSources) sharedGlobals(p *ir.Program) map[*ir.Var]bool {
 					return nil
 				})
 			case *ir.Stringify:
-				visit(x.Method, nil)
+				if ir.FuncWaits(x.Method) {
+					follow(&ir.Call{Func: x.Method, Receiver: x.X}, call)
+				} else if tp, ok := x.Method.Owner.(*ir.TypeParam); !ok || tp.StringMethod != x.Method {
+					visit(x.Method, nil)
+				}
 			case *ir.Binary:
 				visit(x.Protocol, nil)
 			case *ir.FieldAssign:

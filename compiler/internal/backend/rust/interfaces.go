@@ -26,8 +26,16 @@ func interfaceReceiver(f *ir.Func) string {
 }
 
 func (e *emitter) interfaceSignature(f *ir.Func, args []string) (string, string) {
+	generic, ret := e.interfaceResult(f, args)
+	if ir.FuncWaits(f) {
+		return e.waitingSignature(f, args, generic, ret)
+	}
+	return generic, ret
+}
+
+func (e *emitter) interfaceResult(f *ir.Func, args []string) (string, string) {
 	if f.ReturnBorrow != nil {
-		ret, generic := e.viewSignature(f, args, "")
+		ret, generic := e.viewSignature(f, args, "", ir.FuncWaits(f))
 		if projectedGenericResult(f) {
 			typ := e.rustType(f.Ret, false)
 			ret = " -> ::std::result::Result<&" + viewLifetime(f.ReturnBorrow, f.ReturnBorrow) + " " + typ + ", " + typ + ">"
@@ -163,23 +171,8 @@ func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 		if got.Extension {
 			ownerName = e.extensionPath(got)
 		}
-		callee := ownerName + "::" + e.funcName(got)
-		call := callee + "(" + strings.Join(values, ", ") + ")"
-		if clone := e.checkedClones[baseFunc(got)]; clone != nil {
-			call = e.checkedDispatch("crate::zr_rt::arrow_origin()", call, ownerName+"::"+e.funcName(clone), values, false)
-		}
-		borrow := got.ReturnBorrow
-		if borrow != nil {
-			if projectedGenericResult(want) {
-				if !projectedGenericResult(got) {
-					call = e.adaptBorrowedResult(call, got.Ret, borrow, nil)
-					borrow = nil
-				}
-			} else {
-				call = e.concreteReturnView(call, got)
-			}
-		}
-		e.line("fn %s(%s)%s { %s }", e.funcName(want)+generic, strings.Join(args, ", "), ret, e.adaptBorrowedResult(call, got.Ret, borrow, want.ReturnBorrow))
+		call := e.interfaceCall(want, got, ownerName, values)
+		e.line("fn %s(%s)%s { %s }", e.funcName(want)+generic, strings.Join(args, ", "), ret, call)
 	}
 	e.ind--
 	e.line("}")

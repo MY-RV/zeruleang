@@ -1,0 +1,8 @@
+struct Failure: Error {}
+pub Failure.errmsg(): text { // ERROR: todavía no: errmsg() que espera mediante Error
+  t := async { return 1 }
+  _, e := t.wait()
+  if e != nil { raise e }
+  return "falló"
+}
+main() { raise Failure {} }

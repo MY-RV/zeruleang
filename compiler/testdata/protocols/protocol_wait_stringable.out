@@ -1,0 +1,14 @@
+worker A
+direct worker A
+(worker A)
+worker A
+(plain)
+plain
+(42)
+42
+(vista)
+77
+(worker opt)
+(nil)
+worker B
+some worker C

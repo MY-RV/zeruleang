@@ -1,0 +1,9 @@
+main() {
+  xs := [1, 2]
+  xs[0..=1].push(3) // ERROR: es una vista
+  xs[0..=0][0] = 1 // ERROR: es una vista
+  s := "abc"
+  stdo.line(s[0..=-1]) // ERROR: un índice no puede ser negativo
+  stdo.line(s[false..=1]) // ERROR: el índice debe ser entero
+  stdo.line(xs[0..=1.5].len()) // ERROR: el índice debe ser entero
+}

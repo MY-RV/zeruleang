@@ -410,13 +410,7 @@ func (a *affinityScan) called(node any, frame *threadBoundCall) string {
 	switch x := node.(type) {
 	case *ir.Call:
 		name = x.Func.Name + "()"
-		if fn := a.sources.genericTaskMethod(x, frame); fn != nil {
-			call := threadBoundFrame(fn, x.Receiver, x.Args, frame)
-			call.site = x
-			add(fn, call)
-		} else {
-			a.sources.callTargets(x, frame, add)
-		}
+		a.sources.dispatchTargets(x, frame, add)
 	case *ir.Invoke:
 		name = "la llamada a la función guardada"
 		a.sources.invokeTargets(x, frame, add)
@@ -437,6 +431,9 @@ func (a *affinityScan) called(node any, frame *threadBoundCall) string {
 			return ""
 		}
 		name = "[text]()"
+		if ir.FuncWaits(x.Method) {
+			return a.called(&ir.Call{Func: x.Method, Receiver: x.X}, frame)
+		}
 		add(methodOrigin(x.Method), frame)
 	default:
 		return ""

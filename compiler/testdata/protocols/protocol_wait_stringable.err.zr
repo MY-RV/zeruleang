@@ -8,5 +8,12 @@ Worker.[text](): text {
 describe<T: Stringable>(value: T): text => "{value}"
 
 main() {
-  stdo.line(describe(Worker {})) // ERROR: [text] que espera mediante Stringable
+  key := Ref:new(1)
+  _ := lock key.read { stdo.line(describe(Worker {})) } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { print(Worker {}) } // ERROR: dentro de lock nada puede esperar
+  _ := Cleanup {} // ERROR: [dispose] no puede esperar
 }
+
+print<T: Stringable>(x: T) { stdo.line(x) }
+struct Cleanup {}
+Cleanup.[dispose]() { print(Worker {}) }

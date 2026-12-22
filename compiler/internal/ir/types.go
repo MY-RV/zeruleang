@@ -229,6 +229,8 @@ type Struct struct {
 }
 
 type Field struct {
+	Awaitable       bool
+	AwaitableSend   bool
 	CallbackPattern *Function
 	Vis             string
 	Name            string
@@ -339,9 +341,10 @@ func (t *Enum) Case(name string) *EnumCase {
 
 // TypeParam conserva un contrato mínimo independiente de las interfaces declaradas.
 type TypeParam struct {
-	Name        string
-	Numeric     bool
-	Constraints []Constraint
+	StringMethod *Func // [text] del límite Stringable
+	Name         string
+	Numeric      bool
+	Constraints  []Constraint
 }
 type Constraint struct {
 	Interface *Interface

@@ -1,0 +1,40 @@
+struct Worker { value: text }
+Worker.[text](): text {
+  t := async { return 1 }
+  _, err := t.wait()
+  if err != nil { raise err }
+  return "worker {this.value}"
+}
+struct Plain {}
+Plain.[text](): text => "plain"
+interface Textual { [text](): text }
+
+describe<T: Stringable>(x: T): text => "({x})"
+forward<U: Stringable>(x: U) { stdo.line(describe(x)); stdo.line(x) }
+plain<T: Stringable>(x: T) { stdo.line(x) }
+main() {
+  w := Worker { value: "A" }
+  stdo.line(w)
+  stdo.line("direct {w}")
+  forward(w)
+  forward(Plain {})
+  forward(42)
+  stdo.line(describe(Caption { value: "vista" }))
+  plain(77)
+  opt: Worker? = Worker { value: "opt" }
+  stdo.line(describe(opt))
+  absent: Worker? = nil
+  stdo.line(describe(absent))
+  erased: Textual = Worker { value: "B" }
+  stdo.line(erased)
+  maybe: Textual? = Worker { value: "C" }
+  stdo.line("some {maybe}")
+}
+
+struct Caption { value: text }
+Caption.[text](): text {
+  t := async { return 1 }
+  _, e := t.wait()
+  if e != nil { raise e }
+  return this.value[..]
+}

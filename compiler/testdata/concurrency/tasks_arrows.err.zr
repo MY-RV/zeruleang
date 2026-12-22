@@ -4,7 +4,9 @@ borrowed(value: text) {
  t.wait() // WARNING: se ignora un Result
 }
 main() {
- f := waited // ERROR: todavía no: valor de función que espera
+ f := waited
+ r := Ref:new(0)
+ _ := lock r.read { stdo.line(f()) } // ERROR: dentro de lock nada puede esperar
 }
 
 borrowedClosure(value: text) {

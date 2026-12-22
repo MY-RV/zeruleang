@@ -214,11 +214,7 @@ func (c *checker) slice(x ir.Expr, r *syntax.RangeExpr) ir.Expr {
 		c.errf(r.Pos, "solo se recortan text o arrays")
 		return bad
 	}
-	if r.Incl {
-		c.errf(r.Pos, "todavía no: recorte inclusivo; usa a..b")
-		return bad
-	}
-	out := &ir.Slice{X: x, Pos: ir.SourcePos{Line: r.Pos.Line, Col: r.Pos.Col}}
+	out := &ir.Slice{X: x, Incl: r.Incl, Pos: ir.SourcePos{Line: r.Pos.Line, Col: r.Pos.Col}}
 	if a, ok := x.Type().(*ir.Array); ok && a.Len != nil {
 		out.T = ir.ArrayOf(a.Elem)
 	}

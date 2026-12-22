@@ -506,6 +506,7 @@ func (e *Coalesce) Type() Type { return e.T }
 // Slice is a read-only view of the source. Missing bounds mean its start/end.
 type Slice struct {
 	X, Lo, Hi Expr
+	Incl      bool
 	Pos       SourcePos
 	T         Type
 }

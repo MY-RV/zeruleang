@@ -1,0 +1,29 @@
+main() {
+  xs := [10, 20, 30, 40]
+  a := 1u8
+  b := 2i128
+  part := xs[a..=b]
+  stdo.line("{part.len()} {part[0]} {part[1]}")
+  fixed: i32[3] = [4, 5, 6]
+  stdo.line("{fixed[..=1].len()} {fixed[2..=2][0]}")
+  s := "año😀"
+  wide: utf16 = "año😀"
+  runes: utf32 = "año😀"
+  stdo.line(s[1..=2])
+  stdo.line(wide[3..=4])
+  stdo.line(runes[..=2])
+  { stdo.line(s[1..=1]) } rescue { stdo.line("utf8") }
+  { stdo.line(wide[3..=3]) } rescue { stdo.line("utf16") }
+  { stdo.line(xs[0..=255u8].len()) } rescue { stdo.line("u8") }
+  { stdo.line(xs[0..=18446744073709551615u64].len()) } rescue { stdo.line("u64") }
+  { stdo.line(s[0..=340282366920938463463374607431768211455u128]) } rescue { stdo.line("u128") }
+  { stdo.line(xs[0..=18446744073709551616u128].len()) } rescue { stdo.line("grande") }
+  large := Array<i32>:new({ len: 256, fill: 1 })
+  stdo.line(large[0..=255u8].len())
+  stdo.line(large[0..=255u16].len())
+  neg := -1
+  { stdo.line(xs[0..=neg].len()) } rescue { stdo.line("negativo") }
+  n := 255u8
+  _, err := checked { return xs[0..=(n + 1)].len() }
+  stdo.line(err)
+}

@@ -293,7 +293,7 @@ func (e *emitter) mixedView(code string, t ir.Type, c ctx, local bool) string {
 	return "(match " + target + " { Ok(" + borrowed + ") => " + borrowedResult + ", Err(" + value + ") => " + valueResult + " })"
 }
 
-func (e *emitter) viewSignature(f *ir.Func, params []string, generic string) (string, string) {
+func (e *emitter) viewSignature(f *ir.Func, params []string, generic string, future bool) (string, string) {
 	borrow := f.ReturnBorrow
 	// A space may return individual fields with different, overlapping sets
 	// of origins. Each input must outlive every field that might borrow it.
@@ -314,6 +314,9 @@ func (e *emitter) viewSignature(f *ir.Func, params []string, generic string) (st
 	for _, source := range borrow.Sources {
 		lifetime := viewLifetime(&ir.BorrowResult{Sources: []int{source}}, borrow)
 		declaration := lifetime
+		if future {
+			bounds[source] = append(bounds[source], "'fut")
+		}
 		if len(bounds[source]) > 0 {
 			declaration += ": " + strings.Join(bounds[source], " + ")
 		}

@@ -66,7 +66,7 @@ type checker struct {
 	taskPositions      map[ir.Expr]syntax.Pos
 	taskReturns        map[*ir.Func][]ir.Expr
 	blockTasks         map[ir.Expr][]ir.Expr
-	stringableUses     map[stringableUse]bool
+	stringableUses     ir.StringableUses
 	waitedTaskParams   map[*ir.Func]map[int]bool
 	taskEffectsChanged bool
 	defaultHelpers     map[defaultHelperKey]*ir.Func
