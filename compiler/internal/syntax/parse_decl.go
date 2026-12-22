@@ -214,13 +214,20 @@ func (ps *parser) structFields() []*FieldDecl {
 		fields = append(fields, f)
 		if ps.at(COMMA) {
 			ps.next()
-		} else if !ps.at(NEWLINE) && !ps.at(RBRACE) {
+		} else if !ps.at(NEWLINE) && !ps.at(RBRACE) && !ps.afterTypeArgs() {
 			ps.fail(ps.tok().Pos, "separa los campos con fin de línea o ;")
 		}
 		ps.skipNewlines()
 	}
 	ps.expect(RBRACE)
 	return fields
+}
+
+// Un > a fin de línea puede ser una comparación que sigue abajo, así que el
+// lexer no cierra ahí. Al terminar un tipo como Ref<T>, el salto sí separa.
+func (ps *parser) afterTypeArgs() bool {
+	last := ps.toks[ps.p-1]
+	return last.Kind == GTR && last.Pos.Line < ps.tok().Pos.Line
 }
 
 // afterNewlines: ¿el siguiente token después de fines de línea es k?

@@ -1,0 +1,17 @@
+struct Dato { n: i32 }
+struct Par<T> { a: T; b: T }
+struct Todo {
+  caja: Ref<Dato>
+  par: Par<Par<i32>> // un comentario
+  alias: Par<i32>
+  otro!: Par<i32>
+
+  n: i32
+}
+main() {
+  par: Par<Par<i32>> = Par { a: Par { a: 1, b: 2 }, b: Par { a: 3, b: 4 } }
+  t := Todo { caja: ref Dato { n: 5 }, par: par, alias: Par { a: 6, b: 7 }, otro: Par { a: 8, b: 9 }, n: 10 }
+  err := lock t.caja.read { stdo.line(t.caja.read.v.n) }
+  if err != nil { raise err }
+  stdo.line("{t.par.b.a} {t.alias.b} {t.otro.a} {t.n}")
+}
