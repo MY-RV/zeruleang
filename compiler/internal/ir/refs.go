@@ -2,7 +2,7 @@ package ir
 
 func (b *Binary) HandleComparison() bool {
 	switch b.Op {
-	case "==", "!=", "===":
+	case "==", "!=":
 		return IsHandleType(b.X.Type()) && IsHandleType(b.Y.Type())
 	}
 	return false

@@ -1,0 +1,10 @@
+enum Nota {
+  puntos: i32
+  aprueba: bool
+  A = { puntos: 4, aprueba: true }
+  F = { puntos: 4, aprueba: false }
+}
+main() {
+  caso, err := Nota:fromValue(Nota.F())
+  if err == nil { stdo.line(caso) }
+}

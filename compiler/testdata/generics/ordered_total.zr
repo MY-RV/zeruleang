@@ -1,0 +1,11 @@
+type LetrasOTexto = rune | text
+
+menor<T: Ordered>(a: T, b: T): bool => a < b
+menorDeLista<T: LetrasOTexto>(a: T, b: T): bool => menor(a, b)
+
+main() {
+  stdo.line(menor('a', 'b'))
+  stdo.line(menor(3, 2))
+  stdo.line(menorDeLista('a', 'b'))
+  stdo.line(menorDeLista("abeja", "barco"))
+}

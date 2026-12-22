@@ -74,8 +74,8 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		if u, ok := optional.Elem.(*ir.Union); ok {
 			t = u
 		}
-	} else if t != ir.Invalid && t.Kind() != ir.KEnum && t.Kind() != ir.KUnion && !ir.IsNumeric(t) && t != ir.String && t != ir.Bool {
-		c.errf(s.Subject.ExprPos(), "match necesita un enum, unión, opcional, número, text o bool; llegó %s", t)
+	} else if t != ir.Invalid && t.Kind() != ir.KEnum && t.Kind() != ir.KUnion && !ir.IsNumeric(t) && t != ir.String && t != ir.Bool && t != ir.Rune {
+		c.errf(s.Subject.ExprPos(), "match necesita un enum, unión, opcional, número, text, bool o rune; llegó %s", t)
 	}
 	before := c.st.copy()
 	var failed *flowState

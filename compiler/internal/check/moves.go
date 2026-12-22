@@ -289,6 +289,12 @@ func (c *checker) consumePart(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Ex
 	return c.consumeMemory(x, to, p)
 }
 func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
+	if result, ok := x.(*ir.ResultValue); ok {
+		if result.X != nil {
+			result.X = c.consumePart(result.X, to, p)
+		}
+		return result
+	}
 	if containsActive(x.Type()) && to.kind != moveDestructure {
 		if m, ok := x.(*ir.ManualLock); ok && to.kind == moveReturn && c.fn.Name == "[lock]" {
 			c.checkLockReturn(m, p)

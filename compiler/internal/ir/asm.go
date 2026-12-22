@@ -4,6 +4,18 @@ type AsmArch struct{ Enum *Enum }
 
 func (e *AsmArch) Type() Type { return e.Enum }
 
+// IsTargetArch reports an Asm:arch() value known at compile time.
+func IsTargetArch(e Expr) bool {
+	switch e := e.(type) {
+	case *AsmArch:
+		return true
+	case *VarRef:
+		return e.Var.TargetArch
+	default:
+		return false
+	}
+}
+
 type AsmHas struct {
 	Feature string
 	Aarch64 bool

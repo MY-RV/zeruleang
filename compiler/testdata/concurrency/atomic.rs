@@ -18,7 +18,7 @@ struct Contador {
     valor: ::zrrt::atomic::Atomic<u8>,
 }
 
-fn sumar<T: ::std::clone::Clone + 'static + ::zrrt::atomic::Integer + crate::ZrTypeListInteger + ::std::cmp::PartialOrd + ::std::cmp::PartialEq + ::std::fmt::Display>(a: &::zrrt::atomic::Atomic<T>, n: &T) -> T {
+fn sumar<T: ::std::clone::Clone + 'static + ::zrrt::atomic::Integer + crate::ZrTypeListInteger + ::std::cmp::Ord + ::std::cmp::PartialEq + ::std::fmt::Display>(a: &::zrrt::atomic::Atomic<T>, n: &T) -> T {
     return (a).add((*n).clone(), ::std::sync::atomic::Ordering::Relaxed);
 }
 

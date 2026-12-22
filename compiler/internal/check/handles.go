@@ -10,12 +10,7 @@ func (c *checker) handleComparison(op string, x, y ir.Expr, p syntax.Pos) ir.Exp
 	if left == "" && right == "" {
 		return nil
 	}
-	if op == "===" {
-		if x.Type() != y.Type() {
-			c.errf(p, "=== necesita manijas del mismo tipo; llegaron %s y %s", x.Type(), y.Type())
-			return bad
-		}
-	} else if !compatibleHandleBoxes(x.Type(), y.Type(), left, right) {
+	if !compatibleHandleBoxes(x.Type(), y.Type(), left, right) {
 		c.errf(p, "no se comparan %s y %s con %s", x.Type(), y.Type(), op)
 		return bad
 	}

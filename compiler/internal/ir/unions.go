@@ -86,7 +86,7 @@ func TypeListSupports(members []Type, name string) bool {
 	for _, t := range members {
 		switch name {
 		case "Ordered":
-			if !IsNumeric(t) && t != String {
+			if !IsBuiltinOrdered(t) {
 				return false
 			}
 		case "Equatable", "Stringable":

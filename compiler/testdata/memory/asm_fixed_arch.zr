@@ -1,0 +1,14 @@
+import { Asm } from "zr:asm"
+
+main() {
+  arquitectura! := Asm:arch()
+  destino!: Asm = arquitectura
+  unsafe({ level: "unstructured" }) {
+    match destino {
+      Arm64 => Asm:exec("nop", { clobbers: ["x0"] })
+      X64 => Asm:exec("nop", { clobbers: ["rax"] })
+      else => {}
+    }
+  }
+  stdo.line("listo")
+}

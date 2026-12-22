@@ -43,9 +43,9 @@ func (targets asmTargets) cfg() string {
 	return "any(" + strings.Join(conditions, ", ") + ")"
 }
 
-// Un match directo selecciona la rama antes de que Rust expanda asm!.
+// El destino se conoce antes de que Rust expanda asm!, incluso bajo un nombre fijo.
 func asmBranches(x *ir.Switch) map[*ir.SwitchBranch]asmTargets {
-	if _, ok := x.Subject.(*ir.AsmArch); !ok {
+	if !ir.IsTargetArch(x.Subject) {
 		return nil
 	}
 	targets := make(map[*ir.SwitchBranch]asmTargets, len(x.Branches))

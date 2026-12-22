@@ -601,10 +601,10 @@ async fn zr_main() {
     println!("{}", (otro).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let k: ::zrrt::refs::IRef<i32> = ::zrrt::refs::IRef::__zr_new(3);
     let alias = llave(&k);
-    println!("{}", ::zrrt::refs::__zr_same_handle::<::zrrt::refs::IRef<i32>>(&(alias), &(k)));
+    println!("{}", ::std::ptr::eq(::std::ptr::from_ref(&*(alias)).cast::<()>(), ::std::ptr::from_ref(&(k)).cast::<()>()));
     let otra: ::zrrt::refs::IRef<i32> = ::zrrt::refs::IRef::__zr_new(4);
     let elegida: ::zrrt::refs::IRef<i32> = ambigua(&(::std::boxed::Box::new(|a: &::zrrt::refs::IRef<i32>, b: &::zrrt::refs::IRef<i32>| <::zrrt::refs::IRef<i32> as ::std::clone::Clone>::clone(&(b)))), &k, &otra);
-    println!("{} {}", ((elegida).__zr_read()).__zr_same_box((otra).__zr_read()), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::IRef<i32>>(&(elegida), &(otra)));
+    println!("{} {}", ((elegida).__zr_read()).__zr_same_box((otra).__zr_read()), ::std::ptr::eq(::std::ptr::from_ref(&(elegida)).cast::<()>(), ::std::ptr::from_ref(&(otra)).cast::<()>()));
     let copia: ::zrrt::refs::IRef<i32> = <::zrrt::refs::IRef<i32> as ::std::clone::Clone>::clone(&(llave(&::zrrt::refs::IRef::__zr_new(9))));
     println!("{}", (*(copia).__zr_get()) == 9);
 }

@@ -18,10 +18,6 @@ func (e *emitter) handleNew(x *ir.HandleNew) string {
 }
 
 func (e *emitter) handleComparison(x *ir.Binary) string {
-	if x.Op == "===" {
-		typ := e.rustType(x.X.Type(), false)
-		return "::zrrt::refs::__zr_same_handle::<" + typ + ">(" + e.handleBorrow(x.X) + ", " + e.handleBorrow(x.Y) + ")"
-	}
 	left, right := e.handleReadPort(x.X), e.handleReadPort(x.Y)
 	code := "(" + left + ").__zr_same_box(" + right + ")"
 	if x.Op == "!=" {

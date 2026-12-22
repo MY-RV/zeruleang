@@ -87,7 +87,7 @@ impl Impar {
     }
 }
 
-impl<T: ::std::clone::Clone + 'static + crate::ZrTypeListInteger + ::std::cmp::PartialOrd + ::std::cmp::PartialEq + ::std::fmt::Display> Caja<T> {
+impl<T: ::std::clone::Clone + 'static + crate::ZrTypeListInteger + ::std::cmp::Ord + ::std::cmp::PartialEq + ::std::fmt::Display> Caja<T> {
     fn doble(&self) -> (T, T) {
         return (f::<T>(&(self.v)), f::<T>(&(self.v)));
     }
@@ -105,7 +105,7 @@ impl Caja<bool> {
     }
 }
 
-fn f<T: ::std::clone::Clone + 'static + crate::ZrTypeListInteger + ::std::cmp::PartialOrd + ::std::cmp::PartialEq + ::std::fmt::Display>(x: &T) -> T {
+fn f<T: ::std::clone::Clone + 'static + crate::ZrTypeListInteger + ::std::cmp::Ord + ::std::cmp::PartialEq + ::std::fmt::Display>(x: &T) -> T {
     return x.__zr_list_min(x);
 }
 
@@ -113,7 +113,7 @@ fn codigo<T: ::std::clone::Clone + 'static + crate::ZrTypeListParidad>(x: &T) ->
     return x.__zr_list_codigo();
 }
 
-fn duplicar<T: ::std::clone::Clone + 'static + crate::ZrTypeListInteger + crate::ZrTypeListCorto + ::std::cmp::PartialOrd + ::std::cmp::PartialEq + ::std::fmt::Display>(caja: &Caja<T>) -> (T, T) {
+fn duplicar<T: ::std::clone::Clone + 'static + crate::ZrTypeListInteger + crate::ZrTypeListCorto + ::std::cmp::Ord + ::std::cmp::PartialEq + ::std::fmt::Display>(caja: &Caja<T>) -> (T, T) {
     return caja.doble();
 }
 

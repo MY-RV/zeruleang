@@ -51,6 +51,17 @@ func (e *emitter) popValue(option, method, empty string) string {
 	return option + ".expect(" + quote(empty+": usa "+tryMethod+"()") + ")"
 }
 
+func (e *emitter) resultValue(x *ir.ResultValue, c ctx) string {
+	ctor, value := "Ok", "()"
+	if x.Failed {
+		ctor = "Err"
+	}
+	if x.X != nil {
+		value = e.expr(x.X, owned)
+	}
+	return e.valueAdapt("::std::result::Result::"+ctor+"("+value+")", x.T, c)
+}
+
 func (e *emitter) openResult(x *ir.ResultOpen, c ctx) string {
 	input := e.expr(x.X, owned)
 	t, pair := x.T.(*ir.Tuple)

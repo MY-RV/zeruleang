@@ -133,7 +133,7 @@ func (c *checker) checkArrow(e *syntax.Arrow, want ir.Type, inner *checker, own 
 		fn.Ret = ir.Void
 		fn.Body = &ir.Block{Stmts: []ir.Stmt{print}}
 	} else if e.Value != nil {
-		x := inner.ownedExpr(e.Value, fn.Ret)
+		x := inner.ownedReturnExpr(e.Value, fn.Ret)
 		if fn.Ret == ir.Invalid {
 			fn.Ret = x.Type()
 		}

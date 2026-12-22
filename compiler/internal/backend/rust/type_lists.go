@@ -43,7 +43,7 @@ func (e *emitter) typeListBounds(p *ir.TypeParam) []string {
 	// Keep the ABI of a type parameter and add only the concrete capabilities
 	// guaranteed by every member.
 	for _, capability := range []struct{ name, trait string }{
-		{"Ordered", "::std::cmp::PartialOrd"},
+		{"Ordered", "::std::cmp::Ord"},
 		{"Equatable", "::std::cmp::PartialEq"},
 		{"Stringable", "::std::fmt::Display"},
 	} {

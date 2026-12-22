@@ -65,30 +65,69 @@ mod zr_rt {
         else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
         else { message.to_string() }
     }
-    #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+    #[repr(packed(8))]
     pub(super) struct Time(i128);
     impl Time {
         pub(super) fn new(ticks: i128) -> Self { Self(ticks) }
         pub(super) fn ticks(&self) -> i128 { self.0 }
     }
-    #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+    impl Clone for Time {
+        fn clone(&self) -> Self { Self::new(self.ticks()) }
+    }
+    impl PartialEq for Time {
+        fn eq(&self, other: &Self) -> bool { self.ticks() == other.ticks() }
+    }
+    impl Eq for Time {}
+    impl PartialOrd for Time {
+        fn partial_cmp(&self, other: &Self) -> Option<::std::cmp::Ordering> { Some(self.cmp(other)) }
+    }
+    impl Ord for Time {
+        fn cmp(&self, other: &Self) -> ::std::cmp::Ordering { self.ticks().cmp(&other.ticks()) }
+    }
+    #[repr(packed(8))]
     pub(super) struct Instant(i128);
     impl Instant {
         pub(super) fn new(ticks: i128) -> Self { Self(ticks) }
         pub(super) fn ticks(&self) -> i128 { self.0 }
     }
-    #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+    impl Clone for Instant {
+        fn clone(&self) -> Self { Self::new(self.ticks()) }
+    }
+    impl PartialEq for Instant {
+        fn eq(&self, other: &Self) -> bool { self.ticks() == other.ticks() }
+    }
+    impl Eq for Instant {}
+    impl PartialOrd for Instant {
+        fn partial_cmp(&self, other: &Self) -> Option<::std::cmp::Ordering> { Some(self.cmp(other)) }
+    }
+    impl Ord for Instant {
+        fn cmp(&self, other: &Self) -> ::std::cmp::Ordering { self.ticks().cmp(&other.ticks()) }
+    }
+    #[repr(packed(8))]
     pub(super) struct DateTime(i128);
     impl DateTime {
         pub(super) fn new(ticks: i128) -> Self { Self(ticks) }
         pub(super) fn ticks(&self) -> i128 { self.0 }
+    }
+    impl Clone for DateTime {
+        fn clone(&self) -> Self { Self::new(self.ticks()) }
+    }
+    impl PartialEq for DateTime {
+        fn eq(&self, other: &Self) -> bool { self.ticks() == other.ticks() }
+    }
+    impl Eq for DateTime {}
+    impl PartialOrd for DateTime {
+        fn partial_cmp(&self, other: &Self) -> Option<::std::cmp::Ordering> { Some(self.cmp(other)) }
+    }
+    impl Ord for DateTime {
+        fn cmp(&self, other: &Self) -> ::std::cmp::Ordering { self.ticks().cmp(&other.ticks()) }
     }
     fn sleep_step(nanos: u128) -> ::std::time::Duration {
         // Bound individual OS waits while preserving the full i128 delay.
         ::std::time::Duration::from_nanos(nanos.min(86_400_000_000_000) as u64)
     }
     pub(super) fn sleep_thread(duration: Time) {
-        let mut remaining = duration.0.max(0) as u128;
+        let mut remaining = duration.ticks().max(0) as u128;
         while remaining != 0 {
             let step = sleep_step(remaining);
             ::std::thread::sleep(step);

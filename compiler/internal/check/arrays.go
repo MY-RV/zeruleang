@@ -281,7 +281,7 @@ func (c *checker) iterableCall(call *syntax.Call, sel *syntax.Selector) ir.Expr 
 }
 
 func (c *checker) sortOrder(elem ir.Type, pos syntax.Pos) (*ir.Func, bool) {
-	if ir.IsInt(elem) || elem == ir.Rune || elem == ir.String {
+	if ir.IsBuiltinOrdered(elem) {
 		return nil, true
 	}
 	if fn := c.method(elem, "[<]", false); fn != nil && len(fn.Params) == 1 &&

@@ -1,0 +1,9 @@
+import { Time, Instant, DateTime } from "zr:time"
+
+main() {
+  nanos := Time:asNs(-1)
+  stdo.line("{nanos.ns()} {nanos.ms()} {nanos == Time:asNs(-1)}")
+  instante := Instant:now()
+  fecha := DateTime:now()
+  stdo.line("{((instante + nanos) - instante).ns()} {((fecha + nanos) - fecha).ns()}")
+}

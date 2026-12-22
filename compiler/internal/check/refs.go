@@ -5,28 +5,12 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-func (c *checker) refIdentity(e *syntax.Binary) ir.Expr {
-	x := c.expr(e.X, ir.Invalid)
-	if ir.IsHandleType(x.Type()) {
-		defer c.hold(x)()
-	}
-	y := c.expr(e.Y, ir.Invalid)
-	if x.Type() == ir.Invalid || y.Type() == ir.Invalid {
-		return bad
-	}
-	if cmp := c.handleComparison("===", x, y, e.Pos); cmp != nil {
-		return cmp
-	}
-	c.errf(e.Pos, "=== es solo para ref; usa ==")
-	return bad
-}
-
 func handleHint(t ir.Type) string {
 	switch ir.HandleName(t) {
 	case "Ref":
-		return "; usa lock sobre la portilla .read o .write y accede al contenido con .v"
+		return "; para escribir usa lock r.write { r.write.v = … }, y para leer lock r.read { … r.read.v … }"
 	case "VRef":
-		return "; usa lock sobre la portilla .read y accede al contenido con .v"
+		return "; para leer usa lock r.read { … r.read.v … }"
 	case "IRef":
 		return "; lee el contenido con .v"
 	}

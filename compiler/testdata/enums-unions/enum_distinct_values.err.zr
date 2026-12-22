@@ -1,0 +1,9 @@
+enum Codigo { Uno = 1; Otro = 1 } // ERROR: Codigo.Otro repite el valor de Codigo.Uno
+enum Decimal { Cero = 0.0; MenosCero = -0.0 } // ERROR: Decimal.MenosCero repite el valor de Decimal.Cero
+enum Datos {
+  nums: i32[]
+  etiqueta: text?
+  A = { nums: [1, 2], etiqueta: "sí" }
+  B = { etiqueta: "sí", nums: [1, 2] } // ERROR: Datos.B repite el valor de Datos.A
+}
+main() {}

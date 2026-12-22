@@ -1,0 +1,23 @@
+struct Caja { n: i32 }
+
+mismoTexto(a: text, b: text): bool => a === b
+mismoArreglo(a: i32[], b: i32[]): bool => a === b
+mismoUTF<T: UTF>(a: T, b: T): bool => a === b && a[0] === b[0]
+
+main() {
+  n := 42
+  m := n
+  caja := Caja { n: 42 }
+  stdo.line("{n === n} {n === m} {caja.n === caja.n} {caja.n === n}")
+  t: text = "ab"
+  copia := clone t
+  parte := t[0..1]
+  stdo.line("{t === copia} {mismoTexto(t, parte)} {t[0] === parte[0]} {t[0] === t[1]}")
+  t16: utf16 = "ab"
+  stdo.line("{t16 === t16} {t16[0] === t16[0]} {t16[0] === t16[1]}")
+  stdo.line("{mismoUTF(t16, t16)} {mismoUTF(t, copia)}")
+  a := [4, 4]
+  b := clone a
+  primero := a[0..1]
+  stdo.line("{a === b} {mismoArreglo(a, primero)} {a[0] === primero[0]} {a[0] === a[1]}")
+}

@@ -454,7 +454,7 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 				case "UTF":
 					ok = ir.IsText(t)
 				case "Ordered":
-					ok = ir.IsNumeric(t) || t == ir.String || c.method(t, "[<]", false) != nil
+					ok = !ir.IsFloat(t) && (ir.IsBuiltinOrdered(t) || c.method(t, "[<]", false) != nil)
 				case "Equatable":
 					ok = ir.IsPrimitive(t) || t.Kind() == ir.KEnum || c.method(t, "[==]", false) != nil
 				case "Stringable":
@@ -495,6 +495,10 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 				}
 			}
 			if !ok {
+				if b.Name == "Ordered" && ir.IsFloat(t) {
+					c.errf(p, "%s no cumple Ordered: NaN impide un orden total", t)
+					continue
+				}
 				c.errf(p, "%s no cumple %s; agrega el protocolo o usa otro tipo", t, b.Name)
 			}
 		}

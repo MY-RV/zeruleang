@@ -6,8 +6,8 @@ main() {
   stdo.line(r != 1) // ERROR: no se comparan Ref<i32> y i32 con !=
   stdo.line(r == r.read) // ERROR: no se comparan Ref<i32> y RefLock<i32> con ==
   stdo.line(r.write != texto.read) // ERROR: no se comparan RefLock<&i32> y RefLock<text> con !=
-  stdo.line(r === vista) // ERROR: === necesita manijas del mismo tipo
-  stdo.line(r.write === r.read) // ERROR: === necesita manijas del mismo tipo
+  stdo.line(r === vista) // ERROR: === necesita lugares del mismo tipo
+  stdo.line(r.write === r.read) // ERROR: === necesita lugares del mismo tipo
 
   caja := Ref:new(r)
   stdo.line(r == vista) // ERROR: r ya no tiene valor

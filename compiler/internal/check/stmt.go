@@ -198,6 +198,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		if rename != "" {
 			c.lookup(s.Name).rename = rename
 		}
+		v.TargetArch = s.Fixed && ir.IsTargetArch(val)
 		if s.Name != "_" && t.Kind() == ir.KPointer {
 			c.lookup(s.Name).pointerTarget = c.pointerTarget(val)
 		}
@@ -355,7 +356,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			c.errf(s.Value.ExprPos(), "%s() no devuelve nada; quita el valor o declara el tipo: %s(): T", c.fn.Name, c.fn.Name)
 		case s.Value != nil:
 			closeViewExpr := c.openViewExpr(s.Value, c.fn.Ret, c.arrow == nil)
-			r.Value = c.returnResult(c.ownedExpr(s.Value, c.fn.Ret), c.fn.Ret, s.Pos)
+			r.Value = c.returnResult(c.ownedReturnExpr(s.Value, c.fn.Ret), c.fn.Ret, s.Pos)
 			closeViewExpr()
 			if lending, ok := lendingBinding(c.fn.Ret, r.Value); ok && c.arrow == nil {
 				c.fn.Ret = lending
@@ -853,6 +854,8 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 					c.errf(rng.Pos, "el rango mezcla %s y %s", t, hi.Type())
 				} else if !ir.IsInt(t) {
 					c.errf(rng.Pos, "un rango necesita enteros, no %s", t)
+				} else if rng.Hi != nil {
+					c.warnEmptyRange(lo, hi, rng.Pos)
 				}
 			}
 			out.Lo, out.Hi, out.Incl = lo, hi, rng.Incl

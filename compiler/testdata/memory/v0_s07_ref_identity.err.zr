@@ -1,13 +1,14 @@
 struct Value { n: i32 }
+make(): Value => Value { n: 1 }
 main() {
-  stdo.line(1 === 1) // ERROR: === es solo para ref; usa ==
+  stdo.line(1 === 1) // ERROR: === compara direcciones; guarda el valor temporal en una variable
   items := [1, 2]
-  stdo.line(items === items) // ERROR: === es solo para ref; usa ==
+  stdo.line(items === [1, 2]) // ERROR: guarda el valor temporal en una variable
   value := Value { n: 1 }
-  stdo.line(value === value) // ERROR: === es solo para ref; usa ==
+  stdo.line(value.n === make().n) // ERROR: guarda el valor temporal en una variable
   key := Ref:new(1)
-  stdo.line(key === 1) // ERROR: === necesita manijas del mismo tipo
-  stdo.line(value === key) // ERROR: === necesita manijas del mismo tipo
+  stdo.line(key === 1) // ERROR: guarda el valor temporal en una variable
+  stdo.line(value === key) // ERROR: === necesita lugares del mismo tipo
   other := Ref:new("one")
-  stdo.line(key === other) // ERROR: === necesita manijas del mismo tipo
+  stdo.line(key === other) // ERROR: === necesita lugares del mismo tipo
 }

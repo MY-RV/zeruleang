@@ -807,6 +807,11 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 		return find(x.B)
 	case *ir.Some:
 		return piece("valor opcional", x.X)
+	case *ir.ResultValue:
+		if x.Failed {
+			return hidden(taskResultError, x.X)
+		}
+		return piece("valor de Result", x.X)
 	case *ir.Unwrap:
 		return project(x.X, "valor opcional")
 	case *ir.Coalesce:

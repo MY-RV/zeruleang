@@ -90,6 +90,7 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 			en.ValueType = c.enumNumericContext(d.Cases)
 		}
 		usedCases := map[string]bool{}
+		usedValues := map[string]string{}
 		for _, dcase := range d.Cases {
 			if usedCases[dcase.Name] {
 				continue
@@ -139,6 +140,15 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 					c.assignable(x, en.ValueType, dcase.Pos)
 				}
 				ec.Value = x
+			}
+			if ec.Value != nil && ec.Value.Type() == en.ValueType {
+				if key, ok := enumValueKey(ec.Value); ok {
+					if previous, repeated := usedValues[key]; repeated {
+						c.errf(dcase.Pos, "%s.%s repite el valor de %s.%s; usa un valor distinto", en.Name, ec.Name, en.Name, previous)
+					} else {
+						usedValues[key] = ec.Name
+					}
+				}
 			}
 		}
 	}

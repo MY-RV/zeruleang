@@ -1,0 +1,7 @@
+ambos(): Result<i32> { return 1, error("falló") } // ERROR: usa return valor, nil o return nil, error
+sinValor(): Result<i32> { return nil, nil } // ERROR: nil necesita un tipo opcional
+sinError(): Result<i32> { return nil, "falló" } // ERROR: text no cumple Error
+malVoid(): Result<void> { return true } // ERROR: bool no cumple Error
+noConstruye(): Result<i32> { return 1 } // ERROR: esperaba Result<i32>, llegó i32
+
+main() {}

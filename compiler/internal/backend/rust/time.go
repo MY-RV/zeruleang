@@ -143,11 +143,24 @@ func (e *emitter) taskTimeSupport() {
 }
 
 const timeValueRuntime = `
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[repr(packed(8))]
 pub(super) struct $TYPE(i128);
 impl $TYPE {
     pub(super) fn new(ticks: i128) -> Self { Self(ticks) }
     pub(super) fn ticks(&self) -> i128 { self.0 }
+}
+impl Clone for $TYPE {
+    fn clone(&self) -> Self { Self::new(self.ticks()) }
+}
+impl PartialEq for $TYPE {
+    fn eq(&self, other: &Self) -> bool { self.ticks() == other.ticks() }
+}
+impl Eq for $TYPE {}
+impl PartialOrd for $TYPE {
+    fn partial_cmp(&self, other: &Self) -> Option<::std::cmp::Ordering> { Some(self.cmp(other)) }
+}
+impl Ord for $TYPE {
+    fn cmp(&self, other: &Self) -> ::std::cmp::Ordering { self.ticks().cmp(&other.ticks()) }
 }
 `
 
@@ -209,7 +222,7 @@ fn sleep_step(nanos: u128) -> ::std::time::Duration {
 
 const threadSleepRuntime = `
 pub(super) fn sleep_thread(duration: Time) {
-    let mut remaining = duration.0.max(0) as u128;
+    let mut remaining = duration.ticks().max(0) as u128;
     while remaining != 0 {
         let step = sleep_step(remaining);
         ::std::thread::sleep(step);
@@ -260,7 +273,7 @@ fn run_timers(queue: Arc<Mutex<TimerQueue>>) {
 struct Timer { at: u128, key: Option<TimerKey> }
 impl Timer {
     fn new(duration: Time) -> Self {
-        Self::at(monotonic_nanos() + duration.0.max(0) as u128)
+        Self::at(monotonic_nanos() + duration.ticks().max(0) as u128)
     }
     fn at(at: u128) -> Self { Self { at, key: None } }
 }
@@ -368,7 +381,7 @@ impl<T> Task<T> {
 const untilRuntime = `
 pub(super) fn until(mut condition: impl FnMut() -> bool + Send + 'static, timeout: Option<Time>) -> Task<()> {
     let started = monotonic_nanos();
-    let deadline = timeout.map(|duration| started + duration.0.max(0) as u128);
+    let deadline = timeout.map(|duration| started + duration.ticks().max(0) as u128);
     let immediate = deadline == Some(started);
     spawn(move || async move {
         loop {

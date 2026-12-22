@@ -257,7 +257,7 @@ struct __zr_Entry_data {
 }
 
 #[derive(Clone)]
-struct __zr_Duplicate_data {
+struct __zr_Labels_data {
     label: String,
 }
 
@@ -310,20 +310,20 @@ impl ::std::fmt::Display for Entry {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
-enum Duplicate {
+enum Labels {
     First,
     Second,
 }
-impl Duplicate {
+impl Labels {
     fn __zr_data_6_table() -> &'static [(&'static str,); 2] {
         static DATA: [(&'static str,); 2] = [
             ("x",),
-            ("x",),
+            ("y",),
         ];
         &DATA
     }
-    fn __zr_data_6(self) -> __zr_Duplicate_data {
-        __zr_Duplicate_data { label: ((Self::__zr_data_6_table()[self as usize]).0).to_owned() }
+    fn __zr_data_6(self) -> __zr_Labels_data {
+        __zr_Labels_data { label: ((Self::__zr_data_6_table()[self as usize]).0).to_owned() }
     }
     fn __zr_values_7() -> &'static [Self; 2] {
         &[Self::First, Self::Second]
@@ -332,21 +332,21 @@ impl Duplicate {
         match value {
             "First" => (Some(Self::First), None),
             "Second" => (Some(Self::Second), None),
-            _ => (None, Some(ZrError::from(String::from("key inválida para Duplicate")))),
+            _ => (None, Some(ZrError::from(String::from("key inválida para Labels")))),
         }
     }
-    fn __zr_from_value_9(value: &__zr_Duplicate_data) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_value_9(value: &__zr_Labels_data) -> (Option<Self>, Option<ZrError>) {
         if value.label == (Self::__zr_data_6_table()[0]).0 { return (Some(Self::First), None); }
         if value.label == (Self::__zr_data_6_table()[1]).0 { return (Some(Self::Second), None); }
-        (None, Some(ZrError::from(String::from("valor inválido para Duplicate"))))
+        (None, Some(ZrError::from(String::from("valor inválido para Labels"))))
     }
     fn __zr_from_value_9_static(value: &(&'static str,)) -> (Option<Self>, Option<ZrError>) {
         if ((*value)).0 == (Self::__zr_data_6_table()[0]).0 { return (Some(Self::First), None); }
         if ((*value)).0 == (Self::__zr_data_6_table()[1]).0 { return (Some(Self::Second), None); }
-        (None, Some(ZrError::from(String::from("valor inválido para Duplicate"))))
+        (None, Some(ZrError::from(String::from("valor inválido para Labels"))))
     }
 }
-impl ::std::fmt::Display for Duplicate {
+impl ::std::fmt::Display for Labels {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         f.write_str(match self {
             Self::First => "First",
@@ -420,8 +420,8 @@ fn zr_main() {
     if !(pickedErr).is_some() {
         println!("{} {}", picker.n, (pickedCase).unwrap());
     }
-    let (first, firstErr) = Duplicate::__zr_from_value_9_static(&(Duplicate::__zr_data_6_table()[(Duplicate::Second) as usize]));
-    if !(firstErr).is_some() {
-        println!("{}", (first).unwrap());
+    let (second, secondErr) = Labels::__zr_from_value_9_static(&(Labels::__zr_data_6_table()[(Labels::Second) as usize]));
+    if !(secondErr).is_some() {
+        println!("{}", (second).unwrap());
     }
 }

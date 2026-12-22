@@ -7,6 +7,30 @@ import (
 	"testing"
 )
 
+func TestAsmBridgeFixedArch(t *testing.T) {
+	entry := filepath.Join(root, "memory", "asm_fixed_arch.zr")
+	source, err := os.ReadFile(entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := compileSource(entry, string(source), Options{Runtime: "std"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.Code, "match destino") {
+		t.Fatalf("la variable fija dejó un match en ejecución:\n%s", out.Code)
+	}
+	bridge := out.Bridges["asmbridge"]
+	for _, want := range []string{
+		"#[cfg(target_arch = \"aarch64\")]\npub fn exec_0()",
+		"#[cfg(target_arch = \"x86_64\")]\npub fn exec_1()",
+	} {
+		if !strings.Contains(bridge, want) {
+			t.Errorf("falta %q en el puente:\n%s", want, bridge)
+		}
+	}
+}
+
 func TestAsmBridgeCargoProject(t *testing.T) {
 	entry := filepath.Join(root, "memory", "asm.zr")
 	source, err := os.ReadFile(entry)

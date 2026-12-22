@@ -330,6 +330,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.rustType(x.T, false) + "::from(" + e.expr(x.X, natural) + ")"
 	case *ir.ResultOpen:
 		return e.openResult(x, c)
+	case *ir.ResultValue:
+		return e.resultValue(x, c)
 	case *ir.NumberLookup:
 		return e.valueAdapt(e.numberLookup(x), x.Type(), c)
 	case *ir.UnionLookup:
@@ -958,6 +960,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.Binary:
+		if x.Op == "===" {
+			return e.identity(x)
+		}
 		if x.HandleComparison() {
 			return e.handleComparison(x)
 		}

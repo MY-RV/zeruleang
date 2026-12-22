@@ -31,5 +31,7 @@ main() {
   otherItems := Ref:new([1, 2])
   stdo.line("{items === itemsAlias} {items === otherItems}")
   stdo.line(keyOf(a, "left") == keyOf(alias, "right"))
-  stdo.line(keyOf(a, "identity-left") === keyOf(alias, "identity-right"))
+  left := keyOf(a, "identity-left")
+  right := keyOf(alias, "identity-right")
+  stdo.line(left === right)
 }

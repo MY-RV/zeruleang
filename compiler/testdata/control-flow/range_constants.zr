@@ -1,0 +1,10 @@
+Fin! := 0
+
+main() {
+  visits := 0
+  for i in 3..0 { visits += 1 } // WARNING: el rango tiene los extremos al revés
+  for i in (1 + 2)..=Fin { visits += 1 } // WARNING: el rango tiene los extremos al revés
+  for i in 3..3 { visits += 1 }
+  for i in 3..=3 { visits += 1 }
+  stdo.line(visits)
+}

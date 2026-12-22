@@ -83,6 +83,7 @@ func (g *Global) DeclModule() *Module { return g.Module }
 func (g *Global) Visibility() string  { return g.Vis }
 
 type Var struct {
+	TargetArch      bool          // variable fija que guarda Asm:arch()
 	KeyTargets      []*LockTarget // destinos conocidos de unas llaves locales
 	KeyValue        bool          // desarmado al crear las llaves, solo visible con su permiso
 	LockAddress     bool          // retirar las marcas de la dirección local al salir

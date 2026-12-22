@@ -1,0 +1,45 @@
+numero(): Result<i64> { return 41, nil }
+reenviar(): Result<i64> { return numero() }
+vacio(): Result<i32?> { return nil, nil }
+hecho(): Result<void> => nil
+reenviarHecho(): Result<void> { return hecho() }
+fallar(err: *Error): Result<void> { return err }
+pareja(): Result<(i32, i32)> => (2, 3), nil
+dosCanales(): (i32?, Error?) { return 7, error("ambos") }
+
+struct SinSaldo: Error { falta: i32 }
+pub SinSaldo.errmsg(): text => "faltan {this.falta} centavos"
+
+struct Cuenta { falta: i32 }
+Cuenta.cobrar(): Result<i32> => nil, SinSaldo { falta: this.falta }
+
+main() {
+  n, err := reenviar()
+  if err == nil { stdo.line(n + 1) }
+
+  opt, optErr := vacio()
+  if optErr == nil && opt == nil { stdo.line("éxito sin valor") }
+
+  _, hechoErr := reenviarHecho()
+  if hechoErr == nil { stdo.line("hecho") }
+
+  _, fallo := fallar(error("falló"))
+  if fallo != nil { stdo.line(fallo.errmsg()) }
+
+  (a, b), parErr := pareja()
+  if parErr == nil { stdo.line(a + b) }
+
+  c := Cuenta { falta: 17 }
+  _, sinSaldo := c.cobrar()
+  if sinSaldo != nil { stdo.line(sinSaldo.errmsg()) }
+
+  callback := (): Result<i32> => (9, nil)
+  y, callbackErr := callback()
+  if callbackErr == nil { stdo.line(y) }
+
+  ambos, mensaje := dosCanales()
+  if ambos != nil && mensaje != nil {
+    stdo.line(ambos)
+    stdo.line(mensaje.errmsg())
+  }
+}

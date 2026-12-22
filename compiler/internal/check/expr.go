@@ -629,7 +629,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		return bad
 	}
 	if e.Op == syntax.IDENTICAL {
-		return c.refIdentity(e)
+		return c.identity(e)
 	}
 	if e.Op == syntax.COALESCE {
 		x := c.expr(e.X, ir.Invalid)

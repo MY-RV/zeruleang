@@ -9,6 +9,6 @@ fn main() {
     let c: ::zrrt::refs::Ref<i32> = ::zrrt::refs::Ref::__zr_new(5);
     let mismaCaja: bool = ((a).__zr_read()).__zr_same_box((b).__zr_read());
     let otraCaja: bool = ((a).__zr_read()).__zr_same_box((c).__zr_read());
-    let mismaManija: bool = ::zrrt::refs::__zr_same_handle::<::zrrt::refs::Ref<i32>>(&(a), &(b));
+    let mismaManija: bool = ::std::ptr::eq(::std::ptr::from_ref(&(a)).cast::<()>(), ::std::ptr::from_ref(&(b)).cast::<()>());
     println!("{} {} {}", mismaCaja, otraCaja, mismaManija);
 }

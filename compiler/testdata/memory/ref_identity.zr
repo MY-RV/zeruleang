@@ -26,5 +26,7 @@ main() {
   }
 
   stdo.line(marcar(r, "izquierda ==") == marcar(alias, "derecha =="))
-  stdo.line(marcar(r, "izquierda ===") === marcar(r, "derecha ==="))
+  izquierda := marcar(r, "izquierda ===")
+  derecha := marcar(r, "derecha ===")
+  stdo.line(izquierda === derecha)
 }

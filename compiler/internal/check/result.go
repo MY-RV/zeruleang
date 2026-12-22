@@ -109,6 +109,57 @@ func (c *checker) openVoidResult(x ir.Expr) ir.Expr {
 	return x
 }
 
+func (c *checker) ownedReturnExpr(e syntax.Expr, want ir.Type) ir.Expr {
+	t, ok := want.(*ir.Result)
+	if !ok {
+		return c.ownedExpr(e, want)
+	}
+	if pair, ok := unparen(e).(*syntax.TupleExpr); ok {
+		if len(pair.Elems) != 2 {
+			c.errf(pair.Pos, "para devolver %s, usa return valor, nil o return nil, error", t)
+			return bad
+		}
+		value, failure := pair.Elems[0], pair.Elems[1]
+		_, noValue := unparen(value).(*syntax.NilLit)
+		if _, absent := unparen(failure).(*syntax.NilLit); absent {
+			if noValue && t.Elem == ir.Void {
+				return &ir.ResultValue{T: t}
+			}
+			x := c.ownedExpr(value, t.Elem)
+			c.assignable(x, t.Elem, value.ExprPos())
+			return &ir.ResultValue{X: x, T: t}
+		}
+		if noValue {
+			x := c.ownedExpr(failure, c.errorType)
+			c.assignable(x, c.errorType, failure.ExprPos())
+			return &ir.ResultValue{X: x, T: t, Failed: true}
+		}
+		c.errf(pair.Pos, "para devolver %s, usa return valor, nil o return nil, error", t)
+		return bad
+	}
+	if t.Elem != ir.Void {
+		return c.ownedExpr(e, want)
+	}
+	if _, empty := unparen(e).(*syntax.NilLit); empty {
+		return &ir.ResultValue{T: t}
+	}
+	// Keep the Result hint for calls that infer their result from the return
+	// type, and pass the Error hint through expressions known to return Error.
+	hint := want
+	if got := c.typeHint(e); got == c.errorType {
+		hint = c.errorType
+	}
+	x := c.ownedExpr(e, hint)
+	// A bare Result (or an expression that never returns) still follows
+	// ordinary return checking, including inference against Result<void>.
+	if x.Type().Kind() == ir.KResult || x.Type() == ir.Never || x.Type() == ir.Invalid {
+		return x
+	}
+	x = c.promote(x, c.errorType, e.ExprPos())
+	c.assignable(x, c.errorType, e.ExprPos())
+	return &ir.ResultValue{X: x, T: t, Failed: true}
+}
+
 func (c *checker) returnResult(x ir.Expr, want ir.Type, pos syntax.Pos) ir.Expr {
 	if t, ok := x.Type().(*ir.Result); ok && pairType(want) {
 		pair := ir.TupleOf(resultPresence(t.Elem), ir.OptionalOf(c.errorType))

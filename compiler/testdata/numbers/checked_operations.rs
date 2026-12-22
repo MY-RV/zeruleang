@@ -100,23 +100,62 @@ mod zr_rt {
         else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
         else { message.to_string() }
     }
-    #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+    #[repr(packed(8))]
     pub(super) struct Time(i128);
     impl Time {
         pub(super) fn new(ticks: i128) -> Self { Self(ticks) }
         pub(super) fn ticks(&self) -> i128 { self.0 }
     }
-    #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+    impl Clone for Time {
+        fn clone(&self) -> Self { Self::new(self.ticks()) }
+    }
+    impl PartialEq for Time {
+        fn eq(&self, other: &Self) -> bool { self.ticks() == other.ticks() }
+    }
+    impl Eq for Time {}
+    impl PartialOrd for Time {
+        fn partial_cmp(&self, other: &Self) -> Option<::std::cmp::Ordering> { Some(self.cmp(other)) }
+    }
+    impl Ord for Time {
+        fn cmp(&self, other: &Self) -> ::std::cmp::Ordering { self.ticks().cmp(&other.ticks()) }
+    }
+    #[repr(packed(8))]
     pub(super) struct Instant(i128);
     impl Instant {
         pub(super) fn new(ticks: i128) -> Self { Self(ticks) }
         pub(super) fn ticks(&self) -> i128 { self.0 }
     }
-    #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+    impl Clone for Instant {
+        fn clone(&self) -> Self { Self::new(self.ticks()) }
+    }
+    impl PartialEq for Instant {
+        fn eq(&self, other: &Self) -> bool { self.ticks() == other.ticks() }
+    }
+    impl Eq for Instant {}
+    impl PartialOrd for Instant {
+        fn partial_cmp(&self, other: &Self) -> Option<::std::cmp::Ordering> { Some(self.cmp(other)) }
+    }
+    impl Ord for Instant {
+        fn cmp(&self, other: &Self) -> ::std::cmp::Ordering { self.ticks().cmp(&other.ticks()) }
+    }
+    #[repr(packed(8))]
     pub(super) struct DateTime(i128);
     impl DateTime {
         pub(super) fn new(ticks: i128) -> Self { Self(ticks) }
         pub(super) fn ticks(&self) -> i128 { self.0 }
+    }
+    impl Clone for DateTime {
+        fn clone(&self) -> Self { Self::new(self.ticks()) }
+    }
+    impl PartialEq for DateTime {
+        fn eq(&self, other: &Self) -> bool { self.ticks() == other.ticks() }
+    }
+    impl Eq for DateTime {}
+    impl PartialOrd for DateTime {
+        fn partial_cmp(&self, other: &Self) -> Option<::std::cmp::Ordering> { Some(self.cmp(other)) }
+    }
+    impl Ord for DateTime {
+        fn cmp(&self, other: &Self) -> ::std::cmp::Ordering { self.ticks().cmp(&other.ticks()) }
     }
     pub(super) fn monotonic_nanos() -> u128 {
         static ORIGIN: ::std::sync::OnceLock<::std::time::Instant> = ::std::sync::OnceLock::new();
@@ -281,19 +320,19 @@ fn __zr_checked_2(xs: &[i32], __zr_origin_param_3: u64) -> i32 {
     return total;
 }
 
-fn absolute<T: ::std::clone::Clone + 'static + crate::ZrTypeListInteger + ::std::cmp::PartialOrd + ::std::cmp::PartialEq + ::std::fmt::Display>(n: &T) -> T {
+fn absolute<T: ::std::clone::Clone + 'static + crate::ZrTypeListInteger + ::std::cmp::Ord + ::std::cmp::PartialEq + ::std::fmt::Display>(n: &T) -> T {
     let __zr_call_origin_18 = crate::zr_rt::arrow_origin();
     let __zr_origin_19 = crate::zr_rt::Origin::enter(__zr_call_origin_18);
     return n.__zr_list_abs();
 }
 
-fn __zr_checked_4<T: ::std::clone::Clone + 'static + crate::ZrTypeListInteger + ::std::cmp::PartialOrd + ::std::cmp::PartialEq + ::std::fmt::Display>(n: &T, __zr_origin_param_5: u64) -> T {
+fn __zr_checked_4<T: ::std::clone::Clone + 'static + crate::ZrTypeListInteger + ::std::cmp::Ord + ::std::cmp::PartialEq + ::std::fmt::Display>(n: &T, __zr_origin_param_5: u64) -> T {
     let __zr_call_origin_20 = Some(__zr_origin_param_5);
     let __zr_origin_21 = crate::zr_rt::Origin::enter(__zr_call_origin_20);
     return n.__zr_list_checked_abs();
 }
 
-fn absoluteHere<T: ::std::clone::Clone + 'static + crate::ZrTypeListInteger + ::std::cmp::PartialOrd + ::std::cmp::PartialEq + ::std::fmt::Display>(n: &T) -> ::std::result::Result<T, ZrError> {
+fn absoluteHere<T: ::std::clone::Clone + 'static + crate::ZrTypeListInteger + ::std::cmp::Ord + ::std::cmp::PartialEq + ::std::fmt::Display>(n: &T) -> ::std::result::Result<T, ZrError> {
     let __zr_call_origin_22 = crate::zr_rt::arrow_origin();
     let __zr_origin_23 = crate::zr_rt::Origin::enter(__zr_call_origin_22);
     return {

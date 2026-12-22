@@ -41,12 +41,12 @@ fn zr_main() {
     let vista: ::zrrt::refs::VRef<Dato> = r.__zr_view();
     let hielo: ::zrrt::refs::IRef<Dato> = ::zrrt::refs::IRef::__zr_new(Dato { n: 1 });
     let vistaFria: ::zrrt::refs::VRef<Dato> = hielo.__zr_view();
-    println!("{} {} {} {}", ((r).__zr_read()).__zr_same_box((r).__zr_read()), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::Ref<Dato>>(&(r), &(r)), ((r).__zr_read()).__zr_same_box((alias).__zr_read()), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::Ref<Dato>>(&(r), &(alias)));
-    println!("{} {} {}", ((r).__zr_read()).__zr_same_box((otro).__zr_read()), !(((r).__zr_read()).__zr_same_box((otro).__zr_read())), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::Ref<Dato>>(&(r), &(otro)));
+    println!("{} {} {} {}", ((r).__zr_read()).__zr_same_box((r).__zr_read()), ::std::ptr::eq(::std::ptr::from_ref(&(r)).cast::<()>(), ::std::ptr::from_ref(&(r)).cast::<()>()), ((r).__zr_read()).__zr_same_box((alias).__zr_read()), ::std::ptr::eq(::std::ptr::from_ref(&(r)).cast::<()>(), ::std::ptr::from_ref(&(alias)).cast::<()>()));
+    println!("{} {} {}", ((r).__zr_read()).__zr_same_box((otro).__zr_read()), !(((r).__zr_read()).__zr_same_box((otro).__zr_read())), ::std::ptr::eq(::std::ptr::from_ref(&(r)).cast::<()>(), ::std::ptr::from_ref(&(otro)).cast::<()>()));
     println!("{} {} {} {}", ((r).__zr_read()).__zr_same_box((vista).__zr_read()), ((vista).__zr_read()).__zr_same_box((r).__zr_read()), ((hielo).__zr_read()).__zr_same_box((vistaFria).__zr_read()), ((vistaFria).__zr_read()).__zr_same_box((hielo).__zr_read()));
     println!("{} {} {}", ((r).__zr_read()).__zr_same_box((hielo).__zr_read()), ((hielo).__zr_read()).__zr_same_box((r).__zr_read()), ((vista).__zr_read()).__zr_same_box((vistaFria).__zr_read()));
     println!("{} {} {}", (&((*(r).__zr_read()))).__zr_same_box(&((*(vista).__zr_read()))), (&((*(r).__zr_read()))).__zr_same_box(((*(r).__zr_write())).__zr_read()), !((((*(r).__zr_write())).__zr_read()).__zr_same_box(&((*(hielo).__zr_read())))));
-    println!("{} {} {}", ::zrrt::refs::__zr_same_handle::<::zrrt::refs::RefLock<Dato>>(&((*(r).__zr_read())), &((*(r).__zr_read()))), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::RefLock<Dato>>(&((*(r).__zr_read())), &((*(alias).__zr_read()))), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::WriteLock<Dato>>(&((*(r).__zr_write())), &((*(alias).__zr_write()))));
+    println!("{} {} {}", ::std::ptr::eq(::std::ptr::from_ref(&((*(r).__zr_read()))).cast::<()>(), ::std::ptr::from_ref(&((*(r).__zr_read()))).cast::<()>()), ::std::ptr::eq(::std::ptr::from_ref(&((*(r).__zr_read()))).cast::<()>(), ::std::ptr::from_ref(&((*(alias).__zr_read()))).cast::<()>()), ::std::ptr::eq(::std::ptr::from_ref(&((*(r).__zr_write()))).cast::<()>(), ::std::ptr::from_ref(&((*(alias).__zr_write()))).cast::<()>()));
     '__zr_acquire_0: {
         let __zr_port_2 = &(r);
         let __zr_port_2 = __zr_port_2.__zr_write();
@@ -55,9 +55,11 @@ fn zr_main() {
         let __zr_permit_3_body = __zr_permit_3.__zr_body();
         {
             (*__zr_locked_1).n += 1;
-            println!("{} {} {}", ((r).__zr_read()).__zr_same_box((alias).__zr_read()), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::Ref<Dato>>(&(r), &(alias)), (((*(alias).__zr_write())).__zr_read()).__zr_same_box(&((*(vista).__zr_read()))));
+            println!("{} {} {}", ((r).__zr_read()).__zr_same_box((alias).__zr_read()), ::std::ptr::eq(::std::ptr::from_ref(&(r)).cast::<()>(), ::std::ptr::from_ref(&(alias)).cast::<()>()), (((*(alias).__zr_write())).__zr_read()).__zr_same_box(&((*(vista).__zr_read()))));
         }
     };
     println!("{}", ((marcar(&r, "izquierda ==")).__zr_read()).__zr_same_box((marcar(&alias, "derecha ==")).__zr_read()));
-    println!("{}", ::zrrt::refs::__zr_same_handle::<::zrrt::refs::Ref<Dato>>(&(marcar(&r, "izquierda ===")), &(marcar(&r, "derecha ==="))));
+    let izquierda = marcar(&r, "izquierda ===");
+    let derecha = marcar(&r, "derecha ===");
+    println!("{}", ::std::ptr::eq(::std::ptr::from_ref(&*(izquierda)).cast::<()>(), ::std::ptr::from_ref(&*(derecha)).cast::<()>()));
 }

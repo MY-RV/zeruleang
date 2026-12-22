@@ -1,0 +1,10 @@
+main() {
+  r := 'ñ'
+  match r {
+    'n', 'ñ' => stdo.line("letra")
+    '0' => stdo.line("cero")
+  }
+  match r { '0' => stdo.line("cero") }
+  palabra: text = match r { 'ñ' => "eñe"; else => "otra" }
+  stdo.line(palabra)
+}

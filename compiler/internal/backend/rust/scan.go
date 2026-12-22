@@ -335,6 +335,8 @@ func (e *plan) scan(p *ir.Program) {
 			expr(x.X)
 		case *ir.ResultOpen:
 			expr(x.X)
+		case *ir.ResultValue:
+			expr(x.X)
 		case *ir.NumberLookup:
 			e.usesError = true
 			expr(x.X)

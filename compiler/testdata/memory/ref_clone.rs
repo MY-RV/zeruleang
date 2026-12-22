@@ -69,7 +69,7 @@ fn zr_main() {
             let copia: ::zrrt::refs::Ref<Recurso> = __zr_concrete_8(&r);
             let v: ::zrrt::refs::VRef<Recurso> = r.__zr_view();
             let vista: ::zrrt::refs::VRef<Recurso> = <::zrrt::refs::VRef<Recurso> as ::std::clone::Clone>::clone(&(v));
-            println!("{} {} {} {} {}", ((r).__zr_read()).__zr_same_box((copia).__zr_read()), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::Ref<Recurso>>(&(r), &(copia)), ((v).__zr_read()).__zr_same_box((vista).__zr_read()), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::VRef<Recurso>>(&(v), &(vista)), __zr_concrete_9(&copia, &vista));
+            println!("{} {} {} {} {}", ((r).__zr_read()).__zr_same_box((copia).__zr_read()), ::std::ptr::eq(::std::ptr::from_ref(&(r)).cast::<()>(), ::std::ptr::from_ref(&(copia)).cast::<()>()), ((v).__zr_read()).__zr_same_box((vista).__zr_read()), ::std::ptr::eq(::std::ptr::from_ref(&(v)).cast::<()>(), ::std::ptr::from_ref(&(vista)).cast::<()>()), __zr_concrete_9(&copia, &vista));
             let opcional: Option<::zrrt::refs::RefLock<Recurso>> = Some(<::zrrt::refs::RefLock<Recurso> as ::std::clone::Clone>::clone(&((*(r).__zr_read()))));
             if (opcional).is_some() {
                 println!("{}", (&((opcional).as_ref().unwrap())).__zr_same_box(&((*(vista).__zr_read()))));
@@ -81,7 +81,7 @@ fn zr_main() {
             let i: ::zrrt::refs::IRef<Recurso> = ::zrrt::refs::IRef::__zr_new(Recurso { id: ::zrrt::atomic::Atomic::<i32>::new(2) });
             let copia: ::zrrt::refs::IRef<Recurso> = <::zrrt::refs::IRef<Recurso> as ::std::clone::Clone>::clone(&(i));
             let lector: ::zrrt::refs::RefLock<Recurso> = __zr_concrete_13(&(*(i).__zr_read()));
-            println!("{} {} {} {}", ((i).__zr_read()).__zr_same_box((copia).__zr_read()), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::IRef<Recurso>>(&(i), &(copia)), (&((*(i).__zr_read()))).__zr_same_box(&(lector)), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::RefLock<Recurso>>(&((*(i).__zr_read())), &(lector)));
+            println!("{} {} {} {}", ((i).__zr_read()).__zr_same_box((copia).__zr_read()), ::std::ptr::eq(::std::ptr::from_ref(&(i)).cast::<()>(), ::std::ptr::from_ref(&(copia)).cast::<()>()), (&((*(i).__zr_read()))).__zr_same_box(&(lector)), ::std::ptr::eq(::std::ptr::from_ref(&((*(i).__zr_read()))).cast::<()>(), ::std::ptr::from_ref(&(lector)).cast::<()>()));
             println!("{}", ((*(copia).__zr_get()).id).get(::std::sync::atomic::Ordering::SeqCst));
         }
     };
@@ -90,8 +90,8 @@ fn zr_main() {
             let guardadas: Portillas = portillas();
             let otraLectura: ::zrrt::refs::RefLock<Recurso> = <::zrrt::refs::RefLock<Recurso> as ::std::clone::Clone>::clone(&(guardadas.lectura));
             let otraEscritura: ::zrrt::refs::WriteLock<Recurso> = <::zrrt::refs::WriteLock<Recurso> as ::std::clone::Clone>::clone(&(guardadas.escritura));
-            println!("{} {}", (&(guardadas.lectura)).__zr_same_box(&(otraLectura)), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::RefLock<Recurso>>(&(guardadas.lectura), &(otraLectura)));
-            println!("{} {}", ((guardadas.escritura).__zr_read()).__zr_same_box((otraEscritura).__zr_read()), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::WriteLock<Recurso>>(&(guardadas.escritura), &(otraEscritura)));
+            println!("{} {}", (&(guardadas.lectura)).__zr_same_box(&(otraLectura)), ::std::ptr::eq(::std::ptr::from_ref(&(guardadas.lectura)).cast::<()>(), ::std::ptr::from_ref(&(otraLectura)).cast::<()>()));
+            println!("{} {}", ((guardadas.escritura).__zr_read()).__zr_same_box((otraEscritura).__zr_read()), ::std::ptr::eq(::std::ptr::from_ref(&(guardadas.escritura)).cast::<()>(), ::std::ptr::from_ref(&(otraEscritura)).cast::<()>()));
             println!("{}", (&(otraLectura)).__zr_same_box((otraEscritura).__zr_read()));
         }
     };

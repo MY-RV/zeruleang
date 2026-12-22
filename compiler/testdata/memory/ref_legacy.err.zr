@@ -6,10 +6,12 @@ main() {
   b := ref(1, { autolock: true }) // ERROR: autolock ya no existe; usa lock
   i := iref 1
   c := ref i // ERROR: ref no acepta IRef
-  stdo.line(a.n) // ERROR: usa lock sobre la portilla .read o .write
+  stdo.line(a.n) // ERROR: lock r.read { … r.read.v … }
+  v := vref a
+  stdo.line(v.n) // ERROR: lock r.read { … r.read.v … }
   n := ref 1
-  n += 1 // ERROR: usa lock sobre la portilla .read o .write
-  otro := n + 1 // ERROR: usa lock sobre la portilla .read o .write
+  n += 1 // ERROR: lock r.write { r.write.v = … }
+  otro := n + 1 // ERROR: lock r.read { … r.read.v … }
   lock a {} // ERROR: lock necesita una portilla
   lock (a.read, a.write) {} // ERROR: lock repite una pieza
 }

@@ -53,7 +53,7 @@ fn zr_main() {
             println!("{}", (*__zr_locked_5).n);
         }
     };
-    println!("{} {}", ((a).__zr_read()).__zr_same_box((c).__zr_read()), ::zrrt::refs::__zr_same_handle::<::zrrt::refs::Ref<Contador>>(&(a), &(c)));
+    println!("{} {}", ((a).__zr_read()).__zr_same_box((c).__zr_read()), ::std::ptr::eq(::std::ptr::from_ref(&(a)).cast::<()>(), ::std::ptr::from_ref(&(c)).cast::<()>()));
     let otra: ::zrrt::refs::Ref<::zrrt::refs::Ref<Contador>> = ::zrrt::refs::Ref::__zr_new(b);
     '__zr_acquire_8: {
         let __zr_port_10 = &(otra);
