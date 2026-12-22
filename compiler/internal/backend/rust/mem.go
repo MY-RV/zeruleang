@@ -26,6 +26,9 @@ func (e *emitter) memoryType(t ir.Type, lifetime string) string {
 }
 
 func (e *emitter) localStorage(v *ir.Var) string {
+	if v.ContainerViews != nil {
+		return e.containerType(v)
+	}
 	if v.MemoryBacked {
 		return e.memoryType(v.Type, "'_")
 	}

@@ -1,0 +1,8 @@
+tomar(s: *text) { stdo.line(s) }
+propios(): Yield<text> { yield "b" }
+main() {
+  xs := ["a"]
+  for x in xs { tomar(clone x) }
+  stdo.line(xs[0])
+  for x in propios() { tomar(x) }
+}

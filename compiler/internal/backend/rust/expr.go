@@ -75,6 +75,9 @@ func (e *emitter) operand(x ir.Expr, p int, right bool) string {
 
 func (e *emitter) expr(x ir.Expr, c ctx) string {
 	x = e.captureExpr(x)
+	if containerView(x) {
+		return e.containerRead(x, c)
+	}
 	if len(e.lockLoans) != 0 && (c == natural || c == owned) && ir.IsPrimitive(x.Type()) && ir.IsCopy(x.Type()) && e.inlineLockPlace(x) {
 		// Copiar antes de evaluar el siguiente operando o de entrar a la llamada.
 		tmp := e.temp()
@@ -153,7 +156,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.ViewValue:
-		if c == view || c == viewStorage && !x.Mixed {
+		if x.InContainer || c == view || c == viewStorage && !x.Mixed {
 			return e.borrowedValue(x.X)
 		}
 		return e.expr(x.X, c)
@@ -642,7 +645,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				}
 				return name
 			}
-			if x.Var.Borrowed {
+			if x.Var.Borrowed || x.Var.Param && x.Var.Mode == "&" {
 				return "(*" + name + ")"
 			}
 			return name
@@ -1037,6 +1040,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.expr(x.X, c)
 	case *ir.Clone:
+		if containerView(x.X) {
+			return e.valueAdapt(e.containerRead(x.X, owned), x.Type(), c)
+		}
 		if ir.IsHandleType(x.Type()) {
 			return e.handleClone(x, c)
 		}

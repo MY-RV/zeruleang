@@ -10,6 +10,7 @@ import (
 )
 
 type varInfo struct {
+	rename        string // origen de un posible renombre, hasta saber si se reasigna
 	fixedInteger  *ir.Const
 	pointerTarget fieldPlace // origen conocido para mem.bytes, sin préstamo al tomar @
 	group         *ir.GroupValue
@@ -192,6 +193,9 @@ func (c *checker) pop() {
 		c.st.releaseLocal(v)
 	}
 	for _, v := range c.scope.vars {
+		if v.rename != "" {
+			c.warnf(v.pos, "%s solo renombra %s; usa %s directamente", v.v.Name, v.rename, v.rename)
+		}
 		c.st.releaseLocal(v.v)
 	}
 	c.scope = c.scope.parent

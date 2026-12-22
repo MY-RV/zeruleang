@@ -146,7 +146,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 			return
 		}
 		target := e.varName(s.Var)
-		if s.Var.MutableView || s.Var == e.receiver && s.Var.Mode == "&" {
+		if s.Var.MutableView || s.Var.Param && s.Var.Mode == "&" {
 			target = "(*" + target + ")"
 		}
 		value := e.storageValue(s.Value, c, s.Var.MemoryBacked)
@@ -360,6 +360,9 @@ func (e *emitter) destructure(s *ir.Destructure) {
 	var names []string
 	for _, v := range s.Vars {
 		name := e.varName(v)
+		if !s.Declare && v.Param && v.Mode == "&" {
+			name = "(*" + name + ")"
+		}
 		if s.Declare && v.Reassigned && v.Name != "_" {
 			name = "mut " + name
 		}
@@ -406,7 +409,11 @@ func (e *emitter) destructure(s *ir.Destructure) {
 		if n := e.storageNames[v]; n != "" && e.captureNames[v] == "" {
 			e.line("%s.0 = ::std::option::Option::Some(%s);", n, value)
 		} else {
-			e.line("%s = %s;", e.place(&ir.VarRef{Var: v}), value)
+			target := e.place(&ir.VarRef{Var: v})
+			if v.Param && v.Mode == "&" {
+				target = "(*" + target + ")"
+			}
+			e.line("%s = %s;", target, value)
 		}
 	}
 }

@@ -7,7 +7,7 @@ interface Batch {
 struct Item: Batch { n: i32, name: text }
 Item.test(xs: Item[]): bool => xs.len() == 1 && xs[0].n == this.n
 Item.optional(other: Item?): bool {
- value := other
+ value := clone other
  if value == nil { return false }
  return value.n == this.n
 }
@@ -20,7 +20,7 @@ staticCopies(x: Batch): Item[] => x.copies()
 interface MaybeSmall { optional(other: Small?): bool }
 struct Small: MaybeSmall { n: i32 }
 Small.optional(other: Small?): bool {
- value := other
+ value := clone other
  if value == nil { return false }
  return value.n == this.n
 }

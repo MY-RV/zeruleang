@@ -1,6 +1,6 @@
 both(): i32?, Error? { return 1, error("ambos") }
 neither(): i32?, Error? { return nil, nil }
-uncertain(x: i32?): i32?, Error? { return x, nil }
+uncertain(x: i32?): i32?, Error? { return clone x, nil }
 good(): i32?, Error? { return 1, nil }
 main() {
   a, ea := both()

@@ -2,7 +2,7 @@ struct Caja<T> { v: T }
 struct Count<T> { values: T[], index: usize, end: T }
 &Count<T>.next(): (T, bool) {
   if index == values.len() { return clone end, true }
-  value := values[index] // WARNING: this.values.[] se clona
+  value := clone values[index]
   index += 1
   return value, false
 }

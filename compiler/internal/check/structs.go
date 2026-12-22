@@ -343,6 +343,9 @@ func (c *checker) mutablePlace(x ir.Expr, p syntax.Pos, mode string) bool {
 	}
 	c.checkLoans(v, path, mode, p)
 	c.capturePlace(x, "&")
+	if path != "" || mode == "[]" {
+		c.ownContainer(v)
+	}
 	v.Reassigned = true
 	return true
 }

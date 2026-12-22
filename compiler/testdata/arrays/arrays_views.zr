@@ -11,11 +11,11 @@ main() {
   stdo.line("{xs[0]} {added[0]} {added.len()}")
   words := ["ana", "bea"]
   for i, word in words {
-    saved := word // WARNING: solo renombra word
+    saved := clone word
     stdo.line("{i} {saved} {word}")
   }
   words.push(clone words[0])
-  words[1] = words[0]
+  words[1] = clone words[0]
   stdo.line("{words[0]} {words[1]} {words[2]}")
   tail := "!"
   words[0] += tail

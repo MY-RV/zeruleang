@@ -2,7 +2,7 @@ struct Job { name: text }
 struct Queue { jobs: Job[] }
 &Queue.add(j: *Job) { this.jobs.push(j) }
 add(xs: &Job[], j: *Job) { xs.push(j) }
-read(xs: Job[]): text { return xs[0].name } // WARNING: xs.[].name se clona
+read(xs: Job[]): text { return clone xs[0].name }
 keep(xs: *Job[]): Job[] { return xs }
 struct Vec { len: i32 }
 Vec.push(): i32 { return this.len }
@@ -20,7 +20,7 @@ main() {
   for q in queues {
     for j in q.jobs { stdo.line(j.name) }
   }
-  saved := queues[0].jobs
+  saved := clone queues[0].jobs
   saved[0].name = "saved"
   stdo.line("{queues[0].jobs[0].name} {saved[0].name}")
   lengths := [Vec { len: 7 }]

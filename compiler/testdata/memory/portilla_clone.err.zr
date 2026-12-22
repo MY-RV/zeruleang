@@ -5,7 +5,7 @@ guardar(p: RefLock<i32>): RefLock<i32>[] {
 }
 
 pasar<T>(p: T): T => p
-reunir<T>(p: T): T[] => [p]
+reunir<T>(p: T): T[] => [p] // ERROR: desde un préstamo; usa clone
 
 main() {
   r := Ref:new(1)

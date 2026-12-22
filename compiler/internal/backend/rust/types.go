@@ -217,13 +217,11 @@ func (e *emitter) paramType(v *ir.Var) string {
 	if i, ok := v.Type.(*ir.Interface); ok && i != ir.UTF && v.Mode == "&" {
 		return "&mut dyn " + e.interfaceType(i)
 	}
-	if ir.IsOwned(v.Type) || v.Type.Kind() == ir.KStruct {
-		switch v.Mode {
-		case "*":
-			return e.rustType(v.Type, false)
-		case "&":
-			return "&mut " + e.rustType(v.Type, false)
-		}
+	switch v.Mode {
+	case "*":
+		return e.rustType(v.Type, false)
+	case "&":
+		return "&mut " + e.rustType(v.Type, false)
 	}
 	return e.rustType(v.Type, true)
 }

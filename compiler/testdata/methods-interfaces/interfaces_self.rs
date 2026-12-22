@@ -145,7 +145,7 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     let item: Item = Item { n: 7, name: String::from("kept") };
     println!("{}", staticBatch(&item, &item));
-    println!("{}", staticOptional(&item, &(Some((*(&item)).clone()))));
+    println!("{}", staticOptional(&item, &Some(item.clone())));
     println!("{}", staticOwn(&item, item.clone()));
     println!("{}", item.name);
     let copies = staticCopies(&item);

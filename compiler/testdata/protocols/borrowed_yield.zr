@@ -12,7 +12,7 @@ JobStore.[iterator](): Yield<text> {
   return Yield<text>:new(() => {
     cleanup := Iteration {}
     stdo.line("abrió")
-    for job in jobs { yield job }
+    for job in jobs { yield clone job }
     stdo.line("agotó")
   })
 }
@@ -25,7 +25,7 @@ forwardCursor(rows: text[]): Yield<text> {
 }
 
 kept(rows: text[]): Yield<text> {
-  for row in rows { yield row }
+  for row in rows { yield clone row }
 }
 
 struct Response { remaining: i32 }

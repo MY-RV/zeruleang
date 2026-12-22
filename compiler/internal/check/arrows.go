@@ -285,6 +285,10 @@ func (c *checker) ownCapture(x ir.Expr, owner transferPurpose, p syntax.Pos) ir.
 	if en, ok := x.Type().(*ir.Enum); ok && en.Disposable {
 		return &ir.Clone{X: x}
 	}
+	if v != nil && v.Param && v.Mode == "&" && ir.IsCopy(v.Type) {
+		c.errf(p, "%s no puede capturar el préstamo exclusivo %s; crea una copia local antes", owner.destination(), v.Name)
+		return x
+	}
 	if owner.kind == moveTaskCapture && ir.IsCopy(x.Type()) {
 		return x
 	}

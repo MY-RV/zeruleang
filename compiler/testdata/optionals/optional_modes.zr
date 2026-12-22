@@ -1,7 +1,7 @@
 struct Job { name: text }
-Job.optional(): Job?, Error? { return this, nil }
+Job.optional(): Job?, Error? { return clone this, nil }
 inspect(j: Job?) {
-  local := j
+  local := clone j
   if local != nil { stdo.line(local.name) }
 }
 exclusive(j: &Job?) { stdo.line(j != nil) }

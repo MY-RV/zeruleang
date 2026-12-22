@@ -40,6 +40,7 @@ func newBodyContext(scope *scope, st *flowState) bodyContext {
 }
 
 type functionContext struct {
+	containers *containerViews
 	bodyContext
 	fn               *ir.Func
 	cloneOwner       *ir.Func
@@ -82,6 +83,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 		blockingThread:   fn == c.entry,
 		escaping:         escaping,
 		cloneOwner:       fn,
+		containers:       &containerViews{},
 		depth:            c.depth,
 		taskReceiptWaits: map[taskReceipt]bool{},
 		closures:         map[*ir.Var][]*ir.Arrow{},
@@ -102,6 +104,7 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 		}
 	}
 	defer c.warnUnusedErrors()
+	defer func() { c.finishContainers(fn.Body) }()
 
 	if t, ok := fn.Ret.(*ir.Yield); ok && generatorSyntax(d.Body) {
 		g := c.generator(d.Body, t, d.Pos)
@@ -133,6 +136,7 @@ func (c *checker) captureChecker() *checker {
 		arrow:           &captureContext{outer: visible},
 		ports:           c.ports,
 		cloneOwner:      c.cloneOwner,
+		containers:      c.containers,
 		closures:        c.closures,
 		closureBindings: c.closureBindings,
 		ownerExprLoans:  c.ownerExprLoans,

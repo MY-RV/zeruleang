@@ -9,9 +9,9 @@ main() {
   jobs.push(Job { id: 2, name: "bea" })
   for j in jobs { stdo.line(j.name) }
   jobs[0].name = "x"
-  first := jobs[0]
+  first := clone jobs[0]
   first.name = "copy"
-  name := jobs[0].name
+  name := clone jobs[0].name
   jobs[0].name += "!"
   stdo.line("{name} {jobs[0].name} {first.name}")
   jobs[0].rename("changed")
@@ -22,11 +22,11 @@ main() {
   jobs[0].name = "later"
   stdo.line("{snapshot[0].name} {jobs[0].name}")
   counts := [Count { value: 1 }, Count { value: 2 }]
-  count := counts[0]
+  count := clone counts[0]
   count.value += 1
   stdo.line("{counts[0].value} {count.value}")
   for c in counts {
-    copied := c // WARNING: solo renombra c
+    copied := clone c
     stdo.line(copied.value)
   }
   counts[0].value += counts[1].value

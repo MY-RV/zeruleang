@@ -1,0 +1,25 @@
+mostrar(s: text) { stdo.line(s) }
+main() {
+  s := "abc"
+  xs := [3, 4, 5]
+  a := s[..1]
+  textos := [a, s[1..], "fin"]
+  partes := [xs[..1], xs[1..]]
+  par := (s[..2], xs[1..], 7)
+  opt: text? = s[1..]
+  tramo: i32[]? = xs[..2]
+  mostrar(textos[0])
+  stdo.line("{textos[1]} {textos[2]} {partes[1][0]}")
+  stdo.line("{par.0} {par.1[1]} {par.2} {opt}")
+  if tramo != nil { stdo.line(tramo[1]) }
+  lista: text[] = []
+  lista.push(s[..1])
+  for parte in lista { mostrar(parte) }
+  otro: i32[]? = nil
+  otro = xs[1..]
+  if otro != nil { stdo.line(otro[0]) }
+  copia := clone textos[1]
+  s.push("!")
+  xs.push(6)
+  stdo.line("{copia} {s} {xs.len()}")
+}

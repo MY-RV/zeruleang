@@ -14,7 +14,7 @@ main() {
   restored = [5]
   stdo.line("{destination[0]} {restored[0]}")
   words := ["ana", "bea"]
-  first := words[0]
+  first := clone words[0]
   words[0] = "luz"
   words[1] += "!"
   stdo.line("{first} {words[0]} {words[1]}")

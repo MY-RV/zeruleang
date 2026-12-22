@@ -43,7 +43,7 @@ func (e *emitter) rawAddress(x, root ir.Expr, forLock bool) string {
 	mutable, indirect := true, false
 	if ref, ok := root.(*ir.VarRef); ok {
 		v := ref.Var
-		indirect = v.Borrowed || v.IsView || v.Param && v.Mode != "*" && (v.Generic || ir.IsOwned(v.Type) || v == e.receiver)
+		indirect = v.Borrowed || v.IsView || v.Param && v.Mode != "*" && (v.Mode == "&" || v.Generic || ir.IsOwned(v.Type) || v == e.receiver)
 		mutable = !indirect || v.Mode == "&" || v.MutableView
 	}
 	if forLock || ir.HandleProjection(x) != nil {

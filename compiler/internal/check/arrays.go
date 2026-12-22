@@ -68,7 +68,7 @@ func (c *checker) arrayNew(call *syntax.Call, te *syntax.TypeExpr) ir.Expr {
 			if !ir.IsCloneable(a.Elem) {
 				c.errf(f.Pos, "fill necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield")
 			}
-			out.Fill = c.consume(out.Fill, transferPurpose{kind: moveFill}, f.Pos)
+			out.Fill = c.containerElement(out.Fill, transferPurpose{kind: moveFill}, f.Pos)
 		default:
 			c.errf(f.Pos, "new de array no tiene el campo %s", f.Name)
 		}
@@ -212,8 +212,12 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 		} else {
 			c.assignable(v, want, arg.ExprPos())
 		}
-		v = c.consume(v, transferPurpose{kind: moveArgument, name: sel.Name}, arg.ExprPos())
-		out.Args = append(out.Args, &ir.ArrayLit{T: a, Elems: []ir.Expr{v}})
+		v = c.containerElement(v, transferPurpose{kind: moveArgument, name: sel.Name, policy: copyOnReuse}, arg.ExprPos())
+		literal := &ir.ArrayLit{T: a, Elems: []ir.Expr{v}}
+		if ref, ok := x.(*ir.VarRef); ok {
+			c.bindContainer(ref.Var, literal)
+		}
+		out.Args = append(out.Args, literal)
 	}
 	c.usePlace(x, call.Pos)
 	return out

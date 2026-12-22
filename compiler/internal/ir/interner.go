@@ -161,7 +161,7 @@ func functionWithResult(params []*Var, ret Type, mode string, borrowed, capture 
 	key := fmt.Sprintf("%s/%p/%t/%t", mode, ret, borrowed, capture)
 	for _, p := range params {
 		mode := p.Mode
-		if IsPrimitive(p.Type) && !IsText(p.Type) {
+		if p.Mode != "&" && IsPrimitive(p.Type) && !IsText(p.Type) {
 			mode = ""
 		}
 		key += fmt.Sprintf("/%s:%p:%t:%s", mode, p.Type, p.Variadic, p.VariadicMode)
@@ -172,7 +172,7 @@ func functionWithResult(params []*Var, ret Type, mode string, borrowed, capture 
 	ps := make([]*Var, len(params))
 	for i, p := range params {
 		q := &Var{Type: p.Type, Mode: p.Mode, Param: true, Variadic: p.Variadic, VariadicMode: p.VariadicMode}
-		if IsPrimitive(p.Type) && !IsText(p.Type) {
+		if p.Mode != "&" && IsPrimitive(p.Type) && !IsText(p.Type) {
 			q.Mode = ""
 		}
 		_, q.Generic = p.Type.(*TypeParam)

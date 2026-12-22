@@ -1,0 +1,19 @@
+struct Caja { n: i32, nombre: text }
+editar(c: Caja, p: (text, i32)) {
+  otra := c // ERROR: desde un préstamo; usa clone
+  copia := c.nombre // ERROR: desde un préstamo; usa clone
+  s := ""
+  s = c.nombre // ERROR: desde un préstamo; usa clone
+  a, b := p // ERROR: desde un préstamo; usa clone
+}
+primer(xs: text[]): text => xs[0] // ERROR: el elemento sigue en el arreglo
+main() {
+  xs := [Caja { n: 1, nombre: "uno" }]
+  x := xs[0] // ERROR: el elemento sigue en el arreglo
+  s := ""
+  s = xs[0].nombre // ERROR: el elemento sigue en el arreglo
+}
+prestar(p: (text, i32)): (text, i32) => p
+separar(p: (text, i32)) {
+  s, n := prestar(p) // ERROR: desde un préstamo; usa clone
+}

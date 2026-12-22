@@ -450,7 +450,7 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 				c.errf(n.Pos, "%s no existe; usa :=", n.Text)
 				continue
 			}
-			if vi.fixed && c.st.initialization[vi.v] != unassigned || vi.v.Param {
+			if (vi.fixed && c.st.initialization[vi.v] != unassigned || vi.v.Param) && !c.replaceParam(vi.v) {
 				c.errf(n.Pos, "%s no se reasigna", n.Text)
 			}
 			c.globalAccess(vi, n.Pos)
@@ -683,7 +683,7 @@ func (c *checker) groupCallArgs(a syntax.Expr, slot int, call *ir.Call, argument
 		if o, ok := p.Type.(*ir.Optional); ok && x.Type() == o.Elem {
 			x = &ir.Some{X: x}
 		}
-		if synthesized && p.Mode == "&" && (!ir.IsCopy(p.Type) || p.Type.Kind() == ir.KStruct) {
+		if synthesized && p.Mode == "&" {
 			x = &ir.MutableTemp{X: x}
 		}
 		call.Args = append(call.Args, argument(x, p.Mode, pos))

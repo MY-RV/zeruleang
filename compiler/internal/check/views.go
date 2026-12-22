@@ -86,6 +86,9 @@ func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 	case *ir.ViewValue:
 		return c.viewOf(x.X)
 	case *ir.VarRef:
+		if v := x.Var; v.Param && v.Mode == "" && !v.Variadic && !v.Generic && (ir.IsText(v.Type) || v.Type.Kind() == ir.KArray && !ir.IsFixedArray(v.Type)) {
+			return &ir.BorrowResult{}, []loan{{v: v}}
+		}
 		if x.Var.IsView {
 			return &ir.BorrowResult{Static: c.st.staticViews[x.Var], Mixed: x.Var.MixedView, Mutable: x.Var.MutableView}, c.st.viewLoans[x.Var]
 		}
@@ -228,6 +231,7 @@ func (c *checker) loanOrigins(x ir.Expr) []loan {
 }
 
 func (c *checker) borrowArgument(x ir.Expr, mode string, p syntax.Pos) {
+	c.checkContainerArgument(x, p)
 	// The direct place needs its capability checked here. A temporary view
 	// already checked its sources during evaluation, where any leases on the
 	// aliases it used are still in context.

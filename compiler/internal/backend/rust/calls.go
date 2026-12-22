@@ -70,6 +70,9 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		}
 		return "&(" + code + ")"
 	}
+	if temp, ok := x.(*ir.MutableTemp); ok {
+		return "&mut (" + e.expr(temp.X, owned) + ")"
+	}
 	if (p.Generic || p.AddressParam) && p.Mode != "*" {
 		if p.Mode == "&" && globalBase(x) != nil {
 			return "&mut " + e.place(x)
@@ -83,7 +86,7 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 			}
 			return "&" + e.readPlace(x)
 		}
-		if ref, ok := x.(*ir.VarRef); ok && ref.Var.Param && ref.Var.Mode == "&" && ref.Type().Kind() != ir.KInterface && !ir.IsCopy(ref.Type()) {
+		if ref, ok := x.(*ir.VarRef); ok && ref.Var.Param && ref.Var.Mode == "&" && ref.Type().Kind() != ir.KInterface {
 			return e.varName(ref.Var)
 		}
 		if call, ok := x.(*ir.Call); ok && call.Func.ReturnBorrow != nil && !ir.IsCopy(x.Type()) &&
@@ -120,10 +123,7 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 	if p.Type.Kind() == ir.KInterface && p.Type != ir.UTF {
 		return e.interfaceArgument(x, p)
 	}
-	if temp, ok := x.(*ir.MutableTemp); ok {
-		return "&mut (" + e.expr(temp.X, owned) + ")"
-	}
-	if ir.IsCopy(p.Type) && p.Type.Kind() != ir.KStruct {
+	if p.Mode != "&" && ir.IsCopy(p.Type) && p.Type.Kind() != ir.KStruct {
 		return e.expr(x, natural)
 	}
 	if p.Mode == "*" {

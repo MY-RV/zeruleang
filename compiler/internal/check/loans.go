@@ -159,6 +159,9 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 				continue
 			}
 			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
+				if c.ownContainer(view) {
+					continue
+				}
 				if view.MutableView {
 					c.errf(p, "%s tiene un préstamo exclusivo activo; termina de usar %s primero", v.Name, view.Name)
 					return

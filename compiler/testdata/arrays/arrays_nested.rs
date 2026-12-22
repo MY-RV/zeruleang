@@ -45,7 +45,7 @@ fn zr_main() {
     }
     { let __zr_tmp_6 = vec![7, 8, 9]; let __zr_tmp_7 = &mut (rows); __zr_tmp_7.push(__zr_tmp_6);  };
     { let __zr_tmp_8 = vec![]; let __zr_tmp_9 = &mut (rows); __zr_tmp_9.push(__zr_tmp_8);  };
-    let mut row: Vec<i32> = ((rows)[(1) as usize]).clone();
+    let mut row: Vec<i32> = (&((rows)[(1) as usize])).to_vec();
     {
         let __zr_tmp_10 = 99;
         let __zr_tmp_11 = (0) as usize;

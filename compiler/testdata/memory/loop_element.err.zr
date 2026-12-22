@@ -1,0 +1,7 @@
+tomar(s: *text) {}
+
+main() {
+  xs := ["a"]
+  for x in xs { tomar(x) } // ERROR: usa clone x o quítalo del arreglo
+  stdo.line(xs[0])
+}

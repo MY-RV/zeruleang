@@ -6,7 +6,7 @@ main() {
   rows[1][0] += 5
   rows.push([7, 8, 9])
   rows.push([])
-  row := rows[1]
+  row := clone rows[1]
   row[0] = 99
   stdo.line("{rows[1][0]} {row[0]} {width(rows)} {empty().len()}")
   for i, values in rows {

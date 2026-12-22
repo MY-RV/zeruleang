@@ -42,7 +42,7 @@ fn zr_main() {
     let content: String = String::from("owned");
     textTake(content);
     textTake(String::from("literal"));
-    number(3);
+    number(&mut (3));
     let returned: Job = make();
     println!("{}", returned.name);
     relay("view");
@@ -75,8 +75,8 @@ fn textTake(s: String) {
     println!("{}", s);
 }
 
-fn number(n: i32) {
-    println!("{}", n);
+fn number(n: &mut i32) {
+    println!("{}", (*n));
 }
 
 fn make() -> Job {

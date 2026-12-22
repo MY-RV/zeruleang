@@ -335,7 +335,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		return x
 	case *ir.UnionValue:
 		if x.X != nil {
-			x.X = c.consumePart(x.X, to, p)
+			x.X = c.containerElement(x.X, to, p)
 		}
 		return x
 	case *ir.InterfaceValue:
@@ -346,7 +346,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		x.X = c.consumePart(x.X, to, p)
 		return x
 	case *ir.Some:
-		x.X = c.consumePart(x.X, to, p)
+		x.X = c.containerElement(x.X, to, p)
 		return x
 	case *ir.GroupValue:
 		if x.Prepared {
@@ -436,8 +436,14 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 			return x
 		}
 	}
+	if _, unwrap := x.(*ir.Unwrap); path != "" || unwrap {
+		c.ownContainer(v)
+	}
+	if c.rejectBorrowedMove(x, to, p) {
+		return x
+	}
 	if to.kind == moveField {
-		if view, _ := c.viewOf(x); view != nil || v != nil && (v.Borrowed || v.Param && v.Mode != "*") {
+		if view, _ := c.viewOf(x); view != nil || v != nil && (v.Borrowed || v.IsView || v.Param && v.Mode != "*") {
 			return c.implicitCopy(x, p, "las vistas guardadas en campos necesitan un dueño")
 		}
 	}
@@ -458,10 +464,6 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 			}
 			return c.implicitCopy(x, p, to.destination()+" necesita un valor propio")
 		}
-	}
-	if to.policy == copyOnReuse && indexed(x) && ir.IsOwned(x.Type()) {
-		c.errf(p, "el elemento sigue en el arreglo; usa clone o quítalo del arreglo")
-		return x
 	}
 	if v == nil {
 		return x

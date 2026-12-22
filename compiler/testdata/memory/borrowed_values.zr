@@ -1,0 +1,20 @@
+struct Caja { n: i32, nombre: text }
+editar(c: Caja) {
+  otra := clone c
+  otra.n += 1
+  nombre := clone c.nombre
+  stdo.line("{otra.n} {c.n} {nombre}")
+}
+leer(p: (text, i32)) {
+  s, n := clone p
+  _, m := p
+  stdo.line("{s} {n} {m}")
+}
+primer(xs: text[]): text => clone xs[0]
+main() {
+  xs := [Caja { n: 1, nombre: "uno" }]
+  x := clone xs[0]
+  editar(x)
+  leer(("dos", 2))
+  stdo.line(primer(["tres"]))
+}

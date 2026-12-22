@@ -26,8 +26,8 @@ fn borrow(value: i32) -> i32 {
     return value;
 }
 
-fn exclusive(value: i32) -> i32 {
-    return value + 1;
+fn exclusive(value: &mut i32) -> i32 {
+    return (*value) + 1;
 }
 
 fn owned(value: i32) -> i32 {
@@ -37,8 +37,8 @@ fn owned(value: i32) -> i32 {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    let number: i32 = 4;
-    println!("{} {} {} {}", borrow(number), exclusive(number), owned(number), number);
-    let fixed: i32 = 0;
-    println!("{} {} {}", exclusive(fixed), owned(fixed), fixed);
+    let mut number: i32 = 4;
+    println!("{} {} {} {}", borrow(number), exclusive(&mut number), owned(number), number);
+    let mut zero: i32 = 0;
+    println!("{} {} {}", exclusive(&mut zero), owned(zero), zero);
 }

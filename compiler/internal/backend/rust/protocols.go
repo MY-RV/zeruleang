@@ -268,7 +268,7 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 	var ifaceBounds []string
 	if f.Receiver != nil {
 		switch {
-		case f.Receiver.Type.Kind() == ir.KEnum && ir.IsCopy(f.Receiver.Type) && !f.Extension:
+		case f.Receiver.Type.Kind() == ir.KEnum && ir.IsCopy(f.Receiver.Type) && !f.Extension && f.Receiver.Mode != "&":
 			if e.hoisted[f.Receiver] {
 				ps = append(ps, "mut self")
 			} else {
@@ -465,7 +465,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 		end()
 		impl("crate::" + e.iteratorRuntime + "Next")
 		recv := "self"
-		if enum && ir.IsCopy(owner) {
+		if enum && ir.IsCopy(owner) && next.Receiver.Mode != "&" {
 			recv = "*self"
 		}
 		e.line("fn zr_step(&mut self) -> (Self::Item, bool) { <%s>::%s(%s) }", typ, e.funcName(next), recv)
@@ -505,7 +505,7 @@ func iteratorElement(t ir.Type) ir.Type {
 	return nil
 }
 func (e *emitter) rawArgument(value string, p *ir.Var) string {
-	if p.Mode == "*" || ir.IsCopy(p.Type) && p.Type.Kind() != ir.KStruct && !p.Generic {
+	if p.Mode == "*" || p.Mode == "" && ir.IsCopy(p.Type) && p.Type.Kind() != ir.KStruct && !p.Generic {
 		return value
 	}
 	if p.Mode == "&" {
@@ -522,7 +522,7 @@ func (e *emitter) protocolBinary(x *ir.Binary, c ctx) string {
 	actual := r
 	if param.Mode == "*" {
 		code += "let " + r + " = " + e.expr(x.Y, owned) + "; "
-	} else if param.Mode == "&" && (!ir.IsCopy(param.Type) || param.Type.Kind() == ir.KStruct || param.Generic) {
+	} else if param.Mode == "&" {
 		code += "let " + r + " = &mut " + e.place(x.Y) + "; "
 	} else {
 		code += "let " + r + " = &" + e.postfixBase(x.Y) + "; "

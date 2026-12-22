@@ -143,6 +143,24 @@ func (e *emitter) viewReturn(x ir.Expr, b *ir.BorrowResult) string {
 func (e *emitter) destructureValue(s *ir.Destructure, context ctx) string {
 	g, ok := s.Value.Type().(*ir.Group)
 	if !ok {
+		if _, tuple := s.Value.Type().(*ir.Tuple); tuple {
+			switch x := s.Value.(type) {
+			case *ir.VarRef:
+				if x.Var.Borrowed || x.Var.Param && x.Var.Mode != "*" || x.Var.IsView {
+					return "*(" + e.expr(x, view) + ")"
+				}
+			case *ir.Call:
+				if x.Func.ReturnBorrow != nil {
+					return "*(" + e.expr(x, view) + ")"
+				}
+			case *ir.Invoke:
+				if x.T.ReturnBorrow != nil {
+					return "*(" + e.expr(x, view) + ")"
+				}
+			case *ir.Index:
+				return e.readPlace(x)
+			}
+		}
 		return e.expr(s.Value, context)
 	}
 	var source *ir.BorrowResult

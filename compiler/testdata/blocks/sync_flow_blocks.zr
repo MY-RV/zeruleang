@@ -16,15 +16,15 @@ empty(): Yield<i32> {
 
 main() {
   allJobs := jobs()
-  first := for j in allJobs { if j.ok { return j } }
+  first := for j in allJobs { if j.ok { return clone j } }
   if first != nil { stdo.line("{first.id}:{first.name}") }
   exhausted: Job[] = []
-  missing := for j in exhausted { if j.ok { return j } }
+  missing := for j in exhausted { if j.ok { return clone j } }
   stdo.line(missing == nil)
 
   direct := (for j in jobs() if j.ok => j.id) ?? -1
   relay := (for j in jobs() => if j.ok => j.id) ?? -1
-  typed := for j in jobs(): Job? { if j.ok { return j } }
+  typed := for j in jobs(): Job? { if j.ok { return clone j } }
   stdo.line("{direct} {relay}")
   if typed != nil { stdo.line(typed.name) }
 
@@ -36,7 +36,7 @@ main() {
   stdo.line(handled)
 
   source := jobs()
-  task := async for j in source if j.ok => j
+  task := async for j in source if j.ok => clone j
   result, taskErr := task.wait()
   if taskErr == nil && result != nil { stdo.line(result.name) }
   collected := empty()

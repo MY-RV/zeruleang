@@ -155,13 +155,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		} else {
 			val = c.expr(s.Value, want)
 		}
-		if s.Type == nil && !s.Fixed && s.Name != "_" && val.Type() != ir.Invalid {
-			if id, ok := unparen(s.Value).(*syntax.Ident); ok && id.Name != s.Name {
-				if src := c.lookup(id.Name); src != nil && src.v.Global == nil && (!src.v.Param || src.v.Mode == "*") && src.v.Type.Kind() != ir.KEnum && !(ir.IsPrimitive(src.v.Type) && !ir.IsText(src.v.Type)) {
-					c.warnf(s.Pos, "%s solo renombra %s; usa %s directamente", s.Name, id.Name, id.Name)
-				}
-			}
-		}
+		rename := c.renameSource(s, val)
 		if want != val.Type() {
 			val = c.openVoidResult(val)
 		}
@@ -201,6 +195,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			val = c.consume(val, assignmentTo(s.Name), s.Value.ExprPos())
 		}
 		v := c.declare(s.Name, s.Pos, t, s.Fixed)
+		if rename != "" {
+			c.lookup(s.Name).rename = rename
+		}
 		if s.Name != "_" && t.Kind() == ir.KPointer {
 			c.lookup(s.Name).pointerTarget = c.pointerTarget(val)
 		}
@@ -215,6 +212,7 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 		}
 		val = c.keepReturnedView(v, val, s.Value.ExprPos())
 		c.bindView(v, val, s.Value.ExprPos())
+		c.bindContainer(v, val)
 		c.bindOwner(v, val, s.Pos, true)
 		c.bindClosure(v, val, s.Pos)
 		c.st.bindTaskReceipts(&ir.VarRef{Var: v}, val)
@@ -524,7 +522,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		var v ir.Expr
 		if s.Op == syntax.ASSIGN {
 			v = c.expr(s.Value, c.typeHint(target))
-			v = c.consume(v, transferPurpose{kind: moveElement}, s.Value.ExprPos())
+			v = c.containerElement(v, transferPurpose{kind: moveElement}, s.Value.ExprPos())
 		}
 		checked := c.index(target)
 		x, ok := checked.(*ir.Index)
@@ -606,9 +604,9 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	switch {
 	case vi.v.LockValue && vi.v.Mode == "":
 		c.errf(id.Pos, "el permiso de lectura de lock no permite modificar ni prestar con &")
-	case vi.v.Param && !(c.fn != nil && vi.v == c.fn.Receiver && vi.v.Mode == "&"):
+	case vi.v.Param && !c.replaceParam(vi.v):
 		c.errf(id.Pos, "%s es un parámetro (préstamo); no se reasigna", id.Name)
-	case vi.fixed && (op != "=" || init != unassigned):
+	case vi.fixed && !vi.v.Param && (op != "=" || init != unassigned):
 		c.errf(id.Pos, "%s es fija (!); no se reasigna", id.Name)
 	case c.borrowed(vi.v):
 		c.errf(id.Pos, "%s tiene un préstamo activo; modifica después", id.Name)
@@ -693,6 +691,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		c.invalidate(vi.v)
 		c.bindOptionField(vi.v, val, s.Pos)
 		c.recordOptionalWrite(vi.v, val)
+		c.bindContainer(vi.v, val)
 		delete(c.st.holes, vi.v)
 		c.st.bindTaskReceipts(&ir.VarRef{Var: vi.v}, val)
 	}
@@ -1098,9 +1097,9 @@ func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 			out.Vars = append(out.Vars, &ir.Var{Name: n.Text, Type: ir.Invalid})
 			continue
 		}
-		if vi.v.Param {
+		if vi.v.Param && !c.replaceParam(vi.v) {
 			c.errf(n.Pos, "%s es un parámetro (préstamo); no se reasigna", n.Text)
-		} else if vi.fixed && c.st.initialization[vi.v] != unassigned {
+		} else if vi.fixed && !vi.v.Param && c.st.initialization[vi.v] != unassigned {
 			c.errf(n.Pos, "%s es fija (!); no se reasigna", n.Text)
 		} else if c.borrowed(vi.v) {
 			c.errf(n.Pos, "%s tiene un préstamo activo; modifica después", n.Text)
@@ -1125,7 +1124,20 @@ func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 // A Rust tuple pattern copies or moves each bound field independently.
 func (c *checker) takeTupleParts(value ir.Expr, names []syntax.Token, pos syntax.Pos) ir.Expr {
 	v, _ := place(value)
-	if v == nil || v.Param && v.Mode != "*" || v.Borrowed || indexed(value) {
+	view, _ := c.viewOf(value)
+	if view != nil || indexed(value) || v != nil && (v.Param && v.Mode != "*" || v.Borrowed) {
+		for i, typ := range value.Type().(*ir.Tuple).Elems {
+			if names[i].Text != "_" && !ir.IsCopy(typ) {
+				if view != nil && !indexed(value) {
+					c.errf(pos, "no se puede desarmar %s desde un préstamo; usa clone para copiarlo", value.Type())
+					return value
+				}
+				return c.consume(value, transferPurpose{kind: moveDestructure}, pos)
+			}
+		}
+		return value
+	}
+	if v == nil {
 		return c.consume(value, transferPurpose{kind: moveDestructure}, pos)
 	}
 	elems := value.Type().(*ir.Tuple).Elems

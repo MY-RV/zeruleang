@@ -1,0 +1,16 @@
+main() {
+  primero := [1]
+  segundo := [2]
+  a := primero[..]
+  b := a
+  stdo.line(b[0])
+  b = segundo[..]
+  stdo.line(a[0])
+  c := b // WARNING: c solo renombra b
+  stdo.line(c[0])
+  origen := "antes"
+  nuevo := origen
+  stdo.line(nuevo)
+  nuevo = "después"
+  stdo.line(nuevo)
+}

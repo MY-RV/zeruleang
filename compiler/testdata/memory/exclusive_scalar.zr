@@ -1,0 +1,38 @@
+enum Color { Rojo, Azul }
+&Color.azul() { this = Color.Azul }
+struct Caja { n: i32 }
+&i32.inc() { this += 1 }
+sumar(n: &i32) { n += 1 }
+reenviar(n: &i32) { n = 3; sumar(n); n.inc() }
+cambiar<T>(x: &T, nuevo: *T) { x = nuevo }
+aplicar(n: &i32, f: (&i32) => void) { f(n) }
+interface Cambio { ajustar(n: &i32) }
+Caja.ajustar(n: &i32) { n += this.n }
+usar(c: Cambio, n: &i32) { c.ajustar(n) }
+marcar(b: &bool, f: &f64, c: &Color) { b = true; f += 0.5; c.azul() }
+main() {
+  n := 1
+  reenviar(n)
+  stdo.line(n)
+  cambiar(n, 8)
+  aplicar(n, sumar)
+  aplicar(n, (x) => { x += 2 })
+  c := Caja { n: 1 }
+  usar(c, n)
+  xs := [4]
+  sumar(c.n)
+  sumar(xs[0])
+  stdo.line("{n} {c.n} {xs[0]}")
+  b := false
+  f := 1.0
+  color := Color.Rojo
+  marcar(b, f, color)
+  stdo.line("{b} {f} {color}")
+  t := async {
+    v := 3
+    sumar(v)
+    return v
+  }
+  valor, err := t.wait()
+  if err == nil { stdo.line(valor) }
+}

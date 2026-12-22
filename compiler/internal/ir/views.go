@@ -19,8 +19,9 @@ type BorrowResult struct {
 
 // ViewValue preserves a borrowed value through an otherwise owning IR context.
 type ViewValue struct {
-	X     Expr
-	Mixed bool
+	InContainer bool // conservar como vista incluso al construir el contenedor
+	X           Expr
+	Mixed       bool
 }
 
 func (v *ViewValue) Type() Type { return v.X.Type() }
@@ -57,7 +58,7 @@ func SignatureBorrow(receiver *Var, params []*Var) (borrow *BorrowResult, ambigu
 }
 
 func BorrowedInput(p *Var) bool {
-	return p.Mode != "*" && (p.Generic || p.Type.Kind() == KStruct || p.Type.Kind() != KEnum && IsOwned(p.Type))
+	return p.Mode == "&" || p.Mode != "*" && (p.Generic || p.Type.Kind() == KStruct || p.Type.Kind() != KEnum && IsOwned(p.Type))
 }
 
 // ForSignature keeps only the concrete borrows that the declared signature can

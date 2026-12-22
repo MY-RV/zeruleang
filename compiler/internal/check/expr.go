@@ -447,6 +447,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			c.errf(e.Pos, "no hay valor que clonar")
 			return bad
 		}
+		// La promoción a opcional no cambia la presencia del valor clonado.
+		if some, ok := x.(*ir.Some); ok {
+			return &ir.Some{X: &ir.Clone{X: some.X}}
+		}
 		return &ir.Clone{X: x}
 	case *syntax.Call:
 		return c.call(e, want)
@@ -537,7 +541,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		for i, v := range e.Elems {
 			x := c.expr(v, wantTuple.Elems[i])
 			c.assignable(x, wantTuple.Elems[i], v.ExprPos())
-			x = c.consume(x, transferPurpose{kind: moveTuple}, v.ExprPos())
+			x = c.containerElement(x, transferPurpose{kind: moveTuple}, v.ExprPos())
 			out.Elems = append(out.Elems, x)
 		}
 		return out
@@ -1306,20 +1310,13 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		if field := structField(x); field != nil && field.Field.Optional && mode == "*" {
 			return c.consume(x, callArgument(fn.Name), p)
 		}
-		if mode == "&" && ir.IsCopy(x.Type()) && (fn.Extension && x == recv || ir.HandleProjection(x) != nil || lockedPlace(x)) {
-			c.mutable(x, p)
-			if lockedPlace(x) {
-				c.borrowArgument(x, mode, p)
-			}
-			return x
-		}
-		if ir.IsCopy(x.Type()) && (x.Type().Kind() != ir.KStruct || mode == "*") {
-			return x
-		}
-		if mode == "&" && ir.IsPrimitive(x.Type()) && !ir.IsText(x.Type()) {
+		if mode != "&" && ir.IsCopy(x.Type()) && (x.Type().Kind() != ir.KStruct || mode == "*") {
 			return x
 		}
 		if mode == "&" {
+			if _, literal := x.(*ir.Const); literal && ir.IsCopy(x.Type()) {
+				return &ir.MutableTemp{X: x}
+			}
 			c.mutable(x, p)
 			c.forgetTaskReceipts(x)
 			if ref, ok := x.(*ir.VarRef); ok && ref.Type().Kind() == ir.KOptional {
@@ -1351,7 +1348,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		if i >= len(e.Args) {
 			param := slot.vars[0]
 			x := c.parameterDefault(fn, i, 0, slot.defaultValue, param.Type, out)
-			if param.Mode == "&" && (!ir.IsCopy(param.Type) || param.Type.Kind() == ir.KStruct) {
+			if param.Mode == "&" {
 				x = &ir.MutableTemp{X: x}
 			}
 			out.Args = append(out.Args, argument(x, param.Mode, e.Pos))
@@ -1506,7 +1503,7 @@ func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 			t = ir.Invalid
 		}
 		c.assignable(x, t, elem.ExprPos())
-		x = c.consume(x, transferPurpose{kind: moveArray}, elem.ExprPos())
+		x = c.containerElement(x, transferPurpose{kind: moveArray}, elem.ExprPos())
 		elems = append(elems, x)
 	}
 	if !typed || a.Len == nil {

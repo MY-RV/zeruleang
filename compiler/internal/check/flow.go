@@ -239,6 +239,9 @@ func (c *checker) invalidate(v *ir.Var) {
 }
 
 func (c *checker) markInitialized(v *ir.Var) {
+	if vi := c.lookup(v.Name); vi != nil && vi.v == v {
+		vi.rename = ""
+	}
 	if !v.Delayed || c.st.dead {
 		return
 	}

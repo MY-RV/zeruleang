@@ -5,6 +5,6 @@ main() {
   // Primitive sigils never transfer ownership; the caller can keep using the value.
   number := 4
   stdo.line("{borrow(number)} {exclusive(number)} {owned(number)} {number}")
-  fixed! := 0
-  stdo.line("{exclusive(fixed)} {owned(fixed)} {fixed}")
+  zero := 0
+  stdo.line("{exclusive(zero)} {owned(zero)} {zero}")
 }

@@ -606,7 +606,7 @@ func (e *emitter) deferredFrame(locals []*ir.Var, actions []*deferAction, stack 
 			name := e.varName(v)
 			// Parameters retain their existing borrow mode; owned captures and locals
 			// lend their actual storage to the frame for the duration of this scope.
-			if !v.LockValue && !e.captureOwned[v] && v.Mode == "&" && (ir.IsOwned(v.Type) || v.Type.Kind() == ir.KStruct) {
+			if !v.LockValue && !e.captureOwned[v] && v.Mode == "&" {
 				add("&mut *"+name, func(n string) { e.captureNames[v] = n })
 			} else {
 				borrow := "&mut "

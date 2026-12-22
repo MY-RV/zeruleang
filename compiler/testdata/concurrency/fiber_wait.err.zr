@@ -26,7 +26,7 @@ owned(token: *Token): i32 {
 }
 retain<T>(token: T): i32 {
   pause()
-  _ := token
+  _ := clone token
   return 1
 }
 sum(item: Token, n: i32): i32 => item.n + n

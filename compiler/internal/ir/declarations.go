@@ -100,6 +100,7 @@ type Var struct {
 	Variadic        bool
 	VariadicMode    string
 	ViewElement     bool
+	ContainerViews  []bool // por campo de tupla, o una posición para array y opcional
 	ViewOwners      []*Var // dueños de los préstamos que puede conservar esta vista
 	IsView          bool
 	MutableView     bool

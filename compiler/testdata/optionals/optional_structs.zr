@@ -10,7 +10,7 @@ Job.describe(): text { return this.name } // WARNING: this.name se clona
 
 find(xs: Job[], name: text): Job?, Error? {
   for j in xs {
-    if j.name == name { return j, nil }
+    if j.name == name { return clone j, nil }
   }
   return nil, error("no existe")
 }

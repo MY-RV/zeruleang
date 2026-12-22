@@ -74,7 +74,7 @@ func (c *checker) generator(body *syntax.Block, t *ir.Yield, pos syntax.Pos) ir.
 			continue
 		}
 		out.Captures = append(out.Captures, v)
-		if v.Param && v.Mode != "*" && (v.Type.Kind() == ir.KStruct || !ir.IsCopy(v.Type) || v.Generic) || !ir.IsCopy(v.Type) && (v.Borrowed || v.IsView) {
+		if v.Param && ir.BorrowedInput(v) || !ir.IsCopy(v.Type) && (v.Borrowed || v.IsView) {
 			mode := ""
 			if v.Mode == "&" {
 				mode = "&"

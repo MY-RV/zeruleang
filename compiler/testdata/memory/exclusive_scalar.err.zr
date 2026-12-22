@@ -1,0 +1,16 @@
+sumar(n: &i32) { n += 1 }
+dos(a: &i32, b: &i32) { a += b }
+leer(n: i32) {
+  n += 1 // ERROR: es un parámetro (préstamo)
+  sumar(n) // ERROR: es un préstamo de lectura
+}
+main() {
+  n! := 1
+  sumar(n) // ERROR: es fija
+  x := 1
+  dos(x, x) // ERROR: préstamos incompatibles
+}
+escapa(n: &i32) {
+  t := async { n += 1 } // ERROR: no puede capturar el préstamo exclusivo
+  _ := t.wait()
+}

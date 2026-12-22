@@ -46,7 +46,7 @@ func (e *emitter) interfaceParam(want, got *ir.Var) (string, string) {
 			mark = "&mut "
 		}
 		typ = mark + e.rustType(want.Type, false)
-		if !got.Generic && ir.IsCopy(got.Type) && got.Type.Kind() != ir.KStruct {
+		if got.Mode == "" && !got.Generic && ir.IsCopy(got.Type) && got.Type.Kind() != ir.KStruct {
 			value = "*" + value
 		}
 	} else if got.Generic && got.Mode == "" && ir.IsCopy(got.Type) && got.Type.Kind() != ir.KStruct {

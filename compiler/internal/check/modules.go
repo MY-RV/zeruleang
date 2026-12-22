@@ -439,7 +439,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 					c.errf(d.Pos, "%s:%s ya está reservado por el enum; usa otro nombre", en.Name, d.Name)
 					continue
 				}
-				if d.ReceiverMark != "" {
+				if d.ReceiverMark == "*" {
 					c.errf(d.Pos, "los casos de %s se copian; quita la marca del receptor", en.Name)
 				}
 			}

@@ -1,0 +1,22 @@
+type Mezcla = text | i32
+optional(s: text?) { stdo.line(s) }
+salir(): text[] {
+  local := "abc"
+  return [local[..1]] // WARNING: la vista se clona
+}
+main() {
+  resultado: text[] = []
+  {
+    local := "abc"
+    resultado = [local[..1]] // WARNING: la vista se clona
+  }
+  stdo.line(resultado[0])
+  s := "abc"
+  mezcla: Mezcla = s[..1] // WARNING: la vista se clona
+  match mezcla { text => stdo.line(mezcla); i32 => stdo.line(mezcla) }
+  anterior := [s[1..]] // WARNING: la vista se clona
+  s.push("!")
+  stdo.line(anterior[0])
+  stdo.line(salir()[0])
+  optional(s[..1]) // WARNING: la vista se clona
+}

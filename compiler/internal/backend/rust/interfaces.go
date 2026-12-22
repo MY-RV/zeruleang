@@ -157,7 +157,7 @@ func (e *emitter) traitImpl(st ir.Type, i *ir.Interface, funcs []*ir.Func) {
 		}
 		args := []string{interfaceReceiver(want)}
 		receiver := "self"
-		if want.Receiver.Mode == "*" || st.Kind() == ir.KEnum && ir.IsCopy(st) && !got.Extension {
+		if want.Receiver.Mode == "*" || st.Kind() == ir.KEnum && ir.IsCopy(st) && !got.Extension && got.Receiver.Mode != "&" {
 			receiver = "*self"
 		}
 		values := []string{receiver}
@@ -200,7 +200,7 @@ func (e *emitter) interfaceArgument(x ir.Expr, p *ir.Var) string {
 		}
 		if ir.IsCopy(value.X.Type()) && value.X.Type().Kind() != ir.KStruct {
 			if p.Mode == "&" {
-				return "&mut " + e.place(value.X)
+				return e.argument(value.X, &original)
 			}
 			return "&(" + e.expr(value.X, natural) + ")"
 		}

@@ -104,14 +104,14 @@ func (e *emitter) emitTypeLists(module *ir.Module) {
 
 func (e *emitter) typeListMethod(signature, implementation *ir.Func, member ir.Type) {
 	receiver := "self"
-	if implementation.IsNumberMethod() || member.Kind() == ir.KEnum && ir.IsCopy(member) {
+	if implementation.IsNumberMethod() || member.Kind() == ir.KEnum && ir.IsCopy(member) && implementation.Receiver.Mode != "&" {
 		receiver = "*self"
 	}
 	args := []string{receiver}
 	for i, p := range signature.Params {
 		value := ident(p.Name)
 		actual := implementation.Params[i]
-		if p.Type == signature.Owner && ir.IsCopy(actual.Type) && actual.Type.Kind() != ir.KStruct && !actual.Generic && p.Mode != "*" {
+		if p.Type == signature.Owner && ir.IsCopy(actual.Type) && actual.Type.Kind() != ir.KStruct && !actual.Generic && p.Mode == "" {
 			value = "*" + value
 		}
 		args = append(args, value)
