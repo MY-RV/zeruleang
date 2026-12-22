@@ -33,7 +33,7 @@ func (c *checker) lockKeys(call *syntax.Call) ir.Expr {
 	}
 	for i, t := range targets {
 		if t.Custom != nil {
-			c.errf(call.Pos, "todavía no: Lock:keys sobre un tipo con [lock] propio")
+			c.errf(call.Pos, "Lock:keys recibe portillas y direcciones; este tipo decide qué bloquea en su [lock]. Usa lock x as {key} { … } y pregunta con key.anyPoisoned()")
 			return bad
 		}
 		if t.Port != nil {

@@ -1,0 +1,33 @@
+struct Cuentas: Lockeable {
+  a: i32
+  b: i32
+}
+
+pub Cuentas.[lock](opciones: LockOptions): Result<ActiveLock> {
+  llaves := Lock:keys(@this.a, @this.b)
+  return llaves.lock(opciones)
+}
+
+revisar(ana: Cuentas) {
+  // no entra si está marcada
+  _, err := lock(ana, { poisoned: "error" }) { return ana.a + ana.b }
+  if err == nil { return }
+
+  // entra, pregunta y limpia
+  _ := lock ana as {key} {
+    if key.anyPoisoned() { key.clearPoison() }
+  }
+}
+
+main() {
+  ana := Cuentas { a: 1, b: 2 }
+  luis := Cuentas { a: 3, b: 4 }
+  { _ := lock ana { raise "a medias" } } rescue(e) { stdo.line(e) }
+  _, marcada := lock(ana, { poisoned: "error" }) { stdo.line("no entra") }
+  stdo.line(marcada)
+  _, limpia := lock(luis, { poisoned: "error" }) { stdo.line("luis entra") }
+  stdo.line(limpia)
+  revisar(ana)
+  _, después := lock(ana, { poisoned: "error" }) { stdo.line("ana entra") }
+  stdo.line(después)
+}
