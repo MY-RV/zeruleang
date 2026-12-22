@@ -1,0 +1,52 @@
+type Parte = text | i32[] | i32 | false
+mostrar(s: text) { stdo.line(s) }
+usar(p: Parte) {
+  match p { text => mostrar(p); else => stdo.line("otra") }
+}
+salir(): Parte {
+  s := "fuera"
+  p: Parte = s[..2] // WARNING: la vista se clona
+  return p
+}
+main() {
+  s := "casa"
+  numeros := [1, 2, 3]
+  p: Parte = "inicio"
+  p = s[1..]
+  if p { stdo.line("presente") }
+  match p {
+    "asa" => stdo.line("literal")
+    text => mostrar(p)
+    else => stdo.line("otra")
+  }
+  match p { text => mostrar(p); else => {} }
+  stdo.line(p == "asa")
+  p = numeros[1..]
+  match p { i32[] => stdo.line("{p[0]} {p.len()}"); else => {} }
+  p = false
+  match p { false => stdo.line("fin"); else => {} }
+  p = "lista"
+  match p { text => mostrar(p); else => {} }
+  antes: Parte = s[..2] // WARNING: la vista se clona
+  s.push("!")
+  match antes { text => mostrar(antes); else => {} }
+  guardado: Parte = s[2..] // WARNING: la vista se clona
+  usar(guardado)
+  usar(salir())
+  fuera: Parte = 0
+  {
+    local := "fuera"
+    fuera = local[2..] // WARNING: la vista se clona
+  }
+  match fuera { text => mostrar(fuera); else => {} }
+  origen := "vino"
+  recorte: Parte = origen[..3] // WARNING: la vista se clona
+  match recorte {
+    text => {
+      vista := recorte[1..]
+      origen.push("!")
+      mostrar(vista)
+    }
+    else => {}
+  }
+}

@@ -67,6 +67,7 @@ func TestTaskAndYieldRuntimes(t *testing.T) {
 			"concurrency/sync_tasks",
 			"protocols/sync_yield",
 			"protocols/sync_protocols",
+			"protocols/wait_error_message",
 			"blocks/sync_flow_blocks",
 			"concurrency/tasks_any",
 			"concurrency/tasks_race",

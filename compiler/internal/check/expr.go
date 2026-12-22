@@ -584,11 +584,8 @@ func (c *checker) stringLit(e *syntax.StringLit, want ir.Type) ir.Expr {
 			continue
 		}
 		x := c.expr(p.Expr, ir.Invalid)
-		if t := x.Type(); t != ir.Invalid && !c.printable(t, p.Expr.ExprPos()) {
-			c.printError(p.Expr.ExprPos(), t, "interpolar")
-		}
 		releases = append(releases, c.hold(x))
-		out.Parts = append(out.Parts, ir.Part{Expr: c.stringValue(x, p.Expr.ExprPos())})
+		out.Parts = append(out.Parts, ir.Part{Expr: c.stringValue(x, p.Expr.ExprPos(), "interpolar")})
 	}
 	return out
 }

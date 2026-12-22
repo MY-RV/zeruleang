@@ -1041,10 +1041,7 @@ func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
 		c.errf(call.Pos, "%s.write necesita un valor", name)
 	case len(call.Args) == 1:
 		p.Arg = c.expr(call.Args[0], ir.Invalid)
-		if t := p.Arg.Type(); t != ir.Invalid && !c.printable(t, call.Args[0].ExprPos()) {
-			c.printError(call.Args[0].ExprPos(), t, "imprimir")
-		}
-		p.Arg = c.stringValue(p.Arg, call.Args[0].ExprPos())
+		p.Arg = c.stringValue(p.Arg, call.Args[0].ExprPos(), "imprimir")
 	}
 	return p
 }

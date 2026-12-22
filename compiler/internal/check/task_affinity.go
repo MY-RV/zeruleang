@@ -347,7 +347,7 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 		}
 	case *ir.Stringify:
 		if x.Method != nil && ir.FuncWaits(x.Method) {
-			wait = "[text]()"
+			wait = x.Method.Name + "()"
 		}
 	}
 
@@ -430,7 +430,7 @@ func (a *affinityScan) called(node any, frame *threadBoundCall) string {
 		if x.Method == nil {
 			return ""
 		}
-		name = "[text]()"
+		name = x.Method.Name + "()"
 		if ir.FuncWaits(x.Method) {
 			return a.called(&ir.Call{Func: x.Method, Receiver: x.X}, frame)
 		}

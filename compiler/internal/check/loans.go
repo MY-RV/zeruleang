@@ -148,7 +148,7 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 		}
 	}
 	for view, loans := range c.st.viewLoans {
-		if !c.viewLive(view) {
+		if !c.viewLive(view) && !c.containerBorrowed(view) {
 			continue
 		}
 		for _, l := range loans {

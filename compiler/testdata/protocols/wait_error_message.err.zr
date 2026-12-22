@@ -1,8 +1,18 @@
 struct Failure: Error {}
-pub Failure.errmsg(): text { // ERROR: todavía no: errmsg() que espera mediante Error
+pub Failure.errmsg(): text {
   t := async { return 1 }
   _, e := t.wait()
   if e != nil { raise e }
   return "falló"
 }
-main() { raise Failure {} }
+show(e: Error) { stdo.line(e) }
+main() {
+  key := Ref:new(1)
+  e: Error = Failure {}
+  opt: Error? = Failure {}
+  _ := lock key.read { stdo.line(e.errmsg()) } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { stdo.line(e) } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { stdo.line(Failure {}) } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { stdo.line("fallo {opt}") } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { show(e) } // ERROR: dentro de lock nada puede esperar
+}

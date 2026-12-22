@@ -1,0 +1,51 @@
+struct Failure: Error { msg: text }
+pub Failure.errmsg(): text {
+  t := async { return 1 }
+  _, e := t.wait()
+  if e != nil { raise e }
+  return this.msg[..]
+}
+struct Immediate: Error {}
+pub Immediate.errmsg(): text => "inmediato"
+Immediate.[text](): text => "texto propio"
+
+show(e: Error) { stdo.line(e) }
+describe(e: Error): text => "mensaje {e}"
+message<T: Error>(e: T): text => e.errmsg()
+optional<T: Stringable>(e: T) { stdo.line(e) }
+fail() { raise Failure { msg: "tarea" } }
+
+main() {
+  f := Failure { msg: "directo" }
+  stdo.line(f.errmsg())
+  stdo.line(f)
+  stdo.line("propio {f}")
+  maybe: Failure? = Failure { msg: "posible" }
+  stdo.line(maybe)
+  show(f)
+  stdo.line(message(f))
+  e: Error = Failure { msg: "interfaz" }
+  stdo.line(e.errmsg())
+  stdo.line(describe(e))
+  stdo.line(Immediate {})
+  show(Immediate {})
+  show(error("básico"))
+  opt: Error? = Failure { msg: "opcional" }
+  stdo.line("alguno {opt}")
+  optional(opt)
+  opt = nil
+  stdo.line(opt)
+  {
+    {
+      defer { raise Failure { msg: "cierre" } }
+      raise Failure { msg: "cuerpo" }
+    } rescue(err) {
+      stdo.line(err.errmsg())
+      raise err
+    }
+  } rescue(err) { stdo.line("relanzado {err}") }
+  t := async fail()
+  shared := iref t
+  failure := shared.v.wait()
+  stdo.line(failure)
+}

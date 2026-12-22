@@ -67,6 +67,7 @@ type plan struct {
 
 	// Representación de valores y hechos recogidos en los cuerpos.
 	globalTypes     map[ir.Type]bool
+	unionStorage    map[*ir.Union]*ir.Union
 	lentParams      map[*ir.TypeParam]bool
 	handleParams    map[*ir.TypeParam]bool
 	exclusiveParams map[*ir.TypeParam]bool
@@ -192,6 +193,11 @@ func (e *plan) planNames(p *ir.Program) {
 		e.errorBasic = e.reserved.generatedName("ZrBasicError")
 		e.errorClone = e.reserved.generatedName("__zr_clone_error")
 		e.errorViews = [2]string{e.reserved.generatedName("__zr_error_view"), e.reserved.generatedName("__zr_error_view_mut")}
+	}
+	for _, u := range p.Unions {
+		if storage := e.unionStorage[u]; storage != nil {
+			storage.Name = e.reserved.generatedName(u.Name + "_storage")
+		}
 	}
 	e.moduleNames(p.Modules)
 	e.planProtocolNames(p)

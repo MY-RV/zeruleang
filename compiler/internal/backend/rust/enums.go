@@ -233,6 +233,7 @@ func (e *emitter) rawSwitch(x *ir.Switch) {
 func (e *emitter) switchArms(x *ir.Switch) {
 	subject := e.expr(x.Subject, natural)
 	t := x.Subject.Type()
+	views := ir.ProjectedViews(x.Subject)
 	optional, _ := t.(*ir.Optional)
 	pattern := func(key string) string {
 		if optional != nil {
@@ -277,7 +278,11 @@ func (e *emitter) switchArms(x *ir.Switch) {
 				if b.Binding != nil {
 					name = e.varName(b.Binding)
 				}
-				keys = append(keys, pattern(e.declarationName(t.(*ir.Union))+"::"+unionCase(member)+"("+name+")"))
+				key := e.unionName(t.(*ir.Union), views != nil) + "::" + unionCase(member) + "(" + name + ")"
+				if b.Binding != nil && b.Binding.ViewElement {
+					key = "&" + key
+				}
+				keys = append(keys, pattern(key))
 			}
 			var guarded []*ir.UnionValue
 			for _, k := range b.Keys {
@@ -285,7 +290,7 @@ func (e *emitter) switchArms(x *ir.Switch) {
 					if v.X != nil {
 						guarded = append(guarded, v)
 					} else {
-						keys = append(keys, pattern(e.expr(v, natural)))
+						keys = append(keys, pattern(e.unionName(v.Union, views != nil)+"::"+unionCase(v.Index)))
 					}
 				} else {
 					keys = append(keys, e.expr(k, natural))
@@ -298,7 +303,7 @@ func (e *emitter) switchArms(x *ir.Switch) {
 					e.line("},")
 				}
 				for _, v := range guarded {
-					e.line("%s => {", e.unionPattern(v.Union, v.Index, v.X, optional != nil))
+					e.line("%s => {", e.unionPattern(v.Union, v.Index, v.X, optional != nil, views))
 					e.stmts(b.Body)
 					e.line("},")
 				}

@@ -74,6 +74,14 @@ func (e *emitter) stringableSupport() {
 	var display []string
 	optional := false
 	for t := range e.textTypes {
+		if ir.IsError(t) && e.errorWaits() {
+			e.line("impl %s for %s {", e.stringable, e.rustType(t, false))
+			e.ind++
+			e.stringableBody(e.errorInterface.Methods[0])
+			e.ind--
+			e.line("}")
+			continue
+		}
 		switch t.(type) {
 		case *ir.Struct, *ir.Enum, *ir.TypeParam:
 		case *ir.Optional:

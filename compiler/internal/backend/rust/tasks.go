@@ -97,6 +97,10 @@ func (e *emitter) taskSupport() {
 		// Pending fibers are cut off with main, without running their cleanups.
 		forget := "LOCAL.with(|slot| ::std::mem::forget(slot.take()));"
 		stop, leave = "\n    "+forget, "\n            "+forget
+		if e.errorWaits() {
+			// El informe del fallo aún puede necesitar una fibra de main.
+			stop = "\n    if result.is_ok() { " + forget + " }"
+		}
 		park = "drive_local();"
 		if e.usesBoundCombiners {
 			combiners += "\n" + taskCombiners("local_", "", "fiber")
@@ -119,6 +123,9 @@ func (e *emitter) taskSupport() {
 	code = strings.ReplaceAll(code, "$ERROR", "super::"+e.errorType)
 	if e.usesDefer {
 		code = strings.ReplaceAll(code, `eprintln!("tarea huérfana: {}", error);`, `eprintln!("tarea huérfana: {}", error.as_ref().__zr_report());`)
+	} else if e.errorWaits() {
+		// Resolver antes de que eprintln! tome el bloqueo de stderr.
+		code = strings.ReplaceAll(code, `eprintln!("tarea huérfana: {}", error);`, `eprintln!("tarea huérfana: {}", error.to_string());`)
 	}
 	finishedField, finishedInit, finishedAssign := "", "", ""
 	if e.usesTimedWait {

@@ -12,7 +12,7 @@ main() {
   }
   stdo.line(resultado[0])
   s := "abc"
-  mezcla: Mezcla = s[..1] // WARNING: la vista se clona
+  mezcla: Mezcla = s[..1]
   match mezcla { text => stdo.line(mezcla); i32 => stdo.line(mezcla) }
   anterior := [s[1..]] // WARNING: la vista se clona
   s.push("!")

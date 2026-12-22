@@ -22,13 +22,17 @@ func (e *emitter) sharedTaskJoin(x *ir.TaskJoin, c ctx) string {
 
 func (e *emitter) sharedTaskSupport() {
 	runtime := sharedTaskRuntime
+	message := e.errorMessageImpl(false)
+	if e.usesDefer && e.errorWaits() {
+		message += "\n    fn __zr_report(&self) -> String { self.0.as_ref().__zr_report() }"
+	}
 	if e.usesTimedWait {
 		runtime += timedSharedTaskRuntime
 	}
 	e.runtimeLines(strings.NewReplacer(
 		"$ERROR", "super::"+e.errorType, "$TRAIT", "super::"+e.errorTrait,
 		"$CLONE", e.errorClone, "$VIEW_MUT", e.errorViews[1], "$VIEW", e.errorViews[0],
-		"$MESSAGE", e.funcName(e.errorInterface.Methods[0]),
+		"$MESSAGE", message,
 	).Replace(runtime))
 }
 
@@ -41,7 +45,7 @@ impl $TRAIT for SharedFailure {
     fn $CLONE(&self) -> $ERROR { Box::new(self.clone()) }
     fn $VIEW(&self) -> &dyn $TRAIT { self }
     fn $VIEW_MUT(&mut self) -> &mut dyn $TRAIT { self }
-    fn $MESSAGE(&self) -> String { self.0.$MESSAGE() }
+    $MESSAGE
 }
 type Publication<T> = Result<::zrrt::refs::IRef<T>, SharedFailure>;
 fn deliver<T>(value: &Publication<T>) -> Result<::zrrt::refs::IRef<T>, $ERROR> {

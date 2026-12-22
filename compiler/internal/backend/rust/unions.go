@@ -8,20 +8,20 @@ import (
 
 func unionCase(i int) string { return fmt.Sprintf("Case%d", i) }
 
-func (e *emitter) choiceTruth(t ir.Type, value string) string {
+func (e *emitter) choiceTruth(t ir.Type, value string, views ir.ContainerViews) string {
 	switch v := t.(type) {
 	case *ir.Optional:
 		name := e.fresh()
-		return "(match " + value + " { " + e.some + "(" + name + ") => " + e.choiceTruth(v.Elem, name) + ", " + e.none + " => false })"
+		return "(match " + value + " { " + e.some + "(" + name + ") => " + e.choiceTruth(v.Elem, name, views.Field(0)) + ", " + e.none + " => false })"
 	case *ir.Union:
 		var arms []string
 		for i, m := range v.Members {
-			pattern := e.declarationName(v) + "::" + unionCase(i)
+			pattern := e.unionName(v, views != nil) + "::" + unionCase(i)
 			result := "true"
 			if m.Literal == nil {
 				name := e.fresh()
 				pattern += "(" + name + ")"
-				result = e.choiceTruth(m.Type, name)
+				result = e.choiceTruth(m.Type, name, views.Field(i))
 			} else if m.Type == ir.Bool {
 				result = e.expr(m.Literal, natural)
 			}
@@ -35,14 +35,14 @@ func (e *emitter) choiceTruth(t ir.Type, value string) string {
 	return "true"
 }
 
-func (e *emitter) unionPattern(u *ir.Union, index int, value ir.Expr, optional bool) string {
-	pattern := e.declarationName(u) + "::" + unionCase(index)
+func (e *emitter) unionPattern(u *ir.Union, index int, value ir.Expr, optional bool, views ir.ContainerViews) string {
+	pattern := e.unionName(u, views != nil) + "::" + unionCase(index)
 	if value == nil {
 		return pattern
 	}
 	name := e.fresh()
 	actual := "*" + name
-	if value.Type() == ir.String {
+	if value.Type() == ir.String && !views.Field(index).Leaf() {
 		actual = name + ".as_str()"
 	}
 	pattern += "(" + name + ")"
@@ -91,12 +91,27 @@ func (e *emitter) union(u *ir.Union) {
 	if u.LiteralOnly() {
 		derive += ", PartialEq, Eq"
 	}
+	storage := e.unionStorage[u]
+	if storage != nil {
+		var params []string
+		for i, m := range u.Members {
+			if m.Literal == nil {
+				params = append(params, fmt.Sprintf("T%d", i))
+			}
+		}
+		e.line("pub(crate) type %s = %s;", name, e.unionStorageType(u, nil))
+		name = e.declarationName(storage) + "<" + strings.Join(params, ", ") + ">"
+	}
 	e.line("#[derive(%s)]", derive)
 	e.line("pub(crate) enum %s {", name)
 	e.ind++
 	for i, m := range u.Members {
 		if m.Literal == nil {
-			e.line("%s(%s),", unionCase(i), e.rustType(m.Type, false))
+			typ := e.rustType(m.Type, false)
+			if storage != nil {
+				typ = fmt.Sprintf("T%d", i)
+			}
+			e.line("%s(%s),", unionCase(i), typ)
 		} else {
 			e.line("%s,", unionCase(i))
 		}

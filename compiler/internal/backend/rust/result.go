@@ -12,7 +12,6 @@ func (e *emitter) errorSupport() {
 	i := e.errorInterface
 	e.trait(i)
 	name := e.declIdent(i)
-	msg := e.funcName(i.Methods[0])
 	clone := e.interfaceClone(i)
 	basic := e.errorBasic
 	typ := e.errorType
@@ -25,14 +24,14 @@ func (e *emitter) errorSupport() {
 	e.line("fn %s(&self) -> %s { ::std::boxed::Box::new(self.clone()) }", clone, typ)
 	e.line("fn %s(&self) -> &dyn %s { self }", e.interfaceView(i, false), name)
 	e.line("fn %s(&mut self) -> &mut dyn %s { self }", e.interfaceView(i, true), name)
-	e.line("fn %s(&self) -> %s { self.0.clone() }", msg, e.stringType)
+	e.line("%s", e.errorMessageImpl(true))
 	e.ind--
 	e.line("}")
 	e.line("impl ::std::convert::From<%s> for %s {", e.stringType, typ)
 	e.line("    fn from(message: %s) -> Self { ::std::boxed::Box::new(%s(message)) }", e.stringType, basic)
 	e.line("}")
 	e.line("impl ::std::fmt::Display for dyn %s {", name)
-	e.line("    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.%s()) }", msg)
+	e.line("    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&%s) }", e.syncErrorMessage())
 	e.line("}")
 	e.line("impl ::std::fmt::Debug for dyn %s {", name)
 	e.line("    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }")

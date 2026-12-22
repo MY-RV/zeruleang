@@ -873,9 +873,6 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			} else if fn.Waits && (fn.Protocol && fn.Name != "[call]" && fn.Name != "[text]" || fn.Name == "next" && fn.Owner != nil && !fn.ConditionalReceiver) {
 				c.errf(funcDecls[fn].Pos, "todavía no: este protocolo espera; espera primero en una función normal")
 			}
-			if fn.Waits && prog.Dispatch[prog.Error.Methods[0]][fn] {
-				c.errf(funcDecls[fn].Pos, "todavía no: errmsg() que espera mediante Error; prepara el mensaje antes de crear el error")
-			}
 			ir.Walk(fn.Body, func(node any) bool {
 				switch value := node.(type) {
 				case *ir.Task:

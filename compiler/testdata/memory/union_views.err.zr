@@ -1,0 +1,9 @@
+type Parte = text | i32[]
+main() {
+  s := "texto"
+  p: Parte = s[..2]
+  match p {
+    text => { p.push("!") } // ERROR: es una vista; usa &text o *text
+    i32[] => { p.push(1) } // ERROR: es una vista; usa &T[] o *T[]
+  }
+}

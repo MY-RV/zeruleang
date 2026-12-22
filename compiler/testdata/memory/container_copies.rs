@@ -180,10 +180,11 @@ mod zr_rt {
     }
 }
 
+pub(crate) type __zr_union_1 = __zr_union_1_storage<i32, String>;
 #[derive(Clone)]
-pub(crate) enum __zr_union_1 {
-    Case0(i32),
-    Case1(String),
+pub(crate) enum __zr_union_1_storage<T0, T1> {
+    Case0(T0),
+    Case1(T1),
 }
 
 fn optional(s: &Option<String>) {
@@ -207,12 +208,12 @@ fn zr_main() {
     };
     println!("{}", ((resultado)[(0) as usize]).as_str());
     let mut s: String = String::from("abc");
-    let mezcla: __zr_union_1 = __zr_union_1::Case1((crate::__zr_text::slice8(&s, 0usize, Some((1) as usize))).to_owned());
+    let mezcla: __zr_union_1_storage<i32, &str> = __zr_union_1_storage::Case1(crate::__zr_text::slice8(&s, 0usize, Some((1) as usize)));
     match &mezcla {
-        __zr_union_1::Case1(mezcla) => {
-            println!("{}", mezcla.as_str());
+        &__zr_union_1_storage::Case1(mezcla) => {
+            println!("{}", mezcla);
         },
-        __zr_union_1::Case0(mezcla) => {
+        __zr_union_1_storage::Case0(mezcla) => {
             println!("{}", (*mezcla));
         },
     }

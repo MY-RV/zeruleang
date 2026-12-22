@@ -127,9 +127,10 @@ func (u *Union) LiteralOnly() bool {
 }
 
 type UnionValue struct {
-	Union *Union
-	Index int
-	X     Expr
+	ViewStorage bool // construcción de una unión local con vistas
+	Union       *Union
+	Index       int
+	X           Expr
 }
 
 func (v *UnionValue) Type() Type { return v.Union }

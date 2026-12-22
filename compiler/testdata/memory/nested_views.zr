@@ -1,0 +1,34 @@
+type Datos = (text, i32) | text[] | utf16
+mostrar<T: Stringable>(valor: T) { stdo.line(valor) }
+main() {
+  s := "casa"
+  numeros := [1, 2, 3]
+  filas := [(s[..2], numeros[..1], 4), (s[2..], numeros[1..], 5)]
+  pares := [(s[..1], [1, 2])]
+  stdo.line("{pares[0].0} {pares[0].1[1]}")
+  opcional: text[]? = [s[1..], "fin"]
+  stdo.line("{filas[0].0} {filas[1].1[0]} {filas[0].2}")
+  for fila in filas { stdo.line(fila.0) }
+  if opcional != nil { stdo.line("{opcional[0]} {opcional[1]}") }
+  dato: Datos = (s[..2], 1)
+  match dato { (text, i32) => stdo.line(dato.0); else => {} }
+  dato = [s[2..], "fin"]
+  match dato { text[] => { for t in dato { stdo.line(t) } }; else => {} }
+  ancho: utf16 = "año"
+  dato = ancho[1..]
+  match dato { utf16 => stdo.line(dato); else => {} }
+  guardadas := [(s[..2], 1)] // WARNING: la vista se clona
+  s.push("!")
+  stdo.line(guardadas[0].0)
+  generica := [(s[..2], 1)] // WARNING: la vista se clona
+  mostrar(generica[0].0)
+  fuente := [(s[..2], 1)] // WARNING: la vista se clona
+  vista := fuente[0].0[1..]
+  s.push("!")
+  stdo.line(vista)
+  recorrido := [(s[2..4], 1)] // WARNING: la vista se clona
+  for fila in recorrido {
+    s.push("!")
+    stdo.line(fila.0)
+  }
+}

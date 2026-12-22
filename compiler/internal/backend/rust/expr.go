@@ -295,7 +295,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.Stringify:
 		kind := x.Method.Owner.Kind()
 		waits := ir.FuncWaits(x.Method)
-		if !waits && (stringableMethod(x.Method) || kind != ir.KInterface && kind != ir.KTypeParam) {
+		if !waits && (ir.IsError(x.Method.Owner) || stringableMethod(x.Method) || kind != ir.KInterface && kind != ir.KTypeParam) {
 			return e.printable(x.X)
 		}
 		if optional, ok := x.X.Type().(*ir.Optional); ok {
@@ -314,14 +314,14 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.UnionConvert:
 		return e.unionConvert(x, c)
 	case *ir.UnionTest:
-		pattern := e.unionPattern(x.X.Type().(*ir.Union), x.Index, x.Value, false)
+		pattern := e.unionPattern(x.X.Type().(*ir.Union), x.Index, x.Value, false, ir.ProjectedViews(x.X))
 		code := "matches!(&(" + e.expr(x.X, natural) + "), " + pattern + ")"
 		if x.Neg {
 			return "!" + code
 		}
 		return code
 	case *ir.UnionValue:
-		code := e.declarationName(x.Union) + "::" + unionCase(x.Index)
+		code := e.unionName(x.Union, x.ViewStorage) + "::" + unionCase(x.Index)
 		if x.X != nil {
 			code += "(" + e.expr(x.X, owned) + ")"
 		}
@@ -532,6 +532,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if x.Var.ViewElement {
 			code := e.varName(x.Var)
 			if c == owned {
+				if x.Type() == ir.Utf16 || x.Type() == ir.Utf32 {
+					return e.textOwned(code, x.Type())
+				}
 				return e.variadicOwnedElement(code, x.Type())
 			}
 			return code
@@ -1148,7 +1151,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.AlwaysTrue:
 		return "{ let _ = " + e.expr(x.X, natural) + "; true }"
 	case *ir.ChoiceTruth:
-		return e.choiceTruth(x.X.Type(), "&("+e.expr(x.X, natural)+")")
+		return e.choiceTruth(x.X.Type(), "&("+e.expr(x.X, natural)+")", ir.ProjectedViews(x.X))
 	case *ir.HasValue:
 		return "(" + e.expr(x.X, natural) + ").is_some()"
 	case *ir.Unwrap:

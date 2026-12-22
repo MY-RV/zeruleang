@@ -161,6 +161,12 @@ func (e *plan) scan(p *ir.Program) {
 	variable := func(v *ir.Var) {
 		if v != nil {
 			names[v.Name] = true
+			if u, ok := v.Type.(*ir.Union); ok && v.ContainerViews != nil {
+				if e.unionStorage == nil {
+					e.unionStorage = make(map[*ir.Union]*ir.Union)
+				}
+				e.unionStorage[u] = &ir.Union{Module: u.Module}
+			}
 			typ(v.Type)
 		}
 	}

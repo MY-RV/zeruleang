@@ -1,0 +1,980 @@
+#![forbid(unsafe_code)]
+// Generado por zer desde wait_error_message.zr. No editar.
+#![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
+    dead_code, unreachable_code, non_snake_case, non_camel_case_types, non_camel_case_types, arithmetic_overflow, unconditional_panic)]
+
+pub(crate) trait ZrErrorTrait: 'static + Send + Sync {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn __zr_report(&self) -> ::std::string::String { crate::zr_rt::execute(self.errmsg()) }
+    fn errmsg<'fut>(&'fut self) -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = String> + 'fut>>;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg<'fut>(&'fut self) -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = String> + 'fut>> { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg<'fut>(&'fut self) -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = String> + 'fut>> { ::std::boxed::Box::pin(async move { self.0.clone() }) }
+}
+impl ::std::convert::From<String> for ZrError {
+    fn from(message: String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&crate::zr_rt::execute(self.errmsg())) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
+}
+
+mod __zr_text {
+
+    #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+    pub(crate) struct Utf16(pub(crate) Vec<[u8; 2]>);
+    #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+    pub(crate) struct Utf32(pub(crate) Vec<[u8; 4]>);
+    impl std::ops::Deref for Utf16 { type Target = [[u8; 2]]; fn deref(&self) -> &[[u8; 2]] { &self.0 } }
+    impl std::ops::Deref for Utf32 { type Target = [[u8; 4]]; fn deref(&self) -> &[[u8; 4]] { &self.0 } }
+    // Wide units are stored as native byte arrays so byte views borrow the same buffer.
+    fn decode16(unit: &[u8; 2]) -> u16 { u16::from_ne_bytes(*unit) }
+    fn decode32(unit: &[u8; 4]) -> char { char::from_u32(u32::from_ne_bytes(*unit)).expect("invalid UTF-32") }
+    fn encode32(rune: char) -> [u8; 4] { (rune as u32).to_ne_bytes() }
+    pub(crate) fn units<S: Source + ?Sized>(source: &S) -> impl Iterator<Item=S::Unit> + '_ {
+        (0..source.unit_len()).map(move |i| source.unit_at(i))
+    }
+
+    pub(crate) trait Source {
+        type Unit: Copy + std::fmt::Display + PartialEq + Send + Sync + 'static;
+        type View: Source<Unit=Self::Unit> + ?Sized;
+        fn text(&self) -> String;
+        fn unit_at(&self, index: usize) -> Self::Unit;
+        fn unit_len(&self) -> usize;
+        fn runes(&self)->Runes<'_>;
+        fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View;
+        fn text_trim(&self,start:bool,end:bool)->&Self::View;
+    }
+    impl Source for str {
+        type Unit=u8;type View=str;
+        fn text(&self)->String {self.to_string()}
+        fn unit_at(&self, index: usize) -> u8 { self.as_bytes()[index] }
+        fn unit_len(&self) -> usize { self.len() }
+        fn runes(&self)->Runes<'_> {Runes::from8(self)}
+        fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice8(self,lo,hi)}
+        fn text_trim(&self,start:bool,end:bool)->&Self::View {match(start,end){(true,true)=>(self).trim(),(true,false)=>(self).trim_start(),_=>(self).trim_end()}}
+    }
+    impl Source for String {
+        type Unit=u8;type View=str;
+        fn text(&self)->String {self.clone()}
+        fn unit_at(&self, index: usize) -> u8 { self.as_bytes()[index] }
+        fn unit_len(&self) -> usize { self.len() }
+        fn runes(&self)->Runes<'_> {Runes::from8(self.as_str())}
+        fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice8(self.as_str(),lo,hi)}
+        fn text_trim(&self,start:bool,end:bool)->&Self::View {match(start,end){(true,true)=>(self.as_str()).trim(),(true,false)=>(self.as_str()).trim_start(),_=>(self.as_str()).trim_end()}}
+    }
+    impl Source for [[u8; 2]] {
+        type Unit=u16;type View=[[u8; 2]];
+        fn text(&self)->String {self.runes().collect()}
+        fn unit_at(&self, index: usize) -> u16 { decode16(&self[index]) }
+        fn unit_len(&self) -> usize { self.len() }
+        fn runes(&self)->Runes<'_> {Runes::from16(self)}
+        fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice16(self,lo,hi)}
+        fn text_trim(&self,start:bool,end:bool)->&Self::View {trim16(self,start,end)}
+    }
+    impl Source for [[u8; 4]] {
+        type Unit=char;type View=[[u8; 4]];
+        fn text(&self)->String {self.runes().collect()}
+        fn unit_at(&self, index: usize) -> char { decode32(&self[index]) }
+        fn unit_len(&self) -> usize { self.len() }
+        fn runes(&self)->Runes<'_> {Runes::from32(self)}
+        fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice32(self,lo,hi)}
+        fn text_trim(&self,start:bool,end:bool)->&Self::View {trim32(self,start,end)}
+    }
+    impl Source for Utf16 {
+        type Unit=u16;type View=[[u8; 2]];
+        fn text(&self)->String {self.0.as_slice().text()}
+        fn unit_at(&self, index: usize) -> u16 { decode16(&self.0[index]) }
+        fn unit_len(&self) -> usize { self.0.len() }
+        fn runes(&self)->Runes<'_> {Runes::from16(self.0.as_slice())}
+        fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice16(self.0.as_slice(),lo,hi)}
+        fn text_trim(&self,start:bool,end:bool)->&Self::View {trim16(self.0.as_slice(),start,end)}
+    }
+    impl Source for Utf32 {
+        type Unit=char;type View=[[u8; 4]];
+        fn text(&self)->String {self.0.as_slice().text()}
+        fn unit_at(&self, index: usize) -> char { decode32(&self.0[index]) }
+        fn unit_len(&self) -> usize { self.0.len() }
+        fn runes(&self)->Runes<'_> {Runes::from32(self.0.as_slice())}
+        fn text_slice(&self,lo:usize,hi:Option<usize>)->&Self::View {slice32(self.0.as_slice(),lo,hi)}
+        fn text_trim(&self,start:bool,end:bool)->&Self::View {trim32(self.0.as_slice(),start,end)}
+    }
+    pub(crate) trait Utf: Source + Clone {
+        fn from_text(s:&str)->Self;
+        fn text_push(&mut self,s:&str);
+        fn text_pop(&mut self)->Option<char>;
+        fn text_cap(&self)->usize;
+        fn text_clear(&mut self);
+        fn text_reserve(&mut self,n:usize);
+        fn text_set(&mut self,i:usize,v:Self::Unit);
+    }
+    impl Utf for String {
+        fn from_text(s:&str)->Self {s.to_string()}
+        fn text_push(&mut self,s:&str){push8(self,s)}
+        fn text_pop(&mut self)->Option<char>{pop8(self)}
+        fn text_cap(&self)->usize{self.capacity()}
+        fn text_clear(&mut self){self.clear()}
+        fn text_reserve(&mut self,n:usize){self.reserve(n)}
+        fn text_set(&mut self,i:usize,v:Self::Unit){set8(self,i,v)}
+    }
+    impl Utf for Utf16 {
+        fn from_text(s:&str)->Self {Self(s.encode_utf16().map(u16::to_ne_bytes).collect())}
+        fn text_push(&mut self,s:&str){push16(self,s)}
+        fn text_pop(&mut self)->Option<char>{pop16(self)}
+        fn text_cap(&self)->usize{self.0.capacity()}
+        fn text_clear(&mut self){self.0.clear()}
+        fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
+        fn text_set(&mut self,i:usize,v:Self::Unit){set16(self,i,v)}
+    }
+    impl Utf for Utf32 {
+        fn from_text(s:&str)->Self {Self(s.chars().map(encode32).collect())}
+        fn text_push(&mut self,s:&str){push32(self,s)}
+        fn text_pop(&mut self)->Option<char>{pop32(self)}
+        fn text_cap(&self)->usize{self.0.capacity()}
+        fn text_clear(&mut self){self.0.clear()}
+        fn text_reserve(&mut self,n:usize){self.0.reserve(n)}
+        fn text_set(&mut self,i:usize,v:Self::Unit){set32(self,i,v)}
+    }
+    impl std::fmt::Display for Utf16 { fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result { write!(f,"{}",self.text()) } }
+    impl std::fmt::Display for Utf32 { fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result { write!(f,"{}",self.text()) } }
+    fn boundary16(s:&[[u8; 2]],i:usize)->bool { i<=s.len() && (i==0 || i==s.len() || !(0xDC00..=0xDFFF).contains(&decode16(&s[i]))) }
+    pub(crate) fn slice8(s:&str,lo:usize,hi:Option<usize>)->&str { &s[lo..hi.unwrap_or(s.len())] }
+    pub(crate) fn slice16(s:&[[u8; 2]],lo:usize,hi:Option<usize>)->&[[u8; 2]] { let hi=hi.unwrap_or(s.len()); assert!(boundary16(s,lo)&&boundary16(s,hi),"character boundary"); &s[lo..hi] }
+    pub(crate) fn slice32(s:&[[u8; 4]],lo:usize,hi:Option<usize>)->&[[u8; 4]] { &s[lo..hi.unwrap_or(s.len())] }
+    pub(crate) fn trim16(s:&[[u8; 2]],start:bool,end:bool)->&[[u8; 2]] { let text=s.text(); let trimmed=match(start,end){(true,true)=>text.trim(),(true,false)=>text.trim_start(),_=>text.trim_end()}; let lo=text[..text.len()-text.trim_start().len()].encode_utf16().count(); let lo=if start{lo}else{0}; &s[lo..lo+trimmed.encode_utf16().count()] }
+    pub(crate) fn trim32(s:&[[u8; 4]],start:bool,end:bool)->&[[u8; 4]] { let mut lo=0;let mut hi=s.len();if start{while lo<hi&&decode32(&s[lo]).is_whitespace(){lo+=1}}if end{while hi>lo&&decode32(&s[hi-1]).is_whitespace(){hi-=1}} &s[lo..hi] }
+    pub(crate) fn push8(s:&mut String,t:&str){s.push_str(t)}
+    pub(crate) fn push16(s:&mut Utf16,t:&str){s.0.extend(t.encode_utf16().map(u16::to_ne_bytes))}
+    pub(crate) fn push32(s:&mut Utf32,t:&str){s.0.extend(t.chars().map(encode32))}
+    pub(crate) fn pop8(s:&mut String)->Option<char>{s.pop()}
+    pub(crate) fn pop16(s:&mut Utf16)->Option<char>{let c=s.runes().last()?;s.0.truncate(s.0.len()-c.len_utf16());Some(c)}
+    pub(crate) fn pop32(s:&mut Utf32)->Option<char>{s.0.pop().as_ref().map(decode32)}
+    pub(crate) fn set8(s:&mut String,i:usize,v:u8){assert!(s.is_char_boundary(i)&&s.is_char_boundary(i+1)&&v.is_ascii(),"character boundary");s.replace_range(i..i+1,std::str::from_utf8(&[v]).unwrap())}
+    pub(crate) fn set16(s:&mut Utf16,i:usize,v:u16){assert!(i<s.len()&&boundary16(s,i)&&boundary16(s,i+1)&&!(0xD800..=0xDFFF).contains(&v),"character boundary");s.0[i]=v.to_ne_bytes()}
+    pub(crate) fn set32(s:&mut Utf32,i:usize,v:char){s.0[i]=encode32(v)}
+    type Unit16Iter<'a> = std::iter::Map<std::slice::Iter<'a, [u8; 2]>, fn(&[u8; 2]) -> u16>;
+    type Rune32Iter<'a> = std::iter::Map<std::slice::Iter<'a, [u8; 4]>, fn(&[u8; 4]) -> char>;
+    #[derive(Clone)]
+    pub(crate) enum Runes<'a> {
+        U8(std::str::Chars<'a>),
+        U16(std::char::DecodeUtf16<Unit16Iter<'a>>),
+        U32(Rune32Iter<'a>),
+    }
+    impl<'a> Runes<'a> {
+        pub(crate) fn from8(s: &'a str) -> Self { Self::U8(s.chars()) }
+        pub(crate) fn from16(s: &'a [[u8; 2]]) -> Self { Self::U16(std::char::decode_utf16(s.iter().map(decode16 as fn(&[u8; 2]) -> u16))) }
+        pub(crate) fn from32(s: &'a [[u8; 4]]) -> Self { Self::U32(s.iter().map(decode32)) }
+    }
+    impl Iterator for Runes<'_> {
+        type Item = char;
+        fn next(&mut self) -> Option<char> {
+            match self {
+                Self::U8(iter) => iter.next(),
+                Self::U16(iter) => iter.next().map(|c| c.expect("invalid UTF-16")),
+                Self::U32(iter) => iter.next(),
+            }
+        }
+    }
+}
+
+mod zr_rt {
+    pub(super) struct Failure { pub message: ::std::string::String }
+    pub(super) fn fail(message: &str) -> ! {
+        ::std::panic::panic_any(Failure { message: message.to_string() })
+    }
+    pub(super) fn raise(error: super::ZrError) -> ! { ::std::panic::panic_any(error) }
+    #[derive(Clone)]
+    struct ChainedError(super::ZrError, super::ZrError);
+    impl super::ZrErrorTrait for ChainedError {
+        fn __zr_clone_error(&self) -> super::ZrError { Box::new(self.clone()) }
+        fn __zr_error_view(&self) -> &dyn super::ZrErrorTrait { self }
+        fn __zr_error_view_mut(&mut self) -> &mut dyn super::ZrErrorTrait { self }
+        fn errmsg<'fut>(&'fut self) -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = String> + 'fut>> { self.0.errmsg() }
+        fn __zr_report(&self) -> String { format!("{}\nfallo anterior: {}", self.0.as_ref().__zr_report(), self.1.as_ref().__zr_report()) }
+    }
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        let payload = match payload.downcast::<FailureChain>() {
+            Ok(chain) => return Box::new(ChainedError(caught_error(chain.latest), caught_error(chain.previous))),
+            Err(payload) => payload,
+        };
+        let payload = match payload.downcast::<super::ZrError>() { Ok(error) => return *error, Err(payload) => payload };
+        super::ZrError::from(message(payload.as_ref()))
+    }
+    pub(super) fn run(main: fn()) {
+        ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
+        if let Err(error) = ::std::panic::catch_unwind(main) {
+            eprintln!("limitación: {}", message(error.as_ref()));
+            ::std::process::exit(1);
+        }
+    }
+    pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {
+        if let Some(chain) = payload.downcast_ref::<FailureChain>() { return format!("{}\nfallo anterior: {}", message(chain.latest.as_ref()), message(chain.previous.as_ref())); }
+        if let Some(e) = payload.downcast_ref::<Failure>() { return e.message.clone(); }
+        if let Some(e) = payload.downcast_ref::<super::ZrError>() { return e.as_ref().__zr_report(); }
+        let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())
+            .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or("fallo de la máquina");
+        if message.contains("overflow") { "overflow entero".to_string() }
+        else if message.contains("divide by zero") || message.contains("divisor of zero") { "división entera por cero".to_string() }
+        else if message.contains("index out of bounds") { "índice fuera de rango".to_string() }
+        else if message.contains("Option::unwrap()") { "valor vacío: revisa si es nil".to_string() }
+        else { message.to_string() }
+    }
+    use ::std::collections::VecDeque;
+    use ::std::future::Future;
+    use ::std::pin::Pin;
+    use ::std::task::{Context, Poll, Waker};
+    use ::std::sync::{Arc, Mutex, OnceLock};
+    use ::std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    static FINISHED: AtomicU64 = AtomicU64::new(1);
+    struct State<T> {
+        value: Option<Result<Option<T>, super::ZrError>>,
+        order: u64,
+        observed: bool,
+        handles: usize,
+        wakers: Vec<Waker>,
+    }
+    pub(crate) struct Task<T> { state: Arc<Mutex<State<T>>>, published: Arc<OnceLock<Publication<T>>> }
+    impl<T> Clone for Task<T> {
+        fn clone(&self) -> Self {
+            self.state.lock().unwrap().handles += 1;
+            Self { state: self.state.clone(), published: self.published.clone() }
+        }
+    }
+    impl<T> Drop for Task<T> {
+        fn drop(&mut self) {
+            let mut s = self.state.lock().unwrap();
+            s.handles -= 1;
+            if s.handles == 0 && !s.observed {
+                let error = s.value.as_ref().and_then(|value| value.as_ref().err()).cloned();
+                drop(s);
+                if let Some(error) = error { eprintln!("tarea huérfana: {}", error.as_ref().__zr_report()); }
+            }
+        }
+    }
+    fn receipt<T>() -> Task<T> { Task { state: Arc::new(Mutex::new(State { value: None, order: 0, observed: false, handles: 1, wakers: Vec::new() })), published: Arc::new(OnceLock::new()) } }
+    fn complete<T>(state: Arc<Mutex<State<T>>>, value: Result<T, Box<dyn ::std::any::Any + Send>>) {
+        let value = value.map(Some).map_err(caught_error);
+        let (orphan, wakers) = {
+            let mut s = state.lock().unwrap();
+            let orphan = if s.handles == 0 && !s.observed { value.as_ref().err().cloned() } else { None };
+            s.order = FINISHED.fetch_add(1, Ordering::SeqCst);
+            s.value = Some(value);
+            (orphan, ::std::mem::take(&mut s.wakers))
+        };
+        for waker in wakers { waker.wake(); }
+        if let Some(error) = orphan { eprintln!("tarea huérfana: {}", error.as_ref().__zr_report()); }
+        if let Err(error) = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| drop(state))) {
+            eprintln!("tarea huérfana: {}", message(error.as_ref()));
+        }
+    }
+    fn listen<T>(s: &mut State<T>, cx: &Context<'_>) {
+        if !s.wakers.iter().any(|w| w.will_wake(cx.waker())) { s.wakers.push(cx.waker().clone()); }
+    }
+    // A result can arrive on another worker between two receipt reads. Retry that
+    // scan before choosing a winner from an inconsistent completion snapshot.
+    fn scan_changed(epoch: u64, cx: &Context<'_>) -> bool {
+        if FINISHED.load(Ordering::SeqCst) == epoch { return false; }
+        cx.waker().wake_by_ref();
+        true
+    }
+    impl<T> Task<T> {
+        async fn poll_result(&self, extract: fn(&mut Option<T>) -> Option<T>) -> Result<T, super::ZrError> {
+            ::std::future::poll_fn(|cx| {
+                let mut s = self.state.lock().unwrap();
+                s.observed = true;
+                match &mut s.value {
+                    Some(Ok(value)) => Poll::Ready(extract(value).ok_or_else(|| super::ZrError::from("el resultado de la tarea ya fue retirado".to_owned()))),
+                    Some(Err(error)) => Poll::Ready(Err(error.clone())),
+                    None => { listen(&mut s, cx); Poll::Pending }
+                }
+            }).await
+        }
+        pub(crate) async fn wait(self) -> Result<T, super::ZrError> {
+            self.poll_result(Option::take).await
+        }
+        pub(crate) async fn wait_copy(&self) -> Result<T, super::ZrError> where T: Copy {
+            self.poll_result(|value| *value).await
+        }
+    }
+    // Own the pinned future: catching each poll also catches cleanup during unwinding.
+    pub(super) struct Catch<F> { future: Option<Pin<Box<F>>>, origin: Option<u64> }
+    pub(super) fn catch_future<F: Future>(future: F) -> Catch<F> { Catch { future: Some(Box::pin(future)), origin: None } }
+    impl<F: Future> Future for Catch<F> {
+        type Output = Result<F::Output, Box<dyn ::std::any::Any + Send>>;
+        fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+            let this = self.get_mut();
+            // SAVE_ORIGIN
+            let value = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| this.future.as_mut().unwrap().as_mut().poll(cx)));
+            let value = match value {
+                Ok(Poll::Pending) => Poll::Pending,
+                Ok(Poll::Ready(v)) => match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| drop(this.future.take()))) {
+                    Ok(()) => Poll::Ready(Ok(v)), Err(e) => Poll::Ready(Err(e)),
+                },
+                Err(e) => {
+                    // SAVE_PANIC
+                    let _ = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| drop(this.future.take())));
+                    // RESTORE_PANIC
+                    Poll::Ready(Err(e))
+                }
+            };
+            // RESTORE_ORIGIN
+            value
+        }
+    }
+    pub(super) fn all<T: Send + Sync + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<T>> {
+        for t in &tasks { t.state.lock().unwrap().observed = true; }
+        spawn(move || async move {
+            let failure = ::std::future::poll_fn(|cx| {
+                let epoch = FINISHED.load(Ordering::SeqCst);
+                let mut pending = false;
+                let mut failure = None;
+                for task in &tasks {
+                    let mut s = task.state.lock().unwrap();
+                    match &s.value {
+                        Some(Err(error)) => {
+                            if failure.as_ref().map_or(true, |(order, _)| s.order < *order) { failure = Some((s.order, error.clone())); }
+                        }
+                        Some(Ok(_)) => {},
+                        None => { pending = true; listen(&mut s, cx); }
+                    }
+                }
+                if scan_changed(epoch, cx) { return Poll::Pending; }
+                if failure.is_some() || !pending { Poll::Ready(failure) } else { Poll::Pending }
+            }).await;
+            if let Some((_, error)) = failure { raise(error); }
+            let mut values = Vec::with_capacity(tasks.len());
+            for task in tasks { values.push(task.poll_result(extract).await.unwrap_or_else(|error| raise(error))); }
+            values
+        })
+    }
+    pub(super) fn allSettled<T: Send + Sync + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<Vec<Result<T, super::ZrError>>> {
+        for task in &tasks { task.state.lock().unwrap().observed = true; }
+        spawn(move || async move {
+            let mut values = Vec::with_capacity(tasks.len());
+            for task in tasks { values.push(task.poll_result(extract).await); }
+            values
+        })
+    }
+    pub(super) fn race<T: Send + Sync + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
+        for t in &tasks { t.state.lock().unwrap().observed = true; }
+        spawn(move || async move {
+            let winner = ::std::future::poll_fn(|cx| {
+                let epoch = FINISHED.load(Ordering::SeqCst);
+                let mut winner = None;
+                for (index, task) in tasks.iter().enumerate() {
+                    let mut s = task.state.lock().unwrap();
+                    if s.value.is_some() {
+                        if winner.map_or(true, |(_, order)| s.order < order) { winner = Some((index, s.order)); }
+                    } else { listen(&mut s, cx); }
+                }
+                if scan_changed(epoch, cx) { return Poll::Pending; }
+                match winner { Some((index, _)) => Poll::Ready(index), None => Poll::Pending }
+            }).await;
+            tasks.into_iter().nth(winner).unwrap().poll_result(extract).await.unwrap_or_else(|error| raise(error))
+        })
+    }
+    pub(super) fn any<T: Send + Sync + 'static>(tasks: Vec<Task<T>>, extract: fn(&mut Option<T>) -> Option<T>) -> Task<T> {
+        for task in &tasks { task.state.lock().unwrap().observed = true; }
+        spawn(move || async move {
+            let winner = ::std::future::poll_fn(|cx| {
+                let epoch = FINISHED.load(Ordering::SeqCst);
+                let mut winner = None;
+                let mut last_error = None;
+                let mut pending = false;
+                for (index, task) in tasks.iter().enumerate() {
+                    let mut state = task.state.lock().unwrap();
+                    match &state.value {
+                        Some(Ok(_)) => if winner.map_or(true, |(_, order)| state.order < order) { winner = Some((index, state.order)); },
+                        Some(Err(error)) => if last_error.as_ref().map_or(true, |(order, _)| state.order > *order) { last_error = Some((state.order, error.clone())); },
+                        None => { pending = true; listen(&mut state, cx); }
+                    }
+                }
+                if scan_changed(epoch, cx) { return Poll::Pending; }
+                if let Some((index, _)) = winner { Poll::Ready(Ok(index)) }
+                else if pending { Poll::Pending }
+                else { Poll::Ready(Err(last_error.map_or_else(|| super::ZrError::from("Async:any necesita al menos una tarea".to_owned()), |(_, error)| error))) }
+            }).await;
+            match winner {
+                Ok(index) => tasks.into_iter().nth(index).unwrap().poll_result(extract).await.unwrap_or_else(|error| raise(error)),
+                Err(error) => raise(error),
+            }
+        })
+    }
+    pub(super) fn thread<T, F, Fut>(body: F) -> Task<T>
+    where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> {
+        let task = receipt();
+        let state = task.state.clone();
+        ::std::thread::spawn(move || { complete(state, execute(::zrrt::task::__zr_task(catch_future(body())))); });
+        task
+    }
+    pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
+        run(|| {});
+        let result = execute(::zrrt::task::__zr_task(catch_future(main)));
+        if let Err(error) = result {
+            eprintln!("limitación: {}", message(error.as_ref()));
+            ::std::process::exit(1);
+        }
+    }
+
+    // Pool jobs finish one poll or run one thread-confined future. Only Send
+    // futures can be woken onto a different worker after their first poll.
+    type Job = Box<dyn FnOnce() + Send>;
+    type SendFuture = Pin<Box<dyn Future<Output = ()> + Send>>;
+    struct Runnable {
+        state: Mutex<RunState>,
+    }
+    struct RunState {
+        future: Option<SendFuture>,
+        notified: bool,
+    }
+    impl Runnable {
+        fn poll(self: Arc<Self>) {
+            let mut future = {
+                let mut state = self.state.lock().unwrap();
+                state.notified = false;
+                state.future.take().unwrap()
+            };
+            let waker = Waker::from(self.clone());
+            if future.as_mut().poll(&mut Context::from_waker(&waker)).is_pending() {
+                let mut state = self.state.lock().unwrap();
+                state.future = Some(future);
+                if state.notified {
+                    let task = self.clone();
+                    enqueue(Box::new(move || task.poll()));
+                }
+            }
+        }
+    }
+    impl ::std::task::Wake for Runnable {
+        fn wake(self: Arc<Self>) { self.wake_by_ref(); }
+        fn wake_by_ref(self: &Arc<Self>) {
+            let mut state = self.state.lock().unwrap();
+            if !state.notified {
+                state.notified = true;
+                if state.future.is_some() {
+                    let task = self.clone();
+                    enqueue(Box::new(move || task.poll()));
+                }
+            }
+        }
+    }
+
+    struct Work {
+        jobs: VecDeque<Job>,
+        idle: Vec<::std::thread::Thread>,
+        blocked: usize,
+        replacements: usize,
+    }
+    static WORK: Mutex<Work> = Mutex::new(Work { jobs: VecDeque::new(), idle: Vec::new(), blocked: 0, replacements: 0 });
+    static WORKERS: OnceLock<WorkerPool> = OnceLock::new();
+    static STOP_WORKERS: AtomicBool = AtomicBool::new(false);
+    pub(super) struct WorkerPool {
+        join: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    }
+    impl WorkerPool {
+        fn stop(&self) {
+            {
+                let mut work = WORK.lock().unwrap();
+                STOP_WORKERS.store(true, Ordering::Release);
+                work.wake_all();
+            }
+            let join = self.join.lock().unwrap().take().unwrap();
+            join();
+        }
+    }
+
+    impl Work {
+        fn wake_all(&mut self) {
+            for thread in self.idle.drain(..) { thread.unpark(); }
+        }
+        fn compensate(&mut self) {
+            if self.jobs.len() > self.idle.len() && self.replacements < self.blocked {
+                self.replacements += 1;
+                ::std::thread::spawn(|| service_queue(true));
+            }
+        }
+    }
+    fn enqueue(job: Job) {
+        let mut work = WORK.lock().unwrap();
+        work.jobs.push_back(job);
+        work.compensate();
+        if let Some(thread) = work.idle.pop() { thread.unpark(); }
+    }
+
+    ::std::thread_local! {
+        static ON_POOL: ::std::cell::Cell<bool> = const { ::std::cell::Cell::new(false) };
+    }
+    struct BlockedWorker;
+    impl BlockedWorker {
+        fn enter() -> Option<Self> {
+            if !ON_POOL.with(|pool| pool.replace(false)) { return None; }
+            let mut work = WORK.lock().unwrap();
+            work.blocked += 1;
+            work.compensate();
+            Some(Self)
+        }
+    }
+    impl Drop for BlockedWorker {
+        fn drop(&mut self) {
+            let mut work = WORK.lock().unwrap();
+            work.blocked -= 1;
+            ON_POOL.with(|pool| pool.set(true));
+            if work.replacements > work.blocked { work.wake_all(); }
+        }
+    }
+    fn service_queue(replacement: bool) {
+        ON_POOL.with(|pool| pool.set(true));
+        let thread = ::std::thread::current();
+        let mut work = WORK.lock().unwrap();
+        loop {
+            if STOP_WORKERS.load(Ordering::Acquire) || replacement && work.replacements > work.blocked {
+                if replacement { work.replacements -= 1; }
+                if !work.jobs.is_empty() {
+                    if let Some(thread) = work.idle.pop() { thread.unpark(); }
+                }
+                return;
+            }
+            let local = if WorkerPool::SYNC_CALLBACKS { None } else { take_local() };
+            let job = work.jobs.pop_front();
+            if local.is_some() || job.is_some() {
+                drop(work);
+                if let Some((future, signal)) = local { poll_local(future, signal); }
+                if let Some(job) = job { job(); }
+                work = WORK.lock().unwrap();
+            } else {
+                work.idle.push(thread.clone());
+                drop(work);
+                ::std::thread::park();
+                work = WORK.lock().unwrap();
+                if let Some(i) = work.idle.iter().position(|t| t.id() == thread.id()) {
+                    work.idle.swap_remove(i);
+                }
+            }
+        }
+    }
+    fn run_worker(started: ::std::sync::mpsc::Sender<()>) {
+        started.send(()).unwrap();
+        service_queue(false);
+    }
+    fn worker_count() -> usize {
+        ::std::thread::available_parallelism().map_or(2, |n| n.get().max(2))
+    }
+
+    fn queue_task<T: Send + 'static>(make_job: impl FnOnce(Arc<Mutex<State<T>>>) -> Job) -> Task<T> {
+        WORKERS.get_or_init(start_workers);
+        let task = receipt();
+        enqueue(make_job(task.state.clone()));
+        task
+    }
+    fn spawn<T, F, Fut>(body: F) -> Task<T>
+    where T: Send + 'static, F: FnOnce() -> Fut + Send + 'static, Fut: Future<Output = T> + Send + 'static {
+        queue_task(|state| Box::new(move || {
+            let future = Box::pin(async move { complete(state, ::zrrt::task::__zr_task(catch_future(body())).await); });
+            Arc::new(Runnable { state: Mutex::new(RunState { future: Some(future), notified: false }) }).poll();
+        }))
+    }
+
+    type LocalFuture = Pin<Box<dyn Future<Output = ()>>>;
+    struct LocalWake {
+        id: u64,
+        thread: ::std::thread::Thread,
+        ready: Arc<Mutex<VecDeque<u64>>>,
+        queued: AtomicBool,
+    }
+    impl ::std::task::Wake for LocalWake {
+        fn wake(self: Arc<Self>) { self.wake_by_ref(); }
+        fn wake_by_ref(self: &Arc<Self>) {
+            if !self.queued.swap(true, Ordering::AcqRel) {
+                self.ready.lock().unwrap().push_back(self.id);
+                self.thread.unpark();
+            }
+        }
+    }
+    #[derive(Default)]
+    struct LocalJobs {
+        next_id: u64,
+        ready: Arc<Mutex<VecDeque<u64>>>,
+        jobs: ::std::collections::HashMap<u64, (LocalFuture, Arc<LocalWake>)>,
+    }
+    ::std::thread_local! { static LOCAL: ::std::cell::RefCell<LocalJobs> = Default::default(); }
+    fn start_local(future: LocalFuture) {
+        let signal = LOCAL.with(|slot| {
+            let mut local = slot.borrow_mut();
+            let id = local.next_id;
+            local.next_id += 1;
+            Arc::new(LocalWake { id, thread: ::std::thread::current(), ready: local.ready.clone(), queued: AtomicBool::new(false) })
+        });
+        poll_local(future, signal);
+    }
+    fn poll_local(mut future: LocalFuture, signal: Arc<LocalWake>) {
+        signal.queued.store(false, Ordering::Release);
+        let waker = Waker::from(signal.clone());
+        if future.as_mut().poll(&mut Context::from_waker(&waker)).is_pending() {
+            LOCAL.with(|slot| slot.borrow_mut().jobs.insert(signal.id, (future, signal)));
+        }
+    }
+    fn take_local() -> Option<(LocalFuture, Arc<LocalWake>)> {
+        LOCAL.with(|slot| {
+            let mut local = slot.borrow_mut();
+            loop {
+                let id = local.ready.lock().unwrap().pop_front()?;
+                if let Some(job) = local.jobs.remove(&id) { return Some(job); }
+            }
+        })
+    }
+
+    // Select at the concrete launch site, where Rust knows whether the future is
+    // Send. By-value method lookup wins over the borrowed fallback for local views.
+    pub(super) struct Launch<Fut>(::std::marker::PhantomData<fn() -> Fut>);
+    pub(super) fn launch_type<F, Fut>(_: &F) -> Launch<Fut> where F: FnOnce() -> Fut {
+        Launch(::std::marker::PhantomData)
+    }
+    pub(super) trait LaunchTask<Fut: Future> {
+        fn launch(self, body: impl FnOnce() -> Fut + Send + 'static) -> Task<Fut::Output>;
+    }
+    impl<Fut: Future + Send + 'static> LaunchTask<Fut> for Launch<Fut> where Fut::Output: Send + 'static {
+        fn launch(self, body: impl FnOnce() -> Fut + Send + 'static) -> Task<Fut::Output> { spawn(body) }
+    }
+    impl<Fut: Future + 'static> LaunchTask<Fut> for &Launch<Fut> where Fut::Output: Send + 'static {
+        fn launch(self, body: impl FnOnce() -> Fut + Send + 'static) -> Task<Fut::Output> {
+            queue_task(|state| Box::new(move || {
+                let future = async move { complete(state, ::zrrt::task::__zr_task(catch_future(body())).await); };
+                if WorkerPool::SYNC_CALLBACKS {
+                    // A synchronous wait must never strand a sibling on this thread.
+                    execute(future);
+                } else {
+                    start_local(Box::pin(future));
+                }
+            }))
+        }
+    }
+    macro_rules! launch_task {
+        ($body:expr) => {{
+            use $crate::zr_rt::LaunchTask as _;
+            let body = $body;
+            $crate::zr_rt::launch_type(&body).launch(body)
+        }};
+    }
+    pub(super) use launch_task;
+
+    struct ThreadWake { thread: ::std::thread::Thread, ready: AtomicBool }
+    impl ::std::task::Wake for ThreadWake {
+        fn wake(self: Arc<Self>) { self.wake_by_ref(); }
+        fn wake_by_ref(self: &Arc<Self>) {
+            self.ready.store(true, Ordering::Release);
+            self.thread.unpark();
+        }
+    }
+    pub(super) fn execute<F: Future>(future: F) -> F::Output {
+        let mut future = Box::pin(future);
+        let signal = Arc::new(ThreadWake { thread: ::std::thread::current(), ready: AtomicBool::new(false) });
+        let waker = Waker::from(signal.clone());
+        let mut cx = Context::from_waker(&waker);
+        let mut blocked = None;
+        loop {
+            if let Poll::Ready(value) = future.as_mut().poll(&mut cx) { return value; }
+            if blocked.is_none() { blocked = BlockedWorker::enter(); }
+            while !signal.ready.swap(false, Ordering::AcqRel) { ::std::thread::park(); }
+        }
+    }
+    // Cada espera recibe una fachada del mismo error. No se ejecuta el clon
+    // del tipo que lo produjo.
+    #[derive(Clone)]
+    struct SharedFailure(Arc<dyn super::ZrErrorTrait>);
+    impl super::ZrErrorTrait for SharedFailure {
+        fn __zr_clone_error(&self) -> super::ZrError { Box::new(self.clone()) }
+        fn __zr_error_view(&self) -> &dyn super::ZrErrorTrait { self }
+        fn __zr_error_view_mut(&mut self) -> &mut dyn super::ZrErrorTrait { self }
+        fn errmsg<'fut>(&'fut self) -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = String> + 'fut>> { self.0.errmsg() }
+        fn __zr_report(&self) -> String { self.0.as_ref().__zr_report() }
+    }
+    type Publication<T> = Result<::zrrt::refs::IRef<T>, SharedFailure>;
+    fn deliver<T>(value: &Publication<T>) -> Result<::zrrt::refs::IRef<T>, super::ZrError> {
+        value.clone().map_err(|error| Box::new(error) as super::ZrError)
+    }
+    impl<T> Task<T> {
+        // La primera espera que llega a tiempo publica bajo el mismo mutex
+        // que complete, aunque la tarea terminara antes de crear el iref.
+        fn publish(&self, state: &mut State<T>) -> Option<Result<::zrrt::refs::IRef<T>, super::ZrError>> {
+            let slot = state.value.as_mut()?;
+            let result = self.published.get_or_init(|| match ::std::mem::replace(slot, Ok(None)) {
+                Ok(Some(value)) => Ok(::zrrt::refs::IRef::__zr_new(value)),
+                Ok(None) => Err(SharedFailure(Arc::from(super::ZrError::from("el resultado de la tarea ya fue retirado".to_owned())))),
+                Err(error) => Err(SharedFailure(Arc::from(error))),
+            });
+            Some(deliver(result))
+        }
+        pub(crate) async fn wait_shared(&self) -> Result<::zrrt::refs::IRef<T>, super::ZrError> {
+            if let Some(result) = self.published.get() { return deliver(result); }
+            ::std::future::poll_fn(|cx| {
+                let mut state = self.state.lock().unwrap();
+                state.observed = true;
+                match self.publish(&mut state) {
+                    Some(result) => Poll::Ready(result),
+                    None => { listen(&mut state, cx); Poll::Pending }
+                }
+            }).await
+        }
+    }
+    fn start_workers() -> WorkerPool {
+        let count = worker_count();
+        // Tokio owns the OS workers. Each blocking worker services many lightweight
+        // futures until the process ends.
+        let runtime = ::tokio::runtime::Builder::new_multi_thread().worker_threads(2).max_blocking_threads(count).build().unwrap();
+        let (started, workers) = ::std::sync::mpsc::channel();
+        let handles: Vec<_> = (0..count).map(|_| {
+            let started = started.clone();
+            runtime.spawn_blocking(move || run_worker(started))
+        }).collect();
+        for _ in 0..count { workers.recv().unwrap(); }
+        let join = move || {
+            for handle in handles { runtime.block_on(handle).unwrap(); }
+        };
+        WorkerPool { join: Mutex::new(Some(Box::new(join))) }
+    }
+    struct FailureChain { latest: CleanupFailure, previous: CleanupFailure }
+    pub(super) fn cleanup_failed<T>(result: &mut Result<T, CleanupFailure>, error: CleanupFailure) {
+        match result {
+            Ok(_) => *result = Err(error),
+            Err(current) => {
+                let previous = ::std::mem::replace(current, Box::new(()));
+                *current = Box::new(FailureChain { latest: error, previous });
+            }
+        }
+    }
+    pub(super) struct Once;
+    type CleanupFailure = Box<dyn ::std::any::Any + Send>;
+    // The future borrows state through this owner. Dropping a suspended future runs
+    // its registered actions before destroying the locals, without self references.
+    pub(super) struct Scope<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> {
+        pub state: S,
+        action: Option<F>,
+    }
+    impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Scope<S, F> {
+        pub(super) fn new(state: S, action: F) -> Self { Self { state, action: Some(action) } }
+        pub(super) fn finish(&mut self, original_failure: bool) -> Option<CleanupFailure> {
+            self.action.take().and_then(|mut action| action(&mut self.state, original_failure))
+        }
+    }
+    impl<S, F: FnMut(&mut S, bool) -> Option<CleanupFailure>> Drop for Scope<S, F> {
+        fn drop(&mut self) {
+            let unwinding = ::std::thread::panicking();
+            if let Some(error) = self.finish(unwinding) { if !unwinding { ::std::panic::resume_unwind(error); } }
+        }
+    }
+    // Locals outlive the protected body so cleanup observes their final values.
+    pub(super) struct Live<T>(pub Option<T>);
+    impl<T> ::std::ops::Deref for Live<T> {
+        type Target = T;
+        fn deref(&self) -> &T { self.0.as_ref().unwrap() }
+    }
+    impl<T> ::std::ops::DerefMut for Live<T> {
+        fn deref_mut(&mut self) -> &mut T { self.0.as_mut().unwrap() }
+    }
+    pub(super) fn cleanup<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl FnOnce()) {
+        match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(action)) {
+            Err(error) => cleanup_failed(result, error),
+            _ => {}
+        }
+    }
+    pub(super) async fn cleanup_async<T>(result: &mut Result<T, Box<dyn ::std::any::Any + Send>>, original_failure: bool, action: impl Future<Output = ()>) {
+        match catch_future(action).await {
+            Err(error) => cleanup_failed(result, error),
+            _ => {}
+        }
+    }
+}
+
+pub(crate) trait ZrStringable { fn __zr_to_text(&self) -> impl ::std::future::Future<Output = String>; }
+impl ZrStringable for crate::ZrError {
+    async fn __zr_to_text(&self) -> String { self.errmsg().await }
+}
+impl<T: ZrStringable + Sync> ZrStringable for ::std::option::Option<T> {
+    async fn __zr_to_text(&self) -> String { match self { ::std::option::Option::Some(x) => x.__zr_to_text().await, ::std::option::Option::None => String::from("nil") } }
+}
+
+#[derive(Clone)]
+struct Failure {
+    msg: String,
+}
+
+#[derive(Clone, Copy)]
+struct Immediate {
+}
+
+impl Failure {
+    pub async fn errmsg<'zr>(&'zr self) -> &'zr str {
+        let t: crate::zr_rt::Task<i32> = {
+            crate::zr_rt::launch_task!(move || async move {
+                '__zr_blk_0: {
+                    break '__zr_blk_0 1;
+                }
+            })
+        };
+        let (_, e) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_1) => (Some(__zr_value_1), None), ::std::result::Result::Err(__zr_error_2) => (None, Some(__zr_error_2)) });
+        if (e).is_some() {
+            crate::zr_rt::raise((*((e).as_ref().unwrap())).clone());
+        }
+        return crate::__zr_text::slice8(&self.msg, 0usize, None);
+    }
+}
+
+impl Immediate {
+    pub fn errmsg(&self) -> String {
+        return String::from("inmediato");
+    }
+
+    fn __zr_string(&self) -> String {
+        return String::from("texto propio");
+    }
+}
+
+impl crate::ZrErrorTrait for Failure {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn crate::ZrErrorTrait> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
+    fn __zr_error_view(&self) -> &dyn crate::ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn crate::ZrErrorTrait { self }
+    fn errmsg<'fut>(&'fut self) -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = String> + 'fut>> { ::std::boxed::Box::pin(async move { (Failure::errmsg(self).await).to_owned() }) }
+}
+
+impl crate::ZrErrorTrait for Immediate {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn crate::ZrErrorTrait> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
+    fn __zr_error_view(&self) -> &dyn crate::ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn crate::ZrErrorTrait { self }
+    fn errmsg<'fut>(&'fut self) -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = String> + 'fut>> { ::std::boxed::Box::pin(async move { Immediate::errmsg(self) }) }
+}
+
+impl ::std::fmt::Display for Immediate {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { write!(f, "{}", self.__zr_string()) }
+}
+
+async fn show<__zr_tmp_3: crate::ZrErrorTrait + ?Sized>(e: &__zr_tmp_3) {
+    println!("{}", crate::ZrErrorTrait::errmsg(e).await);
+}
+
+async fn describe<__zr_tmp_4: crate::ZrErrorTrait + ?Sized>(e: &__zr_tmp_4) -> String {
+    return format!("mensaje {}", crate::ZrErrorTrait::errmsg(e).await);
+}
+
+async fn message<T: ::std::clone::Clone + 'static + Send + Sync + crate::ZrErrorTrait>(e: &T) -> String {
+    return crate::ZrErrorTrait::errmsg(e).await;
+}
+
+async fn optional<T: ::std::clone::Clone + 'static + Send + Sync + crate::ZrStringable>(e: &T) {
+    println!("{}", ::std::boxed::Box::pin(e.__zr_to_text()).await);
+}
+
+fn fail() {
+    crate::zr_rt::raise((::std::boxed::Box::new(Failure { msg: String::from("tarea") }) as ZrError));
+}
+
+fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
+
+async fn zr_main() {
+    let f: Failure = Failure { msg: String::from("directo") };
+    println!("{}", ::std::boxed::Box::pin(f.errmsg()).await);
+    println!("{}", crate::ZrErrorTrait::errmsg(&f).await);
+    println!("propio {}", crate::ZrErrorTrait::errmsg(&f).await);
+    let maybe: Option<Failure> = Some(Failure { msg: String::from("posible") });
+    println!("{}", (match (maybe).as_ref() { Some(__zr_optional_30) => Some(crate::ZrErrorTrait::errmsg(__zr_optional_30).await), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    ::std::boxed::Box::pin(show(&f)).await;
+    println!("{}", ::std::boxed::Box::pin(message::<Failure>(&(f))).await);
+    let e: ZrError = (::std::boxed::Box::new(Failure { msg: String::from("interfaz") }) as ZrError);
+    println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)).await);
+    println!("{}", ::std::boxed::Box::pin(describe(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e))).await);
+    println!("{}", Immediate {  });
+    ::std::boxed::Box::pin(show(&(Immediate {  }))).await;
+    ::std::boxed::Box::pin(show(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&(ZrError::from(("básico").to_string()))))).await;
+    let mut opt: Option<ZrError> = Some((::std::boxed::Box::new(Failure { msg: String::from("opcional") }) as ZrError));
+    println!("alguno {}", match (&opt).as_ref() { Some(__zr_tmp_5) => crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(__zr_tmp_5)).await, None => String::from("nil") });
+    ::std::boxed::Box::pin(optional::<Option<ZrError>>(&(opt))).await;
+    opt = None;
+    println!("{}", match (&opt).as_ref() { Some(__zr_tmp_6) => crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(__zr_tmp_6)).await, None => String::from("nil") });
+    {
+        match crate::zr_rt::catch_future(async {
+            '__zr_blk_8: {
+                {
+                    match crate::zr_rt::catch_future(async {
+                        '__zr_blk_10: {
+                            let mut __zr_pending_13: ::std::option::Option<()> = ::std::option::Option::None;
+                            let __zr_once_17 = crate::zr_rt::Once;
+                            let mut __zr_result_18 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
+                                ::std::mem::drop(__zr_once_17);
+                                __zr_pending_13 = ::std::option::Option::Some(());
+                                crate::zr_rt::raise((::std::boxed::Box::new(Failure { msg: String::from("cuerpo") }) as ZrError));
+                            }));
+                            let __zr_failed_19 = __zr_result_18.is_err();
+                            let mut __zr_cleanup_result_20: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
+                            if let ::std::option::Option::Some(()) = __zr_pending_13.take() {
+                                crate::zr_rt::cleanup(&mut __zr_cleanup_result_20, __zr_failed_19, || {
+                                    crate::zr_rt::raise((::std::boxed::Box::new(Failure { msg: String::from("cierre") }) as ZrError));
+                                });
+                            }
+                            if let ::std::result::Result::Err(__zr_cleanup_failure_21) = __zr_cleanup_result_20 { crate::zr_rt::cleanup_failed(&mut __zr_result_18, __zr_cleanup_failure_21); }
+                            match __zr_result_18 {
+                                Ok(__zr_tmp_15) => {
+                                    unreachable!()
+                                },
+                                Err(__zr_tmp_16) => {
+                                    ::std::panic::resume_unwind(__zr_tmp_16)
+                                },
+                            }
+                        }
+                    }).await {
+                        Ok(__zr_tmp_22) => {
+                            unreachable!()
+                        },
+                        Err(__zr_tmp_23) => {
+                            let mut err = crate::zr_rt::caught_error(__zr_tmp_23);
+                            '__zr_blk_10: {
+                                println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&err)).await);
+                                crate::zr_rt::raise((*(&err)).clone());
+                            }
+                        },
+                    }
+                };
+            }
+        }).await {
+            Ok(__zr_tmp_24) => {
+                __zr_tmp_24
+            },
+            Err(__zr_tmp_25) => {
+                let mut err = crate::zr_rt::caught_error(__zr_tmp_25);
+                '__zr_blk_8: {
+                    println!("relanzado {}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&err)).await);
+                }
+            },
+        }
+    };
+    let t: crate::zr_rt::Task<()> = {
+        crate::zr_rt::launch_task!(move || async move {
+            '__zr_blk_26: {
+                fail();
+                break '__zr_blk_26;
+            }
+        })
+    };
+    let shared: ::zrrt::refs::IRef<crate::zr_rt::Task<()>> = ::zrrt::refs::IRef::__zr_new(t);
+    let failure: Option<ZrError> = (((*(shared).__zr_get())).wait_shared().await.map(|_| ())).err();
+    println!("{}", match (&failure).as_ref() { Some(__zr_tmp_27) => crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(__zr_tmp_27)).await, None => String::from("nil") });
+}
+
+impl crate::zr_rt::WorkerPool { const SYNC_CALLBACKS: bool = true; }

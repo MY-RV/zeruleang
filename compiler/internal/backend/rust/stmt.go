@@ -517,6 +517,9 @@ func (e *emitter) printable(x ir.Expr) string {
 			return code + ".map(|v| v.as_utf().text()).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
 		}
 		if ir.IsText(elem) && elem != ir.String {
+			if ir.ProjectedViews(x).Field(0).Leaf() {
+				code += ".copied()"
+			}
 			return code + ".map(|v| crate::" + e.textModule + "::Source::text(v)).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
 		}
 		return code + ".map(|v| v.to_string()).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"

@@ -1,8 +1,6 @@
 package check
 
 import (
-	"slices"
-
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
@@ -21,7 +19,7 @@ type containerPart struct {
 
 type containerLocal struct {
 	parts  []*ir.ViewValue
-	fields []bool
+	fields ir.ContainerViews
 	owned  bool
 	writes map[ir.Expr]bool
 }
@@ -40,65 +38,102 @@ func (c *checker) containerElement(x ir.Expr, to transferPurpose, pos syntax.Pos
 	return c.consumePart(x, to, pos)
 }
 
-// Los campos de una tupla son independientes. En un array todos los
-// elementos necesitan la misma representación, incluidos los literales.
-func (c *checker) bindContainer(v *ir.Var, value ir.Expr) {
-	if c.containers == nil || len(c.containers.parts) == 0 || v.Name == "_" || v.Param || v.Global != nil || v.IsView {
-		return
-	}
-	var elems []ir.Expr
-	array := false
+// Cada hoja registra su origen. Una posición de array debe tener la misma
+// representación en todas las filas, incluso si contiene otra colección.
+func (c *checker) containerShape(value ir.Expr, local *containerLocal) ir.ContainerViews {
 	switch x := value.(type) {
-	case *ir.ArrayLit:
-		elems, array = x.Elems, true
+	case *ir.ViewValue:
+		if _, ok := c.containers.parts[x]; !ok || x.Mixed {
+			return nil
+		}
+		if t := x.Type(); t == ir.String || t == ir.Utf16 || t == ir.Utf32 || t.Kind() == ir.KArray {
+			local.parts = append(local.parts, x)
+			return ir.ContainerViews{}
+		}
 	case *ir.TupleValue:
-		elems = x.Elems
+		fields := make(ir.ContainerViews, len(x.Elems))
+		before := len(local.parts)
+		for i, elem := range x.Elems {
+			fields[i] = c.containerShape(elem, local)
+		}
+		if len(local.parts) > before {
+			return fields
+		}
 	case *ir.Some:
-		elems = []ir.Expr{x.X}
-	default:
+		if elem := c.containerShape(x.X, local); elem != nil {
+			return ir.ContainerViews{elem}
+		}
+	case *ir.ArrayLit:
+		before := len(local.parts)
+		var shape ir.ContainerViews
+		var literals []int
+		for i, elem := range x.Elems {
+			if _, literal := elem.(*ir.Str); literal && elem.Type() == ir.String {
+				literals = append(literals, i)
+				continue
+			}
+			part := c.containerShape(elem, local)
+			if part == nil || shape != nil && !shape.Equal(part) {
+				local.parts = local.parts[:before]
+				return nil
+			}
+			shape = part
+		}
+		if shape != nil {
+			for _, i := range literals {
+				part := &ir.ViewValue{X: x.Elems[i]}
+				x.Elems[i] = part
+				local.parts = append(local.parts, part)
+			}
+			return ir.ContainerViews{shape}
+		}
+	}
+	return nil
+}
+
+func (c *checker) bindContainer(v *ir.Var, value ir.Expr) {
+	if c.containers == nil || len(c.containers.parts) == 0 || v.Name == "_" || v.Param || v.Global != nil || v.IsView || value == nil || v.Type != value.Type() {
 		return
 	}
-	local := &containerLocal{fields: make([]bool, len(elems))}
+	if v.Type.Kind() == ir.KUnion {
+		// Una asignación sustituye todo el caso, incluidos sus préstamos.
+		c.st.releaseView(v)
+	}
+	local := &containerLocal{}
+	u, union := value.(*ir.UnionValue)
+	if union {
+		// Los casos de una unión son independientes entre asignaciones.
+		if shape := c.containerShape(u.X, local); shape != nil {
+			local.fields = make(ir.ContainerViews, len(u.Union.Members))
+			local.fields[u.Index] = shape
+		}
+	} else {
+		local.fields = c.containerShape(value, local)
+	}
+	if len(local.parts) == 0 {
+		return
+	}
 	var origins []loan
-	for i, elem := range elems {
-		part, _ := elem.(*ir.ViewValue)
-		info, ok := c.containers.parts[part]
-		if !ok {
-			if array {
-				if _, literal := elem.(*ir.Str); !literal || elem.Type() != ir.String {
-					return
-				}
-			}
-			continue
-		}
-		if part.Mixed || part.Type() != ir.String && part.Type().Kind() != ir.KArray {
-			return
-		}
-		local.parts = append(local.parts, part)
-		local.fields[i] = true
-		for _, l := range info.loans {
+	for _, part := range local.parts {
+		for _, l := range c.containers.parts[part].loans {
 			l.copyAt = viewCopySite{}
 			origins = append(origins, l)
 		}
 	}
-	if len(local.parts) == 0 || c.viewEscapes(v, origins) || hasLockLoan(origins) {
+	if c.viewEscapes(v, origins) || hasLockLoan(origins) {
 		return
-	}
-	if array {
-		local.fields = []bool{true}
-		for i, elem := range elems {
-			if _, literal := elem.(*ir.Str); literal {
-				part := &ir.ViewValue{X: elem}
-				elems[i] = part
-				local.parts = append(local.parts, part)
-			}
-		}
 	}
 	if c.containers.locals == nil {
 		c.containers.locals = make(map[*ir.Var]*containerLocal)
 	}
 	if prior := c.containers.locals[v]; prior != nil {
-		if !slices.Equal(prior.fields, local.fields) {
+		if union {
+			if field := prior.fields[u.Index]; field != nil && !field.Equal(local.fields[u.Index]) {
+				prior.owned = true
+				return
+			}
+			prior.fields[u.Index] = local.fields[u.Index]
+		} else if !prior.fields.Equal(local.fields) {
 			prior.owned = true
 			return
 		}
@@ -123,21 +158,65 @@ func (c *checker) ownContainer(v *ir.Var) bool {
 	return false
 }
 
+// El último uso del nombre puede preceder al de un recorte, de una rama
+// de match o de un recorrido que sigue leyendo el mismo almacenamiento.
+func (c *checker) containerBorrowed(v *ir.Var) bool {
+	if c.containers == nil || c.containers.locals[v] == nil {
+		return false
+	}
+	if binding := c.narrowed(fieldPlace{v: v}); binding != nil {
+		// En la rama importa el último uso del contenido, no la duración
+		// del préstamo que impide reasignar la unión durante el match.
+		v = binding
+	}
+	return c.borrowed(v) || c.hasReadLoan(v, "")
+}
+
 // Las firmas ordinarias y los campos usan el tipo propio. Conservamos la
 // vista si solo se consulta el contenedor o se proyectan sus elementos.
 func (c *checker) finishContainers(body *ir.Block) {
 	if len(c.containers.parts) == 0 {
 		return
 	}
-	reads := map[*ir.VarRef]bool{}
-	read := func(x ir.Expr) {
-		if ref, ok := x.(*ir.VarRef); ok {
-			reads[ref] = true
+	reads := map[ir.Expr]bool{}
+	read := func(x ir.Expr) { reads[x] = true }
+	// Los nombres de una rama o un recorrido leen el contenedor original.
+	owners := map[*ir.Var]*ir.Var{}
+	aliases := map[*ir.Var]ir.ContainerViews{}
+	owner := func(v *ir.Var) *ir.Var {
+		if source := owners[v]; source != nil {
+			return source
+		}
+		return v
+	}
+	storage := func(v *ir.Var) ir.ContainerViews {
+		if local := c.containers.locals[v]; local != nil {
+			return local.fields
+		}
+		return aliases[v]
+	}
+	// Un T genérico recibe &String o &Vec, incluso si zerulean solo pide leer T.
+	// Su resultado puede seguir prestado del argumento después de la llamada.
+	argument := func(x ir.Expr, p *ir.Var) {
+		if p != nil && (p.Generic || p.AddressParam) && ir.ContainerProjection(x, storage).Leaf() {
+			c.ownContainer(owner(root(x)))
 		}
 	}
 	write := func(v *ir.Var, value ir.Expr) {
 		if local := c.containers.locals[v]; local != nil && !local.writes[value] {
 			switch x := value.(type) {
+			case *ir.UnionValue:
+				if local.fields.Field(x.Index) == nil {
+					local.writes[x] = true
+					return
+				}
+				if lit, ok := x.X.(*ir.Str); ok && lit.Type() == ir.String {
+					part := &ir.ViewValue{X: lit}
+					x.X = part
+					local.parts = append(local.parts, part)
+					local.writes[x] = true
+					return
+				}
 			case *ir.Nil:
 				return
 			case *ir.ArrayLit:
@@ -148,8 +227,14 @@ func (c *checker) finishContainers(body *ir.Block) {
 			local.owned = true
 		}
 	}
-	var loops []*ir.Loop
 	ir.Walk(body, func(node any) bool {
+		// Proyectar un contenedor completo hacia una firma propia exige
+		// materializarlo. Una cadena de proyecciones hasta la hoja sí se presta.
+		if x, ok := node.(ir.Expr); ok && !reads[x] {
+			if len(ir.ContainerProjection(x, storage)) > 0 {
+				c.ownContainer(owner(root(x)))
+			}
+		}
 		switch x := node.(type) {
 		case *ir.Let:
 			write(x.Var, x.Value)
@@ -162,18 +247,45 @@ func (c *checker) finishContainers(body *ir.Block) {
 					write(ref.Var, arg)
 				}
 			} else {
-				c.ownContainer(root(x.X))
+				c.ownContainer(owner(root(x.X)))
 			}
 		case *ir.IndexAssign:
-			c.ownContainer(root(x.Target))
+			c.ownContainer(owner(root(x.Target)))
 		case *ir.FieldAssign:
-			c.ownContainer(root(x.Target))
+			c.ownContainer(owner(root(x.Target)))
 		case *ir.Destructure:
 			for _, v := range x.Vars {
-				c.ownContainer(v)
+				c.ownContainer(owner(v))
 			}
 		case *ir.Address:
-			c.ownContainer(root(x.X))
+			c.ownContainer(owner(root(x.X)))
+		case *ir.Call:
+			argument(x.Receiver, x.Func.Receiver)
+			for i, arg := range x.Args {
+				if i < len(x.Func.Params) {
+					argument(arg, x.Func.Params[i])
+				}
+			}
+		case *ir.InterfaceValue:
+			if x.Interface != ir.UTF && ir.ContainerProjection(x.X, storage).Leaf() {
+				c.ownContainer(owner(root(x.X)))
+			}
+		case *ir.Switch:
+			if x.Subject.Type().Kind() == ir.KUnion {
+				read(x.Subject)
+				for _, b := range x.Branches {
+					if b.Binding != nil && len(b.Members) == 1 {
+						owners[b.Binding] = owner(root(x.Subject))
+						aliases[b.Binding] = ir.ContainerProjection(x.Subject, storage).Field(b.Members[0])
+					}
+				}
+			}
+		case *ir.UnionTest:
+			read(x.X)
+		case *ir.ChoiceTruth:
+			read(x.X)
+		case *ir.AlwaysTrue:
+			read(x.X)
 		case *ir.Index:
 			read(x.X)
 		case *ir.FieldRef:
@@ -192,20 +304,19 @@ func (c *checker) finishContainers(body *ir.Block) {
 			}
 		case *ir.Loop:
 			if x.Kind == ir.LoopArray {
-				read(x.Iter)
-				loops = append(loops, x)
-			}
-		case *ir.VarRef:
-			if !reads[x] {
-				c.ownContainer(x.Var)
+				if elem := ir.ContainerProjection(x.Iter, storage).Field(0); elem != nil {
+					read(x.Iter)
+					owners[x.Var] = owner(root(x.Iter))
+					aliases[x.Var] = elem
+				}
 			}
 		case *ir.Task:
 			for _, v := range x.Captures {
-				c.ownContainer(v)
+				c.ownContainer(owner(v))
 			}
 		case *ir.Arrow:
 			for _, capture := range x.Captures {
-				c.ownContainer(capture.Var)
+				c.ownContainer(owner(capture.Var))
 			}
 		}
 		return true
@@ -215,13 +326,23 @@ func (c *checker) finishContainers(body *ir.Block) {
 			continue
 		}
 		v.ContainerViews = local.fields
+		for value := range local.writes {
+			if u, ok := value.(*ir.UnionValue); ok {
+				u.ViewStorage = true
+			}
+		}
 		for _, part := range local.parts {
 			part.InContainer = true
 		}
 	}
-	for _, loop := range loops {
-		if ref, ok := loop.Iter.(*ir.VarRef); ok && ref.Var.ContainerViews != nil {
-			loop.Var.ViewElement = true
+	for v, elem := range aliases {
+		if elem == nil || owners[v] == nil || owners[v].ContainerViews == nil {
+			continue
+		}
+		if elem.Leaf() {
+			v.ViewElement = true
+		} else {
+			v.ContainerViews = elem
 		}
 	}
 	for part, info := range c.containers.parts {

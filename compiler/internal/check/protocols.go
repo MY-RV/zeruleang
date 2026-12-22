@@ -322,6 +322,11 @@ func (c *checker) textProtocol(t ir.Type) *ir.Func {
 	if f := c.method(t, "[text]", false); f != nil {
 		return f
 	}
+	// Imprimir un Error llama al mismo método que escribir e.errmsg().
+	// Su efecto se conoce al estabilizar el despacho de las interfaces.
+	if ir.IsError(t) {
+		return c.errorType.Methods[0]
+	}
 	if tp, ok := t.(*ir.TypeParam); ok && tp.Has("Stringable") {
 		return stringableMethod(tp)
 	}
@@ -363,7 +368,13 @@ func (c *checker) checkIteration(t ir.Type, iterable bool, p syntax.Pos, contrac
 	return true
 }
 
-func (c *checker) stringValue(x ir.Expr, p syntax.Pos) ir.Expr {
+func (c *checker) stringValue(x ir.Expr, p syntax.Pos, verb string) ir.Expr {
+	if t := x.Type(); t != ir.Invalid && !c.printable(t, p) {
+		if msg := c.printedError(x, p); msg != nil {
+			return msg
+		}
+		c.printError(p, t, verb)
+	}
 	if f := c.textProtocol(x.Type()); f != nil {
 		c.checkUnsafeCall(f, p)
 		return &ir.Stringify{X: x, Method: f}
