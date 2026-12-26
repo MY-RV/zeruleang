@@ -411,7 +411,7 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 			c.useRoot(vi, e.Pos)
 		}
 	}
-	if op != "=" && f.Type() != ir.Invalid && c.method(f.Type(), operatorProtocol[op[:len(op)-1]], false) == nil && !(ir.IsNumeric(f.Type()) || f.Type() == ir.String && op == "+=") {
+	if op != "=" && f.Type() != ir.Invalid && c.method(f.Type(), operatorProtocol[op[:len(op)-1]], false) == nil && !builtinOperator(f.Type(), op) {
 		c.errf(s.Pos, "%s no aplica a %s", op, f.Type())
 	}
 	if op == "=" && !syntaxIndexed(e) {

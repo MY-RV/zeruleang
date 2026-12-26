@@ -164,6 +164,9 @@ func checkedOperations(body *ir.Block, depth int) (arithmetic bool) {
 }
 
 func checkedOperator(op string, t ir.Type) bool {
+	if ir.IsShift(op) {
+		return ir.IsBitInteger(t)
+	}
 	switch op {
 	case "+", "-", "*", "/", "%", "+=", "-=", "*=", "/=", "%=":
 		return ir.IsInt(t) || ir.IsTime(t)

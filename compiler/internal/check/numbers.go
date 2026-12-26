@@ -8,6 +8,29 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
+func (c *checker) checkShift(t ir.Type, value ir.Expr, pos syntax.Pos) {
+	if !ir.IsBitInteger(value.Type()) {
+		if value.Type() != ir.Invalid {
+			c.errf(pos, "la cantidad del corrimiento debe ser un entero, hay %s", value.Type())
+		}
+		return
+	}
+	if n := c.integerConstant(value, pos); n != nil {
+		types := []ir.Type{t}
+		if param, ok := t.(*ir.TypeParam); ok {
+			// Una cantidad constante debe servir para cada miembro de la lista.
+			types = param.ListMembers()
+		}
+		count, ok := constant.Uint64Val(constantValue(n))
+		for _, typ := range types {
+			if !ok || count >= uint64(ir.Bits(typ)) {
+				c.errf(pos, "corrimiento de %s bits en un %s", n.Text, typ)
+				return
+			}
+		}
+	}
+}
+
 func (c *checker) checkDivisor(value ir.Expr, pos syntax.Pos) {
 	if !ir.IsInt(value.Type()) {
 		return

@@ -621,10 +621,6 @@ func (c *checker) ident(e *syntax.Ident) ir.Expr {
 }
 
 func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
-	if op := binOps[e.Op]; bitOperator(op) {
-		c.errf(e.Pos, "el operador %s no está en v0; usa un método normal", op)
-		return bad
-	}
 	if e.Op == syntax.IDENTICAL {
 		return c.identity(e)
 	}
@@ -766,7 +762,9 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		return &ir.Binary{Op: op, X: x, Y: y, T: ir.Bool}
 	}
 	x, y := c.binaryOperands(e, want)
-	x, y = widenOperands(x, y)
+	if !ir.IsShift(op) {
+		x, y = widenOperands(x, y)
+	}
 	t := x.Type()
 	if t == ir.Invalid || y.Type() == ir.Invalid {
 		return bad
@@ -785,6 +783,14 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 	if call := c.protocolBinary(op, x, y, e.Pos); call != nil {
 		return call
 	}
+	if ir.IsShift(op) {
+		if !ir.IsBitInteger(t) {
+			c.errf(e.Pos, "%s no aplica a %s%s", op, t, handleHint(t))
+			return bad
+		}
+		c.checkShift(t, y, e.Y.ExprPos())
+		return &ir.Binary{Op: op, X: x, Y: y, T: t}
+	}
 	if op == "+" && ir.IsText(t) && ir.IsText(y.Type()) {
 		if t == ir.UTF || y.Type() == ir.UTF {
 			c.errf(e.Pos, "para unir texto, convierte UTF a una codificación concreta")
@@ -802,7 +808,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		return bad
 	}
 
-	if !(ir.IsNumeric(t) || t == ir.String && op == "+") {
+	if !builtinOperator(t, op) {
 		c.errf(e.Pos, "%s no aplica a %s%s", op, t, handleHint(t))
 		return bad
 	}

@@ -110,7 +110,7 @@ func (c *checker) pointerAssign(s *syntax.AssignStmt, target *syntax.DerefExpr) 
 		c.recordCleanup(t, s.Pos)
 	} else {
 		value = c.expr(s.Value, want)
-		if c.method(t, operatorProtocol[op[:len(op)-1]], false) == nil && !(ir.IsNumeric(t) || t == ir.String && op == "+=") {
+		if c.method(t, operatorProtocol[op[:len(op)-1]], false) == nil && !builtinOperator(t, op) {
 			c.errf(s.Pos, "%s no aplica a %s", op, t)
 		}
 	}

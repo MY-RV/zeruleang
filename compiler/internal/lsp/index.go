@@ -81,6 +81,7 @@ func buildIndex(a driver.Analysis) *index {
 	err := x.primitives["Error"]
 	x.primitives["error"] = &symbol{name: "error", signature: "error(message: text): Error", ret: err}
 	putMethod(x.native, err, "errmsg", &symbol{name: "errmsg", signature: "errmsg(): text", ret: x.primitives["text"]})
+	x.integerBuiltins()
 	x.rawTextBuiltins()
 	x.timeTypes = x.timeBuiltins()
 	x.cancel = x.cancelBuiltin()

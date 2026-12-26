@@ -150,7 +150,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if s.Var.MutableView || s.Var.Param && s.Var.Mode == "&" {
 			target = "(*" + target + ")"
 		}
-		value := e.storageValue(s.Value, c, s.Var.MemoryBacked)
+		value := e.assignmentValue(s.Var.Type, s.Op, s.Value, c, s.Var.MemoryBacked)
 		if method := checkedMethod(s.Op); e.checked != "" && method != "" && ir.IsInt(s.Var.Type) {
 			switch s.Value.(type) {
 			case *ir.Const, *ir.VarRef:
@@ -195,7 +195,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 		if _, ok := s.Target.Type().(*ir.Function); ok && s.Op == "=" {
 			e.line("%s = %s;", e.place(s.Target), e.storedFunction(s.Value, s.Target.Field))
 		} else {
-			e.assign(e.place(s.Target), s.Target.Type(), s.Op, e.expr(s.Value, c))
+			e.assign(e.place(s.Target), s.Target.Type(), s.Op, e.assignmentValue(s.Target.Type(), s.Op, s.Value, c, false))
 		}
 	case *ir.ExprStmt:
 		if call, ok := s.X.(*ir.Call); ok && call.Func.ReturnBorrow != nil && call.Func.ReturnBorrow.Mutable || ir.OptionalMutableLoan(s.X) {

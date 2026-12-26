@@ -23,6 +23,8 @@ type plan struct {
 	usesDelayed        bool
 	usesResult         bool
 	usesChecked        bool
+	usesShifts         bool
+	usesGenericBits    bool
 	usesText           bool
 	usesTextUnits      bool
 	usesTextDecode     bool
@@ -247,7 +249,7 @@ func (e *plan) planProtocolNames(p *ir.Program) {
 	}
 	for _, f := range p.Funcs {
 		if f.Protocol {
-			names := map[string]string{"[clone]": "clone", "[text]": "string", "[==]": "eq", "[<]": "lt", "[+]": "add", "[-]": "sub", "[*]": "mul", "[/]": "div", "[%]": "rem", "[-u]": "neg", "[!]": "not", "[[]]": "index", "[call]": "call", "[iterator]": "iterator", "[dispose]": "dispose", "[lock]": "lock"}
+			names := map[string]string{"[clone]": "clone", "[text]": "string", "[==]": "eq", "[<]": "lt", "[+]": "add", "[-]": "sub", "[*]": "mul", "[/]": "div", "[%]": "rem", "[&]": "bitand", "[|]": "bitor", "[^]": "bitxor", "[<<]": "shl", "[>>]": "shr", "[-u]": "neg", "[!]": "not", "[[]]": "index", "[call]": "call", "[iterator]": "iterator", "[dispose]": "dispose", "[lock]": "lock"}
 			e.protocolNames[f] = e.reserved.generatedName("__zr_" + names[f.Name])
 		}
 		if f.Extension {

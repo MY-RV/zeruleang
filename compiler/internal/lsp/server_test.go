@@ -459,6 +459,29 @@ func TestBrokenFilesAndUTF16(t *testing.T) {
 	}
 }
 
+func TestIntegerBitHover(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "main.zr")
+	src := `main() {
+  n: byte = 3
+  stdo.line(n.rotateRight(1).countOnes())
+  stdo.line(1i128.rotateLeft(2).trailingZeros())
+}`
+	c := newConversation(t)
+	c.open(path, src)
+	checks := map[int]string{
+		c.at("hover", path, src, ".rotateRight", 1):   "rotateRight(n: u32): u8",
+		c.at("hover", path, src, ".countOnes", 1):     "countOnes(): u32",
+		c.at("hover", path, src, ".rotateLeft", 1):    "rotateLeft(n: u32): i128",
+		c.at("hover", path, src, ".trailingZeros", 1): "bit menos significativo",
+	}
+	messages := c.finish()
+	for id, want := range checks {
+		if got := string(response(t, messages, id)); !strings.Contains(got, want) {
+			t.Errorf("se esperaba %q en la ayuda, llegó %s", want, got)
+		}
+	}
+}
+
 func TestRawTextHover(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "main.zr")
 	src := `main() {

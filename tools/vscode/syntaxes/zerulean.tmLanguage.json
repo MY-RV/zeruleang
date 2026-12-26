@@ -329,7 +329,7 @@
       "patterns": [
         {
           "name": "keyword.operator.assignment.zr",
-          "match": ":=|\\+=|-=|\\*=|/=|%=|(?<![=!<>])=(?![=>])"
+          "match": ":=|\\+=|-=|\\*=|/=|%=|<<=|>>=|[&|^]=|(?<![=!<>])=(?![=>])"
         },
         {
           "name": "keyword.operator.arrow.zr",
@@ -338,6 +338,10 @@
         {
           "name": "keyword.operator.range.zr",
           "match": "\\.\\.=?"
+        },
+        {
+          "name": "keyword.operator.bitwise.zr",
+          "match": "<<|>>|\\^"
         },
         {
           "name": "keyword.operator.comparison.zr",

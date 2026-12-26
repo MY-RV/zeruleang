@@ -219,7 +219,7 @@ func (e *emitter) indexedAssign(place ir.Expr, op string, value ir.Expr) {
 	if op == "+=" && place.Type() == ir.String {
 		want = view
 	}
-	e.line("let %s = %s;", v, e.expr(value, want))
+	e.line("let %s = %s;", v, e.assignmentValue(place.Type(), op, value, want, false))
 	if op == "=" {
 		target = e.stagePlace(place)
 	}

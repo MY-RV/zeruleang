@@ -40,6 +40,7 @@ type builtinMethod struct {
 
 var (
 	builtinUsize = builtinConstantType(ir.Usize)
+	builtinU32   = builtinConstantType(ir.U32)
 	builtinVoid  = builtinConstantType(ir.Void)
 	builtinBool  = builtinConstantType(ir.Bool)
 	builtinUTF   = builtinConstantType(ir.UTF)
@@ -47,11 +48,17 @@ var (
 
 var builtinMethods = map[builtinFamily]map[string]builtinMethod{
 	builtinNumber: {
-		"trunc": {result: builtinSelf, applicable: ir.IsFloat},
-		"round": {result: builtinSelf, applicable: ir.IsFloat},
-		"abs":   {result: builtinSelf, checkedArithmetic: ir.IsSigned},
-		"min":   {result: builtinSelf, params: []builtinType{builtinSelf}},
-		"max":   {result: builtinSelf, params: []builtinType{builtinSelf}},
+		"countOnes":     {result: builtinU32, applicable: ir.IsInt},
+		"countZeros":    {result: builtinU32, applicable: ir.IsInt},
+		"leadingZeros":  {result: builtinU32, applicable: ir.IsInt},
+		"trailingZeros": {result: builtinU32, applicable: ir.IsInt},
+		"rotateLeft":    {result: builtinSelf, params: []builtinType{builtinU32}, applicable: ir.IsInt},
+		"rotateRight":   {result: builtinSelf, params: []builtinType{builtinU32}, applicable: ir.IsInt},
+		"trunc":         {result: builtinSelf, applicable: ir.IsFloat},
+		"round":         {result: builtinSelf, applicable: ir.IsFloat},
+		"abs":           {result: builtinSelf, checkedArithmetic: ir.IsSigned},
+		"min":           {result: builtinSelf, params: []builtinType{builtinSelf}},
+		"max":           {result: builtinSelf, params: []builtinType{builtinSelf}},
 	},
 	builtinArray: {
 		"len":         {result: builtinUsize},

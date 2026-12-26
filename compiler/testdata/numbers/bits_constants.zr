@@ -1,0 +1,10 @@
+TODO! := (15u8 << 4) | 15u8
+ALTO! := 1i8 << 7
+BAJO! := ALTO >> 6u64
+VUELTA! := 128u8 << 1
+MASCARA! := (TODO & 15u8 | 32u8) ^ 3u8
+BANDERA! := true & false | true ^ false
+
+main() {
+  stdo.line("{TODO} {ALTO} {BAJO} {VUELTA} {MASCARA} {BANDERA}")
+}

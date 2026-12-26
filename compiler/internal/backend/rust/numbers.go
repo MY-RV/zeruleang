@@ -67,6 +67,20 @@ func (e *emitter) numberMethod(t ir.Type, name string, args []string) string {
 			return e.checkedInt(t, "abs", args[0])
 		}
 	}
+	switch name {
+	case "countOnes":
+		name = "count_ones"
+	case "countZeros":
+		name = "count_zeros"
+	case "leadingZeros":
+		name = "leading_zeros"
+	case "trailingZeros":
+		name = "trailing_zeros"
+	case "rotateLeft":
+		name = "rotate_left"
+	case "rotateRight":
+		name = "rotate_right"
+	}
 	owner := "::std::primitive::" + e.rustType(t, false)
 	if ir.IsInt(t) && (name == "min" || name == "max") {
 		owner = "<" + owner + " as ::std::cmp::Ord>"

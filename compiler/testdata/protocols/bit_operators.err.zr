@@ -1,0 +1,9 @@
+struct Bits { n: u8 }
+Bits.[^](a: Bits, b: Bits): Bits => a // ERROR: firma inválida para [^]
+Bits.[&](): Bits => Bits { n: 0 } // ERROR: firma inválida para [&]
+Bits.[>>](n: u32): u8 => this.n >> n
+
+main() {
+  bits := Bits { n: 5 }
+  bits >>= 1 // ERROR: [>>] debe devolver Bits para usar >>=
+}

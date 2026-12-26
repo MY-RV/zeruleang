@@ -1,0 +1,15 @@
+marca(nombre: text, valor: bool): bool {
+  stdo.write(nombre)
+  return valor
+}
+
+main() {
+  stdo.line(marca("a", false) & marca("b", true))
+  stdo.line(marca("c", true) | marca("d", false))
+  stdo.line(marca("e", true) ^ marca("f", true))
+  activo := false
+  activo &= marca("g", true)
+  activo |= marca("h", true)
+  activo ^= marca("i", false)
+  stdo.line(activo)
+}

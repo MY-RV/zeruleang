@@ -1,5 +1,14 @@
 package ir
 
+// IsBitInteger incluye los parámetros restringidos a la lista Integer.
+func IsBitInteger(t Type) bool {
+	return IsInt(t) || t.Kind() == KTypeParam && IntegerList().Admits(t)
+}
+
+func IsShift(op string) bool {
+	return op == "<<" || op == ">>" || op == "<<=" || op == ">>="
+}
+
 // CanWiden lists the lossless primitive conversions, independent of pointer width.
 // This is the numeric From table in core/convert/num.rs, excluding bool.
 func CanWiden(from, to Type) bool {

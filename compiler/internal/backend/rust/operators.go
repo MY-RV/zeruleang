@@ -13,6 +13,14 @@ func prec(op string) int {
 		return 10
 	case "+", "-":
 		return 9
+	case "<<", ">>":
+		return 8
+	case "&":
+		return 7
+	case "^":
+		return 6
+	case "|":
+		return 5
 	case "==", "!=", "<", "<=", ">", ">=":
 		return 4
 	case "&&":
@@ -27,7 +35,11 @@ func isCmp(op string) bool { return prec(op) == 4 }
 
 // operand emite un hijo de un operador binario de precedencia p, con paréntesis si hace falta.
 func (e *emitter) operand(x ir.Expr, p int, right bool) string {
-	code := e.expr(x, natural)
+	mode := natural
+	if p >= prec("|") && p <= prec("<<") && x.Type().Kind() == ir.KTypeParam {
+		mode = owned
+	}
+	code := e.expr(x, mode)
 	switch x := x.(type) {
 	case *ir.Binary:
 		if x.T == ir.String && x.Op == "+" {
@@ -91,7 +103,11 @@ func (e *emitter) binary(x *ir.Binary, c ctx) string {
 	if isCmp(x.Op) && x.X.Type() == ir.String && x.Op != "==" && x.Op != "!=" {
 		return fmt.Sprintf("%s %s %s", e.expr(x.X, asStr), x.Op, e.expr(x.Y, asStr))
 	}
-	return e.intBinary(x.T, x.Op, e.operand(x.X, p, false), e.operand(x.Y, p, true))
+	left, right := e.operand(x.X, p, false), e.operand(x.Y, p, true)
+	if ir.IsShift(x.Op) {
+		right = e.shiftCount(x.T, x.Y.Type(), right)
+	}
+	return e.intBinary(x.T, x.Op, left, right)
 }
 
 func (e *emitter) unary(x *ir.Unary) string {
@@ -132,7 +148,23 @@ func (e *emitter) cond(x *ir.Cond, c ctx) string {
 	return code
 }
 
+func (e *scanState) scanBits(op string, t ir.Type, rhs ir.Expr) {
+	switch op {
+	case "<<", ">>", "<<=", ">>=":
+		e.usesShifts, e.usesRuntime = true, true
+	case "&", "|", "^", "&=", "|=", "^=":
+	default:
+		return
+	}
+	if t.Kind() == ir.KTypeParam || rhs.Type().Kind() == ir.KTypeParam {
+		e.usesGenericBits = true
+	}
+}
+
 func (e *scanState) scanBinary(x *ir.Binary) {
+	if x.Protocol == nil {
+		e.scanBits(x.Op, x.T, x.Y)
+	}
 	if ir.IsInt(x.T) && !isCmp(x.Op) {
 		e.usesRuntime = true
 	}

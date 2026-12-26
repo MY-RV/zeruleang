@@ -21,6 +21,33 @@ func checkedMethod(op string) string {
 	return ""
 }
 
+// Antes de convertir la cantidad se comprueba su valor completo. El cast a
+// u128 deja también las cantidades negativas fuera del ancho del operando.
+func (e *emitter) shiftCount(left, right ir.Type, value string) string {
+	if right.Kind() == ir.KTypeParam {
+		// Todos los miembros de Integer caben en i128, incluidos isize y usize.
+		value = "::std::convert::TryInto::<i128>::try_into(" + value + ").ok().unwrap()"
+	}
+	if e.checked != "" {
+		n := e.temp()
+		t := e.rustType(left, false)
+		value = "{ let " + n + " = " + value + "; assert!((" + n + " as u128) < (::std::mem::size_of::<" + t + ">() * 8) as u128, " +
+			`"corrimiento de {} bits en un {}", ` + n + ", ::std::any::type_name::<" + t + ">()); " + n + " }"
+	}
+	if left.Kind() == ir.KTypeParam && right.Kind() != ir.KTypeParam {
+		value = "((" + value + ") as i128)"
+	}
+	return value
+}
+
+func (e *emitter) assignmentValue(t ir.Type, op string, rhs ir.Expr, mode ctx, buffer bool) string {
+	value := e.storageValue(rhs, mode, buffer)
+	if ir.IsShift(op) {
+		return e.shiftCount(t, rhs.Type(), value)
+	}
+	return value
+}
+
 func (e *emitter) checkedInt(t ir.Type, method string, args ...string) string {
 	return e.rustType(t, false) + "::checked_" + method + "(" + strings.Join(args, ", ") + `).expect("attempt to calculate with overflow")`
 }
@@ -117,6 +144,13 @@ func (e *emitter) checkedDispatch(origin, ordinary, variant string, args []strin
 	return "match " + origin + " { ::std::option::Option::Some(" + param + ") => " + checked + ", _ => " + ordinary + suffix + " }"
 }
 
+func checkedVariantOp(op string, t ir.Type) bool {
+	if ir.IsShift(op) {
+		return ir.IsBitInteger(t)
+	}
+	return checkedMethod(op) != "" && ir.IsInt(t)
+}
+
 // Un destino indirecto solo necesita otra variante si el perfil puede
 // cambiar el resultado de una cuenta en su propio cuerpo.
 func needsCheckedVariant(body *ir.Block) bool {
@@ -130,19 +164,19 @@ func needsCheckedVariant(body *ir.Block) bool {
 		case *ir.Unary:
 			found = found || x.Op == "-" && ir.IsInt(x.Type())
 		case *ir.Binary:
-			found = found || checkedMethod(x.Op) != "" && (ir.IsInt(x.T) || ir.IsTime(x.T))
+			found = found || x.Protocol == nil && checkedVariantOp(x.Op, x.T) || checkedMethod(x.Op) != "" && ir.IsTime(x.T)
 		case *ir.TimeCall:
 			found = found || x.T == ir.Time && (x.Unit > 1 || x.X.Type() == ir.U128)
 		case *ir.Call:
 			found = found || x.Func.Name == "abs" && (x.Func.IsNumberMethod() && ir.IsSigned(x.Func.Owner) || x.Func.NumberListMethod().HasCheckedAbs())
 		case *ir.Assign:
-			found = found || checkedMethod(x.Op) != "" && ir.IsInt(x.Var.Type)
+			found = found || checkedVariantOp(x.Op, x.Var.Type)
 		case *ir.FieldAssign:
-			found = found || checkedMethod(x.Op) != "" && ir.IsInt(x.Target.Type())
+			found = found || checkedVariantOp(x.Op, x.Target.Type())
 		case *ir.IndexAssign:
-			found = found || checkedMethod(x.Op) != "" && ir.IsInt(x.Target.Type())
+			found = found || checkedVariantOp(x.Op, x.Target.Type())
 		case *ir.PointerAssign:
-			found = found || checkedMethod(x.Op) != "" && ir.IsInt(x.Target.Type())
+			found = found || checkedVariantOp(x.Op, x.Target.Type())
 		}
 		return !found
 	})

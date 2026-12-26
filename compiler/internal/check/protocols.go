@@ -6,7 +6,10 @@ import (
 	"strings"
 )
 
-var operatorProtocol = map[string]string{"+": "[+]", "-": "[-]", "*": "[*]", "/": "[/]", "%": "[%]"}
+var operatorProtocol = map[string]string{
+	"+": "[+]", "-": "[-]", "*": "[*]", "/": "[/]", "%": "[%]",
+	"&": "[&]", "|": "[|]", "^": "[^]", "<<": "[<<]", ">>": "[>>]",
+}
 
 const iteratorNextSignature = "&next(): (T, bool)"
 const iteratorMissingEndValue = "al terminar no tiene un valor que entregar en next"
@@ -48,12 +51,15 @@ func bitOperator(op string) bool {
 	return false
 }
 
+func builtinOperator(t ir.Type, op string) bool {
+	if bitOperator(op) {
+		return ir.IsBitInteger(t) || t == ir.Bool && !ir.IsShift(op)
+	}
+	return ir.IsNumeric(t) || t == ir.String && (op == "+" || op == "+=")
+}
+
 func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 	n := fn.Name
-	if op := strings.Trim(n, "[]"); bitOperator(op) {
-		c.errf(p, "el operador %s no está en v0; usa un método normal", op)
-		return
-	}
 	self := selfType(fn.Owner)
 	valid := true
 	if len(fn.TypeParams) > 0 || fn.Associated {
@@ -293,6 +299,13 @@ func (c *checker) binaryOperands(e *syntax.Binary, want ir.Type) (ir.Expr, ir.Ex
 			return x, y
 		}
 	}
+	if ir.IsShift(binOps[e.Op]) {
+		// La cantidad no determina el tipo del operando izquierdo.
+		if !isUntyped(e.X) || !ir.IsInt(want) {
+			want = ir.Invalid
+		}
+		return c.expr(e.X, want), c.expr(e.Y, ir.Invalid)
+	}
 	if ir.IsNumeric(want) && (!isUntyped(e.X) || !isUntyped(e.Y)) {
 		want = ir.Invalid
 	}
@@ -303,6 +316,9 @@ func (c *checker) compoundWant(t ir.Type, op string) ir.Type {
 		if fn := c.method(t, operatorProtocol[op[:len(op)-1]], false); fn != nil && len(fn.Params) == 1 {
 			return fn.Params[0].Type
 		}
+	}
+	if ir.IsShift(op) {
+		return ir.Invalid
 	}
 	return t
 }
@@ -319,6 +335,9 @@ func (c *checker) compoundValue(t ir.Type, op string, value ir.Expr, p syntax.Po
 			}
 			return value
 		}
+	}
+	if ir.IsShift(op) && ir.IsBitInteger(t) {
+		c.checkShift(t, value, p)
 	}
 	if op == "/=" && ir.IsInt(t) {
 		c.checkDivisor(value, p)

@@ -1,12 +1,22 @@
 package rust
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/my-rv/zeruleang/internal/ir"
 )
 
+func integerList(list *ir.TypeList) bool {
+	return list.Module == nil && list.Name == "Integer"
+}
+
 func (e *plan) nameTypeLists() {
+	// Una lista como i8 | u8 también admite operaciones de bits, aunque el
+	// programa no mencione Integer. Compartimos sus límites en un solo trait.
+	if e.usesGenericBits && !slices.ContainsFunc(e.typeLists, integerList) {
+		e.typeLists = append(e.typeLists, ir.IntegerList())
+	}
 	e.typeListNames = map[*ir.TypeList]string{}
 	for _, list := range e.typeLists {
 		e.typeListNames[list] = e.reserved.generatedName("ZrTypeList" + strings.ReplaceAll(list.Name, "_", ""))
@@ -68,10 +78,24 @@ func (e *emitter) emitTypeLists(module *ir.Module) {
 		}
 		name := e.typeListNames[list]
 		e.line("")
+		bounds := ""
+		if len(list.Methods) != 0 {
+			bounds = ": Sized"
+		}
+		if e.usesGenericBits && integerList(list) {
+			bounds = ": ::std::marker::Copy + ::std::convert::TryInto<i128>"
+			for _, op := range []string{"BitAnd", "BitOr", "BitXor", "Shl", "Shr"} {
+				rhs := "Self"
+				if op == "Shl" || op == "Shr" {
+					rhs = "i128"
+				}
+				bounds += " + ::std::ops::" + op + "<" + rhs + ", Output = Self> + ::std::ops::" + op + "Assign<" + rhs + ">"
+			}
+		}
 		if len(list.Methods) == 0 {
-			e.line("pub(crate) trait %s {}", name)
+			e.line("pub(crate) trait %s%s {}", name, bounds)
 		} else {
-			e.line("pub(crate) trait %s: Sized {", name)
+			e.line("pub(crate) trait %s%s {", name, bounds)
 			e.ind++
 			for _, method := range list.Methods {
 				e.line("%s;", e.fnSignature(method.Signature))

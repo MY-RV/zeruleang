@@ -1,0 +1,18 @@
+desplaza<T: Integer, N: Integer>(x: T, n: N): T => x >> n
+
+main() {
+  n := 32
+  _, limite := checked { return 3i32 << n }
+  stdo.line(limite)
+  negativo := -1i64
+  _, signo := checked({ depth: 1 }) desplaza(-12i16, negativo)
+  stdo.line(signo)
+  grande := 4294967297u128
+  xs := [5u8]
+  _, exceso := checked { xs[0] <<= grande; return xs[0] }
+  stdo.line(exceso)
+  stdo.line(xs[0])
+  valido := 7u16
+  valor, err := checked { return 3u8 << valido }
+  stdo.line("{valor} {err}")
+}

@@ -10,6 +10,13 @@ import (
 // Short Spanish reference excerpts paraphrased from language/v0.md, sections
 // 2-17. Kept in Go so the installed binary needs no checkout or network access.
 var builtinDocs = map[string]string{
+	"countOnes":     "Cuenta los bits en uno del entero.",
+	"countZeros":    "Cuenta los bits en cero del entero.",
+	"leadingZeros":  "Cuenta los ceros consecutivos desde el bit más significativo. Para cero devuelve el ancho del tipo.",
+	"trailingZeros": "Cuenta los ceros consecutivos desde el bit menos significativo. Para cero devuelve el ancho del tipo.",
+	"rotateLeft":    "Rota los bits hacia la izquierda. Los bits que salen vuelven a entrar por la derecha.",
+	"rotateRight":   "Rota los bits hacia la derecha. Los bits que salen vuelven a entrar por la izquierda.",
+
 	"UTF":        "Interface de utf8, utf16 y utf32; constraint <T: UTF> para texto siempre válido.",
 	"Text":       "Conversiones infalibles entre codificaciones y reparación de datos crudos con Text:repair(datos).",
 	"repair":     "Lee byte[] o u16[] prestado, también como vista. Reemplaza los tramos inválidos por U+FFFD y devuelve el texto junto con Error?, que indica cuántos tramos se reemplazaron y dónde empieza el primero.",
@@ -107,6 +114,25 @@ var builtinDocs = map[string]string{
 func init() {
 	for _, name := range []string{"i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize", "f32", "f64"} {
 		builtinDocs[name] = "Tipo numérico `" + name + "`; una anotación o parámetro determina el tipo del literal.\n\n```zr\nn: " + name + " = 1\n```"
+	}
+}
+
+func (x *index) integerBuiltins() {
+	for name, owner := range x.primitives {
+		t, ok := ir.Lookup(name)
+		if !ok || !ir.IsInt(t) || owner.name != name {
+			continue
+		}
+		for _, method := range []string{"countOnes", "countZeros", "leadingZeros", "trailingZeros"} {
+			putMethod(x.native, owner, method, &symbol{
+				name: method, signature: method + "(): u32", docs: builtinDocs[method], ret: x.primitives["u32"],
+			})
+		}
+		for _, method := range []string{"rotateLeft", "rotateRight"} {
+			putMethod(x.native, owner, method, &symbol{
+				name: method, signature: method + "(n: u32): " + name, docs: builtinDocs[method], ret: owner,
+			})
+		}
 	}
 }
 

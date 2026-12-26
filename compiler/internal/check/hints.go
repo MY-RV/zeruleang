@@ -307,6 +307,8 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return fn.Ret
 		}
 		switch e.Op {
+		case syntax.SHL, syntax.SHR:
+			return c.typeHint(e.X)
 		case syntax.EQL, syntax.IDENTICAL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ, syntax.LAND, syntax.LOR:
 			return ir.Bool
 		}

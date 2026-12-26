@@ -28,8 +28,9 @@ func (c *checker) commonListSignature(list *ir.TypeList, name string) *ir.Func {
 			base = st.Base
 		}
 		fn := c.methods[base][name]
-		if family, method := lookupBuiltinMethod(member, name); family == builtinNumber {
-			fn = method.numberSignature(member, name)
+		family, builtin := lookupBuiltinMethod(member, name)
+		if family == builtinNumber {
+			fn = builtin.numberSignature(member, name)
 		} else if fn != nil && member != base {
 			if fn.ConditionalReceiver {
 				fn = c.conditionalMethod(fn, member)
@@ -43,12 +44,18 @@ func (c *checker) commonListSignature(list *ir.TypeList, name string) *ir.Func {
 			len(fn.TypeParams) != 0 {
 			return nil
 		}
-		ret := listMethodType(fn.Ret, member, self)
+		// El u32 de countOnes y de las rotaciones sigue siendo u32
+		// aunque coincida con el receptor de esta implementación.
+		signature, receiver := fn, member
+		if family == builtinNumber {
+			signature, receiver = builtin.numberSignature(self, name), self
+		}
+		ret := listMethodType(signature.Ret, receiver, self)
 		if method.Signature == nil {
 			method.Signature = &ir.Func{ListMethod: true, Name: name, Owner: self, Ret: ret, Vis: "pub",
 				Receiver: &ir.Var{Name: "this", Type: self, Mode: fn.Receiver.Mode, Param: true, Generic: true}}
-			for _, p := range fn.Params {
-				t := listMethodType(p.Type, member, self)
+			for _, p := range signature.Params {
+				t := listMethodType(p.Type, receiver, self)
 				method.Signature.Params = append(method.Signature.Params, &ir.Var{Name: p.Name, Type: t, Mode: p.Mode, Param: true, Generic: t == self})
 			}
 		}
@@ -56,8 +63,9 @@ func (c *checker) commonListSignature(list *ir.TypeList, name string) *ir.Func {
 		if sig.Ret != ret || sig.Receiver.Mode != fn.Receiver.Mode || len(sig.Params) != len(fn.Params) {
 			return nil
 		}
-		for i, p := range fn.Params {
-			if p.Variadic || !listMethodParameter(p.Type) || sig.Params[i].Mode != p.Mode || sig.Params[i].Type != listMethodType(p.Type, member, self) {
+		for i, p := range signature.Params {
+			t := listMethodType(p.Type, receiver, self)
+			if p.Variadic || !listMethodParameter(p.Type) || sig.Params[i].Mode != p.Mode || sig.Params[i].Type != t {
 				return nil
 			}
 		}

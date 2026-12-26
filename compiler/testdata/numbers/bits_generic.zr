@@ -1,0 +1,17 @@
+mezcla<T: Integer>(a: T, b: T): T => (b & (b ^ a)) | (a ^ b) << 1
+cuenta<T: Integer>(x: T): u32 => x.rotateLeft(3).rotateRight(1).countOnes()
+ajusta<T: Integer>(x: T, y: T, n: u32): T {
+  z := x | y
+  z &= y
+  z ^= x
+  z <<= n
+  z >>= n
+  return z
+}
+
+main() {
+  stdo.line(mezcla(5u8, 3u8))
+  stdo.line(mezcla(-2i16, 3i16))
+  stdo.line(cuenta(7u32))
+  stdo.line(ajusta(5i32, 3i32, 2))
+}

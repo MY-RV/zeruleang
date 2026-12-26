@@ -513,10 +513,6 @@ func (c *checker) findLoop(label string) *loopCtx {
 }
 
 func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
-	if op := assignOps[s.Op]; bitOperator(op) {
-		c.errf(s.Pos, "el operador %s no está en v0; usa un método normal", op)
-		return nil
-	}
 	if target, ok := unparen(s.Target).(*syntax.DerefExpr); ok {
 		return c.pointerAssign(s, target)
 	}
@@ -559,7 +555,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		}
 		c.assignable(v, c.compoundWant(x.Type(), assignOps[s.Op]), s.Value.ExprPos())
 		op := assignOps[s.Op]
-		if op != "=" && x.Type() != ir.Invalid && c.method(x.Type(), operatorProtocol[op[:len(op)-1]], false) == nil && !(ir.IsNumeric(x.Type()) || x.Type() == ir.String && op == "+=") {
+		if op != "=" && x.Type() != ir.Invalid && c.method(x.Type(), operatorProtocol[op[:len(op)-1]], false) == nil && !builtinOperator(x.Type(), op) {
 			c.errf(s.Pos, "%s no aplica a %s%s", op, x.Type(), handleHint(x.Type()))
 		}
 		v = c.compoundValue(x.Type(), op, v, s.Value.ExprPos())
@@ -643,7 +639,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	t := vi.v.Type
 	val = c.compoundValue(t, op, val, s.Value.ExprPos())
 	if op != "=" && t != ir.Invalid {
-		if c.method(t, operatorProtocol[op[:len(op)-1]], false) == nil && !(ir.IsNumeric(t) || (t == ir.String && op == "+=")) {
+		if c.method(t, operatorProtocol[op[:len(op)-1]], false) == nil && !builtinOperator(t, op) {
 			c.errf(s.Pos, "%s no aplica a %s%s", op, t, handleHint(t))
 		}
 	}

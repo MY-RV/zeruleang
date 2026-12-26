@@ -1,0 +1,15 @@
+main() {
+  x: byte = 24
+  unos: u32 = x.countOnes()
+  ceros: u32 = x.countZeros()
+  inicio: u32 = x.leadingZeros()
+  fin: u32 = x.trailingZeros()
+  stdo.line("{unos} {ceros} {inicio} {fin}")
+  izquierda: byte = x.rotateLeft(12)
+  derecha: byte = x.rotateRight(4u32)
+  stdo.line("{izquierda} {derecha}")
+  a := -128i8
+  stdo.line("{a.rotateLeft(1)} {a.rotateRight(1)} {a.countZeros()}")
+  stdo.line("{0i128.leadingZeros()} {0u128.trailingZeros()}")
+  stdo.line("{(-1isize).countOnes()} {1usize.rotateRight(1).leadingZeros()}")
+}

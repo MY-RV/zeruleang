@@ -541,6 +541,9 @@ func (e *scanState) scanStmt(s ir.Stmt) {
 	case *ir.Block:
 		e.scanBlock(s)
 	case *ir.PointerAssign:
+		if s.Protocol == nil {
+			e.scanBits(s.Op, s.Target.Type(), s.Value)
+		}
 		e.scanExpr(s.Target)
 		e.scanExpr(s.Value)
 	case *ir.Let:
@@ -550,18 +553,27 @@ func (e *scanState) scanStmt(s ir.Stmt) {
 		}
 		e.scanExpr(s.Value)
 	case *ir.Assign:
+		if s.Protocol == nil {
+			e.scanBits(s.Op, s.Var.Type, s.Value)
+		}
 		if s.Op != "=" && ir.IsInt(s.Var.Type) {
 			e.usesRuntime = true
 		}
 		e.scanVariable(s.Var)
 		e.scanExpr(s.Value)
 	case *ir.IndexAssign:
+		if s.Protocol == nil {
+			e.scanBits(s.Op, s.Target.Type(), s.Value)
+		}
 		if index, ok := s.Target.(*ir.Index); ok && ir.IsText(index.X.Type()) {
 			e.usesText = true
 		}
 		e.scanExpr(s.Target)
 		e.scanExpr(s.Value)
 	case *ir.FieldAssign:
+		if s.Protocol == nil {
+			e.scanBits(s.Op, s.Target.Type(), s.Value)
+		}
 		if s.Op != "=" && ir.IsInt(s.Target.Type()) {
 			e.usesRuntime = true
 		}

@@ -19,6 +19,8 @@ func TestCheckedProfiles(t *testing.T) {
 		{"add", "i8", "n := 127i8; return n + 1", overflow, "-128"},
 		{"subtract", "i8", "n := -128i8; return n - 1", overflow, "127"},
 		{"multiply", "i8", "n := 100i8; return n * 2", overflow, "-56"},
+		{"shiftLeft", "u8", "n := 8; return 5u8 << n", "corrimiento de 8 bits en un u8", "5"},
+		{"shiftRightAssign", "i8", "n := -1i64; x := -5i8; x >>= n; return x", "corrimiento de -1 bits en un i8", "-1"},
 		{"negative", "i8", "n := -128i8; return -n", overflow, "-128"},
 		{"absolute", "i8", "n := -128i8; return n.abs()", overflow, "-128"},
 		{"sum", "i32", "n := 0; xs := [2147483647, 1]; for x in xs { n += x }; return n", overflow, "-2147483648"},
@@ -96,7 +98,12 @@ indirect(m: Measure) {
 				t.Fatalf("salida inesperada:\n%s", got)
 			}
 			for i, tc := range cases {
-				want := []string{"local nil " + tc.message, "depth nil " + tc.message, "call rescue " + tc.message, "plain rescue " + tc.message}
+				native := tc.message
+				if strings.HasPrefix(tc.name, "shift") {
+					// Solo checked conoce la cantidad y el tipo al informar el fallo.
+					native = overflow
+				}
+				want := []string{"local nil " + tc.message, "depth nil " + tc.message, "call rescue " + native, "plain rescue " + native}
 				if release && tc.wrapped != "" {
 					want[2], want[3] = "call "+tc.wrapped+" nil", "plain "+tc.wrapped
 				}

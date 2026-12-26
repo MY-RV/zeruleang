@@ -400,6 +400,24 @@ func BenchmarkParseStrings(b *testing.B) {
 	}
 }
 
+func TestBitPrecedence(t *testing.T) {
+	f, errs := Parse(`main() { x := a || b && c == d | e ^ f & g << h + i * -j }`)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	x := f.Funcs[0].Body.Stmts[0].(*DeclStmt).Value
+	for _, op := range []Kind{LOR, LAND, EQL, OR, XOR, AND, SHL, ADD, MUL} {
+		b, ok := x.(*Binary)
+		if !ok || b.Op != op {
+			t.Fatalf("se esperaba %s, llegó %+v", op, x)
+		}
+		x = b.Y
+	}
+	if u, ok := x.(*Unary); !ok || u.Op != SUB {
+		t.Fatalf("se esperaba -j, llegó %+v", x)
+	}
+}
+
 func TestPointerPrecedence(t *testing.T) {
 	f, errs := Parse(`f(p: @Caja) {
  a := @this.caja

@@ -1,0 +1,38 @@
+main() {
+  a := -10i8
+  b := 3i8
+  stdo.line("{a & b} {a | b} {a ^ b} {a & (a ^ b)} {a << 1u64} {a >> 2}")
+  a &= 15
+  a |= 8
+  a ^= 3
+  a <<= 2u32
+  a >>= 1
+  stdo.line(a)
+
+  x: byte = 202
+  y := 15u8
+  stdo.line("{x & y} {x | y} {x ^ y} {x & (x ^ y)} {x << 1} {x >> 2i128}")
+  x &= y
+  x |= 16
+  x ^= 3
+  x <<= 2i16
+  x >>= 1u128
+  stdo.line(x)
+
+  ancho := -256i16
+  stdo.line("{x | ancho} {ancho ^ x}")
+  ancho |= x
+  stdo.line(ancho)
+  stdo.line((1u8 << 1u64).countZeros())
+  stdo.line((1 << 1u64).countZeros())
+  stdo.line((1i128 << 127) >> 127)
+  stdo.line((1u128 << 127) >> 127)
+
+  stdo.line(-b * 3 + 10 << 1 + 1)
+  stdo.line(6 & 3 << 1)
+  stdo.line(7 ^ 3 & 1)
+  stdo.line(1 | 3 ^ 1)
+  stdo.line((1 | 2) & 2)
+  stdo.line(8 >> 1 >> 1)
+  stdo.line(a & 1 == 0 && x | 1 == 51 || false)
+}

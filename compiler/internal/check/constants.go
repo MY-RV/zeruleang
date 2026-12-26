@@ -173,10 +173,40 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 		if a == nil || b == nil {
 			return v
 		}
-		ops := map[string]token.Token{"+": token.ADD, "-": token.SUB, "*": token.MUL, "/": token.QUO, "%": token.REM, "&&": token.LAND, "||": token.LOR, "==": token.EQL, "!=": token.NEQ, "<": token.LSS, "<=": token.LEQ, ">": token.GTR, ">=": token.GEQ}
+		ops := map[string]token.Token{
+			"&": token.AND, "|": token.OR, "^": token.XOR, "<<": token.SHL, ">>": token.SHR,
+			"+": token.ADD, "-": token.SUB, "*": token.MUL, "/": token.QUO, "%": token.REM, "&&": token.LAND, "||": token.LOR, "==": token.EQL, "!=": token.NEQ, "<": token.LSS, "<=": token.LEQ, ">": token.GTR, ">=": token.GEQ,
+		}
 		op := ops[v.Op]
 		var out constant.Value
 		switch {
+		case op == token.SHL || op == token.SHR:
+			count, ok := constant.Uint64Val(b)
+			width := ir.Bits(v.Type())
+			if !ok || count >= uint64(width) {
+				// checkShift ya señaló la cantidad fuera de rango.
+				return bad
+			}
+			out = constant.Shift(a, op, uint(count))
+			if op == token.SHL {
+				// Al desplazar se descartan los bits que salgan del tipo.
+				one := constant.MakeInt64(1)
+				modulus := constant.Shift(one, token.SHL, width)
+				out = constant.BinaryOp(out, token.AND, constant.BinaryOp(modulus, token.SUB, one))
+				if ir.IsSigned(v.Type()) && constant.BitLen(out) == int(width) {
+					out = constant.BinaryOp(out, token.SUB, modulus)
+				}
+			}
+		case v.Type() == ir.Bool && bitOperator(v.Op):
+			left, right := constant.BoolVal(a), constant.BoolVal(b)
+			switch op {
+			case token.AND:
+				out = constant.MakeBool(left && right)
+			case token.OR:
+				out = constant.MakeBool(left || right)
+			case token.XOR:
+				out = constant.MakeBool(left != right)
+			}
 		case op == token.QUO && ir.IsInt(v.Type()):
 			out = constant.BinaryOp(a, token.QUO_ASSIGN, b)
 		case op >= token.EQL && op <= token.GEQ:

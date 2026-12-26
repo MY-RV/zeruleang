@@ -1,0 +1,5 @@
+corrimiento de 32 bits en un i32
+corrimiento de -1 bits en un i16
+corrimiento de 4294967297 bits en un u8
+5
+128 nil

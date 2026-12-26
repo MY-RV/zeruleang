@@ -1,0 +1,27 @@
+struct Bits { n: u8 }
+Bits.[&](b: Bits): Bits => Bits { n: this.n & b.n }
+Bits.[|](b: Bits): Bits => Bits { n: this.n | b.n }
+Bits.[^](b: Bits): Bits => Bits { n: this.n ^ b.n }
+Bits.[!](): bool => this.n == 0
+Bits.[<<](k: u32): Bits => Bits { n: this.n << k }
+Bits.[>>](k: u32): Bits => Bits { n: this.n >> k }
+&Bits.activa() { this.n |= 1 }
+
+struct Caja<T> { valor: T }
+type Dato = Bits | text
+activa(b: &Bits) { b.activa() }
+
+main() {
+  a := Bits { n: 10 }
+  b := Bits { n: 3 }
+  stdo.line("{(a & b).n} {(a | b).n} {(a ^ b).n} {(a & (a ^ b)).n} {!a}")
+  stdo.line("{(a << 2).n} {(a >> 1).n}")
+  a &= b
+  a |= b
+  a ^= Bits { n: 1 }
+  a <<= 2
+  a >>= 1
+  activa(a)
+  caja: Caja<Caja<i32>>= Caja<Caja<i32>> { valor: Caja<i32> { valor: 12 } }
+  stdo.line("{a.n} {caja.valor.valor >> 1}")
+}

@@ -584,6 +584,9 @@ func (e *emitter) checkedSupport() {
 	e.line("let native = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())")
 	e.line("    .or_else(|| payload.downcast_ref::<&str>().copied());")
 	e.line("PANIC_ORIGIN.with(|p| p.get()) == Some(origin) && native.is_some_and(|message| {")
+	if e.usesShifts {
+		e.line(`    message.starts_with("corrimiento de ") ||`)
+	}
 	e.line("    message.starts_with(\"attempt to \") && (message.ends_with(\"with overflow\") || message.ends_with(\"by zero\") || message.ends_with(\"divisor of zero\"))")
 	e.line("})")
 	e.ind--

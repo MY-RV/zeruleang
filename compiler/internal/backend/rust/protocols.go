@@ -451,7 +451,8 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 		e.line("fn ge(&self, other: &Self) -> bool { !self.%s(%s) }", e.funcName(lt), e.comparisonArg(lt))
 		end()
 	}
-	traits := map[string]string{"[+]": "Add", "[-]": "Sub", "[*]": "Mul", "[/]": "Div", "[%]": "Rem"}
+	traits := map[string]string{"[+]": "Add", "[-]": "Sub", "[*]": "Mul", "[/]": "Div", "[%]": "Rem",
+		"[&]": "BitAnd", "[|]": "BitOr", "[^]": "BitXor", "[<<]": "Shl", "[>>]": "Shr"}
 	// Preserve source order for deterministic output.
 	for _, f := range fs {
 		trait := traits[f.Name]
