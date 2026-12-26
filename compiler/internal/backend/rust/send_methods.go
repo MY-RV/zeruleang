@@ -25,10 +25,10 @@ func (p *plan) planSendMethods() {
 			return
 		}
 		p.sendMethods[f] = true
-		if stringableMethod(f) && !p.sendText {
+		if textableMethod(f) && !p.sendText {
 			p.sendText = true
 			for other := range p.program.Dispatch {
-				if stringableMethod(other) {
+				if textableMethod(other) {
 					visit(other)
 				}
 			}

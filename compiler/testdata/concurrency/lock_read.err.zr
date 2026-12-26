@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Datos { n: i32, xs: i32[] }
 &Datos.cambiar() { this.n += 1 }
 cambiar(d: &Datos) { d.cambiar() }

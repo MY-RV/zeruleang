@@ -48,7 +48,6 @@ func (e *plan) renameRuntimeSymbols(p *ir.Program) {
 	if len(p.Modules) > 0 {
 		e.root = p.Modules[0]
 	}
-	e.declNames = map[ir.Declaration]string{}
 	reserve := func(d ir.Declaration) {
 		if d.DeclModule() == e.root && (d.DeclName() == "zr_rt" || d.DeclName() == "zr_main") {
 			e.declNames[d] = e.reserved.fresh("user")

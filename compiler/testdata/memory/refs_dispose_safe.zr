@@ -1,3 +1,5 @@
+import { Ref, Lock } from "zr:sync"
+
 struct Lease { left: i32; right: i32 }
 Lease.[dispose]() { stdo.line("drop {left} {right}") }
 struct Limpieza { falla: bool }

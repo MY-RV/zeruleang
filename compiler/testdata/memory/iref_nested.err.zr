@@ -1,3 +1,5 @@
+import { Ref, VRef } from "zr:sync"
+
 struct Dato { n: i32 }
 struct Datos { lista: Dato[] }
 &Dato.cambiar(): &Dato { n += 1; return this }

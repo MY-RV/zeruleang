@@ -1,6 +1,6 @@
 // El lector llega con el candado libre y un escritor en la fila de su mismo
 // hilo. Mientras espera, el hilo tiene que atender al escritor.
-import { Atomic } from "zr:sync"
+import { Atomic, Ref, IRef, Lock, ActiveLock, LockOptions } from "zr:sync"
 
 struct Caja { dato: Ref<i32> }
 pub Caja.[lock](opciones: LockOptions): Result<ActiveLock> {

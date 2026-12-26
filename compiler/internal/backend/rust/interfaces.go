@@ -351,7 +351,9 @@ func (e *emitter) interfaceValue(x *ir.InterfaceValue, c ctx) string {
 }
 
 func (e *scanState) scanInterface(t *ir.Interface) {
-	e.reserved.names[t.Name] = true
+	if !t.Lockeable {
+		e.reserved.names[t.Name] = true
+	}
 	if t.Base != nil {
 		e.usesGenericUTF = e.usesGenericUTF || instantiatedErasedUTF(t.Base.TypeParams, t.Args)
 		e.scanType(t.Base)

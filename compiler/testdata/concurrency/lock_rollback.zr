@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 probar(a: Ref<i32>, b: Ref<i32>, c: Ref<i32>) {
   otra := clone c
   lock c.write { // WARNING: se ignora un Result

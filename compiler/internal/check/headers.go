@@ -54,9 +54,10 @@ func (p *programCheck) typeHeaders(c *checker) {
 			c.typeParams[param.Name] = param
 		}
 		for _, te := range p.structDecls[st].Interfaces {
-			if i, ok := c.resolveType(te).(*ir.Interface); ok {
+			t := c.resolveType(te)
+			if i, ok := t.(*ir.Interface); ok {
 				st.Interfaces = append(st.Interfaces, i)
-			} else {
+			} else if t != ir.Invalid {
 				c.errf(te.Pos, "%s no es una interface", te.Name)
 			}
 		}
@@ -102,7 +103,7 @@ func (p *programCheck) methodHeaders(c *checker) {
 		receiverParams := c.makeTypeParams(d.ReceiverParams)
 		owner := c.ownerType(d.Receiver)
 		if owner == nil {
-			c.errf(d.Pos, "tipo desconocido %s", d.Receiver)
+			c.unknownType(d.Pos, d.Receiver)
 			continue
 		}
 		c.useAsmEnum(owner)

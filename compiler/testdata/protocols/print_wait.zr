@@ -13,7 +13,7 @@ pub Fallo.errmsg(): text {
   return "error {mensaje}"
 }
 struct Grupo { marcas: Marca[]; fallo: Fallo }
-mostrar<T: Stringable>(x: T) { stdo.line("{x}") }
+mostrar<T: Textable>(x: T) { stdo.line("{x}") }
 valores(): Yield<i32> {
   stdo.line([Marca { nombre: "antes" }])
   yield 1

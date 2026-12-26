@@ -41,7 +41,7 @@ func (ps *parser) typeAtom(beforeBody bool) *TypeExpr {
 		return te
 	}
 	if ps.at(REF) {
-		ps.fail(ps.tok().Pos, "el tipo ref T se escribe Ref<T>")
+		ps.fail(ps.tok().Pos, "el tipo ref T se escribe Ref<T>; importa Ref de zr:sync")
 	}
 	if ps.at(LPAREN) {
 		te.Function = true

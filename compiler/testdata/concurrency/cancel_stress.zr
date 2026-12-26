@@ -1,4 +1,4 @@
-import { Atomic, CancelToken } from "zr:sync"
+import { Atomic, CancelToken, IRef } from "zr:sync"
 
 esperar(s: IRef<Async<i32>>, c: CancelToken, listos: IRef<Atomic<i32>>) {
   listos.v.add(1)

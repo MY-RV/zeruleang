@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 interface Rotulo { [text](): text }
 struct Mixto { nombre: text }
 Mixto.[text](): text {
@@ -14,10 +16,10 @@ struct Etiqueta { nombre: text }
 Etiqueta.[text](): text => "<{nombre}>"
 enum Color { Rojo = 1, Azul = 2 }
 type Dato = Caja | text | i32[]
-mostrar<T: Stringable>(x: T): text => "{x}"
+mostrar<T: Textable>(x: T): text => "{x}"
 unidad<T: UTF>(s: T) { stdo.line([s[0]]) }
-lista<T: Stringable>(xs: T[]) { stdo.line(xs) }
-otra<U: Stringable>(x: U) { stdo.line(mostrar(x)) }
+lista<T: Textable>(xs: T[]) { stdo.line(xs) }
+otra<U: Textable>(x: U) { stdo.line(mostrar(x)) }
 una(): Caja {
   stdo.line("una vez")
   return Caja { nombre: "uno", n: 1 }

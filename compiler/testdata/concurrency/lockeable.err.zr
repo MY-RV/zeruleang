@@ -1,3 +1,5 @@
+import { Lock, ActiveLock, LockOptions, Lockeable } from "zr:sync"
+
 struct Mal { n: i32 }
 pub Mal.[lock]() {} // ERROR: firma inválida para [lock]
 struct Privado { n: i32 }

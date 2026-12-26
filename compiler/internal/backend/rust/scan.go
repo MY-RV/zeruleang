@@ -360,7 +360,7 @@ func (e *scanState) scanExpr(x ir.Expr) {
 		}
 		e.scanExpr(x.X)
 	case *ir.Stringify:
-		if stringableMethod(x.Method) {
+		if textableMethod(x.Method) {
 			e.printMethods = append(e.printMethods, x)
 		}
 		e.scanExpr(x.X)

@@ -90,7 +90,7 @@ func (e *emitter) module(m *ir.Module) {
 	e.current = m
 	e.aliases = map[ir.Declaration]string{}
 	for _, imp := range m.Imports {
-		if st, ok := imp.Decl.(*ir.Struct); ok && (st.RustPath != "" || mathNamespace(st) && !e.usesMathNamespace) {
+		if st, ok := imp.Decl.(*ir.Struct); ok && (ir.IsHandleType(st) || st.RustPath != "" || mathNamespace(st) && !e.usesMathNamespace) {
 			continue
 		}
 		if f, ok := imp.Decl.(*ir.Func); ok {

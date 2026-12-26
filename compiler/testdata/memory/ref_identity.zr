@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Dato { n: i32 }
 
 marcar(r: Ref<Dato>, lado: text): Ref<Dato> {

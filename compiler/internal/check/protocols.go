@@ -357,8 +357,8 @@ func (c *checker) textProtocol(t ir.Type) *ir.Func {
 	if ir.IsError(t) {
 		return c.errorType.Methods[0]
 	}
-	if tp, ok := t.(*ir.TypeParam); ok && tp.Has("Stringable") {
-		return stringableMethod(tp)
+	if tp, ok := t.(*ir.TypeParam); ok && tp.Has("Textable") {
+		return textableMethod(tp)
 	}
 	return nil
 }

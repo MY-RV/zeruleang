@@ -267,11 +267,11 @@
         },
         {
           "name": "keyword.other.zr",
-          "match": "\\b(clone|ref)\\b"
+          "match": "\\b(clone|ref|iref|vref)\\b"
         },
         {
           "name": "support.variable.zr",
-          "match": "\\b(stdo|stde|stdi|zerulean)\\b"
+          "match": "\\b(stdo|stde|stdi)\\b"
         }
       ]
     },
@@ -279,7 +279,7 @@
       "patterns": [
         {
           "name": "support.type.primitive.zr",
-          "match": "\\b(i8|i16|i32|i64|i128|isize|u8|u16|u32|u64|u128|usize|f32|f64|bool|text|utf8|byte|rune|error|void)\\b"
+          "match": "\\b(i8|i16|i32|i64|i128|isize|u8|u16|u32|u64|u128|usize|f32|f64|bool|text|utf8|byte|rune|Error|void|Textable|Ordered|Equatable|Integer)\\b"
         },
         {
           "name": "entity.name.type.class.zr",

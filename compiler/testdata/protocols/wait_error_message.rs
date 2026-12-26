@@ -804,11 +804,11 @@ mod zr_rt {
     }
 }
 
-pub(crate) trait ZrStringable { fn __zr_to_text(&self) -> impl ::std::future::Future<Output = String>; }
-impl ZrStringable for crate::ZrError {
+pub(crate) trait ZrTextable { fn __zr_to_text(&self) -> impl ::std::future::Future<Output = String>; }
+impl ZrTextable for crate::ZrError {
     async fn __zr_to_text(&self) -> String { self.errmsg().await }
 }
-impl<T: ZrStringable + Sync> ZrStringable for ::std::option::Option<T> {
+impl<T: ZrTextable + Sync> ZrTextable for ::std::option::Option<T> {
     async fn __zr_to_text(&self) -> String { match self { ::std::option::Option::Some(x) => x.__zr_to_text().await, ::std::option::Option::None => String::from("nil") } }
 }
 
@@ -878,7 +878,7 @@ async fn message<T: ::std::clone::Clone + 'static + Send + Sync + crate::ZrError
     return crate::ZrErrorTrait::errmsg(e).await;
 }
 
-async fn optional<T: ::std::clone::Clone + 'static + Send + Sync + crate::ZrStringable>(e: &T) {
+async fn optional<T: ::std::clone::Clone + 'static + Send + Sync + crate::ZrTextable>(e: &T) {
     println!("{}", ::std::boxed::Box::pin(e.__zr_to_text()).await);
 }
 

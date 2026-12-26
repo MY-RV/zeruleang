@@ -1,3 +1,5 @@
+import { Ref, Lock } from "zr:sync"
+
 main() {
   r := ref 1
   a, err := Lock:keys(r.write).lock()

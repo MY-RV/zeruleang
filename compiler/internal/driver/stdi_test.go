@@ -42,7 +42,7 @@ func TestStdiLineInput(t *testing.T) {
 func TestStdiFailureIsLimitation(t *testing.T) {
 	for _, tc := range []struct{ name, source string }{
 		{"rescue", `main() {
- { zr.stdo.line(zr.stdi.line()) } rescue(e) { zr.stdo.line("caught") }
+ { stdo.line(stdi.line()) } rescue(e) { stdo.line("caught") }
 }`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -76,8 +76,8 @@ func TestStdiFailureIsLimitation(t *testing.T) {
 func TestStdiFailureEscapesChecked(t *testing.T) {
 	path := filepath.Join(sharedTempDir(t), "main.zr")
 	source := `main() {
- value, err := checked zr.stdi.line()
- zr.stdo.line(err != nil)
+ value, err := checked stdi.line()
+ stdo.line(err != nil)
 }`
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)

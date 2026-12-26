@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Holder { values: i32[] }
 mutate(values: &i32[]) {
   values.push(6, 7)

@@ -148,7 +148,7 @@ func IsPrintable(t Type) bool {
 		return IsPrintable(o.Elem)
 	}
 	if p, ok := t.(*TypeParam); ok {
-		return p.Has("Stringable") || p.Has("UTF")
+		return p.Has("Textable") || p.Has("UTF")
 	}
 	if s, ok := t.(*Struct); ok {
 		if s.Base != nil {
@@ -342,7 +342,7 @@ func (t *Enum) Case(name string) *EnumCase {
 
 // TypeParam conserva un contrato mínimo independiente de las interfaces declaradas.
 type TypeParam struct {
-	StringMethod *Func // [text] del límite Stringable
+	StringMethod *Func // [text] del límite Textable
 	Name         string
 	Numeric      bool
 	Constraints  []Constraint

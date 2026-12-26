@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Value { n: i32 }
 make(): Value => Value { n: 1 }
 main() {

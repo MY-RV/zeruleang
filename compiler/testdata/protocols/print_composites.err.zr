@@ -1,4 +1,4 @@
-import { Atomic } from "zr:sync"
+import { Atomic, Ref, RefLock } from "zr:sync"
 struct Contador { valor: Atomic<i32> }
 struct Grupo { datos: Contador[] }
 struct Lector { leer: () => i32 }
@@ -11,7 +11,7 @@ Espera.[text](): text {
   _ := t.wait()
   return "ok"
 }
-mostrar<T: Stringable>(x: T) { stdo.line(x) }
+mostrar<T: Textable>(x: T) { stdo.line(x) }
 probar(g: Grupo, l: Lector, c: Caja, p: Puntero, k: Portilla, y: Yield<i32>) {
   stdo.line(g) // ERROR: el campo Contador.valor
   stdo.line("{l}") // ERROR: el campo Lector.leer

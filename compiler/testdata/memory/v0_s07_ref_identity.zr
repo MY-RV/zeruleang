@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Value { n: i32 }
 struct Envelope { item: Ref<Value> }
 struct Unusual { n: i32 }

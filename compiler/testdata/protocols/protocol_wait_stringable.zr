@@ -9,9 +9,9 @@ struct Plain {}
 Plain.[text](): text => "plain"
 interface Textual { [text](): text }
 
-describe<T: Stringable>(x: T): text => "({x})"
-forward<U: Stringable>(x: U) { stdo.line(describe(x)); stdo.line(x) }
-plain<T: Stringable>(x: T) { stdo.line(x) }
+describe<T: Textable>(x: T): text => "({x})"
+forward<U: Textable>(x: U) { stdo.line(describe(x)); stdo.line(x) }
+plain<T: Textable>(x: T) { stdo.line(x) }
 main() {
   w := Worker { value: "A" }
   stdo.line(w)

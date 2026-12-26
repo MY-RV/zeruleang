@@ -1,3 +1,5 @@
+import { Ref, Lock, LockToken } from "zr:sync"
+
 hijo(x: Ref<i32>, y: Ref<i32>, t: @LockToken) {
   _ := lock((x.write, y.write), { token: t }) {
     x.write.v += 1

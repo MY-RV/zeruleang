@@ -165,13 +165,13 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				return c.optionalCallHint(e, f, explicit)
 			}
 			if f.Associated && f.Name == "new" {
-				if base, args := c.handleOwner(f); base != nil && len(e.Args) == 1 {
+				if base, args := c.handleOwner(e, f); base != nil && len(e.Args) == 1 {
 					if len(args) == 1 {
 						probe := c.typeProbe()
 						return ir.Instantiate(base, []ir.Type{probe.resolveType(args[0])})
 					}
 					elem := c.typeHint(e.Args[0])
-					if e.RefWord && ir.HandleName(elem) == "Ref" {
+					if e.HandleWord && base.Name == "Ref" && ir.HandleName(elem) == "Ref" {
 						return elem
 					}
 					if base.Name == "VRef" {

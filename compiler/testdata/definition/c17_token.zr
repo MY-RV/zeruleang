@@ -1,4 +1,6 @@
 // Proteger lo compartido
+import { Ref, LockToken } from "zr:sync"
+
 struct Cuentas { a: i32; b: i32 }
 
 mover(r: Ref<Cuentas>) {

@@ -74,9 +74,9 @@ var builtinDocs = map[string]string{
 	"unsafe":    "Marca funciones y delimita los bloques desde los que se pueden llamar. El nivel por defecto es `structured`. La opción `{ level: \"unstructured\" }` selecciona el otro nivel.\n\n```zr\nunsafe f() {}\nmain() { unsafe { f() } }\n```",
 	"rescue":    "Maneja limitaciones y `raise` del bloque anterior. Recibe un `Error`.\n\n```zr\n{ work() } rescue(e) { stde.line(e.errmsg()) }\n```",
 	"raise":     "Lanza un fallo a partir de `text` o `Error`. Un `rescue` exterior puede atenderlo.\n\n```zr\nraise \"sin config\"\n```",
-	"ref":       "Mueve un valor a una caja. Sobre un Ref, da otra manija de la misma caja.\n\n```zr\nr := ref valor\n```",
-	"iref":      "Congela un valor. Si es una tarea, s.v.wait() comparte su resultado.",
-	"vref":      "Da una manija de solo lectura a la misma caja.",
+	"ref":       "Mueve un valor a una caja. Sobre un Ref, da otra manija de la misma caja. Para escribir el tipo importa Ref de `zr:sync`.\n\n```zr\nr := ref valor\n```",
+	"iref":      "Congela un valor. Si es una tarea, s.v.wait() comparte su resultado. Para escribir el tipo importa IRef de `zr:sync`.",
+	"vref":      "Da una manija de solo lectura a la misma caja. Para escribir el tipo importa VRef de `zr:sync`.",
 	"clone":     "Usa `[clone]` si el tipo lo define. En otro caso copia campo por campo. Las manijas conservan la misma caja.\n\n```zr\ncopy := clone original\n```",
 	"struct":    "Declara un tipo con campos y métodos.\n\n```zr\nstruct User { name: text }\n```",
 	"enum":      "Declara constantes nominales; puede incluir una tabla de datos fija.\n\n```zr\nenum Color { Red, Green }\n```",
@@ -105,7 +105,7 @@ var builtinDocs = map[string]string{
 	"loc":       "Visibilidad limitada al archivo.\n\n```zr\nloc helper() {}\n```",
 	"itn":       "Visibilidad interna al paquete.\n\n```zr\nitn helper() {}\n```",
 	"prv":       "Campo o método privado.\n\n```zr\nstruct User { prv id: i32 }\n```",
-	"zr":        "Espacio global del preludio del lenguaje.\n\n```zr\nr := zr.Ref:new(valor)\n```",
+	"Textable":  "Admite escribir el valor como texto. Los tipos propios pueden definir el método `[text]`.",
 	"Error":     "Interfaz explícita para errores. Un struct que la declara implementa `errmsg(): text`.",
 	"errmsg":    "Devuelve el mensaje de un `Error`.",
 	"error":     "Crea un `Error` a partir de un mensaje `text`.\n\n```zr\nerr := error(\"dato inválido\")\n```",
@@ -229,13 +229,13 @@ func (x *index) timeBuiltins() map[string]*symbol {
 }
 
 func (x *index) atomicType(fi *fileIndex, arg *syntax.TypeExpr, env *environment) *symbol {
-	return x.atomicSymbol(typeText(arg), x.typeSymbol(fi, arg, env))
+	return x.atomicSymbol(fi.typeText(arg), x.typeSymbol(fi, arg, env))
 }
 
 func (x *index) atomicSymbol(t string, elem *symbol) *symbol {
 	name := "Atomic<" + t + ">"
-	a := &symbol{name: name, signature: name, docs: x.atomic.docs, fields: map[string]*symbol{}}
-	a.fields["new"] = &symbol{name: "new", signature: name + ":new(v: " + t + "): " + name, ret: a, docs: "Crea un atómico con el valor inicial."}
+	a := &symbol{name: name, signature: name, docs: x.exports["Atomic"].docs, fields: map[string]*symbol{}}
+	a.fields["new"] = &symbol{name: "new", associated: true, signature: name + ":new(v: " + t + "): " + name, ret: a, docs: "Crea un atómico con el valor inicial."}
 	method := func(name, signature, docs string, ret *symbol) {
 		putMethod(x.native, a, name, &symbol{name: name, signature: name + signature, docs: docs, ret: ret})
 	}

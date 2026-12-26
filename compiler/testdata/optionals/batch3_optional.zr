@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Reading { n?: i32 }
 struct Owner { label: text }
 

@@ -1,3 +1,5 @@
+import { Ref, Lock } from "zr:sync"
+
 perder(r: Ref<i32>) {
   a, err := Lock:keys(r.write).lock() // WARNING: puede quedar tomado
   if err != nil { return }

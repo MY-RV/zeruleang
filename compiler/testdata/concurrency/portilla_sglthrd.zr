@@ -1,3 +1,5 @@
+import { Ref, RefLock } from "zr:sync"
+
 #[sglthrd]
 struct Local { n: i32 }
 struct Guarda<T> { portilla: RefLock<T> }

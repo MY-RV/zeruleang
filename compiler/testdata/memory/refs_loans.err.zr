@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Inner { n: i32 }
 struct State { a: Inner; b: Inner }
 change(a: &Inner, n: i32) { a.n += n }

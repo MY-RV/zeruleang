@@ -1,3 +1,5 @@
+import { Ref, IRef, VRef } from "zr:sync"
+
 ver(v: VRef<i32>) { stdo.line("vista") }
 original(r: Ref<i32>) { stdo.line("original") }
 vista<T>(r: Ref<T>): VRef<T> => vref r

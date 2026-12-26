@@ -1,5 +1,7 @@
 // Compartir con `ref`
-// Declaraciones de referencia. El programa usa los tipos del preludio.
+import { Ref, IRef, VRef, RefLock } from "zr:sync"
+
+// Declaraciones de referencia. El programa usa los tipos de zr:sync.
 /*
 pub struct RefLock<T>: MustLock<T> {
   pub v: T

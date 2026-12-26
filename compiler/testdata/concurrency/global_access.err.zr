@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 privada := 0
 directa := 1
 guardada := 2

@@ -1,3 +1,5 @@
+import { Ref, LockToken } from "zr:sync"
+
 nieto(y: Ref<i32>, a: Ref<i32>, t: @LockToken) {
   err := lock((y.write, a.write), { token: t }) {
     y.write.v += 2

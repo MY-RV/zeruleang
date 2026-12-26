@@ -51,7 +51,7 @@ func waitOptionUses(fi *fileIndex, call *syntax.Call, fn *symbol) {
 
 // Conserva el tipo de la tarea al combinarla o compartirla con iref,
 // para que el editor reconozca las opciones de la espera posterior.
-func (x *index) taskReceipt(call *syntax.Call, arg *symbol) *symbol {
+func (x *index) taskReceipt(call *syntax.Call, fn, arg *symbol) *symbol {
 	sel, ok := call.Fun.(*syntax.Selector)
 	if !ok || !sel.Associated || len(call.Args) != 1 {
 		return nil
@@ -61,13 +61,13 @@ func (x *index) taskReceipt(call *syntax.Call, arg *symbol) *symbol {
 		return nil
 	}
 	async := x.primitives["Async"]
-	switch owner.Name {
-	case "Async", "zr.Async":
+	switch {
+	case owner.Name == "Async":
 		switch sel.Name {
 		case "all", "allSettled", "any", "race":
 			return async
 		}
-	case "IRef", "zr.IRef":
+	case call.HandleWord && owner.Name == "IRef" || fn != nil && fn == x.native[x.exports["IRef"]]["new"]:
 		if sel.Name == "new" && (arg == async || arg == async.fields["sleep"].ret) {
 			return &symbol{name: "IRef<" + arg.name + ">", fields: map[string]*symbol{"v": {name: "v", typ: arg}}}
 		}

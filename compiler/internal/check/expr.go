@@ -593,12 +593,18 @@ func (c *checker) stringLit(e *syntax.StringLit, want ir.Type) ir.Expr {
 	return out
 }
 
+func (c *checker) implicitField(name string) bool {
+	if c.fn == nil || c.fn.Receiver == nil {
+		return false
+	}
+	st, ok := c.fn.Owner.(*ir.Struct)
+	return ok && st.FieldByName(name) != nil
+}
+
 func (c *checker) ident(e *syntax.Ident) ir.Expr {
 	vi := c.lookup(e.Name)
-	if vi == nil && c.fn != nil && c.fn.Receiver != nil {
-		if st, ok := c.fn.Owner.(*ir.Struct); ok && st.FieldByName(e.Name) != nil {
-			return c.field(&syntax.Selector{Pos: e.Pos, X: &syntax.Ident{Pos: e.Pos, Name: "this"}, Name: e.Name}, true)
-		}
+	if vi == nil && c.implicitField(e.Name) {
+		return c.field(&syntax.Selector{Pos: e.Pos, X: &syntax.Ident{Pos: e.Pos, Name: "this"}, Name: e.Name}, true)
 	}
 	if vi == nil {
 		switch {
@@ -610,7 +616,7 @@ func (c *checker) ident(e *syntax.Ident) ir.Expr {
 			c.errf(e.Pos, "mem no existe; usa import { mem } from \"zr:memory\"")
 		case prelude[e.Name]:
 			c.errf(e.Pos, "%s se usa así: %s.line(…)", e.Name, e.Name)
-		default:
+		case !c.nameHint(e.Pos, e.Name):
 			c.errf(e.Pos, "%s no existe", e.Name)
 		}
 		return bad

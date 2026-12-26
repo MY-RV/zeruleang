@@ -7,12 +7,21 @@ import (
 
 func TestHandleRuntime(t *testing.T) {
 	for _, src := range []string{
-		"main() { r := Ref:new(1) }",
+		"import { Ref } from \"zr:sync\"\n\nmain() { r := Ref:new(1) }",
 		"main() { r := ref 1; s := ref(r) }",
 		"a := 0\nb := 0\nmain() { lock (@a, @b) { a += 1 } }",
 		"main() { i := iref 2; v := vref i }",
-		"leer(p: RefLock<i32>) {}\nmain() {}",
-		"escribir(p: RefLock<&i32>) {}\nmain() {}",
+		`main() {
+  r := ref 1
+  _ := lock r.write as {key, token, release} {
+    r.write.v += 1
+    stdo.line(key.anyPoisoned())
+    _ := lock(r.read, {token}) { stdo.line(r.read.v) }
+    release()
+  }
+}`,
+		"import { RefLock } from \"zr:sync\"\n\nleer(p: RefLock<i32>) {}\nmain() {}",
+		"import { RefLock } from \"zr:sync\"\n\nescribir(p: RefLock<&i32>) {}\nmain() {}",
 	} {
 		out, err := compileSource("main.zr", src, Options{Runtime: "std"})
 		if err != nil {

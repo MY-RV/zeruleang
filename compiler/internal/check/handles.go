@@ -52,9 +52,7 @@ func cloneHandle(x ir.Expr) ir.Expr {
 	return nil
 }
 
-// El tipo pertenece al preludio. Solo la construcción y los permisos
-// necesitan reglas que no tiene un struct ordinario.
-func (c *checker) handleOwner(sel *syntax.Selector) (*ir.Struct, []*syntax.TypeExpr) {
+func (c *checker) handleOwner(call *syntax.Call, sel *syntax.Selector) (*ir.Struct, []*syntax.TypeExpr) {
 	if !sel.Associated || sel.Name != "new" {
 		return nil, nil
 	}
@@ -63,10 +61,13 @@ func (c *checker) handleOwner(sel *syntax.Selector) (*ir.Struct, []*syntax.TypeE
 	if app, ok := x.(*syntax.TypeApply); ok {
 		x, args = app.X, app.Args
 	}
-	name := c.languageName(x)
-	switch name {
-	case "Ref", "IRef", "VRef", "RefLock":
-		return c.namedStruct(name), args
+	if id, ok := unparen(x).(*syntax.Ident); ok {
+		if call.HandleWord {
+			return c.sourcePrelude.lookup(id.Name), args
+		}
+		if st := c.structs[id.Name]; ir.IsHandleType(st) {
+			return st, args
+		}
 	}
 	return nil, nil
 }
@@ -104,11 +105,12 @@ func (c *checker) handleCall(call *syntax.Call, base *ir.Struct, args []*syntax.
 		elem = source
 	} else {
 		arg := call.Args[0]
-		if call.RefWord && c.legacyAutolock(arg) {
+		refWord := call.HandleWord && base.Name == "Ref"
+		if refWord && c.legacyAutolock(arg) {
 			return bad
 		}
 		x = c.expr(arg, elem)
-		if call.RefWord {
+		if refWord {
 			switch ir.HandleName(x.Type()) {
 			case "Ref":
 				return &ir.Clone{X: x}
@@ -143,7 +145,7 @@ func (c *checker) handleCall(call *syntax.Call, base *ir.Struct, args []*syntax.
 			}
 		}
 		name := base.Name + ":new"
-		if call.RefWord {
+		if refWord {
 			name = "ref"
 		}
 		x = c.consume(x, transferPurpose{kind: moveRef, name: name}, arg.ExprPos())

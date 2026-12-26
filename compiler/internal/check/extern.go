@@ -12,7 +12,7 @@ const externPlacement = "Extern:new solo se admite como valor de una constante d
 
 func (c *checker) externNew(e syntax.Expr) (*syntax.Call, []*syntax.TypeExpr) {
 	call, ok := unparen(e).(*syntax.Call)
-	if !ok {
+	if !ok || call.HandleWord {
 		return nil, nil
 	}
 	fun := call.Fun

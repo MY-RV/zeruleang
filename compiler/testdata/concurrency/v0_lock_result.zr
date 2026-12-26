@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 early(key: Ref<i32>): i32 {
   lock(key.read) { return 7 } // WARNING: se ignora un Result
   return 0

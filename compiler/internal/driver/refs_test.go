@@ -118,7 +118,9 @@ func testRefFixtures(t *testing.T, fixtures ...string) {
 }
 
 func TestRefsManualSynchronous(t *testing.T) {
-	code, err := CompileSource("manual.zr", `main() {
+	code, err := CompileSource("manual.zr", `import { Lock } from "zr:sync"
+
+main() {
   t := async {}
   _ := t.wait()
   r := ref 0
@@ -143,7 +145,9 @@ func TestRefsManualSynchronous(t *testing.T) {
 }
 
 func TestRefsSynchronousRescue(t *testing.T) {
-	source := `main() {
+	source := `import { Ref, Lock } from "zr:sync"
+
+main() {
   t := async {}
   t.wait()
   caja := Ref:new(0)

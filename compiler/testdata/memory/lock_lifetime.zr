@@ -1,3 +1,5 @@
+import { Lock } from "zr:sync"
+
 struct Datos { xs: i32[], n: i32 }
 main() {
   d := Datos { xs: [1, 2], n: 3 }

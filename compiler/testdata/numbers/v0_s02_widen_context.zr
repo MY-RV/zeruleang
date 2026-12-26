@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 echo<T>(x: T): T { return x }
 take(n: i64): i64 { return n }
 takeFloat(n: f64): f64 { return n }

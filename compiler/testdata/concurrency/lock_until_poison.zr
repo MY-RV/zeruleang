@@ -1,3 +1,4 @@
+import { Ref, Lock } from "zr:sync"
 import { Time } from "zr:time"
 
 // Quien espera despierta con la escritura, ve la marca y no llega a probar.

@@ -699,11 +699,11 @@ mod zr_rt {
     }
 }
 
-pub(crate) trait ZrStringable { fn __zr_to_text(&self) -> impl ::std::future::Future<Output = String>; }
-impl ZrStringable for i32 {
+pub(crate) trait ZrTextable { fn __zr_to_text(&self) -> impl ::std::future::Future<Output = String>; }
+impl ZrTextable for i32 {
     async fn __zr_to_text(&self) -> String { self.to_string() }
 }
-impl<T: ZrStringable + Sync> ZrStringable for ::std::option::Option<T> {
+impl<T: ZrTextable + Sync> ZrTextable for ::std::option::Option<T> {
     async fn __zr_to_text(&self) -> String { match self { ::std::option::Option::Some(x) => x.__zr_to_text().await, ::std::option::Option::None => String::from("nil") } }
 }
 
@@ -784,7 +784,7 @@ impl Textual for Worker {
     fn __zr_contract_protocol<'fut, 'zr: 'fut>(&'zr self) -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = ::std::result::Result<&'zr str, String>> + 'fut>> { ::std::boxed::Box::pin(async move { ::std::result::Result::Err(Worker::__zr_string(self).await) }) }
 }
 
-impl crate::ZrStringable for Worker {
+impl crate::ZrTextable for Worker {
     async fn __zr_to_text(&self) -> String { self.__zr_string().await }
 }
 
@@ -792,19 +792,19 @@ impl ::std::fmt::Display for Plain {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { write!(f, "{}", self.__zr_string2()) }
 }
 
-impl crate::ZrStringable for Plain {
+impl crate::ZrTextable for Plain {
     async fn __zr_to_text(&self) -> String { self.to_string() }
 }
 
-impl crate::ZrStringable for Caption {
+impl crate::ZrTextable for Caption {
     async fn __zr_to_text(&self) -> String { (self.__zr_string3().await).to_owned() }
 }
 
-async fn describe<T: ::std::clone::Clone + 'static + Send + Sync + crate::ZrStringable>(x: &T) -> String {
+async fn describe<T: ::std::clone::Clone + 'static + Send + Sync + crate::ZrTextable>(x: &T) -> String {
     return format!("({})", ::std::boxed::Box::pin(x.__zr_to_text()).await);
 }
 
-async fn forward<U: ::std::clone::Clone + 'static + Send + Sync + crate::ZrStringable>(x: &U) {
+async fn forward<U: ::std::clone::Clone + 'static + Send + Sync + crate::ZrTextable>(x: &U) {
     println!("{}", ::std::boxed::Box::pin(describe::<U>(x)).await);
     println!("{}", ::std::boxed::Box::pin(x.__zr_to_text()).await);
 }

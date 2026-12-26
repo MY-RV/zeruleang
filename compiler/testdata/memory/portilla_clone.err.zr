@@ -1,3 +1,5 @@
+import { Ref, RefLock } from "zr:sync"
+
 struct Guarda { portilla: RefLock<i32> }
 
 guardar(p: RefLock<i32>): RefLock<i32>[] {

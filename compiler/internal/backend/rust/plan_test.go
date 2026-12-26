@@ -10,7 +10,9 @@ import (
 )
 
 func TestPlanReusable(t *testing.T) {
-	p := checkWithRefs(t, `struct Item { n: i32 }
+	p := checkWithRefs(t, `import { Ref } from "zr:sync"
+
+struct Item { n: i32 }
 struct Holder<T> { value: T }
 struct Other { n: i32 }
 enum Status { Ready }

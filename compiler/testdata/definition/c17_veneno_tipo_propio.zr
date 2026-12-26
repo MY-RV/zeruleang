@@ -1,3 +1,5 @@
+import { Lock, ActiveLock, LockOptions, Lockeable } from "zr:sync"
+
 struct Cuentas: Lockeable {
   a: i32
   b: i32

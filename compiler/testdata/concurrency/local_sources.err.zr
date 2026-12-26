@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 #[sglthrd]
 struct Local { n: i32 }
 read(value: Local): i32 => value.n

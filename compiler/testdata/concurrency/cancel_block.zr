@@ -1,4 +1,4 @@
-import { CancelToken } from "zr:sync"
+import { CancelToken, Lock, ActiveLock, LockOptions } from "zr:sync"
 
 struct Caja { n: i32 }
 pub Caja.[lock](opts: LockOptions): Result<ActiveLock> {

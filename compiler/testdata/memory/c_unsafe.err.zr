@@ -1,3 +1,4 @@
+import { Extern } from "zr:c"
 import { cos } from "c:math"
 
 interface Matematica { pow(x: f64, y: f64): f64 }

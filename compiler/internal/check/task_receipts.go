@@ -287,7 +287,7 @@ func (c *checker) sharedResult(elem ir.Type) ir.Type {
 	if elem == ir.Void {
 		return ir.Void
 	}
-	return ir.Instantiate(c.namedStruct("IRef"), []ir.Type{elem})
+	return ir.Instantiate(c.sourcePrelude.lookup("IRef"), []ir.Type{elem})
 }
 
 // La espera por la vista atiende la tarea sin gastar una entrega. Propaga

@@ -375,10 +375,10 @@ type ArrayType struct {
 func (e *ArrayType) ExprPos() Pos { return e.Pos }
 
 type Call struct {
-	RefWord bool // ref r duplica la manija, Ref:new(r) la guarda.
-	Pos     Pos
-	Fun     Expr
-	Args    []Expr
+	HandleWord bool // ref, iref o vref, independientes de los nombres importados.
+	Pos        Pos
+	Fun        Expr
+	Args       []Expr
 }
 
 type StructLit struct {

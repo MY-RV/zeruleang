@@ -7,7 +7,7 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-// Los límites Stringable y la impresión directa recorren exactamente los
+// Los límites Textable y la impresión directa recorren exactamente los
 // mismos campos. Un protocolo propio corta el recorrido, incluso en ciclos.
 func (c *checker) textFormat(t ir.Type, p syntax.Pos, contract bool) (*ir.TextFormat, string) {
 	format := &ir.TextFormat{}
@@ -35,7 +35,7 @@ func (c *checker) textFormat(t ir.Type, p syntax.Pos, contract bool) (*ir.TextFo
 				c.memberVisible(f.Vis, t, p, "protocolo [text]")
 			}
 			if contract {
-				c.safeProtocol(f, "Stringable", p)
+				c.safeProtocol(f, "Textable", p)
 			} else {
 				c.checkUnsafeCall(f, p)
 			}
@@ -136,7 +136,7 @@ func printArrayView(call *ir.Call) bool {
 		}
 		param := fn.Origin.Params[i]
 		tp, ok := param.Type.(*ir.TypeParam)
-		if ok && tp.Has("Stringable") && param.Mode == "" && arg.Type().Kind() == ir.KArray && genericViewTemporary(arg) {
+		if ok && tp.Has("Textable") && param.Mode == "" && arg.Type().Kind() == ir.KArray && genericViewTemporary(arg) {
 			return true
 		}
 	}

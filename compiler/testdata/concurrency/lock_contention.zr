@@ -1,4 +1,6 @@
 // Muchas tareas de las tres clases sobre la misma caja: el total siempre cuadra.
+import { Ref, RefLock } from "zr:sync"
+
 struct Banco { a: i64, b: i64, movs: i32 }
 
 mover(b: RefLock<&Banco>, n: i64) {

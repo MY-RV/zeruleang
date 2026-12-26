@@ -1,5 +1,5 @@
 import { Time } from "zr:time"
-import { Atomic } from "zr:sync"
+import { Atomic, Ref } from "zr:sync"
 
 #[sglthrd]
 struct Local { n: i32 }

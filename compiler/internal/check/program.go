@@ -17,7 +17,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 
 // editor es nil cuando nadie pide los tipos.
 func checkProgram(files []*syntax.File, preludeFile *syntax.File, editor *editorTypes) (*ir.Program, []syntax.Error) {
-	prog := &ir.Program{Stringable: ir.StringableUses{}, Dispatch: ir.Dispatch{}}
+	prog := &ir.Program{Textable: ir.TextableUses{}, Dispatch: ir.Dispatch{}}
 	if len(files) == 0 {
 		return prog, nil
 	}
@@ -101,7 +101,7 @@ func (p *programCheck) prepare() {
 			p.preludeFile = nil
 			break
 		}
-		if file == p.preludeFile && !reserved["Box"] && !reserved["zr.Box"] {
+		if file == p.preludeFile && !reserved["Box"] {
 			// Usar una manija no requiere las funciones ni el entorno de Box.
 			selected := *file
 			selected.Structs = slices.DeleteFunc(slices.Clone(file.Structs), func(s *syntax.StructDecl) bool { return s.Name == "Box" })
@@ -111,7 +111,7 @@ func (p *programCheck) prepare() {
 		}
 		m := &ir.Module{Path: file.Path, Package: file.Package}
 		p.prog.Modules = append(p.prog.Modules, m)
-		c := p.editor.attach(&checker{file: file, methodReturns: map[*ir.Func][]returnedBorrow{}, taskReturns: taskReturns, module: m, imports: map[string]bool{}, methods: p.methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}})
+		c := p.editor.attach(&checker{file: file, methodReturns: map[*ir.Func][]returnedBorrow{}, taskReturns: taskReturns, module: m, imports: map[string]ir.Declaration{}, methods: p.methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}})
 		if file != p.preludeFile {
 			c.sourcePrelude = p.library
 		}
@@ -134,7 +134,7 @@ func (p *programCheck) prepare() {
 		c.integerList = p.integer
 		c.unionTypes = p.unionTypes
 		c.defaultHelpers = map[defaultHelperKey]*ir.Func{}
-		c.stringableUses = p.prog.Stringable
+		c.textableUses = p.prog.Textable
 		c.protocolUses = p.uses
 		c.aliases = map[string]*groupAlias{}
 		c.aliasActive = map[string]bool{}

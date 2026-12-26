@@ -1,4 +1,6 @@
 // Las llaves y el permiso a mano
+import { Ref, Lock, LockToken } from "zr:sync"
+
 /*
 pub struct ActiveLock {
   pub token!: @LockToken

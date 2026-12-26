@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct State { n: i32; items: i32[] }
 struct Lease { id: i32 }
 Lease.[dispose]() { stdo.line("drop {id}") }

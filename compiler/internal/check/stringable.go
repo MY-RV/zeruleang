@@ -4,7 +4,7 @@ import "github.com/my-rv/zeruleang/internal/ir"
 
 // Una firma por parámetro: dos genéricos con el mismo límite pueden recibir
 // conjuntos distintos de implementaciones de [text].
-func stringableMethod(tp *ir.TypeParam) *ir.Func {
+func textableMethod(tp *ir.TypeParam) *ir.Func {
 	if tp.StringMethod == nil {
 		tp.StringMethod = &ir.Func{
 			Name: "[text]", Owner: tp, Ret: ir.String, Protocol: true,
@@ -14,10 +14,10 @@ func stringableMethod(tp *ir.TypeParam) *ir.Func {
 	return tp.StringMethod
 }
 
-func (c *checker) recordStringable(tp *ir.TypeParam, t ir.Type, format *ir.TextFormat) {
-	method := stringableMethod(tp)
-	if c.stringableUses[method] == nil {
-		c.stringableUses[method] = map[ir.Type]*ir.TextFormat{}
+func (c *checker) recordTextable(tp *ir.TypeParam, t ir.Type, format *ir.TextFormat) {
+	method := textableMethod(tp)
+	if c.textableUses[method] == nil {
+		c.textableUses[method] = map[ir.Type]*ir.TextFormat{}
 	}
-	c.stringableUses[method][t] = format
+	c.textableUses[method][t] = format
 }

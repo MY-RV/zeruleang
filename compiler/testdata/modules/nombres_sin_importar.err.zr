@@ -1,0 +1,24 @@
+import { Ausente } from "zr:sync" // ERROR: Ausente no existe en zr:sync
+
+referencia(r: Ref<i32>) {} // ERROR: tipo desconocido Ref; impórtalo de zr:sync
+inmutable(r: IRef<i32>) {} // ERROR: tipo desconocido IRef; impórtalo de zr:sync
+vista(r: VRef<i32>) {} // ERROR: tipo desconocido VRef; impórtalo de zr:sync
+portilla(r: RefLock<&i32>) {} // ERROR: tipo desconocido RefLock; impórtalo de zr:sync
+candado(l: Lock) {} // ERROR: tipo desconocido Lock; impórtalo de zr:sync
+llave(k: LockKey) {} // ERROR: tipo desconocido LockKey; impórtalo de zr:sync
+permiso(t: @LockToken) {} // ERROR: tipo desconocido LockToken; impórtalo de zr:sync
+activo(a: &ActiveLock) {} // ERROR: tipo desconocido ActiveLock; impórtalo de zr:sync
+opciones(o: LockOptions) {} // ERROR: tipo desconocido LockOptions; impórtalo de zr:sync
+struct Caja: Lockeable {} // ERROR: tipo desconocido Lockeable; impórtalo de zr:sync
+struct Cuentas: MustLock<&i32> {} // ERROR: tipo desconocido MustLock; impórtalo de zr:sync
+interface C {}
+lib! := Extern:new<C>("c") // ERROR: tipo desconocido Extern; impórtalo de zr:c
+antes<T: Stringable>(x: T) {} // ERROR: Stringable ahora se llama Textable
+
+main() {
+  r := ref 1
+  _ := Ref:new(1) // ERROR: tipo desconocido Ref; impórtalo de zr:sync
+  _ := Lock:keys(r.read) // ERROR: tipo desconocido Lock; impórtalo de zr:sync
+  _ := zr.Ref:new(1) // ERROR: importa Ref de zr:sync
+  zr.stdo.line(1) // ERROR: escribe stdo directamente
+}

@@ -102,7 +102,9 @@ func (c *checker) callIdent(e *syntax.Call, f *syntax.Ident, explicit []*syntax.
 				c.errf(f.Pos, "%s no es una función; agrega [call]", f.Name)
 			}
 		} else if c.fn == nil || c.fn.Receiver == nil || !c.conditionalMethodError(c.fn.Owner, f.Name, f.Pos) {
-			c.errf(f.Pos, "la función %s no existe", f.Name)
+			if !c.nameHint(f.Pos, f.Name) {
+				c.errf(f.Pos, "la función %s no existe", f.Name)
+			}
 		}
 	} else if fn == c.entry {
 		c.errf(f.Pos, "main() no se llama: el programa arranca ahí")
@@ -139,16 +141,7 @@ func (c *checker) callAssociated(e *syntax.Call, f *syntax.Selector, explicit []
 		ownerArgs = app.Args
 	}
 	if !ok || (c.namedStruct(id.Name) == nil && c.enums[id.Name] == nil) {
-		if ok && (id.Name == "Atomic" || id.Name == "CancelToken") && !c.userName(id.Name) {
-			c.errf(f.Pos, "tipo desconocido %s; impórtalo de %s", id.Name, syncModule)
-			return c.unresolvedCall(e)
-		}
-		if ok && timeExport(id.Name) != nil && !c.userName(id.Name) {
-			c.errf(f.Pos, "tipo desconocido %s; impórtalo de %s", id.Name, timeModule)
-			return c.unresolvedCall(e)
-		}
-		if ok && id.Name == "Asm" && !c.userName(id.Name) {
-			c.errf(f.Pos, "tipo desconocido Asm; impórtalo de %s", asmModule)
+		if ok && c.nameHint(id.Pos, id.Name) {
 			return c.unresolvedCall(e)
 		}
 		c.errf(f.Pos, "una función asociada se llama Tipo:%s(…)", f.Name)
@@ -172,7 +165,7 @@ func (c *checker) callAssociated(e *syntax.Call, f *syntax.Selector, explicit []
 	}
 	fn := c.method(owner, f.Name, true)
 	if fn == nil {
-		c.errf(f.Pos, "%s no tiene la función asociada %s", id.Name, f.Name)
+		c.errf(f.Pos, "%s no tiene la función asociada %s", owner, f.Name)
 	}
 	return c.callFunction(e, fn, nil, explicit, want)
 }

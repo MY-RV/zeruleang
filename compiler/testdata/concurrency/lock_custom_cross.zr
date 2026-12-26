@@ -1,5 +1,7 @@
 // Las dos tareas piden los mismos candados en orden contrario. El lock que no
 // puede tomar uno suelta los demás y empieza por ese, así que no se traban.
+import { Ref, Lock, LockToken, ActiveLock, LockOptions } from "zr:sync"
+
 struct Banco { saldo: Ref<i32> }
 pub Banco.[lock](opciones: LockOptions): Result<ActiveLock> {
   return Lock:keys(this.saldo.write).lock(opciones)

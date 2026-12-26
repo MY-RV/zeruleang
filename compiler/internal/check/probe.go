@@ -13,7 +13,7 @@ func (c *checker) typeProbe() *checker {
 	p.editor = nil
 	p.errs, p.pending = nil, nil
 	p.protocolUses = nil
-	p.stringableUses = ir.StringableUses{}
+	p.textableUses = ir.TextableUses{}
 	p.methodAmbiguities = maps.Clone(c.methodAmbiguities)
 	p.exprPositions, p.autoCleanups = nil, nil
 	p.st = newFlowState()
@@ -41,21 +41,4 @@ func cleanupProbe(methods map[ir.Type]map[string]*ir.Func, site cleanupSite) *ch
 	p.st = newFlowState()
 	p.cleanupBlock, p.fn = site.block, site.owner
 	return p
-}
-
-// zr.T ignora los nombres locales. Sus diagnósticos sí vuelven al llamador.
-func (c *checker) builtinTypeScope(args map[string]ir.Type) *checker {
-	global := *c
-	global.scope = nil
-	global.imports = nil
-	global.funcs = nil
-	global.constants = nil
-	global.interfaces = nil
-	global.aliases = nil
-	global.enums = nil
-	global.structs = nil
-	global.timeImports = nil
-	global.typeParams = nil
-	global.concreteTypes = args
-	return &global
 }

@@ -1,3 +1,5 @@
+import { LockToken } from "zr:sync"
+
 usar(t: @LockToken) {}
 guardar(t: @LockToken): {token: @LockToken} => ({ token: t }) // ERROR: no se puede devolver el token
 devolver(t: @LockToken): @LockToken {

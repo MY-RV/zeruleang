@@ -5,7 +5,9 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-const syncModule = "zr:sync"
+var lockTypes = map[string]ir.Type{
+	"Lock": ir.LockType, "LockKey": ir.LockKey, "ActiveLock": ir.ActiveLock, "LockOptions": ir.LockOptionsType,
+}
 
 func (c *checker) atomicOwner(x syntax.Expr) *syntax.TypeExpr {
 	var args []*syntax.TypeExpr

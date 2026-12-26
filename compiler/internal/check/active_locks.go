@@ -213,7 +213,7 @@ func (c *checker) releaseActive(call *syntax.Call, x ir.Expr) ir.Expr {
 	}
 	c.capture(v, "&")
 	if v.Param && v.Mode != "&" {
-		c.errf(call.Pos, "release necesita un parámetro &ActiveLock")
+		c.errf(call.Pos, "release necesita un parámetro &ActiveLock de zr:sync")
 	}
 	a, manual := c.st.manual[v]
 	if !manual {

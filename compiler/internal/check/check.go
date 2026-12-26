@@ -74,7 +74,7 @@ type checker struct {
 	taskReturns        map[*ir.Func][]ir.Expr
 	blockTasks         map[ir.Expr][]ir.Expr
 	protocolUses       *protocolUses
-	stringableUses     ir.StringableUses
+	textableUses       ir.TextableUses
 	waitedTaskParams   map[*ir.Func]map[int]bool
 	taskEffectsChanged bool
 	defaultHelpers     map[defaultHelperKey]*ir.Func
@@ -86,8 +86,7 @@ type checker struct {
 	defaultActive      map[syntax.Expr]bool
 	entry              *ir.Func
 	module             *ir.Module
-	imports            map[string]bool
-	timeImports        map[string]*ir.TimeType
+	imports            map[string]ir.Declaration
 	asm                *asmModuleState
 	methods            map[ir.Type]map[string]*ir.Func
 	viewCopies         map[viewCopySite]bool
@@ -144,7 +143,7 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 	}
 	_, primitive := ir.Lookup(name)
 	switch old := c.lookup(name); {
-	case c.imports[name]:
+	case c.imports[name] != nil:
 		c.errf(pos, "%s ya existe: es un import; renómbralo con as", name)
 	case old != nil && old.v.Global != nil:
 		c.errf(pos, "%s ya existe: es una variable del módulo; usa otro nombre", name)

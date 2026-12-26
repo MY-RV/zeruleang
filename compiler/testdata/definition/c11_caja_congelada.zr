@@ -1,4 +1,6 @@
 // Compartir con `ref`
+import { Ref } from "zr:sync"
+
 struct Contador { n: i32 }
 
 struct Config {

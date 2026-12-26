@@ -1,4 +1,4 @@
-import { Atomic } from "zr:sync"
+import { Atomic, IRef, RefLock } from "zr:sync"
 import { Time } from "zr:time"
 
 // Cada tarea tiene una caja y pide las otras dos juntas: hay ciclo.

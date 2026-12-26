@@ -1,8 +1,8 @@
-show<T: Stringable>(...items: T[]) { for item in items { stdo.line(item) } }
+show<T: Textable>(...items: T[]) { for item in items { stdo.line(item) } }
 first<T>(...items: T[]): T { return clone items[0] }
 invoke(output: (...items: i32[]) => void) { output(12, 13) }
 invokeText(output: (...items: text[]) => void) { output("ref-a", "ref-b") }
-genericReference<T: Stringable>(value: T) {
+genericReference<T: Textable>(value: T) {
  output: (...items: T[]) => void = show
  output(value)
 }

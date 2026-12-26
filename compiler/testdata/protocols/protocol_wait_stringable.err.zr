@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Worker {}
 Worker.[text](): text {
   t := async { return 1 }
@@ -5,7 +7,7 @@ Worker.[text](): text {
   return "value"
 }
 
-describe<T: Stringable>(value: T): text => "{value}"
+describe<T: Textable>(value: T): text => "{value}"
 
 main() {
   key := Ref:new(1)
@@ -14,6 +16,6 @@ main() {
   _ := Cleanup {} // ERROR: [dispose] no puede esperar
 }
 
-print<T: Stringable>(x: T) { stdo.line(x) }
+print<T: Textable>(x: T) { stdo.line(x) }
 struct Cleanup {}
 Cleanup.[dispose]() { print(Worker {}) }

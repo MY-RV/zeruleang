@@ -19,7 +19,7 @@ interface LecturaAlta { unsafe({ level: "unstructured" }) leer(): i32 }
 struct Sensor {}
 unsafe({ level: "unstructured" }) Sensor.leer(): i32 { return 7 }
 
-ignorar<T: Stringable>(x: T) {}
+ignorar<T: Textable>(x: T) {}
 leerPorContrato<T: LecturaAlta>(x: T): i32 { return x.leer() } // ERROR: solo se llama dentro de un bloque unsafe
 
 struct Recurso {}
@@ -49,7 +49,7 @@ main() {
   _seguro: LecturaSegura = Sensor {} // ERROR: el contrato necesita un método seguro
   unsafe({ level: "unstructured" }) {
     stdo.line(alto())
-    ignorar(Nombre {}) // ERROR: Stringable
+    ignorar(Nombre {}) // ERROR: Textable
   }
   unsafe {
     stdo.line(bajo())

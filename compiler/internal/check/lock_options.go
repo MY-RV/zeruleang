@@ -131,7 +131,7 @@ func (c *checker) lockOptions(value syntax.Expr) (ir.LockOptions, syntax.Expr, b
 			}
 			if !ir.IsLockToken(x.Type()) {
 				if x.Type() != ir.Invalid {
-					c.errf(f.Pos, "token de lock necesita @LockToken o nil")
+					c.errf(f.Pos, "token de lock necesita @LockToken o nil; importa LockToken de zr:sync")
 				}
 				valid = false
 				continue

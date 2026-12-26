@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Counter { n: i32 }
 main() {
  c := Ref:new(Counter { n: 0 })

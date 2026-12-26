@@ -56,7 +56,9 @@ func parseLibrary(source, path, pkg string, types ...string) (*syntax.File, []sy
 func preludeTypeNames(file *syntax.File) []string {
 	var names []string
 	for _, decl := range file.Structs {
-		names = append(names, decl.Name, "zr."+decl.Name)
+		if stdlib.ModuleOf(decl.Name) == "" {
+			names = append(names, decl.Name)
+		}
 	}
 	return names
 }

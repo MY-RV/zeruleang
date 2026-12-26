@@ -24,28 +24,6 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		}
 		return st
 	}
-	if name, builtin := qualifiedType(te.Name); builtin {
-		copy := *te
-		copy.Name = name
-		// Resolve type arguments in the caller's scope before bypassing short names.
-		args := make([]*syntax.TypeExpr, len(te.Args))
-		concrete := map[string]ir.Type{}
-		for i, arg := range te.Args {
-			key := "__zr_type_arg_" + string(rune('a'+i))
-			if name == "RefLock" || name == "MustLock" {
-				concrete[key] = c.valueTypeArg(arg)
-			} else {
-				concrete[key] = c.resolveType(arg)
-			}
-			args[i] = &syntax.TypeExpr{Pos: arg.Pos, Name: key}
-		}
-		copy.Args = args
-		global := c.builtinTypeScope(concrete)
-		t := global.resolveType(&copy)
-		c.errs = global.errs
-		return t
-	}
-
 	if te.Name == "string" {
 		c.errf(te.Pos, "usa text: string ya no existe")
 		return ir.Invalid
@@ -71,7 +49,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 	}
 	if te.Pointer != nil {
 		var p ir.Type
-		if name, _ := qualifiedType(te.Pointer.Name); name == "LockToken" && len(te.Pointer.Args) == 0 && te.Pointer.Mark == "" {
+		if c.importedName(te.Pointer.Name) == "LockToken" && len(te.Pointer.Args) == 0 && te.Pointer.Mark == "" {
 			p = ir.LockToken
 		} else {
 			p = ir.PointerOf(c.resolveTypeAt(te.Pointer, true))
@@ -176,6 +154,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		return ir.Invalid
 	}
 	var t ir.Type
+	nativeName := c.importedName(te.Name)
 	if te.Elem != nil {
 		elem := c.resolveType(te.Elem)
 		if elem == ir.Invalid {
@@ -197,18 +176,16 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		t = concrete
 	} else if p := c.typeParams[te.Name]; p != nil {
 		t = p
-	} else if te.Name == "Lockeable" || te.Name == "MustLock" {
+	} else if nativeName == "LockToken" {
+		c.errf(te.Pos, "LockToken se usa como @LockToken o @LockToken?")
+		return ir.Invalid
+	} else if nativeName == "Extern" {
+		c.errf(te.Pos, "Extern solo se usa en Extern:new<Interfaz>(…)")
+		return ir.Invalid
+	} else if nativeName == "Lockeable" || nativeName == "MustLock" {
 		t = c.lockContract(te)
-	} else if te.Name == "ActiveLock" || te.Name == "LockOptions" {
-		t = ir.ActiveLock
-		if te.Name == "LockOptions" {
-			t = ir.LockOptionsType
-		}
-	} else if te.Name == "Lock" || te.Name == "LockKey" {
-		t = ir.LockType
-		if te.Name == "LockKey" {
-			t = ir.LockKey
-		}
+	} else if native := lockTypes[nativeName]; native != nil {
+		t = native
 	} else if te.Name == "UTF" {
 		t = ir.UTF
 	} else if te.Name == "Error" {
@@ -251,7 +228,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 			return ir.Invalid
 		}
 		t = ir.IteratorOf(c.resolveType(te.Args[0]), te.Name == "Iterable")
-	} else if native := c.timeImports[te.Name]; native != nil {
+	} else if native, ok := c.imports[te.Name].(*ir.TimeType); ok {
 		t = native
 	} else if en := c.enums[te.Name]; en != nil {
 		c.useAsmEnum(en)
@@ -277,7 +254,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 				return ir.Invalid
 			}
 			if ir.IsHandleType(st) && st.Name != "RefLock" && ir.ContainsExclusive(args[0]) {
-				c.errf(te.Pos, "%s necesita un valor propio; el permiso de escritura se declara en RefLock<&T>", st.Name)
+				c.errf(te.Pos, "%s necesita un valor propio; el permiso de escritura se declara en RefLock<&T> de zr:sync", st.Name)
 				return ir.Invalid
 			}
 			c.checkConstraints(st.TypeParams, args, te.Pos)
@@ -289,7 +266,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		var ok bool
 		t, ok = ir.Lookup(te.Name)
 		if !ok {
-			c.errf(te.Pos, "tipo desconocido %s", te.Name)
+			c.unknownType(te.Pos, te.Name)
 			return ir.Invalid
 		}
 	}
@@ -301,11 +278,11 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		c.errf(te.Pos, "%s es un parámetro de largo; úsalo en T[%s]", te.Name, te.Name)
 		return ir.Invalid
 	}
-	if len(te.Args) > 0 && te.Name != "MustLock" {
+	if len(te.Args) > 0 && nativeName != "MustLock" {
 		switch t.(type) {
 		case *ir.Struct, *ir.Iterator, *ir.Async, *ir.Yield, *ir.Result:
 		default:
-			c.errf(te.Pos, "%s no recibe argumentos de tipo; quita <…>", te.Name)
+			c.errf(te.Pos, "%s no recibe argumentos de tipo; quita <…>", t)
 		}
 	}
 	if te.Optional && t.Kind() == ir.KGroup {

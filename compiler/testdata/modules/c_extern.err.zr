@@ -1,3 +1,5 @@
+import { Extern } from "zr:c"
+
 type Par = { x: i32, y: i32 }
 interface Agrupada { f(p: Par): i32 }
 interface Invalida { puts(s: text): i32 }

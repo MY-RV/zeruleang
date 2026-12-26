@@ -1,3 +1,5 @@
+import { Ref, Lock, LockToken } from "zr:sync"
+
 sumar(r: Ref<i32>, t: @LockToken) {
   _ := lock(r.write, { token: t }) { r.write.v += 4 }
 }

@@ -1,3 +1,4 @@
+import { Lock, ActiveLock, LockOptions } from "zr:sync"
 import { Time } from "zr:time"
 
 struct Dato { n: i32 }

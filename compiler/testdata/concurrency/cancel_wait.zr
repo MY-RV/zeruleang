@@ -1,4 +1,4 @@
-import { Atomic, CancelToken } from "zr:sync"
+import { Atomic, CancelToken, IRef } from "zr:sync"
 import { Time } from "zr:time"
 
 abrir(p: IRef<Atomic<bool>>) {

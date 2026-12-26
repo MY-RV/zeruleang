@@ -90,7 +90,7 @@ func TypeListSupports(members []Type, name string) bool {
 			if !IsBuiltinOrdered(t) {
 				return false
 			}
-		case "Equatable", "Stringable":
+		case "Equatable", "Textable":
 			if !IsPrimitive(t) || IsText(t) && t != String {
 				return false
 			}
@@ -157,6 +157,7 @@ type Interface struct {
 	Base                          *Interface
 	Args                          []Type
 	Instances                     []*Interface
+	Lockeable                     bool // Contrato nativo de zr:sync, aun si el usuario declara otro Lockeable.
 	LockKeys, LockRead, LockWrite bool // implementaciones nativas usadas
 	LockArg                       Type // T en el contrato explícito MustLock<T>
 	ExternOnly                    bool // Solo aporta firmas, sin valores de interfaz en el programa.

@@ -5,9 +5,7 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-const timeModule = "zr:time"
-
-func timeExport(name string) ir.Declaration {
+func timeExport(name string) *ir.TimeType {
 	switch name {
 	case "Time":
 		return ir.Time
@@ -32,7 +30,8 @@ func (c *checker) timeOwner(x syntax.Expr) *ir.TimeType {
 		x = app.X
 	}
 	if id, ok := unparen(x).(*syntax.Ident); ok {
-		return c.timeImports[id.Name]
+		t, _ := c.imports[id.Name].(*ir.TimeType)
+		return t
 	}
 	return nil
 }

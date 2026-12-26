@@ -1,5 +1,7 @@
 // Fibras de un mismo hilo, tareas y un hilo aparte anidan candados siempre
 // en el mismo orden, con escritores en fila: nadie se cuelga ni recibe error.
+import { Ref } from "zr:sync"
+
 sumar(a: Ref<i32>, b: Ref<i32>, veces: i32) {
   for i in 0..veces {
     err := lock a.write {

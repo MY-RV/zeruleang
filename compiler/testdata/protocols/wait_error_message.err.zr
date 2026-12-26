@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Failure: Error {}
 pub Failure.errmsg(): text {
   t := async { return 1 }

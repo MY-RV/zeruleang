@@ -4,6 +4,8 @@
 //   defer => close()
 //   a := async => one()
 //   b := thread => one()
+import { Ref } from "zr:sync"
+
 one(): i32 { return 1 }
 close() {}
 

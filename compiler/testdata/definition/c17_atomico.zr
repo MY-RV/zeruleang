@@ -1,5 +1,5 @@
 // Atómicos
-import { Atomic } from "zr:sync"
+import { Atomic, IRef } from "zr:sync"
 
 cargarDatos() { stdo.line("cargando") }
 

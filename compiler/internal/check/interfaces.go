@@ -66,7 +66,7 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 		}
 		return false
 	}
-	if i.Name == "Lockeable" || i.LockArg != nil {
+	if i.Lockeable || i.LockArg != nil {
 		if st == ir.LockType && i.LockArg == nil {
 			i.LockKeys = true
 			return true

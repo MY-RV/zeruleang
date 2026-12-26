@@ -9,12 +9,12 @@ func FuncOrigin(f *Func) *Func {
 	return f
 }
 
-// StringableUses conserva el formato de cada argumento, incluidas las
+// TextableUses conserva el formato de cada argumento, incluidas las
 // llamadas a protocolos de sus campos y las envolturas opcionales.
-type StringableUses map[*Func]map[Type]*TextFormat
+type TextableUses map[*Func]map[Type]*TextFormat
 
 // Dispatch reúne solo las implementaciones seleccionadas por el revisor.
-// Stringable agrega también los reenvíos entre parámetros de tipo.
+// Textable agrega también los reenvíos entre parámetros de tipo.
 type Dispatch map[*Func]map[*Func]bool
 
 func (d Dispatch) Add(method, impl *Func) {
@@ -29,7 +29,7 @@ func (p *Program) collectDispatch() {
 	if p.Dispatch == nil {
 		p.Dispatch = Dispatch{}
 	}
-	for method, types := range p.Stringable {
+	for method, types := range p.Textable {
 		for _, format := range types {
 			for _, call := range format.Calls {
 				p.Dispatch.Add(method, call.Method)

@@ -17,9 +17,8 @@ func (s *LockExpr) ExprPos() Pos { return s.Pos }
 
 func (ps *parser) callArgument(fun Expr) Expr {
 	if sel, ok := fun.(*Selector); ok && sel.Associated && sel.Name == "keys" {
-		if name, ok := ExprPath(sel.X); ok && (name == "Lock" || name == "zr.Lock") {
-			return ps.readExpr(lockTupleElem)
-		}
+		// El receptor puede ser un alias de Lock. Lo resuelve el revisor.
+		return ps.readExpr(lockTupleElem)
 	}
 	return ps.expr()
 }

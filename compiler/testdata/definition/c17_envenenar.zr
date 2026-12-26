@@ -1,4 +1,6 @@
 // Si un `lock` falla a la mitad
+import { Ref } from "zr:sync"
+
 struct Cuentas { a: i32; b: i32 }
 revisar(c: Cuentas) { raise "saldo rechazado" }
 

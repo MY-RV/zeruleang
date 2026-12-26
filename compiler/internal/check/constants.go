@@ -63,6 +63,16 @@ func (c *checker) topConstantSyntax(e syntax.Expr) bool {
 		return false
 	}
 	switch e := unparen(e).(type) {
+	case *syntax.Call:
+		fun := e.Fun
+		if app, ok := fun.(*syntax.TypeApply); ok {
+			fun = app.X
+		}
+		if sel, ok := fun.(*syntax.Selector); ok && sel.Associated && !e.HandleWord {
+			if id, ok := sel.X.(*syntax.Ident); ok && c.nameHint(id.Pos, id.Name) {
+				return false
+			}
+		}
 	case *syntax.Ident:
 		if c.constants[e.Name] != nil {
 			return true

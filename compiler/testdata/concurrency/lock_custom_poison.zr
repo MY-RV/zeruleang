@@ -1,3 +1,5 @@
+import { Lock, ActiveLock, LockOptions, Lockeable } from "zr:sync"
+
 struct Cuentas: Lockeable { a: i32, b: i32 }
 pub Cuentas.[lock](opts: LockOptions): Result<ActiveLock> {
   return Lock:keys(@this.a, @this.b).lock(opts)

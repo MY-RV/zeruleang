@@ -1,3 +1,5 @@
+import { Ref, IRef, RefLock } from "zr:sync"
+
 struct Puertas<T> { entrada: RefLock<T>; salida: RefLock<&T> }
 
 leer(p: RefLock<i32>): i32 {

@@ -1,3 +1,5 @@
+import { IRef } from "zr:sync"
+
 struct Datos { n: i32, xs: i32[] }
 cambiar(d: &Datos) { d.n += 1 }
 tomar(d: *Datos) {}

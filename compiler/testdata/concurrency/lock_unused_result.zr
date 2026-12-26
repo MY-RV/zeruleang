@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 leer(r: Ref<i32>): Result<i32> => lock r.read { return r.read.v }
 
 main() {

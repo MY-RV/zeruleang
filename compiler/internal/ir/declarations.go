@@ -7,7 +7,7 @@ import (
 
 type Program struct {
 	Dispatch   Dispatch
-	Stringable StringableUses
+	Textable   TextableUses
 	Error      *Interface
 	Interfaces []*Interface
 	Unions     []*Union

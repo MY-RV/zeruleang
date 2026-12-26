@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Dato { n: i32 }
 struct Par<T> { a: T; b: T }
 struct Todo {

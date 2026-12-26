@@ -8,21 +8,21 @@ import (
 )
 
 func TestProbeIsolation(t *testing.T) {
-	param := &ir.TypeParam{Name: "T", Constraints: []ir.Constraint{{Name: "Stringable"}}}
-	box := &ir.Struct{Name: "Caja", TypeParams: []*ir.TypeParam{param}}
+	param := &ir.TypeParam{Name: "T", Constraints: []ir.Constraint{{Name: "Textable"}}}
+	box := &ir.Struct{Name: "Box", TypeParams: []*ir.TypeParam{param}}
 	item := &ir.Enum{Name: "Dato", CloneMethod: &ir.Func{Name: "[clone]"}}
 	asm := newAsmModule()
 	// Un append sobre la misma reserva también cuenta como escritura.
 	errs := []syntax.Error{{Msg: "previo"}, {Msg: "reserva"}}
 	c := &checker{
-		module:         &ir.Module{},
-		errs:           errs[:1],
-		asm:            asm,
-		sourcePrelude:  &sourcePrelude{structs: map[string]*ir.Struct{"Caja": box}},
-		enums:          map[string]*ir.Enum{"Dato": item, "Asm": asm.arch},
-		protocolUses:   &protocolUses{concrete: map[*ir.Func]bool{}, synchronous: map[protocolSite]bool{}},
-		stringableUses: ir.StringableUses{},
-		autoCleanups:   map[cleanupSite]bool{},
+		module:        &ir.Module{},
+		errs:          errs[:1],
+		asm:           asm,
+		sourcePrelude: &sourcePrelude{structs: map[string]*ir.Struct{"Box": box}},
+		enums:         map[string]*ir.Enum{"Dato": item, "Asm": asm.arch},
+		protocolUses:  &protocolUses{concrete: map[*ir.Func]bool{}, synchronous: map[protocolSite]bool{}},
+		textableUses:  ir.TextableUses{},
+		autoCleanups:  map[cleanupSite]bool{},
 	}
 	c.st = newFlowState()
 	v := &ir.Var{}
@@ -30,12 +30,12 @@ func TestProbeIsolation(t *testing.T) {
 	types := c.typeProbe()
 	c.headers = true
 	bounds := c.constraintProbe()
-	te := &syntax.TypeExpr{Name: "Caja", Args: []*syntax.TypeExpr{{Name: "Dato"}}}
+	te := &syntax.TypeExpr{Name: "Box", Args: []*syntax.TypeExpr{{Name: "Dato"}}}
 	for _, p := range []*checker{types, bounds} {
 		p.resolveType(te)
 		p.resolveType(&syntax.TypeExpr{Name: "Asm"})
-		if len(p.errs) != 0 || len(p.stringableUses) != 1 {
-			t.Fatalf("no se comprobó Stringable en la sonda: %v", p.errs)
+		if len(p.errs) != 0 || len(p.textableUses) != 1 {
+			t.Fatalf("no se comprobó Textable en la sonda: %v", p.errs)
 		}
 		p.resolveType(&syntax.TypeExpr{Name: "Desconocido"})
 		if len(p.errs) != 1 {
@@ -60,12 +60,12 @@ func TestProbeIsolation(t *testing.T) {
 	if c.asm.usesArch || c.sourcePrelude.used {
 		t.Error("la sonda marcó declaraciones como usadas")
 	}
-	if len(c.protocolUses.synchronous) != 0 || len(c.protocolUses.concrete) != 0 || len(c.stringableUses) != 0 {
+	if len(c.protocolUses.synchronous) != 0 || len(c.protocolUses.concrete) != 0 || len(c.textableUses) != 0 {
 		t.Error("la sonda registró usos de protocolos en el original")
 	}
 	c.headers = false
 	c.resolveType(te)
-	if len(c.protocolUses.synchronous) != 1 || len(c.stringableUses) != 1 {
-		t.Fatal("fuera de la sonda deben registrarse Clone y Stringable")
+	if len(c.protocolUses.synchronous) != 1 || len(c.textableUses) != 1 {
+		t.Fatal("fuera de la sonda deben registrarse Clone y Textable")
 	}
 }

@@ -29,9 +29,9 @@ Job:new(id: i64, name: text): Job {
   return Job { id, name: clone name, tags: [], priority: Priority.Normal }
 }
 
-find(xs: Job[], name: text): Job?, error? {
+find(xs: Job[], name: text): Job?, Error? {
   for j in xs {
-    if j.name == name { return j, nil }
+    if j.name == name { return clone j, nil }
   }
   return nil, error("no existe: {name}")
 }
@@ -68,6 +68,7 @@ main() {
     stde.line("falló: {err}")
     return
   }
+  if j == nil { return }
   j.retry()
   copia := clone j
   nivel := ratio > 0.5 ? "alto" : "bajo"

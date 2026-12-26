@@ -1,5 +1,7 @@
 // Cuatro productores y cuatro consumidores, con las tres clases de tarea.
 // Cada número tiene que salir de la cola una sola vez.
+import { Ref } from "zr:sync"
+
 struct Cola { items: usize[], cerrada: bool }
 
 poner(c: Ref<Cola>, desde: usize, hasta: usize) {

@@ -1,3 +1,5 @@
+import { IRef, Lock } from "zr:sync"
+
 valores := [5, 6]
 
 indice(): i32 { stdo.line("índice"); return 1 }
@@ -33,7 +35,7 @@ main() {
   _ := lock globales { valores[1] += 2 }
   _ := lock globales { stdo.line(valores[1]) }
   fijo := IRef:new(12)
-  lectura := zr.Lock:keys(fijo.read:{v: dato}) // WARNING: lock sobre IRef.read es innecesario
+  lectura := Lock:keys(fijo.read:{v: dato}) // WARNING: lock sobre IRef.read es innecesario
   _ := lock lectura { stdo.line(dato) }
   stdo.line(lectura.anyPoisoned())
   originales := Lock:keys(r.read:{v: prestado})

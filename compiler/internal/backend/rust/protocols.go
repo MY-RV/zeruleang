@@ -67,12 +67,12 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 					bound += " + crate::" + e.textModule + "::ErasedMut"
 				}
 				bounds = append(bounds, bound)
-			case "Stringable":
+			case "Textable":
 				if e.formatGenerics {
 					continue
 				}
 				if ir.FuncWaits(p.StringMethod) {
-					bounds = append(bounds, "crate::"+e.stringable)
+					bounds = append(bounds, "crate::"+e.textable)
 				} else {
 					bounds = append(bounds, "::std::fmt::Display")
 				}
@@ -90,7 +90,7 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 			}
 		}
 		if e.textTypes[p] && !ir.FuncWaits(p.StringMethod) {
-			bounds = append(bounds, "crate::"+e.stringable)
+			bounds = append(bounds, "crate::"+e.textable)
 		}
 		bounds = append(bounds, e.typeListBounds(p)...)
 		if e.truthTypes[p] {
@@ -416,8 +416,8 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 		end()
 	}
 	if e.textTypes[owner] {
-		impl("crate::" + e.stringable)
-		e.stringableBody(methods["[text]"])
+		impl("crate::" + e.textable)
+		e.textableBody(methods["[text]"])
 		end()
 	}
 	eq, lt := methods["[==]"], methods["[<]"]

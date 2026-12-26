@@ -1,3 +1,5 @@
+import { Ref, RefLock } from "zr:sync"
+
 struct Cuentas { a: i32, b: i32 }
 &Cuentas.depositar(n: i32) { this.b += n }
 

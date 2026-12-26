@@ -1,5 +1,5 @@
 type Datos = (text, i32) | text[] | utf16
-mostrar<T: Stringable>(valor: T) { stdo.line(valor) }
+mostrar<T: Textable>(valor: T) { stdo.line(valor) }
 main() {
   s := "casa"
   numeros := [1, 2, 3]

@@ -1,3 +1,4 @@
+import { Lock } from "zr:sync"
 import { mem } from "zr:memory"
 
 main() {

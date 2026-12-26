@@ -1,3 +1,5 @@
+import { IRef } from "zr:sync"
+
 fachada(t: Async<i32>): Async<i32> => t
 llave(k: IRef<i32>): IRef<i32> => k
 prestar(t: Async<text>): Async<text> => t

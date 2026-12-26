@@ -1,3 +1,5 @@
+import { Ref, IRef } from "zr:sync"
+
 struct Guarda<T> { portilla: T }
 
 entregar<T>(dato: *T): T => dato

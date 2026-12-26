@@ -1,4 +1,6 @@
 // Tus propios candados
+import { RefLock } from "zr:sync"
+
 /*
 pub struct RefLock<T>: MustLock<T> {
   pub v: T

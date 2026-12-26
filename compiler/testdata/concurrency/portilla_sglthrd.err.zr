@@ -1,3 +1,5 @@
+import { Ref, IRef, RefLock } from "zr:sync"
+
 #[sglthrd]
 struct Local { n: i32 }
 struct Guarda<T> { dato: T }

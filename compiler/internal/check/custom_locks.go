@@ -14,7 +14,8 @@ type lockContracts struct {
 
 func (c *checker) lockContract(te *syntax.TypeExpr) ir.Type {
 	var arg ir.Type
-	if te.Name == "MustLock" {
+	name := c.importedName(te.Name)
+	if name == "MustLock" {
 		if len(te.Args) != 1 {
 			c.errf(te.Pos, "MustLock pide un tipo: MustLock<T>")
 			return ir.Invalid
@@ -30,12 +31,12 @@ func (c *checker) lockContract(te *syntax.TypeExpr) ir.Type {
 	var i *ir.Interface
 	if arg == nil {
 		if contracts.lockable == nil {
-			contracts.lockable = &ir.Interface{Name: te.Name, Vis: "pub", Module: m}
+			contracts.lockable = &ir.Interface{Lockeable: true, Name: name, Vis: "pub", Module: m}
 		}
 		i = contracts.lockable
 	} else {
 		if contracts.mustLock == nil {
-			contracts.mustLock = &ir.Interface{Name: te.Name, Vis: "pub", Module: m, Explicit: true}
+			contracts.mustLock = &ir.Interface{Name: name, Vis: "pub", Module: m, Explicit: true}
 		}
 		i = contracts.mustLock.Instantiate([]ir.Type{arg})
 		i.LockArg = arg
@@ -78,7 +79,7 @@ func (c *checker) writableCustom(x ir.Expr, p syntax.Pos) bool {
 		case *ir.FieldRef:
 			if s, ok := a.X.Type().(*ir.Struct); ok {
 				if arg := mustLockArg(s); arg != nil && arg.Kind() != ir.KExclusive {
-					c.errf(p, "MustLock de lectura no permite escribir; declara MustLock<&T>")
+					c.errf(p, "MustLock de lectura no permite escribir; declara MustLock<&T> de zr:sync")
 					return false
 				}
 			}

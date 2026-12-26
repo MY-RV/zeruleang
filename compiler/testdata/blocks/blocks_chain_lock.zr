@@ -1,4 +1,6 @@
 // Bloques § 5: lock también es eslabón de una cadena. § 7: checked es léxico: checked { return f() } no ve adentro de f.
+import { Ref } from "zr:sync"
+
 big(n: i32): i32 { return n * 2 }
 
 main() {

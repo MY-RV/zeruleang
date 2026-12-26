@@ -400,7 +400,7 @@ func (m memMethod) result(receiver, elem ir.Type) ir.Type {
 }
 
 func (c *checker) associatedBuiltin(e *syntax.Call, f *syntax.Selector, explicit []*syntax.TypeExpr, want ir.Type) ir.Expr {
-	if base, args := c.handleOwner(f); base != nil {
+	if base, args := c.handleOwner(e, f); base != nil {
 		if len(explicit) != 0 {
 			c.errf(f.Pos, "el tipo va en la manija; usa %s<T>:new(…)", base.Name)
 			return bad

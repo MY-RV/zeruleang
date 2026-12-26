@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 waited(): i32 { t := async { return 1 }; joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined }
 borrowed(value: text) {
  t := async { return () => value } // ERROR: la arrow escapa

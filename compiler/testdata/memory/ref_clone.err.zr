@@ -1,4 +1,4 @@
-import { Atomic } from "zr:sync"
+import { Atomic, Ref } from "zr:sync"
 
 struct Recurso { id: Atomic<i32> }
 

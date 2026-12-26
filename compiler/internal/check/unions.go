@@ -166,7 +166,7 @@ func (c *checker) promote(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr {
 	}
 	if i, ok := want.(*ir.Interface); ok {
 		t := x.Type()
-		if t.Kind() == ir.KStruct || t.Kind() == ir.KEnum || t.Kind() == ir.KTypeParam || t.Kind() == ir.KInterface || ir.IsPrimitive(t) || t == ir.LockType && i.Name == "Lockeable" {
+		if t.Kind() == ir.KStruct || t.Kind() == ir.KEnum || t.Kind() == ir.KTypeParam || t.Kind() == ir.KInterface || ir.IsPrimitive(t) || t == ir.LockType && i.Lockeable {
 			if c.conforms(t, i, p, true) {
 				return &ir.InterfaceValue{Interface: i, X: x}
 			}

@@ -1,3 +1,5 @@
+import { Lock, ActiveLock, LockOptions, Lockeable, MustLock } from "zr:sync"
+
 struct Lectura: MustLock<i32> { a: i32, b: i32 }
 pub Lectura.[lock](o: LockOptions): Result<ActiveLock> {
   return Lock:keys(@this.a).lock(o)

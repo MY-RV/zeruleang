@@ -131,7 +131,7 @@ func (ps *parser) unary() Expr {
 			name = "VRef"
 		}
 		owner := &Ident{Pos: t.Pos, Name: name}
-		return &Call{RefWord: t.Kind == REF, Pos: t.Pos, Fun: &Selector{Pos: t.Pos, X: owner, Associated: true, Name: "new"}, Args: []Expr{ps.unary()}}
+		return &Call{HandleWord: true, Pos: t.Pos, Fun: &Selector{Pos: t.Pos, X: owner, Associated: true, Name: "new"}, Args: []Expr{ps.unary()}}
 	case CLONE:
 		ps.next()
 		return &CloneExpr{Pos: t.Pos, X: ps.unary()}

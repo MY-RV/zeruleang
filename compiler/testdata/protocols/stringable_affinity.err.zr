@@ -7,7 +7,7 @@ UsesLocal.[text](): text {
   _ := t.wait()
   return "{local.n}"
 }
-describe<T: Stringable>(x: T): text => "{x}"
+describe<T: Textable>(x: T): text => "{x}"
 main() {
   t := async describe(UsesLocal {}) // ERROR: async no puede conservar local durante wait()
   _ := t.wait()

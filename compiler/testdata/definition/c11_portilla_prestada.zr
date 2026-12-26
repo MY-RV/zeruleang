@@ -1,4 +1,6 @@
 // Compartir con `ref`
+import { RefLock } from "zr:sync"
+
 struct Contador { n: i32 }
 
 total(p: RefLock<Contador>): i32 {

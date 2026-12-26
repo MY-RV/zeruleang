@@ -9,6 +9,7 @@ import (
 	"github.com/my-rv/zeruleang/internal/check"
 	"github.com/my-rv/zeruleang/internal/driver"
 	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/stdlib"
 )
 
 // Symbols are tied to declarations, not just names: shadowing and two types with
@@ -23,6 +24,7 @@ type symbol struct {
 	arrayLen              string
 	group                 bool
 	waitOptions           bool
+	associated            bool
 	elems                 []*symbol
 }
 type binding struct {
@@ -47,15 +49,16 @@ func (e *environment) get(name string) *symbol {
 }
 
 type fileIndex struct {
-	ast      *syntax.File
-	src      string
-	tokens   []syntax.Token
-	global   *environment
-	uses     map[int]binding
-	methods  map[*symbol]map[string]*symbol
-	funcs    map[*syntax.FuncDecl]*symbol
-	types    *check.FileTypes
-	embedded bool
+	ast           *syntax.File
+	src           string
+	tokens        []syntax.Token
+	global        *environment
+	uses          map[int]binding
+	methods       map[*symbol]map[string]*symbol
+	funcs         map[*syntax.FuncDecl]*symbol
+	types         *check.FileTypes
+	embedded      bool
+	nativeAliases map[string]string
 }
 type index struct {
 	files      map[string]*fileIndex
@@ -63,9 +66,7 @@ type index struct {
 	arrays     map[*symbol]*symbol
 	primitives map[string]*symbol
 	native     map[*symbol]map[string]*symbol
-	timeTypes  map[string]*symbol
-	atomic     *symbol
-	cancel     *symbol
+	exports    map[string]*symbol
 	checked    map[*check.EditorType]*symbol
 }
 
@@ -74,8 +75,6 @@ func buildIndex(a driver.Analysis) *index {
 	for _, name := range strings.Fields("bool text utf8 utf16 utf32 byte rune i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 Error Async Thread Array Iterator Iterable") {
 		x.primitives[name] = &symbol{name: name, signature: name, fields: map[string]*symbol{}}
 	}
-	x.primitives["Extern"] = &symbol{name: "Extern", signature: "Extern", docs: "Funciones de C declaradas mediante una interfaz."}
-	putMethod(x.native, x.primitives["Extern"], "new", &symbol{name: "new", signature: "Extern:new<I>(lib: text): I", docs: "Solo en constantes de nivel superior. Llamar a C requiere unsafe de nivel unstructured."})
 	x.primitives["byte"] = x.primitives["u8"]
 	x.primitives["text"] = x.primitives["utf8"]
 	err := x.primitives["Error"]
@@ -83,9 +82,7 @@ func buildIndex(a driver.Analysis) *index {
 	putMethod(x.native, err, "errmsg", &symbol{name: "errmsg", signature: "errmsg(): text", ret: x.primitives["text"]})
 	x.integerBuiltins()
 	x.rawTextBuiltins()
-	x.timeTypes = x.timeBuiltins()
-	x.cancel = x.cancelBuiltin()
-	x.atomic = &symbol{name: "Atomic", signature: "Atomic<T>", docs: "Valor atómico de `zr:sync`. Admite bool, Integer y @T. Se mueve y no se clona."}
+	x.moduleBuiltins()
 	files := a.Files
 	if a.Prelude != nil {
 		files = append(slices.Clone(files), a.Prelude)
@@ -95,14 +92,31 @@ func buildIndex(a driver.Analysis) *index {
 		fi := &fileIndex{ast: f, src: a.Sources[f.Path], tokens: a.Tokens[f.Path], global: scope(preludeScope), uses: map[int]binding{}, methods: map[*symbol]map[string]*symbol{}, funcs: map[*syntax.FuncDecl]*symbol{}, types: a.Types[f.Path], embedded: f == a.Prelude}
 		x.files[f.Path] = fi
 		x.byAST[f] = fi
+		for _, imp := range f.Imports {
+			if imp.Extend || !stdlib.NativeModule(imp.Path) {
+				continue
+			}
+			for _, n := range imp.Names {
+				if n.Alias != n.Name && n.Alias != "_" && stdlib.ModuleOf(n.Name) == imp.Path {
+					if fi.nativeAliases == nil {
+						fi.nativeAliases = map[string]string{}
+					}
+					fi.nativeAliases[n.Alias] = n.Name
+				}
+			}
+		}
 		for _, d := range f.Structs {
 			s := fi.declare(d.Pos, d.Name, "struct "+d.Name)
 			fi.global.names[d.Name] = s
-			if fi.embedded {
-				preludeScope.names[d.Name] = s
-				x.primitives[d.Name] = s
-			}
 			x.fields(fi, s, d.Fields)
+			if fi.embedded {
+				if stdlib.ModuleOf(d.Name) != "" {
+					x.handleSymbol(fi, d, s)
+				} else {
+					preludeScope.names[d.Name] = s
+					x.primitives[d.Name] = s
+				}
+			}
 		}
 		for _, d := range f.Enums {
 			s := fi.declare(d.Pos, d.Name, "enum "+d.Name)
@@ -118,13 +132,13 @@ func buildIndex(a driver.Analysis) *index {
 			s := fi.declare(d.Pos, d.Name, "interface "+d.Name)
 			fi.global.names[d.Name] = s
 			for _, m := range d.Methods {
-				v := fi.declare(m.Pos, m.Name, functionSignature(m))
+				v := fi.declare(m.Pos, m.Name, fi.functionSignature(m))
 				s.fields[m.Name] = v
 				fi.funcs[m] = v
 			}
 		}
 		for _, d := range f.Types {
-			fi.global.names[d.Name] = fi.declare(d.Pos, d.Name, "type "+d.Name+" = "+typeText(d.Type))
+			fi.global.names[d.Name] = fi.declare(d.Pos, d.Name, "type "+d.Name+" = "+fi.typeText(d.Type))
 		}
 		for _, d := range f.Constants {
 			fi.global.names[d.Name] = fi.declare(d.Pos, d.Name, d.Name+"!")
@@ -134,7 +148,8 @@ func buildIndex(a driver.Analysis) *index {
 			if d.Receiver != "" {
 				p = fi.methodPos(d)
 			}
-			s := fi.declare(p, d.Name, functionSignature(d))
+			s := fi.declare(p, d.Name, fi.functionSignature(d))
+			s.associated = d.Associated
 			fi.funcs[d] = s
 			if d.Receiver == "" {
 				fi.global.names[d.Name] = s
@@ -147,31 +162,27 @@ func buildIndex(a driver.Analysis) *index {
 			fi := x.byAST[f]
 			for _, imp := range f.Imports {
 				other := x.byAST[imp.Target]
-				standard := imp.Path == "zr:time" || imp.Path == "zr:sync"
-				if imp.Extend || other == nil && !standard {
+				if imp.Extend {
 					continue
 				}
 				for _, n := range imp.Names {
 					var s *symbol
-					if imp.Path == "zr:sync" {
-						if n.Name == "Atomic" {
-							s = x.atomic
-						} else if n.Name == "CancelToken" {
-							s = x.cancel
-						}
-					} else if standard {
-						s = x.timeTypes[n.Name]
-					} else {
+					standard := imp.Path != "" && stdlib.ModuleOf(n.Name) == imp.Path
+					if standard {
+						s = x.exports[n.Name]
+					} else if other != nil {
 						s = other.global.get(n.Name)
 					}
 					if s != nil {
-						// Las cabeceras de la VM pueden no existir en el editor.
-						// Navega al nombre importado en este archivo.
-						if strings.HasPrefix(imp.Path, "c:") {
+						// Sin declaración en zerulean o sin cabeceras de la VM,
+						// navega al nombre importado en este archivo.
+						if standard && s.loc.URI == "" || strings.HasPrefix(imp.Path, "c:") {
 							local := *s
 							local.alias = s
 							local.loc = location{URI: pathURI(f.Path), Range: sourceSpan(fi.src, n.Pos, n.Name)}
-							local.docs = imp.Path
+							if !standard {
+								local.docs = imp.Path
+							}
 							s = &local
 						}
 						if n.Alias != "_" && (!standard || fi.global.names[n.Alias] == nil) {
@@ -365,7 +376,7 @@ func (fi *fileIndex) recordName(p syntax.Pos, name string, s *symbol) {
 }
 func (x *index) fields(fi *fileIndex, s *symbol, fields []*syntax.FieldDecl) {
 	for _, f := range fields {
-		s.fields[f.Name] = fi.declare(f.Pos, f.Name, fieldSignature(f))
+		s.fields[f.Name] = fi.declare(f.Pos, f.Name, fi.fieldSignature(f))
 		if f.Anonymous != nil {
 			v := &symbol{name: s.name + "." + f.Name, fields: map[string]*symbol{}}
 			s.fields[f.Name].typ = v
@@ -426,9 +437,6 @@ func (x *index) namedType(fi *fileIndex, name string, e *environment) *symbol {
 	if strings.HasSuffix(name, "[]") {
 		return x.arrayType(x.namedType(fi, strings.TrimSuffix(name, "[]"), e))
 	}
-	if short, ok := strings.CutPrefix(name, "zr."); ok {
-		return x.primitives[short]
-	}
 	if s := e.get(name); s != nil {
 		return canonical(s)
 	}
@@ -453,16 +461,16 @@ func (x *index) typeSymbol(fi *fileIndex, t *syntax.TypeExpr, e *environment) *s
 		return x.arrayType(elem)
 	}
 	if t.Group {
-		s := &symbol{name: typeText(t), fields: map[string]*symbol{}, group: true}
+		s := &symbol{name: fi.typeText(t), fields: map[string]*symbol{}, group: true}
 		for _, f := range t.Fields {
-			v := fi.declare(f.Pos, f.Name, f.Name+": "+typeText(f.Type))
+			v := fi.declare(f.Pos, f.Name, f.Name+": "+fi.typeText(f.Type))
 			v.typ = x.typeSymbol(fi, f.Type, e)
 			s.fields[f.Name] = v
 		}
 		return s
 	}
 	s := x.namedType(fi, t.Name, e)
-	if s == x.atomic && len(t.Args) == 1 {
+	if s == x.exports["Atomic"] && len(t.Args) == 1 {
 		return x.atomicType(fi, t.Args[0], e)
 	}
 	return s
@@ -528,12 +536,12 @@ func (x *index) function(fi *fileIndex, d *syntax.FuncDecl) {
 	for _, p := range d.Params {
 		x.walkType(fi, p.Type, e)
 		if p.Name != "" {
-			s := fi.declare(p.Pos, p.Name, p.Name+": "+typeText(p.Type))
+			s := fi.declare(p.Pos, p.Name, p.Name+": "+fi.typeText(p.Type))
 			s.typ = x.annotatedType(fi, p.Pos, p.Name, p.Type, e)
 			e.names[p.Name] = s
 		} else if p.Type != nil {
 			for _, field := range p.Type.Fields {
-				s := fi.declare(field.Pos, field.Name, field.Name+": "+typeText(field.Type))
+				s := fi.declare(field.Pos, field.Name, field.Name+": "+fi.typeText(field.Type))
 				s.typ = x.annotatedType(fi, field.Pos, field.Name, field.Type, e)
 				e.names[field.Name] = s
 			}
@@ -548,11 +556,7 @@ func (x *index) walkType(fi *fileIndex, t *syntax.TypeExpr, e *environment) {
 		return
 	}
 	if t.Name != "" {
-		if short, ok := strings.CutPrefix(t.Name, "zr."); ok {
-			fi.recordName(t.Pos, short, x.primitives[short])
-		} else {
-			fi.recordName(t.Pos, t.Name, e.get(t.Name))
-		}
+		fi.recordName(t.Pos, t.Name, e.get(t.Name))
 	}
 	x.walkGeneric(fi, t, e)
 }
@@ -637,7 +641,7 @@ func (x *index) stmt(fi *fileIndex, node syntax.Stmt, e *environment) {
 		}
 		s.signature = n.Name + ": " + symbolType(s.typ)
 		if n.Type != nil {
-			s.signature = n.Name + ": " + typeText(n.Type)
+			s.signature = n.Name + ": " + fi.typeText(n.Type)
 		}
 		e.names[n.Name] = s
 	case *syntax.MultiStmt:
@@ -716,19 +720,17 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 func (x *index) walkExpr(fi *fileIndex, node syntax.Expr, e *environment, checked *symbol) *symbol {
 	infer := checked == nil
 	switch n := node.(type) {
+	case *syntax.TypeExpr:
+		x.walkType(fi, n, e)
+		return x.typeSymbol(fi, n, e)
 	case *syntax.Ident:
 		s := e.get(n.Name)
-		if short, ok := strings.CutPrefix(n.Name, "zr."); ok {
-			s := x.primitives[short]
-			fi.recordName(n.Pos, short, s)
-			return s
-		}
 		fi.record(n.Pos, n.Name, s)
 		if s != nil {
 			return s
 		}
 		s = x.primitives[n.Name]
-		if n.Name == "Extern" || n.Name == "Text" {
+		if n.Name == "Text" {
 			fi.record(n.Pos, n.Name, s)
 		}
 		return s
@@ -760,9 +762,6 @@ func (x *index) walkExpr(fi *fileIndex, node syntax.Expr, e *environment, checke
 		}
 		return x.primitives["text"]
 	case *syntax.Selector:
-		if id, ok := n.X.(*syntax.Ident); ok && id.Name == "zr" {
-			return x.primitives[n.Name]
-		}
 		owner := x.expr(fi, n.X, e)
 		s := x.member(fi, owner, n.Name)
 		if shape := valueType(owner); shape != nil && len(shape.elems) > 0 && s != nil {
@@ -774,8 +773,12 @@ func (x *index) walkExpr(fi *fileIndex, node syntax.Expr, e *environment, checke
 		fi.recordName(n.Pos, n.Name, s)
 		return s
 	case *syntax.Call:
-		f := x.expr(fi, n.Fun, e)
-		if sel, ok := n.Fun.(*syntax.Selector); ok {
+		// Las palabras ref, iref y vref no tienen un selector escrito.
+		var f *symbol
+		if !n.HandleWord {
+			f = x.expr(fi, n.Fun, e)
+		}
+		if sel, ok := n.Fun.(*syntax.Selector); ok && !n.HandleWord {
 			owner := valueType(x.expr(fi, sel.X, e))
 			if method := x.method(fi, owner, sel.Name); method != nil {
 				f = method
@@ -799,7 +802,7 @@ func (x *index) walkExpr(fi *fileIndex, node syntax.Expr, e *environment, checke
 			}
 			return nil
 		}
-		if receipt := x.taskReceipt(n, firstArg); receipt != nil {
+		if receipt := x.taskReceipt(n, f, firstArg); receipt != nil {
 			return receipt
 		}
 		if f != nil {
@@ -816,9 +819,6 @@ func (x *index) walkExpr(fi *fileIndex, node syntax.Expr, e *environment, checke
 		return nil
 	case *syntax.StructLit:
 		s := e.get(n.Name)
-		if short, ok := strings.CutPrefix(n.Name, "zr."); ok {
-			return x.primitives[short]
-		}
 		fi.recordName(n.Pos, n.Name, s)
 		for _, t := range n.TypeArgs {
 			x.walkType(fi, t, e)
@@ -841,10 +841,10 @@ func (x *index) walkExpr(fi *fileIndex, node syntax.Expr, e *environment, checke
 		for _, t := range n.Args {
 			x.walkType(fi, t, e)
 		}
-		if v == x.native[x.primitives["Extern"]]["new"] && len(n.Args) == 1 {
+		if v == x.native[x.exports["Extern"]]["new"] && len(n.Args) == 1 {
 			return &symbol{ret: x.typeSymbol(fi, n.Args[0], e)}
 		}
-		if v == x.atomic && len(n.Args) == 1 {
+		if canonical(v) == x.exports["Atomic"] && len(n.Args) == 1 {
 			return x.atomicType(fi, n.Args[0], e)
 		}
 		return v
@@ -859,7 +859,7 @@ func (x *index) walkExpr(fi *fileIndex, node syntax.Expr, e *environment, checke
 			return x.primitives["bool"]
 		case syntax.SUB:
 			if x.isMoment(valueType(a)) && x.isMoment(valueType(b)) {
-				return x.timeTypes["Time"]
+				return x.exports["Time"]
 			}
 		}
 		return a
@@ -935,7 +935,7 @@ func (x *index) walkExpr(fi *fileIndex, node syntax.Expr, e *environment, checke
 		switch target {
 		case x.primitives["text"], x.primitives["utf16"], x.primitives["utf32"]:
 			return &symbol{elems: []*symbol{
-				{name: typeText(n.Target) + "?", alias: target},
+				{name: fi.typeText(n.Target) + "?", alias: target},
 				x.textErrorOptional(),
 			}}
 		}
@@ -950,7 +950,7 @@ func (x *index) walkExpr(fi *fileIndex, node syntax.Expr, e *environment, checke
 		inner := scope(e)
 		for _, p := range n.Params {
 			x.walkType(fi, p.Type, inner)
-			s := fi.declare(p.Pos, p.Name, p.Name+": "+typeText(p.Type))
+			s := fi.declare(p.Pos, p.Name, p.Name+": "+fi.typeText(p.Type))
 			s.typ = x.annotatedType(fi, p.Pos, p.Name, p.Type, inner)
 			inner.names[p.Name] = s
 		}
@@ -1001,7 +1001,7 @@ func (x *index) walkExpr(fi *fileIndex, node syntax.Expr, e *environment, checke
 }
 
 func (x *index) isMoment(s *symbol) bool {
-	return s == x.timeTypes["Instant"] || s == x.timeTypes["DateTime"]
+	return s == x.exports["Instant"] || s == x.exports["DateTime"]
 }
 
 // Walk child AST values for containers without bindings. Scope-producing nodes
@@ -1079,18 +1079,18 @@ func docComment(src string, p syntax.Pos) string {
 	}
 	return strings.Join(docs, "\n")
 }
-func functionSignature(d *syntax.FuncDecl) string {
+func (fi *fileIndex) functionSignature(d *syntax.FuncDecl) string {
 	sig := d.Name
 	if d.Receiver != "" {
 		sep := "."
 		if d.Associated {
 			sep = ":"
 		}
-		receiver := d.Receiver
+		receiver := fi.languageName(d.Receiver)
 		if d.Name == "[clone]" && len(d.ReceiverArgs) > 0 {
 			var args []string
 			for _, arg := range d.ReceiverArgs {
-				args = append(args, typeText(arg.Type))
+				args = append(args, fi.typeText(arg.Type))
 			}
 			receiver += "<" + strings.Join(args, ", ") + ">"
 		}
@@ -1112,7 +1112,7 @@ func functionSignature(d *syntax.FuncDecl) string {
 	}
 	var ps []string
 	for _, p := range d.Params {
-		v := typeText(p.Type)
+		v := fi.typeText(p.Type)
 		if p.Name != "" {
 			name := p.Name
 			if p.Variadic {
@@ -1127,7 +1127,7 @@ func functionSignature(d *syntax.FuncDecl) string {
 	}
 	sig += "(" + strings.Join(ps, ", ") + ")"
 	if d.Ret != nil {
-		sig += ": " + typeText(d.Ret)
+		sig += ": " + fi.typeText(d.Ret)
 	}
 	if d.UnsafeLevel == syntax.UnsafeUnstructured {
 		return `unsafe({ level: "unstructured" }) ` + sig
@@ -1137,7 +1137,7 @@ func functionSignature(d *syntax.FuncDecl) string {
 	}
 	return sig
 }
-func fieldSignature(f *syntax.FieldDecl) string {
+func (fi *fileIndex) fieldSignature(f *syntax.FieldDecl) string {
 	name := f.Name
 	if f.Fixed {
 		name += "!"
@@ -1145,11 +1145,11 @@ func fieldSignature(f *syntax.FieldDecl) string {
 	if f.Optional {
 		name += "?"
 	}
-	t := typeText(f.Type)
+	t := fi.typeText(f.Type)
 	if f.Anonymous != nil {
 		var fields []string
 		for _, child := range f.Anonymous.Fields {
-			fields = append(fields, fieldSignature(child))
+			fields = append(fields, fi.fieldSignature(child))
 		}
 		t = "{ " + strings.Join(fields, ", ") + " }"
 	}
@@ -1165,38 +1165,38 @@ func arrayLengthText(length syntax.Expr) string {
 	return ""
 }
 
-func typeText(t *syntax.TypeExpr) string {
+func (fi *fileIndex) typeText(t *syntax.TypeExpr) string {
 	if t == nil {
 		return "?"
 	}
-	s := t.Name
+	s := fi.languageName(t.Name)
 	switch {
 	case t.Pointer != nil:
-		s = "@" + typeText(t.Pointer)
+		s = "@" + fi.typeText(t.Pointer)
 	case t.Elem != nil:
-		s = typeText(t.Elem) + "[" + arrayLengthText(t.Len) + "]"
+		s = fi.typeText(t.Elem) + "[" + arrayLengthText(t.Len) + "]"
 	case t.Group:
 		var fs []string
 		for _, f := range t.Fields {
-			fs = append(fs, f.Name+": "+typeText(f.Type))
+			fs = append(fs, f.Name+": "+fi.typeText(f.Type))
 		}
 		s = "{ " + strings.Join(fs, ", ") + " }"
 	case len(t.Union) > 0:
 		var ts []string
 		for _, v := range t.Union {
-			ts = append(ts, typeText(v))
+			ts = append(ts, fi.typeText(v))
 		}
 		s = strings.Join(ts, " | ")
 	case len(t.Elems) > 0:
 		var ts []string
 		for _, v := range t.Elems {
-			ts = append(ts, typeText(v))
+			ts = append(ts, fi.typeText(v))
 		}
 		s = "(" + strings.Join(ts, ", ") + ")"
 	case t.Function:
 		var ps []string
 		for _, p := range t.Params {
-			v := typeText(p.Type)
+			v := fi.typeText(p.Type)
 			if p.Name != "" {
 				name := p.Name
 				if p.Variadic {
@@ -1206,12 +1206,12 @@ func typeText(t *syntax.TypeExpr) string {
 			}
 			ps = append(ps, v)
 		}
-		s = "(" + strings.Join(ps, ", ") + ") => " + typeText(t.Ret)
+		s = "(" + strings.Join(ps, ", ") + ") => " + fi.typeText(t.Ret)
 	}
 	if len(t.Args) > 0 {
 		var args []string
 		for _, a := range t.Args {
-			args = append(args, typeText(a))
+			args = append(args, fi.typeText(a))
 		}
 		s += "<" + strings.Join(args, ", ") + ">"
 	}

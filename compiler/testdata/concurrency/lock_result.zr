@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 primero(r: Ref<i32>): i32 {
   lock r.read { return r.read.v } // WARNING: se ignora un Result
   return 0

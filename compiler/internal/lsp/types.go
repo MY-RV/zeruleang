@@ -91,7 +91,7 @@ func (x *index) checkedType(t *check.EditorType) *symbol {
 	default:
 		if primitive := x.primitives[t.Text]; primitive != nil {
 			s = primitive
-		} else if builtin := x.timeTypes[t.Text]; builtin != nil {
+		} else if builtin := x.exports[t.Text]; builtin != nil {
 			s = builtin
 		}
 	}
@@ -119,11 +119,8 @@ func (x *index) checkedOwner(t *check.EditorType) *symbol {
 		return owner
 	}
 	if t.Path == "" {
-		switch t.Name {
-		case "CancelToken":
-			return x.cancel
-		case "Atomic":
-			return x.atomic
+		if builtin := x.exports[t.Name]; builtin != nil {
+			return builtin
 		}
 		return x.primitives[t.Name]
 	}

@@ -1,4 +1,6 @@
 // Las llaves y el permiso a mano
+import { Ref, Lock } from "zr:sync"
+
 struct Cuentas { a: i32; b: i32 }
 
 revisar(origen: Ref<Cuentas>, destino: Ref<Cuentas>) {

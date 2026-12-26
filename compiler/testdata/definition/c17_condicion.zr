@@ -1,4 +1,5 @@
 // Esperar una condición
+import { Ref } from "zr:sync"
 import { Time } from "zr:time"
 
 struct Pedido { id: i32 }

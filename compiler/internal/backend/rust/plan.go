@@ -72,7 +72,7 @@ type plan struct {
 	printPlans         [2]*printPlan
 	formatGenerics     bool
 	quoteText          string
-	stringable         string
+	textable           string
 	stringify          string
 	checkedClones      map[*ir.Func]*ir.Func
 	checkedDefers      map[*ir.Defer]bool
@@ -127,6 +127,7 @@ type plan struct {
 func planProgram(p *ir.Program, options Options) *plan {
 	e := &plan{
 		program:         p,
+		declNames:       map[ir.Declaration]string{},
 		reserved:        nameAllocator{names: map[string]bool{}},
 		stringType:      "String",
 		vectorType:      "Vec",
@@ -178,9 +179,6 @@ func (e *plan) planNames(p *ir.Program) {
 	}
 	for _, m := range p.Modules {
 		for _, g := range m.Globals {
-			if e.declNames == nil {
-				e.declNames = map[ir.Declaration]string{}
-			}
 			e.declNames[g] = e.reserved.fresh("global")
 		}
 	}
@@ -241,7 +239,10 @@ func (e *plan) planProtocolNames(p *ir.Program) {
 		e.iteratorRuntime = "_" + e.iteratorRuntime
 	}
 	for _, iface := range p.Interfaces {
-		if iface.LockArg != nil {
+		if iface.Lockeable {
+			// El contrato se emite en la raíz y puede coincidir con un tipo local.
+			e.declNames[iface] = e.reserved.generatedName(iface.Name)
+		} else if iface.LockArg != nil {
 			e.declNames[iface] = e.reserved.generatedName("__ZrMustLock")
 		}
 		for _, f := range iface.Methods {

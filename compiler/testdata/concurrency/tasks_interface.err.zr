@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 interface Readable { read(): i32 }
 struct Reader<T> { value: T }
 Reader<T>.read(): i32 {

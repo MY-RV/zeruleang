@@ -161,7 +161,7 @@ func (s *server) handle(req request) (exit bool, err error) {
 	}
 	if req.Method == "initialize" {
 		s.initialized = true
-		return false, s.respond(req, map[string]any{"capabilities": map[string]any{"positionEncoding": "utf-16", "textDocumentSync": map[string]any{"openClose": true, "change": 1, "save": map[string]any{"includeText": true}}, "definitionProvider": true, "hoverProvider": true, "completionProvider": map[string]any{"triggerCharacters": []string{".", "["}}}, "serverInfo": map[string]any{"name": "zerulean", "version": "0.4.0"}}, 0, "")
+		return false, s.respond(req, map[string]any{"capabilities": map[string]any{"positionEncoding": "utf-16", "textDocumentSync": map[string]any{"openClose": true, "change": 1, "save": map[string]any{"includeText": true}}, "definitionProvider": true, "hoverProvider": true, "completionProvider": map[string]any{"triggerCharacters": []string{".", "[", ":"}}}, "serverInfo": map[string]any{"name": "zerulean", "version": "0.4.0"}}, 0, "")
 	}
 	if req.Method == "shutdown" {
 		s.shutdown = true
@@ -239,7 +239,19 @@ func (s *server) handle(req request) (exit bool, err error) {
 			idx = buildIndex(a)
 		}
 		if req.Method == "textDocument/completion" {
-			return false, s.respond(req, idx.cloneCompletion(path, p.Position), 0, "")
+			items := idx.completion(path, p.Position)
+			// Con el punto recién escrito el parser puede haber descartado
+			// el receptor. Completa el selector solo en la copia de consulta.
+			if fi := idx.files[path]; fi != nil && len(items) == 0 {
+				end := byteOffset(fi.src, p.Position)
+				if end > 0 && fi.src[end-1] == '.' && (end == len(fi.src) || !identByte(fi.src[end])) {
+					overlays := s.overlays()
+					overlays[path] = fi.src[:end] + "__zr_member" + fi.src[end:]
+					probe := buildIndex(driver.AnalyzeWithTypes(path, overlays))
+					items = probe.completion(path, p.Position)
+				}
+			}
+			return false, s.respond(req, items, 0, "")
 		}
 		sym, rng, word := idx.lookup(path, p.Position)
 		if req.Method == "textDocument/definition" {

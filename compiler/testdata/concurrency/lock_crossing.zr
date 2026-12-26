@@ -1,4 +1,6 @@
 // Seis tareas toman los mismos candados en orden contrario, con lectores en medio.
+import { Ref } from "zr:sync"
+
 total := 0
 
 mover(a: Ref<i32>, b: Ref<i32>, veces: i32) {

@@ -38,14 +38,21 @@ main() { unsafe({ level: "unstructured" }) { stdo.line(coseno(0.0)) } }`
 
 func TestExternNavigation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "main.zr")
-	src := `interface Sqlite3 { sqlite3_libversion_number(): i32 }
-sqlite3! := Extern:new<Sqlite3>("sqlite3")
+	src := `import { Extern as C } from "zr:c"
+interface Sqlite3 { sqlite3_libversion_number(): i32 }
+sqlite3! := C:new<Sqlite3>("sqlite3")
 main() { unsafe({ level: "unstructured" }) { stdo.line(sqlite3.sqlite3_libversion_number()) } }`
 	c := newConversation(t)
 	c.open(path, src)
+	external := c.at("hover", path, src, "C:new", 0)
+	decl := c.at("definition", path, src, "C:new", 0)
 	hover := c.at("hover", path, src, "sqlite3.sqlite3", 9)
 	def := c.at("definition", path, src, "sqlite3.sqlite3", 9)
 	ms := c.finish()
+	checkDefinition(t, ms, decl, path, src, "Extern as C", "Extern")
+	if got := string(response(t, ms, external)); !strings.Contains(got, "zr:c") {
+		t.Fatal(got)
+	}
 	if got := string(response(t, ms, hover)); !strings.Contains(got, "sqlite3_libversion_number(): i32") {
 		t.Fatal(got)
 	}

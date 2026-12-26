@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Parte { n: i32 }
 struct Datos { a: Parte, b: Parte, xs: i32[] }
 

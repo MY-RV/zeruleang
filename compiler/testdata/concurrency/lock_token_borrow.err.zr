@@ -1,3 +1,5 @@
+import { Ref, LockToken } from "zr:sync"
+
 usar(t: @LockToken) {}
 leer(xs: i32[], t: @LockToken) {}
 antes(t: @LockToken, xs: i32[]) {}

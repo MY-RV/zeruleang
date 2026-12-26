@@ -1,3 +1,5 @@
+import { IRef } from "zr:sync"
+
 struct Datos { nombre: text, valores: i32[] }
 
 leer(i: IRef<Datos>): i32 => i.v.valores[1]

@@ -9,7 +9,8 @@ import (
 
 func TestLockBindings(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "main.zr")
-	src := `usarToken(t: @LockToken) {}
+	src := `import { ActiveLock, LockToken } from "zr:sync"
+usarToken(t: @LockToken) {}
 usarActivo(a: &ActiveLock) {}
 main() {
   r := ref 1

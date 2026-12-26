@@ -289,20 +289,24 @@ func (c *checker) resolveBounds() {
 				continue
 			}
 			for _, bound := range d.Constraints {
-				name, global := qualifiedType(bound.Name)
+				name := bound.Name
 				b := ir.Constraint{Name: name}
 				iface := c.interfaces[name]
 				if name == "Error" {
 					iface = c.errorType
-				} else if global {
-					iface = nil
 				}
-				if iface != nil {
+				if native := c.importedName(name); native == "MustLock" || native == "Lockeable" {
+					b.Name = native
+					b.Interface, _ = c.lockContract(bound).(*ir.Interface)
+					if b.Interface == nil {
+						continue
+					}
+				} else if iface != nil {
 					b.Interface, _ = c.interfaceType(iface, bound).(*ir.Interface)
 					if b.Interface == nil {
 						continue
 					}
-				} else if name == "Integer" || !global && c.aliases[name] != nil {
+				} else if name == "Integer" || c.aliases[name] != nil {
 					b.List = c.resolveTypeList(name)
 					if b.List == nil {
 						c.errf(bound.Pos, "%s no es una lista de tipos; usa type %s = A | B sin literales", bound.Name, name)
@@ -316,7 +320,7 @@ func (c *checker) resolveBounds() {
 					case "Utf":
 						c.errf(bound.Pos, "usa UTF: la interfaz común se escribe en mayúsculas")
 						continue
-					case "UTF", "Ordered", "Equatable", "Stringable":
+					case "UTF", "Ordered", "Equatable", "Textable":
 						if len(bound.Args) > 0 {
 							c.errf(bound.Pos, "%s no recibe tipos", bound.Name)
 						}
@@ -327,6 +331,9 @@ func (c *checker) resolveBounds() {
 							b.Elem = c.resolveType(bound.Args[0])
 						}
 					default:
+						if c.nameHint(bound.Pos, name) {
+							continue
+						}
 						c.errf(bound.Pos, "restricción genérica %s desconocida; declara o importa la interfaz o la lista de tipos", bound.Name)
 					}
 				}
@@ -448,12 +455,12 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 				c.conforms(t, ir.Substitute(b.Interface, sub).(*ir.Interface), p, true)
 				continue
 			}
-			if b.Name == "Stringable" {
+			if b.Name == "Textable" {
 				format, why := c.textFormat(t, p, true)
 				if why != "" {
-					c.errf(p, "%s no cumple Stringable: %s; define un método [text]", t, why)
+					c.errf(p, "%s no cumple Textable: %s; define un método [text]", t, why)
 				} else {
-					c.recordStringable(tp, t, format)
+					c.recordTextable(tp, t, format)
 				}
 				continue
 			}

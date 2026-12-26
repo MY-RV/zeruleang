@@ -172,7 +172,7 @@ func (c *checker) bindKeys(v *ir.Var, x ir.Expr, p syntax.Pos) {
 		v.KeyTargets = source.Var.KeyTargets
 		c.st.viewLoans[v] = c.st.viewLoans[source.Var]
 	default:
-		c.errf(p, "las llaves necesitan destinos conocidos; usa Lock:keys directamente")
+		c.errf(p, "las llaves necesitan destinos conocidos; usa Lock:keys directamente (Lock se importa de zr:sync)")
 	}
 	recordViewOwners(v, c.st.viewLoans[v])
 }

@@ -1,3 +1,5 @@
+import { Ref, LockToken } from "zr:sync"
+
 struct Cuentas { a: i32, b: i32 }
 
 abonar(r: Ref<Cuentas>, t: @LockToken?) {

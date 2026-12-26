@@ -9,13 +9,13 @@ import (
 )
 
 func (c *checker) structLit(e *syntax.StructLit, want ir.Type) ir.Expr {
-	if name, _ := qualifiedType(e.Name); name == "Lock" || name == "LockKey" || name == "ActiveLock" || name == "LockToken" || name == "LockOptions" {
-		c.errf(e.Pos, "%s no se fabrica con un literal; usa Lock:keys o as {key}", name)
+	if name := c.importedName(e.Name); lockTypes[name] != nil || name == "LockToken" {
+		c.errf(e.Pos, "%s no se fabrica con un literal; usa Lock:keys de zr:sync o as {key}", name)
 		return bad
 	}
 	s := c.namedStruct(e.Name)
 	if s == nil {
-		c.errf(e.Pos, "tipo desconocido %s", e.Name)
+		c.unknownType(e.Pos, e.Name)
 		return bad
 	}
 	if len(s.TypeParams) > 0 {
@@ -167,6 +167,9 @@ func (c *checker) placeExpr(e syntax.Expr) ir.Expr {
 func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 	if e.Associated {
 		c.errf(e.Pos, "%s es una función asociada; llámala con (…)", e.Name)
+		return bad
+	}
+	if id, ok := unparen(e.X).(*syntax.Ident); ok && id.Name == "zr" && !c.implicitField(id.Name) && c.nameHint(id.Pos, "zr."+e.Name) {
 		return bad
 	}
 	if g, ok := c.groupBinding(e.X); ok {

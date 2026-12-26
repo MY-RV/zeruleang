@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 elegir<T>(a: T, b: T, primero: bool): T {
   if primero { return a }
   return b

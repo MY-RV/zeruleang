@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 read8(s: text) {
   s.push("x") // ERROR: es una vista
   s.pop() // ERROR: es una vista

@@ -1,4 +1,6 @@
 // Proteger lo compartido
+import { Ref, RefLock } from "zr:sync"
+
 struct Cuentas {
   a: i32
   b: i32

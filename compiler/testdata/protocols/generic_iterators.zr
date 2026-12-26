@@ -8,11 +8,11 @@ struct Count<T> { values: T[], index: usize, end: T }
 }
 struct Items<T> { values: T[], end: T }
 Items<T>.[iterator](): Iterator<T> { return Count<T> { values: clone this.values, index: 0, end: clone end } }
-show<T: Stringable, I: Iterator<T>>(cursor: I) {
+show<T: Textable, I: Iterator<T>>(cursor: I) {
   for x in clone cursor { stdo.write("{x} ") }
   stdo.line()
 }
-showAll<T: Stringable, I: Iterable<T>>(items: I) {
+showAll<T: Textable, I: Iterable<T>>(items: I) {
   for x in items { stdo.write("{x} ") }
   stdo.line()
 }

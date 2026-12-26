@@ -1,4 +1,4 @@
-import { Atomic } from "zr:sync"
+import { Atomic, IRef } from "zr:sync"
 
 park(open: *IRef<Atomic<bool>>) { open.v.waitWhileEq(false) }
 main() {

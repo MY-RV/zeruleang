@@ -12,7 +12,7 @@ Immediate.[text](): text => "texto propio"
 show(e: Error) { stdo.line(e) }
 describe(e: Error): text => "mensaje {e}"
 message<T: Error>(e: T): text => e.errmsg()
-optional<T: Stringable>(e: T) { stdo.line(e) }
+optional<T: Textable>(e: T) { stdo.line(e) }
 fail() { raise Failure { msg: "tarea" } }
 
 main() {

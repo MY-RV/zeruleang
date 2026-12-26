@@ -232,6 +232,10 @@ func (e *editorTypes) snapshot(t ir.Type) *EditorType {
 		out.Elem = e.snapshot(t.Elem)
 	case *ir.Function:
 		out.Elem = e.snapshot(t.Ret)
+	case *ir.Interface:
+		if t.Lockeable || t.LockArg != nil {
+			out.Path = ""
+		}
 	case *ir.Struct:
 		if ir.IsAtomic(t) && len(t.Args) == 1 {
 			out.Elem = e.snapshot(t.Args[0])

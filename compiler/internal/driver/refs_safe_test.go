@@ -20,7 +20,7 @@ func TestRefsUnrelatedGenerics(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mixed := strings.Replace(string(source), "main() {", "main() { unused := Ref:new(0)", 1)
+	mixed := "import { Ref } from \"zr:sync\"\n\n" + strings.Replace(string(source), "main() {", "main() { unused := Ref:new(0)", 1)
 	code, err := CompileSource("mixed.zr", mixed)
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +36,9 @@ func TestRefsUnrelatedGenerics(t *testing.T) {
 	}
 }
 func TestRefsDisposableSiblingBorrows(t *testing.T) {
-	source := `struct Part { n: i32 }
+	source := `import { Ref } from "zr:sync"
+
+struct Part { n: i32 }
 struct Lease { left: Part; right: Part }
 Lease.[dispose]() { stdo.line("drop {left.n} {right.n}") }
 change(a: &Part, b: &Part) { a.n += 1; b.n += 2 }
@@ -53,7 +55,9 @@ main() {
 	}
 }
 func TestRefsDeferTaskCapture(t *testing.T) {
-	source := `main(){
+	source := `import { Ref } from "zr:sync"
+
+main(){
  n := Ref:new(0)
  defer# stdo.line("done")
  t := thread { lock(n.read:{v}) { stdo.line(v) } }

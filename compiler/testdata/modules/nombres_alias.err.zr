@@ -1,0 +1,9 @@
+import { Ref as Compartido, Lock as Candado } from "zr:sync"
+
+leer(r: Compartido<i32>) {}
+main() {
+  texto := ref "texto"
+  leer(texto) // ERROR: esperaba Ref<i32>, llegó Ref<text>
+  _ := Candado:keys() // ERROR: Lock:keys necesita al menos un destino
+  _ := Ref:new(0) // ERROR: tipo desconocido Ref; impórtalo de zr:sync
+}

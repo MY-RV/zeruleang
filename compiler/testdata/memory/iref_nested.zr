@@ -1,3 +1,5 @@
+import { Ref, IRef, RefLock } from "zr:sync"
+
 struct Contador { n: i32 }
 struct Config { nombre: text, visitas: Ref<Contador> }
 struct Perfil { config: IRef<Config> }

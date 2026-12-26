@@ -145,15 +145,19 @@ func TestCBridgeEmission(t *testing.T) {
 	for _, tc := range []struct{ name, src, link, symbol, signature string }{
 		{"sqlite", `import { sqlite3_libversion_number as version } from "c:sqlite3"
 main() { unsafe({ level: "unstructured" }) { stdo.line(version()) } }`, "sqlite3", "sqlite3_libversion_number", "() -> i32"},
-		{"extern", `interface Sqlite3 { sqlite3_libversion_number(): i32 }
+		{"extern", `import { Extern } from "zr:c"
+
+interface Sqlite3 { sqlite3_libversion_number(): i32 }
 sqlite3! := Extern:new<Sqlite3>("sqlite3")
 main() { unsafe({ level: "unstructured" }) { stdo.line(sqlite3.sqlite3_libversion_number()) } }`, "sqlite3", "sqlite3_libversion_number", "() -> i32"},
 		{"libc", `import { strlen } from "c:string"
 main() { cero := 0u8; unsafe({ level: "unstructured" }) { _len := strlen(@cero) } }`, "", "strlen", "(a0: *mut ::std::ffi::c_void) -> usize"},
-		{"layout", `#[layout("c")]
+		{"layout", `import { Extern as C } from "zr:c"
+
+#[layout("c")]
 struct Pair { n: i32; p: @u8? }
 interface API { echo(v: Pair): Pair }
-api! := Extern:new<API>("pair")
+api! := C:new<API>("pair")
 main() { unsafe({ level: "unstructured" }) { _out := api.echo(Pair { n: 1, p: nil }) } }`, "pair", "echo", "(a0: Record0) -> Record0"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

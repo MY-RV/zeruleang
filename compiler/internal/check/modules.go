@@ -5,6 +5,7 @@ import (
 
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/stdlib"
 )
 
 func visibility(vis, fallback string) string {
@@ -156,11 +157,45 @@ func (p *programCheck) registerValues(c *checker) {
 	}
 }
 
+// Un nombre nativo sin declaración en la IR participa en las mismas
+// comprobaciones de visibilidad y colisiones que los demás imports.
+type nativeName string
+
+func (n nativeName) DeclName() string     { return string(n) }
+func (nativeName) DeclModule() *ir.Module { return nil }
+func (nativeName) Visibility() string     { return "pub" }
+
+func (c *checker) importedName(alias string) string {
+	name, _ := c.imports[alias].(nativeName)
+	return string(name)
+}
+
+func (p *programCheck) nativeExport(name string) ir.Declaration {
+	if st := p.library.lookup(name); st != nil {
+		return st
+	}
+	if t := timeExport(name); t != nil {
+		return t
+	}
+	switch name {
+	case "Atomic":
+		return ir.Atomic
+	case "CancelToken":
+		return ir.CancelToken
+	case "Asm":
+		if p.asm == nil {
+			p.asm = newAsmModule()
+		}
+		return p.asm.arch
+	}
+	return nativeName(name)
+}
+
 func (p *programCheck) resolveImports() {
 	for _, file := range p.files {
 		c := p.checkers[file]
 		for _, imp := range file.Imports {
-			standard := imp.Path == timeModule || imp.Path == syncModule || imp.Path == asmModule
+			standard := stdlib.NativeModule(imp.Path)
 			if strings.HasPrefix(imp.Path, "zr:") && !standard && imp.Target == nil {
 				c.errf(imp.Pos, "módulo estándar desconocido %s; revisa el import", imp.Path)
 				continue
@@ -170,17 +205,8 @@ func (p *programCheck) resolveImports() {
 			}
 			for _, name := range imp.Names {
 				d := p.declarations[imp.Target][name.Name]
-				if imp.Path == timeModule {
-					d = timeExport(name.Name)
-				} else if imp.Path == syncModule && name.Name == "Atomic" {
-					d = ir.Atomic
-				} else if imp.Path == syncModule && name.Name == "CancelToken" {
-					d = ir.CancelToken
-				} else if imp.Path == asmModule && name.Name == "Asm" {
-					if p.asm == nil {
-						p.asm = newAsmModule()
-					}
-					d = p.asm.arch
+				if standard && stdlib.ModuleOf(name.Name) == imp.Path {
+					d = p.nativeExport(name.Name)
 				}
 				if d == nil {
 					c.errf(imp.Pos, "%s no existe en %s; revisa el nombre importado", name.Name, imp.Path)
@@ -194,17 +220,21 @@ func (p *programCheck) resolveImports() {
 					c.errf(imp.Pos, "%s es loc y no se puede importar; usa itn o pub", name.Name)
 					continue
 				}
-				if name.Alias == "_" {
-					c.module.Imports = append(c.module.Imports, ir.Import{Name: "_", Decl: d})
+				if name.Alias != "_" {
+					_, primitive := ir.Lookup(name.Alias)
+					if p.declarations[file][name.Alias] != nil || c.imports[name.Alias] != nil || primitive || prelude[name.Alias] || name.Alias == "this" {
+						c.errf(imp.Pos, "%s ya existe en el módulo; renombra el import con as", name.Alias)
+						continue
+					}
+					c.imports[name.Alias] = d
+				}
+				if _, ok := d.(nativeName); ok {
 					continue
 				}
-				_, primitive := ir.Lookup(name.Alias)
-				if p.declarations[file][name.Alias] != nil || c.imports[name.Alias] || primitive || prelude[name.Alias] || name.Alias == "this" {
-					c.errf(imp.Pos, "%s ya existe en el módulo; renombra el import con as", name.Alias)
-					continue
-				}
-				c.imports[name.Alias] = true
 				c.module.Imports = append(c.module.Imports, ir.Import{Name: name.Alias, Decl: d})
+				if name.Alias == "_" {
+					continue
+				}
 				switch d := d.(type) {
 				case *ir.Constant:
 					c.constants[name.Alias] = d
@@ -224,11 +254,6 @@ func (p *programCheck) resolveImports() {
 					}
 				case *ir.Func:
 					c.funcs[name.Alias], c.fpos[name.Alias] = d, name.Pos
-				case *ir.TimeType:
-					if c.timeImports == nil {
-						c.timeImports = map[string]*ir.TimeType{}
-					}
-					c.timeImports[name.Alias] = d
 				}
 			}
 		}

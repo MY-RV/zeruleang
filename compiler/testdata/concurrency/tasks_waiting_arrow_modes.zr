@@ -1,3 +1,5 @@
+import { IRef } from "zr:sync"
+
 call<T>(f: () => T): T => f()
 forward(f: *() => i32): *() => i32 => f
 push(f: &() => i32): i32 => f()

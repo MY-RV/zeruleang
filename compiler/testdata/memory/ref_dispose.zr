@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Lease { name: text; fails: bool }
 Lease.[dispose]() {
   stdo.line("drop {name}")

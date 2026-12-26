@@ -55,7 +55,7 @@ func (e *emitter) typeListBounds(p *ir.TypeParam) []string {
 	for _, capability := range []struct{ name, trait string }{
 		{"Ordered", "::std::cmp::Ord"},
 		{"Equatable", "::std::cmp::PartialEq"},
-		{"Stringable", "::std::fmt::Display"},
+		{"Textable", "::std::fmt::Display"},
 	} {
 		if ir.TypeListSupports(members, capability.name) {
 			bounds = append(bounds, capability.trait)

@@ -84,7 +84,7 @@ func (c *checker) checkTokenArgs(args []ir.Expr, params []*ir.Var, p syntax.Pos)
 			continue
 		}
 		if i < len(params) && (params[i].Generic || params[i].Mode == "&") {
-			c.errf(p, "pasa el token con un parámetro @LockToken o @LockToken?")
+			c.errf(p, "pasa el token con un parámetro @LockToken o @LockToken? de zr:sync")
 			continue
 		}
 		c.checkToken(arg, c.tokenOrigins(arg), nil, p)

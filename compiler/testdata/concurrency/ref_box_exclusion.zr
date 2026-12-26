@@ -1,3 +1,5 @@
+import { Ref } from "zr:sync"
+
 struct Cell { n: i32 }
 struct State { left: Cell; right: Cell }
 

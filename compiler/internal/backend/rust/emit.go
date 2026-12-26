@@ -91,7 +91,7 @@ func emitProgram(pl *plan, source string) Emission {
 	if e.usesLending {
 		e.lendingSupport()
 	}
-	e.stringableSupport()
+	e.textableSupport()
 	e.printSupport()
 	e.truthSupport()
 	if len(p.Modules) == 0 {

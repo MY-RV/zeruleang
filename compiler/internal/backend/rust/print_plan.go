@@ -16,7 +16,7 @@ type printPlan struct {
 }
 
 func (p *plan) planPrinting() {
-	for method, args := range p.program.Stringable {
+	for method, args := range p.program.Textable {
 		for t, f := range args {
 			p.formatGenerics = p.formatGenerics || f.Composite || t.Kind() == ir.KInterface || t.Kind() == ir.KOptional && !ir.FuncWaits(method)
 		}
@@ -25,14 +25,14 @@ func (p *plan) planPrinting() {
 		for _, t := range f.Types {
 			p.formatGenerics = p.formatGenerics || t.Kind() == ir.KTypeParam
 		}
-		p.printPlan(f.Waits()).include(f, p.program.Stringable)
+		p.printPlan(f.Waits()).include(f, p.program.Textable)
 	}
 	if p.formatGenerics {
 		for _, m := range p.printMethods {
-			p.printPlan(ir.FuncWaits(m.Method)).include(&ir.TextFormat{Types: []ir.Type{m.X.Type(), m.Method.Owner}}, p.program.Stringable)
+			p.printPlan(ir.FuncWaits(m.Method)).include(&ir.TextFormat{Types: []ir.Type{m.X.Type(), m.Method.Owner}}, p.program.Textable)
 		}
 	} else {
-		p.planStringable()
+		p.planTextable()
 	}
 	for _, plan := range p.printPlans {
 		if plan == nil {
@@ -66,7 +66,7 @@ func (p *plan) printPlan(wait bool) *printPlan {
 	return p.printPlans[i]
 }
 
-func (p *printPlan) include(f *ir.TextFormat, uses ir.StringableUses) {
+func (p *printPlan) include(f *ir.TextFormat, uses ir.TextableUses) {
 	for _, t := range f.Types {
 		if _, ok := p.types[t]; ok {
 			continue
@@ -98,7 +98,7 @@ func (p *printPlan) include(f *ir.TextFormat, uses ir.StringableUses) {
 		t := call.X.Type()
 		p.types[t] = call.Method
 		// Un parámetro con contrato Error o [text] se despacha por la
-		// interfaz, sin pasar por el límite nominal Stringable.
+		// interfaz, sin pasar por el límite nominal Textable.
 		if t.Kind() == ir.KTypeParam {
 			origin := ir.FuncOrigin(call.Method)
 			if iface, ok := origin.Owner.(*ir.Interface); ok {

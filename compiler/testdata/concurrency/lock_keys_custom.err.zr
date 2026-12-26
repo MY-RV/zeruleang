@@ -1,3 +1,5 @@
+import { Lock, ActiveLock, LockOptions } from "zr:sync"
+
 struct Propio { n: i32 }
 pub Propio.[lock](opts: LockOptions): Result<ActiveLock> {
   return Lock:keys(@this.n).lock(opts)
