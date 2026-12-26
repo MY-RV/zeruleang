@@ -1,6 +1,8 @@
+import { min } from "zr:math"
+
 struct Caja<T> { v: T }
 
-f<T: Integer>(x: T): T => x.min(x)
+f<T: Integer>(x: T): T => min(x, x)
 Caja<T: Integer>.doble(): (T, T) { return f(v), f(v) }
 Caja<T: Ordered>.mayor(o: Caja<T>): T => v > o.v ? v : o.v
 Caja<bool>.estado(): bool => v

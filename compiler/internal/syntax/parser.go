@@ -16,6 +16,7 @@ type parser struct {
 	ternaryMiddle      bool
 	exprMode           exprMode
 	structNames        map[string]bool
+	mathNamespaces     map[string]bool
 }
 
 // bail corta el statement actual tras un error de sintaxis.
@@ -53,10 +54,14 @@ func parseTokens(toks []Token, parts interpolations, errs *[]Error, preludeTypes
 		if t.Kind != IMPORT && t.Kind != EXTEND {
 			continue
 		}
-		for j := i + 1; j < len(toks) && toks[j].Kind != FROM && toks[j].Kind != EOF; j++ {
+		j := i + 1
+		for ; j < len(toks) && toks[j].Kind != FROM && toks[j].Kind != EOF; j++ {
 			if toks[j].Kind == IDENT {
 				ps.structNames[toks[j].Text] = true
 			}
+		}
+		if t.Kind == IMPORT && j+1 < len(toks) && toks[j].Kind == FROM {
+			ps.recordMathNamespace(toks[j+1], toks[i+1:j])
 		}
 	}
 	ps.spans = make(map[Pos]expressionSpan)

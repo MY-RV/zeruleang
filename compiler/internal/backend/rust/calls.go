@@ -516,6 +516,7 @@ func (e *emitter) callResult(x *ir.Call, c ctx, code string, prepared []string, 
 
 func (e *scanState) scanCall(x *ir.Call) {
 	e.recordCall(x.Func)
+	e.scanMathMethod(x.Func)
 	if x.Func.IsNumberMethod() && x.Func.Name == "abs" && ir.IsSigned(x.Func.Owner) {
 		e.usesRuntime = true
 	}

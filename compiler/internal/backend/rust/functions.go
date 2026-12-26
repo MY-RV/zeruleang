@@ -4,6 +4,7 @@ package rust
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -89,10 +90,13 @@ func (e *emitter) module(m *ir.Module) {
 	e.current = m
 	e.aliases = map[ir.Declaration]string{}
 	for _, imp := range m.Imports {
-		if st, ok := imp.Decl.(*ir.Struct); ok && st.RustPath != "" {
+		if st, ok := imp.Decl.(*ir.Struct); ok && (st.RustPath != "" || mathNamespace(st) && !e.usesMathNamespace) {
 			continue
 		}
 		if f, ok := imp.Decl.(*ir.Func); ok {
+			if f.IsMathDeclaration() {
+				continue
+			}
 			switch f.Bridge.(type) {
 			case *adapter.Call, *adapter.CFunction:
 				continue
@@ -128,8 +132,11 @@ func (e *emitter) module(m *ir.Module) {
 	}
 	funcs := append([]*ir.Func(nil), m.Funcs...)
 	funcs = append(funcs, m.Defaults...)
+	funcs = slices.DeleteFunc(funcs, (*ir.Func).IsMathDeclaration)
 	for _, u := range m.Unions {
-		e.union(u)
+		if !mathConstraintUnion(u) {
+			e.union(u)
+		}
 	}
 	for _, i := range m.Interfaces {
 		if ir.IsMemoryInterface(i) {
@@ -149,7 +156,11 @@ func (e *emitter) module(m *ir.Module) {
 		e.line("#[allow(non_upper_case_globals)]")
 		e.line("%sstatic %s: ::zrrt::global::Global<%s%s> = ::zrrt::global::Global::__zr_new(|| %s);", visibility(g.Vis), e.symbolName(g), e.rustType(g.Var.Type, false), key, e.expr(g.Value, owned))
 	}
-	e.declarations(m.Structs, m.Enums, funcs)
+	structs := m.Structs
+	if mathLibrary(m) && !e.usesMathNamespace {
+		structs = slices.DeleteFunc(slices.Clone(structs), mathNamespace)
+	}
+	e.declarations(structs, m.Enums, funcs)
 	e.emitTruthImpls(m)
 	e.printImpls(m)
 }

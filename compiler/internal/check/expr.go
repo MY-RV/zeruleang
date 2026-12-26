@@ -457,6 +457,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.StructLit:
 		return c.structLit(e, want)
 	case *syntax.Selector:
+		if fn := c.mathAssociated(e); fn != nil {
+			return c.mathValue(e, fn, want)
+		}
 		if e.Optional {
 			return c.optionalField(e)
 		}

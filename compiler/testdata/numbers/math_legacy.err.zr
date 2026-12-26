@@ -1,0 +1,10 @@
+main() {
+  stdo.line(2.sin()) // ERROR: i32 no tiene el método sin; impórtalo: import { sin } from "zr:math" y escribe sin(x)
+  stdo.line(9.sqrt()) // ERROR: i32 no tiene el método sqrt; impórtalo: import { sqrt } from "zr:math" y escribe sqrt(x)
+  stdo.line(2.0.round()) // ERROR: f64 no tiene el método round; impórtalo: import { round } from "zr:math" y escribe round(x)
+  stdo.line(2.0.trunc()) // ERROR: f64 no tiene el método trunc; impórtalo: import { trunc } from "zr:math" y escribe trunc(x)
+  stdo.line(2.abs()) // ERROR: i32 no tiene el método abs; impórtalo: import { abs } from "zr:math" y escribe abs(x)
+  stdo.line(2.min(3)) // ERROR: i32 no tiene el método min; impórtalo: import { min } from "zr:math"
+  stdo.line(2.max(3)) // ERROR: i32 no tiene el método max; impórtalo: import { max } from "zr:math"
+  stdo.line(sqrt(9)) // ERROR: la función sqrt no existe
+}

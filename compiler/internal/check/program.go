@@ -235,7 +235,7 @@ func (p *programCheck) checkBodies(headerErrs map[*checker][]syntax.Error) bool 
 		c.taskPositions = map[ir.Expr]syntax.Pos{}
 		c.autoCleanups = map[cleanupSite]bool{}
 		for _, fn := range c.module.Funcs {
-			if fn.Bridge != nil {
+			if fn.Bridge != nil || fn.IsMathDeclaration() {
 				continue
 			}
 			c.funcBody(fn, p.funcDecls[fn])

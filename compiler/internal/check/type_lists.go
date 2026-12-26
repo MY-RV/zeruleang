@@ -12,16 +12,16 @@ func (c *checker) typeListMethod(tp *ir.TypeParam, name string) *ir.Func {
 		if list == nil {
 			continue
 		}
-		if signature := c.commonListSignature(list, name); signature != nil {
+		if signature := c.commonListSignature(list, name, false); signature != nil {
 			return c.specialize(signature, map[*ir.TypeParam]ir.Type{signature.Owner.(*ir.TypeParam): tp})
 		}
 	}
 	return nil
 }
 
-func (c *checker) commonListSignature(list *ir.TypeList, name string) *ir.Func {
+func (c *checker) commonListSignature(list *ir.TypeList, name string, math bool) *ir.Func {
 	self := &ir.TypeParam{Name: "Self"}
-	method := &ir.TypeListMethod{}
+	method := &ir.TypeListMethod{Numeric: math}
 	for _, member := range list.Members {
 		base := member
 		if st, ok := member.(*ir.Struct); ok && st.Base != nil {
@@ -29,7 +29,10 @@ func (c *checker) commonListSignature(list *ir.TypeList, name string) *ir.Func {
 		}
 		fn := c.methods[base][name]
 		family, builtin := lookupBuiltinMethod(member, name)
-		if family == builtinNumber {
+		bits := !math && family == builtinNumber
+		if math {
+			fn = mathImplementation(member, name)
+		} else if bits {
 			fn = builtin.numberSignature(member, name)
 		} else if fn != nil && member != base {
 			if fn.ConditionalReceiver {
@@ -44,18 +47,24 @@ func (c *checker) commonListSignature(list *ir.TypeList, name string) *ir.Func {
 			len(fn.TypeParams) != 0 {
 			return nil
 		}
-		// El u32 de countOnes y de las rotaciones sigue siendo u32
-		// aunque coincida con el receptor de esta implementación.
+		// El u32 de countOnes, de las rotaciones y del exponente de pow sigue
+		// siendo u32, aunque coincida con el receptor de esta implementación.
 		signature, receiver := fn, member
-		if family == builtinNumber {
+		if bits {
 			signature, receiver = builtin.numberSignature(self, name), self
 		}
 		ret := listMethodType(signature.Ret, receiver, self)
+		paramType := func(t ir.Type) ir.Type {
+			if math && name == "pow" && ir.IsInt(member) {
+				return t
+			}
+			return listMethodType(t, receiver, self)
+		}
 		if method.Signature == nil {
 			method.Signature = &ir.Func{ListMethod: true, Name: name, Owner: self, Ret: ret, Vis: "pub",
 				Receiver: &ir.Var{Name: "this", Type: self, Mode: fn.Receiver.Mode, Param: true, Generic: true}}
 			for _, p := range signature.Params {
-				t := listMethodType(p.Type, receiver, self)
+				t := paramType(p.Type)
 				method.Signature.Params = append(method.Signature.Params, &ir.Var{Name: p.Name, Type: t, Mode: p.Mode, Param: true, Generic: t == self})
 			}
 		}
@@ -64,8 +73,7 @@ func (c *checker) commonListSignature(list *ir.TypeList, name string) *ir.Func {
 			return nil
 		}
 		for i, p := range signature.Params {
-			t := listMethodType(p.Type, receiver, self)
-			if p.Variadic || !listMethodParameter(p.Type) || sig.Params[i].Mode != p.Mode || sig.Params[i].Type != t {
+			if p.Variadic || !listMethodParameter(p.Type) || sig.Params[i].Mode != p.Mode || sig.Params[i].Type != paramType(p.Type) {
 				return nil
 			}
 		}
@@ -76,7 +84,7 @@ func (c *checker) commonListSignature(list *ir.TypeList, name string) *ir.Func {
 		method.Implementations = append(method.Implementations, fn)
 	}
 	for _, previous := range list.Methods {
-		if previous.Signature.Name == name {
+		if previous.Signature.Name == name && previous.Numeric == math {
 			previous.Signature.CursorBorrow = method.Signature.CursorBorrow
 			return previous.Signature
 		}

@@ -209,6 +209,11 @@ func buildIndex(a driver.Analysis) *index {
 			s := fi.funcs[d]
 			s.ret = x.returnType(fi, d)
 			if d.Receiver != "" {
+				if f.Path == mathSourcePath && d.Receiver == "Math" {
+					if free := fi.global.get(d.Name); free != nil {
+						s.docs = free.docs
+					}
+				}
 				owner := x.namedType(fi, d.Receiver, fi.global)
 				if owner != nil {
 					if d.Name == "[[]]" && d.ReceiverMark == "&" && fi.methods[owner][d.Name] != nil {

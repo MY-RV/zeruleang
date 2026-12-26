@@ -16,37 +16,37 @@ pub(crate) enum __zr_union_2 {
 }
 
 pub(crate) trait ZrTypeListInteger: Sized {
-    fn __zr_list_min(&self, other: &Self) -> Self;
+    fn __zr_list_min(&self, b: &Self) -> Self;
 }
 impl ZrTypeListInteger for i8 {
-    fn __zr_list_min(&self, other: &Self) -> Self { <::std::primitive::i8 as ::std::cmp::Ord>::min(*self, *other) }
+    fn __zr_list_min(&self, b: &Self) -> Self { <::std::primitive::i8 as ::std::cmp::Ord>::min(*self, *b) }
 }
 impl ZrTypeListInteger for i16 {
-    fn __zr_list_min(&self, other: &Self) -> Self { <::std::primitive::i16 as ::std::cmp::Ord>::min(*self, *other) }
+    fn __zr_list_min(&self, b: &Self) -> Self { <::std::primitive::i16 as ::std::cmp::Ord>::min(*self, *b) }
 }
 impl ZrTypeListInteger for i32 {
-    fn __zr_list_min(&self, other: &Self) -> Self { <::std::primitive::i32 as ::std::cmp::Ord>::min(*self, *other) }
+    fn __zr_list_min(&self, b: &Self) -> Self { <::std::primitive::i32 as ::std::cmp::Ord>::min(*self, *b) }
 }
 impl ZrTypeListInteger for i64 {
-    fn __zr_list_min(&self, other: &Self) -> Self { <::std::primitive::i64 as ::std::cmp::Ord>::min(*self, *other) }
+    fn __zr_list_min(&self, b: &Self) -> Self { <::std::primitive::i64 as ::std::cmp::Ord>::min(*self, *b) }
 }
 impl ZrTypeListInteger for isize {
-    fn __zr_list_min(&self, other: &Self) -> Self { <::std::primitive::isize as ::std::cmp::Ord>::min(*self, *other) }
+    fn __zr_list_min(&self, b: &Self) -> Self { <::std::primitive::isize as ::std::cmp::Ord>::min(*self, *b) }
 }
 impl ZrTypeListInteger for u8 {
-    fn __zr_list_min(&self, other: &Self) -> Self { <::std::primitive::u8 as ::std::cmp::Ord>::min(*self, *other) }
+    fn __zr_list_min(&self, b: &Self) -> Self { <::std::primitive::u8 as ::std::cmp::Ord>::min(*self, *b) }
 }
 impl ZrTypeListInteger for u16 {
-    fn __zr_list_min(&self, other: &Self) -> Self { <::std::primitive::u16 as ::std::cmp::Ord>::min(*self, *other) }
+    fn __zr_list_min(&self, b: &Self) -> Self { <::std::primitive::u16 as ::std::cmp::Ord>::min(*self, *b) }
 }
 impl ZrTypeListInteger for u32 {
-    fn __zr_list_min(&self, other: &Self) -> Self { <::std::primitive::u32 as ::std::cmp::Ord>::min(*self, *other) }
+    fn __zr_list_min(&self, b: &Self) -> Self { <::std::primitive::u32 as ::std::cmp::Ord>::min(*self, *b) }
 }
 impl ZrTypeListInteger for u64 {
-    fn __zr_list_min(&self, other: &Self) -> Self { <::std::primitive::u64 as ::std::cmp::Ord>::min(*self, *other) }
+    fn __zr_list_min(&self, b: &Self) -> Self { <::std::primitive::u64 as ::std::cmp::Ord>::min(*self, *b) }
 }
 impl ZrTypeListInteger for usize {
-    fn __zr_list_min(&self, other: &Self) -> Self { <::std::primitive::usize as ::std::cmp::Ord>::min(*self, *other) }
+    fn __zr_list_min(&self, b: &Self) -> Self { <::std::primitive::usize as ::std::cmp::Ord>::min(*self, *b) }
 }
 
 pub(crate) trait ZrTypeListParidad: Sized {
@@ -134,4 +134,7 @@ fn main() {
     let corto: Caja<u8> = Caja::<u8> { v: 6u8 };
     let (c, d) = duplicar::<u8>(&corto);
     println!("{}/{}", c, d);
+}
+
+mod zr_math {
 }

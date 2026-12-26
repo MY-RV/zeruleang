@@ -22,7 +22,10 @@ func TestCheckedProfiles(t *testing.T) {
 		{"shiftLeft", "u8", "n := 8; return 5u8 << n", "corrimiento de 8 bits en un u8", "5"},
 		{"shiftRightAssign", "i8", "n := -1i64; x := -5i8; x >>= n; return x", "corrimiento de -1 bits en un i8", "-1"},
 		{"negative", "i8", "n := -128i8; return -n", overflow, "-128"},
-		{"absolute", "i8", "n := -128i8; return n.abs()", overflow, "-128"},
+		{"absolute", "i8", "n := -128i8; return abs(n)", overflow, "-128"},
+		{"power", "i8", "n := 100i8; return pow(n, 2)", overflow, ""},
+		{"root", "i8", "n := -1i8; return sqrt(n)", "raíz cuadrada de un entero negativo", ""},
+		{"bounds", "i8", "lo := 2i8; hi := 0i8; return clamp(1, lo, hi)", "clamp(): el mínimo es mayor que el máximo", ""},
 		{"sum", "i32", "n := 0; xs := [2147483647, 1]; for x in xs { n += x }; return n", overflow, "-2147483648"},
 		{"field", "i8", "v := Counter { n: -128i8 }; v.n -= 1; return v.n", overflow, "127"},
 		{"element", "i8", "xs := [100i8]; xs[0] *= 2; return xs[0]", overflow, "-56"},
@@ -45,12 +48,13 @@ func TestCheckedProfiles(t *testing.T) {
 	}
 	var source, main strings.Builder
 	source.WriteString(`import { Time, Instant, DateTime } from "zr:time"
+import { abs, pow, sqrt, clamp } from "zr:math"
 struct Counter { n: i8 }
 sink(x: i8) {}
 interface Measure { value(): i8 }
 Counter.value(): i8 => this.n * 2
 double(n: i8): i8 => n * 2
-absoluteGeneric<T: Integer>(n: T): T => n.abs()
+absoluteGeneric<T: Integer>(n: T): T => abs(n)
 
 indirect(m: Measure) {
   f := (n: i8): i8 => n * 2

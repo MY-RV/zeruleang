@@ -28,14 +28,13 @@ const (
 type builtinType func(ir.Type) ir.Type
 
 type builtinMethod struct {
-	result            builtinType
-	rawResult         builtinType
-	params            []builtinType
-	variadic          builtinType
-	mode              string
-	view              bool
-	applicable        func(ir.Type) bool
-	checkedArithmetic func(ir.Type) bool
+	result     builtinType
+	rawResult  builtinType
+	params     []builtinType
+	variadic   builtinType
+	mode       string
+	view       bool
+	applicable func(ir.Type) bool
 }
 
 var (
@@ -54,11 +53,6 @@ var builtinMethods = map[builtinFamily]map[string]builtinMethod{
 		"trailingZeros": {result: builtinU32, applicable: ir.IsInt},
 		"rotateLeft":    {result: builtinSelf, params: []builtinType{builtinU32}, applicable: ir.IsInt},
 		"rotateRight":   {result: builtinSelf, params: []builtinType{builtinU32}, applicable: ir.IsInt},
-		"trunc":         {result: builtinSelf, applicable: ir.IsFloat},
-		"round":         {result: builtinSelf, applicable: ir.IsFloat},
-		"abs":           {result: builtinSelf, checkedArithmetic: ir.IsSigned},
-		"min":           {result: builtinSelf, params: []builtinType{builtinSelf}},
-		"max":           {result: builtinSelf, params: []builtinType{builtinSelf}},
 	},
 	builtinArray: {
 		"len":         {result: builtinUsize},

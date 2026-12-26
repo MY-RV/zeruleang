@@ -1,0 +1,16 @@
+import { pow, sqrt, sign, clamp } from "zr:math"
+
+measure<T: Integer>(n: T, low: T, high: T): (T, T, T, T) {
+  return pow(n, 2), sqrt(n), sign(n), clamp(n, low, high)
+}
+
+main() {
+  stdo.line("{pow(-2i8, 3)} {pow(2u8, 3)} {pow(0u8, 0)}")
+  stdo.line("{sqrt(80i64)} {sqrt(0u8)} {sqrt(340282366920938463463374607431768211455u128)}")
+  stdo.line("{sign(-7i32)} {sign(0i32)} {sign(7i32)} {sign(0u32)} {sign(7u32)}")
+  stdo.line("{clamp(-7i32, -3, 5)} {clamp(7u32, 1, 5)} {clamp(4u32, 4, 4)}")
+  sPow, sRoot, sSign, sClamp := measure(5i8, 8i8, 10i8)
+  uPow, uRoot, uSign, uClamp := measure(12u16, 8u16, 10u16)
+  stdo.line("{sPow} {sRoot} {sSign} {sClamp}")
+  stdo.line("{uPow} {uRoot} {uSign} {uClamp}")
+}

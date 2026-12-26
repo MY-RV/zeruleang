@@ -1,0 +1,51 @@
+import {
+  sqrt, cbrt, pow, exp, ln, log2, log10, log,
+  sin, cos, tan, asin, acos, atan, atan2, sinh, cosh, tanh,
+  hypot, floor, ceil, round, sign, clamp, toRadians, toDegrees,
+  isNaN, isInfinite, isFinite
+} from "zr:math"
+
+main() {
+  stdo.line("{sqrt(9.0f32)} {sqrt(9.0f64)}")
+  stdo.line("{round(cbrt(-8.0f32))} {round(cbrt(-8.0f64))}")
+  x := 2.0f32
+  y := 2.0f64
+  stdo.line("{pow(x, 3)} {pow(y, 3)} {pow(9.0f32, 0.5f32)} {pow(9.0f64, 0.5f64)}")
+  stdo.line("{round(exp(1.0f32))} {round(exp(1.0f64))}")
+  stdo.line("{round(ln(54.59815f32))} {round(ln(54.59815f64))}")
+  stdo.line("{log2(8.0f32)} {log2(8.0f64)} {log10(100.0f32)} {log10(100.0f64)}")
+  stdo.line("{round(log(81.0f32, 3.0f32))} {round(log(81.0f64, 3.0f64))}")
+
+  stdo.line("{round(sin(1.5707963f32))} {round(sin(1.5707963f64))}")
+  stdo.line("{round(cos(3.1415927f32))} {round(cos(3.1415927f64))}")
+  stdo.line("{round(tan(0.7853982f32))} {round(tan(0.7853982f64))}")
+  stdo.line("{round(toDegrees(asin(1.0f32)))} {round(toDegrees(asin(1.0f64)))}")
+  stdo.line("{round(toDegrees(acos(-1.0f32)))} {round(toDegrees(acos(-1.0f64)))}")
+  stdo.line("{round(toDegrees(atan(1.0f32)))} {round(toDegrees(atan(1.0f64)))}")
+  stdo.line("{round(toDegrees(atan2(1.0f32, -1.0f32)))} {round(toDegrees(atan2(1.0f64, -1.0f64)))}")
+  stdo.line("{round(sinh(1.0f32))} {round(sinh(1.0f64))}")
+  stdo.line("{round(cosh(2.0f32))} {round(cosh(2.0f64))}")
+  stdo.line("{round(tanh(1.0f32) * 10)} {round(tanh(1.0f64) * 10)}")
+  stdo.line("{hypot(3.0f32, 4.0f32)} {hypot(3.0f64, 4.0f64)}")
+  stdo.line("{round(toRadians(60.0f32) * 100)} {round(toRadians(60.0f64) * 100)}")
+
+  stdo.line("{floor(-1.25f32)} {floor(-1.25f64)} {ceil(-1.25f32)} {ceil(-1.25f64)}")
+  stdo.line("{sign(x)} {sign(y)} {sign(-x)} {sign(-y)} {sign(0.0f32)} {sign(0.0f64)}")
+  stdo.line("{sign(-0.0f32) == 0.0f32} {sign(-0.0f64) == 0.0f64}")
+  stdo.line("{clamp(0.5f32, 1.0f32, 3.0f32)} {clamp(0.5f64, 1.0f64, 3.0f64)}")
+  stdo.line("{clamp(x, 1.0f32, 3.0f32)} {clamp(y, 1.0f64, 3.0f64)}")
+  stdo.line("{clamp(4.5f32, 1.0f32, 3.0f32)} {clamp(4.5f64, 1.0f64, 3.0f64)}")
+
+  zero32 := 0.0f32
+  zero64 := 0.0f64
+  nan32 := zero32 / zero32
+  nan64 := zero64 / zero64
+  inf32 := 1.0f32 / zero32
+  inf64 := -1.0f64 / zero64
+  stdo.line("{isNaN(nan32)} {isNaN(nan64)} {isNaN(sign(nan32))} {isNaN(sign(nan64))}")
+  stdo.line("{isInfinite(inf32)} {isInfinite(inf64)} {isInfinite(nan32)} {isInfinite(nan64)}")
+  stdo.line("{isFinite(x)} {isFinite(y)} {isFinite(inf32)} {isFinite(inf64)} {isFinite(nan32)} {isFinite(nan64)}")
+  stdo.line("{isNaN(clamp(nan32, 1.0f32, 3.0f32))} {isNaN(clamp(nan64, 1.0f64, 3.0f64))}")
+  stdo.line("{clamp(x, nan32, 1.5f32)} {clamp(y, nan64, 1.5f64)}")
+  stdo.line("{clamp(x, 2.5f32, nan32)} {clamp(y, 2.5f64, nan64)}")
+}

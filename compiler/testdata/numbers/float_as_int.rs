@@ -164,3 +164,6 @@ fn zr_main() {
         println!("{} {} {}", (wideUnsigned).unwrap(), (wideSigned).unwrap(), (wideTo32).unwrap());
     }
 }
+
+mod zr_math {
+}

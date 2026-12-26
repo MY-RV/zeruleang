@@ -848,6 +848,9 @@ func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []s
 }
 
 func (c *checker) hintCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []syntax.Expr) ir.Type {
+	if fn.IsMathDeclaration() {
+		return c.mathCallHint(fn, explicit, args)
+	}
 	if len(fn.TypeParams) == 0 {
 		return ir.ProjectedType(fn.Ret)
 	}

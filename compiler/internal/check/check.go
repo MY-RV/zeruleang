@@ -11,7 +11,7 @@ import (
 
 type varInfo struct {
 	rename        string // origen de un posible renombre, hasta saber si se reasigna
-	fixedInteger  *ir.Const
+	fixedNumber   *ir.Const
 	pointerTarget fieldPlace // origen conocido para mem.bytes, sin préstamo al tomar @
 	group         *ir.GroupValue
 	v             *ir.Var

@@ -615,3 +615,6 @@ fn zr_main() {
     } { ::std::result::Result::Ok(__zr_value_139) => (Some(__zr_value_139), None), ::std::result::Result::Err(__zr_error_140) => (None, Some(__zr_error_140)) });
     println!("{}", (date).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }
+
+mod zr_math {
+}

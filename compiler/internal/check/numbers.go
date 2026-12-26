@@ -42,16 +42,27 @@ func (c *checker) checkDivisor(value ir.Expr, pos syntax.Pos) {
 }
 
 func (c *checker) integerConstant(value ir.Expr, pos syntax.Pos) *ir.Const {
-	expr := c.constantIntegerTree(value)
+	if !ir.IsInt(value.Type()) {
+		return nil
+	}
+	return c.numberConstant(value, pos)
+}
+
+func (c *checker) numberConstant(value ir.Expr, pos syntax.Pos) *ir.Const {
+	expr := c.constantNumberTree(value)
 	if expr == nil {
 		return nil
 	}
-	// Folding mutates its input. Fold the copy and leave argument evaluation
-	// and diagnostics for runtime limitations in the original expression.
+	// El plegado modifica el árbol. La copia conserva la evaluación original.
 	probe := checker{module: c.module}
-	folded := probe.foldConstant(expr, pos)
+	var folded ir.Expr
+	if ir.IsFloat(value.Type()) {
+		folded = probe.conditionLiteral(expr)
+	} else {
+		folded = probe.foldConstant(expr, pos)
+	}
 	n, _ := folded.(*ir.Const)
-	if n == nil || !ir.IsInt(n.T) {
+	if n == nil || n.T != value.Type() || len(probe.errs) != 0 {
 		return nil
 	}
 	return n
@@ -65,29 +76,33 @@ func (c *checker) checkIndexSign(x ir.Expr, p syntax.Pos) {
 	}
 }
 
-func (c *checker) constantIntegerTree(x ir.Expr) ir.Expr {
-	if !ir.IsInt(x.Type()) {
+func (c *checker) constantNumberTree(x ir.Expr) ir.Expr {
+	if !ir.IsNumeric(x.Type()) {
 		return nil
 	}
 	switch n := x.(type) {
 	case *ir.VarRef:
-		if vi := c.lookup(n.Var.Name); vi != nil && vi.v == n.Var && vi.fixedInteger != nil {
-			return vi.fixedInteger
+		if vi := c.lookup(n.Var.Name); vi != nil && vi.v == n.Var && vi.fixedNumber != nil {
+			return vi.fixedNumber
 		}
 		return nil
-	case *ir.Const, *ir.ConstantRef:
+	case *ir.Const:
 		return x
+	case *ir.ConstantRef:
+		if v, ok := n.Decl.Value.(*ir.Const); ok {
+			return v
+		}
 	case *ir.NumberWiden:
-		if operand := c.constantIntegerTree(n.X); operand != nil {
+		if operand := c.constantNumberTree(n.X); operand != nil {
 			return &ir.NumberWiden{X: operand, T: n.T}
 		}
 	case *ir.Unary:
-		if operand := c.constantIntegerTree(n.X); operand != nil {
+		if operand := c.constantNumberTree(n.X); operand != nil {
 			return &ir.Unary{X: operand, Op: n.Op}
 		}
 	case *ir.Binary:
 		if n.Protocol == nil {
-			left, right := c.constantIntegerTree(n.X), c.constantIntegerTree(n.Y)
+			left, right := c.constantNumberTree(n.X), c.constantNumberTree(n.Y)
 			if left != nil && right != nil {
 				return &ir.Binary{Op: n.Op, X: left, Y: right, T: n.T}
 			}

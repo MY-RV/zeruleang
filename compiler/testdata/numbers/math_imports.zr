@@ -1,0 +1,28 @@
+import {
+  Math, Math as Mate, sqrt as raiz, PI as pi, abs, min,
+  hypot, atan2, toDegrees, round, clamp, log, pow
+} from "zr:math"
+
+max(a: text, b: text): text => "{a}/{b}"
+pass<T>(xs: *T[]): T[] => xs
+
+main() {
+  decimal: f32 = Math:max(4, 9.5f32)
+  mixed := Math:max(4i8, 9i32)
+  stdo.line("{raiz(81)} {Math:sqrt(25)} {decimal} {mixed} {pi}")
+  stdo.line(max("uno", "dos"))
+
+  xs := [-3, 0, 4]
+  stdo.line(pass(xs.map(abs)))
+  root: (f32) => f32 = raiz
+  rootOnMath: (i32) => i32 = Mate:sqrt
+  stdo.line("{root(16.0f32)} {rootOnMath(25)}")
+
+  hyp := hypot(3.0f32, 4.0f64)
+  angle := round(toDegrees(atan2(1, -1.0f32)))
+  bounded := clamp(8i8, -5i16, 6i32)
+  stdo.line("{hyp} {angle} {bounded} {min(1i16, 2.0f32)}")
+  stdo.line("{clamp(1000, 0i8, 2000i32)} {clamp(127i8, 200, 300i32)}")
+  exponent := 3u8
+  stdo.line("{pow(2, exponent)} {round(log(81.0f64, 3.0f32))}")
+}

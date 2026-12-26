@@ -1,10 +1,6 @@
 package rust
 
-import (
-	"strings"
-
-	"github.com/my-rv/zeruleang/internal/ir"
-)
+import "github.com/my-rv/zeruleang/internal/ir"
 
 func (e *emitter) numberLookup(x *ir.NumberLookup) string {
 	target := e.rustType(x.T, false)
@@ -85,5 +81,5 @@ func (e *emitter) numberMethod(t ir.Type, name string, args []string) string {
 	if ir.IsInt(t) && (name == "min" || name == "max") {
 		owner = "<" + owner + " as ::std::cmp::Ord>"
 	}
-	return owner + "::" + name + "(" + strings.Join(args, ", ") + ")"
+	return e.mathMethod(t, owner, name, args)
 }

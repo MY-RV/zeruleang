@@ -436,6 +436,9 @@ func (e *emitter) runtimeSupport() {
 	e.line("")
 	e.line("mod zr_rt {")
 	e.ind++
+	if e.usesMathLimitation {
+		e.line("pub(super) struct MathLimitation(pub(super) &'static str);")
+	}
 	if e.usesChecked {
 		e.checkedSupport()
 	}
@@ -516,6 +519,9 @@ func (e *emitter) runtimeSupport() {
 			e.line("if let Some(e) = payload.downcast_ref::<super::%s>() { return e.to_string(); }", e.errorType)
 		}
 	}
+	if e.usesMathLimitation {
+		e.line("if let Some(e) = payload.downcast_ref::<MathLimitation>() { return e.0.to_string(); }")
+	}
 	e.line("let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())")
 	e.line("    .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or(\"fallo de la máquina\");")
 	e.line("if message.contains(\"overflow\") { \"overflow entero\".to_string() }")
@@ -580,6 +586,9 @@ func (e *emitter) checkedSupport() {
 	e.ind++
 	if e.usesDefer {
 		e.line("if let Some(chain) = payload.downcast_ref::<FailureChain>() { return is_arithmetic_origin(chain.latest.as_ref(), origin); }")
+	}
+	if e.usesMathLimitation {
+		e.line("if payload.is::<MathLimitation>() { return PANIC_ORIGIN.with(|p| p.get()) == Some(origin); }")
 	}
 	e.line("let native = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())")
 	e.line("    .or_else(|| payload.downcast_ref::<&str>().copied());")

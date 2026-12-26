@@ -73,7 +73,9 @@ func (e *scanState) scanDeclarations(p *ir.Program) {
 		}
 	}
 	for _, u := range p.Unions {
-		e.scanType(u)
+		if !mathConstraintUnion(u) {
+			e.scanType(u)
+		}
 	}
 	for _, en := range p.Enums {
 		e.reserved.names[en.Name] = true
@@ -84,7 +86,7 @@ func (e *scanState) scanDeclarations(p *ir.Program) {
 		}
 	}
 	for _, st := range p.Structs {
-		if ir.IsHandleType(st) {
+		if ir.IsHandleType(st) || mathNamespace(st) {
 			continue
 		}
 		e.reserved.names[st.Name] = true
@@ -119,7 +121,7 @@ func (e *scanState) scanFunctions(p *ir.Program) {
 }
 
 func (e *scanState) scanFunc(f *ir.Func) {
-	if _, inline := f.Bridge.(*adapter.Call); inline {
+	if _, inline := f.Bridge.(*adapter.Call); inline || f.IsMathDeclaration() {
 		return
 	}
 	if f.Bridge != nil && f.Bridge.Waits() {
@@ -271,6 +273,7 @@ func (e *scanState) scanType(t ir.Type) {
 		e.scanType(t.Elem)
 		e.scanType(t.Len)
 	case *ir.Struct:
+		e.usesMathNamespace = e.usesMathNamespace || mathNamespace(t)
 		e.scanStruct(t)
 	default:
 		panic(fmt.Sprintf("scan type %T", t))

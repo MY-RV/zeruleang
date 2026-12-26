@@ -143,10 +143,9 @@ func checkedOperations(body *ir.Block, depth int) (arithmetic bool) {
 			arithmetic = arithmetic || x.Protocol == nil && checkedOperator(x.Op, x.Target.Type())
 		case *ir.Call:
 			if x.Func.IsNumberMethod() {
-				_, method := lookupBuiltinMethod(x.Func.Owner, x.Func.Name)
-				arithmetic = arithmetic || method.checkedArithmetic != nil && method.checkedArithmetic(x.Func.Owner)
+				arithmetic = arithmetic || x.Func.MayLimitNumberMath()
 			} else if method := x.Func.NumberListMethod(); method != nil {
-				arithmetic = arithmetic || method.HasCheckedAbs()
+				arithmetic = arithmetic || method.HasNumberMathLimitation()
 			} else if depth == 1 {
 				x.Checked = true
 				arithmetic = true

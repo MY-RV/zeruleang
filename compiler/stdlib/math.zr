@@ -1,0 +1,149 @@
+// Relación entre la circunferencia y su diámetro.
+pub PI! := 3.141592653589793f64
+
+// Ángulo en radianes de una vuelta completa.
+pub TAU! := 6.283185307179586f64
+
+// Número de Euler, base del logaritmo natural.
+pub E! := 2.718281828459045f64
+
+loc type Decimal = f32 | f64
+loc type Number = i8 | i16 | i32 | i64 | i128 | isize | u8 | u16 | u32 | u64 | u128 | usize | f32 | f64
+
+// Espacio de nombres para las mismas operaciones que exporta zr:math.
+pub struct Math {}
+
+// El compilador implementa estas firmas directamente para cada tipo numérico.
+// Raíz cuadrada. En enteros redondea hacia abajo y un valor negativo es una limitación capturable con checked.
+pub sqrt<T: Number>(x: T): T {}
+
+// Raíz cúbica.
+pub cbrt<T: Decimal>(x: T): T {}
+
+// Eleva el número a n. En decimales, n tiene el mismo tipo que x. En enteros, n es u32 y checked puede capturar el desbordamiento.
+pub pow<T: Number, N: Number>(x: T, n: N): T {}
+
+// Eleva e al número.
+pub exp<T: Decimal>(x: T): T {}
+
+// Logaritmo natural, de base e.
+pub ln<T: Decimal>(x: T): T {}
+
+// Logaritmo de base 2.
+pub log2<T: Decimal>(x: T): T {}
+
+// Logaritmo de base 10.
+pub log10<T: Decimal>(x: T): T {}
+
+// Logaritmo en la base indicada.
+pub log<T: Decimal>(x: T, base: T): T {}
+
+// Seno de un ángulo en radianes.
+pub sin<T: Decimal>(x: T): T {}
+
+// Coseno de un ángulo en radianes.
+pub cos<T: Decimal>(x: T): T {}
+
+// Tangente de un ángulo en radianes.
+pub tan<T: Decimal>(x: T): T {}
+
+// Arcoseno en radianes.
+pub asin<T: Decimal>(x: T): T {}
+
+// Arcocoseno en radianes.
+pub acos<T: Decimal>(x: T): T {}
+
+// Arcotangente en radianes.
+pub atan<T: Decimal>(x: T): T {}
+
+// Ángulo en radianes del punto (x, y), teniendo en cuenta el cuadrante.
+pub atan2<T: Decimal>(y: T, x: T): T {}
+
+// Seno hiperbólico.
+pub sinh<T: Decimal>(x: T): T {}
+
+// Coseno hiperbólico.
+pub cosh<T: Decimal>(x: T): T {}
+
+// Tangente hiperbólica.
+pub tanh<T: Decimal>(x: T): T {}
+
+// Hipotenusa de los catetos dados por el receptor y el argumento.
+pub hypot<T: Decimal>(x: T, y: T): T {}
+
+// Redondea hacia menos infinito.
+pub floor<T: Decimal>(x: T): T {}
+
+// Redondea hacia más infinito.
+pub ceil<T: Decimal>(x: T): T {}
+
+// Devuelve -1, 0 o 1 en el tipo de x. Un NaN devuelve NaN y ambos ceros decimales devuelven cero.
+pub sign<T: Number>(x: T): T {}
+
+// Acota el número al intervalo inclusivo entre min y max. Si min es mayor que max, se produce una limitación. Un límite NaN se ignora y un x NaN se conserva.
+pub clamp<T: Number>(x: T, min: T, max: T): T {}
+
+// Convierte un ángulo de grados a radianes.
+pub toRadians<T: Decimal>(x: T): T {}
+
+// Convierte un ángulo de radianes a grados.
+pub toDegrees<T: Decimal>(x: T): T {}
+
+// Indica si el número es NaN.
+pub isNaN<T: Decimal>(x: T): bool {}
+
+// Indica si el número es infinito, con cualquier signo.
+pub isInfinite<T: Decimal>(x: T): bool {}
+
+// Indica si el número es finito.
+pub isFinite<T: Decimal>(x: T): bool {}
+
+// Valor absoluto. En un entero con signo, checked puede atrapar el desbordamiento.
+pub abs<T: Number>(x: T): T {}
+
+// Devuelve el menor de los dos números.
+pub min<T: Number>(a: T, b: T): T {}
+
+// Devuelve el mayor de los dos números.
+pub max<T: Number>(a: T, b: T): T {}
+
+// Redondea al entero más cercano y aleja de cero los empates.
+pub round<T: Decimal>(x: T): T {}
+
+// Elimina la parte fraccionaria, hacia cero.
+pub trunc<T: Decimal>(x: T): T {}
+
+// Las funciones asociadas comparten la implementación de las funciones sueltas.
+pub Math:sqrt<T: Number>(x: T): T {}
+pub Math:cbrt<T: Decimal>(x: T): T {}
+pub Math:pow<T: Number, N: Number>(x: T, n: N): T {}
+pub Math:exp<T: Decimal>(x: T): T {}
+pub Math:ln<T: Decimal>(x: T): T {}
+pub Math:log2<T: Decimal>(x: T): T {}
+pub Math:log10<T: Decimal>(x: T): T {}
+pub Math:log<T: Decimal>(x: T, base: T): T {}
+pub Math:sin<T: Decimal>(x: T): T {}
+pub Math:cos<T: Decimal>(x: T): T {}
+pub Math:tan<T: Decimal>(x: T): T {}
+pub Math:asin<T: Decimal>(x: T): T {}
+pub Math:acos<T: Decimal>(x: T): T {}
+pub Math:atan<T: Decimal>(x: T): T {}
+pub Math:atan2<T: Decimal>(y: T, x: T): T {}
+pub Math:sinh<T: Decimal>(x: T): T {}
+pub Math:cosh<T: Decimal>(x: T): T {}
+pub Math:tanh<T: Decimal>(x: T): T {}
+pub Math:hypot<T: Decimal>(x: T, y: T): T {}
+pub Math:floor<T: Decimal>(x: T): T {}
+pub Math:ceil<T: Decimal>(x: T): T {}
+pub Math:sign<T: Number>(x: T): T {}
+pub Math:clamp<T: Number>(x: T, min: T, max: T): T {}
+pub Math:toRadians<T: Decimal>(x: T): T {}
+pub Math:toDegrees<T: Decimal>(x: T): T {}
+pub Math:isNaN<T: Decimal>(x: T): bool {}
+pub Math:isInfinite<T: Decimal>(x: T): bool {}
+pub Math:isFinite<T: Decimal>(x: T): bool {}
+pub Math:abs<T: Number>(x: T): T {}
+pub Math:min<T: Number>(a: T, b: T): T {}
+pub Math:max<T: Number>(a: T, b: T): T {}
+pub Math:round<T: Decimal>(x: T): T {}
+pub Math:trunc<T: Decimal>(x: T): T {}

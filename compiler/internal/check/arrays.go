@@ -424,6 +424,12 @@ func (c *checker) iterableHint(call *syntax.Call, sel *syntax.Selector, t ir.Typ
 	if len(call.Args) != method.arity {
 		return ir.Invalid
 	}
+	if rt := c.mathCallbackResult(call.Args[0], elem); rt != nil {
+		if rt == ir.Invalid {
+			return rt
+		}
+		return method.result(t, elem, rt)
+	}
 	if arrow, ok := call.Args[0].(*syntax.Arrow); ok {
 		if arrow.Ret != nil {
 			return method.result(t, elem, c.resolveType(arrow.Ret))

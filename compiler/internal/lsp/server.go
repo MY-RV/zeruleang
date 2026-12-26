@@ -245,7 +245,7 @@ func (s *server) handle(req request) (exit bool, err error) {
 		if req.Method == "textDocument/definition" {
 			var v any
 			if sym != nil && sym.loc.URI != "" {
-				v = sym.loc
+				v = definitionLocation(sym.loc)
 			}
 			return false, s.respond(req, v, 0, "")
 		}

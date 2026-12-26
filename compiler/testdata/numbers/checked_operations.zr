@@ -1,4 +1,5 @@
 import { Time, Instant, DateTime } from "zr:time"
+import { abs } from "zr:math"
 
 struct Counter { n: i8 }
 lower(b: &Counter) { b.n -= 1 }
@@ -8,8 +9,8 @@ sum(xs: i32[]): i32 {
   return total
 }
 
-absolute<T: Integer>(n: T): T => n.abs()
-absoluteHere<T: Integer>(n: T): Result<T> => checked({ depth: 1 }) n.abs()
+absolute<T: Integer>(n: T): T => abs(n)
+absoluteHere<T: Integer>(n: T): Result<T> => checked({ depth: 1 }) abs(n)
 
 main() {
   a := Counter { n: -128i8 }

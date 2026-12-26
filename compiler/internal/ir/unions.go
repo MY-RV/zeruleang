@@ -23,6 +23,7 @@ type TypeList struct {
 }
 
 type TypeListMethod struct {
+	Numeric         bool // operación interna de zr:math
 	Signature       *Func
 	Implementations []*Func // aligned with the members of the list
 }

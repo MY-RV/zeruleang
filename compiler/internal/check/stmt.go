@@ -202,8 +202,8 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 		if s.Name != "_" && t.Kind() == ir.KPointer {
 			c.lookup(s.Name).pointerTarget = c.pointerTarget(val)
 		}
-		if s.Fixed && s.Name != "_" && ir.IsInt(t) {
-			c.lookup(s.Name).fixedInteger = c.integerConstant(val, s.Pos)
+		if s.Fixed && s.Name != "_" && ir.IsNumeric(t) {
+			c.lookup(s.Name).fixedNumber = c.numberConstant(val, s.Pos)
 		}
 		c.bindOptionField(v, val, s.Pos)
 		c.bindKeys(v, val, s.Pos)

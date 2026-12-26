@@ -1,0 +1,27 @@
+import { pow, sqrt, clamp } from "zr:math"
+
+power<T: Integer>(n: T, exponent: u32): T => pow(n, exponent)
+within<T: Integer>(n: T, low: T, high: T): Result<T> => checked clamp(n, low, high)
+
+main() {
+  large := 100i8
+  _, overflow := checked { return pow(large, 2) }
+  stdo.line(overflow)
+  _, genericOverflow := checked({ depth: 1 }) power(20u8, 2)
+  stdo.line(genericOverflow)
+
+  negative := -1i8
+  _, root := checked { return sqrt(negative) }
+  stdo.line(root)
+
+  low := 3i32
+  high := 1i32
+  _, integerClamp := checked { return clamp(2i32, low, high) }
+  stdo.line(integerClamp)
+  _, genericClamp := within(2i32, low, high)
+  stdo.line(genericClamp)
+  decimalLow := 3.0f32
+  decimalHigh := 1.0f32
+  _, decimalClamp := checked { return clamp(2.0f32, decimalLow, decimalHigh) }
+  stdo.line(decimalClamp)
+}

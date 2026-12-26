@@ -25,6 +25,8 @@ type plan struct {
 	usesChecked        bool
 	usesShifts         bool
 	usesGenericBits    bool
+	usesMathLimitation bool
+	usesMathNamespace  bool
 	usesText           bool
 	usesTextUnits      bool
 	usesTextDecode     bool
@@ -141,6 +143,7 @@ func planProgram(p *ir.Program, options Options) *plan {
 		movableFields:   map[*ir.Struct]map[string]bool{},
 	}
 	e.scan(p)
+	e.scanMathLists()
 	e.planSendMethods()
 	e.planHandleParams(p.Funcs)
 	e.needsTokio = e.usesTasks && options.Runtime != "std"

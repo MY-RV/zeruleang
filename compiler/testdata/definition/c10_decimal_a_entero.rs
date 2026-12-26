@@ -69,3 +69,6 @@ fn zr_main() {
         println!("{} {}", (a).unwrap(), (b).unwrap());
     }
 }
+
+mod zr_math {
+}

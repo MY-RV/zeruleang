@@ -1,9 +1,11 @@
+import { abs, min, max, round, trunc } from "zr:math"
+
 main() {
   positive, positiveErr := 1.9 as i32
   if positiveErr == nil { stdo.line(positive) }
   negative, negativeErr := -1.9 as i32
   if negativeErr == nil { stdo.line(negative) }
-  rounded, roundedErr := 2.6.round() as i32
+  rounded, roundedErr := round(2.6) as i32
   if roundedErr == nil { stdo.line(rounded) }
   _, rangeErr := 300.5 as i8
   stdo.line(rangeErr)
@@ -22,12 +24,12 @@ main() {
   _, infiniteErr := (1.0 / zero) as usize
   stdo.line("{nanErr} / {infiniteErr}")
 
-  stdo.line("{(-2.5f32).round()} {2.5f64.round()} {(-2.6f32).trunc()} {2.6f64.trunc()}")
-  stdo.line("{(-7i8).abs()} {7u64.abs()} {(-2.5).abs()}")
+  stdo.line("{round(-2.5f32)} {round(2.5f64)} {trunc(-2.6f32)} {trunc(2.6f64)}")
+  stdo.line("{abs(-7i8)} {abs(7u64)} {abs(-2.5)}")
   minSigned := -128i8
-  _, absErr := checked { return minSigned.abs() }
+  _, absErr := checked { return abs(minSigned) }
   stdo.line(absErr)
-  stdo.line("{4i32.min(-3)} {4i32.max(-3)} {4u8.min(3)} {4u8.max(3)} {4.5.min(3.5)} {4.5.max(3.5)}")
+  stdo.line("{min(4i32, -3)} {max(4i32, -3)} {min(4u8, 3)} {max(4u8, 3)} {min(4.5, 3.5)} {max(4.5, 3.5)}")
   nearest, nearestErr := (16777216 + 1) as f32
   if nearestErr == nil { stdo.line(nearest) } else { stdo.line(nearestErr) }
   one, oneErr := 1i64 as f64

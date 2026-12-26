@@ -274,7 +274,9 @@ func (ps *parser) postfix(x Expr) Expr {
 			}
 			name, ok := ExprPath(base)
 			root := strings.Split(name, ".")[0]
-			if !ok || ps.peek(1) != IDENT || (ps.peek(2) != LPAREN && ps.peek(2) != LSS) || (ps.ternaryMiddle && !ps.structNames[root] && !ps.structNames[name]) {
+			called := ps.peek(2) == LPAREN || ps.peek(2) == LSS
+			mathValue := !ps.ternaryMiddle && !ps.noStructLit && ps.mathNamespaces[name]
+			if !ok || ps.peek(1) != IDENT || (!called && !mathValue) || (ps.ternaryMiddle && !ps.structNames[root] && !ps.structNames[name]) {
 				return x
 			}
 			if app, yes := x.(*TypeApply); yes {
@@ -536,7 +538,7 @@ func (ps *parser) stringParts(t Token) []StrPart {
 		if strings.TrimSpace(t.Text[span.open+1:span.close]) == "" {
 			*ps.errs = append(*ps.errs, Error{Pos: span.pos, Msg: "interpolación vacía {}"})
 		} else {
-			sub := &parser{spans: ps.spans, toks: span.tokens, errs: ps.errs, structNames: ps.structNames, stringsByPos: ps.stringsByPos}
+			sub := &parser{spans: ps.spans, toks: span.tokens, errs: ps.errs, structNames: ps.structNames, mathNamespaces: ps.mathNamespaces, stringsByPos: ps.stringsByPos}
 			if e := sub.interpolatedExpr(); e != nil {
 				parts = append(parts, StrPart{Expr: e})
 			}

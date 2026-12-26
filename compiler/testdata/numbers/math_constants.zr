@@ -1,0 +1,10 @@
+import { PI, TAU as tau, E } from "zr:math"
+
+HALF_TURN! := tau / 2.0
+FULL_TURN! := PI * 2.0
+EULER! := E
+
+main() {
+  stdo.line("{HALF_TURN} {FULL_TURN} {EULER}")
+  stdo.line("{PI == HALF_TURN} {tau == FULL_TURN} {E == EULER}")
+}

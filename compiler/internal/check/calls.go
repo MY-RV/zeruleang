@@ -211,6 +211,8 @@ func (c *checker) callMethod(e *syntax.Call, f *syntax.Selector, explicit []*syn
 				c.errf(f.Pos, "%s se recorre con for: %s", owner, iteratorMissingEndValue)
 			} else if c.methodAmbiguities[methodKey{owner, name}] {
 				c.errf(f.Pos, "más de una extensión %s aplica a %s; importa con alias", name, owner)
+			} else if c.legacyMathMethod(owner, name, f.Pos) {
+				return c.unresolvedCall(e)
 			} else if family, method := lookupBuiltinMethod(owner, name); family == builtinNumber {
 				if len(explicit) != 0 {
 					c.errf(e.Pos, "%s no es genérica; quita <…>", name)
@@ -257,6 +259,9 @@ func (c *checker) unresolvedCall(e *syntax.Call) ir.Expr {
 func (c *checker) callFunction(e *syntax.Call, fn *ir.Func, recv ir.Expr, explicit []*syntax.TypeExpr, want ir.Type) ir.Expr {
 	if fn == nil {
 		return c.unresolvedCall(e)
+	}
+	if fn.IsMathDeclaration() {
+		return c.mathCall(e, fn, explicit, want)
 	}
 	c.checkUnsafeCall(fn, e.Pos)
 	if fn.Name == "[clone]" && c.recursiveClone(recv, e.Pos) {
