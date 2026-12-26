@@ -187,12 +187,74 @@ main() { unsafe({ level: "unstructured" }) { _out := api.echo(Pair { n: 1, p: ni
 	}
 }
 
-func TestCMissingClang(t *testing.T) {
+func TestLocalCMissingCompiler(t *testing.T) {
 	t.Setenv("ZERULEAN_RUNNER", "local")
 	t.Setenv("PATH", t.TempDir())
 	_, err := CompileSource("main.zr", `import { cos } from "c:math"
 main() {}`)
-	if err == nil || !strings.Contains(err.Error(), "falta clang") {
+	if err == nil || !strings.Contains(err.Error(), "falta clang o cc en PATH") {
+		t.Fatal(err)
+	}
+}
+
+func TestLocalCHeaderCompiler(t *testing.T) {
+	const compiler = `#!/bin/sh
+IFS= read -r include
+[ "$include" = '#include <sample.h>' ] || exit 1
+printf '%s\n' "${0##*/}" >> "$ZERULEAN_TEST_C_LOG"
+case "$*" in
+  *-ast-dump=json*) printf '%s\n' '{"kind":"TranslationUnitDecl","inner":[{"kind":"FunctionDecl","name":"f","type":{"qualType":"void (void)"}}]}' ;;
+  *'-dM -E'*) ;;
+  *) exit 1 ;;
+esac
+`
+	const unexpectedTool = "#!/bin/sh\nprintf '%s\\n' \"${0##*/}\" >> \"$ZERULEAN_TEST_C_LOG\"\nexit 1\n"
+	for _, tool := range []string{"clang", "cc"} {
+		t.Run(tool, func(t *testing.T) {
+			dir := t.TempDir()
+			log := filepath.Join(dir, "invocaciones")
+			t.Setenv("HOME", dir)
+			t.Setenv("XDG_CACHE_HOME", dir)
+			t.Setenv("PATH", dir)
+			t.Setenv("ZERULEAN_TEST_C_LOG", log)
+			t.Setenv("ZERULEAN_RUNNER", "local")
+			tools := map[string]string{"cc": compiler}
+			if tool == "clang" {
+				// En automático basta encontrar cargo. Leer la cabecera no lo ejecuta.
+				t.Setenv("ZERULEAN_RUNNER", "")
+				tools["clang"] = compiler
+				tools["cargo"] = unexpectedTool
+				tools["limactl"] = unexpectedTool
+			}
+			for name, script := range tools {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out, err := CompileSource(filepath.Join(dir, "main.zr"), `import { f } from "c:sample"
+main() { unsafe({ level: "unstructured" }) { f() } }`)
+			if err != nil || !strings.Contains(out, "::cbridge::call0(") {
+				t.Fatalf("puente de C: %v\n%s", err, out)
+			}
+			data, err := os.ReadFile(log)
+			if err != nil || string(data) != tool+"\n"+tool+"\n" {
+				t.Fatalf("invocaciones de C: %q (%v)", data, err)
+			}
+		})
+	}
+}
+
+func TestLocalCHeaderIncompatibleCC(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	t.Setenv("ZERULEAN_RUNNER", "local")
+	const compiler = "#!/bin/sh\nprintf '%s\\n' 'opción desconocida -Xclang' >&2\nexit 1\n"
+	if err := os.WriteFile(filepath.Join(dir, "cc"), []byte(compiler), 0755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := CompileSource(filepath.Join(dir, "main.zr"), `import { f } from "c:sample"
+main() {}`)
+	if err == nil || !strings.Contains(err.Error(), "usa Clang o un cc que admita -ast-dump=json") {
 		t.Fatal(err)
 	}
 }

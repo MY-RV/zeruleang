@@ -20,16 +20,31 @@ go install ./cmd/zer
 go run ./cmd/zer emit ../examples/basics/hello.zr
 ```
 
-Para ejecutar un programa, enciende la VM de Lima. Con `zer` en el `PATH`, desde la raíz
-puedes usar `zer run examples/basics/hello.zr`. Para experimentar, crea tus archivos en
-`playground/`, que queda fuera de Git.
+Para ejecutar un programa, instala Rust y Cargo con [rustup](https://rustup.rs/) si te faltan.
+Con `zer` en el `PATH`, desde la raíz del repositorio:
 
-## Preparar Lima
+```sh
+zer version
+zer run examples/basics/hello.zr
+```
 
-`zer` está escrito en Go y traduce zerulean a una representación intermedia propia. De ahí
-genera Rust. En el Mac solo se necesitan Go y Lima (`brew install lima`). **Rust, Cargo y
-los ejecutables generados corren dentro de la VM `zerulean`.** La VM monta en modo de solo
-lectura el repositorio y `~/.cache/zerulean/vendor`, donde se guardan los crates.
+`zer` usa Cargo local si lo encuentra. Guarda el proyecto de Rust y lo compilado en la
+caché del usuario, bajo `zerulean/build/<archivo>-<hash>`. `zer build` deja el ejecutable optimizado
+junto al archivo `.zr`. Para experimentar, crea tus archivos en `playground/`, que queda
+fuera de Git.
+
+Para los imports `rust:`, Cargo puede descargar los crates. Si existe `~/.cache/zerulean/vendor`
+o la carpeta indicada por `ZERULEAN_VENDOR`, los usa de ahí y compila sin red. El adaptador
+necesita un `rustdoc` que emita JSON en formato 61. Puedes elegir un toolchain de rustup
+con `RUSTUP_TOOLCHAIN`. Si falta el JSON de `core`, `zer`
+lo genera con las fuentes de Rust. Puedes instalarlas con `rustup component add rust-src`.
+Para importar cabeceras con `c:`, instala Clang o un `cc` compatible con su AST JSON.
+
+## Usar la VM de Lima
+
+Si prefieres instalar Rust dentro de una VM, en macOS puedes usar Lima (`brew install lima`).
+Rust, Cargo y los ejecutables generados corren dentro de la VM `zerulean`. Lima monta en modo de
+solo lectura el repositorio y `~/.cache/zerulean/vendor`, donde se guardan los crates.
 
 Desde la raíz del repositorio, crea la VM una sola vez y prepara las dependencias.
 
@@ -41,7 +56,8 @@ tools/lima/vendor-deps.sh
 
 Al reiniciar el Mac basta con `limactl start zerulean`. Los proyectos de Cargo viven en
 `~/zerulean-build/<archivo>-<hash>` dentro de la VM. El compilador envía los archivos que cambian
-y `zer build` recupera un ejecutable de Linux ARM. `ZERULEAN_RUNNER` usa `lima` por defecto,
+y `zer build` recupera un ejecutable de Linux ARM. Cuando no hay Cargo local, `zer` usa
+la VM si está prendida. `ZERULEAN_RUNNER=local` y `ZERULEAN_RUNNER=lima` fuerzan la elección.
 `ZERULEAN_LIMA_VM` elige la VM y `ZERULEAN_VENDOR` permite cambiar la carpeta de crates.
 
 Para limpiar únicamente las compilaciones de la VM, usa
@@ -57,11 +73,11 @@ Desde `compiler/`, elige la prueba según el cambio. Las dos primeras filas func
 | --- | --- |
 | Lexer, parser, tipos, representación intermedia y emisión de Rust | `go test ./internal/syntax ./internal/check ./internal/ir ./internal/backend/rust` |
 | [Traducciones y diagnósticos](compiler/testdata/) | `go test -run '^(TestGolden\|TestErrors\|TestWarnings\|TestGoldenSafeRust)$' ./internal/driver` |
-| Compilador y ejemplos, con ejecución en Lima | `go test ./...` |
-| Solo los [ejemplos y proyectos](examples/README.md#cómo-se-valida-un-ejemplo), con Lima | `go test -count=1 -run '^TestExamples' ./internal/driver` |
+| Compilador y ejemplos, con ejecución en Rust local o en Lima | `go test ./...` |
+| Solo los [ejemplos y proyectos](examples/README.md#cómo-se-valida-un-ejemplo) | `go test -count=1 -run '^TestExamples' ./internal/driver` |
 
 `go test ./...` también corre las [pruebas de ejemplos](compiler/internal/driver/examples_test.go).
-Sin Lima, esas pruebas y las que ejecutan programas se saltan; las demás corren igual.
+Las pruebas que ejecutan programas necesitan Rust local o una VM encendida.
 
 ## Editor
 
@@ -71,7 +87,7 @@ el comando, indica su ruta absoluta en `zerulean.server.path`. El servidor puede
 el código y mostrar diagnósticos, firmas y definiciones sin encender Lima.
 
 Con el repositorio abierto, `Cmd+Shift+B` ejecuta el archivo actual mediante
-[la tarea del editor](.vscode/tasks.json). Para esa tarea sí hace falta Lima.
+[la tarea del editor](.vscode/tasks.json). La tarea usa el mismo entorno que `zer run`.
 La [guía de la extensión](tools/vscode/README.md) explica cómo instalarla, rehacerla y quitarla.
 
 ## Lo que ya compila

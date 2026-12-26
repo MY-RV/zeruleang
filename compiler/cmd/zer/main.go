@@ -4,28 +4,40 @@
 //	zer emit  archivo.zr     imprime el Rust generado
 //	zer build archivo.zr     genera un ejecutable optimizado junto al archivo
 //	zer run   archivo.zr …   compila y corre (args van al programa)
+//	zer version               muestra la versión y el entorno de Rust
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
+	"syscall"
+	"time"
 
 	"github.com/my-rv/zeruleang/internal/driver"
 	"github.com/my-rv/zeruleang/internal/lsp"
 )
 
-const usage = `uso: zer <comando> archivo.zr
+const version = "0.1.0"
 
-  check   revisa sin compilar
-  emit    imprime el Rust generado
-  build   genera un ejecutable optimizado
-  run     compila y corre
-  lsp     inicia el servidor de lenguaje por stdio (sin archivo)
+const usage = `uso: zer <comando> [archivo.zr]
+
+  check    revisa el programa
+  emit     imprime el Rust generado
+  build    deja un ejecutable optimizado junto al archivo
+  run      compila y corre (los argumentos restantes van al programa)
+  version  muestra la versión de zer, el Rust y el entorno de ejecución
+  lsp      inicia el servidor de lenguaje por stdio
+
+Se usa Cargo local si está instalado, o una VM de Lima si está prendida.
+ZERULEAN_RUNNER=local o ZERULEAN_RUNNER=lima fuerza el entorno.
 `
 
 func main() {
@@ -33,6 +45,16 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 1 {
+		switch args[0] {
+		case "help", "-h", "--help":
+			fmt.Fprint(stdout, usage)
+			return 0
+		case "version":
+			printVersion(stdout, stderr)
+			return 0
+		}
+	}
 	// Los clientes de LSP (VS Code, Cursor) suelen agregar --stdio: es lo mismo.
 	if len(args) >= 1 && args[0] == "lsp" && (len(args) == 1 || (len(args) == 2 && args[1] == "--stdio")) {
 		if err := lsp.Serve(os.Stdin, stdout); err != nil {
@@ -60,15 +82,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, code)
 		return 0
 	case "build":
-		bin, err := driver.BuildWithOptions(path, true, options)
+		bin, runner, err := driver.BuildProgram(path, true, options)
 		if err != nil {
 			return fail(stderr, err)
 		}
 		dst := strings.TrimSuffix(path, filepath.Ext(path))
-		runner, err := driver.FindRunner()
-		if err != nil {
-			return fail(stderr, err)
-		}
 		data, err := runner.ReadFile(bin)
 		if err != nil {
 			return fail(stderr, err)
@@ -79,27 +97,74 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "listo: %s\n", dst)
 		return 0
 	case "run":
-		bin, err := driver.BuildWithOptions(path, false, options)
-		if err != nil {
-			return fail(stderr, err)
-		}
-		runner, err := driver.FindRunner()
-		if err != nil {
-			return fail(stderr, err)
-		}
-		c := runner.ExecCmd(nil, nil, bin, args[2:]...)
-		c.Stdin, c.Stdout, c.Stderr = os.Stdin, stdout, stderr
-		if err := c.Run(); err != nil {
-			var ee *exec.ExitError
-			if errors.As(err, &ee) {
-				return ee.ExitCode()
-			}
-			return fail(stderr, err)
-		}
-		return 0
+		return runProgram(path, args[2:], stdout, stderr, options)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2
+}
+
+func printVersion(stdout, stderr io.Writer) {
+	fmt.Fprintln(stdout, "zer", version)
+	runner, err := driver.FindRunner()
+	if err != nil {
+		fmt.Fprintln(stdout, "Rust: no disponible\nEntorno: ninguno")
+		fail(stderr, err)
+		return
+	}
+	rust, err := runner.RustVersion("")
+	if err != nil {
+		rust = "no disponible"
+		fail(stderr, err)
+	}
+	fmt.Fprintln(stdout, "Rust:", rust)
+	if runner.Kind == "lima" {
+		fmt.Fprintf(stdout, "Entorno: VM de Lima (%s)\n", runner.VM)
+	} else {
+		fmt.Fprintln(stdout, "Entorno: local")
+	}
+}
+
+func runProgram(path string, args []string, stdout, stderr io.Writer, options driver.Options) int {
+	var output sync.Mutex
+	warn := options.Warnings
+	options.Warnings = func(text string) {
+		output.Lock()
+		defer output.Unlock()
+		warn(text)
+	}
+	done := make(chan struct{})
+	timer := time.AfterFunc(time.Second, func() {
+		defer close(done)
+		output.Lock()
+		defer output.Unlock()
+		fmt.Fprintln(stderr, "Compilando con Rust…")
+	})
+	bin, runner, err := driver.BuildProgram(path, false, options)
+	if !timer.Stop() {
+		<-done
+	}
+	if err != nil {
+		return fail(stderr, err)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	cmd := runner.ExecCmd(ctx, nil, bin, args...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, stdout, stderr
+	err = cmd.Run()
+	if ctx.Err() != nil {
+		return 130
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		if status, ok := exit.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+			return 128 + int(status.Signal())
+		}
+		return exit.ExitCode()
+	}
+	if err != nil {
+		return fail(stderr, err)
+	}
+	return 0
 }
 
 func fail(w io.Writer, err error) int {

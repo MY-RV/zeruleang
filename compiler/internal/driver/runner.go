@@ -12,43 +12,49 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
-// Runner es dónde corren cargo y los ejecutables generados. Por seguridad, Rust no vive en el
-// Mac: por defecto todo corre en la VM de Lima "zerulean" (tools/lima/lima-zerulean.yaml). Los proyectos cargo
-// viven en el disco propio de la VM (~/zerulean-build), como un volumen de Docker: el Mac nunca lee ni
-// escribe esos archivos, así no hay cachés viejas del mount compartido. ZERULEAN_RUNNER=local usa un
-// cargo local (si alguien lo instala a propósito); ZERULEAN_LIMA_VM cambia el nombre de la VM.
+// Runner es dónde corren cargo y los ejecutables generados: en la máquina o en una VM de Lima.
 type Runner struct {
 	Kind  string // "lima" | "local"
 	VM    string // lima
 	Cargo string // local
 }
 
-const runnerHelp = "zerulean compila a Rust dentro de la VM de Lima \"zerulean\" (Rust no se instala en el Mac).\n" +
-	"Créala y préndela: limactl create --name=zerulean tools/lima/lima-zerulean.yaml && limactl start zerulean (ver README)"
+const installRust = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
 
-// FindRunner elige el runner según ZERULEAN_RUNNER, o el de Lima si la VM está prendida.
+// La edición 2021 pide 1.56. Los punteros &raw (también en zrrt) y los
+// bloques unsafe extern del puente C piden 1.82.
+const minimumRust = "1.82"
+
+// FindRunner respeta ZERULEAN_RUNNER. En automático prefiere Cargo local a Lima.
 func FindRunner() (*Runner, error) {
 	vm := os.Getenv("ZERULEAN_LIMA_VM")
 	if vm == "" {
 		vm = "zerulean"
 	}
-	switch os.Getenv("ZERULEAN_RUNNER") {
-	case "local":
-		cargo, err := localCargo()
-		if err != nil {
-			return nil, err
+	switch kind := os.Getenv("ZERULEAN_RUNNER"); kind {
+	case "", "local":
+		if cargo := localCargo(); cargo != "" {
+			return &Runner{Kind: "local", Cargo: cargo}, nil
 		}
-		return &Runner{Kind: "local", Cargo: cargo}, nil
-	case "", "lima":
+		if kind == "local" {
+			return nil, fmt.Errorf("ZERULEAN_RUNNER=local pero falta Cargo. Instala Rust con rustup:\n%s", installRust)
+		}
 		if limaRunning(vm) {
 			return &Runner{Kind: "lima", VM: vm}, nil
 		}
-		return nil, errors.New("la VM de Lima \"" + vm + "\" no está prendida.\n" + runnerHelp)
+		return nil, fmt.Errorf("falta Cargo. Instala Rust con rustup:\n%s\nO prepara la VM de Lima (ver README) y ejecuta: limactl start %s", installRust, vm)
+	case "lima":
+		if limaRunning(vm) {
+			return &Runner{Kind: "lima", VM: vm}, nil
+		}
+		return nil, fmt.Errorf("la VM de Lima %q no está prendida. Ejecuta limactl start %s (ver README para crearla)", vm, vm)
 	default:
 		return nil, errors.New("ZERULEAN_RUNNER debe ser lima o local")
 	}
@@ -62,34 +68,124 @@ func limaRunning(vm string) bool {
 	return err == nil && strings.TrimSpace(string(out)) == "Running"
 }
 
-func localCargo() (string, error) {
+func localCargo() string {
 	if p, err := exec.LookPath("cargo"); err == nil {
-		return p, nil
+		return p
 	}
-	home, _ := os.UserHomeDir()
-	for _, p := range []string{"/opt/homebrew/opt/rustup/bin/cargo", "/usr/local/opt/rustup/bin/cargo", filepath.Join(home, ".cargo", "bin", "cargo")} {
-		if _, err := os.Stat(p); err == nil {
-			return p, nil
+	if home, err := os.UserHomeDir(); err == nil {
+		if p, err := exec.LookPath(filepath.Join(home, ".cargo", "bin", "cargo")); err == nil {
+			return p
 		}
 	}
-	return "", errors.New("ZERULEAN_RUNNER=local pero no hay cargo local.\n" + runnerHelp)
+	for _, p := range []string{"/opt/homebrew/opt/rustup/bin/cargo", "/usr/local/opt/rustup/bin/cargo"} {
+		if p, err := exec.LookPath(p); err == nil {
+			return p
+		}
+	}
+	return ""
 }
 
 // CargoCmd prepara `cargo args…` en dir, con variables extra (K=V).
 func (r *Runner) CargoCmd(dir string, env []string, args ...string) *exec.Cmd {
-	// Cada proyecto se compila una vez: la caché incremental (≈ la mitad del disco) no sirve.
-	env = append([]string{"CARGO_INCREMENTAL=0"}, env...)
+	if r.Kind == "lima" {
+		// Muchas pruebas de la VM compilan cada proyecto una sola vez.
+		env = append([]string{"CARGO_INCREMENTAL=0"}, env...)
+	} else {
+		env = append([]string{"CARGO_TARGET_DIR=" + filepath.Join(dir, "target")}, env...)
+	}
+	return r.RustToolCmd(dir, "cargo", env, args...)
+}
+
+// RustToolCmd usa las herramientas del mismo entorno que Cargo.
+func (r *Runner) RustToolCmd(dir, tool string, env []string, args ...string) *exec.Cmd {
 	if r.Kind == "local" {
-		cmd := exec.Command(r.Cargo, args...)
+		bin := tool
+		switch tool {
+		case "cargo":
+			bin = r.Cargo
+		case "rustc", "rustdoc":
+			if override := os.Getenv(strings.ToUpper(tool)); override != "" {
+				bin = override
+			}
+		}
+		if bin == tool {
+			if p, err := exec.LookPath(filepath.Join(filepath.Dir(r.Cargo), tool)); err == nil {
+				bin = p
+			}
+		}
+		cmd := exec.Command(bin, args...)
 		cmd.Dir = dir
-		// rustc vive junto a cargo; si cargo no venía del PATH, rustc tampoco.
-		cmd.Env = append(os.Environ(), "PATH="+filepath.Dir(r.Cargo)+string(os.PathListSeparator)+os.Getenv("PATH"))
+		cmd.Env = append(cmd.Environ(), "PATH="+filepath.Dir(r.Cargo)+string(os.PathListSeparator)+os.Getenv("PATH"))
 		cmd.Env = append(cmd.Env, env...)
 		return cmd
 	}
-	full := append([]string{"shell", "--workdir", dir, r.VM, "--", "env"}, env...)
-	full = append(full, "bash", "-c", `exec "$HOME/.cargo/bin/cargo" "$@"`, "cargo")
+	full := []string{"shell"}
+	if dir != "" {
+		full = append(full, "--workdir", dir)
+	}
+	full = append(full, r.VM, "--", "env")
+	full = append(full, env...)
+	full = append(full, "bash", "-c", `exec "$HOME/.cargo/bin/$0" "$@"`, tool)
 	return exec.Command("limactl", append(full, args...)...)
+}
+
+// RustVersion consulta el rustc que se usaría al compilar en dir.
+func (r *Runner) RustVersion(dir string) (string, error) {
+	if dir == "" && r.Kind == "local" {
+		// version se consulta sin archivo. Busca el Rust de la caché, donde
+		// compila Cargo, incluso si el directorio actual fija otro toolchain.
+		if root, err := localBuildRoot(); err == nil {
+			for {
+				if info, err := os.Stat(root); err == nil && info.IsDir() {
+					dir = root
+					break
+				}
+				parent := filepath.Dir(root)
+				if parent == root {
+					break
+				}
+				root = parent
+			}
+		}
+	}
+	out, err := r.RustToolCmd(dir, "rustc", nil, "--version").Output()
+	if err != nil {
+		return "", fmt.Errorf("no pude consultar la versión de Rust: %s\n%s", commandError(err), r.rustUpdateHelp())
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func (r *Runner) checkRustVersion(dir string) error {
+	version, err := r.RustVersion(dir)
+	if err != nil {
+		return err
+	}
+	fields := strings.Fields(version)
+	if len(fields) >= 2 && fields[0] == "rustc" {
+		number, _, _ := strings.Cut(fields[1], "-")
+		major, rest, _ := strings.Cut(number, ".")
+		minor, _, _ := strings.Cut(rest, ".")
+		haveMajor, majorErr := strconv.Atoi(major)
+		haveMinor, minorErr := strconv.Atoi(minor)
+		if majorErr == nil && minorErr == nil {
+			wantMajor, wantMinor, _ := strings.Cut(minimumRust, ".")
+			minMajor, _ := strconv.Atoi(wantMajor)
+			minMinor, _ := strconv.Atoi(wantMinor)
+			if haveMajor > minMajor || haveMajor == minMajor && haveMinor >= minMinor {
+				return nil
+			}
+			return fmt.Errorf("Rust %s es demasiado viejo; zer necesita Rust %s o posterior.\n%s", fields[1], minimumRust, r.rustUpdateHelp())
+		}
+	}
+	return fmt.Errorf("no pude leer la versión de Rust en %q", version)
+}
+
+func (r *Runner) rustUpdateHelp() string {
+	update := "rustup update"
+	if r.Kind == "lima" {
+		update = fmt.Sprintf(`limactl shell %s -- sh -c '"$HOME/.cargo/bin/rustup" update'`, r.VM)
+	}
+	return "Actualiza con: " + update
 }
 
 // ExecCmd prepara la ejecución de un binario generado (dentro de la VM si es Lima).
@@ -271,20 +367,60 @@ func (r *Runner) vmHome() (string, error) {
 	return string(out), nil
 }
 
+func localBuildRoot() (string, error) {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return "", fmt.Errorf("no pude encontrar la caché de usuario: %w", err)
+	}
+	return filepath.Join(cache, "zerulean", "build"), nil
+}
+
 // BuildDir decide dónde va el proyecto cargo de un archivo .zr. En Lima, en el disco de la VM
-// (~/zerulean-build/<nombre>-<hash de la ruta>); en local, junto al archivo (.zer/).
+// (~/zerulean-build/<nombre>-<hash de la ruta>); en local, en la caché del usuario.
 func (r *Runner) BuildDir(source, name string) (string, error) {
+	abs, err := filepath.Abs(source)
+	if err != nil {
+		return "", err
+	}
+	sum := fmt.Sprintf("%x", sha256.Sum256([]byte(abs)))
+	project := name + "-" + sum[:12]
 	if r.Kind == "local" {
-		return filepath.Join(filepath.Dir(source), ".zer", name), nil
+		root, err := localBuildRoot()
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(root, project), nil
 	}
 	home, err := r.vmHome()
 	if err != nil {
 		return "", err
 	}
-	sum := fmt.Sprintf("%x", sha256.Sum256([]byte(source)))
-	dir := path.Join(home, "zerulean-build", name+"-"+sum[:12])
+	dir := path.Join(home, "zerulean-build", project)
 	builtDirs.Store(dir, r.VM)
 	return dir, nil
+}
+
+// Dos procesos pueden pedir la misma compilación. El candado de Cargo protege
+// target, y este protege también el manifiesto y los fuentes que escribe zer.
+func lockLocalBuild(dir string) (func(), error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	lock, err := os.OpenFile(filepath.Join(dir, ".zer-lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	for {
+		err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX)
+		if !errors.Is(err, syscall.EINTR) {
+			break
+		}
+	}
+	if err != nil {
+		lock.Close()
+		return nil, err
+	}
+	return func() { lock.Close() }, nil
 }
 
 // builtDirs recuerda los proyectos que este proceso creó en la VM (dir → nombre de la VM), para

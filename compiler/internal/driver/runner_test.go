@@ -91,7 +91,7 @@ func assertZrrtSources(t *testing.T, runner *Runner, dir string) {
 }
 
 func TestZrrtTransportLocal(t *testing.T) {
-	entry := filepath.Join(t.TempDir(), "main.zr")
+	entry := filepath.Join(localTestEnv(t), "main.zr")
 	const source = "main() { stdo.line(42) }\n"
 	emission, err := compileSource(entry, source, Options{Runtime: "std"})
 	if err != nil {
@@ -161,6 +161,168 @@ func TestZrrtTransportLocal(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertCargoFile(t, runner, lib, string(want))
+}
+
+func localTestEnv(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CACHE_HOME", dir)
+	t.Setenv("PATH", dir)
+	t.Setenv("ZERULEAN_RUNNER", "")
+	t.Setenv("ZERULEAN_LIMA_VM", "prueba")
+	t.Setenv("ZERULEAN_VENDOR", "")
+	t.Setenv("RUSTC", "")
+	return dir
+}
+
+func fakeRunnerTool(t *testing.T, path, script string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRunnerSelection(t *testing.T) {
+	dir := localTestEnv(t)
+	fakeRunnerTool(t, filepath.Join(dir, "limactl"), `
+[ "$1" = list ] && [ "$4" = prueba ] || exit 1
+printf '%s\n' "${ZERULEAN_TEST_LIMA_STATUS:-Running}"
+`)
+	cargo := filepath.Join(dir, "cargo")
+	fakeRunnerTool(t, cargo, "exit 1\n")
+	r, err := FindRunner()
+	if err != nil || r.Kind != "local" || r.Cargo != cargo {
+		t.Fatalf("se esperaba Cargo local: %+v, %v", r, err)
+	}
+	t.Setenv("ZERULEAN_RUNNER", "lima")
+	r, err = FindRunner()
+	if err != nil || r.Kind != "lima" || r.VM != "prueba" {
+		t.Fatalf("se esperaba la VM forzada: %+v, %v", r, err)
+	}
+	t.Setenv("ZERULEAN_TEST_LIMA_STATUS", "Stopped")
+	if _, err := FindRunner(); err == nil || !strings.Contains(err.Error(), "limactl start prueba") {
+		t.Fatalf("se esperaba el diagnóstico de la VM apagada: %v", err)
+	}
+	t.Setenv("ZERULEAN_RUNNER", "local")
+	t.Setenv("ZERULEAN_TEST_LIMA_STATUS", "Running")
+	homeBin := filepath.Join(dir, ".cargo", "bin")
+	if err := os.MkdirAll(homeBin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	homeCargo := filepath.Join(homeBin, "cargo")
+	if err := os.Rename(cargo, homeCargo); err != nil {
+		t.Fatal(err)
+	}
+	r, err = FindRunner()
+	if err != nil || r.Cargo != homeCargo {
+		t.Fatalf("se esperaba Cargo en ~/.cargo/bin: %+v, %v", r, err)
+	}
+	if err := os.Remove(homeCargo); err != nil {
+		t.Fatal(err)
+	}
+	if localCargo() != "" {
+		t.Skip("hay Cargo instalado en la ruta fija de Homebrew")
+	}
+	if _, err := FindRunner(); err == nil || !strings.Contains(err.Error(), installRust) {
+		t.Fatalf("ZERULEAN_RUNNER=local debe exigir Cargo: %v", err)
+	}
+	t.Setenv("ZERULEAN_RUNNER", "")
+	r, err = FindRunner()
+	if err != nil || r.Kind != "lima" {
+		t.Fatalf("se esperaba la VM en automático: %+v, %v", r, err)
+	}
+	t.Setenv("ZERULEAN_TEST_LIMA_STATUS", "Stopped")
+	if _, err := FindRunner(); err == nil || !strings.Contains(err.Error(), installRust) || !strings.Contains(err.Error(), "limactl start prueba") {
+		t.Fatalf("faltan instrucciones de instalación: %v", err)
+	}
+}
+
+func TestLocalBuildCacheAndRustVersion(t *testing.T) {
+	dir := localTestEnv(t)
+	t.Setenv("CARGO_TARGET_DIR", filepath.Join(dir, "otro-target"))
+	fakeRunnerTool(t, filepath.Join(dir, "cargo"), `
+[ "$1" = build ] || exit 1
+/bin/mkdir -p target || exit 1
+[ "$CARGO_TARGET_DIR" -ef target ] || exit 1
+printf '%s\n' "$*" >> "$HOME/cargo.log"
+if [ "${ZERULEAN_TEST_FAIL:-}" = 1 ]; then
+  printf '%s\n' 'error: Rust inválido' >&2
+  exit 1
+fi
+`)
+	fakeRunnerTool(t, filepath.Join(dir, "rustc"), "printf 'rustc %s (prueba)\\n' \"$ZERULEAN_TEST_RUST_VERSION\"\n")
+	t.Setenv("ZERULEAN_TEST_RUST_VERSION", "1.81.0")
+	entry := filepath.Join(t.TempDir(), "main.zr")
+	if err := os.WriteFile(entry, []byte("main() {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Build(entry, false); err == nil || !strings.Contains(err.Error(), minimumRust) || !strings.Contains(err.Error(), "rustup update") {
+		t.Fatalf("se esperaba un error de versión antes de compilar: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "cargo.log")); !os.IsNotExist(err) {
+		t.Fatalf("se llamó a Cargo con un Rust viejo: %v", err)
+	}
+	t.Setenv("ZERULEAN_TEST_RUST_VERSION", minimumRust+".0")
+	bin, runner, err := BuildProgram(entry, false, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	build := filepath.Dir(filepath.Dir(filepath.Dir(bin)))
+	cache, err := os.UserCacheDir()
+	if err != nil || filepath.Dir(build) != filepath.Join(cache, "zerulean", "build") || !strings.HasPrefix(filepath.Base(build), "main-") {
+		t.Fatalf("carpeta de caché incorrecta: %s, %v", build, err)
+	}
+	other, err := runner.BuildDir(filepath.Join(t.TempDir(), "main.zr"), "main")
+	if err != nil || other == build {
+		t.Fatalf("dos main.zr comparten caché: %s y %s (%v)", build, other, err)
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(entry), ".zer")); !os.IsNotExist(err) {
+		t.Fatalf("se escribió junto al fuente: %v", err)
+	}
+	generated := filepath.Join(build, "src", "main.rs")
+	stamp := time.Unix(1000, 0)
+	if err := os.Chtimes(generated, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := Build(entry, false); err != nil || again != bin {
+		t.Fatalf("segunda compilación: %q, %v", again, err)
+	}
+	if stat, err := os.Stat(generated); err != nil || !stat.ModTime().Equal(stamp) {
+		t.Fatalf("la segunda compilación reescribió el Rust generado: %v, %v", stat, err)
+	}
+	t.Setenv("ZERULEAN_TEST_FAIL", "1")
+	if _, err := Build(entry, false); err == nil || !strings.Contains(err.Error(), "bug de zer, repórtalo") || !strings.Contains(err.Error(), "Rust inválido") {
+		t.Fatalf("diagnóstico de Cargo: %v", err)
+	}
+}
+
+func TestLocalCLinker(t *testing.T) {
+	dir := localTestEnv(t)
+	entry := filepath.Join(t.TempDir(), "main.zr")
+	source := `import { Extern } from "zr:c"
+interface API { number(): i32 }
+api! := Extern:new<API>("external")
+main() { unsafe({ level: "unstructured" }) { stdo.line(api.number()) } }
+`
+	if err := os.WriteFile(entry, []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fakeRunnerTool(t, filepath.Join(dir, "cargo"), "printf '%s\\n' \"$@\" > \"$HOME/cargo.log\"\n")
+	fakeRunnerTool(t, filepath.Join(dir, "rustc"), "echo 'rustc 1.99.0 (prueba)'\n")
+	if _, err := Build(entry, false); err == nil || !strings.Contains(err.Error(), "para enlazar las librerías de C: falta clang o cc") {
+		t.Fatalf("se esperaba un error de enlazador: %v", err)
+	}
+	clang := filepath.Join(dir, "clang")
+	fakeRunnerTool(t, clang, "exit 1\n")
+	if _, err := Build(entry, false); err != nil {
+		t.Fatal(err)
+	}
+	flags, err := os.ReadFile(filepath.Join(dir, "cargo.log"))
+	want := "--config\nbuild.rustflags=[" + tomlString("-Clinker="+clang) + "]\n"
+	if err != nil || !strings.Contains(string(flags), want) {
+		t.Fatalf("Cargo no recibió el enlazador %q: %s (%v)", clang, flags, err)
+	}
 }
 
 func TestZrrtTransportPrunesOldTree(t *testing.T) {

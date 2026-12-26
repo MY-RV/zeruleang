@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -208,6 +209,15 @@ func cachedCHeader(entry string) cHeaderReader {
 	}
 }
 
+func localCCompiler() (string, error) {
+	for _, name := range []string{"clang", "cc"} {
+		if path, err := exec.LookPath(name); err == nil {
+			return path, nil
+		}
+	}
+	return "", fmt.Errorf("falta clang o cc en PATH: instala un compilador de C")
+}
+
 func clangHeader(entry string) cHeaderReader {
 	return func(cfg cLibrary) (*cadapter.Library, error) {
 		runner := &Runner{Kind: "local"}
@@ -218,22 +228,39 @@ func clangHeader(entry string) cHeaderReader {
 				return nil, err
 			}
 		}
+		compiler, executable := "clang", "/usr/bin/env"
+		if runner.Kind == "local" {
+			var err error
+			executable, err = localCCompiler()
+			if err != nil {
+				return nil, fmt.Errorf("cabecera de C %s: %w", cfg.Header, err)
+			}
+			// cc también puede ser Clang, como en macOS.
+			compiler = filepath.Base(executable)
+		}
 		run := func(flags ...string) ([]byte, error) {
-			args := []string{"clang", "-x", "c", "-fno-builtin"}
+			var args []string
+			if runner.Kind == "lima" {
+				args = append(args, compiler)
+			}
+			args = append(args, "-x", "c", "-fno-builtin")
 			for _, dir := range cfg.Include {
 				args = append(args, "-I", dir)
 			}
 			args = append(args, flags...)
-			cmd := runner.ExecCmd(nil, nil, "/usr/bin/env", append(args, "-")...)
+			cmd := runner.ExecCmd(nil, nil, executable, append(args, "-")...)
 			cmd.Stdin = strings.NewReader("#include <" + cfg.Header + ">\n")
 			data, err := cmd.Output()
 			if err != nil {
-				if cmd.ProcessState != nil && cmd.ProcessState.ExitCode() == 127 {
+				if runner.Kind == "lima" && cmd.ProcessState != nil && cmd.ProcessState.ExitCode() == 127 {
 					return nil, fmt.Errorf("falta clang para leer la cabecera de C %s; instálalo en el entorno de compilación", cfg.Header)
 				}
 				msg := commandError(err)
 				if strings.Contains(msg, "file not found") {
 					return nil, fmt.Errorf("falta la cabecera de C %s o una de sus dependencias: %s", cfg.Header, msg)
+				}
+				if compiler == "cc" {
+					return nil, fmt.Errorf("no se pudo leer la cabecera %s con cc: usa Clang o un cc que admita -ast-dump=json: %s", cfg.Header, msg)
 				}
 				return nil, fmt.Errorf("no se pudo leer la cabecera %s con clang; comprueba que clang esté instalado: %s", cfg.Header, msg)
 			}

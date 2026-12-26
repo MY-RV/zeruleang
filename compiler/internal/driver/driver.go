@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -25,9 +26,10 @@ func (d *Diagnostics) Error() string { return d.Text }
 type Options struct {
 	Runtime string
 	// Warnings receives formatted, nonblocking diagnostics; nil keeps library calls silent.
-	Warnings    func(string)
-	readCHeader cHeaderReader
-	readRustdoc rustdocReader // Fixture injection for Go-only compiler tests.
+	Warnings     func(string)
+	readCHeader  cHeaderReader
+	readRustdoc  rustdocReader // Fixture injection for Go-only compiler tests.
+	selectRunner func() (*Runner, error)
 }
 
 // Compile lee el módulo de entrada y sus imports transitivos.
@@ -72,6 +74,11 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 	if options.readCHeader == nil {
 		options.readCHeader = clangHeader(path)
 	}
+	if options.selectRunner == nil {
+		var release func()
+		options.selectRunner, release = buildRunner(path)
+		defer release()
+	}
 	var out Analysis
 	p, headers := out.loadModules(path, cfg, loadOptions{
 		overlays:    map[string]string{filepath.Clean(path): src},
@@ -81,7 +88,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 			if options.readRustdoc != nil {
 				return options.readRustdoc
 			}
-			docs := cargoDocs{entry: path, manifest: manifest}
+			docs := cargoDocs{entry: path, manifest: manifest, selectRunner: options.selectRunner}
 			return docs.read
 		},
 	})
@@ -163,20 +170,49 @@ func Build(path string, release bool) (string, error) {
 	return BuildWithOptions(path, release, Options{})
 }
 func BuildWithOptions(path string, release bool, options Options) (string, error) {
+	bin, _, err := BuildProgram(path, release, options)
+	return bin, err
+}
+
+// BuildProgram devuelve el ejecutable y el entorno que lo compiló.
+func BuildProgram(path string, release bool, options Options) (string, *Runner, error) {
 	return cargoProject(path, release, false, options)
 }
 
 // CheckWithOptions lets rustc check obligations that depend on trait implementations.
 // Source-only programs finish as soon as the zerulean checker has accepted them.
 func CheckWithOptions(path string, options Options) error {
-	_, err := cargoProject(path, false, true, options)
+	_, _, err := cargoProject(path, false, true, options)
 	return err
 }
 
-func cargoProject(path string, release, checkOnly bool, options Options) (string, error) {
+// La selección es perezosa: un programa sin imports de Rust se revisa sin Cargo.
+// El candado local dura hasta acabar con la documentación y el binario.
+func buildRunner(entry string) (find func() (*Runner, error), release func()) {
+	var unlock func()
+	find = sync.OnceValues(func() (*Runner, error) {
+		runner, err := FindRunner()
+		if err != nil || runner.Kind != "local" {
+			return runner, err
+		}
+		dir, err := runner.BuildDir(entry, crateName(entry))
+		if err != nil {
+			return nil, err
+		}
+		unlock, err = lockLocalBuild(dir)
+		return runner, err
+	})
+	return find, func() {
+		if unlock != nil {
+			unlock()
+		}
+	}
+}
+
+func cargoProject(path string, release, checkOnly bool, options Options) (string, *Runner, error) {
 	cfg, err := readConfig(path)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if options.Runtime == "" {
 		options.Runtime = cfg.Runtime.Use
@@ -187,35 +223,29 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 	}
 	src, err := os.ReadFile(path)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
+	selectRunner, unlock := buildRunner(path)
+	defer unlock()
+	options.selectRunner = selectRunner
 	outCode, err := compileConfigured(path, string(src), options, cfg)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if checkOnly && len(cfg.Rust) == 0 {
-		return "", nil
+		return "", nil, nil
 	}
-	var runner *Runner
-	if len(cfg.Rust) > 0 {
-		if vendor == "" {
-			return "", fmt.Errorf("faltan los crates vendorizados: ejecuta tools/lima/vendor-deps.sh")
-		}
-		runner, err = rustRunner()
-	} else {
-		runner, err = FindRunner()
-	}
+	runner, err := selectRunner()
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return "", err
+	if runner.Kind == "lima" && len(cfg.Rust) > 0 && vendor == "" {
+		return "", nil, fmt.Errorf("faltan los crates vendorizados: ejecuta tools/lima/vendor-deps.sh")
 	}
 	name := crateName(path)
-	dir, err := runner.BuildDir(abs, name)
+	dir, err := runner.BuildDir(path, name)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	needs := manifestNeeds{
 		tokio:     outCode.NeedsTokio || cfg.adapterNeedsTokio(options.Runtime),
@@ -231,7 +261,10 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 		vendor = ""
 	}
 	if err := writeCargoProject(runner, dir, toml, vendor, outCode, cfg.cLibDirs...); err != nil {
-		return "", err
+		return "", nil, err
+	}
+	if err := runner.checkRustVersion(dir); err != nil {
+		return "", nil, err
 	}
 	action := "build"
 	if checkOnly {
@@ -249,16 +282,25 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 		args = append(args, "--release")
 		profile = "release"
 	}
+	if runner.Kind == "local" && !checkOnly && outCode.Bridges["cbridge"] != "" {
+		if _, err := exec.LookPath("cc"); err != nil {
+			clang, err := localCCompiler()
+			if err != nil {
+				return "", nil, fmt.Errorf("para enlazar las librerías de C: %w", err)
+			}
+			args = append(args, "--config", "build.rustflags=["+tomlString("-Clinker="+clang)+"]")
+		}
+	}
 	cmd := runner.CargoCmd(dir, nil, args...)
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Run(); err != nil {
 		if len(cfg.Rust) > 0 {
-			return "", rustBuildError(out.Bytes(), stderr.String(), outCode, err)
+			return "", nil, rustBuildError(out.Bytes(), stderr.String(), outCode, err)
 		}
-		return "", fmt.Errorf("el Rust generado no compiló (bug de zer, repórtalo):\n%s%s", stderr.String(), out.String())
+		return "", nil, fmt.Errorf("el Rust generado no compiló (bug de zer, repórtalo):\n%s%s", stderr.String(), out.String())
 	}
-	return filepath.Join(dir, "target", profile, name), nil
+	return filepath.Join(dir, "target", profile, name), runner, nil
 }
 
 func writeCargoProject(runner *Runner, dir, toml, vendor string, emission rust.Emission, cLibDirs ...string) error {

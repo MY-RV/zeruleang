@@ -196,7 +196,7 @@ func (c *projectConfig) manifest(name string, needs manifestNeeds) string {
 	if c.Name != "" {
 		name = c.Name
 	}
-	out := fmt.Sprintf("[package]\nname = %q\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[profile.dev]\noverflow-checks = true\n\n[profile.release]\noverflow-checks = false\n", name)
+	out := fmt.Sprintf("[package]\nname = %q\nversion = \"0.0.0\"\nedition = \"2021\"\nrust-version = %q\n\n[profile.dev]\noverflow-checks = true\n\n[profile.release]\noverflow-checks = false\n", name, minimumRust)
 	deps := make(map[string]crateDependency, len(c.Rust)+1)
 	for k, dep := range c.Rust {
 		deps[k] = dep

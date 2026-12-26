@@ -1,8 +1,8 @@
 #!/bin/bash
 # Descarga (una vez, con red) los crates que puede usar el Rust generado por zer y los deja en
 # ~/.cache/zerulean/vendor para compilar sin red (cargo --offline + source replacement).
-# cargo corre DENTRO de la VM de Lima "zerulean" (Rust no vive en el Mac). La VM ve el vendor en solo
-# lectura: descarga en su propio disco y lo manda al Mac como tar por stdout.
+# Para preparar la VM de Lima "zerulean", cargo descarga en el disco de la VM y manda
+# los crates al Mac como tar por stdout. La VM ve el vendor en solo lectura.
 # Uso: tools/lima/vendor-deps.sh
 set -euo pipefail
 VM="${ZERULEAN_LIMA_VM:-zerulean}"

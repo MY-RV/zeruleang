@@ -221,44 +221,60 @@ func cachedRustdoc(entry, manifest string) rustdocReader {
 
 type cargoDocs struct {
 	entry, manifest string
+	selectRunner    func() (*Runner, error)
 	runner          *Runner
 	dir             string
+	offline         []string
 	crates          map[string]string // direct dependency → exact Cargo package ID
 }
 
 func (d *cargoDocs) prepare() error {
-	runner, err := rustRunner()
+	selectRunner := d.selectRunner
+	if selectRunner == nil {
+		selectRunner = FindRunner
+	}
+	runner, err := selectRunner()
 	if err != nil {
 		return err
 	}
 	vendor := VendorDirectory()
-	if vendor == "" {
+	if vendor == "" && runner.Kind == "lima" {
 		return fmt.Errorf("faltan los crates vendorizados: ejecuta tools/lima/vendor-deps.sh")
 	}
 	abs, err := filepath.Abs(d.entry)
 	if err != nil {
 		return err
 	}
-	// Inspect and build with the same lockfile and vendored sources.
+	// La documentación y el binario se construyen con el mismo Cargo.lock.
 	dir, err := runner.BuildDir(abs, crateName(abs))
 	if err != nil {
 		return err
 	}
 	writes := map[string]string{
-		filepath.Join(dir, "Cargo.toml"):            d.manifest,
-		filepath.Join(dir, ".cargo", "config.toml"): vendorConfig(vendor),
+		filepath.Join(dir, "Cargo.toml"): d.manifest,
+	}
+	config := filepath.Join(dir, ".cargo", "config.toml")
+	var removes, offline []string
+	if vendor == "" {
+		removes = append(removes, config)
+	} else {
+		writes[config] = vendorConfig(vendor)
+		offline = append(offline, "--offline")
 	}
 	main := filepath.Join(dir, "src", "main.rs")
 	if _, err := runner.ReadFile(main); err != nil {
 		writes[main] = "fn main() {}\n"
 	}
-	if err := runner.Apply(writes, nil); err != nil {
+	if err := runner.Apply(writes, removes); err != nil {
 		return err
 	}
-	cmd := runner.CargoCmd(dir, nil, "metadata", "--offline", "--format-version=1")
+	if err := runner.checkRustVersion(dir); err != nil {
+		return err
+	}
+	cmd := runner.CargoCmd(dir, nil, append([]string{"metadata", "--format-version=1"}, offline...)...)
 	data, err := cmd.Output()
 	if err != nil {
-		return fmt.Errorf("cargo metadata --offline: %s", commandError(err))
+		return fmt.Errorf("cargo metadata: %s", commandError(err))
 	}
 	var meta struct {
 		Packages []struct{ ID, Name string }
@@ -285,7 +301,7 @@ func (d *cargoDocs) prepare() error {
 			}
 		}
 	}
-	d.runner, d.dir = runner, dir
+	d.runner, d.dir, d.offline = runner, dir, offline
 	return nil
 }
 
@@ -298,14 +314,17 @@ func (d *cargoDocs) read(pkg string) ([]byte, error) {
 	var data []byte
 	var err error
 	if id := d.crates[pkg]; id != "" {
-		cmd := d.runner.CargoCmd(d.dir, []string{"RUSTC_BOOTSTRAP=1"}, "rustdoc", "--offline", "-p", id, "--lib", "--", "-Zunstable-options", "--output-format", "json")
+		args := append([]string{"rustdoc"}, d.offline...)
+		args = append(args, "-p", id, "--lib", "--", "-Zunstable-options", "--output-format", "json")
+		cmd := d.runner.CargoCmd(d.dir, []string{"RUSTC_BOOTSTRAP=1"}, args...)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return nil, fmt.Errorf("rustdoc de %s: %w\n%s", pkg, err, out)
 		}
 		data, err = d.runner.ReadFile(filepath.Join(d.dir, "target", "doc", strings.ReplaceAll(pkg, "-", "_")+".json"))
+	} else if d.runner.Kind == "local" {
+		data, err = d.localToolchainDoc(pkg)
 	} else {
-		// Toolchain crates have no Cargo package ID. Read documentation for the
-		// active compiler, including the core snapshot prepared when vendoring.
+		// La VM guarda la API de core al preparar los crates.
 		const script = `set -eu
 sysroot=$("$HOME/.cargo/bin/rustc" --print sysroot)
 doc="$sysroot/share/doc/rust/json/$1.json"
@@ -330,6 +349,72 @@ exec cat -- "$doc"`
 	return data, nil
 }
 
+// El toolchain no aparece en cargo metadata. Si no trae su API en JSON,
+// generamos core con el mismo Rust que usó Cargo y guardamos el resultado.
+func (d *cargoDocs) localToolchainDoc(pkg string) ([]byte, error) {
+	switch pkg {
+	case "core", "std", "alloc", "proc_macro", "test":
+	default:
+		return nil, fmt.Errorf("falta la API externa de %s: declara el crate en zerulean.comp", pkg)
+	}
+	rustc := d.runner.RustToolCmd(d.dir, "rustc", nil, "--print", "sysroot")
+	out, err := rustc.Output()
+	if err != nil {
+		return nil, fmt.Errorf("no pude leer el sysroot de Rust: %s", commandError(err))
+	}
+	sysroot := strings.TrimSpace(string(out))
+	doc := filepath.Join(sysroot, "share", "doc", "rust", "json", pkg+".json")
+	if data, err := os.ReadFile(doc); err == nil && len(data) > 0 {
+		return data, nil
+	}
+	if pkg != "core" {
+		return nil, fmt.Errorf("falta la API de %s en %s: instala la documentación JSON del toolchain (rustup component add rust-docs-json, si está disponible)", pkg, doc)
+	}
+	return d.localCoreDoc(sysroot)
+}
+
+func (d *cargoDocs) localCoreDoc(sysroot string) ([]byte, error) {
+	out, err := d.runner.RustToolCmd(d.dir, "rustc", nil, "-vV").Output()
+	if err != nil {
+		return nil, fmt.Errorf("no pude identificar el toolchain de Rust: %s", commandError(err))
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return nil, fmt.Errorf("no pude ubicar la caché de rustdoc: %w", err)
+	}
+	key := fmt.Sprintf("%x", sha256.Sum256([]byte(sysroot+"\x00"+string(out))))
+	dir := filepath.Join(cache, "zerulean", "rustdoc", key)
+	dest := filepath.Join(dir, "core.json")
+	if data, err := os.ReadFile(dest); err == nil && len(data) > 0 {
+		return data, nil
+	}
+	src := filepath.Join(sysroot, "lib", "rustlib", "src", "rust", "library", "core", "src", "lib.rs")
+	if _, err := os.Stat(src); os.IsNotExist(err) {
+		return nil, fmt.Errorf("falta rust-src para generar la API de core: ejecuta rustup component add rust-src")
+	} else if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return nil, err
+	}
+	stage, err := os.MkdirTemp(dir, "core-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(stage)
+	cmd := d.runner.RustToolCmd(d.dir, "rustdoc", []string{"RUSTC_BOOTSTRAP=1"}, "--edition=2024", "--crate-name", "core",
+		"--crate-type", "lib", "-Zunstable-options", "--output-format", "json", "-o", stage, src)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return nil, fmt.Errorf("no pude generar la API de core con rustdoc: %v\n%s", err, out)
+	}
+	generated := filepath.Join(stage, "core.json")
+	data, err := os.ReadFile(generated)
+	if err != nil {
+		return nil, fmt.Errorf("no pude leer la API generada de core: %w", err)
+	}
+	return data, os.Rename(generated, dest)
+}
+
 func commandError(err error) string {
 	if e, ok := err.(*exec.ExitError); ok && len(e.Stderr) > 0 {
 		return strings.TrimSpace(string(e.Stderr))
@@ -338,9 +423,6 @@ func commandError(err error) string {
 }
 
 func rustRunner() (*Runner, error) {
-	if os.Getenv("ZERULEAN_RUNNER") == "local" {
-		return nil, fmt.Errorf("el adaptador Rust necesita el runner de Lima zerulean")
-	}
 	return FindRunner()
 }
 
