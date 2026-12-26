@@ -1,0 +1,56 @@
+import { HashMap } from "zr:collections"
+
+struct Punto { x: i32 }
+
+Punto.[+](otro: Punto): Punto => Punto { x: this.x + otro.x }
+
+struct Caja { n: i32, p: Punto, nombre: text }
+
+&Caja.num(): &i32 => n
+&Caja.punto(): &Punto => p
+&Caja.titulo(): &text => nombre
+&Caja.sube() { num() += 100 }
+
+struct Registro { veces: HashMap<text, i32> }
+
+&Registro.anota(clave: text) { veces.getOrSet(clone clave, 0) += 1 }
+
+avisa(donde: text): i32 {
+  stdo.line("paso por {donde}")
+  return 1
+}
+
+main() {
+  veces := HashMap<text, i32>:new()
+  for palabra in ["a", "b", "a"] { veces.getOrSet(clone palabra, 0) += 1 }
+  stdo.line("{veces}")
+
+  c := Caja { n: 1, p: Punto { x: 1 }, nombre: "uno" }
+  c.num() += 4
+  c.num() <<= 1
+  (c.num()) -= 2
+  c.punto() += Punto { x: 5 }
+  c.titulo() += " y dos"
+  c.sube()
+  stdo.line("{c}")
+
+  textos := HashMap<i32, text>:new()
+  cola := "!"
+  textos.getOrSet(avisa("la clave"), "hola") += cola
+  textos.getOrSet(1, "") += cola
+  stdo.line("{textos} {cola}")
+  veces.getOrSet("c", avisa("el inicial")) += avisa("lo que suma")
+
+  r := Registro { veces: HashMap<text, i32>:new() }
+  r.anota("x")
+  r.anota("x")
+  r.veces.getOrSet("y", 5) *= 2
+  if r.veces.len() == 2 {
+    sumar := () => { r.veces.getOrSet("y", 0) += 1 }
+    sumar()
+  }
+  stdo.line("{r.veces} {veces}")
+
+  n, err := checked { veces.getOrSet("a", 0) += 1; return 1 }
+  stdo.line("{n} {err}")
+}

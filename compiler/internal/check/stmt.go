@@ -549,18 +549,19 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		if s.Op == syntax.ASSIGN {
 			c.recordCleanup(x.Type(), s.Pos)
 		}
-		defer c.hold(base)()
-		if v == nil {
-			v = c.expr(s.Value, c.compoundWant(x.Type(), assignOps[s.Op]))
+		return c.assignPlace(s, x, base, v)
+	}
+	if target, ok := unparen(s.Target).(*syntax.Call); ok && s.Op != syntax.ASSIGN {
+		// f() += v escribe en lo que f presta con &, igual que x := f(); x += v.
+		x := c.expr(target, ir.Invalid)
+		if call, ok := x.(*ir.Call); ok && exclusiveResult(call) != nil {
+			return c.assignPlace(s, x, x, nil)
 		}
-		c.assignable(v, c.compoundWant(x.Type(), assignOps[s.Op]), s.Value.ExprPos())
-		op := assignOps[s.Op]
-		if op != "=" && x.Type() != ir.Invalid && c.method(x.Type(), operatorProtocol[op[:len(op)-1]], false) == nil && !builtinOperator(x.Type(), op) {
-			c.errf(s.Pos, "%s no aplica a %s%s", op, x.Type(), handleHint(x.Type()))
+		if x.Type() != ir.Invalid {
+			c.errf(target.Pos, "%s necesita algo que se pueda modificar; una llamada solo lo presta si es un método con & delante y & en el retorno", assignOps[s.Op])
 		}
-		v = c.compoundValue(x.Type(), op, v, s.Value.ExprPos())
-		c.usePlace(base, s.Pos)
-		return &ir.IndexAssign{Target: x, Op: op, Value: v, Protocol: c.compoundProtocol(x.Type(), op, v, s.Pos)}
+		c.expr(s.Value, ir.Invalid)
+		return nil
 	}
 	if sel, ok := unparen(s.Target).(*syntax.Selector); ok {
 		defer c.writing(sel)()
@@ -707,6 +708,22 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	}
 	vi.v.Reassigned = true
 	return &ir.Assign{Var: vi.v, Op: op, Value: val, Protocol: c.compoundProtocol(t, op, val, s.Pos)}
+}
+
+// assignPlace escribe en un elemento o en lo que una llamada presta con &.
+func (c *checker) assignPlace(s *syntax.AssignStmt, x, base, v ir.Expr) ir.Stmt {
+	defer c.hold(base)()
+	if v == nil {
+		v = c.expr(s.Value, c.compoundWant(x.Type(), assignOps[s.Op]))
+	}
+	c.assignable(v, c.compoundWant(x.Type(), assignOps[s.Op]), s.Value.ExprPos())
+	op := assignOps[s.Op]
+	if op != "=" && x.Type() != ir.Invalid && c.method(x.Type(), operatorProtocol[op[:len(op)-1]], false) == nil && !builtinOperator(x.Type(), op) {
+		c.errf(s.Pos, "%s no aplica a %s%s", op, x.Type(), handleHint(x.Type()))
+	}
+	v = c.compoundValue(x.Type(), op, v, s.Value.ExprPos())
+	c.usePlace(base, s.Pos)
+	return &ir.IndexAssign{Target: x, Op: op, Value: v, Protocol: c.compoundProtocol(x.Type(), op, v, s.Pos)}
 }
 
 func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
