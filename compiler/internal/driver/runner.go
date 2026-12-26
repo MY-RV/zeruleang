@@ -15,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -29,8 +28,8 @@ type Runner struct {
 const installRust = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
 
 // La edición 2021 pide 1.56. Los punteros &raw (también en zrrt) y los
-// bloques unsafe extern del puente C piden 1.82.
-const minimumRust = "1.82"
+// bloques unsafe extern del puente C piden 1.82, y la raíz entera de zr:math, 1.84.
+const minimumRust = "1.84"
 
 // FindRunner respeta ZERULEAN_RUNNER. En automático prefiere Cargo local a Lima.
 func FindRunner() (*Runner, error) {
@@ -389,7 +388,9 @@ func (r *Runner) BuildDir(source, name string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return filepath.Join(root, project), nil
+		dir := filepath.Join(root, project)
+		builtDirs.Store(dir, "")
+		return dir, nil
 	}
 	home, err := r.vmHome()
 	if err != nil {
@@ -410,20 +411,14 @@ func lockLocalBuild(dir string) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	for {
-		err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX)
-		if !errors.Is(err, syscall.EINTR) {
-			break
-		}
-	}
-	if err != nil {
+	if err := waitLock(lock); err != nil {
 		lock.Close()
 		return nil, err
 	}
 	return func() { lock.Close() }, nil
 }
 
-// builtDirs recuerda los proyectos que este proceso creó en la VM (dir → nombre de la VM), para
+// builtDirs recuerda los proyectos que este proceso creó en la VM (dir → nombre de la VM, o vacío en local), para
 // que las pruebas los borren al terminar: cada corrida usa carpetas temporales nuevas, y sin esto el
 // disco de la VM se llena con compilaciones que nadie vuelve a usar.
 var builtDirs sync.Map
@@ -434,20 +429,28 @@ func RemoveBuiltDirs() error { return removeBuiltDirs("") }
 // removeBuild borra solo el proyecto de un ejecutable. Otros pueden seguir compilando.
 func removeBuild(binary string) error { return removeBuiltDirs(binary) }
 
-// Solo toca carpetas dentro de ~/zerulean-build. Sin ejecutable, las borra todas.
+// Solo toca carpetas dentro de ~/zerulean-build o de la caché local. Sin ejecutable, las borra todas.
 func removeBuiltDirs(binary string) error {
 	byVM := map[string][]string{}
+	var locals []string
 	builtDirs.Range(func(k, v any) bool {
 		dir, vm := k.(string), v.(string)
 		if binary != "" && !strings.HasPrefix(binary, dir+"/") {
 			return true
 		}
-		if strings.Contains(dir, "/zerulean-build/") {
+		if root, err := localBuildRoot(); vm == "" && err == nil && filepath.Dir(dir) == root {
+			locals = append(locals, dir)
+		} else if strings.Contains(dir, "/zerulean-build/") {
 			byVM[vm] = append(byVM[vm], dir)
 		}
 		builtDirs.Delete(k)
 		return true
 	})
+	for _, dir := range locals {
+		if err := os.RemoveAll(dir); err != nil {
+			return err
+		}
+	}
 	for vm, dirs := range byVM {
 		cmd := exec.Command("limactl", "shell", vm, "--", "xargs", "-0", "rm", "-rf", "--")
 		cmd.Stdin = strings.NewReader(strings.Join(dirs, "\x00"))
