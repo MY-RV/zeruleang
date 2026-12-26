@@ -1,0 +1,2 @@
+itn struct Registro { prv codigo: i32; itn etiqueta: text }
+itn Registro:nuevo(): Registro => Registro { etiqueta: "inicio", codigo: 8 }

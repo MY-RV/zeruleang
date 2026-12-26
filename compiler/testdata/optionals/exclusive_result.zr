@@ -1,0 +1,35 @@
+struct Row { value: i32 }
+struct Table { rows: Row[]; count: i32? }
+
+&Table.first(): &Row => this.rows[0]
+&Table.total(): &i32? => this.count
+&Row.add(n: i32): &Row {
+  this.value += n
+  return this
+}
+
+argument(): i32 {
+  stdo.line("argumento")
+  return 2
+}
+
+increment(n: &i32) { n += 1 }
+
+main() {
+  table: Table? = Table { rows: [Row { value: 1 }], count: 7 }
+  row := table?.first()?.add(argument())
+  if row != nil { row.value += 3 }
+  table?.first()?.add(4)
+  stdo.line(table?.first()?.value)
+
+  count := table?.total()
+  if count != nil {
+    alias: i32 = count
+    increment(alias)
+  }
+  stdo.line(table?.count)
+
+  missing: Table? = nil
+  row = missing?.first()?.add(argument())
+  stdo.line(row == nil)
+}

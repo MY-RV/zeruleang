@@ -27,7 +27,7 @@ type Assign struct {
 
 type IndexAssign struct {
 	Protocol *Func
-	Target   *Index
+	Target   Expr // *Index o llamada a &[[]] que presta el elemento
 	Op       string
 	Value    Expr
 }
@@ -424,10 +424,11 @@ type OptionalField struct {
 func (e *OptionalField) Type() Type { return OptionalOf(e.T) }
 
 type OptionalCall struct {
-	X    Expr
-	Bind *Var
-	Body Expr
-	Mode string
+	X         Expr
+	Bind      *Var
+	Body      Expr
+	Mode      string
+	Exclusive bool
 }
 
 func (e *OptionalCall) Type() Type {

@@ -217,6 +217,9 @@ func (e *emitter) paramType(v *ir.Var) string {
 	if i, ok := v.Type.(*ir.Interface); ok && i != ir.UTF && v.Mode == "&" {
 		return "&mut dyn " + e.interfaceType(i)
 	}
+	if utfMutableParam(v) {
+		return "&mut dyn crate::" + e.textModule + "::ErasedMut"
+	}
 	switch v.Mode {
 	case "*":
 		return e.rustType(v.Type, false)

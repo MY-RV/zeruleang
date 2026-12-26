@@ -12,6 +12,9 @@ func (e *emitter) textOwned(code string, t ir.Type) string {
 		return "(" + code + ").to_owned()"
 	}
 	if _, ok := t.(*ir.TypeParam); ok {
+		if e.usesGenericUTF {
+			return "<" + ident(t.String()) + " as crate::" + e.textModule + "::Utf>::from_erased(crate::" + e.textModule + "::SourceRef::borrowed_utf(" + code + "))"
+		}
 		return "<" + ident(t.String()) + " as crate::" + e.textModule + "::Utf>::from_text(&crate::" + e.textModule + "::Source::text(" + code + "))"
 	}
 	if t == ir.Utf16 {
@@ -35,13 +38,17 @@ func (e *emitter) text8(x ir.Expr) string {
 	if x.Type() == ir.String {
 		return "(" + e.textView(x) + ").to_string()"
 	}
-	return "crate::" + e.textModule + "::Source::text(" + e.textView(x) + ")"
+	return e.textSourceMethod("text") + "(" + e.textView(x) + ")"
 }
 func (e *emitter) textView(x ir.Expr) string {
 	if x.Type() == ir.UTF {
 		return e.utfView(x)
 	}
-	return e.expr(x, view)
+	code := e.expr(x, view)
+	if e.usesGenericUTF && mutableTextReference(x) {
+		return "&*(" + code + ")"
+	}
+	return code
 }
 func (e *emitter) textLiteral(x *ir.Str, c ctx) string {
 	if _, ok := x.Type().(*ir.TypeParam); ok {
@@ -92,7 +99,7 @@ func (e *emitter) textUnitAt(code, index string, t ir.Type) string {
 	if t == ir.String {
 		return "(" + code + ").as_bytes()[" + index + "]"
 	}
-	return "crate::" + e.textModule + "::Source::unit_at(" + code + ", " + index + ")"
+	return e.textSourceMethod("unit_at") + "(" + code + ", " + index + ")"
 }
 func (e *emitter) textSlice(x *ir.Slice, c ctx) string {
 	lo, hi := "0usize", e.none
@@ -103,7 +110,7 @@ func (e *emitter) textSlice(x *ir.Slice, c ctx) string {
 		hi = e.some + "(" + e.sliceBound(x.Hi, x.Incl, true) + ")"
 	}
 	if _, ok := x.Type().(*ir.TypeParam); ok {
-		code := "crate::" + e.textModule + "::Source::text_slice(" + e.textView(x.X) + ", " + lo + ", " + hi + ")"
+		code := e.textSourceMethod("text_slice") + "(" + e.textView(x.X) + ", " + lo + ", " + hi + ")"
 		if c == owned {
 			return e.textOwned(code, x.Type())
 		}
@@ -124,6 +131,9 @@ func (e *emitter) textSlice(x *ir.Slice, c ctx) string {
 }
 func (e *emitter) textCall(x *ir.StringCall, c ctx) string {
 	if x.X.Type() == ir.UTF && x.Name != "convert" {
+		if utfMutation(x.Name) {
+			return e.textMutation(x, c)
+		}
 		return e.utfCall(x, c)
 	}
 	if textDecodeCall(x.Name) {
@@ -150,7 +160,7 @@ func (e *emitter) textCall(x *ir.StringCall, c ctx) string {
 		return code
 	case "rune":
 		if _, ok := x.X.Type().(*ir.TypeParam); ok {
-			return "crate::" + e.textModule + "::Source::runes(" + recv() + ")"
+			return e.textSourceMethod("runes") + "(" + recv() + ")"
 		}
 		suffix := "8"
 		if x.X.Type() == ir.Utf16 {
@@ -164,17 +174,23 @@ func (e *emitter) textCall(x *ir.StringCall, c ctx) string {
 		return e.valueAdapt("("+e.text8(x.X)+").chars().collect::<"+e.vectorType+"<char>>()", x.T, c)
 	case "len":
 		if _, ok := x.X.Type().(*ir.TypeParam); ok {
-			return "crate::" + e.textModule + "::Source::unit_len(" + recv() + ")"
+			return e.textSourceMethod("unit_len") + "(" + recv() + ")"
 		}
 		return "(" + recv() + ").len()"
 	case "trim", "trimStart", "trimEnd":
-		code := "crate::" + e.textModule + "::Source::text_trim(" + recv() + ", " + fmt.Sprint(x.Name != "trimEnd") + ", " + fmt.Sprint(x.Name != "trimStart") + ")"
+		code := e.textSourceMethod("text_trim") + "(" + recv() + ", " + fmt.Sprint(x.Name != "trimEnd") + ", " + fmt.Sprint(x.Name != "trimStart") + ")"
 		if c == owned {
 			return e.textOwned(code, x.T)
 		}
 		return code
 	case "push", "pop", "tryPop", "clear", "reserve", "cap":
 		return e.textMutation(x, c)
+	}
+	if e.usesGenericUTF && x.X.Type().Kind() == ir.KTypeParam {
+		switch x.Name {
+		case "toUpper", "toLower", "replace", "split":
+			return e.genericUTFTransform(x, c)
+		}
 	}
 	input := "(" + e.text8(x.X) + ")"
 	args := []string{}
@@ -211,7 +227,10 @@ func (e *emitter) textMutation(x *ir.StringCall, c ctx) string {
 			input := e.expr(cl.X, view)
 			decode := "v.to_string()"
 			if elem != ir.String {
-				decode = "crate::" + e.textModule + "::Source::text(v)"
+				decode = e.textSourceMethod("text") + "(v)"
+			}
+			if elem == ir.UTF {
+				decode = "v.as_utf().text()"
 			}
 			b.WriteString("let " + n + " = (" + input + ").iter().map(|v: &" + e.rustType(elem, false) + "| " + decode + ").collect::<" + e.vectorType + "<" + e.stringType + ">>(); ")
 			args = append(args, "..."+n)
@@ -230,25 +249,29 @@ func (e *emitter) textMutation(x *ir.StringCall, c ctx) string {
 		mut = "&"
 	}
 	b.WriteString("let " + recv + " = " + mut + "(" + place + "); ")
+	trait := "crate::" + e.textModule + "::Utf"
+	if x.X.Type() == ir.UTF {
+		trait = "crate::" + e.textModule + "::ErasedMut"
+	}
 	switch x.Name {
 	case "pop", "tryPop":
-		value := "crate::" + e.textModule + "::Utf::text_pop(" + recv + ")"
+		value := trait + "::text_pop(" + recv + ")"
 		b.WriteString(e.popValue(value, x.Name, "texto vacío") + " }")
 		return e.valueAdapt(b.String(), x.T, c)
 	}
-	if _, generic := x.X.Type().(*ir.TypeParam); generic {
+	if _, generic := x.X.Type().(*ir.TypeParam); generic || x.X.Type() == ir.UTF {
 		if x.Name == "push" {
 			for _, a := range args {
 				if strings.HasPrefix(a, "...") {
 					v := e.temp()
-					b.WriteString("for " + v + " in " + a[3:] + " { crate::" + e.textModule + "::Utf::text_push(" + recv + ", &" + v + "); } ")
+					b.WriteString("for " + v + " in " + a[3:] + " { " + trait + "::text_push(" + recv + ", &" + v + "); } ")
 				} else {
-					b.WriteString("crate::" + e.textModule + "::Utf::text_push(" + recv + ", &" + a + "); ")
+					b.WriteString(trait + "::text_push(" + recv + ", &" + a + "); ")
 				}
 			}
 		} else {
 			name := map[string]string{"cap": "text_cap", "clear": "text_clear", "reserve": "text_reserve"}[x.Name]
-			b.WriteString("crate::" + e.textModule + "::Utf::" + name + "(" + strings.Join(append([]string{recv}, args...), ", ") + ")")
+			b.WriteString(trait + "::" + name + "(" + strings.Join(append([]string{recv}, args...), ", ") + ")")
 		}
 		b.WriteString(" }")
 		return e.valueAdapt(b.String(), x.T, c)
@@ -290,12 +313,15 @@ func (e *emitter) textSupport() {
 	e.line("")
 	e.line("mod %s {", e.textModule)
 	runtime := textRuntime
+	if e.usesGenericUTF {
+		runtime = genericUTFRuntime(runtime)
+	}
 	if e.usesTasks {
 		runtime = strings.Replace(runtime,
 			"type Unit: Copy + std::fmt::Display + PartialEq;",
 			"type Unit: Copy + std::fmt::Display + PartialEq + Send + Sync + 'static;", 1)
 	}
-	e.sb.WriteString(runtime)
+	e.sb.WriteString(e.textPrintBounds(e.textTruthBounds(runtime)))
 	if e.usesTextUnits || e.usesTextDecode {
 		e.sb.WriteString(textScalarsRuntime)
 	}
@@ -307,6 +333,21 @@ func (e *emitter) textSupport() {
 	}
 	if e.usesErasedUTF {
 		e.sb.WriteString(erasedUTFRuntime)
+	}
+	if e.usesUTFMut || e.usesGenericUTF {
+		e.sb.WriteString(erasedUTFOwnedSource)
+	}
+	if e.usesUTFMut {
+		e.utfMutableSupport()
+	}
+	if e.usesGenericUTF {
+		runtime := genericErasedUTFRuntime
+		if e.usesTasks {
+			runtime = strings.Replace(runtime,
+				"type Unit: Copy + std::fmt::Display + PartialEq;",
+				"type Unit: Copy + std::fmt::Display + PartialEq + Send + Sync + 'static;", 1)
+		}
+		e.sb.WriteString(e.textPrintBounds(e.textTruthBounds(runtime)))
 	}
 	e.line("}")
 }

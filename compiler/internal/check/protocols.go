@@ -81,7 +81,11 @@ func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 	case "[call]":
 		return
 	case "[[]]":
-		valid = len(fn.Params) > 0 && fn.Ret != ir.Void && fn.Receiver.Mode == ""
+		valid = len(fn.Params) > 0 && fn.Ret != ir.Void && (fn.Receiver.Mode == "" || fn.Receiver.Mode == "&" && fn.ReturnBorrow != nil && fn.ReturnBorrow.Mutable)
+		if !valid {
+			c.errf(p, "firma inválida para [[]]; usa %s.[[]](…): T o &%s.[[]](…): &T", fn.Owner, fn.Owner)
+			return
+		}
 	case "[-u]", "[!]":
 		valid = len(fn.Params) == 0 && fn.Ret != ir.Void && fn.Receiver.Mode == ""
 	default:
@@ -338,17 +342,6 @@ func (c *checker) textProtocol(t ir.Type) *ir.Func {
 	return nil
 }
 
-func (c *checker) printable(t ir.Type, p syntax.Pos) bool {
-	if opt, ok := t.(*ir.Optional); ok {
-		return c.printable(opt.Elem, p)
-	}
-	if fn := c.method(t, "[text]", false); fn != nil {
-		c.memberVisible(fn.Vis, t, p, "protocolo [text]")
-		return true
-	}
-	return ir.IsPrintable(t)
-}
-
 // checkIteration comprueba una llamada concreta o las firmas de un contrato
 // que podrá invocar el iterador fuera del bloque donde se obtuvo.
 func (c *checker) checkIteration(t ir.Type, iterable bool, p syntax.Pos, contract string) bool {
@@ -371,18 +364,4 @@ func (c *checker) checkIteration(t ir.Type, iterable bool, p syntax.Pos, contrac
 	}
 	c.memberVisible(fn.Vis, t, p, "método next")
 	return true
-}
-
-func (c *checker) stringValue(x ir.Expr, p syntax.Pos, verb string) ir.Expr {
-	if t := x.Type(); t != ir.Invalid && !c.printable(t, p) {
-		if msg := c.printedError(x, p); msg != nil {
-			return msg
-		}
-		c.printError(p, t, verb)
-	}
-	if f := c.textProtocol(x.Type()); f != nil {
-		c.checkUnsafeCall(f, p)
-		return &ir.Stringify{X: x, Method: f}
-	}
-	return x
 }

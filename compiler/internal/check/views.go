@@ -24,13 +24,13 @@ func (c *checker) resolveReturnType(fn *ir.Func, te *syntax.TypeExpr) ir.Type {
 	if t == ir.Invalid {
 		return t
 	}
-	if fn.Receiver == nil || fn.Receiver.Mode != "&" && (ir.IsText(t) || t.Kind() == ir.KArray) {
+	if fn.Receiver == nil || fn.Receiver.Mode != "&" && (fn.Name == "[[]]" || ir.IsText(t) || t.Kind() == ir.KArray) {
 		fn.BorrowedReturn = true
 		// Start recursive calls at the empty set of origins.
 		fn.ReturnBorrow = &ir.BorrowResult{Static: true}
 		return t
 	}
-	if fn.Receiver.Mode != "&" || fn.Owner.Kind() != ir.KStruct || fn.Protocol {
+	if fn.Receiver.Mode != "&" || fn.Owner.Kind() != ir.KStruct || fn.Protocol && fn.Name != "[[]]" {
 		c.errf(te.Pos, "el retorno exclusivo requiere un método de struct con receptor &; revisa el receptor o quita & del retorno")
 		return ir.Invalid
 	}
@@ -43,6 +43,10 @@ func exclusiveResult(x ir.Expr) *ir.Call {
 	case *ir.Call:
 		if x.Func.ReturnBorrow != nil && x.Func.ReturnBorrow.Mutable {
 			return x
+		}
+	case *ir.OptionalCall:
+		if x.Exclusive {
+			return exclusiveResult(x.Body)
 		}
 	case *ir.FieldRef:
 		return exclusiveResult(x.X)
@@ -58,6 +62,14 @@ func exclusiveResult(x ir.Expr) *ir.Call {
 
 func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 	switch x := x.(type) {
+	case *ir.OptionalCall:
+		if x.Exclusive {
+			return c.optionalLoan(x)
+		}
+	case *ir.Unwrap:
+		if ir.OptionalMutableLoan(x.X) {
+			return &ir.BorrowResult{Mutable: true}, c.optionalLoanOrigins(x.X)
+		}
 	case *ir.FieldRef:
 		if ir.IsHandleType(x.X.Type()) && x.Field.Name != "v" {
 			// Una portilla solo se presta en la llamada, no como alias local.
@@ -195,6 +207,9 @@ func (c *checker) arrayArgumentView(x ir.Expr, param *ir.Var, pos syntax.Pos) ir
 // Loan origins can outlive evaluation of a view even when the result is
 // not itself a place. Projections of a borrowed result keep the full origin.
 func (c *checker) loanOrigins(x ir.Expr) []loan {
+	if base := optionalLoanRoot(x); base != nil {
+		return c.optionalLoanOrigins(base)
+	}
 	for {
 		if v, path := place(x); v != nil {
 			l := loan{v: v, path: path}
@@ -221,7 +236,7 @@ func (c *checker) loanOrigins(x ir.Expr) []loan {
 				return nil
 			}
 			x = e.X
-		case *ir.Call, *ir.Invoke, *ir.RawMem:
+		case *ir.Call, *ir.Invoke, *ir.RawMem, *ir.OptionalCall:
 			_, loans := c.viewOf(x)
 			return loans
 		default:
@@ -231,6 +246,13 @@ func (c *checker) loanOrigins(x ir.Expr) []loan {
 }
 
 func (c *checker) borrowArgument(x ir.Expr, mode string, p syntax.Pos) {
+	if ir.OptionalMutableLoan(x) {
+		if mode == "&" {
+			c.errf(p, "el resultado de ?. presta el contenido; comprueba el opcional antes de pasarlo con &")
+		} else {
+			c.optionalLoanCopy(x, p)
+		}
+	}
 	c.checkContainerArgument(x, p)
 	// The direct place needs its capability checked here. A temporary view
 	// already checked its sources during evaluation, where any leases on the
@@ -442,13 +464,26 @@ func (c *checker) viewEscapes(v *ir.Var, loans []loan) bool {
 
 func (c *checker) bindView(v *ir.Var, x ir.Expr, pos syntax.Pos) bool {
 	b, loans := c.viewOf(x)
-	if v.IsView && v.MutableView != (b != nil && b.Mutable) {
+	optionalMutable := ir.OptionalMutableLoan(x)
+	if _, nilValue := x.(*ir.Nil); nilValue && v.OptionalMutableView {
+		c.st.releaseView(v)
+		return true
+	}
+	if v.IsView && (v.MutableView != (b != nil && b.Mutable) || v.OptionalMutableView != optionalMutable) {
 		c.errf(pos, "mantén el tipo de préstamo de %s; declara otra variable para este valor", v.Name)
 		return true
 	}
 	if b != nil && b.Mutable {
 		if ref, ok := x.(*ir.VarRef); ok && ref.Var != v {
 			loans = append(slices.Clone(loans), loan{v: ref.Var, mode: "&"})
+		}
+		if base := optionalLoanRoot(x); base != nil {
+			if ref, ok := base.(*ir.VarRef); ok {
+				ref.Var.Reassigned = true
+			}
+			if v.IsView && c.viewEscapes(v, loans) {
+				c.errf(pos, "el préstamo exclusivo sobrevive a su origen; conserva el dueño hasta el último uso")
+			}
 		}
 	}
 	if b != nil && b.Mixed {
@@ -460,6 +495,7 @@ func (c *checker) bindView(v *ir.Var, x ir.Expr, pos syntax.Pos) bool {
 	if b != nil && !b.Mutable {
 		loans = c.callLoans(x, pos, -1, loans)
 	}
+	v.OptionalMutableView = optionalMutable
 	return c.bindViewResult(v, b, loans, pos)
 }
 
@@ -596,6 +632,9 @@ func (c *checker) finishReturnedViews(fn *ir.Func) {
 }
 
 func (c *checker) returnedView(x ir.Expr, pos syntax.Pos, prepared bool) (ir.Expr, *ir.BorrowResult) {
+	if optionalLoanRoot(x) != nil {
+		return c.optionalLoanCopy(x, pos), nil
+	}
 	switch x := x.(type) {
 	case *ir.ViewBlock:
 		return x, x.Result
@@ -634,6 +673,10 @@ func (c *checker) returnedView(x ir.Expr, pos syntax.Pos, prepared bool) (ir.Exp
 			}
 		}
 		return x, result
+	}
+	// Un índice de lectura puede prestar incluso elementos Copy.
+	if c.fn.BorrowedReturn && c.fn.Name == "[[]]" && ir.IsCopy(x.Type()) && c.fromReceiver(x) {
+		return &ir.ViewValue{X: x}, &ir.BorrowResult{Sources: []int{-1}}
 	}
 	b, loans := c.viewOf(x)
 	if b != nil {

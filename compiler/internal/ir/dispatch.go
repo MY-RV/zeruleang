@@ -9,9 +9,9 @@ func FuncOrigin(f *Func) *Func {
 	return f
 }
 
-// StringableUses conserva también los tipos sin [text], que Rust imprime
-// mediante Display, y la envoltura opcional de cada argumento.
-type StringableUses map[*Func]map[Type]*Func
+// StringableUses conserva el formato de cada argumento, incluidas las
+// llamadas a protocolos de sus campos y las envolturas opcionales.
+type StringableUses map[*Func]map[Type]*TextFormat
 
 // Dispatch reúne solo las implementaciones seleccionadas por el revisor.
 // Stringable agrega también los reenvíos entre parámetros de tipo.
@@ -30,9 +30,9 @@ func (p *Program) collectDispatch() {
 		p.Dispatch = Dispatch{}
 	}
 	for method, types := range p.Stringable {
-		for _, impl := range types {
-			if impl != nil {
-				p.Dispatch.Add(method, impl)
+		for _, format := range types {
+			for _, call := range format.Calls {
+				p.Dispatch.Add(method, call.Method)
 			}
 		}
 	}

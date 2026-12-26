@@ -110,6 +110,9 @@ func (c *checker) openVoidResult(x ir.Expr) ir.Expr {
 }
 
 func (c *checker) ownedReturnExpr(e syntax.Expr, want ir.Type) ir.Expr {
+	if b := c.fn.ReturnBorrow; b != nil && b.Mutable {
+		defer c.writing(e)()
+	}
 	t, ok := want.(*ir.Result)
 	if !ok {
 		return c.ownedExpr(e, want)

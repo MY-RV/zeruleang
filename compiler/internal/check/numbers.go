@@ -112,10 +112,14 @@ func (c *checker) numberAs(e *syntax.AsExpr, target ir.Type) ir.Expr {
 	if from == ir.Invalid {
 		return bad
 	}
-	if ir.IsText(from) || ir.IsInt(from) || ir.IsFloat(from) && ir.IsInt(target) || ir.CanWiden(from, target) {
+	if ir.IsText(from) || ir.IsInt(from) || ir.IsFloat(from) && ir.IsInt(target) || from == ir.F64 && target == ir.F32 || ir.CanWiden(from, target) {
 		return &ir.NumberLookup{X: x, T: target}
 	}
-	c.errf(e.Pos, "todavía no: as de %s a %s", from, target)
+	if from == ir.Bool && target == ir.I32 {
+		c.errf(e.Pos, "bool no se convierte a i32 con as; usa b ? 1 : 0")
+		return bad
+	}
+	c.errf(e.Pos, "no hay conversión de %s a %s con as", from, target)
 	return bad
 }
 

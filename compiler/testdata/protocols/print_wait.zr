@@ -1,0 +1,30 @@
+struct Marca { nombre: text }
+Marca.[text](): text {
+  t := async { return 1 }
+  _, err := t.wait()
+  if err != nil { raise err }
+  return this.nombre[..]
+}
+struct Fallo: Error { mensaje: text }
+pub Fallo.errmsg(): text {
+  t := async { return 1 }
+  _, err := t.wait()
+  if err != nil { raise err }
+  return "error {mensaje}"
+}
+struct Grupo { marcas: Marca[]; fallo: Fallo }
+mostrar<T: Stringable>(x: T) { stdo.line("{x}") }
+valores(): Yield<i32> {
+  stdo.line([Marca { nombre: "antes" }])
+  yield 1
+}
+main() {
+  g := Grupo { marcas: [Marca { nombre: "uno" }], fallo: Fallo { mensaje: "dos" } }
+  stdo.line(g)
+  mostrar(g)
+  mostrar(42)
+  mostrar(Fallo { mensaje: "tres" })
+  errores: Error[] = [error("mensaje")]
+  stdo.line(errores)
+  for n in valores() { stdo.line(n) }
+}

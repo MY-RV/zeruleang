@@ -619,6 +619,8 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 		var x ir.Expr
 		if param.Mode == "*" {
 			x = c.ownedExpr(a, want)
+		} else if param.Mode == "&" {
+			x = c.mutableExpr(a, want)
 		} else {
 			x = c.expr(a, want)
 		}
@@ -627,7 +629,6 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 		if param.Mode == "*" {
 			x = c.consume(x, transferPurpose{kind: moveInvokeArgument}, a.ExprPos())
 		} else if param.Mode == "&" {
-			c.checkUTFExclusive(x, a.ExprPos())
 			c.mutable(x, a.ExprPos())
 			c.forgetTaskReceipts(x)
 			if v := root(x); v != nil {

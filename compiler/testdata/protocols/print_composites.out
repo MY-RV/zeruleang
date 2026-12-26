@@ -1,0 +1,36 @@
+[1, 2]
+[1, 2]
+[2]
+[1, 2]
+[1]
+["s", "t"]
+[privado]
+[3, 4]
+[]
+Vacio {}
+una vez
+Caja { n: 1, nombre: "uno" }
+Caja { n: 1, nombre: "uno" } uno
+Caja { n: 1, nombre: "uno" }
+(1, "a")
+(1, "a")
+[("x\n\t\0\\\"\{\}", '\''), ("á", '\n')]
+Par { a: "a", b: "b" }
+Nodo { valor: 1, hijos: [Nodo { valor: 2, hijos: [] }] }
+[<uno>, <dos>]
+[Rojo, Azul]
+Caja { n: 2, nombre: "dos" }
+nil
+Caja { n: 3, nombre: "tres" }
+suelto
+[4, 5]
+[("ho", [1]), ("la", [2])]
+[1]
+("dos", Azul)
+[3, 4]
+["ho", "la"]
+[97]
+([1], [2])
+[[1], [2]]
+[uno, vacio]
+[vista]

@@ -1,0 +1,30 @@
+import { Atomic } from "zr:sync"
+struct Contador { valor: Atomic<i32> }
+struct Grupo { datos: Contador[] }
+struct Lector { leer: () => i32 }
+struct Caja { dato: Ref<i32> }
+struct Portilla { escritura: RefLock<&i32> }
+struct Puntero { destino: @i32 }
+struct Espera {}
+Espera.[text](): text {
+  t := async { return 1 }
+  _ := t.wait()
+  return "ok"
+}
+mostrar<T: Stringable>(x: T) { stdo.line(x) }
+probar(g: Grupo, l: Lector, c: Caja, p: Puntero, k: Portilla, y: Yield<i32>) {
+  stdo.line(g) // ERROR: el campo Contador.valor
+  stdo.line("{l}") // ERROR: el campo Lector.leer
+  mostrar(c) // ERROR: el campo Caja.dato
+  stdo.line(k) // ERROR: el campo Portilla.escritura
+  stdo.line(p) // ERROR: el campo Puntero.destino
+  stdo.line(y) // ERROR: no se puede imprimir
+}
+main() {
+  t := async { return 1 }
+  stdo.line(t) // ERROR: no se puede imprimir
+  _ := t.wait()
+  r := Ref:new(1)
+  _ := lock r.read { stdo.line([Espera {}]) } // ERROR: dentro de lock nada puede esperar
+  _ := lock r.read { mostrar([Espera {}]) } // ERROR: dentro de lock nada puede esperar
+}

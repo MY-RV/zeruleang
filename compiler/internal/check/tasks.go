@@ -264,7 +264,7 @@ func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.T
 		return bad
 	}
 	if len(call.Args) != 1 {
-		c.errf(call.Pos, "Async:%s pide un array de tareas; todavía no: opciones", sel.Name)
+		c.errf(call.Pos, "Async:%s recibe un solo argumento de tipo Async<T>[]; pon las opciones en .wait({ … }) sobre la tarea resultante", sel.Name)
 		return bad
 	}
 	hint := ir.Invalid

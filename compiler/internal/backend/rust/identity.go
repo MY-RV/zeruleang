@@ -30,6 +30,9 @@ func (e *emitter) identityPointer(x ir.Expr) string {
 		case ir.String, ir.Utf16, ir.Utf32:
 			return "(" + e.textView(x) + ").as_ptr().cast::<()>()"
 		default:
+			if e.usesGenericUTF {
+				return e.genericUTFIdentity(x, e.none)
+			}
 			return identityThinPtr(e.identityGenericTextView(x))
 		}
 	}
@@ -44,6 +47,9 @@ func (e *emitter) identityPointer(x ir.Expr) string {
 		case ir.Utf16, ir.Utf32:
 			return identityThinPtr("&(" + e.textView(ix.X) + ")[" + index + "]")
 		default:
+			if e.usesGenericUTF {
+				return e.genericUTFIdentity(ix.X, e.some+"("+index+")")
+			}
 			// The three UTF representations store each unit in as many bytes as
 			// its decoded type. The address need not be a valid reference to it.
 			source, at := e.temp(), e.temp()

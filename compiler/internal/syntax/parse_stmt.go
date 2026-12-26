@@ -169,7 +169,7 @@ func (ps *parser) stmt() Stmt {
 			for ps.at(COMMA) {
 				ps.next()
 				if ps.at(LPAREN) {
-					ps.fail(ps.tok().Pos, "todavía no: destructuring anidado")
+					ps.fail(ps.tok().Pos, "falta `:=` o `=` y el valor que se va a desarmar")
 				}
 				m.Names = append(m.Names, ps.expect(IDENT))
 			}

@@ -1,0 +1,6 @@
+combine(write: &UTF, read: UTF) {}
+
+main() {
+  s := "hello"
+  combine(s, s) // ERROR: préstamos incompatibles
+}

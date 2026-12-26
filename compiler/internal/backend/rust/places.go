@@ -51,6 +51,9 @@ func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 		}
 		return e.varName(x.Var)
 	case *ir.Unwrap:
+		if ir.OptionalMutableLoan(x.X) {
+			return e.optionalLoan(x.X, mutable) + ".unwrap()"
+		}
 		method := "as_ref"
 		if mutable {
 			method = "as_mut"
@@ -138,6 +141,11 @@ func (e *emitter) collectionReceiverPlace(x ir.Expr, method string) (string, str
 	if isVar && ref.Var.Param && ref.Var.Mode == "&" {
 		return code, "*(" + place + ")"
 	}
+	if x.Type() == ir.UTF && utfMutation(method) {
+		if _, unwrapped := x.(*ir.Unwrap); unwrapped || isVar && (ref.Var.Borrowed || ref.Var.MutableView) {
+			return code, "*(" + place + ")"
+		}
+	}
 	switch method {
 	case "pop", "popStart", "popAt", "tryPop", "tryPopStart", "copyFrom":
 		// An optional call or a narrowed optional already holds the exclusive reference.
@@ -150,6 +158,8 @@ func (e *emitter) collectionReceiverPlace(x ir.Expr, method string) (string, str
 
 func indexedPlace(x ir.Expr) bool {
 	switch x := x.(type) {
+	case *ir.Call:
+		return x.Func.Name == "[[]]" && x.Func.Receiver.Mode == "&"
 	case *ir.Index:
 		return true
 	case *ir.FieldRef:

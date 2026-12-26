@@ -48,6 +48,8 @@ func structField(x ir.Expr) *ir.FieldRef {
 }
 func indexed(x ir.Expr) bool {
 	switch x := x.(type) {
+	case *ir.Call:
+		return x.Func.Name == "[[]]" && x.Func.Receiver.Mode == "&"
 	case *ir.Index:
 		return true
 	case *ir.FieldRef:
@@ -99,6 +101,10 @@ func place(x ir.Expr) (*ir.Var, string) {
 	case *ir.Call:
 		if x.Func.ReturnBorrow != nil && x.Func.ReturnBorrow.Mutable {
 			return place(x.Receiver)
+		}
+	case *ir.OptionalCall:
+		if x.Exclusive {
+			return place(x.X)
 		}
 	case *ir.InterfaceValue:
 		return place(x.X)

@@ -1,0 +1,14 @@
+struct Holder<T> { value: T }
+struct Callback { f: () => i32 }
+
+keep(f: () => i32) {
+  _saved := f // ERROR: no puedes guardar como propia una función prestada; si necesitas quedártela, recíbela con `*`
+}
+
+main() {
+  _ := clone Yield<i32>:new(() => { yield 1 }) // ERROR: Yield no se puede clonar; crea otro iterador con el mismo origen
+  c := Callback { f: () => 1 }
+  _ := clone c // ERROR: Callback guarda una función cuya firma no garantiza que sus capturas se puedan clonar
+  _ := Holder<&i32> { value: 1 } // ERROR: los campos de Holder<&i32> guardan sus propios datos; recibe el préstamo exclusivo en un parámetro
+  _x: &i32 = 1 // ERROR: la marca & describe el acceso en parámetros, receptores y retornos
+}

@@ -14,10 +14,10 @@ func stringableMethod(tp *ir.TypeParam) *ir.Func {
 	return tp.StringMethod
 }
 
-func (c *checker) recordStringable(tp *ir.TypeParam, t ir.Type, impl *ir.Func) {
+func (c *checker) recordStringable(tp *ir.TypeParam, t ir.Type, format *ir.TextFormat) {
 	method := stringableMethod(tp)
 	if c.stringableUses[method] == nil {
-		c.stringableUses[method] = map[ir.Type]*ir.Func{}
+		c.stringableUses[method] = map[ir.Type]*ir.TextFormat{}
 	}
-	c.stringableUses[method][t] = impl
+	c.stringableUses[method][t] = format
 }

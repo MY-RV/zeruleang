@@ -1,0 +1,2 @@
+import { Registro } from "./datos"
+main() { stdo.line([Registro:nuevo()]) }

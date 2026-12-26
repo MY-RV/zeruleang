@@ -26,6 +26,9 @@ func (e *emitter) memoryType(t ir.Type, lifetime string) string {
 }
 
 func (e *emitter) localStorage(v *ir.Var) string {
+	if v.OptionalMutableView {
+		return e.optionalLoanType(v.Type.(*ir.Optional))
+	}
 	if v.ContainerViews != nil {
 		return e.containerType(v.Type, v.ContainerViews)
 	}

@@ -30,6 +30,9 @@ func (e *emitter) utfInputView(x ir.Expr) string {
 	if variant := utfVariant(x.Type()); variant != "" {
 		return "crate::" + e.textModule + "::UtfView::" + variant + "(" + code + ")"
 	}
+	if e.usesGenericUTF {
+		return "crate::" + e.textModule + "::SourceRef::borrowed_utf(" + code + ")"
+	}
 	return "crate::" + e.textModule + "::ErasedSource::erased_utf(" + code + ")"
 }
 
@@ -41,6 +44,9 @@ func (e *emitter) utfView(x ir.Expr) string {
 	case *ir.InterfaceValue:
 		return e.utfInputView(x.X)
 	case *ir.VarRef:
+		if utfMutableParam(x.Var) {
+			return "crate::" + e.textModule + "::ErasedSource::erased_utf(&*" + e.varName(x.Var) + ")"
+		}
 		if x.Var.IsView || x.Var.Param && x.Var.Mode == "" {
 			return e.expr(x, view)
 		}
@@ -49,7 +55,7 @@ func (e *emitter) utfView(x ir.Expr) string {
 			return e.textCall(x, view)
 		}
 	case *ir.Call:
-		if x.Func.ReturnBorrow != nil {
+		if x.Func.ReturnBorrow != nil && !x.Func.ReturnBorrow.Mutable {
 			return e.expr(x, view)
 		}
 	case *ir.Invoke:

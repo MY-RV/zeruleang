@@ -60,11 +60,17 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 				bounds = append(bounds, "::std::cmp::PartialEq")
 			case "UTF":
 				bound := "crate::" + e.textModule + "::Utf"
-				if e.usesErasedUTF {
+				if e.usesErasedUTF && !e.usesGenericUTF {
 					bound += "<View: crate::" + e.textModule + "::ErasedSource> + crate::" + e.textModule + "::ErasedSource"
+				}
+				if e.usesUTFMut {
+					bound += " + crate::" + e.textModule + "::ErasedMut"
 				}
 				bounds = append(bounds, bound)
 			case "Stringable":
+				if e.formatGenerics {
+					continue
+				}
 				if ir.FuncWaits(p.StringMethod) {
 					bounds = append(bounds, "crate::"+e.stringable)
 				} else {
@@ -76,10 +82,20 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 				bounds = append(bounds, "crate::"+e.iteratorRuntime+"IterableTrait<"+e.rustType(c.Elem, false)+">")
 			}
 		}
+		for _, plan := range e.printPlans {
+			if plan != nil {
+				if _, ok := plan.types[p]; ok {
+					bounds = append(bounds, "crate::"+plan.name)
+				}
+			}
+		}
 		if e.textTypes[p] && !ir.FuncWaits(p.StringMethod) {
 			bounds = append(bounds, "crate::"+e.stringable)
 		}
 		bounds = append(bounds, e.typeListBounds(p)...)
+		if e.truthTypes[p] {
+			bounds = append(bounds, "crate::"+e.truthTrait)
+		}
 		name := ident(p.Name)
 		if len(bounds) != 0 {
 			name += ": " + strings.Join(bounds, " + ")
@@ -389,7 +405,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 	end := func() { e.ind--; e.line("}") }
 	if f := methods["[text]"]; f != nil && !ir.FuncWaits(f) {
 		impl("::std::fmt::Display")
-		e.line("fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { write!(f, \"{}\", self.%s()) }", e.funcName(f))
+		e.line("fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { write!(f, \"{}\", %s) }", e.printMethod(f))
 		end()
 	}
 	if e.textTypes[owner] {

@@ -223,7 +223,7 @@ func (e *emitter) deferredScope(root any, targets []string, typ ir.Type, diverge
 		t := e.localStorage(v)
 		if v.MixedView {
 			t = e.viewType(v.Type, "'_", true)
-		} else if v.IsView && !e.deferOwnedViews[v] {
+		} else if v.IsView && !v.OptionalMutableView && !e.deferOwnedViews[v] {
 			t = e.rustType(v.Type, true)
 		}
 		if f, ok := v.Type.(*ir.Function); ok {

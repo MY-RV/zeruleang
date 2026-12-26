@@ -179,7 +179,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		return ir.TupleOf(ts...)
 	}
 	if te.Mark != "" {
-		c.errf(te.Pos, "todavía no: %s en tipos (préstamo exclusivo / valor)", te.Mark)
+		c.errf(te.Pos, "la marca %s describe el acceso en parámetros, receptores y retornos; escribe el tipo sin la marca aquí", te.Mark)
 		return ir.Invalid
 	}
 	var t ir.Type

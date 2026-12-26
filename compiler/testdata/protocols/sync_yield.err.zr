@@ -10,5 +10,5 @@ main() {
     deferred := () => { yield 1 } // ERROR: yield solo se usa
     defer { yield 2 } // ERROR: yield solo se usa
   })
-  copied := clone values // ERROR: clone de una función
+  copied := clone values // ERROR: Yield no se puede clonar; crea otro iterador con el mismo origen
 }

@@ -44,33 +44,14 @@ func (c *checker) conditionOperand(e syntax.Expr) ir.Expr {
 			return &ir.ChoiceTruth{X: x}
 		}
 	case ir.KTypeParam:
-		if !ir.IsText(x.Type()) && !x.Type().(*ir.TypeParam).Has("Ordered") {
-			c.errf(e.ExprPos(), "todavía no: condición de tipo genérico; comprueba el valor explícitamente")
-			return bad
+		if genericConditionCanFail(x.Type().(*ir.TypeParam)) {
+			return &ir.ChoiceTruth{X: x}
 		}
 	case ir.KVoid:
 		c.errf(e.ExprPos(), "la condición necesita un valor; usa una expresión con resultado")
 		return bad
 	}
 	return &ir.AlwaysTrue{X: x}
-}
-
-func conditionCanFail(t ir.Type) bool {
-	switch u := t.(type) {
-	case *ir.Optional:
-		return true
-	case *ir.Union:
-		for _, member := range u.Members {
-			if lit, ok := member.Literal.(*ir.Const); ok && member.Type == ir.Bool {
-				if lit.Text == "false" {
-					return true
-				}
-			} else if member.Literal == nil && conditionCanFail(member.Type) {
-				return true
-			}
-		}
-	}
-	return t == ir.Bool
 }
 
 func (c *checker) logicalCond(e syntax.Expr) ir.Expr {
@@ -295,7 +276,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			return bad
 		}
 		if !u.LiteralOnly() {
-			c.errf(e.Pos, "todavía no: as sobre uniones con tipos; usa una unión literal")
+			c.errf(e.Pos, "as valida uniones de literales; si el valor ya es de un tipo miembro, basta anotar la unión en la declaración")
 			return bad
 		}
 		x := c.expr(e.X, ir.Invalid)
@@ -440,11 +421,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 				c.errf(e.Pos, "el dueño de mem.create no se puede clonar")
 				return bad
 			}
-			if c.concreteTypes != nil && containsOwnedYield(x.Type()) {
-				c.errf(e.Pos, "Yield no se puede clonar; mueve el valor o crea otro iterador")
-				return bad
-			}
-			c.errf(e.Pos, "todavía no: clone de una función o de un valor que contiene funciones o Yield")
+			c.cloneValueError(x.Type(), e.Pos)
 			return bad
 		}
 		if x.Type() == ir.Void {
@@ -1380,11 +1357,12 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		var x ir.Expr
 		if param.Mode == "*" {
 			x = c.ownedExpr(a, wantParam)
+		} else if param.Mode == "&" {
+			x = c.mutableExpr(a, wantParam)
 		} else {
 			x = c.expr(a, wantParam)
 		}
 		if param.Mode == "&" {
-			c.checkUTFExclusive(x, a.ExprPos())
 			if some, ok := x.(*ir.Some); ok {
 				if u, ok := some.X.(*ir.Unwrap); ok && u.X.Type() == param.Type {
 					x = u.X
@@ -1418,6 +1396,10 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 	}
 
+	if printArrayView(out) {
+		fn = c.concreteFunction(fn)
+		out.Func = fn
+	}
 	c.checkTokenArgs(out.Args, fn.Params, e.Pos)
 	for i, x := range out.Args {
 		if x.Type().Kind() == ir.KFunction {
@@ -1436,6 +1418,11 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 	}
 	if fn.Owner == nil && fn.Origin != nil && fn.ReturnBorrow != nil {
 		for _, source := range fn.ReturnBorrow.Sources {
+			if source >= 0 && source < len(out.Args) && erasedUTFSource(fn, source) {
+				// El cuerpo se comprobó contra el contrato genérico. Revisarlo
+				// otra vez como UTF perdería las operaciones sobre sus unidades.
+				continue
+			}
 			if source >= 0 && source < len(out.Args) && fn.Params[source].Generic && (genericViewTemporary(out.Args[source]) || !ir.IsCloneable(out.Args[source].Type())) {
 				// Pass a concrete slice or trait object through the call directly.
 				out.Func = c.concreteFunction(fn)
@@ -1458,16 +1445,6 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		c.taskPositions[out] = e.Pos
 	}
 	return out
-}
-
-func (c *checker) printError(p syntax.Pos, t ir.Type, verb string) {
-	if t.Kind() == ir.KArray {
-		c.errf(p, "todavía no: imprimir un array")
-	} else if t.Kind() == ir.KStruct {
-		c.errf(p, "todavía no: imprimir un struct; elige uno de sus campos%s", handleHint(t))
-	} else {
-		c.errf(p, "eso no tiene valor para %s", verb)
-	}
 }
 
 func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
@@ -1522,6 +1499,9 @@ func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 
 func (c *checker) index(e *syntax.Index) ir.Expr {
 	x := c.expr(e.X, ir.Invalid)
+	if fn := c.indexMethod(e, x.Type()); fn != nil {
+		return c.indexCall(e, fn, x)
+	}
 	defer c.hold(x)()
 	if call, ok := x.(*ir.StringCall); ok && (call.Name == "byte" || call.Name == "rune") {
 		source := call.X
@@ -1533,17 +1513,6 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 			source = view.X
 		}
 		c.borrowExpr(source)
-	}
-	if fn := c.method(x.Type(), "[[]]", false); fn != nil {
-		args := []ir.Expr{}
-		for i, a := range append([]syntax.Expr{e.At}, e.More...) {
-			hint := ir.Invalid
-			if i < len(fn.Params) {
-				hint = fn.Params[i].Type
-			}
-			args = append(args, c.expr(a, hint))
-		}
-		return c.protocolCall(fn, x, args, e.Pos)
 	}
 	if len(e.More) > 0 {
 		c.errf(e.Pos, "un array admite un índice; declara [[]] para varios")

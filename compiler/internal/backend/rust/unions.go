@@ -10,6 +10,10 @@ func unionCase(i int) string { return fmt.Sprintf("Case%d", i) }
 
 func (e *emitter) choiceTruth(t ir.Type, value string, views ir.ContainerViews) string {
 	switch v := t.(type) {
+	case *ir.TypeParam:
+		if e.truthTypes[v] {
+			return "<" + ident(v.Name) + " as crate::" + e.truthTrait + ">::truth(" + value + ")"
+		}
 	case *ir.Optional:
 		name := e.fresh()
 		return "(match " + value + " { " + e.some + "(" + name + ") => " + e.choiceTruth(v.Elem, name, views.Field(0)) + ", " + e.none + " => false })"

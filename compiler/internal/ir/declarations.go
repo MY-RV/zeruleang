@@ -45,6 +45,7 @@ type Func struct {
 	ExplicitCleanupOnly  bool // el cuerpo de [dispose] puede esperar
 	Bridge               adapter.Bridge
 	ReceiverParams       []*TypeParam
+	ReceiverArgs         []Type
 	ConditionalReceiver  bool
 	CopyBorrowResult     bool // bodyless signature with multiple possible borrow sources
 	BorrowedReturn       bool // the signature requests a borrowed result
@@ -85,6 +86,8 @@ func (g *Global) DeclModule() *Module { return g.Module }
 func (g *Global) Visibility() string  { return g.Vis }
 
 type Var struct {
+	OptionalMutableView bool // almacena un opcional de préstamos exclusivos
+
 	TargetArch      bool          // variable fija que guarda Asm:arch()
 	KeyTargets      []*LockTarget // destinos conocidos de unas llaves locales
 	KeyValue        bool          // desarmado al crear las llaves, solo visible con su permiso

@@ -294,7 +294,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return e.mixedView(code, x.Type(), c, false)
 		}
 		return e.valueAdapt(code, x.Type(), c)
+	case *ir.CompositeText:
+		return adapt(e.compositeText(x.X, x.Format.Waits(), x.Views), c, false)
 	case *ir.Stringify:
+		if e.formatGenerics && stringableMethod(x.Method) {
+			return adapt(e.compositeText(x.X, ir.FuncWaits(x.Method), nil), c, false)
+		}
 		kind := x.Method.Owner.Kind()
 		waits := ir.FuncWaits(x.Method)
 		if !waits && (ir.IsError(x.Method.Owner) || stringableMethod(x.Method) || kind != ir.KInterface && kind != ir.KTypeParam) {
@@ -528,6 +533,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.valueAdapt(e.textBuild(code, x.Type()), x.Type(), c)
 	case *ir.VarRef:
+		if x.Var.OptionalMutableView {
+			return e.optionalLoanValue(x, c)
+		}
 		if g := x.Var.Global; g != nil && ir.IsCopy(x.Type()) && ir.IsPrimitive(x.Type()) {
 			return e.qualified(g) + ".__zr_copy()"
 		}
@@ -566,6 +574,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			}
 			return name
 		}
+		if utfMutableParam(x.Var) && c == owned {
+			return e.textOwned(e.utfView(x), x.Type())
+		}
 		if x.Var.MixedView {
 			return e.mixedView(e.varName(x.Var), x.Type(), c, true)
 		}
@@ -591,7 +602,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			if ir.IsText(x.Type()) && x.Type() != ir.String {
 				code := e.varName(x.Var)
 				if e.deferOwnedViews[x.Var] {
-					code = "crate::" + e.textModule + "::Source::text_slice(&" + code + ", 0, " + e.none + ")"
+					code = e.textSourceMethod("text_slice") + "(&" + code + ", 0, " + e.none + ")"
 				}
 				if c == owned {
 					return e.textOwned(code, x.Type())
@@ -882,7 +893,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if x.Func.Extension {
 			callee = e.extensionPath(x.Func) + "::" + e.funcName(x.Func)
 			recv := e.argument(x.Receiver, &ir.Var{Type: x.Receiver.Type(), Mode: x.Func.Receiver.Mode, Generic: true})
-			if iface, ok := x.Func.Owner.(*ir.Interface); ok && x.Receiver.Type() == iface {
+			if iface, ok := x.Func.Owner.(*ir.Interface); ok && x.Receiver.Type() == iface && !(e.usesGenericUTF && iface == ir.UTF) {
 				recv = e.interfaceArgument(x.Receiver, &ir.Var{Type: iface, Mode: x.Func.Receiver.Mode})
 			}
 			args = append([]string{recv}, args...)
@@ -1050,6 +1061,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.expr(x.X, c)
 	case *ir.Clone:
+		if ir.OptionalMutableLoan(x.X) {
+			return e.valueAdapt(e.optionalLoanValue(x.X, owned), x.Type(), c)
+		}
 		if containerView(x.X) {
 			return e.valueAdapt(e.containerRead(x.X, owned), x.Type(), c)
 		}
@@ -1149,6 +1163,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.OptionalTruth:
+		if ir.OptionalMutableLoan(x.X) {
+			return e.optionalLoanRead(x.X) + ".copied().unwrap_or(false)"
+		}
 		return "(" + e.expr(x.X, natural) + ").unwrap_or(false)"
 	case *ir.AlwaysTrue:
 		return "{ let _ = " + e.expr(x.X, natural) + "; true }"
@@ -1157,6 +1174,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.HasValue:
 		return "(" + e.expr(x.X, natural) + ").is_some()"
 	case *ir.Unwrap:
+		if ir.OptionalMutableLoan(x.X) {
+			return e.optionalLoanUnwrap(x, c)
+		}
 		code := e.expr(x.X, natural)
 		unwrap := ".unwrap()"
 		if ir.IsCopy(x.Type()) {

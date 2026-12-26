@@ -1,0 +1,34 @@
+count<T: UTF>(s: T): usize => s.len()
+trimmed<T: UTF>(s: T): T => s.trim()
+allUnits<T: UTF>(s: T): T => s[0..s.len()]
+upper<T: UTF>(s: T): T => s.toUpper()
+first<T: UTF>(s: T) {
+  stdo.line("{s[0]}")
+}
+grow<T: UTF>(s: &T) {
+  s.reserve(32)
+  s.push("!")
+  stdo.line(s.len())
+}
+growBorrowed(s: &UTF) {
+  grow(s)
+}
+forward(s: UTF) {
+  stdo.line(count(s))
+  stdo.line(trimmed(s))
+  stdo.line("[{allUnits(s)}]")
+}
+
+main() {
+  w: utf16 = " 😀 "
+  s: UTF = clone w
+  stdo.line(count(s))
+  first(s)
+  forward(s)
+  grow(s)
+  stdo.line(s)
+  stdo.line(upper(s))
+  stdo.line(count(upper(s)))
+  growBorrowed(w)
+  stdo.line("{w} {w.cap() >= 32}")
+}

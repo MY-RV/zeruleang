@@ -1,0 +1,29 @@
+type Flag = bool | i32
+type Literal = false | "yes"
+struct Caja<T> { value: T }
+
+truth<T>(x: T): bool => x ? true : false
+optional<T>(x: T?): bool => x ? true : false
+forward<T>(x: T): bool => truth(x)
+unitTruth<T: UTF>(x: T): bool => truth(x[0])
+Caja<T>.truth(): bool { if this.value { return true }; return false }
+Caja<T: Equatable>.both<U>(x: U): bool => this.value && x ? true : false
+
+main() {
+  stdo.line("{truth(false)} {truth(true)} {truth(0)} {truth("")}")
+  stdo.line("{truth<bool?>(nil)} {truth<bool?>(false)} {truth<bool?>(true)}")
+  stdo.line("{optional<bool>(nil)} {optional(false)} {optional(true)}")
+  stdo.line("{forward<i32?>(nil)} {forward<i32?>(0)}")
+  a: Flag = false
+  b: Flag = 0
+  c: Literal = false
+  d: Literal = "yes"
+  stdo.line("{truth(a)} {truth(b)} {truth(c)} {truth(d)}")
+  stdo.line("{Caja { value: false }.truth()} {Caja { value: 0 }.truth()}")
+  stdo.line(truth(Caja { value: false }))
+  wide: utf16 = "a"
+  stdo.line(unitTruth(wide))
+  test: (bool) => bool = truth
+  stdo.line(test(false))
+  stdo.line(Caja { value: true }.both(1))
+}

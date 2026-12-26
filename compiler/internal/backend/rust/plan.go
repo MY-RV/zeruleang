@@ -27,6 +27,8 @@ type plan struct {
 	usesTextUnits      bool
 	usesTextDecode     bool
 	usesErasedUTF      bool
+	usesUTFMut         bool
+	usesGenericUTF     bool
 	usesIterator       bool
 	usesGlobalLocks    bool
 	usesSharedTasks    bool
@@ -59,7 +61,13 @@ type plan struct {
 	localFutures       map[*ir.Func]bool
 	sendMethods        map[*ir.Func]bool
 	sendText           bool
+	sendPrint          bool
 	textTypes          map[ir.Type]bool
+	formats            []*ir.TextFormat
+	printMethods       []*ir.Stringify
+	printPlans         [2]*printPlan
+	formatGenerics     bool
+	quoteText          string
 	stringable         string
 	stringify          string
 	checkedClones      map[*ir.Func]*ir.Func
@@ -72,6 +80,9 @@ type plan struct {
 	unionStorage    map[*ir.Union]*ir.Union
 	lentParams      map[*ir.TypeParam]bool
 	handleParams    map[*ir.TypeParam]bool
+	truthTypes      map[ir.Type]bool
+	truthTrait      string
+	truthUnits      bool
 	exclusiveParams map[*ir.TypeParam]bool
 	methodClones    map[*ir.Block][]*ir.TypeParam
 	movableFields   map[*ir.Struct]map[string]bool
@@ -203,7 +214,16 @@ func (e *plan) planNames(p *ir.Program) {
 	}
 	e.moduleNames(p.Modules)
 	e.planProtocolNames(p)
-	e.planStringable()
+	e.planPrinting()
+	if len(e.truthTypes) != 0 {
+		e.truthTrait = e.reserved.generatedName("ZrTruth")
+		for t := range e.truthTypes {
+			if unit, ok := t.(*ir.TextUnitType); ok && unit.Text.Kind() == ir.KTypeParam {
+				e.truthUnits = true
+				break
+			}
+		}
+	}
 }
 
 func (e *plan) planProtocolNames(p *ir.Program) {

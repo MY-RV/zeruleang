@@ -1,0 +1,14 @@
+struct Row { value: i32 }
+struct Table { rows: Row[] }
+
+&Table.first(): &Row => this.rows[0]
+
+read(table: Table?) {}
+
+main() {
+  table: Table? = Table { rows: [Row { value: 1 }] }
+  row := table?.first()
+  read(table) // ERROR: préstamo exclusivo activo
+  table = nil // ERROR: préstamo exclusivo activo
+  if row != nil { row.value += 2 }
+}

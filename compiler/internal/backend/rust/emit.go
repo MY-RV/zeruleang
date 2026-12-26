@@ -92,6 +92,8 @@ func emitProgram(pl *plan, source string) Emission {
 		e.lendingSupport()
 	}
 	e.stringableSupport()
+	e.printSupport()
+	e.truthSupport()
 	if len(p.Modules) == 0 {
 		e.emitTypeLists(nil)
 		e.declarations(p.Structs, p.Enums, p.Funcs)

@@ -1,0 +1,27 @@
+main() {
+  evenLow, lowErr := 16777217.0 as f32
+  evenHigh, highErr := 16777219.0 as f32
+  if lowErr == nil && highErr == nil {
+    stdo.line("{evenLow == 16777216.0f32} {evenHigh == 16777220.0f32}")
+  }
+  tiny, tinyErr := 1.401298464324817e-45 as f32
+  zero, zeroErr := 1e-50 as f32
+  if tinyErr == nil && zeroErr == nil {
+    stdo.line("{tiny > 0.0f32} {zero == 0.0f32}")
+  }
+  largest, largestErr := 3.4028234663852886e38 as f32
+  if largestErr == nil { stdo.line(largest == 3.4028234663852886e38f32) }
+  belowOverflow, belowOverflowErr := 3.4028235e38 as f32
+  if belowOverflowErr == nil { stdo.line(belowOverflow == 3.4028234663852886e38f32) }
+  _, overflow := 3.5e38 as f32
+  _, negativeOverflow := -3.5e38 as f32
+  stdo.line("{overflow} / {negativeOverflow}")
+
+  divisor := 0.0
+  positive, positiveErr := (1.0 / divisor) as f32
+  negative, negativeErr := (-1.0 / divisor) as f32
+  nan, nanErr := (divisor / divisor) as f32
+  if positiveErr == nil && negativeErr == nil && nanErr == nil {
+    stdo.line("{positive} {negative} {nan != nan}")
+  }
+}

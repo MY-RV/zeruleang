@@ -77,7 +77,7 @@ func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.
 		return bad
 	}
 	if ir.ContainsExclusive(s) {
-		c.errf(pos, "todavía no: guardar un préstamo exclusivo en un campo de %s", s)
+		c.errf(pos, "los campos de %s guardan sus propios datos; recibe el préstamo exclusivo en un parámetro", s)
 		return bad
 	}
 	for _, field := range s.Fields {

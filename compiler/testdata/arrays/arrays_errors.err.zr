@@ -16,8 +16,6 @@ main() {
   xs.push("x") // ERROR: esperaba i32, llegó text
   xs.push("wrong") // ERROR: argumento
   xs.push(1, "wrong") // ERROR: argumento
-  stdo.line(xs) // ERROR: todavía no: imprimir un array
-  stdo.line("{xs}") // ERROR: todavía no: imprimir un array
   fixed! := [1]
   fixed = [2] // ERROR: fija
   for i, v in 0..2 { } // ERROR: en un rango usa

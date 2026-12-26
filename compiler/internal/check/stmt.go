@@ -521,36 +521,39 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		return c.pointerAssign(s, target)
 	}
 	if target, ok := unparen(s.Target).(*syntax.Index); ok {
+		defer c.writing(target)()
 		// La asignación simple evalúa el valor antes del lugar de destino.
 		var v ir.Expr
 		if s.Op == syntax.ASSIGN {
 			v = c.expr(s.Value, c.typeHint(target))
 			v = c.containerElement(v, transferPurpose{kind: moveElement}, s.Value.ExprPos())
 		}
-		checked := c.index(target)
-		x, ok := checked.(*ir.Index)
-		if !ok {
-			if checked.Type() != ir.Invalid {
-				c.errf(target.Pos, "todavía no: asignar a un índice de protocolo; usa un método")
+		x := c.index(target)
+		base := x
+		if index, ok := x.(*ir.Index); ok {
+			base = index.X
+			if ir.IsText(base.Type()) {
+				c.errf(target.Pos, "el texto no se asigna por índice; usa push, pop o una copia de sus unidades")
+				return nil
+			}
+			if base.Type() == ir.TextRunes {
+				c.errf(target.Pos, "la vista de runas es de lectura; usa toRune() para modificar una copia")
+				return nil
+			}
+			c.mutablePlace(base, target.Pos, "[]")
+		} else if exclusiveResult(x) == nil {
+			if x.Type() != ir.Invalid {
+				c.errf(target.Pos, "el destino debe ser un elemento, no un rango")
 			}
 			if v == nil {
 				c.expr(s.Value, ir.Invalid)
 			}
 			return nil
 		}
-		if ir.IsText(x.X.Type()) {
-			c.errf(target.Pos, "el texto no se asigna por índice; usa push, pop o una copia de sus unidades")
-			return nil
-		}
-		if x.X.Type() == ir.TextRunes {
-			c.errf(target.Pos, "la vista de runas es de lectura; usa toRune() para modificar una copia")
-			return nil
-		}
 		if s.Op == syntax.ASSIGN {
 			c.recordCleanup(x.Type(), s.Pos)
 		}
-		c.mutablePlace(x.X, target.Pos, "[]")
-		defer c.hold(x.X)()
+		defer c.hold(base)()
 		if v == nil {
 			v = c.expr(s.Value, c.compoundWant(x.Type(), assignOps[s.Op]))
 		}
@@ -560,15 +563,16 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 			c.errf(s.Pos, "%s no aplica a %s%s", op, x.Type(), handleHint(x.Type()))
 		}
 		v = c.compoundValue(x.Type(), op, v, s.Value.ExprPos())
-		c.usePlace(x.X, s.Pos)
+		c.usePlace(base, s.Pos)
 		return &ir.IndexAssign{Target: x, Op: op, Value: v, Protocol: c.compoundProtocol(x.Type(), op, v, s.Pos)}
 	}
 	if sel, ok := unparen(s.Target).(*syntax.Selector); ok {
+		defer c.writing(sel)()
 		return c.fieldAssign(s, sel)
 	}
 	id, ok := unparen(s.Target).(*syntax.Ident)
 	if !ok {
-		c.errf(s.Target.ExprPos(), "todavía no: asignar a algo que no sea una variable")
+		c.errf(s.Target.ExprPos(), "el destino de la asignación debe ser un lugar modificable, como una variable, un campo o un elemento de un arreglo")
 		return nil
 	}
 	vi := c.lookup(id.Name)

@@ -41,7 +41,8 @@ func (e *emitter) viewReturnType(t ir.Type, b, result *ir.BorrowResult) string {
 
 func (e *emitter) viewType(t ir.Type, lifetime string, mixed bool) string {
 	typ := e.rustType(t, false)
-	if _, ok := t.(*ir.TypeParam); ok && ir.IsText(t) {
+	_, generic := t.(*ir.TypeParam)
+	if generic && ir.IsText(t) {
 		typ = "<" + typ + " as crate::" + e.textModule + "::Source>::View"
 	}
 	switch t {
@@ -57,6 +58,9 @@ func (e *emitter) viewType(t ir.Type, lifetime string, mixed bool) string {
 		typ = "dyn " + e.interfaceType(i)
 	}
 	ref := "&" + lifetime + " " + typ
+	if e.usesGenericUTF && generic && ir.IsText(t) {
+		ref = typ + "<" + lifetime + ">"
+	}
 	if t == ir.UTF {
 		ref = "crate::" + e.textModule + "::UtfView<" + lifetime + ">"
 	}
@@ -75,10 +79,10 @@ func (e *emitter) borrowedValue(x ir.Expr) string {
 	}
 	if _, ok := x.Type().(*ir.TypeParam); ok && ir.IsText(x.Type()) {
 		if ref, ok := x.(*ir.VarRef); ok && !ref.Var.IsView {
-			return "crate::" + e.textModule + "::Source::text_slice(" + e.expr(x, view) + ", 0, " + e.none + ")"
+			return e.textSourceMethod("text_slice") + "(" + e.textView(x) + ", 0, " + e.none + ")"
 		}
 	}
-	if x.Type().Kind() == ir.KStruct {
+	if x.Type().Kind() == ir.KStruct || ir.IsCopy(x.Type()) {
 		switch x.(type) {
 		case *ir.FieldRef, *ir.Index:
 			return "&(" + e.readPlace(x) + ")"
@@ -300,7 +304,7 @@ func (e *emitter) mixedView(code string, t ir.Type, c ctx, local bool) string {
 		valueResult = value + ".as_ref()"
 	}
 	if _, generic := t.(*ir.TypeParam); generic && ir.IsText(t) {
-		valueResult = "crate::" + e.textModule + "::Source::text_slice(" + value + ", 0, " + e.none + ")"
+		valueResult = e.textSourceMethod("text_slice") + "(" + value + ", 0, " + e.none + ")"
 	}
 	if c == owned {
 		borrowedResult, valueResult = e.ownView(borrowed, t), value
@@ -368,7 +372,16 @@ func prependLifetimes(generic string, lifetimes []string) string {
 }
 
 func (e *emitter) localView(v *ir.Var, x ir.Expr) string {
+	if v.OptionalMutableView {
+		if _, absent := x.(*ir.Nil); absent {
+			return e.none
+		}
+		return e.optionalLoan(x, true)
+	}
 	if v.MutableView {
+		if unwrap, ok := x.(*ir.Unwrap); ok && ir.OptionalMutableLoan(unwrap.X) {
+			return e.place(unwrap)
+		}
 		if ref, ok := x.(*ir.VarRef); ok {
 			return "&mut *" + e.varName(ref.Var)
 		}

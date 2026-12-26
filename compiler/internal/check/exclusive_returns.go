@@ -19,6 +19,10 @@ func (c *checker) exclusiveReturn(x ir.Expr, pos syntax.Pos) {
 		c.errf(pos, "el retorno exclusivo esperaba &%s, llegó %s", c.fn.Ret, x.Type())
 		return
 	}
+	if ir.OptionalMutableLoan(x) {
+		c.errf(pos, "el retorno exclusivo necesita prestar el opcional completo; devuelve un lugar de this")
+		return
+	}
 	if !c.fromReceiver(x) {
 		if c.fn.Ret == c.fn.Receiver.Type {
 			c.errf(pos, "el retorno exclusivo debe devolver this o una parte de this")
@@ -56,6 +60,8 @@ func (c *checker) fromReceiver(x ir.Expr) bool {
 		return c.fromReceiver(x.X)
 	case *ir.Call:
 		return x.Func.ReturnBorrow != nil && x.Func.ReturnBorrow.Mutable && c.fromReceiver(x.Receiver)
+	case *ir.OptionalCall:
+		return x.Exclusive && c.fromReceiver(x.X)
 	}
 	return false
 }

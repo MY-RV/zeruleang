@@ -1,0 +1,4 @@
+combine(ts: *Async<i32>[]) {
+  _x := Async:all(ts, { timeout: 1 }) // ERROR: Async:all recibe un solo argumento de tipo Async<T>[]; pon las opciones en .wait({ … }) sobre la tarea resultante
+}
+main() {}

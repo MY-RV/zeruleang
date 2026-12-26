@@ -1,0 +1,24 @@
+append(s: &UTF) {
+  s.push("😀")
+}
+
+forward(s: &UTF) {
+  append(s)
+  stdo.line(s.trim())
+}
+
+main() {
+  a := "8"
+  b: utf16 = "16"
+  c: utf32 = "32"
+  forward(a)
+  append(b)
+  callback: (&UTF) => void = append
+  callback(c)
+  stdo.line("{a} {a.len()}")
+  stdo.line("{b} {b.len()}")
+  stdo.line("{c} {c.len()}")
+  erased: UTF = "original"
+  callback(erased)
+  stdo.line(erased)
+}

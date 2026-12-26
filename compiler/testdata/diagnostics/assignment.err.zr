@@ -1,0 +1,3 @@
+main() {
+  1 = 2 // ERROR: el destino de la asignación debe ser un lugar modificable, como una variable, un campo o un elemento de un arreglo
+}

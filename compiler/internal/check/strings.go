@@ -9,12 +9,6 @@ import (
 
 var oldTextNames = map[string]string{"trim_start": "trimStart", "trim_end": "trimEnd", "to_uppercase": "toUpper", "to_lowercase": "toLower", "starts_with": "startsWith", "ends_with": "endsWith", "is_empty": "isEmpty"}
 
-func (c *checker) checkUTFExclusive(x ir.Expr, pos syntax.Pos) {
-	if value, ok := x.(*ir.InterfaceValue); ok && value.Interface == ir.UTF {
-		c.errf(pos, "todavía no: presta &UTF desde una variable UTF")
-	}
-}
-
 func (c *checker) textNamespaceType(name string, input ir.Type) ir.Type {
 	method := lookupBuiltinInFamily(builtinTextNamespace, input, name)
 	if t := method.returnType(input); t != nil {

@@ -1,5 +1,5 @@
 bad<T>(a: T, b: T): bool { return a > b } // ERROR: no aplica a T
-wrong<T: Unknown>(a: T): T { return a } // ERROR: todavía no: constraint Unknown
+wrong<T: Unknown>(a: T): T { return a } // ERROR: restricción genérica Unknown desconocida; declara o importa la interfaz o la lista de tipos
 id<T>(a: T): T { return a }
 unused<T>(): i32 { return 1 }
 max<T: Ordered>(a: T, b: T): T { return a > b ? a : b }

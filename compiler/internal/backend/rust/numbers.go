@@ -12,6 +12,9 @@ func (e *emitter) numberLookup(x *ir.NumberLookup) string {
 		operand := e.expr(x.X, natural)
 		return "::std::result::Result::<" + target + ", " + e.errorName() + ">::Ok((" + operand + ") as " + target + ")"
 	}
+	if x.X.Type() == ir.F64 && x.T == ir.F32 {
+		return e.floatNarrow(x)
+	}
 	if ir.IsFloat(x.X.Type()) && ir.IsInt(x.T) {
 		return e.floatToInt(x, target)
 	}

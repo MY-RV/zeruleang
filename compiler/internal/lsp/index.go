@@ -201,6 +201,9 @@ func buildIndex(a driver.Analysis) *index {
 			if d.Receiver != "" {
 				owner := x.namedType(fi, d.Receiver, fi.global)
 				if owner != nil {
+					if d.Name == "[[]]" && d.ReceiverMark == "&" && fi.methods[owner][d.Name] != nil {
+						continue
+					}
 					putMethod(fi.methods, owner, d.Name, s)
 					if fi.embedded || owner.loc.URI == pathURI(f.Path) {
 						putMethod(x.native, owner, d.Name, s)
@@ -285,6 +288,11 @@ func putMethod(m map[*symbol]map[string]*symbol, owner *symbol, name string, s *
 }
 func (fi *fileIndex) namePos(p syntax.Pos, name string) syntax.Pos {
 	start := offset(fi.src, p)
+	// En una interpolación el selector no tiene un token exterior propio.
+	if strings.HasPrefix(fi.src[start:], "."+name) {
+		p.Col++
+		return p
+	}
 	for _, t := range fi.tokens {
 		off := offset(fi.src, t.Pos)
 		if off < start {
@@ -816,6 +824,9 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 				return x.arrayType(a.elem)
 			}
 			return a.elem
+		}
+		if method := x.member(fi, a, "[[]]"); method != nil {
+			return method.ret
 		}
 		return a
 	case *syntax.Spread:

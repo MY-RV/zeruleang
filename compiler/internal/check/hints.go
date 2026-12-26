@@ -424,7 +424,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			}
 			return t
 		}
-		if fn := c.method(c.typeHint(e.X), "[[]]", false); fn != nil {
+		if fn := c.indexMethod(e, c.typeHint(e.X)); fn != nil {
 			return fn.Ret
 		}
 		if t := c.typeHint(e.X); ir.IsText(t) {

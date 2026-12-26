@@ -1,7 +1,7 @@
 main() {
   decimal := 1i32 as f64
   takeDecimal(decimal) // ERROR: esperaba f64, llegó Result<f64>
-  c, cErr := 1.5f64 as f32 // ERROR: todavía no: as de f64 a f32
+  c, cErr := true as i32 // ERROR: bool no se convierte a i32 con as; usa b ? 1 : 0
   d, dErr := 42 as text // ERROR: as necesita una unión literal
   n, err := 42 as i16
   take(n) // ERROR: puede estar vacío

@@ -1,0 +1,3 @@
+main() {
+  a, (b, c) // ERROR: falta `:=` o `=` y el valor que se va a desarmar
+}

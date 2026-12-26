@@ -62,11 +62,13 @@ func (e *plan) scan(p *ir.Program) {
 			e.usesLending = e.usesLending || t.LendsCapture
 			typ(t.Ret)
 			for _, p := range t.Params {
+				e.usesUTFMut = e.usesUTFMut || utfMutableParam(p)
 				typ(p.Type)
 			}
 		case *ir.Interface:
 			names[t.Name] = true
 			if t.Base != nil {
+				e.usesGenericUTF = e.usesGenericUTF || instantiatedErasedUTF(t.Base.TypeParams, t.Args)
 				typ(t.Base)
 			}
 			for _, a := range t.Args {
@@ -131,6 +133,9 @@ func (e *plan) scan(p *ir.Program) {
 			typ(t.Elem)
 			typ(t.Len)
 		case *ir.Struct:
+			if t.Base != nil {
+				e.usesGenericUTF = e.usesGenericUTF || instantiatedErasedUTF(t.Base.TypeParams, t.Args)
+			}
 			if ir.IsHandleType(t) {
 				e.needsZrrt, e.usesHandles = true, true
 				for _, arg := range t.Args {
@@ -160,6 +165,7 @@ func (e *plan) scan(p *ir.Program) {
 	}
 	variable := func(v *ir.Var) {
 		if v != nil {
+			e.usesUTFMut = e.usesUTFMut || utfMutableParam(v)
 			names[v.Name] = true
 			if u, ok := v.Type.(*ir.Union); ok && v.ContainerViews != nil {
 				if e.unionStorage == nil {
@@ -183,6 +189,7 @@ func (e *plan) scan(p *ir.Program) {
 
 	var scanning *ir.Func
 	var references []*ir.Func
+	truth := truthRequirements{}
 	insideChecked := false
 	requireClone := func(t ir.Type) {
 		e.requireClone(t)
@@ -198,6 +205,7 @@ func (e *plan) scan(p *ir.Program) {
 	var local []*ir.Func
 	callers := map[*ir.Func][]*ir.Func{}
 	call := func(fn *ir.Func) {
+		truth.recordCall(fn)
 		if waiting != nil {
 			base := baseFunc(fn)
 			callers[base] = append(callers[base], waiting)
@@ -340,7 +348,16 @@ func (e *plan) scan(p *ir.Program) {
 		case *ir.TaskCombine:
 			e.usesBoundCombiners = e.usesBoundCombiners || x.ThreadBound
 			expr(x.X)
+		case *ir.CompositeText:
+			e.formats = append(e.formats, x.Format)
+			for _, leaf := range x.Format.Calls {
+				call(leaf.Method)
+			}
+			expr(x.X)
 		case *ir.Stringify:
+			if stringableMethod(x.Method) {
+				e.printMethods = append(e.printMethods, x)
+			}
 			expr(x.X)
 		case *ir.UnionTest:
 			expr(x.X)
@@ -479,6 +496,7 @@ func (e *plan) scan(p *ir.Program) {
 			expr(x.Hi)
 		case *ir.StringCall:
 			e.usesText = true
+			e.usesUTFMut = e.usesUTFMut || x.X.Type() == ir.UTF && utfMutation(x.Name)
 			if textDecodeCall(x.Name) {
 				e.usesTextDecode = true
 				e.usesError = true
@@ -553,6 +571,7 @@ func (e *plan) scan(p *ir.Program) {
 			}
 			nestedBody(x.Func.Body)
 		case *ir.FuncRef:
+			truth.recordCall(x.Func)
 			references = append(references, x.Func)
 			if x.CloneCallback {
 				cloneCallback(x.T)
@@ -562,6 +581,7 @@ func (e *plan) scan(p *ir.Program) {
 			for _, arg := range x.Func.TypeArgs {
 				typ(arg)
 			}
+			e.usesGenericUTF = e.usesGenericUTF || usesErasedUTFInstantiation(x.Func)
 			typ(x.T)
 		case *ir.Invoke:
 			if waiting != nil && x.Waits {
@@ -597,6 +617,7 @@ func (e *plan) scan(p *ir.Program) {
 				typ(arg)
 				requireClone(arg)
 			}
+			e.usesGenericUTF = e.usesGenericUTF || usesErasedUTFInstantiation(x.Func)
 			if ir.FuncWaits(x.Func) {
 				e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
 			}
@@ -633,6 +654,7 @@ func (e *plan) scan(p *ir.Program) {
 		case *ir.AlwaysTrue:
 			expr(x.X)
 		case *ir.ChoiceTruth:
+			truth.recordCondition(x.X.Type())
 			expr(x.X)
 		case *ir.HasValue:
 			expr(x.X)
@@ -716,7 +738,7 @@ func (e *plan) scan(p *ir.Program) {
 			variable(s.Var)
 			expr(s.Value)
 		case *ir.IndexAssign:
-			if ir.IsText(s.Target.X.Type()) {
+			if index, ok := s.Target.(*ir.Index); ok && ir.IsText(index.X.Type()) {
 				e.usesText = true
 			}
 			expr(s.Target)
@@ -860,6 +882,7 @@ func (e *plan) scan(p *ir.Program) {
 			}
 		}
 	}
+	e.truthTypes = truth.resolve(seen)
 	if e.checkedInvoke {
 		for _, f := range references {
 			if needsCheckedVariant(baseFunc(f).Body) {

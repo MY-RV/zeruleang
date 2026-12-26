@@ -296,6 +296,8 @@ func (c *checker) finishContainers(body *ir.Block) {
 			read(x.X)
 		case *ir.Len:
 			read(x.X)
+		case *ir.CompositeText:
+			read(x.X)
 		case *ir.Print:
 			read(x.Arg)
 		case *ir.Interp:

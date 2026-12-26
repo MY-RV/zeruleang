@@ -331,9 +331,9 @@ func (e *emitter) callbackArgument(x ir.Expr, p *ir.Var) string {
 		names = append(names, n)
 		types = append(types, typ)
 		arg := e.argument(&ir.VarRef{Var: q}, actual.Params[i])
-		if q.Generic && v.Type == ir.UTF {
+		if q.Generic && v.Type == ir.UTF && actual.Params[i].Mode == "" {
 			arg = n + ".as_utf()"
-		} else if q.Generic && v.Type.Kind() == ir.KInterface {
+		} else if q.Generic && v.Type.Kind() == ir.KInterface && v.Type != ir.UTF {
 			arg = n + ".as_ref()"
 			if v.Mode == "&" {
 				arg = n + ".as_mut()"
@@ -449,7 +449,7 @@ func (e *emitter) utfRegion(view string) string {
 
 func (e *emitter) callbackProjection(code string, t ir.Type) string {
 	if t.Kind() == ir.KTypeParam && ir.IsText(t) {
-		return "crate::" + e.textModule + "::Source::text_slice(" + code + ", 0, " + e.none + ")"
+		return e.textSourceMethod("text_slice") + "(" + code + ", 0, " + e.none + ")"
 	}
 	switch t {
 	case ir.String:

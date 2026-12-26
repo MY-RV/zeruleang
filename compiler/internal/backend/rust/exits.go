@@ -370,26 +370,47 @@ func (e *emitter) optionalField(x *ir.OptionalField, c ctx) string {
 }
 
 func (e *emitter) optionalCall(x *ir.OptionalCall, c ctx) string {
+	if x.Exclusive {
+		if c == discarded {
+			return e.optionalCallCode(x)
+		}
+		return e.optionalLoanValue(x, c)
+	}
+	return e.valueAdapt(e.optionalCallCode(x), x.Type(), c)
+}
+
+func (e *emitter) optionalCallCode(x *ir.OptionalCall) string {
 	var subject string
 	switch x.Mode {
 	case "*":
 		subject = e.expr(x.X, owned)
 	case "&":
-		subject = "(" + e.place(x.X) + ").as_mut()"
+		if ir.OptionalMutableLoan(x.X) {
+			subject = e.optionalLoan(x.X, true)
+		} else {
+			subject = "(" + e.place(x.X) + ").as_mut()"
+		}
 	default:
 		subject = "(" + e.expr(x.X, natural) + ").as_ref()"
 	}
-	value, absent := e.expr(x.Body, owned), e.none
+	bodyContext := owned
+	if x.Exclusive {
+		bodyContext = view
+	}
+	value, absent := e.expr(x.Body, bodyContext), e.none
 	switch x.Body.Type().Kind() {
 	case ir.KVoid:
 		absent = "()"
-	case ir.KOptional, ir.KNever:
+	case ir.KOptional:
+		if x.Exclusive {
+			value = "(" + value + ").as_mut()"
+		}
+	case ir.KNever:
 	default:
 		value = e.some + "(" + value + ")"
 	}
 	bind := e.varName(x.Bind)
-	code := "match " + subject + " { " + e.some + "(" + bind + ") => " + value + ", " + e.none + " => " + absent + " }"
-	return e.valueAdapt(code, x.Type(), c)
+	return "match " + subject + " { " + e.some + "(" + bind + ") => " + value + ", " + e.none + " => " + absent + " }"
 }
 
 func (e *emitter) runtimeSupport() {

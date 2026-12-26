@@ -150,6 +150,8 @@ func (e *emitter) module(m *ir.Module) {
 		e.line("%sstatic %s: ::zrrt::global::Global<%s%s> = ::zrrt::global::Global::__zr_new(|| %s);", visibility(g.Vis), e.symbolName(g), e.rustType(g.Var.Type, false), key, e.expr(g.Value, owned))
 	}
 	e.declarations(m.Structs, m.Enums, funcs)
+	e.emitTruthImpls(m)
+	e.printImpls(m)
 }
 
 func (e *emitter) qualified(d ir.Declaration) string {

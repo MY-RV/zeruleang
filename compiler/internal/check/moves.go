@@ -321,6 +321,13 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 			return x
 		}
 	}
+	if optionalLoanRoot(x) != nil {
+		if to.isDispose() {
+			c.errf(p, "no puedes soltar un resultado prestado; su dueño debe soltarlo")
+			return x
+		}
+		return c.optionalLoanCopy(x, p)
+	}
 	if projection := ir.HandleProjection(x); projection != nil && ir.IsOwned(x.Type()) {
 		c.errf(p, "no se puede mover el valor prestado de %s; usa clone", projectionName(projection))
 		return x
@@ -504,7 +511,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 
 	if borrowed || indexed(x) || optionalField(x) && !fixed {
 		if !ir.IsCloneable(x.Type()) {
-			c.errf(p, "todavía no: copiar una función desde un préstamo; entrega el valor con * en la firma o usa su dueño directamente")
+			c.borrowedOwnershipError(x, p)
 			return x
 		}
 		_, directIndex := x.(*ir.Index)

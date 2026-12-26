@@ -17,7 +17,7 @@ func ExclusiveOf(elem Type) *Exclusive {
 var textUnits = map[Type]*TextUnitType{}
 
 func TextUnit(t Type) Type {
-	if _, ok := t.(*TypeParam); ok {
+	if _, generic := t.(*TypeParam); generic || t == UTF {
 		if textUnits[t] == nil {
 			textUnits[t] = &TextUnitType{Text: t}
 		}

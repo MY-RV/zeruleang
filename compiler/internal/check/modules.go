@@ -454,8 +454,12 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 				c.errf(d.Pos, "%s ya existe en %s", d.Name, d.Receiver)
 				continue
 			}
-			if table[key][d.Name] != nil {
-				if d.Bridge != nil && table[key][d.Name].Bridge != nil {
+			name := d.Name
+			if name == "[[]]" && d.ReceiverMark == "&" {
+				name = mutableIndex
+			}
+			if table[key][name] != nil {
+				if d.Bridge != nil && table[key][name].Bridge != nil {
 					continue
 				}
 				c.errf(d.Pos, "%s ya existe en %s", d.Name, d.Receiver)
@@ -472,13 +476,13 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			if !d.Associated {
 				fn.Receiver = &ir.Var{Name: "this", Type: selfType(target), Param: true, Mode: d.ReceiverMark}
 			}
-			table[key][d.Name], funcDecls[fn] = fn, d
+			table[key][name], funcDecls[fn] = fn, d
 			if d.Protocol {
 				if en, ok := owner.(*ir.Enum); ok && d.Name == "[dispose]" {
 					en.Disposable = true
 				}
 				if st, ok := owner.(*ir.Struct); ok {
-					st.Protocols[d.Name] = fn
+					st.Protocols[name] = fn
 				}
 			}
 			c.module.Funcs = append(c.module.Funcs, fn)

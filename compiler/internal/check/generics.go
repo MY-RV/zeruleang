@@ -324,7 +324,7 @@ func (c *checker) resolveBounds() {
 							b.Elem = c.resolveType(bound.Args[0])
 						}
 					default:
-						c.errf(bound.Pos, "todavía no: constraint %s desconocida; declara o importa la interface", bound.Name)
+						c.errf(bound.Pos, "restricción genérica %s desconocida; declara o importa la interfaz o la lista de tipos", bound.Name)
 					}
 				}
 				item.ps[i].Constraints = append(item.ps[i].Constraints, b)
@@ -444,8 +444,21 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 				c.conforms(t, ir.Substitute(b.Interface, sub).(*ir.Interface), p, true)
 				continue
 			}
-			if t.Kind() == ir.KInterface {
-				c.errf(p, "todavía no: interface dinámica como constraint %s; pasa el tipo concreto", b.Name)
+			if b.Name == "Stringable" {
+				format, why := c.textFormat(t, p, true)
+				if why != "" {
+					c.errf(p, "%s no cumple Stringable: %s; define un método [text]", t, why)
+				} else {
+					c.recordStringable(tp, t, format)
+				}
+				continue
+			}
+			if t.Kind() == ir.KInterface && !(t == ir.UTF && b.Name == "UTF") {
+				if b.Name == "Ordered" || b.Name == "Equatable" {
+					c.errf(p, "la interfaz dinámica %s no cumple %s: sus valores pueden tener tipos concretos distintos; pasa el tipo concreto o usa una función de comparación", t, b.Name)
+				} else {
+					c.errf(p, "la interfaz dinámica %s no cumple %s; pasa el tipo concreto", t, b.Name)
+				}
 				continue
 			}
 			ok := false
@@ -467,8 +480,6 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 					ok = !ir.IsFloat(t) && (ir.IsBuiltinOrdered(t) || c.method(t, "[<]", false) != nil)
 				case "Equatable":
 					ok = ir.IsPrimitive(t) || t.Kind() == ir.KEnum || c.method(t, "[==]", false) != nil
-				case "Stringable":
-					ok = c.printable(t, p)
 				case "Iterator", "Iterable":
 					elem := c.iterElement(t, b.Name == "Iterable")
 					if elem == nil && b.Name == "Iterator" && c.invalidIteratorNext(t, p) {
@@ -482,10 +493,6 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 					specialize = true
 				}
 				switch b.Name {
-				case "Stringable":
-					if f := c.textProtocol(t); c.safeProtocol(f, b.Name, p) {
-						c.recordStringable(tp, t, f)
-					}
 				case "Ordered":
 					if !c.safeProtocol(c.method(t, "[==]", false), b.Name, p) {
 						continue
@@ -647,6 +654,14 @@ func (c *checker) specialize(fn *ir.Func, sub map[*ir.TypeParam]ir.Type) *ir.Fun
 		r.Type = ir.Substitute(r.Type, sub)
 		copy.Receiver = &r
 		copy.Owner = r.Type
+	}
+	copy.ReceiverArgs = nil
+	for i, p := range copy.Origin.ReceiverParams {
+		arg := sub[p]
+		if arg == nil && i < len(fn.ReceiverArgs) {
+			arg = ir.SubstituteMaybe(fn.ReceiverArgs[i], sub)
+		}
+		copy.ReceiverArgs = append(copy.ReceiverArgs, arg)
 	}
 	copy.TypeArgs = nil
 	for _, p := range fn.TypeParams {
@@ -1018,7 +1033,7 @@ func (c *checker) validateStructLayout(st *ir.Struct, p syntax.Pos) {
 				if t.Base != nil {
 					for i, a := range t.Args {
 						if i >= len(base.TypeParams) || a != base.TypeParams[i] {
-							c.errf(p, "todavía no: recursión genérica que cambia los argumentos de %s", base.Name)
+							c.errf(p, "la recursión de %s puede hacer que sus argumentos crezcan sin límite; conserva los argumentos al cerrar el ciclo", base.Name)
 							return false
 						}
 					}

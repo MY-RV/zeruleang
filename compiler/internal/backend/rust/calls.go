@@ -29,6 +29,23 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		return e.expr(x, natural)
 	}
 	x = e.captureExpr(x)
+	if utfMutableParam(p) {
+		return e.utfMutable(x)
+	}
+	if p.Generic && p.Type == ir.UTF && p.Mode == "&" {
+		if ref, ok := x.(*ir.VarRef); ok && utfMutableParam(ref.Var) {
+			return "&mut crate::" + e.textModule + "::UtfWriteback::new(&mut *" + e.varName(ref.Var) + ").value"
+		}
+	}
+	if ir.OptionalMutableLoan(x) {
+		if p.Mode == "*" {
+			return e.optionalLoanValue(x, owned)
+		}
+		return "&(" + e.optionalLoanValue(x, owned) + ")"
+	}
+	if unwrap, ok := x.(*ir.Unwrap); ok && p.Type == x.Type() && p.Mode == "&" && ir.OptionalMutableLoan(unwrap.X) {
+		return e.place(unwrap)
+	}
 	if p.Mode != "*" && p.Type == x.Type() && (ir.BorrowedInput(p) || p.AddressParam) {
 		switch x := x.(type) {
 		case *ir.Call:
@@ -164,6 +181,9 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 
 // copyExpr conserva el origen al construir un valor para una llamada prestada.
 func (e *emitter) copyExpr(x ir.Expr) string {
+	if ir.OptionalMutableLoan(x) {
+		return e.optionalLoanValue(x, owned)
+	}
 	if needsPointerClone(x.Type()) {
 		return e.clonePlace(e.expr(x, natural), x.Type())
 	}

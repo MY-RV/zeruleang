@@ -1,0 +1,52 @@
+struct Matriz { datos: i32[] }
+
+Matriz.[[]](fila: i32, col: i32): i32 {
+  return datos[fila * 2 + col] + 100
+}
+&Matriz.[[]](fila: i32, col: i32): &i32 {
+  stdo.line("escritura {fila} {col}")
+  return datos[fila * 2 + col]
+}
+
+struct Fila { n: i32 }
+struct Tabla { filas: Fila[] }
+
+&Tabla.[[]](i: i32): &Fila => filas[i]
+Tabla.[[]](i: i32): &Fila => filas[i]
+&Tabla.primera(): &Fila => this[0]
+
+struct Vector { datos: i32[] }
+Vector.[[]](i: i32): &i32 => datos[i]
+&Vector.[[]](i: i32): &i32 => datos[i]
+
+struct Lista<T> { valores: T[] }
+&Lista<T>.[[]](i: i32): &T => valores[i]
+
+sumar(n: &i32) { n += 1 }
+marca(n: i32): i32 { stdo.line(n); return n }
+
+main() {
+  m := Matriz { datos: [1, 2, 3, 4] }
+  m[marca(0), marca(1)] = marca(8)
+  m[marca(0), marca(1)] += marca(2)
+  sumar(m[0, 1])
+  stdo.line("{m[0, 1]} {m.datos[1]}")
+
+  t := Tabla { filas: [Fila { n: 4 }] }
+  t[0].n = 8
+  t[0].n += 1
+  sumar(t[0].n)
+  stdo.line(t[0].n)
+  t.primera().n = 9
+  t[0] = Fila { n: t[0].n + 1 }
+  stdo.line(t[0].n)
+
+  v := Vector { datos: [5] }
+  v[0] = v[0] + 1
+  stdo.line(v[0])
+
+  l := Lista<i32> { valores: [1] }
+  l[0] = 3
+  sumar(l[0])
+  stdo.line(l[0])
+}

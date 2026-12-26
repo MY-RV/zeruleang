@@ -37,6 +37,6 @@ capturar(c: *Caja<&Datos>) {
 
 main() {
   d := Datos { n: 1, xs: [1] }
-  c := Caja<&Datos> { v: d } // ERROR: todavía no: guardar un préstamo exclusivo
-  otra: Caja<&i32> = Caja { v: 1 } // ERROR: todavía no: guardar un préstamo exclusivo
+  c := Caja<&Datos> { v: d } // ERROR: guardan sus propios datos; recibe el préstamo exclusivo en un parámetro
+  otra: Caja<&i32> = Caja { v: 1 } // ERROR: guardan sus propios datos; recibe el préstamo exclusivo en un parámetro
 }

@@ -43,7 +43,7 @@ func TestYieldValidation(t *testing.T) {
 		{`main() { yield 1 }`, "yield solo se usa"},
 		{`main() { g := Yield<i32>:new(() => { yield "wrong" }) }`, "text"},
 		{`main() { g := Yield<i32>:new(() => { f := () => { yield 1 } }) }`, "yield solo se usa"},
-		{`main() { g := Yield<i32>:new(() => { yield 1 }); other := clone g }`, "clone de una función"},
+		{`main() { g := Yield<i32>:new(() => { yield 1 }); other := clone g }`, "Yield no se puede clonar; crea otro iterador con el mismo origen"},
 		{`values(x: text): Yield<text> { yield x }
 escape(): Yield<text> {
   local := "mi" + " texto"

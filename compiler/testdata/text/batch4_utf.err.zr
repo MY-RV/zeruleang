@@ -12,6 +12,8 @@ exclusive(s: &UTF) { stdo.line(s.trim()) }
 
 main() {
   show(1) // ERROR: no cumple UTF
-  a := "a"
-  exclusive(a) // ERROR: presta &UTF desde una variable UTF
+}
+
+readOnly(a: text) {
+  exclusive(a) // ERROR: es un préstamo de lectura
 }

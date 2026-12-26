@@ -44,7 +44,7 @@ func (c *checker) unionType(te *syntax.TypeExpr) ir.Type {
 		} else {
 			t := c.resolveType(p)
 			if containsTypeParam(t) {
-				c.errf(p.Pos, "todavía no: miembros genéricos en uniones; usa un struct genérico")
+				c.errf(p.Pos, "una unión requiere miembros de tipo conocido; usa un enum o un struct genérico")
 				return ir.Invalid
 			}
 			if u, ok := t.(*ir.Union); ok {

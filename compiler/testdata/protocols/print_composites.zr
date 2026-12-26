@@ -1,0 +1,78 @@
+interface Rotulo { [text](): text }
+struct Mixto { nombre: text }
+Mixto.[text](): text {
+  if nombre == "" { return "vacio" }
+  return nombre[..]
+}
+struct Oculto { dato: Ref<i32> }
+Oculto.[text](): text => "privado"
+struct Caja { n: i32; nombre: text }
+struct Vacio {}
+struct Nodo { valor: i32; hijos: Nodo[] }
+struct Par<T> { a: T; b: T }
+struct Etiqueta { nombre: text }
+Etiqueta.[text](): text => "<{nombre}>"
+enum Color { Rojo = 1, Azul = 2 }
+type Dato = Caja | text | i32[]
+mostrar<T: Stringable>(x: T): text => "{x}"
+unidad<T: UTF>(s: T) { stdo.line([s[0]]) }
+lista<T: Stringable>(xs: T[]) { stdo.line(xs) }
+otra<U: Stringable>(x: U) { stdo.line(mostrar(x)) }
+una(): Caja {
+  stdo.line("una vez")
+  return Caja { nombre: "uno", n: 1 }
+}
+main() {
+  xs := [1, 2]
+  stdo.line(xs)
+  stdo.line("{xs}")
+  stdo.line(xs[1..])
+  stdo.line(mostrar(xs))
+  stdo.line(mostrar(xs[..1]))
+  lista(["s", "t"])
+  stdo.line([Oculto { dato: Ref:new(8) }])
+  fijo: i32[2] = [3, 4]
+  stdo.line(fijo)
+  vacio: i32[] = []
+  stdo.line(vacio)
+  stdo.line(Vacio {})
+  stdo.line(una())
+  c := Caja { nombre: "uno", n: 1 }
+  stdo.line("{c} {c.nombre}")
+  otra(c)
+  par := (1, "a")
+  stdo.line(par)
+  stdo.line(mostrar(par))
+  stdo.line([("x\n\t\0\\\"\{\}", '\''), ("á", '\n')])
+  stdo.line(Par { a: "a", b: "b" })
+  stdo.line(Nodo { valor: 1, hijos: [Nodo { valor: 2, hijos: [] }] })
+  stdo.line([Etiqueta { nombre: "uno" }, Etiqueta { nombre: "dos" }])
+  stdo.line([Color.Rojo, Color.Azul])
+  opc: Caja? = Caja { n: 2, nombre: "dos" }
+  stdo.line(opc)
+  opc = nil
+  stdo.line(mostrar(opc))
+  dato: Dato = Caja { n: 3, nombre: "tres" }
+  stdo.line(dato)
+  dato = "suelto"
+  stdo.line("{dato}")
+  dato = [4, 5]
+  stdo.line(mostrar(dato))
+  s := "hola"
+  vistas := [(s[..2], xs[..1]), (s[2..], xs[1..])]
+  stdo.line(vistas)
+  vista: Dato = xs[..1]
+  stdo.line(vista)
+  parte: text? = "dos"
+  stdo.line((parte, Color.Azul))
+  stdo.line(mostrar(fijo))
+  ancho: utf16 = "hola"
+  piezas := [ancho[..2], ancho[2..]]
+  stdo.line(piezas)
+  unidad("a")
+  stdo.line((xs[..1], xs[1..]))
+  stdo.line([xs[..1], xs[1..]])
+  rotulos: Rotulo[] = [Mixto { nombre: "uno" }, Mixto { nombre: "" }]
+  stdo.line(rotulos)
+  stdo.line([Mixto { nombre: "vista" }])
+}

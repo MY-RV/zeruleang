@@ -7,6 +7,9 @@ import "github.com/my-rv/zeruleang/internal/ir"
 // incluidas las llamadas que hacen las implementaciones seleccionadas.
 func (p *plan) planSendMethods() {
 	needs := false
+	for _, f := range p.formats {
+		needs = needs || f.Waits()
+	}
 	for method := range p.program.Dispatch {
 		needs = needs || ir.FuncWaits(method)
 	}
@@ -41,6 +44,10 @@ func (p *plan) planSendMethods() {
 				ir.ProtocolCalls(node, visit)
 			}
 			switch x := node.(type) {
+			case *ir.CompositeText:
+				if send && x.Format.Waits() {
+					p.sendPrint = true
+				}
 			case *ir.Task:
 				scan(x.Body, false)
 				return false
@@ -64,5 +71,17 @@ func (p *plan) planSendMethods() {
 	}
 	for _, f := range p.program.Funcs {
 		scan(f.Body, false)
+	}
+	// Todas las implementaciones de un mismo trait deben devolver un
+	// futuro Send, incluidas las que se invocan desde otros contextos.
+	if p.sendPrint || p.sendText {
+		for _, format := range p.formats {
+			for _, call := range format.Calls {
+				visit(call.Method)
+			}
+		}
+		for _, call := range p.printMethods {
+			visit(call.Method)
+		}
 	}
 }

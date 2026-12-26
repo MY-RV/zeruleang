@@ -197,8 +197,8 @@ func (e *emitter) stmt(s ir.Stmt) {
 			e.assign(e.place(s.Target), s.Target.Type(), s.Op, e.expr(s.Value, c))
 		}
 	case *ir.ExprStmt:
-		if call, ok := s.X.(*ir.Call); ok && call.Func.ReturnBorrow != nil && call.Func.ReturnBorrow.Mutable {
-			e.line("%s;", e.expr(call, discarded))
+		if call, ok := s.X.(*ir.Call); ok && call.Func.ReturnBorrow != nil && call.Func.ReturnBorrow.Mutable || ir.OptionalMutableLoan(s.X) {
+			e.line("%s;", e.expr(s.X, discarded))
 		} else if s.Discard || s.X.Type().Kind() == ir.KResult {
 			e.line("let _ = %s;", e.expr(s.X, natural))
 		} else {
@@ -507,7 +507,9 @@ func (e *emitter) printable(x ir.Expr) string {
 	}
 	code := e.expr(x, natural)
 	if optional, ok := x.Type().(*ir.Optional); ok {
-		code = "(" + code + ").as_ref()"
+		if !ir.OptionalMutableLoan(x) {
+			code = "(" + code + ").as_ref()"
+		}
 		elem := optional.Elem
 		if inner, ok := elem.(*ir.Optional); ok {
 			code += ".and_then(|v| v.as_ref())"
@@ -520,7 +522,7 @@ func (e *emitter) printable(x ir.Expr) string {
 			if ir.ProjectedViews(x).Field(0).Leaf() {
 				code += ".copied()"
 			}
-			return code + ".map(|v| crate::" + e.textModule + "::Source::text(v)).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
+			return code + ".map(|v| " + e.textSourceMethod("text") + "(v)).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
 		}
 		return code + ".map(|v| v.to_string()).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
 	}
