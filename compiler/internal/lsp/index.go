@@ -672,25 +672,16 @@ func (x *index) stmt(fi *fileIndex, node syntax.Stmt, e *environment) {
 		x.walkType(fi, n.Type, loop)
 		x.expr(fi, n.Cond, loop)
 		iter := valueType(x.expr(fi, n.Iter, loop))
-		if n.Key != "" {
-			s := fi.declare(n.Pos, n.Key, n.Key+": usize")
-			s.typ = x.declType(fi, n.Pos, n.Key)
-			if s.typ == nil {
-				s.typ = x.primitives["usize"]
+		if n.Value != nil {
+			if iter != nil && iter.elem != nil {
+				iter = iter.elem
 			}
-			loop.names[n.Key] = s
+			x.tuplePattern(fi, n.Value, iter, true, loop)
 		}
-		if n.Value != "" {
-			s := fi.declare(n.Pos, n.Value, n.Value+": ?")
-			s.typ = x.declType(fi, n.Pos, n.Value)
-			if s.typ == nil && iter != nil {
-				s.typ = iter.elem
-			}
-			if s.typ == nil {
-				s.typ = iter
-			}
-			s.signature = n.Value + ": " + symbolType(s.typ)
-			loop.names[n.Value] = s
+		if key := n.Key; key.Text != "" && key.Text != "_" {
+			s := fi.declare(key.Pos, key.Text, key.Text+": usize")
+			s.typ = x.primitives["usize"]
+			loop.names[key.Text] = s
 		}
 		x.block(fi, n.Body, loop)
 	case *syntax.IfStmt:
@@ -1259,19 +1250,27 @@ func (x *index) tuplePatterns(fi *fileIndex, ps []*syntax.TuplePattern, value *s
 		if value != nil && i < len(value.elems) {
 			t = value.elems[i]
 		}
-		if len(p.Elems) > 0 {
-			x.tuplePatterns(fi, p.Elems, t, define, e)
-			continue
-		}
-		if define {
-			if checked := x.declType(fi, p.Name.Pos, p.Name.Text); checked != nil {
-				t = withTypeSource(checked, t)
-			}
-			s := fi.declare(p.Name.Pos, p.Name.Text, p.Name.Text+": "+symbolType(t))
-			s.typ = t
-			e.names[p.Name.Text] = s
-		} else {
-			fi.record(p.Name.Pos, p.Name.Text, e.get(p.Name.Text))
-		}
+		x.tuplePattern(fi, p, t, define, e)
 	}
+}
+
+func (x *index) tuplePattern(fi *fileIndex, p *syntax.TuplePattern, t *symbol, define bool, e *environment) {
+	if len(p.Elems) > 0 {
+		x.tuplePatterns(fi, p.Elems, t, define, e)
+		return
+	}
+	name := p.Name
+	if name.Text == "_" {
+		return
+	}
+	if !define {
+		fi.record(name.Pos, name.Text, e.get(name.Text))
+		return
+	}
+	if checked := x.declType(fi, name.Pos, name.Text); checked != nil {
+		t = withTypeSource(checked, t)
+	}
+	s := fi.declare(name.Pos, name.Text, name.Text+": "+symbolType(t))
+	s.typ = t
+	e.names[name.Text] = s
 }

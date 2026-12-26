@@ -463,3 +463,28 @@ func TestRefWord(t *testing.T) {
 		t.Fatal("ref debe ser palabra reservada")
 	}
 }
+
+func TestForHeaderPatterns(t *testing.T) {
+	f, errs := Parse(`main() {
+  for (x, i in 10..) { break }
+  for (x, i) in pares {}
+  for#filas ((a, (_, b)), i in filas) { continue#filas }
+  for (activo) {}
+}`)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	loop := func(i int) *ForStmt { return f.Funcs[0].Body.Stmts[i].(*ForStmt) }
+	if s := loop(0); s.Value.Name.Text != "x" || s.Key.Text != "i" || s.Iter.(*RangeExpr).Hi != nil {
+		t.Fatalf("rango con posición: %+v", s)
+	}
+	if s := loop(1); len(s.Value.Elems) != 2 || s.Value.Elems[1].Name.Text != "i" || s.Key.Text != "" {
+		t.Fatalf("tupla sin posición: %+v", s)
+	}
+	if s := loop(2); s.Label != "filas" || s.Value.Elems[1].Elems[1].Name.Text != "b" || s.Key.Text != "i" {
+		t.Fatalf("tupla con posición: %+v", s)
+	}
+	if s := loop(3); s.Kind != ForCond {
+		t.Fatalf("condición: %+v", s)
+	}
+}

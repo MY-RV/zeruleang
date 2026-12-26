@@ -8,9 +8,9 @@ main() {
   c: utf32 = "añ😀"
   stdo.line("{a.len()} {b.len()} {c.len()}")
   stdo.line("{a[1]} {b[1]} {b[2]} {b[3]} {c[2]}")
-  for i, x in a { stdo.line("8:{i}:{x}") }
-  for i, x in b { stdo.line("16:{i}:{x}") }
-  for i, x in c { stdo.line("32:{i}:{x}") }
+  for x, i in a { stdo.line("8:{i}:{x}") }
+  for x, i in b { stdo.line("16:{i}:{x}") }
+  for x, i in c { stdo.line("32:{i}:{x}") }
   stdo.line("{a[1..3]} {b[2..4]} {c[1..3]}")
   stdo.line("{Text:toUtf8(b)} {Text:toUtf16(c)} {Text:toUtf32(a)} {Text:toText(c)}")
   stdo.line("{a == b} {b == c} {c == a} {b != "otro"} {Text:toUtf16("é") == "e\u000301"}")

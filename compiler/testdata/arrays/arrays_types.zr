@@ -23,6 +23,6 @@ main() {
   for v in wide { stdo.line(v + 1) }
   for v in flags { stdo.line(!v) }
   stdo.line("{small[1]} {floats[0]}")
-  for i, _ in xs { stdo.line(i) }
-  for _, v in [42] { stdo.line(v) }
+  for _, i in xs { stdo.line(i) }
+  for v, _ in [42] { stdo.line(v) }
 }

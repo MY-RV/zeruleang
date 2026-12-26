@@ -54,6 +54,52 @@ main() {
 	checkDefinition(t, msgs, outside, path, src, "guardia :=", "guardia")
 }
 
+func TestForBindings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "main.zr")
+	src := `pares(): Yield<(u16, bool)> { yield (7, true) }
+main() {
+  filas := [(("uno", 10), true)]
+  for#datos ((nombre, n), _), pos in filas {
+    stdo.line(nombre)
+    stdo.line(n)
+    stdo.line(pos)
+  }
+  for (fila, i in filas) {
+    stdo.line(fila.1)
+    stdo.line(i)
+  }
+  for (codigo, _) in pares() { stdo.line(codigo) }
+}`
+	c := newConversation(t)
+	c.open(path, src)
+	cases := []struct {
+		name, typ, declaration, use string
+		def, hover, declHover       int
+	}{
+		{name: "nombre", typ: "utf8", declaration: "nombre,", use: "nombre)"},
+		{name: "n", typ: "i32", declaration: "n), _", use: "n)\n"},
+		{name: "pos", typ: "usize", declaration: "pos in", use: "pos)"},
+		{name: "fila", typ: "((utf8, i32), bool)", declaration: "fila,", use: "fila.1"},
+		{name: "i", typ: "usize", declaration: "i in", use: "i)"},
+		{name: "codigo", typ: "u16", declaration: "codigo,", use: "codigo)"},
+	}
+	for i := range cases {
+		q := &cases[i]
+		q.def = c.at("definition", path, src, q.use, 0)
+		q.hover = c.at("hover", path, src, q.use, 0)
+		q.declHover = c.at("hover", path, src, q.declaration, 0)
+	}
+	msgs := c.finish()
+	if ds := diagnostics(t, msgs, path); len(ds) != 1 || len(ds[0]) != 0 {
+		t.Fatalf("diagnósticos del for: %+v", ds)
+	}
+	for _, q := range cases {
+		checkDefinition(t, msgs, q.def, path, src, q.declaration, q.name)
+		checkTypeHover(t, msgs, q.hover, q.name+": "+q.typ)
+		checkTypeHover(t, msgs, q.declHover, q.name+": "+q.typ)
+	}
+}
+
 func TestTypesFromChecker(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "main.zr")
 	src := `elegir(socio: bool): i32 {

@@ -310,6 +310,11 @@ func (c *checker) finishContainers(body *ir.Block) {
 					read(x.Iter)
 					owners[x.Var] = owner(root(x.Iter))
 					aliases[x.Var] = elem
+					for _, part := range x.Parts {
+						read(part.Value)
+						owners[part.Var] = owners[x.Var]
+						aliases[part.Var] = ir.ContainerProjection(part.Value, storage)
+					}
 				}
 			}
 		case *ir.Task:

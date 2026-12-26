@@ -13,7 +13,7 @@ main() {
   names.push("ana")
   xs[0] = 10
   xs[1] += 5
-  for i, v in xs { stdo.line("{i}: {v}") }
+  for v, i in xs { stdo.line("{i}: {v}") }
   stdo.line("{sum(xs)} {xs.len()}")
   for i in 0..xs.len() { stdo.line("{xs[i]}") }
   stdo.line(names[0])

@@ -1,0 +1,26 @@
+mostrar(nombre: text, datos: i32[]) {
+  stdo.line("{nombre}:{datos[0]}")
+}
+
+main() {
+  filas := [("uno", [10]), ("dos", [20])]
+  for fila in filas { stdo.line(fila.0) }
+  for fila, i in filas { stdo.line("{i}:{fila.0}") }
+  for (nombre, datos) in filas { mostrar(nombre, datos) }
+  for (nombre, datos), i in filas {
+    stdo.line("{i}:{nombre}:{datos[0]}")
+  }
+  for ((nombre, _), i in filas[1..]) { stdo.line("{i}:{nombre}") }
+  stdo.line(filas[0].1[0])
+
+  pares := [(("a", 4), 40), (("b", 5), 50), (("c", 6), 60), (("d", 7), 70)]
+  for#filas ((letra, _), valor), pos in pares {
+    if pos == 0 { continue#filas }
+    if pos == 2 { break#filas }
+    stdo.line("{pos}:{letra}:{valor}")
+  }
+  encontrado := for ((_, n), _) in pares {
+    if n > 5 { return n }
+  }
+  stdo.line(encontrado)
+}

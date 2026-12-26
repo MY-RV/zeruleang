@@ -21,7 +21,7 @@ func TestV0TypesAndLiteralContext(t *testing.T) {
  echoText(s: utf8): text { return s }
  main() {
   xs: Array<Array<i32>> = [[1]]
-  for i, v in xs { takeSize(i); takeSize(v.len()) }
+  for v, i in xs { takeSize(i); takeSize(v.len()) }
   for i in 0..xs.len() { takeSize(i); stdo.line(i < xs.len()); stdo.line(0 < i) }
   takeSize(5)
   b: byte = 255

@@ -9,7 +9,7 @@ main() {
   row := clone rows[1]
   row[0] = 99
   stdo.line("{rows[1][0]} {row[0]} {width(rows)} {empty().len()}")
-  for i, values in rows {
+  for values, i in rows {
     stdo.line("{i} {values.len()}")
     for v in values { stdo.line(v) }
   }

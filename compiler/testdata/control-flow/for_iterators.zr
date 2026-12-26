@@ -1,0 +1,31 @@
+pares(): Yield<(text, i32)> {
+  yield ("uno", 1)
+  yield ("dos", 2)
+}
+
+struct Cuenta { quedan: i32 }
+&Cuenta.next(): ((i32, i32), bool) {
+  if quedan == 0 { return (0, 0), true }
+  quedan -= 1
+  return (quedan, quedan * 2), false
+}
+
+struct Pasos { n: i32 }
+&Pasos.next(): ((text, i32), bool) {
+  _ := (async {}).wait()
+  if n == 3 { return ("", 0), true }
+  n += 1
+  return ("paso", n), false
+}
+
+main() {
+  for (nombre, n), i in pares() { stdo.line("{i}:{nombre}:{n}") }
+  cuenta := Cuenta { quedan: 2 }
+  for (n, doble), i in cuenta { stdo.line("{i}:{n}:{doble}") }
+  pasos := Pasos { n: 0 }
+  for#leer ((nombre, n), i in pasos) {
+    if i == 0 { continue#leer }
+    stdo.line("{i}:{nombre}:{n}")
+    if n == 2 { break#leer }
+  }
+}

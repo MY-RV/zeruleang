@@ -18,7 +18,7 @@ main() {
   textSize: usize = "ñ".len()
   stdo.line("{n} {textSize} {0 < xs.len()} {xs.len() > 0}")
   for i in 0..xs.len() { stdo.line("{i}: {xs[i]}") }
-  for i, v in xs {
+  for v, i in xs {
     index: usize = i
     stdo.line("{index < xs.len()}: {v}")
   }

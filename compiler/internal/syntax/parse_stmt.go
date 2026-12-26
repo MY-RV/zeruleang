@@ -259,24 +259,23 @@ func (ps *parser) forStmt() *ForStmt {
 		ps.next()
 		s.Label = ps.expect(IDENT).Text
 	}
-	paren := ps.at(LPAREN) && (ps.peek(1) == RPAREN || ps.peek(1) == IDENT && (ps.peek(2) == IN || ps.peek(2) == COMMA))
+	// La profundidad de in distingue for (a, b) in xs de for (a, i in xs).
+	end, depth := ps.patternEnd()
+	paren := ps.at(LPAREN) && (ps.peek(1) == RPAREN || end == IN && depth == 1)
 	if paren {
 		ps.next()
 	}
 	switch {
 	case ps.at(LBRACE) || ps.at(RPAREN) || ps.at(ARROW) || ps.at(COLON) || ps.at(CHECKED) || ps.at(IF) || ps.at(FOR) || ps.at(ASYNC) || ps.at(FIBER) || ps.at(THREAD):
 		s.Kind = ForInfinite
-	case ps.at(IDENT) && ps.peek(1) == IN:
+	case end == IN:
 		s.Kind = ForIn
-		s.Value = ps.next().Text
-		ps.next()
-		s.Iter = ps.headExpr()
-	case ps.at(IDENT) && ps.peek(1) == COMMA && ps.peek(2) == IDENT && ps.peek(3) == IN:
-		s.Kind = ForIn
-		s.Key = ps.next().Text
-		ps.next()
-		s.Value = ps.next().Text
-		ps.next()
+		s.Value = ps.tuplePattern()
+		if ps.at(COMMA) {
+			ps.next()
+			s.Key = ps.expect(IDENT)
+		}
+		ps.expect(IN)
 		s.Iter = ps.headExpr()
 	default:
 		s.Kind = ForCond
@@ -442,26 +441,31 @@ func (ps *parser) branchBlock() *Block {
 	}
 	return &Block{Pos: t.Pos, End: t.Pos, Stmts: []Stmt{st}}
 }
+
 func (ps *parser) looksTupleDestructure() bool {
+	end, depth := ps.patternEnd()
+	return depth == 0 && (end == DEFINE || end == ASSIGN)
+}
+
+func (ps *parser) patternEnd() (Kind, int) {
 	depth := 0
 	for i := ps.p; i < len(ps.toks); i++ {
-		switch ps.toks[i].Kind {
+		switch k := ps.toks[i].Kind; k {
 		case LPAREN:
 			depth++
 		case RPAREN:
-			depth--
-			if depth < 0 {
-				return false
+			if depth == 0 {
+				return k, depth
 			}
-		case DEFINE, ASSIGN:
-			return depth == 0
+			depth--
 		case IDENT, COMMA:
 		default:
-			return false
+			return k, depth
 		}
 	}
-	return false
+	return EOF, depth
 }
+
 func (ps *parser) tuplePattern() *TuplePattern {
 	p := &TuplePattern{}
 	if !ps.at(LPAREN) {

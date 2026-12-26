@@ -373,12 +373,10 @@ func (c *checker) switchHint(s *syntax.SwitchExpr) ir.Type {
 			}
 			old := c.scope
 			c.scope = &scope{parent: old, vars: map[string]*varInfo{}}
-			if rng, ok := unparen(st.Iter).(*syntax.RangeExpr); ok {
-				bind(st.Value, c.typeHint(rng.Lo))
-			} else if t, ok := c.typeHint(st.Iter).(*ir.Array); ok {
-				bind(st.Value, t.Elem)
+			if st.Kind == syntax.ForIn {
+				bindPattern(st.Value, c.loopElementHint(st.Iter), func(n syntax.Token, t ir.Type) { bind(n.Text, t) })
+				bind(st.Key.Text, ir.Usize)
 			}
-			bind(st.Key, ir.I32)
 			block(st.Body)
 			c.scope = old
 		case *syntax.DeclStmt:

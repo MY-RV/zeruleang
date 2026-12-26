@@ -8,7 +8,7 @@ values(): Yield<i32> {
 }
 main() {
  stream := values()
- for index, value in stream {
+ for value, index in stream {
   stdo.line(value)
   if index == 1 { break }
  }

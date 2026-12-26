@@ -100,7 +100,7 @@ func (ps *parser) binary(min int) Expr {
 			x = &AsExpr{Pos: op.Pos, X: x, Target: ps.typeExpr()}
 			continue
 		}
-		if op.Kind == RANGE && (ps.at(RBRACK) || ps.at(LBRACE) && ps.noStructLit) {
+		if op.Kind == RANGE && (ps.at(RBRACK) || ps.noStructLit && (ps.at(LBRACE) || ps.at(RPAREN) || ps.at(ARROW))) {
 			x = &RangeExpr{Pos: op.Pos, Lo: x}
 			continue
 		}

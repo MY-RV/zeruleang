@@ -1,0 +1,23 @@
+tomar(nombre: *text) {}
+
+struct Entrada {}
+Entrada.[dispose]() { stdi.line() }
+entradas(): Yield<(Entrada, i32)> { yield (Entrada {}, 1) }
+
+main() {
+  for (a, b) in [1, 2] { // ERROR: necesitas una tupla, llegó i32
+    stdo.line(a)
+    stdo.line(b)
+  }
+  for (a, b), i in 5..7 {} // ERROR: necesitas una tupla
+  for (_, n) in entradas() { stdo.line(n) } // ERROR: [dispose] no puede esperar
+  filas := [("uno", 1)]
+  for (a, b, c) in filas {} // ERROR: la tupla del for tiene 2 partes, hay 3 nombres
+  for (a, (b, c)) in filas {} // ERROR: necesitas una tupla, llegó i32
+  for (a, b), a in filas {} // ERROR: ya existe
+  for (nombre, n), i in filas {
+    tomar(nombre) // ERROR: el elemento sigue en el arreglo
+    n = 2 // ERROR: fija
+    i = 3 // ERROR: fija
+  }
+}

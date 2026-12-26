@@ -89,7 +89,7 @@ func (e *emitter) yieldLoop(loop *ir.Loop, label string) {
 		e.line("%s += 1;", index)
 		e.ind--
 	}
-	e.stmts(loop.Body)
+	e.loopBody(loop)
 	e.line("}")
 	e.ind--
 	e.line("} }")

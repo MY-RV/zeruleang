@@ -10,7 +10,7 @@ main() {
   added := append(clone owned)
   stdo.line("{xs[0]} {added[0]} {added.len()}")
   words := ["ana", "bea"]
-  for i, word in words {
+  for word, i in words {
     saved := clone word
     stdo.line("{i} {saved} {word}")
   }

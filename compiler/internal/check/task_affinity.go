@@ -263,6 +263,9 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 			before := len(live)
 			inside := maps.Clone(live)
 			a.scan(x.Body, inside, append(held, x.Iter), frame)
+			for _, part := range x.Parts {
+				delete(inside, part.Var)
+			}
 			delete(inside, x.Var)
 			delete(inside, x.Key)
 			a.scan(x.Cond, inside, held, frame)

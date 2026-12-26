@@ -1,0 +1,14 @@
+main() {
+  for v, i in 5..=7 { stdo.line("{i}:{v}") }
+  for (v, i in 10..) {
+    if i == 2 { break }
+    stdo.line("{i}:{v}")
+  }
+  for v, _ in 8..10 { stdo.line(v) }
+  texto := "casa"
+  numeros := [3, 5, 7]
+  filas := [(texto[..2], numeros[..1]), (texto[2..], numeros[1..])]
+  for (parte, datos), i in filas {
+    stdo.line("{i}:{parte}:{datos[0]}")
+  }
+}

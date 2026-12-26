@@ -837,11 +837,9 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 		out.Cond = c.cond(s.Cond)
 	case syntax.ForIn:
 		c.loops = append(c.loops, lc)
+		t := ir.Invalid
 		if rng, ok := unparen(s.Iter).(*syntax.RangeExpr); ok {
 			out.Kind = ir.LoopRange
-			if s.Key != "" {
-				c.errf(s.Pos, "for i, v in es para colecciones; en un rango usa for %s in …", s.Value)
-			}
 			var lo, hi ir.Expr
 			if rng.Hi == nil {
 				lo = c.expr(rng.Lo, ir.Invalid)
@@ -849,7 +847,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 			} else {
 				lo, hi = c.operands(rng.Lo, rng.Hi, ir.Invalid)
 			}
-			t := lo.Type()
+			t = lo.Type()
 			if _, ok := lo.Type().(*ir.Optional); ok {
 				c.emptyError(lo, rng.Lo.ExprPos())
 				t = ir.Invalid
@@ -871,8 +869,6 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 			if rng.Hi == nil {
 				out.Hi = nil
 			}
-			out.Var = c.declare(s.Value, s.Pos, t, true)
-			c.varIterations[out.Var] = lc
 		} else {
 			out.Kind = ir.LoopArray
 			if id, ok := unparen(s.Iter).(*syntax.Ident); ok && c.enums[id.Name] != nil {
@@ -884,7 +880,6 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 				out.Iter = &ir.StringCall{X: out.Iter, Name: "rune", T: ir.TextRunes, Pos: ir.SourcePos{Line: s.Pos.Line, Col: s.Pos.Col}}
 			}
 			a, ok := out.Iter.Type().(*ir.Array)
-			t := ir.Invalid
 			if ok {
 				t = a.Elem
 			} else if ir.IsText(out.Iter.Type()) {
@@ -923,22 +918,8 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 				lc.borrowed, lc.borrowedPath = place(out.Iter)
 				_, lc.cursorLoans = c.viewOf(out.Iter)
 			}
-			out.Var = c.declare(s.Value, s.Pos, t, true)
-			c.varIterations[out.Var] = lc
-			out.Var.Borrowed = out.Kind == ir.LoopArray
-			if v, ok := out.Iter.(*ir.VarRef); ok && v.Var.Variadic && v.Var.VariadicMode != "*" && (!ir.IsCopy(out.Var.Type) || out.Var.Type.Kind() == ir.KStruct) {
-				out.Var.ViewElement = true
-				if v.Var.VariadicMode == "&" {
-					out.Var.Param = true
-					out.Var.Mode = "&"
-					out.Var.Borrowed = false
-				}
-			}
-			if s.Key != "" {
-				out.Key = c.declare(s.Key, s.Pos, ir.Usize, true)
-				c.varIterations[out.Key] = lc
-			}
 		}
+		c.loopBindings(s, out, lc, t)
 		c.loops = c.loops[:len(c.loops)-1]
 	}
 	if s.Kind == syntax.ForIn {
@@ -1009,6 +990,53 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 		c.st = merge(append(named.exits, c.st)...)
 	}
 	return out
+}
+
+func (c *checker) loopBindings(s *syntax.ForStmt, out *ir.Loop, lc *loopCtx, t ir.Type) {
+	declare := func(n syntax.Token, typ ir.Type) *ir.Var {
+		v := c.declare(n.Text, n.Pos, typ, true)
+		c.varIterations[v] = lc
+		return v
+	}
+	if len(s.Value.Elems) == 0 {
+		out.Var = declare(s.Value.Name, t)
+	} else {
+		out.Var = &ir.Var{Name: c.freshName("tuple"), Type: t}
+	}
+	out.Var.Borrowed = out.Kind == ir.LoopArray
+	if v, ok := out.Iter.(*ir.VarRef); ok && v.Var.Variadic && v.Var.VariadicMode != "*" && (!ir.IsCopy(t) || t.Kind() == ir.KStruct) {
+		out.Var.ViewElement = true
+		if v.Var.VariadicMode == "&" {
+			out.Var.Param = true
+			out.Var.Mode = "&"
+			out.Var.Borrowed = false
+		}
+	}
+	if len(s.Value.Elems) != 0 {
+		// El arreglo conserva el elemento. El iterador entrega una tupla propia.
+		ok := c.projectTuple(s.Value.Elems, &ir.VarRef{Var: out.Var}, s.Pos, true, func(n syntax.Token, field ir.Expr) {
+			if n.Text == "_" {
+				if out.Kind == ir.LoopIterator {
+					c.recordCleanup(field.Type(), n.Pos)
+				}
+				return
+			}
+			v := declare(n, field.Type())
+			v.Borrowed = out.Kind == ir.LoopArray
+			out.Parts = append(out.Parts, &ir.Let{Var: v, Value: field})
+		})
+		if !ok {
+			// Evita errores de nombre en el cuerpo si la tupla no encaja.
+			bindPattern(s.Value, t, func(n syntax.Token, typ ir.Type) {
+				if c.lookup(n.Text) == nil {
+					declare(n, typ)
+				}
+			})
+		}
+	}
+	if s.Key.Text != "" {
+		out.Key = declare(s.Key, ir.Usize)
+	}
 }
 
 func (c *checker) findLabel(l string) bool {
@@ -1168,8 +1196,6 @@ func (c *checker) takeTupleParts(value ir.Expr, names []syntax.Token, pos syntax
 }
 
 func (c *checker) tupleDestructure(patterns []*syntax.TuplePattern, value ir.Expr, define bool, pos syntax.Pos) ir.Stmt {
-	// Project bound leaves directly. Moving an intermediate tuple here would
-	// incorrectly invalidate its primitive siblings and ignored fields.
 	out := &ir.Sequence{}
 	if root(value) == nil || indexed(value) {
 		temp := c.declare(c.freshName("tuple"), pos, value.Type(), false)
@@ -1178,36 +1204,48 @@ func (c *checker) tupleDestructure(patterns []*syntax.TuplePattern, value ir.Exp
 	}
 	s := &syntax.MultiStmt{Pos: pos, Define: define}
 	parts := &ir.TupleValue{}
-	var project func([]*syntax.TuplePattern, ir.Expr) bool
-	project = func(patterns []*syntax.TuplePattern, value ir.Expr) bool {
-		tuple, ok := value.Type().(*ir.Tuple)
-		if !ok {
-			if value.Type() != ir.Invalid {
-				c.errf(pos, "para desarmar necesitas un retorno múltiple")
-			}
-			return false
-		}
-		if len(tuple.Elems) != len(patterns) {
-			c.errf(pos, "el retorno tiene %d valores, hay %d nombres", len(tuple.Elems), len(patterns))
-			return false
-		}
-		for i, p := range patterns {
-			field := &ir.FieldRef{X: value, Field: &ir.Field{Name: strconv.Itoa(i), Type: tuple.Elems[i]}}
-			if len(p.Elems) > 0 {
-				if !project(p.Elems, field) {
-					return false
-				}
-			} else if p.Name.Text != "_" {
-				s.Names = append(s.Names, p.Name)
-				parts.Elems = append(parts.Elems, field)
-			}
-		}
-		return true
-	}
-	if project(patterns, value) && len(parts.Elems) != 0 {
+	ok := c.projectTuple(patterns, value, pos, false, func(n syntax.Token, field ir.Expr) {
+		s.Names = append(s.Names, n)
+		parts.Elems = append(parts.Elems, field)
+	})
+	if ok && len(parts.Elems) != 0 {
 		out.Stmts = append(out.Stmts, c.multiValue(s, parts))
 	}
 	return out
+}
+
+// Proyecta las hojas sin mover las tuplas intermedias.
+func (c *checker) projectTuple(patterns []*syntax.TuplePattern, value ir.Expr, pos syntax.Pos, loop bool, bind func(syntax.Token, ir.Expr)) bool {
+	tuple, ok := value.Type().(*ir.Tuple)
+	if !ok {
+		if value.Type() != ir.Invalid {
+			if loop {
+				c.errf(pos, "para desarmar el elemento del for necesitas una tupla, llegó %s", value.Type())
+			} else {
+				c.errf(pos, "para desarmar necesitas un retorno múltiple")
+			}
+		}
+		return false
+	}
+	if len(tuple.Elems) != len(patterns) {
+		if loop {
+			c.errf(pos, "la tupla del for tiene %d partes, hay %d nombres", len(tuple.Elems), len(patterns))
+		} else {
+			c.errf(pos, "el retorno tiene %d valores, hay %d nombres", len(tuple.Elems), len(patterns))
+		}
+		return false
+	}
+	for i, p := range patterns {
+		field := &ir.FieldRef{X: value, Field: &ir.Field{Name: strconv.Itoa(i), Type: tuple.Elems[i]}}
+		if len(p.Elems) > 0 {
+			if !c.projectTuple(p.Elems, field, pos, loop, bind) {
+				return false
+			}
+		} else if loop || p.Name.Text != "_" {
+			bind(p.Name, field)
+		}
+	}
+	return true
 }
 
 func tuplePatternNames(s *syntax.MultiStmt) []syntax.Token {

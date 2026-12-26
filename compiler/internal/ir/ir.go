@@ -63,9 +63,10 @@ type Loop struct {
 	Next   *Func
 	Label  string
 	Kind   LoopKind
-	Cond   Expr // LoopWhile
-	Var    *Var // LoopRange
-	Lo, Hi Expr // LoopRange
+	Cond   Expr   // LoopWhile
+	Var    *Var   // elemento del recorrido
+	Parts  []*Let // proyecciones de la tupla al entrar en cada vuelta
+	Lo, Hi Expr   // LoopRange
 	Incl   bool
 	Body   *Block
 	Iter   Expr // LoopArray

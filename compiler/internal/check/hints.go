@@ -461,3 +461,40 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 	}
 	return ir.Invalid
 }
+
+func (c *checker) loopElementHint(iter syntax.Expr) ir.Type {
+	if rng, ok := unparen(iter).(*syntax.RangeExpr); ok {
+		return c.typeHint(rng.Lo)
+	}
+	t := c.typeHint(iter)
+	if t == ir.UTF {
+		return ir.Rune
+	}
+	if t != ir.Invalid {
+		if elem := c.iterElement(t, true); elem != nil {
+			return elem
+		}
+		if elem := c.iterElement(t, false); elem != nil {
+			return elem
+		}
+	}
+	return ir.Invalid
+}
+
+// En la inferencia todavía puede faltar el tipo de alguna parte.
+func bindPattern(p *syntax.TuplePattern, t ir.Type, bind func(syntax.Token, ir.Type)) {
+	if len(p.Elems) == 0 {
+		if p.Name.Text != "_" {
+			bind(p.Name, t)
+		}
+		return
+	}
+	tuple, _ := t.(*ir.Tuple)
+	for i, part := range p.Elems {
+		elem := ir.Invalid
+		if tuple != nil && i < len(tuple.Elems) {
+			elem = tuple.Elems[i]
+		}
+		bindPattern(part, elem, bind)
+	}
+}

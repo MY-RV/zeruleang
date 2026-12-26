@@ -287,9 +287,14 @@ func (e *emitter) stmt(s ir.Stmt) {
 			if s.Hi != nil {
 				hi = e.operand(s.Hi, 1, true)
 			}
-			e.line("%sfor %s in %s%s%s {", lbl, loopBinding(s.Var), e.operand(s.Lo, 1, false), op, hi)
+			code := e.operand(s.Lo, 1, false) + op + hi
+			if s.Key == nil {
+				e.line("%sfor %s in %s {", lbl, loopBinding(s.Var), code)
+			} else {
+				e.line("%sfor (%s, %s) in (%s).enumerate() {", lbl, loopBinding(s.Key), loopBinding(s.Var), code)
+			}
 		}
-		e.stmts(s.Body)
+		e.loopBody(s)
 		e.line("}")
 	case *ir.Break:
 		e.branch("break", s.Label)
@@ -304,6 +309,19 @@ func (e *emitter) stmt(s ir.Stmt) {
 	default:
 		panic(fmt.Sprintf("stmt %T", s))
 	}
+}
+
+func (e *emitter) loopBody(loop *ir.Loop) {
+	e.ind++
+	for _, part := range loop.Parts {
+		value := e.readPlace(part.Value)
+		if part.Var.Borrowed && !part.Var.ViewElement {
+			value = "&" + value
+		}
+		e.line("let %s = %s;", loopBinding(part.Var), value)
+	}
+	e.ind--
+	e.stmts(loop.Body)
 }
 
 func loopBinding(v *ir.Var) string {
@@ -560,6 +578,10 @@ func (e *scanState) scanLoop(s *ir.Loop) {
 	e.reserved.names[s.Label] = true
 	e.scanVariable(s.Var)
 	e.scanVariable(s.Key)
+	for _, part := range s.Parts {
+		e.loopVars[part.Var] = true
+		e.scanStmt(part)
+	}
 	// Las firmas seguían el orden de ir.Walk (Iter después de Body).
 	// El escaneo de tipos mantiene Iter antes de Body.
 	prior := e.clones

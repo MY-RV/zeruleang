@@ -24,7 +24,7 @@ main() {
   j := Jugador { nombre: "Minor", vida: 100, posicion: { x: 0, y: 0 } }
   golpes := [Arma.Espada, Arma.Arco, Arma.Espada, Arma.Espada]
 
-  for i, a in golpes {
+  for a, i in golpes {
     j.recibir(danio(a))
     stdo.line("golpe {i + 1} con {a}: vida {j.vida} ({j.estado()})")
     if j.vida <= 0 { break }

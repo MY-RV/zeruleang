@@ -70,8 +70,10 @@ func loopLiveViews(s *syntax.ForStmt, after liveViews, outer *viewLoop) *viewLoo
 	flow := &viewLoop{label: s.Label, repeat: joinLiveViews(after, viewReads(s.Cond)), end: after, outer: outer}
 	for {
 		next := joinLiveViews(flow.repeat, liveBeforeViewBlock(s.Body, flow.repeat, flow))
-		forgetView(next, s.Key)
-		forgetView(next, s.Value)
+		if s.Kind == syntax.ForIn {
+			forgetView(next, s.Key.Text)
+			bindPattern(s.Value, ir.Invalid, func(n syntax.Token, _ ir.Type) { forgetView(next, n.Text) })
+		}
 		if maps.Equal(flow.repeat, next) {
 			return flow
 		}

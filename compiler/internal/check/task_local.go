@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/my-rv/zeruleang/internal/ir"
@@ -370,6 +371,9 @@ func newThreadBoundSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.
 				scan(x.Lo, f, conditional, loop)
 				scan(x.Hi, f, conditional, loop)
 				scan(x.Iter, f, conditional, loop)
+				for _, part := range x.Parts {
+					scan(part, f, true, x)
+				}
 				scan(x.Body, f, true, x)
 				return false
 			case *ir.Arrow:
@@ -822,6 +826,10 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 	case *ir.OptionalCall:
 		return piece("valor opcional", x.Body)
 	case *ir.FieldRef:
+		if _, ok := x.X.Type().(*ir.Tuple); ok {
+			i, _ := strconv.Atoi(x.Field.Name)
+			return project(x.X, tupleTaskPart(i))
+		}
 		return project(x.X, "campo "+x.Field.Name)
 	case *ir.Index:
 		return project(x.X, "elemento del array")

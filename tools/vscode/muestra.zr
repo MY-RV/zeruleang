@@ -54,7 +54,7 @@ main() {
     `
   stdo.line("{offset} {signed} {unsigned} {octet} {message}")
 
-  for#rows i, job in jobs {
+  for#rows job, i in jobs {
     for c in 0..=limit {
       if c == 2 { continue#rows }
       if i > 5 { break#rows }

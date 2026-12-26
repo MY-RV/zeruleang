@@ -18,7 +18,7 @@ main() {
  stdo.line("{n} {Color.Red == Color.Green} {Color.Red != Color.Green}")
  colors := Color:values()
  colors.push(Color.Red)
- for i, c in colors { stdo.line("{i}: {c}") }
+ for c, i in colors { stdo.line("{i}: {c}") }
  k, err := Code:fromKey("Ok")
  if err == nil { stdo.line("{k} {k()}") }
  v, err2 := Code:fromValue(404)

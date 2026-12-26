@@ -13,7 +13,7 @@ main() {
   xs := [10, 20, 30]
 
   for x in xs { usar(x) }              // cada elemento
-  for i, x in xs { mostrar(i, x) }     // con su posición
+  for x, i in xs { mostrar(i, x) }     // con su posición
   for i in 0..10 { usar(i) }           // de 0 a 9
   for i in 0..=10 { usar(i) }          // de 0 a 10
   for hayMas() { procesar() }          // mientras se cumpla la condición

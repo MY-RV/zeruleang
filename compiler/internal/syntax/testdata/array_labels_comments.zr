@@ -1,6 +1,6 @@
 // a line comment
 xs: Array<i32[]>[]? = []
-for#x i, v in xs { /* inline */
+for#x v, i in xs { /* inline */
   continue#x
 }
 /* multiline

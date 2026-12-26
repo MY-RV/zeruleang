@@ -245,7 +245,7 @@ type ForKind int
 const (
 	ForInfinite ForKind = iota // for { }
 	ForCond                    // for x > 0 { }
-	ForIn                      // for v in xs { } · for i, v in xs { }
+	ForIn                      // for v in xs { } · for v, i in xs { }
 )
 
 type ForStmt struct {
@@ -254,8 +254,8 @@ type ForStmt struct {
 	Label string
 	Kind  ForKind
 	Cond  Expr
-	Key   string // for i, v in: i
-	Value string // for v in: v
+	Value *TuplePattern // elemento o partes de la tupla
+	Key   Token         // posición opcional, después del elemento
 	Iter  Expr
 	Body  *Block
 }

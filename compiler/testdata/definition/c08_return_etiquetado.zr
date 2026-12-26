@@ -3,7 +3,7 @@ buscar(filas: i32[][], x: i32): text {
   donde := for#filas fila in filas {
     if fila.len() == 0 { return# "hay una fila vacía" }   // sale de buscar
 
-    posicion := for i, n in fila {
+    posicion := for n, i in fila {
       if n < 0 { return#filas "fila descartada" }         // se lo da a donde
       if n == x { return i }                              // se lo da a posicion
     }
