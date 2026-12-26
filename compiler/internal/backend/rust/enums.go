@@ -41,6 +41,9 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	if ir.IsCopy(en) {
 		derive += "Copy, "
 	}
+	if e.comparisons[en] {
+		derive += "Hash, "
+	}
 	if !customEq {
 		derive += "PartialEq, Eq, "
 	}

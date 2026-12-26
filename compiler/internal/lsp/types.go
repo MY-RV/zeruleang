@@ -79,7 +79,22 @@ func (x *index) checkedType(t *check.EditorType) *symbol {
 			s = s.owner.fields["sleep"].ret
 		}
 	case ir.KStruct, ir.KInterface, ir.KEnum:
-		if t.Path == "" && t.Name == "Atomic" && t.Elem != nil {
+		if t.Path == "" && (t.Name == "HashMap" || t.Name == "HashSet") && len(t.Elems) > 0 {
+			var args []string
+			for _, arg := range t.Elems {
+				if arg == nil {
+					return s
+				}
+				args = append(args, arg.Text)
+			}
+			s = x.collectionSymbol(x.exports[t.Name], args)
+		} else if t.Path == "" && t.Elem != nil && (t.Name == "keys" || t.Name == "values" || t.Name == "filter") {
+			s = collectionTraversal(t.Elem.Text)
+			s.item = x.checkedType(t.Elem)
+			if t.Name == "filter" {
+				s.fields["len"] = &symbol{name: "len", signature: "len(): usize", ret: x.primitives["usize"]}
+			}
+		} else if t.Path == "" && t.Name == "Atomic" && t.Elem != nil {
 			s = x.atomicSymbol(t.Elem.Text, x.checkedType(t.Elem))
 		} else if owner := x.checkedOwner(t); owner != nil {
 			if owner.name == t.Text {

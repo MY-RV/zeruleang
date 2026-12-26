@@ -764,6 +764,13 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 				generic = tp.Has("Equatable")
 			}
 		}
+		if !ordering && ir.IsCollection(t) {
+			if why := c.collectionIssue(t, false, e.Pos); why != "" {
+				c.errf(e.Pos, "%s no se puede comparar: %s", t, why)
+				return bad
+			}
+			return &ir.Binary{Op: op, X: x, Y: y, T: ir.Bool}
+		}
 		if !generic && (ordering && !(ir.IsNumeric(t) || t == ir.Rune || t == ir.String) || !(ir.IsPrimitive(t) || t.Kind() == ir.KEnum || t.Kind() == ir.KUnion && t.(*ir.Union).LiteralOnly())) {
 			c.errf(e.Pos, "%s no aplica a %s%s", op, t, handleHint(t))
 			return bad
@@ -1026,6 +1033,13 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 	}
 	if x.Type() == ir.TextRunes {
 		return &ir.Index{X: x, At: i, T: ir.Rune}
+	}
+	if ir.IsFiltered(x.Type()) {
+		if c.writingIndex(e) {
+			c.errf(e.Pos, "el recorrido presta sus elementos; no se pueden modificar")
+			return bad
+		}
+		return &ir.Index{X: x, At: i, T: ir.CollectionElement(x.Type())}
 	}
 	a, ok := x.Type().(*ir.Array)
 	if !ok {

@@ -274,6 +274,9 @@ func (e *emitter) call(x *ir.Call, c ctx) string {
 		}
 		return "{ let " + n + " = " + value + "; " + call + " }"
 	}
+	if ir.IsCollection(x.Func.Owner) && !x.Func.Extension {
+		return e.collectionCall(x, c)
+	}
 	if _, ok := x.Func.Bridge.(*adapter.CFunction); ok {
 		return e.cCall(x, c)
 	}

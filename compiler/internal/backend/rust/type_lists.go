@@ -38,6 +38,9 @@ func (e *emitter) typeListBounds(p *ir.TypeParam) []string {
 		return nil
 	}
 	var bounds []string
+	if e.usesCollections && p.Has("Hashable") {
+		bounds = append(bounds, "::std::hash::Hash", "::std::cmp::Eq")
+	}
 	if e.usesAtomic && ir.IntegerList().Admits(p) {
 		bounds = append(bounds, "::zrrt::atomic::Integer")
 	}

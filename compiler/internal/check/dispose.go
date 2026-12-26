@@ -6,7 +6,7 @@ import (
 )
 
 func builtinDispose(t ir.Type) bool {
-	return t != nil && (ir.IsArenaMem(t) || t.Kind() == ir.KOwner || t.Kind() == ir.KArray && !ir.IsFixedArray(t))
+	return t != nil && (ir.IsCollection(t) || ir.IsArenaMem(t) || t.Kind() == ir.KOwner || t.Kind() == ir.KArray && !ir.IsFixedArray(t))
 }
 
 // También en ?.dispose() el cierre consume el dueño, sin copiarlo al reusarlo.
@@ -188,6 +188,10 @@ func (c *checker) recordPlaceCleanup(t ir.Type, pos syntax.Pos, place fieldPlace
 			remember(nil, t)
 		case *ir.Struct:
 			base := t
+			if ir.IsCollection(t) {
+				record(ir.CollectionElement(t), fieldPlace{})
+				return
+			}
 			if base.Base != nil {
 				base = base.Base
 			}

@@ -244,7 +244,7 @@ func (s *server) handle(req request) (exit bool, err error) {
 			// el receptor. Completa el selector solo en la copia de consulta.
 			if fi := idx.files[path]; fi != nil && len(items) == 0 {
 				end := byteOffset(fi.src, p.Position)
-				if end > 0 && fi.src[end-1] == '.' && (end == len(fi.src) || !identByte(fi.src[end])) {
+				if end > 0 && (fi.src[end-1] == '.' || fi.src[end-1] == ':') && (end == len(fi.src) || !identByte(fi.src[end])) {
 					overlays := s.overlays()
 					overlays[path] = fi.src[:end] + "__zr_member" + fi.src[end:]
 					probe := buildIndex(driver.AnalyzeWithTypes(path, overlays))

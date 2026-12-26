@@ -185,6 +185,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 					}
 					return ir.Instantiate(base, []ir.Type{elem})
 				}
+				if te := arrayTypeExpr(f.X); te != nil && f.Name == "new" && ir.IsCollection(c.structs[te.Name]) {
+					return c.typeProbe().resolveType(te)
+				}
 				if te := c.atomicOwner(f.X); te != nil && len(te.Args) == 1 {
 					probe := c.typeProbe()
 					return probe.resolveType(te)
@@ -235,6 +238,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 					fn = c.method(owner, f.Name, true)
 				}
 			} else if st := c.typeHint(f.X); st != ir.Invalid {
+				if ir.IsFiltered(st) && f.Name == "len" {
+					return ir.Usize
+				}
 				if memoryMethod(st, f.Name) {
 					return c.memHint(e, f, st, explicit)
 				}
@@ -433,6 +439,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return ir.TextUnit(t)
 		} else if t == ir.TextRunes {
 			return ir.Rune
+		}
+		if t := c.typeHint(e.X); ir.IsFiltered(t) {
+			return ir.CollectionElement(t)
 		}
 		if a, ok := c.typeHint(e.X).(*ir.Array); ok {
 			elem := ir.ProjectedType(a.Elem)

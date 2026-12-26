@@ -882,6 +882,8 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 			a, ok := out.Iter.Type().(*ir.Array)
 			if ok {
 				t = a.Elem
+			} else if elem := ir.CollectionElement(out.Iter.Type()); elem != nil {
+				t = elem
 			} else if ir.IsText(out.Iter.Type()) {
 				t = ir.TextUnit(out.Iter.Type())
 			} else if out.Iter.Type() != ir.Invalid {

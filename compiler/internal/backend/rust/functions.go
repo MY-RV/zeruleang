@@ -114,7 +114,7 @@ func (e *emitter) module(m *ir.Module) {
 		if _, ok := imp.Decl.(*ir.GroupDecl); ok {
 			continue
 		}
-		if _, ok := imp.Decl.(*ir.TimeType); ok || imp.Decl == ir.Atomic || imp.Decl == ir.CancelToken {
+		if _, ok := imp.Decl.(*ir.TimeType); ok || imp.Decl == ir.HashMap || imp.Decl == ir.HashSet || imp.Decl == ir.Atomic || imp.Decl == ir.CancelToken {
 			continue
 		}
 		name := ident(imp.Name)
@@ -193,6 +193,13 @@ func (e *emitter) errorName() string {
 func (e *emitter) structAttributes(st *ir.Struct, derive string) {
 	if st.Attrs.LayoutC {
 		e.line("#[repr(C)]")
+	}
+	if hash, used := e.comparisons[st]; used && st.Protocols["[==]"] == nil {
+		if hash {
+			e.line("#[derive(PartialEq, Eq, Hash)]")
+		} else if st.Protocols["[<]"] == nil {
+			e.line("#[derive(PartialEq)]")
+		}
 	}
 	if ir.CloneProtocol(st) == nil && ir.SyncClone(st) && !pointerFields(st) {
 		e.line("#[derive(%s)]", derive)

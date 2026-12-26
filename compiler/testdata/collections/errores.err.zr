@@ -1,0 +1,48 @@
+import { HashMap, HashSet } from "zr:collections"
+
+struct Punto { x: f64 }
+struct Ficha { n: i32 }
+Ficha.[==](otra: Ficha): bool => this.n == otra.n
+
+main() {
+  decimales := HashSet<f64>:new() // ERROR: f64 no puede ser clave
+  puntos := HashMap<Punto, i32>:new() // ERROR: Punto no puede ser clave: su campo x es f64
+  fichas := HashSet<Ficha>:new() // ERROR: el hash podría no coincidir con su igualdad
+  m := HashMap<text, text>:new()
+  k := "llave"
+  m.set(k, "dato") // ERROR: k se entrega aquí
+  stdo.line(k)
+  for par in m { m.clear() } // ERROR: préstamo activo
+  valor := m.get("llave")
+  m.set("otra", "nuevo") // ERROR: vista prestada activa
+  stdo.line(valor)
+  m.trySet("a", "b") // ERROR: se ignora un Result
+}
+
+#[sglthrd]
+struct Local { n: i32 }
+
+prestamos() {
+  m := HashMap<text, i32[]>:new()
+  claves := m.keys()
+  m.clear() // ERROR: vista prestada activa
+  stdo.line(claves)
+  for v in m.values() { m.clear() } // ERROR: préstamo activo
+  lista := m.getOrSet("l", [])
+  m.set("y", []) // ERROR: préstamo exclusivo activo
+  lista.push(5)
+  m.remove("y") // ERROR: se ignora un Result
+  s := HashSet<text>:new()
+  for x in s { s.add("a") } // ERROR: préstamo activo
+  s.tryAdd("a") // ERROR: se ignora un Result
+  s.remove("a") // ERROR: se ignora un Result
+}
+
+valores() {
+  m := HashMap<text, Local>:new()
+  a := thread m.len() // ERROR: llega al tipo Local marcado #[sglthrd]
+  _ := a.wait()
+  flujos := HashMap<i32, Yield<i32>>:new()
+  stdo.line(flujos == flujos) // ERROR: no se puede comparar
+  copia := clone flujos // ERROR: no se puede clonar
+}

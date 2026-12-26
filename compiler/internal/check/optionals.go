@@ -122,7 +122,7 @@ func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
 	if _, ok := t.(*ir.Async); ok && name == "result" {
 		return "*"
 	}
-	if extension.result != nil && t.Kind() != ir.KArray && !ir.IsText(t) && c.iterableExtension(t, name) {
+	if extension.result != nil && ir.CollectionElement(t) == nil && t.Kind() != ir.KArray && !ir.IsText(t) && c.iterableExtension(t, name) {
 		if fn := c.method(t, "[iterator]", false); fn != nil {
 			return fn.Receiver.Mode
 		}

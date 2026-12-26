@@ -40,7 +40,7 @@ func compilerSequence(t ir.Type) bool {
 	if param, ok := t.(*ir.TypeParam); ok {
 		return param.Has("Iterable") && !param.Has("Iterator")
 	}
-	return ir.LazyCursorElem(t) != nil || t == ir.TextRunes || ir.IsText(t) || t.Kind() == ir.KArray
+	return ir.CollectionElement(t) != nil || ir.LazyCursorElem(t) != nil || t == ir.TextRunes || ir.IsText(t) || t.Kind() == ir.KArray
 }
 
 func bitOperator(op string) bool {
@@ -163,6 +163,9 @@ func (c *checker) protocolBinary(op string, x, y ir.Expr, p syntax.Pos) ir.Expr 
 	return &ir.Binary{Op: op, X: x, Y: y, T: ret, Protocol: fn}
 }
 func (c *checker) iterElement(t ir.Type, iterable bool) ir.Type {
+	if iterable && ir.CollectionElement(t) != nil {
+		return ir.CollectionElement(t)
+	}
 	if t == ir.TextRunes {
 		if iterable {
 			return nil
@@ -367,6 +370,14 @@ func (c *checker) textProtocol(t ir.Type) *ir.Func {
 // que podrá invocar el iterador fuera del bloque donde se obtuvo.
 func (c *checker) checkIteration(t ir.Type, iterable bool, p syntax.Pos, contract string) bool {
 	if iterable && contract != "" && directCollection(t) {
+		// Al borrar el tipo, el cursor entrega elementos propios. Solo se
+		// pueden repetir las entradas cuyas partes se copian sin llamar a clone.
+		if ir.IsCollection(t) {
+			args := t.(*ir.Struct).Args
+			if ir.IsCopy(args[0]) && (len(args) == 1 || ir.IsCopy(args[1])) {
+				return true
+			}
+		}
 		c.errf(p, "%s no puede entregar elementos propios como %s; usa la colección directamente o una función libre genérica", t, contract)
 		return false
 	}

@@ -358,6 +358,9 @@ func (e *emitter) structLit(x *ir.StructLit) string {
 }
 
 func (e *scanState) scanStruct(t *ir.Struct) {
+	if ir.IsCollection(t) {
+		e.needsZrrt, e.usesCollections = true, true
+	}
 	if t.Base != nil {
 		e.usesGenericUTF = e.usesGenericUTF || instantiatedErasedUTF(t.Base.TypeParams, t.Args)
 	}
@@ -375,6 +378,9 @@ func (e *scanState) scanStruct(t *ir.Struct) {
 		e.scanType(p)
 	}
 	for i, arg := range t.Args {
+		if t.Base != nil && i < len(t.Base.TypeParams) && t.Base.TypeParams[i].Has("Hashable") && t.Base.TypeParams[i].ListMembers() == nil {
+			e.compareParts(arg, true)
+		}
 		if t.Base != nil && ir.ContainsExclusive(arg) {
 			if e.exclusiveParams == nil {
 				e.exclusiveParams = map[*ir.TypeParam]bool{}

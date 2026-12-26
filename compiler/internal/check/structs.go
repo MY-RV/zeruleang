@@ -68,6 +68,10 @@ func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.
 		c.errf(pos, "CancelToken es opaco; usa CancelToken:new()")
 		return bad
 	}
+	if ir.IsCollection(s) {
+		c.errf(pos, "%s es opaco; usa %s:new()", s.Name, s)
+		return bad
+	}
 	if ir.IsAtomic(s) {
 		c.errf(pos, "Atomic es opaco; usa Atomic<T>:new(v)")
 		return bad

@@ -20,7 +20,7 @@ type symbol struct {
 	typ, ret, alias       *symbol
 	owner                 *symbol
 	fields                map[string]*symbol
-	elem                  *symbol
+	elem, item            *symbol
 	arrayLen              string
 	group                 bool
 	waitOptions           bool
@@ -59,6 +59,7 @@ type fileIndex struct {
 	types         *check.FileTypes
 	embedded      bool
 	nativeAliases map[string]string
+	receivers     map[int]*symbol
 }
 type index struct {
 	files      map[string]*fileIndex
@@ -470,6 +471,9 @@ func (x *index) typeSymbol(fi *fileIndex, t *syntax.TypeExpr, e *environment) *s
 		return s
 	}
 	s := x.namedType(fi, t.Name, e)
+	if col := x.collectionType(fi, s, t.Args); col != nil {
+		return col
+	}
 	if s == x.exports["Atomic"] && len(t.Args) == 1 {
 		return x.atomicType(fi, t.Args[0], e)
 	}
@@ -679,6 +683,8 @@ func (x *index) stmt(fi *fileIndex, node syntax.Stmt, e *environment) {
 		if n.Value != nil {
 			if iter != nil && iter.elem != nil {
 				iter = iter.elem
+			} else if iter != nil && iter.item != nil {
+				iter = iter.item
 			}
 			x.tuplePattern(fi, n.Value, iter, true, loop)
 		}
@@ -763,7 +769,22 @@ func (x *index) walkExpr(fi *fileIndex, node syntax.Expr, e *environment, checke
 		return x.primitives["text"]
 	case *syntax.Selector:
 		owner := x.expr(fi, n.X, e)
+		if fi.receivers == nil {
+			fi.receivers = map[int]*symbol{}
+		}
+		fi.receivers[offset(fi.src, n.Pos)] = owner
 		s := x.member(fi, owner, n.Name)
+		if shape := valueType(owner); s != nil && shape != nil && shape.owner != nil && (shape.owner == x.exports["HashMap"] || shape.owner == x.exports["HashSet"]) {
+			// Los métodos nativos llevan al import local, igual que el tipo.
+			for _, local := range fi.global.names {
+				if canonical(local) == shape.owner {
+					bound := *s
+					bound.loc = local.loc
+					s = &bound
+					break
+				}
+			}
+		}
 		if shape := valueType(owner); shape != nil && len(shape.elems) > 0 && s != nil {
 			loc := owner.loc
 			s = &symbol{name: n.Name, typ: s, signature: n.Name + ": " + symbolType(s), loc: loc}
@@ -843,6 +864,9 @@ func (x *index) walkExpr(fi *fileIndex, node syntax.Expr, e *environment, checke
 		}
 		if v == x.native[x.exports["Extern"]]["new"] && len(n.Args) == 1 {
 			return &symbol{ret: x.typeSymbol(fi, n.Args[0], e)}
+		}
+		if col := x.collectionType(fi, canonical(v), n.Args); col != nil {
+			return col
 		}
 		if canonical(v) == x.exports["Atomic"] && len(n.Args) == 1 {
 			return x.atomicType(fi, n.Args[0], e)

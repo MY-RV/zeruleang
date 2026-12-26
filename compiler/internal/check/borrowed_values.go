@@ -42,6 +42,10 @@ func (c *checker) rejectBorrowedMove(x ir.Expr, to transferPurpose, pos syntax.P
 	if to.kind == moveDefer {
 		return false
 	}
+	if loop := c.varIterations[v]; loop != nil && v.Borrowed && loop.out.Iter != nil && ir.CollectionElement(loop.out.Iter.Type()) != nil {
+		c.needClone(x, pos, "el elemento sigue en la colección; usa clone")
+		return true
+	}
 	if indexed(x) || v != nil && v.Borrowed && c.varIterations[v] != nil {
 		if v != nil && path == "" {
 			c.errf(pos, "el elemento sigue en el arreglo; usa clone %s o quítalo del arreglo", v.Name)

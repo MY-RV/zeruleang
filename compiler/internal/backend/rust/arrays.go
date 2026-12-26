@@ -262,8 +262,8 @@ func sameArrayPlace(a, b ir.Expr) bool {
 }
 
 func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
-	if x.Name == "get" && x.X.Type().Kind() == ir.KArray {
-		return e.arrayGet(x, c)
+	if x.Name == "get" && (x.X.Type().Kind() == ir.KArray || ir.CollectionElement(x.X.Type()) != nil) {
+		return e.collectionGet(x, c)
 	}
 	if x.Name == "map" && ir.IsFixedArray(x.T) {
 		return e.fixedArrayMap(x, c)
@@ -272,6 +272,7 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	b.WriteString("{ ")
 	cursor, item := e.temp(), e.temp()
 	array := x.X.Type().Kind() == ir.KArray
+	collection := ir.CollectionElement(x.X.Type()) != nil
 	text := ir.IsText(x.X.Type())
 	waiting := ir.LazyCursorElem(x.X.Type()) != nil || ir.FuncWaits(x.Next)
 	moveArray := array && x.Name == "filter" && !ir.CollectionCopies(x.Elem)
@@ -284,6 +285,19 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 			code += ".as_bytes().iter().copied()"
 		} else {
 			code = e.textUnits(code)
+		}
+	} else if collection {
+		source := e.temp()
+		var base string
+		if ir.IsCollection(x.X.Type()) {
+			base = e.argument(x.X, &ir.Var{Type: x.X.Type()})
+		} else {
+			base = e.expr(x.X, view)
+		}
+		b.WriteString("let " + source + " = " + base + "; ")
+		code = source + projection(x.X.Type())
+		if ir.IsCopy(x.Elem) {
+			code += ".copied()"
 		}
 	} else if moveArray {
 		code = "::std::iter::IntoIterator::into_iter(" + e.moveArrayValues(x.X) + ")"
@@ -343,7 +357,7 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	} else {
 		b.WriteString("while let Some(" + item + ") = ::std::iter::Iterator::next(&mut " + cursor + ") { ")
 	}
-	v := &ir.Var{Name: item, Type: x.Elem, Borrowed: array && !moveArray && !ir.IsCopy(x.Elem)}
+	v := &ir.Var{Name: item, Type: x.Elem, Borrowed: (array || collection) && !moveArray && !ir.IsCopy(x.Elem)}
 	_, v.Generic = x.Elem.(*ir.TypeParam)
 	if source, ok := x.X.(*ir.VarRef); ok && ir.BorrowedVariadic(source.Var) {
 		v.ViewElement = true
@@ -367,7 +381,7 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 			b.WriteString(result + ".push(" + invoke + "); ")
 		} else {
 			value := item
-			if v.Borrowed {
+			if v.Borrowed && x.Elem.Kind() == ir.KEnum {
 				value = e.enumCaseCopy("*"+item, x.Elem.(*ir.Enum))
 			}
 			b.WriteString("if " + invoke + " { " + result + ".push(" + value + "); } ")

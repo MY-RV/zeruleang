@@ -337,7 +337,7 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		return bad
 	}
 	var next *ir.Func
-	if x.Type().Kind() != ir.KArray && !ir.IsText(x.Type()) {
+	if x.Type().Kind() != ir.KArray && !ir.IsText(x.Type()) && ir.CollectionElement(x.Type()) == nil {
 		if factory := c.method(x.Type(), "[iterator]", false); factory != nil {
 			x = c.protocolCall(factory, x, nil, sel.Pos)
 		}
@@ -350,6 +350,9 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 	}
 	defer c.hold(x)()
 	out := &ir.IterableCall{Next: next, X: x, Name: sel.Name, Elem: elem, T: method.result(x.Type(), elem, nil)}
+	if (sort || sel.Name == "filter") && ir.CollectionElement(x.Type()) != nil && !ir.CollectionCopies(elem) {
+		out.T = ir.Instantiate(ir.Filtered, []ir.Type{elem})
+	}
 	if sort {
 		out.Order = order
 		return out
@@ -366,6 +369,9 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		equatable := ir.IsPrimitive(elem) || elem.Kind() == ir.KEnum || elem.Kind() == ir.KUnion && elem.(*ir.Union).LiteralOnly()
 		if tp, ok := elem.(*ir.TypeParam); ok {
 			equatable = tp.Has("Equatable")
+		}
+		if !equatable && out.Equality == nil && ir.IsCollectionView(x.Type()) {
+			equatable = c.collectionIssue(elem, false, sel.Pos) == ""
 		}
 		if out.Equality != nil {
 			c.checkUnsafeCall(out.Equality, sel.Pos)
@@ -418,6 +424,9 @@ func (c *checker) iterableHint(call *syntax.Call, sel *syntax.Selector, t ir.Typ
 		return ir.Invalid
 	}
 	method := builtinIterableExtensions[sel.Name]
+	if (sel.Name == "sort" || sel.Name == "filter") && ir.CollectionElement(t) != nil && !ir.CollectionCopies(elem) {
+		return ir.Instantiate(ir.Filtered, []ir.Type{elem})
+	}
 	if result := method.result(t, elem, nil); result != nil {
 		return result
 	}

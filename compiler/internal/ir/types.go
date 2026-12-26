@@ -241,6 +241,9 @@ type Field struct {
 
 func (s *Struct) Kind() Kind { return KStruct }
 func (s *Struct) String() string {
+	if IsCollectionView(s) {
+		return "recorrido de " + CollectionElement(s).String()
+	}
 	if len(s.Args) == 0 {
 		return s.Name
 	}
@@ -358,7 +361,7 @@ func (t *TypeParam) Kind() Kind     { return KTypeParam }
 func (t *TypeParam) String() string { return t.Name }
 func (t *TypeParam) Has(name string) bool {
 	for _, c := range t.Constraints {
-		if c.Interface == nil && c.List == nil && (c.Name == name || name == "Equatable" && c.Name == "Ordered") {
+		if c.Interface == nil && c.List == nil && (c.Name == name || name == "Equatable" && (c.Name == "Ordered" || c.Name == "Hashable")) {
 			return true
 		}
 	}
@@ -457,6 +460,12 @@ func IsCloneable(t Type) bool {
 		case *Optional:
 			return check(t.Elem)
 		case *Struct:
+			if IsCollection(t) {
+				return check(CollectionElement(t))
+			}
+			if IsCollectionView(t) {
+				return false
+			}
 			if IsHandleType(t) || CloneProtocol(t) != nil {
 				return true
 			}
@@ -521,6 +530,9 @@ func containsOwned(t Type, matches func(Type) bool, cloning bool) bool {
 		case *Optional:
 			return visit(t.Elem)
 		case *Struct:
+			if IsCollection(t) {
+				return visit(CollectionElement(t))
+			}
 			for _, f := range t.Fields {
 				if visit(f.Type) {
 					return true

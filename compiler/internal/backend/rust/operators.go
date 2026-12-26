@@ -59,6 +59,10 @@ func (e *emitter) binary(x *ir.Binary, c ctx) string {
 	if x.Op == "===" {
 		return e.identity(x)
 	}
+	if ir.IsCollection(x.X.Type()) && (x.Op == "==" || x.Op == "!=") {
+		p := &ir.Var{Type: x.X.Type()}
+		return "(" + e.argument(x.X, p) + " " + x.Op + " " + e.argument(x.Y, p) + ")"
+	}
 	if x.HandleComparison() {
 		return e.handleComparison(x)
 	}
@@ -162,6 +166,9 @@ func (e *scanState) scanBits(op string, t ir.Type, rhs ir.Expr) {
 }
 
 func (e *scanState) scanBinary(x *ir.Binary) {
+	if ir.IsCollection(x.X.Type()) && (x.Op == "==" || x.Op == "!=") {
+		e.compareParts(x.X.Type(), false)
+	}
 	if x.Protocol == nil {
 		e.scanBits(x.Op, x.T, x.Y)
 	}

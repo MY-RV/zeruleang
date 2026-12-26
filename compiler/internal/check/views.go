@@ -63,7 +63,7 @@ func exclusiveResult(x ir.Expr) *ir.Call {
 func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 	switch x := x.(type) {
 	case *ir.IterableCall:
-		if ir.OptionalReadLoan(x) {
+		if ir.OptionalReadLoan(x) || ir.IsCollectionView(x.T) {
 			return c.callView(&ir.Call{Receiver: x.X, Func: &ir.Func{Receiver: &ir.Var{}}}, &ir.BorrowResult{Sources: []int{-1}})
 		}
 	case *ir.OptionalField:

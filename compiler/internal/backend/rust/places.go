@@ -70,6 +70,9 @@ func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 		}
 		base := e.placeMode(x.X, mutable)
 		index := "(" + e.expr(x.At, natural) + ") as usize"
+		if ir.IsFiltered(x.X.Type()) {
+			return "(*(" + base + ")[" + index + "])"
+		}
 		return projectedPlace("("+base+")["+index+"]", x.T)
 	default:
 		return e.expr(x, natural)

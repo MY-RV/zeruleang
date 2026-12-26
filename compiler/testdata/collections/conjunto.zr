@@ -1,0 +1,24 @@
+import { HashSet } from "zr:collections"
+
+main() {
+  s := HashSet<i32>:new()
+  s.add(1)
+  _, alta := s.tryAdd(2)
+  if alta != nil { raise alta }
+  s.add(1)
+  _, duplicado := s.tryAdd(1)
+  if duplicado != nil { stdo.line(duplicado.errmsg()) }
+  stdo.line("{s} {s.len()} {s.contains(2)}")
+  copia := clone s
+  _, baja := s.remove(1)
+  if baja != nil { raise baja }
+  _, falta := s.remove(1)
+  if falta != nil { stdo.line(falta.errmsg()) }
+  s.add(1)
+  stdo.line("{s} {s == copia}")
+  for x in s { stdo.line(x) }
+  stdo.line(s.map((x) => x * 2))
+  stdo.line(s.filter((x) => x == 1).len())
+  s.clear()
+  stdo.line("{s.len()} {s.contains(1)} {s != copia}")
+}

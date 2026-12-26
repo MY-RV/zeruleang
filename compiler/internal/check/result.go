@@ -6,6 +6,10 @@ import (
 )
 
 func (c *checker) warnIgnoredResult(x ir.Expr, p syntax.Pos) {
+	if call, ok := x.(*ir.Call); ok && call.Func != nil && ir.IsCollection(call.Func.Owner) && !call.Func.Extension && x.Type().Kind() == ir.KResult {
+		c.errf(p, "se ignora un Result; usa _ := para descartarlo")
+		return
+	}
 	// Como sentencias, lock y checked pueden perder el envoltorio Result
 	// en la IR aunque se haya descartado el resultado en el fuente.
 	_, lock := x.(*ir.Lock)

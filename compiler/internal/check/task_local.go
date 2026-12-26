@@ -50,6 +50,9 @@ func threadBoundType(typ ir.Type, parameter func(*ir.TypeParam, []string)) *thre
 				parameter(t, path)
 			}
 		case *ir.Struct:
+			if ir.IsCollection(t) {
+				return step(ir.CollectionElement(t), "elemento de "+t.Name)
+			}
 			if ir.IsHandleType(t) && len(t.Args) == 1 {
 				return step(ir.ProjectedType(t.Args[0]), "contenido de "+t.Name)
 			}

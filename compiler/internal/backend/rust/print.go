@@ -105,6 +105,17 @@ func (e *emitter) printImpls(home *ir.Module) {
 				}
 				bounds = wherePrint(requirements)
 			case *ir.Struct:
+				if ir.IsCollection(v) {
+					if v.Base == ir.HashMap {
+						add("<K: "+trait+", V: "+trait+">", "::zrrt::collections::HashMap<K, V>", "", func() { e.printCollection(p, true) })
+					} else {
+						add("<T: "+trait+">", "::zrrt::collections::HashSet<T>", "", func() { e.printCollection(p, false) })
+					}
+					continue
+				}
+				if ir.IsCollectionView(v) {
+					continue
+				}
 				st := structBase(v)
 				params, typ = e.genericParams(st.TypeParams), e.rustType(st, false)
 				if method == nil {

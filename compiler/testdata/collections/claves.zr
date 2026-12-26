@@ -1,0 +1,31 @@
+import { HashSet } from "zr:collections"
+
+enum Dia { Hoy, Ayer }
+struct Ruta { partes: text[], dia: Dia, piso: i32? }
+
+main() {
+  banderas := HashSet<bool>:new()
+  banderas.add(false)
+  letras := HashSet<rune>:new()
+  letras.add('ñ')
+  dias := HashSet<Dia>:new()
+  dias.add(Dia.Hoy)
+  stdo.line("{banderas.contains(false)} {letras.contains('ñ')} {dias.contains(Dia.Hoy)}")
+  pares := HashSet<(text, i32)>:new()
+  pares.add(("dos", 2))
+  opcionales := HashSet<i32?>:new()
+  opcionales.add(nil)
+  opcionales.add(2)
+  listas := HashSet<i32[]>:new()
+  listas.add([1, 2])
+  stdo.line("{pares.contains(("dos", 2))} {opcionales.contains(nil)} {opcionales.len()} {listas.contains([1, 2])}")
+  rutas := HashSet<Ruta>:new()
+  rutas.add(Ruta { partes: ["sur"], dia: Dia.Hoy, piso: nil })
+  ruta := Ruta { partes: ["sur"], dia: Dia.Hoy, piso: nil }
+  stdo.line(rutas.contains(ruta))
+  anchos := HashSet<utf16>:new()
+  anchos.add("año")
+  largos := HashSet<utf32>:new()
+  largos.add("año")
+  stdo.line("{anchos.contains("año")} {largos.contains("año")}")
+}

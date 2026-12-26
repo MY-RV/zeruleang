@@ -1,0 +1,20 @@
+import { HashMap, HashSet } from "zr:collections"
+
+struct Ficha { id: i32, nombre: text }
+Ficha.[==](otra: Ficha): bool => this.id == otra.id
+
+main() {
+  uno := HashMap<i32, Ficha>:new()
+  dos := HashMap<i32, Ficha>:new()
+  uno.set(1, Ficha { id: 1, nombre: "Ana" })
+  dos.set(1, Ficha { id: 1, nombre: "otra" })
+  stdo.line(uno == dos)
+  dos.set(1, Ficha { id: 2, nombre: "Ana" })
+  stdo.line(uno != dos)
+  grupos := HashMap<text, HashSet<text>>:new()
+  grupos.getOrSet("a", HashSet<text>:new()).add("uno")
+  copia := clone grupos
+  stdo.line(grupos == copia)
+  copia.getOrSet("a", HashSet<text>:new()).add("dos")
+  stdo.line("{grupos} {copia} {grupos != copia}")
+}

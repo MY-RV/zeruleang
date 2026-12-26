@@ -1,0 +1,41 @@
+import { HashMap, HashSet } from "zr:collections"
+
+soltados: i32 = 0
+struct Recurso { n: i32 }
+Recurso.[dispose]() {
+  soltados += 1
+  stdo.line("suelta {this.n}")
+}
+
+struct Ficha { n: i32 }
+Ficha.[clone](): Ficha => Ficha { n: this.n + 10 }
+
+main() {
+  {
+    m := HashMap<i32, Recurso>:new()
+    m.set(1, Recurso { n: 1 })
+    m.set(2, Recurso { n: 2 })
+    m.set(1, Recurso { n: 3 })
+    eliminado, err := m.remove(2)
+    if err == nil { stdo.line("quitó {eliminado.n}") }
+    m.set(4, Recurso { n: 4 })
+    m.clear()
+    m.set(5, Recurso { n: 5 })
+    m.dispose()
+  }
+  {
+    s := HashSet<Recurso>:new()
+    s.add(Recurso { n: 6 })
+    s.add(Recurso { n: 7 })
+  }
+  stdo.line(soltados)
+  original := HashMap<Ficha, Ficha>:new()
+  original.set(Ficha { n: 1 }, Ficha { n: 2 })
+  copia := clone original
+  stdo.line(original.keys().contains(Ficha { n: 1 }))
+  stdo.line(original.get(Ficha { n: 1 }))
+  stdo.line(copia.get(Ficha { n: 11 }))
+  flujos := HashMap<i32, Yield<i32>>:new()
+  flujos.set(1, Yield<i32>:new(() => { yield 8 }))
+  stdo.line(flujos.get(1) != nil)
+}

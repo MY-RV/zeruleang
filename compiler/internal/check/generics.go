@@ -320,7 +320,7 @@ func (c *checker) resolveBounds() {
 					case "Utf":
 						c.errf(bound.Pos, "usa UTF: la interfaz común se escribe en mayúsculas")
 						continue
-					case "UTF", "Ordered", "Equatable", "Textable":
+					case "UTF", "Ordered", "Equatable", "Hashable", "Textable":
 						if len(bound.Args) > 0 {
 							c.errf(bound.Pos, "%s no recibe tipos", bound.Name)
 						}
@@ -426,6 +426,10 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 			c.errf(p, "Atomic no admite %s; usa bool, un entero de 8 a 64 bits, usize, isize o @T", t)
 			continue
 		}
+		// El mapa guarda V por movimiento. Solo clone necesita poder copiarlo.
+		if tp == ir.HashMap.TypeParams[1] {
+			continue
+		}
 		c.syncClone(t, p)
 		if !concrete && !ir.IsCloneable(t) && containsOwnedYield(t) {
 			c.errf(p, "este genérico exige copias y Yield no se puede clonar; recibe *Yield<T> o usa una función libre que lo mueva")
@@ -444,6 +448,12 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 			if b.List != nil {
 				if !b.List.Admits(t) {
 					c.errf(p, "%s no cumple %s; usa un tipo de la lista", t, b.Name)
+				}
+				continue
+			}
+			if b.Name == "Hashable" {
+				if why := c.collectionIssue(t, true, p); why != "" {
+					c.errf(p, "%s no puede ser clave: %s", t, why)
 				}
 				continue
 			}
@@ -491,6 +501,9 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 					ok = !ir.IsFloat(t) && (ir.IsBuiltinOrdered(t) || c.method(t, "[<]", false) != nil)
 				case "Equatable":
 					ok = ir.IsPrimitive(t) || t.Kind() == ir.KEnum || c.method(t, "[==]", false) != nil
+					if ir.IsCollection(t) {
+						ok = c.collectionIssue(t, false, p) == ""
+					}
 				case "Iterator", "Iterable":
 					elem := c.iterElement(t, b.Name == "Iterable")
 					if elem == nil && b.Name == "Iterator" && c.invalidIteratorNext(t, p) {

@@ -48,6 +48,19 @@ func (c *checker) textFormat(t ir.Type, p syntax.Pos, contract bool) (*ir.TextFo
 			format.Composite = true
 			return visit(v.Elem)
 		case *ir.Struct:
+			if ir.IsCollection(v) {
+				format.Composite = true
+				for _, a := range v.Args {
+					if why := visit(a); why != "" {
+						return why
+					}
+				}
+				return ""
+			}
+			if ir.IsCollectionView(v) {
+				format.Composite = true
+				return visit(ir.CollectionElement(v))
+			}
 			if ir.IsHandleType(v) || ir.IsAtomic(v) || v == ir.CancelToken || ir.IsSystemMem(v) || ir.IsArenaMem(v) || v.RustPath != "" || v.COpaque {
 				break
 			}

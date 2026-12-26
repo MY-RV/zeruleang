@@ -179,12 +179,16 @@ func (c *checker) callMethod(e *syntax.Call, f *syntax.Selector, explicit []*syn
 		return c.invoke(fun, e.Args, e.Pos)
 	}
 	var recv ir.Expr
+	before := len(c.errs)
 	hint := c.typeHint(f.X)
 	if c.invocableField(hint, f.Name) != nil && c.method(hint, f.Name, false) == nil {
 		// Leer un campo no requiere que los demás campos sigan presentes.
 		recv = c.placeExpr(f.X)
 	} else {
 		recv = c.expr(f.X, ir.Invalid)
+	}
+	if ir.IsCollection(recv.Type()) && len(c.errs) != before {
+		return bad
 	}
 	if x := c.receiverBuiltin(e, f, recv, explicit); x != nil {
 		return x
@@ -298,12 +302,20 @@ func (c *checker) callFunction(e *syntax.Call, fn *ir.Func, recv ir.Expr, explic
 	if out == nil {
 		return bad
 	}
+	if ir.IsCollection(fn.Owner) && !fn.Extension && fn.Name == "get" {
+		return &ir.IterableCall{Name: "get", X: recv, Arg: out.Args[0], Elem: fn.Owner.(*ir.Struct).Args[1], T: fn.Ret}
+	}
 	return c.finishCall(e, out)
 }
 
 func (c *checker) checkCallArguments(e *syntax.Call, fn *ir.Func, recv ir.Expr, callName string) *ir.Call {
 	variadic := len(fn.Params) > 0 && fn.Params[len(fn.Params)-1].Variadic
 	slots := c.slots[fn]
+	if ir.IsCollection(fn.Owner) && !fn.Extension {
+		for _, p := range fn.Params {
+			slots = append(slots, paramSlot{name: p.Name, vars: []*ir.Var{p}})
+		}
+	}
 	fixed := len(slots)
 	if variadic {
 		fixed--
@@ -424,7 +436,11 @@ func (c *checker) prepareArgument(fn *ir.Func, callName string, x ir.Expr, mode 
 		if _, literal := x.(*ir.Const); literal && ir.IsCopy(x.Type()) {
 			return &ir.MutableTemp{X: x}
 		}
+		before := len(c.errs)
 		c.mutable(x, p)
+		if ir.IsCollection(fn.Owner) && len(c.errs) != before {
+			return x
+		}
 		c.forgetTaskReceipts(x)
 		if ref, ok := x.(*ir.VarRef); ok && ref.Type().Kind() == ir.KOptional {
 			c.invalidate(ref.Var)

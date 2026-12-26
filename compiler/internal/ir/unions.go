@@ -90,6 +90,10 @@ func TypeListSupports(members []Type, name string) bool {
 			if !IsBuiltinOrdered(t) {
 				return false
 			}
+		case "Hashable":
+			if !IsInt(t) && t != Bool && t != Rune && t.Kind() != KString {
+				return false
+			}
 		case "Equatable", "Textable":
 			if !IsPrimitive(t) || IsText(t) && t != String {
 				return false

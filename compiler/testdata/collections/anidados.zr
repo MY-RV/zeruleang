@@ -1,0 +1,19 @@
+import { HashMap } from "zr:collections"
+
+main() {
+  grupos := HashMap<text, i32[]>:new()
+  grupos.getOrSet("rojo", []).push(4)
+  grupos.getOrSet("rojo", [90]).push(5)
+  stdo.line(grupos)
+  matriz := HashMap<i32, HashMap<text, i32[]>>:new()
+  matriz.set(1, grupos)
+  matriz.getOrSet(2, HashMap<text, i32[]>:new()).set("azul", [6])
+  stdo.line(matriz)
+  par := (matriz, 7)
+  opcional: HashMap<text, i32?>? = HashMap<text, i32?>:new()
+  if opcional != nil {
+    opcional.set("vacío", nil)
+    stdo.line("{opcional.get("vacío") == nil} {opcional.contains("vacío")} {opcional.contains("otro")}")
+  }
+  stdo.line(par.0.len())
+}

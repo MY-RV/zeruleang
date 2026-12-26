@@ -477,6 +477,13 @@ func (c *checker) hintedBuiltin(e *syntax.Call, f *syntax.Selector) ir.Expr {
 }
 
 func (c *checker) receiverBuiltin(e *syntax.Call, f *syntax.Selector, recv ir.Expr, explicit []*syntax.TypeExpr) ir.Expr {
+	if ir.IsFiltered(recv.Type()) && f.Name == "len" {
+		if len(e.Args) != 0 || len(explicit) != 0 {
+			c.errf(e.Pos, "len() pide 0 argumentos")
+			return bad
+		}
+		return &ir.Len{X: recv}
+	}
 	if x := c.lockBuiltin(e, f, recv, explicit); x != nil {
 		return x
 	}

@@ -9,7 +9,7 @@ import (
 )
 
 // Nombres del preludio: no se pueden declarar.
-var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Thread": true, "Result": true, "Error": true, "stdo": true, "stde": true, "stdi": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Textable": true, "Integer": true, "Box": true}
+var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Thread": true, "Result": true, "Error": true, "stdo": true, "stde": true, "stdi": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Hashable": true, "Textable": true, "Integer": true, "Box": true}
 
 // sourcePrelude comparte declaraciones y registra si el programa las usa.
 type sourcePrelude struct {

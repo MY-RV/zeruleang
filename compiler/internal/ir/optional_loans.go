@@ -16,7 +16,7 @@ func OptionalMutableLoan(x Expr) bool {
 func OptionalReadLoan(x Expr) bool {
 	switch x := x.(type) {
 	case *IterableCall:
-		return x.Name == "get" && x.X.Type().Kind() == KArray && !CollectionCopies(x.Elem)
+		return x.Name == "get" && (x.X.Type().Kind() == KArray || CollectionElement(x.X.Type()) != nil) && !CollectionCopies(x.Elem)
 	case *OptionalCall:
 		return x.ReadView
 	case *OptionalField:

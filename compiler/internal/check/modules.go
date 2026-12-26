@@ -178,6 +178,10 @@ func (p *programCheck) nativeExport(name string) ir.Declaration {
 		return t
 	}
 	switch name {
+	case "HashMap":
+		return ir.HashMap
+	case "HashSet":
+		return ir.HashSet
 	case "Atomic":
 		return ir.Atomic
 	case "CancelToken":
@@ -353,6 +357,9 @@ func (c *checker) receiverMatches(fn *ir.Func, owner ir.Type) bool {
 }
 
 func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
+	if fn := ir.CollectionMethod(owner, name, associated); fn != nil {
+		return fn
+	}
 	if !associated {
 		if i, ok := owner.(*ir.Interface); ok {
 			c.interfaceMethods(i)

@@ -56,6 +56,8 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 			switch c.Name {
 			case "Ordered":
 				bounds = append(bounds, "::std::cmp::PartialOrd")
+			case "Hashable":
+				bounds = append(bounds, "::std::hash::Hash", "::std::cmp::Eq")
 			case "Equatable":
 				bounds = append(bounds, "::std::cmp::PartialEq")
 			case "UTF":
@@ -105,6 +107,9 @@ func (e *emitter) genericParams(ps []*ir.TypeParam) string {
 	return "<" + strings.Join(xs, ", ") + ">"
 }
 func (e *emitter) structType(st *ir.Struct) string {
+	if ir.IsCollection(st) || ir.IsCollectionView(st) {
+		return e.collectionType(st)
+	}
 	if ir.IsHandleType(st) {
 		return e.handleType(st)
 	}
@@ -202,6 +207,12 @@ func (e *emitter) iteratorSupport() {
 	e.line("impl<T: 'static> ::std::clone::Clone for %sIterable<T> { fn clone(&self) -> Self { Self(self.0.clone()) } }", n)
 	e.line("impl<T: 'static> %sIterableTrait<T> for %sIterable<T> { fn zr_iterator(&self) -> %sTraversal<T> { (self.0)() } }", n, n, n)
 	e.line("impl<T: ::std::marker::Copy + 'static%s> %sIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> %sTraversal<T> { %sTraversal(::std::boxed::Box::new(self.iter().copied().collect::<::std::vec::Vec<_>>().into_iter())) } }", bounds, n, n, n)
+	if e.usesCollections {
+		bound := "::std::marker::Copy + 'static" + bounds
+		body := n + "Traversal(::std::boxed::Box::new(self.iter().copied().collect::<::std::vec::Vec<_>>().into_iter()))"
+		e.line("impl<T: %s> %sIterableTrait<T> for ::zrrt::collections::HashSet<T> { fn zr_iterator(&self) -> %sTraversal<T> { %s } }", bound, n, n, body)
+		e.line("impl<K: %s, V: %s> %sIterableTrait<(K, V)> for ::zrrt::collections::HashMap<K, V> { fn zr_iterator(&self) -> %sTraversal<(K, V)> { %s } }", bound, bound, n, n, body)
+	}
 }
 func (e *emitter) iterablePointer() string {
 	if e.usesTasks {
@@ -427,7 +438,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 	} else if ir.FuncWaits(lt) {
 		lt = nil
 	}
-	if eq != nil || lt != nil && !enum {
+	if eq != nil || lt != nil && !enum && !e.comparisons[owner] {
 		impl("::std::cmp::PartialEq")
 		if eq != nil {
 			e.line("fn eq(&self, other: &Self) -> bool { self.%s(%s) }", e.funcName(eq), e.comparisonArg(eq))

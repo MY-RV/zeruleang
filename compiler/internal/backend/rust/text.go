@@ -324,6 +324,10 @@ func (e *emitter) textSupport() {
 	e.line("")
 	e.line("mod %s {", e.textModule)
 	runtime := textRuntime
+	if e.comparisons[ir.Utf16] || e.comparisons[ir.Utf32] {
+		runtime = strings.ReplaceAll(runtime, "PartialOrd, Ord)]", "PartialOrd, Ord, Hash)]")
+		runtime += "\n    impl std::borrow::Borrow<[[u8; 2]]> for Utf16 { fn borrow(&self) -> &[[u8; 2]] { &self.0 } }\n    impl std::borrow::Borrow<[[u8; 4]]> for Utf32 { fn borrow(&self) -> &[[u8; 4]] { &self.0 } }\n"
+	}
 	if e.usesGenericUTF {
 		runtime = genericUTFRuntime(runtime)
 	}

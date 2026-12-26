@@ -237,6 +237,14 @@ func (e *editorTypes) snapshot(t ir.Type) *EditorType {
 			out.Path = ""
 		}
 	case *ir.Struct:
+		if ir.IsCollection(t) {
+			out.Elems = e.snapshots(t.Args)
+		} else if ir.IsCollectionView(t) {
+			out.Elem = e.snapshot(ir.CollectionElement(t))
+			if out.Elem != nil {
+				out.Text = "Iterable<" + out.Elem.Text + ">"
+			}
+		}
 		if ir.IsAtomic(t) && len(t.Args) == 1 {
 			out.Elem = e.snapshot(t.Args[0])
 		}

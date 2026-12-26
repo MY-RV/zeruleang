@@ -203,7 +203,7 @@ func instanceSmall(st *Struct) bool {
 	if st.Base == nil {
 		return st.Small
 	}
-	if IsHandleType(st) || IsAtomic(st) || st.Base.Protocols["[dispose]"] != nil || CloneProtocol(st) != nil {
+	if IsHandleType(st) || IsAtomic(st) || IsCollection(st) || IsCollectionView(st) || st.Base.Protocols["[dispose]"] != nil || CloneProtocol(st) != nil {
 		return false
 	}
 	var small func(Type) bool

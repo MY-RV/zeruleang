@@ -1,0 +1,36 @@
+import { HashMap, HashSet } from "zr:collections"
+
+leer<I: Iterable<(text, i32)>>(datos: I) {
+  stdo.line(datos.map((par) => par.1))
+}
+
+main() {
+  m := HashMap<text, i32>:new()
+  m.set("b", 2)
+  m.set("a", 1)
+  for (k, v) in m { stdo.line("{k}:{v}") }
+  for (k, v), i in m { stdo.line("{i} {k}:{v}") }
+  for par in m { stdo.line(par) }
+  for k in m.keys() { stdo.line(k) }
+  for v in m.values() { stdo.line(v) }
+  leer(m)
+  stdo.line(m.map((par) => par.1 * 3))
+  for par in m.filter((p) => p.1 > 1) { stdo.line(par.0) }
+  stdo.line(m.keys().map((k) => k.len()))
+  stdo.line(m.values().filter((v) => v > 0).len())
+  seleccion := m.filter((p) => p.1 == 1)
+  stdo.line("{seleccion.len()} {seleccion[0].0}")
+  claves := m.keys()
+  stdo.line(claves)
+  stdo.line(claves.sort())
+  stdo.line(claves.get(0))
+  stdo.line(m)
+  ids := HashSet<i32>:new()
+  ids.add(9)
+  numeros: Iterable<i32> = ids
+  for x in numeros { stdo.line(x) }
+  pares := HashMap<i32, bool>:new()
+  pares.set(7, true)
+  entradas: Iterable<(i32, bool)> = pares
+  for (k, v) in entradas { stdo.line("{k} {v}") }
+}

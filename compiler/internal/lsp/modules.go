@@ -25,6 +25,8 @@ func (x *index) moduleBuiltins() {
 		x.exports[name] = s
 		return s
 	}
+	add("HashMap", "HashMap<K: Hashable, V>", "Mapa de claves únicas. Presta pares (K, V) en orden de inserción.")
+	add("HashSet", "HashSet<T: Hashable>", "Conjunto de elementos únicos. Los presta en orden de inserción.")
 	extern := add("Extern", "Extern", "Funciones de C declaradas mediante una interfaz.")
 	putMethod(x.native, extern, "new", &symbol{name: "new", associated: true, signature: "Extern:new<I>(lib: text): I", docs: "Solo en constantes de nivel superior. Llamar a C requiere unsafe de nivel unstructured."})
 	lock := add("Lock", "Lock", "Reúne las llaves de varios destinos para tomarlos juntos.")
@@ -118,12 +120,19 @@ func (x *index) completion(path string, p position) []map[string]any {
 		if owner == nil && fi.src[start-1] == ':' {
 			owner = fi.global.get(fi.src[off : start-1])
 		}
+		if recv := fi.receivers[start-1]; recv != nil {
+			owner = recv
+		}
 		for s := valueType(owner); s != nil; s = s.owner {
+			if s.name == "array" && s.elem != nil && s.arrayLen == "" {
+				names["push"] = &symbol{name: "push", signature: "&push(x: *" + symbolType(s.elem) + ")", docs: builtinDocs["push"]}
+			}
 			maps.Copy(names, s.fields)
 			maps.Copy(names, x.native[s])
 		}
 		maps.DeleteFunc(names, func(_ string, s *symbol) bool { return s.associated != (fi.src[start-1] == ':') })
 	} else {
+		names["Hashable"] = &symbol{signature: "Hashable", docs: builtinDocs["Hashable"]}
 		names["Textable"] = &symbol{signature: "Textable", docs: builtinDocs["Textable"]}
 		for name, sym := range fi.global.names {
 			if s := canonical(sym); s != nil && x.exports[s.name] == s {

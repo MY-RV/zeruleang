@@ -261,7 +261,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 			if t == ir.String {
 				iter = "(" + iter + ").as_bytes()"
 			}
-			iterator := "(" + iter + ").iter()"
+			iterator := "(" + iter + ")" + projection(t)
 			bind := ident(s.Var.Name)
 			if ir.IsText(t) && t != ir.String {
 				iterator = e.textUnits(iter)

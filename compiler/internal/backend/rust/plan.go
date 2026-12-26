@@ -8,8 +8,9 @@ import (
 
 // plan reúne las decisiones del programa completo. La emisión solo lo consulta.
 type plan struct {
-	program *ir.Program
-	manual  map[ir.Stmt]*ir.ManualRegion
+	comparisons map[ir.Type]bool
+	program     *ir.Program
+	manual      map[ir.Stmt]*ir.ManualRegion
 
 	// Soporte de runtime y adaptadores.
 	usesRuntime        bool
@@ -42,6 +43,7 @@ type plan struct {
 	usesFibers         bool
 	usesBoundCombiners bool
 	usesAtomic         bool
+	usesCollections    bool
 	usesTime           bool
 	usesMonotonic      bool
 	usesCalendar       bool

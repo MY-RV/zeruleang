@@ -85,7 +85,7 @@ main() {
 	}{
 		{c.at("completion", path, src, "Ref as", 0), strings.Fields("ActiveLock Atomic CancelToken IRef Lock LockKey LockOptions LockToken Lockeable MustLock Ref RefLock VRef")},
 		{c.at("completion", path, src, "Extern as", 0), []string{"Extern"}},
-		{c.at("completion", path, src, "Compartido:new", 0), strings.Fields("C Compartido Lock Textable")},
+		{c.at("completion", path, src, "Compartido:new", 0), strings.Fields("C Compartido Hashable Lock Textable")},
 		{c.at("completion", path, src, "Compartido:new", len("Compartido:")), []string{"new"}},
 		{c.at("completion", path, src, "Lock:keys", len("Lock:")), []string{"keys"}},
 		{c.at("completion", path, src, "r.read", 2), []string{"read", "write"}},

@@ -2,10 +2,19 @@ package rust
 
 import "github.com/my-rv/zeruleang/internal/ir"
 
-// El préstamo sale directamente del arreglo. Los opcionales anidados se
+// El préstamo sale directamente de la colección. Los opcionales anidados se
 // aplanan en zerulean y su contenido sigue ligado al mismo dueño.
-func (e *emitter) arrayGet(x *ir.IterableCall, c ctx) string {
-	code := "(" + e.iterableArrayView(x.X) + ").get(" + e.expr(x.Arg, natural) + ")"
+func (e *emitter) collectionGet(x *ir.IterableCall, c ctx) string {
+	var code string
+	if s, ok := x.X.Type().(*ir.Struct); ok && s.Base == ir.HashMap {
+		ty, arg := e.lookupKey(x.Arg)
+		code = "(" + e.postfixBase(x.X) + ").get" + ty + "(" + arg + ")"
+	} else if ir.CollectionElement(x.X.Type()) != nil {
+		code = "(" + e.expr(x.X, view) + ")" + projection(x.X.Type()) + ".nth(" + e.expr(x.Arg, natural) + ")"
+	} else {
+		code = "(" + e.iterableArrayView(x.X) + ").get(" + e.expr(x.Arg, natural) + ")"
+	}
+
 	switch {
 	case ir.IsCopy(x.Elem):
 		code += ".copied()"

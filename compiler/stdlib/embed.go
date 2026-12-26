@@ -23,9 +23,10 @@ func Source(module string) (string, bool) {
 // Los módulos nativos también pueden exportar declaraciones escritas en
 // zerulean. El editor y el revisor consultan la misma lista de nombres públicos.
 var nativeModules = map[string][]string{
-	"zr:time": {"Time", "Instant", "DateTime"},
-	"zr:asm":  {"Asm"},
-	"zr:c":    {"Extern"},
+	"zr:collections": {"HashMap", "HashSet"},
+	"zr:time":        {"Time", "Instant", "DateTime"},
+	"zr:asm":         {"Asm"},
+	"zr:c":           {"Extern"},
 	"zr:sync": {"Atomic", "CancelToken", "Ref", "IRef", "VRef", "RefLock",
 		"Lock", "LockKey", "LockToken", "ActiveLock", "LockOptions", "Lockeable", "MustLock"},
 }

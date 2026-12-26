@@ -11,7 +11,7 @@ func directCollection(t ir.Type) bool {
 	if a, ok := t.(*ir.Array); ok {
 		return a.Len != nil || !ir.IsCopy(a.Elem)
 	}
-	return ir.IsText(t)
+	return ir.IsText(t) || ir.CollectionElement(t) != nil
 }
 
 // El predicado solo lee el elemento. La entrega es la del arreglo completo,

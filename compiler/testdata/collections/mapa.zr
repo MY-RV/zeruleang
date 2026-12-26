@@ -1,0 +1,33 @@
+import { HashMap } from "zr:collections"
+
+struct Agenda { edades: HashMap<text, i32> }
+
+anotar(m: &HashMap<text, i32>) {
+  m.set("Ana", 30)
+  _, alta := m.trySet("Luis", 28)
+  if alta != nil { raise alta }
+  m.set("Ana", 31)
+}
+
+buscar<K: Hashable>(m: HashMap<K, i32>, k: K): bool => m.contains(k)
+
+main() {
+  agenda := Agenda { edades: HashMap<text, i32>:new() }
+  anotar(agenda.edades)
+  stdo.line("{agenda.edades}")
+  _, repetida := agenda.edades.trySet("Ana", 90)
+  if repetida != nil { stdo.line(repetida.errmsg()) }
+  nombre := "Ana María"
+  vista := nombre[0..3]
+  stdo.line("{agenda.edades.get(vista)} {buscar(agenda.edades, vista)} {agenda.edades.len()}")
+  edad, err := agenda.edades.remove(vista)
+  if err == nil { stdo.line(edad) }
+  _, falta := agenda.edades.remove("Ana")
+  if falta != nil { stdo.line(falta.errmsg()) }
+  agenda.edades.set("Ana", 31)
+  otra := HashMap<text, i32>:new()
+  anotar(otra)
+  stdo.line("{agenda.edades} {agenda.edades == otra}")
+  otra.clear()
+  stdo.line("{otra} {otra.len()} {otra.get(vista) == nil} {agenda.edades != otra}")
+}

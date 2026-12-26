@@ -116,6 +116,12 @@ func (e *emitter) compositeText(x ir.Expr, wait bool, views ir.ContainerViews) s
 	plan := e.printPlan(wait)
 	out := e.fresh("out")
 	code := e.expr(x, natural)
+	if ir.IsCollectionView(x.Type()) {
+		items := e.fresh("items")
+		return "{ let " + items + " = &(" + code + "); let mut " + out + " = " + e.stringType + "::from(\"[\"); " +
+			"{ let out = &mut " + out + "; for (i, item) in " + items + projection(x.Type()) + ".enumerate() { " +
+			"if i != 0 { out.push_str(\", \"); } " + plan.render("item", "true") + " } out.push(']'); } " + out + " }"
+	}
 	if a, ok := x.Type().(*ir.Array); ok && a.Len == nil && e.usesBuffers {
 		code = "&(" + code + ")[..]"
 	}
