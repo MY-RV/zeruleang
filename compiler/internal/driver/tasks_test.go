@@ -16,11 +16,11 @@ func runTaskSource(t *testing.T, source string, release bool) (string, string, e
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cleanBuilds(t)
 	bin, err := BuildWithOptions(path, release, Options{Runtime: "std"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	cleanBuild(t, bin)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	cmd := mustRunner(t).ExecCmd(ctx, nil, bin)

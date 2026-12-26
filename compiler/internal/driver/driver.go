@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/my-rv/zeruleang/internal/backend/rust"
@@ -54,7 +55,14 @@ func compileSource(path, src string, options Options) (rust.Emission, error) {
 	}
 	return compileConfigured(path, src, options, cfg)
 }
+
+// Los tipos se comparten en tablas de todo el proceso (internal/ir), así que
+// se compila de uno en uno. Rust, que es lo lento, corre fuera de este candado.
+var compiling sync.Mutex
+
 func compileConfigured(path, src string, options Options, cfg *projectConfig) (rust.Emission, error) {
+	compiling.Lock()
+	defer compiling.Unlock()
 	if options.Runtime == "" {
 		options.Runtime = cfg.Runtime.Use
 	}

@@ -16,11 +16,11 @@ func runRefSource(t *testing.T, source, runtime string, release bool) (string, s
 	if err := os.WriteFile(file, []byte(source), 0644); err != nil {
 		t.Fatal(err)
 	}
-	cleanBuilds(t)
 	binary, err := BuildWithOptions(file, release, Options{Runtime: runtime})
 	if err != nil {
 		t.Fatal(err)
 	}
+	cleanBuild(t, binary)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	command := mustRunner(t).ExecCmd(ctx, nil, binary)
@@ -106,6 +106,7 @@ func testRefFixtures(t *testing.T, fixtures ...string) {
 					name = runtime + "/release"
 				}
 				t.Run(fixture+"/"+name, func(t *testing.T) {
+					t.Parallel()
 					out, stderr, err := runRefSource(t, string(source), runtime, release)
 					if err != nil || out != string(expected) || stderr != "" {
 						t.Fatalf("out=%q stderr=%q error=%v", out, stderr, err)

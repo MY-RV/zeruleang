@@ -16,11 +16,11 @@ func runTaskRuntimeSource(t *testing.T, runtime, source string) string {
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cleanBuilds(t)
 	bin, err := BuildWithOptions(path, false, Options{Runtime: runtime})
 	if err != nil {
 		t.Fatal(err)
 	}
+	cleanBuild(t, bin)
 	return runTaskRuntimeBinary(t, runtime, bin)
 }
 
@@ -84,6 +84,7 @@ func TestTaskAndYieldRuntimes(t *testing.T) {
 			"concurrency/tasks_waiting_arrow_modes",
 		} {
 			t.Run(name, func(t *testing.T) {
+				t.Parallel()
 				source, err := os.ReadFile(filepath.Join(root, name+".zr"))
 				if err != nil {
 					t.Fatal(err)

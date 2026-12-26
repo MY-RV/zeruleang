@@ -31,6 +31,8 @@ func AnalyzeWithTypes(entry string, overlays map[string]string) Analysis {
 }
 
 func analyze(entry string, overlays map[string]string, withTypes bool) (out Analysis) {
+	compiling.Lock()
+	defer compiling.Unlock()
 	defer func() {
 		if r := recover(); r != nil {
 			out.Diagnostics = append(out.Diagnostics, syntax.Error{File: entry, Pos: syntax.Pos{Line: 1, Col: 1}, Msg: fmt.Sprintf("no se pudo revisar este fragmento incompleto: %v", r)})

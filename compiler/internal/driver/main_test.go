@@ -8,11 +8,21 @@ import (
 
 // cleanBuilds borra lo compilado en cuanto acaba la prueba que lo usó. Con
 // cientos de programas, dejarlo todo para el final llena el disco de la VM.
-// Vale porque las pruebas no corren en paralelo.
+// Borra las de todos: una prueba en paralelo usa cleanBuild.
 func cleanBuilds(t *testing.T) {
 	t.Helper()
 	t.Cleanup(func() {
 		if err := RemoveBuiltDirs(); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+// cleanBuild borra al acabar solo lo que compiló esta prueba.
+func cleanBuild(t *testing.T, binary string) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := removeBuild(binary); err != nil {
 			t.Error(err)
 		}
 	})

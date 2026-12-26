@@ -6,8 +6,8 @@
 #   borrar:  limactl delete --force zerulean
 vmType: vz
 arch: aarch64
-cpus: 4
-memory: 4GiB
+cpus: 8
+memory: 8GiB
 disk: 20GiB
 images:
   - location: "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-arm64.img"

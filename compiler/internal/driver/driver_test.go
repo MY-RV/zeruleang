@@ -182,6 +182,7 @@ func TestRun(t *testing.T) {
 	files := programFiles(t, "ok")
 	for _, f := range files {
 		t.Run(strings.TrimPrefix(f, root+string(filepath.Separator)), func(t *testing.T) {
+			t.Parallel()
 			exp, err := os.ReadFile(programBase(f) + ".out")
 			if err != nil {
 				t.Fatal(err)
@@ -190,11 +191,11 @@ func TestRun(t *testing.T) {
 			if programBase(f) == filepath.Join(root, "modules", "c_point") {
 				entry = preparePointLibrary(t, mustRunner(t), f)
 			}
-			cleanBuilds(t)
 			bin, err := Build(entry, false)
 			if err != nil {
 				t.Fatal(err)
 			}
+			cleanBuild(t, bin)
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
 			out, err := mustRunner(t).ExecCmd(ctx, nil, bin).Output()

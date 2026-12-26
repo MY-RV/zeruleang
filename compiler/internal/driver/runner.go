@@ -292,12 +292,20 @@ func (r *Runner) BuildDir(source, name string) (string, error) {
 // disco de la VM se llena con compilaciones que nadie vuelve a usar.
 var builtDirs sync.Map
 
-// RemoveBuiltDirs borra de la VM los proyectos que este proceso creó con BuildDir. Solo toca
-// carpetas dentro de ~/zerulean-build.
-func RemoveBuiltDirs() error {
+// RemoveBuiltDirs borra de la VM todos los proyectos que este proceso creó con BuildDir.
+func RemoveBuiltDirs() error { return removeBuiltDirs("") }
+
+// removeBuild borra solo el proyecto de un ejecutable. Otros pueden seguir compilando.
+func removeBuild(binary string) error { return removeBuiltDirs(binary) }
+
+// Solo toca carpetas dentro de ~/zerulean-build. Sin ejecutable, las borra todas.
+func removeBuiltDirs(binary string) error {
 	byVM := map[string][]string{}
 	builtDirs.Range(func(k, v any) bool {
 		dir, vm := k.(string), v.(string)
+		if binary != "" && !strings.HasPrefix(binary, dir+"/") {
+			return true
+		}
 		if strings.Contains(dir, "/zerulean-build/") {
 			byVM[vm] = append(byVM[vm], dir)
 		}
