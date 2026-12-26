@@ -1,8 +1,10 @@
 package driver
 
 import (
+	"flag"
 	"fmt"
 	"os"
+	"strconv"
 	"testing"
 )
 
@@ -30,6 +32,14 @@ func cleanBuild(t *testing.T, binary string) {
 
 // TestMain borra al final las otras compilaciones que las pruebas dejaron en la VM (ver RemoveBuiltDirs).
 func TestMain(m *testing.M) {
+	// ssh admite diez sesiones por conexión con la VM; con más, las pruebas
+	// reciben sus avisos mezclados con la salida del programa.
+	flag.Parse()
+	if n, err := strconv.Atoi(flag.Lookup("test.parallel").Value.String()); err == nil && n > 8 {
+		if err := flag.Set("test.parallel", "8"); err != nil {
+			panic(err)
+		}
+	}
 	code := m.Run()
 	if err := RemoveBuiltDirs(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
