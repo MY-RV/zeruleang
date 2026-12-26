@@ -3,6 +3,7 @@ package rust
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/my-rv/zeruleang/internal/ir"
@@ -527,4 +528,48 @@ func (e *emitter) printable(x ir.Expr) string {
 		return code + ".map(|v| v.to_string()).unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
 	}
 	return code
+}
+
+func (e *scanState) scanBlock(s *ir.Block) {
+	if len(s.Manual) > 0 {
+		if e.manual == nil {
+			e.manual = map[ir.Stmt]*ir.ManualRegion{}
+		}
+		maps.Copy(e.manual, s.Manual)
+	}
+	for _, action := range plainDeferActions(s, []string{s.Label}) {
+		e.plainDeferSites[action] = true
+	}
+	if s.Rescue != nil {
+		e.usesRuntime = true
+		e.usesRescue = true
+		e.usesError = true
+		e.scanVariable(s.Rescue.Error)
+		e.scanStmt(s.Rescue.Body)
+	}
+	for _, child := range s.Stmts {
+		e.scanStmt(child)
+	}
+}
+
+func (e *scanState) scanLoop(s *ir.Loop) {
+	e.loopVars[s.Var] = true
+	if s.Key != nil {
+		e.loopVars[s.Key] = true
+	}
+	e.reserved.names[s.Label] = true
+	e.scanVariable(s.Var)
+	e.scanVariable(s.Key)
+	// Las firmas seguían el orden de ir.Walk (Iter después de Body).
+	// El escaneo de tipos mantiene Iter antes de Body.
+	prior := e.clones
+	e.clones = nil
+	e.scanExpr(s.Iter)
+	iter := e.clones
+	e.clones = prior
+	e.scanExpr(s.Cond)
+	e.scanExpr(s.Lo)
+	e.scanExpr(s.Hi)
+	e.scanStmt(s.Body)
+	e.clones = append(e.clones, iter...)
 }

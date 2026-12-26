@@ -15,3 +15,31 @@ func (e *emitter) sliceBound(bound ir.Expr, inclusive, upper bool) string {
 	}
 	return "usize::try_from(" + value + ").ok().and_then(|end| end.checked_add(1)).unwrap_or(usize::MAX)"
 }
+
+func (e *emitter) slice(x *ir.Slice, c ctx) string {
+	if ir.IsText(x.Type()) {
+		return e.textSlice(x, c)
+	}
+	lo, hi := "", ""
+	if x.Lo != nil {
+		lo = e.sliceBound(x.Lo, x.Incl, false)
+	}
+	if x.Hi != nil {
+		hi = e.sliceBound(x.Hi, x.Incl, true)
+	}
+	code := "&(" + e.expr(x.X, view) + ")[" + lo + ".." + hi + "]"
+	if c == owned {
+		return "(" + code + ").to_owned()"
+	}
+	return code
+}
+
+func (e *scanState) scanSlice(x *ir.Slice) {
+	if ir.IsText(x.Type()) {
+		e.usesText = true
+	}
+	e.usesRuntime = true
+	e.scanExpr(x.X)
+	e.scanExpr(x.Lo)
+	e.scanExpr(x.Hi)
+}

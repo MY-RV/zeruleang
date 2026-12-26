@@ -1,9 +1,6 @@
 package check
 
 import (
-	"maps"
-	"slices"
-	"sort"
 	"strings"
 
 	"github.com/my-rv/zeruleang/internal/ir"
@@ -17,243 +14,151 @@ func visibility(vis, fallback string) string {
 	return vis
 }
 
-// CheckProgram registra todos los módulos antes de resolver firmas o cuerpos:
-// los ciclos de imports no cambian la disponibilidad de los nombres.
-func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
-	return CheckProgramWithPrelude(files, nil)
+func (p *programCheck) registerTypes(c *checker, attrs map[*syntax.StructDecl]ir.StructAttrs) {
+	file, m := c.file, c.module
+	for _, d := range file.Types {
+		_, primitive := ir.Lookup(d.Name)
+		if primitive || prelude[d.Name] || d.Name == "this" || p.declarations[file][d.Name] != nil {
+			c.errf(d.Pos, "%s ya existe o está reservado", d.Name)
+			continue
+		}
+		vis := visibility(d.Vis, "loc")
+		if vis == "prv" {
+			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+		}
+		decl := &ir.GroupDecl{Name: d.Name, Vis: vis, Module: m}
+		a := &groupAlias{decl: decl, syntax: d.Type, owner: c}
+		c.aliases[d.Name] = a
+		p.aliases[decl] = a
+		p.declarations[file][d.Name] = decl
+	}
+
+	for _, d := range file.Interfaces {
+		if p.declarations[file][d.Name] != nil || prelude[d.Name] || d.Name == "this" {
+			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+			continue
+		}
+		if _, ok := ir.Lookup(d.Name); ok {
+			c.errf(d.Pos, "%s ya existe o está reservado", d.Name)
+			continue
+		}
+		i := &ir.Interface{Name: d.Name, Module: m, Vis: visibility(d.Vis, "loc"), Explicit: d.Explicit}
+		if i.Vis == "prv" {
+			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+		}
+		i.TypeParams = c.makeTypeParams(d.TypeParams)
+		c.typeParams = nil
+		c.interfaces[d.Name] = i
+		p.declarations[file][d.Name] = i
+		p.interfaceDecls[i] = d
+		m.Interfaces = append(m.Interfaces, i)
+		p.prog.Interfaces = append(p.prog.Interfaces, i)
+	}
+	for _, d := range file.Structs {
+		_, primitive := ir.Lookup(d.Name)
+		if primitive || (prelude[d.Name] && file != p.preludeFile) || d.Name == "this" || p.declarations[file][d.Name] != nil {
+			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+			continue
+		}
+		vis := visibility(d.Vis, "loc")
+		if vis == "prv" {
+			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+		}
+		st := &ir.Struct{COpaque: d.COpaque, Name: d.Name, Vis: vis, Module: m, Attrs: attrs[d], Protocols: map[string]*ir.Func{}}
+		if d.RustPath != "" {
+			if prior := c.rustTypes[d.RustPath]; prior != nil {
+				if prior.RustPublic == "" && d.RustPublic != "" {
+					prior.RustPublic = d.RustPublic
+				}
+				c.structs[d.Name], p.declarations[file][d.Name] = prior, prior
+				continue
+			}
+			st.RustPath, st.RustPublic = d.RustPath, d.RustPublic
+			c.rustTypes[d.RustPath] = st
+		}
+		st.TypeParams = c.makeTypeParams(d.TypeParams)
+		c.typeParams = nil
+		c.structs[d.Name] = st
+		if file == p.preludeFile {
+			p.library.structs[d.Name] = st
+		}
+		p.declarations[file][d.Name] = st
+		p.structDecls[st] = d
+		m.Structs = append(m.Structs, st)
+		p.prog.Structs = append(p.prog.Structs, st)
+		c.substructHeaders(st, d, p.prog, p.structDecls)
+	}
+	c.enumHeaders(file, p.prog)
+	for _, en := range m.Enums {
+		p.declarations[file][en.Name] = en
+	}
 }
 
-// CheckProgramWithPrelude revisa el preludio junto con los demás módulos.
-func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*ir.Program, []syntax.Error) {
-	prog := &ir.Program{Stringable: ir.StringableUses{}, Dispatch: ir.Dispatch{}}
-	if len(files) == 0 {
-		return prog, nil
+func (p *programCheck) registerValues(c *checker) {
+	file, m := c.file, c.module
+	for _, d := range file.Constants {
+		_, primitive := ir.Lookup(d.Name)
+		if primitive || prelude[d.Name] || d.Name == "this" || p.declarations[file][d.Name] != nil {
+			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+			continue
+		}
+		vis := visibility(d.Vis, "loc")
+		if vis == "prv" {
+			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+		}
+		v := &ir.Constant{Name: d.Name, Module: m, Vis: vis, T: ir.Invalid}
+		c.constants[d.Name], p.declarations[file][d.Name] = v, v
+		c.constantDecls[v] = &constantInfo{owner: c, syntax: d}
 	}
-	library := &sourcePrelude{structs: map[string]*ir.Struct{}}
-	if preludeFile != nil {
-		files = append(slices.Clone(files), preludeFile)
+	for _, d := range file.Globals {
+		_, primitive := ir.Lookup(d.Name)
+		if primitive || prelude[d.Name] || d.Name == "this" || p.declarations[file][d.Name] != nil {
+			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+			continue
+		}
+		vis := visibility(d.Vis, "loc")
+		if vis == "prv" {
+			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+		}
+		g := &ir.Global{Module: m, Vis: vis}
+		g.Var = &ir.Var{Name: d.Name, Type: ir.Invalid, Global: g}
+		c.globals[d.Name] = &varInfo{v: g.Var, pos: d.Pos}
+		p.declarations[file][d.Name] = g
+		m.Globals = append(m.Globals, g)
 	}
-	uses := &protocolUses{concrete: map[*ir.Func]bool{}, synchronous: map[protocolSite]bool{}}
-	integer := ir.IntegerList()
-	contracts := &lockContracts{program: prog}
-	prog.Error = preludeError()
-	prog.Interfaces = append(prog.Interfaces, prog.Error)
-	taskReturns := map[*ir.Func][]ir.Expr{}
-	cs := map[*syntax.File]*checker{}
-	rustTypes := map[string]*ir.Struct{}
-	declarations := map[*syntax.File]map[string]ir.Declaration{}
-	structDecls := map[*ir.Struct]*syntax.StructDecl{}
-	funcDecls := map[*ir.Func]*syntax.FuncDecl{}
-	references := &variadicReferences{decls: funcDecls, owners: map[*ir.Module]*checker{}, cache: map[variadicReferenceKey]*ir.Func{}}
-	methods := map[ir.Type]map[string]*ir.Func{prog.Error: {}}
-	for _, fn := range prog.Error.Methods {
-		methods[prog.Error][fn.Name] = fn
+	for _, d := range file.Funcs {
+		if d.Receiver != "" {
+			continue
+		}
+		if c.aliases[d.Name] != nil {
+			c.errf(d.Pos, "%s ya está reservado; usa otro nombre", d.Name)
+			continue
+		}
+		_, primitive := ir.Lookup(d.Name)
+		if primitive || prelude[d.Name] || d.Name == "this" || p.declarations[file][d.Name] != nil {
+			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+			continue
+		}
+		vis := visibility(d.Vis, "loc")
+		if vis == "prv" {
+			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+		}
+		fn := &ir.Func{Name: d.Name, Vis: vis, Module: m, Ret: ir.Void, Bridge: d.Bridge}
+		if d.Bridge != nil {
+			fn.Waits = d.Bridge.Waits()
+			fn.Body = &ir.Block{}
+		}
+		fn.TypeParams = c.makeFunctionTypeParams(d)
+		c.typeParams = nil
+		c.funcs[d.Name], c.fpos[d.Name], p.declarations[file][d.Name], p.funcDecls[fn] = fn, d.Pos, fn, d
+		m.Funcs = append(m.Funcs, fn)
+		p.prog.Funcs = append(p.prog.Funcs, fn)
 	}
-	slots := map[*ir.Func][]paramSlot{}
-	defaultActive := map[syntax.Expr]bool{}
-	reserved := map[string]bool{}
-	aliases := map[*ir.GroupDecl]*groupAlias{}
-	unionTypes := map[string]*ir.Union{}
-	constantDecls := map[*ir.Constant]*constantInfo{}
-	interfaceDecls := map[*ir.Interface]*syntax.InterfaceDecl{}
-	paramUses := map[parameterUse]bool{}
-	taskTypeParams := map[taskTypeParameter]string{}
-	viewCopies := map[viewCopySite]bool{}
-	unsafeUses := map[unsafeBlockSite]bool{}
-	waitedTaskParams := map[*ir.Func]map[int]bool{}
-	var asm *asmModuleState
-	for _, file := range files {
-		if file == preludeFile && !mentionsPrelude(file, reserved) {
-			// Los módulos de usuario ya pasaron por reserveSyntax.
-			files = files[:len(files)-1]
-			preludeFile = nil
-			break
-		}
-		if file == preludeFile && !reserved["Box"] && !reserved["zr.Box"] {
-			// Usar una manija no requiere las funciones ni el entorno de Box.
-			selected := *file
-			selected.Structs = slices.DeleteFunc(slices.Clone(file.Structs), func(s *syntax.StructDecl) bool { return s.Name == "Box" })
-			selected.Funcs = slices.DeleteFunc(slices.Clone(file.Funcs), func(f *syntax.FuncDecl) bool { return f.Receiver == "Box" })
-			file, preludeFile = &selected, &selected
-			files[len(files)-1] = file
-		}
-		m := &ir.Module{Path: file.Path, Package: file.Package}
-		prog.Modules = append(prog.Modules, m)
-		c := &checker{file: file, methodReturns: map[*ir.Func][]returnedBorrow{}, taskReturns: taskReturns, module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
-		if file != preludeFile {
-			c.sourcePrelude = library
-		}
-		c.depth = map[*ir.Var]int{}
-		c.rustTypes = rustTypes
-		c.variadicRefs = references
-		c.paramUses = paramUses
-		c.taskTypeParams = taskTypeParams
-		c.viewCopies = viewCopies
-		c.unsafeUses = unsafeUses
-		c.waitedTaskParams = waitedTaskParams
-		references.owners[m] = c
-		c.globals = map[string]*varInfo{}
-		c.globalUses = map[globalSite]*unsafeFrame{}
-		c.constants = map[string]*ir.Constant{}
-		c.constantDecls = constantDecls
-		c.interfaces = map[string]*ir.Interface{}
-		c.errorType = prog.Error
-		c.lockContracts = contracts
-		c.integerList = integer
-		c.unionTypes = unionTypes
-		c.defaultHelpers = map[defaultHelperKey]*ir.Func{}
-		c.stringableUses = prog.Stringable
-		c.protocolUses = uses
-		c.aliases = map[string]*groupAlias{}
-		c.aliasActive = map[string]bool{}
-		c.slots = slots
-		c.defaultActive = defaultActive
-		c.reserved = reserved
-		c.headers = true
-		c.extensions = map[ir.Type]map[string]*ir.Func{}
-		c.typeParams = map[string]*ir.TypeParam{}
-		attrs := c.checkFileAttrs(file)
-		c.reserveSyntax(file)
-		cs[file] = c
-		declarations[file] = map[string]ir.Declaration{}
-		for _, d := range file.Types {
-			_, primitive := ir.Lookup(d.Name)
-			if primitive || prelude[d.Name] || d.Name == "this" || declarations[file][d.Name] != nil {
-				c.errf(d.Pos, "%s ya existe o está reservado", d.Name)
-				continue
-			}
-			vis := visibility(d.Vis, "loc")
-			if vis == "prv" {
-				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
-			}
-			decl := &ir.GroupDecl{Name: d.Name, Vis: vis, Module: m}
-			a := &groupAlias{decl: decl, syntax: d.Type, owner: c}
-			c.aliases[d.Name] = a
-			aliases[decl] = a
-			declarations[file][d.Name] = decl
-		}
+}
 
-		for _, d := range file.Interfaces {
-			if declarations[file][d.Name] != nil || prelude[d.Name] || d.Name == "this" {
-				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
-				continue
-			}
-			if _, ok := ir.Lookup(d.Name); ok {
-				c.errf(d.Pos, "%s ya existe o está reservado", d.Name)
-				continue
-			}
-			i := &ir.Interface{Name: d.Name, Module: m, Vis: visibility(d.Vis, "loc"), Explicit: d.Explicit}
-			if i.Vis == "prv" {
-				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
-			}
-			i.TypeParams = c.makeTypeParams(d.TypeParams)
-			c.typeParams = nil
-			c.interfaces[d.Name] = i
-			declarations[file][d.Name] = i
-			interfaceDecls[i] = d
-			m.Interfaces = append(m.Interfaces, i)
-			prog.Interfaces = append(prog.Interfaces, i)
-		}
-		for _, d := range file.Structs {
-			_, primitive := ir.Lookup(d.Name)
-			if primitive || (prelude[d.Name] && file != preludeFile) || d.Name == "this" || declarations[file][d.Name] != nil {
-				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
-				continue
-			}
-			vis := visibility(d.Vis, "loc")
-			if vis == "prv" {
-				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
-			}
-			st := &ir.Struct{COpaque: d.COpaque, Name: d.Name, Vis: vis, Module: m, Attrs: attrs[d], Protocols: map[string]*ir.Func{}}
-			if d.RustPath != "" {
-				if prior := rustTypes[d.RustPath]; prior != nil {
-					if prior.RustPublic == "" && d.RustPublic != "" {
-						prior.RustPublic = d.RustPublic
-					}
-					c.structs[d.Name], declarations[file][d.Name] = prior, prior
-					continue
-				}
-				st.RustPath, st.RustPublic = d.RustPath, d.RustPublic
-				rustTypes[d.RustPath] = st
-			}
-			st.TypeParams = c.makeTypeParams(d.TypeParams)
-			c.typeParams = nil
-			c.structs[d.Name] = st
-			if file == preludeFile {
-				library.structs[d.Name] = st
-			}
-			declarations[file][d.Name] = st
-			structDecls[st] = d
-			m.Structs = append(m.Structs, st)
-			prog.Structs = append(prog.Structs, st)
-			c.substructHeaders(st, d, prog, structDecls)
-		}
-		c.enumHeaders(file, prog)
-		for _, en := range m.Enums {
-			declarations[file][en.Name] = en
-		}
-
-		for _, d := range file.Constants {
-			_, primitive := ir.Lookup(d.Name)
-			if primitive || prelude[d.Name] || d.Name == "this" || declarations[file][d.Name] != nil {
-				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
-				continue
-			}
-			vis := visibility(d.Vis, "loc")
-			if vis == "prv" {
-				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
-			}
-			v := &ir.Constant{Name: d.Name, Module: m, Vis: vis, T: ir.Invalid}
-			c.constants[d.Name], declarations[file][d.Name] = v, v
-			constantDecls[v] = &constantInfo{owner: c, syntax: d}
-		}
-		for _, d := range file.Globals {
-			_, primitive := ir.Lookup(d.Name)
-			if primitive || prelude[d.Name] || d.Name == "this" || declarations[file][d.Name] != nil {
-				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
-				continue
-			}
-			vis := visibility(d.Vis, "loc")
-			if vis == "prv" {
-				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
-			}
-			g := &ir.Global{Module: m, Vis: vis}
-			g.Var = &ir.Var{Name: d.Name, Type: ir.Invalid, Global: g}
-			c.globals[d.Name] = &varInfo{v: g.Var, pos: d.Pos}
-			declarations[file][d.Name] = g
-			m.Globals = append(m.Globals, g)
-		}
-		for _, d := range file.Funcs {
-			if d.Receiver != "" {
-				continue
-			}
-			if c.aliases[d.Name] != nil {
-				c.errf(d.Pos, "%s ya está reservado; usa otro nombre", d.Name)
-				continue
-			}
-			_, primitive := ir.Lookup(d.Name)
-			if primitive || prelude[d.Name] || d.Name == "this" || declarations[file][d.Name] != nil {
-				c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
-				continue
-			}
-			vis := visibility(d.Vis, "loc")
-			if vis == "prv" {
-				c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
-			}
-			fn := &ir.Func{Name: d.Name, Vis: vis, Module: m, Ret: ir.Void, Bridge: d.Bridge}
-			if d.Bridge != nil {
-				fn.Waits = d.Bridge.Waits()
-				fn.Body = &ir.Block{}
-			}
-			fn.TypeParams = c.makeFunctionTypeParams(d)
-			c.typeParams = nil
-			c.funcs[d.Name], c.fpos[d.Name], declarations[file][d.Name], funcDecls[fn] = fn, d.Pos, fn, d
-			m.Funcs = append(m.Funcs, fn)
-			prog.Funcs = append(prog.Funcs, fn)
-		}
-	}
-	for _, file := range files {
-		c := cs[file]
+func (p *programCheck) resolveImports() {
+	for _, file := range p.files {
+		c := p.checkers[file]
 		for _, imp := range file.Imports {
 			standard := imp.Path == timeModule || imp.Path == syncModule || imp.Path == asmModule
 			if strings.HasPrefix(imp.Path, "zr:") && !standard && imp.Target == nil {
@@ -264,7 +169,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 				continue
 			}
 			for _, name := range imp.Names {
-				d := declarations[imp.Target][name.Name]
+				d := p.declarations[imp.Target][name.Name]
 				if imp.Path == timeModule {
 					d = timeExport(name.Name)
 				} else if imp.Path == syncModule && name.Name == "Atomic" {
@@ -272,10 +177,10 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 				} else if imp.Path == syncModule && name.Name == "CancelToken" {
 					d = ir.CancelToken
 				} else if imp.Path == asmModule && name.Name == "Asm" {
-					if asm == nil {
-						asm = newAsmModule()
+					if p.asm == nil {
+						p.asm = newAsmModule()
 					}
-					d = asm.arch
+					d = p.asm.arch
 				}
 				if d == nil {
 					c.errf(imp.Pos, "%s no existe en %s; revisa el nombre importado", name.Name, imp.Path)
@@ -294,7 +199,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 					continue
 				}
 				_, primitive := ir.Lookup(name.Alias)
-				if declarations[file][name.Alias] != nil || c.imports[name.Alias] || primitive || prelude[name.Alias] || name.Alias == "this" {
+				if p.declarations[file][name.Alias] != nil || c.imports[name.Alias] || primitive || prelude[name.Alias] || name.Alias == "this" {
 					c.errf(imp.Pos, "%s ya existe en el módulo; renombra el import con as", name.Alias)
 					continue
 				}
@@ -308,14 +213,14 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 				case *ir.Interface:
 					c.interfaces[name.Alias] = d
 				case *ir.GroupDecl:
-					c.aliases[name.Alias] = aliases[d]
+					c.aliases[name.Alias] = p.aliases[d]
 				case *ir.Struct:
 					c.structs[name.Alias] = d
 					c.importSubstructs(name.Alias, d)
 				case *ir.Enum:
 					c.enums[name.Alias] = d
 					if imp.Path == asmModule {
-						c.asm = asm
+						c.asm = p.asm
 					}
 				case *ir.Func:
 					c.funcs[name.Alias], c.fpos[name.Alias] = d, name.Pos
@@ -328,225 +233,16 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			}
 		}
 	}
-	// Una interfaz de Extern puede usarse también como tipo de zerulean. Al
-	// resolver esos usos ordinarios se conserva el trait correspondiente.
-	for _, file := range files {
-		c := cs[file]
-		for _, d := range file.Constants {
-			if _, ts := c.externNew(d.Value); len(ts) == 1 {
-				if i := c.interfaces[ts[0].Name]; i != nil {
-					i.ExternOnly = true
-				}
-			}
-		}
-	}
-	for _, file := range files {
-		cs[file].resolveBounds()
-	}
-	for _, file := range files {
-		c := cs[file]
+}
 
-		for _, i := range c.module.Interfaces {
-			if d := interfaceDecls[i]; d != nil {
-				c.typeParams = map[string]*ir.TypeParam{}
-				for _, p := range i.TypeParams {
-					c.typeParams[p.Name] = p
-				}
-				c.interfaceSignatures(i, d)
-				c.typeParams = nil
-			}
-		}
-		for _, st := range c.module.Structs {
-			c.typeParams = map[string]*ir.TypeParam{}
-			for _, p := range st.TypeParams {
-				c.typeParams[p.Name] = p
-			}
-			for _, te := range structDecls[st].Interfaces {
-				if i, ok := c.resolveType(te).(*ir.Interface); ok {
-					st.Interfaces = append(st.Interfaces, i)
-				} else {
-					c.errf(te.Pos, "%s no es una interface", te.Name)
-				}
-			}
-
-			if ir.IsSystemMem(st) || ir.IsArenaMem(st) {
-				c.nativeMemoryMethods(st)
-			}
-			for _, d := range structDecls[st].Fields {
-				if st.FieldByName(d.Name) != nil {
-					c.errf(d.Pos, "campo %s repetido en %s", d.Name, st.Name)
-					continue
-				}
-				t := c.resolveType(d.Type)
-				if containsActive(t) {
-					c.errf(d.Pos, "ActiveLock y LockOptions no se guardan en campos")
-				}
-				if containsKeys(t) {
-					c.errf(d.Pos, "las llaves de lock no se guardan en campos; pásalas como parámetro")
-				}
-				if containsToken(t) {
-					c.errf(d.Pos, "el token de lock no se guarda en campos; pásalo como parámetro")
-				}
-				if containsStoredGroup(t) {
-					c.errf(d.Pos, "un space no se guarda en campos; usa un struct")
-					t = ir.Invalid
-				}
-				if d.Optional {
-					t = ir.OptionalOf(t)
-				}
-				st.Fields = append(st.Fields, &ir.Field{Name: d.Name, Type: t, Fixed: d.Fixed, Optional: d.Optional, Vis: visibility(d.Vis, "loc")})
-			}
-		}
-		c.typeParams = nil
-		for _, d := range file.Funcs {
-			if d.Receiver == "" {
-				continue
-			}
-			c.typeParams = map[string]*ir.TypeParam{}
-			receiverParams := c.makeTypeParams(d.ReceiverParams)
-			owner := c.ownerType(d.Receiver)
-			if owner == nil {
-				c.errf(d.Pos, "tipo desconocido %s", d.Receiver)
-				continue
-			}
-			c.useAsmEnum(owner)
-			target, receiverParams, conditional := c.receiverTarget(d, owner, receiverParams)
-			if target == ir.Invalid {
-				continue
-			}
-			extension := true
-			fallback := "loc"
-			if decl, ok := owner.(ir.Declaration); ok {
-				extension = decl.DeclModule() != c.module
-			}
-			if d.Bridge != nil {
-				extension = false
-			}
-			if owner.Kind() == ir.KInterface {
-				extension = true
-			}
-			if (extension || conditional) && (d.Associated || d.Protocol) {
-				c.errf(d.Pos, "una extensión no declara métodos asociados ni protocolos")
-				continue
-			}
-			if extension {
-				fallback = "itn"
-			}
-			table := methods
-			key := owner
-			if extension {
-				table = c.extensions
-				key = target
-			}
-			if en, ok := owner.(*ir.Enum); ok {
-				if d.Associated && (d.Name == "values" || d.Name == "fromKey" || d.Name == "fromValue") {
-					c.errf(d.Pos, "%s:%s ya está reservado por el enum; usa otro nombre", en.Name, d.Name)
-					continue
-				}
-				if d.ReceiverMark == "*" {
-					c.errf(d.Pos, "los casos de %s se copian; quita la marca del receptor", en.Name)
-				}
-			}
-			if table[key] == nil {
-				table[key] = map[string]*ir.Func{}
-			}
-			if ir.IsError(owner) && methods[owner][d.Name] != nil {
-				c.errf(d.Pos, "%s ya existe en %s", d.Name, d.Receiver)
-				continue
-			}
-			name := d.Name
-			if name == "[[]]" && d.ReceiverMark == "&" {
-				name = mutableIndex
-			}
-			if table[key][name] != nil {
-				if d.Bridge != nil && table[key][name].Bridge != nil {
-					continue
-				}
-				c.errf(d.Pos, "%s ya existe en %s", d.Name, d.Receiver)
-				continue
-			}
-			fn := &ir.Func{ReceiverParams: receiverParams, Name: d.Name, Owner: target, Associated: d.Associated, Vis: visibility(d.Vis, fallback), Module: c.module, Ret: ir.Void, Extension: extension, ConditionalReceiver: conditional, Protocol: d.Protocol}
-			fn.Bridge = d.Bridge
-			if d.Bridge != nil {
-				fn.Waits = d.Bridge.Waits()
-				fn.Body = &ir.Block{}
-			}
-			c.typeParams = c.functionTypes(fn)
-			fn.TypeParams = c.makeFunctionTypeParams(d)
-			if !d.Associated {
-				fn.Receiver = &ir.Var{Name: "this", Type: selfType(target), Param: true, Mode: d.ReceiverMark}
-			}
-			table[key][name], funcDecls[fn] = fn, d
-			if d.Protocol {
-				if en, ok := owner.(*ir.Enum); ok {
-					switch d.Name {
-					case "[dispose]":
-						en.Disposable = true
-					case "[clone]":
-						en.CloneMethod = fn
-					}
-				}
-				if st, ok := owner.(*ir.Struct); ok {
-					st.Protocols[name] = fn
-				}
-			}
-			c.module.Funcs = append(c.module.Funcs, fn)
-			prog.Funcs = append(prog.Funcs, fn)
-		}
-	}
-	// The enum methods can change whether a field is copyable.
-	for _, st := range prog.Structs {
-		st.Small = !ir.IsHandleType(st) && !ir.IsArenaMem(st) && st.RustPath == "" && st.Protocols["[dispose]"] == nil && ir.CloneProtocol(st) == nil
-		st.CopyGeneric = st.Small && len(st.TypeParams) > 0
-		for _, f := range st.Fields {
-			st.Small = st.Small && smallField(f.Type)
-			st.CopyGeneric = st.CopyGeneric && genericCopyField(f.Type)
-		}
-	}
-	for _, file := range files {
-		cs[file].resolveBounds()
-	}
-	for _, fn := range prog.Funcs {
-		if fn.ConditionalReceiver {
-			inheritReceiverBounds(fn)
-		}
-	}
-	for _, file := range files {
-		c := cs[file]
-		for _, st := range c.module.Structs {
-			c.validateStructLayout(st, structDecls[st].Pos)
-		}
-	}
-
-	for _, file := range files {
-		c := cs[file]
-		for _, fn := range c.module.Funcs {
-			c.fn = fn
-			c.typeParams = c.functionTypes(fn)
-			d := funcDecls[fn]
-			if d.Ret != nil {
-				fn.Ret = c.resolveReturnType(fn, d.Ret)
-			}
-			c.signature(fn, d)
-			if elem := ir.NextElement(fn); elem != nil {
-				if st, ok := fn.Owner.(*ir.Struct); ok {
-					st.IteratorElem = elem
-				}
-			}
-			if fn.Protocol {
-				c.protocolSignature(fn, d.Pos)
-			}
-		}
-		c.fn = nil
-		c.typeParams = nil
-	}
-	for _, file := range files {
-		c := cs[file]
+func (p *programCheck) importExtensions() {
+	for _, file := range p.files {
+		c := p.checkers[file]
 		for _, imp := range file.Imports {
 			if !imp.Extend || imp.Target == nil {
 				continue
 			}
-			target := cs[imp.Target]
+			target := p.checkers[imp.Target]
 			for _, n := range imp.Names {
 				found := false
 				for owner, ms := range target.extensions {
@@ -571,7 +267,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 					if st, ok := owner.(*ir.Struct); ok && st.Base != nil {
 						base = st.Base
 					}
-					if builtinReceiverMethod(owner, n.Alias) || methods[base][n.Alias] != nil || c.extensions[owner][n.Alias] != nil {
+					if builtinReceiverMethod(owner, n.Alias) || p.methods[base][n.Alias] != nil || c.extensions[owner][n.Alias] != nil {
 						c.errf(n.Pos, "la extensión %s choca con otro método; renómbrala con as", n.Alias)
 						continue
 					}
@@ -590,355 +286,6 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			}
 		}
 	}
-
-	for _, file := range files {
-		c := cs[file]
-		for _, fn := range c.module.Funcs {
-			if fn.Name != "[iterator]" {
-				continue
-			}
-			fn.IteratorNext = c.method(fn.Ret, "next", false)
-			if c.iterElement(fn.Ret, false) == nil {
-				c.errf(funcDecls[fn].Pos, "[iterator] debe devolver un Iterator<T>; agrega %s al tipo devuelto", iteratorNextSignature)
-			}
-		}
-	}
-	ir.RefreshInstances()
-	for _, file := range files {
-		c := cs[file]
-		c.headers = false
-		for _, p := range c.pending {
-			c.checkConstraints(p.ps, p.args, p.pos)
-		}
-		c.pending = nil
-	}
-
-	for _, file := range files {
-		c := cs[file]
-		for _, d := range file.Types {
-			a := c.aliases[d.Name]
-			if a != nil && a.owner == c {
-				t := c.resolveAlias(a)
-				if t != ir.Invalid && t.Kind() != ir.KGroup && t.Kind() != ir.KUnion && !strings.HasPrefix(file.Path, "c:") {
-					c.errf(d.Pos, "type necesita una forma de space o una unión: type %s = { campos } o A | B", d.Name)
-				}
-			}
-		}
-	}
-	for _, file := range files {
-		c := cs[file]
-		for _, st := range c.module.Structs {
-			for _, i := range st.Interfaces {
-				c.conforms(st, i, structDecls[st].Pos, true)
-			}
-		}
-	}
-	for _, file := range files {
-		cs[file].enumDecls(file, prog)
-	}
-	for _, file := range files {
-		c := cs[file]
-		for _, d := range file.Types {
-			a := c.aliases[d.Name]
-			if a == nil || a.owner != c {
-				continue
-			}
-			te, owner := c.groupSource(d.Type)
-			g, ok := a.decl.Shape.(*ir.Group)
-			if te != nil && ok {
-				for i, f := range te.Fields {
-					if f.Default != nil {
-						x := c.defaultFrom(owner, nil, f.Default, g.Types[i])
-						c.assignable(x, g.Types[i], f.Default.ExprPos())
-					}
-				}
-			}
-		}
-	}
-	// Una firma importada debe poder nombrar sus tipos desde el archivo que la usa.
-	for _, file := range files {
-		c := cs[file]
-		for _, imp := range file.Imports {
-			if imp.Target == nil || imp.Extend {
-				continue
-			}
-			for _, n := range imp.Names {
-				if shape, ok := declarations[imp.Target][n.Name].(*ir.GroupDecl); ok && c.aliases[n.Alias] != nil {
-					c.typeVisible(shape.Shape, imp.Pos)
-				}
-				if fn, ok := declarations[imp.Target][n.Name].(*ir.Func); ok && c.funcs[n.Alias] == fn {
-					c.signatureVisible(fn, imp.Pos)
-				}
-			}
-		}
-	}
-
-	// Los campos poseen sus valores: un ciclo no tiene tamaño finito.
-	visiting, done := map[*ir.Struct]bool{}, map[*ir.Struct]bool{}
-	var visit func(*ir.Struct)
-	visit = func(st *ir.Struct) {
-		if done[st] {
-			return
-		}
-		visiting[st] = true
-		for _, f := range st.Fields {
-			for _, child := range layoutStructs(f.Type) {
-				if visiting[child] {
-					for _, c := range cs {
-						if c.module == st.Module {
-							decl := structDecls[st]
-							if decl == nil && st.Base != nil {
-								decl = structDecls[st.Base]
-							}
-							if decl == nil {
-								continue
-							}
-							c.errf(decl.Pos, "%s contiene un ciclo de campos por valor; usa otro tipo", st.Name)
-						}
-					}
-				} else {
-					visit(child)
-				}
-			}
-		}
-		visiting[st], done[st] = false, true
-	}
-	for _, st := range prog.Structs {
-		visit(st)
-	}
-	entry := cs[files[0]]
-	for _, c := range cs {
-		c.entry = entry.funcs["main"]
-	}
-	if main := entry.funcs["main"]; main == nil || main.Module != entry.module {
-		entry.errf(syntax.Pos{Line: 1, Col: 1}, "falta main(): el programa arranca ahí")
-	} else if d := funcDecls[main]; len(d.Params) > 0 || d.Ret != nil || len(d.TypeParams) > 0 {
-		entry.errf(d.Pos, "main() no recibe parámetros ni tipos ni devuelve nada")
-	} else if main.UnsafeLevel != ir.UnsafeNone {
-		entry.errf(funcDecls[main].Pos, "main() no se marca unsafe: el programa arranca ahí")
-	}
-	for _, file := range files {
-		for _, d := range file.Constants {
-			cs[file].bindExtern(d, prog, interfaceDecls)
-		}
-	}
-	for _, file := range files {
-		c := cs[file]
-		for _, d := range file.Constants {
-			if constant := c.constants[d.Name]; constant != nil {
-				c.resolveConstant(constant)
-			}
-		}
-		for _, d := range file.Globals {
-			if g := c.globals[d.Name]; g != nil && g.v.Global.Value == nil {
-				c.resolveGlobal(g.v.Global, d)
-			}
-		}
-	}
-	for _, file := range files {
-		c := cs[file]
-		for _, info := range c.globals {
-			if info.v.Global.Module != c.module {
-				c.typeVisible(info.v.Type, info.pos)
-			}
-		}
-	}
-	lists := []*ir.TypeList{integer}
-	for _, union := range unionTypes {
-		if union.TypeList != nil {
-			lists = append(lists, union.TypeList)
-		}
-	}
-	var cleanupWaits map[*ir.Func]bool
-	var blockingWaits func(any) bool
-	headerErrs := map[*checker][]syntax.Error{}
-	headerUnsafeUses := maps.Clone(unsafeUses)
-	for _, file := range files {
-		c := cs[file]
-		headerErrs[c] = append([]syntax.Error(nil), c.errs...)
-	}
-	for {
-		clear(unsafeUses)
-		maps.Copy(unsafeUses, headerUnsafeUses)
-		previousUses, previousViews, previousTransfers := len(paramUses), len(viewCopies), len(taskTypeParams)
-		changed := false
-		for _, file := range files {
-			c := cs[file]
-			c.errs = append([]syntax.Error(nil), headerErrs[c]...)
-			c.concreteChanged = false
-			c.taskEffectsChanged = false
-			c.taskPositions = map[ir.Expr]syntax.Pos{}
-			c.autoCleanups = map[cleanupSite]bool{}
-			for _, fn := range c.module.Funcs {
-				if fn.Bridge != nil {
-					continue
-				}
-				c.funcBody(fn, funcDecls[fn])
-				if !fn.ValueOrError && valueOrError(fn) {
-					fn.ValueOrError = true
-					changed = true
-				}
-			}
-			if c.concreteChanged || c.taskEffectsChanged {
-				changed = true
-			}
-		}
-		for i := 0; i < len(references.helpers); i++ {
-			helper := references.helpers[i]
-			inner := *helper.owner
-			inner.errs = nil
-			inner.concreteTypes = helper.types
-			inner.concreteChanged = false
-			inner.taskEffectsChanged = false
-			inner.funcBody(helper.fn, helper.decl)
-			for _, diagnostic := range inner.errs {
-				duplicate := false
-				for _, prior := range helper.owner.errs {
-					duplicate = duplicate || prior == diagnostic
-				}
-				if !duplicate {
-					helper.owner.errs = append(helper.owner.errs, diagnostic)
-				}
-			}
-			if !helper.fn.ValueOrError && valueOrError(helper.fn) {
-				helper.fn.ValueOrError = true
-				changed = true
-			}
-			changed = changed || inner.concreteChanged || inner.taskEffectsChanged
-			for task, pos := range inner.taskPositions {
-				helper.owner.taskPositions[task] = pos
-			}
-		}
-		if !changed && len(paramUses) == previousUses && len(viewCopies) == previousViews && len(taskTypeParams) == previousTransfers {
-			snapshot := *prog
-			cleanupWaits, blockingWaits = inferProtocolWaits(&snapshot, references, lists)
-			if uses.update(cleanupWaits) {
-				// La próxima pasada vuelve a decidir qué adquisiciones suspenden
-				// después de estabilizar las esperas externas.
-				for _, f := range snapshot.Funcs {
-					f.LockWait = false
-				}
-				continue
-			}
-			*prog = snapshot
-			break
-		}
-	}
-	for _, helper := range references.helpers {
-		helper.owner.module.Funcs = append(helper.owner.module.Funcs, helper.fn)
-		funcDecls[helper.fn] = helper.decl
-	}
-	uses.check(references, cleanupWaits)
-	// Once return origins stabilize, report copies made by the concrete
-	// interface adapters at the method that requires them.
-	for _, iface := range prog.Interfaces {
-		reported := map[*ir.Func]bool{}
-		for _, owner := range iface.Implementors {
-			for i, method := range iface.MethodSets[owner] {
-				want := iface.Methods[i].ReturnBorrow
-				origin := methodOrigin(method)
-				// Conformance may have cached a specialized method before its
-				// body had a stable set of return origins.
-				method.ReturnBorrow = origin.ReturnBorrow
-				if method.ReturnBorrow.ForSignature(want) != method.ReturnBorrow && !reported[origin] {
-					reported[origin] = true
-					if d := funcDecls[origin]; d != nil {
-						references.owners[origin.Module].interfaceCloneError(origin, want, iface.Name)
-					}
-				}
-			}
-		}
-	}
-	finishTypeListMethods(lists, references)
-	cleanups := cleanupBindings(prog)
-	cleanupEffects := map[*ir.Block][]cleanupSite{}
-	for _, file := range files {
-		cs[file].checkAutomaticCleanups(cleanups, cleanupWaits, cleanupEffects)
-	}
-	var threadSources *threadBoundSources
-	for _, file := range files {
-		c := cs[file]
-		if len(c.taskPositions) > 0 {
-			if threadSources == nil {
-				threadSources = newThreadBoundSources(prog, methods)
-				threadSources.cleanups = cleanupEffects
-				threadSources.cleanupTypes = cleanups
-			}
-			for _, fn := range c.module.Funcs {
-				c.checkThreadBoundValues(threadSources, fn)
-			}
-		}
-		c.taskWarnings(c.module.Funcs)
-	}
-	if threadSources != nil && slices.ContainsFunc(prog.Modules, func(m *ir.Module) bool { return len(m.Globals) > 0 }) {
-		shared := threadSources.sharedGlobals(prog)
-		for _, file := range files {
-			cs[file].checkGlobals(shared)
-		}
-	}
-	for _, file := range files {
-		cs[file].checkLockWaits(blockingWaits)
-	}
-	for _, file := range files {
-		c := cs[file]
-		for _, fn := range c.module.Funcs {
-			if fn.Bridge != nil {
-				continue
-			}
-			if fn.Name == "[dispose]" {
-				_, receipt := fn.Ret.(*ir.Async)
-				fn.ExplicitCleanupOnly = receipt || cleanupWaits[fn]
-			} else if fn.Waits && fn.Name == "[lock]" {
-				c.errf(funcDecls[fn].Pos, "[lock] no puede esperar mientras toma el permiso; espera antes de llamar a lock")
-			}
-			ir.Walk(fn.Body, func(node any) bool {
-				switch value := node.(type) {
-				case *ir.Task:
-					if value.Direct != nil && value.Direct.MemoryBorrow != nil {
-						c.errf(c.taskPositions[value], "la tarea no puede devolver un dueño que presta su memoria")
-					}
-					if value.Direct != nil && value.Direct.CursorBorrow != nil {
-						c.errf(c.taskPositions[value], "la tarea no puede devolver un iterador con un préstamo de sus argumentos; recórrelo dentro de la tarea")
-					}
-				case *ir.TaskUntil:
-					c.untilWaits(value.Condition, c.taskPositions[value], blockingWaits)
-				case *ir.FuncRef:
-					if value.RustCallback && value.Awaitable {
-						for _, p := range value.Func.Params {
-							if p.Mode != "*" && (!ir.IsPrimitive(p.Type) || ir.IsText(p.Type)) {
-								c.errf(syntax.Pos{Line: value.Line, Col: value.Col}, "guardar este callback que espera conservaría un argumento prestado; pásalo directamente por nombre")
-								break
-							}
-						}
-					}
-				}
-				return true
-			})
-		}
-	}
-	errs := unusedUnsafeWarnings(unsafeUses)
-	for _, file := range files {
-		errs = append(errs, cs[file].errs...)
-	}
-	sort.SliceStable(errs, func(i, j int) bool {
-		a, b := errs[i], errs[j]
-		if a.File != b.File {
-			return a.File < b.File
-		}
-		return a.Pos.Line < b.Pos.Line || a.Pos.Line == b.Pos.Line && a.Pos.Col < b.Pos.Col
-	})
-	for _, file := range files {
-		prog.Unions = append(prog.Unions, cs[file].module.Unions...)
-	}
-	if preludeFile != nil && !library.used {
-		// Una coincidencia de nombre (por ejemplo, un campo llamado Box) pudo
-		// activar el preludio. Sus pasadas de inferencia no deben alterar el Rust.
-		return CheckProgram(files[:len(files)-1])
-	}
-	if asm != nil {
-		asm.finish(prog)
-	}
-	return prog, errs
 }
 
 func builtinReceiverMethod(owner ir.Type, name string) bool {

@@ -519,3 +519,29 @@ const textRuntime = `
         }
     }
 `
+
+func (e *emitter) interp(x *ir.Interp, c ctx) string {
+	f, args := e.format(x)
+	code := "format!(" + strings.Join(append([]string{f}, args...), ", ") + ")"
+	if x.Type() == ir.String {
+		return adapt(code, c, true)
+	}
+	return e.valueAdapt(e.textBuild(code, x.Type()), x.Type(), c)
+}
+
+func (e *scanState) scanTextCall(x *ir.StringCall) {
+	e.usesText = true
+	e.usesUTFMut = e.usesUTFMut || x.X.Type() == ir.UTF && utfMutation(x.Name)
+	if textDecodeCall(x.Name) {
+		e.usesTextDecode = true
+		e.usesError = true
+	}
+	e.usesTextUnits = e.usesTextUnits || textUnitCall(x)
+	if x.Name == "pop" {
+		e.usesRuntime = true
+	}
+	e.scanExpr(x.X)
+	for _, a := range x.Args {
+		e.scanExpr(a)
+	}
+}

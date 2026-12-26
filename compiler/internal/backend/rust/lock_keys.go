@@ -129,3 +129,28 @@ func (e *emitter) lockResize(x *ir.ArrayCall, recv, index string) string {
 	}
 	return local + ".__zr_resize(" + recv + ", " + at + ", |" + recv + "| { "
 }
+
+func (e *emitter) poison(x *ir.Poison, c ctx) string {
+	method := "__zr_any_poisoned"
+	if x.Clear {
+		method = "__zr_clear_poison"
+	}
+	if keys, ok := x.X.(*ir.LockKeys); ok {
+		return e.keysExpr(keys, "."+method+"()", x.Type(), c)
+	}
+	return "(" + e.expr(x.X, natural) + ")." + method + "()"
+}
+
+func (e *scanState) scanLockKeys(x *ir.LockKeys) {
+	e.needsZrrt, e.usesHandles = true, true
+	for _, target := range x.Targets {
+		e.scanExpr(target.Expr())
+		e.scanVariable(target.Value)
+		if target.Saved != "" {
+			e.reserved.names[target.Saved] = true
+		}
+		if target.Address != nil {
+			e.usesGlobalLocks = true
+		}
+	}
+}

@@ -133,3 +133,23 @@ func (e *emitter) typeListMethod(signature, implementation *ir.Func, member ir.T
 	}
 	e.line("%s { %s }", e.fnSignature(signature), call)
 }
+
+func (e *scanState) scanTypeParam(t *ir.TypeParam) {
+	e.reserved.names[t.Name] = true
+	for _, b := range t.Constraints {
+		if list := b.List; list != nil && !e.seenLists[list] {
+			e.seenLists[list] = true
+			e.typeLists = append(e.typeLists, list)
+			for _, member := range list.Members {
+				e.scanType(member)
+			}
+		}
+		if ir.IsError(b.Interface) {
+			e.scanType(b.Interface)
+		}
+		if b.Name == "Iterator" || b.Name == "Iterable" {
+			e.usesIterator = true
+			e.scanType(b.Elem)
+		}
+	}
+}

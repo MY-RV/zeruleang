@@ -148,3 +148,13 @@ func needsCheckedVariant(body *ir.Block) bool {
 	})
 	return found
 }
+
+func (e *scanState) scanChecked(x *ir.Checked) {
+	e.usesRuntime = true
+	e.usesChecked = true
+	e.usesError = true
+	prior := e.insideChecked
+	e.insideChecked = true
+	e.scanStmt(x.Body)
+	e.insideChecked = prior
+}

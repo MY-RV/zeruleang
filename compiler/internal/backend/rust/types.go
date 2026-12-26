@@ -345,3 +345,45 @@ func rustCtor(name string) string { return strings.Replace(name, "<", "::<", 1) 
 func (e *emitter) structLiteral(st *ir.Struct, fields string) string {
 	return rustCtor(e.structType(st)) + " { " + fields + " }"
 }
+
+func (e *emitter) structLit(x *ir.StructLit) string {
+	if ir.IsSystemMem(x.Struct) {
+		return "::zrrt::System"
+	}
+	var fields []string
+	for _, f := range x.Fields {
+		fields = append(fields, ident(f.Field.Name)+": "+e.fieldValue(x.Struct, f.Field, e.storedFunction(f.Value, f.Field)))
+	}
+	return e.structLiteral(x.Struct, strings.Join(fields, ", "))
+}
+
+func (e *scanState) scanStruct(t *ir.Struct) {
+	if t.Base != nil {
+		e.usesGenericUTF = e.usesGenericUTF || instantiatedErasedUTF(t.Base.TypeParams, t.Args)
+	}
+	if ir.IsHandleType(t) {
+		e.needsZrrt, e.usesHandles = true, true
+		for _, arg := range t.Args {
+			e.scanType(arg)
+		}
+		return
+	}
+	if ir.IsAtomic(t) {
+		e.usesAtomic, e.needsZrrt = true, true
+	}
+	for _, p := range t.TypeParams {
+		e.scanType(p)
+	}
+	for i, arg := range t.Args {
+		if t.Base != nil && ir.ContainsExclusive(arg) {
+			if e.exclusiveParams == nil {
+				e.exclusiveParams = map[*ir.TypeParam]bool{}
+			}
+			e.exclusiveParams[t.Base.TypeParams[i]] = true
+		}
+		e.scanType(arg)
+	}
+	for _, field := range t.Fields {
+		e.scanType(field.Type)
+	}
+}

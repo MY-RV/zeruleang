@@ -250,3 +250,30 @@ func (e *emitter) lockGlobalPlace(x ir.Expr) string {
 	}
 	return e.readPlace(x)
 }
+
+func (e *scanState) scanLock(x *ir.Lock) {
+	e.scanVariable(x.Key)
+	e.scanVariable(x.Active)
+	if u := x.Options.Until; u != nil {
+		e.scanExpr(u.Timeout)
+		e.scanExpr(u.Cancel)
+		e.scanExpr(u.Condition)
+	}
+	e.scanExpr(x.Options.Immediate)
+	e.scanExpr(x.Options.PoisonedError)
+	e.scanExpr(x.Options.Token)
+	if x.Token != nil {
+		e.scanVariable(x.Token)
+	}
+	for _, target := range x.Targets {
+		e.scanExpr(target.Expr())
+		if target.Value != nil {
+			e.scanVariable(target.Value)
+		}
+		if target.Address != nil {
+			e.usesGlobalLocks = true
+		}
+	}
+	e.needsZrrt, e.usesHandles = true, true
+	e.scanStmt(x.Body)
+}

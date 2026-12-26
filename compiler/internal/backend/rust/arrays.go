@@ -461,3 +461,31 @@ func (e *emitter) sortArray(array string, order *ir.Func) string {
 	cmp := "::std::cmp::Ordering::"
 	return array + ".sort_by(|" + a + ", " + b + "| if " + less(a, b) + " { " + cmp + "Less } else if " + less(b, a) + " { " + cmp + "Greater } else { " + cmp + "Equal }); "
 }
+
+func (e *emitter) arrayLit(x *ir.ArrayLit, c ctx) string {
+	var elems []string
+	for _, el := range x.Elems {
+		elems = append(elems, e.expr(el, owned))
+	}
+	literal := "[" + strings.Join(elems, ", ") + "]"
+	if x.T.Len == nil {
+		literal = "vec!" + literal
+	}
+	return arrayAdapt(literal, c)
+}
+
+func (e *scanState) scanArrayCall(x *ir.ArrayCall) {
+	e.scanType(x.T)
+	e.scanExpr(x.X)
+	switch x.Name {
+	case "pushAt", "pop", "popStart", "popAt", "swap":
+		e.usesRuntime = true
+	case "copyFrom":
+		if !ir.IsFixedArray(x.Args[0].Type()) {
+			e.usesRuntime = true
+		}
+	}
+	for _, arg := range x.Args {
+		e.scanExpr(arg)
+	}
+}

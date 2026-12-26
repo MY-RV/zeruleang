@@ -795,3 +795,53 @@ func optionalReturnFlattens(f *ir.Func) bool {
 	}
 	return false
 }
+
+func (e *emitter) taskJoin(x *ir.TaskJoin, c ctx) string {
+	if x.SharedResult != nil {
+		return e.sharedTaskJoin(x, c)
+	}
+	if x.Interruptible() {
+		return e.interruptibleTaskJoin(x, c)
+	}
+	method := "wait"
+	mode := owned
+	if x.Repeat {
+		method, mode = "wait_copy", natural
+	} else if x.Borrowed {
+		method, mode = "wait_borrowed", view
+	}
+	code := "(" + e.expr(x.X, mode) + ")." + method + "().await"
+	return e.valueAdapt(code, x.Type(), c)
+}
+
+func (e *emitter) taskCombine(x *ir.TaskCombine) string {
+	elem := x.X.Type().(*ir.Array).Elem.(*ir.Async).Elem
+	extract := "::std::option::Option::take"
+	if ir.RepeatableTaskResult(elem) {
+		extract = "|value| *value"
+	}
+	name := x.Name
+	if e.usesFibers && x.ThreadBound {
+		name = "local_" + name
+	}
+	return "crate::zr_rt::" + name + "(" + e.expr(x.X, owned) + ", " + extract + ")"
+}
+
+func (e *scanState) scanTask(x *ir.Task) {
+	e.usesAsyncTasks = e.usesAsyncTasks || !x.Thread
+	e.usesFibers = e.usesFibers || x.Fiber
+	for _, v := range x.Captures {
+		e.scanVariable(v)
+	}
+	e.nestedBody(x.Body)
+}
+
+func (e *scanState) scanTaskJoin(x *ir.TaskJoin) {
+	e.usesSharedTasks = e.usesSharedTasks || x.SharedResult != nil
+	e.borrowedTaskWait = e.borrowedTaskWait || x.Borrowed && !x.Repeat && !x.Interruptible()
+	e.usesTimedWait = e.usesTimedWait || x.Timeout != nil
+	e.usesCancelWait = e.usesCancelWait || x.Cancel != nil
+	e.scanExpr(x.Timeout)
+	e.scanExpr(x.Cancel)
+	e.scanExpr(x.X)
+}

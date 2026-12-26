@@ -107,3 +107,25 @@ func (e *emitter) enterManual(r *ir.ManualRegion, s ir.Stmt) func() {
 		}
 	}
 }
+
+func (e *emitter) activeField(x *ir.ActiveField, c ctx) string {
+	recv := e.readPlace(x.X)
+	if x.Name == "release" {
+		recv = e.place(x.X)
+	}
+	return e.valueAdapt("("+recv+").__zr_"+x.Name+"()", x.Type(), c)
+}
+
+func (e *scanState) scanManualLock(x *ir.ManualLock) {
+	e.needsZrrt, e.usesHandles, e.usesError = true, true, true
+	e.scanExpr(x.Keys)
+	e.scanExpr(x.Options.Forward)
+	e.scanExpr(x.Options.Token)
+	e.scanExpr(x.Options.Immediate)
+	e.scanExpr(x.Options.PoisonedError)
+	if u := x.Options.Until; u != nil {
+		e.scanExpr(u.Timeout)
+		e.scanExpr(u.Cancel)
+		e.scanExpr(u.Condition)
+	}
+}

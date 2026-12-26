@@ -109,3 +109,14 @@ func (e *emitter) variadicInput(binding *ir.VariadicInput) string {
 	}
 	return "let " + e.varName(binding.Var) + ": " + t + " = " + e.argument(binding.Value, binding.Param) + ";"
 }
+
+func (e *scanState) scanVariadicArgs(x *ir.VariadicArgs) {
+	for _, binding := range x.Prepare {
+		e.scanVariable(binding.Var)
+		e.scanExpr(binding.Value)
+	}
+	e.scanType(x.T)
+	for _, elem := range x.Elems {
+		e.scanExpr(elem)
+	}
+}

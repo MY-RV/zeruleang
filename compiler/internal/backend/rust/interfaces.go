@@ -335,3 +335,38 @@ func (e *emitter) interfaceBox(i *ir.Interface) {
 	e.ind--
 	e.line("}")
 }
+
+func (e *emitter) interfaceValue(x *ir.InterfaceValue, c ctx) string {
+	if x.Interface == ir.UTF {
+		if c == view {
+			return e.utfView(x)
+		}
+		return e.utfOwned(x.X)
+	}
+	code := "::std::boxed::Box::new(" + e.expr(x.X, owned) + ")"
+	if ir.IsError(x.Interface) {
+		return e.valueAdapt("("+code+" as "+e.errorName()+")", x.Type(), c)
+	}
+	return code
+}
+
+func (e *scanState) scanInterface(t *ir.Interface) {
+	e.reserved.names[t.Name] = true
+	if t.Base != nil {
+		e.usesGenericUTF = e.usesGenericUTF || instantiatedErasedUTF(t.Base.TypeParams, t.Args)
+		e.scanType(t.Base)
+	}
+	for _, a := range t.Args {
+		e.scanType(a)
+	}
+	for _, p := range t.TypeParams {
+		e.scanType(p)
+	}
+	for _, f := range t.Methods {
+		e.reserved.names[f.Name] = true
+		e.scanType(f.Ret)
+		for _, p := range f.Params {
+			e.scanType(p.Type)
+		}
+	}
+}

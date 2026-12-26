@@ -231,3 +231,256 @@ func (e *emitter) indexedAssign(place ir.Expr, op string, value ir.Expr) {
 	e.ind--
 	e.line("}")
 }
+
+func (e *emitter) index(x *ir.Index, c ctx) string {
+	if code, ok := e.enumTablePlace(x); ok {
+		return e.enumTableRead(code, x.Type(), c)
+	}
+	if v, ok := x.X.(*ir.VarRef); ok && ir.BorrowedVariadic(v.Var) {
+		code := e.varName(v.Var) + "[(" + e.expr(x.At, natural) + ") as usize]"
+		if c == owned {
+			return e.variadicOwnedElement(code, x.Type())
+		}
+		return code
+	}
+	if ir.IsText(x.X.Type()) {
+		return e.textUnitAt(e.textView(x.X), "("+e.expr(x.At, natural)+") as usize", x.X.Type())
+	}
+	if x.X.Type() == ir.TextRunes {
+		return "(" + e.expr(x.X, natural) + ").clone().nth((" + e.expr(x.At, natural) + ") as usize).expect(\"index out of bounds\")"
+	}
+	code := e.readPlace(x)
+	if x.Type().Kind() == ir.KFunction {
+		return code
+	}
+	if x.Type() == ir.String {
+		if c == owned {
+			return "(" + code + ").clone()"
+		}
+		return "(" + code + ").as_str()"
+	}
+	if x.Type().Kind() == ir.KStruct {
+		if c == owned && !ir.IsCopy(x.Type()) {
+			return "(" + code + ").clone()"
+		}
+		return code
+	}
+	if x.Type().Kind() == ir.KArray {
+		if c == owned {
+			return "(" + code + ").clone()"
+		}
+		return "&(" + code + ")"
+	}
+	if ir.IsOwned(x.Type()) {
+		if c == owned {
+			return "(" + code + ").clone()"
+		}
+		if c == view {
+			return "&(" + code + ")"
+		}
+	}
+	return code
+}
+
+func (e *emitter) varRef(x *ir.VarRef, c ctx) string {
+	if x.Var.OptionalReadView {
+		return e.varName(x.Var)
+	}
+	if x.Var.OptionalMutableView {
+		return e.optionalLoanValue(x, c)
+	}
+	if g := x.Var.Global; g != nil && ir.IsCopy(x.Type()) && ir.IsPrimitive(x.Type()) {
+		return e.qualified(g) + ".__zr_copy()"
+	}
+	if x.Var.ViewElement {
+		code := e.varName(x.Var)
+		if c == owned {
+			if x.Type() == ir.Utf16 || x.Type() == ir.Utf32 {
+				return e.textOwned(code, x.Type())
+			}
+			return e.variadicOwnedElement(code, x.Type())
+		}
+		return code
+	}
+	if x.Var.Variadic {
+		if c == owned && ir.BorrowedVariadic(x.Var) {
+			return e.variadicOwned(x.Var)
+		}
+		if c == owned {
+			return e.varName(x.Var) + ".to_vec()"
+		}
+		return e.varName(x.Var)
+	}
+	if n := e.storageNames[x.Var]; n != "" && e.captureNames[x.Var] == "" && c == owned && !x.Var.IsView && !ir.IsCopy(x.Type()) {
+		if e.immutableSlots[x.Var] {
+			return n + ".take().unwrap()"
+		}
+		return n + ".0.take().unwrap()"
+	}
+	if x.Type() == ir.UTF && !x.Var.MixedView && (x.Var.IsView || x.Var.Param && x.Var.Mode == "") {
+		name := e.varName(x.Var)
+		if e.deferOwnedViews[x.Var] {
+			name = "(" + name + ").as_utf()"
+		}
+		if c == owned {
+			return e.textOwned(name, x.Type())
+		}
+		return name
+	}
+	if utfMutableParam(x.Var) && c == owned {
+		return e.textOwned(e.utfView(x), x.Type())
+	}
+	if x.Var.MixedView {
+		return e.mixedView(e.varName(x.Var), x.Type(), c, true)
+	}
+	if x.Type() == ir.Utf16 || x.Type() == ir.Utf32 {
+		name := e.varName(x.Var)
+		if e.deferOwnedViews[x.Var] {
+			code := "&" + name + "[..]"
+			if c == owned {
+				return e.textOwned(code, x.Type())
+			}
+			return code
+		}
+		borrowed := x.Var.IsView || x.Var.Borrowed || x.Var.Param && x.Var.Mode == ""
+		if c == owned && borrowed {
+			return e.textOwned(name, x.Type())
+		}
+		if c == view && !borrowed {
+			return "&" + name + "[..]"
+		}
+		return name
+	}
+	if x.Var.IsView {
+		if ir.IsText(x.Type()) && x.Type() != ir.String {
+			code := e.varName(x.Var)
+			if e.deferOwnedViews[x.Var] {
+				code = e.textSourceMethod("text_slice") + "(&" + code + ", 0, " + e.none + ")"
+			}
+			if c == owned {
+				return e.textOwned(code, x.Type())
+			}
+			return code
+		}
+		n := e.varName(x.Var)
+		if e.deferOwnedViews[x.Var] {
+			n = "(" + n + ").as_str()"
+		}
+		if c == owned {
+			return e.ownView(n, x.Type())
+		}
+		if c == natural && ir.IsCopy(x.Type()) {
+			return "(*" + n + ")"
+		}
+		return n
+	}
+	return e.plainVarRef(x, c)
+}
+
+func (e *emitter) plainVarRef(x *ir.VarRef, c ctx) string {
+	name := e.varName(x.Var)
+	if x.Type().Kind() == ir.KFunction && x.Var.Param && x.Var.Mode == "*" && c == owned && !x.Var.Awaitable && !x.Var.Generic {
+		return "::std::boxed::Box::new(" + name + ")"
+	}
+	if i, ok := x.Var.Type.(*ir.Interface); ok && i != ir.UTF && x.Var.Param && x.Var.Mode != "*" {
+		if c == owned {
+			return name + "." + e.interfaceClone(i) + "()"
+		}
+		return name
+	}
+	borrowed := x.Var.Borrowed || x.Var.Param && x.Var.Mode != "*"
+	if x.Var.Type.Kind() == ir.KArray {
+		if borrowed {
+			if c == owned {
+				if ir.IsFixedArray(x.Type()) {
+					return name + ".clone()"
+				}
+				return name + ".to_vec()"
+			}
+			return name
+		}
+		return arrayAdapt(name, c)
+	}
+	if x.Var == e.receiver && x.Var.Mode != "*" && ir.IsCopy(x.Type()) && x.Type().Kind() != ir.KStruct && x.Type().Kind() != ir.KEnum {
+		return "(*self)"
+	}
+	if x.Var.Type.Kind() == ir.KStruct {
+		if c == owned && borrowed {
+			return "(*" + name + ").clone()"
+		}
+		return name
+	}
+	if x.Var.Type != ir.String {
+		if ir.IsOwned(x.Var.Type) {
+			if c == owned && borrowed {
+				return "(*" + name + ").clone()"
+			}
+			if c == view && !borrowed {
+				return "&" + name
+			}
+			return name
+		}
+		if x.Var.Borrowed || x.Var.Param && x.Var.Mode == "&" {
+			return "(*" + name + ")"
+		}
+		return name
+	}
+	if x.Var.Borrowed || x.Var.Param && x.Var.Mode == "" {
+		if c == owned {
+			return name + ".to_string()"
+		}
+		if x.Var.Borrowed {
+			return name + ".as_str()"
+		}
+		return name
+	}
+	if x.Var.Param && x.Var.Mode == "&" {
+		if c == owned {
+			return "(*" + name + ").clone()"
+		}
+		return name + ".as_str()"
+	}
+	switch c {
+	case view:
+		return "&" + name
+	case asStr:
+		return name + ".as_str()"
+	}
+	return name
+}
+
+func (e *emitter) fieldRef(x *ir.FieldRef, c ctx) string {
+	if x.Take && e.movableField(x.X.Type(), x.Field) {
+		slot := e.place(x.X) + "." + ident(x.Field.Name)
+		return e.valueAdapt(slot+".take().unwrap()", x.Type(), c)
+	}
+	if code, ok := e.enumTablePlace(x); ok {
+		return e.enumTableRead(code, x.Type(), c)
+	}
+	base := e.postfixBase(x.X)
+	code := e.fieldPlace(base, x.X.Type(), x.Field, false)
+	if x.Type() == ir.String {
+		return adapt(code, c, true)
+	}
+	if x.Type().Kind() == ir.KArray {
+		return arrayAdapt(code, c)
+	}
+	if ir.IsOwned(x.Type()) && x.Type().Kind() != ir.KStruct && c == view {
+		return "&(" + code + ")"
+	}
+	return code
+}
+
+func (e *scanState) scanFieldRef(x *ir.FieldRef) {
+	if x.Take {
+		e.takenFields = append(e.takenFields, x)
+	}
+	if x.NeedsSlot {
+		st := structBase(x.X.Type().(*ir.Struct))
+		if e.movableFields[st] == nil {
+			e.movableFields[st] = map[string]bool{}
+		}
+		e.movableFields[st][x.Field.Name] = true
+	}
+	e.scanExpr(x.X)
+}

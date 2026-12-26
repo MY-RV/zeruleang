@@ -104,3 +104,27 @@ func (e *emitter) stringableSupport() {
 		e.line("}")
 	}
 }
+
+func (e *emitter) stringifyExpr(x *ir.Stringify, c ctx) string {
+	if e.formatGenerics && stringableMethod(x.Method) {
+		return adapt(e.compositeText(x.X, ir.FuncWaits(x.Method), nil), c, false)
+	}
+	kind := x.Method.Owner.Kind()
+	waits := ir.FuncWaits(x.Method)
+	if !waits && (ir.IsError(x.Method.Owner) || stringableMethod(x.Method) || kind != ir.KInterface && kind != ir.KTypeParam) {
+		return e.printable(x.X)
+	}
+	if optional, ok := x.X.Type().(*ir.Optional); ok {
+		name := e.fresh()
+		v := &ir.Var{Name: name, Type: optional.Elem, Borrowed: true}
+		_, v.Generic = optional.Elem.(*ir.TypeParam)
+		value := e.expr(&ir.Call{Func: x.Method, Receiver: &ir.VarRef{Var: v}}, owned)
+		if waits {
+			code := "match (" + e.expr(x.X, view) + ").as_ref() { " + e.some + "(" + name + ") => " + value + ", " + e.none + " => " + e.stringType + "::from(\"nil\") }"
+			return adapt(code, c, false)
+		}
+		code := "(" + e.expr(x.X, view) + ").as_ref().map(|" + name + "| " + value + ").unwrap_or_else(|| " + e.stringType + "::from(\"nil\"))"
+		return adapt(code, c, true)
+	}
+	return e.expr(&ir.Call{Func: x.Method, Receiver: x.X}, c)
+}

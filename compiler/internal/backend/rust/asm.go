@@ -346,3 +346,13 @@ func asmTemplate(template string, modifiers map[string]string) string {
 	}
 	return code.String()
 }
+
+func (e *scanState) scanAsmExec(x *ir.AsmExec) {
+	if e.asmLexicalTargets == nil {
+		e.asmLexicalTargets = make(map[*ir.AsmExec]asmTargets)
+	}
+	e.asmLexicalTargets[x] |= e.asmScope
+	for _, arg := range x.Inputs {
+		e.scanExpr(arg)
+	}
+}

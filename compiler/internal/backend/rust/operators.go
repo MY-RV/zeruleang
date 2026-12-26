@@ -1,0 +1,144 @@
+package rust
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/my-rv/zeruleang/internal/ir"
+)
+
+func prec(op string) int {
+	switch op {
+	case "*", "/", "%":
+		return 10
+	case "+", "-":
+		return 9
+	case "==", "!=", "<", "<=", ">", ">=":
+		return 4
+	case "&&":
+		return 3
+	case "||":
+		return 2
+	}
+	return 0
+}
+
+func isCmp(op string) bool { return prec(op) == 4 }
+
+// operand emite un hijo de un operador binario de precedencia p, con paréntesis si hace falta.
+func (e *emitter) operand(x ir.Expr, p int, right bool) string {
+	code := e.expr(x, natural)
+	switch x := x.(type) {
+	case *ir.Binary:
+		if x.T == ir.String && x.Op == "+" {
+			return code // format!(…) es atómico
+		}
+		cp := prec(x.Op)
+		if cp < p || (right && cp == p) || (isCmp(x.Op) && p == 4) {
+			return "(" + code + ")"
+		}
+	case *ir.Cond:
+		return "(" + code + ")"
+	}
+	return code
+}
+
+func (e *emitter) binary(x *ir.Binary, c ctx) string {
+	if x.Op == "===" {
+		return e.identity(x)
+	}
+	if x.HandleComparison() {
+		return e.handleComparison(x)
+	}
+	if x.Protocol != nil {
+		return e.protocolBinary(x, c)
+	}
+	if ir.IsTime(x.X.Type()) || ir.IsTime(x.Y.Type()) {
+		return e.timeBinary(x, c)
+	}
+	if tp, ok := x.X.Type().(*ir.TypeParam); ok && tp.Has("Ordered") && isCmp(x.Op) {
+		l, r := e.temp(), e.temp()
+		a, b := l, r
+		if x.Op == ">" || x.Op == "<=" {
+			a, b = b, a
+		}
+		op := x.Op
+		if op == ">" || op == "<=" || op == ">=" {
+			op = "<"
+		}
+		value := a + " " + op + " " + b
+		if x.Op == "<=" || x.Op == ">=" {
+			value = "!(" + value + ")"
+		}
+		return "{ let " + l + " = &" + e.postfixBase(x.X) + "; let " + r + " = &" + e.postfixBase(x.Y) + "; " + value + " }"
+	}
+	if ir.IsText(x.X.Type()) && ir.IsText(x.Y.Type()) {
+		if x.Op == "+" {
+			code := e.textBuild("format!(\"{}{}\", "+e.text8(x.X)+", "+e.text8(x.Y)+")", x.T)
+			return e.valueAdapt(code, x.T, c)
+		}
+		if x.Op == "==" || x.Op == "!=" {
+			if x.X.Type() == ir.String && x.Y.Type() == ir.String {
+				return "(&(" + e.textView(x.X) + ")[..] " + x.Op + " &(" + e.textView(x.Y) + ")[..])"
+			}
+			return "(" + e.text8(x.X) + " " + x.Op + " " + e.text8(x.Y) + ")"
+		}
+	}
+	if x.T == ir.String { // a + b con strings
+		return adapt(fmt.Sprintf("format!(\"{}{}\", %s, %s)", e.expr(x.X, natural), e.expr(x.Y, natural)), c, true)
+	}
+	p := prec(x.Op)
+	if isCmp(x.Op) && x.X.Type() == ir.String && x.Op != "==" && x.Op != "!=" {
+		return fmt.Sprintf("%s %s %s", e.expr(x.X, asStr), x.Op, e.expr(x.Y, asStr))
+	}
+	return e.intBinary(x.T, x.Op, e.operand(x.X, p, false), e.operand(x.Y, p, true))
+}
+
+func (e *emitter) unary(x *ir.Unary) string {
+	inner := e.expr(x.X, natural)
+	if e.checked != "" && x.Op == "-" && ir.IsInt(x.Type()) {
+		return e.checkedInt(x.Type(), "neg", inner)
+	}
+	switch y := x.X.(type) {
+	case *ir.Binary, *ir.Cond, *ir.OptionalTruth:
+		inner = "(" + inner + ")"
+	case *ir.Const:
+		if strings.HasPrefix(y.Text, "-") {
+			inner = "(" + inner + ")"
+		}
+	}
+	return x.Op + inner
+}
+
+func (e *emitter) cond(x *ir.Cond, c ctx) string {
+	bc := natural
+	if ir.IsOwned(x.Type()) || x.Type().Kind() == ir.KStruct {
+		bc = owned
+	}
+	buffer := e.usesBuffers && bufferExpr(x)
+	code := fmt.Sprintf("if %s { %s } else { %s }", e.expr(x.C, natural), e.storageValue(x.A, bc, buffer), e.storageValue(x.B, bc, buffer))
+	if x.Type() == ir.String {
+		if c == view {
+			return "&(" + code + ")"
+		}
+		return adapt(code, c, false)
+	}
+	if x.Type().Kind() == ir.KArray {
+		return arrayAdapt("("+code+")", c)
+	}
+	if ir.IsOwned(x.Type()) && c == view {
+		return "&(" + code + ")"
+	}
+	return code
+}
+
+func (e *scanState) scanBinary(x *ir.Binary) {
+	if ir.IsInt(x.T) && !isCmp(x.Op) {
+		e.usesRuntime = true
+	}
+	if x.T == ir.Time && x.Y.Type() == ir.U128 {
+		e.usesWideTimeInt = true
+	}
+	e.scanExpr(x.X)
+	e.scanExpr(x.Y)
+}

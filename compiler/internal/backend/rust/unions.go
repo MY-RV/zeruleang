@@ -158,3 +158,20 @@ func (e *emitter) unionLookup(x *ir.UnionLookup) string {
 	}
 	return "{ match " + input + " { " + strings.Join(cases, ", ") + " } }"
 }
+
+func (e *emitter) unionTest(x *ir.UnionTest) string {
+	pattern := e.unionPattern(x.X.Type().(*ir.Union), x.Index, x.Value, false, ir.ProjectedViews(x.X))
+	code := "matches!(&(" + e.expr(x.X, natural) + "), " + pattern + ")"
+	if x.Neg {
+		return "!" + code
+	}
+	return code
+}
+
+func (e *emitter) unionValue(x *ir.UnionValue) string {
+	code := e.unionName(x.Union, x.ViewStorage) + "::" + unionCase(x.Index)
+	if x.X != nil {
+		code += "(" + e.expr(x.X, owned) + ")"
+	}
+	return code
+}

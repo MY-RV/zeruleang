@@ -223,3 +223,24 @@ func (c *checker) checkLockWaits(blockingWaits func(any) bool) {
 		})
 	}
 }
+
+func (c *checker) lockBuiltin(e *syntax.Call, f *syntax.Selector, recv ir.Expr, explicit []*syntax.TypeExpr) ir.Expr {
+	if f.Name == "[lock]" {
+		c.errf(f.Pos, "[lock] entrega el permiso al bloque; usa lock o llaves.lock()")
+		return bad
+	}
+	if f.Name == "lock" && recv.Type() == ir.LockType {
+		return c.manualLock(e, recv)
+	}
+	if f.Name == "release" && (recv.Type() == ir.ActiveLock || recv.Type() == ir.OptionalOf(ir.ActiveLock)) {
+		return c.releaseActive(e, recv)
+	}
+	if ir.IsKeyType(recv.Type()) && (f.Name == "anyPoisoned" || f.Name == "clearPoison") {
+		if len(e.Args) != 0 || len(explicit) != 0 {
+			c.errf(f.Pos, "%s() no recibe argumentos ni tipos", f.Name)
+			return bad
+		}
+		return &ir.Poison{X: recv, Clear: f.Name == "clearPoison"}
+	}
+	return nil
+}

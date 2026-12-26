@@ -558,3 +558,75 @@ func (e *emitter) enumCaseCopy(code string, t *ir.Enum) string {
 	}
 	return "(match &(" + code + ") { " + strings.Join(arms, ", ") + " })"
 }
+
+func (e *emitter) enumValues(x *ir.EnumValues, c ctx) string {
+	code := e.declarationName(x.Enum) + "::" + e.helpers(x.Enum).values + "()"
+	if c == owned {
+		if !ir.IsCopy(x.Enum) {
+			return code + ".iter().map(|v| " + e.enumCaseCopy("v", x.Enum) + ").collect::<::std::vec::Vec<_>>()"
+		}
+		return code + ".to_vec()"
+	}
+	return code
+}
+
+func (e *emitter) enumLookup(x *ir.EnumLookup) string {
+	if data, ok := x.X.(*ir.EnumData); ok && !x.Key && data.X.Type() == x.Enum {
+		entry, _ := e.enumTablePlace(data)
+		return e.declarationName(x.Enum) + "::" + e.helpers(x.Enum).staticValue + "(&(" + entry + "))"
+	}
+	helper := e.helpers(x.Enum).fromValue
+	want := x.Enum.ValueType
+	if x.Key {
+		helper = e.helpers(x.Enum).fromKey
+		want = ir.String
+	}
+	return e.declarationName(x.Enum) + "::" + helper + "(" + e.argument(x.X, &ir.Var{Type: want}) + ")"
+}
+
+func (e *emitter) switchExpr(x *ir.Switch, c ctx) string {
+	old, ind := e.sb, e.ind
+	e.sb = &strings.Builder{}
+	e.ind = 0
+	e.emitSwitch(x)
+	code := strings.TrimSpace(e.sb.String())
+	if x.Rescue != nil {
+		code = "{\n" + code + "\n}"
+	}
+	e.sb = old
+	e.ind = ind
+	if x.T == ir.String {
+		return adapt("("+code+")", c, true)
+	}
+	if x.T.Kind() == ir.KArray {
+		return arrayAdapt("("+code+")", c)
+	}
+	if ir.IsOwned(x.T) && c == view {
+		return "&(" + code + ")"
+	}
+	return "(" + code + ")"
+}
+
+func (e *scanState) scanSwitch(x *ir.Switch) {
+	e.usesSwitch = true
+	if x.Rescue != nil {
+		e.usesRuntime = true
+		e.usesRescue = true
+		e.usesError = true
+		e.scanVariable(x.Rescue.Error)
+		e.scanStmt(x.Rescue.Body)
+	}
+	e.scanExpr(x.Subject)
+	branches := asmBranches(x)
+	outer := e.asmScope
+	for _, b := range x.Branches {
+		if branches != nil {
+			e.asmScope = branches[b] & outer
+		}
+		for _, k := range b.Keys {
+			e.scanExpr(k)
+		}
+		e.scanStmt(b.Body)
+	}
+	e.asmScope = outer
+}

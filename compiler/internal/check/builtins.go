@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
 type builtinFamily uint8
@@ -395,4 +396,118 @@ func (m memMethod) result(receiver, elem ir.Type) ir.Type {
 		return ir.OptionalOf(t)
 	}
 	return t
+}
+
+func (c *checker) associatedBuiltin(e *syntax.Call, f *syntax.Selector, explicit []*syntax.TypeExpr, want ir.Type) ir.Expr {
+	if base, args := c.handleOwner(f); base != nil {
+		if len(explicit) != 0 {
+			c.errf(f.Pos, "el tipo va en la manija; usa %s<T>:new(…)", base.Name)
+			return bad
+		}
+		return c.handleCall(e, base, args, want)
+	}
+	if te := c.atomicOwner(f.X); te != nil {
+		return c.atomicCall(e, f, nil, c.resolveType(te), explicit)
+	}
+	if owner := c.timeOwner(f.X); owner != nil {
+		return c.timeConstructor(e, f, owner, explicit)
+	}
+	if c.asmOwner(f.X) {
+		if x := c.asmCall(e, f, explicit); x != nil {
+			return x
+		}
+	}
+	switch c.languageName(f.X) {
+	case "Lock":
+		if f.Name == "keys" && len(explicit) == 0 {
+			return c.lockKeys(e)
+		}
+		c.errf(f.Pos, "usa Lock:keys(…) para armar las llaves")
+		return bad
+	case "ActiveLock", "LockOptions", "LockToken":
+		c.errf(f.Pos, "%s no se fabrica; lo entrega lock", c.languageName(f.X))
+		return bad
+	case "LockKey":
+		c.errf(f.Pos, "LockKey no se fabrica; usa as {key}")
+		return bad
+	case "Text":
+		return c.textConvert(e, f)
+	case "Thread":
+		if f.Name == "sleep" {
+			return c.taskSleep(e, f, true, explicit)
+		}
+	case "Async":
+		switch f.Name {
+		case "sleep":
+			return c.taskSleep(e, f, false, explicit)
+		case "until":
+			return c.taskUntil(e, f, explicit)
+		default:
+			return c.taskCombine(e, f, want)
+		}
+	}
+	return nil
+}
+
+// Antes de evaluar el receptor, algunos métodos ya se conocen por su tipo.
+func (c *checker) hintedBuiltin(e *syntax.Call, f *syntax.Selector) ir.Expr {
+	if !f.Associated && ir.IsText(c.typeHint(f.X)) {
+		method := lookupBuiltinInFamily(builtinText, c.typeHint(f.X), f.Name)
+		if method.result != nil || oldTextNames[f.Name] != "" || f.Name == "grph" || f.Name == "toGrph" {
+			return c.stringCall(e, f)
+		}
+	}
+	if !f.Associated && c.typeHint(f.X) == ir.UTF && lookupBuiltinInFamily(builtinText, ir.String, f.Name).result != nil {
+		c.errf(f.Pos, "%s necesita una codificación concreta; usa Text:toUtf8, Text:toUtf16 o Text:toUtf32", f.Name)
+		return bad
+	}
+	if te := c.arrayConstructor(f); te != nil {
+		return c.arrayNew(e, te)
+	}
+	if !f.Associated {
+		if family, _ := lookupBuiltinMethod(c.typeHint(f.X), f.Name); family.isArray() {
+			return c.arrayCall(e, f)
+		}
+		if t := c.typeHint(f.X); c.iterableExtension(t, f.Name) {
+			return c.iterableCall(e, f)
+		}
+	}
+	return nil
+}
+
+func (c *checker) receiverBuiltin(e *syntax.Call, f *syntax.Selector, recv ir.Expr, explicit []*syntax.TypeExpr) ir.Expr {
+	if x := c.lockBuiltin(e, f, recv, explicit); x != nil {
+		return x
+	}
+	if memoryMethod(recv.Type(), f.Name) {
+		return c.memCall(e, f, recv, explicit)
+	}
+	if recv.Type() == ir.CancelToken {
+		return c.cancelCall(e, f, recv, explicit)
+	}
+	if ir.IsAtomic(recv.Type()) {
+		return c.atomicCall(e, f, recv, recv.Type(), explicit)
+	}
+	switch family, method := lookupBuiltinMethod(recv.Type(), f.Name); family {
+	case builtinText:
+		return c.stringCallResolved(e, f, recv, method)
+	case builtinTime:
+		return c.timeReader(e, f, recv, explicit)
+	case builtinPointer:
+		return c.pointerCall(e, f, recv, explicit, method)
+	case builtinUninit:
+		return c.assumeInit(e, f, recv, explicit)
+	}
+	// Una cadena de callbacks puede revelar el tipo al revisar el cuerpo.
+	if family, _ := lookupBuiltinMethod(recv.Type(), f.Name); family.isArray() {
+		return c.arrayCallResolved(e, f, recv)
+	}
+	if t := recv.Type(); c.iterableExtension(t, f.Name) {
+		return c.iterableCallResolved(e, f, recv)
+	}
+
+	if _, ok := recv.Type().(*ir.Async); ok {
+		return c.taskJoin(e, f, recv)
+	}
+	return nil
 }

@@ -536,3 +536,139 @@ func (e *emitter) cloneCallbackType(f *ir.Function) string {
 	}
 	return "::std::boxed::Box<dyn " + e.cloneCallbacks[f] + "<" + strings.Join(args, ", ") + "> + '_>"
 }
+
+func (e *emitter) funcRef(x *ir.FuncRef) string {
+	if x.Awaitable {
+		return e.awaitableReference(x)
+	}
+	code := "::std::boxed::Box::new(" + e.functionReference(x) + ")"
+	if x.CloneCallback {
+		return coerceBorrowedCallback(code, e.cloneCallbackType(x.T))
+	}
+	if callbackBorrow(x.T) != nil {
+		return coerceBorrowedCallback(code, e.functionObjectType(x.T, x.ThreadSafe))
+	}
+	if e.async {
+		code = "(" + code + " as " + e.functionObjectType(x.T, x.ThreadSafe) + ")"
+	}
+	return code
+}
+
+func (e *emitter) invoke(x *ir.Invoke, c ctx) string {
+	var args, prepared []string
+	hasPrepare := x.Checked
+	for _, a := range x.Args {
+		if pack, ok := a.(*ir.VariadicArgs); ok {
+			hasPrepare = hasPrepare || len(pack.Prepare) > 0
+		}
+	}
+	fun := e.expr(x.Fun, natural)
+	if hasPrepare {
+		name := e.fresh("callable")
+		prefix := "&"
+		if x.Mode == "&" {
+			prefix = "&mut "
+		} else if x.Mode == "*" {
+			prefix = ""
+		}
+		prepared = append(prepared, "let "+name+" = "+prefix+"("+fun+");")
+		fun = name
+	}
+	for i, a := range x.Args {
+		p := x.T.Params[i]
+		if f, ok := x.Fun.(*ir.FieldRef); ok && f.Field.CallbackPattern != nil && i < len(f.Field.CallbackPattern.Params) {
+			if _, ok := f.Field.CallbackPattern.Params[i].Type.(*ir.TypeParam); ok {
+				q := *p
+				q.Generic = true
+				p = &q
+			}
+		}
+		if pack, ok := a.(*ir.VariadicArgs); ok {
+			for _, binding := range pack.Prepare {
+				prepared = append(prepared, e.variadicInput(binding))
+			}
+		}
+		arg := e.argument(a, p)
+		if iface, ok := p.Type.(*ir.Interface); ok && iface != ir.UTF && !ir.IsMemoryInterface(iface) && p.Mode != "*" && !p.Generic {
+			arg = "(" + arg + ")." + e.interfaceView(iface, p.Mode == "&") + "()"
+		}
+		if hasPrepare {
+			name := e.fresh()
+			annotation := ""
+			if p.Variadic {
+				annotation = ": " + e.paramType(p)
+			}
+			prepared = append(prepared, "let "+name+annotation+" = "+arg+";")
+			arg = name
+		}
+		args = append(args, arg)
+	}
+	code := "(" + fun + ")(" + strings.Join(args, ", ") + ")"
+	if x.T.LendsCapture {
+		code = "(" + fun + ").call(" + callbackTuple(args) + ")"
+	}
+	if x.Waits {
+		code = e.awaitableInvoke(fun, args, x.Mode, x.Checked, e.suspendInvoke(x))
+	} else if x.Checked {
+		code = "crate::zr_rt::checked_arrow(" + e.expr(e.checkedCallOrigin(), natural) + ", || " + code + ")"
+	}
+	if len(prepared) > 0 {
+		code = "{ " + strings.Join(prepared, " ") + " " + code + " }"
+	}
+	if x.T.LendsCapture {
+		return e.lendingResult(code, x.Type(), c)
+	}
+	if f, ok := x.Fun.(*ir.FieldRef); ok && f.Field.CallbackPattern != nil {
+		pattern := f.Field.CallbackPattern
+		have, want := pattern.ReturnBorrow, x.T.ReturnBorrow
+		if have != nil && want != nil && ir.CallbackViewProjection(pattern, x.Type()) {
+			name := e.fresh("view")
+			code = "(" + code + ").map(|" + name + "| " + e.callbackProjection(name, x.Type()) + ")"
+		} else if (have == nil) != (want == nil) {
+			code = e.adaptBorrowedResult(code, x.Type(), have, want)
+		}
+	}
+	if x.T.ReturnBorrow != nil {
+		return e.mixedView(code, x.Type(), c, false)
+	}
+	return e.valueAdapt(code, x.Type(), c)
+}
+
+func (e *scanState) scanArrow(x *ir.Arrow) {
+	if x.CloneCallback {
+		e.cloneCallback(x.T)
+	}
+	e.usesAwaitable = e.usesAwaitable || x.Awaitable
+	for _, p := range x.Func.Params {
+		e.scanVariable(p)
+	}
+	e.nestedBody(x.Func.Body)
+}
+
+func (e *scanState) scanFuncRef(x *ir.FuncRef) {
+	e.truth.recordCall(x.Func)
+	e.references = append(e.references, x.Func)
+	if x.CloneCallback {
+		e.cloneCallback(x.T)
+	}
+	e.usesAwaitable = e.usesAwaitable || x.Awaitable
+	e.scanType(x.Func.Owner)
+	for _, arg := range x.Func.TypeArgs {
+		e.scanType(arg)
+	}
+	e.usesGenericUTF = e.usesGenericUTF || usesErasedUTFInstantiation(x.Func)
+	e.scanType(x.T)
+}
+
+func (e *scanState) scanInvoke(x *ir.Invoke) {
+	if e.waiting != nil && x.Waits {
+		e.local = append(e.local, e.waiting)
+	}
+	if x.Checked {
+		e.checkedInvoke, e.usesChecked, e.usesRuntime = true, true, true
+	}
+	e.scanExpr(x.Fun)
+	for _, a := range x.Args {
+		e.scanExpr(a)
+	}
+}

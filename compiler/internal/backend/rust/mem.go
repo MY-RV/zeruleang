@@ -158,3 +158,24 @@ func (e *emitter) rawMem(x *ir.RawMem, c ctx) string {
 	}
 	return e.valueAdapt(code, x.T, c)
 }
+
+func (e *emitter) memCreate(x *ir.MemCreate, c ctx) string {
+	method := "create"
+	if x.Try {
+		method = "try_create"
+	}
+	code := e.memoryReceiver(x.Receiver) + "." + method + "(" + e.expr(x.Value, owned) + ")"
+	return e.valueAdapt(code, x.Type(), c)
+}
+
+func (e *scanState) scanMemAlloc(x *ir.MemAlloc) {
+	e.usesBuffers = e.usesBuffers || !ir.IsSystemMem(x.Receiver.Type())
+	e.needsZrrt = true
+	e.scanExpr(x.Receiver)
+	e.scanExpr(x.Capacity)
+	e.scanExpr(x.Fill)
+	e.scanExpr(x.Map)
+	if x.Fill != nil {
+		e.scanCloneType(x.Elem)
+	}
+}

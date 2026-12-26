@@ -433,3 +433,51 @@ func (e *emitter) localView(v *ir.Var, x ir.Expr) string {
 	}
 	return "::std::result::Result::Err(" + e.expr(x, owned) + ")"
 }
+
+func (e *emitter) viewBlock(x *ir.ViewBlock, c ctx) string {
+	code := e.expr(x.X, natural)
+	if g, ok := x.Type().(*ir.Group); ok {
+		return e.adaptGroupViews(code, g, x.Result, nil)
+	}
+	if x.Result.Mixed {
+		return e.mixedView(code, x.Type(), c, false)
+	}
+	if c == owned {
+		return e.ownView(code, x.Type())
+	}
+	return code
+}
+
+func (e *emitter) groupValue(x *ir.GroupValue, c ctx) string {
+	var elems []string
+	for _, v := range x.Elems {
+		want := owned
+		if c == viewStorage {
+			if field, ok := v.(*ir.ViewValue); ok {
+				want = view
+				if field.Mixed {
+					want = viewStorage
+				}
+			} else if ref, ok := v.(*ir.VarRef); ok && ref.Var.IsView {
+				want = view
+				if ref.Var.MixedView {
+					want = viewStorage
+				}
+			}
+		}
+		elems = append(elems, e.expr(v, want))
+	}
+	return tupleCode(elems)
+}
+
+func (e *emitter) tupleValue(x *ir.TupleValue, c ctx) string {
+	var elems []string
+	for _, elem := range x.Elems {
+		elems = append(elems, e.expr(elem, owned))
+	}
+	code := "(" + strings.Join(elems, ", ") + ")"
+	if c == view && !ir.IsCopy(x.Type()) {
+		return "&" + code
+	}
+	return code
+}

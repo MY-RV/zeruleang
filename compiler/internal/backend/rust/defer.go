@@ -639,3 +639,21 @@ func (e *emitter) deferredFrame(locals []*ir.Var, actions []*deferAction, stack 
 		e.line("if let ::std::option::Option::Some(%s) = %s.finish(%s) { crate::zr_rt::cleanup_failed(&mut %s, %s); }", failure, guard, failed, result, failure)
 	})
 }
+
+func (e *scanState) scanDefer(s *ir.Defer) {
+	if e.insideChecked {
+		if e.checkedDefers == nil {
+			e.checkedDefers = map[*ir.Defer]bool{}
+		}
+		e.checkedDefers[s] = true
+	}
+	if !e.plainDeferSites[s] {
+		e.usesRuntime = true
+		e.usesDefer = true
+	}
+	e.deferTargets[s.Target] = true
+	for _, v := range s.Captures {
+		e.scanVariable(v)
+	}
+	e.scanStmt(s.Body)
+}
