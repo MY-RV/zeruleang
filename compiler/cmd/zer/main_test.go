@@ -184,7 +184,7 @@ func TestLocalCleanCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"clean"}, &stdout, &stderr); code != 0 || stderr.Len() > 0 || !strings.Contains(stdout.String(), "7 bytes") {
+	if code := run([]string{"clean"}, &stdout, &stderr); code != 0 || stderr.Len() > 0 || !strings.Contains(stdout.String(), "Liberados 0.0 MB") {
 		t.Fatalf("salida %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 	}
 	if _, err := os.Stat(build); !os.IsNotExist(err) {

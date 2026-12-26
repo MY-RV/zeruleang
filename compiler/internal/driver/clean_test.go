@@ -4,10 +4,8 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -104,11 +102,6 @@ func TestRunnerCleanLima(t *testing.T) {
 	tools := localTestEnv(t)
 	t.Setenv("PATH", tools+string(os.PathListSeparator)+"/bin:/usr/bin")
 	t.Setenv("ZERULEAN_RUNNER", "lima")
-	executable, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("ZERULEAN_CLEAN_TEST_BINARY", executable)
 	home := t.TempDir()
 	t.Setenv("ZERULEAN_CLEAN_TEST_LIMA_HOME", home)
 	fakeRunnerTool(t, filepath.Join(tools, "limactl"), `
@@ -120,9 +113,6 @@ case "$1" in
            exec "$@" ;;
     *) exit 9 ;;
 esac
-`)
-	fakeRunnerTool(t, filepath.Join(tools, "flock"), `
-exec "$ZERULEAN_CLEAN_TEST_BINARY" -test.run '^TestRunnerCleanFlockCommand$' -- "$@"
 `)
 	fakeRunnerTool(t, filepath.Join(tools, "du"), `
 [ "$1" = -sb ] && [ "$2" = -- ] && [ "$3" = "$HOME/zerulean-build" ] || exit 9
@@ -140,30 +130,6 @@ printf '17\t%s\n' "$3"
 	if size, err := CleanBuilds(); err != nil || size != 0 {
 		t.Fatalf("segunda limpieza de Lima: %d, %v", size, err)
 	}
-}
-
-// El flock falso conserva un candado real mientras ejecuta el script de Lima.
-func TestRunnerCleanFlockCommand(t *testing.T) {
-	index := slices.Index(os.Args, "--")
-	if os.Getenv("ZERULEAN_CLEAN_TEST_BINARY") == "" || index < 0 {
-		return
-	}
-	args := os.Args[index+1:]
-	if len(args) < 3 || args[0] != "-x" && args[0] != "-s" {
-		t.Fatalf("flock: %v", args)
-	}
-	unlock, err := lockBuildFile(args[1], args[0] == "-x")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command(args[2], args[3:]...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	err = cmd.Run()
-	unlock()
-	if err != nil {
-		t.Fatal(err)
-	}
-	os.Exit(0)
 }
 
 func assertCleanWaits(t *testing.T, runner *Runner, entry, build string, want int64) {

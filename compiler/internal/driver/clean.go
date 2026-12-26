@@ -1,8 +1,6 @@
 package driver
 
 import (
-	"bufio"
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -110,10 +108,18 @@ func cleanLocalBuilds() (int64, error) {
 
 type cacheFileID struct{ device, index uint64 }
 
-// El archivo queda junto a la caché: todos esperan el mismo candado aunque clean borre el directorio.
-func (r *Runner) limaBuildCacheCmd(mode, script string) *exec.Cmd {
-	return exec.Command("limactl", "shell", r.VM, "--", "sh", "-c",
-		`exec flock "$1" "$HOME/zerulean-build.lock" sh -ec "$2"`, "zerulean-build", mode, script)
+// En Lima el candado vive en el Mac, que es desde donde se compila y se limpia.
+// Dentro de la VM ocuparía una de las diez sesiones de ssh por compilación.
+func (r *Runner) lockLimaBuilds(exclusive bool) (func(), error) {
+	root, err := localBuildRoot()
+	if err != nil {
+		return nil, err
+	}
+	dir := filepath.Dir(root)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	return lockBuildFile(filepath.Join(dir, "lima-"+r.VM+".lock"), exclusive)
 }
 
 func (r *Runner) cleanLimaBuilds() (int64, error) {
@@ -129,7 +135,12 @@ fi
 size=$(du -sb -- "$root")
 rm -rf -- "$root"
 printf '%s\n' "${size%%[[:space:]]*}"`
-	out, err := r.limaBuildCacheCmd("-x", script).Output()
+	unlock, err := r.lockLimaBuilds(true)
+	if err != nil {
+		return 0, err
+	}
+	defer unlock()
+	out, err := exec.Command("limactl", "shell", r.VM, "--", "sh", "-ec", script).Output()
 	if err != nil {
 		return 0, fmt.Errorf("no pude limpiar las compilaciones en Lima: %s", commandError(err))
 	}
@@ -148,34 +159,5 @@ func (r *Runner) lockBuild(entry string) (func(), error) {
 		}
 		return lockLocalBuild(dir)
 	}
-
-	// La VM conserva el candado compartido hasta cerrar la entrada de esta sesión.
-	const ready = "compilaciones protegidas\n"
-	cmd := r.limaBuildCacheCmd("-s", `printf 'compilaciones protegidas\n'; cat >/dev/null`)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	input, err := cmd.StdinPipe()
-	if err != nil {
-		return nil, err
-	}
-	output, err := cmd.StdoutPipe()
-	if err != nil {
-		input.Close()
-		return nil, err
-	}
-	if err := cmd.Start(); err != nil {
-		return nil, err
-	}
-	if line, err := bufio.NewReader(output).ReadString('\n'); err != nil || line != ready {
-		input.Close()
-		output.Close()
-		if err := cmd.Wait(); err != nil {
-			return nil, fmt.Errorf("no pude bloquear las compilaciones en Lima: %v %s", err, strings.TrimSpace(stderr.String()))
-		}
-		return nil, fmt.Errorf("Lima no confirmó el candado de compilación: %q", strings.TrimSpace(line))
-	}
-	return func() {
-		input.Close()
-		cmd.Wait()
-	}, nil
+	return r.lockLimaBuilds(false)
 }
