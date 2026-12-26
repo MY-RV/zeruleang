@@ -214,6 +214,7 @@ func (e *plan) scan(p *ir.Program) {
 			return
 		}
 		typ(x.Type())
+		ir.ProtocolCalls(x, call)
 		switch x := x.(type) {
 		case *ir.AsmExec:
 			if e.asmLexicalTargets == nil {
@@ -340,7 +341,6 @@ func (e *plan) scan(p *ir.Program) {
 			e.usesBoundCombiners = e.usesBoundCombiners || x.ThreadBound
 			expr(x.X)
 		case *ir.Stringify:
-			call(x.Method)
 			expr(x.X)
 		case *ir.UnionTest:
 			expr(x.X)
@@ -654,6 +654,7 @@ func (e *plan) scan(p *ir.Program) {
 		}
 	}
 	stmt = func(s ir.Stmt) {
+		ir.ProtocolCalls(s, call)
 		switch s := s.(type) {
 		case *ir.YieldStmt:
 			expr(s.Value)

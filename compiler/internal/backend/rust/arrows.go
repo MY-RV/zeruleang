@@ -31,15 +31,30 @@ func (e *emitter) functionBound(f *ir.Function, mode string) string {
 			ps[i] = callbackLifetime(ps[i], lifetime)
 		}
 		ret = e.memoryType(f.Ret, lifetime)
-	} else if b := f.ReturnBorrow; b != nil {
+	} else if b := callbackBorrow(f); b != nil {
 		const lifetime = "'zr_cb"
 		name = "for<" + lifetime + "> " + name
 		i := b.Sources[0]
 		ps[i] = callbackLifetime(ps[i], lifetime)
-		ret = e.viewType(f.Ret, lifetime, b.Mixed)
+		ret = e.callbackReturn(f, lifetime)
 	}
 	return name + "(" + strings.Join(ps, ", ") + ") -> " + ret
 }
+
+func callbackBorrow(f *ir.Function) *ir.BorrowResult {
+	if f.CursorBorrow != nil {
+		return f.CursorBorrow
+	}
+	return f.ReturnBorrow
+}
+
+func (e *emitter) callbackReturn(f *ir.Function, lifetime string) string {
+	if f.CursorBorrow != nil {
+		return e.cursorType(ir.LazyCursorElem(f.Ret), lifetime)
+	}
+	return e.viewType(f.Ret, lifetime, f.ReturnBorrow.Mixed)
+}
+
 func callbackLifetime(param, lifetime string) string {
 	if strings.Contains(param, "UtfView<'_>") {
 		return strings.Replace(param, "UtfView<'_>", "UtfView<"+lifetime+">", 1)
@@ -67,7 +82,7 @@ func (e *emitter) functionReference(x *ir.FuncRef) string {
 	// Storage with a synchronous ABI drives a waiting reference just like
 	// a synchronous arrow. Native Rust callbacks await through their bridge.
 	drive := !x.RustCallback && ir.FuncWaits(x.Func)
-	if !drive && x.T.ReturnBorrow == nil && x.Func.ReturnBorrow == nil {
+	if !drive && x.T.ReturnBorrow == nil && x.Func.ReturnBorrow == nil && (x.T.CursorBorrow == nil || x.Func.CursorBorrow != nil) {
 		return code
 	}
 	var ps, args []string
@@ -270,9 +285,9 @@ func (e *emitter) arrowCode(a *ir.Arrow, c ctx, condition bool) string {
 		} else {
 			code = "(::std::boxed::Box::new(async " + prefix + "|" + e.awaitableParameters(a.Func.Params, ps) + "| { " + body + " }) as " + e.awaitableBox(a.T, a.T.Mode, false, true) + ")"
 		}
-	} else if a.CloneCallback && (a.T.ReturnBorrow != nil || a.Own && oldAsync) {
+	} else if a.CloneCallback && (callbackBorrow(a.T) != nil || a.Own && oldAsync) {
 		code = coerceBorrowedCallback(code, e.cloneCallbackType(a.T))
-	} else if a.T.ReturnBorrow != nil || a.T.MemoryBorrow != nil {
+	} else if callbackBorrow(a.T) != nil || a.T.MemoryBorrow != nil {
 		objectType := strings.TrimSuffix(e.functionObjectType(a.T, a.ThreadSafe), ">") + " + '_>"
 		code = coerceBorrowedCallback(code, objectType)
 	} else if a.Own && oldAsync {

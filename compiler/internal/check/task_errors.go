@@ -55,7 +55,7 @@ func (s *threadBoundSources) raiseOrigins(body any, call *threadBoundCall, find 
 				found = s.cursorRaise(x.Iter, x.Next, call, find)
 			}
 		case *ir.IterableCall:
-			found = s.cursorRaise(x.X, nil, call, find)
+			found = s.cursorRaise(x.X, x.Next, call, find)
 		}
 		return found == nil
 	})

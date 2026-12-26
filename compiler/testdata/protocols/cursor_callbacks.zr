@@ -1,0 +1,31 @@
+utfWords(x: UTF): Yield<text> { yield Text:toUtf8(x) }
+words(x: text): Yield<text> { yield x }
+later(x: text): Yield<text> { _ := (async {}).wait(); return words(x) }
+nums(xs: i32[]): Yield<i32> { for x in xs { yield x } }
+exclusive(xs: &i32[]): Yield<i32> { for x in xs { yield x } }
+read(xs: i32[], f: (data: i32[]) => Yield<i32>) {
+  for n in f(xs) { stdo.line(n) }
+}
+
+main() {
+  textValue := "uno" + "!"
+  utf := utfWords
+  for word in utf(textValue) { stdo.line(word) }
+  block := (x: text): Yield<text> => { return words(x) }
+  for word in block(textValue) { stdo.line(word) }
+  expr := (x: text) => words(x)
+  for word in expr("dos") { stdo.line(word) }
+  delayed := later
+  for word in delayed("tres") { stdo.line(word) }
+  data := [3]
+  f := nums
+  cursor := f(data)
+  for n in cursor { stdo.line(n) }
+  data.push(4)
+  read(data, nums)
+  read(data, (x) => { return nums(x) })
+  borrowed := (xs: &i32[]) => exclusive(xs)
+  for n in borrowed(data) { stdo.line(n) }
+  for n in f([5]) { stdo.line(n) }
+  stdo.line(f([6]).get(0))
+}

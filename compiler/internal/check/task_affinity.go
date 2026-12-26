@@ -263,7 +263,7 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 		return
 	case *ir.Loop:
 		// Incluye lecturas de la siguiente vuelta y conserva el cursor.
-		if x.Iter != nil && ir.LazyCursorElem(x.Iter.Type()) != nil {
+		if x.Iter != nil && (ir.LazyCursorElem(x.Iter.Type()) != nil || ir.FuncWaits(x.Next)) {
 			a.suspend(x, "la espera del iterador", live, append(held, x.Iter), frame)
 		}
 		for {
@@ -302,6 +302,9 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 			delete(live, x.Var)
 		} else {
 			live[x.Var] = true
+			if ir.FuncWaits(x.Protocol) {
+				a.suspend(x, x.Protocol.Name+"()", live, append(held, x.Value), frame)
+			}
 		}
 		scan(x.Value)
 		return
@@ -331,6 +334,11 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 		return false
 	})
 	wait := ""
+	ir.ProtocolCalls(node, func(f *ir.Func) {
+		if ir.FuncWaits(f) {
+			wait = f.Name + "()"
+		}
+	})
 	switch x := node.(type) {
 	case *ir.TaskJoin:
 		if x.CancelFirst {
@@ -356,10 +364,6 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 	case *ir.IterableCall:
 		if ir.LazyCursorElem(x.X.Type()) != nil {
 			wait = "la espera del iterador"
-		}
-	case *ir.Stringify:
-		if x.Method != nil && ir.FuncWaits(x.Method) {
-			wait = x.Method.Name + "()"
 		}
 	}
 

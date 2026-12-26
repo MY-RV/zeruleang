@@ -1,0 +1,15 @@
+struct N { n: i32 }
+N.[+](x: N): N { _ := (async {}).wait(); return N { n: n + x.n } }
+N.[==](x: N): bool { _ := (async {}).wait(); return n == x.n }
+struct Cleanup {}
+Cleanup.[dispose]() { _ := N { n: 1 } + N { n: 2 } }
+
+main() {
+  key := Ref:new(1)
+  x := N { n: 1 }
+  y := N { n: 2 }
+  _ := lock key.read { _ := x + y } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { x += y } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { _ := x != y } // ERROR: dentro de lock nada puede esperar
+  _ := Cleanup {} // ERROR: [dispose] no puede esperar
+}

@@ -27,6 +27,9 @@ func (e *emitter) waitingSignature(f *ir.Func, args []string, generic, ret strin
 	if e.sendMethods[ir.FuncOrigin(f)] {
 		send = " + Send"
 	}
+	if f.CursorBorrow != nil {
+		generic = strings.Replace(generic, "'zr", "'zr: 'fut", 1)
+	}
 	return prependLifetimes(generic, []string{"'fut"}), " -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = " + output + ">" + send + " + 'fut>>"
 }
 

@@ -209,7 +209,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if x.CloneCallback {
 			return coerceBorrowedCallback(code, e.cloneCallbackType(x.T))
 		}
-		if x.T.ReturnBorrow != nil {
+		if callbackBorrow(x.T) != nil {
 			return coerceBorrowedCallback(code, e.functionObjectType(x.T, x.ThreadSafe))
 		}
 		if e.async {

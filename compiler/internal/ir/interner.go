@@ -184,6 +184,13 @@ func functionWithResult(params []*Var, ret Type, mode string, borrowed, capture 
 		t.ReturnBorrow = &BorrowResult{Sources: []int{-1}, Capture: true}
 	} else if borrowed {
 		t.ReturnBorrow, t.CopyBorrowResult = SignatureBorrow(nil, ps)
+	} else if LazyCursorElem(ret) != nil {
+		// El cursor es propio, pero puede mantener vivo el préstamo de la entrada.
+		if b, _ := SignatureBorrow(nil, ps); b != nil {
+			b.Mixed = false
+			b.Mutable = ps[b.Sources[0]].Mode == "&"
+			t.CursorBorrow = b
+		}
 	}
 	functions[key] = t
 	return t

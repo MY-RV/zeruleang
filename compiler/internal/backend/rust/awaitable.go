@@ -36,10 +36,10 @@ func (e *emitter) awaitableBound(f *ir.Function, mode string, send bool) string 
 		args = strings.ReplaceAll(args, "&", "&'cb ")
 	}
 	ret := e.rustType(f.Ret, false)
-	if f.ReturnBorrow != nil {
+	if callbackBorrow(f) != nil {
 		args = strings.ReplaceAll(args, "UtfView<'_>", "UtfView<'cb>")
 		binder = "for<'cb> "
-		ret = e.viewType(f.Ret, "'cb", true)
+		ret = e.callbackReturn(f, "'cb")
 	}
 	return binder + "crate::zr_rt::" + trait + "<" + args + ", " + ret + ">"
 }
@@ -97,12 +97,12 @@ func (e *emitter) awaitableReference(x *ir.FuncRef) string {
 	}
 	params := e.awaitableParameters(x.T.Params, ps)
 	callback := "async move |" + params + "| { " + call + " }"
-	if x.T.ReturnBorrow != nil && len(x.Func.TypeArgs) == 0 {
-		// Incluso si el cuerpo siempre entrega un valor propio (Err), la
-		// firma borrada liga la vida de Ok a la de la entrada prestada.
+	if callbackBorrow(x.T) != nil && len(x.Func.TypeArgs) == 0 {
+		// La firma borrada liga el resultado a la entrada prestada,
+		// incluso si la implementación entrega siempre un valor propio.
 		name := e.fresh("callback")
 		params = callbackLifetime(params, "'cb")
-		ret := e.viewType(x.T.Ret, "'cb", true)
+		ret := e.callbackReturn(x.T, "'cb")
 		callback = "{ async fn " + name + "<'cb>(" + params + ") -> " + ret + " { " + call + " } " + name + " }"
 	}
 	return "(::std::boxed::Box::new(" + callback + ") as " + e.awaitableBox(x.T, x.T.Mode, false, true) + ")"

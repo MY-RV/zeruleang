@@ -1,0 +1,17 @@
+items(): Yield<i32> { yield 1 }
+take<T>(x: *T) {}
+twice<T>(x: *T) {
+  take(x) // WARNING: x se clona
+  take(x) // ERROR: Yield no se puede clonar
+}
+duplicate<T>(x: *T): T => clone x // ERROR: Yield no se puede clonar
+copyBorrow<T>(x: T) { take(x) } // ERROR: Yield no se puede clonar desde un préstamo
+
+main() {
+  cursor := items()
+  take(cursor)
+  take(cursor) // ERROR: Yield no se puede clonar
+  twice(items())
+  _ := duplicate(items())
+  copyBorrow(items())
+}

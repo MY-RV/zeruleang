@@ -36,6 +36,7 @@ func (e *ArrayNew) Type() Type { return e.T }
 // IterableCall provisions library extensions without an import for now.
 // X is an array view, or an iterator obtained by the normal [iterator] protocol.
 type IterableCall struct {
+	Next     *Func
 	X        Expr
 	Name     string
 	Arg      Expr

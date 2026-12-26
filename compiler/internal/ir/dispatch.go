@@ -17,7 +17,7 @@ type StringableUses map[*Func]map[Type]*Func
 // Stringable agrega también los reenvíos entre parámetros de tipo.
 type Dispatch map[*Func]map[*Func]bool
 
-func (d Dispatch) add(method, impl *Func) {
+func (d Dispatch) Add(method, impl *Func) {
 	method = FuncOrigin(method)
 	if d[method] == nil {
 		d[method] = map[*Func]bool{}
@@ -32,7 +32,7 @@ func (p *Program) collectDispatch() {
 	for method, types := range p.Stringable {
 		for _, impl := range types {
 			if impl != nil {
-				p.Dispatch.add(method, impl)
+				p.Dispatch.Add(method, impl)
 			}
 		}
 	}
@@ -40,10 +40,41 @@ func (p *Program) collectDispatch() {
 		for _, methods := range iface.MethodSets {
 			for i, impl := range methods {
 				if impl != nil {
-					p.Dispatch.add(iface.Methods[i], impl)
+					p.Dispatch.Add(iface.Methods[i], impl)
 				}
 			}
 		}
+	}
+}
+
+// ProtocolCalls enumera las llamadas implícitas que no tienen un nodo Call.
+func ProtocolCalls(node any, visit func(*Func)) {
+	call := func(f *Func) {
+		if f != nil {
+			visit(f)
+		}
+	}
+	switch x := node.(type) {
+	case *Stringify:
+		call(x.Method)
+	case *Binary:
+		call(x.Protocol)
+	case *Assign:
+		call(x.Protocol)
+	case *FieldAssign:
+		call(x.Protocol)
+	case *IndexAssign:
+		call(x.Protocol)
+	case *PointerAssign:
+		call(x.Protocol)
+	case *Loop:
+		call(x.Next)
+	case *ArrayCall:
+		call(x.Order)
+	case *IterableCall:
+		call(x.Next)
+		call(x.Equality)
+		call(x.Order)
 	}
 }
 

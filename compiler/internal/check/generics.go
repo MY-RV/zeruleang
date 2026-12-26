@@ -31,8 +31,11 @@ func (c *checker) concreteFunctionReference(fn *ir.Func) *ir.Func {
 	for _, p := range fn.Params {
 		needsHelper = needsHelper || p.VariadicGeneric && p.VariadicMode != "*"
 	}
-	if fn.ReturnBorrow != nil {
-		for _, source := range fn.ReturnBorrow.Sources {
+	for _, borrow := range []*ir.BorrowResult{fn.ReturnBorrow, fn.CursorBorrow} {
+		if borrow == nil {
+			continue
+		}
+		for _, source := range borrow.Sources {
 			if source >= 0 && fn.Params[source].Generic && fn.Params[source].Type.Kind() != ir.KTypeParam {
 				needsHelper = true
 			}
@@ -46,14 +49,14 @@ func (c *checker) concreteFunctionReference(fn *ir.Func) *ir.Func {
 
 // La firma genérica en Rust pide Clone. No lo implementan los callbacks borrados,
 // las direcciones, los préstamos exclusivos, las reservas de mem.create y
-// mem.uninit ni los atómicos.
+// mem.uninit, los cursores Yield ni los atómicos.
 func needsConcreteCallableArgs(args []ir.Type) bool {
 	for _, arg := range args {
 		if ir.ContainsOwned(arg, func(t ir.Type) bool {
 			if i, ok := t.(*ir.Interface); ok && ir.IsMemoryInterface(i) {
 				return true
 			}
-			return t.Kind() == ir.KFunction || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || t.Kind() == ir.KUninit || t.Kind() == ir.KExclusive || ir.IsAtomic(t)
+			return t.Kind() == ir.KFunction || t.Kind() == ir.KYield || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || t.Kind() == ir.KUninit || t.Kind() == ir.KExclusive || ir.IsAtomic(t)
 		}) {
 			return true
 		}
@@ -383,6 +386,17 @@ type constraintCheck struct {
 }
 
 func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos) {
+	c.checkTypeArgs(ps, args, p, false)
+}
+
+// Una función libre con cuerpo se vuelve a revisar con los tipos concretos.
+// Así las entregas de Yield no requieren Clone y las copias fallan en su uso.
+func (c *checker) checkCallConstraints(fn *ir.Func, args []ir.Type, p syntax.Pos) bool {
+	concrete := fn.Owner == nil && fn.Bridge == nil && c.variadicRefs != nil && c.variadicRefs.decls[fn] != nil
+	return c.checkTypeArgs(fn.TypeParams, args, p, concrete)
+}
+
+func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos, concrete bool) (specialize bool) {
 	if c.headers {
 		c.pending = append(c.pending, constraintCheck{ps: ps, args: args, pos: p})
 		return
@@ -402,8 +416,8 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 			c.errf(p, "Atomic no admite %s; usa bool, un entero de 8 a 64 bits, usize o @T", t)
 			continue
 		}
-		if !ir.IsCloneable(t) && containsOwnedYield(t) {
-			c.errf(p, "todavía no: Yield como argumento genérico que exige copias; usa Yield<T> directamente en la firma")
+		if !concrete && !ir.IsCloneable(t) && containsOwnedYield(t) {
+			c.errf(p, "este genérico exige copias y Yield no se puede clonar; recibe *Yield<T> o usa una función libre que lo mueva")
 			continue
 		}
 		if t == ir.Invalid {
@@ -420,10 +434,6 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 				if !b.List.Admits(t) {
 					c.errf(p, "%s no cumple %s; usa un tipo de la lista", t, b.Name)
 				}
-				continue
-			}
-			if (b.Name == "Iterator" || b.Name == "Iterable") && c.waitingIterator(t, b.Name == "Iterable") {
-				c.errf(p, "todavía no: iterador que espera como constraint; recibe Yield<T> directamente")
 				continue
 			}
 			if b.Name == "Iterator" && compilerSequence(t) {
@@ -468,6 +478,9 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 				}
 			}
 			if ok {
+				if c.protocolArgument(t, b.Name, concrete, p) {
+					specialize = true
+				}
 				switch b.Name {
 				case "Stringable":
 					if f := c.textProtocol(t); c.safeProtocol(f, b.Name, p) {
@@ -503,6 +516,7 @@ func (c *checker) checkConstraints(ps []*ir.TypeParam, args []ir.Type, p syntax.
 			}
 		}
 	}
+	return specialize
 }
 
 func inferType(pattern, actual ir.Type, sub map[*ir.TypeParam]ir.Type) {
@@ -716,18 +730,18 @@ func (c *checker) inferArgument(pattern ir.Type, arg syntax.Expr, sub map[*ir.Ty
 	inferType(pattern, actual, sub)
 }
 
-func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []syntax.Expr, want ir.Type, p syntax.Pos) *ir.Func {
+func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []syntax.Expr, want ir.Type, p syntax.Pos) (*ir.Func, bool) {
 	if len(fn.TypeParams) == 0 {
 		if len(explicit) > 0 {
 			c.errf(p, "%s no es genérica; quita <…>", fn.Name)
 		}
-		return fn
+		return fn, false
 	}
 	sub := map[*ir.TypeParam]ir.Type{}
 	if len(explicit) > 0 {
 		if len(explicit) != len(fn.TypeParams) {
 			c.errf(p, "%s pide %d tipos, recibió %d", fn.Name, len(fn.TypeParams), len(explicit))
-			return fn
+			return fn, false
 		}
 		for i, a := range explicit {
 			sub[fn.TypeParams[i]] = c.genericArgument(fn.TypeParams[i], a)
@@ -806,8 +820,8 @@ func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []s
 		}
 		ts = append(ts, t)
 	}
-	c.checkConstraints(fn.TypeParams, ts, p)
-	return c.specialize(fn, sub)
+	concrete := c.checkCallConstraints(fn, ts, p)
+	return c.specialize(fn, sub), concrete
 }
 
 func (c *checker) hintCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []syntax.Expr) ir.Type {

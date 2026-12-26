@@ -225,6 +225,8 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 		}
 		if vi.v.Type.Kind() == ir.KAsync {
 			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). Usa iref t para compartir la tarea", vi.v.Name, m.to.movedTo(), m.pos.Line)
+		} else if containsOwnedYield(vi.v.Type) {
+			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). Yield no se puede clonar; crea otro iterador", vi.v.Name, m.to.movedTo(), m.pos.Line)
 		} else if containsUninit(vi.v.Type) {
 			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). La reserva de mem.uninit no se puede clonar", vi.v.Name, m.to.movedTo(), m.pos.Line)
 		} else if containsOwner(vi.v.Type) {
@@ -444,6 +446,10 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 	}
 	if _, unwrap := x.(*ir.Unwrap); path != "" || unwrap {
 		c.ownContainer(v)
+	}
+	if (borrowed || indexed(x) || deferredView || v != nil && v.IsView) && containsOwnedYield(x.Type()) {
+		c.errf(p, "Yield no se puede clonar desde un préstamo; recibe el valor con * o usa su dueño directamente")
+		return x
 	}
 	if c.rejectBorrowedMove(x, to, p) {
 		return x

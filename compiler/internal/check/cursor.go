@@ -9,8 +9,11 @@ func directCursorCall(x ir.Expr) bool {
 	if converted, ok := x.(*ir.IteratorValue); ok {
 		return directCursorCall(converted.X)
 	}
-	_, ok := x.(*ir.Call)
-	return ok
+	switch x.(type) {
+	case *ir.Call, *ir.Invoke:
+		return true
+	}
+	return false
 }
 
 // Cursor dependencies belong to the owned cursor, which can be moved without
@@ -37,42 +40,9 @@ func (c *checker) cursorDeps(x ir.Expr) []loan {
 	case *ir.IteratorValue:
 		return c.cursorDeps(x.X)
 	case *ir.Call:
-		if x.Func.CursorBorrow == nil {
-			return nil
-		}
-		var deps []loan
-		for _, source := range x.Func.CursorBorrow.Sources {
-			input := x.Receiver
-			if source >= 0 {
-				if source >= len(x.Args) {
-					continue
-				}
-				input = x.Args[source]
-			}
-			if _, literal := input.(*ir.Str); literal {
-				continue
-			}
-			view, origins := c.viewOf(input)
-			if view != nil && view.Static {
-				continue
-			}
-			if len(origins) > 0 {
-				for _, origin := range origins {
-					if x.Func.CursorBorrow.Mutable {
-						origin.mode = "&"
-					}
-					deps = append(deps, origin)
-				}
-			} else {
-				v, path := place(input)
-				mode := ""
-				if x.Func.CursorBorrow.Mutable {
-					mode = "&"
-				}
-				deps = append(deps, loan{v: v, path: path, mode: mode})
-			}
-		}
-		return deps
+		return c.cursorInputs(x.Func.CursorBorrow, x.Receiver, x.Args)
+	case *ir.Invoke:
+		return c.cursorInputs(x.T.CursorBorrow, nil, x.Args)
 	case *ir.Cond:
 		return append(append([]loan(nil), c.cursorDeps(x.A)...), c.cursorDeps(x.B)...)
 	case *ir.BlockExpr:
@@ -88,6 +58,45 @@ func (c *checker) cursorDeps(x ir.Expr) []loan {
 		return deps
 	}
 	return nil
+}
+
+func (c *checker) cursorInputs(b *ir.BorrowResult, receiver ir.Expr, args []ir.Expr) []loan {
+	if b == nil {
+		return nil
+	}
+	var deps []loan
+	for _, source := range b.Sources {
+		input := receiver
+		if source >= 0 {
+			if source >= len(args) {
+				continue
+			}
+			input = args[source]
+		}
+		if _, literal := input.(*ir.Str); literal {
+			continue
+		}
+		view, origins := c.viewOf(input)
+		if view != nil && view.Static {
+			continue
+		}
+		if len(origins) > 0 {
+			for _, origin := range origins {
+				if b.Mutable {
+					origin.mode = "&"
+				}
+				deps = append(deps, origin)
+			}
+		} else {
+			v, path := place(input)
+			mode := ""
+			if b.Mutable {
+				mode = "&"
+			}
+			deps = append(deps, loan{v: v, path: path, mode: mode})
+		}
+	}
+	return deps
 }
 
 func (c *checker) cursorBlockDeps(b *ir.Block, label string) []loan {
@@ -189,14 +198,10 @@ func (c *checker) bindOwner(v *ir.Var, x ir.Expr, p syntax.Pos, declare bool) {
 func (c *checker) cursorReturn(x ir.Expr, p syntax.Pos) ir.Expr {
 	deps := c.cursorDeps(x)
 	if len(deps) > 0 {
-		if c.arrow != nil {
-			c.errf(p, "todavía no: devolver un iterador con préstamo desde una arrow; usa una función nombrada")
-			return c.consumeCursor(x, transferPurpose{kind: moveReturn}, p)
-		}
 		for _, dep := range deps {
 			index := -2
 			if dep.v != nil && dep.v.Mode != "*" {
-				if dep.v == c.fn.Receiver {
+				if c.arrow == nil && dep.v == c.fn.Receiver {
 					index = -1
 				}
 				for i, v := range c.fn.Params {

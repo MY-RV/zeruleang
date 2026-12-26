@@ -1,0 +1,28 @@
+struct A { n: i32 }
+struct B {}
+A.f() { _ := (async {}).wait() }
+B.f() {}
+A.values(): Yield<i32> { yield n }
+B.values(): Yield<i32> { yield 0 }
+
+A.callback(): () => i32 => () => { _ := (async {}).wait(); return 1 }
+B.callback(): () => i32 => () => 2
+A.other(xs: i32[]): Yield<i32> { for n in xs { yield n } } // ERROR: el iterador de la lista solo puede prestar this
+B.other(xs: i32[]): Yield<i32> { yield 1 }
+type List = A | B
+read<T: List>(x: T) { x.f() }
+invoke<T: List>(x: T) { f := x.callback(); stdo.line(f()) }
+other<T: List>(x: T, ys: i32[]) { _ := x.other(ys) }
+bad<T: List>(x: &T, y: *T) {
+  cursor := x.values()
+  x = y // ERROR: préstamo activo de un iterador
+  for n in cursor { stdo.line(n) }
+}
+struct Cleanup {}
+Cleanup.[dispose]() { read(B {}) }
+main() {
+  key := Ref:new(1)
+  _ := lock key.read { read(B {}) } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { invoke(B {}) } // ERROR: dentro de lock nada puede esperar
+  _ := Cleanup {} // ERROR: [dispose] no puede esperar
+}

@@ -71,7 +71,7 @@ func (groups callbackGroups) propagate() bool {
 // copied into that future. Borrowed mutable captures and callback parameters
 // need the lending AsyncFn representation instead.
 func callbackInputsCanSend(t *Function) bool {
-	if t.ReturnBorrow != nil || t.MemoryBorrow != nil {
+	if t.ReturnBorrow != nil || t.MemoryBorrow != nil || t.CursorBorrow != nil {
 		return false
 	}
 	for _, param := range t.Params {
@@ -103,6 +103,17 @@ func callbackFlows(p *Program) callbackGroups {
 	used := map[Expr]bool{}
 	native := map[Expr]bool{}
 	fixed := map[any]bool{}
+	// El método común y sus implementaciones devuelven el mismo tipo de callback.
+	for method, implementations := range p.Dispatch {
+		if method.ListMethod && method.Ret.Kind() == KFunction {
+			for impl := range implementations {
+				link(method, impl)
+				if impl.Ret.Kind() != KFunction {
+					fixed[impl] = true
+				}
+			}
+		}
+	}
 	var values []Expr
 	var invokes []*Invoke
 	isFunction := func(x Expr) bool { return x != nil && x.Type() != nil && x.Type().Kind() == KFunction }

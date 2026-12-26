@@ -214,7 +214,7 @@ func (c *checker) coerceIterator(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr 
 		return bad
 	}
 	if c.waitingIterator(x.Type(), t.Iterable) {
-		c.errf(p, "todavía no: borrar un iterador que espera; conserva el tipo Yield")
+		c.errf(p, "%s necesita un recorrido síncrono y clonable; conserva el tipo concreto y recórrelo con for", want)
 		return bad
 	}
 	if elem := c.iterElement(x.Type(), t.Iterable); elem != t.Elem {
@@ -226,6 +226,11 @@ func (c *checker) coerceIterator(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr 
 	if !c.checkIteration(x.Type(), t.Iterable, p, t.String()) {
 		return bad
 	}
+	contract := "Iterator"
+	if t.Iterable {
+		contract = "Iterable"
+	}
+	c.protocolArgument(x.Type(), contract, false, p)
 	if c.fn != nil && c.fn.Ret == want {
 		if v, _ := place(x); v != nil && (v.Param && v.Mode != "*" || v.IsView) {
 			x = c.implicitCopy(x, p, "el iterador necesita guardar el cursor concreto")

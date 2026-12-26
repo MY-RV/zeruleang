@@ -341,7 +341,7 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 					if f.MemoryBorrow != nil && source >= 0 && f.Params[source].Mode == "*" {
 						ps[index] = strings.Replace(ps[index], "'_", "'zr", 1)
 					} else {
-						ps[index] = strings.Replace(ps[index], "&", "&'zr ", 1)
+						ps[index] = callbackLifetime(ps[index], "'zr")
 					}
 				}
 			}
@@ -368,7 +368,11 @@ func (e *emitter) fnSignature(f *ir.Func) string {
 		name = "zr_main"
 	}
 	if ir.FuncWaits(f) {
-		vis += "async "
+		if f.ListMethod {
+			generic, ret = e.waitingSignature(f, ps, generic, ret)
+		} else {
+			vis += "async "
+		}
 	}
 	return vis + "fn " + name + generic + "(" + strings.Join(ps, ", ") + ")" + ret + e.methodBounds(f)
 }
@@ -395,6 +399,11 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 	}
 	eq, lt := methods["[==]"], methods["[<]"]
 	_, enum := owner.(*ir.Enum)
+	if ir.FuncWaits(eq) {
+		eq, lt = nil, nil
+	} else if ir.FuncWaits(lt) {
+		lt = nil
+	}
 	if eq != nil || lt != nil && !enum {
 		impl("::std::cmp::PartialEq")
 		if eq != nil {
@@ -423,7 +432,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 	// Preserve source order for deterministic output.
 	for _, f := range fs {
 		trait := traits[f.Name]
-		if f.Owner != owner || trait == "" || f.Extension || len(f.Params) != 1 {
+		if f.Owner != owner || trait == "" || f.Extension || ir.FuncWaits(f) || len(f.Params) != 1 {
 			continue
 		}
 		rhs := e.rustType(f.Params[0].Type, false)
@@ -433,7 +442,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 		end()
 	}
 	for _, pair := range [][3]string{{"[-u]", "Neg", "neg"}, {"[!]", "Not", "not"}} {
-		if f := methods[pair[0]]; f != nil {
+		if f := methods[pair[0]]; f != nil && !ir.FuncWaits(f) {
 			impl("::std::ops::" + pair[1])
 			e.line("type Output = %s;", e.rustType(f.Ret, false))
 			e.line("fn %s(self) -> Self::Output { self.%s() }", pair[2], e.funcName(f))
@@ -456,7 +465,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 		end()
 	}
 	next := methods["next"]
-	if elem := ir.NextElement(next); elem != nil {
+	if elem := ir.NextElement(next); elem != nil && !ir.FuncWaits(next) {
 		impl("::std::iter::Iterator")
 		e.line("type Item = %s;", e.rustType(elem, false))
 		e.line("fn next(&mut self) -> ::std::option::Option<Self::Item> {")
@@ -474,7 +483,7 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 		e.line("fn zr_step(&mut self) -> (Self::Item, bool) { <%s>::%s(%s) }", typ, e.funcName(next), recv)
 		end()
 	}
-	if f := methods["[iterator]"]; f != nil && ir.LazyCursorElem(f.Ret) == nil {
+	if f := methods["[iterator]"]; f != nil && ir.LazyCursorElem(f.Ret) == nil && !ir.FuncWaits(f) && !ir.FuncWaits(f.IteratorNext) {
 		elem := iteratorElement(f.Ret)
 		if elem != nil {
 			impl("crate::" + e.iteratorRuntime + "IterableTrait<" + e.rustType(elem, false) + ">")
@@ -533,13 +542,16 @@ func (e *emitter) protocolBinary(x *ir.Binary, c ctx) string {
 			actual = "*" + r
 		}
 	}
-	recv, arg := l, r
+	recv := l
 	if x.Op == ">" || x.Op == "<=" {
-		recv, arg = r, l
-		actual = arg
+		recv = r
+		actual = strings.Replace(actual, r, l, 1)
 	}
 
 	value := recv + "." + e.funcName(fn) + "(" + actual + ")"
+	if ir.FuncWaits(fn) {
+		value = e.awaitCall(fn, value)
+	}
 	if x.Op == "!=" || x.Op == "<=" || x.Op == ">=" {
 		value = "!" + value
 	}
@@ -555,7 +567,12 @@ func (e *emitter) protocolBinary(x *ir.Binary, c ctx) string {
 func (e *emitter) protocolAssign(target ir.Expr, fn *ir.Func, value ir.Expr) {
 	indices, place := e.placeCode(target)
 	rhs, result := e.temp(), e.temp()
-	e.line("{ %slet %s = %s; let %s = (%s).%s(%s); %s = %s; }", indices, rhs, e.argument(value, fn.Params[0]), result, place, e.funcName(fn), rhs, place, result)
+	arg := e.argument(value, fn.Params[0])
+	call := "(" + place + ")." + e.funcName(fn) + "(" + rhs + ")"
+	if ir.FuncWaits(fn) {
+		call = e.awaitCall(fn, call)
+	}
+	e.line("{ %slet %s = %s; let %s = %s; %s = %s; }", indices, rhs, arg, result, call, place, result)
 }
 
 func (e *emitter) iteratorValue(x *ir.IteratorValue, c ctx) string {

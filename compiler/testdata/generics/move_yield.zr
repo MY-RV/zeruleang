@@ -1,0 +1,12 @@
+items(): Yield<i32> { yield 1 }
+take<T>(x: *T) { stdo.line("tomado") }
+pass<T>(x: *T): T => x
+forward<U>(x: *U) { take(x) }
+
+main() {
+  take(items())
+  cursor := items()
+  forward(cursor)
+  for n in pass(items()) { stdo.line(n) }
+  take(2)
+}

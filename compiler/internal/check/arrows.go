@@ -169,6 +169,9 @@ func (c *checker) checkArrow(e *syntax.Arrow, want ir.Type, inner *checker, own 
 		}
 	}
 	t := ir.FunctionWithResult(fn.Params, fn.Ret, mode, borrowed)
+	if fn.CursorBorrow != nil && fn.CursorBorrow.ForSignature(t.CursorBorrow) == nil {
+		c.errf(e.Pos, "la arrow que devuelve un iterador prestado necesita una sola entrada prestada; usa una función nombrada")
+	}
 	if fn.MemoryBorrow != nil {
 		signature := *t
 		signature.MemoryBorrow = fn.MemoryBorrow
@@ -191,6 +194,9 @@ func (c *checker) checkArrow(e *syntax.Arrow, want ir.Type, inner *checker, own 
 // Una firma repetible puede prestar el lugar que guarda en su entorno.
 // Sin esa firma, devolver la captura sigue infiriendo una sola entrega.
 func (c *checker) arrowResult(x ir.Expr, pos syntax.Pos) ir.Expr {
+	if ir.LazyCursorElem(x.Type()) != nil {
+		return c.cursorReturn(x, pos)
+	}
 	if len(c.memoryDeps(x)) != 0 {
 		return c.memoryReturn(x, pos)
 	}
@@ -499,10 +505,13 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		for _, p := range fn.TypeParams {
 			ts = append(ts, sub[p])
 		}
-		c.checkConstraints(fn.TypeParams, ts, e.Pos)
+		concrete := c.checkCallConstraints(fn, ts, e.Pos)
 		fn = c.specialize(fn, sub)
 		c.checkParameterUses(fn, e.Pos)
 		c.checkTaskArguments(fn, e.Pos)
+		if concrete {
+			fn = c.concreteFunction(fn)
+		}
 	}
 	fn = c.concreteFunctionReference(fn)
 	borrowed := fn.ReturnBorrow != nil && fn.ReturnBorrow.Fields == nil
@@ -516,11 +525,12 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		c.errf(e.Pos, "la función devuelve un dueño que presta su memoria; llámala por su nombre")
 		return bad
 	}
-	if fn.CursorBorrow != nil {
-		c.errf(e.Pos, "todavía no: valor de función que devuelve un iterador prestado; llama la función por su nombre")
+	t := ir.FunctionWithResult(fn.Params, fn.Ret, "", borrowed)
+	if fn.CursorBorrow != nil && fn.CursorBorrow.ForSignature(t.CursorBorrow) == nil {
+		c.errf(e.Pos, "la función que devuelve un iterador prestado necesita una sola entrada prestada; llámala por su nombre")
 		return bad
 	}
-	return &ir.FuncRef{Line: e.Pos.Line, Col: e.Pos.Col, Func: fn, T: ir.FunctionWithResult(fn.Params, fn.Ret, "", borrowed)}
+	return &ir.FuncRef{Line: e.Pos.Line, Col: e.Pos.Col, Func: fn, T: t}
 }
 
 // Use an ordinary forwarding arrow so capture, move and waiting semantics

@@ -25,7 +25,7 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 
 // CheckProgramWithPrelude revisa el preludio junto con los demás módulos.
 func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*ir.Program, []syntax.Error) {
-	prog := &ir.Program{Stringable: ir.StringableUses{}}
+	prog := &ir.Program{Stringable: ir.StringableUses{}, Dispatch: ir.Dispatch{}}
 	if len(files) == 0 {
 		return prog, nil
 	}
@@ -33,6 +33,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	if preludeFile != nil {
 		files = append(slices.Clone(files), preludeFile)
 	}
+	uses := &protocolUses{concrete: map[*ir.Func]bool{}, synchronous: map[protocolSite]bool{}}
 	integer := ir.IntegerList()
 	contracts := &lockContracts{program: prog}
 	prog.Error = preludeError()
@@ -102,6 +103,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		c.unionTypes = unionTypes
 		c.defaultHelpers = map[defaultHelperKey]*ir.Func{}
 		c.stringableUses = prog.Stringable
+		c.protocolUses = uses
 		c.aliases = map[string]*groupAlias{}
 		c.aliasActive = map[string]bool{}
 		c.slots = slots
@@ -583,7 +585,11 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	for _, file := range files {
 		c := cs[file]
 		for _, fn := range c.module.Funcs {
-			if fn.Name == "[iterator]" && c.iterElement(fn.Ret, false) == nil {
+			if fn.Name != "[iterator]" {
+				continue
+			}
+			fn.IteratorNext = c.method(fn.Ret, "next", false)
+			if c.iterElement(fn.Ret, false) == nil {
 				c.errf(funcDecls[fn].Pos, "[iterator] debe devolver un Iterator<T>; agrega %s al tipo devuelto", iteratorNextSignature)
 			}
 		}
@@ -728,6 +734,14 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			}
 		}
 	}
+	lists := []*ir.TypeList{integer}
+	for _, union := range unionTypes {
+		if union.TypeList != nil {
+			lists = append(lists, union.TypeList)
+		}
+	}
+	var cleanupWaits map[*ir.Func]bool
+	var blockingWaits func(any) bool
 	headerErrs := map[*checker][]syntax.Error{}
 	headerUnsafeUses := maps.Clone(unsafeUses)
 	for _, file := range files {
@@ -787,21 +801,25 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			}
 		}
 		if !changed && len(paramUses) == previousUses && len(viewCopies) == previousViews && len(taskTypeParams) == previousTransfers {
+			snapshot := *prog
+			cleanupWaits, blockingWaits = inferProtocolWaits(&snapshot, references, lists)
+			if uses.update(cleanupWaits) {
+				// La próxima pasada vuelve a decidir qué adquisiciones suspenden
+				// después de estabilizar las esperas externas.
+				for _, f := range snapshot.Funcs {
+					f.LockWait = false
+				}
+				continue
+			}
+			*prog = snapshot
 			break
 		}
 	}
 	for _, helper := range references.helpers {
 		helper.owner.module.Funcs = append(helper.owner.module.Funcs, helper.fn)
-		prog.Funcs = append(prog.Funcs, helper.fn)
 		funcDecls[helper.fn] = helper.decl
 	}
-	for _, iface := range prog.Interfaces {
-		for _, instance := range iface.Instances {
-			if len(instance.Implementors) > 0 {
-				prog.Interfaces = append(prog.Interfaces, instance)
-			}
-		}
-	}
+	uses.check(references, cleanupWaits)
 	// Once return origins stabilize, report copies made by the concrete
 	// interface adapters at the method that requires them.
 	for _, iface := range prog.Interfaces {
@@ -822,18 +840,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			}
 		}
 	}
-	for _, file := range files {
-		prog.Funcs = append(prog.Funcs, cs[file].module.Defaults...)
-	}
-	ir.InferWaits(prog)
-	lists := []*ir.TypeList{integer}
-	for _, union := range unionTypes {
-		if union.TypeList != nil {
-			lists = append(lists, union.TypeList)
-		}
-	}
 	finishTypeListMethods(lists, references)
-	cleanupWaits, blockingWaits := ir.BlockingWaits(prog)
 	cleanups := cleanupBindings(prog)
 	cleanupEffects := map[*ir.Block][]cleanupSite{}
 	for _, file := range files {
@@ -872,8 +879,8 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			if fn.Name == "[dispose]" {
 				_, receipt := fn.Ret.(*ir.Async)
 				fn.ExplicitCleanupOnly = receipt || cleanupWaits[fn]
-			} else if fn.Waits && (fn.Protocol && fn.Name != "[call]" && fn.Name != "[text]" || fn.Name == "next" && fn.Owner != nil && !fn.ConditionalReceiver) {
-				c.errf(funcDecls[fn].Pos, "todavía no: este protocolo espera; espera primero en una función normal")
+			} else if fn.Waits && fn.Name == "[lock]" {
+				c.errf(funcDecls[fn].Pos, "[lock] no puede esperar mientras toma el permiso; espera antes de llamar a lock")
 			}
 			ir.Walk(fn.Body, func(node any) bool {
 				switch value := node.(type) {
@@ -962,6 +969,7 @@ func (c *checker) receiverMatches(fn *ir.Func, owner ir.Type) bool {
 	probe := *c
 	probe.headers, probe.errs = false, nil
 	probe.stringableUses = ir.StringableUses{}
+	probe.protocolUses = nil
 	probe.checkConstraints(fn.ReceiverParams, args, syntax.Pos{})
 	return len(probe.errs) == 0
 }

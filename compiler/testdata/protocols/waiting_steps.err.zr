@@ -1,0 +1,21 @@
+struct Cursor {}
+&Cursor.next(): (i32, bool) { _ := (async {}).wait(); return 0, true }
+struct Source {}
+Source.[iterator](): Cursor => Cursor {}
+struct Lazy {}
+Lazy.[iterator](): Yield<i32> { yield 1 }
+struct Cleanup {}
+Cleanup.[dispose]() { cursor := Cursor {}; for n in cursor { stdo.line(n) } }
+read<T: Iterable<i32>>(x: T) { for n in x { stdo.line(n) } }
+
+main() {
+  key := Ref:new(1)
+  s := Source {}
+  _ := lock key.read { for n in s { stdo.line(n) } } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { _ := s.get(0) } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { read(Lazy {}) } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { read(s) } // ERROR: dentro de lock nada puede esperar
+  _ := Cleanup {} // ERROR: [dispose] no puede esperar
+  _it: Iterator<i32> = Cursor {} // ERROR: exige un método síncrono
+  _source: Iterable<i32> = Source {} // ERROR: exige un método síncrono
+}

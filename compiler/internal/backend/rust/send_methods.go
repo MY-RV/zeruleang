@@ -37,6 +37,9 @@ func (p *plan) planSendMethods() {
 	}
 	scan = func(body *ir.Block, send bool) {
 		ir.Walk(body, func(node any) bool {
+			if send {
+				ir.ProtocolCalls(node, visit)
+			}
 			switch x := node.(type) {
 			case *ir.Task:
 				scan(x.Body, false)
@@ -54,10 +57,6 @@ func (p *plan) planSendMethods() {
 			case *ir.Call:
 				if send {
 					visit(x.Func)
-				}
-			case *ir.Stringify:
-				if send {
-					visit(x.Method)
 				}
 			}
 			return true

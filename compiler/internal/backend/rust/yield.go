@@ -71,14 +71,18 @@ func (e *emitter) yieldLoop(loop *ir.Loop, label string) {
 	e.line("{")
 	e.ind++
 	cursor := e.fresh("cursor")
-	e.line("match %s { %s => {", e.expr(loop.Iter, owned), cursor)
+	binding := cursor
+	if ir.FuncWaits(loop.Next) {
+		binding = "mut " + cursor
+	}
+	e.line("match %s { %s => {", e.expr(loop.Iter, owned), binding)
 	e.ind++
 	index := ""
 	if loop.Key != nil {
 		index = e.fresh("index")
 		e.line("let mut %s: usize = 0;", index)
 	}
-	e.line("%swhile let %s(%s) = %s {", label, e.some, loopBinding(loop.Var), cursor+".next().await")
+	e.line("%swhile let %s(%s) = %s {", label, e.some, loopBinding(loop.Var), e.cursorStep(cursor, loop.Next))
 	if index != "" {
 		e.ind++
 		e.line("let %s: usize = %s;", loopBinding(loop.Key), index)
@@ -91,6 +95,22 @@ func (e *emitter) yieldLoop(loop *ir.Loop, label string) {
 	e.line("} }")
 	e.ind--
 	e.line("}")
+}
+
+// Un next de zerulean devuelve (valor, terminado), incluso cuando el valor es nil.
+func (e *emitter) cursorStep(cursor string, next *ir.Func) string {
+	if next == nil {
+		if !e.async {
+			return e.blockOnCallback(cursor + ".next()")
+		}
+		return cursor + ".next().await"
+	}
+	call := cursor + "." + e.funcName(next) + "()"
+	if next.Extension {
+		call = e.extensionPath(next) + "::" + e.funcName(next) + "(&mut " + cursor + ")"
+	}
+	value := e.temp()
+	return "match " + e.awaitCall(next, call) + " { (" + value + ", false) => " + e.some + "(" + value + "), _ => " + e.none + " }"
 }
 
 const yieldRuntime = `

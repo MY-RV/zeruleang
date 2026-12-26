@@ -339,7 +339,9 @@ func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
 			} else {
 				r.Value = c.ownedExpr(s.Value, ir.Invalid)
 				c.fn.Ret = r.Value.Type()
-				if len(c.memoryDeps(r.Value)) != 0 {
+				if ir.LazyCursorElem(r.Value.Type()) != nil {
+					r.Value = c.cursorReturn(r.Value, s.Pos)
+				} else if len(c.memoryDeps(r.Value)) != 0 {
 					r.Value = c.memoryReturn(r.Value, s.Pos)
 				} else {
 					r.Value = c.consume(r.Value, transferPurpose{kind: moveReturn}, s.Pos)

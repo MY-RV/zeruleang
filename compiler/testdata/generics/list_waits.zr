@@ -1,0 +1,23 @@
+struct A { n: i32 }
+struct B {}
+A.f(): i32 { _ := (async {}).wait(); return n }
+B.f(): i32 => 2
+A.callback(): () => i32 => () => { _ := (async {}).wait(); return 3 }
+B.callback(): () => i32 => () => 4
+A.values(): Yield<i32> { yield n }
+B.values(): Yield<i32> { yield 0 }
+
+type List = A | B
+produce<T: List>(x: T): Yield<i32> { yield x.f() }
+read<T: List>(x: T) {
+  stdo.line(x.f())
+  f := x.callback()
+  stdo.line(f())
+  for value in x.values() { stdo.line(value) }
+}
+
+main() {
+  read(A { n: 1 })
+  read(B {})
+  for n in produce(A { n: 5 }) { stdo.line(n) }
+}

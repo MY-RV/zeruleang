@@ -384,6 +384,7 @@ func (t *Iterator) String() string {
 
 // Function es una firma internada. Mode indica lectura, exclusivo o una sola entrega.
 type Function struct {
+	CursorBorrow     *BorrowResult
 	MemoryBorrow     *BorrowResult
 	LendsCapture     bool // el origen -1 es el entorno de esta función
 	CopyBorrowResult bool

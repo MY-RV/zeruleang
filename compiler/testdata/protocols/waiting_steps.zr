@@ -1,0 +1,49 @@
+pause() { _ := (async {}).wait() }
+
+struct Cursor { left: i32 }
+&Cursor.next(): (i32?, bool) {
+  pause()
+  if left == 0 { return 42, true }
+  left -= 1
+  if left == 1 { return nil, false }
+  return left, false
+}
+
+struct Source { n: i32 }
+Source.[iterator](): Cursor {
+  pause()
+  return Cursor { left: n }
+}
+Source.next(): i32 { pause(); return n }
+
+struct Lazy { n: i32 }
+Lazy.[iterator](): Yield<i32?> {
+  pause()
+  yield n
+  yield nil
+}
+
+read<T: Iterable<i32?>>(x: T) {
+  for i, item in x { stdo.line("{i} {item}") }
+  stdo.line(x.map((item) => item == nil).len())
+  stdo.line(x.get(0))
+}
+forward<T: Iterable<i32?>>(x: T) { read(x) }
+step<T: Iterator<i32?>>(x: &T) {
+  item, done := x.next()
+  stdo.line("{item} {done}")
+}
+
+main() {
+  source := Source { n: 3 }
+  stdo.line(source.next())
+  cursor := source.[iterator]()
+  step(cursor)
+  for item in cursor { stdo.line(item) }
+  read(source)
+  lazy := Lazy { n: 7 }
+  for item in lazy { stdo.line(item) }
+  forward(lazy)
+  xs: i32?[] = [9]
+  read(xs)
+}

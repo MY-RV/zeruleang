@@ -324,7 +324,7 @@ func (e *emitter) checkedCallOrigin() ir.Expr {
 func checkedInterfaceDispatch(f *ir.Func) bool {
 	base := baseFunc(f)
 	_, dynamic := base.Owner.(*ir.Interface)
-	return dynamic && !base.Extension
+	return dynamic && !base.Extension || base.ListMethod && ir.FuncWaits(base)
 }
 
 func (e *emitter) checkedValue(x *ir.Checked, c ctx) string {

@@ -276,7 +276,7 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	cursor, item := e.temp(), e.temp()
 	array := x.X.Type().Kind() == ir.KArray
 	text := ir.IsText(x.X.Type())
-	waiting := ir.LazyCursorElem(x.X.Type()) != nil
+	waiting := ir.LazyCursorElem(x.X.Type()) != nil || ir.FuncWaits(x.Next)
 	code := e.expr(x.X, owned)
 	if text {
 		source := e.temp()
@@ -298,7 +298,20 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	if tp, ok := x.X.Type().(*ir.TypeParam); ok && tp.Has("Iterable") {
 		code = "crate::" + e.iteratorRuntime + "IterableTrait::zr_iterator(&(" + code + "))"
 	}
-	b.WriteString("let mut " + cursor + " = " + code + "; ")
+	// El match mantiene vivos los argumentos temporales del cursor prestado
+	// mientras se recorre, igual que en un for.
+	borrowed := false
+	switch source := x.X.(type) {
+	case *ir.Call:
+		borrowed = source.Func.CursorBorrow != nil
+	case *ir.Invoke:
+		borrowed = source.T.CursorBorrow != nil
+	}
+	if borrowed {
+		b.WriteString("match " + code + " { mut " + cursor + " => { ")
+	} else {
+		b.WriteString("let mut " + cursor + " = " + code + "; ")
+	}
 	arg := e.temp()
 	switch x.Name {
 	case "sort":
@@ -320,7 +333,7 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 		b.WriteString("let mut " + result + " = ::std::vec::Vec::new(); ")
 	}
 	if waiting {
-		b.WriteString("while let Some(" + item + ") = " + cursor + ".next().await { ")
+		b.WriteString("while let Some(" + item + ") = " + e.cursorStep(cursor, x.Next) + " { ")
 	} else {
 		b.WriteString("while let Some(" + item + ") = ::std::iter::Iterator::next(&mut " + cursor + ") { ")
 	}
@@ -329,7 +342,11 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	ref := &ir.VarRef{Var: v}
 	switch x.Name {
 	case "get":
-		b.WriteString("if " + index + " == " + arg + " { " + result + " = Some(" + item + "); break; } " + index + " += 1; ")
+		found := "Some(" + item + ")"
+		if x.Elem.Kind() == ir.KOptional {
+			found = item
+		}
+		b.WriteString("if " + index + " == " + arg + " { " + result + " = " + found + "; break; } " + index + " += 1; ")
 	case "contains":
 		target := &ir.Var{Name: arg, Type: x.Elem}
 		_, target.Generic = x.Elem.(*ir.TypeParam)
@@ -350,6 +367,9 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 		b.WriteString(e.sortArray(result, x.Order))
 	}
 	b.WriteString(result + " }")
+	if borrowed {
+		b.WriteString(" } }")
+	}
 	return e.valueAdapt(b.String(), x.Type(), c)
 }
 
@@ -415,6 +435,15 @@ func (e *emitter) sortArray(array string, order *ir.Func) string {
 			return e.extensionPath(order) + "::" + e.funcName(order) + "(" + left + ", " + right + ")"
 		}
 		return left + "." + e.funcName(order) + "(" + right + ")"
+	}
+	if ir.FuncWaits(order) {
+		// sort_by no acepta un comparador que se suspenda. La inserción
+		// estable conserva el orden de los iguales y no copia elementos.
+		i, j := e.temp(), e.temp()
+		return "for " + i + " in 1.." + array + ".len() { let mut " + j + " = " + i +
+			"; while " + j + " > 0 && { let " + a + " = &" + array + "[" + j +
+			"]; let " + b + " = &" + array + "[" + j + " - 1]; " + e.awaitCall(order, less(a, b)) +
+			" } { " + array + ".swap(" + j + ", " + j + " - 1); " + j + " -= 1; } } "
 	}
 	cmp := "::std::cmp::Ordering::"
 	return array + ".sort_by(|" + a + ", " + b + "| if " + less(a, b) + " { " + cmp + "Less } else if " + less(b, a) + " { " + cmp + "Greater } else { " + cmp + "Equal }); "

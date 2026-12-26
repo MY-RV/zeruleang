@@ -91,6 +91,13 @@ func inferLockWaits(p *Program) {
 		}
 		fixed[f] = true
 	}
+	for method, implementations := range p.Dispatch {
+		if method.ListMethod {
+			for impl := range implementations {
+				fix(impl)
+			}
+		}
+	}
 	for _, i := range p.Interfaces {
 		for _, methods := range i.MethodSets {
 			for _, m := range methods {
@@ -136,7 +143,7 @@ func inferLockWaits(p *Program) {
 	for changed := true; changed; {
 		changed = false
 		for _, f := range p.Funcs {
-			if f.Origin == nil && !f.Waits && !f.LockWait && !fixed[f] && !f.Protocol && !(f.Name == "next" && f.Owner != nil) && Waits(f.Body) {
+			if f.Origin == nil && !f.Waits && !f.LockWait && !fixed[f] && !f.Protocol && NextElement(f) == nil && Waits(f.Body) {
 				f.LockWait, changed = true, true
 			}
 		}
@@ -209,7 +216,7 @@ func BlockingWaits(p *Program) (map[*Func]bool, func(any) bool) {
 			return invokes(x.A) || invokes(x.B)
 		case *Call:
 			waits := false
-			Walk(FuncOrigin(x.Func).Body, func(node any) bool {
+			visit := func(node any) bool {
 				switch n := node.(type) {
 				case *Task, *Arrow, *Generator:
 					return false
@@ -219,7 +226,12 @@ func BlockingWaits(p *Program) (map[*Func]bool, func(any) bool) {
 					}
 				}
 				return !waits
-			})
+			}
+			origin := FuncOrigin(x.Func)
+			Walk(origin.Body, visit)
+			for impl := range p.Dispatch[origin] {
+				Walk(impl.Body, visit)
+			}
 			return waits
 		}
 		return false
@@ -239,6 +251,7 @@ func BlockingWaits(p *Program) (map[*Func]bool, func(any) bool) {
 func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
 	waits := false
 	Walk(root, func(node any) bool {
+		ProtocolCalls(node, func(f *Func) { waits = waits || calls(f) })
 		switch x := node.(type) {
 		case *Task:
 			return false
@@ -272,8 +285,6 @@ func walkWaits(root any, calls func(*Func) bool, invokes func(Expr) bool) bool {
 			waits = waits || x.Waits || invokes != nil && invokes(x.Fun)
 		case *Call:
 			waits = waits || calls(x.Func)
-		case *Stringify:
-			waits = waits || calls(x.Method)
 		}
 		return true
 	})

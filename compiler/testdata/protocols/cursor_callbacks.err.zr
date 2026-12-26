@@ -1,0 +1,30 @@
+nums(xs: i32[]): Yield<i32> { for x in xs { yield x } }
+exclusive(xs: &i32[]): Yield<i32> { for x in xs { yield x } }
+first(xs: i32[], ys: i32[]): Yield<i32> { return nums(xs) }
+
+main() {
+  data := [1]
+  f := nums
+  cursor := f(data)
+  data.push(2) // ERROR: préstamo activo de un iterador
+  for n in cursor { stdo.line(n) }
+  block := (x: i32[]) => { return nums(x) }
+  for n in block(data) {
+    data.push(n) // ERROR: préstamo activo de un iterador
+  }
+  _local := () => {
+    xs := [1]
+    return nums(xs) // ERROR: préstamo de xs local
+  }
+  _capture := () => nums(data) // ERROR: préstamo de data local
+  _ambiguous := first // ERROR: necesita una sola entrada prestada
+  _arrow := (x: i32[], y: i32[]) => nums(x) // ERROR: necesita una sola entrada prestada
+  borrowed := exclusive
+  values := [2]
+  other := borrowed(values)
+  stdo.line(values.len()) // ERROR: préstamo activo de un iterador
+  for n in other { stdo.line(n) }
+  rows := [[1], [2]]
+  _mapped := rows.map(f) // ERROR: map no puede guardar un iterador
+  _temp := f([3]) // ERROR: préstamo temporal
+}

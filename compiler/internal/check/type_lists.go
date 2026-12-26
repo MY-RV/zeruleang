@@ -40,12 +40,12 @@ func (c *checker) commonListSignature(list *ir.TypeList, name string) *ir.Func {
 		if fn == nil || fn.Receiver == nil || fn.Bridge != nil ||
 			fn.Vis == "prv" || fn.Vis == "loc" && (fn.Module != list.Module || fn.Module != c.module) ||
 			fn.Vis == "itn" && fn.Module.Package != c.module.Package ||
-			len(fn.TypeParams) != 0 || ir.FuncWaits(fn) || !ir.IsCloneable(fn.Ret) && fn.ReturnBorrow != nil {
+			len(fn.TypeParams) != 0 {
 			return nil
 		}
 		ret := listMethodType(fn.Ret, member, self)
 		if method.Signature == nil {
-			method.Signature = &ir.Func{Name: name, Owner: self, Ret: ret, Vis: "pub",
+			method.Signature = &ir.Func{ListMethod: true, Name: name, Owner: self, Ret: ret, Vis: "pub",
 				Receiver: &ir.Var{Name: "this", Type: self, Mode: fn.Receiver.Mode, Param: true, Generic: true}}
 			for _, p := range fn.Params {
 				t := listMethodType(p.Type, member, self)
@@ -61,11 +61,15 @@ func (c *checker) commonListSignature(list *ir.TypeList, name string) *ir.Func {
 				return nil
 			}
 		}
+		if b := methodOrigin(fn).CursorBorrow; b != nil && len(b.Sources) == 1 && b.Sources[0] == -1 {
+			sig.CursorBorrow = &ir.BorrowResult{Sources: []int{-1}, Mutable: sig.Receiver.Mode == "&"}
+		}
 		sig.UnsafeLevel = max(sig.UnsafeLevel, fn.UnsafeLevel)
 		method.Implementations = append(method.Implementations, fn)
 	}
 	for _, previous := range list.Methods {
 		if previous.Signature.Name == name {
+			previous.Signature.CursorBorrow = method.Signature.CursorBorrow
 			return previous.Signature
 		}
 	}
@@ -103,10 +107,10 @@ func finishTypeListMethods(lists []*ir.TypeList, refs *variadicReferences) {
 				}
 				var message string
 				switch {
-				case ir.FuncWaits(origin), origin.ReturnsAwaitable:
-					message = "todavía no: métodos que esperan mediante listas de tipos; usa el tipo concreto"
-				case origin.CursorBorrow != nil, impl.ReturnBorrow != nil && !ir.IsCloneable(impl.Ret):
-					message = "todavía no: este método de una lista devuelve un préstamo que no se puede copiar; usa el tipo concreto"
+				case origin.CursorBorrow != nil && origin.CursorBorrow.ForSignature(method.Signature.CursorBorrow) == nil:
+					message = "el iterador de la lista solo puede prestar this; llama al método del tipo concreto para prestar un argumento"
+				case impl.ReturnBorrow != nil && !ir.IsCloneable(impl.Ret):
+					message = "la firma común necesita copiar el resultado prestado y su tipo no admite copias; llama al método del tipo concreto"
 				}
 				if decl := refs.decls[origin]; message != "" && decl != nil {
 					reported[origin] = true

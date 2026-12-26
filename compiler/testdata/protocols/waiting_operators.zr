@@ -1,0 +1,25 @@
+pause() { _ := (async {}).wait() }
+
+enum Level { Low = 0, High = 1 }
+Level.[<](other: Level): bool { pause(); return this() < other() }
+
+struct Number { n: i32 }
+Number.[+](other: Number): Number { pause(); return Number { n: n + other.n } }
+Number.[==](other: Number): bool { pause(); return n == other.n }
+Number.[<](other: Number): bool { pause(); return n < other.n }
+Number.[-](): i32 { pause(); return -n }
+Number.[[]](i: i32): i32 { pause(); return n + i }
+
+less<T: Ordered>(a: T, b: T): bool => a < b
+main() {
+  stdo.line(Level.High > Level.Low)
+  a := Number { n: 1 }
+  b := Number { n: 2 }
+  c := a + b
+  a += b
+  stdo.line("{c.n} {a == c} {a != b} {a >= b} {a <= b} {less(b, a)}")
+  stdo.line("{-a} {a[1]}")
+  xs := [a, b]
+  xs.sort()
+  stdo.line("{xs[0].n} {xs.contains(c)}")
+}

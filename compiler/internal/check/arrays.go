@@ -328,15 +328,17 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		c.errf(call.Pos, "%s pide un argumento", sel.Name)
 		return bad
 	}
+	var next *ir.Func
 	if x.Type().Kind() != ir.KArray && !ir.IsText(x.Type()) {
 		if factory := c.method(x.Type(), "[iterator]", false); factory != nil {
 			x = c.protocolCall(factory, x, nil, sel.Pos)
 		}
 		c.checkIteration(x.Type(), false, sel.Pos, "")
+		next = c.method(x.Type(), "next", false)
 		x = c.consumeCursor(x, transferPurpose{kind: moveTraversal}, sel.Pos)
 	}
 	defer c.hold(x)()
-	out := &ir.IterableCall{X: x, Name: sel.Name, Elem: elem, T: method.result(x.Type(), elem, nil)}
+	out := &ir.IterableCall{Next: next, X: x, Name: sel.Name, Elem: elem, T: method.result(x.Type(), elem, nil)}
 	if sort {
 		out.Order = order
 		return out
@@ -382,6 +384,10 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		if sel.Name == "filter" {
 			c.assignable(&ir.Const{T: ft.Ret}, ir.Bool, arg.ExprPos())
 		} else {
+			if ft.CursorBorrow != nil {
+				c.errf(arg.ExprPos(), "map no puede guardar un iterador que presta el elemento temporal; recórrelo dentro de un for")
+				return bad
+			}
 			if ft.Ret == ir.Void || ft.Ret == ir.Invalid {
 				c.errf(arg.ExprPos(), "map necesita una función que devuelva un valor")
 				return bad

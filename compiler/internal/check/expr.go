@@ -440,6 +440,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 				c.errf(e.Pos, "el dueño de mem.create no se puede clonar")
 				return bad
 			}
+			if c.concreteTypes != nil && containsOwnedYield(x.Type()) {
+				c.errf(e.Pos, "Yield no se puede clonar; mueve el valor o crea otro iterador")
+				return bad
+			}
 			c.errf(e.Pos, "todavía no: clone de una función o de un valor que contiene funciones o Yield")
 			return bad
 		}
@@ -1261,11 +1265,12 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		c.checkConstraints(fn.ReceiverParams, args, e.Pos)
 	}
 	fn = c.inferOwner(fn, e.Args, want, e.Pos)
-	fn = c.genericCall(fn, explicit, e.Args, want, e.Pos)
+	callName := fn.Name
+	fn, concrete := c.genericCall(fn, explicit, e.Args, want, e.Pos)
 	c.checkParameterUses(fn, e.Pos)
 	c.checkTaskArguments(fn, e.Pos)
 	if fn.Owner == nil && fn.Origin != nil {
-		needsHelper := needsConcreteCallableArgs(fn.TypeArgs)
+		needsHelper := concrete || needsConcreteCallableArgs(fn.TypeArgs)
 		for _, param := range fn.Params {
 			needsHelper = needsHelper || param.NeedsCallbackAdapter()
 		}
@@ -1290,7 +1295,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		required--
 	}
 	if !variadic && len(e.Args) > fixed || len(e.Args) < required {
-		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", fn.Name, len(slots), len(e.Args))
+		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", callName, len(slots), len(e.Args))
 		return bad
 	}
 
@@ -1311,7 +1316,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			return x
 		}
 		if field := structField(x); field != nil && field.Field.Optional && mode == "*" {
-			return c.consume(x, callArgument(fn.Name), p)
+			return c.consume(x, callArgument(callName), p)
 		}
 		if mode != "&" && ir.IsCopy(x.Type()) && (x.Type().Kind() != ir.KStruct || mode == "*") {
 			return x
@@ -1330,7 +1335,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			c.borrowArrow(x, p)
 		}
 		if mode == "*" {
-			return c.consume(x, callArgument(fn.Name), p)
+			return c.consume(x, callArgument(callName), p)
 		}
 		c.borrowArgument(x, mode, p)
 		return x
@@ -1345,7 +1350,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 	}
 	for i, slot := range slots {
 		if len(slot.vars) == 1 && slot.vars[0].Variadic {
-			out.Args = append(out.Args, c.variadicArgs(e.Args[min(i, len(e.Args)):], slot.vars[0], callArgument(fn.Name)))
+			out.Args = append(out.Args, c.variadicArgs(e.Args[min(i, len(e.Args)):], slot.vars[0], callArgument(callName)))
 			break
 		}
 		if i >= len(e.Args) {

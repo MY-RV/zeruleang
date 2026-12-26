@@ -235,7 +235,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 		case ir.LoopWhile:
 			e.line("%swhile %s {", lbl, e.expr(s.Cond, natural))
 		case ir.LoopIterator:
-			if ir.LazyCursorElem(s.Iter.Type()) != nil {
+			if ir.LazyCursorElem(s.Iter.Type()) != nil || ir.FuncWaits(s.Next) {
 				e.yieldLoop(s, lbl)
 				return
 			}

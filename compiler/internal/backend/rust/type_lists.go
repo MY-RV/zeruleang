@@ -119,6 +119,11 @@ func (e *emitter) typeListMethod(signature, implementation *ir.Func, member ir.T
 	call := ""
 	if implementation.IsNumberMethod() {
 		call = e.numberMethod(member, implementation.Name, args)
+		if ir.FuncWaits(signature) {
+			call = "::std::boxed::Box::pin(async move { " + call + " })"
+		}
+	} else if ir.FuncWaits(signature) {
+		call = e.interfaceCall(signature, implementation, "<"+e.rustType(member, false)+">", args)
 	} else {
 		call = "<" + e.rustType(member, false) + ">::" + e.funcName(implementation) + "(" + strings.Join(args, ", ") + ")"
 		if implementation.ReturnBorrow != nil {
