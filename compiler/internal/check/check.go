@@ -51,6 +51,7 @@ type loopCtx struct {
 
 type checker struct {
 	file          *syntax.File
+	editor        *editorFile
 	cloning       syntax.Expr
 	methodReturns map[*ir.Func][]returnedBorrow
 	exprPositions map[ir.Expr]syntax.Pos
@@ -137,6 +138,9 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 	if name == "_" {
 		c.recordCleanup(t, pos)
 		return v
+	}
+	if c.editor != nil {
+		c.editor.declaration(pos, name, t)
 	}
 	_, primitive := ir.Lookup(name)
 	switch old := c.lookup(name); {

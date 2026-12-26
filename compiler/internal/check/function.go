@@ -71,6 +71,11 @@ type functionContext struct {
 }
 
 func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
+	if c.editor != nil && c.editor.signatures[d] != fn {
+		editor := c.editor
+		c.editor = nil
+		defer func() { c.editor = editor }()
+	}
 	c.exprPositions = make(map[ir.Expr]syntax.Pos)
 	fn.Label = d.Label
 	delete(c.taskReturns, fn)

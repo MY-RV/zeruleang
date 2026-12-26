@@ -313,6 +313,9 @@ func (c *checker) logicalBinary(e *syntax.Binary, operand func(syntax.Expr) ir.E
 	}
 	c.logicalFacts[e] = optionalFacts{vars: c.st.known, fields: c.st.fields}
 	c.st = merge(before, c.st)
+	if c.editor != nil {
+		c.editor.expression(e, ir.Bool)
+	}
 	return &ir.Binary{Op: binOps[e.Op], X: x, Y: y, T: ir.Bool}
 }
 func (c *checker) innerPresence(v *ir.Var) bool {

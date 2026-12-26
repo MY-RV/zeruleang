@@ -107,7 +107,7 @@ var assignOps = map[syntax.Kind]string{
 	syntax.MUL_ASSIGN: "*=", syntax.QUO_ASSIGN: "/=", syntax.REM_ASSIGN: "%=", syntax.AND_ASSIGN: "&=", syntax.OR_ASSIGN: "|=", syntax.XOR_ASSIGN: "^=", syntax.SHL_ASSIGN: "<<=", syntax.SHR_ASSIGN: ">>=",
 }
 
-func (c *checker) stmt(s syntax.Stmt) ir.Stmt {
+func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 	switch s := s.(type) {
 	case *syntax.YieldStmt:
 		if c.inLock() {

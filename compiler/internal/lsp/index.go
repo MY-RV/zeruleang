@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/my-rv/zeruleang/internal/check"
 	"github.com/my-rv/zeruleang/internal/driver"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
@@ -16,9 +17,11 @@ type symbol struct {
 	name, signature, docs string
 	loc                   location
 	typ, ret, alias       *symbol
+	owner                 *symbol
 	fields                map[string]*symbol
 	elem                  *symbol
 	arrayLen              string
+	group                 bool
 	waitOptions           bool
 	elems                 []*symbol
 }
@@ -51,6 +54,7 @@ type fileIndex struct {
 	uses     map[int]binding
 	methods  map[*symbol]map[string]*symbol
 	funcs    map[*syntax.FuncDecl]*symbol
+	types    *check.FileTypes
 	embedded bool
 }
 type index struct {
@@ -61,10 +65,12 @@ type index struct {
 	native     map[*symbol]map[string]*symbol
 	timeTypes  map[string]*symbol
 	atomic     *symbol
+	cancel     *symbol
+	checked    map[*check.EditorType]*symbol
 }
 
 func buildIndex(a driver.Analysis) *index {
-	x := &index{arrays: map[*symbol]*symbol{}, files: map[string]*fileIndex{}, byAST: map[*syntax.File]*fileIndex{}, primitives: map[string]*symbol{}, native: map[*symbol]map[string]*symbol{}}
+	x := &index{arrays: map[*symbol]*symbol{}, files: map[string]*fileIndex{}, byAST: map[*syntax.File]*fileIndex{}, primitives: map[string]*symbol{}, native: map[*symbol]map[string]*symbol{}, checked: map[*check.EditorType]*symbol{}}
 	for _, name := range strings.Fields("bool text utf8 utf16 utf32 byte rune i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 Error Async Thread Array Iterator Iterable") {
 		x.primitives[name] = &symbol{name: name, signature: name, fields: map[string]*symbol{}}
 	}
@@ -77,7 +83,7 @@ func buildIndex(a driver.Analysis) *index {
 	putMethod(x.native, err, "errmsg", &symbol{name: "errmsg", signature: "errmsg(): text", ret: x.primitives["text"]})
 	x.rawTextBuiltins()
 	x.timeTypes = x.timeBuiltins()
-	cancelToken := x.cancelBuiltin()
+	x.cancel = x.cancelBuiltin()
 	x.atomic = &symbol{name: "Atomic", signature: "Atomic<T>", docs: "Valor atómico de `zr:sync`. Admite bool, Integer y @T. Se mueve y no se clona."}
 	files := a.Files
 	if a.Prelude != nil {
@@ -85,7 +91,7 @@ func buildIndex(a driver.Analysis) *index {
 	}
 	preludeScope := scope(nil)
 	for _, f := range files {
-		fi := &fileIndex{ast: f, src: a.Sources[f.Path], tokens: a.Tokens[f.Path], global: scope(preludeScope), uses: map[int]binding{}, methods: map[*symbol]map[string]*symbol{}, funcs: map[*syntax.FuncDecl]*symbol{}, embedded: f == a.Prelude}
+		fi := &fileIndex{ast: f, src: a.Sources[f.Path], tokens: a.Tokens[f.Path], global: scope(preludeScope), uses: map[int]binding{}, methods: map[*symbol]map[string]*symbol{}, funcs: map[*syntax.FuncDecl]*symbol{}, types: a.Types[f.Path], embedded: f == a.Prelude}
 		x.files[f.Path] = fi
 		x.byAST[f] = fi
 		for _, d := range f.Structs {
@@ -150,7 +156,7 @@ func buildIndex(a driver.Analysis) *index {
 						if n.Name == "Atomic" {
 							s = x.atomic
 						} else if n.Name == "CancelToken" {
-							s = cancelToken
+							s = x.cancel
 						}
 					} else if standard {
 						s = x.timeTypes[n.Name]
@@ -184,6 +190,9 @@ func buildIndex(a driver.Analysis) *index {
 		for _, d := range f.Types {
 			fi.global.get(d.Name).alias = x.typeSymbol(fi, d.Type, fi.global)
 		}
+	}
+	for _, f := range files {
+		fi := x.byAST[f]
 		for _, d := range f.Structs {
 			x.fieldTypes(fi, fi.global.get(d.Name), d.Fields)
 		}
@@ -192,12 +201,12 @@ func buildIndex(a driver.Analysis) *index {
 		}
 		for _, d := range f.Interfaces {
 			for _, m := range d.Methods {
-				fi.funcs[m].ret = x.typeSymbol(fi, m.Ret, fi.global)
+				fi.funcs[m].ret = x.returnType(fi, m)
 			}
 		}
 		for _, d := range f.Funcs {
 			s := fi.funcs[d]
-			s.ret = x.typeSymbol(fi, d.Ret, fi.global)
+			s.ret = x.returnType(fi, d)
 			if d.Receiver != "" {
 				owner := x.namedType(fi, d.Receiver, fi.global)
 				if owner != nil {
@@ -268,13 +277,20 @@ func buildIndex(a driver.Analysis) *index {
 		for _, d := range f.Constants {
 			v := x.expr(fi, d.Value, fi.global)
 			s := fi.global.get(d.Name)
-			s.typ = valueType(v)
+			s.typ = x.declType(fi, d.Pos, d.Name)
+			if s.typ == nil {
+				s.typ = valueType(v)
+			}
 			s.signature = d.Name + "!: " + symbolType(s.typ)
 		}
 		for _, d := range f.Funcs {
 			x.function(fi, d)
 		}
 	}
+	for _, fi := range x.files {
+		fi.types = nil
+	}
+	x.checked = nil
 	return x
 }
 func putMethod(m map[*symbol]map[string]*symbol, owner *symbol, name string, s *symbol) {
@@ -357,7 +373,7 @@ func (x *index) fieldTypes(fi *fileIndex, s *symbol, fields []*syntax.FieldDecl)
 		if f.Anonymous != nil {
 			x.fieldTypes(fi, v.typ, f.Anonymous.Fields)
 		} else {
-			v.typ = x.typeSymbol(fi, f.Type, fi.global)
+			v.typ = x.annotatedType(fi, f.Pos, f.Name, f.Type, fi.global)
 		}
 	}
 }
@@ -431,7 +447,7 @@ func (x *index) typeSymbol(fi *fileIndex, t *syntax.TypeExpr, e *environment) *s
 		return x.arrayType(elem)
 	}
 	if t.Group {
-		s := &symbol{name: typeText(t), fields: map[string]*symbol{}}
+		s := &symbol{name: typeText(t), fields: map[string]*symbol{}, group: true}
 		for _, f := range t.Fields {
 			v := fi.declare(f.Pos, f.Name, f.Name+": "+typeText(f.Type))
 			v.typ = x.typeSymbol(fi, f.Type, e)
@@ -455,28 +471,41 @@ func (x *index) member(fi *fileIndex, owner *symbol, name string) *symbol {
 			return elem
 		}
 	}
-	if s := owner.fields[name]; s != nil {
-		return s
-	}
-	if s := fi.methods[owner][name]; s != nil {
-		return s
-	}
-	if owner.name == "array" {
-		if s := fi.methods[x.arrayType(nil)][name]; s != nil {
+	for shape := owner; shape != nil; shape = shape.owner {
+		if s := shape.fields[name]; s != nil {
 			return s
 		}
-		if owner.elem == x.primitives["u8"] {
-			return x.native[x.arrayType(owner.elem)][name]
+	}
+	return x.method(fi, owner, name)
+}
+func (x *index) method(fi *fileIndex, owner *symbol, name string) *symbol {
+	for ; owner != nil; owner = owner.owner {
+		if s := fi.methods[owner][name]; s != nil {
+			return s
+		}
+		if owner.name == "array" {
+			if s := fi.methods[x.arrayType(nil)][name]; s != nil {
+				return s
+			}
+			if owner.elem == x.primitives["u8"] {
+				return x.native[x.arrayType(owner.elem)][name]
+			}
+		}
+		if s := x.native[owner][name]; s != nil {
+			return s
 		}
 	}
-	return x.native[owner][name]
+	return nil
 }
 func (x *index) function(fi *fileIndex, d *syntax.FuncDecl) {
 	e := scope(fi.global)
 	if d.Receiver != "" {
 		owner := x.namedType(fi, d.Receiver, e)
 		fi.recordName(d.Pos, d.Receiver, owner)
-		this := &symbol{name: "this", signature: "this: " + d.Receiver, typ: owner}
+		this := &symbol{name: "this", signature: "this: " + d.Receiver, typ: x.declType(fi, d.Pos, "this")}
+		if this.typ == nil {
+			this.typ = owner
+		}
 		if owner != nil {
 			this.loc = owner.loc
 		}
@@ -494,12 +523,12 @@ func (x *index) function(fi *fileIndex, d *syntax.FuncDecl) {
 		x.walkType(fi, p.Type, e)
 		if p.Name != "" {
 			s := fi.declare(p.Pos, p.Name, p.Name+": "+typeText(p.Type))
-			s.typ = x.typeSymbol(fi, p.Type, e)
+			s.typ = x.annotatedType(fi, p.Pos, p.Name, p.Type, e)
 			e.names[p.Name] = s
 		} else if p.Type != nil {
 			for _, field := range p.Type.Fields {
 				s := fi.declare(field.Pos, field.Name, field.Name+": "+typeText(field.Type))
-				s.typ = x.typeSymbol(fi, field.Type, e)
+				s.typ = x.annotatedType(fi, field.Pos, field.Name, field.Type, e)
 				e.names[field.Name] = s
 			}
 		}
@@ -525,12 +554,14 @@ func (x *index) block(fi *fileIndex, b *syntax.Block, e *environment) {
 	if b == nil {
 		return
 	}
-	e = scope(e)
-	e = x.label(fi, b.Pos, b.Label, e)
+	x.rescue(fi, b.Rescue, x.blockBody(fi, b, e))
+}
+func (x *index) blockBody(fi *fileIndex, b *syntax.Block, e *environment) *environment {
+	e = x.label(fi, b.Pos, b.Label, scope(e))
 	for _, s := range b.Stmts {
 		x.stmt(fi, s, e)
 	}
-	x.rescue(fi, b.Rescue, e)
+	return e
 }
 func (x *index) label(fi *fileIndex, p syntax.Pos, name string, e *environment) *environment {
 	if name == "" {
@@ -578,7 +609,10 @@ func (x *index) rescue(fi *fileIndex, r *syntax.Rescue, e *environment) {
 	e = scope(e)
 	if r.Name != "" {
 		s := fi.declare(r.Pos, r.Name, r.Name+": Error")
-		s.typ = x.primitives["Error"]
+		s.typ = x.declType(fi, r.Pos, r.Name)
+		if s.typ == nil {
+			s.typ = x.primitives["Error"]
+		}
 		e.names[r.Name] = s
 	}
 	x.block(fi, r.Body, e)
@@ -589,9 +623,11 @@ func (x *index) stmt(fi *fileIndex, node syntax.Stmt, e *environment) {
 		v := x.expr(fi, n.Value, e)
 		x.walkType(fi, n.Type, e)
 		s := fi.declare(n.Pos, n.Name, "")
-		s.typ = x.typeSymbol(fi, n.Type, e)
-		if n.Type == nil {
+		s.typ = x.annotatedType(fi, n.Pos, n.Name, n.Type, e)
+		if s.typ == nil {
 			s.typ = valueType(v)
+		} else {
+			s.typ = withTypeSource(s.typ, valueType(v))
 		}
 		s.signature = n.Name + ": " + symbolType(s.typ)
 		if n.Type != nil {
@@ -599,17 +635,23 @@ func (x *index) stmt(fi *fileIndex, node syntax.Stmt, e *environment) {
 		}
 		e.names[n.Name] = s
 	case *syntax.MultiStmt:
-		v := x.expr(fi, n.Value, e)
+		v := valueType(x.expr(fi, n.Value, e))
 		if len(n.Patterns) > 0 {
-			x.tuplePatterns(fi, n.Patterns, valueType(v), n.Define, e)
+			x.tuplePatterns(fi, n.Patterns, v, n.Define, e)
 			break
 		}
 		for i, t := range n.Names {
 			if n.Define {
 				s := fi.declare(t.Pos, t.Text, t.Text+": ?")
-				s.typ = valueType(v)
+				from := v
 				if v != nil && i < len(v.elems) {
-					s.typ = v.elems[i]
+					from = v.elems[i]
+				}
+				s.typ = x.declType(fi, t.Pos, t.Text)
+				if s.typ == nil {
+					s.typ = from
+				} else {
+					s.typ = withTypeSource(s.typ, from)
 				}
 				s.signature = t.Text + ": " + symbolType(s.typ)
 				e.names[t.Text] = s
@@ -626,12 +668,16 @@ func (x *index) stmt(fi *fileIndex, node syntax.Stmt, e *environment) {
 		iter := valueType(x.expr(fi, n.Iter, loop))
 		if n.Key != "" {
 			s := fi.declare(n.Pos, n.Key, n.Key+": usize")
-			s.typ = x.primitives["usize"]
+			s.typ = x.declType(fi, n.Pos, n.Key)
+			if s.typ == nil {
+				s.typ = x.primitives["usize"]
+			}
 			loop.names[n.Key] = s
 		}
 		if n.Value != "" {
 			s := fi.declare(n.Pos, n.Value, n.Value+": ?")
-			if iter != nil {
+			s.typ = x.declType(fi, n.Pos, n.Value)
+			if s.typ == nil && iter != nil {
 				s.typ = iter.elem
 			}
 			if s.typ == nil {
@@ -666,6 +712,12 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 	if node == nil || reflect.ValueOf(node).IsNil() {
 		return nil
 	}
+	t := x.exprType(fi, node)
+	return withExprType(x.walkExpr(fi, node, e, t), t)
+}
+
+func (x *index) walkExpr(fi *fileIndex, node syntax.Expr, e *environment, checked *symbol) *symbol {
+	infer := checked == nil
 	switch n := node.(type) {
 	case *syntax.Ident:
 		s := e.get(n.Name)
@@ -684,12 +736,18 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		}
 		return s
 	case *syntax.IntLit:
+		if !infer {
+			return nil
+		}
 		typ := n.Suffix
 		if typ == "" {
 			typ = "i32"
 		}
 		return x.primitives[typ]
 	case *syntax.FloatLit:
+		if !infer {
+			return nil
+		}
 		typ := n.Suffix
 		if typ == "" {
 			typ = "f64"
@@ -722,10 +780,7 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		f := x.expr(fi, n.Fun, e)
 		if sel, ok := n.Fun.(*syntax.Selector); ok {
 			owner := valueType(x.expr(fi, sel.X, e))
-			if method := fi.methods[owner][sel.Name]; method != nil {
-				f = method
-				fi.recordName(sel.Pos, sel.Name, f)
-			} else if method := x.native[owner][sel.Name]; method != nil {
+			if method := x.method(fi, owner, sel.Name); method != nil {
 				f = method
 				fi.recordName(sel.Pos, sel.Name, f)
 			}
@@ -734,15 +789,21 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		var firstArg *symbol
 		for i, arg := range n.Args {
 			v := x.expr(fi, arg, e)
-			if i == 0 {
+			if infer && i == 0 {
 				firstArg = valueType(v)
 			}
 		}
+		if f == x.primitives["Text"].fields["repair"] && len(n.Args) == 1 {
+			return x.textRepairResult(firstArg, checked)
+		}
+		if !infer {
+			if f != nil && f.ret != nil && (checked.group || len(checked.elems) > 0) {
+				return f.ret
+			}
+			return nil
+		}
 		if receipt := x.taskReceipt(n, firstArg); receipt != nil {
 			return receipt
-		}
-		if f == x.primitives["Text"].fields["repair"] && len(n.Args) == 1 {
-			return x.textRepairResult(firstArg)
 		}
 		if f != nil {
 			if f.alias != nil && f.alias.ret != nil {
@@ -793,6 +854,9 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 	case *syntax.Binary:
 		a := x.expr(fi, n.X, e)
 		b := x.expr(fi, n.Y, e)
+		if !infer {
+			return nil
+		}
 		switch n.Op {
 		case syntax.EQL, syntax.IDENTICAL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ, syntax.LAND, syntax.LOR:
 			return x.primitives["bool"]
@@ -812,6 +876,9 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		x.expr(fi, n.At, e)
 		for _, v := range n.More {
 			x.expr(fi, v, e)
+		}
+		if !infer {
+			return nil
 		}
 		if a != nil && a.elem != nil {
 			at := n.At
@@ -834,8 +901,17 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 	case *syntax.Spread:
 		return x.expr(fi, n.X, e)
 	case *syntax.ArrayType:
-		return x.arrayType(valueType(x.expr(fi, n.Elem, e)))
+		elem := x.expr(fi, n.Elem, e)
+		if infer {
+			return x.arrayType(valueType(elem))
+		}
 	case *syntax.TupleExpr:
+		if !infer {
+			for _, elem := range n.Elems {
+				x.expr(fi, elem, e)
+			}
+			return nil
+		}
 		tuple := &symbol{}
 		for _, elem := range n.Elems {
 			tuple.elems = append(tuple.elems, valueType(x.expr(fi, elem, e)))
@@ -845,14 +921,19 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		var elem *symbol
 		for _, v := range n.Elems {
 			s := x.expr(fi, v, e)
-			if elem == nil {
+			if infer && elem == nil {
 				elem = valueType(s)
 			}
 		}
-		return x.arrayType(elem)
+		if infer {
+			return x.arrayType(elem)
+		}
 	case *syntax.AsExpr:
 		x.expr(fi, n.X, e)
 		x.walkType(fi, n.Target, e)
+		if !infer {
+			return nil
+		}
 		target := x.typeSymbol(fi, n.Target, e)
 		switch target {
 		case x.primitives["text"], x.primitives["utf16"], x.primitives["utf32"]:
@@ -873,7 +954,7 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		for _, p := range n.Params {
 			x.walkType(fi, p.Type, inner)
 			s := fi.declare(p.Pos, p.Name, p.Name+": "+typeText(p.Type))
-			s.typ = x.typeSymbol(fi, p.Type, inner)
+			s.typ = x.annotatedType(fi, p.Pos, p.Name, p.Type, inner)
 			inner.names[p.Name] = s
 		}
 		x.walkType(fi, n.Ret, inner)
@@ -905,12 +986,7 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		x.expr(fi, n.Config, e)
 		x.block(fi, n.Body, e)
 	case *syntax.LockExpr:
-		inner := x.label(fi, n.Pos, n.Label, scope(e))
-		x.walkType(fi, n.Type, inner)
-		v := x.expr(fi, n.X, inner)
-		x.expr(fi, n.Options, inner)
-		x.block(fi, n.Body, inner)
-		return v
+		x.lock(fi, n, e)
 	case *syntax.TaskExpr:
 		inner := x.label(fi, n.Pos, n.Label, scope(e))
 		x.walkType(fi, n.Type, inner)
@@ -1182,6 +1258,9 @@ func (x *index) tuplePatterns(fi *fileIndex, ps []*syntax.TuplePattern, value *s
 			continue
 		}
 		if define {
+			if checked := x.declType(fi, p.Name.Pos, p.Name.Text); checked != nil {
+				t = withTypeSource(checked, t)
+			}
 			s := fi.declare(p.Name.Pos, p.Name.Text, p.Name.Text+": "+symbolType(t))
 			s.typ = t
 			e.names[p.Name.Text] = s

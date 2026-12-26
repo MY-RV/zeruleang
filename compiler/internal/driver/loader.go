@@ -172,7 +172,7 @@ func (out *Analysis) loadModules(entry string, cfg *projectConfig, opts loadOpti
 	if !proceed() {
 		return nil, headers
 	}
-	program, ds := check.CheckProgramWithPrelude(out.Files, prelude)
+	program, ds := check.CheckProgramWithTypes(out.Files, prelude, out.Types)
 	if len(crates.pending) > 0 {
 		ds = append(ds, rustRuntimeDiagnostics(program, opts.runtime)...)
 	}

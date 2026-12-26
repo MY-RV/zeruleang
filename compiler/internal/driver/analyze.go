@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/my-rv/zeruleang/internal/check"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
@@ -14,12 +15,22 @@ type Analysis struct {
 	Files       []*syntax.File
 	Prelude     *syntax.File
 	Sources     map[string]string
-	Tokens      map[string][]syntax.Token // Outer tokens for each source in this snapshot.
+	Tokens      map[string][]syntax.Token   // Outer tokens for each source in this snapshot.
+	Types       map[string]*check.FileTypes // Solo se llena en AnalyzeWithTypes.
 	Diagnostics []syntax.Error
 }
 
 // Analyze reads entry and its imports, preferring unsaved absolute-path overlays.
-func Analyze(entry string, overlays map[string]string) (out Analysis) {
+func Analyze(entry string, overlays map[string]string) Analysis {
+	return analyze(entry, overlays, false)
+}
+
+// AnalyzeWithTypes recoge también los tipos que usa el editor.
+func AnalyzeWithTypes(entry string, overlays map[string]string) Analysis {
+	return analyze(entry, overlays, true)
+}
+
+func analyze(entry string, overlays map[string]string, withTypes bool) (out Analysis) {
 	defer func() {
 		if r := recover(); r != nil {
 			out.Diagnostics = append(out.Diagnostics, syntax.Error{File: entry, Pos: syntax.Pos{Line: 1, Col: 1}, Msg: fmt.Sprintf("no se pudo revisar este fragmento incompleto: %v", r)})
@@ -32,6 +43,9 @@ func Analyze(entry string, overlays map[string]string) (out Analysis) {
 		cfg = &projectConfig{}
 	}
 	out.Tokens = map[string][]syntax.Token{}
+	if withTypes {
+		out.Types = map[string]*check.FileTypes{}
+	}
 	out.loadModules(entry, cfg, loadOptions{
 		overlays:    editorSources(overlays),
 		keepGoing:   true,

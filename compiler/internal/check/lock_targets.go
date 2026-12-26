@@ -16,6 +16,9 @@ func (c *checker) lockTarget(target syntax.Expr) *ir.LockTarget {
 	var x ir.Expr
 	if addr, ok := unparen(target).(*syntax.AddressExpr); ok {
 		x = c.address(addr, true)
+		if c.editor != nil {
+			c.editor.expression(target, x.Type())
+		}
 	} else {
 		x = c.expr(target, ir.Invalid)
 	}

@@ -467,9 +467,11 @@ func TestRawTextHover(t *testing.T) {
   parts := units[0..2].split(",")
   vista := bytes.trim()
   repaired, warning := Text:repair(units[0..1])
+  fromBytes, _ := Text:repair(vista)
   decoded, failure := vista as text
   stdo.line(parts.len())
   stdo.line(repaired)
+  stdo.line(fromBytes)
   if warning != nil { stdo.line(warning.errmsg()) }
   if failure == nil { stdo.line(decoded) }
 }
@@ -482,6 +484,7 @@ func TestRawTextHover(t *testing.T) {
 		c.at("hover", path, src, "Text:repair", 5):    "Text:repair(datos: u16[]): (utf16, Error?)",
 		c.at("hover", path, src, "line(parts", 5):     "parts: u16[][]",
 		c.at("hover", path, src, "line(repaired", 5):  "repaired: utf16",
+		c.at("hover", path, src, "line(fromBytes", 5): "fromBytes: text",
 		c.at("hover", path, src, "warning.errmsg", 1): "warning: Error?",
 		c.at("hover", path, src, "line(decoded", 5):   "decoded: text?",
 	}

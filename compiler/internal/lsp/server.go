@@ -235,7 +235,7 @@ func (s *server) handle(req request) (exit bool, err error) {
 		}
 		idx := s.indexes[path]
 		if idx == nil {
-			a := driver.Analyze(path, s.overlays())
+			a := driver.AnalyzeWithTypes(path, s.overlays())
 			idx = buildIndex(a)
 		}
 		if req.Method == "textDocument/completion" {
@@ -281,7 +281,7 @@ func (s *server) refresh() error {
 	sort.Strings(paths)
 	analyses := map[string]driver.Analysis{}
 	for _, path := range paths {
-		analyses[path] = driver.Analyze(path, overlays)
+		analyses[path] = driver.AnalyzeWithTypes(path, overlays)
 	}
 	for _, path := range paths {
 		// An open dependency belongs to its containing open project. Checking it

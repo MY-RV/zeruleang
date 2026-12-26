@@ -217,6 +217,9 @@ func (c *checker) makeTypeParams(ds []*syntax.TypeParam) []*ir.TypeParam {
 		p := &ir.TypeParam{Name: d.Name}
 		c.typeParams[d.Name] = p
 		out = append(out, p)
+		if c.editor != nil {
+			c.editor.declaration(d.Pos, d.Name, p)
+		}
 	}
 	context := map[string]*ir.TypeParam{}
 	for n, p := range c.typeParams {

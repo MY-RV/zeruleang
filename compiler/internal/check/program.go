@@ -15,13 +15,13 @@ func CheckProgram(files []*syntax.File) (*ir.Program, []syntax.Error) {
 	return CheckProgramWithPrelude(files, nil)
 }
 
-// CheckProgramWithPrelude revisa el preludio junto con los demás módulos.
-func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*ir.Program, []syntax.Error) {
+// editor es nil cuando nadie pide los tipos.
+func checkProgram(files []*syntax.File, preludeFile *syntax.File, editor *editorTypes) (*ir.Program, []syntax.Error) {
 	prog := &ir.Program{Stringable: ir.StringableUses{}, Dispatch: ir.Dispatch{}}
 	if len(files) == 0 {
 		return prog, nil
 	}
-	p := &programCheck{files: files, preludeFile: preludeFile, prog: prog}
+	p := &programCheck{files: files, preludeFile: preludeFile, prog: prog, editor: editor}
 	p.prepare()
 	p.resolveImports()
 	p.checkHeaders()
@@ -37,6 +37,7 @@ type programCheck struct {
 	preludeFile *syntax.File
 	library     *sourcePrelude
 	prog        *ir.Program
+	editor      *editorTypes
 	checkers    map[*syntax.File]*checker
 	asm         *asmModuleState
 
@@ -110,7 +111,7 @@ func (p *programCheck) prepare() {
 		}
 		m := &ir.Module{Path: file.Path, Package: file.Package}
 		p.prog.Modules = append(p.prog.Modules, m)
-		c := &checker{file: file, methodReturns: map[*ir.Func][]returnedBorrow{}, taskReturns: taskReturns, module: m, imports: map[string]bool{}, methods: p.methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
+		c := p.editor.attach(&checker{file: file, methodReturns: map[*ir.Func][]returnedBorrow{}, taskReturns: taskReturns, module: m, imports: map[string]bool{}, methods: p.methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}})
 		if file != p.preludeFile {
 			c.sourcePrelude = p.library
 		}
@@ -404,7 +405,7 @@ func (p *programCheck) result() (*ir.Program, []syntax.Error) {
 	if p.preludeFile != nil && !p.library.used {
 		// Una coincidencia de nombre (por ejemplo, un campo llamado Box) pudo
 		// activar el preludio. Sus pasadas de inferencia no deben alterar el Rust.
-		return CheckProgram(p.files[:len(p.files)-1])
+		return checkProgram(p.files[:len(p.files)-1], nil, p.editor.reset())
 	}
 	if p.asm != nil {
 		p.asm.finish(p.prog)

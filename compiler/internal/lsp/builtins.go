@@ -1,6 +1,8 @@
 package lsp
 
 import (
+	"slices"
+
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
@@ -130,7 +132,17 @@ func (x *index) rawTextBuiltins() {
 	}
 }
 
-func (x *index) textRepairResult(input *symbol) *symbol {
+func (x *index) textRepairResult(input, checked *symbol) *symbol {
+	if checked != nil {
+		if len(checked.elems) == 0 || checked.elems[0] != x.primitives["text"] {
+			return checked
+		}
+		// La firma pública de repair dice text para el resultado UTF-8.
+		result := *checked
+		result.elems = slices.Clone(checked.elems)
+		result.elems[0] = &symbol{name: "text", alias: checked.elems[0]}
+		return &result
+	}
 	var text *symbol
 	switch input {
 	case x.arrayType(x.primitives["u8"]):
@@ -191,8 +203,10 @@ func (x *index) timeBuiltins() map[string]*symbol {
 }
 
 func (x *index) atomicType(fi *fileIndex, arg *syntax.TypeExpr, env *environment) *symbol {
-	t := typeText(arg)
-	elem := x.typeSymbol(fi, arg, env)
+	return x.atomicSymbol(typeText(arg), x.typeSymbol(fi, arg, env))
+}
+
+func (x *index) atomicSymbol(t string, elem *symbol) *symbol {
 	name := "Atomic<" + t + ">"
 	a := &symbol{name: name, signature: name, docs: x.atomic.docs, fields: map[string]*symbol{}}
 	a.fields["new"] = &symbol{name: "new", signature: name + ":new(v: " + t + "): " + name, ret: a, docs: "Crea un atómico con el valor inicial."}

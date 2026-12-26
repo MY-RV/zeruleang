@@ -10,6 +10,7 @@ import (
 // implementaciones de la IR. Flujo, diagnósticos y usos quedan en la sonda.
 func (c *checker) typeProbe() *checker {
 	p := *c
+	p.editor = nil
 	p.errs, p.pending = nil, nil
 	p.protocolUses = nil
 	p.stringableUses = ir.StringableUses{}

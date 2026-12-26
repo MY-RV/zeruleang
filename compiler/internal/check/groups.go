@@ -148,6 +148,9 @@ func (c *checker) signature(fn *ir.Func, d *syntax.FuncDecl) {
 		fn.Params = append(fn.Params, s.vars...)
 		c.slots[fn] = append(c.slots[fn], s)
 	}
+	if c.editor != nil {
+		c.editor.signatures[d] = fn
+	}
 }
 func (c *checker) bindParams(fn *ir.Func, d *syntax.FuncDecl) {
 	k := 0

@@ -75,7 +75,7 @@ func optionalTruth(x ir.Expr) ir.Expr {
 }
 
 // optionalExpr conserva el tipo declarado para preguntas sobre presencia.
-func (c *checker) optionalExpr(e syntax.Expr) ir.Expr {
+func (c *checker) checkedOptionalExpr(e syntax.Expr) ir.Expr {
 	if ix, ok := unparen(e).(*syntax.Index); ok {
 		return c.index(ix)
 	}
@@ -203,7 +203,7 @@ var binOps = map[syntax.Kind]string{
 	syntax.GEQ: ">=", syntax.AND: "&", syntax.OR: "|", syntax.XOR: "^", syntax.SHL: "<<", syntax.SHR: ">>", syntax.LAND: "&&", syntax.LOR: "||",
 }
 
-func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
+func (c *checker) checkedExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	if _, ok := unparen(e).(*syntax.NilLit); ok {
 		if want.Kind() == ir.KOptional {
 			return &ir.Nil{T: want}
