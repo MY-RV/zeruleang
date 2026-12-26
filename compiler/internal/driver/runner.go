@@ -156,7 +156,15 @@ func (r *Runner) RustVersion(dir string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
+// En Lima el Rust no depende de la carpeta, y preguntar abre una sesión.
+var checkedVMs sync.Map
+
 func (r *Runner) checkRustVersion(dir string) error {
+	if r.Kind == "lima" {
+		if _, ok := checkedVMs.Load(r.VM); ok {
+			return nil
+		}
+	}
 	version, err := r.RustVersion(dir)
 	if err != nil {
 		return err
@@ -173,6 +181,9 @@ func (r *Runner) checkRustVersion(dir string) error {
 			minMajor, _ := strconv.Atoi(wantMajor)
 			minMinor, _ := strconv.Atoi(wantMinor)
 			if haveMajor > minMajor || haveMajor == minMajor && haveMinor >= minMinor {
+				if r.Kind == "lima" {
+					checkedVMs.Store(r.VM, true)
+				}
 				return nil
 			}
 			return fmt.Errorf("Rust %s es demasiado viejo; zer necesita Rust %s o posterior.\n%s", fields[1], minimumRust, r.rustUpdateHelp())
