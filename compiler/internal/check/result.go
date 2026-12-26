@@ -6,10 +6,6 @@ import (
 )
 
 func (c *checker) warnIgnoredResult(x ir.Expr, p syntax.Pos) {
-	if call, ok := x.(*ir.Call); ok && call.Func != nil && ir.IsCollection(call.Func.Owner) && !call.Func.Extension && x.Type().Kind() == ir.KResult {
-		c.errf(p, "se ignora un Result; usa _ := para descartarlo")
-		return
-	}
 	// Como sentencias, lock y checked pueden perder el envoltorio Result
 	// en la IR aunque se haya descartado el resultado en el fuente.
 	_, lock := x.(*ir.Lock)
@@ -101,12 +97,12 @@ func (c *checker) linkPair(a, b *ir.Var) {
 	}
 }
 
-// Un lock sin valor o la espera de una tarea sin valor solo pueden dar un
-// error, así que un nombre basta: err := t.wait() y después err = u.wait().
+// Un Result sin valor solo puede dar un error, así que un nombre basta:
+// err := t.wait(), err := m.trySet(k, v) o una función propia.
 func (c *checker) openVoidResult(x ir.Expr) ir.Expr {
 	if t, ok := x.Type().(*ir.Result); ok && t.Elem == ir.Void {
 		switch x.(type) {
-		case *ir.Lock, *ir.TaskJoin:
+		case *ir.Lock, *ir.TaskJoin, *ir.Call:
 			return &ir.ResultOpen{X: x, T: ir.OptionalOf(c.errorType)}
 		}
 	}

@@ -1,29 +1,39 @@
 //! Las entradas tienen un solo dueño y se recorren en orden de inserción.
-//! La tabla guarda únicamente posiciones, incluso para claves que no se clonan.
+//! Aparte va una tabla de posiciones con sondeo lineal: cada operación calcula
+//! el hash una sola vez, y las claves nunca se clonan.
 
 use std::borrow::Borrow;
-use std::collections::HashMap as Table;
 use std::hash::{BuildHasher, Hash, RandomState};
 
-// Cada hash ocupa los puestos 0..n de su grupo. Normalmente solo hay uno.
-type Slot = (u64, usize);
+struct Entry<K, V> {
+    hash: u64,
+    pair: Option<(K, V)>, // None es el hueco de una entrada quitada.
+}
+
+// Un puesto junta la posición más uno, en los 40 bits bajos, y los bits altos
+// del hash, que descartan casi todas las claves distintas sin ir a mirarlas.
+const POSITION: u64 = (1 << 40) - 1;
+const EMPTY: u64 = 0;
+const MIN_TABLE: usize = 8;
 
 pub struct HashMap<K, V> {
-    entries: Vec<Option<(K, V)>>,
-    positions: Table<Slot, usize, RandomState>,
+    entries: Vec<Entry<K, V>>,
+    table: Vec<u64>, // Vacía o de tamaño potencia de dos, con un cuarto libre.
+    len: usize,
+    hasher: RandomState,
 }
 
 impl<K, V> HashMap<K, V> {
     pub fn new() -> Self {
-        Self { entries: Vec::new(), positions: Table::new() }
+        Self { entries: Vec::new(), table: Vec::new(), len: 0, hasher: RandomState::new() }
     }
 
     pub fn len(&self) -> usize {
-        self.positions.len()
+        self.len
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &(K, V)> + Clone {
-        self.entries.iter().flatten()
+        self.entries.iter().filter_map(|entry| entry.pair.as_ref())
     }
 
     pub fn keys(&self) -> impl Iterator<Item = &K> + Clone {
@@ -35,10 +45,60 @@ impl<K, V> HashMap<K, V> {
     }
 
     pub fn clear(&mut self) {
-        self.positions.clear();
+        self.table.clear();
+        self.len = 0;
         for entry in self.entries.drain(..) {
             drop(entry);
         }
+    }
+
+    // Vuelve a colocar las entradas vivas, sin huecos, con sitio para una más.
+    fn rebuild(&mut self) {
+        self.entries.retain(|entry| entry.pair.is_some());
+        let size = ((self.len + 1) * 2).next_power_of_two().max(MIN_TABLE);
+        self.table.clear();
+        self.table.resize(size, EMPTY);
+        for i in 0..self.entries.len() {
+            self.place(self.entries[i].hash, i);
+        }
+    }
+
+    fn place(&mut self, hash: u64, position: usize) {
+        let mask = self.table.len() - 1;
+        let mut slot = hash as usize & mask;
+        while self.table[slot] != EMPTY {
+            slot = (slot + 1) & mask;
+        }
+        self.table[slot] = hash & !POSITION | (position as u64 + 1);
+    }
+
+    fn insert(&mut self, hash: u64, key: K, value: V) -> usize {
+        if (self.len + 1) * 4 > self.table.len() * 3 {
+            self.rebuild();
+        }
+        let i = self.entries.len();
+        assert!((i as u64) < POSITION, "capacidad desbordada");
+        self.entries.push(Entry { hash, pair: Some((key, value)) });
+        self.place(hash, i);
+        self.len += 1;
+        i
+    }
+
+    // Cierra el hueco de la tabla corriendo hacia atrás los puestos que
+    // siguen, para que ninguna búsqueda se corte antes de tiempo.
+    fn vacate(&mut self, mut free: usize) {
+        let mask = self.table.len() - 1;
+        let mut next = (free + 1) & mask;
+        while self.table[next] != EMPTY {
+            let i = (self.table[next] & POSITION) as usize - 1;
+            let home = self.entries[i].hash as usize & mask;
+            if (next.wrapping_sub(home) & mask) >= (next.wrapping_sub(free) & mask) {
+                self.table[free] = self.table[next];
+                free = next;
+            }
+            next = (next + 1) & mask;
+        }
+        self.table[free] = EMPTY;
     }
 }
 
@@ -49,91 +109,90 @@ impl<K, V> Drop for HashMap<K, V> {
 }
 
 impl<K: Hash + Eq, V> HashMap<K, V> {
-    // Ante una colisión manda la igualdad de las claves. Si no hay coincidencia,
-    // devolvemos el primer puesto libre para insertar sin calcular el hash otra vez.
-    fn locate<Q: Hash + Eq + ?Sized>(&self, key: &Q) -> (Slot, Option<usize>)
+    // El hash de la clave y, si está, su puesto en la tabla y su posición.
+    fn locate<Q: Hash + Eq + ?Sized>(&self, key: &Q) -> (u64, Option<(usize, usize)>)
     where
         K: Borrow<Q>,
     {
-        let mut slot = (self.positions.hasher().hash_one(key), 0);
-        while let Some(&i) = self.positions.get(&slot) {
-            let (stored, _) = self.entries[i].as_ref().unwrap();
-            if <K as Borrow<Q>>::borrow(stored) == key {
-                return (slot, Some(i));
-            }
-            slot.1 += 1;
+        let hash = self.hasher.hash_one(key);
+        if self.table.is_empty() {
+            return (hash, None);
         }
-        (slot, None)
+        let mask = self.table.len() - 1;
+        let mut slot = hash as usize & mask;
+        loop {
+            let value = self.table[slot];
+            if value == EMPTY {
+                return (hash, None);
+            }
+            if value & !POSITION == hash & !POSITION {
+                let i = (value & POSITION) as usize - 1;
+                let entry = &self.entries[i];
+                if entry.hash == hash && <K as Borrow<Q>>::borrow(&entry.pair.as_ref().unwrap().0) == key {
+                    return (hash, Some((slot, i)));
+                }
+            }
+            slot = (slot + 1) & mask;
+        }
     }
 
-    fn insert(&mut self, slot: Slot, key: K, value: V) -> usize {
-        let i = self.entries.len();
-        self.entries.push(Some((key, value)));
-        self.positions.insert(slot, i);
-        i
+    fn value_mut(&mut self, i: usize) -> &mut V {
+        &mut self.entries[i].pair.as_mut().unwrap().1
     }
 
     pub fn set(&mut self, key: K, value: V) {
         match self.locate(&key) {
-            (_, Some(i)) => self.entries[i].as_mut().unwrap().1 = value,
-            (slot, None) => {
-                self.insert(slot, key, value);
+            (_, Some((_, i))) => *self.value_mut(i) = value,
+            (hash, None) => {
+                self.insert(hash, key, value);
             }
         }
     }
 
     pub fn try_set(&mut self, key: K, value: V) -> Result<(), &'static str> {
-        let (slot, found) = self.locate(&key);
+        let (hash, found) = self.locate(&key);
         if found.is_some() {
             return Err("la clave ya está");
         }
-        self.insert(slot, key, value);
+        self.insert(hash, key, value);
         Ok(())
     }
 
     pub fn get_or_set(&mut self, key: K, value: V) -> &mut V {
-        let (slot, found) = self.locate(&key);
-        let i = found.unwrap_or_else(|| self.insert(slot, key, value));
-        &mut self.entries[i].as_mut().unwrap().1
+        let i = match self.locate(&key) {
+            (_, Some((_, i))) => i,
+            (hash, None) => self.insert(hash, key, value),
+        };
+        self.value_mut(i)
     }
 
     pub fn get<Q: Hash + Eq + ?Sized>(&self, key: &Q) -> Option<&V>
     where
         K: Borrow<Q>,
     {
-        let i = self.locate(key).1?;
-        Some(&self.entries[i].as_ref().unwrap().1)
+        let (_, i) = self.locate(key).1?;
+        self.entries[i].pair.as_ref().map(|(_, value)| value)
     }
 
     pub fn contains<Q: Hash + Eq + ?Sized>(&self, key: &Q) -> bool
     where
         K: Borrow<Q>,
     {
-        self.get(key).is_some()
+        self.locate(key).1.is_some()
     }
 
     pub fn remove<Q: Hash + Eq + ?Sized>(&mut self, key: &Q) -> Result<V, &'static str>
     where
         K: Borrow<Q>,
     {
-        let (slot, found) = self.locate(key);
-        let i = found.ok_or("la clave no está")?;
-        // Cerramos el hueco del grupo en la tabla, sin mover ninguna entrada.
-        let mut last = slot;
-        while self.positions.contains_key(&(last.0, last.1 + 1)) {
-            last.1 += 1;
-        }
-        let pos = self.positions.remove(&last).unwrap();
-        if last != slot {
-            self.positions.insert(slot, pos);
-        }
-        let (_, value) = self.entries[i].take().unwrap();
-        if self.entries.len() - self.len() > self.len() {
-            let mut compact = Self::new();
-            for (k, v) in self.entries.drain(..).flatten() {
-                compact.set(k, v);
-            }
-            *self = compact;
+        let (slot, i) = self.locate(key).1.ok_or("la clave no está")?;
+        self.vacate(slot);
+        self.len -= 1;
+        let (_, value) = self.entries[i].pair.take().unwrap();
+        // La tabla se ajusta a lo que queda, así que limpiar cuesta lo mismo
+        // que las veces que se quitó algo desde la limpieza anterior.
+        if self.entries.len() - self.len > self.len.max(MIN_TABLE) {
+            self.rebuild();
         }
         Ok(value)
     }

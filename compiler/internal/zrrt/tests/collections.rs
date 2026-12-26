@@ -142,3 +142,67 @@ fn las_manijas_comparan_la_caja_sin_comparar_su_contenido() {
     otra.set(1, Ref::__zr_new(SinIgualdad));
     assert!(m != otra);
 }
+
+// Compara la tabla con un modelo sin hash. Una clave que choca a propósito
+// llena grupos largos y obliga a cerrar huecos que dan la vuelta a la tabla.
+#[derive(Clone, PartialEq, Eq, Debug)]
+struct Choca(u32, u64);
+
+impl std::hash::Hash for Choca {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        (self.0 as u64 % self.1).hash(state);
+    }
+}
+
+#[test]
+fn operaciones_al_azar_contra_un_modelo() {
+    for (semilla, clases, claves) in [(1u64, 1u64, 40u32), (2, 3, 60), (3, 1 << 32, 50), (4, 1 << 32, 3000), (5, 17, 400)] {
+        let mut azar = semilla.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut dado = |n: u32| {
+            azar ^= azar << 13;
+            azar ^= azar >> 7;
+            azar ^= azar << 17;
+            (azar >> 20) as u32 % n
+        };
+        let mut mapa = HashMap::new();
+        let mut modelo: Vec<(Choca, u32)> = Vec::new();
+        for paso in 0..20_000u32 {
+            let k = Choca(dado(claves), clases);
+            let puesto = modelo.iter().position(|(m, _)| *m == k);
+            match dado(100) {
+                0..=39 => {
+                    mapa.set(k.clone(), paso);
+                    match puesto {
+                        Some(i) => modelo[i].1 = paso,
+                        None => modelo.push((k, paso)),
+                    }
+                }
+                40..=49 => {
+                    assert_eq!(mapa.try_set(k.clone(), paso).is_ok(), puesto.is_none());
+                    if puesto.is_none() {
+                        modelo.push((k, paso));
+                    }
+                }
+                50..=57 => {
+                    *mapa.get_or_set(k.clone(), paso) += 1;
+                    match puesto {
+                        Some(i) => modelo[i].1 += 1,
+                        None => modelo.push((k, paso + 1)),
+                    }
+                }
+                58..=98 => assert_eq!(mapa.remove(&k).ok(), puesto.map(|i| modelo.remove(i).1)),
+                _ if dado(20) == 0 => {
+                    mapa.clear();
+                    modelo.clear();
+                }
+                _ => {}
+            }
+            let k = Choca(dado(claves), clases);
+            assert_eq!(mapa.get(&k), modelo.iter().find(|(m, _)| *m == k).map(|(_, v)| v));
+            assert_eq!(mapa.len(), modelo.len());
+            if paso % 64 == 0 {
+                assert!(mapa.iter().eq(modelo.iter()), "orden distinto en el paso {paso}");
+            }
+        }
+    }
+}

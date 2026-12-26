@@ -1,0 +1,37 @@
+import { HashMap, HashSet } from "zr:collections"
+
+contar<K: Hashable>(xs: K[]): HashMap<K, i32> {
+  veces := HashMap<K, i32>:new()
+  for x in xs {
+    n := veces.getOrSet(clone x, 0)
+    n += 1
+  }
+  return veces
+}
+
+main() {
+  edades := HashMap<text, i32>:new()
+  edades.set("Ana", 31)
+  edades.set("Luis", 28)
+  edades.set("Ana", 32)
+  stdo.line("{edades} {edades.len()}")
+
+  edad := edades.get("Ana")
+  if edad != nil { stdo.line("Ana tiene {edad}") }
+
+  err := edades.trySet("Ana", 40)
+  stdo.line("trySet: {err}")
+  n, falla := edades.remove("Eva")
+  stdo.line("{n} {falla}")
+
+  grupos := HashMap<text, text[]>:new()
+  grupos.getOrSet("rojo", []).push("auto")
+  grupos.getOrSet("rojo", []).push("casa")
+  for (color, cosas), i in grupos { stdo.line("{i} {color}: {cosas}") }
+
+  for (palabra, total) in contar(["a", "b", "a"]) { stdo.line("{palabra} {total}") }
+
+  vistos := HashSet<i32>:new()
+  for x in [1, 2, 2, 3] { vistos.add(x) }
+  stdo.line("{vistos} {vistos.contains(2)}")
+}

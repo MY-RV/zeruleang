@@ -16,7 +16,7 @@ main() {
   valor := m.get("llave")
   m.set("otra", "nuevo") // ERROR: vista prestada activa
   stdo.line(valor)
-  m.trySet("a", "b") // ERROR: se ignora un Result
+  m.trySet("a", "b") // WARNING: se ignora un Result
 }
 
 #[sglthrd]
@@ -31,11 +31,11 @@ prestamos() {
   lista := m.getOrSet("l", [])
   m.set("y", []) // ERROR: préstamo exclusivo activo
   lista.push(5)
-  m.remove("y") // ERROR: se ignora un Result
+  m.remove("y") // WARNING: se ignora un Result
   s := HashSet<text>:new()
   for x in s { s.add("a") } // ERROR: préstamo activo
-  s.tryAdd("a") // ERROR: se ignora un Result
-  s.remove("a") // ERROR: se ignora un Result
+  s.tryAdd("a") // WARNING: se ignora un Result
+  s.remove("a") // WARNING: se ignora un Result
 }
 
 valores() {

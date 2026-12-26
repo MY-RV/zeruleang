@@ -1,0 +1,13 @@
+validar(n: i32): Result<void> {
+  if n < 0 { return nil, error("negativo") }
+  return nil
+}
+main() {
+  a := validar(1)
+  b := validar(-1)
+  b2: Result<void> = validar(-2)
+  _, c := b2
+  stdo.line("{a} | {b} | {c}")
+  a = validar(-3)
+  stdo.line(a)
+}
