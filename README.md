@@ -20,7 +20,7 @@ go install ./cmd/zer
 go run ./cmd/zer emit ../examples/basics/hello.zr
 ```
 
-Para ejecutar un programa, instala Rust y Cargo con [rustup](https://rustup.rs/) si te faltan.
+Para ejecutar un programa, instala Rust 1.100 o posterior y Cargo con [rustup](https://rustup.rs/) si te faltan.
 Con `zer` en el `PATH`, desde la raíz del repositorio:
 
 ```sh
@@ -33,11 +33,15 @@ caché del usuario, bajo `zerulean/build/<archivo>-<hash>`. `zer build` deja el 
 junto al archivo `.zr`. Para experimentar, crea tus archivos en `playground/`, que queda
 fuera de Git.
 
+`zer clean` borra las compilaciones de la caché e indica su tamaño en bytes. Espera si
+hay una compilación en curso. Las descripciones de crates se conservan.
+
 Para los imports `rust:`, Cargo puede descargar los crates. Si existe `~/.cache/zerulean/vendor`
 o la carpeta indicada por `ZERULEAN_VENDOR`, los usa de ahí y compila sin red. El adaptador
-necesita un `rustdoc` que emita JSON en formato 61. Puedes elegir un toolchain de rustup
-con `RUSTUP_TOOLCHAIN`. Si falta el JSON de `core`, `zer`
-lo genera con las fuentes de Rust. Puedes instalarlas con `rustup component add rust-src`.
+lee el formato 61 de rustdoc. Si tu Rust escribe otro formato, `zer` usa Rust 1.100.1
+para generar las descripciones y tu Rust habitual para compilar el programa. Prepara esa
+versión con `rustup toolchain install 1.100.1 --component rust-src`. Si falta el JSON
+de `core`, `zer` lo genera con las fuentes de la versión que use para las descripciones.
 Para importar cabeceras con `c:`, instala Clang o un `cc` compatible con su AST JSON.
 
 ## Usar la VM de Lima
@@ -60,8 +64,7 @@ y `zer build` recupera un ejecutable de Linux ARM. Cuando no hay Cargo local, `z
 la VM si está prendida. `ZERULEAN_RUNNER=local` y `ZERULEAN_RUNNER=lima` fuerzan la elección.
 `ZERULEAN_LIMA_VM` elige la VM y `ZERULEAN_VENDOR` permite cambiar la carpeta de crates.
 
-Para limpiar únicamente las compilaciones de la VM, usa
-`limactl shell zerulean -- sh -c 'rm -rf "$HOME/zerulean-build"'`. Para quitar la VM entera,
+Para limpiar las compilaciones de la VM, usa `ZERULEAN_RUNNER=lima zer clean`. Para quitar la VM entera,
 `limactl delete --force zerulean`. Los crates descargados se conservan en el Mac
 hasta que se borre `~/.cache/zerulean`.
 

@@ -75,11 +75,11 @@ echo 'diagnóstico interno de cargo' >&2
 `
 	for name, contents := range map[string]string{
 		"cargo": script,
-		"rustc": "echo 'rustc 1.91.1 (local)'\n",
+		"rustc": "echo 'rustc 1.100.1 (local)'\n",
 		"limactl": `
 case "$1" in
   list) echo Running ;;
-  shell) echo 'rustc 1.92.0 (lima)' ;;
+  shell) echo 'rustc 1.101.0 (lima)' ;;
   *) exit 1 ;;
 esac
 `,
@@ -154,8 +154,8 @@ func TestRunnerVersion(t *testing.T) {
 	fakeLocalTools(t, "main", "exit 0\n")
 	t.Setenv("ZERULEAN_LIMA_VM", "prueba")
 	for _, tc := range []struct{ force, rust, mode string }{
-		{"", "rustc 1.91.1 (local)", "local"},
-		{"lima", "rustc 1.92.0 (lima)", "VM de Lima (prueba)"},
+		{"", "rustc 1.100.1 (local)", "local"},
+		{"lima", "rustc 1.101.0 (lima)", "VM de Lima (prueba)"},
 	} {
 		t.Setenv("ZERULEAN_RUNNER", tc.force)
 		var stdout, stderr bytes.Buffer
@@ -163,6 +163,32 @@ func TestRunnerVersion(t *testing.T) {
 		if code := run([]string{"version"}, &stdout, &stderr); code != 0 || stdout.String() != want || stderr.Len() > 0 {
 			t.Fatalf("salida %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 		}
+	}
+}
+
+func TestLocalCleanCommand(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"HOME", "XDG_CACHE_HOME", "LOCALAPPDATA", "PATH"} {
+		t.Setenv(name, dir)
+	}
+	t.Setenv("ZERULEAN_RUNNER", "local")
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	build := filepath.Join(cache, "zerulean", "build")
+	if err := os.MkdirAll(build, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(build, "archivo"), []byte("binario"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"clean"}, &stdout, &stderr); code != 0 || stderr.Len() > 0 || !strings.Contains(stdout.String(), "7 bytes") {
+		t.Fatalf("salida %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+	if _, err := os.Stat(build); !os.IsNotExist(err) {
+		t.Fatalf("la caché sigue en %s: %v", build, err)
 	}
 }
 func TestWarningsAndErrors(t *testing.T) {

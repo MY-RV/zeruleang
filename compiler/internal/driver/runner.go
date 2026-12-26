@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	rustadapter "github.com/my-rv/zeruleang/internal/adapter/rust"
 )
 
 // Runner es dónde corren cargo y los ejecutables generados: en la máquina o en una VM de Lima.
@@ -27,9 +29,9 @@ type Runner struct {
 
 const installRust = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
 
-// La edición 2021 pide 1.56. Los punteros &raw (también en zrrt) y los
-// bloques unsafe extern del puente C piden 1.82, y la raíz entera de zr:math, 1.84.
-const minimumRust = "1.84"
+// Las closures async piden 1.85 y las conversiones entre dyn, 1.86.
+// El lector de crates usa el formato rustdoc 61, de Rust 1.100.
+var minimumRust = rustadapter.FormatToolchain[:strings.LastIndexByte(rustadapter.FormatToolchain, '.')]
 
 // FindRunner respeta ZERULEAN_RUNNER. En automático prefiere Cargo local a Lima.
 func FindRunner() (*Runner, error) {
@@ -404,14 +406,35 @@ func (r *Runner) BuildDir(source, name string) (string, error) {
 // Dos procesos pueden pedir la misma compilación. El candado de Cargo protege
 // target, y este protege también el manifiesto y los fuentes que escribe zer.
 func lockLocalBuild(dir string) (func(), error) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	root := filepath.Dir(dir)
+	if err := os.MkdirAll(filepath.Dir(root), 0o755); err != nil {
 		return nil, err
 	}
-	lock, err := os.OpenFile(filepath.Join(dir, ".zer-lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	releaseCache, err := lockBuildFile(root+".lock", false)
 	if err != nil {
 		return nil, err
 	}
-	if err := waitLock(lock); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		releaseCache()
+		return nil, err
+	}
+	releaseProject, err := lockBuildFile(filepath.Join(dir, ".zer-lock"), true)
+	if err != nil {
+		releaseCache()
+		return nil, err
+	}
+	return func() {
+		releaseProject()
+		releaseCache()
+	}, nil
+}
+
+func lockBuildFile(path string, exclusive bool) (func(), error) {
+	lock, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := waitLock(lock, exclusive); err != nil {
 		lock.Close()
 		return nil, err
 	}

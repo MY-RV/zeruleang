@@ -252,18 +252,19 @@ if [ "${ZERULEAN_TEST_FAIL:-}" = 1 ]; then
 fi
 `)
 	fakeRunnerTool(t, filepath.Join(dir, "rustc"), "printf 'rustc %s (prueba)\\n' \"$ZERULEAN_TEST_RUST_VERSION\"\n")
-	t.Setenv("ZERULEAN_TEST_RUST_VERSION", "1.81.0")
+	t.Setenv("ZERULEAN_TEST_RUST_VERSION", "1.99.0")
 	entry := filepath.Join(t.TempDir(), "main.zr")
 	if err := os.WriteFile(entry, []byte("main() {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Build(entry, false); err == nil || !strings.Contains(err.Error(), minimumRust) || !strings.Contains(err.Error(), "rustup update") {
+	if _, err := Build(entry, false); err == nil || !strings.Contains(err.Error(), "1.99.0") ||
+		!strings.Contains(err.Error(), "1.100 o posterior") || !strings.Contains(err.Error(), "rustup update") {
 		t.Fatalf("se esperaba un error de versión antes de compilar: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "cargo.log")); !os.IsNotExist(err) {
 		t.Fatalf("se llamó a Cargo con un Rust viejo: %v", err)
 	}
-	t.Setenv("ZERULEAN_TEST_RUST_VERSION", minimumRust+".0")
+	t.Setenv("ZERULEAN_TEST_RUST_VERSION", "1.100.0")
 	bin, runner, err := BuildProgram(entry, false, Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -309,7 +310,7 @@ main() { unsafe({ level: "unstructured" }) { stdo.line(api.number()) } }
 		t.Fatal(err)
 	}
 	fakeRunnerTool(t, filepath.Join(dir, "cargo"), "printf '%s\\n' \"$@\" > \"$HOME/cargo.log\"\n")
-	fakeRunnerTool(t, filepath.Join(dir, "rustc"), "echo 'rustc 1.99.0 (prueba)'\n")
+	fakeRunnerTool(t, filepath.Join(dir, "rustc"), "echo 'rustc 1.100.1 (prueba)'\n")
 	if _, err := Build(entry, false); err == nil || !strings.Contains(err.Error(), "para enlazar las librerías de C: falta clang o cc") {
 		t.Fatalf("se esperaba un error de enlazador: %v", err)
 	}

@@ -4,6 +4,7 @@
 //	zer emit  archivo.zr     imprime el Rust generado
 //	zer build archivo.zr     genera un ejecutable optimizado junto al archivo
 //	zer run   archivo.zr …   compila y corre (args van al programa)
+//	zer clean                 borra las compilaciones de la caché
 //	zer version               muestra la versión y el entorno de Rust
 package main
 
@@ -33,6 +34,7 @@ const usage = `uso: zer <comando> [archivo.zr]
   emit     imprime el Rust generado
   build    deja un ejecutable optimizado junto al archivo
   run      compila y corre (los argumentos restantes van al programa)
+  clean    borra las compilaciones de la caché y muestra cuánto liberó
   version  muestra la versión de zer, el Rust y el entorno de ejecución
   lsp      inicia el servidor de lenguaje por stdio
 
@@ -52,6 +54,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 0
 		case "version":
 			printVersion(stdout, stderr)
+			return 0
+		case "clean":
+			size, err := driver.CleanBuilds()
+			if err != nil {
+				return fail(stderr, err)
+			}
+			fmt.Fprintf(stdout, "Liberados %.1f MB de la caché de compilaciones.\n", float64(size)/1e6)
 			return 0
 		}
 	}

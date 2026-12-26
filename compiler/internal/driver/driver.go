@@ -187,19 +187,15 @@ func CheckWithOptions(path string, options Options) error {
 }
 
 // La selección es perezosa: un programa sin imports de Rust se revisa sin Cargo.
-// El candado local dura hasta acabar con la documentación y el binario.
+// El candado dura hasta acabar con la documentación y el binario.
 func buildRunner(entry string) (find func() (*Runner, error), release func()) {
 	var unlock func()
 	find = sync.OnceValues(func() (*Runner, error) {
 		runner, err := FindRunner()
-		if err != nil || runner.Kind != "local" {
-			return runner, err
-		}
-		dir, err := runner.BuildDir(entry, crateName(entry))
 		if err != nil {
 			return nil, err
 		}
-		unlock, err = lockLocalBuild(dir)
+		unlock, err = runner.lockBuild(entry)
 		return runner, err
 	})
 	return find, func() {

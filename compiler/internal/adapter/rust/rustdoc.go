@@ -10,7 +10,10 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-const FormatVersion = 61
+const (
+	FormatVersion   = 61
+	FormatToolchain = "1.100.1"
+)
 
 // rustdoc groups modules, functions and re-exports in its index. Resolve IDs
 // there instead of guessing that an item's private definition path is callable.
