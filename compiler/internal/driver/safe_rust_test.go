@@ -121,7 +121,7 @@ main() {
 }
 
 func TestSafeDeferBorrowedYield(t *testing.T) {
-	source := `values(content: text): Yield<text> { yield content }
+	source := `values(content: text): Yield<text> { yield clone content }
 main() {
   defer stdo.line("done")
   content := "borrowed"
@@ -138,7 +138,7 @@ main() {
 func TestSafeDeferLocalDisposalOrder(t *testing.T) {
 	source := `struct Lease { n: i32 }
 Lease.[dispose]() { stdo.line("dispose {n}") }
-values(content: text): Yield<text> { yield content }
+values(content: text): Yield<text> { yield clone content }
 main() {
   first := Lease { n: 1 }
   defer# { stdo.line("defer {first.n}") }
@@ -155,7 +155,7 @@ main() {
 }
 
 func TestSafeDeferBorrowedYieldCapturedOwner(t *testing.T) {
-	source := `values(content: text): Yield<text> { yield content }
+	source := `values(content: text): Yield<text> { yield clone content }
 main() {
   content := "borrowed"
   defer# { stdo.line(content) }
