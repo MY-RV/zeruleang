@@ -347,6 +347,10 @@ func (c *checker) textProtocol(t ir.Type) *ir.Func {
 // checkIteration comprueba una llamada concreta o las firmas de un contrato
 // que podrá invocar el iterador fuera del bloque donde se obtuvo.
 func (c *checker) checkIteration(t ir.Type, iterable bool, p syntax.Pos, contract string) bool {
+	if iterable && contract != "" && directCollection(t) {
+		c.errf(p, "%s no puede entregar elementos propios como %s; usa la colección directamente o una función libre genérica", t, contract)
+		return false
+	}
 	name := "next"
 	if iterable {
 		name = "[iterator]"

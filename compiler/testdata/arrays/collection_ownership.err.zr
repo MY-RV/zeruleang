@@ -1,0 +1,50 @@
+guardar(v: *text?) {}
+tomar(v: *text): bool => true
+fila(v: text[1]): usize => v.len()
+
+prestado(xs: text[]) {
+  _ := xs.filter((s) => true) // ERROR: (clone xs).filter
+  _ := xs as text[1] // ERROR: clone xs
+}
+
+local(): text? {
+  xs := ["a"]
+  return xs.get(0) // ERROR: clone xs.get(0)
+}
+
+main() {
+  xs := ["a"]
+  guardar(xs.get(0)) // ERROR: clone xs.get(0)
+  _ := xs.filter((v) => true)
+  stdo.line(xs.len()) // ERROR: (clone xs).filter
+
+  ys := ["b"]
+  anterior := ys.get(0) // ERROR: clone ys.get(0)
+  ys = ["c"]
+  stdo.line(anterior)
+
+  vivos := ["a"]
+  activo := vivos.get(0)
+  vivos.push("b") // ERROR: vivos tiene una vista prestada activa
+  stdo.line(activo)
+
+  otros := ["a"]
+  pendiente := otros.get(0) // ERROR: clone otros.get(0)
+  _ := otros.filter((s) => true)
+  stdo.line(pendiente)
+
+  temporal := ["hola"].get(0) // ERROR: clone ["hola"].get(0)
+  stdo.line(temporal)
+
+  zs := ["d"]
+  _ := zs[..].filter((v) => true) // ERROR: (clone zs[..]).filter
+  _ := zs.filter(tomar) // ERROR: filter necesita una función que lea un elemento
+
+  filas: text[1][] = [["uno"]]
+  _ := filas.map(fila) // ERROR: map necesita una función que lea un elemento
+
+  lista := ["e"]
+  _ := lista as text[1] // ERROR: clone lista
+  stdo.line(lista.len())
+  _datos: Iterable<text> = ["f"] // ERROR: no puede entregar elementos propios
+}

@@ -16,10 +16,10 @@ main() {
   stdo.line(xs.get(1))
   stdo.line(xs.map((x) => x.n))
   stdo.line(xs.contains(Marca { n: 2 }))
-  stdo.line(xs.filter((x) => x.n == 1))
   ys := [Marca { n: 3 }]
   ys.push(...xs)
   stdo.line(ys)
+  stdo.line(ys.filter((x) => x.n == 1))
   caja: Caja? = Caja { marca: Marca { n: 4 } }
   v := caja?.marca
   if v != nil { stdo.line(v.n) }

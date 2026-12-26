@@ -157,6 +157,10 @@ func (c *checker) usePath(v *ir.Var, path string, p syntax.Pos) {
 			c.usePath(v, path, p)
 			return
 		}
+		if m.to.kind == moveFilter && ir.IsCloneable(v.Type) {
+			c.reusedFilter(v.Name+"."+h, m, p)
+			return
+		}
 		c.errf(p, "%s no está completo: falta %s, movido en la línea %d; reasigna el campo o usa clone", v.Name, h, m.pos.Line)
 	}
 }

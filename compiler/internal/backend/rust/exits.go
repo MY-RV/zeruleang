@@ -405,10 +405,15 @@ func (e *emitter) optionalCallCode(x *ir.OptionalCall) string {
 			subject = "(" + e.place(x.X) + ").as_mut()"
 		}
 	default:
-		subject = "(" + e.expr(x.X, natural) + ").as_ref()"
+		subject = "(" + e.expr(x.X, natural) + ")"
+		if !ir.OptionalReadLoan(x.X) {
+			subject += ".as_ref()"
+		}
 	}
 	bodyContext := owned
-	if x.Exclusive || x.ReadView {
+	if ir.OptionalReadLoan(x.Body) {
+		bodyContext = natural
+	} else if x.Exclusive || x.ReadView {
 		bodyContext = view
 	}
 	value, absent := e.expr(x.Body, bodyContext), e.none

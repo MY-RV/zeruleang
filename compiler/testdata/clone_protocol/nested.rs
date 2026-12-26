@@ -216,9 +216,10 @@ fn zr_main() {
     println!("{}", { let mut __zr_out_7 = String::new(); crate::ZrPrint::render(&((par()).clone()), &mut __zr_out_7, false); __zr_out_7 });
     println!("{}", Turno::Uno.__zr_clone2());
     let xs: Vec<Marca> = vec![Marca { n: 5 }];
-    println!("{}", { let mut __zr_out_8 = String::new(); crate::ZrPrint::render(&({ let __zr_tmp_11 = &(xs); let mut __zr_tmp_9 = __zr_tmp_11.iter(); let __zr_tmp_12 = 0usize; let mut __zr_tmp_13 = None; let mut __zr_tmp_14: usize = 0; while let Some(__zr_tmp_10) = ::std::iter::Iterator::next(&mut __zr_tmp_9) { if __zr_tmp_14 == __zr_tmp_12 { __zr_tmp_13 = Some((*__zr_tmp_10).clone()); break; } __zr_tmp_14 += 1; } __zr_tmp_13 }), &mut __zr_out_8, false); __zr_out_8 });
-    println!("{}", { let mut __zr_out_15 = String::new(); crate::ZrPrint::render(&({ let __zr_tmp_18 = &(xs); let mut __zr_tmp_16 = __zr_tmp_18.iter(); let __zr_tmp_19 = &(::std::boxed::Box::new(|m: &Marca| true)); let mut __zr_tmp_20 = ::std::vec::Vec::new(); while let Some(__zr_tmp_17) = ::std::iter::Iterator::next(&mut __zr_tmp_16) { if (__zr_tmp_19)(__zr_tmp_17) { __zr_tmp_20.push((*__zr_tmp_17).clone()); } } __zr_tmp_20 }), &mut __zr_out_15, false); __zr_out_15 });
-    println!("{}", { let mut __zr_out_22 = String::new(); crate::ZrPrint::render(&(xs), &mut __zr_out_22, false); __zr_out_22 });
+    println!("{}", { let mut __zr_out_8 = String::new(); crate::ZrPrint::render(&((&(xs)).get(0usize)), &mut __zr_out_8, false); __zr_out_8 });
+    println!("{}", { let mut __zr_out_9 = String::new(); crate::ZrPrint::render(&(((&(xs)).get(0usize)).cloned()), &mut __zr_out_9, false); __zr_out_9 });
+    println!("{}", { let mut __zr_out_10 = String::new(); crate::ZrPrint::render(&({ let mut __zr_tmp_11 = ::std::iter::IntoIterator::into_iter((&(xs)).to_vec()); let __zr_tmp_13 = &(::std::boxed::Box::new(|m: &Marca| true)); let mut __zr_tmp_14 = ::std::vec::Vec::new(); while let Some(__zr_tmp_12) = ::std::iter::Iterator::next(&mut __zr_tmp_11) { if (__zr_tmp_13)(&__zr_tmp_12) { __zr_tmp_14.push(__zr_tmp_12); } } __zr_tmp_14 }), &mut __zr_out_10, false); __zr_out_10 });
+    println!("{}", { let mut __zr_out_16 = String::new(); crate::ZrPrint::render(&(xs), &mut __zr_out_16, false); __zr_out_16 });
 }
 impl crate::ZrPrint for Marca {
     fn render(&self, out: &mut ::std::string::String, nested: bool) {

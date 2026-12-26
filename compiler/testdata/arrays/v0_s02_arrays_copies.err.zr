@@ -3,7 +3,7 @@ main() {
   stream := Yield<i32>:new(() => { yield 1 })
   values := [stream]
   values.push(...values) // ERROR: spread necesita elementos que se puedan clonar
-  values.get(0) // ERROR: get sobre arrays necesita elementos que se puedan clonar
-  values.map((item) => 1) // ERROR: map sobre arrays necesita elementos que se puedan clonar
-  values.filter((item) => true) // ERROR: filter sobre arrays necesita elementos que se puedan clonar
+  _ := clone values.get(0) // ERROR: no se puede clonar
+  _ := values.filter((item) => true)
+  stdo.line(values.len()) // ERROR: Yield no se puede clonar
 }

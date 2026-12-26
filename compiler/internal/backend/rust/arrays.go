@@ -14,13 +14,23 @@ func (e *emitter) arrayNew(x *ir.ArrayNew, c ctx) string {
 	} else {
 		// Evaluate configuration fields before constructing independently cloned values.
 		n, v := e.temp(), e.temp()
-		code = "{ let " + n + " = " + e.expr(x.Len, natural) + "; let " + v + " = " + e.expr(x.Fill, owned) + "; vec![" + v + "; " + n + "] }"
+		code = "{ let " + n + " = " + e.expr(x.Len, natural) + "; let " + v + " = " + e.expr(x.Fill, owned) + "; "
+		if needsPointerClone(x.T.Elem) {
+			dst := e.temp()
+			code += "let mut " + dst + " = ::std::vec::Vec::with_capacity(" + n + "); " + e.pushFill(dst, n, v, x.T.Elem) + dst
+		} else {
+			code += "vec![" + v + "; " + n + "]"
+		}
+		code += " }"
 	}
 	return e.valueAdapt(code, x.Type(), c)
 }
 func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 	switch x.Name {
 	case "toArray":
+		if needsPointerClone(x.T) {
+			return arrayAdapt(e.clonePlace(e.expr(x.X, view), x.T), c)
+		}
 		return arrayAdapt("("+e.expr(x.X, view)+").to_vec()", c)
 	case "as":
 		return e.fixedArrayCast(x, c)
@@ -55,13 +65,7 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 		value := ""
 		if x.Name == "copyFrom" {
 			// Evaluate and copy the source before exclusively borrowing the destination.
-			source := x.Args[0]
-			if ir.IsFixedArray(source.Type()) {
-				value = e.copyExpr(source)
-			} else {
-				value = e.fixedArrayFromSlice(x.X.Type().(*ir.Array), e.arraySlice(source)) +
-					".unwrap_or_else(|_| panic!(\"copyFrom necesita dos arreglos del mismo largo\"))"
-			}
+			value = e.copyFromValue(x.X.Type().(*ir.Array), x.Args[0])
 		} else {
 			value = e.expr(x.Args[0], owned)
 		}
@@ -98,7 +102,7 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 	case "swap":
 		b.WriteString(recv + ".swap(" + fixed + ", " + second + "); ")
 	case "fill":
-		b.WriteString(recv + ".fill(" + fixed + "); ")
+		b.WriteString(e.fixedFill(recv, fixed, x.X.Type().(*ir.Array).Elem))
 	case "copyFrom":
 		b.WriteString("*" + recv + " = " + fixed + "; ")
 	}
@@ -109,22 +113,13 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 	return e.valueAdapt(b.String(), x.Type(), c)
 }
 
-func (e *emitter) fixedArrayCast(x *ir.ArrayCall, c ctx) string {
-	target := x.T.(*ir.Result).Elem.(*ir.Array)
-	source := e.temp()
-	message := "format!(\"largo de arreglo incorrecto: se esperaba {}, llegó {}\", " + e.rustType(target.Len, false) + ", " + source + ".len())"
-	code := "{ let " + source + " = " + e.arraySlice(x.X) + "; " +
-		e.fixedArrayFromSlice(target, source) + ".map_err(|_| " + e.basicError(message) + ") }"
-	return e.valueAdapt(code, x.Type(), c)
-}
-
 func (e *emitter) arraySlice(x ir.Expr) string {
 	return "&(" + e.expr(x, view) + ")[..]"
 }
 
-func (e *emitter) fixedArrayFromSlice(target *ir.Array, source string) string {
+func (e *emitter) fixedArrayRef(target *ir.Array, source string) string {
 	slice := "&[" + e.rustType(target.Elem, false) + "]"
-	return "<&" + e.rustType(target, false) + " as ::std::convert::TryFrom<" + slice + ">>::try_from(" + source + ").cloned()"
+	return "<&" + e.rustType(target, false) + " as ::std::convert::TryFrom<" + slice + ">>::try_from(" + source + ")"
 }
 
 func (e *emitter) stageArrayFixedArg(b *strings.Builder, arg ir.Expr) string {
@@ -267,6 +262,9 @@ func sameArrayPlace(a, b ir.Expr) bool {
 }
 
 func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
+	if x.Name == "get" && x.X.Type().Kind() == ir.KArray {
+		return e.arrayGet(x, c)
+	}
 	if x.Name == "map" && ir.IsFixedArray(x.T) {
 		return e.fixedArrayMap(x, c)
 	}
@@ -276,7 +274,8 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	array := x.X.Type().Kind() == ir.KArray
 	text := ir.IsText(x.X.Type())
 	waiting := ir.LazyCursorElem(x.X.Type()) != nil || ir.FuncWaits(x.Next)
-	code := e.expr(x.X, owned)
+	moveArray := array && x.Name == "filter" && !ir.CollectionCopies(x.Elem)
+	var code string
 	if text {
 		source := e.temp()
 		b.WriteString("let " + source + " = " + e.textView(x.X) + "; ")
@@ -286,6 +285,8 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 		} else {
 			code = e.textUnits(code)
 		}
+	} else if moveArray {
+		code = "::std::iter::IntoIterator::into_iter(" + e.moveArrayValues(x.X) + ")"
 	} else if array {
 		source := e.temp()
 		b.WriteString("let " + source + " = " + e.iterableArrayView(x.X) + "; ")
@@ -293,6 +294,8 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 		if ir.IsCopy(x.Elem) {
 			code += ".copied()"
 		}
+	} else {
+		code = e.expr(x.X, owned)
 	}
 	if it, ok := x.X.Type().(*ir.Iterator); ok && it.Iterable {
 		code = "crate::" + e.iteratorRuntime + "IterableTrait::zr_iterator(&(" + code + "))"
@@ -340,18 +343,17 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	} else {
 		b.WriteString("while let Some(" + item + ") = ::std::iter::Iterator::next(&mut " + cursor + ") { ")
 	}
-	v := &ir.Var{Name: item, Type: x.Elem, Borrowed: array && !ir.IsCopy(x.Elem)}
+	v := &ir.Var{Name: item, Type: x.Elem, Borrowed: array && !moveArray && !ir.IsCopy(x.Elem)}
 	_, v.Generic = x.Elem.(*ir.TypeParam)
+	if source, ok := x.X.(*ir.VarRef); ok && ir.BorrowedVariadic(source.Var) {
+		v.ViewElement = true
+	}
 	ref := &ir.VarRef{Var: v}
 	switch x.Name {
 	case "get":
-		value := item
-		if v.Borrowed {
-			value = "(*" + item + ").clone()"
-		}
-		found := "Some(" + value + ")"
+		found := "Some(" + item + ")"
 		if x.Elem.Kind() == ir.KOptional {
-			found = value
+			found = item
 		}
 		b.WriteString("if " + index + " == " + arg + " { " + result + " = " + found + "; break; } " + index + " += 1; ")
 	case "contains":
@@ -366,7 +368,7 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 		} else {
 			value := item
 			if v.Borrowed {
-				value = "(*" + item + ").clone()"
+				value = e.enumCaseCopy("*"+item, x.Elem.(*ir.Enum))
 			}
 			b.WriteString("if " + invoke + " { " + result + ".push(" + value + "); } ")
 		}

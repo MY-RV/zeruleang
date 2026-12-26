@@ -51,6 +51,8 @@ const (
 	moveFor
 	moveTraversal
 	moveIterator
+	moveFilter
+	moveFixedCast
 )
 
 func assignmentTo(name string) transferPurpose {
@@ -80,7 +82,7 @@ func (to transferPurpose) escapes() bool {
 
 func (to transferPurpose) destination() string {
 	switch to.kind {
-	case moveAssignment, moveArgument:
+	case moveAssignment, moveArgument, moveFixedCast:
 		return to.name
 	case moveField:
 		return "el campo " + to.name
@@ -137,6 +139,8 @@ func (to transferPurpose) destination() string {
 		return "el for"
 	case moveTraversal:
 		return "el recorrido"
+	case moveFilter:
+		return "filter"
 	case moveIterator:
 		return "el iterador"
 	}
@@ -216,7 +220,9 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 			delete(c.st.moved, vi.v)
 			return
 		}
-		if vi.v.Type.Kind() == ir.KAsync {
+		if m.to.kind == moveFilter && ir.IsCloneable(vi.v.Type) {
+			c.reusedFilter(vi.v.Name, m, p)
+		} else if vi.v.Type.Kind() == ir.KAsync {
 			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). Usa iref t para compartir la tarea", vi.v.Name, m.to.movedTo(), m.pos.Line)
 		} else if containsOwnedYield(vi.v.Type) {
 			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). Yield no se puede clonar; crea otro iterador", vi.v.Name, m.to.movedTo(), m.pos.Line)

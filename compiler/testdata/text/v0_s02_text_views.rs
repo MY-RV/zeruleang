@@ -361,9 +361,9 @@ fn zr_main() {
         let _ = &((copiedBytes)[__zr_tmp_1]);
         (copiedBytes)[__zr_tmp_1] = __zr_tmp_0;
     }
-    let mut copiedRunes: Vec<char> = (crate::__zr_text::Source::text(&b[..])).chars().collect::<Vec<char>>();
+    let mut copiedRunes: Vec<char> = crate::__zr_text::Source::runes(&b[..]).collect::<Vec<char>>();
     { let __zr_tmp_2 = '\u{21}'; let __zr_tmp_3 = &mut (copiedRunes); __zr_tmp_3.push(__zr_tmp_2);  };
-    let moreRunes: Vec<char> = (crate::__zr_text::Source::text(&c[..])).chars().collect::<Vec<char>>();
+    let moreRunes: Vec<char> = crate::__zr_text::Source::runes(&c[..]).collect::<Vec<char>>();
     println!("{} {} {} {}", a, (copiedBytes)[(0) as usize], ((copiedRunes).len()), ((moreRunes).len()));
     let (decoded, err) = (match crate::__zr_text::strict8(&(&(copiedBytes))[..]).map_err(ZrError::from) { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
     if !(err).is_some() {
@@ -372,7 +372,7 @@ fn zr_main() {
     let invalid: Vec<u8> = vec![255u8];
     let (failed, bad) = (match crate::__zr_text::strict8(&(&(invalid))[..]).map_err(ZrError::from) { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
     println!("{} {}", !(failed).is_some(), (bad).is_some());
-    let mut utf8Runes: Vec<char> = ((&a).to_string()).chars().collect::<Vec<char>>();
+    let mut utf8Runes: Vec<char> = crate::__zr_text::Source::runes(&a).collect::<Vec<char>>();
     {
         let __zr_tmp_8 = '\u{5a}';
         let __zr_tmp_9 = (0) as usize;

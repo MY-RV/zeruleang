@@ -1,0 +1,15 @@
+struct Cursor { left: i32 }
+Cursor.[clone](): Cursor => Cursor { left: 0 }
+&Cursor.next(): (i32, bool) {
+  if left == 0 { return 0, true }
+  left -= 1
+  return left + 1, false
+}
+serie(): Cursor? => Cursor { left: 2 }
+main() {
+  stdo.line(serie()?.get(0))
+  stdo.line(serie()?.filter((v) => v == 1))
+  stdo.line(serie()?.map((v) => v + 1))
+  stdo.line(serie()?.contains(2))
+  stdo.line(serie()?.sort())
+}

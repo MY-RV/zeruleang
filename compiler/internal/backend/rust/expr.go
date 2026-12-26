@@ -738,6 +738,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		name := e.fresh()
 		present := name
+		if ir.OptionalReadLoan(x.X) {
+			present = "*" + name
+		}
 		if x.T.Kind() == ir.KOptional && x.X.Type().(*ir.Optional).Elem != x.T {
 			present = e.some + "(" + present + ")"
 		}
@@ -1082,6 +1085,10 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return arrayAdapt(e.variadicOwned(ref.Var), c)
 		}
 		if ir.OptionalReadLoan(x.X) {
+			if elem := x.Type().(*ir.Optional).Elem; needsPointerClone(elem) {
+				item := e.temp()
+				return e.valueAdapt("("+e.expr(x.X, natural)+").map(|"+item+"| "+e.clonePlace("*"+item, elem)+")", x.Type(), c)
+			}
 			if x.Type().(*ir.Optional).Elem == ir.String {
 				return e.valueAdapt("("+e.expr(x.X, natural)+").map(|s| s.to_owned())", x.Type(), c)
 			}
@@ -1195,6 +1202,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return code
 	case *ir.OptionalTruth:
+		if ir.OptionalReadLoan(x.X) {
+			return "(" + e.expr(x.X, natural) + ").copied().unwrap_or(false)"
+		}
 		if ir.OptionalMutableLoan(x.X) {
 			return e.optionalLoanRead(x.X) + ".copied().unwrap_or(false)"
 		}
@@ -1208,6 +1218,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.Unwrap:
 		if ir.OptionalReadLoan(x.X) {
 			value := "(" + e.expr(x.X, natural) + ").unwrap()"
+			if ir.IsCopy(x.Type()) {
+				return "(*" + value + ")"
+			}
 			if c == owned {
 				return e.ownView(value, x.Type())
 			}

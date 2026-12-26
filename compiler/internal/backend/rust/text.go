@@ -171,7 +171,13 @@ func (e *emitter) textCall(x *ir.StringCall, c ctx) string {
 		}
 		return "crate::" + e.textModule + "::Runes::from" + suffix + "(" + recv() + ")"
 	case "toRune":
-		return e.valueAdapt("("+e.text8(x.X)+").chars().collect::<"+e.vectorType+"<char>>()", x.T, c)
+		runes := e.textSourceMethod("runes") + "(" + recv() + ")"
+		return e.valueAdapt(runes+".collect::<"+e.vectorType+"<char>>()", x.T, c)
+	case "isEmpty":
+		if _, ok := x.X.Type().(*ir.TypeParam); ok {
+			return "(" + e.textSourceMethod("unit_len") + "(" + recv() + ") == 0)"
+		}
+		return "(" + recv() + ").is_empty()"
 	case "len":
 		if _, ok := x.X.Type().(*ir.TypeParam); ok {
 			return e.textSourceMethod("unit_len") + "(" + recv() + ")"
@@ -192,12 +198,17 @@ func (e *emitter) textCall(x *ir.StringCall, c ctx) string {
 			return e.genericUTFTransform(x, c)
 		}
 	}
-	input := "(" + e.text8(x.X) + ")"
+	var input string
+	if x.X.Type() == ir.String {
+		input = "(" + recv() + ")"
+	} else {
+		input = "(" + e.text8(x.X) + ")"
+	}
 	args := []string{}
 	for _, a := range x.Args {
 		args = append(args, "&("+e.text8(a)+")")
 	}
-	name := map[string]string{"toUpper": "to_uppercase", "toLower": "to_lowercase", "startsWith": "starts_with", "endsWith": "ends_with", "isEmpty": "is_empty"}[x.Name]
+	name := map[string]string{"toUpper": "to_uppercase", "toLower": "to_lowercase", "startsWith": "starts_with", "endsWith": "ends_with"}[x.Name]
 	if name == "" {
 		name = x.Name
 	}

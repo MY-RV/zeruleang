@@ -13,5 +13,7 @@ main() {
   b := copiar(caja.dato) // ERROR: Dato.[clone] puede esperar
   xs := Dato[]:new({ len: 2, fill: Dato { n: 0 } }) // ERROR: Dato.[clone] puede esperar
   c := clone xs // ERROR: Dato.[clone] puede esperar
-  d := xs.get(0) // ERROR: Dato.[clone] puede esperar
+  d := clone xs.get(0) // ERROR: Dato.[clone] puede esperar
+  _ := xs.get(0)
+  _ := xs.filter((dato) => true)
 }

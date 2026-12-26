@@ -39,7 +39,7 @@ main() {
   stdo.line("yield-lists {yieldMapped[0]} {yieldMapped[2]} {yieldFiltered.len()} {yieldFiltered[0]}")
   words := ["a", "bb"]
   sizes := words.map((s) => s.len())
-  long := words.filter((s) => s.len() > 1)
+  long := (clone words).filter((s) => s.len() > 1)
   hasBB := words.contains("bb")
   stdo.line("text {hasBB} {sizes[1]} {long[0]} {words.get(0)}")
 }

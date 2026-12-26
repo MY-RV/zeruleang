@@ -137,7 +137,7 @@ func (c *checker) consumeMemory(x ir.Expr, to transferPurpose, pos syntax.Pos) i
 		return c.consumeValue(x, to, pos)
 	}
 	switch to.kind {
-	case moveAssignment, moveDispose, moveConditional, moveBlock, moveCoalesce:
+	case moveAssignment, moveDispose, moveConditional, moveBlock, moveCoalesce, moveFilter, moveFixedCast:
 	case moveCallArgument:
 		if !deps[0].systemMemory && x.Type().Kind() != ir.KOwner {
 			c.errf(pos, "el trozo conserva el préstamo de su memoria; pasa el array por préstamo")

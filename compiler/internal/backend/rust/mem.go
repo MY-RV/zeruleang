@@ -125,8 +125,7 @@ func (e *emitter) memAlloc(x *ir.MemAlloc, c ctx) string {
 		invoke := e.iterableInvoke(x.Map, arg, item, e.inFiber && e.async && e.generatorSink == "")
 		b.WriteString("for " + index + " in 0.." + n + " { " + values + ".push(" + invoke + "); } ")
 	} else if needsPointerClone(x.Elem) {
-		b.WriteString("for _ in 1.." + n + " { " + values + ".push(" + e.clonePlace(arg, x.Elem) + "); } ")
-		b.WriteString("if " + n + " != 0 { " + values + ".push(" + arg + "); } ")
+		b.WriteString(e.pushFill(values, n, arg, x.Elem))
 	} else {
 		b.WriteString(values + ".resize(" + n + ", " + arg + "); ")
 	}

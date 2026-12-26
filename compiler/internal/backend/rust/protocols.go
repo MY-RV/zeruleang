@@ -201,7 +201,7 @@ func (e *emitter) iteratorSupport() {
 	e.line("pub(crate) struct %sIterable<T: 'static>(%s<dyn ::std::ops::Fn() -> %sTraversal<T>%s>);", n, e.iterablePointer(), n, bounds)
 	e.line("impl<T: 'static> ::std::clone::Clone for %sIterable<T> { fn clone(&self) -> Self { Self(self.0.clone()) } }", n)
 	e.line("impl<T: 'static> %sIterableTrait<T> for %sIterable<T> { fn zr_iterator(&self) -> %sTraversal<T> { (self.0)() } }", n, n, n)
-	e.line("impl<T: ::std::clone::Clone + 'static%s> %sIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> %sTraversal<T> { %sTraversal(::std::boxed::Box::new(self.clone().into_iter())) } }", bounds, n, n, n)
+	e.line("impl<T: ::std::marker::Copy + 'static%s> %sIterableTrait<T> for ::std::vec::Vec<T> { fn zr_iterator(&self) -> %sTraversal<T> { %sTraversal(::std::boxed::Box::new(self.iter().copied().collect::<::std::vec::Vec<_>>().into_iter())) } }", bounds, n, n, n)
 }
 func (e *emitter) iterablePointer() string {
 	if e.usesTasks {

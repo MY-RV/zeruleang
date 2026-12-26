@@ -15,6 +15,8 @@ func OptionalMutableLoan(x Expr) bool {
 // el dueño sea Option<T>. No necesita construir un Option<T> intermedio.
 func OptionalReadLoan(x Expr) bool {
 	switch x := x.(type) {
+	case *IterableCall:
+		return x.Name == "get" && x.X.Type().Kind() == KArray && !CollectionCopies(x.Elem)
 	case *OptionalCall:
 		return x.ReadView
 	case *OptionalField:

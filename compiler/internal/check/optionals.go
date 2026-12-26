@@ -39,12 +39,20 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 	defer func() { c.loans = c.loans[:loanCount] }()
 	switch mode {
 	case "*":
-		if sel.Name == "dispose" && builtinDispose(o.Elem) {
+		if sel.Name == "filter" && o.Elem.Kind() == ir.KArray && c.iterableExtension(o.Elem, sel.Name) {
+			x = c.filterReceiver(x, sel.X.ExprPos())
+		} else if c.iterableExtension(o.Elem, sel.Name) {
+			x = c.consumeCursor(x, transferPurpose{kind: moveTraversal}, sel.Pos)
+		} else if sel.Name == "dispose" && builtinDispose(o.Elem) {
 			x = c.disposeReceiver(x, sel.Pos)
 		} else {
 			x = c.consume(x, callArgument(sel.Name), sel.Pos)
 		}
 	case "&":
+		if ir.OptionalReadLoan(x) {
+			c.errf(sel.Pos, "es una vista de lectura; usa clone para modificarla")
+			return bad
+		}
 		if root(x) != nil {
 			c.mutable(&ir.Unwrap{X: x}, sel.Pos)
 		}
@@ -59,6 +67,11 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 	before := c.st.copy()
 	c.push()
 	bind := c.declare(c.freshName("optional"), sel.Pos, o.Elem, false)
+	if mode == "*" && o.Elem.Kind() == ir.KArray {
+		for _, dep := range c.memoryDeps(x) {
+			bind.MemoryBacked = bind.MemoryBacked || !dep.systemMemory
+		}
+	}
 	method := *sel
 	method.Optional = false
 	method.X = &syntax.Ident{Pos: sel.Pos, Name: bind.Name}
@@ -81,10 +94,11 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 		return bad
 	}
 	bind.Borrowed = mode != "*"
+	bind.ViewElement = o.Elem == ir.String && ir.OptionalReadLoan(x)
 	b, loans := c.viewOf(body)
-	borrowed := b != nil && !b.Mutable && !copiesByValue(body.Type())
-	// Una vista de texto que viene directamente del receptor sobrevive al match.
-	readView := borrowed && !b.Mixed && mode == "" && body.Type() == ir.String && len(loans) == 1 && loans[0].v == bind
+	borrowed := b != nil && !b.Mutable && (ir.OptionalReadLoan(body) || !copiesByValue(body.Type()))
+	// El resultado de get ya es Option<&T>; no se presta el temporal del match.
+	readView := borrowed && !b.Mixed && mode == "" && (body.Type() == ir.String || ir.OptionalReadLoan(body)) && len(loans) == 1 && loans[0].v == bind
 	if borrowed && !readView && c.cloning != call {
 		c.needClone(nil, call.Pos, "la llamada opcional devuelve una vista")
 	}
@@ -93,6 +107,9 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 
 func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
 	extension := builtinIterableExtensions[name]
+	if a, ok := t.(*ir.Array); ok && name == "filter" && !ir.CollectionCopies(a.Elem) && c.iterableExtension(t, name) {
+		return "*"
+	}
 	if extension.optionalArrayMode != "" && t.Kind() == ir.KArray && c.iterableExtension(t, name) {
 		return extension.optionalArrayMode
 	}
@@ -105,13 +122,12 @@ func (c *checker) optionalReceiverMode(t ir.Type, name string) string {
 	if _, ok := t.(*ir.Async); ok && name == "result" {
 		return "*"
 	}
-	if extension.optionalCursorMode != "" && ir.LazyCursorElem(t) != nil && c.iterableExtension(t, name) {
-		return extension.optionalCursorMode
-	}
-	if extension.result != nil {
+	if extension.result != nil && t.Kind() != ir.KArray && !ir.IsText(t) && c.iterableExtension(t, name) {
 		if fn := c.method(t, "[iterator]", false); fn != nil {
 			return fn.Receiver.Mode
 		}
+		// Sin fábrica, el cursor del opcional es el que avanza.
+		return "*"
 	}
 	if field := c.invocableField(t, name); field != nil {
 		if fn := c.method(field.Type, "[call]", false); fn != nil {
@@ -141,7 +157,7 @@ func (c *checker) optionalCallHint(call *syntax.Call, sel *syntax.Selector, expl
 			}
 		}
 	}
-	if t == nil && builtinIterableExtensions[sel.Name].optionalHint && c.iterableExtension(owner, sel.Name) {
+	if t == nil && c.iterableExtension(owner, sel.Name) {
 		t = c.iterableHint(call, sel, owner)
 	}
 	if t == nil {

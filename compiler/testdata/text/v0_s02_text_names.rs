@@ -474,7 +474,7 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     let mut s: ::std::string::String = ::std::string::String::from("año");
     let parts: ::std::vec::Vec<::std::string::String> = crate::__zr_text::split_units((&s).as_bytes(), ("ñ").as_bytes(), |__zr_tmp_0| ::std::string::String::from_utf8(__zr_tmp_0.to_vec()).expect("valid UTF-8"));
-    let runes: ::std::vec::Vec<char> = ((&s).to_string()).chars().collect::<::std::vec::Vec<char>>();
+    let runes: ::std::vec::Vec<char> = crate::__zr_text::Source::runes(&s).collect::<::std::vec::Vec<char>>();
     {
         '__zr_blk_1: {
             let viewed = crate::__zr_text::slice8(&s, (0) as usize, ::std::option::Option::Some((3) as usize));

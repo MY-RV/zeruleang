@@ -136,9 +136,7 @@ type iterableBuiltin struct {
 	arity              int
 	text               bool
 	excludesFixedArray bool
-	optionalHint       bool
 	optionalArrayMode  string
-	optionalCursorMode string
 }
 
 var builtinIterableExtensions = map[string]iterableBuiltin{
@@ -157,11 +155,9 @@ var builtinIterableExtensions = map[string]iterableBuiltin{
 		excludesFixedArray: true,
 	},
 	"sort": {
-		result:             builtinSortResult,
-		text:               true,
-		optionalHint:       true,
-		optionalArrayMode:  "&",
-		optionalCursorMode: "*",
+		result:            builtinSortResult,
+		text:              true,
+		optionalArrayMode: "&",
 	},
 	"map": {result: builtinMapResult, arity: 1, text: true},
 }

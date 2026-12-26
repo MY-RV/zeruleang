@@ -170,7 +170,7 @@ mod lib {
     use crate::lib_2::phrase;
 
     pub fn greet() -> String {
-        return ((&phrase()).to_string()).to_uppercase();
+        return (&phrase()).to_uppercase();
     }
 }
 

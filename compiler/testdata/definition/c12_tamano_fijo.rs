@@ -79,7 +79,7 @@ fn zr_main() {
     }
     let mut lista: Vec<i32> = (&(xs)).to_vec();
     { let __zr_tmp_2 = 5; let __zr_tmp_3 = &mut (lista); __zr_tmp_3.push(__zr_tmp_2);  };
-    let (ys, err) = (match { let __zr_tmp_4 = &(&(lista))[..]; <&[i32; 4] as ::std::convert::TryFrom<&[i32]>>::try_from(__zr_tmp_4).cloned().map_err(|_| ZrError::from(format!("largo de arreglo incorrecto: se esperaba {}, llegó {}", 4, __zr_tmp_4.len()))) } { ::std::result::Result::Ok(__zr_value_5) => (Some(__zr_value_5), None), ::std::result::Result::Err(__zr_error_6) => (None, Some(__zr_error_6)) });
+    let (ys, err) = (match { let __zr_tmp_4 = &(&(lista))[..]; <&[i32; 4] as ::std::convert::TryFrom<&[i32]>>::try_from(__zr_tmp_4).copied().map_err(|_| ZrError::from(format!("largo de arreglo incorrecto: se esperaba {}, llegó {}", 4, __zr_tmp_4.len()))) } { ::std::result::Result::Ok(__zr_value_5) => (Some(__zr_value_5), None), ::std::result::Result::Err(__zr_error_6) => (None, Some(__zr_error_6)) });
     println!("{}", sumar::<4>(xs));
     println!("{} {}", !(ys).is_some(), (err).is_some());
 }

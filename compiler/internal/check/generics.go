@@ -512,6 +512,10 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 						c.memberVisible(f.Vis, t, p, "protocolo [==]")
 					}
 				case "Iterator", "Iterable":
+					if concrete && b.Name == "Iterable" && directCollection(t) {
+						specialize = true
+						continue
+					}
 					c.checkIteration(t, b.Name == "Iterable", p, b.Name)
 				}
 			}

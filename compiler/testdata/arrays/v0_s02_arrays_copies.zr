@@ -1,0 +1,8 @@
+main() {
+  stream := Yield<i32>:new(() => { yield 1 })
+  values := [stream]
+  stdo.line(values.get(0) != nil)
+  stdo.line(values.map((item) => 1))
+  kept := values.filter((item) => true)
+  stdo.line(kept.len())
+}

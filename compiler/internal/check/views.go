@@ -62,6 +62,10 @@ func exclusiveResult(x ir.Expr) *ir.Call {
 
 func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 	switch x := x.(type) {
+	case *ir.IterableCall:
+		if ir.OptionalReadLoan(x) {
+			return c.callView(&ir.Call{Receiver: x.X, Func: &ir.Func{Receiver: &ir.Var{}}}, &ir.BorrowResult{Sources: []int{-1}})
+		}
 	case *ir.OptionalField:
 		if ir.OptionalReadLoan(x) {
 			base := x.X
@@ -421,7 +425,7 @@ func (c *checker) releaseReturnedViews(owner *ir.Var, path string) {
 // préstamo que necesita la copia, antes de la pérdida de su origen.
 func (c *checker) callLoans(x ir.Expr, pos syntax.Pos, field int, loans []loan) []loan {
 	switch x.(type) {
-	case *ir.Call, *ir.Invoke, *ir.GroupViews:
+	case *ir.Call, *ir.Invoke, *ir.GroupViews, *ir.IterableCall:
 	default:
 		return loans
 	}

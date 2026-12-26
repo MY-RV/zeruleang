@@ -282,10 +282,8 @@ func (c *checker) fixedArrayAs(e *syntax.AsExpr, target *ir.Array) ir.Expr {
 		c.errf(e.Pos, "as a %s necesita %s, llegó %s", target, source, x.Type())
 		return bad
 	}
-	c.syncClone(target.Elem, e.Pos)
-	if !ir.IsCloneable(target.Elem) {
-		c.errf(e.Pos, "as a %s necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield", target)
-		return bad
+	if !ir.CollectionCopies(target.Elem) {
+		x = c.consume(x, transferPurpose{kind: moveFixedCast, name: "la conversión a " + target.String(), argument: true}, e.X.ExprPos())
 	}
 	return &ir.ArrayCall{X: x, Name: "as", T: ir.ResultOf(target), Pos: ir.SourcePos{Line: e.Pos.Line, Col: e.Pos.Col}}
 }
@@ -311,13 +309,6 @@ func (c *checker) sortOrder(elem ir.Type, pos syntax.Pos) (*ir.Func, bool) {
 func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, x ir.Expr) ir.Expr {
 	method := builtinIterableExtensions[sel.Name]
 	sort := sel.Name == "sort"
-	if a, ok := x.Type().(*ir.Array); (sel.Name == "get" || sel.Name == "filter") && ok {
-		c.syncClone(a.Elem, sel.Pos)
-	}
-	if a, ok := x.Type().(*ir.Array); !sort && ok && !ir.IsCloneable(a.Elem) {
-		c.errf(sel.Pos, "%s sobre arrays necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield", sel.Name)
-		return bad
-	}
 	elem := c.extensionElement(x.Type())
 	if elem == nil {
 		c.errf(sel.Pos, "%s necesita Iterable<T>, llegó %s", sel.Name, x.Type())
@@ -353,6 +344,9 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		c.checkIteration(x.Type(), false, sel.Pos, "")
 		next = c.method(x.Type(), "next", false)
 		x = c.consumeCursor(x, transferPurpose{kind: moveTraversal}, sel.Pos)
+	}
+	if sel.Name == "filter" && x.Type().Kind() == ir.KArray && !ir.CollectionCopies(elem) {
+		x = c.filterReceiver(x, sel.X.ExprPos())
 	}
 	defer c.hold(x)()
 	out := &ir.IterableCall{Next: next, X: x, Name: sel.Name, Elem: elem, T: method.result(x.Type(), elem, nil)}
@@ -390,7 +384,7 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 			c.errf(arg.ExprPos(), "%s necesita una función", sel.Name)
 			return bad
 		}
-		if len(ft.Params) != 1 || ft.Params[0].Type != elem || ft.Params[0].Mode == "&" || (ft.Params[0].Mode == "*" && !ir.IsFixedArray(elem)) || ft.Mode == "*" {
+		if len(ft.Params) != 1 || ft.Params[0].Type != elem || ft.Params[0].Mode != "" || ft.Mode == "*" {
 			c.errf(arg.ExprPos(), "%s necesita una función que lea un elemento %s", sel.Name, elem)
 			return bad
 		}

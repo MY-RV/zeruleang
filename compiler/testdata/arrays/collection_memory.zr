@@ -1,0 +1,24 @@
+import { ArenaMem } from "zr:memory"
+
+main() {
+  arena := ArenaMem:new()
+  filas := arena.alloc<text>(3)
+  filas.push("ab", "c", "de")
+  stdo.line(filas.get(0))
+  largas := filas.filter((s) => s.len() > 1)
+  arena.dispose()
+  stdo.line("{largas[0]} {largas[1]}")
+
+  valor := 7
+  direcciones := [@valor]
+  copia := clone direcciones.get(0)
+  if copia != nil {
+    unsafe { stdo.line(copia@) }
+  }
+  pares: (i32, @i32)[2] = [(1, @valor), (2, @valor)]
+  pares.fill((3, @valor))
+  lista := pares.toArray()
+  pares.copyFrom(lista)
+  varios := Array<@i32>:new({ len: 2, fill: @valor })
+  unsafe { stdo.line(varios[1]@) }
+}

@@ -34,7 +34,7 @@ type ArrayNew struct {
 func (e *ArrayNew) Type() Type { return e.T }
 
 // IterableCall provisions library extensions without an import for now.
-// X is an array view, or an iterator obtained by the normal [iterator] protocol.
+// X is an array, text, or an iterator obtained by the normal [iterator] protocol.
 type IterableCall struct {
 	Next     *Func
 	X        Expr
@@ -47,3 +47,9 @@ type IterableCall struct {
 }
 
 func (e *IterableCall) Type() Type { return e.T }
+
+// Los casos de enum se pueden repetir aunque [clone] o [dispose] impidan
+// representar su discriminante con el trait Copy de Rust.
+func CollectionCopies(t Type) bool {
+	return IsCopy(t) || t.Kind() == KEnum
+}

@@ -1,0 +1,70 @@
+struct Ficha { n: i32 }
+Ficha.[clone](): Ficha => Ficha { n: this.n + 100 }
+Ficha.[<](otra: Ficha): bool => this.n < otra.n
+enum Dia { Hoy, Otro }
+Dia.[clone](): Dia => Dia.Otro
+
+fichas(): Yield<Ficha> {
+  yield Ficha { n: 7 }
+  yield Ficha { n: 8 }
+}
+
+guardar(x: *Ficha?) {
+  if x != nil { stdo.line(x.n) }
+}
+
+leer(xs: text[]) {
+  primero := xs.get(0)
+  stdo.line(primero ?? "vacío")
+  stdo.line((clone xs).filter((s) => s.len() > 1).len())
+}
+
+ver<I: Iterable<Ficha>>(xs: I) {
+  stdo.line(xs.map((f) => f.n))
+}
+
+main() {
+  xs := [Ficha { n: 3 }, Ficha { n: 1 }]
+  ver(xs)
+  vista := xs.get(0)
+  if vista != nil { stdo.line(vista.n) }
+  copia := clone xs.get(0)
+  xs.sort()
+  guardar(copia)
+  stdo.line(xs.filter((f) => f.n == 1))
+  guardar(fichas().get(0))
+  stdo.line(fichas().filter((f) => f.n > 7))
+
+  leer(["a", "dos"])
+  palabras := ["antes"]
+  guardada := clone palabras.get(0)
+  palabras[0] = "después"
+  stdo.line("{guardada} {palabras[0]}")
+  stdo.line(["una", "dos"].filter((s) => s.len() == 3).len())
+
+  dias := [Dia.Hoy]
+  d := dias.get(0)
+  elegidos := dias.filter((dia) => true)
+  stdo.line("{d} {elegidos[0]} {dias[0]}")
+
+  fijas: Ficha[1] = [Ficha { n: 4 }]
+  stdo.line(fijas.get(0))
+  lista := fijas.toArray()
+  fijas2, err := lista as Ficha[1]
+  if err != nil { raise err }
+  stdo.line("{fijas[0].n} {fijas2[0].n}")
+
+  valores: text?[] = ["dato", nil]
+  stdo.line("{valores.get(0)} {valores.get(1) == nil} {valores.get(2) == nil}")
+  opcional: text[]? = ["hola"]
+  dato := opcional?.get(0)
+  stdo.line(dato)
+  stdo.line(opcional?.filter((s) => s.len() > 1)?.len())
+  enteros: i32?[] = [9, nil]
+  stdo.line(enteros.get(0) ?? 0)
+  numeros := [1, 2]
+  n := numeros.get(0)
+  pares := numeros.filter((v) => v == 2)
+  numeros[0] = 3
+  stdo.line("{n} {pares[0]} {numeros[0]}")
+}

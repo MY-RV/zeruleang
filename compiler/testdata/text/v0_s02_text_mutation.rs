@@ -243,8 +243,8 @@ fn zr_main() {
     let joined32: crate::__zr_text::Utf32 = <crate::__zr_text::Utf32 as crate::__zr_text::Utf>::from_text(&(format!("{}{}", crate::__zr_text::Source::text(&c[..]), crate::__zr_text::Source::text(&b[..]))));
     println!("{} {} {}", (&joined8).len(), (&joined16[..]).len(), (&joined32[..]).len());
     let mut bytes: Vec<u8> = (&a).as_bytes().to_vec();
-    let mut units16: Vec<char> = (crate::__zr_text::Source::text(&b[..])).chars().collect::<Vec<char>>();
-    let mut units32: Vec<char> = (crate::__zr_text::Source::text(&c[..])).chars().collect::<Vec<char>>();
+    let mut units16: Vec<char> = crate::__zr_text::Source::runes(&b[..]).collect::<Vec<char>>();
+    let mut units32: Vec<char> = crate::__zr_text::Source::runes(&c[..]).collect::<Vec<char>>();
     {
         let __zr_tmp_39 = 90u8;
         let __zr_tmp_40 = (0) as usize;
@@ -267,5 +267,5 @@ fn zr_main() {
     { let __zr_tmp_45 = &mut (a); __zr_tmp_45.clear() };
     { let __zr_tmp_46 = &mut (b); __zr_tmp_46.0.clear() };
     { let __zr_tmp_47 = &mut (c); __zr_tmp_47.0.clear() };
-    println!("{} {} {}", ((&a).to_string()).is_empty(), (crate::__zr_text::Source::text(&b[..])).is_empty(), (crate::__zr_text::Source::text(&c[..])).is_empty());
+    println!("{} {} {}", (&a).is_empty(), (&b[..]).is_empty(), (&c[..]).is_empty());
 }

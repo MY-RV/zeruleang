@@ -862,7 +862,7 @@ struct Label {
 
 impl Label {
     fn upper(&self) -> String {
-        return ((&self.text).to_string()).to_uppercase();
+        return (&self.text).to_uppercase();
     }
 
     fn describe(&self) -> String {
@@ -884,8 +884,8 @@ fn zr_main() {
     println!("{}", crate::__zr_text::trim_text8(("  HéLLo  "), true, true));
     println!("{}", crate::__zr_text::trim_text8(("  HéLLo  "), true, false));
     println!("{}", crate::__zr_text::trim_text8(("  HéLLo  "), false, true));
-    println!("{}", ((("  HéLLo  ")).to_string()).to_uppercase());
-    println!("{}", ((("  HéLLo  ")).to_string()).to_lowercase());
+    println!("{}", (("  HéLLo  ")).to_uppercase());
+    println!("{}", (("  HéLLo  ")).to_lowercase());
     println!("{}", ((("  HéLLo  ")).as_bytes()).starts_with(("  H").as_bytes()));
     println!("{}", ((("  HéLLo  ")).as_bytes()).ends_with(("  ").as_bytes()));
     println!("{}", ::std::string::String::from_utf8(crate::__zr_text::replace_units((("  HéLLo  ")).as_bytes(), ("L").as_bytes(), ("x").as_bytes())).expect("valid UTF-8"));
@@ -893,7 +893,7 @@ fn zr_main() {
     println!("{}", size);
     let one: usize = 1usize;
     println!("{}", crate::__zr_text::slice8("é", 0usize, Some((one + 1usize) as usize)));
-    println!("{}", (("").to_string()).is_empty());
+    println!("{}", ("").is_empty());
     let pieces: Vec<String> = crate::__zr_text::split_units(("a,,b,").as_bytes(), (",").as_bytes(), |__zr_tmp_0| ::std::string::String::from_utf8(__zr_tmp_0.to_vec()).expect("valid UTF-8"));
     '__zr_blk_1: for piece in (&(pieces)).iter() {
         println!("[{}]", piece.as_str());
@@ -946,7 +946,7 @@ fn zr_main() {
     println!("{}", ("data: "));
     println!("{}", (3) + (3));
     let label: Label = Label { text: String::from("hola") };
-    println!("{}", ((crate::__zr_text::trim_text8(&label.describe(), true, true)).to_string()).to_lowercase());
+    println!("{}", (crate::__zr_text::trim_text8(&label.describe(), true, true)).to_lowercase());
     let tasks: Vec<crate::zr_rt::Task<(Option<String>, Option<ZrError>)>> = vec![];
     println!("{}", ((tasks).len()));
 }

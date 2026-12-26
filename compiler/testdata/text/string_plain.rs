@@ -327,7 +327,7 @@ struct Settings {
 fn main() {
     let content = crate::__zr_text::trim_text8(("  Hello  "), true, true);
     println!("{}", content);
-    println!("{}", ::std::string::String::from_utf8(crate::__zr_text::replace_units((&((crate::__zr_text::trim_text8(("  Hello  "), true, false)).to_string()).to_lowercase()).as_bytes(), ("h").as_bytes(), ("H").as_bytes())).expect("valid UTF-8"));
+    println!("{}", ::std::string::String::from_utf8(crate::__zr_text::replace_units((&(crate::__zr_text::trim_text8(("  Hello  "), true, false)).to_lowercase()).as_bytes(), ("h").as_bytes(), ("H").as_bytes())).expect("valid UTF-8"));
     println!("{}", (6));
     println!("{}", (true));
     println!("{}", (-7));

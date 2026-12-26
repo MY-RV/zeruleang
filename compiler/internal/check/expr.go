@@ -644,7 +644,9 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		if lit, ok := unparen(e.Y).(*syntax.StringLit); ok && ir.OptionalReadLoan(x) && o.Elem == ir.String && want.Kind() != ir.KOptional && (len(lit.Parts) == 0 || len(lit.Parts) == 1 && lit.Parts[0].Expr == nil) {
 			return &ir.Coalesce{X: x, Y: c.expr(e.Y, ir.String), T: ir.String, Borrowed: true}
 		}
-		x = c.consume(x, transferPurpose{kind: moveCoalesce}, e.Pos)
+		if !ir.OptionalReadLoan(x) || !ir.IsCopy(o.Elem) {
+			x = c.consume(x, transferPurpose{kind: moveCoalesce}, e.Pos)
+		}
 		before := c.st.copy()
 		hint := o.Elem
 		if want.Kind() == ir.KOptional || c.typeHint(e.Y).Kind() == ir.KOptional {
