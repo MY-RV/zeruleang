@@ -261,7 +261,7 @@ main() {
 			t.Fatalf("selección incorrecta para %s", runtime)
 		}
 		if strings.Count(got.Code, ".wait_while_eq(") != 2 || strings.Count(got.Code, ".wait_while_eq_async(") != 3 ||
-			!strings.Contains(got.Code, ".clone_ptr()") || strings.Contains(got.Code, "crate::zr_rt::execute(") {
+			strings.Contains(got.Code, ".clone_ptr()") || strings.Contains(got.Code, "crate::zr_rt::execute(") {
 			t.Fatalf("esperas de %s:\n%s", runtime, got.Code)
 		}
 	}
