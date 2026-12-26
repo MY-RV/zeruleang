@@ -117,10 +117,7 @@ func (c *checker) conditionalMethod(fn *ir.Func, owner ir.Type) *ir.Func {
 	for _, p := range fn.ReceiverParams {
 		args = append(args, sub[p])
 	}
-	probe := *c
-	probe.headers, probe.errs = false, nil
-	probe.stringableUses = ir.StringableUses{}
-	probe.protocolUses = nil
+	probe := c.constraintProbe()
 	probe.checkConstraints(fn.ReceiverParams, args, syntax.Pos{})
 	if len(probe.errs) != 0 {
 		return nil

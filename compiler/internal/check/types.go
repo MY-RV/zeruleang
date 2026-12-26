@@ -40,18 +40,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 			args[i] = &syntax.TypeExpr{Pos: arg.Pos, Name: key}
 		}
 		copy.Args = args
-		global := *c
-		global.scope = nil
-		global.imports = nil
-		global.funcs = nil
-		global.constants = nil
-		global.interfaces = nil
-		global.aliases = nil
-		global.enums = nil
-		global.structs = nil
-		global.timeImports = nil
-		global.typeParams = nil
-		global.concreteTypes = concrete
+		global := c.builtinTypeScope(concrete)
 		t := global.resolveType(&copy)
 		c.errs = global.errs
 		return t

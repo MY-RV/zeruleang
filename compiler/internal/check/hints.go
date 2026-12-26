@@ -167,7 +167,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			if f.Associated && f.Name == "new" {
 				if base, args := c.handleOwner(f); base != nil && len(e.Args) == 1 {
 					if len(args) == 1 {
-						probe := *c
+						probe := c.typeProbe()
 						return ir.Instantiate(base, []ir.Type{probe.resolveType(args[0])})
 					}
 					elem := c.typeHint(e.Args[0])
@@ -186,7 +186,7 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 					return ir.Instantiate(base, []ir.Type{elem})
 				}
 				if te := c.atomicOwner(f.X); te != nil && len(te.Args) == 1 {
-					probe := *c
+					probe := c.typeProbe()
 					return probe.resolveType(te)
 				}
 			}

@@ -67,7 +67,7 @@ func (c *checker) asmHint(sel *syntax.Selector, explicit []*syntax.TypeExpr) ir.
 		case 0:
 			return ir.Void
 		case 1:
-			probe := *c
+			probe := c.typeProbe()
 			return probe.resolveType(explicit[0])
 		default:
 			return ir.Invalid

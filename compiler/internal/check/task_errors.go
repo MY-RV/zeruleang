@@ -110,8 +110,7 @@ func (s *threadBoundSources) erasedCleanups(typ ir.Type, visit func(*ir.Func) *t
 		return nil
 	}
 	seen[typ] = true
-	probe := checker{methods: s.methods, autoCleanups: map[cleanupSite]bool{}}
-	probe.st = newFlowState()
+	probe := cleanupProbe(s.methods, cleanupSite{})
 	probe.recordCleanup(typ, syntax.Pos{})
 	for site := range probe.autoCleanups {
 		if site.fn != nil {

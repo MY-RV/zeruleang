@@ -119,11 +119,7 @@ func (c *checker) checkAutomaticCleanups(bindings map[ir.Type][]ir.Type, waits m
 			}
 			continue
 		}
-		// The lexical place was already checked while collecting this site.
-		probe := *c
-		probe.st = newFlowState()
-		probe.cleanupBlock, probe.fn = site.block, site.owner
-		probe.autoCleanups = map[cleanupSite]bool{}
+		probe := cleanupProbe(c.methods, site)
 		for _, t := range bindings[site.erased] {
 			probe.recordCleanup(t, site.pos)
 		}

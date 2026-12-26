@@ -975,10 +975,7 @@ func (c *checker) receiverMatches(fn *ir.Func, owner ir.Type) bool {
 	if len(freeTypeParams(args)) != 0 {
 		return true
 	}
-	probe := *c
-	probe.headers, probe.errs = false, nil
-	probe.stringableUses = ir.StringableUses{}
-	probe.protocolUses = nil
+	probe := c.constraintProbe()
 	probe.checkConstraints(fn.ReceiverParams, args, syntax.Pos{})
 	return len(probe.errs) == 0
 }

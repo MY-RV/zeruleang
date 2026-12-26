@@ -702,43 +702,13 @@ func (c *checker) finishDeferred(target string) {
 	}
 }
 
-// walkIR recorre los nodos propios, sin seguir referencias a símbolos o tipos.
+// Los retornos de una flecha pertenecen a otro cuerpo.
 func walkIR(root any, visit func(any)) {
-	var walk func(reflect.Value)
-	walk = func(v reflect.Value) {
-		if !v.IsValid() {
-			return
-		}
-		if v.Kind() == reflect.Interface {
-			if !v.IsNil() {
-				walk(v.Elem())
-			}
-			return
-		}
-		if v.Kind() == reflect.Pointer {
-			if v.IsNil() {
-				return
-			}
-			switch v.Interface().(type) {
-			case ir.Type, *ir.Var, *ir.Func, *ir.Module, *ir.EnumCase:
-				return
-			}
-			visit(v.Interface())
-			walk(v.Elem())
-			return
-		}
-		if v.Kind() == reflect.Struct {
-			for i := 0; i < v.NumField(); i++ {
-				walk(v.Field(i))
-			}
-		}
-		if v.Kind() == reflect.Slice {
-			for i := 0; i < v.Len(); i++ {
-				walk(v.Index(i))
-			}
-		}
-	}
-	walk(reflect.ValueOf(root))
+	opts := ir.WalkOptions{Globals: true, SkipArrowBodies: true}
+	opts.Walk(root, func(node any) bool {
+		visit(node)
+		return true
+	})
 }
 
 func joinValueType(a, b ir.Type) ir.Type {

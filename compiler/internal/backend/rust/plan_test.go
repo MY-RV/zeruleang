@@ -78,3 +78,28 @@ func TestPlanCloneSignatures(t *testing.T) {
 		t.Fatal("clone adapters must keep first-use order without duplicates")
 	}
 }
+
+type unknownExpr struct{ ir.Expr }
+type unknownStmt struct{ ir.Stmt }
+type unknownType struct{ ir.Type }
+
+func TestScanUnknownNode(t *testing.T) {
+	for _, tc := range []struct {
+		stmt ir.Stmt
+		want string
+	}{
+		{&ir.ExprStmt{X: &unknownExpr{&ir.Const{T: ir.Bool}}}, "scan expr *rust.unknownExpr"},
+		{&unknownStmt{}, "scan stmt *rust.unknownStmt"},
+		{&ir.ExprStmt{X: &ir.Const{T: &unknownType{ir.Bool}}}, "scan type *rust.unknownType"},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			defer func() {
+				if got := recover(); got != tc.want {
+					t.Fatalf("se esperaba %q, llegó %v", tc.want, got)
+				}
+			}()
+			f := &ir.Func{Body: &ir.Block{Stmts: []ir.Stmt{tc.stmt}}}
+			planProgram(&ir.Program{Funcs: []*ir.Func{f}}, Options{})
+		})
+	}
+}

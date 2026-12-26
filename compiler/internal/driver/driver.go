@@ -11,8 +11,6 @@ import (
 	"unicode"
 
 	"github.com/my-rv/zeruleang/internal/backend/rust"
-	"github.com/my-rv/zeruleang/internal/check"
-	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 	"github.com/my-rv/zeruleang/internal/zrrt"
 )
@@ -63,159 +61,38 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 	if options.Runtime != "" && options.Runtime != "tokio" && options.Runtime != "std" {
 		return rust.Emission{}, fmt.Errorf("runtime desconocido %q: usa tokio o std", options.Runtime)
 	}
-	var crates crateImports
-	var headers cImports
-	var files []*syntax.File
-	sources := map[string]string{}
-	loaded := map[string]*syntax.File{}
+	if options.readCHeader == nil {
+		options.readCHeader = clangHeader(path)
+	}
+	var out Analysis
+	p, headers := out.loadModules(path, cfg, loadOptions{
+		overlays:    map[string]string{filepath.Clean(path): src},
+		runtime:     options.Runtime,
+		readCHeader: options.readCHeader,
+		rustdoc: func(manifest string) rustdocReader {
+			if options.readRustdoc != nil {
+				return options.readRustdoc
+			}
+			docs := cargoDocs{entry: path, manifest: manifest}
+			return docs.read
+		},
+	})
 	var errs, warnings []syntax.Error
-	addDiagnostic := func(diagnostic syntax.Error) {
-		if diagnostic.Severity == syntax.Warning {
-			warnings = append(warnings, diagnostic)
+	for _, d := range out.Diagnostics {
+		if d.Severity == syntax.Warning {
+			warnings = append(warnings, d)
 		} else {
-			errs = append(errs, diagnostic)
-		}
-	}
-	prelude, _, preludeDiagnostics := loadPrelude(sources)
-	preludeTypes := preludeTypeNames(prelude)
-	lib := library{loaded: map[string]*syntax.File{}, sources: sources}
-	for _, diagnostic := range preludeDiagnostics {
-		addDiagnostic(diagnostic)
-	}
-	var load func(string, string, string, *projectConfig) *syntax.File
-	load = func(path, src, pkg string, local *projectConfig) *syntax.File {
-		path = filepath.Clean(path)
-		key, _ := filepath.Abs(path)
-		if real, err := filepath.EvalSymlinks(key); err == nil {
-			key = real
-		}
-		if f := loaded[key]; f != nil {
-			return f
-		}
-		f, _, parseErrs := syntax.ParseWithTokens(src, preludeTypes...)
-		f.Path, f.Package = path, pkg
-		loaded[key] = f // Registrar antes de seguir imports permite ciclos.
-		files = append(files, f)
-		sources[path] = src
-		for _, e := range parseErrs {
-			e.File = path
-			addDiagnostic(e)
-		}
-		headers.addFile(f, local)
-		if err := crates.addConfig(local); err != nil {
-			errs = append(errs, syntax.Error{File: path, Pos: syntax.Pos{Line: 1, Col: 1}, Msg: err.Error()})
-		}
-		for _, imp := range f.Imports {
-			report := func(msg string) { errs = append(errs, syntax.Error{File: path, Pos: imp.Pos, Msg: msg}) }
-			if strings.HasPrefix(imp.Path, "rust:") {
-				if err := crates.add(path, local, imp); err != nil {
-					report(err.Error())
-				}
-				continue
-			}
-			if strings.HasPrefix(imp.Path, "c:") {
-				continue
-			}
-			if strings.HasPrefix(imp.Path, "zr:") {
-				imp.Target = lib.load(imp.Path, preludeTypes...)
-				continue
-			}
-			target, targetPkg, targetConfig := "", pkg, local
-			if strings.HasPrefix(imp.Path, "./") || strings.HasPrefix(imp.Path, "../") {
-				var err error
-				target, targetPkg, targetConfig, err = relativeModule(path, imp.Path, pkg, local)
-				if err != nil {
-					report(err.Error())
-					continue
-				}
-			} else if dep, ok := local.Deps[imp.Path]; ok {
-				dir, _ := filepath.Abs(filepath.Join(filepath.Dir(local.path), filepath.FromSlash(dep)))
-				if real, err := filepath.EvalSymlinks(dir); err == nil {
-					dir = real
-				}
-				target, targetPkg = filepath.Join(dir, "lib.zr"), dir
-				var err error
-				targetConfig, err = readConfig(target)
-				if err != nil {
-					report(err.Error())
-					continue
-				}
-				if targetConfig.path != filepath.Join(dir, "zerulean.comp") {
-					targetConfig = &projectConfig{}
-				}
-			} else {
-				report(fmt.Sprintf("módulo desconocido %q: usa una ruta relativa con ./ o ../, o declara el paquete en deps de zerulean.comp", imp.Path))
-				continue
-			}
-
-			targetKey, _ := filepath.Abs(target)
-			if real, err := filepath.EvalSymlinks(targetKey); err == nil {
-				targetKey = real
-			}
-			if prior := loaded[targetKey]; prior != nil {
-				imp.Target = prior
-				continue
-			}
-			data, err := os.ReadFile(target)
-			if err != nil {
-				report(fmt.Sprintf("no se pudo importar %q: %v", imp.Path, err))
-				continue
-			}
-			imp.Target = load(target, string(data), targetPkg, targetConfig)
-		}
-		return f
-	}
-	rootPkg, _ := filepath.Abs(filepath.Dir(path))
-	if cfg.path != "" {
-		rootPkg = filepath.Dir(cfg.path)
-	}
-	if real, err := filepath.EvalSymlinks(rootPkg); err == nil {
-		rootPkg = real
-	}
-	load(path, src, rootPkg, cfg)
-	files = append(files, lib.files...)
-	for _, d := range lib.diagnostics {
-		addDiagnostic(d)
-	}
-	cfg.Rust = crates.deps
-	if len(errs) == 0 && len(headers.pending) > 0 {
-		read := options.readCHeader
-		if read == nil {
-			read = clangHeader(path)
-		}
-		modules, ds := headers.resolve(read)
-		files = append(files, modules...)
-		errs = append(errs, ds...)
-	}
-	if len(errs) == 0 && len(crates.pending) != 0 {
-		read := options.readRustdoc
-		if read == nil {
-			docs := cargoDocs{entry: path, manifest: cfg.manifest(crateName(path), manifestNeeds{tokio: cfg.adapterNeedsTokio(options.Runtime)})}
-			read = docs.read
-		}
-		modules, diagnostics := crates.resolve(read, options.Runtime)
-		files = append(files, modules...)
-		errs = append(errs, diagnostics...)
-	}
-	var p *ir.Program
-	if len(errs) == 0 {
-		var diagnostics []syntax.Error
-		p, diagnostics = check.CheckProgramWithPrelude(files, prelude)
-		if len(crates.pending) > 0 {
-			diagnostics = append(diagnostics, rustRuntimeDiagnostics(p, options.Runtime)...)
-		}
-		for _, diagnostic := range diagnostics {
-			addDiagnostic(diagnostic)
+			errs = append(errs, d)
 		}
 	}
 	if options.Warnings != nil && len(warnings) > 0 {
-		options.Warnings(FormatSources(sources, warnings))
+		options.Warnings(FormatSources(out.Sources, warnings))
 	}
 	if len(errs) == 0 {
 		cfg.cLibDirs = headers.link(p)
 		return rust.EmitArtifact(p, filepath.Base(path), rust.Options{Runtime: options.Runtime}), nil
 	}
-	return rust.Emission{}, &Diagnostics{Text: FormatSources(sources, errs)}
+	return rust.Emission{}, &Diagnostics{Text: FormatSources(out.Sources, errs)}
 }
 
 // Format conserva el formato de diagnósticos de un único archivo.

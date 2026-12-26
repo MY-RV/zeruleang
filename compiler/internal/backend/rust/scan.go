@@ -2,6 +2,7 @@
 package rust
 
 import (
+	"fmt"
 	"maps"
 
 	"github.com/my-rv/zeruleang/internal/adapter"
@@ -45,6 +46,8 @@ func (e *plan) scan(p *ir.Program) {
 			e.usesError = true
 		}
 		switch t := t.(type) {
+		case *ir.Basic, *ir.TextUnitType, ir.ArrayLength, *ir.Enum:
+			// Sin hijos. Las declaraciones de enum se recorren aparte.
 		case *ir.Exclusive:
 			typ(t.Elem)
 		case *ir.Uninit:
@@ -161,6 +164,8 @@ func (e *plan) scan(p *ir.Program) {
 			for _, field := range t.Fields {
 				typ(field.Type)
 			}
+		default:
+			panic(fmt.Sprintf("scan type %T", t))
 		}
 	}
 	variable := func(v *ir.Var) {
@@ -224,6 +229,8 @@ func (e *plan) scan(p *ir.Program) {
 		typ(x.Type())
 		ir.ProtocolCalls(x, call)
 		switch x := x.(type) {
+		case *ir.Const, *ir.Str, *ir.Nil, *ir.EnumCase, *ir.EnumValues, *ir.AsmArch, *ir.AsmHas:
+			// Basta con registrar el tipo.
 		case *ir.AsmExec:
 			if e.asmLexicalTargets == nil {
 				e.asmLexicalTargets = make(map[*ir.AsmExec]asmTargets)
@@ -668,6 +675,8 @@ func (e *plan) scan(p *ir.Program) {
 			for _, elem := range x.Elems {
 				expr(elem)
 			}
+		default:
+			panic(fmt.Sprintf("scan expr %T", x))
 		}
 	}
 	stmt = func(s ir.Stmt) {
@@ -792,6 +801,8 @@ func (e *plan) scan(p *ir.Program) {
 			}
 		case *ir.Print:
 			expr(s.Arg)
+		default:
+			panic(fmt.Sprintf("scan stmt %T", s))
 		}
 	}
 	// Los tipos guardados en un static deben ser Sync aun sin tareas.
