@@ -119,6 +119,8 @@ func (ps *parser) typeAtom(beforeBody bool) *TypeExpr {
 		ps.fail(ps.tok().Pos, "usa T[]: [T] ya no existe")
 	} else if ps.at(STRING) || ps.at(RUNE) || ps.at(INT) || ps.at(FLOAT) || ps.at(SUB) || ps.at(TRUE) || ps.at(FALSE) {
 		te.Literal = ps.unary()
+	} else if ps.at(VOID) {
+		te.Name = ps.next().Text
 	} else {
 		te.Name = ps.expect(IDENT).Text
 		for ps.at(DOT) {

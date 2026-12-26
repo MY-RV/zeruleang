@@ -54,6 +54,7 @@ const (
 	TRUE
 	FALSE
 	NIL
+	VOID
 	CLONE
 	REF
 	IREF
@@ -136,7 +137,7 @@ var keywords = map[string]Kind{
 	"struct": STRUCT, "enum": ENUM, "match": MATCH,
 	"if": IF, "elif": ELIF, "else": ELSE, "for": FOR, "in": IN,
 	"return": RETURN, "break": BREAK, "continue": CONTINUE,
-	"true": TRUE, "false": FALSE, "nil": NIL, "clone": CLONE, "ref": REF, "iref": IREF, "vref": VREF,
+	"true": TRUE, "false": FALSE, "nil": NIL, "void": VOID, "clone": CLONE, "ref": REF, "iref": IREF, "vref": VREF,
 	"extend": EXTEND, "import": IMPORT, "from": FROM, "as": AS, "export": EXPORT,
 	"pub": PUB, "prv": PRV, "loc": LOC, "itn": ITN,
 }
@@ -268,7 +269,7 @@ func (l *lexer) needSemi() bool {
 		return false
 	}
 	switch l.toks[len(l.toks)-1].Kind {
-	case IDENT, INT, FLOAT, STRING, RUNE, TRUE, FALSE, NIL, RETURN, BREAK, CONTINUE,
+	case IDENT, INT, FLOAT, STRING, RUNE, TRUE, FALSE, NIL, VOID, RETURN, BREAK, CONTINUE,
 		RPAREN, RBRACK, RBRACE, QUESTION, AT:
 		return true
 	}

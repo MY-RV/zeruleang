@@ -8,6 +8,7 @@ impl ZrTypeListInteger for i8 {}
 impl ZrTypeListInteger for i16 {}
 impl ZrTypeListInteger for i32 {}
 impl ZrTypeListInteger for i64 {}
+impl ZrTypeListInteger for isize {}
 impl ZrTypeListInteger for u8 {}
 impl ZrTypeListInteger for u16 {}
 impl ZrTypeListInteger for u32 {}
@@ -38,4 +39,7 @@ fn main() {
     let a: ::zrrt::atomic::Atomic<i8> = ::zrrt::atomic::Atomic::<i8>::new(127i8);
     println!("{}", (a).add(1i8, ::std::sync::atomic::Ordering::SeqCst));
     println!("{}", (a).get(::std::sync::atomic::Ordering::Relaxed));
+    let z: ::zrrt::atomic::Atomic<isize> = ::zrrt::atomic::Atomic::<isize>::new(-3isize);
+    println!("{}", sumar::<isize>(&z, &(5isize)));
+    println!("{}", (z).get(::std::sync::atomic::Ordering::SeqCst));
 }

@@ -131,6 +131,7 @@ integer!(u8, AtomicU8);
 integer!(u16, AtomicU16);
 integer!(u32, AtomicU32);
 integer!(u64, AtomicU64);
+integer!(isize, AtomicIsize);
 integer!(usize, AtomicUsize);
 scalar!(bool, AtomicBool);
 

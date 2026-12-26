@@ -19,4 +19,7 @@ main() {
   a := Atomic<i8>:new(127)
   stdo.line(a.add(1, { order: "seqcst" }))
   stdo.line(a.get({ order: "relaxed" }))
+  z := Atomic<isize>:new(-3)
+  stdo.line(sumar(z, 5isize))
+  stdo.line(z.get())
 }

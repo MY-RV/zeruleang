@@ -9,7 +9,6 @@ copiar(a: Atomic<i32>) { tomar(a) } // ERROR: un atómico no se clona
 main() {
   _ := Atomic<i128>:new(0) // ERROR: Atomic no admite i128
   _ := Atomic<u128>:new(0) // ERROR: Atomic no admite u128
-  _ := Atomic<isize>:new(0) // ERROR: Atomic no admite isize
   _ := Atomic<f32>:new(0.0) // ERROR: Atomic no admite f32
   _ := Atomic<f64>:new(0.0) // ERROR: Atomic no admite f64
   _ := Atomic<rune>:new('a') // ERROR: Atomic no admite rune

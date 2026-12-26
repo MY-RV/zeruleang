@@ -30,6 +30,9 @@ impl ZrTypeListInteger for i32 {
 impl ZrTypeListInteger for i64 {
     fn __zr_list_min(&self, other: &Self) -> Self { <::std::primitive::i64 as ::std::cmp::Ord>::min(*self, *other) }
 }
+impl ZrTypeListInteger for isize {
+    fn __zr_list_min(&self, other: &Self) -> Self { <::std::primitive::isize as ::std::cmp::Ord>::min(*self, *other) }
+}
 impl ZrTypeListInteger for u8 {
     fn __zr_list_min(&self, other: &Self) -> Self { <::std::primitive::u8 as ::std::cmp::Ord>::min(*self, *other) }
 }

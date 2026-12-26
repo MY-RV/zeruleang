@@ -413,7 +413,7 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 		}
 		t := args[i]
 		if tp == ir.Atomic.TypeParams[0] && t != ir.Invalid && t != ir.Bool && t.Kind() != ir.KPointer && !c.integerList.Admits(t) {
-			c.errf(p, "Atomic no admite %s; usa bool, un entero de 8 a 64 bits, usize o @T", t)
+			c.errf(p, "Atomic no admite %s; usa bool, un entero de 8 a 64 bits, usize, isize o @T", t)
 			continue
 		}
 		c.syncClone(t, p)

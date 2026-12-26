@@ -1,0 +1,3 @@
+main() {
+  void := 1 // ERROR: esperaba una expresión, encontré 'void'
+}

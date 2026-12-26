@@ -1,0 +1,2 @@
+opcional(f: () => void?) {} // ERROR: void no lleva marca ni ?
+main() { }

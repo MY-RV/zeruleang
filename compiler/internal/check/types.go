@@ -92,8 +92,12 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		}
 		return p
 	}
-	if te.Name == "void" && te.Mark == "" && !te.Optional {
-		return ir.Void
+	if te.Name == "void" {
+		if te.Mark == "" && !te.Optional {
+			return ir.Void
+		}
+		c.errf(te.Pos, "void no lleva marca ni ?: no hay ningún valor que prestar, entregar o dejar en nil")
+		return ir.Invalid
 	}
 	if te.Function {
 		c.validateVariadics(te.Params)

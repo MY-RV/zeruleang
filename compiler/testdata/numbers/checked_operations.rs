@@ -265,6 +265,10 @@ impl ZrTypeListInteger for i64 {
     fn __zr_list_abs(&self) -> Self { ::std::primitive::i64::abs(*self) }
     fn __zr_list_checked_abs(&self) -> Self { i64::checked_abs(*self).expect("attempt to calculate with overflow") }
 }
+impl ZrTypeListInteger for isize {
+    fn __zr_list_abs(&self) -> Self { ::std::primitive::isize::abs(*self) }
+    fn __zr_list_checked_abs(&self) -> Self { isize::checked_abs(*self).expect("attempt to calculate with overflow") }
+}
 impl ZrTypeListInteger for u8 {
     fn __zr_list_abs(&self) -> Self { (*self) }
 }

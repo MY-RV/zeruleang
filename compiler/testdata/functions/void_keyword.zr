@@ -1,0 +1,17 @@
+// void es un tipo y una palabra del lenguaje: sirve donde va un tipo.
+struct Accion { ejecutar: *() => void }
+
+saludar(): void { stdo.line("hola") }
+validar(): Result<void> { return nil }
+repetir(n: i32, f: (i: i32) => void): void { for i in 0..n { f(i) } }
+
+main() {
+  saludar()
+  repetir(2, (i) => stdo.line(i))
+  a := Accion { ejecutar: () => stdo.line("acción") }
+  a.ejecutar()
+  tarea: Async<void> = async saludar()
+  _ := tarea.wait()
+  _, err := validar()
+  stdo.line(err == nil)
+}
