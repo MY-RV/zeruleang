@@ -115,7 +115,7 @@ func (e *emitter) stmt(s ir.Stmt) {
 	case *ir.Assign:
 		if s.Var.IsView && (!s.Var.MutableView || s.Op == "=") {
 			value := e.localView(s.Var, s.Value)
-			if s.Var.Type != ir.String && !s.Var.MixedView && !s.Var.MutableView {
+			if s.Var.Type != ir.String && !s.Var.OptionalReadView && !s.Var.MixedView && !s.Var.MutableView {
 				value = e.argument(s.Value, &ir.Var{Type: s.Var.Type})
 			}
 			if n := e.storageNames[s.Var]; n != "" && e.captureNames[s.Var] == "" {

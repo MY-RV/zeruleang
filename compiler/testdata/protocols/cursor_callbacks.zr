@@ -1,5 +1,5 @@
 utfWords(x: UTF): Yield<text> { yield Text:toUtf8(x) }
-words(x: text): Yield<text> { yield x }
+words(x: text): Yield<text> { yield clone x }
 later(x: text): Yield<text> { _ := (async {}).wait(); return words(x) }
 nums(xs: i32[]): Yield<i32> { for x in xs { yield x } }
 exclusive(xs: &i32[]): Yield<i32> { for x in xs { yield x } }

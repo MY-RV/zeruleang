@@ -561,7 +561,7 @@ fn show<T: ::std::clone::Clone + 'static + Send + Sync + ::std::fmt::Display>(it
 }
 
 fn first<T: ::std::clone::Clone + 'static + Send + Sync>(items: &[&T]) -> T {
-    return ((items)[(0) as usize]).clone();
+    return (items[(0) as usize]).clone();
 }
 
 fn invoke(output: &(impl Fn(&[i32]) -> () + Send + Sync)) {
@@ -608,7 +608,7 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 async fn zr_main() {
     show::<i32>(&[]);
     { let __zr_variadic_103: &i32 = &(1); let __zr_variadic_104: &i32 = &(2); let __zr_tmp_11: &[&i32] = &[__zr_variadic_103, __zr_variadic_104]; show::<i32>(__zr_tmp_11) };
-    { let __zr_variadic_105: &String = &(("a").to_string()); let __zr_variadic_106: &String = &(("b").to_string()); let __zr_tmp_12: &[&String] = &[__zr_variadic_105, __zr_variadic_106]; show::<String>(__zr_tmp_12) };
+    { let __zr_variadic_105: &String = &(String::from("a")); let __zr_variadic_106: &String = &(String::from("b")); let __zr_tmp_12: &[&String] = &[__zr_variadic_105, __zr_variadic_106]; show::<String>(__zr_tmp_12) };
     let xs: Vec<i32> = vec![3, 4];
     { let __zr_variadic_107: &[i32] = &(xs); let __zr_tmp_15: &[&i32] = &({ let mut __zr_tmp_13: ::std::vec::Vec<&i32> = ::std::vec::Vec::new(); for __zr_tmp_14 in (__zr_variadic_107).iter() { __zr_tmp_13.push(__zr_tmp_14); } __zr_tmp_13 })[..]; show::<i32>(__zr_tmp_15) };
     { let __zr_variadic_108: &i32 = &(5); let __zr_variadic_109: &[i32] = &(xs); let __zr_variadic_110: &i32 = &(6); let __zr_tmp_18: &[&i32] = &({ let mut __zr_tmp_16: ::std::vec::Vec<&i32> = ::std::vec::Vec::new(); __zr_tmp_16.push(__zr_variadic_108); for __zr_tmp_17 in (__zr_variadic_109).iter() { __zr_tmp_16.push(__zr_tmp_17); } __zr_tmp_16.push(__zr_variadic_110); __zr_tmp_16 })[..]; show::<i32>(__zr_tmp_18) };
@@ -624,7 +624,7 @@ async fn zr_main() {
     let textOutput: ::std::boxed::Box<dyn Fn(&[&str]) -> () + Send + Sync + '_> = (::std::boxed::Box::new(__zr_variadic_ref_42) as ::std::boxed::Box<dyn Fn(&[&str]) -> () + Send + Sync>);
     invokeText(&(textOutput));
     genericReference::<i32>(&(14));
-    genericReference::<String>(&(("generic-ref").to_string()));
+    genericReference::<String>(&(String::from("generic-ref")));
     println!("{}", nestedReference::<i32>(&(vec![15, 16])));
     println!("{}", tupleReference::<i32>(&(17, 18)));
     let display: ::std::boxed::Box<dyn Fn(&[&str]) -> () + Send + Sync + '_> = ::std::boxed::Box::new(|items: &[&str]| {

@@ -39,7 +39,7 @@ fn send(to: &str, retries: i32, timeout: i32) {
 }
 
 fn op(__zr_group_1: &str, __zr_group_2: i32, __zr_group_3: i32) -> i32 {
-    return if ((__zr_group_1).to_string() == ("+").to_string()) { __zr_group_2 + __zr_group_3 } else { __zr_group_2 - __zr_group_3 };
+    return if (&(__zr_group_1)[..] == &("+")[..]) { __zr_group_2 + __zr_group_3 } else { __zr_group_2 - __zr_group_3 };
 }
 
 fn minMax(xs: &[i32]) -> (i32, i32) {

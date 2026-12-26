@@ -647,7 +647,7 @@ async fn esperar(s: &::zrrt::refs::IRef<crate::zr_rt::Task<i32>>, c: &::zrrt::ca
         crate::zr_rt::fail(&("la tarea aún no podía terminar").to_string());
     }
     if !(c).cancelled() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 
@@ -699,7 +699,7 @@ async fn ronda(s: &::zrrt::refs::IRef<crate::zr_rt::Task<i32>>) {
     }
     let (_, err) = (match (crate::zr_rt::all(tareas, ::std::option::Option::take)).wait().await { ::std::result::Result::Ok(__zr_value_13) => (Some(__zr_value_13), None), ::std::result::Result::Err(__zr_error_14) => (None, Some(__zr_error_14)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 
@@ -725,7 +725,7 @@ async fn zr_main() {
     ((*(puerta).__zr_get())).wake_all();
     let (dato, err) = (match ((*(s).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_17) => (Some(__zr_value_17), None), ::std::result::Result::Err(__zr_error_18) => (None, Some(__zr_error_18)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     println!("{}", (*((dato).as_ref().unwrap()).__zr_get()));
 }

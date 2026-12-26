@@ -144,24 +144,23 @@ type stagedArrayArg struct {
 func (e *emitter) stageArrayArgs(b *strings.Builder, receiver ir.Expr, args []ir.Expr) []stagedArrayArg {
 	staged := make([]stagedArrayArg, 0, len(args))
 	for _, arg := range args {
-		if literal, ok := arg.(*ir.ArrayLit); ok && len(literal.Elems) == 1 {
+		if literal, ok := arg.(*ir.ArrayLit); ok && literal.SingleArg {
 			name := e.temp()
 			b.WriteString("let " + name + " = " + e.expr(literal.Elems[0], owned) + "; ")
 			staged = append(staged, stagedArrayArg{code: name})
 			continue
 		}
-		clone, ok := arg.(*ir.Clone)
-		if !ok {
-			panic("array variadic argument is neither scalar nor spread")
-		}
 		name := e.temp()
-		if sameArrayPlace(receiver, clone.X) {
-			// A self-spread needs a snapshot before the mutable borrow begins.
-			b.WriteString("let " + name + " = " + e.expr(arg, owned) + "; ")
+		if !ir.IsCopy(arg.Type().(*ir.Array).Elem) || sameArrayPlace(receiver, arg) {
+			value := e.expr(arg, owned)
+			if ir.IsCopy(arg.Type().(*ir.Array).Elem) && sameArrayPlace(receiver, arg) {
+				value = "(" + e.expr(arg, view) + ").to_vec()"
+			}
+			b.WriteString("let " + name + " = " + value + "; ")
 			staged = append(staged, stagedArrayArg{code: name, spread: true, owned: true})
 			continue
 		}
-		if literal, ok := clone.X.(*ir.ArrayLit); ok {
+		if literal, ok := arg.(*ir.ArrayLit); ok {
 			values := make([]string, 0, len(literal.Elems))
 			for _, elem := range literal.Elems {
 				values = append(values, e.expr(elem, owned))
@@ -170,7 +169,7 @@ func (e *emitter) stageArrayArgs(b *strings.Builder, receiver ir.Expr, args []ir
 			staged = append(staged, stagedArrayArg{code: name, spread: true})
 			continue
 		}
-		b.WriteString("let " + name + " = " + e.expr(clone.X, view) + "; ")
+		b.WriteString("let " + name + " = " + e.expr(arg, view) + "; ")
 		staged = append(staged, stagedArrayArg{code: name, spread: true})
 	}
 	return staged
@@ -217,7 +216,7 @@ func (e *emitter) insertArrayArgs(b *strings.Builder, receiver, at string, args 
 				b.WriteString(receiver + ".splice(" + position + ".." + position + ", " + arg.code + "); ")
 				b.WriteString(position + " += " + count + "; ")
 			} else {
-				b.WriteString(receiver + ".splice(" + position + ".." + position + ", " + arg.code + ".iter().cloned()); ")
+				b.WriteString(receiver + ".splice(" + position + ".." + position + ", " + arg.code + ".iter().copied()); ")
 				b.WriteString(position + " += " + arg.code + ".len(); ")
 			}
 			start++
@@ -290,7 +289,10 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	} else if array {
 		source := e.temp()
 		b.WriteString("let " + source + " = " + e.iterableArrayView(x.X) + "; ")
-		code = source + ".iter().cloned()"
+		code = source + ".iter()"
+		if ir.IsCopy(x.Elem) {
+			code += ".copied()"
+		}
 	}
 	if it, ok := x.X.Type().(*ir.Iterator); ok && it.Iterable {
 		code = "crate::" + e.iteratorRuntime + "IterableTrait::zr_iterator(&(" + code + "))"
@@ -318,7 +320,8 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	case "get":
 		b.WriteString("let " + arg + " = " + e.expr(x.Arg, natural) + "; ")
 	case "contains":
-		b.WriteString("let " + arg + " = " + e.copyExpr(x.Arg) + "; ")
+		value := e.argument(x.Arg, &ir.Var{Type: x.Elem})
+		b.WriteString("let " + arg + " = " + value + "; ")
 	default:
 		b.WriteString("let " + arg + " = " + e.iterableCallback(x.Arg) + "; ")
 	}
@@ -337,18 +340,22 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	} else {
 		b.WriteString("while let Some(" + item + ") = ::std::iter::Iterator::next(&mut " + cursor + ") { ")
 	}
-	v := &ir.Var{Name: item, Type: x.Elem}
+	v := &ir.Var{Name: item, Type: x.Elem, Borrowed: array && !ir.IsCopy(x.Elem)}
 	_, v.Generic = x.Elem.(*ir.TypeParam)
 	ref := &ir.VarRef{Var: v}
 	switch x.Name {
 	case "get":
-		found := "Some(" + item + ")"
+		value := item
+		if v.Borrowed {
+			value = "(*" + item + ").clone()"
+		}
+		found := "Some(" + value + ")"
 		if x.Elem.Kind() == ir.KOptional {
-			found = item
+			found = value
 		}
 		b.WriteString("if " + index + " == " + arg + " { " + result + " = " + found + "; break; } " + index + " += 1; ")
 	case "contains":
-		target := &ir.Var{Name: arg, Type: x.Elem}
+		target := &ir.Var{Name: arg, Type: x.Elem, Param: true}
 		_, target.Generic = x.Elem.(*ir.TypeParam)
 		comparison := e.expr(&ir.Binary{Op: "==", X: ref, Y: &ir.VarRef{Var: target}, T: ir.Bool, Protocol: x.Equality}, natural)
 		b.WriteString("if " + comparison + " { " + result + " = true; break; } ")
@@ -357,7 +364,11 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 		if x.Name == "map" {
 			b.WriteString(result + ".push(" + invoke + "); ")
 		} else {
-			b.WriteString("if " + invoke + " { " + result + ".push(" + item + "); } ")
+			value := item
+			if v.Borrowed {
+				value = "(*" + item + ").clone()"
+			}
+			b.WriteString("if " + invoke + " { " + result + ".push(" + value + "); } ")
 		}
 	case "sort":
 		b.WriteString(result + ".push(" + item + "); ")

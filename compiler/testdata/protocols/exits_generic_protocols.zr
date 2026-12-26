@@ -2,7 +2,7 @@ interface Named { name(): text }
 explicit interface Ready { ready(): bool }
 interface Duplicate { duplicate(): Tag }
 struct Tag: Named, Ready, Duplicate { text: text }
-Tag.name(): text => this.text // WARNING: this.text se clona
+Tag.name(): text => clone this.text
 Tag.ready(): bool => true
 Tag.duplicate(): Tag { return if true => clone this else => raise "Self" } // WARNING: esta condición siempre se cumple
 struct Caja<T: Named> { value: T }

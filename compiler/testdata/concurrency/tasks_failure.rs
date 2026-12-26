@@ -660,7 +660,7 @@ async fn zr_main() {
         match crate::zr_rt::catch_future(async {
             '__zr_blk_17: {
                 if (repeatedErr).is_some() {
-                    crate::zr_rt::raise((*((repeatedErr).as_ref().unwrap())).clone());
+                    crate::zr_rt::raise((repeatedErr).unwrap());
                 }
             }
         }).await {
@@ -749,7 +749,7 @@ async fn zr_main() {
                         __zr_scope_42.state.0 = ::std::option::Option::Some(());
                         let (value, joinErr) = (match ((*__zr_live_38)).wait_copy().await { ::std::result::Result::Ok(__zr_value_48) => (Some(__zr_value_48), None), ::std::result::Result::Err(__zr_error_49) => (None, Some(__zr_error_49)) });
                         if (joinErr).is_some() {
-                            crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
+                            crate::zr_rt::raise((joinErr).unwrap());
                         }
                         return __zr_flow_46::Exit0((value).unwrap());
                     })
@@ -784,7 +784,7 @@ async fn zr_main() {
                 };
                 let (value, joinErr) = (match (local).wait_copy().await { ::std::result::Result::Ok(__zr_value_59) => (Some(__zr_value_59), None), ::std::result::Result::Err(__zr_error_60) => (None, Some(__zr_error_60)) });
                 if (joinErr).is_some() {
-                    crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
+                    crate::zr_rt::raise((joinErr).unwrap());
                 }
                 break '__zr_blk_57 (value).unwrap();
             }

@@ -666,7 +666,7 @@ async fn zr_main() {
     mostrar(&c, crate::zr_rt::Time::new((10i128) * 1000000000i128));
     let err: Option<ZrError> = ((tarea).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     let _: Option<ZrError> = ('__zr_acquire_22: {
         let __zr_port_24 = &(c);

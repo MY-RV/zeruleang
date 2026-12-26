@@ -97,7 +97,7 @@ fn zr_main() {
         let __zr_test_9 = (err).is_some();
         __zr_test_9
     } {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     let __zr_permit_10 = (a).as_ref().unwrap().__zr_permit();
     let mut __zr_loan_11 = __zr_saved_port_7.__zr_get_mut(&__zr_permit_10);

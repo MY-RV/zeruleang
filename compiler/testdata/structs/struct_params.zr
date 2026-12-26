@@ -27,4 +27,4 @@ make(): Job {
   j := Job { name: "returned", id: 7 }
   return j
 }
-relay(s: text) { textTake(s); stdo.line(s) } // WARNING: s se clona
+relay(s: text) { textTake(clone s); stdo.line(s) }

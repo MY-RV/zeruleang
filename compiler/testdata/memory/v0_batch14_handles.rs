@@ -590,13 +590,14 @@ async fn zr_main() {
     };
     let (texto, _) = (match (prestar(&original)).wait_borrowed().await { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
     println!("{}", (texto).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    let recibo: crate::zr_rt::Task<i32> = (fachada(&{
+    let origen: crate::zr_rt::Task<i32> = {
         crate::zr_rt::launch_task!(move || async move {
             '__zr_blk_6: {
                 break '__zr_blk_6 numero();
             }
         })
-    })).to_owned();
+    };
+    let recibo = fachada(&origen);
     let (otro, _) = (match (recibo).wait_copy().await { ::std::result::Result::Ok(__zr_value_7) => (Some(__zr_value_7), None), ::std::result::Result::Err(__zr_error_8) => (None, Some(__zr_error_8)) });
     println!("{}", (otro).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let k: ::zrrt::refs::IRef<i32> = ::zrrt::refs::IRef::__zr_new(3);

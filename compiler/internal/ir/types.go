@@ -178,7 +178,7 @@ func isCopy(t Type, contained bool) bool {
 		return s.Small && (contained || s.EnumData)
 	}
 	if en, ok := t.(*Enum); ok {
-		return !en.Disposable
+		return !en.Disposable && en.CloneMethod == nil
 	}
 	return IsLockToken(t) || t.Kind() == KTextUnit || t == Bool || t == Rune || IsNumeric(t)
 }
@@ -315,12 +315,13 @@ func (g *Group) String() string {
 }
 
 type Enum struct {
-	Module     *Module
-	Vis        string
-	Name       string
-	Cases      []*EnumCase
-	ValueType  Type
-	Disposable bool
+	CloneMethod *Func
+	Module      *Module
+	Vis         string
+	Name        string
+	Cases       []*EnumCase
+	ValueType   Type
+	Disposable  bool
 }
 type EnumCase struct {
 	Enum  *Enum
@@ -456,7 +457,7 @@ func IsCloneable(t Type) bool {
 		case *Optional:
 			return check(t.Elem)
 		case *Struct:
-			if IsHandleType(t) {
+			if IsHandleType(t) || CloneProtocol(t) != nil {
 				return true
 			}
 			if IsAtomic(t) || t.RustPath != "" {
@@ -493,6 +494,10 @@ func IsCloneable(t Type) bool {
 
 // References own a handle, so scanning the owned fields stops at a ref.
 func ContainsOwned(t Type, matches func(Type) bool) bool {
+	return containsOwned(t, matches, false)
+}
+
+func containsOwned(t Type, matches func(Type) bool, cloning bool) bool {
 	seen := map[Type]bool{}
 	var visit func(Type) bool
 	visit = func(t Type) bool {
@@ -503,7 +508,7 @@ func ContainsOwned(t Type, matches func(Type) bool) bool {
 		if matches(t) {
 			return true
 		}
-		if IsHandleType(t) {
+		if IsHandleType(t) || cloning && CloneProtocol(t) != nil {
 			return false
 		}
 		switch t := t.(type) {

@@ -612,7 +612,7 @@ async fn zr_main() {
     };
     let (n, err) = (match (hilo).wait_copy().await { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     println!("{}", (n).unwrap());
     ((*(abierto).__zr_get())).set(true, ::std::sync::atomic::Ordering::SeqCst);

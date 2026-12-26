@@ -247,7 +247,7 @@ func (e *plan) planProtocolNames(p *ir.Program) {
 	}
 	for _, f := range p.Funcs {
 		if f.Protocol {
-			names := map[string]string{"[text]": "string", "[==]": "eq", "[<]": "lt", "[+]": "add", "[-]": "sub", "[*]": "mul", "[/]": "div", "[%]": "rem", "[-u]": "neg", "[!]": "not", "[[]]": "index", "[call]": "call", "[iterator]": "iterator", "[dispose]": "dispose", "[lock]": "lock"}
+			names := map[string]string{"[clone]": "clone", "[text]": "string", "[==]": "eq", "[<]": "lt", "[+]": "add", "[-]": "sub", "[*]": "mul", "[/]": "div", "[%]": "rem", "[-u]": "neg", "[!]": "not", "[[]]": "index", "[call]": "call", "[iterator]": "iterator", "[dispose]": "dispose", "[lock]": "lock"}
 			e.protocolNames[f] = e.reserved.generatedName("__zr_" + names[f.Name])
 		}
 		if f.Extension {

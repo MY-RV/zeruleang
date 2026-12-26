@@ -9,8 +9,8 @@ struct Usuario {
 }
 
 fn mostrar(usuario: &Option<Usuario>, bandera: &Option<bool>) {
-    let nombre: String = (match (usuario).as_ref().map(|__zr_tmp_1| (__zr_tmp_1.nombre).clone()) { Some(__zr_tmp_0) => __zr_tmp_0, None => String::from("anónimo") });
-    let activa: bool = (match (*bandera).clone() { Some(__zr_tmp_2) => __zr_tmp_2, None => true });
+    let nombre = ((usuario).as_ref().map(|__zr_tmp_0| (__zr_tmp_0.nombre).as_str())).unwrap_or("anónimo");
+    let activa: bool = (match (*bandera).clone() { Some(__zr_tmp_1) => __zr_tmp_1, None => true });
     if (bandera).is_some() {
         println!("{} ya eligió", nombre);
     }

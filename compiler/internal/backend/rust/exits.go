@@ -362,10 +362,24 @@ func (e *emitter) optionalField(x *ir.OptionalField, c ctx) string {
 	if x.T.Kind() == ir.KOptional {
 		method = "and_then"
 	}
-	if !x.Len && !ir.IsCopy(x.T) {
-		access = "(" + access + ").clone()"
+	if ir.OptionalReadLoan(x) {
+		if x.Type().(*ir.Optional).Elem == ir.String {
+			if method == "and_then" {
+				access = "(" + access + ").as_deref()"
+			} else {
+				access = "(" + access + ").as_str()"
+			}
+		} else if method == "and_then" {
+			access = "(" + access + ").as_ref()"
+		} else {
+			access = "&(" + access + ")"
+		}
 	}
-	code := "(" + e.expr(x.X, natural) + ").as_ref()." + method + "(|" + value + "| " + access + ")"
+	base := "(" + e.expr(x.X, natural) + ")"
+	if !ir.OptionalReadLoan(x.X) {
+		base += ".as_ref()"
+	}
+	code := base + "." + method + "(|" + value + "| " + access + ")"
 	return e.valueAdapt(code, x.Type(), c)
 }
 
@@ -394,7 +408,7 @@ func (e *emitter) optionalCallCode(x *ir.OptionalCall) string {
 		subject = "(" + e.expr(x.X, natural) + ").as_ref()"
 	}
 	bodyContext := owned
-	if x.Exclusive {
+	if x.Exclusive || x.ReadView {
 		bodyContext = view
 	}
 	value, absent := e.expr(x.Body, bodyContext), e.none

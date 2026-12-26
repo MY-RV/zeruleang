@@ -17,7 +17,7 @@ func (c *checker) optionalLoan(x *ir.OptionalCall) (*ir.BorrowResult, []loan) {
 
 func optionalLoanRoot(x ir.Expr) ir.Expr {
 	for {
-		if ir.OptionalMutableLoan(x) {
+		if ir.OptionalMutableLoan(x) || ir.OptionalReadLoan(x) {
 			return x
 		}
 		switch node := x.(type) {
@@ -35,7 +35,7 @@ func optionalLoanRoot(x ir.Expr) ir.Expr {
 
 func (c *checker) optionalLoanOrigins(x ir.Expr) []loan {
 	_, loans := c.viewOf(x)
-	if ref, ok := x.(*ir.VarRef); ok {
+	if ref, ok := x.(*ir.VarRef); ok && !ref.Var.OptionalReadView {
 		return append(slices.Clone(loans), loan{v: ref.Var, mode: "&"})
 	}
 	return loans
@@ -49,5 +49,5 @@ func (c *checker) optionalLoanCopy(x ir.Expr, p syntax.Pos) ir.Expr {
 		c.errf(p, "el resultado prestado no puede clonarse; comprueba el opcional y usa el valor prestado")
 		return x
 	}
-	return c.implicitCopy(x, p, "el opcional prestado necesita un valor propio aquí")
+	return c.needClone(x, p, "el opcional prestado necesita un valor propio aquí")
 }

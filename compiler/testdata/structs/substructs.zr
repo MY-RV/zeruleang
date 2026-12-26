@@ -11,7 +11,7 @@ struct Usuario {
 }
 Usuario.direccion.full(): text => "{this.calle}:{this.numero}"
 Usuario.direccion:crear(calle: text): Usuario.direccion {
- return ({ calle, numero: 1, geo: { lat: 5 } }) // WARNING: calle se clona
+ return ({ calle: clone calle, numero: 1, geo: { lat: 5 } })
 }
 guardar(d: Usuario.direccion) { stdo.line(d.full()) }
 main() {

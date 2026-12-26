@@ -737,7 +737,7 @@ async fn zr_main() {
         let __zr_port_13 = __zr_port_13.__zr_write();
         let __zr_port_15 = &(r);
         let __zr_port_15 = __zr_port_15.__zr_read();
-        let __zr_group_16 = ::zrrt::refs::Group::new(::std::vec![__zr_port_13.__zr_target(), __zr_port_15.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: ((&__zr_group_9).to_string() == ("immediate").to_string()), poisoned_error: false, token: None });
+        let __zr_group_16 = ::zrrt::refs::Group::new(::std::vec![__zr_port_13.__zr_target(), __zr_port_15.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: (&(&__zr_group_9)[..] == &("immediate")[..]), poisoned_error: false, token: None });
         let __zr_permit_17 = match __zr_group_16.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_9 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_12 = &mut *__zr_port_13.__zr_get_mut(&__zr_permit_17);
         let __zr_locked_14 = &*__zr_port_15.__zr_get(&__zr_permit_17);
@@ -755,7 +755,7 @@ async fn zr_main() {
     let libre: Option<ZrError> = ('__zr_acquire_21: {
         let __zr_port_23 = &(otro);
         let __zr_port_23 = __zr_port_23.__zr_write();
-        let __zr_group_24 = ::zrrt::refs::Group::new(::std::vec![__zr_port_23.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: ((&__zr_group_9).to_string() == ("immediate").to_string()), poisoned_error: false, token: None });
+        let __zr_group_24 = ::zrrt::refs::Group::new(::std::vec![__zr_port_23.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: (&(&__zr_group_9)[..] == &("immediate")[..]), poisoned_error: false, token: None });
         let __zr_permit_25 = match __zr_group_24.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_21 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_22 = &mut *__zr_port_23.__zr_get_mut(&__zr_permit_25);
         let __zr_permit_25_body = __zr_permit_25.__zr_body();
@@ -767,18 +767,18 @@ async fn zr_main() {
     }).err();
     ((*(paso).__zr_get())).set(2, ::std::sync::atomic::Ordering::SeqCst);
     if (libre).is_some() {
-        crate::zr_rt::raise((*((libre).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((libre).unwrap());
     }
     let fin: Option<ZrError> = ((titular).wait().await).err();
     if (fin).is_some() {
-        crate::zr_rt::raise((*((fin).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((fin).unwrap());
     }
     let (n, e) = (match '__zr_acquire_27: {
         let __zr_port_29 = &(r);
         let __zr_port_29 = __zr_port_29.__zr_read();
         let __zr_port_31 = &(otro);
         let __zr_port_31 = __zr_port_31.__zr_read();
-        let __zr_group_32 = ::zrrt::refs::Group::new(::std::vec![__zr_port_29.__zr_target(), __zr_port_31.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: ((&__zr_group_9).to_string() == ("immediate").to_string()), poisoned_error: false, token: None });
+        let __zr_group_32 = ::zrrt::refs::Group::new(::std::vec![__zr_port_29.__zr_target(), __zr_port_31.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: (&(&__zr_group_9)[..] == &("immediate")[..]), poisoned_error: false, token: None });
         let __zr_permit_33 = match __zr_group_32.__zr_lock_async().await { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_27 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_28 = &*__zr_port_29.__zr_get(&__zr_permit_33);
         let __zr_locked_30 = &*__zr_port_31.__zr_get(&__zr_permit_33);
@@ -789,7 +789,7 @@ async fn zr_main() {
         })
     } { ::std::result::Result::Ok(__zr_value_35) => (Some(__zr_value_35), None), ::std::result::Result::Err(__zr_error_36) => (None, Some(__zr_error_36)) });
     if (e).is_some() {
-        crate::zr_rt::raise((*((e).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e).unwrap());
     }
     println!("{}", (n).unwrap());
 }

@@ -2,7 +2,7 @@ leaks(): Yield<text> {
   owner := "local" + "!"
   return fromOwner(owner) // ERROR: préstamo de owner local
 }
-fromOwner(owner: text): Yield<text> { yield owner }
+fromOwner(owner: text): Yield<text> { yield clone owner }
 main() {
   yield 1 // ERROR: yield solo se usa
   values := Yield<i32>:new(() => {

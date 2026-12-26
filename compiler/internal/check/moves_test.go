@@ -51,10 +51,10 @@ main() {
 		t.Run(tt.name, func(t *testing.T) {
 			_, got := Check(moduleFile(t, "moves.zr", tt.source))
 			if len(got) != 2 {
-				t.Fatalf("expected a copy warning and a move error, got %v", got)
+				t.Fatalf("expected a missing clone error and a move error, got %v", got)
 			}
-			if got[0].Severity != syntax.Warning || !strings.HasPrefix(got[0].Msg, "x se clona en la línea ") {
-				t.Errorf("expected a copy warning for x, got %v", got[0])
+			if got[0].Severity == syntax.Warning || !strings.Contains(got[0].Msg, "clone x") {
+				t.Errorf("expected a missing clone error for x, got %v", got[0])
 			}
 			if got[1].Severity == syntax.Warning || !strings.HasPrefix(got[1].Msg, tt.wantError) {
 				t.Errorf("expected error %q, got %v", tt.wantError, got[1])

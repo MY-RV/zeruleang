@@ -235,7 +235,7 @@ fn zr_main() {
         let __zr_test_34 = (fallo).is_some();
         __zr_test_34
     } {
-        crate::zr_rt::raise((*((fallo).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((fallo).unwrap());
     }
     soltar((otro).as_mut().unwrap());
     let _: Option<ZrError> = ('__zr_acquire_35: {

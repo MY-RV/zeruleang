@@ -10,7 +10,7 @@ struct Caja<T: ::std::clone::Clone + 'static> {
 
 impl<T: ::std::clone::Clone + 'static> Caja<T> {
     fn new(v: &T) -> Caja<T> {
-        return Caja::<T> { v: (*v).clone() };
+        return Caja::<T> { v: (v).clone() };
     }
 
     fn choose<'zr, U: ::std::clone::Clone + 'static>(v: &T, other: &'zr U) -> &'zr U {
@@ -24,8 +24,8 @@ impl<T: ::std::clone::Clone + 'static> Caja<T> {
 
 fn main() {
     let a: Caja<i64> = Caja::<i64>::new(&(4i64));
-    let b: Caja<String> = Caja::<String>::new(&(("cinco").to_string()));
+    let b: Caja<String> = Caja::<String>::new(&(String::from("cinco")));
     let c: Caja<i32> = Caja::<i32>::new(&(6));
     println!("{}/{}/{}", (*(a.get())), (b.get()).as_str(), (*(c.get())));
-    println!("{}", (Caja::<i64>::choose::<String>(&(3i64), &(("siete").to_string()))).as_str());
+    println!("{}", (Caja::<i64>::choose::<String>(&(3i64), &(String::from("siete")))).as_str());
 }

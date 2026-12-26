@@ -579,7 +579,7 @@ async fn zr_main() {
     };
     let (primero, err) = (match (a).wait_copy().await { ::std::result::Result::Ok(__zr_value_3) => (Some(__zr_value_3), None), ::std::result::Result::Err(__zr_error_4) => (None, Some(__zr_error_4)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     println!("{}", (primero).unwrap());
     let b: crate::zr_rt::Task<i32> = {
@@ -592,7 +592,7 @@ async fn zr_main() {
     };
     let (segundo, otroErr) = (match (b).wait_copy().await { ::std::result::Result::Ok(__zr_value_7) => (Some(__zr_value_7), None), ::std::result::Result::Err(__zr_error_8) => (None, Some(__zr_error_8)) });
     if (otroErr).is_some() {
-        crate::zr_rt::raise((*((otroErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((otroErr).unwrap());
     }
     println!("{}", (segundo).unwrap());
     println!("{}", dato.valor);

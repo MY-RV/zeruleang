@@ -560,7 +560,7 @@ async fn zr_main() {
     (a).wake();
     let err: Option<ZrError> = ((lector).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     println!("{}", (a).get(::std::sync::atomic::Ordering::SeqCst));
 }

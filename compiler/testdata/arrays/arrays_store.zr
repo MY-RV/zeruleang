@@ -3,9 +3,9 @@ struct Store { jobs: Job[]; title: text }
 &Store.add(j: *Job) { this.jobs.push(j) }
 Store.count(): usize { return this.jobs.len() }
 Store.peek(): Job { return clone this.jobs[0] }
-&Store.rename(name: text) { this.jobs[0].name = name } // WARNING: name se clona
+&Store.rename(name: text) { this.jobs[0].name = clone name }
 *Store.release(): Job[] { return this.jobs }
-copyJobs(s: Store): Job[] { return s.jobs } // WARNING: s.jobs se clona
+copyJobs(s: Store): Job[] { return clone s.jobs }
 main() {
   store := Store { jobs: [], title: "work" }
   job := Job { name: "build" }

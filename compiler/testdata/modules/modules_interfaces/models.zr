@@ -1,7 +1,7 @@
 itn interface Named { describe(): text }
 itn explicit interface Ready { ready(): bool }
 itn struct Item: Named, Ready { itn name: text }
-itn Item.describe(): text => this.name // WARNING: this.name se clona
+itn Item.describe(): text => clone this.name
 Item.ready(): bool => true
 itn struct Other { itn code: i32 }
 itn Other.describe(): text => "other"

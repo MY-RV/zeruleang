@@ -224,7 +224,7 @@ fn zr_main() {
     println!("{}", number(&None));
     println!("{}", number(&Some(4i64)));
     println!("{}", label(&None));
-    println!("{}", label(&Some(("ok").to_string())));
+    println!("{}", label(&Some(String::from("ok"))));
     println!("{}", color(&Some(Color::Red)));
     println!("{}", color(&None));
     println!("{}", count(&None));

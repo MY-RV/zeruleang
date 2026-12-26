@@ -1,0 +1,11 @@
+import { Atomic } from "zr:sync"
+struct Contador { valor: Atomic<i32> }
+Contador.[clone](): Contador => Contador { valor: Atomic<i32>:new(this.valor.get() + 1) }
+struct Estado { contador: Contador }
+copiar<T>(x: T): T => clone x
+main() {
+  x := Estado { contador: Contador { valor: Atomic<i32>:new(3) } }
+  y := copiar(x)
+  z := clone x.contador
+  stdo.line("{x.contador.valor.get()} {y.contador.valor.get()} {z.valor.get()}")
+}

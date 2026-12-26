@@ -822,7 +822,7 @@ struct Immediate {
 }
 
 impl Failure {
-    pub async fn errmsg<'zr>(&'zr self) -> &'zr str {
+    pub async fn errmsg(&self) -> String {
         let t: crate::zr_rt::Task<i32> = {
             crate::zr_rt::launch_task!(move || async move {
                 '__zr_blk_0: {
@@ -832,9 +832,9 @@ impl Failure {
         };
         let (_, e) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_1) => (Some(__zr_value_1), None), ::std::result::Result::Err(__zr_error_2) => (None, Some(__zr_error_2)) });
         if (e).is_some() {
-            crate::zr_rt::raise((*((e).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((e).unwrap());
         }
-        return crate::__zr_text::slice8(&self.msg, 0usize, None);
+        return (crate::__zr_text::slice8(&self.msg, 0usize, None)).to_owned();
     }
 }
 
@@ -852,7 +852,7 @@ impl crate::ZrErrorTrait for Failure {
     fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn crate::ZrErrorTrait> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_error_view(&self) -> &dyn crate::ZrErrorTrait { self }
     fn __zr_error_view_mut(&mut self) -> &mut dyn crate::ZrErrorTrait { self }
-    fn errmsg<'fut>(&'fut self) -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = String> + 'fut>> { ::std::boxed::Box::pin(async move { (Failure::errmsg(self).await).to_owned() }) }
+    fn errmsg<'fut>(&'fut self) -> ::std::pin::Pin<::std::boxed::Box<dyn ::std::future::Future<Output = String> + 'fut>> { ::std::boxed::Box::pin(async move { Failure::errmsg(self).await }) }
 }
 
 impl crate::ZrErrorTrait for Immediate {
@@ -894,7 +894,7 @@ async fn zr_main() {
     println!("{}", crate::ZrErrorTrait::errmsg(&f).await);
     println!("propio {}", crate::ZrErrorTrait::errmsg(&f).await);
     let maybe: Option<Failure> = Some(Failure { msg: String::from("posible") });
-    println!("{}", (match (maybe).as_ref() { Some(__zr_optional_30) => Some(crate::ZrErrorTrait::errmsg(__zr_optional_30).await), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{}", (match (maybe).as_ref() { Some(__zr_optional_7) => Some(crate::ZrErrorTrait::errmsg(__zr_optional_7).await), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     ::std::boxed::Box::pin(show(&f)).await;
     println!("{}", ::std::boxed::Box::pin(message::<Failure>(&(f))).await);
     let e: ZrError = (::std::boxed::Box::new(Failure { msg: String::from("interfaz") }) as ZrError);
@@ -946,7 +946,7 @@ async fn zr_main() {
                             let mut err = crate::zr_rt::caught_error(__zr_tmp_23);
                             '__zr_blk_10: {
                                 println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&err)).await);
-                                crate::zr_rt::raise((*(&err)).clone());
+                                crate::zr_rt::raise(err);
                             }
                         },
                     }

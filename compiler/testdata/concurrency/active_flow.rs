@@ -590,7 +590,7 @@ async fn zr_main() {
     };
     let fin: Option<ZrError> = ((tarea).wait().await).err();
     if (fin).is_some() {
-        crate::zr_rt::raise((*((fin).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((fin).unwrap());
     }
     ::std::boxed::Box::pin(rama(&r, false)).await;
     let mut __zr_targets_11 = ::std::vec![];

@@ -332,7 +332,7 @@ fn zr_main() {
     println!("{}", copia.nombre);
     mostrar(&registro, &a);
     println!("{}", (match &(aplicar(&({ let __zr_callback: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String> + '_> = ::std::boxed::Box::new(|s: &str| ::std::result::Result::Ok(s)); __zr_callback }), &a)) { Ok(__zr_view_10) => *__zr_view_10, Err(__zr_owned_11) => &**__zr_owned_11 }));
-    println!("{}", elegir(&(::std::boxed::Box::new(|__zr_arg_12: &str, __zr_arg_13: &str| ((masLargo)(__zr_arg_12, __zr_arg_13)).to_owned())), &a, &b));
+    println!("{}", elegir(&(::std::boxed::Box::new(|x: &str, y: &str| (masLargo(x, y)).to_owned())), &a, &b));
     println!("{}", entregaPropia(&(::std::boxed::Box::new(|s: String, n: i32| s))));
     println!("{}", entregar(::std::boxed::Box::new(Registro { nombre: String::from("entero") })));
     println!("{}", partes(::std::boxed::Box::new(Registro { nombre: String::from("campo") })));

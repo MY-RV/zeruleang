@@ -26,6 +26,6 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let xs: Vec<i32> = vec![1, 2, 3];
-    let ys: Vec<i32> = { let __zr_tmp_2 = &(xs); let mut __zr_tmp_0 = __zr_tmp_2.iter().cloned(); let __zr_tmp_3 = &(::std::boxed::Box::new(|x: i32| x + 1)); let mut __zr_tmp_4 = ::std::vec::Vec::new(); while let Some(__zr_tmp_1) = ::std::iter::Iterator::next(&mut __zr_tmp_0) { __zr_tmp_4.push((__zr_tmp_3)(__zr_tmp_1)); } __zr_tmp_4 };
+    let ys: Vec<i32> = { let __zr_tmp_2 = &(xs); let mut __zr_tmp_0 = __zr_tmp_2.iter().copied(); let __zr_tmp_3 = &(::std::boxed::Box::new(|x: i32| x + 1)); let mut __zr_tmp_4 = ::std::vec::Vec::new(); while let Some(__zr_tmp_1) = ::std::iter::Iterator::next(&mut __zr_tmp_0) { __zr_tmp_4.push((__zr_tmp_3)(__zr_tmp_1)); } __zr_tmp_4 };
     println!("{} {} {} {}", (ys)[(0) as usize], (ys)[(1) as usize], (ys)[(2) as usize], (xs)[(0) as usize]);
 }

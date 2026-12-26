@@ -448,7 +448,7 @@ impl ::std::fmt::Display for Color {
 
 impl Mixto {
     fn __zr_string<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> {
-        if ((&self.nombre).to_string() == ("").to_string()) {
+        if (&(&self.nombre)[..] == &("")[..]) {
             return ::std::result::Result::Err(String::from("vacio"));
         }
         return ::std::result::Result::Ok(crate::__zr_text::slice8(&self.nombre, 0usize, None));
@@ -567,7 +567,7 @@ fn zr_main() {
         out.push(']');
         __zr_out_35
     });
-    unidad::<String>(&(("a").to_string()));
+    unidad::<String>(&(String::from("a")));
     println!("{}", { let mut __zr_out_36 = String::new(); crate::ZrPrint::render(&((&(&(xs))[..(1) as usize], &(&(xs))[(1) as usize..])), &mut __zr_out_36, false); __zr_out_36 });
     println!("{}", { let mut __zr_out_37 = String::new(); crate::ZrPrint::render(&(vec![&(&(xs))[..(1) as usize], &(&(xs))[(1) as usize..]]), &mut __zr_out_37, false); __zr_out_37 });
     let rotulos: Vec<::std::boxed::Box<dyn Rotulo>> = vec![::std::boxed::Box::new(Mixto { nombre: String::from("uno") }), ::std::boxed::Box::new(Mixto { nombre: String::from("") })];

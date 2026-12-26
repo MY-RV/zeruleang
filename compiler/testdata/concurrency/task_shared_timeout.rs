@@ -805,11 +805,11 @@ async fn zr_main() {
     ((*(puerta).__zr_get())).wake_all();
     let (a, ea) = (match ((*(otra).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
     if (ea).is_some() {
-        crate::zr_rt::raise((*((ea).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((ea).unwrap());
     }
     let (b, eb) = (match ((*(s).__zr_get())).wait_shared_timeout(crate::zr_rt::Time::new((0i128))).await { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
     if (eb).is_some() {
-        crate::zr_rt::raise((*((eb).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((eb).unwrap());
     }
     println!("{} {}", (((a).as_ref().unwrap()).__zr_read()).__zr_same_box(((b).as_ref().unwrap()).__zr_read()), ((*((b).as_ref().unwrap()).__zr_get()))[(0) as usize]);
 }

@@ -937,7 +937,7 @@ async fn zr_main() {
                 };
                 let (n, err) = (match (hija).wait_copy().await { ::std::result::Result::Ok(__zr_value_2) => (Some(__zr_value_2), None), ::std::result::Result::Err(__zr_error_3) => (None, Some(__zr_error_3)) });
                 if (err).is_some() {
-                    crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+                    crate::zr_rt::raise((err).unwrap());
                 }
                 println!("primera vuelve");
                 break '__zr_blk_0 (n).unwrap();
@@ -954,7 +954,7 @@ async fn zr_main() {
     println!("main");
     let (valores, err) = (match (crate::zr_rt::all(vec![a, b], |value| *value)).wait().await { ::std::result::Result::Ok(__zr_value_5) => (Some(__zr_value_5), None), ::std::result::Result::Err(__zr_error_6) => (None, Some(__zr_error_6)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     '__zr_blk_7: for n in ((valores).as_ref().unwrap()).iter() {
         println!("{}", (*n));
@@ -989,7 +989,7 @@ async fn zr_main() {
     };
     let (recuperado, errorRescate) = (match (buena).wait_copy().await { ::std::result::Result::Ok(__zr_value_15) => (Some(__zr_value_15), None), ::std::result::Result::Err(__zr_error_16) => (None, Some(__zr_error_16)) });
     if (errorRescate).is_some() {
-        crate::zr_rt::raise((*((errorRescate).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((errorRescate).unwrap());
     }
     println!("{}", (recuperado).unwrap());
     let listo: bool = true;
@@ -1009,7 +1009,7 @@ async fn zr_main() {
     println!("{}", (plazo).is_some());
     let (valor, errorEspera) = (match (condicion).wait_copy().await { ::std::result::Result::Ok(__zr_value_21) => (Some(__zr_value_21), None), ::std::result::Result::Err(__zr_error_22) => (None, Some(__zr_error_22)) });
     if (errorEspera).is_some() {
-        crate::zr_rt::raise((*((errorEspera).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((errorEspera).unwrap());
     }
     println!("{}", (valor).unwrap());
     let opcion: crate::zr_rt::Task<i32> = {
@@ -1031,7 +1031,7 @@ async fn zr_main() {
     };
     let (elegido, errorOpcion) = (match (opcion).wait_copy().await { ::std::result::Result::Ok(__zr_value_26) => (Some(__zr_value_26), None), ::std::result::Result::Err(__zr_error_27) => (None, Some(__zr_error_27)) });
     if (errorOpcion).is_some() {
-        crate::zr_rt::raise((*((errorOpcion).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((errorOpcion).unwrap());
     }
     println!("{}", (elegido).unwrap());
     let bucle: crate::zr_rt::Task<()> = {
@@ -1111,7 +1111,7 @@ async fn zr_main() {
         crate::zr_rt::fiber(move || async move {
             '__zr_blk_55: {
                 let xs: Vec<i32> = vec![1];
-                let ys: Vec<i32> = { let __zr_tmp_58 = &(xs); let mut __zr_tmp_56 = __zr_tmp_58.iter().cloned(); let __zr_tmp_59 = &((::std::boxed::Box::new(|(x,): (i32,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_arg_60 = x; ::std::boxed::Box::pin(async move { {
+                let ys: Vec<i32> = { let __zr_tmp_58 = &(xs); let mut __zr_tmp_56 = __zr_tmp_58.iter().copied(); let __zr_tmp_59 = &((::std::boxed::Box::new(|(x,): (i32,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_arg_60 = x; ::std::boxed::Box::pin(async move { {
                     let hija: crate::zr_rt::Task<i32> = {
                         crate::zr_rt::fiber(move || async move {
                             '__zr_blk_61: {
@@ -1121,7 +1121,7 @@ async fn zr_main() {
                     };
                     let (n, e) = (match (hija).wait_copy().await { ::std::result::Result::Ok(__zr_value_62) => (Some(__zr_value_62), None), ::std::result::Result::Err(__zr_error_63) => (None, Some(__zr_error_63)) });
                     if (e).is_some() {
-                        crate::zr_rt::raise((*((e).as_ref().unwrap())).clone());
+                        crate::zr_rt::raise((e).unwrap());
                     }
                     return __zr_arrow_arg_60 + (n).unwrap();
                 } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_64 = ::std::vec::Vec::new(); while let Some(__zr_tmp_57) = ::std::iter::Iterator::next(&mut __zr_tmp_56) { __zr_tmp_64.push((__zr_tmp_59).call((__zr_tmp_57,)).await); } __zr_tmp_64 };
@@ -1135,7 +1135,7 @@ async fn zr_main() {
             '__zr_blk_67: {
                 let (n, e) = (match (__zr_capture_66).wait_copy().await { ::std::result::Result::Ok(__zr_value_68) => (Some(__zr_value_68), None), ::std::result::Result::Err(__zr_error_69) => (None, Some(__zr_error_69)) });
                 if (e).is_some() {
-                    crate::zr_rt::raise((*((e).as_ref().unwrap())).clone());
+                    crate::zr_rt::raise((e).unwrap());
                 }
                 break '__zr_blk_67 (n).unwrap();
             }
@@ -1143,7 +1143,7 @@ async fn zr_main() {
     };
     let (n, e) = (match (ultima).wait_copy().await { ::std::result::Result::Ok(__zr_value_70) => (Some(__zr_value_70), None), ::std::result::Result::Err(__zr_error_71) => (None, Some(__zr_error_71)) });
     if (e).is_some() {
-        crate::zr_rt::raise((*((e).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e).unwrap());
     }
     println!("{}", (n).unwrap());
 }

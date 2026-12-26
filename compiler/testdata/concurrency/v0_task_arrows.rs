@@ -608,7 +608,7 @@ async fn zr_main() {
         };
         let (n, failure) = (match (inner).wait_copy().await { ::std::result::Result::Ok(__zr_value_1) => (Some(__zr_value_1), None), ::std::result::Result::Err(__zr_error_2) => (None, Some(__zr_error_2)) });
         if (failure).is_some() {
-            crate::zr_rt::raise((*((failure).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((failure).unwrap());
         }
         return (n).unwrap();
     } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_>);
@@ -633,7 +633,7 @@ async fn zr_main() {
     };
     let (answer, failure) = (match (factory).wait().await { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
     if (failure).is_some() {
-        crate::zr_rt::raise((*((failure).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((failure).unwrap());
     }
     println!("{}", ((answer).as_ref().unwrap())());
 }

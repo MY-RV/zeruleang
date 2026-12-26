@@ -573,7 +573,7 @@ mod jobs {
     pub(crate) async fn load() -> i32 {
         let (joined, joinErr) = (match (make()).wait_copy().await { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
         if (joinErr).is_some() {
-            crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((joinErr).unwrap());
         }
         return (joined).unwrap();
     }

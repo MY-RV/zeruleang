@@ -204,8 +204,6 @@ func BlockingWaits(p *Program) (map[*Func]bool, func(any) bool) {
 					return true
 				}
 			}
-		case *Transfer:
-			return invokes(x.X)
 		case *Clone:
 			return invokes(x.X)
 		case *Some:

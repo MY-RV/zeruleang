@@ -599,10 +599,10 @@ async fn zr_main() {
     let errA: Option<ZrError> = ((first).wait().await).err();
     let errB: Option<ZrError> = ((second).wait().await).err();
     if (errA).is_some() {
-        crate::zr_rt::raise((*((errA).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((errA).unwrap());
     }
     if (errB).is_some() {
-        crate::zr_rt::raise((*((errB).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((errB).unwrap());
     }
     let (x, errLeft) = (match '__zr_acquire_16: {
         let __zr_port_18 = &(left);

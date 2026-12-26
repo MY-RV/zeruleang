@@ -97,8 +97,6 @@ func (s *flowState) receipts(x ir.Expr) []taskReceipt {
 		return s.receipts(x.X)
 	case *ir.Clone:
 		return s.receipts(x.X)
-	case *ir.Transfer:
-		return s.receipts(x.X)
 	case *ir.Cond:
 		out := slices.Clone(s.receipts(x.A))
 		for _, receipt := range s.receipts(x.B) {
@@ -144,8 +142,6 @@ func receiptPlace(x ir.Expr) fieldPlace {
 func receiptField(x ir.Expr, field *ir.Field) ir.Expr {
 	switch x := x.(type) {
 	case *ir.Clone:
-		return receiptField(x.X, field)
-	case *ir.Transfer:
 		return receiptField(x.X, field)
 	case *ir.StructLit:
 		for _, f := range x.Fields {

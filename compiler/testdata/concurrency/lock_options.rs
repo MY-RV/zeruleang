@@ -80,7 +80,7 @@ fn zr_main() {
         let __zr_port_2 = &(r);
         let __zr_port_2 = __zr_port_2.__zr_write();
         let __zr_address_3 = ::zrrt::refs::Target::address((::zrrt::pointer::Ptr::__zr_addr((&raw const n).cast_mut())).addr());
-        let __zr_group_5 = ::zrrt::refs::Group::new(::std::vec![__zr_port_2.__zr_target(), __zr_address_3]).__zr_options(::zrrt::refs::LockOptions { immediate: ((&__zr_group_2).to_string() == ("immediate").to_string()), poisoned_error: ((&__zr_group_3).to_string() == ("error").to_string()), token: __zr_group_4 });
+        let __zr_group_5 = ::zrrt::refs::Group::new(::std::vec![__zr_port_2.__zr_target(), __zr_address_3]).__zr_options(::zrrt::refs::LockOptions { immediate: (&(&__zr_group_2)[..] == &("immediate")[..]), poisoned_error: (&(&__zr_group_3)[..] == &("error")[..]), token: __zr_group_4 });
         let __zr_permit_6 = match __zr_group_5.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_1 = &mut *__zr_port_2.__zr_get_mut(&__zr_permit_6);
         let __zr_permit_6_body = __zr_permit_6.__zr_body();
@@ -92,7 +92,7 @@ fn zr_main() {
         })
     } { ::std::result::Result::Ok(__zr_value_8) => (Some(__zr_value_8), None), ::std::result::Result::Err(__zr_error_9) => (None, Some(__zr_error_9)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     println!("{}", (total).unwrap());
     let _: Option<ZrError> = ('__zr_acquire_10: {
@@ -111,7 +111,7 @@ fn zr_main() {
             '__zr_acquire_16: {
                 let __zr_port_18 = &(r);
                 let __zr_port_18 = __zr_port_18.__zr_write();
-                let __zr_group_19 = ::zrrt::refs::Group::new(::std::vec![__zr_port_18.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: ((&__zr_group_2).to_string() == ("immediate").to_string()), poisoned_error: ((&__zr_group_3).to_string() == ("error").to_string()), token: __zr_group_4 });
+                let __zr_group_19 = ::zrrt::refs::Group::new(::std::vec![__zr_port_18.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: (&(&__zr_group_2)[..] == &("immediate")[..]), poisoned_error: (&(&__zr_group_3)[..] == &("error")[..]), token: __zr_group_4 });
                 let __zr_permit_20 = match __zr_group_19.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_16 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
                 let __zr_locked_17 = &mut *__zr_port_18.__zr_get_mut(&__zr_permit_20);
                 let __zr_permit_20_body = __zr_permit_20.__zr_body();

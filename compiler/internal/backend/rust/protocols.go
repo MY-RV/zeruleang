@@ -403,6 +403,13 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 	typ := e.rustType(owner, false)
 	impl := func(trait string) { e.line(""); e.line("impl%s %s for %s {", params, trait, typ); e.ind++ }
 	end := func() { e.ind--; e.line("}") }
+	if f := methods["[clone]"]; f != nil && !ir.FuncWaits(f) {
+		e.line("")
+		e.line("impl%s ::std::clone::Clone for %s%s {", params, typ, e.methodBounds(f))
+		e.ind++
+		e.line("fn clone(&self) -> Self { self.%s() }", e.funcName(f))
+		end()
+	}
 	if f := methods["[text]"]; f != nil && !ir.FuncWaits(f) {
 		impl("::std::fmt::Display")
 		e.line("fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { write!(f, \"{}\", %s) }", e.printMethod(f))

@@ -66,6 +66,12 @@ func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 		if fn.Vis != "pub" {
 			c.errf(p, "[lock] necesita visibilidad pub para cumplir Lockeable")
 		}
+	case "[clone]":
+		valid = (self.Kind() == ir.KStruct || self.Kind() == ir.KEnum) && fn.Receiver != nil && fn.Receiver.Mode == "" && len(fn.Params) == 0 && fn.Ret == self && fn.UnsafeLevel == ir.UnsafeNone
+		if !valid {
+			c.errf(p, "firma inválida para [clone]; usa %s.[clone](): %s con receptor de lectura y sin unsafe", self, self)
+			return
+		}
 	case "[text]":
 		valid = len(fn.Params) == 0 && fn.Ret == ir.String && fn.Receiver.Mode == ""
 	case "[==]", "[<]":
@@ -234,12 +240,8 @@ func (c *checker) coerceIterator(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr 
 	if t.Iterable {
 		contract = "Iterable"
 	}
+	c.syncClone(x.Type(), p)
 	c.protocolArgument(x.Type(), contract, false, p)
-	if c.fn != nil && c.fn.Ret == want {
-		if v, _ := place(x); v != nil && (v.Param && v.Mode != "*" || v.IsView) {
-			x = c.implicitCopy(x, p, "el iterador necesita guardar el cursor concreto")
-		}
-	}
 	return &ir.IteratorValue{X: c.consumeCursor(x, transferPurpose{kind: moveIterator}, p), T: t}
 }
 

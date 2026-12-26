@@ -2,7 +2,7 @@ struct Item { name!: text }
 keep(value: *text) {}
 main() {
   value := "owned"
-  keep(value) // WARNING: value se clona en la línea 5 porque se usa después (línea 6)
+  keep(clone value)
   stdo.line(value)
   item := Item { name: "fixed" }
   copy := clone item.name

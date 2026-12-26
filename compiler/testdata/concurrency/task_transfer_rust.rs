@@ -762,7 +762,7 @@ async fn send<T: ::std::clone::Clone + 'static + Send + Sync + crate::__zr_text:
     let forwarded: crate::zr_rt::Task<<T as crate::__zr_text::Source>::Unit> = launch::<<T as crate::__zr_text::Source>::Unit>(crate::__zr_text::Source::unit_at(s, (0) as usize));
     let (fv, fe) = (match (forwarded).wait_copy().await { ::std::result::Result::Ok(__zr_value_2) => (Some(__zr_value_2), None), ::std::result::Result::Err(__zr_error_3) => (None, Some(__zr_error_3)) });
     if (fe).is_some() {
-        crate::zr_rt::raise((*((fe).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((fe).unwrap());
     }
     println!("{}", (fv).unwrap());
     let unit: <T as crate::__zr_text::Source>::Unit = crate::__zr_text::Source::unit_at(s, (0) as usize);
@@ -776,7 +776,7 @@ async fn send<T: ::std::clone::Clone + 'static + Send + Sync + crate::__zr_text:
     };
     let (dv, de) = (match (direct).wait_copy().await { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
     if (de).is_some() {
-        crate::zr_rt::raise((*((de).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((de).unwrap());
     }
     println!("{}", (dv).unwrap());
 }
@@ -797,7 +797,7 @@ fn units<T: ::std::clone::Clone + 'static + Send + Sync + crate::__zr_text::Utf>
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 
 async fn zr_main() {
-    ::std::boxed::Box::pin(send::<String>(&(("a").to_string()))).await;
+    ::std::boxed::Box::pin(send::<String>(&(String::from("a")))).await;
     {
         match units::<String>(String::from("b")) { __zr_cursor_11 => {
             while let Some(n) = __zr_cursor_11.next().await {
@@ -809,7 +809,7 @@ async fn zr_main() {
     let moved: crate::zr_rt::Task<::std::boxed::Box<dyn Fn() -> i32 + Send + Sync>> = __zr_concrete_13(callback);
     let (f, err) = (match (moved).wait().await { ::std::result::Result::Ok(__zr_value_12) => (Some(__zr_value_12), None), ::std::result::Result::Err(__zr_error_13) => (None, Some(__zr_error_13)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     println!("{}", ((f).as_ref().unwrap())());
 }

@@ -151,7 +151,7 @@ fn zr_main() {
         })
     } { ::std::result::Result::Ok(__zr_value_33) => (Some(__zr_value_33), None), ::std::result::Result::Err(__zr_error_34) => (None, Some(__zr_error_34)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     println!("{}", (n).unwrap());
     let r: ::zrrt::refs::Ref<i32> = ::zrrt::refs::Ref::__zr_new(7);

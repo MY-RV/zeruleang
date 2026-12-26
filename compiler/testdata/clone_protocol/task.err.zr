@@ -1,0 +1,6 @@
+dormir(nombre: text, ms: u64): text { return nombre }
+main() {
+  lenta := async dormir("lenta", 300) // ERROR: { return clone dormir("lenta", 300) }
+  r, _ := lenta.wait()
+  stdo.line(r)
+}

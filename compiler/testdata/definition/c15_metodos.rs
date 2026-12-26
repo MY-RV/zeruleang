@@ -51,5 +51,5 @@ fn zr_main() {
     let mut c: Contador = Contador::new(10);
     c.avanzar();
     println!("{}", c.leer());
-    let ultimo: i32 = (c).cerrar();
+    let ultimo: i32 = c.cerrar();
 }

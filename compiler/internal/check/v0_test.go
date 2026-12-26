@@ -15,7 +15,7 @@ func TestV0TypesAndLiteralContext(t *testing.T) {
   functions: Array<() => text>
  }
  struct Label { name: text }
- Label.[text](): text { return this.name }
+ Label.[text](): text { return clone this.name }
  takeSize(n: usize) { stdo.line(n) }
  echoByte(b: byte): u8 { return b }
  echoText(s: utf8): text { return s }

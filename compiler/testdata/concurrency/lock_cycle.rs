@@ -585,7 +585,7 @@ async fn zr_main() {
                     })
                 }).err();
                 if (externo).is_some() {
-                    crate::zr_rt::raise((*((externo).as_ref().unwrap())).clone());
+                    crate::zr_rt::raise((externo).unwrap());
                 }
                 break '__zr_blk_3 fallo;
             }
@@ -618,11 +618,11 @@ async fn zr_main() {
         })
     }).err();
     if (externo).is_some() {
-        crate::zr_rt::raise((*((externo).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((externo).unwrap());
     }
     let (otro, err) = (match (tarea).wait_copy().await { ::std::result::Result::Ok(__zr_value_24) => (Some(__zr_value_24), None), ::std::result::Result::Err(__zr_error_25) => (None, Some(__zr_error_25)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     println!("{}", fallo != (otro).unwrap());
 }

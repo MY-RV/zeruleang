@@ -215,15 +215,13 @@ func (e *emitter) indexedAssign(place ir.Expr, op string, value ir.Expr) {
 	if op != "=" {
 		target = e.stagePlace(place)
 	}
+	want := owned
 	if op == "+=" && place.Type() == ir.String {
-		value = &ir.Clone{X: value}
+		want = view
 	}
-	e.line("let %s = %s;", v, e.expr(value, owned))
+	e.line("let %s = %s;", v, e.expr(value, want))
 	if op == "=" {
 		target = e.stagePlace(place)
-	}
-	if op == "+=" && place.Type() == ir.String {
-		v = "&" + v
 	}
 	if method := checkedMethod(op); e.checked != "" && method != "" && ir.IsInt(place.Type()) {
 		e.checkedStore(target, place.Type(), method, v)

@@ -5,7 +5,7 @@ usar(p: Parte) {
 }
 salir(): Parte {
   s := "fuera"
-  p: Parte = s[..2] // WARNING: la vista se clona
+  p: Parte = clone s[..2]
   return p
 }
 main() {
@@ -27,20 +27,20 @@ main() {
   match p { false => stdo.line("fin"); else => {} }
   p = "lista"
   match p { text => mostrar(p); else => {} }
-  antes: Parte = s[..2] // WARNING: la vista se clona
+  antes: Parte = clone s[..2]
   s.push("!")
   match antes { text => mostrar(antes); else => {} }
-  guardado: Parte = s[2..] // WARNING: la vista se clona
+  guardado: Parte = clone s[2..]
   usar(guardado)
   usar(salir())
   fuera: Parte = 0
   {
     local := "fuera"
-    fuera = local[2..] // WARNING: la vista se clona
+    fuera = clone local[2..]
   }
   match fuera { text => mostrar(fuera); else => {} }
   origen := "vino"
-  recorte: Parte = origen[..3] // WARNING: la vista se clona
+  recorte: Parte = clone origen[..3]
   match recorte {
     text => {
       vista := recorte[1..]

@@ -91,7 +91,7 @@ fn zr_main() {
     let mut j: Option<Job> = Some(Job { name: String::from("prestado") });
     inspect(&j);
     if (j).is_some() {
-        inspect(&Some((*((j).as_ref().unwrap())).clone()));
+        inspect(&j);
         let (copy, err) = (j).as_ref().unwrap().optional();
         if (err).is_some() {
             return;

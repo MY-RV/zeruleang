@@ -650,7 +650,7 @@ async fn zr_main() {
     println!("{} {}", ::std::boxed::Box::pin(a.__zr_neg()).await, ::std::boxed::Box::pin(a.__zr_index(1)).await);
     let mut xs: Vec<Number> = vec![a, b];
     { let __zr_tmp_21 = &mut (xs); for __zr_tmp_24 in 1..__zr_tmp_21.len() { let mut __zr_tmp_25 = __zr_tmp_24; while __zr_tmp_25 > 0 && { let __zr_tmp_22 = &__zr_tmp_21[__zr_tmp_25]; let __zr_tmp_23 = &__zr_tmp_21[__zr_tmp_25 - 1]; ::std::boxed::Box::pin(__zr_tmp_22.__zr_lt2(__zr_tmp_23)).await } { __zr_tmp_21.swap(__zr_tmp_25, __zr_tmp_25 - 1); __zr_tmp_25 -= 1; } }  };
-    println!("{} {}", (xs)[(0) as usize].n, { let __zr_tmp_28 = &(xs); let mut __zr_tmp_26 = __zr_tmp_28.iter().cloned(); let __zr_tmp_29 = (*(&c)).clone(); let mut __zr_tmp_30 = false; while let Some(__zr_tmp_27) = ::std::iter::Iterator::next(&mut __zr_tmp_26) { if { let __zr_tmp_32 = &__zr_tmp_27; let __zr_tmp_33 = &__zr_tmp_29; ::std::boxed::Box::pin(__zr_tmp_32.__zr_eq(__zr_tmp_33)).await } { __zr_tmp_30 = true; break; } } __zr_tmp_30 });
+    println!("{} {}", (xs)[(0) as usize].n, { let __zr_tmp_28 = &(xs); let mut __zr_tmp_26 = __zr_tmp_28.iter(); let __zr_tmp_29 = &c; let mut __zr_tmp_30 = false; while let Some(__zr_tmp_27) = ::std::iter::Iterator::next(&mut __zr_tmp_26) { if { let __zr_tmp_32 = &__zr_tmp_27; let __zr_tmp_33 = &__zr_tmp_29; ::std::boxed::Box::pin(__zr_tmp_32.__zr_eq(__zr_tmp_33)).await } { __zr_tmp_30 = true; break; } } __zr_tmp_30 });
 }
 
 pub(crate) async fn __zr_concrete_17(a: &Number, b: &Number) -> bool {

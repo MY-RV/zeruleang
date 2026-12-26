@@ -11,7 +11,7 @@ type AnyShape = Shape | "none"
 struct Holder { shape: Shape; tag: i32 }
 widen(x: Small): Wide => x
 wideName(c: AnyShape): text => match c {
- Circle => c.name // WARNING: c.name se clona
+ Circle => clone c.name
  Rect => "rect"
  "none" => "none"
 }
@@ -37,8 +37,8 @@ main() {
  }
  stdo.line(h.tag)
  shape: Shape = Circle { name: "widened", radius: 4 }
- stdo.line(wideName(shape))
- stdo.line(wideName(shape))
+ stdo.line(wideName(clone shape))
+ stdo.line(wideName(clone shape))
  own: AnyShape = shape
  stdo.line(wideName(own))
  stdo.line(isTwelve(12))
@@ -50,6 +50,6 @@ main() {
 isTwelve(x: u32 | "none"): bool => x == 12
 describeText(x: text | i32): text => match x {
  "hello", "bye" => "word"
- text => x
+ text => clone x
  i32 => "number"
 }

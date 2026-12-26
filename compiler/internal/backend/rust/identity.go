@@ -87,7 +87,7 @@ func (e *emitter) identityReference(x ir.Expr) string {
 	case *ir.Unwrap:
 		return "(" + e.identityReference(x.X) + ").as_ref().unwrap()"
 	case *ir.Index:
-		if v, ok := x.X.(*ir.VarRef); ok && e.borrowedVariadic(v.Var) {
+		if v, ok := x.X.(*ir.VarRef); ok && ir.BorrowedVariadic(v.Var) {
 			return "&*(" + e.readPlace(x) + ")"
 		}
 	}

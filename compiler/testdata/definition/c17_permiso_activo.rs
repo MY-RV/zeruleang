@@ -165,7 +165,7 @@ fn zr_main() {
             let __zr_test_18 = ((*__zr_live_8)).is_some();
             __zr_test_18
         } {
-            crate::zr_rt::raise((*(((*__zr_live_8)).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((__zr_live_8.0.take().unwrap()).unwrap());
         }
         __zr_pending_11 = ::std::option::Option::Some(());
         println!("{}", ((((*__zr_live_7)).as_ref().unwrap()).__zr_key()).__zr_any_poisoned());

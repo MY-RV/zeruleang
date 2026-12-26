@@ -1,0 +1,29 @@
+titulo := "inicio"
+registrar(s: text) { titulo = clone s }
+guardar(s: *text) { stdo.line(s) }
+struct Caja { s: text }
+Caja.nombre(): text => this.s
+struct Mapa<T> { aplicar: (T) => T }
+corto(s: text): text => s[..1]
+aplicar(f: (s: text, otro: text) => text) { stdo.line(f("uno", "dos")) }
+primero(s: text, otro: text): text => s
+main() {
+  guardar(clone titulo)
+  registrar("nuevo")
+  stdo.line(titulo)
+  x := "ab"
+  y := clone corto(x)
+  x = "nuevo"
+  stdo.line(y)
+  mapa: Mapa<text> = Mapa { aplicar: (s) => clone s[..1] }
+  stdo.line(mapa.aplicar(x))
+  aplicar((arg1, arg2) => clone primero(arg1, arg2))
+  c: Caja? = Caja { s: "opcional" }
+  prestado := c?.nombre()
+  stdo.line(prestado)
+  nombre := clone c?.nombre()
+  stdo.line(nombre)
+  anterior: text? = "anterior"
+  anterior = clone c?.s
+  stdo.line(anterior)
+}

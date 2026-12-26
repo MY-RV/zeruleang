@@ -16,20 +16,20 @@ main() {
   identity: (text) => text = id
   word := identity(source)
   stdo.line(word)
-  trim: Map<text> = Map { f: (s) => s[1..3] } // WARNING: la vista del callback se clona
+  trim: Map<text> = Map { f: (s) => clone s[1..3] }
   stdo.line(trim.f(source))
   numbers := [1, 2, 3]
-  tail: Map<i32[]> = Map { f: (xs) => xs[1..3] } // WARNING: la vista del callback se clona
+  tail: Map<i32[]> = Map { f: (xs) => clone xs[1..3] }
   stdo.line(tail.f(numbers)[0])
   whole: Map<i32[]> = Map { f: (xs) => xs }
   stdo.line(whole.f(numbers)[2])
-  staticMap: Map<text> = Map { f: fromStatic } // WARNING: la vista del callback se clona
+  staticMap: Map<text> = Map { f: (s) => clone fromStatic(s) }
   stdo.line(staticMap.f(source))
-  pair: PairMap<i32> = PairMap { f: fromFirst }
-  stdo.line(pair.f(source, 1)) // WARNING: la firma no identifica un único préstamo
+  pair: PairMap<i32> = PairMap { f: (s, n) => clone fromFirst(s, n) }
+  stdo.line(pair.f(source, 1))
   stdo.line(throughUtf(source))
   unicode: UTF = " texto "
-  unicodeMap: Map<UTF> = Map { f: (s) => s.trim() } // WARNING: la vista del callback se clona
+  unicodeMap: Map<UTF> = Map { f: (s) => clone s.trim() }
   stdo.line(unicodeMap.f(unicode))
   dato: Valor = Numero { n: 7 }
   dinamico: Map<Valor> = Map { f: (s) => s }

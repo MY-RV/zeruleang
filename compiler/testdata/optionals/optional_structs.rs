@@ -83,7 +83,7 @@ impl Job {
 
 fn find(xs: &[Job], name: &str) -> (Option<Job>, Option<ZrError>) {
     for j in (xs).iter() {
-        if ((&j.name).to_string() == (name).to_string()) {
+        if (&(&j.name)[..] == &(name)[..]) {
             return (Some((*j).clone()), None);
         }
     }
@@ -111,7 +111,7 @@ fn zr_main() {
     } else {
         println!("inactivo");
     }
-    let n: Option<i32> = ((j).as_ref().unwrap().attempts).clone();
+    let n: Option<i32> = (j).as_ref().unwrap().attempts;
     if (n).is_some() {
         println!("{}", (n).unwrap() + 1);
     }

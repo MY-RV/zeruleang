@@ -12,7 +12,7 @@ main() {
   resultado := ""
   {
     local := "local largo"
-    resultado = masLargo(a, local) // WARNING: el resultado sobrevive a su origen
+    resultado = clone masLargo(a, local)
   }
   stdo.line(resultado)
 }

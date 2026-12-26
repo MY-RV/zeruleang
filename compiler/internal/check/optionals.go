@@ -81,7 +81,14 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 		return bad
 	}
 	bind.Borrowed = mode != "*"
-	return &ir.OptionalCall{X: x, Bind: bind, Body: body, Mode: mode, Exclusive: exclusiveResult(body) != nil}
+	b, loans := c.viewOf(body)
+	borrowed := b != nil && !b.Mutable && !copiesByValue(body.Type())
+	// Una vista de texto que viene directamente del receptor sobrevive al match.
+	readView := borrowed && !b.Mixed && mode == "" && body.Type() == ir.String && len(loans) == 1 && loans[0].v == bind
+	if borrowed && !readView && c.cloning != call {
+		c.needClone(nil, call.Pos, "la llamada opcional devuelve una vista")
+	}
+	return &ir.OptionalCall{X: x, Bind: bind, Body: body, Mode: mode, ReadView: readView, Borrowed: borrowed, Exclusive: exclusiveResult(body) != nil}
 }
 
 func (c *checker) optionalReceiverMode(t ir.Type, name string) string {

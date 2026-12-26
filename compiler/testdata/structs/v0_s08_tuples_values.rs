@@ -70,5 +70,5 @@ fn zr_main() {
     let mut record: Record = Record { pair: (String::from("field"), 8), entries: records };
     record.pair.1 = 9;
     println!("{}:{}:{}", record.pair.0, record.pair.1, (record.entries)[(0) as usize].1);
-    println!("{}", (identity::<String>(&(("generic").to_string(), 10))).as_str());
+    println!("{}", (identity::<String>(&(String::from("generic"), 10))).as_str());
 }

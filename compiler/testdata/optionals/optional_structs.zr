@@ -4,8 +4,8 @@ struct Job {
   enabled?: bool
   values?: i32?[]
 }
-Job.describe(): text { return this.name } // WARNING: this.name se clona
-&Job.rename(name: text) { this.name = name } // WARNING: name se clona
+Job.describe(): text { return clone this.name }
+&Job.rename(name: text) { this.name = clone name }
 *Job.finish(): text { return this.name }
 
 find(xs: Job[], name: text): Job?, Error? {
@@ -22,14 +22,14 @@ main() {
   if err != nil { stdo.line(err); return }
   stdo.line("{j.name} {j.attempts}")
   stdo.line(j.describe())
-  name := j.name
+  name := clone j.name
   stdo.line("{name} {j.name}")
   j.rename("deploy")
   stdo.line(j.name)
   if j.enabled { stdo.line("activo") } else { stdo.line("inactivo") }
   n := j.attempts
   if n != nil { stdo.line(n + 1) }
-  numbers := j.values
+  numbers := clone j.values
   if numbers != nil {
     numbers.push(3)
     stdo.line("{numbers.len()} {numbers[0]} {numbers[1]} {numbers[2]}")

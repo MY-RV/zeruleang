@@ -846,7 +846,7 @@ async fn pausa() {
     };
     let (_, err) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_42) => (Some(__zr_value_42), None), ::std::result::Result::Err(__zr_error_43) => (None, Some(__zr_error_43)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 
@@ -929,7 +929,7 @@ async fn zr_main() {
     };
     let (v, e) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_81) => (Some(__zr_value_81), None), ::std::result::Result::Err(__zr_error_82) => (None, Some(__zr_error_82)) });
     if (e).is_some() {
-        crate::zr_rt::raise((*((e).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e).unwrap());
     }
     println!("{}", (v).unwrap());
     let r#fn: ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_> = (::std::boxed::Box::new(move |(): ()| -> crate::zr_rt::ArrowFuture<'static, i32> { ::std::boxed::Box::pin(async move { (enviar)().await }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_>);

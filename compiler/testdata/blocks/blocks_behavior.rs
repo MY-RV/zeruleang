@@ -565,6 +565,9 @@ mod zr_rt {
             while !signal.ready.swap(false, Ordering::AcqRel) { ::std::thread::park(); }
         }
     }
+    impl<T> Task<T> {
+        pub(crate) async fn wait_borrowed(&self) -> Result<T, super::ZrError> { self.poll_result(Option::take).await }
+    }
     fn start_workers() -> WorkerPool {
         let count = worker_count();
         // Tokio owns the OS workers. Each blocking worker services many lightweight
@@ -1024,7 +1027,7 @@ async fn zr_main() {
                 crate::zr_rt::cleanup_async(&mut __zr_cleanup_result_152, __zr_failed_151, async {
                     let mut __zr_deferred_140 = __zr_deferred_140;
                     let __zr_origin_153 = crate::zr_rt::Origin::enter(__zr_deferred_140);
-                    let _ = ((*(&(*__zr_live_141))).clone()).wait().await;
+                    let _ = (&(*__zr_live_141)).wait_borrowed().await;
                 }).await;
             }
             crate::zr_rt::cleanup(&mut __zr_cleanup_result_152, __zr_failed_151, || ::std::mem::drop(__zr_live_141.0.take()));

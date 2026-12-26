@@ -11,17 +11,10 @@ import (
 // El propósito viaja con el valor y sus componentes. Solo los diagnósticos
 // usan el nombre del destino.
 type transferPurpose struct {
-	kind   transferKind
-	policy copyPolicy
-	name   string
+	kind     transferKind
+	argument bool
+	name     string
 }
-
-type copyPolicy uint8
-
-const (
-	strictMove  copyPolicy = iota
-	copyOnReuse            // un uso posterior puede convertir el movimiento en copia
-)
 
 type transferKind uint8
 
@@ -160,11 +153,11 @@ func (to transferPurpose) movedTo() string {
 type movedAt struct {
 	partial      bool // solo algunos caminos movieron este lugar
 	alternatives []movedAt
-	copy         *ir.Transfer
-	pos          syntax.Pos
-	to           transferPurpose
-	disposable   *ir.Struct
-	disposePath  string
+
+	pos         syntax.Pos
+	to          transferPurpose
+	disposable  *ir.Struct
+	disposePath string
 }
 
 func (m movedAt) takesValue() bool {
@@ -173,7 +166,7 @@ func (m movedAt) takesValue() bool {
 
 func mergeMoves(a, b movedAt) movedAt {
 	// A strict assignment move must remain an error on every merged path.
-	if a.copy != nil && b.copy == nil {
+	if a.to.argument && !b.to.argument {
 		a, b = b, a
 	}
 	a.partial = a.partial || b.partial
@@ -218,8 +211,8 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 		c.errf(p, "%s puede no tener valor; asígnale uno antes de leerla", vi.v.Name)
 	}
 	if m, ok := c.st.moved[vi.v]; ok && !c.st.dead {
-		if m.copy != nil {
-			c.cloneTransfer(m, vi.v.Name, p)
+		if m.to.argument {
+			c.reusedArgument(m, vi.v.Name, p)
 			delete(c.st.moved, vi.v)
 			return
 		}
@@ -240,34 +233,13 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 	}
 }
 
-func (c *checker) cloneTransfer(m movedAt, name string, p syntax.Pos) {
+func (c *checker) reusedArgument(m movedAt, name string, p syntax.Pos) {
 	for _, other := range m.alternatives {
-		if other.copy != nil {
-			c.cloneTransfer(other, name, p)
+		if other.to.argument {
+			c.reusedArgument(other, name, p)
 		}
 	}
-	if m.copy.Clone {
-		return
-	}
-	m.copy.Clone = true
-	c.warnf(m.pos, "%s se clona en la línea %d porque se usa después (línea %d). Usa clone %s para pedir la copia explícitamente", name, m.pos.Line, p.Line, name)
-}
-func copyAdvice(t ir.Type) string {
-	if t.Kind() == ir.KAsync {
-		return "Usa iref t para compartir la tarea"
-	}
-	return "Usa clone para pedir la copia explícitamente"
-}
-func (c *checker) implicitCopy(x ir.Expr, p syntax.Pos, reason string) ir.Expr {
-	name := "el valor"
-	if v, path := place(x); v != nil {
-		name = v.Name
-		if path != "" {
-			name += "." + path
-		}
-	}
-	c.warnf(p, "%s se clona porque %s. %s", name, reason, copyAdvice(x.Type()))
-	return &ir.Clone{X: x}
+	c.errf(m.pos, "%s se entrega aquí y vuelve a usarse en la línea %d. Escribe clone %s", name, p.Line, name)
 }
 
 func requiresExplicitClone(t ir.Type) bool {
@@ -278,7 +250,7 @@ func requiresExplicitClone(t ir.Type) bool {
 func (c *checker) consume(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
 	switch to.kind {
 	case moveArgument, moveCallArgument, moveDisposeArgument, moveInvokeArgument:
-		to.policy = copyOnReuse
+		to.argument = true
 	}
 	return c.consumePart(x, to, p)
 }
@@ -337,12 +309,12 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		return x
 	}
 	fixed := ir.IsFixedArray(x.Type())
-	strictValue := ir.ContainsOwned(x.Type(), requiresExplicitClone)
+	strictValue := ir.ContainsCloned(x.Type(), requiresExplicitClone)
 	if fixed || strictValue || ir.ContainsOwned(x.Type(), func(t ir.Type) bool { return t.Kind() == ir.KAsync }) {
-		to.policy = strictMove
+		to.argument = false
 	}
 	if to.escapes() || to.kind == moveBlock && c.inLock() && x.Type().Kind() == ir.KFunction {
-		c.escapeClosure(x, to.policy, p)
+		c.escapeClosure(x, to.argument, p)
 	}
 	switch x := x.(type) {
 	case *ir.UnionConvert:
@@ -383,14 +355,14 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		return x
 	}
 	v, path := place(x)
-	// A case still copies when its Rust enum implements Drop and therefore
-	// cannot derive Copy. An explicit dispose is always a strict take.
-	if en, ok := x.Type().(*ir.Enum); ok && en.Disposable && v != nil && !to.isDispose() {
-		return &ir.Clone{X: x}
+	// Drop y un [clone] propio impiden derivar Copy en Rust. Repetir
+	// el caso solo copia el discriminante, salvo la entrega a dispose.
+	if en, ok := x.Type().(*ir.Enum); ok && !ir.IsCopy(en) && v != nil && !to.isDispose() {
+		return &ir.Clone{X: x, CaseOnly: true}
 	}
 	field := structField(x)
 	optional := field != nil && field.Field.Optional
-	if x.Type() == ir.Invalid || ir.IsCopy(x.Type()) && !optional {
+	if x.Type() == ir.Invalid || ir.IsCopy(x.Type()) || (optional || to.kind == moveCoalesce) && copiesByValue(x.Type()) {
 		return x
 	}
 	if unwrapped, ok := x.(*ir.Unwrap); ok && field == nil && ir.IsCopy(unwrapped.X.Type()) {
@@ -402,7 +374,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 			c.errf(p, "no se puede mover %s desde una variable del módulo", x.Type())
 			return x
 		}
-		return &ir.Clone{X: x}
+		return c.needClone(x, p, "la variable del módulo conserva el valor")
 	}
 	borrowed := v != nil && (v.Borrowed || v.Param && v.Mode != "*") || exclusiveResult(x) != nil || throughExclusive(x)
 	if _, generic := x.Type().(*ir.TypeParam); generic || ir.HandleName(x.Type()) == "RefLock" {
@@ -458,108 +430,47 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		c.errf(p, "Yield no se puede clonar desde un préstamo; recibe el valor con * o usa su dueño directamente")
 		return x
 	}
+	if tp, ok := x.Type().(*ir.TypeParam); ok && copiesByValue(tp) {
+		return x
+	}
 	if c.rejectBorrowedMove(x, to, p) {
 		return x
 	}
-	if to.kind == moveField {
-		if view, _ := c.viewOf(x); view != nil || v != nil && (v.Borrowed || v.IsView || v.Param && v.Mode != "*") {
-			return c.implicitCopy(x, p, "las vistas guardadas en campos necesitan un dueño")
-		}
+	if to.argument && field != nil && (borrowed || optionalField(x)) {
+		return c.needClone(x, p, "no se puede entregar el campo "+field.Field.Name+"; usa clone")
 	}
-	if extendedViewType(x.Type()) {
-		borrowed := false
-		switch value := x.(type) {
-		case *ir.Call:
-			borrowed = value.Func.ReturnBorrow != nil
-		case *ir.Invoke:
-			borrowed = value.T.ReturnBorrow != nil
-		case *ir.VarRef:
-			borrowed = value.Var.IsView
-		}
-		if borrowed {
-			if !ir.IsCloneable(x.Type()) {
-				c.errf(p, "el resultado prestado no puede clonarse; conserva su origen hasta el último uso")
-				return x
-			}
-			return c.implicitCopy(x, p, to.destination()+" necesita un valor propio")
-		}
-	}
-	if v == nil {
-		return x
-	}
-	if to.policy == copyOnReuse && field != nil && (borrowed || optionalField(x)) {
-		c.errf(p, "no se puede entregar el campo %s; usa clone para conservar el struct", field.Field.Name)
-		return x
-	}
-	if to.policy == copyOnReuse && path == "" && v.Mode == "" && (borrowed || v.IsView && !v.MutableView) && ir.IsCloneable(x.Type()) {
-		// Ownership at the callee requires a copy of this read-only input.
-		// Record the transfer so a subsequent use produces the usual warning.
-		transfer := &ir.Transfer{X: x}
-		m := movedAt{pos: p, to: to, copy: transfer}
-		c.st.moved[v] = m
-		for _, frame := range c.failureFrames {
-			frame.moved[v] = m
-		}
-		return transfer
-	}
-	if v.IsView {
-		return &ir.Clone{X: x}
-	}
-	if deferredView {
-		return &ir.Clone{X: x}
-	}
-
-	if borrowed || indexed(x) || optionalField(x) && !fixed {
+	if view, _ := c.viewOf(x); view != nil || borrowed || deferredView || v != nil && v.IsView || optionalField(x) {
 		if !ir.IsCloneable(x.Type()) {
 			c.borrowedOwnershipError(x, p)
 			return x
 		}
-		_, directIndex := x.(*ir.Index)
-		if _, unwrapped := x.(*ir.Unwrap); !unwrapped && ((ir.IsText(x.Type()) || x.Type().Kind() == ir.KArray) && path == "" || x.Type().Kind() == ir.KArray && directIndex) {
-			return x
-		}
-		c.checkLoans(v, path, "", p)
-		if path != "" && borrowed {
-			return c.implicitCopy(x, p, "el campo pertenece a un struct prestado")
-		}
-		return &ir.Clone{X: x}
+		return c.needClone(x, p, to.destination()+" necesita un valor propio")
+	}
+	if v == nil {
+		return x
 	}
 	if to.isDispose() && c.pendingDisposeUse(fieldPlace{v, path}) {
 		c.errf(p, "%s tiene un defer pendiente; usa dispose() después de esa limpieza", v.Name)
 		return x
 	}
 	if !to.isDispose() && len(c.deferred[v]) > 0 && c.deferDepth == 0 {
-		c.errf(p, "%s tiene un defer pendiente; usa clone %s", v.Name, v.Name)
-		return x
+		return c.needClone(x, p, v.Name+" tiene un defer pendiente")
 	}
-	canCopyOnReuse := to.policy == copyOnReuse && field == nil && ir.IsCloneable(x.Type()) && !c.memoryLent(v, path)
-	if c.borrowedPath(v, path) {
-		if canCopyOnReuse {
-			transfer := &ir.Transfer{X: x}
-			c.cloneTransfer(movedAt{pos: p, copy: transfer}, v.Name, p)
-			return transfer
+	to.argument = to.argument && field == nil && ir.IsCloneable(x.Type()) && !c.memoryLent(v, path)
+	if c.borrowedPath(v, path) || to.argument && c.hasReadLoan(v, path) {
+		if to.argument {
+			c.checkLoans(v, path, "", p)
 		}
-		c.errf(p, "%s tiene un préstamo activo; usa clone %s", v.Name, v.Name)
-		return x
-	}
-	if canCopyOnReuse && c.hasReadLoan(v, path) {
-		c.checkLoans(v, path, "", p)
-		transfer := &ir.Transfer{X: x}
-		c.cloneTransfer(movedAt{pos: p, copy: transfer}, v.Name, p)
-		return transfer
+		return c.needClone(x, p, v.Name+" tiene un préstamo activo")
 	}
 	c.useRoot(&varInfo{v: v}, p)
 	c.usePath(v, path, p)
 	c.releaseReturnedViews(v, path)
 	c.checkLoans(v, path, "*", p)
 	c.capturePlace(x, "*")
-	var transfer *ir.Transfer
-	if canCopyOnReuse {
-		transfer = &ir.Transfer{X: x}
-	}
 	if path == "" {
-		c.st.moved[v] = movedAt{pos: p, to: to, copy: transfer}
-		if transfer == nil {
+		c.st.moved[v] = movedAt{pos: p, to: to}
+		if !to.argument {
 			c.invalidate(v)
 		}
 		for _, frame := range c.failureFrames {
@@ -577,16 +488,13 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		if c.st.holes[v] == nil {
 			c.st.holes[v] = map[string]movedAt{}
 		}
-		c.st.holes[v][path] = movedAt{pos: p, to: to, copy: transfer, disposable: disposable, disposePath: disposePath}
+		c.st.holes[v][path] = movedAt{pos: p, to: to, disposable: disposable, disposePath: disposePath}
 		for _, frame := range c.failureFrames {
 			if frame.holes[v] == nil {
 				frame.holes[v] = map[string]movedAt{}
 			}
 			frame.holes[v][path] = c.st.holes[v][path]
 		}
-	}
-	if transfer != nil {
-		return transfer
 	}
 	return x
 }

@@ -485,12 +485,12 @@ fn broken16() {
 fn valid8() {
     let s: String = String::from(" ñ,😀 ");
     let datos: Vec<u8> = (&s).as_bytes().to_vec();
-    println!("válido utf8 trim {}", ((&utf8Of(crate::__zr_text::trim_units(&(&(datos))[..], true, true))).to_string() == (crate::__zr_text::trim_text8(&s, true, true)).to_string()));
+    println!("válido utf8 trim {}", (&(&utf8Of(crate::__zr_text::trim_units(&(&(datos))[..], true, true)))[..] == &(crate::__zr_text::trim_text8(&s, true, true))[..]));
     println!("válido utf8 extremos {} {}", (&(&(datos))[..]).starts_with((" ").as_bytes()) == ((&s).as_bytes()).starts_with((" ").as_bytes()), (&(&(datos))[..]).ends_with((" ").as_bytes()) == ((&s).as_bytes()).ends_with((" ").as_bytes()));
-    println!("válido utf8 replace {}", ((&utf8Of(&(crate::__zr_text::replace_units(&(&(datos))[..], ("").as_bytes(), ("|").as_bytes())))).to_string() == (&::std::string::String::from_utf8(crate::__zr_text::replace_units((&s).as_bytes(), ("").as_bytes(), ("|").as_bytes())).expect("valid UTF-8")).to_string()));
+    println!("válido utf8 replace {}", (&(&utf8Of(&(crate::__zr_text::replace_units(&(&(datos))[..], ("").as_bytes(), ("|").as_bytes()))))[..] == &(&::std::string::String::from_utf8(crate::__zr_text::replace_units((&s).as_bytes(), ("").as_bytes(), ("|").as_bytes())).expect("valid UTF-8"))[..]));
     let partes: Vec<Vec<u8>> = crate::__zr_text::split_units(&(&(datos))[..], (",").as_bytes(), |__zr_tmp_6| __zr_tmp_6.to_vec());
     let esperadas: Vec<String> = crate::__zr_text::split_units((&s).as_bytes(), (",").as_bytes(), |__zr_tmp_7| ::std::string::String::from_utf8(__zr_tmp_7.to_vec()).expect("valid UTF-8"));
-    println!("válido utf8 split {} {} {}", ((partes).len()) == ((esperadas).len()), ((&utf8Of(&((partes)[(0) as usize]))).to_string() == (((esperadas)[(0) as usize]).as_str()).to_string()), ((&utf8Of(&((partes)[(1) as usize]))).to_string() == (((esperadas)[(1) as usize]).as_str()).to_string()));
+    println!("válido utf8 split {} {} {}", ((partes).len()) == ((esperadas).len()), (&(&utf8Of(&((partes)[(0) as usize])))[..] == &(((esperadas)[(0) as usize]).as_str())[..]), (&(&utf8Of(&((partes)[(1) as usize])))[..] == &(((esperadas)[(1) as usize]).as_str())[..]));
     let repetido: Vec<u8> = ("aaabaaa").as_bytes().to_vec();
     let bordes: Vec<Vec<u8>> = crate::__zr_text::split_units(&(&(repetido))[..], ("aab").as_bytes(), |__zr_tmp_8| __zr_tmp_8.to_vec());
     println!("coincidencias [{}] [{}] [{}]", utf8Of(&((bordes)[(0) as usize])), utf8Of(&((bordes)[(1) as usize])), utf8Of(&(crate::__zr_text::replace_units(&(&(repetido))[..], ("aa").as_bytes(), ("x").as_bytes()))));

@@ -710,7 +710,7 @@ async fn zr_main() {
     };
     let fin: Option<ZrError> = ((aviso).wait().await).err();
     if (fin).is_some() {
-        crate::zr_rt::raise((*((fin).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((fin).unwrap());
     }
     let nuevo: ::zrrt::cancel::CancelToken = (padre).child();
     println!("{} {} {}", (padre).cancelled(), (nuevo).cancelled(), ((lista)[(0) as usize]).cancelled());

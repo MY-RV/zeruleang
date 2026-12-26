@@ -85,7 +85,7 @@ fn total(p: &::zrrt::refs::RefLock<Cuentas>) -> i32 {
         })
     } { ::std::result::Result::Ok(__zr_value_5) => (Some(__zr_value_5), None), ::std::result::Result::Err(__zr_error_6) => (None, Some(__zr_error_6)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     return (n).unwrap();
 }

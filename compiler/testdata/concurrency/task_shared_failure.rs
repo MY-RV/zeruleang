@@ -641,11 +641,11 @@ async fn zr_main() {
     let s: ::zrrt::refs::IRef<crate::zr_rt::Task<(Option<i32>, Option<ZrError>)>> = ::zrrt::refs::IRef::__zr_new(t);
     let (a, ea) = (match ((*(s).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_1) => (Some(__zr_value_1), None), ::std::result::Result::Err(__zr_error_2) => (None, Some(__zr_error_2)) });
     if (ea).is_some() {
-        crate::zr_rt::raise((*((ea).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((ea).unwrap());
     }
     let (b, eb) = (match ((*(s).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_3) => (Some(__zr_value_3), None), ::std::result::Result::Err(__zr_error_4) => (None, Some(__zr_error_4)) });
     if (eb).is_some() {
-        crate::zr_rt::raise((*((eb).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((eb).unwrap());
     }
     println!("{} {} {}", (((a).as_ref().unwrap()).__zr_read()).__zr_same_box(((b).as_ref().unwrap()).__zr_read()), ((*((a).as_ref().unwrap()).__zr_get()).0).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), ((*((b).as_ref().unwrap()).__zr_get()).1).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let mala: crate::zr_rt::Task<String> = {

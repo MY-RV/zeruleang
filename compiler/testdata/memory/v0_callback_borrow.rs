@@ -214,8 +214,8 @@ fn zr_main() {
         return ::std::result::Result::Ok(crate::__zr_text::slice8(alias, 0usize, Some((1) as usize)));
     }); __zr_callback }), &textA)) { Ok(__zr_view_8) => *__zr_view_8, Err(__zr_owned_9) => &**__zr_owned_9 }));
     println!("{}", (match &(via(&({ let __zr_callback: ::std::boxed::Box<dyn for<'zr_cb> Fn(&'zr_cb str) -> ::std::result::Result<&'zr_cb str, String> + '_> = ::std::boxed::Box::new(|s: &str| ::std::result::Result::Err(format!("{}{}", (s).to_string(), ("!").to_string()))); __zr_callback }), &textA)) { Ok(__zr_view_10) => *__zr_view_10, Err(__zr_owned_11) => &**__zr_owned_11 }));
-    println!("{}", ambiguous(&(::std::boxed::Box::new(|__zr_arg_12: &str, __zr_arg_13: &str| ((left)(__zr_arg_12, __zr_arg_13)).to_owned())), &textA, "def"));
-    let kept: String = (match (callback)(&textA) { Ok(__zr_view_14) => (__zr_view_14).to_owned(), Err(__zr_owned_15) => __zr_owned_15 });
+    println!("{}", ambiguous(&(::std::boxed::Box::new(|a: &str, b: &str| (left(a, b)).to_owned())), &textA, "def"));
+    let kept: String = (match (callback)(&textA) { Ok(__zr_view_12) => (__zr_view_12).to_owned(), Err(__zr_owned_13) => __zr_owned_13 });
     textA = String::from("nuevo");
     println!("{}", kept);
 }

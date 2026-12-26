@@ -31,7 +31,7 @@ impl<T: ::std::clone::Clone + 'static> Wrap_data<T> {
     }
 
     fn make(value: &T) -> Wrap_data<T> {
-        return Wrap_data::<T> { value: (*value).clone(), deep: Wrap_data_deep::<T> { item: (*value).clone() } };
+        return Wrap_data::<T> { value: (value).clone(), deep: Wrap_data_deep::<T> { item: (value).clone() } };
     }
 }
 
@@ -42,7 +42,7 @@ fn accept<'zr, T: ::std::clone::Clone + 'static>(d: &'zr Wrap_data<T>) -> &'zr T
 fn main() {
     let a: Wrap<String> = Wrap::<String> { data: Wrap_data::<String> { value: String::from("hello"), deep: Wrap_data_deep::<String> { item: String::from("nested") } }, tag: Wrap_tag { n: 2 } };
     println!("{}", (accept::<String>(&a.data)).as_str());
-    let b: Wrap_data<String> = Wrap_data::<String>::make(&(("factory").to_string()));
+    let b: Wrap_data<String> = Wrap_data::<String>::make(&(String::from("factory")));
     println!("{}", (b.get()).as_str());
     println!("{}", a.data.deep.item);
     let c: Wrap_tag = Wrap_tag { n: 3 };

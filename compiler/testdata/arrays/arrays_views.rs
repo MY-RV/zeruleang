@@ -61,8 +61,8 @@ fn zr_main() {
     {
         let __zr_tmp_9 = (0) as usize;
         let _ = &((words)[__zr_tmp_9]);
-        let __zr_tmp_8 = tail.clone();
-        (words)[__zr_tmp_9] += &__zr_tmp_8;
+        let __zr_tmp_8 = &tail;
+        (words)[__zr_tmp_9] += __zr_tmp_8;
     }
     println!("{} {}", ((words)[(0) as usize]).as_str(), tail);
     let ys: Vec<i32> = (if true { (&(xs)).to_vec() } else { vec![9] });

@@ -904,7 +904,7 @@ async fn zr_main() {
                         })
                     } { ::std::result::Result::Ok(__zr_value_30) => (Some(__zr_value_30), None), ::std::result::Result::Err(__zr_error_31) => (None, Some(__zr_error_31)) });
                     if (lockErr).is_some() {
-                        crate::zr_rt::raise((*((lockErr).as_ref().unwrap())).clone());
+                        crate::zr_rt::raise((lockErr).unwrap());
                     }
                     if (open).unwrap_or(false) {
                         break '__zr_blk_24;

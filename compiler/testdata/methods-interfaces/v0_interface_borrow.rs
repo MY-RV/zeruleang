@@ -214,8 +214,8 @@ impl Entry {
         return crate::__zr_text::slice8(&self.title, 0usize, None);
     }
 
-    fn pick<'zr>(&self, other: &'zr str) -> &'zr str {
-        return crate::__zr_text::slice8(other, 0usize, None);
+    fn pick(&self, other: &str) -> String {
+        return (crate::__zr_text::slice8(other, 0usize, None)).to_owned();
     }
 }
 
@@ -225,7 +225,7 @@ impl Label for Entry {
     fn __zr_tmp_2(&mut self) -> &mut dyn Label { self }
     fn parts<'zr>(&'zr self) -> (::std::result::Result<&'zr str, String>, usize) { (match Entry::parts(self) { (__zr_group_3, __zr_group_4) => (::std::result::Result::Ok(__zr_group_3), __zr_group_4) }) }
     fn first<'zr>(&'zr self) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Ok(Entry::first(self)) }
-    fn pick<'zr>(&'zr self, other: &str) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err((Entry::pick(self, other)).to_owned()) }
+    fn pick<'zr>(&'zr self, other: &str) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err(Entry::pick(self, other)) }
 }
 
 fn show<__zr_tmp_5: Label + ?Sized>(item: &__zr_tmp_5, other: &str) {

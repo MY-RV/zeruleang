@@ -690,7 +690,7 @@ fn stop() -> i32 {
 async fn waiting(t: crate::zr_rt::Task<i32>) -> i32 {
     let (joined, joinErr) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_25) => (Some(__zr_value_25), None), ::std::result::Result::Err(__zr_error_26) => (None, Some(__zr_error_26)) });
     if (joinErr).is_some() {
-        crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((joinErr).unwrap());
     }
     return (joined).unwrap();
 }

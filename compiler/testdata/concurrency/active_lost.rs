@@ -609,7 +609,7 @@ async fn probar(r: &::zrrt::refs::Ref<i32>) {
     };
     let (ocupado, err) = (match (intento).wait_copy().await { ::std::result::Result::Ok(__zr_value_20) => (Some(__zr_value_20), None), ::std::result::Result::Err(__zr_error_21) => (None, Some(__zr_error_21)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     println!("{}", (ocupado).unwrap());
     println!("{}", {
@@ -639,7 +639,7 @@ async fn zr_main() {
     };
     let fin: Option<ZrError> = ((primero).wait().await).err();
     if (fin).is_some() {
-        crate::zr_rt::raise((*((fin).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((fin).unwrap());
     }
     ::std::boxed::Box::pin(probar(&x)).await;
     let segundo: crate::zr_rt::Task<()> = {

@@ -416,6 +416,7 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 			c.errf(p, "Atomic no admite %s; usa bool, un entero de 8 a 64 bits, usize o @T", t)
 			continue
 		}
+		c.syncClone(t, p)
 		if !concrete && !ir.IsCloneable(t) && containsOwnedYield(t) {
 			c.errf(p, "este genérico exige copias y Yield no se puede clonar; recibe *Yield<T> o usa una función libre que lo mueva")
 			continue

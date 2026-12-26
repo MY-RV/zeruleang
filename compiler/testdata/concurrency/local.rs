@@ -602,7 +602,7 @@ async fn zr_main() {
     };
     let (one, oneErr) = (match (background).wait_copy().await { ::std::result::Result::Ok(__zr_value_1) => (Some(__zr_value_1), None), ::std::result::Result::Err(__zr_error_2) => (None, Some(__zr_error_2)) });
     if (oneErr).is_some() {
-        crate::zr_rt::raise((*((oneErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((oneErr).unwrap());
     }
     println!("{}", (one).unwrap());
     let dedicated: crate::zr_rt::Task<i32> = {
@@ -614,7 +614,7 @@ async fn zr_main() {
     };
     let (two, twoErr) = (match (dedicated).wait_copy().await { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
     if (twoErr).is_some() {
-        crate::zr_rt::raise((*((twoErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((twoErr).unwrap());
     }
     println!("{}", (two).unwrap());
     let recovered: crate::zr_rt::Task<()> = {
@@ -651,7 +651,7 @@ async fn zr_main() {
     };
     let (value, movedErr) = (match (moved).wait_copy().await { ::std::result::Result::Ok(__zr_value_12) => (Some(__zr_value_12), None), ::std::result::Result::Err(__zr_error_13) => (None, Some(__zr_error_13)) });
     if (movedErr).is_some() {
-        crate::zr_rt::raise((*((movedErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((movedErr).unwrap());
     }
     println!("{}", (value).unwrap());
 }

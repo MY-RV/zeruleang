@@ -157,7 +157,7 @@ fn zr_main() {
         println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref((err_14).as_ref().unwrap())));
     }
     let (inspected, inspectErr) = (match (match (("42").to_string()).parse::<i32>() { ::std::result::Result::Ok(__zr_tmp_60) => ::std::result::Result::Ok(__zr_tmp_60), ::std::result::Result::Err(__zr_tmp_61) => ::std::result::Result::Err(ZrError::from(__zr_tmp_61.to_string())) }) { ::std::result::Result::Ok(__zr_value_62) => (Some(__zr_value_62), None), ::std::result::Result::Err(__zr_error_63) => (None, Some(__zr_error_63)) });
-    inspect(&((*(&inspected)).clone(), (*(&inspectErr)).clone()));
+    inspect(&(inspected, inspectErr));
     let original: String = String::from("17");
     let (parsed, parseErr) = (match (match ((&original).to_string()).parse::<i16>() { ::std::result::Result::Ok(__zr_tmp_64) => ::std::result::Result::Ok(__zr_tmp_64), ::std::result::Result::Err(__zr_tmp_65) => ::std::result::Result::Err(ZrError::from(__zr_tmp_65.to_string())) }) { ::std::result::Result::Ok(__zr_value_66) => (Some(__zr_value_66), None), ::std::result::Result::Err(__zr_error_67) => (None, Some(__zr_error_67)) });
     if !(parseErr).is_some() {

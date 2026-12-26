@@ -611,7 +611,7 @@ async fn paso(lee: &::zrrt::refs::RefLock<i32>, escribe: &::zrrt::refs::WriteLoc
         })
     }).err();
     if (externo).is_some() {
-        crate::zr_rt::raise((*((externo).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((externo).unwrap());
     }
     return errores;
 }
@@ -661,15 +661,15 @@ async fn zr_main() {
     };
     let (i, ei) = (match (fibra).wait_copy().await { ::std::result::Result::Ok(__zr_value_23) => (Some(__zr_value_23), None), ::std::result::Result::Err(__zr_error_24) => (None, Some(__zr_error_24)) });
     if (ei).is_some() {
-        crate::zr_rt::raise((*((ei).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((ei).unwrap());
     }
     let (j, ej) = (match (hilo).wait_copy().await { ::std::result::Result::Ok(__zr_value_25) => (Some(__zr_value_25), None), ::std::result::Result::Err(__zr_error_26) => (None, Some(__zr_error_26)) });
     if (ej).is_some() {
-        crate::zr_rt::raise((*((ej).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((ej).unwrap());
     }
     let (k, ek) = (match (tarea).wait_copy().await { ::std::result::Result::Ok(__zr_value_27) => (Some(__zr_value_27), None), ::std::result::Result::Err(__zr_error_28) => (None, Some(__zr_error_28)) });
     if (ek).is_some() {
-        crate::zr_rt::raise((*((ek).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((ek).unwrap());
     }
     println!("{}", (i).unwrap() + (j).unwrap() + (k).unwrap());
 }

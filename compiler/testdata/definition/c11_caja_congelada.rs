@@ -96,7 +96,7 @@ fn zr_main() {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     let lectura: Option<ZrError> = ('__zr_acquire_5: {
         let __zr_port_8 = &((*(config).__zr_get()).visitas);
@@ -110,6 +110,6 @@ fn zr_main() {
         })
     }).err();
     if (lectura).is_some() {
-        crate::zr_rt::raise((*((lectura).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((lectura).unwrap());
     }
 }

@@ -1,0 +1,14 @@
+struct Dato { n: i32 }
+Dato.[clone](): Dato {
+  t := async { return 1 }
+  _, err := t.wait()
+  if err != nil { raise err }
+  return Dato { n: this.n + 1 }
+}
+struct Caja { dato: Dato }
+copiar(x: Dato): Dato => clone x
+main() {
+  caja := Caja { dato: Dato { n: 4 } }
+  otro := copiar(caja.dato)
+  stdo.line(otro.n)
+}

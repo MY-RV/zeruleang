@@ -6,7 +6,7 @@
 fn main() {
     let s: String = String::from("owned");
     println!("{}", crate::ops_ext::ZrExtensionDescribe::describe(&(s)));
-    println!("{}", crate::ops_ext::ZrExtensionDescribe::describe(&(("literal").to_string())));
+    println!("{}", crate::ops_ext::ZrExtensionDescribe::describe(&(String::from("literal"))));
     println!("{}", crate::ops_ext::ZrExtensionDescribe::describe(&(s)));
 }
 

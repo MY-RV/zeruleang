@@ -792,8 +792,6 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 		return s.variable(x.Var, s.sites[x], at, path, call, false, selectOrigin)
 	case *ir.Clone:
 		return find(x.X)
-	case *ir.Transfer:
-		return find(x.X)
 	case *ir.MutableTemp:
 		return find(x.X)
 	case *ir.ViewValue:

@@ -93,7 +93,7 @@ fn siguiente(p: &::zrrt::refs::WriteLock<Trabajo>) -> i32 {
         })
     } { ::std::result::Result::Ok(__zr_value_8) => (Some(__zr_value_8), None), ::std::result::Result::Err(__zr_error_9) => (None, Some(__zr_error_9)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     return (pedido).unwrap();
 }
@@ -126,7 +126,7 @@ fn zr_main() {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     println!("{}", n);
     let xs: Vec<i32> = vec![1, 0];

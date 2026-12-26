@@ -45,9 +45,6 @@ func (a *affinityScan) check(x ir.Expr, wait string, frame *threadBoundCall) {
 		return
 	}
 	name := "el temporal de tipo " + x.Type().String()
-	if transfer, ok := x.(*ir.Transfer); ok {
-		x = transfer.X
-	}
 	if v := root(x); v != nil {
 		name = v.Name
 	}
@@ -67,10 +64,6 @@ func (a *affinityScan) loan(x ir.Expr, frame *threadBoundCall, seen []*ir.Var) *
 	var receiver ir.Expr
 	var args []ir.Expr
 	switch x := x.(type) {
-	case *ir.Transfer:
-		if !x.Clone {
-			return a.loan(x.X, frame, seen)
-		}
 	case *ir.VarRef:
 		if slices.Contains(seen, x.Var) {
 			return nil

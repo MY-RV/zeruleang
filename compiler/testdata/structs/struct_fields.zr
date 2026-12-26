@@ -1,8 +1,8 @@
 struct Leaf { text: text }
 struct Tree { left: Leaf; right: Leaf; id!: text }
-Leaf.text(): text { return this.text } // WARNING: this.text se clona
+Leaf.text(): text { return clone this.text }
 &Leaf.append(s: text) { this.text += s }
-Tree.copyId(): text { return this.id } // WARNING: this.id se clona
+Tree.copyId(): text { return clone this.id }
 join(a: &Leaf, b: Leaf) { a.text += b.text }
 take(s: *Leaf): text { return s.text }
 main() {

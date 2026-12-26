@@ -276,7 +276,7 @@ impl Entry {
         &DATA
     }
     fn __zr_data_0(self) -> __zr_Entry_data {
-        __zr_Entry_data { label: ((Self::__zr_data_0_table()[self as usize]).0).map(|__zr_item_4| (__zr_item_4).to_owned()), wide: crate::__zr_text::Utf16(((Self::__zr_data_0_table()[self as usize]).1).to_vec()), runes: crate::__zr_text::Utf32(((Self::__zr_data_0_table()[self as usize]).2).to_vec()), nums: ((Self::__zr_data_0_table()[self as usize]).3).iter().map(|__zr_item_5| (*__zr_item_5)).collect() }
+        __zr_Entry_data { label: ((Self::__zr_data_0_table()[self as usize]).0).as_ref().map(|__zr_item_4| ((*__zr_item_4)).to_owned()), wide: crate::__zr_text::Utf16(((Self::__zr_data_0_table()[self as usize]).1).to_vec()), runes: crate::__zr_text::Utf32(((Self::__zr_data_0_table()[self as usize]).2).to_vec()), nums: ((Self::__zr_data_0_table()[self as usize]).3).iter().map(|__zr_item_5| (*__zr_item_5)).collect() }
     }
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::A, Self::B]
@@ -375,7 +375,7 @@ fn zr_main() {
     if !(err).is_some() {
         println!("{}", (value).unwrap());
     }
-    let data: __zr_Entry_data = { let __zr_entry_14 = Entry::__zr_data_0_table()[(Entry::B) as usize]; __zr_Entry_data { label: ((__zr_entry_14).0).map(|__zr_item_15| (__zr_item_15).to_owned()), wide: crate::__zr_text::Utf16(((__zr_entry_14).1).to_vec()), runes: crate::__zr_text::Utf32(((__zr_entry_14).2).to_vec()), nums: ((__zr_entry_14).3).iter().map(|__zr_item_16| (*__zr_item_16)).collect() } };
+    let data: __zr_Entry_data = { let __zr_entry_14 = &(Entry::__zr_data_0_table()[(Entry::B) as usize]); __zr_Entry_data { label: ((__zr_entry_14).0).as_ref().map(|__zr_item_15| ((*__zr_item_15)).to_owned()), wide: crate::__zr_text::Utf16(((__zr_entry_14).1).to_vec()), runes: crate::__zr_text::Utf32(((__zr_entry_14).2).to_vec()), nums: ((__zr_entry_14).3).iter().map(|__zr_item_16| (*__zr_item_16)).collect() } };
     let (other, otherErr) = Entry::__zr_from_value_3(&data);
     if !(otherErr).is_some() {
         println!("{}", (other).unwrap());
@@ -414,7 +414,7 @@ fn zr_main() {
         }
     };
     let mut picker: Picker = Picker { n: 0 };
-    let picked: __zr_Entry_data = { let __zr_entry_29 = Entry::__zr_data_0_table()[(picker.pick()) as usize]; __zr_Entry_data { label: ((__zr_entry_29).0).map(|__zr_item_30| (__zr_item_30).to_owned()), wide: crate::__zr_text::Utf16(((__zr_entry_29).1).to_vec()), runes: crate::__zr_text::Utf32(((__zr_entry_29).2).to_vec()), nums: ((__zr_entry_29).3).iter().map(|__zr_item_31| (*__zr_item_31)).collect() } };
+    let picked: __zr_Entry_data = { let __zr_entry_29 = &(Entry::__zr_data_0_table()[(picker.pick()) as usize]); __zr_Entry_data { label: ((__zr_entry_29).0).as_ref().map(|__zr_item_30| ((*__zr_item_30)).to_owned()), wide: crate::__zr_text::Utf16(((__zr_entry_29).1).to_vec()), runes: crate::__zr_text::Utf32(((__zr_entry_29).2).to_vec()), nums: ((__zr_entry_29).3).iter().map(|__zr_item_31| (*__zr_item_31)).collect() } };
     println!("{} {}", picker.n, (picked.label).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let (pickedCase, pickedErr) = Entry::__zr_from_value_3_static(&(Entry::__zr_data_0_table()[(picker.pick()) as usize]));
     if !(pickedErr).is_some() {

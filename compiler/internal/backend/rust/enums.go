@@ -17,7 +17,7 @@ func (e *emitter) helpers(en *ir.Enum) *enumHelpers {
 	h := &enumHelpers{data: e.fresh("data"), values: e.fresh("values"), fromKey: e.fresh("from_key"), fromValue: e.fresh("from_value")}
 	h.tableName = e.generatedName(h.data + "_table")
 	h.staticValue = e.generatedName(h.fromValue + "_static")
-	if en.Disposable && en.ValueType != ir.Void {
+	if !ir.IsCopy(en) && en.ValueType != ir.Void {
 		h.ordinal = e.generatedName(h.data + "_ordinal")
 	}
 	e.enumHelpers[en] = h
@@ -34,14 +34,17 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 			customString = customString || f.Name == "[text]"
 		}
 	}
-	derive := "Clone"
-	if !en.Disposable {
-		derive += ", Copy"
+	derive := ""
+	if en.CloneMethod == nil {
+		derive = "Clone, "
+	}
+	if ir.IsCopy(en) {
+		derive += "Copy, "
 	}
 	if !customEq {
-		derive += ", PartialEq, Eq"
+		derive += "PartialEq, Eq, "
 	}
-	e.line("#[derive(%s, Debug)]", derive)
+	e.line("#[derive(%sDebug)]", derive)
 	repr := "u8"
 	if len(en.Cases) > 65536 {
 		repr = "usize"
@@ -99,7 +102,7 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	}
 	e.line("%sfn %s() -> &'static [Self; %d] {", visibility(en.Vis), h.values, len(cases))
 	e.ind++
-	if en.Disposable {
+	if !ir.IsCopy(en) {
 		e.line("static VALUES: [%s; %d] = [%s];", name, len(cases), strings.ReplaceAll(strings.Join(cases, ", "), "Self::", name+"::"))
 		e.line("&VALUES")
 	} else {
@@ -437,7 +440,7 @@ func (e *emitter) enumTableOwned(code string, t ir.Type) string {
 		return "(" + code + ").iter().map(|" + item + "| " + e.enumTableOwned("(*"+item+")", t.Elem) + ").collect()"
 	case *ir.Optional:
 		item := e.fresh("item")
-		return "(" + code + ").map(|" + item + "| " + e.enumTableOwned(item, t.Elem) + ")"
+		return "(" + code + ").as_ref().map(|" + item + "| " + e.enumTableOwned("(*"+item+")", t.Elem) + ")"
 	case *ir.Struct:
 		fields := []string{}
 		for i, f := range t.Fields {
@@ -446,8 +449,8 @@ func (e *emitter) enumTableOwned(code string, t ir.Type) string {
 		}
 		return e.structLiteral(t, strings.Join(fields, ", "))
 	case *ir.Enum:
-		if t.Disposable {
-			return "(" + code + ").clone()"
+		if !ir.IsCopy(t) {
+			return e.enumCaseCopy(code, t)
 		}
 	}
 	return code
@@ -534,7 +537,7 @@ func (e *emitter) enumTablePlace(x ir.Expr) (string, bool) {
 func (e *emitter) enumTableRead(code string, t ir.Type, c ctx) string {
 	if _, ok := t.(*ir.Struct); ok {
 		entry := e.fresh("entry")
-		code = "{ let " + entry + " = " + code + "; " + e.enumTableOwned(entry, t) + " }"
+		code = "{ let " + entry + " = &(" + code + "); " + e.enumTableOwned(entry, t) + " }"
 		return e.valueAdapt(code, t, c)
 	}
 	if c == owned {
@@ -544,4 +547,14 @@ func (e *emitter) enumTableRead(code string, t ir.Type, c ctx) string {
 		return e.valueAdapt(e.enumTableOwned(code, t), t, c)
 	}
 	return code
+}
+
+// Un caso se repite por su nombre incluso si el enum define [clone] o Drop.
+func (e *emitter) enumCaseCopy(code string, t *ir.Enum) string {
+	var arms []string
+	for _, ec := range t.Cases {
+		name := e.declarationName(t) + "::" + ident(ec.Name)
+		arms = append(arms, name+" => "+name)
+	}
+	return "(match &(" + code + ") { " + strings.Join(arms, ", ") + " })"
 }

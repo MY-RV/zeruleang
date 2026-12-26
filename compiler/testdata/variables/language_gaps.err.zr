@@ -16,7 +16,7 @@ Label.param(paramMethod: () => bool) {
 }
 badView(): text {
   s := clone "hello"
-  return s.trim() // WARNING: se clona porque el dueño deja de vivir
+  return s.trim() // ERROR: Escribe clone s.trim()
 }
 main() {
   SECRET := 2 // ERROR: SECRET ya existe: es una constante

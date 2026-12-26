@@ -11,9 +11,9 @@ main() {
   defer { stdo.line(_text) } // WARNING: bloque innecesario: escribe defer f(…)
   _text := "segundo"
   defer { stdo.line(_text) } // WARNING: bloque innecesario: escribe defer f(…)
-  original := "vivo"
-  { defer { taken := original; stdo.line(taken) } } // WARNING: solo renombra original
-  stdo.line(original)
+  source := "vivo"
+  { defer { original := clone source; taken := original; stdo.line(taken) } } // WARNING: solo renombra original
+  stdo.line(source)
   xs := [1]
   add(xs)
   stdo.line(xs.len())
@@ -21,7 +21,7 @@ main() {
   counter.finish()
   stdo.line(counter.value)
   for#all i in 0..3 { defer#all { stdo.line("índice {i}") } }
-  for#words word in ["a", "b"] { defer#words { stdo.line(word) } }
+  for#words word in ["a", "b"] { saved := clone word; defer#words { stdo.line(saved) } }
   for#direct i in 0..2 { temp := "local {i}"; defer#direct { stdo.line(temp) } }
   #named { local := "etiqueta"; defer#named { stdo.line(local) }; return#named }
   if#branch true { localIf := "if"; defer#branch { stdo.line(localIf) }; return#branch } // WARNING: esta condición siempre se cumple

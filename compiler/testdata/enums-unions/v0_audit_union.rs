@@ -116,5 +116,5 @@ fn main() {
         },
     }
     println!("{}", extra(&(__zr_union_2::Case0(CajaGenerica::<i32> { valor: 3 }))));
-    println!("{}", extra(&(__zr_union_2::Case1((&(vec![1, 2])).to_vec()))));
+    println!("{}", extra(&(__zr_union_2::Case1(vec![1, 2]))));
 }

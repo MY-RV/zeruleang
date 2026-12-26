@@ -126,7 +126,7 @@ fn tomar<__zr_tmp_4: __ZrMustLock + ?Sized>(portilla: &__zr_tmp_4) {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 

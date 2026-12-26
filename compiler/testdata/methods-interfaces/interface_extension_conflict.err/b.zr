@@ -1,4 +1,4 @@
 import { Item, Named } from "./model"
 extend { describe } from "./b.ext"
 show<T: Named>(x: T): text => x.describe()
-itn runB(): text => show(Item {}) // ERROR: una extensión no hace que // WARNING: el dueño deja de vivir
+itn runB(): text => clone show(Item {}) // ERROR: una extensión no hace que

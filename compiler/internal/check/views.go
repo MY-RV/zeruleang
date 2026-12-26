@@ -62,7 +62,30 @@ func exclusiveResult(x ir.Expr) *ir.Call {
 
 func (c *checker) viewOf(x ir.Expr) (*ir.BorrowResult, []loan) {
 	switch x := x.(type) {
+	case *ir.OptionalField:
+		if ir.OptionalReadLoan(x) {
+			base := x.X
+			for {
+				field, ok := base.(*ir.OptionalField)
+				if !ok {
+					break
+				}
+				base = field.X
+			}
+			loans := c.loanOrigins(base)
+			if len(loans) == 0 {
+				loans = []loan{{}}
+			}
+			return &ir.BorrowResult{}, loans
+		}
+	case *ir.Coalesce:
+		if x.Borrowed {
+			return c.viewOf(x.X)
+		}
 	case *ir.OptionalCall:
+		if x.ReadView {
+			return c.callView(&ir.Call{Receiver: x.X, Func: &ir.Func{Receiver: x.Bind}}, &ir.BorrowResult{Sources: []int{-1}})
+		}
 		if x.Exclusive {
 			return c.optionalLoan(x)
 		}
@@ -246,6 +269,9 @@ func (c *checker) loanOrigins(x ir.Expr) []loan {
 }
 
 func (c *checker) borrowArgument(x ir.Expr, mode string, p syntax.Pos) {
+	if ir.OptionalReadLoan(x) {
+		c.optionalLoanCopy(x, p)
+	}
 	if ir.OptionalMutableLoan(x) {
 		if mode == "&" {
 			c.errf(p, "el resultado de ?. presta el contenido; comprueba el opcional antes de pasarlo con &")
@@ -253,7 +279,24 @@ func (c *checker) borrowArgument(x ir.Expr, mode string, p syntax.Pos) {
 			c.optionalLoanCopy(x, p)
 		}
 	}
-	c.checkContainerArgument(x, p)
+	switch x := x.(type) {
+	case *ir.InterfaceValue:
+		if x.Interface != ir.UTF && x.X.Type() == ir.String {
+			if view, _ := c.viewOf(x.X); view != nil {
+				c.needClone(x.X, p, "la interfaz necesita un text propio")
+			}
+		}
+	case *ir.Some:
+		if u, ok := x.X.(*ir.Unwrap); ok && u.X.Type() == x.Type() {
+			c.borrowArgument(u.X, mode, p)
+			return
+		}
+		c.consume(x, transferPurpose{kind: moveArgument, name: "el argumento"}, p)
+		return
+	case *ir.UnionValue, *ir.UnionConvert, *ir.TupleValue:
+		c.consume(x, transferPurpose{kind: moveArgument, name: "el argumento"}, p)
+		return
+	}
 	// The direct place needs its capability checked here. A temporary view
 	// already checked its sources during evaluation, where any leases on the
 	// aliases it used are still in context.
@@ -374,8 +417,8 @@ func (c *checker) releaseReturnedViews(owner *ir.Var, path string) {
 	}
 }
 
-// Remember the binding at which this call can instead materialize the result
-// if a later move or replacement invalidates any of its possible origins.
+// Si el dueño se mueve o se reemplaza, el diagnóstico corresponde al
+// préstamo que necesita la copia, antes de la pérdida de su origen.
 func (c *checker) callLoans(x ir.Expr, pos syntax.Pos, field int, loans []loan) []loan {
 	switch x.(type) {
 	case *ir.Call, *ir.Invoke, *ir.GroupViews:
@@ -394,8 +437,7 @@ func (c *checker) callLoans(x ir.Expr, pos syntax.Pos, field int, loans []loan) 
 	return loans
 }
 
-// Copy a call result while its sources still exist if this binding needs it
-// after a temporary or a nested lexical owner has gone away.
+// El diagnóstico señala la expresión que hay que clonar antes de perder el origen.
 func (c *checker) keepReturnedView(v *ir.Var, x ir.Expr, pos syntax.Pos) ir.Expr {
 	b, loans := c.viewOf(x)
 	if hasLockLoan(loans) && c.viewEscapes(v, loans) {
@@ -418,9 +460,7 @@ func (c *checker) keepReturnedView(v *ir.Var, x ir.Expr, pos syntax.Pos) ir.Expr
 			c.errf(pos, "el resultado prestado no puede clonarse; conserva su origen hasta el último uso")
 			return x
 		}
-		// A reassigned view can hold either its previous borrow or the copy.
-		v.MixedView = v.IsView
-		return c.implicitCopy(x, pos, "el resultado sobrevive a su origen")
+		return c.needClone(x, pos, "el resultado sobrevive a su origen")
 	}
 	return x
 }
@@ -465,11 +505,12 @@ func (c *checker) viewEscapes(v *ir.Var, loans []loan) bool {
 func (c *checker) bindView(v *ir.Var, x ir.Expr, pos syntax.Pos) bool {
 	b, loans := c.viewOf(x)
 	optionalMutable := ir.OptionalMutableLoan(x)
-	if _, nilValue := x.(*ir.Nil); nilValue && v.OptionalMutableView {
+	optionalRead := ir.OptionalReadLoan(x)
+	if _, nilValue := x.(*ir.Nil); nilValue && (v.OptionalMutableView || v.OptionalReadView) {
 		c.st.releaseView(v)
 		return true
 	}
-	if v.IsView && (v.MutableView != (b != nil && b.Mutable) || v.OptionalMutableView != optionalMutable) {
+	if v.IsView && (v.MutableView != (b != nil && b.Mutable) || v.OptionalMutableView != optionalMutable || v.OptionalReadView != optionalRead) {
 		c.errf(pos, "mantén el tipo de préstamo de %s; declara otra variable para este valor", v.Name)
 		return true
 	}
@@ -493,8 +534,13 @@ func (c *checker) bindView(v *ir.Var, x ir.Expr, pos syntax.Pos) bool {
 		}
 	}
 	if b != nil && !b.Mutable {
+		// El préstamo ya diagnosticado no debe provocar otro error en el dueño.
+		if c.viewCopies[viewCopySite{c.cloneOwner, pos, -1}] {
+			loans = nil
+		}
 		loans = c.callLoans(x, pos, -1, loans)
 	}
+	v.OptionalReadView = optionalRead
 	v.OptionalMutableView = optionalMutable
 	return c.bindViewResult(v, b, loans, pos)
 }
@@ -515,7 +561,8 @@ func (c *checker) bindViewResult(v *ir.Var, b *ir.BorrowResult, loans []loan, po
 		if l.v == nil || l.v.Global != nil {
 			if b.Mutable {
 				c.errf(pos, "el préstamo exclusivo depende de un valor temporal; úsalo en la misma cadena")
-			} else {
+			} else if l.capture || !ir.IsCloneable(v.Type) {
+				// Las vistas clonables ya se diagnosticaron en keepReturnedView.
 				c.errf(pos, "la vista depende de un valor temporal; guarda su dueño antes de prestar")
 			}
 			break
@@ -553,7 +600,7 @@ func (c *checker) groupFieldView(x ir.Expr, index int) (*ir.BorrowResult, []loan
 	return nil, nil
 }
 
-// Make owned copies before the temporaries passed into this call are dropped.
+// Comprueba por separado la vida de cada campo devuelto.
 func (c *checker) keepGroupFields(x ir.Expr, vars []*ir.Var, pos syntax.Pos) ir.Expr {
 	call, ok := x.(*ir.Call)
 	if !ok || call.Func.ReturnBorrow == nil || call.Func.ReturnBorrow.Fields == nil {
@@ -582,7 +629,7 @@ func (c *checker) keepGroupFields(x ir.Expr, vars []*ir.Var, pos syntax.Pos) ir.
 				fields = slices.Clone(call.Func.ReturnBorrow.Fields)
 			}
 			fields[i] = nil
-			c.warnf(pos, "el campo %s se clona porque el resultado sobrevive a su origen. Usa clone para pedir la copia explícitamente", call.Type().(*ir.Group).Names[i])
+			c.needClone(call, pos, "el campo "+call.Type().(*ir.Group).Names[i]+" sobrevive a su origen")
 		}
 	}
 	if fields != nil {
@@ -592,9 +639,10 @@ func (c *checker) keepGroupFields(x ir.Expr, vars []*ir.Var, pos syntax.Pos) ir.
 }
 
 type returnedBorrow struct {
-	pos  syntax.Pos
-	view *ir.BorrowResult
-	stmt *ir.Return
+	value ir.Expr
+	pos   syntax.Pos
+	view  *ir.BorrowResult
+	stmt  *ir.Return
 }
 
 func (c *checker) returnView(x ir.Expr, pos syntax.Pos) ir.Expr {
@@ -615,7 +663,7 @@ func (c *checker) returnView(x ir.Expr, pos syntax.Pos) ir.Expr {
 	}
 	y, result := c.returnedView(x, pos, false)
 	if x.Type() != ir.Never {
-		c.returnViews = append(c.returnViews, returnedBorrow{pos: pos, view: result})
+		c.returnViews = append(c.returnViews, returnedBorrow{pos: pos, view: result, value: x})
 	}
 	return y
 }
@@ -623,6 +671,9 @@ func (c *checker) returnView(x ir.Expr, pos syntax.Pos) ir.Expr {
 func (c *checker) finishReturnedViews(fn *ir.Func) {
 	if fn.ReturnBorrow != nil && fn.ReturnBorrow.Mutable {
 		return
+	}
+	if fn.Receiver != nil && c.methodReturns != nil {
+		c.methodReturns[fn] = c.returnViews
 	}
 	result := summarizeViews(c.returnViews)
 	if !reflect.DeepEqual(fn.ReturnBorrow, result) {
@@ -660,7 +711,7 @@ func (c *checker) returnedView(x ir.Expr, pos syntax.Pos, prepared bool) (ir.Exp
 		fields := make([]*ir.BorrowResult, len(g.Types))
 		for i := range fields {
 			b, loans := c.groupFieldView(x, i)
-			fields[i] = c.returnSources(b, loans, pos, g.Types[i])
+			fields[i] = c.returnSources(b, loans, pos, g.Types[i], x)
 		}
 		result := groupReturn(fields)
 		if call, ok := x.(*ir.Call); ok && call.Func.ReturnBorrow != nil {
@@ -679,10 +730,16 @@ func (c *checker) returnedView(x ir.Expr, pos syntax.Pos, prepared bool) (ir.Exp
 		return &ir.ViewValue{X: x}, &ir.BorrowResult{Sources: []int{-1}}
 	}
 	b, loans := c.viewOf(x)
+	if b == nil && implicitViewType(x.Type()) && !indexed(x) && !ir.IsHandleType(x.Type()) {
+		// Una proyección directa de una entrada prestada tiene su misma vida.
+		if v, path := place(x); v != nil && path != "" && v.Param && ir.BorrowedInput(v) && !v.Variadic && !ir.IsHandleType(v.Type) && !indirectPlace(x) {
+			b, loans = &ir.BorrowResult{}, []loan{{v: v, path: path}}
+		}
+	}
 	if b != nil {
-		result := c.returnSources(b, loans, pos, x.Type())
+		result := c.returnSources(b, loans, pos, x.Type(), x)
 		if result == nil {
-			return &ir.Clone{X: x}, nil
+			return x, nil
 		}
 		return &ir.ViewValue{X: x, Mixed: b.Mixed}, result
 	}
@@ -692,7 +749,7 @@ func (c *checker) returnedView(x ir.Expr, pos syntax.Pos, prepared bool) (ir.Exp
 	return x, nil
 }
 
-func (c *checker) returnSources(b *ir.BorrowResult, loans []loan, pos syntax.Pos, t ir.Type) *ir.BorrowResult {
+func (c *checker) returnSources(b *ir.BorrowResult, loans []loan, pos syntax.Pos, t ir.Type, x ir.Expr) *ir.BorrowResult {
 	if b == nil {
 		return nil
 	}
@@ -720,7 +777,7 @@ func (c *checker) returnSources(b *ir.BorrowResult, loans []loan, pos syntax.Pos
 				c.errf(pos, "el resultado prestado no puede clonarse; conserva su origen hasta el último uso")
 				return nil
 			}
-			c.warnf(pos, "el resultado se clona porque el dueño deja de vivir al volver. %s", copyAdvice(t))
+			c.needClone(x, pos, "el dueño deja de vivir al volver")
 			return nil
 		}
 		result.Sources = append(result.Sources, index)
@@ -792,9 +849,6 @@ func pointerBase(p ir.Expr) ir.Expr {
 				continue
 			}
 		case *ir.Clone:
-			p = x.X
-			continue
-		case *ir.Transfer:
 			p = x.X
 			continue
 		case *ir.Address:

@@ -662,7 +662,7 @@ async fn esperar(a: &::zrrt::refs::Ref<i32>, b: &::zrrt::refs::Ref<i32>) -> i32 
         })
     } { ::std::result::Result::Ok(__zr_value_9) => (Some(__zr_value_9), None), ::std::result::Result::Err(__zr_error_10) => (None, Some(__zr_error_10)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     return (total).unwrap();
 }
@@ -688,7 +688,7 @@ async fn probar(primero: bool) {
                     })
                 }).err();
                 if (err).is_some() {
-                    crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+                    crate::zr_rt::raise((err).unwrap());
                 }
             }
         })
@@ -696,7 +696,7 @@ async fn probar(primero: bool) {
     println!("{}", ::std::boxed::Box::pin(esperar(&a, &b)).await);
     let fin: Option<ZrError> = ((escritor).wait().await).err();
     if (fin).is_some() {
-        crate::zr_rt::raise((*((fin).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((fin).unwrap());
     }
     let _: Option<ZrError> = ('__zr_acquire_18: {
         let __zr_port_20 = &(a);

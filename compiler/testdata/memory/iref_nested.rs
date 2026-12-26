@@ -111,7 +111,7 @@ fn zr_main() {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     '__zr_acquire_5: {
         let __zr_port_7 = &((*((*(perfil).__zr_get()).config).__zr_get()).visitas);

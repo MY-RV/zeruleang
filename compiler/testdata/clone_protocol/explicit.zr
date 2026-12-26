@@ -1,0 +1,34 @@
+struct Ficha { nombre: text }
+Ficha.ver(): text => this.nombre
+Ficha.copia(): Ficha {
+  return Ficha {
+    nombre: clone this.nombre
+  }
+}
+guardar(s: *text) { stdo.line(s) }
+ver(a: text): text => a[..]
+registrar(a: text): Ficha => Ficha { nombre: clone ver(a) }
+viaLocal(): text {
+  origen := "hola"
+  return clone ver(origen)
+}
+aplicar(f: (a: text, b: text) => text) { stdo.line(f("a", "b")) }
+interface Elegir { elegir(otro: text): text }
+Ficha.elegir(otro: text): text => clone otro
+usar(e: Elegir) { stdo.line(e.elegir("b")) }
+arreglo(a: text): text[] => [clone ver(a)]
+guardarFicha(f: *text?) { stdo.line(f) }
+main() {
+  aplicar((a, b) => clone a)
+  x := registrar(viaLocal())
+  usar(x)
+  y := x.copia()
+  vista := y.ver()
+  guardar(clone vista)
+  stdo.line(vista)
+  f: Ficha? = x
+  guardarFicha(clone f?.nombre)
+  xs := arreglo("a")
+  xs.push(...clone xs)
+  stdo.line("{xs[0]} {xs[1]}")
+}

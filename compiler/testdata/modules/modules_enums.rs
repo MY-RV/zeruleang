@@ -112,7 +112,7 @@ fn zr_main() {
         return;
     }
     println!("{} {}", (key).unwrap(), (key).unwrap().label());
-    let mut data: crate::jobs::__zr_Priority_data = { let __zr_entry_10 = P::__zr_data_5_table()[(p) as usize]; crate::jobs::__zr_Priority_data { points: (__zr_entry_10).0 } };
+    let mut data: crate::jobs::__zr_Priority_data = { let __zr_entry_10 = &(P::__zr_data_5_table()[(p) as usize]); crate::jobs::__zr_Priority_data { points: (__zr_entry_10).0 } };
     data.points = 1;
     let (found, failure) = P::__zr_from_value_8(&data);
     if !(failure).is_some() {

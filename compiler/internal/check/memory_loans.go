@@ -60,10 +60,6 @@ func (c *checker) memoryDeps(x ir.Expr) []loan {
 		return c.memoryDeps(x.X)
 	case *ir.Some:
 		return c.memoryDeps(x.X)
-	case *ir.Transfer:
-		if !x.Clone {
-			return c.memoryDeps(x.X)
-		}
 	case *ir.Call:
 		if b := x.Func.MemoryBorrow; b != nil {
 			return c.memoryInputs(b, x.Receiver, x.Args)
@@ -157,7 +153,7 @@ func (c *checker) transferMemory(x ir.Expr, deps []loan, to transferPurpose, pos
 		c.ownerExprLoans = map[ir.Expr][]loan{}
 	}
 	c.ownerExprLoans[x] = deps
-	to.policy = strictMove
+	to.argument = false
 	if some, ok := x.(*ir.Some); ok {
 		some.X = c.transferMemory(some.X, deps, to, pos)
 		return some

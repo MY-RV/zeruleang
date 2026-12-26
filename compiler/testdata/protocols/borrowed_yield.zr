@@ -1,6 +1,6 @@
 // El antiguo diagnóstico se conserva aquí: ahora un cursor puede tomar prestado su argumento.
 borrowed(value: text): Yield<text> { // ERROR: préstamo
-  yield value
+  yield clone value
 }
 
 struct JobStore { jobs: text[] }
@@ -37,7 +37,7 @@ lines(res: &Response): Yield<i32> { yield res.read() }
 observe(xs: &i32[]): Yield<i32> { for x in xs { yield x } }
 staticWords(): Yield<text> {
   content := WORD.trim()
-  return Yield<text>:new(() => { yield content })
+  return Yield<text>:new(() => { yield clone content })
 }
 
 main() {

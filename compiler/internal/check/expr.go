@@ -233,6 +233,9 @@ func (c *checker) expr(e syntax.Expr, want ir.Type) ir.Expr {
 		hint = unionHint
 	}
 	x := c.rawExpr(e, hint)
+	if c.exprPositions != nil && ir.IsOwned(x.Type()) {
+		c.exprPositions[x] = e.ExprPos()
+	}
 	x = c.coerceIterator(x, hint, e.ExprPos())
 	x = widenNumber(x, hint)
 	x = c.promote(x, want, e.ExprPos())
@@ -315,6 +318,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 				c.errf(e.Pos, "raise necesita text o Error")
 			}
 		}
+		if ir.IsError(x.Type()) {
+			x = c.consume(x, transferPurpose{kind: moveArgument, name: "raise"}, e.X.ExprPos())
+		}
 		for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
 			ctx.raised = true
 		}
@@ -386,7 +392,17 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.DerefExpr:
 		return c.deref(e)
 	case *syntax.CloneExpr:
-		x := c.expr(e.X, want)
+		outer := c.cloning
+		c.cloning = unparen(e.X)
+		hint := want
+		if want.Kind() == ir.KIterator || want.Kind() == ir.KInterface && want != ir.UTF || want.Kind() == ir.KUnion {
+			hint = ir.Invalid
+		}
+		x := c.expr(e.X, hint)
+		c.cloning = outer
+		if cloned := c.customClone(x, e.Pos); cloned != nil {
+			return cloned
+		}
 		if containsActive(x.Type()) {
 			c.errf(e.Pos, "ActiveLock no se puede clonar")
 			return bad
@@ -429,6 +445,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			return bad
 		}
 		// La promoción a opcional no cambia la presencia del valor clonado.
+		if u, ok := x.(*ir.UnionValue); ok && u.X != nil {
+			u.X = &ir.Clone{X: u.X}
+			return u
+		}
 		if some, ok := x.(*ir.Some); ok {
 			return &ir.Some{X: &ir.Clone{X: some.X}}
 		}
@@ -620,6 +640,9 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 				c.errf(e.Pos, "?? necesita un opcional a la izquierda; usa T?")
 			}
 			return bad
+		}
+		if lit, ok := unparen(e.Y).(*syntax.StringLit); ok && ir.OptionalReadLoan(x) && o.Elem == ir.String && want.Kind() != ir.KOptional && (len(lit.Parts) == 0 || len(lit.Parts) == 1 && lit.Parts[0].Expr == nil) {
+			return &ir.Coalesce{X: x, Y: c.expr(e.Y, ir.String), T: ir.String, Borrowed: true}
 		}
 		x = c.consume(x, transferPurpose{kind: moveCoalesce}, e.Pos)
 		before := c.st.copy()
@@ -1227,6 +1250,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		return bad
 	}
 	c.checkUnsafeCall(fn, e.Pos)
+	if fn.Name == "[clone]" && c.recursiveClone(recv, e.Pos) {
+		return bad
+	}
 	if len(fn.ReceiverParams) > 0 && recv != nil {
 		origin := methodOrigin(fn)
 		sub := map[*ir.TypeParam]ir.Type{}
@@ -1276,9 +1302,6 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		return bad
 	}
 
-	if fn.CopyBorrowResult {
-		c.warnf(e.Pos, "el resultado se clona porque la firma no identifica un único préstamo; usa un método concreto para conservar la vista")
-	}
 	out := &ir.Call{Func: fn, Receiver: recv}
 	native, inline := fn.Bridge.(*adapter.Call)
 	if inline {
@@ -1314,7 +1337,12 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		if mode == "*" {
 			return c.consume(x, callArgument(callName), p)
 		}
-		c.borrowArgument(x, mode, p)
+		if ref, ok := x.(*ir.VarRef); ok && ir.BorrowedVariadic(ref.Var) {
+			c.needClone(x, p, "el arreglo de argumentos contiene préstamos")
+		}
+		if fn.Bridge == nil || !isPointerOption(x) {
+			c.borrowArgument(x, mode, p)
+		}
 		return x
 	}
 	if recv != nil && fn.Name == "[dispose]" {
@@ -1373,7 +1401,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			if ref, ok := x.(*ir.FuncRef); ok {
 				ref.RustCallback = true
 			} else {
-				c.escapeClosure(x, strictMove, a.ExprPos())
+				c.escapeClosure(x, false, a.ExprPos())
 				if ft := x.Type().(*ir.Function); ft.Mode != "" {
 					c.errf(a.ExprPos(), "%s necesita un callback que pueda repetirse sin capturas exclusivas ni consumidas", native.Path)
 				} else if !c.threadTransferValue(x) {
@@ -1381,7 +1409,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				}
 			}
 		}
-		c.callbackViewCopy(x, param.CallbackPattern, a.ExprPos())
+		c.checkCallbackView(x, param.CallbackPattern, a.ExprPos())
 		if !genericInput {
 			x = c.arrayArgumentView(x, param, a.ExprPos())
 			c.assignable(x, wantParam, a.ExprPos())
@@ -1396,7 +1424,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 	}
 
-	if printArrayView(out) {
+	if printArrayView(out) || c.specializeView(out) {
 		fn = c.concreteFunction(fn)
 		out.Func = fn
 	}
@@ -1438,8 +1466,8 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			c.observeTaskArgument(arg, e.Pos, consumes)
 		}
 	}
-	if len(out.Prepare) > 0 && borrowsCallTemporary(out, fn.ReturnBorrow) {
-		return c.implicitCopy(out, e.Pos, "el resultado sobrevive al argumento temporal")
+	if len(out.Prepare) > 0 && borrowsCallTemporary(out, fn.ReturnBorrow) && c.cloning != e {
+		return c.needClone(out, e.Pos, "el resultado sobrevive al argumento temporal")
 	}
 	if _, async := out.Type().(*ir.Async); async && c.taskPositions != nil {
 		c.taskPositions[out] = e.Pos

@@ -16,10 +16,10 @@ main() {
   Job:unknown() // ERROR: no tiene la función asociada unknown
   Job.edit() // ERROR: Job no existe
   j.edit(1) // ERROR: pide 0 argumento(s)
-  j.take() // WARNING: j se clona
+  (clone j).take()
   stdo.line(j.name)
   k := Job { name: "k" }
-  keep(k) // WARNING: k se clona
+  keep(clone k)
   stdo.line(k.name)
   exclusive(Job { name: "temporary" }) // ERROR: necesita una variable mutable
 }

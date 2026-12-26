@@ -706,7 +706,7 @@ async fn zr_main() {
     ((*(paso).__zr_get())).set(2, ::std::sync::atomic::Ordering::SeqCst);
     let fin: Option<ZrError> = ((titular).wait().await).err();
     if (fin).is_some() {
-        crate::zr_rt::raise((*((fin).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((fin).unwrap());
     }
     if (vencido).is_some() {
         println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref((vencido).as_ref().unwrap())));

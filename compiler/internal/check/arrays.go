@@ -65,6 +65,7 @@ func (c *checker) arrayNew(call *syntax.Call, te *syntax.TypeExpr) ir.Expr {
 		case "fill":
 			out.Fill = c.expr(f.Value, a.Elem)
 			c.assignable(out.Fill, a.Elem, f.Pos)
+			c.syncClone(a.Elem, f.Pos)
 			if !ir.IsCloneable(a.Elem) {
 				c.errf(f.Pos, "fill necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield")
 			}
@@ -198,11 +199,20 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 		if spread, ok := arg.(*syntax.Spread); ok {
 			v := c.expr(spread.X, a)
 			c.assignable(v, a, spread.Pos)
-			if v.Type() == a && !ir.IsCloneable(a.Elem) {
-				c.errf(spread.Pos, "spread necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield")
+			if v.Type() == a && !ir.IsCopy(a.Elem) {
+				rv, pv := place(v)
+				rx, px := place(x)
+				if rv != nil && rv == rx && pv == px {
+					if !ir.IsCloneable(a.Elem) {
+						c.errf(spread.Pos, "spread necesita elementos que se puedan clonar al repetir el mismo arreglo")
+					} else {
+						c.needClone(v, spread.X.ExprPos(), "el arreglo no puede moverse dentro de sí mismo")
+					}
+				} else {
+					v = c.consume(v, transferPurpose{kind: moveArgument, name: sel.Name}, spread.X.ExprPos())
+				}
 			}
-			// Spread reads the source and copies its elements, like passing a variadic view.
-			out.Args = append(out.Args, &ir.Clone{X: v})
+			out.Args = append(out.Args, v)
 			continue
 		}
 		want := method.variadic(a)
@@ -212,8 +222,8 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 		} else {
 			c.assignable(v, want, arg.ExprPos())
 		}
-		v = c.containerElement(v, transferPurpose{kind: moveArgument, name: sel.Name, policy: copyOnReuse}, arg.ExprPos())
-		literal := &ir.ArrayLit{T: a, Elems: []ir.Expr{v}}
+		v = c.containerElement(v, transferPurpose{kind: moveArgument, name: sel.Name, argument: true}, arg.ExprPos())
+		literal := &ir.ArrayLit{SingleArg: true, T: a, Elems: []ir.Expr{v}}
 		if ref, ok := x.(*ir.VarRef); ok {
 			c.bindContainer(ref.Var, literal)
 		}
@@ -228,6 +238,9 @@ func (c *checker) fixedArrayCall(call *syntax.Call, sel *syntax.Selector, x ir.E
 	if len(call.Args) != len(method.params) {
 		c.errf(call.Pos, "%s() pide %d argumento(s)", name, len(method.params))
 		return bad
+	}
+	if name != "swap" {
+		c.syncClone(a.Elem, sel.Pos)
 	}
 	if name != "swap" && !ir.IsCloneable(a.Elem) {
 		c.errf(sel.Pos, "%s necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield", name)
@@ -269,6 +282,7 @@ func (c *checker) fixedArrayAs(e *syntax.AsExpr, target *ir.Array) ir.Expr {
 		c.errf(e.Pos, "as a %s necesita %s, llegó %s", target, source, x.Type())
 		return bad
 	}
+	c.syncClone(target.Elem, e.Pos)
 	if !ir.IsCloneable(target.Elem) {
 		c.errf(e.Pos, "as a %s necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield", target)
 		return bad
@@ -297,6 +311,9 @@ func (c *checker) sortOrder(elem ir.Type, pos syntax.Pos) (*ir.Func, bool) {
 func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, x ir.Expr) ir.Expr {
 	method := builtinIterableExtensions[sel.Name]
 	sort := sel.Name == "sort"
+	if a, ok := x.Type().(*ir.Array); (sel.Name == "get" || sel.Name == "filter") && ok {
+		c.syncClone(a.Elem, sel.Pos)
+	}
 	if a, ok := x.Type().(*ir.Array); !sort && ok && !ir.IsCloneable(a.Elem) {
 		c.errf(sel.Pos, "%s sobre arrays necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield", sel.Name)
 		return bad
@@ -384,6 +401,9 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		if sel.Name == "filter" {
 			c.assignable(&ir.Const{T: ft.Ret}, ir.Bool, arg.ExprPos())
 		} else {
+			if ft.ReturnBorrow != nil {
+				c.callbackCloneError(out.Arg, arg.ExprPos())
+			}
 			if ft.CursorBorrow != nil {
 				c.errf(arg.ExprPos(), "map no puede guardar un iterador que presta el elemento temporal; recórrelo dentro de un for")
 				return bad

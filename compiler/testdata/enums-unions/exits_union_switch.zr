@@ -40,7 +40,7 @@ main() {
   }
   deferredShape := shapeForDefer()
   delayed := match#delayed deferredShape {
-    Circle => { defer#delayed { stdo.line("binding {deferredShape.radius}") }; return#delayed deferredShape.radius }
+    Circle => { radius := deferredShape.radius; defer#delayed { stdo.line("binding {radius}") }; return#delayed deferredShape.radius }
     Rect => deferredShape.width
   }
   stdo.line(delayed)

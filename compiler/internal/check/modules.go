@@ -79,7 +79,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 		}
 		m := &ir.Module{Path: file.Path, Package: file.Package}
 		prog.Modules = append(prog.Modules, m)
-		c := &checker{taskReturns: taskReturns, module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
+		c := &checker{file: file, methodReturns: map[*ir.Func][]returnedBorrow{}, taskReturns: taskReturns, module: m, imports: map[string]bool{}, methods: methods, funcs: map[string]*ir.Func{}, fpos: map[string]syntax.Pos{}, structs: map[string]*ir.Struct{}, enums: map[string]*ir.Enum{}}
 		if file != preludeFile {
 			c.sourcePrelude = library
 		}
@@ -478,8 +478,13 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 			}
 			table[key][name], funcDecls[fn] = fn, d
 			if d.Protocol {
-				if en, ok := owner.(*ir.Enum); ok && d.Name == "[dispose]" {
-					en.Disposable = true
+				if en, ok := owner.(*ir.Enum); ok {
+					switch d.Name {
+					case "[dispose]":
+						en.Disposable = true
+					case "[clone]":
+						en.CloneMethod = fn
+					}
 				}
 				if st, ok := owner.(*ir.Struct); ok {
 					st.Protocols[name] = fn
@@ -491,7 +496,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	}
 	// The enum methods can change whether a field is copyable.
 	for _, st := range prog.Structs {
-		st.Small = !ir.IsHandleType(st) && !ir.IsArenaMem(st) && st.RustPath == "" && st.Protocols["[dispose]"] == nil
+		st.Small = !ir.IsHandleType(st) && !ir.IsArenaMem(st) && st.RustPath == "" && st.Protocols["[dispose]"] == nil && ir.CloneProtocol(st) == nil
 		st.CopyGeneric = st.Small && len(st.TypeParams) > 0
 		for _, f := range st.Fields {
 			st.Small = st.Small && smallField(f.Type)
@@ -827,7 +832,7 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 	// Once return origins stabilize, report copies made by the concrete
 	// interface adapters at the method that requires them.
 	for _, iface := range prog.Interfaces {
-		warned := map[*ir.Func]bool{}
+		reported := map[*ir.Func]bool{}
 		for _, owner := range iface.Implementors {
 			for i, method := range iface.MethodSets[owner] {
 				want := iface.Methods[i].ReturnBorrow
@@ -835,10 +840,10 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 				// Conformance may have cached a specialized method before its
 				// body had a stable set of return origins.
 				method.ReturnBorrow = origin.ReturnBorrow
-				if want != nil && method.ReturnBorrow.ForSignature(want) != method.ReturnBorrow && !warned[origin] {
-					warned[origin] = true
+				if method.ReturnBorrow.ForSignature(want) != method.ReturnBorrow && !reported[origin] {
+					reported[origin] = true
 					if d := funcDecls[origin]; d != nil {
-						references.owners[origin.Module].warnf(d.Pos, "el resultado de %s se clona porque no proviene del préstamo de la interfaz %s; usa el método concreto para conservar la vista", method.Name, iface.Name)
+						references.owners[origin.Module].interfaceCloneError(origin, want, iface.Name)
 					}
 				}
 			}

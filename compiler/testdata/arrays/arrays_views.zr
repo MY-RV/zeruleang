@@ -7,7 +7,7 @@ append(xs: *i32[]): i32[] {
 main() {
   xs := [1, 2]
   owned := copy(xs)
-  added := append(owned)
+  added := append(clone owned)
   stdo.line("{xs[0]} {added[0]} {added.len()}")
   words := ["ana", "bea"]
   for i, word in words {

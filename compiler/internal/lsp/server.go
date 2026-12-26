@@ -161,7 +161,7 @@ func (s *server) handle(req request) (exit bool, err error) {
 	}
 	if req.Method == "initialize" {
 		s.initialized = true
-		return false, s.respond(req, map[string]any{"capabilities": map[string]any{"positionEncoding": "utf-16", "textDocumentSync": map[string]any{"openClose": true, "change": 1, "save": map[string]any{"includeText": true}}, "definitionProvider": true, "hoverProvider": true}, "serverInfo": map[string]any{"name": "zerulean", "version": "0.4.0"}}, 0, "")
+		return false, s.respond(req, map[string]any{"capabilities": map[string]any{"positionEncoding": "utf-16", "textDocumentSync": map[string]any{"openClose": true, "change": 1, "save": map[string]any{"includeText": true}}, "definitionProvider": true, "hoverProvider": true, "completionProvider": map[string]any{"triggerCharacters": []string{".", "["}}}, "serverInfo": map[string]any{"name": "zerulean", "version": "0.4.0"}}, 0, "")
 	}
 	if req.Method == "shutdown" {
 		s.shutdown = true
@@ -225,7 +225,7 @@ func (s *server) handle(req request) (exit bool, err error) {
 		return false, s.refresh()
 	case "workspace/didChangeWatchedFiles":
 		return false, s.refresh()
-	case "textDocument/definition", "textDocument/hover":
+	case "textDocument/definition", "textDocument/hover", "textDocument/completion":
 		if !decode(req.Params, &p) {
 			return false, s.respond(req, nil, -32602, "parámetros inválidos")
 		}
@@ -237,6 +237,9 @@ func (s *server) handle(req request) (exit bool, err error) {
 		if idx == nil {
 			a := driver.Analyze(path, s.overlays())
 			idx = buildIndex(a)
+		}
+		if req.Method == "textDocument/completion" {
+			return false, s.respond(req, idx.cloneCompletion(path, p.Position), 0, "")
 		}
 		sym, rng, word := idx.lookup(path, p.Position)
 		if req.Method == "textDocument/definition" {

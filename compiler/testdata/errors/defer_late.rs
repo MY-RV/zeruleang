@@ -271,7 +271,7 @@ fn zr_main() {
                 __zr_actions_44::Action0((mut __zr_deferred_42,)) => {
                     crate::zr_rt::cleanup(&mut __zr_cleanup_result_52, __zr_failed_51, || {
                         let mut __zr_deferred_42 = __zr_deferred_42;
-                        (__zr_deferred_42).finish();
+                        __zr_deferred_42.finish();
                     });
                 }
                 __zr_actions_44::Action1((mut __zr_deferred_43,)) => {

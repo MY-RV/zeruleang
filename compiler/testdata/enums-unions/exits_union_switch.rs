@@ -297,14 +297,15 @@ fn zr_main() {
     enum __zr_actions_14<P0> {
         Action0(P0),
     }
-    let mut __zr_pending_15: ::std::vec::Vec<__zr_actions_14<(Circle,)>> = ::std::vec::Vec::new();
+    let mut __zr_pending_15: ::std::vec::Vec<__zr_actions_14<(i32,)>> = ::std::vec::Vec::new();
     let __zr_once_20 = crate::zr_rt::Once;
     let mut __zr_result_21 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
         ::std::mem::drop(__zr_once_20);
         '__zr_blk_17: {
             match &(deferredShape) {
                 __zr_union_1::Case0(deferredShape) => {
-                    __zr_pending_15.push(__zr_actions_14::Action0(((*deferredShape).clone(),)));
+                    let radius: i32 = deferredShape.radius;
+                    __zr_pending_15.push(__zr_actions_14::Action0((radius,)));
                     break '__zr_blk_17 deferredShape.radius;
                 },
                 __zr_union_1::Case1(deferredShape) => {
@@ -320,7 +321,7 @@ fn zr_main() {
             __zr_actions_14::Action0((mut __zr_deferred_13,)) => {
                 crate::zr_rt::cleanup(&mut __zr_cleanup_result_23, __zr_failed_22, || {
                     let mut __zr_deferred_13 = __zr_deferred_13;
-                    println!("binding {}", __zr_deferred_13.radius);
+                    println!("binding {}", __zr_deferred_13);
                 });
             }
         }

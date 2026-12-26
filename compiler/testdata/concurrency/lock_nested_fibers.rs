@@ -606,13 +606,13 @@ async fn sumar(a: &::zrrt::refs::Ref<i32>, b: &::zrrt::refs::Ref<i32>, veces: i3
                         })
                     }).err();
                     if (dentro).is_some() {
-                        crate::zr_rt::raise((*((dentro).as_ref().unwrap())).clone());
+                        crate::zr_rt::raise((dentro).unwrap());
                     }
                 }
             })
         }).err();
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
     }
 }
@@ -640,13 +640,13 @@ async fn comparar(a: &::zrrt::refs::Ref<i32>, b: &::zrrt::refs::Ref<i32>, veces:
                         })
                     }).err();
                     if (dentro).is_some() {
-                        crate::zr_rt::raise((*((dentro).as_ref().unwrap())).clone());
+                        crate::zr_rt::raise((dentro).unwrap());
                     }
                 }
             })
         }).err();
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
     }
 }
@@ -666,7 +666,7 @@ async fn escribir(b: &::zrrt::refs::Ref<i32>, veces: i32) {
             })
         }).err();
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
     }
 }
@@ -792,43 +792,43 @@ async fn zr_main() {
     };
     let (_, e0) = (match (t0).wait().await { ::std::result::Result::Ok(__zr_value_53) => ((), None), ::std::result::Result::Err(__zr_error_54) => ((), Some(__zr_error_54)) });
     if (e0).is_some() {
-        crate::zr_rt::raise((*((e0).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e0).unwrap());
     }
     let (_, e1) = (match (t1).wait().await { ::std::result::Result::Ok(__zr_value_55) => ((), None), ::std::result::Result::Err(__zr_error_56) => ((), Some(__zr_error_56)) });
     if (e1).is_some() {
-        crate::zr_rt::raise((*((e1).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e1).unwrap());
     }
     let (_, e2) = (match (t2).wait().await { ::std::result::Result::Ok(__zr_value_57) => ((), None), ::std::result::Result::Err(__zr_error_58) => ((), Some(__zr_error_58)) });
     if (e2).is_some() {
-        crate::zr_rt::raise((*((e2).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e2).unwrap());
     }
     let (_, e3) = (match (t3).wait().await { ::std::result::Result::Ok(__zr_value_59) => ((), None), ::std::result::Result::Err(__zr_error_60) => ((), Some(__zr_error_60)) });
     if (e3).is_some() {
-        crate::zr_rt::raise((*((e3).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e3).unwrap());
     }
     let (_, e4) = (match (t4).wait().await { ::std::result::Result::Ok(__zr_value_61) => ((), None), ::std::result::Result::Err(__zr_error_62) => ((), Some(__zr_error_62)) });
     if (e4).is_some() {
-        crate::zr_rt::raise((*((e4).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e4).unwrap());
     }
     let (_, e5) = (match (t5).wait().await { ::std::result::Result::Ok(__zr_value_63) => ((), None), ::std::result::Result::Err(__zr_error_64) => ((), Some(__zr_error_64)) });
     if (e5).is_some() {
-        crate::zr_rt::raise((*((e5).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e5).unwrap());
     }
     let (_, e6) = (match (t6).wait().await { ::std::result::Result::Ok(__zr_value_65) => ((), None), ::std::result::Result::Err(__zr_error_66) => ((), Some(__zr_error_66)) });
     if (e6).is_some() {
-        crate::zr_rt::raise((*((e6).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e6).unwrap());
     }
     let (_, e7) = (match (t7).wait().await { ::std::result::Result::Ok(__zr_value_67) => ((), None), ::std::result::Result::Err(__zr_error_68) => ((), Some(__zr_error_68)) });
     if (e7).is_some() {
-        crate::zr_rt::raise((*((e7).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e7).unwrap());
     }
     let (_, e8) = (match (t8).wait().await { ::std::result::Result::Ok(__zr_value_69) => ((), None), ::std::result::Result::Err(__zr_error_70) => ((), Some(__zr_error_70)) });
     if (e8).is_some() {
-        crate::zr_rt::raise((*((e8).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e8).unwrap());
     }
     let (_, e9) = (match (t9).wait().await { ::std::result::Result::Ok(__zr_value_71) => ((), None), ::std::result::Result::Err(__zr_error_72) => ((), Some(__zr_error_72)) });
     if (e9).is_some() {
-        crate::zr_rt::raise((*((e9).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e9).unwrap());
     }
     '__zr_acquire_73: {
         let __zr_port_75 = &(a);

@@ -185,6 +185,9 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 	if _, ok := st.(*ir.TypeParam); ok {
 		return true
 	}
+	if !ir.IsMemoryInterface(i) {
+		c.syncClone(st, p)
+	}
 	if instance, ok := st.(*ir.Struct); ok && instance.Base != nil {
 		if c.genericConformance(instance, i, p) {
 			return true

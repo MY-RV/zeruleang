@@ -87,10 +87,10 @@ fn zr_main() {
     println!("{}", (s).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     println!("{}", (s).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     show(&s);
-    show(&Some(("literal").to_string()));
+    show(&Some(String::from("literal")));
     show(&None);
     let content: String = String::from("prestado");
-    show(&Some((&content).to_string()));
+    show(&Some(content.clone()));
     println!("{}", content);
     let built: ZrError = ZrError::from((&content).to_string());
     println!("{} {}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&built)), content);

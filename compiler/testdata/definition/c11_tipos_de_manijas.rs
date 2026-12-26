@@ -79,7 +79,7 @@ fn mostrar(p: &::zrrt::refs::RefLock<i32>) {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 
@@ -96,7 +96,7 @@ fn aumentar(p: &::zrrt::refs::WriteLock<i32>) {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 

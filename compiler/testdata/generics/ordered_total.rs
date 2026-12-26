@@ -25,5 +25,5 @@ fn main() {
     println!("{}", menor::<char>(&('\u{61}'), &('\u{62}')));
     println!("{}", menor::<i32>(&(3), &(2)));
     println!("{}", menorDeLista::<char>(&('\u{61}'), &('\u{62}')));
-    println!("{}", menorDeLista::<String>(&(("abeja").to_string()), &(("barco").to_string())));
+    println!("{}", menorDeLista::<String>(&(String::from("abeja")), &(String::from("barco"))));
 }

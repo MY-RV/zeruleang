@@ -59,9 +59,6 @@ func (e *emitter) unionPattern(u *ir.Union, index int, value ir.Expr, optional b
 func (e *emitter) unionConvert(x *ir.UnionConvert, c ctx) string {
 	from := x.X.Type().(*ir.Union)
 	input := e.expr(x.X, owned)
-	if c != owned {
-		input = e.copyExpr(x.X)
-	}
 	var arms []string
 	for n, target := range x.Cases {
 		source := from.Members[n]
@@ -106,7 +103,9 @@ func (e *emitter) union(u *ir.Union) {
 		e.line("pub(crate) type %s = %s;", name, e.unionStorageType(u, nil))
 		name = e.declarationName(storage) + "<" + strings.Join(params, ", ") + ">"
 	}
-	e.line("#[derive(%s)]", derive)
+	if storage != nil || ir.SyncClone(u) {
+		e.line("#[derive(%s)]", derive)
+	}
 	e.line("pub(crate) enum %s {", name)
 	e.ind++
 	for i, m := range u.Members {

@@ -740,7 +740,7 @@ async fn zr_main() {
                         };
                         let (joined, joinErr) = (match (child).wait_copy().await { ::std::result::Result::Ok(__zr_value_35) => (Some(__zr_value_35), None), ::std::result::Result::Err(__zr_error_36) => (None, Some(__zr_error_36)) });
                         if (joinErr).is_some() {
-                            crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
+                            crate::zr_rt::raise((joinErr).unwrap());
                         }
                         return __zr_flow_33::Exit0((joined).unwrap());
                     })

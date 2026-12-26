@@ -68,8 +68,8 @@ fn zr_main() {
     {
         let __zr_tmp_7 = (0) as usize;
         let _ = &((jobs)[__zr_tmp_7]);
-        let __zr_tmp_6 = String::from("!");
-        (jobs)[__zr_tmp_7].name += &__zr_tmp_6;
+        let __zr_tmp_6 = "!";
+        (jobs)[__zr_tmp_7].name += __zr_tmp_6;
     }
     println!("{} {} {}", name, (jobs)[(0) as usize].name, first.name);
     (jobs)[(0) as usize].rename("changed");

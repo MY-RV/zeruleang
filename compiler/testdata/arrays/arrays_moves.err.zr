@@ -3,17 +3,17 @@ main() {
   xs := [1]
   ys := xs // WARNING: solo renombra xs
   stdo.line(xs.len()) // ERROR: xs ya no tiene valor
-  keep(ys) // WARNING: ys se clona
+  keep(clone ys)
   stdo.line(ys.len())
   words: text[] = []
   s := "ana"
-  words.push(s) // WARNING: s se clona
+  words.push(clone s)
   stdo.line(s)
   row := [2]
   rows := [row]
   stdo.line(row.len()) // ERROR: row ya no tiene valor
   pushedRow := [8]
-  rows.push(pushedRow) // WARNING: pushedRow se clona
+  rows.push(clone pushedRow)
   stdo.line(pushedRow.len())
   for borrowedRow in rows {
     borrowedRow.push(1) // ERROR: préstamo

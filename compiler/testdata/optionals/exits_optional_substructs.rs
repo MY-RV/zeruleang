@@ -84,13 +84,13 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let empty: Option<Usuario> = None;
-    println!("{}", (((empty).as_ref().map(|__zr_tmp_1| (__zr_tmp_1.direccion).clone())).as_ref().map(|__zr_tmp_0| (__zr_tmp_0.calle).clone())).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{}", ((((empty).as_ref().map(|__zr_tmp_4| (__zr_tmp_4.direccion).clone())).as_ref().map(|__zr_tmp_3| (__zr_tmp_3.geo).clone())).as_ref().map(|__zr_tmp_2| __zr_tmp_2.numero)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{}", (((empty).as_ref().map(|__zr_tmp_1| &(__zr_tmp_1.direccion))).map(|__zr_tmp_0| (__zr_tmp_0.calle).as_str())).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{}", ((((empty).as_ref().map(|__zr_tmp_4| &(__zr_tmp_4.direccion))).map(|__zr_tmp_3| &(__zr_tmp_3.geo))).map(|__zr_tmp_2| __zr_tmp_2.numero)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let user: Option<Usuario> = Some(Usuario { direccion: Usuario_direccion { calle: String::from("Luna"), tipo: __zr_union_2::Case0, geo: Usuario_direccion_geo { numero: 4 } }, shape: __zr_union_1::Case0(Circle { radius: 5 }) });
-    let street: Option<String> = ((user).as_ref().map(|__zr_tmp_6| (__zr_tmp_6.direccion).clone())).as_ref().map(|__zr_tmp_5| (__zr_tmp_5.calle).clone());
+    let street = ((user).as_ref().map(|__zr_tmp_6| &(__zr_tmp_6.direccion))).map(|__zr_tmp_5| (__zr_tmp_5.calle).as_str());
     println!("{}", (street).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{}", ((((user).as_ref().map(|__zr_tmp_9| (__zr_tmp_9.direccion).clone())).as_ref().map(|__zr_tmp_8| (__zr_tmp_8.geo).clone())).as_ref().map(|__zr_tmp_7| __zr_tmp_7.numero)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    let kind: Option<__zr_union_2> = ((user).as_ref().map(|__zr_tmp_11| (__zr_tmp_11.direccion).clone())).as_ref().map(|__zr_tmp_10| __zr_tmp_10.tipo);
+    println!("{}", ((((user).as_ref().map(|__zr_tmp_9| &(__zr_tmp_9.direccion))).map(|__zr_tmp_8| &(__zr_tmp_8.geo))).map(|__zr_tmp_7| __zr_tmp_7.numero)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    let kind: Option<__zr_union_2> = ((user).as_ref().map(|__zr_tmp_11| &(__zr_tmp_11.direccion))).map(|__zr_tmp_10| __zr_tmp_10.tipo);
     if (kind).is_some() {
         '__zr_blk_12: {
             match &((kind).unwrap()) {
@@ -119,9 +119,9 @@ fn zr_main() {
         println!("{}", size);
     }
     if (user).is_some() {
-        println!("{}", (((user).as_ref().map(|__zr_tmp_16| (__zr_tmp_16.direccion).clone())).as_ref().map(|__zr_tmp_15| (__zr_tmp_15.calle).clone())).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        println!("{}", (((user).as_ref().map(|__zr_tmp_16| &(__zr_tmp_16.direccion))).map(|__zr_tmp_15| (__zr_tmp_15.calle).as_str())).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
         println!("{}", (user).as_ref().unwrap().direccion.calle);
     }
     let r#box: Option<Wrap<String>> = Some(Wrap::<String> { data: Wrap_data::<String> { value: String::from("sub genérico") } });
-    println!("{}", (((r#box).as_ref().map(|__zr_tmp_18| (__zr_tmp_18.data).clone())).as_ref().map(|__zr_tmp_17| (__zr_tmp_17.value).clone())).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{}", (((r#box).as_ref().map(|__zr_tmp_18| &(__zr_tmp_18.data))).map(|__zr_tmp_17| (__zr_tmp_17.value).as_str())).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }

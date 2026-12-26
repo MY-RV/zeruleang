@@ -77,6 +77,8 @@ func (c *checker) topConstantSyntax(e syntax.Expr) bool {
 			}
 		}
 		return true
+	case *syntax.CloneExpr:
+		return c.topConstantSyntax(e.X)
 	case *syntax.Unary:
 		return c.topConstantSyntax(e.X)
 	case *syntax.Binary:

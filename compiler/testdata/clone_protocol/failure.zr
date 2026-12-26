@@ -1,0 +1,9 @@
+struct Falla {}
+Falla.[clone](): Falla { raise "no se pudo copiar" }
+struct Caja { dato: Falla }
+main() {
+  x := Caja { dato: Falla {} }
+  { otro := clone x.dato } rescue(e) { stdo.line(e) }
+  { otra := clone x } rescue(e) { stdo.line(e) }
+  stdo.line("fin")
+}

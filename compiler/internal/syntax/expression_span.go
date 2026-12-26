@@ -1,0 +1,48 @@
+package syntax
+
+import "strings"
+
+// ExprPos de una llamada o índice señala el delimitador. Conservamos también
+// el comienzo para poder sugerir la expresión tal como se escribió.
+type expressionSpan struct{ start, end Pos }
+
+func (ps *parser) recordSpan(x Expr, start Pos) {
+	if ps.spans == nil || ps.p == 0 {
+		return
+	}
+	switch x.(type) {
+	case *Call, *Selector, *Index, *DerefExpr, *Ident, *Paren:
+	default:
+		return
+	}
+	last := ps.toks[ps.p-1]
+	end := last.Pos
+	end.Col += max(1, len(last.Text))
+	ps.spans[x.ExprPos()] = expressionSpan{start, end}
+}
+
+func (f *File) ExpressionAt(pos Pos) (Pos, string) {
+	if f == nil {
+		return pos, ""
+	}
+	span, ok := f.spans[pos]
+	if !ok {
+		return pos, ""
+	}
+	offset := func(p Pos) int {
+		at := 0
+		for line := 1; line < p.Line; line++ {
+			n := strings.IndexByte(f.source[at:], '\n')
+			if n < 0 {
+				return len(f.source)
+			}
+			at += n + 1
+		}
+		return min(len(f.source), at+p.Col-1)
+	}
+	start, end := offset(span.start), offset(span.end)
+	if start >= end {
+		return pos, ""
+	}
+	return span.start, f.source[start:end]
+}

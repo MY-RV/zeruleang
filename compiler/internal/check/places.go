@@ -151,8 +151,8 @@ func (c *checker) usePath(v *ir.Var, path string, p syntax.Pos) {
 	if len(paths) > 0 && !c.st.dead {
 		h := paths[0]
 		m := c.st.holes[v][h]
-		if m.copy != nil {
-			c.cloneTransfer(m, v.Name+"."+h, p)
+		if m.to.argument {
+			c.reusedArgument(m, v.Name+"."+h, p)
 			delete(c.st.holes[v], h)
 			c.usePath(v, path, p)
 			return

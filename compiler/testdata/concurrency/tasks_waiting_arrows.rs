@@ -641,7 +641,7 @@ fn reader(task: ::zrrt::refs::IRef<crate::zr_rt::Task<i32>>) -> ::std::boxed::Bo
     return (::std::boxed::Box::new(move |(): ()| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_0 = (task).clone(); ::std::boxed::Box::pin(async move { {
         let (n, err) = (match ((*(__zr_arrow_capture_0).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_1) => (Some(__zr_value_1), None), ::std::result::Result::Err(__zr_error_2) => (None, Some(__zr_error_2)) });
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
         return (*((n).as_ref().unwrap()).__zr_get());
     } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_>);
@@ -667,7 +667,7 @@ async fn round(forward: bool) -> i32 {
                 let waitB: ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_> = (::std::boxed::Box::new(|(): ()| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_8 = (__zr_capture_5).clone(); ::std::boxed::Box::pin(async move { {
                     let (n, err) = (match (__zr_arrow_capture_8).wait_copy().await { ::std::result::Result::Ok(__zr_value_9) => (Some(__zr_value_9), None), ::std::result::Result::Err(__zr_error_10) => (None, Some(__zr_error_10)) });
                     if (err).is_some() {
-                        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+                        crate::zr_rt::raise((err).unwrap());
                     }
                     return (n).unwrap();
                 } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_>);
@@ -698,11 +698,11 @@ async fn round(forward: bool) -> i32 {
     };
     let (n, err) = (match (c).wait_copy().await { ::std::result::Result::Ok(__zr_value_15) => (Some(__zr_value_15), None), ::std::result::Result::Err(__zr_error_16) => (None, Some(__zr_error_16)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     let (original, originalErr) = (match ((*(shared).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_17) => (Some(__zr_value_17), None), ::std::result::Result::Err(__zr_error_18) => (None, Some(__zr_error_18)) });
     if (originalErr).is_some() {
-        crate::zr_rt::raise((*((originalErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((originalErr).unwrap());
     }
     return (n).unwrap() + (*((original).as_ref().unwrap()).__zr_get());
 }
@@ -728,7 +728,7 @@ async fn many() -> i32 {
                     let read: ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_> = (::std::boxed::Box::new(|(): ()| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_23 = (__zr_capture_21).clone(); ::std::boxed::Box::pin(async move { {
                         let (value, err) = (match ((*(__zr_arrow_capture_23).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_24) => (Some(__zr_value_24), None), ::std::result::Result::Err(__zr_error_25) => (None, Some(__zr_error_25)) });
                         if (err).is_some() {
-                            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+                            crate::zr_rt::raise((err).unwrap());
                         }
                         return (*((value).as_ref().unwrap()).__zr_get());
                     } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_>);
@@ -749,7 +749,7 @@ async fn many() -> i32 {
     let _ = (release).wait().await;
     let (n, err) = (match (last).wait_copy().await { ::std::result::Result::Ok(__zr_value_28) => (Some(__zr_value_28), None), ::std::result::Result::Err(__zr_error_29) => (None, Some(__zr_error_29)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     return (n).unwrap();
 }

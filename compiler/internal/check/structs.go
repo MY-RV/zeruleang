@@ -102,7 +102,7 @@ func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.
 		x := c.expr(f.Value, field.Type)
 		c.bindStoredField(s, field, x)
 		c.assignable(x, field.Type, f.Value.ExprPos())
-		c.callbackViewCopy(x, field.CallbackPattern, f.Value.ExprPos())
+		c.checkCallbackView(x, field.CallbackPattern, f.Value.ExprPos())
 		x = c.consume(x, fieldTarget(f.Name), f.Value.ExprPos())
 		out.Fields = append(out.Fields, ir.FieldValue{Field: field, Value: x})
 	}
@@ -404,7 +404,7 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 		c.bindStoredField(st, f.Field, val)
 	}
 	c.assignable(val, c.compoundWant(f.Type(), op), s.Value.ExprPos())
-	c.callbackViewCopy(val, f.Field.CallbackPattern, s.Value.ExprPos())
+	c.checkCallbackView(val, f.Field.CallbackPattern, s.Value.ExprPos())
 	val = c.compoundValue(f.Type(), op, val, s.Value.ExprPos())
 	if v != nil && v.Global == nil {
 		if vi := c.lookup(v.Name); vi != nil {

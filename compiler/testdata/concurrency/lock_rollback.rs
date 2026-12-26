@@ -116,7 +116,7 @@ fn probar(a: &::zrrt::refs::Ref<i32>, b: &::zrrt::refs::Ref<i32>, c: &::zrrt::re
                 })
             }).err();
             if (libre).is_some() {
-                crate::zr_rt::raise((*((libre).as_ref().unwrap())).clone());
+                crate::zr_rt::raise((libre).unwrap());
             }
             let padre: Option<ZrError> = ('__zr_acquire_28: {
                 let __zr_port_30 = &(otra);

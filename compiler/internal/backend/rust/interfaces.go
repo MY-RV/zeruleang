@@ -196,7 +196,7 @@ func (e *emitter) interfaceArgument(x ir.Expr, p *ir.Var) string {
 			case *ir.FieldRef, *ir.Index:
 				return "&(" + e.readPlace(value.X) + ")"
 			}
-			return "&(" + e.copyExpr(value.X) + ")"
+			return "&(" + e.expr(value.X, owned) + ")"
 		}
 		if ir.IsCopy(value.X.Type()) && value.X.Type().Kind() != ir.KStruct {
 			if p.Mode == "&" {

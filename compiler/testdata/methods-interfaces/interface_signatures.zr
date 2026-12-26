@@ -4,9 +4,9 @@ Thing.as_ref(): i32 => this.n
 interface Named { name(): text }
 interface Greet { greet(other: Named): text }
 struct A { s: text }
-A.name(): text => this.s // WARNING: this.s se clona
+A.name(): text => clone this.s
 struct B: Greet {}
-B.greet(other: Named): text => other.name() // WARNING: el resultado de greet se clona
+B.greet(other: Named): text => clone other.name()
 greet(x: Greet, other: Named): text => x.greet(other)
 main() {
  b: Greet = B {}
@@ -15,7 +15,7 @@ main() {
  stdo.line(greet(B {}, A { s: "concrete" }))
  collision: Getter = Thing { n: 4 }
  stdo.line(collision.as_ref())
- copied := copyMaybe(Number { n: 3 }) // WARNING: el resultado sobrevive a su origen
+ copied := clone copyMaybe(Number { n: 3 })
  stdo.line(copied != nil)
 }
 interface MaybeCopy { duplicate(): MaybeCopy? }

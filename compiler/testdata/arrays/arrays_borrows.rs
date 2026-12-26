@@ -39,7 +39,7 @@ fn zr_main() {
     let indexed: Vec<i32> = vec![1];
     println!("{}", (indexed)[(take((&(indexed)).to_vec())) as usize]);
     let words: Vec<String> = vec![String::from("a")];
-    println!("{}", ((((words)[(0) as usize]).as_str()).to_string() == (&takeWords((&(words)).to_vec())).to_string()));
+    println!("{}", (&(((words)[(0) as usize]).as_str())[..] == &(&takeWords((&(words)).to_vec()))[..]));
     let interpolated: Vec<i32> = vec![1];
     println!("{} {}", (interpolated)[(0) as usize], take((&(interpolated)).to_vec()));
     let args: Vec<i32> = vec![1];

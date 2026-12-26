@@ -12,6 +12,6 @@ main() {
  enviar("otra", ...crear(), 6)
  lista := [fabricar()]
  stdo.line(leer(...lista[pos()]))
- v := vista(...fabricar()) // WARNING: el resultado sobrevive al argumento temporal
+ v := clone vista(...fabricar())
  stdo.line(v)
 }

@@ -650,10 +650,10 @@ async fn round() -> i32 {
         crate::zr_rt::launch_task!(move || async move {
             '__zr_blk_3: {
                 let xs: Vec<i32> = vec![1];
-                let result: Vec<i32> = { let __zr_tmp_6 = &(xs); let mut __zr_tmp_4 = __zr_tmp_6.iter().cloned(); let __zr_tmp_7 = &((::std::boxed::Box::new(|(n,): (i32,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_8 = (__zr_capture_2).clone(); let __zr_arrow_arg_9 = n; ::std::boxed::Box::pin(async move { {
+                let result: Vec<i32> = { let __zr_tmp_6 = &(xs); let mut __zr_tmp_4 = __zr_tmp_6.iter().copied(); let __zr_tmp_7 = &((::std::boxed::Box::new(|(n,): (i32,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_8 = (__zr_capture_2).clone(); let __zr_arrow_arg_9 = n; ::std::boxed::Box::pin(async move { {
                     let (value, err) = (match (__zr_arrow_capture_8).wait_copy().await { ::std::result::Result::Ok(__zr_value_10) => (Some(__zr_value_10), None), ::std::result::Result::Err(__zr_error_11) => (None, Some(__zr_error_11)) });
                     if (err).is_some() {
-                        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+                        crate::zr_rt::raise((err).unwrap());
                     }
                     return __zr_arrow_arg_9 + (value).unwrap();
                 } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_12 = ::std::vec::Vec::new(); while let Some(__zr_tmp_5) = ::std::iter::Iterator::next(&mut __zr_tmp_4) { __zr_tmp_12.push(crate::zr_rt::execute((__zr_tmp_7).call((__zr_tmp_5,)))); } __zr_tmp_12 };
@@ -670,10 +670,10 @@ async fn round() -> i32 {
                 ((*(__zr_capture_14).__zr_get())).set(true, ::std::sync::atomic::Ordering::SeqCst);
                 ((*(__zr_capture_14).__zr_get())).wake_all();
                 let xs: Vec<i32> = vec![2];
-                let result: Vec<i32> = { let __zr_tmp_19 = &(xs); let mut __zr_tmp_17 = __zr_tmp_19.iter().cloned(); let __zr_tmp_20 = &((::std::boxed::Box::new(|(n,): (i32,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_21 = (__zr_capture_15).clone(); let __zr_arrow_arg_22 = n; ::std::boxed::Box::pin(async move { {
+                let result: Vec<i32> = { let __zr_tmp_19 = &(xs); let mut __zr_tmp_17 = __zr_tmp_19.iter().copied(); let __zr_tmp_20 = &((::std::boxed::Box::new(|(n,): (i32,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_21 = (__zr_capture_15).clone(); let __zr_arrow_arg_22 = n; ::std::boxed::Box::pin(async move { {
                     let (value, err) = (match ((*(__zr_arrow_capture_21).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_23) => (Some(__zr_value_23), None), ::std::result::Result::Err(__zr_error_24) => (None, Some(__zr_error_24)) });
                     if (err).is_some() {
-                        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+                        crate::zr_rt::raise((err).unwrap());
                     }
                     return __zr_arrow_arg_22 + (*((value).as_ref().unwrap()).__zr_get());
                 } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_25 = ::std::vec::Vec::new(); while let Some(__zr_tmp_18) = ::std::iter::Iterator::next(&mut __zr_tmp_17) { __zr_tmp_25.push(crate::zr_rt::execute((__zr_tmp_20).call((__zr_tmp_18,)))); } __zr_tmp_25 };
@@ -683,7 +683,7 @@ async fn round() -> i32 {
     };
     let (n, err) = (match (c).wait_copy().await { ::std::result::Result::Ok(__zr_value_27) => (Some(__zr_value_27), None), ::std::result::Result::Err(__zr_error_28) => (None, Some(__zr_error_28)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     return (n).unwrap();
 }
@@ -707,10 +707,10 @@ async fn chain() -> i32 {
             crate::zr_rt::launch_task!(move || async move {
                 '__zr_blk_32: {
                     let xs: Vec<i32> = vec![1];
-                    let result: Vec<i32> = { let __zr_tmp_35 = &(xs); let mut __zr_tmp_33 = __zr_tmp_35.iter().cloned(); let __zr_tmp_36 = &((::std::boxed::Box::new(|(n,): (i32,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_37 = (__zr_capture_31).clone(); let __zr_arrow_arg_38 = n; ::std::boxed::Box::pin(async move { {
+                    let result: Vec<i32> = { let __zr_tmp_35 = &(xs); let mut __zr_tmp_33 = __zr_tmp_35.iter().copied(); let __zr_tmp_36 = &((::std::boxed::Box::new(|(n,): (i32,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_37 = (__zr_capture_31).clone(); let __zr_arrow_arg_38 = n; ::std::boxed::Box::pin(async move { {
                         let (value, err) = (match ((*(__zr_arrow_capture_37).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_39) => (Some(__zr_value_39), None), ::std::result::Result::Err(__zr_error_40) => (None, Some(__zr_error_40)) });
                         if (err).is_some() {
-                            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+                            crate::zr_rt::raise((err).unwrap());
                         }
                         return (*((value).as_ref().unwrap()).__zr_get()) + __zr_arrow_arg_38;
                     } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i32,), i32> + Send + Sync + '_>)); let mut __zr_tmp_41 = ::std::vec::Vec::new(); while let Some(__zr_tmp_34) = ::std::iter::Iterator::next(&mut __zr_tmp_33) { __zr_tmp_41.push(crate::zr_rt::execute((__zr_tmp_36).call((__zr_tmp_34,)))); } __zr_tmp_41 };
@@ -731,7 +731,7 @@ async fn chain() -> i32 {
     let _ = (release).wait().await;
     let (total, err) = (match (current).wait_copy().await { ::std::result::Result::Ok(__zr_value_45) => (Some(__zr_value_45), None), ::std::result::Result::Err(__zr_error_46) => (None, Some(__zr_error_46)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     return (total).unwrap();
 }

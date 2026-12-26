@@ -3,7 +3,7 @@ explicit interface Ready { ready(): bool }
 interface Ranked { gt(other: i32): bool; rank(): i32 }
 interface Textual { [text](): text }
 struct Job: Named, Ready { name: text }
-Job.describe(): text => this.name // WARNING: this.name se clona
+Job.describe(): text => clone this.name
 Job.ready(): bool => true
 struct Score: Ranked, Textual { n: i32 }
 Score.gt(other: i32): bool => this.n > other
@@ -27,7 +27,7 @@ main() {
  things: Named[] = [Job { name: "mixed-one" }, Caja { item: Job { name: "mixed-box" } }]
  describeAll(things)
  stdo.line(ready(j))
- s := max(Score { n: 2 }, Score { n: 7 }) // WARNING: el resultado sobrevive a su origen
+ s := clone max(Score { n: 2 }, Score { n: 7 })
  stdo.line(render(s))
  printable: Textual = Score { n: 8 }
  stdo.line(printable)

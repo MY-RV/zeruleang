@@ -50,8 +50,8 @@ fn zr_main() {
     {
         let __zr_tmp_5 = (1) as usize;
         let _ = &((words)[__zr_tmp_5]);
-        let __zr_tmp_4 = String::from("!");
-        (words)[__zr_tmp_5] += &__zr_tmp_4;
+        let __zr_tmp_4 = "!";
+        (words)[__zr_tmp_5] += __zr_tmp_4;
     }
     println!("{} {} {}", first, ((words)[(0) as usize]).as_str(), ((words)[(1) as usize]).as_str());
     let name: String = String::from("sol");

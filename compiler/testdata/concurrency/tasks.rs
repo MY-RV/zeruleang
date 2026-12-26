@@ -610,7 +610,7 @@ mod zr_rt {
 async fn read(t: crate::zr_rt::Task<i32>) -> i32 {
     let (joined, joinErr) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_0) => (Some(__zr_value_0), None), ::std::result::Result::Err(__zr_error_1) => (None, Some(__zr_error_1)) });
     if (joinErr).is_some() {
-        crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((joinErr).unwrap());
     }
     return (joined).unwrap();
 }
@@ -629,7 +629,7 @@ async fn recur(n: i32) -> i32 {
             })
         }).wait_copy().await { ::std::result::Result::Ok(__zr_value_3) => (Some(__zr_value_3), None), ::std::result::Result::Err(__zr_error_4) => (None, Some(__zr_error_4)) });
         if (joinErr).is_some() {
-            crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((joinErr).unwrap());
         }
         return (joined).unwrap();
     }

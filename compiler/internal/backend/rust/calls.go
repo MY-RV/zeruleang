@@ -22,9 +22,6 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 	if args, ok := x.(*ir.VariadicArgs); ok {
 		return e.variadicArgs(args)
 	}
-	if v, ok := x.(*ir.VarRef); ok && v.Var.Variadic && e.borrowedVariadic(v.Var) && !p.Variadic {
-		return "&(" + e.variadicOwned(v.Var) + ")"
-	}
 	if x.Type() == ir.Never {
 		return e.expr(x, natural)
 	}
@@ -81,7 +78,7 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		return prefix + "(" + e.expr(x, natural) + ")"
 	}
 	if u, ok := x.(*ir.UnionValue); ok && p.Mode != "*" && u.X != nil {
-		code := e.declarationName(u.Union) + "::" + unionCase(u.Index) + "(" + e.copyExpr(u.X) + ")"
+		code := e.declarationName(u.Union) + "::" + unionCase(u.Index) + "(" + e.expr(u.X, owned) + ")"
 		if ir.IsCopy(p.Type) {
 			return code
 		}
@@ -135,7 +132,7 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		if _, ok := x.(*ir.Index); ok {
 			return prefix + "(" + e.readPlace(x) + ")"
 		}
-		return prefix + "(" + e.copyExpr(x) + ")"
+		return prefix + "(" + e.expr(x, owned) + ")"
 	}
 	if p.Type.Kind() == ir.KInterface && p.Type != ir.UTF {
 		return e.interfaceArgument(x, p)

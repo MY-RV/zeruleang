@@ -349,28 +349,7 @@ func (c *checker) finishContainers(body *ir.Block) {
 	}
 	for part, info := range c.containers.parts {
 		if !part.InContainer {
-			c.warnContainerCopy(info.pos, part.Type())
+			c.needClone(part.X, info.pos, "el contenedor necesita datos propios")
 		}
 	}
-}
-
-// Una promoción implícita en un argumento prestado no pasa por consume.
-// La firma de la función exige el opcional o la unión con datos propios.
-func (c *checker) checkContainerArgument(x ir.Expr, pos syntax.Pos) {
-	var elem ir.Expr
-	switch x := x.(type) {
-	case *ir.Some:
-		elem = x.X
-	case *ir.UnionValue:
-		elem = x.X
-	}
-	if elem != nil && (ir.IsText(elem.Type()) || elem.Type().Kind() == ir.KArray) {
-		if b, _ := c.viewOf(elem); b != nil && !b.Mutable {
-			c.warnContainerCopy(pos, elem.Type())
-		}
-	}
-}
-
-func (c *checker) warnContainerCopy(pos syntax.Pos, t ir.Type) {
-	c.warnf(pos, "la vista se clona porque el contenedor necesita datos propios. %s", copyAdvice(t))
 }

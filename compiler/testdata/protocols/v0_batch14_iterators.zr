@@ -6,7 +6,7 @@ struct Cursor { n: i32 }
 }
 identidad(x: Iterator<i32>): Iterator<i32> => x
 secuencia(x: Iterable<i32>): Iterable<i32> => x
-borrar(x: Cursor): Iterator<i32> => x // WARNING: el iterador necesita guardar el cursor concreto
+borrar(x: Cursor): Iterator<i32> => clone x
 main() {
   cursor: Iterator<i32> = Cursor { n: 2 }
   vista := identidad(cursor)
@@ -15,8 +15,8 @@ main() {
   stdo.line(copied)
   current, _ := cursor.next()
   stdo.line(current)
-  for n in identidad(cursor) { stdo.line(n) } // WARNING: el recorrido necesita avanzar un cursor propio
-  temporal := identidad(Cursor { n: 6 }) // WARNING: el resultado sobrevive a su origen
+  for n in clone identidad(cursor) { stdo.line(n) }
+  temporal := clone identidad(Cursor { n: 6 })
   temporary, _ := temporal.next()
   stdo.line(temporary)
   concreto := Cursor { n: 8 }

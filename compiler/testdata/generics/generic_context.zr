@@ -1,11 +1,11 @@
 id<T>(x: T): T { return x }
 max<T: Ordered>(a: T, b: T): T { return a > b ? a : b }
 struct Caja<T> { value: T }
-Caja<T>.copy(): Caja<T> { return Caja<T> { value } } // WARNING: this.value se clona
+Caja<T>.copy(): Caja<T> { return Caja<T> { value: clone this.value } }
 main() {
   n: i64 = id(1)
   nested: i64 = id(id(2))
-  b: Caja<i64> = id(Caja { value: 3 }) // WARNING: el resultado sobrevive a su origen
+  b: Caja<i64> = clone id(Caja { value: 3 })
   c := max(1, 2i64)
   stdo.line("{n}/{nested}/{b.value}/{c}")
   copy := b.copy()

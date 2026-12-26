@@ -595,7 +595,7 @@ async fn zr_main() {
     };
     let (recibida, fallo) = (match (tarea).wait().await { ::std::result::Result::Ok(__zr_value_16) => (Some(__zr_value_16), None), ::std::result::Result::Err(__zr_error_17) => (None, Some(__zr_error_17)) });
     if (fallo).is_some() {
-        crate::zr_rt::raise((*((fallo).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((fallo).unwrap());
     }
     '__zr_acquire_18: {
         let __zr_port_20 = &((recibida).as_ref().unwrap());
@@ -624,7 +624,7 @@ async fn zr_main() {
     };
     let (manija, err) = (match (otra).wait().await { ::std::result::Result::Ok(__zr_value_27) => (Some(__zr_value_27), None), ::std::result::Result::Err(__zr_error_28) => (None, Some(__zr_error_28)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     '__zr_acquire_29: {
         let __zr_port_31 = &((manija).as_ref().unwrap());

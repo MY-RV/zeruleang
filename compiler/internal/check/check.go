@@ -50,6 +50,10 @@ type loopCtx struct {
 }
 
 type checker struct {
+	file          *syntax.File
+	cloning       syntax.Expr
+	methodReturns map[*ir.Func][]returnedBorrow
+	exprPositions map[ir.Expr]syntax.Pos
 	sourcePrelude *sourcePrelude
 	lockContracts *lockContracts
 	functionContext

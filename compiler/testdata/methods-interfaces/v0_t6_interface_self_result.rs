@@ -94,7 +94,7 @@ fn nextConcrete<'zr, T: ::std::clone::Clone + 'static + Rebuild>(x: &'zr T) -> :
 
 fn double(x: Counter) -> ::std::boxed::Box<dyn Rebuild> {
     let other: Counter = x.clone();
-    return (x).combine(&other);
+    return x.combine(&other);
 }
 
 fn main() { zr_rt::run(zr_main) }

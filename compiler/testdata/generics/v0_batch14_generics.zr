@@ -25,7 +25,7 @@ main() {
   b := "dos"
   stdo.line(reenviar(a, b))
   stdo.line(maximo(a, b))
-  copia := elegir(a, a + b, false) // WARNING: el resultado sobrevive a su origen
+  copia := clone elegir(a, a + b, false)
   stdo.line(copia)
   a.push("!")
   stdo.line(a)

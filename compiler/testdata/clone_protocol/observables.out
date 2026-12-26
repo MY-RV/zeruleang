@@ -1,0 +1,20 @@
+clone 2
+Marca { n: 12 }
+[1, 2]
+true
+clone 1
+[Marca { n: 11 }]
+[Marca { n: 3 }, Marca { n: 1 }, Marca { n: 2 }]
+4
+clone 4
+14
+Uno
+Uno
+Dos
+2
+4
+true
+a
+hola
+ab
+valor 4

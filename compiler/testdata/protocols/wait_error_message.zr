@@ -3,7 +3,7 @@ pub Failure.errmsg(): text {
   t := async { return 1 }
   _, e := t.wait()
   if e != nil { raise e }
-  return this.msg[..]
+  return clone this.msg[..]
 }
 struct Immediate: Error {}
 pub Immediate.errmsg(): text => "inmediato"

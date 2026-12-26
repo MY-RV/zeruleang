@@ -97,7 +97,7 @@ fn zr_main() {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     let _: Option<ZrError> = ('__zr_acquire_7: {
         let __zr_port_9 = &(r);

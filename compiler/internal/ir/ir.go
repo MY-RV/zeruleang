@@ -158,15 +158,10 @@ type Cond struct {
 }
 
 // Clone: copia desvinculada.
-type Clone struct{ X Expr }
-
-// Transfer starts as a move; a later use at a call boundary requests a clone.
-type Transfer struct {
-	X     Expr
-	Clone bool
+type Clone struct {
+	X        Expr
+	CaseOnly bool // repetir el discriminante de un enum sin ejecutar [clone]
 }
-
-func (e *Transfer) Type() Type { return e.X.Type() }
 
 func (e *Const) Type() Type { return e.T }
 func (e *Str) Type() Type {
@@ -277,8 +272,9 @@ func (e *ResultOpen) Type() Type { return e.T }
 
 // ArrayLit crea un array dueño; Index lee un elemento sin moverlo.
 type ArrayLit struct {
-	T     *Array
-	Elems []Expr
+	SingleArg bool // envoltorio de un solo elemento en push/pushAt/pushStart
+	T         *Array
+	Elems     []Expr
 }
 type Index struct {
 	X, At Expr
@@ -424,6 +420,8 @@ type OptionalField struct {
 func (e *OptionalField) Type() Type { return OptionalOf(e.T) }
 
 type OptionalCall struct {
+	ReadView  bool
+	Borrowed  bool
 	X         Expr
 	Bind      *Var
 	Body      Expr
@@ -503,8 +501,9 @@ func (e *Invoke) Type() Type { return e.T.Ret }
 
 // Coalesce evaluates Y only when X is absent.
 type Coalesce struct {
-	X, Y Expr
-	T    Type
+	Borrowed bool
+	X, Y     Expr
+	T        Type
 }
 
 func (e *Coalesce) Type() Type { return e.T }

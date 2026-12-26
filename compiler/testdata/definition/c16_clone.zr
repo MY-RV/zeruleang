@@ -1,0 +1,10 @@
+// 16. Protocolos, operadores y recorridos
+struct Sesion { id: i32, visitas: i32 }
+
+Sesion.[clone](): Sesion => Sesion { id: this.id, visitas: 0 }
+
+main() {
+  original := Sesion { id: 3, visitas: 8 }
+  otra := clone original
+  stdo.line("{otra.id} {otra.visitas} {original.visitas}")
+}

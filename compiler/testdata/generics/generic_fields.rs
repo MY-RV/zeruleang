@@ -104,7 +104,7 @@ fn zr_main() {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     println!("{} {} {} {}", t.par.b.a, t.alias.b, t.otro.a, t.n);
 }

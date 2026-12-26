@@ -166,15 +166,16 @@ const (
 )
 
 func (c *checker) checkTaskClone(t ir.Type, pos syntax.Pos) bool {
-	if ir.ContainsExclusive(t) {
+	c.syncClone(t, pos)
+	if ir.ContainsCloned(t, func(member ir.Type) bool { return member.Kind() == ir.KExclusive }) {
 		c.errf(pos, "no se puede clonar %s: contiene un préstamo exclusivo", t)
 		return false
 	}
-	if ir.ContainsOwned(t, ir.IsAtomic) {
+	if ir.ContainsCloned(t, ir.IsAtomic) {
 		c.errf(pos, "un atómico no se clona; mueve el valor o lee el contenido con get()")
 		return false
 	}
-	if ir.ContainsOwned(t, func(member ir.Type) bool {
+	if ir.ContainsCloned(t, func(member ir.Type) bool {
 		if param, ok := member.(*ir.TypeParam); ok {
 			c.paramUses[parameterUse{fn: c.cloneOwner, param: param, use: cloneValue}] = true
 		}
@@ -236,6 +237,9 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 	if !opts.Interruptible() && !repeat {
 		if v := root(recv); v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
 			c.errf(call.Pos, "wait() necesita el Async por valor; usa un parámetro *Async<T>")
+		}
+		if view == nil && c.deferViews[root(recv)] {
+			view = &ir.BorrowResult{}
 		}
 		if view == nil {
 			recv = c.consume(recv, transferPurpose{kind: moveWait}, call.Pos)
@@ -501,8 +505,6 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 				return tasks(x.X)
 			case *ir.VarRef:
 				return values[x.Var]
-			case *ir.Transfer:
-				return tasks(x.X)
 			case *ir.Clone:
 				return tasks(x.X)
 			case *ir.Some:

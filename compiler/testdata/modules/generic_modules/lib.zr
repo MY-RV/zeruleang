@@ -1,4 +1,4 @@
 itn struct Caja<T> { itn v: T }
-itn Caja<T>:new(v: T): Caja<T> { return Caja<T> { v } } // WARNING: v se clona
+itn Caja<T>:new(v: T): Caja<T> { return Caja<T> { v: clone v } }
 itn Caja<T>.get(): T { return v }
 itn max<T: Ordered>(a: T, b: T): T { return a > b ? a : b }

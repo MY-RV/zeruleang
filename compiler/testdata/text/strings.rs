@@ -22,7 +22,7 @@ fn main() {
     let _r = eco("x");
     let _r: i32 = 3;
     println!("{}", _r);
-    if ((&a).to_string() == ("uno dos").to_string()) && ((&b).to_string() != (&a).to_string()) {
+    if (&(&a)[..] == &("uno dos")[..]) && (&(&b)[..] != &(&a)[..]) {
         println!("iguales");
     }
 }

@@ -221,5 +221,5 @@ fn zr_main() {
     { let __zr_tmp_1 = ("!").to_string(); let __zr_tmp_2 = &mut (s); crate::__zr_text::push8(__zr_tmp_2, &__zr_tmp_1);  };
     println!("{}", ((anterior)[(0) as usize]).as_str());
     println!("{}", ((salir())[(0) as usize]).as_str());
-    optional(&Some((crate::__zr_text::slice8(&s, 0usize, Some((1) as usize))).to_string()));
+    optional(&Some((crate::__zr_text::slice8(&s, 0usize, Some((1) as usize))).to_owned()));
 }

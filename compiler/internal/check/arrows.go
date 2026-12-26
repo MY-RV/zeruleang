@@ -186,7 +186,7 @@ func (c *checker) checkArrow(e *syntax.Arrow, want ir.Type, inner *checker, own 
 		c.capturePlace(cap.Value, cap.Mode)
 	}
 	if own || mode == "*" || t.LendsCapture {
-		c.ownClosure(a, strictMove, e.Pos)
+		c.ownClosure(a, false, e.Pos)
 	}
 	return a
 }
@@ -221,7 +221,7 @@ func (c *checker) arrowResult(x ir.Expr, pos syntax.Pos) ir.Expr {
 			if valid {
 				if view.Mixed && v != nil {
 					// Returning a view into a local owned branch would escape it.
-					return c.implicitCopy(x, pos, "el resultado puede pertenecer a una variable local")
+					return c.needClone(x, pos, "el resultado puede pertenecer a una variable local")
 				}
 				return &ir.ViewValue{X: x, Mixed: view.Mixed}
 			}
@@ -250,7 +250,7 @@ func (c *checker) bindStoredField(s *ir.Struct, field *ir.Field, x ir.Expr) {
 	}
 }
 
-func (c *checker) ownClosure(a *ir.Arrow, policy copyPolicy, p syntax.Pos) {
+func (c *checker) ownClosure(a *ir.Arrow, argument bool, p syntax.Pos) {
 	if a.Own {
 		return
 	}
@@ -261,7 +261,7 @@ func (c *checker) ownClosure(a *ir.Arrow, policy copyPolicy, p syntax.Pos) {
 			c.errf(p, "la arrow no puede guardar la vista prestada %s; usa clone antes de capturarla", cap.Var.Name)
 			continue
 		}
-		c.ownCapture(cap.Value, transferPurpose{kind: moveArrowCapture, policy: policy}, p)
+		c.ownCapture(cap.Value, transferPurpose{kind: moveArrowCapture, argument: argument}, p)
 	}
 }
 
@@ -288,8 +288,8 @@ func (c *checker) ownCapture(x ir.Expr, owner transferPurpose, p syntax.Pos) ir.
 		c.errf(p, "no se puede capturar %s en %s: contiene un préstamo exclusivo", x.Type(), owner.destination())
 		return x
 	}
-	if en, ok := x.Type().(*ir.Enum); ok && en.Disposable {
-		return &ir.Clone{X: x}
+	if en, ok := x.Type().(*ir.Enum); ok && !ir.IsCopy(en) {
+		return &ir.Clone{X: x, CaseOnly: true}
 	}
 	if v != nil && v.Param && v.Mode == "&" && ir.IsCopy(v.Type) {
 		c.errf(p, "%s no puede capturar el préstamo exclusivo %s; crea una copia local antes", owner.destination(), v.Name)
@@ -407,9 +407,9 @@ func (c *checker) closureValues(x ir.Expr) []*ir.Arrow {
 	}
 	return nil
 }
-func (c *checker) escapeClosure(x ir.Expr, policy copyPolicy, p syntax.Pos) {
+func (c *checker) escapeClosure(x ir.Expr, argument bool, p syntax.Pos) {
 	for _, a := range c.closureValues(x) {
-		c.ownClosure(a, policy, p)
+		c.ownClosure(a, argument, p)
 	}
 }
 func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
@@ -424,7 +424,7 @@ func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
 	pending := map[*ir.Arrow][]loan{}
 	for _, a := range arrows {
 		if c.escaping[v.Name] {
-			c.ownClosure(a, strictMove, p)
+			c.ownClosure(a, false, p)
 		}
 		if !a.Own {
 			a.Scope = c.varScopes[v]
@@ -455,16 +455,23 @@ func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
 
 // A callback stored as (T) => T can return &T, but an arbitrary slice
 // of its concrete input cannot be represented by a reference to the container.
-func (c *checker) callbackViewCopy(x ir.Expr, pattern *ir.Function, pos syntax.Pos) {
+func (c *checker) checkCallbackView(x ir.Expr, pattern *ir.Function, pos syntax.Pos) {
 	actual, ok := x.Type().(*ir.Function)
-	if !ok || actual.LendsCapture || actual.ReturnBorrow == nil || !ir.CallbackViewProjection(pattern, actual.Ret) {
+	if !ok || actual.LendsCapture || actual.ReturnBorrow == nil || pattern == nil {
+		return
+	}
+	if pattern.ReturnBorrow == nil {
+		c.callbackCloneError(x, pos)
+		return
+	}
+	if !ir.CallbackViewProjection(pattern, actual.Ret) {
 		return
 	}
 	source := pattern.ReturnBorrow.Sources[0]
 	if pattern.Params[source].Type == pattern.Ret && ir.IsWholeCallbackView(x, source) {
 		return
 	}
-	c.warnf(pos, "la vista del callback se clona si no corresponde al valor entero del parámetro; usa una firma concreta para conservar la vista")
+	c.callbackCloneError(x, pos)
 }
 
 func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
@@ -518,14 +525,15 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 	if expected, ok := want.(*ir.Function); ok {
 		borrowed = expected.BorrowedReturn
 	}
-	if fn.ReturnBorrow != nil && !borrowed {
-		c.warnf(e.Pos, "el resultado se clona porque el callback devuelve un valor propio; llama la función directamente para conservar la vista")
-	}
+
 	if fn.MemoryBorrow != nil {
 		c.errf(e.Pos, "la función devuelve un dueño que presta su memoria; llámala por su nombre")
 		return bad
 	}
 	t := ir.FunctionWithResult(fn.Params, fn.Ret, "", borrowed)
+	if fn.ReturnBorrow != nil && fn.ReturnBorrow.ForSignature(t.ReturnBorrow) != fn.ReturnBorrow {
+		c.callbackCloneError(&ir.FuncRef{Func: fn, T: t}, e.Pos)
+	}
 	if fn.CursorBorrow != nil && fn.CursorBorrow.ForSignature(t.CursorBorrow) == nil {
 		c.errf(e.Pos, "la función que devuelve un iterador prestado necesita una sola entrada prestada; llámala por su nombre")
 		return bad
@@ -551,9 +559,6 @@ func (c *checker) adaptCallback(id *syntax.Ident, actual, expected *ir.Function)
 		name := c.freshName("arg")
 		arrow.Params = append(arrow.Params, &syntax.Param{Name: name, Pos: id.Pos})
 		call.Args = append(call.Args, &syntax.Ident{Name: name, Pos: id.Pos})
-	}
-	if actual.ReturnBorrow != nil && !expected.BorrowedReturn {
-		c.warnf(id.Pos, "el resultado se clona porque el callback devuelve un valor propio; conserva el retorno prestado para evitar la copia")
 	}
 	return c.arrowExpr(arrow, expected)
 }
@@ -598,9 +603,6 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 	}
 	if mode == "*" {
 		fun = c.consume(fun, transferPurpose{kind: moveInvoke}, p)
-	}
-	if t.CopyBorrowResult {
-		c.warnf(p, "el resultado se clona porque la firma no identifica un único préstamo; llama la función directamente para conservar la vista")
 	}
 	out := &ir.Invoke{Fun: fun, T: t, Mode: mode}
 	loanCount := len(c.loans)

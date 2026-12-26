@@ -154,7 +154,7 @@ fn zr_main() {
         __zr_pending_33 = ::std::option::Option::Some(());
         __zr_live_28.0 = ::std::option::Option::Some(String::from("segundo"));
         __zr_pending_34 = ::std::option::Option::Some(());
-        let original: String = String::from("vivo");
+        let source: String = String::from("vivo");
         {
             '__zr_blk_38: {
                 let mut __zr_pending_41: ::std::option::Option<()> = ::std::option::Option::None;
@@ -167,7 +167,8 @@ fn zr_main() {
                 let mut __zr_cleanup_result_48: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
                 if let ::std::option::Option::Some(()) = __zr_pending_41.take() {
                     crate::zr_rt::cleanup(&mut __zr_cleanup_result_48, __zr_failed_47, || {
-                        let taken: String = original.clone();
+                        let original: String = source.clone();
+                        let taken: String = original;
                         println!("{}", taken);
                     });
                 }
@@ -182,7 +183,7 @@ fn zr_main() {
                 }
             }
         };
-        println!("{}", original);
+        println!("{}", source);
         let mut xs: Vec<i32> = vec![1];
         add(&mut xs);
         println!("{}", ((xs).len()));
@@ -232,7 +233,8 @@ fn zr_main() {
             let mut __zr_result_69 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
                 ::std::mem::drop(__zr_once_68);
                 'words: for word in (&(vec![String::from("a"), String::from("b")])).iter() {
-                    __zr_pending_64.push(__zr_actions_63::Action0((word.to_string(),)));
+                    let saved: String = word.to_string();
+                    __zr_pending_64.push(__zr_actions_63::Action0((saved,)));
                 }
             }));
             let __zr_failed_70 = __zr_result_69.is_err();

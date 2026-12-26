@@ -10,7 +10,7 @@ guardar(x: *text) {
 
 tomar(xs: *i32[]) => stdo.line(xs.len())
 ceder(xs: i32[]) {
-  tomar(xs) // WARNING: xs se clona
+  tomar(clone xs)
   stdo.line(xs.len())
 }
 
@@ -25,7 +25,7 @@ mostrar(r: Titulo, otro: text) {
 }
 aplicar(f: (s: text) => text, s: text): text => f(s)
 elegir(f: (a: text, b: text) => text, a: text, b: text): text {
-  return f(a, b) // WARNING: la firma no identifica un único préstamo
+  return f(a, b)
 }
 
 entregaPropia(f: (s: *text, n: i32) => text): text => f("propio", 1)
@@ -45,7 +45,7 @@ partes(r: *Entrega): text {
   return p.nombre
 }
 combinar(r: *Entrega, a: text, b: text): text {
-  return r.combinar(a, b) // WARNING: la firma no identifica un único préstamo
+  return r.combinar(a, b)
 }
 
 main() {
@@ -56,7 +56,7 @@ main() {
   resultado := ""
   {
     local := "local largo"
-    resultado = masLargo(a, local) // WARNING: el resultado sobrevive a su origen
+    resultado = clone masLargo(a, local)
   }
   stdo.line(resultado)
   ceder([1, 2])
@@ -66,7 +66,7 @@ main() {
   stdo.line(copia.nombre)
   mostrar(registro, a)
   stdo.line(aplicar((s) => s, a))
-  stdo.line(elegir(masLargo, a, b))
+  stdo.line(elegir((x, y) => clone masLargo(x, y), a, b))
   stdo.line(entregaPropia((s, n) => s))
   stdo.line(entregar(Registro { nombre: "entero" }))
   stdo.line(partes(Registro { nombre: "campo" }))

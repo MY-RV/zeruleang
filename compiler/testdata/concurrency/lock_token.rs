@@ -79,7 +79,7 @@ fn abonar(r: &::zrrt::refs::Ref<Cuentas>, t: Option<&::zrrt::refs::LockToken>) {
     let err: Option<ZrError> = ('__zr_acquire_0: {
         let __zr_port_2 = &(r);
         let __zr_port_2 = __zr_port_2.__zr_write();
-        let __zr_group_4 = ::zrrt::refs::Group::new(::std::vec![__zr_port_2.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: ((&__zr_group_3).to_string() == ("immediate").to_string()), poisoned_error: false, token: __zr_group_2 });
+        let __zr_group_4 = ::zrrt::refs::Group::new(::std::vec![__zr_port_2.__zr_target()]).__zr_options(::zrrt::refs::LockOptions { immediate: (&(&__zr_group_3)[..] == &("immediate")[..]), poisoned_error: false, token: __zr_group_2 });
         let __zr_permit_5 = match __zr_group_4.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_0 ::std::result::Result::Err(ZrError::from(String::from(msg))) };
         let __zr_locked_1 = &mut *__zr_port_2.__zr_get_mut(&__zr_permit_5);
         let __zr_permit_5_body = __zr_permit_5.__zr_body();
@@ -90,7 +90,7 @@ fn abonar(r: &::zrrt::refs::Ref<Cuentas>, t: Option<&::zrrt::refs::LockToken>) {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 
@@ -155,7 +155,7 @@ fn zr_main() {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     abonar(&r, None);
     let _: Option<ZrError> = ('__zr_acquire_30: {

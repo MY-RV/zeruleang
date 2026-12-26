@@ -12,6 +12,6 @@ main() {
  { v,err := checked b.get(false) } rescue(e) { stdo.line(e) } // WARNING: checked sin cuentas locales
  good,ge := checked({ depth: 1 }) pick<i32>(7,true)
  if ge == nil { stdo.line(good + 1) }
- { bad,be := checked({ depth: 1 }) pick<text>("x",false) } rescue(e) { stdo.line(e) }
+ { bad,be := checked({ depth: 1 }) { return clone pick<text>("x",false) } } rescue(e) { stdo.line(e) }
  { cleaned,ce := checked({ depth: 1 }) cleanup() } rescue(e) { stdo.line(e) }
 }

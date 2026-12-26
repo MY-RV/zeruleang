@@ -664,7 +664,7 @@ async fn zr_main() {
                         };
                         let (v, e) = (match (paso).wait_copy().await { ::std::result::Result::Ok(__zr_value_12) => (Some(__zr_value_12), None), ::std::result::Result::Err(__zr_error_13) => (None, Some(__zr_error_13)) });
                         if (e).is_some() {
-                            crate::zr_rt::raise((*((e).as_ref().unwrap())).clone());
+                            crate::zr_rt::raise((e).unwrap());
                         }
                         return __zr_flow_10::Exit0((v).unwrap());
                     })

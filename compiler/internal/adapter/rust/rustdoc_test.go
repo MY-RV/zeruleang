@@ -114,7 +114,7 @@ main() {
 	ownedAPI := strings.Replace(api, `{"borrowed_ref":{"is_mutable":false,"type":{"primitive":"str"}}}`, `{"resolved_path":{"id":11}}`, 1)
 	for _, tc := range []struct{ data, source, want string }{
 		{api, src, "read_text(&s)"},
-		{ownedAPI, src, "read_text(s.clone())"},
+		{ownedAPI, strings.Replace(src, "read_text(s)", "read_text(clone s)", 1), "read_text(s.clone())"},
 		{ownedAPI, strings.Replace(src, "stdo.line(s)", "", 1), "read_text(s)"},
 	} {
 		code, ds := emit(t, tc.data, "fixture", tc.source)

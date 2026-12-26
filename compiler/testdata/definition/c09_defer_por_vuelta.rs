@@ -79,7 +79,7 @@ impl Archivo {
     }
 
     fn vacio(&self) -> bool {
-        return ((&self.ruta).to_string() == ("vacio").to_string());
+        return (&(&self.ruta)[..] == &("vacio")[..]);
     }
 }
 

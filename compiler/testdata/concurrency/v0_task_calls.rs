@@ -581,7 +581,7 @@ async fn zr_main() {
     };
     let (value, failure) = (match (rescued).wait_copy().await { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
     if (failure).is_some() {
-        crate::zr_rt::raise((*((failure).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((failure).unwrap());
     }
     println!("{}", (value).unwrap());
     let input: crate::zr_rt::Task<Option<String>> = {
@@ -593,7 +593,7 @@ async fn zr_main() {
     };
     let (line, inputFailure) = (match (input).wait().await { ::std::result::Result::Ok(__zr_value_7) => (Some(__zr_value_7), None), ::std::result::Result::Err(__zr_error_8) => (None, Some(__zr_error_8)) });
     if (inputFailure).is_some() {
-        crate::zr_rt::raise((*((inputFailure).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((inputFailure).unwrap());
     }
     println!("{}", ((line).as_ref().unwrap()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let base: crate::zr_rt::Task<i32> = {
@@ -613,11 +613,11 @@ async fn zr_main() {
     };
     let (result, joinFailure) = (match (waiting).wait().await { ::std::result::Result::Ok(__zr_value_12) => (Some(__zr_value_12), None), ::std::result::Result::Err(__zr_error_13) => (None, Some(__zr_error_13)) });
     if (joinFailure).is_some() {
-        crate::zr_rt::raise((*((joinFailure).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((joinFailure).unwrap());
     }
     let (found, baseFailure) = (match (result).unwrap() { ::std::result::Result::Ok(__zr_value_14) => (Some(__zr_value_14), None), ::std::result::Result::Err(__zr_error_15) => (None, Some(__zr_error_15)) });
     if (baseFailure).is_some() {
-        crate::zr_rt::raise((*((baseFailure).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((baseFailure).unwrap());
     }
     println!("{}", (found).unwrap());
     let mut items: Vec<i32> = vec![1];

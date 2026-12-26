@@ -560,7 +560,7 @@ async fn nieto(y: &::zrrt::refs::Ref<i32>, a: &::zrrt::refs::Ref<i32>, t: &::zrr
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 
@@ -591,7 +591,7 @@ async fn hijo(x: &::zrrt::refs::Ref<i32>, y: &::zrrt::refs::Ref<i32>, a: &::zrrt
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 
@@ -668,7 +668,7 @@ async fn zr_main() {
     };
     let err: Option<ZrError> = ((t).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 

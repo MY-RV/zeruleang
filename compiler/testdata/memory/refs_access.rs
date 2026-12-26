@@ -706,7 +706,7 @@ async fn zr_main() {
         })
     } { ::std::result::Result::Ok(__zr_value_15) => (Some(__zr_value_15), None), ::std::result::Result::Err(__zr_error_16) => (None, Some(__zr_error_16)) });
     if (snapshotErr).is_some() {
-        crate::zr_rt::raise((*((snapshotErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((snapshotErr).unwrap());
     }
     let n: i32 = (match snapshot { Some(__zr_tmp_17) => __zr_tmp_17, None => 0 });
     let t: crate::zr_rt::Task<i32> = {

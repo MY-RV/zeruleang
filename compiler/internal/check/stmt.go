@@ -650,14 +650,16 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	if op == "=" {
 		val = c.keepReturnedView(vi.v, val, s.Value.ExprPos())
 		view, _ := c.viewOf(val)
-		if !vi.v.LockValue && vi.v.Global == nil && !vi.v.IsView && view != nil && !view.Mutable && !vi.v.Param {
+		// Option<&T> no se representa como un préstamo del Option<T> entero.
+		optionalRead := ir.OptionalReadLoan(val)
+		if !vi.v.LockValue && vi.v.Global == nil && !vi.v.IsView && view != nil && !view.Mutable && !vi.v.Param && !optionalRead {
 			vi.v.InitiallyOwned, vi.v.MixedView = true, true
 		}
 		if vi.v.Global != nil && view != nil {
 			if !ir.IsCloneable(t) {
 				c.errf(s.Value.ExprPos(), "la variable del módulo necesita un valor propio; no se puede copiar %s", t)
 			} else {
-				val = &ir.Clone{X: val}
+				val = c.needClone(val, s.Value.ExprPos(), "la variable del módulo necesita un valor propio")
 			}
 		} else if vi.v.InitiallyOwned {
 			if c.bindView(vi.v, val, s.Value.ExprPos()) {
@@ -666,8 +668,13 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 				c.st.releaseView(vi.v)
 				val = c.consume(val, assignmentTo(id.Name), s.Value.ExprPos())
 			}
-		} else if vi.v.IsView {
+		} else if vi.v.IsView || init == unassigned && optionalRead {
 			if !c.bindView(vi.v, val, s.Value.ExprPos()) {
+				_, cloned := val.(*ir.Clone)
+				call, _ := val.(*ir.Call)
+				if cloned || call != nil && call.Func.Name == "[clone]" {
+					vi.v.MixedView = true
+				}
 				var loans []loan
 				if v, path := place(val); v != nil {
 					loans = []loan{{v: v, path: path, mode: ""}}
@@ -907,7 +914,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 					}
 					if view, _ := c.viewOf(out.Iter); view != nil && out.Iter.Type().Kind() == ir.KIterator {
 						if !out.Iter.Type().(*ir.Iterator).Iterable {
-							out.Iter = c.implicitCopy(out.Iter, s.Pos, "el recorrido necesita avanzar un cursor propio")
+							out.Iter = c.needClone(out.Iter, s.Pos, "el recorrido necesita avanzar un cursor propio")
 						}
 					} else {
 						out.Iter = c.consumeCursor(out.Iter, transferPurpose{kind: moveFor}, s.Pos)
@@ -977,8 +984,8 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 			}
 			for path, m := range hs {
 				if _, was := entry.holes[v][path]; !was {
-					if m.copy != nil {
-						c.cloneTransfer(m, v.Name+"."+path, s.Pos)
+					if m.to.argument {
+						c.reusedArgument(m, v.Name+"."+path, s.Pos)
 						delete(back.holes[v], path)
 						continue
 					}
@@ -988,8 +995,8 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 		}
 		for v, m := range back.moved {
 			if _, was := entry.moved[v]; !was && c.depth[v] < lc.depth {
-				if m.copy != nil {
-					c.cloneTransfer(m, v.Name, s.Pos)
+				if m.to.argument {
+					c.reusedArgument(m, v.Name, s.Pos)
 					delete(back.moved, v)
 					continue
 				}

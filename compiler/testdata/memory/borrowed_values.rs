@@ -51,6 +51,6 @@ fn zr_main() {
     let xs: Vec<Caja> = vec![Caja { n: 1, nombre: String::from("uno") }];
     let x: Caja = (xs)[(0) as usize].clone();
     editar(&x);
-    leer(&(("dos").to_string(), 2));
+    leer(&(String::from("dos"), 2));
     println!("{}", primer(&(vec![String::from("tres")])));
 }

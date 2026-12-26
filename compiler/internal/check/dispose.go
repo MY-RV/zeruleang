@@ -163,7 +163,7 @@ func (c *checker) recordPlaceCleanup(t ir.Type, pos syntax.Pos, place fieldPlace
 			if p.path == "" {
 				m, moved = c.st.moved[p.v]
 			}
-			if moved && !m.partial && (m.copy == nil || !m.copy.Clone) {
+			if moved && !m.partial {
 				return
 			}
 			if exiting {

@@ -22,7 +22,7 @@ main() {
  advanceConcrete(y)
  stdo.line(finishConcrete(y))
  z: Counter = Total { n: 20 }
- stdo.line(z.finish()) // WARNING: z se clona
+ stdo.line((clone z).finish())
  z.increment()
  stdo.line(z.finish())
  optional: Counter? = Total { n: 30 }

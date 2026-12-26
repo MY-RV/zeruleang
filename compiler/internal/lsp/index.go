@@ -317,7 +317,7 @@ func (fi *fileIndex) methodPos(d *syntax.FuncDecl) syntax.Pos {
 		if t.Kind == syntax.LPAREN || t.Kind == syntax.EOF {
 			break
 		}
-		if t.Text == d.Name {
+		if t.Text == d.Name || d.Protocol && strings.HasPrefix(fi.src[offset(fi.src, t.Pos):], d.Name) {
 			p = t.Pos
 		}
 	}
@@ -775,7 +775,9 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 	case *syntax.Unary:
 		return x.expr(fi, n.X, e)
 	case *syntax.CloneExpr:
-		return x.expr(fi, n.X, e)
+		typ := x.expr(fi, n.X, e)
+		fi.record(n.Pos, "clone", x.member(fi, typ, "[clone]"))
+		return typ
 	case *syntax.TypeApply:
 		v := x.expr(fi, n.X, e)
 		for _, t := range n.Args {
@@ -1011,7 +1013,15 @@ func functionSignature(d *syntax.FuncDecl) string {
 		if d.Associated {
 			sep = ":"
 		}
-		sig = d.ReceiverMark + d.Receiver + sep + sig
+		receiver := d.Receiver
+		if d.Name == "[clone]" && len(d.ReceiverArgs) > 0 {
+			var args []string
+			for _, arg := range d.ReceiverArgs {
+				args = append(args, typeText(arg.Type))
+			}
+			receiver += "<" + strings.Join(args, ", ") + ">"
+		}
+		sig = d.ReceiverMark + receiver + sep + sig
 	}
 	if len(d.ReceiverParams) > 0 {
 		var ts []string

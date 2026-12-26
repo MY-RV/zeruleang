@@ -564,7 +564,7 @@ async fn zr_main() {
     println!("ya cargó");
     let err: Option<ZrError> = ((carga).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     let compartido: ::zrrt::refs::IRef<::zrrt::atomic::Atomic<bool>> = ::zrrt::refs::IRef::__zr_new(::zrrt::atomic::Atomic::<bool>::new(false));
     let otro: ::zrrt::refs::IRef<::zrrt::atomic::Atomic<bool>> = <::zrrt::refs::IRef<::zrrt::atomic::Atomic<bool>> as ::std::clone::Clone>::clone(&(compartido));
@@ -588,11 +588,11 @@ async fn zr_main() {
     };
     let fallo: Option<ZrError> = ((t).wait().await).err();
     if (fallo).is_some() {
-        crate::zr_rt::raise((*((fallo).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((fallo).unwrap());
     }
     let (valor, falloLectura) = (match (lector).wait_copy().await { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
     if (falloLectura).is_some() {
-        crate::zr_rt::raise((*((falloLectura).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((falloLectura).unwrap());
     }
     println!("{}", (valor).unwrap());
 }

@@ -609,7 +609,7 @@ async fn mover(a: &::zrrt::refs::Ref<i32>, b: &::zrrt::refs::Ref<i32>, veces: i3
             })
         }).err();
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
     }
 }
@@ -632,7 +632,7 @@ async fn mirar(a: &::zrrt::refs::Ref<i32>, b: &::zrrt::refs::Ref<i32>, veces: i3
             })
         } { ::std::result::Result::Ok(__zr_value_19) => (Some(__zr_value_19), None), ::std::result::Result::Err(__zr_error_20) => (None, Some(__zr_error_20)) });
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
         if (suma).unwrap() != 1000 {
             crate::zr_rt::fail(&(format!("suma rota: {}", (suma).unwrap())).to_string());
@@ -719,27 +719,27 @@ async fn zr_main() {
     };
     let e1: Option<ZrError> = ((t1).wait().await).err();
     if (e1).is_some() {
-        crate::zr_rt::raise((*((e1).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e1).unwrap());
     }
     let e2: Option<ZrError> = ((t2).wait().await).err();
     if (e2).is_some() {
-        crate::zr_rt::raise((*((e2).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e2).unwrap());
     }
     let e3: Option<ZrError> = ((t3).wait().await).err();
     if (e3).is_some() {
-        crate::zr_rt::raise((*((e3).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e3).unwrap());
     }
     let e4: Option<ZrError> = ((t4).wait().await).err();
     if (e4).is_some() {
-        crate::zr_rt::raise((*((e4).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e4).unwrap());
     }
     let e5: Option<ZrError> = ((t5).wait().await).err();
     if (e5).is_some() {
-        crate::zr_rt::raise((*((e5).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e5).unwrap());
     }
     let e6: Option<ZrError> = ((t6).wait().await).err();
     if (e6).is_some() {
-        crate::zr_rt::raise((*((e6).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e6).unwrap());
     }
     '__zr_acquire_39: {
         let __zr_port_41 = &(a);

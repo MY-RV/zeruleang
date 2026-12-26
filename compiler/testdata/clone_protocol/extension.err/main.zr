@@ -1,0 +1,3 @@
+import { Item } from "./item"
+Item.[clone](): Item => Item {} // ERROR: una extensión no declara métodos asociados ni protocolos
+main() {}

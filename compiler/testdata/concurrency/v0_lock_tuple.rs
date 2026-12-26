@@ -630,7 +630,7 @@ async fn zr_main() {
                     })
                 }).err();
                 if (err).is_some() {
-                    crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+                    crate::zr_rt::raise((err).unwrap());
                 }
             }
         })
@@ -668,7 +668,7 @@ async fn zr_main() {
                     })
                 }).err();
                 if (err).is_some() {
-                    crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+                    crate::zr_rt::raise((err).unwrap());
                 }
             }
         })
@@ -676,10 +676,10 @@ async fn zr_main() {
     let aErr: Option<ZrError> = ((left).wait().await).err();
     let bErr: Option<ZrError> = ((right).wait().await).err();
     if (aErr).is_some() {
-        crate::zr_rt::raise((*((aErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((aErr).unwrap());
     }
     if (bErr).is_some() {
-        crate::zr_rt::raise((*((bErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((bErr).unwrap());
     }
     '__zr_acquire_55: {
         let __zr_key_56 = crate::__zr_global_0.__zr_key(|| ::zrrt::refs::Ref::__zr_new(())).__zr_write();

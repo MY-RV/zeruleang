@@ -784,7 +784,7 @@ async fn zr_main() {
     let a: crate::zr_rt::Task<::std::boxed::Box<dyn Named>> = forward::<::std::boxed::Box<dyn Named>>(named);
     let (item, aErr) = (match (a).wait().await { ::std::result::Result::Ok(__zr_value_7) => (Some(__zr_value_7), None), ::std::result::Result::Err(__zr_error_8) => (None, Some(__zr_error_8)) });
     if (aErr).is_some() {
-        crate::zr_rt::raise((*((aErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((aErr).unwrap());
     }
     println!("{}", (match &(Named::name(::std::convert::AsRef::<dyn Named>::as_ref((item).as_ref().unwrap()))) { Ok(__zr_view_9) => *__zr_view_9, Err(__zr_owned_10) => &**__zr_owned_10 }));
     let mut cursor: crate::__ZrIterator<i32> = crate::__ZrIterator(::std::boxed::Box::new(Counter { n: 4 }));
@@ -799,7 +799,7 @@ async fn zr_main() {
     };
     let (first, bErr) = (match (b).wait_copy().await { ::std::result::Result::Ok(__zr_value_13) => (Some(__zr_value_13), None), ::std::result::Result::Err(__zr_error_14) => (None, Some(__zr_error_14)) });
     if (bErr).is_some() {
-        crate::zr_rt::raise((*((bErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((bErr).unwrap());
     }
     println!("{}", (first).unwrap());
     let sequence: crate::zr_rt::Yield<'_, i32> = numbers();
@@ -821,7 +821,7 @@ async fn zr_main() {
     };
     let (sum, cErr) = (match (c).wait_copy().await { ::std::result::Result::Ok(__zr_value_18) => (Some(__zr_value_18), None), ::std::result::Result::Err(__zr_error_19) => (None, Some(__zr_error_19)) });
     if (cErr).is_some() {
-        crate::zr_rt::raise((*((cErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((cErr).unwrap());
     }
     println!("{}", (sum).unwrap());
     let read: ::std::boxed::Box<dyn Fn() -> String + Send + Sync + '_> = makeReader();
@@ -835,7 +835,7 @@ async fn zr_main() {
     };
     let (message, dErr) = (match (d).wait().await { ::std::result::Result::Ok(__zr_value_22) => (Some(__zr_value_22), None), ::std::result::Result::Err(__zr_error_23) => (None, Some(__zr_error_23)) });
     if (dErr).is_some() {
-        crate::zr_rt::raise((*((dErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((dErr).unwrap());
     }
     println!("{}", (message).as_deref().unwrap());
     let source: crate::zr_rt::Task<i32> = {
@@ -849,7 +849,7 @@ async fn zr_main() {
     let mut callback: ::std::boxed::Box<dyn crate::zr_rt::LocalArrowMut<(), i32> + Send + Sync + '_> = (::std::boxed::Box::new(async move |(): ()| { {
         let (value, err) = (match (source).wait_copy().await { ::std::result::Result::Ok(__zr_value_25) => (Some(__zr_value_25), None), ::std::result::Result::Err(__zr_error_26) => (None, Some(__zr_error_26)) });
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
         count += (value).unwrap();
         return count;
@@ -864,7 +864,7 @@ async fn zr_main() {
     };
     let (result, eErr) = (match (e).wait_copy().await { ::std::result::Result::Ok(__zr_value_29) => (Some(__zr_value_29), None), ::std::result::Result::Err(__zr_error_30) => (None, Some(__zr_error_30)) });
     if (eErr).is_some() {
-        crate::zr_rt::raise((*((eErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((eErr).unwrap());
     }
     println!("{}", (result).unwrap());
 }

@@ -79,7 +79,7 @@ fn main() {
     let n: Option<i32> = Some(7);
     let m: Option<i32> = n;
     let a: Flag = Flag::On;
-    let b: Flag = (*(&a)).clone();
+    let b: Flag = (match &(a) { Flag::On => Flag::On, Flag::Off => Flag::Off });
     println!("{} {} {} {}", q.1, (m).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), a, b);
     ::std::mem::drop(b);
     println!("{}", a);

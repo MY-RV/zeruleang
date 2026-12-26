@@ -175,7 +175,7 @@ func (c *checker) stringCallResolved(e *syntax.Call, sel *syntax.Selector, x ir.
 				return bad
 			}
 			c.textMix(x.Type(), arr.Elem, a.ExprPos())
-			out.Args = append(out.Args, &ir.Clone{X: v})
+			out.Args = append(out.Args, v)
 			continue
 		}
 		var want ir.Type

@@ -607,7 +607,7 @@ async fn poner(c: &::zrrt::refs::Ref<Cola>, desde: usize, hasta: usize) {
             })
         }).err();
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
     }
 }
@@ -634,7 +634,7 @@ async fn sacar(c: &::zrrt::refs::Ref<Cola>, vistos: &::zrrt::refs::Ref<Vec<i32>>
             })
         } { ::std::result::Result::Ok(__zr_value_17) => (Some(__zr_value_17), None), ::std::result::Result::Err(__zr_error_18) => (None, Some(__zr_error_18)) });
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
         if !((n).as_ref().unwrap()).is_some() {
             return;
@@ -657,7 +657,7 @@ async fn sacar(c: &::zrrt::refs::Ref<Cola>, vistos: &::zrrt::refs::Ref<Vec<i32>>
             })
         }).err();
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
     }
 }
@@ -752,19 +752,19 @@ async fn zr_main() {
     };
     let mut err: Option<ZrError> = ((p0).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     err = ((p1).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     err = ((p2).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     err = ((p3).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     err = ('__zr_acquire_48: {
         let __zr_port_50 = &(c);
@@ -779,23 +779,23 @@ async fn zr_main() {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     err = ((s0).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     err = ((s1).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     err = ((s2).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     err = ((s3).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     err = ('__zr_acquire_53: {
         let __zr_port_55 = &(vistos);
@@ -815,7 +815,7 @@ async fn zr_main() {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 

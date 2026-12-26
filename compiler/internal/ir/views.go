@@ -36,7 +36,7 @@ func (b *ViewBlock) Type() Type { return b.X.Type() }
 
 // SignatureBorrow identifies the input a bodyless signature can borrow from.
 // Without a borrowed receiver, zero sources give an owned result and multiple
-// sources require a copy with a warning.
+// sources require an owned result at the implementation.
 func SignatureBorrow(receiver *Var, params []*Var) (borrow *BorrowResult, ambiguous bool) {
 	if receiver != nil && receiver.Mode != "*" {
 		return &BorrowResult{Sources: []int{-1}, Mixed: true}, false

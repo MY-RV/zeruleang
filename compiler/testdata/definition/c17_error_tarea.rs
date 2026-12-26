@@ -542,7 +542,7 @@ mod zr_rt {
 }
 
 fn leerEdad(s: &str) -> (i32, Option<ZrError>) {
-    if ((s).to_string() == ("42").to_string()) {
+    if (&(s)[..] == &("42")[..]) {
         return (42, None);
     }
     return (0, Some(ZrError::from(("edad inválida").to_string())));

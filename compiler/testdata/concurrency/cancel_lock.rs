@@ -797,7 +797,7 @@ async fn zr_main() {
         })
     }).err();
     if (libre).is_some() {
-        crate::zr_rt::raise((*((libre).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((libre).unwrap());
     }
     let otro: ::zrrt::cancel::CancelToken = ::zrrt::cancel::CancelToken::new();
     let listo: Option<ZrError> = ('__zr_acquire_20: {
@@ -821,7 +821,7 @@ async fn zr_main() {
         })
     }).err();
     if (listo).is_some() {
-        crate::zr_rt::raise((*((listo).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((listo).unwrap());
     }
     let espera: crate::zr_rt::Task<()> = crate::zr_rt::until((::std::boxed::Box::new(move || false) as ::std::boxed::Box<dyn Fn() -> bool + Send + Sync>), (None, Some(::zrrt::cancel::CancelToken::clone(&(c)))));
     let err: Option<ZrError> = ((espera).wait().await).err();

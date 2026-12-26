@@ -596,7 +596,7 @@ async fn sumar(r: &::zrrt::refs::Ref<i32>) {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 
@@ -613,7 +613,7 @@ async fn leer(r: &::zrrt::refs::Ref<i32>) -> i32 {
         })
     } { ::std::result::Result::Ok(__zr_value_10) => (Some(__zr_value_10), None), ::std::result::Result::Err(__zr_error_11) => (None, Some(__zr_error_11)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     return (n).unwrap();
 }
@@ -703,15 +703,15 @@ async fn zr_main() {
     };
     let err: Option<ZrError> = ((tarea).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     let fallo: Option<ZrError> = ((fibra).wait().await).err();
     if (fallo).is_some() {
-        crate::zr_rt::raise((*((fallo).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((fallo).unwrap());
     }
     let otro: Option<ZrError> = ((hilo).wait().await).err();
     if (otro).is_some() {
-        crate::zr_rt::raise((*((otro).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((otro).unwrap());
     }
     println!("{}", ::std::boxed::Box::pin(leer(&r)).await);
     let consultar: ::std::boxed::Box<dyn Fn(&::zrrt::refs::Ref<i32>) -> i32 + Send + Sync + '_> = (::std::boxed::Box::new(|__zr_arg_35: &::zrrt::refs::Ref<i32>| crate::zr_rt::execute((leer)(__zr_arg_35))) as ::std::boxed::Box<dyn Fn(&::zrrt::refs::Ref<i32>) -> i32 + Send + Sync>);

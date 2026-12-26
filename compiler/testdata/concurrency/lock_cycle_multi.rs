@@ -773,7 +773,7 @@ async fn cruzar(mia: &::zrrt::refs::WriteLock<i32>, otra: &::zrrt::refs::WriteLo
         })
     }).err();
     if (externo).is_some() {
-        crate::zr_rt::raise((*((externo).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((externo).unwrap());
     }
     return errores;
 }
@@ -795,7 +795,7 @@ async fn lenta(a: &::zrrt::refs::WriteLock<i32>, marca: &::zrrt::refs::IRef<::zr
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 
@@ -857,11 +857,11 @@ async fn zr_main() {
     };
     let (n, e1) = (match (uno).wait_copy().await { ::std::result::Result::Ok(__zr_value_32) => (Some(__zr_value_32), None), ::std::result::Result::Err(__zr_error_33) => (None, Some(__zr_error_33)) });
     if (e1).is_some() {
-        crate::zr_rt::raise((*((e1).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e1).unwrap());
     }
     let (m, e2) = (match (dos).wait_copy().await { ::std::result::Result::Ok(__zr_value_34) => (Some(__zr_value_34), None), ::std::result::Result::Err(__zr_error_35) => (None, Some(__zr_error_35)) });
     if (e2).is_some() {
-        crate::zr_rt::raise((*((e2).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e2).unwrap());
     }
     println!("{}", (n).unwrap() + (m).unwrap());
     '__zr_acquire_36: {
@@ -929,21 +929,21 @@ async fn zr_main() {
                     })
                 }).err();
                 if (err).is_some() {
-                    crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+                    crate::zr_rt::raise((err).unwrap());
                 }
             }
         })
     }).err();
     if (externo).is_some() {
-        crate::zr_rt::raise((*((externo).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((externo).unwrap());
     }
     let (_, e3) = (match (t).wait().await { ::std::result::Result::Ok(__zr_value_64) => ((), None), ::std::result::Result::Err(__zr_error_65) => ((), Some(__zr_error_65)) });
     if (e3).is_some() {
-        crate::zr_rt::raise((*((e3).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e3).unwrap());
     }
     let (_, e4) = (match (s).wait().await { ::std::result::Result::Ok(__zr_value_66) => ((), None), ::std::result::Result::Err(__zr_error_67) => ((), Some(__zr_error_67)) });
     if (e4).is_some() {
-        crate::zr_rt::raise((*((e4).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e4).unwrap());
     }
     '__zr_acquire_68: {
         let __zr_port_70 = &(d);

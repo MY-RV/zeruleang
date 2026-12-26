@@ -32,8 +32,6 @@ func (c *checker) optionText(x ir.Expr) optionTexts {
 		return c.st.optionTexts[v.Var]
 	case *ir.ViewValue:
 		return c.optionText(v.X)
-	case *ir.Transfer:
-		return c.optionText(v.X)
 	case *ir.Clone:
 		return c.optionText(v.X)
 	case *ir.Cond:

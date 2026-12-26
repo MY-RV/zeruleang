@@ -74,6 +74,12 @@ func (u *protocolUses) update(blocking map[*ir.Func]bool) bool {
 
 func (u *protocolUses) check(refs *variadicReferences, blocking map[*ir.Func]bool) {
 	for site := range u.synchronous {
+		if site.contract == "Clone" {
+			if ir.FuncWaits(site.method) {
+				refs.owners[site.module].errf(site.pos, "%s.[clone] puede esperar; clona el valor directamente antes de usarlo en otro tipo o en un genérico", site.method.Owner)
+			}
+			continue
+		}
 		if blocking[site.method] || ir.LazyCursorElem(site.method.Ret) != nil {
 			refs.owners[site.module].errf(site.pos, "%s exige un método síncrono en esta firma y %s puede esperar; usa el tipo concreto o una función genérica libre", site.contract, site.method.Name)
 		}

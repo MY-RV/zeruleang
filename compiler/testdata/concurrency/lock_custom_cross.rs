@@ -571,7 +571,7 @@ fn sumar(r: &::zrrt::refs::Ref<i32>, token: &::zrrt::refs::LockToken) {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 
@@ -599,7 +599,7 @@ fn mover(uno: &::zrrt::refs::Ref<i32>, dos: &::zrrt::refs::Ref<i32>) {
             })
         }).err();
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
     }
 }
@@ -624,7 +624,7 @@ async fn zr_main() {
     mover(&a, &b);
     let err: Option<ZrError> = ((tarea).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     let _: Option<ZrError> = ('__zr_acquire_19: {
         let __zr_port_22 = &(a);

@@ -3,17 +3,17 @@ takeWords(xs: *text[]): text { return "a" }
 both(xs: i32[], ys: *i32[]) { }
 main() {
   indexed := [1]
-  stdo.line(indexed[take(indexed)]) // WARNING: indexed se clona
+  stdo.line(indexed[take(clone indexed)])
   words := ["a"]
-  stdo.line(words[0] == takeWords(words)) // WARNING: words se clona
+  stdo.line(words[0] == takeWords(clone words))
   interpolated := [1]
-  stdo.line("{interpolated[0]} {take(interpolated)}") // WARNING: interpolated se clona
+  stdo.line("{interpolated[0]} {take(clone interpolated)}")
   args := [1]
-  both(args, args) // WARNING: args se clona
+  both(args, clone args)
   pushed := [1]
-  pushed.push(take(pushed)) // WARNING: pushed se clona
+  pushed.push(take(clone pushed))
   assigned := [1]
-  assigned[0] = take(assigned) // WARNING: assigned se clona
+  assigned[0] = take(clone assigned)
   added := [1]
-  added[0] += take(added) // WARNING: added se clona
+  added[0] += take(clone added)
 }

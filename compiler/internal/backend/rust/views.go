@@ -173,6 +173,8 @@ func (e *emitter) destructureValue(s *ir.Destructure, context ctx) string {
 		source = x.Func.ReturnBorrow
 	case *ir.GroupViews:
 		source = x.Result
+	case *ir.Clone:
+		// Todos los campos de la copia son propios.
 	case *ir.GroupValue:
 		fields := make([]*ir.BorrowResult, len(g.Types))
 		for i, field := range x.Elems {
@@ -372,6 +374,9 @@ func prependLifetimes(generic string, lifetimes []string) string {
 }
 
 func (e *emitter) localView(v *ir.Var, x ir.Expr) string {
+	if v.OptionalReadView {
+		return e.expr(x, natural)
+	}
 	if v.OptionalMutableView {
 		if _, absent := x.(*ir.Nil); absent {
 			return e.none

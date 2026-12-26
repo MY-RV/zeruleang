@@ -14,7 +14,7 @@ mixed({ a: i32 }, n: i32, args: { b: i32 }, content: text, { c: i32 }) {
 }
 struct Job { name: text, retries: i32 }
 Job:new({ name: text, retries: i32 = 4 }): Job {
-  return Job { name, retries } // WARNING: name se clona
+  return Job { name: clone name, retries }
 }
 one(): { a: i32 } { return ({ a: 7 }) }
 empty(): {} { return ({}) }

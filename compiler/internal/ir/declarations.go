@@ -86,6 +86,7 @@ func (g *Global) DeclModule() *Module { return g.Module }
 func (g *Global) Visibility() string  { return g.Vis }
 
 type Var struct {
+	OptionalReadView    bool // Option<&T> para una selección con ?.
 	OptionalMutableView bool // almacena un opcional de préstamos exclusivos
 
 	TargetArch      bool          // variable fija que guarda Asm:arch()
@@ -166,3 +167,8 @@ type GroupDecl struct {
 func (g *GroupDecl) DeclName() string    { return g.Name }
 func (g *GroupDecl) DeclModule() *Module { return g.Module }
 func (g *GroupDecl) Visibility() string  { return g.Vis }
+
+func BorrowedVariadic(v *Var) bool {
+	a, ok := v.Type.(*Array)
+	return ok && v.Variadic && v.VariadicMode != "*" && (v.VariadicGeneric || !IsCopy(a.Elem) || a.Elem.Kind() == KStruct)
+}

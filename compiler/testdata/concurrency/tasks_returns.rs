@@ -629,7 +629,7 @@ async fn outer() -> i32 {
                     };
                     let (joined, joinErr) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_3) => (Some(__zr_value_3), None), ::std::result::Result::Err(__zr_error_4) => (None, Some(__zr_error_4)) });
                     if (joinErr).is_some() {
-                        crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
+                        crate::zr_rt::raise((joinErr).unwrap());
                     }
                     return __zr_flow_0::Exit0((joined).unwrap());
                 }

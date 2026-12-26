@@ -50,7 +50,7 @@ fn zr_main() {
     let r: Point = copy(p.clone());
     q.inc();
     let before: i32 = p.x;
-    let got: i32 = (p).get();
+    let got: i32 = p.get();
     println!("{} {} {} {}", before, got, q.x, r.x);
     q.x = 9;
     println!("{}", q.x);

@@ -12,10 +12,6 @@ func (e *emitter) variadicElementType(t ir.Type, mode string) string {
 	}
 	return e.paramType(&ir.Var{Type: t, Mode: mode})
 }
-func (e *emitter) borrowedVariadic(v *ir.Var) bool {
-	a, ok := v.Type.(*ir.Array)
-	return ok && v.Variadic && v.VariadicMode != "*" && (v.VariadicGeneric || !ir.IsCopy(a.Elem) || a.Elem.Kind() == ir.KStruct)
-}
 func (e *emitter) variadicOwnedElement(code string, t ir.Type) string {
 	if t == ir.String {
 		return "(" + code + ").to_string()"
@@ -80,7 +76,7 @@ func (e *emitter) variadicArgs(x *ir.VariadicArgs) string {
 			continue
 		}
 		code := n
-		if ref, ok := v.(*ir.VarRef); ok && e.borrowedVariadic(ref.Var) {
+		if ref, ok := v.(*ir.VarRef); ok && ir.BorrowedVariadic(ref.Var) {
 			code = "*" + n
 		} else if x.Generic {
 			code = n
@@ -92,7 +88,7 @@ func (e *emitter) variadicArgs(x *ir.VariadicArgs) string {
 		iterator := "(" + e.expr(v, view) + ").iter()"
 		if x.Mode == "&" {
 			iterator = "(" + e.place(v) + ").iter_mut()"
-			if ref, ok := v.(*ir.VarRef); ok && e.borrowedVariadic(ref.Var) {
+			if ref, ok := v.(*ir.VarRef); ok && ir.BorrowedVariadic(ref.Var) {
 				code = "&mut **" + n
 			}
 		}

@@ -74,7 +74,7 @@ fn zr_main() {
         let mut alias = (count).as_deref_mut().unwrap();
         increment(alias);
     }
-    println!("{}", ((table).as_ref().and_then(|__zr_tmp_2| (__zr_tmp_2.count).clone())).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{}", ((table).as_ref().and_then(|__zr_tmp_2| __zr_tmp_2.count)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let mut missing: Option<Table> = None;
     row = (match (match (missing).as_mut() { Some(__zr_optional_12) => Some(__zr_optional_12.first()), None => None }) { Some(__zr_optional_13) => Some(__zr_optional_13.add(argument())), None => None });
     println!("{}", !((row).as_deref()).is_some());

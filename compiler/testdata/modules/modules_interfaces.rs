@@ -37,7 +37,7 @@ fn main() {
     }
     let h: Holder = Holder { value: make() };
     println!("{}", (match &(N::describe(::std::convert::AsRef::<dyn N>::as_ref(&(h.value)))) { Ok(__zr_view_6) => *__zr_view_6, Err(__zr_owned_7) => &**__zr_owned_7 }));
-    println!("{}", name(&(crate::models::__zr_union_1::Case0((*(&i)).clone()))));
+    println!("{}", name(&(crate::models::__zr_union_1::Case0(i))));
     let r: ::std::boxed::Box<dyn R> = ::std::boxed::Box::new(I { name: String::from("ready") });
     println!("{}", R::ready(::std::convert::AsRef::<dyn R>::as_ref(&r)));
     println!("{}", run());

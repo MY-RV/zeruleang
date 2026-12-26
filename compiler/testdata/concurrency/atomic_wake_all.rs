@@ -586,10 +586,10 @@ async fn zr_main() {
     let (x, e) = (match (uno).wait_copy().await { ::std::result::Result::Ok(__zr_value_7) => (Some(__zr_value_7), None), ::std::result::Result::Err(__zr_error_8) => (None, Some(__zr_error_8)) });
     let (y, f) = (match (dos).wait_copy().await { ::std::result::Result::Ok(__zr_value_9) => (Some(__zr_value_9), None), ::std::result::Result::Err(__zr_error_10) => (None, Some(__zr_error_10)) });
     if (e).is_some() {
-        crate::zr_rt::raise((*((e).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e).unwrap());
     }
     if (f).is_some() {
-        crate::zr_rt::raise((*((f).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((f).unwrap());
     }
     println!("{}", (x).unwrap() + (y).unwrap());
 }

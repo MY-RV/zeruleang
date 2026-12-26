@@ -1,0 +1,10 @@
+dormir(nombre: *text, ms: u64): text { return nombre }
+vista(nombre: text): text => nombre
+main() {
+  lenta := async dormir("lenta", 300)
+  r, _ := lenta.wait()
+  stdo.line(r)
+  copia := async { return clone vista("copia") }
+  s, _ := copia.wait()
+  stdo.line(s)
+}

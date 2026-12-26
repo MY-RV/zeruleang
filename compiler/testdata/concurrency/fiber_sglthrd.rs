@@ -705,7 +705,7 @@ async fn zr_main() {
     crate::zr_rt::execute((turno).wait_while_eq_async(false, ::std::sync::atomic::Ordering::SeqCst));
     let (datos, e) = (match (crate::zr_rt::local_all(vec![a, b], ::std::option::Option::take)).wait().await { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
     if (e).is_some() {
-        crate::zr_rt::raise((*((e).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((e).unwrap());
     }
     println!("{}", ((datos).as_ref().unwrap())[(0) as usize].n + ((datos).as_ref().unwrap())[(1) as usize].n);
     let (primero, errorCarrera) = (match (crate::zr_rt::local_race(vec![{
@@ -722,7 +722,7 @@ async fn zr_main() {
         })
     }], ::std::option::Option::take)).wait().await { ::std::result::Result::Ok(__zr_value_10) => (Some(__zr_value_10), None), ::std::result::Result::Err(__zr_error_11) => (None, Some(__zr_error_11)) });
     if (errorCarrera).is_some() {
-        crate::zr_rt::raise((*((errorCarrera).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((errorCarrera).unwrap());
     }
     println!("{}", (primero).as_ref().unwrap().n);
     let mala: crate::zr_rt::Task<Dato> = {
@@ -740,7 +740,7 @@ async fn zr_main() {
         })
     }], ::std::option::Option::take)).wait().await { ::std::result::Result::Ok(__zr_value_14) => (Some(__zr_value_14), None), ::std::result::Result::Err(__zr_error_15) => (None, Some(__zr_error_15)) });
     if (errorAlguna).is_some() {
-        crate::zr_rt::raise((*((errorAlguna).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((errorAlguna).unwrap());
     }
     println!("{}", (bueno).as_ref().unwrap().n);
     let (resultados, errorTodos) = (match (crate::zr_rt::local_allSettled(vec![{
@@ -751,12 +751,12 @@ async fn zr_main() {
         })
     }], ::std::option::Option::take)).wait().await { ::std::result::Result::Ok(__zr_value_17) => (Some(__zr_value_17), None), ::std::result::Result::Err(__zr_error_18) => (None, Some(__zr_error_18)) });
     if (errorTodos).is_some() {
-        crate::zr_rt::raise((*((errorTodos).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((errorTodos).unwrap());
     }
     for resultado in ((resultados).as_ref().unwrap()).iter() {
         let (valor, errorValor) = (match (*resultado).clone() { ::std::result::Result::Ok(__zr_value_19) => (Some(__zr_value_19), None), ::std::result::Result::Err(__zr_error_20) => (None, Some(__zr_error_20)) });
         if (errorValor).is_some() {
-            crate::zr_rt::raise((*((errorValor).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((errorValor).unwrap());
         }
         println!("{}", (valor).as_ref().unwrap().n);
     }
@@ -773,7 +773,7 @@ async fn zr_main() {
                 };
                 let (n, err) = (match (hija).wait_copy().await { ::std::result::Result::Ok(__zr_value_23) => (Some(__zr_value_23), None), ::std::result::Result::Err(__zr_error_24) => (None, Some(__zr_error_24)) });
                 if (err).is_some() {
-                    crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+                    crate::zr_rt::raise((err).unwrap());
                 }
                 break '__zr_blk_21 propio.n + (n).unwrap();
             }
@@ -781,7 +781,7 @@ async fn zr_main() {
     };
     let (total, eh) = (match (hilo).wait_copy().await { ::std::result::Result::Ok(__zr_value_25) => (Some(__zr_value_25), None), ::std::result::Result::Err(__zr_error_26) => (None, Some(__zr_error_26)) });
     if (eh).is_some() {
-        crate::zr_rt::raise((*((eh).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((eh).unwrap());
     }
     println!("{}", (total).unwrap());
 }

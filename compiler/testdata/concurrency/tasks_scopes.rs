@@ -598,7 +598,7 @@ impl Caja {
     async fn read(&self, t: crate::zr_rt::Task<i32>) -> i32 {
         let (received, err) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_0) => (Some(__zr_value_0), None), ::std::result::Result::Err(__zr_error_1) => (None, Some(__zr_error_1)) });
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
         return self.value + (received).unwrap();
     }
@@ -607,7 +607,7 @@ impl Caja {
 async fn get<T: ::std::clone::Clone + 'static + Send + Sync>(t: crate::zr_rt::Task<T>) -> T {
     let (joined, joinErr) = (match (t).wait().await { ::std::result::Result::Ok(__zr_value_2) => (Some(__zr_value_2), None), ::std::result::Result::Err(__zr_error_3) => (None, Some(__zr_error_3)) });
     if (joinErr).is_some() {
-        crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((joinErr).unwrap());
     }
     return (joined).unwrap();
 }
@@ -680,7 +680,7 @@ async fn zr_main() {
                 };
                 let (joined, joinErr) = (match (inner).wait().await { ::std::result::Result::Ok(__zr_value_15) => (Some(__zr_value_15), None), ::std::result::Result::Err(__zr_error_16) => (None, Some(__zr_error_16)) });
                 if (joinErr).is_some() {
-                    crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
+                    crate::zr_rt::raise((joinErr).unwrap());
                 }
                 break '__zr_blk_12 (joined).unwrap();
             }
@@ -711,7 +711,7 @@ async fn zr_main() {
                     };
                     let (joined, joinErr) = (match (child).wait_copy().await { ::std::result::Result::Ok(__zr_value_25) => (Some(__zr_value_25), None), ::std::result::Result::Err(__zr_error_26) => (None, Some(__zr_error_26)) });
                     if (joinErr).is_some() {
-                        crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
+                        crate::zr_rt::raise((joinErr).unwrap());
                     }
                     break '__zr_blk_23 (joined).unwrap();
                 }
@@ -731,7 +731,7 @@ async fn zr_main() {
                         };
                         let (joined, joinErr) = (match (fallback).wait_copy().await { ::std::result::Result::Ok(__zr_value_30) => (Some(__zr_value_30), None), ::std::result::Result::Err(__zr_error_31) => (None, Some(__zr_error_31)) });
                         if (joinErr).is_some() {
-                            crate::zr_rt::raise((*((joinErr).as_ref().unwrap())).clone());
+                            crate::zr_rt::raise((joinErr).unwrap());
                         }
                         break '__zr_blk_23 (joined).unwrap();
                     }

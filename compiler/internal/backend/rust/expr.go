@@ -359,7 +359,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.iteratorValue(x, c)
 	case *ir.Raise:
 		if ir.IsError(x.X.Type()) {
-			return "crate::" + e.runtime + "::raise(" + e.copyExpr(x.X) + ")"
+			return "crate::" + e.runtime + "::raise(" + e.expr(x.X, owned) + ")"
 		}
 		return "crate::" + e.runtime + "::fail(&(" + e.expr(x.X, natural) + ").to_string())"
 	case *ir.Checked:
@@ -397,6 +397,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.EnumValues:
 		code := e.declarationName(x.Enum) + "::" + e.helpers(x.Enum).values + "()"
 		if c == owned {
+			if !ir.IsCopy(x.Enum) {
+				return code + ".iter().map(|v| " + e.enumCaseCopy("v", x.Enum) + ").collect::<::std::vec::Vec<_>>()"
+			}
 			return code + ".to_vec()"
 		}
 		return code
@@ -468,7 +471,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		if code, ok := e.enumTablePlace(x); ok {
 			return e.enumTableRead(code, x.Type(), c)
 		}
-		if v, ok := x.X.(*ir.VarRef); ok && e.borrowedVariadic(v.Var) {
+		if v, ok := x.X.(*ir.VarRef); ok && ir.BorrowedVariadic(v.Var) {
 			code := e.varName(v.Var) + "[(" + e.expr(x.At, natural) + ") as usize]"
 			if c == owned {
 				return e.variadicOwnedElement(code, x.Type())
@@ -533,6 +536,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.valueAdapt(e.textBuild(code, x.Type()), x.Type(), c)
 	case *ir.VarRef:
+		if x.Var.OptionalReadView {
+			return e.varName(x.Var)
+		}
 		if x.Var.OptionalMutableView {
 			return e.optionalLoanValue(x, c)
 		}
@@ -550,7 +556,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return code
 		}
 		if x.Var.Variadic {
-			if c == owned && e.borrowedVariadic(x.Var) {
+			if c == owned && ir.BorrowedVariadic(x.Var) {
 				return e.variadicOwned(x.Var)
 			}
 			if c == owned {
@@ -720,6 +726,13 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.structLiteral(x.Struct, strings.Join(fields, ", "))
 	case *ir.Coalesce:
+		if x.Borrowed {
+			code := "(" + e.expr(x.X, natural) + ").unwrap_or(" + e.expr(x.Y, view) + ")"
+			if c == owned {
+				return code + ".to_owned()"
+			}
+			return code
+		}
 		if _, nilLeft := x.X.(*ir.Nil); nilLeft {
 			return e.expr(x.Y, c)
 		}
@@ -1010,6 +1023,9 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 				return e.valueAdapt(code, x.T, c)
 			}
 			if x.Op == "==" || x.Op == "!=" {
+				if x.X.Type() == ir.String && x.Y.Type() == ir.String {
+					return "(&(" + e.textView(x.X) + ")[..] " + x.Op + " &(" + e.textView(x.Y) + ")[..])"
+				}
 				return "(" + e.text8(x.X) + " " + x.Op + " " + e.text8(x.Y) + ")"
 			}
 		}
@@ -1055,12 +1071,22 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			return "&(" + code + ")"
 		}
 		return code
-	case *ir.Transfer:
-		if x.Clone {
-			return e.expr(&ir.Clone{X: x.X}, c)
-		}
-		return e.expr(x.X, c)
 	case *ir.Clone:
+		if call, ok := x.X.(*ir.OptionalCall); ok && call.Borrowed && !call.ReadView {
+			return e.optionalCall(call, c)
+		}
+		if x.CaseOnly {
+			return e.valueAdapt(e.enumCaseCopy(e.expr(x.X, natural), x.Type().(*ir.Enum)), x.Type(), c)
+		}
+		if ref, ok := x.X.(*ir.VarRef); ok && ir.BorrowedVariadic(ref.Var) {
+			return arrayAdapt(e.variadicOwned(ref.Var), c)
+		}
+		if ir.OptionalReadLoan(x.X) {
+			if x.Type().(*ir.Optional).Elem == ir.String {
+				return e.valueAdapt("("+e.expr(x.X, natural)+").map(|s| s.to_owned())", x.Type(), c)
+			}
+			return e.valueAdapt("("+e.expr(x.X, natural)+").cloned()", x.Type(), c)
+		}
 		if ir.OptionalMutableLoan(x.X) {
 			return e.valueAdapt(e.optionalLoanValue(x.X, owned), x.Type(), c)
 		}
@@ -1122,6 +1148,12 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 			if ir.IsCopy(x.Type()) {
 				return e.expr(x.X, c)
 			}
+			// Incluso una expresión temporal puede contener un [clone] observable.
+			if ir.ContainsCloned(x.Type(), func(t ir.Type) bool {
+				return ir.CloneProtocol(t) != nil || t.Kind() == ir.KTypeParam
+			}) {
+				return e.valueAdapt("("+e.expr(x.X, natural)+").clone()", x.Type(), c)
+			}
 			code := e.copyExpr(x.X)
 			if c == view {
 				return "&(" + code + ")"
@@ -1153,10 +1185,10 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		}
 		return e.none
 	case *ir.Some:
-		payload := e.expr(x.X, owned)
-		if c == view && !ir.IsCopy(x.Type()) {
-			payload = e.copyExpr(x.X)
+		if u, ok := x.X.(*ir.Unwrap); c == view && ok && u.X.Type() == x.Type() {
+			return e.expr(u.X, view)
 		}
+		payload := e.expr(x.X, owned)
 		code := e.some + "(" + payload + ")"
 		if c == view && !ir.IsCopy(x.Type()) {
 			return "&" + code
@@ -1174,6 +1206,13 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.HasValue:
 		return "(" + e.expr(x.X, natural) + ").is_some()"
 	case *ir.Unwrap:
+		if ir.OptionalReadLoan(x.X) {
+			value := "(" + e.expr(x.X, natural) + ").unwrap()"
+			if c == owned {
+				return e.ownView(value, x.Type())
+			}
+			return value
+		}
 		if ir.OptionalMutableLoan(x.X) {
 			return e.optionalLoanUnwrap(x, c)
 		}
@@ -1194,11 +1233,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 	case *ir.TupleValue:
 		var elems []string
 		for _, elem := range x.Elems {
-			if c == view {
-				elems = append(elems, e.copyExpr(elem))
-			} else {
-				elems = append(elems, e.expr(elem, owned))
-			}
+			elems = append(elems, e.expr(elem, owned))
 		}
 		code := "(" + strings.Join(elems, ", ") + ")"
 		if c == view && !ir.IsCopy(x.Type()) {

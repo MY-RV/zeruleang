@@ -3,7 +3,7 @@ llave(k: IRef<i32>): IRef<i32> => k
 prestar(t: Async<text>): Async<text> => t
 palabra(): text => "hola"
 ambigua(f: (a: IRef<i32>, b: IRef<i32>) => IRef<i32>, a: IRef<i32>, b: IRef<i32>): IRef<i32> {
-  return f(a, b) // WARNING: la firma no identifica un único préstamo
+  return f(a, b)
 }
 numero(): i32 => 8
 main() {
@@ -14,15 +14,16 @@ main() {
   original := async palabra()
   texto, _ := prestar(original).wait()
   stdo.line(texto)
-  recibo := fachada(async numero()) // WARNING: el resultado sobrevive a su origen
+  origen := async numero()
+  recibo := fachada(origen)
   otro, _ := recibo.wait()
   stdo.line(otro)
   k := iref 3
   alias := llave(k)
   stdo.line(alias === k)
   otra := iref 4
-  elegida := ambigua((a, b) => b, k, otra)
+  elegida := ambigua((a, b) => clone b, k, otra)
   stdo.line("{elegida == otra} {elegida === otra}")
-  copia := llave(iref 9) // WARNING: el resultado sobrevive a su origen
+  copia := clone llave(iref 9)
   stdo.line(copia.v == 9)
 }

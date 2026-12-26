@@ -695,7 +695,7 @@ async fn zr_main() {
     };
     let (av, ae) = (match (a).wait_copy().await { ::std::result::Result::Ok(__zr_value_16) => (Some(__zr_value_16), None), ::std::result::Result::Err(__zr_error_17) => (None, Some(__zr_error_17)) });
     if (ae).is_some() {
-        crate::zr_rt::raise((*((ae).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((ae).unwrap());
     }
     println!("{}", (av).unwrap());
     let nested: Local = Local { n: 2 };
@@ -711,7 +711,7 @@ async fn zr_main() {
     };
     let (bv, be) = (match (b).wait_copy().await { ::std::result::Result::Ok(__zr_value_20) => (Some(__zr_value_20), None), ::std::result::Result::Err(__zr_error_21) => (None, Some(__zr_error_21)) });
     if (be).is_some() {
-        crate::zr_rt::raise((*((be).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((be).unwrap());
     }
     println!("{}", (bv).unwrap());
     let mut cleared: Vec<::std::boxed::Box<dyn Readable>> = vec![::std::boxed::Box::new(Local { n: 4 })];
@@ -726,7 +726,7 @@ async fn zr_main() {
     };
     let (cv, ce) = (match (c).wait_copy().await { ::std::result::Result::Ok(__zr_value_25) => (Some(__zr_value_25), None), ::std::result::Result::Err(__zr_error_26) => (None, Some(__zr_error_26)) });
     if (ce).is_some() {
-        crate::zr_rt::raise((*((ce).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((ce).unwrap());
     }
     println!("{}", (cv).unwrap());
     let mut popped: Vec<::std::boxed::Box<dyn Readable>> = vec![::std::boxed::Box::new(Local { n: 5 })];
@@ -741,7 +741,7 @@ async fn zr_main() {
     };
     let (dv, de) = (match (d).wait_copy().await { ::std::result::Result::Ok(__zr_value_30) => (Some(__zr_value_30), None), ::std::result::Result::Err(__zr_error_31) => (None, Some(__zr_error_31)) });
     if (de).is_some() {
-        crate::zr_rt::raise((*((de).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((de).unwrap());
     }
     println!("{}", (dv).unwrap());
 }

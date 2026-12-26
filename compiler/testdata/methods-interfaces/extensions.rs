@@ -27,7 +27,7 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let x: Item = Item { n: 5 };
-    println!("{}", crate::ops_ext::ZrExtensionShout::shout(&(("hola").to_string())));
+    println!("{}", crate::ops_ext::ZrExtensionShout::shout(&(String::from("hola"))));
     let n: i32 = 8;
     println!("{}", crate::ops_ext::ZrExtensionClamp::clamp(&(n), 2, 9));
     println!("{}", crate::ops_ext::ZrExtensionDescribe::describe(&(x)));

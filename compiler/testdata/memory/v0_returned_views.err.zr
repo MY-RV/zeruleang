@@ -2,19 +2,19 @@ type R = { s: text }
 
 fromLocal(): R {
   a := "x"
-  return ({ s: a[..] }) // WARNING: se clona porque el dueño deja de vivir
+  return ({ s: a[..] }) // ERROR: Escribe clone
 }
 
 fromLocalSpace(): R {
   a := "x"
   local := ({ s: a[..] })
-  return local // WARNING: se clona porque el dueño deja de vivir
+  return local // ERROR: Escribe clone
 }
 
 viaBlock(): R {
   return #result {
     a := "x"
-    return#result ({ s: a[..] }) // WARNING: se clona porque el dueño deja de vivir
+    return#result ({ s: a[..] }) // ERROR: Escribe clone
   }
 }
 
@@ -36,7 +36,7 @@ main() {
   { s } := view(a)
   a.push("!") // ERROR: a tiene una vista prestada activa
   stdo.line(s)
-  temp := head(a + "!") // WARNING: se clona porque el resultado sobrevive a su origen
+  temp := head(a + "!") // ERROR: Escribe clone
   stdo.line(temp)
   callback := head
 }

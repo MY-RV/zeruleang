@@ -2,20 +2,20 @@ struct TextBox { value: text }
 struct Numbers { values: i32[] }
 head(value: text): text { return value[..2] }
 owner(a: text, b: text): text { return clone a[..2] }
-store(value: text): TextBox { return TextBox { value: value } } // WARNING: se clona
+store(value: text): TextBox { return TextBox { value: clone value } }
 main() {
   content := "hello"
   view := content[..2]
-  box := TextBox { value: view } // WARNING: se clona
+  box := TextBox { value: clone view }
   stdo.line(box.value)
-  box.value = head(content) // WARNING: se clona
+  box.value = clone head(content)
   stdo.line(box.value)
   literal := TextBox { value: "literal" }
   stdo.line(literal.value)
   stdo.line(store(content).value)
   values := [1, 2, 3]
   slice := values[..2]
-  numbers := Numbers { values: slice } // WARNING: se clona
+  numbers := Numbers { values: clone slice }
   stdo.line(numbers.values.len())
   stdo.line(owner(content, "other"))
 }

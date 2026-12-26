@@ -215,7 +215,7 @@ fn converted<T: ::std::clone::Clone + 'static + crate::__zr_text::Utf>(s: &T) ->
 }
 
 fn optionalText<T: ::std::clone::Clone + 'static + crate::__zr_text::Utf>(s: &T) {
-    let present: Option<T> = Some(<T as crate::__zr_text::Utf>::from_text(&crate::__zr_text::Source::text(s)));
+    let present: Option<T> = Some((s).clone());
     let absent: Option<T> = None;
     println!("{} {}", (present).as_ref().map(|v| crate::__zr_text::Source::text(v)).unwrap_or_else(|| String::from("nil")), (absent).as_ref().map(|v| crate::__zr_text::Source::text(v)).unwrap_or_else(|| String::from("nil")));
 }

@@ -222,9 +222,9 @@ func (e *emitter) textMutation(x *ir.StringCall, c ctx) string {
 	var args []string
 	for _, a := range x.Args {
 		n := e.temp()
-		if cl, ok := a.(*ir.Clone); ok && cl.X.Type().Kind() == ir.KArray {
-			elem := cl.X.Type().(*ir.Array).Elem
-			input := e.expr(cl.X, view)
+		if a.Type().Kind() == ir.KArray {
+			elem := a.Type().(*ir.Array).Elem
+			input := e.expr(a, view)
 			decode := "v.to_string()"
 			if elem != ir.String {
 				decode = e.textSourceMethod("text") + "(v)"

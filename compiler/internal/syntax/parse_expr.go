@@ -140,7 +140,9 @@ func (ps *parser) unary() Expr {
 }
 
 func (ps *parser) postfix(x Expr) Expr {
+	start := x.ExprPos()
 	for {
+		ps.recordSpan(x, start)
 		t := ps.tok()
 		if t.Kind == NEWLINE {
 			i := 1
@@ -534,7 +536,7 @@ func (ps *parser) stringParts(t Token) []StrPart {
 		if strings.TrimSpace(t.Text[span.open+1:span.close]) == "" {
 			*ps.errs = append(*ps.errs, Error{Pos: span.pos, Msg: "interpolación vacía {}"})
 		} else {
-			sub := &parser{toks: span.tokens, errs: ps.errs, structNames: ps.structNames, stringsByPos: ps.stringsByPos}
+			sub := &parser{spans: ps.spans, toks: span.tokens, errs: ps.errs, structNames: ps.structNames, stringsByPos: ps.stringsByPos}
 			if e := sub.interpolatedExpr(); e != nil {
 				parts = append(parts, StrPart{Expr: e})
 			}
@@ -615,8 +617,8 @@ func (ps *parser) methodName() (string, bool) {
 	if t.Kind == LBRACK {
 		ps.expect(RBRACK)
 		name = "[]"
-	} else if t.Kind == LOCK {
-		name = "lock"
+	} else if t.Kind == LOCK || t.Kind == CLONE {
+		name = t.Text
 	} else if t.Kind != IDENT && precOf(t.Kind) == 0 && t.Kind != NOT {
 		ps.fail(t.Pos, "protocolo desconocido; usa [text], [iterator] o un operador")
 	}

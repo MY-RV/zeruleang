@@ -86,7 +86,7 @@ fn cargar(ruta: &str) -> i32 {
     }
     match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_1<(), i32> {
         __zr_flow_1::Value({
-            if ((ruta).to_string() == ("").to_string()) {
+            if (&(ruta)[..] == &("")[..]) {
                 crate::zr_rt::fail(&("falta la ruta").to_string());
             }
             return __zr_flow_1::Exit0(contarLineas(ruta));
@@ -139,7 +139,7 @@ fn zr_main() {
                 let mut e = crate::zr_rt::caught_error(__zr_tmp_11);
                 '__zr_blk_9: {
                     registrar(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e));
-                    crate::zr_rt::raise((*(&e)).clone());
+                    crate::zr_rt::raise(e);
                 }
             },
         }

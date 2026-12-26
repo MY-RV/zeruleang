@@ -1,7 +1,7 @@
 items(): Yield<i32> { yield 1 }
 take<T>(x: *T) {}
 twice<T>(x: *T) {
-  take(x) // WARNING: x se clona
+  take(x) // ERROR: Escribe clone x
   take(x) // ERROR: Yield no se puede clonar
 }
 duplicate<T>(x: *T): T => clone x // ERROR: Yield no se puede clonar

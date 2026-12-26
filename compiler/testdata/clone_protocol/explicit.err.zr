@@ -1,0 +1,48 @@
+struct Ficha { nombre: text }
+guardar(s: *text) {}
+ver(a: text): text => a[..]
+Ficha.copia(): Ficha {
+  return Ficha {
+    nombre: this.nombre // ERROR: clone this.nombre
+  }
+}
+registrar(a: text): Ficha {
+  return Ficha {
+    nombre: ver(a) // ERROR: clone ver(a)
+  }
+}
+viaLocal(): text {
+  origen := "hola"
+  return ver(origen) // ERROR: clone ver(origen)
+}
+aplicar(f: (a: text, b: text) => text) { stdo.line(f("a", "b")) }
+interface Elegir { elegir(otro: text): text }
+Ficha.elegir(otro: text): text => otro // ERROR: clone otro
+usar(e: Elegir) { stdo.line(e.elegir("b")) }
+palabras(xs: text[]) {}
+lista(...xs: text[]) {
+  palabras(xs) // ERROR: clone xs
+}
+arreglo(a: text): text[] {
+  return [ver(a)] // ERROR: clone ver(a)
+}
+guardarFicha(f: *text?) {}
+main() {
+  aplicar((a, b) => a) // ERROR: clone a
+  usar(Ficha { nombre: "a" })
+  x := "texto"
+  guardar(
+    x // ERROR: clone x
+  )
+  stdo.line(x)
+  f: Ficha? = Ficha { nombre: "hola" }
+  guardarFicha(f?.nombre) // ERROR: clone f?.nombre
+  s := "hola"
+  { defer { tomado := s; stdo.line(tomado) } } // ERROR: clone s // WARNING: solo renombra s
+  stdo.line(s)
+  xs := ["a"]
+  xs.push(...xs) // ERROR: clone xs
+  ys := ["b"]
+  xs.push(...ys) // ERROR: clone ys
+  stdo.line(ys)
+}

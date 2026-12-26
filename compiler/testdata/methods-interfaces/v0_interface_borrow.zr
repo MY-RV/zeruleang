@@ -8,7 +8,7 @@ interface Label {
 struct Entry { title: text }
 Entry.parts(): Parts => ({ title: title[..], size: title.len() })
 Entry.first(): text => title[..]
-Entry.pick(other: text): text => other[..] // WARNING: el resultado de pick se clona
+Entry.pick(other: text): text => clone other[..]
 
 show(item: Label, other: text) {
   parts := item.parts()

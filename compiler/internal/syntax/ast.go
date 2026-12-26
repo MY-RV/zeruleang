@@ -23,6 +23,8 @@ type GlobalDecl struct {
 
 // File es un archivo .zr.
 type File struct {
+	source         string
+	spans          map[Pos]expressionSpan
 	Package        string // Identidad del paquete asignada por el driver.
 	Constants      []*ConstDecl
 	Globals        []*GlobalDecl

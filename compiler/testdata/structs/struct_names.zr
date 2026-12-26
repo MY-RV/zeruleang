@@ -1,7 +1,7 @@
 struct type { switch: text; self: i32 }
 type:new(): type { return type { switch: "ok", self: 1 } }
 &type.loop() { this.self += 1 }
-type.switch(): text { return this.switch } // WARNING: this.switch se clona
+type.switch(): text { return clone this.switch }
 struct String { value: text }
 main() {
   t := type:new()

@@ -67,6 +67,10 @@ func (groups callbackGroups) propagate() bool {
 	return changed
 }
 
+func futureCopy(t Type) bool {
+	return IsCopy(t) || IsHandleType(t) || t == CancelToken || t.Kind() == KAsync
+}
+
 // A normal closure can return a Send-erased future when every capture can be
 // copied into that future. Borrowed mutable captures and callback parameters
 // need the lending AsyncFn representation instead.
@@ -75,7 +79,7 @@ func callbackInputsCanSend(t *Function) bool {
 		return false
 	}
 	for _, param := range t.Params {
-		if param.Variadic || param.Mode == "&" || param.Mode != "*" && !IsCloneable(param.Type) {
+		if param.Variadic || param.Mode == "&" || param.Mode != "*" && !futureCopy(param.Type) {
 			return false
 		}
 	}
@@ -87,7 +91,7 @@ func callbackCanSend(a *Arrow) bool {
 		return false
 	}
 	for _, capture := range a.Captures {
-		if capture.Mode == "&" || !IsCloneable(capture.Value.Type()) {
+		if capture.Mode == "&" || !futureCopy(capture.Value.Type()) {
 			return false
 		}
 	}
@@ -151,8 +155,6 @@ func callbackFlows(p *Program) callbackGroups {
 					// The Clone adapter uses the synchronous callable ABI. A
 					// suspending body drives its future through the usual bridge.
 					fixed[x] = true
-					bind(x, x.X)
-				case *Transfer:
 					bind(x, x.X)
 				case *Cond:
 					bind(x, x.A)
@@ -305,8 +307,6 @@ func AwaitableValue(x Expr) bool {
 		return x.Var.Awaitable
 	case *FieldRef:
 		return x.Field.Awaitable
-	case *Transfer:
-		return AwaitableValue(x.X)
 	case *Cond:
 		return AwaitableValue(x.A) || AwaitableValue(x.B)
 	case *Call:

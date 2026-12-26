@@ -99,8 +99,8 @@ impl A {
 }
 
 impl B {
-    fn greet<'zr, __zr_tmp_12: Named + ?Sized>(&self, other: &'zr __zr_tmp_12) -> ::std::result::Result<&'zr str, String> {
-        return Named::name(other);
+    fn greet<__zr_tmp_12: Named + ?Sized>(&self, other: &__zr_tmp_12) -> String {
+        return (match Named::name(other) { Ok(__zr_view_13) => (__zr_view_13).to_owned(), Err(__zr_owned_14) => __zr_owned_14 });
     }
 }
 
@@ -128,7 +128,7 @@ impl Greet for B {
     fn __zr_tmp_6(&self) -> ::std::boxed::Box<dyn Greet> { ::std::boxed::Box::new(::std::clone::Clone::clone(self)) }
     fn __zr_tmp_7(&self) -> &dyn Greet { self }
     fn __zr_tmp_8(&mut self) -> &mut dyn Greet { self }
-    fn greet<'zr>(&'zr self, other: &dyn Named) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err((match B::greet(self, other) { Ok(__zr_view_13) => (__zr_view_13).to_owned(), Err(__zr_owned_14) => __zr_owned_14 })) }
+    fn greet<'zr>(&'zr self, other: &dyn Named) -> ::std::result::Result<&'zr str, String> { ::std::result::Result::Err(B::greet(self, other)) }
 }
 
 impl MaybeCopy for Number {

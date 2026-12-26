@@ -642,14 +642,14 @@ async fn zr_main() {
                 let mut e = crate::zr_rt::caught_error(__zr_tmp_17);
                 ::std::result::Result::<_, ZrError>::Ok({
                     '__zr_blk_11: {
-                        crate::zr_rt::raise((*(&e)).clone());
+                        crate::zr_rt::raise(e);
                     }
                 })
             },
         }
     }).err();
     if (externo).is_some() {
-        crate::zr_rt::raise((*((externo).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((externo).unwrap());
     }
     '__zr_acquire_18: {
         let __zr_port_20 = &(c);
@@ -682,7 +682,7 @@ async fn zr_main() {
     };
     let (fallo, err) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_29) => (Some(__zr_value_29), None), ::std::result::Result::Err(__zr_error_30) => (None, Some(__zr_error_30)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     println!("{}", (fallo).unwrap());
     '__zr_acquire_31: {

@@ -1,0 +1,6 @@
+keep(value: *text) { stdo.line(value) }
+main() {
+  value := "owned"
+  keep(value) // ERROR: Escribe clone value
+  stdo.line(value)
+}

@@ -604,7 +604,7 @@ async fn mover(b: &::zrrt::refs::WriteLock<Banco>, n: i64) {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 

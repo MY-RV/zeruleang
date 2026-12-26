@@ -21,7 +21,7 @@ main() {
   numeros[0] = total
   punto.x += numeros[0]
   stdo.line(punto.x)
-  anterior := etiqueta
+  anterior := clone etiqueta
   etiqueta = "fin"
   stdo.line("{anterior} {etiqueta}")
 }

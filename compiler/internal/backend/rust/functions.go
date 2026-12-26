@@ -183,7 +183,7 @@ func (e *emitter) structAttributes(st *ir.Struct, derive string) {
 	if st.Attrs.LayoutC {
 		e.line("#[repr(C)]")
 	}
-	if ir.IsCloneable(st) && !pointerFields(st) {
+	if ir.CloneProtocol(st) == nil && ir.SyncClone(st) && !pointerFields(st) {
 		e.line("#[derive(%s)]", derive)
 	}
 }
@@ -211,7 +211,7 @@ func (e *emitter) declarations(structs []*ir.Struct, enums []*ir.Enum, funcs []*
 		}
 		e.structAttributes(st, derive)
 		e.structDeclaration(st)
-		if pointerFields(st) && ir.IsCloneable(st) {
+		if pointerFields(st) && ir.CloneProtocol(st) == nil && ir.SyncClone(st) {
 			e.pointerStructClone(st)
 		}
 		if name := e.cbridge.records[st]; name != "" {

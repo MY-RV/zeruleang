@@ -12,8 +12,8 @@ main() {
   {
     defer f.show(label)
     defer read(f)
-    defer take(f)
-    defer f.finish()
+    defer take(clone f)
+    defer (clone f).finish()
     defer edit(f)
     defer f.rename(label)
     label = "after"

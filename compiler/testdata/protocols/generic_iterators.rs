@@ -122,7 +122,7 @@ impl<'a, T: ::std::clone::Clone + 'static> ::std::iter::IntoIterator for &'a Ite
 }
 
 fn show<T: ::std::clone::Clone + 'static + ::std::fmt::Display, I: ::std::clone::Clone + 'static + crate::__ZrNext<Item = T>>(cursor: &I) {
-    for x in (*cursor).clone() {
+    for x in (cursor).clone() {
         print!("{} ", x);
     }
     println!();
@@ -146,7 +146,7 @@ fn zr_main() {
     println!();
     show::<String, Count<String>>(&(Count::<String> { values: vec![String::from("c"), String::from("d")], index: 0usize, end: String::from("") }));
     showAll::<String, Items<String>>(&(items));
-    showAll::<i32, Vec<i32>>(&((&(vec![4, 5])).to_vec()));
+    showAll::<i32, Vec<i32>>(&(vec![4, 5]));
     let r#abstract: crate::__ZrIterable<String> = { let __zr_tmp_0 = items; crate::__ZrIterable(::std::rc::Rc::new(move || crate::__ZrIterableTrait::zr_iterator(&__zr_tmp_0))) };
     for x in crate::__ZrIterableTrait::zr_iterator(&(r#abstract)) {
         print!("{}", x);
@@ -176,7 +176,7 @@ fn advance<T: ::std::clone::Clone + 'static, I: ::std::clone::Clone + 'static + 
 }
 
 fn first<T: ::std::clone::Clone + 'static, I: ::std::clone::Clone + 'static + crate::__ZrNext<Item = T>>(cursor: &I) -> Option<T> {
-    for x in (*cursor).clone() {
+    for x in (cursor).clone() {
         return Some(x);
     }
     return None;

@@ -527,7 +527,7 @@ fn zr_main() {
     grow::<crate::__zr_text::UtfValue>(&mut (s));
     println!("{}", ((s).as_utf()).text());
     println!("{}", ((upper::<crate::__zr_text::UtfValue>(&(s))).as_utf()).text());
-    println!("{}", count::<crate::__zr_text::UtfValue>(&(((upper::<crate::__zr_text::UtfValue>(&(s))).as_utf()).to_owned())));
+    println!("{}", count::<crate::__zr_text::UtfValue>(&(upper::<crate::__zr_text::UtfValue>(&(s)))));
     growBorrowed(&mut w);
     println!("{} {}", crate::__zr_text::SourceRef::borrowed_text(&w[..]), { let __zr_tmp_4 = &(w); __zr_tmp_4.0.capacity() } >= 32usize);
 }

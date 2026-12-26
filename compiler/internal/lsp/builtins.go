@@ -68,7 +68,7 @@ var builtinDocs = map[string]string{
 	"ref":       "Mueve un valor a una caja. Sobre un Ref, da otra manija de la misma caja.\n\n```zr\nr := ref valor\n```",
 	"iref":      "Congela un valor. Si es una tarea, s.v.wait() comparte su resultado.",
 	"vref":      "Da una manija de solo lectura a la misma caja.",
-	"clone":     "Copia independiente de lo poseído; las manijas conservan la misma caja.\n\n```zr\ncopy := clone original\n```",
+	"clone":     "Usa `[clone]` si el tipo lo define. En otro caso copia campo por campo. Las manijas conservan la misma caja.\n\n```zr\ncopy := clone original\n```",
 	"struct":    "Declara un tipo con campos y métodos.\n\n```zr\nstruct User { name: text }\n```",
 	"enum":      "Declara constantes nominales; puede incluir una tabla de datos fija.\n\n```zr\nenum Color { Red, Green }\n```",
 	"interface": "Contrato de métodos, implícito por defecto.\n\n```zr\ninterface Named { name(): text }\n```",

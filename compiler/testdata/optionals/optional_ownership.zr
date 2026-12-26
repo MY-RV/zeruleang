@@ -13,7 +13,7 @@ main() {
   show("literal")
   show(nil)
   content := "prestado"
-  show(content)
+  show(clone content)
   stdo.line(content)
   built := error(content)
   stdo.line("{built} {content}")

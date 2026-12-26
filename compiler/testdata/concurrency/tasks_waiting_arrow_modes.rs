@@ -705,7 +705,7 @@ fn seq(t: ::zrrt::refs::IRef<crate::zr_rt::Task<i32>>) -> crate::zr_rt::Yield<'s
                 let f: ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_> = (::std::boxed::Box::new(|(): ()| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_3 = (__zr_capture_0).clone(); ::std::boxed::Box::pin(async move { {
                     let (value, err) = (match ((*(__zr_arrow_capture_3).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
                     if (err).is_some() {
-                        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+                        crate::zr_rt::raise((err).unwrap());
                     }
                     return (*((value).as_ref().unwrap()).__zr_get());
                 } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_>);
@@ -715,8 +715,8 @@ fn seq(t: ::zrrt::refs::IRef<crate::zr_rt::Task<i32>>) -> crate::zr_rt::Yield<'s
     };
 }
 
-async fn readText(f: &(dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), i32> + Send + Sync), msg: &str) -> i32 {
-    return (f).call((msg,)).await;
+async fn readText(f: &(dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), i32> + Send + Sync), msg: &str) -> i32 {
+    return crate::zr_rt::execute((f).call((msg,)));
 }
 
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
@@ -734,7 +734,7 @@ async fn zr_main() {
     let f: ::std::boxed::Box<dyn crate::zr_rt::ArrowOnce<(), i32> + Send + Sync + '_> = forward((::std::boxed::Box::new(move |(): ()| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_7 = (shared).clone(); ::std::boxed::Box::pin(async move { {
         let (n, err) = (match ((*(__zr_arrow_capture_7).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_8) => (Some(__zr_value_8), None), ::std::result::Result::Err(__zr_error_9) => (None, Some(__zr_error_9)) });
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
         return (*((n).as_ref().unwrap()).__zr_get());
     } }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(), i32> + Send + Sync + '_>));
@@ -750,7 +750,7 @@ async fn zr_main() {
     let mut changing: ::std::boxed::Box<dyn crate::zr_rt::LocalArrowMut<(), i32> + Send + Sync + '_> = (::std::boxed::Box::new(async |(): ()| { {
         let (n, err) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_11) => (Some(__zr_value_11), None), ::std::result::Result::Err(__zr_error_12) => (None, Some(__zr_error_12)) });
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
         counter += (n).unwrap();
         return counter;
@@ -772,16 +772,16 @@ async fn zr_main() {
             }
         })
     };
-    let read: ::std::boxed::Box<dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), i32> + Send + Sync + '_> = (::std::boxed::Box::new(|(msg,): (&str,)| -> crate::zr_rt::ArrowFuture<'static, i32> { let __zr_arrow_capture_15 = (textTask).clone(); let __zr_arrow_arg_16 = msg.to_string(); ::std::boxed::Box::pin(async move { {
-        let (value, err) = (match (__zr_arrow_capture_15).wait_copy().await { ::std::result::Result::Ok(__zr_value_17) => (Some(__zr_value_17), None), ::std::result::Result::Err(__zr_error_18) => (None, Some(__zr_error_18)) });
+    let read: ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), i32> + Send + Sync + '_> = (::std::boxed::Box::new(async |(msg,): (&str,)| { {
+        let (value, err) = (match (textTask).wait_copy().await { ::std::result::Result::Ok(__zr_value_15) => (Some(__zr_value_15), None), ::std::result::Result::Err(__zr_error_16) => (None, Some(__zr_error_16)) });
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
-        if ((&__zr_arrow_arg_16).to_string() == ("ok").to_string()) {
+        if (&(msg)[..] == &("ok")[..]) {
             return (value).unwrap();
         }
         return 0;
-    } }) }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), i32> + Send + Sync + '_>);
+    } }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), i32> + Send + Sync + '_>);
     println!("{}", ::std::boxed::Box::pin(readText(&*(read), "ok")).await);
 }
 

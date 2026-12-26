@@ -1,8 +1,8 @@
 interface Named { name(): text }
 struct Person { s: text }
-Person.name(): text => this.s // WARNING: this.s se clona
+Person.name(): text => clone this.s
 struct Holder { item?: Named }
-optional(x: Named): Named? => x
+optional(x: Named): Named? => clone x
 own(x: *Named): Named => x
 main() {
  xs: Named[] = []

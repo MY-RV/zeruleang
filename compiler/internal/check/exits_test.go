@@ -190,7 +190,7 @@ func TestDeferredViewsAndIterationLifetimes(t *testing.T) {
 	p, errs := checkedSource(t, `struct S { word:text }
 main() {
  s:="hello"
- { defer { taken:=s; stdo.line(taken) } }
+ { defer { taken:=clone s; stdo.line(taken) } }
  stdo.line(s)
  for#items i in 0..2 { t:="x"; defer#items { stdo.line(t); stdo.line(i) } }
  defer { defer { stdo.line("nested") } }

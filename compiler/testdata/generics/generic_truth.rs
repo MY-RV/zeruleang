@@ -250,7 +250,7 @@ fn unitTruth<T: ::std::clone::Clone + 'static + crate::__zr_text::Utf>(x: &T) ->
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    println!("{} {} {} {}", truth::<bool>(&(false)), truth::<bool>(&(true)), truth::<i32>(&(0)), truth::<String>(&(("").to_string())));
+    println!("{} {} {} {}", truth::<bool>(&(false)), truth::<bool>(&(true)), truth::<i32>(&(0)), truth::<String>(&(String::from(""))));
     println!("{} {} {}", truth::<Option<bool>>(&(None)), truth::<Option<bool>>(&(Some(false))), truth::<Option<bool>>(&(Some(true))));
     println!("{} {} {}", optional::<bool>(&None), optional::<bool>(&Some(false)), optional::<bool>(&Some(true)));
     println!("{} {}", forward::<Option<i32>>(&(None)), forward::<Option<i32>>(&(Some(0))));

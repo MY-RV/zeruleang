@@ -748,7 +748,7 @@ impl Worker {
         };
         let (_, err) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
         return format!("worker {}", self.value);
     }
@@ -771,7 +771,7 @@ impl Caption {
         };
         let (_, e) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_7) => (Some(__zr_value_7), None), ::std::result::Result::Err(__zr_error_8) => (None, Some(__zr_error_8)) });
         if (e).is_some() {
-            crate::zr_rt::raise((*((e).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((e).unwrap());
         }
         return crate::__zr_text::slice8(&self.value, 0usize, None);
     }

@@ -185,11 +185,20 @@ struct Solicitud {
     ruta: String,
 }
 
+impl Solicitud {
+    fn __zr_dispose(&self) {
+        println!("{}", self.ruta);
+    }
+}
+
+impl ::std::ops::Drop for Solicitud {
+    fn drop(&mut self) { self.__zr_dispose(); }
+}
+
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let linea: String = String::from("GET /inicio");
     let ruta = crate::__zr_text::slice8(&linea, (4) as usize, Some((11) as usize));
     let s: Solicitud = Solicitud { ruta: (ruta).to_owned() };
-    println!("{}", s.ruta);
 }

@@ -828,7 +828,7 @@ impl Marca {
         };
         let (_, err) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_1) => (Some(__zr_value_1), None), ::std::result::Result::Err(__zr_error_2) => (None, Some(__zr_error_2)) });
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
         return crate::__zr_text::slice8(&self.nombre, 0usize, None);
     }
@@ -845,7 +845,7 @@ impl Fallo {
         };
         let (_, err) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
         if (err).is_some() {
-            crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+            crate::zr_rt::raise((err).unwrap());
         }
         return format!("error {}", self.mensaje);
     }

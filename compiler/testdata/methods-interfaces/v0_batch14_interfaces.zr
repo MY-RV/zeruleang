@@ -18,9 +18,9 @@ main() {
   vista := elegir(a, b, false)
   mostrar(vista)
   mostrar(aplicar(identidad, vista))
-  copia := elegir(a, Numero { n: 9 }, false) // WARNING: el resultado sobrevive a su origen
+  copia := clone elegir(a, Numero { n: 9 }, false)
   mostrar(copia)
-  guardar(identidad(b)) // WARNING: necesita un valor propio
+  guardar(clone identidad(b))
   mostrar(borrar(b))
   caja := Caja { campo: Numero { n: 11 } }
   mostrar(extraer(caja))

@@ -71,6 +71,7 @@ type functionContext struct {
 }
 
 func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
+	c.exprPositions = make(map[ir.Expr]syntax.Pos)
 	fn.Label = d.Label
 	delete(c.taskReturns, fn)
 	c.fn = fn
@@ -117,6 +118,13 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	c.finishTaskParams(fn)
 	c.checkCleanup(nil)
 	c.finishReturnedViews(fn)
+	if fn.Name == "[clone]" && fn.ReturnBorrow != nil {
+		for _, ret := range c.returnViews {
+			if ret.view != nil {
+				c.errf(ret.pos, "[clone] debe devolver un valor propio; construye otro valor en vez de devolver un préstamo")
+			}
+		}
+	}
 	if fn.Ret != ir.Void && fn.Ret != ir.Invalid && !c.st.dead {
 		c.errf(d.Body.End, "falta return: %s() debe devolver %s en todos los caminos", fn.Name, fn.Ret)
 	}

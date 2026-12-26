@@ -7,7 +7,7 @@ prestados(c: Cabecera): u8[] => unsafe({ level: "unstructured" }) { return mem.b
 
 locales(): u8[] => unsafe({ level: "unstructured" }) {
   x := 11u8
-  return mem.bytes(@x) // WARNING: se clona porque el dueño deja de vivir
+  return clone mem.bytes(@x)
 }
 
 main() {

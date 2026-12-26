@@ -259,8 +259,8 @@ fn zr_main() {
     println!("{}", wideName(&own));
     println!("{}", isTwelve(__zr_union_7::Case1(12u32)));
     println!("{}", isTwelve(__zr_union_7::Case1(13u32)));
-    println!("{}", describeText(&(__zr_union_8::Case1(("hello").to_string()))));
-    println!("{}", describeText(&(__zr_union_8::Case1(("other").to_string()))));
+    println!("{}", describeText(&(__zr_union_8::Case1(String::from("hello")))));
+    println!("{}", describeText(&(__zr_union_8::Case1(String::from("other")))));
     println!("{}", describeText(&(__zr_union_8::Case0(1))));
 }
 

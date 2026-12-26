@@ -632,11 +632,6 @@ func (e *plan) scan(p *ir.Program) {
 			expr(x.C)
 			expr(x.A)
 			expr(x.B)
-		case *ir.Transfer:
-			if x.Clone {
-				requireClone(x.Type())
-			}
-			expr(x.X)
 		case *ir.Clone:
 			requireClone(x.Type())
 			if t, ok := x.Type().(*ir.Function); ok {

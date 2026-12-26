@@ -598,7 +598,7 @@ async fn esperar(s: &::zrrt::refs::IRef<crate::zr_rt::Task<Dato>>, listos: &::zr
     ((*(listos).__zr_get())).wake_all();
     let (valor, err) = (match ((*(s).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_0) => (Some(__zr_value_0), None), ::std::result::Result::Err(__zr_error_1) => (None, Some(__zr_error_1)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     return (valor).unwrap();
 }
@@ -646,16 +646,16 @@ async fn compartir() {
     ((*(puerta).__zr_get())).wake_all();
     let (x, ex) = (match (primero).wait().await { ::std::result::Result::Ok(__zr_value_10) => (Some(__zr_value_10), None), ::std::result::Result::Err(__zr_error_11) => (None, Some(__zr_error_11)) });
     if (ex).is_some() {
-        crate::zr_rt::raise((*((ex).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((ex).unwrap());
     }
     let (y, ey) = (match (segundo).wait().await { ::std::result::Result::Ok(__zr_value_12) => (Some(__zr_value_12), None), ::std::result::Result::Err(__zr_error_13) => (None, Some(__zr_error_13)) });
     if (ey).is_some() {
-        crate::zr_rt::raise((*((ey).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((ey).unwrap());
     }
     ((*((x).as_ref().unwrap()).__zr_get()).contador).add(2, ::std::sync::atomic::Ordering::SeqCst);
     let (z, ez) = (match ((*(s).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_14) => (Some(__zr_value_14), None), ::std::result::Result::Err(__zr_error_15) => (None, Some(__zr_error_15)) });
     if (ez).is_some() {
-        crate::zr_rt::raise((*((ez).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((ez).unwrap());
     }
     println!("{} {} {}", (((x).as_ref().unwrap()).__zr_read()).__zr_same_box(((y).as_ref().unwrap()).__zr_read()), (((y).as_ref().unwrap()).__zr_read()).__zr_same_box(((z).as_ref().unwrap()).__zr_read()), ((*((z).as_ref().unwrap()).__zr_get()).contador).get(::std::sync::atomic::Ordering::SeqCst));
 }
@@ -673,21 +673,21 @@ async fn zr_main() {
     };
     let (n, err) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_17) => (Some(__zr_value_17), None), ::std::result::Result::Err(__zr_error_18) => (None, Some(__zr_error_18)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     let (m, err2) = (match (t).wait_copy().await { ::std::result::Result::Ok(__zr_value_19) => (Some(__zr_value_19), None), ::std::result::Result::Err(__zr_error_20) => (None, Some(__zr_error_20)) });
     if (err2).is_some() {
-        crate::zr_rt::raise((*((err2).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err2).unwrap());
     }
     let s: ::zrrt::refs::IRef<crate::zr_rt::Task<i32>> = ::zrrt::refs::IRef::__zr_new(t);
     let (a, ea) = (match ((*(s).__zr_get())).wait_shared().await { ::std::result::Result::Ok(__zr_value_21) => (Some(__zr_value_21), None), ::std::result::Result::Err(__zr_error_22) => (None, Some(__zr_error_22)) });
     if (ea).is_some() {
-        crate::zr_rt::raise((*((ea).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((ea).unwrap());
     }
     let vista = &((*(s).__zr_get()));
     let (b, eb) = (match (vista).wait_shared().await { ::std::result::Result::Ok(__zr_value_23) => (Some(__zr_value_23), None), ::std::result::Result::Err(__zr_error_24) => (None, Some(__zr_error_24)) });
     if (eb).is_some() {
-        crate::zr_rt::raise((*((eb).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((eb).unwrap());
     }
     println!("{} {} {} {} {}", (n).unwrap(), (m).unwrap(), (*((a).as_ref().unwrap()).__zr_get()), (*((b).as_ref().unwrap()).__zr_get()), (((a).as_ref().unwrap()).__zr_read()).__zr_same_box(((b).as_ref().unwrap()).__zr_read()));
 }

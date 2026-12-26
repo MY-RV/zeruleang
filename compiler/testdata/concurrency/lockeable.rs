@@ -150,7 +150,7 @@ fn probar<__zr_tmp_5: Lockeable + ?Sized>(x: &__zr_tmp_5) {
         })
     }).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 

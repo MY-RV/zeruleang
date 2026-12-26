@@ -7,9 +7,9 @@ struct Count<T> { values: T[], index: usize, end: T }
   return value, false
 }
 struct Items<T> { values: T[], end: T }
-Items<T>.[iterator](): Iterator<T> { return Count<T> { values, index: 0, end: clone end } } // WARNING: this.values se clona
+Items<T>.[iterator](): Iterator<T> { return Count<T> { values: clone this.values, index: 0, end: clone end } }
 show<T: Stringable, I: Iterator<T>>(cursor: I) {
-  for x in cursor { stdo.write("{x} ") }
+  for x in clone cursor { stdo.write("{x} ") }
   stdo.line()
 }
 showAll<T: Stringable, I: Iterable<T>>(items: I) {
@@ -45,6 +45,6 @@ advance<T, I: Iterator<T>>(cursor: &I): (T, bool) {
   return cursor.next()
 }
 first<T, I: Iterator<T>>(cursor: I): T? {
-  for x in cursor { return x }
+  for x in clone cursor { return x }
   return nil
 }

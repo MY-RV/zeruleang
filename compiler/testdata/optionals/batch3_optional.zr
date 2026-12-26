@@ -1,8 +1,8 @@
 struct Reading { n?: i32 }
 struct Owner { label: text }
 
-Reading.read(): i32 => this.n ?? 0 // WARNING: this.n se clona
-Reading.maybe(): i32? => this.n // WARNING: this.n se clona
+Reading.read(): i32 => this.n ?? 0
+Reading.maybe(): i32? => this.n
 Reading.add(n: i32): i32 => this.read() + n
 &Reading.clear() { this.n = nil }
 
@@ -31,9 +31,9 @@ argument(n: i32): i32 {
 main() {
   r := Reading { n: 5 }
   if r.n != nil { stdo.line(r.n + 1) }
-  stdo.line(readOrZero(r))
+  stdo.line(readOrZero(clone r))
   stdo.line(readOrZero(nil))
-  stdo.line(inGuard(r))
+  stdo.line(inGuard(clone r))
   stdo.line(inGuard(nil))
   stdo.line(absentOrSmall(nil))
   stdo.line(absentOrSmall(0))

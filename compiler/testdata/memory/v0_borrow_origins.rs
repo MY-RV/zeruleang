@@ -382,9 +382,9 @@ fn extraer<'zr>(caja: &'zr Caja) -> &'zr str {
     return alias;
 }
 
-fn scope<'zr>(a: &'zr str, b: &str) -> (String, &'zr str) {
+fn scope(a: &str, b: &str) -> (String, String) {
     let local: String = String::from("local");
-    return (match forward(a, &local, true) { (__zr_group_0, __zr_group_1) => ((__zr_group_0).to_owned(), __zr_group_1) });
+    return (match forward(a, &local, true) { (__zr_group_0, __zr_group_1) => ((__zr_group_0).to_owned(), (__zr_group_1).to_owned()) });
 }
 
 fn main() { zr_rt::run(zr_main) }
@@ -411,7 +411,7 @@ fn zr_main() {
     println!("{}", otra);
     let temp: String = (pick(&format!("{}{}", (&a).to_string(), (" temporal").to_string()), &b, false)).to_owned();
     println!("{}", temp);
-    let (__zr_group_70, __zr_group_71) = (match forward(&a, &format!("{}{}", (&b).to_string(), (" temporal").to_string()), true) { (__zr_group_6, __zr_group_7) => ((__zr_group_6).to_owned(), __zr_group_7) });
+    let (__zr_group_70, __zr_group_71) = (match forward(&a, &format!("{}{}", (&b).to_string(), (" temporal").to_string()), true) { (__zr_group_6, __zr_group_7) => ((__zr_group_6).to_owned(), (__zr_group_7).to_owned()) });
     println!("{}", __zr_group_70);
     println!("{}", __zr_group_71);
     let (__zr_group_72, __zr_group_73) = scope(&a, &b);
@@ -425,13 +425,13 @@ fn zr_main() {
     a = String::from("reemplazo");
     println!("{}", previa);
     println!("{}", a);
-    let (mut __zr_group_74, mut __zr_group_75) = (match forward(&a, &c, false) { (__zr_group_8, __zr_group_9) => (::std::result::Result::Ok(__zr_group_8), __zr_group_9) });
+    let (mut __zr_group_74, mut __zr_group_75) = (match forward(&a, &c, false) { (__zr_group_8, __zr_group_9) => (::std::result::Result::Ok(__zr_group_8), ::std::result::Result::Ok(__zr_group_9)) });
     if (&a).len() > 0usize {
         let fugaz: String = String::from("breve");
-        (__zr_group_74, __zr_group_75) = (match (match forward(&a, &fugaz, true) { (__zr_group_10, __zr_group_11) => ((__zr_group_10).to_owned(), __zr_group_11) }) { (__zr_group_12, __zr_group_13) => (::std::result::Result::Err(__zr_group_12), __zr_group_13) });
+        (__zr_group_74, __zr_group_75) = (match (match forward(&a, &fugaz, true) { (__zr_group_10, __zr_group_11) => ((__zr_group_10).to_owned(), (__zr_group_11).to_owned()) }) { (__zr_group_12, __zr_group_13) => (::std::result::Result::Err(__zr_group_12), ::std::result::Result::Err(__zr_group_13)) });
     }
     println!("{}", (match &(__zr_group_74) { Ok(__zr_view_14) => *__zr_view_14, Err(__zr_owned_15) => &**__zr_owned_15 }));
-    println!("{}", __zr_group_75);
+    println!("{}", (match &(__zr_group_75) { Ok(__zr_view_16) => *__zr_view_16, Err(__zr_owned_17) => &**__zr_owned_17 }));
     let caja: Caja = Caja { valor: String::from("campo") };
     println!("{}", extraer(&caja));
     let p: Paquete = Paquete { caja: caja };

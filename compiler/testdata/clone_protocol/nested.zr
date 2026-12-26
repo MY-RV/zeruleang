@@ -1,0 +1,20 @@
+struct Marca { n: i32 }
+Marca.[clone](): Marca => Marca { n: this.n + 10 }
+type Valor = Marca | text
+enum Turno { Uno, Dos }
+Turno.[clone](): Turno => Turno.Dos
+par(): (Marca, i32) => (Marca { n: 4 }, 2)
+main() {
+  a: Marca? = Marca { n: 1 }
+  b: Valor = Marca { n: 2 }
+  t := (Marca { n: 3 }, Turno.Uno)
+  stdo.line(clone a)
+  stdo.line(clone b)
+  stdo.line(clone t)
+  stdo.line(clone par())
+  stdo.line(clone Turno.Uno)
+  xs := [Marca { n: 5 }]
+  stdo.line(xs.get(0))
+  stdo.line(xs.filter((m) => true))
+  stdo.line(xs)
+}

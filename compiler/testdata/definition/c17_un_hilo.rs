@@ -618,7 +618,7 @@ async fn zr_main() {
     };
     let err: Option<ZrError> = ((f).wait().await).err();
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
 }
 

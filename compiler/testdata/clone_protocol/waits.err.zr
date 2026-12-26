@@ -1,0 +1,17 @@
+struct Dato { n: i32 }
+Dato.[clone](): Dato {
+  t := async { return 1 }
+  _, err := t.wait()
+  if err != nil { raise err }
+  return Dato { n: this.n + 1 }
+}
+struct Caja { dato: Dato }
+copiar<T>(x: T): T => clone x
+main() {
+  caja := Caja { dato: Dato { n: 4 } }
+  a := clone caja // ERROR: Dato.[clone] puede esperar
+  b := copiar(caja.dato) // ERROR: Dato.[clone] puede esperar
+  xs := Dato[]:new({ len: 2, fill: Dato { n: 0 } }) // ERROR: Dato.[clone] puede esperar
+  c := clone xs // ERROR: Dato.[clone] puede esperar
+  d := xs.get(0) // ERROR: Dato.[clone] puede esperar
+}

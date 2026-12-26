@@ -101,6 +101,9 @@ func (e *emitter) rustType(t ir.Type, param bool) string {
 		return "::std::boxed::Box<dyn " + e.interfaceType(i) + ">"
 	}
 	if en, ok := t.(*ir.Enum); ok {
+		if param && !ir.IsCopy(en) {
+			return "&" + e.declarationName(en)
+		}
 		return e.declarationName(en)
 	}
 	if st, ok := t.(*ir.Struct); ok {

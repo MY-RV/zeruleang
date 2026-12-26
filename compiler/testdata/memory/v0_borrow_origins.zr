@@ -29,7 +29,7 @@ extraer(caja: Caja): &text {
 
 scope(a: text, b: text): Picks {
   local := "local"
-  return forward(a, local, true) // WARNING: el dueño deja de vivir
+  return clone forward(a, local, true)
 }
 
 main() {
@@ -47,31 +47,31 @@ main() {
   otra := ""
   if a.len() > 0 {
     corta := "local"
-    escape = pick(a, corta, true) // WARNING: el resultado sobrevive a su origen
-    otra = pick(corta, a, false) // WARNING: el resultado sobrevive a su origen
+    escape = clone pick(a, corta, true)
+    otra = clone pick(corta, a, false)
   }
   stdo.line(escape)
   stdo.line(otra)
-  temp := pick(a + " temporal", b, false) // WARNING: el resultado sobrevive a su origen
+  temp := clone pick(a + " temporal", b, false)
   stdo.line(temp)
-  parcial := forward(a, b + " temporal", true) // WARNING: el campo either se clona
+  parcial := clone forward(a, b + " temporal", true)
   stdo.line(parcial.either)
   stdo.line(parcial.first)
   pasado := scope(a, b)
   stdo.line(pasado.either)
   stdo.line(pasado.first)
-  viejo := masLargo(a, b) // WARNING: el resultado sobrevive a su origen
+  viejo := clone masLargo(a, b)
   nuevo! := b
   stdo.line(viejo)
   stdo.line(nuevo)
-  previa := pick(a, c, false) // WARNING: el resultado sobrevive a su origen
+  previa := clone pick(a, c, false)
   a = "reemplazo"
   stdo.line(previa)
   stdo.line(a)
   grupo := forward(a, c, false)
   if a.len() > 0 {
     fugaz := "breve"
-    grupo = forward(a, fugaz, true) // WARNING: el campo either se clona
+    grupo = clone forward(a, fugaz, true)
   }
   stdo.line(grupo.either)
   stdo.line(grupo.first)

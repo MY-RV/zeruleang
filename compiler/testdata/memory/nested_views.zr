@@ -17,16 +17,16 @@ main() {
   ancho: utf16 = "año"
   dato = ancho[1..]
   match dato { utf16 => stdo.line(dato); else => {} }
-  guardadas := [(s[..2], 1)] // WARNING: la vista se clona
+  guardadas := [(clone s[..2], 1)]
   s.push("!")
   stdo.line(guardadas[0].0)
-  generica := [(s[..2], 1)] // WARNING: la vista se clona
+  generica := [(clone s[..2], 1)]
   mostrar(generica[0].0)
-  fuente := [(s[..2], 1)] // WARNING: la vista se clona
+  fuente := [(clone s[..2], 1)]
   vista := fuente[0].0[1..]
   s.push("!")
   stdo.line(vista)
-  recorrido := [(s[2..4], 1)] // WARNING: la vista se clona
+  recorrido := [(clone s[2..4], 1)]
   for fila in recorrido {
     s.push("!")
     stdo.line(fila.0)

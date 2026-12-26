@@ -1,7 +1,7 @@
 values(xs: i32[]): Yield<i32> { for x in xs { yield x } }
 exclusive(xs: &i32[]): Yield<i32> { for x in xs { yield x } }
 WORD! := "estático"
-words(s: text): Yield<text> { yield s }
+words(s: text): Yield<text> { yield clone s }
 mixed(flag: bool): Yield<text> {
   owner := clone "local"
   view := WORD.trim()

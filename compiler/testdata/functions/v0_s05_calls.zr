@@ -8,30 +8,30 @@ keepArray(values: *i32[]) { stdo.line(values.len()) }
 keepPoint(value: *Point) { stdo.line(value.x) }
 main() {
   word := "hello"
-  keep(word) // WARNING: word se clona
+  keep(clone word)
   stdo.line(word)
   keep(clone word)
   stdo.line(word)
   job := Job { name: "original", items: [1] }
-  keepJob(job) // WARNING: job se clona
+  keepJob(clone job)
   stdo.line("{job.name} {job.items.len()}")
-  stdo.line(job.finish()) // WARNING: job se clona
+  stdo.line((clone job).finish())
   stdo.line("{job.name} {job.items.len()}")
   point := Point { x: 3, y: 4 }
-  keepPoint(point) // WARNING: point se clona
+  keepPoint(clone point)
   stdo.line(point.x)
   repeated := "twice"
-  keep(repeated) // WARNING: repeated se clona
+  keep(clone repeated)
   keep(repeated)
   looped := "loop"
-  for _ in 0..2 { keep(looped) } // WARNING: looped se clona
+  for _ in 0..2 { keep(clone looped) }
   stdo.line(looped)
   both := "both"
-  if true { keep(both) } else { keep(both) } // WARNING: both se clona // WARNING: both se clona // WARNING: esta condición siempre se cumple
+  if true { keep(clone both) } else { keep(clone both) } // WARNING: esta condición siempre se cumple
   stdo.line(both)
   numbers := [1, 2]
-  for n in numbers { keepArray(numbers) } // WARNING: numbers se clona
+  for n in numbers { keepArray(clone numbers) }
   branch := "branch"
-  if true { keep(branch) } // WARNING: branch se clona // WARNING: esta condición siempre se cumple
+  if true { keep(clone branch) } // WARNING: esta condición siempre se cumple
   stdo.line(branch)
 }

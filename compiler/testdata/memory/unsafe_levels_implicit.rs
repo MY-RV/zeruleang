@@ -166,7 +166,7 @@ fn zr_main() {
     };
     println!("{}", (datos)[(0) as usize].n);
     {
-        println!("{}", { let __zr_tmp_7 = &(datos); let mut __zr_tmp_5 = __zr_tmp_7.iter().cloned(); let __zr_tmp_8 = Dato { n: 2 }; let mut __zr_tmp_9 = false; while let Some(__zr_tmp_6) = ::std::iter::Iterator::next(&mut __zr_tmp_5) { if { let __zr_tmp_11 = &__zr_tmp_6; let __zr_tmp_12 = &__zr_tmp_8; __zr_tmp_11.__zr_eq(__zr_tmp_12) } { __zr_tmp_9 = true; break; } } __zr_tmp_9 });
+        println!("{}", { let __zr_tmp_7 = &(datos); let mut __zr_tmp_5 = __zr_tmp_7.iter(); let __zr_tmp_8 = &(Dato { n: 2 }); let mut __zr_tmp_9 = false; while let Some(__zr_tmp_6) = ::std::iter::Iterator::next(&mut __zr_tmp_5) { if { let __zr_tmp_11 = &__zr_tmp_6; let __zr_tmp_12 = &__zr_tmp_8; __zr_tmp_11.__zr_eq(__zr_tmp_12) } { __zr_tmp_9 = true; break; } } __zr_tmp_9 });
     };
     {
         let serie: Serie = Serie {  };

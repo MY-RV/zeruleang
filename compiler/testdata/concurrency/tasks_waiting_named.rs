@@ -790,7 +790,7 @@ mod zr_rt {
 }
 
 struct Reader {
-    read: ::std::boxed::Box<dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), usize> + Send + Sync>,
+    read: ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), usize> + Send + Sync>,
 }
 
 struct Web {
@@ -823,21 +823,21 @@ async fn download(url: &str) -> usize {
     };
     let (size, err) = (match (task).wait_copy().await { ::std::result::Result::Ok(__zr_value_10) => (Some(__zr_value_10), None), ::std::result::Result::Err(__zr_error_11) => (None, Some(__zr_error_11)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     return (size).unwrap();
 }
 
-async fn apply(read: &(dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), usize> + Send + Sync), url: &str) -> usize {
+async fn apply(read: &(dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), usize> + Send + Sync), url: &str) -> usize {
     let __zr_call_origin_12 = crate::zr_rt::arrow_origin();
     let __zr_origin_13 = crate::zr_rt::Origin::enter(__zr_call_origin_12);
-    return crate::zr_rt::arrow_future(None, (read).call((url,))).await;
+    return crate::zr_rt::execute(crate::zr_rt::arrow_future(None, (read).call((url,))));
 }
 
 async fn stored(reader: &Reader) -> usize {
     let __zr_call_origin_14 = crate::zr_rt::arrow_origin();
     let __zr_origin_15 = crate::zr_rt::Origin::enter(__zr_call_origin_14);
-    return crate::zr_rt::arrow_future(None, (reader.read).call(("field",))).await;
+    return crate::zr_rt::execute(crate::zr_rt::arrow_future(None, (reader.read).call(("field",))));
 }
 
 async fn increment(n: i8) -> i8 {
@@ -853,7 +853,7 @@ async fn increment(n: i8) -> i8 {
     };
     let (value, err) = (match (task).wait_copy().await { ::std::result::Result::Ok(__zr_value_20) => (Some(__zr_value_20), None), ::std::result::Result::Err(__zr_error_21) => (None, Some(__zr_error_21)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     return (value).unwrap() + 1i8;
 }
@@ -871,7 +871,7 @@ async fn __zr_checked_0(n: i8, __zr_origin_param_1: u64) -> i8 {
     };
     let (value, err) = (match (task).wait_copy().await { ::std::result::Result::Ok(__zr_value_25) => (Some(__zr_value_25), None), ::std::result::Result::Err(__zr_error_26) => (None, Some(__zr_error_26)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     return i8::checked_add((value).unwrap(), 1i8).expect("attempt to calculate with overflow");
 }
@@ -881,64 +881,64 @@ fn main() { zr_rt::run_tasks(async { zr_main().await; }) }
 async fn zr_main() {
     let __zr_call_origin_27 = crate::zr_rt::arrow_origin();
     let __zr_origin_28 = crate::zr_rt::Origin::enter(__zr_call_origin_27);
-    let f: ::std::boxed::Box<dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), usize> + Send + Sync + '_> = (::std::boxed::Box::new(move |(__zr_arg_29,): (&str,)| -> crate::zr_rt::ArrowFuture<'static, usize> { let __zr_input_30 = __zr_arg_29.to_string(); ::std::boxed::Box::pin(async move { (download)(&__zr_input_30).await }) }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), usize> + Send + Sync + '_>);
-    println!("{}", crate::zr_rt::arrow_future(None, (f).call(("abc",))).await);
-    println!("{}", ::std::boxed::Box::pin(apply(&*((::std::boxed::Box::new(move |(__zr_arg_31,): (&str,)| -> crate::zr_rt::ArrowFuture<'static, usize> { let __zr_input_32 = __zr_arg_31.to_string(); ::std::boxed::Box::pin(async move { (download)(&__zr_input_32).await }) }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), usize> + Send + Sync + '_>)), "abcd")).await);
-    let mut reader: Reader = Reader { read: (::std::boxed::Box::new(move |(__zr_arg_33,): (&str,)| -> crate::zr_rt::ArrowFuture<'static, usize> { let __zr_input_34 = __zr_arg_33.to_string(); ::std::boxed::Box::pin(async move { (download)(&__zr_input_34).await }) }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), usize> + Send + Sync + '_>) };
+    let f: ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), usize> + Send + Sync + '_> = (::std::boxed::Box::new(async move |(__zr_arg_29,): (&str,)| { (download)(__zr_arg_29).await }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), usize> + Send + Sync + '_>);
+    println!("{}", crate::zr_rt::execute(crate::zr_rt::arrow_future(None, (f).call(("abc",)))));
+    println!("{}", ::std::boxed::Box::pin(apply(&*((::std::boxed::Box::new(async move |(__zr_arg_30,): (&str,)| { (download)(__zr_arg_30).await }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), usize> + Send + Sync + '_>)), "abcd")).await);
+    let mut reader: Reader = Reader { read: (::std::boxed::Box::new(async move |(__zr_arg_31,): (&str,)| { (download)(__zr_arg_31).await }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), usize> + Send + Sync + '_>) };
     println!("{}", ::std::boxed::Box::pin(stored(&reader)).await);
-    reader.read = (::std::boxed::Box::new(move |(__zr_arg_35,): (&str,)| -> crate::zr_rt::ArrowFuture<'static, usize> { let __zr_input_36 = __zr_arg_35.to_string(); ::std::boxed::Box::pin(async move { (plain)(&__zr_input_36) }) }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), usize> + Send + Sync + '_>);
+    reader.read = (::std::boxed::Box::new(async move |(__zr_arg_32,): (&str,)| { (plain)(__zr_arg_32) }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), usize> + Send + Sync + '_>);
     println!("{}", ::std::boxed::Box::pin(stored(&reader)).await);
-    let wait: ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb ::zrrt::atomic::Atomic<i32>,), ()> + Send + Sync + '_> = (::std::boxed::Box::new(async move |(__zr_arg_37,): (&::zrrt::atomic::Atomic<i32>,)| { (waitAtomic)(__zr_arg_37).await }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb ::zrrt::atomic::Atomic<i32>,), ()> + Send + Sync + '_>);
+    let wait: ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb ::zrrt::atomic::Atomic<i32>,), ()> + Send + Sync + '_> = (::std::boxed::Box::new(async move |(__zr_arg_33,): (&::zrrt::atomic::Atomic<i32>,)| { (waitAtomic)(__zr_arg_33).await }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb ::zrrt::atomic::Atomic<i32>,), ()> + Send + Sync + '_>);
     let a: ::zrrt::atomic::Atomic<i32> = ::zrrt::atomic::Atomic::<i32>::new(7);
     crate::zr_rt::arrow_future(None, (wait).call((&a,))).await;
     println!("{}", (a).get(::std::sync::atomic::Ordering::SeqCst));
-    let plus: ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i8,), i8> + Send + Sync + '_> = (::std::boxed::Box::new(move |(__zr_arg_38,): (i8,)| -> crate::zr_rt::ArrowFuture<'static, i8> { ::std::boxed::Box::pin(async move { (async |__zr_arg_39: i8| match crate::zr_rt::current_origin() { ::std::option::Option::Some(__zr_origin_40) => __zr_checked_0(__zr_arg_39, __zr_origin_40).await, _ => increment(__zr_arg_39).await })(__zr_arg_38).await }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i8,), i8> + Send + Sync + '_>);
+    let plus: ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i8,), i8> + Send + Sync + '_> = (::std::boxed::Box::new(move |(__zr_arg_34,): (i8,)| -> crate::zr_rt::ArrowFuture<'static, i8> { ::std::boxed::Box::pin(async move { (async |__zr_arg_35: i8| match crate::zr_rt::current_origin() { ::std::option::Option::Some(__zr_origin_36) => __zr_checked_0(__zr_arg_35, __zr_origin_36).await, _ => increment(__zr_arg_35).await })(__zr_arg_34).await }) }) as ::std::boxed::Box<dyn crate::zr_rt::Arrow<(i8,), i8> + Send + Sync + '_>);
     let (_, err) = (match {
-        let __zr_origin_41 = crate::zr_rt::origin();
+        let __zr_origin_37 = crate::zr_rt::origin();
         match crate::zr_rt::catch_future(async {
-            let __zr_origin_43 = crate::zr_rt::Origin::enter(Some(__zr_origin_41));
-            '__zr_blk_44: {
-                break '__zr_blk_44 ({ let __zr_callable_45 = &(plus); let __zr_tmp_46 = 127i8; crate::zr_rt::arrow_future(Some(__zr_origin_41), (__zr_callable_45).call((__zr_tmp_46,))).await });
+            let __zr_origin_39 = crate::zr_rt::Origin::enter(Some(__zr_origin_37));
+            '__zr_blk_40: {
+                break '__zr_blk_40 ({ let __zr_callable_41 = &(plus); let __zr_tmp_42 = 127i8; crate::zr_rt::arrow_future(Some(__zr_origin_37), (__zr_callable_41).call((__zr_tmp_42,))).await });
             }
         }).await {
-            Ok(__zr_tmp_47) => {
-                ::std::result::Result::Ok(__zr_tmp_47)
+            Ok(__zr_tmp_43) => {
+                ::std::result::Result::Ok(__zr_tmp_43)
             },
-            Err(__zr_tmp_48) => {
-                if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_48.as_ref(), __zr_origin_41) { ::std::panic::resume_unwind(__zr_tmp_48); }
-                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_48))
+            Err(__zr_tmp_44) => {
+                if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_44.as_ref(), __zr_origin_37) { ::std::panic::resume_unwind(__zr_tmp_44); }
+                ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_44))
             },
         }
-    } { ::std::result::Result::Ok(__zr_value_49) => (Some(__zr_value_49), None), ::std::result::Result::Err(__zr_error_50) => (None, Some(__zr_error_50)) });
+    } { ::std::result::Result::Ok(__zr_value_45) => (Some(__zr_value_45), None), ::std::result::Result::Err(__zr_error_46) => (None, Some(__zr_error_46)) });
     println!("{}", (err).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    let bajarGuardado: ::std::boxed::Box<dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), String> + Send + Sync + '_> = (::std::boxed::Box::new(move |(__zr_arg_51,): (&str,)| -> crate::zr_rt::ArrowFuture<'static, String> { let __zr_input_52 = __zr_arg_51.to_string(); ::std::boxed::Box::pin(async move { (bajar)(&__zr_input_52).await }) }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::Arrow<(&'cb str,), String> + Send + Sync + '_>);
-    println!("{}", crate::zr_rt::arrow_future(None, (bajarGuardado).call(("local",))).await);
-    ::std::boxed::Box::pin(usar(&*((::std::boxed::Box::new({ async fn __zr_callback_54<'cb>((__zr_arg_53,): (&'cb str,)) -> ::std::result::Result<&'cb str, String> { ::std::result::Result::Err((bajar)(__zr_arg_53).await) } __zr_callback_54 }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), ::std::result::Result<&'cb str, String>> + Send + Sync + '_>)))).await;
-    let web: Web = Web { leer: (::std::boxed::Box::new({ async fn __zr_callback_56<'cb>((__zr_arg_55,): (&'cb str,)) -> ::std::result::Result<&'cb str, String> { ::std::result::Result::Err((bajar)(__zr_arg_55).await) } __zr_callback_56 }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), ::std::result::Result<&'cb str, String>> + Send + Sync + '_>) };
-    println!("{}", (match &(crate::zr_rt::execute(crate::zr_rt::arrow_future(None, (web.leer).call(("campo",))))) { Ok(__zr_view_57) => *__zr_view_57, Err(__zr_owned_58) => &**__zr_owned_58 }));
+    let bajarGuardado: ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), String> + Send + Sync + '_> = (::std::boxed::Box::new(async move |(__zr_arg_47,): (&str,)| { (bajar)(__zr_arg_47).await }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), String> + Send + Sync + '_>);
+    println!("{}", crate::zr_rt::execute(crate::zr_rt::arrow_future(None, (bajarGuardado).call(("local",)))));
+    ::std::boxed::Box::pin(usar(&*((::std::boxed::Box::new({ async fn __zr_callback_49<'cb>((__zr_arg_48,): (&'cb str,)) -> ::std::result::Result<&'cb str, String> { ::std::result::Result::Err((bajar)(__zr_arg_48).await) } __zr_callback_49 }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), ::std::result::Result<&'cb str, String>> + Send + Sync + '_>)))).await;
+    let web: Web = Web { leer: (::std::boxed::Box::new({ async fn __zr_callback_51<'cb>((__zr_arg_50,): (&'cb str,)) -> ::std::result::Result<&'cb str, String> { ::std::result::Result::Err((bajar)(__zr_arg_50).await) } __zr_callback_51 }) as ::std::boxed::Box<dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), ::std::result::Result<&'cb str, String>> + Send + Sync + '_>) };
+    println!("{}", (match &(crate::zr_rt::execute(crate::zr_rt::arrow_future(None, (web.leer).call(("campo",))))) { Ok(__zr_view_52) => *__zr_view_52, Err(__zr_owned_53) => &**__zr_owned_53 }));
 }
 
 async fn bajar(url: &str) -> String {
-    let __zr_call_origin_59 = crate::zr_rt::arrow_origin();
-    let __zr_origin_60 = crate::zr_rt::Origin::enter(__zr_call_origin_59);
+    let __zr_call_origin_54 = crate::zr_rt::arrow_origin();
+    let __zr_origin_55 = crate::zr_rt::Origin::enter(__zr_call_origin_54);
     let task: crate::zr_rt::Task<i32> = {
         crate::zr_rt::launch_task!(move || async move {
-            '__zr_blk_61: {
-                break '__zr_blk_61 1;
+            '__zr_blk_56: {
+                break '__zr_blk_56 1;
             }
         })
     };
-    let (_, err) = (match (task).wait_copy().await { ::std::result::Result::Ok(__zr_value_62) => (Some(__zr_value_62), None), ::std::result::Result::Err(__zr_error_63) => (None, Some(__zr_error_63)) });
+    let (_, err) = (match (task).wait_copy().await { ::std::result::Result::Ok(__zr_value_57) => (Some(__zr_value_57), None), ::std::result::Result::Err(__zr_error_58) => (None, Some(__zr_error_58)) });
     if (err).is_some() {
-        crate::zr_rt::raise((*((err).as_ref().unwrap())).clone());
+        crate::zr_rt::raise((err).unwrap());
     }
     return format!("ok {}", url);
 }
 
 async fn usar(f: &(dyn for<'cb> crate::zr_rt::LocalArrow<(&'cb str,), ::std::result::Result<&'cb str, String>> + Send + Sync)) {
-    let __zr_call_origin_64 = crate::zr_rt::arrow_origin();
-    let __zr_origin_65 = crate::zr_rt::Origin::enter(__zr_call_origin_64);
-    println!("{}", (match &(crate::zr_rt::execute(crate::zr_rt::arrow_future(None, (f).call(("arg",))))) { Ok(__zr_view_66) => *__zr_view_66, Err(__zr_owned_67) => &**__zr_owned_67 }));
+    let __zr_call_origin_59 = crate::zr_rt::arrow_origin();
+    let __zr_origin_60 = crate::zr_rt::Origin::enter(__zr_call_origin_59);
+    println!("{}", (match &(crate::zr_rt::execute(crate::zr_rt::arrow_future(None, (f).call(("arg",))))) { Ok(__zr_view_61) => *__zr_view_61, Err(__zr_owned_62) => &**__zr_owned_62 }));
 }
 
 impl crate::zr_rt::WorkerPool { const SYNC_CALLBACKS: bool = true; }

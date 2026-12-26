@@ -520,7 +520,7 @@ fn zr_main() {
                         {
                             match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
                                 '__zr_blk_148: {
-                                    crate::zr_rt::raise((*(&e)).clone());
+                                    crate::zr_rt::raise(e);
                                 }
                             })) {
                                 Ok(__zr_tmp_149) => {

@@ -26,6 +26,12 @@ func (e *emitter) memoryType(t ir.Type, lifetime string) string {
 }
 
 func (e *emitter) localStorage(v *ir.Var) string {
+	if v.OptionalReadView {
+		if v.Type.(*ir.Optional).Elem == ir.String {
+			return e.optionType + "<&str>"
+		}
+		return e.optionType + "<&" + e.rustType(v.Type.(*ir.Optional).Elem, false) + ">"
+	}
 	if v.OptionalMutableView {
 		return e.optionalLoanType(v.Type.(*ir.Optional))
 	}
@@ -50,8 +56,6 @@ func bufferExpr(x ir.Expr) bool {
 		return x.Func.MemoryBorrow != nil && !x.Func.MemoryBorrow.SystemMemory
 	case *ir.Invoke:
 		return x.T.MemoryBorrow != nil && !x.T.MemoryBorrow.SystemMemory
-	case *ir.Transfer:
-		return !x.Clone && bufferExpr(x.X)
 	case *ir.Some:
 		return bufferExpr(x.X)
 	case *ir.Unwrap:

@@ -99,7 +99,7 @@ fn zr_main() {
         {
             match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
                 '__zr_blk_1: {
-                    crate::zr_rt::raise((*((fallo).as_ref().unwrap())).clone());
+                    crate::zr_rt::raise((fallo).unwrap());
                 }
             })) {
                 Ok(__zr_tmp_2) => {

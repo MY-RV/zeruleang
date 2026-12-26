@@ -98,7 +98,7 @@ impl Info {
         &DATA
     }
     fn __zr_data_0(self) -> ___zr_Info_data {
-        ___zr_Info_data { point: Point { x: ((Self::__zr_data_0_table()[self as usize]).0).0, y: ((Self::__zr_data_0_table()[self as usize]).0).1 }, nums: ((Self::__zr_data_0_table()[self as usize]).1).iter().map(|__zr_item_4| (*__zr_item_4)).collect(), maybe: ((Self::__zr_data_0_table()[self as usize]).2).map(|__zr_item_5| (__zr_item_5).to_owned()), mode: (Self::__zr_data_0_table()[self as usize]).3 }
+        ___zr_Info_data { point: Point { x: ((Self::__zr_data_0_table()[self as usize]).0).0, y: ((Self::__zr_data_0_table()[self as usize]).0).1 }, nums: ((Self::__zr_data_0_table()[self as usize]).1).iter().map(|__zr_item_4| (*__zr_item_4)).collect(), maybe: ((Self::__zr_data_0_table()[self as usize]).2).as_ref().map(|__zr_item_5| ((*__zr_item_5)).to_owned()), mode: (Self::__zr_data_0_table()[self as usize]).3 }
     }
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::A, Self::B]
@@ -162,7 +162,7 @@ fn main() { zr_rt::run(zr_main) }
 fn zr_main() {
     let a: Info = Info::A;
     let copy: Info = a;
-    let mut d: ___zr_Info_data = { let __zr_entry_10 = Info::__zr_data_0_table()[(a) as usize]; ___zr_Info_data { point: Point { x: ((__zr_entry_10).0).0, y: ((__zr_entry_10).0).1 }, nums: ((__zr_entry_10).1).iter().map(|__zr_item_11| (*__zr_item_11)).collect(), maybe: ((__zr_entry_10).2).map(|__zr_item_12| (__zr_item_12).to_owned()), mode: (__zr_entry_10).3 } };
+    let mut d: ___zr_Info_data = { let __zr_entry_10 = &(Info::__zr_data_0_table()[(a) as usize]); ___zr_Info_data { point: Point { x: ((__zr_entry_10).0).0, y: ((__zr_entry_10).0).1 }, nums: ((__zr_entry_10).1).iter().map(|__zr_item_11| (*__zr_item_11)).collect(), maybe: ((__zr_entry_10).2).as_ref().map(|__zr_item_12| ((*__zr_item_12)).to_owned()), mode: (__zr_entry_10).3 } };
     println!("{} {} {} {} {} {}", a, copy, d.point.x, ((d.nums).len()), (d.maybe).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), d.mode);
     d.point.x = 8;
     { let __zr_tmp_13 = 9; let __zr_tmp_14 = &mut (d.nums); __zr_tmp_14.push(__zr_tmp_13);  };
@@ -191,10 +191,10 @@ fn zr_main() {
     let data: ___zr_Info_data = ('__zr_blk_16: {
     match true {
         true => {
-            break '__zr_blk_16 ({ let __zr_entry_17 = Info::__zr_data_0_table()[(Info::A) as usize]; ___zr_Info_data { point: Point { x: ((__zr_entry_17).0).0, y: ((__zr_entry_17).0).1 }, nums: ((__zr_entry_17).1).iter().map(|__zr_item_18| (*__zr_item_18)).collect(), maybe: ((__zr_entry_17).2).map(|__zr_item_19| (__zr_item_19).to_owned()), mode: (__zr_entry_17).3 } });
+            break '__zr_blk_16 ({ let __zr_entry_17 = &(Info::__zr_data_0_table()[(Info::A) as usize]); ___zr_Info_data { point: Point { x: ((__zr_entry_17).0).0, y: ((__zr_entry_17).0).1 }, nums: ((__zr_entry_17).1).iter().map(|__zr_item_18| (*__zr_item_18)).collect(), maybe: ((__zr_entry_17).2).as_ref().map(|__zr_item_19| ((*__zr_item_19)).to_owned()), mode: (__zr_entry_17).3 } });
         },
         false => {
-            break '__zr_blk_16 ({ let __zr_entry_20 = Info::__zr_data_0_table()[(Info::B) as usize]; ___zr_Info_data { point: Point { x: ((__zr_entry_20).0).0, y: ((__zr_entry_20).0).1 }, nums: ((__zr_entry_20).1).iter().map(|__zr_item_21| (*__zr_item_21)).collect(), maybe: ((__zr_entry_20).2).map(|__zr_item_22| (__zr_item_22).to_owned()), mode: (__zr_entry_20).3 } });
+            break '__zr_blk_16 ({ let __zr_entry_20 = &(Info::__zr_data_0_table()[(Info::B) as usize]); ___zr_Info_data { point: Point { x: ((__zr_entry_20).0).0, y: ((__zr_entry_20).0).1 }, nums: ((__zr_entry_20).1).iter().map(|__zr_item_21| (*__zr_item_21)).collect(), maybe: ((__zr_entry_20).2).as_ref().map(|__zr_item_22| ((*__zr_item_22)).to_owned()), mode: (__zr_entry_20).3 } });
         },
     }
 });

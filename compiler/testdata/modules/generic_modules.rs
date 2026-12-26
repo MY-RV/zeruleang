@@ -6,7 +6,7 @@ use crate::lib::Caja as Crate;
 use crate::lib::max as greater;
 
 fn main() {
-    let b: Crate<String> = Crate::<String>::new(&(("hola").to_string()));
+    let b: Crate<String> = Crate::<String>::new(&(String::from("hola")));
     println!("{}", (b.get()).as_str());
     println!("{}", (*(crate::lib::max::<i32>(&(3), &(7)))));
     let nested: Crate<Crate<i32>> = Crate::<Crate<i32>> { v: Crate::<i32> { v: 9 } };
@@ -22,7 +22,7 @@ mod lib {
 
     impl<T: ::std::clone::Clone + 'static> Caja<T> {
         pub(crate) fn new(v: &T) -> Caja<T> {
-            return Caja::<T> { v: (*v).clone() };
+            return Caja::<T> { v: (v).clone() };
         }
 
         pub(crate) fn get<'zr>(&'zr self) -> &'zr T {

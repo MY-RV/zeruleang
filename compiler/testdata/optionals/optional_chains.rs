@@ -37,14 +37,14 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     let empty: Option<User> = None;
-    let missing: Option<String> = ((empty).as_ref().and_then(|__zr_tmp_1| (__zr_tmp_1.address).clone())).as_ref().and_then(|__zr_tmp_0| (__zr_tmp_0.city).clone());
+    let missing = ((empty).as_ref().and_then(|__zr_tmp_1| (__zr_tmp_1.address).as_ref())).and_then(|__zr_tmp_0| (__zr_tmp_0.city).as_deref());
     println!("{}", (missing).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let user: Option<User> = Some(User { address: Some(Address { city: Some(String::from("Quito")) }), name: String::from("Ana") });
-    let city: Option<String> = ((user).as_ref().and_then(|__zr_tmp_3| (__zr_tmp_3.address).clone())).as_ref().and_then(|__zr_tmp_2| (__zr_tmp_2.city).clone());
-    let name: Option<String> = (user).as_ref().map(|__zr_tmp_4| (__zr_tmp_4.name).clone());
+    let city = ((user).as_ref().and_then(|__zr_tmp_3| (__zr_tmp_3.address).as_ref())).and_then(|__zr_tmp_2| (__zr_tmp_2.city).as_deref());
+    let name = (user).as_ref().map(|__zr_tmp_4| (__zr_tmp_4.name).as_str());
     println!("{}, {}", (city).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (name).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     if (user).is_some() {
-        println!("{}", ((user).as_ref().map(|__zr_tmp_5| (__zr_tmp_5.name).clone())).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+        println!("{}", ((user).as_ref().map(|__zr_tmp_5| (__zr_tmp_5.name).as_str())).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     }
     if (user).is_some() {
         println!("{}", (user).as_ref().unwrap().name);

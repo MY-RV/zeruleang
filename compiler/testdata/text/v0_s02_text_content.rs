@@ -162,12 +162,12 @@ mod __zr_text {
 }
 
 fn same(left: &str, right: &str) -> bool {
-    return ((left).to_string() == (right).to_string());
+    return (&(left)[..] == &(right)[..]);
 }
 
 fn main() {
     let owned: String = String::from("año");
-    println!("{} {} {}", same(&owned, "año"), (("é").to_string() == ("é").to_string()), (("é").to_string() != ("é").to_string()));
+    println!("{} {} {}", same(&owned, "año"), (&("é")[..] == &("é")[..]), (&("é")[..] != &("é")[..]));
     let empty: String = String::from("");
     let mut joined: String = format!("{}{}", (&empty).to_string(), ("ñ").to_string());
     joined += &empty;

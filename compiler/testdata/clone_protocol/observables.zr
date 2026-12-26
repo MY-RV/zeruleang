@@ -1,0 +1,39 @@
+struct Marca { n: i32 }
+Marca.[clone](): Marca {
+  stdo.line("clone {this.n}")
+  return Marca { n: this.n + 10 }
+}
+Marca.[==](otra: Marca): bool => this.n == otra.n
+struct Caja { marca: Marca }
+enum Turno { Uno, Dos }
+Turno.[clone](): Turno => Turno.Dos
+ver(t: Turno) { stdo.line(t) }
+recibir(t: *Turno) { stdo.line(t) }
+leer(xs: text[]) { stdo.line(xs.len()) }
+lista(...xs: text[]) { leer(clone xs) }
+main() {
+  xs := [Marca { n: 1 }, Marca { n: 2 }]
+  stdo.line(xs.get(1))
+  stdo.line(xs.map((x) => x.n))
+  stdo.line(xs.contains(Marca { n: 2 }))
+  stdo.line(xs.filter((x) => x.n == 1))
+  ys := [Marca { n: 3 }]
+  ys.push(...xs)
+  stdo.line(ys)
+  caja: Caja? = Caja { marca: Marca { n: 4 } }
+  v := caja?.marca
+  if v != nil { stdo.line(v.n) }
+  copia := clone caja?.marca
+  if copia != nil { stdo.line(copia.n) }
+  t := Turno.Uno
+  recibir(t)
+  ver(t)
+  ver(clone t)
+  lista("hola", "mundo")
+  stdo.line(clone 4)
+  stdo.line(clone true)
+  stdo.line(clone 'a')
+  stdo.line(clone "hola")
+  stdo.line(clone ("a" + "b"))
+  stdo.line(clone "valor {4}")
+}

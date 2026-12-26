@@ -1,5 +1,5 @@
 struct Caja<T> { v: T }
-Caja<T>:new(v: T): Caja<T> { return Caja<T> { v } } // WARNING: v se clona
+Caja<T>:new(v: T): Caja<T> { return Caja<T> { v: clone v } }
 Caja<T>:choose<U>(v: T, other: U): U { return other }
 Caja<T>.get(): T { return v }
 main() {

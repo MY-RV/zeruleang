@@ -178,13 +178,19 @@ func (e *emitter) arrowCode(a *ir.Arrow, c ctx, condition bool) string {
 	}
 	for _, cap := range a.Captures {
 		v := cap.Var
-		if lend == nil && a.Own && ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*" && (v.Generic || v.Type.Kind() == ir.KStruct)) {
+		en, enum := v.Type.(*ir.Enum)
+		repeatCase := enum && !ir.IsCopy(en)
+		if lend == nil && a.Own && (repeatCase || ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*" && (v.Generic || v.Type.Kind() == ir.KStruct))) {
 			name := e.fresh("capture")
 			mut := ""
 			if cap.Mode == "&" {
 				mut = "mut "
 			}
-			copies = append(copies, "let "+mut+name+" = "+e.expr(&ir.VarRef{Var: v}, owned)+";")
+			var value ir.Expr = &ir.VarRef{Var: v}
+			if repeatCase {
+				value = &ir.Clone{X: value, CaseOnly: true}
+			}
+			copies = append(copies, "let "+mut+name+" = "+e.expr(value, owned)+";")
 			e.captureNames[v] = name
 			e.captureOwned[v] = true
 		}
@@ -398,53 +404,22 @@ func (e *emitter) callbackArgument(x ir.Expr, p *ir.Var) string {
 // Adapt a concrete callback to the result expected by its generic declaration.
 func (e *emitter) callbackAdapterResult(x ir.Expr, pattern, actual *ir.Function, call string, inputs []string) string {
 	have, want := actual.ReturnBorrow, pattern.ReturnBorrow
-	if want == nil || have == nil {
+	if want == nil && have != nil {
+		// El verificador solo admite salidas propias en este adaptador.
+		return "(" + call + ").err().unwrap()"
+	}
+	if have == nil {
 		return e.adaptBorrowedResult(call, actual.Ret, have, want)
 	}
 	if !ir.CallbackViewProjection(pattern, actual.Ret) {
 		return e.adaptBorrowedResult(call, actual.Ret, have, want)
 	}
-	// A whole slice can be reborrowed through the original String or Vec.
-	// A subslice cannot, since it has no separate owning container.
+	// checkCallbackView solo permite el préstamo del argumento entero.
 	source := want.Sources[0]
-	view, owned := e.fresh("view"), e.fresh("owned")
-	arms, prepare := "", ""
-	wholeView := false
-	if pattern.Params[source].Type == pattern.Ret {
-		input := inputs[source]
-		whole := "Ok(" + input + ")"
-		wholeView = ir.IsWholeCallbackView(x, source)
-		if wholeView {
-			arms = "Ok(_) => " + whole + ", "
-		} else {
-			// Save the identity before a possible exclusive call. Holding the
-			// slice itself would borrow its owner during the callback.
-			ptr := e.fresh("origin")
-			original := e.callbackProjection(input, actual.Ret)
-			equal := "::std::ptr::eq(" + view + ", " + ptr + ")"
-			if actual.Ret == ir.UTF {
-				prepare = "let " + ptr + " = " + e.utfRegion(original) + "; "
-				equal = e.utfRegion(view) + " == " + ptr
-			} else {
-				prepare = "let " + ptr + " = " + original + " as *const _; "
-			}
-			arms = "Ok(" + view + ") if " + equal + " => " + whole + ", "
-		}
+	if pattern.Params[source].Type == pattern.Ret && ir.IsWholeCallbackView(x, source) {
+		return "(" + call + ").map(|_| " + inputs[source] + ")"
 	}
-	if !wholeView {
-		arms += "Ok(" + view + ") => Err(" + e.ownView(view, actual.Ret) + "), "
-	}
-	return "{ " + prepare + "match " + call + " { " + arms + "Err(" + owned + ") => Err(" + owned + ") } }"
-}
-
-// The tag distinguishes equal byte addresses interpreted as different encodings.
-func (e *emitter) utfRegion(view string) string {
-	base := "crate::" + e.textModule + "::UtfView::"
-	var arms []string
-	for _, variant := range []string{"U8", "U16", "U32"} {
-		arms = append(arms, base+variant+"(s) => ("+strings.TrimPrefix(variant, "U")+", s.as_ptr().cast::<u8>(), s.len())")
-	}
-	return "(match " + view + " { " + strings.Join(arms, ", ") + " })"
+	return "::std::result::Result::Err((" + call + ").err().unwrap())"
 }
 
 func (e *emitter) callbackProjection(code string, t ir.Type) string {

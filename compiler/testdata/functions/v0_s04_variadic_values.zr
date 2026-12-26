@@ -30,10 +30,10 @@ main() {
  forward("forwarded")
  texts("head", ...["a", "b"], make())
  a := "taken"
- takeOne(a) // WARNING: a se clona
+ takeOne(clone a)
  stdo.line(a)
  values := ["spread-taken"]
- take(values) // WARNING: values se clona
+ take(clone values)
  stdo.line(values[0])
  c := Counter { value: 1 }
  d := Counter { value: 2 }

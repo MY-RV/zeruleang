@@ -6,7 +6,7 @@ Item.duplicate(): Duplicate => Item { value: this.value }
 dup(x: Duplicate): Duplicate => x.duplicate()
 interface Cheaper { cheaperThan(other: Cost): bool; label(): text }
 struct Job: Retryable, Named { name: text }
-Job.describe(): text => this.name // WARNING: this.name se clona
+Job.describe(): text => clone this.name
 Job.retry(): bool => true
 struct User { name: text }
 User.describe(): text => "user {this.name}"
@@ -35,7 +35,7 @@ main() {
  owned := keep(j)
  stdo.line(owned.describe())
  stdo.line(same(Cost { amount: 3 }, Cost { amount: 3 }))
- d := dup(Item { value: 7 }) // WARNING: el resultado sobrevive a su origen
+ d := clone dup(Item { value: 7 })
  costs: Cheaper[] = [Cost { amount: 4 }]
  stdo.line(costs[0].label())
  stdo.line(costLabel(costs[0]))

@@ -1,6 +1,6 @@
 import { sleep, Duration } from "rust:tokio/time"
 
-dormir(nombre: text, ms: u64): text {
+dormir(nombre: *text, ms: u64): text {
   sleep(Duration:from_millis(ms))
   return nombre
 }

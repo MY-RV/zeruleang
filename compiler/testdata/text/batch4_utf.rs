@@ -385,6 +385,6 @@ fn zr_main() {
     let words: Vec<crate::__zr_text::UtfValue> = (((s).as_utf()).trim()).split(&((crate::__zr_text::UtfView::U8("ñ")).text()));
     println!("{} {}", (((words)[(0) as usize]).as_utf()).text(), (((words)[(1) as usize]).as_utf()).text());
     println!("{}", (((Snippet::__zr_data_0_table()[(Snippet::Sample) as usize]).0).trim()).text());
-    let card: __zr_Snippet_data = { let __zr_entry_4 = Snippet::__zr_data_0_table()[(Snippet::Sample) as usize]; __zr_Snippet_data { body: ((__zr_entry_4).0).to_owned() } };
+    let card: __zr_Snippet_data = { let __zr_entry_4 = &(Snippet::__zr_data_0_table()[(Snippet::Sample) as usize]); __zr_Snippet_data { body: ((__zr_entry_4).0).to_owned() } };
     println!("{}", (((card.body).as_utf()).trim()).text());
 }

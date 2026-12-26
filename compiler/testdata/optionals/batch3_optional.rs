@@ -34,11 +34,11 @@ struct Owner {
 
 impl Reading {
     fn read(&self) -> i32 {
-        return (match (self.n).clone() { Some(__zr_tmp_0) => __zr_tmp_0, None => 0 });
+        return (match self.n { Some(__zr_tmp_0) => __zr_tmp_0, None => 0 });
     }
 
-    fn maybe(&self) -> Option<i32> {
-        return (self.n).clone();
+    fn maybe<'zr>(&'zr self) -> &'zr Option<i32> {
+        return &(self.n);
     }
 
     fn add(&self, n: i32) -> i32 {
@@ -69,7 +69,7 @@ fn absentOrSmall(n: &Option<i32>) -> bool {
 }
 
 fn readIfPresent(r: &Option<Reading>) -> Option<i32> {
-    return match (r).as_ref() { Some(__zr_optional_7) => Some(__zr_optional_7.read()), None => None };
+    return match (r).as_ref() { Some(__zr_optional_35) => Some(__zr_optional_35.read()), None => None };
 }
 
 fn ownerLabel(o: &Option<Owner>) -> String {
@@ -91,24 +91,24 @@ fn zr_main() {
     if (r.n).is_some() {
         println!("{}", (r.n).unwrap() + 1);
     }
-    println!("{}", readOrZero(&Some((*(&r)).clone())));
+    println!("{}", readOrZero(&Some(r.clone())));
     println!("{}", readOrZero(&None));
-    println!("{}", inGuard(&Some((*(&r)).clone())));
+    println!("{}", inGuard(&Some(r.clone())));
     println!("{}", inGuard(&None));
     println!("{}", absentOrSmall(&None));
     println!("{}", absentOrSmall(&Some(0)));
     println!("{}", absentOrSmall(&Some(1)));
-    println!("{}", (readIfPresent(&Some((*(&r)).clone()))).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{}", (readIfPresent(&Some(r))).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     println!("{}", (readIfPresent(&None)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     println!("{}", ownerLabel(&Some(Owner { label: String::from("Alex") })));
     println!("{}", ownerLabel(&None));
     let missing: Option<Reading> = None;
     let mut present: Option<Reading> = Some(Reading { n: Some(10) });
-    println!("{}", (match (missing).as_ref() { Some(__zr_optional_13) => Some(__zr_optional_13.add(argument(10))), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{}", (match (present).as_ref() { Some(__zr_optional_14) => Some(__zr_optional_14.add(argument(2))), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{}", (match (present).as_ref() { Some(__zr_optional_15) => __zr_optional_15.maybe(), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    match (present).as_mut() { Some(__zr_optional_16) => __zr_optional_16.clear(), None => () };
-    println!("{}", (match (present).as_ref() { Some(__zr_optional_17) => __zr_optional_17.maybe(), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{}", (match (missing).as_ref() { Some(__zr_optional_41) => Some(__zr_optional_41.add(argument(10))), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{}", (match (present).as_ref() { Some(__zr_optional_42) => Some(__zr_optional_42.add(argument(2))), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    println!("{}", (match (present).as_ref() { Some(__zr_optional_43) => (__zr_optional_43.maybe()).to_owned(), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    match (present).as_mut() { Some(__zr_optional_44) => __zr_optional_44.clear(), None => () };
+    println!("{}", (match (present).as_ref() { Some(__zr_optional_45) => (__zr_optional_45.maybe()).to_owned(), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let n: i32 = 1;
     println!("{}", n);
     println!("{}", false);
@@ -131,7 +131,7 @@ fn zr_main() {
         let __zr_locked_2 = &mut *__zr_permit_4.__zr_get_mut();
         let __zr_permit_4_body = __zr_permit_4.__zr_body();
         {
-            match ((*__zr_locked_2)).as_mut() { Some(__zr_optional_21) => __zr_optional_21.clear(), None => () };
+            match ((*__zr_locked_2)).as_mut() { Some(__zr_optional_49) => __zr_optional_49.clear(), None => () };
         }
     };
     '__zr_acquire_5: {
@@ -140,7 +140,7 @@ fn zr_main() {
         let __zr_permit_8 = match __zr_port_7.__zr_lock() { ::std::result::Result::Ok(p) => p, ::std::result::Result::Err(msg) => break '__zr_acquire_5 };
         let __zr_locked_6 = &*__zr_permit_8.__zr_get();
         {
-            println!("{}", (match ((*__zr_locked_6)).as_ref() { Some(__zr_optional_24) => Some(__zr_optional_24.read()), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+            println!("{}", (match ((*__zr_locked_6)).as_ref() { Some(__zr_optional_52) => Some(__zr_optional_52.read()), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
         }
     };
 }

@@ -81,7 +81,7 @@ fn zr_main() {
     r#use(__zr_group_24, &None);
     r#use(__zr_group_24, &None);
     r#use(stamp("default", 3), &None);
-    forward(2, &Some(("hello").to_string()));
+    forward(2, &Some(String::from("hello")));
     r#use(4, &None);
     println!("{}", two(2, "two", 5));
     let (only,) = single();
