@@ -216,8 +216,13 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 		if x.Suspend {
 			a.suspend(x, "lock", live, inputs, frame)
 		}
-		if u := x.Options.Until; u != nil && u.Timeout != nil {
-			a.scan(u.Timeout, live, inputs, frame)
+		if u := x.Options.Until; u != nil {
+			first, last := u.Timeout, u.Cancel
+			if u.CancelFirst {
+				first, last = last, first
+			}
+			a.scan(last, live, inputs, frame)
+			a.scan(first, live, inputs, frame)
 		}
 		for i, target := range slices.Backward(x.Targets) {
 			a.scan(target.Expr(), live, inputs[:len(held)+i], frame)
@@ -328,7 +333,14 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 	wait := ""
 	switch x := node.(type) {
 	case *ir.TaskJoin:
+		if x.CancelFirst {
+			operands = []any{x.X, x.Cancel, x.Timeout}
+		}
 		wait = "wait()"
+	case *ir.TaskUntil:
+		if x.CancelFirst {
+			operands = []any{x.Condition, x.Cancel, x.Timeout}
+		}
 	case *ir.AtomicCall:
 		if x.Name == "waitWhileEq" && !x.Blocking {
 			wait = "waitWhileEq()"

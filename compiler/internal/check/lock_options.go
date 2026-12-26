@@ -99,7 +99,7 @@ func (c *checker) lockOptions(value syntax.Expr) (ir.LockOptions, syntax.Expr, b
 					pos := condition.ExprPos()
 					opts.Until = &ir.LockUntil{Line: pos.Line, Col: pos.Col}
 					if len(call.Args) == 2 {
-						opts.Until.Timeout = c.taskTimeout(call.Args[1], "Async:until")
+						opts.Until.WaitOptions = c.waitOptions(call.Args[1], "Async:until")
 					}
 					continue
 				}

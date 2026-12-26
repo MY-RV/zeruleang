@@ -79,19 +79,21 @@ func (e *emitter) taskSleep(x *ir.TaskSleep, c ctx) string {
 func (e *emitter) taskUntil(x *ir.TaskUntil, c ctx) string {
 	condition := e.expr(x.Condition, owned)
 	timeout := "::std::option::Option::None"
-	if x.Timeout != nil {
+	if e.usesCancelUntil {
+		timeout = e.waitPair(x.WaitOptions, true)
+	} else if x.Timeout != nil {
 		timeout = "::std::option::Option::Some(" + e.expr(x.Timeout, owned) + ")"
 	}
 	code := "crate::zr_rt::until(" + condition + ", " + timeout + ")"
 	return e.valueAdapt(code, x.Type(), c)
 }
 
-func (e *emitter) timedTaskJoin(x *ir.TaskJoin, c ctx) string {
+func (e *emitter) interruptibleTaskJoin(x *ir.TaskJoin, c ctx) string {
 	extract := "::std::option::Option::take"
 	if x.Repeat {
 		extract = "|value| *value"
 	}
-	code := "(" + e.expr(x.X, natural) + ").wait_timeout(" + e.expr(x.Timeout, owned) + ", " + extract + ").await"
+	code := "(" + e.expr(x.X, natural) + ").wait" + e.waitMethod(x.WaitOptions, ", "+extract) + ".await"
 	return e.valueAdapt(code, x.Type(), c)
 }
 
@@ -137,8 +139,11 @@ func (e *emitter) taskTimeSupport() {
 	if e.usesTimedWait {
 		e.runtimeLines(strings.ReplaceAll(timedWaitRuntime, "$ERROR", "super::"+e.errorType))
 	}
+	if e.usesCancelWait {
+		e.cancelSupport()
+	}
 	if e.usesUntil {
-		e.runtimeLines(untilRuntime)
+		e.untilSupport()
 	}
 }
 
@@ -318,7 +323,7 @@ const timeoutErrorRuntime = `
 fn timeout_error() -> $ERROR { $ERROR::from("se acabó el tiempo".to_owned()) }
 `
 
-const timedWaitRuntime = `
+const taskListenerRuntime = `
 // Give each timed wait its own registration, so cancellation can remove it
 // without removing another wait that happens to have the same executor waker.
 struct TimedWake(Mutex<Waker>);
@@ -352,12 +357,16 @@ impl<T> Drop for TimedListener<'_, T> {
         }
     }
 }
-impl<T> Task<T> {
-    pub(crate) async fn wait_timeout(&self, duration: Time, extract: fn(&mut Option<T>) -> Option<T>) -> Result<T, $ERROR> {
-        self.timed_result(duration, |state| match state.value.as_mut()? {
+`
+
+const taskDelivery = `|state| match state.value.as_mut()? {
             Ok(value) => Some(extract(value).ok_or_else(|| $ERROR::from("el resultado de la tarea ya fue retirado".to_owned()))),
             Err(error) => Some(Err(error.clone())),
-        }).await
+        }`
+
+const timedWaitRuntime = taskListenerRuntime + `impl<T> Task<T> {
+    pub(crate) async fn wait_timeout(&self, duration: Time, extract: fn(&mut Option<T>) -> Option<T>) -> Result<T, $ERROR> {
+        self.timed_result(duration, ` + taskDelivery + `).await
     }
     async fn timed_result<U>(&self, duration: Time, mut deliver: impl FnMut(&mut State<T>) -> Option<Result<U, $ERROR>>) -> Result<U, $ERROR> {
         let mut timer = Timer::new(duration);
@@ -379,7 +388,7 @@ impl<T> Task<T> {
 `
 
 const untilRuntime = `
-pub(super) fn until(mut condition: impl FnMut() -> bool + Send + 'static, timeout: Option<Time>) -> Task<()> {
+pub(super) fn until(mut condition: impl FnMut() -> bool + Send + 'static, $OPTIONS) -> Task<()> {$SETUP
     let started = monotonic_nanos();
     let deadline = timeout.map(|duration| started + duration.ticks().max(0) as u128);
     let immediate = deadline == Some(started);
@@ -390,7 +399,7 @@ pub(super) fn until(mut condition: impl FnMut() -> bool + Send + 'static, timeou
             let now = monotonic_nanos();
             if deadline.is_some_and(|at| now >= at) { raise(timeout_error()); }
             let next_check = now + 1_000_000;
-            Timer::at(deadline.map_or(next_check, |at| next_check.min(at))).await;
+            $SLEEP
         }
     })
 }

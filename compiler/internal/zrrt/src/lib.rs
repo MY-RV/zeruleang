@@ -10,6 +10,7 @@ compile_error!("zerulean todavía no admite destinos con direcciones de otro anc
 
 pub mod atomic;
 pub mod buffer;
+pub mod cancel;
 pub mod global;
 pub mod lock;
 mod lock_word;

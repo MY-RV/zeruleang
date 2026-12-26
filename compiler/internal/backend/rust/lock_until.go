@@ -15,14 +15,18 @@ type lockView struct {
 // terminan con la llamada, antes de dormir o de prestar el valor al cuerpo.
 func (e *emitter) lockUntil(u *ir.LockUntil, key string, views []lockView) string {
 	timeout := e.none
-	if u.Timeout != nil {
+	method := key + ".__zr_lock_until"
+	if u.Cancel != nil {
+		method += "_cancel"
+		timeout = "&" + e.cancelOptions(u.WaitOptions)
+	} else if u.Timeout != nil {
 		timeout = e.some + "(" + e.timeTicks(u.Timeout) + ")"
 	}
 	args := "(" + timeout + ", " + e.lockTest(u, views) + ")"
 	if !e.usesTasks {
-		return key + ".__zr_lock_until" + args
+		return method + args
 	}
-	future := key + ".__zr_lock_until_async" + args
+	future := method + "_async" + args
 	if e.async {
 		return future + ".await"
 	}

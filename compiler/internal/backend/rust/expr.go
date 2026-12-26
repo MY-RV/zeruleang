@@ -162,12 +162,14 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.expr(x.X, c)
 	case *ir.Task:
 		return e.taskExpr(x)
+	case *ir.CancelCall:
+		return e.cancelCall(x, c)
 	case *ir.TaskJoin:
 		if x.SharedResult != nil {
 			return e.sharedTaskJoin(x, c)
 		}
-		if x.Timeout != nil {
-			return e.timedTaskJoin(x, c)
+		if x.Interruptible() {
+			return e.interruptibleTaskJoin(x, c)
 		}
 		method := "wait"
 		mode := owned

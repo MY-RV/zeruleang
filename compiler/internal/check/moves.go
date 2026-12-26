@@ -269,7 +269,7 @@ func (c *checker) implicitCopy(x ir.Expr, p syntax.Pos, reason string) ir.Expr {
 }
 
 func requiresExplicitClone(t ir.Type) bool {
-	return ir.IsTime(t) || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || t.Kind() == ir.KUninit || t.Kind() == ir.KExclusive || ir.IsAtomic(t)
+	return t == ir.CancelToken || ir.IsTime(t) || t.Kind() == ir.KPointer || t.Kind() == ir.KOwner || t.Kind() == ir.KUninit || t.Kind() == ir.KExclusive || ir.IsAtomic(t)
 }
 
 // consume: guardar o devolver una variable dueña la mueve (x := y mueve).

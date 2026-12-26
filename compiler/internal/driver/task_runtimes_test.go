@@ -55,6 +55,12 @@ func TestTaskAndYieldRuntimes(t *testing.T) {
 			"concurrency/atomic_wait",
 			"concurrency/atomic_wake",
 			"concurrency/atomic_wake_all",
+			"definition/c17_cancelar",
+			"concurrency/cancel_token",
+			"concurrency/cancel_wait",
+			"concurrency/cancel_stress", // runTaskRuntimeBinary limita el proceso a 15 s.
+			"concurrency/cancel_lock",
+			"concurrency/cancel_block",
 			"concurrency/fiber",
 			"concurrency/fiber_sglthrd",
 			"concurrency/fiber_from_async",

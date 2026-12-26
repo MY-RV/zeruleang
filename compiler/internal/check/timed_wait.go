@@ -2,7 +2,7 @@ package check
 
 import "github.com/my-rv/zeruleang/internal/ir"
 
-// Una espera con plazo entrega el resultado solo en la ruta de éxito.
+// Una espera con plazo o cancelación entrega el resultado solo en la ruta de éxito.
 // Se conserva la identidad de la tarea, aunque después se mueva la manija.
 type timedDelivery struct {
 	variable *ir.Var
@@ -11,7 +11,7 @@ type timedDelivery struct {
 }
 
 func (s *flowState) bindTimedWait(join *ir.TaskJoin, vars []*ir.Var) {
-	if join.Timeout == nil || join.Repeat || join.SharedResult != nil {
+	if !join.Interruptible() || join.Repeat || join.SharedResult != nil {
 		return
 	}
 	for _, receipt := range s.receipts(join.X) {
@@ -28,7 +28,7 @@ func (s *flowState) bindTimedWait(join *ir.TaskJoin, vars []*ir.Var) {
 }
 
 // No se marca como entrega incondicional al entrar en una rama. Al
-// reunirla con la de timeout, otra prueba del error aún permite reintentar.
+// reunirla con la de interrupción, otra prueba del error aún permite reintentar.
 func (s *flowState) delivered(receipt taskReceipt) bool {
 	if s.waitedReceipts[receipt] {
 		return true

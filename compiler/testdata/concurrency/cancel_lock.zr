@@ -1,0 +1,34 @@
+import { CancelToken } from "zr:sync"
+import { Time } from "zr:time"
+
+main() {
+  c := CancelToken:new()
+  alias := clone c
+  a := ref 0
+  b := ref 0
+  f := fiber { alias.cancel() }
+  fallo := lock((a.write:{v: x}, b.write:{v: y}), {
+    entry: Async:until(() => x + y > 0, { cancel: c, timeout: Time:asDays(1) })
+  }) { stdo.line("no entra") }
+  stdo.line(fallo)
+  _ := f.wait()
+  libre := lock((a.write, b.write), { entry: "immediate" }) {
+    a.write.v = 1
+    b.write.v = 2
+  }
+  if libre != nil { raise libre }
+  otro := CancelToken:new()
+  listo := lock((a.read:{v: x}, b.read:{v: y}), {
+    entry: Async:until(() => x + y == 3, { cancel: c })
+  }) {
+    otro.cancel()
+    stdo.line("{x + y} {otro.cancelled()}")
+  }
+  if listo != nil { raise listo }
+  espera := Async:until(() => false, { cancel: c })
+  err := espera.wait()
+  stdo.line(err)
+  inmediata := Async:until(() => true, { cancel: c })
+  ok := inmediata.wait()
+  stdo.line(ok == nil)
+}

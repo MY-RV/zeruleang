@@ -1,0 +1,29 @@
+import { CancelToken } from "zr:sync"
+
+tomar(c: *CancelToken) { c.cancel() }
+
+main() {
+  _ := CancelToken {} // ERROR: CancelToken es opaco
+  _ := CancelToken:new(true) // ERROR: new() no recibe argumentos
+  c := CancelToken:new()
+  c.cancel(1) // ERROR: cancel() no recibe argumentos
+  t := async { return [1] }
+  _ := t.wait({ cancel: c, cancel: c }) // ERROR: opción cancel repetida
+  _ := t.wait({ cancel: true }) // ERROR: cancel necesita CancelToken
+  u := async { return 1 }
+  _ := u.wait({ parar: c }) // ERROR: opción desconocida parar
+  r := ref 1
+  _ := lock(r.read, { entry: Async:until(() => true, { cancel: 1 }) }) {} // ERROR: cancel necesita CancelToken
+  _ := Async:until(() => true, { cancel: c, cancel: c }).wait() // ERROR: opción cancel repetida
+  otro := clone c
+  tomar(c)
+  c.cancel() // ERROR: c ya no tiene valor: se movió
+  d := CancelToken:new()
+  tomar(d)
+  _ := t.wait({ cancel: d }) // ERROR: d ya no tiene valor: se movió
+  datos, err := t.wait({ cancel: otro })
+  if err == nil {
+    stdo.line(datos[0])
+    _ := t.wait() // ERROR: el resultado de la tarea ya se entregó
+  }
+}

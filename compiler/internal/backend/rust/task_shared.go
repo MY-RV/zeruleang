@@ -8,8 +8,8 @@ import (
 
 func (e *emitter) sharedTaskJoin(x *ir.TaskJoin, c ctx) string {
 	code := "(" + e.expr(x.X, natural) + ").wait_shared"
-	if x.Timeout != nil {
-		code += "_timeout(" + e.expr(x.Timeout, owned) + ")"
+	if x.Interruptible() {
+		code += e.waitMethod(x.WaitOptions, "")
 	} else {
 		code += "()"
 	}

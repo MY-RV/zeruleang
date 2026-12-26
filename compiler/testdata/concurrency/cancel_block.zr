@@ -1,0 +1,20 @@
+import { CancelToken } from "zr:sync"
+
+struct Caja { n: i32 }
+pub Caja.[lock](opts: LockOptions): Result<ActiveLock> {
+  return Lock:keys(@this.n).lock(opts)
+}
+
+main() {
+  c := CancelToken:new()
+  c.cancel()
+  r := ref 0
+  fallo := lock(r.write:{v}, { entry: Async:until(() => v > 0, { cancel: c }) }) { v += 1 }
+  stdo.line(fallo)
+  ok := lock(r.write:{v}, { entry: Async:until(() => v == 0, { cancel: c }) }) { v += 1 }
+  stdo.line(ok == nil)
+  caja := Caja { n: 0 }
+  espera := lock(caja, { entry: Async:until(() => caja.n > 0, { cancel: c }) }) {}
+  stdo.line(espera)
+  _ := lock(caja, { entry: "immediate" }) { stdo.line("libre") }
+}

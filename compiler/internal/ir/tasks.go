@@ -34,9 +34,9 @@ func (e *Task) Type() Type { return e.T }
 type TaskJoin struct {
 	SharedResult Type // IRef<T> o void al esperar por IRef.v; nil para una entrega ordinaria.
 	X            Expr
-	Timeout      Expr
-	Repeat       bool
-	Borrowed     bool
+	WaitOptions
+	Repeat   bool
+	Borrowed bool
 }
 
 func (e *TaskJoin) Type() Type {

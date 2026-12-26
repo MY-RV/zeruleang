@@ -118,10 +118,11 @@ func IsLockToken(t Type) bool {
 }
 
 // A diferencia de TaskUntil, la condición se presta para cada intento.
-// El plazo se evalúa en la cabecera, antes de tomar los permisos.
+// Las opciones se evalúan en la cabecera, antes de tomar los permisos.
 type LockUntil struct {
-	Condition, Timeout Expr
-	Line, Col          int
+	Condition Expr
+	WaitOptions
+	Line, Col int
 }
 
 type LockOptions struct {

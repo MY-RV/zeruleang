@@ -1,0 +1,40 @@
+import { CancelToken } from "zr:sync"
+
+struct Caja { aviso: CancelToken }
+
+nieto(c: CancelToken): CancelToken {
+  medio := c.child()
+  return medio.child()
+}
+
+alSalir(): CancelToken {
+  c := CancelToken:new()
+  defer c.cancel()
+  return c.child()
+}
+
+salir(c: CancelToken) { defer c.cancel() }
+
+main() {
+  stdo.line(alSalir().cancelled())
+  padre := CancelToken:new()
+  otro := padre.child()
+  otro.cancel()
+  otro.cancel()
+  stdo.line("{padre.cancelled()} {otro.cancelled()}")
+  caja := Caja { aviso: nieto(padre) }
+  lista := [clone caja.aviso]
+  opcional: CancelToken? = clone lista[0]
+  {
+    temporal := clone padre
+    stdo.line(temporal.cancelled())
+  }
+  stdo.line(caja.aviso.cancelled())
+  copia := clone padre
+  aviso := async salir(copia)
+  fin := aviso.wait()
+  if fin != nil { raise fin }
+  nuevo := padre.child()
+  stdo.line("{padre.cancelled()} {nuevo.cancelled()} {lista[0].cancelled()}")
+  if opcional != nil { stdo.line(opcional.cancelled()) }
+}

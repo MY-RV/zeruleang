@@ -270,6 +270,21 @@ pub fn wake_all<T>(target: &T) {
     notify_all(signals);
 }
 
+// Retira primero todas las colas de una familia. Un despertador que falla
+// no impide avisar a los demás ni se ejecuta con el registro tomado.
+pub(crate) fn wake_many<'a, T: 'a>(targets: impl Iterator<Item = &'a T>) {
+    let mut signals = VecDeque::new();
+    {
+        let mut table = parking().lock().unwrap();
+        for target in targets {
+            if let Some(mut queue) = table.remove(&addr(target)) {
+                signals.append(&mut queue);
+            }
+        }
+    }
+    notify_all(signals);
+}
+
 fn notify_all(signals: VecDeque<Arc<Signal>>) {
     use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
 

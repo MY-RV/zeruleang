@@ -19,6 +19,7 @@ type symbol struct {
 	fields                map[string]*symbol
 	elem                  *symbol
 	arrayLen              string
+	waitOptions           bool
 	elems                 []*symbol
 }
 type binding struct {
@@ -76,6 +77,7 @@ func buildIndex(a driver.Analysis) *index {
 	putMethod(x.native, err, "errmsg", &symbol{name: "errmsg", signature: "errmsg(): text", ret: x.primitives["text"]})
 	x.rawTextBuiltins()
 	x.timeTypes = x.timeBuiltins()
+	cancelToken := x.cancelBuiltin()
 	x.atomic = &symbol{name: "Atomic", signature: "Atomic<T>", docs: "Valor atómico de `zr:sync`. Admite bool, Integer y @T. Se mueve y no se clona."}
 	files := a.Files
 	if a.Prelude != nil {
@@ -147,6 +149,8 @@ func buildIndex(a driver.Analysis) *index {
 					if imp.Path == "zr:sync" {
 						if n.Name == "Atomic" {
 							s = x.atomic
+						} else if n.Name == "CancelToken" {
+							s = cancelToken
 						}
 					} else if standard {
 						s = x.timeTypes[n.Name]
@@ -718,12 +722,16 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 				fi.recordName(sel.Pos, sel.Name, f)
 			}
 		}
+		waitOptionUses(fi, n, f)
 		var firstArg *symbol
 		for i, arg := range n.Args {
 			v := x.expr(fi, arg, e)
 			if i == 0 {
 				firstArg = valueType(v)
 			}
+		}
+		if receipt := x.taskReceipt(n, firstArg); receipt != nil {
+			return receipt
 		}
 		if f == x.primitives["Text"].fields["repair"] && len(n.Args) == 1 {
 			return x.textRepairResult(firstArg)
@@ -887,6 +895,7 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		inner := x.label(fi, n.Pos, n.Label, scope(e))
 		x.walkType(fi, n.Type, inner)
 		v := x.expr(fi, n.X, inner)
+		x.expr(fi, n.Options, inner)
 		x.block(fi, n.Body, inner)
 		return v
 	case *syntax.TaskExpr:
@@ -898,6 +907,7 @@ func (x *index) expr(fi *fileIndex, node syntax.Expr, e *environment) *symbol {
 		x.stmt(fi, n.Target, inner)
 		x.block(fi, n.Body, inner)
 		x.rescue(fi, n.Rescue, inner)
+		return x.primitives["Async"]
 	default:
 		x.walkGeneric(fi, node, e)
 	}

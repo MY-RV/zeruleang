@@ -164,18 +164,21 @@ func (x *index) timeBuiltins() map[string]*symbol {
 		s.fields["now"] = &symbol{name: "now", signature: name + ":now(): " + name, docs: docs, ret: s}
 		return s
 	}
+	async := x.primitives["Async"]
+	putMethod(x.native, async, "wait", &symbol{
+		name: "wait", signature: "wait(" + waitOptions + "): Result<T>", docs: waitDocs, waitOptions: true,
+	})
 	receipt := &symbol{name: "Async<void>"}
 	putMethod(x.native, receipt, "wait", &symbol{
-		name: "wait", signature: "wait({ timeout: Time }?): Error?",
-		docs: "Espera la tarea. Si vence el plazo, devuelve un error y se puede volver a esperar.",
+		name: "wait", signature: "wait(" + waitOptions + "): Error?", docs: waitDocs, waitOptions: true,
 	})
 	x.primitives["Async"].fields["sleep"] = &symbol{
 		name: "sleep", signature: "Async:sleep(t: Time): Async<void>", ret: receipt,
 		docs: "Espera sin bloquear el hilo.",
 	}
 	x.primitives["Async"].fields["until"] = &symbol{
-		name: "until", signature: "Async:until(condition: () => bool, { timeout: Time }?): Async<void>", ret: receipt,
-		docs: "Espera a que la condición sea verdadera o venza el plazo.",
+		name: "until", signature: "Async:until(condition: () => bool, " + waitOptions + "): Async<void>", ret: receipt,
+		docs: "Espera hasta que se cumpla la condición, venza el plazo o se cancele el token.", waitOptions: true,
 	}
 	x.primitives["Thread"].fields["sleep"] = &symbol{
 		name: "sleep", signature: "Thread:sleep(t: Time)", docs: "Detiene el hilo durante el tiempo indicado.",

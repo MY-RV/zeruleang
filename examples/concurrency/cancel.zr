@@ -1,0 +1,14 @@
+import { CancelToken } from "zr:sync"
+
+main() {
+  aviso := CancelToken:new()
+  trabajo := fiber { return "reporte listo" }
+
+  aviso.cancel()
+  _, errorEspera := trabajo.wait({ cancel: aviso })
+  if errorEspera != nil { stdo.line(errorEspera) }
+
+  // La fibra sigue pendiente y conserva el resultado.
+  reporte, err := trabajo.wait()
+  if err == nil { stdo.line(reporte) }
+}

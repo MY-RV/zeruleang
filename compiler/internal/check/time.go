@@ -190,7 +190,7 @@ func (c *checker) untilWaits(condition ir.Expr, pos syntax.Pos, blockingWaits fu
 
 func (c *checker) untilArity(call *syntax.Call) bool {
 	if len(call.Args) < 1 || len(call.Args) > 2 {
-		c.errf(call.Pos, "Async:until pide una condición () => bool y un space de opciones { timeout }")
+		c.errf(call.Pos, "Async:until pide una condición () => bool y un space de opciones { timeout } o { cancel }")
 		return false
 	}
 	return true
@@ -212,49 +212,13 @@ func (c *checker) taskUntil(call *syntax.Call, sel *syntax.Selector, explicit []
 		return bad
 	}
 	condition = c.ownCapture(condition, transferPurpose{kind: moveTaskCapture}, arg.ExprPos())
-	var timeout ir.Expr
+	var opts ir.WaitOptions
 	if len(call.Args) == 2 {
-		timeout = c.taskTimeout(call.Args[1], "Async:until")
+		opts = c.waitOptions(call.Args[1], "Async:until")
 	}
-	out := &ir.TaskUntil{Condition: condition, Timeout: timeout}
+	out := &ir.TaskUntil{Condition: condition, WaitOptions: opts}
 	if c.taskPositions != nil {
 		c.taskPositions[out] = call.Pos
 	}
 	return out
-}
-
-func (c *checker) taskTimeout(options syntax.Expr, owner string) ir.Expr {
-	fields := c.optionFields(options)
-	_, literal := unparen(options).(*syntax.GroupLit)
-	_, bound := c.groupBinding(options)
-	if !literal && !bound {
-		if owner == "wait()" {
-			c.errf(options.ExprPos(), "wait() no recibe argumentos posicionales; usa { timeout }")
-		} else {
-			c.errf(options.ExprPos(), "%s necesita un space de opciones { timeout }", owner)
-		}
-		return nil
-	}
-	var timeout ir.Expr
-	for _, field := range fields {
-		if field.Name != "timeout" {
-			c.errf(field.Pos, "opción desconocida %s; usa timeout", field.Name)
-			continue
-		}
-		if timeout != nil {
-			c.errf(field.Pos, "opción timeout repetida; déjala una vez")
-			continue
-		}
-		value := field.Value
-		if value == nil {
-			value = &syntax.Selector{Pos: field.Pos, Name: field.Name, X: options}
-		}
-		timeout = c.expr(value, ir.Time)
-		if timeout.Type() == ir.Time {
-			timeout = c.consume(timeout, callArgument(owner), field.Pos)
-		} else if timeout.Type() != ir.Invalid {
-			c.errf(field.Pos, "timeout necesita Time; llegó %s", timeout.Type())
-		}
-	}
-	return timeout
 }

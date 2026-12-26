@@ -1,0 +1,77 @@
+import { Atomic, CancelToken } from "zr:sync"
+import { Time } from "zr:time"
+
+abrir(p: IRef<Atomic<bool>>) {
+  p.v.set(true)
+  p.v.wakeAll()
+}
+
+valor(p: IRef<Atomic<bool>>): i32 {
+  p.v.waitWhileEq(false)
+  return 7
+}
+
+main() {
+  c := CancelToken:new()
+  hijo := c.child()
+  copia := clone c
+  paso := iref Atomic<bool>:new(false)
+  activar := clone paso
+  aviso := thread {
+    paso.v.waitWhileEq(false)
+    copia.cancel()
+  }
+  puerta := iref Atomic<bool>:new(false)
+  entrada := clone puerta
+  hilo := thread {
+    entrada.v.waitWhileEq(false)
+    return [8]
+  }
+  // La fibra abre el paso al hilo que cancela al suspenderse main.
+  f := fiber abrir(activar)
+  falta, fallo := hilo.wait({ cancel: hijo, timeout: Time:asDays(1) })
+  stdo.line("{falta == nil} {fallo}")
+  _ := f.wait()
+  _ := aviso.wait()
+
+  a := clone puerta
+  b := clone puerta
+  d := clone puerta
+  todos := Async:all([async valor(a)])
+  alguno := Async:any([async valor(b)])
+  carrera := Async:race([async valor(d)])
+  _, e1 := todos.wait({ cancel: c, timeout: Time:asDays(1) })
+  _, e2 := alguno.wait({ cancel: c })
+  _, e3 := carrera.wait({ cancel: c })
+  stdo.line("{e1} | {e2} | {e3}")
+  pausa := Async:sleep(Time:asDays(1)).wait({ cancel: c })
+  stdo.line(pausa)
+
+  acceso := clone puerta
+  pendiente := async valor(acceso)
+  s := iref pendiente
+  _, e4 := s.v.wait({ timeout: Time:asDays(1), cancel: c })
+  stdo.line(e4)
+  activo := CancelToken:new()
+  _, plazo := carrera.wait({ timeout: Time:asNs(0), cancel: activo })
+  stdo.line("{plazo} {activo.cancelled()}")
+  abrir(puerta)
+  datos, eh := hilo.wait()
+  if eh != nil { raise eh }
+  xs, et := todos.wait()
+  if et != nil { raise et }
+  x, ea := alguno.wait()
+  if ea != nil { raise ea }
+  y, ec := carrera.wait()
+  if ec != nil { raise ec }
+  stdo.line("{datos[0]} {xs[0]} {x} {y}")
+  opciones := ({ cancel: clone c })
+  repetido, ex := carrera.wait(opciones)
+  if ex != nil { raise ex }
+  stdo.line(repetido)
+  r, er := s.v.wait()
+  if er != nil { raise er }
+  z, ez := s.v.wait({ timeout: Time:asNs(0), cancel: c })
+  if ez != nil { raise ez }
+  stdo.line("{r == z} {z.v} {c.cancelled()}")
+}

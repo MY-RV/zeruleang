@@ -44,6 +44,8 @@ type plan struct {
 	usesAsyncSleep     bool
 	usesUntil          bool
 	usesTimedWait      bool
+	usesCancelWait     bool
+	usesCancelUntil    bool
 	usesYield          bool
 	needsTokio         bool
 	needsZrrt          bool // Las primitivas que lo requieren empiezan en la tanda de punteros.

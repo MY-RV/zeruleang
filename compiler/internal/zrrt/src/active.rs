@@ -12,7 +12,7 @@ use std::sync::Arc;
 #[derive(Clone, Copy)]
 pub struct Options<'a> {
     options: LockOptions<'a>,
-    deadline: Deadline,
+    deadline: Deadline<'a>,
     // Presente si no poder entrar solo significa reintentar el grupo.
     // Atómico para que las opciones puedan cruzar un await.
     busy: Option<&'a AtomicBool>,
@@ -21,6 +21,10 @@ pub struct Options<'a> {
 impl<'a> Options<'a> {
     pub fn new(options: LockOptions<'a>, timeout: Option<i128>) -> Self {
         Self { options, deadline: Deadline::new(timeout), busy: None }
+    }
+
+    pub fn new_cancel(options: LockOptions<'a>, wait: &'a (Option<i128>, crate::cancel::CancelToken)) -> Self {
+        Self { options, deadline: Deadline::cancellable(wait), busy: None }
     }
 
     fn attempt<'b>(self, busy: &'b AtomicBool) -> Options<'b> where 'a: 'b {
@@ -224,6 +228,7 @@ fn take_all<'a, E: From<String>>(
             match take(i, if k == 0 { opts } else { opts.attempt(&busy) }) {
                 Ok(active) => batch.adopt(active).map_err(String::from)?,
                 Err(_) if busy.load(Relaxed) => {
+                    opts.deadline.check_cancel().map_err(String::from)?;
                     first = i;
                     continue 'retry;
                 }
@@ -255,7 +260,8 @@ fn probe<'a, E: From<String>>(
         batch.pending = false;
         return Ok(Probe::Ready(batch));
     }
-    if batch.targets.is_empty() || matches!(opts.deadline, Deadline::Immediate) {
+    opts.deadline.check_cancel().map_err(String::from)?;
+    if batch.targets.is_empty() || opts.deadline.immediate() {
         return Err(TIMEOUT.to_string().into());
     }
     Ok(Probe::Retry(batch.targets.iter().map(|t| (t.clone(), t.word().version())).collect()))

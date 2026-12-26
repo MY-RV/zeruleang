@@ -128,7 +128,7 @@ pub(crate) async fn wait_until(
     word: &LockWord,
     mode: Mode,
     waited: bool,
-    deadline: Deadline,
+    deadline: Deadline<'_>,
 ) -> Result<(), &'static str> {
     if holding() {
         return block(deadline.wait(graph::wait(current(), word, mode)));

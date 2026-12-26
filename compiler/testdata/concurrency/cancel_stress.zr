@@ -1,0 +1,54 @@
+import { Atomic, CancelToken } from "zr:sync"
+
+esperar(s: IRef<Async<i32>>, c: CancelToken, listos: IRef<Atomic<i32>>) {
+  listos.v.add(1)
+  listos.v.wakeAll()
+  _, err := s.v.wait({ cancel: c })
+  if err == nil { raise "la tarea aún no podía terminar" }
+  if !c.cancelled() { raise err }
+}
+
+cancelar(c: CancelToken, listos: IRef<Atomic<i32>>) {
+  for {
+    n := listos.v.get()
+    if n == 128 { break }
+    listos.v.waitWhileEq(n)
+  }
+  c.cancel()
+}
+
+ronda(s: IRef<Async<i32>>) {
+  padre := CancelToken:new()
+  hijo := padre.child()
+  listos := iref Atomic<i32>:new(0)
+  tareas: Async<void>[] = []
+  for i in 0..4 {
+    token := i == 0 ? clone hijo : clone padre
+    contador := clone listos
+    tareas.push(thread cancelar(token, contador))
+  }
+  for i in 0..128 {
+    token := i % 2 == 0 ? clone padre : hijo.child()
+    recibido := clone s
+    contador := clone listos
+    tareas.push(async esperar(recibido, token, contador))
+  }
+  _, err := Async:all(tareas).wait()
+  if err != nil { raise err }
+}
+
+main() {
+  puerta := iref Atomic<bool>:new(false)
+  acceso := clone puerta
+  tarea := async {
+    acceso.v.waitWhileEq(false)
+    return 42
+  }
+  s := iref tarea
+  for i in 0..32 { ronda(s) }
+  puerta.v.set(true)
+  puerta.v.wakeAll()
+  dato, err := s.v.wait()
+  if err != nil { raise err }
+  stdo.line(dato.v)
+}

@@ -106,7 +106,7 @@ func (c *checker) checkLockSize(t ir.Type, pos syntax.Pos) bool {
 func zeroLockSize(t ir.Type) bool {
 	switch x := t.(type) {
 	case *ir.Struct:
-		if x.RustPath != "" || x.COpaque || ir.IsHandleType(t) || ir.IsAtomic(t) || ir.IsArenaMem(t) {
+		if x.RustPath != "" || x.COpaque || ir.IsHandleType(t) || ir.IsAtomic(t) || t == ir.CancelToken || ir.IsArenaMem(t) {
 			return false
 		}
 		for _, f := range x.Fields {

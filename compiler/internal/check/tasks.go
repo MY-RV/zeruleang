@@ -212,14 +212,14 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 		return bad
 	}
 	elem := recv.Type().(*ir.Async).Elem
-	var timeout ir.Expr
+	var opts ir.WaitOptions
 	if len(call.Args) > 1 {
-		c.errf(call.Pos, "wait() no recibe argumentos posicionales; usa { timeout }")
+		c.errf(call.Pos, "wait() no recibe argumentos posicionales; usa { timeout } o { cancel }")
 		return bad
 	}
 	if len(call.Args) == 1 {
 		release := c.hold(recv)
-		timeout = c.taskTimeout(call.Args[0], "wait()")
+		opts = c.waitOptions(call.Args[0], "wait()")
 		release()
 	}
 	view, origins := c.viewOf(recv)
@@ -229,11 +229,11 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 			c.capturePlace(field.X, "")
 		}
 		c.observeSharedTask(recv)
-		return &ir.TaskJoin{X: recv, Timeout: timeout, SharedResult: c.sharedResult(elem)}
+		return &ir.TaskJoin{X: recv, WaitOptions: opts, SharedResult: c.sharedResult(elem)}
 	}
 	repeat := ir.RepeatableTaskResult(elem)
-	c.observeTaskArgument(recv, call.Pos, timeout == nil)
-	if timeout == nil && !repeat {
+	c.observeTaskArgument(recv, call.Pos, !opts.Interruptible())
+	if !opts.Interruptible() && !repeat {
 		if v := root(recv); v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
 			c.errf(call.Pos, "wait() necesita el Async por valor; usa un parámetro *Async<T>")
 		}
@@ -241,7 +241,7 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 			recv = c.consume(recv, transferPurpose{kind: moveWait}, call.Pos)
 		}
 	}
-	return &ir.TaskJoin{X: recv, Timeout: timeout, Repeat: repeat, Borrowed: view != nil}
+	return &ir.TaskJoin{X: recv, WaitOptions: opts, Repeat: repeat, Borrowed: view != nil}
 }
 
 func (c *checker) optionFields(value syntax.Expr) []syntax.FieldValue {

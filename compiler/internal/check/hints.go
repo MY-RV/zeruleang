@@ -228,11 +228,20 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 					return c.textNamespaceType(f.Name, input)
 				}
 				if id, ok := f.X.(*syntax.Ident); ok {
-					fn = c.method(c.ownerType(id.Name), f.Name, true)
+					owner := c.ownerType(id.Name)
+					if owner == ir.CancelToken && f.Name == "new" {
+						return owner
+					}
+					fn = c.method(owner, f.Name, true)
 				}
 			} else if st := c.typeHint(f.X); st != ir.Invalid {
 				if memoryMethod(st, f.Name) {
 					return c.memHint(e, f, st, explicit)
+				}
+				if st == ir.CancelToken {
+					if t := cancelResult(f.Name); t != nil {
+						return t
+					}
 				}
 				if ir.IsAtomic(st) {
 					if t := c.atomicResult(st, f.Name); t != nil {

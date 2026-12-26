@@ -19,7 +19,7 @@ func (c *checker) lockUntilCall(value syntax.Expr) *syntax.Call {
 	return nil
 }
 
-// El plazo ya se evaluó fuera. Solo la condición ve los nombres desarmados,
+// Las opciones ya se evaluaron fuera. Solo la condición ve los nombres desarmados,
 // todavía sin el permiso de escritura que tendrá el cuerpo.
 func (c *checker) lockCondition(arg syntax.Expr, frame *lockScope) ir.Expr {
 	pos := arg.ExprPos()
@@ -146,6 +146,8 @@ func (c *checker) checkLockCondition(u *ir.LockUntil, blockingWaits func(any) bo
 			invalid = x.Var.Global != nil
 		case *ir.TimeCall:
 			invalid = ir.IsMoment(x.T) && x.X == nil
+		case *ir.CancelCall:
+			invalid = x.Name == "cancel" || x.Name == "child"
 		case *ir.AtomicCall:
 			invalid = x.Receiver != nil && x.Name != "get"
 		case *ir.Lock, *ir.ManualLock, *ir.ActiveField, *ir.Address, *ir.PointerAssign, *ir.Task, *ir.TaskUntil, *ir.TaskSleep, *ir.Print:

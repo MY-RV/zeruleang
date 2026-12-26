@@ -267,6 +267,8 @@ func CheckProgramWithPrelude(files []*syntax.File, preludeFile *syntax.File) (*i
 					d = timeExport(name.Name)
 				} else if imp.Path == syncModule && name.Name == "Atomic" {
 					d = ir.Atomic
+				} else if imp.Path == syncModule && name.Name == "CancelToken" {
+					d = ir.CancelToken
 				} else if imp.Path == asmModule && name.Name == "Asm" {
 					if asm == nil {
 						asm = newAsmModule()

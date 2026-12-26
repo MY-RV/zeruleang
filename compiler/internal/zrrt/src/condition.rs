@@ -90,7 +90,7 @@ enum Retry<'a> {
 fn probe<'a>(
     group: &'a Group<'_>,
     waited: Option<usize>,
-    deadline: Deadline,
+    deadline: Deadline<'_>,
     condition: &mut impl FnMut(&View<'_, '_>) -> bool,
 ) -> Result<Probe<'a>, &'static str> {
     deadline.check()?;
@@ -104,7 +104,7 @@ fn probe<'a>(
     if enter {
         return Ok(Probe::Ready(attempt.accept()));
     }
-    if matches!(deadline, Deadline::Immediate) {
+    if deadline.immediate() {
         return Err(TIMEOUT);
     }
     Ok(Probe::Retry(Retry::Change(watch_of(&attempt.0))))
@@ -128,10 +128,26 @@ impl Group<'_> {
         self.acquire_until(deadline, condition).await
     }
 
+    pub fn __zr_lock_until_cancel(
+        &self,
+        options: &(Option<i128>, crate::cancel::CancelToken),
+        condition: impl FnMut(&View<'_, '_>) -> bool,
+    ) -> Result<GroupPermit<'_>, &'static str> {
+        block(self.__zr_lock_until_cancel_async(options, condition))
+    }
+
+    pub async fn __zr_lock_until_cancel_async(
+        &self,
+        options: &(Option<i128>, crate::cancel::CancelToken),
+        condition: impl FnMut(&View<'_, '_>) -> bool,
+    ) -> Result<GroupPermit<'_>, &'static str> {
+        self.acquire_until(Deadline::cancellable(options), condition).await
+    }
+
     // Los [lock] propios reciben el mismo Deadline, no otra duración.
     pub(crate) async fn acquire_until(
         &self,
-        deadline: Deadline,
+        deadline: Deadline<'_>,
         mut condition: impl FnMut(&View<'_, '_>) -> bool,
     ) -> Result<GroupPermit<'_>, &'static str> {
         if self.targets.is_empty() {
@@ -144,9 +160,10 @@ impl Group<'_> {
                 Probe::Ready(permit) => return Ok(permit),
                 Probe::Retry(retry) => retry,
             };
+            deadline.check_cancel()?;
             match retry {
                 Retry::Busy(index) => {
-                    if matches!(deadline, Deadline::Immediate) {
+                    if deadline.immediate() {
                         return Err(TIMEOUT);
                     }
                     let target = &self.targets[index];
@@ -266,7 +283,7 @@ mod tests {
         let g = Group::new(vec![r.__zr_write().__zr_target()]);
         let word = &r.boxed().word;
         let mut cx = Context::from_waker(Waker::noop());
-        let Probe::Retry(Retry::Change(watch)) = probe(&g, None, Deadline::Forever, &mut |_| false).unwrap()
+        let Probe::Retry(Retry::Change(watch)) = probe(&g, None, Deadline::new(None), &mut |_| false).unwrap()
             else { panic!() };
         assert_eq!(lock::waiting(word), 0);
         drop(r.__zr_write().__zr_lock().unwrap());
@@ -356,6 +373,32 @@ mod tests {
         fn wake(self: Arc<Self>) {
             let _ = self.0.send(());
         }
+    }
+
+    #[test]
+    fn cancelar_con_un_destino_ocupado_retira_la_fila_y_el_prefijo() {
+        use crate::cancel::{CancelToken, CANCELLED};
+        let a = Ref::__zr_new(0);
+        let b = Ref::__zr_new(0);
+        let g = Group::new(vec![a.__zr_write().__zr_target(), b.__zr_write().__zr_target()]);
+        let word = g.targets[1].word();
+        let held = WordPermit::try_take(word, Mode::Read, false, None).unwrap().unwrap();
+        let options = (None, CancelToken::new());
+        let (tx, rx) = mpsc::channel();
+        let waker = Waker::from(Arc::new(Ring(tx)));
+        let mut cx = Context::from_waker(&waker);
+        let mut f = Box::pin(__zr_task(g.__zr_lock_until_cancel_async(&options, |_| panic!())));
+        assert!(f.as_mut().poll(&mut cx).is_pending());
+        assert_eq!(lock::waiting(word), 1);
+        let token = options.1.clone();
+        thread::spawn(move || token.cancel()).join().unwrap();
+        rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(matches!(f.as_mut().poll(&mut cx), Poll::Ready(Err(CANCELLED))));
+        assert_eq!(lock::waiting(word), 0);
+        assert!(word.try_acquire(Mode::Read, false));
+        word.release(Mode::Read);
+        drop(held);
+        assert!(g.__zr_lock_until(Some(0), |_| true).is_ok());
     }
 
     // h07 y h11. Mantener al dueño dentro hasta que el temporizador

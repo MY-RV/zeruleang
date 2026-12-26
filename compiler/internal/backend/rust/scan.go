@@ -28,7 +28,7 @@ func (e *plan) scan(p *ir.Program) {
 	seenLists := map[*ir.TypeList]bool{}
 	var typ func(ir.Type)
 	typ = func(t ir.Type) {
-		if t == ir.LockToken || ir.IsKeyType(t) {
+		if t == ir.CancelToken || t == ir.LockToken || ir.IsKeyType(t) {
 			e.needsZrrt = true
 		}
 		if t == ir.UTF {
@@ -251,6 +251,7 @@ func (e *plan) scan(p *ir.Program) {
 			expr(x.Options.PoisonedError)
 			if u := x.Options.Until; u != nil {
 				expr(u.Timeout)
+				expr(u.Cancel)
 				expr(u.Condition)
 			}
 		case *ir.Poison:
@@ -272,6 +273,7 @@ func (e *plan) scan(p *ir.Program) {
 			variable(x.Active)
 			if u := x.Options.Until; u != nil {
 				expr(u.Timeout)
+				expr(u.Cancel)
 				expr(u.Condition)
 			}
 			expr(x.Options.Immediate)
@@ -305,10 +307,14 @@ func (e *plan) scan(p *ir.Program) {
 			nestedBody(x.Body)
 		case *ir.TaskJoin:
 			e.usesSharedTasks = e.usesSharedTasks || x.SharedResult != nil
-			e.borrowedTaskWait = e.borrowedTaskWait || x.Borrowed && !x.Repeat && x.Timeout == nil
+			e.borrowedTaskWait = e.borrowedTaskWait || x.Borrowed && !x.Repeat && !x.Interruptible()
 			e.usesTimedWait = e.usesTimedWait || x.Timeout != nil
+			e.usesCancelWait = e.usesCancelWait || x.Cancel != nil
 			expr(x.Timeout)
+			expr(x.Cancel)
 			expr(x.X)
+		case *ir.CancelCall:
+			expr(x.Receiver)
 		case *ir.AtomicCall:
 			if x.Name == "waitWhileEq" && !x.Blocking {
 				e.usesTasks, e.usesRuntime, e.usesRaise, e.usesError = true, true, true, true
@@ -326,8 +332,10 @@ func (e *plan) scan(p *ir.Program) {
 			expr(x.Duration)
 		case *ir.TaskUntil:
 			e.usesTime, e.usesUntil = true, true
+			e.usesCancelUntil = e.usesCancelUntil || x.Cancel != nil
 			expr(x.Condition)
 			expr(x.Timeout)
+			expr(x.Cancel)
 		case *ir.TaskCombine:
 			e.usesBoundCombiners = e.usesBoundCombiners || x.ThreadBound
 			expr(x.X)

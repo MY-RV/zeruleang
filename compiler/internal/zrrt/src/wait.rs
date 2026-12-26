@@ -1,6 +1,7 @@
 //! La misma condición sirve para la espera bloqueante y la que suspende
 //! solo la tarea. El registro es de un solo uso, incluso si el valor no cambió.
 
+use crate::cancel::CancelToken;
 use crate::lock::{register, Registration};
 use std::collections::BTreeMap;
 use std::future::{poll_fn, Future};
@@ -58,24 +59,47 @@ fn now() -> u128 {
 pub(crate) const TIMEOUT: &str = "se acabó el tiempo";
 
 #[derive(Clone, Copy)]
-pub(crate) enum Deadline {
+pub(crate) struct Deadline<'a> {
+    limit: Limit,
+    cancel: Option<&'a CancelToken>,
+}
+
+#[derive(Clone, Copy)]
+enum Limit {
     Forever,
     Immediate,
     At(u128),
 }
 
-impl Deadline {
-    // El plazo absoluto se copia también a cada [lock] del grupo.
+impl<'a> Deadline<'a> {
+    // El plazo absoluto y la misma señal llegan a cada [lock] del grupo.
     pub(crate) fn new(nanos: Option<i128>) -> Self {
-        match nanos {
-            None => Self::Forever,
-            Some(n) if n <= 0 => Self::Immediate,
-            Some(n) => Self::At(now() + n as u128),
+        let limit = match nanos {
+            None => Limit::Forever,
+            Some(n) if n <= 0 => Limit::Immediate,
+            Some(n) => Limit::At(now() + n as u128),
+        };
+        Self { limit, cancel: None }
+    }
+
+    pub(crate) fn cancellable((nanos, token): &'a (Option<i128>, CancelToken)) -> Self {
+        Self { cancel: Some(token), ..Self::new(*nanos) }
+    }
+
+    pub(crate) fn immediate(self) -> bool {
+        matches!(self.limit, Limit::Immediate)
+    }
+
+    // Solo se consulta después de intentar entrar con todos los permisos.
+    pub(crate) fn check_cancel(self) -> Result<(), &'static str> {
+        if self.cancel.is_some_and(CancelToken::cancelled) {
+            return Err(crate::cancel::CANCELLED);
         }
+        Ok(())
     }
 
     pub(crate) fn check(self) -> Result<(), &'static str> {
-        if matches!(self, Self::At(at) if now() >= at) {
+        if matches!(self.limit, Limit::At(at) if now() >= at) {
             return Err(TIMEOUT);
         }
         Ok(())
@@ -85,10 +109,21 @@ impl Deadline {
         self,
         future: impl Future<Output = Result<(), &'static str>>,
     ) -> Result<(), &'static str> {
-        let at = match self {
-            Self::Forever => return future.await,
-            Self::Immediate => return Err(TIMEOUT),
-            Self::At(at) => at,
+        let wait = self.wait_limit(future);
+        match self.cancel {
+            Some(token) => token.__zr_wait(wait).await?,
+            None => wait.await,
+        }
+    }
+
+    async fn wait_limit(
+        self,
+        future: impl Future<Output = Result<(), &'static str>>,
+    ) -> Result<(), &'static str> {
+        let at = match self.limit {
+            Limit::Forever => return future.await,
+            Limit::Immediate => return Err(TIMEOUT),
+            Limit::At(at) => at,
         };
         let mut future = std::pin::pin!(future);
         let mut timer = Timer(None);

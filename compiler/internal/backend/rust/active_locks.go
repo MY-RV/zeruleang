@@ -8,6 +8,9 @@ func (e *emitter) activeOptions(opts ir.LockOptions) string {
 	if opts.Forward != nil {
 		return e.expr(opts.Forward, natural)
 	}
+	if u := opts.Until; u != nil && u.Cancel != nil {
+		return "::zrrt::refs::Options::new_cancel(" + e.lockOptions(opts) + ", &" + e.cancelOptions(u.WaitOptions) + ")"
+	}
 	timeout := e.none
 	if u := opts.Until; u != nil && u.Timeout != nil {
 		timeout = e.some + "(" + e.timeTicks(u.Timeout) + ")"

@@ -65,7 +65,7 @@ func (e *TaskSleep) Type() Type {
 
 type TaskUntil struct {
 	Condition Expr
-	Timeout   Expr
+	WaitOptions
 }
 
 func (*TaskUntil) Type() Type { return AsyncOf(Void) }

@@ -110,7 +110,7 @@ func (e *emitter) module(m *ir.Module) {
 		if _, ok := imp.Decl.(*ir.GroupDecl); ok {
 			continue
 		}
-		if _, ok := imp.Decl.(*ir.TimeType); ok || imp.Decl == ir.Atomic {
+		if _, ok := imp.Decl.(*ir.TimeType); ok || imp.Decl == ir.Atomic || imp.Decl == ir.CancelToken {
 			continue
 		}
 		name := ident(imp.Name)

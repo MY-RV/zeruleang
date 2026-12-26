@@ -1,0 +1,26 @@
+// 17. Cancelar una tarea
+import { CancelToken } from "zr:sync"
+import { Time } from "zr:time"
+
+buscarVentas(): text {
+  _ := Async:sleep(Time:asSeconds(10)).wait()
+  return "ventas"
+}
+
+reporte(c: CancelToken): text {
+  defer stdo.line("listo")
+
+  t := async buscarVentas()
+  ventas, err := t.wait({ cancel: c })
+  if err != nil { return "" }     // ya nadie espera el reporte
+
+  return ventas
+}
+
+main() {
+  c := CancelToken:new()
+  otro := clone c
+  t := async reporte(otro)
+  c.cancel()
+  _ := t.wait()
+}

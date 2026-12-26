@@ -1083,8 +1083,8 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				ownerArgs = app.Args
 			}
 			if !ok || (c.namedStruct(id.Name) == nil && c.enums[id.Name] == nil) {
-				if ok && id.Name == "Atomic" && !c.userName(id.Name) {
-					c.errf(f.Pos, "tipo desconocido Atomic; impórtalo de %s", syncModule)
+				if ok && (id.Name == "Atomic" || id.Name == "CancelToken") && !c.userName(id.Name) {
+					c.errf(f.Pos, "tipo desconocido %s; impórtalo de %s", id.Name, syncModule)
 					break
 				}
 				if ok && timeExport(id.Name) != nil && !c.userName(id.Name) {
@@ -1110,6 +1110,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 				}
 				c.checkConstraints(st.TypeParams, ts, e.Pos)
 				owner = ir.Instantiate(st, ts)
+			}
+			if owner == ir.CancelToken {
+				return c.cancelCall(e, f, nil, explicit)
 			}
 			fn = c.method(owner, f.Name, true)
 			if fn == nil {
@@ -1149,6 +1152,9 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 			}
 			if memoryMethod(recv.Type(), f.Name) {
 				return c.memCall(e, f, recv, explicit)
+			}
+			if recv.Type() == ir.CancelToken {
+				return c.cancelCall(e, f, recv, explicit)
 			}
 			if ir.IsAtomic(recv.Type()) {
 				return c.atomicCall(e, f, recv, recv.Type(), explicit)

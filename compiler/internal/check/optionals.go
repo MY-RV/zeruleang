@@ -124,6 +124,9 @@ func (c *checker) optionalCallHint(call *syntax.Call, sel *syntax.Selector, expl
 		owner = o.Elem
 	}
 	var t ir.Type
+	if owner == ir.CancelToken {
+		t = cancelResult(sel.Name)
+	}
 	family, method := lookupBuiltinMethod(owner, sel.Name)
 	if family.isArray() || family == builtinText || family == builtinTime || family == builtinPointer || family == builtinUninit {
 		t = method.result(owner)

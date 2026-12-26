@@ -32,6 +32,7 @@ Total: 9
 | [Memoria](../language/v0.md#11-la-memoria) | [Préstamos](memory/borrow.zr) | Modificar el arreglo con `&` y luego leerlo. | [Ver](memory/test/borrow.out) |
 | [Memoria](../language/v0.md#11-la-memoria) | [Copia](memory/clone.zr) | Ampliar una copia sin modificar el original. | [Ver](memory/test/clone.out) |
 | [Concurrencia](../language/v0.md#17-concurrencia) | [Tareas](concurrency/tasks.zr) | Esperar dos resultados con `Async:all`. | [Ver](concurrency/test/tasks.out) |
+| [Concurrencia](../language/v0.md#cancelar-una-tarea) | [Cancelar una espera](concurrency/cancel.zr) | Usar `CancelToken` y recuperar después el resultado de la tarea. | [Ver](concurrency/test/cancel.out) |
 | [Concurrencia](../language/v0.md#17-concurrencia) | [Contador](concurrency/refs.zr) | Compartir un contador entre hilos con `ref` y `lock`. | [Ver](concurrency/test/refs.out) |
 | [Concurrencia](../language/v0.md#17-concurrencia) | [Cola](concurrency/queue.zr) | Pasar números de unas tareas a otras y cerrar la cola al terminar. | [Ver](concurrency/test/queue.out) |
 
