@@ -223,6 +223,15 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				return c.resolveType(te)
 			}
 			if f.Associated {
+				if name := c.languageName(f.X); f.Name == "join" && len(e.Args) == 2 && (name == "Text" || name == "Array") {
+					if name == "Text" {
+						return ir.String
+					}
+					if a, ok := c.typeHint(e.Args[0]).(*ir.Array); ok {
+						return a.Elem
+					}
+					return ir.Invalid
+				}
 				if c.languageName(f.X) == "Text" {
 					input := ir.Type(ir.Invalid)
 					if len(e.Args) == 1 {

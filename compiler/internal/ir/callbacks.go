@@ -233,6 +233,10 @@ func callbackFlows(p *Program) callbackGroups {
 				if n.Map != nil {
 					used[n.Map] = true
 				}
+			case *ArrayCall:
+				if n.Name == "sort" && len(n.Args) == 1 {
+					used[n.Args[0]] = true
+				}
 			case *IterableCall:
 				// The builtin drives this callback through the blocking bridge.
 				if isFunction(n.Arg) {

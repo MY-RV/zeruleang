@@ -16,7 +16,7 @@ main() {
     unsafe { stdo.line(copia@) }
   }
   pares: (i32, @i32)[2] = [(1, @valor), (2, @valor)]
-  pares.fill((3, @valor))
+  Array:fill(pares, (3, @valor))
   lista := pares.toArray()
   pares.copyFrom(lista)
   varios := Array<@i32>:new({ len: 2, fill: @valor })

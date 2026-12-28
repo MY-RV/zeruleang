@@ -1,0 +1,58 @@
+import { HashMap, HashSet } from "zr:collections"
+
+struct P { nombre: text, edad: i32 }
+
+ordenar(xs: &P[]) { xs.sort((a, b) => a.edad < b.edad) }
+mayor<T>(xs: T[], antes: (a: T, b: T) => bool): T[] => xs.toSorted(antes)
+lugar(xs: text[], x: text): usize? => xs.indexOf(x)
+numeros(): Yield<i32> { yield 3; yield 1; yield 2 }
+
+main() {
+  xs := [1]
+  xs.push(...[2, 3])
+  xs.push(4, ...[5], 6)
+  xs.pushStart(...[-1, 0])
+  xs.pushAt(2, ...[9, 9])
+  stdo.line(xs)
+  ts := ["x"]
+  ts.push(...["y", "z"])
+  ts.swap(0, 2)
+  stdo.line("{ts} {ts.indexOf("y")} {ts.indexOf("q")} {lugar(ts, "x")}")
+
+  ps := [P { nombre: "Ana", edad: 31 }, P { nombre: "Luis", edad: 28 }, P { nombre: "Eva", edad: 28 }]
+  por := ps.toSorted((a, b) => a.nombre > b.nombre)
+  stdo.line(por.map((p) => clone p.nombre))
+  ordenar(ps)
+  stdo.line(ps.map((p) => clone p.nombre))
+  stdo.line(ps.indexOf(P { nombre: "Ana", edad: 31 }))
+
+  f := [2.5, -1.0, 0.5]
+  f.sort((a, b) => a < b)
+  stdo.line("{f} {f.toSorted((a, b) => a > b)}")
+  stdo.line("{numeros().toSorted()} {numeros().indexOf(2)} {"cab".rune().toSorted()} {mayor(["b", "a"], (x, y) => x < y)}")
+
+  fijo: i32[3] = [3, 1, 2]
+  fijo.sort((a, b) => a > b)
+  stdo.line("{fijo} {fijo.toSorted()} {fijo.indexOf(1)}")
+  Array:fill(fijo, 7)
+  Array:fill(ts, "n")
+  stdo.line("{fijo} {ts}")
+
+  stdo.line(Text:join(["a", "b", "c"], ", "))
+  stdo.line("[{Text:join([], "-")}]")
+  stdo.line(Text:join("1,2,3".split(","), ps[0].nombre))
+  stdo.line(Array:join([[1, 2], [3], []], [0]))
+  stdo.line(Array:join([["a"], ["b"]], []))
+
+  m := HashMap<text, i32>:new()
+  m.set("b", 2)
+  m.set("a", 1)
+  claves := m.keys().toSorted()
+  stdo.line("{claves} {m.keys().indexOf("a")} {m.values().toSorted((x, y) => x < y)}")
+  m.set("c", 3)
+  stdo.line("{claves} {m.toSorted((x, y) => x.1 < y.1)}")
+  veces := 0
+  c := [3, 2, 1]
+  c.sort((a, b) => { veces += 1; return a < b })
+  stdo.line("{c} {veces > 0}")
+}

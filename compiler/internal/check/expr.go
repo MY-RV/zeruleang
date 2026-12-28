@@ -710,15 +710,20 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		if t == ir.Invalid || y.Type() == ir.Invalid {
 			return bad
 		}
-		if t.Kind() == ir.KOptional {
+		equality := op == "==" || op == "!="
+		if equality {
+			x, y = liftOperands(x, y)
+			t = x.Type()
+		}
+		if !equality && t.Kind() == ir.KOptional {
 			c.emptyError(x, e.X.ExprPos())
 			return bad
 		}
-		if y.Type().Kind() == ir.KOptional {
+		if !equality && y.Type().Kind() == ir.KOptional {
 			c.emptyError(y, e.Y.ExprPos())
 			return bad
 		}
-		if op == "==" || op == "!=" {
+		if equality {
 			if cmp := c.handleComparison(op, x, y, e.Pos); cmp != nil {
 				return cmp
 			}
@@ -764,7 +769,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 				generic = tp.Has("Equatable")
 			}
 		}
-		if !ordering && ir.IsCollection(t) {
+		if !ordering && ir.ComparesByParts(t) {
 			if why := c.collectionIssue(t, false, e.Pos); why != "" {
 				c.errf(e.Pos, "%s no se puede comparar: %s", t, why)
 				return bad

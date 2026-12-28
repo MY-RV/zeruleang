@@ -122,7 +122,7 @@ func (e *emitter) memAlloc(x *ir.MemAlloc, c ctx) string {
 		// Si la llamada falla, Vec solo tiene que destruir el prefijo iniciado.
 		index := e.temp()
 		item := &ir.VarRef{Var: &ir.Var{Name: index, Type: ir.Usize}}
-		invoke := e.iterableInvoke(x.Map, arg, item, e.inFiber && e.async && e.generatorSink == "")
+		invoke := e.iterableInvoke(x.Map, arg, e.inFiber && e.async && e.generatorSink == "", item)
 		b.WriteString("for " + index + " in 0.." + n + " { " + values + ".push(" + invoke + "); } ")
 	} else if needsPointerClone(x.Elem) {
 		b.WriteString(e.pushFill(values, n, arg, x.Elem))

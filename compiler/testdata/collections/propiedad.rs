@@ -683,7 +683,7 @@ fn zr_main() {
     let mut original: ::zrrt::collections::HashMap<Ficha, Ficha> = ::zrrt::collections::HashMap::<Ficha, Ficha>::new();
     (original).set(Ficha { n: 1 }, Ficha { n: 2 });
     let copia: ::zrrt::collections::HashMap<Ficha, Ficha> = original.clone();
-    println!("{}", { let __zr_tmp_8 = &original; let mut __zr_tmp_6 = __zr_tmp_8.keys(); let __zr_tmp_9 = &(Ficha { n: 1 }); let mut __zr_tmp_10 = false; while let Some(__zr_tmp_7) = ::std::iter::Iterator::next(&mut __zr_tmp_6) { if __zr_tmp_7 == __zr_tmp_9 { __zr_tmp_10 = true; break; } } __zr_tmp_10 });
+    println!("{}", { let __zr_tmp_8 = &original; let mut __zr_tmp_6 = __zr_tmp_8.keys(); let __zr_tmp_9 = &(Ficha { n: 1 }); let mut __zr_tmp_10 = false; while let Some(__zr_tmp_7) = ::std::iter::Iterator::next(&mut __zr_tmp_6) { if (__zr_tmp_7 == __zr_tmp_9) { __zr_tmp_10 = true; break; } } __zr_tmp_10 });
     println!("{}", { let mut __zr_out_12 = String::new(); crate::ZrPrint::render(&((original).get::<Ficha>(&(Ficha { n: 1 }))), &mut __zr_out_12, false); __zr_out_12 });
     println!("{}", { let mut __zr_out_13 = String::new(); crate::ZrPrint::render(&((copia).get::<Ficha>(&(Ficha { n: 11 }))), &mut __zr_out_13, false); __zr_out_13 });
     let mut flujos: ::zrrt::collections::HashMap<i32, crate::zr_rt::Yield<'static, i32>> = ::zrrt::collections::HashMap::<i32, crate::zr_rt::Yield<'static, i32>>::new();

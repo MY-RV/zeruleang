@@ -22,7 +22,7 @@ main() {
   stdo.line("{seleccion.len()} {seleccion[0].0}")
   claves := m.keys()
   stdo.line(claves)
-  stdo.line(claves.sort())
+  stdo.line(claves.toSorted())
   stdo.line(claves.get(0))
   stdo.line(m)
   ids := HashSet<i32>:new()

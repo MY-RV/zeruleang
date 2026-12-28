@@ -3,6 +3,7 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case)]
 
+#[derive(PartialEq)]
 #[derive(Clone, Copy)]
 struct Rank {
     n: i32,
@@ -23,10 +24,6 @@ impl Code {
     fn __zr_eq(&self, other: &Code) -> bool {
         return self.n == other.n;
     }
-}
-
-impl ::std::cmp::PartialEq for Rank {
-    fn eq(&self, other: &Self) -> bool { !self.__zr_lt(other) && !other.__zr_lt(self) }
 }
 
 impl ::std::cmp::PartialOrd for Rank {

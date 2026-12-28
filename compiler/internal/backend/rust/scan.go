@@ -187,7 +187,7 @@ func (e *scanState) recordCall(fn *ir.Func) {
 		if i < len(fn.TypeArgs) && p.Has("Hashable") && p.ListMembers() == nil {
 			e.compareParts(fn.TypeArgs[i], true)
 		}
-		if i < len(fn.TypeArgs) && p.Has("Equatable") && ir.IsCollection(fn.TypeArgs[i]) {
+		if i < len(fn.TypeArgs) && p.Has("Equatable") && ir.ComparesByParts(fn.TypeArgs[i]) {
 			e.compareParts(fn.TypeArgs[i], false)
 		}
 	}
@@ -445,7 +445,7 @@ func (e *scanState) scanExpr(x ir.Expr) {
 	case *ir.ArrayCall:
 		e.scanArrayCall(x)
 	case *ir.IterableCall:
-		if x.Name == "contains" && ir.IsCollectionView(x.X.Type()) {
+		if (x.Name == "contains" || x.Name == "indexOf") && x.Equality == nil && (ir.ComparesByParts(x.Elem) || ir.IsCollectionView(x.X.Type())) {
 			e.compareParts(x.Elem, false)
 		}
 		e.scanType(x.T)

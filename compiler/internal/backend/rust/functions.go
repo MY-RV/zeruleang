@@ -197,7 +197,7 @@ func (e *emitter) structAttributes(st *ir.Struct, derive string) {
 	if hash, used := e.comparisons[st]; used && st.Protocols["[==]"] == nil {
 		if hash {
 			e.line("#[derive(PartialEq, Eq, Hash)]")
-		} else if st.Protocols["[<]"] == nil {
+		} else {
 			e.line("#[derive(PartialEq)]")
 		}
 	}

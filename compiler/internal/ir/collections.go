@@ -19,6 +19,20 @@ func IsCollection(t Type) bool {
 	return ok && s != nil && (s == HashMap || s == HashSet || s.Base == HashMap || s.Base == HashSet)
 }
 
+// ComparesByParts dice si == mira las partes del valor en lugar de un número,
+// un texto o un caso con nombre.
+func ComparesByParts(t Type) bool {
+	switch t := t.(type) {
+	case *Array, *Tuple, *Optional:
+		return true
+	case *Union:
+		return !t.LiteralOnly()
+	case *Struct:
+		return !IsHandleType(t) && !IsCollectionView(t)
+	}
+	return false
+}
+
 func IsCollectionView(t Type) bool {
 	s, ok := t.(*Struct)
 	return ok && s != nil && (s.Base == MapKeys || s.Base == MapValues || s.Base == Filtered)

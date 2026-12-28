@@ -1,1 +1,1 @@
-itn struct User { itn n: i32 }
+itn struct User { itn n: i32, itn f: () => i32 }

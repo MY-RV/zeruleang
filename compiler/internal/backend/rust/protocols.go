@@ -438,7 +438,9 @@ func (e *emitter) traitProtocols(owner ir.Type, fs []*ir.Func) {
 	} else if ir.FuncWaits(lt) {
 		lt = nil
 	}
-	if eq != nil || lt != nil && !enum && !e.comparisons[owner] {
+	// Si algo compara el tipo por partes, su igualdad no sale del orden.
+	_, byParts := e.comparisons[owner]
+	if eq != nil || lt != nil && !enum && !byParts {
 		impl("::std::cmp::PartialEq")
 		if eq != nil {
 			e.line("fn eq(&self, other: &Self) -> bool { self.%s(%s) }", e.funcName(eq), e.comparisonArg(eq))

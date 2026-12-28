@@ -25,6 +25,12 @@ func (e *scanState) compareParts(t ir.Type, hash bool) {
 		e.compareParts(t.Elem, hash)
 	case *ir.Array:
 		e.compareParts(t.Elem, hash)
+	case *ir.Union:
+		for _, m := range t.Members {
+			if m.Literal == nil {
+				e.compareParts(m.Type, hash)
+			}
+		}
 	case *ir.Struct:
 		if ir.IsCollection(t) {
 			e.compareParts(t.Args[0], true)

@@ -52,6 +52,18 @@ func (c *checker) collectionIssue(t ir.Type, key bool, p syntax.Pos) string {
 			if !key && v.LiteralOnly() {
 				return ""
 			}
+			if key {
+				break
+			}
+			for _, m := range v.Members {
+				if m.Literal != nil {
+					continue
+				}
+				if why := visit(m.Type, part("el caso "+m.Type.String())); why != "" {
+					return why
+				}
+			}
+			return ""
 		case *ir.TypeParam:
 			if v.Has("Hashable") || !key && v.Has("Equatable") {
 				return ""

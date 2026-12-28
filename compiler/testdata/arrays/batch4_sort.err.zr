@@ -4,5 +4,5 @@ readonly(xs: i32[]) {
 
 main() {
   a := [2, 1]
-  a.sort(1) // ERROR: sort() pide 0 argumentos
+  a.sort(1) // ERROR: sort necesita una función
 }

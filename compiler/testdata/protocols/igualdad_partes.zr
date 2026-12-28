@@ -1,0 +1,56 @@
+import { HashMap } from "zr:collections"
+
+struct P { x: i32, nombre: text }
+struct Q { p: P, xs: f64[], o: text? }
+struct Caja<T> { v: T }
+struct Monto { c: i64 }
+Monto.[==](otro: Monto): bool => this.c % 10 == otro.c % 10
+enum Color { Rojo, Azul }
+
+iguales<T: Equatable>(a: T, b: T): bool => a == b
+opc(a: i32?, b: i32?): bool => a == b
+tres(a: i64?): bool => a == 3
+uni(a: i32 | text, b: i32 | text): bool => a == b
+prest(a: P, b: P[]): bool => a == b[0]
+txt(a: text?, b: text): bool => a == b
+fijo(a: i32[2], b: i32[2]): bool => a != b
+
+main() {
+  a := [1, 2]
+  b := [1, 2]
+  stdo.line("{a == b} {a != b} {a == [1, 3]} {a[..1] == [1]}")
+  ts := ["x", "y"]
+  stdo.line("{ts == ["x", "y"]} {ts != ["x"]}")
+  p := P { x: 1, nombre: "a" }
+  q := P { x: 1, nombre: "a" }
+  stdo.line("{p == q} {p == P { x: 2, nombre: "a" }}")
+  stdo.line("{(1, "x") == (1, "x")} {(1, "x") != (1, "y")}")
+  t := (1, "x")
+  u := (1, "x")
+  stdo.line("{t == u}")
+  stdo.line("{opc(1, nil)} {opc(nil, nil)} {opc(2, 2)} {tres(3)} {tres(nil)}")
+  stdo.line("{uni(1, "a")} {uni("a", "a")} {uni(1, 1)}")
+  stdo.line("{prest(p, [clone q])} {txt("a", "a")} {txt(nil, "a")}")
+  stdo.line("{fijo([1, 2], [1, 2])}")
+  x := Q { p: clone p, xs: [1.5], o: "z" }
+  y := clone x
+  stdo.line("{x == y}")
+  y.xs.push(2.0)
+  stdo.line("{x == y}")
+  stdo.line("{Caja { v: 3 } == Caja { v: 3 }}")
+  ms := [Monto { c: 13 }]
+  stdo.line("{ms == [Monto { c: 23 }]} {ms.contains(Monto { c: 3 })}")
+  ps := [clone p]
+  stdo.line("{ps.contains(q)} {iguales(p, q)} {iguales(a, b)} {iguales([[1]], [[2]])}")
+  stdo.line("{[Color.Rojo] == [Color.Rojo]}")
+  m := HashMap<text, P>:new()
+  m.set("a", clone p)
+  stdo.line("{m.get("a") == p} {p.nombre == ts[0]}")
+  if a == b && p == q { stdo.line("sí") }
+  v1 := Version { mayor: 1, nota: "a" }
+  v2 := Version { mayor: 1, nota: "b" }
+  stdo.line("{v1 == v2} {v1 < v2} {v1 <= v2} {[clone v1].contains(v2)}")
+}
+
+struct Version { mayor: i32, nota: text }
+Version.[<](otra: Version): bool => this.mayor < otra.mayor

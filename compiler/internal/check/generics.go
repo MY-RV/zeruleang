@@ -501,7 +501,7 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 					ok = !ir.IsFloat(t) && (ir.IsBuiltinOrdered(t) || c.method(t, "[<]", false) != nil)
 				case "Equatable":
 					ok = ir.IsPrimitive(t) || t.Kind() == ir.KEnum || c.method(t, "[==]", false) != nil
-					if ir.IsCollection(t) {
+					if !ok && ir.ComparesByParts(t) {
 						ok = c.collectionIssue(t, false, p) == ""
 					}
 				case "Iterator", "Iterable":

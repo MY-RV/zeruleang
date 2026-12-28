@@ -67,10 +67,10 @@ var builtinMethods = map[builtinFamily]map[string]builtinMethod{
 		"popAt":       {result: builtinArrayElem, params: []builtinType{builtinUsize}, mode: "&"},
 		"tryPop":      {result: builtinArrayResult, mode: "&"},
 		"tryPopStart": {result: builtinArrayResult, mode: "&"},
+		"swap":        {result: builtinVoid, params: []builtinType{builtinUsize, builtinUsize}, mode: "&"},
 	},
 	builtinFixedArray: {
 		"len":      {result: builtinUsize},
-		"fill":     {result: builtinVoid, params: []builtinType{builtinArrayElem}, mode: "&"},
 		"swap":     {result: builtinVoid, params: []builtinType{builtinUsize, builtinUsize}, mode: "&"},
 		"copyFrom": {result: builtinVoid, params: []builtinType{builtinSelf}, mode: "&"},
 		"toArray":  {result: builtinDynamicArray},
@@ -136,6 +136,7 @@ var builtinMethods = map[builtinFamily]map[string]builtinMethod{
 type iterableBuiltin struct {
 	result             func(owner, elem, callback ir.Type) ir.Type
 	arity              int
+	optional           bool // admite un argumento o ninguno
 	text               bool
 	excludesFixedArray bool
 	optionalArrayMode  string
@@ -156,19 +157,21 @@ var builtinIterableExtensions = map[string]iterableBuiltin{
 		text:               true,
 		excludesFixedArray: true,
 	},
+	"indexOf": {
+		result: func(_, _, _ ir.Type) ir.Type { return ir.OptionalOf(ir.Usize) },
+		arity:  1,
+	},
 	"sort": {
-		result:            builtinSortResult,
-		text:              true,
+		result:            func(_, _, _ ir.Type) ir.Type { return ir.Void },
+		optional:          true,
 		optionalArrayMode: "&",
 	},
+	"toSorted": {
+		result:   func(_, elem, _ ir.Type) ir.Type { return ir.ArrayOf(elem) },
+		text:     true,
+		optional: true,
+	},
 	"map": {result: builtinMapResult, arity: 1, text: true},
-}
-
-func builtinSortResult(owner, elem, _ ir.Type) ir.Type {
-	if owner.Kind() == ir.KArray {
-		return ir.Void
-	}
-	return ir.ArrayOf(elem)
 }
 
 func builtinMapResult(owner, _, callback ir.Type) ir.Type {
@@ -431,7 +434,14 @@ func (c *checker) associatedBuiltin(e *syntax.Call, f *syntax.Selector, explicit
 	case "LockKey":
 		c.errf(f.Pos, "LockKey no se fabrica; usa as {key}")
 		return bad
+	case "Array":
+		if x := c.arrayNamespace(e, f, explicit); x != nil {
+			return x
+		}
 	case "Text":
+		if f.Name == "join" {
+			return c.joinCall(e, f)
+		}
 		return c.textConvert(e, f)
 	case "Thread":
 		if f.Name == "sleep" {

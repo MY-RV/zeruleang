@@ -357,18 +357,18 @@ fn zr_main() {
     println!("{} {}", ((seleccion).len()), (*(seleccion)[(0) as usize]).0);
     let claves = &m;
     println!("{}", { let __zr_items_40 = &(claves); let mut __zr_out_39 = String::from("["); { let out = &mut __zr_out_39; for (i, item) in __zr_items_40.keys().enumerate() { if i != 0 { out.push_str(", "); } crate::ZrPrint::render(item, out, true); } out.push(']'); } __zr_out_39 });
-    println!("{}", { let __zr_items_48 = &({ let __zr_tmp_44 = claves; let mut __zr_tmp_42 = __zr_tmp_44.keys(); let mut __zr_tmp_46 = ::std::vec::Vec::new(); while let Some(__zr_tmp_43) = ::std::iter::Iterator::next(&mut __zr_tmp_42) { __zr_tmp_46.push(__zr_tmp_43); } __zr_tmp_46.sort(); __zr_tmp_46 }); let mut __zr_out_41 = String::from("["); { let out = &mut __zr_out_41; for (i, item) in __zr_items_48.iter().copied().enumerate() { if i != 0 { out.push_str(", "); } crate::ZrPrint::render(item, out, true); } out.push(']'); } __zr_out_41 });
+    println!("{}", { let mut __zr_out_41 = String::new(); crate::ZrPrint::render(&({ let __zr_tmp_44 = claves; let mut __zr_tmp_42 = __zr_tmp_44.keys(); let mut __zr_tmp_46 = ::std::vec::Vec::new(); while let Some(__zr_tmp_43) = ::std::iter::Iterator::next(&mut __zr_tmp_42) { __zr_tmp_46.push(::std::clone::Clone::clone(__zr_tmp_43)); } __zr_tmp_46.sort(); __zr_tmp_46 }), &mut __zr_out_41, false); __zr_out_41 });
     println!("{}", ((claves).keys().nth(0usize).map(|s| &**s)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    println!("{}", { let mut __zr_out_49 = String::new(); crate::ZrPrint::render(&(m), &mut __zr_out_49, false); __zr_out_49 });
+    println!("{}", { let mut __zr_out_48 = String::new(); crate::ZrPrint::render(&(m), &mut __zr_out_48, false); __zr_out_48 });
     let mut ids: ::zrrt::collections::HashSet<i32> = ::zrrt::collections::HashSet::<i32>::new();
     (ids).add(9);
-    let numeros: crate::__ZrIterable<i32> = { let __zr_tmp_50 = ids; crate::__ZrIterable(::std::rc::Rc::new(move || crate::__ZrIterableTrait::zr_iterator(&__zr_tmp_50))) };
+    let numeros: crate::__ZrIterable<i32> = { let __zr_tmp_49 = ids; crate::__ZrIterable(::std::rc::Rc::new(move || crate::__ZrIterableTrait::zr_iterator(&__zr_tmp_49))) };
     for x in crate::__ZrIterableTrait::zr_iterator(&(numeros)) {
         println!("{}", x);
     }
     let mut pares: ::zrrt::collections::HashMap<i32, bool> = ::zrrt::collections::HashMap::<i32, bool>::new();
     (pares).set(7, true);
-    let entradas: crate::__ZrIterable<(i32, bool)> = { let __zr_tmp_51 = pares; crate::__ZrIterable(::std::rc::Rc::new(move || crate::__ZrIterableTrait::zr_iterator(&__zr_tmp_51))) };
+    let entradas: crate::__ZrIterable<(i32, bool)> = { let __zr_tmp_50 = pares; crate::__ZrIterable(::std::rc::Rc::new(move || crate::__ZrIterableTrait::zr_iterator(&__zr_tmp_50))) };
     for __zr_tuple_13 in crate::__ZrIterableTrait::zr_iterator(&(entradas)) {
         let k = __zr_tuple_13.0;
         let v = __zr_tuple_13.1;
@@ -377,5 +377,5 @@ fn zr_main() {
 }
 
 pub(crate) fn __zr_concrete_10(datos: &::zrrt::collections::HashMap<String, i32>) {
-    println!("{}", { let mut __zr_out_52 = String::new(); crate::ZrPrint::render(&({ let __zr_tmp_55 = datos; let mut __zr_tmp_53 = __zr_tmp_55.iter(); let __zr_tmp_56 = &(::std::boxed::Box::new(|par: &(String, i32)| par.1)); let mut __zr_tmp_57 = ::std::vec::Vec::new(); while let Some(__zr_tmp_54) = ::std::iter::Iterator::next(&mut __zr_tmp_53) { __zr_tmp_57.push((__zr_tmp_56)(__zr_tmp_54)); } __zr_tmp_57 }), &mut __zr_out_52, false); __zr_out_52 });
+    println!("{}", { let mut __zr_out_51 = String::new(); crate::ZrPrint::render(&({ let __zr_tmp_54 = datos; let mut __zr_tmp_52 = __zr_tmp_54.iter(); let __zr_tmp_55 = &(::std::boxed::Box::new(|par: &(String, i32)| par.1)); let mut __zr_tmp_56 = ::std::vec::Vec::new(); while let Some(__zr_tmp_53) = ::std::iter::Iterator::next(&mut __zr_tmp_52) { __zr_tmp_56.push((__zr_tmp_55)(__zr_tmp_53)); } __zr_tmp_56 }), &mut __zr_out_51, false); __zr_out_51 });
 }

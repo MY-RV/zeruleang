@@ -22,7 +22,7 @@ main() {
   stdo.line("swap {copia[0]} {copia[1]}")
   copia.sort()
   stdo.line("sort {copia[0]} {copia[3]}")
-  copia.fill(7)
+  Array:fill(copia, 7)
   stdo.line("fill {copia[0]} {copia[3]}")
   copia.copyFrom(xs)
   stdo.line("copyFrom {copia[0]} {xs[0]} {lista.len()}")

@@ -55,11 +55,42 @@ func (e *emitter) operand(x ir.Expr, p int, right bool) string {
 	return code
 }
 
+// Cada lado puede ser dueño de su valor o solo prestarlo; se comparan prestados.
+func (e *emitter) optionalEqual(x *ir.Binary, o *ir.Optional) string {
+	side := func(x ir.Expr) string {
+		if some, ok := x.(*ir.Some); ok {
+			value := e.argument(some.X, &ir.Var{Type: o.Elem})
+			if ir.IsCopy(o.Elem) {
+				value = "&(" + value + ")"
+			}
+			return e.some + "(" + value + ")"
+		}
+		if ir.OptionalReadLoan(x) {
+			return e.expr(x, natural)
+		}
+		return "::std::option::Option::as_ref(" + e.argument(x, &ir.Var{Type: o}) + ")"
+	}
+	l, r := e.temp(), e.temp()
+	code := "(match (" + side(x.X) + ", " + side(x.Y) + ") { (" + e.some + "(" + l + "), " + e.some + "(" + r + ")) => " + l + " == " + r +
+		", (" + e.none + ", " + e.none + ") => true, _ => false })"
+	if x.Op == "!=" {
+		return "(!" + code + ")"
+	}
+	return code
+}
+
+func comparesByParts(x *ir.Binary) bool {
+	return x.Protocol == nil && (x.Op == "==" || x.Op == "!=") && ir.ComparesByParts(x.X.Type())
+}
+
 func (e *emitter) binary(x *ir.Binary, c ctx) string {
 	if x.Op == "===" {
 		return e.identity(x)
 	}
-	if ir.IsCollection(x.X.Type()) && (x.Op == "==" || x.Op == "!=") {
+	if comparesByParts(x) {
+		if o, ok := x.X.Type().(*ir.Optional); ok {
+			return e.optionalEqual(x, o)
+		}
 		p := &ir.Var{Type: x.X.Type()}
 		return "(" + e.argument(x.X, p) + " " + x.Op + " " + e.argument(x.Y, p) + ")"
 	}
@@ -166,7 +197,7 @@ func (e *scanState) scanBits(op string, t ir.Type, rhs ir.Expr) {
 }
 
 func (e *scanState) scanBinary(x *ir.Binary) {
-	if ir.IsCollection(x.X.Type()) && (x.Op == "==" || x.Op == "!=") {
+	if comparesByParts(x) {
 		e.compareParts(x.X.Type(), false)
 	}
 	if x.Protocol == nil {

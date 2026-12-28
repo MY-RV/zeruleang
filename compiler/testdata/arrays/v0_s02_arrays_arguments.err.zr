@@ -1,4 +1,4 @@
-struct NoEquality { n: i32 }
+struct NoEquality { n: () => i32 }
 main() {
   bare := i32[] // ERROR: el tipo de array no es un valor
   xs := [1]
@@ -15,8 +15,8 @@ main() {
   wrong := Array<i32>:new({ len: 3, fill: "bad" }) // ERROR: esperaba i32
   mixed := i32[]:new({ cap: 1, len: 1, fill: 2 }) // ERROR: no se mezclan
   badFields := i32[]:new({ cap: 1, unknown: 2 }) // ERROR: no tiene el campo unknown
-  noEq := [NoEquality { n: 1 }]
-  noEq.contains(NoEquality { n: 1 }) // ERROR: contains necesita ==
+  noEq := [NoEquality { n: () => 1 }]
+  noEq.contains(NoEquality { n: () => 1 }) // ERROR: contains necesita ==
   xs.filter((n) => n + 1) // ERROR: esperaba bool
   xs.map(1) // ERROR: necesita una función
 }

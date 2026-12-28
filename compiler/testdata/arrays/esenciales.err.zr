@@ -1,0 +1,18 @@
+numeros(): Yield<i32> { yield 2; yield 1 }
+ver(xs: i32[]) {
+  xs.swap(0, 1) // ERROR: es una vista
+  Array:fill(xs, 0) // ERROR: es una vista
+}
+
+main() {
+  xs := [2, 1]
+  numeros().sort() // ERROR: usa toSorted()
+  xs.sort((a, b) => a) // ERROR: esperaba bool
+  ys := xs.toSorted((a: i32) => true) // ERROR: necesita una función que lea dos elementos
+  fs := [1.5]
+  fs.sort() // ERROR: pasa una comparación
+  xs.swap(0) // ERROR: swap pide 2
+  Array:fill(xs) // ERROR: Array:fill pide un arreglo y un valor
+  stdo.line(Text:join([1, 2], ",")) // ERROR: esperaba text
+  stdo.line(Array:join(xs, xs)) // ERROR: pide un arreglo de arreglos
+}

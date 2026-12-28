@@ -74,7 +74,8 @@ func collectionTraversal(elem string) *symbol {
 		"filter":   "filter(f: (" + elem + ") => bool): " + result,
 		"get":      "get(i: usize): " + strings.TrimSuffix(elem, "?") + "?",
 		"contains": "contains(x: " + elem + "): bool",
-		"sort":     "sort(): " + result,
+		"indexOf":  "indexOf(x: " + elem + "): usize?",
+		"toSorted": "toSorted(antes?: (a: " + elem + ", b: " + elem + ") => bool): " + elem + "[]",
 	} {
 		s.fields[n] = &symbol{name: n, signature: sig, docs: builtinDocs[n]}
 		if n == "filter" && strings.HasPrefix(result, "Iterable<") {

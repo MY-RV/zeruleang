@@ -34,6 +34,21 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 		return arrayAdapt("("+e.expr(x.X, view)+").to_vec()", c)
 	case "as":
 		return e.fixedArrayCast(x, c)
+	case "join":
+		parts, sep := e.temp(), e.temp()
+		separator := e.arraySlice(x.Args[0])
+		if x.T == ir.String {
+			separator = "&(" + e.textView(x.Args[0]) + ")[..]"
+		}
+		result := parts + ".join(" + sep + ")"
+		if needsPointerClone(x.T) {
+			out, part, i := e.temp(), e.temp(), e.temp()
+			result = "let mut " + out + " = ::std::vec::Vec::new(); for (" + i + ", " + part + ") in " + parts + ".iter().enumerate() { if " + i + " > 0 { " +
+				out + ".extend(" + e.clonePlace(sep, x.T) + "); } " + out + ".extend(" + e.clonePlace(part, x.T) + "); } " + out
+		}
+		elem := e.rustType(x.X.Type().(*ir.Array).Elem, false)
+		code := "{ let " + parts + ": &[" + elem + "] = " + e.arraySlice(x.X) + "; let " + sep + " = " + separator + "; " + result + " }"
+		return e.valueAdapt(code, x.T, c)
 	}
 	if x.Name == "cap" {
 		if code, ok := e.enumTablePlace(x.X); ok {
@@ -52,6 +67,11 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 	switch x.Name {
 	case "push", "pushStart":
 		args = e.stageArrayArgs(&b, x.X, x.Args)
+	case "sort":
+		if len(x.Args) == 1 {
+			fixed = e.temp()
+			b.WriteString("let " + fixed + " = " + e.iterableCallback(x.Args[0]) + "; ")
+		}
 	case "pushAt":
 		fixed = e.stageArrayFixedArg(&b, x.Args[0])
 		args = e.stageArrayArgs(&b, x.X, x.Args[1:])
@@ -98,7 +118,11 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 	case "clear":
 		b.WriteString(recv + ".clear(); ")
 	case "sort":
-		b.WriteString(e.sortArray(recv, x.Order))
+		if len(x.Args) == 1 {
+			b.WriteString(e.sortWith(recv, fixed, x.Args[0], x.X.Type().(*ir.Array).Elem))
+		} else {
+			b.WriteString(e.sortArray(recv, x.Order))
+		}
 	case "swap":
 		b.WriteString(recv + ".swap(" + fixed + ", " + second + "); ")
 	case "fill":
@@ -161,7 +185,7 @@ func (e *emitter) stageArrayArgs(b *strings.Builder, receiver ir.Expr, args []ir
 				values = append(values, e.expr(elem, owned))
 			}
 			b.WriteString("let " + name + " = [" + strings.Join(values, ", ") + "]; ")
-			staged = append(staged, stagedArrayArg{code: name, spread: true})
+			staged = append(staged, stagedArrayArg{code: name, spread: true, owned: true})
 			continue
 		}
 		b.WriteString("let " + name + " = " + e.expr(arg, view) + "; ")
@@ -333,10 +357,13 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	}
 	arg := e.temp()
 	switch x.Name {
-	case "sort":
+	case "toSorted":
+		if x.Arg != nil {
+			b.WriteString("let " + arg + " = " + e.iterableCallback(x.Arg) + "; ")
+		}
 	case "get":
 		b.WriteString("let " + arg + " = " + e.expr(x.Arg, natural) + "; ")
-	case "contains":
+	case "contains", "indexOf":
 		value := e.argument(x.Arg, &ir.Var{Type: x.Elem})
 		b.WriteString("let " + arg + " = " + value + "; ")
 	default:
@@ -349,6 +376,8 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 		b.WriteString("let mut " + result + " = None; let mut " + index + ": usize = 0; ")
 	case "contains":
 		b.WriteString("let mut " + result + " = false; ")
+	case "indexOf":
+		b.WriteString("let mut " + result + " = " + e.none + "; let mut " + index + ": usize = 0; ")
 	default:
 		b.WriteString("let mut " + result + " = ::std::vec::Vec::new(); ")
 	}
@@ -370,13 +399,17 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 			found = item
 		}
 		b.WriteString("if " + index + " == " + arg + " { " + result + " = " + found + "; break; } " + index + " += 1; ")
-	case "contains":
+	case "contains", "indexOf":
 		target := &ir.Var{Name: arg, Type: x.Elem, Param: true}
 		_, target.Generic = x.Elem.(*ir.TypeParam)
 		comparison := e.expr(&ir.Binary{Op: "==", X: ref, Y: &ir.VarRef{Var: target}, T: ir.Bool, Protocol: x.Equality}, natural)
-		b.WriteString("if " + comparison + " { " + result + " = true; break; } ")
+		if x.Name == "indexOf" {
+			b.WriteString("if " + comparison + " { " + result + " = " + e.some + "(" + index + "); break; } " + index + " += 1; ")
+		} else {
+			b.WriteString("if " + comparison + " { " + result + " = true; break; } ")
+		}
 	case "map", "filter":
-		invoke := e.iterableInvoke(x.Arg, arg, ref, e.inFiber && e.async && e.generatorSink == "")
+		invoke := e.iterableInvoke(x.Arg, arg, e.inFiber && e.async && e.generatorSink == "", ref)
 		if x.Name == "map" {
 			b.WriteString(result + ".push(" + invoke + "); ")
 		} else {
@@ -386,12 +419,23 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 			}
 			b.WriteString("if " + invoke + " { " + result + ".push(" + value + "); } ")
 		}
-	case "sort":
-		b.WriteString(result + ".push(" + item + "); ")
+	case "toSorted":
+		value := item
+		if v.Borrowed {
+			value = "::std::clone::Clone::clone(" + item + ")"
+			if needsPointerClone(x.Elem) {
+				value = e.clonePlace("(*"+item+")", x.Elem)
+			}
+		}
+		b.WriteString(result + ".push(" + value + "); ")
 	}
 	b.WriteString("} ")
-	if x.Name == "sort" {
-		b.WriteString(e.sortArray(result, x.Order))
+	if x.Name == "toSorted" {
+		if x.Arg != nil {
+			b.WriteString(e.sortWith(result, arg, x.Arg, x.Elem))
+		} else {
+			b.WriteString(e.sortArray(result, x.Order))
+		}
 	}
 	b.WriteString(result + " }")
 	if borrowed {
@@ -424,13 +468,16 @@ func (e *emitter) iterableCallback(arg ir.Expr) string {
 	return e.argument(arg, &ir.Var{Type: ft, Mode: mode})
 }
 
-func (e *emitter) iterableInvoke(callback ir.Expr, name string, elem ir.Expr, suspend bool) string {
+func (e *emitter) iterableInvoke(callback ir.Expr, name string, suspend bool, elems ...ir.Expr) string {
 	ft := callback.Type().(*ir.Function)
-	arg := e.argument(elem, ft.Params[0])
-	if ir.AwaitableValue(callback) {
-		return e.awaitableInvoke(name, []string{arg}, ft.Mode, false, suspend)
+	args := make([]string, len(elems))
+	for i, elem := range elems {
+		args[i] = e.argument(elem, ft.Params[i])
 	}
-	return "(" + name + ")(" + arg + ")"
+	if ir.AwaitableValue(callback) {
+		return e.awaitableInvoke(name, args, ft.Mode, false, suspend)
+	}
+	return "(" + name + ")(" + strings.Join(args, ", ") + ")"
 }
 
 func (e *emitter) fixedArrayMap(x *ir.IterableCall, c ctx) string {
@@ -439,7 +486,7 @@ func (e *emitter) fixedArrayMap(x *ir.IterableCall, c ctx) string {
 	v := &ir.Var{Name: item, Type: x.Elem, Borrowed: true}
 	_, v.Generic = x.Elem.(*ir.TypeParam)
 	receiver, callback := e.iterableArrayView(x.X), e.iterableCallback(x.Arg)
-	invoke := e.iterableInvoke(x.Arg, arg, &ir.VarRef{Var: v}, false)
+	invoke := e.iterableInvoke(x.Arg, arg, false, &ir.VarRef{Var: v})
 	ft := x.Arg.Type().(*ir.Function)
 	invoke = e.adaptBorrowedResult(invoke, target.Elem, ft.ReturnBorrow, nil)
 	code := "{ let " + source + " = " + receiver + "; " +
@@ -453,23 +500,44 @@ func (e *emitter) sortArray(array string, order *ir.Func) string {
 	if order == nil {
 		return array + ".sort(); "
 	}
-	a, b := e.temp(), e.temp()
-	less := func(left, right string) string {
+	waits := ir.FuncWaits(order)
+	return e.sortBy(array, waits, func(left, right string) string {
 		if ir.IsCopy(order.Params[0].Type) && order.Params[0].Type.Kind() != ir.KStruct && !order.Params[0].Generic {
 			right = "*" + right
 		}
+		code := left + "." + e.funcName(order) + "(" + right + ")"
 		if order.Extension {
-			return e.extensionPath(order) + "::" + e.funcName(order) + "(" + left + ", " + right + ")"
+			code = e.extensionPath(order) + "::" + e.funcName(order) + "(" + left + ", " + right + ")"
 		}
-		return left + "." + e.funcName(order) + "(" + right + ")"
+		if waits {
+			code = e.awaitCall(order, code)
+		}
+		return code
+	})
+}
+
+// sortWith ordena con la comparación que llegó como argumento.
+func (e *emitter) sortWith(array, name string, callback ir.Expr, elem ir.Type) string {
+	ref := func(name string) ir.Expr {
+		v := &ir.Var{Name: name, Type: elem, Borrowed: true}
+		_, v.Generic = elem.(*ir.TypeParam)
+		return &ir.VarRef{Var: v}
 	}
-	if ir.FuncWaits(order) {
+	suspend := e.inFiber && e.async && e.generatorSink == ""
+	return e.sortBy(array, ir.AwaitableValue(callback), func(left, right string) string {
+		return e.iterableInvoke(callback, name, suspend, ref(left), ref(right))
+	})
+}
+
+func (e *emitter) sortBy(array string, waits bool, less func(left, right string) string) string {
+	a, b := e.temp(), e.temp()
+	if waits {
 		// sort_by no acepta un comparador que se suspenda. La inserción
 		// estable conserva el orden de los iguales y no copia elementos.
 		i, j := e.temp(), e.temp()
 		return "for " + i + " in 1.." + array + ".len() { let mut " + j + " = " + i +
 			"; while " + j + " > 0 && { let " + a + " = &" + array + "[" + j +
-			"]; let " + b + " = &" + array + "[" + j + " - 1]; " + e.awaitCall(order, less(a, b)) +
+			"]; let " + b + " = &" + array + "[" + j + " - 1]; " + less(a, b) +
 			" } { " + array + ".swap(" + j + ", " + j + " - 1); " + j + " -= 1; } } "
 	}
 	cmp := "::std::cmp::Ordering::"

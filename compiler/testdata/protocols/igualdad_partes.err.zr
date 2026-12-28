@@ -1,0 +1,11 @@
+struct Boton { alPulsar: () => void }
+struct Panel { boton: Boton }
+
+iguales<T>(a: T[], b: T[]): bool => a == b // ERROR: falta la condición Equatable
+botones(a: Boton[], b: Boton[]): bool => a == b // ERROR: no se puede comparar
+paneles(a: Panel, b: Panel): bool => a == b // ERROR: boton.alPulsar
+orden(a: i32[], b: i32[]): bool => a < b // ERROR: < no aplica a i32[]
+tamanos(a: i32?, b: text?): bool => a == b // ERROR: no se comparan i32? y text?
+menor(a: i32?): bool => a < 3 // ERROR: puede estar vacío
+
+main() {}

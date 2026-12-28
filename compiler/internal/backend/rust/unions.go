@@ -91,6 +91,8 @@ func (e *emitter) union(u *ir.Union) {
 	}
 	if u.LiteralOnly() {
 		derive += ", PartialEq, Eq"
+	} else if _, used := e.comparisons[u]; used {
+		derive += ", PartialEq"
 	}
 	storage := e.unionStorage[u]
 	if storage != nil {

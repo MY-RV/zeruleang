@@ -125,6 +125,29 @@ func widenOperands(x, y ir.Expr) (ir.Expr, ir.Expr) {
 	}
 	return x, y
 }
+
+// Un T se compara con un T? como si trajera su valor.
+func liftOperands(x, y ir.Expr) (ir.Expr, ir.Expr) {
+	xo, xOpt := x.Type().(*ir.Optional)
+	yo, yOpt := y.Type().(*ir.Optional)
+	if xOpt && !yOpt {
+		if ir.CanWiden(y.Type(), xo.Elem) {
+			y = widenNumber(y, xo.Elem)
+		}
+		if y.Type() == xo.Elem {
+			y = &ir.Some{X: y}
+		}
+	} else if yOpt && !xOpt {
+		if ir.CanWiden(x.Type(), yo.Elem) {
+			x = widenNumber(x, yo.Elem)
+		}
+		if x.Type() == yo.Elem {
+			x = &ir.Some{X: x}
+		}
+	}
+	return x, y
+}
+
 func numericHint(x ir.Expr, want ir.Type) string {
 	name := "<expr>"
 	switch x := x.(type) {

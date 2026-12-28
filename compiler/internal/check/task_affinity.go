@@ -427,7 +427,7 @@ func (a *affinityScan) called(node any, frame *threadBoundCall) string {
 		name = "la llamada a la función guardada"
 		a.sources.invokeTargets(x, frame, add)
 	case *ir.IterableCall:
-		if x.Name != "map" && x.Name != "filter" {
+		if x.Arg == nil || x.Arg.Type().Kind() != ir.KFunction {
 			return ""
 		}
 		name = x.Name + "()"

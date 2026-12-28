@@ -10,6 +10,6 @@ main() {
  n.inc() // ERROR: es fija
  xs := [1, 2]
  xs[0..1].reset() // ERROR: es una vista
- users := [User { n: 1 }]
+ users := [User { n: 1, f: () => 1 }]
  users.dedupe() // ERROR: User no cumple Equatable
 }

@@ -11,5 +11,5 @@ main() {
   stdo.line(serie()?.filter((v) => v == 1))
   stdo.line(serie()?.map((v) => v + 1))
   stdo.line(serie()?.contains(2))
-  stdo.line(serie()?.sort())
+  stdo.line(serie()?.toSorted())
 }

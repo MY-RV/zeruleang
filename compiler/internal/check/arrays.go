@@ -233,6 +233,91 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 	return out
 }
 
+// arrayNamespace revisa las funciones de Array que no pertenecen a un arreglo.
+func (c *checker) arrayNamespace(call *syntax.Call, sel *syntax.Selector, explicit []*syntax.TypeExpr) ir.Expr {
+	if sel.Name != "fill" && sel.Name != "join" {
+		return nil
+	}
+	if len(explicit) != 0 {
+		c.errf(sel.Pos, "Array:%s no recibe argumentos de tipo", sel.Name)
+		return bad
+	}
+	if sel.Name == "join" {
+		return c.joinCall(call, sel)
+	}
+	if len(call.Args) != 2 {
+		c.errf(call.Pos, "Array:fill pide un arreglo y un valor")
+		return bad
+	}
+	x := c.expr(call.Args[0], ir.Invalid)
+	a, ok := x.Type().(*ir.Array)
+	if !ok {
+		if x.Type() != ir.Invalid {
+			c.errf(call.Args[0].ExprPos(), "Array:fill necesita un arreglo; llegó %s", x.Type())
+		}
+		return bad
+	}
+	c.syncClone(a.Elem, sel.Pos)
+	if !ir.IsCloneable(a.Elem) {
+		c.errf(sel.Pos, "Array:fill necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield")
+		return bad
+	}
+	if a.Len == nil && !c.arrayCapability(x, call.Args[0].ExprPos()) || !c.mutablePlace(x, call.Args[0].ExprPos(), "[]") {
+		return bad
+	}
+	defer c.hold(x)()
+	v := c.expr(call.Args[1], a.Elem)
+	c.assignable(v, a.Elem, call.Args[1].ExprPos())
+	v = c.consume(v, transferPurpose{kind: moveFill}, call.Args[1].ExprPos())
+	c.usePlace(x, call.Pos)
+	return &ir.ArrayCall{X: x, Name: "fill", Args: []ir.Expr{v}, T: ir.Void, Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}}
+}
+
+// joinCall une textos o arreglos con un separador, que solo se lee.
+func (c *checker) joinCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
+	text := c.languageName(sel.X) == "Text"
+	name, want := "Array", "un arreglo de arreglos y un separador"
+	if text {
+		name, want = "Text", "un text[] y un separador"
+	}
+	if len(call.Args) != 2 {
+		c.errf(call.Pos, "%s:join pide %s", name, want)
+		return bad
+	}
+	hint := ir.Type(ir.Invalid)
+	if text {
+		hint = ir.ArrayOf(ir.String)
+	}
+	parts := c.expr(call.Args[0], hint)
+	if parts.Type() == ir.Invalid {
+		return bad
+	}
+	outer, ok := parts.Type().(*ir.Array)
+	if text {
+		ok = ok && outer.Elem == ir.String
+	} else if ok {
+		_, ok = outer.Elem.(*ir.Array)
+	}
+	if !ok {
+		c.errf(call.Args[0].ExprPos(), "%s:join pide %s; llegó %s", name, want, parts.Type())
+		return bad
+	}
+	defer c.hold(parts)()
+	target := ir.Type(ir.String)
+	if !text {
+		elem := outer.Elem.(*ir.Array).Elem
+		target = ir.ArrayOf(elem)
+		c.syncClone(elem, sel.Pos)
+		if !ir.IsCloneable(elem) {
+			c.errf(sel.Pos, "Array:join necesita elementos que se puedan clonar")
+			return bad
+		}
+	}
+	sep := c.expr(call.Args[1], target)
+	c.assignable(sep, target, call.Args[1].ExprPos())
+	return &ir.ArrayCall{X: parts, Name: "join", Args: []ir.Expr{sep}, T: target, Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}}
+}
+
 func (c *checker) fixedArrayCall(call *syntax.Call, sel *syntax.Selector, x ir.Expr, a *ir.Array, method builtinMethod) ir.Expr {
 	name := sel.Name
 	if len(call.Args) != len(method.params) {
@@ -263,9 +348,6 @@ func (c *checker) fixedArrayCall(call *syntax.Call, sel *syntax.Selector, x ir.E
 			}
 		}
 		c.assignable(v, want, arg.ExprPos())
-		if name == "fill" {
-			v = c.consume(v, transferPurpose{kind: moveFill}, arg.ExprPos())
-		}
 		out.Args = append(out.Args, v)
 	}
 	c.usePlace(x, call.Pos)
@@ -292,7 +374,7 @@ func (c *checker) iterableCall(call *syntax.Call, sel *syntax.Selector) ir.Expr 
 	return c.iterableCallResolved(call, sel, c.expr(sel.X, ir.Invalid))
 }
 
-func (c *checker) sortOrder(elem ir.Type, pos syntax.Pos) (*ir.Func, bool) {
+func (c *checker) sortOrder(elem ir.Type, name string, pos syntax.Pos) (*ir.Func, bool) {
 	if ir.IsBuiltinOrdered(elem) {
 		return nil, true
 	}
@@ -302,39 +384,64 @@ func (c *checker) sortOrder(elem ir.Type, pos syntax.Pos) (*ir.Func, bool) {
 		c.memberVisible(fn.Vis, elem, pos, "protocolo [<]")
 		return fn, true
 	}
-	c.errf(pos, "sort necesita elementos con un orden definido; usa enteros, rune, text o un protocolo [<] de lectura")
+	c.errf(pos, "%s necesita elementos con un orden definido; pasa una comparación (a, b) => bool, o usa enteros, rune, text o un protocolo [<] de lectura", name)
 	return nil, false
 }
 
 func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, x ir.Expr) ir.Expr {
 	method := builtinIterableExtensions[sel.Name]
-	sort := sel.Name == "sort"
+	sort := sel.Name == "sort" || sel.Name == "toSorted"
 	elem := c.extensionElement(x.Type())
 	if elem == nil {
 		c.errf(sel.Pos, "%s necesita Iterable<T>, llegó %s", sel.Name, x.Type())
 		return bad
 	}
+	if n := len(call.Args); n != method.arity && !(method.optional && n == 1) {
+		if method.optional {
+			c.errf(call.Pos, "%s() pide como mucho una comparación (a, b) => bool", sel.Name)
+		} else {
+			c.errf(call.Pos, "%s pide un argumento", sel.Name)
+		}
+		return bad
+	}
 	var order *ir.Func
+	var compare ir.Expr
 	if sort {
-		if len(call.Args) != method.arity {
-			c.errf(call.Pos, "sort() pide 0 argumentos; quita los argumentos")
-			return bad
-		}
-		var ok bool
-		order, ok = c.sortOrder(elem, sel.Pos)
-		if !ok {
-			return bad
-		}
-		if x.Type().Kind() == ir.KArray {
-			if !c.mutablePlace(x, sel.Pos, "[]") {
+		if sel.Name == "toSorted" {
+			c.syncClone(elem, sel.Pos)
+			if !ir.IsCloneable(elem) {
+				c.errf(sel.Pos, "toSorted necesita elementos que se puedan clonar; usa sort para ordenar el mismo arreglo")
 				return bad
 			}
-			c.usePlace(x, call.Pos)
-			return &ir.ArrayCall{X: x, Name: sel.Name, T: method.result(x.Type(), elem, nil), Order: order, Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}}
 		}
-	} else if len(call.Args) != method.arity {
-		c.errf(call.Pos, "%s pide un argumento", sel.Name)
-		return bad
+		if len(call.Args) == 0 {
+			var ok bool
+			order, ok = c.sortOrder(elem, sel.Name, sel.Pos)
+			if !ok {
+				return bad
+			}
+		}
+	}
+	if sel.Name == "sort" {
+		if x.Type().Kind() != ir.KArray {
+			c.errf(sel.Pos, "sort ordena un arreglo en su lugar; usa toSorted() para obtener uno nuevo")
+			return bad
+		}
+		if !c.mutablePlace(x, sel.Pos, "[]") {
+			return bad
+		}
+		out := &ir.ArrayCall{X: x, Name: sel.Name, T: ir.Void, Order: order, Pos: ir.SourcePos{Line: sel.Pos.Line, Col: sel.Pos.Col}}
+		if len(call.Args) == 1 {
+			release := c.hold(x)
+			compare = c.elementCallback(sel.Name, call.Args[0], []ir.Type{elem, elem}, ir.Bool)
+			release()
+			if compare == nil {
+				return bad
+			}
+			out.Args = []ir.Expr{compare}
+		}
+		c.usePlace(x, call.Pos)
+		return out
 	}
 	var next *ir.Func
 	if x.Type().Kind() != ir.KArray && !ir.IsText(x.Type()) && ir.CollectionElement(x.Type()) == nil {
@@ -350,11 +457,16 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 	}
 	defer c.hold(x)()
 	out := &ir.IterableCall{Next: next, X: x, Name: sel.Name, Elem: elem, T: method.result(x.Type(), elem, nil)}
-	if (sort || sel.Name == "filter") && ir.CollectionElement(x.Type()) != nil && !ir.CollectionCopies(elem) {
+	if sel.Name == "filter" && ir.CollectionElement(x.Type()) != nil && !ir.CollectionCopies(elem) {
 		out.T = ir.Instantiate(ir.Filtered, []ir.Type{elem})
 	}
 	if sort {
 		out.Order = order
+		if len(call.Args) == 1 {
+			if out.Arg = c.elementCallback(sel.Name, call.Args[0], []ir.Type{elem, elem}, ir.Bool); out.Arg == nil {
+				return bad
+			}
+		}
 		return out
 	}
 	arg := call.Args[0]
@@ -362,7 +474,7 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 	case "get":
 		out.Arg = c.expr(arg, ir.Usize)
 		c.assignable(out.Arg, ir.Usize, arg.ExprPos())
-	case "contains":
+	case "contains", "indexOf":
 		out.Arg = c.expr(arg, elem)
 		c.assignable(out.Arg, elem, arg.ExprPos())
 		out.Equality = c.method(elem, "[==]", false)
@@ -370,37 +482,25 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		if tp, ok := elem.(*ir.TypeParam); ok {
 			equatable = tp.Has("Equatable")
 		}
-		if !equatable && out.Equality == nil && ir.IsCollectionView(x.Type()) {
+		if !equatable && out.Equality == nil && (ir.ComparesByParts(elem) || ir.IsCollectionView(x.Type())) {
 			equatable = c.collectionIssue(elem, false, sel.Pos) == ""
 		}
 		if out.Equality != nil {
 			c.checkUnsafeCall(out.Equality, sel.Pos)
 			c.memberVisible(out.Equality.Vis, elem, sel.Pos, "protocolo [==]")
 		} else if !equatable {
-			c.errf(sel.Pos, "contains necesita == para %s", elem)
+			c.errf(sel.Pos, "%s necesita == para %s", sel.Name, elem)
 		}
 	case "map", "filter":
 		ret := ir.Invalid
 		if sel.Name == "filter" {
 			ret = ir.Bool
 		}
-		out.Arg = c.expr(arg, ir.FunctionOf([]*ir.Var{{Type: elem}}, ret, "&"))
-		ft, ok := out.Arg.Type().(*ir.Function)
-		if !ok {
-			c.errf(arg.ExprPos(), "%s necesita una función", sel.Name)
+		if out.Arg = c.elementCallback(sel.Name, arg, []ir.Type{elem}, ret); out.Arg == nil {
 			return bad
 		}
-		if len(ft.Params) != 1 || ft.Params[0].Type != elem || ft.Params[0].Mode != "" || ft.Mode == "*" {
-			c.errf(arg.ExprPos(), "%s necesita una función que lea un elemento %s", sel.Name, elem)
-			return bad
-		}
-		if ft.Mode == "&" {
-			c.mutable(out.Arg, arg.ExprPos())
-		}
-		c.borrowArrow(out.Arg, arg.ExprPos())
-		if sel.Name == "filter" {
-			c.assignable(&ir.Const{T: ft.Ret}, ir.Bool, arg.ExprPos())
-		} else {
+		if sel.Name == "map" {
+			ft := out.Arg.Type().(*ir.Function)
 			if ft.ReturnBorrow != nil {
 				c.callbackCloneError(out.Arg, arg.ExprPos())
 			}
@@ -418,13 +518,48 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 	return out
 }
 
+// elementCallback revisa una función que solo lee elementos. ret es Invalid
+// cuando el resultado lo decide la función.
+func (c *checker) elementCallback(name string, arg syntax.Expr, params []ir.Type, ret ir.Type) ir.Expr {
+	vars := make([]*ir.Var, len(params))
+	for i, t := range params {
+		vars[i] = &ir.Var{Type: t}
+	}
+	out := c.expr(arg, ir.FunctionOf(vars, ret, "&"))
+	ft, ok := out.Type().(*ir.Function)
+	if !ok {
+		c.errf(arg.ExprPos(), "%s necesita una función", name)
+		return nil
+	}
+	valid := len(ft.Params) == len(params) && ft.Mode != "*"
+	for i := 0; valid && i < len(params); i++ {
+		valid = ft.Params[i].Type == params[i] && ft.Params[i].Mode == ""
+	}
+	if !valid {
+		if len(params) == 1 {
+			c.errf(arg.ExprPos(), "%s necesita una función que lea un elemento %s", name, params[0])
+		} else {
+			c.errf(arg.ExprPos(), "%s necesita una función que lea dos elementos %s", name, params[0])
+		}
+		return nil
+	}
+	if ft.Mode == "&" {
+		c.mutable(out, arg.ExprPos())
+	}
+	c.borrowArrow(out, arg.ExprPos())
+	if ret != ir.Invalid {
+		c.assignable(&ir.Const{T: ft.Ret}, ret, arg.ExprPos())
+	}
+	return out
+}
+
 func (c *checker) iterableHint(call *syntax.Call, sel *syntax.Selector, t ir.Type) ir.Type {
 	elem := c.extensionElement(t)
 	if elem == nil {
 		return ir.Invalid
 	}
 	method := builtinIterableExtensions[sel.Name]
-	if (sel.Name == "sort" || sel.Name == "filter") && ir.CollectionElement(t) != nil && !ir.CollectionCopies(elem) {
+	if sel.Name == "filter" && ir.CollectionElement(t) != nil && !ir.CollectionCopies(elem) {
 		return ir.Instantiate(ir.Filtered, []ir.Type{elem})
 	}
 	if result := method.result(t, elem, nil); result != nil {
