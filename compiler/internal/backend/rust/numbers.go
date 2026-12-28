@@ -8,6 +8,10 @@ func (e *emitter) numberLookup(x *ir.NumberLookup) string {
 		operand := e.expr(x.X, natural)
 		return "::std::result::Result::<" + target + ", " + e.errorName() + ">::Ok((" + operand + ") as " + target + ")"
 	}
+	if x.T == ir.Rune {
+		return "::std::convert::TryInto::<u32>::try_into(" + e.expr(x.X, natural) + ").ok().and_then(::std::primitive::char::from_u32).ok_or_else(|| " +
+			e.basicError(e.stringType+"::from("+quote("el número no es una runa Unicode")+")") + ")"
+	}
 	if x.X.Type() == ir.F64 && x.T == ir.F32 {
 		return e.floatNarrow(x)
 	}
@@ -17,6 +21,8 @@ func (e *emitter) numberLookup(x *ir.NumberLookup) string {
 	var input string
 	if ir.IsText(x.X.Type()) {
 		input = "(" + e.text8(x.X) + ").parse::<" + target + ">()"
+	} else if x.X.Type() == ir.Rune {
+		input = "<" + target + " as ::std::convert::TryFrom<u32>>::try_from((" + e.expr(x.X, natural) + ") as u32)"
 	} else {
 		input = "<" + target + " as ::std::convert::TryFrom<" + e.rustType(x.X.Type(), false) + ">>::try_from(" + e.expr(x.X, natural) + ")"
 	}
@@ -50,6 +56,9 @@ func (e *emitter) numberCall(x *ir.Call) string {
 	args := []string{e.expr(x.Receiver, natural)}
 	for _, arg := range x.Args {
 		args = append(args, e.expr(arg, natural))
+	}
+	if x.Func.Name == "toFixed" {
+		return "format!(\"{:.*}\", (" + args[1] + ") as usize, " + args[0] + ")"
 	}
 	return e.numberMethod(x.Func.Owner, x.Func.Name, args)
 }

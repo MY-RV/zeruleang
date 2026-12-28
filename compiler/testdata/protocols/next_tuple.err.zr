@@ -34,7 +34,7 @@ directTraversal() {
   cursor.next() // ERROR: al terminar no tiene un valor que entregar en next
   erased: Iterator<i32> = cursor // ERROR: Iterator
   word := "a"
-  runes := word.rune()
+  runes := word.runes()
   runes.next() // ERROR: al terminar no tiene un valor que entregar en next
   erasedRunes: Iterator<rune> = runes // ERROR: Iterator
 }

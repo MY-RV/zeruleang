@@ -146,7 +146,7 @@ func (e *emitter) textCall(x *ir.StringCall, c ctx) string {
 	switch x.Name {
 	case "convert":
 		return e.valueAdapt(e.textBuild(e.text8(x.X), x.T), x.T, c)
-	case "byte", "toByte":
+	case "bytes", "toBytes":
 		code := "(" + recv() + ")"
 		switch x.X.Type() {
 		case ir.Utf16, ir.Utf32:
@@ -154,11 +154,11 @@ func (e *emitter) textCall(x *ir.StringCall, c ctx) string {
 		default:
 			code += ".as_bytes()"
 		}
-		if x.Name == "toByte" {
+		if x.Name == "toBytes" {
 			return e.valueAdapt(code+".to_vec()", x.T, c)
 		}
 		return code
-	case "rune":
+	case "runes":
 		if _, ok := x.X.Type().(*ir.TypeParam); ok {
 			return e.textSourceMethod("runes") + "(" + recv() + ")"
 		}
@@ -170,7 +170,10 @@ func (e *emitter) textCall(x *ir.StringCall, c ctx) string {
 			suffix = "32"
 		}
 		return "crate::" + e.textModule + "::Runes::from" + suffix + "(" + recv() + ")"
-	case "toRune":
+	case "fromRunes":
+		code := "(" + recv() + ").iter().collect::<" + e.stringType + ">()"
+		return e.valueAdapt("::std::result::Result::<"+e.rustType(x.T.(*ir.Result).Elem, false)+", "+e.errorName()+">::Ok("+e.textBuild(code, x.T.(*ir.Result).Elem)+")", x.T, c)
+	case "toRunes":
 		runes := e.textSourceMethod("runes") + "(" + recv() + ")"
 		return e.valueAdapt(runes+".collect::<"+e.vectorType+"<char>>()", x.T, c)
 	case "isEmpty":

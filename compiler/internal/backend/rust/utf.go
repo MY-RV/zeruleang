@@ -73,9 +73,9 @@ func (e *emitter) utfView(x ir.Expr) string {
 func (e *emitter) utfCall(x *ir.StringCall, c ctx) string {
 	recv := "(" + e.utfView(x.X) + ")"
 	switch x.Name {
-	case "rune":
+	case "runes":
 		return recv + ".runes()"
-	case "toRune":
+	case "toRunes":
 		return e.valueAdapt(recv+".runes().collect::<Vec<char>>()", x.T, c)
 	case "trim":
 		code := recv + ".trim()"

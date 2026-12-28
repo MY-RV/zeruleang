@@ -2,11 +2,11 @@ touch(s: &utf16): i32 { s.push("x"); return 0 }
 
 main() {
   s: utf16 = "ñ"
-  bytes := s.byte()
+  bytes := s.bytes()
   bytes[0] = 1u8 // ERROR: es una vista
-  runes := s.rune()
+  runes := s.runes()
   runes[0] = 'x' // ERROR: la vista de runas es de lectura
   t: utf16 = "ñ"
-  stdo.line(t.rune()[touch(t)]) // ERROR: préstamos incompatibles
-  stdo.line(t.byte()[touch(t)]) // ERROR: préstamos incompatibles
+  stdo.line(t.runes()[touch(t)]) // ERROR: préstamos incompatibles
+  stdo.line(t.bytes()[touch(t)]) // ERROR: préstamos incompatibles
 }

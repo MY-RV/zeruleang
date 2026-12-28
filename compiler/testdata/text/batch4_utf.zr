@@ -4,7 +4,7 @@ trimmed(s: UTF): UTF => s.trim()
 
 show(s: UTF) {
   stdo.line(trimmed(s))
-  for r in s.trim().rune() { stdo.write(r) }
+  for r in s.trim().runes() { stdo.write(r) }
   stdo.line()
 }
 

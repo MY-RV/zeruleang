@@ -31,7 +31,7 @@ func (c *checker) cursorDeps(x ir.Expr) []loan {
 	case *ir.Clone:
 		return c.cursorDeps(x.X)
 	case *ir.StringCall:
-		if x.Name == "rune" {
+		if x.Name == "runes" {
 			_, deps := c.sourceView(x.X, x.Pos)
 			return deps
 		}

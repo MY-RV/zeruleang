@@ -1,0 +1,8 @@
+main() {
+  n := 5
+  stdo.line(!n) // ERROR: usa ~
+  stdo.line(~1.5) // ERROR: ~ necesita un entero
+  stdo.line(~true) // ERROR: ~ necesita un entero
+  m: i8 = u8:MAX // ERROR: esperaba i8
+  stdo.line(n.toFixed(2)) // ERROR: no tiene el método toFixed
+}

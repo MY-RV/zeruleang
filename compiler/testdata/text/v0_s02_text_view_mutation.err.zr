@@ -23,19 +23,19 @@ main() {
   trimmed := b.trim()
   trimmed.push("x") // ERROR: es una vista
   trimmed[0] = 65u16 // ERROR: el texto no se asigna por índice
-  bytes := a.byte()
+  bytes := a.bytes()
   bytes.push(1u8) // ERROR: es una vista
   c: utf32 = "abc"
-  runes := c.rune()
+  runes := c.runes()
   c.push("x") // ERROR: tiene un préstamo activo de un iterador
   for r in runes { stdo.write(r) }
   shared := Ref:new("abc")
   sharedView := shared.read.v.trim() // ERROR: requiere lock
-  sharedRunes := shared.read.v.rune() // ERROR: requiere lock
+  sharedRunes := shared.read.v.runes() // ERROR: requiere lock
   texts := ["abc"]
   texts[0..1][0].push("x") // ERROR: es una vista
   source := "abc"
-  cursor := source.rune()
+  cursor := source.runes()
   copiedCursor := clone cursor
   for r in cursor { stdo.write(r) }
   source.push("x") // ERROR: tiene un préstamo activo de un iterador

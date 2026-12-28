@@ -98,7 +98,7 @@ func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 			c.errf(p, "firma inválida para [[]]; usa %s.[[]](…): T o &%s.[[]](…): &T", fn.Owner, fn.Owner)
 			return
 		}
-	case "[-u]", "[!]":
+	case "[-u]", "[!]", "[~]":
 		valid = len(fn.Params) == 0 && fn.Ret != ir.Void && fn.Receiver.Mode == ""
 	default:
 		if _, yes := operatorProtocol[strings.Trim(n, "[]")]; yes {

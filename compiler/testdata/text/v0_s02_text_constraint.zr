@@ -17,7 +17,7 @@ optionalText<T: UTF>(s: T) {
   stdo.line("{present} {absent}")
 }
 forward<T: UTF>(s: T): text {
-  for r in s.rune() { stdo.write(r) }
+  for r in s.runes() { stdo.write(r) }
   stdo.line()
   return converted(s)
 }

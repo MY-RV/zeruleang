@@ -86,7 +86,7 @@ func (e *emitter) emitTypeLists(module *ir.Module) {
 			bounds = ": Sized"
 		}
 		if e.usesGenericBits && integerList(list) {
-			bounds = ": ::std::marker::Copy + ::std::convert::TryInto<i128>"
+			bounds = ": ::std::marker::Copy + ::std::convert::TryInto<i128> + ::std::ops::Not<Output = Self>"
 			for _, op := range []string{"BitAnd", "BitOr", "BitXor", "Shl", "Shr"} {
 				rhs := "Self"
 				if op == "Shl" || op == "Shr" {

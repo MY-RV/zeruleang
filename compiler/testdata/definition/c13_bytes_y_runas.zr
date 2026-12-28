@@ -5,12 +5,12 @@ main() {
   s := "año"
   stdo.line("{s.len()}")        // 4: la ñ ocupa dos bytes
   b := s[0]                     // el byte de la a
-  for r in s.rune() { usar(r) } // a, ñ, o
+  for r in s.runes() { usar(r) } // a, ñ, o
 
   s.push("s")                   // "años"
   ultima := s.pop()             // sale la s
 
-  datos := s.toByte()           // una copia en bytes
+  datos := s.toBytes()           // una copia en bytes
   datos.pop()                   // s no cambia
   stdo.line("{b} {ultima} {s} {datos.len()}")
 }

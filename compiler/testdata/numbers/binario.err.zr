@@ -1,0 +1,4 @@
+main() {
+  stdo.line(0b102) // ERROR: literal binario inválido
+  stdo.line(0b1__0) // ERROR: separador inválido
+}

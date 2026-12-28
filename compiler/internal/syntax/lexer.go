@@ -109,6 +109,7 @@ const (
 	LAND
 	LOR
 	NOT
+	TILDE
 	QUESTION
 	COALESCE
 	DOT
@@ -155,7 +156,7 @@ var puncts = []struct {
 	{">=", GEQ}, {"&&", LAND}, {"||", LOR}, {"..", RANGE}, {"=>", ARROW}, {"??", COALESCE},
 	{"(", LPAREN}, {")", RPAREN}, {"{", LBRACE}, {"}", RBRACE}, {"[", LBRACK},
 	{"]", RBRACK}, {",", COMMA}, {":", COLON}, {"=", ASSIGN}, {"+", ADD}, {"-", SUB},
-	{"*", MUL}, {"/", QUO}, {"%", REM}, {"<", LSS}, {">", GTR}, {"!", NOT},
+	{"*", MUL}, {"/", QUO}, {"%", REM}, {"<", LSS}, {">", GTR}, {"!", NOT}, {"~", TILDE},
 	{"|", OR}, {"^", XOR}, {"?", QUESTION}, {".", DOT}, {"#", HASH}, {"&", AND}, {"@", AT},
 }
 
@@ -402,6 +403,10 @@ var numSuffixes = map[string]bool{
 
 func (l *lexer) lexNumber(p Pos) {
 	start := l.off
+	if strings.HasPrefix(l.src[start:], "0b") {
+		l.lexBinaryNumber(p)
+		return
+	}
 	if strings.HasPrefix(l.src[start:], "0x") {
 		l.lexHexNumber(p)
 		return
@@ -458,6 +463,27 @@ func (l *lexer) lexHexNumber(p Pos) {
 		l.errf(p, "separador inválido en literal hexadecimal %q (usa _ entre dígitos)", l.src[start:l.off])
 	case digits == "" || suffix != "" && !numSuffixes[suffix]:
 		l.errf(p, "literal hexadecimal inválido %q", l.src[start:l.off])
+	default:
+		l.toks = append(l.toks, Token{Kind: INT, Text: l.src[start:end], Suffix: suffix, Pos: p})
+		return
+	}
+	l.emit(INT, "0", p)
+}
+
+func (l *lexer) lexBinaryNumber(p Pos) {
+	start := l.off
+	l.advance(2)
+	for l.off < len(l.src) && (isDigit(l.src[l.off]) || l.src[l.off] == '_') {
+		l.advance(1)
+	}
+	end := l.off
+	suffix := l.scanNumberSuffix()
+	digits := l.src[start+2 : end]
+	switch {
+	case strings.HasPrefix(digits, "_") || strings.HasSuffix(digits, "_") || strings.Contains(digits, "__"):
+		l.errf(p, "separador inválido en literal binario %q (usa _ entre dígitos)", l.src[start:l.off])
+	case digits == "" || strings.Trim(digits, "01_") != "" || suffix != "" && !numSuffixes[suffix]:
+		l.errf(p, "literal binario inválido %q", l.src[start:l.off])
 	default:
 		l.toks = append(l.toks, Token{Kind: INT, Text: l.src[start:end], Suffix: suffix, Pos: p})
 		return

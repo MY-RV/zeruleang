@@ -1,0 +1,8 @@
+main() {
+  s := "a"
+  for r in s.rune() { stdo.line(r) } // ERROR: usa runes
+  b := s.toByte() // ERROR: usa toBytes
+  x := 1.5 as rune // ERROR: as a rune necesita un entero
+  y := 'a' as f64 // ERROR: no hay conversión de rune a f64
+  stdo.line(s.contains(3)) // ERROR: esperaba text
+}

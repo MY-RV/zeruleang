@@ -16,5 +16,5 @@ main() {
   ranks := [Rank { n: 2 }, Rank { n: 1 }]
   ranks.sort()
   stdo.line(ranks[0].n)
-  stdo.line("ba".rune().toSorted()[0])
+  stdo.line("ba".runes().toSorted()[0])
 }

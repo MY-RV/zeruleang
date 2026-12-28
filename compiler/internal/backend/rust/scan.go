@@ -491,6 +491,9 @@ func (e *scanState) scanExpr(x ir.Expr) {
 	case *ir.Binary:
 		e.scanBinary(x)
 	case *ir.Unary:
+		if x.Op == "~" && x.Type().Kind() == ir.KTypeParam {
+			e.usesGenericBits = true
+		}
 		if x.Op == "-" && ir.IsInt(x.Type()) {
 			e.usesRuntime = true
 		}

@@ -27,7 +27,7 @@ main() {
     stdo.line(Text:toUtf8(v))
     trimmed := v.trim()
     stdo.line(trimmed)
-    for r in v.rune() { stdo.write(r) }
+    for r in v.runes() { stdo.write(r) }
     stdo.line()
   }
   key32 := Ref:new(b)
@@ -41,7 +41,7 @@ main() {
     stdo.line("{v.len()} {v.pop()} {Text:toUtf32(v)}")
   }
   lock(key8.read:{v}) { // WARNING: se ignora un Result
-    bytes := v.byte()
+    bytes := v.bytes()
     stdo.line("{bytes.len()} {bytes[0]}")
   }
   raw := Ref:new([65u8, 195u8, 177u8])

@@ -34,14 +34,14 @@ broken16() {
 
 valid8() {
   s := "\u002003ñ,😀 "
-  datos := s.toByte()
+  datos := s.toBytes()
   stdo.line("válido utf8 trim {utf8Of(datos.trim()) == s.trim()}")
   stdo.line("válido utf8 extremos {datos.startsWith("\u002003") == s.startsWith("\u002003")} {datos.endsWith(" ") == s.endsWith(" ")}")
   stdo.line("válido utf8 replace {utf8Of(datos.replace("", "|")) == s.replace("", "|")}")
   partes := datos.split(",")
   esperadas := s.split(",")
   stdo.line("válido utf8 split {partes.len() == esperadas.len()} {utf8Of(partes[0]) == esperadas[0]} {utf8Of(partes[1]) == esperadas[1]}")
-  repetido := "aaabaaa".toByte()
+  repetido := "aaabaaa".toBytes()
   bordes := repetido.split("aab")
   stdo.line("coincidencias [{utf8Of(bordes[0])}] [{utf8Of(bordes[1])}] [{utf8Of(repetido.replace("aa", "x"))}]")
 }

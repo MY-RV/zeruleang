@@ -47,6 +47,7 @@ var (
 
 var builtinMethods = map[builtinFamily]map[string]builtinMethod{
 	builtinNumber: {
+		"toFixed":       {result: builtinConstantType(ir.String), params: []builtinType{builtinU32}, applicable: ir.IsFloat},
 		"countOnes":     {result: builtinU32, applicable: ir.IsInt},
 		"countZeros":    {result: builtinU32, applicable: ir.IsInt},
 		"leadingZeros":  {result: builtinU32, applicable: ir.IsInt},
@@ -84,6 +85,8 @@ var builtinMethods = map[builtinFamily]map[string]builtinMethod{
 		"replace":    {result: builtinSelf, rawResult: builtinDynamicArray, params: []builtinType{builtinSelf, builtinSelf}},
 		"startsWith": {result: builtinBool, rawResult: builtinBool, params: []builtinType{builtinSelf}, applicable: builtinNotUTF},
 		"endsWith":   {result: builtinBool, rawResult: builtinBool, params: []builtinType{builtinSelf}, applicable: builtinNotUTF},
+		"contains":   {result: builtinBool, params: []builtinType{builtinSelf}, applicable: builtinNotUTF},
+		"indexOf":    {result: builtinConstantType(ir.OptionalOf(ir.Usize)), params: []builtinType{builtinSelf}, applicable: builtinNotUTF},
 		"isEmpty":    {result: builtinBool, applicable: builtinNotUTF},
 		"len":        {result: builtinUsize, applicable: builtinNotUTF},
 		"cap":        {result: builtinUsize, applicable: builtinNotUTF},
@@ -93,10 +96,10 @@ var builtinMethods = map[builtinFamily]map[string]builtinMethod{
 		"clear":      {result: builtinVoid, mode: "&"},
 		"pop":        {result: builtinConstantType(ir.Rune), mode: "&"},
 		"tryPop":     {result: builtinRuneResult, mode: "&"},
-		"byte":       {result: builtinByteArray, view: true, applicable: builtinNotUTF},
-		"toByte":     {result: builtinByteArray, applicable: builtinNotUTF},
-		"rune":       {result: builtinConstantType(ir.TextRunes)},
-		"toRune":     {result: builtinRuneArray},
+		"bytes":      {result: builtinByteArray, view: true, applicable: builtinNotUTF},
+		"toBytes":    {result: builtinByteArray, applicable: builtinNotUTF},
+		"runes":      {result: builtinConstantType(ir.TextRunes)},
+		"toRunes":    {result: builtinRuneArray},
 	},
 	builtinTextNamespace: {
 		"toUtf8":  {result: builtinConstantType(ir.String), params: []builtinType{builtinUTF}},

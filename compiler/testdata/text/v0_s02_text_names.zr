@@ -7,7 +7,7 @@ struct Err { n: i32 }
 main() {
   s := "año"
   parts := s.split("ñ")
-  runes := s.toRune()
+  runes := s.toRunes()
   {
     viewed := s[0..3]
     other: utf16 = "año"
@@ -15,7 +15,7 @@ main() {
     stdo.line("{viewed} {otherView}")
   }
   s.push(...parts)
-  bytes := s.toByte()
+  bytes := s.toBytes()
   decoded, err := bytes as text
   if err == nil { stdo.line("{decoded} {runes.len()}") }
   failed, bad := [255u8] as text

@@ -204,6 +204,9 @@ func (c *checker) constantSyntax(e syntax.Expr) bool {
 			}
 		}
 	case *syntax.Selector:
+		if limitType(e) != nil {
+			return true
+		}
 		if id, ok := unparen(e.X).(*syntax.Ident); ok && c.enums[id.Name] != nil {
 			return true
 		}

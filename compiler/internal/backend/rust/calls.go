@@ -257,7 +257,7 @@ func arrayAdapt(code string, c ctx) string {
 
 func (e *emitter) call(x *ir.Call, c ctx) string {
 	if x.Func.IsNumberMethod() {
-		return e.numberCall(x)
+		return e.valueAdapt(e.numberCall(x), x.Type(), c)
 	}
 	if x.Func.Name == "[dispose]" {
 		value := e.expr(x.Receiver, owned)

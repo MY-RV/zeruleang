@@ -1,0 +1,40 @@
+buscar(s: text, t: text): usize? => s.indexOf(t)
+
+inicial(s: text): text? {
+  for r in s.runes() {
+    n, e := r as u32
+    if e == nil && n >= 97 && n <= 122 {
+      mayus, _ := (n - 32) as rune
+      return mayus == nil ? nil : "{mayus}"
+    }
+  }
+  return nil
+}
+
+main() {
+  s := "año nuevo"
+  stdo.line("{s.contains("nue")} {s.contains("x")} {s.contains("")}")
+  stdo.line("{s.indexOf("nuevo")} {s.indexOf("z")} {buscar(s, "o")}")
+  i := s.indexOf("nuevo")
+  if i != nil { stdo.line(s[i..]) }
+  ancho: utf16 = "año nuevo"
+  stdo.line("{ancho.indexOf("nuevo")} {ancho.contains("ño")} {ancho.indexOf("q")} {s.contains(ancho)}")
+
+  n, e := 'ñ' as u32
+  stdo.line("{n} {e}")
+  b, e2 := '€' as u8
+  stdo.line("{b} {e2 != nil}")
+  r, e3 := 241 as rune
+  stdo.line("{r} {e3}")
+  roto, e4 := 0xD800 as rune
+  if e4 != nil { stdo.line("{roto} {e4.errmsg()}") }
+  neg, e5 := -1 as rune
+  stdo.line("{neg} {e5 != nil}")
+  runas := s.toRunes()
+  runas.sort()
+  t, e6 := runas as text
+  stdo.line("[{t}] {e6}")
+  w, _e7 := ['h', '😀'] as utf16
+  if w != nil { stdo.line("{w} {w.len()}") }
+  stdo.line("{inicial("7hola")} {s.bytes().len()} {s.toBytes()[0]}")
+}

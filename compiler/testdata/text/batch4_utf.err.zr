@@ -4,7 +4,7 @@ show(s: UTF) { stdo.line(s.trim()) }
 
 first(s: UTF) {
   _ = s[0] // ERROR: para las unidades, convierte a una codificación concreta
-  _ = s.byte() // ERROR: byte necesita una codificación concreta
+  _ = s.bytes() // ERROR: bytes necesita una codificación concreta
   _ = s + "!" // ERROR: para unir texto, convierte UTF a una codificación concreta
 }
 

@@ -116,7 +116,7 @@ func (ps *parser) binary(min int) Expr {
 func (ps *parser) unary() Expr {
 	t := ps.tok()
 	switch t.Kind {
-	case SUB, NOT:
+	case SUB, NOT, TILDE:
 		ps.next()
 		return &Unary{Pos: t.Pos, Op: t.Kind, X: ps.unary()}
 	case AT:
@@ -274,6 +274,12 @@ func (ps *parser) postfix(x Expr) Expr {
 			}
 			name, ok := ExprPath(base)
 			root := strings.Split(name, ".")[0]
+			// Un tipo numérico no es un valor, así que aquí no hay otra lectura.
+			if limit := ps.peekToken(1); ok && numSuffixes[name] && limit.Kind == IDENT && (limit.Text == "MAX" || limit.Text == "MIN") {
+				ps.next()
+				x = &Selector{Pos: t.Pos, X: x, Name: ps.next().Text, Associated: true}
+				continue
+			}
 			called := ps.peek(2) == LPAREN || ps.peek(2) == LSS
 			mathValue := !ps.ternaryMiddle && !ps.noStructLit && ps.mathNamespaces[name]
 			if !ok || ps.peek(1) != IDENT || (!called && !mathValue) || (ps.ternaryMiddle && !ps.structNames[root] && !ps.structNames[name]) {
@@ -598,7 +604,7 @@ func (ps *parser) looksGroup() (ok bool) {
 func (ps *parser) intLit() *IntLit {
 	t := ps.expect(INT)
 	// Conserva la escritura original en el token y usa base diez en el AST.
-	if strings.HasPrefix(t.Text, "0x") {
+	if strings.HasPrefix(t.Text, "0x") || strings.HasPrefix(t.Text, "0b") {
 		if n, ok := new(big.Int).SetString(t.Text, 0); ok {
 			t.Text = n.String()
 		}
@@ -621,7 +627,7 @@ func (ps *parser) methodName() (string, bool) {
 		name = "[]"
 	} else if t.Kind == LOCK || t.Kind == CLONE {
 		name = t.Text
-	} else if t.Kind != IDENT && precOf(t.Kind) == 0 && t.Kind != NOT {
+	} else if t.Kind != IDENT && precOf(t.Kind) == 0 && t.Kind != NOT && t.Kind != TILDE {
 		ps.fail(t.Pos, "protocolo desconocido; usa [text], [iterator] o un operador")
 	}
 	ps.expect(RBRACK)

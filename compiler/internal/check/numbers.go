@@ -3,10 +3,52 @@ package check
 import (
 	"fmt"
 	"go/constant"
+	"math"
+	"math/big"
+	"strconv"
 
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
+
+// limitType reconoce i32:MAX y los demás límites de un tipo numérico.
+func limitType(e *syntax.Selector) ir.Type {
+	id, ok := e.X.(*syntax.Ident)
+	if !ok || !e.Associated || e.Name != "MAX" && e.Name != "MIN" {
+		return nil
+	}
+	if t, ok := ir.Lookup(id.Name); ok && ir.IsNumeric(t) {
+		return t
+	}
+	return nil
+}
+
+func (c *checker) numberLimit(e *syntax.Selector) ir.Expr {
+	t := limitType(e)
+	if t == nil {
+		return nil
+	}
+	lower := e.Name == "MIN"
+	if ir.IsFloat(t) {
+		n := math.MaxFloat64
+		if t == ir.F32 {
+			n = math.MaxFloat32
+		}
+		return c.floatLit(e.Pos, strconv.FormatFloat(n, 'g', -1, 64), "", lower, t)
+	}
+	bits := ir.Bits(t)
+	n := new(big.Int)
+	switch {
+	case !ir.IsSigned(t) && !lower:
+		n.Lsh(big.NewInt(1), bits).Sub(n, big.NewInt(1))
+	case ir.IsSigned(t):
+		n.Lsh(big.NewInt(1), bits-1)
+		if !lower {
+			n.Sub(n, big.NewInt(1))
+		}
+	}
+	return c.intLit(e.Pos, n.String(), "", lower && ir.IsSigned(t), t)
+}
 
 func (c *checker) checkShift(t ir.Type, value ir.Expr, pos syntax.Pos) {
 	if !ir.IsBitInteger(value.Type()) {
@@ -173,7 +215,7 @@ func (c *checker) numberAs(e *syntax.AsExpr, target ir.Type) ir.Expr {
 	if from == ir.Invalid {
 		return bad
 	}
-	if ir.IsText(from) || ir.IsInt(from) || ir.IsFloat(from) && ir.IsInt(target) || from == ir.F64 && target == ir.F32 || ir.CanWiden(from, target) {
+	if ir.IsText(from) || ir.IsInt(from) || from == ir.Rune && ir.IsInt(target) || ir.IsFloat(from) && ir.IsInt(target) || from == ir.F64 && target == ir.F32 || ir.CanWiden(from, target) {
 		return &ir.NumberLookup{X: x, T: target}
 	}
 	if from == ir.Bool && target == ir.I32 {

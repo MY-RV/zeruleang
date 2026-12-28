@@ -86,7 +86,7 @@ mod zr_rt {
     }
 }
 
-pub(crate) trait ZrTypeListInteger: ::std::marker::Copy + ::std::convert::TryInto<i128> + ::std::ops::BitAnd<Self, Output = Self> + ::std::ops::BitAndAssign<Self> + ::std::ops::BitOr<Self, Output = Self> + ::std::ops::BitOrAssign<Self> + ::std::ops::BitXor<Self, Output = Self> + ::std::ops::BitXorAssign<Self> + ::std::ops::Shl<i128, Output = Self> + ::std::ops::ShlAssign<i128> + ::std::ops::Shr<i128, Output = Self> + ::std::ops::ShrAssign<i128> {}
+pub(crate) trait ZrTypeListInteger: ::std::marker::Copy + ::std::convert::TryInto<i128> + ::std::ops::Not<Output = Self> + ::std::ops::BitAnd<Self, Output = Self> + ::std::ops::BitAndAssign<Self> + ::std::ops::BitOr<Self, Output = Self> + ::std::ops::BitOrAssign<Self> + ::std::ops::BitXor<Self, Output = Self> + ::std::ops::BitXorAssign<Self> + ::std::ops::Shl<i128, Output = Self> + ::std::ops::ShlAssign<i128> + ::std::ops::Shr<i128, Output = Self> + ::std::ops::ShrAssign<i128> {}
 impl ZrTypeListInteger for i8 {}
 impl ZrTypeListInteger for i16 {}
 impl ZrTypeListInteger for i32 {}

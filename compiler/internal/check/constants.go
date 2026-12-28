@@ -251,6 +251,13 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 		if v.Op == "!" {
 			return &ir.Const{T: ir.Bool, Text: strconv.FormatBool(!constant.BoolVal(a))}
 		}
+		if v.Op == "~" {
+			bits := uint(0)
+			if !ir.IsSigned(v.Type()) {
+				bits = ir.Bits(v.Type())
+			}
+			return c.intLit(pos, constant.UnaryOp(token.XOR, a, bits).ExactString(), v.Type().String(), false, v.Type())
+		}
 		if v.Op == "-" {
 			out := constant.UnaryOp(token.SUB, a, 0)
 			if ir.IsInt(v.Type()) {

@@ -2,29 +2,29 @@ main() {
   a := "añ😀"
   b: utf16 = "añ😀"
   c: utf32 = "añ😀"
-  bytes := a.byte()
+  bytes := a.bytes()
   stdo.line("{bytes.len()} {bytes[0]}")
-  for r in a.rune() { stdo.write(r) }
+  for r in a.runes() { stdo.write(r) }
   stdo.line()
-  for r in b.rune() { stdo.write(r) }
+  for r in b.runes() { stdo.write(r) }
   stdo.line()
-  for r in c.rune() { stdo.write(r) }
+  for r in c.runes() { stdo.write(r) }
   stdo.line()
-  copiedBytes := a.toByte()
+  copiedBytes := a.toBytes()
   copiedBytes[0] = 90u8
-  copiedRunes := b.toRune()
+  copiedRunes := b.toRunes()
   copiedRunes.push('!')
-  moreRunes := c.toRune()
+  moreRunes := c.toRunes()
   stdo.line("{a} {copiedBytes[0]} {copiedRunes.len()} {moreRunes.len()}")
   decoded, err := copiedBytes as text
   if err == nil { stdo.line("{decoded} {decoded.len()}") }
   invalid := [255u8]
   failed, bad := invalid as utf8
   stdo.line("{failed == nil} {bad != nil}")
-  utf8Runes := a.toRune()
+  utf8Runes := a.toRunes()
   utf8Runes[0] = 'Z'
   stdo.line("{a} {utf8Runes.len()} {utf8Runes[0]}")
-  runes := b.rune()
+  runes := b.runes()
   for r in runes { stdo.write(r) }
   stdo.line()
 }

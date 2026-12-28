@@ -894,7 +894,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 				out.Iter = c.expr(s.Iter, ir.Invalid)
 			}
 			if out.Iter.Type() == ir.UTF {
-				out.Iter = &ir.StringCall{X: out.Iter, Name: "rune", T: ir.TextRunes, Pos: ir.SourcePos{Line: s.Pos.Line, Col: s.Pos.Col}}
+				out.Iter = &ir.StringCall{X: out.Iter, Name: "runes", T: ir.TextRunes, Pos: ir.SourcePos{Line: s.Pos.Line, Col: s.Pos.Col}}
 			}
 			a, ok := out.Iter.Type().(*ir.Array)
 			if ok {

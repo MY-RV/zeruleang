@@ -155,7 +155,7 @@ func isUntyped(e syntax.Expr) bool {
 	case *syntax.FloatLit:
 		return e.Suffix == ""
 	case *syntax.Unary:
-		return e.Op == syntax.SUB && isUntyped(e.X)
+		return e.Op != syntax.NOT && isUntyped(e.X)
 	case *syntax.Paren:
 		return isUntyped(e.X)
 	}
@@ -268,6 +268,16 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		}
 		if ir.IsNumeric(target) {
 			return c.numberAs(e, target)
+		}
+		if target == ir.Rune {
+			x := c.expr(e.X, ir.Invalid)
+			if ir.IsInt(x.Type()) {
+				return &ir.NumberLookup{X: x, T: target}
+			}
+			if x.Type() != ir.Invalid {
+				c.errf(e.Pos, "as a rune necesita un entero; llegó %s", x.Type())
+			}
+			return bad
 		}
 		if a, ok := target.(*ir.Array); ok && a.Len != nil {
 			return c.fixedArrayAs(e, a)
@@ -457,6 +467,9 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.StructLit:
 		return c.structLit(e, want)
 	case *syntax.Selector:
+		if limit := c.numberLimit(e); limit != nil {
+			return limit
+		}
 		if fn := c.mathAssociated(e); fn != nil {
 			return c.mathValue(e, fn, want)
 		}
@@ -840,12 +853,32 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 }
 
 func (c *checker) unary(e *syntax.Unary, want ir.Type) ir.Expr {
+	if e.Op == syntax.TILDE {
+		if ir.IsFloat(want) {
+			want = ir.Invalid
+		}
+		x := c.expr(e.X, want)
+		if fn := c.method(x.Type(), "[~]", false); fn != nil {
+			return c.protocolCall(fn, x, nil, e.Pos)
+		}
+		if !ir.IsBitInteger(x.Type()) {
+			if x.Type() != ir.Invalid {
+				c.errf(e.Pos, "~ necesita un entero, hay %s", x.Type())
+			}
+			return bad
+		}
+		return &ir.Unary{Op: "~", X: x}
+	}
 	if e.Op == syntax.NOT {
 		x := c.expr(e.X, ir.Invalid)
 		if fn := c.method(x.Type(), "[!]", false); fn != nil {
 			return c.protocolCall(fn, x, nil, e.Pos)
 		}
-		if x.Type() != ir.Bool && !ir.IsInt(x.Type()) && x.Type() != ir.Invalid {
+		if ir.IsInt(x.Type()) {
+			c.errf(e.Pos, "! es para bool; para voltear los bits de un entero usa ~")
+			return bad
+		}
+		if x.Type() != ir.Bool && x.Type() != ir.Invalid {
 			if o, ok := x.Type().(*ir.Optional); ok {
 				if o.Elem == ir.Bool {
 					return &ir.Unary{Op: "!", X: &ir.OptionalTruth{X: x}}
@@ -1007,7 +1040,7 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 		return c.indexCall(e, fn, x)
 	}
 	defer c.hold(x)()
-	if call, ok := x.(*ir.StringCall); ok && (call.Name == "byte" || call.Name == "rune") {
+	if call, ok := x.(*ir.StringCall); ok && (call.Name == "bytes" || call.Name == "runes") {
 		source := call.X
 		for {
 			view, ok := source.(*ir.StringCall)

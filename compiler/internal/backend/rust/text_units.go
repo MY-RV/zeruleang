@@ -33,7 +33,7 @@ func (e *emitter) decodeText(x *ir.StringCall, c ctx) string {
 
 func textUnitCall(x *ir.StringCall) bool {
 	switch x.Name {
-	case "split", "trim", "trimStart", "trimEnd", "replace", "startsWith", "endsWith":
+	case "split", "trim", "trimStart", "trimEnd", "replace", "startsWith", "endsWith", "contains", "indexOf":
 		t := x.X.Type()
 		return t.Kind() == ir.KArray || t == ir.String || t == ir.Utf16 || t == ir.Utf32
 	}
@@ -92,6 +92,26 @@ func (e *emitter) textUnitCall(x *ir.StringCall, c ctx) string {
 		to := e.textSequenceView(x.Args[1], owner)
 		code := module + "replace_units(" + data + ", " + from + ", " + to + ")"
 		return e.valueAdapt(e.textFromUnits(code, owner), x.T, c)
+	case "contains", "indexOf":
+		if owner == ir.String {
+			name := "contains"
+			if x.Name == "indexOf" {
+				name = "find"
+			}
+			pattern := "&(" + e.textView(x.Args[0]) + ")[..]"
+			if x.Args[0].Type() != owner {
+				pattern = "(" + e.text8(x.Args[0]) + ").as_str()"
+			}
+			return "(" + e.textView(x.X) + ")." + name + "(" + pattern + ")"
+		}
+		data, pattern, unit := e.temp(), e.temp(), e.temp()
+		code := "{ let " + data + " = " + e.textSequenceView(x.X, owner) + "; let " + pattern + " = " + e.textSequenceView(x.Args[0], owner) +
+			"; if " + pattern + ".is_empty() { " + e.some + "(0usize) } else { " + data + ".windows(" + pattern + ".len()).position(|" + unit + "| " + unit + " == " + pattern + ") } }"
+		if x.Name == "contains" {
+			code += ".is_some()"
+			return "(" + code + ")"
+		}
+		return code
 	case "startsWith", "endsWith":
 		data, pattern := e.textSequenceView(x.X, owner), e.textSequenceView(x.Args[0], owner)
 		method := "starts_with"

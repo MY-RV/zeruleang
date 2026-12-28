@@ -1,0 +1,30 @@
+LEER! := 0b01
+ESCRIBIR! := 0b10
+NINGUNO! := ~0
+TOPE! := u8:MAX
+
+struct Permisos { bits: u8 }
+Permisos.[~](): Permisos => Permisos { bits: ~this.bits }
+
+quitar(permisos: i32, cual: i32): i32 => permisos & ~cual
+voltear<T: Integer>(n: T): T => ~n
+
+main() {
+  stdo.line("{0b101} {0b1111_0000} {0b11u8} {0xff}")
+  x: u8 = 0b0000_1111
+  stdo.line("{~5} {~x} {~x & 0b0011_0000} {~(1 | 2)} {~-1}")
+  stdo.line("{quitar(LEER | ESCRIBIR, ESCRIBIR)} {NINGUNO} {TOPE} {voltear(7)} {voltear(7u16)}")
+  p := ~Permisos { bits: 1 }
+  stdo.line(p.bits)
+  stdo.line("{i8:MIN} {i8:MAX} {i32:MIN} {i32:MAX} {u32:MIN} {u32:MAX}")
+  stdo.line("{i64:MIN} {i64:MAX} {u64:MAX} {i128:MIN} {u128:MAX}")
+  stdo.line("{f32:MAX} {f64:MIN < 0.0}")
+  menor := i32:MAX
+  for n in [5, 2, 9] { if n < menor { menor = n } }
+  stdo.line("{menor} {menor > 1 ? i8:MAX : 0i8}")
+  precio := 3.14159
+  stdo.line("{precio.toFixed(2)} {precio.toFixed(0)} {2.0.toFixed(3)} {(-1.005).toFixed(1)} {1.5f32.toFixed(2)}")
+  s := "$" + precio.toFixed(1)
+  stdo.line("{s} {precio.toFixed(1).len()}")
+  if !(menor > 3) { stdo.line("listo") }
+}

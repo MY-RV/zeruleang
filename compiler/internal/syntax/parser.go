@@ -79,6 +79,13 @@ func (ps *parser) peek(n int) Kind {
 	return EOF
 }
 
+func (ps *parser) peekToken(n int) Token {
+	if ps.p+n < len(ps.toks) {
+		return ps.toks[ps.p+n]
+	}
+	return Token{Kind: EOF}
+}
+
 func (ps *parser) at(k Kind) bool { return ps.tok().Kind == k }
 
 func (ps *parser) next() Token {

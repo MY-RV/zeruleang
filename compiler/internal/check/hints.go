@@ -305,6 +305,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 	case *syntax.Unary:
 		n := "[-u]"
+		if e.Op == syntax.TILDE {
+			n = "[~]"
+		}
 		if e.Op == syntax.NOT {
 			n = "[!]"
 		}
@@ -374,6 +377,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return st
 		}
 	case *syntax.Selector:
+		if t := limitType(e); t != nil {
+			return t
+		}
 		if e.Optional {
 			t := c.typeHint(e.X)
 			if o, ok := t.(*ir.Optional); ok {

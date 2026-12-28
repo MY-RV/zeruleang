@@ -7,7 +7,7 @@ import (
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
 
-var oldTextNames = map[string]string{"trim_start": "trimStart", "trim_end": "trimEnd", "to_uppercase": "toUpper", "to_lowercase": "toLower", "starts_with": "startsWith", "ends_with": "endsWith", "is_empty": "isEmpty"}
+var oldTextNames = map[string]string{"trim_start": "trimStart", "trim_end": "trimEnd", "to_uppercase": "toUpper", "to_lowercase": "toLower", "starts_with": "startsWith", "ends_with": "endsWith", "is_empty": "isEmpty", "byte": "bytes", "toByte": "toBytes", "rune": "runes", "toRune": "toRunes"}
 
 func (c *checker) textNamespaceType(name string, input ir.Type) ir.Type {
 	method := lookupBuiltinInFamily(builtinTextNamespace, input, name)
@@ -55,6 +55,9 @@ func (c *checker) textAs(e *syntax.AsExpr, target ir.Type) ir.Expr {
 		unit, name = ir.U16, "fromUnits"
 	case ir.Utf32:
 		unit, name = ir.U32, "fromUnits"
+	}
+	if a, ok := x.Type().(*ir.Array); ok && a.Elem == ir.Rune && target != ir.UTF {
+		return &ir.StringCall{X: x, Name: "fromRunes", T: ir.ResultOf(target)}
 	}
 	if a, ok := x.Type().(*ir.Array); ok && a.Elem == unit && target != ir.UTF {
 		return &ir.StringCall{X: x, Name: name, T: ir.ResultOf(target)}
@@ -113,7 +116,7 @@ func (c *checker) stringCallResolved(e *syntax.Call, sel *syntax.Selector, x ir.
 		}
 		return bad
 	}
-	if _, generic := x.Type().(*ir.TypeParam); generic && (sel.Name == "byte" || sel.Name == "toByte") {
+	if _, generic := x.Type().(*ir.TypeParam); generic && (sel.Name == "bytes" || sel.Name == "toBytes") {
 		c.errf(sel.Pos, "%s necesita una codificación concreta; convierte con Text:toUtf8, Text:toUtf16 o Text:toUtf32", sel.Name)
 		return bad
 	}

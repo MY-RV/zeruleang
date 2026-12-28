@@ -6,4 +6,3 @@
 4:1: literal hexadecimal inválido "0x1ñ"
 5:1: sufijo numérico desconocido "XFF" (usa i8…i128, isize, u8…u128, usize, f32, f64)
 5:6: sufijo numérico desconocido "o7" (usa i8…i128, isize, u8…u128, usize, f32, f64)
-5:10: sufijo numérico desconocido "b1" (usa i8…i128, isize, u8…u128, usize, f32, f64)

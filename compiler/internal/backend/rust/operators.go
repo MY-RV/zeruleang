@@ -146,7 +146,11 @@ func (e *emitter) binary(x *ir.Binary, c ctx) string {
 }
 
 func (e *emitter) unary(x *ir.Unary) string {
-	inner := e.expr(x.X, natural)
+	mode := natural
+	if x.Op == "~" && x.Type().Kind() == ir.KTypeParam {
+		mode = owned
+	}
+	inner := e.expr(x.X, mode)
 	if e.checked != "" && x.Op == "-" && ir.IsInt(x.Type()) {
 		return e.checkedInt(x.Type(), "neg", inner)
 	}
@@ -157,6 +161,9 @@ func (e *emitter) unary(x *ir.Unary) string {
 		if strings.HasPrefix(y.Text, "-") {
 			inner = "(" + inner + ")"
 		}
+	}
+	if x.Op == "~" {
+		return "!" + inner
 	}
 	return x.Op + inner
 }
