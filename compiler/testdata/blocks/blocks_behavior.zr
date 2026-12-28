@@ -37,10 +37,10 @@ main() {
   stdo.line("before")
  }
  {
+  stdo.line("before async")
   defer async quietClose() // WARNING: tarea huérfana
   closing := async close()
   defer closing.wait() // WARNING: se ignora un Result
-  stdo.line("before async")
  }
  nested := async defer close()
  nested.wait() // WARNING: se ignora un Result

@@ -1007,6 +1007,7 @@ async fn zr_main() {
             let mut __zr_pending_144: ::std::option::Option<(Option<u64>,)> = ::std::option::Option::None;
             let mut __zr_pending_145: ::std::option::Option<(Option<u64>,)> = ::std::option::Option::None;
             let mut __zr_result_150 = crate::zr_rt::catch_future(async {
+                println!("before async");
                 let __zr_defer_origin_137 = __zr_call_origin_24;
                 __zr_pending_144 = ::std::option::Option::Some((__zr_defer_origin_137,));
                 __zr_live_141.0 = ::std::option::Option::Some({
@@ -1019,7 +1020,6 @@ async fn zr_main() {
                 });
                 let __zr_defer_origin_139 = __zr_call_origin_24;
                 __zr_pending_145 = ::std::option::Option::Some((__zr_defer_origin_139,));
-                println!("before async");
             }).await;
             let __zr_failed_151 = __zr_result_150.is_err();
             let mut __zr_cleanup_result_152: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
