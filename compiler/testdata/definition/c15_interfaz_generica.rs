@@ -43,7 +43,7 @@ impl Fuente<i32> for Numeros {
 }
 
 fn mayor<'zr, T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd>(a: &'zr T, b: &'zr T) -> &'zr T {
-    return if { let __zr_tmp_3 = &a; let __zr_tmp_4 = &b; __zr_tmp_4 < __zr_tmp_3 } { a } else { b };
+    return if { let __zr_tmp_3 = a; let __zr_tmp_4 = b; __zr_tmp_4 < __zr_tmp_3 } { a } else { b };
 }
 
 fn leer<__zr_tmp_5: Fuente<i32> + ?Sized>(f: &mut __zr_tmp_5) -> i32 {

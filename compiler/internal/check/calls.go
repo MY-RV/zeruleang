@@ -119,6 +119,13 @@ func (c *checker) callSelector(e *syntax.Call, f *syntax.Selector, explicit []*s
 		}
 		return c.callFunction(e, direct, nil, explicit, want)
 	}
+	if fn, call := c.looseCall(e, f); fn != nil {
+		if len(explicit) != 0 && !f.Associated {
+			c.errf(f.Pos, "%s deduce sus tipos; quita <…>", f.Name)
+			return bad
+		}
+		return c.callFunction(call, fn, nil, explicit, want)
+	}
 	if f.Associated {
 		if x := c.associatedBuiltin(e, f, explicit, want); x != nil {
 			return x
@@ -326,7 +333,11 @@ func (c *checker) checkCallArguments(e *syntax.Call, fn *ir.Func, recv ir.Expr, 
 		required--
 	}
 	if !variadic && len(e.Args) > fixed || len(e.Args) < required {
-		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", callName, len(slots), len(e.Args))
+		hidden := 0
+		if fn.Loose && len(fn.Params) > 0 && fn.Params[0].Name == "this" {
+			hidden = 1 // el receptor llegó como primer argumento
+		}
+		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", callName, len(slots)-hidden, len(e.Args)-hidden)
 		return nil
 	}
 

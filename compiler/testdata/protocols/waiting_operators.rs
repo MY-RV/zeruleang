@@ -635,7 +635,7 @@ async fn pause() {
 }
 
 fn less<T: ::std::clone::Clone + 'static + Send + Sync + ::std::cmp::PartialOrd>(a: &T, b: &T) -> bool {
-    return { let __zr_tmp_5 = &a; let __zr_tmp_6 = &b; __zr_tmp_5 < __zr_tmp_6 };
+    return { let __zr_tmp_5 = a; let __zr_tmp_6 = b; __zr_tmp_5 < __zr_tmp_6 };
 }
 
 fn main() { zr_rt::run_tasks(async { zr_main().await; }) }

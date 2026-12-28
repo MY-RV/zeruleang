@@ -14,7 +14,7 @@ impl ZrTypeListLetrasOTexto for char {}
 impl ZrTypeListLetrasOTexto for String {}
 
 fn menor<T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd>(a: &T, b: &T) -> bool {
-    return { let __zr_tmp_0 = &a; let __zr_tmp_1 = &b; __zr_tmp_0 < __zr_tmp_1 };
+    return { let __zr_tmp_0 = a; let __zr_tmp_1 = b; __zr_tmp_0 < __zr_tmp_1 };
 }
 
 fn menorDeLista<T: ::std::clone::Clone + 'static + crate::ZrTypeListLetrasOTexto + ::std::cmp::Ord + ::std::cmp::PartialEq + ::std::fmt::Display>(a: &T, b: &T) -> bool {

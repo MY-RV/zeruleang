@@ -55,6 +55,7 @@ type ImportDecl struct {
 
 type ImportName struct {
 	Pos         Pos
+	Owner       string // Tipo en extend { Tipo:nombre }
 	Name, Alias string
 }
 

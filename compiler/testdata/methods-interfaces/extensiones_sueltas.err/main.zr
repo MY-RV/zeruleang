@@ -1,0 +1,13 @@
+extend { contar, veces } from "./ops.ext"
+extend { contar } from "./otra.ext" // ERROR: más de una extensión contar coincide
+extend { oculta } from "./ops.ext" // ERROR: la extensión oculta es loc
+extend { cero } from "./ops.ext" // ERROR: cero no es una extensión
+extend { i64:cero } from "./ops.ext" // ERROR: cero no es una extensión
+struct Boton { f: () => void }
+suelta(this: i32) {} // ERROR: this está reservado
+main() {
+  stdo.line(3.contar()) // ERROR: i32 no tiene el método contar
+  stdo.line([Boton { f: () => {} }].veces(Boton { f: () => {} })) // ERROR: no cumple Equatable
+  stdo.line([1].contar(2)) // ERROR: contar() pide 0 argumento(s), recibió 1
+  stdo.line(i32:cero()) // ERROR: Tipo:cero
+}

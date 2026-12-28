@@ -1,0 +1,26 @@
+import { HashSet } from "zr:collections"
+import { Time } from "zr:time"
+import { Color } from "./modelo"
+extend { contar, veces as cuantas, suma, contains, ultimo } from "./recorridos.ext"
+extend { Color:gris, Time:asSemanas as asWeeks, i32:dado } from "./colores.ext"
+
+struct Bolsa { xs: i32[] }
+Bolsa.[iterator](): Yield<i32> { for x in this.xs { yield x } }
+Bolsa.contains(x: i32): bool { stdo.write("propio "); return this.xs.contains(x) }
+
+Iterable<T>.vacio(): bool { return this.contar() == 0 }
+
+cuenta<I: Iterable<i32>>(xs: I): i32 => xs.contar() + xs.suma()
+
+main() {
+  b := Bolsa { xs: [4, 5, 4] }
+  stdo.line("{b.contar()} {b.cuantas(4)} {b.suma()} {b.suma(10)} {b.vacio()}")
+  stdo.line("{b.contains(5)} {[1, 2].contains(1)}")
+  stdo.line("{[1, 2, 3].contar()} {["a", "b", "a"].cuantas("a")} {cuenta([1, 2])} {cuenta(b)}")
+  s := HashSet<i32>:new()
+  s.add(9)
+  stdo.line("{s.contar()} {s.suma()} {"año".contar()} {[1, 2].ultimo(0)}")
+  g := Color:gris(7)
+  n := Color:negro()
+  stdo.line("{g.r} {n.r} {Time:asWeeks(2) == Time:asDays(14)} {i32:dado()}")
+}

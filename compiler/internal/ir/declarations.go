@@ -37,6 +37,8 @@ func (level UnsafeLevel) String() string {
 }
 
 type Func struct {
+	Loose                bool  // extensión sin tipo dueño: su receptor es el primer parámetro
+	Concrete             bool  // copia de una función genérica para un tipo ya conocido
 	ListMethod           bool  // firma común de una lista de tipos
 	IteratorNext         *Func // paso del cursor devuelto por [iterator]
 	LockBorrowsReceiver  bool  // el permiso de [lock] conserva una portilla de this

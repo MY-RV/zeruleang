@@ -118,7 +118,7 @@ impl ::std::ops::Add<Level> for Level {
 }
 
 fn max<'zr, T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd>(a: &'zr T, b: &'zr T) -> &'zr T {
-    return if { let __zr_tmp_6 = &a; let __zr_tmp_7 = &b; __zr_tmp_7 < __zr_tmp_6 } { a } else { b };
+    return if { let __zr_tmp_6 = a; let __zr_tmp_7 = b; __zr_tmp_7 < __zr_tmp_6 } { a } else { b };
 }
 
 fn main() {

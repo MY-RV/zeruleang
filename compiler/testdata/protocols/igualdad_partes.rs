@@ -154,15 +154,15 @@ impl ::std::cmp::PartialOrd for Version {
 }
 
 fn iguales<T: ::std::clone::Clone + 'static + ::std::cmp::PartialEq>(a: &T, b: &T) -> bool {
-    return a == b;
+    return { let __zr_tmp_4 = a; let __zr_tmp_5 = b; __zr_tmp_4 == __zr_tmp_5 };
 }
 
 fn opc(a: &Option<i32>, b: &Option<i32>) -> bool {
-    return (match (::std::option::Option::as_ref(a), ::std::option::Option::as_ref(b)) { (Some(__zr_tmp_4), Some(__zr_tmp_5)) => __zr_tmp_4 == __zr_tmp_5, (None, None) => true, _ => false });
+    return (match (::std::option::Option::as_ref(a), ::std::option::Option::as_ref(b)) { (Some(__zr_tmp_6), Some(__zr_tmp_7)) => __zr_tmp_6 == __zr_tmp_7, (None, None) => true, _ => false });
 }
 
 fn tres(a: &Option<i64>) -> bool {
-    return (match (::std::option::Option::as_ref(a), Some(&(3i64))) { (Some(__zr_tmp_6), Some(__zr_tmp_7)) => __zr_tmp_6 == __zr_tmp_7, (None, None) => true, _ => false });
+    return (match (::std::option::Option::as_ref(a), Some(&(3i64))) { (Some(__zr_tmp_8), Some(__zr_tmp_9)) => __zr_tmp_8 == __zr_tmp_9, (None, None) => true, _ => false });
 }
 
 fn uni(a: &__zr_union_1, b: &__zr_union_1) -> bool {
@@ -174,7 +174,7 @@ fn prest(a: &P, b: &[P]) -> bool {
 }
 
 fn txt(a: &Option<String>, b: &str) -> bool {
-    return (match (::std::option::Option::as_ref(a), Some(b)) { (Some(__zr_tmp_8), Some(__zr_tmp_9)) => __zr_tmp_8 == __zr_tmp_9, (None, None) => true, _ => false });
+    return (match (::std::option::Option::as_ref(a), Some(b)) { (Some(__zr_tmp_10), Some(__zr_tmp_11)) => __zr_tmp_10 == __zr_tmp_11, (None, None) => true, _ => false });
 }
 
 fn fijo(a: [i32; 2], b: [i32; 2]) -> bool {
@@ -203,24 +203,24 @@ fn zr_main() {
     let x: Q = Q { p: p.clone(), xs: vec![1.5], o: Some(String::from("z")) };
     let mut y: Q = x.clone();
     println!("{}", (&x == &y));
-    { let __zr_tmp_10 = 2.0; let __zr_tmp_11 = &mut (y.xs); __zr_tmp_11.push(__zr_tmp_10);  };
+    { let __zr_tmp_12 = 2.0; let __zr_tmp_13 = &mut (y.xs); __zr_tmp_13.push(__zr_tmp_12);  };
     println!("{}", (&x == &y));
     println!("{}", (&(Caja::<i32> { v: 3 }) == &(Caja::<i32> { v: 3 })));
     let ms: Vec<Monto> = vec![Monto { c: 13i64 }];
-    println!("{} {}", (&(ms) == &(vec![Monto { c: 23i64 }])), { let __zr_tmp_14 = &(ms); let mut __zr_tmp_12 = __zr_tmp_14.iter(); let __zr_tmp_15 = &(Monto { c: 3i64 }); let mut __zr_tmp_16 = false; while let Some(__zr_tmp_13) = ::std::iter::Iterator::next(&mut __zr_tmp_12) { if { let __zr_tmp_18 = &__zr_tmp_13; let __zr_tmp_19 = &__zr_tmp_15; __zr_tmp_18.__zr_eq(__zr_tmp_19) } { __zr_tmp_16 = true; break; } } __zr_tmp_16 });
+    println!("{} {}", (&(ms) == &(vec![Monto { c: 23i64 }])), { let __zr_tmp_16 = &(ms); let mut __zr_tmp_14 = __zr_tmp_16.iter(); let __zr_tmp_17 = &(Monto { c: 3i64 }); let mut __zr_tmp_18 = false; while let Some(__zr_tmp_15) = ::std::iter::Iterator::next(&mut __zr_tmp_14) { if { let __zr_tmp_20 = &__zr_tmp_15; let __zr_tmp_21 = &__zr_tmp_17; __zr_tmp_20.__zr_eq(__zr_tmp_21) } { __zr_tmp_18 = true; break; } } __zr_tmp_18 });
     let ps: Vec<P> = vec![p.clone()];
-    println!("{} {} {} {}", { let __zr_tmp_22 = &(ps); let mut __zr_tmp_20 = __zr_tmp_22.iter(); let __zr_tmp_23 = &q; let mut __zr_tmp_24 = false; while let Some(__zr_tmp_21) = ::std::iter::Iterator::next(&mut __zr_tmp_20) { if (__zr_tmp_21 == __zr_tmp_23) { __zr_tmp_24 = true; break; } } __zr_tmp_24 }, iguales::<P>(&(p), &(q)), iguales::<Vec<i32>>(&(a), &(b)), iguales::<Vec<Vec<i32>>>(&(vec![vec![1]]), &(vec![vec![2]])));
+    println!("{} {} {} {}", { let __zr_tmp_24 = &(ps); let mut __zr_tmp_22 = __zr_tmp_24.iter(); let __zr_tmp_25 = &q; let mut __zr_tmp_26 = false; while let Some(__zr_tmp_23) = ::std::iter::Iterator::next(&mut __zr_tmp_22) { if (__zr_tmp_23 == __zr_tmp_25) { __zr_tmp_26 = true; break; } } __zr_tmp_26 }, iguales::<P>(&(p), &(q)), iguales::<Vec<i32>>(&(a), &(b)), iguales::<Vec<Vec<i32>>>(&(vec![vec![1]]), &(vec![vec![2]])));
     println!("{}", (&(vec![Color::Rojo]) == &(vec![Color::Rojo])));
     let mut m: ::zrrt::collections::HashMap<String, P> = ::zrrt::collections::HashMap::<String, P>::new();
     (m).set(String::from("a"), p.clone());
     let mut __zr_found_10: bool = false;
     let guardado = (m).get::<str>("a").inspect(|_| __zr_found_10 = true);
     let _: Option<ZrError> = (if __zr_found_10 { None } else { Some(ZrError::from(String::from("la clave no está"))) });
-    println!("{} {}", (match (guardado, Some(&p)) { (Some(__zr_tmp_26), Some(__zr_tmp_27)) => __zr_tmp_26 == __zr_tmp_27, (None, None) => true, _ => false }), (&(&p.nombre)[..] == &(((ts)[(0) as usize]).as_str())[..]));
+    println!("{} {}", (match (guardado, Some(&p)) { (Some(__zr_tmp_28), Some(__zr_tmp_29)) => __zr_tmp_28 == __zr_tmp_29, (None, None) => true, _ => false }), (&(&p.nombre)[..] == &(((ts)[(0) as usize]).as_str())[..]));
     if (&(a) == &(b)) && (&p == &q) {
         println!("sí");
     }
     let v1: Version = Version { mayor: 1, nota: String::from("a") };
     let v2: Version = Version { mayor: 1, nota: String::from("b") };
-    println!("{} {} {} {}", (&v1 == &v2), { let __zr_tmp_28 = &v1; let __zr_tmp_29 = &v2; __zr_tmp_28.__zr_lt(__zr_tmp_29) }, { let __zr_tmp_30 = &v1; let __zr_tmp_31 = &v2; !__zr_tmp_31.__zr_lt(__zr_tmp_30) }, { let __zr_tmp_34 = &(vec![v1.clone()]); let mut __zr_tmp_32 = __zr_tmp_34.iter(); let __zr_tmp_35 = &v2; let mut __zr_tmp_36 = false; while let Some(__zr_tmp_33) = ::std::iter::Iterator::next(&mut __zr_tmp_32) { if (__zr_tmp_33 == __zr_tmp_35) { __zr_tmp_36 = true; break; } } __zr_tmp_36 });
+    println!("{} {} {} {}", (&v1 == &v2), { let __zr_tmp_30 = &v1; let __zr_tmp_31 = &v2; __zr_tmp_30.__zr_lt(__zr_tmp_31) }, { let __zr_tmp_32 = &v1; let __zr_tmp_33 = &v2; !__zr_tmp_33.__zr_lt(__zr_tmp_32) }, { let __zr_tmp_36 = &(vec![v1.clone()]); let mut __zr_tmp_34 = __zr_tmp_36.iter(); let __zr_tmp_37 = &v2; let mut __zr_tmp_38 = false; while let Some(__zr_tmp_35) = ::std::iter::Iterator::next(&mut __zr_tmp_34) { if (__zr_tmp_35 == __zr_tmp_37) { __zr_tmp_38 = true; break; } } __zr_tmp_38 });
 }

@@ -21,6 +21,12 @@ func (ps *parser) importDecl() *ImportDecl {
 	for !ps.at(RBRACE) {
 		t := ps.expect(IDENT)
 		n := ImportName{Pos: t.Pos, Name: t.Text, Alias: t.Text}
+		if d.Extend && ps.at(COLON) {
+			ps.next()
+			n.Owner = t.Text
+			n.Name = ps.expect(IDENT).Text
+			n.Alias = n.Name
+		}
 		if ps.at(AS) {
 			ps.next()
 			n.Alias = ps.expect(IDENT).Text

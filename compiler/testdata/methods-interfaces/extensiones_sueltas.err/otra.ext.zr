@@ -1,0 +1,1 @@
+Iterable<T>.contar(): i32 { return 2 }

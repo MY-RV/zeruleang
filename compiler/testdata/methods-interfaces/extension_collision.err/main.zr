@@ -1,6 +1,6 @@
 import { Item } from "./model"
-extend { describe } from "./ops.ext" // ERROR: choca con otro método
+extend { describe } from "./ops.ext" // WARNING: que tapa a esta extensión
 extend { twice } from "./ops.ext"
-extend { twice } from "./other.ext" // ERROR: choca con otro método
+extend { twice } from "./other.ext" // ERROR: choca con otra
 extend { hidden } from "./ops.ext" // ERROR: es loc
 main() { }

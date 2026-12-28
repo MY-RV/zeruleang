@@ -1,0 +1,2 @@
+pub struct Color { itn r: u8, itn g: u8, itn b: u8 }
+pub Color:negro(): Color => Color { r: 0, g: 0, b: 0 }

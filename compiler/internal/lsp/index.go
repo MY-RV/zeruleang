@@ -264,6 +264,9 @@ func buildIndex(a driver.Analysis) *index {
 		}
 	}
 	for _, f := range files {
+		x.noteShadows(x.byAST[f])
+	}
+	for _, f := range files {
 		fi := x.byAST[f]
 		for _, d := range f.Types {
 			x.walkType(fi, d.Type, fi.global)
@@ -1297,4 +1300,44 @@ func (x *index) tuplePattern(fi *fileIndex, p *syntax.TuplePattern, t *symbol, d
 	s := fi.declare(name.Pos, name.Text, name.Text+": "+symbolType(t))
 	s.typ = t
 	e.names[name.Text] = s
+}
+
+// noteShadows avisa en un método propio qué extensión de Iterable<T> tapa.
+func (x *index) noteShadows(fi *fileIndex) {
+	extensions := map[string]string{}
+	for _, name := range []string{"get", "contains", "indexOf", "map", "filter", "toSorted"} {
+		extensions[name] = "zerulean"
+	}
+	loose := func(d *syntax.FuncDecl) bool { return d.Receiver == "Iterable" && !d.Associated }
+	for _, d := range fi.ast.Funcs {
+		if loose(d) {
+			extensions[d.Name] = "este archivo"
+		}
+	}
+	for _, imp := range fi.ast.Imports {
+		if !imp.Extend || imp.Target == nil {
+			continue
+		}
+		for _, n := range imp.Names {
+			for _, d := range imp.Target.Funcs {
+				if d.Name == n.Name && n.Owner == "" && loose(d) {
+					extensions[n.Alias] = imp.Path
+				}
+			}
+		}
+	}
+	for _, d := range fi.ast.Funcs {
+		from, s := extensions[d.Name], fi.funcs[d]
+		if from == "" || s == nil || d.Receiver == "" || d.Receiver == "Iterable" || d.Associated {
+			continue
+		}
+		methods := fi.methods[x.namedType(fi, d.Receiver, fi.global)]
+		if methods["[iterator]"] == nil && methods["next"] == nil {
+			continue
+		}
+		if s.docs != "" {
+			s.docs += "\n\n"
+		}
+		s.docs += "Tapa a `Iterable<T>." + d.Name + "`, de " + from + "."
+	}
 }

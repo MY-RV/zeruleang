@@ -98,7 +98,7 @@ impl<T: ::std::clone::Clone + 'static + crate::ZrTypeListInteger + ::std::cmp::O
 
 impl<T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd> Caja<T> {
     fn mayor<'zr>(&'zr self, o: &'zr Caja<T>) -> &'zr T {
-        return if { let __zr_tmp_0 = &self.v; let __zr_tmp_1 = &o.v; __zr_tmp_1 < __zr_tmp_0 } { &(self.v) } else { &(o.v) };
+        return if { let __zr_tmp_0 = &(self.v); let __zr_tmp_1 = &(o.v); __zr_tmp_1 < __zr_tmp_0 } { &(self.v) } else { &(o.v) };
     }
 }
 

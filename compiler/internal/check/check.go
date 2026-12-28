@@ -110,6 +110,9 @@ type checker struct {
 	pending            []constraintCheck
 	typeParams         map[string]*ir.TypeParam
 	extensions         map[ir.Type]map[string]*ir.Func
+	loose              []*looseExtension
+	looseExts          map[looseKey]*ir.Func
+	funcDecls          []*syntax.FuncDecl
 }
 
 // Check revisa un programa de un archivo.
@@ -119,7 +122,11 @@ func (c *checker) warnf(p syntax.Pos, f string, a ...any) {
 	c.errs = append(c.errs, syntax.Error{Severity: syntax.Warning, File: c.module.Path, Pos: p, Msg: fmt.Sprintf(f, a...)})
 }
 func (c *checker) errf(p syntax.Pos, f string, a ...any) {
-	c.errs = append(c.errs, syntax.Error{File: c.module.Path, Pos: p, Msg: fmt.Sprintf(f, a...)})
+	msg := fmt.Sprintf(f, a...)
+	if strings.Contains(msg, loosePrefix) {
+		msg = looseName.ReplaceAllString(msg, "")
+	}
+	c.errs = append(c.errs, syntax.Error{File: c.module.Path, Pos: p, Msg: msg})
 }
 
 func (c *checker) lookup(name string) *varInfo {
@@ -166,6 +173,7 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 		c.errf(pos, "%s ya existe: es un enum", name)
 	case c.structs[name] != nil:
 		c.errf(pos, "%s ya existe: es un struct", name)
+	case name == "this" && c.fn != nil && c.fn.Loose && old == nil:
 	case name == "this":
 		c.errf(pos, "this está reservado para el receptor de un método")
 	case prelude[name] || primitive:

@@ -30,6 +30,7 @@ func (p *programCheck) checkHeaders() {
 	}
 	p.checkLayouts()
 	p.functionSignatures()
+	p.registerLoose()
 	p.importExtensions()
 	p.checkConstraints()
 	p.checkTypeDeclarations()
@@ -94,8 +95,7 @@ func (p *programCheck) typeHeaders(c *checker) {
 }
 
 func (p *programCheck) methodHeaders(c *checker) {
-	file := c.file
-	for _, d := range file.Funcs {
+	for _, d := range p.looseFuncs(c) {
 		if d.Receiver == "" {
 			continue
 		}

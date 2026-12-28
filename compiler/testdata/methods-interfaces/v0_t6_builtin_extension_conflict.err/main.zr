@@ -1,2 +1,2 @@
-extend { len } from "./ops" // ERROR: la extensión len choca con otro método
-main() { n: usize = [1].len() }
+extend { len } from "./ops" // WARNING: que tapa a esta extensión
+main() { n: usize = [1].len(); b: bool = [1].len() } // ERROR: esperaba bool

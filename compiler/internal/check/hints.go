@@ -225,6 +225,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 				}
 			}
 			var fn *ir.Func
+			if loose, call := c.looseCall(e, f); loose != nil {
+				return c.hintCall(loose, explicit, call.Args)
+			}
 			if te := c.arrayConstructor(f); te != nil {
 				return c.resolveType(te)
 			}

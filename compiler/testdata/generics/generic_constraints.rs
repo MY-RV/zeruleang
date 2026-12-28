@@ -43,11 +43,11 @@ impl ::std::cmp::PartialEq for Code {
 }
 
 fn max<'zr, T: ::std::clone::Clone + 'static + ::std::cmp::PartialOrd>(a: &'zr T, b: &'zr T) -> &'zr T {
-    return if { let __zr_tmp_0 = &a; let __zr_tmp_1 = &b; __zr_tmp_1 < __zr_tmp_0 } { a } else { b };
+    return if { let __zr_tmp_0 = a; let __zr_tmp_1 = b; __zr_tmp_1 < __zr_tmp_0 } { a } else { b };
 }
 
 fn equal<T: ::std::clone::Clone + 'static + ::std::cmp::PartialEq>(a: &T, b: &T) -> bool {
-    return a == b;
+    return { let __zr_tmp_2 = a; let __zr_tmp_3 = b; __zr_tmp_2 == __zr_tmp_3 };
 }
 
 fn main() {

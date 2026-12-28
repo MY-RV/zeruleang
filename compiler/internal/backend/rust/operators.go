@@ -103,7 +103,7 @@ func (e *emitter) binary(x *ir.Binary, c ctx) string {
 	if ir.IsTime(x.X.Type()) || ir.IsTime(x.Y.Type()) {
 		return e.timeBinary(x, c)
 	}
-	if tp, ok := x.X.Type().(*ir.TypeParam); ok && tp.Has("Ordered") && isCmp(x.Op) {
+	if tp, ok := x.X.Type().(*ir.TypeParam); ok && isCmp(x.Op) && (tp.Has("Ordered") || tp.Has("Equatable")) {
 		l, r := e.temp(), e.temp()
 		a, b := l, r
 		if x.Op == ">" || x.Op == "<=" {
@@ -117,7 +117,8 @@ func (e *emitter) binary(x *ir.Binary, c ctx) string {
 		if x.Op == "<=" || x.Op == ">=" {
 			value = "!(" + value + ")"
 		}
-		return "{ let " + l + " = &" + e.postfixBase(x.X) + "; let " + r + " = &" + e.postfixBase(x.Y) + "; " + value + " }"
+		p := &ir.Var{Type: tp, Generic: true}
+		return "{ let " + l + " = " + e.argument(x.X, p) + "; let " + r + " = " + e.argument(x.Y, p) + "; " + value + " }"
 	}
 	if ir.IsText(x.X.Type()) && ir.IsText(x.Y.Type()) {
 		if x.Op == "+" {

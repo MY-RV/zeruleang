@@ -86,7 +86,7 @@ func (c *checker) concreteFunction(fn *ir.Func) *ir.Func {
 			break
 		}
 	}
-	helper.Name, helper.Vis = owner.freshName(name), "itn"
+	helper.Name, helper.Vis, helper.Concrete = owner.freshName(name), "itn", true
 	helper.Origin, helper.TypeArgs, helper.TypeParams = nil, nil, nil
 	helper.TypeParams = freeTypeParams(fn.TypeArgs)
 	helper.Params = nil

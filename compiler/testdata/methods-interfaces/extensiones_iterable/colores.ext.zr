@@ -1,0 +1,7 @@
+import { Color } from "./modelo"
+import { Time } from "zr:time"
+
+Color:gris(n: u8): Color => Color { r: n, g: n, b: n }
+Color:negro(): Color => Color { r: 1, g: 1, b: 1 } // WARNING: que tapa a esta extensión
+Time:asSemanas(n: i32): Time => Time:asDays(n * 7)
+i32:dado(): i32 => 4

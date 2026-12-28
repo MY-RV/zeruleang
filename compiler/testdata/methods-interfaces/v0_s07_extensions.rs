@@ -132,8 +132,8 @@ mod ops_ext {
         fn dedupe(&mut self) {
             let mut i: usize = 1usize;
             while i < ((self).len()) {
-                if (self)[(i - 1usize) as usize] == (self)[(i) as usize] {
-                    { let __zr_tmp_2 = i; let __zr_tmp_3 = &mut (*(self)); if __zr_tmp_2 >= __zr_tmp_3.len() { panic!("index out of bounds"); } __zr_tmp_3.remove(__zr_tmp_2) };
+                if { let __zr_tmp_2 = &((self)[(i - 1usize) as usize]); let __zr_tmp_3 = &((self)[(i) as usize]); __zr_tmp_2 == __zr_tmp_3 } {
+                    { let __zr_tmp_4 = i; let __zr_tmp_5 = &mut (*(self)); if __zr_tmp_4 >= __zr_tmp_5.len() { panic!("index out of bounds"); } __zr_tmp_5.remove(__zr_tmp_4) };
                 } else {
                     i += 1usize;
                 }

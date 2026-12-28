@@ -1,0 +1,21 @@
+Iterable<T>.contar(): i32 {
+  n := 0
+  for _x in this { n += 1 }
+  return n
+}
+Iterable<T: Equatable>.veces(x: T): i32 {
+  n := 0
+  for y in this { if x == y { n += 1 } }
+  return n
+}
+Iterable<i32>.suma(desde: i32 = 0): i32 {
+  total := desde
+  for x in this { total += x }
+  return total
+}
+Iterable<T>.contains(x: T): bool => false
+Iterable<T>.ultimo(si_no: *T): T {
+  r := si_no
+  for x in this { r = x }
+  return r
+}

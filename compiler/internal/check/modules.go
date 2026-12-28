@@ -127,7 +127,7 @@ func (p *programCheck) registerValues(c *checker) {
 		p.declarations[file][d.Name] = g
 		m.Globals = append(m.Globals, g)
 	}
-	for _, d := range file.Funcs {
+	for _, d := range p.looseFuncs(c) {
 		if d.Receiver != "" {
 			continue
 		}
@@ -144,7 +144,7 @@ func (p *programCheck) registerValues(c *checker) {
 		if vis == "prv" {
 			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
 		}
-		fn := &ir.Func{Name: d.Name, Vis: vis, Module: m, Ret: ir.Void, Bridge: d.Bridge}
+		fn := &ir.Func{Name: d.Name, Vis: vis, Module: m, Ret: ir.Void, Bridge: d.Bridge, Loose: strings.HasPrefix(d.Name, loosePrefix)}
 		if d.Bridge != nil {
 			fn.Waits = d.Bridge.Waits()
 			fn.Body = &ir.Block{}
@@ -273,8 +273,11 @@ func (p *programCheck) importExtensions() {
 			}
 			target := p.checkers[imp.Target]
 			for _, n := range imp.Names {
-				found := false
+				found := c.importLoose(target, n)
 				for owner, ms := range target.extensions {
+					if n.Owner != "" {
+						break
+					}
 					fn := ms[n.Name]
 					if fn == nil || fn.Module != target.module {
 						continue
@@ -296,8 +299,12 @@ func (p *programCheck) importExtensions() {
 					if st, ok := owner.(*ir.Struct); ok && st.Base != nil {
 						base = st.Base
 					}
-					if builtinReceiverMethod(owner, n.Alias) || p.methods[base][n.Alias] != nil || c.extensions[owner][n.Alias] != nil {
-						c.errf(n.Pos, "la extensión %s choca con otro método; renómbrala con as", n.Alias)
+					if builtinReceiverMethod(owner, n.Alias) || p.methods[base][n.Alias] != nil {
+						c.warnf(n.Pos, "%s ya tiene su propio %s, que tapa a esta extensión; si la quieres usar, renómbrala con as", owner, n.Alias)
+						continue
+					}
+					if c.extensions[owner][n.Alias] != nil {
+						c.errf(n.Pos, "la extensión %s choca con otra; renómbrala con as", n.Alias)
 						continue
 					}
 					if c.extensionNameOverlaps(fn, n.Alias) {
@@ -406,10 +413,12 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 			f = c.conditionalMethod(f, owner)
 		}
 	}
-	if !associated && c.extensions[base][name] != nil {
+	// El método propio tapa a las extensiones con su nombre.
+	own := f != nil || !associated && builtinReceiverMethod(owner, name)
+	if !associated && !own && c.extensions[base][name] != nil {
 		f = c.extensions[base][name]
 	}
-	if !associated {
+	if !associated && !own {
 		var generic *ir.Func
 		for target, ms := range c.extensions {
 			ext := ms[name]
@@ -459,13 +468,17 @@ func (c *checker) method(owner ir.Type, name string, associated bool) *ir.Func {
 	if f != nil && f.Associated == associated {
 		return f
 	}
-	if !associated {
+	if !associated && !own {
 		return c.interfaceExtension(owner, name)
 	}
 	return nil
 }
 
 func (c *checker) memberVisible(vis string, owner ir.Type, p syntax.Pos, name string) bool {
+	// El cuerpo genérico ya se revisó, y quien llamó puede usar su propio tipo.
+	if c.fn != nil && c.fn.Concrete {
+		return true
+	}
 	if vis == "prv" && (c.fn == nil || !sameOwner(c.fn.Owner, owner) || c.fn.Extension) {
 		c.errf(p, "%s es prv; úsalo solo dentro de los métodos de %s", name, owner.String())
 		return false
