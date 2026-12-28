@@ -164,7 +164,9 @@ fn zr_main() {
     (edades).set(String::from("Luis"), 28);
     (edades).set(String::from("Ana"), 32);
     println!("{} {}", { let mut __zr_out_0 = String::new(); crate::ZrPrint::render(&(edades), &mut __zr_out_0, false); __zr_out_0 }, (edades).len());
-    let edad: Option<i32> = (edades).get::<str>("Ana").copied();
+    let mut __zr_found_14: bool = false;
+    let edad: Option<i32> = (edades).get::<str>("Ana").inspect(|_| __zr_found_14 = true).copied();
+    let _: Option<ZrError> = (if __zr_found_14 { None } else { Some(ZrError::from(String::from("la clave no está"))) });
     if (edad).is_some() {
         println!("Ana tiene {}", (edad).unwrap());
     }
@@ -175,14 +177,14 @@ fn zr_main() {
     let mut grupos: ::zrrt::collections::HashMap<String, Vec<String>> = ::zrrt::collections::HashMap::<String, Vec<String>>::new();
     { let __zr_tmp_3 = (grupos).get_or_set(String::from("rojo"), vec![]); let __zr_tmp_4 = String::from("auto"); let __zr_tmp_5 = &mut ((*__zr_tmp_3)); __zr_tmp_5.push(__zr_tmp_4);  };
     { let __zr_tmp_6 = (grupos).get_or_set(String::from("rojo"), vec![]); let __zr_tmp_7 = String::from("casa"); let __zr_tmp_8 = &mut ((*__zr_tmp_6)); __zr_tmp_8.push(__zr_tmp_7);  };
-    for (i, __zr_tuple_14) in (grupos).iter().enumerate() {
-        let color = &__zr_tuple_14.0;
-        let cosas = &__zr_tuple_14.1;
+    for (i, __zr_tuple_16) in (grupos).iter().enumerate() {
+        let color = &__zr_tuple_16.0;
+        let cosas = &__zr_tuple_16.1;
         println!("{} {}: {}", i, color.as_str(), { let mut __zr_out_9 = String::new(); crate::ZrPrint::render(&(cosas), &mut __zr_out_9, false); __zr_out_9 });
     }
-    for __zr_tuple_16 in (contar::<String>(&(vec![String::from("a"), String::from("b"), String::from("a")]))).iter() {
-        let palabra = &__zr_tuple_16.0;
-        let total = &__zr_tuple_16.1;
+    for __zr_tuple_18 in (contar::<String>(&(vec![String::from("a"), String::from("b"), String::from("a")]))).iter() {
+        let palabra = &__zr_tuple_18.0;
+        let total = &__zr_tuple_18.1;
         println!("{} {}", palabra.as_str(), (*total));
     }
     let mut vistos: ::zrrt::collections::HashSet<i32> = ::zrrt::collections::HashSet::<i32>::new();

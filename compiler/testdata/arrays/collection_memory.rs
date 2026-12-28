@@ -3,6 +3,40 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
 
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> String { self.0.clone() }
+}
+impl ::std::convert::From<String> for ZrError {
+    fn from(message: String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
+}
+
 mod __zr_text {
 
     #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -162,6 +196,9 @@ mod __zr_text {
 }
 
 mod zr_rt {
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        super::ZrError::from(message(payload.as_ref()))
+    }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
         if let Err(error) = ::std::panic::catch_unwind(main) {
@@ -187,23 +224,26 @@ fn zr_main() {
     let arena: ArenaMem = ArenaMem::new();
     let mut filas: ::zrrt::buffer::Buffer<'_, String> = ::zrrt::owner::borrow(&arena).alloc::<String>(3usize);
     { let __zr_tmp_0 = String::from("ab"); let __zr_tmp_1 = String::from("c"); let __zr_tmp_2 = String::from("de"); let __zr_tmp_3 = &mut (filas); __zr_tmp_3.extend([__zr_tmp_0, __zr_tmp_1, __zr_tmp_2]);  };
-    println!("{}", ((&(filas)).get(0usize).map(|s| &**s)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    let mut __zr_found_2: bool = false;
+    let fila = (&(filas)).get(0usize).inspect(|_| __zr_found_2 = true).map(|s| &**s);
+    let _: Option<ZrError> = (if __zr_found_2 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
+    println!("{}", (fila).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let largas: Vec<String> = { let mut __zr_tmp_4 = ::std::iter::IntoIterator::into_iter({ let mut __zr_tmp_6 = filas; let mut __zr_tmp_7 = ::std::vec::Vec::with_capacity(__zr_tmp_6.len()); while let Some(__zr_tmp_8) = __zr_tmp_6.pop() { __zr_tmp_7.push(__zr_tmp_8); } __zr_tmp_7.reverse(); __zr_tmp_7 }); let __zr_tmp_9 = &(::std::boxed::Box::new(|s: &str| (s).len() > 1usize)); let mut __zr_tmp_10 = ::std::vec::Vec::new(); while let Some(__zr_tmp_5) = ::std::iter::Iterator::next(&mut __zr_tmp_4) { if (__zr_tmp_9)(&__zr_tmp_5) { __zr_tmp_10.push(__zr_tmp_5); } } __zr_tmp_10 };
     ::std::mem::drop(arena);
     println!("{} {}", ((largas)[(0) as usize]).as_str(), ((largas)[(1) as usize]).as_str());
     let mut valor: i32 = 7;
     let direcciones: Vec<::zrrt::pointer::Ptr<i32>> = vec![::zrrt::pointer::Ptr::__zr_addr(&raw mut valor)];
-    let copia: Option<::zrrt::pointer::Ptr<i32>> = ((&(direcciones)).get(0usize)).map(|__zr_tmp_12| (*__zr_tmp_12).clone_ptr());
+    let (copia, _) = (match (((&(direcciones)).get(0usize)).map(|__zr_tmp_12| (*__zr_tmp_12).clone_ptr())).ok_or_else(|| ZrError::from(String::from("no hay un elemento en esa posición"))) { ::std::result::Result::Ok(__zr_value_13) => (Some(__zr_value_13), None), ::std::result::Result::Err(__zr_error_14) => (None, Some(__zr_error_14)) });
     if (copia).is_some() {
         {
             println!("{}", (*((copia).as_ref().unwrap()).__zr_borrow()));
         };
     }
     let mut pares: [(i32, ::zrrt::pointer::Ptr<i32>); 2] = [(1, ::zrrt::pointer::Ptr::__zr_addr(&raw mut valor)), (2, ::zrrt::pointer::Ptr::__zr_addr(&raw mut valor))];
-    { let __zr_tmp_13 = (3, ::zrrt::pointer::Ptr::__zr_addr(&raw mut valor)); let __zr_tmp_14 = &mut (pares); if let Some((__zr_tmp_15, __zr_tmp_16)) = __zr_tmp_14.split_last_mut() { for __zr_tmp_17 in __zr_tmp_16 { *__zr_tmp_17 = { let __zr_tmp_18 = &(__zr_tmp_13); ((__zr_tmp_18.0).clone(), (__zr_tmp_18.1).clone_ptr()) }; } *__zr_tmp_15 = __zr_tmp_13; }  };
-    let lista: Vec<(i32, ::zrrt::pointer::Ptr<i32>)> = (&(pares)).iter().map(|__zr_tmp_19| { let __zr_tmp_20 = &(*__zr_tmp_19); ((__zr_tmp_20.0).clone(), (__zr_tmp_20.1).clone_ptr()) }).collect::<::std::vec::Vec<_>>();
-    { let __zr_tmp_21 = (<&[(i32, ::zrrt::pointer::Ptr<i32>); 2] as ::std::convert::TryFrom<&[(i32, ::zrrt::pointer::Ptr<i32>)]>>::try_from(&(&(lista))[..]).unwrap_or_else(|_| panic!("copyFrom necesita dos arreglos del mismo largo"))).each_ref().map(|__zr_tmp_22| { let __zr_tmp_23 = &(*__zr_tmp_22); ((__zr_tmp_23.0).clone(), (__zr_tmp_23.1).clone_ptr()) }); let __zr_tmp_24 = &mut (pares); *__zr_tmp_24 = __zr_tmp_21;  };
-    let varios: Vec<::zrrt::pointer::Ptr<i32>> = { let __zr_tmp_25 = 2usize; let __zr_tmp_26 = ::zrrt::pointer::Ptr::__zr_addr(&raw mut valor); let mut __zr_tmp_27 = ::std::vec::Vec::with_capacity(__zr_tmp_25); for _ in 1..__zr_tmp_25 { __zr_tmp_27.push((__zr_tmp_26).clone_ptr()); } if __zr_tmp_25 != 0 { __zr_tmp_27.push(__zr_tmp_26); } __zr_tmp_27 };
+    { let __zr_tmp_15 = (3, ::zrrt::pointer::Ptr::__zr_addr(&raw mut valor)); let __zr_tmp_16 = &mut (pares); if let Some((__zr_tmp_17, __zr_tmp_18)) = __zr_tmp_16.split_last_mut() { for __zr_tmp_19 in __zr_tmp_18 { *__zr_tmp_19 = { let __zr_tmp_20 = &(__zr_tmp_15); ((__zr_tmp_20.0).clone(), (__zr_tmp_20.1).clone_ptr()) }; } *__zr_tmp_17 = __zr_tmp_15; }  };
+    let lista: Vec<(i32, ::zrrt::pointer::Ptr<i32>)> = (&(pares)).iter().map(|__zr_tmp_21| { let __zr_tmp_22 = &(*__zr_tmp_21); ((__zr_tmp_22.0).clone(), (__zr_tmp_22.1).clone_ptr()) }).collect::<::std::vec::Vec<_>>();
+    { let __zr_tmp_23 = (<&[(i32, ::zrrt::pointer::Ptr<i32>); 2] as ::std::convert::TryFrom<&[(i32, ::zrrt::pointer::Ptr<i32>)]>>::try_from(&(&(lista))[..]).unwrap_or_else(|_| panic!("copyFrom necesita dos arreglos del mismo largo"))).each_ref().map(|__zr_tmp_24| { let __zr_tmp_25 = &(*__zr_tmp_24); ((__zr_tmp_25.0).clone(), (__zr_tmp_25.1).clone_ptr()) }); let __zr_tmp_26 = &mut (pares); *__zr_tmp_26 = __zr_tmp_23;  };
+    let varios: Vec<::zrrt::pointer::Ptr<i32>> = { let __zr_tmp_27 = 2usize; let __zr_tmp_28 = ::zrrt::pointer::Ptr::__zr_addr(&raw mut valor); let mut __zr_tmp_29 = ::std::vec::Vec::with_capacity(__zr_tmp_27); for _ in 1..__zr_tmp_27 { __zr_tmp_29.push((__zr_tmp_28).clone_ptr()); } if __zr_tmp_27 != 0 { __zr_tmp_29.push(__zr_tmp_28); } __zr_tmp_29 };
     {
         println!("{}", (*((varios)[(1) as usize]).__zr_borrow()));
     };

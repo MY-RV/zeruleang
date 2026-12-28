@@ -637,7 +637,10 @@ fn zr_main() {
         })
     };
     let values: Vec<crate::zr_rt::Yield<'static, i32>> = vec![stream];
-    println!("{}", ((&(values)).get(0usize)).is_some());
+    let mut __zr_found_4: bool = false;
+    let valor = (&(values)).get(0usize).inspect(|_| __zr_found_4 = true);
+    let _: Option<ZrError> = (if __zr_found_4 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
+    println!("{}", (valor).is_some());
     println!("{}", { let mut __zr_out_2 = String::new(); crate::ZrPrint::render(&({ let __zr_tmp_5 = &(values); let mut __zr_tmp_3 = __zr_tmp_5.iter(); let __zr_tmp_6 = &(::std::boxed::Box::new(|item: &crate::zr_rt::Yield<'_, i32>| 1)); let mut __zr_tmp_7 = ::std::vec::Vec::new(); while let Some(__zr_tmp_4) = ::std::iter::Iterator::next(&mut __zr_tmp_3) { __zr_tmp_7.push((__zr_tmp_6)(__zr_tmp_4)); } __zr_tmp_7 }), &mut __zr_out_2, false); __zr_out_2 });
     let kept: Vec<crate::zr_rt::Yield<'static, i32>> = { let mut __zr_tmp_9 = ::std::iter::IntoIterator::into_iter(values); let __zr_tmp_11 = &(::std::boxed::Box::new(|item: &crate::zr_rt::Yield<'_, i32>| true)); let mut __zr_tmp_12 = ::std::vec::Vec::new(); while let Some(__zr_tmp_10) = ::std::iter::Iterator::next(&mut __zr_tmp_9) { if (__zr_tmp_11)(&__zr_tmp_10) { __zr_tmp_12.push(__zr_tmp_10); } } __zr_tmp_12 };
     println!("{}", ((kept).len()));

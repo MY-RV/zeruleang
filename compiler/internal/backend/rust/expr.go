@@ -134,6 +134,10 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.interfaceValue(x, c)
 	case *ir.IteratorValue:
 		return e.iteratorValue(x, c)
+	case *ir.GetResult:
+		return e.lookupResult(x, c)
+	case *ir.MissingError:
+		return e.valueAdapt("(if "+e.varName(x.Get.Var)+" { "+e.none+" } else { "+e.some+"("+e.missingError(x.Key)+") })", x.Type(), c)
 	case *ir.ProcessCall:
 		switch x.Name {
 		case "args":

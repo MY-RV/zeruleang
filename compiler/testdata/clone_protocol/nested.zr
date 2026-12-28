@@ -14,8 +14,10 @@ main() {
   stdo.line(clone par())
   stdo.line(clone Turno.Uno)
   xs := [Marca { n: 5 }]
-  stdo.line(xs.get(0))
-  stdo.line(clone xs.get(0))
+  prestada, _ := xs.get(0)
+  stdo.line(prestada)
+  propia, _ := clone xs.get(0)
+  stdo.line(propia)
   stdo.line((clone xs).filter((m) => true))
   stdo.line(xs)
 }

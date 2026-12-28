@@ -45,7 +45,8 @@ main() {
   stdo.line("{[Color.Rojo] == [Color.Rojo]}")
   m := HashMap<text, P>:new()
   m.set("a", clone p)
-  stdo.line("{m.get("a") == p} {p.nombre == ts[0]}")
+  guardado, _ := m.get("a")
+  stdo.line("{guardado == p} {p.nombre == ts[0]}")
   if a == b && p == q { stdo.line("sí") }
   v1 := Version { mayor: 1, nota: "a" }
   v2 := Version { mayor: 1, nota: "b" }

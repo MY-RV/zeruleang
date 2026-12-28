@@ -204,6 +204,9 @@ var binOps = map[syntax.Kind]string{
 }
 
 func (c *checker) checkedExpr(e syntax.Expr, want ir.Type) ir.Expr {
+	if checked, ok := e.(*syntax.Checked); ok {
+		return checked.X.(ir.Expr)
+	}
 	if _, ok := unparen(e).(*syntax.NilLit); ok {
 		if want.Kind() == ir.KOptional {
 			return &ir.Nil{T: want}
@@ -407,61 +410,19 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		if want.Kind() == ir.KIterator || want.Kind() == ir.KInterface && want != ir.UTF || want.Kind() == ir.KUnion {
 			hint = ir.Invalid
 		}
+		opened := c.openGet
+		c.openGet = c.cloning
 		x := c.expr(e.X, hint)
+		c.openGet = opened
 		c.cloning = outer
-		if cloned := c.customClone(x, e.Pos); cloned != nil {
-			return cloned
-		}
-		if containsActive(x.Type()) {
-			c.errf(e.Pos, "ActiveLock no se puede clonar")
-			return bad
-		}
-		if handle := cloneHandle(x); handle != nil {
-			return handle
-		}
-		if !c.checkTaskClone(x.Type(), e.Pos) {
-			return bad
-		}
-		if ir.ContainsRustType(x.Type()) {
-			c.errf(e.Pos, "el adaptador no conoce Clone para %s; mueve el valor o usa una función de la biblioteca", x.Type())
-			return bad
-		}
-		if x.Type().Kind() == ir.KFunction {
-			if !c.cloneCallback(x, e.Pos) {
-				c.errf(e.Pos, "el callback no puede clonarse; comprueba sus capturas o usa el original")
+		if get := openedGet(x); get != nil {
+			cloned := c.cloned(e, x, want)
+			if cloned.Type() == ir.Invalid {
 				return bad
 			}
-			return &ir.Clone{X: x}
+			return lookupResult(get, cloned)
 		}
-		if !ir.IsCloneable(x.Type()) {
-			if i, ok := x.Type().(*ir.Interface); ok && ir.IsMemoryInterface(i) {
-				c.errf(e.Pos, "Memory no se puede clonar; conserva el préstamo o clona el tipo concreto")
-				return bad
-			}
-			if containsUninit(x.Type()) {
-				c.errf(e.Pos, "la reserva de mem.uninit no se puede clonar")
-				return bad
-			}
-			if containsOwner(x.Type()) {
-				c.errf(e.Pos, "el dueño de mem.create no se puede clonar")
-				return bad
-			}
-			c.cloneValueError(x.Type(), e.Pos)
-			return bad
-		}
-		if x.Type() == ir.Void {
-			c.errf(e.Pos, "no hay valor que clonar")
-			return bad
-		}
-		// La promoción a opcional no cambia la presencia del valor clonado.
-		if u, ok := x.(*ir.UnionValue); ok && u.X != nil {
-			u.X = &ir.Clone{X: u.X}
-			return u
-		}
-		if some, ok := x.(*ir.Some); ok {
-			return &ir.Some{X: &ir.Clone{X: some.X}}
-		}
-		return &ir.Clone{X: x}
+		return c.cloned(e, x, want)
 	case *syntax.Call:
 		return c.call(e, want)
 	case *syntax.StructLit:
@@ -850,6 +811,62 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		c.checkDivisor(y, e.Y.ExprPos())
 	}
 	return &ir.Binary{Op: op, X: x, Y: y, T: t}
+}
+
+func (c *checker) cloned(e *syntax.CloneExpr, x ir.Expr, want ir.Type) ir.Expr {
+	if cloned := c.customClone(x, e.Pos); cloned != nil {
+		return cloned
+	}
+	if containsActive(x.Type()) {
+		c.errf(e.Pos, "ActiveLock no se puede clonar")
+		return bad
+	}
+	if handle := cloneHandle(x); handle != nil {
+		return handle
+	}
+	if !c.checkTaskClone(x.Type(), e.Pos) {
+		return bad
+	}
+	if ir.ContainsRustType(x.Type()) {
+		c.errf(e.Pos, "el adaptador no conoce Clone para %s; mueve el valor o usa una función de la biblioteca", x.Type())
+		return bad
+	}
+	if x.Type().Kind() == ir.KFunction {
+		if !c.cloneCallback(x, e.Pos) {
+			c.errf(e.Pos, "el callback no puede clonarse; comprueba sus capturas o usa el original")
+			return bad
+		}
+		return &ir.Clone{X: x}
+	}
+	if !ir.IsCloneable(x.Type()) {
+		if i, ok := x.Type().(*ir.Interface); ok && ir.IsMemoryInterface(i) {
+			c.errf(e.Pos, "Memory no se puede clonar; conserva el préstamo o clona el tipo concreto")
+			return bad
+		}
+		if containsUninit(x.Type()) {
+			c.errf(e.Pos, "la reserva de mem.uninit no se puede clonar")
+			return bad
+		}
+		if containsOwner(x.Type()) {
+			c.errf(e.Pos, "el dueño de mem.create no se puede clonar")
+			return bad
+		}
+		c.cloneValueError(x.Type(), e.Pos)
+		return bad
+	}
+	if x.Type() == ir.Void {
+		c.errf(e.Pos, "no hay valor que clonar")
+		return bad
+	}
+	// La promoción a opcional no cambia la presencia del valor clonado.
+	if u, ok := x.(*ir.UnionValue); ok && u.X != nil {
+		u.X = &ir.Clone{X: u.X}
+		return u
+	}
+	if some, ok := x.(*ir.Some); ok {
+		return &ir.Some{X: &ir.Clone{X: some.X}}
+	}
+	return &ir.Clone{X: x}
 }
 
 func (c *checker) unary(e *syntax.Unary, want ir.Type) ir.Expr {

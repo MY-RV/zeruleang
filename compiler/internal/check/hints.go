@@ -16,6 +16,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 			return v.Type
 		}
 	}
+	if checked, ok := e.(*syntax.Checked); ok {
+		return checked.X.(ir.Expr).Type()
+	}
 	if t := c.enumHint(e); t != nil {
 		return t
 	}

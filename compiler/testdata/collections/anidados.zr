@@ -13,7 +13,8 @@ main() {
   opcional: HashMap<text, i32?>? = HashMap<text, i32?>:new()
   if opcional != nil {
     opcional.set("vacío", nil)
-    stdo.line("{opcional.get("vacío") == nil} {opcional.contains("vacío")} {opcional.contains("otro")}")
+    vacio, fallo := opcional.get("vacío")
+    stdo.line("{vacio == nil && fallo == nil} {opcional.contains("vacío")} {opcional.contains("otro")}")
   }
   stdo.line(par.0.len())
 }

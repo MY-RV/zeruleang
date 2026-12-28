@@ -1,7 +1,7 @@
 fijo(xs: &i32[1]) {
   mapped := xs.map((n) => n + 1)
   xs[0] = 3
-  first := xs.get(0)
+  first, _ := xs.get(0)
   xs[0] = 4
   found := xs.contains(4)
   xs[0] = 5
@@ -11,7 +11,7 @@ fijo(xs: &i32[1]) {
 dinamico(xs: &i32[]) {
   mapped := xs.map((n) => n + 1)
   xs[0] = 3
-  first := xs.get(0)
+  first, _ := xs.get(0)
   xs[0] = 4
   found := xs.contains(4)
   xs[0] = 5

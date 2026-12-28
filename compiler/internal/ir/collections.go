@@ -124,7 +124,7 @@ func CollectionMethod(t Type, name string, associated bool) *Func {
 			return nil
 		}
 		param(n, key, "")
-		fn.Ret = OptionalOf(s.Args[1])
+		fn.Ret = ResultOf(s.Args[1])
 	case "keys", "values":
 		if s.Base != HashMap {
 			return nil

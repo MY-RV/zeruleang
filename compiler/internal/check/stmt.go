@@ -149,12 +149,17 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 			c.declare(s.Name, s.Pos, want, s.Fixed)
 			return nil
 		}
+		opened := c.openGet
+		if s.Name == "_" {
+			c.openGet = unparen(s.Value)
+		}
 		var val ir.Expr
 		if c.escaping[s.Name] {
 			val = c.ownedExpr(s.Value, want)
 		} else {
 			val = c.expr(s.Value, want)
 		}
+		c.openGet = opened
 		rename := c.renameSource(s, val)
 		if want != val.Type() {
 			val = c.openVoidResult(val)
@@ -1103,7 +1108,13 @@ func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
 }
 
 func (c *checker) multi(s *syntax.MultiStmt) ir.Stmt {
+	opened := c.openGet
+	c.openGet = unparen(s.Value)
 	val := c.expr(s.Value, ir.Invalid)
+	c.openGet = opened
+	if get := openedGet(val); get != nil {
+		return c.openedMulti(s, get)
+	}
 	if t, ok := val.Type().(*ir.Result); ok {
 		return c.resultDestructure(s, val, t)
 	}

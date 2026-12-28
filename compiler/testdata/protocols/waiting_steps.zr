@@ -26,7 +26,8 @@ Lazy.[iterator](): Yield<i32?> {
 read<T: Iterable<i32?>>(x: T) {
   for item, i in x { stdo.line("{i} {item}") }
   stdo.line(x.map((item) => item == nil).len())
-  stdo.line(x.get(0))
+  primero, _ := x.get(0)
+  stdo.line(primero)
 }
 forward<T: Iterable<i32?>>(x: T) { read(x) }
 step<T: Iterator<i32?>>(x: &T) {

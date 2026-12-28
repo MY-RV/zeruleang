@@ -58,7 +58,7 @@ var builtinDocs = map[string]string{
 	"tryPop":      "Quita el último elemento o la última runa y devuelve un Result. Si está vacío, devuelve un error.",
 	"tryPopStart": "Quita el primer elemento del arreglo y devuelve un Result. Si está vacío, devuelve un error.",
 
-	"get":       "Extensión de Iterable<T>: devuelve el elemento del índice usize como T?, o nil fuera de rango.",
+	"get":       "Extensión de Iterable<T>: presta el elemento de esa posición, o da un error si no existe.\n\n```zr\nx, e := xs.get(0)\n```",
 	"contains":  "En Iterable<T> busca un elemento usando ==.",
 	"map":       "Extensión de Iterable<T>: transforma sus elementos y devuelve un array independiente.",
 	"indexOf":   "Extensión de Iterable<T>: devuelve la posición del primer elemento igual, o nil si no está.",

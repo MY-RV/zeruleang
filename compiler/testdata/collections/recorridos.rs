@@ -3,6 +3,40 @@
 #![allow(unused_parens, unused_mut, unused_variables, unused_assignments, unused_labels,
     dead_code, unreachable_code, non_snake_case, arithmetic_overflow, unconditional_panic)]
 
+pub(crate) trait ZrErrorTrait: 'static {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait>;
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait;
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait;
+    fn errmsg(&self) -> String;
+}
+impl ::std::clone::Clone for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn clone(&self) -> Self { self.__zr_clone_error() }
+}
+impl ZrErrorTrait for ::std::boxed::Box<dyn ZrErrorTrait> {
+    fn __zr_clone_error(&self) -> ::std::boxed::Box<dyn ZrErrorTrait> { ZrErrorTrait::__zr_clone_error(&**self) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { &**self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { &mut **self }
+    fn errmsg(&self) -> String { ZrErrorTrait::errmsg(&**self) }
+}
+pub(crate) type ZrError = ::std::boxed::Box<dyn ZrErrorTrait>;
+#[derive(Clone)]
+struct ZrBasicError(String);
+impl ZrErrorTrait for ZrBasicError {
+    fn __zr_clone_error(&self) -> ZrError { ::std::boxed::Box::new(self.clone()) }
+    fn __zr_error_view(&self) -> &dyn ZrErrorTrait { self }
+    fn __zr_error_view_mut(&mut self) -> &mut dyn ZrErrorTrait { self }
+    fn errmsg(&self) -> String { self.0.clone() }
+}
+impl ::std::convert::From<String> for ZrError {
+    fn from(message: String) -> Self { ::std::boxed::Box::new(ZrBasicError(message)) }
+}
+impl ::std::fmt::Display for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { f.write_str(&self.errmsg()) }
+}
+impl ::std::fmt::Debug for dyn ZrErrorTrait {
+    fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
+}
+
 mod __zr_text {
 
     #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -162,6 +196,9 @@ mod __zr_text {
 }
 
 mod zr_rt {
+    pub(super) fn caught_error(payload: ::std::boxed::Box<dyn ::std::any::Any + Send>) -> super::ZrError {
+        super::ZrError::from(message(payload.as_ref()))
+    }
     pub(super) fn run(main: fn()) {
         ::std::panic::set_hook(::std::boxed::Box::new(|_| {}));
         if let Err(error) = ::std::panic::catch_unwind(main) {
@@ -358,7 +395,10 @@ fn zr_main() {
     let claves = &m;
     println!("{}", { let __zr_items_40 = &(claves); let mut __zr_out_39 = String::from("["); { let out = &mut __zr_out_39; for (i, item) in __zr_items_40.keys().enumerate() { if i != 0 { out.push_str(", "); } crate::ZrPrint::render(item, out, true); } out.push(']'); } __zr_out_39 });
     println!("{}", { let mut __zr_out_41 = String::new(); crate::ZrPrint::render(&({ let __zr_tmp_44 = claves; let mut __zr_tmp_42 = __zr_tmp_44.keys(); let mut __zr_tmp_46 = ::std::vec::Vec::new(); while let Some(__zr_tmp_43) = ::std::iter::Iterator::next(&mut __zr_tmp_42) { __zr_tmp_46.push(::std::clone::Clone::clone(__zr_tmp_43)); } __zr_tmp_46.sort(); __zr_tmp_46 }), &mut __zr_out_41, false); __zr_out_41 });
-    println!("{}", ((claves).keys().nth(0usize).map(|s| &**s)).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
+    let mut __zr_found_12: bool = false;
+    let clave = (claves).keys().nth(0usize).inspect(|_| __zr_found_12 = true).map(|s| &**s);
+    let _: Option<ZrError> = (if __zr_found_12 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
+    println!("{}", (clave).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     println!("{}", { let mut __zr_out_48 = String::new(); crate::ZrPrint::render(&(m), &mut __zr_out_48, false); __zr_out_48 });
     let mut ids: ::zrrt::collections::HashSet<i32> = ::zrrt::collections::HashSet::<i32>::new();
     (ids).add(9);
@@ -369,9 +409,9 @@ fn zr_main() {
     let mut pares: ::zrrt::collections::HashMap<i32, bool> = ::zrrt::collections::HashMap::<i32, bool>::new();
     (pares).set(7, true);
     let entradas: crate::__ZrIterable<(i32, bool)> = { let __zr_tmp_50 = pares; crate::__ZrIterable(::std::rc::Rc::new(move || crate::__ZrIterableTrait::zr_iterator(&__zr_tmp_50))) };
-    for __zr_tuple_13 in crate::__ZrIterableTrait::zr_iterator(&(entradas)) {
-        let k = __zr_tuple_13.0;
-        let v = __zr_tuple_13.1;
+    for __zr_tuple_14 in crate::__ZrIterableTrait::zr_iterator(&(entradas)) {
+        let k = __zr_tuple_14.0;
+        let v = __zr_tuple_14.1;
         println!("{} {}", k, v);
     }
 }

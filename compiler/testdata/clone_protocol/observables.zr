@@ -13,7 +13,8 @@ leer(xs: text[]) { stdo.line(xs.len()) }
 lista(...xs: text[]) { leer(clone xs) }
 main() {
   xs := [Marca { n: 1 }, Marca { n: 2 }]
-  stdo.line(xs.get(1))
+  segunda, _ := xs.get(1)
+  stdo.line(segunda)
   stdo.line(xs.map((x) => x.n))
   stdo.line(xs.contains(Marca { n: 2 }))
   ys := [Marca { n: 3 }]

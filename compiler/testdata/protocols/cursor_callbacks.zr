@@ -27,5 +27,6 @@ main() {
   borrowed := (xs: &i32[]) => exclusive(xs)
   for n in borrowed(data) { stdo.line(n) }
   for n in f([5]) { stdo.line(n) }
-  stdo.line(f([6]).get(0))
+  seis, _ := f([6]).get(0)
+  stdo.line(seis)
 }

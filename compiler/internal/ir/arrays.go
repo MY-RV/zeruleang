@@ -44,6 +44,7 @@ type IterableCall struct {
 	Elem     Type
 	Equality *Func
 	Order    *Func
+	Found    *Var // get marca aquí si halló el elemento
 }
 
 func (e *IterableCall) Type() Type { return e.T }

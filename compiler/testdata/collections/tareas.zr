@@ -8,5 +8,9 @@ main() {
   b := async { _ := lock(segunda.write:{v}) { v.set(2, "dos") } }
   _ := a.wait()
   _ := b.wait()
-  _ := lock(datos.read:{v}) { stdo.line("{v.len()} {v.get(1)} {v.get(2)}") }
+  _ := lock(datos.read:{v}) {
+    uno, _ := v.get(1)
+    dos, _ := v.get(2)
+    stdo.line("{v.len()} {uno} {dos}")
+  }
 }

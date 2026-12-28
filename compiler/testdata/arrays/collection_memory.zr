@@ -4,14 +4,15 @@ main() {
   arena := ArenaMem:new()
   filas := arena.alloc<text>(3)
   filas.push("ab", "c", "de")
-  stdo.line(filas.get(0))
+  fila, _ := filas.get(0)
+  stdo.line(fila)
   largas := filas.filter((s) => s.len() > 1)
   arena.dispose()
   stdo.line("{largas[0]} {largas[1]}")
 
   valor := 7
   direcciones := [@valor]
-  copia := clone direcciones.get(0)
+  copia, _ := clone direcciones.get(0)
   if copia != nil {
     unsafe { stdo.line(copia@) }
   }

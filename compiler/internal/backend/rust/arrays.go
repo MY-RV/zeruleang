@@ -394,11 +394,14 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	ref := &ir.VarRef{Var: v}
 	switch x.Name {
 	case "get":
-		found := "Some(" + item + ")"
+		found, mark := "Some("+item+")", ""
+		if x.Found != nil {
+			mark = e.varName(x.Found) + " = true; "
+		}
 		if x.Elem.Kind() == ir.KOptional {
 			found = item
 		}
-		b.WriteString("if " + index + " == " + arg + " { " + result + " = " + found + "; break; } " + index + " += 1; ")
+		b.WriteString("if " + index + " == " + arg + " { " + result + " = " + found + "; " + mark + "break; } " + index + " += 1; ")
 	case "contains", "indexOf":
 		target := &ir.Var{Name: arg, Type: x.Elem, Param: true}
 		_, target.Generic = x.Elem.(*ir.TypeParam)

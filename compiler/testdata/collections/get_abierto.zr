@@ -1,0 +1,74 @@
+import { HashMap } from "zr:collections"
+
+struct Ficha { nombre: text, edad: i32 }
+
+edad(m: HashMap<text, i32>, k: text): Result<i32> { return m.get(k) }
+nombre(xs: Ficha[], i: usize): text {
+  f, e := xs.get(i)
+  if e != nil { return e.errmsg() }
+  return clone f.nombre
+}
+primero<I: Iterable<i32>>(xs: I): i32 {
+  n, e := xs.get(0)
+  return e == nil ? n : -1
+}
+serie(): Yield<i32> { yield 4; yield 5 }
+
+main() {
+  m := HashMap<text, i32>:new()
+  m.set("Ana", 31)
+  v, e := m.get("Ana")
+  stdo.line("{v} {e}")
+  if e == nil { stdo.line(v + 1) }
+  w, e2 := m.get("Eva")
+  stdo.line("{w ?? 0} {e2}")
+  x, e3 := edad(m, "Ana")
+  stdo.line("{x} {e3}")
+  _, e4 := edad(m, "Eva")
+  stdo.line(e4)
+
+  fichas := [Ficha { nombre: "Luis", edad: 28 }]
+  stdo.line("{nombre(fichas, 0)} · {nombre(fichas, 3)}")
+  f, e5 := fichas.get(0)
+  if f != nil { stdo.line("{f.edad} {e5}") }
+  copia, e6 := clone fichas.get(0)
+  fichas.clear()
+  if e6 == nil { stdo.line(copia.nombre) }
+
+  textos := HashMap<i32, text>:new()
+  textos.set(1, "uno")
+  t, _ := textos.get(1)
+  stdo.line(t ?? "nada")
+  guardado := clone textos.get(1)
+  u, e7 := guardado
+  stdo.line("{u} {e7}")
+
+  huecos: i32?[] = [nil, 7]
+  a, ea := huecos.get(0)
+  b, eb := huecos.get(5)
+  stdo.line("{a} {ea} · {b} {eb}")
+  c := clone huecos.get(0)
+  d, ed := c
+  stdo.line("{d} {ed}")
+  notas := HashMap<text, text?>:new()
+  notas.set("vacía", nil)
+  g, eg := notas.get("vacía")
+  h, eh := notas.get("otra")
+  stdo.line("{g} {eg} · {h} {eh}")
+
+  i, ei := serie().get(1)
+  j, ej := serie().get(9)
+  stdo.line("{i} {ei} · {j} {ej}")
+  r, _ := "año".runes().get(1)
+  stdo.line("{r} {primero([8, 9])} {primero(Array<i32>:new({ cap: 1 }))}")
+  v, e = m.get("nadie")
+  stdo.line("{v} {e}")
+  quiza: i32[]? = [3]
+  stdo.line("{quiza?.get(0)} {quiza?.get(4)}")
+  _ := m.get("Ana")
+  for k in ["Ana", "Eva"] {
+    n, falta := m.get(k)
+    if falta != nil { stdo.line("{k}: {falta}"); continue }
+    stdo.line("{k}: {n * 2}")
+  }
+}

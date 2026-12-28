@@ -51,8 +51,8 @@ func (x *index) collectionSymbol(base *symbol, args []string) *symbol {
 	pair := "(k: *" + key + ", v: *" + v + ")"
 	method("set", "&set"+pair, "Pone el valor. Reemplazarlo conserva su lugar.", nil)
 	method("trySet", "&trySet"+pair+": Result<void>", "Si la clave ya está, devuelve el error «la clave ya está» y conserva el mapa.", nil)
-	optional := strings.TrimSuffix(v, "?") + "?"
-	method("get", "get(k: "+key+"): "+optional, "Presta el valor o devuelve nil si falta la clave.", &symbol{name: optional})
+	result := "Result<" + v + ">"
+	method("get", "get(k: "+key+"): "+result, "Presta el valor, o da el error «la clave no está».\n\n```zr\nv, e := mapa.get(k)\n```", &symbol{name: result})
 	method("getOrSet", "&getOrSet"+pair+": &"+v, "Presta el valor en exclusiva. Si la clave no estaba, primero pone v.", nil)
 	method("remove", "&remove(k: "+key+"): Result<"+v+">", "Entrega el valor o devuelve el error «la clave no está».", nil)
 	method("contains", "contains(k: "+key+"): bool", "Comprueba si la clave está, incluso cuando su valor es nil.", x.primitives["bool"])
@@ -72,7 +72,7 @@ func collectionTraversal(elem string) *symbol {
 	for n, sig := range map[string]string{
 		"map":      "map<U>(f: (" + elem + ") => U): U[]",
 		"filter":   "filter(f: (" + elem + ") => bool): " + result,
-		"get":      "get(i: usize): " + strings.TrimSuffix(elem, "?") + "?",
+		"get":      "get(i: usize): Result<" + elem + ">",
 		"contains": "contains(x: " + elem + "): bool",
 		"indexOf":  "indexOf(x: " + elem + "): usize?",
 		"toSorted": "toSorted(antes?: (a: " + elem + ", b: " + elem + ") => bool): " + elem + "[]",

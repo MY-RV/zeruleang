@@ -430,6 +430,11 @@ func (e *scanState) scanExpr(x ir.Expr) {
 		e.scanExpr(x.X)
 	case *ir.ReadLine:
 		e.usesStdi, e.usesRuntime, e.usesRaise = true, true, true
+	case *ir.GetResult:
+		e.usesError = true
+		e.scanExpr(x.X)
+	case *ir.MissingError:
+		e.usesError = true
 	case *ir.ProcessCall:
 		e.usesProcess = e.usesProcess || x.Name != "exit"
 		e.usesRuntime = e.usesRuntime || x.Name != "exit"

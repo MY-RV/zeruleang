@@ -457,6 +457,9 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 	}
 	defer c.hold(x)()
 	out := &ir.IterableCall{Next: next, X: x, Name: sel.Name, Elem: elem, T: method.result(x.Type(), elem, nil)}
+	if sel.Name == "get" {
+		out.T = ir.OptionalOf(elem)
+	}
 	if sel.Name == "filter" && ir.CollectionElement(x.Type()) != nil && !ir.CollectionCopies(elem) {
 		out.T = ir.Instantiate(ir.Filtered, []ir.Type{elem})
 	}
@@ -515,6 +518,80 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 			out.T = method.result(x.Type(), elem, ft.Ret)
 		}
 	}
+	if sel.Name == "get" {
+		return c.finishGet(call, out)
+	}
+	return out
+}
+
+// finishGet deja abierto el get que una declaración separa en valor y error.
+// Los demás usos reciben un Result, que solo puede guardar valores propios.
+func (c *checker) finishGet(call *syntax.Call, get *ir.IterableCall) ir.Expr {
+	if c.openGet == call {
+		return get
+	}
+	if ir.OptionalReadLoan(get) {
+		c.needClone(get, call.Pos, "get presta el elemento: ábrelo con valor, error := … o usa clone")
+		return bad
+	}
+	return lookupResult(get, get)
+}
+
+func openedGet(x ir.Expr) *ir.IterableCall {
+	if get, ok := x.(*ir.IterableCall); ok && get.Name == "get" {
+		return get
+	}
+	return nil
+}
+
+func lookupResult(get *ir.IterableCall, x ir.Expr) *ir.GetResult {
+	return &ir.GetResult{X: x, Get: get, Elem: get.Elem}
+}
+
+// openedMulti separa v, e := xs.get(i). El valor sigue prestado, así que no
+// pasa por un Result: se guarda como cualquier préstamo y el error va aparte.
+func (c *checker) openedMulti(s *syntax.MultiStmt, get *ir.IterableCall) ir.Stmt {
+	if s.Group || len(s.Patterns) == 0 && len(s.Names) != 2 {
+		c.errf(s.Pos, "abre Result en dos lugares: valor y error")
+		return nil
+	}
+	if c.editor != nil {
+		c.editor.expression(s.Value, ir.ResultOf(get.Elem))
+	}
+	found := c.declare(c.freshName("found"), s.Pos, ir.Bool, false)
+	found.Reassigned = true
+	get.Found = found
+	out := &ir.Sequence{Stmts: []ir.Stmt{&ir.Let{Var: found, Value: &ir.Const{T: ir.Bool, Text: "false"}}}}
+	names := s.Names
+	if len(s.Patterns) != 0 {
+		if len(s.Patterns) != 2 || len(s.Patterns[0].Elems) != 0 || len(s.Patterns[1].Elems) != 0 {
+			c.errf(s.Pos, "get abre un valor y un error; separa la tupla después de comprobar el error")
+			return nil
+		}
+		names = []syntax.Token{s.Patterns[0].Name, s.Patterns[1].Name}
+	}
+	var vars []*ir.Var
+	for i, x := range []ir.Expr{get, &ir.MissingError{Get: &ir.VarRef{Var: found}, Key: get.ByKey(), T: c.errorType}} {
+		n := names[i]
+		value := &syntax.Checked{Pos: s.Value.ExprPos(), X: x}
+		var stmt ir.Stmt
+		if s.Define || n.Text == "_" {
+			stmt = c.stmt(&syntax.DeclStmt{Pos: n.Pos, Name: n.Text, Value: value})
+		} else {
+			stmt = c.stmt(&syntax.AssignStmt{Pos: n.Pos, Target: &syntax.Ident{Pos: n.Pos, Name: n.Text}, Op: syntax.ASSIGN, Value: value})
+		}
+		if stmt == nil {
+			return nil
+		}
+		out.Stmts = append(out.Stmts, stmt)
+		if vi := c.lookup(n.Text); vi != nil && n.Text != "_" {
+			vars = append(vars, vi.v)
+		}
+	}
+	// Un elemento que ya es opcional puede valer nil sin que haya error.
+	if len(vars) == 2 && get.Elem.Kind() != ir.KOptional && vars[0].Type == get.T && vars[1].Type == ir.OptionalOf(c.errorType) {
+		c.linkPair(vars[0], vars[1])
+	}
 	return out
 }
 
@@ -559,6 +636,9 @@ func (c *checker) iterableHint(call *syntax.Call, sel *syntax.Selector, t ir.Typ
 		return ir.Invalid
 	}
 	method := builtinIterableExtensions[sel.Name]
+	if sel.Name == "get" && c.openGet == call {
+		return ir.OptionalOf(elem)
+	}
 	if sel.Name == "filter" && ir.CollectionElement(t) != nil && !ir.CollectionCopies(elem) {
 		return ir.Instantiate(ir.Filtered, []ir.Type{elem})
 	}

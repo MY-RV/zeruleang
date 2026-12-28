@@ -77,6 +77,10 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 	method.X = &syntax.Ident{Pos: sel.Pos, Name: bind.Name}
 	invoke := *call
 	invoke.Fun = &method
+	// Con ?. la ausencia ya es nil: el get de adentro la entrega igual.
+	opened := c.openGet
+	c.openGet = &invoke
+	defer func() { c.openGet = opened }()
 	if app != nil {
 		newApp := *app
 		newApp.X = &method
@@ -170,6 +174,9 @@ func (c *checker) optionalCallHint(call *syntax.Call, sel *syntax.Selector, expl
 				t = c.hintCall(fn, explicit, call.Args)
 			}
 		}
+	}
+	if r, ok := t.(*ir.Result); ok && sel.Name == "get" && (owner.Kind() == ir.KArray || ir.CollectionElement(owner) != nil) {
+		t = r.Elem
 	}
 	if t == nil || t == ir.Invalid {
 		return ir.Invalid

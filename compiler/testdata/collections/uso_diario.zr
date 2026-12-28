@@ -16,7 +16,7 @@ main() {
   edades.set("Ana", 32)
   stdo.line("{edades} {edades.len()}")
 
-  edad := edades.get("Ana")
+  edad, _ := edades.get("Ana")
   if edad != nil { stdo.line("Ana tiene {edad}") }
 
   err := edades.trySet("Ana", 40)

@@ -19,7 +19,8 @@ main() {
   if repetida != nil { stdo.line(repetida.errmsg()) }
   nombre := "Ana María"
   vista := nombre[0..3]
-  stdo.line("{agenda.edades.get(vista)} {buscar(agenda.edades, vista)} {agenda.edades.len()}")
+  anios, _ := agenda.edades.get(vista)
+  stdo.line("{anios} {buscar(agenda.edades, vista)} {agenda.edades.len()}")
   edad, err := agenda.edades.remove(vista)
   if err == nil { stdo.line(edad) }
   _, falta := agenda.edades.remove("Ana")
@@ -29,5 +30,6 @@ main() {
   anotar(otra)
   stdo.line("{agenda.edades} {agenda.edades == otra}")
   otra.clear()
-  stdo.line("{otra} {otra.len()} {otra.get(vista) == nil} {agenda.edades != otra}")
+  _, ausente := otra.get(vista)
+  stdo.line("{otra} {otra.len()} {ausente != nil} {agenda.edades != otra}")
 }

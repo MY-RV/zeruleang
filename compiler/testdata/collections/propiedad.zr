@@ -33,9 +33,12 @@ main() {
   original.set(Ficha { n: 1 }, Ficha { n: 2 })
   copia := clone original
   stdo.line(original.keys().contains(Ficha { n: 1 }))
-  stdo.line(original.get(Ficha { n: 1 }))
-  stdo.line(copia.get(Ficha { n: 11 }))
+  uno, _ := original.get(Ficha { n: 1 })
+  otro, _ := copia.get(Ficha { n: 11 })
+  stdo.line(uno)
+  stdo.line(otro)
   flujos := HashMap<i32, Yield<i32>>:new()
   flujos.set(1, Yield<i32>:new(() => { yield 8 }))
-  stdo.line(flujos.get(1) != nil)
+  flujo, _ := flujos.get(1)
+  stdo.line(flujo != nil)
 }

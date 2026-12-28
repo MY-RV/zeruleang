@@ -684,8 +684,14 @@ fn zr_main() {
     (original).set(Ficha { n: 1 }, Ficha { n: 2 });
     let copia: ::zrrt::collections::HashMap<Ficha, Ficha> = original.clone();
     println!("{}", { let __zr_tmp_8 = &original; let mut __zr_tmp_6 = __zr_tmp_8.keys(); let __zr_tmp_9 = &(Ficha { n: 1 }); let mut __zr_tmp_10 = false; while let Some(__zr_tmp_7) = ::std::iter::Iterator::next(&mut __zr_tmp_6) { if (__zr_tmp_7 == __zr_tmp_9) { __zr_tmp_10 = true; break; } } __zr_tmp_10 });
-    println!("{}", { let mut __zr_out_12 = String::new(); crate::ZrPrint::render(&((original).get::<Ficha>(&(Ficha { n: 1 }))), &mut __zr_out_12, false); __zr_out_12 });
-    println!("{}", { let mut __zr_out_13 = String::new(); crate::ZrPrint::render(&((copia).get::<Ficha>(&(Ficha { n: 11 }))), &mut __zr_out_13, false); __zr_out_13 });
+    let mut __zr_found_7: bool = false;
+    let uno = (original).get::<Ficha>(&(Ficha { n: 1 })).inspect(|_| __zr_found_7 = true);
+    let _: Option<ZrError> = (if __zr_found_7 { None } else { Some(ZrError::from(String::from("la clave no está"))) });
+    let mut __zr_found_8: bool = false;
+    let otro = (copia).get::<Ficha>(&(Ficha { n: 11 })).inspect(|_| __zr_found_8 = true);
+    let _: Option<ZrError> = (if __zr_found_8 { None } else { Some(ZrError::from(String::from("la clave no está"))) });
+    println!("{}", { let mut __zr_out_12 = String::new(); crate::ZrPrint::render(&(uno), &mut __zr_out_12, false); __zr_out_12 });
+    println!("{}", { let mut __zr_out_13 = String::new(); crate::ZrPrint::render(&(otro), &mut __zr_out_13, false); __zr_out_13 });
     let mut flujos: ::zrrt::collections::HashMap<i32, crate::zr_rt::Yield<'static, i32>> = ::zrrt::collections::HashMap::<i32, crate::zr_rt::Yield<'static, i32>>::new();
     (flujos).set(1, {
         crate::zr_rt::Yield::new(move |__zr_yield_14| async move {
@@ -694,7 +700,10 @@ fn zr_main() {
             }
         })
     });
-    println!("{}", ((flujos).get::<i32>(&(1))).is_some());
+    let mut __zr_found_11: bool = false;
+    let flujo = (flujos).get::<i32>(&(1)).inspect(|_| __zr_found_11 = true);
+    let _: Option<ZrError> = (if __zr_found_11 { None } else { Some(ZrError::from(String::from("la clave no está"))) });
+    println!("{}", (flujo).is_some());
 }
 impl crate::ZrPrint for Ficha {
     fn render(&self, out: &mut ::std::string::String, nested: bool) {

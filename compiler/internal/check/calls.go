@@ -303,7 +303,8 @@ func (c *checker) callFunction(e *syntax.Call, fn *ir.Func, recv ir.Expr, explic
 		return bad
 	}
 	if ir.IsCollection(fn.Owner) && !fn.Extension && fn.Name == "get" {
-		return &ir.IterableCall{Name: "get", X: recv, Arg: out.Args[0], Elem: fn.Owner.(*ir.Struct).Args[1], T: fn.Ret}
+		elem := fn.Owner.(*ir.Struct).Args[1]
+		return c.finishGet(e, &ir.IterableCall{Name: "get", X: recv, Arg: out.Args[0], Elem: elem, T: ir.OptionalOf(elem)})
 	}
 	return c.finishCall(e, out)
 }

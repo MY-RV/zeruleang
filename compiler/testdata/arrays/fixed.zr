@@ -32,7 +32,9 @@ main() {
 
   etiquetas: text[4] = copia.map((n) => "v{n}")
   stdo.line("map {etiquetas[0]} {etiquetas.len()}")
-  stdo.line("buscar {copia.get(1)} {copia.get(4) == nil} {copia.contains(10)} {copia.contains(5)}")
+  segundo, _ := copia.get(1)
+  quinto, _ := copia.get(4)
+  stdo.line("buscar {segundo} {quinto == nil} {copia.contains(10)} {copia.contains(5)}")
   vuelta, fallo := lista as i32[5]
   if fallo != nil { stdo.line(fallo.errmsg()) } else { stdo.line("as {vuelta[4]}") }
 

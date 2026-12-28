@@ -53,6 +53,7 @@ type checker struct {
 	file          *syntax.File
 	editor        *editorFile
 	cloning       syntax.Expr
+	openGet       syntax.Expr // get que se abre en valor y error
 	methodReturns map[*ir.Func][]returnedBorrow
 	exprPositions map[ir.Expr]syntax.Pos
 	sourcePrelude *sourcePrelude

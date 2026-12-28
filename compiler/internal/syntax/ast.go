@@ -414,6 +414,14 @@ type Index struct {
 	X, At Expr
 }
 
+// Checked lleva una expresión que el revisor ya resolvió.
+type Checked struct {
+	Pos Pos
+	X   any
+}
+
+func (e *Checked) ExprPos() Pos { return e.Pos }
+
 type Paren struct {
 	Pos Pos
 	X   Expr

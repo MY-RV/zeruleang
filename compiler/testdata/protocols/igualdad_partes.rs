@@ -213,7 +213,10 @@ fn zr_main() {
     println!("{}", (&(vec![Color::Rojo]) == &(vec![Color::Rojo])));
     let mut m: ::zrrt::collections::HashMap<String, P> = ::zrrt::collections::HashMap::<String, P>::new();
     (m).set(String::from("a"), p.clone());
-    println!("{} {}", (match ((m).get::<str>("a"), Some(&p)) { (Some(__zr_tmp_26), Some(__zr_tmp_27)) => __zr_tmp_26 == __zr_tmp_27, (None, None) => true, _ => false }), (&(&p.nombre)[..] == &(((ts)[(0) as usize]).as_str())[..]));
+    let mut __zr_found_10: bool = false;
+    let guardado = (m).get::<str>("a").inspect(|_| __zr_found_10 = true);
+    let _: Option<ZrError> = (if __zr_found_10 { None } else { Some(ZrError::from(String::from("la clave no está"))) });
+    println!("{} {}", (match (guardado, Some(&p)) { (Some(__zr_tmp_26), Some(__zr_tmp_27)) => __zr_tmp_26 == __zr_tmp_27, (None, None) => true, _ => false }), (&(&p.nombre)[..] == &(((ts)[(0) as usize]).as_str())[..]));
     if (&(a) == &(b)) && (&p == &q) {
         println!("sí");
     }

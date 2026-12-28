@@ -13,7 +13,7 @@ main() {
   m.set(k, "dato") // ERROR: k se entrega aquí
   stdo.line(k)
   for par in m { m.clear() } // ERROR: préstamo activo
-  valor := m.get("llave")
+  valor, _ := m.get("llave")
   m.set("otra", "nuevo") // ERROR: vista prestada activa
   stdo.line(valor)
   m.trySet("a", "b") // WARNING: se ignora un Result

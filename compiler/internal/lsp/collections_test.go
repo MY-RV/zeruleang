@@ -14,7 +14,7 @@ tiene<K: Hashable>(m: Mapa<K, i32>, k: K): bool => m.contains(k)
 main() {
   grupos := Mapa<text, i32[]>:new()
   grupos.getOrSet("rojo", []).push(1)
-  lista := grupos.get("rojo")
+  lista, _ := grupos.get("rojo")
   grupos.keys().map((k) => k.len())
   grupos.filter((p) => p.0 == "rojo").len()
   for (k, v) in grupos { stdo.line("{k} {v}") }
@@ -25,15 +25,15 @@ main() {
 	c := newConversation(t)
 	c.open(path, src)
 	hovers := map[int]string{
-		c.at("hover", path, src, "Mapa<text", 0):  "zr:collections",
-		c.at("hover", path, src, "Hashable", 0):   "clave",
-		c.at("hover", path, src, "new()", 0):      "HashMap<text, i32[]>:new()",
-		c.at("hover", path, src, "getOrSet", 0):   "&getOrSet(k: *text, v: *i32[]): &i32[]",
-		c.at("hover", path, src, "get(", 0):       "get(k: text): i32[]?",
-		c.at("hover", path, src, "lista :=", 0):   "lista: i32[]?",
-		c.at("hover", path, src, "k, v", 0):       "k: utf8",
-		c.at("hover", path, src, "add(2)", 0):     "&add(x: *i32)",
-		c.at("hover", path, src, "s.contains", 2): "contains(x: i32)",
+		c.at("hover", path, src, "Mapa<text", 0):   "zr:collections",
+		c.at("hover", path, src, "Hashable", 0):    "clave",
+		c.at("hover", path, src, "new()", 0):       "HashMap<text, i32[]>:new()",
+		c.at("hover", path, src, "getOrSet", 0):    "&getOrSet(k: *text, v: *i32[]): &i32[]",
+		c.at("hover", path, src, "get(", 0):        "get(k: text): Result<i32[]>",
+		c.at("hover", path, src, "lista, _ :=", 0): "lista: i32[]?",
+		c.at("hover", path, src, "k, v", 0):        "k: utf8",
+		c.at("hover", path, src, "add(2)", 0):      "&add(x: *i32)",
+		c.at("hover", path, src, "s.contains", 2):  "contains(x: i32)",
 	}
 	def := c.at("definition", path, src, "getOrSet", 0)
 	tests := map[int][]string{

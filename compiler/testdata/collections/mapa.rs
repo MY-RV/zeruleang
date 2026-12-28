@@ -313,7 +313,10 @@ fn zr_main() {
     }
     let nombre: String = String::from("Ana María");
     let vista = crate::__zr_text::slice8(&nombre, (0) as usize, Some((3) as usize));
-    println!("{} {} {}", ((agenda.edades).get::<str>(vista).copied()).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), __zr_concrete_6(&agenda.edades, vista), (agenda.edades).len());
+    let mut __zr_found_6: bool = false;
+    let anios: Option<i32> = (agenda.edades).get::<str>(vista).inspect(|_| __zr_found_6 = true).copied();
+    let _: Option<ZrError> = (if __zr_found_6 { None } else { Some(ZrError::from(String::from("la clave no está"))) });
+    println!("{} {} {}", (anios).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), __zr_concrete_7(&agenda.edades, vista), (agenda.edades).len());
     let (edad, err) = (match (agenda.edades).remove::<str>(vista).map_err(|msg| ZrError::from(String::from(msg))) { ::std::result::Result::Ok(__zr_value_5) => (Some(__zr_value_5), None), ::std::result::Result::Err(__zr_error_6) => (None, Some(__zr_error_6)) });
     if !(err).is_some() {
         println!("{}", (edad).unwrap());
@@ -327,9 +330,12 @@ fn zr_main() {
     anotar(&mut otra);
     println!("{} {}", { let mut __zr_out_9 = String::new(); crate::ZrPrint::render(&(agenda.edades), &mut __zr_out_9, false); __zr_out_9 }, (&agenda.edades == &otra));
     (otra).clear();
-    println!("{} {} {} {}", { let mut __zr_out_10 = String::new(); crate::ZrPrint::render(&(otra), &mut __zr_out_10, false); __zr_out_10 }, (otra).len(), !((otra).get::<str>(vista).copied()).is_some(), (&agenda.edades != &otra));
+    let mut __zr_found_10: bool = false;
+    let _: Option<i32> = (otra).get::<str>(vista).inspect(|_| __zr_found_10 = true).copied();
+    let ausente: Option<ZrError> = (if __zr_found_10 { None } else { Some(ZrError::from(String::from("la clave no está"))) });
+    println!("{} {} {} {}", { let mut __zr_out_10 = String::new(); crate::ZrPrint::render(&(otra), &mut __zr_out_10, false); __zr_out_10 }, (otra).len(), (ausente).is_some(), (&agenda.edades != &otra));
 }
 
-pub(crate) fn __zr_concrete_6(m: &::zrrt::collections::HashMap<String, i32>, k: &str) -> bool {
+pub(crate) fn __zr_concrete_7(m: &::zrrt::collections::HashMap<String, i32>, k: &str) -> bool {
     return (m).contains::<str>(k);
 }

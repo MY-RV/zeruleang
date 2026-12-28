@@ -147,7 +147,7 @@ type iterableBuiltin struct {
 
 var builtinIterableExtensions = map[string]iterableBuiltin{
 	"get": {
-		result: func(_, elem, _ ir.Type) ir.Type { return ir.OptionalOf(elem) },
+		result: func(_, elem, _ ir.Type) ir.Type { return ir.ResultOf(elem) },
 		arity:  1,
 	},
 	"contains": {
