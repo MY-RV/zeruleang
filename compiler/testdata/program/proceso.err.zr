@@ -1,0 +1,6 @@
+main() {
+  stdp.exit("a") // ERROR: esperaba i32
+  stdp.pid() // ERROR: stdp tiene args, env y exit
+  stdp.args(1) // ERROR: no recibe argumentos
+  stdp.env() // ERROR: pide un argumento
+}

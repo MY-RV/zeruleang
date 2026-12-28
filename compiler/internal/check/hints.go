@@ -145,6 +145,9 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		if sel, ok := e.Fun.(*syntax.Selector); ok && !sel.Associated && c.languageName(sel.X) == "stdi" && sel.Name == "line" {
 			return ir.OptionalOf(ir.String)
 		}
+		if sel, ok := e.Fun.(*syntax.Selector); ok && !sel.Associated && c.languageName(sel.X) == "stdp" {
+			return (&ir.ProcessCall{Name: sel.Name}).Type()
+		}
 		if t := c.yieldCallHint(e); t != nil {
 			return t
 		}

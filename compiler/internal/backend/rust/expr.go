@@ -134,6 +134,14 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.interfaceValue(x, c)
 	case *ir.IteratorValue:
 		return e.iteratorValue(x, c)
+	case *ir.ProcessCall:
+		switch x.Name {
+		case "args":
+			return e.valueAdapt("crate::"+e.runtime+"::process_args()", x.Type(), c)
+		case "env":
+			return e.valueAdapt("crate::"+e.runtime+"::process_env("+e.expr(x.Arg, asStr)+")", x.Type(), c)
+		}
+		return "::std::process::exit(" + e.expr(x.Arg, natural) + ")"
 	case *ir.Raise:
 		if ir.IsError(x.X.Type()) {
 			return "crate::" + e.runtime + "::raise(" + e.expr(x.X, owned) + ")"

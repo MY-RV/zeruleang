@@ -1,0 +1,1 @@
+main(): text { return "" } // ERROR: solo puede devolver un i32

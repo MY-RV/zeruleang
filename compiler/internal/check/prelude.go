@@ -9,7 +9,7 @@ import (
 )
 
 // Nombres del preludio: no se pueden declarar.
-var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Thread": true, "Result": true, "Error": true, "stdo": true, "stde": true, "stdi": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Hashable": true, "Textable": true, "Integer": true, "Box": true}
+var prelude = map[string]bool{"UTF": true, "Text": true, "Array": true, "Yield": true, "Async": true, "Thread": true, "Result": true, "Error": true, "stdo": true, "stde": true, "stdi": true, "stdp": true, "error": true, "Iterator": true, "Iterable": true, "Ordered": true, "Equatable": true, "Hashable": true, "Textable": true, "Integer": true, "Box": true}
 
 // sourcePrelude comparte declaraciones y registra si el programa las usa.
 type sourcePrelude struct {
@@ -102,7 +102,14 @@ func (c *checker) unknownType(pos syntax.Pos, name string) {
 
 func (c *checker) inputCall(call *syntax.Call) (ir.Expr, bool) {
 	sel, ok := call.Fun.(*syntax.Selector)
-	if !ok || sel.Associated || c.languageName(sel.X) != "stdi" {
+	if !ok || sel.Associated {
+		return nil, false
+	}
+	switch c.languageName(sel.X) {
+	case "stdp":
+		return c.processCall(call, sel), true
+	case "stdi":
+	default:
 		return nil, false
 	}
 	if sel.Name != "line" {
@@ -114,4 +121,33 @@ func (c *checker) inputCall(call *syntax.Call) (ir.Expr, bool) {
 		return bad, true
 	}
 	return &ir.ReadLine{}, true
+}
+
+func (c *checker) processCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
+	var want ir.Type
+	switch sel.Name {
+	case "args":
+		if len(call.Args) != 0 {
+			c.errf(call.Pos, "stdp.args() no recibe argumentos")
+			return bad
+		}
+		return &ir.ProcessCall{Name: sel.Name}
+	case "env":
+		want = ir.String
+	case "exit":
+		want = ir.I32
+	default:
+		c.errf(sel.Pos, "stdp tiene args, env y exit, no %s", sel.Name)
+		return bad
+	}
+	if len(call.Args) != 1 {
+		c.errf(call.Pos, "stdp.%s pide un argumento", sel.Name)
+		return bad
+	}
+	x := c.expr(call.Args[0], want)
+	c.assignable(x, want, call.Args[0].ExprPos())
+	if sel.Name == "exit" {
+		c.st.dead = true
+	}
+	return &ir.ProcessCall{Name: sel.Name, Arg: x}
 }

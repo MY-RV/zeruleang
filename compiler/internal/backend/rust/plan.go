@@ -23,6 +23,7 @@ type plan struct {
 	usesDefer          bool
 	usesDelayed        bool
 	usesResult         bool
+	usesProcess        bool
 	usesChecked        bool
 	usesShifts         bool
 	usesGenericBits    bool

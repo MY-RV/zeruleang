@@ -372,8 +372,8 @@ func (p *programCheck) checkEntry() {
 	}
 	if main := entry.funcs["main"]; main == nil || main.Module != entry.module {
 		entry.errf(syntax.Pos{Line: 1, Col: 1}, "falta main(): el programa arranca ahí")
-	} else if d := p.funcDecls[main]; len(d.Params) > 0 || d.Ret != nil || len(d.TypeParams) > 0 {
-		entry.errf(d.Pos, "main() no recibe parámetros ni tipos ni devuelve nada")
+	} else if d := p.funcDecls[main]; len(d.Params) > 0 || d.Ret != nil && main.Ret != ir.I32 || len(d.TypeParams) > 0 {
+		entry.errf(d.Pos, "main() no recibe parámetros ni tipos, y solo puede devolver un i32, el código de salida; los argumentos se leen con stdp.args()")
 	} else if main.UnsafeLevel != ir.UnsafeNone {
 		entry.errf(p.funcDecls[main].Pos, "main() no se marca unsafe: el programa arranca ahí")
 	}

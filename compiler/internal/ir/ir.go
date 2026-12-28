@@ -232,6 +232,22 @@ type ReadLine struct{}
 
 func (*ReadLine) Type() Type { return OptionalOf(String) }
 
+// ProcessCall lee los argumentos o el entorno del proceso, o lo termina.
+type ProcessCall struct {
+	Name string // args, env, exit
+	Arg  Expr
+}
+
+func (e *ProcessCall) Type() Type {
+	switch e.Name {
+	case "args":
+		return ArrayOf(String)
+	case "env":
+		return OptionalOf(String)
+	}
+	return Never
+}
+
 type ErrorValue struct {
 	Msg Expr
 	T   *Interface

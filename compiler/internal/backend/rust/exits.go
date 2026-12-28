@@ -472,6 +472,9 @@ func (e *emitter) runtimeSupport() {
 		e.ind--
 		e.line("}")
 	}
+	if e.usesProcess {
+		e.runtimeLines(processRuntime)
+	}
 	if e.usesStdi {
 		e.line("pub(super) fn read_line() -> Option<::std::string::String> {")
 		e.ind++
@@ -730,3 +733,12 @@ func rescueBinding(name string) string {
 	}
 	return "mut " + ident(name)
 }
+
+// Un argumento o una variable que no es UTF-8 no se repara a escondidas.
+const processRuntime = `pub(super) fn process_args() -> ::std::vec::Vec<::std::string::String> {
+    ::std::env::args_os().skip(1).map(|arg| arg.into_string().unwrap_or_else(|_| panic!("un argumento no es texto UTF-8 válido"))).collect()
+}
+pub(super) fn process_env(name: &str) -> ::std::option::Option<::std::string::String> {
+    ::std::env::var_os(name).map(|value| value.into_string().unwrap_or_else(|_| panic!("la variable {} no es texto UTF-8 válido", name)))
+}
+`

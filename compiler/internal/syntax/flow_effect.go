@@ -60,3 +60,17 @@ func effectBody(b *Block) {
 		b.Stmts[0] = &ExprStmt{Pos: r.Pos, X: r.Value, Discard: true}
 	}
 }
+
+// EndsProcess reconoce stdp.exit(n), que no vuelve a quien lo llama.
+func EndsProcess(e Expr) bool {
+	call, ok := e.(*Call)
+	if !ok {
+		return false
+	}
+	sel, ok := call.Fun.(*Selector)
+	if !ok || sel.Associated || sel.Name != "exit" {
+		return false
+	}
+	owner, ok := sel.X.(*Ident)
+	return ok && owner.Name == "stdp"
+}

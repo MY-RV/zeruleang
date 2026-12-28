@@ -342,7 +342,22 @@ func (e *emitter) emitFunction(f *ir.Func, checked string) {
 	e.receiver = f.Receiver
 	defer func() { e.receiver = nil }()
 	if f.Name == "main" && f.Owner == nil && f.Module == e.root && e.usesRuntime {
-		if e.usesTasks {
+		if f.Ret == ir.I32 {
+			// El código sale después de cerrar las tareas y el runtime.
+			call, run := "zr_main()", "zr_rt::run(|| "
+			end := ")"
+			if ir.FuncWaits(f) {
+				call += ".await"
+			}
+			if e.usesTasks {
+				run, end = "zr_rt::run_tasks(async { ", " })"
+			}
+			e.line("fn main() {")
+			e.line("    static CODE: ::std::sync::atomic::AtomicI32 = ::std::sync::atomic::AtomicI32::new(0);")
+			e.line("    %sCODE.store(%s, ::std::sync::atomic::Ordering::Relaxed)%s;", run, call, end)
+			e.line("    ::std::process::exit(CODE.load(::std::sync::atomic::Ordering::Relaxed));")
+			e.line("}")
+		} else if e.usesTasks {
 			call := "zr_main();"
 			if ir.FuncWaits(f) {
 				call = "zr_main().await;"

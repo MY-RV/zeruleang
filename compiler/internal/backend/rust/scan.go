@@ -141,6 +141,9 @@ func (e *scanState) scanFunc(f *ir.Func) {
 		e.scanVariable(param)
 	}
 	e.clones = nil
+	if f.Name == "main" && f.Owner == nil && f.Ret == ir.I32 {
+		e.usesRuntime = true
+	}
 	e.scanning = f
 	e.scanStmt(f.Body)
 	e.scanning = nil
@@ -427,6 +430,10 @@ func (e *scanState) scanExpr(x ir.Expr) {
 		e.scanExpr(x.X)
 	case *ir.ReadLine:
 		e.usesStdi, e.usesRuntime, e.usesRaise = true, true, true
+	case *ir.ProcessCall:
+		e.usesProcess = e.usesProcess || x.Name != "exit"
+		e.usesRuntime = e.usesRuntime || x.Name != "exit"
+		e.scanExpr(x.Arg)
 	case *ir.EnumData:
 		e.scanExpr(x.X)
 	case *ir.Switch:

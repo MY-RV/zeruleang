@@ -742,7 +742,7 @@ func syntaxFalls(s syntax.Stmt) bool {
 		return false
 	case *syntax.ExprStmt:
 		_, raise := s.X.(*syntax.RaiseExpr)
-		return !raise
+		return !raise && !syntax.EndsProcess(s.X)
 	case *syntax.Block:
 		falls := true
 		for _, st := range s.Stmts {
