@@ -231,9 +231,9 @@ fn zr_main() {
     }
     println!("{} {}", menor, if menor > 1 { 127i8 } else { 0i8 });
     let precio: f64 = 3.14159;
-    println!("{} {} {} {} {}", format!("{:.*}", (2u32) as usize, precio), format!("{:.*}", (0u32) as usize, precio), format!("{:.*}", (3u32) as usize, 2.0), format!("{:.*}", (1u32) as usize, -1.005), format!("{:.*}", (2u32) as usize, 1.5f32));
-    let s: String = format!("{}{}", ("$").to_string(), (&format!("{:.*}", (1u32) as usize, precio)).to_string());
-    println!("{} {}", s, (&format!("{:.*}", (1u32) as usize, precio)).len());
+    println!("{} {} {} {} {}", { let __zr_tmp_0 = precio; let __zr_tmp_1 = (2u32) as usize; format!("{:.*}", __zr_tmp_1, __zr_tmp_0) }, { let __zr_tmp_2 = precio; let __zr_tmp_3 = (0u32) as usize; format!("{:.*}", __zr_tmp_3, __zr_tmp_2) }, { let __zr_tmp_4 = 2.0; let __zr_tmp_5 = (3u32) as usize; format!("{:.*}", __zr_tmp_5, __zr_tmp_4) }, { let __zr_tmp_6 = -1.005; let __zr_tmp_7 = (1u32) as usize; format!("{:.*}", __zr_tmp_7, __zr_tmp_6) }, { let __zr_tmp_8 = 1.5f32; let __zr_tmp_9 = (2u32) as usize; format!("{:.*}", __zr_tmp_9, __zr_tmp_8) });
+    let s: String = format!("{}{}", ("$").to_string(), (&{ let __zr_tmp_10 = precio; let __zr_tmp_11 = (1u32) as usize; format!("{:.*}", __zr_tmp_11, __zr_tmp_10) }).to_string());
+    println!("{} {}", s, (&{ let __zr_tmp_12 = precio; let __zr_tmp_13 = (1u32) as usize; format!("{:.*}", __zr_tmp_13, __zr_tmp_12) }).len());
     if !(menor > 3) {
         println!("listo");
     }

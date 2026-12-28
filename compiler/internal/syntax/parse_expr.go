@@ -282,7 +282,9 @@ func (ps *parser) postfix(x Expr) Expr {
 			}
 			called := ps.peek(2) == LPAREN || ps.peek(2) == LSS
 			mathValue := !ps.ternaryMiddle && !ps.noStructLit && ps.mathNamespaces[name]
-			if !ok || ps.peek(1) != IDENT || (!called && !mathValue) || (ps.ternaryMiddle && !ps.structNames[root] && !ps.structNames[name]) {
+			// from es palabra de los imports, pero también un nombre: Tipo:from(…).
+			named := ps.peek(1) == IDENT || ps.peek(1) == FROM && ps.peek(2) == LPAREN
+			if !ok || !named || (!called && !mathValue) || (ps.ternaryMiddle && !ps.structNames[root] && !ps.structNames[name]) {
 				return x
 			}
 			if app, yes := x.(*TypeApply); yes {
@@ -291,7 +293,7 @@ func (ps *parser) postfix(x Expr) Expr {
 				x = &Ident{Pos: base.ExprPos(), Name: name}
 			}
 			ps.next()
-			x = &Selector{Pos: t.Pos, X: x, Name: ps.expect(IDENT).Text, Associated: true}
+			x = &Selector{Pos: t.Pos, X: x, Name: ps.next().Text, Associated: true}
 		default:
 			return x
 		}
@@ -614,6 +616,9 @@ func (ps *parser) intLit() *IntLit {
 
 func (ps *parser) methodName() (string, bool) {
 	if ps.at(LOCK) {
+		return ps.next().Text, false
+	}
+	if ps.at(FROM) && ps.peek(1) == LPAREN {
 		return ps.next().Text, false
 	}
 	if !ps.at(LBRACK) {

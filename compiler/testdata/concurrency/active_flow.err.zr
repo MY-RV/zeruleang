@@ -2,7 +2,7 @@ import { Ref, Lock } from "zr:sync"
 import { Time } from "zr:time"
 import { mem } from "zr:memory"
 
-esperar() { Thread:sleep(Time:asMs(1)) }
+esperar() { Thread:sleep(Time:asMillis(1)) }
 pasos(r: Ref<i32>): Yield<i32> {
   a, e := Lock:keys(r.read).lock()
   if e == nil {

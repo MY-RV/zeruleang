@@ -96,6 +96,8 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		return e.taskJoin(x, c)
 	case *ir.AtomicCall:
 		return e.atomicCall(x, c)
+	case *ir.DateCall:
+		return e.dateCall(x, c)
 	case *ir.TimeCall:
 		return e.timeCall(x, c)
 	case *ir.TaskSleep:

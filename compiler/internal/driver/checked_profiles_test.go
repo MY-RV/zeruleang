@@ -39,12 +39,12 @@ func TestCheckedProfiles(t *testing.T) {
 		{"remainZero", "i32", "z := 0; return 1 % z", zero, ""},
 		{"divideAssign", "i32", "z := 0; n := 1; n /= z; return n", zero, ""},
 		{"remainAssign", "i32", "z := 0; n := 1; n %= z; return n", zero, ""},
-		{"duration", "i128", "n := Time:asNs(" + maxTime + "); return (n + Time:asNs(1)).ns()", overflow, minTime},
-		{"scale", "i128", "n := " + maxTime + "; return Time:asUs(n).ns()", overflow, "-1000"},
-		{"factor", "i128", "n := Time:asNs(" + maxTime + "); return (n * 2).ns()", overflow, "-2"},
-		{"wide", "i128", "n := 170141183460469231731687303715884105728u128; return Time:asNs(n).ns()", overflow, minTime},
-		{"instant", "bool", "i := Instant:now() + Time:asNs(1); return i + Time:asNs(" + maxTime + ") < i", overflow, "true"},
-		{"calendar", "bool", "d := DateTime:now(); return d + Time:asNs(" + maxTime + ") < d", overflow, "true"},
+		{"duration", "i128", "n := Time:asNanos(" + maxTime + "); return (n + Time:asNanos(1)).totalNanos()", overflow, minTime},
+		{"scale", "i128", "n := " + maxTime + "; return Time:asMicros(n).totalNanos()", overflow, "-1000"},
+		{"factor", "i128", "n := Time:asNanos(" + maxTime + "); return (n * 2).totalNanos()", overflow, "-2"},
+		{"wide", "i128", "n := 170141183460469231731687303715884105728u128; return Time:asNanos(n).totalNanos()", overflow, minTime},
+		{"instant", "bool", "i := Instant:now() + Time:asNanos(1); return i + Time:asNanos(" + maxTime + ") < i", overflow, "true"},
+		{"calendar", "bool", "d := DateTime:now(); return d + Time:asNanos(" + maxTime + ") < d", overflow, "true"},
 	}
 	var source, main strings.Builder
 	source.WriteString(`import { Time, Instant, DateTime } from "zr:time"

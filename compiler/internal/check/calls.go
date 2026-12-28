@@ -226,7 +226,7 @@ func (c *checker) callMethod(e *syntax.Call, f *syntax.Selector, explicit []*syn
 			} else if !c.conditionalMethodError(owner, name, f.Pos) {
 				field := c.invocableField(owner, name)
 				if field == nil {
-					c.errf(f.Pos, "%s no tiene el método %s%s", owner.String(), f.Name, handleHint(owner))
+					c.errf(f.Pos, "%s no tiene el método %s%s", owner.String(), f.Name, handleHint(owner)+timeHint(owner, f.Name))
 					return c.unresolvedCall(e)
 				}
 				if mustLockArg(owner.(*ir.Struct)) != nil && !c.hasCustomLock(recv) {

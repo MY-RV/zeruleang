@@ -53,7 +53,7 @@ main() {
   _, e4 := s.v.wait({ timeout: Time:asDays(1), cancel: c })
   stdo.line(e4)
   activo := CancelToken:new()
-  _, plazo := carrera.wait({ timeout: Time:asNs(0), cancel: activo })
+  _, plazo := carrera.wait({ timeout: Time:asNanos(0), cancel: activo })
   stdo.line("{plazo} {activo.cancelled()}")
   abrir(puerta)
   datos, eh := hilo.wait()
@@ -71,7 +71,7 @@ main() {
   stdo.line(repetido)
   r, er := s.v.wait()
   if er != nil { raise er }
-  z, ez := s.v.wait({ timeout: Time:asNs(0), cancel: c })
+  z, ez := s.v.wait({ timeout: Time:asNanos(0), cancel: c })
   if ez != nil { raise ez }
   stdo.line("{r == z} {z.v} {c.cancelled()}")
 }

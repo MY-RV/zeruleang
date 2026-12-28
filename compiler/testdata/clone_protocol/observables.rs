@@ -192,7 +192,6 @@ fn zr_main() {
     let xs: Vec<Marca> = vec![Marca { n: 1 }, Marca { n: 2 }];
     let mut __zr_found_6: bool = false;
     let segunda = (&(xs)).get(1usize).inspect(|_| __zr_found_6 = true);
-    let _: Option<ZrError> = (if __zr_found_6 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("{}", { let mut __zr_out_5 = String::new(); crate::ZrPrint::render(&(segunda), &mut __zr_out_5, false); __zr_out_5 });
     println!("{}", { let mut __zr_out_6 = String::new(); crate::ZrPrint::render(&({ let __zr_tmp_9 = &(xs); let mut __zr_tmp_7 = __zr_tmp_9.iter(); let __zr_tmp_10 = &(::std::boxed::Box::new(|x: &Marca| x.n)); let mut __zr_tmp_11 = ::std::vec::Vec::new(); while let Some(__zr_tmp_8) = ::std::iter::Iterator::next(&mut __zr_tmp_7) { __zr_tmp_11.push((__zr_tmp_10)(__zr_tmp_8)); } __zr_tmp_11 }), &mut __zr_out_6, false); __zr_out_6 });
     println!("{}", { let __zr_tmp_15 = &(xs); let mut __zr_tmp_13 = __zr_tmp_15.iter(); let __zr_tmp_16 = &(Marca { n: 2 }); let mut __zr_tmp_17 = false; while let Some(__zr_tmp_14) = ::std::iter::Iterator::next(&mut __zr_tmp_13) { if { let __zr_tmp_19 = &__zr_tmp_14; let __zr_tmp_20 = &__zr_tmp_16; __zr_tmp_19.__zr_eq(__zr_tmp_20) } { __zr_tmp_17 = true; break; } } __zr_tmp_17 });

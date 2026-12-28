@@ -166,7 +166,6 @@ fn zr_main() {
     println!("{} {}", { let mut __zr_out_0 = String::new(); crate::ZrPrint::render(&(edades), &mut __zr_out_0, false); __zr_out_0 }, (edades).len());
     let mut __zr_found_14: bool = false;
     let edad: Option<i32> = (edades).get::<str>("Ana").inspect(|_| __zr_found_14 = true).copied();
-    let _: Option<ZrError> = (if __zr_found_14 { None } else { Some(ZrError::from(String::from("la clave no está"))) });
     if (edad).is_some() {
         println!("Ana tiene {}", (edad).unwrap());
     }

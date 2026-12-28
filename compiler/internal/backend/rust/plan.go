@@ -48,6 +48,7 @@ type plan struct {
 	usesTime           bool
 	usesMonotonic      bool
 	usesCalendar       bool
+	usesDates          bool
 	usesWideTimeInt    bool
 	usesThreadSleep    bool
 	usesAsyncSleep     bool

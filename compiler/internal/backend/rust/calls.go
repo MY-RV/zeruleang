@@ -111,6 +111,10 @@ func (e *emitter) argument(x ir.Expr, p *ir.Var) string {
 		if ref, ok := x.(*ir.VarRef); ok && ref.Var.IsView && ir.IsText(x.Type()) {
 			return "&(" + e.copyExpr(x) + ")"
 		}
+		if some, ok := x.(*ir.Unwrap); ok && p.Mode == "" && !ir.IsCopy(x.Type()) && !ir.OptionalReadLoan(some.X) && !ir.OptionalMutableLoan(some.X) {
+			// Prestar el contenido no saca el valor del opcional.
+			return "(" + e.expr(some.X, natural) + ").as_ref().unwrap()"
+		}
 		prefix := "&"
 		if p.Mode == "&" {
 			prefix = "&mut "

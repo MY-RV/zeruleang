@@ -110,10 +110,8 @@ fn zr_main() {
     println!("map {} {}", ((etiquetas)[(0) as usize]).as_str(), ((etiquetas).len()));
     let mut __zr_found_8: bool = false;
     let segundo: Option<i32> = (&(copia)).get(1usize).inspect(|_| __zr_found_8 = true).copied();
-    let _: Option<ZrError> = (if __zr_found_8 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     let mut __zr_found_9: bool = false;
     let quinto: Option<i32> = (&(copia)).get(4usize).inspect(|_| __zr_found_9 = true).copied();
-    let _: Option<ZrError> = (if __zr_found_9 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("buscar {} {} {} {}", (segundo).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), !(quinto).is_some(), { let __zr_tmp_23 = &(copia); let mut __zr_tmp_21 = __zr_tmp_23.iter().copied(); let __zr_tmp_24 = 10; let mut __zr_tmp_25 = false; while let Some(__zr_tmp_22) = ::std::iter::Iterator::next(&mut __zr_tmp_21) { if __zr_tmp_22 == __zr_tmp_24 { __zr_tmp_25 = true; break; } } __zr_tmp_25 }, { let __zr_tmp_29 = &(copia); let mut __zr_tmp_27 = __zr_tmp_29.iter().copied(); let __zr_tmp_30 = 5; let mut __zr_tmp_31 = false; while let Some(__zr_tmp_28) = ::std::iter::Iterator::next(&mut __zr_tmp_27) { if __zr_tmp_28 == __zr_tmp_30 { __zr_tmp_31 = true; break; } } __zr_tmp_31 });
     let (vuelta, fallo) = (match { let __zr_tmp_33 = &(&(lista))[..]; <&[i32; 5] as ::std::convert::TryFrom<&[i32]>>::try_from(__zr_tmp_33).copied().map_err(|_| ZrError::from(format!("largo de arreglo incorrecto: se esperaba {}, llegó {}", 5, __zr_tmp_33.len()))) } { ::std::result::Result::Ok(__zr_value_34) => (Some(__zr_value_34), None), ::std::result::Result::Err(__zr_error_35) => (None, Some(__zr_error_35)) });
     if (fallo).is_some() {

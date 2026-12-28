@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/my-rv/zeruleang/internal/ir"
@@ -198,20 +199,44 @@ func (x *index) textErrorOptional() *symbol {
 
 func (x *index) timeBuiltins() map[string]*symbol {
 	duration := &symbol{name: "Time", signature: "Time", docs: "Cantidad de tiempo con precisión de nanosegundos. Se importa de `zr:time`.", fields: map[string]*symbol{}}
-	for _, unit := range ir.TimeUnits {
-		duration.fields[unit.Constructor] = &symbol{
-			name: unit.Constructor, signature: "Time:" + unit.Constructor + "(n: Integer): Time", ret: duration,
-			docs: "Construye un `Time` a partir de una cantidad entera.",
-		}
-		putMethod(x.native, duration, unit.Reader, &symbol{
-			name: unit.Reader, signature: unit.Reader + "(): i128", ret: x.primitives["i128"],
-			docs: "Devuelve la cantidad en esta unidad, redondeada hacia menos infinito.",
-		})
+	number := func(owner *symbol, name, args, ret, docs string) {
+		putMethod(x.native, owner, name, &symbol{name: name, signature: name + "(" + args + "): " + ret, ret: x.primitives[ret], docs: docs})
 	}
+	readers := func(owner *symbol) {
+		for _, unit := range ir.TimeUnits {
+			if unit.Reader != "" {
+				number(owner, unit.Reader, "", "i32", fmt.Sprintf("Lo que sobra de la unidad siguiente, de 0 a %d.", unit.Cycle-1))
+			}
+			number(owner, unit.Total, "", "i128", "Todo el tiempo en esta unidad, redondeado hacia abajo.")
+		}
+		putMethod(x.native, owner, "add", &symbol{name: "add", signature: "add(t: Time): " + owner.name, ret: owner, docs: "Da otro valor. Con un Time negativo, resta."})
+	}
+	associated := func(owner *symbol, name, args, ret, docs string) {
+		owner.fields[name] = &symbol{name: name, signature: owner.name + ":" + name + "(" + args + "): " + ret, ret: owner, docs: docs}
+	}
+	for _, unit := range ir.TimeUnits {
+		if unit.Constructor != "" {
+			associated(duration, unit.Constructor, "n: Integer", "Time", "Construye un `Time` a partir de una cantidad entera.")
+		}
+	}
+	readers(duration)
 	moment := func(name, docs string) *symbol {
 		s := &symbol{name: name, signature: name, docs: docs, fields: map[string]*symbol{}}
-		s.fields["now"] = &symbol{name: "now", signature: name + ":now(): " + name, docs: docs, ret: s}
+		associated(s, "now", "", name, docs)
+		readers(s)
 		return s
+	}
+	date := moment("DateTime", "Una fecha con hora, en UTC. Se importa de `zr:time`.")
+	associated(date, "fromMillis", "n: Integer", "DateTime", "La fecha a esos milisegundos de 1970.")
+	associated(date, "from", "{ year, month, day, hour, minute, second, milli, micro, nano }", "Result<DateTime>", "Crea una fecha. Desde hour, lo que falte vale cero. Da un error si la fecha no existe.")
+	associated(date, "parse", "texto: text", "Result<DateTime>", "Lee una fecha como `2026-12-28T22:24:00Z`. Con `-06:00` al final la pasa a UTC.")
+	number(date, "years", "", "i64", "El año.")
+	number(date, "months", "", "i32", "El mes, de 1 a 12.")
+	number(date, "days", "", "i32", "El día del mes, de 1 a 31.")
+	number(date, "yearDays", "", "i32", "El día del año, de 1 a 366.")
+	for name, unit := range map[string]string{"addMonths": "meses", "addYears": "años"} {
+		putMethod(x.native, date, name, &symbol{name: name, signature: name + "(n: i64, { overflow: \"cap\" | \"carry\" }?): DateTime", ret: date,
+			docs: "Suma " + unit + " de calendario. Si el día no existe, `cap` da el último del mes y `carry` pasa los días que faltan al siguiente."})
 	}
 	async := x.primitives["Async"]
 	putMethod(x.native, async, "wait", &symbol{
@@ -235,7 +260,7 @@ func (x *index) timeBuiltins() map[string]*symbol {
 	return map[string]*symbol{
 		"Time":     duration,
 		"Instant":  moment("Instant", "Momento de un reloj monótono. Se importa de `zr:time`."),
-		"DateTime": moment("DateTime", "Momento del reloj de pared en UTC. Se importa de `zr:time`."),
+		"DateTime": date,
 	}
 }
 

@@ -1,0 +1,25 @@
+import { Time } from "zr:time"
+
+type Decimal = f32 | f64
+
+equis(): f64 { stdo.write("X"); return 1.0 }
+ene(): u32 { stdo.write("N"); return 2 }
+items(): Yield<Error> { yield error("x") }
+ordenar(...xs: text[]): text[] => xs.toSorted()
+fijo<T: Decimal>(x: T): text => x.toFixed(2)
+Iterable<Time>.suma(): i128 {
+  total := 0i128
+  for t in this { total += t.totalMillis() }
+  return total
+}
+
+main() {
+  stdo.line(equis().toFixed(ene()))
+  stdo.line("{"abc".indexOf("a") == 0} {"abc".indexOf("z") == nil} {fijo(1.5)} {fijo(2.25f32)}")
+  stdo.line([Time:asMillis(1), Time:asMillis(2)].suma())
+  stdo.line(ordenar("b", "a"))
+  _, e := ["x"].get(0)
+  _ := ["x"].get(0)
+  _, e2 := items().get(3)
+  stdo.line("{e == nil} {e2 != nil} {0byte} {0b11byte}")
+}

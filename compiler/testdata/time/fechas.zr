@@ -1,0 +1,35 @@
+import { Time, DateTime, Instant } from "zr:time"
+
+leer(t: text) {
+  f, e := DateTime:parse(t)
+  if e != nil { stdo.line(e.errmsg()) } else { stdo.line(f) }
+}
+
+main() {
+  t := Time:asMillis(90500)
+  stdo.line("{t.minutes()} {t.seconds()} {t.millis()} {t.totalSeconds()} {t.totalMillis()} {t.add(Time:asHours(25)).hours()}")
+  f, e := DateTime:from({ year: 2026, month: 12, day: 28, hour: 22, minute: 24 })
+  if e != nil { raise e }
+  stdo.line("{f} {f.years()} {f.months()} {f.days()} {f.yearDays()} {f.hours()} {f.minutes()}")
+  stdo.line("{f.totalDays()} {f.totalMonths()} {f.totalYears()} {f.totalMillis()}")
+  stdo.line("{f.add(Time:asDays(45))} {f + Time:asDays(-1)}")
+  nacio, _ := DateTime:from({ year: 2000, month: 2, day: 29 })
+  if nacio != nil {
+    vida := f - nacio
+    stdo.line("{vida.totalDays()} {vida.totalYears()} {nacio.add(vida) == f} {nacio.addYears(1)} {nacio.addYears(4)}")
+  }
+  _, mala := DateTime:from({ year: 2026, month: 2, day: 29 })
+  _, mes := DateTime:from({ year: 2026, month: 13, day: 1 })
+  _, hora := DateTime:from({ year: 2026, month: 1, day: 1, hour: 24 })
+  stdo.line("{mala} · {mes} · {hora}")
+  enero, _ := DateTime:parse("2028-01-31")
+  if enero != nil {
+    stdo.line("{enero.addMonths(1)} {enero.addMonths(1, { overflow: "carry" })} {enero.addMonths(1, { overflow: "cap" })} {enero.addMonths(-2)}")
+  }
+  for x in ["2026-12-28T16:24:00-06:00", "2026-12-28 22:24", "2026-12-28T22:24:00.5Z", "1969-12-31T23:59:59.999999999Z", "-0044-03-15", "+12026-01-01T00:00Z",
+    "2026-02-30", "hola", "2026-12-28T", "2026-1-2", "2026-12-28T22:24:00Zx", ""] { leer(x) }
+  antes := DateTime:fromMillis(-1)
+  stdo.line("{antes} {antes.millis()} {antes.hours()} {antes.days()} {antes.years()}")
+  i := Instant:now()
+  stdo.line("{i.add(Time:asSeconds(2)) - i == Time:asSeconds(2)} {i.totalMillis() >= 0}")
+}

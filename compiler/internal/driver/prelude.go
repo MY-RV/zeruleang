@@ -1,6 +1,8 @@
 package driver
 
 import (
+	"strings"
+
 	"github.com/my-rv/zeruleang/internal/syntax"
 	"github.com/my-rv/zeruleang/stdlib"
 )
@@ -34,6 +36,12 @@ func (lib *library) load(module string, types ...string) *syntax.File {
 		imp.Target = lib.load(imp.Path, types...)
 	}
 	return file
+}
+
+// Los tipos de zr:time son nativos. Su parte escrita en zerulean solo hace falta
+// si el archivo la nombra.
+func mentionsCalendar(source string) bool {
+	return strings.Contains(source, "eekday") || strings.Contains(source, "DateWalker")
 }
 
 func loadPrelude(sources map[string]string) (*syntax.File, []syntax.Token, []syntax.Error) {

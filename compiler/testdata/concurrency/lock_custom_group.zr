@@ -25,13 +25,13 @@ main() {
     _ := lock((x, r.read), { entry: "immediate" }) { stdo.line("libres") }
   }
   _ := lock((r.write:{v}, x, y), {
-    entry: Async:until(() => x.n + y.n > v, { timeout: Time:asMs(0) })
+    entry: Async:until(() => x.n + y.n > v, { timeout: Time:asMillis(0) })
   }) {
     v += x.n + y.n
     stdo.line(v)
   }
   fallo := lock((x, y), {
-    entry: Async:until(() => x.n == y.n, { timeout: Time:asMs(0) })
+    entry: Async:until(() => x.n == y.n, { timeout: Time:asMillis(0) })
   }) { stdo.line("no entra") }
   stdo.line(fallo != nil)
 }

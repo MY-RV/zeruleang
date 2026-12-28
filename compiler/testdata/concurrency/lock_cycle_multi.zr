@@ -29,7 +29,7 @@ soltar(marca: IRef<Atomic<i32>>) {
   nunca := iref Atomic<i32>:new(0)
   sola := clone nunca
   dormida := async { sola.v.waitWhileEq(0) }
-  _, plazo := dormida.wait({ timeout: Time:asMs(300) })
+  _, plazo := dormida.wait({ timeout: Time:asMillis(300) })
   if plazo == nil { raise "debía vencer" }
   marca.v.add(1)
   nunca.v.set(1)

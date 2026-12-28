@@ -23,8 +23,8 @@ mostrar(c: Ref<Cola>, plazo: Time) {
 
 main() {
   c := ref Cola { items: [], cerrada: false }
-  mostrar(c, Time:asMs(0))
-  mostrar(c, Time:asMs(20))
+  mostrar(c, Time:asMillis(0))
+  mostrar(c, Time:asMillis(20))
   otra := clone c
   tarea := thread {
     _ := lock(otra.write:{v}) { v.items.push("uno"); v.items.push("dos") }

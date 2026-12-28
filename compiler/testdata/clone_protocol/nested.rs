@@ -218,7 +218,6 @@ fn zr_main() {
     let xs: Vec<Marca> = vec![Marca { n: 5 }];
     let mut __zr_found_4: bool = false;
     let prestada = (&(xs)).get(0usize).inspect(|_| __zr_found_4 = true);
-    let _: Option<ZrError> = (if __zr_found_4 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("{}", { let mut __zr_out_8 = String::new(); crate::ZrPrint::render(&(prestada), &mut __zr_out_8, false); __zr_out_8 });
     let (propia, _) = (match (((&(xs)).get(0usize)).cloned()).ok_or_else(|| ZrError::from(String::from("no hay un elemento en esa posición"))) { ::std::result::Result::Ok(__zr_value_9) => (Some(__zr_value_9), None), ::std::result::Result::Err(__zr_error_10) => (None, Some(__zr_error_10)) });
     println!("{}", { let mut __zr_out_11 = String::new(); crate::ZrPrint::render(&(propia), &mut __zr_out_11, false); __zr_out_11 });

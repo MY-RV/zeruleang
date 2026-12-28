@@ -407,20 +407,20 @@ func TestTimeImportHover(t *testing.T) {
 	src := `import { Time as Span, Instant, DateTime } from "zr:time"
 main() {
   elapsed := Instant:now() - DateTime:now()
-  stdo.line(elapsed.ms())
-  Async:sleep(Span:asNs(0)).wait()
+  stdo.line(elapsed.totalMillis())
+  Async:sleep(Span:asNanos(0)).wait()
 }`
 	c := newConversation(t)
 	c.open(path, src)
-	alias := c.at("hover", path, src, "Span:asNs", 1)
-	constructor := c.at("hover", path, src, "Span:asNs", 6)
-	reader := c.at("hover", path, src, "elapsed.ms()", 9)
+	alias := c.at("hover", path, src, "Span:asNanos", 1)
+	constructor := c.at("hover", path, src, "Span:asNanos", 6)
+	reader := c.at("hover", path, src, "elapsed.totalMillis()", 9)
 	sleep := c.at("hover", path, src, "Async:sleep", 7)
 	messages := c.finish()
 	for _, q := range []struct {
 		id   int
 		want string
-	}{{alias, "zr:time"}, {constructor, "asNs(n: Integer): Time"}, {reader, "ms(): i128"}, {sleep, "Async:sleep(t: Time)"}} {
+	}{{alias, "zr:time"}, {constructor, "asNanos(n: Integer): Time"}, {reader, "totalMillis(): i128"}, {sleep, "Async:sleep(t: Time)"}} {
 		if got := string(response(t, messages, q.id)); !strings.Contains(got, q.want) {
 			t.Fatalf("hover wants %q, got %s", q.want, got)
 		}

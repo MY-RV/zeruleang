@@ -126,7 +126,7 @@ launch(): Async<i32> {
   return fiber {
     stamp()
     for i in 0..64 {
-      Async:sleep(Time:asMs(1)).wait()
+      Async:sleep(Time:asMillis(1)).wait()
       stamp()
     }
     return 42

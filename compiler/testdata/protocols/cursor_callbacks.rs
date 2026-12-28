@@ -1017,7 +1017,6 @@ async fn zr_main() {
     }
     let mut __zr_found_52: bool = false;
     let seis: Option<i32> = { match (f)(&(vec![6])) { mut __zr_tmp_25 => { let __zr_tmp_27 = 0usize; let mut __zr_tmp_28 = None; let mut __zr_tmp_29: usize = 0; while let Some(__zr_tmp_26) = __zr_tmp_25.next().await { if __zr_tmp_29 == __zr_tmp_27 { __zr_tmp_28 = Some(__zr_tmp_26); __zr_found_52 = true; break; } __zr_tmp_29 += 1; } __zr_tmp_28 } } };
-    let _: Option<ZrError> = (if __zr_found_52 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("{}", (seis).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }
 

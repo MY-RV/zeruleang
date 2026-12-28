@@ -102,16 +102,15 @@ func (e *emitter) textUnitCall(x *ir.StringCall, c ctx) string {
 			if x.Args[0].Type() != owner {
 				pattern = "(" + e.text8(x.Args[0]) + ").as_str()"
 			}
-			return "(" + e.textView(x.X) + ")." + name + "(" + pattern + ")"
+			return e.valueAdapt("("+e.textView(x.X)+")."+name+"("+pattern+")", x.T, c)
 		}
 		data, pattern, unit := e.temp(), e.temp(), e.temp()
 		code := "{ let " + data + " = " + e.textSequenceView(x.X, owner) + "; let " + pattern + " = " + e.textSequenceView(x.Args[0], owner) +
 			"; if " + pattern + ".is_empty() { " + e.some + "(0usize) } else { " + data + ".windows(" + pattern + ".len()).position(|" + unit + "| " + unit + " == " + pattern + ") } }"
 		if x.Name == "contains" {
-			code += ".is_some()"
-			return "(" + code + ")"
+			return "(" + code + ".is_some())"
 		}
-		return code
+		return e.valueAdapt("("+code+")", x.T, c)
 	case "startsWith", "endsWith":
 		data, pattern := e.textSequenceView(x.X, owner), e.textSequenceView(x.Args[0], owner)
 		method := "starts_with"

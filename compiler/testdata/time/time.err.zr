@@ -1,11 +1,11 @@
 import { Time as Span, Instant } from "zr:time"
 
 main() {
-  _missing := Time:asNs(1) // ERROR: tipo desconocido Time
+  _missing := Time:asNanos(1) // ERROR: tipo desconocido Time
   _badSum := Instant:now() + Instant:now() // ERROR: + no aplica a Instant y Instant
-  initial := Span:asMs(1)
+  initial := Span:asMillis(1)
   moved := initial // WARNING: moved solo renombra initial
-  stdo.line(moved.ms())
-  stdo.line(initial.ms()) // ERROR: initial ya no tiene valor
+  stdo.line(moved.totalMillis())
+  stdo.line(initial.totalMillis()) // ERROR: initial ya no tiene valor
   _decimal := Span:asSeconds(1.5) // ERROR: Time:asSeconds necesita un entero
 }

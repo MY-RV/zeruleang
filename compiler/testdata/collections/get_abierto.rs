@@ -867,7 +867,6 @@ async fn zr_main() {
     (textos).set(1, String::from("uno"));
     let mut __zr_found_16: bool = false;
     let t = (textos).get::<i32>(&(1)).inspect(|_| __zr_found_16 = true).map(|s| &**s);
-    let _: Option<ZrError> = (if __zr_found_16 { None } else { Some(ZrError::from(String::from("la clave no está"))) });
     println!("{}", (t).unwrap_or("nada"));
     let guardado: ::std::result::Result<String, ZrError> = (((textos).get::<i32>(&(1)).map(|s| &**s)).map(|s| s.to_owned())).ok_or_else(|| ZrError::from(String::from("la clave no está")));
     let (u, e7) = (match guardado { ::std::result::Result::Ok(__zr_value_15) => (Some(__zr_value_15), None), ::std::result::Result::Err(__zr_error_16) => (None, Some(__zr_error_16)) });
@@ -901,7 +900,6 @@ async fn zr_main() {
     println!("{} {} · {} {}", (i).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (ei).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (j).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (ej).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let mut __zr_found_23: bool = false;
     let r: Option<char> = { let mut __zr_tmp_39 = crate::__zr_text::Runes::from8("año"); let __zr_tmp_41 = 1usize; let mut __zr_tmp_42 = None; let mut __zr_tmp_43: usize = 0; while let Some(__zr_tmp_40) = ::std::iter::Iterator::next(&mut __zr_tmp_39) { if __zr_tmp_43 == __zr_tmp_41 { __zr_tmp_42 = Some(__zr_tmp_40); __zr_found_23 = true; break; } __zr_tmp_43 += 1; } __zr_tmp_42 };
-    let _: Option<ZrError> = (if __zr_found_23 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("{} {} {}", (r).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), primero::<Vec<i32>>(&(vec![8, 9])), primero::<Vec<i32>>(&(::std::vec::Vec::<i32>::with_capacity(1usize))));
     let mut __zr_found_24: bool = false;
     v = (m).get::<str>("nadie").inspect(|_| __zr_found_24 = true).copied();
@@ -909,7 +907,7 @@ async fn zr_main() {
     println!("{} {}", (v).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (e).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let quiza: Option<Vec<i32>> = Some(vec![3]);
     println!("{} {}", (match (quiza).as_ref() { Some(__zr_optional_25) => (__zr_optional_25).get(0usize).copied(), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (match (quiza).as_ref() { Some(__zr_optional_26) => (__zr_optional_26).get(4usize).copied(), None => None }).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    let _: Option<i32> = (m).get::<str>("Ana").copied();
+    let _ = (m).get::<str>("Ana").copied();
     for k in (&(vec![String::from("Ana"), String::from("Eva")])).iter() {
         let mut __zr_found_28: bool = false;
         let n: Option<i32> = (m).get::<str>(k.as_str()).inspect(|_| __zr_found_28 = true).copied();

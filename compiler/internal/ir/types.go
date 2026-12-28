@@ -156,7 +156,7 @@ func IsPrintable(t Type) bool {
 		}
 		return s.Protocols["[text]"] != nil
 	}
-	return IsPrimitive(t) || t == UTF || IsError(t) || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
+	return IsPrimitive(t) || t == UTF || t == DateTime || IsError(t) || t.Kind() == KEnum || t.Kind() == KUnion && t.(*Union).LiteralOnly()
 }
 
 // IsCopy indica valores que se pueden usar sin moverlos.

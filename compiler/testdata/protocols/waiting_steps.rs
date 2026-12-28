@@ -704,7 +704,6 @@ fn read<T: ::std::clone::Clone + 'static + Send + Sync + crate::__ZrIterableTrai
     println!("{}", (({ let mut __zr_tmp_4 = crate::__ZrIterableTrait::zr_iterator(x); let __zr_tmp_6 = &(::std::boxed::Box::new(|item: &Option<i32>| !(item).is_some())); let mut __zr_tmp_7 = ::std::vec::Vec::new(); while let Some(__zr_tmp_5) = ::std::iter::Iterator::next(&mut __zr_tmp_4) { __zr_tmp_7.push((__zr_tmp_6)(&__zr_tmp_5)); } __zr_tmp_7 }).len()));
     let mut __zr_found_54: bool = false;
     let primero: Option<i32> = { let mut __zr_tmp_9 = crate::__ZrIterableTrait::zr_iterator(x); let __zr_tmp_11 = 0usize; let mut __zr_tmp_12 = None; let mut __zr_tmp_13: usize = 0; while let Some(__zr_tmp_10) = ::std::iter::Iterator::next(&mut __zr_tmp_9) { if __zr_tmp_13 == __zr_tmp_11 { __zr_tmp_12 = __zr_tmp_10; __zr_found_54 = true; break; } __zr_tmp_13 += 1; } __zr_tmp_12 };
-    let _: Option<ZrError> = (if __zr_found_54 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("{}", (primero).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }
 
@@ -756,7 +755,6 @@ pub(crate) fn __zr_concrete_13(x: &[Option<i32>]) {
     println!("{}", (({ let __zr_tmp_19 = x; let mut __zr_tmp_17 = __zr_tmp_19.iter(); let __zr_tmp_20 = &(::std::boxed::Box::new(|item: &Option<i32>| !(item).is_some())); let mut __zr_tmp_21 = ::std::vec::Vec::new(); while let Some(__zr_tmp_18) = ::std::iter::Iterator::next(&mut __zr_tmp_17) { __zr_tmp_21.push((__zr_tmp_20)(__zr_tmp_18)); } __zr_tmp_21 }).len()));
     let mut __zr_found_72: bool = false;
     let primero = (x).get(0usize).inspect(|_| __zr_found_72 = true).and_then(|v| v.as_ref());
-    let _: Option<ZrError> = (if __zr_found_72 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("{}", (primero).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }
 
@@ -774,7 +772,6 @@ pub(crate) async fn __zr_concrete_21(x: &Lazy) {
     println!("{}", (({ match x.__zr_iterator2() { mut __zr_tmp_25 => { let __zr_tmp_27 = &(::std::boxed::Box::new(|item: &Option<i32>| !(item).is_some())); let mut __zr_tmp_28 = ::std::vec::Vec::new(); while let Some(__zr_tmp_26) = __zr_tmp_25.next().await { __zr_tmp_28.push((__zr_tmp_27)(&__zr_tmp_26)); } __zr_tmp_28 } } }).len()));
     let mut __zr_found_74: bool = false;
     let primero: Option<i32> = { match x.__zr_iterator2() { mut __zr_tmp_30 => { let __zr_tmp_32 = 0usize; let mut __zr_tmp_33 = None; let mut __zr_tmp_34: usize = 0; while let Some(__zr_tmp_31) = __zr_tmp_30.next().await { if __zr_tmp_34 == __zr_tmp_32 { __zr_tmp_33 = __zr_tmp_31; __zr_found_74 = true; break; } __zr_tmp_34 += 1; } __zr_tmp_33 } } };
-    let _: Option<ZrError> = (if __zr_found_74 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("{}", (primero).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }
 
@@ -797,7 +794,6 @@ pub(crate) async fn __zr_concrete_60(x: &Source) {
     println!("{}", (({ let mut __zr_tmp_38 = ::std::boxed::Box::pin(x.__zr_iterator()).await; let __zr_tmp_40 = &(::std::boxed::Box::new(|item: &Option<i32>| !(item).is_some())); let mut __zr_tmp_41 = ::std::vec::Vec::new(); while let Some(__zr_tmp_39) = match ::std::boxed::Box::pin(__zr_tmp_38.next()).await { (__zr_tmp_43, false) => Some(__zr_tmp_43), _ => None } { __zr_tmp_41.push((__zr_tmp_40)(&__zr_tmp_39)); } __zr_tmp_41 }).len()));
     let mut __zr_found_77: bool = false;
     let primero: Option<i32> = { let mut __zr_tmp_44 = ::std::boxed::Box::pin(x.__zr_iterator()).await; let __zr_tmp_46 = 0usize; let mut __zr_tmp_47 = None; let mut __zr_tmp_48: usize = 0; while let Some(__zr_tmp_45) = match ::std::boxed::Box::pin(__zr_tmp_44.next()).await { (__zr_tmp_49, false) => Some(__zr_tmp_49), _ => None } { if __zr_tmp_48 == __zr_tmp_46 { __zr_tmp_47 = __zr_tmp_45; __zr_found_77 = true; break; } __zr_tmp_48 += 1; } __zr_tmp_47 };
-    let _: Option<ZrError> = (if __zr_found_77 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("{}", (primero).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }
 

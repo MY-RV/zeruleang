@@ -13,7 +13,7 @@ Token.read(): i32 => n
 
 make(): Token => Token { n: 1 }
 pause(): i32 {
-  Async:sleep(Time:asMs(1)).wait() // WARNING: se ignora un Result
+  Async:sleep(Time:asMillis(1)).wait() // WARNING: se ignora un Result
   return 2
 }
 borrow(token: Token): i32 {
@@ -39,7 +39,7 @@ inner(): i32 {
 main() {
   a := async { // ERROR: async no puede conservar token durante wait()
     token := make()
-    Async:sleep(Time:asMs(1)).wait() // WARNING: se ignora un Result
+    Async:sleep(Time:asMillis(1)).wait() // WARNING: se ignora un Result
     return token.n
   }
   a.wait() // WARNING: se ignora un Result

@@ -5,7 +5,7 @@ import "testing"
 func TestTimeWaitThroughBorrowedTaskParameters(t *testing.T) {
 	file := moduleFile(t, "main.zr", `import { Time } from "zr:time"
 
-poll(task: Async<text>) { _ := task.wait({ timeout: Time:asNs(0) }) }
+poll(task: Async<text>) { _ := task.wait({ timeout: Time:asNanos(0) }) }
 doublePoll(task: Async<text>) { poll(task); poll(task) }
 
 main() {

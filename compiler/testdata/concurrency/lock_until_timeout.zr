@@ -3,16 +3,16 @@ import { Atomic } from "zr:sync"
 
 plazo(): Time {
   stdo.line("plazo")
-  return Time:asMs(10)
+  return Time:asMillis(10)
 }
 
 main() {
   r := ref 7
-  cero := ({ timeout: Time:asNs(0) })
+  cero := ({ timeout: Time:asNanos(0) })
   ok := lock(r.write:{v}, { entry: Async:until(() => v == 7, cero) }) { v += 1 }
   stdo.line(ok == nil)
   fallo := lock(r.write, {
-    entry: Async:until(() => r.write.v == 7, { timeout: Time:asMs(0) })
+    entry: Async:until(() => r.write.v == 7, { timeout: Time:asMillis(0) })
   }) { stdo.line("no entra") }
   stdo.line(fallo != nil)
 

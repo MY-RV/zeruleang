@@ -160,6 +160,9 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 			val = c.expr(s.Value, want)
 		}
 		c.openGet = opened
+		if get := openedGet(val); get != nil && s.Name == "_" {
+			return &ir.ExprStmt{X: get, Discard: true}
+		}
 		rename := c.renameSource(s, val)
 		if want != val.Type() {
 			val = c.openVoidResult(val)

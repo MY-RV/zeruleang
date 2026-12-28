@@ -57,9 +57,6 @@ func (e *emitter) numberCall(x *ir.Call) string {
 	for _, arg := range x.Args {
 		args = append(args, e.expr(arg, natural))
 	}
-	if x.Func.Name == "toFixed" {
-		return "format!(\"{:.*}\", (" + args[1] + ") as usize, " + args[0] + ")"
-	}
 	return e.numberMethod(x.Func.Owner, x.Func.Name, args)
 }
 
@@ -73,6 +70,9 @@ func (e *emitter) numberMethod(t ir.Type, name string, args []string) string {
 		}
 	}
 	switch name {
+	case "toFixed":
+		value, digits := e.temp(), e.temp()
+		return "{ let " + value + " = " + args[0] + "; let " + digits + " = (" + args[1] + ") as usize; format!(\"{:.*}\", " + digits + ", " + value + ") }"
 	case "countOnes":
 		name = "count_ones"
 	case "countZeros":

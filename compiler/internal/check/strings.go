@@ -116,7 +116,7 @@ func (c *checker) stringCallResolved(e *syntax.Call, sel *syntax.Selector, x ir.
 		}
 		return bad
 	}
-	if _, generic := x.Type().(*ir.TypeParam); generic && (sel.Name == "bytes" || sel.Name == "toBytes") {
+	if _, generic := x.Type().(*ir.TypeParam); generic && (sel.Name == "bytes" || sel.Name == "toBytes" || sel.Name == "indexOf") {
 		c.errf(sel.Pos, "%s necesita una codificación concreta; convierte con Text:toUtf8, Text:toUtf16 o Text:toUtf32", sel.Name)
 		return bad
 	}

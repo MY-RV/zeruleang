@@ -315,7 +315,7 @@ func builtinFamilyOf(owner ir.Type) builtinFamily {
 	case *ir.Uninit:
 		return builtinUninit
 	}
-	if owner == ir.Time {
+	if ir.IsTime(owner) {
 		return builtinTime
 	}
 	if _, ok := owner.(*ir.Async); ok {

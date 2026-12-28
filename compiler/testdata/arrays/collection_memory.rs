@@ -226,7 +226,6 @@ fn zr_main() {
     { let __zr_tmp_0 = String::from("ab"); let __zr_tmp_1 = String::from("c"); let __zr_tmp_2 = String::from("de"); let __zr_tmp_3 = &mut (filas); __zr_tmp_3.extend([__zr_tmp_0, __zr_tmp_1, __zr_tmp_2]);  };
     let mut __zr_found_2: bool = false;
     let fila = (&(filas)).get(0usize).inspect(|_| __zr_found_2 = true).map(|s| &**s);
-    let _: Option<ZrError> = (if __zr_found_2 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("{}", (fila).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
     let largas: Vec<String> = { let mut __zr_tmp_4 = ::std::iter::IntoIterator::into_iter({ let mut __zr_tmp_6 = filas; let mut __zr_tmp_7 = ::std::vec::Vec::with_capacity(__zr_tmp_6.len()); while let Some(__zr_tmp_8) = __zr_tmp_6.pop() { __zr_tmp_7.push(__zr_tmp_8); } __zr_tmp_7.reverse(); __zr_tmp_7 }); let __zr_tmp_9 = &(::std::boxed::Box::new(|s: &str| (s).len() > 1usize)); let mut __zr_tmp_10 = ::std::vec::Vec::new(); while let Some(__zr_tmp_5) = ::std::iter::Iterator::next(&mut __zr_tmp_4) { if (__zr_tmp_9)(&__zr_tmp_5) { __zr_tmp_10.push(__zr_tmp_5); } } __zr_tmp_10 };
     ::std::mem::drop(arena);

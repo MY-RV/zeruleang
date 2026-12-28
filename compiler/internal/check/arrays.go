@@ -570,12 +570,23 @@ func (c *checker) openedMulti(s *syntax.MultiStmt, get *ir.IterableCall) ir.Stmt
 		}
 		names = []syntax.Token{s.Patterns[0].Name, s.Patterns[1].Name}
 	}
+	if names[0].Text == names[1].Text && names[0].Text != "_" {
+		c.errf(names[1].Pos, "%s aparece dos veces; usa nombres distintos", names[1].Text)
+		return nil
+	}
 	var vars []*ir.Var
 	for i, x := range []ir.Expr{get, &ir.MissingError{Get: &ir.VarRef{Var: found}, Key: get.ByKey(), T: c.errorType}} {
 		n := names[i]
+		if n.Text == "_" {
+			// Nadie recibe el préstamo, así que no puede sobrevivir a su dueño.
+			if i == 0 {
+				out.Stmts = append(out.Stmts, &ir.ExprStmt{X: x, Discard: true})
+			}
+			continue
+		}
 		value := &syntax.Checked{Pos: s.Value.ExprPos(), X: x}
 		var stmt ir.Stmt
-		if s.Define || n.Text == "_" {
+		if s.Define {
 			stmt = c.stmt(&syntax.DeclStmt{Pos: n.Pos, Name: n.Text, Value: value})
 		} else {
 			stmt = c.stmt(&syntax.AssignStmt{Pos: n.Pos, Target: &syntax.Ident{Pos: n.Pos, Name: n.Text}, Op: syntax.ASSIGN, Value: value})
@@ -584,7 +595,7 @@ func (c *checker) openedMulti(s *syntax.MultiStmt, get *ir.IterableCall) ir.Stmt
 			return nil
 		}
 		out.Stmts = append(out.Stmts, stmt)
-		if vi := c.lookup(n.Text); vi != nil && n.Text != "_" {
+		if vi := c.lookup(n.Text); vi != nil {
 			vars = append(vars, vi.v)
 		}
 	}

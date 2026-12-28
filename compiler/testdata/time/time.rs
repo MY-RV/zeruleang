@@ -170,6 +170,131 @@ mod zr_rt {
             Err(error) => -(error.duration().as_nanos() as i128),
         }
     }
+    pub(super) mod dates {
+        const DAY: i128 = 86_400_000_000_000;
+        fn civil(days: i128) -> (i128, i128, i128) {
+            let z = days + 719_468;
+            let cycle = z.div_euclid(146_097);
+            let d = z.rem_euclid(146_097);
+            let a = (d - d / 1_460 + d / 36_524 - d / 146_096) / 365;
+            let n = d - (365 * a + a / 4 - a / 100);
+            let m = (5 * n + 2) / 153;
+            let month = if m < 10 { m + 3 } else { m - 9 };
+            (a + cycle * 400 + (month <= 2) as i128, month, n - (153 * m + 2) / 5 + 1)
+        }
+        fn days_from(year: i128, month: i128, day: i128) -> i128 {
+            let a = year - (month <= 2) as i128;
+            let m = if month <= 2 { month + 9 } else { month - 3 };
+            365 * a + a.div_euclid(4) - a.div_euclid(100) + a.div_euclid(400) + (153 * m + 2) / 5 + day - 719_469
+        }
+        fn month_len(year: i128, month: i128) -> i128 {
+            if month != 2 { return 30 + (month + month / 8) % 2; }
+            28 + (year.rem_euclid(4) == 0 && (year.rem_euclid(100) != 0 || year.rem_euclid(400) == 0)) as i128
+        }
+        pub(crate) fn years(ticks: i128) -> i64 { i64::try_from(civil(ticks.div_euclid(DAY)).0).expect("el año no cabe en un i64") }
+        pub(crate) fn months(ticks: i128) -> i32 { civil(ticks.div_euclid(DAY)).1 as i32 }
+        pub(crate) fn days(ticks: i128) -> i32 { civil(ticks.div_euclid(DAY)).2 as i32 }
+        pub(crate) fn year_days(ticks: i128) -> i32 {
+            let days = ticks.div_euclid(DAY);
+            (days - days_from(civil(days).0, 1, 1) + 1) as i32
+        }
+        pub(crate) fn total_months(ticks: i128) -> i128 {
+            let (year, month, _) = civil(ticks.div_euclid(DAY));
+            (year - 1970) * 12 + month - 1
+        }
+        pub(crate) fn total_years(ticks: i128) -> i128 { civil(ticks.div_euclid(DAY)).0 - 1970 }
+        pub(crate) fn add_months(ticks: i128, count: i128, carry: bool) -> i128 {
+            let (year, month, day) = civil(ticks.div_euclid(DAY));
+            let index = year * 12 + month - 1 + count;
+            let (year, month) = (index.div_euclid(12), index.rem_euclid(12) + 1);
+            let day = if carry { day } else { day.min(month_len(year, month)) };
+            days_from(year, month, 1).checked_add(day - 1).and_then(|days| days.checked_mul(DAY))
+                .and_then(|date| date.checked_add(ticks.rem_euclid(DAY))).expect("la fecha queda fuera de rango")
+        }
+        pub(crate) fn from(parts: [i128; 9]) -> Result<i128, String> {
+            let [year, month, day, rest @ ..] = parts;
+            if !(1..=12).contains(&month) { return Err(format!("el mes {month} no existe; va de 1 a 12")); }
+            let len = month_len(year, month);
+            if !(1..=len).contains(&day) { return Err(format!("el día {day} no existe: el mes {month} de {year} tiene {len}")); }
+            let mut time = 0;
+            for (value, (name, top)) in rest.into_iter().zip([("hour", 24), ("minute", 60), ("second", 60), ("milli", 1000), ("micro", 1000), ("nano", 1000)]) {
+                if !(0..top).contains(&value) { return Err(format!("{name} va de 0 a {}; llegó {value}", top - 1)); }
+                time = time * top + value;
+            }
+            days_from(year, month, day).checked_mul(DAY).and_then(|date| date.checked_add(time)).ok_or_else(|| "la fecha queda fuera de rango".to_owned())
+        }
+        pub(crate) fn parse(text: &str) -> Result<i128, String> {
+            parse_iso(text.as_bytes()).unwrap_or_else(|| Err(format!("\"{text}\" no es una fecha; se espera 2026-12-28T22:24:00Z")))
+        }
+        fn digits(input: &mut &[u8], min: usize, max: usize) -> Option<i128> {
+            let count = input.iter().take(max).take_while(|b| b.is_ascii_digit()).count();
+            if count < min { return None; }
+            let (head, tail) = input.split_at(count);
+            *input = tail;
+            Some(head.iter().fold(0, |n, b| n * 10 + (b - b'0') as i128))
+        }
+        fn skip(input: &mut &[u8], byte: u8) -> Option<()> {
+            *input = input.strip_prefix(&[byte])?;
+            Some(())
+        }
+        // None significa que la forma no es la de una fecha. Una fecha bien escrita
+        // que no existe da su propio error.
+        fn parse_iso(mut input: &[u8]) -> Option<Result<i128, String>> {
+            let input = &mut input;
+            let sign = match input.first()? { b'-' => -1, b'+' => 1, _ => 0 };
+            if sign != 0 { *input = &input[1..]; }
+            let year = digits(input, 4, if sign == 0 { 4 } else { 12 })? * if sign < 0 { -1 } else { 1 };
+            skip(input, b'-')?;
+            let month = digits(input, 2, 2)?;
+            skip(input, b'-')?;
+            let mut parts = [year, month, digits(input, 2, 2)?, 0, 0, 0, 0, 0, 0];
+            let mut offset = 0;
+            if !input.is_empty() {
+                if !matches!(input[0], b'T' | b't' | b' ') { return None; }
+                *input = &input[1..];
+                parts[3] = digits(input, 2, 2)?;
+                skip(input, b':')?;
+                parts[4] = digits(input, 2, 2)?;
+                if skip(input, b':').is_some() {
+                    parts[5] = digits(input, 2, 2)?;
+                    if skip(input, b'.').is_some() {
+                        let before = input.len();
+                        let value = digits(input, 1, 9)? * 10i128.pow(9 - (before - input.len()) as u32);
+                        (parts[6], parts[7], parts[8]) = (value / 1_000_000, value / 1000 % 1000, value % 1000);
+                    }
+                }
+                match input.first() {
+                    None => {}
+                    Some(b'Z' | b'z') => *input = &input[1..],
+                    Some(mark @ (b'+' | b'-')) => {
+                        let mark = if *mark == b'-' { -1 } else { 1 };
+                        *input = &input[1..];
+                        let hours = digits(input, 2, 2)?;
+                        skip(input, b':')?;
+                        let minutes = digits(input, 2, 2)?;
+                        if hours > 23 || minutes > 59 { return None; }
+                        offset = mark * (hours * 60 + minutes) * 60_000_000_000;
+                    }
+                    Some(_) => return None,
+                }
+                if !input.is_empty() { return None; }
+            }
+            Some(from(parts).and_then(|date| date.checked_sub(offset).ok_or_else(|| "la fecha queda fuera de rango".to_owned())))
+        }
+        pub(crate) fn write(ticks: i128, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            let (year, month, day) = civil(ticks.div_euclid(DAY));
+            let time = ticks.rem_euclid(DAY);
+            let (seconds, nanos) = (time / 1_000_000_000, time % 1_000_000_000);
+            if (0..=9999).contains(&year) { write!(f, "{year:04}")?; } else { write!(f, "{year:+05}")?; }
+            write!(f, "-{month:02}-{day:02}T{:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60)?;
+            if nanos == 0 { } else if nanos % 1_000_000 == 0 { write!(f, ".{:03}", nanos / 1_000_000)?; }
+            else if nanos % 1000 == 0 { write!(f, ".{:06}", nanos / 1000)?; } else { write!(f, ".{nanos:09}")?; }
+            f.write_str("Z")
+        }
+    }
+    impl ::std::fmt::Display for DateTime {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { dates::write(self.ticks(), f) }
+    }
     fn sleep_step(nanos: u128) -> ::std::time::Duration {
         // Bound individual OS waits while preserving the full i128 delay.
         ::std::time::Duration::from_nanos(nanos.min(86_400_000_000_000) as u64)
@@ -825,8 +950,8 @@ async fn zr_main() {
     println!("{} {} {} {}", (nano).ticks(), (nano).ticks().div_euclid(1000i128), (nano).ticks().div_euclid(1000000i128), (nano).ticks().div_euclid(1000000000i128));
     println!("{} {} {}", (crate::zr_rt::Time::new((2i128) * 1000i128)).ticks(), (crate::zr_rt::Time::new((3i128) * 1000000i128)).ticks().div_euclid(1000i128), (crate::zr_rt::Time::new((4i128) * 1000000000i128)).ticks().div_euclid(1000000i128));
     println!("{} {} {}", (crate::zr_rt::Time::new((2i128) * 60000000000i128)).ticks().div_euclid(1000000000i128), (crate::zr_rt::Time::new((3i128) * 3600000000000i128)).ticks().div_euclid(60000000000i128), (crate::zr_rt::Time::new((4i128) * 86400000000000i128)).ticks().div_euclid(3600000000000i128));
-    println!("{} {}", (crate::zr_rt::Time::new((1i128) * 2629800000000000i128)).ticks().div_euclid(1000000i128), (crate::zr_rt::Time::new((1i128) * 31557600000000000i128)).ticks().div_euclid(1000000i128));
-    println!("{} {} {}", (crate::zr_rt::Time::new((5i128) * 86400000000000i128)).ticks().div_euclid(86400000000000i128), (crate::zr_rt::Time::new((6i128) * 2629800000000000i128)).ticks().div_euclid(2629800000000000i128), (crate::zr_rt::Time::new((7i128) * 31557600000000000i128)).ticks().div_euclid(31557600000000000i128));
+    println!("{} {}", (crate::zr_time_inaccurate::__zr_ext_0_asMonths(1i64)).ticks().div_euclid(1000000i128), (crate::zr_time_inaccurate::__zr_ext_1_asYears(1i64)).ticks().div_euclid(1000000i128));
+    println!("{} {} {}", (crate::zr_rt::Time::new((5i128) * 86400000000000i128)).ticks().div_euclid(86400000000000i128), (crate::zr_time_inaccurate::__zr_ext_0_asMonths(6i64)).ticks().div_euclid(2629746000000000i128), (crate::zr_time_inaccurate::__zr_ext_1_asYears(7i64)).ticks().div_euclid(31556952000000000i128));
     let one: crate::zr_rt::Time = crate::zr_rt::Time::new((1i128) * 1000000000i128);
     let two: crate::zr_rt::Time = crate::zr_rt::Time::new((i128::from(2000u64)) * 1000000i128);
     let three: crate::zr_rt::Time = crate::zr_rt::Time::new((one).ticks() + (two).ticks());
@@ -957,6 +1082,184 @@ async fn zr_main() {
         })
     }).err();
     println!("{}", (cerrado).is_some());
+}
+
+mod zr_time_inaccurate {
+
+    pub(crate) trait ZrExtensionYears {
+        fn years(&self) -> i128;
+    }
+    impl ZrExtensionYears for crate::zr_rt::Time {
+        fn years(&self) -> i128 {
+            let __zr_call_origin_53 = crate::zr_rt::arrow_origin();
+            let __zr_origin_54 = crate::zr_rt::Origin::enter(__zr_call_origin_53);
+            return (self).ticks().div_euclid(31556952000000000i128);
+        }
+    }
+
+    pub(crate) trait ZrExtensionMonths {
+        fn months(&self) -> i32;
+    }
+    impl ZrExtensionMonths for crate::zr_rt::Time {
+        fn months(&self) -> i32 {
+            let __zr_call_origin_55 = crate::zr_rt::arrow_origin();
+            let __zr_origin_56 = crate::zr_rt::Origin::enter(__zr_call_origin_55);
+            return checkedPart((self).ticks().div_euclid(2629746000000000i128), 12i128);
+        }
+    }
+
+    pub(crate) trait ZrExtensionDays {
+        fn days(&self) -> i32;
+    }
+    impl ZrExtensionDays for crate::zr_rt::Time {
+        fn days(&self) -> i32 {
+            let __zr_call_origin_57 = crate::zr_rt::arrow_origin();
+            let __zr_origin_58 = crate::zr_rt::Origin::enter(__zr_call_origin_57);
+            let sobra: i128 = (self).ticks().div_euclid(1000000000i128) - (self).ticks().div_euclid(2629746000000000i128) * (2_629_746i128);
+            return checkedPart(sobra / (86_400i128), 31i128);
+        }
+    }
+
+    pub(crate) trait ZrExtensionYearDays {
+        fn yearDays(&self) -> i32;
+    }
+    impl ZrExtensionYearDays for crate::zr_rt::Time {
+        fn yearDays(&self) -> i32 {
+            let __zr_call_origin_59 = crate::zr_rt::arrow_origin();
+            let __zr_origin_60 = crate::zr_rt::Origin::enter(__zr_call_origin_59);
+            let sobra: i128 = (self).ticks().div_euclid(1000000000i128) - (self).ticks().div_euclid(31556952000000000i128) * (31_556_952i128);
+            return checkedPart(sobra / (86_400i128), 366i128);
+        }
+    }
+
+    pub fn __zr_ext_0_asMonths(n: i64) -> crate::zr_rt::Time {
+        let __zr_call_origin_61 = crate::zr_rt::arrow_origin();
+        let __zr_origin_62 = crate::zr_rt::Origin::enter(__zr_call_origin_61);
+        return crate::zr_rt::Time::new(((2_629_746i128) * i128::from(n)) * 1000000000i128);
+    }
+
+    pub fn __zr_ext_1_asYears(n: i64) -> crate::zr_rt::Time {
+        let __zr_call_origin_63 = crate::zr_rt::arrow_origin();
+        let __zr_origin_64 = crate::zr_rt::Origin::enter(__zr_call_origin_63);
+        return crate::zr_rt::Time::new(((31_556_952i128) * i128::from(n)) * 1000000000i128);
+    }
+
+    fn checkedPart(n: i128, tope: i128) -> i32 {
+        let __zr_call_origin_65 = crate::zr_rt::arrow_origin();
+        let __zr_origin_66 = crate::zr_rt::Origin::enter(__zr_call_origin_65);
+        let (parte, e) = (match (match <i32 as ::std::convert::TryFrom<i128>>::try_from((n % tope + tope) % tope) { ::std::result::Result::Ok(__zr_tmp_67) => ::std::result::Result::Ok(__zr_tmp_67), ::std::result::Result::Err(__zr_tmp_68) => ::std::result::Result::Err(crate::ZrError::from(__zr_tmp_68.to_string())) }) { ::std::result::Result::Ok(__zr_value_69) => (Some(__zr_value_69), None), ::std::result::Result::Err(__zr_error_70) => (None, Some(__zr_error_70)) });
+        if (e).is_some() {
+            crate::zr_rt::raise((e).unwrap());
+        }
+        return (parte).unwrap();
+    }
+}
+
+mod zr_time {
+
+    #[derive(Clone)]
+    pub struct DateWalker {
+        inicio: crate::zr_rt::DateTime,
+        meses: i64,
+    }
+
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    #[repr(u8)]
+    pub enum Weekday {
+        Monday,
+        Tuesday,
+        Wednesday,
+        Thursday,
+        Friday,
+        Saturday,
+        Sunday,
+    }
+    impl Weekday {
+        pub fn __zr_values_72() -> &'static [Self; 7] {
+            &[Self::Monday, Self::Tuesday, Self::Wednesday, Self::Thursday, Self::Friday, Self::Saturday, Self::Sunday]
+        }
+        pub fn __zr_from_key_73(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+            match value {
+                "Monday" => (Some(Self::Monday), None),
+                "Tuesday" => (Some(Self::Tuesday), None),
+                "Wednesday" => (Some(Self::Wednesday), None),
+                "Thursday" => (Some(Self::Thursday), None),
+                "Friday" => (Some(Self::Friday), None),
+                "Saturday" => (Some(Self::Saturday), None),
+                "Sunday" => (Some(Self::Sunday), None),
+                _ => (None, Some(crate::ZrError::from(String::from("key inválida para Weekday")))),
+            }
+        }
+    }
+    impl ::std::fmt::Display for Weekday {
+        fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
+            f.write_str(match self {
+                Self::Monday => "Monday",
+                Self::Tuesday => "Tuesday",
+                Self::Wednesday => "Wednesday",
+                Self::Thursday => "Thursday",
+                Self::Friday => "Friday",
+                Self::Saturday => "Saturday",
+                Self::Sunday => "Sunday",
+            })
+        }
+    }
+
+    impl DateWalker {
+        pub fn new(fecha: crate::zr_rt::DateTime) -> DateWalker {
+            let __zr_call_origin_75 = crate::zr_rt::arrow_origin();
+            let __zr_origin_76 = crate::zr_rt::Origin::enter(__zr_call_origin_75);
+            return DateWalker { inicio: (*(&fecha)).clone(), meses: 0i64 };
+        }
+
+        pub fn addMonths(&mut self, n: i64) {
+            let __zr_call_origin_77 = crate::zr_rt::arrow_origin();
+            let __zr_origin_78 = crate::zr_rt::Origin::enter(__zr_call_origin_77);
+            self.meses += n;
+        }
+
+        pub fn addYears(&mut self, n: i64) {
+            let __zr_call_origin_79 = crate::zr_rt::arrow_origin();
+            let __zr_origin_80 = crate::zr_rt::Origin::enter(__zr_call_origin_79);
+            self.meses += n * 12i64;
+        }
+
+        pub fn date(&self) -> crate::zr_rt::DateTime {
+            let __zr_call_origin_81 = crate::zr_rt::arrow_origin();
+            let __zr_origin_82 = crate::zr_rt::Origin::enter(__zr_call_origin_81);
+            return crate::zr_rt::DateTime::new(crate::zr_rt::dates::add_months((self.inicio).ticks(), ((self.meses) as i128), false));
+        }
+    }
+
+    pub(crate) trait ZrExtensionWeekday {
+        fn weekday(&self) -> Weekday;
+    }
+    impl ZrExtensionWeekday for crate::zr_rt::DateTime {
+        fn weekday(&self) -> Weekday {
+            let __zr_call_origin_83 = crate::zr_rt::arrow_origin();
+            let __zr_origin_84 = crate::zr_rt::Origin::enter(__zr_call_origin_83);
+            let dia: i128 = ((self).ticks().div_euclid(86400000000000i128) % 7i128 + 10i128) % 7i128;
+            if dia == 0i128 {
+                return Weekday::Monday;
+            }
+            if dia == 1i128 {
+                return Weekday::Tuesday;
+            }
+            if dia == 2i128 {
+                return Weekday::Wednesday;
+            }
+            if dia == 3i128 {
+                return Weekday::Thursday;
+            }
+            if dia == 4i128 {
+                return Weekday::Friday;
+            }
+            if dia == 5i128 {
+                return Weekday::Saturday;
+            }
+            return Weekday::Sunday;
+        }
+    }
 }
 
 impl crate::zr_rt::WorkerPool { const SYNC_CALLBACKS: bool = false; }

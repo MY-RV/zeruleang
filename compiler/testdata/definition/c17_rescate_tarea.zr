@@ -25,6 +25,6 @@ main() {
     listo, err := lock @atendido { return atendido }
     if err != nil { raise err }
     if listo { break }
-    Thread:sleep(Time:asMs(1))
+    Thread:sleep(Time:asMillis(1))
   }
 }

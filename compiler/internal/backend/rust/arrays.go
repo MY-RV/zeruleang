@@ -425,10 +425,7 @@ func (e *emitter) iterableCall(x *ir.IterableCall, c ctx) string {
 	case "toSorted":
 		value := item
 		if v.Borrowed {
-			value = "::std::clone::Clone::clone(" + item + ")"
-			if needsPointerClone(x.Elem) {
-				value = e.clonePlace("(*"+item+")", x.Elem)
-			}
+			value = e.expr(&ir.Clone{X: ref}, owned)
 		}
 		b.WriteString(result + ".push(" + value + "); ")
 	}

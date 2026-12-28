@@ -403,7 +403,8 @@ var numSuffixes = map[string]bool{
 
 func (l *lexer) lexNumber(p Pos) {
 	start := l.off
-	if strings.HasPrefix(l.src[start:], "0b") {
+	// 0byte es un cero con sufijo.
+	if strings.HasPrefix(l.src[start:], "0b") && !strings.HasPrefix(l.src[start:], "0byte") {
 		l.lexBinaryNumber(p)
 		return
 	}

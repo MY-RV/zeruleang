@@ -624,6 +624,9 @@ func (c *checker) ownerType(name string) ir.Type {
 	if name == "Error" {
 		return c.errorType
 	}
+	if t, ok := c.imports[name].(*ir.TimeType); ok {
+		return t
+	}
 	if t := c.typeParams[name]; t != nil {
 		return t
 	}

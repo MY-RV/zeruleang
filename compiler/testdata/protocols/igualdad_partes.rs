@@ -215,7 +215,6 @@ fn zr_main() {
     (m).set(String::from("a"), p.clone());
     let mut __zr_found_10: bool = false;
     let guardado = (m).get::<str>("a").inspect(|_| __zr_found_10 = true);
-    let _: Option<ZrError> = (if __zr_found_10 { None } else { Some(ZrError::from(String::from("la clave no está"))) });
     println!("{} {}", (match (guardado, Some(&p)) { (Some(__zr_tmp_28), Some(__zr_tmp_29)) => __zr_tmp_28 == __zr_tmp_29, (None, None) => true, _ => false }), (&(&p.nombre)[..] == &(((ts)[(0) as usize]).as_str())[..]));
     if (&(a) == &(b)) && (&p == &q) {
         println!("sí");

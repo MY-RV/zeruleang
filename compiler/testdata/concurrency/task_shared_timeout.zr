@@ -10,13 +10,13 @@ main() {
   }
   s := iref t
   otra := clone s
-  falta, plazo := s.v.wait({ timeout: Time:asNs(0) })
+  falta, plazo := s.v.wait({ timeout: Time:asNanos(0) })
   stdo.line("{falta == nil} {plazo}")
   puerta.v.set(true)
   puerta.v.wakeAll()
   a, ea := otra.v.wait()
   if ea != nil { raise ea }
-  b, eb := s.v.wait({ timeout: Time:asNs(0) })
+  b, eb := s.v.wait({ timeout: Time:asNanos(0) })
   if eb != nil { raise eb }
   stdo.line("{a == b} {b.v[0]}")
 }

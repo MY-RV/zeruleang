@@ -1,48 +1,49 @@
 import { Ref } from "zr:sync"
 import { Time, Instant, DateTime } from "zr:time"
+extend { Time:asMonths, Time:asYears } from "zr:time/inaccurate"
 
-timeByValue(t: *Time): i128 => t.ns()
+timeByValue(t: *Time): i128 => t.totalNanos()
 
 main() {
-  nano := Time:asNs(-1)
-  stdo.line("{nano.ns()} {nano.us()} {nano.ms()} {nano.seconds()}")
-  stdo.line("{Time:asUs(2).ns()} {Time:asMs(3).us()} {Time:asSeconds(4).ms()}")
-  stdo.line("{Time:asMinutes(2).seconds()} {Time:asHours(3).minutes()} {Time:asDays(4).hours()}")
-  stdo.line("{Time:asMonths(1).ms()} {Time:asYears(1).ms()}")
-  stdo.line("{Time:asDays(5).days()} {Time:asMonths(6).months()} {Time:asYears(7).years()}")
+  nano := Time:asNanos(-1)
+  stdo.line("{nano.totalNanos()} {nano.totalMicros()} {nano.totalMillis()} {nano.totalSeconds()}")
+  stdo.line("{Time:asMicros(2).totalNanos()} {Time:asMillis(3).totalMicros()} {Time:asSeconds(4).totalMillis()}")
+  stdo.line("{Time:asMinutes(2).totalSeconds()} {Time:asHours(3).totalMinutes()} {Time:asDays(4).totalHours()}")
+  stdo.line("{Time:asMonths(1).totalMillis()} {Time:asYears(1).totalMillis()}")
+  stdo.line("{Time:asDays(5).totalDays()} {Time:asMonths(6).totalMonths()} {Time:asYears(7).totalYears()}")
 
   one := Time:asSeconds(1)
-  two := Time:asMs(2000u64)
+  two := Time:asMillis(2000u64)
   three := one + two
   stdo.line("{three == Time:asSeconds(3)} {two > one} {one < two} {two != three}")
   difference := (one - two) * 4 / 2
-  stdo.line(difference.seconds())
+  stdo.line(difference.totalSeconds())
   stdo.line(timeByValue(clone one))
-  small, err := one.ms() as i64
+  small, err := one.totalMillis() as i64
   if err == nil { stdo.line(small) }
-  _, tooWide := Time:asMs(9223372036854775808i128).ms() as i64
+  _, tooWide := Time:asMillis(9223372036854775808i128).totalMillis() as i64
   stdo.line(tooWide != nil)
-  longest := Time:asNs(170141183460469231731687303715884105727i128)
-  _, overflow := checked { return longest + Time:asNs(1) }
+  longest := Time:asNanos(170141183460469231731687303715884105727i128)
+  _, overflow := checked { return longest + Time:asNanos(1) }
   stdo.line(overflow != nil)
 
   moment := DateTime:now()
   later := moment + one
   earlier := moment - one
-  stdo.line("{(later - moment) == one} {(earlier - moment).seconds()}")
+  stdo.line("{(later - moment) == one} {(earlier - moment).totalSeconds()}")
   instant := Instant:now()
-  stdo.line("{((instant + one) - instant).seconds()} {(instant - moment) != (instant - later)}")
+  stdo.line("{((instant + one) - instant).totalSeconds()} {(instant - moment) != (instant - later)}")
 
   onThread := thread {
     start := Instant:now()
-    Thread:sleep(Time:asMs(2))
-    stdo.line(Instant:now() - start >= Time:asMs(1))
+    Thread:sleep(Time:asMillis(2))
+    stdo.line(Instant:now() - start >= Time:asMillis(1))
   }
   onThread.wait() // WARNING: se ignora un Result
   onTask := async {
     start := Instant:now()
-    Async:sleep(Time:asMs(2)).wait() // WARNING: se ignora un Result
-    stdo.line(Instant:now() - start >= Time:asMs(1))
+    Async:sleep(Time:asMillis(2)).wait() // WARNING: se ignora un Result
+    stdo.line(Instant:now() - start >= Time:asMillis(1))
   }
   onTask.wait() // WARNING: se ignora un Result
 
@@ -53,11 +54,11 @@ main() {
       open, lockErr := lock(workerGate.read:{v}) { return v }
       if lockErr != nil { raise lockErr }
       if open { break }
-      Async:sleep(Time:asMs(1)).wait() // WARNING: se ignora un Result
+      Async:sleep(Time:asMillis(1)).wait() // WARNING: se ignora un Result
     }
     return "listo"
   }
-  options := ({ timeout: Time:asNs(-1) })
+  options := ({ timeout: Time:asNanos(-1) })
   missing, timeout := delayed.wait(options)
   stdo.line(missing == nil)
   if timeout != nil { stdo.line(timeout.errmsg()) }
@@ -65,15 +66,15 @@ main() {
   result, waitErr := delayed.wait()
   if waitErr == nil { stdo.line(result) }
 
-  pending := Async:until(() => false, { timeout: Time:asNs(-1) })
+  pending := Async:until(() => false, { timeout: Time:asNanos(-1) })
   errUntil := pending.wait()
   stdo.line(errUntil != nil)
-  ready := Async:until(() => true, { timeout: Time:asNs(0) })
+  ready := Async:until(() => true, { timeout: Time:asNanos(0) })
   errReady := ready.wait()
   stdo.line(errReady == nil)
 
   cerrado := lock(gate.read:{v}, {
-    entry: Async:until(() => !v, { timeout: Time:asNs(-1) })
+    entry: Async:until(() => !v, { timeout: Time:asNanos(-1) })
   }) { stdo.line("no entra") }
   stdo.line(cerrado != nil)
 }

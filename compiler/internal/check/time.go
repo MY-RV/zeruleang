@@ -1,6 +1,9 @@
 package check
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/my-rv/zeruleang/internal/ir"
 	"github.com/my-rv/zeruleang/internal/syntax"
 )
@@ -18,11 +21,47 @@ func timeExport(name string) *ir.TimeType {
 }
 
 func timeReaders() map[string]builtinMethod {
-	readers := make(map[string]builtinMethod, len(ir.TimeUnits))
+	date := func(t ir.Type) bool { return t == ir.DateTime }
+	readers := map[string]builtinMethod{
+		"add":       {result: builtinSelf, params: []builtinType{builtinConstantType(ir.Time)}},
+		"years":     {result: builtinConstantType(ir.I64), applicable: date},
+		"months":    {result: builtinConstantType(ir.I32), applicable: date},
+		"days":      {result: builtinConstantType(ir.I32), applicable: date},
+		"yearDays":  {result: builtinConstantType(ir.I32), applicable: date},
+		"addMonths": {result: builtinSelf, params: []builtinType{builtinConstantType(ir.I64)}, applicable: date},
+		"addYears":  {result: builtinSelf, params: []builtinType{builtinConstantType(ir.I64)}, applicable: date},
+	}
 	for _, unit := range ir.TimeUnits {
-		readers[unit.Reader] = builtinMethod{result: builtinConstantType(ir.I128)}
+		if unit.Reader != "" {
+			readers[unit.Reader] = builtinMethod{result: builtinConstantType(ir.I32)}
+		}
+		readers[unit.Total] = builtinMethod{result: builtinConstantType(ir.I128)}
 	}
 	return readers
+}
+
+// Nombres anteriores de las unidades, para sugerir el actual.
+var oldTimeNames = map[string]string{"asNs": "asNanos", "asUs": "asMicros", "asMs": "asMillis", "ns": "nanos o totalNanos", "us": "micros o totalMicros", "ms": "millis o totalMillis"}
+
+func inaccurateTime(name string) bool {
+	return name == "asMonths" || name == "asYears"
+}
+
+func timeHint(owner ir.Type, name string) string {
+	if !ir.IsTime(owner) {
+		return ""
+	}
+	if hint := oldTimeNames[name]; hint != "" {
+		return "; usa " + hint
+	}
+	if owner == ir.Time && slices.Contains([]string{"days", "months", "years", "yearDays"}, name) {
+		total := name
+		if name == "yearDays" {
+			total = "days"
+		}
+		return "; usa total" + strings.ToUpper(total[:1]) + total[1:] + ", o tráelo con extend { " + name + " } from \"zr:time/inaccurate\""
+	}
+	return ""
 }
 
 func (c *checker) timeOwner(x syntax.Expr) *ir.TimeType {
@@ -49,28 +88,98 @@ func (c *checker) timeConstructor(call *syntax.Call, sel *syntax.Selector, owner
 		}
 		return &ir.TimeCall{T: owner}
 	}
-	if owner == ir.Time {
-		for _, unit := range ir.TimeUnits {
-			if unit.Constructor != sel.Name {
-				continue
-			}
+	if owner == ir.DateTime {
+		switch sel.Name {
+		case "from":
+			return c.dateFrom(call)
+		case "parse":
 			if len(call.Args) != 1 {
-				c.errf(call.Pos, "%s:%s pide un entero", owner, sel.Name)
+				c.errf(call.Pos, "DateTime:parse pide un texto")
 				return bad
 			}
-			x := c.expr(call.Args[0], ir.I128)
-			if x.Type() == ir.Invalid {
-				return bad
-			}
-			if !ir.IsInt(x.Type()) {
-				c.errf(call.Args[0].ExprPos(), "%s:%s necesita un entero; llegó %s", owner, sel.Name, x.Type())
-				return bad
-			}
-			return &ir.TimeCall{X: x, Unit: unit.Nanoseconds, T: owner}
+			x := c.expr(call.Args[0], ir.String)
+			c.assignable(x, ir.String, call.Args[0].ExprPos())
+			return &ir.DateCall{Name: "parse", Args: []ir.Expr{x}, T: ir.ResultOf(ir.DateTime)}
+		case "fromMillis":
+			return c.timeAmount(call, owner, sel.Name, 1_000_000)
 		}
 	}
-	c.errf(sel.Pos, "%s no tiene la función asociada %s", owner, sel.Name)
+	if owner == ir.Time {
+		for _, unit := range ir.TimeUnits {
+			if unit.Constructor != "" && unit.Constructor == sel.Name {
+				return c.timeAmount(call, owner, sel.Name, unit.Nanoseconds)
+			}
+		}
+	}
+	if hint := oldTimeNames[sel.Name]; hint != "" {
+		c.errf(sel.Pos, "usa %s:%s", owner, hint)
+	} else if owner == ir.Time && inaccurateTime(sel.Name) {
+		c.errf(sel.Pos, "un mes o un año de Time es un promedio; tráelo con extend { Time:%s } from \"zr:time/inaccurate\"", sel.Name)
+	} else {
+		c.errf(sel.Pos, "%s no tiene la función asociada %s", owner, sel.Name)
+	}
 	return bad
+}
+
+func (c *checker) timeAmount(call *syntax.Call, owner *ir.TimeType, name string, unit int64) ir.Expr {
+	if len(call.Args) != 1 {
+		c.errf(call.Pos, "%s:%s pide un entero", owner, name)
+		return bad
+	}
+	x := c.expr(call.Args[0], ir.I128)
+	if x.Type() == ir.Invalid {
+		return bad
+	}
+	if !ir.IsInt(x.Type()) {
+		c.errf(call.Args[0].ExprPos(), "%s:%s necesita un entero; llegó %s", owner, name, x.Type())
+		return bad
+	}
+	return &ir.TimeCall{X: x, Unit: unit, T: owner}
+}
+
+// dateFrom ordena los campos con nombre. El año, el mes y el día no tienen un
+// valor que se pueda suponer; lo demás empieza en cero.
+func (c *checker) dateFrom(call *syntax.Call) ir.Expr {
+	const usage = "DateTime:from pide { year, month, day } y, si hace falta, hour, minute, second, milli, micro y nano"
+	if len(call.Args) != 1 {
+		c.errf(call.Pos, usage)
+		return bad
+	}
+	_, literal := unparen(call.Args[0]).(*syntax.GroupLit)
+	if _, bound := c.groupBinding(call.Args[0]); !literal && !bound {
+		c.errf(call.Args[0].ExprPos(), usage)
+		return bad
+	}
+	args := make([]ir.Expr, len(ir.DateFields))
+	valid := true
+	for _, field := range c.optionFields(call.Args[0]) {
+		i := slices.Index(ir.DateFields, field.Name)
+		if i < 0 || args[i] != nil {
+			c.errf(field.Pos, "campo %s repetido o desconocido; "+usage, field.Name)
+			valid = false
+			continue
+		}
+		value := field.Value
+		if value == nil {
+			value = &syntax.Selector{Pos: field.Pos, Name: field.Name, X: call.Args[0]}
+		}
+		args[i] = c.expr(value, ir.I64)
+		args[i] = widenNumber(args[i], ir.I64)
+		c.assignable(args[i], ir.I64, field.Pos)
+	}
+	for i := range args {
+		if args[i] != nil {
+			continue
+		}
+		if i < 3 {
+			if valid {
+				c.errf(call.Pos, "falta %s; "+usage, ir.DateFields[i])
+			}
+			return bad
+		}
+		args[i] = &ir.Const{T: ir.I64, Text: "0"}
+	}
+	return &ir.DateCall{Name: "from", Args: args, T: ir.ResultOf(ir.DateTime)}
 }
 
 func (c *checker) timeReader(call *syntax.Call, sel *syntax.Selector, recv ir.Expr, explicit []*syntax.TypeExpr) ir.Expr {
@@ -78,16 +187,74 @@ func (c *checker) timeReader(call *syntax.Call, sel *syntax.Selector, recv ir.Ex
 		c.errf(sel.Pos, "%s no es genérica; quita <…>", sel.Name)
 		return bad
 	}
+	switch sel.Name {
+	case "add":
+		if len(call.Args) != 1 {
+			c.errf(call.Pos, "add() pide un Time")
+			return bad
+		}
+		x := c.expr(call.Args[0], ir.Time)
+		if x.Type() != ir.Time {
+			c.assignable(x, ir.Time, call.Args[0].ExprPos())
+			return bad
+		}
+		return &ir.Binary{Op: "+", X: recv, Y: x, T: recv.Type()}
+	case "addMonths", "addYears":
+		return c.dateAdd(call, sel, recv)
+	}
 	if len(call.Args) > 0 {
 		c.errf(call.Pos, "%s() no recibe argumentos", sel.Name)
 		return bad
 	}
+	if recv.Type() == ir.DateTime {
+		switch sel.Name {
+		case "years", "totalMonths", "totalYears":
+			t := ir.I128
+			if sel.Name == "years" {
+				t = ir.I64
+			}
+			return &ir.DateCall{Name: sel.Name, X: recv, T: t}
+		case "months", "days", "yearDays":
+			return &ir.DateCall{Name: sel.Name, X: recv, T: ir.I32}
+		}
+	}
 	for _, unit := range ir.TimeUnits {
-		if unit.Reader == sel.Name {
+		switch sel.Name {
+		case unit.Reader:
+			return &ir.TimeCall{X: recv, Unit: unit.Nanoseconds, Cycle: unit.Cycle, T: ir.I32}
+		case unit.Total:
 			return &ir.TimeCall{X: recv, Unit: unit.Nanoseconds, T: ir.I128}
 		}
 	}
 	return bad
+}
+
+func (c *checker) dateAdd(call *syntax.Call, sel *syntax.Selector, recv ir.Expr) ir.Expr {
+	if len(call.Args) != 1 && len(call.Args) != 2 {
+		c.errf(call.Pos, "%s() pide un entero y, si hace falta, { overflow }", sel.Name)
+		return bad
+	}
+	n := widenNumber(c.expr(call.Args[0], ir.I64), ir.I64)
+	c.assignable(n, ir.I64, call.Args[0].ExprPos())
+	out := &ir.DateCall{Name: sel.Name, X: recv, Args: []ir.Expr{n}, T: ir.DateTime}
+	if len(call.Args) == 2 {
+		group, ok := unparen(call.Args[1]).(*syntax.GroupLit)
+		if !ok || len(group.Fields) != 1 || group.Fields[0].Name != "overflow" {
+			c.errf(call.Args[1].ExprPos(), "%s() necesita un space { overflow: \"cap\" } o { overflow: \"carry\" }", sel.Name)
+			return bad
+		}
+		lit, ok := unparen(group.Fields[0].Value).(*syntax.StringLit)
+		text := ""
+		if ok && len(lit.Parts) == 1 && lit.Parts[0].Expr == nil {
+			text = lit.Parts[0].Lit
+		}
+		if text != "cap" && text != "carry" {
+			c.errf(group.Fields[0].Pos, "overflow es \"cap\", que corta en el último día, o \"carry\", que pasa los días que faltan")
+			return bad
+		}
+		out.Carry = text == "carry"
+	}
+	return out
 }
 
 func timeBinaryType(op string, left, right ir.Type) ir.Type {
@@ -133,8 +300,11 @@ func (c *checker) timeCallHint(sel *syntax.Selector) ir.Type {
 		return nil
 	}
 	if owner := c.timeOwner(sel.X); owner != nil {
-		if ir.IsMoment(owner) && sel.Name == "now" {
+		if ir.IsMoment(owner) && sel.Name == "now" || owner == ir.DateTime && sel.Name == "fromMillis" {
 			return owner
+		}
+		if owner == ir.DateTime && (sel.Name == "from" || sel.Name == "parse") {
+			return ir.ResultOf(owner)
 		}
 		if owner == ir.Time {
 			for _, unit := range ir.TimeUnits {

@@ -77,6 +77,9 @@ func (c *checker) collectionIssue(t ir.Type, key bool, p syntax.Pos) string {
 		case *ir.Array:
 			return visit(v.Elem, part("el elemento del arreglo"))
 		case *ir.Tuple:
+			if len(v.Elems) > 12 {
+				return issue("se comparan tuplas de hasta 12 partes; usa un struct")
+			}
 			for i, item := range v.Elems {
 				if why := visit(item, part(fmt.Sprintf("el elemento %d", i))); why != "" {
 					return why

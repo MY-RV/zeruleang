@@ -131,7 +131,8 @@ func (p *programCheck) methodHeaders(c *checker) {
 		}
 		table := p.methods
 		key := owner
-		if extension {
+		// Lo que zr:time añade a sus tipos nativos viene con ellos.
+		if extension && !(c.module.Package == "zr:time" && ir.IsTime(owner)) {
 			table = c.extensions
 			key = target
 		}

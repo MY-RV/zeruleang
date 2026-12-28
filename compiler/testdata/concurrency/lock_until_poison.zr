@@ -28,6 +28,6 @@ main() {
     key.clearPoison()
   }
   _ := lock(llaves, {
-    entry: Async:until(() => n == 6, { timeout: Time:asNs(0) }), poisoned: "error"
+    entry: Async:until(() => n == 6, { timeout: Time:asNanos(0) }), poisoned: "error"
   }) { stdo.line(n) }
 }

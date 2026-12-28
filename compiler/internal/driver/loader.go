@@ -117,7 +117,9 @@ func (out *Analysis) loadModules(entry string, cfg *projectConfig, opts loadOpti
 			case strings.HasPrefix(imp.Path, "c:"):
 				// Ya se registró con las demás cabeceras del archivo.
 			case strings.HasPrefix(imp.Path, "zr:"):
-				imp.Target = lib.load(imp.Path, preludeTypes...)
+				if imp.Path != "zr:time" || mentionsCalendar(src) {
+					imp.Target = lib.load(imp.Path, preludeTypes...)
+				}
 			default:
 				target, targetPkg, targetCfg, err := importTarget(path, imp.Path, pkg, local)
 				if err != nil {

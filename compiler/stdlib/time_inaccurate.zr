@@ -1,0 +1,39 @@
+import { Time } from "zr:time"
+
+// Un lapso no sabe en qué mes empezó. Aquí un año son 365.2425 días y un mes
+// es la doceava parte: 30 días, 10 horas, 29 minutos y 6 segundos.
+MES! := 2_629_746i128
+ANIO! := 31_556_952i128
+DIA! := 86_400i128
+
+// Un lapso de n meses promedio.
+pub Time:asMonths(n: i64): Time => Time:asSeconds(MES * n)
+
+// Un lapso de n años promedio.
+pub Time:asYears(n: i64): Time => Time:asSeconds(ANIO * n)
+
+// Los años completos.
+pub Time.years(): i128 => this.totalYears()
+
+// Los meses que sobran de los años completos, de 0 a 11.
+pub Time.months(): i32 {
+  return checkedPart(this.totalMonths(), 12)
+}
+
+// Los días que sobran de los meses completos, de 0 a 30.
+pub Time.days(): i32 {
+  sobra := this.totalSeconds() - this.totalMonths() * MES
+  return checkedPart(sobra / DIA, 31)
+}
+
+// Los días que sobran de los años completos, de 0 a 365.
+pub Time.yearDays(): i32 {
+  sobra := this.totalSeconds() - this.totalYears() * ANIO
+  return checkedPart(sobra / DIA, 366)
+}
+
+loc checkedPart(n: i128, tope: i128): i32 {
+  parte, e := ((n % tope + tope) % tope) as i32
+  if e != nil { raise e }
+  return parte
+}

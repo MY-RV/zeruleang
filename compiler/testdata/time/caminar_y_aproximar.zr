@@ -1,0 +1,26 @@
+import { Time, DateTime, DateWalker, Weekday } from "zr:time"
+extend { days, months, years, yearDays, Time:asMonths, Time:asYears } from "zr:time/inaccurate"
+
+struct Cita { cuando: DateTime, nota: text }
+
+main() {
+  enero, e := DateTime:parse("2028-01-31T10:00:00Z")
+  if e != nil { raise e }
+  w := DateWalker:new(clone enero)
+  for _i in 0..4 {
+    w.addMonths(1)
+    stdo.line("{w.date()} {w.date().weekday()}")
+  }
+  w.addMonths(-4)
+  stdo.line("{w.date() == enero} {enero.weekday() == Weekday.Monday}")
+  w.addYears(1)
+  stdo.line(w.date())
+
+  t := Time:asDays(45)
+  stdo.line("{t.months()} {t.days()} {t.yearDays()} {t.years()} {t.totalDays()} {t.totalMonths()} {t.hours()}")
+  m := Time:asMonths(1)
+  stdo.line("{m.totalSeconds()} {m.months()} {m.days()} {m.hours()}:{m.minutes()}:{m.seconds()}")
+  stdo.line("{Time:asMonths(12) == Time:asYears(1)} {enero.add(m)} {Time:asDays(400).years()} {Time:asDays(400).yearDays()}")
+  stdo.line(Cita { cuando: clone enero, nota: "x" })
+  stdo.line([clone enero])
+}

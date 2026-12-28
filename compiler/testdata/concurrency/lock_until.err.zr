@@ -8,7 +8,7 @@ global := 1
 externa(): bool => global > 0
 struct Dato { n: i32 }
 cambiar(d: &Dato): bool { d.n += 1; return true }
-pausa(): bool { Thread:sleep(Time:asMs(1)); return true }
+pausa(): bool { Thread:sleep(Time:asMillis(1)); return true }
 esperar(r: Ref<i32>) {
   _ := lock(r.read, { entry: Async:until(() => r.read.v > 0) }) {}
 }
@@ -27,11 +27,11 @@ main() {
   _ := lock(d.write:{v}, { entry: Async:until(() => cambiar(v)) }) {} // ERROR: permiso de lectura
   a := ref Atomic<i32>:new(0)
   _ := lock(a.write:{v}, { entry: Async:until(() => { v.set(1); return true }) }) {} // ERROR: solo puede leer los destinos
-  _ := lock(r.read, { entry: Async:until(() => { _ := Async:sleep(Time:asMs(1)).wait(); return true }) }) {} // ERROR: condición de Async:until no puede esperar
+  _ := lock(r.read, { entry: Async:until(() => { _ := Async:sleep(Time:asMillis(1)).wait(); return true }) }) {} // ERROR: condición de Async:until no puede esperar
   _ := lock(r.read, { entry: Async:until(() => pausa()) }) {} // ERROR: condición de Async:until no puede esperar
   _ := lock(r.read, { entry: Async:until(() => 1) }) {} // ERROR: esperaba bool
   _ := lock(r.read, { entry: Async:until(() => true, { timeout: 0 }) }) {} // ERROR: timeout necesita Time
-  _ := lock(r.read:{v}, { entry: Async:until(() => v > 0, { timeout: Time:asMs(v) }) }) {} // ERROR: v no existe
+  _ := lock(r.read:{v}, { entry: Async:until(() => v > 0, { timeout: Time:asMillis(v) }) }) {} // ERROR: v no existe
   solo := iref 3
   _ := lock(solo.read, { entry: Async:until(() => true) }) {} // ERROR: usa waitWhileEq // WARNING: lock sobre IRef.read es innecesario
   _ := lock r.read { // ERROR: dentro de lock nada puede esperar

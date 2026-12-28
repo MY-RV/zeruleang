@@ -596,10 +596,8 @@ async fn zr_main() {
             '__zr_blk_18: {
                 let mut __zr_found_15: bool = false;
                 let uno = ((*__zr_locked_15)).get::<i32>(&(1)).inspect(|_| __zr_found_15 = true).map(|s| &**s);
-                let _: Option<ZrError> = (if __zr_found_15 { None } else { Some(ZrError::from(String::from("la clave no está"))) });
                 let mut __zr_found_16: bool = false;
                 let dos = ((*__zr_locked_15)).get::<i32>(&(2)).inspect(|_| __zr_found_16 = true).map(|s| &**s);
-                let _: Option<ZrError> = (if __zr_found_16 { None } else { Some(ZrError::from(String::from("la clave no está"))) });
                 println!("{} {} {}", ((*__zr_locked_15)).len(), (uno).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (dos).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
             }
         })

@@ -856,7 +856,6 @@ fn double(n: i32) -> i64 {
 fn showAll<I: ::std::clone::Clone + 'static + Send + Sync + crate::__ZrIterableTrait<i32>>(items: &I) {
     let mut __zr_found_5: bool = false;
     let primero: Option<i32> = { let mut __zr_tmp_2 = crate::__ZrIterableTrait::zr_iterator(items); let __zr_tmp_4 = 0usize; let mut __zr_tmp_5 = None; let mut __zr_tmp_6: usize = 0; while let Some(__zr_tmp_3) = ::std::iter::Iterator::next(&mut __zr_tmp_2) { if __zr_tmp_6 == __zr_tmp_4 { __zr_tmp_5 = Some(__zr_tmp_3); __zr_found_5 = true; break; } __zr_tmp_6 += 1; } __zr_tmp_5 };
-    let _: Option<ZrError> = (if __zr_found_5 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("generic {} {}", (primero).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), { let mut __zr_tmp_7 = crate::__ZrIterableTrait::zr_iterator(items); let __zr_tmp_9 = 2; let mut __zr_tmp_10 = false; while let Some(__zr_tmp_8) = ::std::iter::Iterator::next(&mut __zr_tmp_7) { if __zr_tmp_8 == __zr_tmp_9 { __zr_tmp_10 = true; break; } } __zr_tmp_10 });
     let mapped: Vec<i32> = { let mut __zr_tmp_12 = crate::__ZrIterableTrait::zr_iterator(items); let __zr_tmp_14 = &(::std::boxed::Box::new(|n: i32| n + 1)); let mut __zr_tmp_15 = ::std::vec::Vec::new(); while let Some(__zr_tmp_13) = ::std::iter::Iterator::next(&mut __zr_tmp_12) { __zr_tmp_15.push((__zr_tmp_14)(__zr_tmp_13)); } __zr_tmp_15 };
     let filtered: Vec<i32> = { let mut __zr_tmp_17 = crate::__ZrIterableTrait::zr_iterator(items); let __zr_tmp_19 = &(::std::boxed::Box::new(|n: i32| n > 1)); let mut __zr_tmp_20 = ::std::vec::Vec::new(); while let Some(__zr_tmp_18) = ::std::iter::Iterator::next(&mut __zr_tmp_17) { if (__zr_tmp_19)(__zr_tmp_18) { __zr_tmp_20.push(__zr_tmp_18); } } __zr_tmp_20 };
@@ -869,9 +868,8 @@ async fn zr_main() {
     let xs: Vec<i32> = vec![1, 2, 3];
     let mut __zr_found_7: bool = false;
     let x0: Option<i32> = (&(xs)).get(0usize).inspect(|_| __zr_found_7 = true).copied();
-    let _: Option<ZrError> = (if __zr_found_7 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     let mut __zr_found_8: bool = false;
-    let _: Option<i32> = (&(xs)).get(3usize).inspect(|_| __zr_found_8 = true).copied();
+    let _ = (&(xs)).get(3usize).inspect(|_| __zr_found_8 = true).copied();
     let fuera: Option<ZrError> = (if __zr_found_8 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("get {} {}", (x0).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), (fuera).is_some());
     println!("contains {} {}", { let __zr_tmp_24 = &(xs); let mut __zr_tmp_22 = __zr_tmp_24.iter().copied(); let __zr_tmp_25 = 2; let mut __zr_tmp_26 = false; while let Some(__zr_tmp_23) = ::std::iter::Iterator::next(&mut __zr_tmp_22) { if __zr_tmp_23 == __zr_tmp_25 { __zr_tmp_26 = true; break; } } __zr_tmp_26 }, { let __zr_tmp_30 = &(xs); let mut __zr_tmp_28 = __zr_tmp_30.iter().copied(); let __zr_tmp_31 = 4; let mut __zr_tmp_32 = false; while let Some(__zr_tmp_29) = ::std::iter::Iterator::next(&mut __zr_tmp_28) { if __zr_tmp_29 == __zr_tmp_31 { __zr_tmp_32 = true; break; } } __zr_tmp_32 });
@@ -881,15 +879,12 @@ async fn zr_main() {
     let empty: Vec<i32> = vec![];
     let mut __zr_found_9: bool = false;
     let nada: Option<i32> = (&(empty)).get(0usize).inspect(|_| __zr_found_9 = true).copied();
-    let _: Option<ZrError> = (if __zr_found_9 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("empty {} {} {} {}", !(nada).is_some(), { let __zr_tmp_48 = &(empty); let mut __zr_tmp_46 = __zr_tmp_48.iter().copied(); let __zr_tmp_49 = 1; let mut __zr_tmp_50 = false; while let Some(__zr_tmp_47) = ::std::iter::Iterator::next(&mut __zr_tmp_46) { if __zr_tmp_47 == __zr_tmp_49 { __zr_tmp_50 = true; break; } } __zr_tmp_50 }, (({ let __zr_tmp_54 = &(empty); let mut __zr_tmp_52 = __zr_tmp_54.iter().copied(); let __zr_tmp_55 = &(::std::boxed::Box::new(|n: i32| n + 1)); let mut __zr_tmp_56 = ::std::vec::Vec::new(); while let Some(__zr_tmp_53) = ::std::iter::Iterator::next(&mut __zr_tmp_52) { __zr_tmp_56.push((__zr_tmp_55)(__zr_tmp_53)); } __zr_tmp_56 }).len()), (({ let __zr_tmp_60 = &(empty); let mut __zr_tmp_58 = __zr_tmp_60.iter().copied(); let __zr_tmp_61 = &(::std::boxed::Box::new(|n: i32| true)); let mut __zr_tmp_62 = ::std::vec::Vec::new(); while let Some(__zr_tmp_59) = ::std::iter::Iterator::next(&mut __zr_tmp_58) { if (__zr_tmp_61)(__zr_tmp_59) { __zr_tmp_62.push(__zr_tmp_59); } } __zr_tmp_62 }).len()));
     let items: Count = Count { n: 3 };
     let mut __zr_found_10: bool = false;
     let i0: Option<i32> = { let mut __zr_tmp_64 = items.__zr_iterator(); let __zr_tmp_66 = 0usize; let mut __zr_tmp_67 = None; let mut __zr_tmp_68: usize = 0; while let Some(__zr_tmp_65) = ::std::iter::Iterator::next(&mut __zr_tmp_64) { if __zr_tmp_68 == __zr_tmp_66 { __zr_tmp_67 = Some(__zr_tmp_65); __zr_found_10 = true; break; } __zr_tmp_68 += 1; } __zr_tmp_67 };
-    let _: Option<ZrError> = (if __zr_found_10 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     let mut __zr_found_11: bool = false;
     let i9: Option<i32> = { let mut __zr_tmp_69 = items.__zr_iterator(); let __zr_tmp_71 = 9usize; let mut __zr_tmp_72 = None; let mut __zr_tmp_73: usize = 0; while let Some(__zr_tmp_70) = ::std::iter::Iterator::next(&mut __zr_tmp_69) { if __zr_tmp_73 == __zr_tmp_71 { __zr_tmp_72 = Some(__zr_tmp_70); __zr_found_11 = true; break; } __zr_tmp_73 += 1; } __zr_tmp_72 };
-    let _: Option<ZrError> = (if __zr_found_11 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("user {} {} {} {}", (i0).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), !(i9).is_some(), { let mut __zr_tmp_74 = items.__zr_iterator(); let __zr_tmp_76 = 2; let mut __zr_tmp_77 = false; while let Some(__zr_tmp_75) = ::std::iter::Iterator::next(&mut __zr_tmp_74) { if __zr_tmp_75 == __zr_tmp_76 { __zr_tmp_77 = true; break; } } __zr_tmp_77 }, { let mut __zr_tmp_79 = items.__zr_iterator(); let __zr_tmp_81 = 5; let mut __zr_tmp_82 = false; while let Some(__zr_tmp_80) = ::std::iter::Iterator::next(&mut __zr_tmp_79) { if __zr_tmp_80 == __zr_tmp_81 { __zr_tmp_82 = true; break; } } __zr_tmp_82 });
     let userMapped: Vec<i32> = { let mut __zr_tmp_84 = items.__zr_iterator(); let __zr_tmp_86 = &(::std::boxed::Box::new(|n: i32| n * 2)); let mut __zr_tmp_87 = ::std::vec::Vec::new(); while let Some(__zr_tmp_85) = ::std::iter::Iterator::next(&mut __zr_tmp_84) { __zr_tmp_87.push((__zr_tmp_86)(__zr_tmp_85)); } __zr_tmp_87 };
     let userFiltered: Vec<i32> = { let mut __zr_tmp_89 = items.__zr_iterator(); let __zr_tmp_91 = &(::std::boxed::Box::new(|n: i32| n > 1)); let mut __zr_tmp_92 = ::std::vec::Vec::new(); while let Some(__zr_tmp_90) = ::std::iter::Iterator::next(&mut __zr_tmp_89) { if (__zr_tmp_91)(__zr_tmp_90) { __zr_tmp_92.push(__zr_tmp_90); } } __zr_tmp_92 };
@@ -901,7 +896,6 @@ async fn zr_main() {
     showAll::<Count>(&(items));
     let mut __zr_found_12: bool = false;
     let segundo: Option<i32> = { let mut __zr_tmp_100 = sequence(); let __zr_tmp_102 = 1usize; let mut __zr_tmp_103 = None; let mut __zr_tmp_104: usize = 0; while let Some(__zr_tmp_101) = __zr_tmp_100.next().await { if __zr_tmp_104 == __zr_tmp_102 { __zr_tmp_103 = Some(__zr_tmp_101); __zr_found_12 = true; break; } __zr_tmp_104 += 1; } __zr_tmp_103 };
-    let _: Option<ZrError> = (if __zr_found_12 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("yield {} {}", (segundo).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), { let mut __zr_tmp_105 = sequence(); let __zr_tmp_107 = 2; let mut __zr_tmp_108 = false; while let Some(__zr_tmp_106) = __zr_tmp_105.next().await { if __zr_tmp_106 == __zr_tmp_107 { __zr_tmp_108 = true; break; } } __zr_tmp_108 });
     let yieldMapped: Vec<i32> = { let mut __zr_tmp_110 = sequence(); let __zr_tmp_112 = &(::std::boxed::Box::new(|n: i32| n + 10)); let mut __zr_tmp_113 = ::std::vec::Vec::new(); while let Some(__zr_tmp_111) = __zr_tmp_110.next().await { __zr_tmp_113.push((__zr_tmp_112)(__zr_tmp_111)); } __zr_tmp_113 };
     let yieldFiltered: Vec<i32> = { let mut __zr_tmp_115 = sequence(); let __zr_tmp_117 = &(::std::boxed::Box::new(|n: i32| n > 1)); let mut __zr_tmp_118 = ::std::vec::Vec::new(); while let Some(__zr_tmp_116) = __zr_tmp_115.next().await { if (__zr_tmp_117)(__zr_tmp_116) { __zr_tmp_118.push(__zr_tmp_116); } } __zr_tmp_118 };
@@ -912,7 +906,6 @@ async fn zr_main() {
     let hasBB: bool = { let __zr_tmp_133 = &(words); let mut __zr_tmp_131 = __zr_tmp_133.iter(); let __zr_tmp_134 = "bb"; let mut __zr_tmp_135 = false; while let Some(__zr_tmp_132) = ::std::iter::Iterator::next(&mut __zr_tmp_131) { if (&(__zr_tmp_132.as_str())[..] == &(__zr_tmp_134)[..]) { __zr_tmp_135 = true; break; } } __zr_tmp_135 };
     let mut __zr_found_13: bool = false;
     let palabra = (&(words)).get(0usize).inspect(|_| __zr_found_13 = true).map(|s| &**s);
-    let _: Option<ZrError> = (if __zr_found_13 { None } else { Some(ZrError::from(String::from("no hay un elemento en esa posición"))) });
     println!("text {} {} {} {}", hasBB, (sizes)[(1) as usize], ((long)[(0) as usize]).as_str(), (palabra).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
 }
 

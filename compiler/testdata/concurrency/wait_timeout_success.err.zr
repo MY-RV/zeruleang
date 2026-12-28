@@ -7,9 +7,9 @@ main() {
   _ := t.wait() // ERROR: el resultado de la tarea ya se entregó
 
   u := async { return [2] }
-  y, _ := u.wait({ timeout: Time:asNs(0) })
+  y, _ := u.wait({ timeout: Time:asNanos(0) })
   if y != nil {
-    _ := u.wait({ timeout: Time:asNs(0) }) // ERROR: el resultado de la tarea ya se entregó
+    _ := u.wait({ timeout: Time:asNanos(0) }) // ERROR: el resultado de la tarea ya se entregó
   }
 
   v := async { return [3] }

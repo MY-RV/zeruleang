@@ -13,10 +13,11 @@ var sources embed.FS
 // Source resuelve solo nombres de la biblioteca, nunca rutas del proyecto.
 func Source(module string) (string, bool) {
 	name, ok := strings.CutPrefix(module, "zr:")
-	if !ok || strings.Contains(name, "/") {
+	if !ok || strings.ContainsAny(name, "_.\\") {
 		return "", false
 	}
-	data, err := sources.ReadFile(name + ".zr")
+	// Un submódulo como zr:time/inaccurate vive en time_inaccurate.zr.
+	data, err := sources.ReadFile(strings.ReplaceAll(name, "/", "_") + ".zr")
 	return string(data), err == nil
 }
 

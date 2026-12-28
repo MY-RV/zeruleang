@@ -35,12 +35,12 @@ main() {
   _, end := checked { return xs[0u8..(i + 1)].len() }
   stdo.line(end)
   n := 170141183460469231731687303715884105727i128
-  _, scale := checked Time:asMs(n)
+  _, scale := checked Time:asMillis(n)
   stdo.line(scale)
-  _, wide := checked Time:asNs(170141183460469231731687303715884105728u128)
+  _, wide := checked Time:asNanos(170141183460469231731687303715884105728u128)
   stdo.line(wide)
-  _, instant := checked { return Instant:now() + Time:asNs(1) + Time:asNs(n) }
+  _, instant := checked { return Instant:now() + Time:asNanos(1) + Time:asNanos(n) }
   stdo.line(instant)
-  _, date := checked { return DateTime:now() + Time:asNs(n) }
+  _, date := checked { return DateTime:now() + Time:asNanos(n) }
   stdo.line(date)
 }

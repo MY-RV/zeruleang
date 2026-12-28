@@ -34,7 +34,7 @@ main() {
 
   listo := true
   condicion := fiber if listo => 40 else => 0
-  _, plazo := condicion.wait({ timeout: Time:asNs(0) })
+  _, plazo := condicion.wait({ timeout: Time:asNanos(0) })
   stdo.line(plazo != nil)
   valor, errorEspera := condicion.wait()
   if errorEspera != nil { raise errorEspera }

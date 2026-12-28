@@ -15,7 +15,7 @@ func TestInstantCountsFromBoot(t *testing.T) {
 	path := filepath.Join(sharedTempDir(t), "main.zr")
 	source := `import { Instant, DateTime } from "zr:time"
 main() {
-  stdo.line((DateTime:now() - Instant:now()).ms())
+  stdo.line((DateTime:now() - Instant:now()).totalMillis())
 }
 `
 	if err := os.WriteFile(path, []byte(source), 0o644); err != nil {

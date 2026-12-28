@@ -26,8 +26,10 @@ func librarySourceFile(module, name string) func() (string, error) {
 }
 
 var librarySources = map[string]func() (string, error){
-	pathURI(mathSourcePath): librarySourceFile(ir.MathModule, "math.zr"),
-	pathURI("zr:refs.zr"):   librarySourceFile("zr:refs", "refs.zr"),
+	pathURI(mathSourcePath):          librarySourceFile(ir.MathModule, "math.zr"),
+	pathURI("zr:refs.zr"):            librarySourceFile("zr:refs", "refs.zr"),
+	pathURI("zr:time.zr"):            librarySourceFile("zr:time", "time.zr"),
+	pathURI("zr:time/inaccurate.zr"): librarySourceFile("zr:time/inaccurate", "time_inaccurate.zr"),
 }
 
 func definitionLocation(loc location) *location {

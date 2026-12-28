@@ -64,13 +64,17 @@ func (c *checker) foreignOwner(name string) bool {
 	if _, ok := ir.Lookup(name); ok {
 		return true
 	}
-	// Los imports todavía no están resueltos cuando se separan las funciones.
-	for _, imp := range c.file.Imports {
-		if !imp.Extend && slices.ContainsFunc(imp.Names, func(n syntax.ImportName) bool { return n.Alias == name }) {
-			return true
-		}
+	if c.importsName(name) {
+		return true
 	}
 	return prelude[name] && !c.userName(name)
+}
+
+// Los imports todavía no están resueltos cuando se separan las funciones.
+func (c *checker) importsName(name string) bool {
+	return slices.ContainsFunc(c.file.Imports, func(imp *syntax.ImportDecl) bool {
+		return !imp.Extend && slices.ContainsFunc(imp.Names, func(n syntax.ImportName) bool { return n.Alias == name })
+	})
 }
 
 func (c *checker) iterableDecl(d, free *syntax.FuncDecl) bool {
@@ -87,7 +91,7 @@ func (c *checker) iterableDecl(d, free *syntax.FuncDecl) bool {
 	name := receiverParamName(arg.Type)
 	declared := slices.ContainsFunc(params, func(p *syntax.TypeParam) bool { return p.Name == name })
 	_, primitive := ir.Lookup(name)
-	if len(arg.Constraints) > 0 || name != "" && !declared && !primitive && !prelude[name] && !c.userName(name) {
+	if len(arg.Constraints) > 0 || name != "" && !declared && !primitive && !prelude[name] && !c.userName(name) && !c.importsName(name) {
 		params = append(params, &syntax.TypeParam{Pos: arg.Type.Pos, Name: name, Constraints: arg.Constraints})
 	}
 	self := "Iterable_" + d.Name
@@ -119,9 +123,6 @@ func (p *programCheck) registerLoose() {
 }
 
 func (c *checker) looseOwner(name string) ir.Type {
-	if t, ok := c.imports[name].(*ir.TimeType); ok {
-		return t
-	}
 	return c.ownerType(name)
 }
 
@@ -143,7 +144,7 @@ func (c *checker) addLoose(key looseKey, fn *ir.Func, name string, pos syntax.Po
 func (c *checker) ownAssociated(owner ir.Type, name string) bool {
 	if t, ok := owner.(*ir.TimeType); ok {
 		if ir.IsMoment(t) {
-			return name == "now"
+			return name == "now" || t == ir.DateTime && (name == "from" || name == "parse" || name == "fromMillis")
 		}
 		return slices.ContainsFunc(ir.TimeUnits[:], func(u ir.TimeUnit) bool { return u.Constructor == name })
 	}

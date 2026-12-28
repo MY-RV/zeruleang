@@ -166,7 +166,7 @@ func needsCheckedVariant(body *ir.Block) bool {
 		case *ir.Binary:
 			found = found || x.Protocol == nil && checkedVariantOp(x.Op, x.T) || checkedMethod(x.Op) != "" && ir.IsTime(x.T)
 		case *ir.TimeCall:
-			found = found || x.T == ir.Time && (x.Unit > 1 || x.X.Type() == ir.U128)
+			found = found || ir.IsTime(x.T) && x.X != nil && (x.Unit > 1 || x.X.Type() == ir.U128)
 		case *ir.Call:
 			found = found || x.Func.Name == "abs" && (x.Func.IsNumberMethod() && ir.IsSigned(x.Func.Owner) || x.Func.NumberListMethod().HasCheckedAbs())
 			found = found || x.Func.MayLimitNumberMath() || x.Func.NumberListMethod().HasNumberMathLimitation()

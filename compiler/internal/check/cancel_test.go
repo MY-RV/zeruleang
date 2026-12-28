@@ -10,8 +10,8 @@ func TestCancelWaitOptions(t *testing.T) {
 	p, errs := checkedSource(t, `import { CancelToken as Aviso } from "zr:sync"
 import { Time } from "zr:time"
 probar(t: Async<text>, c: Aviso) {
-  _ := t.wait({ cancel: c, timeout: Time:asMs(1) })
-  _ := t.wait({ timeout: Time:asMs(2), cancel: c })
+  _ := t.wait({ cancel: c, timeout: Time:asMillis(1) })
+  _ := t.wait({ timeout: Time:asMillis(2), cancel: c })
   c.cancel()
 }
 main() {

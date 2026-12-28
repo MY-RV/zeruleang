@@ -242,6 +242,7 @@ func (e *scanState) scanType(t ir.Type) {
 		e.scanType(t.Elem)
 	case *ir.TimeType:
 		e.usesTime, e.usesRuntime = true, true
+		e.usesDates = e.usesDates || t == ir.DateTime
 	case *ir.Function:
 		e.usesLending = e.usesLending || t.LendsCapture
 		e.scanType(t.Ret)
@@ -348,9 +349,17 @@ func (e *scanState) scanExpr(x ir.Expr) {
 		e.scanExpr(x.Arg)
 	case *ir.TimeCall:
 		e.usesMonotonic = e.usesMonotonic || x.T == ir.Instant
-		e.usesCalendar = e.usesCalendar || x.T == ir.DateTime
-		e.usesWideTimeInt = e.usesWideTimeInt || x.T == ir.Time && x.X.Type() == ir.U128
+		e.usesCalendar = e.usesCalendar || x.T == ir.DateTime && x.X == nil
+		e.usesTime = e.usesTime || ir.IsTime(x.T)
+		e.usesWideTimeInt = e.usesWideTimeInt || ir.IsTime(x.T) && x.X != nil && x.X.Type() == ir.U128
 		e.scanExpr(x.X)
+	case *ir.DateCall:
+		e.usesTime, e.usesDates, e.usesRuntime = true, true, true
+		e.usesError = e.usesError || x.T.Kind() == ir.KResult
+		e.scanExpr(x.X)
+		for _, arg := range x.Args {
+			e.scanExpr(arg)
+		}
 	case *ir.TaskSleep:
 		e.usesThreadSleep = e.usesThreadSleep || x.Thread
 		e.usesAsyncSleep = e.usesAsyncSleep || !x.Thread

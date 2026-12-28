@@ -1,7 +1,7 @@
 import { Time } from "zr:time"
 main() {
   t := async { return [7] }
-  x, e := t.wait({ timeout: Time:asNs(0) })
+  x, e := t.wait({ timeout: Time:asNanos(0) })
   if e == nil { stdo.line(x[0]) }
   if e != nil {
     y, otro := t.wait()
