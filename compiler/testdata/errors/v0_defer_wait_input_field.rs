@@ -642,6 +642,7 @@ async fn direct() {
     let mut __zr_live_4: crate::zr_rt::Live<crate::zr_rt::Task<Vec<i32>>> = crate::zr_rt::Live(::std::option::Option::None);
     let mut __zr_pending_7: ::std::option::Option<()> = ::std::option::Option::None;
     let mut __zr_result_12 = crate::zr_rt::catch_future(async {
+        println!("direct body");
         __zr_live_4.0 = ::std::option::Option::Some({
             crate::zr_rt::launch_task!(move || async move {
                 '__zr_blk_9: {
@@ -651,7 +652,6 @@ async fn direct() {
             })
         });
         __zr_pending_7 = ::std::option::Option::Some(());
-        println!("direct body");
     }).await;
     let __zr_failed_13 = __zr_result_12.is_err();
     let mut __zr_cleanup_result_14: ::std::result::Result<(), ::std::boxed::Box<dyn ::std::any::Any + Send>> = ::std::result::Result::Ok(());
