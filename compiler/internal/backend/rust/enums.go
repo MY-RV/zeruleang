@@ -528,7 +528,7 @@ func (e *emitter) enumTablePlace(x ir.Expr) (string, bool) {
 		}
 	case *ir.Index:
 		if base, ok := e.enumTablePlace(x.X); ok {
-			index := "(" + e.expr(x.At, natural) + ") as usize"
+			index := e.asIndex(x.At)
 			if ir.IsText(x.X.Type()) {
 				return e.textUnitAt(base, index, x.X.Type()), true
 			}

@@ -418,15 +418,19 @@ func (e *emitter) callTarget(x *ir.Call, args []string) string {
 			callee = rustCtor(e.interfaceType(iface)) + "::" + callee
 			args = append([]string{e.interfaceArgument(x.Receiver, &ir.Var{Type: iface, Mode: x.Func.Receiver.Mode})}, args...)
 		} else {
-			receiver := e.postfixBase(x.Receiver)
-			if x.Func.Receiver.Mode == "&" {
+			// Un solo camino por modo: escribir el receptor dos veces duplicaría
+			// el trabajo en cada eslabón de a.f().g().h().
+			var receiver string
+			switch x.Func.Receiver.Mode {
+			case "&":
 				receiver = e.place(x.Receiver)
-			}
-			if x.Func.Receiver.Mode == "*" {
+			case "*":
 				receiver = e.expr(x.Receiver, owned)
 				if _, ok := x.Receiver.(*ir.VarRef); !ok {
 					receiver = "(" + receiver + ")"
 				}
+			default:
+				receiver = e.postfixBase(x.Receiver)
 			}
 			callee = receiver + "." + callee
 		}

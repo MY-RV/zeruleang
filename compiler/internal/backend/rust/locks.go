@@ -241,7 +241,7 @@ func (e *emitter) lockGlobalPlace(x ir.Expr) string {
 	case *ir.Index:
 		base := e.lockGlobalPlace(v.X)
 		index := e.temp()
-		e.line("let %s = (%s) as usize;", index, e.expr(v.At, natural))
+		e.line("let %s = %s;", index, e.asIndex(v.At))
 		return projectedPlace("("+base+")["+index+"]", v.T)
 	case *ir.FieldRef:
 		return e.fieldPlace(e.lockGlobalPlace(v.X), v.X.Type(), v.Field, false)

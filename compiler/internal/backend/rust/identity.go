@@ -40,7 +40,7 @@ func (e *emitter) identityPointer(x ir.Expr) string {
 		return "(" + e.identityReference(x) + ").as_ptr().cast::<()>()"
 	}
 	if ix, ok := x.(*ir.Index); ok && ir.IsText(ix.X.Type()) {
-		index := "(" + e.expr(ix.At, natural) + ") as usize"
+		index := e.asIndex(ix.At)
 		switch ix.X.Type() {
 		case ir.String:
 			return identityThinPtr("&(" + e.textView(ix.X) + ").as_bytes()[" + index + "]")

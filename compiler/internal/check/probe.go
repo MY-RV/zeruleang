@@ -11,6 +11,7 @@ import (
 func (c *checker) typeProbe() *checker {
 	p := *c
 	p.editor = nil
+	p.hints = nil
 	p.errs, p.pending = nil, nil
 	p.protocolUses = nil
 	p.textableUses = ir.TextableUses{}

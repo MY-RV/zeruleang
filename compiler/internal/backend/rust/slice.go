@@ -6,14 +6,24 @@ import "github.com/my-rv/zeruleang/internal/ir"
 // sucesor, así que 255u8 llega a un array de 256. Si no cabe en usize, o es
 // negativo, el propio recorte da el error de rango.
 func (e *emitter) sliceBound(bound ir.Expr, inclusive, upper bool) string {
-	value := e.expr(bound, natural)
 	if !inclusive {
-		return "(" + value + ") as usize"
+		return e.asIndex(bound)
 	}
+	value := e.expr(bound, natural)
 	if !upper {
 		return "usize::try_from(" + value + ").unwrap_or(usize::MAX)"
 	}
 	return "usize::try_from(" + value + ").ok().and_then(|end| end.checked_add(1)).unwrap_or(usize::MAX)"
+}
+
+// asIndex convierte una posición a usize. Un entero de 128 bits puede no caber:
+// recortarlo leería otro elemento sin avisar, así que se lleva fuera de rango.
+func (e *emitter) asIndex(at ir.Expr) string {
+	value := e.expr(at, natural)
+	if t := at.Type(); t == ir.I128 || t == ir.U128 {
+		return "usize::try_from(" + value + ").unwrap_or(usize::MAX)"
+	}
+	return "(" + value + ") as usize"
 }
 
 func (e *emitter) slice(x *ir.Slice, c ctx) string {

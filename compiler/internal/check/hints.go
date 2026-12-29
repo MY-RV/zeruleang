@@ -9,8 +9,29 @@ import (
 
 // Sugerencias de tipo para inferencia sin evaluar expresiones.
 
+type hintKey struct {
+	e     syntax.Expr
+	scope *scope
+}
+
 // typeHint solo consulta tipos conocidos; no evalúa ni consume expresiones.
+// Mientras dura una consulta recuerda lo que ya respondió: una cadena como
+// a.f().g().h() pregunta varias veces por su receptor, y sin esa memoria el
+// trabajo se multiplicaría en cada eslabón.
 func (c *checker) typeHint(e syntax.Expr) ir.Type {
+	key := hintKey{e, c.scope}
+	if c.hints == nil {
+		c.hints = map[hintKey]ir.Type{}
+		defer func() { c.hints = nil }()
+	} else if t, ok := c.hints[key]; ok {
+		return t
+	}
+	t := c.computeHint(e)
+	c.hints[key] = t
+	return t
+}
+
+func (c *checker) computeHint(e syntax.Expr) ir.Type {
 	if key, ok := c.syntaxFieldPlace(e); ok {
 		if v := c.narrowed(key); v != nil {
 			return v.Type
@@ -320,29 +341,33 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		if e.Op == syntax.NOT {
 			n = "[!]"
 		}
-		if fn := c.method(c.typeHint(e.X), n, false); fn != nil {
+		x := c.typeHint(e.X)
+		if fn := c.method(x, n, false); fn != nil {
 			return fn.Ret
 		}
-		return c.typeHint(e.X)
+		return x
 	case *syntax.Binary:
 		if e.Op == syntax.COALESCE {
 			if _, nilLeft := unparen(e.X).(*syntax.NilLit); nilLeft {
 				return c.typeHint(e.Y)
 			}
 		}
-		if fn := c.method(c.typeHint(e.X), operatorProtocol[binOps[e.Op]], false); fn != nil {
+		// Se pregunta una sola vez por cada lado: en a + b + c + …, repetir
+		// la pregunta duplicaría el trabajo en cada término.
+		left := c.typeHint(e.X)
+		if fn := c.method(left, operatorProtocol[binOps[e.Op]], false); fn != nil {
 			return fn.Ret
 		}
 		switch e.Op {
 		case syntax.SHL, syntax.SHR:
-			return c.typeHint(e.X)
+			return left
 		case syntax.EQL, syntax.IDENTICAL, syntax.NEQ, syntax.LSS, syntax.LEQ, syntax.GTR, syntax.GEQ, syntax.LAND, syntax.LOR:
 			return ir.Bool
 		}
-		if isUntyped(e.X) && !isUntyped(e.Y) || isTextLiteral(e.X) && !isTextLiteral(e.Y) && ir.IsText(c.typeHint(e.Y)) {
-			return c.typeHint(e.Y)
+		right := c.typeHint(e.Y)
+		if isUntyped(e.X) && !isUntyped(e.Y) || isTextLiteral(e.X) && !isTextLiteral(e.Y) && ir.IsText(right) {
+			return right
 		}
-		left, right := c.typeHint(e.X), c.typeHint(e.Y)
 		if ir.IsTime(left) || ir.IsTime(right) {
 			return timeBinaryType(binOps[e.Op], left, right)
 		}
@@ -351,8 +376,13 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 		}
 		return left
 	case *syntax.Ternary:
-		if isUntyped(e.A) && !isUntyped(e.B) || isTextLiteral(e.A) && !isTextLiteral(e.B) && ir.IsText(c.typeHint(e.B)) {
+		if isUntyped(e.A) && !isUntyped(e.B) {
 			return c.typeHint(e.B)
+		}
+		if isTextLiteral(e.A) && !isTextLiteral(e.B) {
+			if b := c.typeHint(e.B); ir.IsText(b) {
+				return b
+			}
 		}
 		return c.typeHint(e.A)
 	case *syntax.StructLit:
@@ -449,25 +479,25 @@ func (c *checker) typeHint(e syntax.Expr) ir.Type {
 	case *syntax.CloneExpr:
 		return c.typeHint(e.X)
 	case *syntax.Index:
+		t := c.typeHint(e.X)
 		if _, ok := unparen(e.At).(*syntax.RangeExpr); ok {
-			t := c.typeHint(e.X)
 			if a, ok := t.(*ir.Array); ok && a.Len != nil {
 				return ir.ArrayOf(a.Elem)
 			}
 			return t
 		}
-		if fn := c.indexMethod(e, c.typeHint(e.X)); fn != nil {
+		if fn := c.indexMethod(e, t); fn != nil {
 			return fn.Ret
 		}
-		if t := c.typeHint(e.X); ir.IsText(t) {
+		if ir.IsText(t) {
 			return ir.TextUnit(t)
 		} else if t == ir.TextRunes {
 			return ir.Rune
 		}
-		if t := c.typeHint(e.X); ir.IsFiltered(t) {
+		if ir.IsFiltered(t) {
 			return ir.CollectionElement(t)
 		}
-		if a, ok := c.typeHint(e.X).(*ir.Array); ok {
+		if a, ok := t.(*ir.Array); ok {
 			elem := ir.ProjectedType(a.Elem)
 			if o, ok := elem.(*ir.Optional); ok {
 				if key, stable := c.readIndexPlace(e); stable && c.st.fields[key] {

@@ -50,6 +50,7 @@ type loopCtx struct {
 }
 
 type checker struct {
+	hints         map[hintKey]ir.Type // respuestas de la consulta de tipo en curso
 	file          *syntax.File
 	editor        *editorFile
 	cloning       syntax.Expr

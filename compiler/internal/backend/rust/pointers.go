@@ -52,7 +52,7 @@ func (e *emitter) rawAddress(x, root ir.Expr, forLock bool) string {
 	// IndexMut de Vec solo presta el elemento. Deriva la dirección del
 	// buffer completo para que add y sub puedan alcanzar los vecinos.
 	if i, ok := x.(*ir.Index); ok && i.X.Type().Kind() == ir.KArray && !ir.IsFixedArray(i.X.Type()) {
-		index := "(" + e.expr(i.At, natural) + ") as usize"
+		index := e.asIndex(i.At)
 		if !mutable {
 			return "::zrrt::pointer::Ptr::__zr_index(&(" + e.readPlace(i.X) + "), " + index + ")"
 		}

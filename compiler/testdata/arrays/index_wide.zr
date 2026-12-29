@@ -1,0 +1,12 @@
+// Un índice de 128 bits que no cabe en usize queda fuera de rango; recortado
+// a 64 bits leería la posición 1.
+main() {
+  xs := [1, 2, 3]
+  i: u128 = 18446744073709551617
+  { stdo.line(xs[i]) } rescue { stdo.line("out") }
+  { xs[i] = 9 } rescue { stdo.line("out") }
+  { stdo.line(xs[i..3].len()) } rescue { stdo.line("out") }
+  j: u128 = 1
+  stdo.line(xs[j])
+  stdo.line(xs[1])
+}

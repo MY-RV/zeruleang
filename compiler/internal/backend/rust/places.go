@@ -69,7 +69,7 @@ func (e *emitter) placeMode(x ir.Expr, mutable bool) string {
 			return e.expr(x, natural)
 		}
 		base := e.placeMode(x.X, mutable)
-		index := "(" + e.expr(x.At, natural) + ") as usize"
+		index := e.asIndex(x.At)
 		if ir.IsFiltered(x.X.Type()) {
 			return "(*(" + base + ")[" + index + "])"
 		}
@@ -97,7 +97,7 @@ func (e *emitter) stagePlace(x ir.Expr) string {
 	if index, ok := x.(*ir.Index); ok {
 		base := e.stagePlace(index.X)
 		idx := e.temp()
-		e.line("let %s = (%s) as usize;", idx, e.expr(index.At, natural))
+		e.line("let %s = %s;", idx, e.asIndex(index.At))
 		place := projectedPlace("("+base+")["+idx+"]", index.T)
 		if globalBase(index) != nil {
 			// El préstamo de comprobación no debe llegar a la escritura.
@@ -126,7 +126,7 @@ func (e *emitter) placeCode(x ir.Expr) (string, string) {
 	if index, ok := x.(*ir.Index); ok {
 		code, base := e.placeCode(index.X)
 		idx := e.temp()
-		code += "let " + idx + " = (" + e.expr(index.At, natural) + ") as usize; "
+		code += "let " + idx + " = " + e.asIndex(index.At) + "; "
 		place := projectedPlace("("+base+")["+idx+"]", index.T)
 		if globalBase(index) != nil {
 			code += "{ let _ = &(" + place + "); } "
@@ -192,12 +192,12 @@ func (e *emitter) indexedAssign(place ir.Expr, op string, value ir.Expr) {
 				e.line("%s", strings.TrimSpace(code))
 				code = ""
 			}
-			e.line("let %s = (%s) as usize;", i, e.expr(index.At, natural))
+			e.line("let %s = %s;", i, e.asIndex(index.At))
 			unit := e.textUnitAt("&("+base+")", i, index.X.Type())
 			e.line("let %s = %s;", v, e.intBinary(index.T, strings.TrimSuffix(op, "="), unit, "("+e.expr(value, natural)+")"))
 		} else {
 			e.line("let %s = %s;", v, e.expr(value, natural))
-			e.line("let %s = (%s) as usize;", i, e.expr(index.At, natural))
+			e.line("let %s = %s;", i, e.asIndex(index.At))
 		}
 		if _, generic := index.X.Type().(*ir.TypeParam); generic {
 			e.line("%s crate::"+e.textModule+"::Utf::text_set(&mut (%s), %s, %s);", code, base, i, v)
@@ -240,17 +240,17 @@ func (e *emitter) index(x *ir.Index, c ctx) string {
 		return e.enumTableRead(code, x.Type(), c)
 	}
 	if v, ok := x.X.(*ir.VarRef); ok && ir.BorrowedVariadic(v.Var) {
-		code := e.varName(v.Var) + "[(" + e.expr(x.At, natural) + ") as usize]"
+		code := e.varName(v.Var) + "[" + e.asIndex(x.At) + "]"
 		if c == owned {
 			return e.variadicOwnedElement(code, x.Type())
 		}
 		return code
 	}
 	if ir.IsText(x.X.Type()) {
-		return e.textUnitAt(e.textView(x.X), "("+e.expr(x.At, natural)+") as usize", x.X.Type())
+		return e.textUnitAt(e.textView(x.X), e.asIndex(x.At), x.X.Type())
 	}
 	if x.X.Type() == ir.TextRunes {
-		return "(" + e.expr(x.X, natural) + ").clone().nth((" + e.expr(x.At, natural) + ") as usize).expect(\"index out of bounds\")"
+		return "(" + e.expr(x.X, natural) + ").clone().nth(" + e.asIndex(x.At) + ").expect(\"index out of bounds\")"
 	}
 	code := e.readPlace(x)
 	if x.Type().Kind() == ir.KFunction {
