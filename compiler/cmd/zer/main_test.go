@@ -204,3 +204,19 @@ func TestWarningsAndErrors(t *testing.T) {
 		t.Fatal(stderr.String())
 	}
 }
+
+// Un programa sin extensión no se compila: el ejecutable lo reemplazaría.
+func TestBuildKeepsSource(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "program")
+	source := []byte("main() {}\n")
+	if err := os.WriteFile(path, source, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"build", path}, &stdout, &stderr); code == 0 || !strings.Contains(stderr.String(), ".zr") {
+		t.Fatalf("code=%d stderr=%q", code, stderr.String())
+	}
+	if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, source) {
+		t.Fatalf("source changed: %q %v", data, err)
+	}
+}

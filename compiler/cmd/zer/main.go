@@ -91,6 +91,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, code)
 		return 0
 	case "build":
+		// Sin extensión, el ejecutable tendría el mismo nombre que el programa y lo reemplazaría.
+		if filepath.Ext(path) != ".zr" {
+			return fail(stderr, errors.New("zer build espera un archivo .zr"))
+		}
 		bin, runner, err := driver.BuildProgram(path, true, options)
 		if err != nil {
 			return fail(stderr, err)
