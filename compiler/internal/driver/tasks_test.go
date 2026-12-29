@@ -66,7 +66,7 @@ func TestTaskRuntimeSelection(t *testing.T) {
 				t.Fatal(err)
 			}
 			task := strings.Contains(source, "async {")
-			if got.NeedsTokio != (task && runtime != "std") {
+			if got.NeedsTokio != (task && runtime == "tokio") {
 				t.Fatalf("runtime=%q tasks=%v: NeedsTokio=%v", runtime, task, got.NeedsTokio)
 			}
 			if got.UsesAsyncTasks != task || got.NeedsZrrt {
@@ -79,7 +79,7 @@ func TestTaskRuntimeSelection(t *testing.T) {
 				if !strings.Contains(got.Code, "fn zr_main()") || strings.Contains(got.Code, "async fn zr_main()") {
 					t.Fatal("lanzar no debe colorear main")
 				}
-				if runtime == "std" {
+				if runtime != "tokio" {
 					if strings.Contains(got.Code, "::tokio::") || !strings.Contains(got.Code, "::std::thread::spawn(move || run_worker(started))") {
 						t.Fatal("std no usa su grupo de hilos")
 					}

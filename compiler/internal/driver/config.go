@@ -341,3 +341,12 @@ func (c *projectConfig) adapterNeedsTokio(runtime string) bool {
 	t, ok := c.Rust["tokio"]
 	return ok && runtime != "std" && (t.Optional == nil || !*t.Optional || t.imported)
 }
+
+// runtime es el motor de las tareas: el propio, salvo que el proyecto pida otro
+// o importe crates de Rust, que pueden necesitar Tokio.
+func (c *projectConfig) runtime() string {
+	if c.Runtime.Use == "" && len(c.Rust) == 0 {
+		return "std"
+	}
+	return c.Runtime.Use
+}

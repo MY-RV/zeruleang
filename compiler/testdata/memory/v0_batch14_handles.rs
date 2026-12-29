@@ -528,17 +528,14 @@ mod zr_rt {
     }
     fn start_workers() -> WorkerPool {
         let count = worker_count();
-        // Tokio owns the OS workers. Each blocking worker services many lightweight
-        // futures until the process ends.
-        let runtime = ::tokio::runtime::Builder::new_multi_thread().worker_threads(2).max_blocking_threads(count).build().unwrap();
         let (started, workers) = ::std::sync::mpsc::channel();
         let handles: Vec<_> = (0..count).map(|_| {
             let started = started.clone();
-            runtime.spawn_blocking(move || run_worker(started))
+            ::std::thread::spawn(move || run_worker(started))
         }).collect();
         for _ in 0..count { workers.recv().unwrap(); }
         let join = move || {
-            for handle in handles { runtime.block_on(handle).unwrap(); }
+            for handle in handles { handle.join().unwrap(); }
         };
         WorkerPool { join: Mutex::new(Some(Box::new(join))) }
     }

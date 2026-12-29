@@ -22,7 +22,7 @@ type Diagnostics struct{ Text string }
 
 func (d *Diagnostics) Error() string { return d.Text }
 
-// Options selects the internal runtime. Empty emits tokio; builds use std if no vendor exists.
+// Options elige el motor de las tareas. Vacío usa el del proyecto: ver projectConfig.runtime.
 type Options struct {
 	Runtime string
 	// Warnings receives formatted, nonblocking diagnostics; nil keeps library calls silent.
@@ -66,7 +66,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 	compiling.Lock()
 	defer compiling.Unlock()
 	if options.Runtime == "" {
-		options.Runtime = cfg.Runtime.Use
+		options.Runtime = cfg.runtime()
 	}
 	if options.Runtime != "" && options.Runtime != "tokio" && options.Runtime != "std" {
 		return rust.Emission{}, fmt.Errorf("runtime desconocido %q: usa tokio o std", options.Runtime)
@@ -211,12 +211,9 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 		return "", nil, err
 	}
 	if options.Runtime == "" {
-		options.Runtime = cfg.Runtime.Use
+		options.Runtime = cfg.runtime()
 	}
 	vendor := VendorDirectory()
-	if !checkOnly && options.Runtime == "" && vendor == "" && len(cfg.Rust) == 0 {
-		options.Runtime = "std"
-	}
 	src, err := os.ReadFile(path)
 	if err != nil {
 		return "", nil, err

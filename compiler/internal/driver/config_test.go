@@ -203,3 +203,21 @@ func TestCargoDependencyOptions(t *testing.T) {
 		t.Fatalf("la forma corta de Cargo activa los defaults y pide una dependencia obligatoria:\n%s", manifest)
 	}
 }
+
+func TestDefaultRuntime(t *testing.T) {
+	for _, tc := range []struct{ name, use, crate, want string }{
+		{"sin configurar", "", "", "std"},
+		{"pedido en el proyecto", "tokio", "", "tokio"},
+		{"con un crate de Rust", "", "axum", ""},
+		{"con un crate y motor propio", "std", "axum", "std"},
+	} {
+		cfg := projectConfig{}
+		cfg.Runtime.Use = tc.use
+		if tc.crate != "" {
+			cfg.Rust = map[string]crateDependency{tc.crate: {Version: "1"}}
+		}
+		if got := cfg.runtime(); got != tc.want {
+			t.Errorf("%s: %q, esperaba %q", tc.name, got, tc.want)
+		}
+	}
+}

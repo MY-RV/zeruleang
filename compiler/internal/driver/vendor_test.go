@@ -21,7 +21,7 @@ func TestVendoredTokioBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("ZERULEAN_VENDOR", override)
-	bin, err := Build(path, false)
+	bin, err := BuildWithOptions(path, false, Options{Runtime: "tokio"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,8 @@ func TestVendoredTokioBuild(t *testing.T) {
 	if err != nil || !strings.Contains(string(source), "::tokio::runtime::Builder::new_multi_thread()") {
 		t.Fatal("runtime no es tokio")
 	}
-	if _, err := BuildWithOptions(path, false, Options{Runtime: "std"}); err != nil {
+	// Sin pedirlo, la carpeta de crates no cambia el motor.
+	if _, err := Build(path, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runner.ReadFile(configPath); err == nil {
@@ -76,7 +77,7 @@ func TestBrokenVendorDoesNotFallback(t *testing.T) {
 	if err := os.WriteFile(path, []byte("main() { t := async {}; t.wait() }"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Build(path, false)
+	_, err := BuildWithOptions(path, false, Options{Runtime: "tokio"})
 	if err == nil || !strings.Contains(err.Error(), "tokio") {
 		t.Fatalf("el vendor incompleto debe fallar offline: %v", err)
 	}
