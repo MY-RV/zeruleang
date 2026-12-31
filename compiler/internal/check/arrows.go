@@ -1,11 +1,11 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/adapter"
+	"github.com/my-rv/zeruleang/compiler/internal/adapter"
 	"reflect"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 type captureContext struct {
@@ -88,7 +88,7 @@ func (c *checker) checkArrow(e *syntax.Arrow, want ir.Type, inner *checker, own 
 		fn.Ret = expected.Ret
 	}
 	if expected != nil && len(e.Params) != len(expected.Params) {
-		inner.errf(e.Pos, "la arrow necesita %d parámetro(s); recibió %d", len(expected.Params), len(e.Params))
+		inner.errf(e.Pos, "arrow function needs %d parameter(s), got %d", len(expected.Params), len(e.Params))
 	}
 	inner.validateVariadics(e.Params)
 	for i, p := range e.Params {
@@ -100,7 +100,7 @@ func (c *checker) checkArrow(e *syntax.Arrow, want ir.Type, inner *checker, own 
 			t = expected.Params[i].Type
 			mode = expected.Params[i].Mode
 		} else {
-			inner.errf(p.Pos, "no se puede inferir el tipo de %s; escribe %s: T", p.Name, p.Name)
+			inner.errf(p.Pos, "cannot infer the type of %s; write %s: T", p.Name, p.Name)
 		}
 		v := inner.declare(p.Name, p.Pos, t, true)
 		v.Param = true
@@ -128,7 +128,7 @@ func (c *checker) checkArrow(e *syntax.Arrow, want ir.Type, inner *checker, own 
 	}
 	if print != nil {
 		if fn.Ret != ir.Invalid && fn.Ret != ir.Void {
-			inner.errf(e.Pos, "la expresión no devuelve nada; usa void como retorno")
+			inner.errf(e.Pos, "expression returns no value; use void as the return type")
 		}
 		fn.Ret = ir.Void
 		fn.Body = &ir.Block{Stmts: []ir.Stmt{print}}
@@ -150,7 +150,7 @@ func (c *checker) checkArrow(e *syntax.Arrow, want ir.Type, inner *checker, own 
 			fn.Ret = ir.Void
 		}
 		if fn.Ret != ir.Void && fn.Ret != ir.Invalid && !inner.st.dead {
-			inner.errf(e.Body.End, "falta return: la arrow debe devolver %s en todos los caminos", fn.Ret)
+			inner.errf(e.Body.End, "missing return: the arrow function must return %s on every path", fn.Ret)
 		}
 	}
 	c.errs, c.serial = inner.errs, inner.serial
@@ -162,7 +162,7 @@ func (c *checker) checkArrow(e *syntax.Arrow, want ir.Type, inner *checker, own 
 	}
 	if inner.arrow.lent {
 		if inner.arrow.owned {
-			c.errf(e.Pos, "la arrow no puede mezclar un préstamo de su captura con un resultado propio")
+			c.errf(e.Pos, "arrow function cannot return both a borrow from its capture and an owned value")
 		}
 		if capability(expected.Mode) > capability(mode) {
 			mode = expected.Mode
@@ -170,7 +170,7 @@ func (c *checker) checkArrow(e *syntax.Arrow, want ir.Type, inner *checker, own 
 	}
 	t := ir.FunctionWithResult(fn.Params, fn.Ret, mode, borrowed)
 	if fn.CursorBorrow != nil && fn.CursorBorrow.ForSignature(t.CursorBorrow) == nil {
-		c.errf(e.Pos, "la arrow que devuelve un iterador prestado necesita una sola entrada prestada; usa una función nombrada")
+		c.errf(e.Pos, "an arrow function that returns a borrowed iterator needs exactly one borrowed input; use a named function")
 	}
 	if fn.MemoryBorrow != nil {
 		signature := *t
@@ -221,7 +221,7 @@ func (c *checker) arrowResult(x ir.Expr, pos syntax.Pos) ir.Expr {
 			if valid {
 				if view.Mixed && v != nil {
 					// Returning a view into a local owned branch would escape it.
-					return c.needClone(x, pos, "el resultado puede pertenecer a una variable local")
+					return c.needClone(x, pos, "result may belong to a local variable")
 				}
 				return &ir.ViewValue{X: x, Mixed: view.Mixed}
 			}
@@ -258,7 +258,7 @@ func (c *checker) ownClosure(a *ir.Arrow, argument bool, p syntax.Pos) {
 	c.st.releaseArrow(a)
 	for _, cap := range a.Captures {
 		if a.T.LendsCapture && cap.Var.IsView && !ir.IsCopy(cap.Value.Type()) {
-			c.errf(p, "la arrow no puede guardar la vista prestada %s; usa clone antes de capturarla", cap.Var.Name)
+			c.errf(p, "arrow function cannot store the borrowed view %s; use clone before capturing it", cap.Var.Name)
 			continue
 		}
 		c.ownCapture(cap.Value, transferPurpose{kind: moveArrowCapture, argument: argument}, p)
@@ -269,30 +269,30 @@ func (c *checker) ownClosure(a *ir.Arrow, argument bool, p syntax.Pos) {
 func (c *checker) ownCapture(x ir.Expr, owner transferPurpose, p syntax.Pos) ir.Expr {
 	v := root(x)
 	if containsActive(x.Type()) {
-		c.errf(p, "ActiveLock y su release no se pueden capturar en %s", owner.destination())
+		c.errf(p, "cannot capture ActiveLock or its release in %s", owner.destination())
 		return x
 	}
 	if containsKeys(x.Type()) {
-		c.errf(p, "las llaves de lock no se pueden capturar en %s", owner.destination())
+		c.errf(p, "cannot capture lock keys in %s", owner.destination())
 		return x
 	}
 	if containsToken(x.Type()) {
-		c.errf(p, "el token de lock no se puede capturar en %s", owner.destination())
+		c.errf(p, "cannot capture the lock token in %s", owner.destination())
 		return x
 	}
 	if v != nil && (v.LockValue || hasLockLoan(c.st.viewLoans[v])) {
-		c.errf(p, "el préstamo de la captura no puede sobrevivir al lock; usa clone antes de capturarlo")
+		c.errf(p, "borrow from the capture cannot outlive the lock; use clone before capturing it")
 		return x
 	}
 	if ir.ContainsExclusive(x.Type()) {
-		c.errf(p, "no se puede capturar %s en %s: contiene un préstamo exclusivo", x.Type(), owner.destination())
+		c.errf(p, "cannot capture %s in %s: it contains an exclusive borrow", x.Type(), owner.destination())
 		return x
 	}
 	if en, ok := x.Type().(*ir.Enum); ok && !ir.IsCopy(en) {
 		return &ir.Clone{X: x, CaseOnly: true}
 	}
 	if v != nil && v.Param && v.Mode == "&" && ir.IsCopy(v.Type) {
-		c.errf(p, "%s no puede capturar el préstamo exclusivo %s; crea una copia local antes", owner.destination(), v.Name)
+		c.errf(p, "%s cannot capture the exclusive borrow %s; make a local copy first", owner.destination(), v.Name)
 		return x
 	}
 	if owner.kind == moveTaskCapture && ir.IsCopy(x.Type()) {
@@ -300,15 +300,15 @@ func (c *checker) ownCapture(x ir.Expr, owner transferPurpose, p syntax.Pos) ir.
 	}
 	if v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
 		if owner.kind == moveTaskCapture {
-			c.errf(p, "la tarea no puede capturar el préstamo %s; crea clone %s antes de lanzarla o usa un parámetro *", v.Name, v.Name)
+			c.errf(p, "task cannot capture the borrow %s; use clone %s before starting it or use a * parameter", v.Name, v.Name)
 		} else {
-			c.errf(p, "la arrow escapa y %s es un préstamo que no puede sobrevivir a su scope; usa *%s en la firma o captura una copia local con clone", v.Name, v.Type)
+			c.errf(p, "arrow function escapes and %s is a borrow that cannot outlive its scope; use *%s in the signature or capture a local copy with clone", v.Name, v.Type)
 		}
 		return x
 	}
 	if owner.kind == moveTaskCapture {
 		if view, _ := c.viewOf(x); view != nil && !view.Static {
-			c.errf(p, "la tarea no puede capturar una vista prestada; usa clone antes de lanzarla")
+			c.errf(p, "task cannot capture a borrowed view; use clone before starting it")
 			return x
 		}
 	}
@@ -431,7 +431,7 @@ func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
 			var loans []loan
 			for _, cap := range a.Captures {
 				if c.manualValue(cap.Var) {
-					c.errf(p, "no se puede guardar una función que toma prestado un dato del permiso manual")
+					c.errf(p, "cannot store a function that borrows data from the manual permit")
 				}
 				c.checkLoans(cap.Var, cap.Path, cap.Mode, p)
 				loans = append(loans, loan{v: cap.Var, path: cap.Path, mode: cap.Mode})
@@ -445,10 +445,10 @@ func (c *checker) bindClosure(v *ir.Var, x ir.Expr, p syntax.Pos) {
 	if v.Type.Kind() == ir.KFunction && x != nil && c.closureBindings != nil {
 		c.closureBindings[v] = append(c.closureBindings[v], x)
 		if v.CloneCallback && !c.cloneCallback(x, p) {
-			c.errf(p, "el callback no puede clonarse; guarda esta función en otra variable")
+			c.errf(p, "callback cannot be cloned; store this function in a separate variable")
 		}
 		if v.ThreadSafe && !c.threadTransferValue(x) {
-			c.errf(p, "thread no puede trasladar todas las funciones de %s; usa otra variable para esta función", v.Name)
+			c.errf(p, "thread cannot move every function in %s; use a separate variable for this function", v.Name)
 		}
 	}
 }
@@ -490,24 +490,24 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		return c.mathValue(e, fn, want)
 	}
 	if fn.UnsafeLevel != ir.UnsafeNone {
-		c.errf(e.Pos, "%s() solo se llama por su nombre dentro de un bloque unsafe; usa una arrow con su propio bloque", fn.Name)
+		c.errf(e.Pos, "%s() can only be called by name inside an unsafe block; use an arrow function with its own block", fn.Name)
 		return bad
 	}
 	if _, inline := fn.Bridge.(*adapter.Call); inline {
-		c.errf(e.Pos, "esta función Rust se adapta en la llamada; llámala por su nombre")
+		c.errf(e.Pos, "this Rust function is adapted at the call site; call it by name")
 		return bad
 	}
 	if len(fn.TypeParams) > 0 {
 		expected, ok := want.(*ir.Function)
 		if !ok {
-			c.errf(e.Pos, "la función genérica necesita un tipo de función esperado")
+			c.errf(e.Pos, "generic function needs an expected function type")
 			return bad
 		}
 		sub := map[*ir.TypeParam]ir.Type{}
 		inferType(ir.FunctionOf(fn.Params, fn.Ret, ""), expected, sub)
 		for _, p := range fn.TypeParams {
 			if sub[p] == nil {
-				c.errf(e.Pos, "no se puede inferir %s; anota el tipo de función", p.Name)
+				c.errf(e.Pos, "cannot infer %s; annotate the function type", p.Name)
 				return bad
 			}
 		}
@@ -530,7 +530,7 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 	}
 
 	if fn.MemoryBorrow != nil {
-		c.errf(e.Pos, "la función devuelve un dueño que presta su memoria; llámala por su nombre")
+		c.errf(e.Pos, "function returns an owner backed by borrowed memory; call it by name")
 		return bad
 	}
 	t := ir.FunctionWithResult(fn.Params, fn.Ret, "", borrowed)
@@ -538,7 +538,7 @@ func (c *checker) functionValue(e *syntax.Ident, want ir.Type) ir.Expr {
 		c.callbackCloneError(&ir.FuncRef{Func: fn, T: t}, e.Pos)
 	}
 	if fn.CursorBorrow != nil && fn.CursorBorrow.ForSignature(t.CursorBorrow) == nil {
-		c.errf(e.Pos, "la función que devuelve un iterador prestado necesita una sola entrada prestada; llámala por su nombre")
+		c.errf(e.Pos, "function returning a borrowed iterator needs exactly one borrowed input; call it by name")
 		return bad
 	}
 	return &ir.FuncRef{Line: e.Pos.Line, Col: e.Pos.Col, Func: fn, T: t}
@@ -598,7 +598,7 @@ func (c *checker) invoke(fun ir.Expr, args []syntax.Expr, p syntax.Pos) ir.Expr 
 	}
 	variadic := len(t.Params) > 0 && t.Params[len(t.Params)-1].Variadic
 	if !variadic && len(args) != len(t.Params) || variadic && len(args) < len(t.Params)-1 {
-		c.errf(p, "la función pide %d argumento(s), recibió %d", len(t.Params), len(args))
+		c.errf(p, "function takes %d argument(s), got %d", len(t.Params), len(args))
 		return bad
 	}
 	if mode == "&" {

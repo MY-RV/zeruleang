@@ -7,8 +7,8 @@ import (
 	"math/big"
 	"strconv"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // limitType reconoce i32:MAX y los demás límites de un tipo numérico.
@@ -53,7 +53,7 @@ func (c *checker) numberLimit(e *syntax.Selector) ir.Expr {
 func (c *checker) checkShift(t ir.Type, value ir.Expr, pos syntax.Pos) {
 	if !ir.IsBitInteger(value.Type()) {
 		if value.Type() != ir.Invalid {
-			c.errf(pos, "la cantidad del corrimiento debe ser un entero, hay %s", value.Type())
+			c.errf(pos, "shift amount must be an integer, got %s", value.Type())
 		}
 		return
 	}
@@ -66,7 +66,7 @@ func (c *checker) checkShift(t ir.Type, value ir.Expr, pos syntax.Pos) {
 		count, ok := constant.Uint64Val(constantValue(n))
 		for _, typ := range types {
 			if !ok || count >= uint64(ir.Bits(typ)) {
-				c.errf(pos, "corrimiento de %s bits en un %s", n.Text, typ)
+				c.errf(pos, "shift by %s bits in %s", n.Text, typ)
 				return
 			}
 		}
@@ -79,7 +79,7 @@ func (c *checker) checkDivisor(value ir.Expr, pos syntax.Pos) {
 	}
 	n := c.integerConstant(value, pos)
 	if n != nil && constant.Sign(constantValue(n)) == 0 {
-		c.errf(pos, "división por cero; usa un divisor distinto de cero")
+		c.errf(pos, "division by zero; use a nonzero divisor")
 	}
 }
 
@@ -113,7 +113,7 @@ func (c *checker) numberConstant(value ir.Expr, pos syntax.Pos) *ir.Const {
 func (c *checker) checkIndexSign(x ir.Expr, p syntax.Pos) {
 	if k := c.integerConstant(x, p); k != nil {
 		if n := constantValue(k); n != nil && n.Kind() == constant.Int && constant.Sign(n) < 0 {
-			c.errf(p, "un índice no puede ser negativo (%s); usa una posición desde cero", k.Text)
+			c.errf(p, "index cannot be negative (%s); use a zero-based position", k.Text)
 		}
 	}
 }
@@ -200,7 +200,7 @@ func numericHint(x ir.Expr, want ir.Type) string {
 	case *ir.Const:
 		name = x.Text
 	}
-	return fmt.Sprintf("convierte con as: %s as %s", name, want)
+	return fmt.Sprintf("convert with as: %s as %s", name, want)
 }
 func (c *checker) numericMismatch(p syntax.Pos, message string, x, y ir.Expr) {
 	if ir.IsNumeric(x.Type()) && ir.IsNumeric(y.Type()) {
@@ -219,17 +219,17 @@ func (c *checker) numberAs(e *syntax.AsExpr, target ir.Type) ir.Expr {
 		return &ir.NumberLookup{X: x, T: target}
 	}
 	if from == ir.Bool && target == ir.I32 {
-		c.errf(e.Pos, "bool no se convierte a i32 con as; usa b ? 1 : 0")
+		c.errf(e.Pos, "bool cannot be converted to i32 with as; use b ? 1 : 0")
 		return bad
 	}
-	c.errf(e.Pos, "no hay conversión de %s a %s con as", from, target)
+	c.errf(e.Pos, "cannot convert %s to %s with as", from, target)
 	return bad
 }
 
 func (c *checker) numberCall(call *syntax.Call, sel *syntax.Selector, recv ir.Expr, method builtinMethod) ir.Expr {
 	arity := len(method.params)
 	if len(call.Args) != arity {
-		c.errf(call.Pos, "%s() pide %d argumento(s), recibió %d", sel.Name, arity, len(call.Args))
+		c.errf(call.Pos, "%s() takes %d argument(s), got %d", sel.Name, arity, len(call.Args))
 		return bad
 	}
 	fn := method.numberSignature(recv.Type(), sel.Name)

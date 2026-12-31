@@ -1,16 +1,16 @@
 items(): Yield<i32> { yield 1 }
 take<T>(x: *T) {}
 twice<T>(x: *T) {
-  take(x) // ERROR: Escribe clone x
-  take(x) // ERROR: Yield no se puede clonar
+  take(x) // ERROR: x is moved here and used again on line 5. Write clone x
+  take(x) // ERROR: x no longer has a value: it moved to take() (line 4). Yield cannot be cloned
 }
-duplicate<T>(x: *T): T => clone x // ERROR: Yield no se puede clonar
-copyBorrow<T>(x: T) { take(x) } // ERROR: Yield no se puede clonar desde un préstamo
+duplicate<T>(x: *T): T => clone x // ERROR: Yield cannot be cloned
+copyBorrow<T>(x: T) { take(x) } // ERROR: Yield cannot be cloned from a borrow
 
 main() {
   cursor := items()
   take(cursor)
-  take(cursor) // ERROR: Yield no se puede clonar
+  take(cursor) // ERROR: cursor no longer has a value: it moved to take() (line 12). Yield cannot be cloned
   twice(items())
   _ := duplicate(items())
   copyBorrow(items())

@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 type variadicReferenceKey struct {
@@ -209,10 +209,10 @@ func (c *checker) makeTypeParams(ds []*syntax.TypeParam) []*ir.TypeParam {
 	var out []*ir.TypeParam
 	for _, d := range ds {
 		if _, primitive := ir.Lookup(d.Name); primitive || prelude[d.Name] || d.Name == "this" {
-			c.errf(d.Pos, "%s está reservado; usa otro parámetro de tipo", d.Name)
+			c.errf(d.Pos, "%s is reserved; use another type parameter", d.Name)
 		}
 		if c.typeParams[d.Name] != nil {
-			c.errf(d.Pos, "tipo %s repetido; usa otro nombre", d.Name)
+			c.errf(d.Pos, "duplicate type %s; use another name", d.Name)
 		}
 		p := &ir.TypeParam{Name: d.Name}
 		c.typeParams[d.Name] = p
@@ -265,7 +265,7 @@ func (c *checker) makeFunctionTypeParams(d *syntax.FuncDecl) []*ir.TypeParam {
 	for i, p := range params {
 		p.Numeric = lengths[p.Name]
 		if p.Numeric && len(d.TypeParams[i].Constraints) != 0 {
-			c.errf(d.TypeParams[i].Pos, "%s es un parámetro de largo; quita sus restricciones de tipo", p.Name)
+			c.errf(d.TypeParams[i].Pos, "%s is a length parameter; remove its type constraints", p.Name)
 		}
 	}
 	return params
@@ -309,24 +309,24 @@ func (c *checker) resolveBounds() {
 				} else if name == "Integer" || c.aliases[name] != nil {
 					b.List = c.resolveTypeList(name)
 					if b.List == nil {
-						c.errf(bound.Pos, "%s no es una lista de tipos; usa type %s = A | B sin literales", bound.Name, name)
+						c.errf(bound.Pos, "%s is not a type list; use type %s = A | B without literals", bound.Name, name)
 						continue
 					}
 					if len(bound.Args) > 0 {
-						c.errf(bound.Pos, "%s no recibe tipos", bound.Name)
+						c.errf(bound.Pos, "%s takes no types", bound.Name)
 					}
 				} else {
 					switch name {
 					case "Utf":
-						c.errf(bound.Pos, "usa UTF: la interfaz común se escribe en mayúsculas")
+						c.errf(bound.Pos, "use UTF; the common interface is uppercase")
 						continue
 					case "UTF", "Ordered", "Equatable", "Hashable", "Textable":
 						if len(bound.Args) > 0 {
-							c.errf(bound.Pos, "%s no recibe tipos", bound.Name)
+							c.errf(bound.Pos, "%s takes no types", bound.Name)
 						}
 					case "Iterator", "Iterable":
 						if len(bound.Args) != 1 {
-							c.errf(bound.Pos, "%s necesita <T>", bound.Name)
+							c.errf(bound.Pos, "%s needs <T>", bound.Name)
 						} else {
 							b.Elem = c.resolveType(bound.Args[0])
 						}
@@ -334,7 +334,7 @@ func (c *checker) resolveBounds() {
 						if c.nameHint(bound.Pos, name) {
 							continue
 						}
-						c.errf(bound.Pos, "restricción genérica %s desconocida; declara o importa la interfaz o la lista de tipos", bound.Name)
+						c.errf(bound.Pos, "unknown generic constraint %s; declare or import the interface or type list", bound.Name)
 					}
 				}
 				item.ps[i].Constraints = append(item.ps[i].Constraints, b)
@@ -423,7 +423,7 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 		}
 		t := args[i]
 		if tp == ir.Atomic.TypeParams[0] && t != ir.Invalid && t != ir.Bool && t.Kind() != ir.KPointer && !c.integerList.Admits(t) {
-			c.errf(p, "Atomic no admite %s; usa bool, un entero de 8 a 64 bits, usize, isize o @T", t)
+			c.errf(p, "Atomic does not support %s; use bool, an 8- to 64-bit integer, usize, isize, or @T", t)
 			continue
 		}
 		// El mapa guarda V por movimiento. Solo clone necesita poder copiarlo.
@@ -432,7 +432,7 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 		}
 		c.syncClone(t, p)
 		if !concrete && !ir.IsCloneable(t) && containsOwnedYield(t) {
-			c.errf(p, "este genérico exige copias y Yield no se puede clonar; recibe *Yield<T> o usa una función libre que lo mueva")
+			c.errf(p, "this generic requires copies and Yield cannot be cloned; take *Yield<T> or use a free function that moves it")
 			continue
 		}
 		if t == ir.Invalid {
@@ -440,25 +440,25 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 		}
 		if tp.Numeric {
 			if !isArrayLength(t) {
-				c.errf(p, "%s necesita un largo entero, llegó %s", tp.Name, t)
+				c.errf(p, "%s needs an integer length, got %s", tp.Name, t)
 			}
 			continue
 		}
 		for _, b := range tp.Constraints {
 			if b.List != nil {
 				if !b.List.Admits(t) {
-					c.errf(p, "%s no cumple %s; usa un tipo de la lista", t, b.Name)
+					c.errf(p, "%s does not satisfy %s; use a type from the list", t, b.Name)
 				}
 				continue
 			}
 			if b.Name == "Hashable" {
 				if why := c.collectionIssue(t, true, p); why != "" {
-					c.errf(p, "%s no puede ser clave: %s", t, why)
+					c.errf(p, "%s cannot be a key: %s", t, why)
 				}
 				continue
 			}
 			if b.Name == "Iterator" && compilerSequence(t) {
-				c.errf(p, "%s no cumple Iterator: %s", t, iteratorMissingEndValue)
+				c.errf(p, "%s does not satisfy Iterator: %s", t, iteratorMissingEndValue)
 				continue
 			}
 			if b.Interface != nil {
@@ -468,7 +468,7 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 			if b.Name == "Textable" {
 				format, why := c.textFormat(t, p, true)
 				if why != "" {
-					c.errf(p, "%s no cumple Textable: %s; define un método [text]", t, why)
+					c.errf(p, "%s does not satisfy Textable: %s; define a [text] method", t, why)
 				} else {
 					c.recordTextable(tp, t, format)
 				}
@@ -476,9 +476,9 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 			}
 			if t.Kind() == ir.KInterface && !(t == ir.UTF && b.Name == "UTF") {
 				if b.Name == "Ordered" || b.Name == "Equatable" {
-					c.errf(p, "la interfaz dinámica %s no cumple %s: sus valores pueden tener tipos concretos distintos; pasa el tipo concreto o usa una función de comparación", t, b.Name)
+					c.errf(p, "dynamic interface %s does not satisfy %s: its values can have different concrete types; pass the concrete type or use a comparison function", t, b.Name)
 				} else {
-					c.errf(p, "la interfaz dinámica %s no cumple %s; pasa el tipo concreto", t, b.Name)
+					c.errf(p, "dynamic interface %s does not satisfy %s; pass the concrete type", t, b.Name)
 				}
 				continue
 			}
@@ -525,14 +525,14 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 						if !c.safeProtocol(f, b.Name, p) {
 							continue
 						}
-						c.memberVisible(f.Vis, t, p, "protocolo [<]")
+						c.memberVisible(f.Vis, t, p, "protocol [<]")
 					}
 				case "Equatable":
 					if f := c.method(t, "[==]", false); f != nil {
 						if !c.safeProtocol(f, b.Name, p) {
 							continue
 						}
-						c.memberVisible(f.Vis, t, p, "protocolo [==]")
+						c.memberVisible(f.Vis, t, p, "protocol [==]")
 					}
 				case "Iterator", "Iterable":
 					if concrete && b.Name == "Iterable" && directCollection(t) {
@@ -544,10 +544,10 @@ func (c *checker) checkTypeArgs(ps []*ir.TypeParam, args []ir.Type, p syntax.Pos
 			}
 			if !ok {
 				if b.Name == "Ordered" && ir.IsFloat(t) {
-					c.errf(p, "%s no cumple Ordered: NaN impide un orden total", t)
+					c.errf(p, "%s does not satisfy Ordered: NaN prevents a total order", t)
 					continue
 				}
-				c.errf(p, "%s no cumple %s; agrega el protocolo o usa otro tipo", t, b.Name)
+				c.errf(p, "%s does not satisfy %s; add the protocol or use another type", t, b.Name)
 			}
 		}
 	}
@@ -749,7 +749,7 @@ func (c *checker) genericArgument(p *ir.TypeParam, arg *syntax.TypeExpr) ir.Type
 			return c.arrayLength(&syntax.Ident{Pos: arg.Pos, Name: arg.Name})
 		}
 	}
-	c.errf(arg.Pos, "%s necesita un entero o un parámetro de largo", p.Name)
+	c.errf(arg.Pos, "%s needs an integer or a length parameter", p.Name)
 	return ir.Invalid
 }
 
@@ -776,14 +776,14 @@ func (c *checker) inferArgument(pattern ir.Type, arg syntax.Expr, sub map[*ir.Ty
 func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []syntax.Expr, want ir.Type, p syntax.Pos) (*ir.Func, bool) {
 	if len(fn.TypeParams) == 0 {
 		if len(explicit) > 0 {
-			c.errf(p, "%s no es genérica; quita <…>", fn.Name)
+			c.errf(p, "%s is not generic; remove <…>", fn.Name)
 		}
 		return fn, false
 	}
 	sub := map[*ir.TypeParam]ir.Type{}
 	if len(explicit) > 0 {
 		if len(explicit) != len(fn.TypeParams) {
-			c.errf(p, "%s pide %d tipos, recibió %d", fn.Name, len(fn.TypeParams), len(explicit))
+			c.errf(p, "%s takes %d types, got %d", fn.Name, len(fn.TypeParams), len(explicit))
 			return fn, false
 		}
 		for i, a := range explicit {
@@ -854,9 +854,9 @@ func (c *checker) genericCall(fn *ir.Func, explicit []*syntax.TypeExpr, args []s
 		t := sub[tp]
 		if t == nil {
 			if tp.Numeric {
-				c.errf(p, "no se puede inferir el largo %s; escribe %s<%s>(…) con el largo", tp.Name, fn.Name, tp.Name)
+				c.errf(p, "cannot infer length %s; specify the length in %s<%s>(…)", tp.Name, fn.Name, tp.Name)
 			} else {
-				c.errf(p, "no se puede inferir %s; escribe %s<T>(…)", tp.Name, fn.Name)
+				c.errf(p, "cannot infer %s; write %s<T>(…)", tp.Name, fn.Name)
 			}
 			t = ir.Invalid
 			sub[tp] = t
@@ -964,7 +964,7 @@ func (c *checker) inferOwner(fn *ir.Func, args []syntax.Expr, want ir.Type, p sy
 	for _, tp := range st.TypeParams {
 		t := sub[tp]
 		if t == nil {
-			c.errf(p, "no se puede inferir %s; escribe %s<T>:%s(…)", tp.Name, st.Name, fn.Name)
+			c.errf(p, "cannot infer %s; write %s<T>:%s(…)", tp.Name, st.Name, fn.Name)
 			t = ir.Invalid
 			sub[tp] = t
 		}
@@ -1058,13 +1058,13 @@ func (c *checker) validateStructLayout(st *ir.Struct, p syntax.Pos) {
 			}
 			if path[base] {
 				if !indirect {
-					c.errf(p, "%s contiene un ciclo de campos por valor; usa otro tipo", st.Name)
+					c.errf(p, "%s contains a cycle of by-value fields; use another type", st.Name)
 					return false
 				}
 				if t.Base != nil {
 					for i, a := range t.Args {
 						if i >= len(base.TypeParams) || a != base.TypeParams[i] {
-							c.errf(p, "la recursión de %s puede hacer que sus argumentos crezcan sin límite; conserva los argumentos al cerrar el ciclo", base.Name)
+							c.errf(p, "recursion in %s can make its arguments grow without bound; keep the arguments the same when closing the cycle", base.Name)
 							return false
 						}
 					}
@@ -1095,7 +1095,7 @@ func (c *checker) validateStructLayout(st *ir.Struct, p syntax.Pos) {
 			used = used || usesParam(f.Type, tp)
 		}
 		if !used {
-			c.errf(p, "%s no se usa en los campos de %s; úsalo o quita el parámetro", tp.Name, st.Name)
+			c.errf(p, "%s is unused in the fields of %s; use it or remove the parameter", tp.Name, st.Name)
 		}
 	}
 }

@@ -3,7 +3,7 @@ package rust
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func usesErasedUTFInstantiation(fn *ir.Func) bool {
@@ -222,7 +222,7 @@ const genericErasedUTFRuntime = `
                 (Self::U8(s), UtfUnit::U8(v)) => Utf::text_set(s, i, v),
                 (Self::U16(s), UtfUnit::U16(v)) => Utf::text_set(s, i, v),
                 (Self::U32(s), UtfUnit::U32(v)) => Utf::text_set(s, i, v),
-                _ => panic!("la unidad no corresponde a la codificación del texto"),
+                _ => panic!("code unit does not match the text encoding"),
             }
         }
     }

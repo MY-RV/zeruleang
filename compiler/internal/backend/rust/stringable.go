@@ -3,7 +3,7 @@ package rust
 import (
 	"slices"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func textableMethod(f *ir.Func) bool {

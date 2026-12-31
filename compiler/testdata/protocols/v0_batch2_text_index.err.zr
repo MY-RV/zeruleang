@@ -1,8 +1,8 @@
 main() {
   s := "ñ"
-  s[0] = 1u8 // ERROR: el texto no se asigna por índice
+  s[0] = 1u8 // ERROR: cannot assign to text by index
   s16: utf16 = "ñ"
-  s16[0] = 55296u16 // ERROR: el texto no se asigna por índice
+  s16[0] = 55296u16 // ERROR: cannot assign to text by index
   s32: utf32 = "ñ"
-  s32[0] = 'a' // ERROR: el texto no se asigna por índice
+  s32[0] = 'a' // ERROR: cannot assign to text by index
 }

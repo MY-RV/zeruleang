@@ -1,4 +1,4 @@
 1:3 STRING "short"
 3:6 NEWLINE ""
 4:1 EOF ""
-2:1: warning: la línea tiene menos sangría que la apertura; alinéala con la primera línea
+2:1: warning: line is indented less than the opening; align it with the first line

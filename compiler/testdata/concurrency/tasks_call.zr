@@ -3,7 +3,7 @@ getUser(id: i32): text {
   return# "user {id}"
 }
 input(): i32 { stdo.line("input"); return 7 }
-fail(): i32 { defer { stdo.line("failed defer") }; raise "named" } rescue(e) { return 12 } // WARNING: bloque innecesario: escribe defer f(…)
+fail(): i32 { defer { stdo.line("failed defer") }; raise "named" } rescue(e) { return 12 } // WARNING: unnecessary block; write defer f(…)
 stop(): i32 { raise "stopped" }
 waiting(t: *Async<i32>): i32 { joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined }
 grouped({ one: i32, content: *text }): text { return "{one}: {content}" }
@@ -22,7 +22,7 @@ main() {
   parentValue, _parentErr := parent.wait()
   stdo.line(parentValue)
   directPrint := thread stdo.line("direct print")
-  directPrint.wait() // WARNING: se ignora un Result
+  directPrint.wait() // WARNING: unused Result
   label := "owned"
   group := async grouped({ one: input(), content: label })
   groupValue, _groupErr := group.wait()

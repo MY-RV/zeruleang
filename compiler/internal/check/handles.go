@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) handleComparison(op string, x, y ir.Expr, p syntax.Pos) ir.Expr {
@@ -11,7 +11,7 @@ func (c *checker) handleComparison(op string, x, y ir.Expr, p syntax.Pos) ir.Exp
 		return nil
 	}
 	if !compatibleHandleBoxes(x.Type(), y.Type(), left, right) {
-		c.errf(p, "no se comparan %s y %s con %s", x.Type(), y.Type(), op)
+		c.errf(p, "cannot compare %s and %s with %s", x.Type(), y.Type(), op)
 		return bad
 	}
 	return &ir.Binary{Op: op, X: x, Y: y, T: ir.Bool}
@@ -74,11 +74,11 @@ func (c *checker) handleOwner(call *syntax.Call, sel *syntax.Selector) (*ir.Stru
 
 func (c *checker) handleCall(call *syntax.Call, base *ir.Struct, args []*syntax.TypeExpr, want ir.Type) ir.Expr {
 	if base.Name == "RefLock" {
-		c.errf(call.Pos, "RefLock se obtiene por la portilla read o write de una manija")
+		c.errf(call.Pos, "get RefLock through a handle's read or write gate")
 		return bad
 	}
 	if len(call.Args) != 1 || len(args) > 1 {
-		c.errf(call.Pos, "%s:new recibe un solo valor y admite un tipo", base.Name)
+		c.errf(call.Pos, "%s:new takes one value and accepts one type", base.Name)
 		return bad
 	}
 	elem := ir.Invalid
@@ -94,12 +94,12 @@ func (c *checker) handleCall(call *syntax.Call, base *ir.Struct, args []*syntax.
 			return bad
 		}
 		if name := ir.HandleName(x.Type()); name != "Ref" && name != "IRef" {
-			c.errf(call.Pos, "VRef:new necesita un Ref o un IRef, llegó %s", x.Type())
+			c.errf(call.Pos, "VRef:new needs a Ref or an IRef, got %s", x.Type())
 			return bad
 		}
 		source := x.Type().(*ir.Struct).Args[0]
 		if elem != ir.Invalid && elem != source {
-			c.errf(call.Pos, "VRef:new esperaba una manija de %s, llegó %s", elem, x.Type())
+			c.errf(call.Pos, "VRef:new expected a handle to %s, got %s", elem, x.Type())
 			return bad
 		}
 		elem = source
@@ -115,7 +115,7 @@ func (c *checker) handleCall(call *syntax.Call, base *ir.Struct, args []*syntax.
 			case "Ref":
 				return &ir.Clone{X: x}
 			case "IRef", "VRef":
-				c.errf(call.Pos, "ref no acepta %s; usa clone para pedir otra manija de la misma clase", x.Type())
+				c.errf(call.Pos, "ref does not accept %s; use clone for another handle of the same kind", x.Type())
 				return bad
 			}
 		}
@@ -133,14 +133,14 @@ func (c *checker) handleCall(call *syntax.Call, base *ir.Struct, args []*syntax.
 		}
 		c.assignable(x, elem, arg.ExprPos())
 		if elem == ir.Void || elem == ir.Never || containsStoredGroup(elem) || ir.ContainsExclusive(elem) {
-			c.errf(call.Pos, "%s:new necesita un valor propio", base.Name)
+			c.errf(call.Pos, "%s:new needs an owned value", base.Name)
 			return bad
 		}
 		if ir.IsOwned(x.Type()) {
 			v := root(x)
 			view, _ := c.viewOf(x)
 			if view != nil || v != nil && (v.Borrowed || v.Param && v.Mode != "*") {
-				c.errf(arg.ExprPos(), "%s:new no puede mover un préstamo; usa clone para guardar una copia", base.Name)
+				c.errf(arg.ExprPos(), "%s:new cannot move a borrow; use clone to store a copy", base.Name)
 				return bad
 			}
 		}
@@ -157,7 +157,7 @@ func (c *checker) needsLock(st *ir.Struct, p syntax.Pos) bool {
 	if ir.HandleName(st) != "RefLock" {
 		return false
 	}
-	c.errf(p, "el campo v de RefLock requiere lock porque la portilla cumple MustLock")
+	c.errf(p, "field v of RefLock requires lock because the gate implements MustLock")
 	return true
 }
 
@@ -165,5 +165,5 @@ func projectionName(f *ir.FieldRef) string {
 	if f.Field.Name == "v" {
 		return "IRef.v"
 	}
-	return "la portilla " + f.Field.Name
+	return "the gate " + f.Field.Name
 }

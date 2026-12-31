@@ -1,2 +1,2 @@
-import { value } from "items" // ERROR: ruta relativa
+import { value } from "items" // ERROR: unknown module "items": use a relative path starting with ./ or ../, or declare the package in deps in zerulean.comp
 main() {}

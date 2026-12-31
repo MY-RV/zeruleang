@@ -18,10 +18,10 @@ main() {
   callback := intentar
   externo := lock c.write {
     stdo.line(callback(alias.write))
-    lock otro.read { stdo.line(otro.read.v) } // WARNING: se ignora un Result
+    lock otro.read { stdo.line(otro.read.v) } // WARNING: unused Result
   } rescue(e) { raise e }
   if externo != nil { raise externo }
-  lock(c.read:{v}) { // WARNING: se ignora un Result
+  lock(c.read:{v}) { // WARNING: unused Result
     interno := lock alias.read { stdo.line("no entra") }
     stdo.line(interno != nil)
     stdo.line(v.n)
@@ -30,5 +30,5 @@ main() {
   fallo, err := t.wait()
   if err != nil { raise err }
   stdo.line(fallo)
-  lock c.read { stdo.line(c.read.v.n) } // WARNING: se ignora un Result
+  lock c.read { stdo.line(c.read.v.n) } // WARNING: unused Result
 }

@@ -76,7 +76,7 @@ func (b *Basic) String() string { return b.name }
 
 var (
 	Invalid   Type = &Basic{KInvalid, "?"}
-	Void      Type = &Basic{KVoid, "nada"}
+	Void      Type = &Basic{KVoid, "void"}
 	Never     Type = &Basic{KNever, "never"}
 	Bool      Type = &Basic{KBool, "bool"}
 	I8        Type = &Basic{KI8, "i8"}
@@ -242,7 +242,7 @@ type Field struct {
 func (s *Struct) Kind() Kind { return KStruct }
 func (s *Struct) String() string {
 	if IsCollectionView(s) {
-		return "recorrido de " + CollectionElement(s).String()
+		return "iteration over " + CollectionElement(s).String()
 	}
 	if len(s.Args) == 0 {
 		return s.Name
@@ -377,7 +377,7 @@ type Iterator struct {
 func (t *Iterator) Kind() Kind { return KIterator }
 func (t *Iterator) String() string {
 	if t.Traversal {
-		return "recorrido de " + t.Elem.String()
+		return "iteration over " + t.Elem.String()
 	}
 	n := "Iterator"
 	if t.Iterable {

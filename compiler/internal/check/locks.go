@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Un único marco por cabecera. El rescue pegado ya no ve ninguno de sus
@@ -50,9 +50,9 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 		for _, name := range s.As.Names {
 			switch {
 			case name.Text != "token" && name.Text != "key" && name.Text != "release":
-				c.errf(name.Pos, "campo desconocido %s en as de lock", name.Text)
+				c.errf(name.Pos, "unknown field %s in lock as", name.Text)
 			case seen[name.Text]:
-				c.errf(name.Pos, "campo %s repetido", name.Text)
+				c.errf(name.Pos, "duplicate field %s", name.Text)
 			default:
 				seen[name.Text] = true
 				continue
@@ -67,9 +67,9 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 		_, bound := c.groupBinding(x)
 		if group || brace || bound {
 			if i == len(targets)-1 && len(targets) > 2 {
-				c.errf(x.ExprPos(), "con varios destinos, van en su propia tupla: lock((a, b), opciones)")
+				c.errf(x.ExprPos(), "put multiple targets in their own tuple: lock((a, b), options)")
 			} else {
-				c.errf(x.ExprPos(), "las opciones de lock van al final, en (destinos, opciones)")
+				c.errf(x.ExprPos(), "lock options go last, in (targets, options)")
 			}
 			invalidHeader = true
 		}
@@ -166,7 +166,7 @@ func (c *checker) lockExpr(s *syntax.LockExpr, want ir.Type, value bool) ir.Expr
 		if s.Label != "" {
 			ctx := c.returnContext(s.Label, ir.Invalid, false, false, s.Pos)
 			out.Body = c.block(s.Body)
-			c.finishValue(ctx, out.Body, ir.Invalid, s.Pos, "el lock puede terminar sin valor", true)
+			c.finishValue(ctx, out.Body, ir.Invalid, s.Pos, "lock can finish without a value", true)
 			c.closeReturn(ctx)
 			out.Label, out.T = ctx.label, ctx.want
 			out.Value = ctx.want != ir.Void
@@ -201,7 +201,7 @@ func (c *checker) checkLockWaits(blockingWaits func(any) bool) {
 							continue
 						}
 						if blockingWaits(check) {
-							c.errf(syntax.Pos{Line: r.Line, Col: r.Col}, "con un permiso manual nada puede esperar; llama a release primero")
+							c.errf(syntax.Pos{Line: r.Line, Col: r.Col}, "cannot wait while holding a manual permit; call release first")
 						}
 					}
 				}
@@ -215,7 +215,7 @@ func (c *checker) checkLockWaits(blockingWaits func(any) bool) {
 					c.checkLockCondition(u, blockingWaits)
 				}
 				if blockingWaits(l.Body.Stmts) {
-					c.errf(pos, "dentro de lock nada puede esperar; espera antes de tomar el candado")
+					c.errf(pos, "cannot wait inside lock; wait before acquiring the lock")
 					return false
 				}
 			}
@@ -226,7 +226,7 @@ func (c *checker) checkLockWaits(blockingWaits func(any) bool) {
 
 func (c *checker) lockBuiltin(e *syntax.Call, f *syntax.Selector, recv ir.Expr, explicit []*syntax.TypeExpr) ir.Expr {
 	if f.Name == "[lock]" {
-		c.errf(f.Pos, "[lock] entrega el permiso al bloque; usa lock o llaves.lock()")
+		c.errf(f.Pos, "[lock] gives the permit to the block; use lock or keys.lock()")
 		return bad
 	}
 	if f.Name == "lock" && recv.Type() == ir.LockType {
@@ -237,7 +237,7 @@ func (c *checker) lockBuiltin(e *syntax.Call, f *syntax.Selector, recv ir.Expr, 
 	}
 	if ir.IsKeyType(recv.Type()) && (f.Name == "anyPoisoned" || f.Name == "clearPoison") {
 		if len(e.Args) != 0 || len(explicit) != 0 {
-			c.errf(f.Pos, "%s() no recibe argumentos ni tipos", f.Name)
+			c.errf(f.Pos, "%s() takes no arguments or type arguments", f.Name)
 			return bad
 		}
 		return &ir.Poison{X: recv, Clear: f.Name == "clearPoison"}

@@ -8,11 +8,11 @@ main() {
   lease := Ref:new(Lease { left: 0, right: 0 })
   first := clone lease
   second := clone lease
-  a := thread { lock(first.write:{v}) { v.left = 2 } } // WARNING: se ignora un Result
-  b := thread { lock(second.write:{v}) { v.right = 3 } } // WARNING: se ignora un Result
-  a.wait() // WARNING: se ignora un Result
-  b.wait() // WARNING: se ignora un Result
-  lock(lease.write:{v}) { // WARNING: se ignora un Result
+  a := thread { lock(first.write:{v}) { v.left = 2 } } // WARNING: unused Result
+  b := thread { lock(second.write:{v}) { v.right = 3 } } // WARNING: unused Result
+  a.wait() // WARNING: unused Result
+  b.wait() // WARNING: unused Result
+  lock(lease.write:{v}) { // WARNING: unused Result
     v.left += 1
     v.right += 1
     raise "restored"
@@ -26,5 +26,5 @@ main() {
     stdo.line(e)
     stdo.line(llaves.anyPoisoned())
   }
-  lock(lease.read:{v}) { stdo.line("{v.left} {v.right}") } // WARNING: se ignora un Result
+  lock(lease.read:{v}) { stdo.line("{v.left} {v.right}") } // WARNING: unused Result
 }

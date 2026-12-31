@@ -41,15 +41,15 @@ func (ps *parser) attr() (_ Attr, ok bool) {
 		}
 	}()
 	if ps.tok().Pos != (Pos{pos.Line, pos.Col + 1}) {
-		ps.fail(pos, "escribe '#[' sin espacios")
+		ps.fail(pos, "write '#[' without spaces")
 	}
 	if !hash.lineStart {
-		ps.fail(pos, "un atributo va en su propia línea")
+		ps.fail(pos, "an attribute must be on its own line")
 	}
 	ps.next()
 	expect := func(kind Kind) Token {
 		if ps.tok().Pos.Line != pos.Line || ps.at(NEWLINE) || ps.at(EOF) {
-			ps.fail(pos, "un atributo va en su propia línea")
+			ps.fail(pos, "an attribute must be on its own line")
 		}
 		return ps.expect(kind)
 	}
@@ -58,7 +58,7 @@ func (ps *parser) attr() (_ Attr, ok bool) {
 		expect(LPAREN)
 		t := expect(STRING)
 		if t.quote != '"' || len(ps.stringsByPos[t.Pos]) > 0 {
-			ps.fail(t.Pos, "el argumento de un atributo debe ser un text entre comillas dobles y sin interpolación")
+			ps.fail(t.Pos, "attribute argument must be double-quoted text without interpolation")
 		}
 		value, _ := stringLiteral(t.Text)
 		attr.Value = &value
@@ -66,7 +66,7 @@ func (ps *parser) attr() (_ Attr, ok bool) {
 	}
 	expect(RBRACK)
 	if t := ps.tok(); t.Pos.Line == pos.Line && (t.semicolon || t.Kind != NEWLINE && t.Kind != EOF) {
-		ps.fail(pos, "un atributo va en su propia línea")
+		ps.fail(pos, "an attribute must be on its own line")
 	}
 	return attr, true
 }

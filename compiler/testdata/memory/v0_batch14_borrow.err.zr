@@ -18,50 +18,50 @@ genericos() {
   a := "a"
   b := "b"
   vista := elegir(a, b, false)
-  a.push("!") // ERROR: a tiene una vista prestada activa
-  b.push("!") // ERROR: b tiene una vista prestada activa
+  a.push("!") // ERROR: a has an active borrowed view
+  b.push("!") // ERROR: b has an active borrowed view
   stdo.line(vista)
   mayor := maximo(a, b)
-  b.push("!") // ERROR: b tiene una vista prestada activa
+  b.push("!") // ERROR: b has an active borrowed view
   stdo.line(mayor)
 }
 dinamico() {
   a := Numero { n: 1 }
   vista := interfaz(a)
-  a.n += 1 // ERROR: a tiene una vista prestada activa
+  a.n += 1 // ERROR: a has an active borrowed view
   stdo.line(vista.leer())
   otra: Valor = Numero { n: 0 }
   otra = interfaz(a)
-  a.n += 8 // ERROR: a tiene una vista prestada activa
+  a.n += 8 // ERROR: a has an active borrowed view
   stdo.line(otra.leer())
 }
 cursor(a: &Iterator<i32>) {
   vista := iterador(a)
-  a.next() // ERROR: a tiene una vista prestada activa
+  a.next() // ERROR: a has an active borrowed view
   usar(vista)
 }
 tareas(a: &Async<i32>) {
   vista := fachada(a)
-  modificar(a) // ERROR: a tiene una vista prestada activa
-  vista.wait() // WARNING: se ignora un Result
+  modificar(a) // ERROR: a has an active borrowed view
+  vista.wait() // WARNING: unused Result
 }
 cambiar(a: &Ref<i32>) {}
 compartir(a: &Ref<i32>) {
   vista := llave(a)
-  cambiar(a) // ERROR: a tiene una vista prestada activa
+  cambiar(a) // ERROR: a has an active borrowed view
   stdo.line(vista === a)
 }
 prestada(t: Async<text>): Async<text> => t
 palabra(): text => "hola"
 esperar() {
   t := async palabra()
-  prestada(t).wait() // WARNING: se ignora un Result
-  t.wait() // ERROR: el resultado de la tarea ya se entregó // WARNING: se ignora un Result
+  prestada(t).wait() // WARNING: unused Result
+  t.wait() // ERROR: task result has already been moved out // WARNING: unused Result
 }
 struct Operacion { f: () => i32 }
 temporal() {
   a := Operacion { f: () => 1 }
-  vista := elegir(a, Operacion { f: () => 2 }, false) // ERROR: el resultado prestado no puede clonarse
+  vista := elegir(a, Operacion { f: () => 2 }, false) // ERROR: borrowed result cannot be cloned
   stdo.line(vista.f())
 }
 main() {}

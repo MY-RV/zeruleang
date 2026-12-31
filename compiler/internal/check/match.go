@@ -2,8 +2,8 @@ package check
 
 import (
 	"fmt"
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 	"math/big"
 	"strconv"
 	"strings"
@@ -69,13 +69,13 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	id, _ := unparen(s.Subject).(*syntax.Ident)
 	if optional != nil {
 		if id == nil {
-			c.errf(s.Subject.ExprPos(), "para estrechar un opcional con match, guarda el valor en una variable")
+			c.errf(s.Subject.ExprPos(), "to narrow an optional with match, store the value in a variable")
 		}
 		if u, ok := optional.Elem.(*ir.Union); ok {
 			t = u
 		}
 	} else if t != ir.Invalid && t.Kind() != ir.KEnum && t.Kind() != ir.KUnion && !ir.IsNumeric(t) && t != ir.String && t != ir.Bool && t != ir.Rune {
-		c.errf(s.Subject.ExprPos(), "match necesita un enum, unión, opcional, número, text, bool o rune; llegó %s", t)
+		c.errf(s.Subject.ExprPos(), "match needs an enum, union, optional, number, text, bool, or rune; got %s", t)
 	}
 	before := c.st.copy()
 	var failed *flowState
@@ -115,7 +115,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 		}
 		if b.Else {
 			if hasElse {
-				c.errf(b.Pos, "else repetido; escríbelo una vez")
+				c.errf(b.Pos, "duplicate else; write it once")
 			}
 			hasElse = true
 			if optional != nil {
@@ -140,12 +140,12 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 							}
 						}
 						if index < 0 {
-							c.errf(k.ExprPos(), "%s no es un caso de esta unión", mt)
+							c.errf(k.ExprPos(), "%s is not a case of this union", mt)
 							continue
 						}
 						key := fmt.Sprintf("union:%d", index)
 						if seen[key] {
-							c.errf(k.ExprPos(), "clave repetida en match; quita el duplicado")
+							c.errf(k.ExprPos(), "duplicate key in match; remove the duplicate")
 						}
 						seen[key] = true
 						branch.Members = append(branch.Members, index)
@@ -156,7 +156,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 					}
 				}
 				if _, ok := k.(*syntax.TypeExpr); ok {
-					c.errf(k.ExprPos(), "una rama de tipo necesita una unión")
+					c.errf(k.ExprPos(), "a type branch needs a union")
 					continue
 				}
 				var x ir.Expr
@@ -166,7 +166,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 						if ec := en.Case(id.Name); ec != nil {
 							x = ec
 						} else {
-							c.errf(id.Pos, "%s no es un caso de %s", id.Name, en.Name)
+							c.errf(id.Pos, "%s is not a case of %s", id.Name, en.Name)
 							x = bad
 						}
 					}
@@ -177,11 +177,11 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 				c.assignable(x, t, k.ExprPos())
 				key, ok := switchKey(x)
 				if !ok && x.Type() != ir.Invalid {
-					c.errf(k.ExprPos(), "la clave del match debe ser un literal, un caso de enum o un tipo de la unión")
+					c.errf(k.ExprPos(), "match key must be a literal, an enum case, or a type in the union")
 				}
 				if ok && x.Type() == t {
 					if seen[key] {
-						c.errf(k.ExprPos(), "clave %s repetida en match; quita el duplicado", key)
+						c.errf(k.ExprPos(), "duplicate key %s in match; remove the duplicate", key)
 					}
 					seen[key] = true
 				}
@@ -253,7 +253,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 			}
 		}
 		if len(missing) > 0 {
-			c.errf(s.Pos, "match no cubre %s; agrega las ramas o else", strings.Join(missing, ", "))
+			c.errf(s.Pos, "match does not cover %s; add branches or else", strings.Join(missing, ", "))
 		}
 
 	}
@@ -277,7 +277,7 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	}
 	if value {
 		body := &ir.Block{}
-		c.finishValue(ctx, body, explicit, s.Pos, "el match tiene una rama, rescue o caso sin valor", !required)
+		c.finishValue(ctx, body, explicit, s.Pos, "match has a branch, rescue, or case without a value", !required)
 		out.T = ctx.want
 		out.ValueOrError = valueOrErrorReturns(ctx)
 		if len(body.Stmts) > 0 {

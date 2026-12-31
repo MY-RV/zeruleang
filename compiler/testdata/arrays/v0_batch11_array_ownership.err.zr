@@ -3,14 +3,14 @@ keep(value: *text) { stdo.line(value) }
 keepJob(value: *Job) { stdo.line(value.name) }
 *Job.finish() { stdo.line(this.name) }
 borrowed(words: text[]) {
-  keep(words[0]) // ERROR: el elemento sigue en el arreglo; usa clone o quítalo del arreglo
+  keep(words[0]) // ERROR: element is still in the array; use clone or remove it from the array. Write clone words[0]
 }
 main() {
   words := ["one", "two"]
-  keep(words[0]) // ERROR: el elemento sigue en el arreglo; usa clone o quítalo del arreglo
-  keep(["temporary"][0]) // ERROR: el elemento sigue en el arreglo; usa clone o quítalo del arreglo
+  keep(words[0]) // ERROR: element is still in the array; use clone or remove it from the array. Write clone words[0]
+  keep(["temporary"][0]) // ERROR: element is still in the array; use clone or remove it from the array. Write clone ["temporary"][0]
   jobs := [Job { name: "three" }]
-  keepJob(jobs[0]) // ERROR: el elemento sigue en el arreglo; usa clone o quítalo del arreglo
-  keep(jobs[0].name) // ERROR: el elemento sigue en el arreglo; usa clone o quítalo del arreglo
-  jobs[0].finish() // ERROR: el elemento sigue en el arreglo; usa clone o quítalo del arreglo
+  keepJob(jobs[0]) // ERROR: element is still in the array; use clone or remove it from the array. Write clone jobs[0]
+  keep(jobs[0].name) // ERROR: element is still in the array; use clone or remove it from the array. Write clone jobs[0].name
+  jobs[0].finish() // ERROR: element is still in the array; use clone or remove it from the array. Write clone jobs[0]
 }

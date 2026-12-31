@@ -41,9 +41,9 @@ main() {
     stdo.line("{n} es {clasifica(n)}")
   }
 
-  nombre := "Minor"
+  nombre := "Ana"
   copia := clone nombre
-  movido := nombre // WARNING: solo renombra nombre
+  movido := nombre // WARNING: movido just renames nombre
   stdo.line("{copia} / {movido}")
 
   x! := 2.5

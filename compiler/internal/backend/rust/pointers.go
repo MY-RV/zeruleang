@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // Las proyecciones heredan el permiso de la raíz. Un parámetro de lectura

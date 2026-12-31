@@ -3,8 +3,8 @@ package check
 import (
 	"slices"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // EditorType conserva el tipo y su origen sin enlazar el programa revisado.

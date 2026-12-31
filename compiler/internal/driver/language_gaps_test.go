@@ -8,6 +8,7 @@ import (
 )
 
 func TestBorrowedYieldRuntimes(t *testing.T) {
+	mustRunner(t)
 	source, err := os.ReadFile(filepath.Join(root, "protocols", "borrowed_yield.zr"))
 	if err != nil {
 		t.Fatal(err)
@@ -29,6 +30,6 @@ func TestPlainStringMethodsHaveNoRuntime(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Contains(code, "mod zr_rt") {
-		t.Fatal("los métodos puros de string no necesitan runtime")
+		t.Fatal("pure text methods do not need the runtime")
 	}
 }

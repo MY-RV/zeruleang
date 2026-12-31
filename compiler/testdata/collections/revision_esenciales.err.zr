@@ -1,8 +1,8 @@
 items(): Yield<Error> { yield error("x") }
-hallar<T: UTF>(s: T): usize? => s.indexOf("a") // ERROR: indexOf necesita una codificación concreta
+hallar<T: UTF>(s: T): usize? => s.indexOf("a") // ERROR: indexOf needs a concrete encoding
 main() {
   e: Error? = nil
-  e, e = items().get(0) // ERROR: e aparece dos veces
+  e, e = items().get(0) // ERROR: e appears twice
   t := (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
-  stdo.line(t == t) // ERROR: hasta 12 partes
+  stdo.line(t == t) // ERROR: (i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32, i32) cannot be compared: tuples of up to 12 parts can be compared
 }

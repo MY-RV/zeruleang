@@ -4,14 +4,14 @@ main() {
   bytes: byte[] = [0xC3]
   units: u16[] = [0xD83D]
   s: text = ","
-  bytes.toUpper() // ERROR: convierte a text primero
-  units[0..1].toLower() // ERROR: convierte a utf16 primero
-  Text:repair(s) // ERROR: Text:repair necesita byte[] o u16[]
-  Text:repair([1i32]) // ERROR: Text:repair necesita byte[] o u16[]
-  units.startsWith(s) // ERROR: startsWith necesita u16[] o utf16; llegó text
+  bytes.toUpper() // ERROR: convert to text first
+  units[0..1].toLower() // ERROR: convert to utf16 first
+  Text:repair(s) // ERROR: Text:repair needs byte[] or u16[]
+  Text:repair([1i32]) // ERROR: Text:repair needs byte[] or u16[]
+  units.startsWith(s) // ERROR: startsWith needs u16[] or utf16; got text
   decoded, e := bytes as text
-  useText(decoded) // ERROR: decoded puede estar vacío
+  useText(decoded) // ERROR: decoded may be empty
   shared := ref bytes
-  vista := shared.read.v.trim() // ERROR: el campo v de RefLock requiere lock
+  vista := shared.read.v.trim() // ERROR: field v of RefLock requires lock because the gate implements MustLock
   stdo.line(vista.len())
 }

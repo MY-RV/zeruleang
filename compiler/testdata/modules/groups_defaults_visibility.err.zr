@@ -1,5 +1,5 @@
 struct Job { retries: i32 }
 prv Job:seed(): i32 => 7
-type Options = { retries: i32 = Job:seed() } // ERROR: es prv
+type Options = { retries: i32 = Job:seed() } // ERROR: method seed is prv
 Job:new(args: Options): Job => Job { retries: args.retries }
 main() { job := Job:new({}) }

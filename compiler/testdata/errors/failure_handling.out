@@ -5,10 +5,10 @@ limpiar
 falló
 5
 13
-nil: overflow entero
-nil: división entera por cero
+nil: integer overflow
+nil: integer division by zero
 raise: explícito
-afuera: overflow entero
+afuera: integer overflow
 cuerpo 0
 vuelta 0
 cuerpo 1

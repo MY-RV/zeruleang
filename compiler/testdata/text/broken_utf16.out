@@ -1,21 +1,21 @@
-mitad al final as true UTF-16 inválido en la posición 1: sustituto alto sin sustituto bajo
+mitad al final as true invalid UTF-16 at position 1: high surrogate without a low surrogate
 mitad al final repair [A�] 2 unidades
-se reemplazó 1 tramo inválido; el primero en la posición 1
+replaced 1 invalid span at position 1
 mitad al final crudo 65 55357
-mitad en medio as true UTF-16 inválido en la posición 1: sustituto alto sin sustituto bajo
+mitad en medio as true invalid UTF-16 at position 1: high surrogate without a low surrogate
 mitad en medio repair [A�B] 3 unidades
-se reemplazó 1 tramo inválido; el primero en la posición 1
+replaced 1 invalid span at position 1
 mitad en medio crudo 65 55357 66
-mitades al revés as true UTF-16 inválido en la posición 0: sustituto bajo sin sustituto alto
+mitades al revés as true invalid UTF-16 at position 0: low surrogate without a high surrogate
 mitades al revés repair [��] 2 unidades
-se reemplazaron 2 tramos inválidos; el primero en la posición 0
+replaced 2 invalid spans, starting at position 0
 mitades al revés crudo 56832 55357
 limpio as [�😀]
 limpio repair [�😀] 3 unidades
 sin cambios
 limpio crudo 65533 55357 56832
-vista [�] se reemplazó 1 tramo inválido; el primero en la posición 0
+vista [�] replaced 1 invalid span at position 0
 original 3 56832
 utf32 [A😀]
-utf32 true UTF-32 inválido en la posición 1: sustituto UTF-16
-utf32 true UTF-32 inválido en la posición 0: valor mayor que U+10FFFF
+utf32 true invalid UTF-32 at position 1: UTF-16 surrogate
+utf32 true invalid UTF-32 at position 0: value greater than U+10FFFF

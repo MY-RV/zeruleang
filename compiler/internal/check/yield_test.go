@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func TestLazyGenerators(t *testing.T) {
@@ -40,16 +40,16 @@ main() {
 
 func TestYieldValidation(t *testing.T) {
 	cases := []struct{ source, want string }{
-		{`main() { yield 1 }`, "yield solo se usa"},
+		{`main() { yield 1 }`, "yield is only allowed"},
 		{`main() { g := Yield<i32>:new(() => { yield "wrong" }) }`, "text"},
-		{`main() { g := Yield<i32>:new(() => { f := () => { yield 1 } }) }`, "yield solo se usa"},
-		{`main() { g := Yield<i32>:new(() => { yield 1 }); other := clone g }`, "Yield no se puede clonar; crea otro iterador con el mismo origen"},
+		{`main() { g := Yield<i32>:new(() => { f := () => { yield 1 } }) }`, "yield is only allowed"},
+		{`main() { g := Yield<i32>:new(() => { yield 1 }); other := clone g }`, "Yield cannot be cloned; create another iterator from the same source"},
 		{`values(x: text): Yield<text> { yield x }
 escape(): Yield<text> {
   local := "mi" + " texto"
   return values(local)
 }
-main() {}`, "préstamo de local local"},
+main() {}`, "borrow of local local"},
 	}
 	for _, tt := range cases {
 		t.Run(tt.want, func(t *testing.T) {

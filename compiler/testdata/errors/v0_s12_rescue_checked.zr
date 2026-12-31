@@ -6,9 +6,9 @@ main() {
   if bad() { stdo.line("unreachable") } rescue { stdo.line("wrong condition rescue") }
  } rescue { stdo.line("outer condition") }
  {
-  if false {} elif bad() {} else {} rescue { stdo.line("wrong elif rescue") } // WARNING: esta condición nunca se cumple
+  if false {} elif bad() {} else {} rescue { stdo.line("wrong elif rescue") } // WARNING: condition is never true
  } rescue { stdo.line("outer elif") }
- if true { raise "body" } rescue { stdo.line("inner body") } // WARNING: esta condición siempre se cumple
+ if true { raise "body" } rescue { stdo.line("inner body") } // WARNING: condition is always true
  {
   for bad() {} rescue { stdo.line("wrong loop rescue") }
  } rescue { stdo.line("outer loop") }
@@ -24,7 +24,7 @@ main() {
   stdo.line("wrong callee checked")
  } rescue { stdo.line("outer callee") }
  {
-  _, err := checked { return f(100i8) } // WARNING: checked sin cuentas locales
+  _, err := checked { return f(100i8) } // WARNING: checked has no local arithmetic
   stdo.line("wrong block checked")
  } rescue { stdo.line("outer block") }
  named := boom
@@ -36,6 +36,6 @@ main() {
  _, again := checked({ depth: 1 }) f(100i8)
  stdo.line(again != nil)
  divisor := 0
- value := if true => 1 / divisor rescue => 12 // WARNING: esta condición siempre se cumple
+ value := if true => 1 / divisor rescue => 12 // WARNING: condition is always true
  stdo.line(value)
 }

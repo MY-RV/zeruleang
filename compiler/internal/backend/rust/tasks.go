@@ -3,10 +3,10 @@ package rust
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
-// Options is internal until zerulean.comp exposes runtime.use.
+// Options lleva el motor de tareas elegido.
 type Options struct {
 	Runtime string
 }
@@ -122,10 +122,10 @@ func (e *emitter) taskSupport() {
 	code = strings.NewReplacer("$TASK_ROOT", task, "$THREAD_ROOT", thread, "$MAIN_ROOT", main).Replace(code)
 	code = strings.ReplaceAll(code, "$ERROR", "super::"+e.errorType)
 	if e.usesDefer {
-		code = strings.ReplaceAll(code, `eprintln!("tarea huérfana: {}", error);`, `eprintln!("tarea huérfana: {}", error.as_ref().__zr_report());`)
+		code = strings.ReplaceAll(code, `eprintln!("orphaned task: {}", error);`, `eprintln!("orphaned task: {}", error.as_ref().__zr_report());`)
 	} else if e.errorWaits() {
 		// Resolver antes de que eprintln! tome el bloqueo de stderr.
-		code = strings.ReplaceAll(code, `eprintln!("tarea huérfana: {}", error);`, `eprintln!("tarea huérfana: {}", error.to_string());`)
+		code = strings.ReplaceAll(code, `eprintln!("orphaned task: {}", error);`, `eprintln!("orphaned task: {}", error.to_string());`)
 	}
 	finishedField, finishedInit, finishedAssign := "", "", ""
 	if e.usesTimedWait {
@@ -248,7 +248,7 @@ pub(super) fn $PREFIXany<T: $SEND'static>(tasks: Vec<Task<T>>, extract: fn(&mut 
             if scan_changed(epoch, cx) { return Poll::Pending; }
             if let Some((index, _)) = winner { Poll::Ready(Ok(index)) }
             else if pending { Poll::Pending }
-            else { Poll::Ready(Err(last_error.map_or_else(|| $ERROR::from("Async:any necesita al menos una tarea".to_owned()), |(_, error)| error))) }
+            else { Poll::Ready(Err(last_error.map_or_else(|| $ERROR::from("Async:any needs at least one task".to_owned()), |(_, error)| error))) }
         }).await;
         match winner {
             Ok(index) => tasks.into_iter().nth(index).unwrap().poll_result(extract).await.unwrap_or_else(|error| raise(error)),
@@ -405,7 +405,7 @@ impl<T> Drop for Task<T> {
         if s.handles == 0 && !s.observed {
             let error = s.value.as_ref().and_then(|value| value.as_ref().err()).cloned();
             drop(s);
-            if let Some(error) = error { eprintln!("tarea huérfana: {}", error); }
+            if let Some(error) = error { eprintln!("orphaned task: {}", error); }
         }
     }
 }
@@ -420,9 +420,9 @@ fn complete<T>(state: Arc<Mutex<State<T>>>, value: Result<T, Box<dyn ::std::any:
         (orphan, ::std::mem::take(&mut s.wakers))
     };
     for waker in wakers { waker.wake(); }
-    if let Some(error) = orphan { eprintln!("tarea huérfana: {}", error); }
+    if let Some(error) = orphan { eprintln!("orphaned task: {}", error); }
     if let Err(error) = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| drop(state))) {
-        eprintln!("tarea huérfana: {}", message(error.as_ref()));
+        eprintln!("orphaned task: {}", message(error.as_ref()));
     }
 }
 fn listen<T>(s: &mut State<T>, cx: &Context<'_>) {
@@ -441,7 +441,7 @@ impl<T> Task<T> {
             let mut s = self.state.lock().unwrap();
             s.observed = true;
             match &mut s.value {
-                Some(Ok(value)) => Poll::Ready(extract(value).ok_or_else(|| $ERROR::from("el resultado de la tarea ya fue retirado".to_owned()))),
+                Some(Ok(value)) => Poll::Ready(extract(value).ok_or_else(|| $ERROR::from("task result has already been taken".to_owned()))),
                 Some(Err(error)) => Poll::Ready(Err(error.clone())),
                 None => { listen(&mut s, cx); Poll::Pending }
             }
@@ -491,7 +491,7 @@ pub(super) fn run_tasks<F: Future<Output = ()>>(main: F) {
     run(|| {});
     let result = execute($MAIN_ROOT);$STOP
     if let Err(error) = result {
-        eprintln!("limitación: {}", message(error.as_ref()));
+        eprintln!("limitation: {}", message(error.as_ref()));
         ::std::process::exit(1);
     }
 }

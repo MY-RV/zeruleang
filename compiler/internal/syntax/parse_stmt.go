@@ -21,7 +21,7 @@ func (ps *parser) block() *Block {
 			b.Stmts = append(b.Stmts, s)
 			if !ps.at(NEWLINE) && !ps.at(RBRACE) {
 				t := ps.tok()
-				ps.fail(t.Pos, "esperaba fin de línea, encontré %s", describe(t))
+				ps.fail(t.Pos, "expected end of line, found %s", describe(t))
 			}
 		})
 		if ps.p == start {
@@ -30,7 +30,7 @@ func (ps *parser) block() *Block {
 	}
 	if ps.at(EOF) {
 		b.End = ps.tok().Pos
-		*ps.errs = append(*ps.errs, Error{Pos: b.End, Msg: "esperaba '}', encontré fin de archivo"})
+		*ps.errs = append(*ps.errs, Error{Pos: b.End, Msg: "expected '}', found end of file"})
 		return b
 	}
 	b.End = ps.expect(RBRACE).Pos
@@ -113,7 +113,7 @@ func (ps *parser) stmt() Stmt {
 		if ps.at(IDENT) {
 			call, ok := ps.postfix(ps.primary()).(*Call)
 			if !ok {
-				ps.fail(t.Pos, "defer necesita un bloque o una llamada")
+				ps.fail(t.Pos, "defer needs a block or a call")
 			}
 			// Una llamada diferida es un bloque, incluso para el análisis de capturas.
 			s.Direct = true
@@ -169,7 +169,7 @@ func (ps *parser) stmt() Stmt {
 			for ps.at(COMMA) {
 				ps.next()
 				if ps.at(LPAREN) {
-					ps.fail(ps.tok().Pos, "falta `:=` o `=` y el valor que se va a desarmar")
+					ps.fail(ps.tok().Pos, "missing `:=` or `=` and the value to destructure")
 				}
 				m.Names = append(m.Names, ps.expect(IDENT))
 			}
@@ -232,7 +232,7 @@ func (ps *parser) ifStmt() *IfStmt {
 		ps.skipNewlines()
 		tag := ps.next().Label
 		if ps.at(IF) {
-			ps.fail(ps.tok().Pos, "en zerulean es 'elif', no 'else if'")
+			ps.fail(ps.tok().Pos, "Zerulean uses 'elif' in place of 'else if'")
 		}
 		b := ps.flowBody()
 		b.Label = tag
@@ -306,7 +306,7 @@ func (ps *parser) switchExpr() *SwitchExpr {
 			b.Else = true
 		} else {
 			if ps.typedNameBefore(ARROW) {
-				*ps.errs = append(*ps.errs, Error{Pos: b.Pos, Msg: "la rama de tipo conserva el nombre del valor; quita el nombre y los dos puntos"})
+				*ps.errs = append(*ps.errs, Error{Pos: b.Pos, Msg: "type branch keeps the value's name; remove the name and colon"})
 				ps.next()
 				ps.next()
 			}
@@ -327,7 +327,7 @@ func (ps *parser) switchExpr() *SwitchExpr {
 		if ps.at(COMMA) {
 			ps.next()
 		} else if !ps.at(NEWLINE) && !ps.at(RBRACE) {
-			ps.fail(ps.tok().Pos, "separa las ramas con fin de línea o ;")
+			ps.fail(ps.tok().Pos, "separate branches with a newline or ;")
 		}
 		ps.skipNewlines()
 	}
@@ -376,10 +376,10 @@ func (ps *parser) bodyExpr() Expr {
 }
 
 // noBehaviorArrow: los bloques de comportamiento (async, fiber, thread, defer, lock, checked) no llevan
-// `=> expr`: su body es un bloque `{ … }` o una composición (Minor 2026-12-08).
+// `=> expr`: su body es un bloque `{ … }` o una composición.
 func (ps *parser) noBehaviorArrow(word string) {
 	if ps.at(ARROW) {
-		ps.fail(ps.tok().Pos, "%s no lleva =>: escribe %s f(…) o %s { … }", word, word, word)
+		ps.fail(ps.tok().Pos, "%s does not take =>; write %s f(…) or %s { … }", word, word, word)
 	}
 }
 
@@ -396,7 +396,7 @@ func (ps *parser) flowBody() *Block {
 	for _, token := range ps.toks[start:ps.p] {
 		call.WriteString(token.Text)
 	}
-	ps.fail(pos, "usa { %s } o => %s", call.String(), call.String())
+	ps.fail(pos, "use { %s } or => %s", call.String(), call.String())
 	return nil
 }
 
@@ -430,7 +430,7 @@ func (ps *parser) branchBlock() *Block {
 		switch x.(type) {
 		case *Call, *CheckedExpr, *UnsafeExpr, *TaskExpr, *BlockExpr:
 		default:
-			ps.fail(t.Pos, "el body necesita un bloque, una llamada o => expresión")
+			ps.fail(t.Pos, "body needs a block, a call, or => expression")
 		}
 		if _, ok := x.(*Call); ok {
 			if rescue := ps.rescue(); rescue != nil {

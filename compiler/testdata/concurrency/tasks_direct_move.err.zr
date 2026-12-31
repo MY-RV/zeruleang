@@ -1,21 +1,21 @@
 read(content: text): text { return clone content }
 borrowed(content: text) {
-  t := async read(content) // ERROR: no puede capturar el préstamo // WARNING: tarea huérfana
+  t := async read(content) // ERROR: task cannot capture the borrow content // WARNING: orphaned task with no error handling
 }
 main() {
   content := "owned"
   t := async read(content)
-  stdo.line(content) // ERROR: content ya no tiene valor
-  t.wait() // WARNING: se ignora un Result
-  bad := async(): i32 if true => 1 // ERROR: falta return // WARNING: tarea huérfana // WARNING: esta condición siempre se cumple
+  stdo.line(content) // ERROR: content no longer has a value: it moved to the task (line 7). Use clone content if you need a copy
+  t.wait() // WARNING: unused Result
+  bad := async(): i32 if true => 1 // ERROR: missing return: task can finish without a value // WARNING: orphaned task with no error handling // WARNING: condition is always true
 }
 
 interface Textual { [text](): text }
 printBorrowed(value: Textual) {
- t := async stdo.line(value) // ERROR: la tarea no puede capturar el préstamo
- t.wait() // WARNING: se ignora un Result
+ t := async stdo.line(value) // ERROR: task cannot capture the borrow value
+ t.wait() // WARNING: unused Result
 }
 printThread(value: *Textual) {
  t := thread stdo.line(value)
- t.wait() // WARNING: se ignora un Result
+ t.wait() // WARNING: unused Result
 }

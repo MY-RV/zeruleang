@@ -43,18 +43,18 @@ func (d *crateDependency) UnmarshalYAML(n *yaml.Node) error {
 		for i := 0; i < len(n.Content); i += 2 {
 			k, value := n.Content[i], n.Content[i+1]
 			if seen[k.Value] {
-				return fmt.Errorf("campo repetido en crate: %s", k.Value)
+				return fmt.Errorf("duplicate field in crate: %s", k.Value)
 			}
 			seen[k.Value] = true
 			switch k.Value {
 			case "version":
 				if value.Kind != yaml.ScalarNode || value.Tag != "!!str" {
-					return fmt.Errorf("version necesita un string entre comillas")
+					return fmt.Errorf("version needs a quoted string")
 				}
 				d.Version = value.Value
 			case "default-features", "optional":
 				if value.Kind != yaml.ScalarNode || value.Tag != "!!bool" {
-					return fmt.Errorf("%s necesita true o false", k.Value)
+					return fmt.Errorf("%s needs true or false", k.Value)
 				}
 				var enabled bool
 				if err := value.Decode(&enabled); err != nil {
@@ -67,21 +67,21 @@ func (d *crateDependency) UnmarshalYAML(n *yaml.Node) error {
 				}
 			case "features":
 				if value.Kind != yaml.SequenceNode {
-					return fmt.Errorf("features necesita una lista")
+					return fmt.Errorf("features needs a list")
 				}
 				for _, item := range value.Content {
 					if item.Kind != yaml.ScalarNode || item.Tag != "!!str" || strings.TrimSpace(item.Value) == "" {
-						return fmt.Errorf("feature de Cargo inválida")
+						return fmt.Errorf("invalid Cargo feature")
 					}
 					d.Features = append(d.Features, item.Value)
 				}
 			default:
-				return fmt.Errorf("opción desconocida de crate: %s", k.Value)
+				return fmt.Errorf("unknown crate option: %s", k.Value)
 			}
 		}
 	}
 	if strings.TrimSpace(d.Version) == "" || strings.ContainsAny(d.Version, "\r\n") {
-		return fmt.Errorf("el crate necesita una versión de Cargo entre comillas")
+		return fmt.Errorf("crate needs a quoted Cargo version")
 	}
 	return nil
 }
@@ -101,7 +101,7 @@ func readConfig(entry string) (*projectConfig, error) {
 			c.path = path
 			var node yaml.Node
 			if err := yaml.Unmarshal(data, &node); err != nil {
-				return nil, fmt.Errorf("%s: config inválida: %v", path, err)
+				return nil, fmt.Errorf("%s: invalid configuration: %v", path, err)
 			}
 			if err := validateConfigNodes(&node, ""); err != nil {
 				return nil, fmt.Errorf("%s: %w", path, err)
@@ -109,11 +109,11 @@ func readConfig(entry string) (*projectConfig, error) {
 			dec := yaml.NewDecoder(strings.NewReader(string(data)))
 			dec.KnownFields(true)
 			if err := dec.Decode(c); err != nil {
-				return nil, fmt.Errorf("%s: config inválida: %v", path, err)
+				return nil, fmt.Errorf("%s: invalid configuration: %v", path, err)
 			}
 			var extra any
 			if err := dec.Decode(&extra); err != io.EOF {
-				return nil, fmt.Errorf("%s: usa un solo documento YAML", path)
+				return nil, fmt.Errorf("%s: use a single YAML document", path)
 			}
 			break
 		}
@@ -126,10 +126,10 @@ func readConfig(entry string) (*projectConfig, error) {
 	}
 	fail := func(msg string) (*projectConfig, error) { return nil, fmt.Errorf("%s: %s", c.path, msg) }
 	if c.Name != "" && !packageName.MatchString(c.Name) {
-		return fail("name inválido: usa letras, números, - o _")
+		return fail("invalid name: use letters, numbers, - or _")
 	}
 	if c.Runtime.Use != "" && c.Runtime.Use != "std" && c.Runtime.Use != "tokio" {
-		return fail("runtime.use desconocido: usa tokio o std")
+		return fail("unknown runtime.use: use tokio or std")
 	}
 	for _, member := range c.Members {
 		path := member
@@ -138,7 +138,7 @@ func readConfig(entry string) (*projectConfig, error) {
 		}
 		if _, err := os.Stat(path); err != nil {
 			if os.IsNotExist(err) {
-				return fail(fmt.Sprintf("el miembro %q no existe; corrige la ruta en members", member))
+				return fail(fmt.Sprintf("member %q does not exist; fix the path in members", member))
 			}
 			return nil, fmt.Errorf("%s: members: %w", c.path, err)
 		}
@@ -147,7 +147,7 @@ func readConfig(entry string) (*projectConfig, error) {
 	for name := range c.Rust {
 		ident := strings.ReplaceAll(name, "-", "_")
 		if names[ident] {
-			return fail("dos crates usan el mismo nombre Rust: " + ident)
+			return fail("two crates use the same Rust name: " + ident)
 		}
 		names[ident] = true
 	}
@@ -259,17 +259,17 @@ func (c *projectConfig) manifest(name string, needs manifestNeeds) string {
 func validateConfigNodes(n *yaml.Node, section string) error {
 	if n.Kind == yaml.DocumentNode {
 		if len(n.Content) == 0 {
-			return fmt.Errorf("config vacía: usa un mapa YAML")
+			return fmt.Errorf("empty configuration: use a YAML map")
 		}
 		return validateConfigNodes(n.Content[0], section)
 	}
 	if n.Kind != yaml.MappingNode {
-		return fmt.Errorf("config inválida: usa un mapa YAML")
+		return fmt.Errorf("invalid configuration: use a YAML map")
 	}
 	for i := 0; i < len(n.Content); i += 2 {
 		key, value := n.Content[i], n.Content[i+1]
 		if key.Kind != yaml.ScalarNode || key.Tag != "!!str" {
-			return fmt.Errorf("clave inválida en config")
+			return fmt.Errorf("invalid configuration key")
 		}
 		if strings.HasPrefix(section, "c.") {
 			switch key.Value {
@@ -277,10 +277,10 @@ func validateConfigNodes(n *yaml.Node, section string) error {
 				continue
 			case "header", "link":
 				if strings.ContainsAny(value.Value, "<>\r\n\x00") || key.Value == "header" && strings.TrimSpace(value.Value) == "" {
-					return fmt.Errorf("valor inválido de %s.%s", section, key.Value)
+					return fmt.Errorf("invalid value for %s.%s", section, key.Value)
 				}
 			default:
-				return fmt.Errorf("opción desconocida %q: quítala de zerulean.comp", section+"."+key.Value)
+				return fmt.Errorf("unknown option %q: remove it from zerulean.comp", section+"."+key.Value)
 			}
 		}
 		switch section {
@@ -288,11 +288,11 @@ func validateConfigNodes(n *yaml.Node, section string) error {
 			switch key.Value {
 			case "members":
 				if value.Kind != yaml.SequenceNode {
-					return fmt.Errorf("members necesita una lista de rutas")
+					return fmt.Errorf("members needs a list of paths")
 				}
 				for _, member := range value.Content {
 					if member.Kind != yaml.ScalarNode || member.Tag != "!!str" {
-						return fmt.Errorf("cada miembro necesita una ruta de texto")
+						return fmt.Errorf("each member needs a text path")
 					}
 				}
 				continue
@@ -303,11 +303,11 @@ func validateConfigNodes(n *yaml.Node, section string) error {
 				continue
 			case "name":
 			default:
-				return fmt.Errorf("opción desconocida %q: quítala de zerulean.comp", key.Value)
+				return fmt.Errorf("unknown option %q: remove it from zerulean.comp", key.Value)
 			}
 		case "c":
 			if !packageName.MatchString(key.Value) || value.Kind != yaml.MappingNode {
-				return fmt.Errorf("librería de C inválida %q", key.Value)
+				return fmt.Errorf("invalid C library %q", key.Value)
 			}
 			if err := validateConfigNodes(value, "c."+key.Value); err != nil {
 				return err
@@ -315,23 +315,23 @@ func validateConfigNodes(n *yaml.Node, section string) error {
 			continue
 		case "rust":
 			if internalRustCrate(key.Value) {
-				return fmt.Errorf("%s es interno del compilador", key.Value)
+				return fmt.Errorf("%s is internal to the compiler", key.Value)
 			}
 			if !packageName.MatchString(key.Value) || value.Tag == "!!null" {
-				return fmt.Errorf("dependencia Rust inválida %q", key.Value)
+				return fmt.Errorf("invalid Rust dependency %q", key.Value)
 			}
 			continue
 		case "deps":
 			if !packageName.MatchString(key.Value) || value.Kind != yaml.ScalarNode || value.Tag != "!!str" || !(strings.HasPrefix(value.Value, "./") || strings.HasPrefix(value.Value, "../")) {
-				return fmt.Errorf("dependencia local inválida %q: usa nombre: ../ruta o ./ruta", key.Value)
+				return fmt.Errorf("invalid local dependency %q: use name: ../path or ./path", key.Value)
 			}
 		case "runtime":
 			if key.Value != "use" {
-				return fmt.Errorf("opción desconocida %q: quítala de zerulean.comp", "runtime."+key.Value)
+				return fmt.Errorf("unknown option %q: remove it from zerulean.comp", "runtime."+key.Value)
 			}
 		}
 		if value.Kind != yaml.ScalarNode || value.Tag != "!!str" {
-			return fmt.Errorf("%s necesita un string: escribe el valor entre comillas", key.Value)
+			return fmt.Errorf("%s needs a string: enclose the value in quotes", key.Value)
 		}
 	}
 	return nil

@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // La representación sigue la comparación por valor de fromValue. Cada parte

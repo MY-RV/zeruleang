@@ -1,9 +1,9 @@
 main() {
   i := iref 9
   v := vref i
-  err := lock i.read { // WARNING: lock sobre IRef.read es innecesario
-    lock v.read { stdo.line(i.read.v + v.read.v) } // WARNING: se ignora un Result
+  err := lock i.read { // WARNING: lock on IRef.read is unnecessary
+    lock v.read { stdo.line(i.read.v + v.read.v) } // WARNING: unused Result
   }
   if err != nil { raise err }
-  lock(v.read:{v: n}) { stdo.line(n) } // WARNING: se ignora un Result
+  lock(v.read:{v: n}) { stdo.line(n) } // WARNING: unused Result
 }

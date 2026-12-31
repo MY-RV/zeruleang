@@ -3,7 +3,7 @@ main() {
   s := "texto"
   p: Parte = s[..2]
   match p {
-    text => { p.push("!") } // ERROR: es una vista; usa &text o *text
-    i32[] => { p.push(1) } // ERROR: es una vista; usa &T[] o *T[]
+    text => { p.push("!") } // ERROR: this is a view; use &text or *text
+    i32[] => { p.push(1) } // ERROR: this is a view; use &T[] or *T[] (read borrow)
   }
 }

@@ -1,4 +1,4 @@
 flush() {}
 main() {
- if true flush() // ERROR: usa { flush() } o => flush()
+ if true flush() // ERROR: use { flush() } or => flush()
 }

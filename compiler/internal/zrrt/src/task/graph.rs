@@ -112,7 +112,7 @@ pub(super) async fn wait(
         if let Some(entry) = map.get_mut(&wait.id()) {
             if !Arc::ptr_eq(wait, &entry.wait) {
                 drop(map);
-                panic!("dos esperas simultáneas de una tarea");
+                panic!("one task cannot wait on two locks at once");
             }
             let old = std::mem::replace(&mut entry.waker, waker);
             drop(map);
@@ -138,7 +138,7 @@ pub(super) async fn wait(
     .await;
     pending.0.remove();
     if pending.0.failed.load(Ordering::Acquire) {
-        Err("deadlock entre tareas")
+        Err("deadlock between tasks")
     } else {
         Ok(())
     }

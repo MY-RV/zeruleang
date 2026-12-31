@@ -1,4 +1,4 @@
 import { Secret } from "./items"
 main() {
-  s := Secret {} // ERROR: prv
+  s := Secret {} // ERROR: field value is prv
 }

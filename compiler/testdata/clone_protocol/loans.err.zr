@@ -1,6 +1,6 @@
 titulo := "inicio"
 registrar(s: text) {
-  titulo = s // ERROR: clone s
+  titulo = s // ERROR: module variable needs an owned value. Write clone s
 }
 guardarOpcional(s: *text?) {}
 guardar(s: *text) {}
@@ -11,15 +11,15 @@ corto(s: text): text => s[..1]
 aplicar(f: (s: text, otro: text) => text) {}
 primero(s: text, otro: text): text => s
 main() {
-  guardar(titulo) // ERROR: clone titulo
+  guardar(titulo) // ERROR: module variable retains the value. Write clone titulo
   x := "ab"
-  y := corto(x) // ERROR: clone corto(x)
+  y := corto(x) // ERROR: result outlives its source. Write clone corto(x)
   x = "nuevo"
   stdo.line(y)
-  mapa: Mapa<text> = Mapa { aplicar: (s) => s[..1] } // ERROR: clone s[..1]
-  aplicar(primero) // ERROR: clone primero(arg1, arg2)
+  mapa: Mapa<text> = Mapa { aplicar: (s) => s[..1] } // ERROR: callback needs to return an owned value. Write clone s[..1]
+  aplicar(primero) // ERROR: callback needs to return an owned value. Write (arg1, arg2) => clone primero(arg1, arg2)
   c: Caja? = Caja { s: "opcional" }
-  guardarOpcional(c?.nombre()) // ERROR: clone c?.nombre()
+  guardarOpcional(c?.nombre()) // ERROR: borrowed optional needs an owned value here. Write clone c?.nombre()
   anterior: text? = "anterior"
-  anterior = c?.s // ERROR: clone c?.s
+  anterior = c?.s // ERROR: borrowed optional needs an owned value here. Write clone c?.s
 }

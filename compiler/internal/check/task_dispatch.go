@@ -1,6 +1,6 @@
 package check
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 // El análisis de afinidad, globales y errores debe entrar en el mismo
 // cuerpo, tanto en una llamada escrita como al imprimir mediante [text].

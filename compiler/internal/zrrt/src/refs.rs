@@ -210,7 +210,7 @@ impl<T> IRef<T> {
     pub fn __zr_get(&self) -> &T {
         match &self.read.0 {
             Source::Frozen(b) => b,
-            Source::Shared(_) => unreachable!("un IRef siempre está congelado"),
+            Source::Shared(_) => unreachable!("an IRef is always frozen"),
         }
     }
 
@@ -242,7 +242,7 @@ impl<T> Ref<T> {
     fn boxed(&self) -> &Arc<Stored<RefBox<T>, u64>> {
         match &self.write.read.0 {
             Source::Shared(b) => b,
-            Source::Frozen(_) => unreachable!("un Ref siempre tiene candado"),
+            Source::Frozen(_) => unreachable!("a Ref always has a lock"),
         }
     }
 
@@ -278,7 +278,7 @@ impl<T> WriteLock<T> {
     fn boxed(&self) -> &Stored<RefBox<T>, u64> {
         match &self.read.0 {
             Source::Shared(b) => b,
-            Source::Frozen(_) => unreachable!("solo Ref ofrece escritura"),
+            Source::Frozen(_) => unreachable!("only Ref can write"),
         }
     }
 
@@ -429,7 +429,7 @@ impl Acquired {
     fn shared(&self) -> &Rc<Acquisition> {
         match self {
             Self::Shared(a) => a,
-            Self::Direct(_) => unreachable!("una portilla directa no comparte su permiso"),
+            Self::Direct(_) => unreachable!("a direct gate does not share its permit"),
         }
     }
 }
@@ -474,13 +474,13 @@ impl<'a> WordPermit<'a> {
     }
 
     fn check_task(&self) {
-        assert!(task::is_current(&self.acquired.task), "permiso de otra tarea");
+        assert!(task::is_current(&self.acquired.task), "permit from another task");
     }
 
     fn get<'b, T>(&'b self, boxed: &'b RefBox<T>) -> Seen<'b, T> {
         self.check_task();
-        assert!(std::ptr::eq(self.word, &boxed.word), "permiso de otra caja");
-        let loan = self.acquired.loans.try_borrow().expect("ya hay un préstamo exclusivo");
+        assert!(std::ptr::eq(self.word, &boxed.word), "permit from another box");
+        let loan = self.acquired.loans.try_borrow().expect("an exclusive borrow is still alive");
         Seen::map(loan, |_| {
             // SAFETY: el permiso mantiene la caja viva y excluye otros
             // escritores. El préstamo de loans impide escribir por este permiso.
@@ -490,12 +490,12 @@ impl<'a> WordPermit<'a> {
 
     fn get_mut<'b, T>(&'b self, boxed: &'b RefBox<T>) -> Held<'b, T> {
         self.check_task();
-        assert!(std::ptr::eq(self.word, &boxed.word), "permiso de otra caja");
+        assert!(std::ptr::eq(self.word, &boxed.word), "permit from another box");
         assert!(
             self.mode == Mode::Write,
-            "un permiso de lectura no permite escribir"
+            "a read permit does not allow writing"
         );
-        let loan = self.acquired.loans.try_borrow_mut().expect("ya hay otro préstamo vivo");
+        let loan = self.acquired.loans.try_borrow_mut().expect("another borrow is still alive");
         Held::map(loan, |_| {
             // SAFETY: el escritor es único y try_borrow_mut excluye todo otro
             // préstamo de este permiso hasta que se suelte el Held.

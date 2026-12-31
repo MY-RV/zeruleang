@@ -3,7 +3,7 @@ package rust
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // Solo se derivan las operaciones que exige el programa. Un [clone]

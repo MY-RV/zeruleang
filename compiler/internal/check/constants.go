@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 	"go/constant"
 	"go/token"
 	"math"
@@ -23,7 +23,7 @@ func (c *checker) resolveConstant(v *ir.Constant) {
 	}
 	c = info.owner
 	if info.active {
-		c.errf(info.syntax.Pos, "la constante %s depende de sí misma; rompe el ciclo", v.Name)
+		c.errf(info.syntax.Pos, "constant %s depends on itself; break the cycle", v.Name)
 		v.Value = bad
 		return
 	}
@@ -82,7 +82,7 @@ func (c *checker) topConstantSyntax(e syntax.Expr) bool {
 	case *syntax.StringLit:
 		for _, p := range e.Parts {
 			if p.Expr != nil {
-				c.errf(e.Pos, "una constante no admite interpolación; usa un literal")
+				c.errf(e.Pos, "constant cannot contain interpolation; use a literal")
 				return false
 			}
 		}
@@ -113,7 +113,7 @@ func (c *checker) topConstantSyntax(e syntax.Expr) bool {
 		}
 		return c.constantSyntax(e)
 	}
-	c.errf(e.ExprPos(), "una constante necesita una expresión constante; usa literales y operadores")
+	c.errf(e.ExprPos(), "constant needs a constant expression; use literals and operators")
 	return false
 }
 
@@ -121,7 +121,7 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 	result = x
 	defer func() {
 		if recover() != nil {
-			c.errf(pos, "expresión constante inválida; revisa división, rango y operadores")
+			c.errf(pos, "invalid constant expression; check division, range, and operators")
 			result = bad
 		}
 	}()
@@ -225,7 +225,7 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 			out = constant.BinaryOp(a, op, b)
 		}
 		if out.Kind() == constant.Unknown {
-			panic("constante inválida")
+			panic("invalid constant")
 		}
 		if v.Type() == ir.String {
 			return &ir.Str{Value: constant.StringVal(out)}
@@ -238,7 +238,7 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 		}
 		n, _ := constant.Float64Val(out)
 		if math.IsInf(n, 0) || v.Type() == ir.F32 && math.IsInf(float64(float32(n)), 0) {
-			c.errf(pos, "la constante no cabe en %s", v.Type())
+			c.errf(pos, "constant does not fit in %s", v.Type())
 			return bad
 		}
 		return c.floatLit(pos, strconv.FormatFloat(n, 'g', -1, 64), v.Type().String(), false, v.Type())

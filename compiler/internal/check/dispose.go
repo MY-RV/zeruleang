@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func builtinDispose(t ir.Type) bool {
@@ -13,13 +13,13 @@ func builtinDispose(t ir.Type) bool {
 func (c *checker) disposeReceiver(x ir.Expr, pos syntax.Pos) ir.Expr {
 	if x.Type().Kind() == ir.KArray {
 		if view, _ := c.viewOf(x); view != nil {
-			c.errf(pos, "es una vista; dispose necesita el dueño del array")
+			c.errf(pos, "this is a view; dispose needs the array owner")
 			return x
 		}
 	}
 	v, _ := place(x)
 	if v != nil && (v.IsView || v.Borrowed || v.Param && v.Mode != "*" || indexed(x)) {
-		c.errf(pos, "dispose necesita el dueño; entrega el valor con * o sácalo de su contenedor")
+		c.errf(pos, "dispose needs the owner; move the value with * or take it out of its container")
 		return x
 	}
 	return c.consume(x, transferPurpose{kind: moveDispose}, pos)
@@ -115,7 +115,7 @@ func (c *checker) checkAutomaticCleanups(bindings map[ir.Type][]ir.Type, waits m
 				}
 			} else if !reported[site.pos] {
 				reported[site.pos] = true
-				c.errf(site.pos, "[dispose] no puede esperar en la limpieza automática; llama dispose() antes de salir")
+				c.errf(site.pos, "[dispose] cannot wait during automatic cleanup; call dispose() before exiting")
 			}
 			continue
 		}
@@ -132,7 +132,7 @@ func (c *checker) checkAutomaticCleanups(bindings map[ir.Type][]ir.Type, waits m
 		}
 	}
 	for _, pos := range containers {
-		c.errf(pos, "[dispose] no puede esperar al soltar los valores de un array o del dueño de mem.create")
+		c.errf(pos, "[dispose] cannot wait when dropping the values of an array or a mem.create owner")
 	}
 }
 
@@ -278,7 +278,7 @@ func (c *checker) retainDeferUse(place fieldPlace, target string, move movedAt, 
 		// A deeper exit runs first. Equal exits drain newest first.
 		oldDepth := c.deferTargetDepth(key.target)
 		if move.takesValue() && depth >= oldDepth || old.takesValue() && oldDepth > depth {
-			c.errf(pos, "%s tiene un defer pendiente; ordena las limpiezas para usar el valor antes de dispose()", place.v.Name)
+			c.errf(pos, "%s has a pending defer; order the cleanups so the value is used before dispose()", place.v.Name)
 			return
 		}
 	}

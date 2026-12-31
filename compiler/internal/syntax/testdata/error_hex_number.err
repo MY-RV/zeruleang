@@ -1,8 +1,8 @@
-1:1: literal hexadecimal inválido "0xG1"
-2:1: literal hexadecimal inválido "0x"
-3:1: separador inválido en literal hexadecimal "0x_FF" (usa _ entre dígitos)
-3:7: separador inválido en literal hexadecimal "0xFF_" (usa _ entre dígitos)
-3:13: separador inválido en literal hexadecimal "0xF__F" (usa _ entre dígitos)
-4:1: literal hexadecimal inválido "0x1ñ"
-5:1: sufijo numérico desconocido "XFF" (usa i8…i128, isize, u8…u128, usize, f32, f64)
-5:6: sufijo numérico desconocido "o7" (usa i8…i128, isize, u8…u128, usize, f32, f64)
+1:1: invalid hexadecimal literal "0xG1"
+2:1: invalid hexadecimal literal "0x"
+3:1: invalid separator in hexadecimal literal "0x_FF" (use _ between digits)
+3:7: invalid separator in hexadecimal literal "0xFF_" (use _ between digits)
+3:13: invalid separator in hexadecimal literal "0xF__F" (use _ between digits)
+4:1: invalid hexadecimal literal "0x1ñ"
+5:1: unknown numeric suffix "XFF" (use i8…i128, isize, u8…u128, usize, f32, f64)
+5:6: unknown numeric suffix "o7" (use i8…i128, isize, u8…u128, usize, f32, f64)

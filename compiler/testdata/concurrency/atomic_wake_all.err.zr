@@ -2,6 +2,6 @@ import { Atomic } from "zr:sync"
 
 main() {
   a := Atomic<i32>:new(0)
-  a.wakeAll(1) // ERROR: wakeAll() no recibe argumentos
-  _ := a.wakeAll() // ERROR: eso no devuelve nada
+  a.wakeAll(1) // ERROR: wakeAll() takes no arguments
+  _ := a.wakeAll() // ERROR: this expression returns nothing
 }

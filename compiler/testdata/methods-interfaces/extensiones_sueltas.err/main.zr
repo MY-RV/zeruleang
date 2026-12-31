@@ -1,13 +1,13 @@
 extend { contar, veces } from "./ops.ext"
-extend { contar } from "./otra.ext" // ERROR: más de una extensión contar coincide
-extend { oculta } from "./ops.ext" // ERROR: la extensión oculta es loc
-extend { cero } from "./ops.ext" // ERROR: cero no es una extensión
-extend { i64:cero } from "./ops.ext" // ERROR: cero no es una extensión
+extend { contar } from "./otra.ext" // ERROR: multiple contar extensions match the same type
+extend { oculta } from "./ops.ext" // ERROR: extension oculta is loc
+extend { cero } from "./ops.ext" // ERROR: cero is not an extension of ./ops.ext
+extend { i64:cero } from "./ops.ext" // ERROR: cero is not an extension of ./ops.ext
 struct Boton { f: () => void }
-suelta(this: i32) {} // ERROR: this está reservado
+suelta(this: i32) {} // ERROR: this is reserved for the method receiver
 main() {
-  stdo.line(3.contar()) // ERROR: i32 no tiene el método contar
-  stdo.line([Boton { f: () => {} }].veces(Boton { f: () => {} })) // ERROR: no cumple Equatable
-  stdo.line([1].contar(2)) // ERROR: contar() pide 0 argumento(s), recibió 1
-  stdo.line(i32:cero()) // ERROR: Tipo:cero
+  stdo.line(3.contar()) // ERROR: i32 has no method contar
+  stdo.line([Boton { f: () => {} }].veces(Boton { f: () => {} })) // ERROR: Boton does not satisfy Equatable
+  stdo.line([1].contar(2)) // ERROR: contar() takes 0 argument(s), got 1
+  stdo.line(i32:cero()) // ERROR: call an associated function with Type:cero(…)
 }

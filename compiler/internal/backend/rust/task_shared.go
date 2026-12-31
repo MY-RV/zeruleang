@@ -3,7 +3,7 @@ package rust
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func (e *emitter) sharedTaskJoin(x *ir.TaskJoin, c ctx) string {
@@ -37,8 +37,8 @@ func (e *emitter) sharedTaskSupport() {
 }
 
 const sharedTaskRuntime = `
-// Cada espera recibe una fachada del mismo error. No se ejecuta el clon
-// del tipo que lo produjo.
+// Each wait receives a facade for the same error. The originating type's
+// clone implementation is never called.
 #[derive(Clone)]
 struct SharedFailure(Arc<dyn $TRAIT>);
 impl $TRAIT for SharedFailure {
@@ -52,13 +52,13 @@ fn deliver<T>(value: &Publication<T>) -> Result<::zrrt::refs::IRef<T>, $ERROR> {
     value.clone().map_err(|error| Box::new(error) as $ERROR)
 }
 impl<T> Task<T> {
-    // La primera espera que llega a tiempo publica bajo el mismo mutex
-    // que complete, aunque la tarea terminara antes de crear el iref.
+    // The first eligible wait publishes under the same mutex as complete,
+    // even if the task finishes before the iref is created.
     fn publish(&self, state: &mut State<T>) -> Option<Result<::zrrt::refs::IRef<T>, $ERROR>> {
         let slot = state.value.as_mut()?;
         let result = self.published.get_or_init(|| match ::std::mem::replace(slot, Ok(None)) {
             Ok(Some(value)) => Ok(::zrrt::refs::IRef::__zr_new(value)),
-            Ok(None) => Err(SharedFailure(Arc::from($ERROR::from("el resultado de la tarea ya fue retirado".to_owned())))),
+            Ok(None) => Err(SharedFailure(Arc::from($ERROR::from("task result has already been taken".to_owned())))),
             Err(error) => Err(SharedFailure(Arc::from(error))),
         });
         Some(deliver(result))

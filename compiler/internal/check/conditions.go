@@ -1,6 +1,6 @@
 package check
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 func genericConditionCanFail(p *ir.TypeParam) bool {
 	return !ir.IsText(p) && !p.Has("Ordered")

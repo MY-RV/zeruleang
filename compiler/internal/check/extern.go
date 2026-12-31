@@ -3,12 +3,12 @@ package check
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/adapter"
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/adapter"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
-const externPlacement = "Extern:new solo se admite como valor de una constante de nivel superior"
+const externPlacement = "Extern:new is only allowed as the value of a top-level constant"
 
 func (c *checker) externNew(e syntax.Expr) (*syntax.Call, []*syntax.TypeExpr) {
 	call, ok := unparen(e).(*syntax.Call)
@@ -41,18 +41,18 @@ func (c *checker) bindExtern(d *syntax.ConstDecl, prog *ir.Program, decls map[*i
 	v.Value = bad
 	info.extern = map[string]*ir.Func{}
 	if len(types) != 1 || len(call.Args) != 1 {
-		c.errf(call.Pos, "usa Extern:new<Interfaz>(\"librería\")")
+		c.errf(call.Pos, "use Extern:new<Interface>(\"library\")")
 		return
 	}
 	te := types[0]
 	iface := c.interfaces[te.Name]
 	if iface == nil || len(iface.TypeParams) != 0 || len(te.Args) != 0 || te.Optional || te.Mark != "" {
-		c.errf(te.Pos, "Extern:new necesita una interfaz sin genéricos")
+		c.errf(te.Pos, "Extern:new needs a nongeneric interface")
 		return
 	}
 	lit, ok := unparen(call.Args[0]).(*syntax.StringLit)
 	if !ok || len(lit.Parts) != 1 || lit.Parts[0].Expr != nil || strings.TrimSpace(lit.Parts[0].Lit) == "" || strings.ContainsAny(lit.Parts[0].Lit, "\x00\r\n") {
-		c.errf(call.Args[0].ExprPos(), "Extern:new necesita el nombre de la librería como literal de texto")
+		c.errf(call.Args[0].ExprPos(), "Extern:new needs the library name as a text literal")
 		return
 	}
 	link := lit.Parts[0].Lit
@@ -63,24 +63,24 @@ func (c *checker) bindExtern(d *syntax.ConstDecl, prog *ir.Program, decls map[*i
 			continue
 		}
 		if len(m.TypeParams) != 0 || len(m.ReceiverParams) != 0 || m.Protocol || m.ReceiverMark != "" {
-			c.errf(call.Pos, "%s necesita una firma de C sin genéricos ni marcas de receptor", m.Name)
+			c.errf(call.Pos, "%s needs a C signature without generics or receiver marks", m.Name)
 			continue
 		}
 		valid := true
 		for i, p := range m.Params {
 			if p.Variadic || p.Default != nil || p.Type.Mark != "" || c.slots[method][i].group != nil {
-				c.errf(call.Pos, "%s necesita parámetros de C sin marcas, space, valores por defecto ni variádicos", m.Name)
+				c.errf(call.Pos, "%s needs C parameters without marks, argument groups, default values, or variadics", m.Name)
 				valid = false
 			}
 		}
 		for _, p := range method.Params {
 			if !cType(p.Type, false, map[*ir.Struct]bool{}) {
-				c.errf(call.Pos, "el tipo %s de %s no cruza a C", p.Type, m.Name)
+				c.errf(call.Pos, "type %s of %s cannot cross into C", p.Type, m.Name)
 				valid = false
 			}
 		}
 		if c.borrowedResultType(m.Ret) || method.Ret != ir.Void && !cType(method.Ret, false, map[*ir.Struct]bool{}) {
-			c.errf(call.Pos, "el retorno %s de %s no cruza a C", method.Ret, m.Name)
+			c.errf(call.Pos, "return type %s of %s cannot cross into C", method.Ret, m.Name)
 			valid = false
 		}
 		if !valid {

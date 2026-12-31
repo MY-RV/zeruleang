@@ -45,7 +45,7 @@ main() {
 	outside := c.at("definition", path, src, "line(guardia)", len("line("))
 	msgs := c.finish()
 	if ds := diagnostics(t, msgs, path); len(ds) != 1 || len(ds[0]) != 0 {
-		t.Fatalf("diagnósticos de los permisos: %+v", ds)
+		t.Fatalf("permit diagnostics: %+v", ds)
 	}
 	for _, q := range cases {
 		checkDefinition(t, msgs, q.def, path, src, q.declaration, q.name)
@@ -92,7 +92,7 @@ main() {
 	}
 	msgs := c.finish()
 	if ds := diagnostics(t, msgs, path); len(ds) != 1 || len(ds[0]) != 0 {
-		t.Fatalf("diagnósticos del for: %+v", ds)
+		t.Fatalf("for diagnostics: %+v", ds)
 	}
 	for _, q := range cases {
 		checkDefinition(t, msgs, q.def, path, src, q.declaration, q.name)
@@ -121,7 +121,7 @@ main() {
 	failure := c.at("hover", path, src, "err :=", 0)
 	msgs := c.finish()
 	if ds := diagnostics(t, msgs, path); len(ds) != 1 || len(ds[0]) != 0 {
-		t.Fatalf("diagnósticos de los bloques: %+v", ds)
+		t.Fatalf("block diagnostics: %+v", ds)
 	}
 	checkTypeHover(t, msgs, price, "precio: i32")
 	checkTypeHover(t, msgs, result, "resultado: Result<i32>")
@@ -147,7 +147,7 @@ main() {
 	msgs := c.finish()
 	ds := diagnostics(t, msgs, path)
 	if len(ds) != 1 || len(ds[0]) == 0 || ds[0][0].Range.Start.Line != 3 {
-		t.Fatalf("falta el diagnóstico de sintaxis: %+v", ds)
+		t.Fatalf("syntax diagnostic missing: %+v", ds)
 	}
 	checkDefinition(t, msgs, fn, path, src, "doble(n:", "doble")
 	checkDefinition(t, msgs, before, path, src, "antes :=", "antes")
@@ -164,7 +164,7 @@ func checkDefinition(t *testing.T, msgs []wireMessage, id int, path, src, declar
 	off := strings.Index(src, declaration)
 	want := span{Start: protocolPos(src, off), End: protocolPos(src, off+len(name))}
 	if got.URI != pathURI(path) || got.Range != want {
-		t.Errorf("definición de %s: %+v, esperaba %+v", name, got, want)
+		t.Errorf("definition of %s: %+v, expected %+v", name, got, want)
 	}
 }
 
@@ -175,6 +175,6 @@ func checkTypeHover(t *testing.T, msgs []wireMessage, id int, signature string) 
 		t.Fatal(err)
 	}
 	if want := "```zr\n" + signature + "\n```"; got.Contents.Value != want {
-		t.Errorf("hover: %q, esperaba %q", got.Contents.Value, want)
+		t.Errorf("hover: %q, expected %q", got.Contents.Value, want)
 	}
 }

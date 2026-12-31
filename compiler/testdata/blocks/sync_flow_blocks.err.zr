@@ -1,13 +1,13 @@
 arrayWithoutValue(xs: i32[]) {
-  value := for job in xs {} // ERROR: este bloque no devuelve nada; ¿querías un space? usa ({ … })
+  value := for job in xs {} // ERROR: this block returns nothing; for an argument group, use ({ … })
 }
 generatorWithoutValue() {
-  value := for n in Yield<i32>:new(() => { yield 1 }) {} // ERROR: este bloque no devuelve nada; ¿querías un space? usa ({ … })
+  value := for n in Yield<i32>:new(() => { yield 1 }) {} // ERROR: this block returns nothing; for an argument group, use ({ … })
 }
 scopeWithoutValue() {
-  value := { xs := [1, 2] } // ERROR: este bloque no devuelve nada; ¿querías un space? usa ({ … })
+  value := { xs := [1, 2] } // ERROR: this block returns nothing; for an argument group, use ({ … })
 }
 typedFlow(xs: i32[]) {
-  value: i32 = for job in xs { return job } // ERROR: falta return: el for puede terminar
+  value: i32 = for job in xs { return job } // ERROR: missing return: for can finish or break without returning
 }
 main() {}

@@ -4,17 +4,17 @@ park(open: *IRef<Atomic<bool>>) { open.v.waitWhileEq(false) }
 pair(): i32?, Error? { return nil, error("función") }
 main() {
   earlier: Async<i32> = async { raise "anterior" }
-  earlier.wait() // WARNING: se ignora un Result
+  earlier.wait() // WARNING: unused Result
   later: Async<i32> = async { raise "último" }
-  later.wait() // WARNING: se ignora un Result
+  later.wait() // WARNING: unused Result
   failures := Async:any([later, earlier])
   _, failuresErr := failures.wait()
   stdo.line(failuresErr)
 
   a := async { return 1 }
-  a.wait() // WARNING: se ignora un Result
+  a.wait() // WARNING: unused Result
   b := async { return 2 }
-  b.wait() // WARNING: se ignora un Result
+  b.wait() // WARNING: unused Result
   firstValue, _firstErr := Async:any([b, a]).wait()
   stdo.line(firstValue)
 
@@ -34,14 +34,14 @@ main() {
   peerDone := clone done
   loser := async {
     parked := thread park(peerOpen)
-    parked.wait() // WARNING: se ignora un Result
+    parked.wait() // WARNING: unused Result
     stdo.line("any loser finished")
     peerDone.v.set(true)
     peerDone.v.wakeAll()
     return 0
   }
   failed: Async<i32> = async { raise "primero" }
-  failed.wait() // WARNING: se ignora un Result
+  failed.wait() // WARNING: unused Result
   winner := async { return 8 }
   combined := Async:any([failed, loser, winner])
   firstSuccess, combinedErr := combined.wait()

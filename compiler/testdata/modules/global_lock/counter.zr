@@ -2,7 +2,7 @@ pub cuenta := 0
 itn otra: i32 = 2
 
 pub sumar() {
-  lock (@otra, @cuenta) { // WARNING: se ignora un Result
+  lock (@otra, @cuenta) { // WARNING: unused Result
     cuenta += 1
     otra += 3
   }

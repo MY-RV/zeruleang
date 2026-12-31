@@ -1,10 +1,10 @@
-índice: índice fuera de rango
-nil: división entera por cero
-nil: overflow entero
-nil: overflow entero
-nil: división entera por cero
-nil: overflow entero
-afuera: índice fuera de rango
+índice: index out of bounds
+nil: integer division by zero
+nil: integer overflow
+nil: integer overflow
+nil: integer division by zero
+nil: integer overflow
+afuera: index out of bounds
 43
 never
 5

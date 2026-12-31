@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering::{Acquire, Release}};
 use std::sync::{Arc, Mutex, Weak};
 use std::task::Poll;
 
-pub const CANCELLED: &str = "la espera fue cancelada";
+pub const CANCELLED: &str = "the wait was cancelled";
 
 #[derive(Clone)]
 #[repr(transparent)]

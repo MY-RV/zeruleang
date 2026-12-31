@@ -7,9 +7,9 @@ main() {
     Circle => { return#statement shape.radius }
     Rect => {}
   }
-  value : i32 = match#value shape { Circle => { break#value }; Rect => 1 } // ERROR: falta return
-  match#again shape { Circle => { continue#again }; Rect => {} } // ERROR: no hay un for
-  stdo.line(c.radius) // ERROR: no existe
+  value : i32 = match#value shape { Circle => { break#value }; Rect => 1 } // ERROR: missing return: match has a branch, rescue, or case without a value
+  match#again shape { Circle => { continue#again }; Rect => {} } // ERROR: no enclosing for loop with label #again
+  stdo.line(c.radius) // ERROR: c does not exist
   maybe: Shape? = nil
-  n := maybe?.radius // ERROR: revisa la unión con match
+  n := maybe?.radius // ERROR: check the union with match name: Type before accessing its fields
 }

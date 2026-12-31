@@ -7,7 +7,7 @@ main() {
 listo := IRef:new(Atomic<bool>:new(false))
 aviso := clone listo
 
-thread {  // WARNING: tarea huérfana sin manejo de error
+thread {  // WARNING: orphaned task with no error handling
   cargarDatos()
   aviso.v.set(true)
   aviso.v.wakeAll()

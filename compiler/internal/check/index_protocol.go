@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Cada variante tiene su propia entrada en la tabla, pero ambas conservan
@@ -54,7 +54,7 @@ func (c *checker) indexCall(e *syntax.Index, fn *ir.Func, x ir.Expr) ir.Expr {
 	if fn.Receiver.Mode == "&" {
 		c.mutable(x, e.Pos)
 	} else if c.writingIndex(e) {
-		c.errf(e.Pos, "este índice solo permite lectura; define `&%s.[[]](…): &T`", x.Type())
+		c.errf(e.Pos, "this index is read-only; define `&%s.[[]](…): &T`", x.Type())
 		return bad
 	}
 	defer c.hold(x)()

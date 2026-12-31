@@ -3,16 +3,16 @@ choose(c: bool): Item { return c ? Item { text: "a" } : Item { text: "b" } }
 main() {
   a := choose(true)
   b := clone a
-  if true { a.text = "c" } // WARNING: esta condición siempre se cumple
+  if true { a.text = "c" } // WARNING: condition is always true
   for _ in 0..2 { stdo.line(b.text) }
   stdo.line(a.text)
-  c := true ? a : b // WARNING: esta condición siempre se cumple
+  c := true ? a : b // WARNING: condition is always true
   stdo.line(c.text)
   mutuallyExclusive()
 }
 take(i: *Item): text { return i.text }
 mutuallyExclusive() {
   i := Item { text: "one branch" }
-  s := true ? take(i) : take(i) // WARNING: esta condición siempre se cumple
+  s := true ? take(i) : take(i) // WARNING: condition is always true
   stdo.line(s)
 }

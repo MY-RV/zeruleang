@@ -2,8 +2,8 @@ package check
 
 import (
 	"fmt"
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 	"math/big"
 	"sort"
 	"strings"
@@ -37,14 +37,14 @@ func (c *checker) unionType(te *syntax.TypeExpr) ir.Type {
 			}
 			x := c.expr(p.Literal, ir.Invalid)
 			if !ir.IsNumeric(x.Type()) && x.Type() != ir.String && x.Type() != ir.Bool && x.Type() != ir.Rune {
-				c.errf(p.Pos, "usa un literal numérico, text, rune o bool en la unión")
+				c.errf(p.Pos, "use a numeric, text, rune, or bool literal in the union")
 				continue
 			}
 			add(ir.UnionMember{Type: x.Type(), Literal: x})
 		} else {
 			t := c.resolveType(p)
 			if containsTypeParam(t) {
-				c.errf(p.Pos, "una unión requiere miembros de tipo conocido; usa un enum o un struct genérico")
+				c.errf(p.Pos, "union members need known types; use an enum or a generic struct")
 				return ir.Invalid
 			}
 			if u, ok := t.(*ir.Union); ok {
@@ -53,7 +53,7 @@ func (c *checker) unionType(te *syntax.TypeExpr) ir.Type {
 				}
 			} else if t != ir.Invalid {
 				if t.Kind() == ir.KGroup {
-					c.errf(p.Pos, "un space no se guarda en una unión; usa un struct")
+					c.errf(p.Pos, "an argument group cannot be stored in a union; use a struct")
 					continue
 				}
 				add(ir.UnionMember{Type: t})

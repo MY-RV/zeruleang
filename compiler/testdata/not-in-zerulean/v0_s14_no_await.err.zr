@@ -1,4 +1,4 @@
 value(): i32 => 1
 main() {
-  n := await value() // ERROR: esperaba fin de línea, encontré 'value'
+  n := await value() // ERROR: expected end of line, found 'value'
 }

@@ -1,2 +1,2 @@
-import { Options, produce } from "./options" // ERROR: el tipo Hidden es loc
+import { Options, produce } from "./options" // ERROR: type Hidden is loc
 main() { }

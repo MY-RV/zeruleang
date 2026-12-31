@@ -1,9 +1,9 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/adapter"
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/adapter"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
@@ -17,7 +17,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		explicit = app.Args
 	}
 	if c.printStmt(e) != nil {
-		c.errf(e.Pos, "eso no devuelve nada; usa la llamada como sentencia")
+		c.errf(e.Pos, "this call returns nothing; use it as a statement")
 		return bad
 	}
 	if x, ok := c.enumCall(e); ok {
@@ -37,7 +37,7 @@ func (c *checker) call(e *syntax.Call, want ir.Type) ir.Expr {
 		}
 		fn := c.method(recv.Type(), "[call]", false)
 		if fn == nil {
-			c.errf(e.Pos, "eso no se puede llamar; agrega [call]")
+			c.errf(e.Pos, "this value cannot be called; add [call]")
 		}
 		return c.callFunction(e, fn, recv, explicit, want)
 	}
@@ -61,7 +61,7 @@ func (c *checker) specialCall(e *syntax.Call, want ir.Type) ir.Expr {
 	}
 	if c.languageName(e.Fun) == "error" {
 		if len(e.Args) != 1 {
-			c.errf(e.Pos, "error() recibe un mensaje text")
+			c.errf(e.Pos, "error() takes a text message")
 			return bad
 		}
 		msg := c.expr(e.Args[0], ir.String)
@@ -81,7 +81,7 @@ func (c *checker) callIdent(e *syntax.Call, f *syntax.Ident, explicit []*syntax.
 	if c.fn != nil && c.fn.Receiver != nil {
 		if method := c.method(c.fn.Owner, f.Name, false); method != nil {
 			if c.funcs[f.Name] != nil || c.lookup(f.Name) != nil {
-				c.errf(f.Pos, "ambiguo: %s también nombra un método; usa this.%s(…)", f.Name, f.Name)
+				c.errf(f.Pos, "ambiguous: %s also names a method; use this.%s(…)", f.Name, f.Name)
 				return bad
 			}
 			copy := *e
@@ -99,15 +99,15 @@ func (c *checker) callIdent(e *syntax.Call, f *syntax.Ident, explicit []*syntax.
 			}
 			fn = c.method(recv.Type(), "[call]", false)
 			if fn == nil {
-				c.errf(f.Pos, "%s no es una función; agrega [call]", f.Name)
+				c.errf(f.Pos, "%s is not a function; add [call]", f.Name)
 			}
 		} else if c.fn == nil || c.fn.Receiver == nil || !c.conditionalMethodError(c.fn.Owner, f.Name, f.Pos) {
 			if !c.nameHint(f.Pos, f.Name) {
-				c.errf(f.Pos, "la función %s no existe", f.Name)
+				c.errf(f.Pos, "function %s does not exist", f.Name)
 			}
 		}
 	} else if fn == c.entry {
-		c.errf(f.Pos, "main() no se llama: el programa arranca ahí")
+		c.errf(f.Pos, "main() is the entry point and cannot be called")
 	}
 	return c.callFunction(e, fn, recv, explicit, want)
 }
@@ -115,13 +115,13 @@ func (c *checker) callIdent(e *syntax.Call, f *syntax.Ident, explicit []*syntax.
 func (c *checker) callSelector(e *syntax.Call, f *syntax.Selector, explicit []*syntax.TypeExpr, want ir.Type) ir.Expr {
 	if direct, ok := c.externMethod(f); ok {
 		if direct == nil {
-			c.errf(f.Pos, "la interfaz de C no declara %s()", f.Name)
+			c.errf(f.Pos, "C interface does not declare %s()", f.Name)
 		}
 		return c.callFunction(e, direct, nil, explicit, want)
 	}
 	if fn, call := c.looseCall(e, f); fn != nil {
 		if len(explicit) != 0 && !f.Associated {
-			c.errf(f.Pos, "%s deduce sus tipos; quita <…>", f.Name)
+			c.errf(f.Pos, "%s infers its types; remove <…>", f.Name)
 			return bad
 		}
 		return c.callFunction(call, fn, nil, explicit, want)
@@ -151,7 +151,7 @@ func (c *checker) callAssociated(e *syntax.Call, f *syntax.Selector, explicit []
 		if ok && c.nameHint(id.Pos, id.Name) {
 			return c.unresolvedCall(e)
 		}
-		c.errf(f.Pos, "una función asociada se llama Tipo:%s(…)", f.Name)
+		c.errf(f.Pos, "call an associated function with Type:%s(…)", f.Name)
 		return c.unresolvedCall(e)
 	}
 	owner := c.ownerType(id.Name)
@@ -161,7 +161,7 @@ func (c *checker) callAssociated(e *syntax.Call, f *syntax.Selector, explicit []
 			ts = append(ts, c.valueTypeArg(a))
 		}
 		if len(ts) != len(st.TypeParams) {
-			c.errf(e.Pos, "%s pide %d tipos", st.Name, len(st.TypeParams))
+			c.errf(e.Pos, "%s takes %d types", st.Name, len(st.TypeParams))
 			return bad
 		}
 		c.checkConstraints(st.TypeParams, ts, e.Pos)
@@ -172,7 +172,7 @@ func (c *checker) callAssociated(e *syntax.Call, f *syntax.Selector, explicit []
 	}
 	fn := c.method(owner, f.Name, true)
 	if fn == nil {
-		c.errf(f.Pos, "%s no tiene la función asociada %s", owner, f.Name)
+		c.errf(f.Pos, "%s has no associated function %s", owner, f.Name)
 	}
 	return c.callFunction(e, fn, nil, explicit, want)
 }
@@ -209,28 +209,28 @@ func (c *checker) callMethod(e *syntax.Call, f *syntax.Selector, explicit []*syn
 		fn = c.method(owner, name, false)
 		if fn == nil {
 			if raw := rawTextType(owner); raw != nil && (name == "toUpper" || name == "toLower") {
-				c.errf(f.Pos, "%s no tiene el método %s; convierte a %s primero", owner, name, raw)
+				c.errf(f.Pos, "%s has no method %s; convert to %s first", owner, name, raw)
 				return bad
 			} else if name == "next" && compilerSequence(owner) {
-				c.errf(f.Pos, "%s se recorre con for: %s", owner, iteratorMissingEndValue)
+				c.errf(f.Pos, "use a for loop with a value of type %s: %s", owner, iteratorMissingEndValue)
 			} else if c.methodAmbiguities[methodKey{owner, name}] {
-				c.errf(f.Pos, "más de una extensión %s aplica a %s; importa con alias", name, owner)
+				c.errf(f.Pos, "multiple %s extensions apply to %s; import with an alias", name, owner)
 			} else if c.legacyMathMethod(owner, name, f.Pos) {
 				return c.unresolvedCall(e)
 			} else if family, method := lookupBuiltinMethod(owner, name); family == builtinNumber {
 				if len(explicit) != 0 {
-					c.errf(e.Pos, "%s no es genérica; quita <…>", name)
+					c.errf(e.Pos, "%s is not generic; remove <…>", name)
 					return bad
 				}
 				return c.numberCall(e, f, recv, method)
 			} else if !c.conditionalMethodError(owner, name, f.Pos) {
 				field := c.invocableField(owner, name)
 				if field == nil {
-					c.errf(f.Pos, "%s no tiene el método %s%s", owner.String(), f.Name, handleHint(owner)+timeHint(owner, f.Name))
+					c.errf(f.Pos, "%s has no method %s%s", owner.String(), f.Name, handleHint(owner)+timeHint(owner, f.Name))
 					return c.unresolvedCall(e)
 				}
 				if mustLockArg(owner.(*ir.Struct)) != nil && !c.hasCustomLock(recv) {
-					c.errf(f.Pos, "el campo %s de %s requiere lock porque cumple MustLock", field.Name, owner)
+					c.errf(f.Pos, "field %s of %s requires lock because it implements MustLock", field.Name, owner)
 					return bad
 				}
 				recv = c.structField(recv, owner.(*ir.Struct), field, f.Pos, true)
@@ -243,12 +243,12 @@ func (c *checker) callMethod(e *syntax.Call, f *syntax.Selector, explicit []*syn
 				}
 				fn = c.method(recv.Type(), "[call]", false)
 				if fn == nil {
-					c.errf(f.Pos, "%s no es una función; agrega [call]", f.Name)
+					c.errf(f.Pos, "%s is not a function; add [call]", f.Name)
 				}
 			}
 		}
 	} else if recv.Type() != ir.Invalid {
-		c.errf(f.Pos, "%s no tiene métodos", recv.Type())
+		c.errf(f.Pos, "%s has no methods", recv.Type())
 	}
 	return c.callFunction(e, fn, recv, explicit, want)
 }
@@ -300,7 +300,7 @@ func (c *checker) callFunction(e *syntax.Call, fn *ir.Func, recv ir.Expr, explic
 		}
 	}
 	if fn.Owner != nil {
-		c.memberVisible(fn.Vis, fn.Owner, e.Pos, "método "+fn.Name)
+		c.memberVisible(fn.Vis, fn.Owner, e.Pos, "method "+fn.Name)
 		if fn.Module != c.module {
 			c.signatureVisible(fn, e.Pos)
 		}
@@ -337,7 +337,7 @@ func (c *checker) checkCallArguments(e *syntax.Call, fn *ir.Func, recv ir.Expr, 
 		if fn.Loose && len(fn.Params) > 0 && fn.Params[0].Name == "this" {
 			hidden = 1 // el receptor llegó como primer argumento
 		}
-		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", callName, len(slots)-hidden, len(e.Args)-hidden)
+		c.errf(e.Pos, "%s() takes %d argument(s), got %d", callName, len(slots)-hidden, len(e.Args)-hidden)
 		return nil
 	}
 
@@ -408,9 +408,9 @@ func (c *checker) checkCallArguments(e *syntax.Call, fn *ir.Func, recv ir.Expr, 
 			} else {
 				c.escapeClosure(x, false, a.ExprPos())
 				if ft := x.Type().(*ir.Function); ft.Mode != "" {
-					c.errf(a.ExprPos(), "%s necesita un callback que pueda repetirse sin capturas exclusivas ni consumidas", native.Path)
+					c.errf(a.ExprPos(), "%s needs a callback that can be called repeatedly without exclusive or consumed captures", native.Path)
 				} else if !c.threadTransferValue(x) {
-					c.errf(a.ExprPos(), "el callback de %s debe poseer sus capturas y poder pasarse a otro hilo", native.Path)
+					c.errf(a.ExprPos(), "%s callback must own its captures and be transferable to another thread", native.Path)
 				}
 			}
 		}
@@ -465,7 +465,7 @@ func (c *checker) prepareArgument(fn *ir.Func, callName string, x ir.Expr, mode 
 		return c.consume(x, callArgument(callName), p)
 	}
 	if ref, ok := x.(*ir.VarRef); ok && ir.BorrowedVariadic(ref.Var) {
-		c.needClone(x, p, "el arreglo de argumentos contiene préstamos")
+		c.needClone(x, p, "argument array contains borrows")
 	}
 	if fn.Bridge == nil || !isPointerOption(x) {
 		c.borrowArgument(x, mode, p)
@@ -488,7 +488,7 @@ func (c *checker) finishCall(e *syntax.Call, out *ir.Call) ir.Expr {
 			v := root(x)
 			releases := directReleaseCallback(fn, i)
 			if a, ok := c.st.manual[v]; ok && a.status != held && !releases {
-				c.errf(e.Pos, "no se puede pasar un permiso que podría estar suelto después de release")
+				c.errf(e.Pos, "cannot pass a permit that may have been released by release")
 			}
 			if fn.Params[i].Mode == "&" {
 				c.callbackActive(v, releases, e.Pos)
@@ -518,7 +518,7 @@ func (c *checker) finishCall(e *syntax.Call, out *ir.Call) ir.Expr {
 		}
 	}
 	if len(out.Prepare) > 0 && borrowsCallTemporary(out, fn.ReturnBorrow) && c.cloning != e {
-		return c.needClone(out, e.Pos, "el resultado sobrevive al argumento temporal")
+		return c.needClone(out, e.Pos, "result outlives the temporary argument")
 	}
 	if _, async := out.Type().(*ir.Async); async && c.taskPositions != nil {
 		c.taskPositions[out] = e.Pos

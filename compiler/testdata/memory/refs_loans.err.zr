@@ -5,5 +5,5 @@ struct State { a: Inner; b: Inner }
 change(a: &Inner, n: i32) { a.n += n }
 main() {
  r := Ref:new(State { a: Inner { n: 1 }, b: Inner { n: 2 } })
- lock(r.write:{v}) { change(v.a, r.write.v.a.n) } // ERROR: préstamo // WARNING: se ignora un Result
+ lock(r.write:{v}) { change(v.a, r.write.v.a.n) } // ERROR: v is used with incompatible borrows in the same expression (active borrow) // WARNING: unused Result
 }

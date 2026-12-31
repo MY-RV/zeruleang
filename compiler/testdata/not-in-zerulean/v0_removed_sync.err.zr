@@ -1,3 +1,3 @@
-import { Queue } from "zr:sync" // ERROR: Queue no existe en zr:sync
-import { Topic } from "zr:sync" // ERROR: Topic no existe en zr:sync
+import { Queue } from "zr:sync" // ERROR: Queue does not exist in zr:sync
+import { Topic } from "zr:sync" // ERROR: Topic does not exist in zr:sync
 main() {}

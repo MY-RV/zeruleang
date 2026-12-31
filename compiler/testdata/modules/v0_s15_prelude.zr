@@ -79,8 +79,8 @@ main() {
  stdo.line()
  shared := ref Cell { n: 8 }
  fullShared := Ref:new(Cell { n: 9 })
- lock(shared.read:{v: firstCell}) { // WARNING: se ignora un Result
-   lock(fullShared.read:{v: secondCell}) { stdo.line("{firstCell.read()} {secondCell.read()}") } // WARNING: se ignora un Result
+ lock(shared.read:{v: firstCell}) { // WARNING: unused Result
+   lock(fullShared.read:{v: secondCell}) { stdo.line("{firstCell.read()} {secondCell.read()}") } // WARNING: unused Result
  }
  stdi.line()
  stdi.line()

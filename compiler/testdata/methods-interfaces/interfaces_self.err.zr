@@ -1,13 +1,13 @@
 interface Batch {
- test(xs: Self[]): bool // ERROR: tipo desconocido Self
- optional(other: Self?): bool // ERROR: tipo desconocido Self
- own(other: *Self): bool // ERROR: tipo desconocido Self
- exclusive(other: &Self): bool // ERROR: tipo desconocido Self
- copy(): Self // ERROR: tipo desconocido Self
+ test(xs: Self[]): bool // ERROR: unknown type Self
+ optional(other: Self?): bool // ERROR: unknown type Self
+ own(other: *Self): bool // ERROR: unknown type Self
+ exclusive(other: &Self): bool // ERROR: unknown type Self
+ copy(): Self // ERROR: unknown type Self
 }
 interface UnionSelf {
- choose(x: Self | "none"): bool // ERROR: tipo desconocido Self
+ choose(x: Self | "none"): bool // ERROR: unknown type Self
 }
 struct Item { n: i32 }
-Item.copy(): Self => clone this // ERROR: tipo desconocido Self
+Item.copy(): Self => clone this // ERROR: unknown type Self
 main() {}

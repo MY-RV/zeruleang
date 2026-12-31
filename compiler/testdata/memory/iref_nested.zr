@@ -16,5 +16,5 @@ main() {
   mostrar(perfil)
   err := lock(perfil.v.config.v.visitas.write:{v: c}) { c.n += 1 }
   if err != nil { raise err }
-  lock perfil.v.config.v.visitas.read { stdo.line(perfil.v.config.v.visitas.read.v.n) } // WARNING: se ignora un Result
+  lock perfil.v.config.v.visitas.read { stdo.line(perfil.v.config.v.visitas.read.v.n) } // WARNING: unused Result
 }

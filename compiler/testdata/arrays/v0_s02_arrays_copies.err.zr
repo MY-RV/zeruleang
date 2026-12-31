@@ -1,9 +1,9 @@
 main() {
-  filled := Array<Yield<i32>>:new({ len: 2, fill: Yield<i32>:new(() => { yield 1 }) }) // ERROR: fill necesita elementos que se puedan clonar
+  filled := Array<Yield<i32>>:new({ len: 2, fill: Yield<i32>:new(() => { yield 1 }) }) // ERROR: fill needs cloneable elements
   stream := Yield<i32>:new(() => { yield 1 })
   values := [stream]
-  values.push(...values) // ERROR: spread necesita elementos que se puedan clonar
-  _ := clone values.get(0) // ERROR: no se puede clonar
+  values.push(...values) // ERROR: spread needs cloneable elements when repeating the same array
+  _ := clone values.get(0) // ERROR: Yield<i32>? contains a Yield that cannot be cloned
   _ := values.filter((item) => true)
-  stdo.line(values.len()) // ERROR: Yield no se puede clonar
+  stdo.line(values.len()) // ERROR: values no longer has a value: it moved to filter (line 7). Yield cannot be cloned
 }

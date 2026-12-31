@@ -3,5 +3,5 @@ Lease.[dispose]() { }
 struct Holder { lease: Lease }
 main() {
   h := Holder { lease: Lease { name: "a" } }
-  x := h.lease.name // ERROR: no se mueve un campo de Lease con [dispose]
+  x := h.lease.name // ERROR: cannot move a field out of Lease with [dispose] without replacing it
 }

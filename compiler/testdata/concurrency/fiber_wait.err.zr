@@ -13,7 +13,7 @@ Token.read(): i32 => n
 
 make(): Token => Token { n: 1 }
 pause(): i32 {
-  Async:sleep(Time:asMillis(1)).wait() // WARNING: se ignora un Result
+  Async:sleep(Time:asMillis(1)).wait() // WARNING: unused Result
   return 2
 }
 borrow(token: Token): i32 {
@@ -37,85 +37,85 @@ inner(): i32 {
 }
 
 main() {
-  a := async { // ERROR: async no puede conservar token durante wait()
+  a := async { // ERROR: async cannot keep token live across wait() because it can switch threads: type Token is marked #[sglthrd]
     token := make()
-    Async:sleep(Time:asMillis(1)).wait() // WARNING: se ignora un Result
+    Async:sleep(Time:asMillis(1)).wait() // WARNING: unused Result
     return token.n
   }
-  a.wait() // WARNING: se ignora un Result
-  b := async { // ERROR: async no puede conservar loan durante borrow()
+  a.wait() // WARNING: unused Result
+  b := async { // ERROR: async cannot keep loan live across borrow() because it can switch threads: type Token is marked #[sglthrd]
     loan := make()
     return borrow(loan)
   }
-  b.wait() // WARNING: se ignora un Result
-  c := async { // ERROR: async no puede conservar wrapped durante pause()
+  b.wait() // WARNING: unused Result
+  c := async { // ERROR: async cannot keep wrapped live across pause() because it can switch threads: field item reaches type Token marked #[sglthrd]
     wrapped := Wrapper { item: make() }
     pause()
     return wrapped.item.n
   }
-  c.wait() // WARNING: se ignora un Result
-  d := async sum(make(), pause()) // ERROR: async no puede conservar el temporal de tipo Token durante pause()
-  d.wait() // WARNING: se ignora un Result
-  e := async { // ERROR: async no puede conservar saved durante pause()
+  c.wait() // WARNING: unused Result
+  d := async sum(make(), pause()) // ERROR: async cannot keep temporary of type Token live across pause() because it can switch threads: type Token is marked #[sglthrd]
+  d.wait() // WARNING: unused Result
+  e := async { // ERROR: async cannot keep saved live across pause() because it can switch threads: capture local reaches type Token marked #[sglthrd]
     local := make()
     saved := () => local.read()
     pause()
     return saved()
   }
-  e.wait() // WARNING: se ignora un Result
-  f := async { // ERROR: async no puede conservar erased durante pause()
+  e.wait() // WARNING: unused Result
+  f := async { // ERROR: async cannot keep erased live across pause() because it can switch threads: implementation of Readable reaches type Token marked #[sglthrd]
     erased: Readable = make()
     pause()
     return erased.read()
   }
-  f.wait() // WARNING: se ignora un Result
-  g := async retain(make()) // ERROR: async no puede conservar el temporal de tipo Token durante retain()
-  g.wait() // WARNING: se ignora un Result
-  h := async inner() // ERROR: async no puede conservar local durante pause()
-  h.wait() // WARNING: se ignora un Result
-  i := async { // ERROR: async no puede conservar local durante waitWhileEq()
+  f.wait() // WARNING: unused Result
+  g := async retain(make()) // ERROR: async cannot keep temporary of type Token live across retain() because it can switch threads: type Token is marked #[sglthrd]
+  g.wait() // WARNING: unused Result
+  h := async inner() // ERROR: async cannot keep local live across pause() because it can switch threads: type Token is marked #[sglthrd]
+  h.wait() // WARNING: unused Result
+  i := async { // ERROR: async cannot keep local live across waitWhileEq() because it can switch threads: type Token is marked #[sglthrd]
     local := make()
     flag := Atomic<bool>:new(true)
     flag.waitWhileEq(false)
     return local.n
   }
-  i.wait() // WARNING: se ignora un Result
-  j := async { // ERROR: async no puede conservar receipt durante wait()
+  i.wait() // WARNING: unused Result
+  j := async { // ERROR: async cannot keep receipt live across wait() because it can switch threads: Async result reaches type Token marked #[sglthrd]
     receipt := fiber make()
-    receipt.wait() // WARNING: se ignora un Result
+    receipt.wait() // WARNING: unused Result
   }
-  j.wait() // WARNING: se ignora un Result
-  k := async { // ERROR: async no puede conservar view durante pause()
+  j.wait() // WARNING: unused Result
+  k := async { // ERROR: async cannot keep view live across pause() because it can switch threads: borrow of a thread-bound value: type Label is marked #[sglthrd]
     label := Label { value: "hola" }
     view := label.view()
     pause()
     stdo.line(view)
   }
-  k.wait() // WARNING: se ignora un Result
-  l := async { // ERROR: async no puede conservar deferred durante pause()
+  k.wait() // WARNING: unused Result
+  l := async { // ERROR: async cannot keep deferred live across pause() because it can switch threads: type Token is marked #[sglthrd]
     { deferred := make(); defer# { stdo.line(deferred.n) } }
     pause()
   }
-  l.wait() // WARNING: se ignora un Result
-  m := async { // ERROR: async no puede conservar saved durante pause()
+  l.wait() // WARNING: unused Result
+  m := async { // ERROR: async cannot keep saved live across pause() because it can switch threads: capture local reaches type Token marked #[sglthrd]
     local := make()
     saved := () => local.n
     pause()
     return saved()
   }
-  m.wait() // WARNING: se ignora un Result
-  o := async { // ERROR: async no puede conservar label durante pause()
+  m.wait() // WARNING: unused Result
+  o := async { // ERROR: async cannot keep label live across pause() because it can switch threads: borrow of a thread-bound value: type Label is marked #[sglthrd]
     label := Label { value: "hola" }
     return readText(label.value, pause())
   }
-  o.wait() // WARNING: se ignora un Result
-  p := async { // ERROR: async no puede conservar local durante map()
+  o.wait() // WARNING: unused Result
+  p := async { // ERROR: async cannot keep local live across map() because it can switch threads: type Token is marked #[sglthrd]
     local := make()
     xs := [1]
     ys := xs.map((n) => n + pause())
     return local.n + ys[0]
   }
-  p.wait() // WARNING: se ignora un Result
-  q := async owned(make()) // ERROR: async no puede conservar token durante pause()
-  q.wait() // WARNING: se ignora un Result
+  p.wait() // WARNING: unused Result
+  q := async owned(make()) // ERROR: async cannot keep token live across pause() because it can switch threads: type Token is marked #[sglthrd]
+  q.wait() // WARNING: unused Result
 }

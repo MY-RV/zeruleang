@@ -2,7 +2,7 @@ package rust
 
 import (
 	"fmt"
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 	"strings"
 	"unicode/utf16"
 )
@@ -270,7 +270,7 @@ func (e *emitter) textMutation(x *ir.StringCall, c ctx) string {
 	switch x.Name {
 	case "pop", "tryPop":
 		value := trait + "::text_pop(" + recv + ")"
-		b.WriteString(e.popValue(value, x.Name, "texto vacío") + " }")
+		b.WriteString(e.popValue(value, x.Name, "empty text") + " }")
 		return e.valueAdapt(b.String(), x.T, c)
 	}
 	if _, generic := x.X.Type().(*ir.TypeParam); generic || x.X.Type() == ir.UTF {

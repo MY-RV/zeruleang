@@ -4,7 +4,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // Préstamos persistentes de un camino. TestFlowState exige un caso para

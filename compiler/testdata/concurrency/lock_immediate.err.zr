@@ -1,4 +1,4 @@
 main() {
   r := ref 1
-  lock r.read, { entry: "immediate" } {} // ERROR: las opciones de lock van dentro de la tupla
+  lock r.read, { entry: "immediate" } {} // ERROR: put lock options inside the tuple: lock(target, options)
 }

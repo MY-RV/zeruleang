@@ -5,21 +5,21 @@ good(): i32?, Error? { return 1, nil }
 main() {
   a, ea := both()
   if ea != nil { return }
-  stdo.line(a + 1)               // ERROR: a puede estar vacío
+  stdo.line(a + 1)               // ERROR: a may be empty
   b, eb := neither()
   if eb != nil { return }
-  stdo.line(b + 1)               // ERROR: b puede estar vacío
+  stdo.line(b + 1)               // ERROR: b may be empty
   c, ec := uncertain(nil)
   if ec != nil { return }
-  stdo.line(c + 1)               // ERROR: c puede estar vacío
+  stdo.line(c + 1)               // ERROR: c may be empty
   d, ed := good()
   d = nil
   if ed != nil { return }
-  stdo.line(d + 1)               // ERROR: d puede estar vacío
+  stdo.line(d + 1)               // ERROR: d may be empty
   f, ef := good()
   ef = nil
   if ef != nil { return }
-  stdo.line(f + 1)               // ERROR: f puede estar vacío
+  stdo.line(f + 1)               // ERROR: f may be empty
 }
 
 sometimes(b: bool): i32?, Error? {
@@ -29,5 +29,5 @@ sometimes(b: bool): i32?, Error? {
 checkEveryReturn() {
   n, err := sometimes(false)
   if err != nil { return }
-  stdo.line(n + 1)                // ERROR: n puede estar vacío
+  stdo.line(n + 1)                // ERROR: n may be empty
 }

@@ -7,8 +7,8 @@ leer(p: RefLock<i32>): i32 {
 }
 
 lanzar(p: RefLock<i32>) {
-  t := thread leer(p) // ERROR: no puede capturar el préstamo
-  t.wait() // WARNING: se ignora un Result
+  t := thread leer(p) // ERROR: task cannot capture the borrow p
+  t.wait() // WARNING: unused Result
 }
 
 main() {}

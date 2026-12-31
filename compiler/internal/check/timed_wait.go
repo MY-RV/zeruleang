@@ -1,6 +1,6 @@
 package check
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 // Una espera con plazo o cancelación entrega el resultado solo en la ruta de éxito.
 // Se conserva la identidad de la tarea, aunque después se mueva la manija.

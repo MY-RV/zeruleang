@@ -6,10 +6,10 @@ mixed(flag: bool): Yield<text> {
   owner := clone "local"
   view := WORD.trim()
   if flag { view = owner.trim() }
-  return words(view) // ERROR: préstamo de owner local
+  return words(view) // ERROR: iterator holds a borrow of local owner
 }
 
-ambiguous(a: i32[], b: i32[]): Yield<i32> { // ERROR: ambiguo: el iterador devuelto depende de más de un préstamo
+ambiguous(a: i32[], b: i32[]): Yield<i32> { // ERROR: returned iterator depends on multiple borrows
   for x in a { yield x }
   for x in b { yield x }
 }
@@ -22,26 +22,26 @@ Bag.[iterator](): Yield<i32> {
 main() {
   data := [1]
   cursor := values(data)
-  data.push(2) // ERROR: préstamo activo de un iterador
+  data.push(2) // ERROR: data has an active iterator borrow
   for x in cursor { stdo.line(x) }
 
   store := Bag { values: [3] }
   for x in store {
-    store.values.push(x) // ERROR: préstamo activo de un iterador
+    store.values.push(x) // ERROR: store has an active iterator borrow
   }
 
   saved := Yield<i32>:new(() => { yield 0 })
   {
     local := [4]
-    saved = values(local) // ERROR: conserva el préstamo de local fuera de su scope
+    saved = values(local) // ERROR: iterator holds a borrow of local outside its scope
   }
 
-  other := values([5]) // ERROR: préstamo temporal
+  other := values([5]) // ERROR: iterator holds a temporary borrow
 
-  _task := async values(data) // ERROR: la tarea no puede devolver un iterador
-  _task.wait() // WARNING: se ignora un Result
+  _task := async values(data) // ERROR: task cannot return an iterator that borrows from its arguments
+  _task.wait() // WARNING: unused Result
   separate := [8]
   reader := exclusive(separate)
-  stdo.line(separate.len()) // ERROR: préstamo activo de un iterador
+  stdo.line(separate.len()) // ERROR: separate has an active iterator borrow
   for x in reader { stdo.line(x) }
 }

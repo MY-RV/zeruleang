@@ -1,43 +1,43 @@
 import { Ref } from "zr:sync"
 
 read8(s: text) {
-  s.push("x") // ERROR: es una vista
-  s.pop() // ERROR: es una vista
-  s.tryPop() // ERROR: es una vista
-  s.tryPopStart() // ERROR: text no tiene el método tryPopStart
-  s[0] = 65u8 // ERROR: el texto no se asigna por índice
+  s.push("x") // ERROR: this is a view
+  s.pop() // ERROR: this is a view
+  s.tryPop() // ERROR: this is a view
+  s.tryPopStart() // ERROR: text has no method tryPopStart
+  s[0] = 65u8 // ERROR: cannot assign to text by index
 }
 read16(s: utf16) {
-  s.push("x") // ERROR: es una vista
-  s.pop() // ERROR: es una vista
-  s[0] = 65u16 // ERROR: el texto no se asigna por índice
+  s.push("x") // ERROR: this is a view
+  s.pop() // ERROR: this is a view
+  s[0] = 65u16 // ERROR: cannot assign to text by index
 }
 main() {
   a := "abc"
   sliced := a[0..2]
-  sliced.push("x") // ERROR: es una vista
-  sliced.pop() // ERROR: es una vista
-  sliced.reserve(3) // ERROR: es una vista
-  sliced.clear() // ERROR: es una vista
+  sliced.push("x") // ERROR: this is a view
+  sliced.pop() // ERROR: this is a view
+  sliced.reserve(3) // ERROR: this is a view
+  sliced.clear() // ERROR: this is a view
   b: utf16 = "abc"
   trimmed := b.trim()
-  trimmed.push("x") // ERROR: es una vista
-  trimmed[0] = 65u16 // ERROR: el texto no se asigna por índice
+  trimmed.push("x") // ERROR: this is a view
+  trimmed[0] = 65u16 // ERROR: cannot assign to text by index
   bytes := a.bytes()
-  bytes.push(1u8) // ERROR: es una vista
+  bytes.push(1u8) // ERROR: this is a view
   c: utf32 = "abc"
   runes := c.runes()
-  c.push("x") // ERROR: tiene un préstamo activo de un iterador
+  c.push("x") // ERROR: c has an active iterator borrow
   for r in runes { stdo.write(r) }
   shared := Ref:new("abc")
-  sharedView := shared.read.v.trim() // ERROR: requiere lock
-  sharedRunes := shared.read.v.runes() // ERROR: requiere lock
+  sharedView := shared.read.v.trim() // ERROR: field v of RefLock requires lock because the gate implements MustLock
+  sharedRunes := shared.read.v.runes() // ERROR: field v of RefLock requires lock because the gate implements MustLock
   texts := ["abc"]
-  texts[0..1][0].push("x") // ERROR: es una vista
+  texts[0..1][0].push("x") // ERROR: this is a view
   source := "abc"
   cursor := source.runes()
   copiedCursor := clone cursor
   for r in cursor { stdo.write(r) }
-  source.push("x") // ERROR: tiene un préstamo activo de un iterador
+  source.push("x") // ERROR: source has an active iterator borrow
   for r in copiedCursor { stdo.write(r) }
 }

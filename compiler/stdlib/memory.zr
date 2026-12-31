@@ -1,6 +1,6 @@
-// reserve entrega bytes exclusivos y alineados, válidos hasta release,
-// o nil si no puede cumplirlo. Quien implementa Memory garantiza ese
-// contrato. release recibe una sola vez la misma dirección, tamaño y alineación.
+// reserve returns exclusive, aligned bytes that stay valid until release,
+// or nil if it cannot provide them. Whoever implements Memory upholds this
+// contract. release receives the same address, size, and alignment exactly once.
 pub explicit interface Memory {
   reserve(bytes: usize, align: usize): @u8?
   unsafe release(p: @u8, bytes: usize, align: usize)

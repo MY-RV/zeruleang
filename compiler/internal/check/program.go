@@ -5,8 +5,8 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // CheckProgram registra todos los módulos antes de resolver firmas o cuerpos:
@@ -358,16 +358,16 @@ func (p *programCheck) checkWaits() {
 				_, receipt := fn.Ret.(*ir.Async)
 				fn.ExplicitCleanupOnly = receipt || p.cleanupWaits[fn]
 			} else if fn.Waits && fn.Name == "[lock]" {
-				c.errf(p.funcDecls[fn].Pos, "[lock] no puede esperar mientras toma el permiso; espera antes de llamar a lock")
+				c.errf(p.funcDecls[fn].Pos, "[lock] cannot wait while acquiring the permit; wait before calling lock")
 			}
 			ir.Walk(fn.Body, func(node any) bool {
 				switch value := node.(type) {
 				case *ir.Task:
 					if value.Direct != nil && value.Direct.MemoryBorrow != nil {
-						c.errf(c.taskPositions[value], "la tarea no puede devolver un dueño que presta su memoria")
+						c.errf(c.taskPositions[value], "task cannot return an owner backed by borrowed memory")
 					}
 					if value.Direct != nil && value.Direct.CursorBorrow != nil {
-						c.errf(c.taskPositions[value], "la tarea no puede devolver un iterador con un préstamo de sus argumentos; recórrelo dentro de la tarea")
+						c.errf(c.taskPositions[value], "task cannot return an iterator that borrows from its arguments; iterate over it inside the task")
 					}
 				case *ir.TaskUntil:
 					c.untilWaits(value.Condition, c.taskPositions[value], p.blockingWaits)
@@ -375,7 +375,7 @@ func (p *programCheck) checkWaits() {
 					if value.RustCallback && value.Awaitable {
 						for _, param := range value.Func.Params {
 							if param.Mode != "*" && (!ir.IsPrimitive(param.Type) || ir.IsText(param.Type)) {
-								c.errf(syntax.Pos{Line: value.Line, Col: value.Col}, "guardar este callback que espera conservaría un argumento prestado; pásalo directamente por nombre")
+								c.errf(syntax.Pos{Line: value.Line, Col: value.Col}, "storing this callback that waits would keep a borrowed argument; pass it directly by name")
 								break
 							}
 						}

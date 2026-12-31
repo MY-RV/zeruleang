@@ -4,21 +4,21 @@ struct Datos { n: i32 }
 tomar(xs: &i32[]) { xs.push(4) }
 main() {
   d := Datos { n: 1 }
-  lock @d.n { // WARNING: se ignora un Result
-    caja := ref d // ERROR: lock mantiene viva la dirección
+  lock @d.n { // WARNING: unused Result
+    caja := ref d // ERROR: lock keeps the address of d live
   }
   xs := i32[]:new({ cap: 8 })
   xs.push(1)
-  lock @xs[0] { // WARNING: se ignora un Result
-    xs.push(2) // ERROR: cambiar el largo
-    xs.pop() // ERROR: cambiar el largo
-    tomar(xs) // ERROR: cambiar el largo
-    xs.dispose() // ERROR: lock mantiene viva la dirección
+  lock @xs[0] { // WARNING: unused Result
+    xs.push(2) // ERROR: its source cannot be replaced and the array length cannot change
+    xs.pop() // ERROR: its source cannot be replaced and the array length cannot change
+    tomar(xs) // ERROR: its source cannot be replaced and the array length cannot change
+    xs.dispose() // ERROR: lock keeps the address of xs live
   }
   otro := Datos { n: 1 }
   llaves := Lock:keys(@otro.n)
-  segunda := ref otro // ERROR: lock mantiene viva la dirección
+  segunda := ref otro // ERROR: lock keeps the address of otro live
   _ := lock llaves {}
   n := mem.create(3)
-  lock @n { n.dispose() } // ERROR: lock mantiene viva la dirección // WARNING: se ignora un Result
+  lock @n { n.dispose() } // ERROR: lock keeps the address of n live // WARNING: unused Result
 }

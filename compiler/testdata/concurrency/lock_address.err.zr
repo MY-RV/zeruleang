@@ -1,18 +1,18 @@
 struct Vacio {}
 struct Contenedor { dato: Vacio }
-probar<T>(dato: T) { lock @dato {} } // WARNING: se ignora un Result
+probar<T>(dato: T) { lock @dato {} } // WARNING: unused Result
 main() {
   x := 1
   p := @x
-  lock p {} // ERROR: lock sobre una dirección guardada solo se usa dentro de un bloque unsafe // WARNING: se ignora un Result
-  unsafe { lock (p, p) {} } // ERROR: lock repite una pieza
-  lock (@x, @x) {} // ERROR: lock repite una pieza
+  lock p {} // ERROR: lock on a stored address is only allowed inside an unsafe block // WARNING: unused Result
+  unsafe { lock (p, p) {} } // ERROR: duplicate lock target
+  lock (@x, @x) {} // ERROR: duplicate lock target
   v := Vacio {}
-  probar(v) // ERROR: su tamaño es cero
-  lock @v {} // ERROR: su tamaño es cero
+  probar(v) // ERROR: cannot lock Vacio: its size is zero
+  lock @v {} // ERROR: cannot lock Vacio: its size is zero
   c := Contenedor { dato: Vacio {} }
-  lock @c {} // ERROR: su tamaño es cero
+  lock @c {} // ERROR: cannot lock Contenedor: its size is zero
   caja := ref Vacio {}
-  lock caja.write {} // ERROR: su tamaño es cero
-  lock @x { stdo.line(stdi.line()) } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result
+  lock caja.write {} // ERROR: cannot lock Vacio: its size is zero
+  lock @x { stdo.line(stdi.line()) } // ERROR: cannot wait inside lock // WARNING: unused Result
 }

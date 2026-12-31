@@ -4,8 +4,8 @@ struct Counter { n: i32 }
 &Counter.add() { this.n += 1 }
 main() {
   shared := Ref:new(Counter { n: 0 })
-  shared.write.v.n += 1 // ERROR: requiere lock
-  shared.write.v.add() // ERROR: requiere lock
-  other := shared // WARNING: solo renombra shared
-  lock(shared.read:{v}) { stdo.line(v.n) } // ERROR: shared ya no tiene valor // WARNING: se ignora un Result
+  shared.write.v.n += 1 // ERROR: field v of RefLock requires lock because the gate implements MustLock
+  shared.write.v.add() // ERROR: field v of RefLock requires lock because the gate implements MustLock
+  other := shared // WARNING: other just renames shared
+  lock(shared.read:{v}) { stdo.line(v.n) } // ERROR: shared no longer has a value: it moved to other (line 9). Use clone shared if you need a copy // WARNING: unused Result
 }

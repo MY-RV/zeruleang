@@ -2,19 +2,19 @@ a := 0
 b := 0
 
 main() {
-  lock @a { a += 1 } // WARNING: se ignora un Result
-  lock (@a, @b) { a += 2; b += 0x4 } // WARNING: se ignora un Result
-  lock((@a, @b), {}) { a += 8; b += 16 } // WARNING: se ignora un Result
+  lock @a { a += 1 } // WARNING: unused Result
+  lock (@a, @b) { a += 2; b += 0x4 } // WARNING: unused Result
+  lock((@a, @b), {}) { a += 8; b += 16 } // WARNING: unused Result
 
   options := ({})
-  lock(@a, options) { a += 32 } // WARNING: se ignora un Result
-  lock(@b) stdo.line(b) // WARNING: se ignora un Result
+  lock(@a, options) { a += 32 } // WARNING: unused Result
+  lock(@b) stdo.line(b) // WARNING: unused Result
   n, err := lock#total((@a, @b)): i32 { return#total a + b }
   if err != nil { raise err }
   stdo.line(n)
 
   r := ref 7
   s := ref 2
-  lock((r.write:{v: x}, s.read:{v: y}, @a), options) { x += y } // WARNING: se ignora un Result
-  lock (r.read, s.read) stdo.line(r.read.v + s.read.v) // WARNING: se ignora un Result
+  lock((r.write:{v: x}, s.read:{v: y}, @a), options) { x += y } // WARNING: unused Result
+  lock (r.read, s.read) stdo.line(r.read.v + s.read.v) // WARNING: unused Result
 }

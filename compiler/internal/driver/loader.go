@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/check"
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/check"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 type loadOptions struct {
@@ -44,7 +44,7 @@ func importTarget(path, name, pkg string, cfg *projectConfig) (string, string, *
 	}
 	dep, ok := cfg.Deps[name]
 	if !ok {
-		return "", "", nil, fmt.Errorf("módulo desconocido %q: usa una ruta relativa con ./ o ../, o declara el paquete en deps de zerulean.comp", name)
+		return "", "", nil, fmt.Errorf("unknown module %q: use a relative path starting with ./ or ../, or declare the package in deps in zerulean.comp", name)
 	}
 	dir, _ := filepath.Abs(filepath.Join(filepath.Dir(cfg.path), filepath.FromSlash(dep)))
 	dir = realPath(dir)
@@ -131,7 +131,7 @@ func (out *Analysis) loadModules(entry string, cfg *projectConfig, opts loadOpti
 					if opts.keepGoing {
 						fileError(target, err)
 					}
-					report(fmt.Sprintf("no se pudo importar %q: %v", imp.Path, err))
+					report(fmt.Sprintf("could not import %q: %v", imp.Path, err))
 				}
 			}
 		}

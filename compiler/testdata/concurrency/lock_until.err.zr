@@ -17,30 +17,30 @@ main() {
   r := ref 1
   extra := 2
   xs := [0, 1]
-  _ := lock(@xs[0], { entry: Async:until(() => xs[1] == 1) }) {} // ERROR: solo puede leer los destinos
-  _ := lock(@extra, { entry: Async:until(() => { extra = 1; return true }) }) {} // ERROR: préstamo activo
-  _ := lock(r.read:{v}, { entry: Async:until(() => v == extra) }) {} // ERROR: solo puede leer los destinos
-  _ := lock(r.read, { entry: Async:until(() => externa()) }) {} // ERROR: solo puede leer los destinos
-  _ := lock(r.write:{v}, { entry: Async:until(() => { v += 1; return true }) }) {} // ERROR: permiso de lectura
-  _ := lock(r.write, { entry: Async:until(() => { r.write.v = 3; return true }) }) {} // ERROR: permiso de lectura
+  _ := lock(@xs[0], { entry: Async:until(() => xs[1] == 1) }) {} // ERROR: entry condition can only read this lock's targets
+  _ := lock(@extra, { entry: Async:until(() => { extra = 1; return true }) }) {} // ERROR: extra is used with incompatible borrows in the same expression (active borrow)
+  _ := lock(r.read:{v}, { entry: Async:until(() => v == extra) }) {} // ERROR: entry condition can only read this lock's targets
+  _ := lock(r.read, { entry: Async:until(() => externa()) }) {} // ERROR: entry condition can only read this lock's targets
+  _ := lock(r.write:{v}, { entry: Async:until(() => { v += 1; return true }) }) {} // ERROR: read permit in lock does not allow mutation or borrowing with &
+  _ := lock(r.write, { entry: Async:until(() => { r.write.v = 3; return true }) }) {} // ERROR: read permit in lock does not allow mutation or borrowing with &
   d := ref Dato { n: 1 }
-  _ := lock(d.write:{v}, { entry: Async:until(() => cambiar(v)) }) {} // ERROR: permiso de lectura
+  _ := lock(d.write:{v}, { entry: Async:until(() => cambiar(v)) }) {} // ERROR: read permit in lock does not allow mutation or borrowing with &
   a := ref Atomic<i32>:new(0)
-  _ := lock(a.write:{v}, { entry: Async:until(() => { v.set(1); return true }) }) {} // ERROR: solo puede leer los destinos
-  _ := lock(r.read, { entry: Async:until(() => { _ := Async:sleep(Time:asMillis(1)).wait(); return true }) }) {} // ERROR: condición de Async:until no puede esperar
-  _ := lock(r.read, { entry: Async:until(() => pausa()) }) {} // ERROR: condición de Async:until no puede esperar
-  _ := lock(r.read, { entry: Async:until(() => 1) }) {} // ERROR: esperaba bool
-  _ := lock(r.read, { entry: Async:until(() => true, { timeout: 0 }) }) {} // ERROR: timeout necesita Time
-  _ := lock(r.read:{v}, { entry: Async:until(() => v > 0, { timeout: Time:asMillis(v) }) }) {} // ERROR: v no existe
+  _ := lock(a.write:{v}, { entry: Async:until(() => { v.set(1); return true }) }) {} // ERROR: entry condition can only read this lock's targets
+  _ := lock(r.read, { entry: Async:until(() => { _ := Async:sleep(Time:asMillis(1)).wait(); return true }) }) {} // ERROR: Async:until condition cannot wait
+  _ := lock(r.read, { entry: Async:until(() => pausa()) }) {} // ERROR: Async:until condition cannot wait
+  _ := lock(r.read, { entry: Async:until(() => 1) }) {} // ERROR: expected bool, got i32
+  _ := lock(r.read, { entry: Async:until(() => true, { timeout: 0 }) }) {} // ERROR: timeout needs Time
+  _ := lock(r.read:{v}, { entry: Async:until(() => v > 0, { timeout: Time:asMillis(v) }) }) {} // ERROR: v does not exist
   solo := iref 3
-  _ := lock(solo.read, { entry: Async:until(() => true) }) {} // ERROR: usa waitWhileEq // WARNING: lock sobre IRef.read es innecesario
-  _ := lock r.read { // ERROR: dentro de lock nada puede esperar
+  _ := lock(solo.read, { entry: Async:until(() => true) }) {} // ERROR: use waitWhileEq for IRef // WARNING: lock on IRef.read is unnecessary
+  _ := lock r.read { // ERROR: cannot wait inside lock
     _ := lock(d.read, { entry: Async:until(() => true) }) {}
   }
-  _ := lock d.write { esperar(r) } // ERROR: dentro de lock nada puede esperar
+  _ := lock d.write { esperar(r) } // ERROR: cannot wait inside lock
   consultar := esperar
-  _ := lock d.read { consultar(r) } // ERROR: dentro de lock nada puede esperar
-  tarea := async { // ERROR: no puede conservar local durante lock
+  _ := lock d.read { consultar(r) } // ERROR: cannot wait inside lock
+  tarea := async { // ERROR: async cannot keep local live across lock because it can switch threads: value inside RefLock reaches type Local marked #[sglthrd]
     local := ref Local { n: 1 }
     _ := lock(local.read:{v}, { entry: Async:until(() => v.n == 1) }) {}
   }

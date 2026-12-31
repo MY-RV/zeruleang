@@ -1,3 +1,3 @@
-import { missing } from "./items" // ERROR: missing
-import { hidden } from "./items" // ERROR: loc
+import { missing } from "./items" // ERROR: missing does not exist in ./items
+import { hidden } from "./items" // ERROR: hidden is loc and cannot be imported
 main() {}

@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 const (
@@ -180,15 +180,15 @@ func id(raw json.RawMessage) string { return strings.Trim(string(raw), `"`) }
 func ParseRustdoc(data []byte, module string) (*Library, error) {
 	var d document
 	if err := json.Unmarshal(data, &d); err != nil {
-		return nil, fmt.Errorf("rustdoc JSON inválido: %w", err)
+		return nil, fmt.Errorf("invalid rustdoc JSON: %w", err)
 	}
 	if d.Format != FormatVersion {
-		return nil, fmt.Errorf("formato rustdoc %d no soportado: se necesita %d", d.Format, FormatVersion)
+		return nil, fmt.Errorf("unsupported rustdoc format %d; expected %d", d.Format, FormatVersion)
 	}
 	parts := strings.Split(module, "/")
 	for _, part := range parts {
 		if !validName(part) {
-			return nil, fmt.Errorf("ruta de módulo Rust inválida %q", module)
+			return nil, fmt.Errorf("invalid Rust module path %q", module)
 		}
 	}
 	for key, it := range d.Index {
@@ -198,12 +198,12 @@ func ParseRustdoc(data []byte, module string) (*Library, error) {
 	}
 	root := d.Index[id(d.Root)]
 	if root == nil || root.Inner.Module == nil || root.Name != parts[0] {
-		return nil, fmt.Errorf("la API de rustdoc no corresponde a %s", parts[0])
+		return nil, fmt.Errorf("rustdoc API does not match %s", parts[0])
 	}
 	for _, part := range parts[1:] {
 		root = d.export(root, part, true, map[*item]bool{})
 		if root == nil {
-			return nil, fmt.Errorf("submódulo Rust no encontrado: %s", module)
+			return nil, fmt.Errorf("Rust submodule not found: %s", module)
 		}
 	}
 	nominalTypes := map[string]*item{}
@@ -284,7 +284,7 @@ func (l *Library) ImportWithExternal(names []syntax.ImportName, load func(crate 
 		seen[n.Name] = true
 		it := l.doc.export(l.root, n.Name, false, map[*item]bool{})
 		if it == nil || !validName(n.Name) {
-			return nil, fmt.Errorf("%s no expone una función o tipo público llamado %s", l.module, n.Name)
+			return nil, fmt.Errorf("%s exposes no public function or type named %s", l.module, n.Name)
 		}
 		path := strings.ReplaceAll(l.module, "/", "::") + "::" + n.Name
 		ownerLib := l
@@ -294,18 +294,18 @@ func (l *Library) ImportWithExternal(names []syntax.ImportName, load func(crate 
 			ownerLib = owners[crate]
 			if ownerLib == nil {
 				if load == nil {
-					return nil, fmt.Errorf("%s reexporta %s: falta la API de %s", path, canonical, crate)
+					return nil, fmt.Errorf("%s re-exports %s: missing API for %s", path, canonical, crate)
 				}
 				var err error
 				ownerLib, err = load(crate)
 				if err != nil {
-					return nil, fmt.Errorf("%s reexporta %s: %w", path, canonical, err)
+					return nil, fmt.Errorf("%s re-exports %s: %w", path, canonical, err)
 				}
 				owners[crate] = ownerLib
 			}
 			it = ownerLib.nominalTypes[canonical]
 			if it == nil {
-				return nil, fmt.Errorf("la API de %s no contiene el tipo reexportado %s", crate, canonical)
+				return nil, fmt.Errorf("API for %s does not contain the re-exported type %s", crate, canonical)
 			}
 		}
 		if typ := it.nominal(); typ != nil {

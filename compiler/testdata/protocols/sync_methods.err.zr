@@ -1,7 +1,7 @@
 main() {
-  badYield := Yield<i32>:new((): text => { yield 1 }) // ERROR: la arrow productora no devuelve un valor
+  badYield := Yield<i32>:new((): text => { yield 1 }) // ERROR: producer arrow function returns no value
   nested := Yield<i32>:new(() => {
-    task := async { yield 1 } // ERROR: yield solo se usa
-    task.wait() // WARNING: se ignora un Result
+    task := async { yield 1 } // ERROR: yield is only allowed in a Yield<T> body outside defer
+    task.wait() // WARNING: unused Result
   })
 }

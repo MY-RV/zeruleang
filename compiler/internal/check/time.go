@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func timeExport(name string) *ir.TimeType {
@@ -41,7 +41,7 @@ func timeReaders() map[string]builtinMethod {
 }
 
 // Nombres anteriores de las unidades, para sugerir el actual.
-var oldTimeNames = map[string]string{"asNs": "asNanos", "asUs": "asMicros", "asMs": "asMillis", "ns": "nanos o totalNanos", "us": "micros o totalMicros", "ms": "millis o totalMillis"}
+var oldTimeNames = map[string]string{"asNs": "asNanos", "asUs": "asMicros", "asMs": "asMillis", "ns": "nanos or totalNanos", "us": "micros or totalMicros", "ms": "millis or totalMillis"}
 
 func inaccurateTime(name string) bool {
 	return name == "asMonths" || name == "asYears"
@@ -52,14 +52,14 @@ func timeHint(owner ir.Type, name string) string {
 		return ""
 	}
 	if hint := oldTimeNames[name]; hint != "" {
-		return "; usa " + hint
+		return "; use " + hint
 	}
 	if owner == ir.Time && slices.Contains([]string{"days", "months", "years", "yearDays"}, name) {
 		total := name
 		if name == "yearDays" {
 			total = "days"
 		}
-		return "; usa total" + strings.ToUpper(total[:1]) + total[1:] + ", o tráelo con extend { " + name + " } from \"zr:time/inaccurate\""
+		return "; use total" + strings.ToUpper(total[:1]) + total[1:] + ", or bring it in with extend { " + name + " } from \"zr:time/inaccurate\""
 	}
 	return ""
 }
@@ -78,12 +78,12 @@ func (c *checker) timeOwner(x syntax.Expr) *ir.TimeType {
 func (c *checker) timeConstructor(call *syntax.Call, sel *syntax.Selector, owner *ir.TimeType, explicit []*syntax.TypeExpr) ir.Expr {
 	_, applied := unparen(sel.X).(*syntax.TypeApply)
 	if applied || len(explicit) > 0 {
-		c.errf(sel.Pos, "%s:%s no recibe argumentos de tipo", owner, sel.Name)
+		c.errf(sel.Pos, "%s:%s takes no type arguments", owner, sel.Name)
 		return bad
 	}
 	if ir.IsMoment(owner) && sel.Name == "now" {
 		if len(call.Args) != 0 {
-			c.errf(call.Pos, "%s:now() no recibe argumentos", owner)
+			c.errf(call.Pos, "%s:now() takes no arguments", owner)
 			return bad
 		}
 		return &ir.TimeCall{T: owner}
@@ -94,7 +94,7 @@ func (c *checker) timeConstructor(call *syntax.Call, sel *syntax.Selector, owner
 			return c.dateFrom(call)
 		case "parse":
 			if len(call.Args) != 1 {
-				c.errf(call.Pos, "DateTime:parse pide un texto")
+				c.errf(call.Pos, "DateTime:parse needs a text")
 				return bad
 			}
 			x := c.expr(call.Args[0], ir.String)
@@ -112,18 +112,18 @@ func (c *checker) timeConstructor(call *syntax.Call, sel *syntax.Selector, owner
 		}
 	}
 	if hint := oldTimeNames[sel.Name]; hint != "" {
-		c.errf(sel.Pos, "usa %s:%s", owner, hint)
+		c.errf(sel.Pos, "use %s:%s", owner, hint)
 	} else if owner == ir.Time && inaccurateTime(sel.Name) {
-		c.errf(sel.Pos, "un mes o un año de Time es un promedio; tráelo con extend { Time:%s } from \"zr:time/inaccurate\"", sel.Name)
+		c.errf(sel.Pos, "a month or a year of Time is an average; bring it in with extend { Time:%s } from \"zr:time/inaccurate\"", sel.Name)
 	} else {
-		c.errf(sel.Pos, "%s no tiene la función asociada %s", owner, sel.Name)
+		c.errf(sel.Pos, "%s has no associated function %s", owner, sel.Name)
 	}
 	return bad
 }
 
 func (c *checker) timeAmount(call *syntax.Call, owner *ir.TimeType, name string, unit int64) ir.Expr {
 	if len(call.Args) != 1 {
-		c.errf(call.Pos, "%s:%s pide un entero", owner, name)
+		c.errf(call.Pos, "%s:%s takes an integer", owner, name)
 		return bad
 	}
 	x := c.expr(call.Args[0], ir.I128)
@@ -131,7 +131,7 @@ func (c *checker) timeAmount(call *syntax.Call, owner *ir.TimeType, name string,
 		return bad
 	}
 	if !ir.IsInt(x.Type()) {
-		c.errf(call.Args[0].ExprPos(), "%s:%s necesita un entero; llegó %s", owner, name, x.Type())
+		c.errf(call.Args[0].ExprPos(), "%s:%s needs an integer; got %s", owner, name, x.Type())
 		return bad
 	}
 	return &ir.TimeCall{X: x, Unit: unit, T: owner}
@@ -140,7 +140,7 @@ func (c *checker) timeAmount(call *syntax.Call, owner *ir.TimeType, name string,
 // dateFrom ordena los campos con nombre. El año, el mes y el día no tienen un
 // valor que se pueda suponer; lo demás empieza en cero.
 func (c *checker) dateFrom(call *syntax.Call) ir.Expr {
-	const usage = "DateTime:from pide { year, month, day } y, si hace falta, hour, minute, second, milli, micro y nano"
+	const usage = "DateTime:from needs { year, month, day } and, if needed, hour, minute, second, milli, micro and nano"
 	if len(call.Args) != 1 {
 		c.errf(call.Pos, usage)
 		return bad
@@ -155,7 +155,7 @@ func (c *checker) dateFrom(call *syntax.Call) ir.Expr {
 	for _, field := range c.optionFields(call.Args[0]) {
 		i := slices.Index(ir.DateFields, field.Name)
 		if i < 0 || args[i] != nil {
-			c.errf(field.Pos, "campo %s repetido o desconocido; "+usage, field.Name)
+			c.errf(field.Pos, "repeated or unknown field %s; "+usage, field.Name)
 			valid = false
 			continue
 		}
@@ -173,7 +173,7 @@ func (c *checker) dateFrom(call *syntax.Call) ir.Expr {
 		}
 		if i < 3 {
 			if valid {
-				c.errf(call.Pos, "falta %s; "+usage, ir.DateFields[i])
+				c.errf(call.Pos, "missing %s; "+usage, ir.DateFields[i])
 			}
 			return bad
 		}
@@ -184,13 +184,13 @@ func (c *checker) dateFrom(call *syntax.Call) ir.Expr {
 
 func (c *checker) timeReader(call *syntax.Call, sel *syntax.Selector, recv ir.Expr, explicit []*syntax.TypeExpr) ir.Expr {
 	if len(explicit) > 0 {
-		c.errf(sel.Pos, "%s no es genérica; quita <…>", sel.Name)
+		c.errf(sel.Pos, "%s is not generic; remove <…>", sel.Name)
 		return bad
 	}
 	switch sel.Name {
 	case "add":
 		if len(call.Args) != 1 {
-			c.errf(call.Pos, "add() pide un Time")
+			c.errf(call.Pos, "add() needs a Time")
 			return bad
 		}
 		x := c.expr(call.Args[0], ir.Time)
@@ -203,7 +203,7 @@ func (c *checker) timeReader(call *syntax.Call, sel *syntax.Selector, recv ir.Ex
 		return c.dateAdd(call, sel, recv)
 	}
 	if len(call.Args) > 0 {
-		c.errf(call.Pos, "%s() no recibe argumentos", sel.Name)
+		c.errf(call.Pos, "%s() takes no arguments", sel.Name)
 		return bad
 	}
 	if recv.Type() == ir.DateTime {
@@ -231,7 +231,7 @@ func (c *checker) timeReader(call *syntax.Call, sel *syntax.Selector, recv ir.Ex
 
 func (c *checker) dateAdd(call *syntax.Call, sel *syntax.Selector, recv ir.Expr) ir.Expr {
 	if len(call.Args) != 1 && len(call.Args) != 2 {
-		c.errf(call.Pos, "%s() pide un entero y, si hace falta, { overflow }", sel.Name)
+		c.errf(call.Pos, "%s() needs an integer and, if needed, { overflow }", sel.Name)
 		return bad
 	}
 	n := widenNumber(c.expr(call.Args[0], ir.I64), ir.I64)
@@ -240,7 +240,7 @@ func (c *checker) dateAdd(call *syntax.Call, sel *syntax.Selector, recv ir.Expr)
 	if len(call.Args) == 2 {
 		group, ok := unparen(call.Args[1]).(*syntax.GroupLit)
 		if !ok || len(group.Fields) != 1 || group.Fields[0].Name != "overflow" {
-			c.errf(call.Args[1].ExprPos(), "%s() necesita un space { overflow: \"cap\" } o { overflow: \"carry\" }", sel.Name)
+			c.errf(call.Args[1].ExprPos(), "%s() needs a space { overflow: \"cap\" } or { overflow: \"carry\" }", sel.Name)
 			return bad
 		}
 		lit, ok := unparen(group.Fields[0].Value).(*syntax.StringLit)
@@ -249,7 +249,7 @@ func (c *checker) dateAdd(call *syntax.Call, sel *syntax.Selector, recv ir.Expr)
 			text = lit.Parts[0].Lit
 		}
 		if text != "cap" && text != "carry" {
-			c.errf(group.Fields[0].Pos, "overflow es \"cap\", que corta en el último día, o \"carry\", que pasa los días que faltan")
+			c.errf(group.Fields[0].Pos, "overflow is \"cap\", which stops at the last day, or \"carry\", which moves the missing days on")
 			return bad
 		}
 		out.Carry = text == "carry"
@@ -286,7 +286,7 @@ func timeBinaryType(op string, left, right ir.Type) ir.Type {
 func (c *checker) timeBinary(e *syntax.Binary, op string, x, y ir.Expr) ir.Expr {
 	t := timeBinaryType(op, x.Type(), y.Type())
 	if t == ir.Invalid {
-		c.errf(e.Pos, "%s no aplica a %s y %s", op, x.Type(), y.Type())
+		c.errf(e.Pos, "%s does not apply to %s and %s", op, x.Type(), y.Type())
 		return bad
 	}
 	if op == "/" {
@@ -329,11 +329,11 @@ func (c *checker) timeCallHint(sel *syntax.Selector) ir.Type {
 
 func (c *checker) taskSleep(call *syntax.Call, sel *syntax.Selector, thread bool, explicit []*syntax.TypeExpr) ir.Expr {
 	if len(explicit) > 0 {
-		c.errf(sel.Pos, "sleep no es genérica; quita <…>")
+		c.errf(sel.Pos, "sleep is not generic; remove <…>")
 		return bad
 	}
 	if len(call.Args) != 1 {
-		c.errf(call.Pos, "sleep pide un Time")
+		c.errf(call.Pos, "sleep takes a Time")
 		return bad
 	}
 	arg := call.Args[0]
@@ -353,13 +353,13 @@ func (c *checker) untilWaits(condition ir.Expr, pos syntax.Pos, blockingWaits fu
 	if !blockingWaits(&ir.Invoke{Fun: condition}) {
 		return false
 	}
-	c.errf(pos, "la condición de Async:until no puede esperar; usa una condición que devuelva bool sin esperar")
+	c.errf(pos, "Async:until condition cannot wait; use a condition that returns bool without waiting")
 	return true
 }
 
 func (c *checker) untilArity(call *syntax.Call) bool {
 	if len(call.Args) < 1 || len(call.Args) > 2 {
-		c.errf(call.Pos, "Async:until pide una condición () => bool y un space de opciones { timeout } o { cancel }")
+		c.errf(call.Pos, "Async:until takes a () => bool condition and an options argument group { timeout } or { cancel }")
 		return false
 	}
 	return true
@@ -367,7 +367,7 @@ func (c *checker) untilArity(call *syntax.Call) bool {
 
 func (c *checker) taskUntil(call *syntax.Call, sel *syntax.Selector, explicit []*syntax.TypeExpr) ir.Expr {
 	if len(explicit) > 0 {
-		c.errf(sel.Pos, "until no es genérica; quita <…>")
+		c.errf(sel.Pos, "until is not generic; remove <…>")
 		return bad
 	}
 	if !c.untilArity(call) {

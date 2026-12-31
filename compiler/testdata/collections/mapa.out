@@ -1,7 +1,7 @@
 {"Ana": 31, "Luis": 28}
-la clave ya está
+key already present
 31 true 2
 31
-la clave no está
+key not found
 {"Luis": 28, "Ana": 31} true
 {} 0 true true

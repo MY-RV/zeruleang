@@ -102,7 +102,7 @@ func (ps *parser) fail(p Pos, f string, a ...any) {
 }
 
 func (ps *parser) legacySwitchAt(p Pos) {
-	ps.fail(p, "en zerulean es 'match', no 'switch'")
+	ps.fail(p, "Zerulean uses 'match' in place of 'switch'")
 }
 
 func (ps *parser) tokIsLegacySwitchHeader() bool {
@@ -120,7 +120,7 @@ func (ps *parser) tokIsLegacySwitchHeader() bool {
 func (ps *parser) expect(k Kind) Token {
 	if !ps.at(k) {
 		t := ps.tok()
-		ps.fail(t.Pos, "esperaba %s, encontré %s", k, describe(t))
+		ps.fail(t.Pos, "expected %s, found %s", k, describe(t))
 	}
 	return ps.next()
 }
@@ -193,7 +193,7 @@ func (ps *parser) file() *File {
 				return
 			}
 			if ps.at(EXPORT) {
-				ps.fail(ps.tok().Pos, "zerulean no usa export: marca la declaración con itn o pub")
+				ps.fail(ps.tok().Pos, "Zerulean does not use export; mark the declaration with itn or pub")
 			}
 			if ps.at(IMPORT) || ps.at(EXTEND) {
 				d := ps.importDecl()
@@ -244,7 +244,7 @@ func (ps *parser) file() *File {
 				switch ps.tok().Kind {
 				case IDENT, LSS, AND, MUL:
 				default:
-					ps.fail(attrs[0].Pos, "un atributo debe ir delante de una declaración")
+					ps.fail(attrs[0].Pos, "an attribute must precede a declaration")
 				}
 			}
 			if fd := ps.topDecl(vis); fd != nil {

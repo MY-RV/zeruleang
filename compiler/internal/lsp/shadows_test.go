@@ -28,9 +28,9 @@ main() {
 	c := newConversation(t)
 	c.open(path, src)
 	want := map[int]string{
-		c.at("hover", path, src, "contains(x", 0): "Tapa a `Iterable<T>.contains`, de zerulean",
-		c.at("hover", path, src, "contains(1", 0): "Tapa a `Iterable<T>.contains`, de zerulean",
-		c.at("hover", path, src, "contar():", 0):  "Tapa a `Iterable<T>.contar`, de ./ops.ext",
+		c.at("hover", path, src, "contains(x", 0): "Shadows `Iterable<T>.contains`, from zerulean",
+		c.at("hover", path, src, "contains(1", 0): "Shadows `Iterable<T>.contains`, from zerulean",
+		c.at("hover", path, src, "contar():", 0):  "Shadows `Iterable<T>.contar`, from ./ops.ext",
 	}
 	free := c.at("hover", path, src, "contains(y", 0)
 	messages := c.finish()
@@ -43,10 +43,10 @@ main() {
 	}
 	for id, text := range want {
 		if got := read(id); !strings.Contains(got, text) {
-			t.Errorf("esperaba %q, llegó %q", text, got)
+			t.Errorf("want %q, got %q", text, got)
 		}
 	}
-	if got := read(free); strings.Contains(got, "Tapa") {
-		t.Errorf("Lista no se recorre y no tapa nada: %q", got)
+	if got := read(free); strings.Contains(got, "Shadows") {
+		t.Errorf("Lista is not iterable and shadows nothing: %q", got)
 	}
 }

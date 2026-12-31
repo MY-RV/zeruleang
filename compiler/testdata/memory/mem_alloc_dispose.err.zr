@@ -3,6 +3,6 @@ import { mem } from "zr:memory"
 struct Remoto {}
 Remoto.[dispose](): Async<i32> => async { return 1 }
 main() {
-  _lista := mem.alloc<Remoto>(2, { map: (i) => Remoto {} }) // ERROR: [dispose] no puede esperar
-  _valor := mem.tryCreate(Remoto {}) // ERROR: [dispose] no puede esperar
+  _lista := mem.alloc<Remoto>(2, { map: (i) => Remoto {} }) // ERROR: [dispose] cannot wait when dropping the values of an array or a mem.create owner
+  _valor := mem.tryCreate(Remoto {}) // ERROR: [dispose] cannot wait when dropping the values of an array or a mem.create owner
 }

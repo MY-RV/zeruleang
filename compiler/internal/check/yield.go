@@ -3,8 +3,8 @@ package check
 import (
 	"reflect"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) yieldConstructor(call *syntax.Call, sel *syntax.Selector, want ir.Type) (ir.Expr, bool) {
@@ -18,7 +18,7 @@ func (c *checker) yieldConstructor(call *syntax.Call, sel *syntax.Selector, want
 		return nil, false
 	}
 	if sel.Name != "new" {
-		c.errf(sel.Pos, "Yield no tiene la función asociada %s; usa :new()", sel.Name)
+		c.errf(sel.Pos, "Yield has no associated function %s; use :new()", sel.Name)
 		return bad, true
 	}
 	var t *ir.Yield
@@ -28,24 +28,24 @@ func (c *checker) yieldConstructor(call *syntax.Call, sel *syntax.Selector, want
 		t, _ = want.(*ir.Yield)
 	}
 	if t == nil {
-		c.errf(sel.Pos, "Yield pide un tipo: usa Yield<T>:new(…)")
+		c.errf(sel.Pos, "Yield takes one type; use Yield<T>:new(…)")
 		return bad, true
 	}
 	if t.Elem == ir.Void || t.Elem == ir.Never || t.Elem.Kind() == ir.KGroup {
-		c.errf(sel.Pos, "Yield necesita un tipo de valor para sus elementos")
+		c.errf(sel.Pos, "Yield needs a value type for its elements")
 		return bad, true
 	}
 	if len(call.Args) != 1 {
-		c.errf(call.Pos, "Yield<T>:new pide una arrow sin parámetros: () => { yield valor }")
+		c.errf(call.Pos, "Yield<T>:new takes an arrow function with no parameters: () => { yield value }")
 		return bad, true
 	}
 	a, ok := unparen(call.Args[0]).(*syntax.Arrow)
 	if !ok || len(a.Params) != 0 || a.Body == nil {
-		c.errf(call.Pos, "Yield<T>:new pide una arrow con bloque: () => { yield valor }")
+		c.errf(call.Pos, "Yield<T>:new takes an arrow function with a block: () => { yield value }")
 		return bad, true
 	}
 	if a.Ret != nil && c.resolveType(a.Ret) != ir.Void {
-		c.errf(a.Ret.Pos, "la arrow productora no devuelve un valor; quita el tipo de retorno y usa yield")
+		c.errf(a.Ret.Pos, "producer arrow function returns no value; remove its return type and use yield")
 	}
 	return c.generator(a.Body, t, a.Pos), true
 }
@@ -70,7 +70,7 @@ func (c *checker) generator(body *syntax.Block, t *ir.Yield, pos syntax.Pos) ir.
 		}
 		seen[v] = true
 		if v.LockValue || hasLockLoan(c.st.viewLoans[v]) {
-			c.errf(pos, "el préstamo del iterador no puede sobrevivir al lock")
+			c.errf(pos, "iterator borrow cannot outlive the lock")
 			continue
 		}
 		out.Captures = append(out.Captures, v)

@@ -53,7 +53,7 @@ impl View<'_, '_> {
     }
 }
 
-const HOLDING: &str = "no se espera una condición con otro candado tomado";
+const HOLDING: &str = "cannot wait on a condition while holding another lock";
 
 type Watch<'a> = Vec<(&'a LockWord, u64)>;
 
@@ -151,7 +151,7 @@ impl Group<'_> {
         mut condition: impl FnMut(&View<'_, '_>) -> bool,
     ) -> Result<GroupPermit<'_>, &'static str> {
         if self.targets.is_empty() {
-            return Err("la condición necesita un destino con candado");
+            return Err("the condition needs a target with a lock");
         }
         let mut waited = None;
         let mut queued = None;
@@ -323,7 +323,7 @@ mod tests {
             *p.__zr_get_mut() = 1;
             panic!("escritor");
         })).is_err());
-        assert!(matches!(f.as_mut().poll(&mut cx), Poll::Ready(Err("candado envenenado"))));
+        assert!(matches!(f.as_mut().poll(&mut cx), Poll::Ready(Err("poisoned lock"))));
         assert_eq!(calls.get(), 2);
         assert_eq!(lock::waiting(&a.boxed().word), 0);
         assert_eq!(lock::waiting(&b.boxed().word), 0);
@@ -557,7 +557,7 @@ mod tests {
                 let mut f = std::pin::pin!(g.__zr_lock_until_async(None, |_| true));
                 let mut cx = Context::from_waker(Waker::noop());
                 let Poll::Ready(result) = f.as_mut().poll(&mut cx) else {
-                    panic!("se suspendió con un permiso tomado");
+                    panic!("suspended while holding a permit");
                 };
                 tx.send(result.err()).unwrap();
             }));
@@ -571,6 +571,6 @@ mod tests {
         for worker in workers {
             worker.join().unwrap();
         }
-        assert_eq!(errors, ["deadlock entre tareas"]);
+        assert_eq!(errors, ["deadlock between tasks"]);
     }
 }

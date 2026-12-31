@@ -82,5 +82,5 @@ main() {
   if e8 != nil { raise e8 }
   _, e9 := t9.wait()
   if e9 != nil { raise e9 }
-  lock (a.read, b.read) { stdo.line("{a.read.v} {b.read.v}") } // WARNING: se ignora un Result
+  lock (a.read, b.read) { stdo.line("{a.read.v} {b.read.v}") } // WARNING: unused Result
 }

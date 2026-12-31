@@ -1,6 +1,6 @@
 main() {
   for#outer {
-    arrow := () => { break#outer } // ERROR: no hay un for con #outer alrededor
+    arrow := () => { break#outer } // ERROR: no enclosing for loop with label #outer
     break
   }
 }

@@ -8,6 +8,6 @@ func TestPointerSubstitution(t *testing.T) {
 	got := Substitute(generic, map[*TypeParam]Type{param: String})
 	want := PointerOf(FixedArrayOf(PointerOf(String), ArrayLength(2)))
 	if got != want || IsCopy(got) || !IsCloneable(got) {
-		t.Fatalf("puntero: %v, esperaba el tipo internado %v sin copia automática", got, want)
+		t.Fatalf("pointer: %v, expected interned type %v without an automatic copy", got, want)
 	}
 }

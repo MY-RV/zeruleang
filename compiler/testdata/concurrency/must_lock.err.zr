@@ -5,7 +5,7 @@ pub Lectura.[lock](o: LockOptions): Result<ActiveLock> {
   return Lock:keys(@this.a).lock(o)
 }
 Lectura.ver(): i32 {
-  return this.b // ERROR: requiere lock porque cumple MustLock
+  return this.b // ERROR: field b of Lectura requires lock because it implements MustLock
 }
 struct Libre: Lockeable { n: i32 }
 pub Libre.[lock](o: LockOptions): Result<ActiveLock> {
@@ -14,11 +14,11 @@ pub Libre.[lock](o: LockOptions): Result<ActiveLock> {
 exigir(x: MustLock<i32>) {}
 main() {
   x := Lectura { a: 1, b: 2 }
-  stdo.line(x.a) // ERROR: requiere lock porque cumple MustLock
-  x.b = 3 // ERROR: requiere lock porque cumple MustLock
+  stdo.line(x.a) // ERROR: field a of Lectura requires lock because it implements MustLock
+  x.b = 3 // ERROR: field b of Lectura requires lock because it implements MustLock
   _ := lock x {
-    x.b += 1 // ERROR: MustLock de lectura
+    x.b += 1 // ERROR: read MustLock does not allow writing
   }
   y := Libre { n: 1 }
-  exigir(y) // ERROR: declárala en struct
+  exigir(y) // ERROR: Libre does not satisfy MustLock<i32>: declare it on struct Libre: MustLock<i32>
 }

@@ -3,4 +3,4 @@ prv Priority.hidden(): i32 => 1
 loc Priority.fileOnly(): i32 => 2
 prv Priority:privateNew(): Priority => Priority.Low
 Priority.public(): i32 => this.hidden()
-free() { stdo.line(Priority.Low.hidden()) } // ERROR: prv
+free() { stdo.line(Priority.Low.hidden()) } // ERROR: method hidden is prv

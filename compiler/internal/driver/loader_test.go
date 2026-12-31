@@ -42,10 +42,10 @@ func TestLinkedDependency(t *testing.T) {
 		t.Fatal(a.Diagnostics)
 	}
 	if len(a.Files) != 3 || a.Files[1].Package != real || a.Files[2].Package != real {
-		t.Fatalf("paquetes distintos para la misma dependencia: %v", a.Files)
+		t.Fatalf("different packages for the same dependency: %v", a.Files)
 	}
 	if a.Sources[part] != overlay || len(a.Tokens[part]) == 0 {
-		t.Fatalf("se perdió el buffer de %s", part)
+		t.Fatalf("lost the buffer of %s", part)
 	}
 }
 
@@ -54,16 +54,16 @@ func TestImportReadDiagnostics(t *testing.T) {
 	src := "import { a } from \"./missing\"\nimport { b } from \"unknown\"\nmain() {}"
 	_, err := CompileSource(entry, src)
 	if err == nil || strings.Count(err.Error(), ": error: ") != 2 ||
-		!strings.Contains(err.Error(), entry+`:1:1: error: no se pudo importar "./missing"`) ||
-		!strings.Contains(err.Error(), entry+`:2:1: error: módulo desconocido "unknown"`) {
-		t.Fatalf("diagnósticos al compilar: %v", err)
+		!strings.Contains(err.Error(), entry+`:1:1: error: could not import "./missing"`) ||
+		!strings.Contains(err.Error(), entry+`:2:1: error: unknown module "unknown"`) {
+		t.Fatalf("diagnostics while compiling: %v", err)
 	}
 	a := Analyze(entry, map[string]string{entry: src})
 	ds := a.Diagnostics
 	if len(ds) < 3 || ds[0].File != filepath.Join(filepath.Dir(entry), "missing.zr") ||
-		ds[1].File != entry || ds[1].Msg != `no se pudo importar "./missing": `+ds[0].Msg ||
-		ds[2].File != entry || !strings.HasPrefix(ds[2].Msg, `módulo desconocido "unknown"`) {
-		t.Fatalf("diagnósticos al analizar: %v", ds)
+		ds[1].File != entry || ds[1].Msg != `could not import "./missing": `+ds[0].Msg ||
+		ds[2].File != entry || !strings.HasPrefix(ds[2].Msg, `unknown module "unknown"`) {
+		t.Fatalf("diagnostics while analyzing: %v", ds)
 	}
 }
 
@@ -78,13 +78,13 @@ import { b } from "c:demo"
 import { c } from "unknown"
 main() { missing() }`
 	_, err := CompileSourceWithOptions(entry, src, Options{readCHeader: fixtureCHeader, readRustdoc: fixtureDoc})
-	if err == nil || strings.Count(err.Error(), ": error: ") != 1 || !strings.Contains(err.Error(), `módulo desconocido "unknown"`) {
-		t.Fatalf("se debía cortar antes de resolver adaptadores: %v", err)
+	if err == nil || strings.Count(err.Error(), ": error: ") != 1 || !strings.Contains(err.Error(), `unknown module "unknown"`) {
+		t.Fatalf("should have stopped before resolving adapters: %v", err)
 	}
 	ds := Analyze(entry, map[string]string{entry: src}).Diagnostics
-	for i, want := range []string{`módulo desconocido "unknown"`, "falta la cabecera demo.h", "falta la API de demo", "la función missing no existe"} {
+	for i, want := range []string{`unknown module "unknown"`, "header demo.h is missing", "API for demo is missing", "function missing does not exist"} {
 		if len(ds) <= i || !strings.HasPrefix(ds[i].Msg, want) {
-			t.Fatalf("se esperaba %q en la posición %d: %v", want, i, ds)
+			t.Fatalf("expected %q at position %d: %v", want, i, ds)
 		}
 	}
 }

@@ -1,5 +1,5 @@
 main() {
  for#outer i in 0..2 {
-  t := thread { break#outer } // ERROR: no hay un for con #outer // WARNING: tarea huérfana
+  t := thread { break#outer } // ERROR: no enclosing for loop with label #outer // WARNING: orphaned task with no error handling
  }
 }

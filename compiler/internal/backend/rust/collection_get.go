@@ -1,6 +1,6 @@
 package rust
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 // El préstamo sale directamente de la colección. Los opcionales anidados se
 // aplanan en zerulean y su contenido sigue ligado al mismo dueño.

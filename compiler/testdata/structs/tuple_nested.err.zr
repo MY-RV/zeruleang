@@ -1,4 +1,4 @@
 f(): i32, i32 { return 1, 2 }
 main() {
-  (a, b), c := f() // ERROR: necesitas un retorno múltiple
+  (a, b), c := f() // ERROR: destructuring needs multiple return values
 }

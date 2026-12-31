@@ -21,7 +21,7 @@ main() {
   stdo.line("single {single} {singleErr != nil}")
   xs.pushAt(0, 9)
   stdo.line("insert-empty {xs.popAt(0)} {xs.len()}")
-  { value, err := checked { return xs.popAt(0) } } rescue { stdo.line("bounds") } // WARNING: checked sin cuentas locales
+  { value, err := checked { return xs.popAt(0) } } rescue { stdo.line("bounds") } // WARNING: checked has no local arithmetic
   words := ["c"]
   words.push("d", "e")
   words.pushStart("a", "b")

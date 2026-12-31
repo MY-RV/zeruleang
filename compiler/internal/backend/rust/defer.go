@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // Solo se guardan las capturas que no llegarían al cierre del scope.

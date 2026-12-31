@@ -2,7 +2,7 @@ import { Ref } from "zr:sync"
 
 probar(a: Ref<i32>, b: Ref<i32>, c: Ref<i32>) {
   otra := clone c
-  lock c.write { // WARNING: se ignora un Result
+  lock c.write { // WARNING: unused Result
     err := lock (a.write, b.write, otra.read) { stdo.line("no entra") }
     if err == nil { raise "se esperaba un error" }
     libre := lock (b.write, a.write) { a.write.v += 1; b.write.v += 2 }
@@ -20,7 +20,7 @@ main() {
   probar(a, b, c)
   probar(b, c, a)
   probar(c, a, b)
-  lock (a.read, b.read, c.read) { // WARNING: se ignora un Result
+  lock (a.read, b.read, c.read) { // WARNING: unused Result
     stdo.line("{a.read.v} {b.read.v} {c.read.v}")
   }
 }

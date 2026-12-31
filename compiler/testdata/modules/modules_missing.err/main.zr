@@ -1,2 +1,2 @@
-import { absent } from "./absent" // ERROR: no se pudo importar
+import { absent } from "./absent" // ERROR: could not import "./absent": open ../../testdata/modules/modules_missing.err/absent.zr: no such file or directory
 main() {}

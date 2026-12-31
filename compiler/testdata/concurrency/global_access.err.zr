@@ -11,40 +11,40 @@ valores := [1, 2]
 struct Dato { n: i32 }
 dato := Dato { n: 1 }
 
-escribir() { directa = 2 } // ERROR: directa es compartida
+escribir() { directa = 2 } // ERROR: module variable directa is shared
 llamar() { escribir() }
-leer<T>(x: T): i32 => generica // ERROR: generica es compartida
+leer<T>(x: T): i32 => generica // ERROR: module variable generica is shared
 interface Lectura { valor(): i32 }
-Dato.valor(): i32 => dinamica // ERROR: dinamica es compartida
+Dato.valor(): i32 => dinamica // ERROR: module variable dinamica is shared
 ver(x: Lectura): i32 => x.valor()
 porPuntero(p: @i32) { unsafe { p@ += 1 } }
 
 main() {
   privada += 1
-  stdo.line(directa) // ERROR: directa es compartida
+  stdo.line(directa) // ERROR: module variable directa is shared
   a := async llamar()
-  f := () => guardada // ERROR: guardada es compartida
+  f := () => guardada // ERROR: module variable guardada is shared
   b := thread f()
   c := async ver(Dato { n: 0 })
   d := thread leer(1)
-  e := Async:until(() => condicion) // ERROR: condicion es compartida
-  p := @indirecta // ERROR: indirecta es compartida
+  e := Async:until(() => condicion) // ERROR: module variable condicion is shared
+  p := @indirecta // ERROR: module variable indirecta is shared
   h := thread porPuntero(p)
   i := async {
-    valores[0] += 1 // ERROR: valores es compartida
-    dato.n = 5 // ERROR: dato es compartida
+    valores[0] += 1 // ERROR: module variable valores is shared
+    dato.n = 5 // ERROR: module variable dato is shared
   }
-  a.wait() // WARNING: se ignora un Result
-  b.wait() // WARNING: se ignora un Result
-  c.wait() // WARNING: se ignora un Result
-  d.wait() // WARNING: se ignora un Result
-  e.wait() // WARNING: se ignora un Result
-  h.wait() // WARNING: se ignora un Result
-  i.wait() // WARNING: se ignora un Result
-  guardada += 1 // ERROR: guardada es compartida
-  lock @directa { // WARNING: se ignora un Result
-    thread { directa += 1 } rescue(err) {} // ERROR: directa es compartida
+  a.wait() // WARNING: unused Result
+  b.wait() // WARNING: unused Result
+  c.wait() // WARNING: unused Result
+  d.wait() // WARNING: unused Result
+  e.wait() // WARNING: unused Result
+  h.wait() // WARNING: unused Result
+  i.wait() // WARNING: unused Result
+  guardada += 1 // ERROR: module variable guardada is shared
+  lock @directa { // WARNING: unused Result
+    thread { directa += 1 } rescue(err) {} // ERROR: module variable directa is shared
   }
   r := Ref:new(0)
-  unsafe { r.write.v += 1 } // ERROR: el campo v de RefLock requiere lock // WARNING: bloque unsafe innecesario
+  unsafe { r.write.v += 1 } // ERROR: field v of RefLock requires lock because the gate implements MustLock // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
 }

@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 	"reflect"
 	"slices"
 )
@@ -11,12 +11,12 @@ func (c *checker) returnContext(name string, want ir.Type, implicit, branch bool
 	if name != "" {
 		for p := c.blockReturn; p != nil; p = p.outer {
 			if p.name == name {
-				c.errf(pos, "ya hay un scope con #%s alrededor", name)
+				c.errf(pos, "an enclosing scope already has label #%s", name)
 				break
 			}
 		}
 		if c.findLabel(name) {
-			c.errf(pos, "ya hay un scope con #%s alrededor", name)
+			c.errf(pos, "an enclosing scope already has label #%s", name)
 		}
 	}
 	ctx := &blockReturn{scope: c.scope, name: name, want: want, implicit: implicit, branch: branch, label: c.freshName("exit"), outer: c.blockReturn, loopDepth: len(c.loops), depth: len(c.blockScopes)}
@@ -48,16 +48,16 @@ func (c *checker) checkedDepth(options syntax.Expr) int {
 	depth := 0
 	for _, field := range c.optionFields(options) {
 		if field.Name != "depth" {
-			c.errf(field.Pos, "opción desconocida %s; quita la opción", field.Name)
+			c.errf(field.Pos, "unknown option %s; remove it", field.Name)
 			continue
 		}
 		value, ok := unparen(field.Value).(*syntax.IntLit)
 		if !ok || value.Text != "1" {
-			c.errf(field.Pos, "usa depth: 1 para entrar en las llamadas, u omite la opción")
+			c.errf(field.Pos, "use depth: 1 to check inside calls, or omit the option")
 			continue
 		}
 		if depth != 0 {
-			c.errf(field.Pos, "opción depth repetida; déjala una vez")
+			c.errf(field.Pos, "duplicate depth option; specify it once")
 		}
 		depth = 1
 	}
@@ -105,13 +105,13 @@ func (c *checker) checkedValue(e *syntax.CheckedExpr, want ir.Type, required boo
 		arithmetic := checkedOperations(body, depth)
 		invalid := slices.ContainsFunc(c.errs[errs:], func(d syntax.Error) bool { return d.Severity != syntax.Warning })
 		if depth == 0 && !arithmetic && !invalid {
-			c.warnf(e.Pos, "checked sin cuentas locales; quita checked o usa depth: 1 para revisar la llamada")
+			c.warnf(e.Pos, "checked has no local arithmetic; remove checked or use depth: 1 to check inside the call")
 		}
 	}
 	if required && (!c.st.dead || ctx.empty) {
-		c.errf(e.Pos, "falta return: checked puede terminar sin valor; devuelve un valor en cada camino")
+		c.errf(e.Pos, "missing return: checked can finish without a value; return a value on every path")
 	}
-	c.finishValue(ctx, body, ir.Invalid, e.Pos, "checked puede terminar sin valor", !required)
+	c.finishValue(ctx, body, ir.Invalid, e.Pos, "checked can finish without a value", !required)
 	c.closeReturn(ctx)
 
 	c.st = merge(append(ctx.exits, failed)...)
@@ -222,13 +222,13 @@ func (c *checker) ifValue(e *syntax.IfExpr, want ir.Type, required bool) ir.Expr
 					break
 				}
 				if last.Else == nil {
-					c.errf(last.Pos, "un if con varios resultados necesita else; devuelve los valores en esa rama")
+					c.errf(last.Pos, "if with multiple results needs else; return the values in that branch")
 				}
 				branch = last.Else
 			}
 		}
 	}
-	c.finishValue(ctx, body, explicit, e.Pos, "el if tiene un camino sin return (rama o else ausente)", !required)
+	c.finishValue(ctx, body, explicit, e.Pos, "if has a path without return (missing branch or else)", !required)
 	c.closeReturn(ctx)
 	return c.finishBlockExpr(ctx, &ir.BlockExpr{T: ctx.want, Label: ctx.label, Body: body, ValueOrError: valueOrErrorReturns(ctx)})
 }
@@ -246,7 +246,7 @@ func (c *checker) forValue(e *syntax.ForExpr, want ir.Type, required bool) ir.Ex
 	copy.Type = nil
 	loop := c.forLoop(&copy, ctx)
 	body := &ir.Block{Label: ctx.label, Stmts: []ir.Stmt{loop}}
-	c.finishValue(ctx, body, explicit, e.Pos, "el for puede terminar o salir por break sin return", !required)
+	c.finishValue(ctx, body, explicit, e.Pos, "for can finish or break without returning", !required)
 	c.closeReturn(ctx)
 	return &ir.BlockExpr{T: ctx.want, Label: ctx.label, Body: body, ValueOrError: valueOrErrorReturns(ctx)}
 }
@@ -257,7 +257,7 @@ func (c *checker) finishValue(ctx *blockReturn, body *ir.Block, explicit ir.Type
 	ctx.canFall = canFall
 	missingValue := ctx.valueRequired && canFall && !ctx.hasValue
 	if missingValue {
-		c.errf(pos, "este bloque no devuelve nada; ¿querías un space? usa ({ … })")
+		c.errf(pos, "this block returns nothing; for an argument group, use ({ … })")
 	}
 	if ctx.valueRequired && !canFall && !ctx.hasValue {
 		ctx.want = ir.Never
@@ -273,7 +273,7 @@ func (c *checker) finishValue(ctx *blockReturn, body *ir.Block, explicit ir.Type
 	}
 	if canFall && ctx.want != ir.Void {
 		if explicit != ir.Invalid && !nullableValue(explicit) && !missingValue {
-			c.errf(pos, "falta return: %s; usa %s? o devuelve un valor", path, explicit)
+			c.errf(pos, "missing return: %s; use %s? or return a value", path, explicit)
 		} else {
 			ctx.want = optionalValue(ctx.want)
 		}
@@ -384,7 +384,7 @@ func (c *checker) optionalField(e *syntax.Selector) ir.Expr {
 		if u, ok := x.(*ir.Unwrap); ok {
 			x = u.X
 		} else {
-			c.errf(e.Pos, "?. necesita un opcional; usa . para %s", t)
+			c.errf(e.Pos, "?. needs an optional; use . for %s", t)
 			return bad
 		}
 	}
@@ -392,36 +392,36 @@ func (c *checker) optionalField(e *syntax.Selector) ir.Expr {
 	if st, ok := t.(*ir.Struct); ok {
 		f := st.FieldByName(e.Name)
 		if f == nil {
-			c.errf(e.Pos, "%s no tiene el campo %s", st, e.Name)
+			c.errf(e.Pos, "%s has no field %s", st, e.Name)
 			return bad
 		}
 		if mustLockArg(st) != nil {
-			c.errf(e.Pos, "el campo de %s requiere lock porque cumple MustLock", st)
+			c.errf(e.Pos, "field of %s requires lock because it implements MustLock", st)
 			return bad
 		}
 		if c.needsLock(st, e.Pos) {
 			return bad
 		}
 		if ir.IsHandleType(st) && !ir.IsCopy(f.Type) {
-			c.errf(e.Pos, "la proyección de %s es prestada; revisa el opcional antes de acceder al campo", st.Name)
+			c.errf(e.Pos, "projection of %s is borrowed; check the optional before accessing the field", st.Name)
 			return bad
 		}
-		c.memberVisible(f.Vis, st, e.Pos, "campo "+f.Name)
+		c.memberVisible(f.Vis, st, e.Pos, "field "+f.Name)
 		if st.Module != c.module {
 			c.typeVisible(f.Type, e.Pos)
 		}
 		return &ir.OptionalField{X: x, Field: f, T: ir.ProjectedType(f.Type)}
 	}
 	if e.Name == "len" && (t.Kind() == ir.KArray || t == ir.String) {
-		c.errf(e.Pos, "usa .len()")
+		c.errf(e.Pos, "use .len()")
 		return bad
 	}
 	if t.Kind() == ir.KUnion {
-		c.errf(e.Pos, "revisa la unión con match nombre: Tipo antes de usar sus campos")
+		c.errf(e.Pos, "check the union with match name: Type before accessing its fields")
 		return bad
 	}
 	if t != ir.Invalid {
-		c.errf(e.Pos, "%s no tiene campos para ?. ; usa un struct opcional", t)
+		c.errf(e.Pos, "%s has no fields for ?.; use an optional struct", t)
 	}
 	return bad
 }
@@ -438,14 +438,14 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 		}
 	}
 	if c.inLock() && (s.Function || s.Label != "") {
-		c.errf(s.Pos, "el préstamo de defer no puede sobrevivir al lock; registra defer dentro del candado sin #")
+		c.errf(s.Pos, "defer borrow cannot outlive the lock; register defer inside the lock without #")
 	}
 	target := c.blockScopes[len(c.blockScopes)-1]
 	targetDepth := len(c.blockScopes) - 1
 	function := s.Function || s.Label != "" && c.fn.Label == s.Label && c.taskReturn == nil
 	if function {
 		if c.deferDepth > 0 {
-			c.errf(s.Pos, "defer# no cruza otro defer; usa defer sin #")
+			c.errf(s.Pos, "defer# cannot cross another defer; use defer without #")
 		}
 		target = c.blockScopes[0]
 		targetDepth = 0
@@ -455,7 +455,7 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 		for p := c.blockReturn; p != nil; p = p.outer {
 			if p.name == s.Label {
 				if !c.deferAllows(p) {
-					c.errf(s.Pos, "defer#%s no cruza otro defer; usa defer sin #", s.Label)
+					c.errf(s.Pos, "defer#%s cannot cross another defer; use defer without #", s.Label)
 				}
 				target = p.label
 				targetDepth = p.depth
@@ -464,13 +464,13 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 			}
 		}
 		if !found {
-			c.errf(s.Pos, "no hay un scope con #%s alrededor", s.Label)
+			c.errf(s.Pos, "no enclosing scope with label #%s", s.Label)
 		}
 	}
 	if !s.Direct && s.Label == "" && !s.Function && s.Body.Rescue == nil && len(s.Body.Stmts) == 1 {
 		if expr, ok := s.Body.Stmts[0].(*syntax.ExprStmt); ok {
 			if call, ok := expr.X.(*syntax.Call); ok && c.directTaskCallable(call) {
-				c.warnf(s.Pos, "bloque innecesario: escribe defer f(…)")
+				c.warnf(s.Pos, "unnecessary block; write defer f(…)")
 			}
 		}
 	}
@@ -608,7 +608,7 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 	for _, v := range out.Captures {
 		if moveCapture(v) {
 			if writes[v] {
-				c.errf(s.Pos, "el préstamo mutable de %s no llega al scope de defer; registra la limpieza en su propio bloque", v.Name)
+				c.errf(s.Pos, "mutable borrow of %s does not reach the defer scope; register cleanup in its own block", v.Name)
 				continue
 			}
 			c.consume(&ir.VarRef{Var: v}, transferPurpose{kind: moveDefer}, s.Pos)

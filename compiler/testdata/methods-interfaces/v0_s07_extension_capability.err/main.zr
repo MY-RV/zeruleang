@@ -1,15 +1,15 @@
 import { User } from "./model"
 extend { bump, inc, reset, dedupe } from "./ops.ext"
 read(user: User, n: i32, xs: i32[]) {
- user.bump() // ERROR: préstamo de lectura
- n.inc() // ERROR: préstamo de lectura
- xs.reset() // ERROR: es una vista
+ user.bump() // ERROR: user is a read borrow
+ n.inc() // ERROR: n is a read borrow
+ xs.reset() // ERROR: this is a view
 }
 main() {
  n! := 1
- n.inc() // ERROR: es fija
+ n.inc() // ERROR: n is fixed (!) and cannot be reassigned
  xs := [1, 2]
- xs[0..1].reset() // ERROR: es una vista
+ xs[0..1].reset() // ERROR: this is a view
  users := [User { n: 1, f: () => 1 }]
- users.dedupe() // ERROR: User no cumple Equatable
+ users.dedupe() // ERROR: User does not satisfy Equatable
 }

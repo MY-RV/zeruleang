@@ -11,15 +11,15 @@ main() {
   stdo.line("{empty8} {empty16} {empty32}")
   parts := ["ñ", "😀"]
   a.push("a", "b", ...parts)
-  b.push("a", "b", ...parts) // WARNING: mezcla de codificaciones: se convierte a utf16
-  c.push("a", "b", ...parts) // WARNING: mezcla de codificaciones: se convierte a utf32
+  b.push("a", "b", ...parts) // WARNING: mixed encodings: converting to utf16
+  c.push("a", "b", ...parts) // WARNING: mixed encodings: converting to utf32
   stdo.line("{a} {b} {c}")
-  a.push(b) // WARNING: mezcla de codificaciones: se convierte a utf8
-  b.push(c) // WARNING: mezcla de codificaciones: se convierte a utf16
-  c.push(a) // WARNING: mezcla de codificaciones: se convierte a utf32
-  joined8 := a + b // WARNING: mezcla de codificaciones: se convierte a utf8
-  joined16 := b + c // WARNING: mezcla de codificaciones: se convierte a utf16
-  joined32 := c + b // WARNING: mezcla de codificaciones: se convierte a utf32
+  a.push(b) // WARNING: mixed encodings: converting to utf8
+  b.push(c) // WARNING: mixed encodings: converting to utf16
+  c.push(a) // WARNING: mixed encodings: converting to utf32
+  joined8 := a + b // WARNING: mixed encodings: converting to utf8
+  joined16 := b + c // WARNING: mixed encodings: converting to utf16
+  joined32 := c + b // WARNING: mixed encodings: converting to utf32
   stdo.line("{joined8.len()} {joined16.len()} {joined32.len()}")
   bytes := a.toBytes()
   units16 := b.toRunes()

@@ -2,8 +2,8 @@ package rust
 
 import (
 	"fmt"
-	"github.com/my-rv/zeruleang/internal/check"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/check"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 	"strings"
 	"testing"
 )

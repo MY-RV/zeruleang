@@ -9,7 +9,7 @@ primero(xs: i32[]): i32[] => xs[..1]
 
 main() {
   r := Ref:new(Datos { a: Parte { n: 8 }, b: Parte { n: 1 }, xs: [4] })
-  lock(r.write:{v: d}) { // WARNING: se ignora un Result
+  lock(r.write:{v: d}) { // WARNING: unused Result
     mover(d.a, r.write.v.b)
     tomar(clone d.b)
     vista := primero(d.xs)
@@ -17,5 +17,5 @@ main() {
     d.xs.push(5)
     defer { d.a.n += 1 }
   }
-  lock(r.read:{v}) { stdo.line("{v.a.n} {v.b.n} {v.xs.len()}") } // WARNING: se ignora un Result
+  lock(r.read:{v}) { stdo.line("{v.a.n} {v.b.n} {v.xs.len()}") } // WARNING: unused Result
 }

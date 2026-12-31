@@ -1,3 +1,3 @@
-prv struct Secret {} // ERROR: prv
-prv helper() {} // ERROR: prv
+prv struct Secret {} // ERROR: prv is only for fields or methods
+prv helper() {} // ERROR: prv is only for fields or methods
 main() {}

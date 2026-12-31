@@ -21,7 +21,7 @@ impl<T> Ptr<T> {
     pub fn __zr_addr(ptr: *mut T) -> Self {
         // SAFETY: se conserva el puntero original, sin convertirlo a entero ni seguirlo.
         Self {
-            ptr: NonNull::new(ptr).expect("dirección nula"),
+            ptr: NonNull::new(ptr).expect("null address"),
         }
     }
 
@@ -59,13 +59,13 @@ impl<T> Ptr<T> {
 
     #[doc(hidden)]
     pub fn __zr_index(values: &[T], index: usize) -> Self {
-        assert!(index < values.len(), "índice fuera de rango");
+        assert!(index < values.len(), "index out of bounds");
         Self::__zr_addr(values.as_ptr().cast_mut().wrapping_add(index))
     }
 
     #[doc(hidden)]
     pub fn __zr_index_mut(index: usize, values: &mut [T]) -> Self {
-        assert!(index < values.len(), "índice fuera de rango");
+        assert!(index < values.len(), "index out of bounds");
         Self::__zr_addr(values.as_mut_ptr().wrapping_add(index))
     }
 

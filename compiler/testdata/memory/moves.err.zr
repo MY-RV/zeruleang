@@ -1,20 +1,20 @@
 main() {
   a := "x"
-  b := a // WARNING: solo renombra a
-  stdo.line(a)       // ERROR: a ya no tiene valor: se movió a b
+  b := a // WARNING: b just renames a
+  stdo.line(a)       // ERROR: a no longer has a value: it moved to b (line 3). Use clone a if you need a copy
   stdo.line(b)
   s := "y"
   for i in 0..3 {
-    t := s           // ERROR: s se mueve dentro del for // WARNING: solo renombra s
+    t := s           // ERROR: s is moved inside the for loop and has no value on the next iteration. Use clone s // WARNING: t just renames s
     stdo.line(t)
   }
   u := "z"
   for {
-    v := u // WARNING: solo renombra u
+    v := u // WARNING: v just renames u
     stdo.line(v)
     break
   }
   w := "w"
-  if true { x := w } // WARNING: solo renombra w // WARNING: esta condición siempre se cumple
-  stdo.line(w)       // ERROR: w ya no tiene valor
+  if true { x := w } // WARNING: x just renames w // WARNING: condition is always true
+  stdo.line(w)       // ERROR: w no longer has a value: it moved to x (line 18). Use clone w if you need a copy
 }

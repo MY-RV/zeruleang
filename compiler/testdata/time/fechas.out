@@ -3,7 +3,7 @@
 20815 683 56 1798496640000
 2027-02-11T22:24:00Z 2026-12-27T22:24:00Z
 9799 26 true 2001-02-28T00:00:00Z 2004-02-29T00:00:00Z
-el día 29 no existe: el mes 2 de 2026 tiene 28 · el mes 13 no existe; va de 1 a 12 · hour va de 0 a 23; llegó 24
+day 29 does not exist: month 2 of 2026 has 28 · month 13 does not exist; it goes from 1 to 12 · hour goes from 0 to 23; got 24
 2028-02-29T00:00:00Z 2028-03-02T00:00:00Z 2028-02-29T00:00:00Z 2027-11-30T00:00:00Z
 2026-12-28T22:24:00Z
 2026-12-28T22:24:00Z
@@ -11,11 +11,11 @@ el día 29 no existe: el mes 2 de 2026 tiene 28 · el mes 13 no existe; va de 1 
 1969-12-31T23:59:59.999999999Z
 -0044-03-15T00:00:00Z
 +12026-01-01T00:00:00Z
-el día 30 no existe: el mes 2 de 2026 tiene 28
-"hola" no es una fecha; se espera 2026-12-28T22:24:00Z
-"2026-12-28T" no es una fecha; se espera 2026-12-28T22:24:00Z
-"2026-1-2" no es una fecha; se espera 2026-12-28T22:24:00Z
-"2026-12-28T22:24:00Zx" no es una fecha; se espera 2026-12-28T22:24:00Z
-"" no es una fecha; se espera 2026-12-28T22:24:00Z
+day 30 does not exist: month 2 of 2026 has 28
+"hola" is not a date; expected 2026-12-28T22:24:00Z
+"2026-12-28T" is not a date; expected 2026-12-28T22:24:00Z
+"2026-1-2" is not a date; expected 2026-12-28T22:24:00Z
+"2026-12-28T22:24:00Zx" is not a date; expected 2026-12-28T22:24:00Z
+"" is not a date; expected 2026-12-28T22:24:00Z
 1969-12-31T23:59:59.999Z 999 23 31 1969
 true true

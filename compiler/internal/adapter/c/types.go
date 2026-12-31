@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Sizes come from the same preprocessor as the header, never from the Go host.
@@ -44,11 +44,11 @@ func (l *Library) scalar(name string) (string, error) {
 	case "float", "double":
 		kind, size = "f", strings.ToUpper(name)
 	default:
-		return "", fmt.Errorf("el tipo de C %s no se puede traducir", name)
+		return "", fmt.Errorf("cannot translate C type %s", name)
 	}
 	bytes, _ := strconv.Atoi(l.macros["__SIZEOF_"+size+"__"])
 	if bytes != 2 && bytes != 4 && bytes != 8 || kind == "f" && bytes == 2 {
-		return "", fmt.Errorf("clang no indicó un tamaño compatible para %s", name)
+		return "", fmt.Errorf("clang did not report a compatible size for %s", name)
 	}
 	return kind + strconv.Itoa(bytes*8), nil
 }
@@ -80,10 +80,10 @@ func (im *importer) plainChar(raw string) bool {
 func (im *importer) translate(raw string, allowOpaque bool) (*syntax.TypeExpr, error) {
 	name := unqualified(raw)
 	if strings.Contains(name, "[") {
-		return nil, fmt.Errorf("no se admiten arreglos de C por valor")
+		return nil, fmt.Errorf("by-value C arrays are unsupported")
 	}
 	if strings.Contains(name, "(") {
-		return nil, fmt.Errorf("no se admiten punteros a función de C")
+		return nil, fmt.Errorf("C function pointers are unsupported")
 	}
 	if base, ok := strings.CutSuffix(name, " *"); ok {
 		if base == "void" {
@@ -120,10 +120,10 @@ func (im *importer) translate(raw string, allowOpaque bool) (*syntax.TypeExpr, e
 			return im.translate(typ, false)
 		}
 		if d.TagUsed == "union" {
-			return nil, fmt.Errorf("no se admiten uniones de C (%s)", tagName)
+			return nil, fmt.Errorf("C unions are unsupported (%s)", tagName)
 		}
 		if !d.CompleteDefinition && !allowOpaque {
-			return nil, fmt.Errorf("%s es un struct opaco de C; úsalo detrás de @", tagName)
+			return nil, fmt.Errorf("%s is an opaque C struct; use it behind @", tagName)
 		}
 		if err := im.record(tagName, d); err != nil {
 			return nil, err
@@ -148,13 +148,13 @@ func (im *importer) record(name string, d *node) error {
 	for _, f := range d.Inner {
 		switch f.Kind {
 		case "PackedAttr", "MaxFieldAlignmentAttr", "AlignedAttr":
-			return fmt.Errorf("%s tiene una alineación de C que no se puede traducir", name)
+			return fmt.Errorf("%s has a C alignment that cannot be translated", name)
 		case "FieldDecl":
 			if f.IsBitfield {
-				return fmt.Errorf("%s.%s es un campo de bits de C (bitfield)", name, f.Name)
+				return fmt.Errorf("%s.%s is a C bitfield", name, f.Name)
 			}
 			if f.Name == "" {
-				return fmt.Errorf("%s tiene un campo anónimo de C", name)
+				return fmt.Errorf("%s has an anonymous C field", name)
 			}
 			t, err := im.translate(f.Type.QualType, false)
 			if err != nil {

@@ -12,10 +12,10 @@ import (
 	"slices"
 	"strings"
 
-	contract "github.com/my-rv/zeruleang/internal/adapter"
-	adapter "github.com/my-rv/zeruleang/internal/adapter/rust"
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	contract "github.com/my-rv/zeruleang/compiler/internal/adapter"
+	adapter "github.com/my-rv/zeruleang/compiler/internal/adapter/rust"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // One build has one Cargo dependency graph, even if several zerulean packages import crates.
@@ -41,11 +41,11 @@ func (c *crateImports) addConfig(cfg *projectConfig) error {
 	for name, dep := range cfg.Rust {
 		ident := strings.ReplaceAll(name, "-", "_")
 		if pkg := c.packages[ident]; pkg != "" && pkg != name {
-			return fmt.Errorf("dos paquetes Cargo usan el nombre Rust %s", ident)
+			return fmt.Errorf("two Cargo packages use the Rust name %s", ident)
 		}
 		if old, ok := c.deps[name]; ok {
 			if dep.Version != old.Version {
-				return fmt.Errorf("versiones distintas de %s entre paquetes zerulean: usa la misma versión", name)
+				return fmt.Errorf("different versions of %s across Zerulean packages: use the same version", name)
 			}
 			dep.Features = append(slices.Clone(old.Features), dep.Features...)
 			dep.DefaultFeatures = mergeCargoFlag(old.DefaultFeatures, dep.DefaultFeatures, true)
@@ -75,14 +75,14 @@ func (c *crateImports) add(file string, cfg *projectConfig, imp *syntax.ImportDe
 	module := strings.TrimPrefix(imp.Path, "rust:")
 	crate, _, _ := strings.Cut(module, "/")
 	if internalRustCrate(crate) {
-		return fmt.Errorf("%s es interno del compilador", crate)
+		return fmt.Errorf("%s is internal to the compiler", crate)
 	}
 	pkg := c.packages[crate]
 	if _, ok := cfg.Rust[pkg]; !ok || pkg == "" {
-		return fmt.Errorf("módulo desconocido %q: declara el crate en rust de zerulean.comp", imp.Path)
+		return fmt.Errorf("unknown module %q: declare the crate under rust in zerulean.comp", imp.Path)
 	}
 	if imp.Extend {
-		return fmt.Errorf("el adaptador Rust admite importaciones de tipos y funciones")
+		return fmt.Errorf("Rust adapter supports imports of types and functions")
 	}
 	dep := c.deps[pkg]
 	dep.imported = true
@@ -142,7 +142,7 @@ func (c *crateImports) resolve(read rustdocReader, runtime string) (files []*syn
 			}
 			for _, fn := range f.Funcs {
 				if _, inline := fn.Bridge.(*contract.Call); !inline && runtime == "std" && fn.Bridge.Waits() {
-					return fmt.Errorf("%s necesita runtime.use tokio", fn.Name)
+					return fmt.Errorf("%s needs runtime.use tokio", fn.Name)
 				}
 			}
 			target := modules[req.module]
@@ -187,7 +187,7 @@ func rustRuntimeDiagnostics(program *ir.Program, runtime string) []syntax.Error 
 			call, ok := node.(*ir.Call)
 			if ok && call.Func != nil {
 				if spec, ok := call.Func.Bridge.(*contract.Call); ok && spec.Async {
-					diagnostics = append(diagnostics, syntax.Error{File: call.File, Pos: syntax.Pos{Line: call.Site.Line, Col: call.Site.Col}, Msg: spec.Path + " necesita runtime.use tokio"})
+					diagnostics = append(diagnostics, syntax.Error{File: call.File, Pos: syntax.Pos{Line: call.Site.Line, Col: call.Site.Col}, Msg: spec.Path + " needs runtime.use tokio"})
 				}
 			}
 			return true
@@ -224,7 +224,7 @@ func cachedRustdoc(entry, manifest string) rustdocReader {
 				return data, nil
 			}
 		}
-		return nil, fmt.Errorf("falta la API de %s para el editor: ejecuta zer check desde el proyecto", pkg)
+		return nil, fmt.Errorf("API for %s is missing for the editor: run zer check from the project", pkg)
 	}
 }
 
@@ -253,7 +253,7 @@ func (d *cargoDocs) prepare() error {
 	}
 	vendor := VendorDirectory()
 	if vendor == "" && runner.Kind == "lima" {
-		return fmt.Errorf("faltan los crates vendorizados: ejecuta tools/lima/vendor-deps.sh")
+		return fmt.Errorf("vendored crates are missing: run tools/lima/vendor-deps.sh")
 	}
 	abs, err := filepath.Abs(d.entry)
 	if err != nil {
@@ -338,20 +338,20 @@ func (d *cargoDocs) read(pkg string) ([]byte, error) {
 		return nil, err
 	}
 	if format != adapter.FormatVersion {
-		reason := fmt.Sprintf("%s genera rustdoc JSON en formato %d; zer necesita el formato %d para leer crates", generator.version, format, adapter.FormatVersion)
+		reason := fmt.Sprintf("%s generates rustdoc JSON in format %d; zer needs format %d to read crates", generator.version, format, adapter.FormatVersion)
 		if generator.pinned {
 			return nil, errors.New(reason)
 		}
 		fallback, err := d.generator(true)
 		if err != nil {
-			return nil, fmt.Errorf("%s. Ejecuta: %s", reason, installRustdocToolchain())
+			return nil, fmt.Errorf("%s. Run: %s", reason, installRustdocToolchain())
 		}
 		data, format, err = fallback.read(pkg)
 		if err != nil {
-			return nil, fmt.Errorf("%s. Falló la generación de la API de %s con Rust %s: %w", reason, pkg, adapter.FormatToolchain, err)
+			return nil, fmt.Errorf("%s. Generating the API of %s with Rust %s failed: %w", reason, pkg, adapter.FormatToolchain, err)
 		}
 		if format != adapter.FormatVersion {
-			return nil, fmt.Errorf("%s. %s generó el formato %d", reason, fallback.version, format)
+			return nil, fmt.Errorf("%s. %s generated format %d", reason, fallback.version, format)
 		}
 		generator, d.current = fallback, fallback
 	}
@@ -388,17 +388,17 @@ func (d *cargoDocs) generator(pinned bool) (*rustdocGenerator, error) {
 			}
 			*tool.path = strings.TrimSpace(string(data))
 			if *tool.path == "" {
-				return nil, fmt.Errorf("rustup no encontró %s", tool.name)
+				return nil, fmt.Errorf("rustup did not find %s", tool.name)
 			}
 		}
 	}
 	rustc, err := g.cmd("rustc", nil, "-vV").Output()
 	if err != nil {
-		return nil, fmt.Errorf("no pude consultar la versión de rustc: %s", commandError(err))
+		return nil, fmt.Errorf("could not get the rustc version: %s", commandError(err))
 	}
 	rustdoc, err := g.cmd("rustdoc", nil, "--version").Output()
 	if err != nil {
-		return nil, fmt.Errorf("no pude consultar la versión de rustdoc: %s", commandError(err))
+		return nil, fmt.Errorf("could not get the rustdoc version: %s", commandError(err))
 	}
 	g.version, _, _ = strings.Cut(strings.TrimSpace(string(rustc)), "\n")
 	for line := range strings.SplitSeq(string(rustc), "\n") {
@@ -462,7 +462,7 @@ func (g *rustdocGenerator) read(pkg string) ([]byte, int, error) {
 		args = append(args, "--target-dir", target, "-p", id, "--lib", "--", "-Zunstable-options", "--output-format", "json")
 		cmd := g.cmd("cargo", []string{"RUSTC_BOOTSTRAP=1"}, args...)
 		if out, err := cmd.CombinedOutput(); err != nil {
-			return nil, 0, fmt.Errorf("rustdoc de %s: %w\n%s", pkg, err, out)
+			return nil, 0, fmt.Errorf("rustdoc for %s: %w\n%s", pkg, err, out)
 		}
 		data, err = d.runner.ReadFile(filepath.Join(target, "doc", strings.ReplaceAll(pkg, "-", "_")+".json"))
 	} else {
@@ -476,7 +476,7 @@ func (g *rustdocGenerator) read(pkg string) ([]byte, int, error) {
 		Format int `json:"format_version"`
 	}
 	if err := json.Unmarshal(data, &header); err != nil {
-		return nil, 0, fmt.Errorf("rustdoc JSON inválido para %s: %w", pkg, err)
+		return nil, 0, fmt.Errorf("invalid rustdoc JSON for %s: %w", pkg, err)
 	}
 	return data, header.Format, nil
 }
@@ -486,11 +486,11 @@ func (g *rustdocGenerator) toolchainDoc(pkg string) ([]byte, error) {
 	switch pkg {
 	case "core", "std", "alloc", "proc_macro", "test":
 	default:
-		return nil, fmt.Errorf("falta la API externa de %s: declara el crate en zerulean.comp", pkg)
+		return nil, fmt.Errorf("external API of %s is missing: declare the crate in zerulean.comp", pkg)
 	}
 	out, err := g.cmd("rustc", nil, "--print", "sysroot").Output()
 	if err != nil {
-		return nil, fmt.Errorf("no pude leer el sysroot de Rust: %s", commandError(err))
+		return nil, fmt.Errorf("could not read the Rust sysroot: %s", commandError(err))
 	}
 	sysroot := strings.TrimSpace(string(out))
 	doc := filepath.Join(sysroot, "share", "doc", "rust", "json", pkg+".json")
@@ -498,7 +498,7 @@ func (g *rustdocGenerator) toolchainDoc(pkg string) ([]byte, error) {
 		return data, nil
 	}
 	if pkg != "core" {
-		return nil, fmt.Errorf("falta la API de %s en %s: instala la documentación JSON del toolchain (rustup component add rust-docs-json, si está disponible)", pkg, doc)
+		return nil, fmt.Errorf("API of %s is missing from %s: install the toolchain's JSON documentation (rustup component add rust-docs-json, if available)", pkg, doc)
 	}
 	if d.runner.Kind == "lima" && g.revision != "" {
 		// La VM puede tener la API que creó tools/lima/vendor-deps.sh.
@@ -515,7 +515,7 @@ func (g *rustdocGenerator) coreDoc(sysroot string) ([]byte, error) {
 	d := g.docs
 	cache, err := os.UserCacheDir()
 	if err != nil {
-		return nil, fmt.Errorf("no pude ubicar la caché de rustdoc: %w", err)
+		return nil, fmt.Errorf("could not locate the rustdoc cache: %w", err)
 	}
 	key := rustdocKey(sysroot, g.key)
 	dir := filepath.Join(cache, "zerulean", "rustdoc", key)
@@ -530,7 +530,7 @@ func (g *rustdocGenerator) coreDoc(sysroot string) ([]byte, error) {
 			if g.pinned {
 				install = installRustdocToolchain()
 			}
-			return nil, fmt.Errorf("falta rust-src para generar la API de core: ejecuta %s", install)
+			return nil, fmt.Errorf("rust-src is needed to generate the core API: run %s", install)
 		}
 		return nil, err
 	}
@@ -548,12 +548,12 @@ func (g *rustdocGenerator) coreDoc(sysroot string) ([]byte, error) {
 	cmd := g.cmd("rustdoc", []string{"RUSTC_BOOTSTRAP=1"}, "--edition=2024", "--crate-name", "core",
 		"--crate-type", "lib", "-Zunstable-options", "--output-format", "json", "-o", stage, src)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return nil, fmt.Errorf("no pude generar la API de core con rustdoc: %v\n%s", err, out)
+		return nil, fmt.Errorf("could not generate the core API with rustdoc: %v\n%s", err, out)
 	}
 	generated := filepath.Join(stage, "core.json")
 	data, err := d.runner.ReadFile(generated)
 	if err != nil {
-		return nil, fmt.Errorf("no pude leer la API generada de core: %w", err)
+		return nil, fmt.Errorf("could not read the generated core API: %w", err)
 	}
 	return data, writeIfChanged(dest, string(data))
 }

@@ -1,5 +1,5 @@
-import { Hidden } from "./options" // ERROR: es loc y no se puede importar
+import { Hidden } from "./options" // ERROR: Hidden is loc and cannot be imported
 import { Visible as Settings } from "./options"
 main() {
-  Settings := 1 // ERROR: con as
+  Settings := 1 // ERROR: rename it with as
 }

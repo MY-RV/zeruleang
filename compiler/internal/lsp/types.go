@@ -4,9 +4,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/check"
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/check"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (x *index) declType(fi *fileIndex, pos syntax.Pos, name string) *symbol {

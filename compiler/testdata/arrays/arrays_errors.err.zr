@@ -1,30 +1,30 @@
 view(xs: i32[]) {
-  xs.push(1) // ERROR: préstamo
-  xs[0] = 2 // ERROR: préstamo
+  xs.push(1) // ERROR: use &T[] or *T[] (read borrow)
+  xs[0] = 2 // ERROR: use &T[] or *T[] (read borrow)
   for v in xs {
-    v = 3 // ERROR: fija
+    v = 3 // ERROR: v is fixed (!) and cannot be reassigned
   }
 }
 main() {
-  empty := [] // ERROR: necesita un tipo
-  mixed := [1, true] // ERROR: esperaba i32, llegó bool
-  tiny: u8[] = [256] // ERROR: no cabe en u8
+  empty := [] // ERROR: [] needs a type; write xs: T[] = []
+  mixed := [1, true] // ERROR: expected i32, got bool
+  tiny: u8[] = [256] // ERROR: 256 does not fit in u8 (range 0 to 255)
   xs := [1, 2]
-  xs[true] = 0 // ERROR: entero
-  xs[0.5] = 0 // ERROR: entero
-  xs[0] = "x" // ERROR: esperaba i32, llegó text
-  xs.push("x") // ERROR: esperaba i32, llegó text
-  xs.push("wrong") // ERROR: argumento
-  xs.push(1, "wrong") // ERROR: argumento
+  xs[true] = 0 // ERROR: index must be an integer, got bool
+  xs[0.5] = 0 // ERROR: index must be an integer, got f64
+  xs[0] = "x" // ERROR: expected i32, got text
+  xs.push("x") // ERROR: argument to push: expected i32, got text
+  xs.push("wrong") // ERROR: argument to push: expected i32, got text
+  xs.push(1, "wrong") // ERROR: argument to push: expected i32, got text
   fixed! := [1]
-  fixed = [2] // ERROR: fija
-  for v in 3 { } // ERROR: array
-  xs += [3] // ERROR: no aplica
-  bad := 1[0] // ERROR: array
-  xs.len // ERROR: usa .len()
+  fixed = [2] // ERROR: fixed is fixed (!) and cannot be reassigned
+  for v in 3 { } // ERROR: for … in needs an array, Iterator<T>, or [iterator], got i32
+  xs += [3] // ERROR: += does not apply to i32[]
+  bad := 1[0] // ERROR: only arrays can be indexed, got i32
+  xs.len // ERROR: use .len()
 }
 
 negativeIndex() {
   xs := [1]
-  stdo.line(xs[-1])  // ERROR: un índice no puede ser negativo
+  stdo.line(xs[-1])  // ERROR: index cannot be negative (-1)
 }

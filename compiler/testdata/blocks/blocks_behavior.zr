@@ -11,15 +11,15 @@ main() {
  stdo.line(withDefer)
  partial, partialErr := checked({ depth: 1 }): i8? double(100i8) rescue { return nil }
  if partialErr == nil { stdo.line("{partial} {partialErr}") }
- quietValue, quietErr := checked quiet() // WARNING: checked sin cuentas locales
+ quietValue, quietErr := checked quiet() // WARNING: checked has no local arithmetic
  if quietErr == nil { stdo.line(quietValue) }
  n,e := checked({ depth: 1 }) double(100i8)
  stdo.line("{n} {e}")
- { a,b := checked { return double(100i8) }; stdo.line(a); stdo.line(b) } rescue { stdo.line("expression escaped") } // WARNING: checked sin cuentas locales
+ { a,b := checked { return double(100i8) }; stdo.line(a); stdo.line(b) } rescue { stdo.line("expression escaped") } // WARNING: checked has no local arithmetic
  { a,b := checked({ depth: 1 }) indirect(100i8); stdo.line(a); stdo.line(b) } rescue { stdo.line("callee escaped") }
  rescued,re := checked({ depth: 1 }) double(100i8) rescue => 8i8
  stdo.line("{rescued} {re}")
- v,ve := checked: i32? one() // WARNING: checked sin cuentas locales
+ v,ve := checked: i32? one() // WARNING: checked has no local arithmetic
  if ve == nil { stdo.line("{v} {ve}") }
  t: Async<i32?> = async(): i32? one()
  tValue, _tErr := t.wait()
@@ -38,19 +38,19 @@ main() {
  }
  {
   stdo.line("before async")
-  defer async quietClose() // WARNING: tarea huérfana
+  defer async quietClose() // WARNING: orphaned task with no error handling
   closing := async close()
-  defer closing.wait() // WARNING: se ignora un Result
+  defer closing.wait() // WARNING: unused Result
  }
  nested := async defer close()
- nested.wait() // WARNING: se ignora un Result
+ nested.wait() // WARNING: unused Result
  a := async one()
  aValue, _aErr := a.wait()
  stdo.line(aValue)
  b := thread one()
  bValue, _bErr := b.wait()
  stdo.line(bValue)
- chain := thread for() checked { return# 8 } // WARNING: se ignora un Result
+ chain := thread for() checked { return# 8 } // WARNING: unused Result
  chainValue, _chainErr := chain.wait()
  stdo.line(chainValue)
 }

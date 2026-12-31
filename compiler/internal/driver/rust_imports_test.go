@@ -40,7 +40,7 @@ func TestRustAdapterGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 			if code != string(expected) {
-				t.Fatalf("el Rust generado difiere de %s", path)
+				t.Fatalf("generated Rust differs from %s", path)
 			}
 		})
 	}
@@ -52,11 +52,11 @@ func TestRustAdapterWebEmit(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Count(code, ".route(")+strings.Count(code, "::route(") != 2 {
-		t.Fatalf("se esperaban dos llamadas a route")
+		t.Fatalf("expected two calls to route")
 	}
 	for _, want := range []string{"#![forbid(unsafe_code)]", "::axum::Router::new(", "::axum::routing::get(", "::tokio::net::TcpListener::bind(", "::axum::serve(", "fn first(", "fn second(", ".enable_all()"} {
 		if !strings.Contains(code, want) {
-			t.Errorf("falta %q en el servidor generado", want)
+			t.Errorf("missing %q in the generated server", want)
 		}
 	}
 }
@@ -64,7 +64,7 @@ func TestRustAdapterWebEmit(t *testing.T) {
 func TestRustAdapterRuntimeAndImports(t *testing.T) {
 	entry := filepath.Join(rustFixtures, "tokio", "main.zr")
 	_, err := CompileWithOptions(entry, Options{readRustdoc: fixtureDoc, Runtime: "std"})
-	if err == nil || !strings.Contains(err.Error(), "necesita runtime.use tokio") {
+	if err == nil || !strings.Contains(err.Error(), "needs runtime.use tokio") {
 		t.Fatalf("runtime std: %v", err)
 	}
 
@@ -74,7 +74,7 @@ func TestRustAdapterRuntimeAndImports(t *testing.T) {
 import { yield_now as dos } from "rust:tokio/task"
 main(){ uno(); dos() }`, Options{readRustdoc: read})
 	if err != nil || calls != 1 || strings.Count(code, "async fn yield_now(") != 1 {
-		t.Fatalf("import repetido: lecturas %d, error %v, código %s", calls, err, code)
+		t.Fatalf("duplicate import: %d reads, error %v, code %s", calls, err, code)
 	}
 
 	cfg, err := readConfig(filepath.Join(rustFixtures, "axum", "main.zr"))
@@ -84,7 +84,7 @@ main(){ uno(); dos() }`, Options{readRustdoc: read})
 	manifest := cfg.manifest("main", manifestNeeds{tokio: true})
 	for _, part := range []string{`"axum" = "0.8"`, `"tokio" = { version = "1", features = ["net", "rt-multi-thread"] }`} {
 		if !strings.Contains(manifest, part) {
-			t.Errorf("falta %s en %s", part, manifest)
+			t.Errorf("missing %s in %s", part, manifest)
 		}
 	}
 }
@@ -105,7 +105,7 @@ func TestRustAdapterRunCrates(t *testing.T) {
 			defer cancel()
 			out, err := runner.ExecCmd(ctx, nil, binary).Output()
 			if err != nil || string(out) != tc.want {
-				t.Fatalf("salida %q, error %v", out, err)
+				t.Fatalf("output %q, error %v", out, err)
 			}
 		})
 	}
@@ -138,11 +138,11 @@ func TestRustAdapterPackageScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(cfg.manifest("main", manifestNeeds{}), `"strsim" = "0.11"`) {
-		t.Fatal("falta el crate del paquete local en Cargo.toml")
+		t.Fatal("local package crate is missing from Cargo.toml")
 	}
 	_, err = CompileSourceWithOptions(path, "import { jaro } from \"rust:strsim\"\n"+src, Options{readRustdoc: fixtureDoc})
-	if err == nil || !strings.Contains(err.Error(), "declara el crate") {
-		t.Fatalf("import sin declaración local: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "declare the crate") {
+		t.Fatalf("import without a local declaration: %v", err)
 	}
 }
 
@@ -158,7 +158,7 @@ func invalidHandler(t *testing.T) (string, int) {
 	code := string(src)
 	pos := strings.Index(code, "get(12345)")
 	if pos < 0 {
-		t.Fatal("falta la llamada inválida")
+		t.Fatal("missing invalid call")
 	}
 	return entry, 1 + strings.Count(code[:pos], "\n")
 }
@@ -171,8 +171,8 @@ func checkHandlerError(t *testing.T, err error, entry string, line int) {
 	}
 	column := 1 + strings.Index(strings.Split(string(src), "\n")[line-1], "get(12345)")
 	var d *Diagnostics
-	if !errors.As(err, &d) || !strings.Contains(d.Text, fmt.Sprintf("%s:%d:%d:", entry, line, column)) || !strings.Contains(d.Text, "axum::routing::get no acepta esta función") {
-		t.Fatalf("diagnóstico sin ubicación o función correctas: %v", err)
+	if !errors.As(err, &d) || !strings.Contains(d.Text, fmt.Sprintf("%s:%d:%d:", entry, line, column)) || !strings.Contains(d.Text, "axum::routing::get does not accept this function") {
+		t.Fatalf("diagnostic has the wrong location or function: %v", err)
 	}
 }
 
@@ -189,7 +189,7 @@ func TestRustAdapterCallSite(t *testing.T) {
 	}
 	pos := strings.Index(art.Code, "12345")
 	if pos < 0 {
-		t.Fatal("falta el argumento inválido")
+		t.Fatal("missing invalid argument")
 	}
 	msg := rustMessage{
 		Level: "error", Code: &struct{ Code string }{"E0277"},
@@ -202,7 +202,7 @@ func TestRustAdapterCallSite(t *testing.T) {
 	}
 	diagnostic := rustBuildError(record, "", art, errors.New("cargo"))
 	checkHandlerError(t, diagnostic, entry, line)
-	if !strings.Contains(diagnostic.Error(), "el argumento no cumple `i32: Handler<_, _>`") {
+	if !strings.Contains(diagnostic.Error(), "argument does not satisfy `i32: Handler<_, _>`") {
 		t.Fatal(diagnostic)
 	}
 }

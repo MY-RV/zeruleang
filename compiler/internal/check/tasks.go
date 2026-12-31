@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
@@ -11,7 +11,7 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	}
 	if s.Options != nil {
 		for _, field := range c.optionFields(s.Options) {
-			c.errf(field.Pos, "opción desconocida %s; quita la opción", field.Name)
+			c.errf(field.Pos, "unknown option %s; remove it", field.Name)
 		}
 	}
 	elem := ir.Invalid
@@ -71,7 +71,7 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 			} else if s.Fiber {
 				word = "fiber"
 			}
-			c.warnf(s.Pos, "bloque innecesario: escribe %s f(…)", word)
+			c.warnf(s.Pos, "unnecessary block; write %s f(…)", word)
 		}
 	}
 	inner, visible := c.taskChecker()
@@ -83,7 +83,7 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	inner.blockingThread = s.Thread
 	body := inner.block(bodySyntax)
 	inner.closeReturn(ctx)
-	inner.finishValue(ctx, body, elem, s.Pos, "la tarea puede terminar sin valor", true)
+	inner.finishValue(ctx, body, elem, s.Pos, "task can finish without a value", true)
 	out := &ir.Task{T: ir.AsyncOf(ctx.want), Thread: s.Thread, Fiber: s.Fiber, Body: body, Label: ctx.label}
 	if s.Call != nil && !c.isOutputCall(s.Call) && len(ctx.returns) > 0 {
 		switch call := ctx.returns[0].Value.(type) {
@@ -128,7 +128,7 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 		}
 		ref := &ir.VarRef{Var: v}
 		if !s.Fiber {
-			c.checkTaskType(v.Type, v.Name, "trasladar", s.Pos)
+			c.checkTaskType(v.Type, v.Name, "move", s.Pos)
 		}
 		out.CaptureValues[v] = c.ownCapture(ref, transferPurpose{kind: moveTaskCapture}, s.Pos)
 		c.st.receipts(ref)
@@ -143,7 +143,7 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 		}
 	}
 	if !s.Fiber {
-		c.checkTaskType(ctx.want, ctx.want.String(), "devolver", s.Pos)
+		c.checkTaskType(ctx.want, ctx.want.String(), "return", s.Pos)
 	}
 	return out
 }
@@ -168,11 +168,11 @@ const (
 func (c *checker) checkTaskClone(t ir.Type, pos syntax.Pos) bool {
 	c.syncClone(t, pos)
 	if ir.ContainsCloned(t, func(member ir.Type) bool { return member.Kind() == ir.KExclusive }) {
-		c.errf(pos, "no se puede clonar %s: contiene un préstamo exclusivo", t)
+		c.errf(pos, "cannot clone %s: it contains an exclusive borrow", t)
 		return false
 	}
 	if ir.ContainsCloned(t, ir.IsAtomic) {
-		c.errf(pos, "un atómico no se clona; mueve el valor o lee el contenido con get()")
+		c.errf(pos, "an atomic value cannot be cloned; move it or read its contents with get()")
 		return false
 	}
 	if ir.ContainsCloned(t, func(member ir.Type) bool {
@@ -181,7 +181,7 @@ func (c *checker) checkTaskClone(t ir.Type, pos syntax.Pos) bool {
 		}
 		return member.Kind() == ir.KAsync
 	}) {
-		c.errf(pos, "una tarea no se clona: para compartirla escribe iref t")
+		c.errf(pos, "a task cannot be cloned; write iref t to share it")
 		return false
 	}
 	return true
@@ -209,13 +209,13 @@ func (c *checker) checkParameterUses(fn *ir.Func, pos syntax.Pos) {
 
 func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr) ir.Expr {
 	if family, _ := lookupBuiltinMethod(recv.Type(), sel.Name); family != builtinAsync {
-		c.errf(sel.Pos, "Async no tiene el método %s; usa wait()", sel.Name)
+		c.errf(sel.Pos, "Async has no method %s; use wait()", sel.Name)
 		return bad
 	}
 	elem := recv.Type().(*ir.Async).Elem
 	var opts ir.WaitOptions
 	if len(call.Args) > 1 {
-		c.errf(call.Pos, "wait() no recibe argumentos posicionales; usa { timeout } o { cancel }")
+		c.errf(call.Pos, "wait() takes no positional arguments; use { timeout } or { cancel }")
 		return bad
 	}
 	if len(call.Args) == 1 {
@@ -236,7 +236,7 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 	c.observeTaskArgument(recv, call.Pos, !opts.Interruptible())
 	if !opts.Interruptible() && !repeat {
 		if v := root(recv); v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
-			c.errf(call.Pos, "wait() necesita el Async por valor; usa un parámetro *Async<T>")
+			c.errf(call.Pos, "wait() takes the Async by value; use a *Async<T> parameter")
 		}
 		if view == nil && c.deferViews[root(recv)] {
 			view = &ir.BorrowResult{}
@@ -264,11 +264,11 @@ func (c *checker) optionFields(value syntax.Expr) []syntax.FieldValue {
 func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.Type) ir.Expr {
 	method := builtinTaskCombiners[sel.Name]
 	if method.result == nil {
-		c.errf(sel.Pos, "Async no tiene la función %s; usa all, race, any o allSettled", sel.Name)
+		c.errf(sel.Pos, "Async has no function %s; use all, race, any, or allSettled", sel.Name)
 		return bad
 	}
 	if len(call.Args) != 1 {
-		c.errf(call.Pos, "Async:%s recibe un solo argumento de tipo Async<T>[]; pon las opciones en .wait({ … }) sobre la tarea resultante", sel.Name)
+		c.errf(call.Pos, "Async:%s takes one argument of type Async<T>[]; pass options to .wait({ … }) on the resulting task", sel.Name)
 		return bad
 	}
 	hint := ir.Invalid
@@ -279,13 +279,13 @@ func (c *checker) taskCombine(call *syntax.Call, sel *syntax.Selector, want ir.T
 	arr, ok := x.Type().(*ir.Array)
 	if !ok {
 		if x.Type() != ir.Invalid {
-			c.errf(call.Pos, "Async:%s necesita Async<T>[]", sel.Name)
+			c.errf(call.Pos, "Async:%s needs Async<T>[]", sel.Name)
 		}
 		return bad
 	}
 	a, ok := arr.Elem.(*ir.Async)
 	if !ok {
-		c.errf(call.Pos, "Async:%s necesita Async<T>[]", sel.Name)
+		c.errf(call.Pos, "Async:%s needs Async<T>[]", sel.Name)
 		return bad
 	}
 	c.observeTaskArgument(x, call.Pos, true)
@@ -621,7 +621,7 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		if !c.unhandledTask(expr, map[*ir.Func]bool{}) {
 			return
 		}
-		c.warnf(pos, "tarea huérfana sin manejo de error; agrega rescue(e) { } o llama .wait()")
+		c.warnf(pos, "orphaned task with no error handling; add rescue(e) { } or call .wait()")
 	}
 	for task := range launched {
 		if !handled[task] {

@@ -1,35 +1,35 @@
 package lsp
 
-import "github.com/my-rv/zeruleang/internal/syntax"
+import "github.com/my-rv/zeruleang/compiler/internal/syntax"
 
 func (x *index) cancelBuiltin() *symbol {
 	token := &symbol{
 		name: "CancelToken", signature: "CancelToken",
-		docs:   "Manija de cancelación de `zr:sync`. Cada `clone` comparte el mismo estado.",
+		docs:   "Cancellation handle from `zr:sync`. Each `clone` shares the same state.",
 		fields: map[string]*symbol{},
 	}
 	token.fields["new"] = &symbol{
 		name: "new", signature: "CancelToken:new(): CancelToken", ret: token,
-		docs: "Crea un token sin cancelar.",
+		docs: "Creates an uncancelled token.",
 	}
 	putMethod(x.native, token, "child", &symbol{
 		name: "child", signature: "child(): CancelToken", ret: token,
-		docs: "El hijo recibe la cancelación del padre. Cancelar al hijo deja intacto al padre.",
+		docs: "Cancelling the parent cancels the child. Cancelling the child leaves the parent unchanged.",
 	})
 	putMethod(x.native, token, "cancel", &symbol{
 		name: "cancel", signature: "cancel()",
-		docs: "Avisa a quienes esperan con este token o sus descendientes. Repetir el aviso no tiene efecto.",
+		docs: "Notifies waiters using this token or its descendants. Repeated notifications have no effect.",
 	})
 	putMethod(x.native, token, "cancelled", &symbol{
 		name: "cancelled", signature: "cancelled(): bool", ret: x.primitives["bool"],
-		docs: "Indica si el token ya se canceló.",
+		docs: "Reports whether the token has been cancelled.",
 	})
 	return token
 }
 
 const waitOptions = "{ timeout: Time, cancel: CancelToken }?"
 
-const waitDocs = "Acepta timeout, cancel o ambos. Si la espera se interrumpe, la tarea sigue y se puede volver a esperar."
+const waitDocs = "Accepts timeout, cancel, or both. If the wait is interrupted, the task continues and can be waited on again."
 
 func waitOptionUses(fi *fileIndex, call *syntax.Call, fn *symbol) {
 	if fn == nil || !fn.waitOptions || len(call.Args) == 0 {
@@ -43,7 +43,7 @@ func waitOptionUses(fi *fileIndex, call *syntax.Call, fn *symbol) {
 		if field.Name == "cancel" {
 			fi.recordName(field.Pos, field.Name, &symbol{
 				name: "cancel", signature: "cancel: CancelToken",
-				docs: "Presta el token mientras espera. Si el resultado o la condición ya están listos, tienen prioridad.",
+				docs: "Borrows the token while waiting. A ready result or condition takes priority.",
 			})
 		}
 	}

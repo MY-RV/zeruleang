@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 const asmModule = "zr:asm"
@@ -82,13 +82,13 @@ func (c *checker) asmCall(call *syntax.Call, sel *syntax.Selector, explicit []*s
 	}
 	_, applied := unparen(sel.X).(*syntax.TypeApply)
 	if applied || len(explicit) > 0 && sel.Name != "exec" {
-		c.errf(sel.Pos, "Asm:%s no recibe argumentos de tipo", sel.Name)
+		c.errf(sel.Pos, "Asm:%s takes no type arguments", sel.Name)
 		return bad
 	}
 	switch sel.Name {
 	case "arch":
 		if len(call.Args) != 0 {
-			c.errf(call.Pos, "Asm:arch() no recibe argumentos")
+			c.errf(call.Pos, "Asm:arch() takes no arguments")
 			return bad
 		}
 		c.useAsmEnum(c.asm.arch)
@@ -102,25 +102,25 @@ func (c *checker) asmCall(call *syntax.Call, sel *syntax.Selector, explicit []*s
 }
 
 func (c *checker) asmExec(call *syntax.Call, explicit []*syntax.TypeExpr) ir.Expr {
-	c.requireUnsafe(ir.UnsafeUnstructured, call.Pos, "Asm:exec() solo se llama")
+	c.requireUnsafe(ir.UnsafeUnstructured, call.Pos, "Asm:exec() can only be called")
 	if len(call.Args) < 1 || len(call.Args) > 2 {
-		c.errf(call.Pos, "Asm:exec pide un texto y puede recibir opciones { clobbers: […] }")
+		c.errf(call.Pos, "Asm:exec takes text and optionally { clobbers: […] }")
 		return bad
 	}
 	lit, ok := unparen(call.Args[0]).(*syntax.StringLit)
 	if !ok {
-		c.errf(call.Args[0].ExprPos(), "Asm:exec necesita un literal de texto")
+		c.errf(call.Args[0].ExprPos(), "Asm:exec needs a text literal")
 		return bad
 	}
 	if len(explicit) > 1 {
-		c.errf(call.Pos, "Asm:exec admite un solo tipo de resultado: usa Asm:exec<T>(…)")
+		c.errf(call.Pos, "Asm:exec takes one result type; use Asm:exec<T>(…)")
 		return bad
 	}
 	out := &ir.AsmExec{T: ir.Void}
 	if len(explicit) == 1 {
 		out.T = c.resolveType(explicit[0])
 		if out.T != ir.Invalid && !asmType(out.T) {
-			c.errf(call.Pos, "el resultado de Asm:exec tiene tipo %s; usa un entero de hasta 64 bits, f32, f64 o @T", out.T)
+			c.errf(call.Pos, "Asm:exec result has type %s; use an integer up to 64 bits, f32, f64, or @T", out.T)
 		}
 	}
 	var template strings.Builder
@@ -133,7 +133,7 @@ func (c *checker) asmExec(call *syntax.Call, explicit []*syntax.TypeExpr) ir.Exp
 		}
 		id, ok := unparen(part.Expr).(*syntax.Ident)
 		if !ok {
-			c.errf(part.Expr.ExprPos(), "un operando de Asm:exec debe ser el nombre de una variable")
+			c.errf(part.Expr.ExprPos(), "Asm:exec operand must name a variable")
 			continue
 		}
 		if id.Name == "out" {
@@ -144,12 +144,12 @@ func (c *checker) asmExec(call *syntax.Call, explicit []*syntax.TypeExpr) ir.Exp
 		index, seen := operands[id.Name]
 		if !seen {
 			if c.lookup(id.Name) == nil && (c.constants[id.Name] != nil || c.funcs[id.Name] != nil) {
-				c.errf(id.Pos, "un operando de Asm:exec debe ser el nombre de una variable")
+				c.errf(id.Pos, "Asm:exec operand must name a variable")
 				continue
 			}
 			x := c.expr(id, ir.Invalid)
 			if x.Type() != ir.Invalid && !asmType(x.Type()) {
-				c.errf(id.Pos, "el operando %s de Asm:exec tiene tipo %s; usa un entero de hasta 64 bits, f32, f64 o @T", id.Name, x.Type())
+				c.errf(id.Pos, "Asm:exec operand %s has type %s; use an integer up to 64 bits, f32, f64, or @T", id.Name, x.Type())
 			}
 			index = len(out.Inputs)
 			operands[id.Name] = index
@@ -158,10 +158,10 @@ func (c *checker) asmExec(call *syntax.Call, explicit []*syntax.TypeExpr) ir.Exp
 		fmt.Fprintf(&template, "{zr_in_%d}", index)
 	}
 	if hasOut && len(explicit) == 0 {
-		c.errf(lit.Pos, "{out} en Asm:exec necesita un tipo de resultado <T>")
+		c.errf(lit.Pos, "{out} in Asm:exec needs a result type <T>")
 	}
 	if !hasOut && len(explicit) != 0 {
-		c.errf(lit.Pos, "Asm:exec<T> necesita {out} en el texto")
+		c.errf(lit.Pos, "Asm:exec<T> needs {out} in the text")
 	}
 	out.Template = template.String()
 	if len(call.Args) == 2 {
@@ -190,30 +190,30 @@ func plainAsmText(e syntax.Expr) (string, bool) {
 func (c *checker) asmClobbers(options syntax.Expr) []string {
 	space, ok := unparen(options).(*syntax.GroupLit)
 	if !ok {
-		c.errf(options.ExprPos(), "Asm:exec necesita opciones { clobbers: [\"x0\"] }")
+		c.errf(options.ExprPos(), "Asm:exec needs options { clobbers: [\"x0\"] }")
 		return nil
 	}
 	var registers []string
 	seen := false
 	for _, field := range space.Fields {
 		if field.Name != "clobbers" {
-			c.errf(field.Pos, "opción desconocida %s en Asm:exec; usa clobbers", field.Name)
+			c.errf(field.Pos, "unknown option %s in Asm:exec; use clobbers", field.Name)
 			continue
 		}
 		if seen {
-			c.errf(field.Pos, "opción clobbers repetida; déjala una vez")
+			c.errf(field.Pos, "duplicate clobbers option; specify it once")
 			continue
 		}
 		seen = true
 		array, ok := unparen(field.Value).(*syntax.ArrayLit)
 		if !ok {
-			c.errf(field.Pos, "clobbers necesita un arreglo literal de nombres de registros")
+			c.errf(field.Pos, "clobbers needs an array literal of register names")
 			continue
 		}
 		for _, item := range array.Elems {
 			name, ok := plainAsmText(item)
 			if !ok || name == "" {
-				c.errf(item.ExprPos(), "cada registro de clobbers necesita un literal de texto con su nombre")
+				c.errf(item.ExprPos(), "each clobbers entry must be a text literal naming a register")
 				continue
 			}
 			registers = append(registers, name)
@@ -224,18 +224,18 @@ func (c *checker) asmClobbers(options syntax.Expr) []string {
 
 func (c *checker) asmHas(call *syntax.Call) ir.Expr {
 	if len(call.Args) != 1 {
-		c.errf(call.Pos, "Asm:has pide el nombre de una característica")
+		c.errf(call.Pos, "Asm:has takes a feature name")
 		return bad
 	}
 	arg := call.Args[0]
 	feature, ok := plainAsmText(arg)
 	if !ok {
-		c.errf(arg.ExprPos(), "Asm:has necesita un literal de texto")
+		c.errf(arg.ExprPos(), "Asm:has needs a text literal")
 		return bad
 	}
 	out := &ir.AsmHas{Feature: feature, Aarch64: slices.Contains(aarch64Features, feature), X86: slices.Contains(x86Features, feature)}
 	if !out.Aarch64 && !out.X86 {
-		c.errf(arg.ExprPos(), "Asm:has no conoce la característica %q", feature)
+		c.errf(arg.ExprPos(), "Asm:has does not recognize feature %q", feature)
 	}
 	return out
 }

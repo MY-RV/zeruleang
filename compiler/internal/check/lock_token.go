@@ -3,8 +3,8 @@ package check
 import (
 	"slices"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func containsToken(t ir.Type) bool {
@@ -44,7 +44,7 @@ func (c *checker) bindToken(v *ir.Var, x ir.Expr, p syntax.Pos) {
 	origins := c.tokenOrigins(x)
 	for _, l := range origins {
 		if v.Global != nil || v.LockValue || c.outlivesToken(v, l.v) {
-			c.errf(p, "el token no se puede guardar fuera del lock que lo entregó")
+			c.errf(p, "token cannot be stored outside the lock that provided it")
 			return
 		}
 	}
@@ -84,7 +84,7 @@ func (c *checker) checkTokenArgs(args []ir.Expr, params []*ir.Var, p syntax.Pos)
 			continue
 		}
 		if i < len(params) && (params[i].Generic || params[i].Mode == "&") {
-			c.errf(p, "pasa el token con un parámetro @LockToken o @LockToken? de zr:sync")
+			c.errf(p, "pass the token through an @LockToken or @LockToken? parameter from zr:sync")
 			continue
 		}
 		c.checkToken(arg, c.tokenOrigins(arg), nil, p)
@@ -111,7 +111,7 @@ func (c *checker) checkToken(use ir.Expr, origins []loan, targets []*ir.LockTarg
 			t.Reentries[use] = true
 			for _, next := range targets {
 				if next.Write && !t.Write && next.SameDestination(t) {
-					c.errf(p, "el token no puede subir un permiso de lectura a escritura")
+					c.errf(p, "token cannot upgrade a read permit to a write permit")
 					return
 				}
 			}
@@ -120,7 +120,7 @@ func (c *checker) checkToken(use ir.Expr, origins []loan, targets []*ir.LockTarg
 				v, path = place(a.X)
 			}
 			if v != nil && c.tokenBorrowed(v, path) {
-				c.errf(p, "no se puede pasar el token mientras el dato del lock está prestado")
+				c.errf(p, "cannot pass the token while the locked data is borrowed")
 				return
 			}
 		}
@@ -167,8 +167,8 @@ func (c *checker) checkTokenTransfer(to transferPurpose, p syntax.Pos) {
 	case moveAssignment, moveConditional, moveGroup, moveDestructure, moveCallArgument, moveInvokeArgument, moveCoalesce:
 		return
 	case moveReturn, moveBlock:
-		c.errf(p, "no se puede devolver el token de lock")
+		c.errf(p, "cannot return the lock token")
 	default:
-		c.errf(p, "el token de lock no se puede guardar en %s", to.destination())
+		c.errf(p, "lock token cannot be stored in %s", to.destination())
 	}
 }

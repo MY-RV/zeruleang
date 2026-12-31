@@ -3,14 +3,14 @@ import { Ref } from "zr:sync"
 struct Value { n: i32 }
 make(): Value => Value { n: 1 }
 main() {
-  stdo.line(1 === 1) // ERROR: === compara direcciones; guarda el valor temporal en una variable
+  stdo.line(1 === 1) // ERROR: === compares addresses; store the temporary value in a variable
   items := [1, 2]
-  stdo.line(items === [1, 2]) // ERROR: guarda el valor temporal en una variable
+  stdo.line(items === [1, 2]) // ERROR: store the temporary value in a variable
   value := Value { n: 1 }
-  stdo.line(value.n === make().n) // ERROR: guarda el valor temporal en una variable
+  stdo.line(value.n === make().n) // ERROR: store the temporary value in a variable
   key := Ref:new(1)
-  stdo.line(key === 1) // ERROR: guarda el valor temporal en una variable
-  stdo.line(value === key) // ERROR: === necesita lugares del mismo tipo
+  stdo.line(key === 1) // ERROR: store the temporary value in a variable
+  stdo.line(value === key) // ERROR: === needs places of the same type
   other := Ref:new("one")
-  stdo.line(key === other) // ERROR: === necesita lugares del mismo tipo
+  stdo.line(key === other) // ERROR: === needs places of the same type
 }

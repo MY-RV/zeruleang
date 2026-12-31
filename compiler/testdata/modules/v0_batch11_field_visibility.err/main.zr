@@ -1,10 +1,10 @@
 import { Record } from "./model"
-Record.extension(): i32 => this.secret // ERROR: campo secret es prv
+Record.extension(): i32 => this.secret // ERROR: field secret is prv
 main() {
   r := Record:new()
-  stdo.line(r.secret) // ERROR: campo secret es prv
-  r.secret = 0 // ERROR: campo secret es prv
-  stdo.line(r.local) // ERROR: campo local es loc
+  stdo.line(r.secret) // ERROR: field secret is prv
+  r.secret = 0 // ERROR: field secret is prv
+  stdo.line(r.local) // ERROR: field local is loc
   stdo.line(r.project)
   stdo.line(r.visible)
 }

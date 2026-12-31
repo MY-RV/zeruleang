@@ -31,7 +31,7 @@ main() {
   m, e2 := dos.wait()
   if e2 != nil { raise e2 }
   stdo.line(n + m)
-  lock a.read { // WARNING: se ignora un Result
-    lock b.read { stdo.line(a.read.v + b.read.v) } // WARNING: se ignora un Result
+  lock a.read { // WARNING: unused Result
+    lock b.read { stdo.line(a.read.v + b.read.v) } // WARNING: unused Result
   }
 }

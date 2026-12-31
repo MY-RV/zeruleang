@@ -1,6 +1,6 @@
 package rust
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 // Ptr no implementa Clone. Como en vec![v; n], la última posición
 // recibe el propio relleno y solo las anteriores necesitan otra dirección.
@@ -23,7 +23,7 @@ func (e *emitter) copyFromValue(target *ir.Array, source ir.Expr) string {
 		return e.copyExpr(source)
 	}
 	value := e.fixedArrayRef(target, e.arraySlice(source))
-	const checkLen = ".unwrap_or_else(|_| panic!(\"copyFrom necesita dos arreglos del mismo largo\"))"
+	const checkLen = ".unwrap_or_else(|_| panic!(\"copyFrom needs two arrays of the same length\"))"
 	if needsPointerClone(target) {
 		return e.clonePlace(value+checkLen, target)
 	}

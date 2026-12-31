@@ -19,6 +19,6 @@ main() {
   stdo.line(q.ver())
 
   compartida := Ref:new(q)
-  lock(compartida.write:{v}) { v.orden("f").orden("g") } // WARNING: se ignora un Result
-  lock(compartida.read:{v}) { stdo.line(v.ver()) } // WARNING: se ignora un Result
+  lock(compartida.write:{v}) { v.orden("f").orden("g") } // WARNING: unused Result
+  lock(compartida.read:{v}) { stdo.line(v.ver()) } // WARNING: unused Result
 }

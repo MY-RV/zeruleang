@@ -3,7 +3,7 @@ package rust
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // plan reúne las decisiones del programa completo. La emisión solo lo consulta.

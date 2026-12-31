@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/adapter"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/adapter"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 type bridge struct {
@@ -31,7 +31,7 @@ type signature struct {
 
 func (l *Library) bind(name, path string, f *function, o *owner, impl *generics) (*syntax.FuncDecl, error) {
 	if f.Header.Unsafe || f.Sig.Variadic {
-		return nil, fmt.Errorf("la función debe ser segura y sin argumentos variádicos")
+		return nil, fmt.Errorf("function must be safe and nonvariadic")
 	}
 	sig := signature{l, path, o, f.Generics, impl}
 	fn := &syntax.FuncDecl{Name: name, Vis: "pub"}
@@ -53,7 +53,7 @@ func (l *Library) bind(name, path string, f *function, o *owner, impl *generics)
 					fn.ReceiverMark = "&"
 				}
 			default:
-				return nil, fmt.Errorf("tipo de receptor no soportado")
+				return nil, fmt.Errorf("unsupported receiver type")
 			}
 			inputs = inputs[1:]
 		}
@@ -65,11 +65,11 @@ func (l *Library) bind(name, path string, f *function, o *owner, impl *generics)
 	generics := map[string]string{}
 	for i, input := range inputs {
 		if len(input) != 2 {
-			return nil, fmt.Errorf("parámetro inválido en rustdoc")
+			return nil, fmt.Errorf("invalid parameter in rustdoc")
 		}
 		s, err := sig.shape(input[1], true, 0)
 		if err != nil {
-			return nil, fmt.Errorf("parámetro %d: %w", i+1, err)
+			return nil, fmt.Errorf("parameter %d: %w", i+1, err)
 		}
 		n := fmt.Sprintf("arg%d", i)
 		param := adapter.Input{Generic: s.generic != ""}
@@ -102,7 +102,7 @@ func (l *Library) bind(name, path string, f *function, o *owner, impl *generics)
 	}
 	ret, err := sig.shape(output, false, 0)
 	if err != nil {
-		return nil, fmt.Errorf("retorno: %w", err)
+		return nil, fmt.Errorf("return type: %w", err)
 	}
 	fn.Ret = ret.typ
 	call.ReturnInput = generics[ret.generic]

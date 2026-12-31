@@ -1,6 +1,6 @@
 package rust
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 // El Buffer debe devolver su reserva a su propia memoria. Se vacía desde
 // el final para mover en tiempo lineal y se restaura el orden antes de usarlo.
@@ -19,7 +19,7 @@ func (e *emitter) moveArrayValues(x ir.Expr) string {
 func (e *emitter) fixedArrayCast(x *ir.ArrayCall, c ctx) string {
 	target := x.T.(*ir.Result).Elem.(*ir.Array)
 	source := e.temp()
-	message := "format!(\"largo de arreglo incorrecto: se esperaba {}, llegó {}\", " + e.rustType(target.Len, false) + ", " + source + ".len())"
+	message := "format!(\"incorrect array length: expected {}, got {}\", " + e.rustType(target.Len, false) + ", " + source + ".len())"
 	result := e.rustType(target, false)
 	if !ir.CollectionCopies(target.Elem) {
 		code := "<" + result + " as ::std::convert::TryFrom<::std::vec::Vec<_>>>::try_from(" +

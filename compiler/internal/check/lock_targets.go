@@ -1,15 +1,15 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) lockTarget(target syntax.Expr) *ir.LockTarget {
 	pos := target.ExprPos()
 	if id, ok := unparen(target).(*syntax.Ident); ok {
 		if vi := c.lookup(id.Name); vi != nil && vi.v.Global != nil && vi.v.Type.Kind() != ir.KPointer {
-			c.errf(pos, "lock necesita una dirección; usa lock @%s", id.Name)
+			c.errf(pos, "lock needs an address; use lock @%s", id.Name)
 			return nil
 		}
 	}
@@ -49,7 +49,7 @@ func (c *checker) lockTarget(target syntax.Expr) *ir.LockTarget {
 				c.pinAddress(addr.X)
 			}
 		} else {
-			c.requireUnsafe(ir.UnsafeStructured, pos, "lock sobre una dirección guardada solo se usa")
+			c.requireUnsafe(ir.UnsafeStructured, pos, "lock on a stored address is only allowed")
 			c.pinPointerOrigin(x)
 		}
 		return t
@@ -62,18 +62,18 @@ func (c *checker) lockTarget(target syntax.Expr) *ir.LockTarget {
 		t := &ir.LockTarget{Port: x, Write: arg.Kind() == ir.KExclusive}
 		if field := ir.PortProjection(x); field != nil && ir.HandleName(field.X.Type()) == "IRef" {
 			t.Frozen = true
-			c.warnf(pos, "lock sobre IRef.read es innecesario; lee directamente con .v")
+			c.warnf(pos, "lock on IRef.read is unnecessary; read directly with .v")
 		}
 		c.borrowExpr(x)
 		return t
 	}
 	if fn := c.method(x.Type(), "[lock]", false); fn != nil {
 		if fn.Vis != "pub" || fn.Extension {
-			c.errf(pos, "lock necesita un [lock] público declarado junto al tipo")
+			c.errf(pos, "lock needs a public [lock] declared alongside the type")
 			return nil
 		}
 		if root(x) == nil || !ir.SameSharedKey(x, x) {
-			c.errf(pos, "no se puede demostrar la vida del destino de [lock]; guárdalo en una variable")
+			c.errf(pos, "cannot prove the lifetime of the [lock] target; store it in a variable")
 			return nil
 		}
 		c.pinAddress(x)
@@ -84,11 +84,11 @@ func (c *checker) lockTarget(target syntax.Expr) *ir.LockTarget {
 	}
 	switch {
 	case ir.IsHandleType(x.Type()):
-		c.errf(pos, "lock necesita una portilla, no una manija %s; usa .read o .write según el permiso", x.Type())
+		c.errf(pos, "lock needs a gate, not a handle of type %s; use .read or .write depending on the permit", x.Type())
 	case x.Type().Kind() == ir.KTuple:
-		c.errf(pos, "lock necesita una tupla literal; escribe las piezas dentro de lock")
+		c.errf(pos, "lock needs a tuple literal; list the targets directly in lock")
 	default:
-		c.errf(pos, "lock necesita una portilla o una dirección; usa .read, .write o @nombre")
+		c.errf(pos, "lock needs a gate or an address; use .read, .write, or @name")
 	}
 	return nil
 }
@@ -98,7 +98,7 @@ func (c *checker) checkLockSize(t ir.Type, pos syntax.Pos) bool {
 		c.paramUses[parameterUse{fn: c.cloneOwner, param: p, use: lockValue}] = true
 	}
 	if zeroLockSize(t) {
-		c.errf(pos, "no se puede bloquear %s: su tamaño es cero", t)
+		c.errf(pos, "cannot lock %s: its size is zero", t)
 		return false
 	}
 	return true

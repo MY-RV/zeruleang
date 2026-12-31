@@ -8,5 +8,5 @@ main() {
   c := Item { text: "c" }
   c.text = (clone c).finish()
   d := Item { text: "d" }
-  d.text += d.text // ERROR: préstamos incompatibles
+  d.text += d.text // ERROR: d is used with incompatible borrows in the same expression (active borrow)
 }

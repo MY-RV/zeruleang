@@ -25,7 +25,7 @@ main() { x := Marca { n: 1 }; y := clone x; stdo.line(y.n) }`
 	}
 	var got location
 	if err := json.Unmarshal(response(t, ms, def), &got); err != nil || got.Range.Start != protocolPos(src, strings.Index(src, "[clone]")) {
-		t.Fatalf("definición de clone: %+v, %v", got, err)
+		t.Fatalf("clone definition: %+v, %v", got, err)
 	}
 }
 
@@ -37,7 +37,7 @@ func TestCloneCompletion(t *testing.T) {
 	id := c.at("completion", path, src, "[cl]", 3)
 	ms := c.finish()
 	if !strings.Contains(string(response(t, ms, 1)), "completionProvider") {
-		t.Fatal("falta completionProvider")
+		t.Fatal("missing completionProvider")
 	}
 	var items []struct {
 		Label, Detail string

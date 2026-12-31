@@ -4,7 +4,7 @@ masLargo(a: text, b: text): text {
 }
 
 guardar(x: *text) {
-  renombrado := x // WARNING: solo renombra x
+  renombrado := x // WARNING: renombrado just renames x
   stdo.line(renombrado)
 }
 

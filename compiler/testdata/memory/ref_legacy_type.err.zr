@@ -1,2 +1,2 @@
-viejo(r: ref i32) {} // ERROR: el tipo ref T se escribe Ref<T>
+viejo(r: ref i32) {} // ERROR: the type ref T is written Ref<T>
 main() {}

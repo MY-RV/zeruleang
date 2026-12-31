@@ -2,15 +2,15 @@ struct Dato { nombre: text }
 entregar(v: *Dato): *() => Dato => () => v
 consumir(v: *Dato): Dato => v
 mal(v: *Dato): () => Dato {
-  return () => consumir(v) // ERROR: la arrow necesita *
+  return () => consumir(v) // ERROR: arrow function needs * in its function type because it modifies or moves captures
 }
 main() {
   dato := Dato { nombre: "fuera" }
   f: () => Dato = () => dato
-  stdo.line(dato.nombre) // ERROR: dato ya no tiene valor
+  stdo.line(dato.nombre) // ERROR: dato no longer has a value: it moved to the arrow function (line 9). Use clone dato if you need a copy
   stdo.line(f().nombre)
 
   tomar := entregar(Dato { nombre: "una vez" })
   stdo.line(tomar().nombre)
-  stdo.line(tomar().nombre) // ERROR: tomar ya no tiene valor
+  stdo.line(tomar().nombre) // ERROR: tomar no longer has a value: it moved to the call (line 14). Use clone tomar if you need a copy
 }

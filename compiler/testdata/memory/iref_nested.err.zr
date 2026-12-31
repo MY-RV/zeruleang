@@ -14,17 +14,17 @@ recibir(v: VRef<Lectura>) {}
 
 main() {
   i := iref Datos { lista: [Dato { n: 1 }] }
-  i.v.lista[0].n = 2 // ERROR: préstamo de lectura
-  i.v.lista[0].cambiar().cambiar() // ERROR: préstamo de lectura
+  i.v.lista[0].n = 2 // ERROR: IRef.v is a read borrow
+  i.v.lista[0].cambiar().cambiar() // ERROR: IRef.v is a read borrow
   local := iref Local { n: 1 }
-  t := thread stdo.line(local.v.n) // ERROR: marcado #[sglthrd]
-  t.wait() // WARNING: se ignora un Result
+  t := thread stdo.line(local.v.n) // ERROR: cannot move local: value inside IRef reaches type Local marked #[sglthrd]
+  t.wait() // WARNING: unused Result
   r := Ref:new(ocultar())
   v := vref r
-  u := async recibir(v) // ERROR: marcado #[sglthrd]
-  u.wait() // WARNING: se ignora un Result
+  u := async recibir(v) // ERROR: cannot move v: field read → field v → implementation of Lectura reaches type Local marked #[sglthrd]
+  u.wait() // WARNING: unused Result
   ordinaria := iref 5
   tarea := thread stdo.line(ordinaria.v)
-  tarea.wait() // WARNING: se ignora un Result
-  stdo.line(ordinaria.v) // ERROR: ordinaria ya no tiene valor: se movió a la tarea
+  tarea.wait() // WARNING: unused Result
+  stdo.line(ordinaria.v) // ERROR: ordinaria no longer has a value: it moved to the task (line 27). Use clone ordinaria if you need a copy
 }

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func TestPlanReusable(t *testing.T) {
@@ -31,7 +31,7 @@ main() {
 		first := emitProgram(pl, "plan.zr")
 		second := emitProgram(pl, "plan.zr")
 		if strings.Contains(first.Code, "SharedGuard") || strings.Contains(first.Code, "Storage::") || strings.Contains(first.Code, "__zr_pieces_") {
-			t.Fatal("se emitió almacenamiento por piezas para una caja")
+			t.Fatal("field-by-field storage was emitted for a box")
 		}
 		if first.Code != second.Code || !maps.Equal(names, pl.reserved.names) {
 			t.Fatal("emission changed the plan's name reservations")
@@ -97,7 +97,7 @@ func TestScanUnknownNode(t *testing.T) {
 		t.Run(tc.want, func(t *testing.T) {
 			defer func() {
 				if got := recover(); got != tc.want {
-					t.Fatalf("se esperaba %q, llegó %v", tc.want, got)
+					t.Fatalf("expected %q, got %v", tc.want, got)
 				}
 			}()
 			f := &ir.Func{Body: &ir.Block{Stmts: []ir.Stmt{tc.stmt}}}

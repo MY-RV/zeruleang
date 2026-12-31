@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 var lockTypes = map[string]ir.Type{
@@ -58,24 +58,24 @@ func (c *checker) atomicCall(call *syntax.Call, sel *syntax.Selector, recv ir.Ex
 		return bad
 	}
 	if !ir.IsAtomic(owner) || owner == ir.Atomic {
-		c.errf(sel.Pos, "usa Atomic<T>:new(v) con un tipo concreto o restringido a Integer")
+		c.errf(sel.Pos, "use Atomic<T>:new(v) with a concrete type or one constrained to Integer")
 		return bad
 	}
 	name := sel.Name
 	if len(explicit) != 0 {
-		c.errf(sel.Pos, "%s no es genérica; quita <…>", name)
+		c.errf(sel.Pos, "%s is not generic; remove <…>", name)
 		return bad
 	}
 	result := owner
 	if recv == nil {
 		if name != "new" {
-			c.errf(sel.Pos, "%s no tiene la función asociada %s", owner, name)
+			c.errf(sel.Pos, "%s has no associated function %s", owner, name)
 			return bad
 		}
 	} else {
 		result = c.atomicResult(owner, name)
 		if result == nil {
-			c.errf(sel.Pos, "%s no tiene el método %s", owner, name)
+			c.errf(sel.Pos, "%s has no method %s", owner, name)
 			return bad
 		}
 		defer c.hold(recv)()
@@ -87,7 +87,7 @@ func (c *checker) atomicCall(call *syntax.Call, sel *syntax.Selector, recv ir.Ex
 	args := call.Args
 	if name == "wake" || name == "wakeAll" {
 		if len(args) != 0 {
-			c.errf(call.Pos, "%s() no recibe argumentos", name)
+			c.errf(call.Pos, "%s() takes no arguments", name)
 			return bad
 		}
 		return out
@@ -98,7 +98,7 @@ func (c *checker) atomicCall(call *syntax.Call, sel *syntax.Selector, recv ir.Ex
 			want = ir.TupleOf(want, want)
 		}
 		if len(args) == 0 {
-			c.errf(call.Pos, "%s necesita un argumento de tipo %s", name, want)
+			c.errf(call.Pos, "%s needs an argument of type %s", name, want)
 			return bad
 		}
 		arg := args[0]
@@ -108,7 +108,7 @@ func (c *checker) atomicCall(call *syntax.Call, sel *syntax.Selector, recv ir.Ex
 		args = args[1:]
 	}
 	if len(args) > 1 || name == "new" && len(args) != 0 {
-		c.errf(call.Pos, "sobran argumentos en %s", name)
+		c.errf(call.Pos, "too many arguments to %s", name)
 		return bad
 	}
 	if len(args) == 1 {
@@ -120,24 +120,24 @@ func (c *checker) atomicCall(call *syntax.Call, sel *syntax.Selector, recv ir.Ex
 func (c *checker) atomicOrder(name string, options syntax.Expr) ir.MemoryOrder {
 	space, ok := unparen(options).(*syntax.GroupLit)
 	if !ok {
-		c.errf(options.ExprPos(), "%s necesita opciones { order: \"seqcst\" }", name)
+		c.errf(options.ExprPos(), "%s needs options { order: \"seqcst\" }", name)
 		return ir.SeqCst
 	}
 	order := ir.SeqCst
 	seen := false
 	for _, field := range space.Fields {
 		if field.Name != "order" {
-			c.errf(field.Pos, "opción desconocida %s; usa order", field.Name)
+			c.errf(field.Pos, "unknown option %s; use order", field.Name)
 			continue
 		}
 		if seen {
-			c.errf(field.Pos, "opción order repetida; déjala una vez")
+			c.errf(field.Pos, "duplicate order option; specify it once")
 			continue
 		}
 		seen = true
 		lit, ok := unparen(field.Value).(*syntax.StringLit)
 		if !ok || len(lit.Parts) != 1 || lit.Parts[0].Expr != nil {
-			c.errf(field.Pos, "order necesita un literal de texto")
+			c.errf(field.Pos, "order needs a text literal")
 			continue
 		}
 		order = ir.MemoryOrder(lit.Parts[0].Lit)
@@ -145,10 +145,10 @@ func (c *checker) atomicOrder(name string, options syntax.Expr) ir.MemoryOrder {
 		case ir.Relaxed, ir.Acquire, ir.Release, ir.AcqRel, ir.SeqCst:
 			read := name == "get" || name == "waitWhileEq"
 			if read && (order == ir.Release || order == ir.AcqRel) || name == "set" && (order == ir.Acquire || order == ir.AcqRel) {
-				c.errf(field.Pos, "%s no admite el orden %q", name, order)
+				c.errf(field.Pos, "%s does not support order %q", name, order)
 			}
 		default:
-			c.errf(field.Pos, "orden desconocido %q; usa relaxed, acquire, release, acqrel o seqcst", order)
+			c.errf(field.Pos, "unknown order %q; use relaxed, acquire, release, acqrel, or seqcst", order)
 		}
 	}
 	return order

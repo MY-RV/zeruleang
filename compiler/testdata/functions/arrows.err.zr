@@ -1,42 +1,42 @@
 read(f: () => i32): i32 => f()
 borrowed(content: text): () => text {
-  return () => "{content}" // ERROR: la arrow escapa y content es un préstamo
+  return () => "{content}" // ERROR: arrow function escapes and content is a borrow that cannot outlive its scope
 }
 missing(): i32 {
-  f := (x) => x // ERROR: no se puede inferir el tipo de x
+  f := (x) => x // ERROR: cannot infer the type of x
   return 1
 }
 partial() {
-  f := (x: i32): i32 => { if x > 0 { return x } } // ERROR: falta return
+  f := (x: i32): i32 => { if x > 0 { return x } } // ERROR: missing return: the arrow function must return i32 on every path
 }
 fixed() {
   n! := 0
-  f := () => { n += 1; return n } // ERROR: n es fija
+  f := () => { n += 1; return n } // ERROR: n is fixed (!) and cannot be reassigned
 }
 moved() {
   content := "gone"
   f := () => content
-  stdo.line(content) // ERROR: content ya no tiene valor
+  stdo.line(content) // ERROR: content no longer has a value: it moved to the arrow function (line 18). Use clone content if you need a copy
   stdo.line(f())
-  stdo.line(f()) // ERROR: f ya no tiene valor
+  stdo.line(f()) // ERROR: f no longer has a value: it moved to the call (line 20). Use clone f if you need a copy
 }
 loan() {
   content := "hello"
   f := () => "{content}"
-  content = "again" // ERROR: préstamo activo de una arrow
+  content = "again" // ERROR: content has an active borrow from an arrow function
   stdo.line(f())
 }
 exclusive() {
   n := 0
   f := () => { n += 1; return n }
-  stdo.line(n) // ERROR: préstamo activo de una arrow
-  stdo.line(read(f)) // ERROR: la arrow necesita &
+  stdo.line(n) // ERROR: n has an active borrow from an arrow function
+  stdo.line(read(f)) // ERROR: arrow function needs & in its function type because it modifies or moves captures
 }
 alias(): () => text {
   content := "owned"
   f := () => "{content}"
-  g := f // WARNING: solo renombra f
-  stdo.line(content) // ERROR: content ya no tiene valor
+  g := f // WARNING: g just renames f
+  stdo.line(content) // ERROR: content no longer has a value: it moved to the arrow function (line 37). Use clone content if you need a copy
   return g
 }
 struct Holder { f: () => i32 }
@@ -44,18 +44,18 @@ copy(h: Holder): Holder { return h }
 conflict(f: () => usize, xs: &i32[]): usize { xs.push(3); return f() }
 main() {
   xs := [1, 2]
-  stdo.line(conflict(() => xs.len(), xs)) // ERROR: préstamo activo
-  wrong: (i32) => i32 = (x: text) => 1 // ERROR: esperaba (i32) => i32
+  stdo.line(conflict(() => xs.len(), xs)) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
+  wrong: (i32) => i32 = (x: text) => 1 // ERROR: expected (i32) => i32, got (text) => i32
   n := 0
   noClone := () => { n += 1; return n }
-  c := clone noClone // ERROR: el callback no puede clonarse
+  c := clone noClone // ERROR: callback cannot be cloned
 }
 loopMove() {
   for i in 0..1 {
     content := "owned"
     f := () => {
       for j in 0..2 {
-        t := content // ERROR: se mueve dentro del for // WARNING: solo renombra content
+        t := content // ERROR: content is moved inside the for loop and has no value on the next iteration. Use clone content // WARNING: t just renames content
         stdo.line(t)
       }
     }
@@ -65,13 +65,13 @@ loopMove() {
 methodEscape(): *() => text {
   content := "owned"
   f := () => "{content}"
-  stdo.line(content) // ERROR: content ya no tiene valor
+  stdo.line(content) // ERROR: content no longer has a value: it moved to the arrow function (line 67). Use clone content if you need a copy
   return keep(f)
 }
 keep(f: *() => text): *() => text { return f }
 conditionalLoan() {
   n := 1
-  f: () => i32 = true ? () => n : () => n // WARNING: esta condición siempre se cumple
-  n = 2 // ERROR: préstamo activo de una arrow
+  f: () => i32 = true ? () => n : () => n // WARNING: condition is always true
+  n = 2 // ERROR: n has an active borrow from an arrow function
   stdo.line(f())
 }

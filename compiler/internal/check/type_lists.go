@@ -1,6 +1,6 @@
 package check
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 func (c *checker) typeListMethod(tp *ir.TypeParam, name string) *ir.Func {
 	// Protocols are checked through their own contracts (such as Ordered).
@@ -124,9 +124,9 @@ func finishTypeListMethods(lists []*ir.TypeList, refs *variadicReferences) {
 				var message string
 				switch {
 				case origin.CursorBorrow != nil && origin.CursorBorrow.ForSignature(method.Signature.CursorBorrow) == nil:
-					message = "el iterador de la lista solo puede prestar this; llama al método del tipo concreto para prestar un argumento"
+					message = "iterator in the type list can only borrow this; call the method on the concrete type to borrow an argument"
 				case impl.ReturnBorrow != nil && !ir.IsCloneable(impl.Ret):
-					message = "la firma común necesita copiar el resultado prestado y su tipo no admite copias; llama al método del tipo concreto"
+					message = "common signature needs to copy the borrowed result but its type cannot be copied; call the method on the concrete type"
 				}
 				if decl := refs.decls[origin]; message != "" && decl != nil {
 					reported[origin] = true

@@ -11,7 +11,7 @@ main() {
   r := Reader { value: 1 }
   show(r)
   key := Ref:new(1)
-  _ := lock key.read { show(r) } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { show(r) } // ERROR: cannot wait inside lock
   erased: Readable = r
-  t := thread { return erased } // WARNING: tarea huérfana
+  t := thread { return erased } // WARNING: orphaned task with no error handling
 }

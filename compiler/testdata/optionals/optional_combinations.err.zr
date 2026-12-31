@@ -3,10 +3,10 @@ struct Job { name: text; count?: i32 }
 needs(j: *Job?) { }
 main() {
   j: Job? = nil
-  stdo.line(j.name) // ERROR: j puede estar vacío
+  stdo.line(j.name) // ERROR: j may be empty
   if j != nil {
     j = nil
-    stdo.line(j.name) // ERROR: j puede estar vacío
+    stdo.line(j.name) // ERROR: j may be empty
   }
   if j != nil {
     needs(clone j)
@@ -15,7 +15,7 @@ main() {
   job := Job { name: "x" }
   if job.count != nil { stdo.line(job.count + 1) }
   xs: i32?[] = [nil]
-  if xs[0] != nil { stdo.line(xs[0] + 1) } // ERROR: puede estar vacío
+  if xs[0] != nil { stdo.line(xs[0] + 1) } // ERROR: value may be empty
 }
 
 exclusive(j: &Job?) { }
@@ -23,13 +23,13 @@ acrossCalls() {
   j: Job? = Job { name: "x" }
   if j == nil { return }
   exclusive(j)
-  stdo.line(j.name) // ERROR: j puede estar vacío
+  stdo.line(j.name) // ERROR: j may be empty
 }
 acrossIterations() {
   j: Job? = Job { name: "x" }
   if j == nil { return }
   for {
-    stdo.line(j.name) // ERROR: j puede estar vacío
+    stdo.line(j.name) // ERROR: j may be empty
     exclusive(j)
   }
 }

@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-var update = flag.Bool("update", false, "reescribe los .rs esperados")
+var update = flag.Bool("update", false, "rewrite the expected .rs files")
 
 const root = "../../testdata"
 
@@ -34,7 +34,7 @@ func programFiles(t *testing.T, kind string) []string {
 		return strings.HasSuffix(programBase(path), ".err") != (kind == "err")
 	})
 	if len(files) == 0 {
-		t.Fatalf("no hay casos de tipo %s", kind)
+		t.Fatalf("no cases of type %s", kind)
 	}
 	slices.Sort(files)
 	return files
@@ -54,7 +54,7 @@ func TestGolden(t *testing.T) {
 		t.Run(strings.TrimPrefix(f, root+string(filepath.Separator)), func(t *testing.T) {
 			got, err := CompileWithOptions(f, Options{readCHeader: fixtureCHeader})
 			if err != nil {
-				t.Fatalf("no compiló:\n%v", err)
+				t.Fatalf("does not compile:\n%v", err)
 			}
 			want := programBase(f) + ".rs"
 			if *update {
@@ -65,7 +65,7 @@ func TestGolden(t *testing.T) {
 			}
 			exp, err := os.ReadFile(want)
 			if err != nil {
-				t.Fatalf("falta %s (corre go test ./... -update)", want)
+				t.Fatalf("missing %s (run go test ./... -update)", want)
 			}
 			if string(exp) != got {
 				t.Errorf("Rust distinto a %s:\n%s", want, got)
@@ -91,7 +91,7 @@ main() {
 		t.Fatal(err)
 	}
 	if got != strings.Replace(want, `"Otro"`, `"Box"`, 1) {
-		t.Errorf("mencionar Box como texto cambió el Rust:\n%s", got)
+		t.Errorf("mentioning Box as text changed the Rust output:\n%s", got)
 	}
 }
 
@@ -141,7 +141,7 @@ func TestErrors(t *testing.T) {
 			_, err := CompileWithOptions(f, Options{readCHeader: fixtureCHeader})
 			d, ok := err.(*Diagnostics)
 			if !ok {
-				t.Fatalf("esperaba errores de zerulean, llegó %v", err)
+				t.Fatalf("expected Zerulean errors, got %v", err)
 			}
 			got := map[errorLine][]string{}
 			for _, l := range strings.Split(d.Text, "\n") {
@@ -152,7 +152,7 @@ func TestErrors(t *testing.T) {
 				}
 			}
 			if len(got) == 0 {
-				t.Fatalf("diagnósticos sin ubicación: %s", d.Text)
+				t.Fatalf("diagnostics are missing locations: %s", d.Text)
 			}
 			for line, w := range want {
 				found := false
@@ -162,12 +162,12 @@ func TestErrors(t *testing.T) {
 					}
 				}
 				if !found {
-					t.Errorf("%s:%d: esperaba %q, llegó %q", line.file, line.line, w, got[line])
+					t.Errorf("%s:%d: expected %q, got %q", line.file, line.line, w, got[line])
 				}
 			}
 			for line, gs := range got {
 				if _, ok := want[line]; !ok {
-					t.Errorf("%s:%d: error inesperado %q", line.file, line.line, gs)
+					t.Errorf("%s:%d: unexpected error %q", line.file, line.line, gs)
 				}
 			}
 		})
@@ -177,7 +177,7 @@ func TestErrors(t *testing.T) {
 // TestRun: compila con cargo y compara la salida con x.out. Se salta sin Rust.
 func TestRun(t *testing.T) {
 	if _, err := FindCargo(); err != nil {
-		t.Skip("sin cargo: instala Rust para correr los ejecutables")
+		t.Skip("cargo unavailable: install Rust to run the executables")
 	}
 	files := programFiles(t, "ok")
 	for _, f := range files {
@@ -192,6 +192,9 @@ func TestRun(t *testing.T) {
 				entry = preparePointLibrary(t, mustRunner(t), f)
 			}
 			bin, err := Build(entry, false)
+			if err != nil && strings.Contains(err.Error(), "use Clang or a cc that supports") {
+				t.Skip(err)
+			}
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -203,7 +206,7 @@ func TestRun(t *testing.T) {
 				t.Fatal(err)
 			}
 			if string(out) != string(exp) {
-				t.Errorf("salida distinta:\n--- obtuve\n%s--- esperaba\n%s", out, exp)
+				t.Errorf("output differs:\n--- got\n%s--- expected\n%s", out, exp)
 			}
 		})
 	}
@@ -219,9 +222,9 @@ func TestCompileSourceImportedDiagnostic(t *testing.T) {
 	_, err := CompileSource(filepath.Join(dir, "main.zr"), "import { value } from \"./broken\"\nmain() { stdo.line(value()) }\n")
 	d, ok := err.(*Diagnostics)
 	if !ok {
-		t.Fatalf("esperaba diagnóstico, llegó %v", err)
+		t.Fatalf("expected a diagnostic, got %v", err)
 	}
 	if !strings.Contains(d.Text, dep+":1:") || !strings.Contains(d.Text, strings.TrimSpace(source)) {
-		t.Fatalf("ubicación o fuente incorrecta: %s", d.Text)
+		t.Fatalf("incorrect location or source: %s", d.Text)
 	}
 }

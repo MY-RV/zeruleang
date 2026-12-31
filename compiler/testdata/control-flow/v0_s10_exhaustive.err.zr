@@ -1,11 +1,11 @@
 enum E { A; B }
 type U = i32 | text
 main() {
- a := match E.A { A => 1 } // ERROR: match no cubre E.B
- match E.A { A => stdo.line("a") } // ERROR: match no cubre E.B
+ a := match E.A { A => 1 } // ERROR: match does not cover E.B
+ match E.A { A => stdo.line("a") } // ERROR: match does not cover E.B
  u: U = 1
- b := match u { i32 => u } // ERROR: match no cubre text
- match u { i32 => stdo.line(u) } // ERROR: match no cubre text
- c: i32 = match 1 { 1 => 2 } // ERROR: falta return
- d: i32 = match true { true => { break }; false => 3 } // ERROR: falta return
+ b := match u { i32 => u } // ERROR: match does not cover text
+ match u { i32 => stdo.line(u) } // ERROR: match does not cover text
+ c: i32 = match 1 { 1 => 2 } // ERROR: missing return: match has a branch, rescue, or case without a value
+ d: i32 = match true { true => { break }; false => 3 } // ERROR: missing return: match has a branch, rescue, or case without a value
 }

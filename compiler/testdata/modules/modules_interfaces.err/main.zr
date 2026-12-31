@@ -1,7 +1,7 @@
 import { Item, Leaky } from "./api"
-import { Hidden } from "./hidden" // ERROR: es loc
+import { Hidden } from "./hidden" // ERROR: Hidden is loc and cannot be imported
 itn interface Named { name(): text }
-expose(x: Leaky) { value := x.get() } // ERROR: el tipo Secret es loc
+expose(x: Leaky) { value := x.get() } // ERROR: type Secret is loc
 main() {
- value: Named = Item {} // ERROR: tiene visibilidad
+ value: Named = Item {} // ERROR: Item does not satisfy Named: name() has visibility loc
 }

@@ -1,2 +1,2 @@
-stdo.line("before main") // ERROR: esperaba nombre, encontré "before main"
+stdo.line("before main") // ERROR: expected name, found "before main"
 main() {}

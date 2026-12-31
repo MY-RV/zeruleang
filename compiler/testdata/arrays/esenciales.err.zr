@@ -1,18 +1,18 @@
 numeros(): Yield<i32> { yield 2; yield 1 }
 ver(xs: i32[]) {
-  xs.swap(0, 1) // ERROR: es una vista
-  Array:fill(xs, 0) // ERROR: es una vista
+  xs.swap(0, 1) // ERROR: this is a view
+  Array:fill(xs, 0) // ERROR: this is a view
 }
 
 main() {
   xs := [2, 1]
-  numeros().sort() // ERROR: usa toSorted()
-  xs.sort((a, b) => a) // ERROR: esperaba bool
-  ys := xs.toSorted((a: i32) => true) // ERROR: necesita una función que lea dos elementos
+  numeros().sort() // ERROR: use toSorted() to get a new one
+  xs.sort((a, b) => a) // ERROR: expected bool, got i32
+  ys := xs.toSorted((a: i32) => true) // ERROR: toSorted needs a function that reads two i32 elements
   fs := [1.5]
-  fs.sort() // ERROR: pasa una comparación
-  xs.swap(0) // ERROR: swap pide 2
-  Array:fill(xs) // ERROR: Array:fill pide un arreglo y un valor
-  stdo.line(Text:join([1, 2], ",")) // ERROR: esperaba text
-  stdo.line(Array:join(xs, xs)) // ERROR: pide un arreglo de arreglos
+  fs.sort() // ERROR: pass a comparison (a, b) => bool, or use integers, rune, text or a read-only [<] protocol
+  xs.swap(0) // ERROR: swap takes 2 argument(s)
+  Array:fill(xs) // ERROR: Array:fill needs an array and a value
+  stdo.line(Text:join([1, 2], ",")) // ERROR: expected text, got i32
+  stdo.line(Array:join(xs, xs)) // ERROR: Array:join needs an array of arrays and a separator
 }

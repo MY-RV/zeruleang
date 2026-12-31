@@ -14,7 +14,7 @@ func TestPreludeAndBaseTypeNamesCannotBeLocalDeclarations(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			_, errs := checkedSource(t, "main() { "+name+" := 1 }")
 			for _, err := range errs {
-				if strings.Contains(err.Msg, "es del preludio") {
+				if strings.Contains(err.Msg, "is in the prelude") {
 					return
 				}
 			}

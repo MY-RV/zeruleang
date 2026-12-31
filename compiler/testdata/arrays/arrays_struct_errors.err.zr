@@ -4,9 +4,9 @@ struct Store { jobs: Job[] }
 &Store.add(j: *Job) { this.jobs.push(j) }
 Store.count(): usize { return this.jobs.len() }
 borrowed(xs: Job[]) {
-  xs.push(Job { name: "x" }) // ERROR: préstamo
-  xs[0].name = "x" // ERROR: préstamo
-  xs[0].rename("x") // ERROR: préstamo
+  xs.push(Job { name: "x" }) // ERROR: use &T[] or *T[] (read borrow)
+  xs[0].name = "x" // ERROR: use &T[] or *T[] (read borrow)
+  xs[0].rename("x") // ERROR: use &T[] or *T[] (read borrow)
 }
 main() {
   jobs: Job[] = []
@@ -14,18 +14,18 @@ main() {
   jobs.push(clone j)
   stdo.line(j.name)
   for job in jobs {
-    job.name = "x" // ERROR: préstamo
-    job.rename("x") // ERROR: préstamo
-    jobs[0].name = "x" // ERROR: préstamo
+    job.name = "x" // ERROR: job is a read borrow
+    job.rename("x") // ERROR: job is a read borrow
+    jobs[0].name = "x" // ERROR: jobs has an active borrow
   }
   fixed! := [Job { name: "fixed" }]
-  fixed = [Job { name: "x" }] // ERROR: fija
+  fixed = [Job { name: "x" }] // ERROR: fixed is fixed (!) and cannot be reassigned
   store := Store { jobs: [] }
   owned := Job { name: "owned" }
   store.add(clone owned)
   stdo.line(owned.name)
   detached := store.jobs
-  stdo.line(store.count()) // ERROR: falta jobs
+  stdo.line(store.count()) // ERROR: store is incomplete: jobs was moved on line 27
   store.jobs = []
   store.add(Job { name: "refilled" })
 }

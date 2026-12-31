@@ -29,7 +29,7 @@ main() {
   stdo.line(words[0])
 
   a := [1]
-  b := a // WARNING: solo renombra a
+  b := a // WARNING: b just renames a
   stdo.line(b.len())
   c! := b
   c.push(2)
@@ -41,6 +41,6 @@ main() {
   m := n
   stdo.line("{n} {m}")
   first := Small { n: 42 }
-  second := first // WARNING: solo renombra first
+  second := first // WARNING: second just renames first
   stdo.line(second.n)
 }

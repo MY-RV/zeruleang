@@ -4,26 +4,26 @@ struct Outer { cell: Cell }
 mutable(c: &Cell) {
  if c.mutable == nil { return }
  c.mutable = nil
- stdo.line(c.mutable + 1) // ERROR: puede estar vacío
+ stdo.line(c.mutable + 1) // ERROR: value may be empty
 }
 replace() {
  c := Cell { n: 1 }
  if c.n == nil { return }
  c = Cell {}
- stdo.line(c.n + 1) // ERROR: puede estar vacío
+ stdo.line(c.n + 1) // ERROR: value may be empty
 }
 indexed() {
  xs := [Cell { n: 1 }, Cell {}]
  i := 0
  if xs[i].n == nil { return }
  i = 1
- stdo.line(xs[i].n + 1) // ERROR: puede estar vacío
+ stdo.line(xs[i].n + 1) // ERROR: value may be empty
 }
 loop() {
  x := Outer { cell: Cell { n: 1 } }
  if x.cell.n == nil { return }
  for i in 0..2 {
-  stdo.line(x.cell.n + 1) // ERROR: puede estar vacío
+  stdo.line(x.cell.n + 1) // ERROR: value may be empty
   x.clear()
  }
 }

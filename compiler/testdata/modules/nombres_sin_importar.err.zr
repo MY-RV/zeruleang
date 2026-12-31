@@ -1,24 +1,24 @@
-import { Ausente } from "zr:sync" // ERROR: Ausente no existe en zr:sync
+import { Ausente } from "zr:sync" // ERROR: Ausente does not exist in zr:sync
 
-referencia(r: Ref<i32>) {} // ERROR: tipo desconocido Ref; impórtalo de zr:sync
-inmutable(r: IRef<i32>) {} // ERROR: tipo desconocido IRef; impórtalo de zr:sync
-vista(r: VRef<i32>) {} // ERROR: tipo desconocido VRef; impórtalo de zr:sync
-portilla(r: RefLock<&i32>) {} // ERROR: tipo desconocido RefLock; impórtalo de zr:sync
-candado(l: Lock) {} // ERROR: tipo desconocido Lock; impórtalo de zr:sync
-llave(k: LockKey) {} // ERROR: tipo desconocido LockKey; impórtalo de zr:sync
-permiso(t: @LockToken) {} // ERROR: tipo desconocido LockToken; impórtalo de zr:sync
-activo(a: &ActiveLock) {} // ERROR: tipo desconocido ActiveLock; impórtalo de zr:sync
-opciones(o: LockOptions) {} // ERROR: tipo desconocido LockOptions; impórtalo de zr:sync
-struct Caja: Lockeable {} // ERROR: tipo desconocido Lockeable; impórtalo de zr:sync
-struct Cuentas: MustLock<&i32> {} // ERROR: tipo desconocido MustLock; impórtalo de zr:sync
+referencia(r: Ref<i32>) {} // ERROR: unknown type Ref; import it from zr:sync
+inmutable(r: IRef<i32>) {} // ERROR: unknown type IRef; import it from zr:sync
+vista(r: VRef<i32>) {} // ERROR: unknown type VRef; import it from zr:sync
+portilla(r: RefLock<&i32>) {} // ERROR: unknown type RefLock; import it from zr:sync
+candado(l: Lock) {} // ERROR: unknown type Lock; import it from zr:sync
+llave(k: LockKey) {} // ERROR: unknown type LockKey; import it from zr:sync
+permiso(t: @LockToken) {} // ERROR: unknown type LockToken; import it from zr:sync
+activo(a: &ActiveLock) {} // ERROR: unknown type ActiveLock; import it from zr:sync
+opciones(o: LockOptions) {} // ERROR: unknown type LockOptions; import it from zr:sync
+struct Caja: Lockeable {} // ERROR: unknown type Lockeable; import it from zr:sync
+struct Cuentas: MustLock<&i32> {} // ERROR: unknown type MustLock; import it from zr:sync
 interface C {}
-lib! := Extern:new<C>("c") // ERROR: tipo desconocido Extern; impórtalo de zr:c
-antes<T: Stringable>(x: T) {} // ERROR: Stringable ahora se llama Textable
+lib! := Extern:new<C>("c") // ERROR: unknown type Extern; import it from zr:c
+antes<T: Stringable>(x: T) {} // ERROR: Stringable is now called Textable
 
 main() {
   r := ref 1
-  _ := Ref:new(1) // ERROR: tipo desconocido Ref; impórtalo de zr:sync
-  _ := Lock:keys(r.read) // ERROR: tipo desconocido Lock; impórtalo de zr:sync
-  _ := zr.Ref:new(1) // ERROR: importa Ref de zr:sync
-  zr.stdo.line(1) // ERROR: escribe stdo directamente
+  _ := Ref:new(1) // ERROR: unknown type Ref; import it from zr:sync
+  _ := Lock:keys(r.read) // ERROR: unknown type Lock; import it from zr:sync
+  _ := zr.Ref:new(1) // ERROR: import Ref from zr:sync and write it directly
+  zr.stdo.line(1) // ERROR: write stdo directly
 }

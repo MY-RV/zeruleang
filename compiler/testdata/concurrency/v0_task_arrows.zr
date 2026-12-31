@@ -9,8 +9,8 @@ main() {
 
   n := 3
   captured := () => n
-  job := thread { stdo.line(captured()) } // WARNING: bloque innecesario: escribe thread f(…)
-  job.wait() // WARNING: se ignora un Result
+  job := thread { stdo.line(captured()) } // WARNING: unnecessary block; write thread f(…)
+  job.wait() // WARNING: unused Result
 
   factory := thread { return () => 17 }
   answer, failure := factory.wait()

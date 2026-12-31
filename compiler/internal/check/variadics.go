@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) validateVariadics(ps []*syntax.Param) {
@@ -12,22 +12,22 @@ func (c *checker) validateVariadics(ps []*syntax.Param) {
 			continue
 		}
 		if seen {
-			c.errf(p.Pos, "solo se permite un parámetro variádico")
+			c.errf(p.Pos, "only one variadic parameter is allowed")
 		}
 		seen = true
 		if i != len(ps)-1 {
-			c.errf(p.Pos, "el parámetro variádico debe ser el último")
+			c.errf(p.Pos, "variadic parameter must come last")
 		}
 		if p.Type == nil {
-			c.errf(p.Pos, "el parámetro variádico necesita un tipo T[]")
+			c.errf(p.Pos, "variadic parameter needs a T[] type")
 			continue
 		}
 		if p.Type.Mark != "" {
-			c.errf(p.Pos, "el variádico es de lectura; usa ...%s: T[] sin %s", p.Name, p.Type.Mark)
+			c.errf(p.Pos, "variadic parameter is read-only; use ...%s: T[] without %s", p.Name, p.Type.Mark)
 		}
 		t := c.paramType(p.Type)
 		if a, ok := t.(*ir.Array); !ok || a.Len != nil {
-			c.errf(p.Pos, "el parámetro variádico necesita un tipo T[]")
+			c.errf(p.Pos, "variadic parameter needs a T[] type")
 		}
 	}
 }

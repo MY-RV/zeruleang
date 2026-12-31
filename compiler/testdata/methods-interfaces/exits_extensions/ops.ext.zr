@@ -1,5 +1,5 @@
 import { Caja } from "./model"
 Caja<T>.recover(ok: bool): T {
-  defer { stdo.line("ext defer") } // WARNING: bloque innecesario: escribe defer f(…)
+  defer { stdo.line("ext defer") } // WARNING: unnecessary block; write defer f(…)
   return if ok => this.value else => raise "ext"
 } rescue(e) { return this.value }

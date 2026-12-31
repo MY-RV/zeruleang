@@ -1,6 +1,6 @@
 package rust
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 func (e *emitter) errorWaits() bool {
 	return ir.FuncWaits(e.errorInterface.Methods[0])

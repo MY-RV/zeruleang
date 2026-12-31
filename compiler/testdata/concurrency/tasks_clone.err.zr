@@ -1,11 +1,11 @@
 main() {
   t := async { return 1 }
-  clone t // ERROR: una tarea no se clona: para compartirla escribe iref t
-  forward(t) // ERROR: una tarea no se clona: para compartirla escribe iref t
+  clone t // ERROR: a task cannot be cloned; write iref t to share it
+  forward(t) // ERROR: a task cannot be cloned; write iref t to share it
   handles := [t]
-  clone handles // ERROR: una tarea no se clona: para compartirla escribe iref t
+  clone handles // ERROR: a task cannot be cloned; write iref t to share it
   group := Async:all(handles)
-  group.wait() // WARNING: se ignora un Result
+  group.wait() // WARNING: unused Result
 }
 
 forward<T>(v: T): T => duplicate(v)

@@ -1,4 +1,4 @@
-module github.com/my-rv/zeruleang
+module github.com/my-rv/zeruleang/compiler
 
 go 1.27
 

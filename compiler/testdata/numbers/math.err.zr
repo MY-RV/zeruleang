@@ -7,15 +7,15 @@ main() {
   a := 2.0f32
   b := 2.0f64
   n := 2i32
-  stdo.line(sin(2)) // ERROR: sin() necesita un decimal, llegó i32; convierte a decimal con as f64
-  stdo.line(pow(a, b)) // ERROR: esperaba f32, llegó f64
-  stdo.line(pow(b, a)) // ERROR: esperaba f64, llegó f32
-  stdo.line(pow(n, n)) // ERROR: esperaba u32, llegó i32
-  _ := pow // ERROR: pow necesita un tipo de función esperado
-  stdo.line(log(a, false)) // ERROR: esperaba f32, llegó bool
-  stdo.line(clamp(2, 2 + 1, 1 - 1)) // ERROR: clamp() necesita que el mínimo sea menor o igual que el máximo
-  stdo.line(clamp(a, LOW, HIGH)) // ERROR: clamp() necesita que el mínimo sea menor o igual que el máximo
+  stdo.line(sin(2)) // ERROR: sin() needs a float, got i32; convert it with as f64
+  stdo.line(pow(a, b)) // ERROR: expected f32, got f64
+  stdo.line(pow(b, a)) // ERROR: expected f64, got f32
+  stdo.line(pow(n, n)) // ERROR: expected u32, got i32
+  _ := pow // ERROR: pow needs an expected function type
+  stdo.line(log(a, false)) // ERROR: expected f32, got bool
+  stdo.line(clamp(2, 2 + 1, 1 - 1)) // ERROR: clamp() needs a minimum less than or equal to the maximum
+  stdo.line(clamp(a, LOW, HIGH)) // ERROR: clamp() needs a minimum less than or equal to the maximum
   fixedLow! := 1.5f64 + 1.5f64
   fixedHigh! := 2.0f64
-  stdo.line(clamp(b, fixedLow, fixedHigh)) // ERROR: clamp() necesita que el mínimo sea menor o igual que el máximo
+  stdo.line(clamp(b, fixedLow, fixedHigh)) // ERROR: clamp() needs a minimum less than or equal to the maximum
 }

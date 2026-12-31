@@ -4,34 +4,34 @@ struct Caja { n: Atomic<i32> }
 struct Dato { n: i32 }
 
 tomar(a: *Atomic<i32>) { a.get() }
-copiar(a: Atomic<i32>) { tomar(a) } // ERROR: un atómico no se clona
+copiar(a: Atomic<i32>) { tomar(a) } // ERROR: atomic values cannot be cloned
 
 main() {
-  _ := Atomic<i128>:new(0) // ERROR: Atomic no admite i128
-  _ := Atomic<u128>:new(0) // ERROR: Atomic no admite u128
-  _ := Atomic<f32>:new(0.0) // ERROR: Atomic no admite f32
-  _ := Atomic<f64>:new(0.0) // ERROR: Atomic no admite f64
-  _ := Atomic<rune>:new('a') // ERROR: Atomic no admite rune
-  _ := Atomic<text>:new("a") // ERROR: Atomic no admite text
-  _ := Atomic<Dato>:new(Dato { n: 1 }) // ERROR: Atomic no admite Dato
-  _ := Atomic<i32[]>:new([1]) // ERROR: Atomic no admite i32[]
-  _ := Atomic<i32> {} // ERROR: Atomic es opaco
-  _ := Atomic<i32>:new(false) // ERROR: esperaba i32, llegó bool
+  _ := Atomic<i128>:new(0) // ERROR: Atomic does not support i128
+  _ := Atomic<u128>:new(0) // ERROR: Atomic does not support u128
+  _ := Atomic<f32>:new(0.0) // ERROR: Atomic does not support f32
+  _ := Atomic<f64>:new(0.0) // ERROR: Atomic does not support f64
+  _ := Atomic<rune>:new('a') // ERROR: Atomic does not support rune
+  _ := Atomic<text>:new("a") // ERROR: Atomic does not support text
+  _ := Atomic<Dato>:new(Dato { n: 1 }) // ERROR: Atomic does not support Dato
+  _ := Atomic<i32[]>:new([1]) // ERROR: Atomic does not support i32[]
+  _ := Atomic<i32> {} // ERROR: Atomic is opaque
+  _ := Atomic<i32>:new(false) // ERROR: expected i32, got bool
   n := Atomic<i32>:new(0)
-  n.get({ order: "release" }) // ERROR: get no admite el orden "release"
-  n.get({ order: "acqrel" }) // ERROR: get no admite el orden "acqrel"
-  n.set(1, { order: "acquire" }) // ERROR: set no admite el orden "acquire"
-  n.set(1, { order: "acqrel" }) // ERROR: set no admite el orden "acqrel"
-  n.change((1, 2), { order: "consume" }) // ERROR: orden desconocido "consume"
-  n.add(1, { order: 1 }) // ERROR: order necesita un literal de texto
-  n.add(1, { otro: "relaxed" }) // ERROR: opción desconocida otro
-  n.get({ order: "acquire", order: "relaxed" }) // ERROR: opción order repetida
-  n.set(false) // ERROR: esperaba i32, llegó bool
-  n.change((1, false)) // ERROR: esperaba i32, llegó bool
-  n.and(true) // ERROR: Atomic<i32> no tiene el método and
-  n.or(false) // ERROR: Atomic<i32> no tiene el método or
-  _ := clone n // ERROR: un atómico no se clona
+  n.get({ order: "release" }) // ERROR: get does not support order "release"
+  n.get({ order: "acqrel" }) // ERROR: get does not support order "acqrel"
+  n.set(1, { order: "acquire" }) // ERROR: set does not support order "acquire"
+  n.set(1, { order: "acqrel" }) // ERROR: set does not support order "acqrel"
+  n.change((1, 2), { order: "consume" }) // ERROR: unknown order "consume"
+  n.add(1, { order: 1 }) // ERROR: order needs a text literal
+  n.add(1, { otro: "relaxed" }) // ERROR: unknown option otro
+  n.get({ order: "acquire", order: "relaxed" }) // ERROR: duplicate order option
+  n.set(false) // ERROR: expected i32, got bool
+  n.change((1, false)) // ERROR: expected i32, got bool
+  n.and(true) // ERROR: Atomic<i32> has no method and
+  n.or(false) // ERROR: Atomic<i32> has no method or
+  _ := clone n // ERROR: an atomic value cannot be cloned
   caja := Caja { n: n }
-  _ := clone caja // ERROR: un atómico no se clona
-  n.get() // ERROR: se movió
+  _ := clone caja // ERROR: an atomic value cannot be cloned
+  n.get() // ERROR: n no longer has a value: it moved to the field n (line 34). An atomic value cannot be cloned
 }

@@ -3,7 +3,7 @@ package rust
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // Un solo trait por declaración. Sus instancias comparten los nombres de

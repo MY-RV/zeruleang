@@ -1,3 +1,3 @@
-#[local] // ERROR: #[local] ya no existe; usa #[sglthrd]
+#[local] // ERROR: #[local] no longer exists; use #[sglthrd]
 struct Old {}
 main() {}

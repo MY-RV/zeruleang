@@ -1,11 +1,11 @@
-type i32 = { value: i32 } // ERROR: ya existe o está reservado
-type stdo = { value: i32 } // ERROR: ya existe o está reservado
+type i32 = { value: i32 } // ERROR: i32 already exists or is reserved
+type stdo = { value: i32 } // ERROR: stdo already exists or is reserved
 type Duplicate = { value: i32 }
-type Duplicate = { value: i32 } // ERROR: ya existe o está reservado
-type Scalar = i32 // ERROR: type necesita una forma de space
-type Cycle = Cycle // ERROR: forma de space circular
-type Bad = { value: i32 = "bad" } // ERROR: esperaba i32
+type Duplicate = { value: i32 } // ERROR: Duplicate already exists or is reserved
+type Scalar = i32 // ERROR: type needs an argument group shape or a union: type Scalar = { fields } or A | B
+type Cycle = Cycle // ERROR: cyclic argument group shape: Cycle
+type Bad = { value: i32 = "bad" } // ERROR: expected i32, got text
 type Fields = { value: i32 }
-struct Fields { value: i32 } // ERROR: ya existe o está reservado
-Fields() { } // ERROR: ya está reservado
+struct Fields { value: i32 } // ERROR: Fields already exists or is reserved
+Fields() { } // ERROR: Fields is already reserved
 main() { }

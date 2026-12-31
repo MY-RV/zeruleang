@@ -64,6 +64,6 @@ main() {
   stdo.line(update.n)
   sharedReading: Reading? = Reading { n: 8 }
   key := Ref:new(sharedReading)
-  lock(key.write:{v}) { v?.clear() } // WARNING: se ignora un Result
-  lock(key.read:{v}) { stdo.line(v?.read()) } // WARNING: se ignora un Result
+  lock(key.write:{v}) { v?.clear() } // WARNING: unused Result
+  lock(key.read:{v}) { stdo.line(v?.read()) } // WARNING: unused Result
 }

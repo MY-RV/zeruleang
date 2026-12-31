@@ -1,17 +1,17 @@
 interface Name {}
-enum Name { A } // ERROR: ya existe
+enum Name { A } // ERROR: Name already exists or is reserved
 struct Circle { n: i32 }
 struct Rect { n: i32 }
 type Shape = Circle | Rect
 main() {
  s: Shape = Circle { n: 3 }
  for {
-  x : i32 = match s { Circle => { break }; Rect => s.n } // ERROR: falta return
+  x : i32 = match s { Circle => { break }; Rect => s.n } // ERROR: missing return: match has a branch, rescue, or case without a value
   stdo.line(x)
   break
  }
- match s { Circle => { s = Rect { n: 2 }; stdo.line(s.n) }; else => {} } // ERROR: préstamos incompatibles
+ match s { Circle => { s = Rect { n: 2 }; stdo.line(s.n) }; else => {} } // ERROR: s is used with incompatible borrows in the same expression (active borrow)
 }
 partial(n: i32 | "none") {
- match n { 1 => stdo.line("one"); "none" => stdo.line("none") } // ERROR: match no cubre
+ match n { 1 => stdo.line("one"); "none" => stdo.line("none") } // ERROR: match does not cover i32
 }

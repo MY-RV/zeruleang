@@ -52,7 +52,7 @@ func outputBinding(p *pathRef) json.RawMessage {
 // IntoFuture impl for every Future adds no information to a concrete impl.
 func (s *signature) futureOutput(raw json.RawMessage, depth int) (json.RawMessage, bool, error) {
 	if depth > 24 {
-		return nil, false, fmt.Errorf("tipo de futuro recursivo no soportado")
+		return nil, false, fmt.Errorf("recursive future type is unsupported")
 	}
 	t := asType(raw)
 	d := s.lib.doc
@@ -63,7 +63,7 @@ func (s *signature) futureOutput(raw json.RawMessage, depth int) (json.RawMessag
 	if b, ok := d.futureBound(bounds); ok {
 		out := outputBinding(b)
 		if out == nil {
-			return nil, false, fmt.Errorf("falta el tipo Output del futuro")
+			return nil, false, fmt.Errorf("missing Output type for the future")
 		}
 		return out, true, nil
 	}
@@ -104,7 +104,7 @@ func (s *signature) futureOutput(raw json.RawMessage, depth int) (json.RawMessag
 		case different:
 			continue
 		case uncertain:
-			return nil, false, fmt.Errorf("los argumentos genéricos no determinan si el retorno implementa Future o IntoFuture")
+			return nil, false, fmt.Errorf("generic arguments do not determine whether the return type implements Future or IntoFuture")
 		}
 		subst := map[string]json.RawMessage{"Self": raw}
 		for name, bound := range bindings {
@@ -115,10 +115,10 @@ func (s *signature) futureOutput(raw json.RawMessage, depth int) (json.RawMessag
 			if assoc != nil && assoc.Name == "Output" && assoc.Inner.AssocType != nil {
 				next := substitute(assoc.Inner.AssocType.Type, subst)
 				if len(next) == 0 || string(next) == "null" {
-					return nil, false, fmt.Errorf("falta el tipo Output de la implementación")
+					return nil, false, fmt.Errorf("missing Output type for the implementation")
 				}
 				if output != nil && !reflect.DeepEqual(typeTree(output), typeTree(next)) {
-					return nil, false, fmt.Errorf("varias implementaciones definen tipos Output distintos")
+					return nil, false, fmt.Errorf("several implementations define different Output types")
 				}
 				output = next
 			}

@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/driver"
+	"github.com/my-rv/zeruleang/compiler/internal/driver"
 )
 
 // TestMain borra al final las compilaciones que las pruebas dejaron en la VM.

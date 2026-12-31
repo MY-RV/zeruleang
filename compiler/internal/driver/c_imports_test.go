@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	cadapter "github.com/my-rv/zeruleang/internal/adapter/c"
-	"github.com/my-rv/zeruleang/internal/backend/rust"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	cadapter "github.com/my-rv/zeruleang/compiler/internal/adapter/c"
+	"github.com/my-rv/zeruleang/compiler/internal/backend/rust"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func fixtureCHeader(cfg cLibrary) (*cadapter.Library, error) {
@@ -42,7 +42,7 @@ func TestCConfiguration(t *testing.T) {
 	}
 	lib := cfg.cLibrary("sample")
 	if lib.Header != "api.h" || lib.Link != "native" || len(lib.Include) != 2 || lib.Include[0] != filepath.Join(dir, "include") || lib.Include[1] != "/usr/include" || len(lib.Lib) != 1 || lib.Lib[0] != filepath.Join(dir, "lib") {
-		t.Fatalf("configuración de C: %+v", lib)
+		t.Fatalf("C configuration: %+v", lib)
 	}
 	for name, link := range map[string]string{"math": "m", "sqlite3": "sqlite3", "string": "", "stdlib": "", "stdio": ""} {
 		dep := cfg.cLibrary(name)
@@ -53,7 +53,7 @@ func TestCConfiguration(t *testing.T) {
 	for _, bad := range []string{"c: { math: {header: '>'} }", "c: { foo: {include: [false]} }", "c: { math: {typo: m} }", "rust: { cbridge: \"1\" }"} {
 		write(bad)
 		if _, err := readConfig(entry); err == nil {
-			t.Errorf("aceptó %s", bad)
+			t.Errorf("accepted %s", bad)
 		}
 	}
 }
@@ -70,7 +70,7 @@ func TestCSharedModule(t *testing.T) {
 		return cadapter.Parse([]byte(`{"kind":"TranslationUnitDecl","inner":[{"kind":"FunctionDecl","name":"f","type":{"qualType":"void (void)"}},{"kind":"FunctionDecl","name":"g","type":{"qualType":"void (void)"}}]}`), nil)
 	})
 	if len(ds) != 0 || len(files) != 1 || count != 1 || a.Target != b.Target || a.Target != files[0] || len(files[0].Funcs) != 2 {
-		t.Fatalf("módulo repetido: %v %v %d", files, ds, count)
+		t.Fatalf("duplicate module: %v %v %d", files, ds, count)
 	}
 }
 
@@ -94,7 +94,7 @@ func TestCBridgeFiles(t *testing.T) {
 	}
 	for _, path := range []string{source, filepath.Join(dir, "cbridge", "Cargo.toml"), filepath.Join(dir, ".cargo", "config.toml")} {
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
-			t.Errorf("quedó %s: %v", path, err)
+			t.Errorf("%s remained: %v", path, err)
 		}
 	}
 }
@@ -136,7 +136,7 @@ mkdir -p "$2"
 clang -I "$1/include" -c "$1/point.c" -o "$2/point.o"
 ar rcs "$2/libpoint.a" "$2/point.o"`
 	if out, err := runner.ExecCmd(nil, nil, "/bin/sh", "-c", script, "point", dir, lib).CombinedOutput(); err != nil {
-		t.Fatalf("no se pudo compilar point.c: %v\n%s", err, out)
+		t.Fatalf("could not compile point.c: %v\n%s", err, out)
 	}
 	return entry
 }
@@ -170,7 +170,7 @@ main() { unsafe({ level: "unstructured" }) { _out := api.echo(Pair { n: 1, p: ni
 			}
 			for _, part := range []string{`unsafe extern "C"`, `#[link_name = "` + tc.symbol + `"]`, "fn foreign0" + tc.signature, "pub fn call0" + tc.signature, "unsafe { foreign0("} {
 				if !strings.Contains(out.Bridges["cbridge"], part) {
-					t.Errorf("falta %q en %s", part, out.Bridges["cbridge"])
+					t.Errorf("missing %q in %s", part, out.Bridges["cbridge"])
 				}
 			}
 			if tc.link == "" && strings.Contains(out.Bridges["cbridge"], "#[link(") || tc.link != "" && !strings.Contains(out.Bridges["cbridge"], `#[link(name = "`+tc.link+`")]`) {
@@ -183,7 +183,7 @@ main() { unsafe({ level: "unstructured" }) { _out := api.echo(Pair { n: 1, p: ni
 	}
 	out, err := compileSource("main.zr", "main() {}", Options{})
 	if err != nil || out.Bridges["cbridge"] != "" || strings.Contains(out.Code, "cbridge") {
-		t.Fatalf("sin C: %v %+v", err, out)
+		t.Fatalf("without C: %v %+v", err, out)
 	}
 }
 
@@ -192,7 +192,7 @@ func TestLocalCMissingCompiler(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	_, err := CompileSource("main.zr", `import { cos } from "c:math"
 main() {}`)
-	if err == nil || !strings.Contains(err.Error(), "falta clang o cc en PATH") {
+	if err == nil || !strings.Contains(err.Error(), "clang or cc is missing from PATH") {
 		t.Fatal(err)
 	}
 }
@@ -234,11 +234,11 @@ esac
 			out, err := CompileSource(filepath.Join(dir, "main.zr"), `import { f } from "c:sample"
 main() { unsafe({ level: "unstructured" }) { f() } }`)
 			if err != nil || !strings.Contains(out, "::cbridge::call0(") {
-				t.Fatalf("puente de C: %v\n%s", err, out)
+				t.Fatalf("C bridge: %v\n%s", err, out)
 			}
 			data, err := os.ReadFile(log)
 			if err != nil || string(data) != tool+"\n"+tool+"\n" {
-				t.Fatalf("invocaciones de C: %q (%v)", data, err)
+				t.Fatalf("C invocations: %q (%v)", data, err)
 			}
 		})
 	}
@@ -248,13 +248,13 @@ func TestLocalCHeaderIncompatibleCC(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("PATH", dir)
 	t.Setenv("ZERULEAN_RUNNER", "local")
-	const compiler = "#!/bin/sh\nprintf '%s\\n' 'opción desconocida -Xclang' >&2\nexit 1\n"
+	const compiler = "#!/bin/sh\nprintf '%s\\n' 'unknown option -Xclang' >&2\nexit 1\n"
 	if err := os.WriteFile(filepath.Join(dir, "cc"), []byte(compiler), 0755); err != nil {
 		t.Fatal(err)
 	}
 	_, err := CompileSource(filepath.Join(dir, "main.zr"), `import { f } from "c:sample"
 main() {}`)
-	if err == nil || !strings.Contains(err.Error(), "usa Clang o un cc que admita -ast-dump=json") {
+	if err == nil || !strings.Contains(err.Error(), "use Clang or a cc that supports -ast-dump=json") {
 		t.Fatal(err)
 	}
 }
@@ -274,13 +274,13 @@ main() { unsafe({ level: "unstructured" }) { stdo.line(coseno(0.0)) } }`
 	if _, err := CompileSource(entry, src); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := CompileSource(entry, strings.Replace(src, "c:math", "c:zr_no_such_header", 1)); err == nil || !strings.Contains(err.Error(), "falta la cabecera de C zr_no_such_header.h") {
+	if _, err := CompileSource(entry, strings.Replace(src, "c:math", "c:zr_no_such_header", 1)); err == nil || !strings.Contains(err.Error(), "missing C header zr_no_such_header.h") {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
 	a := Analyze(entry, map[string]string{entry: src})
 	if len(a.Diagnostics) != 0 || len(a.Files) != 2 || a.Files[0].Imports[0].Target != a.Files[1] {
-		t.Fatalf("análisis de la instantánea: %v", a.Diagnostics)
+		t.Fatalf("snapshot analysis: %v", a.Diagnostics)
 	}
 }
 
@@ -315,6 +315,6 @@ func TestCPointLibrary(t *testing.T) {
 	}
 	want, err := os.ReadFile(filepath.Join(root, "modules", "c_point.rs"))
 	if err != nil || string(want) != out.Code {
-		t.Fatalf("el AST real difiere de la instantánea: %v\n%s", err, out.Code)
+		t.Fatalf("actual AST differs from snapshot: %v\n%s", err, out.Code)
 	}
 }

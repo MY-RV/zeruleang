@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func integerList(list *ir.TypeList) bool {

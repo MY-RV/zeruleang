@@ -4,8 +4,8 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 type builtinFamily uint8
@@ -408,7 +408,7 @@ func (m memMethod) result(receiver, elem ir.Type) ir.Type {
 func (c *checker) associatedBuiltin(e *syntax.Call, f *syntax.Selector, explicit []*syntax.TypeExpr, want ir.Type) ir.Expr {
 	if base, args := c.handleOwner(e, f); base != nil {
 		if len(explicit) != 0 {
-			c.errf(f.Pos, "el tipo va en la manija; usa %s<T>:new(…)", base.Name)
+			c.errf(f.Pos, "put the type on the handle; use %s<T>:new(…)", base.Name)
 			return bad
 		}
 		return c.handleCall(e, base, args, want)
@@ -429,13 +429,13 @@ func (c *checker) associatedBuiltin(e *syntax.Call, f *syntax.Selector, explicit
 		if f.Name == "keys" && len(explicit) == 0 {
 			return c.lockKeys(e)
 		}
-		c.errf(f.Pos, "usa Lock:keys(…) para armar las llaves")
+		c.errf(f.Pos, "use Lock:keys(…) to assemble the lock keys")
 		return bad
 	case "ActiveLock", "LockOptions", "LockToken":
-		c.errf(f.Pos, "%s no se fabrica; lo entrega lock", c.languageName(f.X))
+		c.errf(f.Pos, "%s is provided by lock and cannot be constructed directly", c.languageName(f.X))
 		return bad
 	case "LockKey":
-		c.errf(f.Pos, "LockKey no se fabrica; usa as {key}")
+		c.errf(f.Pos, "LockKey cannot be constructed directly; use as {key}")
 		return bad
 	case "Array":
 		if x := c.arrayNamespace(e, f, explicit); x != nil {
@@ -472,7 +472,7 @@ func (c *checker) hintedBuiltin(e *syntax.Call, f *syntax.Selector) ir.Expr {
 		}
 	}
 	if !f.Associated && c.typeHint(f.X) == ir.UTF && lookupBuiltinInFamily(builtinText, ir.String, f.Name).result != nil {
-		c.errf(f.Pos, "%s necesita una codificación concreta; usa Text:toUtf8, Text:toUtf16 o Text:toUtf32", f.Name)
+		c.errf(f.Pos, "%s needs a concrete encoding; use Text:toUtf8, Text:toUtf16, or Text:toUtf32", f.Name)
 		return bad
 	}
 	if te := c.arrayConstructor(f); te != nil {
@@ -492,7 +492,7 @@ func (c *checker) hintedBuiltin(e *syntax.Call, f *syntax.Selector) ir.Expr {
 func (c *checker) receiverBuiltin(e *syntax.Call, f *syntax.Selector, recv ir.Expr, explicit []*syntax.TypeExpr) ir.Expr {
 	if ir.IsFiltered(recv.Type()) && f.Name == "len" {
 		if len(e.Args) != 0 || len(explicit) != 0 {
-			c.errf(e.Pos, "len() pide 0 argumentos")
+			c.errf(e.Pos, "len() takes 0 arguments")
 			return bad
 		}
 		return &ir.Len{X: recv}

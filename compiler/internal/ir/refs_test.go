@@ -14,12 +14,12 @@ func TestSameSharedKeyPortilla(t *testing.T) {
 		want bool
 	}{
 		{"misma portilla", port(root, read), true},
-		{"otro permiso de la misma manija", port(root, write), false},
-		{"otra manija del mismo nombre", port(another, read), false},
+		{"another permit from the same handle", port(root, write), false},
+		{"another handle with the same name", port(another, read), false},
 	} {
 		a := port(root, read)
 		if SameSharedKey(a, tc.b) != tc.want || SameSharedKey(tc.b, a) != tc.want {
-			t.Errorf("%s: se esperaba %t en ambos sentidos", tc.name, tc.want)
+			t.Errorf("%s: expected %t in both directions", tc.name, tc.want)
 		}
 	}
 }

@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) resolveType(te *syntax.TypeExpr) ir.Type {
@@ -25,20 +25,20 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		return st
 	}
 	if te.Name == "string" {
-		c.errf(te.Pos, "usa text: string ya no existe")
+		c.errf(te.Pos, "use text; string no longer exists")
 		return ir.Invalid
 	}
 	if te.Name == "error" {
 		if te.Optional {
-			c.errf(te.Pos, "usa Error?: el tipo error ya no existe")
+			c.errf(te.Pos, "use Error?; the error type no longer exists")
 		} else {
-			c.errf(te.Pos, "usa Error: el tipo error ya no existe")
+			c.errf(te.Pos, "use Error; the error type no longer exists")
 		}
 		return ir.Invalid
 	}
 	if te.Name == "Array" && !c.userName("Array") {
 		if len(te.Args) != 1 {
-			c.errf(te.Pos, "Array pide un tipo: Array<T>")
+			c.errf(te.Pos, "Array takes one type: Array<T>")
 			return ir.Invalid
 		}
 		copy := *te
@@ -63,7 +63,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		if te.Mark == "" && !te.Optional {
 			return ir.Void
 		}
-		c.errf(te.Pos, "void no lleva marca ni ?: no hay ningún valor que prestar, entregar o dejar en nil")
+		c.errf(te.Pos, "void takes no mark or ? because it has no value to borrow, move, or set to nil")
 		return ir.Invalid
 	}
 	if te.Function {
@@ -97,7 +97,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 	}
 	if te.Name == "Integer" {
 		if len(te.Args) != 0 {
-			c.errf(te.Pos, "%s no recibe tipos", te.Name)
+			c.errf(te.Pos, "%s takes no types", te.Name)
 			return ir.Invalid
 		}
 		var parts []*syntax.TypeExpr
@@ -119,18 +119,18 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 	}
 	if te.Group {
 		if te.Mark != "" || te.Optional {
-			c.errf(te.Pos, "un space no lleva marcas ni ?; marca sus campos")
+			c.errf(te.Pos, "an argument group takes no marks or ?; mark its fields")
 		}
 		return c.groupType(te)
 	}
 	if alias := c.aliases[te.Name]; alias != nil {
 		t := alias.owner.resolveAlias(alias)
 		if st, ok := t.(*ir.Struct); ok && st.COpaque && !behindPointer {
-			c.errf(te.Pos, "%s es opaco en C; úsalo solo detrás de @", te.Name)
+			c.errf(te.Pos, "%s is opaque in C; use it only behind @", te.Name)
 			return ir.Invalid
 		}
 		if t.Kind() == ir.KGroup && (te.Mark != "" || te.Optional) {
-			c.errf(te.Pos, "un space no lleva marcas ni ?; marca sus campos")
+			c.errf(te.Pos, "an argument group takes no marks or ?; mark its fields")
 			return ir.Invalid
 		}
 		if te.Optional {
@@ -150,7 +150,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		return ir.TupleOf(ts...)
 	}
 	if te.Mark != "" {
-		c.errf(te.Pos, "la marca %s describe el acceso en parámetros, receptores y retornos; escribe el tipo sin la marca aquí", te.Mark)
+		c.errf(te.Pos, "mark %s describes access on parameters, receivers, and return types; write the type without the mark here", te.Mark)
 		return ir.Invalid
 	}
 	var t ir.Type
@@ -161,7 +161,7 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 			return ir.Invalid
 		}
 		if containsStoredGroup(elem) {
-			c.errf(te.Pos, "un space no se guarda en arrays; usa un struct")
+			c.errf(te.Pos, "an argument group cannot be stored in an array; use a struct")
 			return ir.Invalid
 		}
 		t = ir.ArrayOf(elem)
@@ -177,10 +177,10 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 	} else if p := c.typeParams[te.Name]; p != nil {
 		t = p
 	} else if nativeName == "LockToken" {
-		c.errf(te.Pos, "LockToken se usa como @LockToken o @LockToken?")
+		c.errf(te.Pos, "LockToken is used as @LockToken or @LockToken?")
 		return ir.Invalid
 	} else if nativeName == "Extern" {
-		c.errf(te.Pos, "Extern solo se usa en Extern:new<Interfaz>(…)")
+		c.errf(te.Pos, "Extern is used only in Extern:new<Interface>(…)")
 		return ir.Invalid
 	} else if nativeName == "Lockeable" || nativeName == "MustLock" {
 		t = c.lockContract(te)
@@ -192,17 +192,17 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		t = c.errorType
 	} else if te.Name == "Yield" {
 		if len(te.Args) != 1 {
-			c.errf(te.Pos, "Yield pide un tipo: Yield<T>")
+			c.errf(te.Pos, "Yield takes one type: Yield<T>")
 			return ir.Invalid
 		}
 		elem := c.resolveType(te.Args[0])
 		if elem == ir.Void || elem == ir.Never || elem.Kind() == ir.KGroup {
-			c.errf(te.Pos, "Yield necesita un tipo de valor para sus elementos")
+			c.errf(te.Pos, "Yield needs a value type for its elements")
 		}
 		t = ir.YieldOf(elem)
 	} else if te.Name == "Result" && !c.userName("Result") {
 		if len(te.Args) < 1 || len(te.Args) > 2 {
-			c.errf(te.Pos, "Result pide Result<T> o Result<T, Error>")
+			c.errf(te.Pos, "Result takes Result<T> or Result<T, Error>")
 			return ir.Invalid
 		}
 		if len(te.Args) == 2 {
@@ -211,20 +211,20 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 				return ir.Invalid
 			}
 			if failure != c.errorType {
-				c.errf(te.Args[1].Pos, "el segundo tipo de Result debe ser Error; usa Result<T>")
+				c.errf(te.Args[1].Pos, "second type of Result must be Error; use Result<T>")
 				return ir.Invalid
 			}
 		}
 		t = ir.ResultOf(c.resolveType(te.Args[0]))
 	} else if te.Name == "Async" && !c.userName("Async") {
 		if len(te.Args) != 1 {
-			c.errf(te.Pos, "Async pide un tipo: Async<T>")
+			c.errf(te.Pos, "Async takes one type: Async<T>")
 			return ir.Invalid
 		}
 		t = ir.AsyncOf(c.resolveType(te.Args[0]))
 	} else if (te.Name == "Iterator" || te.Name == "Iterable") && !c.userName(te.Name) {
 		if len(te.Args) != 1 {
-			c.errf(te.Pos, "%s pide un tipo: %s<T>", te.Name, te.Name)
+			c.errf(te.Pos, "%s takes one type: %s<T>", te.Name, te.Name)
 			return ir.Invalid
 		}
 		t = ir.IteratorOf(c.resolveType(te.Args[0]), te.Name == "Iterable")
@@ -243,24 +243,24 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 			if len(args) == 0 {
 				for _, p := range st.TypeParams {
 					if c.typeParams[p.Name] != p {
-						c.errf(te.Pos, "%s necesita argumentos de tipo; usa %s<T>", st.Name, st.Name)
+						c.errf(te.Pos, "%s needs type arguments; use %s<T>", st.Name, st.Name)
 						return ir.Invalid
 					}
 					args = append(args, p)
 				}
 			}
 			if len(args) != len(st.TypeParams) {
-				c.errf(te.Pos, "%s pide %d tipos, recibió %d", st.Name, len(st.TypeParams), len(args))
+				c.errf(te.Pos, "%s takes %d types, got %d", st.Name, len(st.TypeParams), len(args))
 				return ir.Invalid
 			}
 			if ir.IsHandleType(st) && st.Name != "RefLock" && ir.ContainsExclusive(args[0]) {
-				c.errf(te.Pos, "%s necesita un valor propio; el permiso de escritura se declara en RefLock<&T> de zr:sync", st.Name)
+				c.errf(te.Pos, "%s needs an owned value; write access is declared in RefLock<&T> from zr:sync", st.Name)
 				return ir.Invalid
 			}
 			c.checkConstraints(st.TypeParams, args, te.Pos)
 			t = ir.Instantiate(st, args)
 		} else if len(te.Args) > 0 {
-			c.errf(te.Pos, "%s no es genérico; quita <…>", st.Name)
+			c.errf(te.Pos, "%s is not generic; remove <…>", st.Name)
 		}
 	} else {
 		var ok bool
@@ -271,22 +271,22 @@ func (c *checker) resolveTypeAt(te *syntax.TypeExpr, behindPointer bool) ir.Type
 		}
 	}
 	if st, ok := t.(*ir.Struct); ok && st.COpaque && !behindPointer {
-		c.errf(te.Pos, "%s es opaco en C; úsalo solo detrás de @", te.Name)
+		c.errf(te.Pos, "%s is opaque in C; use it only behind @", te.Name)
 		return ir.Invalid
 	}
 	if isArrayLength(t) {
-		c.errf(te.Pos, "%s es un parámetro de largo; úsalo en T[%s]", te.Name, te.Name)
+		c.errf(te.Pos, "%s is a length parameter; use it in T[%s]", te.Name, te.Name)
 		return ir.Invalid
 	}
 	if len(te.Args) > 0 && nativeName != "MustLock" {
 		switch t.(type) {
 		case *ir.Struct, *ir.Iterator, *ir.Async, *ir.Yield, *ir.Result:
 		default:
-			c.errf(te.Pos, "%s no recibe argumentos de tipo; quita <…>", t)
+			c.errf(te.Pos, "%s takes no type arguments; remove <…>", t)
 		}
 	}
 	if te.Optional && t.Kind() == ir.KGroup {
-		c.errf(te.Pos, "un space no puede ser opcional; usa un struct")
+		c.errf(te.Pos, "an argument group cannot be optional; use a struct")
 		return ir.Invalid
 	}
 	if te.Optional {
@@ -311,7 +311,7 @@ func (c *checker) arrayLength(x syntax.Expr) ir.Type {
 		if x.Suffix != "" {
 			t, _ := ir.Lookup(x.Suffix)
 			if t == nil || !ir.IsInt(t) {
-				c.errf(x.Pos, "el largo del array fijo necesita un entero")
+				c.errf(x.Pos, "fixed-length array needs an integer length")
 				return ir.Invalid
 			}
 			if c.intLit(x.Pos, x.Text, x.Suffix, false, ir.Usize).Type() == ir.Invalid {
@@ -322,7 +322,7 @@ func (c *checker) arrayLength(x syntax.Expr) ir.Type {
 		if err == nil {
 			return ir.ArrayLength(n)
 		}
-		c.errf(x.Pos, "el largo del array fijo debe caber en usize")
+		c.errf(x.Pos, "fixed-length array length must fit in usize")
 	case *syntax.Ident:
 		if t := c.concreteTypes[x.Name]; isArrayLength(t) {
 			return t
@@ -330,9 +330,9 @@ func (c *checker) arrayLength(x syntax.Expr) ir.Type {
 		if t := c.typeParams[x.Name]; t != nil && t.Numeric {
 			return t
 		}
-		c.errf(x.Pos, "%s no es un parámetro de largo; usa un entero o decláralo en la firma", x.Name)
+		c.errf(x.Pos, "%s is not a length parameter; use an integer or declare it in the signature", x.Name)
 	default:
-		c.errf(x.ExprPos(), "el largo de un array fijo necesita un entero no negativo o un parámetro de largo")
+		c.errf(x.ExprPos(), "fixed-length array needs a nonnegative integer or a length parameter")
 	}
 	return ir.Invalid
 }
@@ -376,7 +376,7 @@ func (c *checker) resolveAlias(a *groupAlias) ir.Type {
 	}
 	name := a.decl.Name
 	if c.aliasActive[name] {
-		c.errf(a.syntax.Pos, "forma de space circular: %s", name)
+		c.errf(a.syntax.Pos, "cyclic argument group shape: %s", name)
 		return ir.Invalid
 	}
 	c.aliasActive[name] = true

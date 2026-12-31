@@ -1,9 +1,9 @@
 main() {
   xs := [1, 2]
-  xs[0..=1].push(3) // ERROR: es una vista
-  xs[0..=0][0] = 1 // ERROR: es una vista
+  xs[0..=1].push(3) // ERROR: this is a view
+  xs[0..=0][0] = 1 // ERROR: this is a view
   s := "abc"
-  stdo.line(s[0..=-1]) // ERROR: un índice no puede ser negativo
-  stdo.line(s[false..=1]) // ERROR: el índice debe ser entero
-  stdo.line(xs[0..=1.5].len()) // ERROR: el índice debe ser entero
+  stdo.line(s[0..=-1]) // ERROR: index cannot be negative (-1)
+  stdo.line(s[false..=1]) // ERROR: index must be an integer, got bool
+  stdo.line(xs[0..=1.5].len()) // ERROR: index must be an integer, got f64
 }

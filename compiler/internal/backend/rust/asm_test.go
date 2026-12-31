@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/check"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/check"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func TestAsmBridgeDefersStayInTheirArchitecture(t *testing.T) {
@@ -34,13 +34,13 @@ main() {
 		"out(\"x0\") _",
 	} {
 		if !strings.Contains(bridge, want) {
-			t.Fatalf("falta %q en el puente:\n%s", want, bridge)
+			t.Fatalf("missing %q in the bridge:\n%s", want, bridge)
 		}
 	}
 	if strings.Count(bridge, "::core::arch::asm!(") != 1 {
-		t.Fatalf("se añadió assembly fuera del destino de la rama:\n%s", bridge)
+		t.Fatalf("assembly was emitted outside the branch target:\n%s", bridge)
 	}
 	if !strings.Contains(out.Code, "#[cfg(target_arch = \"aarch64\")] let asm_result = ::asmbridge::exec_0();") {
-		t.Fatalf("la limpieza perdió el cfg de la rama:\n%s", out.Code)
+		t.Fatalf("cleanup lost the branch cfg:\n%s", out.Code)
 	}
 }

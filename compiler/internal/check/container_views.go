@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // El tipo zerulean no cambia. Cada local puede elegir almacenamiento prestado
@@ -354,7 +354,7 @@ func (c *checker) finishContainers(body *ir.Block) {
 	}
 	for part, info := range c.containers.parts {
 		if !part.InContainer {
-			c.needClone(part.X, info.pos, "el contenedor necesita datos propios")
+			c.needClone(part.X, info.pos, "container needs owned data")
 		}
 	}
 }

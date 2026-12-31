@@ -1,1 +1,1 @@
-itn value(): i32 { return missing() } // ERROR: missing
+itn value(): i32 { return missing() } // ERROR: function missing does not exist

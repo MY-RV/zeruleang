@@ -1,2 +1,2 @@
-import { PRIVATE } from "./values" // ERROR: PRIVATE es loc
+import { PRIVATE } from "./values" // ERROR: PRIVATE is loc and cannot be imported
 main() {}

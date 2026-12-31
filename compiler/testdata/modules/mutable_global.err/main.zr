@@ -1,10 +1,10 @@
-import { privada } from "./values" // ERROR: privada es loc
-import { oculto } from "./values" // ERROR: el tipo Oculto es loc
+import { privada } from "./values" // ERROR: privada is loc and cannot be imported
+import { oculto } from "./values" // ERROR: type Oculto is loc
 import { mutable } from "./values"
 
 valor(): i32 => 42
-dinamica := valor() // ERROR: expresión constante
-copia := mutable // ERROR: expresión constante
-fija! := mutable // ERROR: expresión constante
-mal: bool = 42 // ERROR: esperaba bool
+dinamica := valor() // ERROR: constant needs a constant expression
+copia := mutable // ERROR: constant needs a constant expression
+fija! := mutable // ERROR: constant needs a constant expression
+mal: bool = 42 // ERROR: expected bool, got i32
 main() {}

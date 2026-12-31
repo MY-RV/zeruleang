@@ -1,29 +1,29 @@
 struct Entry { value: i32 }
 readOnly(xs: i32[], entries: Entry[]) {
-  xs[0] = 1 // ERROR: es una vista; usa &T[] o *T[]
-  xs.push(1) // ERROR: es una vista; usa &T[] o *T[]
-  xs.pop() // ERROR: es una vista; usa &T[] o *T[]
-  xs.cap() // ERROR: es una vista; usa &T[] o *T[]
-  xs.reserve(1) // ERROR: es una vista; usa &T[] o *T[]
-  xs.clear() // ERROR: es una vista; usa &T[] o *T[]
-  xs.pushStart(1) // ERROR: es una vista; usa &T[] o *T[]
-  xs.pushAt(0, 1) // ERROR: es una vista; usa &T[] o *T[]
-  xs.popStart() // ERROR: es una vista; usa &T[] o *T[]
-  xs.popAt(0) // ERROR: es una vista; usa &T[] o *T[]
-  xs.tryPop() // ERROR: es una vista; usa &T[] o *T[]
-  xs.tryPopStart() // ERROR: es una vista; usa &T[] o *T[]
-  entries[0].value = 1 // ERROR: es una vista; usa &T[] o *T[]
+  xs[0] = 1 // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  xs.push(1) // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  xs.pop() // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  xs.cap() // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  xs.reserve(1) // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  xs.clear() // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  xs.pushStart(1) // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  xs.pushAt(0, 1) // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  xs.popStart() // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  xs.popAt(0) // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  xs.tryPop() // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  xs.tryPopStart() // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  entries[0].value = 1 // ERROR: this is a view; use &T[] or *T[] (read borrow)
 }
 main() {
   xs := [1, 2, 3]
-  xs[0..1].push(4) // ERROR: es una vista; usa &T[] o *T[]
-  xs[0..1][0] = 4 // ERROR: es una vista; usa &T[] o *T[]
-  xs[0..1].cap() // ERROR: es una vista; usa &T[] o *T[]
+  xs[0..1].push(4) // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  xs[0..1][0] = 4 // ERROR: this is a view; use &T[] or *T[] (read borrow)
+  xs[0..1].cap() // ERROR: this is a view; use &T[] or *T[] (read borrow)
   view := xs[0..1]
-  view.clear() // ERROR: es una vista; usa &T[] o *T[]
+  view.clear() // ERROR: this is a view; use &T[] or *T[] (view is a borrowed read view)
   nested := [[1]]
   outer := nested[0..1]
-  outer[0].cap() // ERROR: es una vista; usa &T[] o *T[]
+  outer[0].cap() // ERROR: this is a view; use &T[] or *T[] (outer is a borrowed read view)
   entries := [Entry { value: 1 }]
-  entries[0..1][0].value = 3 // ERROR: es una vista; usa &T[] o *T[]
+  entries[0..1][0].value = 3 // ERROR: this is a view; use &T[] or *T[] (read borrow)
 }

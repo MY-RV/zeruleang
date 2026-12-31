@@ -5,13 +5,13 @@ editBoth(a: &Job[], b: &Job[]) { }
 &Job.rename(name: text) { this.name = clone name }
 main() {
   jobs := [Job { name: "a" }]
-  edit(jobs, jobs[0]) // ERROR: préstamo
+  edit(jobs, jobs[0]) // ERROR: jobs is used with incompatible borrows in the same expression (active borrow)
   pair := Pair { left: [], right: [] }
   editBoth(pair.left, pair.right)
-  editBoth(pair.left, pair.left) // ERROR: préstamo
+  editBoth(pair.left, pair.left) // ERROR: pair is used with incompatible borrows in the same expression (active borrow)
   for j in pair.left {
-    pair.left.push(Job { name: "x" }) // ERROR: préstamo
-    pair.left[0].rename("x") // ERROR: préstamo
+    pair.left.push(Job { name: "x" }) // ERROR: pair has an active borrow
+    pair.left[0].rename("x") // ERROR: pair has an active borrow
     pair.right.push(Job { name: "ok" })
   }
 }

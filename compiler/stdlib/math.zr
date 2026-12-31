@@ -1,119 +1,119 @@
-// Relación entre la circunferencia y su diámetro.
+// Ratio of a circle's circumference to its diameter.
 pub PI! := 3.141592653589793f64
 
-// Ángulo en radianes de una vuelta completa.
+// Angle of a full turn in radians.
 pub TAU! := 6.283185307179586f64
 
-// Número de Euler, base del logaritmo natural.
+// Euler's number, the base of the natural logarithm.
 pub E! := 2.718281828459045f64
 
 loc type Decimal = f32 | f64
 loc type Number = i8 | i16 | i32 | i64 | i128 | isize | u8 | u16 | u32 | u64 | u128 | usize | f32 | f64
 
-// Espacio de nombres para las mismas operaciones que exporta zr:math.
+// Namespace for the same operations zr:math exports.
 pub struct Math {}
 
-// El compilador implementa estas firmas directamente para cada tipo numérico.
-// Raíz cuadrada. En enteros redondea hacia abajo y un valor negativo es una limitación capturable con checked.
+// The compiler implements these signatures directly for each numeric type.
+// Square root. On integers it rounds down, and a negative value is a limitation that checked can catch.
 pub sqrt<T: Number>(x: T): T {}
 
-// Raíz cúbica.
+// Cube root.
 pub cbrt<T: Decimal>(x: T): T {}
 
-// Eleva el número a n. En decimales, n tiene el mismo tipo que x. En enteros, n es u32 y checked puede capturar el desbordamiento.
+// Raises the number to the power n. On floats, n has the same type as x. On integers, n is u32 and checked can catch the overflow.
 pub pow<T: Number, N: Number>(x: T, n: N): T {}
 
-// Eleva e al número.
+// Raises e to the number.
 pub exp<T: Decimal>(x: T): T {}
 
-// Logaritmo natural, de base e.
+// Natural logarithm, base e.
 pub ln<T: Decimal>(x: T): T {}
 
-// Logaritmo de base 2.
+// Base 2 logarithm.
 pub log2<T: Decimal>(x: T): T {}
 
-// Logaritmo de base 10.
+// Base 10 logarithm.
 pub log10<T: Decimal>(x: T): T {}
 
-// Logaritmo en la base indicada.
+// Logarithm in the given base.
 pub log<T: Decimal>(x: T, base: T): T {}
 
-// Seno de un ángulo en radianes.
+// Sine of an angle in radians.
 pub sin<T: Decimal>(x: T): T {}
 
-// Coseno de un ángulo en radianes.
+// Cosine of an angle in radians.
 pub cos<T: Decimal>(x: T): T {}
 
-// Tangente de un ángulo en radianes.
+// Tangent of an angle in radians.
 pub tan<T: Decimal>(x: T): T {}
 
-// Arcoseno en radianes.
+// Arcsine in radians.
 pub asin<T: Decimal>(x: T): T {}
 
-// Arcocoseno en radianes.
+// Arccosine in radians.
 pub acos<T: Decimal>(x: T): T {}
 
-// Arcotangente en radianes.
+// Arctangent in radians.
 pub atan<T: Decimal>(x: T): T {}
 
-// Ángulo en radianes del punto (x, y), teniendo en cuenta el cuadrante.
+// Angle in radians of the point (x, y), taking the quadrant into account.
 pub atan2<T: Decimal>(y: T, x: T): T {}
 
-// Seno hiperbólico.
+// Hyperbolic sine.
 pub sinh<T: Decimal>(x: T): T {}
 
-// Coseno hiperbólico.
+// Hyperbolic cosine.
 pub cosh<T: Decimal>(x: T): T {}
 
-// Tangente hiperbólica.
+// Hyperbolic tangent.
 pub tanh<T: Decimal>(x: T): T {}
 
-// Hipotenusa de los catetos dados por el receptor y el argumento.
+// Hypotenuse of a right triangle with legs x and y.
 pub hypot<T: Decimal>(x: T, y: T): T {}
 
-// Redondea hacia menos infinito.
+// Rounds toward negative infinity.
 pub floor<T: Decimal>(x: T): T {}
 
-// Redondea hacia más infinito.
+// Rounds toward positive infinity.
 pub ceil<T: Decimal>(x: T): T {}
 
-// Devuelve -1, 0 o 1 en el tipo de x. Un NaN devuelve NaN y ambos ceros decimales devuelven cero.
+// Returns -1, 0, or 1 in the type of x. NaN returns NaN, and both float zeros return zero.
 pub sign<T: Number>(x: T): T {}
 
-// Acota el número al intervalo inclusivo entre min y max. Si min es mayor que max, se produce una limitación. Un límite NaN se ignora y un x NaN se conserva.
+// Limits the number to the inclusive range from min to max. If min is greater than max, a limitation occurs. A NaN bound is ignored, and a NaN x is kept.
 pub clamp<T: Number>(x: T, min: T, max: T): T {}
 
-// Convierte un ángulo de grados a radianes.
+// Converts an angle from degrees to radians.
 pub toRadians<T: Decimal>(x: T): T {}
 
-// Convierte un ángulo de radianes a grados.
+// Converts an angle from radians to degrees.
 pub toDegrees<T: Decimal>(x: T): T {}
 
-// Indica si el número es NaN.
+// Tells whether the number is NaN.
 pub isNaN<T: Decimal>(x: T): bool {}
 
-// Indica si el número es infinito, con cualquier signo.
+// Tells whether the number is infinite, with either sign.
 pub isInfinite<T: Decimal>(x: T): bool {}
 
-// Indica si el número es finito.
+// Tells whether the number is finite.
 pub isFinite<T: Decimal>(x: T): bool {}
 
-// Valor absoluto. En un entero con signo, checked puede atrapar el desbordamiento.
+// Absolute value. On a signed integer, checked can catch the overflow.
 pub abs<T: Number>(x: T): T {}
 
-// Devuelve el menor de los dos números.
+// Returns the smaller of the two numbers.
 pub min<T: Number>(a: T, b: T): T {}
 
-// Devuelve el mayor de los dos números.
+// Returns the larger of the two numbers.
 pub max<T: Number>(a: T, b: T): T {}
 
-// Redondea al entero más cercano y aleja de cero los empates.
+// Rounds to the nearest integer, with ties away from zero.
 pub round<T: Decimal>(x: T): T {}
 
-// Elimina la parte fraccionaria, hacia cero.
+// Drops the fractional part, toward zero.
 pub trunc<T: Decimal>(x: T): T {}
 
-// Las funciones asociadas comparten la implementación de las funciones sueltas.
+// The associated functions share the implementation of the loose functions.
 pub Math:sqrt<T: Number>(x: T): T {}
 pub Math:cbrt<T: Decimal>(x: T): T {}
 pub Math:pow<T: Number, N: Number>(x: T, n: N): T {}

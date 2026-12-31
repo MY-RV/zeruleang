@@ -1,2 +1,2 @@
-import { read } from "./api" // ERROR: el tipo Hidden es loc
+import { read } from "./api" // ERROR: type Hidden is loc
 main() {}

@@ -1,8 +1,8 @@
 keep(xs: *i32[]) { }
 main() {
   xs := [1]
-  ys := xs // WARNING: solo renombra xs
-  stdo.line(xs.len()) // ERROR: xs ya no tiene valor
+  ys := xs // WARNING: ys just renames xs
+  stdo.line(xs.len()) // ERROR: xs no longer has a value: it moved to ys (line 4). Use clone xs if you need a copy
   keep(clone ys)
   stdo.line(ys.len())
   words: text[] = []
@@ -11,25 +11,25 @@ main() {
   stdo.line(s)
   row := [2]
   rows := [row]
-  stdo.line(row.len()) // ERROR: row ya no tiene valor
+  stdo.line(row.len()) // ERROR: row no longer has a value: it moved to the array (line 13). Use clone row if you need a copy
   pushedRow := [8]
   rows.push(clone pushedRow)
   stdo.line(pushedRow.len())
   for borrowedRow in rows {
-    borrowedRow.push(1) // ERROR: préstamo
-    borrowedRow[0] = 1 // ERROR: préstamo
+    borrowedRow.push(1) // ERROR: use &T[] or *T[] (read borrow)
+    borrowedRow[0] = 1 // ERROR: use &T[] or *T[] (read borrow)
   }
   outer := [3]
   for i in 0..2 {
-    moved := outer // ERROR: outer se mueve dentro del for // WARNING: solo renombra outer
+    moved := outer // ERROR: outer is moved inside the for loop and has no value on the next iteration. Use clone outer // WARNING: moved just renames outer
   }
   branch := [4]
-  if true { movedBranch := branch } // WARNING: solo renombra branch // WARNING: esta condición siempre se cumple
-  stdo.line(branch.len()) // ERROR: branch ya no tiene valor
+  if true { movedBranch := branch } // WARNING: movedBranch just renames branch // WARNING: condition is always true
+  stdo.line(branch.len()) // ERROR: branch no longer has a value: it moved to movedBranch (line 27). Use clone branch if you need a copy
   live := [5]
   for v in live {
-    live.push(6) // ERROR: préstamo
-    live[0] = 7 // ERROR: préstamo
-    gone := live // ERROR: préstamo // WARNING: solo renombra live
+    live.push(6) // ERROR: live has an active borrow
+    live[0] = 7 // ERROR: live has an active borrow
+    gone := live // ERROR: live has an active borrow. Write clone live // WARNING: gone just renames live
   }
 }

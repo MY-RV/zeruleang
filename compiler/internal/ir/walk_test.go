@@ -26,7 +26,7 @@ func TestWalkOptions(t *testing.T) {
 			return true
 		})
 		if !slices.Equal(got, tc.want) {
-			t.Errorf("%+v: se esperaba %v, llegó %v", tc.opts, tc.want, got)
+			t.Errorf("%+v: expected %v, got %v", tc.opts, tc.want, got)
 		}
 	}
 }

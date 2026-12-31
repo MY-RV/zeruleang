@@ -1,15 +1,15 @@
-notLast(...items: i32[], n: i32) {} // ERROR: debe ser el último
-twice(...first: i32[], ...last: i32[]) {} // ERROR: solo se permite un parámetro variádico
-wrongType(...items: i32) {} // ERROR: necesita un tipo T[]
+notLast(...items: i32[], n: i32) {} // ERROR: variadic parameter must come last
+twice(...first: i32[], ...last: i32[]) {} // ERROR: only one variadic parameter is allowed
+wrongType(...items: i32) {} // ERROR: variadic parameter needs a T[] type
 values(...items: i32[]) {}
 texts(...items: text[]) {}
 readOnly(...items: i32[]) {
- items.push(1) // ERROR: vista
- items[0] = 2 // ERROR: vista
+ items.push(1) // ERROR: this is a view
+ items[0] = 2 // ERROR: this is a view
 }
 main() {
- values(1, "wrong") // ERROR: esperaba i32
- values(...["wrong"]) // ERROR: esperaba i32
- values([1, 2]) // ERROR: esperaba i32
- texts(1) // ERROR: esperaba text
+ values(1, "wrong") // ERROR: expected i32, got text
+ values(...["wrong"]) // ERROR: expected i32, got text
+ values([1, 2]) // ERROR: expected i32, got i32[]
+ texts(1) // ERROR: expected text, got i32
 }

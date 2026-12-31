@@ -9,14 +9,14 @@ struct Cursor {}
 &Cursor.next(): (Readable, bool) { return Local { n: 2 }, false }
 
 main() {
-  fromYield := thread { // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
+  fromYield := thread { // ERROR: cannot return Readable: implementation of Readable reaches type Local marked #[sglthrd]
     for item in seq() { return item }
     raise "empty"
   }
-  fromYield.wait() // WARNING: se ignora un Result
+  fromYield.wait() // WARNING: unused Result
 
   erased: Iterator<Readable> = Cursor {}
   item, _ := erased.next()
-  fromIterator := thread item.read() // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
-  fromIterator.wait() // WARNING: se ignora un Result
+  fromIterator := thread item.read() // ERROR: cannot move item: implementation of Readable reaches type Local marked #[sglthrd]
+  fromIterator.wait() // WARNING: unused Result
 }

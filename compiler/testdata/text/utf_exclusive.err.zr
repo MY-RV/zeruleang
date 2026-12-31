@@ -2,5 +2,5 @@ combine(write: &UTF, read: UTF) {}
 
 main() {
   s := "hello"
-  combine(s, s) // ERROR: préstamos incompatibles
+  combine(s, s) // ERROR: s is used with incompatible borrows in the same expression (active borrow)
 }

@@ -1,22 +1,22 @@
-bad<T>(a: T, b: T): bool { return a > b } // ERROR: no aplica a T
-wrong<T: Unknown>(a: T): T { return a } // ERROR: restricción genérica Unknown desconocida; declara o importa la interfaz o la lista de tipos
+bad<T>(a: T, b: T): bool { return a > b } // ERROR: > does not apply to T
+wrong<T: Unknown>(a: T): T { return a } // ERROR: unknown generic constraint Unknown; declare or import the interface or type list
 id<T>(a: T): T { return a }
 unused<T>(): i32 { return 1 }
 max<T: Ordered>(a: T, b: T): T { return a > b ? a : b }
 readInts<I: Iterator<i32>>(x: I) { }
-forward<I: Iterator<text>>(x: I) { readInts(x) } // ERROR: no cumple Iterator
+forward<I: Iterator<text>>(x: I) { readInts(x) } // ERROR: I does not satisfy Iterator
 struct Caja<T> { v: T }
 Caja<i32>.special(): i32 { return 1 }
-struct Empty<T> { n: i32 } // ERROR: no se usa en los campos
+struct Empty<T> { n: i32 } // ERROR: T is unused in the fields of Empty
 main() {
-  stdo.line(id<i32, i64>(1)) // ERROR: pide 1 tipos
-  stdo.line(id(1, 2)) // ERROR: pide 1 argumento
-  stdo.line(unused()) // ERROR: no se puede inferir T
-  stdo.line(max(true, false)) // ERROR: no cumple Ordered
-  stdo.line(id<i32>("x")) // ERROR: esperaba i32
-  n: i32<text> = 1 // ERROR: no recibe argumentos de tipo
-  b: Caja = Caja { v: 2 } // ERROR: necesita argumentos de tipo
-  stdo.line(Caja<bool> { v: false }.special()) // ERROR: el método special solo existe cuando T es i32
+  stdo.line(id<i32, i64>(1)) // ERROR: id takes 1 types, got 2
+  stdo.line(id(1, 2)) // ERROR: id() takes 1 argument(s), got 2
+  stdo.line(unused()) // ERROR: cannot infer T
+  stdo.line(max(true, false)) // ERROR: bool does not satisfy Ordered
+  stdo.line(id<i32>("x")) // ERROR: expected i32, got text
+  n: i32<text> = 1 // ERROR: i32 takes no type arguments
+  b: Caja = Caja { v: 2 } // ERROR: Caja needs type arguments
+  stdo.line(Caja<bool> { v: false }.special()) // ERROR: method special only exists when T is i32
 }
-reserved<i32>(n: i32): i32 { return n } // ERROR: está reservado
-bare() { if id<i32> { } } // ERROR: los argumentos de tipo necesitan una llamada
+reserved<i32>(n: i32): i32 { return n } // ERROR: i32 is reserved
+bare() { if id<i32> { } } // ERROR: type arguments need a call, Type:new(…), or a literal Type<T> { … }

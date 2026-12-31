@@ -1,25 +1,25 @@
 take(n: i32) { stdo.line(n) }
 main() {
- a := if(true): text { return "yes" } // ERROR: falta return: el if // WARNING: esta condición siempre se cumple
- b: i32 = for v in [1] { return v } // ERROR: falta return: el for
- c := async(): i32 { if true { return 1 } } // ERROR: falta return: la tarea // WARNING: esta condición siempre se cumple
- c.wait() // WARNING: se ignora un Result
- d, de := checked: i32 { if true { return 1 } } // ERROR: falta return: checked // WARNING: esta condición siempre se cumple
- e := 1 ?? 2 // ERROR: ?? necesita un opcional
+ a := if(true): text { return "yes" } // ERROR: missing return: if has a path without return (missing branch or else) // WARNING: condition is always true
+ b: i32 = for v in [1] { return v } // ERROR: missing return: for can finish or break without returning
+ c := async(): i32 { if true { return 1 } } // ERROR: missing return: task can finish without a value // WARNING: condition is always true
+ c.wait() // WARNING: unused Result
+ d, de := checked: i32 { if true { return 1 } } // ERROR: missing return: checked can finish without a value // WARNING: condition is always true
+ e := 1 ?? 2 // ERROR: ?? needs an optional on the left
  f: i32? = nil
- g := f ?? "bad" // ERROR: esperaba i32
- take(if true => 1) // ERROR: falta return: el if // WARNING: esta condición siempre se cumple
- h := for n in [1] if true: i32 => n // ERROR: falta return: el if tipado // WARNING: esta condición siempre se cumple
- v, err := if false => 1, nil else => nil, error("no") // WARNING: esta condición nunca se cumple
+ g := f ?? "bad" // ERROR: expected i32, got text
+ take(if true => 1) // ERROR: missing return: if has a path without return (missing branch or else) // WARNING: condition is always true
+ h := for n in [1] if true: i32 => n // ERROR: missing return: typed if has a branch or else without a value // WARNING: condition is always true
+ v, err := if false => 1, nil else => nil, error("no") // WARNING: condition is never true
  if err == nil { stdo.line(v + 1) }
- v2, err2 := if false => 1, error("both") else => nil, nil // WARNING: esta condición nunca se cumple
- if err2 == nil { stdo.line(v2 + 1) } // ERROR: puede estar vacío
- v3, err3 := checked: i32? { if false { return 1 }; return nil } // WARNING: esta condición nunca se cumple
- if err3 == nil { stdo.line(v3 + 1) } // ERROR: puede estar vacío
+ v2, err2 := if false => 1, error("both") else => nil, nil // WARNING: condition is never true
+ if err2 == nil { stdo.line(v2 + 1) } // ERROR: v2 may be empty
+ v3, err3 := checked: i32? { if false { return 1 }; return nil } // WARNING: condition is never true
+ if err3 == nil { stdo.line(v3 + 1) } // ERROR: value may be empty
 }
 one(): i32 => 1
 badHeader() {
- match 0: i32 { else => "bad" } // ERROR: esperaba i32, llegó text
- x, e := checked: i8 one() // ERROR: esperaba i8, llegó i32
- t := async(): i8 one() // ERROR: esperaba i8, llegó i32 // WARNING: tarea huérfana
+ match 0: i32 { else => "bad" } // ERROR: expected i32, got text
+ x, e := checked: i8 one() // ERROR: expected i8, got i32
+ t := async(): i8 one() // ERROR: expected i8, got i32 // WARNING: orphaned task with no error handling
 }

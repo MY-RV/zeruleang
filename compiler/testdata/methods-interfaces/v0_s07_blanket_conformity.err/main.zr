@@ -8,11 +8,11 @@ main() {
  stdo.line(x.greet())
  stdo.line(x.name)
  stdo.line(show(x))
- stdo.line(showGreet(x)) // ERROR: una extensión no hace que
+ stdo.line(showGreet(x)) // ERROR: Item does not satisfy Greetable: an extension does not make Item satisfy Greetable; declare the method alongside the type
  y: Named = Item { name: "erased" }
  stdo.line(y.greet())
  stdo.line(y.greet())
- z: Greetable = Item { name: "adapter" } // ERROR: una extensión no hace que
+ z: Greetable = Item { name: "adapter" } // ERROR: Item does not satisfy Greetable: an extension does not make Item satisfy Greetable; declare the method alongside the type
  stdo.line(z.greet())
  stdo.line(y.echo(y))
 }

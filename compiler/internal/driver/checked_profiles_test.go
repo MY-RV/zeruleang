@@ -13,19 +13,19 @@ import (
 func TestCheckedProfiles(t *testing.T) {
 	const maxTime = "170141183460469231731687303715884105727i128"
 	const minTime = "-170141183460469231731687303715884105728"
-	const zero = "división entera por cero"
-	const overflow = "overflow entero"
+	const zero = "integer division by zero"
+	const overflow = "integer overflow"
 	cases := []struct{ name, typ, body, message, wrapped string }{
 		{"add", "i8", "n := 127i8; return n + 1", overflow, "-128"},
 		{"subtract", "i8", "n := -128i8; return n - 1", overflow, "127"},
 		{"multiply", "i8", "n := 100i8; return n * 2", overflow, "-56"},
-		{"shiftLeft", "u8", "n := 8; return 5u8 << n", "corrimiento de 8 bits en un u8", "5"},
-		{"shiftRightAssign", "i8", "n := -1i64; x := -5i8; x >>= n; return x", "corrimiento de -1 bits en un i8", "-1"},
+		{"shiftLeft", "u8", "n := 8; return 5u8 << n", "shift by 8 bits in u8", "5"},
+		{"shiftRightAssign", "i8", "n := -1i64; x := -5i8; x >>= n; return x", "shift by -1 bits in i8", "-1"},
 		{"negative", "i8", "n := -128i8; return -n", overflow, "-128"},
 		{"absolute", "i8", "n := -128i8; return abs(n)", overflow, "-128"},
 		{"power", "i8", "n := 100i8; return pow(n, 2)", overflow, ""},
-		{"root", "i8", "n := -1i8; return sqrt(n)", "raíz cuadrada de un entero negativo", ""},
-		{"bounds", "i8", "lo := 2i8; hi := 0i8; return clamp(1, lo, hi)", "clamp(): el mínimo es mayor que el máximo", ""},
+		{"root", "i8", "n := -1i8; return sqrt(n)", "square root of a negative integer", ""},
+		{"bounds", "i8", "lo := 2i8; hi := 0i8; return clamp(1, lo, hi)", "clamp(): minimum is greater than maximum", ""},
 		{"sum", "i32", "n := 0; xs := [2147483647, 1]; for x in xs { n += x }; return n", overflow, "-2147483648"},
 		{"field", "i8", "v := Counter { n: -128i8 }; v.n -= 1; return v.n", overflow, "127"},
 		{"element", "i8", "xs := [100i8]; xs[0] *= 2; return xs[0]", overflow, "-56"},
@@ -113,7 +113,7 @@ indirect(m: Measure) {
 				}
 				for j, line := range want {
 					if actual := lines[4*i+j]; actual != line {
-						t.Errorf("%s: llegó %q, esperaba %q", tc.name, actual, line)
+						t.Errorf("%s: got %q, expected %q", tc.name, actual, line)
 					}
 				}
 			}

@@ -1,12 +1,12 @@
 type Shape = { value: i32 }
-struct Storage { options: Shape } // ERROR: un space no se guarda en campos
-badArray(xs: Shape[]) { } // ERROR: un space no se guarda en arrays
-badMark(args: &Shape) { } // ERROR: un space no lleva marcas
-badOptional(args: Shape?) { } // ERROR: un space no lleva marcas
-collision(value: i32, { value: i32 }) { } // ERROR: value ya existe
-duplicate({ value: i32, value: i32 }) { } // ERROR: campo value repetido
-badDefault({ value: i32 = "bad" }) { } // ERROR: esperaba i32
-recursiveDefault({ value: i32 = recursiveDefault({}) }): i32 { return value } // ERROR: default recursivo
+struct Storage { options: Shape } // ERROR: an argument group cannot be stored in a field
+badArray(xs: Shape[]) { } // ERROR: an argument group cannot be stored in an array
+badMark(args: &Shape) { } // ERROR: an argument group takes no marks or ?
+badOptional(args: Shape?) { } // ERROR: an argument group takes no marks or ?
+collision(value: i32, { value: i32 }) { } // ERROR: value already exists (line 6)
+duplicate({ value: i32, value: i32 }) { } // ERROR: duplicate field value
+badDefault({ value: i32 = "bad" }) { } // ERROR: expected i32, got text
+recursiveDefault({ value: i32 = recursiveDefault({}) }): i32 { return value } // ERROR: recursive default
 required({ value: i32 }) { }
 returned(): { value: i32 } { return ({ value: 1 }) }
 other({ second: i32 }) { }
@@ -15,49 +15,49 @@ consumeBoth({ first: *text, second: text }) { }
 exclusive({ first: &i32[], second: &i32[] }) { }
 borrowThenCall({ items: i32[], n: usize }) { }
 take(xs: *i32[]): usize { return xs.len() }
-normalReturn(): i32 { return ({ value: 1 }) } // ERROR: esperaba i32
-groupReturn(): { value: i32 } { return ({}) } // ERROR: falta el campo value
-extraReturn(): { value: i32 } { return ({ value: 1, extra: 2 }) } // ERROR: campo de más: extra
-wrongReturn(): { value: i32 } { return ({ value: "bad" }) } // ERROR: esperaba i32
-normalToGroup(): { value: i32 } { return 1 } // ERROR: esperaba {value: i32}
+normalReturn(): i32 { return ({ value: 1 }) } // ERROR: expected i32, got {value: i32}
+groupReturn(): { value: i32 } { return ({}) } // ERROR: missing field value
+extraReturn(): { value: i32 } { return ({ value: 1, extra: 2 }) } // ERROR: extra field: extra
+wrongReturn(): { value: i32 } { return ({ value: "bad" }) } // ERROR: expected i32, got text
+normalToGroup(): { value: i32 } { return 1 } // ERROR: expected {value: i32}, got i32
 doubleReturn(): { first: text, second: text } {
   content := "owned"
-  return ({ first: content, second: content }) // ERROR: ya no tiene valor
+  return ({ first: content, second: content }) // ERROR: content no longer has a value: it moved to the argument group (line 25). Use clone content if you need a copy
 }
 main() {
-  required({}) // ERROR: falta el campo value
-  required({ value: 1, extra: 2 }) // ERROR: campo de más: extra
-  required({ value: "wrong" }) // ERROR: esperaba i32
-  required({ value: 1, value: 2 }) // ERROR: campo value repetido
-  required(1) // ERROR: esperaba un space
+  required({}) // ERROR: missing field value
+  required({ value: 1, extra: 2 }) // ERROR: extra field: extra
+  required({ value: "wrong" }) // ERROR: expected i32, got text
+  required({ value: 1, value: 2 }) // ERROR: duplicate field value
+  required(1) // ERROR: expected an argument group
   required(returned())
   opts := ({ value: 1 })
-  other(opts) // ERROR: falta el campo second
-  mixed({ second: 1 }, "middle", { value: 2 }) // ERROR: campo de más
-  typed: i32 = ({ value: 1 }) // ERROR: esperaba i32
-  values := [({ value: 1 })] // ERROR: un space no se guarda en arrays
-  { absent } := opts // ERROR: el space no tiene el campo absent
-  { value, value } := opts // ERROR: value aparece dos veces
-  { missing } := 1 // ERROR: necesitas un space
+  other(opts) // ERROR: missing field second
+  mixed({ second: 1 }, "middle", { value: 2 }) // ERROR: extra field: second
+  typed: i32 = ({ value: 1 }) // ERROR: expected i32, got {value: i32}
+  values := [({ value: 1 })] // ERROR: an argument group cannot be stored in an array
+  { absent } := opts // ERROR: argument group has no field absent
+  { value, value } := opts // ERROR: value appears twice
+  { missing } := 1 // ERROR: destructuring with { names } needs an argument group
   name := "owned"
   consumeBoth({ second: name, first: clone name })
   xs := [1]
-  exclusive({ first: xs, second: xs }) // ERROR: préstamo activo
+  exclusive({ first: xs, second: xs }) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
   ys := [2]
   borrowThenCall({ items: ys, n: take(clone ys) })
   content := "owned"
-  twice := ({ first: content, second: content }) // ERROR: ya no tiene valor
+  twice := ({ first: content, second: content }) // ERROR: content no longer has a value: it moved to the argument group (line 49). Use clone content if you need a copy
   captured := "owned"
   blockGroup := { return ({ value: captured }) }
-  stdo.line(captured) // ERROR: ya no tiene valor
+  stdo.line(captured) // ERROR: captured no longer has a value: it moved to the argument group (line 51). Use clone captured if you need a copy
   ownedGroup := ({ word: "owned" })
   { word } := ownedGroup
-  stdo.line(ownedGroup.word) // ERROR: ya no tiene valor
+  stdo.line(ownedGroup.word) // ERROR: __zr_group_33 no longer has a value: it moved to the destructuring (line 54). Use clone __zr_group_33 if you need a copy
   fixed! := ({ n: 1 })
-  fixed.n = 2 // ERROR: es fija
-  fixed = ({ n: 2 }) // ERROR: no se reasigna
-  noReturn := { local := 1 } // ERROR: este bloque no devuelve nada
-  partial: i32 = { if true { return 1 } } // ERROR: falta return // WARNING: esta condición siempre se cumple
+  fixed.n = 2 // ERROR: __zr_group_34 is fixed (!) and cannot be reassigned
+  fixed = ({ n: 2 }) // ERROR: fixed cannot be reassigned
+  noReturn := { local := 1 } // ERROR: this block returns nothing
+  partial: i32 = { if true { return 1 } } // ERROR: missing return: block can finish without a value // WARNING: condition is always true
   infinite: i32 = { for { } }
-  bareReturn := { return } // ERROR: este bloque necesita return con un valor
+  bareReturn := { return } // ERROR: this block needs return with a value
 }

@@ -56,7 +56,7 @@ fn now() -> u128 {
     ORIGIN.get_or_init(Instant::now).elapsed().as_nanos()
 }
 
-pub(crate) const TIMEOUT: &str = "se acabó el tiempo";
+pub(crate) const TIMEOUT: &str = "timed out";
 
 #[derive(Clone, Copy)]
 pub(crate) struct Deadline<'a> {

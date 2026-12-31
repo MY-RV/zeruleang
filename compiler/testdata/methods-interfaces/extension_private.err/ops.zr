@@ -1,2 +1,2 @@
 import { Vault } from "./model"
-Vault.reveal(): i32 { return secret } // ERROR: es prv
+Vault.reveal(): i32 { return secret } // ERROR: field secret is prv

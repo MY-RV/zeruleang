@@ -4,7 +4,7 @@ package rust
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // / y % ya fallan en los dos perfiles, con mensajes distintos para cero
@@ -32,7 +32,7 @@ func (e *emitter) shiftCount(left, right ir.Type, value string) string {
 		n := e.temp()
 		t := e.rustType(left, false)
 		value = "{ let " + n + " = " + value + "; assert!((" + n + " as u128) < (::std::mem::size_of::<" + t + ">() * 8) as u128, " +
-			`"corrimiento de {} bits en un {}", ` + n + ", ::std::any::type_name::<" + t + ">()); " + n + " }"
+			`"shift by {} bits in {}", ` + n + ", ::std::any::type_name::<" + t + ">()); " + n + " }"
 	}
 	if left.Kind() == ir.KTypeParam && right.Kind() != ir.KTypeParam {
 		value = "((" + value + ") as i128)"

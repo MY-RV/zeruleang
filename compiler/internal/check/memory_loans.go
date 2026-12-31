@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Un dueño se mueve, se modifica y se destruye. Solo la memoria que lo
@@ -140,10 +140,10 @@ func (c *checker) consumeMemory(x ir.Expr, to transferPurpose, pos syntax.Pos) i
 	case moveAssignment, moveDispose, moveConditional, moveBlock, moveCoalesce, moveFilter, moveFixedCast:
 	case moveCallArgument:
 		if !deps[0].systemMemory && x.Type().Kind() != ir.KOwner {
-			c.errf(pos, "el trozo conserva el préstamo de su memoria; pasa el array por préstamo")
+			c.errf(pos, "chunk holds a borrow of its memory; pass the array by borrow")
 		}
 	default:
-		c.errf(pos, "el dueño conserva el préstamo de su memoria; no se puede entregar a %s", to.destination())
+		c.errf(pos, "owner holds a borrow of its memory; it cannot be moved to %s", to.destination())
 	}
 	return c.transferMemory(x, deps, to, pos)
 }
@@ -167,7 +167,7 @@ func (c *checker) transferMemory(x ir.Expr, deps []loan, to transferPurpose, pos
 
 func (c *checker) memoryVisible(dep loan, scope *scope, pos syntax.Pos) bool {
 	if dep.v == nil {
-		c.errf(pos, "el dueño necesita una memoria que siga viva; guárdala primero en una variable")
+		c.errf(pos, "owner needs memory that stays live; store the memory in a variable first")
 		return false
 	}
 	for s := scope; s != nil; s = s.parent {
@@ -175,7 +175,7 @@ func (c *checker) memoryVisible(dep loan, scope *scope, pos syntax.Pos) bool {
 			return true
 		}
 	}
-	c.errf(pos, "el dueño conserva el préstamo de la memoria local %s fuera de su scope", dep.v.Name)
+	c.errf(pos, "owner holds a borrow of local memory %s outside its scope", dep.v.Name)
 	return false
 }
 
@@ -195,9 +195,9 @@ func (c *checker) memoryReturn(x ir.Expr, pos syntax.Pos) ir.Expr {
 		}
 		if index == -2 && !dep.staticMemory {
 			if dep.v == nil {
-				c.errf(pos, "no se puede devolver un dueño de una memoria temporal")
+				c.errf(pos, "cannot return an owner of temporary memory")
 			} else {
-				c.errf(pos, "no se puede devolver un dueño de la memoria local %s; recibe la memoria como parámetro", dep.v.Name)
+				c.errf(pos, "cannot return an owner of local memory %s; take the memory as a parameter", dep.v.Name)
 			}
 			continue
 		}
@@ -212,7 +212,7 @@ func (c *checker) memoryReturn(x ir.Expr, pos syntax.Pos) ir.Expr {
 				c.concreteChanged = true
 			}
 		} else if !dep.staticMemory && b.Sources[0] != index {
-			c.errf(pos, "el dueño devuelto depende de más de una memoria; usa una sola entrada prestada")
+			c.errf(pos, "returned owner depends on multiple memory sources; use one borrowed input")
 		}
 	}
 	return c.transferMemory(x, deps, transferPurpose{kind: moveReturn}, pos)

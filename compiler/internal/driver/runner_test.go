@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/my-rv/zeruleang/internal/backend/rust"
-	"github.com/my-rv/zeruleang/internal/zrrt"
+	"github.com/my-rv/zeruleang/compiler/internal/backend/rust"
+	"github.com/my-rv/zeruleang/compiler/internal/zrrt"
 )
 
 // mustRunner devuelve el runner de pruebas; las pruebas que ejecutan Rust ya se saltan antes
@@ -56,7 +56,7 @@ func TestRebuildAfterChange(t *testing.T) {
 		}
 		out, err := runner.ExecCmd(nil, nil, bin).Output()
 		if err != nil || string(out) != n+"\n" {
-			t.Fatalf("esperaba %s, salió %q (%v): binario viejo", n, out, err)
+			t.Fatalf("expected %s, got %q (%v): stale binary", n, out, err)
 		}
 	}
 }
@@ -69,7 +69,7 @@ func TestZrrtMemory(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !out.NeedsZrrt {
-				t.Fatalf("%s necesita zrrt incluso sin tomar direcciones", expr)
+				t.Fatalf("%s needs zrrt even without taking addresses", expr)
 			}
 		})
 	}
@@ -98,7 +98,7 @@ func TestZrrtTransportLocal(t *testing.T) {
 		t.Fatal(err)
 	}
 	if emission.NeedsZrrt || !strings.HasPrefix(emission.Code, "#![forbid(unsafe_code)]\n") || regexp.MustCompile(`\bunsafe\b`).MatchString(emission.Code) {
-		t.Fatalf("emisión inesperada sin primitivas de zrrt:\n%s", emission.Code)
+		t.Fatalf("unexpected emission without zrrt primitives:\n%s", emission.Code)
 	}
 	runner := &Runner{Kind: "local"}
 	dir, err := runner.BuildDir(entry, "main")
@@ -114,7 +114,7 @@ func TestZrrtTransportLocal(t *testing.T) {
 		t.Fatalf("manifest ordinario: %q (%v)", manifest, err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "zrrt")); !os.IsNotExist(err) {
-		t.Fatalf("se materializó zrrt sin necesitarlo: %v", err)
+		t.Fatalf("zrrt was materialized when it was not needed: %v", err)
 	}
 
 	emission, err = compileSource(entry, "main() { x := 42; p := @x; unsafe { stdo.line(p@) } }", Options{Runtime: "std"})
@@ -123,7 +123,7 @@ func TestZrrtTransportLocal(t *testing.T) {
 	}
 	if !emission.NeedsZrrt || !strings.Contains(emission.Code, "::zrrt::pointer::Ptr") ||
 		!strings.HasPrefix(emission.Code, "#![forbid(unsafe_code)]\n") || regexp.MustCompile(`\bunsafe\b`).MatchString(emission.Code) {
-		t.Fatalf("emisión inesperada con punteros:\n%s", emission.Code)
+		t.Fatalf("unexpected emission with pointers:\n%s", emission.Code)
 	}
 	toml := cfg.manifest("main", manifestNeeds{zrrt: emission.NeedsZrrt})
 	apply := func() {
@@ -137,7 +137,7 @@ func TestZrrtTransportLocal(t *testing.T) {
 	assertCargoFile(t, runner, filepath.Join(dir, "src", "main.rs"), emission.Code)
 	assertZrrtSources(t, runner, filepath.Join(dir, "zrrt"))
 	if _, err := os.Stat(filepath.Join(dir, "zrrt", "tests")); !os.IsNotExist(err) {
-		t.Fatalf("se materializaron las pruebas del runtime: %v", err)
+		t.Fatalf("runtime tests were materialized: %v", err)
 	}
 	lib := filepath.Join(dir, "zrrt", "src", "lib.rs")
 	stamp := time.Unix(1000, 0)
@@ -150,7 +150,7 @@ func TestZrrtTransportLocal(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !stat.ModTime().Equal(stamp) {
-		t.Fatalf("se reescribió una fuente idéntica: %v", stat.ModTime())
+		t.Fatalf("an identical source file was rewritten: %v", stat.ModTime())
 	}
 	if err := runner.Apply(map[string]string{lib: "// fuente previa"}, nil); err != nil {
 		t.Fatal(err)
@@ -193,16 +193,16 @@ printf '%s\n' "${ZERULEAN_TEST_LIMA_STATUS:-Running}"
 	fakeRunnerTool(t, cargo, "exit 1\n")
 	r, err := FindRunner()
 	if err != nil || r.Kind != "local" || r.Cargo != cargo {
-		t.Fatalf("se esperaba Cargo local: %+v, %v", r, err)
+		t.Fatalf("expected local Cargo: %+v, %v", r, err)
 	}
 	t.Setenv("ZERULEAN_RUNNER", "lima")
 	r, err = FindRunner()
 	if err != nil || r.Kind != "lima" || r.VM != "prueba" {
-		t.Fatalf("se esperaba la VM forzada: %+v, %v", r, err)
+		t.Fatalf("expected the forced VM: %+v, %v", r, err)
 	}
 	t.Setenv("ZERULEAN_TEST_LIMA_STATUS", "Stopped")
-	if _, err := FindRunner(); err == nil || !strings.Contains(err.Error(), "limactl start prueba") {
-		t.Fatalf("se esperaba el diagnóstico de la VM apagada: %v", err)
+	if _, err := FindRunner(); err == nil || !strings.Contains(err.Error(), "limactl start prueba") || !strings.Contains(err.Error(), "docs/running.md") {
+		t.Fatalf("expected the stopped VM diagnostic: %v", err)
 	}
 	t.Setenv("ZERULEAN_RUNNER", "local")
 	t.Setenv("ZERULEAN_TEST_LIMA_STATUS", "Running")
@@ -216,25 +216,25 @@ printf '%s\n' "${ZERULEAN_TEST_LIMA_STATUS:-Running}"
 	}
 	r, err = FindRunner()
 	if err != nil || r.Cargo != homeCargo {
-		t.Fatalf("se esperaba Cargo en ~/.cargo/bin: %+v, %v", r, err)
+		t.Fatalf("expected Cargo in ~/.cargo/bin: %+v, %v", r, err)
 	}
 	if err := os.Remove(homeCargo); err != nil {
 		t.Fatal(err)
 	}
 	if localCargo() != "" {
-		t.Skip("hay Cargo instalado en la ruta fija de Homebrew")
+		t.Skip("Cargo is installed in the fixed Homebrew path")
 	}
 	if _, err := FindRunner(); err == nil || !strings.Contains(err.Error(), installRust) {
-		t.Fatalf("ZERULEAN_RUNNER=local debe exigir Cargo: %v", err)
+		t.Fatalf("ZERULEAN_RUNNER=local must require Cargo: %v", err)
 	}
 	t.Setenv("ZERULEAN_RUNNER", "")
 	r, err = FindRunner()
 	if err != nil || r.Kind != "lima" {
-		t.Fatalf("se esperaba la VM en automático: %+v, %v", r, err)
+		t.Fatalf("expected the VM in automatic mode: %+v, %v", r, err)
 	}
 	t.Setenv("ZERULEAN_TEST_LIMA_STATUS", "Stopped")
-	if _, err := FindRunner(); err == nil || !strings.Contains(err.Error(), installRust) || !strings.Contains(err.Error(), "limactl start prueba") {
-		t.Fatalf("faltan instrucciones de instalación: %v", err)
+	if _, err := FindRunner(); err == nil || !strings.Contains(err.Error(), installRust) || !strings.Contains(err.Error(), "docs/running.md") {
+		t.Fatalf("installation instructions missing: %v", err)
 	}
 }
 
@@ -247,7 +247,7 @@ func TestLocalBuildCacheAndRustVersion(t *testing.T) {
 [ "$CARGO_TARGET_DIR" -ef target ] || exit 1
 printf '%s\n' "$*" >> "$HOME/cargo.log"
 if [ "${ZERULEAN_TEST_FAIL:-}" = 1 ]; then
-  printf '%s\n' 'error: Rust inválido' >&2
+  printf '%s\n' 'error: invalid Rust' >&2
   exit 1
 fi
 `)
@@ -258,11 +258,11 @@ fi
 		t.Fatal(err)
 	}
 	if _, err := Build(entry, false); err == nil || !strings.Contains(err.Error(), "1.99.0") ||
-		!strings.Contains(err.Error(), "1.100 o posterior") || !strings.Contains(err.Error(), "rustup update") {
-		t.Fatalf("se esperaba un error de versión antes de compilar: %v", err)
+		!strings.Contains(err.Error(), "1.100 or later") || !strings.Contains(err.Error(), "rustup update") {
+		t.Fatalf("expected a version error before building: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "cargo.log")); !os.IsNotExist(err) {
-		t.Fatalf("se llamó a Cargo con un Rust viejo: %v", err)
+		t.Fatalf("Cargo was called with an old Rust: %v", err)
 	}
 	t.Setenv("ZERULEAN_TEST_RUST_VERSION", "1.100.0")
 	bin, runner, err := BuildProgram(entry, false, Options{})
@@ -272,14 +272,14 @@ fi
 	build := filepath.Dir(filepath.Dir(filepath.Dir(bin)))
 	cache, err := os.UserCacheDir()
 	if err != nil || filepath.Dir(build) != filepath.Join(cache, "zerulean", "build") || !strings.HasPrefix(filepath.Base(build), "main-") {
-		t.Fatalf("carpeta de caché incorrecta: %s, %v", build, err)
+		t.Fatalf("wrong cache folder: %s, %v", build, err)
 	}
 	other, err := runner.BuildDir(filepath.Join(t.TempDir(), "main.zr"), "main")
 	if err != nil || other == build {
-		t.Fatalf("dos main.zr comparten caché: %s y %s (%v)", build, other, err)
+		t.Fatalf("two main.zr files share a cache: %s and %s (%v)", build, other, err)
 	}
 	if _, err := os.Stat(filepath.Join(filepath.Dir(entry), ".zer")); !os.IsNotExist(err) {
-		t.Fatalf("se escribió junto al fuente: %v", err)
+		t.Fatalf("wrote next to the source: %v", err)
 	}
 	generated := filepath.Join(build, "src", "main.rs")
 	stamp := time.Unix(1000, 0)
@@ -287,14 +287,14 @@ fi
 		t.Fatal(err)
 	}
 	if again, err := Build(entry, false); err != nil || again != bin {
-		t.Fatalf("segunda compilación: %q, %v", again, err)
+		t.Fatalf("second build: %q, %v", again, err)
 	}
 	if stat, err := os.Stat(generated); err != nil || !stat.ModTime().Equal(stamp) {
-		t.Fatalf("la segunda compilación reescribió el Rust generado: %v, %v", stat, err)
+		t.Fatalf("the second build rewrote the generated Rust: %v, %v", stat, err)
 	}
 	t.Setenv("ZERULEAN_TEST_FAIL", "1")
-	if _, err := Build(entry, false); err == nil || !strings.Contains(err.Error(), "bug de zer, repórtalo") || !strings.Contains(err.Error(), "Rust inválido") {
-		t.Fatalf("diagnóstico de Cargo: %v", err)
+	if _, err := Build(entry, false); err == nil || !strings.Contains(err.Error(), "zer bug; please report it") || !strings.Contains(err.Error(), "invalid Rust") {
+		t.Fatalf("Cargo diagnostic: %v", err)
 	}
 }
 
@@ -311,8 +311,8 @@ main() { unsafe({ level: "unstructured" }) { stdo.line(api.number()) } }
 	}
 	fakeRunnerTool(t, filepath.Join(dir, "cargo"), "printf '%s\\n' \"$@\" > \"$HOME/cargo.log\"\n")
 	fakeRunnerTool(t, filepath.Join(dir, "rustc"), "echo 'rustc 1.100.1 (prueba)'\n")
-	if _, err := Build(entry, false); err == nil || !strings.Contains(err.Error(), "para enlazar las librerías de C: falta clang o cc") {
-		t.Fatalf("se esperaba un error de enlazador: %v", err)
+	if _, err := Build(entry, false); err == nil || !strings.Contains(err.Error(), "to link the C libraries: clang or cc is missing") {
+		t.Fatalf("expected a linker error: %v", err)
 	}
 	clang := filepath.Join(dir, "clang")
 	fakeRunnerTool(t, clang, "exit 1\n")
@@ -322,7 +322,7 @@ main() { unsafe({ level: "unstructured" }) { stdo.line(api.number()) } }
 	flags, err := os.ReadFile(filepath.Join(dir, "cargo.log"))
 	want := "--config\nbuild.rustflags=[" + tomlString("-Clinker="+clang) + "]\n"
 	if err != nil || !strings.Contains(string(flags), want) {
-		t.Fatalf("Cargo no recibió el enlazador %q: %s (%v)", clang, flags, err)
+		t.Fatalf("Cargo did not receive the linker %q: %s (%v)", clang, flags, err)
 	}
 }
 
@@ -355,8 +355,8 @@ func TestZrrtTransportPrunesOldTree(t *testing.T) {
 			}
 			if err := runner.Apply(map[string]string{
 				lib:         string(libSource),
-				oldOwner:    "// antiguo módulo owner",
-				oldLock:     "// directorio que ocupa el lugar de un archivo",
+				oldOwner:    "// old owner module",
+				oldLock:     "// directory occupying a file path",
 				buildOutput: "compilación previa",
 			}, nil); err != nil {
 				t.Fatal(err)
@@ -371,7 +371,7 @@ func TestZrrtTransportPrunesOldTree(t *testing.T) {
 				t.Fatal(err)
 			}
 			if _, err := os.Lstat(filepath.Dir(oldOwner)); !os.IsNotExist(err) {
-				t.Fatalf("quedó el módulo obsoleto %s: %v", oldOwner, err)
+				t.Fatalf("obsolete module %s remains: %v", oldOwner, err)
 			}
 			assertZrrtSources(t, runner, runtimeDir)
 			stat, err := os.Stat(lib)
@@ -379,7 +379,7 @@ func TestZrrtTransportPrunesOldTree(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !stat.ModTime().Equal(stamp) {
-				t.Fatalf("se reescribió una fuente idéntica: %v", stat.ModTime())
+				t.Fatalf("an identical source file was rewritten: %v", stat.ModTime())
 			}
 			assertCargoFile(t, runner, buildOutput, "compilación previa")
 		})
@@ -396,11 +396,11 @@ func TestZrrtCheckWithoutRunner(t *testing.T) {
 func TestZrrtImportInAnalysis(t *testing.T) {
 	analysis := Analyze(filepath.Join(root, "memory", "runtime_boundary.err.zr"), nil)
 	if len(analysis.Diagnostics) != 2 {
-		t.Fatalf("diagnósticos inesperados: %v", analysis.Diagnostics)
+		t.Fatalf("unexpected diagnostics: %v", analysis.Diagnostics)
 	}
 	for i, diagnostic := range analysis.Diagnostics {
-		if diagnostic.Pos.Line != i+1 || diagnostic.Msg != "zrrt es interno del compilador" {
-			t.Errorf("diagnóstico inesperado: %v", diagnostic)
+		if diagnostic.Pos.Line != i+1 || diagnostic.Msg != "zrrt is internal to the compiler" {
+			t.Errorf("unexpected diagnostic: %v", diagnostic)
 		}
 	}
 }
@@ -445,7 +445,7 @@ impl Owned {
 		bin := filepath.Join(dir, "target", "debug", name)
 		out, err := runner.ExecCmd(nil, nil, bin).Output()
 		if err != nil || string(out) != want {
-			t.Fatalf("esperaba %q, salió %q (%v)", want, out, err)
+			t.Fatalf("expected %q, got %q (%v)", want, out, err)
 		}
 	}
 	build("2\n")
@@ -459,6 +459,6 @@ func assertCargoFile(t *testing.T, runner *Runner, path, want string) {
 	t.Helper()
 	got, err := runner.ReadFile(path)
 	if err != nil || string(got) != want {
-		t.Fatalf("archivo %s no coincide con la fuente (%v)", path, err)
+		t.Fatalf("file %s differs from the source (%v)", path, err)
 	}
 }

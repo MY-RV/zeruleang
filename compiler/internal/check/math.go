@@ -5,8 +5,8 @@ import (
 	"go/token"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func mathAccepts(t ir.Type, spec ir.MathOperation) bool {
@@ -74,7 +74,7 @@ func (c *checker) legacyMathMethod(owner ir.Type, name string, pos syntax.Pos) b
 	case "atan2":
 		params[0] = "y"
 	}
-	c.errf(pos, "%s no tiene el método %s; impórtalo: import { %s } from \"zr:math\" y escribe %s(%s)",
+	c.errf(pos, "%s has no method %s; import it with import { %s } from \"zr:math\" and write %s(%s)",
 		owner, name, name, name, strings.Join(params, ", "))
 	return true
 }
@@ -117,13 +117,13 @@ func (c *checker) mathCall(call *syntax.Call, decl *ir.Func, explicit []*syntax.
 	name := decl.Name
 	spec, _ := ir.LookupMathOperation(name)
 	if len(call.Args) != len(spec.Params)+1 {
-		c.errf(call.Pos, "%s() pide %d argumento(s), recibió %d", name, len(spec.Params)+1, len(call.Args))
+		c.errf(call.Pos, "%s() takes %d argument(s), got %d", name, len(spec.Params)+1, len(call.Args))
 		return c.unresolvedCall(call)
 	}
 	var explicitBase ir.Type
 	if len(explicit) > 0 {
 		if len(explicit) != len(decl.TypeParams) {
-			c.errf(call.Pos, "%s pide %d tipos, recibió %d", name, len(decl.TypeParams), len(explicit))
+			c.errf(call.Pos, "%s takes %d types, got %d", name, len(decl.TypeParams), len(explicit))
 			return c.unresolvedCall(call)
 		}
 		explicitBase = c.valueTypeArg(explicit[0])
@@ -154,14 +154,14 @@ func (c *checker) mathCall(call *syntax.Call, decl *ir.Func, explicit []*syntax.
 	op := c.mathOperation(base, name)
 	if op == nil {
 		if spec.FloatOnly && ir.IsInt(base) {
-			c.errf(call.Pos, "%s() necesita un decimal, llegó %s; convierte a decimal con as f64", name, base)
+			c.errf(call.Pos, "%s() needs a float, got %s; convert it with as f64", name, base)
 		} else {
-			c.errf(call.Pos, "%s() no está disponible para %s; usa un tipo numérico compatible", name, base)
+			c.errf(call.Pos, "%s() is not available for %s; use a compatible numeric type", name, base)
 		}
 		return bad
 	}
 	if len(explicit) == 2 && c.valueTypeArg(explicit[1]) != op.Params[0].Type {
-		c.errf(call.Pos, "%s() necesita un exponente %s", name, op.Params[0].Type)
+		c.errf(call.Pos, "%s() needs an exponent of type %s", name, op.Params[0].Type)
 		return bad
 	}
 	for i := len(values); i < len(args); i++ {
@@ -210,11 +210,11 @@ func (c *checker) clampOperands(args []syntax.Expr, want ir.Type) []ir.Expr {
 func (c *checker) mathValue(fun syntax.Expr, decl *ir.Func, want ir.Type) ir.Expr {
 	expected, ok := want.(*ir.Function)
 	if !ok {
-		c.errf(fun.ExprPos(), "%s necesita un tipo de función esperado; anota la firma o llámala con (…)", decl.Name)
+		c.errf(fun.ExprPos(), "%s needs an expected function type; annotate the signature or call it with (…)", decl.Name)
 		return bad
 	}
 	if len(expected.Params) != len(decl.Params) {
-		c.errf(fun.ExprPos(), "%s necesita una firma con %d parámetro(s)", decl.Name, len(decl.Params))
+		c.errf(fun.ExprPos(), "%s needs a signature with %d parameter(s)", decl.Name, len(decl.Params))
 		return bad
 	}
 	p := fun.ExprPos()
@@ -267,6 +267,6 @@ func (c *checker) checkClamp(call *ir.Call, pos syntax.Pos) {
 	}
 	lower, upper := c.numberConstant(lo, pos), c.numberConstant(hi, pos)
 	if lower != nil && upper != nil && constant.Compare(constantValue(lower), token.GTR, constantValue(upper)) {
-		c.errf(pos, "clamp() necesita que el mínimo sea menor o igual que el máximo")
+		c.errf(pos, "clamp() needs a minimum less than or equal to the maximum")
 	}
 }

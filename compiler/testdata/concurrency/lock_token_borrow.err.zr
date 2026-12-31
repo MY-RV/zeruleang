@@ -7,7 +7,7 @@ antes(t: @LockToken, xs: i32[]) {}
 reentrar(r: Ref<i32[]>, t: @LockToken) {
   _ := lock(r.write:{v}, { token: t }) {
     for n in v {
-      usar(t) // ERROR: mientras el dato del lock está prestado
+      usar(t) // ERROR: cannot pass the token while the locked data is borrowed
     }
   }
 }
@@ -16,19 +16,19 @@ main() {
   r := ref [1, 2]
   _ := lock(r.write:{v}) as {token} {
     for n in v {
-      usar(token) // ERROR: mientras el dato del lock está prestado
+      usar(token) // ERROR: cannot pass the token while the locked data is borrowed
     }
     capturar := () => usar(token)
     for n in v {
-      capturar() // ERROR: mientras el dato del lock está prestado
+      capturar() // ERROR: cannot pass the token while the locked data is borrowed
     }
     vista := v[..1]
-    usar(token) // ERROR: mientras el dato del lock está prestado
+    usar(token) // ERROR: cannot pass the token while the locked data is borrowed
     copia: @LockToken? = token
     opciones := ({ token: copia })
-    _ := lock(r.read, opciones) {} // ERROR: mientras el dato del lock está prestado
+    _ := lock(r.read, opciones) {} // ERROR: cannot pass the token while the locked data is borrowed
     stdo.line(vista[0])
-    leer(v, token) // ERROR: mientras el dato del lock está prestado
-    antes(token, v) // ERROR: mientras el dato del lock está prestado
+    leer(v, token) // ERROR: cannot pass the token while the locked data is borrowed
+    antes(token, v) // ERROR: cannot pass the token while the locked data is borrowed
   }
 }

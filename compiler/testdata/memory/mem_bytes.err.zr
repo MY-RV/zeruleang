@@ -9,27 +9,27 @@ struct Anidado { datos: Cola[2] }
 
 main() {
   x := 5
-  unsafe { // WARNING: bloque unsafe innecesario
-    _a := mem.bytes(@x) // ERROR: unstructured
+  unsafe { // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
+    _a := mem.bytes(@x) // ERROR: mem.bytes() can only be called inside an unsafe block of level "unstructured"
   }
   hueco := Hueco { a: 1, b: 2 }
   cola := Anidado { datos: [Cola { a: 1, b: 2 }, Cola { a: 3, b: 4 }] }
   s := "zerulean"
   unsafe({ level: "unstructured" }) {
-    _b := mem.bytes(x) // ERROR: necesita una dirección
-    _c := mem.bytes(@hueco) // ERROR: sin relleno ni nada que soltar
-    _d := mem.bytes(@cola) // ERROR: sin relleno ni nada que soltar
-    _e := mem.bytes(@s) // ERROR: sin relleno ni nada que soltar
-    mem.bytes(@x)[0] = 2 // ERROR: es una vista
-    mem.bytes(@x).push(1) // ERROR: es una vista
+    _b := mem.bytes(x) // ERROR: mem.bytes needs an @T address, got i32
+    _c := mem.bytes(@hueco) // ERROR: mem.bytes needs a type with no padding and nothing to drop, got Hueco
+    _d := mem.bytes(@cola) // ERROR: mem.bytes needs a type with no padding and nothing to drop, got Anidado
+    _e := mem.bytes(@s) // ERROR: mem.bytes needs a type with no padding and nothing to drop, got text
+    mem.bytes(@x)[0] = 2 // ERROR: this is a view
+    mem.bytes(@x).push(1) // ERROR: this is a view
     bytes := mem.bytes(@x)
-    bytes[0] = 1 // ERROR: es una vista
-    x = 9 // ERROR: tiene una vista prestada activa
+    bytes[0] = 1 // ERROR: this is a view
+    x = 9 // ERROR: x has an active borrowed view
     stdo.line(bytes.len())
     p := @x
     alias := clone p
     vista := mem.bytes(alias.add(0))
-    x = 7 // ERROR: x tiene una vista prestada activa
+    x = 7 // ERROR: x has an active borrowed view
     stdo.line(vista[0])
   }
 }

@@ -1,2 +1,2 @@
-class Item {} // ERROR: esperaba '(', encontré 'Item'
+class Item {} // ERROR: expected '(', found 'Item'
 main() {}

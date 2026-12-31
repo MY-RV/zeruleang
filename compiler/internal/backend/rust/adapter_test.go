@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/adapter"
-	"github.com/my-rv/zeruleang/internal/check"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/adapter"
+	"github.com/my-rv/zeruleang/compiler/internal/check"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Exercise the compiler contract without depending on how rustdoc describes

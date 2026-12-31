@@ -1,9 +1,9 @@
-legacy(): error? => error("antiguo") // ERROR: usa Error?
+legacy(): error? => error("antiguo") // ERROR: use Error?; the error type no longer exists
 
 struct SinContrato { falta: i32 }
 
 pub SinContrato.errmsg(): text => "faltan {this.falta} centavos"
 
-cobrar(): Error? => SinContrato { falta: 17 } // ERROR: SinContrato no cumple Error
+cobrar(): Error? => SinContrato { falta: 17 } // ERROR: SinContrato does not satisfy Error: declare it on struct SinContrato: Error
 
 main() {}

@@ -3,7 +3,7 @@ import { Ref } from "zr:sync"
 struct Worker {}
 Worker.[text](): text {
   t := async { return 1 }
-  t.wait() // WARNING: se ignora un Result
+  t.wait() // WARNING: unused Result
   return "value"
 }
 
@@ -11,9 +11,9 @@ describe<T: Textable>(value: T): text => "{value}"
 
 main() {
   key := Ref:new(1)
-  _ := lock key.read { stdo.line(describe(Worker {})) } // ERROR: dentro de lock nada puede esperar
-  _ := lock key.read { print(Worker {}) } // ERROR: dentro de lock nada puede esperar
-  _ := Cleanup {} // ERROR: [dispose] no puede esperar
+  _ := lock key.read { stdo.line(describe(Worker {})) } // ERROR: cannot wait inside lock
+  _ := lock key.read { print(Worker {}) } // ERROR: cannot wait inside lock
+  _ := Cleanup {} // ERROR: [dispose] cannot wait during automatic cleanup
 }
 
 print<T: Textable>(x: T) { stdo.line(x) }

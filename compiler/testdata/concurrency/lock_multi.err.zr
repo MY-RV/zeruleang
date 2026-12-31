@@ -1,11 +1,11 @@
 leer(n: i32?) {
   r := ref 1
   xs := [1]
-  lock (@xs[0], r.read) { // WARNING: se ignora un Result
+  lock (@xs[0], r.read) { // WARNING: unused Result
     if n == nil { return }
     stdo.line(n + r.read.v)
   }
-  stdo.line(n + 1) // ERROR: n puede estar vacío
+  stdo.line(n + 1) // ERROR: n may be empty
 }
 
 crecer(xs: &i32[]): i32 { xs.push(2); return 0 }
@@ -15,19 +15,19 @@ main() {
   r := ref 1
   s := ref 2
   xs := [0]
-  lock (r.read:{v: a}, @xs[0], s.write:{v: b}) { // WARNING: se ignora un Result
+  lock (r.read:{v: a}, @xs[0], s.write:{v: b}) { // WARNING: unused Result
     b += a
-    a += 1 // ERROR: permiso de lectura
-    xs.push(1) // ERROR: cambiar el largo
+    a += 1 // ERROR: read permit in lock does not allow mutation or borrowing with &
+    xs.push(1) // ERROR: its source cannot be replaced and the array length cannot change
   } rescue(e) {
-    stdo.line(a) // ERROR: a no existe
-    stdo.line(b) // ERROR: b no existe
-    stdo.line(r.read.v) // ERROR: el campo v de RefLock requiere lock
-    stdo.line(s.write.v) // ERROR: el campo v de RefLock requiere lock
+    stdo.line(a) // ERROR: a does not exist
+    stdo.line(b) // ERROR: b does not exist
+    stdo.line(r.read.v) // ERROR: field v of RefLock requires lock because the gate implements MustLock
+    stdo.line(s.write.v) // ERROR: field v of RefLock requires lock because the gate implements MustLock
     xs.push(2)
   }
   cajas := [ref 1]
-  lock (@xs[0], cajas[crecer(xs)].read) {} // ERROR: cambiar el largo // WARNING: se ignora un Result
-  lock (@xs[0], @xs[0]) {} // ERROR: lock repite una pieza
-  lock (cajas[0].read, cajas[0].write) {} // ERROR: lock repite una pieza
+  lock (@xs[0], cajas[crecer(xs)].read) {} // ERROR: its source cannot be replaced and the array length cannot change // WARNING: unused Result
+  lock (@xs[0], @xs[0]) {} // ERROR: duplicate lock target
+  lock (cajas[0].read, cajas[0].write) {} // ERROR: duplicate lock target
 }

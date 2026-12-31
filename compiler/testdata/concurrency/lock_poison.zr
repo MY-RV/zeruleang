@@ -1,7 +1,7 @@
 import { Ref } from "zr:sync"
 
 normal(r: Ref<i32>): i32 {
-  lock r.write { return r.write.v } // WARNING: se ignora un Result
+  lock r.write { return r.write.v } // WARNING: unused Result
   return 0
 }
 
@@ -11,7 +11,7 @@ main() {
   _ := lock r.read { raise "lector" } rescue(e) { stdo.line(e) }
   stdo.line(normal(r))
   for i in 0..2 {
-    lock r.write { break } // WARNING: se ignora un Result
+    lock r.write { break } // WARNING: unused Result
   }
   valor, entrada := lock r.write { return error("valor") }
   if entrada == nil { stdo.line(valor.errmsg()) }

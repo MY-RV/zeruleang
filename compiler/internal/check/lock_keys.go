@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func containsKeys(t ir.Type) bool { return ir.ContainsOwned(t, ir.IsKeyType) }
@@ -10,7 +10,7 @@ func containsKeys(t ir.Type) bool { return ir.ContainsOwned(t, ir.IsKeyType) }
 func (c *checker) lockKeys(call *syntax.Call) ir.Expr {
 	args := call.Args
 	if len(args) == 0 {
-		c.errf(call.Pos, "Lock:keys necesita al menos un destino")
+		c.errf(call.Pos, "Lock:keys needs at least one target")
 		return bad
 	}
 	if len(args) == 1 {
@@ -23,7 +23,7 @@ func (c *checker) lockKeys(call *syntax.Call) ir.Expr {
 		_, group := x.(*syntax.GroupLit)
 		_, brace := x.(*syntax.BraceValue)
 		if _, bound := c.groupBinding(x); bound || group || brace {
-			c.errf(arg.ExprPos(), "Lock:keys no recibe opciones; pásalas a lock")
+			c.errf(arg.ExprPos(), "Lock:keys takes no options; pass them to lock")
 			return bad
 		}
 	}
@@ -33,7 +33,7 @@ func (c *checker) lockKeys(call *syntax.Call) ir.Expr {
 	}
 	for i, t := range targets {
 		if t.Custom != nil {
-			c.errf(call.Pos, "Lock:keys recibe portillas y direcciones; este tipo decide qué bloquea en su [lock]. Usa lock x as {key} { … } y pregunta con key.anyPoisoned()")
+			c.errf(call.Pos, "Lock:keys takes gates and addresses; this type decides what to lock in its [lock]. Use lock x as {key} { … } and check key.anyPoisoned()")
 			return bad
 		}
 		if t.Port != nil {
@@ -61,13 +61,13 @@ func (c *checker) lockTargets(args []syntax.Expr) ([]*ir.LockTarget, []*syntax.L
 			return nil, nil
 		}
 		if d := bindings[i]; d != nil && t.Port == nil {
-			c.errf(d.Pos, "solo se desarma una portilla de lock; usa read o write")
+			c.errf(d.Pos, "only a lock gate can be destructured; use read or write")
 			return nil, nil
 		}
 		for _, piece := range ir.Destinations([]*ir.LockTarget{t}) {
 			for _, other := range known {
 				if (piece.Write || other.Write) && piece.SameDestination(other) {
-					c.errf(target.ExprPos(), "lock repite una pieza; solo se puede repetir para leer")
+					c.errf(target.ExprPos(), "duplicate lock target; only read targets may be repeated")
 					return nil, nil
 				}
 			}
@@ -82,7 +82,7 @@ func (c *checker) lockBinding(port *ir.LockTarget, d *syntax.LockDestructure, po
 	name := c.freshName("locked")
 	if d != nil {
 		if len(d.Fields) != 1 || d.Fields[0].Field.Text != "v" {
-			c.errf(d.Pos, "la portilla de lock solo se desarma con :{v} o :{v: nombre}")
+			c.errf(d.Pos, "destructure a lock gate with :{v} or :{v: name}")
 			return false
 		}
 		if binding := d.Fields[0].Name; binding.Text != "_" {
@@ -120,7 +120,7 @@ func (c *checker) lockValueScope(v *ir.Var) *scope {
 
 func (c *checker) checkKeyValue(v *ir.Var, p syntax.Pos) {
 	if c.lockValueScope(v) == nil {
-		c.errf(p, "%s solo se puede usar dentro de lock sobre sus llaves", v.Name)
+		c.errf(p, "%s can only be used inside lock on its lock keys", v.Name)
 	}
 }
 
@@ -172,7 +172,7 @@ func (c *checker) bindKeys(v *ir.Var, x ir.Expr, p syntax.Pos) {
 		v.KeyTargets = source.Var.KeyTargets
 		c.st.viewLoans[v] = c.st.viewLoans[source.Var]
 	default:
-		c.errf(p, "las llaves necesitan destinos conocidos; usa Lock:keys directamente (Lock se importa de zr:sync)")
+		c.errf(p, "lock keys need known targets; use Lock:keys directly (import Lock from zr:sync)")
 	}
 	recordViewOwners(v, c.st.viewLoans[v])
 }

@@ -3,8 +3,8 @@ package check
 import (
 	"fmt"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Sugerencias de tipo para inferencia sin evaluar expresiones.

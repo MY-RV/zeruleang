@@ -1,11 +1,11 @@
 generic<T: UTF>(value: T) {
-  value.find("ñ") // ERROR: no tiene el método find
+  value.find("ñ") // ERROR: T has no method find
 }
 main() {
   a := "añ"
   b: utf16 = "añ"
   c: utf32 = "añ"
-  a.popStart() // ERROR: no tiene el método popStart
-  b.popAt(0) // ERROR: no tiene el método popAt
-  c.find("ñ") // ERROR: no tiene el método find
+  a.popStart() // ERROR: text has no method popStart
+  b.popAt(0) // ERROR: utf16 has no method popAt
+  c.find("ñ") // ERROR: utf32 has no method find
 }

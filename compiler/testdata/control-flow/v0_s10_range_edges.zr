@@ -4,6 +4,6 @@ main() {
   stdo.line(visits)
   for value in 1..=1 { visits += 1; stdo.line(value) }
   stdo.line(visits)
-  for value in 2..1 { visits += 10 } // WARNING: el rango tiene los extremos al revés
+  for value in 2..1 { visits += 10 } // WARNING: range bounds are reversed; the range is empty
   stdo.line(visits)
 }

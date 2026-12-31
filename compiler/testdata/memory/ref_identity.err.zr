@@ -4,16 +4,16 @@ main() {
   r := Ref:new(1)
   texto := iref "uno"
   vista := vref r
-  stdo.line(r == texto) // ERROR: no se comparan Ref<i32> y IRef<text> con ==
-  stdo.line(r != 1) // ERROR: no se comparan Ref<i32> y i32 con !=
-  stdo.line(r == r.read) // ERROR: no se comparan Ref<i32> y RefLock<i32> con ==
-  stdo.line(r.write != texto.read) // ERROR: no se comparan RefLock<&i32> y RefLock<text> con !=
-  stdo.line(r === vista) // ERROR: === necesita lugares del mismo tipo
-  stdo.line(r.write === r.read) // ERROR: === necesita lugares del mismo tipo
+  stdo.line(r == texto) // ERROR: cannot compare Ref<i32> and IRef<text> with ==
+  stdo.line(r != 1) // ERROR: cannot compare Ref<i32> and i32 with !=
+  stdo.line(r == r.read) // ERROR: cannot compare Ref<i32> and RefLock<i32> with ==
+  stdo.line(r.write != texto.read) // ERROR: cannot compare RefLock<&i32> and RefLock<text> with !=
+  stdo.line(r === vista) // ERROR: === needs places of the same type
+  stdo.line(r.write === r.read) // ERROR: === needs places of the same type
 
   caja := Ref:new(r)
-  stdo.line(r == vista) // ERROR: r ya no tiene valor
+  stdo.line(r == vista) // ERROR: r no longer has a value: it moved to Ref:new (line 14). Use clone r if you need a copy
   otro := Ref:new(2)
   segundaCaja := Ref:new(otro)
-  stdo.line(otro === otro) // ERROR: otro ya no tiene valor
+  stdo.line(otro === otro) // ERROR: otro no longer has a value: it moved to Ref:new (line 17). Use clone otro if you need a copy
 }

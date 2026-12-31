@@ -3,10 +3,10 @@ touch(s: &utf16): i32 { s.push("x"); return 0 }
 main() {
   s: utf16 = "ñ"
   bytes := s.bytes()
-  bytes[0] = 1u8 // ERROR: es una vista
+  bytes[0] = 1u8 // ERROR: this is a view
   runes := s.runes()
-  runes[0] = 'x' // ERROR: la vista de runas es de lectura
+  runes[0] = 'x' // ERROR: rune view is read-only
   t: utf16 = "ñ"
-  stdo.line(t.runes()[touch(t)]) // ERROR: préstamos incompatibles
-  stdo.line(t.bytes()[touch(t)]) // ERROR: préstamos incompatibles
+  stdo.line(t.runes()[touch(t)]) // ERROR: t is used with incompatible borrows in the same expression (active borrow)
+  stdo.line(t.bytes()[touch(t)]) // ERROR: t is used with incompatible borrows in the same expression (active borrow)
 }

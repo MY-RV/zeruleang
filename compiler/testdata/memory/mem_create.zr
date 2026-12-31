@@ -23,7 +23,7 @@ main() {
   texto.dispose()
 
   r := mem.create(Recurso { id: 1 })
-  movido := r // WARNING: solo renombra r
+  movido := r // WARNING: movido just renames r
   movido.dispose()
   {
     automatico := mem.create(Recurso { id: 2 })

@@ -2,6 +2,6 @@ struct Matrix { n: i32 }
 Matrix.[[]](i: i32): i32 { return n + i }
 main() {
   m := Matrix { n: 2 }
-  m[0] = 3 // ERROR: este índice solo permite lectura; define `&Matrix.[[]](…): &T`
-  m[0] += 4 // ERROR: este índice solo permite lectura; define `&Matrix.[[]](…): &T`
+  m[0] = 3 // ERROR: this index is read-only; define `&Matrix.[[]](…): &T`
+  m[0] += 4 // ERROR: this index is read-only; define `&Matrix.[[]](…): &T`
 }

@@ -1,2 +1,2 @@
-choice<T>(x: T): T | "none" => x // ERROR: una unión requiere miembros de tipo conocido; usa un enum o un struct genérico
+choice<T>(x: T): T | "none" => x // ERROR: union members need known types; use an enum or a generic struct
 main() {}

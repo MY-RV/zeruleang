@@ -1,6 +1,6 @@
 package rust
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 // launch_task! admite futuros locales y las fibras no cambian de hilo.
 // Los productores de Yield y los callbacks con futuro Send sí lo exigen,

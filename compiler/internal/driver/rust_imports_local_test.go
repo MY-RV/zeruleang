@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	adapter "github.com/my-rv/zeruleang/internal/adapter/rust"
+	adapter "github.com/my-rv/zeruleang/compiler/internal/adapter/rust"
 )
 
 func prepareLocalRustdocTools(t *testing.T) (sysroot, log string) {
@@ -193,11 +193,11 @@ main() { stdo.line(jaro("hola", "hola")) }
 		}
 		code, err := os.ReadFile(filepath.Join(build, "src", "main.rs"))
 		if err != nil || !strings.Contains(string(code), "::strsim::jaro(") {
-			t.Fatalf("no se usó la API local de strsim: %v\n%s", err, code)
+			t.Fatalf("the local strsim API was not used: %v\n%s", err, code)
 		}
 		if path == "" {
 			if _, err := os.Stat(config); !os.IsNotExist(err) {
-				t.Fatalf("quedó la configuración de vendor: %v", err)
+				t.Fatalf("the vendor configuration remained: %v", err)
 			}
 		} else {
 			assertCargoFile(t, runner, config, vendorConfig(vendor))
@@ -211,18 +211,18 @@ main() { stdo.line(jaro("hola", "hola")) }
 			!strings.Contains(calls, "-p registry#strsim@0.11.1 --lib -- -Zunstable-options --output-format json") ||
 			!strings.Contains(calls, "build -q --manifest-path") ||
 			strings.Contains(calls, "limactl") {
-			t.Fatalf("llamadas a las herramientas:\n%s", calls)
+			t.Fatalf("tool calls:\n%s", calls)
 		}
 		wantOffline := 0
 		if path != "" {
 			wantOffline = 3
 		}
 		if strings.Count(calls, "--offline") != wantOffline {
-			t.Fatalf("vendor %q: llamadas a las herramientas:\n%s", path, calls)
+			t.Fatalf("vendor %q: tool calls:\n%s", path, calls)
 		}
 	}
 	if analysis := Analyze(entry, nil); len(analysis.Diagnostics) != 0 {
-		t.Fatalf("el editor no leyó la API guardada: %v", analysis.Diagnostics)
+		t.Fatalf("the editor did not read the saved API: %v", analysis.Diagnostics)
 	}
 }
 
@@ -258,7 +258,7 @@ main() {}
 		t.Helper()
 		_, err := Compile(entry)
 		if err == nil || !strings.Contains(err.Error(), "rustup component add rust-src") {
-			t.Fatalf("debía indicar cómo instalar rust-src: %v", err)
+			t.Fatalf("should explain how to install rust-src: %v", err)
 		}
 	}
 	missing()
@@ -271,7 +271,7 @@ main() {}
 		t.Fatal(err)
 	}
 	if _, err := Compile(entry); err != nil {
-		t.Fatalf("debía reutilizar core.json: %v", err)
+		t.Fatalf("should reuse core.json: %v", err)
 	}
 	t.Setenv("FAKE_RUSTDOC_REVISION", "segunda")
 	missing()
@@ -281,11 +281,11 @@ main() {}
 	}
 	writeLocalRustdocFixture(t, filepath.Join(sysroot, "share", "doc", "rust", "json", "core.json"), string(installed))
 	if _, err := Compile(entry); err != nil {
-		t.Fatalf("debía usar el JSON del toolchain instalado: %v", err)
+		t.Fatalf("should use the JSON of the installed toolchain: %v", err)
 	}
 	calls, err := os.ReadFile(log)
 	if err != nil || strings.Count(string(calls), "doc core:") != 1 || strings.Contains(string(calls), "limactl") {
-		t.Fatalf("llamadas a las herramientas: %v\n%s", err, calls)
+		t.Fatalf("tool calls: %v\n%s", err, calls)
 	}
 }
 
@@ -320,7 +320,7 @@ main() { stdo.line(jaro("a", "a")) }
 	}
 	files, err := filepath.Glob(filepath.Join(cache, "zerulean", "rustdoc", "*", "actual"))
 	if err != nil || len(files) != 1 {
-		t.Fatalf("se esperaba una instantánea: %v, %v", files, err)
+		t.Fatalf("expected one snapshot: %v, %v", files, err)
 	}
 	marker := files[0]
 	old := readLocalRustdocFixture(t, marker)
@@ -335,7 +335,7 @@ main() { stdo.line(jaro("a", "a")) }
 	}
 	active := readLocalRustdocFixture(t, marker)
 	if active == old {
-		t.Fatal("la versión de respaldo reemplazó la instantánea de otro generador")
+		t.Fatal("the fallback version replaced another generator's snapshot")
 	}
 	for _, key := range []string{old, active} {
 		if _, err := os.Stat(filepath.Join(filepath.Dir(marker), key+".json")); err != nil {
@@ -343,7 +343,7 @@ main() { stdo.line(jaro("a", "a")) }
 		}
 	}
 	if a := Analyze(entry, nil); len(a.Diagnostics) != 0 {
-		t.Fatalf("el editor no leyó la API de respaldo: %v", a.Diagnostics)
+		t.Fatalf("the editor did not read the fallback API: %v", a.Diagnostics)
 	}
 	calls := readLocalRustdocFixture(t, log)
 	var toolchains []string
@@ -354,7 +354,7 @@ main() { stdo.line(jaro("a", "a")) }
 		}
 	}
 	if want := "normal normal normal normal normal " + adapter.FormatToolchain + " normal"; strings.Join(toolchains, " ") != want {
-		t.Fatalf("solo la API de respaldo debía usar el Rust fijado:\n%s", calls)
+		t.Fatalf("only the fallback API should use the pinned Rust:\n%s", calls)
 	}
 }
 
@@ -371,20 +371,20 @@ main() { stdo.line(jaro("a", "a")) }
 		t.Helper()
 		_, err := Compile(entry)
 		if err == nil {
-			t.Fatal("faltó el diagnóstico del formato incompatible")
+			t.Fatal("incompatible format diagnostic missing")
 		}
-		for _, want := range []string{"rustc 1.101.0", "formato 62", "formato 61", "para leer crates", "rustup toolchain install 1.100.1 --component rust-src"} {
+		for _, want := range []string{"rustc 1.101.0", "format 62", "format 61", "to read crates", "rustup toolchain install 1.100.1 --component rust-src"} {
 			if !strings.Contains(err.Error(), want) {
-				t.Fatalf("falta %q en %v", want, err)
+				t.Fatalf("%q missing from %v", want, err)
 			}
 		}
 	}
-	t.Run("sin rustup", check)
-	t.Run("sin toolchain", func(t *testing.T) {
+	t.Run("without rustup", check)
+	t.Run("without toolchain", func(t *testing.T) {
 		fakeLocalRustup(t, filepath.Dir(log), false)
 		check(t)
 	})
-	t.Run("sin imports", func(t *testing.T) {
+	t.Run("without imports", func(t *testing.T) {
 		entry := filepath.Join(t.TempDir(), "main.zr")
 		writeLocalRustdocFixture(t, entry, "main() {}\n")
 		if err := os.WriteFile(log, nil, 0644); err != nil {
@@ -395,7 +395,7 @@ main() { stdo.line(jaro("a", "a")) }
 		}
 		calls := readLocalRustdocFixture(t, log)
 		if !strings.HasPrefix(calls, "build ") || strings.Count(calls, "\n") != 1 {
-			t.Fatalf("se consultó rustdoc para un programa sin imports:\n%s", calls)
+			t.Fatalf("rustdoc was queried for a program without imports:\n%s", calls)
 		}
 	})
 }
@@ -433,11 +433,11 @@ main() {}
 				t.Fatal(err)
 			}
 			if _, err := Compile(entry); err != nil {
-				t.Fatalf("debía reutilizar el core.json del Rust fijado: %v", err)
+				t.Fatalf("should reuse core.json from the pinned Rust: %v", err)
 			}
 			calls := readLocalRustdocFixture(t, log)
 			if strings.Count(calls, "doc core:") != 1 || !strings.Contains(calls, src+" ["+adapter.FormatToolchain+"]") {
-				t.Fatalf("se esperaba generar core una vez con el Rust fijado:\n%s", calls)
+				t.Fatalf("expected core to be generated once with the pinned Rust:\n%s", calls)
 			}
 		})
 	}

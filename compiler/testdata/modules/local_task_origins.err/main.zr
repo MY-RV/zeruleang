@@ -10,6 +10,6 @@ main() {
   original := Caja<Readable> { v: erased }
   next := Caja<Readable> { v: clone original.get() }
   result := clone next.get()
-  task := thread result.read() // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
-  task.wait() // WARNING: se ignora un Result
+  task := thread result.read() // ERROR: cannot move result: implementation of Readable reaches type Local marked #[sglthrd]
+  task.wait() // WARNING: unused Result
 }

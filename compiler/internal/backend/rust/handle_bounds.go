@@ -1,6 +1,6 @@
 package rust
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 // Una función que solo conoce T a través de una manija no necesita T: Clone.
 // Una llamada genérica puede volver a exigirlo. Propagamos ese requisito

@@ -6,12 +6,12 @@ lista(): bool => unsafe { return compartida == 2 }
 
 main() {
   t := thread aumentar()
-  t.wait() // WARNING: se ignora un Result
+  t.wait() // WARNING: unused Result
   condicion := () => lista()
   espera := Async:until(condicion)
-  espera.wait() // WARNING: se ignora un Result
+  espera.wait() // WARNING: unused Result
   soloMain += 2
   unsafe({ level: "structured" }) { stdo.line(compartida) }
-  unsafe({ level: "unstructured" }) { compartida += 1 } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "unstructured"
-  unsafe { stdo.line(soloMain) } // WARNING: bloque unsafe innecesario
+  unsafe({ level: "unstructured" }) { compartida += 1 } // WARNING: unnecessary unsafe block; it uses no operations of level "unstructured"
+  unsafe { stdo.line(soloMain) } // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
 }

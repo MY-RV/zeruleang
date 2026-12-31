@@ -5,9 +5,9 @@ editBorrow(a: &Point, b: Point) {}
 editBoth(a: &Point, b: &Point) {}
 main() {
   p := Point { x: 1 }
-  borrowEdit(p, p) // ERROR: préstamos incompatibles
-  editBorrow(p, p) // ERROR: préstamos incompatibles
-  editBoth(p, p) // ERROR: préstamos incompatibles
+  borrowEdit(p, p) // ERROR: p is used with incompatible borrows in the same expression (active borrow)
+  editBorrow(p, p) // ERROR: p is used with incompatible borrows in the same expression (active borrow)
+  editBoth(p, p) // ERROR: p is used with incompatible borrows in the same expression (active borrow)
   q := Pair { a: Point { x: 1 }, b: Point { x: 2 } }
   editBoth(q.a, q.b)
 }
@@ -15,5 +15,5 @@ use(p: Point, n: i32) {}
 modify(p: &Point): i32 { p.x += 1; return p.x }
 nested() {
   p := Point { x: 1 }
-  use(p, modify(p)) // ERROR: préstamos incompatibles
+  use(p, modify(p)) // ERROR: p is used with incompatible borrows in the same expression (active borrow)
 }

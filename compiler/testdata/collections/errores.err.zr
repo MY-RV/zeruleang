@@ -5,18 +5,18 @@ struct Ficha { n: i32 }
 Ficha.[==](otra: Ficha): bool => this.n == otra.n
 
 main() {
-  decimales := HashSet<f64>:new() // ERROR: f64 no puede ser clave
-  puntos := HashMap<Punto, i32>:new() // ERROR: Punto no puede ser clave: su campo x es f64
-  fichas := HashSet<Ficha>:new() // ERROR: el hash podría no coincidir con su igualdad
+  decimales := HashSet<f64>:new() // ERROR: f64 cannot be a key: NaN prevents stable equality
+  puntos := HashMap<Punto, i32>:new() // ERROR: Punto cannot be a key: its field x is f64
+  fichas := HashSet<Ficha>:new() // ERROR: Ficha cannot be a key: it defines [==], and the hash might not match its equality
   m := HashMap<text, text>:new()
   k := "llave"
-  m.set(k, "dato") // ERROR: k se entrega aquí
+  m.set(k, "dato") // ERROR: k is moved here and used again on line 14. Write clone k
   stdo.line(k)
-  for par in m { m.clear() } // ERROR: préstamo activo
+  for par in m { m.clear() } // ERROR: m has an active borrow
   valor, _ := m.get("llave")
-  m.set("otra", "nuevo") // ERROR: vista prestada activa
+  m.set("otra", "nuevo") // ERROR: m has an active borrowed view
   stdo.line(valor)
-  m.trySet("a", "b") // WARNING: se ignora un Result
+  m.trySet("a", "b") // WARNING: unused Result
 }
 
 #[sglthrd]
@@ -25,24 +25,24 @@ struct Local { n: i32 }
 prestamos() {
   m := HashMap<text, i32[]>:new()
   claves := m.keys()
-  m.clear() // ERROR: vista prestada activa
+  m.clear() // ERROR: m has an active borrowed view
   stdo.line(claves)
-  for v in m.values() { m.clear() } // ERROR: préstamo activo
+  for v in m.values() { m.clear() } // ERROR: m has an active iterator borrow
   lista := m.getOrSet("l", [])
-  m.set("y", []) // ERROR: préstamo exclusivo activo
+  m.set("y", []) // ERROR: m has an active exclusive borrow
   lista.push(5)
-  m.remove("y") // WARNING: se ignora un Result
+  m.remove("y") // WARNING: unused Result
   s := HashSet<text>:new()
-  for x in s { s.add("a") } // ERROR: préstamo activo
-  s.tryAdd("a") // WARNING: se ignora un Result
-  s.remove("a") // WARNING: se ignora un Result
+  for x in s { s.add("a") } // ERROR: s has an active borrow
+  s.tryAdd("a") // WARNING: unused Result
+  s.remove("a") // WARNING: unused Result
 }
 
 valores() {
   m := HashMap<text, Local>:new()
-  a := thread m.len() // ERROR: llega al tipo Local marcado #[sglthrd]
+  a := thread m.len() // ERROR: cannot move m: element of HashMap → tuple position 2 reaches type Local marked #[sglthrd]
   _ := a.wait()
   flujos := HashMap<i32, Yield<i32>>:new()
-  stdo.line(flujos == flujos) // ERROR: no se puede comparar
-  copia := clone flujos // ERROR: no se puede clonar
+  stdo.line(flujos == flujos) // ERROR: HashMap<i32, Yield<i32>> cannot be compared: the value is Yield<i32>
+  copia := clone flujos // ERROR: HashMap<i32, Yield<i32>> contains a Yield that cannot be cloned
 }

@@ -41,7 +41,7 @@ func IsMemory(t Type) bool {
 type Owner struct{ Allocator, Elem Type }
 
 func (*Owner) Kind() Kind     { return KOwner }
-func (*Owner) String() string { return "el dueño de mem.create" }
+func (*Owner) String() string { return "the mem.create owner" }
 
 var owners = map[Owner]*Owner{}
 
@@ -74,7 +74,7 @@ func (x *MemAlloc) Type() Type { return x.T }
 type Uninit struct{ Elem Type }
 
 func (*Uninit) Kind() Kind       { return KUninit }
-func (t *Uninit) String() string { return "la reserva de mem.uninit<" + t.Elem.String() + ">" }
+func (t *Uninit) String() string { return "the mem.uninit allocation<" + t.Elem.String() + ">" }
 
 var uninitialized = map[Type]*Uninit{}
 

@@ -5,24 +5,24 @@ main() {
   b := true
   grande := 1u128
   texto := "nop"
-  Asm:exec("nop") // ERROR: unstructured
-  unsafe { // WARNING: bloque unsafe innecesario
-    Asm:exec("nop") // ERROR: unstructured
+  Asm:exec("nop") // ERROR: Asm:exec() can only be called inside an unsafe block of level "unstructured"
+  unsafe { // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
+    Asm:exec("nop") // ERROR: Asm:exec() can only be called inside an unsafe block of level "unstructured"
   }
   unsafe({ level: "unstructured" }) {
-    Asm:exec(texto) // ERROR: Asm:exec necesita un literal de texto
-    Asm:exec("no" + "p") // ERROR: Asm:exec necesita un literal de texto
-    Asm:exec("{a + 1}") // ERROR: debe ser el nombre de una variable
-    Asm:exec("{b}") // ERROR: el operando b de Asm:exec tiene tipo bool
-    Asm:exec("{grande}") // ERROR: el operando grande de Asm:exec tiene tipo u128
-    Asm:exec("{out}") // ERROR: {out} en Asm:exec necesita un tipo de resultado
-    _sin := Asm:exec<u32>("nop") // ERROR: Asm:exec<T> necesita {out}
-    _tipo := Asm:exec<text>("{out}") // ERROR: el resultado de Asm:exec tiene tipo text
+    Asm:exec(texto) // ERROR: Asm:exec needs a text literal
+    Asm:exec("no" + "p") // ERROR: Asm:exec needs a text literal
+    Asm:exec("{a + 1}") // ERROR: Asm:exec operand must name a variable
+    Asm:exec("{b}") // ERROR: Asm:exec operand b has type bool
+    Asm:exec("{grande}") // ERROR: Asm:exec operand grande has type u128
+    Asm:exec("{out}") // ERROR: {out} in Asm:exec needs a result type <T>
+    _sin := Asm:exec<u32>("nop") // ERROR: Asm:exec<T> needs {out} in the text
+    _tipo := Asm:exec<text>("{out}") // ERROR: Asm:exec result has type text
     match Asm:arch() {
-      Arm => Asm:exec("{a + 1}") // ERROR: debe ser el nombre de una variable
+      Arm => Asm:exec("{a + 1}") // ERROR: Asm:exec operand must name a variable
       else => {}
     }
   }
-  _has := Asm:has("caracteristica-inventada") // ERROR: Asm:has no conoce la característica
-  _literal := Asm:has(texto) // ERROR: Asm:has necesita un literal de texto
+  _has := Asm:has("caracteristica-inventada") // ERROR: Asm:has does not recognize feature "caracteristica-inventada"
+  _literal := Asm:has(texto) // ERROR: Asm:has needs a text literal
 }

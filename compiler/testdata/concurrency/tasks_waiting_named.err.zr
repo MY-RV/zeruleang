@@ -11,6 +11,6 @@ apply(f: () => i32): i32 => f()
 main() {
   r := Ref:new(0)
   reader := Reader { read: waited }
-  _ := lock r.read { stdo.line(reader.read()) } // ERROR: dentro de lock nada puede esperar
-  _ := lock r.read { stdo.line(apply(waited)) } // ERROR: dentro de lock nada puede esperar
+  _ := lock r.read { stdo.line(reader.read()) } // ERROR: cannot wait inside lock
+  _ := lock r.read { stdo.line(apply(waited)) } // ERROR: cannot wait inside lock
 }

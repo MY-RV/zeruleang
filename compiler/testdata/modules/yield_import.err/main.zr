@@ -1,2 +1,2 @@
-import { sequence as Yield } from "./numbers" // ERROR: Yield ya existe
+import { sequence as Yield } from "./numbers" // ERROR: Yield already exists in the module
 main() {}

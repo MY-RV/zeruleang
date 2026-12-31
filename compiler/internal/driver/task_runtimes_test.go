@@ -42,7 +42,7 @@ func taskRuntimes(t *testing.T, test func(*testing.T, string)) {
 	for _, runtime := range []string{"std", "tokio"} {
 		t.Run(runtime, func(t *testing.T) {
 			if runtime == "tokio" && VendorDirectory() == "" {
-				t.Skip("sin tokio vendorizado")
+				t.Skip("vendored tokio unavailable")
 			}
 			test(t, runtime)
 		})
@@ -50,6 +50,7 @@ func taskRuntimes(t *testing.T, test func(*testing.T, string)) {
 }
 
 func TestTaskAndYieldRuntimes(t *testing.T) {
+	mustRunner(t)
 	taskRuntimes(t, func(t *testing.T, runtime string) {
 		for _, name := range []string{
 			"concurrency/atomic_wait",
@@ -102,6 +103,7 @@ func TestTaskAndYieldRuntimes(t *testing.T) {
 }
 
 func TestYieldFailureRuntimes(t *testing.T) {
+	mustRunner(t)
 	source := `broken(): Yield<i32> {
   defer stdo.line("limpio")
   yield 1
@@ -157,7 +159,7 @@ main() {
 		// esta función conserva las llamadas y suspensiones del programa real.
 		const stamp = "fn stamp() {"
 		if strings.Count(emission.Code, stamp) != 1 {
-			t.Fatal("no se encontró stamp() en el Rust generado")
+			t.Fatal("stamp() was not found in the generated Rust")
 		}
 		emission.Code = strings.Replace(emission.Code, stamp, stamp+` println!("{:?}", ::std::thread::current().id());`, 1)
 		runner := mustRunner(t)
@@ -175,13 +177,13 @@ main() {
 		ids := strings.Fields(runTaskRuntimeBinary(t, runtime, filepath.Join(dir, "target", "debug", "affinity")))
 		const samples = 2 + 64 // lanzamiento, primer turno y cada reanudación
 		if len(ids) != 3*samples {
-			t.Fatalf("se recibieron %d identificadores, se esperaban %d", len(ids), 3*samples)
+			t.Fatalf("got %d identifiers, expected %d", len(ids), 3*samples)
 		}
 		for i, origin := range []string{"main", "thread", "async"} {
 			group := ids[i*samples : (i+1)*samples]
 			for j, id := range group {
 				if id != group[0] {
-					t.Fatalf("%s, muestra %d: hilo %s, se esperaba %s", origin, j, id, group[0])
+					t.Fatalf("%s, sample %d: thread %s, expected %s", origin, j, id, group[0])
 				}
 			}
 		}

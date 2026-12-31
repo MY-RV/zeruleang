@@ -91,7 +91,7 @@ impl<T> Buffer<'_, T> {
     }
 
     pub fn reserve(&mut self, additional: usize) {
-        let required = self.len.checked_add(additional).expect("capacidad desbordada");
+        let required = self.len.checked_add(additional).expect("capacity overflow");
         if required <= self.capacity() {
             return;
         }
@@ -126,7 +126,7 @@ impl<T> Buffer<'_, T> {
     }
 
     pub fn insert(&mut self, at: usize, value: T) {
-        assert!(at <= self.len, "índice fuera de rango");
+        assert!(at <= self.len, "index out of bounds");
         self.reserve(1);
         let _retire = self.retire_tail(at);
         // SAFETY: cabe una posición más. copy permite que se solapen
@@ -140,7 +140,7 @@ impl<T> Buffer<'_, T> {
     }
 
     pub fn remove(&mut self, at: usize) -> T {
-        assert!(at < self.len, "índice fuera de rango");
+        assert!(at < self.len, "index out of bounds");
         let _retire = self.retire_tail(at);
         self.len -= 1;
         // SAFETY: la posición existe. Al mover la cola queda una copia

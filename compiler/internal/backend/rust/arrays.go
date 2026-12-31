@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func (e *emitter) arrayNew(x *ir.ArrayNew, c ctx) string {
@@ -106,10 +106,10 @@ func (e *emitter) arrayCall(x *ir.ArrayCall, c ctx) string {
 		b.WriteString("if " + at + " > " + recv + ".len() { panic!(\"index out of bounds\"); } ")
 		e.insertArrayArgs(&b, recv, at, args)
 	case "pop", "tryPop":
-		b.WriteString(e.popValue(recv+".pop()", x.Name, "arreglo vacío"))
+		b.WriteString(e.popValue(recv+".pop()", x.Name, "empty array"))
 	case "popStart", "tryPopStart":
 		value := "(if " + recv + ".is_empty() { " + e.none + " } else { " + e.some + "(" + recv + ".remove(0)) })"
-		b.WriteString(e.popValue(value, x.Name, "arreglo vacío"))
+		b.WriteString(e.popValue(value, x.Name, "empty array"))
 	case "popAt":
 		b.WriteString("if " + fixed + " >= " + recv + ".len() { panic!(\"index out of bounds\"); } " + recv + ".remove(" + fixed + ")")
 	case "reserve":

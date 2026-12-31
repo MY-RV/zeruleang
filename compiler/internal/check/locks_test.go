@@ -3,8 +3,8 @@ package check
 import (
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/syntax"
-	"github.com/my-rv/zeruleang/stdlib"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/stdlib"
 )
 
 func TestFailedLockDoesNotRefineFlow(t *testing.T) {
@@ -23,9 +23,9 @@ read(value: i32?) {
 }
 main() { read(nil) }`)
 	_, got := CheckProgramWithPrelude([]*syntax.File{main}, prelude)
-	if len(got) != 2 || got[0].Severity != syntax.Warning || got[0].Pos.Line != 5 || got[0].Msg != "se ignora un Result; usa _ := para descartarlo" ||
+	if len(got) != 2 || got[0].Severity != syntax.Warning || got[0].Pos.Line != 5 || got[0].Msg != "unused Result; use _ := to discard it" ||
 		got[1].Severity == syntax.Warning || got[1].Pos.Line != 9 ||
-		got[1].Msg != "value puede estar vacío; revisa value != nil antes" {
+		got[1].Msg != "value may be empty; check value != nil first" {
 		t.Fatalf("expected ignored Result warning and an optional value error only after lock, got %v", got)
 	}
 }
@@ -69,6 +69,6 @@ itn leer(r: Compartido<i32>) {
 		t.Fatal(errs)
 	}
 	if p.Modules[1].Funcs[0].Ret != p.Modules[1].Funcs[1].Params[0].Type {
-		t.Fatal("se perdió la identidad de Ref<i32>")
+		t.Fatal("lost the identity of Ref<i32>")
 	}
 }

@@ -1,4 +1,4 @@
-space(): { a: i32 } { return { a: 1 } } // ERROR: este bloque no devuelve nada; ¿querías un space? usa ({
+space(): { a: i32 } { return { a: 1 } } // ERROR: this block returns nothing; for an argument group, use ({ … })
 main() {
- x := { a: 1 } // ERROR: este bloque no devuelve nada; ¿querías un space? usa ({
+ x := { a: 1 } // ERROR: this block returns nothing; for an argument group, use ({ … })
 }

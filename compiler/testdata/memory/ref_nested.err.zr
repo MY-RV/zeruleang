@@ -5,6 +5,6 @@ simple(r: Ref<i32>) {}
 main() {
   a := Ref:new(1)
   b := Ref:new(a)
-  simple(a) // ERROR: a ya no tiene valor: se movió a Ref:new
-  simple(b) // ERROR: esperaba Ref<i32>, llegó Ref<Ref<i32>>
+  simple(a) // ERROR: a no longer has a value: it moved to Ref:new (line 7). Use clone a if you need a copy
+  simple(b) // ERROR: expected Ref<i32>, got Ref<Ref<i32>>
 }

@@ -60,7 +60,7 @@ fn checked<G>(result: Result<G, TryLockError<G>>) -> G {
     match result {
         Ok(guard) => guard,
         Err(TryLockError::Poisoned(err)) => err.into_inner(),
-        Err(TryLockError::WouldBlock) => panic!("préstamos incompatibles de una variable del módulo"),
+        Err(TryLockError::WouldBlock) => panic!("conflicting borrows of a module variable"),
     }
 }
 

@@ -34,6 +34,7 @@ func runRefSource(t *testing.T, source, runtime string, release bool) (string, s
 	return stdout.String(), stderr.String(), err
 }
 func TestRefsRuntimes(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "memory/refs", "memory/refs_values", "memory/refs_access", "concurrency/v0_lock_tuple")
 }
 
@@ -41,50 +42,62 @@ func TestRefsRuntimes(t *testing.T) {
 // destino escrito es también el último en el orden físico. Sin salir del
 // lock exterior se vuelven a tomar los otros dos y se comprueba el padre.
 func TestRefsLockRollback(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/lock_rollback")
 }
 
 func TestRefsLockOptions(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/lock_options", "concurrency/lock_immediate", "concurrency/lock_unused_result")
 }
 
 func TestRefsLockUntil(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/lock_until", "concurrency/lock_until_multi", "concurrency/lock_until_timeout")
 }
 
 func TestRefsLockToken(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/lock_token", "concurrency/lock_token_subset", "concurrency/lock_token_borrow")
 }
 
 func TestRefsLockPoison(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/lock_poison", "concurrency/lock_poison_defer", "concurrency/lock_poison_token", "memory/refs_dispose_safe")
 }
 
 func TestRefsLockKeys(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/lock_keys", "concurrency/lock_key_repair", "concurrency/lock_keys_lifetime")
 }
 
 func TestRefsActiveLock(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/active_lock", "concurrency/active_release", "concurrency/active_flow", "concurrency/active_lost")
 }
 
 func TestRefsCustomLock(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/lockeable", "concurrency/must_lock", "concurrency/lock_custom_group", "concurrency/lock_custom_poison", "concurrency/lock_custom_cross", "concurrency/lock_custom_fiber")
 }
 
 func TestRefsQueue(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/queue_many", "concurrency/queue_timeout", "concurrency/result_reassign")
 }
 
 func TestRefsLockTargets(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/lock_multi", "concurrency/lock_address", "memory/lock_lifetime", "memory/lock_arena")
 }
 
 func TestPortLockTasks(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/lock_tasks", "concurrency/portilla_transfer", "concurrency/portilla_sglthrd", "concurrency/iref_atomic")
 }
 
 func TestSharedTaskRuntimes(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/task_shared", "concurrency/task_shared_failure", "concurrency/task_shared_timeout")
 }
 
@@ -135,12 +148,12 @@ main() {
 	}
 	_, entry, ok := strings.Cut(code, ".__zr_manual_async(")
 	if !ok {
-		t.Fatal("falta la adquisición manual suspendible")
+		t.Fatal("missing suspendable manual acquisition")
 	}
 	_, body, ok := strings.Cut(entry, ".await")
 	held, after, released := strings.Cut(body, ".__zr_release()")
 	if !ok || !released || !strings.Contains(held, ".__zr_lock_async()") || strings.Contains(held, ".await") || !strings.Contains(after, ".__zr_lock_async().await") {
-		t.Fatal("solo se puede suspender antes de tomar el permiso manual o después de soltarlo")
+		t.Fatal("suspension is only allowed before acquiring the manual permit or after releasing it")
 	}
 }
 
@@ -169,22 +182,26 @@ main() {
 		!strings.Contains(code[body:], ".__zr_clear_poison()") || strings.Contains(code[body:], ".await") ||
 		strings.Count(code, "match ::std::panic::catch_unwind(") < 2 || strings.Count(code, "__zr_lock_async().await") < 2 ||
 		strings.Contains(code, "catch_future(async {") {
-		t.Fatal("el lock debe esperar antes de entrar y ejecutar su rescue sin suspender con el permiso tomado")
+		t.Fatal("lock must wait before entry and run its rescue without suspending while holding the permit")
 	}
 }
 
 func TestRefsBoxExclusion(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/ref_box_exclusion")
 }
 
 func TestRefsIndependentBoxes(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/ref_independent_boxes")
 }
 
 func TestRefsDeadlockBetweenThreads(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/v0_lock_deadlock")
 }
 
 func TestRefsDeadlock(t *testing.T) {
+	mustRunner(t)
 	testRefFixtures(t, "concurrency/lock_cycle", "concurrency/lock_cycle_three", "concurrency/lock_same_task")
 }

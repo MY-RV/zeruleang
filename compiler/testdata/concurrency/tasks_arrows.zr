@@ -8,7 +8,7 @@ main() {
  safe := () => { raise "handled arrow" } rescue(e) {}
  async safe()
  orphan := () => {}
- async orphan() // WARNING: tarea huérfana
+ async orphan() // WARNING: orphaned task with no error handling
  seed := 20
  start := () => async { return seed }
  first := start()
@@ -53,7 +53,7 @@ main() {
  show, showErr := nested.wait()
  if showErr == nil { show() }
  scope := async {
-  f := () => { defer { stdo.line("arrow defer") }; return# 8 } // WARNING: bloque innecesario: escribe defer f(…)
+  f := () => { defer { stdo.line("arrow defer") }; return# 8 } // WARNING: unnecessary block; write defer f(…)
   return f()
  }
  scopeValue, _scopeErr := scope.wait()

@@ -1,4 +1,4 @@
-import { algo } from "rust:asmbridge" // ERROR: asmbridge es interno del compilador
-import { otro } from "rust:asmbridge/interno" // ERROR: asmbridge es interno del compilador
+import { algo } from "rust:asmbridge" // ERROR: asmbridge is internal to the compiler
+import { otro } from "rust:asmbridge/interno" // ERROR: asmbridge is internal to the compiler
 
 main() {}

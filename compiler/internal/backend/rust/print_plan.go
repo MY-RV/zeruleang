@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // Los valores que esperan necesitan un futuro. Mantener los dos conjuntos

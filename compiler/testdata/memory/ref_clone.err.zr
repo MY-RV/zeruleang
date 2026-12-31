@@ -4,14 +4,14 @@ struct Recurso { id: Atomic<i32> }
 
 main() {
   congelada := iref Recurso { id: Atomic<i32>:new(1) }
-  dato := clone congelada.v // ERROR: un atómico no se clona
+  dato := clone congelada.v // ERROR: an atomic value cannot be cloned
 
   r := Ref:new(1)
-  lectura := r.read // ERROR: no se puede mover el valor prestado de la portilla read; usa clone
-  escritura := r.write // ERROR: no se puede mover el valor prestado de la portilla write; usa clone
+  lectura := r.read // ERROR: cannot move the borrowed value from the gate read; use clone
+  escritura := r.write // ERROR: cannot move the borrowed value from the gate write; use clone
   caja := Ref:new(r)
-  copia := clone r // ERROR: r ya no tiene valor
+  copia := clone r // ERROR: r no longer has a value: it moved to Ref:new (line 12). Use clone r if you need a copy
   otro := Ref:new(2)
   segundaCaja := Ref:new(otro)
-  portilla := clone otro.read // ERROR: otro ya no tiene valor
+  portilla := clone otro.read // ERROR: otro no longer has a value: it moved to Ref:new (line 15). Use clone otro if you need a copy
 }

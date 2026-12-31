@@ -1,11 +1,11 @@
 main() {
   x := 5
   p := @x
-  _a := p.add(0) // ERROR: add() solo se llama dentro de un bloque unsafe
-  _b := p.sub(0) // ERROR: sub() solo se llama dentro de un bloque unsafe
+  _a := p.add(0) // ERROR: add() can only be called inside an unsafe block
+  _b := p.sub(0) // ERROR: sub() can only be called inside an unsafe block
   unsafe {
-    _c := p.add(x) // ERROR: esperaba usize, llegó i32
-    _d := p.sub(true) // ERROR: esperaba usize, llegó bool
-    _e := p.add() // ERROR: add() pide
+    _c := p.add(x) // ERROR: expected usize, got i32
+    _d := p.sub(true) // ERROR: expected usize, got bool
+    _e := p.add() // ERROR: add() takes 1 argument(s), got 0
   }
 }

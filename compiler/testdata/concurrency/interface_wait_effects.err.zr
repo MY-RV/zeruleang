@@ -27,18 +27,18 @@ Dentro.leer(): i32 {
 main() {
   guardada: Fuente<i32> = Lenta { n: 1 }
   key := Ref:new(1)
-  _ := lock key.read { stdo.line(guardada.leer()) } // ERROR: dentro de lock nada puede esperar
-  _ := lock key.read { stdo.line(leer(Rapida { n: 2 })) } // ERROR: dentro de lock nada puede esperar
-  _ := lock key.read { stdo.line(sacar(Rapida { n: 3 })) } // ERROR: dentro de lock nada puede esperar
-  _ := Limpieza { x: Rapida { n: 4 } } // ERROR: [dispose] no puede esperar
-  a := async { // ERROR: async no puede conservar vista durante leer()
+  _ := lock key.read { stdo.line(guardada.leer()) } // ERROR: cannot wait inside lock
+  _ := lock key.read { stdo.line(leer(Rapida { n: 2 })) } // ERROR: cannot wait inside lock
+  _ := lock key.read { stdo.line(sacar(Rapida { n: 3 })) } // ERROR: cannot wait inside lock
+  _ := Limpieza { x: Rapida { n: 4 } } // ERROR: [dispose] cannot wait during automatic cleanup
+  a := async { // ERROR: async cannot keep vista live across leer() because it can switch threads: borrow of a thread-bound value: type Local is marked #[sglthrd]
     local := Local { s: "vivo" }
     vista := local.vista()
     stdo.line(guardada.leer())
     stdo.line(vista)
   }
   _ := a.wait()
-  b := async { // ERROR: async no puede conservar local durante pausa()
+  b := async { // ERROR: async cannot keep local live across pausa() because it can switch threads: type Local is marked #[sglthrd]
     dentro: Fuente<i32> = Dentro {}
     return dentro.leer()
   }

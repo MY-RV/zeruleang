@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/backend/rust"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/backend/rust"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 type rustSpan struct {
@@ -85,12 +85,12 @@ func rustBuildError(stdout []byte, stderr string, out rust.Emission, cause error
 			switch m.Message.Code.Code {
 			case "E0277":
 				if bound, ok := strings.CutPrefix(reason, "the trait bound "); ok && strings.HasSuffix(bound, " is not satisfied") {
-					reason = "el argumento no cumple " + strings.TrimSuffix(bound, " is not satisfied")
+					reason = "argument does not satisfy " + strings.TrimSuffix(bound, " is not satisfied")
 				} else {
-					reason = "el argumento no cumple el trait requerido por Rust (" + reason + ")"
+					reason = "argument does not satisfy the required Rust trait (" + reason + ")"
 				}
 			case "E0308":
-				reason = "los tipos de los argumentos no coinciden"
+				reason = "argument types do not match"
 				for _, s := range m.Message.Spans {
 					if s.Primary && s.Label != "" {
 						reason += " (" + s.Label + ")"
@@ -98,14 +98,14 @@ func rustBuildError(stdout []byte, stderr string, out rust.Emission, cause error
 					}
 				}
 			case "E0282", "E0283":
-				reason = "Rust necesita más información para inferir los tipos de esta llamada (" + reason + ")"
+				reason = "Rust needs more information to infer the types for this call (" + reason + ")"
 			}
 		}
-		subject := "estos argumentos"
+		subject := "these arguments"
 		if site.Callback {
-			subject = "esta función"
+			subject = "this function"
 		}
-		errors = append(errors, syntax.Error{File: site.File, Pos: syntax.Pos{Line: site.Line, Col: site.Col}, Msg: fmt.Sprintf("%s no acepta %s: %s", site.Path, subject, reason)})
+		errors = append(errors, syntax.Error{File: site.File, Pos: syntax.Pos{Line: site.Line, Col: site.Col}, Msg: fmt.Sprintf("%s does not accept %s: %s", site.Path, subject, reason)})
 		if _, ok := sources[site.File]; !ok {
 			data, _ := os.ReadFile(site.File)
 			sources[site.File] = string(data)
@@ -121,5 +121,5 @@ func rustBuildError(stdout []byte, stderr string, out rust.Emission, cause error
 	if s := strings.TrimSpace(stderr); s != "" {
 		unmatched = append(unmatched, s)
 	}
-	return fmt.Errorf("no se pudo compilar el proyecto Rust: %w\n%s", cause, strings.Join(unmatched, "\n"))
+	return fmt.Errorf("could not compile the Rust project: %w\n%s", cause, strings.Join(unmatched, "\n"))
 }

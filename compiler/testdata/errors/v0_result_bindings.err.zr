@@ -1,9 +1,9 @@
-wrong(value: Result<i32, text>) {} // ERROR: el segundo tipo de Result debe ser Error
+wrong(value: Result<i32, text>) {} // ERROR: second type of Result must be Error
 takesNumber(n: i32) {}
 main() {
   r := "42" as i32
   n, err := r
-  takesNumber(n) // ERROR: n puede estar vacío
+  takesNumber(n) // ERROR: n may be empty
   stdo.line(err)
-  x, y, z := "4" as i32 // ERROR: abre Result en dos lugares
+  x, y, z := "4" as i32 // ERROR: unpack Result into two places: value and error
 }

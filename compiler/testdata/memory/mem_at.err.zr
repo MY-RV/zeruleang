@@ -1,13 +1,13 @@
 import { mem } from "zr:memory"
 
 main() {
-  _a := mem.at<u32>(1) // ERROR: unstructured
-  unsafe { // WARNING: bloque unsafe innecesario
-    _b := mem.at<u32>(1) // ERROR: unstructured
+  _a := mem.at<u32>(1) // ERROR: mem.at() can only be called inside an unsafe block of level "unstructured"
+  unsafe { // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
+    _b := mem.at<u32>(1) // ERROR: mem.at() can only be called inside an unsafe block of level "unstructured"
   }
   unsafe({ level: "unstructured" }) {
-    _c := mem.at<u8>(false) // ERROR: esperaba usize, llegó bool
-    _d := mem.at(1) // ERROR: pide un tipo explícito
-    _e := mem.at<u8>() // ERROR: pide un argumento
+    _c := mem.at<u8>(false) // ERROR: expected usize, got bool
+    _d := mem.at(1) // ERROR: mem.at needs an explicit type
+    _e := mem.at<u8>() // ERROR: mem.at<T>() takes one argument
   }
 }

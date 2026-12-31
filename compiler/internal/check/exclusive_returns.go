@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // El préstamo conserva el receptor completo aunque cada return elija otra parte.
@@ -16,18 +16,18 @@ func (c *checker) exclusiveReturn(x ir.Expr, pos syntax.Pos) {
 		return
 	}
 	if x.Type() != c.fn.Ret {
-		c.errf(pos, "el retorno exclusivo esperaba &%s, llegó %s", c.fn.Ret, x.Type())
+		c.errf(pos, "exclusive return expected &%s, got %s", c.fn.Ret, x.Type())
 		return
 	}
 	if ir.OptionalMutableLoan(x) {
-		c.errf(pos, "el retorno exclusivo necesita prestar el opcional completo; devuelve un lugar de this")
+		c.errf(pos, "exclusive return needs to borrow the whole optional; return a place in this")
 		return
 	}
 	if !c.fromReceiver(x) {
 		if c.fn.Ret == c.fn.Receiver.Type {
-			c.errf(pos, "el retorno exclusivo debe devolver this o una parte de this")
+			c.errf(pos, "exclusive return must return this or a part of this")
 		} else {
-			c.errf(pos, "el retorno exclusivo debe ser &%s o una parte de this de tipo %s", c.fn.Receiver.Type, c.fn.Ret)
+			c.errf(pos, "exclusive return must be &%s or a part of this of type %s", c.fn.Receiver.Type, c.fn.Ret)
 		}
 		return
 	}

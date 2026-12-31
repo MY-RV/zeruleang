@@ -3,20 +3,20 @@ import { Ref, RefLock } from "zr:sync"
 read(): text? => stdi.line()
 through(): text? => read()
 callback(p: RefLock<i32>, receive: () => text?) {
-  lock(p) { stdo.line(receive()) } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result
+  lock(p) { stdo.line(receive()) } // ERROR: cannot wait inside lock // WARNING: unused Result
 }
 interface Reader { read(): text? }
 struct Input: Reader { count: i32 }
 Input.read(): text? => stdi.line()
 dynamic(p: RefLock<i32>, input: Reader) {
-  lock(p) { stdo.line(input.read()) } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result
+  lock(p) { stdo.line(input.read()) } // ERROR: cannot wait inside lock // WARNING: unused Result
 }
 main() {
   r := Ref:new(0)
-  lock(r.read) { stdo.line(stdi.line()) } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result
-  lock(r.read) { stdo.line(through()) } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result
+  lock(r.read) { stdo.line(stdi.line()) } // ERROR: cannot wait inside lock // WARNING: unused Result
+  lock(r.read) { stdo.line(through()) } // ERROR: cannot wait inside lock // WARNING: unused Result
   f := () => stdi.line()
-  lock(r.read) { stdo.line(f()) } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result
+  lock(r.read) { stdo.line(f()) } // ERROR: cannot wait inside lock // WARNING: unused Result
   callback(r.read, () => stdi.line())
   dynamic(r.read, Input { count: 0 })
 }

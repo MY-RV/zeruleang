@@ -3,12 +3,12 @@ tomar(x: @i32) {}
 main() {
   x := 1
   p := @x
-  stdo.line(p@) // ERROR: una dirección solo se sigue dentro de un bloque unsafe
-  p@ = 2 // ERROR: una dirección solo se sigue dentro de un bloque unsafe
-  _mal := x@ // ERROR: solo se sigue una dirección @T
-  _literal := @42 // ERROR: @ necesita un lugar
-  _temporal := @(x + 1) // ERROR: @ necesita un lugar
-  unsafe { p@ = "mal" } // ERROR: esperaba i32, llegó text
+  stdo.line(p@) // ERROR: an address can only be dereferenced inside an unsafe block
+  p@ = 2 // ERROR: an address can only be dereferenced inside an unsafe block
+  _mal := x@ // ERROR: can only dereference an @T address, got i32
+  _literal := @42 // ERROR: @ needs a place: a variable, field, or array element
+  _temporal := @(x + 1) // ERROR: @ needs a place: a variable, field, or array element
+  unsafe { p@ = "mal" } // ERROR: expected i32, got text
   tomar(p)
-  tomar(p) // ERROR: p ya no tiene valor
+  tomar(p) // ERROR: p no longer has a value: it moved to tomar() (line 12). Use clone p if you need a copy
 }

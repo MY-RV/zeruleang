@@ -1,13 +1,13 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) checkFileAttrs(file *syntax.File) map[*syntax.StructDecl]ir.StructAttrs {
 	for _, a := range file.MisplacedAttrs {
-		c.errf(a.Pos, "un atributo debe ir delante de una declaración")
+		c.errf(a.Pos, "an attribute must precede a declaration")
 	}
 	structAttrs := map[*syntax.StructDecl]ir.StructAttrs{}
 	for _, d := range file.Structs {
@@ -44,32 +44,32 @@ func (c *checker) checkAttrs(attrs []syntax.Attr, onStruct bool) ir.StructAttrs 
 	seen := map[string]bool{}
 	for _, a := range attrs {
 		if seen[a.Name] {
-			c.errf(a.Pos, "atributo #[%s] repetido; escríbelo una sola vez", a.Name)
+			c.errf(a.Pos, "duplicate attribute #[%s]; write it once", a.Name)
 			continue
 		}
 		seen[a.Name] = true
 		switch a.Name {
 		case "local":
-			c.errf(a.Pos, "#[local] ya no existe; usa #[sglthrd]")
+			c.errf(a.Pos, "#[local] no longer exists; use #[sglthrd]")
 			continue
 		case "sglthrd":
 			if a.Value != nil {
-				c.errf(a.Pos, "#[sglthrd] no recibe argumentos")
+				c.errf(a.Pos, "#[sglthrd] takes no arguments")
 				continue
 			}
 			checked.SingleThread = onStruct
 		case "layout":
 			if a.Value == nil || *a.Value != "c" {
-				c.errf(a.Pos, `#[layout] pide "c"; escribe #[layout("c")]`)
+				c.errf(a.Pos, `#[layout] takes "c"; write #[layout("c")]`)
 				continue
 			}
 			checked.LayoutC = onStruct
 		default:
-			c.errf(a.Pos, "atributo desconocido #[%s]", a.Name)
+			c.errf(a.Pos, "unknown attribute #[%s]", a.Name)
 			continue
 		}
 		if !onStruct {
-			c.errf(a.Pos, "solo se permiten atributos delante de un struct")
+			c.errf(a.Pos, "attributes are only allowed on struct declarations")
 		}
 	}
 	return checked

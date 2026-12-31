@@ -2,7 +2,7 @@ package rust
 
 import (
 	"fmt"
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 	"strings"
 )
 
@@ -501,7 +501,7 @@ func (e *emitter) runtimeSupport() {
 	}
 	e.line("if let Err(error) = ::std::panic::catch_unwind(main) {")
 	e.ind++
-	e.line("eprintln!(\"limitación: {}\", message(error.as_ref()));")
+	e.line("eprintln!(\"limitation: {}\", message(error.as_ref()));")
 	e.line("::std::process::exit(1);")
 	e.ind--
 	e.line("}")
@@ -510,7 +510,7 @@ func (e *emitter) runtimeSupport() {
 	e.line("pub(super) fn message(payload: &(dyn ::std::any::Any + Send)) -> ::std::string::String {")
 	e.ind++
 	if e.usesDefer {
-		e.line(`if let Some(chain) = payload.downcast_ref::<FailureChain>() { return format!("{}\nfallo anterior: {}", message(chain.latest.as_ref()), message(chain.previous.as_ref())); }`)
+		e.line(`if let Some(chain) = payload.downcast_ref::<FailureChain>() { return format!("{}\nprevious failure: {}", message(chain.latest.as_ref()), message(chain.previous.as_ref())); }`)
 	}
 	if e.usesRaise {
 		e.line("if let Some(e) = payload.downcast_ref::<Failure>() { return e.message.clone(); }")
@@ -526,11 +526,11 @@ func (e *emitter) runtimeSupport() {
 		e.line("if let Some(e) = payload.downcast_ref::<MathLimitation>() { return e.0.to_string(); }")
 	}
 	e.line("let message = payload.downcast_ref::<::std::string::String>().map(|s| s.as_str())")
-	e.line("    .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or(\"fallo de la máquina\");")
-	e.line("if message.contains(\"overflow\") { \"overflow entero\".to_string() }")
-	e.line("else if message.contains(\"divide by zero\") || message.contains(\"divisor of zero\") { \"división entera por cero\".to_string() }")
-	e.line("else if message.contains(\"index out of bounds\") { \"índice fuera de rango\".to_string() }")
-	e.line("else if message.contains(\"Option::unwrap()\") { \"valor vacío: revisa si es nil\".to_string() }")
+	e.line("    .or_else(|| payload.downcast_ref::<&str>().copied()).unwrap_or(\"machine failure\");")
+	e.line("if message.contains(\"overflow\") { \"integer overflow\".to_string() }")
+	e.line("else if message.contains(\"divide by zero\") || message.contains(\"divisor of zero\") { \"integer division by zero\".to_string() }")
+	e.line("else if message.contains(\"index out of bounds\") { \"index out of bounds\".to_string() }")
+	e.line("else if message.contains(\"Option::unwrap()\") { \"empty value; check for nil\".to_string() }")
 	e.line("else { message.to_string() }")
 	e.ind--
 	e.line("}")
@@ -597,7 +597,7 @@ func (e *emitter) checkedSupport() {
 	e.line("    .or_else(|| payload.downcast_ref::<&str>().copied());")
 	e.line("PANIC_ORIGIN.with(|p| p.get()) == Some(origin) && native.is_some_and(|message| {")
 	if e.usesShifts {
-		e.line(`    message.starts_with("corrimiento de ") ||`)
+		e.line(`    message.starts_with("shift by ") ||`)
 	}
 	e.line("    message.starts_with(\"attempt to \") && (message.ends_with(\"with overflow\") || message.ends_with(\"by zero\") || message.ends_with(\"divisor of zero\"))")
 	e.line("})")
@@ -736,9 +736,9 @@ func rescueBinding(name string) string {
 
 // Un argumento o una variable que no es UTF-8 no se repara a escondidas.
 const processRuntime = `pub(super) fn process_args() -> ::std::vec::Vec<::std::string::String> {
-    ::std::env::args_os().skip(1).map(|arg| arg.into_string().unwrap_or_else(|_| panic!("un argumento no es texto UTF-8 válido"))).collect()
+    ::std::env::args_os().skip(1).map(|arg| arg.into_string().unwrap_or_else(|_| panic!("an argument is not valid UTF-8 text"))).collect()
 }
 pub(super) fn process_env(name: &str) -> ::std::option::Option<::std::string::String> {
-    ::std::env::var_os(name).map(|value| value.into_string().unwrap_or_else(|_| panic!("la variable {} no es texto UTF-8 válido", name)))
+    ::std::env::var_os(name).map(|value| value.into_string().unwrap_or_else(|_| panic!("the variable {} is not valid UTF-8 text", name)))
 }
 `

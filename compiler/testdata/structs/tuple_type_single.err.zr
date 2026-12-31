@@ -1,3 +1,3 @@
 main() {
-  values: Async<(i32)> = async { return 1 } // ERROR: una tupla necesita al menos dos tipos
+  values: Async<(i32)> = async { return 1 } // ERROR: tuple needs at least two types
 }

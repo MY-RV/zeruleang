@@ -3,7 +3,7 @@ package rust
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func (e *emitter) containerType(t ir.Type, views ir.ContainerViews) string {
@@ -28,7 +28,7 @@ func (e *emitter) containerType(t ir.Type, views ir.ContainerViews) string {
 	case *ir.Union:
 		return e.unionStorageType(t, views)
 	}
-	panic("contenedor de vistas desconocido")
+	panic("unknown view container")
 }
 
 // El tipo propio sigue nombrando la instancia con String y Vec. Los locales

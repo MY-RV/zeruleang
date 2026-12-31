@@ -2,11 +2,11 @@ import { Ref } from "zr:sync"
 
 struct Counter { n: i32 }
 struct Message { count: Ref<Counter> }
-send(message: *Message) { lock(message.count.write:{v}) { v.n += 1 } } // WARNING: se ignora un Result
+send(message: *Message) { lock(message.count.write:{v}) { v.n += 1 } } // WARNING: unused Result
 main() {
   count := Ref:new(Counter { n: 0 })
   message := Message { count: clone count }
   task := async send(message)
-  task.wait() // WARNING: se ignora un Result
-  lock(count.read:{v}) { stdo.line(v.n) } // WARNING: se ignora un Result
+  task.wait() // WARNING: unused Result
+  lock(count.read:{v}) { stdo.line(v.n) } // WARNING: unused Result
 }

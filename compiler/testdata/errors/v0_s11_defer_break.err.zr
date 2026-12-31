@@ -1,6 +1,6 @@
 main() {
  for x in [1, 2] {
-  defer { if x == 1 { break } } // ERROR: break y continue no salen de un defer
-  defer { continue } // ERROR: break y continue no salen de un defer
+  defer { if x == 1 { break } } // ERROR: break and continue cannot exit a defer
+  defer { continue } // ERROR: break and continue cannot exit a defer
  }
 }

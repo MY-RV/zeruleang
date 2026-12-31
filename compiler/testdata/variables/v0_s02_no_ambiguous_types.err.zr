@@ -1,5 +1,5 @@
 main() {
-  a: int = 1 // ERROR: tipo desconocido int
-  b: number = 1 // ERROR: tipo desconocido number
-  c: any = 1 // ERROR: tipo desconocido any
+  a: int = 1 // ERROR: unknown type int
+  b: number = 1 // ERROR: unknown type number
+  c: any = 1 // ERROR: unknown type any
 }

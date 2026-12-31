@@ -1,6 +1,6 @@
 package rust
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 func (e *emitter) identity(x *ir.Binary) string {
 	left, right := e.identityAddress(x.X), e.identityAddress(x.Y)

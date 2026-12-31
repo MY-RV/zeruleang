@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Mover el dueño de una tarea ordinaria conserva la identidad de su entrega.
@@ -222,7 +222,7 @@ func (c *checker) pendingTaskReceipts(x ir.Expr, pos syntax.Pos) []taskReceipt {
 	receipts := c.st.receipts(x)
 	for _, receipt := range receipts {
 		if c.st.delivered(receipt) {
-			c.errf(pos, "el resultado de la tarea ya se entregó; usa el valor de la primera espera")
+			c.errf(pos, "task result has already been moved out; use the value from the first wait")
 			break
 		}
 	}

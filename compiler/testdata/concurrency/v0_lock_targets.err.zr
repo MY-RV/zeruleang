@@ -2,16 +2,16 @@ a := 0
 b := 0
 
 main() {
-  lock((@a, @a)) {} // ERROR: lock repite una pieza
-  lock((@b, @b)) {} // ERROR: lock repite una pieza
-  lock((@a, @b, @a)) {} // ERROR: lock repite una pieza
+  lock((@a, @a)) {} // ERROR: duplicate lock target
+  lock((@b, @b)) {} // ERROR: duplicate lock target
+  lock((@a, @b, @a)) {} // ERROR: duplicate lock target
   r := ref 1
   s := ref 2
-  lock (r.write, s.read, r.write) {} // ERROR: lock repite una pieza
-  lock (r.read, r.write) {} // ERROR: lock repite una pieza
-  lock (r.write, r.read) {} // ERROR: lock repite una pieza
+  lock (r.write, s.read, r.write) {} // ERROR: duplicate lock target
+  lock (r.read, r.write) {} // ERROR: duplicate lock target
+  lock (r.write, r.read) {} // ERROR: duplicate lock target
   pair := (1, 2)
-  lock(pair) {} // ERROR: lock necesita una tupla literal
-  lock(@a, { wait: true }) {} // ERROR: opción desconocida wait
-  lock((@a, @b), { other: false }) {} // ERROR: opción desconocida other
+  lock(pair) {} // ERROR: lock needs a tuple literal
+  lock(@a, { wait: true }) {} // ERROR: unknown option wait
+  lock((@a, @b), { other: false }) {} // ERROR: unknown option other
 }

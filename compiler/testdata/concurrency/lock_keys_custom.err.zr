@@ -6,6 +6,6 @@ pub Propio.[lock](opts: LockOptions): Result<ActiveLock> {
 }
 main() {
   x := Propio { n: 1 }
-  _ := Lock:keys(x) // ERROR: este tipo decide qué bloquea en su [lock]
-  _ := x.anyPoisoned() // ERROR: no tiene el método anyPoisoned
+  _ := Lock:keys(x) // ERROR: this type decides what to lock in its [lock]. Use lock x as {key} { … } and check key.anyPoisoned()
+  _ := x.anyPoisoned() // ERROR: Propio has no method anyPoisoned
 }

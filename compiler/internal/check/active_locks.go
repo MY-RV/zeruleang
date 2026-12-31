@@ -3,8 +3,8 @@ package check
 import (
 	"slices"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Una unión de caminos puede conservar la obligación de soltar sin
@@ -103,7 +103,7 @@ func (c *checker) activePorts() []*ir.LockTarget {
 func (c *checker) manualLock(call *syntax.Call, keys ir.Expr) ir.Expr {
 	m := &ir.ManualLock{Keys: keys}
 	if len(call.Args) > 1 {
-		c.errf(call.Pos, "lock() recibe solamente las opciones")
+		c.errf(call.Pos, "lock() takes only options")
 		return bad
 	}
 	if len(call.Args) == 1 {
@@ -144,7 +144,7 @@ func manualTargets(keys ir.Expr) []*ir.LockTarget {
 
 func (c *checker) bindActive(m *ir.ManualLock, v, err *ir.Var, s *syntax.MultiStmt) {
 	if !s.Define {
-		c.errf(s.Pos, "declara el permiso con activo, err := llaves.lock()")
+		c.errf(s.Pos, "declare the permit with active, err := keys.lock()")
 		return
 	}
 	n := len(c.loans)
@@ -174,7 +174,7 @@ func (c *checker) bindActive(m *ir.ManualLock, v, err *ir.Var, s *syntax.MultiSt
 func (c *checker) liveToken(origins []loan, p syntax.Pos) {
 	for _, l := range origins {
 		if a, ok := c.st.manual[l.v]; ok && a.status != held {
-			c.errf(p, "el token ya no es válido después de release")
+			c.errf(p, "token is no longer valid after release")
 			return
 		}
 	}
@@ -182,19 +182,19 @@ func (c *checker) liveToken(origins []loan, p syntax.Pos) {
 func (c *checker) activeField(x ir.Expr, name string, p syntax.Pos, read bool) ir.Expr {
 	v := root(x)
 	if v == nil || x.Type() != ir.ActiveLock {
-		c.errf(p, "comprueba el éxito de lock() antes de usar ActiveLock")
+		c.errf(p, "check that lock() succeeded before using ActiveLock")
 		return bad
 	}
 	if !read {
-		c.errf(p, "los campos de ActiveLock son fijos")
+		c.errf(p, "ActiveLock fields are fixed")
 		return bad
 	}
 	if name != "token" && name != "key" {
-		c.errf(p, "ActiveLock solo entrega token y key; usa release() para soltar")
+		c.errf(p, "ActiveLock only exposes token and key; call release() to release the lock")
 		return bad
 	}
 	if a, ok := c.st.manual[v]; ok && a.status != held {
-		c.errf(p, "el %s de ActiveLock ya no es válido después de release", name)
+		c.errf(p, "ActiveLock %s is no longer valid after release", name)
 		return bad
 	}
 	c.capture(v, "")
@@ -204,16 +204,16 @@ func (c *checker) activeField(x ir.Expr, name string, p syntax.Pos, read bool) i
 func (c *checker) releaseActive(call *syntax.Call, x ir.Expr) ir.Expr {
 	v := root(x)
 	if x.Type() != ir.ActiveLock || v == nil {
-		c.errf(call.Pos, "comprueba el éxito de lock() antes de llamar a release")
+		c.errf(call.Pos, "check that lock() succeeded before calling release")
 		return bad
 	}
 	if len(call.Args) > 0 {
-		c.errf(call.Pos, "release() no recibe argumentos")
+		c.errf(call.Pos, "release() takes no arguments")
 		return bad
 	}
 	c.capture(v, "&")
 	if v.Param && v.Mode != "&" {
-		c.errf(call.Pos, "release necesita un parámetro &ActiveLock de zr:sync")
+		c.errf(call.Pos, "release needs an &ActiveLock parameter from zr:sync")
 	}
 	a, manual := c.st.manual[v]
 	if !manual {
@@ -247,9 +247,9 @@ func (c *checker) manualRegion(s syntax.Stmt) *ir.ManualRegion {
 func (c *checker) warnActive(v *ir.Var, a activeState) {
 	if a.status&held != 0 && a.deferred == "" && a.origin != nil && !a.origin.warned && (c.arrow == nil || !c.arrow.outer[v]) {
 		if v.Name == "_" {
-			c.warnf(a.origin.pos, "el permiso descartado puede quedar tomado; guárdalo y llama a release()")
+			c.warnf(a.origin.pos, "discarding the permit may leave the lock held; keep the permit and call release()")
 		} else {
-			c.warnf(a.origin.pos, "el permiso %s puede quedar tomado; usa defer %s.release()", v.Name, v.Name)
+			c.warnf(a.origin.pos, "permit %s may leave the lock held; use defer %s.release()", v.Name, v.Name)
 		}
 		a.origin.warned = true
 	}
@@ -285,7 +285,7 @@ func (c *checker) closeActive(label string) {
 func (c *checker) checkLockReturn(m *ir.ManualLock, p syntax.Pos) {
 	targets := manualTargets(m.Keys)
 	if len(targets) == 0 {
-		c.errf(p, "no se puede demostrar la vida de los destinos de [lock]")
+		c.errf(p, "cannot prove the lifetime of the [lock] targets")
 	}
 	for _, t := range targets {
 		if t.Global != nil {
@@ -299,7 +299,7 @@ func (c *checker) checkLockReturn(m *ir.ManualLock, p syntax.Pos) {
 			x = a.X
 		}
 		if x == nil || root(x) != c.fn.Receiver || indexed(x) || throughExclusive(x) {
-			c.errf(p, "no se puede demostrar la vida del destino de [lock]; usa un campo de this o una global")
+			c.errf(p, "cannot prove the lifetime of the [lock] target; use a field of this or a global")
 			return
 		}
 	}
@@ -376,20 +376,20 @@ func (c *checker) manualValue(v *ir.Var) bool {
 func (c *checker) checkRelease(v *ir.Var, a activeState, p syntax.Pos) {
 	for f := c.activeLock; f != nil; f = f.parent {
 		if slices.Contains(f.tokens, loan{v: v}) {
-			c.errf(p, "no se puede soltar el permiso mientras un lock usa su token")
+			c.errf(p, "cannot release the permit while a lock uses its token")
 		}
 	}
 	if len(c.loops) > a.loops {
-		c.errf(p, "no se puede demostrar la vigencia del permiso entre vueltas; suéltalo fuera del ciclo")
+		c.errf(p, "cannot prove the permit stays valid across iterations; release it outside the loop")
 	}
 	for _, child := range c.st.manual {
 		if child.status&held != 0 && slices.ContainsFunc(child.parents, func(l loan) bool { return l.v == v }) {
-			c.errf(p, "suelta primero el permiso que usa este token")
+			c.errf(p, "release the permit that uses this token first")
 		}
 	}
 	for _, t := range a.targets {
 		if t.Value != nil && c.tokenBorrowed(t.Value, "") {
-			c.errf(p, "no se puede hacer release mientras el dato de lock está prestado")
+			c.errf(p, "cannot call release while the locked data is borrowed")
 		}
 	}
 }

@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 	"slices"
 )
 
@@ -48,7 +48,7 @@ func (c *checker) checkGlobals(shared map[*ir.Var]bool) {
 		}
 		before := c.unsafeFrame
 		c.unsafeFrame = frame
-		c.requireUnsafe(ir.UnsafeStructured, use.pos, "la variable del módulo "+name+" es compartida; usa lock @"+name+" o accede a ella")
+		c.requireUnsafe(ir.UnsafeStructured, use.pos, "module variable "+name+" is shared; use lock @"+name+" or access it")
 		c.unsafeFrame = before
 	}
 }

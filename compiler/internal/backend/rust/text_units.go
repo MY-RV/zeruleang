@@ -3,7 +3,7 @@ package rust
 import (
 	"strconv"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func textDecodeCall(name string) bool {
@@ -119,7 +119,7 @@ func (e *emitter) textUnitCall(x *ir.StringCall, c ctx) string {
 		}
 		return "(" + data + ")." + method + "(" + pattern + ")"
 	}
-	panic("operación de texto por unidades desconocida: " + x.Name)
+	panic("unknown text code unit operation: " + x.Name)
 }
 
 func (e *emitter) textFromUnits(code string, owner ir.Type) string {
@@ -296,8 +296,8 @@ const textUnitsRuntime = `
 const textDecodeRuntime = `
     pub(crate) fn strict8(data: &[u8]) -> Result<String, String> {
         std::str::from_utf8(data).map(str::to_owned).map_err(|err| {
-            let why = if err.error_len().is_none() { "incompleta" } else { "inválida" };
-            format!("secuencia UTF-8 {why} en la posición {}", err.valid_up_to())
+            let why = if err.error_len().is_none() { "incomplete" } else { "invalid" };
+            format!("{why} UTF-8 sequence at position {}", err.valid_up_to())
         })
     }
 
@@ -307,11 +307,11 @@ const textDecodeRuntime = `
             let (rune, width) = u16::next_part(&data[at..]);
             if rune.is_none() {
                 let why = if data[at] <= 0xDBFF {
-                    "sustituto alto sin sustituto bajo"
+                    "high surrogate without a low surrogate"
                 } else {
-                    "sustituto bajo sin sustituto alto"
+                    "low surrogate without a high surrogate"
                 };
-                return Err(format!("UTF-16 inválido en la posición {at}: {why}"));
+                return Err(format!("invalid UTF-16 at position {at}: {why}"));
             }
             at += width;
         }
@@ -321,8 +321,8 @@ const textDecodeRuntime = `
     pub(crate) fn strict32(data: &[u32]) -> Result<Utf32, String> {
         for (at, &unit) in data.iter().enumerate() {
             if char::from_u32(unit).is_none() {
-                let why = if unit > 0x10FFFF { "valor mayor que U+10FFFF" } else { "sustituto UTF-16" };
-                return Err(format!("UTF-32 inválido en la posición {at}: {why}"));
+                let why = if unit > 0x10FFFF { "value greater than U+10FFFF" } else { "UTF-16 surrogate" };
+                return Err(format!("invalid UTF-32 at position {at}: {why}"));
             }
         }
         Ok(Utf32(data.iter().copied().map(u32::to_ne_bytes).collect()))
@@ -342,9 +342,9 @@ const textDecodeRuntime = `
             at += width;
         }
         first.map(|at| if count == 1 {
-            format!("se reemplazó 1 tramo inválido; el primero en la posición {at}")
+            format!("replaced 1 invalid span at position {at}")
         } else {
-            format!("se reemplazaron {count} tramos inválidos; el primero en la posición {at}")
+            format!("replaced {count} invalid spans, starting at position {at}")
         })
     }
 

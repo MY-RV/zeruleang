@@ -2,16 +2,16 @@ struct Contador { n: i32 }
 main() {
   x := Contador { n: 0 }
   a := ref x
-  stdo.line(x.n) // ERROR: x ya no tiene valor: se movió a ref
-  b := ref(1, { autolock: true }) // ERROR: autolock ya no existe; usa lock
+  stdo.line(x.n) // ERROR: x no longer has a value: it moved to ref (line 4). Use clone x if you need a copy
+  b := ref(1, { autolock: true }) // ERROR: autolock no longer exists; use lock on the .read or .write gate
   i := iref 1
-  c := ref i // ERROR: ref no acepta IRef
-  stdo.line(a.n) // ERROR: lock r.read { … r.read.v … }
+  c := ref i // ERROR: ref does not accept IRef<i32>
+  stdo.line(a.n) // ERROR: to write, use lock r.write { r.write.v = … }, and to read, use lock r.read { … r.read.v … }
   v := vref a
-  stdo.line(v.n) // ERROR: lock r.read { … r.read.v … }
+  stdo.line(v.n) // ERROR: to read, use lock r.read { … r.read.v … }
   n := ref 1
-  n += 1 // ERROR: lock r.write { r.write.v = … }
-  otro := n + 1 // ERROR: lock r.read { … r.read.v … }
-  lock a {} // ERROR: lock necesita una portilla
-  lock (a.read, a.write) {} // ERROR: lock repite una pieza
+  n += 1 // ERROR: to write, use lock r.write { r.write.v = … }, and to read, use lock r.read { … r.read.v … }
+  otro := n + 1 // ERROR: to write, use lock r.write { r.write.v = … }, and to read, use lock r.read { … r.read.v … }
+  lock a {} // ERROR: lock needs a gate, not a handle of type Ref<Contador>
+  lock (a.read, a.write) {} // ERROR: duplicate lock target
 }

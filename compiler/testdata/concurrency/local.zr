@@ -32,7 +32,7 @@ main() {
   stdo.line(two)
 
   recovered := thread fail() rescue(err) { stdo.line(err.errmsg()) }
-  recovered.wait() // WARNING: se ignora un Result
+  recovered.wait() // WARNING: unused Result
 
   source := Local { value: 0 }
   handler := Handler { read: () => inspect(source) }

@@ -4,19 +4,19 @@ struct Counter { n: i32 }
 struct Team { store: Ref<Counter> }
 take(c: *Ref<Counter>) {}
 borrow(c: Ref<Counter>) {
-  t := thread { lock(c.read:{v}) { stdo.line(v.n) } } // ERROR: no puede capturar el préstamo // WARNING: se ignora un Result
-  t.wait() // WARNING: se ignora un Result
+  t := thread { lock(c.read:{v}) { stdo.line(v.n) } } // ERROR: task cannot capture the borrow c // WARNING: unused Result
+  t.wait() // WARNING: unused Result
 }
 main() {
   r := Ref:new(Counter { n: 0 })
   team := Ref:new(Team { store: clone r })
-  lock(team.read:{v}) { // WARNING: se ignora un Result
-    take(v.store) // ERROR: no se puede mover el valor prestado por lock
+  lock(team.read:{v}) { // WARNING: unused Result
+    take(v.store) // ERROR: cannot move the value borrowed through lock
   }
   n := Ref:new(1)
-  lock(n.read:{v}) { // WARNING: se ignora un Result
+  lock(n.read:{v}) { // WARNING: unused Result
     dueña := clone n
-    otra := dueña // WARNING: solo renombra dueña
-    other := n.read // ERROR: no se puede mover el valor prestado de la portilla read
+    otra := dueña // WARNING: otra just renames dueña
+    other := n.read // ERROR: cannot move the borrowed value from the gate read
   }
 }

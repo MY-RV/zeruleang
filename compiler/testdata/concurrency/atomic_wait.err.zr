@@ -4,14 +4,14 @@ esperar(a: Atomic<i32>) { a.waitWhileEq(0) }
 
 main() {
   a := Atomic<i32>:new(0)
-  a.waitWhileEq(true) // ERROR: esperaba i32, llegó bool
-  a.waitWhileEq(0, { order: "release" }) // ERROR: waitWhileEq no admite el orden
+  a.waitWhileEq(true) // ERROR: expected i32, got bool
+  a.waitWhileEq(0, { order: "release" }) // ERROR: waitWhileEq does not support order "release"
   compartido := Ref:new(Atomic<i32>:new(0))
-  compartido.read.v.waitWhileEq(0) // ERROR: el campo v de RefLock requiere lock
-  lock(compartido.read:{v}) { v.waitWhileEq(0) } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result
+  compartido.read.v.waitWhileEq(0) // ERROR: field v of RefLock requires lock because the gate implements MustLock
+  lock(compartido.read:{v}) { v.waitWhileEq(0) } // ERROR: cannot wait inside lock // WARNING: unused Result
   p := Ref:new(0)
-  lock(p.write) { a.waitWhileEq(0) } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result
-  lock(p.write) { esperar(a) } // ERROR: dentro de lock nada puede esperar // WARNING: se ignora un Result
-  t := Async:until(() => { a.waitWhileEq(0); return true }) // ERROR: la condición de Async:until no puede esperar
-  t.wait() // WARNING: se ignora un Result
+  lock(p.write) { a.waitWhileEq(0) } // ERROR: cannot wait inside lock // WARNING: unused Result
+  lock(p.write) { esperar(a) } // ERROR: cannot wait inside lock // WARNING: unused Result
+  t := Async:until(() => { a.waitWhileEq(0); return true }) // ERROR: Async:until condition cannot wait
+  t.wait() // WARNING: unused Result
 }

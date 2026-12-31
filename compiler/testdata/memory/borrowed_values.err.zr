@@ -1,19 +1,19 @@
 struct Caja { n: i32, nombre: text }
 editar(c: Caja, p: (text, i32)) {
-  otra := c // ERROR: desde un préstamo; usa clone
-  copia := c.nombre // ERROR: desde un préstamo; usa clone
+  otra := c // ERROR: cannot move Caja out of a borrow; use clone c
+  copia := c.nombre // ERROR: cannot move text out of a borrow; use clone c.nombre
   s := ""
-  s = c.nombre // ERROR: desde un préstamo; usa clone
-  a, b := p // ERROR: desde un préstamo; usa clone
+  s = c.nombre // ERROR: cannot move text out of a borrow; use clone c.nombre
+  a, b := p // ERROR: cannot move (text, i32) out of a borrow; use clone p
 }
-primer(xs: text[]): text => xs[0] // ERROR: el elemento sigue en el arreglo
+primer(xs: text[]): text => xs[0] // ERROR: element is still in the array
 main() {
   xs := [Caja { n: 1, nombre: "uno" }]
-  x := xs[0] // ERROR: el elemento sigue en el arreglo
+  x := xs[0] // ERROR: element is still in the array
   s := ""
-  s = xs[0].nombre // ERROR: el elemento sigue en el arreglo
+  s = xs[0].nombre // ERROR: element is still in the array
 }
 prestar(p: (text, i32)): (text, i32) => p
 separar(p: (text, i32)) {
-  s, n := prestar(p) // ERROR: desde un préstamo; usa clone
+  s, n := prestar(p) // ERROR: cannot destructure (text, i32) from a borrow; use clone to copy it
 }

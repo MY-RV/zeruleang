@@ -16,13 +16,13 @@ func TestExclusiveTypeArgument(t *testing.T) {
 	RefreshInstances()
 	field := lent.FieldByName("v")
 	if field.Type != ExclusiveOf(I32) || (&FieldRef{Field: field}).Type() != I32 {
-		t.Fatalf("se debe proyectar i32 sin borrar & del campo %v", field.Type)
+		t.Fatalf("projecting i32 must preserve & on field %v", field.Type)
 	}
 	if !ContainsExclusive(lent) || IsCloneable(lent) || IsCopy(field.Type) || lent.Small {
-		t.Fatalf("no se puede copiar el préstamo de %v", lent)
+		t.Fatalf("cannot copy the borrow of %v", lent)
 	}
 	if ContainsExclusive(own) || !IsCloneable(own) || own.FieldByName("v").Type != I32 {
-		t.Fatalf("se alteró la instancia propia %v", own)
+		t.Fatalf("the owned instance %v was modified", own)
 	}
 }
 
@@ -33,9 +33,9 @@ func TestNestedExclusiveSubstitution(t *testing.T) {
 	want := wrap(wrap(ExclusiveOf(ArrayOf(I32))))
 	got := Substitute(wrap(wrap(ExclusiveOf(ArrayOf(p)))), map[*TypeParam]Type{p: I32})
 	if got != want || got.String() != "Caja<Caja<&i32[]>>" {
-		t.Fatalf("sustitución anidada: llegó %v, se esperaba %v", got, want)
+		t.Fatalf("nested substitution: got %v, expected %v", got, want)
 	}
 	if Substitute(wrap(wrap(p)), map[*TypeParam]Type{p: ExclusiveOf(ArrayOf(I32))}) != want {
-		t.Fatal("se perdió la marca del argumento al sustituir T")
+		t.Fatal("substituting T lost the argument mark")
 	}
 }

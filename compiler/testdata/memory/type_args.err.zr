@@ -7,36 +7,36 @@ editar(d: &Datos) { d.n += 1 }
 tomar(d: *Datos) {}
 
 lectura(c: Caja<Datos>) {
-  c.v.n = 1 // ERROR: c es un préstamo de lectura
-  c.v.xs.push(4) // ERROR: c es un préstamo de lectura
-  c.v.avanzar() // ERROR: c es un préstamo de lectura
+  c.v.n = 1 // ERROR: c is a read borrow
+  c.v.xs.push(4) // ERROR: c is a read borrow
+  c.v.avanzar() // ERROR: c is a read borrow
 }
 
 interior(c: Caja<&Datos>) {
-  c.v.n += 1 // ERROR: c es un préstamo de lectura
-  c.v.xs[0] = 4 // ERROR: c es un préstamo de lectura
-  c.v.xs.push(4) // ERROR: c es un préstamo de lectura
-  c.v.avanzar() // ERROR: c es un préstamo de lectura
-  editar(c.v) // ERROR: c es un préstamo de lectura
+  c.v.n += 1 // ERROR: c is a read borrow
+  c.v.xs[0] = 4 // ERROR: c is a read borrow
+  c.v.xs.push(4) // ERROR: c is a read borrow
+  c.v.avanzar() // ERROR: c is a read borrow
+  editar(c.v) // ERROR: c is a read borrow
   vista := c.v
-  vista.n += 1 // ERROR: vista es una vista de lectura
-  vista.xs.push(2) // ERROR: vista es una vista de lectura
-  vista.avanzar() // ERROR: vista es una vista de lectura
+  vista.n += 1 // ERROR: vista is a read-only view
+  vista.xs.push(2) // ERROR: this is a view; use &T[] or *T[] (vista is a borrowed read view)
+  vista.avanzar() // ERROR: vista is a read-only view
 }
 
 propia(c: *Caja<&Datos>) {
-  tomar(c.v) // ERROR: no se puede entregar el campo
-  copia := clone c // ERROR: préstamo exclusivo
-  dato := c.copiarDato() // ERROR: préstamo exclusivo
+  tomar(c.v) // ERROR: cannot move field v
+  copia := clone c // ERROR: cannot clone Caja<&Datos>: it contains an exclusive borrow
+  dato := c.copiarDato() // ERROR: cannot clone &Datos: it contains an exclusive borrow
 }
 
 capturar(c: *Caja<&Datos>) {
-  tarea := async stdo.line(c.v.n) // ERROR: no se puede capturar Caja<&Datos> en la tarea
-  tarea.wait() // WARNING: se ignora un Result
+  tarea := async stdo.line(c.v.n) // ERROR: cannot capture Caja<&Datos> in the task: it contains an exclusive borrow
+  tarea.wait() // WARNING: unused Result
 }
 
 main() {
   d := Datos { n: 1, xs: [1] }
-  c := Caja<&Datos> { v: d } // ERROR: guardan sus propios datos; recibe el préstamo exclusivo en un parámetro
-  otra: Caja<&i32> = Caja { v: 1 } // ERROR: guardan sus propios datos; recibe el préstamo exclusivo en un parámetro
+  c := Caja<&Datos> { v: d } // ERROR: fields of Caja<&Datos> own their data; take the exclusive borrow as a parameter
+  otra: Caja<&i32> = Caja { v: 1 } // ERROR: fields of Caja<&i32> own their data; take the exclusive borrow as a parameter
 }

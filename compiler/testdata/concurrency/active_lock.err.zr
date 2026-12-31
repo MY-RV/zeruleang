@@ -5,19 +5,19 @@ main() {
   r := ref 1
   k := Lock:keys(r.write:{v})
   a, err := k.lock()
-  stdo.line(v) // ERROR: solo se puede usar dentro de lock
-  usar(a.token) // ERROR: comprueba el éxito
+  stdo.line(v) // ERROR: v can only be used inside lock on its lock keys
+  usar(a.token) // ERROR: check that lock() succeeded before using ActiveLock
   if err != nil { return }
-  _ := clone a // ERROR: ActiveLock no se puede clonar
+  _ := clone a // ERROR: ActiveLock cannot be cloned
   t := a.token
   a.release()
-  usar(t) // ERROR: token ya no es válido
-  usar(a.token) // ERROR: después de release
-  _ := LockKey {} // ERROR: LockKey no se fabrica
-  stdo.line(v) // ERROR: solo se puede usar dentro de lock
-  _ := ActiveLock {} // ERROR: ActiveLock no se fabrica
-  _ := ActiveLock:new() // ERROR: ActiveLock no se fabrica
-  _ := LockToken {} // ERROR: LockToken no se fabrica
+  usar(t) // ERROR: token is no longer valid after release
+  usar(a.token) // ERROR: ActiveLock token is no longer valid after release
+  _ := LockKey {} // ERROR: LockKey cannot be built with a literal
+  stdo.line(v) // ERROR: v can only be used inside lock on its lock keys
+  _ := ActiveLock {} // ERROR: ActiveLock cannot be built with a literal
+  _ := ActiveLock:new() // ERROR: ActiveLock is provided by lock and cannot be constructed directly
+  _ := LockToken {} // ERROR: LockToken cannot be built with a literal
 }
 
 captura(r: Ref<i32>) {
@@ -25,12 +25,12 @@ captura(r: Ref<i32>) {
   if err != nil { return }
   accion := () => usar(a.token)
   a.release()
-  accion() // ERROR: token ya no es válido
+  accion() // ERROR: token is no longer valid after release
 }
 
 descartar(r: Ref<i32>) {
-  _, err := Lock:keys(r.read:{v}).lock() // WARNING: permiso descartado puede quedar tomado
+  _, err := Lock:keys(r.read:{v}).lock() // WARNING: discarding the permit may leave the lock held
   if err == nil {
-    stdo.line(v) // ERROR: solo se puede usar dentro de lock
+    stdo.line(v) // ERROR: v can only be used inside lock on its lock keys
   }
 }

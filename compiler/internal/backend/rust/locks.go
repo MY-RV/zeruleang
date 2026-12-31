@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func (e *emitter) lockOptions(opts ir.LockOptions) string {

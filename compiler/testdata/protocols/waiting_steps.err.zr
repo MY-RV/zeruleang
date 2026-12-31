@@ -13,11 +13,11 @@ read<T: Iterable<i32>>(x: T) { for n in x { stdo.line(n) } }
 main() {
   key := Ref:new(1)
   s := Source {}
-  _ := lock key.read { for n in s { stdo.line(n) } } // ERROR: dentro de lock nada puede esperar
-  _ := lock key.read { _ := s.get(0) } // ERROR: dentro de lock nada puede esperar
-  _ := lock key.read { read(Lazy {}) } // ERROR: dentro de lock nada puede esperar
-  _ := lock key.read { read(s) } // ERROR: dentro de lock nada puede esperar
-  _ := Cleanup {} // ERROR: [dispose] no puede esperar
-  _it: Iterator<i32> = Cursor {} // ERROR: exige un método síncrono
-  _source: Iterable<i32> = Source {} // ERROR: exige un método síncrono
+  _ := lock key.read { for n in s { stdo.line(n) } } // ERROR: cannot wait inside lock
+  _ := lock key.read { _ := s.get(0) } // ERROR: cannot wait inside lock
+  _ := lock key.read { read(Lazy {}) } // ERROR: cannot wait inside lock
+  _ := lock key.read { read(s) } // ERROR: cannot wait inside lock
+  _ := Cleanup {} // ERROR: [dispose] cannot wait during automatic cleanup
+  _it: Iterator<i32> = Cursor {} // ERROR: Iterator requires a synchronous method in this signature and next can wait
+  _source: Iterable<i32> = Source {} // ERROR: Iterable requires a synchronous method in this signature and next can wait
 }

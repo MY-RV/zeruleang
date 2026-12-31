@@ -30,7 +30,7 @@ main() {
   stdo.line(n)
   xs := [1, 0]
   fijo := iref 1
-  _ := lock((@xs[0], fijo.read:{v}), { // WARNING: lock sobre IRef.read es innecesario
+  _ := lock((@xs[0], fijo.read:{v}), { // WARNING: lock on IRef.read is unnecessary
     entry: Async:until(() => xs[0] == v)
   }) { stdo.line(xs[0] + v) }
   _ := lock(r.read, { entry: Async:until(() => true) }) { stdo.line("listo") }

@@ -1,4 +1,4 @@
 main() {
   r := 'ñ'
-  match r { "ñ" => {} } // ERROR: esperaba rune
+  match r { "ñ" => {} } // ERROR: expected rune, got text
 }

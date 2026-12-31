@@ -1,4 +1,4 @@
 import { Item, Named } from "./model"
 extend { describe } from "./b.ext"
 show<T: Named>(x: T): text => x.describe()
-itn runB(): text => clone show(Item {}) // ERROR: una extensión no hace que
+itn runB(): text => clone show(Item {}) // ERROR: Item does not satisfy Named: an extension does not make Item satisfy Named; declare the method alongside the type

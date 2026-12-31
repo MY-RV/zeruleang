@@ -4,7 +4,7 @@ struct Counter { n: i32 }
 main() {
  c := Ref:new(Counter { n: 0 })
  f, err := lock(c.write:{v: valor}): () => i32 {
-   return () => valor.n // ERROR: no puede sobrevivir al lock
+   return () => valor.n // ERROR: borrow from the capture cannot outlive the lock
  }
  if err == nil { stdo.line(f()) }
 }

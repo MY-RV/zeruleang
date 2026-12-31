@@ -2,26 +2,26 @@ import { mem } from "zr:memory"
 
 main() {
   n := mem.create(5)
-  _copia := clone n // ERROR: el dueño de mem.create no se puede clonar
+  _copia := clone n // ERROR: mem.create owner cannot be cloned
   p := @n
-  stdo.line(p@) // ERROR: una dirección solo se sigue dentro de un bloque unsafe
-  _valor := n.get() // ERROR: el dueño de mem.create no tiene el método get
+  stdo.line(p@) // ERROR: an address can only be dereferenced inside an unsafe block
+  _valor := n.get() // ERROR: the mem.create owner has no method get
   n.dispose()
-  n.dispose() // ERROR: n ya no tiene valor
+  n.dispose() // ERROR: n no longer has a value: it moved to dispose() (line 9). The mem.create owner cannot be cloned
   anterior := mem.create("a")
-  otro := anterior // WARNING: solo renombra anterior
-  _viejo := @anterior // ERROR: anterior ya no tiene valor
+  otro := anterior // WARNING: otro just renames anterior
+  _viejo := @anterior // ERROR: anterior no longer has a value: it moved to otro (line 12). The mem.create owner cannot be cloned
   otro.dispose()
-  _sin := mem.create() // ERROR: create pide un valor
-  _con := mem.create(1, { allocator: mem }) // ERROR: create pide un valor
-  mem = mem // ERROR: mem es una constante
-  mem := 1 // ERROR: mem ya existe: es un import
+  _sin := mem.create() // ERROR: create takes a value and infers its type
+  _con := mem.create(1, { allocator: mem }) // ERROR: create takes a value and infers its type
+  mem = mem // ERROR: mem is a constant and cannot be reassigned
+  mem := 1 // ERROR: mem already exists as an import
 }
 
 #[sglthrd]
 struct Local { n: i32 }
 trasladar() {
   dato := mem.create(Local { n: 3 })
-  tarea := thread { dato.dispose(); return 1 } // ERROR: valor de mem.create llega al tipo Local marcado #[sglthrd]
-  tarea.wait() // WARNING: se ignora un Result
+  tarea := thread { dato.dispose(); return 1 } // ERROR: cannot move dato: mem.create value reaches type Local marked #[sglthrd]
+  tarea.wait() // WARNING: unused Result
 }

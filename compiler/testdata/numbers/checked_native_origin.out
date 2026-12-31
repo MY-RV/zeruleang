@@ -1,6 +1,6 @@
 rescate secundario
-nil: división entera por cero
-defer: división entera por cero
-recursión: división entera por cero
-interior: división entera por cero
+nil: integer division by zero
+defer: integer division by zero
+recursión: integer division by zero
+interior: integer division by zero
 10

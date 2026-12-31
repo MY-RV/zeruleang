@@ -10,7 +10,7 @@ single(flag: bool): i32 {
 }
 bare(): i32 { { return 3 } }
 protected(n: i32): i32 {
-  checked { return n + 1 } // WARNING: se ignora un Result
+  checked { return n + 1 } // WARNING: unused Result
   return 0
 }
 recoverValue(): i32 {
@@ -21,8 +21,8 @@ recoverValue(): i32 {
 type Condition = bool | i32
 choice(value: Condition): bool => value ? true : false
 truth(n: i32, s: text, b: bool?) {
-  if n { stdo.line("number") } // WARNING: esta condición siempre se cumple
-  if s { stdo.line("text") } // WARNING: esta condición siempre se cumple
+  if n { stdo.line("number") } // WARNING: condition is always true
+  if s { stdo.line("text") } // WARNING: condition is always true
   if b { stdo.line("optional true") }
 }
 read(): text { stdo.line("evaluated"); return "" }
@@ -37,26 +37,26 @@ main()
   stdo.line(protected(3))
   stdo.line(protected(2147483647))
   stdo.line(recoverValue())
-  if 0 { stdo.line("zero") } // WARNING: esta condición siempre se cumple
-  if "" { stdo.line("empty") } // WARNING: esta condición siempre se cumple
-  if nil { stdo.line("unreachable") } // WARNING: esta condición nunca se cumple
-  if false { stdo.line("unreachable") } // WARNING: esta condición nunca se cumple
-  for 0 { stdo.line("loop"); break } // WARNING: esta condición siempre se cumple
-  stdo.line(0 ? "yes" : "no") // WARNING: esta condición siempre se cumple
-  if read() { stdo.line("call") } // WARNING: esta condición siempre se cumple
+  if 0 { stdo.line("zero") } // WARNING: condition is always true
+  if "" { stdo.line("empty") } // WARNING: condition is always true
+  if nil { stdo.line("unreachable") } // WARNING: condition is never true
+  if false { stdo.line("unreachable") } // WARNING: condition is never true
+  for 0 { stdo.line("loop"); break } // WARNING: condition is always true
+  stdo.line(0 ? "yes" : "no") // WARNING: condition is always true
+  if read() { stdo.line("call") } // WARNING: condition is always true
   truth(0, "", false)
   truth(1, "a", true)
   stdo.line("{choice(false)} {choice(0)}")
   _x := 0
   _x := 1
   stdo.line(_x)
-  _err := error("unused") // WARNING: _err no se usa
+  _err := error("unused") // WARNING: _err is unused
   picked: i32? = for i in [0] {
-    if i == 0 { break } // WARNING: break deja el for sin valor
+    if i == 0 { break } // WARNING: break leaves the for loop without a value
     return i
   }
   stdo.line(picked)
-  one := { return bare() } // WARNING: sobran las llaves
+  one := { return bare() } // WARNING: unnecessary braces
   stdo.line(one)
   mapped := "é".map((b: byte) => b)
   filtered := "x ".filter((b: byte) => b == 120)

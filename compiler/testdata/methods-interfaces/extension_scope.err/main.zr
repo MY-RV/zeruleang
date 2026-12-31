@@ -1,7 +1,7 @@
 import { twice } from "./helper"
-import { double } from "./ops.ext" // ERROR: double no existe
-extend { double } from "./helper" // ERROR: no es una extensión
+import { double } from "./ops.ext" // ERROR: double does not exist in ./ops.ext
+extend { double } from "./helper" // ERROR: double is not an extension of ./helper
 main() {
   n := twice(2)
-  stdo.line(n.double()) // ERROR: no tiene el método double
+  stdo.line(n.double()) // ERROR: i32 has no method double
 }

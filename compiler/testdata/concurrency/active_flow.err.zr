@@ -6,7 +6,7 @@ esperar() { Thread:sleep(Time:asMillis(1)) }
 pasos(r: Ref<i32>): Yield<i32> {
   a, e := Lock:keys(r.read).lock()
   if e == nil {
-    yield 1 // ERROR: no se puede hacer yield
+    yield 1 // ERROR: cannot yield inside lock
     a.release()
   }
 }
@@ -15,16 +15,16 @@ rama(r: Ref<i32>, b: bool) {
   a, e := k.lock()
   if e != nil { return }
   if b { a.release() }
-  stdo.line(v) // ERROR: solo se puede usar dentro de lock
-  esperar() // ERROR: permiso manual nada puede esperar
+  stdo.line(v) // ERROR: v can only be used inside lock on its lock keys
+  esperar() // ERROR: cannot wait while holding a manual permit
   a.release()
 }
 main() {
   n := mem.create(1)
   a, err := Lock:keys(@n).lock()
   if err != nil { return }
-  n.dispose() // ERROR: mantiene viva la dirección
-  _ := stdi.line() // ERROR: permiso manual nada puede esperar
+  n.dispose() // ERROR: lock keeps the address of n live
+  _ := stdi.line() // ERROR: cannot wait while holding a manual permit
   a.release()
 }
 
@@ -32,25 +32,25 @@ vista(s: text): text => s[..1]
 guardar(r: Ref<text>) {
   a, err := Lock:keys(r.read:{v: dato}).lock()
   if err != nil { return }
-  parte := vista(dato) // ERROR: no se puede demostrar la vida de una vista del permiso manual
+  parte := vista(dato) // ERROR: cannot prove the lifetime of a view from a manual permit
   stdo.line(parte)
   a.release()
 }
 
 olvidar(r: Ref<i32>) {
   {
-    a, err := Lock:keys(r.read).lock() // WARNING: puede quedar tomado
+    a, err := Lock:keys(r.read).lock() // WARNING: permit a may leave the lock held
     if err != nil { return }
   }
-  esperar() // ERROR: permiso manual nada puede esperar
+  esperar() // ERROR: cannot wait while holding a manual permit
 }
 
 fallar(r: Ref<i32>) {
   {
-    a, err := Lock:keys(r.read).lock() // WARNING: puede quedar tomado
+    a, err := Lock:keys(r.read).lock() // WARNING: permit a may leave the lock held
     if err != nil { return }
     raise "fallo"
   } rescue(e) {
-    esperar() // ERROR: permiso manual nada puede esperar
+    esperar() // ERROR: cannot wait while holding a manual permit
   }
 }

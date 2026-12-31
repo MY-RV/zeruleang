@@ -3,14 +3,14 @@ struct Caja { valor: text }
 main() {
   x := 1
   p := @x
-  _a := p.readVolatile() // ERROR: readVolatile() solo se llama dentro de un bloque unsafe
-  p.writeVolatile(2) // ERROR: writeVolatile() solo se llama dentro de un bloque unsafe
+  _a := p.readVolatile() // ERROR: readVolatile() can only be called inside an unsafe block
+  p.writeVolatile(2) // ERROR: writeVolatile() can only be called inside an unsafe block
   texto := "zerulean"
   caja := Caja { valor: "uno" }
   unsafe {
-    p.writeVolatile(false) // ERROR: esperaba i32, llegó bool
-    _b := (@texto).readVolatile() // ERROR: usa clone
-    (@caja).writeVolatile(caja) // ERROR: usa clone
-    _c := p.readVolatile(1) // ERROR: readVolatile() pide
+    p.writeVolatile(false) // ERROR: expected i32, got bool
+    _b := (@texto).readVolatile() // ERROR: use clone to copy it
+    (@caja).writeVolatile(caja) // ERROR: use clone to copy it
+    _c := p.readVolatile(1) // ERROR: readVolatile() takes 0 argument(s), got 1
   }
 }

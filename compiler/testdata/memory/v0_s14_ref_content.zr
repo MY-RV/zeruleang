@@ -8,11 +8,11 @@ main() {
   a := ref Value { n: 0 }
   b := ref Value { n: 0 }
   c := ref Value { n: 1 }
-  lock(a.read:{v: x}, b.read:{v: y}, c.read:{v: z}) { // WARNING: se ignora un Result
+  lock(a.read:{v: x}, b.read:{v: y}, c.read:{v: z}) { // WARNING: unused Result
     stdo.line("{x == y} {x != z}")
   }
-  lock b.write { b.write.v.n = 1 } // WARNING: se ignora un Result
-  lock(a.read:{v: x}, b.read:{v: y}, c.read:{v: z}) { // WARNING: se ignora un Result
+  lock b.write { b.write.v.n = 1 } // WARNING: unused Result
+  lock(a.read:{v: x}, b.read:{v: y}, c.read:{v: z}) { // WARNING: unused Result
     stdo.line("{x == y} {y == z}")
   }
 }

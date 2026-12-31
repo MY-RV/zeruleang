@@ -6,14 +6,14 @@ big(n: i32): i32 { return n * 2 }
 main() {
   lista := Ref:new([0])
   hilo := clone lista
-  t := thread for (i in 1..4) checked lock(hilo.write:{v}) { v.push(i) } // WARNING: se ignora un Result // WARNING: se ignora un Result
-  t.wait() // WARNING: se ignora un Result
-  for (i in 4..6) lock(lista.write:{v}) { v.push(i) } // WARNING: se ignora un Result
-  lock(lista.read:{v}) stdo.line(v.len()) // WARNING: se ignora un Result
+  t := thread for (i in 1..4) checked lock(hilo.write:{v}) { v.push(i) } // WARNING: unused Result // WARNING: unused Result
+  t.wait() // WARNING: unused Result
+  for (i in 4..6) lock(lista.write:{v}) { v.push(i) } // WARNING: unused Result
+  lock(lista.read:{v}) stdo.line(v.len()) // WARNING: unused Result
   a, ea := checked({ depth: 1 }) big(2147483647)
   stdo.line("checked f(): {a} {ea}")
   {
-    b, eb := checked { return big(2147483647) } // WARNING: checked sin cuentas locales
+    b, eb := checked { return big(2147483647) } // WARNING: checked has no local arithmetic
     stdo.line("no llega: {b} {eb}")
   } rescue(e) {
     stdo.line("checked \{ return f() \}: {e}")

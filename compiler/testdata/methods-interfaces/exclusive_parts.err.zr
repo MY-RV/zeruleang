@@ -3,26 +3,26 @@ struct Tabla { cabecera: Fila, filas: Fila[] }
 
 &Tabla.primera(): &Fila => this.filas[0]
 &Tabla.todas(): &Fila[] => this.filas
-&Tabla.ajena(f: &Fila): &Fila => f // ERROR: o una parte de this
+&Tabla.ajena(f: &Fila): &Fila => f // ERROR: exclusive return must be &Tabla or a part of this of type Fila
 &Tabla.local(): &Fila {
   f := Fila { n: 0 }
-  return f // ERROR: o una parte de this
+  return f // ERROR: exclusive return must be &Tabla or a part of this of type Fila
 }
-&Tabla.otra(t: &Tabla): &Fila => t.primera() // ERROR: o una parte de this
-&Tabla.copia(): &Fila => clone this.cabecera // ERROR: o una parte de this
+&Tabla.otra(t: &Tabla): &Fila => t.primera() // ERROR: exclusive return must be &Tabla or a part of this of type Fila
+&Tabla.copia(): &Fila => clone this.cabecera // ERROR: exclusive return must be &Tabla or a part of this of type Fila
 &Tabla.mal(inicio: bool): &Fila {
   if inicio { return this.cabecera }
-  return Fila { n: 3 } // ERROR: o una parte de this
+  return Fila { n: 3 } // ERROR: exclusive return must be &Tabla or a part of this of type Fila
 }
-&Tabla.numero(): &Fila => this.cabecera.n // ERROR: el retorno exclusivo esperaba &Fila
-Tabla.inmutable(): &i32 => this.cabecera.n // ERROR: el retorno exclusivo requiere un método de struct con receptor &
+&Tabla.numero(): &Fila => this.cabecera.n // ERROR: exclusive return expected &Fila, got i32
+Tabla.inmutable(): &i32 => this.cabecera.n // ERROR: exclusive return requires a struct method with an & receiver
 
 main() {
   t := Tabla { cabecera: Fila { n: 1 }, filas: [Fila { n: 2 }] }
   f := t.primera()
-  stdo.line(t.cabecera.n) // ERROR: préstamo exclusivo activo
-  t.cabecera.n = 2 // ERROR: préstamo exclusivo activo
-  t.primera() // ERROR: préstamo exclusivo activo
+  stdo.line(t.cabecera.n) // ERROR: t has an active exclusive borrow
+  t.cabecera.n = 2 // ERROR: t has an active exclusive borrow
+  t.primera() // ERROR: t has an active exclusive borrow
   f.n += 1
-  t.todas()[0].n += t.cabecera.n // ERROR: préstamos incompatibles
+  t.todas()[0].n += t.cabecera.n // ERROR: t is used with incompatible borrows in the same expression (active borrow)
 }

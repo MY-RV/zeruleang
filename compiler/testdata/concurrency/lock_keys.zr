@@ -35,10 +35,10 @@ main() {
   _ := lock globales { valores[1] += 2 }
   _ := lock globales { stdo.line(valores[1]) }
   fijo := IRef:new(12)
-  lectura := Lock:keys(fijo.read:{v: dato}) // WARNING: lock sobre IRef.read es innecesario
+  lectura := Lock:keys(fijo.read:{v: dato}) // WARNING: lock on IRef.read is unnecessary
   _ := lock lectura { stdo.line(dato) }
   stdo.line(lectura.anyPoisoned())
   originales := Lock:keys(r.read:{v: prestado})
-  movidas := originales // WARNING: movidas solo renombra originales
+  movidas := originales // WARNING: movidas just renames originales
   _ := lock movidas { stdo.line(prestado) }
 }

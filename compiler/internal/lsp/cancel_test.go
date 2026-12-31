@@ -33,10 +33,10 @@ main() {
 		c.at("hover", path, src, "cancel()", 1):      "cancel()",
 		c.at("hover", path, src, "cancelled()", 1):   "cancelled(): bool",
 		c.at("hover", path, src, "wait(", 1):         "cancel: CancelToken",
-		c.at("hover", path, src, "cancel: hijo", 1):  "Presta el token",
-		c.at("hover", path, src, "cancel: c", 1):     "Presta el token",
+		c.at("hover", path, src, "cancel: hijo", 1):  "Borrows the token",
+		c.at("hover", path, src, "cancel: c", 1):     "Borrows the token",
 		c.at("hover", path, src, "until(", 1):        "cancel: CancelToken",
-		c.at("hover", path, src, "cancel: padre", 1): "Presta el token",
+		c.at("hover", path, src, "cancel: padre", 1): "Borrows the token",
 	}
 	messages := c.finish()
 	for id, want := range checks {

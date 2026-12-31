@@ -6,32 +6,32 @@ read(x: S) {}
 
 small() {
   a := Small { n: 1 }
-  b := a // WARNING: solo renombra a
-  stdo.line(a.n) // ERROR: a ya no tiene valor
+  b := a // WARNING: b just renames a
+  stdo.line(a.n) // ERROR: a no longer has a value: it moved to b (line 9). Use clone a if you need a copy
   stdo.line(b.n)
 }
 fieldRead() {
   s := S { a: "a", b: "b" }
   keep(s.a)
-  stdo.line(s.a) // ERROR: falta a
+  stdo.line(s.a) // ERROR: s is incomplete: a was moved on line 15
 }
 wholeRead() {
   s := S { a: "a", b: "b" }
   keep(s.a)
-  read(s) // ERROR: falta a
+  read(s) // ERROR: s is incomplete: a was moved on line 20
 }
 fixed() {
   s := S { a: "a", b: "b" }
   keep(s.b)
-  stdo.line(s.b) // ERROR: falta b
-  s.b = "new" // ERROR: el campo es fijo
+  stdo.line(s.b) // ERROR: s is incomplete: b was moved on line 25
+  s.b = "new" // ERROR: field is fixed (!) and cannot be reassigned
 }
 optional() {
   s := S { a: "a", b: "b", c: "c" }
   keepOptional(s.c)
-  stdo.line(s.c) // ERROR: falta c
+  stdo.line(s.c) // ERROR: s is incomplete: c was moved on line 31
 }
-borrowed(s: S) { keep(s.a) } // ERROR: no se puede entregar el campo a; usa clone
-exclusive(s: &S) { keep(s.a) } // ERROR: no se puede entregar el campo a; usa clone
+borrowed(s: S) { keep(s.a) } // ERROR: cannot move field a; use clone s.a
+exclusive(s: &S) { keep(s.a) } // ERROR: cannot move field a; use clone s.a
 
 main() {}

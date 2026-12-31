@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func TestTransferPurpose(t *testing.T) {
@@ -19,7 +19,7 @@ main() {
   y: text? = x
   stdo.line(x)
   stdo.line(y)
-}`, "x ya no tiene valor: se movió a y (línea 6)"},
+}`, "x no longer has a value: it moved to y (line 6)"},
 		{"fixed array and text in optionals", `take(a: *text[1]?, b: *text?) {}
 main() {
   xs: text[1] = ["a"]
@@ -27,7 +27,7 @@ main() {
   take(xs, x)
   stdo.line(x)
   stdo.line(xs.len())
-}`, "xs ya no tiene valor: se movió a take() (línea 5)"},
+}`, "xs no longer has a value: it moved to take() (line 5)"},
 		{"escaping capture then field", `struct Caja { item: text }
 main() {
   x := "a"
@@ -37,7 +37,7 @@ main() {
   box := Caja { item: x }
   stdo.line(x)
   stdo.line(box.item)
-}`, "x ya no tiene valor: se movió a el campo item (línea 7)"},
+}`, "x no longer has a value: it moved to the field item (line 7)"},
 		{"function named dispose", `dispose(value: *text) {}
 main() {
   x := "a"
@@ -46,7 +46,7 @@ main() {
   y := "b"
   defer { stdo.line(y); stdo.line("ok") }
   dispose(y)
-}`, "y tiene un defer pendiente; usa dispose() después de esa limpieza"},
+}`, "y has a pending defer; call dispose() after that cleanup"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, got := Check(moduleFile(t, "moves.zr", tt.source))

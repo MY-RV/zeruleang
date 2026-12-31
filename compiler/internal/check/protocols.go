@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 	"strings"
 )
 
@@ -12,7 +12,7 @@ var operatorProtocol = map[string]string{
 }
 
 const iteratorNextSignature = "&next(): (T, bool)"
-const iteratorMissingEndValue = "al terminar no tiene un valor que entregar en next"
+const iteratorMissingEndValue = "after finishing, it has no value to yield from next"
 
 func (c *checker) invocableField(owner ir.Type, name string) *ir.Field {
 	st, ok := owner.(*ir.Struct)
@@ -63,19 +63,19 @@ func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 	self := selfType(fn.Owner)
 	valid := true
 	if len(fn.TypeParams) > 0 || fn.Associated {
-		c.errf(p, "un protocolo no es asociado ni genérico; mueve los tipos al struct")
+		c.errf(p, "a protocol cannot be associated or generic; move the types to the struct")
 		return
 	}
 	switch n {
 	case "[lock]":
 		valid = fn.Receiver != nil && fn.Receiver.Mode == "" && len(fn.Params) == 1 && fn.Params[0].Type == ir.LockOptionsType && fn.Params[0].Mode == "" && fn.Ret == ir.ResultOf(ir.ActiveLock) && fn.UnsafeLevel == ir.UnsafeNone
 		if fn.Vis != "pub" {
-			c.errf(p, "[lock] necesita visibilidad pub para cumplir Lockeable")
+			c.errf(p, "[lock] needs pub visibility to satisfy Lockeable")
 		}
 	case "[clone]":
 		valid = (self.Kind() == ir.KStruct || self.Kind() == ir.KEnum) && fn.Receiver != nil && fn.Receiver.Mode == "" && len(fn.Params) == 0 && fn.Ret == self && fn.UnsafeLevel == ir.UnsafeNone
 		if !valid {
-			c.errf(p, "firma inválida para [clone]; usa %s.[clone](): %s con receptor de lectura y sin unsafe", self, self)
+			c.errf(p, "invalid signature for [clone]; use %s.[clone](): %s with a read receiver and without unsafe", self, self)
 			return
 		}
 	case "[text]":
@@ -86,7 +86,7 @@ func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 		valid = len(fn.Params) == 0 && fn.Ret != ir.Void && fn.Receiver.Mode == ""
 	case "[dispose]":
 		if fn.UnsafeLevel != ir.UnsafeNone {
-			c.errf(p, "[dispose] no se marca unsafe: la limpieza automática necesita una firma segura")
+			c.errf(p, "[dispose] cannot be marked unsafe; automatic cleanup needs a safe signature")
 		}
 		_, receipt := fn.Ret.(*ir.Async)
 		valid = len(fn.Params) == 0 && (fn.Ret == ir.Void || receipt) && fn.Receiver.Mode == ""
@@ -95,7 +95,7 @@ func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 	case "[[]]":
 		valid = len(fn.Params) > 0 && fn.Ret != ir.Void && (fn.Receiver.Mode == "" || fn.Receiver.Mode == "&" && fn.ReturnBorrow != nil && fn.ReturnBorrow.Mutable)
 		if !valid {
-			c.errf(p, "firma inválida para [[]]; usa %s.[[]](…): T o &%s.[[]](…): &T", fn.Owner, fn.Owner)
+			c.errf(p, "invalid signature for [[]]; use %s.[[]](…): T or &%s.[[]](…): &T", fn.Owner, fn.Owner)
 			return
 		}
 	case "[-u]", "[!]", "[~]":
@@ -104,12 +104,12 @@ func (c *checker) protocolSignature(fn *ir.Func, p syntax.Pos) {
 		if _, yes := operatorProtocol[strings.Trim(n, "[]")]; yes {
 			valid = len(fn.Params) == 1 && fn.Ret != ir.Void && fn.Receiver.Mode == ""
 		} else {
-			c.errf(p, "protocolo %s no sobrecargable; usa un método normal", n)
+			c.errf(p, "protocol %s cannot be overloaded; use a regular method", n)
 			return
 		}
 	}
 	if !valid {
-		c.errf(p, "firma inválida para %s; revisa parámetros, retorno y receptor de lectura", n)
+		c.errf(p, "invalid signature for %s; check parameters, return type, and read receiver", n)
 	}
 }
 func (c *checker) protocolCall(fn *ir.Func, recv ir.Expr, args []ir.Expr, p syntax.Pos) ir.Expr {
@@ -117,9 +117,9 @@ func (c *checker) protocolCall(fn *ir.Func, recv ir.Expr, args []ir.Expr, p synt
 		return bad
 	}
 	c.checkUnsafeCall(fn, p)
-	c.memberVisible(fn.Vis, fn.Owner, p, "protocolo "+fn.Name)
+	c.memberVisible(fn.Vis, fn.Owner, p, "protocol "+fn.Name)
 	if len(args) != len(fn.Params) {
-		c.errf(p, "%s pide %d argumentos", fn.Name, len(fn.Params))
+		c.errf(p, "%s takes %d arguments", fn.Name, len(fn.Params))
 		return bad
 	}
 	for i, a := range args {
@@ -149,7 +149,7 @@ func (c *checker) protocolBinary(op string, x, y ir.Expr, p syntax.Pos) ir.Expr 
 		return bad
 	}
 	c.checkUnsafeCall(fn, p)
-	c.memberVisible(fn.Vis, x.Type(), p, "protocolo "+fn.Name)
+	c.memberVisible(fn.Vis, x.Type(), p, "protocol "+fn.Name)
 	c.assignable(y, fn.Params[0].Type, p)
 	if fn.Params[0].Mode == "*" {
 		y = c.consume(y, transferPurpose{kind: moveArgument, name: fn.Name}, p)
@@ -219,7 +219,7 @@ func (c *checker) invalidIteratorNext(t ir.Type, p syntax.Pos) bool {
 	if next == nil || ir.NextElement(next) != nil {
 		return false
 	}
-	c.errf(p, "%s.next debe tener la firma %s", t, iteratorNextSignature)
+	c.errf(p, "%s.next must have signature %s", t, iteratorNextSignature)
 	return true
 }
 
@@ -229,11 +229,11 @@ func (c *checker) coerceIterator(x ir.Expr, want ir.Type, p syntax.Pos) ir.Expr 
 		return x
 	}
 	if !t.Iterable && compilerSequence(x.Type()) {
-		c.errf(p, "%s se recorre con for: %s; no se puede guardar como %s", x.Type(), iteratorMissingEndValue, want)
+		c.errf(p, "use a for loop with a value of type %s: %s; it cannot be stored as %s", x.Type(), iteratorMissingEndValue, want)
 		return bad
 	}
 	if c.waitingIterator(x.Type(), t.Iterable) {
-		c.errf(p, "%s necesita un recorrido síncrono y clonable; conserva el tipo concreto y recórrelo con for", want)
+		c.errf(p, "%s needs synchronous, cloneable iteration; keep the concrete type and iterate with for", want)
 		return bad
 	}
 	if elem := c.iterElement(x.Type(), t.Iterable); elem != t.Elem {
@@ -274,9 +274,9 @@ func (c *checker) compoundProtocol(t ir.Type, op string, value ir.Expr, p syntax
 	if fn == nil {
 		return nil
 	}
-	c.memberVisible(fn.Vis, t, p, "protocolo "+fn.Name)
+	c.memberVisible(fn.Vis, t, p, "protocol "+fn.Name)
 	if fn.Ret != t {
-		c.errf(p, "%s debe devolver %s para usar %s", fn.Name, t, op)
+		c.errf(p, "%s must return %s to use %s", fn.Name, t, op)
 	}
 	return fn
 }
@@ -378,7 +378,7 @@ func (c *checker) checkIteration(t ir.Type, iterable bool, p syntax.Pos, contrac
 				return true
 			}
 		}
-		c.errf(p, "%s no puede entregar elementos propios como %s; usa la colección directamente o una función libre genérica", t, contract)
+		c.errf(p, "%s cannot yield owned elements as %s; use the collection directly or a free generic function", t, contract)
 		return false
 	}
 	name := "next"
@@ -395,9 +395,9 @@ func (c *checker) checkIteration(t ir.Type, iterable bool, p syntax.Pos, contrac
 		return false
 	}
 	if iterable {
-		c.memberVisible(fn.Vis, t, p, "protocolo [iterator]")
+		c.memberVisible(fn.Vis, t, p, "protocol [iterator]")
 		return c.checkIteration(fn.Ret, false, p, contract)
 	}
-	c.memberVisible(fn.Vis, t, p, "método next")
+	c.memberVisible(fn.Vis, t, p, "method next")
 	return true
 }

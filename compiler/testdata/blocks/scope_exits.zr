@@ -38,18 +38,18 @@ main() {
   stdo.line(nested())
   stdo.line(escapeError())
   value := #outer {
-    defer { stdo.line("salida outer") } // WARNING: bloque innecesario: escribe defer f(…)
+    defer { stdo.line("salida outer") } // WARNING: unnecessary block; write defer f(…)
     part := { return#outer 8 } rescue(e) { return 0 }
     return part
   }
   stdo.line(value)
-  if#stop true { stdo.line("antes"); return#stop; stdo.line("no") } // WARNING: esta condición siempre se cumple
+  if#stop true { stdo.line("antes"); return#stop; stdo.line("no") } // WARNING: condition is always true
   match#done 1 { 1 => { break#done }; else => stdo.line("no") }
   for#rows i in 0..3 {
     { if i == 0 { continue#rows }; if i == 2 { break#rows } } rescue(e) { stdo.line(e) }
     stdo.line(i)
   }
-  result := if false => raise "no" else => 7 // WARNING: esta condición nunca se cumple
-  ternary := true ? 9 : raise "no" // WARNING: esta condición siempre se cumple
+  result := if false => raise "no" else => 7 // WARNING: condition is never true
+  ternary := true ? 9 : raise "no" // WARNING: condition is always true
   stdo.line("{result} {ternary}")
 }

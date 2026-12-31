@@ -58,8 +58,8 @@ main() { stdo.line(compartida) }`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, errs := Check(moduleFile(t, "main.zr", "privada := 0\ncompartida := 1\n"+tc.source))
-			if len(errs) != 1 || !strings.Contains(errs[0].Msg, "compartida es compartida") {
-				t.Fatalf("se esperaba un solo acceso sin permiso: %v", errs)
+			if len(errs) != 1 || !strings.Contains(errs[0].Msg, "compartida is shared") {
+				t.Fatalf("expected exactly one access without a permit: %v", errs)
 			}
 		})
 	}

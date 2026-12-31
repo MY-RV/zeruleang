@@ -308,7 +308,7 @@ func (ps *parser) primary() Expr {
 		s := &LockExpr{Pos: t.Pos, Label: t.Label}
 		s.X, s.Options = ps.lockHeader()
 		if ps.at(COMMA) {
-			ps.fail(ps.tok().Pos, "las opciones de lock van dentro de la tupla: lock(destino, opciones)")
+			ps.fail(ps.tok().Pos, "put lock options inside the tuple: lock(target, options)")
 		}
 		s.Type = ps.blockType()
 		if ps.looksLockBindings() {
@@ -356,7 +356,7 @@ func (ps *parser) primary() Expr {
 		default:
 			call, ok := ps.postfix(ps.primary()).(*Call)
 			if !ok {
-				ps.fail(t.Pos, "async, fiber y thread necesitan un bloque o una llamada")
+				ps.fail(t.Pos, "async, fiber, and thread need a block or a call")
 			}
 			task.Call = call
 			task.Rescue = ps.rescue()
@@ -381,7 +381,7 @@ func (ps *parser) primary() Expr {
 		if ps.at(IDENT) {
 			call, ok := ps.postfix(ps.primary()).(*Call)
 			if !ok {
-				ps.fail(t.Pos, "checked necesita un bloque o una llamada")
+				ps.fail(t.Pos, "checked needs a block or a call")
 			}
 			x.Call = call
 			x.Body = &Block{Pos: t.Pos, End: t.Pos, Rescue: ps.rescue()}
@@ -461,7 +461,7 @@ func (ps *parser) primary() Expr {
 		}
 		return ps.parenExpr(ps.exprMode != ordinaryExpr)
 	}
-	ps.fail(t.Pos, "esperaba una expresión, encontré %s", describe(t))
+	ps.fail(t.Pos, "expected an expression, found %s", describe(t))
 	return nil
 }
 
@@ -544,7 +544,7 @@ func (ps *parser) stringParts(t Token) []StrPart {
 			return parts
 		}
 		if strings.TrimSpace(t.Text[span.open+1:span.close]) == "" {
-			*ps.errs = append(*ps.errs, Error{Pos: span.pos, Msg: "interpolación vacía {}"})
+			*ps.errs = append(*ps.errs, Error{Pos: span.pos, Msg: "empty interpolation {}"})
 		} else {
 			sub := &parser{spans: ps.spans, toks: span.tokens, errs: ps.errs, structNames: ps.structNames, mathNamespaces: ps.mathNamespaces, stringsByPos: ps.stringsByPos}
 			if e := sub.interpolatedExpr(); e != nil {
@@ -569,7 +569,7 @@ func (ps *parser) interpolatedExpr() Expr {
 	e := ps.expr()
 	ps.skipNewlines()
 	if !ps.at(EOF) {
-		ps.fail(ps.tok().Pos, "sobra %s dentro de {…}", describe(ps.tok()))
+		ps.fail(ps.tok().Pos, "unexpected %s inside {…}", describe(ps.tok()))
 	}
 	return e
 }
@@ -633,11 +633,11 @@ func (ps *parser) methodName() (string, bool) {
 	} else if t.Kind == LOCK || t.Kind == CLONE {
 		name = t.Text
 	} else if t.Kind != IDENT && precOf(t.Kind) == 0 && t.Kind != NOT && t.Kind != TILDE {
-		ps.fail(t.Pos, "protocolo desconocido; usa [text], [iterator] o un operador")
+		ps.fail(t.Pos, "unknown protocol; use [text], [iterator], or an operator")
 	}
 	ps.expect(RBRACK)
 	if name == "string" {
-		ps.fail(t.Pos, "usa [text]: [string] ya no existe")
+		ps.fail(t.Pos, "use [text]; [string] no longer exists")
 	}
 	return "[" + name + "]", true
 }

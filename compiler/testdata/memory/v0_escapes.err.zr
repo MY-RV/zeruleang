@@ -1,18 +1,18 @@
 main() {
-  stdo.line("{{old}}") // ERROR: usa \{ y \}
-  stdo.line("\q") // ERROR: escape desconocido \q
-  stdo.line("\x4") // ERROR: \x necesita exactamente 2 dígitos hexadecimales
-  stdo.line("\xGG") // ERROR: \x necesita exactamente 2 dígitos hexadecimales
-  stdo.line("\x80") // ERROR: \x solo admite 00–7F
-  stdo.line("\xFF") // ERROR: \x solo admite 00–7F
-  stdo.line("\u12345") // ERROR: \u necesita exactamente 6 dígitos hexadecimales
-  stdo.line("\u00GG") // ERROR: \u necesita exactamente 6 dígitos hexadecimales
-  stdo.line("\u00D800") // ERROR: \u necesita un escalar Unicode válido
-  stdo.line("\u00DFFF") // ERROR: \u necesita un escalar Unicode válido
-  stdo.line("\u110000") // ERROR: \u necesita un escalar Unicode válido
-  stdo.line("\u00000F1") // ERROR: \u necesita exactamente 6 dígitos hexadecimales
-  stdo.line("\u00F1") // ERROR: \u necesita exactamente 6 dígitos hexadecimales
-  stdo.line("\U0001F600") // ERROR: escape desconocido \U
-  stdo.line("\u{0000F1}") // ERROR: \u necesita exactamente 6 dígitos hexadecimales
-  stdo.line("}") // ERROR: } suelto en el text
+  stdo.line("{{old}}") // ERROR: use \{ and \}
+  stdo.line("\q") // ERROR: unknown escape \q
+  stdo.line("\x4") // ERROR: \x needs exactly 2 hexadecimal digits
+  stdo.line("\xGG") // ERROR: \x needs exactly 2 hexadecimal digits
+  stdo.line("\x80") // ERROR: \x only accepts 00–7F: text is always valid UTF-8
+  stdo.line("\xFF") // ERROR: \x only accepts 00–7F: text is always valid UTF-8
+  stdo.line("\u12345") // ERROR: \u needs exactly 6 hexadecimal digits
+  stdo.line("\u00GG") // ERROR: \u needs exactly 6 hexadecimal digits
+  stdo.line("\u00D800") // ERROR: \u needs a valid Unicode scalar (no surrogates, at most 10FFFF)
+  stdo.line("\u00DFFF") // ERROR: \u needs a valid Unicode scalar (no surrogates, at most 10FFFF)
+  stdo.line("\u110000") // ERROR: \u needs a valid Unicode scalar (no surrogates, at most 10FFFF)
+  stdo.line("\u00000F1") // ERROR: \u needs exactly 6 hexadecimal digits
+  stdo.line("\u00F1") // ERROR: \u needs exactly 6 hexadecimal digits
+  stdo.line("\U0001F600") // ERROR: unknown escape \U
+  stdo.line("\u{0000F1}") // ERROR: \u needs exactly 6 hexadecimal digits
+  stdo.line("}") // ERROR: unmatched } in text (use \} for a literal brace)
 }

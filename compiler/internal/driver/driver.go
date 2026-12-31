@@ -12,9 +12,9 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/my-rv/zeruleang/internal/backend/rust"
-	"github.com/my-rv/zeruleang/internal/syntax"
-	"github.com/my-rv/zeruleang/internal/zrrt"
+	"github.com/my-rv/zeruleang/compiler/internal/backend/rust"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/zrrt"
 )
 
 // Diagnostics: errores de compilación de zerulean, ya con formato.
@@ -69,7 +69,7 @@ func compileConfigured(path, src string, options Options, cfg *projectConfig) (r
 		options.Runtime = cfg.runtime()
 	}
 	if options.Runtime != "" && options.Runtime != "tokio" && options.Runtime != "std" {
-		return rust.Emission{}, fmt.Errorf("runtime desconocido %q: usa tokio o std", options.Runtime)
+		return rust.Emission{}, fmt.Errorf("unknown runtime %q: use tokio or std", options.Runtime)
 	}
 	if options.readCHeader == nil {
 		options.readCHeader = clangHeader(path)
@@ -233,7 +233,7 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 		return "", nil, err
 	}
 	if runner.Kind == "lima" && len(cfg.Rust) > 0 && vendor == "" {
-		return "", nil, fmt.Errorf("faltan los crates vendorizados: ejecuta tools/lima/vendor-deps.sh")
+		return "", nil, fmt.Errorf("vendored crates are missing: run tools/lima/vendor-deps.sh")
 	}
 	name := crateName(path)
 	dir, err := runner.BuildDir(path, name)
@@ -279,7 +279,7 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 		if _, err := exec.LookPath("cc"); err != nil {
 			clang, err := localCCompiler()
 			if err != nil {
-				return "", nil, fmt.Errorf("para enlazar las librerías de C: %w", err)
+				return "", nil, fmt.Errorf("to link the C libraries: %w", err)
 			}
 			args = append(args, "--config", "build.rustflags=["+tomlString("-Clinker="+clang)+"]")
 		}
@@ -291,7 +291,7 @@ func cargoProject(path string, release, checkOnly bool, options Options) (string
 		if len(cfg.Rust) > 0 {
 			return "", nil, rustBuildError(out.Bytes(), stderr.String(), outCode, err)
 		}
-		return "", nil, fmt.Errorf("el Rust generado no compiló (bug de zer, repórtalo):\n%s%s", stderr.String(), out.String())
+		return "", nil, fmt.Errorf("generated Rust does not compile (zer bug; please report it):\n%s%s", stderr.String(), out.String())
 	}
 	return filepath.Join(dir, "target", profile, name), runner, nil
 }

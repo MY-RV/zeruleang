@@ -2,5 +2,5 @@ struct Left { n: i32 }
 struct Right { n: i32 }
 take(value: Left) {}
 main() {
-  take(Right { n: 1 }) // ERROR: esperaba Left, llegó Right
+  take(Right { n: 1 }) // ERROR: expected Left, got Right
 }

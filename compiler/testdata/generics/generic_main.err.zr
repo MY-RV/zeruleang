@@ -1,1 +1,1 @@
-main<T>() { } // ERROR: main() no recibe parámetros ni tipos
+main<T>() { } // ERROR: main() takes no parameters or types

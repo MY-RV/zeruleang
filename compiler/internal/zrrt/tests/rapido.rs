@@ -39,16 +39,16 @@ fn promocion_con_prestamo_y_reentrada_por_clon() {
         *n += 1;
         drop(y.__zr_lock(Mode::Read).unwrap());
         assert!(catch_unwind(AssertUnwindSafe(|| drop(p.__zr_get()))).is_err());
-        assert_eq!(alias.__zr_lock(Mode::Read).err(), Some("deadlock consigo misma"));
+        assert_eq!(alias.__zr_lock(Mode::Read).err(), Some("task would deadlock with itself"));
         *n += 1;
         drop(n);
         assert_eq!(*p.__zr_get(), 3);
         drop(p);
         let _read = alias.__zr_lock(Mode::Read).unwrap();
-        assert_eq!(x.__zr_lock(Mode::Read).err(), Some("deadlock consigo misma"));
+        assert_eq!(x.__zr_lock(Mode::Read).err(), Some("task would deadlock with itself"));
         let g = Group::new(vec![y.__zr_write().__zr_target()]);
         assert_eq!(g.__zr_lock_until(None, |_| false).err(),
-            Some("no se espera una condición con otro candado tomado"));
+            Some("cannot wait on a condition while holding another lock"));
     });
 }
 
@@ -78,12 +78,12 @@ fn token_con_vista_viva_y_fallo_del_hijo() {
         let strict = h.__zr_options(LockOptions {
             token: Some(parent.__zr_token()), poisoned_error: true, ..immediate()
         });
-        assert_eq!(strict.__zr_lock().err(), Some("candado envenenado"));
+        assert_eq!(strict.__zr_lock().err(), Some("poisoned lock"));
         assert_eq!(*alias.__zr_get_mut(&parent), 3);
         thread::scope(|s| {
             s.spawn(|| {
                 assert_eq!(Group::new(vec![alias.__zr_target()]).__zr_options(immediate())
-                    .__zr_lock().err(), Some("candado ocupado"));
+                    .__zr_lock().err(), Some("lock is busy"));
                 assert!(Group::new(vec![y.__zr_write().__zr_target()])
                     .__zr_options(immediate()).__zr_lock().is_ok());
             });
@@ -108,7 +108,7 @@ fn marca_y_liberacion_sin_segunda_toma() {
         let strict = Group::new(keys.__zr_targets()).__zr_options(LockOptions {
             poisoned_error: true, ..immediate()
         });
-        assert_eq!(strict.__zr_lock().err(), Some("candado envenenado"));
+        assert_eq!(strict.__zr_lock().err(), Some("poisoned lock"));
         assert!(r.__zr_lock(Mode::Write).is_ok());
         keys.__zr_clear_poison();
         assert!(strict.__zr_lock().is_ok());
@@ -129,7 +129,7 @@ fn inmediato_no_retiene_el_prefijo() {
                     for target in [busy.__zr_read().__zr_target(), busy.__zr_write().__zr_target()] {
                         let g = Group::new(vec![free.__zr_write().__zr_target(), target])
                             .__zr_options(immediate());
-                        assert_eq!(g.__zr_lock().err(), Some("candado ocupado"));
+                        assert_eq!(g.__zr_lock().err(), Some("lock is busy"));
                         assert!(Group::new(vec![free.__zr_write().__zr_target()])
                             .__zr_options(immediate()).__zr_lock().is_ok());
                     }
@@ -156,14 +156,14 @@ fn ciclo_publica_todo_el_grupo_sin_suspender() {
             let mut nested = std::pin::pin!(other.__zr_lock_async(Mode::Write));
             match nested.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
                 Poll::Ready(result) => result.err(),
-                Poll::Pending => panic!("se suspendió con el grupo tomado"),
+                Poll::Pending => panic!("suspended while holding the lock group"),
             }
         };
         thread::scope(|s| {
             let left = s.spawn(|| run(&a, &b));
             let right = s.spawn(|| run(&b, &a));
             let errors = [left.join().unwrap(), right.join().unwrap()];
-            assert_eq!(errors.into_iter().flatten().collect::<Vec<_>>(), ["deadlock entre tareas"]);
+            assert_eq!(errors.into_iter().flatten().collect::<Vec<_>>(), ["deadlock between tasks"]);
         });
         assert!(a.__zr_lock(Mode::Write).is_ok());
         assert!(b.__zr_lock(Mode::Write).is_ok());

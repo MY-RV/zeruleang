@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) enumLookupType(en *ir.Enum) *ir.Tuple {
@@ -13,17 +13,17 @@ func (c *checker) enumHeaders(f *syntax.File, p *ir.Program) {
 	for _, d := range f.Enums {
 		_, primitive := ir.Lookup(d.Name)
 		if primitive || prelude[d.Name] || d.Name == "this" || c.interfaces[d.Name] != nil || c.enums[d.Name] != nil || c.structs[d.Name] != nil || c.funcs[d.Name] != nil || c.aliases[d.Name] != nil {
-			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+			c.errf(d.Pos, "%s already exists or is reserved; use another name", d.Name)
 			continue
 		}
 		vis := visibility(d.Vis, "loc")
 		if vis == "prv" {
-			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+			c.errf(d.Pos, "prv is only for fields or methods; use loc")
 		}
 		en := &ir.Enum{Name: d.Name, ValueType: ir.Void, Module: c.module, Vis: vis}
 		for _, ec := range d.Cases {
 			if en.Case(ec.Name) != nil {
-				c.errf(ec.Pos, "caso %s repetido en %s", ec.Name, en.Name)
+				c.errf(ec.Pos, "duplicate case %s in %s", ec.Name, en.Name)
 				continue
 			}
 			en.Cases = append(en.Cases, &ir.EnumCase{Enum: en, Name: ec.Name})
@@ -56,7 +56,7 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 		}
 		seen[en] = true
 		if len(d.Cases) == 0 {
-			c.errf(d.Pos, "un enum necesita al menos un caso")
+			c.errf(d.Pos, "enum needs at least one case")
 		}
 		var data *ir.Struct
 		if len(d.Fields) > 0 {
@@ -68,12 +68,12 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 			data = &ir.Struct{Name: name, Small: true, EnumData: true, Module: c.module, Vis: en.Vis}
 			for _, f := range d.Fields {
 				if data.FieldByName(f.Name) != nil {
-					c.errf(f.Pos, "campo %s repetido en %s", f.Name, en.Name)
+					c.errf(f.Pos, "duplicate field %s in %s", f.Name, en.Name)
 					continue
 				}
 				t := c.resolveType(f.Type)
 				if containsStoredGroup(t) {
-					c.errf(f.Pos, "un space no se guarda en campos; usa un struct")
+					c.errf(f.Pos, "an argument group cannot be stored in a field; use a struct")
 					t = ir.Invalid
 				}
 				data.Fields = append(data.Fields, &ir.Field{Name: f.Name, Type: t, Vis: en.Vis})
@@ -100,7 +100,7 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 			if data != nil {
 				group, ok := dcase.Value.(*syntax.StructLit)
 				if !ok {
-					c.errf(dcase.Pos, "%s.%s necesita un space con todos los campos: { campo: valor }", en.Name, ec.Name)
+					c.errf(dcase.Pos, "%s.%s needs an argument group with all fields: { field: value }", en.Name, ec.Name)
 					continue
 				}
 				lit := &ir.StructLit{Struct: data}
@@ -108,11 +108,11 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 				for _, f := range group.Fields {
 					field := data.FieldByName(f.Name)
 					if field == nil {
-						c.errf(f.Pos, "%s no tiene el campo %s", en.Name, f.Name)
+						c.errf(f.Pos, "%s has no field %s", en.Name, f.Name)
 						continue
 					}
 					if used[f.Name] {
-						c.errf(f.Pos, "campo %s repetido; escríbelo una vez", f.Name)
+						c.errf(f.Pos, "duplicate field %s; write it once", f.Name)
 						continue
 					}
 					used[f.Name] = true
@@ -122,12 +122,12 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 				}
 				for _, field := range data.Fields {
 					if !used[field.Name] {
-						c.errf(dcase.Pos, "falta el campo %s en %s.%s", field.Name, en.Name, ec.Name)
+						c.errf(dcase.Pos, "missing field %s in %s.%s", field.Name, en.Name, ec.Name)
 					}
 				}
 				ec.Value = lit
 			} else if (dcase.Value != nil) != hasValue {
-				c.errf(dcase.Pos, "todos los casos de %s deben tener valor, o ninguno", en.Name)
+				c.errf(dcase.Pos, "either all cases of %s must have values or none may", en.Name)
 			} else if dcase.Value != nil {
 				want := en.ValueType
 				if want == ir.Void {
@@ -144,7 +144,7 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 			if ec.Value != nil && ec.Value.Type() == en.ValueType {
 				if key, ok := enumValueKey(ec.Value); ok {
 					if previous, repeated := usedValues[key]; repeated {
-						c.errf(dcase.Pos, "%s.%s repite el valor de %s.%s; usa un valor distinto", en.Name, ec.Name, en.Name, previous)
+						c.errf(dcase.Pos, "%s.%s repeats the value of %s.%s; use a distinct value", en.Name, ec.Name, en.Name, previous)
 					} else {
 						usedValues[key] = ec.Name
 					}
@@ -191,7 +191,7 @@ func (c *checker) constantSyntax(e syntax.Expr) bool {
 	case *syntax.StringLit:
 		for _, p := range e.Parts {
 			if p.Expr != nil {
-				c.errf(e.Pos, "un caso de enum necesita un valor constante, sin interpolación")
+				c.errf(e.Pos, "enum case needs a constant value without interpolation")
 				return false
 			}
 		}
@@ -227,7 +227,7 @@ func (c *checker) constantSyntax(e syntax.Expr) bool {
 		}
 		return valid
 	}
-	c.errf(e.ExprPos(), "un caso de enum necesita un valor constante; usa un literal")
+	c.errf(e.ExprPos(), "enum case needs a constant value; use a literal")
 	return false
 }
 
@@ -244,7 +244,7 @@ func (c *checker) enumSelector(e *syntax.Selector) (ir.Expr, bool) {
 		c.useAsmEnum(en)
 		return ec, true
 	}
-	c.errf(e.Pos, "%s no tiene el caso %s; en el tipo con . solo hay casos", en.Name, e.Name)
+	c.errf(e.Pos, "%s has no case %s; only cases can be accessed with . on the type", en.Name, e.Name)
 	return bad, true
 }
 
@@ -255,7 +255,7 @@ func (c *checker) enumCall(e *syntax.Call) (ir.Expr, bool) {
 			switch f.Name {
 			case "values":
 				if len(e.Args) != 0 {
-					c.errf(e.Pos, "%s:values() no recibe argumentos", en.Name)
+					c.errf(e.Pos, "%s:values() takes no arguments", en.Name)
 				}
 				c.useAsmEnum(en)
 				return &ir.EnumValues{Enum: en}, true
@@ -265,11 +265,11 @@ func (c *checker) enumCall(e *syntax.Call) (ir.Expr, bool) {
 					want = ir.String
 				}
 				if want == ir.Void {
-					c.errf(e.Pos, "%s no tiene valores; usa %s:fromKey(…)", en.Name, en.Name)
+					c.errf(e.Pos, "%s has no values; use %s:fromKey(…)", en.Name, en.Name)
 					return bad, true
 				}
 				if len(e.Args) != 1 {
-					c.errf(e.Pos, "%s:%s() recibe un argumento", en.Name, f.Name)
+					c.errf(e.Pos, "%s:%s() takes one argument", en.Name, f.Name)
 					return bad, true
 				}
 				x := c.expr(e.Args[0], want)
@@ -291,11 +291,11 @@ func (c *checker) enumCall(e *syntax.Call) (ir.Expr, bool) {
 		x := c.expr(e.Fun, ir.Invalid)
 		en := t.(*ir.Enum)
 		if len(e.Args) != 0 {
-			c.errf(e.Pos, "un caso se llama sin argumentos: caso()")
+			c.errf(e.Pos, "a case is called with no arguments: caseName()")
 			return bad, true
 		}
 		if en.ValueType == ir.Void {
-			c.errf(e.Pos, "%s no tiene datos; usa el caso sin ()", en.Name)
+			c.errf(e.Pos, "%s has no data; use the case without ()", en.Name)
 			return bad, true
 		}
 		if en.Module != c.module {

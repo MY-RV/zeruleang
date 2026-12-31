@@ -3,7 +3,7 @@ itn interface Internal { read(): i32 }
 interface Local { read(): i32 }
 struct Value {}
 prv Value.read(): i32 => 1
-Value.asPublic(): Public => this // ERROR: tiene visibilidad prv
-Value.asInternal(): Internal => this // ERROR: tiene visibilidad prv
-Value.asLocal(): Local => this // ERROR: tiene visibilidad prv
+Value.asPublic(): Public => this // ERROR: Value does not satisfy Public: read() has visibility prv
+Value.asInternal(): Internal => this // ERROR: Value does not satisfy Internal: read() has visibility prv
+Value.asLocal(): Local => this // ERROR: Value does not satisfy Local: read() has visibility prv
 main() {}

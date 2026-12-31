@@ -1,10 +1,10 @@
 main() {
-  empty := '' // ERROR: exactamente un escalar Unicode
-  multiple := 'ab' // ERROR: exactamente un escalar Unicode
-  multipleUnicode := 'Ƕ00' // ERROR: exactamente un escalar Unicode
-  grapheme := '👨‍👩‍👧‍👦' // ERROR: exactamente un escalar Unicode
-  surrogate := '\u00D800' // ERROR: escalar Unicode válido
-  high := '\u110000' // ERROR: escalar Unicode válido
-  upper := '\U0001F600' // ERROR: escape desconocido \U
-  escape := '\q' // ERROR: escape desconocido \q
+  empty := '' // ERROR: a rune literal must contain exactly one Unicode scalar
+  multiple := 'ab' // ERROR: a rune literal must contain exactly one Unicode scalar
+  multipleUnicode := 'Ƕ00' // ERROR: a rune literal must contain exactly one Unicode scalar
+  grapheme := '👨‍👩‍👧‍👦' // ERROR: a rune literal must contain exactly one Unicode scalar
+  surrogate := '\u00D800' // ERROR: \u needs a valid Unicode scalar (no surrogates, at most 10FFFF)
+  high := '\u110000' // ERROR: \u needs a valid Unicode scalar (no surrogates, at most 10FFFF)
+  upper := '\U0001F600' // ERROR: unknown escape \U
+  escape := '\q' // ERROR: unknown escape \q
 }

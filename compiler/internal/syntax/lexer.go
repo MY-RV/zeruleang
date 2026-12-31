@@ -161,7 +161,7 @@ var puncts = []struct {
 }
 
 var kindNames = map[Kind]string{
-	EOF: "fin de archivo", NEWLINE: "fin de línea", IDENT: "nombre", INT: "entero",
+	EOF: "end of file", NEWLINE: "end of line", IDENT: "name", INT: "integer",
 	FLOAT: "decimal", STRING: "text", RUNE: "rune",
 }
 
@@ -226,7 +226,7 @@ func lex(src string, start Pos, errs *[]Error, parts interpolations) []Token {
 		for l.off < len(src) {
 			_, n := utf8.DecodeRuneInString(src[l.off:])
 			if n == 1 && src[l.off] >= 0x80 {
-				l.errf(l.pos(), "el archivo no es UTF-8 válido")
+				l.errf(l.pos(), "file is not valid UTF-8")
 				break
 			}
 			l.advance(n)
@@ -308,7 +308,7 @@ func (l *lexer) run() {
 		case strings.HasPrefix(rest, "/*"):
 			end := strings.Index(rest[2:], "*/")
 			if end < 0 {
-				l.errf(p, "comentario /* sin cerrar")
+				l.errf(p, "unclosed /* comment")
 				l.advance(len(rest))
 				continue
 			}
@@ -342,15 +342,15 @@ func (l *lexer) run() {
 					t := &l.toks[len(l.toks)-1]
 					t.HasLabel, t.Label = true, l.src[start:l.off]
 					if t.Label == "" && k != RETURN && k != DEFER {
-						l.errf(p, "falta nombre después de %s#", word)
+						l.errf(p, "missing name after %s#", word)
 					}
 					if t.Label != "" && !isIdentStart(t.Label) {
-						l.errf(p, "la etiqueta debe empezar con una letra o _")
+						l.errf(p, "label must start with a letter or _")
 					}
 				}
 			} else if word == "switch" {
 				if l.off < len(l.src) && l.src[l.off] == '#' {
-					l.errf(p, "en zerulean es 'match', no 'switch'")
+					l.errf(p, "Zerulean uses 'match' in place of 'switch'")
 				}
 				l.emit(IDENT, word, p)
 			} else {
@@ -372,7 +372,7 @@ func (l *lexer) run() {
 			}
 			if !matched {
 				r, sz := utf8.DecodeRuneInString(rest)
-				l.errf(p, "carácter inesperado %q", r)
+				l.errf(p, "unexpected character %q", r)
 				l.advance(sz)
 			}
 		}
@@ -439,7 +439,7 @@ func (l *lexer) lexNumber(p Pos) {
 	text := l.src[start:l.off]
 	suffix := l.scanNumberSuffix()
 	if suffix != "" && !numSuffixes[suffix] {
-		l.errf(p, "sufijo numérico desconocido %q (usa i8…i128, isize, u8…u128, usize, f32, f64)", suffix)
+		l.errf(p, "unknown numeric suffix %q (use i8…i128, isize, u8…u128, usize, f32, f64)", suffix)
 		suffix = ""
 	}
 	l.toks = append(l.toks, Token{Kind: kind, Text: text, Suffix: suffix, Pos: p})
@@ -461,9 +461,9 @@ func (l *lexer) lexHexNumber(p Pos) {
 	digits := l.src[start+2 : end]
 	switch {
 	case strings.HasPrefix(digits, "_") || strings.HasSuffix(digits, "_") || strings.Contains(digits, "__"):
-		l.errf(p, "separador inválido en literal hexadecimal %q (usa _ entre dígitos)", l.src[start:l.off])
+		l.errf(p, "invalid separator in hexadecimal literal %q (use _ between digits)", l.src[start:l.off])
 	case digits == "" || suffix != "" && !numSuffixes[suffix]:
-		l.errf(p, "literal hexadecimal inválido %q", l.src[start:l.off])
+		l.errf(p, "invalid hexadecimal literal %q", l.src[start:l.off])
 	default:
 		l.toks = append(l.toks, Token{Kind: INT, Text: l.src[start:end], Suffix: suffix, Pos: p})
 		return
@@ -482,9 +482,9 @@ func (l *lexer) lexBinaryNumber(p Pos) {
 	digits := l.src[start+2 : end]
 	switch {
 	case strings.HasPrefix(digits, "_") || strings.HasSuffix(digits, "_") || strings.Contains(digits, "__"):
-		l.errf(p, "separador inválido en literal binario %q (usa _ entre dígitos)", l.src[start:l.off])
+		l.errf(p, "invalid separator in binary literal %q (use _ between digits)", l.src[start:l.off])
 	case digits == "" || strings.Trim(digits, "01_") != "" || suffix != "" && !numSuffixes[suffix]:
-		l.errf(p, "literal binario inválido %q", l.src[start:l.off])
+		l.errf(p, "invalid binary literal %q", l.src[start:l.off])
 	default:
 		l.toks = append(l.toks, Token{Kind: INT, Text: l.src[start:end], Suffix: suffix, Pos: p})
 		return
@@ -507,7 +507,7 @@ func (l *lexer) scanNumberSuffix() string {
 // escape decodes one escape at i. Width is measured in source bytes.
 func escape(src string, i int, runeLiteral bool) (string, int, string) {
 	if i+1 >= len(src) {
-		return "", 1, "escape sin terminar"
+		return "", 1, "unterminated escape"
 	}
 	c := src[i+1]
 	switch c {
@@ -526,7 +526,7 @@ func escape(src string, i int, runeLiteral bool) (string, int, string) {
 			return "'", 2, ""
 		}
 	case 'U':
-		return "", 2, "escape desconocido \\U; usa \\u con seis dígitos hexadecimales"
+		return "", 2, "unknown escape \\U; use \\u with six hexadecimal digits"
 	case 'x', 'u':
 		digits := 2
 		if c == 'u' {
@@ -535,7 +535,7 @@ func escape(src string, i int, runeLiteral bool) (string, int, string) {
 		end := i + 2 + digits
 		const hex = "0123456789abcdefABCDEF"
 		widthError := func(n int) (string, int, string) {
-			return "", n, fmt.Sprintf("\\%c necesita exactamente %d dígitos hexadecimales", c, digits)
+			return "", n, fmt.Sprintf("\\%c needs exactly %d hexadecimal digits", c, digits)
 		}
 		for j := i + 2; j < end; j++ {
 			if j >= len(src) || !strings.ContainsRune(hex, rune(src[j])) {
@@ -547,14 +547,14 @@ func escape(src string, i int, runeLiteral bool) (string, int, string) {
 		}
 		n, _ := strconv.ParseUint(src[i+2:end], 16, 32)
 		if c == 'x' && n > 0x7f {
-			return "", end - i, "\\x solo admite 00–7F: text siempre es UTF-8 válido"
+			return "", end - i, "\\x only accepts 00–7F: text is always valid UTF-8"
 		}
 		if c != 'x' && !utf8.ValidRune(rune(n)) {
-			return "", end - i, fmt.Sprintf("\\%c necesita un escalar Unicode válido (sin surrogates y hasta 10FFFF)", c)
+			return "", end - i, fmt.Sprintf("\\%c needs a valid Unicode scalar (no surrogates, at most 10FFFF)", c)
 		}
 		return string(rune(n)), end - i, ""
 	}
-	return "", 2, fmt.Sprintf("escape desconocido \\%c", c)
+	return "", 2, fmt.Sprintf("unknown escape \\%c", c)
 }
 
 func (l *lexer) lexRune(p Pos) {
@@ -582,10 +582,10 @@ func (l *lexer) lexRune(p Pos) {
 		}
 	}
 	if !closed {
-		l.errf(p, "literal rune sin cerrar")
+		l.errf(p, "unclosed rune literal")
 	}
 	if utf8.RuneCountInString(value.String()) != 1 {
-		l.errf(p, "un literal rune debe contener exactamente un escalar Unicode")
+		l.errf(p, "a rune literal must contain exactly one Unicode scalar")
 	}
 	l.emit(RUNE, value.String(), p)
 }
@@ -616,7 +616,7 @@ func (l *lexer) lexString(p Pos) {
 	var scan string
 	for {
 		if l.off >= len(l.src) || delimiter == '"' && l.src[l.off] == '\n' {
-			l.errf(p, "text sin cerrar")
+			l.errf(p, "unclosed text literal")
 			l.emitString(l.src[start:l.off], positions, spans, p, delimiter, indent)
 			return
 		}
@@ -637,7 +637,7 @@ func (l *lexer) lexString(p Pos) {
 			continue
 		}
 		if c == '{' && l.off+1 < len(l.src) && l.src[l.off+1] == '{' || c == '}' && l.off+1 < len(l.src) && l.src[l.off+1] == '}' {
-			l.errf(l.pos(), "usa \\{ y \\}")
+			l.errf(l.pos(), "use \\{ and \\}")
 			consume(2)
 			continue
 		}
@@ -652,7 +652,7 @@ func (l *lexer) lexString(p Pos) {
 			}
 			end := matchBrace(scan, l.off)
 			if end < 0 {
-				l.errf(l.pos(), "{ sin cerrar en el text (para una llave literal usa \\{)")
+				l.errf(l.pos(), "unclosed { in text (use \\{ for a literal brace)")
 				consume(1)
 				continue
 			}
@@ -661,7 +661,7 @@ func (l *lexer) lexString(p Pos) {
 			continue
 		}
 		if c == '}' {
-			l.errf(l.pos(), "} suelto en el text (para una llave literal usa \\})")
+			l.errf(l.pos(), "unmatched } in text (use \\} for a literal brace)")
 		}
 		consume(1)
 	}
@@ -735,7 +735,7 @@ func (l *lexer) dedentString(raw string, positions []Pos, first, indent int) (st
 		} else {
 			*l.errs = append(*l.errs, Error{
 				Pos: positions[off], Severity: Warning,
-				Msg: "la línea tiene menos sangría que la apertura; alinéala con la primera línea",
+				Msg: "line is indented less than the opening; align it with the first line",
 			})
 			off += n
 		}

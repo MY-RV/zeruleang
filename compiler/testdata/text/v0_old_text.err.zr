@@ -1,1 +1,1 @@
-main() { value: string = "old" } // ERROR: usa text: string ya no existe
+main() { value: string = "old" } // ERROR: use text; string no longer exists

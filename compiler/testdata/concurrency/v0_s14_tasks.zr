@@ -2,14 +2,14 @@ inspect(t: Async<i32>) {}
 value(): i32 { return 4 }
 main() {
  a := thread for n in [1, 2] if n > 1 => stdo.line(n)
- a.wait() // WARNING: se ignora un Result
+ a.wait() // WARNING: unused Result
  b := async for n in [1, 2] { if n > 1 { return n } }
  bValue, _bErr := b.wait()
  stdo.line(bValue)
- c := thread if true => 3 else => 4 // WARNING: esta condición siempre se cumple
+ c := thread if true => 3 else => 4 // WARNING: condition is always true
  cValue, _cErr := c.wait()
  stdo.line(cValue)
- partial := thread if false => 9 // WARNING: esta condición nunca se cumple
+ partial := thread if false => 9 // WARNING: condition is never true
  partialValue, _partialErr := partial.wait()
  stdo.line(partialValue)
  found := thread for n in [1, 2] if n > 1 => n
@@ -21,20 +21,20 @@ main() {
  cloned := async value()
  receipt := iref cloned
  other := clone receipt
- receipt.v.wait() // WARNING: se ignora un Result
- other.v.wait() // WARNING: se ignora un Result
- inspect(async value()) // WARNING: tarea huérfana
- old := async value() // WARNING: tarea huérfana
+ receipt.v.wait() // WARNING: unused Result
+ other.v.wait() // WARNING: unused Result
+ inspect(async value()) // WARNING: orphaned task with no error handling
+ old := async value() // WARNING: orphaned task with no error handling
  old = async value()
- old.wait() // WARNING: se ignora un Result
+ old.wait() // WARNING: unused Result
  original := async value()
- alias := original // WARNING: solo renombra original
- alias.wait() // WARNING: se ignora un Result
- ignored := async value() // WARNING: tarea huérfana
+ alias := original // WARNING: alias just renames original
+ alias.wait() // WARNING: unused Result
+ ignored := async value() // WARNING: orphaned task with no error handling
  inspect(ignored)
  child := async value()
- parent := async { child.wait() } // WARNING: se ignora un Result
- parent.wait() // WARNING: se ignora un Result
+ parent := async { child.wait() } // WARNING: unused Result
+ parent.wait() // WARNING: unused Result
  handled := async value() rescue { return 0 }
  inspect(handled)
 }

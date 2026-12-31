@@ -1,10 +1,10 @@
 import { Job } from "./jobs"
 main() {
   j := Job:new()
-  stdo.line(j.secret) // ERROR: prv
-  stdo.line(j.local) // ERROR: loc
-  stdo.line(j.hidden()) // ERROR: prv
-  stdo.line(j.fileOnly()) // ERROR: loc
-  Job:privateNew() // ERROR: prv
-  j.secret = 2 // ERROR: prv
+  stdo.line(j.secret) // ERROR: field secret is prv
+  stdo.line(j.local) // ERROR: field local is loc
+  stdo.line(j.hidden()) // ERROR: method hidden is prv
+  stdo.line(j.fileOnly()) // ERROR: method fileOnly is loc
+  Job:privateNew() // ERROR: method privateNew is prv
+  j.secret = 2 // ERROR: field secret is prv
 }

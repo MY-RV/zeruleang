@@ -1,10 +1,10 @@
 main() {
-  missing: i32 = if true { return 1 } // ERROR: falta return // WARNING: esta condición siempre se cumple
-  mismatch := if true => 1 else => "x" // ERROR: esperaba text // WARNING: esta condición siempre se cumple
-  if#stop true { return#unknown } // ERROR: no hay un scope // WARNING: esta condición siempre se cumple
-  broken, err := checked: i32 { stdo.line("sin retorno") } // ERROR: falta return
-  defer#missing { stdo.line("no") } // ERROR: no hay un scope
-  match#value true { true => { continue#value }; false => stdo.line("x") } // ERROR: no hay un for
-  x: i32 = match#pick true { true => { break#pick }; false => 1 } // ERROR: falta return
-  raise 4 // ERROR: raise necesita
+  missing: i32 = if true { return 1 } // ERROR: missing return: if has a path without return (missing branch or else) // WARNING: condition is always true
+  mismatch := if true => 1 else => "x" // ERROR: expected text, got i32 // WARNING: condition is always true
+  if#stop true { return#unknown } // ERROR: no enclosing scope with label #unknown // WARNING: condition is always true
+  broken, err := checked: i32 { stdo.line("sin retorno") } // ERROR: missing return: checked can finish without a value
+  defer#missing { stdo.line("no") } // ERROR: no enclosing scope with label #missing
+  match#value true { true => { continue#value }; false => stdo.line("x") } // ERROR: no enclosing for loop with label #value
+  x: i32 = match#pick true { true => { break#pick }; false => 1 } // ERROR: missing return: match has a branch, rescue, or case without a value
+  raise 4 // ERROR: raise needs text or Error
 }

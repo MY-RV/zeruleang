@@ -1,1 +1,1 @@
-main() { checked => 1 } // ERROR: checked no lleva =>
+main() { checked => 1 } // ERROR: checked does not take =>; write checked f(…) or checked { … }

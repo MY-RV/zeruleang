@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 const (
-	negativeIntegerRoot = "raíz cuadrada de un entero negativo"
-	reversedClampBounds = "clamp(): el mínimo es mayor que el máximo"
+	negativeIntegerRoot = "square root of a negative integer"
+	reversedClampBounds = "clamp(): minimum is greater than maximum"
 )
 
 func mathLibrary(m *ir.Module) bool {

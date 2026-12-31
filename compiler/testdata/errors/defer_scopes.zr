@@ -4,15 +4,15 @@ add(xs: &i32[]) { defer { xs.push(2) } }
 pair(): text, i32 { return "hola", 3 }
 main() {
   content, n := pair()
-  defer { stdo.line("tupla {content} {n}") } // WARNING: bloque innecesario: escribe defer f(…)
+  defer { stdo.line("tupla {content} {n}") } // WARNING: unnecessary block; write defer f(…)
   group := ({ word: "grupo" })
-  defer { stdo.line(group.word) } // WARNING: bloque innecesario: escribe defer f(…)
+  defer { stdo.line(group.word) } // WARNING: unnecessary block; write defer f(…)
   _text := "primero"
-  defer { stdo.line(_text) } // WARNING: bloque innecesario: escribe defer f(…)
+  defer { stdo.line(_text) } // WARNING: unnecessary block; write defer f(…)
   _text := "segundo"
-  defer { stdo.line(_text) } // WARNING: bloque innecesario: escribe defer f(…)
+  defer { stdo.line(_text) } // WARNING: unnecessary block; write defer f(…)
   source := "vivo"
-  { defer { original := clone source; taken := original; stdo.line(taken) } } // WARNING: solo renombra original
+  { defer { original := clone source; taken := original; stdo.line(taken) } } // WARNING: taken just renames original
   stdo.line(source)
   xs := [1]
   add(xs)
@@ -24,11 +24,11 @@ main() {
   for#words word in ["a", "b"] { saved := clone word; defer#words { stdo.line(saved) } }
   for#direct i in 0..2 { temp := "local {i}"; defer#direct { stdo.line(temp) } }
   #named { local := "etiqueta"; defer#named { stdo.line(local) }; return#named }
-  if#branch true { localIf := "if"; defer#branch { stdo.line(localIf) }; return#branch } // WARNING: esta condición siempre se cumple
+  if#branch true { localIf := "if"; defer#branch { stdo.line(localIf) }; return#branch } // WARNING: condition is always true
   match#selection 1 {
     1 => { localSwitch := "switch"; defer#selection { stdo.line(localSwitch) }; break#selection }
     else => stdo.line("no")
   }
-  { defer { defer { stdo.line("interno") }; stdo.line("externo") } } // WARNING: bloque innecesario: escribe defer f(…)
+  { defer { defer { stdo.line("interno") }; stdo.line("externo") } } // WARNING: unnecessary block; write defer f(…)
   for#static i in 0..1 { break#static }
 }

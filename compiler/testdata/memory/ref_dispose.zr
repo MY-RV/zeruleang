@@ -7,7 +7,7 @@ Lease.[dispose]() {
 }
 
 deliver(r: *Ref<Lease>) {
-  lock(r.read:{v}) { stdo.line("entrega {v.name}") } // WARNING: se ignora un Result
+  lock(r.read:{v}) { stdo.line("entrega {v.name}") } // WARNING: unused Result
 }
 
 main() {
@@ -16,7 +16,7 @@ main() {
     another := clone original
     deliver(original)
     stdo.line("queda una manija")
-    lock(another.read:{v}) { stdo.line(v.name) } // WARNING: se ignora un Result
+    lock(another.read:{v}) { stdo.line(v.name) } // WARNING: unused Result
   }
   stdo.line("caja liberada")
   {

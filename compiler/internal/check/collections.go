@@ -3,8 +3,8 @@ package check
 import (
 	"fmt"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // La igualdad de una clave debe mirar las mismas partes que el hash.
@@ -20,14 +20,14 @@ func (c *checker) collectionIssue(t ir.Type, key bool, p syntax.Pos) string {
 		issue := func(reason string) string {
 			if path != "" {
 				if reason == "" {
-					return fmt.Sprintf("%s es %s", path, t)
+					return fmt.Sprintf("%s is %s", path, t)
 				}
-				return fmt.Sprintf("%s es %s; %s", path, t, reason)
+				return fmt.Sprintf("%s is %s; %s", path, t, reason)
 			}
 			if reason != "" {
 				return reason
 			}
-			return fmt.Sprintf("%s no admite esta operación", t)
+			return fmt.Sprintf("%s does not support this operation", t)
 		}
 		if ir.IsInt(t) || t == ir.Bool || t == ir.Rune || t.Kind() == ir.KString {
 			return ""
@@ -36,7 +36,7 @@ func (c *checker) collectionIssue(t ir.Type, key bool, p syntax.Pos) string {
 			if !key {
 				return ""
 			}
-			return issue("NaN impide una igualdad estable")
+			return issue("NaN prevents stable equality")
 		}
 		if !key && (ir.IsTime(t) || ir.IsHandleType(t)) {
 			return ""
@@ -45,7 +45,7 @@ func (c *checker) collectionIssue(t ir.Type, key bool, p syntax.Pos) string {
 			if path == "" {
 				return name
 			}
-			return name + " de " + path
+			return name + " of " + path
 		}
 		switch v := t.(type) {
 		case *ir.Union:
@@ -59,7 +59,7 @@ func (c *checker) collectionIssue(t ir.Type, key bool, p syntax.Pos) string {
 				if m.Literal != nil {
 					continue
 				}
-				if why := visit(m.Type, part("el caso "+m.Type.String())); why != "" {
+				if why := visit(m.Type, part("the case "+m.Type.String())); why != "" {
 					return why
 				}
 			}
@@ -69,19 +69,19 @@ func (c *checker) collectionIssue(t ir.Type, key bool, p syntax.Pos) string {
 				return ""
 			}
 			if !key {
-				return issue("falta la condición Equatable")
+				return issue("missing the Equatable constraint")
 			}
-			return issue("falta la condición Hashable")
+			return issue("missing the Hashable constraint")
 		case *ir.Optional:
-			return visit(v.Elem, part("el valor opcional"))
+			return visit(v.Elem, part("the optional value"))
 		case *ir.Array:
-			return visit(v.Elem, part("el elemento del arreglo"))
+			return visit(v.Elem, part("the array element"))
 		case *ir.Tuple:
 			if len(v.Elems) > 12 {
-				return issue("se comparan tuplas de hasta 12 partes; usa un struct")
+				return issue("tuples of up to 12 parts can be compared; use a struct")
 			}
 			for i, item := range v.Elems {
-				if why := visit(item, part(fmt.Sprintf("el elemento %d", i))); why != "" {
+				if why := visit(item, part(fmt.Sprintf("element %d", i))); why != "" {
 					return why
 				}
 			}
@@ -89,10 +89,10 @@ func (c *checker) collectionIssue(t ir.Type, key bool, p syntax.Pos) string {
 		case *ir.Struct, *ir.Enum:
 			if f := c.method(t, "[==]", false); f != nil {
 				if key {
-					return issue("define [==] y el hash podría no coincidir con su igualdad")
+					return issue("it defines [==], and the hash might not match its equality")
 				}
 				c.safeProtocol(f, "Equatable", p)
-				c.memberVisible(f.Vis, t, p, "protocolo [==]")
+				c.memberVisible(f.Vis, t, p, "protocol [==]")
 				c.protocolArgument(t, "Equatable", false, p)
 				return ""
 			}
@@ -104,13 +104,13 @@ func (c *checker) collectionIssue(t ir.Type, key bool, p syntax.Pos) string {
 				if s.Base == ir.HashSet {
 					return ""
 				}
-				return visit(s.Args[1], part("el valor"))
+				return visit(s.Args[1], part("the value"))
 			}
 			if ir.IsCollection(t) || ir.IsCollectionView(t) || ir.IsHandleType(t) || ir.IsAtomic(t) || t == ir.CancelToken || ir.IsSystemMem(t) || ir.IsArenaMem(t) || s.RustPath != "" || s.COpaque {
 				break
 			}
 			for _, field := range s.Fields {
-				sub := "su campo " + field.Name
+				sub := "its field " + field.Name
 				if path != "" {
 					sub = path + "." + field.Name
 				}

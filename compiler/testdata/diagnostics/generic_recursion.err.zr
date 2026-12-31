@@ -1,2 +1,2 @@
-struct Node<T> { value: T; children: Node<T[]>[] } // ERROR: la recursión de Node puede hacer que sus argumentos crezcan sin límite; conserva los argumentos al cerrar el ciclo
+struct Node<T> { value: T; children: Node<T[]>[] } // ERROR: recursion in Node can make its arguments grow without bound; keep the arguments the same when closing the cycle
 main() {}

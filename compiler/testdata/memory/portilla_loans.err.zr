@@ -10,15 +10,15 @@ primero(xs: i32[]): i32[] => xs[..1]
 
 main() {
   r := Ref:new(Datos { a: Parte { n: 8 }, b: Parte { n: 1 }, xs: [4] })
-  lock(r.write:{v}) { // WARNING: se ignora un Result
-    tomar(v) // ERROR: no se puede mover el valor prestado por lock
-    tomarParte(r.write.v.a) // ERROR: no se puede mover el valor prestado por lock
+  lock(r.write:{v}) { // WARNING: unused Result
+    tomar(v) // ERROR: cannot move the value borrowed through lock
+    tomarParte(r.write.v.a) // ERROR: cannot move the value borrowed through lock
     f := tomarParte
-    f(v.b) // ERROR: no se puede mover el valor prestado por lock
-    mover(v.a, r.write.v.a) // ERROR: préstamo
+    f(v.b) // ERROR: cannot move the value borrowed through lock
+    mover(v.a, r.write.v.a) // ERROR: v is used with incompatible borrows in the same expression (active borrow)
     vista := primero(v.xs)
-    r.write.v.xs.push(2) // ERROR: vista prestada activa
+    r.write.v.xs.push(2) // ERROR: v has an active borrowed view
     stdo.line(vista[0])
-    r = Ref:new(Datos { a: Parte { n: 1 }, b: Parte { n: 2 }, xs: [3] }) // ERROR: préstamo activo
+    r = Ref:new(Datos { a: Parte { n: 1 }, b: Parte { n: 2 }, xs: [3] }) // ERROR: r is used with incompatible borrows in the same expression (active borrow)
   }
 }

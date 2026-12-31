@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"maps"
 
-	"github.com/my-rv/zeruleang/internal/adapter"
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/adapter"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // Estado de un recorrido. Solo el plan se conserva para emitir.

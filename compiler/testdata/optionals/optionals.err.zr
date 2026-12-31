@@ -1,17 +1,17 @@
 needs(n: i32) { }
-wrongReturn(): i32 { return nil } // ERROR: nil necesita un tipo opcional
+wrongReturn(): i32 { return nil } // ERROR: nil needs an optional type
 main() {
-  loose := nil                  // ERROR: nil necesita un tipo opcional
-  stdo.line(nil)                // ERROR: nil necesita un tipo opcional
-  scalar: i32 = nil             // ERROR: nil necesita un tipo opcional
-  needs(nil)                    // ERROR: nil necesita un tipo opcional
-  stdo.line(nil == nil)         // ERROR: nil necesita un tipo opcional
-  if 1 { }                      // WARNING: esta condición siempre se cumple
-  if true && 1 { }              // WARNING: esta condición siempre se cumple
-  error(1)                      // ERROR: esperaba text
-  error()                       // ERROR: error() recibe un mensaje text
-  error("a", "b")             // ERROR: error() recibe un mensaje text
-  stdo.line(error("a") == error("b")) // ERROR: Error solo se compara con nil
-  stdo.line(error("a") + error("b")) // ERROR: no aplica a Error
-  stdo.line(error("a") == nil) // ERROR: nil solo se compara con T?
+  loose := nil                  // ERROR: nil needs an optional type
+  stdo.line(nil)                // ERROR: nil needs an optional type
+  scalar: i32 = nil             // ERROR: nil needs an optional type
+  needs(nil)                    // ERROR: nil needs an optional type
+  stdo.line(nil == nil)         // ERROR: nil needs an optional type
+  if 1 { }                      // WARNING: condition is always true
+  if true && 1 { }              // WARNING: condition is always true
+  error(1)                      // ERROR: expected text, got i32
+  error()                       // ERROR: error() takes a text message
+  error("a", "b")             // ERROR: error() takes a text message
+  stdo.line(error("a") == error("b")) // ERROR: Error can only be compared with nil
+  stdo.line(error("a") + error("b")) // ERROR: + does not apply to Error
+  stdo.line(error("a") == nil) // ERROR: nil can only be compared with T?
 }

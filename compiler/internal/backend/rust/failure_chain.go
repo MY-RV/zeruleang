@@ -27,7 +27,7 @@ func (e *emitter) chainedErrorSupport() {
 	e.line("fn %s(&self) -> &dyn %s { self }", e.errorViews[0], name)
 	e.line("fn %s(&mut self) -> &mut dyn %s { self }", e.errorViews[1], name)
 	e.line("%s", e.errorMessageImpl(false))
-	e.line("fn __zr_report(&self) -> String { format!(\"{}\\nfallo anterior: {}\", self.0.as_ref().__zr_report(), self.1.as_ref().__zr_report()) }")
+	e.line("fn __zr_report(&self) -> String { format!(\"{}\\nprevious failure: {}\", self.0.as_ref().__zr_report(), self.1.as_ref().__zr_report()) }")
 	e.ind--
 	e.line("}")
 }

@@ -1,6 +1,6 @@
 package rust
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 // this, sus alias y las llamadas exclusivas ya son &mut. Para un campo
 // o elemento hay que prestar el lugar, sin copiar el valor que contiene.

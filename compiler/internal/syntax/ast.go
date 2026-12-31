@@ -1,6 +1,6 @@
 package syntax
 
-import "github.com/my-rv/zeruleang/internal/adapter"
+import "github.com/my-rv/zeruleang/compiler/internal/adapter"
 
 type Attr struct {
 	Pos   Pos

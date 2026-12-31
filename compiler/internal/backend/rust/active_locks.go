@@ -1,7 +1,7 @@
 package rust
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func (e *emitter) activeOptions(opts ir.LockOptions) string {

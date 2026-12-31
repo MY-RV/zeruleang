@@ -1,1 +1,1 @@
-helper() {} // ERROR: falta main(): el programa arranca ahí
+helper() {} // ERROR: missing main(): it is the program entry point

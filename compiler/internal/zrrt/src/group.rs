@@ -52,7 +52,7 @@ thread_local! {
     static TOKENS: RefCell<BTreeMap<u64, Record>> = RefCell::default();
 }
 
-const STALE: &str = "token de lock vencido o de otra tarea";
+const STALE: &str = "lock token expired or from another task";
 
 impl LockToken {
     fn with_chain<R>(&self, f: impl FnOnce(&[&Record]) -> R) -> Result<R, &'static str> {
@@ -74,7 +74,7 @@ impl LockToken {
     }
 }
 
-const BUSY: &str = "candado ocupado";
+const BUSY: &str = "lock is busy";
 
 #[derive(Clone)]
 enum Word<'a> {
@@ -111,7 +111,7 @@ impl Target<'_> {
         match &self.word {
             Word::Shared(word, _) => word,
             Word::Bare(entry) => entry.word(),
-            Word::Frozen => unreachable!("un destino congelado no entra en la ronda"),
+            Word::Frozen => unreachable!("a frozen target does not take part in the round"),
         }
     }
 
@@ -131,7 +131,7 @@ impl Target<'_> {
             _ => return Err(STALE),
         }
         if p.mode == Mode::Read && self.mode == Mode::Write {
-            return Err("no se puede subir un permiso de lectura a escritura");
+            return Err("a read permit cannot be upgraded to a write permit");
         }
         let acquired = p.acquired.upgrade().ok_or(STALE)?;
         Ok(Some(WordPermit {
@@ -243,7 +243,7 @@ impl GroupPermit<'_> {
     }
 
     pub fn __zr_token(&self) -> &LockToken {
-        assert!(task::is_current(&self.task), "permiso de otra tarea");
+        assert!(task::is_current(&self.task), "permit from another task");
         self.token.get_or_init(|| {
             let token = LockToken(super::next_id());
             let words = self.targets.iter().zip(&self.held).map(|(t, p)| {
@@ -269,7 +269,7 @@ impl GroupPermit<'_> {
         let index = self.held.binary_search_by_key(
             &(word as *const LockWord as usize),
             |p| p.word as *const LockWord as usize,
-        ).expect("permiso de otra caja");
+        ).expect("permit from another box");
         &self.held[index]
     }
 }
@@ -339,7 +339,7 @@ impl<'a> Group<'a> {
 
     fn round(&self, waited: Option<usize>, conditional: bool) -> Result<Round<'_>, &'static str> {
         if self.conflict {
-            return Err("deadlock consigo misma");
+            return Err("task would deadlock with itself");
         }
         // No mantener prestado el registro al soltar un prefijo fallido:
         // los despertadores pueden volver a entrar en el runtime.
@@ -380,7 +380,7 @@ impl<'a> Group<'a> {
         Ok(match blocked {
             Some(index) => Round::Wait(index),
             None if self.options.poisoned_error && held.iter().any(|p| p.word.poisoned()) => {
-                return Err("candado envenenado");
+                return Err("poisoned lock");
             }
             None => Round::Ready(attempt.accept()),
         })
@@ -474,7 +474,7 @@ mod tests {
         let strict = Group::new(keys.__zr_targets()).__zr_options(LockOptions {
             poisoned_error: true, ..Default::default()
         });
-        assert_eq!(strict.__zr_lock().err(), Some("candado envenenado"));
+        assert_eq!(strict.__zr_lock().err(), Some("poisoned lock"));
         assert!(g.__zr_lock().is_ok());
         assert!(keys.__zr_any_poisoned());
         keys.__zr_clear_poison();
@@ -501,7 +501,7 @@ mod tests {
         let strict = child.__zr_options(LockOptions {
             poisoned_error: true, ..immediate(Some(parent.__zr_token()))
         });
-        assert_eq!(strict.__zr_lock().err(), Some("candado envenenado"));
+        assert_eq!(strict.__zr_lock().err(), Some("poisoned lock"));
         assert!(x.__zr_read().__zr_lock().is_err());
         assert_eq!(y.boxed().word.version(), 1);
         assert_eq!(x.boxed().word.version(), 0);
@@ -580,7 +580,7 @@ mod tests {
         let std::task::Poll::Ready(Ok(busy)) = other.as_mut().poll(&mut cx) else {
             panic!("se esperaba la toma de b");
         };
-        assert_eq!(child.__zr_lock().err(), Some("candado ocupado"));
+        assert_eq!(child.__zr_lock().err(), Some("lock is busy"));
         assert!(a.__zr_write().__zr_lock().is_ok());
         assert!(x.__zr_read().__zr_lock().is_err());
         drop(busy);
@@ -618,7 +618,7 @@ mod tests {
         let grandchild = Group::new(vec![y.__zr_write().__zr_target(), a.__zr_write().__zr_target()])
             .__zr_options(immediate(Some(&child_token)));
         assert!(grandchild.__zr_lock().is_ok());
-        assert_eq!(xab.__zr_lock().err(), Some("deadlock consigo misma"));
+        assert_eq!(xab.__zr_lock().err(), Some("task would deadlock with itself"));
         drop(child);
         assert_eq!(grandchild.__zr_lock().err(), Some(STALE));
 

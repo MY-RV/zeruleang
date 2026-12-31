@@ -4,128 +4,128 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
-// Short Spanish reference excerpts paraphrased from language/v0.md, sections
+// Short reference excerpts paraphrased from docs/language/definition.md, sections
 // 2-17. Kept in Go so the installed binary needs no checkout or network access.
 var builtinDocs = map[string]string{
-	"countOnes":     "Cuenta los bits en uno del entero.",
-	"countZeros":    "Cuenta los bits en cero del entero.",
-	"leadingZeros":  "Cuenta los ceros consecutivos desde el bit más significativo. Para cero devuelve el ancho del tipo.",
-	"trailingZeros": "Cuenta los ceros consecutivos desde el bit menos significativo. Para cero devuelve el ancho del tipo.",
-	"rotateLeft":    "Rota los bits hacia la izquierda. Los bits que salen vuelven a entrar por la derecha.",
-	"rotateRight":   "Rota los bits hacia la derecha. Los bits que salen vuelven a entrar por la izquierda.",
+	"countOnes":     "Counts the one bits in the integer.",
+	"countZeros":    "Counts the zero bits in the integer.",
+	"leadingZeros":  "Counts consecutive zeros from the most significant bit. For zero, returns the width of the type.",
+	"trailingZeros": "Counts consecutive zeros from the least significant bit. For zero, returns the width of the type.",
+	"rotateLeft":    "Rotates the bits left. Bits that fall off come back in on the right.",
+	"rotateRight":   "Rotates the bits right. Bits that fall off come back in on the left.",
 
-	"UTF":        "Interface de utf8, utf16 y utf32; constraint <T: UTF> para texto siempre válido.",
-	"Text":       "Conversiones infalibles entre codificaciones y reparación de datos crudos con Text:repair(datos).",
-	"repair":     "Lee byte[] o u16[] prestado, también como vista. Reemplaza los tramos inválidos por U+FFFD y devuelve el texto junto con Error?, que indica cuántos tramos se reemplazaron y dónde empieza el primero.",
-	"toUtf8":     "Convierte cualquier UTF a utf8 sin fallar.",
-	"toText":     "Alias de Text:toUtf8: convierte cualquier UTF a text sin fallar.",
-	"toUtf16":    "Convierte cualquier UTF a utf16 sin fallar.",
-	"toUtf32":    "Convierte cualquier UTF a utf32 sin fallar.",
-	"trim":       "Vista sin espacios Unicode en ambos extremos. En datos crudos conserva los tramos inválidos.",
-	"trimStart":  "Vista del texto sin espacios Unicode al inicio.",
-	"trimEnd":    "Vista del texto sin espacios Unicode al final.",
-	"split":      "Devuelve un array de piezas propias. En datos crudos busca el separador por unidades y conserva los tramos inválidos de las piezas.",
-	"replace":    "Copia con todas las coincidencias reemplazadas. En datos crudos busca por unidades.",
-	"toUpper":    "Copia en mayúsculas Unicode, con la codificación del receptor.",
-	"toLower":    "Copia en minúsculas Unicode, con la codificación del receptor.",
-	"startsWith": "Comprueba si el receptor empieza con el argumento. En datos crudos compara unidades.",
-	"endsWith":   "Comprueba si el receptor termina con el argumento. En datos crudos compara unidades.",
-	"isEmpty":    "Indica si el texto está vacío.",
-	"bytes":      "Vista de los bytes del texto en el orden de la máquina, sin copiar.",
-	"runes":      "Vista de las runas del texto, sin copiar. Se puede recorrer e indexar.",
-	"toFixed":    "Escribe el decimal con esa cantidad de decimales, redondeado.\n\n```zr\ns := precio.toFixed(2)\n```",
-	"toBytes":    "Copia modificable byte[] de los bytes en el orden de la máquina.",
-	"toRunes":    "Copia modificable rune[] con los escalares Unicode de cualquier UTF.",
+	"UTF":        "Interface implemented by utf8, utf16, and utf32. Use the constraint <T: UTF> for text that is always valid.",
+	"Text":       "Infallible conversions between encodings and repair of raw data with Text:repair(data).",
+	"repair":     "Reads a borrowed byte[] or u16[], including a view. Replaces invalid spans with U+FFFD and returns the text with Error?, which reports how many spans were replaced and where the first one starts.",
+	"toUtf8":     "Converts any UTF to utf8 without failure.",
+	"toText":     "Alias for Text:toUtf8. Converts any UTF to text without failure.",
+	"toUtf16":    "Converts any UTF to utf16 without failure.",
+	"toUtf32":    "Converts any UTF to utf32 without failure.",
+	"trim":       "View with Unicode whitespace trimmed from both ends. Preserves invalid spans in raw data.",
+	"trimStart":  "View of text with leading Unicode whitespace trimmed.",
+	"trimEnd":    "View of text with trailing Unicode whitespace trimmed.",
+	"split":      "Returns an array of owned pieces. In raw data, searches for the separator by code unit and preserves invalid spans in each piece.",
+	"replace":    "Returns a copy with all matches replaced. Searches raw data by code unit.",
+	"toUpper":    "Returns a Unicode uppercase copy in the receiver's encoding.",
+	"toLower":    "Returns a Unicode lowercase copy in the receiver's encoding.",
+	"startsWith": "Checks whether the receiver starts with the argument. Compares raw data by code unit.",
+	"endsWith":   "Checks whether the receiver ends with the argument. Compares raw data by code unit.",
+	"isEmpty":    "Reports whether the text is empty.",
+	"bytes":      "View of the bytes of the text in machine order, without copying.",
+	"runes":      "View of the runes of the text, without copying. It can be iterated and indexed.",
+	"toFixed":    "Writes the number with that many decimals, rounded.\n\n```zr\ns := price.toFixed(2)\n```",
+	"toBytes":    "Mutable byte[] copy of the bytes in native byte order.",
+	"toRunes":    "Mutable rune[] copy of the Unicode scalar values of any UTF.",
 
-	"stdo":      "Salida estándar; `line` agrega un salto y `write` escribe sin salto.\n\n```zr\nstdo.line(\"hola\")\n```",
-	"stde":      "Salida de errores estándar.\n\n```zr\nstde.line(\"falló\")\n```",
-	"stdi":      "Entrada estándar; `line(): text?` lee sin el salto de línea y devuelve `nil` al llegar al final. Los fallos de I/O son limitaciones capturables.\n\n```zr\nname := stdi.line()\n```",
-	"stdp":      "El proceso: `args(): text[]` da los argumentos sin el nombre del programa, `env(nombre): text?` lee una variable de entorno y `exit(n)` termina ahí, sin correr los defer. Lo normal es salir con el return de main.\n\n```zr\npuerto := stdp.env(\"PUERTO\") ?? \"3000\"\n```",
-	"len":       "Cantidad de piezas del array o texto (`usize`); en UTF-8 cuenta bytes.\n\n```zr\nn := xs.len()\n```",
-	"cap":       "Capacidad reservada del array o texto.\n\n```zr\nn := xs.cap()\n```",
-	"push":      "Añade al final y modifica el valor; acepta varios elementos o textos y spread.\n\n```zr\nxs.push(a, b)\n```",
-	"pop":       "Quita y devuelve el último elemento o la última runa. Si está vacío, falla y se puede atender con rescue.\n\n```zr\nx := xs.pop()\n```",
-	"reserve":   "Reserva capacidad para más elementos.\n\n```zr\nxs.reserve(10)\n```",
-	"clear":     "Vacía el array o texto y conserva su capacidad.\n\n```zr\nxs.clear()\n```",
-	"pushStart": "Extensión de librería: añade elementos al inicio del array; admite spread y requiere dueño o préstamo exclusivo.",
-	"pushAt":    "Extensión de librería: inserta elementos en un índice usize; admite spread y detiene el bloque fuera de rango.",
-	"popStart":  "Quita y devuelve el primer elemento del array. Si está vacío, falla y se puede atender con rescue.",
-	"popAt":     "Quita y devuelve el elemento del array en el índice usize. Si el índice no existe, falla y se puede atender con rescue.",
+	"stdo":      "Standard output. `line` appends a newline. `write` writes without one.\n\n```zr\nstdo.line(\"hello\")\n```",
+	"stde":      "Standard error.\n\n```zr\nstde.line(\"failed\")\n```",
+	"stdi":      "Standard input. `line(): text?` reads a line without its newline and returns `nil` at end of input. I/O failures are catchable limitations.\n\n```zr\nname := stdi.line()\n```",
+	"stdp":      "The process: `args(): text[]` gives the arguments without the program name, `env(name): text?` reads an environment variable, and `exit(n)` ends right there, without running the defers. The usual way out is the return of main.\n\n```zr\nport := stdp.env(\"PORT\") ?? \"3000\"\n```",
+	"len":       "Number of elements or text code units (`usize`). For UTF-8, counts bytes.\n\n```zr\nn := xs.len()\n```",
+	"cap":       "Reserved capacity of the array or text.\n\n```zr\nn := xs.cap()\n```",
+	"push":      "Appends in place. Accepts multiple elements or text values and spread arguments.\n\n```zr\nxs.push(a, b)\n```",
+	"pop":       "Removes and returns the last element or rune. If empty, fails and can be handled with rescue.\n\n```zr\nx := xs.pop()\n```",
+	"reserve":   "Reserves capacity for more elements.\n\n```zr\nxs.reserve(10)\n```",
+	"clear":     "Empties the array or text and keeps its capacity.\n\n```zr\nxs.clear()\n```",
+	"pushStart": "Library extension that prepends elements to the array. Supports spread and requires ownership or an exclusive borrow.",
+	"pushAt":    "Library extension that inserts elements at a usize index. Supports spread and fails if the index is out of bounds.",
+	"popStart":  "Removes and returns the first element of the array. If empty, fails and can be handled with rescue.",
+	"popAt":     "Removes and returns the array element at the usize index. If the index is out of bounds, fails and can be handled with rescue.",
 
-	"tryPop":      "Quita el último elemento o la última runa y devuelve un Result. Si está vacío, devuelve un error.",
-	"tryPopStart": "Quita el primer elemento del arreglo y devuelve un Result. Si está vacío, devuelve un error.",
+	"tryPop":      "Removes the last element or rune and returns a Result. Returns an error if empty.",
+	"tryPopStart": "Removes the first element of the array and returns a Result. Returns an error if empty.",
 
-	"get":       "Extensión de Iterable<T>: presta el elemento de esa posición, o da un error si no existe.\n\n```zr\nx, e := xs.get(0)\n```",
-	"contains":  "En Iterable<T> busca un elemento usando ==.",
-	"map":       "Extensión de Iterable<T>: transforma sus elementos y devuelve un array independiente.",
-	"indexOf":   "Extensión de Iterable<T>: devuelve la posición del primer elemento igual, o nil si no está.",
-	"sort":      "Ordena el mismo arreglo sin copiarlo. Acepta una comparación.\n\n```zr\nxs.sort((a, b) => a.edad < b.edad)\n```",
-	"toSorted":  "Extensión de Iterable<T>: devuelve un arreglo nuevo y ordenado, con elementos clonados. Acepta una comparación.",
-	"swap":      "Intercambia dos posiciones del arreglo sin clonar los elementos.\n\n```zr\nxs.swap(0, 1)\n```",
-	"fill":      "Llena todas las posiciones de un arreglo con el valor.\n\n```zr\nArray:fill(xs, 0)\n```",
-	"join":      "Une las partes con un separador.\n\n```zr\nText:join(partes, \", \")\n```",
-	"filter":    "Extensión de Iterable<T>: devuelve un array con los elementos que cumplen el predicado.",
-	"text":      "Alias de `utf8`: texto UTF-8 siempre válido. Las llaves interpolan expresiones.\n\n```zr\ns: text = \"hola {name}\"\n```",
-	"utf8":      "Texto UTF-8 válido; sus piezas son bytes.\n\n```zr\ns: utf8 = \"hola\"\n```",
-	"utf16":     "Texto UTF-16 válido; sus piezas son `u16`.\n\n```zr\ns := Text:toUtf16(\"hola\")\n```",
-	"utf32":     "Texto UTF-32 válido; sus piezas son runas.\n\n```zr\ns := Text:toUtf32(\"hola\")\n```",
-	"byte":      "Alias de `u8`: entero sin signo de 8 bits, sin conversión entre ambos.\n\n```zr\nb: byte = 65\n```",
-	"rune":      "Un carácter Unicode válido de 4 bytes.\n\n```zr\nc: rune = 'ñ'\n```",
-	"async":     "Lanza una tarea ligera que puede cambiar de hilo al esperar. Devuelve `Async<T>`.\n\n```zr\nt := async getUser(id)\n```",
-	"fiber":     "Lanza una tarea ligera que permanece en el hilo que la lanzó. Admite valores `#[sglthrd]` y devuelve `Async<T>`.\n\n```zr\nt := fiber getUser(id)\n```",
-	"sglthrd":   "Marca un struct que no puede salir de su hilo. Usa `fiber` para conservarlo durante una espera.",
-	"thread":    "Ejecuta un bloque en un hilo real para CPU o llamadas que bloquean.\n\n```zr\nt := thread crunch(data)\n```",
-	"defer":     "Ejecuta al salir del bloque; `defer#` se asocia a la función.\n\n```zr\ndefer conn.close()\n```",
-	"lock":      "Toma el permiso de una portilla para leer o escribir dentro del bloque.\n\n```zr\nlock r.write { r.write.v.inc() }\n```",
-	"checked":   "Captura limitaciones de máquina escritas en su bloque como `T?, Error?`. Es léxico.\n\n```zr\nvalue, err := checked { return 1 / 0 }\n```",
-	"unsafe":    "Marca funciones y delimita los bloques desde los que se pueden llamar. El nivel por defecto es `structured`. La opción `{ level: \"unstructured\" }` selecciona el otro nivel.\n\n```zr\nunsafe f() {}\nmain() { unsafe { f() } }\n```",
-	"rescue":    "Maneja limitaciones y `raise` del bloque anterior. Recibe un `Error`.\n\n```zr\n{ work() } rescue(e) { stde.line(e.errmsg()) }\n```",
-	"raise":     "Lanza un fallo a partir de `text` o `Error`. Un `rescue` exterior puede atenderlo.\n\n```zr\nraise \"sin config\"\n```",
-	"ref":       "Mueve un valor a una caja. Sobre un Ref, da otra manija de la misma caja. Para escribir el tipo importa Ref de `zr:sync`.\n\n```zr\nr := ref valor\n```",
-	"iref":      "Congela un valor. Si es una tarea, s.v.wait() comparte su resultado. Para escribir el tipo importa IRef de `zr:sync`.",
-	"vref":      "Da una manija de solo lectura a la misma caja. Para escribir el tipo importa VRef de `zr:sync`.",
-	"clone":     "Usa `[clone]` si el tipo lo define. En otro caso copia campo por campo. Las manijas conservan la misma caja.\n\n```zr\ncopy := clone original\n```",
-	"struct":    "Declara un tipo con campos y métodos.\n\n```zr\nstruct User { name: text }\n```",
-	"enum":      "Declara constantes nominales; puede incluir una tabla de datos fija.\n\n```zr\nenum Color { Red, Green }\n```",
-	"interface": "Contrato de métodos, implícito por defecto.\n\n```zr\ninterface Named { name(): text }\n```",
-	"explicit":  "Una interface explícita requiere adhesión declarada en el struct.\n\n```zr\nexplicit interface Named { name(): text }\n```",
-	"type":      "Alias o tipo de compilación; no agrega una capa de runtime.\n\n```zr\ntype Pair = { x: i32, y: i32 }\n```",
-	"extend":    "Trae extensiones de otro módulo, con alias opcional.\n\n```zr\nextend { clamp } from \"./num.ext\"\n```",
-	"import":    "Importa nombres de un módulo.\n\n```zr\nimport { User } from \"./user\"\n```",
-	"from":      "Indica el módulo de un `import` o `extend`.\n\n```zr\nimport { User } from \"./user\"\n```",
-	"as":        "Convierte valores; las conversiones que fallan devuelven valor y error opcionales. También renombra imports.\n\n```zr\nn, err := \"42\" as i32\n```",
-	"for":       "Repite un bloque con o sin condición, o recorre elementos. La posición opcional va al final, es de tipo usize y empieza en cero.\n\n```zr\nfor#rows row, i in rows {\n  if i == 2 { break#rows }\n  stdo.line(row)\n}\n```",
-	"in":        "Recorre los elementos de un iterable. Los paréntesis separan las partes de una tupla.\n\n```zr\nfor value, i in xs { stdo.line(\"{i}: {value}\") }\nfor (a, b), i in pairs { stdo.line(\"{i}: {a}, {b}\") }\n```",
-	"break":     "Sale del ciclo; `#tag` selecciona el bloque de destino.\n\n```zr\nbreak#rows\n```",
-	"continue":  "Pasa a la siguiente iteración del ciclo indicado.\n\n```zr\ncontinue#rows\n```",
-	"return":    "Devuelve un valor desde la función o el bloque indicado por un tag.\n\n```zr\nreturn 42\n```",
-	"if":        "Ejecuta un bloque según una condición; también puede producir un valor.\n\n```zr\nx := if ok => 1 else => 0\n```",
-	"elif":      "Añade otra condición a un `if`.\n\n```zr\nif a { first() } elif b { second() }\n```",
-	"else":      "Alternativa de un `if` o `match`.\n\n```zr\nif ok { yes() } else { no() }\n```",
-	"match":     "Selecciona un bloque o valor según el sujeto.\n\n```zr\nx := match n { 0 => 1; else => 2 }\n```",
-	"yield":     "Entrega un elemento y suspende un iterador perezoso.\n\n```zr\nyield item\n```",
-	"nil":       "Ausencia de valor en un tipo opcional `T?`.\n\n```zr\nx: i32? = nil\n```",
-	"bool":      "Valor booleano: `true` o `false`.\n\n```zr\nok: bool = true\n```",
-	"true":      "Valor booleano verdadero.\n\n```zr\nok := true\n```",
-	"false":     "Valor booleano falso.\n\n```zr\nok := false\n```",
-	"pub":       "Visibilidad pública, accesible desde otros paquetes.\n\n```zr\npub greet() {}\n```",
-	"loc":       "Visibilidad limitada al archivo.\n\n```zr\nloc helper() {}\n```",
-	"itn":       "Visibilidad interna al paquete.\n\n```zr\nitn helper() {}\n```",
-	"prv":       "Campo o método privado.\n\n```zr\nstruct User { prv id: i32 }\n```",
-	"Hashable":  "Puede ser clave de HashMap o elemento de HashSet. Admite enteros, bool, rune, texto, enums y compuestos de esos tipos, sin decimales ni igualdad propia.",
-	"Textable":  "Admite escribir el valor como texto. Los tipos propios pueden definir el método `[text]`.",
-	"Error":     "Interfaz explícita para errores. Un struct que la declara implementa `errmsg(): text`.",
-	"errmsg":    "Devuelve el mensaje de un `Error`.",
-	"error":     "Crea un `Error` a partir de un mensaje `text`.\n\n```zr\nerr := error(\"dato inválido\")\n```",
+	"get":       "Extension of Iterable<T>: lends the element at that position, or gives an error if there is none.\n\n```zr\nx, e := xs.get(0)\n```",
+	"contains":  "Searches Iterable<T> for an element using ==.",
+	"map":       "Iterable<T> extension that transforms its elements and returns an independent array.",
+	"indexOf":   "Extension of Iterable<T>: returns the position of the first equal element, or nil if there is none.",
+	"sort":      "Sorts the same array without copying it. Takes an optional comparison.\n\n```zr\nxs.sort((a, b) => a.age < b.age)\n```",
+	"toSorted":  "Extension of Iterable<T>: returns a new sorted array with cloned elements. Takes an optional comparison.",
+	"swap":      "Swaps two positions of the array without cloning the elements.\n\n```zr\nxs.swap(0, 1)\n```",
+	"fill":      "Fills every position of an array with the value.\n\n```zr\nArray:fill(xs, 0)\n```",
+	"join":      "Joins the parts with a separator.\n\n```zr\nText:join(parts, \", \")\n```",
+	"filter":    "Iterable<T> extension that returns an array of elements that satisfy the predicate.",
+	"text":      "Alias for `utf8` representing always-valid UTF-8 text. Braces interpolate expressions.\n\n```zr\ns: text = \"hello {name}\"\n```",
+	"utf8":      "Valid UTF-8 text with bytes as code units.\n\n```zr\ns: utf8 = \"hello\"\n```",
+	"utf16":     "Valid UTF-16 text with `u16` code units.\n\n```zr\ns := Text:toUtf16(\"hello\")\n```",
+	"utf32":     "Valid UTF-32 text with runes as code units.\n\n```zr\ns := Text:toUtf32(\"hello\")\n```",
+	"byte":      "Alias of `u8`: an unsigned 8-bit integer, with no conversion between the two.\n\n```zr\nb: byte = 65\n```",
+	"rune":      "A valid 4-byte Unicode character.\n\n```zr\nc: rune = 'ñ'\n```",
+	"async":     "Starts a lightweight task that can switch threads when it waits. Returns `Async<T>`.\n\n```zr\nt := async getUser(id)\n```",
+	"fiber":     "Starts a lightweight task that stays on the thread that started it. Supports `#[sglthrd]` values and returns `Async<T>`.\n\n```zr\nt := fiber getUser(id)\n```",
+	"sglthrd":   "Marks a struct that cannot leave its thread. Use `fiber` to keep it live across a wait.",
+	"thread":    "Runs a block on a dedicated thread for CPU-bound work or blocking calls.\n\n```zr\nt := thread crunch(data)\n```",
+	"defer":     "Runs on block exit. `defer#` attaches to the function.\n\n```zr\ndefer conn.close()\n```",
+	"lock":      "Acquires a gate's permit for reading or writing within the block.\n\n```zr\nlock r.write { r.write.v.inc() }\n```",
+	"checked":   "Lexically catches machine limitations from operations written in its block and returns `T?, Error?`.\n\n```zr\nvalue, err := checked { return 1 / 0 }\n```",
+	"unsafe":    "Marks functions and defines the blocks from which they can be called. The default level is `structured`. Use `{ level: \"unstructured\" }` to select the other level.\n\n```zr\nunsafe f() {}\nmain() { unsafe { f() } }\n```",
+	"rescue":    "Handles limitations and `raise` from the preceding block. Receives an `Error`.\n\n```zr\n{ work() } rescue(e) { stde.line(e.errmsg()) }\n```",
+	"raise":     "Raises a failure from `text` or `Error`. An enclosing `rescue` can handle it.\n\n```zr\nraise \"missing config\"\n```",
+	"ref":       "Moves a value into a box. On a Ref, gives another handle to the same box. To write the type, import Ref from `zr:sync`.\n\n```zr\nr := ref value\n```",
+	"iref":      "Freezes a value. If it is a task, s.v.wait() shares its result. To write the type, import IRef from `zr:sync`.",
+	"vref":      "Gives a read-only handle to the same box. To write the type, import VRef from `zr:sync`.",
+	"clone":     "Uses `[clone]` if the type defines it. Otherwise copies field by field. Handles keep the same box.\n\n```zr\ncopy := clone original\n```",
+	"struct":    "Declares a type with fields and methods.\n\n```zr\nstruct User { name: text }\n```",
+	"enum":      "Declares nominal constants and can include a fixed data table.\n\n```zr\nenum Color { Red, Green }\n```",
+	"interface": "Method contract, implicit by default.\n\n```zr\ninterface Named { name(): text }\n```",
+	"explicit":  "An explicit interface must be declared on the implementing struct.\n\n```zr\nexplicit interface Named { name(): text }\n```",
+	"type":      "Declares an alias or a compile-time type with no runtime layer.\n\n```zr\ntype Pair = { x: i32, y: i32 }\n```",
+	"extend":    "Imports extensions from another module, with an optional alias.\n\n```zr\nextend { clamp } from \"./num.ext\"\n```",
+	"import":    "Imports names from a module.\n\n```zr\nimport { User } from \"./user\"\n```",
+	"from":      "Specifies the module for an `import` or `extend`.\n\n```zr\nimport { User } from \"./user\"\n```",
+	"as":        "Converts values. Fallible conversions return an optional value and error. Also renames imports.\n\n```zr\nn, err := \"42\" as i32\n```",
+	"for":       "Repeats a block with or without a condition, or iterates over elements. The optional position goes last, has type usize, and starts at zero.\n\n```zr\nfor#rows row, i in rows {\n  if i == 2 { break#rows }\n  stdo.line(row)\n}\n```",
+	"in":        "Iterates over the elements of an iterable. Parentheses take a tuple apart.\n\n```zr\nfor value, i in xs { stdo.line(\"{i}: {value}\") }\nfor (a, b), i in pairs { stdo.line(\"{i}: {a}, {b}\") }\n```",
+	"break":     "Exits the loop. `#tag` selects the target block.\n\n```zr\nbreak#rows\n```",
+	"continue":  "Continues to the next iteration of the specified loop.\n\n```zr\ncontinue#rows\n```",
+	"return":    "Returns a value from the function or labeled block.\n\n```zr\nreturn 42\n```",
+	"if":        "Runs a block conditionally and can produce a value.\n\n```zr\nx := if ok => 1 else => 0\n```",
+	"elif":      "Adds another condition to an `if`.\n\n```zr\nif a { first() } elif b { second() }\n```",
+	"else":      "Fallback branch of an `if` or `match`.\n\n```zr\nif ok { yes() } else { no() }\n```",
+	"match":     "Selects a block or value based on the subject.\n\n```zr\nx := match n { 0 => 1; else => 2 }\n```",
+	"yield":     "Yields an element and suspends a lazy iterator.\n\n```zr\nyield item\n```",
+	"nil":       "Absence of a value in an optional type `T?`.\n\n```zr\nx: i32? = nil\n```",
+	"bool":      "Boolean value, either `true` or `false`.\n\n```zr\nok: bool = true\n```",
+	"true":      "The boolean value true.\n\n```zr\nok := true\n```",
+	"false":     "The boolean value false.\n\n```zr\nok := false\n```",
+	"pub":       "Public visibility. Accessible from other packages.\n\n```zr\npub greet() {}\n```",
+	"loc":       "Visibility limited to the file.\n\n```zr\nloc helper() {}\n```",
+	"itn":       "Visibility limited to the package.\n\n```zr\nitn helper() {}\n```",
+	"prv":       "Private field or method.\n\n```zr\nstruct User { prv id: i32 }\n```",
+	"Hashable":  "Can be a HashMap key or a HashSet element. Covers integers, bool, rune, text, enums, and types composed of them, without floats or custom equality.",
+	"Textable":  "The value can be written as text. Your own types can define the `[text]` method.",
+	"Error":     "Explicit interface for errors. A struct that declares it implements `errmsg(): text`.",
+	"errmsg":    "Returns the message of an `Error`.",
+	"error":     "Creates an `Error` from a `text` message.\n\n```zr\nerr := error(\"invalid data\")\n```",
 }
 
 func init() {
 	for _, name := range []string{"i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize", "f32", "f64"} {
-		builtinDocs[name] = "Tipo numérico `" + name + "`; una anotación o parámetro determina el tipo del literal.\n\n```zr\nn: " + name + " = 1\n```"
+		builtinDocs[name] = "Numeric type `" + name + "`. An annotation or parameter determines the literal's type.\n\n```zr\nn: " + name + " = 1\n```"
 	}
 }
 
@@ -149,7 +149,7 @@ func (x *index) integerBuiltins() {
 }
 
 func (x *index) rawTextBuiltins() {
-	const repairSignature = "Text:repair(datos: byte[]): (text, Error?)\nText:repair(datos: u16[]): (utf16, Error?)"
+	const repairSignature = "Text:repair(data: byte[]): (text, Error?)\nText:repair(data: u16[]): (utf16, Error?)"
 	x.primitives["Text"] = &symbol{name: "Text", signature: "Text", docs: builtinDocs["Text"], fields: map[string]*symbol{
 		"repair": {name: "repair", signature: repairSignature, docs: builtinDocs["repair"]},
 	}}
@@ -163,10 +163,10 @@ func (x *index) rawTextBuiltins() {
 			})
 		}
 		method("trim", "(): "+arrayName, array)
-		method("split", "(separador: "+pattern+"): "+arrayName+"[]", x.arrayType(array))
-		method("replace", "(buscar: "+pattern+", reemplazo: "+pattern+"): "+arrayName, array)
-		method("startsWith", "(prefijo: "+pattern+"): bool", x.primitives["bool"])
-		method("endsWith", "(sufijo: "+pattern+"): bool", x.primitives["bool"])
+		method("split", "(separator: "+pattern+"): "+arrayName+"[]", x.arrayType(array))
+		method("replace", "(search: "+pattern+", replacement: "+pattern+"): "+arrayName, array)
+		method("startsWith", "(prefix: "+pattern+"): bool", x.primitives["bool"])
+		method("endsWith", "(suffix: "+pattern+"): bool", x.primitives["bool"])
 	}
 }
 
@@ -198,25 +198,25 @@ func (x *index) textErrorOptional() *symbol {
 }
 
 func (x *index) timeBuiltins() map[string]*symbol {
-	duration := &symbol{name: "Time", signature: "Time", docs: "Cantidad de tiempo con precisión de nanosegundos. Se importa de `zr:time`.", fields: map[string]*symbol{}}
+	duration := &symbol{name: "Time", signature: "Time", docs: "Duration with nanosecond precision. Import it from `zr:time`.", fields: map[string]*symbol{}}
 	number := func(owner *symbol, name, args, ret, docs string) {
 		putMethod(x.native, owner, name, &symbol{name: name, signature: name + "(" + args + "): " + ret, ret: x.primitives[ret], docs: docs})
 	}
 	readers := func(owner *symbol) {
 		for _, unit := range ir.TimeUnits {
 			if unit.Reader != "" {
-				number(owner, unit.Reader, "", "i32", fmt.Sprintf("Lo que sobra de la unidad siguiente, de 0 a %d.", unit.Cycle-1))
+				number(owner, unit.Reader, "", "i32", fmt.Sprintf("What is left over from the next unit, from 0 to %d.", unit.Cycle-1))
 			}
-			number(owner, unit.Total, "", "i128", "Todo el tiempo en esta unidad, redondeado hacia abajo.")
+			number(owner, unit.Total, "", "i128", "The whole time in this unit, rounded down.")
 		}
-		putMethod(x.native, owner, "add", &symbol{name: "add", signature: "add(t: Time): " + owner.name, ret: owner, docs: "Da otro valor. Con un Time negativo, resta."})
+		putMethod(x.native, owner, "add", &symbol{name: "add", signature: "add(t: Time): " + owner.name, ret: owner, docs: "Gives another value. With a negative Time, it subtracts."})
 	}
 	associated := func(owner *symbol, name, args, ret, docs string) {
 		owner.fields[name] = &symbol{name: name, signature: owner.name + ":" + name + "(" + args + "): " + ret, ret: owner, docs: docs}
 	}
 	for _, unit := range ir.TimeUnits {
 		if unit.Constructor != "" {
-			associated(duration, unit.Constructor, "n: Integer", "Time", "Construye un `Time` a partir de una cantidad entera.")
+			associated(duration, unit.Constructor, "n: Integer", "Time", "Constructs a `Time` from an integer quantity.")
 		}
 	}
 	readers(duration)
@@ -226,17 +226,17 @@ func (x *index) timeBuiltins() map[string]*symbol {
 		readers(s)
 		return s
 	}
-	date := moment("DateTime", "Una fecha con hora, en UTC. Se importa de `zr:time`.")
-	associated(date, "fromMillis", "n: Integer", "DateTime", "La fecha a esos milisegundos de 1970.")
-	associated(date, "from", "{ year, month, day, hour, minute, second, milli, micro, nano }", "Result<DateTime>", "Crea una fecha. Desde hour, lo que falte vale cero. Da un error si la fecha no existe.")
-	associated(date, "parse", "texto: text", "Result<DateTime>", "Lee una fecha como `2026-12-28T22:24:00Z`. Con `-06:00` al final la pasa a UTC.")
-	number(date, "years", "", "i64", "El año.")
-	number(date, "months", "", "i32", "El mes, de 1 a 12.")
-	number(date, "days", "", "i32", "El día del mes, de 1 a 31.")
-	number(date, "yearDays", "", "i32", "El día del año, de 1 a 366.")
-	for name, unit := range map[string]string{"addMonths": "meses", "addYears": "años"} {
+	date := moment("DateTime", "A date with its time, in UTC. Import it from `zr:time`.")
+	associated(date, "fromMillis", "n: Integer", "DateTime", "The date that many milliseconds after 1970.")
+	associated(date, "from", "{ year, month, day, hour, minute, second, milli, micro, nano }", "Result<DateTime>", "Creates a date. From hour on, whatever is missing is zero. Gives an error if the date does not exist.")
+	associated(date, "parse", "value: text", "Result<DateTime>", "Reads a date such as `2026-12-28T22:24:00Z`. With `-06:00` at the end, it is turned into UTC.")
+	number(date, "years", "", "i64", "The year.")
+	number(date, "months", "", "i32", "The month, from 1 to 12.")
+	number(date, "days", "", "i32", "The day of the month, from 1 to 31.")
+	number(date, "yearDays", "", "i32", "The day of the year, from 1 to 366.")
+	for name, unit := range map[string]string{"addMonths": "months", "addYears": "years"} {
 		putMethod(x.native, date, name, &symbol{name: name, signature: name + "(n: i64, { overflow: \"cap\" | \"carry\" }?): DateTime", ret: date,
-			docs: "Suma " + unit + " de calendario. Si el día no existe, `cap` da el último del mes y `carry` pasa los días que faltan al siguiente."})
+			docs: "Adds calendar " + unit + ". If the day does not exist, `cap` gives the last one of the month and `carry` moves the missing days to the next one."})
 	}
 	async := x.primitives["Async"]
 	putMethod(x.native, async, "wait", &symbol{
@@ -248,18 +248,18 @@ func (x *index) timeBuiltins() map[string]*symbol {
 	})
 	x.primitives["Async"].fields["sleep"] = &symbol{
 		name: "sleep", signature: "Async:sleep(t: Time): Async<void>", ret: receipt,
-		docs: "Espera sin bloquear el hilo.",
+		docs: "Waits without blocking the thread.",
 	}
 	x.primitives["Async"].fields["until"] = &symbol{
 		name: "until", signature: "Async:until(condition: () => bool, " + waitOptions + "): Async<void>", ret: receipt,
-		docs: "Espera hasta que se cumpla la condición, venza el plazo o se cancele el token.", waitOptions: true,
+		docs: "Waits until the condition is met, the deadline expires, or the token is cancelled.", waitOptions: true,
 	}
 	x.primitives["Thread"].fields["sleep"] = &symbol{
-		name: "sleep", signature: "Thread:sleep(t: Time)", docs: "Detiene el hilo durante el tiempo indicado.",
+		name: "sleep", signature: "Thread:sleep(t: Time)", docs: "Blocks the thread for the specified duration.",
 	}
 	return map[string]*symbol{
 		"Time":     duration,
-		"Instant":  moment("Instant", "Momento de un reloj monótono. Se importa de `zr:time`."),
+		"Instant":  moment("Instant", "Instant from a monotonic clock. Import it from `zr:time`."),
 		"DateTime": date,
 	}
 }
@@ -271,24 +271,24 @@ func (x *index) atomicType(fi *fileIndex, arg *syntax.TypeExpr, env *environment
 func (x *index) atomicSymbol(t string, elem *symbol) *symbol {
 	name := "Atomic<" + t + ">"
 	a := &symbol{name: name, signature: name, docs: x.exports["Atomic"].docs, fields: map[string]*symbol{}}
-	a.fields["new"] = &symbol{name: "new", associated: true, signature: name + ":new(v: " + t + "): " + name, ret: a, docs: "Crea un atómico con el valor inicial."}
+	a.fields["new"] = &symbol{name: "new", associated: true, signature: name + ":new(v: " + t + "): " + name, ret: a, docs: "Creates an atomic value with the initial value."}
 	method := func(name, signature, docs string, ret *symbol) {
 		putMethod(x.native, a, name, &symbol{name: name, signature: name + signature, docs: docs, ret: ret})
 	}
-	const order = " El orden predeterminado es `seqcst`."
+	const order = " The default order is `seqcst`."
 	const options = ", { order: text }?)"
-	method("get", "({ order: text }?): "+t, "Lee el valor."+order, elem)
-	method("set", "(v: "+t+options, "Guarda el valor."+order, nil)
-	method("change", "((de, a): ("+t+", "+t+")"+options+": bool", "Cambia el valor si coincide con de y devuelve si lo logró."+order, x.primitives["bool"])
-	method("waitWhileEq", "(v: "+t+options, "Espera mientras valga v. En async o fiber suspende la tarea."+order, nil)
-	method("wake", "()", "Despierta a uno de los que esperan en este atómico.", nil)
-	method("wakeAll", "()", "Despierta a todos los que esperan en este atómico.", nil)
+	method("get", "({ order: text }?): "+t, "Reads the value."+order, elem)
+	method("set", "(v: "+t+options, "Stores the value."+order, nil)
+	method("change", "((expected, replacement): ("+t+", "+t+")"+options+": bool", "Replaces the value with `replacement` if it matches `expected` and reports whether the change succeeded."+order, x.primitives["bool"])
+	method("waitWhileEq", "(v: "+t+options, "Waits while the value equals v. In async or fiber, suspends the task."+order, nil)
+	method("wake", "()", "Wakes one waiter on this atomic value.", nil)
+	method("wakeAll", "()", "Wakes all waiters on this atomic value.", nil)
 	if elem == x.primitives["bool"] {
 		for _, op := range []string{"and", "or"} {
-			method(op, "(v: bool"+options+": bool", "Aplica "+op+" y devuelve el valor anterior."+order, elem)
+			method(op, "(v: bool"+options+": bool", "Applies the Boolean operator `"+op+"` to the stored value and v, returning the previous value."+order, elem)
 		}
 	} else if typ, ok := ir.Lookup(t); ok && ir.IntegerList().Contains(typ) {
-		method("add", "(n: "+t+options+": "+t, "Suma y devuelve el valor anterior. Al desbordarse da la vuelta."+order, elem)
+		method("add", "(n: "+t+options+": "+t, "Adds and returns the previous value. Wraps on overflow."+order, elem)
 	}
 	return a
 }

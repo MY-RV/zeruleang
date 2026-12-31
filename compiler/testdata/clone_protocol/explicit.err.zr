@@ -3,46 +3,46 @@ guardar(s: *text) {}
 ver(a: text): text => a[..]
 Ficha.copia(): Ficha {
   return Ficha {
-    nombre: this.nombre // ERROR: clone this.nombre
+    nombre: this.nombre // ERROR: the field nombre needs an owned value. Write clone this.nombre
   }
 }
 registrar(a: text): Ficha {
   return Ficha {
-    nombre: ver(a) // ERROR: clone ver(a)
+    nombre: ver(a) // ERROR: the field nombre needs an owned value. Write clone ver(a)
   }
 }
 viaLocal(): text {
   origen := "hola"
-  return ver(origen) // ERROR: clone ver(origen)
+  return ver(origen) // ERROR: owner is dropped on return. Write clone ver(origen)
 }
 aplicar(f: (a: text, b: text) => text) { stdo.line(f("a", "b")) }
 interface Elegir { elegir(otro: text): text }
-Ficha.elegir(otro: text): text => otro // ERROR: clone otro
+Ficha.elegir(otro: text): text => otro // ERROR: result of elegir does not come from the borrow of interface Elegir. Write clone otro
 usar(e: Elegir) { stdo.line(e.elegir("b")) }
 palabras(xs: text[]) {}
 lista(...xs: text[]) {
-  palabras(xs) // ERROR: clone xs
+  palabras(xs) // ERROR: argument array contains borrows. Write clone xs
 }
 arreglo(a: text): text[] {
-  return [ver(a)] // ERROR: clone ver(a)
+  return [ver(a)] // ERROR: container needs owned data. Write clone ver(a)
 }
 guardarFicha(f: *text?) {}
 main() {
-  aplicar((a, b) => a) // ERROR: clone a
+  aplicar((a, b) => a) // ERROR: return needs an owned value. Write clone a
   usar(Ficha { nombre: "a" })
   x := "texto"
   guardar(
-    x // ERROR: clone x
+    x // ERROR: x is moved here and used again on line 37. Write clone x
   )
   stdo.line(x)
   f: Ficha? = Ficha { nombre: "hola" }
-  guardarFicha(f?.nombre) // ERROR: clone f?.nombre
+  guardarFicha(f?.nombre) // ERROR: borrowed optional needs an owned value here. Write clone f?.nombre
   s := "hola"
-  { defer { tomado := s; stdo.line(tomado) } } // ERROR: clone s // WARNING: solo renombra s
+  { defer { tomado := s; stdo.line(tomado) } } // ERROR: tomado needs an owned value. Write clone s // WARNING: tomado just renames s
   stdo.line(s)
   xs := ["a"]
-  xs.push(...xs) // ERROR: clone xs
+  xs.push(...xs) // ERROR: cannot move an array into itself. Write clone xs
   ys := ["b"]
-  xs.push(...ys) // ERROR: clone ys
+  xs.push(...ys) // ERROR: ys is moved here and used again on line 47. Write clone ys
   stdo.line(ys)
 }

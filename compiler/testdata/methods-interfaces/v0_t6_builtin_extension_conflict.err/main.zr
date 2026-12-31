@@ -1,2 +1,2 @@
-extend { len } from "./ops" // WARNING: que tapa a esta extensión
-main() { n: usize = [1].len(); b: bool = [1].len() } // ERROR: esperaba bool
+extend { len } from "./ops" // WARNING: i32[] already has its own len, which shadows this extension
+main() { n: usize = [1].len(); b: bool = [1].len() } // ERROR: expected bool, got usize

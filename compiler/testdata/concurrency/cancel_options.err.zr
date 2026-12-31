@@ -1,6 +1,6 @@
 main() {
   done := async { return 1 }
-  done.wait(2) // ERROR: wait() no recibe argumentos // WARNING: se ignora un Result
-  Async:any(2) // ERROR: Async:any necesita Async<T>[]
-  done.result({ extra: 1 }) // ERROR: no tiene el método result
+  done.wait(2) // ERROR: wait() takes no positional arguments // WARNING: unused Result
+  Async:any(2) // ERROR: Async:any needs Async<T>[]
+  done.result({ extra: 1 }) // ERROR: Async has no method result
 }

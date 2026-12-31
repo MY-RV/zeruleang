@@ -3,7 +3,7 @@ package check
 import (
 	"slices"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // Una escritura a través de una portilla cambia la caja que ven todas sus
@@ -36,8 +36,8 @@ func (s *threadBoundSources) bindBoxWrites(locks []*ir.LockTarget) {
 func (s *threadBoundSources) boxWrite(box *ir.HandleNew, at, path []string, selectOrigin threadBoundOrigin) *threadBound {
 	switch {
 	case len(at) == 0:
-		path = append(path, "campo v")
-	case at[0] == "campo v":
+		path = append(path, "field v")
+	case at[0] == "field v":
 		at = at[1:]
 	default:
 		return nil

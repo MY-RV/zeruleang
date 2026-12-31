@@ -10,25 +10,25 @@ Guard.[dispose]() { fail() }
 drop<T>(value: *T) {}
 
 main() {
-  rethrown := async { fail() } rescue(err) { raise err } // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-  rethrown.wait() // WARNING: se ignora un Result
+  rethrown := async { fail() } rescue(err) { raise err } // ERROR: cannot return the error: implementation of Error reaches type LocalFailure marked #[sglthrd]
+  rethrown.wait() // WARNING: unused Result
 
-  until := Async:until(() => { fail(); return true }) // ERROR: devolver el error de Async:until: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-  until.wait() // WARNING: se ignora un Result
+  until := Async:until(() => { fail(); return true }) // ERROR: cannot return the Async:until error: implementation of Error reaches type LocalFailure marked #[sglthrd]
+  until.wait() // WARNING: unused Result
 
   _, opened := checked { fail(); return 1 }
   if opened != nil {
-    afterChecked := thread opened.errmsg() // ERROR: trasladar opened: valor opcional → implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-    afterChecked.wait() // WARNING: se ignora un Result
+    afterChecked := thread opened.errmsg() // ERROR: cannot move opened: optional value → implementation of Error reaches type LocalFailure marked #[sglthrd]
+    afterChecked.wait() // WARNING: unused Result
   }
 
-  consumes := thread { for n in seq() { stdo.line(n) } } // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-  consumes.wait() // WARNING: se ignora un Result
+  consumes := thread { for n in seq() { stdo.line(n) } } // ERROR: cannot return the error: implementation of Error reaches type LocalFailure marked #[sglthrd]
+  consumes.wait() // WARNING: unused Result
 
-  cleanup := thread { obj := Guard {} } // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-  cleanup.wait() // WARNING: se ignora un Result
+  cleanup := thread { obj := Guard {} } // ERROR: cannot return the error: implementation of Error reaches type LocalFailure marked #[sglthrd]
+  cleanup.wait() // WARNING: unused Result
 
   { drop(Guard {}) } rescue(err) { stdo.line(err.errmsg()) }
   plain := thread drop(1)
-  plain.wait() // WARNING: se ignora un Result
+  plain.wait() // WARNING: unused Result
 }

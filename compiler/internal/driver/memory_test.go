@@ -19,12 +19,12 @@ main() {
 }`
 	analysis := Analyze(path, map[string]string{path: source})
 	if len(analysis.Diagnostics) != 0 || len(analysis.Files) != 2 {
-		t.Fatalf("análisis de memoria: %v, %d archivos", analysis.Diagnostics, len(analysis.Files))
+		t.Fatalf("memory analysis: %v, %d files", analysis.Diagnostics, len(analysis.Files))
 	}
 	module := analysis.Files[1]
 	for _, imp := range analysis.Files[0].Imports {
 		if imp.Target != module || analysis.Sources[module.Path] == "" || len(analysis.Tokens[module.Path]) == 0 {
-			t.Fatal("los imports no comparten la fuente embebida")
+			t.Fatal("imports do not share the embedded source")
 		}
 	}
 	out, err := compileSource(path, source, Options{})
@@ -32,7 +32,7 @@ main() {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.Code, "(::zrrt::System).create(mem)") || !strings.Contains(out.Code, "::zrrt::owner::borrow(m).create(2)") {
-		t.Fatalf("despacho de Memory con alias:\n%s", out.Code)
+		t.Fatalf("Memory dispatch through an alias:\n%s", out.Code)
 	}
 }
 
@@ -46,7 +46,7 @@ main() { mem := SystemMem {}; otra := ArenaMem {} }`
 		t.Fatal(err)
 	}
 	if out.NeedsZrrt || strings.Contains(out.Code, "zr_memory") {
-		t.Fatal("los nombres locales no deben cargar zr:memory")
+		t.Fatal("local names must not load zr:memory")
 	}
 }
 
@@ -56,7 +56,7 @@ func TestOptionalPointer(t *testing.T) {
 	for _, imports := range []string{"", "import { mem } from \"zr:memory\"\n"} {
 		out, err := CompileSource("main.zr", imports+"recibir(p: @u8?) {}\nmain() {}")
 		if err != nil || !strings.Contains(out, want) {
-			t.Fatalf("se esperaba %s: %v\n%s", want, err, out)
+			t.Fatalf("expected %s: %v\n%s", want, err, out)
 		}
 	}
 }

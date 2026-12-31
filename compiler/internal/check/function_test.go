@@ -3,7 +3,7 @@ package check
 import (
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func TestCaptureContexts(t *testing.T) {
@@ -61,8 +61,8 @@ main() {
     xs: Array<i32> = []
     stdo.line(xs.len())
 }`))
-	if len(got) != 3 || got[0].Msg != "Array es del preludio; usa otro nombre" ||
-		got[1].Msg != "tipo desconocido Array" || got[2].Msg != got[1].Msg {
+	if len(got) != 3 || got[0].Msg != "Array is in the prelude; use another name" ||
+		got[1].Msg != "unknown type Array" || got[2].Msg != got[1].Msg {
 		t.Fatalf("unexpected diagnostics: %v", got)
 	}
 }

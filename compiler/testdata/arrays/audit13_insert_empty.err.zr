@@ -1,6 +1,6 @@
 main() {
  xs := [1]
- xs.push() // ERROR: push necesita al menos un elemento
- xs.pushStart() // ERROR: pushStart necesita al menos un elemento
- xs.pushAt(0) // ERROR: pushAt necesita al menos un elemento
+ xs.push() // ERROR: push needs at least one element
+ xs.pushStart() // ERROR: pushStart needs at least one element
+ xs.pushAt(0) // ERROR: pushAt needs at least one element
 }

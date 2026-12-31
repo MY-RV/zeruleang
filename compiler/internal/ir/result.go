@@ -30,9 +30,9 @@ func (x *MissingError) Type() Type { return OptionalOf(x.T) }
 
 func MissingMessage(key bool) string {
 	if key {
-		return "la clave no está"
+		return "the key is missing"
 	}
-	return "no hay un elemento en esa posición"
+	return "there is no element at that position"
 }
 
 func (x *IterableCall) ByKey() bool {

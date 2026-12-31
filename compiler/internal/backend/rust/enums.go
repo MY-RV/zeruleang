@@ -2,7 +2,7 @@ package rust
 
 import (
 	"fmt"
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 	"strings"
 )
 
@@ -120,7 +120,7 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	for _, ec := range en.Cases {
 		e.line("%s => (%s(Self::%s), %s),", quote(ec.Name), e.some, ident(ec.Name), e.none)
 	}
-	e.line("_ => (%s, %s(%s)),", e.none, e.some, e.basicError(e.stringType+"::from("+quote("key inválida para "+en.Name)+")"))
+	e.line("_ => (%s, %s(%s)),", e.none, e.some, e.basicError(e.stringType+"::from("+quote("invalid key for "+en.Name)+")"))
 	e.ind--
 	e.line("}")
 	e.ind--
@@ -136,7 +136,7 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 			e.line("if %s { return (%s(Self::%s), %s); }", condition, e.some, ident(ec.Name), e.none)
 		}
 
-		e.line("(%s, %s(%s))", e.none, e.some, e.basicError(e.stringType+"::from("+quote("valor inválido para "+en.Name)+")"))
+		e.line("(%s, %s(%s))", e.none, e.some, e.basicError(e.stringType+"::from("+quote("invalid value for "+en.Name)+")"))
 		e.ind--
 		e.line("}")
 		e.line("%sfn %s(value: &%s) -> (%s<Self>, %s<%s>) {", visibility(en.Vis), h.staticValue, e.enumTableType(en.ValueType), e.optionType, e.optionType, e.errorName())
@@ -145,7 +145,7 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 			condition := e.enumStaticEqual("(*value)", fmt.Sprintf("Self::%s()[%d]", h.table(), i), en.ValueType)
 			e.line("if %s { return (%s(Self::%s), %s); }", condition, e.some, ident(ec.Name), e.none)
 		}
-		e.line("(%s, %s(%s))", e.none, e.some, e.basicError(e.stringType+"::from("+quote("valor inválido para "+en.Name)+")"))
+		e.line("(%s, %s(%s))", e.none, e.some, e.basicError(e.stringType+"::from("+quote("invalid value for "+en.Name)+")"))
 		e.ind--
 		e.line("}")
 	}

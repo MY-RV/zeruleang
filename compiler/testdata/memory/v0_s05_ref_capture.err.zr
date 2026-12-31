@@ -11,6 +11,6 @@ leer(r: Ref<Counter>): i32 {
 main() {
   shared := Ref:new(Counter { n: 1 })
   task := async leer(shared)
-  stdo.line(leer(shared)) // ERROR: shared ya no tiene valor
-  task.wait() // WARNING: se ignora un Result
+  stdo.line(leer(shared)) // ERROR: shared no longer has a value: it moved to the task (line 13). Use clone shared if you need a copy
+  task.wait() // WARNING: unused Result
 }

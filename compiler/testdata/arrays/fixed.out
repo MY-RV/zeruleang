@@ -1,5 +1,5 @@
 vista 10 4
-largo de arreglo incorrecto: se esperaba 4, llegó 5
+incorrect array length: expected 4, got 5
 swap 2 10
 sort 2 10
 fill 7 7

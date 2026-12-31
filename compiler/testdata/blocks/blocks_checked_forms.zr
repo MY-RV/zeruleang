@@ -9,7 +9,7 @@ main() {
  n,overflow := checked({ depth: 1 }) c.bump()
  stdo.line(overflow)
  b := Caja<i32> { v: 4 }
- { v,err := checked b.get(false) } rescue(e) { stdo.line(e) } // WARNING: checked sin cuentas locales
+ { v,err := checked b.get(false) } rescue(e) { stdo.line(e) } // WARNING: checked has no local arithmetic
  good,ge := checked({ depth: 1 }) pick<i32>(7,true)
  if ge == nil { stdo.line(good + 1) }
  { bad,be := checked({ depth: 1 }) { return clone pick<text>("x",false) } } rescue(e) { stdo.line(e) }

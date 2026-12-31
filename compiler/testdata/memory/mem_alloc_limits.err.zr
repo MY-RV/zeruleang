@@ -1,8 +1,8 @@
 import { mem } from "zr:memory"
 
 main() {
-  _negativo := mem.alloc<i32>(-1) // ERROR: no cabe en usize
-  _grande := mem.tryAlloc<i32>(18446744073709551616usize) // ERROR: no cabe en usize
+  _negativo := mem.alloc<i32>(-1) // ERROR: -1 does not fit in usize (range 0 to 18446744073709551615)
+  _grande := mem.tryAlloc<i32>(18446744073709551616usize) // ERROR: 18446744073709551616 does not fit in usize (range 0 to 18446744073709551615)
   cantidad := 2
-  _conSigno := mem.tryAlloc<i32>(cantidad) // ERROR: esperaba usize
+  _conSigno := mem.tryAlloc<i32>(cantidad) // ERROR: expected usize, got i32
 }

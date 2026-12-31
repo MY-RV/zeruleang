@@ -3,21 +3,21 @@ import { Ref, IRef } from "zr:sync"
 struct Dato { n: i32 }
 tomar(r: Ref<Dato>) {}
 struct Sobre { campo: Ref<Dato> }
-invalida(i: IRef<&Dato>) {} // ERROR: IRef necesita un valor propio
+invalida(i: IRef<&Dato>) {} // ERROR: IRef needs an owned value
 
 prestado(d: Dato) {
-  r := Ref:new(d) // ERROR: Ref:new no puede mover un préstamo
+  r := Ref:new(d) // ERROR: Ref:new cannot move a borrow
 }
 
 main() {
   dato := Dato { n: 3 }
   r := Ref:new(dato)
-  stdo.line(dato.n) // ERROR: dato ya no tiene valor: se movió a Ref:new
+  stdo.line(dato.n) // ERROR: dato no longer has a value: it moved to Ref:new (line 14). Use clone dato if you need a copy
   otro! := r
-  tomar(r) // ERROR: r ya no tiene valor
+  tomar(r) // ERROR: r no longer has a value: it moved to otro (line 16). Use clone r if you need a copy
   tomar(otro)
   sobre := Sobre { campo: otro }
   caja := ref sobre
-  tomar(sobre.campo) // ERROR: sobre ya no tiene valor: se movió a ref
-  falso := Ref<Dato> {} // ERROR: Ref no se construye con un literal
+  tomar(sobre.campo) // ERROR: sobre no longer has a value: it moved to ref (line 20). Use clone sobre if you need a copy
+  falso := Ref<Dato> {} // ERROR: Ref cannot be constructed with a literal
 }

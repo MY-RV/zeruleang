@@ -15,29 +15,29 @@ fail() { raise Failure {} }
 main() {
   dato := make()
   same := fiber dato.read()
-  stdo.line(dato.n) // ERROR: dato ya no tiene valor
-  same.wait() // WARNING: se ignora un Result
+  stdo.line(dato.n) // ERROR: dato no longer has a value: it moved to the task (line 17). Use clone dato if you need a copy
+  same.wait() // WARNING: unused Result
 
   a := make()
-  direct := async a.read() // ERROR: trasladar a: el tipo Token está marcado #[sglthrd]
-  direct.wait() // WARNING: se ignora un Result
+  direct := async a.read() // ERROR: cannot move a: type Token is marked #[sglthrd]
+  direct.wait() // WARNING: unused Result
   b := make()
-  dedicated := thread b.read() // ERROR: trasladar b: el tipo Token está marcado #[sglthrd]
-  dedicated.wait() // WARNING: se ignora un Result
+  dedicated := thread b.read() // ERROR: cannot move b: type Token is marked #[sglthrd]
+  dedicated.wait() // WARNING: unused Result
 
   child := fiber make()
-  moved := thread child.wait() // ERROR: trasladar child: resultado de Async llega al tipo Token marcado #[sglthrd]
-  moved.wait() // WARNING: se ignora un Result
+  moved := thread child.wait() // ERROR: cannot move child: Async result reaches type Token marked #[sglthrd]
+  moved.wait() // WARNING: unused Result
 
   erased := fiber hide()
-  other := async erased.wait() // ERROR: trasladar erased: resultado de Async → implementación de Readable llega al tipo Token marcado #[sglthrd]
-  other.wait() // WARNING: se ignora un Result
+  other := async erased.wait() // ERROR: cannot move erased: Async result → implementation of Readable reaches type Token marked #[sglthrd]
+  other.wait() // WARNING: unused Result
 
   group := Async:all([fiber hide()])
-  all := thread group.wait() // ERROR: trasladar group: elemento del array → resultado de Async → implementación de Readable llega al tipo Token marcado #[sglthrd]
-  all.wait() // WARNING: se ignora un Result
+  all := thread group.wait() // ERROR: cannot move group: array element → Async result → implementation of Readable reaches type Token marked #[sglthrd]
+  all.wait() // WARNING: unused Result
 
   failed := fiber fail()
-  outside := thread failed.wait() // ERROR: trasladar failed: error de Result → implementación de Error llega al tipo Failure marcado #[sglthrd]
-  outside.wait() // WARNING: se ignora un Result
+  outside := thread failed.wait() // ERROR: cannot move failed: Result error → implementation of Error reaches type Failure marked #[sglthrd]
+  outside.wait() // WARNING: unused Result
 }

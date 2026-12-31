@@ -34,12 +34,13 @@ func TestWaitingErrorEmission(t *testing.T) {
 		}
 		if emission.NeedsTokio != (runtime == "tokio") || strings.Contains(emission.Code, "async fn zr_main()") ||
 			!strings.Contains(emission.Code, "fn __zr_report(&self) -> ::std::string::String { crate::zr_rt::execute(self.errmsg()) }") {
-			t.Errorf("%s: el informe debe conducir el futuro fuera de main", runtime)
+			t.Errorf("%s: reporting must drive the future outside main", runtime)
 		}
 	}
 }
 
 func TestWaitingErrorReport(t *testing.T) {
+	mustRunner(t)
 	taskRuntimes(t, func(t *testing.T, runtime string) {
 		path := filepath.Join(sharedTempDir(t), "main.zr")
 		if err := os.WriteFile(path, []byte(waitingErrorSource), 0o644); err != nil {
@@ -54,8 +55,8 @@ func TestWaitingErrorReport(t *testing.T) {
 		defer cancel()
 		out, err := mustRunner(t).ExecCmd(ctx, nil, bin).CombinedOutput()
 		exit, ok := err.(*exec.ExitError)
-		if !ok || exit.ExitCode() != 1 || string(out) != "limitación: cierre\nfallo anterior: cuerpo\n" {
-			t.Fatalf("salida=%q error=%v timeout=%v", out, err, ctx.Err())
+		if !ok || exit.ExitCode() != 1 || string(out) != "limitation: cierre\nprevious failure: cuerpo\n" {
+			t.Fatalf("output=%q error=%v timeout=%v", out, err, ctx.Err())
 		}
 	})
 }

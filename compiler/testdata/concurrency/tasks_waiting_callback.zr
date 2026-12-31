@@ -57,7 +57,7 @@ chain(): i32 {
     gate.v.set(true)
     gate.v.wakeAll()
   }
-  release.wait() // WARNING: se ignora un Result
+  release.wait() // WARNING: unused Result
   total, err := current.wait()
   if err != nil { raise err }
   return total

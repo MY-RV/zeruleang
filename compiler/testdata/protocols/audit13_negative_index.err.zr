@@ -1,6 +1,6 @@
 main() {
  xs := [1, 2]
  i! := -1
- stdo.line(xs[0 - 1]) // ERROR: un índice no puede ser negativo
- stdo.line(xs[i]) // ERROR: un índice no puede ser negativo
+ stdo.line(xs[0 - 1]) // ERROR: index cannot be negative (-1)
+ stdo.line(xs[i]) // ERROR: index cannot be negative (-1)
 }

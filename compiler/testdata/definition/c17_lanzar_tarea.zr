@@ -5,7 +5,7 @@ procesar(n: i32) {}
 
 main() {
   t := async calcular(10)        // una función
-  u := thread for x in lista() { // un bloque  // WARNING: tarea huérfana sin manejo de error
+  u := thread for x in lista() { // un bloque  // WARNING: orphaned task with no error handling
     procesar(x)
   }
 

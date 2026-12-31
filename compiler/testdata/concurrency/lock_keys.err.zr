@@ -5,33 +5,33 @@ vista(s: text): text => s[..1]
 main() {
   r := ref 1
   s := ref 2
-  _ := Lock:keys() // ERROR: Lock:keys necesita al menos un destino
-  _ := Lock:keys(r.read, { entry: "immediate" }) // ERROR: Lock:keys no recibe opciones
+  _ := Lock:keys() // ERROR: Lock:keys needs at least one target
+  _ := Lock:keys(r.read, { entry: "immediate" }) // ERROR: Lock:keys takes no options
   opciones := ({ poisoned: "error" })
-  _ := Lock:keys((r.read, s.read), opciones) // ERROR: Lock:keys no recibe opciones
-  _ := Lock:keys((r.write, r.read)) // ERROR: lock repite una pieza
-  _ := LockKey {} // ERROR: LockKey no se fabrica
-  _ := LockKey:new() // ERROR: LockKey no se fabrica
-  _ := Lock {} // ERROR: Lock no se fabrica
+  _ := Lock:keys((r.read, s.read), opciones) // ERROR: Lock:keys takes no options
+  _ := Lock:keys((r.write, r.read)) // ERROR: duplicate lock target
+  _ := LockKey {} // ERROR: LockKey cannot be built with a literal
+  _ := LockKey:new() // ERROR: LockKey cannot be constructed directly
+  _ := Lock {} // ERROR: Lock cannot be built with a literal
   llaves := Lock:keys(r.write:{v})
-  v = 3 // ERROR: v solo se puede usar dentro de lock sobre sus llaves
-  _ := lock s.read { stdo.line(v) } // ERROR: v solo se puede usar dentro de lock sobre sus llaves
-  _ := lock r.write { v += 1 } // ERROR: v solo se puede usar dentro de lock sobre sus llaves
+  v = 3 // ERROR: v can only be used inside lock on its lock keys
+  _ := lock s.read { stdo.line(v) } // ERROR: v can only be used inside lock on its lock keys
+  _ := lock r.write { v += 1 } // ERROR: v can only be used inside lock on its lock keys
   _ := lock llaves { raise "sale" } rescue(e) {
-    stdo.line(v) // ERROR: v solo se puede usar dentro de lock sobre sus llaves
+    stdo.line(v) // ERROR: v can only be used inside lock on its lock keys
   }
-  stdo.line(v) // ERROR: v solo se puede usar dentro de lock sobre sus llaves
-  _ := lock (llaves, r.read) {} // ERROR: lock repite una pieza
-  llaves.clearPoison(1) // ERROR: clearPoison() no recibe argumentos
+  stdo.line(v) // ERROR: v can only be used inside lock on its lock keys
+  _ := lock (llaves, r.read) {} // ERROR: duplicate lock target
+  llaves.clearPoison(1) // ERROR: clearPoison() takes no arguments or type arguments
   _ := lock r.read as {key} {
-    _ := key.anyPoisoned(r) // ERROR: anyPoisoned() no recibe argumentos
+    _ := key.anyPoisoned(r) // ERROR: anyPoisoned() takes no arguments or type arguments
   }
-  _ := key // ERROR: key no existe
+  _ := key // ERROR: key does not exist
   texto := ref "zerulean"
   k := Lock:keys(texto.read:{v: dato})
   fuera := "x"
   _ := lock k {
-    fuera = vista(dato) // ERROR: la vista no puede sobrevivir al lock
+    fuera = vista(dato) // ERROR: view cannot outlive the lock
   }
   stdo.line(fuera)
 }

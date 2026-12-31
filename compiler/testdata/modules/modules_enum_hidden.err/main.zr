@@ -1,2 +1,2 @@
-import { Hidden } from "./items" // ERROR: es loc y no se puede importar
+import { Hidden } from "./items" // ERROR: Hidden is loc and cannot be imported
 main() { }

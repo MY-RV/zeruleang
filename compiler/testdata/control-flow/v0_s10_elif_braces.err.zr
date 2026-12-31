@@ -1,2 +1,2 @@
 flush() {}
-main() { if false {} elif true flush() } // ERROR: usa { flush() } o => flush()
+main() { if false {} elif true flush() } // ERROR: use { flush() } or => flush()

@@ -8,6 +8,7 @@ import (
 )
 
 func TestRefsUnrelatedGenerics(t *testing.T) {
+	mustRunner(t)
 	source, err := os.ReadFile(filepath.Join(root, "protocols", "generic_iterators.zr"))
 	if err != nil {
 		t.Fatal(err)
@@ -27,7 +28,7 @@ func TestRefsUnrelatedGenerics(t *testing.T) {
 	}
 	for _, line := range strings.Split(base, "\n") {
 		if strings.HasPrefix(line, "fn ") && strings.Contains(line, "<T:") && !strings.Contains(code, line) {
-			t.Fatalf("una caja ajena cambió la firma de una función genérica: %s", line)
+			t.Fatalf("an unrelated box changed the generic function signature: %s", line)
 		}
 	}
 	out, stderr, err := runRefSource(t, mixed, "std", false)
@@ -36,6 +37,7 @@ func TestRefsUnrelatedGenerics(t *testing.T) {
 	}
 }
 func TestRefsDisposableSiblingBorrows(t *testing.T) {
+	mustRunner(t)
 	source := `import { Ref } from "zr:sync"
 
 struct Part { n: i32 }
@@ -55,6 +57,7 @@ main() {
 	}
 }
 func TestRefsDeferTaskCapture(t *testing.T) {
+	mustRunner(t)
 	source := `import { Ref } from "zr:sync"
 
 main(){

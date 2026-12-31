@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // El propósito viaja con el valor y sus componentes. Solo los diagnósticos
@@ -85,7 +85,7 @@ func (to transferPurpose) destination() string {
 	case moveAssignment, moveArgument, moveFixedCast:
 		return to.name
 	case moveField:
-		return "el campo " + to.name
+		return "the field " + to.name
 	case moveCallArgument:
 		return to.name + "()"
 	case moveCombine:
@@ -95,35 +95,35 @@ func (to transferPurpose) destination() string {
 	case moveLocalArrow:
 		return "local arrow"
 	case moveConditional:
-		return "el ternario"
+		return "the ternary"
 	case moveBlock:
-		return "el bloque"
+		return "the block"
 	case moveTaskCapture:
-		return "la tarea"
+		return "the task"
 	case moveArrowCapture:
-		return "la arrow"
+		return "the arrow function"
 	case moveDefer:
 		return "defer"
 	case moveDispose, moveDisposeArgument:
 		return "dispose()"
 	case moveElement:
-		return "el elemento"
+		return "the element"
 	case moveArray:
-		return "el array"
+		return "the array"
 	case moveFill:
 		return "fill"
 	case moveTuple:
-		return "la tupla"
+		return "the tuple"
 	case moveGroup:
-		return "el space"
+		return "the argument group"
 	case moveDestructure:
-		return "desarmar"
+		return "the destructuring"
 	case moveCoalesce:
 		return "??"
 	case movePreparedArgument:
-		return "el argumento"
+		return "the argument"
 	case moveInvoke, moveInvokeArgument:
-		return "la llamada"
+		return "the call"
 	case moveRef:
 		if to.name != "" {
 			return to.name
@@ -134,24 +134,24 @@ func (to transferPurpose) destination() string {
 	case moveYield:
 		return "yield"
 	case moveYieldSource:
-		return "el Yield"
+		return "the Yield"
 	case moveFor:
-		return "el for"
+		return "the for loop"
 	case moveTraversal:
-		return "el recorrido"
+		return "the iteration"
 	case moveFilter:
 		return "filter"
 	case moveIterator:
-		return "el iterador"
+		return "the iterator"
 	}
-	panic("propósito de movimiento desconocido")
+	panic("unknown move purpose")
 }
 
 func (to transferPurpose) movedTo() string {
 	if to.kind == moveReturn {
-		return "con return"
+		return "with return"
 	}
-	return "a " + to.destination()
+	return "to " + to.destination()
 }
 
 type movedAt struct {
@@ -180,7 +180,7 @@ func mergeMoves(a, b movedAt) movedAt {
 func (c *checker) checkCleanupMove(move movedAt) {
 	if st := move.disposable; st != nil {
 		// A whole-value use includes the cleanup that runs when an owner leaves.
-		msg := fmt.Sprintf("no se mueve un campo de %s con [dispose] sin reponerlo; repón el campo o usa clone", st.Name)
+		msg := fmt.Sprintf("cannot move a field out of %s with [dispose] without replacing it; replace the field or use clone", st.Name)
 		for _, err := range c.errs {
 			if err.Pos == move.pos && err.Msg == msg {
 				return
@@ -212,7 +212,7 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 		actual.used = true
 	}
 	if c.st.initialization[vi.v]&unassigned != 0 && !c.st.dead {
-		c.errf(p, "%s puede no tener valor; asígnale uno antes de leerla", vi.v.Name)
+		c.errf(p, "%s may be uninitialized; assign it a value before reading it", vi.v.Name)
 	}
 	if m, ok := c.st.moved[vi.v]; ok && !c.st.dead {
 		if m.to.argument {
@@ -223,17 +223,17 @@ func (c *checker) useRoot(vi *varInfo, p syntax.Pos) {
 		if m.to.kind == moveFilter && ir.IsCloneable(vi.v.Type) {
 			c.reusedFilter(vi.v.Name, m, p)
 		} else if vi.v.Type.Kind() == ir.KAsync {
-			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). Usa iref t para compartir la tarea", vi.v.Name, m.to.movedTo(), m.pos.Line)
+			c.errf(p, "%s no longer has a value: it moved %s (line %d). Use iref t to share the task", vi.v.Name, m.to.movedTo(), m.pos.Line)
 		} else if containsOwnedYield(vi.v.Type) {
-			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). Yield no se puede clonar; crea otro iterador", vi.v.Name, m.to.movedTo(), m.pos.Line)
+			c.errf(p, "%s no longer has a value: it moved %s (line %d). Yield cannot be cloned; create another iterator", vi.v.Name, m.to.movedTo(), m.pos.Line)
 		} else if containsUninit(vi.v.Type) {
-			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). La reserva de mem.uninit no se puede clonar", vi.v.Name, m.to.movedTo(), m.pos.Line)
+			c.errf(p, "%s no longer has a value: it moved %s (line %d). The mem.uninit allocation cannot be cloned", vi.v.Name, m.to.movedTo(), m.pos.Line)
 		} else if containsOwner(vi.v.Type) {
-			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). El dueño de mem.create no se puede clonar", vi.v.Name, m.to.movedTo(), m.pos.Line)
+			c.errf(p, "%s no longer has a value: it moved %s (line %d). The mem.create owner cannot be cloned", vi.v.Name, m.to.movedTo(), m.pos.Line)
 		} else if ir.ContainsOwned(vi.v.Type, ir.IsAtomic) {
-			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). Un atómico no se clona", vi.v.Name, m.to.movedTo(), m.pos.Line)
+			c.errf(p, "%s no longer has a value: it moved %s (line %d). An atomic value cannot be cloned", vi.v.Name, m.to.movedTo(), m.pos.Line)
 		} else {
-			c.errf(p, "%s ya no tiene valor: se movió %s (línea %d). Usa clone %s si necesitas una copia", vi.v.Name, m.to.movedTo(), m.pos.Line, vi.v.Name)
+			c.errf(p, "%s no longer has a value: it moved %s (line %d). Use clone %s if you need a copy", vi.v.Name, m.to.movedTo(), m.pos.Line, vi.v.Name)
 		}
 		delete(c.st.moved, vi.v)
 	}
@@ -245,7 +245,7 @@ func (c *checker) reusedArgument(m movedAt, name string, p syntax.Pos) {
 			c.reusedArgument(other, name, p)
 		}
 	}
-	c.errf(m.pos, "%s se entrega aquí y vuelve a usarse en la línea %d. Escribe clone %s", name, p.Line, name)
+	c.errf(m.pos, "%s is moved here and used again on line %d. Write clone %s", name, p.Line, name)
 }
 
 func requiresExplicitClone(t ir.Type) bool {
@@ -263,7 +263,7 @@ func (c *checker) consume(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
 
 func (c *checker) consumePart(x ir.Expr, to transferPurpose, p syntax.Pos) ir.Expr {
 	if len(c.cursorDeps(x)) > 0 {
-		c.errf(p, "el iterador conserva un préstamo y no puede entregarlo a %s; consúmelo dentro de su scope", to.destination())
+		c.errf(p, "iterator holds a borrow and cannot be moved to %s; consume it within its scope", to.destination())
 		return x
 	}
 	return c.consumeMemory(x, to, p)
@@ -280,11 +280,11 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 			c.checkLockReturn(m, p)
 			return x
 		}
-		c.errf(p, "no se puede demostrar la vida de ActiveLock en %s; usa activo, err := llaves.lock()", to.destination())
+		c.errf(p, "cannot prove the lifetime of ActiveLock in %s; use active, err := keys.lock()", to.destination())
 		return x
 	}
 	if containsKeys(x.Type()) && to.kind != moveAssignment && to.kind != moveCallArgument && to.kind != moveInvokeArgument {
-		c.errf(p, "las llaves de lock no pueden salir de su ámbito en %s", to.destination())
+		c.errf(p, "lock keys cannot escape their scope in %s", to.destination())
 		return x
 	}
 	if containsToken(x.Type()) {
@@ -295,23 +295,23 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 	}
 	if c.inLock() && ir.IsOwned(x.Type()) {
 		if _, loans := c.viewOf(x); lockedPlace(x) || hasLockLoan(loans) {
-			c.errf(p, "no se puede mover el valor prestado por lock; usa clone")
+			c.errf(p, "cannot move the value borrowed through lock; use clone")
 			return x
 		}
 	}
 	if optionalLoanRoot(x) != nil {
 		if to.isDispose() {
-			c.errf(p, "no puedes soltar un resultado prestado; su dueño debe soltarlo")
+			c.errf(p, "cannot drop a borrowed result; its owner must drop it")
 			return x
 		}
 		return c.optionalLoanCopy(x, p)
 	}
 	if projection := ir.HandleProjection(x); projection != nil && ir.IsOwned(x.Type()) {
-		c.errf(p, "no se puede mover el valor prestado de %s; usa clone", projectionName(projection))
+		c.errf(p, "cannot move the borrowed value from %s; use clone", projectionName(projection))
 		return x
 	}
 	if indirectPlace(x) && ir.IsOwned(x.Type()) {
-		c.errf(p, "no se puede mover %s a través de una dirección; usa clone para copiarlo", x.Type())
+		c.errf(p, "cannot move %s through an address; use clone to copy it", x.Type())
 		return x
 	}
 	fixed := ir.IsFixedArray(x.Type())
@@ -333,7 +333,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		return x
 	case *ir.InterfaceValue:
 		if x.X.Type() == ir.LockType {
-			c.errf(p, "no se puede demostrar la vida de las llaves en una interfaz propia; pásalas a un parámetro prestado")
+			c.errf(p, "cannot prove the lifetime of the lock keys in an owned interface; pass them to a borrowed parameter")
 			return x
 		}
 		x.X = c.consumePart(x.X, to, p)
@@ -377,10 +377,10 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 	// Un movimiento no puede dejar un hueco en el almacenamiento del módulo.
 	if v != nil && v.Global != nil {
 		if !ir.IsCloneable(x.Type()) || to.isDispose() {
-			c.errf(p, "no se puede mover %s desde una variable del módulo", x.Type())
+			c.errf(p, "cannot move %s out of a module variable", x.Type())
 			return x
 		}
-		return c.needClone(x, p, "la variable del módulo conserva el valor")
+		return c.needClone(x, p, "module variable retains the value")
 	}
 	borrowed := v != nil && (v.Borrowed || v.Param && v.Mode != "*") || exclusiveResult(x) != nil || throughExclusive(x)
 	if _, generic := x.Type().(*ir.TypeParam); generic || ir.HandleName(x.Type()) == "RefLock" {
@@ -395,29 +395,29 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		view, _ := c.viewOf(x)
 		if borrowed || indexed(x) || view != nil || v != nil && (v.IsView || deferredView) {
 			if ir.ContainsExclusive(x.Type()) {
-				c.errf(p, "no se puede mover %s desde un préstamo: contiene un préstamo exclusivo", x.Type())
+				c.errf(p, "cannot move %s out of a borrow: it contains an exclusive borrow", x.Type())
 				return x
 			}
 			if containsUninit(x.Type()) {
-				c.errf(p, "no se puede mover la reserva de mem.uninit desde un préstamo o elemento de array")
+				c.errf(p, "cannot move the mem.uninit allocation out of a borrow or an array element")
 				return x
 			}
 			if containsOwner(x.Type()) {
-				c.errf(p, "no se puede mover el dueño de mem.create desde un préstamo o elemento de array")
+				c.errf(p, "cannot move the mem.create owner out of a borrow or an array element")
 				return x
 			}
 			if ir.ContainsOwned(x.Type(), ir.IsAtomic) {
-				c.errf(p, "no se puede mover %s desde un préstamo o elemento de array; un atómico no se clona", x.Type())
+				c.errf(p, "cannot move %s out of a borrow or an array element; atomic values cannot be cloned", x.Type())
 				return x
 			}
-			c.errf(p, "no se puede mover %s desde un préstamo o elemento de array; usa clone para copiarlo", x.Type())
+			c.errf(p, "cannot move %s out of a borrow or an array element; use clone to copy it", x.Type())
 			return x
 		}
 	}
 	if fixed {
 		view, _ := c.viewOf(x)
 		if borrowed || indexed(x) || view != nil || v != nil && (v.IsView || deferredView) {
-			c.errf(p, "no se puede mover el array fijo desde un préstamo o elemento de array; usa clone para copiarlo")
+			c.errf(p, "cannot move the fixed-length array out of a borrow or an array element; use clone to copy it")
 			return x
 		}
 	}
@@ -425,7 +425,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 	// no clonable del entorno de una función que conserva la captura.
 	if (v == nil || v.IsView) && !ir.IsCloneable(x.Type()) {
 		if _, origins := c.viewOf(x); hasCaptureLoan(origins) {
-			c.errf(p, "el resultado prestado no puede clonarse; conserva su origen hasta el último uso")
+			c.errf(p, "borrowed result cannot be cloned; keep its source alive until the last use")
 			return x
 		}
 	}
@@ -433,7 +433,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		c.ownContainer(v)
 	}
 	if (borrowed || indexed(x) || deferredView || v != nil && v.IsView) && containsOwnedYield(x.Type()) {
-		c.errf(p, "Yield no se puede clonar desde un préstamo; recibe el valor con * o usa su dueño directamente")
+		c.errf(p, "Yield cannot be cloned from a borrow; take the value with * or use its owner directly")
 		return x
 	}
 	if tp, ok := x.Type().(*ir.TypeParam); ok && copiesByValue(tp) {
@@ -443,31 +443,31 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 		return x
 	}
 	if to.argument && field != nil && (borrowed || optionalField(x)) {
-		return c.needClone(x, p, "no se puede entregar el campo "+field.Field.Name+"; usa clone")
+		return c.needClone(x, p, "cannot move field "+field.Field.Name+"; use clone")
 	}
 	if view, _ := c.viewOf(x); view != nil || borrowed || deferredView || v != nil && v.IsView || optionalField(x) {
 		if !ir.IsCloneable(x.Type()) {
 			c.borrowedOwnershipError(x, p)
 			return x
 		}
-		return c.needClone(x, p, to.destination()+" necesita un valor propio")
+		return c.needClone(x, p, to.destination()+" needs an owned value")
 	}
 	if v == nil {
 		return x
 	}
 	if to.isDispose() && c.pendingDisposeUse(fieldPlace{v, path}) {
-		c.errf(p, "%s tiene un defer pendiente; usa dispose() después de esa limpieza", v.Name)
+		c.errf(p, "%s has a pending defer; call dispose() after that cleanup", v.Name)
 		return x
 	}
 	if !to.isDispose() && len(c.deferred[v]) > 0 && c.deferDepth == 0 {
-		return c.needClone(x, p, v.Name+" tiene un defer pendiente")
+		return c.needClone(x, p, v.Name+" has a pending defer")
 	}
 	to.argument = to.argument && field == nil && ir.IsCloneable(x.Type()) && !c.memoryLent(v, path)
 	if c.borrowedPath(v, path) || to.argument && c.hasReadLoan(v, path) {
 		if to.argument {
 			c.checkLoans(v, path, "", p)
 		}
-		return c.needClone(x, p, v.Name+" tiene un préstamo activo")
+		return c.needClone(x, p, v.Name+" has an active borrow")
 	}
 	c.useRoot(&varInfo{v: v}, p)
 	c.usePath(v, path, p)

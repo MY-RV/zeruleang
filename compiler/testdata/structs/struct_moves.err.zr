@@ -3,41 +3,41 @@ struct Outer { left: Inner; right: Inner }
 use(o: Outer) { stdo.line(o.right.text) }
 main() {
   a := Inner { text: "a" }
-  b := a // WARNING: solo renombra a
-  stdo.line(a.text) // ERROR: ya no tiene valor
+  b := a // WARNING: b just renames a
+  stdo.line(a.text) // ERROR: a no longer has a value: it moved to b (line 6). Use clone a if you need a copy
   c := Outer { left: b, right: Inner { text: "r" } }
-  stdo.line(b.text) // ERROR: ya no tiene valor
+  stdo.line(b.text) // ERROR: b no longer has a value: it moved to the field left (line 8). Use clone b if you need a copy
   left := c.left
   stdo.line(c.right.text)
-  use(c) // ERROR: falta left
-  stdo.line(c.left.text) // ERROR: falta left
+  use(c) // ERROR: c is incomplete: left was moved on line 10
+  stdo.line(c.left.text) // ERROR: c is incomplete: left was moved on line 10
   c.left = Inner { text: "refilled" }
   use(c)
   name := c.right.text
-  stdo.line(c.right.text) // ERROR: falta right.text
-  c.right.text += "x" // ERROR: falta right.text
+  stdo.line(c.right.text) // ERROR: c is incomplete: right.text was moved on line 16
+  c.right.text += "x" // ERROR: c is incomplete: right.text was moved on line 16
   c.right.text = "restored"
   use(c)
   for _ in 0..2 {
-    saved := c // ERROR: se mueve dentro del for // WARNING: solo renombra c
+    saved := c // ERROR: c is moved inside the for loop and has no value on the next iteration. Use clone c // WARNING: saved just renames c
   }
 }
 ownedText(s: *text) {
-  saved := s // WARNING: solo renombra s
-  stdo.line(s) // ERROR: ya no tiene valor
+  saved := s // WARNING: saved just renames s
+  stdo.line(s) // ERROR: s no longer has a value: it moved to saved (line 26). Use clone s if you need a copy
 }
 ownedStruct(i: *Inner) {
-  saved := i // WARNING: solo renombra i
-  stdo.line(i.text) // ERROR: ya no tiene valor
+  saved := i // WARNING: saved just renames i
+  stdo.line(i.text) // ERROR: i no longer has a value: it moved to saved (line 30). Use clone i if you need a copy
 }
 partialLoop() {
   i := Inner { text: "loop" }
   for _ in 0..2 {
-    saved := i.text // ERROR: se mueve dentro del for
+    saved := i.text // ERROR: i.text is moved inside the for loop and has no value on the next iteration. Use clone
   }
 }
 branchMove(c: bool) {
   i := Inner { text: "branch" }
-  if c { saved := i } // WARNING: solo renombra i
-  stdo.line(i.text) // ERROR: ya no tiene valor
+  if c { saved := i } // WARNING: saved just renames i
+  stdo.line(i.text) // ERROR: i no longer has a value: it moved to saved (line 41). Use clone i if you need a copy
 }

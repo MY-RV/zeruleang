@@ -9,10 +9,10 @@ invalid digit found in string
 number too large to fit in target type
 cannot parse integer from empty string
 invalid float literal
-número fuera de rango
-número fuera de rango
-número fuera de rango
-número fuera de rango
+number out of range
+number out of range
+number out of range
+number out of range
 pair passed
 17
 17

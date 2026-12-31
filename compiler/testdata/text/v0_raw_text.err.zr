@@ -1,1 +1,1 @@
-main() { stdo.line(r"raw") } // ERROR: esperaba ',', encontré "raw"
+main() { stdo.line(r"raw") } // ERROR: expected ',', found "raw"

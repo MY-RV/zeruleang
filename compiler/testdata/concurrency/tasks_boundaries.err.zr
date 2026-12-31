@@ -2,10 +2,10 @@
 struct Local { value: i32 }
 
 launch<T>(value: *T) {
-  t := thread { return value } // WARNING: tarea huérfana
+  t := thread { return value } // WARNING: orphaned task with no error handling
 }
 forward<T>(value: *T) { launch(value) }
 
 main() {
-  forward(Local { value: 1 }) // ERROR: forward() traslada value a otro hilo: el tipo Local está marcado #[sglthrd]
+  forward(Local { value: 1 }) // ERROR: forward() moves value to another thread: type Local is marked #[sglthrd]
 }

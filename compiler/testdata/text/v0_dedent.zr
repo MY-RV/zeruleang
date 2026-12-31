@@ -2,6 +2,6 @@ main() {
     value := `
     first
       indented
- less` // WARNING: la línea tiene menos sangría que la apertura
+ less` // WARNING: line is indented less than the opening
     stdo.line(value)
 }

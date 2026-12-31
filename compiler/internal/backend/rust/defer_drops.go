@@ -1,6 +1,6 @@
 package rust
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 // Las secuencias no abren un ámbito nuevo. Tanto el almacenamiento como el
 // orden de limpieza siguen las declaraciones directas del bloque.

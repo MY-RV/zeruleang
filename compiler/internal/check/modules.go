@@ -3,9 +3,9 @@ package check
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
-	"github.com/my-rv/zeruleang/stdlib"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/stdlib"
 )
 
 func visibility(vis, fallback string) string {
@@ -20,12 +20,12 @@ func (p *programCheck) registerTypes(c *checker, attrs map[*syntax.StructDecl]ir
 	for _, d := range file.Types {
 		_, primitive := ir.Lookup(d.Name)
 		if primitive || prelude[d.Name] || d.Name == "this" || p.declarations[file][d.Name] != nil {
-			c.errf(d.Pos, "%s ya existe o está reservado", d.Name)
+			c.errf(d.Pos, "%s already exists or is reserved", d.Name)
 			continue
 		}
 		vis := visibility(d.Vis, "loc")
 		if vis == "prv" {
-			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+			c.errf(d.Pos, "prv is only for fields or methods; use loc")
 		}
 		decl := &ir.GroupDecl{Name: d.Name, Vis: vis, Module: m}
 		a := &groupAlias{decl: decl, syntax: d.Type, owner: c}
@@ -36,16 +36,16 @@ func (p *programCheck) registerTypes(c *checker, attrs map[*syntax.StructDecl]ir
 
 	for _, d := range file.Interfaces {
 		if p.declarations[file][d.Name] != nil || prelude[d.Name] || d.Name == "this" {
-			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+			c.errf(d.Pos, "%s already exists or is reserved; use another name", d.Name)
 			continue
 		}
 		if _, ok := ir.Lookup(d.Name); ok {
-			c.errf(d.Pos, "%s ya existe o está reservado", d.Name)
+			c.errf(d.Pos, "%s already exists or is reserved", d.Name)
 			continue
 		}
 		i := &ir.Interface{Name: d.Name, Module: m, Vis: visibility(d.Vis, "loc"), Explicit: d.Explicit}
 		if i.Vis == "prv" {
-			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+			c.errf(d.Pos, "prv is only for fields or methods; use loc")
 		}
 		i.TypeParams = c.makeTypeParams(d.TypeParams)
 		c.typeParams = nil
@@ -58,12 +58,12 @@ func (p *programCheck) registerTypes(c *checker, attrs map[*syntax.StructDecl]ir
 	for _, d := range file.Structs {
 		_, primitive := ir.Lookup(d.Name)
 		if primitive || (prelude[d.Name] && file != p.preludeFile) || d.Name == "this" || p.declarations[file][d.Name] != nil {
-			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+			c.errf(d.Pos, "%s already exists or is reserved; use another name", d.Name)
 			continue
 		}
 		vis := visibility(d.Vis, "loc")
 		if vis == "prv" {
-			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+			c.errf(d.Pos, "prv is only for fields or methods; use loc")
 		}
 		st := &ir.Struct{COpaque: d.COpaque, Name: d.Name, Vis: vis, Module: m, Attrs: attrs[d], Protocols: map[string]*ir.Func{}}
 		if d.RustPath != "" {
@@ -100,12 +100,12 @@ func (p *programCheck) registerValues(c *checker) {
 	for _, d := range file.Constants {
 		_, primitive := ir.Lookup(d.Name)
 		if primitive || prelude[d.Name] || d.Name == "this" || p.declarations[file][d.Name] != nil {
-			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+			c.errf(d.Pos, "%s already exists or is reserved; use another name", d.Name)
 			continue
 		}
 		vis := visibility(d.Vis, "loc")
 		if vis == "prv" {
-			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+			c.errf(d.Pos, "prv is only for fields or methods; use loc")
 		}
 		v := &ir.Constant{Name: d.Name, Module: m, Vis: vis, T: ir.Invalid}
 		c.constants[d.Name], p.declarations[file][d.Name] = v, v
@@ -114,12 +114,12 @@ func (p *programCheck) registerValues(c *checker) {
 	for _, d := range file.Globals {
 		_, primitive := ir.Lookup(d.Name)
 		if primitive || prelude[d.Name] || d.Name == "this" || p.declarations[file][d.Name] != nil {
-			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+			c.errf(d.Pos, "%s already exists or is reserved; use another name", d.Name)
 			continue
 		}
 		vis := visibility(d.Vis, "loc")
 		if vis == "prv" {
-			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+			c.errf(d.Pos, "prv is only for fields or methods; use loc")
 		}
 		g := &ir.Global{Module: m, Vis: vis}
 		g.Var = &ir.Var{Name: d.Name, Type: ir.Invalid, Global: g}
@@ -132,17 +132,17 @@ func (p *programCheck) registerValues(c *checker) {
 			continue
 		}
 		if c.aliases[d.Name] != nil {
-			c.errf(d.Pos, "%s ya está reservado; usa otro nombre", d.Name)
+			c.errf(d.Pos, "%s is already reserved; use another name", d.Name)
 			continue
 		}
 		_, primitive := ir.Lookup(d.Name)
 		if primitive || prelude[d.Name] || d.Name == "this" || p.declarations[file][d.Name] != nil {
-			c.errf(d.Pos, "%s ya existe o está reservado; usa otro nombre", d.Name)
+			c.errf(d.Pos, "%s already exists or is reserved; use another name", d.Name)
 			continue
 		}
 		vis := visibility(d.Vis, "loc")
 		if vis == "prv" {
-			c.errf(d.Pos, "prv solo se usa en campos o métodos; usa loc")
+			c.errf(d.Pos, "prv is only for fields or methods; use loc")
 		}
 		fn := &ir.Func{Name: d.Name, Vis: vis, Module: m, Ret: ir.Void, Bridge: d.Bridge, Loose: strings.HasPrefix(d.Name, loosePrefix)}
 		if d.Bridge != nil {
@@ -201,7 +201,7 @@ func (p *programCheck) resolveImports() {
 		for _, imp := range file.Imports {
 			standard := stdlib.NativeModule(imp.Path)
 			if strings.HasPrefix(imp.Path, "zr:") && !standard && imp.Target == nil {
-				c.errf(imp.Pos, "módulo estándar desconocido %s; revisa el import", imp.Path)
+				c.errf(imp.Pos, "unknown standard module %s; check the import", imp.Path)
 				continue
 			}
 			if imp.Extend || imp.Target == nil && !standard {
@@ -213,21 +213,21 @@ func (p *programCheck) resolveImports() {
 					d = p.nativeExport(name.Name)
 				}
 				if d == nil {
-					c.errf(imp.Pos, "%s no existe en %s; revisa el nombre importado", name.Name, imp.Path)
+					c.errf(imp.Pos, "%s does not exist in %s; check the imported name", name.Name, imp.Path)
 					continue
 				}
 				if d.Visibility() == "itn" && imp.Target.Package != file.Package {
-					c.errf(imp.Pos, "%s es itn del otro paquete; usa pub para exportarlo", name.Name)
+					c.errf(imp.Pos, "%s is itn in the other package; use pub to export it", name.Name)
 					continue
 				}
 				if d.Visibility() != "itn" && d.Visibility() != "pub" {
-					c.errf(imp.Pos, "%s es loc y no se puede importar; usa itn o pub", name.Name)
+					c.errf(imp.Pos, "%s is loc and cannot be imported; use itn or pub", name.Name)
 					continue
 				}
 				if name.Alias != "_" {
 					_, primitive := ir.Lookup(name.Alias)
 					if p.declarations[file][name.Alias] != nil || c.imports[name.Alias] != nil || primitive || prelude[name.Alias] || name.Alias == "this" {
-						c.errf(imp.Pos, "%s ya existe en el módulo; renombra el import con as", name.Alias)
+						c.errf(imp.Pos, "%s already exists in the module; rename the import with as", name.Alias)
 						continue
 					}
 					c.imports[name.Alias] = d
@@ -284,11 +284,11 @@ func (p *programCheck) importExtensions() {
 					}
 					found = true
 					if fn.Vis != "itn" && fn.Vis != "pub" {
-						c.errf(n.Pos, "la extensión %s es loc; usa itn o pub", n.Name)
+						c.errf(n.Pos, "extension %s is loc; use itn or pub", n.Name)
 						continue
 					}
 					if fn.Vis == "itn" && fn.Module.Package != c.module.Package {
-						c.errf(n.Pos, "la extensión %s es itn del otro paquete; usa pub para exportarla", n.Name)
+						c.errf(n.Pos, "extension %s is itn in the other package; use pub to export it", n.Name)
 						continue
 					}
 					c.signatureVisible(fn, n.Pos)
@@ -300,15 +300,15 @@ func (p *programCheck) importExtensions() {
 						base = st.Base
 					}
 					if builtinReceiverMethod(owner, n.Alias) || p.methods[base][n.Alias] != nil {
-						c.warnf(n.Pos, "%s ya tiene su propio %s, que tapa a esta extensión; si la quieres usar, renómbrala con as", owner, n.Alias)
+						c.warnf(n.Pos, "%s already has its own %s, which shadows this extension; to use it, rename it with as", owner, n.Alias)
 						continue
 					}
 					if c.extensions[owner][n.Alias] != nil {
-						c.errf(n.Pos, "la extensión %s choca con otra; renómbrala con as", n.Alias)
+						c.errf(n.Pos, "the extension %s collides with another one; rename it with as", n.Alias)
 						continue
 					}
 					if c.extensionNameOverlaps(fn, n.Alias) {
-						c.errf(n.Pos, "más de una extensión %s coincide para el mismo tipo; renombra una con as", n.Alias)
+						c.errf(n.Pos, "multiple %s extensions match the same type; rename one with as", n.Alias)
 						continue
 					}
 					if c.extensions[owner] == nil {
@@ -317,7 +317,7 @@ func (p *programCheck) importExtensions() {
 					c.extensions[owner][n.Alias] = fn
 				}
 				if !found {
-					c.errf(n.Pos, "%s no es una extensión de %s; usa import para declaraciones", n.Name, imp.Path)
+					c.errf(n.Pos, "%s is not an extension of %s; use import for declarations", n.Name, imp.Path)
 				}
 			}
 		}
@@ -480,15 +480,15 @@ func (c *checker) memberVisible(vis string, owner ir.Type, p syntax.Pos, name st
 		return true
 	}
 	if vis == "prv" && (c.fn == nil || !sameOwner(c.fn.Owner, owner) || c.fn.Extension) {
-		c.errf(p, "%s es prv; úsalo solo dentro de los métodos de %s", name, owner.String())
+		c.errf(p, "%s is prv; use it only inside methods of %s", name, owner.String())
 		return false
 	}
 	if decl, ok := owner.(ir.Declaration); vis == "loc" && ok && decl.DeclModule() != c.module {
-		c.errf(p, "%s es loc; usa itn o pub para acceder desde otro archivo", name)
+		c.errf(p, "%s is loc; use itn or pub to access it from another file", name)
 		return false
 	}
 	if decl, ok := owner.(ir.Declaration); vis == "itn" && ok && decl.DeclModule().Package != c.module.Package {
-		c.errf(p, "%s es itn del otro paquete; usa pub para exportarlo", name)
+		c.errf(p, "%s is itn in the other package; use pub to export it", name)
 		return false
 	}
 	return true
@@ -496,7 +496,7 @@ func (c *checker) memberVisible(vis string, owner ir.Type, p syntax.Pos, name st
 
 func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 	if decl, ok := t.(ir.Declaration); ok && decl.Visibility() == "itn" && decl.DeclModule().Package != c.module.Package {
-		c.errf(p, "el tipo %s es itn del otro paquete; usa pub para exportarlo", decl.DeclName())
+		c.errf(p, "type %s is itn in the other package; use pub to export it", decl.DeclName())
 		return false
 	}
 	if c.visibleActive == nil {
@@ -535,7 +535,7 @@ func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 		}
 	case *ir.Interface:
 		if t.Module != c.module && t.Vis != "itn" && t.Vis != "pub" {
-			c.errf(p, "el tipo %s es loc; usa itn o pub para exponerlo a otro archivo", t.Name)
+			c.errf(p, "type %s is loc; use itn or pub to expose it to another file", t.Name)
 			return false
 		}
 		for _, a := range t.Args {
@@ -557,7 +557,7 @@ func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 		}
 	case *ir.Enum:
 		if t.Module != c.module && t.Vis != "itn" && t.Vis != "pub" {
-			c.errf(p, "el tipo %s es loc; usa itn o pub para exponerlo a otro archivo", t.Name)
+			c.errf(p, "type %s is loc; use itn or pub to expose it to another file", t.Name)
 			return false
 		}
 	case *ir.Iterator:
@@ -569,7 +569,7 @@ func (c *checker) typeVisible(t ir.Type, p syntax.Pos) bool {
 			}
 		}
 		if t.Module != c.module && t.Vis != "itn" && t.Vis != "pub" {
-			c.errf(p, "el tipo %s es loc; usa itn o pub para exponerlo a otro archivo", t.Name)
+			c.errf(p, "type %s is loc; use itn or pub to expose it to another file", t.Name)
 			return false
 		}
 	case *ir.Yield:

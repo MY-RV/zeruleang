@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func directCursorCall(x ir.Expr) bool {
@@ -133,7 +133,7 @@ func (c *checker) consumeCursor(x ir.Expr, to transferPurpose, p syntax.Pos) ir.
 
 func (c *checker) cursorSourceVisible(dep loan, scope *scope, p syntax.Pos) bool {
 	if dep.v == nil {
-		c.errf(p, "el iterador conserva un préstamo temporal; guarda primero el dueño en una variable")
+		c.errf(p, "iterator holds a temporary borrow; store the owner in a variable first")
 		return false
 	}
 	for s := scope; s != nil; s = s.parent {
@@ -143,7 +143,7 @@ func (c *checker) cursorSourceVisible(dep loan, scope *scope, p syntax.Pos) bool
 			}
 		}
 	}
-	c.errf(p, "el iterador conserva el préstamo de %s fuera de su scope; crea el iterador dentro del scope de %s", dep.v.Name, dep.v.Name)
+	c.errf(p, "iterator holds a borrow of %s outside its scope; create the iterator within the scope of %s", dep.v.Name, dep.v.Name)
 	return false
 }
 
@@ -185,9 +185,9 @@ func (c *checker) bindOwner(v *ir.Var, x ir.Expr, p syntax.Pos, declare bool) {
 			source, dest := s.vars[dep.v.Name].pos, s.vars[v.Name].pos
 			if source.Line > dest.Line || source.Line == dest.Line && source.Col > dest.Col {
 				if !cursorType(v.Type) {
-					c.errf(p, "%s se suelta antes que %s; declara primero la memoria", dep.v.Name, v.Name)
+					c.errf(p, "%s is dropped before %s; declare the memory first", dep.v.Name, v.Name)
 				} else {
-					c.errf(p, "el iterador conserva el préstamo de %s, que se suelta antes que %s; declara el dueño primero", dep.v.Name, v.Name)
+					c.errf(p, "iterator holds a borrow of %s, which is dropped before %s; declare the owner first", dep.v.Name, v.Name)
 				}
 			}
 		}
@@ -212,9 +212,9 @@ func (c *checker) cursorReturn(x ir.Expr, p syntax.Pos) ir.Expr {
 			}
 			if index == -2 {
 				if dep.v == nil {
-					c.errf(p, "el iterador conserva un préstamo temporal; devuelve un iterador que posea sus capturas")
+					c.errf(p, "iterator holds a temporary borrow; return an iterator that owns its captures")
 				} else {
-					c.errf(p, "el iterador conserva el préstamo de %s local; devuelve un iterador que posea sus capturas", dep.v.Name)
+					c.errf(p, "iterator holds a borrow of local %s; return an iterator that owns its captures", dep.v.Name)
 				}
 				continue
 			}
@@ -226,7 +226,7 @@ func (c *checker) cursorReturn(x ir.Expr, p syntax.Pos) ir.Expr {
 				c.fn.CursorBorrow = &ir.BorrowResult{Sources: []int{index}, Mutable: dep.mode == "&"}
 				c.concreteChanged = true
 			} else if b.Sources[0] != index {
-				c.errf(p, "ambiguo: el iterador devuelto depende de más de un préstamo; usa una sola entrada prestada o conserva copias")
+				c.errf(p, "returned iterator depends on multiple borrows; use one borrowed input or keep copies")
 				break
 			} else if !b.Mutable && dep.mode == "&" {
 				b.Mutable = true

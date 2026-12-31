@@ -1,2 +1,2 @@
-import { hidden } from "secret" // ERROR: es itn del otro paquete
+import { hidden } from "secret" // ERROR: hidden is itn in the other package
 main() {}

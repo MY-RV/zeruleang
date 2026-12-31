@@ -14,7 +14,7 @@ func (ps *parser) importDecl() *ImportDecl {
 	t := ps.next()
 	d := &ImportDecl{Pos: t.Pos, Extend: t.Kind == EXTEND}
 	if !ps.at(LBRACE) {
-		ps.fail(ps.tok().Pos, `usa import { nombre } from "…"`)
+		ps.fail(ps.tok().Pos, `use import { name } from "…"`)
 	}
 	ps.expect(LBRACE)
 	ps.skipNewlines()
@@ -92,7 +92,7 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 		fd.ReceiverMark = mark
 		fd.Associated = ps.next().Kind == COLON
 		if fd.Associated && mark != "" {
-			ps.fail(t.Pos, "un método asociado no lleva marca de receptor")
+			ps.fail(t.Pos, "associated method cannot have a receiver mark")
 		}
 		fd.Name, fd.Protocol = ps.methodName()
 		if ps.at(LSS) {
@@ -101,7 +101,7 @@ func (ps *parser) topDecl(vis string) *FuncDecl {
 	} else if ps.interfaceSignature {
 		fd.ReceiverMark = mark
 	} else if mark != "" {
-		ps.fail(t.Pos, "la marca del receptor necesita Tipo.método(…)")
+		ps.fail(t.Pos, "receiver mark needs Type.method(…)")
 	}
 	if !ps.interfaceSignature && ps.at(HASH) {
 		ps.next()
@@ -221,7 +221,7 @@ func (ps *parser) structFields() []*FieldDecl {
 		if ps.at(COMMA) {
 			ps.next()
 		} else if !ps.at(NEWLINE) && !ps.at(RBRACE) && !ps.afterTypeArgs() {
-			ps.fail(ps.tok().Pos, "separa los campos con fin de línea o ;")
+			ps.fail(ps.tok().Pos, "separate fields with a newline or ;")
 		}
 		ps.skipNewlines()
 	}
@@ -269,7 +269,7 @@ func (ps *parser) enumDecl() *EnumDecl {
 		if ps.at(COMMA) {
 			ps.next()
 		} else if !ps.at(NEWLINE) && !ps.at(RBRACE) && ps.toks[ps.p-1].Pos.Line == ps.tok().Pos.Line {
-			ps.fail(ps.tok().Pos, "separa los casos con coma, fin de línea o ;")
+			ps.fail(ps.tok().Pos, "separate cases with a comma, newline, or ;")
 		}
 		ps.skipNewlines()
 	}
@@ -284,7 +284,7 @@ func (ps *parser) interfaceDecl() *InterfaceDecl {
 		d.Explicit = true
 		t = ps.expect(IDENT)
 		if t.Text != "interface" {
-			ps.fail(t.Pos, "esperaba interface después de explicit")
+			ps.fail(t.Pos, "expected interface after explicit")
 		}
 	}
 	d.Name = ps.expect(IDENT).Text

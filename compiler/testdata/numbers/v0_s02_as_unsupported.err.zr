@@ -1,10 +1,10 @@
 main() {
   decimal := 1i32 as f64
-  takeDecimal(decimal) // ERROR: esperaba f64, llegó Result<f64>
-  c, cErr := true as i32 // ERROR: bool no se convierte a i32 con as; usa b ? 1 : 0
-  d, dErr := 42 as text // ERROR: as necesita una unión literal
+  takeDecimal(decimal) // ERROR: expected f64, got Result<f64>
+  c, cErr := true as i32 // ERROR: bool cannot be converted to i32 with as; use b ? 1 : 0
+  d, dErr := 42 as text // ERROR: as needs a literal union or text code units
   n, err := 42 as i16
-  take(n) // ERROR: puede estar vacío
+  take(n) // ERROR: n may be empty
 }
 take(n: i16) {}
 takeDecimal(n: f64) {}

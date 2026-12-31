@@ -11,14 +11,14 @@ main() {
   value, err := checked {
     defer { { outside() } rescue(e) { stdo.line("rescate secundario") } }
     divisor := 0
-    defer { stdo.line(1 / divisor) } // WARNING: bloque innecesario: escribe defer f(…)
+    defer { stdo.line(1 / divisor) } // WARNING: unnecessary block; write defer f(…)
     return 7
   }
   stdo.line("{value}: {err}")
   {
     result, calledErr := checked {
       divisor := 0
-      defer { stdo.line(1 / divisor) } // WARNING: bloque innecesario: escribe defer f(…)
+      defer { stdo.line(1 / divisor) } // WARNING: unnecessary block; write defer f(…)
       outside()
       return 1
     }

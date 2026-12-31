@@ -1,5 +1,5 @@
 main() {
   if true {
-  } else if false {  // ERROR: en zerulean es 'elif'
+  } else if false {  // ERROR: Zerulean uses 'elif' in place of 'else if'
   }
 }

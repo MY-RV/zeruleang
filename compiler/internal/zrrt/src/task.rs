@@ -80,7 +80,7 @@ impl Task {
     ) -> Result<bool, &'static str> {
         let mut held = self.held.lock().unwrap();
         if held.iter().any(|h| h.addr == addr) {
-            return Err("deadlock consigo misma");
+            return Err("task would deadlock with itself");
         }
         held.reserve(1);
         if !take() {
@@ -165,7 +165,7 @@ mod tests {
                 let worker = current();
                 let mut cx = Context::from_waker(Waker::noop());
                 let std::task::Poll::Ready(weak) = future.as_mut().poll(&mut cx) else {
-                    panic!("se perdió el aviso al cambiar de hilo");
+                    panic!("wakeup lost while changing threads");
                 };
                 assert!(Arc::ptr_eq(&worker, &current()));
                 drop(future);
@@ -184,7 +184,7 @@ mod tests {
                 Arc::downgrade(&current())
             }));
             let std::task::Poll::Ready(weak) = future.as_mut().poll(&mut cx) else {
-                panic!("tarea sin contención");
+                panic!("task is not contended");
             };
             drop(future);
             assert!(weak.upgrade().is_none());

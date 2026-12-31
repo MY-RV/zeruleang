@@ -1,31 +1,31 @@
 enum E { A, B, C }
 enum Other { A }
 main() {
- match E.A { E.A => stdo.line("a") } // ERROR: no cubre E.B, E.C
- match true { true => stdo.line("a") } // ERROR: no cubre false
- enumValue: i32 = match E.A { E.A => 1 } // ERROR: falta return
- boolValue: i32 = match false { true => 1 } // ERROR: falta return
- n: i32 = match 1 { 1 => 2 } // ERROR: falta return
- s: text = match "a" { "a" => "b" } // ERROR: falta return
- match 1 { 1 => 2; 01 => 3 } // ERROR: clave 1 repetida
- match 0 { -0 => 2; 0 => 3 } // ERROR: clave 0 repetida
- match 10 { 1_0 => 2; 10i32 => 3 } // ERROR: clave 10 repetida
- match "a" { "a" => 2; "a" => 3 } // ERROR: clave string:a repetida
- match true { true => 2; true => 3; false => 4 } // ERROR: clave true repetida
- match E.A { E.A => 2; E.A => 3; else => 4 } // ERROR: clave E.A repetida
- match 1 { else => 2; else => 3 } // ERROR: else repetido
- match E.A { Other.A => 1; else => 2 } // ERROR: esperaba E, llegó Other
- match 1 { "a" => 1 } // ERROR: esperaba i32, llegó text
+ match E.A { E.A => stdo.line("a") } // ERROR: match does not cover E.B, E.C
+ match true { true => stdo.line("a") } // ERROR: match does not cover false
+ enumValue: i32 = match E.A { E.A => 1 } // ERROR: missing return: match has a branch, rescue, or case without a value
+ boolValue: i32 = match false { true => 1 } // ERROR: missing return: match has a branch, rescue, or case without a value
+ n: i32 = match 1 { 1 => 2 } // ERROR: missing return: match has a branch, rescue, or case without a value
+ s: text = match "a" { "a" => "b" } // ERROR: missing return: match has a branch, rescue, or case without a value
+ match 1 { 1 => 2; 01 => 3 } // ERROR: duplicate key 1 in match
+ match 0 { -0 => 2; 0 => 3 } // ERROR: duplicate key 0 in match
+ match 10 { 1_0 => 2; 10i32 => 3 } // ERROR: duplicate key 10 in match
+ match "a" { "a" => 2; "a" => 3 } // ERROR: duplicate key string:a in match
+ match true { true => 2; true => 3; false => 4 } // ERROR: duplicate key true in match
+ match E.A { E.A => 2; E.A => 3; else => 4 } // ERROR: duplicate key E.A in match
+ match 1 { else => 2; else => 3 } // ERROR: duplicate else
+ match E.A { Other.A => 1; else => 2 } // ERROR: expected E, got Other
+ match 1 { "a" => 1 } // ERROR: expected i32, got text
  key := 1
- match 1 { key => 2 } // ERROR: debe ser un literal
- mismatch := match true { true => 1; false => "x" } // ERROR: esperaba text, llegó i32
- novalue := match true { true => stdo.line("x"); false => 2 } // ERROR: no devuelve nada
- missing: i32 = match true { // ERROR: falta return
+ match 1 { key => 2 } // ERROR: match key must be a literal, an enum case, or a type in the union
+ mismatch := match true { true => 1; false => "x" } // ERROR: expected text, got i32
+ novalue := match true { true => stdo.line("x"); false => 2 } // ERROR: this call returns nothing
+ missing: i32 = match true { // ERROR: missing return: match has a branch, rescue, or case without a value
   true => { stdo.line("x") }
   false => 1
  }
  empty := match true {
-  true => { return } // ERROR: necesita un valor
+  true => { return } // ERROR: this branch needs a value: return value
   false => 1
  }
 }

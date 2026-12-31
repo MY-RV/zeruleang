@@ -15,7 +15,7 @@ func TestGoldenSafeRust(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(files) == 0 {
-		t.Fatal("no hay goldens")
+		t.Fatal("no golden files")
 	}
 	for _, path := range files {
 		code, err := os.ReadFile(path)
@@ -23,10 +23,10 @@ func TestGoldenSafeRust(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !strings.HasPrefix(string(code), "#![forbid(unsafe_code)]\n") {
-			t.Errorf("%s: falta forbid(unsafe_code) al inicio", path)
+			t.Errorf("%s: missing forbid(unsafe_code) at the start", path)
 		}
 		if keyword.Match(code) {
-			t.Errorf("%s: contiene unsafe", path)
+			t.Errorf("%s: contains unsafe", path)
 		}
 	}
 }
@@ -39,23 +39,24 @@ main() { value := Counter { n: 0 }; set(value); stdo.line(value.n) }`)
 		t.Fatal(err)
 	}
 	if strings.Contains(code, "mod zr_rt") {
-		t.Fatal("defer sin fallos agregó runtime")
+		t.Fatal("defer without failures added the runtime")
 	}
 	start := strings.Index(code, "fn set(")
 	end := strings.Index(code[start:], "\n}") + start
 	body := code[start:end]
 	for _, machinery := range []string{"catch_unwind", "Live<", "Vec", "Box", "cleanup("} {
 		if strings.Contains(body, machinery) {
-			t.Fatalf("defer sin fallos introdujo %s:\n%s", machinery, body)
+			t.Fatalf("defer without failures introduced %s:\n%s", machinery, body)
 		}
 	}
 	first, last := strings.Index(body, "value.n = 2;"), strings.Index(body, "value.n = 9;")
 	if first < 0 || last < first {
-		t.Fatalf("limpieza fuera de orden:\n%s", body)
+		t.Fatalf("cleanup out of order:\n%s", body)
 	}
 }
 
 func TestDeferBorrowedArrow(t *testing.T) {
+	mustRunner(t)
 	source := `main(){ x:=1; f:=()=>x; defer# stdo.line("done"); stdo.line(f()) }`
 	out, stderr, err := runRefSource(t, source, "std", false)
 	if err != nil || stderr != "" || out != "1\ndone\n" {
@@ -64,6 +65,7 @@ func TestDeferBorrowedArrow(t *testing.T) {
 }
 
 func TestDeferMovedLocalReinitialization(t *testing.T) {
+	mustRunner(t)
 	source := `consume(x: *text) { stdo.line(x) }
 pair(): text, text { return "c", "d" }
 main() { defer stdo.line("done"); x := "a"; consume(x); x = "b"; stdo.line(x); y := "z"; consume(x); consume(y); x, y = pair(); stdo.line("{x} {y}") }`
@@ -74,6 +76,7 @@ main() { defer stdo.line("done"); x := "a"; consume(x); x = "b"; stdo.line(x); y
 }
 
 func TestDeferCleanupBeforeReturnDisposal(t *testing.T) {
+	mustRunner(t)
 	source := `struct R { n: i32 }
 R.[dispose]() { stdo.line("drop") }
 f(): R { defer stdo.line("first"); defer { raise "cleanup" }; return R { n: 0 } }
@@ -85,6 +88,7 @@ main(){ { value := f() } rescue(e) { stdo.line(e) } }`
 }
 
 func TestDeferBorrowedViews(t *testing.T) {
+	mustRunner(t)
 	source := `suffix(value: text): text { tail := value[1..]; return tail }
 main() {
     defer stdo.line("done")
@@ -121,6 +125,7 @@ main() {
 }
 
 func TestSafeDeferBorrowedYield(t *testing.T) {
+	mustRunner(t)
 	source := `values(content: text): Yield<text> { yield clone content }
 main() {
   defer stdo.line("done")
@@ -136,6 +141,7 @@ main() {
 }
 
 func TestSafeDeferLocalDisposalOrder(t *testing.T) {
+	mustRunner(t)
 	source := `struct Lease { n: i32 }
 Lease.[dispose]() { stdo.line("dispose {n}") }
 values(content: text): Yield<text> { yield clone content }
@@ -155,6 +161,7 @@ main() {
 }
 
 func TestSafeDeferBorrowedYieldCapturedOwner(t *testing.T) {
+	mustRunner(t)
 	source := `values(content: text): Yield<text> { yield clone content }
 main() {
   content := "borrowed"
@@ -170,6 +177,7 @@ main() {
 }
 
 func TestSafeDeferBorrowedYieldAggregateOwner(t *testing.T) {
+	mustRunner(t)
 	source := `struct Item { n: i32 }
 Item.[dispose]() { stdo.line("dispose {n}") }
 values(item: Item): Yield<i32> { yield item.n }

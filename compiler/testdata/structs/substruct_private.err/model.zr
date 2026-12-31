@@ -1,2 +1,2 @@
 itn struct Parent { hidden: { prv n: i32 }; prv child: { n: i32 } }
-itn Parent:new(): Parent { return Parent { hidden: { n: 1 }, child: { n: 2 } } } // ERROR: es prv
+itn Parent:new(): Parent { return Parent { hidden: { n: 1 }, child: { n: 2 } } } // ERROR: field n is prv

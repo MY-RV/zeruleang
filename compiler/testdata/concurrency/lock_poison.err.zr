@@ -1,8 +1,8 @@
 main() {
   r := ref 0
-  _ := lock(r.write, { poisoned: "immediate" }) {} // ERROR: poisoned de lock necesita
-  _ := lock(r.write, { poisoned: true }) {} // ERROR: poisoned de lock necesita
-  _ := lock(r.read, { poisoned: "default", poisoned: "error" }) {} // ERROR: campo poisoned repetido
+  _ := lock(r.write, { poisoned: "immediate" }) {} // ERROR: poisoned in lock needs "default" or "error"
+  _ := lock(r.write, { poisoned: true }) {} // ERROR: poisoned in lock needs "default" or "error"
+  _ := lock(r.read, { poisoned: "default", poisoned: "error" }) {} // ERROR: duplicate field poisoned
   mal := ({ poisoned: "otro" })
-  _ := lock(r.write, mal) {} // ERROR: poisoned de lock necesita
+  _ := lock(r.write, mal) {} // ERROR: poisoned in lock needs "default" or "error"
 }

@@ -6,7 +6,7 @@ main() {
   t := fiber {
     local := Local { n: 7 }
     child := async { return 1 }
-    child.wait() // WARNING: se ignora un Result
+    child.wait() // WARNING: unused Result
     return read(local)
   }
   value, err := t.wait()

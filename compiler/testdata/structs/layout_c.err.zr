@@ -1,8 +1,8 @@
 #[layout("c")]
-#[layout("c")] // ERROR: atributo #[layout] repetido
+#[layout("c")] // ERROR: duplicate attribute #[layout]
 struct LayoutRepetido { n: i32 }
 
-#[layout("C")] // ERROR: #[layout] pide "c"
+#[layout("C")] // ERROR: #[layout] takes "c"
 struct LayoutInvalido { n: i32 }
 
 main() {}

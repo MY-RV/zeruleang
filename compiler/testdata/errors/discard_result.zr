@@ -1,12 +1,12 @@
 entrada(): text { stdo.line("leída"); return "no" }
 suma(n: i32): i32 => n + 1
 main() {
-  entrada() as i32 // WARNING: se ignora un Result
+  entrada() as i32 // WARNING: unused Result
   _ := entrada() as i32
-  checked({ depth: 1 }) suma(2147483647) // WARNING: se ignora un Result
+  checked({ depth: 1 }) suma(2147483647) // WARNING: unused Result
   n := 2147483647
-  checked { stdo.line(n + 1) } // WARNING: se ignora un Result
-  checked { stdo.line("sin cuentas") } // WARNING: se ignora un Result
+  checked { stdo.line(n + 1) } // WARNING: unused Result
+  checked { stdo.line("sin cuentas") } // WARNING: unused Result
   _ := checked { return n + 1 }
   stdo.line("sigue")
 }

@@ -22,5 +22,5 @@ main() {
 
   items := [1]
   update := async items.push(2)
-  update.wait() // WARNING: se ignora un Result
+  update.wait() // WARNING: unused Result
 }

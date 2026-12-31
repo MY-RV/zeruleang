@@ -1,6 +1,6 @@
 package rust
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 // El recorte usa un final exclusivo. El índice se ensancha antes de buscar su
 // sucesor, así que 255u8 llega a un array de 256. Si no cabe en usize, o es

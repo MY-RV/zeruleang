@@ -5,10 +5,10 @@ interface Matematica { pow(x: f64, y: f64): f64 }
 mate! := Extern:new<Matematica>("m")
 
 main() {
-  stdo.line(cos(0.0)) // ERROR: dentro de un bloque unsafe de nivel "unstructured"
-  stdo.line(mate.pow(2.0, 3.0)) // ERROR: dentro de un bloque unsafe de nivel "unstructured"
-  unsafe { // WARNING: bloque unsafe innecesario
-    stdo.line(cos(0.0)) // ERROR: unstructured
-    stdo.line(mate.pow(2.0, 3.0)) // ERROR: unstructured
+  stdo.line(cos(0.0)) // ERROR: cos() can only be called inside an unsafe block of level "unstructured"
+  stdo.line(mate.pow(2.0, 3.0)) // ERROR: pow() can only be called inside an unsafe block of level "unstructured"
+  unsafe { // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
+    stdo.line(cos(0.0)) // ERROR: cos() can only be called inside an unsafe block of level "unstructured"
+    stdo.line(mate.pow(2.0, 3.0)) // ERROR: pow() can only be called inside an unsafe block of level "unstructured"
   }
 }

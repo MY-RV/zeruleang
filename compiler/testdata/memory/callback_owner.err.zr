@@ -8,52 +8,52 @@ struct Unico { leer: () => i32 }
 tomar(v: *Unico) {}
 entrega() {
   c := Caja:new(Unico { leer: () => 7 })
-  tomar(c()) // ERROR: el resultado prestado no puede clonarse
+  tomar(c()) // ERROR: borrowed result cannot be cloned
   vista := c.f()
-  tomar(vista) // ERROR: el resultado prestado no puede clonarse
+  tomar(vista) // ERROR: borrowed result cannot be cloned
 }
 guardar(v: *Dato): () => Dato => () => v
 proyeccion() {
   f := guardar(Dato { nombre: "campo" })
   nombre := f().nombre
-  otra: () => Dato = f // ERROR: f tiene una vista prestada activa
+  otra: () => Dato = f // ERROR: f has an active borrowed view
   stdo.line(nombre)
 }
 temporal() {
-  vista := Caja:new("efímero")() // ERROR: la vista depende de un valor temporal
+  vista := Caja:new("efímero")() // ERROR: view depends on a temporary value
   stdo.line(vista)
 }
 mezclar(vista: text, dueno: *Caja<text>) {}
 expresion() {
   c := Caja:new("prestado")
-  mezclar(c.f(), c) // ERROR: préstamos incompatibles
+  mezclar(c.f(), c) // ERROR: c is used with incompatible borrows in the same expression (active borrow)
 }
 directo() {
   c := Caja:new("uno")
   vista := c.f()
-  mover(c) // ERROR: c tiene una vista prestada activa
+  mover(c) // ERROR: c has an active borrowed view
   stdo.line(vista)
 }
 reenviado() {
   c := Caja:new("dos")
   vista := leer(c)
-  mover(c) // ERROR: c tiene una vista prestada activa
+  mover(c) // ERROR: c has an active borrowed view
   stdo.line(vista)
 }
 reemplazo() {
   c := Caja:new("tres")
   vista := c()
-  c = Caja:new("otro") // ERROR: c tiene una vista prestada activa
+  c = Caja:new("otro") // ERROR: c has an active borrowed view
   stdo.line(vista)
 }
 escape(): text {
   c := Caja:new("cuatro")
-  return c.f() // ERROR: el préstamo de la captura sobrevive a su dueño
+  return c.f() // ERROR: borrow from the capture outlives its owner
 }
 main() {
   v := "cinco"
   f: &() => text = () => { v.push("!"); return v }
   vista := f()
-  stdo.line(f()) // ERROR: f tiene una vista prestada activa
+  stdo.line(f()) // ERROR: f has an active borrowed view
   stdo.line(vista)
 }

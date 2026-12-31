@@ -6,10 +6,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/check"
-	"github.com/my-rv/zeruleang/internal/driver"
-	"github.com/my-rv/zeruleang/internal/syntax"
-	"github.com/my-rv/zeruleang/stdlib"
+	"github.com/my-rv/zeruleang/compiler/internal/check"
+	"github.com/my-rv/zeruleang/compiler/internal/driver"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/stdlib"
 )
 
 // Symbols are tied to declarations, not just names: shadowing and two types with
@@ -1311,7 +1311,7 @@ func (x *index) noteShadows(fi *fileIndex) {
 	loose := func(d *syntax.FuncDecl) bool { return d.Receiver == "Iterable" && !d.Associated }
 	for _, d := range fi.ast.Funcs {
 		if loose(d) {
-			extensions[d.Name] = "este archivo"
+			extensions[d.Name] = "this file"
 		}
 	}
 	for _, imp := range fi.ast.Imports {
@@ -1338,6 +1338,6 @@ func (x *index) noteShadows(fi *fileIndex) {
 		if s.docs != "" {
 			s.docs += "\n\n"
 		}
-		s.docs += "Tapa a `Iterable<T>." + d.Name + "`, de " + from + "."
+		s.docs += "Shadows `Iterable<T>." + d.Name + "`, from " + from + "."
 	}
 }

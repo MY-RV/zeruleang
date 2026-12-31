@@ -1,6 +1,6 @@
 package check
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 func erasedUTFSource(fn *ir.Func, source int) bool {
 	if fn.Params[source].Type != ir.UTF {

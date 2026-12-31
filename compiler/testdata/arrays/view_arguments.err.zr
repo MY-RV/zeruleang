@@ -20,33 +20,33 @@ struct Texts {
 
 fixedSlices() {
   xs: i32[1] = [1]
-  editFixed(xs[..], xs) // ERROR: préstamos incompatibles
-  editFixed(xs[0..1], xs) // ERROR: préstamos incompatibles
-  editFixed(viewInts(xs), xs) // ERROR: préstamos incompatibles
+  editFixed(xs[..], xs) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
+  editFixed(xs[0..1], xs) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
+  editFixed(viewInts(xs), xs) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
 }
 
 dynamicSlices() {
   xs := [1]
-  editDynamic(xs[..], xs) // ERROR: préstamos incompatibles
-  editDynamic(xs[0..1], xs) // ERROR: préstamos incompatibles
-  editDynamic(viewInts(xs), xs) // ERROR: préstamos incompatibles
+  editDynamic(xs[..], xs) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
+  editDynamic(xs[0..1], xs) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
+  editDynamic(viewInts(xs), xs) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
 }
 
 nestedSlices() {
   fixed: i32[1][1] = [[1]]
   dynamic := [[1]]
-  editFixed(fixed[0][..], fixed[0]) // ERROR: préstamos incompatibles
-  editDynamic(dynamic[0][..], dynamic[0]) // ERROR: préstamos incompatibles
-  editFixed(fixed[..][0][..], fixed[0]) // ERROR: préstamos incompatibles
-  editDynamic(dynamic[..][0][..], dynamic[0]) // ERROR: préstamos incompatibles
-  editFixed(viewInts(fixed[..][0]), fixed[0]) // ERROR: préstamos incompatibles
-  editDynamic(viewInts(dynamic[..][0]), dynamic[0]) // ERROR: préstamos incompatibles
+  editFixed(fixed[0][..], fixed[0]) // ERROR: fixed is used with incompatible borrows in the same expression (active borrow)
+  editDynamic(dynamic[0][..], dynamic[0]) // ERROR: dynamic is used with incompatible borrows in the same expression (active borrow)
+  editFixed(fixed[..][0][..], fixed[0]) // ERROR: fixed is used with incompatible borrows in the same expression (active borrow)
+  editDynamic(dynamic[..][0][..], dynamic[0]) // ERROR: dynamic is used with incompatible borrows in the same expression (active borrow)
+  editFixed(viewInts(fixed[..][0]), fixed[0]) // ERROR: fixed is used with incompatible borrows in the same expression (active borrow)
+  editDynamic(viewInts(dynamic[..][0]), dynamic[0]) // ERROR: dynamic is used with incompatible borrows in the same expression (active borrow)
 }
 
 invokeWithSlice() {
   xs: i32[1] = [1]
   apply := editFixed
-  apply(xs[..], xs) // ERROR: préstamos incompatibles
+  apply(xs[..], xs) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
 }
 
 change(xs: &i32[]): i32 {
@@ -62,32 +62,32 @@ changeFixed(xs: &i32[1]): i32 {
 indexSlice() {
   fixed: i32[1] = [1]
   dynamic := [1]
-  stdo.line(fixed[..][changeFixed(fixed)]) // ERROR: préstamos incompatibles
-  stdo.line(dynamic[..][change(dynamic)]) // ERROR: préstamos incompatibles
+  stdo.line(fixed[..][changeFixed(fixed)]) // ERROR: fixed is used with incompatible borrows in the same expression (active borrow)
+  stdo.line(dynamic[..][change(dynamic)]) // ERROR: dynamic is used with incompatible borrows in the same expression (active borrow)
 }
 
 variadic(...xs: i32[]) {}
 
 spreadSlice() {
   xs := [1]
-  variadic(...xs[..], change(xs)) // ERROR: préstamos incompatibles
+  variadic(...xs[..], change(xs)) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
 }
 
 moveFixedSlice() {
   xs: text[1] = ["a"]
-  readAndTakeFixed(xs[..], xs) // ERROR: préstamos incompatibles
+  readAndTakeFixed(xs[..], xs) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
 }
 
 moveFixedView() {
   xs: text[1] = ["a"]
-  readAndTakeFixed(viewText(xs), xs) // ERROR: préstamos incompatibles
+  readAndTakeFixed(viewText(xs), xs) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
 }
 
 moveDynamicField() {
   first := Texts{values: ["a"]}
   second := Texts{values: ["a"]}
-  readAndTakeDynamic(first.values[..], first.values) // ERROR: préstamos incompatibles
-  readAndTakeDynamic(viewText(second.values), second.values) // ERROR: préstamos incompatibles
+  readAndTakeDynamic(first.values[..], first.values) // ERROR: first is used with incompatible borrows in the same expression (active borrow)
+  readAndTakeDynamic(viewText(second.values), second.values) // ERROR: second is used with incompatible borrows in the same expression (active borrow)
 }
 
 main() {}

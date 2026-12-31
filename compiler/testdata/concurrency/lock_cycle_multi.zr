@@ -55,7 +55,7 @@ main() {
   m, e2 := dos.wait()
   if e2 != nil { raise e2 }
   stdo.line("{n + m}")
-  lock (a.read, b.read, c.read) { stdo.line("{a.read.v + b.read.v} {c.read.v}") } // WARNING: se ignora un Result
+  lock (a.read, b.read, c.read) { stdo.line("{a.read.v + b.read.v} {c.read.v}") } // WARNING: unused Result
 
   d := ref 0
   e := ref 0
@@ -75,5 +75,5 @@ main() {
   if e3 != nil { raise e3 }
   _, e4 := s.wait()
   if e4 != nil { raise e4 }
-  lock d.read { stdo.line(d.read.v) } // WARNING: se ignora un Result
+  lock d.read { stdo.line(d.read.v) } // WARNING: unused Result
 }

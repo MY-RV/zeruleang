@@ -2,4 +2,4 @@ Iterable<T>.contar(): i32 { return 1 }
 Iterable<T: Equatable>.veces(x: T): i32 { return 0 }
 loc Iterable<T>.oculta(): i32 { return 1 }
 i32:cero(): i32 => 0
-Iterable.nada(): i32 => 0 // ERROR: usa Iterable<T>.nada
+Iterable.nada(): i32 => 0 // ERROR: use Iterable<T>.nada

@@ -1,7 +1,7 @@
-// Guarda un valor aparte y lo presta cada vez que se llama a la caja.
-pub struct Box<T> { prv leer: () => T }
+// Stores a value on its own and lends it each time the box is called.
+pub struct Box<T> { prv read: () => T }
 
-// Toma posesión de valor y lo guarda para lecturas posteriores.
-pub Box<T>:new(valor: *T): Box<T> => Box<T> { leer: () => valor }
+// Takes ownership of value and keeps it for later reads.
+pub Box<T>:new(value: *T): Box<T> => Box<T> { read: () => value }
 
-pub Box<T>.[call](): T => this.leer()
+pub Box<T>.[call](): T => this.read()

@@ -1,4 +1,4 @@
-import { Owned } from "rust:zrrt" // ERROR: zrrt es interno del compilador
-import { Ptr } from "rust:zrrt/owner" // ERROR: zrrt es interno del compilador
+import { Owned } from "rust:zrrt" // ERROR: zrrt is internal to the compiler
+import { Ptr } from "rust:zrrt/owner" // ERROR: zrrt is internal to the compiler
 
 main() {}

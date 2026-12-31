@@ -5,8 +5,8 @@ import (
 	"regexp"
 	"slices"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Una extensión de Iterable<T> no tiene un tipo dueño, y una función asociada
@@ -79,11 +79,11 @@ func (c *checker) importsName(name string) bool {
 
 func (c *checker) iterableDecl(d, free *syntax.FuncDecl) bool {
 	if len(d.ReceiverArgs) != 1 {
-		c.errf(d.Pos, "una extensión de Iterable dice qué recorre; usa Iterable<T>.%s", d.Name)
+		c.errf(d.Pos, "an extension of Iterable says what it goes over; use Iterable<T>.%s", d.Name)
 		return false
 	}
 	if d.Protocol {
-		c.errf(d.Pos, "una extensión no declara protocolos")
+		c.errf(d.Pos, "an extension declares no protocols")
 		return false
 	}
 	params := slices.Clone(d.ReceiverParams)
@@ -128,11 +128,11 @@ func (c *checker) looseOwner(name string) ir.Type {
 
 func (c *checker) addLoose(key looseKey, fn *ir.Func, name string, pos syntax.Pos) {
 	if prior := c.looseExts[key]; prior != nil && prior != fn {
-		c.errf(pos, "más de una extensión %s coincide para el mismo tipo; renombra una con as", name)
+		c.errf(pos, "multiple %s extensions match the same type; rename one with as", name)
 		return
 	}
 	if key.owner != nil && c.ownAssociated(key.owner, name) {
-		c.warnf(pos, "%s ya tiene su propio %s, que tapa a esta extensión", key.owner, name)
+		c.warnf(pos, "%s already has its own %s, which shadows this extension", key.owner, name)
 		return
 	}
 	if c.looseExts == nil {
@@ -160,11 +160,11 @@ func (c *checker) importLoose(target *checker, n syntax.ImportName) bool {
 		}
 		found = true
 		if ext.fn.Vis != "itn" && ext.fn.Vis != "pub" {
-			c.errf(n.Pos, "la extensión %s es loc; usa itn o pub", n.Name)
+			c.errf(n.Pos, "extension %s is loc; use itn or pub", n.Name)
 			continue
 		}
 		if ext.fn.Vis == "itn" && ext.fn.Module.Package != c.module.Package {
-			c.errf(n.Pos, "la extensión %s es itn del otro paquete; usa pub para exportarla", n.Name)
+			c.errf(n.Pos, "extension %s is itn in the other package; use pub to export it", n.Name)
 			continue
 		}
 		if n.Alias == "_" {

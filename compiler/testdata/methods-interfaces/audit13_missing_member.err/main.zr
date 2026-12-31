@@ -1,2 +1,2 @@
-import { leer } from "./pkg/lib" // ERROR: el miembro "faltante" no existe
+import { leer } from "./pkg/lib" // ERROR: member "faltante" does not exist
 main() {}

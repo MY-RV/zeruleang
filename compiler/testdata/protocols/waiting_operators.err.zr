@@ -10,8 +10,8 @@ main() {
   key := Ref:new(1)
   x := N { n: 1 }
   y := N { n: 2 }
-  _ := lock key.read { _ := x + y } // ERROR: dentro de lock nada puede esperar
-  _ := lock key.read { x += y } // ERROR: dentro de lock nada puede esperar
-  _ := lock key.read { _ := x != y } // ERROR: dentro de lock nada puede esperar
-  _ := Cleanup {} // ERROR: [dispose] no puede esperar
+  _ := lock key.read { _ := x + y } // ERROR: cannot wait inside lock
+  _ := lock key.read { x += y } // ERROR: cannot wait inside lock
+  _ := lock key.read { _ := x != y } // ERROR: cannot wait inside lock
+  _ := Cleanup {} // ERROR: [dispose] cannot wait during automatic cleanup
 }

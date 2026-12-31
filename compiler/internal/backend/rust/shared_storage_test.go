@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/check"
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
-	"github.com/my-rv/zeruleang/stdlib"
+	"github.com/my-rv/zeruleang/compiler/internal/check"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/stdlib"
 )
 
 func TestLayoutCOnRefDisposableStruct(t *testing.T) {
@@ -23,14 +23,14 @@ main() {
 	code := Emit(prog, "layout_shared.zr")
 	const layout = "#[repr(C)]\n#[derive(Clone)]\nstruct Lease {\n    tag: u8,\n    value: i32,\n}"
 	if !strings.Contains(code, layout) || strings.Count(code, "#[repr(C)]") != 1 {
-		t.Fatal("se esperaba repr(C) en el struct que contiene los campos reales de Lease")
+		t.Fatal("expected repr(C) on the struct containing the actual Lease fields")
 	}
 	if !strings.Contains(code, "zrrt::refs::Ref<Lease>") || !strings.Contains(code, "impl ::std::ops::Drop for Lease") {
-		t.Fatal("la caja debe contener directamente el Lease con su destructor")
+		t.Fatal("the box must hold the Lease directly with its destructor")
 	}
 	for _, old := range []string{"SharedGuard", "lock_implicit", ".take()", "struct __zr_fields_"} {
 		if strings.Contains(code, old) {
-			t.Fatalf("se emitió %q para una caja nueva", old)
+			t.Fatalf("emitted %q for a new box", old)
 		}
 	}
 }
@@ -80,10 +80,10 @@ main() {
 	code := Emit(p, "alias.zr")
 	for _, want := range []string{"struct Ref {", "struct Lock {", "struct Lockeable {", "::zrrt::refs::Ref<i32>", "::zrrt::refs::IRef<i32>", "::zrrt::refs::VRef<i32>"} {
 		if !strings.Contains(code, want) {
-			t.Errorf("falta %q en el Rust", want)
+			t.Errorf("%q missing from the Rust", want)
 		}
 	}
 	if strings.Contains(code, "trait Lockeable {") {
-		t.Error("el contrato nativo tapa el struct Lockeable")
+		t.Error("the native contract shadows struct Lockeable")
 	}
 }

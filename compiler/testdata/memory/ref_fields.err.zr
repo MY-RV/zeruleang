@@ -3,13 +3,13 @@ import { Ref, RefLock } from "zr:sync"
 escribir(p: RefLock<&i32>) {}
 leer(p: RefLock<i32>) {}
 sinPermiso(p: RefLock<i32>) {
-  stdo.line(p.v) // ERROR: el campo v de RefLock requiere lock
+  stdo.line(p.v) // ERROR: field v of RefLock requires lock because the gate implements MustLock
 }
 
-llamar(p: RefLock<() => i32>): i32 => p.v() // ERROR: el campo v de RefLock requiere lock
+llamar(p: RefLock<() => i32>): i32 => p.v() // ERROR: field v of RefLock requires lock because the gate implements MustLock
 
 opcional(p: RefLock<i32>?) {
-  dato := p?.v // ERROR: el campo v de RefLock requiere lock
+  dato := p?.v // ERROR: field v of RefLock requires lock because the gate implements MustLock
 }
 
 main() {
@@ -17,21 +17,21 @@ main() {
   otro := Ref:new(2)
   i := iref 3
   v := vref r
-  r.read = otro.read // ERROR: el campo es fijo
-  r.write = otro.write // ERROR: el campo es fijo
-  i.read = otro.read // ERROR: el campo es fijo
-  v.read = otro.read // ERROR: el campo es fijo
-  escribir(i.write) // ERROR: IRef no tiene el campo write
-  escribir(v.write) // ERROR: VRef no tiene el campo write
-  escribir(r.read) // ERROR: esperaba RefLock<&i32>, llegó RefLock<i32>
-  leer(r.write) // ERROR: esperaba RefLock<i32>, llegó RefLock<&i32>
-  stdo.line(r.read.v) // ERROR: el campo v de RefLock requiere lock
-  stdo.line(r.write.v) // ERROR: el campo v de RefLock requiere lock
-  r.write.v = 3 // ERROR: el campo v de RefLock requiere lock
-  stdo.line(i.read.v) // ERROR: el campo v de RefLock requiere lock
-  lock r.read { stdo.line(r.write.v) } // ERROR: el campo v de RefLock requiere lock // WARNING: se ignora un Result
-  falsa := RefLock<i32> { v: 2 } // ERROR: RefLock no se construye con un literal
+  r.read = otro.read // ERROR: field is fixed (!) and cannot be reassigned
+  r.write = otro.write // ERROR: field is fixed (!) and cannot be reassigned
+  i.read = otro.read // ERROR: field is fixed (!) and cannot be reassigned
+  v.read = otro.read // ERROR: field is fixed (!) and cannot be reassigned
+  escribir(i.write) // ERROR: IRef has no field write
+  escribir(v.write) // ERROR: VRef has no field write
+  escribir(r.read) // ERROR: expected RefLock<&i32>, got RefLock<i32>
+  leer(r.write) // ERROR: expected RefLock<i32>, got RefLock<&i32>
+  stdo.line(r.read.v) // ERROR: field v of RefLock requires lock because the gate implements MustLock
+  stdo.line(r.write.v) // ERROR: field v of RefLock requires lock because the gate implements MustLock
+  r.write.v = 3 // ERROR: field v of RefLock requires lock because the gate implements MustLock
+  stdo.line(i.read.v) // ERROR: field v of RefLock requires lock because the gate implements MustLock
+  lock r.read { stdo.line(r.write.v) } // ERROR: field v of RefLock requires lock because the gate implements MustLock // WARNING: unused Result
+  falsa := RefLock<i32> { v: 2 } // ERROR: RefLock cannot be constructed with a literal
   anidada := iref Ref:new(8)
-  interior := anidada.v.write // ERROR: no se puede mover el valor prestado de la portilla
-  suelta := r.read // ERROR: no se puede mover el valor prestado de la portilla
+  interior := anidada.v.write // ERROR: cannot move the borrowed value from the gate write
+  suelta := r.read // ERROR: cannot move the borrowed value from the gate read
 }

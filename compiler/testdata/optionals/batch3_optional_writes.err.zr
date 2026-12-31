@@ -10,20 +10,20 @@ main() {
   r := Reading { n: 1, label: "x" }
   if r.n != nil {
     r.n = nil
-    stdo.line(r.n + 1) // ERROR: puede estar vacío
+    stdo.line(r.n + 1) // ERROR: value may be empty
   }
   if r.n != nil {
     r.clear()
-    stdo.line(r.n + 1) // ERROR: puede estar vacío
+    stdo.line(r.n + 1) // ERROR: value may be empty
   }
   if r.label != nil {
     exclusive(r.label)
-    stdo.line(r.label + "y") // ERROR: puede estar vacío
+    stdo.line(r.label + "y") // ERROR: value may be empty
   }
   if r.n != nil && r.clearAndTrue() {
-    stdo.line(r.n + 1) // ERROR: puede estar vacío
+    stdo.line(r.n + 1) // ERROR: value may be empty
   }
   shared: Reading? = Reading { n: 1 }
   key := Ref:new(shared)
-  key.write.v?.clear() // ERROR: requiere lock
+  key.write.v?.clear() // ERROR: field v of RefLock requires lock because the gate implements MustLock
 }

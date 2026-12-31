@@ -2,6 +2,6 @@ import { Atomic } from "zr:sync"
 
 main() {
   a := Atomic<bool>:new(false)
-  a.wake(1) // ERROR: wake() no recibe argumentos
-  _ := a.wake() // ERROR: eso no devuelve nada
+  a.wake(1) // ERROR: wake() takes no arguments
+  _ := a.wake() // ERROR: this expression returns nothing
 }

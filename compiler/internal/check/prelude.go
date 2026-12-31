@@ -3,9 +3,9 @@ package check
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
-	"github.com/my-rv/zeruleang/stdlib"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/stdlib"
 )
 
 // Nombres del preludio: no se pueden declarar.
@@ -76,18 +76,18 @@ func (c *checker) nameHint(pos syntax.Pos, name string) bool {
 		return false
 	}
 	if name == "Stringable" {
-		c.errf(pos, "Stringable ahora se llama Textable")
+		c.errf(pos, "Stringable is now called Textable")
 		return true
 	}
 	if module := stdlib.ModuleOf(name); module != "" {
-		c.errf(pos, "tipo desconocido %s; impórtalo de %s", name, module)
+		c.errf(pos, "unknown type %s; import it from %s", name, module)
 		return true
 	}
 	if short, ok := strings.CutPrefix(name, "zr."); ok && !c.userName("zr") {
 		if module := stdlib.ModuleOf(short); module != "" {
-			c.errf(pos, "zr ya no existe; importa %s de %s y escríbelo directamente", short, module)
+			c.errf(pos, "the zr. namespace no longer exists; import %s from %s and write it directly", short, module)
 		} else {
-			c.errf(pos, "zr ya no existe; escribe %s directamente", short)
+			c.errf(pos, "the zr. namespace no longer exists; write %s directly", short)
 		}
 		return true
 	}
@@ -96,7 +96,7 @@ func (c *checker) nameHint(pos syntax.Pos, name string) bool {
 
 func (c *checker) unknownType(pos syntax.Pos, name string) {
 	if !c.nameHint(pos, name) {
-		c.errf(pos, "tipo desconocido %s", name)
+		c.errf(pos, "unknown type %s", name)
 	}
 }
 
@@ -113,11 +113,11 @@ func (c *checker) inputCall(call *syntax.Call) (ir.Expr, bool) {
 		return nil, false
 	}
 	if sel.Name != "line" {
-		c.errf(sel.Pos, "stdi tiene line, no %s", sel.Name)
+		c.errf(sel.Pos, "stdi has line, not %s", sel.Name)
 		return bad, true
 	}
 	if len(call.Args) != 0 {
-		c.errf(call.Pos, "stdi.line() no recibe argumentos")
+		c.errf(call.Pos, "stdi.line() takes no arguments")
 		return bad, true
 	}
 	return &ir.ReadLine{}, true
@@ -128,7 +128,7 @@ func (c *checker) processCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 	switch sel.Name {
 	case "args":
 		if len(call.Args) != 0 {
-			c.errf(call.Pos, "stdp.args() no recibe argumentos")
+			c.errf(call.Pos, "stdp.args() takes no arguments")
 			return bad
 		}
 		return &ir.ProcessCall{Name: sel.Name}
@@ -137,11 +137,11 @@ func (c *checker) processCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 	case "exit":
 		want = ir.I32
 	default:
-		c.errf(sel.Pos, "stdp tiene args, env y exit, no %s", sel.Name)
+		c.errf(sel.Pos, "stdp has args, env and exit, not %s", sel.Name)
 		return bad
 	}
 	if len(call.Args) != 1 {
-		c.errf(call.Pos, "stdp.%s pide un argumento", sel.Name)
+		c.errf(call.Pos, "stdp.%s needs one argument", sel.Name)
 		return bad
 	}
 	x := c.expr(call.Args[0], want)

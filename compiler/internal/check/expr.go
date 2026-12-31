@@ -6,18 +6,18 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) cond(e syntax.Expr) ir.Expr {
 	x := c.conditionOperand(e)
 	if truth, known := c.constantTruth(x); known {
-		when := "nunca"
+		when := "never"
 		if truth {
-			when = "siempre"
+			when = "always"
 		}
-		c.warnf(e.ExprPos(), "esta condición %s se cumple; quítala o revisa la prueba", when)
+		c.warnf(e.ExprPos(), "condition is %s true; remove it or check the test", when)
 	}
 	return x
 }
@@ -47,7 +47,7 @@ func (c *checker) conditionOperand(e syntax.Expr) ir.Expr {
 			return &ir.ChoiceTruth{X: x}
 		}
 	case ir.KVoid:
-		c.errf(e.ExprPos(), "la condición necesita un valor; usa una expresión con resultado")
+		c.errf(e.ExprPos(), "condition needs a value; use an expression that produces one")
 		return bad
 	}
 	return &ir.AlwaysTrue{X: x}
@@ -59,7 +59,7 @@ func (c *checker) logicalCond(e syntax.Expr) ir.Expr {
 		return optionalTruth(x)
 	}
 	if t := x.Type(); t != ir.Bool && t != ir.Invalid {
-		c.errf(e.ExprPos(), "la condición debe ser bool o T?, es %s (zerulean no convierte números a bool)", t)
+		c.errf(e.ExprPos(), "condition must be bool or T?, got %s (Zerulean does not convert numbers to bool)", t)
 	}
 	return x
 }
@@ -108,11 +108,11 @@ func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
 				return
 			}
 			if g.LendsCapture != w.LendsCapture && capability(g.Mode) <= capability(w.Mode) {
-				c.errf(p, "esta firma mezcla funciones que prestan su captura con funciones que entregan el resultado; usa firmas separadas")
+				c.errf(p, "this signature mixes functions that lend their captures with functions that return owned results; use separate signatures")
 				return
 			}
 			if capability(g.Mode) > capability(w.Mode) {
-				c.errf(p, "la arrow necesita %s en su tipo de función: modifica o entrega capturas; usa %s%s", g.Mode, g.Mode, w)
+				c.errf(p, "arrow function needs %s in its function type because it modifies or moves captures; use %s%s", g.Mode, g.Mode, w)
 				return
 			}
 		}
@@ -132,17 +132,17 @@ func (c *checker) assignable(x ir.Expr, want ir.Type, p syntax.Pos) {
 		numericTarget = o.Elem
 	}
 	if ir.IsNumeric(got) && ir.IsNumeric(numericTarget) {
-		c.errf(p, "esperaba %s, llegó %s; %s", want, got, numericHint(x, numericTarget))
+		c.errf(p, "expected %s, got %s; %s", want, got, numericHint(x, numericTarget))
 		return
 	}
-	c.errf(p, "esperaba %s, llegó %s%s", want, got, handleHint(got))
+	c.errf(p, "expected %s, got %s%s", want, got, handleHint(got))
 }
 
 func (c *checker) emptyError(x ir.Expr, p syntax.Pos) {
 	if ref, ok := x.(*ir.VarRef); ok {
-		c.errf(p, "%s puede estar vacío; revisa %s != nil antes", ref.Var.Name, ref.Var.Name)
+		c.errf(p, "%s may be empty; check %s != nil first", ref.Var.Name, ref.Var.Name)
 	} else {
-		c.errf(p, "el valor puede estar vacío; revisa != nil antes")
+		c.errf(p, "value may be empty; check != nil first")
 	}
 }
 
@@ -211,7 +211,7 @@ func (c *checker) checkedExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		if want.Kind() == ir.KOptional {
 			return &ir.Nil{T: want}
 		}
-		c.errf(e.ExprPos(), "nil necesita un tipo opcional; anota el tipo T?")
+		c.errf(e.ExprPos(), "nil needs an optional type; annotate it with T?")
 		return bad
 	}
 	if coalesce, ok := unparen(e).(*syntax.Binary); ok && coalesce.Op == syntax.COALESCE {
@@ -262,7 +262,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.Arrow:
 		return c.arrowExpr(e, want)
 	case *syntax.AsBindingsExpr:
-		c.errf(e.Pos, "as {…} solo se usa en la cabecera de lock")
+		c.errf(e.Pos, "as {…} is only allowed in the lock header")
 		return bad
 	case *syntax.AsExpr:
 		target := c.resolveType(e.Target)
@@ -278,7 +278,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 				return &ir.NumberLookup{X: x, T: target}
 			}
 			if x.Type() != ir.Invalid {
-				c.errf(e.Pos, "as a rune necesita un entero; llegó %s", x.Type())
+				c.errf(e.Pos, "as to rune needs an integer; got %s", x.Type())
 			}
 			return bad
 		}
@@ -287,11 +287,11 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		}
 		u, ok := target.(*ir.Union)
 		if !ok {
-			c.errf(e.Pos, "as necesita una unión literal; usa un type de literales")
+			c.errf(e.Pos, "as needs a literal union; use a type made up of literals")
 			return bad
 		}
 		if !u.LiteralOnly() {
-			c.errf(e.Pos, "as valida uniones de literales; si el valor ya es de un tipo miembro, basta anotar la unión en la declaración")
+			c.errf(e.Pos, "as checks literal unions; if the value already has a member type, annotate the declaration with the union")
 			return bad
 		}
 		x := c.expr(e.X, ir.Invalid)
@@ -302,18 +302,18 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			}
 		}
 		if !valid && x.Type() != ir.Invalid {
-			c.errf(e.Pos, "%s no puede validarse contra esta unión", x.Type())
+			c.errf(e.Pos, "cannot check %s against this union", x.Type())
 		}
 		return &ir.UnionLookup{Union: u, X: x}
 	case *syntax.TypeApply:
-		c.errf(e.Pos, "los argumentos de tipo necesitan una llamada, Tipo:new(…) o un literal Tipo<T> { … }")
+		c.errf(e.Pos, "type arguments need a call, Type:new(…), or a literal Type<T> { … }")
 		return bad
 	case *syntax.BraceValue:
 		if st, ok := want.(*ir.Struct); ok && st.Parent != nil && !e.Loose {
 			return c.structFieldsLit(st, e.Pos, e.Group.Fields)
 		}
 
-		c.errf(e.Pos, "este bloque no devuelve nada; ¿querías un space? usa ({ … })")
+		c.errf(e.Pos, "this block returns nothing; for an argument group, use ({ … })")
 		return bad
 	case *syntax.GroupLit:
 		if st, ok := want.(*ir.Struct); ok && st.Parent != nil {
@@ -327,7 +327,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			x = c.promote(x, c.errorType, e.Pos)
 		default:
 			if x.Type() != ir.String && x.Type() != c.errorType && x.Type() != ir.Invalid {
-				c.errf(e.Pos, "raise necesita text o Error")
+				c.errf(e.Pos, "raise needs text or Error")
 			}
 		}
 		if ir.IsError(x.Type()) {
@@ -359,10 +359,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.BoolLit:
 		return &ir.Const{T: ir.Bool, Text: fmt.Sprint(e.Value)}
 	case *syntax.ArrayType:
-		c.errf(e.Pos, "el tipo de array no es un valor; usa T[]:new(…)")
+		c.errf(e.Pos, "an array type is not a value; use T[]:new(…)")
 		return bad
 	case *syntax.Spread:
-		c.errf(e.Pos, "argumento spread solo se admite en push, pushStart o pushAt")
+		c.errf(e.Pos, "spread arguments are only allowed in push, pushStart, or pushAt")
 		return bad
 	case *syntax.ArrayLit:
 		return c.arrayLit(e, want)
@@ -384,7 +384,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 				c.resolveConstant(d)
 			}
 			if info := c.constantDecls[d]; info != nil && info.extern != nil {
-				c.errf(e.Pos, "%s solo se usa para llamar a sus funciones de C", d.Name)
+				c.errf(e.Pos, "%s can only be used to call its C functions", d.Name)
 				return bad
 			}
 			return &ir.ConstantRef{Decl: d}
@@ -397,7 +397,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	case *syntax.LockExpr:
 		return c.lockExpr(e, want, true)
 	case *syntax.LockDestructure:
-		c.errf(e.Pos, "el desarme :{…} va directamente en el destino de lock")
+		c.errf(e.Pos, ":{…} destructuring goes directly on the lock target")
 		return bad
 	case *syntax.AddressExpr:
 		return c.address(e, false)
@@ -444,12 +444,12 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			return en
 		}
 		if id, ok := e.X.(*syntax.Ident); ok && prelude[id.Name] && !c.userName(id.Name) {
-			c.errf(e.Pos, "%s.%s es una instrucción, no un valor", id.Name, e.Name)
+			c.errf(e.Pos, "%s.%s is a statement and produces no value", id.Name, e.Name)
 			return bad
 		}
 		if e.Name == "len" && (c.typeHint(e.X).Kind() == ir.KArray || ir.IsText(c.typeHint(e.X))) {
 			c.expr(e.X, ir.Invalid)
-			c.errf(e.Pos, "usa .len()")
+			c.errf(e.Pos, "use .len()")
 			return bad
 		}
 		return c.field(e, true)
@@ -490,7 +490,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			c.st = merge(afterA, c.st)
 		}
 		if a.Type() != ir.Invalid && b.Type() != ir.Invalid && a.Type() != ir.Never && b.Type() != ir.Never && a.Type() != b.Type() {
-			c.errf(e.Pos, "las dos ramas deben ser del mismo tipo: %s y %s", a.Type(), b.Type())
+			c.errf(e.Pos, "both branches must have the same type: %s and %s", a.Type(), b.Type())
 			return bad
 		}
 		if a.Type() == ir.Invalid || b.Type() == ir.Invalid {
@@ -511,7 +511,7 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			for _, v := range e.Elems {
 				c.expr(v, ir.Invalid)
 			}
-			c.errf(e.Pos, "el retorno tiene %d valores; revisa la firma de la función", len(e.Elems))
+			c.errf(e.Pos, "return has %d values; check the function signature", len(e.Elems))
 			return bad
 		}
 		out := &ir.TupleValue{Prepared: true, ValueOrError: c.provenTuple(e)}
@@ -523,10 +523,10 @@ func (c *checker) rawExpr(e syntax.Expr, want ir.Type) ir.Expr {
 		}
 		return out
 	case *syntax.RangeExpr:
-		c.errf(e.Pos, "un rango a..b solo va en for … in")
+		c.errf(e.Pos, "a range a..b is only allowed in for … in")
 		return bad
 	}
-	panic(fmt.Sprintf("expr desconocida %T", e))
+	panic(fmt.Sprintf("unknown expression %T", e))
 }
 
 func (c *checker) stringLit(e *syntax.StringLit, want ir.Type) ir.Expr {
@@ -562,7 +562,7 @@ func (c *checker) stringLit(e *syntax.StringLit, want ir.Type) ir.Expr {
 		}
 		x := c.expr(p.Expr, ir.Invalid)
 		releases = append(releases, c.hold(x))
-		out.Parts = append(out.Parts, ir.Part{Expr: c.stringValue(x, p.Expr.ExprPos(), "interpolar")})
+		out.Parts = append(out.Parts, ir.Part{Expr: c.stringValue(x, p.Expr.ExprPos(), "interpolate")})
 	}
 	return out
 }
@@ -583,15 +583,15 @@ func (c *checker) ident(e *syntax.Ident) ir.Expr {
 	if vi == nil {
 		switch {
 		case e.Name == "this":
-			c.errf(e.Pos, "this solo existe dentro de un método de instancia")
+			c.errf(e.Pos, "this is only available inside an instance method")
 		case c.funcs[e.Name] != nil:
-			c.errf(e.Pos, "%s es una función; llámala: %s(…)", e.Name, e.Name)
+			c.errf(e.Pos, "%s is a function; call it with %s(…)", e.Name, e.Name)
 		case e.Name == "mem":
-			c.errf(e.Pos, "mem no existe; usa import { mem } from \"zr:memory\"")
+			c.errf(e.Pos, "mem does not exist; use import { mem } from \"zr:memory\"")
 		case prelude[e.Name]:
-			c.errf(e.Pos, "%s se usa así: %s.line(…)", e.Name, e.Name)
+			c.errf(e.Pos, "use %s as %s.line(…)", e.Name, e.Name)
 		case !c.nameHint(e.Pos, e.Name):
-			c.errf(e.Pos, "%s no existe", e.Name)
+			c.errf(e.Pos, "%s does not exist", e.Name)
 		}
 		return bad
 	}
@@ -615,7 +615,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		o, ok := x.Type().(*ir.Optional)
 		if !ok {
 			if x.Type() != ir.Invalid {
-				c.errf(e.Pos, "?? necesita un opcional a la izquierda; usa T?")
+				c.errf(e.Pos, "?? needs an optional on the left; use T?")
 			}
 			return bad
 		}
@@ -665,11 +665,11 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 				return bad
 			}
 			if x.Type().Kind() != ir.KOptional {
-				c.errf(e.Pos, "nil solo se compara con T?; llegó %s", x.Type())
+				c.errf(e.Pos, "nil can only be compared with T?; got %s", x.Type())
 				return bad
 			}
 			if e.Op != syntax.EQL && e.Op != syntax.NEQ {
-				c.errf(e.Pos, "nil solo admite == o !=")
+				c.errf(e.Pos, "nil only supports == or !=")
 				return bad
 			}
 			present := ir.Expr(&ir.HasValue{X: x})
@@ -703,7 +703,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 			}
 		}
 		if t == c.errorType || y.Type() == c.errorType {
-			c.errf(e.Pos, "Error solo se compara con nil; usa Error?")
+			c.errf(e.Pos, "Error can only be compared with nil; use Error?")
 			return bad
 		}
 		if ir.IsTime(t) || ir.IsTime(y.Type()) {
@@ -716,7 +716,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 			return &ir.Binary{Op: op, X: x, Y: y, T: ir.Bool}
 		}
 		if t != y.Type() {
-			c.numericMismatch(e.Pos, "no se comparan %s y %s", x, y)
+			c.numericMismatch(e.Pos, "cannot compare %s and %s", x, y)
 			return bad
 		}
 		if t.Kind() == ir.KUnion && (e.Op == syntax.EQL || e.Op == syntax.NEQ) {
@@ -745,13 +745,13 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		}
 		if !ordering && ir.ComparesByParts(t) {
 			if why := c.collectionIssue(t, false, e.Pos); why != "" {
-				c.errf(e.Pos, "%s no se puede comparar: %s", t, why)
+				c.errf(e.Pos, "%s cannot be compared: %s", t, why)
 				return bad
 			}
 			return &ir.Binary{Op: op, X: x, Y: y, T: ir.Bool}
 		}
 		if !generic && (ordering && !(ir.IsNumeric(t) || t == ir.Rune || t == ir.String) || !(ir.IsPrimitive(t) || t.Kind() == ir.KEnum || t.Kind() == ir.KUnion && t.(*ir.Union).LiteralOnly())) {
-			c.errf(e.Pos, "%s no aplica a %s%s", op, t, handleHint(t))
+			c.errf(e.Pos, "%s does not apply to %s%s", op, t, handleHint(t))
 			return bad
 		}
 		return &ir.Binary{Op: op, X: x, Y: y, T: ir.Bool}
@@ -780,7 +780,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 	}
 	if ir.IsShift(op) {
 		if !ir.IsBitInteger(t) {
-			c.errf(e.Pos, "%s no aplica a %s%s", op, t, handleHint(t))
+			c.errf(e.Pos, "%s does not apply to %s%s", op, t, handleHint(t))
 			return bad
 		}
 		c.checkShift(t, y, e.Y.ExprPos())
@@ -788,7 +788,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 	}
 	if op == "+" && ir.IsText(t) && ir.IsText(y.Type()) {
 		if t == ir.UTF || y.Type() == ir.UTF {
-			c.errf(e.Pos, "para unir texto, convierte UTF a una codificación concreta")
+			c.errf(e.Pos, "to concatenate text, convert UTF to a concrete encoding")
 			return bad
 		}
 		c.textMix(t, y.Type(), e.Pos)
@@ -796,15 +796,15 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 	}
 	if t != y.Type() {
 		if ir.IsNumeric(t) && ir.IsNumeric(y.Type()) {
-			c.errf(e.Pos, "no se mezclan %s y %s en %s; %s", t, y.Type(), op, numericHint(y, t))
+			c.errf(e.Pos, "cannot mix %s and %s in %s; %s", t, y.Type(), op, numericHint(y, t))
 		} else {
-			c.errf(e.Pos, "no se mezclan %s y %s en %s%s", t, y.Type(), op, handleHint(t)+handleHint(y.Type()))
+			c.errf(e.Pos, "cannot mix %s and %s in %s%s", t, y.Type(), op, handleHint(t)+handleHint(y.Type()))
 		}
 		return bad
 	}
 
 	if !builtinOperator(t, op) {
-		c.errf(e.Pos, "%s no aplica a %s%s", op, t, handleHint(t))
+		c.errf(e.Pos, "%s does not apply to %s%s", op, t, handleHint(t))
 		return bad
 	}
 	if op == "/" {
@@ -818,7 +818,7 @@ func (c *checker) cloned(e *syntax.CloneExpr, x ir.Expr, want ir.Type) ir.Expr {
 		return cloned
 	}
 	if containsActive(x.Type()) {
-		c.errf(e.Pos, "ActiveLock no se puede clonar")
+		c.errf(e.Pos, "ActiveLock cannot be cloned")
 		return bad
 	}
 	if handle := cloneHandle(x); handle != nil {
@@ -828,34 +828,34 @@ func (c *checker) cloned(e *syntax.CloneExpr, x ir.Expr, want ir.Type) ir.Expr {
 		return bad
 	}
 	if ir.ContainsRustType(x.Type()) {
-		c.errf(e.Pos, "el adaptador no conoce Clone para %s; mueve el valor o usa una función de la biblioteca", x.Type())
+		c.errf(e.Pos, "adapter does not know whether %s implements Clone; move the value or use a library function", x.Type())
 		return bad
 	}
 	if x.Type().Kind() == ir.KFunction {
 		if !c.cloneCallback(x, e.Pos) {
-			c.errf(e.Pos, "el callback no puede clonarse; comprueba sus capturas o usa el original")
+			c.errf(e.Pos, "callback cannot be cloned; check its captures or use the original")
 			return bad
 		}
 		return &ir.Clone{X: x}
 	}
 	if !ir.IsCloneable(x.Type()) {
 		if i, ok := x.Type().(*ir.Interface); ok && ir.IsMemoryInterface(i) {
-			c.errf(e.Pos, "Memory no se puede clonar; conserva el préstamo o clona el tipo concreto")
+			c.errf(e.Pos, "Memory cannot be cloned; keep the borrow or clone the concrete type")
 			return bad
 		}
 		if containsUninit(x.Type()) {
-			c.errf(e.Pos, "la reserva de mem.uninit no se puede clonar")
+			c.errf(e.Pos, "mem.uninit allocation cannot be cloned")
 			return bad
 		}
 		if containsOwner(x.Type()) {
-			c.errf(e.Pos, "el dueño de mem.create no se puede clonar")
+			c.errf(e.Pos, "mem.create owner cannot be cloned")
 			return bad
 		}
 		c.cloneValueError(x.Type(), e.Pos)
 		return bad
 	}
 	if x.Type() == ir.Void {
-		c.errf(e.Pos, "no hay valor que clonar")
+		c.errf(e.Pos, "no value to clone")
 		return bad
 	}
 	// La promoción a opcional no cambia la presencia del valor clonado.
@@ -880,7 +880,7 @@ func (c *checker) unary(e *syntax.Unary, want ir.Type) ir.Expr {
 		}
 		if !ir.IsBitInteger(x.Type()) {
 			if x.Type() != ir.Invalid {
-				c.errf(e.Pos, "~ necesita un entero, hay %s", x.Type())
+				c.errf(e.Pos, "~ needs an integer, found %s", x.Type())
 			}
 			return bad
 		}
@@ -892,7 +892,7 @@ func (c *checker) unary(e *syntax.Unary, want ir.Type) ir.Expr {
 			return c.protocolCall(fn, x, nil, e.Pos)
 		}
 		if ir.IsInt(x.Type()) {
-			c.errf(e.Pos, "! es para bool; para voltear los bits de un entero usa ~")
+			c.errf(e.Pos, "! is for bool; to flip the bits of an integer use ~")
 			return bad
 		}
 		if x.Type() != ir.Bool && x.Type() != ir.Invalid {
@@ -902,7 +902,7 @@ func (c *checker) unary(e *syntax.Unary, want ir.Type) ir.Expr {
 				}
 				return &ir.Unary{Op: "!", X: &ir.HasValue{X: x}}
 			}
-			c.errf(e.Pos, "! necesita bool; agrega [!] al tipo")
+			c.errf(e.Pos, "! needs bool; add [!] to the type")
 		}
 		return &ir.Unary{Op: "!", X: x}
 	}
@@ -921,7 +921,7 @@ func (c *checker) unary(e *syntax.Unary, want ir.Type) ir.Expr {
 		return c.protocolCall(fn, x, nil, e.Pos)
 	}
 	if t := x.Type(); t != ir.Invalid && !(ir.IsSigned(t) || ir.IsFloat(t)) {
-		c.errf(e.Pos, "- necesita un número con signo, hay %s", t)
+		c.errf(e.Pos, "- needs a signed number, got %s", t)
 		return bad
 	}
 	return &ir.Unary{Op: "-", X: x}
@@ -956,7 +956,7 @@ func (c *checker) intLit(p syntax.Pos, text, suffix string, neg bool, want ir.Ty
 	if ir.IsInt(t) {
 		v, ok := new(big.Int).SetString(strings.ReplaceAll(text, "_", ""), 10)
 		if !ok {
-			c.errf(p, "entero inválido %s", text)
+			c.errf(p, "invalid integer %s", text)
 			return bad
 		}
 		if neg {
@@ -970,7 +970,7 @@ func (c *checker) intLit(p syntax.Pos, text, suffix string, neg bool, want ir.Ty
 		}
 		hi.Sub(hi, big.NewInt(1))
 		if v.Cmp(lo) < 0 || v.Cmp(hi) > 0 {
-			c.errf(p, "%s%s no cabe en %s (va de %s a %s)", sign, text, t, lo, hi)
+			c.errf(p, "%s%s does not fit in %s (range %s to %s)", sign, text, t, lo, hi)
 			return bad
 		}
 	}
@@ -986,7 +986,7 @@ func (c *checker) floatLit(p syntax.Pos, text, suffix string, neg bool, want ir.
 	case suffix != "":
 		t, _ = ir.Lookup(suffix)
 		if !ir.IsFloat(t) {
-			c.errf(p, "%s%s: un decimal no puede ser %s", text, suffix, t)
+			c.errf(p, "%s%s: a float cannot be %s", text, suffix, t)
 			return bad
 		}
 	case ir.IsFloat(want):
@@ -1007,12 +1007,12 @@ func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 	if typed {
 		t = a.Elem
 		if a.Len != nil && a.Len != ir.ArrayLength(len(e.Elems)) {
-			c.errf(e.Pos, "el literal tiene largo %d, se esperaba %s", len(e.Elems), a.Len)
+			c.errf(e.Pos, "literal has length %d, expected %s", len(e.Elems), a.Len)
 			return bad
 		}
 	}
 	if len(e.Elems) == 0 && t == ir.Invalid {
-		c.errf(e.Pos, "[] necesita un tipo: escribe xs: T[] = []")
+		c.errf(e.Pos, "[] needs a type; write xs: T[] = []")
 		return bad
 	}
 	// Un número tipado fija los literales sin sufijo sin alterar el orden de evaluación.
@@ -1034,11 +1034,11 @@ func (c *checker) arrayLit(e *syntax.ArrayLit, want ir.Type) ir.Expr {
 			t = x.Type()
 		}
 		if containsStoredGroup(t) || containsStoredGroup(x.Type()) {
-			c.errf(elem.ExprPos(), "un space no se guarda en arrays; usa un struct")
+			c.errf(elem.ExprPos(), "an argument group cannot be stored in an array; use a struct")
 			t = ir.Invalid
 		}
 		if t == ir.Void {
-			c.errf(elem.ExprPos(), "un array necesita elementos con valor")
+			c.errf(elem.ExprPos(), "array elements must produce values")
 			t = ir.Invalid
 		}
 		c.assignable(x, t, elem.ExprPos())
@@ -1069,18 +1069,18 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 		c.borrowExpr(source)
 	}
 	if len(e.More) > 0 {
-		c.errf(e.Pos, "un array admite un índice; declara [[]] para varios")
+		c.errf(e.Pos, "an array takes one index; declare [[]] for multiple indices")
 	}
 	if r, ok := unparen(e.At).(*syntax.RangeExpr); ok {
 		return c.slice(x, r)
 	}
 	i := c.expr(e.At, ir.Invalid)
 	if i.Type() != ir.Invalid && !ir.IsInt(i.Type()) {
-		c.errf(e.At.ExprPos(), "el índice debe ser entero, es %s", i.Type())
+		c.errf(e.At.ExprPos(), "index must be an integer, got %s", i.Type())
 	}
 	c.checkIndexSign(i, e.At.ExprPos())
 	if x.Type() == ir.UTF {
-		c.errf(e.Pos, "UTF se indexa por runas con rune()[i]; para las unidades, convierte a una codificación concreta")
+		c.errf(e.Pos, "index UTF by rune with rune()[i]; for code units, convert to a concrete encoding")
 		return bad
 	}
 	if ir.IsText(x.Type()) {
@@ -1091,7 +1091,7 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 	}
 	if ir.IsFiltered(x.Type()) {
 		if c.writingIndex(e) {
-			c.errf(e.Pos, "el recorrido presta sus elementos; no se pueden modificar")
+			c.errf(e.Pos, "iteration lends its elements; they cannot be modified")
 			return bad
 		}
 		return &ir.Index{X: x, At: i, T: ir.CollectionElement(x.Type())}
@@ -1099,7 +1099,7 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 	a, ok := x.Type().(*ir.Array)
 	if !ok {
 		if x.Type() != ir.Invalid {
-			c.errf(e.Pos, "solo se indexan arrays, llegó %s", x.Type())
+			c.errf(e.Pos, "only arrays can be indexed, got %s", x.Type())
 		}
 		return bad
 	}
@@ -1112,7 +1112,7 @@ func (c *checker) floatFits(p syntax.Pos, text string, t ir.Type) bool {
 		bits = 32
 	}
 	if _, err := strconv.ParseFloat(strings.ReplaceAll(text, "_", ""), bits); err != nil {
-		c.errf(p, "%s no cabe en %s", text, t)
+		c.errf(p, "%s does not fit in %s", text, t)
 		return false
 	}
 	return true

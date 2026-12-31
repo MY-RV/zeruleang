@@ -3,8 +3,8 @@ package check
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Préstamos de vistas, cursores y arrows.
@@ -114,7 +114,7 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 					return
 				}
 			} else if mode != "" && l.v == v && overlap(l.path, path) {
-				c.errf(p, "%s tiene un permiso manual activo; llama a release antes de mover o modificar su origen", v.Name)
+				c.errf(p, "%s has an active manual permit; call release before moving or modifying its source", v.Name)
 				return
 			}
 		}
@@ -122,7 +122,7 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 	checkCursor := func(loans []loan) bool {
 		for _, l := range loans {
 			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
-				c.errf(p, "%s tiene un préstamo activo de un iterador; termina el recorrido antes de modificar o mover", v.Name)
+				c.errf(p, "%s has an active iterator borrow; finish iterating before modifying or moving it", v.Name)
 				return true
 			}
 		}
@@ -132,7 +132,7 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 		if !cursorType(owner.Type) {
 			for _, l := range loans {
 				if l.v == v && overlap(l.path, path) && mode != "" {
-					c.errf(p, "%s está prestada a %s; suelta el dueño antes de mover o soltar la memoria", v.Name, owner.Name)
+					c.errf(p, "%s is borrowed by %s; drop the owner before moving or dropping the memory", v.Name, owner.Name)
 					return
 				}
 			}
@@ -163,10 +163,10 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 					continue
 				}
 				if view.MutableView {
-					c.errf(p, "%s tiene un préstamo exclusivo activo; termina de usar %s primero", v.Name, view.Name)
+					c.errf(p, "%s has an active exclusive borrow; finish using %s first", v.Name, view.Name)
 					return
 				}
-				c.errf(p, "%s tiene una vista prestada activa; usa clone o termina su scope antes de modificar o mover", v.Name)
+				c.errf(p, "%s has an active borrowed view; use clone or end its scope before modifying or moving it", v.Name)
 				return
 			}
 		}
@@ -174,7 +174,7 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 	for _, loans := range c.st.arrowLoans {
 		for _, l := range loans {
 			if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
-				c.errf(p, "%s tiene un préstamo activo de una arrow; usa clone o termina su scope antes de modificar o mover", v.Name)
+				c.errf(p, "%s has an active borrow from an arrow function; use clone or end its scope before modifying or moving it", v.Name)
 				return
 			}
 		}
@@ -187,7 +187,7 @@ func (c *checker) checkLoans(v *ir.Var, path, mode string, p syntax.Pos) {
 			continue
 		}
 		if l.v == v && overlap(l.path, path) && (mode != "" || l.mode != "") {
-			c.errf(p, "%s se usa con préstamos incompatibles en la misma expresión (préstamo activo); usa otra variable o clone", v.Name)
+			c.errf(p, "%s is used with incompatible borrows in the same expression (active borrow); use a different variable or clone", v.Name)
 			return
 		}
 	}
@@ -237,10 +237,10 @@ func (c *checker) checkPinned(l loan, v *ir.Var, path, mode string, p syntax.Pos
 		}
 		switch {
 		case mode == "*":
-			c.errf(p, "lock mantiene viva la dirección de %s; no se puede mover ni soltar hasta salir del bloque", v.Name)
+			c.errf(p, "lock keeps the address of %s live; it cannot be moved or dropped until the block ends", v.Name)
 			return true
 		case mode != "" && (l.ownerAddress || writePath != l.path && (writePath == "" || strings.HasPrefix(l.path, writePath+"."))):
-			c.errf(p, "lock mantiene viva la dirección en %s; no se puede reemplazar su origen ni cambiar el largo del array", v.Name)
+			c.errf(p, "lock keeps the address in %s live; its source cannot be replaced and the array length cannot change", v.Name)
 			return true
 		}
 	}

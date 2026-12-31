@@ -41,7 +41,7 @@ main() {
   a: i32? = { return nil }
   b: i32? = { return 1 }
   stdo.line("{a} {b} {maybe(true)} {maybe(false)}")
-  failure := { return error("block-error") } // WARNING: sobran las llaves
+  failure := { return error("block-error") } // WARNING: unnecessary braces
   stdo.line(failure)
   typed := { values: i32[] = [1, 2]; return values.len() }
   stdo.line(typed)

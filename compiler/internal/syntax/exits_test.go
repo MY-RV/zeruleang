@@ -15,7 +15,7 @@ func TestLabelTokens(t *testing.T) {
 		}
 	}
 	if tokens[len(labels)].Kind != EOF {
-		t.Fatalf("# debe pertenecer al token: %+v", tokens)
+		t.Fatalf("# must be part of the token: %+v", tokens)
 	}
 }
 
@@ -24,7 +24,7 @@ func TestInvalidScopeLabels(t *testing.T) {
 		var errs []Error
 		Lex(src, Pos{1, 1}, &errs)
 		if len(errs) == 0 {
-			t.Errorf("aceptó etiqueta inválida: %s", src)
+			t.Errorf("accepted invalid label: %s", src)
 		}
 	}
 }

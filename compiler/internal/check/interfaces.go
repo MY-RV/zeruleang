@@ -2,8 +2,8 @@ package check
 
 import (
 	"fmt"
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) interfaceSignatures(i *ir.Interface, d *syntax.InterfaceDecl) {
@@ -12,11 +12,11 @@ func (c *checker) interfaceSignatures(i *ir.Interface, d *syntax.InterfaceDecl) 
 	}
 	for _, m := range d.Methods {
 		if c.methods[i][m.Name] != nil {
-			c.errf(m.Pos, "método %s repetido en %s", m.Name, i.Name)
+			c.errf(m.Pos, "duplicate method %s in %s", m.Name, i.Name)
 			continue
 		}
 		if m.Receiver != "" {
-			c.errf(m.Pos, "en una interface escribe método(…), sin tipo receptor")
+			c.errf(m.Pos, "in an interface, write method(…) without a receiver type")
 			continue
 		}
 		f := &ir.Func{Protocol: m.Protocol, Name: m.Name, Owner: i, Module: i.Module, Vis: i.Vis, Ret: ir.Void, Receiver: &ir.Var{Name: "this", Type: i, Mode: m.ReceiverMark, Param: true}}
@@ -62,7 +62,7 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 			return true
 		}
 		if report {
-			c.errf(p, "%s no cumple UTF; usa text, utf16 o utf32", st)
+			c.errf(p, "%s does not satisfy UTF; use text, utf16, or utf32", st)
 		}
 		return false
 	}
@@ -94,13 +94,13 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 	defer delete(c.conformanceActive, key)
 	fail := func(s string, a ...any) bool {
 		if report {
-			c.errf(p, "%s no cumple %s: %s", st.String(), i, fmt.Sprintf(s, a...))
+			c.errf(p, "%s does not satisfy %s: %s", st.String(), i, fmt.Sprintf(s, a...))
 		}
 		return false
 	}
 	if source, ok := st.(*ir.Interface); ok {
 		if source != i {
-			return fail("usa el mismo contrato o pasa el tipo concreto")
+			return fail("use the same contract or pass the concrete type")
 		}
 		return true
 	}
@@ -110,13 +110,13 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 				return true
 			}
 		}
-		return fail("agrega %s a sus constraints", i)
+		return fail("add %s to its constraints", i)
 	}
 	if i.Explicit {
 		declared := false
 		owner, ok := st.(*ir.Struct)
 		if !ok {
-			return fail("una interface explícita solo se declara en un struct")
+			return fail("an explicit interface can only be declared on a struct")
 		}
 		for _, d := range owner.Interfaces {
 			if d == i {
@@ -124,7 +124,7 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 			}
 		}
 		if !declared {
-			return fail("declárala en struct %s: %s", st.String(), i)
+			return fail("declare it on struct %s: %s", st.String(), i)
 		}
 	}
 	var selected []*ir.Func
@@ -142,24 +142,24 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 		}
 		if got == nil {
 			if ext := c.method(st, expected.Name, false); ext != nil && (ext.Extension || ext.ConditionalReceiver) {
-				return fail("una extensión no hace que %s cumpla %s: declara el método junto al tipo", st.String(), i)
+				return fail("an extension does not make %s satisfy %s; declare the method alongside the type", st.String(), i)
 			}
-			return fail("falta el método %s()", expected.Name)
+			return fail("missing method %s()", expected.Name)
 		}
 		if got.Associated || got.Receiver == nil {
-			return fail("%s() necesita un método de instancia", expected.Name)
+			return fail("%s() needs an instance method", expected.Name)
 		}
 		if got.UnsafeLevel > expected.UnsafeLevel {
 			if expected.UnsafeLevel == ir.UnsafeNone {
-				return fail("%s() está marcado unsafe; el contrato necesita un método seguro", expected.Name)
+				return fail("%s() is marked unsafe; the contract needs a safe method", expected.Name)
 			}
-			return fail("%s() está marcado unsafe %q; el contrato admite hasta el nivel %q", expected.Name, got.UnsafeLevel, expected.UnsafeLevel)
+			return fail("%s() is marked unsafe %q; the contract allows up to level %q", expected.Name, got.UnsafeLevel, expected.UnsafeLevel)
 		}
 		if got.Receiver.Mode != expected.Receiver.Mode {
 			if expected.Receiver.Mode == "" {
-				return fail("%s() necesita receptor prestado; quita la marca delante del tipo", expected.Name)
+				return fail("%s() needs a borrowed receiver; remove the mark before the type", expected.Name)
 			}
-			return fail("%s() necesita receptor %s; pon esa marca delante del tipo", expected.Name, expected.Receiver.Mode)
+			return fail("%s() needs a receiver marked %s; put that mark before the type", expected.Name, expected.Receiver.Mode)
 		}
 		rank := map[string]int{"prv": -1, "loc": 0, "itn": 1, "pub": 2}
 		minimum := i.Vis
@@ -167,14 +167,14 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 			minimum = "loc"
 		}
 		if rank[got.Vis] < rank[minimum] {
-			return fail("%s() tiene visibilidad %s; necesita al menos %s", expected.Name, got.Vis, minimum)
+			return fail("%s() has visibility %s; it needs at least %s", expected.Name, got.Vis, minimum)
 		}
 		if len(got.Params) != len(expected.Params) || got.Ret != expected.Ret || got.ReturnBorrow != nil && got.ReturnBorrow.Mutable {
-			return fail("firma incompatible de %s(); revisa parámetros y retorno", expected.Name)
+			return fail("incompatible signature for %s(); check parameters and return type", expected.Name)
 		}
 		for n, param := range expected.Params {
 			if got.Params[n].Type != param.Type || got.Params[n].Mode != param.Mode {
-				return fail("firma incompatible de %s(); revisa parámetros y marcas", expected.Name)
+				return fail("incompatible signature for %s(); check parameters and marks", expected.Name)
 			}
 		}
 		selected = append(selected, got)
@@ -197,7 +197,7 @@ func (c *checker) conforms(st ir.Type, i *ir.Interface, p syntax.Pos, report boo
 		if s == st {
 			for n, old := range i.MethodSets[st] {
 				if n >= len(selected) || methodOrigin(old) != methodOrigin(selected[n]) {
-					return fail("las extensiones visibles eligen implementaciones distintas; usa otro contrato")
+					return fail("visible extensions select different implementations; use another contract")
 				}
 			}
 			return true

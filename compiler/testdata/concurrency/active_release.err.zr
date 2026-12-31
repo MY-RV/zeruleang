@@ -4,13 +4,13 @@ main() {
   r := ref 1
   a, err := Lock:keys(r.write).lock()
   if err != nil { return }
-  _ := async a.release() rescue(e) {} // ERROR: ActiveLock y su release no se pueden capturar
-  _ := fiber { stdo.line(a.key.anyPoisoned()); a.release() } rescue(e) {} // ERROR: ActiveLock y su release no se pueden capturar
+  _ := async a.release() rescue(e) {} // ERROR: cannot capture ActiveLock or its release in the task
+  _ := fiber { stdo.line(a.key.anyPoisoned()); a.release() } rescue(e) {} // ERROR: cannot capture ActiveLock or its release in the task
   a.release()
 }
 callback(r: Ref<i32>) {
-  a, err := Lock:keys(r.read).lock() // WARNING: puede quedar tomado
+  a, err := Lock:keys(r.read).lock() // WARNING: permit a may leave the lock held
   if err != nil { return }
-  soltar := a.release // ERROR: ActiveLock y su release no se pueden capturar
+  soltar := a.release // ERROR: cannot capture ActiveLock or its release in the arrow function
   _ := thread soltar() rescue(e) {}
 }

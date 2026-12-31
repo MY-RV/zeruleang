@@ -97,15 +97,15 @@ impl<'a> Batch<'a> {
     }
 
     pub fn adopt(&mut self, mut manual: ActiveLock<'a>) -> Result<(), &'static str> {
-        let mut other = manual.take().ok_or("el permiso de [lock] ya se soltó")?;
+        let mut other = manual.take().ok_or("the permit from [lock] was already released")?;
         other.pending = true;
         if !Arc::ptr_eq(&self.task, &other.task) {
-            return Err("permiso de otra tarea");
+            return Err("permit from another task");
         }
         for t in &other.targets {
             if let Ok(i) = self.targets.binary_search_by_key(&t.id(), Target::id) {
                 if t.mode == Mode::Write || self.targets[i].mode == Mode::Write {
-                    return Err("deadlock consigo misma");
+                    return Err("task would deadlock with itself");
                 }
             }
         }
@@ -144,14 +144,14 @@ impl<'a> ActiveLock<'a> {
     }
 
     pub fn __zr_permit(&self) -> GroupPermit<'_> {
-        self.inner.as_ref().expect("permiso ya suelto").__zr_permit()
+        self.inner.as_ref().expect("permit already released").__zr_permit()
     }
 
     pub fn __zr_key(&self) -> LockKey<'a> {
         if let Some(block) = self.block {
             return LockKey(block.targets.to_vec());
         }
-        LockKey(self.inner.as_ref().expect("permiso ya suelto").targets.clone())
+        LockKey(self.inner.as_ref().expect("permit already released").targets.clone())
     }
 
     pub fn __zr_token(&self) -> &LockToken {
@@ -278,7 +278,7 @@ pub async fn dynamic_async<'a, E: From<String>>(
             Probe::Retry(targets) => targets,
         };
         if task::holding() {
-            return Err("no se espera una condición con otro candado tomado".to_string().into());
+            return Err("cannot wait on a condition while holding another lock".to_string().into());
         }
         let watch: Vec<_> = targets.iter().map(|(t, version)| (t.word(), *version)).collect();
         opts.deadline.wait(condition::wait_change(&watch)).await.map_err(String::from)?;

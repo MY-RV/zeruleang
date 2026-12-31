@@ -69,7 +69,7 @@ func TestWarnings(t *testing.T) {
 							}
 						}
 						if !found {
-							t.Errorf("%s:%d: esperaba warning %q, llegó %q", line.file, line.line, marker, actual)
+							t.Errorf("%s:%d: expected warning %q, got %q", line.file, line.line, marker, actual)
 						}
 					}
 					for i, message := range actual {

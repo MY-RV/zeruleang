@@ -1,6 +1,6 @@
 package ir
 
-import "github.com/my-rv/zeruleang/internal/adapter"
+import "github.com/my-rv/zeruleang/compiler/internal/adapter"
 
 // Function types are interned. Track representation on value flows instead:
 // unrelated variables with the same signature need not suspend each other.

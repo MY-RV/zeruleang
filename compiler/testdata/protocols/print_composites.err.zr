@@ -13,18 +13,18 @@ Espera.[text](): text {
 }
 mostrar<T: Textable>(x: T) { stdo.line(x) }
 probar(g: Grupo, l: Lector, c: Caja, p: Puntero, k: Portilla, y: Yield<i32>) {
-  stdo.line(g) // ERROR: el campo Contador.valor
-  stdo.line("{l}") // ERROR: el campo Lector.leer
-  mostrar(c) // ERROR: el campo Caja.dato
-  stdo.line(k) // ERROR: el campo Portilla.escritura
-  stdo.line(p) // ERROR: el campo Puntero.destino
-  stdo.line(y) // ERROR: no se puede imprimir
+  stdo.line(g) // ERROR: cannot print Grupo: field Grupo.datos contains field Contador.valor contains Atomic<i32>, which cannot be printed
+  stdo.line("{l}") // ERROR: cannot interpolate Lector: field Lector.leer contains () => i32, which cannot be printed
+  mostrar(c) // ERROR: Caja does not satisfy Textable: field Caja.dato contains Ref<i32>, which cannot be printed
+  stdo.line(k) // ERROR: cannot print Portilla: field Portilla.escritura contains RefLock<&i32>, which cannot be printed
+  stdo.line(p) // ERROR: cannot print Puntero: field Puntero.destino contains @i32, which cannot be printed
+  stdo.line(y) // ERROR: cannot print Yield<i32>: Yield<i32>, which cannot be printed
 }
 main() {
   t := async { return 1 }
-  stdo.line(t) // ERROR: no se puede imprimir
+  stdo.line(t) // ERROR: cannot print Async<i32>: Async<i32>, which cannot be printed
   _ := t.wait()
   r := Ref:new(1)
-  _ := lock r.read { stdo.line([Espera {}]) } // ERROR: dentro de lock nada puede esperar
-  _ := lock r.read { mostrar([Espera {}]) } // ERROR: dentro de lock nada puede esperar
+  _ := lock r.read { stdo.line([Espera {}]) } // ERROR: cannot wait inside lock
+  _ := lock r.read { mostrar([Espera {}]) } // ERROR: cannot wait inside lock
 }

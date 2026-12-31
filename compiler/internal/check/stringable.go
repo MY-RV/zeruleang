@@ -1,6 +1,6 @@
 package check
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 // Una firma por parámetro: dos genéricos con el mismo límite pueden recibir
 // conjuntos distintos de implementaciones de [text].

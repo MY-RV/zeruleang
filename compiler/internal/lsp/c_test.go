@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	cadapter "github.com/my-rv/zeruleang/internal/adapter/c"
-	"github.com/my-rv/zeruleang/internal/driver"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	cadapter "github.com/my-rv/zeruleang/compiler/internal/adapter/c"
+	"github.com/my-rv/zeruleang/compiler/internal/driver"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func TestCImportIndex(t *testing.T) {
@@ -32,7 +32,7 @@ main() { unsafe({ level: "unstructured" }) { stdo.line(coseno(0.0)) } }`
 	x := buildIndex(driver.Analysis{Files: []*syntax.File{file, imp.Target}, Sources: map[string]string{path: src}, Tokens: map[string][]syntax.Token{path: tokens}})
 	s, _, _ := x.lookup(path, protocolPos(src, strings.Index(src, "coseno(")))
 	if s == nil || !strings.Contains(s.signature, "cos(x: f64): f64") || !strings.Contains(s.signature, "unstructured") || s.loc.URI != pathURI(path) || s.loc.Range.Start.Character != 9 {
-		t.Fatalf("símbolo: %+v", s)
+		t.Fatalf("symbol: %+v", s)
 	}
 }
 
@@ -58,6 +58,6 @@ main() { unsafe({ level: "unstructured" }) { stdo.line(sqlite3.sqlite3_libversio
 	}
 	var loc location
 	if err := json.Unmarshal(response(t, ms, def), &loc); err != nil || loc.URI != pathURI(path) || loc.Range.Start.Character != 20 {
-		t.Fatalf("definición: %+v %v", loc, err)
+		t.Fatalf("definition: %+v %v", loc, err)
 	}
 }

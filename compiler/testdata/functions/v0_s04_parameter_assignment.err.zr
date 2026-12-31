@@ -1,7 +1,7 @@
 change(value: i32) {
-  value = 2 // ERROR: value es un parámetro (préstamo); no se reasigna
+  value = 2 // ERROR: value is a borrowed parameter and cannot be reassigned
 }
 owned(value: *text) {
-  value = "other" // ERROR: value es un parámetro (préstamo); no se reasigna
+  value = "other" // ERROR: value is a borrowed parameter and cannot be reassigned
 }
 main() { change(1) }

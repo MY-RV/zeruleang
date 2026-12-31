@@ -5,8 +5,8 @@ consume<T: Iterable<i32>>(source: T) {}
 nums(): Yield<i32> { yield 1 }
 
 main() {
-  _x: Iterable<i32> = nums() // ERROR: necesita un recorrido síncrono y clonable
+  _x: Iterable<i32> = nums() // ERROR: Iterable<i32> needs synchronous, cloneable iteration
   source := Source {}
-  erased: Iterable<i32> = source // ERROR: necesita un recorrido síncrono y clonable
+  erased: Iterable<i32> = source // ERROR: Iterable<i32> needs synchronous, cloneable iteration
   consume(source)
 }

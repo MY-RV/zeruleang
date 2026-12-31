@@ -1,14 +1,14 @@
 leaks(): Yield<text> {
   owner := "local" + "!"
-  return fromOwner(owner) // ERROR: préstamo de owner local
+  return fromOwner(owner) // ERROR: iterator holds a borrow of local owner
 }
 fromOwner(owner: text): Yield<text> { yield clone owner }
 main() {
-  yield 1 // ERROR: yield solo se usa
+  yield 1 // ERROR: yield is only allowed in a Yield<T> body outside defer
   values := Yield<i32>:new(() => {
-    yield "wrong" // ERROR: esperaba i32, llegó text
-    deferred := () => { yield 1 } // ERROR: yield solo se usa
-    defer { yield 2 } // ERROR: yield solo se usa
+    yield "wrong" // ERROR: expected i32, got text
+    deferred := () => { yield 1 } // ERROR: yield is only allowed in a Yield<T> body outside defer
+    defer { yield 2 } // ERROR: yield is only allowed in a Yield<T> body outside defer
   })
-  copied := clone values // ERROR: Yield no se puede clonar; crea otro iterador con el mismo origen
+  copied := clone values // ERROR: Yield cannot be cloned; create another iterator from the same source
 }

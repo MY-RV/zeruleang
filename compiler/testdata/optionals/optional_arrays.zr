@@ -22,7 +22,7 @@ main() {
   p := clone points[0]
   if p != nil {
     original := p.x
-    q := p // WARNING: solo renombra p
+    q := p // WARNING: q just renames p
     stdo.line("{original} {q.x}")
   }
   flags := Flags {}

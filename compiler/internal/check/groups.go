@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/my-rv/zeruleang/internal/adapter"
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/adapter"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 type groupAlias struct {
@@ -84,7 +84,7 @@ func (c *checker) groupType(te *syntax.TypeExpr) ir.Type {
 	seen := map[string]bool{}
 	for _, f := range te.Fields {
 		if seen[f.Name] {
-			c.errf(f.Pos, "campo %s repetido", f.Name)
+			c.errf(f.Pos, "duplicate field %s", f.Name)
 		}
 		seen[f.Name] = true
 		t := c.paramType(f.Type)
@@ -114,7 +114,7 @@ func (c *checker) signature(fn *ir.Func, d *syntax.FuncDecl) {
 				s.context = fn
 			}
 			if p.Type.Mark != "" || p.Type.Optional {
-				c.errf(p.Pos, "un space no lleva marcas ni ?; marca sus campos")
+				c.errf(p.Pos, "an argument group takes no marks or ?; mark its fields")
 			}
 			s.group = owner.groupType(te).(*ir.Group)
 			s.fields = te.Fields
@@ -182,7 +182,7 @@ func (c *checker) bindParams(fn *ir.Func, d *syntax.FuncDecl) {
 	// Los defaults se revisan aunque todas las llamadas los reemplacen.
 	for i, s := range c.slots[fn] {
 		if s.defaultValue != nil && s.group != nil {
-			c.errf(s.pos, "escribe el valor por defecto en cada campo del space")
+			c.errf(s.pos, "write the default value on each field of the argument group")
 		}
 		for j, p := range s.vars {
 			if x := s.defaultAt(j); x != nil {
@@ -200,7 +200,7 @@ func (s paramSlot) defaultAt(i int) syntax.Expr {
 
 func (c *checker) defaultExpr(e syntax.Expr, t ir.Type, params *scope, ownedArray bool) ir.Expr {
 	if c.defaultActive[e] {
-		c.errf(e.ExprPos(), "default recursivo; pasa el campo explícitamente")
+		c.errf(e.ExprPos(), "recursive default; pass the field explicitly")
 		return bad
 	}
 	c.defaultActive[e] = true
@@ -222,9 +222,9 @@ func (c *checker) defaultExpr(e syntax.Expr, t ir.Type, params *scope, ownedArra
 		v := root(value)
 		if view, _ := c.viewOf(value); v != nil && v.Param || view != nil {
 			if id, ok := unparen(e).(*syntax.Ident); ok {
-				c.errf(e.ExprPos(), "el valor por defecto necesita su propio %s; usa clone %s", t, id.Name)
+				c.errf(e.ExprPos(), "default value needs its own %s; use clone %s", t, id.Name)
 			} else {
-				c.errf(e.ExprPos(), "el valor por defecto necesita su propio %s; usa clone para copiarlo", t)
+				c.errf(e.ExprPos(), "default value needs its own %s; use clone to copy it", t)
 			}
 			return bad
 		}
@@ -235,9 +235,9 @@ func (c *checker) defaultExpr(e syntax.Expr, t ir.Type, params *scope, ownedArra
 		view, _ := c.viewOf(value)
 		if v != nil && v.Param || view != nil {
 			if id, ok := unparen(e).(*syntax.Ident); ok {
-				c.errf(e.ExprPos(), "el valor por defecto necesita su propio arreglo; usa clone %s", id.Name)
+				c.errf(e.ExprPos(), "default value needs its own array; use clone %s", id.Name)
 			} else {
-				c.errf(e.ExprPos(), "el valor por defecto necesita su propio arreglo; usa clone para copiarlo")
+				c.errf(e.ExprPos(), "default value needs its own array; use clone to copy it")
 			}
 			return bad
 		}
@@ -279,7 +279,7 @@ func (c *checker) groupField(g *ir.GroupValue, name string, p syntax.Pos, read b
 			return x
 		}
 	}
-	c.errf(p, "el space no tiene el campo %s", name)
+	c.errf(p, "argument group has no field %s", name)
 	return bad
 }
 func (c *checker) groupLit(e *syntax.GroupLit, want ir.Type) ir.Expr {
@@ -308,7 +308,7 @@ func (c *checker) groupLit(e *syntax.GroupLit, want ir.Type) ir.Expr {
 	}
 	for _, f := range fields {
 		if seen[f.Name] {
-			c.errf(f.Pos, "campo %s repetido", f.Name)
+			c.errf(f.Pos, "duplicate field %s", f.Name)
 		}
 		seen[f.Name] = true
 		t := ir.Invalid
@@ -324,7 +324,7 @@ func (c *checker) groupLit(e *syntax.GroupLit, want ir.Type) ir.Expr {
 		}
 		x := c.expr(f.Value, t)
 		if x.Type() == ir.Void {
-			c.errf(f.Pos, "el campo %s necesita un valor", f.Name)
+			c.errf(f.Pos, "field %s needs a value", f.Name)
 		}
 		names = append(names, f.Name)
 		ts = append(ts, x.Type())
@@ -359,7 +359,7 @@ func (c *checker) matchGroup(g *ir.GroupValue, want *ir.Group, fields []*syntax.
 			} else if fields != nil && fields[i].Optional {
 				x = &ir.Nil{T: want.Types[i]}
 			} else {
-				c.errf(p, "falta el campo %s", n)
+				c.errf(p, "missing field %s", n)
 				x = bad
 			}
 		}
@@ -371,7 +371,7 @@ func (c *checker) matchGroup(g *ir.GroupValue, want *ir.Group, fields []*syntax.
 	}
 	for _, n := range g.T.Names {
 		if !seen[n] {
-			c.errf(p, "campo de más: %s", n)
+			c.errf(p, "extra field: %s", n)
 		}
 	}
 	return out
@@ -421,7 +421,7 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 	g, ok := x.Type().(*ir.Group)
 	if !ok {
 		if x.Type() != ir.Invalid {
-			c.errf(s.Pos, "para desarmar { nombres } necesitas un space")
+			c.errf(s.Pos, "destructuring with { names } needs an argument group")
 		}
 		return nil
 	}
@@ -438,11 +438,11 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 			}
 		}
 		if seen[n.Text] {
-			c.errf(n.Pos, "%s aparece dos veces", n.Text)
+			c.errf(n.Pos, "%s appears twice", n.Text)
 		}
 		seen[n.Text] = true
 		if idx < 0 {
-			c.errf(n.Pos, "el space no tiene el campo %s", n.Text)
+			c.errf(n.Pos, "argument group has no field %s", n.Text)
 			continue
 		}
 		if s.Define {
@@ -450,11 +450,11 @@ func (c *checker) groupDestructure(s *syntax.MultiStmt, x ir.Expr) ir.Stmt {
 		} else {
 			vi := c.lookup(n.Text)
 			if vi == nil {
-				c.errf(n.Pos, "%s no existe; usa :=", n.Text)
+				c.errf(n.Pos, "%s does not exist; use :=", n.Text)
 				continue
 			}
 			if (vi.fixed && c.st.initialization[vi.v] != unassigned || vi.v.Param) && !c.replaceParam(vi.v) {
-				c.errf(n.Pos, "%s no se reasigna", n.Text)
+				c.errf(n.Pos, "%s cannot be reassigned", n.Text)
 			}
 			c.globalAccess(vi, n.Pos)
 			c.assignable(&ir.Const{T: g.Types[idx]}, vi.v.Type, n.Pos)
@@ -494,7 +494,7 @@ func (c *checker) blockValue(e *syntax.BlockExpr, want ir.Type, required bool) i
 	if required && e.Body.Label == "" && e.Body.Rescue == nil && len(e.Body.Stmts) == 1 {
 		if r, ok := e.Body.Stmts[0].(*syntax.ReturnStmt); ok && r.Label == "" && !r.Function {
 			if _, ok := unparen(r.Value).(*syntax.Call); ok {
-				c.warnf(e.Pos, "sobran las llaves; usa la llamada directamente")
+				c.warnf(e.Pos, "unnecessary braces; use the call directly")
 			}
 		}
 	}
@@ -507,7 +507,7 @@ func (c *checker) blockValue(e *syntax.BlockExpr, want ir.Type, required bool) i
 	ctx.returnsView = c.viewExprs[e]
 	ctx.explicit = explicit != ir.Invalid
 	body := c.block(e.Body)
-	c.finishValue(ctx, body, explicit, e.Pos, "el bloque puede terminar sin valor", !required)
+	c.finishValue(ctx, body, explicit, e.Pos, "block can finish without a value", !required)
 	c.closeReturn(ctx)
 	return c.finishBlockExpr(ctx, &ir.BlockExpr{T: ctx.want, Body: body, Label: ctx.label, ValueOrError: valueOrErrorReturns(ctx)})
 }
@@ -530,9 +530,9 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 		}
 		if ctx.want != ir.Void {
 			if ctx.branch {
-				c.errf(s.Pos, "esta rama necesita un valor: return valor")
+				c.errf(s.Pos, "this branch needs a value: return value")
 			} else {
-				c.errf(s.Pos, "este bloque necesita return con un valor")
+				c.errf(s.Pos, "this block needs return with a value")
 			}
 		}
 	} else {
@@ -554,7 +554,7 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 		r.Value = c.expr(s.Value, want)
 		closeViewExpr()
 		if ctx.want == ir.Void && !((ctx.checked || ctx.directTask) && r.Value.Type() == ir.Void) {
-			c.errf(s.Pos, "este scope no devuelve nada; quita el valor")
+			c.errf(s.Pos, "this scope returns nothing; remove the value")
 		}
 		if ctx.want == ir.Invalid && r.Value.Type() != ir.Never {
 			ctx.want = r.Value.Type()
@@ -570,7 +570,7 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 				}
 			}
 			if ctx == c.taskReturn {
-				c.errf(s.Pos, "la tarea no puede devolver un dueño que presta su memoria")
+				c.errf(s.Pos, "task cannot return an owner backed by borrowed memory")
 			}
 			r.Value = c.consume(r.Value, transferPurpose{kind: moveBlock}, s.Pos)
 		} else if ctx.returnsView && canReturnView(ctx.want) && r.Value.Type() == ctx.want {
@@ -617,7 +617,7 @@ func (c *checker) groupCallArgs(a syntax.Expr, slot int, call *ir.Call, argument
 	if lit, ok := unparen(a).(*syntax.GroupLit); ok {
 		for _, f := range lit.Fields {
 			if values[f.Name] != nil {
-				c.errf(f.Pos, "campo %s repetido", f.Name)
+				c.errf(f.Pos, "duplicate field %s", f.Name)
 			}
 			values[f.Name] = f.Value
 		}
@@ -625,7 +625,7 @@ func (c *checker) groupCallArgs(a syntax.Expr, slot int, call *ir.Call, argument
 		source := c.placeExpr(spread.X)
 		st, ok := source.Type().(*ir.Struct)
 		if !ok {
-			c.errf(pos, "para abrir un argumento de espacio usa ... con un struct")
+			c.errf(pos, "use ... with a struct to spread it into an argument group")
 			call.Args = append(call.Args, makeBad(len(s.vars))...)
 			return
 		}
@@ -633,7 +633,7 @@ func (c *checker) groupCallArgs(a syntax.Expr, slot int, call *ir.Call, argument
 		defer c.pop()
 		source = c.spreadSource(source, call, pos)
 		for _, f := range st.Fields {
-			c.memberVisible(f.Vis, st, pos, "campo "+f.Name)
+			c.memberVisible(f.Vis, st, pos, "field "+f.Name)
 			if st.Module != c.module {
 				c.typeVisible(f.Type, pos)
 			}
@@ -647,7 +647,7 @@ func (c *checker) groupCallArgs(a syntax.Expr, slot int, call *ir.Call, argument
 		x := c.expr(a, ir.Invalid)
 		g, ok := x.Type().(*ir.Group)
 		if !ok {
-			c.errf(pos, "esperaba un space; usa { campos }")
+			c.errf(pos, "expected an argument group; use { fields }")
 			call.Args = append(call.Args, makeBad(len(s.vars))...)
 			return
 		}
@@ -678,7 +678,7 @@ func (c *checker) groupCallArgs(a syntax.Expr, slot int, call *ir.Call, argument
 			x = &ir.Nil{T: p.Type}
 			synthesized = true
 		} else {
-			c.errf(pos, "falta el campo %s", n)
+			c.errf(pos, "missing field %s", n)
 			x = bad
 		}
 		x = c.arrayArgumentView(x, p, pos)
@@ -692,11 +692,11 @@ func (c *checker) groupCallArgs(a syntax.Expr, slot int, call *ir.Call, argument
 		call.Args = append(call.Args, argument(x, p.Mode, pos))
 	}
 	for n, e := range values {
-		c.errf(pos, "campo de más: %s", n)
+		c.errf(pos, "extra field: %s", n)
 		c.expr(e, ir.Invalid)
 	}
 	for n := range refs {
-		c.errf(pos, "campo de más: %s", n)
+		c.errf(pos, "extra field: %s", n)
 	}
 }
 
@@ -795,11 +795,11 @@ func (c *checker) reserveSyntax(x any) {
 }
 func (c *checker) groupAssign(s *syntax.AssignStmt, vi *varInfo) ir.Stmt {
 	if s.Op != syntax.ASSIGN {
-		c.errf(s.Pos, "un space solo se asigna con =")
+		c.errf(s.Pos, "an argument group can only be assigned with =")
 		return nil
 	}
 	if vi.fixed || vi.v.Param {
-		c.errf(s.Pos, "%s no se reasigna", vi.v.Name)
+		c.errf(s.Pos, "%s cannot be reassigned", vi.v.Name)
 	}
 	x := c.expr(s.Value, vi.v.Type)
 	c.assignable(x, vi.v.Type, s.Pos)

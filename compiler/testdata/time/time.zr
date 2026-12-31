@@ -39,13 +39,13 @@ main() {
     Thread:sleep(Time:asMillis(2))
     stdo.line(Instant:now() - start >= Time:asMillis(1))
   }
-  onThread.wait() // WARNING: se ignora un Result
+  onThread.wait() // WARNING: unused Result
   onTask := async {
     start := Instant:now()
-    Async:sleep(Time:asMillis(2)).wait() // WARNING: se ignora un Result
+    Async:sleep(Time:asMillis(2)).wait() // WARNING: unused Result
     stdo.line(Instant:now() - start >= Time:asMillis(1))
   }
-  onTask.wait() // WARNING: se ignora un Result
+  onTask.wait() // WARNING: unused Result
 
   gate := Ref:new(false)
   workerGate := clone gate
@@ -54,7 +54,7 @@ main() {
       open, lockErr := lock(workerGate.read:{v}) { return v }
       if lockErr != nil { raise lockErr }
       if open { break }
-      Async:sleep(Time:asMillis(1)).wait() // WARNING: se ignora un Result
+      Async:sleep(Time:asMillis(1)).wait() // WARNING: unused Result
     }
     return "listo"
   }
@@ -62,7 +62,7 @@ main() {
   missing, timeout := delayed.wait(options)
   stdo.line(missing == nil)
   if timeout != nil { stdo.line(timeout.errmsg()) }
-  lock(gate.write:{v}) { v = true } // WARNING: se ignora un Result
+  lock(gate.write:{v}) { v = true } // WARNING: unused Result
   result, waitErr := delayed.wait()
   if waitErr == nil { stdo.line(result) }
 

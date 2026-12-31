@@ -4,8 +4,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func receiverParamName(t *syntax.TypeExpr) string {
@@ -24,11 +24,11 @@ func (c *checker) receiverTarget(d *syntax.FuncDecl, owner ir.Type, params []*ir
 	}
 	st, ok := owner.(*ir.Struct)
 	if !ok {
-		c.errf(d.Pos, "%s no recibe argumentos de tipo", owner)
+		c.errf(d.Pos, "%s takes no type arguments", owner)
 		return ir.Invalid, nil, false
 	}
 	if len(d.ReceiverArgs) != len(st.TypeParams) {
-		c.errf(d.Pos, "%s pide %d tipos, recibió %d", st.Name, len(st.TypeParams), len(d.ReceiverArgs))
+		c.errf(d.Pos, "%s takes %d types, got %d", st.Name, len(st.TypeParams), len(d.ReceiverArgs))
 		return ir.Invalid, nil, false
 	}
 	plain := len(params) == 0
@@ -46,7 +46,7 @@ func (c *checker) receiverTarget(d *syntax.FuncDecl, owner ir.Type, params []*ir
 		}
 		name := receiverParamName(arg.Type)
 		if name == "" {
-			c.errf(arg.Type.Pos, "una constraint del receptor necesita un parámetro de tipo; usa T: Constraint")
+			c.errf(arg.Type.Pos, "receiver constraint needs a type parameter; use T: Constraint")
 			return ir.Invalid, nil, false
 		}
 		declarations = append(declarations, &syntax.TypeParam{Pos: arg.Type.Pos, Name: name, Constraints: arg.Constraints})
@@ -74,7 +74,7 @@ func (c *checker) receiverTarget(d *syntax.FuncDecl, owner ir.Type, params []*ir
 	target := ir.Instantiate(st, args)
 	for _, p := range params {
 		if !usesParam(target, p) {
-			c.errf(d.Pos, "%s no se usa en el receptor; úsalo o quita el parámetro", p.Name)
+			c.errf(d.Pos, "%s is unused in the receiver; use it or remove the parameter", p.Name)
 			return ir.Invalid, nil, false
 		}
 	}
@@ -163,7 +163,7 @@ func (c *checker) conditionalMethodError(owner ir.Type, name string, pos syntax.
 		return false
 	}
 	sort.Strings(conditions)
-	c.errf(pos, "el método %s solo existe cuando %s", name, strings.Join(conditions, " o "))
+	c.errf(pos, "method %s only exists when %s", name, strings.Join(conditions, " or "))
 	return true
 }
 
@@ -181,14 +181,14 @@ func receiverCondition(fn *ir.Func) string {
 				bounds = append(bounds, name)
 			}
 			if len(bounds) > 0 {
-				conditions = append(conditions, tp.Name+" cumple "+strings.Join(bounds, " + "))
+				conditions = append(conditions, tp.Name+" satisfies "+strings.Join(bounds, " + "))
 			}
 		} else {
-			conditions = append(conditions, st.Base.TypeParams[i].Name+" es "+arg.String())
+			conditions = append(conditions, st.Base.TypeParams[i].Name+" is "+arg.String())
 		}
 	}
 	if len(conditions) == 0 {
-		return "el receptor es " + st.String()
+		return "the receiver is " + st.String()
 	}
-	return strings.Join(conditions, " y ")
+	return strings.Join(conditions, " and ")
 }

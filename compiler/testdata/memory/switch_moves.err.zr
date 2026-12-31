@@ -1,14 +1,14 @@
 main() {
  s := "owned"
  x := match true { true => { return s }; false => "" }
- stdo.line(s) // ERROR: ya no tiene valor
+ stdo.line(s) // ERROR: s no longer has a value: it moved to the block (line 3). Use clone s if you need a copy
  t := "maybe"
- match 1 { 0 => { moved := t }; else => {} } // WARNING: solo renombra t
- stdo.line(t) // ERROR: ya no tiene valor
+ match 1 { 0 => { moved := t }; else => {} } // WARNING: moved just renames t
+ stdo.line(t) // ERROR: t no longer has a value: it moved to moved (line 6). Use clone t if you need a copy
  opt: i32? = 1
  if opt == nil { return }
  for {
-  stdo.line(opt + 1) // ERROR: puede estar vacío
+  stdo.line(opt + 1) // ERROR: opt may be empty
   match true { true => { opt = nil }; false => { } }
  }
 }

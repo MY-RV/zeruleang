@@ -2,22 +2,22 @@ struct Fila { n: i32 }
 struct Tabla { filas: Fila[] }
 Tabla.[[]](i: i32): &Fila => filas[i]
 struct Mala { n: i32 }
-&Mala.[[]](i: i32): i32 => n + i // ERROR: firma inválida para [[]]
+&Mala.[[]](i: i32): i32 => n + i // ERROR: invalid signature for [[]]
 struct Ajena { n: i32 }
-&Ajena.[[]](i: i32): &i32 => i // ERROR: o una parte de this
+&Ajena.[[]](i: i32): &i32 => i // ERROR: exclusive return must be &Ajena or a part of this of type i32
 struct Lista { datos: i32[] }
 &Lista.[[]](i: i32): &i32 => datos[i]
 escribir(f: &Fila) { f.n = 0 }
 cambiar(a: &i32, b: &i32) { a = b }
 lectura(l: Lista) {
-  l[0] = 1 // ERROR: es un préstamo de lectura
+  l[0] = 1 // ERROR: l is a read borrow
 }
 main() {
   t := Tabla { filas: [Fila { n: 3 }] }
-  t[0].n = 12 // ERROR: este índice solo permite lectura
-  escribir(t[0]) // ERROR: este índice solo permite lectura
+  t[0].n = 12 // ERROR: this index is read-only
+  escribir(t[0]) // ERROR: this index is read-only
   l := Lista { datos: [1, 2] }
-  l[0, 1] = 5 // ERROR: [[]] pide 1 argumentos
-  cambiar(l[0], l[1]) // ERROR: préstamos incompatibles
-  l[0] += l.datos[1] // ERROR: préstamos incompatibles
+  l[0, 1] = 5 // ERROR: [[]] takes 1 arguments
+  cambiar(l[0], l[1]) // ERROR: l is used with incompatible borrows in the same expression (active borrow)
+  l[0] += l.datos[1] // ERROR: l is used with incompatible borrows in the same expression (active borrow)
 }

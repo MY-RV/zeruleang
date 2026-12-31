@@ -1,21 +1,21 @@
 main() {
   r := ref 1
   s := ref 2
-  _ := lock(r.read, { entry: "ahora" }) {} // ERROR: entry de lock necesita
-  _ := lock(r.read, { poisoned: "ignore" }) {} // ERROR: poisoned de lock necesita
-  _ := lock(r.read, { entry: nil }) {} // ERROR: entry de lock no admite nil
-  _ := lock(r.read, { poisoned: nil }) {} // ERROR: poisoned de lock no admite nil
-  _ := lock(r.read, { entry: "default", entry: "immediate" }) {} // ERROR: campo entry repetido
-  _ := lock(r.read, { token: nil, token: nil }) {} // ERROR: campo token repetido
-  _ := lock(r.read, { timeout: 0 }) {} // ERROR: opción desconocida timeout
+  _ := lock(r.read, { entry: "ahora" }) {} // ERROR: entry in lock needs "default", "immediate", or Async:until
+  _ := lock(r.read, { poisoned: "ignore" }) {} // ERROR: poisoned in lock needs "default" or "error"
+  _ := lock(r.read, { entry: nil }) {} // ERROR: entry in lock does not accept nil
+  _ := lock(r.read, { poisoned: nil }) {} // ERROR: poisoned in lock does not accept nil
+  _ := lock(r.read, { entry: "default", entry: "immediate" }) {} // ERROR: duplicate field entry
+  _ := lock(r.read, { token: nil, token: nil }) {} // ERROR: duplicate field token
+  _ := lock(r.read, { timeout: 0 }) {} // ERROR: unknown option timeout
   tarea := async {}
-  _ := lock(r.read, { entry: tarea }) {} // ERROR: entry de lock necesita Async:until directamente
+  _ := lock(r.read, { entry: tarea }) {} // ERROR: entry in lock needs Async:until directly
   _ := tarea.wait()
-  _ := lock(r.read, s.write, { entry: "default" }) {} // ERROR: con varios destinos
+  _ := lock(r.read, s.write, { entry: "default" }) {} // ERROR: put multiple targets in their own tuple: lock((a, b), options)
   mal := ({ entry: "inmediato" })
-  _ := lock(r.read, mal) {} // ERROR: entry de lock necesita
+  _ := lock(r.read, mal) {} // ERROR: entry in lock needs "default", "immediate", or Async:until
   cambia := ({ entry: "default" })
   cambia.entry = "ayer"
-  _ := lock(r.read, cambia) {} // ERROR: entry de lock necesita
-  _ := lock(mal, r.write) {} // ERROR: las opciones de lock van al final
+  _ := lock(r.read, cambia) {} // ERROR: entry in lock needs "default", "immediate", or Async:until
+  _ := lock(mal, r.write) {} // ERROR: lock options go last, in (targets, options)
 }

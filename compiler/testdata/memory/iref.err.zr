@@ -9,23 +9,23 @@ numero(n: &i32) {}
 main() {
   d := Datos { n: 1, xs: [2] }
   i := IRef:new(d)
-  stdo.line(d.n) // ERROR: d ya no tiene valor: se movió a IRef:new
-  i.v = Datos { n: 2, xs: [] } // ERROR: el campo es fijo
-  i.v.n += 1 // ERROR: IRef.v es un préstamo de lectura
+  stdo.line(d.n) // ERROR: d no longer has a value: it moved to IRef:new (line 11). Use clone d if you need a copy
+  i.v = Datos { n: 2, xs: [] } // ERROR: field is fixed (!) and cannot be reassigned
+  i.v.n += 1 // ERROR: IRef.v is a read borrow
   entero := iref 1
-  numero(entero.v) // ERROR: IRef.v es un préstamo de lectura
-  numero(i.v.n) // ERROR: IRef.v es un préstamo de lectura
-  cambiar(i.v) // ERROR: IRef.v es un préstamo de lectura
-  tomar(i.v) // ERROR: no se puede mover el valor prestado de IRef.v
-  i.v.xs.push(3) // ERROR: préstamo de lectura
-  i.v.xs[0] = 4 // ERROR: préstamo de lectura
-  i.v.avanzar().avanzar() // ERROR: préstamo de lectura
+  numero(entero.v) // ERROR: IRef.v is a read borrow
+  numero(i.v.n) // ERROR: IRef.v is a read borrow
+  cambiar(i.v) // ERROR: IRef.v is a read borrow
+  tomar(i.v) // ERROR: cannot move the borrowed value from IRef.v
+  i.v.xs.push(3) // ERROR: use &T[] or *T[] (read borrow)
+  i.v.xs[0] = 4 // ERROR: IRef.v is a read borrow
+  i.v.avanzar().avanzar() // ERROR: IRef.v is a read borrow
   a := i.v
-  a.n = 0 // ERROR: vista de lectura
+  a.n = 0 // ERROR: a is a read-only view
   interior := a.xs
-  interior.push(5) // ERROR: vista
-  cambiarDesdeArrow := () => { i.v.n = 5 } // ERROR: IRef.v es un préstamo de lectura
+  interior.push(5) // ERROR: this is a view
+  cambiarDesdeArrow := () => { i.v.n = 5 } // ERROR: IRef.v is a read borrow
   cambiarDesdeArrow()
   xs := i.v.xs
-  xs.push(1) // ERROR: vista
+  xs.push(1) // ERROR: this is a view
 }

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/driver"
+	"github.com/my-rv/zeruleang/compiler/internal/driver"
 )
 
 type wireMessage struct {
@@ -137,11 +137,11 @@ main() {
 	mark := c.at("hover", path, src, "sglthrd", 2)
 	launch := c.at("hover", path, src, "fiber#read", 2)
 	ms := c.finish()
-	if got := string(response(t, ms, mark)); !strings.Contains(got, "no puede salir de su hilo") {
-		t.Errorf("hover de #[sglthrd]: %s", got)
+	if got := string(response(t, ms, mark)); !strings.Contains(got, "cannot leave its thread") {
+		t.Errorf("hover for #[sglthrd]: %s", got)
 	}
 	if got := string(response(t, ms, launch)); !strings.Contains(got, "#[sglthrd]") {
-		t.Errorf("hover de fiber: %s", got)
+		t.Errorf("hover for fiber: %s", got)
 	}
 }
 
@@ -169,7 +169,7 @@ func TestInitializeAndDiagnosticsLifecycle(t *testing.T) {
 				t.Fatalf("error location: %+v", d)
 			}
 		}
-		if strings.Contains(d.Message, "bloque innecesario") {
+		if strings.Contains(d.Message, "unnecessary block") {
 			warningSeen = true
 			if d.Severity != 2 {
 				t.Fatal(d)
@@ -221,8 +221,8 @@ First.read(): i32 { return this.value }
 Second.read(): text { return this.value }
 First:new(): First { return First { value: 1 } }
 enum Color { Red, Blue }
-// Suma dos enteros.
-// Devuelve el total.
+// Adds two integers.
+// Returns the total.
 add(a: i32, b: i32): i32 { return a + b }
 useNamed(n: Named): text { return n.label() }
 main() {
@@ -315,7 +315,7 @@ after() { stdo.line(x) }
 	for _, q := range []struct {
 		id   int
 		want string
-	}{{hover, "add(a: i32, b: i32): i32"}, {hover, "Suma dos enteros.\\nDevuelve el total."}, {builtin, "Salida estándar"}, {primitive, "Tipo numérico"}} {
+	}{{hover, "add(a: i32, b: i32): i32"}, {hover, "Adds two integers.\\nReturns the total."}, {builtin, "Standard output"}, {primitive, "Numeric type"}} {
 		if !strings.Contains(string(response(t, ms, q.id)), q.want) {
 			t.Fatalf("hover lacks %q: %s", q.want, response(t, ms, q.id))
 		}
@@ -388,17 +388,17 @@ main() { mostrar(true) }`
 	newBox := c.at("hover", path, src, "Box:new", len("Box:"))
 	definition := c.at("definition", path, src, "Box<i32>", 0)
 	msgs := c.finish()
-	if got := string(response(t, msgs, box)); !strings.Contains(got, "struct Box") || !strings.Contains(got, "Guarda un valor aparte") {
-		t.Errorf("hover de Box: %s", got)
+	if got := string(response(t, msgs, box)); !strings.Contains(got, "struct Box") || !strings.Contains(got, "Stores a value on its own") {
+		t.Errorf("hover for Box: %s", got)
 	}
-	if got := string(response(t, msgs, newBox)); !strings.Contains(got, "Box:new") || !strings.Contains(got, "Toma posesión de valor") {
-		t.Errorf("hover de Box:new: %s", got)
+	if got := string(response(t, msgs, newBox)); !strings.Contains(got, "Box:new") || !strings.Contains(got, "Takes ownership of value") {
+		t.Errorf("hover for Box:new: %s", got)
 	}
 	if got := string(response(t, msgs, definition)); got != "null" {
-		t.Errorf("la definición embebida no tiene archivo local: %s", got)
+		t.Errorf("embedded definition has no local file: %s", got)
 	}
 	if ds := diagnostics(t, msgs, path); len(ds) != 1 || len(ds[0]) != 0 {
-		t.Errorf("diagnósticos de Box: %v", ds)
+		t.Errorf("Box diagnostics: %v", ds)
 	}
 }
 
@@ -429,7 +429,7 @@ main() {
 
 func TestBrokenFilesAndUTF16(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "main.zr")
-	src := "// Lee un número.\ngood(x: i32): i32 { return x }\nmain() {\n message := \"😀\"; value := good(1); stdo.line(value)\n bad := @\n"
+	src := "// Reads a number.\ngood(x: i32): i32 { return x }\nmain() {\n message := \"😀\"; value := good(1); stdo.line(value)\n bad := @\n"
 	c := newConversation(t)
 	c.open(path, src)
 	def := c.at("definition", path, src, "good(1)", 1)
@@ -450,7 +450,7 @@ func TestBrokenFilesAndUTF16(t *testing.T) {
 	if got.Range.Start != protocolPos(src, off) {
 		t.Fatalf("UTF16: %+v, want %+v", got, protocolPos(src, off))
 	}
-	if !strings.Contains(string(response(t, ms, hover)), "Lee un número") {
+	if !strings.Contains(string(response(t, ms, hover)), "Reads a number") {
 		t.Fatal(string(response(t, ms, hover)))
 	}
 	ds := diagnostics(t, ms, path)
@@ -472,12 +472,12 @@ func TestIntegerBitHover(t *testing.T) {
 		c.at("hover", path, src, ".rotateRight", 1):   "rotateRight(n: u32): u8",
 		c.at("hover", path, src, ".countOnes", 1):     "countOnes(): u32",
 		c.at("hover", path, src, ".rotateLeft", 1):    "rotateLeft(n: u32): i128",
-		c.at("hover", path, src, ".trailingZeros", 1): "bit menos significativo",
+		c.at("hover", path, src, ".trailingZeros", 1): "least significant bit",
 	}
 	messages := c.finish()
 	for id, want := range checks {
 		if got := string(response(t, messages, id)); !strings.Contains(got, want) {
-			t.Errorf("se esperaba %q en la ayuda, llegó %s", want, got)
+			t.Errorf("expected %q in the help, got %s", want, got)
 		}
 	}
 }
@@ -502,9 +502,9 @@ func TestRawTextHover(t *testing.T) {
 	c := newConversation(t)
 	c.open(path, src)
 	checks := map[int]string{
-		c.at("hover", path, src, ".split", 1):         "split(separador: u16[] | utf16): u16[][]",
+		c.at("hover", path, src, ".split", 1):         "split(separator: u16[] | utf16): u16[][]",
 		c.at("hover", path, src, ".trim", 1):          "trim(): u8[]",
-		c.at("hover", path, src, "Text:repair", 5):    "Text:repair(datos: u16[]): (utf16, Error?)",
+		c.at("hover", path, src, "Text:repair", 5):    "Text:repair(data: u16[]): (utf16, Error?)",
 		c.at("hover", path, src, "line(parts", 5):     "parts: u16[][]",
 		c.at("hover", path, src, "line(repaired", 5):  "repaired: utf16",
 		c.at("hover", path, src, "line(fromBytes", 5): "fromBytes: text",
@@ -514,12 +514,12 @@ func TestRawTextHover(t *testing.T) {
 	messages := c.finish()
 	for id, want := range checks {
 		if got := string(response(t, messages, id)); !strings.Contains(got, want) {
-			t.Errorf("hover quiere %q, recibió %s", want, got)
+			t.Errorf("expected hover to contain %q, got %s", want, got)
 		}
 	}
 	for _, batch := range diagnostics(t, messages, path) {
 		if len(batch) != 0 {
-			t.Errorf("diagnósticos inesperados: %+v", batch)
+			t.Errorf("unexpected diagnostics: %+v", batch)
 		}
 	}
 }
@@ -736,7 +736,7 @@ main() {
 	for _, q := range []struct {
 		id   int
 		want string
-	}{{hover, "number: i32"}, {primitive, "Tipo numérico"}, {output, "Salida estándar"}} {
+	}{{hover, "number: i32"}, {primitive, "Numeric type"}, {output, "Standard output"}} {
 		if !strings.Contains(string(response(t, ms, q.id)), q.want) {
 			t.Fatalf("hover lacks %q: %s", q.want, response(t, ms, q.id))
 		}

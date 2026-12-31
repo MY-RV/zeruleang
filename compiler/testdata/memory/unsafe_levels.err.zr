@@ -2,7 +2,7 @@ unsafe bajo(): i32 { return 1 }
 unsafe({ level: "unstructured" }) alto(): i32 { return 2 }
 unsafe({ level: "unstructured" }) altoGenerico<T>(x: T): i32 { return 3 }
 
-unsafe({ level: "unstructured" }) marcado(): i32 { return bajo() } // ERROR: solo se llama dentro de un bloque unsafe
+unsafe({ level: "unstructured" }) marcado(): i32 { return bajo() } // ERROR: bajo() can only be called inside an unsafe block
 
 struct Medidor<T> { base: i32; etiqueta: T }
 unsafe({ level: "unstructured" }) Medidor<T>.[call](paso: i32): i32 {
@@ -20,42 +20,42 @@ struct Sensor {}
 unsafe({ level: "unstructured" }) Sensor.leer(): i32 { return 7 }
 
 ignorar<T: Textable>(x: T) {}
-leerPorContrato<T: LecturaAlta>(x: T): i32 { return x.leer() } // ERROR: solo se llama dentro de un bloque unsafe
+leerPorContrato<T: LecturaAlta>(x: T): i32 { return x.leer() } // ERROR: leer() can only be called inside an unsafe block of level "unstructured"
 
 struct Recurso {}
-unsafe Recurso.[dispose]() {} // ERROR: [dispose]
+unsafe Recurso.[dispose]() {} // ERROR: [dispose] cannot be marked unsafe; automatic cleanup needs a safe signature
 
 main() {
-  stdo.line(bajo()) // ERROR: solo se llama dentro de un bloque unsafe
-  stdo.line(alto()) // ERROR: solo se llama dentro de un bloque unsafe
+  stdo.line(bajo()) // ERROR: bajo() can only be called inside an unsafe block
+  stdo.line(alto()) // ERROR: alto() can only be called inside an unsafe block of level "unstructured"
   unsafe {
     stdo.line(bajo())
-    stdo.line(alto()) // ERROR: unstructured
-    stdo.line(altoGenerico(0)) // ERROR: unstructured
+    stdo.line(alto()) // ERROR: alto() can only be called inside an unsafe block of level "unstructured"
+    stdo.line(altoGenerico(0)) // ERROR: altoGenerico() can only be called inside an unsafe block of level "unstructured"
     medidor := Medidor { base: 4, etiqueta: 0 }
-    stdo.line(medidor.leer()) // ERROR: unstructured
-    stdo.line(medidor(1)) // ERROR: unstructured
+    stdo.line(medidor.leer()) // ERROR: leer() can only be called inside an unsafe block of level "unstructured"
+    stdo.line(medidor(1)) // ERROR: [call]() can only be called inside an unsafe block of level "unstructured"
     nombre := Nombre {}
-    stdo.line(nombre) // ERROR: unstructured
-    stdo.line("{nombre}") // ERROR: unstructured
-    callback := () => alto() // ERROR: unstructured
+    stdo.line(nombre) // ERROR: [text]() can only be called inside an unsafe block of level "unstructured"
+    stdo.line("{nombre}") // ERROR: [text]() can only be called inside an unsafe block of level "unstructured"
+    callback := () => alto() // ERROR: alto() can only be called inside an unsafe block of level "unstructured"
     stdo.line(callback())
-    tarea := async alto() // ERROR: unstructured
-    tarea.wait() // WARNING: se ignora un Result
+    tarea := async alto() // ERROR: alto() can only be called inside an unsafe block of level "unstructured"
+    tarea.wait() // WARNING: unused Result
   }
-  _ := () => alto() // ERROR: solo se llama dentro de un bloque unsafe
-  _ := bajo // ERROR: solo se llama por su nombre dentro de un bloque unsafe
-  _contrato: Lectura = Sensor {} // ERROR: unstructured
-  _seguro: LecturaSegura = Sensor {} // ERROR: el contrato necesita un método seguro
+  _ := () => alto() // ERROR: alto() can only be called inside an unsafe block of level "unstructured"
+  _ := bajo // ERROR: bajo() can only be called by name inside an unsafe block
+  _contrato: Lectura = Sensor {} // ERROR: Sensor does not satisfy Lectura: leer() is marked unsafe "unstructured"
+  _seguro: LecturaSegura = Sensor {} // ERROR: the contract needs a safe method
   unsafe({ level: "unstructured" }) {
     stdo.line(alto())
-    ignorar(Nombre {}) // ERROR: Textable
+    ignorar(Nombre {}) // ERROR: Textable needs a safe method
   }
   unsafe {
     stdo.line(bajo())
     xs := [1, 2]
-    ys := xs // WARNING: ys solo renombra xs
-    stdo.line(xs.len()) // ERROR: xs ya no tiene valor
+    ys := xs // WARNING: ys just renames xs
+    stdo.line(xs.len()) // ERROR: xs no longer has a value: it moved to ys (line 57). Use clone xs if you need a copy
     stdo.line(ys.len())
   }
 }

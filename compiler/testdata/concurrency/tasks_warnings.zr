@@ -1,20 +1,20 @@
 noop() {}
 value(): i32 { return 1 }
 main() {
-  a := async { noop() } // WARNING: bloque innecesario: escribe async f(…)
-  a.wait() // WARNING: se ignora un Result
-  b := thread { return value() } // WARNING: bloque innecesario: escribe thread f(…)
-  b.wait() // WARNING: se ignora un Result
-  async { noop() } // WARNING: bloque innecesario: escribe async f(…) // WARNING: tarea huérfana
-  async noop() // WARNING: tarea huérfana
-  saved := thread value() // WARNING: tarea huérfana
+  a := async { noop() } // WARNING: unnecessary block; write async f(…)
+  a.wait() // WARNING: unused Result
+  b := thread { return value() } // WARNING: unnecessary block; write thread f(…)
+  b.wait() // WARNING: unused Result
+  async { noop() } // WARNING: unnecessary block; write async f(…) // WARNING: orphaned task with no error handling
+  async noop() // WARNING: orphaned task with no error handling
+  saved := thread value() // WARNING: orphaned task with no error handling
   async rescued()
   async { noop() } rescue(e) {}
   labelled := async#label { noop() }
-  labelled.wait() // WARNING: se ignora un Result
-  options := thread() { noop() } // WARNING: bloque innecesario: escribe thread f(…)
-  options.wait() // WARNING: se ignora un Result
+  labelled.wait() // WARNING: unused Result
+  options := thread() { noop() } // WARNING: unnecessary block; write thread f(…)
+  options.wait() // WARNING: unused Result
   many := async { noop(); noop() }
-  many.wait() // WARNING: se ignora un Result
+  many.wait() // WARNING: unused Result
 }
 rescued() { raise "covered" } rescue(e) {}

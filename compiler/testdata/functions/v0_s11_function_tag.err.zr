@@ -1,2 +1,2 @@
-helper#tag() { return#otra } // ERROR: no hay un scope con #otra alrededor
+helper#tag() { return#otra } // ERROR: no enclosing scope with label #otra
 main() {}

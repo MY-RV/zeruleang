@@ -1,21 +1,21 @@
 borrowed(content: text) {
-  t := async { stdo.line(content) } // ERROR: no puede capturar el préstamo content // WARNING: bloque innecesario: escribe async f(…) // WARNING: tarea huérfana
+  t := async { stdo.line(content) } // ERROR: task cannot capture the borrow content // WARNING: unnecessary block; write async f(…) // WARNING: orphaned task with no error handling
 }
 borrowedResult(t: Async<i32[]>) {
-  t.wait() // ERROR: wait() necesita el Async por valor // WARNING: se ignora un Result
+  t.wait() // ERROR: wait() takes the Async by value // WARNING: unused Result
 }
 main() {
   content := "dueño"
   t := async { return content }
-  stdo.line(content) // ERROR: content ya no tiene valor
-  t.wait() // WARNING: se ignora un Result
-  t.wait() // ERROR: ya no tiene valor // WARNING: se ignora un Result
+  stdo.line(content) // ERROR: content no longer has a value: it moved to the task (line 9). Use clone content if you need a copy
+  t.wait() // WARNING: unused Result
+  t.wait() // ERROR: t no longer has a value: it moved to wait() (line 11). Use iref t to share the task // WARNING: unused Result
   value := "nested"
-  outer := async { joined, joinErr := (async { return value }).wait(); if joinErr != nil { raise joinErr }; return joined } // WARNING: tarea huérfana
-  stdo.line(value) // ERROR: value ya no tiene valor
+  outer := async { joined, joinErr := (async { return value }).wait(); if joinErr != nil { raise joinErr }; return joined } // WARNING: orphaned task with no error handling
+  stdo.line(value) // ERROR: value no longer has a value: it moved to the task (line 14). Use clone value if you need a copy
   x := "rescue"
   {
-    child := async { return x } // WARNING: tarea huérfana
+    child := async { return x } // WARNING: orphaned task with no error handling
     raise "algo"
-  } rescue(e) { stdo.line(x) } // ERROR: x ya no tiene valor
+  } rescue(e) { stdo.line(x) } // ERROR: x no longer has a value: it moved to the task (line 18). Use clone x if you need a copy
 }

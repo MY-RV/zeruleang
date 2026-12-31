@@ -1,9 +1,9 @@
 interface Mutable { &update() }
 interface Owner { *finish(): i32 }
 
-struct WrongMutable: Mutable {} // ERROR: update() necesita receptor &
+struct WrongMutable: Mutable {} // ERROR: WrongMutable does not satisfy Mutable: update() needs a receiver marked &
 WrongMutable.update() {}
-struct WrongOwner: Owner {} // ERROR: finish() necesita receptor *
+struct WrongOwner: Owner {} // ERROR: WrongOwner does not satisfy Owner: finish() needs a receiver marked *
 &WrongOwner.finish(): i32 => 0
 
 struct Value { n: i32 }
@@ -11,7 +11,7 @@ struct Value { n: i32 }
 *Value.finish(): i32 => this.n
 
 read(x: Mutable) {
- x.update() // ERROR: préstamo de lectura
+ x.update() // ERROR: x is a read borrow
 }
 
 main() {}

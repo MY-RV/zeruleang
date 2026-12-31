@@ -18,7 +18,7 @@ main() {
   c := clone r
   tarea := async sumar(a)
   fibra := fiber {
-    lock b.write { // WARNING: se ignora un Result
+    lock b.write { // WARNING: unused Result
       b.write.v += 1
       intento := lock b.read { stdo.line("no entra") }
       if intento == nil { raise "reentrada" }
@@ -26,7 +26,7 @@ main() {
   }
   hilo := thread sumar(c)
   sumar(r)
-  lock r.read { // WARNING: se ignora un Result
+  lock r.read { // WARNING: unused Result
     async {} rescue(e) { stdo.line(e) }
   }
   err := tarea.wait()
@@ -38,7 +38,7 @@ main() {
   stdo.line(leer(r))
   consultar := leer
   stdo.line(consultar(r))
-  lock r.read { stdo.line(r.read.v) } // WARNING: se ignora un Result
+  lock r.read { stdo.line(r.read.v) } // WARNING: unused Result
 
   // La primera fibra bloquea este hilo con x en la mano hasta que titular
   // suelta y. Nadie espera a otra tarea desde dentro de un lock.

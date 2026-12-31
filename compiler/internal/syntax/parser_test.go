@@ -7,7 +7,7 @@ import (
 
 func TestAttributeDeclarations(t *testing.T) {
 	f, errs := Parse(`#[sglthrd]
-  #[layout("\u000063")] // el valor ya viene decodificado
+  #[layout("\u000063")] // the value is already decoded
 pub struct Point { x: i32 }
 #[sglthrd]
 import { Other } from "./other"
@@ -43,7 +43,7 @@ read#done(): i32 {
 		}
 	}
 	if len(f.MisplacedAttrs) != 2 || f.MisplacedAttrs[0].Pos.Line != 16 || f.MisplacedAttrs[1].Pos.Line != 20 {
-		t.Fatalf("atributos fuera de declaración: %+v", f.MisplacedAttrs)
+		t.Fatalf("attributes outside a declaration: %+v", f.MisplacedAttrs)
 	}
 	fn := f.Funcs[0]
 	b := fn.Body.Stmts[0].(*Block)
@@ -54,23 +54,23 @@ read#done(): i32 {
 
 func TestMalformedAttributeLine(t *testing.T) {
 	for _, tt := range []struct{ src, msg string }{
-		{`#[sglthrd] struct Bad { x: i32 }`, "un atributo va en su propia línea"},
-		{`#[sglthrd];`, "un atributo va en su propia línea"},
-		{`;#[sglthrd]`, "un atributo va en su propia línea"},
-		{`/* comentario */ #[sglthrd]`, "un atributo va en su propia línea"},
-		{`#[layout(`, "un atributo va en su propia línea"},
-		{`# [sglthrd]`, "escribe '#[' sin espacios"},
-		{`#[layout("{c}")]`, "entre comillas dobles y sin interpolación"},
-		{"#[layout(`c`)]", "entre comillas dobles y sin interpolación"},
-		{"#[sglthrd]\nreturn", "un atributo debe ir delante de una declaración"},
+		{`#[sglthrd] struct Bad { x: i32 }`, "an attribute must be on its own line"},
+		{`#[sglthrd];`, "an attribute must be on its own line"},
+		{`;#[sglthrd]`, "an attribute must be on its own line"},
+		{`/* comentario */ #[sglthrd]`, "an attribute must be on its own line"},
+		{`#[layout(`, "an attribute must be on its own line"},
+		{`# [sglthrd]`, "write '#[' without spaces"},
+		{`#[layout("{c}")]`, "double-quoted text without interpolation"},
+		{"#[layout(`c`)]", "double-quoted text without interpolation"},
+		{"#[sglthrd]\nreturn", "an attribute must precede a declaration"},
 	} {
 		t.Run(tt.src, func(t *testing.T) {
 			f, errs := Parse(tt.src + "\nstruct Next { x: i32 }")
 			if len(errs) != 1 || errs[0].Pos.Line != 1 || !strings.Contains(errs[0].Msg, tt.msg) {
-				t.Fatalf("diagnósticos: %v", errs)
+				t.Fatalf("diagnostics: %v", errs)
 			}
 			if len(f.Structs) != 1 || f.Structs[0].Name != "Next" || len(f.Structs[0].Attrs) != 0 {
-				t.Fatalf("recuperación: %+v", f.Structs)
+				t.Fatalf("recovery: %+v", f.Structs)
 			}
 		})
 	}
@@ -162,31 +162,31 @@ func TestLockHeaderAST(t *testing.T) {
 	stmts := f.Funcs[0].Body.Stmts
 	lock := func(i int) *LockExpr { return stmts[i].(*ExprStmt).X.(*LockExpr) }
 	if got := lock(0).X.(*Ident).Name; got != "a" {
-		t.Fatalf("destino de lock: %q", got)
+		t.Fatalf("lock target: %q", got)
 	}
 	if tuple := lock(1).X.(*TupleExpr); len(tuple.Elems) != 2 || lock(1).Options != nil {
-		t.Fatalf("tupla de destinos: %+v", lock(1))
+		t.Fatalf("target tuple: %+v", lock(1))
 	}
 	if tuple := lock(2).X.(*Paren).X.(*TupleExpr); len(tuple.Elems) != 2 || lock(2).Options.(*GroupLit).Fields[0].Name != "entry" {
-		t.Fatalf("tupla con opciones: %+v", lock(2))
+		t.Fatalf("tuple with options: %+v", lock(2))
 	}
 	d := lock(3).X.(*LockDestructure)
 	if d.X.(*Selector).Name != "write" || d.Fields[0].Field.Text != "v" || d.Fields[0].Name.Text != "c" || d.Pos != (Pos{5, 15}) {
-		t.Fatalf("desarme con alias: %+v", d)
+		t.Fatalf("destructuring with an alias: %+v", d)
 	}
 	if got := lock(5).Options.(*GroupLit).Fields[0]; got.Name != "token" || got.Value.(*Ident).Name != "t" {
-		t.Fatalf("opción token: %+v", got)
+		t.Fatalf("token option: %+v", got)
 	}
 	for row, name := range map[int]string{4: "token", 6: "key", 7: "token"} {
 		if got := lock(row).As; len(got.Names) != 1 || got.Names[0].Text != name || got.Names[0].Pos.Line != row+2 {
-			t.Fatalf("as en la línea %d: %+v", row+2, got)
+			t.Fatalf("as on line %d: %+v", row+2, got)
 		}
 	}
 	if field := lock(7).X.(*LockDestructure).Fields[0]; field.Field != field.Name || field.Name.Text != "v" {
 		t.Fatalf("desarme abreviado: %+v", field)
 	}
 	if first := lock(8).X.(*Paren).X.(*TupleExpr).Elems[0]; first.(*LockDestructure).Fields[0].Name.Text != "v" {
-		t.Fatalf("desarme de un destino de la tupla: %+v", first)
+		t.Fatalf("destructuring a target in the tuple: %+v", first)
 	}
 }
 
@@ -206,23 +206,23 @@ func TestLockHeaderPreservesAmbiguousForms(t *testing.T) {
 	expr := func(i int) Expr { return stmts[i].(*ExprStmt).X }
 	typed := expr(0).(*LockExpr)
 	if typed.Label != "guard" || typed.Type.Name != "i32" || typed.Body.Stmts[0].(*ExprStmt).X.(*Paren).X.(*Call).Fun.(*Ident).Name != "consume" {
-		t.Fatalf("lock con etiqueta, tipo y cuerpo compacto: %+v", typed)
+		t.Fatalf("lock with label, type, and compact body: %+v", typed)
 	}
 	if _, ok := expr(1).(*LockExpr).X.(*BlockExpr); !ok {
-		t.Fatalf("bloque como destino: %T", expr(1).(*LockExpr).X)
+		t.Fatalf("block as target: %T", expr(1).(*LockExpr).X)
 	}
 	if _, ok := expr(2).(*LockExpr).Options.(*Paren).X.(*GroupLit); !ok {
-		t.Fatalf("opciones entre paréntesis: %+v", expr(2))
+		t.Fatalf("options in parentheses: %+v", expr(2))
 	}
 	misplaced := expr(3).(*LockExpr)
 	if _, ok := misplaced.X.(*TupleExpr).Elems[0].(*GroupLit); !ok || misplaced.Options != nil {
-		t.Fatalf("opciones fuera de lugar: %+v", misplaced)
+		t.Fatalf("misplaced options: %+v", misplaced)
 	}
 	if got := expr(4).(*AsBindingsExpr).Bindings.Names[0].Text; got != "token" {
-		t.Fatalf("as fuera de la cabecera de lock: %q", got)
+		t.Fatalf("as outside the lock header: %q", got)
 	}
 	if typ := expr(5).(*AsExpr).Target; !typ.Group || typ.Fields[0].Name != "val" {
-		t.Fatalf("conversión a espacio: %+v", typ)
+		t.Fatalf("conversion to an argument group: %+v", typ)
 	}
 }
 
@@ -350,9 +350,9 @@ func TestInterpolationOriginalPositions(t *testing.T) {
 		value, msg string
 		col        int
 	}{
-		{"{a $}", "carácter inesperado '$'", 11},
-		{"{  }", "interpolación vacía {}", 8},
-		{"{a + * 2}", "esperaba una expresión, encontré '*'", 13},
+		{"{a $}", "unexpected character '$'", 11},
+		{"{  }", "empty interpolation {}", 8},
+		{"{a + * 2}", "expected an expression, found '*'", 13},
 	} {
 		_, errs := Parse("main() {\n  s := `\n  año " + tt.value + "\n  `\n}")
 		if len(errs) != 1 || errs[0].Msg != tt.msg || errs[0].Pos != (Pos{3, tt.col}) {
@@ -409,12 +409,12 @@ func TestBitPrecedence(t *testing.T) {
 	for _, op := range []Kind{LOR, LAND, EQL, OR, XOR, AND, SHL, ADD, MUL} {
 		b, ok := x.(*Binary)
 		if !ok || b.Op != op {
-			t.Fatalf("se esperaba %s, llegó %+v", op, x)
+			t.Fatalf("expected %s, got %+v", op, x)
 		}
 		x = b.Y
 	}
 	if u, ok := x.(*Unary); !ok || u.Op != SUB {
-		t.Fatalf("se esperaba -j, llegó %+v", x)
+		t.Fatalf("expected -j, got %+v", x)
 	}
 }
 
@@ -431,12 +431,12 @@ func TestPointerPrecedence(t *testing.T) {
 	}
 	fn := f.Funcs[0]
 	if fn.Params[0].Type.Pointer.Name != "Caja" {
-		t.Fatal("tipo de puntero")
+		t.Fatal("pointer type")
 	}
 	body := fn.Body.Stmts
 	address := func(i int) Expr { return body[i].(*DeclStmt).Value.(*AddressExpr).X }
 	if address(0).(*Selector).Name != "caja" || address(1).(*Index).X.(*Ident).Name != "xs" {
-		t.Fatal("la dirección no abarca el camino")
+		t.Fatal("address does not cover the path")
 	}
 	if address(2).(*Selector).X.(*DerefExpr).X.(*Selector).Name != "caja" {
 		t.Fatal("camino anidado")
@@ -460,7 +460,7 @@ func TestRefWord(t *testing.T) {
 		}
 	}
 	if _, errs := Parse("ref(): i32 => 1"); len(errs) == 0 {
-		t.Fatal("ref debe ser palabra reservada")
+		t.Fatal("ref must be a keyword")
 	}
 }
 
@@ -476,15 +476,15 @@ func TestForHeaderPatterns(t *testing.T) {
 	}
 	loop := func(i int) *ForStmt { return f.Funcs[0].Body.Stmts[i].(*ForStmt) }
 	if s := loop(0); s.Value.Name.Text != "x" || s.Key.Text != "i" || s.Iter.(*RangeExpr).Hi != nil {
-		t.Fatalf("rango con posición: %+v", s)
+		t.Fatalf("range with position: %+v", s)
 	}
 	if s := loop(1); len(s.Value.Elems) != 2 || s.Value.Elems[1].Name.Text != "i" || s.Key.Text != "" {
-		t.Fatalf("tupla sin posición: %+v", s)
+		t.Fatalf("tuple without position: %+v", s)
 	}
 	if s := loop(2); s.Label != "filas" || s.Value.Elems[1].Elems[1].Name.Text != "b" || s.Key.Text != "i" {
-		t.Fatalf("tupla con posición: %+v", s)
+		t.Fatalf("tuple with position: %+v", s)
 	}
 	if s := loop(3); s.Kind != ForCond {
-		t.Fatalf("condición: %+v", s)
+		t.Fatalf("condition: %+v", s)
 	}
 }

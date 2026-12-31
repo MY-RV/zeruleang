@@ -1,4 +1,4 @@
-// Los bloques de comportamiento no llevan `=>` (Minor 2026-12-08). Antes estas formas daban el
+// Los bloques de comportamiento no llevan `=>`. Antes estas formas daban el
 // warning «bloque innecesario» en testdata/ok/blocks_behavior.zr (líneas 17, 34, 43, 45):
 //   { a,b := checked => double(100i8); … }
 //   defer => close()
@@ -10,10 +10,10 @@ one(): i32 { return 1 }
 close() {}
 
 main() {
-  defer => close() // ERROR: defer no lleva =>
-  a := async => one() // ERROR: async no lleva =>
-  b := thread => one() // ERROR: thread no lleva =>
-  c, e := checked => one() // ERROR: checked no lleva =>
+  defer => close() // ERROR: defer does not take =>; write defer f(…) or defer { … }
+  a := async => one() // ERROR: async does not take =>; write async f(…) or async { … }
+  b := thread => one() // ERROR: thread does not take =>; write thread f(…) or thread { … }
+  c, e := checked => one() // ERROR: checked does not take =>; write checked f(…) or checked { … }
   x := Ref:new([1])
-  lock(x.write) => x.write.v.push(2) // ERROR: lock(x) no lleva =>
+  lock(x.write) => x.write.v.push(2) // ERROR: lock(x) does not take =>; write lock(x) f(…) or lock(x) { … }
 }

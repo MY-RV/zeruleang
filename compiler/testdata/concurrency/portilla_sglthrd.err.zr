@@ -16,40 +16,40 @@ crear(): Accion {
 main() {
   r := Ref:new(Local { n: 42 })
   caja := IRef:new(Guarda { dato: clone r.read })
-  t := thread { // ERROR: tipo Local marcado #[sglthrd]
-    lock(caja.v.dato:{v}) { stdo.line(v.n) } // WARNING: se ignora un Result
+  t := thread { // ERROR: cannot move caja: value inside IRef → field dato → value inside RefLock reaches type Local marked #[sglthrd]
+    lock(caja.v.dato:{v}) { stdo.line(v.n) } // WARNING: unused Result
   }
-  t.wait() // WARNING: se ignora un Result
+  t.wait() // WARNING: unused Result
 
   otra := Ref:new(Guarda { dato: crear() })
   p := clone otra.read
-  u := thread { // ERROR: captura x llega al tipo Local marcado #[sglthrd]
-    lock(p:{v}) { stdo.line(v.dato.leer()) } // WARNING: se ignora un Result
+  u := thread { // ERROR: cannot move p: field v → field dato → field leer → capture x reaches type Local marked #[sglthrd]
+    lock(p:{v}) { stdo.line(v.dato.leer()) } // WARNING: unused Result
   }
-  u.wait() // WARNING: se ignora un Result
+  u.wait() // WARNING: unused Result
 
   exterior := Ref:new(Accion { leer: () => 0 })
   lector := clone exterior.read
-  lock(exterior.write:{v}) { v.leer = crear().leer } // WARNING: se ignora un Result
-  modificado := thread { // ERROR: captura x llega al tipo Local marcado #[sglthrd]
-    lock(lector:{v}) { stdo.line(v.leer()) } // WARNING: se ignora un Result
+  lock(exterior.write:{v}) { v.leer = crear().leer } // WARNING: unused Result
+  modificado := thread { // ERROR: cannot move lector: field v → field leer → capture x reaches type Local marked #[sglthrd]
+    lock(lector:{v}) { stdo.line(v.leer()) } // WARNING: unused Result
   }
-  modificado.wait() // WARNING: se ignora un Result
+  modificado.wait() // WARNING: unused Result
 
-  devuelta := thread { // ERROR: no se puede devolver IRef<Accion>
+  devuelta := thread { // ERROR: cannot return IRef<Accion>: field read → field v → field leer → capture x reaches type Local marked #[sglthrd]
     interna := Ref:new(IRef:new(crear()))
     dato, err := lock(interna.read:{v}) { return clone v }
     if err != nil { raise err }
     return dato
   }
-  devuelta.wait() // WARNING: se ignora un Result
+  devuelta.wait() // WARNING: unused Result
 
-  a := async { // ERROR: no puede conservar portilla durante wait()
+  a := async { // ERROR: async cannot keep portilla live across wait() because it can switch threads: value inside RefLock reaches type Local marked #[sglthrd]
     local := IRef:new(Local { n: 6 })
     portilla := clone local.read
     b := fiber {}
-    b.wait() // WARNING: se ignora un Result
+    b.wait() // WARNING: unused Result
     consumir(portilla)
   }
-  a.wait() // WARNING: se ignora un Result
+  a.wait() // WARNING: unused Result
 }

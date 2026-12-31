@@ -3,8 +3,8 @@ package check
 import (
 	"slices"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) lockUntilCall(value syntax.Expr) *syntax.Call {
@@ -24,7 +24,7 @@ func (c *checker) lockUntilCall(value syntax.Expr) *syntax.Call {
 func (c *checker) lockCondition(arg syntax.Expr, frame *lockScope) ir.Expr {
 	pos := arg.ExprPos()
 	if !slices.ContainsFunc(frame.targets, func(t *ir.LockTarget) bool { return !t.Frozen }) {
-		c.errf(pos, "entry con Async:until necesita un destino con candado; para IRef usa waitWhileEq")
+		c.errf(pos, "entry with Async:until needs a target with a lock; use waitWhileEq for IRef")
 	}
 	want := ir.FunctionOf(nil, ir.Bool, "&")
 	arrow, ok := unparen(arg).(*syntax.Arrow)
@@ -32,7 +32,7 @@ func (c *checker) lockCondition(arg syntax.Expr, frame *lockScope) ir.Expr {
 		x := c.expr(arg, want)
 		c.assignable(x, want, pos)
 		if _, named := x.(*ir.FuncRef); !named && x.Type() != ir.Invalid {
-			c.errf(pos, "la condición de entry debe ser una arrow o una función sin capturas externas")
+			c.errf(pos, "entry condition must be an arrow function or a function with no external captures")
 		}
 		return x
 	}
@@ -63,7 +63,7 @@ func (c *checker) lockCondition(arg syntax.Expr, frame *lockScope) ir.Expr {
 func (c *checker) checkConditionCaptures(a *ir.Arrow, outer map[*ir.Var]bool, targets []*ir.LockTarget, pos syntax.Pos) {
 	for _, cap := range a.Captures {
 		if cap.Mode != "" {
-			c.errf(pos, "la condición de entry solo puede leer; no puede modificar ni prestar con &")
+			c.errf(pos, "entry condition can only read; it cannot modify or borrow with &")
 			return
 		}
 	}
@@ -104,7 +104,7 @@ func (c *checker) checkConditionCaptures(a *ir.Arrow, outer map[*ir.Var]bool, ta
 		return true
 	})
 	if external != nil {
-		c.errf(pos, "la condición de entry solo puede leer los destinos de este lock; %s viene de afuera", external.Name)
+		c.errf(pos, "entry condition can only read this lock's targets; %s comes from outside", external.Name)
 	}
 }
 
@@ -165,6 +165,6 @@ func (c *checker) checkLockCondition(u *ir.LockUntil, blockingWaits func(any) bo
 	}
 	ir.Walk(u.Condition, visit)
 	if invalid {
-		c.errf(pos, "la condición de entry solo puede leer los destinos de este lock")
+		c.errf(pos, "entry condition can only read this lock's targets")
 	}
 }

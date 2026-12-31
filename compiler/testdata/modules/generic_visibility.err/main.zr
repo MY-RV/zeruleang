@@ -1,2 +1,2 @@
-import { reveal } from "./model" // ERROR: el tipo Secret es loc
+import { reveal } from "./model" // ERROR: type Secret is loc
 main() { }

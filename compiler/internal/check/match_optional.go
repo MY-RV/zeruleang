@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Una rama mixta (nil, T) no prueba la presencia. El else se ejecuta al
@@ -39,14 +39,14 @@ func (c *checker) optionalMatchKey(k syntax.Expr, o *ir.Optional, b *ir.SwitchBr
 		}
 		te := c.unionCaseType(k)
 		if te == nil || c.resolveType(te) != o.Elem {
-			c.errf(k.ExprPos(), "la rama de %s debe ser nil o %s", o, o.Elem)
+			c.errf(k.ExprPos(), "branch for %s must be nil or %s", o, o.Elem)
 			return true
 		}
 		b.Present = true
 		key = "present"
 	}
 	if seen[key] {
-		c.errf(k.ExprPos(), "clave repetida en match; quita el duplicado")
+		c.errf(k.ExprPos(), "duplicate key in match; remove the duplicate")
 	}
 	seen[key] = true
 	return true

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 type taskTypeParameter struct {
@@ -24,9 +24,9 @@ type threadBound struct {
 
 func (r *threadBound) String() string {
 	if len(r.path) == 0 {
-		return fmt.Sprintf("el tipo %s está marcado #[sglthrd]", r.typ)
+		return fmt.Sprintf("type %s is marked #[sglthrd]", r.typ)
 	}
-	return fmt.Sprintf("%s llega al tipo %s marcado #[sglthrd]", strings.Join(r.path, " → "), r.typ)
+	return fmt.Sprintf("%s reaches type %s marked #[sglthrd]", strings.Join(r.path, " → "), r.typ)
 }
 
 // Only stored pieces count here. A callback signature names inputs and outputs,
@@ -51,35 +51,35 @@ func threadBoundType(typ ir.Type, parameter func(*ir.TypeParam, []string)) *thre
 			}
 		case *ir.Struct:
 			if ir.IsCollection(t) {
-				return step(ir.CollectionElement(t), "elemento de "+t.Name)
+				return step(ir.CollectionElement(t), "element of "+t.Name)
 			}
 			if ir.IsHandleType(t) && len(t.Args) == 1 {
-				return step(ir.ProjectedType(t.Args[0]), "contenido de "+t.Name)
+				return step(ir.ProjectedType(t.Args[0]), "value inside "+t.Name)
 			}
 			if t.Attrs.SingleThread {
 				return &threadBound{typ: t, path: path}
 			}
 			for _, field := range t.Fields {
-				if found := step(field.Type, "campo "+field.Name); found != nil {
+				if found := step(field.Type, "field "+field.Name); found != nil {
 					return found
 				}
 			}
 		case *ir.Uninit:
-			return step(t.Elem, "reserva de mem.uninit")
+			return step(t.Elem, "mem.uninit allocation")
 		case *ir.Owner:
-			return step(t.Elem, "valor de mem.create")
+			return step(t.Elem, "mem.create value")
 		case *ir.Array:
-			return step(t.Elem, "elemento del array")
+			return step(t.Elem, "array element")
 		case *ir.Optional:
-			return step(t.Elem, "valor opcional")
+			return step(t.Elem, "optional value")
 		case *ir.Async:
-			return step(t.Elem, "resultado de Async")
+			return step(t.Elem, "Async result")
 		case *ir.Result:
-			return step(t.Elem, "valor de Result")
+			return step(t.Elem, "Result value")
 		case *ir.Iterator:
-			return step(t.Elem, "elemento del iterador")
+			return step(t.Elem, "iterator element")
 		case *ir.Yield:
-			return step(t.Elem, "elemento de Yield")
+			return step(t.Elem, "Yield element")
 		case *ir.Tuple:
 			for i, elem := range t.Elems {
 				if found := step(elem, tupleTaskPart(i)); found != nil {
@@ -88,13 +88,13 @@ func threadBoundType(typ ir.Type, parameter func(*ir.TypeParam, []string)) *thre
 			}
 		case *ir.Group:
 			for i, elem := range t.Types {
-				if found := step(elem, "campo "+t.Names[i]); found != nil {
+				if found := step(elem, "field "+t.Names[i]); found != nil {
 					return found
 				}
 			}
 		case *ir.Union:
 			for _, member := range t.Members {
-				if found := step(member.Type, "caso "+member.Type.String()); found != nil {
+				if found := step(member.Type, "case "+member.Type.String()); found != nil {
 					return found
 				}
 			}
@@ -104,7 +104,7 @@ func threadBoundType(typ ir.Type, parameter func(*ir.TypeParam, []string)) *thre
 	return visit(typ, nil)
 }
 
-func tupleTaskPart(i int) string { return fmt.Sprintf("posición %d de la tupla", i+1) }
+func tupleTaskPart(i int) string { return fmt.Sprintf("tuple position %d", i+1) }
 
 func (c *checker) taskParameter(fn *ir.Func, path string) func(*ir.TypeParam, []string) {
 	return func(param *ir.TypeParam, parts []string) {
@@ -178,7 +178,7 @@ type threadBoundCall struct {
 
 type threadBoundOrigin func(ir.Expr, *threadBoundCall) *threadBound
 
-const taskYieldElement = "elemento producido por Yield"
+const taskYieldElement = "element yielded by Yield"
 
 func taskPathPrefix(path, prefix []string) bool {
 	return len(path) >= len(prefix) && slices.Equal(path[:len(prefix)], prefix)
@@ -212,10 +212,10 @@ func threadBoundStorage(x ir.Expr) (*ir.Var, []string) {
 		return x.Var, nil
 	case *ir.FieldRef:
 		v, path := threadBoundStorage(x.X)
-		return v, append(path, "campo "+x.Field.Name)
+		return v, append(path, "field "+x.Field.Name)
 	case *ir.Index:
 		v, path := threadBoundStorage(x.X)
-		return v, append(path, "elemento del array")
+		return v, append(path, "array element")
 	case *ir.ViewValue:
 		return threadBoundStorage(x.X)
 	}
@@ -289,7 +289,7 @@ func newThreadBoundSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.
 					if target.Port == nil {
 						continue
 					}
-					bind(target.Value, target.Port, []string{"campo v"}, nil)
+					bind(target.Value, target.Port, []string{"field v"}, nil)
 					if target.Write {
 						writeLocks = append(writeLocks, target)
 					}
@@ -306,7 +306,7 @@ func newThreadBoundSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.
 				bind(v, x.Value, nil, path)
 			case *ir.Push:
 				v, path := threadBoundStorage(x.X)
-				bind(v, x.Value, nil, append(path, "elemento del array"))
+				bind(v, x.Value, nil, append(path, "array element"))
 			case *ir.ArrayCall:
 				if (x.Name == "pushStart" || x.Name == "pushAt") && len(x.Args) > 0 {
 					v, path := threadBoundStorage(x.X)
@@ -315,7 +315,7 @@ func newThreadBoundSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.
 						start = 1
 					}
 					for _, values := range x.Args[start:] {
-						bind(v, values, []string{"elemento del array"}, append(path, "elemento del array"))
+						bind(v, values, []string{"array element"}, append(path, "array element"))
 					}
 				}
 				if x.Name == "clear" || taskArrayPop(x.Name) {
@@ -332,7 +332,7 @@ func newThreadBoundSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.
 					return false
 				}
 			case *ir.OptionalCall:
-				bind(x.Bind, x.X, []string{"valor opcional"}, nil)
+				bind(x.Bind, x.X, []string{"optional value"}, nil)
 				scan(x.X, f, conditional, loop)
 				scan(x.Body, f, true, loop)
 				return false
@@ -340,7 +340,7 @@ func newThreadBoundSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.
 				for i, v := range x.Vars {
 					part := tupleTaskPart(i)
 					if group, ok := x.Value.Type().(*ir.Group); ok && i < len(group.Names) {
-						part = "campo " + group.Names[i]
+						part = "field " + group.Names[i]
 					}
 					bind(v, x.Value, []string{part}, nil)
 				}
@@ -362,7 +362,7 @@ func newThreadBoundSources(prog *ir.Program, methods map[ir.Type]map[string]*ir.
 				return false
 			case *ir.Loop:
 				if x.Kind == ir.LoopArray {
-					bind(x.Var, x.Iter, []string{"elemento del array"}, nil)
+					bind(x.Var, x.Iter, []string{"array element"}, nil)
 				} else if x.Kind == ir.LoopIterator {
 					if ir.LazyCursorElem(x.Iter.Type()) != nil {
 						bind(x.Var, x.Iter, []string{taskYieldElement}, nil)
@@ -677,7 +677,7 @@ func (s *threadBoundSources) variable(v *ir.Var, site threadBoundSite, at, path 
 }
 
 func (b threadBoundBinding) replaces(at []string) bool {
-	if b.site.conditional || slices.Contains(b.dest, "elemento del array") {
+	if b.site.conditional || slices.Contains(b.dest, "array element") {
 		return false
 	}
 	if b.mutation == nil {
@@ -715,7 +715,7 @@ func threadBoundReplacement(stmt ir.Stmt, param *ir.Var, at []string, target str
 	switch write := stmt.(type) {
 	case *ir.FieldAssign:
 		v, dest := threadBoundStorage(write.Target)
-		return write.Op == "=" && v == param && !slices.Contains(dest, "elemento del array") && taskPathPrefix(at, dest)
+		return write.Op == "=" && v == param && !slices.Contains(dest, "array element") && taskPathPrefix(at, dest)
 	case *ir.Defer:
 		if write.Target == target {
 			for _, child := range write.Body.Stmts {
@@ -811,63 +811,63 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 		}
 		return find(x.B)
 	case *ir.Some:
-		return piece("valor opcional", x.X)
+		return piece("optional value", x.X)
 	case *ir.ResultValue:
 		if x.Failed {
 			return hidden(taskResultError, x.X)
 		}
-		return piece("valor de Result", x.X)
+		return piece("Result value", x.X)
 	case *ir.Unwrap:
-		return project(x.X, "valor opcional")
+		return project(x.X, "optional value")
 	case *ir.Coalesce:
-		if found := project(x.X, "valor opcional"); found != nil {
+		if found := project(x.X, "optional value"); found != nil {
 			return found
 		}
 		return find(x.Y)
 	case *ir.OptionalField:
-		return piece("valor opcional", &ir.FieldRef{X: &ir.Unwrap{X: x.X}, Field: x.Field})
+		return piece("optional value", &ir.FieldRef{X: &ir.Unwrap{X: x.X}, Field: x.Field})
 	case *ir.OptionalCall:
-		return piece("valor opcional", x.Body)
+		return piece("optional value", x.Body)
 	case *ir.FieldRef:
 		if _, ok := x.X.Type().(*ir.Tuple); ok {
 			i, _ := strconv.Atoi(x.Field.Name)
 			return project(x.X, tupleTaskPart(i))
 		}
-		return project(x.X, "campo "+x.Field.Name)
+		return project(x.X, "field "+x.Field.Name)
 	case *ir.Index:
-		return project(x.X, "elemento del array")
+		return project(x.X, "array element")
 	case *ir.Slice:
 		return find(x.X)
 	case *ir.StructLit:
 		for _, field := range x.Fields {
-			if found := piece("campo "+field.Field.Name, field.Value); found != nil {
+			if found := piece("field "+field.Field.Name, field.Value); found != nil {
 				return found
 			}
 		}
 	case *ir.ArrayLit:
 		for _, elem := range x.Elems {
-			if found := piece("elemento del array", elem); found != nil {
+			if found := piece("array element", elem); found != nil {
 				return found
 			}
 		}
 	case *ir.MemCreate:
-		return piece("valor de mem.create", x.Value)
+		return piece("mem.create value", x.Value)
 	case *ir.MemAlloc:
-		return piece("elemento del array", x.Fill)
+		return piece("array element", x.Fill)
 	case *ir.ArrayNew:
-		return piece("elemento del array", x.Fill)
+		return piece("array element", x.Fill)
 	case *ir.ArrayCall:
 		if taskArrayPop(x.Name) {
 			if _, result := x.Type().(*ir.Result); result {
-				if len(at) > 0 && at[0] == "valor de Result" {
-					return s.trace(x.X, append([]string{"elemento del array"}, at[1:]...), path, call, selectOrigin)
+				if len(at) > 0 && at[0] == "Result value" {
+					return s.trace(x.X, append([]string{"array element"}, at[1:]...), path, call, selectOrigin)
 				}
 				if len(at) == 0 && selectOrigin == nil {
-					return s.value(x.X, []string{"elemento del array"}, append(path, "valor de Result"), call)
+					return s.value(x.X, []string{"array element"}, append(path, "Result value"), call)
 				}
 				return nil
 			}
-			return project(x.X, "elemento del array")
+			return project(x.X, "array element")
 		}
 	case *ir.TupleValue:
 		for i, elem := range x.Elems {
@@ -877,25 +877,25 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 		}
 	case *ir.GroupValue:
 		for i, elem := range x.Elems {
-			if found := piece("campo "+x.T.Names[i], elem); found != nil {
+			if found := piece("field "+x.T.Names[i], elem); found != nil {
 				return found
 			}
 		}
 	case *ir.UnionValue:
-		return piece("caso "+x.Union.Members[x.Index].Type.String(), x.X)
+		return piece("case "+x.Union.Members[x.Index].Type.String(), x.X)
 	case *ir.UnionConvert:
 		return find(x.X)
 	case *ir.InterfaceValue:
 		if selectOrigin != nil && len(at) == 0 {
 			return selectOrigin(x, call)
 		}
-		return hidden("implementación de "+x.Interface.Name, x.X)
+		return hidden("implementation of "+x.Interface.Name, x.X)
 	case *ir.HandleNew:
 		if x.T.Name == "VRef" {
 			return find(x.X)
 		}
 		// read.v, write.v y el v de IRef tienen un solo origen.
-		if len(at) > 0 && (at[0] == "campo read" || at[0] == "campo write") {
+		if len(at) > 0 && (at[0] == "field read" || at[0] == "field write") {
 			at = at[1:]
 		}
 		if selectOrigin != nil && len(at) == 0 {
@@ -904,12 +904,12 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 		if found := s.boxWrite(x, at, path, selectOrigin); found != nil {
 			return found
 		}
-		return piece("campo v", x.X)
+		return piece("field v", x.X)
 	case *ir.IteratorValue:
 		if selectOrigin != nil && len(at) == 0 {
 			return selectOrigin(x, call)
 		}
-		return hidden("origen del iterador", x.X)
+		return hidden("iterator source", x.X)
 	case *ir.Arrow:
 		if selectOrigin != nil && len(at) == 0 {
 			return selectOrigin(x, call)
@@ -917,11 +917,11 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 		for _, capture := range x.Captures {
 			// Una flecha que presta un campo conserva el préstamo del dueño.
 			if !x.Own && capture.Path != "" && len(at) == 0 && selectOrigin == nil {
-				if found := hidden("captura "+capture.Var.Name, &ir.VarRef{Var: capture.Var}); found != nil {
+				if found := hidden("capture "+capture.Var.Name, &ir.VarRef{Var: capture.Var}); found != nil {
 					return found
 				}
 			}
-			if found := hidden("captura "+capture.Var.Name, capture.Value); found != nil {
+			if found := hidden("capture "+capture.Var.Name, capture.Value); found != nil {
 				return found
 			}
 		}
@@ -947,7 +947,7 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 			return found
 		}
 		for _, v := range x.Captures {
-			if found := hidden("captura "+v.Name, &ir.VarRef{Var: v}); found != nil {
+			if found := hidden("capture "+v.Name, &ir.VarRef{Var: v}); found != nil {
 				return found
 			}
 		}
@@ -958,13 +958,13 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 			if found := s.resultError(x.Body, at, path, call, selectOrigin); found != nil {
 				return found
 			}
-			return s.result(x.Body, x.Label, func(value ir.Expr) *threadBound { return piece("valor de Result", value) })
+			return s.result(x.Body, x.Label, func(value ir.Expr) *threadBound { return piece("Result value", value) })
 		}
 	case *ir.Checked:
 		if found := s.resultError(x.Body, at, path, call, selectOrigin); found != nil {
 			return found
 		}
-		return s.result(x.Body, x.Label, func(value ir.Expr) *threadBound { return piece("valor de Result", value) })
+		return s.result(x.Body, x.Label, func(value ir.Expr) *threadBound { return piece("Result value", value) })
 	case *ir.TaskCombine:
 		// El combinador conserva las tareas de entrada. all y allSettled
 		// añaden un array y allSettled además envuelve cada resultado.
@@ -972,34 +972,34 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 			return find(x.X)
 		}
 		source := at
-		if at[0] == "resultado de Async" && (x.Name == "all" || x.Name == "allSettled") {
+		if at[0] == "Async result" && (x.Name == "all" || x.Name == "allSettled") {
 			if len(at) < 2 {
-				return s.trace(x.X, []string{"elemento del array"}, path, call, selectOrigin)
+				return s.trace(x.X, []string{"array element"}, path, call, selectOrigin)
 			}
-			if at[1] != "elemento del array" {
+			if at[1] != "array element" {
 				return nil
 			}
 			tail := at[2:]
 			if x.Name == "allSettled" {
 				if len(tail) == 0 {
-					return s.trace(x.X, []string{"elemento del array"}, path, call, selectOrigin)
+					return s.trace(x.X, []string{"array element"}, path, call, selectOrigin)
 				}
 				if tail[0] == taskResultError {
-					return s.trace(x.X, append([]string{"elemento del array"}, tail...), path, call, selectOrigin)
+					return s.trace(x.X, append([]string{"array element"}, tail...), path, call, selectOrigin)
 				}
-				if tail[0] != "valor de Result" {
+				if tail[0] != "Result value" {
 					return nil
 				}
 				tail = tail[1:]
 			}
-			source = append([]string{"resultado de Async"}, tail...)
+			source = append([]string{"Async result"}, tail...)
 		}
-		return s.trace(x.X, append([]string{"elemento del array"}, source...), path, call, selectOrigin)
+		return s.trace(x.X, append([]string{"array element"}, source...), path, call, selectOrigin)
 	case *ir.Task:
 		if found := s.resultError(x.Body, at, path, call, selectOrigin); found != nil {
 			return found
 		}
-		return s.result(x.Body, x.Label, func(value ir.Expr) *threadBound { return piece("resultado de Async", value) })
+		return s.result(x.Body, x.Label, func(value ir.Expr) *threadBound { return piece("Async result", value) })
 	case *ir.TaskUntil:
 		if len(at) > 0 && at[0] == taskResultError {
 			return s.untilRaise(x, call, s.errorOrigin(at[1:], path, selectOrigin))
@@ -1009,23 +1009,23 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 			if found := project(x.X, taskResultError); found != nil {
 				return found
 			}
-			return s.trace(x.X, []string{"resultado de Async"}, append(path, "valor de Result"), call, nil)
+			return s.trace(x.X, []string{"Async result"}, append(path, "Result value"), call, nil)
 		}
 		if len(at) > 0 && at[0] == taskResultError {
 			return find(x.X)
 		}
-		if len(at) > 0 && at[0] == "valor de Result" {
+		if len(at) > 0 && at[0] == "Result value" {
 			tail := at[1:]
 			if x.SharedResult != nil {
 				// La caja del resultado agrega una proyección, el error queda afuera.
-				if len(tail) > 0 && tail[0] == "campo read" {
+				if len(tail) > 0 && tail[0] == "field read" {
 					tail = tail[1:]
 				}
-				if len(tail) > 0 && tail[0] == "campo v" {
+				if len(tail) > 0 && tail[0] == "field v" {
 					tail = tail[1:]
 				}
 			}
-			return s.trace(x.X, append([]string{"resultado de Async"}, tail...), path, call, selectOrigin)
+			return s.trace(x.X, append([]string{"Async result"}, tail...), path, call, selectOrigin)
 		}
 	case *ir.ResultOpen:
 		if found := s.openedError(x, at, path, call, selectOrigin); found != nil {
@@ -1038,17 +1038,17 @@ func (s *threadBoundSources) trace(expr ir.Expr, at, path []string, call *thread
 			part := tupleTaskPart(i)
 			var next []string
 			if len(at) == 0 {
-				next = append(path, part, "valor opcional")
+				next = append(path, part, "optional value")
 			} else if at[0] != part {
 				continue
 			} else {
 				next = path
 			}
-			source := []string{"valor de Result"}
+			source := []string{"Result value"}
 			for _, slot := range slots {
 				source = append(source, tupleTaskPart(slot))
 			}
-			if len(at) > 1 && at[1] == "valor opcional" {
+			if len(at) > 1 && at[1] == "optional value" {
 				source = append(source, at[2:]...)
 			}
 			if found := s.trace(x.X, source, next, call, selectOrigin); found != nil {
@@ -1084,7 +1084,7 @@ func (s *threadBoundSources) structFields(expr ir.Expr, st *ir.Struct, at, path 
 	active[st] = true
 	defer delete(active, st)
 	for _, field := range st.Fields {
-		part := "campo " + field.Name
+		part := "field " + field.Name
 		next, route := append(at, part), append(path, part)
 		var found *threadBound
 		if inner, ok := field.Type.(*ir.Struct); ok {
@@ -1122,30 +1122,30 @@ func (c *checker) checkThreadBoundValues(s *threadBoundSources, f *ir.Func) {
 			}
 			if !task.Thread {
 				if found := s.affinityWitness(task.Body); found != nil {
-					c.errf(pos, "async no puede conservar %s durante %s porque puede cambiar de hilo: %s; usa fiber", found.name, found.wait, found.reason)
+					c.errf(pos, "async cannot keep %s live across %s because it can switch threads: %s; use fiber", found.name, found.wait, found.reason)
 				}
 			}
 			for _, v := range task.Captures {
 				if threadBoundType(v.Type, nil) == nil {
 					if found := s.value(task.CaptureValues[v], nil, nil, nil); threadBoundValueApplies(v.Type, found) {
-						c.errf(pos, "no se puede trasladar %s: %s; no puede salir de su hilo, usa fiber", v.Name, found)
+						c.errf(pos, "cannot move %s: %s; it cannot leave its thread, use fiber", v.Name, found)
 					}
 				}
 			}
 			if threadBoundType(task.T.Elem, nil) == nil {
 				if found := s.result(task.Body, task.Label, func(x ir.Expr) *threadBound { return s.value(x, nil, nil, nil) }); threadBoundValueApplies(task.T.Elem, found) {
-					c.errf(pos, "no se puede devolver %s: %s; no puede salir de su hilo, usa fiber", task.T.Elem, found)
+					c.errf(pos, "cannot return %s: %s; it cannot leave its thread, use fiber", task.T.Elem, found)
 				}
 			}
 			if found := s.raised(task.Body, nil); found != nil {
-				c.errf(pos, "no se puede devolver el error: %s; no puede salir de su hilo, usa fiber", found)
+				c.errf(pos, "cannot return the error: %s; it cannot leave its thread, use fiber", found)
 			}
 		case *ir.TaskUntil:
 			if found := s.value(task.Condition, nil, nil, nil); found != nil {
-				c.errf(c.taskPositions[task], "no se puede trasladar la condición de Async:until: %s; no puede salir de su hilo", found)
+				c.errf(c.taskPositions[task], "cannot move the Async:until condition: %s; it cannot leave its thread", found)
 			}
 			if found := s.untilRaise(task, nil, s.errorOrigin(nil, nil, nil)); found != nil {
-				c.errf(c.taskPositions[task], "no se puede devolver el error de Async:until: %s; no puede salir de su hilo", found)
+				c.errf(c.taskPositions[task], "cannot return the Async:until error: %s; it cannot leave its thread", found)
 			}
 		}
 		return true
@@ -1154,7 +1154,7 @@ func (c *checker) checkThreadBoundValues(s *threadBoundSources, f *ir.Func) {
 
 func (c *checker) checkTaskType(t ir.Type, name, action string, pos syntax.Pos) {
 	if found := threadBoundType(t, c.taskParameter(c.cloneOwner, name)); found != nil {
-		c.errf(pos, "no se puede %s %s: %s; no puede salir de su hilo, usa fiber", action, name, found)
+		c.errf(pos, "cannot %s %s: %s; it cannot leave its thread, use fiber", action, name, found)
 	}
 }
 
@@ -1173,7 +1173,7 @@ func (c *checker) checkTaskArguments(fn *ir.Func, pos syntax.Pos) {
 	for _, param := range params {
 		path := c.taskTypeParams[taskTypeParameter{fn.Origin, param}]
 		if found := threadBoundType(sub[param], c.taskParameter(c.cloneOwner, path)); found != nil {
-			c.errf(pos, "%s() traslada %s a otro hilo: %s; usa fiber", fn.Name, path, found)
+			c.errf(pos, "%s() moves %s to another thread: %s; use fiber", fn.Name, path, found)
 			return
 		}
 	}

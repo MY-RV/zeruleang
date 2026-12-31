@@ -4,8 +4,8 @@ prv Job.hidden(): i32 { return this.secret }
 loc Job.fileOnly(): i32 { return this.local }
 prv Job:privateNew(): Job { return Job:new() }
 free(j: Job) {
-  stdo.line(j.secret) // ERROR: prv
-  stdo.line(j.hidden()) // ERROR: prv
+  stdo.line(j.secret) // ERROR: field secret is prv
+  stdo.line(j.hidden()) // ERROR: method hidden is prv
   stdo.line(j.local)
   stdo.line(j.fileOnly())
 }

@@ -1,7 +1,7 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 	"testing"
 )
 

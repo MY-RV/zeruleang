@@ -3,9 +3,9 @@ import { Ref } from "zr:sync"
 struct Consulta { n: i32 }
 struct Otra { n: i32 }
 
-Consulta.lectura(): &Consulta => this // ERROR: el retorno exclusivo requiere un método de struct con receptor &
-&Consulta.otra(): &Otra => Otra { n: 0 } // ERROR: el retorno exclusivo debe ser &Consulta
-&Consulta.nueva(): &Consulta => Consulta { n: 0 } // ERROR: el retorno exclusivo debe devolver this
+Consulta.lectura(): &Consulta => this // ERROR: exclusive return requires a struct method with an & receiver
+&Consulta.otra(): &Otra => Otra { n: 0 } // ERROR: exclusive return must be &Consulta or a part of this of type Otra
+&Consulta.nueva(): &Consulta => Consulta { n: 0 } // ERROR: exclusive return must return this or a part of this
 
 &Consulta.orden(): &Consulta => this
 &Consulta.combina(otra: Consulta) { this.n += otra.n }
@@ -13,14 +13,14 @@ Consulta.compara(otra: Consulta): bool => this.n == otra.n
 
 main() {
   q := Consulta { n: 0 }
-  q.orden().combina(q) // ERROR: préstamos incompatibles
-  q.orden().compara(q) // ERROR: préstamos incompatibles
+  q.orden().combina(q) // ERROR: q is used with incompatible borrows in the same expression (active borrow)
+  q.orden().compara(q) // ERROR: q is used with incompatible borrows in the same expression (active borrow)
   prestada := q.orden()
-  stdo.line(q.n) // ERROR: préstamo exclusivo activo
+  stdo.line(q.n) // ERROR: q has an active exclusive borrow
   prestada.orden()
 
   compartida := Ref:new(q)
   _, err := lock(compartida.write:{v}) {
-    return v.orden() // ERROR: no se puede mover el valor prestado por lock
+    return v.orden() // ERROR: cannot move the value borrowed through lock
   }
 }

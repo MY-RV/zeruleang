@@ -1,7 +1,7 @@
 main() {
   r := ref 0
   lectura := vref r
-  lock r.write { r.write.v = 2 } // WARNING: se ignora un Result
+  lock r.write { r.write.v = 2 } // WARNING: unused Result
   n, err := lock lectura.read { return lectura.read.v }
   if err == nil { stdo.line(n) }
 }

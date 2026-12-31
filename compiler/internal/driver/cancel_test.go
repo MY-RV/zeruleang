@@ -22,13 +22,13 @@ func TestCancelRuntimeSelection(t *testing.T) {
 					t.Fatal(err)
 				}
 				if !out.NeedsZrrt || !strings.Contains(out.Code, "::zrrt::cancel::CancelToken") || strings.Contains(out.Code, "use crate::CancelToken") {
-					t.Fatal("CancelToken debe resolverse en zrrt")
+					t.Fatal("CancelToken must resolve to zrrt")
 				}
 				if out.NeedsTokio != (runtime == "tokio" && name != "cancel_block") {
-					t.Fatalf("selección de Tokio inesperada: %v", out.NeedsTokio)
+					t.Fatalf("unexpected Tokio selection: %v", out.NeedsTokio)
 				}
 				if name == "cancel_stress" && strings.Contains(out.Code, "struct Timer") {
-					t.Fatal("cancel sin timeout no necesita un temporizador")
+					t.Fatal("cancel without timeout does not need a timer")
 				}
 			})
 		}

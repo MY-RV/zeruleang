@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // El control de flujo y las limpiezas también se aíslan al evaluar un default.
@@ -126,12 +126,12 @@ func (c *checker) funcBody(fn *ir.Func, d *syntax.FuncDecl) {
 	if fn.Name == "[clone]" && fn.ReturnBorrow != nil {
 		for _, ret := range c.returnViews {
 			if ret.view != nil {
-				c.errf(ret.pos, "[clone] debe devolver un valor propio; construye otro valor en vez de devolver un préstamo")
+				c.errf(ret.pos, "[clone] must return an owned value; construct another value instead of returning a borrow")
 			}
 		}
 	}
 	if fn.Ret != ir.Void && fn.Ret != ir.Invalid && !c.st.dead {
-		c.errf(d.Body.End, "falta return: %s() debe devolver %s en todos los caminos", fn.Name, fn.Ret)
+		c.errf(d.Body.End, "missing return: %s() must return %s on every path", fn.Name, fn.Ret)
 	}
 }
 

@@ -1,2 +1,2 @@
 pub cuenta := 0
-pub sumar() { cuenta += 1 } // ERROR: cuenta es compartida
+pub sumar() { cuenta += 1 } // ERROR: module variable cuenta is shared

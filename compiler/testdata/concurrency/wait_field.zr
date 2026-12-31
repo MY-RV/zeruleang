@@ -3,7 +3,7 @@ struct Caja { trabajos: Trabajos }
 main() {
   j := Trabajos {
     uno: async { return 1 },
-    dos: async { return 2 } // WARNING: tarea huérfana
+    dos: async { return 2 } // WARNING: orphaned task with no error handling
   }
   caja := Caja { trabajos: j }
   x, e := caja.trabajos.uno.wait()

@@ -3,8 +3,8 @@ package check
 import (
 	"math"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Los métodos nativos tienen exactamente la firma del contrato zerulean. Los
@@ -39,7 +39,7 @@ func memoryName(sel *syntax.Selector) string {
 	if id, ok := unparen(sel.X).(*syntax.Ident); ok {
 		return id.Name
 	}
-	return "memoria"
+	return "memory"
 }
 
 func containsOwner(t ir.Type) bool {
@@ -76,7 +76,7 @@ func (c *checker) memCall(call *syntax.Call, sel *syntax.Selector, receiver ir.E
 	}
 	m, ok := builtinMemMethods[sel.Name]
 	if !ok {
-		c.errf(sel.Pos, "%s no tiene el método %s", receiver.Type(), sel.Name)
+		c.errf(sel.Pos, "%s has no method %s", receiver.Type(), sel.Name)
 		return bad
 	}
 	defer c.hold(receiver)()
@@ -84,7 +84,7 @@ func (c *checker) memCall(call *syntax.Call, sel *syntax.Selector, receiver ir.E
 		return c.memAlloc(call, sel, receiver, types, m)
 	}
 	if len(types) != 0 || len(call.Args) != 1 {
-		c.errf(call.Pos, "%s pide un valor e infiere su tipo; usa %s.%s(valor)", sel.Name, memoryName(sel), sel.Name)
+		c.errf(call.Pos, "%s takes a value and infers its type; use %s.%s(value)", sel.Name, memoryName(sel), sel.Name)
 		return bad
 	}
 	arg := call.Args[0]
@@ -94,7 +94,7 @@ func (c *checker) memCall(call *syntax.Call, sel *syntax.Selector, receiver ir.E
 		return bad
 	}
 	if t == ir.Void || t == ir.Never || containsStoredGroup(t) {
-		c.errf(arg.ExprPos(), "%s necesita un valor que se pueda guardar", sel.Name)
+		c.errf(arg.ExprPos(), "%s needs a storable value", sel.Name)
 		return bad
 	}
 	value = c.consume(value, callArgument(sel.Name), arg.ExprPos())
@@ -106,7 +106,7 @@ func (c *checker) memCall(call *syntax.Call, sel *syntax.Selector, receiver ir.E
 
 func (c *checker) memAlloc(call *syntax.Call, sel *syntax.Selector, receiver ir.Expr, types []*syntax.TypeExpr, m memMethod) ir.Expr {
 	if len(types) != 1 || len(call.Args) < 1 || len(call.Args) > 2 {
-		c.errf(call.Pos, "usa %s.%s<T>(n) con un tipo y una capacidad; puedes añadir { fill: valor } o { map: función }", memoryName(sel), sel.Name)
+		c.errf(call.Pos, "use %s.%s<T>(n) with a type and a capacity; optionally add { fill: value } or { map: function }", memoryName(sel), sel.Name)
 		return bad
 	}
 	elem := c.resolveType(types[0])
@@ -114,7 +114,7 @@ func (c *checker) memAlloc(call *syntax.Call, sel *syntax.Selector, receiver ir.
 		return bad
 	}
 	if containsStoredGroup(elem) {
-		c.errf(types[0].Pos, "un space no se guarda en arrays; usa un struct")
+		c.errf(types[0].Pos, "an argument group cannot be stored in an array; use a struct")
 		return bad
 	}
 	n := c.expr(call.Args[0], ir.Usize)
@@ -128,7 +128,7 @@ func (c *checker) memAlloc(call *syntax.Call, sel *syntax.Selector, receiver ir.
 	}
 	options := c.optionFields(call.Args[1])
 	if len(options) != 1 {
-		c.errf(call.Args[1].ExprPos(), "%s necesita una sola opción: { fill: valor } o { map: función }", sel.Name)
+		c.errf(call.Args[1].ExprPos(), "%s takes one option: { fill: value } or { map: function }", sel.Name)
 		return bad
 	}
 	f := options[0]
@@ -138,7 +138,7 @@ func (c *checker) memAlloc(call *syntax.Call, sel *syntax.Selector, receiver ir.
 	switch f.Name {
 	case "fill":
 		if !ir.IsCloneable(elem) {
-			c.errf(f.Pos, "fill necesita elementos que se puedan clonar, llegó %s", elem)
+			c.errf(f.Pos, "fill needs cloneable elements, got %s", elem)
 			return bad
 		}
 		if !c.checkTaskClone(elem, f.Pos) {
@@ -152,7 +152,7 @@ func (c *checker) memAlloc(call *syntax.Call, sel *syntax.Selector, receiver ir.
 		out.Map = c.expr(f.Value, expected)
 		ft, ok := out.Map.Type().(*ir.Function)
 		if !ok || !functionFits(ft, expected) {
-			c.errf(f.Pos, "map necesita una función que reciba usize y devuelva %s", elem)
+			c.errf(f.Pos, "map needs a function that takes usize and returns %s", elem)
 			return bad
 		}
 		if ft.Mode == "&" {
@@ -160,7 +160,7 @@ func (c *checker) memAlloc(call *syntax.Call, sel *syntax.Selector, receiver ir.
 		}
 		c.borrowArrow(out.Map, f.Pos)
 	default:
-		c.errf(f.Pos, "%s no tiene la opción %s; usa fill o map", sel.Name, f.Name)
+		c.errf(f.Pos, "%s has no option %s; use fill or map", sel.Name, f.Name)
 		return bad
 	}
 	return out
@@ -184,9 +184,9 @@ func rawResult(name string, elem ir.Type) ir.Type {
 }
 
 func (c *checker) assumeInit(call *syntax.Call, sel *syntax.Selector, receiver ir.Expr, types []*syntax.TypeExpr) ir.Expr {
-	c.requireUnsafe(ir.UnsafeUnstructured, sel.Pos, "assumeInit() solo se llama")
+	c.requireUnsafe(ir.UnsafeUnstructured, sel.Pos, "assumeInit() can only be called")
 	if len(types) != 0 || len(call.Args) != 0 {
-		c.errf(call.Pos, "assumeInit() no recibe tipos ni argumentos")
+		c.errf(call.Pos, "assumeInit() takes no type arguments or arguments")
 		return bad
 	}
 	elem := receiver.Type().(*ir.Uninit).Elem
@@ -195,11 +195,11 @@ func (c *checker) assumeInit(call *syntax.Call, sel *syntax.Selector, receiver i
 }
 
 func (c *checker) rawMemCall(call *syntax.Call, sel *syntax.Selector, receiver ir.Expr, types []*syntax.TypeExpr) ir.Expr {
-	c.requireUnsafe(ir.UnsafeUnstructured, sel.Pos, "mem."+sel.Name+"() solo se llama")
+	c.requireUnsafe(ir.UnsafeUnstructured, sel.Pos, "mem."+sel.Name+"() can only be called")
 	out := &ir.RawMem{Receiver: receiver, Name: sel.Name}
 	if sel.Name == "bytes" {
 		if len(types) != 0 || len(call.Args) != 1 {
-			c.errf(call.Pos, "usa mem.bytes(p) con una dirección @T")
+			c.errf(call.Pos, "use mem.bytes(p) with an @T address")
 			return bad
 		}
 		out.Arg = c.expr(call.Args[0], ir.Invalid)
@@ -208,19 +208,19 @@ func (c *checker) rawMemCall(call *syntax.Call, sel *syntax.Selector, receiver i
 		}
 		ptr, ok := out.Arg.Type().(*ir.Pointer)
 		if !ok {
-			c.errf(call.Pos, "mem.bytes necesita una dirección @T, llegó %s", out.Arg.Type())
+			c.errf(call.Pos, "mem.bytes needs an @T address, got %s", out.Arg.Type())
 			return bad
 		}
 		layout := rawLayout(ptr.Elem)
 		if !layout.readable {
-			c.errf(call.Pos, "mem.bytes necesita un tipo sin relleno ni nada que soltar, llegó %s; usa números o un struct #[layout(\"c\")] sin relleno", ptr.Elem)
+			c.errf(call.Pos, "mem.bytes needs a type with no padding and nothing to drop, got %s; use numbers or a #[layout(\"c\")] struct with no padding", ptr.Elem)
 			return bad
 		}
 		out.T = ir.ArrayOf(ir.U8)
 		return out
 	}
 	if len(types) != 1 {
-		c.errf(call.Pos, "mem.%s pide un tipo explícito; usa mem.%s<T>(…)", sel.Name, sel.Name)
+		c.errf(call.Pos, "mem.%s needs an explicit type; use mem.%s<T>(…)", sel.Name, sel.Name)
 		return bad
 	}
 	elem := c.resolveType(types[0])
@@ -228,19 +228,19 @@ func (c *checker) rawMemCall(call *syntax.Call, sel *syntax.Selector, receiver i
 		return bad
 	}
 	if containsStoredGroup(elem) {
-		c.errf(types[0].Pos, "un space no se guarda en memoria; usa un struct")
+		c.errf(types[0].Pos, "an argument group cannot be stored in memory; use a struct")
 		return bad
 	}
 	out.T = rawResult(sel.Name, elem)
 	if sel.Name == "uninit" {
 		if len(call.Args) != 0 {
-			c.errf(call.Pos, "mem.uninit<T>() no recibe argumentos")
+			c.errf(call.Pos, "mem.uninit<T>() takes no arguments")
 			return bad
 		}
 		return out
 	}
 	if len(call.Args) != 1 {
-		c.errf(call.Pos, "mem.%s<T>() pide un argumento", sel.Name)
+		c.errf(call.Pos, "mem.%s<T>() takes one argument", sel.Name)
 		return bad
 	}
 	arg := call.Args[0]
@@ -256,11 +256,11 @@ func (c *checker) rawMemCall(call *syntax.Call, sel *syntax.Selector, receiver i
 	from, to := rawLayout(value.Type()), rawLayout(elem)
 	switch {
 	case !to.anyBits:
-		c.errf(types[0].Pos, "mem.reinterpret necesita un destino donde valga cualquier combinación de bits, llegó %s", elem)
+		c.errf(types[0].Pos, "mem.reinterpret needs a target type where every bit pattern is valid, got %s", elem)
 	case !from.readable:
-		c.errf(arg.ExprPos(), "mem.reinterpret necesita un origen sin relleno ni nada que soltar, llegó %s", value.Type())
+		c.errf(arg.ExprPos(), "mem.reinterpret needs a source type with no padding and nothing to drop, got %s", value.Type())
 	case from.size != to.size:
-		c.errf(call.Pos, "mem.reinterpret necesita el mismo tamaño: %s ocupa %d bytes y %s ocupa %d", value.Type(), from.size, elem, to.size)
+		c.errf(call.Pos, "mem.reinterpret needs matching sizes: %s is %d bytes and %s is %d", value.Type(), from.size, elem, to.size)
 	default:
 		out.Arg = c.consume(value, callArgument(sel.Name), arg.ExprPos())
 		return out

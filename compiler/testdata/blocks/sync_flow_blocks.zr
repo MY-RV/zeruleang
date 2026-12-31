@@ -30,7 +30,7 @@ main() {
 
   found := (for n in numbers() if n == 2 => n) ?? -1
   stdo.line(found)
-  stopped := for n in numbers() { if n == 0 { break }; return n } // WARNING: break deja el for sin valor
+  stopped := for n in numbers() { if n == 0 { break }; return n } // WARNING: break leaves the for loop without a value
   stdo.line(stopped)
   handled := for n in numbers() { raise "broken"; return n } rescue => 7
   stdo.line(handled)

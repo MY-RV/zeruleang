@@ -1,9 +1,9 @@
 f(): i32 {
- defer { return 1 } // ERROR: defer no puede devolver: corre al salir
+ defer { return 1 } // ERROR: return cannot cross the defer boundary; defer runs on scope exit
  return 2
 }
 main() {
- if#outer true { // WARNING: esta condición siempre se cumple
-  f := () => { return#outer 1 } // ERROR: no hay un scope con #outer
+ if#outer true { // WARNING: condition is always true
+  f := () => { return#outer 1 } // ERROR: no enclosing scope with label #outer
  }
 }

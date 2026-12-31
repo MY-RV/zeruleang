@@ -4,13 +4,13 @@ struct Counter { n: i32 }
 struct State { label: text; counter: Ref<Counter> }
 
 deliver(r: *Ref<Counter>) {
-  lock(r.write:{v}) { v.n += 1 } // WARNING: se ignora un Result
-  lock(r.read:{v}) { stdo.line(v.n) } // WARNING: se ignora un Result
+  lock(r.write:{v}) { v.n += 1 } // WARNING: unused Result
+  lock(r.read:{v}) { stdo.line(v.n) } // WARNING: unused Result
 }
 
 main() {
   original := ref Counter { n: 3 }
-  moved := original // WARNING: solo renombra original
+  moved := original // WARNING: moved just renames original
   state := State { label: "se conserva", counter: moved }
   deliver(state.counter)
   stdo.line(state.label)

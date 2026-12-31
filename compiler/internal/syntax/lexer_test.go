@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-var updateLex = flag.Bool("update", false, "regenera los goldens del lexer")
+var updateLex = flag.Bool("update", false, "regenerate lexer golden files")
 
 var tokenKindNames = map[Kind]string{
 	EOF:        "EOF",
@@ -105,19 +105,19 @@ var tokenKindNames = map[Kind]string{
 func TestUnknownUnicodeNumberSuffix(t *testing.T) {
 	var errs []Error
 	toks := Lex("1ñ+2", Pos{1, 1}, &errs)
-	if len(errs) != 1 || !strings.Contains(errs[0].Msg, `sufijo numérico desconocido "ñ"`) {
-		t.Fatalf("diagnósticos: %v", errs)
+	if len(errs) != 1 || !strings.Contains(errs[0].Msg, `unknown numeric suffix "ñ"`) {
+		t.Fatalf("diagnostics: %v", errs)
 	}
 	if len(toks) < 2 || toks[0].Kind != INT || toks[1].Kind != ADD || toks[1].Pos != (Pos{1, 4}) {
-		t.Fatalf("tokens después del sufijo: %+v", toks)
+		t.Fatalf("tokens after the suffix: %+v", toks)
 	}
 }
 
 func TestInvalidUTF8InString(t *testing.T) {
 	var errs []Error
 	Lex("\"a\xff\"", Pos{1, 1}, &errs)
-	if len(errs) != 1 || errs[0].Pos != (Pos{1, 3}) || errs[0].Msg != "el archivo no es UTF-8 válido" {
-		t.Fatalf("diagnósticos: %v", errs)
+	if len(errs) != 1 || errs[0].Pos != (Pos{1, 3}) || errs[0].Msg != "file is not valid UTF-8" {
+		t.Fatalf("diagnostics: %v", errs)
 	}
 }
 

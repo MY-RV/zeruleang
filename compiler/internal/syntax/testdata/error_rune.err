@@ -1,1 +1,1 @@
-1:1: un literal rune debe contener exactamente un escalar Unicode
+1:1: a rune literal must contain exactly one Unicode scalar

@@ -3,8 +3,8 @@ package driver
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/syntax"
-	"github.com/my-rv/zeruleang/stdlib"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/stdlib"
 )
 
 // Una sola copia de cada módulo por compilación, también en el editor.

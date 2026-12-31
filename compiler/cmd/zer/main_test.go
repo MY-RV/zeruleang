@@ -29,7 +29,7 @@ func TestWarningsDoNotFailCommands(t *testing.T) {
 		if code := run([]string{command, path}, &stdout, &stderr); code != 0 {
 			t.Fatalf("%s: salida %d: %s", command, code, stderr.String())
 		}
-		warning := path + ":2:15: warning: bloque innecesario: escribe async f(…)"
+		warning := path + ":2:15: warning: unnecessary block; write async f(…)"
 		if !strings.Contains(stderr.String(), warning) || strings.Count(stderr.String(), "warning:") != 1 || !strings.Contains(stderr.String(), "    main()") || !strings.Contains(stderr.String(), "^") {
 			t.Fatalf("%s: warning incorrecto: %s", command, stderr.String())
 		}
@@ -39,7 +39,7 @@ func TestWarningsDoNotFailCommands(t *testing.T) {
 		if command == "build" {
 			info, err := os.Stat(filepath.Join(filepath.Dir(path), "warning"))
 			if err != nil || info.Mode().Perm()&0o111 == 0 {
-				t.Fatalf("falta el ejecutable junto al fuente: %v", err)
+				t.Fatalf("executable missing next to the source: %v", err)
 			}
 		}
 	}
@@ -70,8 +70,8 @@ if [ ! -x "$bin" ]; then
 ` + program + `PROGRAMA
     /bin/chmod +x "$bin"
 fi
-echo 'salida interna de cargo'
-echo 'diagnóstico interno de cargo' >&2
+echo 'cargo internal output'
+echo 'cargo internal diagnostic' >&2
 `
 	for name, contents := range map[string]string{
 		"cargo": script,
@@ -97,11 +97,11 @@ func TestLocalRunOutputAndExit(t *testing.T) {
 	if err := os.WriteFile(path, []byte("main() {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, notice := range []string{"Compilando con Rust…\n", ""} {
+	for _, notice := range []string{"Building with Rust…\n", ""} {
 		var stdout, stderr bytes.Buffer
-		code := run([]string{"run", path, "un argumento"}, &stdout, &stderr)
-		if code != 7 || stdout.String() != "un argumento\n" || stderr.String() != notice+"error del programa\n" {
-			t.Fatalf("salida %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+		code := run([]string{"run", path, "one argument"}, &stdout, &stderr)
+		if code != 7 || stdout.String() != "one argument\n" || stderr.String() != notice+"error del programa\n" {
+			t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 		}
 	}
 }
@@ -146,7 +146,7 @@ func TestLocalRunInterrupt(t *testing.T) {
 	}
 	var exit *exec.ExitError
 	if err := cmd.Wait(); !errors.As(err, &exit) || exit.ExitCode() != 130 {
-		t.Fatalf("se esperaba la salida por Ctrl+C: %v", err)
+		t.Fatalf("expected exit on Ctrl+C: %v", err)
 	}
 }
 
@@ -155,13 +155,13 @@ func TestRunnerVersion(t *testing.T) {
 	t.Setenv("ZERULEAN_LIMA_VM", "prueba")
 	for _, tc := range []struct{ force, rust, mode string }{
 		{"", "rustc 1.100.1 (local)", "local"},
-		{"lima", "rustc 1.101.0 (lima)", "VM de Lima (prueba)"},
+		{"lima", "rustc 1.101.0 (lima)", "Lima VM (prueba)"},
 	} {
 		t.Setenv("ZERULEAN_RUNNER", tc.force)
 		var stdout, stderr bytes.Buffer
-		want := "zer 0.1.0\nRust: " + tc.rust + "\nEntorno: " + tc.mode + "\n"
+		want := "zer 0.1.0\nRust: " + tc.rust + "\nEnvironment: " + tc.mode + "\n"
 		if code := run([]string{"version"}, &stdout, &stderr); code != 0 || stdout.String() != want || stderr.Len() > 0 {
-			t.Fatalf("salida %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+			t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 		}
 	}
 }
@@ -184,11 +184,11 @@ func TestLocalCleanCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"clean"}, &stdout, &stderr); code != 0 || stderr.Len() > 0 || !strings.Contains(stdout.String(), "Liberados 0.0 MB") {
-		t.Fatalf("salida %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	if code := run([]string{"clean"}, &stdout, &stderr); code != 0 || stderr.Len() > 0 || !strings.Contains(stdout.String(), "Freed 0.0 MB") {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 	}
 	if _, err := os.Stat(build); !os.IsNotExist(err) {
-		t.Fatalf("la caché sigue en %s: %v", build, err)
+		t.Fatalf("cache is still at %s: %v", build, err)
 	}
 }
 func TestWarningsAndErrors(t *testing.T) {
@@ -200,7 +200,7 @@ func TestWarningsAndErrors(t *testing.T) {
 	if code := run([]string{"check", path}, &stdout, &stderr); code != 1 {
 		t.Fatalf("salida %d", code)
 	}
-	if strings.Count(stderr.String(), "warning:") != 1 || !strings.Contains(stderr.String(), "error: la función missing no existe") {
+	if strings.Count(stderr.String(), "warning:") != 1 || !strings.Contains(stderr.String(), "error: function missing does not exist") {
 		t.Fatal(stderr.String())
 	}
 }

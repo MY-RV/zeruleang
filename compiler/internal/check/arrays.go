@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func arrayTypeExpr(x syntax.Expr) *syntax.TypeExpr {
@@ -40,19 +40,19 @@ func (c *checker) arrayNew(call *syntax.Call, te *syntax.TypeExpr) ir.Expr {
 		return bad
 	}
 	if len(call.Args) != 1 {
-		c.errf(call.Pos, "new pide { cap: n } o { len: n, fill: valor }")
+		c.errf(call.Pos, "new needs { cap: n } or { len: n, fill: value }")
 		return bad
 	}
 	fields, ok := call.Args[0].(*syntax.GroupLit)
 	if !ok {
-		c.errf(call.Pos, "new pide { cap: n } o { len: n, fill: valor }")
+		c.errf(call.Pos, "new needs { cap: n } or { len: n, fill: value }")
 		return bad
 	}
 	out := &ir.ArrayNew{T: a}
 	seen := map[string]bool{}
 	for _, f := range fields.Fields {
 		if seen[f.Name] {
-			c.errf(f.Pos, "campo %s repetido en new", f.Name)
+			c.errf(f.Pos, "duplicate field %s in new", f.Name)
 		}
 		seen[f.Name] = true
 		switch f.Name {
@@ -67,24 +67,24 @@ func (c *checker) arrayNew(call *syntax.Call, te *syntax.TypeExpr) ir.Expr {
 			c.assignable(out.Fill, a.Elem, f.Pos)
 			c.syncClone(a.Elem, f.Pos)
 			if !ir.IsCloneable(a.Elem) {
-				c.errf(f.Pos, "fill necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield")
+				c.errf(f.Pos, "fill needs cloneable elements; use a type without functions or Yield")
 			}
 			out.Fill = c.containerElement(out.Fill, transferPurpose{kind: moveFill}, f.Pos)
 		default:
-			c.errf(f.Pos, "new de array no tiene el campo %s", f.Name)
+			c.errf(f.Pos, "array new has no field %s", f.Name)
 		}
 	}
 	if out.Cap != nil && (out.Len != nil || out.Fill != nil) {
-		c.errf(call.Pos, "new usa cap o len con fill; no se mezclan")
+		c.errf(call.Pos, "new takes either cap or len with fill")
 	}
 	if out.Len != nil && out.Fill == nil {
-		c.errf(call.Pos, "new con len necesita fill explícito; no hay cero automático")
+		c.errf(call.Pos, "new with len needs an explicit fill; there is no implicit zero value")
 	}
 	if out.Fill != nil && out.Len == nil {
-		c.errf(call.Pos, "new con fill necesita len")
+		c.errf(call.Pos, "new with fill needs len")
 	}
 	if out.Cap == nil && out.Len == nil {
-		c.errf(call.Pos, "new necesita cap o len con fill")
+		c.errf(call.Pos, "new needs cap or len with fill")
 	}
 	return out
 }
@@ -113,9 +113,9 @@ func (c *checker) extensionElement(t ir.Type) ir.Type {
 // covers direct slices, borrowed parameters, and locals that preserve a view.
 func (c *checker) arrayViewError(x ir.Expr, p syntax.Pos) {
 	if v := root(x); v != nil && v.IsView {
-		c.errf(p, "es una vista; usa &T[] o *T[] (%s es una vista de lectura; préstamo)", v.Name)
+		c.errf(p, "this is a view; use &T[] or *T[] (%s is a borrowed read view)", v.Name)
 	} else {
-		c.errf(p, "es una vista; usa &T[] o *T[] (préstamo de lectura)")
+		c.errf(p, "this is a view; use &T[] or *T[] (read borrow)")
 	}
 }
 func (c *checker) arrayCapability(x ir.Expr, p syntax.Pos) bool {
@@ -162,7 +162,7 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 	_, method := lookupBuiltinMethod(a, sel.Name)
 	if sel.Name == "len" {
 		if len(call.Args) != len(method.params) {
-			c.errf(call.Pos, "len() pide 0 argumentos")
+			c.errf(call.Pos, "len() takes 0 arguments")
 			return bad
 		}
 		return &ir.Len{X: x}
@@ -181,11 +181,11 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 	variadic := method.variadic != nil
 	fixed := len(method.params)
 	if variadic && len(call.Args) <= fixed {
-		c.errf(call.Pos, "%s necesita al menos un elemento; agrega un valor", sel.Name)
+		c.errf(call.Pos, "%s needs at least one element; add a value", sel.Name)
 		return bad
 	}
 	if len(call.Args) < fixed || !variadic && len(call.Args) != fixed {
-		c.errf(call.Pos, "%s pide %d argumento(s)", sel.Name, fixed)
+		c.errf(call.Pos, "%s takes %d argument(s)", sel.Name, fixed)
 		return bad
 	}
 	for i, arg := range call.Args {
@@ -204,9 +204,9 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 				rx, px := place(x)
 				if rv != nil && rv == rx && pv == px {
 					if !ir.IsCloneable(a.Elem) {
-						c.errf(spread.Pos, "spread necesita elementos que se puedan clonar al repetir el mismo arreglo")
+						c.errf(spread.Pos, "spread needs cloneable elements when repeating the same array")
 					} else {
-						c.needClone(v, spread.X.ExprPos(), "el arreglo no puede moverse dentro de sí mismo")
+						c.needClone(v, spread.X.ExprPos(), "cannot move an array into itself")
 					}
 				} else {
 					v = c.consume(v, transferPurpose{kind: moveArgument, name: sel.Name}, spread.X.ExprPos())
@@ -218,7 +218,7 @@ func (c *checker) arrayCallResolved(call *syntax.Call, sel *syntax.Selector, x i
 		want := method.variadic(a)
 		v := c.expr(arg, want)
 		if v.Type() != ir.Invalid && v.Type() != want {
-			c.errf(arg.ExprPos(), "argumento de %s: se esperaba %s, llegó %s", sel.Name, want, v.Type())
+			c.errf(arg.ExprPos(), "argument to %s: expected %s, got %s", sel.Name, want, v.Type())
 		} else {
 			c.assignable(v, want, arg.ExprPos())
 		}
@@ -239,27 +239,27 @@ func (c *checker) arrayNamespace(call *syntax.Call, sel *syntax.Selector, explic
 		return nil
 	}
 	if len(explicit) != 0 {
-		c.errf(sel.Pos, "Array:%s no recibe argumentos de tipo", sel.Name)
+		c.errf(sel.Pos, "Array:%s takes no type arguments", sel.Name)
 		return bad
 	}
 	if sel.Name == "join" {
 		return c.joinCall(call, sel)
 	}
 	if len(call.Args) != 2 {
-		c.errf(call.Pos, "Array:fill pide un arreglo y un valor")
+		c.errf(call.Pos, "Array:fill needs an array and a value")
 		return bad
 	}
 	x := c.expr(call.Args[0], ir.Invalid)
 	a, ok := x.Type().(*ir.Array)
 	if !ok {
 		if x.Type() != ir.Invalid {
-			c.errf(call.Args[0].ExprPos(), "Array:fill necesita un arreglo; llegó %s", x.Type())
+			c.errf(call.Args[0].ExprPos(), "Array:fill needs an array; got %s", x.Type())
 		}
 		return bad
 	}
 	c.syncClone(a.Elem, sel.Pos)
 	if !ir.IsCloneable(a.Elem) {
-		c.errf(sel.Pos, "Array:fill necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield")
+		c.errf(sel.Pos, "Array:fill needs elements that can be cloned; use a type without functions or Yield")
 		return bad
 	}
 	if a.Len == nil && !c.arrayCapability(x, call.Args[0].ExprPos()) || !c.mutablePlace(x, call.Args[0].ExprPos(), "[]") {
@@ -276,12 +276,12 @@ func (c *checker) arrayNamespace(call *syntax.Call, sel *syntax.Selector, explic
 // joinCall une textos o arreglos con un separador, que solo se lee.
 func (c *checker) joinCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 	text := c.languageName(sel.X) == "Text"
-	name, want := "Array", "un arreglo de arreglos y un separador"
+	name, want := "Array", "an array of arrays and a separator"
 	if text {
-		name, want = "Text", "un text[] y un separador"
+		name, want = "Text", "a text[] and a separator"
 	}
 	if len(call.Args) != 2 {
-		c.errf(call.Pos, "%s:join pide %s", name, want)
+		c.errf(call.Pos, "%s:join needs %s", name, want)
 		return bad
 	}
 	hint := ir.Type(ir.Invalid)
@@ -299,7 +299,7 @@ func (c *checker) joinCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 		_, ok = outer.Elem.(*ir.Array)
 	}
 	if !ok {
-		c.errf(call.Args[0].ExprPos(), "%s:join pide %s; llegó %s", name, want, parts.Type())
+		c.errf(call.Args[0].ExprPos(), "%s:join needs %s; got %s", name, want, parts.Type())
 		return bad
 	}
 	defer c.hold(parts)()
@@ -309,7 +309,7 @@ func (c *checker) joinCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 		target = ir.ArrayOf(elem)
 		c.syncClone(elem, sel.Pos)
 		if !ir.IsCloneable(elem) {
-			c.errf(sel.Pos, "Array:join necesita elementos que se puedan clonar")
+			c.errf(sel.Pos, "Array:join needs elements that can be cloned")
 			return bad
 		}
 	}
@@ -321,14 +321,14 @@ func (c *checker) joinCall(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 func (c *checker) fixedArrayCall(call *syntax.Call, sel *syntax.Selector, x ir.Expr, a *ir.Array, method builtinMethod) ir.Expr {
 	name := sel.Name
 	if len(call.Args) != len(method.params) {
-		c.errf(call.Pos, "%s() pide %d argumento(s)", name, len(method.params))
+		c.errf(call.Pos, "%s() takes %d argument(s)", name, len(method.params))
 		return bad
 	}
 	if name != "swap" {
 		c.syncClone(a.Elem, sel.Pos)
 	}
 	if name != "swap" && !ir.IsCloneable(a.Elem) {
-		c.errf(sel.Pos, "%s necesita elementos que se puedan clonar; usa un tipo sin funciones ni Yield", name)
+		c.errf(sel.Pos, "%s needs cloneable elements; use a type without functions or Yield", name)
 		return bad
 	}
 	if (method.mode == "&" || method.result == nil) && !c.mutablePlace(x, sel.Pos, "[]") {
@@ -343,7 +343,7 @@ func (c *checker) fixedArrayCall(call *syntax.Call, sel *syntax.Selector, x ir.E
 			if src.Len == nil {
 				want = ir.ArrayOf(a.Elem)
 			} else if src.Len != a.Len {
-				c.errf(arg.ExprPos(), "copyFrom necesita dos arreglos del mismo largo: %s y %s", a, src)
+				c.errf(arg.ExprPos(), "copyFrom needs two arrays of the same length: %s and %s", a, src)
 				return bad
 			}
 		}
@@ -361,11 +361,11 @@ func (c *checker) fixedArrayAs(e *syntax.AsExpr, target *ir.Array) ir.Expr {
 		return bad
 	}
 	if x.Type() != source {
-		c.errf(e.Pos, "as a %s necesita %s, llegó %s", target, source, x.Type())
+		c.errf(e.Pos, "as %s needs %s, got %s", target, source, x.Type())
 		return bad
 	}
 	if !ir.CollectionCopies(target.Elem) {
-		x = c.consume(x, transferPurpose{kind: moveFixedCast, name: "la conversión a " + target.String(), argument: true}, e.X.ExprPos())
+		x = c.consume(x, transferPurpose{kind: moveFixedCast, name: "conversion to " + target.String(), argument: true}, e.X.ExprPos())
 	}
 	return &ir.ArrayCall{X: x, Name: "as", T: ir.ResultOf(target), Pos: ir.SourcePos{Line: e.Pos.Line, Col: e.Pos.Col}}
 }
@@ -381,10 +381,10 @@ func (c *checker) sortOrder(elem ir.Type, name string, pos syntax.Pos) (*ir.Func
 	if fn := c.method(elem, "[<]", false); fn != nil && len(fn.Params) == 1 &&
 		fn.Receiver.Mode == "" && fn.Params[0].Mode == "" && fn.Params[0].Type == elem {
 		c.checkUnsafeCall(fn, pos)
-		c.memberVisible(fn.Vis, elem, pos, "protocolo [<]")
+		c.memberVisible(fn.Vis, elem, pos, "protocol [<]")
 		return fn, true
 	}
-	c.errf(pos, "%s necesita elementos con un orden definido; pasa una comparación (a, b) => bool, o usa enteros, rune, text o un protocolo [<] de lectura", name)
+	c.errf(pos, "%s needs elements with a defined order; pass a comparison (a, b) => bool, or use integers, rune, text or a read-only [<] protocol", name)
 	return nil, false
 }
 
@@ -393,14 +393,14 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 	sort := sel.Name == "sort" || sel.Name == "toSorted"
 	elem := c.extensionElement(x.Type())
 	if elem == nil {
-		c.errf(sel.Pos, "%s necesita Iterable<T>, llegó %s", sel.Name, x.Type())
+		c.errf(sel.Pos, "%s needs Iterable<T>, got %s", sel.Name, x.Type())
 		return bad
 	}
 	if n := len(call.Args); n != method.arity && !(method.optional && n == 1) {
 		if method.optional {
-			c.errf(call.Pos, "%s() pide como mucho una comparación (a, b) => bool", sel.Name)
+			c.errf(call.Pos, "%s() takes at most one comparison (a, b) => bool", sel.Name)
 		} else {
-			c.errf(call.Pos, "%s pide un argumento", sel.Name)
+			c.errf(call.Pos, "%s takes one argument", sel.Name)
 		}
 		return bad
 	}
@@ -410,7 +410,7 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		if sel.Name == "toSorted" {
 			c.syncClone(elem, sel.Pos)
 			if !ir.IsCloneable(elem) {
-				c.errf(sel.Pos, "toSorted necesita elementos que se puedan clonar; usa sort para ordenar el mismo arreglo")
+				c.errf(sel.Pos, "toSorted needs elements that can be cloned; use sort to order the same array")
 				return bad
 			}
 		}
@@ -424,7 +424,7 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 	}
 	if sel.Name == "sort" {
 		if x.Type().Kind() != ir.KArray {
-			c.errf(sel.Pos, "sort ordena un arreglo en su lugar; usa toSorted() para obtener uno nuevo")
+			c.errf(sel.Pos, "sort orders an array in place; use toSorted() to get a new one")
 			return bad
 		}
 		if !c.mutablePlace(x, sel.Pos, "[]") {
@@ -490,9 +490,9 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 		}
 		if out.Equality != nil {
 			c.checkUnsafeCall(out.Equality, sel.Pos)
-			c.memberVisible(out.Equality.Vis, elem, sel.Pos, "protocolo [==]")
+			c.memberVisible(out.Equality.Vis, elem, sel.Pos, "protocol [==]")
 		} else if !equatable {
-			c.errf(sel.Pos, "%s necesita == para %s", sel.Name, elem)
+			c.errf(sel.Pos, "%s needs == for %s", sel.Name, elem)
 		}
 	case "map", "filter":
 		ret := ir.Invalid
@@ -508,11 +508,11 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 				c.callbackCloneError(out.Arg, arg.ExprPos())
 			}
 			if ft.CursorBorrow != nil {
-				c.errf(arg.ExprPos(), "map no puede guardar un iterador que presta el elemento temporal; recórrelo dentro de un for")
+				c.errf(arg.ExprPos(), "map cannot store an iterator that borrows the temporary element; iterate over it inside a for loop")
 				return bad
 			}
 			if ft.Ret == ir.Void || ft.Ret == ir.Invalid {
-				c.errf(arg.ExprPos(), "map necesita una función que devuelva un valor")
+				c.errf(arg.ExprPos(), "map needs a function that returns a value")
 				return bad
 			}
 			out.T = method.result(x.Type(), elem, ft.Ret)
@@ -531,7 +531,7 @@ func (c *checker) finishGet(call *syntax.Call, get *ir.IterableCall) ir.Expr {
 		return get
 	}
 	if ir.OptionalReadLoan(get) {
-		c.needClone(get, call.Pos, "get presta el elemento: ábrelo con valor, error := … o usa clone")
+		c.needClone(get, call.Pos, "get lends the element: open it with value, error := … or use clone")
 		return bad
 	}
 	return lookupResult(get, get)
@@ -552,7 +552,7 @@ func lookupResult(get *ir.IterableCall, x ir.Expr) *ir.GetResult {
 // pasa por un Result: se guarda como cualquier préstamo y el error va aparte.
 func (c *checker) openedMulti(s *syntax.MultiStmt, get *ir.IterableCall) ir.Stmt {
 	if s.Group || len(s.Patterns) == 0 && len(s.Names) != 2 {
-		c.errf(s.Pos, "abre Result en dos lugares: valor y error")
+		c.errf(s.Pos, "unpack Result into two places: value and error")
 		return nil
 	}
 	if c.editor != nil {
@@ -565,13 +565,13 @@ func (c *checker) openedMulti(s *syntax.MultiStmt, get *ir.IterableCall) ir.Stmt
 	names := s.Names
 	if len(s.Patterns) != 0 {
 		if len(s.Patterns) != 2 || len(s.Patterns[0].Elems) != 0 || len(s.Patterns[1].Elems) != 0 {
-			c.errf(s.Pos, "get abre un valor y un error; separa la tupla después de comprobar el error")
+			c.errf(s.Pos, "get opens a value and an error; take the tuple apart after checking the error")
 			return nil
 		}
 		names = []syntax.Token{s.Patterns[0].Name, s.Patterns[1].Name}
 	}
 	if names[0].Text == names[1].Text && names[0].Text != "_" {
-		c.errf(names[1].Pos, "%s aparece dos veces; usa nombres distintos", names[1].Text)
+		c.errf(names[1].Pos, "%s appears twice; use distinct names", names[1].Text)
 		return nil
 	}
 	var vars []*ir.Var
@@ -616,7 +616,7 @@ func (c *checker) elementCallback(name string, arg syntax.Expr, params []ir.Type
 	out := c.expr(arg, ir.FunctionOf(vars, ret, "&"))
 	ft, ok := out.Type().(*ir.Function)
 	if !ok {
-		c.errf(arg.ExprPos(), "%s necesita una función", name)
+		c.errf(arg.ExprPos(), "%s needs a function", name)
 		return nil
 	}
 	valid := len(ft.Params) == len(params) && ft.Mode != "*"
@@ -625,9 +625,9 @@ func (c *checker) elementCallback(name string, arg syntax.Expr, params []ir.Type
 	}
 	if !valid {
 		if len(params) == 1 {
-			c.errf(arg.ExprPos(), "%s necesita una función que lea un elemento %s", name, params[0])
+			c.errf(arg.ExprPos(), "%s needs a function that reads an element of type %s", name, params[0])
 		} else {
-			c.errf(arg.ExprPos(), "%s necesita una función que lea dos elementos %s", name, params[0])
+			c.errf(arg.ExprPos(), "%s needs a function that reads two %s elements", name, params[0])
 		}
 		return nil
 	}

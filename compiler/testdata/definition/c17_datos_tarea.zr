@@ -13,12 +13,12 @@ mostrar(estado: Ref<Estado>) {
 main() {
   datos := [1, 2, 3]
   copia := clone datos
-  async procesar(copia)      // la tarea se queda con copia  // WARNING: tarea huérfana sin manejo de error
+  async procesar(copia)      // la tarea se queda con copia  // WARNING: orphaned task with no error handling
   leer(datos)
 
   estado := ref Estado { visitas: 0 }
   otro := ref estado
-  async mostrar(otro)        // la tarea se queda con otro, que llega a la misma caja  // WARNING: tarea huérfana sin manejo de error
+  async mostrar(otro)        // la tarea se queda con otro, que llega a la misma caja  // WARNING: orphaned task with no error handling
   mostrar(estado)
   err := lock(estado.read:{v}, {
     entry: Async:until(() => v.visitas == 2, { timeout: Time:asSeconds(5) })

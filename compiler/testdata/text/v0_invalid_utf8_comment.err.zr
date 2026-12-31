@@ -1,2 +1,2 @@
-// ÿ // ERROR: UTF-8
+// ÿ // ERROR: file is not valid UTF-8
 main() {}

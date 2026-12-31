@@ -1,7 +1,7 @@
 main() {
-  badDigit := 0xG1 // ERROR: literal hexadecimal inválido
-  missingDigits := 0x // ERROR: literal hexadecimal inválido
-  leadingSeparator := 0x_FF // ERROR: separador inválido en literal hexadecimal
-  trailingSeparator := 0xFF_ // ERROR: separador inválido en literal hexadecimal
-  doubleSeparator := 0xF__F // ERROR: separador inválido en literal hexadecimal
+  badDigit := 0xG1 // ERROR: invalid hexadecimal literal "0xG1"
+  missingDigits := 0x // ERROR: invalid hexadecimal literal "0x"
+  leadingSeparator := 0x_FF // ERROR: invalid separator in hexadecimal literal "0x_FF" (use _ between digits)
+  trailingSeparator := 0xFF_ // ERROR: invalid separator in hexadecimal literal "0xFF_" (use _ between digits)
+  doubleSeparator := 0xF__F // ERROR: invalid separator in hexadecimal literal "0xF__F" (use _ between digits)
 }

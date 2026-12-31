@@ -1,6 +1,6 @@
 import { Item } from "./model"
-extend { describe } from "./ops.ext" // WARNING: que tapa a esta extensión
+extend { describe } from "./ops.ext" // WARNING: Item already has its own describe, which shadows this extension
 extend { twice } from "./ops.ext"
-extend { twice } from "./other.ext" // ERROR: choca con otra
-extend { hidden } from "./ops.ext" // ERROR: es loc
+extend { twice } from "./other.ext" // ERROR: the extension twice collides with another one
+extend { hidden } from "./ops.ext" // ERROR: extension hidden is loc
 main() { }

@@ -11,6 +11,7 @@ import (
 )
 
 func TestStdiLineInput(t *testing.T) {
+	mustRunner(t)
 	bin, err := Build(filepath.Join(root, "program", "v0_s15_stdi.zr"), false)
 	if err != nil {
 		t.Fatal(err)
@@ -40,6 +41,7 @@ func TestStdiLineInput(t *testing.T) {
 }
 
 func TestStdiFailureIsLimitation(t *testing.T) {
+	mustRunner(t)
 	for _, tc := range []struct{ name, source string }{
 		{"rescue", `main() {
  { stdo.line(stdi.line()) } rescue(e) { stdo.line("caught") }
@@ -72,8 +74,9 @@ func TestStdiFailureIsLimitation(t *testing.T) {
 	}
 }
 
-// checked solo atrapa límites aritméticos (v0.md cap. 10): un fallo de lectura sigue de largo.
+// checked solo atrapa límites aritméticos (definition.es.md, cap. 10): un fallo de lectura sigue de largo.
 func TestStdiFailureEscapesChecked(t *testing.T) {
+	mustRunner(t)
 	path := filepath.Join(sharedTempDir(t), "main.zr")
 	source := `main() {
  value, err := checked stdi.line()
@@ -92,7 +95,7 @@ func TestStdiFailureEscapesChecked(t *testing.T) {
 	cmd.Stdin = bytes.NewReader([]byte{0xff, '\n'})
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err == nil || !strings.Contains(stderr.String(), "limitación") || stdout.Len() != 0 {
-		t.Fatalf("checked no debe atrapar la lectura: err=%v stdout=%q stderr=%q", err, &stdout, &stderr)
+	if err := cmd.Run(); err == nil || !strings.Contains(stderr.String(), "limitation") || stdout.Len() != 0 {
+		t.Fatalf("checked must not catch the read: err=%v stdout=%q stderr=%q", err, &stdout, &stderr)
 	}
 }

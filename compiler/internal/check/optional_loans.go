@@ -3,8 +3,8 @@ package check
 import (
 	"slices"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // La rama presente presta el lugar original. El nombre temporal del patrón
@@ -46,8 +46,8 @@ func (c *checker) optionalLoanCopy(x ir.Expr, p syntax.Pos) ir.Expr {
 		return x
 	}
 	if !ir.IsCloneable(x.Type()) {
-		c.errf(p, "el resultado prestado no puede clonarse; comprueba el opcional y usa el valor prestado")
+		c.errf(p, "borrowed result cannot be cloned; check the optional and use the borrowed value")
 		return x
 	}
-	return c.needClone(x, p, "el opcional prestado necesita un valor propio aquí")
+	return c.needClone(x, p, "borrowed optional needs an owned value here")
 }

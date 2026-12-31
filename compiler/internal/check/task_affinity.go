@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 type affinityError struct {
@@ -38,13 +38,13 @@ func (a *affinityScan) check(x ir.Expr, wait string, frame *threadBoundCall) {
 	if bound := a.sources.value(x, nil, nil, frame); bound != nil {
 		reason = bound.String()
 	} else if bound := a.loan(x, frame, nil); bound != nil {
-		reason = "préstamo de un valor ligado al hilo: " + bound.String()
+		reason = "borrow of a thread-bound value: " + bound.String()
 	} else if a.sources.unknownAffinity(x, frame) {
-		reason = "no se puede descartar que contenga un valor #[sglthrd]"
+		reason = "may contain a #[sglthrd] value"
 	} else {
 		return
 	}
-	name := "el temporal de tipo " + x.Type().String()
+	name := "temporary of type " + x.Type().String()
 	if v := root(x); v != nil {
 		name = v.Name
 	}
@@ -257,7 +257,7 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 	case *ir.Loop:
 		// Incluye lecturas de la siguiente vuelta y conserva el cursor.
 		if x.Iter != nil && (ir.LazyCursorElem(x.Iter.Type()) != nil || ir.FuncWaits(x.Next)) {
-			a.suspend(x, "la espera del iterador", live, append(held, x.Iter), frame)
+			a.suspend(x, "the iterator wait", live, append(held, x.Iter), frame)
 		}
 		for {
 			before := len(live)
@@ -355,11 +355,11 @@ func (a *affinityScan) scan(node any, live liveValues, held []ir.Expr, frame *th
 		}
 	case *ir.Invoke:
 		if x.Waits {
-			wait = "la llamada a la función guardada"
+			wait = "the call to the stored function"
 		}
 	case *ir.IterableCall:
 		if ir.LazyCursorElem(x.X.Type()) != nil {
-			wait = "la espera del iterador"
+			wait = "the iterator wait"
 		}
 	}
 
@@ -424,7 +424,7 @@ func (a *affinityScan) called(node any, frame *threadBoundCall) string {
 		name = x.Func.Name + "()"
 		a.sources.dispatchTargets(x, frame, add)
 	case *ir.Invoke:
-		name = "la llamada a la función guardada"
+		name = "the call to the stored function"
 		a.sources.invokeTargets(x, frame, add)
 	case *ir.IterableCall:
 		if x.Arg == nil || x.Arg.Type().Kind() != ir.KFunction {

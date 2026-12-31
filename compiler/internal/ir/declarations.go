@@ -2,7 +2,7 @@
 package ir
 
 import (
-	"github.com/my-rv/zeruleang/internal/adapter"
+	"github.com/my-rv/zeruleang/compiler/internal/adapter"
 )
 
 type Program struct {

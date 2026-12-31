@@ -11,11 +11,11 @@ setBoth(left: &Cell, right: &Cell) {
 main() {
   box := Ref:new(State { left: Cell { n: 0 }, right: Cell { n: 0 } })
   other := clone box
-  lock(box.write:{v}) { // WARNING: se ignora un Result
+  lock(box.write:{v}) { // WARNING: unused Result
     setBoth(v.left, v.right)
     readErr := lock other.read { stdo.line(other.read.v.left.n) }
     writeErr := lock other.write { other.write.v.right.n = 100 }
     stdo.line(readErr != nil && writeErr != nil)
   }
-  lock(other.read:{v}) { stdo.line(v.left.n + v.right.n) } // WARNING: se ignora un Result
+  lock(other.read:{v}) { stdo.line(v.left.n + v.right.n) } // WARNING: unused Result
 }

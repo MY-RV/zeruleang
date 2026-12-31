@@ -30,8 +30,8 @@ main() {
 		c.at("hover", path, src, "Compartido<i32>", 0):                 "struct Ref<T>",
 		c.at("hover", path, src, "Compartido:new", len("Compartido:")): "Ref:new",
 		c.at("hover", path, src, "Candado:keys", len("Candado:")):      "Lock:keys",
-		c.at("hover", path, src, "Textable", 0):                        "texto",
-		c.at("hover", path, src, "ref 2", 0):                           "Mueve un valor",
+		c.at("hover", path, src, "Textable", 0):                        "written as text",
+		c.at("hover", path, src, "ref 2", 0):                           "Moves a value",
 		c.at("hover", path, src, "r: Compartido", 0):                   "r: Ref<i32>",
 		c.at("hover", path, src, "otra :=", 0):                         "otra: Ref<i32>",
 	}
@@ -42,12 +42,12 @@ main() {
 	lock := c.at("definition", path, src, "Candado:keys", 0)
 	messages := c.finish()
 	if ds := diagnostics(t, messages, path); len(ds) != 1 || len(ds[0]) != 0 {
-		t.Fatalf("diagnósticos: %v", ds)
+		t.Fatalf("diagnostics: %v", ds)
 	}
 	for id, want := range hovers {
 		var hover struct{ Contents struct{ Value string } }
 		if err := json.Unmarshal(response(t, messages, id), &hover); err != nil || !strings.Contains(hover.Contents.Value, want) {
-			t.Errorf("ayuda: esperaba %q, llegó %+v (%v)", want, hover, err)
+			t.Errorf("help: expected %q, got %+v (%v)", want, hover, err)
 		}
 	}
 	checkDefinition(t, messages, local, path, src, "Ref { n: i32", "Ref")
@@ -60,11 +60,11 @@ main() {
 		}
 		file, err := uriPath(loc.URI)
 		if err != nil || filepath.Base(file) != "refs.zr" {
-			t.Fatalf("definición de %s: %+v (%v)", name, loc, err)
+			t.Fatalf("definition of %s: %+v (%v)", name, loc, err)
 		}
 		data, err := os.ReadFile(file)
 		if err != nil || !strings.HasPrefix(string(data)[byteOffset(string(data), loc.Range.Start):], name) {
-			t.Errorf("definición de %s: %+v (%v)", name, loc, err)
+			t.Errorf("definition of %s: %+v (%v)", name, loc, err)
 		}
 	}
 }
@@ -101,7 +101,7 @@ main() {
 			got = append(got, item.Label)
 		}
 		if !slices.Equal(got, test.want) {
-			t.Errorf("sugerencias: llegaron %v, esperaba %v", got, test.want)
+			t.Errorf("suggestions: got %v, expected %v", got, test.want)
 		}
 	}
 }
@@ -118,7 +118,7 @@ func TestIncompleteHandleCompletion(t *testing.T) {
 		id := c.at("completion", path, test.src, test.needle, len(test.needle))
 		got := response(t, c.finish(), id)
 		if !strings.Contains(string(got), `"label":"`+test.want+`"`) {
-			t.Errorf("%s: falta %s en %s", test.needle, test.want, got)
+			t.Errorf("%s: %s missing from %s", test.needle, test.want, got)
 		}
 	}
 }

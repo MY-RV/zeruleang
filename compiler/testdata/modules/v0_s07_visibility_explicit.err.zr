@@ -1,11 +1,11 @@
 pub explicit interface PubContract { read(): i32 }
-struct PubPrv: PubContract { n: i32 } // ERROR: tiene visibilidad
+struct PubPrv: PubContract { n: i32 } // ERROR: PubPrv does not satisfy PubContract: read() has visibility prv
 prv PubPrv.read(): i32 => this.n
 itn explicit interface ItnContract { read(): i32 }
-struct ItnPrv: ItnContract { n: i32 } // ERROR: tiene visibilidad
+struct ItnPrv: ItnContract { n: i32 } // ERROR: ItnPrv does not satisfy ItnContract: read() has visibility prv
 prv ItnPrv.read(): i32 => this.n
 loc explicit interface LocContract { read(): i32 }
-struct LocPrv: LocContract { n: i32 } // ERROR: tiene visibilidad
+struct LocPrv: LocContract { n: i32 } // ERROR: LocPrv does not satisfy LocContract: read() has visibility prv
 prv LocPrv.read(): i32 => this.n
 main() {
 }

@@ -22,7 +22,7 @@ main() {
   stdo.line("{r.read == vista.read} {r.read == r.write} {r.write != hielo.read}")
   stdo.line("{r.read === r.read} {r.read === alias.read} {r.write === alias.write}")
 
-  lock r.write { // WARNING: se ignora un Result
+  lock r.write { // WARNING: unused Result
     r.write.v.n += 1
     stdo.line("{r == alias} {r === alias} {alias.write == vista.read}")
   }

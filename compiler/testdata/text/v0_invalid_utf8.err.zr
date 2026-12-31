@@ -1,1 +1,1 @@
-main() { stdo.line("ÿ") } // ERROR: UTF-8
+main() { stdo.line("ÿ") } // ERROR: file is not valid UTF-8

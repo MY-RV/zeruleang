@@ -6,7 +6,7 @@ main() {
   abrir := clone abierto
   terminar := clone acabado
   hilo := thread {
-    fiber { // WARNING: tarea huérfana
+    fiber { // WARNING: orphaned task with no error handling
       abrir.v.waitWhileEq(false)
       stdo.line("fibra terminada")
       terminar.v.set(true)

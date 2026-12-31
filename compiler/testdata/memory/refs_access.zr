@@ -11,12 +11,12 @@ struct Counter { n: i32 }
 Counter.get(): i32 { return this.n }
 echo(n: i32): i32 { return n }
 readLease(lease: Ref<Lease>): i32 {
-  lock(lease.read:{v}) { return v.get() } // WARNING: se ignora un Result
+  lock(lease.read:{v}) { return v.get() } // WARNING: unused Result
   return 0
 }
 main() {
   r := Ref:new(State { n: 2, items: [3] })
-  lock(r.write:{v}) { // WARNING: se ignora un Result
+  lock(r.write:{v}) { // WARNING: unused Result
     v.n += v.n
     v.items[0] += v.items[0]
     stdo.line("{v.n} {v.items[0] + v.items[0]}")
@@ -25,24 +25,24 @@ main() {
   if snapshotErr != nil { raise snapshotErr }
   n := snapshot ?? 0
   t := async echo(n)
-  lock(r.write:{v}) { v.n = 9 } // WARNING: se ignora un Result
+  lock(r.write:{v}) { v.n = 9 } // WARNING: unused Result
   tValue, _tErr := t.wait()
   stdo.line(tValue)
-  lock(r.read:{v}) { stdo.line(v.n) } // WARNING: se ignora un Result
+  lock(r.read:{v}) { stdo.line(v.n) } // WARNING: unused Result
   c := Ref:new(Counter { n: 0 })
-  lock(c.write:{v}) { defer v.add(2); v.add(1) } // WARNING: se ignora un Result
-  lock(c.read:{v}) { stdo.line(v.get()) } // WARNING: se ignora un Result
-  for i in 0..4 { lock(c.write:{v}) { v.add(1); if i == 1 { break } } } // WARNING: se ignora un Result
-  lock(c.write:{v}) v.add(10) // WARNING: se ignora un Result
-  lock(c.read:{v}) { stdo.line(v.get()) } // WARNING: se ignora un Result
-  lock(c.write:{v}) { v.add(1); raise "fallo" } rescue(e) { stdo.line(e) } // WARNING: se ignora un Result
+  lock(c.write:{v}) { defer v.add(2); v.add(1) } // WARNING: unused Result
+  lock(c.read:{v}) { stdo.line(v.get()) } // WARNING: unused Result
+  for i in 0..4 { lock(c.write:{v}) { v.add(1); if i == 1 { break } } } // WARNING: unused Result
+  lock(c.write:{v}) v.add(10) // WARNING: unused Result
+  lock(c.read:{v}) { stdo.line(v.get()) } // WARNING: unused Result
+  lock(c.write:{v}) { v.add(1); raise "fallo" } rescue(e) { stdo.line(e) } // WARNING: unused Result
   vista := vref c
   rechazado := lock(vista.read, { poisoned: "error" }) { stdo.line("no entra") }
   stdo.line(rechazado != nil)
-  lock(c.write:{v}) v.add(2) // WARNING: se ignora un Result
-  lock(c.read:{v}) { stdo.line(v.get()) } // WARNING: se ignora un Result
+  lock(c.write:{v}) v.add(2) // WARNING: unused Result
+  lock(c.read:{v}) { stdo.line(v.get()) } // WARNING: unused Result
   leases := Ref:new(Leases { items: [Lease { id: 1 }] })
-  lock(leases.read:{v}) { // WARNING: se ignora un Result
+  lock(leases.read:{v}) { // WARNING: unused Result
     stdo.line(v.items.len())
     stdo.line(v.items[0].id + v.items[0].id)
     inspect(v.items)
@@ -50,17 +50,17 @@ main() {
   }
   stdo.line("read done")
   numbers := Ref:new([1])
-  lock(numbers.write:{v}) { v.push(2); v[0] += 3 } // WARNING: se ignora un Result
-  lock(numbers.read:{v}) { // WARNING: se ignora un Result
+  lock(numbers.write:{v}) { v.push(2); v[0] += 3 } // WARNING: unused Result
+  lock(numbers.read:{v}) { // WARNING: unused Result
     stdo.line(v.len())
     stdo.line(v[0] + v[1])
   }
   taskKey := Ref:new(Lease { id: 7 })
   work := thread {
-    lock(taskKey.read:{v}) { stdo.line(v.id) } // WARNING: se ignora un Result
+    lock(taskKey.read:{v}) { stdo.line(v.id) } // WARNING: unused Result
     stdo.line("task")
   }
-  work.wait() // WARNING: se ignora un Result
+  work.wait() // WARNING: unused Result
   stdo.line("task done")
   callKey := Ref:new(Lease { id: 8 })
   call := thread readLease(callKey)

@@ -6,7 +6,7 @@
 
 // zer calcula tamaños y rellenos con ir.TargetPointerBits.
 #[cfg(not(target_pointer_width = "64"))]
-compile_error!("zerulean todavía no admite destinos con direcciones de otro ancho que 64 bits");
+compile_error!("Zerulean only supports targets with 64-bit addresses for now");
 
 pub mod atomic;
 pub mod buffer;

@@ -26,7 +26,7 @@ main() {
 	c.open(path, src)
 	hovers := map[int]string{
 		c.at("hover", path, src, "Mapa<text", 0):   "zr:collections",
-		c.at("hover", path, src, "Hashable", 0):    "clave",
+		c.at("hover", path, src, "Hashable", 0):    "HashMap key",
 		c.at("hover", path, src, "new()", 0):       "HashMap<text, i32[]>:new()",
 		c.at("hover", path, src, "getOrSet", 0):    "&getOrSet(k: *text, v: *i32[]): &i32[]",
 		c.at("hover", path, src, "get(", 0):        "get(k: text): Result<i32[]>",
@@ -50,14 +50,14 @@ main() {
 	for id, want := range hovers {
 		var hover struct{ Contents struct{ Value string } }
 		if err := json.Unmarshal(response(t, messages, id), &hover); err != nil || !strings.Contains(hover.Contents.Value, want) {
-			t.Errorf("esperaba %q, llegó %q (%v)", want, hover.Contents.Value, err)
+			t.Errorf("expected %q, got %q (%v)", want, hover.Contents.Value, err)
 		}
 	}
 	for id, wants := range tests {
 		got := string(response(t, messages, id))
 		for _, want := range wants {
 			if !strings.Contains(got, `"label":"`+want+`"`) {
-				t.Errorf("falta %q en %s", want, got)
+				t.Errorf("missing %q in %s", want, got)
 			}
 		}
 	}

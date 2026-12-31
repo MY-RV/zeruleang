@@ -3,30 +3,30 @@ param(x: i32?) {
 }
 main() {
   x: i32? = nil
-  stdo.line(x + 1)                // ERROR: x puede estar vacío
+  stdo.line(x + 1)                // ERROR: x may be empty
   if x != nil {
     x = nil
-    stdo.line(x + 1)              // ERROR: x puede estar vacío
+    stdo.line(x + 1)              // ERROR: x may be empty
   }
   if x != nil || true {
-    stdo.line(x + 1)              // ERROR: x puede estar vacío
+    stdo.line(x + 1)              // ERROR: x may be empty
   }
   if x != nil {
-    if true { x = nil } // WARNING: esta condición siempre se cumple
-    stdo.line(x + 1)              // ERROR: x puede estar vacío
+    if true { x = nil } // WARNING: condition is always true
+    stdo.line(x + 1)              // ERROR: x may be empty
   }
   if x == nil { return }
   for {
-    stdo.line(x + 1)              // ERROR: x puede estar vacío
+    stdo.line(x + 1)              // ERROR: x may be empty
     x = nil
   }
 }
 
 operators() {
   x: i32? = nil
-  stdo.line(-x)                   // ERROR: x puede estar vacío
-  stdo.line(1 + x)                // ERROR: x puede estar vacío
-  stdo.line(1 < x)                // ERROR: x puede estar vacío
-  for i in x..3 { }              // ERROR: x puede estar vacío
-  for j in 0..x { }              // ERROR: x puede estar vacío
+  stdo.line(-x)                   // ERROR: x may be empty
+  stdo.line(1 + x)                // ERROR: x may be empty
+  stdo.line(1 < x)                // ERROR: x may be empty
+  for i in x..3 { }              // ERROR: x may be empty
+  for j in 0..x { }              // ERROR: x may be empty
 }

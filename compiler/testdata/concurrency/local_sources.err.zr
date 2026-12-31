@@ -27,26 +27,26 @@ install(target: &Handler) {
 
 main() {
   h := make()
-  a := Async:until(() => h.f() == 7) // ERROR: captura h → captura x llega al tipo Local marcado #[sglthrd]
-  a.wait() // WARNING: se ignora un Result
+  a := Async:until(() => h.f() == 7) // ERROR: cannot move the Async:until condition: capture h → capture x reaches type Local marked #[sglthrd]
+  a.wait() // WARNING: unused Result
 
-  b := thread make() // ERROR: campo f → captura x llega al tipo Local marcado #[sglthrd]
-  b.wait() // WARNING: se ignora un Result
+  b := thread make() // ERROR: cannot return Handler: field f → capture x reaches type Local marked #[sglthrd]
+  b.wait() // WARNING: unused Result
 
-  optional := thread { // ERROR: valor opcional → campo f → captura x llega al tipo Local marcado #[sglthrd]
+  optional := thread { // ERROR: cannot return Handler?: optional value → field f → capture x reaches type Local marked #[sglthrd]
     available: Factory? = Factory {}
     return available?.build()
   }
-  optional.wait() // WARNING: se ignora un Result
+  optional.wait() // WARNING: unused Result
 
   key := Ref:new(0)
-  fromLock := thread { // ERROR: valor de Result → campo f → captura x llega al tipo Local marcado #[sglthrd]
+  fromLock := thread { // ERROR: cannot return Result<Handler>: Result value → field f → capture x reaches type Local marked #[sglthrd]
     return lock(key.read): Handler { return Factory {}.build() }
   }
-  fromLock.wait() // WARNING: se ignora un Result
+  fromLock.wait() // WARNING: unused Result
 
   replaced := Handler { f: () => 1 }
   install(replaced)
-  deferred := thread { return replaced.f() } // ERROR: campo f → captura x llega al tipo Local marcado #[sglthrd]
-  deferred.wait() // WARNING: se ignora un Result
+  deferred := thread { return replaced.f() } // ERROR: cannot move replaced: field f → capture x reaches type Local marked #[sglthrd]
+  deferred.wait() // WARNING: unused Result
 }

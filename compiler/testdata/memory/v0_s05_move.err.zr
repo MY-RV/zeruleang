@@ -2,12 +2,12 @@ struct Job { name: text }
 keep(value: *text) {}
 main() {
   first := "owned"
-  second := first // WARNING: solo renombra first
-  stdo.line(first) // ERROR: first ya no tiene valor: se movió a second
+  second := first // WARNING: second just renames first
+  stdo.line(first) // ERROR: first no longer has a value: it moved to second (line 5). Use clone first if you need a copy
   mixed := "strict"
-  if true { keep(mixed) } else { moved := mixed } // WARNING: solo renombra mixed // WARNING: esta condición siempre se cumple
-  stdo.line(mixed) // ERROR: mixed ya no tiene valor
+  if true { keep(mixed) } else { moved := mixed } // WARNING: moved just renames mixed // WARNING: condition is always true
+  stdo.line(mixed) // ERROR: mixed no longer has a value: it moved to moved (line 8). Use clone mixed if you need a copy
   job := Job { name: "job" }
-  next := job // WARNING: solo renombra job
-  stdo.line(job.name) // ERROR: job ya no tiene valor: se movió a next
+  next := job // WARNING: next just renames job
+  stdo.line(job.name) // ERROR: job no longer has a value: it moved to next (line 11). Use clone job if you need a copy
 }

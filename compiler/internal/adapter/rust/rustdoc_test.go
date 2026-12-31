@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	adapter "github.com/my-rv/zeruleang/internal/adapter/rust"
-	backend "github.com/my-rv/zeruleang/internal/backend/rust"
-	"github.com/my-rv/zeruleang/internal/check"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	adapter "github.com/my-rv/zeruleang/compiler/internal/adapter/rust"
+	backend "github.com/my-rv/zeruleang/compiler/internal/backend/rust"
+	"github.com/my-rv/zeruleang/compiler/internal/check"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 var _ = flag.Bool("update", false, "golden update compatibility")
@@ -140,7 +140,7 @@ func TestExternalNominalReexport(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := []syntax.ImportName{{Name: "Timer"}}
-	if _, err := lib.Import(names); err == nil || !strings.Contains(err.Error(), "falta la API de base") {
+	if _, err := lib.Import(names); err == nil || !strings.Contains(err.Error(), "missing API for base") {
 		t.Fatalf("expected missing defining crate, got %v", err)
 	}
 	f, err := lib.ImportWithExternal(names, func(crate string) (*adapter.Library, error) {

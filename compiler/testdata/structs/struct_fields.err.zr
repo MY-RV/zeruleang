@@ -1,18 +1,18 @@
 struct Job { id!: i64; name: text }
 Job.read() {
-  this.name = "bad" // ERROR: préstamo de lectura
+  this.name = "bad" // ERROR: this is a read borrow
 }
 main() {
-  a := Job { name: "a" } // ERROR: falta el campo id
-  b := Job { id: 1, name: "b", extra: 3 } // ERROR: no tiene el campo extra
-  c := Job { id: 1, name: "c", name: "again" } // ERROR: campo name repetido
-  d := Job { id: "bad", name: "d" } // ERROR: esperaba i64, llegó text
+  a := Job { name: "a" } // ERROR: missing field id in Job
+  b := Job { id: 1, name: "b", extra: 3 } // ERROR: Job has no field extra
+  c := Job { id: 1, name: "c", name: "again" } // ERROR: duplicate field name
+  d := Job { id: "bad", name: "d" } // ERROR: expected i64, got text
   j := Job { id: 1, name: "j" }
-  j.id = 3 // ERROR: campo es fijo
-  j.nope = "x" // ERROR: no tiene el campo nope
-  stdo.line(j.nope) // ERROR: no tiene el campo nope
-  j.name += 1 // ERROR: esperaba text, llegó i32
+  j.id = 3 // ERROR: field is fixed (!) and cannot be reassigned
+  j.nope = "x" // ERROR: Job has no field nope
+  stdo.line(j.nope) // ERROR: Job has no field nope
+  j.name += 1 // ERROR: expected text, got i32
   fixed! := Job { id: 2, name: "f" }
-  fixed = Job { id: 2, name: "x" } // ERROR: fija (!)
-  stdo.line(this) // ERROR: this solo existe
+  fixed = Job { id: 2, name: "x" } // ERROR: fixed is fixed (!) and cannot be reassigned
+  stdo.line(this) // ERROR: this is only available inside an instance method
 }

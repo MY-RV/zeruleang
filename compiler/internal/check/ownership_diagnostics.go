@@ -1,30 +1,30 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) cloneValueError(t ir.Type, p syntax.Pos) {
 	switch {
 	case t.Kind() == ir.KYield:
-		c.errf(p, "Yield no se puede clonar; crea otro iterador con el mismo origen")
+		c.errf(p, "Yield cannot be cloned; create another iterator from the same source")
 	case containsOwnedYield(t):
-		c.errf(p, "%s contiene un Yield que no se puede clonar; crea otro iterador con el mismo origen", t)
+		c.errf(p, "%s contains a Yield that cannot be cloned; create another iterator from the same source", t)
 	case ir.ContainsOwned(t, func(t ir.Type) bool { return t.Kind() == ir.KFunction }):
-		c.errf(p, "%s guarda una función cuya firma no garantiza que sus capturas se puedan clonar; construye otro valor con una función propia", t)
+		c.errf(p, "%s stores a function whose signature does not guarantee cloneable captures; construct another value with an owned function", t)
 	default:
-		c.errf(p, "%s no se puede clonar; usa el valor original", t)
+		c.errf(p, "%s cannot be cloned; use the original value", t)
 	}
 }
 
 func (c *checker) borrowedOwnershipError(x ir.Expr, p syntax.Pos) {
 	switch {
 	case indexed(x):
-		c.errf(p, "no puedes guardar como propio un elemento prestado de tipo %s; extráelo con una operación que lo entregue", x.Type())
+		c.errf(p, "cannot take ownership of a borrowed element of type %s; extract it with an operation that moves it out", x.Type())
 	case x.Type().Kind() == ir.KFunction:
-		c.errf(p, "no puedes guardar como propia una función prestada; si necesitas quedártela, recíbela con `*`")
+		c.errf(p, "cannot take ownership of a borrowed function; take it with `*` if you need to keep it")
 	default:
-		c.errf(p, "no puedes guardar como propio un %s prestado; recíbelo con `*` o úsalo directamente desde su dueño", x.Type())
+		c.errf(p, "cannot take ownership of a borrowed %s; take it with `*` or use it directly from its owner", x.Type())
 	}
 }

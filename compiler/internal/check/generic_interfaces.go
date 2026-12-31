@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Una extensión puede dirigirse a Fuente<T> o a una instancia como Fuente<i32>.
@@ -12,7 +12,7 @@ func (c *checker) interfaceReceiver(d *syntax.FuncDecl, base *ir.Interface, para
 		name := receiverParamName(arg.Type)
 		if len(arg.Constraints) != 0 {
 			if name == "" {
-				c.errf(arg.Type.Pos, "una constraint del receptor necesita un parámetro de tipo; usa T: Constraint")
+				c.errf(arg.Type.Pos, "receiver constraint needs a type parameter; use T: Constraint")
 				return ir.Invalid, nil, false
 			}
 			params = append(params, c.makeTypeParams([]*syntax.TypeParam{{Name: name, Pos: arg.Type.Pos, Constraints: arg.Constraints}})...)
@@ -29,16 +29,16 @@ func (c *checker) interfaceType(base *ir.Interface, te *syntax.TypeExpr) ir.Type
 	base.ExternOnly = false
 	if len(base.TypeParams) == 0 {
 		if len(te.Args) != 0 {
-			c.errf(te.Pos, "%s no recibe argumentos de tipo", te.Name)
+			c.errf(te.Pos, "%s takes no type arguments", te.Name)
 		}
 		return base
 	}
 	if len(te.Args) == 0 {
-		c.errf(te.Pos, "%s necesita argumentos de tipo; usa %s<T>", te.Name, te.Name)
+		c.errf(te.Pos, "%s needs type arguments; use %s<T>", te.Name, te.Name)
 		return ir.Invalid
 	}
 	if len(te.Args) != len(base.TypeParams) {
-		c.errf(te.Pos, "%s pide %d tipos, recibió %d", te.Name, len(base.TypeParams), len(te.Args))
+		c.errf(te.Pos, "%s takes %d types, got %d", te.Name, len(base.TypeParams), len(te.Args))
 		return ir.Invalid
 	}
 	var args []ir.Type

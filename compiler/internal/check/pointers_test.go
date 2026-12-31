@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
-	"github.com/my-rv/zeruleang/stdlib"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/stdlib"
 )
 
 func TestPointerPlaces(t *testing.T) {
@@ -34,7 +34,7 @@ main() {
 	for _, fn := range prog.Funcs {
 		if fn.Name == "leer" {
 			if !fn.Params[0].Reassigned || fn.Body.Stmts[0].(*ir.Let).Var.Type != ir.PointerOf(ir.I32) {
-				t.Fatal("almacenamiento del parámetro o inferencia de @T")
+				t.Fatal("parameter storage or @T inference")
 			}
 		}
 	}
@@ -47,7 +47,7 @@ main() {
  p := @caja
  unsafe { s := p@.textos[0]; stdo.line(s) }
 }`)
-	if len(errs) != 1 || !strings.Contains(errs[0].Msg, "no se puede mover text a través de una dirección") {
+	if len(errs) != 1 || !strings.Contains(errs[0].Msg, "cannot move text through an address") {
 		t.Fatal(errs)
 	}
 }
@@ -70,7 +70,7 @@ func TestRawMemoryLayout(t *testing.T) {
 		{ir.UninitOf(ir.U32), memoryLayout{}},
 	} {
 		if got := rawLayout(test.typ); got != test.want {
-			t.Errorf("%v: %v, se esperaba %v", test.typ, got, test.want)
+			t.Errorf("%v: %v, expected %v", test.typ, got, test.want)
 		}
 	}
 }
@@ -94,7 +94,7 @@ main() {
 	memory.Package = ir.MemoryModule
 	main.Imports[0].Target = memory
 	_, errs := CheckProgram([]*syntax.File{main, memory})
-	if len(errs) != 2 || !strings.Contains(errs[0].Msg, "x tiene una vista prestada activa") || !strings.Contains(errs[1].Msg, "p tiene una vista prestada activa") {
+	if len(errs) != 2 || !strings.Contains(errs[0].Msg, "x has an active borrowed view") || !strings.Contains(errs[1].Msg, "p has an active borrowed view") {
 		t.Fatal(errs)
 	}
 }

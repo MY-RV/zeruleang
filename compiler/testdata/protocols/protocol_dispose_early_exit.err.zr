@@ -4,13 +4,13 @@ Lease.[dispose]() { stdo.line(this.name) }
 take(name: *text) {}
 
 replace(lease: *Lease, stop: bool) {
-  take(lease.name) // ERROR: no se mueve un campo de Lease con [dispose] sin reponerlo
+  take(lease.name) // ERROR: cannot move a field out of Lease with [dispose] without replacing it
   if stop { return }
   lease.name = "new"
 }
 
 leave(lease: *Lease) {
-  take(lease.name) // ERROR: no se mueve un campo de Lease con [dispose] sin reponerlo
+  take(lease.name) // ERROR: cannot move a field out of Lease with [dispose] without replacing it
 }
 
 main() {}

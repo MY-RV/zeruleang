@@ -10,14 +10,14 @@ main() {
   peerA := clone readyA
   peerB := clone readyB
   first := thread {
-    lock(a.write:{v}) { // WARNING: se ignora un Result
+    lock(a.write:{v}) { // WARNING: unused Result
       readyA.v.set(true)
       for !readyB.v.get() {}
       v += 1
     }
   }
   second := thread {
-    lock(b.write:{v}) { // WARNING: se ignora un Result
+    lock(b.write:{v}) { // WARNING: unused Result
       peerB.v.set(true)
       for !peerA.v.get() {}
       v += 1

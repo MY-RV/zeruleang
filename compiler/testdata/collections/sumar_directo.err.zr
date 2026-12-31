@@ -5,14 +5,14 @@ struct Caja { n: i32 }
 &Caja.num(): &i32 => n
 Caja.copia(): i32 => n + 0
 
-mira(c: Caja) { c.num() += 1 } // ERROR: c es un préstamo de lectura
+mira(c: Caja) { c.num() += 1 } // ERROR: c is a read borrow
 
 main() {
   c := Caja { n: 1 }
-  c.num() = 4 // ERROR: debe ser un lugar modificable
-  c.copia() += 1 // ERROR: una llamada solo lo presta si es un método con &
-  c.num() += "a" // ERROR: esperaba i32, llegó text
+  c.num() = 4 // ERROR: assignment target must be a mutable place, such as a variable, field, or array element
+  c.copia() += 1 // ERROR: a call lends that only if it is a method with & in front and & on its return type
+  c.num() += "a" // ERROR: expected i32, got text
   m := HashMap<text, i32>:new()
-  m.getOrSet("a", 0) += m.len() // ERROR: préstamos incompatibles
+  m.getOrSet("a", 0) += m.len() // ERROR: m is used with incompatible borrows in the same expression (active borrow)
   mira(c)
 }

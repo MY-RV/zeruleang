@@ -14,7 +14,7 @@ fn dirección_expuesta_y_lectura_de_bytes_propios() {
 }
 
 #[test]
-#[should_panic(expected = "dirección nula")]
+#[should_panic(expected = "null address")]
 fn cero_falla_al_construir_la_dirección() {
     let _ = MEM.__zr_at::<u32>(0);
 }

@@ -1,7 +1,7 @@
 main() {
  a := "ana"
  t := (3, a)
- stdo.line(a) // ERROR: se movió
+ stdo.line(a) // ERROR: a no longer has a value: it moved to the tuple (line 3). Use clone a if you need a copy
  n, nombre := t
- stdo.line(t.1) // ERROR: falta 1
+ stdo.line(t.1) // ERROR: t is incomplete: 1 was moved on line 5
 }

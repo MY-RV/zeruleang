@@ -1,2 +1,2 @@
 import { main as start } from "./main"
-itn call() { start() } // ERROR: main() no se llama
+itn call() { start() } // ERROR: main() is the entry point and cannot be called

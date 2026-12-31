@@ -4,8 +4,8 @@ decorate(word: *text): text { word.push("!"); return word }
 main() {
   x := 1
   f := () => x
-  t := thread { stdo.line(f()) } // WARNING: bloque innecesario: escribe thread f(…)
-  t.wait() // WARNING: se ignora un Result
+  t := thread { stdo.line(f()) } // WARNING: unnecessary block; write thread f(…)
+  t.wait() // WARNING: unused Result
   stdo.line(x)
 
   g := (n: i32) => n + x

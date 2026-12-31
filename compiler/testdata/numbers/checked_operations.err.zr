@@ -1,6 +1,6 @@
 double(n: i32): i32 => n * 2
 main() {
-  _, badDepth := checked({ depth: 2 }) double(1 + 2) // ERROR: usa depth: 1
-  _, zero := checked { return 10 / (3 - 3) } // ERROR: división por cero
-  _, missing := checked { if stdi.line() != nil { return 3 } } // ERROR: falta return: checked
+  _, badDepth := checked({ depth: 2 }) double(1 + 2) // ERROR: use depth: 1 to check inside calls, or omit the option
+  _, zero := checked { return 10 / (3 - 3) } // ERROR: division by zero
+  _, missing := checked { if stdi.line() != nil { return 3 } } // ERROR: missing return: checked can finish without a value
 }

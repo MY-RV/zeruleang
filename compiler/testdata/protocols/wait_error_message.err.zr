@@ -12,9 +12,9 @@ main() {
   key := Ref:new(1)
   e: Error = Failure {}
   opt: Error? = Failure {}
-  _ := lock key.read { stdo.line(e.errmsg()) } // ERROR: dentro de lock nada puede esperar
-  _ := lock key.read { stdo.line(e) } // ERROR: dentro de lock nada puede esperar
-  _ := lock key.read { stdo.line(Failure {}) } // ERROR: dentro de lock nada puede esperar
-  _ := lock key.read { stdo.line("fallo {opt}") } // ERROR: dentro de lock nada puede esperar
-  _ := lock key.read { show(e) } // ERROR: dentro de lock nada puede esperar
+  _ := lock key.read { stdo.line(e.errmsg()) } // ERROR: cannot wait inside lock
+  _ := lock key.read { stdo.line(e) } // ERROR: cannot wait inside lock
+  _ := lock key.read { stdo.line(Failure {}) } // ERROR: cannot wait inside lock
+  _ := lock key.read { stdo.line("fallo {opt}") } // ERROR: cannot wait inside lock
+  _ := lock key.read { show(e) } // ERROR: cannot wait inside lock
 }

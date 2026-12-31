@@ -2,6 +2,6 @@ tomar(s: *text) {}
 
 main() {
   xs := ["a"]
-  for x in xs { tomar(x) } // ERROR: usa clone x o quítalo del arreglo
+  for x in xs { tomar(x) } // ERROR: use clone x or remove it from the array
   stdo.line(xs[0])
 }

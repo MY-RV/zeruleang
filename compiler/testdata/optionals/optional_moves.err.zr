@@ -1,28 +1,28 @@
 main() {
   s: text? = "hola"
-  t := s // WARNING: solo renombra s
-  stdo.line(s)                    // ERROR: s ya no tiene valor
+  t := s // WARNING: t just renames s
+  stdo.line(s)                    // ERROR: s no longer has a value: it moved to t (line 3). Use clone s if you need a copy
   if t != nil {
-    content := t // WARNING: solo renombra t
-    stdo.line(t)                  // ERROR: t ya no tiene valor
+    content := t // WARNING: content just renames t
+    stdo.line(t)                  // ERROR: t no longer has a value: it moved to content (line 6). Use clone t if you need a copy
   }
   e := error("falló")
-  f := e // WARNING: solo renombra e
-  stdo.line(e)                    // ERROR: e ya no tiene valor
+  f := e // WARNING: f just renames e
+  stdo.line(e)                    // ERROR: e no longer has a value: it moved to f (line 10). Use clone e if you need a copy
 }
 
 dupe(): text, text {
   s := "x"
-  return s, s                     // ERROR: s ya no tiene valor
+  return s, s                     // ERROR: s no longer has a value: it moved to the tuple (line 16). Use clone s if you need a copy
 }
 
 dupeClone(): text, text {
   s := "x"
-  return s, clone s               // ERROR: s ya no tiene valor
+  return s, clone s               // ERROR: s no longer has a value: it moved to the tuple (line 21). Use clone s if you need a copy
 }
 
 promotion() {
   content := "hola"
   optional: text? = content
-  stdo.line(content)                 // ERROR: content ya no tiene valor
+  stdo.line(content)                 // ERROR: content no longer has a value: it moved to optional (line 26). Use clone content if you need a copy
 }

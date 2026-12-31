@@ -1,2 +1,2 @@
-struct Loop { next?: Loop } // ERROR: ciclo de campos
+struct Loop { next?: Loop } // ERROR: Loop contains a cycle of by-value fields
 main() { }

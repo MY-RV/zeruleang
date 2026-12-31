@@ -9,6 +9,6 @@ UsesLocal.[text](): text {
 }
 describe<T: Textable>(x: T): text => "{x}"
 main() {
-  t := async describe(UsesLocal {}) // ERROR: async no puede conservar local durante wait()
+  t := async describe(UsesLocal {}) // ERROR: async cannot keep local live across wait() because it can switch threads: type Local is marked #[sglthrd]
   _ := t.wait()
 }

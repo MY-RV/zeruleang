@@ -3,7 +3,7 @@ import { Ref } from "zr:sync"
 struct Datos { nombre: text }
 
 copia(r: Ref<Datos>): text {
-  lock(r.read:{v}) { return clone v.nombre } // WARNING: se ignora un Result
+  lock(r.read:{v}) { return clone v.nombre } // WARNING: unused Result
   return ""
 }
 
@@ -11,6 +11,6 @@ main() {
   r := Ref:new(Datos { nombre: "zerulean" })
   a := copia(r)
   b, err := lock r.read { return clone r.read.v.nombre }
-  lock r.write { r.write.v.nombre = "otro" } // WARNING: se ignora un Result
+  lock r.write { r.write.v.nombre = "otro" } // WARNING: unused Result
   if err == nil { stdo.line(a + b) }
 }

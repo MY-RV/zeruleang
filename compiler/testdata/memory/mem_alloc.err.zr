@@ -1,18 +1,18 @@
 import { mem } from "zr:memory"
 
 vista(xs: i32[]) {
-  xs.dispose() // ERROR: dispose necesita el dueño
+  xs.dispose() // ERROR: dispose needs the array owner
 }
 main() {
-  _a := mem.alloc(1) // ERROR: usa mem.alloc<T>(n)
-  _b := mem.alloc<i32>() // ERROR: usa mem.alloc<T>(n)
-  _c := mem.tryAlloc<i32>("tres") // ERROR: esperaba usize
-  _d := mem.alloc<i32>(3, { allocator: mem }) // ERROR: no tiene la opción allocator
+  _a := mem.alloc(1) // ERROR: use mem.alloc<T>(n) with a type and a capacity
+  _b := mem.alloc<i32>() // ERROR: use mem.alloc<T>(n) with a type and a capacity
+  _c := mem.tryAlloc<i32>("tres") // ERROR: expected usize, got text
+  _d := mem.alloc<i32>(3, { allocator: mem }) // ERROR: alloc has no option allocator
   posible := mem.tryAlloc<i32>(1)
   posible?.dispose()
-  posible?.dispose() // ERROR: posible ya no tiene valor
+  posible?.dispose() // ERROR: posible no longer has a value: it moved to dispose() (line 12). Use clone posible if you need a copy
   xs := mem.alloc<i32>(1)
   xs.dispose()
-  xs.dispose() // ERROR: xs ya no tiene valor
-  stdo.line(xs.len()) // ERROR: xs ya no tiene valor
+  xs.dispose() // ERROR: xs no longer has a value: it moved to dispose() (line 15). Use clone xs if you need a copy
+  stdo.line(xs.len()) // ERROR: xs no longer has a value: it moved to dispose() (line 16). Use clone xs if you need a copy
 }

@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) identity(e *syntax.Binary) ir.Expr {
@@ -13,7 +13,7 @@ func (c *checker) identity(e *syntax.Binary) ir.Expr {
 		return bad
 	}
 	if x.Type() != y.Type() {
-		c.errf(e.Pos, "=== necesita lugares del mismo tipo; llegaron %s y %s", x.Type(), y.Type())
+		c.errf(e.Pos, "=== needs places of the same type; got %s and %s", x.Type(), y.Type())
 		return bad
 	}
 	return &ir.Binary{Op: "===", X: x, Y: y, T: ir.Bool}
@@ -28,7 +28,7 @@ func (c *checker) identityOperand(e syntax.Expr) ir.Expr {
 			return x
 		}
 	}
-	c.errf(e.ExprPos(), "=== compara direcciones; guarda el valor temporal en una variable")
+	c.errf(e.ExprPos(), "=== compares addresses; store the temporary value in a variable")
 	return bad
 }
 

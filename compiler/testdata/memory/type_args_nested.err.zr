@@ -12,36 +12,36 @@ conservar<T>(c: Caja<T>): Caja<T> => c
 &Caja<&T>.poner(nuevo: *T) { this.v = nuevo }
 
 sustituir(p: Par<&Datos>, otra: Caja<Datos>) {
-  sinMarca(p.a) // ERROR: esperaba Caja<Datos>, llegó Caja<&Datos>
-  conMarca(otra) // ERROR: esperaba Caja<&Datos>, llegó Caja<Datos>
-  mismo(p.b, otra) // ERROR: esperaba Caja<&Datos>, llegó Caja<Datos>
-  p.a.v.agregar() // ERROR: p es un préstamo de lectura
+  sinMarca(p.a) // ERROR: expected Caja<Datos>, got Caja<&Datos>
+  conMarca(otra) // ERROR: expected Caja<&Datos>, got Caja<Datos>
+  mismo(p.b, otra) // ERROR: expected Caja<&Datos>, got Caja<Datos>
+  p.a.v.agregar() // ERROR: p is a read borrow
 }
 
 anidada(c: Caja<Caja<&Datos>>) {
-  c.v.v.xs.push(1) // ERROR: c es un préstamo de lectura
+  c.v.v.xs.push(1) // ERROR: c is a read borrow
 }
 
 interior(l: Lista<&Datos>) {
-  l.datos[0].agregar() // ERROR: l es un préstamo de lectura
+  l.datos[0].agregar() // ERROR: l is a read borrow
 }
 
 receptor(s: Sobre<i32>, otra: Caja<i32>) {
-  s.caja.poner(4) // ERROR: s es un préstamo de lectura
-  otra.poner(4) // ERROR: solo existe cuando
+  s.caja.poner(4) // ERROR: s is a read borrow
+  otra.poner(4) // ERROR: method poner only exists when T is &T
 }
 
 alias(c: &Caja<&Datos>) {
   vista := conservar(c)
   dato := vista.v
   xs := dato.xs
-  c.v.agregar() // ERROR: c tiene una vista prestada activa
+  c.v.agregar() // ERROR: c has an active borrowed view
   stdo.line(xs.len())
 }
 
 activa(c: &Caja<Caja<&i32[]>>) {
   xs := c.v.v[..]
-  c.v.v.push(3) // ERROR: c tiene una vista prestada activa
+  c.v.v.push(3) // ERROR: c has an active borrowed view
   stdo.line(xs.len())
 }
 main() {}

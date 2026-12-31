@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	rustadapter "github.com/my-rv/zeruleang/internal/adapter/rust"
+	rustadapter "github.com/my-rv/zeruleang/compiler/internal/adapter/rust"
 )
 
 // Runner es dónde corren cargo y los ejecutables generados: en la máquina o en una VM de Lima.
@@ -45,19 +45,19 @@ func FindRunner() (*Runner, error) {
 			return &Runner{Kind: "local", Cargo: cargo}, nil
 		}
 		if kind == "local" {
-			return nil, fmt.Errorf("ZERULEAN_RUNNER=local pero falta Cargo. Instala Rust con rustup:\n%s", installRust)
+			return nil, fmt.Errorf("ZERULEAN_RUNNER=local but Cargo is missing. Install Rust with rustup:\n%s", installRust)
 		}
 		if limaRunning(vm) {
 			return &Runner{Kind: "lima", VM: vm}, nil
 		}
-		return nil, fmt.Errorf("falta Cargo. Instala Rust con rustup:\n%s\nO prepara la VM de Lima (ver README) y ejecuta: limactl start %s", installRust, vm)
+		return nil, fmt.Errorf("Cargo is missing. Install Rust with rustup:\n%s\nOther setups are described in docs/running.md", installRust)
 	case "lima":
 		if limaRunning(vm) {
 			return &Runner{Kind: "lima", VM: vm}, nil
 		}
-		return nil, fmt.Errorf("la VM de Lima %q no está prendida. Ejecuta limactl start %s (ver README para crearla)", vm, vm)
+		return nil, fmt.Errorf("Lima VM %q is not running. Run limactl start %s (see docs/running.md to create it)", vm, vm)
 	default:
-		return nil, errors.New("ZERULEAN_RUNNER debe ser lima o local")
+		return nil, errors.New("ZERULEAN_RUNNER must be lima or local")
 	}
 }
 
@@ -151,7 +151,7 @@ func (r *Runner) RustVersion(dir string) (string, error) {
 	}
 	out, err := r.RustToolCmd(dir, "rustc", nil, "--version").Output()
 	if err != nil {
-		return "", fmt.Errorf("no pude consultar la versión de Rust: %s\n%s", commandError(err), r.rustUpdateHelp())
+		return "", fmt.Errorf("could not get the Rust version: %s\n%s", commandError(err), r.rustUpdateHelp())
 	}
 	return strings.TrimSpace(string(out)), nil
 }
@@ -186,10 +186,10 @@ func (r *Runner) checkRustVersion(dir string) error {
 				}
 				return nil
 			}
-			return fmt.Errorf("Rust %s es demasiado viejo; zer necesita Rust %s o posterior.\n%s", fields[1], minimumRust, r.rustUpdateHelp())
+			return fmt.Errorf("Rust %s is too old; zer needs Rust %s or later.\n%s", fields[1], minimumRust, r.rustUpdateHelp())
 		}
 	}
-	return fmt.Errorf("no pude leer la versión de Rust en %q", version)
+	return fmt.Errorf("could not read the Rust version in %q", version)
 }
 
 func (r *Runner) rustUpdateHelp() string {
@@ -197,7 +197,7 @@ func (r *Runner) rustUpdateHelp() string {
 	if r.Kind == "lima" {
 		update = fmt.Sprintf(`limactl shell %s -- sh -c '"$HOME/.cargo/bin/rustup" update'`, r.VM)
 	}
-	return "Actualiza con: " + update
+	return "Update with: " + update
 }
 
 // ExecCmd prepara la ejecución de un binario generado (dentro de la VM si es Lima).
@@ -308,7 +308,7 @@ done`
 	cmd := exec.Command("limactl", args...)
 	cmd.Stdin = &buf
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("no pude escribir en la VM de Lima: %v\n%s", err, out)
+		return fmt.Errorf("could not write to the Lima VM: %v\n%s", err, out)
 	}
 	return nil
 }
@@ -373,7 +373,7 @@ func (r *Runner) vmHome() (string, error) {
 	}
 	out, err := exec.Command("limactl", "shell", r.VM, "--", "sh", "-c", `printf %s "$HOME"`).Output()
 	if err != nil || len(out) == 0 || out[0] != '/' {
-		return "", fmt.Errorf("no pude leer $HOME en la VM de Lima %q: %v", r.VM, err)
+		return "", fmt.Errorf("could not read $HOME in Lima VM %q: %v", r.VM, err)
 	}
 	vmHomes.Store(r.VM, string(out))
 	return string(out), nil
@@ -382,7 +382,7 @@ func (r *Runner) vmHome() (string, error) {
 func localBuildRoot() (string, error) {
 	cache, err := os.UserCacheDir()
 	if err != nil {
-		return "", fmt.Errorf("no pude encontrar la caché de usuario: %w", err)
+		return "", fmt.Errorf("could not find the user cache: %w", err)
 	}
 	return filepath.Join(cache, "zerulean", "build"), nil
 }
@@ -489,7 +489,7 @@ func removeBuiltDirs(binary string) error {
 		cmd := exec.Command("limactl", "shell", vm, "--", "xargs", "-0", "rm", "-rf", "--")
 		cmd.Stdin = strings.NewReader(strings.Join(dirs, "\x00"))
 		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("borrar compilaciones en la VM %s: %v: %s", vm, err, out)
+			return fmt.Errorf("remove build artifacts in VM %s: %v: %s", vm, err, out)
 		}
 	}
 	return nil

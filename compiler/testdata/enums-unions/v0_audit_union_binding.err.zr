@@ -1,4 +1,4 @@
 struct A { n: i32 }
 type U = A | i32
-ver(x: U): i32 => match x { y: A => y.n; else => 0 } // ERROR: la rama de tipo conserva el nombre
+ver(x: U): i32 => match x { y: A => y.n; else => 0 } // ERROR: type branch keeps the value's name
 main() {}

@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // El cursor de Iterable<T> se puede volver a crear y entrega valores propios.
@@ -25,12 +25,12 @@ func (c *checker) filterReceiver(x ir.Expr, pos syntax.Pos) ir.Expr {
 		if name == "" && v != nil {
 			name = v.Name
 		}
-		c.errf(at, "filter necesita un arreglo propio; usa (clone %s).filter(…)", name)
+		c.errf(at, "filter needs an owned array; use (clone %s).filter(…)", name)
 		return x
 	}
 	return c.consume(x, transferPurpose{kind: moveFilter}, pos)
 }
 
 func (c *checker) reusedFilter(name string, m movedAt, pos syntax.Pos) {
-	c.errf(pos, "%s ya no tiene valor: se movió a filter (línea %d). Usa (clone %s).filter(…) para conservarlo", name, m.pos.Line, name)
+	c.errf(pos, "%s no longer has a value: it moved into filter (line %d). Use (clone %s).filter(…) to keep it", name, m.pos.Line, name)
 }

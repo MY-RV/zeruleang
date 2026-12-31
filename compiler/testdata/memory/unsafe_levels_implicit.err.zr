@@ -17,7 +17,7 @@ struct Otro {}
 Otro.codigo(): i32 { return 1 }
 unsafe({ level: "unstructured" }) Dato.codigo(): i32 { return this.n }
 type Codificable = Dato | Otro
-codigo<T: Codificable>(x: T): i32 { return x.codigo() } // ERROR: unstructured
+codigo<T: Codificable>(x: T): i32 { return x.codigo() } // ERROR: codigo() can only be called inside an unsafe block of level "unstructured"
 
 struct ConIgualdad {}
 ConIgualdad.[<](otro: ConIgualdad): bool { return false }
@@ -27,25 +27,25 @@ ordenado<T: Ordered>(x: T) {}
 comparable<T: Equatable>(x: T) {}
 recorrer<T: Iterable<i32>>(x: T) {}
 
-unsafe main() { // ERROR: main() no se marca unsafe
+unsafe main() { // ERROR: main() cannot be marked unsafe because it is the program entry point
   a := Dato { n: 1 }
   b := Dato { n: 2 }
-  _ := a + b // ERROR: solo se llama dentro de un bloque unsafe
-  a += b // ERROR: solo se llama dentro de un bloque unsafe
+  _ := a + b // ERROR: [+]() can only be called inside an unsafe block
+  a += b // ERROR: [+]() can only be called inside an unsafe block
   datos := [clone a, clone b]
-  datos.sort() // ERROR: unstructured
-  stdo.line(datos.contains(Dato { n: 2 })) // ERROR: unstructured
+  datos.sort() // ERROR: [<]() can only be called inside an unsafe block of level "unstructured"
+  stdo.line(datos.contains(Dato { n: 2 })) // ERROR: [==]() can only be called inside an unsafe block of level "unstructured"
   serie := Serie {}
   unsafe {
-    for n in serie { stdo.line(n) } // ERROR: unstructured
+    for n in serie { stdo.line(n) } // ERROR: next() can only be called inside an unsafe block of level "unstructured"
   }
   unsafe({ level: "unstructured" }) {
     stdo.line(a < b)
-    ordenado(a) // ERROR: Ordered
-    ordenado(ConIgualdad {}) // ERROR: Ordered
-    comparable(a) // ERROR: Equatable
-    recorrer(serie) // ERROR: Iterable
-    _iter: Iterator<i32> = Cursor { queda: 2 } // ERROR: Iterator
-    _serie: Iterable<i32> = serie // ERROR: Iterable
+    ordenado(a) // ERROR: Ordered needs a safe method
+    ordenado(ConIgualdad {}) // ERROR: Ordered needs a safe method
+    comparable(a) // ERROR: Equatable needs a safe method
+    recorrer(serie) // ERROR: Iterable needs a safe method
+    _iter: Iterator<i32> = Cursor { queda: 2 } // ERROR: Iterator<i32> needs a safe method
+    _serie: Iterable<i32> = serie // ERROR: Iterable<i32> needs a safe method
   }
 }

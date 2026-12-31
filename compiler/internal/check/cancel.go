@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func cancelResult(name string) ir.Type {
@@ -21,16 +21,16 @@ func (c *checker) cancelCall(call *syntax.Call, sel *syntax.Selector, recv ir.Ex
 	result := cancelResult(sel.Name)
 	if recv == nil {
 		if sel.Name != "new" {
-			c.errf(sel.Pos, "CancelToken no tiene la función asociada %s", sel.Name)
+			c.errf(sel.Pos, "CancelToken has no associated function %s", sel.Name)
 			return bad
 		}
 		result = ir.CancelToken
 	} else if result == nil {
-		c.errf(sel.Pos, "CancelToken no tiene el método %s", sel.Name)
+		c.errf(sel.Pos, "CancelToken has no method %s", sel.Name)
 		return bad
 	}
 	if len(call.Args) != 0 || len(explicit) != 0 {
-		c.errf(sel.Pos, "%s() no recibe argumentos ni tipos", sel.Name)
+		c.errf(sel.Pos, "%s() takes no arguments or type arguments", sel.Name)
 		return bad
 	}
 	return &ir.CancelCall{Name: sel.Name, Receiver: recv, T: result}
@@ -42,9 +42,9 @@ func (c *checker) waitOptions(options syntax.Expr, owner string) ir.WaitOptions 
 	_, bound := c.groupBinding(options)
 	if !literal && !bound {
 		if owner == "wait()" {
-			c.errf(options.ExprPos(), "wait() no recibe argumentos posicionales; usa { timeout } o { cancel }")
+			c.errf(options.ExprPos(), "wait() takes no positional arguments; use { timeout } or { cancel }")
 		} else {
-			c.errf(options.ExprPos(), "%s necesita un space de opciones { timeout } o { cancel }", owner)
+			c.errf(options.ExprPos(), "%s needs an options argument group { timeout } or { cancel }", owner)
 		}
 		return opts
 	}
@@ -56,7 +56,7 @@ func (c *checker) waitOptions(options syntax.Expr, owner string) ir.WaitOptions 
 		switch field.Name {
 		case "timeout":
 			if opts.Timeout != nil {
-				c.errf(field.Pos, "opción timeout repetida; déjala una vez")
+				c.errf(field.Pos, "duplicate timeout option; specify it once")
 				continue
 			}
 			opts.CancelFirst = opts.Cancel != nil
@@ -64,20 +64,20 @@ func (c *checker) waitOptions(options syntax.Expr, owner string) ir.WaitOptions 
 			if opts.Timeout.Type() == ir.Time {
 				opts.Timeout = c.consume(opts.Timeout, callArgument(owner), field.Pos)
 			} else if opts.Timeout.Type() != ir.Invalid {
-				c.errf(field.Pos, "timeout necesita Time; llegó %s", opts.Timeout.Type())
+				c.errf(field.Pos, "timeout needs Time; got %s", opts.Timeout.Type())
 			}
 		case "cancel":
 			if opts.Cancel != nil {
-				c.errf(field.Pos, "opción cancel repetida; déjala una vez")
+				c.errf(field.Pos, "duplicate cancel option; specify it once")
 				continue
 			}
 			// Se presta la manija. La espera conserva su propia referencia.
 			opts.Cancel = c.expr(value, ir.CancelToken)
 			if t := opts.Cancel.Type(); t != ir.CancelToken && t != ir.Invalid {
-				c.errf(field.Pos, "cancel necesita CancelToken; llegó %s", t)
+				c.errf(field.Pos, "cancel needs CancelToken; got %s", t)
 			}
 		default:
-			c.errf(field.Pos, "opción desconocida %s; usa timeout o cancel", field.Name)
+			c.errf(field.Pos, "unknown option %s; use timeout or cancel", field.Name)
 		}
 	}
 	return opts

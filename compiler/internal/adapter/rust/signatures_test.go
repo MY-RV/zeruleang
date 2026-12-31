@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/adapter"
-	backend "github.com/my-rv/zeruleang/internal/backend/rust"
-	"github.com/my-rv/zeruleang/internal/check"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/adapter"
+	backend "github.com/my-rv/zeruleang/compiler/internal/backend/rust"
+	"github.com/my-rv/zeruleang/compiler/internal/check"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 type object = map[string]any
@@ -191,7 +191,7 @@ func TestSpecializedFutureOutput(t *testing.T) {
 		}
 		f, err := l.Import([]syntax.ImportName{{Name: "make"}})
 		if tc.fails {
-			if err == nil || !strings.Contains(err.Error(), "no determinan") {
+			if err == nil || !strings.Contains(err.Error(), "do not determine") {
 				t.Fatalf("impl on an unresolved T: %v", err)
 			}
 		} else if err != nil || f.Funcs[0].Bridge.Waits() != tc.async {

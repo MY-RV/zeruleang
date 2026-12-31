@@ -1,7 +1,7 @@
 struct Record { owner!?: text }
 main() {
   fixed!: i32 = 1
-  fixed = 2 // ERROR: fixed es fija (!); no se reasigna
+  fixed = 2 // ERROR: fixed is fixed (!) and cannot be reassigned
   record := Record {}
-  record.owner = "later" // ERROR: el campo es fijo
+  record.owner = "later" // ERROR: field is fixed (!) and cannot be reassigned
 }

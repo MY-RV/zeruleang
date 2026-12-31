@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func TestProjectConfig(t *testing.T) {
@@ -53,31 +53,31 @@ func TestProjectConfig(t *testing.T) {
 	}
 	for _, tt := range []struct{ source, want string }{
 		{"name: demo\nname: repeated\n", "already defined"},
-		{"unknown: key\n", `opción desconocida "unknown"`},
-		{"members: [tools/missing]", `el miembro "tools/missing" no existe`},
-		{"members: lib\n", "members necesita una lista"},
-		{"members: [false]\n", "cada miembro necesita una ruta de texto"},
+		{"unknown: key\n", `unknown option "unknown"`},
+		{"members: [tools/missing]", `member "tools/missing" does not exist`},
+		{"members: lib\n", "members needs a list"},
+		{"members: [false]\n", "each member needs a text path"},
 		{"runtime:\n  use: other\n", "runtime.use"},
-		{"runtime:\n  use: std\n  typo: x\n", `opción desconocida "runtime.typo"`},
-		{"deps:\n  rust:semver: \"1\"\n", `dependencia local inválida "rust:semver"`},
-		{"deps:\n  rust:reqwest: {version: \"0.12\", features: [stream]}\n", `dependencia local inválida "rust:reqwest"`},
-		{"deps:\n  local: 1\n", "dependencia local inválida"},
-		{"deps:\n  local: true\n", "dependencia local inválida"},
-		{"deps:\n  local: \"\"\n", "dependencia local inválida"},
-		{"deps:\n  local: latest\n", "dependencia local inválida"},
-		{"deps:\n  local: {version: \"1\"}\n", "dependencia local inválida"},
-		{"rust: { x: { version: \"1\", default-features: 'false' } }", "default-features necesita true o false"},
-		{"rust: { x: { version: \"1\", optional: 1 } }", "optional necesita true o false"},
-		{"rust: { x: { version: \"1\", default-features: true, default-features: false } }", "campo repetido"},
-		{"rust: { zrrt: \"1\" }", "zrrt es interno del compilador"},
-		{"rust: { asmbridge: \"1\" }", "asmbridge es interno del compilador"},
-		{"checks:\n  overflow: unchecked\n", `opción desconocida "checks"`},
-		{"checks:\n  implicitClone: error\n", `opción desconocida "checks"`},
-		{"checks:\n  dynamicDispatch: allow\n", `opción desconocida "checks"`},
-		{"checks:\n  extraGroupFields: error\n", `opción desconocida "checks"`},
-		{"checks:\n  orphanTasks: error\n", `opción desconocida "checks"`},
-		{"checks:\n  limitations: stop\n", `opción desconocida "checks"`},
-		{"name: one\n---\nname: two\n", "un solo documento"},
+		{"runtime:\n  use: std\n  typo: x\n", `unknown option "runtime.typo"`},
+		{"deps:\n  rust:semver: \"1\"\n", `invalid local dependency "rust:semver"`},
+		{"deps:\n  rust:reqwest: {version: \"0.12\", features: [stream]}\n", `invalid local dependency "rust:reqwest"`},
+		{"deps:\n  local: 1\n", "invalid local dependency"},
+		{"deps:\n  local: true\n", "invalid local dependency"},
+		{"deps:\n  local: \"\"\n", "invalid local dependency"},
+		{"deps:\n  local: latest\n", "invalid local dependency"},
+		{"deps:\n  local: {version: \"1\"}\n", "invalid local dependency"},
+		{"rust: { x: { version: \"1\", default-features: 'false' } }", "default-features needs true or false"},
+		{"rust: { x: { version: \"1\", optional: 1 } }", "optional needs true or false"},
+		{"rust: { x: { version: \"1\", default-features: true, default-features: false } }", "duplicate field"},
+		{"rust: { zrrt: \"1\" }", "zrrt is internal to the compiler"},
+		{"rust: { asmbridge: \"1\" }", "asmbridge is internal to the compiler"},
+		{"checks:\n  overflow: unchecked\n", `unknown option "checks"`},
+		{"checks:\n  implicitClone: error\n", `unknown option "checks"`},
+		{"checks:\n  dynamicDispatch: allow\n", `unknown option "checks"`},
+		{"checks:\n  extraGroupFields: error\n", `unknown option "checks"`},
+		{"checks:\n  orphanTasks: error\n", `unknown option "checks"`},
+		{"checks:\n  limitations: stop\n", `unknown option "checks"`},
+		{"name: one\n---\nname: two\n", "single YAML document"},
 	} {
 		t.Run(strings.TrimSpace(tt.source), func(t *testing.T) {
 			write(tt.source)
@@ -96,10 +96,10 @@ func TestZrrtManifest(t *testing.T) {
 		needs manifestNeeds
 		want  string
 	}{
-		{"sin runtime", manifestNeeds{}, ""},
+		{"without a runtime", manifestNeeds{}, ""},
 		{"std", manifestNeeds{zrrt: true}, `zrrt = { path = "zrrt" }`},
-		{"Tokio por otro uso", manifestNeeds{tokio: true, zrrt: true}, `zrrt = { path = "zrrt" }`},
-		{"async con Tokio", manifestNeeds{tokio: true, zrrt: true, zrrtTokio: true}, `zrrt = { path = "zrrt", features = ["tokio"] }`},
+		{"Tokio selected by another use", manifestNeeds{tokio: true, zrrt: true}, `zrrt = { path = "zrrt" }`},
+		{"async with Tokio", manifestNeeds{tokio: true, zrrt: true, zrrtTokio: true}, `zrrt = { path = "zrrt", features = ["tokio"] }`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			manifest := opts.manifest("main", tc.needs)
@@ -113,7 +113,7 @@ func TestZrrtManifest(t *testing.T) {
 				}
 			}
 			if got != tc.want {
-				t.Fatalf("zrrt: esperado %q, llegó %q", tc.want, got)
+				t.Fatalf("zrrt: expected %q, got %q", tc.want, got)
 			}
 		})
 	}
@@ -128,7 +128,7 @@ func TestConfigRuntimeAndWarnings(t *testing.T) {
 	}
 	var warnings string
 	_, err := CompileSourceWithOptions(entry, source, Options{Warnings: func(text string) { warnings = text }})
-	if err != nil || !strings.Contains(warnings, "warning: tarea huérfana") {
+	if err != nil || !strings.Contains(warnings, "warning: orphaned task") {
 		t.Fatalf("warnings=%q, error=%v", warnings, err)
 	}
 	code, err := CompileSource(entry, "main() { task := async { stdo.line(1) }; task.wait() }")
@@ -161,7 +161,7 @@ func TestCargoDependencyOptions(t *testing.T) {
 	}
 	const want = `"reqwest" = { version = "0.12", default-features = false, features = ["rustls-tls"] }`
 	if manifest := cfg.manifest("main", manifestNeeds{tokio: true}); !strings.Contains(manifest, want) {
-		t.Fatalf("reqwest no conserva las opciones de zerulean.comp:\n%s", manifest)
+		t.Fatalf("reqwest did not retain the options from zerulean.comp:\n%s", manifest)
 	}
 
 	yes, no := true, false
@@ -175,10 +175,10 @@ func TestCargoDependencyOptions(t *testing.T) {
 	}
 	config := &projectConfig{Rust: imports.deps}
 	if config.adapterNeedsTokio("") || strings.Contains(config.manifest("demo", manifestNeeds{}), "[features]") {
-		t.Fatal("se activó una dependencia opcional sin importación")
+		t.Fatal("an optional dependency was enabled without an import")
 	}
 	if !strings.Contains(config.manifest("demo", manifestNeeds{tokio: true}), `default = ["dep:tokio"]`) {
-		t.Fatal("el runtime necesita activar su dependencia opcional")
+		t.Fatal("runtime must enable its optional dependency")
 	}
 	if err := imports.add("lib.zr", first, &syntax.ImportDecl{Path: "rust:my_crate"}); err != nil {
 		t.Fatal(err)
@@ -192,7 +192,7 @@ func TestCargoDependencyOptions(t *testing.T) {
 	manifest := config.manifest("demo", manifestNeeds{})
 	if !strings.Contains(manifest, `"my-crate" = { version = "1", default-features = true, features = ["a", "z"], optional = true }`) ||
 		!strings.Contains(manifest, `default = ["dep:my-crate"]`) {
-		t.Fatalf("la importación debe activar el crate con las features de ambos paquetes:\n%s", manifest)
+		t.Fatalf("the import must enable the crate with features from both packages:\n%s", manifest)
 	}
 	required := &projectConfig{Rust: map[string]crateDependency{"my-crate": {Version: "1"}}}
 	if err := imports.addConfig(required); err != nil {
@@ -200,16 +200,16 @@ func TestCargoDependencyOptions(t *testing.T) {
 	}
 	manifest = config.manifest("demo", manifestNeeds{})
 	if !strings.Contains(manifest, `"my-crate" = { version = "1", features = ["a", "z"] }`) || strings.Contains(manifest, "[features]") {
-		t.Fatalf("la forma corta de Cargo activa los defaults y pide una dependencia obligatoria:\n%s", manifest)
+		t.Fatalf("Cargo shorthand enables defaults and requires a mandatory dependency:\n%s", manifest)
 	}
 }
 
 func TestDefaultRuntime(t *testing.T) {
 	for _, tc := range []struct{ name, use, crate, want string }{
-		{"sin configurar", "", "", "std"},
-		{"pedido en el proyecto", "tokio", "", "tokio"},
-		{"con un crate de Rust", "", "axum", ""},
-		{"con un crate y motor propio", "std", "axum", "std"},
+		{"not configured", "", "", "std"},
+		{"set in the project", "tokio", "", "tokio"},
+		{"with a Rust crate", "", "axum", ""},
+		{"with a crate and its own engine", "std", "axum", "std"},
 	} {
 		cfg := projectConfig{}
 		cfg.Runtime.Use = tc.use
@@ -217,7 +217,7 @@ func TestDefaultRuntime(t *testing.T) {
 			cfg.Rust = map[string]crateDependency{tc.crate: {Version: "1"}}
 		}
 		if got := cfg.runtime(); got != tc.want {
-			t.Errorf("%s: %q, esperaba %q", tc.name, got, tc.want)
+			t.Errorf("%s: %q, expected %q", tc.name, got, tc.want)
 		}
 	}
 }

@@ -1,4 +1,4 @@
-// El runtime guarda la caja. El campo de la portilla requiere lock.
+// The runtime keeps the box. The field of a gate requires lock.
 pub struct RefLock<T> {
   pub v: T
 }

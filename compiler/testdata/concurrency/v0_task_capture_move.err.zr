@@ -3,32 +3,32 @@ take(xs: *i32[]) { xs.push(3) }
 main() {
   direct := [1]
   a := async read(direct)
-  stdo.line(direct.len()) // ERROR: direct ya no tiene valor
-  a.wait() // WARNING: se ignora un Result
+  stdo.line(direct.len()) // ERROR: direct no longer has a value: it moved to the task (line 5). Use clone direct if you need a copy
+  a.wait() // WARNING: unused Result
 
   owned := [1]
   b := thread take(owned)
-  stdo.line(owned.len()) // ERROR: owned ya no tiene valor
-  b.wait() // WARNING: se ignora un Result
+  stdo.line(owned.len()) // ERROR: owned no longer has a value: it moved to the task (line 10). Use clone owned if you need a copy
+  b.wait() // WARNING: unused Result
 
   background := [1]
-  c := async { stdo.line(background.len()) } // WARNING: bloque innecesario: escribe async f(…)
-  stdo.line(background.len()) // ERROR: background ya no tiene valor
-  c.wait() // WARNING: se ignora un Result
+  c := async { stdo.line(background.len()) } // WARNING: unnecessary block; write async f(…)
+  stdo.line(background.len()) // ERROR: background no longer has a value: it moved to the task (line 15). Use clone background if you need a copy
+  c.wait() // WARNING: unused Result
 
   parallel := [1]
-  d := thread { stdo.line(parallel.len()) } // WARNING: bloque innecesario: escribe thread f(…)
-  stdo.line(parallel.len()) // ERROR: parallel ya no tiene valor
-  d.wait() // WARNING: se ignora un Result
+  d := thread { stdo.line(parallel.len()) } // WARNING: unnecessary block; write thread f(…)
+  stdo.line(parallel.len()) // ERROR: parallel no longer has a value: it moved to the task (line 20). Use clone parallel if you need a copy
+  d.wait() // WARNING: unused Result
 
   owner := [1, 2]
   view := owner[..]
-  e := async read(view) // ERROR: la tarea no puede capturar una vista prestada
-  e.wait() // WARNING: se ignora un Result
+  e := async read(view) // ERROR: task cannot capture a borrowed view
+  e.wait() // WARNING: unused Result
 
   n := 1
   f := () => n
-  job := thread { stdo.line(f()) } // WARNING: bloque innecesario: escribe thread f(…)
-  stdo.line(f()) // ERROR: f ya no tiene valor
-  job.wait() // WARNING: se ignora un Result
+  job := thread { stdo.line(f()) } // WARNING: unnecessary block; write thread f(…)
+  stdo.line(f()) // ERROR: f no longer has a value: it moved to the task (line 31). Use clone f if you need a copy
+  job.wait() // WARNING: unused Result
 }

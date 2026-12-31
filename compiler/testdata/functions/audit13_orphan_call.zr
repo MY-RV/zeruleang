@@ -6,8 +6,8 @@ elegir(b: bool): Async<i32> {
  return if b { t := delegar(); return t } else { return protegida() }
 }
 main() {
- elegir(true) // WARNING: tarea huérfana sin manejo de error
- delegar() // WARNING: tarea huérfana sin manejo de error
+ elegir(true) // WARNING: orphaned task with no error handling
+ delegar() // WARNING: orphaned task with no error handling
  protegida()
  t := lanzar()
  n, e := t.wait()

@@ -3,8 +3,8 @@ package check
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (p *programCheck) checkHeaders() {
@@ -59,7 +59,7 @@ func (p *programCheck) typeHeaders(c *checker) {
 			if i, ok := t.(*ir.Interface); ok {
 				st.Interfaces = append(st.Interfaces, i)
 			} else if t != ir.Invalid {
-				c.errf(te.Pos, "%s no es una interface", te.Name)
+				c.errf(te.Pos, "%s is not an interface", te.Name)
 			}
 		}
 
@@ -68,21 +68,21 @@ func (p *programCheck) typeHeaders(c *checker) {
 		}
 		for _, d := range p.structDecls[st].Fields {
 			if st.FieldByName(d.Name) != nil {
-				c.errf(d.Pos, "campo %s repetido en %s", d.Name, st.Name)
+				c.errf(d.Pos, "duplicate field %s in %s", d.Name, st.Name)
 				continue
 			}
 			t := c.resolveType(d.Type)
 			if containsActive(t) {
-				c.errf(d.Pos, "ActiveLock y LockOptions no se guardan en campos")
+				c.errf(d.Pos, "ActiveLock and LockOptions cannot be stored in fields")
 			}
 			if containsKeys(t) {
-				c.errf(d.Pos, "las llaves de lock no se guardan en campos; pásalas como parámetro")
+				c.errf(d.Pos, "lock keys cannot be stored in fields; pass them as a parameter")
 			}
 			if containsToken(t) {
-				c.errf(d.Pos, "el token de lock no se guarda en campos; pásalo como parámetro")
+				c.errf(d.Pos, "lock token cannot be stored in a field; pass it as a parameter")
 			}
 			if containsStoredGroup(t) {
-				c.errf(d.Pos, "un space no se guarda en campos; usa un struct")
+				c.errf(d.Pos, "an argument group cannot be stored in a field; use a struct")
 				t = ir.Invalid
 			}
 			if d.Optional {
@@ -123,7 +123,7 @@ func (p *programCheck) methodHeaders(c *checker) {
 			extension = true
 		}
 		if (extension || conditional) && (d.Associated || d.Protocol) {
-			c.errf(d.Pos, "una extensión no declara métodos asociados ni protocolos")
+			c.errf(d.Pos, "an extension cannot declare associated functions or protocols")
 			continue
 		}
 		if extension {
@@ -138,18 +138,18 @@ func (p *programCheck) methodHeaders(c *checker) {
 		}
 		if en, ok := owner.(*ir.Enum); ok {
 			if d.Associated && (d.Name == "values" || d.Name == "fromKey" || d.Name == "fromValue") {
-				c.errf(d.Pos, "%s:%s ya está reservado por el enum; usa otro nombre", en.Name, d.Name)
+				c.errf(d.Pos, "%s:%s is already reserved by the enum; use another name", en.Name, d.Name)
 				continue
 			}
 			if d.ReceiverMark == "*" {
-				c.errf(d.Pos, "los casos de %s se copian; quita la marca del receptor", en.Name)
+				c.errf(d.Pos, "cases of %s are copied; remove the receiver mark", en.Name)
 			}
 		}
 		if table[key] == nil {
 			table[key] = map[string]*ir.Func{}
 		}
 		if ir.IsError(owner) && p.methods[owner][d.Name] != nil {
-			c.errf(d.Pos, "%s ya existe en %s", d.Name, d.Receiver)
+			c.errf(d.Pos, "%s already exists in %s", d.Name, d.Receiver)
 			continue
 		}
 		name := d.Name
@@ -160,7 +160,7 @@ func (p *programCheck) methodHeaders(c *checker) {
 			if d.Bridge != nil && table[key][name].Bridge != nil {
 				continue
 			}
-			c.errf(d.Pos, "%s ya existe en %s", d.Name, d.Receiver)
+			c.errf(d.Pos, "%s already exists in %s", d.Name, d.Receiver)
 			continue
 		}
 		fn := &ir.Func{ReceiverParams: receiverParams, Name: d.Name, Owner: target, Associated: d.Associated, Vis: visibility(d.Vis, fallback), Module: c.module, Ret: ir.Void, Extension: extension, ConditionalReceiver: conditional, Protocol: d.Protocol}
@@ -253,7 +253,7 @@ func (p *programCheck) checkConstraints() {
 			}
 			fn.IteratorNext = c.method(fn.Ret, "next", false)
 			if c.iterElement(fn.Ret, false) == nil {
-				c.errf(p.funcDecls[fn].Pos, "[iterator] debe devolver un Iterator<T>; agrega %s al tipo devuelto", iteratorNextSignature)
+				c.errf(p.funcDecls[fn].Pos, "[iterator] must return an Iterator<T>; add %s to the return type", iteratorNextSignature)
 			}
 		}
 	}
@@ -276,7 +276,7 @@ func (p *programCheck) checkTypeDeclarations() {
 			if a != nil && a.owner == c {
 				t := c.resolveAlias(a)
 				if t != ir.Invalid && t.Kind() != ir.KGroup && t.Kind() != ir.KUnion && !strings.HasPrefix(file.Path, "c:") {
-					c.errf(d.Pos, "type necesita una forma de space o una unión: type %s = { campos } o A | B", d.Name)
+					c.errf(d.Pos, "type needs an argument group shape or a union: type %s = { fields } or A | B", d.Name)
 				}
 			}
 		}
@@ -351,7 +351,7 @@ func (p *programCheck) checkFieldCycles() {
 							if decl == nil {
 								continue
 							}
-							c.errf(decl.Pos, "%s contiene un ciclo de campos por valor; usa otro tipo", st.Name)
+							c.errf(decl.Pos, "%s contains a cycle of by-value fields; use another type", st.Name)
 						}
 					}
 				} else {
@@ -372,10 +372,10 @@ func (p *programCheck) checkEntry() {
 		c.entry = entry.funcs["main"]
 	}
 	if main := entry.funcs["main"]; main == nil || main.Module != entry.module {
-		entry.errf(syntax.Pos{Line: 1, Col: 1}, "falta main(): el programa arranca ahí")
+		entry.errf(syntax.Pos{Line: 1, Col: 1}, "missing main(): it is the program entry point")
 	} else if d := p.funcDecls[main]; len(d.Params) > 0 || d.Ret != nil && main.Ret != ir.I32 || len(d.TypeParams) > 0 {
-		entry.errf(d.Pos, "main() no recibe parámetros ni tipos, y solo puede devolver un i32, el código de salida; los argumentos se leen con stdp.args()")
+		entry.errf(d.Pos, "main() takes no parameters or types, and can only return an i32, the exit code; read the arguments with stdp.args()")
 	} else if main.UnsafeLevel != ir.UnsafeNone {
-		entry.errf(p.funcDecls[main].Pos, "main() no se marca unsafe: el programa arranca ahí")
+		entry.errf(p.funcDecls[main].Pos, "main() cannot be marked unsafe because it is the program entry point")
 	}
 }

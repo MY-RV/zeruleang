@@ -1,7 +1,7 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 	"strings"
 	"testing"
 )
@@ -62,8 +62,8 @@ main() { j := Job {}; Job := 1 }`)
 		if e.File != "main.zr" {
 			t.Fatalf("wrong diagnostic source: %+v", e)
 		}
-		private = private || strings.Contains(e.Msg, "es prv")
-		shadow = shadow || strings.Contains(e.Msg, "con as")
+		private = private || strings.Contains(e.Msg, "is prv")
+		shadow = shadow || strings.Contains(e.Msg, "with as")
 	}
 	if !private || !shadow {
 		t.Fatalf("missing privacy/shadow diagnostic: %+v", errs)

@@ -8,7 +8,7 @@ read(table: Table?) {}
 main() {
   table: Table? = Table { rows: [Row { value: 1 }] }
   row := table?.first()
-  read(table) // ERROR: préstamo exclusivo activo
-  table = nil // ERROR: préstamo exclusivo activo
+  read(table) // ERROR: table has an active exclusive borrow
+  table = nil // ERROR: table has an active exclusive borrow
   if row != nil { row.value += 2 }
 }

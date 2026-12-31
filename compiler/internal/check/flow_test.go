@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // Cada mapa debe participar en la prueba, incluso si se agrega fuera de
@@ -44,7 +44,7 @@ func TestFlowState(t *testing.T) {
 	value := reflect.ValueOf(*s)
 	for _, f := range reflect.VisibleFields(value.Type()) {
 		if f.Type.Kind() == reflect.Map && value.FieldByIndex(f.Index).Len() == 0 {
-			t.Fatalf("falta ejercitar %s en TestFlowState", f.Name)
+			t.Fatalf("%s is not exercised in TestFlowState", f.Name)
 		}
 	}
 
@@ -52,7 +52,7 @@ func TestFlowState(t *testing.T) {
 	dead.dead = true
 	for name, got := range map[string]*flowState{"copy": s.copy(), "merge": merge(dead, s, dead)} {
 		if !reflect.DeepEqual(got, s) {
-			t.Fatalf("%s perdió datos de flujo: %#v", name, got)
+			t.Fatalf("%s lost flow data: %#v", name, got)
 		}
 		got.tokenLoans[v][0].path = "changed"
 		got.viewLoans[v][0].path = "changed"
@@ -62,23 +62,23 @@ func TestFlowState(t *testing.T) {
 		delete(got.holes[v], "a")
 		got.invalidate(v)
 		if len(got.optionTexts)+len(got.known)+len(got.writtenPresence)+len(got.fields)+len(got.unionFields)+len(got.pairs)+len(got.timed) != 0 || !got.staticViews[v] {
-			t.Errorf("%s: la escritura debe invalidar solo los hechos del valor", name)
+			t.Errorf("%s: the write must invalidate only facts about the value", name)
 		}
 		got.releaseBlock(a.Scope)
 		got.releaseLocal(v)
 		if !reflect.DeepEqual(got.flowLoans, newFlowState().flowLoans) {
-			t.Errorf("%s: quedaron préstamos fuera del ámbito: %#v", name, got.flowLoans)
+			t.Errorf("%s: borrows remained outside their scope: %#v", name, got.flowLoans)
 		}
 		if s.optionTexts[v] != optionDefault || s.tokenLoans[v][0] != origin || s.viewLoans[v][0] != origin || s.ownerLoans[v][0] != origin || s.arrowLoans[a][0] != origin ||
 			s.taskReceipts[p][0] != receipt || len(s.holes[v]) != 1 || !s.staticViews[v] || len(s.known) != 2 {
-			t.Fatalf("%s modificó el camino de origen", name)
+			t.Fatalf("%s modified the source path", name)
 		}
 	}
 
 	joined := merge(s, newFlowState())
 	if len(joined.timed) != 0 || len(joined.optionTexts) != 0 || !slices.Contains(joined.tokenLoans[v], origin) || !joined.moved[v].partial || !joined.holes[v]["a"].partial || !joined.scheduled[key].partial ||
 		joined.initialization[v] != unassigned|assigned || !joined.waitedReceipts[receipt] {
-		t.Error("se perdieron efectos condicionales de un camino vivo")
+		t.Error("conditional effects from a live path were lost")
 	}
 	if !merge(dead).dead || !merge().dead || !dead.copy().dead || dead.liveCopy().dead {
 		t.Error("alcanzabilidad incorrecta")
@@ -96,12 +96,12 @@ func TestMergeFlowLoans(t *testing.T) {
 	got := merge(left, right)
 	if !slices.Equal(got.viewLoans[v], []loan{x, y}) || !slices.Equal(got.ownerLoans[v], []loan{x, y}) ||
 		!slices.Equal(got.arrowLoans[a], []loan{y}) || got.staticViews[v] {
-		t.Fatalf("fusión de préstamos: %#v", got.flowLoans)
+		t.Fatalf("merged borrows: %#v", got.flowLoans)
 	}
 	got.releaseBlock("inner")
 	got.releaseOwner(v)
 	if len(got.ownerLoans) != 0 || len(got.viewLoans) != 1 || len(got.arrowLoans) != 1 {
-		t.Error("se liberó un préstamo ajeno")
+		t.Error("a borrow from another scope was released")
 	}
 }
 
@@ -118,13 +118,13 @@ func TestInvalidateFailureFrames(t *testing.T) {
 	c.invalidateFields(v, "a")
 	for _, s := range []*flowState{c.st, frame} {
 		if s.unionFields[p] != nil || s.unionFields[q] != other || len(s.fields) != 0 || len(s.known) != 1 {
-			t.Fatal("invalidación incorrecta por ruta")
+			t.Fatal("incorrect invalidation by path")
 		}
 	}
 	c.invalidate(v)
 	for _, s := range []*flowState{c.st, frame} {
 		if len(s.unionFields)+len(s.known) != 0 {
-			t.Fatal("quedaron pruebas del valor anterior")
+			t.Fatal("facts about the previous value remain")
 		}
 	}
 }
@@ -137,20 +137,20 @@ func TestManualReleaseFlow(t *testing.T) {
 	c.st = start.copy()
 	c.activePresence(err, false)
 	if c.st.manual[v].status != held {
-		t.Fatal("falta el permiso tras comprobar el éxito")
+		t.Fatal("permit is missing after checking for success")
 	}
 	other := c.st.copy()
 	other.manual[v] = activeState{status: released, err: err}
 	c.st = merge(c.st, other)
 	c.activePresence(err, false)
 	if c.st.manual[v].status != held|released {
-		t.Fatal("volver a probar el error reanimó el permiso")
+		t.Fatal("checking the error again revived the permit")
 	}
 	failed := start.copy()
 	failed.invalidate(err)
 	c.st = merge(start, failed)
 	c.activePresence(err, false)
 	if c.st.manual[v].status != held|missed {
-		t.Fatal("un error reasignado acreditó el éxito")
+		t.Fatal("a reassigned error established success")
 	}
 }

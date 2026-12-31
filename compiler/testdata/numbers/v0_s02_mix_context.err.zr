@@ -2,14 +2,14 @@ take(n: usize) {}
 main() {
   signed := 2i32
   unsigned := 2u32
-  invalid: i64 = signed + unsigned // ERROR: convierte con as: unsigned as i32
-  take(signed) // ERROR: convierte con as: signed as usize
+  invalid: i64 = signed + unsigned // ERROR: convert with as: unsigned as i32
+  take(signed) // ERROR: convert with as: signed as usize
   decimal := 2.5f64
-  decimal &= signed // ERROR: &= no aplica a f64
-  decimal |= signed // ERROR: |= no aplica a f64
-  decimal ^= signed // ERROR: ^= no aplica a f64
-  decimal <<= signed // ERROR: <<= no aplica a f64
-  decimal >>= signed // ERROR: >>= no aplica a f64
+  decimal &= signed // ERROR: &= does not apply to f64
+  decimal |= signed // ERROR: |= does not apply to f64
+  decimal ^= signed // ERROR: ^= does not apply to f64
+  decimal <<= signed // ERROR: <<= does not apply to f64
+  decimal >>= signed // ERROR: >>= does not apply to f64
   large := 2u64
-  optional: usize? = large // ERROR: convierte con as: large as usize
+  optional: usize? = large // ERROR: convert with as: large as usize
 }

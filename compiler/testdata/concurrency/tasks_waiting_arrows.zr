@@ -65,7 +65,7 @@ many(): i32 {
     gate.v.set(true)
     gate.v.wakeAll()
   }
-  release.wait() // WARNING: se ignora un Result
+  release.wait() // WARNING: unused Result
   n, err := last.wait()
   if err != nil { raise err }
   return n

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func TestTaskCallWarningScopes(t *testing.T) {
@@ -48,7 +48,7 @@ main() {
 				if diagnostic.Severity != syntax.Warning {
 					t.Fatalf("unexpected error: %v", diagnostic)
 				}
-				if strings.Contains(diagnostic.Msg, "tarea huérfana") {
+				if strings.Contains(diagnostic.Msg, "orphaned task") {
 					orphanLines = append(orphanLines, diagnostic.Pos.Line)
 				} else {
 					t.Fatalf("unexpected warning: %v", diagnostic)

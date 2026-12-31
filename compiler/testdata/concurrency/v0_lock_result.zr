@@ -1,7 +1,7 @@
 import { Ref } from "zr:sync"
 
 early(key: Ref<i32>): i32 {
-  lock(key.read) { return 7 } // WARNING: se ignora un Result
+  lock(key.read) { return 7 } // WARNING: unused Result
   return 0
 }
 
@@ -16,7 +16,7 @@ main() {
   key := Ref:new(1)
   stdo.line(early(key))
   value: i32 = 0
-  lock(key.read) { value = 1 } // WARNING: se ignora un Result
+  lock(key.read) { value = 1 } // WARNING: unused Result
   stdo.line(value)
   task := async {}
   taskErr := task.wait()

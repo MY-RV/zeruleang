@@ -28,12 +28,13 @@ func runTaskSource(t *testing.T, source string, release bool) (string, string, e
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	err = cmd.Run()
 	if ctx.Err() != nil {
-		t.Fatalf("la tarea no terminó: %v; stdout=%q stderr=%q", ctx.Err(), out.String(), stderr.String())
+		t.Fatalf("task did not finish: %v; stdout=%q stderr=%q", ctx.Err(), out.String(), stderr.String())
 	}
 	return out.String(), stderr.String(), err
 }
 
 func TestTaskRescue(t *testing.T) {
+	mustRunner(t)
 	out, stderr, err := runTaskSource(t, `main() {
  trapped := async { raise "atrapada" } rescue(e) { stdo.line(e) }
  _, waitErr := trapped.wait()
@@ -46,13 +47,14 @@ func TestTaskRescue(t *testing.T) {
 }
 
 func TestTaskFailurePropagation(t *testing.T) {
+	mustRunner(t)
 	for _, release := range []bool{false, true} {
 		out, stderr, err := runTaskSource(t, `main() {
  t := async { defer { stdo.line("limpio") }; d := 0; return 1 / d }
  _, err := t.wait()
  if err != nil { raise err }
 }`, release)
-		if err == nil || out != "limpio\n" || stderr != "limitación: división entera por cero\n" {
+		if err == nil || out != "limpio\n" || stderr != "limitation: integer division by zero\n" {
 			t.Fatalf("release=%v: stdout=%q stderr=%q err=%v", release, out, stderr, err)
 		}
 	}
@@ -74,33 +76,34 @@ func TestTaskRuntimeSelection(t *testing.T) {
 			}
 			if task {
 				if strings.Contains(got.Code, "while ACTIVE.load") || strings.Contains(got.Code, "WORKERS.get().unwrap().stop()") {
-					t.Fatal("main no debe esperar tareas sin recibir")
+					t.Fatal("main must not wait for tasks it has not received")
 				}
 				if !strings.Contains(got.Code, "fn zr_main()") || strings.Contains(got.Code, "async fn zr_main()") {
-					t.Fatal("lanzar no debe colorear main")
+					t.Fatal("launching a task must not make main async")
 				}
 				if runtime != "tokio" {
 					if strings.Contains(got.Code, "::tokio::") || !strings.Contains(got.Code, "::std::thread::spawn(move || run_worker(started))") {
-						t.Fatal("std no usa su grupo de hilos")
+						t.Fatal("std is not using its thread pool")
 					}
 				} else if !strings.Contains(got.Code, "::tokio::runtime::Builder::new_multi_thread()") {
-					t.Fatal("tokio no usa un runtime multihilo")
+					t.Fatal("tokio is not using a multithreaded runtime")
 				}
 			} else if strings.Contains(got.Code, "mod zr_rt") {
-				t.Fatal("programa sencillo usa runtime")
+				t.Fatal("simple program uses the runtime")
 			}
 		}
 	}
 	if _, err := CompileSourceWithOptions("main.zr", "main() {}", Options{Runtime: "unknown"}); err == nil {
-		t.Fatal("runtime desconocido aceptado")
+		t.Fatal("accepted an unknown runtime")
 	}
 	thread, err := compileSource("main.zr", `main() { task := thread { }; task.wait() }`, Options{Runtime: "tokio"})
 	if err != nil || thread.UsesAsyncTasks || thread.NeedsZrrt {
-		t.Fatalf("emisión de thread: UsesAsyncTasks=%v, NeedsZrrt=%v, error=%v", thread.UsesAsyncTasks, thread.NeedsZrrt, err)
+		t.Fatalf("thread emission: UsesAsyncTasks=%v, NeedsZrrt=%v, error=%v", thread.UsesAsyncTasks, thread.NeedsZrrt, err)
 	}
 }
 
 func TestTaskCompletionOrder(t *testing.T) {
+	mustRunner(t)
 	out, stderr, err := runTaskSource(t, `main() {
  first := async { return 2 }
  first.wait()
@@ -120,6 +123,7 @@ func TestTaskCompletionOrder(t *testing.T) {
 }
 
 func TestTaskCheckedCleanupProvenance(t *testing.T) {
+	mustRunner(t)
 	out, stderr, err := runTaskSource(t, `main() {
  t := async {
   value, failure := checked {
@@ -142,6 +146,7 @@ func TestTaskCheckedCleanupProvenance(t *testing.T) {
 }
 
 func TestTaskVoidReturnRunsOnce(t *testing.T) {
+	mustRunner(t)
 	out, stderr, err := runTaskSource(t, `message() { stdo.line("once") }
 main() {
  t := async { { return# message() } rescue(e) { return# } }
@@ -153,6 +158,7 @@ main() {
 }
 
 func TestDirectTaskEvaluation(t *testing.T) {
+	mustRunner(t)
 	source := `next(): i32 { stdo.line("input"); return 2 }
 work(n: i32): i32 { defer# { stdo.line("defer") }; return# n }
 waitInput(): i32 {
@@ -178,6 +184,7 @@ main() {
 }
 
 func TestDirectPrintFormattingInsideTask(t *testing.T) {
+	mustRunner(t)
 	out, stderr, err := runTaskSource(t, `interface Textual { [text](): text }
 struct Broken {}
 Broken.[text](): text { raise "format failed" }
@@ -194,6 +201,7 @@ main() {
 }
 
 func TestTasksClosuresAndDirectDeferStd(t *testing.T) {
+	mustRunner(t)
 	for _, name := range []string{"concurrency/tasks_arrows", "errors/defer_calls", "concurrency/tasks_defer_call", "concurrency/tasks_defer_capture"} {
 		t.Run(name, func(t *testing.T) {
 			source, err := os.ReadFile(filepath.Join(root, name+".zr"))
@@ -212,8 +220,9 @@ func TestTasksClosuresAndDirectDeferStd(t *testing.T) {
 	}
 }
 
-// El desbordamiento se revisa en desarrollo y da la vuelta en la versión optimizada, como Rust (v0.md cap. 10).
+// El desbordamiento se revisa en desarrollo y da la vuelta en la versión optimizada, como Rust (definition.es.md, cap. 10).
 func TestOverflowWrapsInRelease(t *testing.T) {
+	mustRunner(t)
 	for _, release := range []bool{false, true} {
 		out, stderr, err := runTaskSource(t, `main() {
  n := 2147483647
@@ -223,7 +232,7 @@ func TestOverflowWrapsInRelease(t *testing.T) {
 			if err != nil || out != "-2147483648\n" || stderr != "" {
 				t.Fatalf("release: stdout=%q stderr=%q err=%v", out, stderr, err)
 			}
-		} else if err == nil || stderr != "limitación: overflow entero\n" {
+		} else if err == nil || stderr != "limitation: integer overflow\n" {
 			t.Fatalf("debug: stdout=%q stderr=%q err=%v", out, stderr, err)
 		}
 	}
@@ -258,11 +267,11 @@ main() {
 			t.Fatal(err)
 		}
 		if !got.NeedsZrrt || !got.UsesAsyncTasks || got.NeedsTokio != (runtime == "tokio") {
-			t.Fatalf("selección incorrecta para %s", runtime)
+			t.Fatalf("incorrect selection for %s", runtime)
 		}
 		if strings.Count(got.Code, ".wait_while_eq(") != 2 || strings.Count(got.Code, ".wait_while_eq_async(") != 3 ||
 			strings.Contains(got.Code, ".clone_ptr()") || strings.Contains(got.Code, "crate::zr_rt::execute(") {
-			t.Fatalf("esperas de %s:\n%s", runtime, got.Code)
+			t.Fatalf("waits for %s:\n%s", runtime, got.Code)
 		}
 	}
 }

@@ -30,85 +30,85 @@ install(target: &Handler) {
 
 main() {
   item := make()
-  a := async inspect(item) // ERROR: trasladar item: el tipo Local está marcado #[sglthrd]
-  a.wait() // WARNING: se ignora un Result
+  a := async inspect(item) // ERROR: cannot move item: type Local is marked #[sglthrd]
+  a.wait() // WARNING: unused Result
 
   other := make()
-  b := thread inspect(other) // ERROR: trasladar other: el tipo Local está marcado #[sglthrd]
-  b.wait() // WARNING: se ignora un Result
+  b := thread inspect(other) // ERROR: cannot move other: type Local is marked #[sglthrd]
+  b.wait() // WARNING: unused Result
 
-  c := async make() // ERROR: devolver Local: el tipo Local está marcado #[sglthrd]
-  c.wait() // WARNING: se ignora un Result
+  c := async make() // ERROR: cannot return Local: type Local is marked #[sglthrd]
+  c.wait() // WARNING: unused Result
 
-  d := thread { return Local { value: 2 } } // ERROR: devolver Local: el tipo Local está marcado #[sglthrd]
-  d.wait() // WARNING: se ignora un Result
+  d := thread { return Local { value: 2 } } // ERROR: cannot return Local: type Local is marked #[sglthrd]
+  d.wait() // WARNING: unused Result
 
   packet := Packet { items: [Caja<Local?> { item: make() }] }
-  e := async { return packet.items.len() } // ERROR: campo items → elemento del array → campo item → valor opcional llega al tipo Local marcado #[sglthrd]
-  e.wait() // WARNING: se ignora un Result
+  e := async { return packet.items.len() } // ERROR: cannot move packet: field items → array element → field item → optional value reaches type Local marked #[sglthrd]
+  e.wait() // WARNING: unused Result
 
   pair := (0, make())
-  f := thread { n, _ := pair; return n } // ERROR: posición 2 de la tupla llega al tipo Local marcado #[sglthrd]
-  f.wait() // WARNING: se ignora un Result
+  f := thread { n, _ := pair; return n } // ERROR: cannot move pair: tuple position 2 reaches type Local marked #[sglthrd]
+  f.wait() // WARNING: unused Result
 
   local := make()
   read := () => inspect(local)
-  g := async read() // ERROR: captura local llega al tipo Local marcado #[sglthrd]
-  g.wait() // WARNING: se ignora un Result
+  g := async read() // ERROR: cannot move read: capture local reaches type Local marked #[sglthrd]
+  g.wait() // WARNING: unused Result
 
   saved := make()
   handler := Handler { read: () => inspect(saved) }
-  h := thread { return handler.read() } // ERROR: campo read → captura saved llega al tipo Local marcado #[sglthrd]
-  h.wait() // WARNING: se ignora un Result
+  h := thread { return handler.read() } // ERROR: cannot move handler: field read → capture saved reaches type Local marked #[sglthrd]
+  h.wait() // WARNING: unused Result
 
-  i := async { // ERROR: devolver () => i32: captura inside llega al tipo Local marcado #[sglthrd]
+  i := async { // ERROR: cannot return () => i32: capture inside reaches type Local marked #[sglthrd]
     inside := make()
     return () => inspect(inside)
   }
-  i.wait() // WARNING: se ignora un Result
+  i.wait() // WARNING: unused Result
 
   erased: Readable = make()
-  j := thread erased.count() // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
-  j.wait() // WARNING: se ignora un Result
+  j := thread erased.count() // ERROR: cannot move erased: implementation of Readable reaches type Local marked #[sglthrd]
+  j.wait() // WARNING: unused Result
 
   kept := make()
   stored := () => inspect(kept)
   reader := keep(stored)
-  k := async reader() // ERROR: captura kept llega al tipo Local marcado #[sglthrd]
-  k.wait() // WARNING: se ignora un Result
+  k := async reader() // ERROR: cannot move reader: capture kept reaches type Local marked #[sglthrd]
+  k.wait() // WARNING: unused Result
 
   untilValue := make()
-  l := Async:until(() => inspect(untilValue) == 1) // ERROR: condición de Async:until: captura untilValue llega al tipo Local marcado #[sglthrd]
-  l.wait() // WARNING: se ignora un Result
+  l := Async:until(() => inspect(untilValue) == 1) // ERROR: cannot move the Async:until condition: capture untilValue reaches type Local marked #[sglthrd]
+  l.wait() // WARNING: unused Result
 
-  thrown := async fail() // ERROR: devolver el error: implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-  thrown.wait() // WARNING: se ignora un Result
+  thrown := async fail() // ERROR: cannot return the error: implementation of Error reaches type LocalFailure marked #[sglthrd]
+  thrown.wait() // WARNING: unused Result
 
-  boxed := async { return checked { fail(); return 1 } } // ERROR: error de Result → implementación de Error llega al tipo LocalFailure marcado #[sglthrd]
-  boxed.wait() // WARNING: se ignora un Result
+  boxed := async { return checked { fail(); return 1 } } // ERROR: cannot return Result<i32>: Result error → implementation of Error reaches type LocalFailure marked #[sglthrd]
+  boxed.wait() // WARNING: unused Result
 
   maker := () => {
     token := make()
     return () => inspect(token)
   }
   made := maker()
-  transferred := thread made() // ERROR: captura token llega al tipo Local marcado #[sglthrd]
-  transferred.wait() // WARNING: se ignora un Result
+  transferred := thread made() // ERROR: cannot move made: capture token reaches type Local marked #[sglthrd]
+  transferred.wait() // WARNING: unused Result
 
   configured := Handler { read: () => 1 }
   install(configured)
-  mutated := thread { return configured.read() } // ERROR: campo read → captura secret llega al tipo Local marcado #[sglthrd]
-  mutated.wait() // WARNING: se ignora un Result
+  mutated := thread { return configured.read() } // ERROR: cannot move configured: field read → capture secret reaches type Local marked #[sglthrd]
+  mutated.wait() // WARNING: unused Result
 
-  built := thread { // ERROR: devolver () => i32: captura payload llega al tipo Local marcado #[sglthrd]
+  built := thread { // ERROR: cannot return () => i32: capture payload reaches type Local marked #[sglthrd]
     factory: Factory = LocalFactory {}
     return factory.build()
   }
-  built.wait() // WARNING: se ignora un Result
+  built.wait() // WARNING: unused Result
 
   plain := thread {
     otherFactory: Factory = PlainFactory {}
     return otherFactory.build()
   }
-  plain.wait() // WARNING: se ignora un Result
+  plain.wait() // WARNING: unused Result
 }

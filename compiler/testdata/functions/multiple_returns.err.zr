@@ -1,12 +1,12 @@
 pair(): i32, text { return 1, "x" }
-wrong(): i32, text { return 1 } // ERROR: esperaba
-extra(): i32 { return 1, 2 }      // ERROR: el retorno tiene 2 valores
+wrong(): i32, text { return 1 } // ERROR: expected (i32, text), got i32
+extra(): i32 { return 1, 2 }      // ERROR: return has 2 values
 main() {
-  a, b, c := pair()               // ERROR: el retorno tiene 2 valores
-  d, e := 1                      // ERROR: necesitas un retorno múltiple
+  a, b, c := pair()               // ERROR: return has 2 values, but there are 3 names
+  d, e := 1                      // ERROR: destructuring needs multiple return values
   x! := 1
   y := ""
-  x, y = pair()                  // ERROR: x es fija
-  z, z := pair()                 // ERROR: z ya existe
+  x, y = pair()                  // ERROR: x is fixed (!) and cannot be reassigned
+  z, z := pair()                 // ERROR: z already exists (line 10)
   keep := pair()
 }

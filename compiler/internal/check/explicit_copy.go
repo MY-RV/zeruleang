@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // El movimiento se comprueba en un destino que a veces está varias líneas
@@ -22,13 +22,13 @@ func (c *checker) needClone(x ir.Expr, p syntax.Pos, reason string) ir.Expr {
 		}
 	}
 	if code == "" {
-		c.errf(p, "%s. Escribe clone delante del valor", reason)
-	} else if c.taskReturn != nil && c.taskReturn.directTask && reason == "return necesita un valor propio" {
-		c.errf(pos, "%s. Escribe { return clone %s }", reason, code)
-	} else if strings.HasSuffix(reason, "usa clone") {
+		c.errf(p, "%s. Write clone before the value", reason)
+	} else if c.taskReturn != nil && c.taskReturn.directTask && reason == "return needs an owned value" {
+		c.errf(pos, "%s. Write { return clone %s }", reason, code)
+	} else if strings.HasSuffix(reason, "use clone") {
 		c.errf(pos, "%s %s", reason, code)
 	} else {
-		c.errf(pos, "%s. Escribe clone %s", reason, code)
+		c.errf(pos, "%s. Write clone %s", reason, code)
 	}
 	return x
 }
@@ -57,7 +57,7 @@ func copiesByValue(t ir.Type) bool {
 // Una firma sin origen único transporta un resultado propio. El adaptador
 // nunca debe duplicar el resultado a espaldas de la función que lo produce.
 func (c *checker) callbackCloneError(x ir.Expr, pos syntax.Pos) {
-	const reason = "el callback necesita devolver un valor propio"
+	const reason = "callback needs to return an owned value"
 	if f, ok := x.(*ir.FuncRef); ok && f.Func.ReturnBorrow == nil {
 		return
 	}
@@ -80,11 +80,11 @@ func (c *checker) callbackCloneError(x ir.Expr, pos syntax.Pos) {
 		names = append(names, "arg"+strconv.Itoa(i+1))
 	}
 	args := "(" + strings.Join(names, ", ") + ")"
-	c.errf(pos, "%s. Escribe %s => clone %s%s", reason, args, name, args)
+	c.errf(pos, "%s. Write %s => clone %s%s", reason, args, name, args)
 }
 
 func (c *checker) interfaceCloneError(fn *ir.Func, want *ir.BorrowResult, name string) {
-	reason := "el resultado de " + fn.Name + " no proviene del préstamo de la interfaz " + name
+	reason := "result of " + fn.Name + " does not come from the borrow of interface " + name
 	for _, ret := range c.methodReturns[fn] {
 		if ret.view.ForSignature(want) != ret.view {
 			c.needClone(ret.value, ret.pos, reason)
@@ -104,7 +104,7 @@ func (c *checker) specializeView(call *ir.Call) bool {
 		}
 		if b, _ := c.viewOf(x); b != nil {
 			if fn.Owner != nil {
-				c.needClone(x, c.exprPositions[x], "el método genérico necesita un valor propio para este argumento")
+				c.needClone(x, c.exprPositions[x], "generic method needs an owned value for this argument")
 				continue
 			}
 			return true

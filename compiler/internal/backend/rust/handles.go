@@ -1,6 +1,6 @@
 package rust
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 func (e *emitter) handleType(st *ir.Struct) string {
 	name, elem := st.Name, st.Args[0]

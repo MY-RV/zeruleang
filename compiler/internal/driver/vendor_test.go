@@ -10,7 +10,7 @@ import (
 func TestVendoredTokioBuild(t *testing.T) {
 	vendor := VendorDirectory()
 	if vendor == "" {
-		t.Skip("sin vendor local")
+		t.Skip("local vendor directory unavailable")
 	}
 	path := filepath.Join(sharedTempDir(t), "main.zr")
 	if err := os.WriteFile(path, []byte("value(): i32 { return 31 }\nmain() { t := async value(); n, _err := t.wait(); stdo.line(n) }\n"), 0o644); err != nil {
@@ -45,11 +45,11 @@ func TestVendoredTokioBuild(t *testing.T) {
 	}
 	lock, err := runner.ReadFile(filepath.Join(dir, "Cargo.lock"))
 	if err != nil || !strings.Contains(string(lock), `name = "tokio"`) {
-		t.Fatalf("no se compiló tokio: %s %v", lock, err)
+		t.Fatalf("tokio did not compile: %s %v", lock, err)
 	}
 	source, err := runner.ReadFile(filepath.Join(dir, "src", "main.rs"))
 	if err != nil || !strings.Contains(string(source), "::tokio::runtime::Builder::new_multi_thread()") {
-		t.Fatal("runtime no es tokio")
+		t.Fatal("runtime is not tokio")
 	}
 	// Sin pedirlo, la carpeta de crates no cambia el motor.
 	if _, err := Build(path, false); err != nil {
@@ -68,10 +68,11 @@ func TestVendoredTokioBuild(t *testing.T) {
 	}
 }
 func TestBrokenVendorDoesNotFallback(t *testing.T) {
+	mustRunner(t)
 	vendor := sharedTempDir(t)
 	t.Setenv("ZERULEAN_VENDOR", vendor)
 	if VendorDirectory() != vendor {
-		t.Fatal("un directorio existente debe usarse")
+		t.Fatal("an existing directory must be used")
 	}
 	path := filepath.Join(sharedTempDir(t), "main.zr")
 	if err := os.WriteFile(path, []byte("main() { t := async {}; t.wait() }"), 0o644); err != nil {
@@ -79,7 +80,7 @@ func TestBrokenVendorDoesNotFallback(t *testing.T) {
 	}
 	_, err := BuildWithOptions(path, false, Options{Runtime: "tokio"})
 	if err == nil || !strings.Contains(err.Error(), "tokio") {
-		t.Fatalf("el vendor incompleto debe fallar offline: %v", err)
+		t.Fatalf("incomplete vendor directory must fail offline: %v", err)
 	}
 }
 func TestTomlString(t *testing.T) {

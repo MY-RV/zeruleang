@@ -7,12 +7,12 @@ append(items: &i32[]) { items.push(2) }
 direct() {
   stdo.line("direct body")
   task := async { stdo.line("direct task"); return [2] }
-  defer task.wait() // WARNING: se ignora un Result
+  defer task.wait() // WARNING: unused Result
 }
 
 block() {
   task := async { stdo.line("block task"); return 3 }
-  defer { task.wait() } // WARNING: se ignora un Result
+  defer { task.wait() } // WARNING: unused Result
   raise "original"
 } rescue(e) { stdo.line(e) }
 

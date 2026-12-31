@@ -1,5 +1,5 @@
 20 10
-deadlock consigo misma
+task would deadlock with itself
 11
 true
 21

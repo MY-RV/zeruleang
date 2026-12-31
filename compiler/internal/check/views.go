@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // A space describes ownership on its fields, including when it has an alias.
@@ -31,7 +31,7 @@ func (c *checker) resolveReturnType(fn *ir.Func, te *syntax.TypeExpr) ir.Type {
 		return t
 	}
 	if fn.Receiver.Mode != "&" || fn.Owner.Kind() != ir.KStruct || fn.Protocol && fn.Name != "[[]]" {
-		c.errf(te.Pos, "el retorno exclusivo requiere un método de struct con receptor &; revisa el receptor o quita & del retorno")
+		c.errf(te.Pos, "exclusive return requires a struct method with an & receiver; check the receiver or remove & from the return type")
 		return ir.Invalid
 	}
 	fn.ReturnBorrow = &ir.BorrowResult{Sources: []int{-1}, Mutable: true}
@@ -278,7 +278,7 @@ func (c *checker) borrowArgument(x ir.Expr, mode string, p syntax.Pos) {
 	}
 	if ir.OptionalMutableLoan(x) {
 		if mode == "&" {
-			c.errf(p, "el resultado de ?. presta el contenido; comprueba el opcional antes de pasarlo con &")
+			c.errf(p, "result of ?. borrows its contents; check the optional before passing it with &")
 		} else {
 			c.optionalLoanCopy(x, p)
 		}
@@ -287,7 +287,7 @@ func (c *checker) borrowArgument(x ir.Expr, mode string, p syntax.Pos) {
 	case *ir.InterfaceValue:
 		if x.Interface != ir.UTF && x.X.Type() == ir.String {
 			if view, _ := c.viewOf(x.X); view != nil {
-				c.needClone(x.X, p, "la interfaz necesita un text propio")
+				c.needClone(x.X, p, "interface needs owned text")
 			}
 		}
 	case *ir.Some:
@@ -295,10 +295,10 @@ func (c *checker) borrowArgument(x ir.Expr, mode string, p syntax.Pos) {
 			c.borrowArgument(u.X, mode, p)
 			return
 		}
-		c.consume(x, transferPurpose{kind: moveArgument, name: "el argumento"}, p)
+		c.consume(x, transferPurpose{kind: moveArgument, name: "the argument"}, p)
 		return
 	case *ir.UnionValue, *ir.UnionConvert, *ir.TupleValue:
-		c.consume(x, transferPurpose{kind: moveArgument, name: "el argumento"}, p)
+		c.consume(x, transferPurpose{kind: moveArgument, name: "the argument"}, p)
 		return
 	}
 	// The direct place needs its capability checked here. A temporary view
@@ -445,7 +445,7 @@ func (c *checker) callLoans(x ir.Expr, pos syntax.Pos, field int, loans []loan) 
 func (c *checker) keepReturnedView(v *ir.Var, x ir.Expr, pos syntax.Pos) ir.Expr {
 	b, loans := c.viewOf(x)
 	if hasLockLoan(loans) && c.viewEscapes(v, loans) {
-		c.errf(pos, "la vista no puede sobrevivir al lock; usa clone")
+		c.errf(pos, "view cannot outlive the lock; use clone")
 		return x
 	}
 	if b == nil || b.Mutable || ir.HandleName(x.Type()) == "RefLock" {
@@ -455,16 +455,16 @@ func (c *checker) keepReturnedView(v *ir.Var, x ir.Expr, pos syntax.Pos) ir.Expr
 		for _, l := range loans {
 			if l.capture {
 				if l.v != nil {
-					c.errf(pos, "el préstamo de la captura sobrevive a su dueño; conserva la función hasta el último uso")
+					c.errf(pos, "borrow from the capture outlives its owner; keep the function until the last use")
 				}
 				return x
 			}
 		}
 		if !ir.IsCloneable(x.Type()) {
-			c.errf(pos, "el resultado prestado no puede clonarse; conserva su origen hasta el último uso")
+			c.errf(pos, "borrowed result cannot be cloned; keep its source alive until the last use")
 			return x
 		}
-		return c.needClone(x, pos, "el resultado sobrevive a su origen")
+		return c.needClone(x, pos, "result outlives its source")
 	}
 	return x
 }
@@ -515,7 +515,7 @@ func (c *checker) bindView(v *ir.Var, x ir.Expr, pos syntax.Pos) bool {
 		return true
 	}
 	if v.IsView && (v.MutableView != (b != nil && b.Mutable) || v.OptionalMutableView != optionalMutable || v.OptionalReadView != optionalRead) {
-		c.errf(pos, "mantén el tipo de préstamo de %s; declara otra variable para este valor", v.Name)
+		c.errf(pos, "keep the borrow type of %s; declare another variable for this value", v.Name)
 		return true
 	}
 	if b != nil && b.Mutable {
@@ -527,7 +527,7 @@ func (c *checker) bindView(v *ir.Var, x ir.Expr, pos syntax.Pos) bool {
 				ref.Var.Reassigned = true
 			}
 			if v.IsView && c.viewEscapes(v, loans) {
-				c.errf(pos, "el préstamo exclusivo sobrevive a su origen; conserva el dueño hasta el último uso")
+				c.errf(pos, "exclusive borrow outlives its source; keep the owner until the last use")
 			}
 		}
 	}
@@ -559,15 +559,15 @@ func (c *checker) bindViewResult(v *ir.Var, b *ir.BorrowResult, loans []loan, po
 	}
 	for _, l := range loans {
 		if c.manualValue(l.v) {
-			c.errf(pos, "no se puede demostrar la vida de una vista del permiso manual; úsala en la misma expresión o clona el dato")
+			c.errf(pos, "cannot prove the lifetime of a view from a manual permit; use it in the same expression or clone the data")
 			return true
 		}
 		if l.v == nil || l.v.Global != nil {
 			if b.Mutable {
-				c.errf(pos, "el préstamo exclusivo depende de un valor temporal; úsalo en la misma cadena")
+				c.errf(pos, "exclusive borrow depends on a temporary value; use it in the same chain")
 			} else if l.capture || !ir.IsCloneable(v.Type) {
 				// Las vistas clonables ya se diagnosticaron en keepReturnedView.
-				c.errf(pos, "la vista depende de un valor temporal; guarda su dueño antes de prestar")
+				c.errf(pos, "view depends on a temporary value; store its owner before borrowing")
 			}
 			break
 		}
@@ -626,14 +626,14 @@ func (c *checker) keepGroupFields(x ir.Expr, vars []*ir.Var, pos syntax.Pos) ir.
 		_, loans := c.callView(call, field)
 		if c.viewCopies[viewCopySite{c.cloneOwner, pos, i}] || c.viewEscapes(dest, loans) {
 			if hasLockLoan(loans) {
-				c.errf(pos, "la vista no puede sobrevivir al lock; usa clone")
+				c.errf(pos, "view cannot outlive the lock; use clone")
 				continue
 			}
 			if fields == nil {
 				fields = slices.Clone(call.Func.ReturnBorrow.Fields)
 			}
 			fields[i] = nil
-			c.needClone(call, pos, "el campo "+call.Type().(*ir.Group).Names[i]+" sobrevive a su origen")
+			c.needClone(call, pos, "the field "+call.Type().(*ir.Group).Names[i]+" outlives its source")
 		}
 	}
 	if fields != nil {
@@ -651,11 +651,11 @@ type returnedBorrow struct {
 
 func (c *checker) returnView(x ir.Expr, pos syntax.Pos) ir.Expr {
 	if containsKeys(x.Type()) {
-		c.errf(pos, "no se pueden devolver las llaves de lock; conservan destinos prestados")
+		c.errf(pos, "cannot return lock keys; they hold borrowed targets")
 		return x
 	}
 	if containsToken(x.Type()) {
-		c.errf(pos, "no se puede devolver el token de lock")
+		c.errf(pos, "cannot return the lock token")
 		return x
 	}
 	if b := c.fn.ReturnBorrow; b != nil && b.Mutable {
@@ -758,7 +758,7 @@ func (c *checker) returnSources(b *ir.BorrowResult, loans []loan, pos syntax.Pos
 		return nil
 	}
 	if hasLockLoan(loans) {
-		c.errf(pos, "la vista no puede sobrevivir al lock; usa clone")
+		c.errf(pos, "view cannot outlive the lock; use clone")
 		return nil
 	}
 	result := &ir.BorrowResult{Static: len(loans) == 0, Mixed: b.Mixed}
@@ -774,14 +774,14 @@ func (c *checker) returnSources(b *ir.BorrowResult, loans []loan, pos syntax.Pos
 				return nil
 			}
 			if l.capture {
-				c.errf(pos, "el préstamo de la captura sobrevive a su dueño; conserva la función hasta el último uso")
+				c.errf(pos, "borrow from the capture outlives its owner; keep the function until the last use")
 				return nil
 			}
 			if !ir.IsCloneable(t) {
-				c.errf(pos, "el resultado prestado no puede clonarse; conserva su origen hasta el último uso")
+				c.errf(pos, "borrowed result cannot be cloned; keep its source alive until the last use")
 				return nil
 			}
-			c.needClone(x, pos, "el dueño deja de vivir al volver")
+			c.needClone(x, pos, "owner is dropped on return")
 			return nil
 		}
 		result.Sources = append(result.Sources, index)
@@ -909,7 +909,7 @@ func (c *checker) sourceView(x ir.Expr, pos ir.SourcePos) (*ir.BorrowResult, []l
 	if _, ok := x.(*ir.Str); ok {
 		return &ir.BorrowResult{Static: true}, nil
 	}
-	c.errf(syntax.Pos{Line: pos.Line, Col: pos.Col}, "la vista necesita un dueño con nombre; guarda el text o array antes de recortarlo")
+	c.errf(syntax.Pos{Line: pos.Line, Col: pos.Col}, "view needs a named owner; store the text or array before slicing it")
 	return &ir.BorrowResult{}, nil
 }
 

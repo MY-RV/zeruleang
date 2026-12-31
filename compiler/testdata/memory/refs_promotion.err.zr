@@ -7,18 +7,18 @@ take(x: *Ref<Counter>) {}
 argumento() {
   c := Counter { label: Label { name: "primero" }, n: 0 }
   take(ref c)
-  stdo.line(c.n) // ERROR: c ya no tiene valor
+  stdo.line(c.n) // ERROR: c no longer has a value: it moved to ref (line 9). Use clone c if you need a copy
 }
 
 scope() {
   c := Counter { label: Label { name: "primero" }, n: 0 }
-  if true { other := Ref:new(c) } // WARNING: esta condición siempre se cumple
-  stdo.line(c.n) // ERROR: c ya no tiene valor
+  if true { other := Ref:new(c) } // WARNING: condition is always true
+  stdo.line(c.n) // ERROR: c no longer has a value: it moved to Ref:new (line 15). Use clone c if you need a copy
 }
 
 campo() {
   c := Counter { label: Label { name: "primero" }, n: 0 }
   piece := ref c.label
-  stdo.line(c.label.name) // ERROR: c no está completo: falta label
+  stdo.line(c.label.name) // ERROR: c is incomplete: label was moved on line 21
 }
 main() {}

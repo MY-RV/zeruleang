@@ -1,7 +1,7 @@
 import { failLater } from "./later"
 main() {
   {
-    result, err := checked { return failLater() } // WARNING: checked sin cuentas locales
+    result, err := checked { return failLater() } // WARNING: checked has no local arithmetic
     stdo.line("no")
   } rescue(e) { stdo.line("afuera: {e}") }
 }

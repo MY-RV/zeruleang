@@ -1,29 +1,29 @@
 ANCHO! := 1 << 3
-MAL! := 1u8 << ANCHO // ERROR: corrimiento de 8 bits en un u8
+MAL! := 1u8 << ANCHO // ERROR: shift by 8 bits in u8
 
-excesivo<T: Integer>(x: T): T => x >> 8 // ERROR: corrimiento de 8 bits en un i8
+excesivo<T: Integer>(x: T): T => x >> 8 // ERROR: shift by 8 bits in i8
 
 main() {
-  stdo.line(2.5 & 1.0) // ERROR: & no aplica a f64
-  stdo.line("a" | "b") // ERROR: | no aplica a text
+  stdo.line(2.5 & 1.0) // ERROR: & does not apply to f64
+  stdo.line("a" | "b") // ERROR: | does not apply to text
   bandera := true
-  bandera >>= 1 // ERROR: >>= no aplica a bool
-  stdo.line(3.5 << 1) // ERROR: << no aplica a f64
-  stdo.line(false << 1) // ERROR: << no aplica a bool
-  stdo.line(3 >> 2.0) // ERROR: la cantidad del corrimiento debe ser un entero
-  stdo.line(true ^ 1) // ERROR: no se mezclan bool y i32
+  bandera >>= 1 // ERROR: >>= does not apply to bool
+  stdo.line(3.5 << 1) // ERROR: << does not apply to f64
+  stdo.line(false << 1) // ERROR: << does not apply to bool
+  stdo.line(3 >> 2.0) // ERROR: shift amount must be an integer, got f64
+  stdo.line(true ^ 1) // ERROR: cannot mix bool and i32 in ^
   a := 1i32
   b := 1u32
-  stdo.line(a & b) // ERROR: convierte con as: b as i32
-  a |= b // ERROR: convierte con as: b as i32
-  a >>= false // ERROR: la cantidad del corrimiento debe ser un entero
-  a <<= 16 + 16 // ERROR: corrimiento de 32 bits en un i32
+  stdo.line(a & b) // ERROR: convert with as: b as i32
+  a |= b // ERROR: convert with as: b as i32
+  a >>= false // ERROR: shift amount must be an integer, got bool
+  a <<= 16 + 16 // ERROR: shift by 32 bits in i32
   fijo! := -1
-  stdo.line(a >> fijo) // ERROR: corrimiento de -1 bits en un i32
-  _, err := checked { return a << -2 } // ERROR: corrimiento de -2 bits en un i32
-  stdo.line(1u128 >> 128) // ERROR: corrimiento de 128 bits en un u128
-  stdo.line(1u8 << 4294967297u128) // ERROR: corrimiento de 4294967297 bits en un u8
-  stdo.line(3.5.countOnes()) // ERROR: no tiene el método countOnes
-  stdo.line(a.rotateLeft(b, b)) // ERROR: rotateLeft() pide 1 argumento
-  stdo.line(a.rotateRight(a)) // ERROR: esperaba u32, llegó i32
+  stdo.line(a >> fijo) // ERROR: shift by -1 bits in i32
+  _, err := checked { return a << -2 } // ERROR: shift by -2 bits in i32
+  stdo.line(1u128 >> 128) // ERROR: shift by 128 bits in u128
+  stdo.line(1u8 << 4294967297u128) // ERROR: shift by 4294967297 bits in u8
+  stdo.line(3.5.countOnes()) // ERROR: f64 has no method countOnes
+  stdo.line(a.rotateLeft(b, b)) // ERROR: rotateLeft() takes 1 argument(s), got 2
+  stdo.line(a.rotateRight(a)) // ERROR: expected u32, got i32
 }

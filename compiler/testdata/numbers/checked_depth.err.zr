@@ -1,8 +1,8 @@
 main() {
-  stdo.line(10 / 0) // ERROR: división por cero
-  stdo.line(10 / (1 - 1)) // ERROR: división por cero
-  stdo.line(10 / (5 / 2 - 2)) // ERROR: división por cero
+  stdo.line(10 / 0) // ERROR: division by zero
+  stdo.line(10 / (1 - 1)) // ERROR: division by zero
+  stdo.line(10 / (5 / 2 - 2)) // ERROR: division by zero
   n := 10
-  n /= 0 // ERROR: división por cero
-  v, e := checked: i32? { if stdi.line() != nil { return nil } } // ERROR: falta return: checked
+  n /= 0 // ERROR: division by zero
+  v, e := checked: i32? { if stdi.line() != nil { return nil } } // ERROR: missing return: checked can finish without a value
 }

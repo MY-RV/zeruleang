@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) warnIgnoredResult(x ir.Expr, p syntax.Pos) {
@@ -11,13 +11,13 @@ func (c *checker) warnIgnoredResult(x ir.Expr, p syntax.Pos) {
 	_, lock := x.(*ir.Lock)
 	block, plain := x.(*ir.BlockExpr)
 	if lock || plain && block.CheckedScope || x.Type().Kind() == ir.KResult {
-		c.warnf(p, "se ignora un Result; usa _ := para descartarlo")
+		c.warnf(p, "unused Result; use _ := to discard it")
 	}
 }
 
 func (c *checker) resultDestructure(s *syntax.MultiStmt, value ir.Expr, t *ir.Result) ir.Stmt {
 	if s.Group {
-		c.errf(s.Pos, "abre Result con valor, error := …")
+		c.errf(s.Pos, "unpack Result with value, error := …")
 		return nil
 	}
 	names := s.Names
@@ -25,7 +25,7 @@ func (c *checker) resultDestructure(s *syntax.MultiStmt, value ir.Expr, t *ir.Re
 	var types []ir.Type
 	if len(s.Patterns) != 0 {
 		if len(s.Patterns) != 2 || len(s.Patterns[1].Elems) != 0 {
-			c.errf(s.Pos, "abre Result en dos lugares: valor y error")
+			c.errf(s.Pos, "unpack Result into two places: value and error")
 			return nil
 		}
 		var flatten func(*syntax.TuplePattern, ir.Type, []int) bool
@@ -38,7 +38,7 @@ func (c *checker) resultDestructure(s *syntax.MultiStmt, value ir.Expr, t *ir.Re
 			}
 			tuple, ok := t.(*ir.Tuple)
 			if !ok || len(tuple.Elems) != len(p.Elems) {
-				c.errf(s.Pos, "usa una tupla del mismo tamaño que el valor de Result (%s)", t)
+				c.errf(s.Pos, "use a tuple with the same length as the Result value (%s)", t)
 				return false
 			}
 			for i, elem := range p.Elems {
@@ -55,7 +55,7 @@ func (c *checker) resultDestructure(s *syntax.MultiStmt, value ir.Expr, t *ir.Re
 		names = append(names, s.Patterns[1].Name)
 	} else {
 		if len(names) != 2 {
-			c.errf(s.Pos, "abre Result en dos lugares: valor y error")
+			c.errf(s.Pos, "unpack Result into two places: value and error")
 			return nil
 		}
 		paths = [][]int{nil}
@@ -119,7 +119,7 @@ func (c *checker) ownedReturnExpr(e syntax.Expr, want ir.Type) ir.Expr {
 	}
 	if pair, ok := unparen(e).(*syntax.TupleExpr); ok {
 		if len(pair.Elems) != 2 {
-			c.errf(pair.Pos, "para devolver %s, usa return valor, nil o return nil, error", t)
+			c.errf(pair.Pos, "to return %s, use return value, nil or return nil, error", t)
 			return bad
 		}
 		value, failure := pair.Elems[0], pair.Elems[1]
@@ -137,7 +137,7 @@ func (c *checker) ownedReturnExpr(e syntax.Expr, want ir.Type) ir.Expr {
 			c.assignable(x, c.errorType, failure.ExprPos())
 			return &ir.ResultValue{X: x, T: t, Failed: true}
 		}
-		c.errf(pair.Pos, "para devolver %s, usa return valor, nil o return nil, error", t)
+		c.errf(pair.Pos, "to return %s, use return value, nil or return nil, error", t)
 		return bad
 	}
 	if t.Elem != ir.Void {

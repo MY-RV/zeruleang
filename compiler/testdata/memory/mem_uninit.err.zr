@@ -1,24 +1,24 @@
 import { mem } from "zr:memory"
 
 main() {
-  unsafe { // WARNING: bloque unsafe innecesario
-    _a := mem.uninit<i32>() // ERROR: unstructured
+  unsafe { // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
+    _a := mem.uninit<i32>() // ERROR: mem.uninit() can only be called inside an unsafe block of level "unstructured"
   }
   lugar := unsafe({ level: "unstructured" }) { return mem.uninit<i32>() }
   p := @lugar
   unsafe {
     p@ = 5
-    _b := lugar.assumeInit() // ERROR: unstructured
+    _b := lugar.assumeInit() // ERROR: assumeInit() can only be called inside an unsafe block of level "unstructured"
   }
   unsafe({ level: "unstructured" }) {
     otro := mem.uninit<i32>()
-    _c := clone otro // ERROR: no se puede clonar
-    _d: i32 = otro // ERROR: esperaba i32
+    _c := clone otro // ERROR: mem.uninit allocation cannot be cloned
+    _d: i32 = otro // ERROR: expected i32, got the mem.uninit allocation<i32>
     usado := mem.uninit<i32>()
     q := @usado
     q@ = 7
     _e := usado.assumeInit()
-    _f := usado.assumeInit() // ERROR: usado ya no tiene valor
-    _g := mem.uninit<i32>(1) // ERROR: no recibe argumentos
+    _f := usado.assumeInit() // ERROR: usado no longer has a value: it moved to assumeInit() (line 20). The mem.uninit allocation cannot be cloned
+    _g := mem.uninit<i32>(1) // ERROR: mem.uninit<T>() takes no arguments
   }
 }

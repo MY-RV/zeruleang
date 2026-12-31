@@ -1,10 +1,10 @@
 import { sqlite3 as Conexion } from "c:sqlite3"
 
-incorrecto(x: Conexion) {} // ERROR: opaco en C
+incorrecto(x: Conexion) {} // ERROR: Conexion is opaque in C
 leer(p: @Conexion) {
-  unsafe { _dato := p@ } // ERROR: no se puede seguir su dirección
+  unsafe { _dato := p@ } // ERROR: its address cannot be dereferenced
 }
 
 main() {
-  _db := Conexion {} // ERROR: es opaco
+  _db := Conexion {} // ERROR: sqlite3 is opaque; use a library function to construct it
 }

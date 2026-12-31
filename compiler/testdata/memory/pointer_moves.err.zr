@@ -7,12 +7,12 @@ main() {
   caja := Caja { nombre: "nombre" }
   q := @caja
   unsafe {
-    _dato := p@ // ERROR: no se puede mover text a través de una dirección
-    consumir(p@) // ERROR: no se puede mover text a través de una dirección
-    _campo := q@.nombre // ERROR: no se puede mover text a través de una dirección
-    _caja := q@ // ERROR: no se puede mover Caja a través de una dirección
+    _dato := p@ // ERROR: cannot move text through an address
+    consumir(p@) // ERROR: cannot move text through an address
+    _campo := q@.nombre // ERROR: cannot move text through an address
+    _caja := q@ // ERROR: cannot move Caja through an address
   }
-  destino := p // WARNING: solo renombra p
+  destino := p // WARNING: destino just renames p
   unsafe { stdo.line(destino@) }
-  _otra := clone p // ERROR: p ya no tiene valor
+  _otra := clone p // ERROR: p no longer has a value: it moved to destino (line 15). Use clone p if you need a copy
 }

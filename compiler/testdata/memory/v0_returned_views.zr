@@ -18,7 +18,7 @@ chooseBlock(a: text, borrowed: bool): text {
 
 withDefer(a: text) {
   picked := choose(a, true)
-  defer { stdo.line(picked) } // WARNING: bloque innecesario
+  defer { stdo.line(picked) } // WARNING: unnecessary block; write defer f(…)
 }
 
 ownedFirst(a: i32[], own: bool): i32[] {

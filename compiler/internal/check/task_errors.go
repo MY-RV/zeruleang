@@ -3,11 +3,11 @@ package check
 import (
 	"slices"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
-const taskResultError = "error de Result"
+const taskResultError = "Result error"
 
 func (s *threadBoundSources) raised(body any, call *threadBoundCall) *threadBound {
 	return s.raiseOrigins(body, call, func(value ir.Expr, frame *threadBoundCall) *threadBound {
@@ -211,8 +211,8 @@ func (s *threadBoundSources) openedError(open *ir.ResultOpen, at, path []string,
 	}
 	switch {
 	case len(at) == 0 && selectOrigin == nil:
-		return s.trace(open.X, []string{taskResultError}, append(path, "valor opcional"), call, nil)
-	case len(at) > 0 && at[0] == "valor opcional":
+		return s.trace(open.X, []string{taskResultError}, append(path, "optional value"), call, nil)
+	case len(at) > 0 && at[0] == "optional value":
 		return s.trace(open.X, slices.Concat([]string{taskResultError}, at[1:]), path, call, selectOrigin)
 	}
 	return nil

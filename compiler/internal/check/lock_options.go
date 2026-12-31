@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Los campos de un espacio local ya se evaluaron. Se valida el conjunto
@@ -71,7 +71,7 @@ func (c *checker) lockOptions(value syntax.Expr) (ir.LockOptions, syntax.Expr, b
 	group, _ := c.groupBinding(value)
 	for _, f := range c.optionFields(value) {
 		if seen[f.Name] {
-			c.errf(f.Pos, "campo %s repetido", f.Name)
+			c.errf(f.Pos, "duplicate field %s", f.Name)
 			valid = false
 			continue
 		}
@@ -84,7 +84,7 @@ func (c *checker) lockOptions(value syntax.Expr) (ir.LockOptions, syntax.Expr, b
 		case "entry", "poisoned":
 			if x == nil {
 				if _, nilValue := unparen(f.Value).(*syntax.NilLit); nilValue {
-					c.errf(f.Pos, "%s de lock no admite nil; usa \"default\"", f.Name)
+					c.errf(f.Pos, "%s in lock does not accept nil; use \"default\"", f.Name)
 					valid = false
 					continue
 				}
@@ -104,20 +104,20 @@ func (c *checker) lockOptions(value syntax.Expr) (ir.LockOptions, syntax.Expr, b
 				x = c.expr(f.Value, ir.Invalid)
 			}
 			if x.Type().Kind() == ir.KAsync && f.Name == "entry" {
-				c.errf(f.Pos, "entry de lock necesita Async:until directamente; una tarea ya lanzada no se puede volver a probar")
+				c.errf(f.Pos, "entry in lock needs Async:until directly; a task that has already started cannot be retried")
 				valid = false
 				continue
 			}
 			s := c.optionText(x)
 			if f.Name == "entry" {
 				if s == 0 || s&optionError != 0 {
-					c.errf(f.Pos, "entry de lock necesita \"default\", \"immediate\" o Async:until")
+					c.errf(f.Pos, "entry in lock needs \"default\", \"immediate\", or Async:until")
 					valid = false
 				}
 				opts.Immediate = optionFlag(x, "immediate")
 			} else {
 				if s == 0 || s&optionImmediate != 0 {
-					c.errf(f.Pos, "poisoned de lock necesita \"default\" o \"error\"")
+					c.errf(f.Pos, "poisoned in lock needs \"default\" or \"error\"")
 					valid = false
 				}
 				opts.PoisonedError = optionFlag(x, "error")
@@ -131,7 +131,7 @@ func (c *checker) lockOptions(value syntax.Expr) (ir.LockOptions, syntax.Expr, b
 			}
 			if !ir.IsLockToken(x.Type()) {
 				if x.Type() != ir.Invalid {
-					c.errf(f.Pos, "token de lock necesita @LockToken o nil; importa LockToken de zr:sync")
+					c.errf(f.Pos, "lock token needs @LockToken or nil; import LockToken from zr:sync")
 				}
 				valid = false
 				continue
@@ -141,7 +141,7 @@ func (c *checker) lockOptions(value syntax.Expr) (ir.LockOptions, syntax.Expr, b
 			}
 			opts.Token = x
 		default:
-			c.errf(f.Pos, "opción desconocida %s; quita la opción", f.Name)
+			c.errf(f.Pos, "unknown option %s; remove it", f.Name)
 			valid = false
 		}
 	}

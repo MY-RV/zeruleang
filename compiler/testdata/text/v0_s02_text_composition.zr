@@ -17,13 +17,13 @@ main() {
   deferred(a)
   deferred(b)
   key := Ref:new(a)
-  lock(key.write:{v}) { // WARNING: se ignora un Result
+  lock(key.write:{v}) { // WARNING: unused Result
     v.push("!")
     stdo.line("{v.len()} {v.pop()}")
     v.clear()
     v.push("Aaño ")
   }
-  lock(key.read:{v}) { // WARNING: se ignora un Result
+  lock(key.read:{v}) { // WARNING: unused Result
     stdo.line(Text:toUtf8(v))
     trimmed := v.trim()
     stdo.line(trimmed)
@@ -31,21 +31,21 @@ main() {
     stdo.line()
   }
   key32 := Ref:new(b)
-  lock(key32.write:{v}) { // WARNING: se ignora un Result
+  lock(key32.write:{v}) { // WARNING: unused Result
     v.push("😀")
     stdo.line("{v.pop()} {Text:toUtf16(v)}")
   }
   key8 := Ref:new("ñ")
-  lock(key8.write:{v}) { // WARNING: se ignora un Result
+  lock(key8.write:{v}) { // WARNING: unused Result
     v.push("😀")
     stdo.line("{v.len()} {v.pop()} {Text:toUtf32(v)}")
   }
-  lock(key8.read:{v}) { // WARNING: se ignora un Result
+  lock(key8.read:{v}) { // WARNING: unused Result
     bytes := v.bytes()
     stdo.line("{bytes.len()} {bytes[0]}")
   }
   raw := Ref:new([65u8, 195u8, 177u8])
-  lock(raw.read:{v}) { // WARNING: se ignora un Result
+  lock(raw.read:{v}) { // WARNING: unused Result
     decoded, err := v as text
     if err == nil { stdo.line(decoded) }
   }

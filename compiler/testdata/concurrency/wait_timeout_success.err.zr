@@ -4,17 +4,17 @@ main() {
   x, e := t.wait({ timeout: Time:asSeconds(1) })
   if e != nil { return }
   stdo.line(x[0])
-  _ := t.wait() // ERROR: el resultado de la tarea ya se entregó
+  _ := t.wait() // ERROR: task result has already been moved out
 
   u := async { return [2] }
   y, _ := u.wait({ timeout: Time:asNanos(0) })
   if y != nil {
-    _ := u.wait({ timeout: Time:asNanos(0) }) // ERROR: el resultado de la tarea ya se entregó
+    _ := u.wait({ timeout: Time:asNanos(0) }) // ERROR: task result has already been moved out
   }
 
   v := async { return [3] }
   _, err := v.wait({ timeout: Time:asSeconds(1) })
   if err != nil { return }
   err = error("nuevo")
-  _ := v.wait() // ERROR: el resultado de la tarea ya se entregó
+  _ := v.wait() // ERROR: task result has already been moved out
 }

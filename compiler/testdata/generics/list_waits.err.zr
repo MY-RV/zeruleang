@@ -9,7 +9,7 @@ B.values(): Yield<i32> { yield 0 }
 
 A.callback(): () => i32 => () => { _ := (async {}).wait(); return 1 }
 B.callback(): () => i32 => () => 2
-A.other(xs: i32[]): Yield<i32> { for n in xs { yield n } } // ERROR: el iterador de la lista solo puede prestar this
+A.other(xs: i32[]): Yield<i32> { for n in xs { yield n } } // ERROR: iterator in the type list can only borrow this
 B.other(xs: i32[]): Yield<i32> { yield 1 }
 type List = A | B
 read<T: List>(x: T) { x.f() }
@@ -17,14 +17,14 @@ invoke<T: List>(x: T) { f := x.callback(); stdo.line(f()) }
 other<T: List>(x: T, ys: i32[]) { _ := x.other(ys) }
 bad<T: List>(x: &T, y: *T) {
   cursor := x.values()
-  x = y // ERROR: préstamo activo de un iterador
+  x = y // ERROR: x has an active iterator borrow
   for n in cursor { stdo.line(n) }
 }
 struct Cleanup {}
 Cleanup.[dispose]() { read(B {}) }
 main() {
   key := Ref:new(1)
-  _ := lock key.read { read(B {}) } // ERROR: dentro de lock nada puede esperar
-  _ := lock key.read { invoke(B {}) } // ERROR: dentro de lock nada puede esperar
-  _ := Cleanup {} // ERROR: [dispose] no puede esperar
+  _ := lock key.read { read(B {}) } // ERROR: cannot wait inside lock
+  _ := lock key.read { invoke(B {}) } // ERROR: cannot wait inside lock
+  _ := Cleanup {} // ERROR: [dispose] cannot wait during automatic cleanup
 }

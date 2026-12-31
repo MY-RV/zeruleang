@@ -51,5 +51,5 @@ main() {
   holder.values.reserve(10)
   stdo.line("field {holder.values.len()} {holder.values.pop()}")
   shared := Ref:new(Holder { values: i32[]:new({ cap: 8 }) })
-  lock(shared.read:{v}) { stdo.line("shared {v.values.cap() >= 8}") } // WARNING: se ignora un Result
+  lock(shared.read:{v}) { stdo.line("shared {v.values.cap() >= 8}") } // WARNING: unused Result
 }

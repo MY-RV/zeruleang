@@ -1,3 +1,3 @@
 main() {
-  continue // ERROR: continue fuera de un for
+  continue // ERROR: continue outside a for loop
 }

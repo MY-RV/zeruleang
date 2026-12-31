@@ -1,29 +1,29 @@
-#[desconocido] // ERROR: atributo desconocido
+#[desconocido] // ERROR: unknown attribute #[desconocido]
 struct Desconocido { n: i32 }
 
-#[layout("otro")] // ERROR: #[layout] pide
+#[layout("otro")] // ERROR: #[layout] takes "c"
 struct OtroLayout { n: i32 }
 
-#[layout] // ERROR: #[layout] pide
+#[layout] // ERROR: #[layout] takes "c"
 struct SinLayout { n: i32 }
 
-#[sglthrd("valor")] // ERROR: #[sglthrd] no recibe argumentos
+#[sglthrd("valor")] // ERROR: #[sglthrd] takes no arguments
 struct LocalConValor { n: i32 }
 
 #[sglthrd]
-#[sglthrd] // ERROR: atributo #[sglthrd] repetido
+#[sglthrd] // ERROR: duplicate attribute #[sglthrd]
 struct LocalRepetido { n: i32 }
 
-#[sglthrd] // ERROR: solo se permiten atributos delante de un struct
+#[sglthrd] // ERROR: attributes are only allowed on struct declarations
 actuar() {}
 
-#[layout("c")] // ERROR: solo se permiten atributos delante de un struct
+#[layout("c")] // ERROR: attributes are only allowed on struct declarations
 enum Opcion { Una, Otra }
 
-#[sglthrd] // ERROR: solo se permiten atributos delante de un struct
+#[sglthrd] // ERROR: attributes are only allowed on struct declarations
 Desconocido.valor(): i32 => n
 
 main() {
-  #[sglthrd] // ERROR: un atributo debe ir delante de una declaración
+  #[sglthrd] // ERROR: an attribute must precede a declaration
   actuar()
 }

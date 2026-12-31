@@ -6,7 +6,7 @@ obtener(ok: bool): i32?, Error? {
 }
 mostrar(ok: bool) {
  n, e := obtener(ok)
- errorOriginal := e // WARNING: errorOriginal solo renombra e
+ errorOriginal := e // WARNING: errorOriginal just renames e
  if errorOriginal == nil { stdo.line(n + 1) } else { stdo.line(errorOriginal) }
 }
 main() { mostrar(true); mostrar(false) }

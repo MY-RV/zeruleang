@@ -3,48 +3,48 @@ tomar(v: *text): bool => true
 fila(v: text[1]): usize => v.len()
 
 prestado(xs: text[]) {
-  _ := xs.filter((s) => true) // ERROR: (clone xs).filter
-  _ := xs as text[1] // ERROR: clone xs
+  _ := xs.filter((s) => true) // ERROR: use (clone xs).filter(…)
+  _ := xs as text[1] // ERROR: conversion to text[1] needs an owned value. Write clone xs
 }
 
 local(): text? {
   xs := ["a"]
-  return xs.get(0) // ERROR: clone xs.get(0)
+  return xs.get(0) // ERROR: get lends the element: open it with value, error := … or use clone xs.get(0)
 }
 
 main() {
   xs := ["a"]
-  guardar(xs.get(0)) // ERROR: clone xs.get(0)
+  guardar(xs.get(0)) // ERROR: get lends the element: open it with value, error := … or use clone xs.get(0)
   _ := xs.filter((v) => true)
-  stdo.line(xs.len()) // ERROR: (clone xs).filter
+  stdo.line(xs.len()) // ERROR: xs no longer has a value: it moved into filter (line 18). Use (clone xs).filter(…) to keep it
 
   ys := ["b"]
-  anterior, _ := ys.get(0) // ERROR: clone ys.get(0)
+  anterior, _ := ys.get(0) // ERROR: result outlives its source. Write clone ys.get(0)
   ys = ["c"]
   stdo.line(anterior)
 
   vivos := ["a"]
   activo, _ := vivos.get(0)
-  vivos.push("b") // ERROR: vivos tiene una vista prestada activa
+  vivos.push("b") // ERROR: vivos has an active borrowed view
   stdo.line(activo)
 
   otros := ["a"]
-  pendiente, _ := otros.get(0) // ERROR: clone otros.get(0)
+  pendiente, _ := otros.get(0) // ERROR: result outlives its source. Write clone otros.get(0)
   _ := otros.filter((s) => true)
   stdo.line(pendiente)
 
-  temporal, _ := ["hola"].get(0) // ERROR: clone ["hola"].get(0)
+  temporal, _ := ["hola"].get(0) // ERROR: result outlives its source. Write clone ["hola"].get(0)
   stdo.line(temporal)
 
   zs := ["d"]
-  _ := zs[..].filter((v) => true) // ERROR: (clone zs[..]).filter
-  _ := zs.filter(tomar) // ERROR: filter necesita una función que lea un elemento
+  _ := zs[..].filter((v) => true) // ERROR: use (clone zs[..]).filter(…)
+  _ := zs.filter(tomar) // ERROR: filter needs a function that reads an element of type text
 
   filas: text[1][] = [["uno"]]
-  _ := filas.map(fila) // ERROR: map necesita una función que lea un elemento
+  _ := filas.map(fila) // ERROR: map needs a function that reads an element of type text[1]
 
   lista := ["e"]
-  _ := lista as text[1] // ERROR: clone lista
+  _ := lista as text[1] // ERROR: lista is moved here and used again on line 48. Write clone lista
   stdo.line(lista.len())
-  _datos: Iterable<text> = ["f"] // ERROR: no puede entregar elementos propios
+  _datos: Iterable<text> = ["f"] // ERROR: text[] cannot yield owned elements as Iterable<text>
 }

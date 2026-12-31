@@ -1,7 +1,7 @@
 // Mover y copiar
 main() {
   a := [1, 2, 3]
-  b := a          // se mueve, con un aviso // WARNING: solo renombra a
+  b := a          // se mueve, con un aviso // WARNING: b just renames a
   // leer(a)        no compila: a ya no tiene el arreglo
 
   c := clone b    // copia: b y c son independientes

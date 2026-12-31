@@ -48,6 +48,6 @@ const _: () = {
 		t.Fatal(err)
 	}
 	if out, err := runner.CargoCmd(dir, nil, "build", "--offline").CombinedOutput(); err != nil {
-		t.Fatalf("falló la comprobación del layout de C: %v\n%s", err, out)
+		t.Fatalf("C layout check failed: %v\n%s", err, out)
 	}
 }

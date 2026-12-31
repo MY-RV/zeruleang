@@ -1,3 +1,3 @@
 struct Label { }
-Label.[string](): text => "old" // ERROR: usa [text]: [string] ya no existe
+Label.[string](): text => "old" // ERROR: use [text]; [string] no longer exists
 main() { }

@@ -1,8 +1,8 @@
 main() {
   s := "a"
-  for r in s.rune() { stdo.line(r) } // ERROR: usa runes
-  b := s.toByte() // ERROR: usa toBytes
-  x := 1.5 as rune // ERROR: as a rune necesita un entero
-  y := 'a' as f64 // ERROR: no hay conversión de rune a f64
-  stdo.line(s.contains(3)) // ERROR: esperaba text
+  for r in s.rune() { stdo.line(r) } // ERROR: use runes
+  b := s.toByte() // ERROR: use toBytes
+  x := 1.5 as rune // ERROR: as to rune needs an integer
+  y := 'a' as f64 // ERROR: cannot convert rune to f64 with as
+  stdo.line(s.contains(3)) // ERROR: expected text, got i32
 }

@@ -1,8 +1,8 @@
 package lsp
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (x *index) lock(fi *fileIndex, n *syntax.LockExpr, e *environment) {

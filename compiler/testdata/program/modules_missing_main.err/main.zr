@@ -1,1 +1,1 @@
-import { main } from "./items" // ERROR: falta main()
+import { main } from "./items" // ERROR: missing main(): it is the program entry point

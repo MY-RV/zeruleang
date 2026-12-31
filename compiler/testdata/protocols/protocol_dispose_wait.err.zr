@@ -20,45 +20,45 @@ NamedCallback.[dispose]() {
 struct Task {}
 Task.[dispose]() {
   t := async { return 1 }
-  t.wait() // WARNING: se ignora un Result
+  t.wait() // WARNING: unused Result
 }
 
 main() {
-  _ := Input {} // ERROR: [dispose] no puede esperar
-  _ := Indirect {} // ERROR: [dispose] no puede esperar
-  _ := Callback {} // ERROR: [dispose] no puede esperar
-  _ := NamedCallback {} // ERROR: [dispose] no puede esperar
-  _ := Task {} // ERROR: [dispose] no puede esperar
+  _ := Input {} // ERROR: [dispose] cannot wait during automatic cleanup
+  _ := Indirect {} // ERROR: [dispose] cannot wait during automatic cleanup
+  _ := Callback {} // ERROR: [dispose] cannot wait during automatic cleanup
+  _ := NamedCallback {} // ERROR: [dispose] cannot wait during automatic cleanup
+  _ := Task {} // ERROR: [dispose] cannot wait during automatic cleanup
 }
 
 struct Caja { input: Input }
 
-lost(input: *Input) {} // ERROR: [dispose] no puede esperar
+lost(input: *Input) {} // ERROR: [dispose] cannot wait during automatic cleanup
 borrow(input: Input) {}
 make(): Input => Input {}
 temporary() {
-  make() // ERROR: [dispose] no puede esperar
-  borrow(make()) // ERROR: [dispose] no puede esperar
+  make() // ERROR: [dispose] cannot wait during automatic cleanup
+  borrow(make()) // ERROR: [dispose] cannot wait during automatic cleanup
 }
 partly(condition: bool) {
-  input := make() // ERROR: [dispose] no puede esperar
+  input := make() // ERROR: [dispose] cannot wait during automatic cleanup
   if condition { input.dispose() }
 }
 lostBeforeDefer(condition: bool) {
-  input := make() // ERROR: [dispose] no puede esperar
+  input := make() // ERROR: [dispose] cannot wait during automatic cleanup
   if condition { return }
   defer input.dispose()
 }
 overwrite() {
   input := make()
   defer input.dispose()
-  input = make() // ERROR: [dispose] no puede esperar
+  input = make() // ERROR: [dispose] cannot wait during automatic cleanup
 }
 nested() {
-  a := [make()] // ERROR: [dispose] no puede esperar
-  b := Caja { input: make() } // ERROR: [dispose] no puede esperar
+  a := [make()] // ERROR: [dispose] cannot wait when dropping the values of an array or a mem.create owner
+  b := Caja { input: make() } // ERROR: [dispose] cannot wait during automatic cleanup
 }
 
-discard<T>(value: *T) {} // ERROR: [dispose] no puede esperar
+discard<T>(value: *T) {} // ERROR: [dispose] cannot wait during automatic cleanup
 forward<T>(value: *T) { discard(value) }
 generic() { forward(make()) }

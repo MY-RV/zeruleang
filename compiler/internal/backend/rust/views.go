@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func viewLifetime(b, result *ir.BorrowResult) string {

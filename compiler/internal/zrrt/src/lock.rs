@@ -85,7 +85,7 @@ fn parking() -> &'static Mutex<Parking> {
 fn addr<T>(target: &T) -> usize {
     assert!(
         size_of::<T>() != 0,
-        "la espera necesita una dirección de memoria"
+        "waiting needs a memory address"
     );
     target as *const T as usize
 }

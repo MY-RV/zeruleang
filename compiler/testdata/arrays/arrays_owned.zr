@@ -1,7 +1,7 @@
 main() {
   xs := make()
   ys := clone xs
-  moved := xs // WARNING: solo renombra xs
+  moved := xs // WARNING: moved just renames xs
   moved.push(8)
   stdo.line("{ys.len()} {moved.len()}")
   kept := keep(moved)
@@ -10,7 +10,7 @@ main() {
   empty = []
   stdo.line("{sumLater([])} {empty.len()}")
   restored := [4]
-  destination := restored // WARNING: solo renombra restored
+  destination := restored // WARNING: destination just renames restored
   restored = [5]
   stdo.line("{destination[0]} {restored[0]}")
   words := ["ana", "bea"]

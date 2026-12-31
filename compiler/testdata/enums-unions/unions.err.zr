@@ -3,17 +3,17 @@ type Shape = Circle | Rect
 struct Circle { radius: i32 }
 struct Rect { width: i32 }
 missing(k: Kind) {
- match k { "a" => stdo.line("a") } // ERROR: match no cubre
+ match k { "a" => stdo.line("a") } // ERROR: match does not cover string:b
 }
 missingType(s: Shape) {
- match s { Circle => stdo.line(s.radius) } // ERROR: match no cubre
+ match s { Circle => stdo.line(s.radius) } // ERROR: match does not cover Rect
 }
 main() {
- k: Kind = "z" // ERROR: esperaba
+ k: Kind = "z" // ERROR: expected "a" | "b", got text
  raw := "a"
- dynamic: Kind = raw // ERROR: esperaba
- match k { "a" => stdo.line("a"); "a" => stdo.line("a"); else => stdo.line("other") } // ERROR: repetida
- match k { "z" => stdo.line("z"); else => stdo.line("other") } // ERROR: esperaba
+ dynamic: Kind = raw // ERROR: expected "a" | "b", got text
+ match k { "a" => stdo.line("a"); "a" => stdo.line("a"); else => stdo.line("other") } // ERROR: duplicate key union:0 in match
+ match k { "z" => stdo.line("z"); else => stdo.line("other") } // ERROR: expected "a" | "b", got text
  s: Shape = Circle { radius: 2 }
- match s { Rect => stdo.line(s.radius); else => stdo.line("other") } // ERROR: no tiene el campo radius
+ match s { Rect => stdo.line(s.radius); else => stdo.line("other") } // ERROR: Rect has no field radius
 }

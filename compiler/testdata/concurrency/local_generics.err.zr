@@ -6,11 +6,11 @@ Local.read(): i32 => n
 interface Runner { *run(): Async<i32> }
 struct Caja<T> { item: T }
 *Caja<T>.run(): Async<i32> {
-  return thread { x := this.item; return 1 } // ERROR: campo item llega al tipo Local marcado #[sglthrd]
+  return thread { x := this.item; return 1 } // ERROR: cannot move this: field item reaches type Local marked #[sglthrd]
 }
 
 launch<T>(value: *T): Async<T> {
-  return thread { return value } // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
+  return thread { return value } // ERROR: cannot move value: implementation of Readable reaches type Local marked #[sglthrd]
 }
 
 keep<T>(value: *T): T => value
@@ -18,15 +18,15 @@ keep<T>(value: *T): T => value
 main() {
   erased: Runner = Caja<Local> { item: Local { n: 1 } }
   fromMethod := erased.run()
-  fromMethod.wait() // WARNING: se ignora un Result
+  fromMethod.wait() // WARNING: unused Result
 
   value: Readable = Local { n: 2 }
   stored: (*Readable) => Async<Readable> = launch
   fromStored := stored(value)
-  fromStored.wait() // WARNING: se ignora un Result
+  fromStored.wait() // WARNING: unused Result
 
   original: Readable = Local { n: 3 }
   copied := keep(keep(original))
-  fromNested := thread copied.read() // ERROR: implementación de Readable llega al tipo Local marcado #[sglthrd]
-  fromNested.wait() // WARNING: se ignora un Result
+  fromNested := thread copied.read() // ERROR: cannot move copied: implementation of Readable reaches type Local marked #[sglthrd]
+  fromNested.wait() // WARNING: unused Result
 }

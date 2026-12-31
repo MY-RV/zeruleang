@@ -1,7 +1,7 @@
 import { Ref, Lock } from "zr:sync"
 
 perder(r: Ref<i32>) {
-  a, err := Lock:keys(r.write).lock() // WARNING: puede quedar tomado
+  a, err := Lock:keys(r.write).lock() // WARNING: permit a may leave the lock held
   if err != nil { return }
   if r.write.v == 0 { a.release() }
 }

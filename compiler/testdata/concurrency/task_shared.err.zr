@@ -11,28 +11,28 @@ tomar(xs: *i32[]) {}
 main() {
   t := async { return [1] }
   s := iref t
-  t.wait() // ERROR: t ya no tiene valor // WARNING: se ignora un Result
-  clone s.v // ERROR: una tarea no se clona
-  lock s.write {} // ERROR: IRef no tiene el campo write
-  s.v = s.v // ERROR: el campo es fijo
+  t.wait() // ERROR: t no longer has a value: it moved to IRef:new (line 13). Use iref t to share the task // WARNING: unused Result
+  clone s.v // ERROR: a task cannot be cloned; write iref t to share it
+  lock s.write {} // ERROR: IRef has no field write
+  s.v = s.v // ERROR: field is fixed (!) and cannot be reassigned
   x, err := s.v.wait()
   if err != nil { raise err }
-  tomar(x.v) // ERROR: no se puede mover el valor prestado de IRef.v
-  x.v.push(2) // ERROR: es una vista; usa &T[] o *T[] (préstamo de lectura)
+  tomar(x.v) // ERROR: cannot move the borrowed value from IRef.v
+  x.v.push(2) // ERROR: this is a view; use &T[] or *T[] (read borrow)
 
   a := async { return 1 }
-  r := ref a // ERROR: usa iref t para compartirla
-  b := Ref:new(a) // ERROR: usa iref t para compartirla
-  a.wait() // WARNING: se ignora un Result
+  r := ref a // ERROR: use iref t to share it
+  b := Ref:new(a) // ERROR: use iref t to share it
+  a.wait() // WARNING: unused Result
   generica := async { return 4 } rescue { return 5 }
-  caja := envolver(generica) // ERROR: usa iref t para compartirla
+  caja := envolver(generica) // ERROR: use iref t to share it
 
   ordinaria := async { return [3] }
-  prestada(ordinaria).wait() // WARNING: se ignora un Result
-  tarde := iref ordinaria // ERROR: el resultado de la tarea ya se entregó
+  prestada(ordinaria).wait() // WARNING: unused Result
+  tarde := iref ordinaria // ERROR: task result has already been moved out
 
   local := fiber fallar()
   compartida := iref local
-  fuera := thread compartida.v.wait() // ERROR: tipo Local marcado #[sglthrd]
-  fuera.wait() // WARNING: se ignora un Result
+  fuera := thread compartida.v.wait() // ERROR: cannot move compartida: field read → field v → Result error → implementation of Error reaches type Local marked #[sglthrd]
+  fuera.wait() // WARNING: unused Result
 }

@@ -11,9 +11,9 @@ fn vista_y_prestamo_exclusivo() {
     let key = &text[..4];
     assert_eq!(m.get(key), Some(&vec![1, 2]));
     assert!(m.contains(key));
-    assert_eq!(m.try_set(key.to_owned(), vec![]), Err("la clave ya está"));
+    assert_eq!(m.try_set(key.to_owned(), vec![]), Err("key already present"));
     assert_eq!(m.remove(key), Ok(vec![1, 2]));
-    assert_eq!(m.remove(key), Err("la clave no está"));
+    assert_eq!(m.remove(key), Err("key not found"));
     assert_eq!(m.get(key), None);
 }
 
@@ -50,12 +50,12 @@ fn conjunto_sin_duplicados() {
     s.add(String::from("b"));
     s.try_add(String::from("a")).unwrap();
     s.add(String::from("b"));
-    assert_eq!(s.try_add(String::from("a")), Err("ya está"));
+    assert_eq!(s.try_add(String::from("a")), Err("already present"));
     assert_eq!(s.len(), 2);
     assert_eq!(s.iter().map(String::as_str).collect::<Vec<_>>(), ["b", "a"]);
     let copy = s.clone();
     s.remove("b").unwrap();
-    assert_eq!(s.remove("b"), Err("no está"));
+    assert_eq!(s.remove("b"), Err("not found"));
     assert!(s.contains("a"));
     s.add(String::from("b"));
     assert!(copy == s);

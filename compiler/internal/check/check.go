@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 type varInfo struct {
@@ -153,32 +153,32 @@ func (c *checker) declare(name string, pos syntax.Pos, t ir.Type, fixed bool) *i
 	_, primitive := ir.Lookup(name)
 	switch old := c.lookup(name); {
 	case c.imports[name] != nil:
-		c.errf(pos, "%s ya existe: es un import; renómbralo con as", name)
+		c.errf(pos, "%s already exists as an import; rename it with as", name)
 	case old != nil && old.v.Global != nil:
-		c.errf(pos, "%s ya existe: es una variable del módulo; usa otro nombre", name)
+		c.errf(pos, "%s already exists as a module variable; use another name", name)
 	case old != nil && c.scope.vars[name] == old && old.fixed && strings.HasPrefix(name, "_"):
-		c.errf(pos, "%s es fija (!); usa otro nombre", name)
+		c.errf(pos, "%s is fixed (!); use another name", name)
 	case old != nil && strings.HasPrefix(name, "_") && c.scope.vars[name] != old:
-		c.errf(pos, "%s ya existe en un bloque exterior (línea %d); usa otro nombre", name, old.pos.Line)
+		c.errf(pos, "%s already exists in an outer block (line %d); use another name", name, old.pos.Line)
 	case old != nil && !strings.HasPrefix(name, "_"):
-		c.errf(pos, "%s ya existe (línea %d); zerulean no permite redeclarar ni tapar nombres: usa otro, o _%s si es re-inicializable", name, old.pos.Line, name)
+		c.errf(pos, "%s already exists (line %d); Zerulean forbids redeclaration and shadowing; use another name or _%s if it can be reinitialized", name, old.pos.Line, name)
 	case c.constants[name] != nil:
-		c.errf(pos, "%s ya existe: es una constante; usa otro nombre", name)
+		c.errf(pos, "%s already exists as a constant; use another name", name)
 	case c.funcs[name] != nil:
-		c.errf(pos, "%s ya existe: es una función (línea %d)", name, c.fpos[name].Line)
+		c.errf(pos, "%s already exists as a function (line %d)", name, c.fpos[name].Line)
 	case c.interfaces[name] != nil:
-		c.errf(pos, "%s ya existe: es una interface", name)
+		c.errf(pos, "%s already exists as an interface", name)
 	case c.aliases[name] != nil:
-		c.errf(pos, "%s ya existe: es una forma de space", name)
+		c.errf(pos, "%s already exists as an argument group shape", name)
 	case c.enums[name] != nil:
-		c.errf(pos, "%s ya existe: es un enum", name)
+		c.errf(pos, "%s already exists as an enum", name)
 	case c.structs[name] != nil:
-		c.errf(pos, "%s ya existe: es un struct", name)
+		c.errf(pos, "%s already exists as a struct", name)
 	case name == "this" && c.fn != nil && c.fn.Loose && old == nil:
 	case name == "this":
-		c.errf(pos, "this está reservado para el receptor de un método")
+		c.errf(pos, "this is reserved for the method receiver")
 	case prelude[name] || primitive:
-		c.errf(pos, "%s es del preludio; usa otro nombre", name)
+		c.errf(pos, "%s is in the prelude; use another name", name)
 	}
 	info := &varInfo{v: v, pos: pos, fixed: fixed, depth: len(c.loops)}
 	c.scope.vars[name] = info
@@ -197,7 +197,7 @@ func (c *checker) push() { c.scope = &scope{parent: c.scope, vars: map[string]*v
 func (c *checker) warnUnusedErrors() {
 	for _, vi := range c.scope.errors {
 		if !vi.used {
-			c.warnf(vi.pos, "%s no se usa; usa _ para descartar el valor", vi.v.Name)
+			c.warnf(vi.pos, "%s is unused; use _ to discard the value", vi.v.Name)
 		}
 	}
 }
@@ -212,7 +212,7 @@ func (c *checker) pop() {
 	}
 	for _, v := range c.scope.vars {
 		if v.rename != "" {
-			c.warnf(v.pos, "%s solo renombra %s; usa %s directamente", v.v.Name, v.rename, v.rename)
+			c.warnf(v.pos, "%s just renames %s; use %s directly", v.v.Name, v.rename, v.rename)
 		}
 		c.st.releaseLocal(v.v)
 	}

@@ -1,3 +1,3 @@
 struct Item { n: i32 }
-Item.[||](other: Item): bool => true // ERROR: no sobrecargable
+Item.[||](other: Item): bool => true // ERROR: protocol [||] cannot be overloaded
 main() {}

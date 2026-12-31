@@ -40,10 +40,10 @@ func cleanLocalBuilds() (int64, error) {
 		return 0, err
 	}
 	if !parent.IsDir() {
-		return 0, fmt.Errorf("la caché %q debe ser un directorio sin enlace", dir)
+		return 0, fmt.Errorf("cache %q must be a directory, not a link", dir)
 	}
 	if !canCleanBuilds {
-		return 0, fmt.Errorf("este sistema no permite bloquear la caché de compilaciones")
+		return 0, fmt.Errorf("this system cannot lock the build cache")
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -70,7 +70,7 @@ func cleanLocalBuilds() (int64, error) {
 		return 0, err
 	}
 	if !info.IsDir() {
-		return 0, fmt.Errorf("la caché %q debe ser un directorio sin enlace", build)
+		return 0, fmt.Errorf("cache %q must be a directory, not a link", build)
 	}
 	var size int64
 	links := map[cacheFileID]uint64{}
@@ -129,7 +129,7 @@ if [ ! -e "$root" ] && [ ! -L "$root" ]; then
     exit
 fi
 if [ ! -d "$root" ] || [ -L "$root" ]; then
-    echo 'zerulean-build debe ser un directorio sin enlace' >&2
+    echo 'zerulean-build must be a directory, not a link' >&2
     exit 1
 fi
 size=$(du -sb -- "$root")
@@ -142,11 +142,11 @@ printf '%s\n' "${size%%[[:space:]]*}"`
 	defer unlock()
 	out, err := exec.Command("limactl", "shell", r.VM, "--", "sh", "-ec", script).Output()
 	if err != nil {
-		return 0, fmt.Errorf("no pude limpiar las compilaciones en Lima: %s", commandError(err))
+		return 0, fmt.Errorf("could not clean the builds in Lima: %s", commandError(err))
 	}
 	size, err := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
 	if err != nil {
-		return 0, fmt.Errorf("no pude leer cuánto se liberó en Lima: %w", err)
+		return 0, fmt.Errorf("could not read how much was freed in Lima: %w", err)
 	}
 	return size, nil
 }

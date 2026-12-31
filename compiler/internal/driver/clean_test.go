@@ -20,12 +20,12 @@ func TestLocalCleanBuilds(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc := filepath.Join(filepath.Dir(root), "rustdoc", "api")
-	writeCleanFixture(t, doc, "documentación")
+	writeCleanFixture(t, doc, "documentation")
 	if size, err := CleanBuilds(); err != nil || size != 0 {
-		t.Fatalf("caché nueva: %d, %v", size, err)
+		t.Fatalf("new cache: %d, %v", size, err)
 	}
 	if _, err := os.Lstat(root + ".lock"); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("se creó un candado sin compilaciones: %v", err)
+		t.Fatalf("created a lock without builds: %v", err)
 	}
 	for file, data := range map[string]string{
 		filepath.Join(root, "main", "binario"): "bin",
@@ -40,14 +40,14 @@ func TestLocalCleanBuilds(t *testing.T) {
 		t.Fatal(err)
 	}
 	if size, err := CleanBuilds(); err != nil || size != 9 {
-		t.Fatalf("tamaño liberado: %d, %v", size, err)
+		t.Fatalf("freed size: %d, %v", size, err)
 	}
 	assertBuildCacheRemoved(t, root)
-	if data, err := os.ReadFile(doc); err != nil || string(data) != "documentación" {
-		t.Fatalf("la API debe conservarse: %q, %v", data, err)
+	if data, err := os.ReadFile(doc); err != nil || string(data) != "documentation" {
+		t.Fatalf("the API must be kept: %q, %v", data, err)
 	}
 	if size, err := CleanBuilds(); err != nil || size != 0 {
-		t.Fatalf("segunda limpieza: %d, %v", size, err)
+		t.Fatalf("second cleanup: %d, %v", size, err)
 	}
 }
 
@@ -65,13 +65,13 @@ func TestLocalCleanRejectsLinkedRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(other, root); err != nil {
-		t.Skipf("no se pudo preparar el enlace: %v", err)
+		t.Skipf("could not set up the link: %v", err)
 	}
-	if _, err := CleanBuilds(); err == nil || !strings.Contains(err.Error(), "sin enlace") {
-		t.Fatalf("se esperaba un diagnóstico para el enlace: %v", err)
+	if _, err := CleanBuilds(); err == nil || !strings.Contains(err.Error(), "not a link") {
+		t.Fatalf("expected a diagnostic for the link: %v", err)
 	}
 	if _, err := os.Stat(file); err != nil {
-		t.Fatalf("se borró la carpeta enlazada: %v", err)
+		t.Fatalf("the linked folder was deleted: %v", err)
 	}
 }
 
@@ -79,7 +79,7 @@ func TestLocalCleanWaitsForBuild(t *testing.T) {
 	t.Setenv("LOCALAPPDATA", localTestEnv(t))
 	t.Setenv("ZERULEAN_RUNNER", "local")
 	if !canCleanBuilds {
-		t.Skip("el sistema no ofrece candados")
+		t.Skip("this system has no file locks")
 	}
 	root, err := localBuildRoot()
 	if err != nil {
@@ -97,7 +97,7 @@ func TestLocalCleanWaitsForBuild(t *testing.T) {
 
 func TestRunnerCleanLima(t *testing.T) {
 	if runtime.GOOS == "windows" || !canCleanBuilds {
-		t.Skip("la VM falsa usa el shell de Unix")
+		t.Skip("the fake VM uses the Unix shell")
 	}
 	tools := localTestEnv(t)
 	t.Setenv("PATH", tools+string(os.PathListSeparator)+"/bin:/usr/bin")
@@ -122,13 +122,13 @@ printf '17\t%s\n' "$3"
 	build := filepath.Join(home, "zerulean-build")
 	writeCleanFixture(t, filepath.Join(build, "main", "binario"), "binario")
 	doc := filepath.Join(home, ".cache", "zerulean", "rustdoc", "core.json")
-	writeCleanFixture(t, doc, "documentación")
+	writeCleanFixture(t, doc, "documentation")
 	assertCleanWaits(t, &Runner{Kind: "lima", VM: "prueba"}, "", build, 17)
 	if _, err := os.Stat(doc); err != nil {
-		t.Fatalf("se borró la documentación de Lima: %v", err)
+		t.Fatalf("the Lima documentation was deleted: %v", err)
 	}
 	if size, err := CleanBuilds(); err != nil || size != 0 {
-		t.Fatalf("segunda limpieza de Lima: %d, %v", size, err)
+		t.Fatalf("second Lima cleanup: %d, %v", size, err)
 	}
 }
 
@@ -151,20 +151,20 @@ func assertCleanWaits(t *testing.T, runner *Runner, entry, build string, want in
 	}()
 	select {
 	case result := <-done:
-		t.Fatalf("clean acabó antes de la compilación: %+v", result)
+		t.Fatalf("clean finished before the build: %+v", result)
 	case <-time.After(100 * time.Millisecond):
 	}
 	if _, err := os.Stat(build); err != nil {
-		t.Fatalf("clean borró una compilación activa: %v", err)
+		t.Fatalf("clean deleted an active build: %v", err)
 	}
 	release()
 	select {
 	case result := <-done:
 		if result.err != nil || result.bytes != want {
-			t.Fatalf("limpieza tras soltar el candado: %+v, esperaba %d bytes", result, want)
+			t.Fatalf("cleanup after releasing the lock: %+v, expected %d bytes", result, want)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("clean siguió esperando con el candado libre")
+		t.Fatal("clean kept waiting with the lock free")
 	}
 	assertBuildCacheRemoved(t, build)
 }
@@ -182,6 +182,6 @@ func writeCleanFixture(t *testing.T, path, data string) {
 func assertBuildCacheRemoved(t *testing.T, root string) {
 	t.Helper()
 	if _, err := os.Lstat(root); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatalf("la caché sigue en %s: %v", root, err)
+		t.Fatalf("cache is still at %s: %v", root, err)
 	}
 }

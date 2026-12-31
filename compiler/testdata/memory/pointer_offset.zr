@@ -8,5 +8,5 @@ main() {
     ultimo@ = primero@ + 5
     stdo.line("{primero@} {p@} {ultimo@}")
   }
-  unsafe({ level: "unstructured" }) { _mismo := p.add(0) } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "unstructured"
+  unsafe({ level: "unstructured" }) { _mismo := p.add(0) } // WARNING: unnecessary unsafe block; it uses no operations of level "unstructured"
 }

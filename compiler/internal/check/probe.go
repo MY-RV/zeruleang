@@ -3,7 +3,7 @@ package check
 import (
 	"maps"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // Se comparten el ámbito, la identidad de tipos y métodos y las tablas de

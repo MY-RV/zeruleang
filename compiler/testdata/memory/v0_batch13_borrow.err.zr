@@ -7,15 +7,15 @@ main() {
   a := "corto"
   b := "más largo"
   vista := masLargo(a, b)
-  b.push("!") // ERROR: b tiene una vista prestada activa
-  a.push("!") // ERROR: a tiene una vista prestada activa
+  b.push("!") // ERROR: b has an active borrowed view
+  a.push("!") // ERROR: a has an active borrowed view
   stdo.line(vista)
 }
 
 struct Holder { f: () => i32 }
 identidad(h: Holder): Holder => h
 temporal() {
-  vista := identidad(Holder { f: () => 1 }) // ERROR: el resultado prestado no puede clonarse
+  vista := identidad(Holder { f: () => 1 }) // ERROR: borrowed result cannot be cloned
   stdo.line(vista.f())
 }
 
@@ -23,6 +23,6 @@ aplicar(f: (s: text) => text, s: text): text => f(s)
 prueba() {
   nombre := "ana"
   vista := aplicar((s) => s, nombre)
-  nombre.push("!") // ERROR: nombre tiene una vista prestada activa
+  nombre.push("!") // ERROR: nombre has an active borrowed view
   stdo.line(vista)
 }

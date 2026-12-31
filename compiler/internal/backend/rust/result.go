@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 // Errors use the normal interface dispatch and a single boxed representation.
@@ -44,10 +44,10 @@ func (e *emitter) basicError(message string) string {
 
 func (e *emitter) popValue(option, method, empty string) string {
 	if strings.HasPrefix(method, "try") {
-		return option + ".ok_or_else(|| " + e.basicError(e.stringType+"::from("+quote(empty+": comprueba len()")+")") + ")"
+		return option + ".ok_or_else(|| " + e.basicError(e.stringType+"::from("+quote(empty+": check len()")+")") + ")"
 	}
 	tryMethod := "try" + strings.ToUpper(method[:1]) + method[1:]
-	return option + ".expect(" + quote(empty+": usa "+tryMethod+"()") + ")"
+	return option + ".expect(" + quote(empty+": use "+tryMethod+"()") + ")"
 }
 
 func (e *emitter) resultValue(x *ir.ResultValue, c ctx) string {

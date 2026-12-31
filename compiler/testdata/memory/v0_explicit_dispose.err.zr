@@ -3,28 +3,28 @@ File.[dispose]() { stdo.line(name) }
 main() {
   f := File { name: "first" }
   f.dispose()
-  stdo.line(f.name) // ERROR: f ya no tiene valor
+  stdo.line(f.name) // ERROR: f no longer has a value: it moved to dispose() (line 5). Use clone f if you need a copy
   g := File { name: "second" }
   if g.name == "second" {
     defer g.dispose()
     stdo.line(g.name)
   }
-  stdo.line(g.name) // ERROR: g ya no tiene valor
+  stdo.line(g.name) // ERROR: g no longer has a value: it moved to dispose() (line 9). Use clone g if you need a copy
   h := File { name: "third" }
   defer h.dispose()
-  h.dispose() // ERROR: h tiene un defer pendiente
+  h.dispose() // ERROR: h has a pending defer
 }
 
 overlap(file: *File) {
   defer file.dispose()
   defer {
     stdo.line("late")
-    file.dispose() // ERROR: file tiene un defer pendiente
+    file.dispose() // ERROR: file has a pending defer
   }
 }
 reverse(file: *File) {
   defer { stdo.line(file.name); stdo.line("older") }
-  defer file.dispose() // ERROR: file tiene un defer pendiente
+  defer file.dispose() // ERROR: file has a pending defer
 }
 conditional(file: *File, stop: bool) {
   if file.name == "resource" {
@@ -34,11 +34,11 @@ conditional(file: *File, stop: bool) {
     }
     stdo.line(file.name)
   }
-  stdo.line(file.name) // ERROR: file ya no tiene valor
+  stdo.line(file.name) // ERROR: file no longer has a value: it moved to dispose() (line 33). Use clone file if you need a copy
 }
 
 loop(file: *File) {
   for i in 0..2 {
-    defer# file.dispose() // ERROR: file quedaría dos veces en defer
+    defer# file.dispose() // ERROR: file would be registered twice in defer
   }
 }

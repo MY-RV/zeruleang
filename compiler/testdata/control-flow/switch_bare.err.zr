@@ -3,10 +3,10 @@ enum Priority { Low, High }
 main() {
   p := Priority.Low
   match p {
-    Medium => stdo.line("x")   // ERROR: Medium no es un caso de Priority
+    Medium => stdo.line("x")   // ERROR: Medium is not a case of Priority
     else => stdo.line("y")
   }
-  match p {                   // ERROR: match no cubre Priority.High
+  match p {                   // ERROR: match does not cover Priority.High
     Low => stdo.line("bajo")
   }
 }

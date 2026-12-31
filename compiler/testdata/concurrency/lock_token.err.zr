@@ -1,9 +1,9 @@
 import { LockToken } from "zr:sync"
 
 usar(t: @LockToken) {}
-guardar(t: @LockToken): {token: @LockToken} => ({ token: t }) // ERROR: no se puede devolver el token
+guardar(t: @LockToken): {token: @LockToken} => ({ token: t }) // ERROR: cannot return the lock token
 devolver(t: @LockToken): @LockToken {
-  return t // ERROR: no se puede devolver el token
+  return t // ERROR: cannot return the lock token
 }
 
 main() {
@@ -11,17 +11,17 @@ main() {
   guardado := ({ token: nil })
   fuera: @LockToken? = nil
   _ := lock r.read as {token} {
-    copia := token // WARNING: copia solo renombra token
-    guardado.token = copia // ERROR: el token no se puede guardar fuera
-    fuera = token // ERROR: el token no se puede guardar fuera
-    _ := lock(r.write, { token }) {} // ERROR: no puede subir un permiso de lectura a escritura
-    tarea := async usar(token) rescue(e) {} // ERROR: el token de lock no se puede capturar
+    copia := token // WARNING: copia just renames token
+    guardado.token = copia // ERROR: token cannot be stored outside the lock that provided it
+    fuera = token // ERROR: token cannot be stored outside the lock that provided it
+    _ := lock(r.write, { token }) {} // ERROR: token cannot upgrade a read permit to a write permit
+    tarea := async usar(token) rescue(e) {} // ERROR: cannot capture the lock token in the task
     _ := tarea
-    _ := [token] // ERROR: el token de lock no se puede guardar en el array
-    _ := @token // ERROR: no se puede tomar la dirección de un token
+    _ := [token] // ERROR: lock token cannot be stored in the array
+    _ := @token // ERROR: cannot take the address of a lock token
   }
-  usar(token) // ERROR: token no existe
+  usar(token) // ERROR: token does not exist
   _ := lock r.write as {token} {
-    return token // ERROR: no se puede devolver el token
+    return token // ERROR: cannot return the lock token
   }
 }

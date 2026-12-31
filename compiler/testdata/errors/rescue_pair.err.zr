@@ -6,11 +6,11 @@ verified(): Report?, Error? { return Report { code: 7 }, nil }
 main() {
   report, err := { return uncertain() } rescue(e) { return nil, e }
   if err != nil { return }
-  stdo.line(report.code) // ERROR: puede estar vacío
+  stdo.line(report.code) // ERROR: report may be empty
 
   possible, failure := {
     return verified()
   } rescue(e) { stdo.line(e) }
   if failure != nil { return }
-  stdo.line(possible.code) // ERROR: puede estar vacío
+  stdo.line(possible.code) // ERROR: possible may be empty
 }

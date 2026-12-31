@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Iterator, Iterable y las comparaciones tienen adaptadores síncronos en
@@ -76,12 +76,12 @@ func (u *protocolUses) check(refs *variadicReferences, blocking map[*ir.Func]boo
 	for site := range u.synchronous {
 		if site.contract == "Clone" {
 			if ir.FuncWaits(site.method) {
-				refs.owners[site.module].errf(site.pos, "%s.[clone] puede esperar; clona el valor directamente antes de usarlo en otro tipo o en un genérico", site.method.Owner)
+				refs.owners[site.module].errf(site.pos, "%s.[clone] can wait; clone the value directly before using it in another type or in a generic", site.method.Owner)
 			}
 			continue
 		}
 		if blocking[site.method] || ir.LazyCursorElem(site.method.Ret) != nil {
-			refs.owners[site.module].errf(site.pos, "%s exige un método síncrono en esta firma y %s puede esperar; usa el tipo concreto o una función genérica libre", site.contract, site.method.Name)
+			refs.owners[site.module].errf(site.pos, "%s requires a synchronous method in this signature and %s can wait; use the concrete type or a free generic function", site.contract, site.method.Name)
 		}
 	}
 }

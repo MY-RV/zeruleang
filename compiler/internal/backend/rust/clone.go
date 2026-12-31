@@ -1,6 +1,6 @@
 package rust
 
-import "github.com/my-rv/zeruleang/internal/ir"
+import "github.com/my-rv/zeruleang/compiler/internal/ir"
 
 func (e *emitter) cloneExpr(x *ir.Clone, c ctx) string {
 	if call, ok := x.X.(*ir.OptionalCall); ok && call.Borrowed && !call.ReadView {

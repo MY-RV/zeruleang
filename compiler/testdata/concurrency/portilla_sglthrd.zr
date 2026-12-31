@@ -9,8 +9,8 @@ main() {
   guardada := Guarda { portilla: clone r.read }
   t := fiber {
     s := fiber {}
-    s.wait() // WARNING: se ignora un Result
-    lock(guardada.portilla:{v}) { stdo.line(v.n) } // WARNING: se ignora un Result
+    s.wait() // WARNING: unused Result
+    lock(guardada.portilla:{v}) { stdo.line(v.n) } // WARNING: unused Result
   }
-  t.wait() // WARNING: se ignora un Result
+  t.wait() // WARNING: unused Result
 }

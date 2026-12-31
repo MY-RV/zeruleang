@@ -3,7 +3,7 @@ package rust
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 	"strings"
 )
 
@@ -82,7 +82,7 @@ func (s *valueShape) toRust(value string) string {
 func sigShape(name string) *valueShape { return &valueShape{typ: simple(name)} }
 func (s *signature) shape(raw json.RawMessage, input bool, depth int) (*valueShape, error) {
 	if depth > 24 {
-		return nil, fmt.Errorf("tipo Rust recursivo no soportado")
+		return nil, fmt.Errorf("recursive Rust type is unsupported")
 	}
 	if !input && string(raw) == "null" {
 		return sigShape("void"), nil
@@ -99,7 +99,7 @@ func (s *signature) shape(raw json.RawMessage, input bool, depth int) (*valueSha
 		target := asType(t.Borrow.Type)
 		if !t.Borrow.Mutable && target.Primitive == "str" {
 			if input && t.Borrow.Lifetime != nil && *t.Borrow.Lifetime == "'static" {
-				return nil, fmt.Errorf("el parámetro necesita un préstamo estático")
+				return nil, fmt.Errorf("parameter requires a static borrow")
 			}
 			return &valueShape{typ: simple("text"), kind: borrowedText}, nil
 		}
@@ -116,7 +116,7 @@ func (s *signature) shape(raw json.RawMessage, input bool, depth int) (*valueSha
 				return elem, nil
 			}
 		}
-		return nil, fmt.Errorf("este préstamo Rust no puede cruzar el puente")
+		return nil, fmt.Errorf("this Rust borrow cannot cross the bridge")
 	}
 	if t.Generic != "" {
 		if t.Generic == "Self" && s.owner != nil {
@@ -152,19 +152,19 @@ func (s *signature) shape(raw json.RawMessage, input bool, depth int) (*valueSha
 				arity = 2
 			}
 			if len(args) != arity {
-				return nil, fmt.Errorf("argumentos no soportados en %s", path)
+				return nil, fmt.Errorf("unsupported arguments in %s", path)
 			}
 			elem, err := s.shape(args[0], input, depth+1)
 			if err != nil {
 				return nil, err
 			}
 			if input && elem.generic != "" {
-				return nil, fmt.Errorf("parámetro genérico anidado no soportado")
+				return nil, fmt.Errorf("nested generic parameter is unsupported")
 			}
 			v := &valueShape{elem: elem}
 			if path == "core::option::Option" {
 				if elem.typ.Optional {
-					return nil, fmt.Errorf("Option<Option<T>> no tiene representación en zerulean")
+					return nil, fmt.Errorf("Option<Option<T>> cannot be represented in Zerulean")
 				}
 				typ := *elem.typ
 				typ.Optional = true
@@ -188,7 +188,7 @@ func (s *signature) shape(raw json.RawMessage, input bool, depth int) (*valueSha
 					}
 				}
 				if input && elem.containsBorrowedText() {
-					return nil, fmt.Errorf("préstamo de texto dentro de un Result de entrada no soportado")
+					return nil, fmt.Errorf("text borrow inside an input Result is unsupported")
 				}
 			}
 			if input {
@@ -203,12 +203,12 @@ func (s *signature) shape(raw json.RawMessage, input bool, depth int) (*valueSha
 		}
 		if path != "" && nominalKind(s.lib.doc.Paths[id(p.ID)].Kind) {
 			if containsBorrow(raw) {
-				return nil, fmt.Errorf("el tipo opaco contiene un préstamo")
+				return nil, fmt.Errorf("opaque type contains a borrow")
 			}
 			return opaque(path, input), nil
 		}
 	}
-	return nil, fmt.Errorf("tipo Rust no soportado por el adaptador")
+	return nil, fmt.Errorf("adapter does not support this Rust type")
 }
 func nominalKind(kind string) bool { return kind == "struct" || kind == "enum" || kind == "union" }
 func opaque(path string, input bool) *valueShape {

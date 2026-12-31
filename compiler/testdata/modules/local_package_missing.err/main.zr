@@ -1,2 +1,2 @@
-import { missing } from "absent" // ERROR: no se pudo importar
+import { missing } from "absent" // ERROR: could not import "absent"
 main() {}

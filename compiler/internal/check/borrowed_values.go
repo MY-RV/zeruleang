@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // El aviso se decide al cerrar el ámbito, cuando ya vimos las escrituras
@@ -43,14 +43,14 @@ func (c *checker) rejectBorrowedMove(x ir.Expr, to transferPurpose, pos syntax.P
 		return false
 	}
 	if loop := c.varIterations[v]; loop != nil && v.Borrowed && loop.out.Iter != nil && ir.CollectionElement(loop.out.Iter.Type()) != nil {
-		c.needClone(x, pos, "el elemento sigue en la colección; usa clone")
+		c.needClone(x, pos, "element is still in the collection; use clone")
 		return true
 	}
 	if indexed(x) || v != nil && v.Borrowed && c.varIterations[v] != nil {
 		if v != nil && path == "" {
-			c.errf(pos, "el elemento sigue en el arreglo; usa clone %s o quítalo del arreglo", v.Name)
+			c.errf(pos, "element is still in the array; use clone %s or remove it from the array", v.Name)
 		} else {
-			c.needClone(x, pos, "el elemento sigue en el arreglo; usa clone o quítalo del arreglo")
+			c.needClone(x, pos, "element is still in the array; use clone or remove it from the array")
 		}
 		return true
 	}
@@ -62,7 +62,7 @@ func (c *checker) rejectBorrowedMove(x ir.Expr, to transferPurpose, pos syntax.P
 			borrowed = view != nil
 		}
 		if borrowed {
-			c.needClone(x, pos, "no se puede mover "+x.Type().String()+" desde un préstamo; usa clone")
+			c.needClone(x, pos, "cannot move "+x.Type().String()+" out of a borrow; use clone")
 			return true
 		}
 	}

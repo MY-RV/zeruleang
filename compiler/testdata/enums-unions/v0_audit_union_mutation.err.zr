@@ -5,11 +5,11 @@ cambia(c: &Caja) { c.valor = "otro" }
 main() {
  c := Caja { valor: A { dato: 3 } }
  match c.valor {
-   A => { c.valor = "otro"; stdo.line(c.valor.dato) } // ERROR: no tiene campos
+   A => { c.valor = "otro"; stdo.line(c.valor.dato) } // ERROR: A | text has no fields
    else => {}
  }
  match c.valor {
-   A => { cambia(c); stdo.line(c.valor.dato) } // ERROR: no tiene campos
+   A => { cambia(c); stdo.line(c.valor.dato) } // ERROR: A | text has no fields
    else => {}
  }
 }

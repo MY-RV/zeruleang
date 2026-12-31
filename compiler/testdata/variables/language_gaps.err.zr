@@ -1,44 +1,44 @@
-BAD! := make() // ERROR: una constante necesita una expresión constante
-prv SECRET! := 1 // ERROR: prv solo se usa en campos o métodos
+BAD! := make() // ERROR: constant needs a constant expression
+prv SECRET! := 1 // ERROR: prv is only for fields or methods
 make(): i32 { return 1 }
 struct Label { text: text }
 Label.other(): bool { return true }
 other(): bool { return false }
-Label.ambiguous() { other() } // ERROR: ambiguo: other
+Label.ambiguous() { other() } // ERROR: ambiguous: other also names a method
 Label.localMethod(): bool { return true }
 Label.local() {
   localMethod := () => true
-  localMethod() // ERROR: ambiguo: localMethod
+  localMethod() // ERROR: ambiguous: localMethod also names a method
 }
 Label.paramMethod(): bool { return true }
 Label.param(paramMethod: () => bool) {
-  paramMethod() // ERROR: ambiguo: paramMethod
+  paramMethod() // ERROR: ambiguous: paramMethod also names a method
 }
 badView(): text {
   s := clone "hello"
-  return s.trim() // ERROR: Escribe clone s.trim()
+  return s.trim() // ERROR: owner is dropped on return. Write clone s.trim()
 }
 main() {
-  SECRET := 2 // ERROR: SECRET ya existe: es una constante
+  SECRET := 2 // ERROR: SECRET already exists as a constant
   xs := [1, 2]
   tail := xs[1..]
-  tail.push(3) // ERROR: tail es una vista de lectura
-  tail[0] = 3 // ERROR: tail es una vista de lectura
+  tail.push(3) // ERROR: this is a view; use &T[] or *T[] (tail is a borrowed read view)
+  tail[0] = 3 // ERROR: this is a view; use &T[] or *T[] (tail is a borrowed read view)
   s := clone "hello"
   v := s[1..]
-  s = clone "other" // ERROR: s tiene una vista prestada activa
+  s = clone "other" // ERROR: s has an active borrowed view
   stdo.line(v)
-  temp := makeText().trim() // ERROR: la vista necesita un dueño con nombre
-  stdo.line(s.trim(1)) // ERROR: trim() pide 0 argumento(s)
-  stdo.line(s.startsWith(1)) // ERROR: esperaba text
-  stdo.line(s[true..]) // ERROR: el índice debe ser entero
-  stdo.line(s[-1..]) // ERROR: un índice no puede ser negativo
+  temp := makeText().trim() // ERROR: view needs a named owner
+  stdo.line(s.trim(1)) // ERROR: trim() takes 0 argument(s), got 1
+  stdo.line(s.startsWith(1)) // ERROR: expected text, got i32
+  stdo.line(s[true..]) // ERROR: index must be an integer, got bool
+  stdo.line(s[-1..]) // ERROR: index cannot be negative (-1)
 }
 
-SELF! := SELF // ERROR: la constante SELF depende de sí misma
-FIRST! := SECOND // ERROR: la constante FIRST depende de sí misma
+SELF! := SELF // ERROR: constant SELF depends on itself
+FIRST! := SECOND // ERROR: constant FIRST depends on itself
 SECOND! := FIRST
-DIV! := 1 / 0 // ERROR: expresión constante inválida
-OVERFLOW! := 2147483647 + 1 // ERROR: no cabe
-NEGATIVE! := -(-2147483648) // ERROR: no cabe
+DIV! := 1 / 0 // ERROR: invalid constant expression
+OVERFLOW! := 2147483647 + 1 // ERROR: 2147483648 does not fit in i32 (range -2147483648 to 2147483647)
+NEGATIVE! := -(-2147483648) // ERROR: 2147483648 does not fit in i32 (range -2147483648 to 2147483647)
 makeText(): text { return "hello" }

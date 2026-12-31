@@ -2,5 +2,5 @@ main() {
   name := "zerulean"
   stdo.line(`
   hola
-{name}`) // WARNING: la línea tiene menos sangría que la apertura
+{name}`) // WARNING: line is indented less than the opening
 }

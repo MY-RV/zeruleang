@@ -4,14 +4,14 @@ interface Duplicate { duplicate(): Tag }
 struct Tag: Named, Ready, Duplicate { text: text }
 Tag.name(): text => clone this.text
 Tag.ready(): bool => true
-Tag.duplicate(): Tag { return if true => clone this else => raise "Self" } // WARNING: esta condición siempre se cumple
+Tag.duplicate(): Tag { return if true => clone this else => raise "Self" } // WARNING: condition is always true
 struct Caja<T: Named> { value: T }
 Caja<T>.get(ok: bool): T {
-  defer { stdo.line("get defer") } // WARNING: bloque innecesario: escribe defer f(…)
+  defer { stdo.line("get defer") } // WARNING: unnecessary block; write defer f(…)
   return if ok => this.value else => raise "get"
-} rescue(e) { defer { stdo.line("get rescue defer") }; return this.value } // WARNING: bloque innecesario: escribe defer f(…)
+} rescue(e) { defer { stdo.line("get rescue defer") }; return this.value } // WARNING: unnecessary block; write defer f(…)
 pick<T>(x: T, ok: bool): T {
-  defer { stdo.line("pick defer") } // WARNING: bloque innecesario: escribe defer f(…)
+  defer { stdo.line("pick defer") } // WARNING: unnecessary block; write defer f(…)
   return if ok => x else => raise "pick"
 } rescue(e) { return x }
 render<T: Named>(x: T, ok: bool): text { return if ok => x.name() else => raise "constraint" } rescue(e) { return "recuperado" }
@@ -20,18 +20,18 @@ ready(ok: bool): Ready { return if ok => Tag { text: "ready" } else => raise "ex
 fail<T>(): T { raise "never interface" }
 struct Lease<T: Textable> { id: i32; value: T }
 Lease<T>.[dispose]() {
-  defer { stdo.line("dispose defer {this.id}") } // WARNING: bloque innecesario: escribe defer f(…)
+  defer { stdo.line("dispose defer {this.id}") } // WARNING: unnecessary block; write defer f(…)
   stdo.line("dispose {this.id}:{this.value}")
   if this.id == 4 { raise "dispose" }
 } rescue(e) {
-  defer { stdo.line("dispose rescue defer") } // WARNING: bloque innecesario: escribe defer f(…)
+  defer { stdo.line("dispose rescue defer") } // WARNING: unnecessary block; write defer f(…)
   stdo.line("dispose rescue: {e}")
 }
 struct Pair { first: Lease<text>; second: Lease<text> }
-Pair.[dispose]() { defer { stdo.line("pair dispose defer") }; stdo.line("pair dispose") } // WARNING: bloque innecesario: escribe defer f(…)
+Pair.[dispose]() { defer { stdo.line("pair dispose defer") }; stdo.line("pair dispose") } // WARNING: unnecessary block; write defer f(…)
 struct Reader<T> { value: T }
 Reader<T>.[call](ok: bool): T {
-  defer { stdo.line("call defer") } // WARNING: bloque innecesario: escribe defer f(…)
+  defer { stdo.line("call defer") } // WARNING: unnecessary block; write defer f(…)
   return if ok => this.value else => raise "call"
 } rescue(e) { return this.value }
 main() {
@@ -53,8 +53,8 @@ main() {
   {
     first := Lease { id: 1, value: "uno" }
     second := Lease { id: 2, value: "dos" }
-    defer { stdo.line("defer A") } // WARNING: bloque innecesario: escribe defer f(…)
-    defer { stdo.line("defer B") } // WARNING: bloque innecesario: escribe defer f(…)
+    defer { stdo.line("defer A") } // WARNING: unnecessary block; write defer f(…)
+    defer { stdo.line("defer B") } // WARNING: unnecessary block; write defer f(…)
   }
   #delayed {
     { moved := Lease { id: 5, value: "cinco" }; defer#delayed { stdo.line("captura {moved.value}") } }
@@ -62,12 +62,12 @@ main() {
   }
   {
     pair := Pair { first: Lease { id: 6, value: "seis" }, second: Lease { id: 7, value: "siete" } }
-    defer { stdo.line("pair scope defer") } // WARNING: bloque innecesario: escribe defer f(…)
+    defer { stdo.line("pair scope defer") } // WARNING: unnecessary block; write defer f(…)
   }
   { fourth := Lease { id: 4, value: "cuatro" } }
   {
     failed := Lease { id: 3, value: "tres" }
-    defer { stdo.line("defer fallo") } // WARNING: bloque innecesario: escribe defer f(…)
+    defer { stdo.line("defer fallo") } // WARNING: unnecessary block; write defer f(…)
     raise "fallo"
   } rescue(e) { stdo.line(e) }
 }

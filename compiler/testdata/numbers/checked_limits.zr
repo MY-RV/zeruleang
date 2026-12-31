@@ -13,11 +13,11 @@ main() {
   stdo.line("{remainder}: {err5}")
   changed, err6 := checked { x := 127i8; x += 1i8; return x }
   stdo.line("{changed}: {err6}")
-  { a, b := checked { return calledIndex(xs) }; stdo.line("no") } rescue(e) { stdo.line("afuera: {e}") } // WARNING: checked sin cuentas locales
+  { a, b := checked { return calledIndex(xs) }; stdo.line("no") } rescue(e) { stdo.line("afuera: {e}") } // WARNING: checked has no local arithmetic
   wide, err7 := wrapped()
   if err7 == nil { stdo.line(wide + 1) }
   { onlyRaise, err8 := checked { raise "never" } } rescue(e) { stdo.line(e) }
-  value := if true { return 5 } rescue(e) { return 0 } else => raise "no" // WARNING: esta condición siempre se cumple
+  value := if true { return 5 } rescue(e) { return 0 } else => raise "no" // WARNING: condition is always true
   stdo.line(value)
   last := match#pick 1 { 1 => { raise "valor" }; else => 0 } rescue(e) { return#pick 6 }
   stdo.line(last)

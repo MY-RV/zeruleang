@@ -1,35 +1,35 @@
 import { mem, Memory, ArenaMem } from "zr:memory"
 
 soltar(m: Memory, p: @u8) {
-  m.release(p, 1, 1) // ERROR: release() solo se llama dentro de un bloque unsafe
+  m.release(p, 1, 1) // ERROR: release() can only be called inside an unsafe block
 }
 
 generica<M: Memory>(m: M, p: @u8) {
-  m.release(p, 1, 1) // ERROR: release() solo se llama dentro de un bloque unsafe
+  m.release(p, 1, 1) // ERROR: release() can only be called inside an unsafe block
 }
 
 main() {
   p := mem.reserve(8, 8)
   if p != nil {
-    mem.release(p, 8, 8) // ERROR: release() solo se llama dentro de un bloque unsafe
+    mem.release(p, 8, 8) // ERROR: release() can only be called inside an unsafe block
   }
   arena := ArenaMem:new()
-  _a := arena.at<i32>(1) // ERROR: ArenaMem no tiene el método at
-  _b := arena.uninit<i32>() // ERROR: ArenaMem no tiene el método uninit
-  _c := arena.reinterpret<i32>(1u32) // ERROR: ArenaMem no tiene el método reinterpret
-  _d := arena.bytes(@arena) // ERROR: ArenaMem no tiene el método bytes
+  _a := arena.at<i32>(1) // ERROR: ArenaMem has no method at
+  _b := arena.uninit<i32>() // ERROR: ArenaMem has no method uninit
+  _c := arena.reinterpret<i32>(1u32) // ERROR: ArenaMem has no method reinterpret
+  _d := arena.bytes(@arena) // ERROR: ArenaMem has no method bytes
 }
 
 sistema() {
   s := mem
   n := s.create(1)
-  destino! := s // ERROR: s está prestada a n
+  destino! := s // ERROR: s is borrowed by n
 }
 
 cruda(m: Memory) {
-  _a := m.at<i32>(1) // ERROR: Memory no tiene el método at
+  _a := m.at<i32>(1) // ERROR: Memory has no method at
 }
 
 genericaCruda<M: Memory>(m: M) {
-  _b := m.uninit<i32>() // ERROR: M no tiene el método uninit
+  _b := m.uninit<i32>() // ERROR: M has no method uninit
 }

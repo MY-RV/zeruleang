@@ -1,20 +1,20 @@
 interface Named { name(): text }
 explicit interface Retryable { retry(): bool }
 interface Cheaper { cheaperThan(other: Cost): bool }
-struct Missing: Named {} // ERROR: falta el método name
-struct Wrong: Named {} // ERROR: firma incompatible
+struct Missing: Named {} // ERROR: Missing does not satisfy Named: missing method name()
+struct Wrong: Named {} // ERROR: Wrong does not satisfy Named: incompatible signature for name()
 Wrong.name(): i32 => 1
 struct Similar {}
 Similar.retry(): bool => true
-struct BadSelf: Cheaper {} // ERROR: firma incompatible
+struct BadSelf: Cheaper {} // ERROR: BadSelf does not satisfy Cheaper: incompatible signature for cheaperThan()
 BadSelf.cheaperThan(other: i32): bool => true
 struct Cost: Cheaper { n: i32 }
 Cost.cheaperThan(other: Cost): bool => this.n < other.n
 staticSame(x: Cheaper, other: Cost): bool => x.cheaperThan(other)
 main() {
- wrong: Retryable = Similar {} // ERROR: declárala en struct Similar
- notNamed: Named = Similar {} // ERROR: falta el método name
+ wrong: Retryable = Similar {} // ERROR: Similar does not satisfy Retryable: declare it on struct Similar: Retryable
+ notNamed: Named = Similar {} // ERROR: Similar does not satisfy Named: missing method name()
  c: Cheaper = Cost { n: 1 }
- stdo.line(c.cheaperThan(c)) // ERROR: esperaba Cost, llegó Cheaper
- stdo.line(staticSame(c, c)) // ERROR: esperaba Cost, llegó Cheaper
+ stdo.line(c.cheaperThan(c)) // ERROR: expected Cost, got Cheaper
+ stdo.line(staticSame(c, c)) // ERROR: expected Cost, got Cheaper
 }

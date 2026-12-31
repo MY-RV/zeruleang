@@ -41,7 +41,7 @@ func (ps *parser) typeAtom(beforeBody bool) *TypeExpr {
 		return te
 	}
 	if ps.at(REF) {
-		ps.fail(ps.tok().Pos, "el tipo ref T se escribe Ref<T>; importa Ref de zr:sync")
+		ps.fail(ps.tok().Pos, "the type ref T is written Ref<T>; import Ref from zr:sync")
 	}
 	if ps.at(LPAREN) {
 		te.Function = true
@@ -76,7 +76,7 @@ func (ps *parser) typeAtom(beforeBody bool) *TypeExpr {
 			te.Function = false
 			for _, p := range te.Params {
 				if p.Name != "" {
-					ps.fail(p.Pos, "una tupla lleva tipos sin nombres")
+					ps.fail(p.Pos, "tuple takes unnamed types")
 				}
 				te.Elems = append(te.Elems, p.Type)
 			}
@@ -85,7 +85,7 @@ func (ps *parser) typeAtom(beforeBody bool) *TypeExpr {
 				te.Union = te.Elems[0].Union
 				te.Elems = nil
 			} else if len(te.Elems) < 2 {
-				ps.fail(te.Pos, "una tupla necesita al menos dos tipos")
+				ps.fail(te.Pos, "tuple needs at least two types")
 			}
 			te.Params = nil
 		}
@@ -116,7 +116,7 @@ func (ps *parser) typeAtom(beforeBody bool) *TypeExpr {
 		}
 		ps.expect(RBRACE)
 	} else if ps.at(LBRACK) {
-		ps.fail(ps.tok().Pos, "usa T[]: [T] ya no existe")
+		ps.fail(ps.tok().Pos, "use T[]; [T] no longer exists")
 	} else if ps.at(STRING) || ps.at(RUNE) || ps.at(INT) || ps.at(FLOAT) || ps.at(SUB) || ps.at(TRUE) || ps.at(FALSE) {
 		te.Literal = ps.unary()
 	} else if ps.at(VOID) {
@@ -146,7 +146,7 @@ func (ps *parser) typeAtom(beforeBody bool) *TypeExpr {
 				length = &Ident{Pos: t.Pos, Name: t.Text}
 			case RBRACK:
 			default:
-				ps.fail(ps.tok().Pos, "el largo de un array fijo necesita un entero no negativo o un parámetro de largo")
+				ps.fail(ps.tok().Pos, "fixed-length array needs a nonnegative integer or a length parameter")
 			}
 			ps.expect(RBRACK)
 			mark := te.Mark

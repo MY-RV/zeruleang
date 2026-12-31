@@ -1,18 +1,18 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func handleHint(t ir.Type) string {
 	switch ir.HandleName(t) {
 	case "Ref":
-		return "; para escribir usa lock r.write { r.write.v = … }, y para leer lock r.read { … r.read.v … }"
+		return "; to write, use lock r.write { r.write.v = … }, and to read, use lock r.read { … r.read.v … }"
 	case "VRef":
-		return "; para leer usa lock r.read { … r.read.v … }"
+		return "; to read, use lock r.read { … r.read.v … }"
 	case "IRef":
-		return "; lee el contenido con .v"
+		return "; read the contents with .v"
 	}
 	return ""
 }
@@ -28,7 +28,7 @@ func (c *checker) legacyAutolock(arg syntax.Expr) bool {
 	}
 	for _, field := range c.optionFields(options) {
 		if field.Name == "autolock" {
-			c.errf(field.Pos, "autolock ya no existe; usa lock sobre la portilla .read o .write")
+			c.errf(field.Pos, "autolock no longer exists; use lock on the .read or .write gate")
 			return true
 		}
 	}
@@ -38,7 +38,7 @@ func (c *checker) legacyAutolock(arg syntax.Expr) bool {
 func (c *checker) checkRefValue(t ir.Type, pos syntax.Pos) bool {
 	switch t := t.(type) {
 	case *ir.Async:
-		c.errf(pos, "una tarea no se guarda en Ref; usa iref t para compartirla")
+		c.errf(pos, "a task cannot be stored in Ref; use iref t to share it")
 		return false
 	case *ir.TypeParam:
 		c.paramUses[parameterUse{fn: c.cloneOwner, param: t, use: boxRef}] = true

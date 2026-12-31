@@ -1,4 +1,4 @@
 main() {
-  if "" {} // WARNING: esta condición siempre se cumple
-  if "nonempty" {} // WARNING: esta condición siempre se cumple
+  if "" {} // WARNING: condition is always true
+  if "nonempty" {} // WARNING: condition is always true
 }

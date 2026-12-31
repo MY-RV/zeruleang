@@ -4,26 +4,26 @@ import { mem } from "zr:memory"
 main() {
   r := ref 1
   a := Lock:keys(r.write)
-  x := r // ERROR: tiene una vista prestada activa // WARNING: x solo renombra r
+  x := r // ERROR: r has an active borrowed view // WARNING: x just renames r
   stdo.line(a.anyPoisoned())
   n := mem.create(3)
   b := Lock:keys(@n)
-  n.dispose() // ERROR: lock mantiene viva la dirección
+  n.dispose() // ERROR: lock keeps the address of n live
   b.clearPoison()
   xs := i32[]:new({ cap: 8 })
   xs.push(4)
   c := Lock:keys(@xs[0])
-  xs.push(1) // ERROR: cambiar el largo
-  xs.pop() // ERROR: cambiar el largo
-  _ := lock c { xs.dispose() } // ERROR: lock mantiene viva la dirección
+  xs.push(1) // ERROR: its source cannot be replaced and the array length cannot change
+  xs.pop() // ERROR: its source cannot be replaced and the array length cannot change
+  _ := lock c { xs.dispose() } // ERROR: lock keeps the address of xs live
   z := 5
   p := @z
-  _ := Lock:keys(p) // ERROR: lock sobre una dirección guardada solo se usa
+  _ := Lock:keys(p) // ERROR: lock on a stored address is only allowed inside an unsafe block
   dueño := mem.create(9)
   dir := @dueño
   unsafe {
     puntero := Lock:keys(dir)
-    dueño.dispose() // ERROR: lock mantiene viva la dirección
+    dueño.dispose() // ERROR: lock keeps the address of dueño live
     puntero.clearPoison()
   }
 }

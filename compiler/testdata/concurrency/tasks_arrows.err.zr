@@ -2,25 +2,25 @@ import { Ref } from "zr:sync"
 
 waited(): i32 { t := async { return 1 }; joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined }
 borrowed(value: text) {
- t := async { return () => value } // ERROR: la arrow escapa
- t.wait() // WARNING: se ignora un Result
+ t := async { return () => value } // ERROR: arrow function escapes and value is a borrow that cannot outlive its scope
+ t.wait() // WARNING: unused Result
 }
 main() {
  f := waited
  r := Ref:new(0)
- _ := lock r.read { stdo.line(f()) } // ERROR: dentro de lock nada puede esperar
+ _ := lock r.read { stdo.line(f()) } // ERROR: cannot wait inside lock
 }
 
 borrowedClosure(value: text) {
- f := () => "{value}" // ERROR: la arrow escapa
+ f := () => "{value}" // ERROR: arrow function escapes and value is a borrow that cannot outlive its scope
  t := async f()
- t.wait() // WARNING: se ignora un Result
+ t.wait() // WARNING: unused Result
 }
 movedClosure() {
  g := (x: i32) => x
  t := async g(1)
- stdo.line(g(2)) // ERROR: g ya no tiene valor
- t.wait() // WARNING: se ignora un Result
+ stdo.line(g(2)) // ERROR: g no longer has a value: it moved to the task (line 21). Use clone g if you need a copy
+ t.wait() // WARNING: unused Result
 }
 
 failClosure(): () => text { raise "fail" }
@@ -28,8 +28,8 @@ rescueMove() {
  t := async failClosure() rescue(e) {
   content := "owned"
   f := () => "{content}"
-  stdo.line(content) // ERROR: content ya no tiene valor
+  stdo.line(content) // ERROR: content no longer has a value: it moved to the arrow function (line 30). Use clone content if you need a copy
   return f
  }
- t.wait() // WARNING: se ignora un Result
+ t.wait() // WARNING: unused Result
 }

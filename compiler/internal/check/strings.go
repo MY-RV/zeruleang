@@ -3,8 +3,8 @@ package check
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 var oldTextNames = map[string]string{"trim_start": "trimStart", "trim_end": "trimEnd", "to_uppercase": "toUpper", "to_lowercase": "toLower", "starts_with": "startsWith", "ends_with": "endsWith", "is_empty": "isEmpty", "byte": "bytes", "toByte": "toBytes", "rune": "runes", "toRune": "toRunes"}
@@ -23,11 +23,11 @@ func (c *checker) textNamespaceType(name string, input ir.Type) ir.Type {
 func (c *checker) textConvert(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 	method := lookupBuiltinInFamily(builtinTextNamespace, ir.UTF, sel.Name)
 	if method.result == nil {
-		c.errf(sel.Pos, "Text no tiene la conversión %s", sel.Name)
+		c.errf(sel.Pos, "Text has no conversion %s", sel.Name)
 		return bad
 	}
 	if len(call.Args) != len(method.params) {
-		c.errf(call.Pos, "%s pide %d argumento", sel.Name, len(method.params))
+		c.errf(call.Pos, "%s takes %d argument(s)", sel.Name, len(method.params))
 		return bad
 	}
 	x := c.expr(call.Args[0], ir.Invalid)
@@ -35,14 +35,14 @@ func (c *checker) textConvert(call *syntax.Call, sel *syntax.Selector) ir.Expr {
 	if sel.Name == "repair" {
 		if target == ir.Invalid {
 			if x.Type() != ir.Invalid {
-				c.errf(call.Pos, "Text:repair necesita byte[] o u16[]; llegó %s", x.Type())
+				c.errf(call.Pos, "Text:repair needs byte[] or u16[]; got %s", x.Type())
 			}
 			return bad
 		}
 		return &ir.StringCall{X: x, Name: sel.Name, T: target}
 	}
 	if !ir.IsText(x.Type()) {
-		c.errf(call.Pos, "%s necesita UTF, llegó %s", sel.Name, x.Type())
+		c.errf(call.Pos, "%s needs UTF, got %s", sel.Name, x.Type())
 		return bad
 	}
 	return &ir.StringCall{X: x, Name: "convert", T: target}
@@ -63,9 +63,9 @@ func (c *checker) textAs(e *syntax.AsExpr, target ir.Type) ir.Expr {
 		return &ir.StringCall{X: x, Name: name, T: ir.ResultOf(target)}
 	}
 	if ir.IsText(x.Type()) {
-		c.errf(e.Pos, "as entre codificaciones no se admite; usa Text:to%s", strings.ToUpper(target.String()[:1])+target.String()[1:])
+		c.errf(e.Pos, "as cannot convert between encodings; use Text:to%s", strings.ToUpper(target.String()[:1])+target.String()[1:])
 	} else {
-		c.errf(e.Pos, "as necesita una unión literal o unidades para texto; as a %s necesita %s[]; llegó %s", target, unit, x.Type())
+		c.errf(e.Pos, "as needs a literal union or text code units; as %s needs %s[]; got %s", target, unit, x.Type())
 	}
 	return bad
 }
@@ -75,7 +75,7 @@ func (c *checker) textMix(left, right ir.Type, p syntax.Pos) {
 		if left == ir.String {
 			name = "utf8"
 		}
-		c.warnf(p, "mezcla de codificaciones: se convierte a %s", name)
+		c.warnf(p, "mixed encodings: converting to %s", name)
 	}
 }
 func (c *checker) textCapability(x ir.Expr, p syntax.Pos) bool {
@@ -83,15 +83,15 @@ func (c *checker) textCapability(x ir.Expr, p syntax.Pos) bool {
 		return false
 	}
 	if _, view := x.(*ir.Slice); view {
-		c.errf(p, "es una vista; usa &text o *text")
+		c.errf(p, "this is a view; use &text or *text")
 		return false
 	}
 	if view, _ := c.viewOf(x); view != nil && !view.Mutable && !lockedPlace(x) {
-		c.errf(p, "es una vista; usa &text o *text")
+		c.errf(p, "this is a view; use &text or *text")
 		return false
 	}
 	if v := root(x); v != nil && (v.IsView && !v.MutableView || v.Borrowed || v.Param && v.Mode == "") {
-		c.errf(p, "es una vista; usa &text o *text")
+		c.errf(p, "this is a view; use &text or *text")
 		return false
 	}
 	return true
@@ -99,7 +99,7 @@ func (c *checker) textCapability(x ir.Expr, p syntax.Pos) bool {
 func (c *checker) stringCall(e *syntax.Call, sel *syntax.Selector) ir.Expr {
 	x := c.expr(sel.X, ir.Invalid)
 	if hint := oldTextNames[sel.Name]; hint != "" {
-		c.errf(sel.Pos, "usa %s", hint)
+		c.errf(sel.Pos, "use %s", hint)
 		return bad
 	}
 	_, method := lookupBuiltinMethod(x.Type(), sel.Name)
@@ -110,20 +110,20 @@ func (c *checker) stringCallResolved(e *syntax.Call, sel *syntax.Selector, x ir.
 	t := method.returnType(x.Type())
 	if t == nil {
 		if sel.Name == "grph" || sel.Name == "toGrph" {
-			c.errf(sel.Pos, "grafemas después de v0")
+			c.errf(sel.Pos, "graphemes are planned for after v0")
 		} else {
-			c.errf(sel.Pos, "%s no tiene el método %s", x.Type(), sel.Name)
+			c.errf(sel.Pos, "%s has no method %s", x.Type(), sel.Name)
 		}
 		return bad
 	}
 	if _, generic := x.Type().(*ir.TypeParam); generic && (sel.Name == "bytes" || sel.Name == "toBytes" || sel.Name == "indexOf") {
-		c.errf(sel.Pos, "%s necesita una codificación concreta; convierte con Text:toUtf8, Text:toUtf16 o Text:toUtf32", sel.Name)
+		c.errf(sel.Pos, "%s needs a concrete encoding; convert with Text:toUtf8, Text:toUtf16, or Text:toUtf32", sel.Name)
 		return bad
 	}
 	n := len(method.params)
 	variadic := method.variadic != nil
 	if len(e.Args) < n || !variadic && len(e.Args) != n {
-		c.errf(e.Pos, "%s() pide %d argumento(s), recibió %d", sel.Name, n, len(e.Args))
+		c.errf(e.Pos, "%s() takes %d argument(s), got %d", sel.Name, n, len(e.Args))
 		return bad
 	}
 	mut := method.mode == "&"
@@ -150,7 +150,7 @@ func (c *checker) stringCallResolved(e *syntax.Call, sel *syntax.Selector, x ir.
 			argArray, isArray := v.Type().(*ir.Array)
 			if v.Type() != raw && !(isArray && argArray.Elem == array.Elem) {
 				if v.Type() != ir.Invalid {
-					c.errf(a.ExprPos(), "%s necesita %s[] o %s; llegó %s", sel.Name, array.Elem, raw, v.Type())
+					c.errf(a.ExprPos(), "%s needs %s[] or %s; got %s", sel.Name, array.Elem, raw, v.Type())
 				}
 				return bad
 			}
@@ -174,7 +174,7 @@ func (c *checker) stringCallResolved(e *syntax.Call, sel *syntax.Selector, x ir.
 			v := c.expr(spread.X, hint)
 			arr, ok := v.Type().(*ir.Array)
 			if !ok || !ir.IsText(arr.Elem) {
-				c.errf(a.ExprPos(), "spread de push necesita un array de textos")
+				c.errf(a.ExprPos(), "spread in push needs an array of text values")
 				return bad
 			}
 			c.textMix(x.Type(), arr.Elem, a.ExprPos())
@@ -204,11 +204,11 @@ func (c *checker) stringCallResolved(e *syntax.Call, sel *syntax.Selector, x ir.
 }
 func (c *checker) slice(x ir.Expr, r *syntax.RangeExpr) ir.Expr {
 	if x.Type() == ir.UTF {
-		c.errf(r.Pos, "recorta una codificación concreta; usa Text:toUtf8")
+		c.errf(r.Pos, "slicing needs a concrete encoding; use Text:toUtf8")
 		return bad
 	}
 	if !ir.IsText(x.Type()) && x.Type().Kind() != ir.KArray {
-		c.errf(r.Pos, "solo se recortan text o arrays")
+		c.errf(r.Pos, "only text or arrays can be sliced")
 		return bad
 	}
 	out := &ir.Slice{X: x, Incl: r.Incl, Pos: ir.SourcePos{Line: r.Pos.Line, Col: r.Pos.Col}}
@@ -222,7 +222,7 @@ func (c *checker) slice(x ir.Expr, r *syntax.RangeExpr) ir.Expr {
 		}
 		v := c.expr(e, ir.Invalid)
 		if v.Type() != ir.Invalid && !ir.IsInt(v.Type()) {
-			c.errf(e.ExprPos(), "el índice debe ser entero, es %s", v.Type())
+			c.errf(e.ExprPos(), "index must be an integer, got %s", v.Type())
 		}
 		c.checkIndexSign(v, e.ExprPos())
 		return v

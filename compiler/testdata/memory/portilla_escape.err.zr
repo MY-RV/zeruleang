@@ -4,9 +4,9 @@ struct Datos { nombre: text }
 vista(s: text): text => s[..1]
 
 salir(r: Ref<Datos>): text {
-  lock(r.read:{v}) { // WARNING: se ignora un Result
+  lock(r.read:{v}) { // WARNING: unused Result
     x := vista(v.nombre)
-    return x // ERROR: la vista no puede sobrevivir al lock
+    return x // ERROR: view cannot outlive the lock
   }
   return ""
 }
@@ -14,16 +14,16 @@ salir(r: Ref<Datos>): text {
 main() {
   r := Ref:new(Datos { nombre: "zerulean" })
   _, err := lock r.read {
-    return r.read.v.nombre[..1] // ERROR: no se puede mover el valor prestado por lock
+    return r.read.v.nombre[..1] // ERROR: cannot move the value borrowed through lock
   }
   guardada := () => "sin dato"
   fuera := "otra"
-  lock(r.read:{v}) { // WARNING: se ignora un Result
-    guardada = () => clone v.nombre // ERROR: no puede sobrevivir al lock
+  lock(r.read:{v}) { // WARNING: unused Result
+    guardada = () => clone v.nombre // ERROR: borrow from the capture cannot outlive the lock
     f := vista
-    fuera = f(v.nombre) // ERROR: la vista no puede sobrevivir al lock
-    defer# stdo.line(v.nombre) // ERROR: el préstamo de defer no puede sobrevivir al lock
-    t := async stdo.line(v.nombre) // ERROR: no puede sobrevivir al lock // WARNING: tarea huérfana
+    fuera = f(v.nombre) // ERROR: view cannot outlive the lock
+    defer# stdo.line(v.nombre) // ERROR: defer borrow cannot outlive the lock
+    t := async stdo.line(v.nombre) // ERROR: borrow from the capture cannot outlive the lock // WARNING: orphaned task with no error handling
     _ := t
   }
   stdo.line(fuera)

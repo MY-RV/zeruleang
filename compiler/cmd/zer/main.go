@@ -22,24 +22,24 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/my-rv/zeruleang/internal/driver"
-	"github.com/my-rv/zeruleang/internal/lsp"
+	"github.com/my-rv/zeruleang/compiler/internal/driver"
+	"github.com/my-rv/zeruleang/compiler/internal/lsp"
 )
 
 const version = "0.1.0"
 
-const usage = `uso: zer <comando> [archivo.zr]
+const usage = `usage: zer <command> [file.zr]
 
-  check    revisa el programa
-  emit     imprime el Rust generado
-  build    deja un ejecutable optimizado junto al archivo
-  run      compila y corre (los argumentos restantes van al programa)
-  clean    borra las compilaciones de la caché y muestra cuánto liberó
-  version  muestra la versión de zer, el Rust y el entorno de ejecución
-  lsp      inicia el servidor de lenguaje por stdio
+  check    check the program
+  emit     print the generated Rust
+  build    leave an optimized executable next to the file
+  run      build and run (remaining arguments go to the program)
+  clean    delete cached builds and show how much was freed
+  version  show the zer and Rust versions and the environment
+  lsp      start the language server over stdio
 
-Se usa Cargo local si está instalado, o una VM de Lima si está prendida.
-ZERULEAN_RUNNER=local o ZERULEAN_RUNNER=lima fuerza el entorno.
+Uses local Cargo if it is installed, or a Lima VM if one is running.
+ZERULEAN_RUNNER=local or ZERULEAN_RUNNER=lima forces the environment.
 `
 
 func main() {
@@ -60,7 +60,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			if err != nil {
 				return fail(stderr, err)
 			}
-			fmt.Fprintf(stdout, "Liberados %.1f MB de la caché de compilaciones.\n", float64(size)/1e6)
+			fmt.Fprintf(stdout, "Freed %.1f MB from the build cache.\n", float64(size)/1e6)
 			return 0
 		}
 	}
@@ -93,7 +93,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "build":
 		// Sin extensión, el ejecutable tendría el mismo nombre que el programa y lo reemplazaría.
 		if filepath.Ext(path) != ".zr" {
-			return fail(stderr, errors.New("zer build espera un archivo .zr"))
+			return fail(stderr, errors.New("zer build expects a .zr file"))
 		}
 		bin, runner, err := driver.BuildProgram(path, true, options)
 		if err != nil {
@@ -107,7 +107,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if err := os.WriteFile(dst, data, 0o755); err != nil {
 			return fail(stderr, err)
 		}
-		fmt.Fprintf(stdout, "listo: %s\n", dst)
+		fmt.Fprintf(stdout, "done: %s\n", dst)
 		return 0
 	case "run":
 		return runProgram(path, args[2:], stdout, stderr, options)
@@ -120,20 +120,20 @@ func printVersion(stdout, stderr io.Writer) {
 	fmt.Fprintln(stdout, "zer", version)
 	runner, err := driver.FindRunner()
 	if err != nil {
-		fmt.Fprintln(stdout, "Rust: no disponible\nEntorno: ninguno")
+		fmt.Fprintln(stdout, "Rust: not available\nEnvironment: none")
 		fail(stderr, err)
 		return
 	}
 	rust, err := runner.RustVersion("")
 	if err != nil {
-		rust = "no disponible"
+		rust = "not available"
 		fail(stderr, err)
 	}
 	fmt.Fprintln(stdout, "Rust:", rust)
 	if runner.Kind == "lima" {
-		fmt.Fprintf(stdout, "Entorno: VM de Lima (%s)\n", runner.VM)
+		fmt.Fprintf(stdout, "Environment: Lima VM (%s)\n", runner.VM)
 	} else {
-		fmt.Fprintln(stdout, "Entorno: local")
+		fmt.Fprintln(stdout, "Environment: local")
 	}
 }
 
@@ -150,7 +150,7 @@ func runProgram(path string, args []string, stdout, stderr io.Writer, options dr
 		defer close(done)
 		output.Lock()
 		defer output.Unlock()
-		fmt.Fprintln(stderr, "Compilando con Rust…")
+		fmt.Fprintln(stderr, "Building with Rust…")
 	})
 	bin, runner, err := driver.BuildProgram(path, false, options)
 	if !timer.Stop() {

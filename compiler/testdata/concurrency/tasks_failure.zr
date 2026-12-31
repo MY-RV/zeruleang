@@ -1,7 +1,7 @@
 failLater(): i32 { raise "falló" }
 main() {
   failed: Async<i32> = async {
-    defer { stdo.line("limpieza fallida") } // WARNING: bloque innecesario: escribe defer f(…)
+    defer { stdo.line("limpieza fallida") } // WARNING: unnecessary block; write defer f(…)
     return failLater()
   }
   _, firstErr := failed.wait()
@@ -10,7 +10,7 @@ main() {
   stdo.line(repeatedErr)
   { if repeatedErr != nil { raise repeatedErr } } rescue(e) { stdo.line("propagado: {e}") }
   recovered := thread#cpu {
-    defer { stdo.line("limpieza hilo") } // WARNING: bloque innecesario: escribe defer f(…)
+    defer { stdo.line("limpieza hilo") } // WARNING: unnecessary block; write defer f(…)
     raise "cpu"
   } rescue(e) {
     stdo.line("rescatado: {e}")
@@ -20,7 +20,7 @@ main() {
   stdo.line(recoveredValue)
   joined := async {
     inner := async { return 8 }
-    defer { stdo.line("limpieza espera") } // WARNING: bloque innecesario: escribe defer f(…)
+    defer { stdo.line("limpieza espera") } // WARNING: unnecessary block; write defer f(…)
     value, joinErr := inner.wait()
     if joinErr != nil { raise joinErr }
     return value

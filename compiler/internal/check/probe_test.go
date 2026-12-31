@@ -3,8 +3,8 @@ package check
 import (
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func TestProbeIsolation(t *testing.T) {
@@ -35,37 +35,37 @@ func TestProbeIsolation(t *testing.T) {
 		p.resolveType(te)
 		p.resolveType(&syntax.TypeExpr{Name: "Asm"})
 		if len(p.errs) != 0 || len(p.textableUses) != 1 {
-			t.Fatalf("no se comprobó Textable en la sonda: %v", p.errs)
+			t.Fatalf("Textable was not checked in the probe: %v", p.errs)
 		}
 		p.resolveType(&syntax.TypeExpr{Name: "Desconocido"})
 		if len(p.errs) != 1 {
-			t.Fatal("faltó el diagnóstico local")
+			t.Fatal("local diagnostic missing")
 		}
 	}
 	cleanup := cleanupProbe(c.methods, cleanupSite{})
 	cleanup.recordCleanup(param, syntax.Pos{})
 	if len(cleanup.autoCleanups) != 1 || len(c.autoCleanups) != 0 {
-		t.Fatal("la sonda debe recoger las limpiezas por separado")
+		t.Fatal("the probe must collect cleanups separately")
 	}
 	for _, p := range []*checker{types, bounds, cleanup} {
 		p.st.dead = true
 		delete(p.st.moved, v)
 	}
 	if _, ok := c.st.moved[v]; !ok || c.st.dead {
-		t.Error("la sonda alteró el flujo")
+		t.Error("the probe changed the flow")
 	}
 	if len(c.errs) != 1 || c.errs[0].Msg != "previo" || errs[1].Msg != "reserva" {
-		t.Error("la sonda escribió en los diagnósticos del original")
+		t.Error("the probe wrote to the original's diagnostics")
 	}
 	if c.asm.usesArch || c.sourcePrelude.used {
-		t.Error("la sonda marcó declaraciones como usadas")
+		t.Error("the probe marked declarations as used")
 	}
 	if len(c.protocolUses.synchronous) != 0 || len(c.protocolUses.concrete) != 0 || len(c.textableUses) != 0 {
-		t.Error("la sonda registró usos de protocolos en el original")
+		t.Error("the probe recorded protocol uses in the original")
 	}
 	c.headers = false
 	c.resolveType(te)
 	if len(c.protocolUses.synchronous) != 1 || len(c.textableUses) != 1 {
-		t.Fatal("fuera de la sonda deben registrarse Clone y Textable")
+		t.Fatal("Clone and Textable must be recorded outside the probe")
 	}
 }

@@ -3,18 +3,18 @@ import { Ref, RefLock } from "zr:sync"
 struct Guarda { portilla: RefLock<i32> }
 
 guardar(p: RefLock<i32>): RefLock<i32>[] {
-  return [p] // ERROR: no se puede guardar una portilla prestada
+  return [p] // ERROR: cannot store a borrowed gate
 }
 
 pasar<T>(p: T): T => p
-reunir<T>(p: T): T[] => [p] // ERROR: desde un préstamo; usa clone
+reunir<T>(p: T): T[] => [p] // ERROR: cannot move T out of a borrow; use clone p
 
 main() {
   r := Ref:new(1)
-  guardada := r.read // ERROR: no se puede mover el valor prestado
-  caja := Guarda { portilla: r.read } // ERROR: no se puede mover el valor prestado
-  otra := pasar(r.read) // ERROR: no se puede guardar una portilla prestada
-  varias := reunir(r.read) // ERROR: no se puede guardar una portilla prestada
+  guardada := r.read // ERROR: cannot move the borrowed value from the gate read
+  caja := Guarda { portilla: r.read } // ERROR: cannot move the borrowed value from the gate read
+  otra := pasar(r.read) // ERROR: cannot store a borrowed gate
+  varias := reunir(r.read) // ERROR: cannot store a borrowed gate
   p := clone r.read
-  lock(p:{v}) { v += 1 } // ERROR: permiso de lectura // WARNING: se ignora un Result
+  lock(p:{v}) { v += 1 } // ERROR: read permit in lock does not allow mutation or borrowing with & // WARNING: unused Result
 }

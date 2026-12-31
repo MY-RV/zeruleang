@@ -1,11 +1,11 @@
 menor<T: Ordered>(a: T, b: T): bool => a < b
 
 type EnteroODecimal = i32 | f32
-menorDeLista<T: EnteroODecimal>(a: T, b: T): bool => menor(a, b) // ERROR: no cumple Ordered
+menorDeLista<T: EnteroODecimal>(a: T, b: T): bool => menor(a, b) // ERROR: T does not satisfy Ordered
 
 main() {
-  stdo.line(menor(1.0f32, 2.0f32)) // ERROR: f32 no cumple Ordered: NaN impide un orden total
-  stdo.line(menor(1.0, 2.0)) // ERROR: f64 no cumple Ordered: NaN impide un orden total
+  stdo.line(menor(1.0f32, 2.0f32)) // ERROR: f32 does not satisfy Ordered: NaN prevents a total order
+  stdo.line(menor(1.0, 2.0)) // ERROR: f64 does not satisfy Ordered: NaN prevents a total order
   decimales := [2.0, 1.0]
-  decimales.sort() // ERROR: sort necesita elementos con un orden definido
+  decimales.sort() // ERROR: sort needs elements with a defined order
 }

@@ -10,18 +10,19 @@ import (
 )
 
 func TestUnrescuedLimitations(t *testing.T) {
+	mustRunner(t)
 	if _, err := FindCargo(); err != nil {
 		t.Fatal(err)
 	}
 	cases := []struct{ name, body, message string }{
 		{"raise", `raise "sin configuración"`, "sin configuración"},
 		{"error", `raise error("falló")`, "falló"},
-		{"defer", `defer { raise "cierre" }; raise "cuerpo"`, "cierre\nfallo anterior: cuerpo"},
-		{"defers", `defer { raise "último" }; defer { raise "primero" }`, "último\nfallo anterior: primero"},
-		{"relanzado", `{ defer { raise error("cierre") }; raise "cuerpo" } rescue(e) { raise e }`, "cierre\nfallo anterior: cuerpo"},
-		{"overflow", `n := 2147483647; stdo.line(n + 1)`, "overflow entero"},
-		{"division", `divisor := 0; stdo.line(1 / divisor)`, "división entera por cero"},
-		{"index", `xs := [1]; stdo.line(xs[2])`, "índice fuera de rango"},
+		{"defer", `defer { raise "cierre" }; raise "cuerpo"`, "cierre\nprevious failure: cuerpo"},
+		{"defers", `defer { raise "último" }; defer { raise "primero" }`, "último\nprevious failure: primero"},
+		{"relanzado", `{ defer { raise error("cierre") }; raise "cuerpo" } rescue(e) { raise e }`, "cierre\nprevious failure: cuerpo"},
+		{"overflow", `n := 2147483647; stdo.line(n + 1)`, "integer overflow"},
+		{"division", `divisor := 0; stdo.line(1 / divisor)`, "integer division by zero"},
+		{"index", `xs := [1]; stdo.line(xs[2])`, "index out of bounds"},
 	}
 	for _, release := range []bool{false, true} {
 		profile := "debug"
@@ -30,7 +31,7 @@ func TestUnrescuedLimitations(t *testing.T) {
 		}
 		for _, tc := range cases {
 			if release && tc.name == "overflow" {
-				continue // en la versión optimizada da la vuelta, como Rust (v0.md cap. 10)
+				continue // en la versión optimizada da la vuelta, como Rust (definition.es.md, cap. 10)
 			}
 			t.Run(profile+"/"+tc.name, func(t *testing.T) {
 				path := filepath.Join(sharedTempDir(t), "main.zr")
@@ -49,13 +50,13 @@ func TestUnrescuedLimitations(t *testing.T) {
 				err = cmd.Run()
 				exit, ok := err.(*exec.ExitError)
 				if !ok || exit.ExitCode() != 1 {
-					t.Fatalf("esperaba salida 1, llegó %v; stderr: %s", err, stderr.String())
+					t.Fatalf("expected exit code 1, got %v; stderr: %s", err, stderr.String())
 				}
 				if stdout.String() != "limpio\n" {
-					t.Fatalf("defer no ejecutado: %q", stdout.String())
+					t.Fatalf("defer did not run: %q", stdout.String())
 				}
-				if want := "limitación: " + tc.message + "\n"; stderr.String() != want {
-					t.Fatalf("mensaje distinto o ruido del backend: %q; esperaba %q", stderr.String(), want)
+				if want := "limitation: " + tc.message + "\n"; stderr.String() != want {
+					t.Fatalf("message differs or backend emitted extra output: %q; expected %q", stderr.String(), want)
 				}
 			})
 		}
@@ -63,6 +64,7 @@ func TestUnrescuedLimitations(t *testing.T) {
 }
 
 func TestRescuedLimitationsAreSilent(t *testing.T) {
+	mustRunner(t)
 	path := filepath.Join(sharedTempDir(t), "main.zr")
 	source := `main() {
  { defer { stdo.line("limpio") }; raise "atrapado" } rescue(e) { stdo.line(e) }

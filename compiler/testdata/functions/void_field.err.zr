@@ -1,2 +1,2 @@
-struct Caja { void: i32 } // ERROR: esperaba nombre, encontré 'void'
+struct Caja { void: i32 } // ERROR: expected name, found 'void'
 main() { }

@@ -20,7 +20,7 @@ main() {
   tail := "!"
   words[0] += tail
   stdo.line("{words[0]} {tail}")
-  ys := true ? clone xs : [9] // WARNING: esta condición siempre se cumple
+  ys := true ? clone xs : [9] // WARNING: condition is always true
   stdo.line("{ys.len()} {xs.len()}")
   immediate := clone [6, 7]
   stdo.line(immediate[0])

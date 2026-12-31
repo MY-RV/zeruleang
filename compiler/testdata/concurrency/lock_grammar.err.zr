@@ -5,25 +5,25 @@ struct State { write: i32; read: i32 }
 main() {
   r := Ref:new(State { write: 0, read: 0 })
   t := 0
-  lock({}, r) {} // ERROR: las opciones de lock van al final
-  lock(r.write, {}, r.read) {} // ERROR: las opciones de lock van al final
-  lock(r.write, r.read, {}) {} // ERROR: con varios destinos, van en su propia tupla
+  lock({}, r) {} // ERROR: lock options go last, in (targets, options)
+  lock(r.write, {}, r.read) {} // ERROR: lock options go last, in (targets, options)
+  lock(r.write, r.read, {}) {} // ERROR: put multiple targets in their own tuple: lock((a, b), options)
   opciones := ({})
-  lock(opciones, r.write) {} // ERROR: las opciones de lock van al final
-  lock(r.write, @t, opciones) {} // ERROR: con varios destinos, van en su propia tupla
-  _ := r as {token} // ERROR: as {…} solo se usa en la cabecera de lock
+  lock(opciones, r.write) {} // ERROR: lock options go last, in (targets, options)
+  lock(r.write, @t, opciones) {} // ERROR: put multiple targets in their own tuple: lock((a, b), options)
+  _ := r as {token} // ERROR: as {…} is only allowed in the lock header
 
-  _ := lock(r.write:{otro: c}) {} // ERROR: la portilla de lock solo se desarma
-  _ := lock(r.write:{v, v}) {} // ERROR: la portilla de lock solo se desarma
-  lock(t == 0 ? (r.write:{v}) : r.read) {} // ERROR: el desarme :{…} va directamente
+  _ := lock(r.write:{otro: c}) {} // ERROR: destructure a lock gate with :{v} or :{v: name}
+  _ := lock(r.write:{v, v}) {} // ERROR: destructure a lock gate with :{v} or :{v: name}
+  lock(t == 0 ? (r.write:{v}) : r.read) {} // ERROR: :{…} destructuring goes directly on the lock target
   _ := lock(
     r.write:{v: c}
-  ) as {token, token} {} // ERROR: campo token repetido
+  ) as {token, token} {} // ERROR: duplicate field token
   _ := lock(
     r.write:{v: c},
-    { token: t } // ERROR: token de lock necesita @LockToken o nil
+    { token: t } // ERROR: lock token needs @LockToken or nil
   ) {}
-  _ := lock(r.write:{v: c}) as {key, key} {} // ERROR: campo key repetido
-  lock r as {token} {} // ERROR: lock necesita una portilla, no una manija
-  lock((r.write, r.read), { entry: "immediate" }) {} // ERROR: lock repite una pieza
+  _ := lock(r.write:{v: c}) as {key, key} {} // ERROR: duplicate field key
+  lock r as {token} {} // ERROR: lock needs a gate, not a handle of type Ref<State>
+  lock((r.write, r.read), { entry: "immediate" }) {} // ERROR: duplicate lock target
 }

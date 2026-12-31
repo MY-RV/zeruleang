@@ -25,7 +25,7 @@ puente(): i32 {
   return n
 }
 
-porDefecto(n: i32 = unsafe { return 8 }): i32 { return n } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "structured"
+porDefecto(n: i32 = unsafe { return 8 }): i32 { return n } // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
 
 main() {
   unsafe { stdo.line(bajo()) }
@@ -35,15 +35,15 @@ main() {
     stdo.line(altoGenerico(0))
   }
   stdo.line(puente())
-  unsafe { stdo.line(1) } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "structured"
-  unsafe({ level: "unstructured" }) { stdo.line(bajo()) } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "unstructured"
-  unsafe({ level: "unstructured" }) { // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "unstructured"
+  unsafe { stdo.line(1) } // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
+  unsafe({ level: "unstructured" }) { stdo.line(bajo()) } // WARNING: unnecessary unsafe block; it uses no operations of level "unstructured"
+  unsafe({ level: "unstructured" }) { // WARNING: unnecessary unsafe block; it uses no operations of level "unstructured"
     unsafe({ level: "unstructured" }) { stdo.line(alto()) }
   }
   unsafe({ level: "unstructured" }) {
-    unsafe { stdo.line(alto()) } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "structured"
+    unsafe { stdo.line(alto()) } // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
   }
-  unsafe { // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "structured"
+  unsafe { // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
     unsafe({ level: "unstructured" }) {
       stdo.line(bajo())
       stdo.line(alto())
@@ -69,7 +69,7 @@ main() {
     { raise "falló" } rescue(e) { stdo.line(alto()) }
   }
   unsafe({ level: "unstructured" }) {
-    unsafe { raise "falló" } rescue(e) { stdo.line(alto()) } // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "structured"
+    unsafe { raise "falló" } rescue(e) { stdo.line(alto()) } // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
   }
   medidor := Medidor { base: 4, etiqueta: 0 }
   unsafe({ level: "unstructured" }) { stdo.line(medidor(1)) }

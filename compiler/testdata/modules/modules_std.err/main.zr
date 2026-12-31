@@ -1,2 +1,2 @@
-import { line } from "zr:io" // ERROR: módulo estándar desconocido zr:io
+import { line } from "zr:io" // ERROR: unknown standard module zr:io
 main() {}

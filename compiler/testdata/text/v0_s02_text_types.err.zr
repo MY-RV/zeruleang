@@ -3,15 +3,15 @@ main() {
   a := "abc"
   b: utf16 = "abc"
   c: utf32 = "abc"
-  a.push('x') // ERROR: esperaba text, llegó rune
-  b.push(3) // ERROR: esperaba utf16, llegó i32
-  c.push(...[1, 2]) // ERROR: spread de push necesita un array de textos
-  a.push(...[3]) // ERROR: spread de push necesita un array de textos
-  b[0] = 'x' // ERROR: el texto no se asigna por índice
-  c[0] = 3 // ERROR: el texto no se asigna por índice
-  x, e := a as utf16 // ERROR: usa Text:toUtf16
-  y, f := b as utf8 // ERROR: usa Text:toText
-  z, g := [1u16] as text // ERROR: necesita u8[]
-  Text:toUtf16(3) // ERROR: necesita UTF
-  utfOnly(3) // ERROR: no cumple UTF
+  a.push('x') // ERROR: expected text, got rune
+  b.push(3) // ERROR: expected utf16, got i32
+  c.push(...[1, 2]) // ERROR: spread in push needs an array of text values
+  a.push(...[3]) // ERROR: spread in push needs an array of text values
+  b[0] = 'x' // ERROR: cannot assign to text by index
+  c[0] = 3 // ERROR: cannot assign to text by index
+  x, e := a as utf16 // ERROR: use Text:toUtf16
+  y, f := b as utf8 // ERROR: use Text:toText
+  z, g := [1u16] as text // ERROR: as text needs u8[]
+  Text:toUtf16(3) // ERROR: toUtf16 needs UTF, got i32
+  utfOnly(3) // ERROR: i32 does not satisfy UTF
 }

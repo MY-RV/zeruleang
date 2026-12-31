@@ -2,16 +2,16 @@ import { Time, DateTime } from "zr:time"
 
 main() {
   t := Time:asDays(1)
-  stdo.line(t.days()) // ERROR: usa totalDays, o tráelo con extend
-  stdo.line(t.ms()) // ERROR: usa millis o totalMillis
-  _a := Time:asMs(1) // ERROR: usa Time:asMillis
-  _b := Time:asMonths(1) // ERROR: zr:time/inaccurate
-  _c := DateTime:from({ year: 2026, month: 1 }) // ERROR: falta day
-  _d := DateTime:from({ year: 2026, month: 1, day: 1, hora: 3 }) // ERROR: campo hora
-  _e := DateTime:from(2026) // ERROR: DateTime:from pide
+  stdo.line(t.days()) // ERROR: use totalDays, or bring it in with extend { days } from "zr:time/inaccurate"
+  stdo.line(t.ms()) // ERROR: use millis or totalMillis
+  _a := Time:asMs(1) // ERROR: use Time:asMillis
+  _b := Time:asMonths(1) // ERROR: bring it in with extend { Time:asMonths } from "zr:time/inaccurate"
+  _c := DateTime:from({ year: 2026, month: 1 }) // ERROR: missing day
+  _d := DateTime:from({ year: 2026, month: 1, day: 1, hora: 3 }) // ERROR: repeated or unknown field hora
+  _e := DateTime:from(2026) // ERROR: DateTime:from needs { year, month, day } and, if needed, hour, minute, second, milli, micro and nano
   f := DateTime:now()
-  _g := f.addMonths(1, { overflow: "otro" }) // ERROR: overflow es "cap"
-  _h := f.addMonths(1.5) // ERROR: esperaba i64
-  _i := f.add(3) // ERROR: esperaba Time
-  stdo.line("{t}") // ERROR: no se puede
+  _g := f.addMonths(1, { overflow: "otro" }) // ERROR: overflow is "cap", which stops at the last day, or "carry", which moves the missing days on
+  _h := f.addMonths(1.5) // ERROR: expected i64, got f64
+  _i := f.add(3) // ERROR: expected Time, got i32
+  stdo.line("{t}") // ERROR: cannot interpolate Time: Time, which cannot be printed
 }

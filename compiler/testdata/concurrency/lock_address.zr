@@ -3,14 +3,14 @@ dato := Dato { a: 1, b: 2 }
 
 main() {
   n := 4
-  lock @n { // WARNING: se ignora un Result
+  lock @n { // WARNING: unused Result
     n += 1
     err := lock @n { n = 0 }
     if err != nil { stdo.line(n) }
   }
   p := @n
   unsafe {
-    lock p { // WARNING: se ignora un Result
+    lock p { // WARNING: unused Result
       err := lock @n { n = 0 }
       if err != nil { p@ += 2 }
     }
@@ -18,19 +18,19 @@ main() {
   stdo.line(n)
 
   local := Dato { a: 10, b: 20 }
-  lock @local.a { // WARNING: se ignora un Result
-    lock @local.b { local.b += local.a } // WARNING: se ignora un Result
+  lock @local.a { // WARNING: unused Result
+    lock @local.b { local.b += local.a } // WARNING: unused Result
   }
   stdo.line(local.b)
   t := thread {
-    lock @dato.a { // WARNING: se ignora un Result
+    lock @dato.a { // WARNING: unused Result
       dato.b += 3
       err := lock @dato.b { dato.a = 0 }
       if err == nil { raise "otro candado" }
     }
   }
   _ := t.wait()
-  lock @dato { // WARNING: se ignora un Result
+  lock @dato { // WARNING: unused Result
     stdo.line(dato.a + dato.b)
     campo := @dato.b
     unsafe {

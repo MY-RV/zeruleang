@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 type optionalFacts struct {
@@ -29,7 +29,7 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 	o, ok := x.Type().(*ir.Optional)
 	if !ok {
 		if x.Type() != ir.Invalid {
-			c.errf(sel.Pos, "?. necesita un opcional; usa . para %s", x.Type())
+			c.errf(sel.Pos, "?. needs an optional; use . for %s", x.Type())
 		}
 		return bad
 	}
@@ -50,7 +50,7 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 		}
 	case "&":
 		if ir.OptionalReadLoan(x) {
-			c.errf(sel.Pos, "es una vista de lectura; usa clone para modificarla")
+			c.errf(sel.Pos, "this is a read-only view; use clone to modify it")
 			return bad
 		}
 		if root(x) != nil {
@@ -94,7 +94,7 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 		return bad
 	}
 	if invoked, ok := body.(*ir.Call); ok && invoked.Func.Name == "[call]" && invoked.Func.ReturnBorrow != nil && !ir.IsCloneable(body.Type()) {
-		c.errf(sel.Pos, "el resultado prestado no puede clonarse; comprueba el opcional con if antes de llamar")
+		c.errf(sel.Pos, "borrowed result cannot be cloned; check the optional with if before calling")
 		return bad
 	}
 	bind.Borrowed = mode != "*"
@@ -104,7 +104,7 @@ func (c *checker) optionalCall(call *syntax.Call, sel *syntax.Selector, app *syn
 	// El resultado de get ya es Option<&T>; no se presta el temporal del match.
 	readView := borrowed && !b.Mixed && mode == "" && (body.Type() == ir.String || ir.OptionalReadLoan(body)) && len(loans) == 1 && loans[0].v == bind
 	if borrowed && !readView && c.cloning != call {
-		c.needClone(nil, call.Pos, "la llamada opcional devuelve una vista")
+		c.needClone(nil, call.Pos, "optional call returns a view")
 	}
 	return &ir.OptionalCall{X: x, Bind: bind, Body: body, Mode: mode, ReadView: readView, Borrowed: borrowed, Exclusive: exclusiveResult(body) != nil}
 }

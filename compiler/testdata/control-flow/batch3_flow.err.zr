@@ -1,26 +1,26 @@
-interface Ordered { f() } // ERROR: Ordered ya existe o está reservado
+interface Ordered { f() } // ERROR: Ordered already exists or is reserved
 nested() {
-  x := { { return } } // ERROR: este bloque necesita return con un valor
+  x := { { return } } // ERROR: this block needs return with a value
 }
 invalidFor() {
-  n: i32 = for i in [1] { // ERROR: falta return: el for
-    if i == 1 { break } // ERROR: break deja el for sin valor
+  n: i32 = for i in [1] { // ERROR: missing return: for can finish or break without returning
+    if i == 1 { break } // ERROR: break leaves the for loop without a value
     return i
   }
 }
 main() {
   n: i32 = 1
   _outer := 1
-  if n == 1 { _outer := 2 } // ERROR: _outer ya existe
+  if n == 1 { _outer := 2 } // ERROR: _outer already exists in an outer block (line 13)
   _dato! := 1
-  _dato := 2 // ERROR: _dato es fija (!)
-  x := match 1 { 1 => { break }; else => 2 } // ERROR: un match con resultado no admite break
-  y := match#s 1 { 1 => { break#s }; else => 2 } // ERROR: un match con resultado no admite break
-  a,b := if stdi.line() != nil => 1,2 // ERROR: un if con varios resultados necesita else
-  v,e := checked { if stdi.line() != nil { return 1 } } // ERROR: falta return: checked
-  q,qe := checked { return 10 / 0 } // ERROR: división por cero
-  r,re := checked { return 10 / (2 - 2) } // ERROR: división por cero
-  s,se := checked { v := 10; v /= 0; return v } // ERROR: división por cero
+  _dato := 2 // ERROR: _dato is fixed (!)
+  x := match 1 { 1 => { break }; else => 2 } // ERROR: missing return: match with a result does not allow break
+  y := match#s 1 { 1 => { break#s }; else => 2 } // ERROR: missing return: match with a result does not allow break
+  a,b := if stdi.line() != nil => 1,2 // ERROR: if with multiple results needs else
+  v,e := checked { if stdi.line() != nil { return 1 } } // ERROR: missing return: checked can finish without a value
+  q,qe := checked { return 10 / 0 } // ERROR: division by zero
+  r,re := checked { return 10 / (2 - 2) } // ERROR: division by zero
+  s,se := checked { v := 10; v /= 0; return v } // ERROR: division by zero
   fixed!: i32 = 1
-  fixed = 2 // ERROR: fixed es fija (!)
+  fixed = 2 // ERROR: fixed is fixed (!) and cannot be reassigned
 }

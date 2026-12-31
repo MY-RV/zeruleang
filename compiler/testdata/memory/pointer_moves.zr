@@ -23,7 +23,7 @@ main() {
     stdo.line("{copia} {ptr@}")
   }
   libre := @s
-  nuevo := s // WARNING: solo renombra s
+  nuevo := s // WARNING: nuevo just renames s
   _sinSeguir := clone libre
   stdo.line(nuevo)
 }

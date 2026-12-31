@@ -1,11 +1,11 @@
 struct Boton { alPulsar: () => void }
 struct Panel { boton: Boton }
 
-iguales<T>(a: T[], b: T[]): bool => a == b // ERROR: falta la condición Equatable
-botones(a: Boton[], b: Boton[]): bool => a == b // ERROR: no se puede comparar
-paneles(a: Panel, b: Panel): bool => a == b // ERROR: boton.alPulsar
-orden(a: i32[], b: i32[]): bool => a < b // ERROR: < no aplica a i32[]
-tamanos(a: i32?, b: text?): bool => a == b // ERROR: no se comparan i32? y text?
-menor(a: i32?): bool => a < 3 // ERROR: puede estar vacío
+iguales<T>(a: T[], b: T[]): bool => a == b // ERROR: missing the Equatable constraint
+botones(a: Boton[], b: Boton[]): bool => a == b // ERROR: Boton[] cannot be compared: the array element.alPulsar is () => void
+paneles(a: Panel, b: Panel): bool => a == b // ERROR: Panel cannot be compared: its field boton.alPulsar is () => void
+orden(a: i32[], b: i32[]): bool => a < b // ERROR: < does not apply to i32[]
+tamanos(a: i32?, b: text?): bool => a == b // ERROR: cannot compare i32? and text?
+menor(a: i32?): bool => a < 3 // ERROR: a may be empty
 
 main() {}

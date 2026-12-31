@@ -3,8 +3,8 @@ package check
 import (
 	"fmt"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Los límites Textable y la impresión directa recorren exactamente los
@@ -32,7 +32,7 @@ func (c *checker) textFormat(t ir.Type, p syntax.Pos, contract bool) (*ir.TextFo
 		}
 		if f != nil {
 			if f.Name == "[text]" && f.Module != nil {
-				c.memberVisible(f.Vis, t, p, "protocolo [text]")
+				c.memberVisible(f.Vis, t, p, "protocol [text]")
 			}
 			if contract {
 				c.safeProtocol(f, "Textable", p)
@@ -67,7 +67,7 @@ func (c *checker) textFormat(t ir.Type, p syntax.Pos, contract bool) (*ir.TextFo
 			format.Composite = true
 			for _, field := range v.Fields {
 				if why := visit(field.Type); why != "" {
-					return fmt.Sprintf("el campo %s.%s contiene %s", v.Name, field.Name, why)
+					return fmt.Sprintf("field %s.%s contains %s", v.Name, field.Name, why)
 				}
 			}
 			return ""
@@ -75,7 +75,7 @@ func (c *checker) textFormat(t ir.Type, p syntax.Pos, contract bool) (*ir.TextFo
 			format.Composite = true
 			for i, elem := range v.Elems {
 				if why := visit(elem); why != "" {
-					return fmt.Sprintf("el elemento %d contiene %s", i, why)
+					return fmt.Sprintf("element %d contains %s", i, why)
 				}
 			}
 			return ""
@@ -92,7 +92,7 @@ func (c *checker) textFormat(t ir.Type, p syntax.Pos, contract bool) (*ir.TextFo
 				return ""
 			}
 		}
-		return fmt.Sprintf("%s, que no se puede imprimir%s", t, handleHint(t))
+		return fmt.Sprintf("%s, which cannot be printed%s", t, handleHint(t))
 	}
 	return format, visit(t)
 }
@@ -111,9 +111,9 @@ func (c *checker) stringValue(x ir.Expr, p syntax.Pos, verb string) ir.Expr {
 	format, why := c.textFormat(t, p, false)
 	if why != "" {
 		if t == ir.Void || t == ir.Never {
-			c.errf(p, "eso no tiene valor para %s", verb)
+			c.errf(p, "there is no value to %s", verb)
 		} else {
-			c.errf(p, "no se puede %s %s: %s; define un método [text]", verb, t, why)
+			c.errf(p, "cannot %s %s: %s; define a [text] method", verb, t, why)
 		}
 		return x
 	}

@@ -1,7 +1,7 @@
 main() {
-  tooBig32 := 3.5e38f32 // ERROR: 3.5e38 no cabe en f32
-  tooBig64 := 1.8e308 // ERROR: 1.8e308 no cabe en f64
-  negative: f32 = -3.5e38 // ERROR: -3.5e38 no cabe en f32
-  context: f32 = 3.5e38 // ERROR: 3.5e38 no cabe en f32
-  fromInteger := 9999999999999999999999999999999999999999f32 // ERROR: no cabe en f32
+  tooBig32 := 3.5e38f32 // ERROR: 3.5e38 does not fit in f32
+  tooBig64 := 1.8e308 // ERROR: 1.8e308 does not fit in f64
+  negative: f32 = -3.5e38 // ERROR: -3.5e38 does not fit in f32
+  context: f32 = 3.5e38 // ERROR: 3.5e38 does not fit in f32
+  fromInteger := 9999999999999999999999999999999999999999f32 // ERROR: 9999999999999999999999999999999999999999 does not fit in f32
 }

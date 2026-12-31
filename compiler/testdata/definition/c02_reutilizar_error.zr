@@ -3,7 +3,7 @@ primera(): i32, Error? { return 1, nil }
 segunda(): i32, Error? { return 2, error("segunda") }
 
 main() {
-  a, _err := primera() // WARNING: _err no se usa
+  a, _err := primera() // WARNING: _err is unused
   b, _err := segunda()
   stdo.line("{a} {b} {_err}")
 }

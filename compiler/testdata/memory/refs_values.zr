@@ -6,22 +6,22 @@ Counter.get(): i32 { return this.n }
 struct Team { name: text; store: Ref<Counter> }
 struct Pair { a: Counter; b: Counter }
 struct Holder<T> { value: T; other: i32 }
-advance<T>(r: Ref<Holder<T>>) { lock(r.write:{v}) { v.other += 1 } } // WARNING: se ignora un Result
+advance<T>(r: Ref<Holder<T>>) { lock(r.write:{v}) { v.other += 1 } } // WARNING: unused Result
 change(a: &Counter, b: &Counter) { a.add(2); b.add(3) }
-increment(c: *Ref<Counter>) { lock(c.write:{v}) v.add(1) } // WARNING: se ignora un Result
+increment(c: *Ref<Counter>) { lock(c.write:{v}) v.add(1) } // WARNING: unused Result
 read(c: Ref<Counter>): i32 {
-  lock(c.read:{v}) { return v.n } // WARNING: se ignora un Result
+  lock(c.read:{v}) { return v.n } // WARNING: unused Result
   return 0
 }
 answer(): i32 {
   x := Ref:new(Counter { n: 5 })
-  lock(x.read:{v}) { return v.n } // WARNING: se ignora un Result
+  lock(x.read:{v}) { return v.n } // WARNING: unused Result
   return 0
 }
 main() {
   shared := Ref:new(1)
-  lock(shared.write:{v}) { v += 1 } // WARNING: se ignora un Result
-  lock(shared.read:{v}) { // WARNING: se ignora un Result
+  lock(shared.write:{v}) { v += 1 } // WARNING: unused Result
+  lock(shared.read:{v}) { // WARNING: unused Result
     stdo.line(v)
     stdo.line("{v}")
     stdo.line(v + v)
@@ -29,20 +29,20 @@ main() {
   storage := Ref:new(Counter { n: 1 })
   team := Team { name: "a", store: clone storage }
   copy := clone team
-  lock(copy.store.write:{v}) v.add(4) // WARNING: se ignora un Result
-  lock(storage.read:{v}) { stdo.line(v.get() + v.get()) } // WARNING: se ignora un Result
+  lock(copy.store.write:{v}) v.add(4) // WARNING: unused Result
+  lock(storage.read:{v}) { stdo.line(v.get() + v.get()) } // WARNING: unused Result
   pair := Ref:new(Pair { a: Counter { n: 0 }, b: Counter { n: 0 } })
-  lock(pair.write:{v}) { change(v.a, v.b) } // WARNING: se ignora un Result
-  lock(pair.read:{v}) { stdo.line(v.a.n + v.b.n) } // WARNING: se ignora un Result
+  lock(pair.write:{v}) { change(v.a, v.b) } // WARNING: unused Result
+  lock(pair.read:{v}) { stdo.line(v.a.n + v.b.n) } // WARNING: unused Result
   stdo.line(answer())
   receipt := clone storage
   task := thread increment(receipt)
-  task.wait() // WARNING: se ignora un Result
+  task.wait() // WARNING: unused Result
   stdo.line(read(storage))
   raw := Ref:new(Counter { n: 3 })
-  lock(raw.write:{v}) { v.add(1) } // WARNING: se ignora un Result
+  lock(raw.write:{v}) { v.add(1) } // WARNING: unused Result
   stdo.line(read(raw))
   generic := Ref:new(Holder<Pair> { value: Pair { a: Counter { n: 0 }, b: Counter { n: 0 } }, other: 0 })
   advance<Pair>(generic)
-  lock(generic.read:{v}) { stdo.line(v.other) } // WARNING: se ignora un Result
+  lock(generic.read:{v}) { stdo.line(v.other) } // WARNING: unused Result
 }

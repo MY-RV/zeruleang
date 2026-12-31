@@ -4,13 +4,13 @@ leer(r: Ref<i32>): Result<i32> => lock r.read { return r.read.v }
 
 main() {
   r := ref 1
-  lock(r.write, { entry: "immediate" }) { r.write.v += 1 } // WARNING: se ignora un Result
+  lock(r.write, { entry: "immediate" }) { r.write.v += 1 } // WARNING: unused Result
   _ := lock r.read { stdo.line(r.read.v) }
   _ := lock r.read { return r.read.v }
-  leer(r) // WARNING: se ignora un Result
+  leer(r) // WARNING: unused Result
   _ := leer(r)
   t := async {}
-  t.wait() // WARNING: se ignora un Result
+  t.wait() // WARNING: unused Result
   otra := async {}
   _ := otra.wait()
 }

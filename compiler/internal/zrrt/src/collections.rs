@@ -77,7 +77,7 @@ impl<K, V> HashMap<K, V> {
             self.rebuild();
         }
         let i = self.entries.len();
-        assert!((i as u64) < POSITION, "capacidad desbordada");
+        assert!((i as u64) < POSITION, "capacity overflow");
         self.entries.push(Entry { hash, pair: Some((key, value)) });
         self.place(hash, i);
         self.len += 1;
@@ -152,7 +152,7 @@ impl<K: Hash + Eq, V> HashMap<K, V> {
     pub fn try_set(&mut self, key: K, value: V) -> Result<(), &'static str> {
         let (hash, found) = self.locate(&key);
         if found.is_some() {
-            return Err("la clave ya está");
+            return Err("key already present");
         }
         self.insert(hash, key, value);
         Ok(())
@@ -185,7 +185,7 @@ impl<K: Hash + Eq, V> HashMap<K, V> {
     where
         K: Borrow<Q>,
     {
-        let (slot, i) = self.locate(key).1.ok_or("la clave no está")?;
+        let (slot, i) = self.locate(key).1.ok_or("key not found")?;
         self.vacate(slot);
         self.len -= 1;
         let (_, value) = self.entries[i].pair.take().unwrap();
@@ -241,7 +241,7 @@ impl<T: Hash + Eq> HashSet<T> {
     }
 
     pub fn try_add(&mut self, value: T) -> Result<(), &'static str> {
-        self.0.try_set(value, ()).map_err(|_| "ya está")
+        self.0.try_set(value, ()).map_err(|_| "already present")
     }
 
     pub fn contains<Q: Hash + Eq + ?Sized>(&self, value: &Q) -> bool
@@ -255,7 +255,7 @@ impl<T: Hash + Eq> HashSet<T> {
     where
         T: Borrow<Q>,
     {
-        self.0.remove(value).map_err(|_| "no está")
+        self.0.remove(value).map_err(|_| "not found")
     }
 }
 

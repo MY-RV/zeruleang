@@ -1,2 +1,2 @@
-import * as values from "./missing" // ERROR: usa import { nombre } from "…"
+import * as values from "./missing" // ERROR: use import { name } from "…"
 main() {}

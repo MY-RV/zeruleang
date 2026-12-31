@@ -1,19 +1,19 @@
-# Casos del compilador
+# Compiler cases
 
-Cada carpeta agrupa un tema. Para probar una regla, usa un programa pequeño que permita detectar si esa regla cambia. Las pruebas de cada paquete siguen junto a su código Go. Los [ejemplos de uso](../../examples/) tienen su propia verificación.
+Each folder groups one topic. To test a rule, use a small program that shows whether that rule changes. The tests of each package stay next to its Go code. The [usage examples](../../examples/) have their own checks.
 
-| Caso | Qué se comprueba |
+| Case | What is checked |
 |---|---|
-| [`functions/multiple_returns.zr`](functions/multiple_returns.zr) | `TestGolden` compara el [Rust emitido](functions/multiple_returns.rs). `TestRun` ejecuta el programa en Lima y compara [la salida](functions/multiple_returns.out). |
-| [`functions/multiple_returns.err.zr`](functions/multiple_returns.err.zr) | `TestErrors` comprueba los errores marcados con `// ERROR:` en la línea correspondiente. |
-| [`modules/local_packages/main.zr`](modules/local_packages/main.zr) | En proyectos de varios archivos, los resultados llevan el nombre de la carpeta, como [`local_packages.out`](modules/local_packages.out). Los proyectos negativos usan `<nombre>.err/main.zr`. |
+| [`functions/multiple_returns.zr`](functions/multiple_returns.zr) | `TestGolden` compares the [emitted Rust](functions/multiple_returns.rs). `TestRun` runs the program and compares [its output](functions/multiple_returns.out). |
+| [`functions/multiple_returns.err.zr`](functions/multiple_returns.err.zr) | `TestErrors` checks the errors marked with `// ERROR:` on the matching line. |
+| [`modules/local_packages/main.zr`](modules/local_packages/main.zr) | In projects with several files, the results are named after the folder, like [`local_packages.out`](modules/local_packages.out). Negative projects use `<name>.err/main.zr`. |
 
-En ambos tipos de caso, `TestWarnings` comprueba los avisos marcados con `// WARNING:`. La carpeta `packages/` contiene las dependencias locales de los casos de módulos. Las pruebas del [lexer](../internal/syntax/testdata/) y los datos del [adaptador de Rust](../internal/driver/testdata/rust/) pertenecen a sus paquetes.
+In both kinds of case, `TestWarnings` checks the warnings marked with `// WARNING:`. The `packages/` folder holds the local dependencies of the module cases. The [lexer](../internal/syntax/testdata/) tests and the [Rust adapter](../internal/driver/testdata/rust/) data belong to their own packages.
 
-El siguiente comando revisa las traducciones y los diagnósticos desde `compiler/` sin ejecutar los programas.
+This command checks the translations and the diagnostics from `compiler/` without running the programs.
 
 ```sh
 go test -run '^(TestGolden|TestErrors|TestWarnings|TestGoldenSafeRust)$' ./internal/driver
 ```
 
-Para comprobar también los ejecutables y las integraciones, usa `go test ./...` con Lima encendida.
+To check the executables and the integrations too, use `go test -timeout 30m ./...` with Rust installed.

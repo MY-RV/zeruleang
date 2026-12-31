@@ -1,7 +1,7 @@
 main() {
   f := () => { divisor := 0; return 1 / divisor }
   {
-    a, e := checked { return f() } // WARNING: checked sin cuentas locales
+    a, e := checked { return f() } // WARNING: checked has no local arithmetic
     stdo.line("no")
   } rescue(e) { stdo.line("afuera: {e}") }
   g := () => { a, e := checked { divisor := 0; return 1 / divisor }; stdo.line(e) }

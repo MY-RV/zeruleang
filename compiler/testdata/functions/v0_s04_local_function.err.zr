@@ -1,3 +1,3 @@
 main() {
-  nested(): i32 { return 1 } // ERROR: esperaba fin de línea, encontré ':'
+  nested(): i32 { return 1 } // ERROR: expected end of line, found ':'
 }

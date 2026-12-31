@@ -28,11 +28,11 @@ main() {
 		docs   string
 		source string
 	}{
-		{"potencia(x, 3)", 0, "pow<T, N>(x: T, n: N): T", "Eleva el número", "pub pow<"},
-		{"Mate:pow(", 5, "Math:pow<T, N>(x: T, n: N): T", "Eleva el número", "pub Math:pow<"},
-		{"Mate:isFinite(", 5, "Math:isFinite<T>(x: T): bool", "número es finito", "pub Math:isFinite<"},
-		{"Finite(PI)", 7, "PI!: f64", "circunferencia", "pub PI!"},
-		{"line(tau)", 5, "TAU!: f64", "vuelta completa", "pub TAU!"},
+		{"potencia(x, 3)", 0, "pow<T, N>(x: T, n: N): T", "Raises the number", "pub pow<"},
+		{"Mate:pow(", 5, "Math:pow<T, N>(x: T, n: N): T", "Raises the number", "pub Math:pow<"},
+		{"Mate:isFinite(", 5, "Math:isFinite<T>(x: T): bool", "number is finite", "pub Math:isFinite<"},
+		{"Finite(PI)", 7, "PI!: f64", "circumference", "pub PI!"},
+		{"line(tau)", 5, "TAU!: f64", "full turn", "pub TAU!"},
 		{"line(E)", 5, "E!: f64", "Euler", "pub E!"},
 	}
 	hovers := make([]int, len(tests))
@@ -43,7 +43,7 @@ main() {
 	}
 	messages := c.finish()
 	if ds := diagnostics(t, messages, path); len(ds) != 1 || len(ds[0]) != 0 {
-		t.Fatalf("diagnósticos de matemáticas: %v", ds)
+		t.Fatalf("math diagnostics: %v", ds)
 	}
 	for i, test := range tests {
 		var hover struct {
@@ -53,7 +53,7 @@ main() {
 			t.Fatal(err)
 		}
 		if got := hover.Contents.Value; !strings.Contains(got, test.want) || !strings.Contains(got, test.docs) {
-			t.Errorf("ayuda para %s: esperaba %q y %q, llegó %s", test.site, test.want, test.docs, got)
+			t.Errorf("help for %s: expected %q and %q, got %s", test.site, test.want, test.docs, got)
 		}
 		var loc location
 		if err := json.Unmarshal(response(t, messages, definitions[i]), &loc); err != nil {
@@ -61,7 +61,7 @@ main() {
 		}
 		path, err := uriPath(loc.URI)
 		if err != nil {
-			t.Fatalf("definición para %s: %v", test.site, err)
+			t.Fatalf("definition for %s: %v", test.site, err)
 		}
 		source, err := os.ReadFile(path)
 		if err != nil {
@@ -69,7 +69,7 @@ main() {
 		}
 		lines := strings.Split(string(source), "\n")
 		if line := loc.Range.Start.Line; line >= len(lines) || !strings.HasPrefix(lines[line], test.source) {
-			t.Errorf("definición para %s: esperaba %q en %v", test.site, test.source, loc)
+			t.Errorf("definition for %s: expected %q in %v", test.site, test.source, loc)
 		}
 	}
 }

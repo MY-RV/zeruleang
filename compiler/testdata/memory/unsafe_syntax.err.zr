@@ -2,18 +2,18 @@ struct Item { value: i32 }
 
 unsafe tag(): i32 { return 1 }
 unsafe({ level: "unstructured" }) Item.get(): i32 { return this.value }
-unsafe({ level: "other" }) invalidMark() {} // ERROR: nivel de unsafe desconocido
-unsafe markedCaller(): i32 { return tag() } // ERROR: solo se llama dentro de un bloque unsafe
+unsafe({ level: "other" }) invalidMark() {} // ERROR: unknown unsafe level "other"
+unsafe markedCaller(): i32 { return tag() } // ERROR: tag() can only be called inside an unsafe block
 
 main() {
-  unsafe({ level: "other" }) {} // ERROR: nivel de unsafe desconocido
-  unsafe(3) {} // ERROR: las opciones de unsafe deben ser un space
-  unsafe({ mode: "structured" }) {} // ERROR: level
+  unsafe({ level: "other" }) {} // ERROR: unknown unsafe level "other"
+  unsafe(3) {} // ERROR: unsafe options must be an argument group; use { level: "structured" } or { level: "unstructured" }
+  unsafe({ mode: "structured" }) {} // ERROR: use level
   unsafe { stdo.line(tag()) }
-  stdo.line(tag()) // ERROR: solo se llama dentro de un bloque unsafe
+  stdo.line(tag()) // ERROR: tag() can only be called inside an unsafe block
   item := Item { value: 1 }
-  stdo.line(item.get()) // ERROR: solo se llama dentro de un bloque unsafe
-  unsafe { raise "falló" } rescue(e) { // WARNING: bloque unsafe innecesario: no usa operaciones de nivel "structured"
-    stdo.line(tag()) // ERROR: solo se llama dentro de un bloque unsafe
+  stdo.line(item.get()) // ERROR: get() can only be called inside an unsafe block of level "unstructured"
+  unsafe { raise "falló" } rescue(e) { // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
+    stdo.line(tag()) // ERROR: tag() can only be called inside an unsafe block
   }
 }

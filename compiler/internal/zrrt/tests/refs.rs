@@ -331,7 +331,7 @@ fn ciclos_bloqueantes_de_dos_y_tres_con_una_sola_victima() {
                         let mut cx = Context::from_waker(Waker::noop());
                         match task.as_mut().poll(&mut cx) {
                             Poll::Ready(failed) => failed,
-                            Poll::Pending => panic!("se aparcó con un candado tomado"),
+                            Poll::Pending => panic!("parked while holding a lock"),
                         }
                     }));
                 }

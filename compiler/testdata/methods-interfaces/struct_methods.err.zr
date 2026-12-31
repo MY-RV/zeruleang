@@ -2,24 +2,24 @@ struct Job { name: text }
 &Job.edit() { this.name = "x" }
 *Job.take(): text { return this.name }
 Job:new(): Job {
-  stdo.line(this) // ERROR: this solo existe
+  stdo.line(this) // ERROR: this is only available inside an instance method
   return Job { name: "new" }
 }
-borrow(j: Job) { j.edit() } // ERROR: préstamo de lectura
+borrow(j: Job) { j.edit() } // ERROR: j is a read borrow
 exclusive(j: &Job) { j.name = "ok" }
 keep(j: *Job) { stdo.line(j.name) }
 main() {
   j! := Job:new()
   j.edit()
   exclusive(j)
-  j.unknown() // ERROR: no tiene el método unknown
-  Job:unknown() // ERROR: no tiene la función asociada unknown
-  Job.edit() // ERROR: Job no existe
-  j.edit(1) // ERROR: pide 0 argumento(s)
+  j.unknown() // ERROR: Job has no method unknown
+  Job:unknown() // ERROR: Job has no associated function unknown
+  Job.edit() // ERROR: Job does not exist
+  j.edit(1) // ERROR: edit() takes 0 argument(s), got 1
   (clone j).take()
   stdo.line(j.name)
   k := Job { name: "k" }
   keep(clone k)
   stdo.line(k.name)
-  exclusive(Job { name: "temporary" }) // ERROR: necesita una variable mutable
+  exclusive(Job { name: "temporary" }) // ERROR: exclusive borrow needs a mutable variable
 }

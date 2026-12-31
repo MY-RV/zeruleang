@@ -24,11 +24,11 @@ main() {
 	read := c.at("hover", path, src, "n}", 0)
 	ms := c.finish()
 	if ds := diagnostics(t, ms, path); len(ds) != 1 || len(ds[0]) != 0 {
-		t.Fatalf("diagnósticos inesperados: %v", ds)
+		t.Fatalf("unexpected diagnostics: %v", ds)
 	}
 	for _, id := range []int{write, read} {
 		if got := string(response(t, ms, id)); !strings.Contains(got, "n: i32") {
-			t.Errorf("hover del campo indexado: %s", got)
+			t.Errorf("hover for indexed field: %s", got)
 		}
 	}
 }

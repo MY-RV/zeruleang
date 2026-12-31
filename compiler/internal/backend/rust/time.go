@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func (e *emitter) timeCall(x *ir.TimeCall, c ctx) string {
@@ -356,7 +356,7 @@ pub(super) fn sleep_async(duration: Time) -> Task<()> {
 `
 
 const timeoutErrorRuntime = `
-fn timeout_error() -> $ERROR { $ERROR::from("se acabó el tiempo".to_owned()) }
+fn timeout_error() -> $ERROR { $ERROR::from("timed out".to_owned()) }
 `
 
 const taskListenerRuntime = `
@@ -396,7 +396,7 @@ impl<T> Drop for TimedListener<'_, T> {
 `
 
 const taskDelivery = `|state| match state.value.as_mut()? {
-            Ok(value) => Some(extract(value).ok_or_else(|| $ERROR::from("el resultado de la tarea ya fue retirado".to_owned()))),
+            Ok(value) => Some(extract(value).ok_or_else(|| $ERROR::from("task result has already been taken".to_owned()))),
             Err(error) => Some(Err(error.clone())),
         }`
 
@@ -466,7 +466,7 @@ pub(super) mod dates {
         if month != 2 { return 30 + (month + month / 8) % 2; }
         28 + (year.rem_euclid(4) == 0 && (year.rem_euclid(100) != 0 || year.rem_euclid(400) == 0)) as i128
     }
-    pub(crate) fn years(ticks: i128) -> i64 { i64::try_from(civil(ticks.div_euclid(DAY)).0).expect("el año no cabe en un i64") }
+    pub(crate) fn years(ticks: i128) -> i64 { i64::try_from(civil(ticks.div_euclid(DAY)).0).expect("the year does not fit in an i64") }
     pub(crate) fn months(ticks: i128) -> i32 { civil(ticks.div_euclid(DAY)).1 as i32 }
     pub(crate) fn days(ticks: i128) -> i32 { civil(ticks.div_euclid(DAY)).2 as i32 }
     pub(crate) fn year_days(ticks: i128) -> i32 {
@@ -484,22 +484,22 @@ pub(super) mod dates {
         let (year, month) = (index.div_euclid(12), index.rem_euclid(12) + 1);
         let day = if carry { day } else { day.min(month_len(year, month)) };
         days_from(year, month, 1).checked_add(day - 1).and_then(|days| days.checked_mul(DAY))
-            .and_then(|date| date.checked_add(ticks.rem_euclid(DAY))).expect("la fecha queda fuera de rango")
+            .and_then(|date| date.checked_add(ticks.rem_euclid(DAY))).expect("the date is out of range")
     }
     pub(crate) fn from(parts: [i128; 9]) -> Result<i128, String> {
         let [year, month, day, rest @ ..] = parts;
-        if !(1..=12).contains(&month) { return Err(format!("el mes {month} no existe; va de 1 a 12")); }
+        if !(1..=12).contains(&month) { return Err(format!("month {month} does not exist; it goes from 1 to 12")); }
         let len = month_len(year, month);
-        if !(1..=len).contains(&day) { return Err(format!("el día {day} no existe: el mes {month} de {year} tiene {len}")); }
+        if !(1..=len).contains(&day) { return Err(format!("day {day} does not exist: month {month} of {year} has {len}")); }
         let mut time = 0;
         for (value, (name, top)) in rest.into_iter().zip([("hour", 24), ("minute", 60), ("second", 60), ("milli", 1000), ("micro", 1000), ("nano", 1000)]) {
-            if !(0..top).contains(&value) { return Err(format!("{name} va de 0 a {}; llegó {value}", top - 1)); }
+            if !(0..top).contains(&value) { return Err(format!("{name} goes from 0 to {}; got {value}", top - 1)); }
             time = time * top + value;
         }
-        days_from(year, month, day).checked_mul(DAY).and_then(|date| date.checked_add(time)).ok_or_else(|| "la fecha queda fuera de rango".to_owned())
+        days_from(year, month, day).checked_mul(DAY).and_then(|date| date.checked_add(time)).ok_or_else(|| "the date is out of range".to_owned())
     }
     pub(crate) fn parse(text: &str) -> Result<i128, String> {
-        parse_iso(text.as_bytes()).unwrap_or_else(|| Err(format!("\"{text}\" no es una fecha; se espera 2026-12-28T22:24:00Z")))
+        parse_iso(text.as_bytes()).unwrap_or_else(|| Err(format!("\"{text}\" is not a date; expected 2026-12-28T22:24:00Z")))
     }
     fn digits(input: &mut &[u8], min: usize, max: usize) -> Option<i128> {
         let count = input.iter().take(max).take_while(|b| b.is_ascii_digit()).count();
@@ -554,7 +554,7 @@ pub(super) mod dates {
             }
             if !input.is_empty() { return None; }
         }
-        Some(from(parts).and_then(|date| date.checked_sub(offset).ok_or_else(|| "la fecha queda fuera de rango".to_owned())))
+        Some(from(parts).and_then(|date| date.checked_sub(offset).ok_or_else(|| "the date is out of range".to_owned())))
     }
     pub(crate) fn write(ticks: i128, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
         let (year, month, day) = civil(ticks.div_euclid(DAY));

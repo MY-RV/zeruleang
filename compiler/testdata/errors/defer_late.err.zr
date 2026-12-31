@@ -8,13 +8,13 @@ take(file: *File) { file.show() }
 main() {
   a := File { name: "one" }
   defer read(a)
-  take(a) // ERROR: a tiene un defer pendiente
+  take(a) // ERROR: a has a pending defer. Write clone a
   b := File { name: "two" }
   defer b.show()
-  take(b) // ERROR: b tiene un defer pendiente
+  take(b) // ERROR: b has a pending defer. Write clone b
   for#files i in 0..2 {
     local := File { name: "temp" }
-    defer#files edit(local) // ERROR: el préstamo mutable de local no llega
-    defer#files { local.rename() } // ERROR: el préstamo mutable de local no llega
+    defer#files edit(local) // ERROR: mutable borrow of local does not reach the defer scope
+    defer#files { local.rename() } // ERROR: mutable borrow of local does not reach the defer scope
   }
 }

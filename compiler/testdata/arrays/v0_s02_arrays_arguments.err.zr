@@ -1,22 +1,22 @@
 struct NoEquality { n: () => i32 }
 main() {
-  bare := i32[] // ERROR: el tipo de array no es un valor
+  bare := i32[] // ERROR: an array type is not a value
   xs := [1]
-  xs.push("bad") // ERROR: argumento de push
-  xs.push(2, "bad") // ERROR: argumento de push
-  xs.push(...["bad"]) // ERROR: esperaba i32
-  xs.push(...1) // ERROR: esperaba i32[]
-  xs.popAt("bad") // ERROR: esperaba usize
+  xs.push("bad") // ERROR: argument to push: expected i32, got text
+  xs.push(2, "bad") // ERROR: argument to push: expected i32, got text
+  xs.push(...["bad"]) // ERROR: expected i32, got text
+  xs.push(...1) // ERROR: expected i32[], got i32
+  xs.popAt("bad") // ERROR: expected usize, got text
   signed := 0i32
-  xs.popAt(signed) // ERROR: esperaba usize
-  xs.reserve("bad") // ERROR: esperaba usize
-  xs.pushAt("bad", 1) // ERROR: esperaba usize
-  missing := i32[]:new({ len: 3 }) // ERROR: necesita fill
-  wrong := Array<i32>:new({ len: 3, fill: "bad" }) // ERROR: esperaba i32
-  mixed := i32[]:new({ cap: 1, len: 1, fill: 2 }) // ERROR: no se mezclan
-  badFields := i32[]:new({ cap: 1, unknown: 2 }) // ERROR: no tiene el campo unknown
+  xs.popAt(signed) // ERROR: expected usize, got i32
+  xs.reserve("bad") // ERROR: expected usize, got text
+  xs.pushAt("bad", 1) // ERROR: expected usize, got text
+  missing := i32[]:new({ len: 3 }) // ERROR: new with len needs an explicit fill
+  wrong := Array<i32>:new({ len: 3, fill: "bad" }) // ERROR: expected i32, got text
+  mixed := i32[]:new({ cap: 1, len: 1, fill: 2 }) // ERROR: new takes either cap or len with fill
+  badFields := i32[]:new({ cap: 1, unknown: 2 }) // ERROR: array new has no field unknown
   noEq := [NoEquality { n: () => 1 }]
-  noEq.contains(NoEquality { n: () => 1 }) // ERROR: contains necesita ==
-  xs.filter((n) => n + 1) // ERROR: esperaba bool
-  xs.map(1) // ERROR: necesita una función
+  noEq.contains(NoEquality { n: () => 1 }) // ERROR: contains needs == for NoEquality
+  xs.filter((n) => n + 1) // ERROR: expected bool, got i32
+  xs.map(1) // ERROR: map needs a function
 }

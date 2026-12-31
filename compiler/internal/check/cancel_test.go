@@ -3,7 +3,7 @@ package check
 import (
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func TestCancelWaitOptions(t *testing.T) {
@@ -33,7 +33,7 @@ main() {
 		})
 	}
 	if len(waits) != 2 || !waits[0].CancelFirst || waits[1].CancelFirst {
-		t.Fatalf("orden de opciones: %+v", waits)
+		t.Fatalf("option order: %+v", waits)
 	}
 	for _, join := range waits {
 		if join.Cancel.Type() != ir.CancelToken || join.Timeout.Type() != ir.Time {

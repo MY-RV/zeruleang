@@ -2,12 +2,12 @@ import { Stamp, Cursor } from "./model"
 max<T: Ordered>(a: T, b: T): T { return a > b ? a : b }
 main() {
   a := Stamp { n: 1 }
-  stdo.line(a == a) // ERROR: es loc
-  stdo.line(a) // ERROR: es loc
-  stdo.line("{a}") // ERROR: es loc
-  b := max(a, a) // ERROR: es loc
-  for x in a { } // ERROR: es loc
+  stdo.line(a == a) // ERROR: protocol [==] is loc
+  stdo.line(a) // ERROR: protocol [text] is loc
+  stdo.line("{a}") // ERROR: protocol [text] is loc
+  b := max(a, a) // ERROR: protocol [<] is loc
+  for x in a { } // ERROR: protocol [iterator] is loc
   cursor := Cursor { n: 0 }
-  for x in cursor { } // ERROR: es loc
-  abstract: Iterator<i32> = Cursor { n: 0 } // ERROR: es loc
+  for x in cursor { } // ERROR: method next is loc
+  abstract: Iterator<i32> = Cursor { n: 0 } // ERROR: method next is loc
 }

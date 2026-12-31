@@ -1,5 +1,5 @@
 calcular#funcion(): i32 {
- n := if true { return#funcion 4 } else { return 0 } // WARNING: esta condición siempre se cumple
+ n := if true { return#funcion 4 } else { return 0 } // WARNING: condition is always true
  return n
 }
 main() { stdo.line(calcular()) }

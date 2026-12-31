@@ -1,2 +1,2 @@
-import { Duration, Instant } from "zr:time" // ERROR: Duration no existe en zr:time
+import { Duration, Instant } from "zr:time" // ERROR: Duration does not exist in zr:time
 main() {}

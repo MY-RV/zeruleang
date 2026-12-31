@@ -99,7 +99,7 @@ impl crate::System {
     }
 
     pub fn release(&self, p: Ptr<u8>, bytes: usize, align: usize) {
-        let layout = Layout::from_size_align(bytes, align).expect("reserva inválida");
+        let layout = Layout::from_size_align(bytes, align).expect("invalid allocation");
         assert_ne!(bytes, 0);
         // También hay reservas manuales que no pasan por Allocation.
         freed(p.addr(), bytes);

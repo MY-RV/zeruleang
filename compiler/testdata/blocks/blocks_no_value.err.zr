@@ -1,44 +1,44 @@
 run() {}
 scope() {
-  x := { run() } // ERROR: este bloque no devuelve nada
+  x := { run() } // ERROR: this block returns nothing
 }
 condition(c: bool) {
-  x := if c { run() } // ERROR: este bloque no devuelve nada
+  x := if c { run() } // ERROR: this block returns nothing
 }
 both(c: bool) {
-  x := if c { run() } else { run() } // ERROR: este bloque no devuelve nada
+  x := if c { run() } else { run() } // ERROR: this block returns nothing
 }
 iteration() {
-  x := for n in [1, 2] {} // ERROR: este bloque no devuelve nada
+  x := for n in [1, 2] {} // ERROR: this block returns nothing
 }
 stopped() {
-  x := for { break } // ERROR: este bloque no devuelve nada // WARNING: break deja el for sin valor
+  x := for { break } // ERROR: this block returns nothing // WARNING: break leaves the for loop without a value
 }
 selection(c: bool) {
-  x := match c { true => { run() }; false => { run() } } // ERROR: este bloque no devuelve nada
+  x := match c { true => { run() }; false => { run() } } // ERROR: this block returns nothing
 }
 partialSelection() {
-  x := match 1 { 1 => {} } // ERROR: este bloque no devuelve nada
+  x := match 1 { 1 => {} } // ERROR: this block returns nothing
 }
 stoppedSelection() {
-  x := match 1 { 1 => { break }; else => {} } // ERROR: este bloque no devuelve nada
+  x := match 1 { 1 => { break }; else => {} } // ERROR: this block returns nothing
 }
 divergentBranch(c: bool) {
-  x := if c => raise "failure" // ERROR: este bloque no devuelve nada
+  x := if c => raise "failure" // ERROR: this block returns nothing
 }
 divergentIteration() {
-  x := for n in [1] { return raise "failure" } // ERROR: este bloque no devuelve nada
+  x := for n in [1] { return raise "failure" } // ERROR: this block returns nothing
 }
 recovered() {
-  x := { raise "failure" } rescue {} // ERROR: este bloque no devuelve nada
+  x := { raise "failure" } rescue {} // ERROR: this block returns nothing
 }
 nestedScope() {
-  x := { { run() }; run() } // ERROR: este bloque no devuelve nada
+  x := { { run() }; run() } // ERROR: this block returns nothing
 }
 unreachableReturn(c: bool) {
-  x := if c { raise "failure"; return 1 } // ERROR: este bloque no devuelve nada
+  x := if c { raise "failure"; return 1 } // ERROR: this block returns nothing
 }
 annotated() {
-  x: i32? = {} // ERROR: este bloque no devuelve nada
+  x: i32? = {} // ERROR: this block returns nothing
 }
 main() {}

@@ -8,7 +8,7 @@ main() {
   peerDone := clone done
   loser := async {
     parked := thread park(peerOpen)
-    parked.wait() // WARNING: se ignora un Result
+    parked.wait() // WARNING: unused Result
     stdo.line("race loser finished")
     peerDone.v.set(true)
     peerDone.v.wakeAll()

@@ -14,8 +14,8 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/my-rv/zeruleang/internal/driver"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/driver"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 type position struct {
@@ -75,7 +75,7 @@ func Serve(in io.Reader, out io.Writer) error {
 		}
 		var req request
 		if err := json.Unmarshal(body, &req); err != nil {
-			if err = s.write(map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": "JSON inválido"}}); err != nil {
+			if err = s.write(map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": "invalid JSON"}}); err != nil {
 				return err
 			}
 			continue
@@ -86,7 +86,7 @@ func Serve(in io.Reader, out io.Writer) error {
 		}
 		if exit {
 			if !s.shutdown {
-				return fmt.Errorf("exit antes de shutdown")
+				return fmt.Errorf("exit before shutdown")
 			}
 			return nil
 		}
@@ -101,7 +101,7 @@ func readMessage(r *bufio.Reader) ([]byte, error) {
 			return nil, err
 		}
 		if len(line) > 8192 {
-			return nil, fmt.Errorf("cabecera LSP demasiado larga")
+			return nil, fmt.Errorf("LSP header too long")
 		}
 		line = strings.TrimRight(line, "\r\n")
 		if line == "" {
@@ -109,18 +109,18 @@ func readMessage(r *bufio.Reader) ([]byte, error) {
 		}
 		key, value, ok := strings.Cut(line, ":")
 		if !ok {
-			return nil, fmt.Errorf("cabecera LSP inválida")
+			return nil, fmt.Errorf("invalid LSP header")
 		}
 		if strings.EqualFold(key, "Content-Length") {
 			var err error
 			n, err = strconv.Atoi(strings.TrimSpace(value))
 			if err != nil || n < 0 || n > 32<<20 {
-				return nil, fmt.Errorf("Content-Length inválido")
+				return nil, fmt.Errorf("invalid Content-Length")
 			}
 		}
 	}
 	if n < 0 {
-		return nil, fmt.Errorf("falta Content-Length")
+		return nil, fmt.Errorf("missing Content-Length")
 	}
 	body := make([]byte, n)
 	_, err := io.ReadFull(r, body)
@@ -153,7 +153,7 @@ func decode(params json.RawMessage, v any) bool { return json.Unmarshal(params, 
 func (s *server) handle(req request) (exit bool, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			err = s.respond(req, nil, -32603, "no se pudo analizar el fragmento")
+			err = s.respond(req, nil, -32603, "could not analyze the fragment")
 		}
 	}()
 	if req.Method == "exit" {
@@ -168,10 +168,10 @@ func (s *server) handle(req request) (exit bool, err error) {
 		return false, s.respond(req, nil, 0, "")
 	}
 	if s.shutdown {
-		return false, s.respond(req, nil, -32600, "el servidor está cerrado")
+		return false, s.respond(req, nil, -32600, "server is shut down")
 	}
 	if !s.initialized {
-		return false, s.respond(req, nil, -32002, "el servidor no está inicializado")
+		return false, s.respond(req, nil, -32002, "server is not initialized")
 	}
 	var p struct {
 		TextDocument   document `json:"textDocument"`
@@ -187,7 +187,7 @@ func (s *server) handle(req request) (exit bool, err error) {
 		return false, nil
 	case "textDocument/didOpen", "textDocument/didChange", "textDocument/didSave", "textDocument/didClose":
 		if !decode(req.Params, &p) {
-			return false, s.respond(req, nil, -32602, "parámetros inválidos")
+			return false, s.respond(req, nil, -32602, "invalid parameters")
 		}
 		path, e := uriPath(p.TextDocument.URI)
 		if e != nil {
@@ -227,7 +227,7 @@ func (s *server) handle(req request) (exit bool, err error) {
 		return false, s.refresh()
 	case "textDocument/definition", "textDocument/hover", "textDocument/completion":
 		if !decode(req.Params, &p) {
-			return false, s.respond(req, nil, -32602, "parámetros inválidos")
+			return false, s.respond(req, nil, -32602, "invalid parameters")
 		}
 		path, e := uriPath(p.TextDocument.URI)
 		if e != nil {
@@ -273,7 +273,7 @@ func (s *server) handle(req request) (exit bool, err error) {
 		}
 		return false, s.respond(req, v, 0, "")
 	default:
-		return false, s.respond(req, nil, -32601, "método no disponible")
+		return false, s.respond(req, nil, -32601, "method unavailable")
 	}
 }
 func (s *server) overlays() map[string]string {
@@ -413,11 +413,11 @@ func uriPath(raw string) (string, error) {
 		return "", e
 	}
 	if u.Scheme != "file" || u.Host != "" && u.Host != "localhost" {
-		return "", fmt.Errorf("se necesita un URI file local")
+		return "", fmt.Errorf("a local file URI is required")
 	}
 	p := filepath.FromSlash(u.Path)
 	if !filepath.IsAbs(p) {
-		return "", fmt.Errorf("se necesita una ruta absoluta")
+		return "", fmt.Errorf("an absolute path is required")
 	}
 	return filepath.Clean(p), nil
 }

@@ -5,16 +5,16 @@ escribir(r: Ref<i32>) {}
 congelar(i: IRef<i32>) {}
 
 main() {
-  a := VRef:new(3) // ERROR: VRef:new necesita un Ref o un IRef
-  b := vref 5 // ERROR: VRef:new necesita un Ref o un IRef
+  a := VRef:new(3) // ERROR: VRef:new needs a Ref or an IRef, got i32
+  b := vref 5 // ERROR: VRef:new needs a Ref or an IRef, got i32
   r := Ref:new(1)
   i := iref 2
   v := vref r
-  ver(r) // ERROR: esperaba VRef<i32>, llegó Ref<i32>
-  ver(i) // ERROR: esperaba VRef<i32>, llegó IRef<i32>
-  escribir(v) // ERROR: esperaba Ref<i32>, llegó VRef<i32>
-  congelar(v) // ERROR: esperaba IRef<i32>, llegó VRef<i32>
-  c := VRef:new(v) // ERROR: VRef:new necesita un Ref o un IRef
-  d := ref v // ERROR: ref no acepta VRef
-  e := ref i // ERROR: ref no acepta IRef
+  ver(r) // ERROR: expected VRef<i32>, got Ref<i32>
+  ver(i) // ERROR: expected VRef<i32>, got IRef<i32>
+  escribir(v) // ERROR: expected Ref<i32>, got VRef<i32>
+  congelar(v) // ERROR: expected IRef<i32>, got VRef<i32>
+  c := VRef:new(v) // ERROR: VRef:new needs a Ref or an IRef, got VRef<i32>
+  d := ref v // ERROR: ref does not accept VRef<i32>
+  e := ref i // ERROR: ref does not accept IRef<i32>
 }

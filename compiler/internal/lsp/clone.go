@@ -34,7 +34,7 @@ func (x *index) cloneCompletion(path string, p position) []map[string]any {
 	typ := m[1] + m[2]
 	return append(items, map[string]any{
 		"label": "[clone]", "kind": 2, "detail": typ + ".[clone](): " + typ,
-		"documentation": "Define el valor que devuelve clone para este tipo, incluso dentro de otro.",
+		"documentation": "Defines the value clone returns for this type, including when nested inside another type.",
 		"textEdit":      map[string]any{"range": span{Start: protocolPos(fi.src, start), End: protocolPos(fi.src, end)}, "newText": "[clone]"},
 	})
 }

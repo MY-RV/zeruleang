@@ -30,7 +30,7 @@ func TestExamples(t *testing.T) {
 		switch ext {
 		case ".in":
 			if _, err := os.Stat(base + ".out"); err != nil {
-				t.Errorf("entrada sin salida esperada: %v", err)
+				t.Errorf("input is missing expected output: %v", err)
 			}
 		case ".out":
 			name, _, _ := strings.Cut(filepath.Base(base), ".")
@@ -39,7 +39,7 @@ func TestExamples(t *testing.T) {
 		}
 	}
 	if len(cases) == 0 {
-		t.Fatal("no se encontraron casos de ejemplo")
+		t.Fatal("no example cases found")
 	}
 	for _, source := range slices.Sorted(maps.Keys(cases)) {
 		t.Run(strings.TrimPrefix(source, examples+"/"), func(t *testing.T) {
@@ -73,7 +73,7 @@ func TestExamples(t *testing.T) {
 						t.Fatalf("%v: %s", err, &stderr)
 					}
 					if !bytes.Equal(stdout.Bytes(), want) || stderr.Len() != 0 {
-						t.Errorf("stdout=%q, stderr=%q, se esperaba stdout=%q", stdout.Bytes(), stderr.Bytes(), want)
+						t.Errorf("stdout=%q, stderr=%q, expected stdout=%q", stdout.Bytes(), stderr.Bytes(), want)
 					}
 				})
 			}
@@ -89,9 +89,9 @@ func TestExamplesAsync(t *testing.T) {
 		t.Skip(err)
 	}
 	for _, tc := range []struct{ name, output string }{
-		{"async-fs", "hola desde un archivo\ntrue\n"},
-		{"async-sleep", "rápida media lenta\nganó b\n"},
-		{"async-http", "el cliente recibió: hola desde zerulean\n"},
+		{"async-fs", "hello from a file\ntrue\n"},
+		{"async-sleep", "fast medium slow\nb won\n"},
+		{"async-http", "the client received: hello from zerulean\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cleanBuilds(t)
@@ -103,16 +103,17 @@ func TestExamplesAsync(t *testing.T) {
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
-/usr/bin/timeout --kill-after=2 20 "$1"`
+exec_with_limit() { if [ -x /usr/bin/timeout ]; then /usr/bin/timeout --kill-after=2 20 "$@"; else "$@"; fi; }
+exec_with_limit "$1"`
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			cmd := runner.ExecCmd(ctx, []string{"NO_PROXY=127.0.0.1", "no_proxy=127.0.0.1"}, "/bin/bash", "-c", script, "test-async", binary)
 			out, err := cmd.Output()
 			if err != nil {
-				t.Fatalf("ejecución de %s: %s (stdout %q)", tc.name, commandError(err), out)
+				t.Fatalf("running %s: %s (stdout %q)", tc.name, commandError(err), out)
 			}
 			if string(out) != tc.output {
-				t.Errorf("salida %q, se esperaba %q", out, tc.output)
+				t.Errorf("output %q, expected %q", out, tc.output)
 			}
 		})
 	}
@@ -131,27 +132,27 @@ func TestExamplesWeb(t *testing.T) {
 	// on assertion failures. Do not talk to another instance on the demo port.
 	script := `set -eu
 if (echo > /dev/tcp/127.0.0.1/3000) 2>/dev/null; then
-    echo "el puerto 3000 ya está en uso en Lima" >&2; exit 1
+    echo "port 3000 is already in use in Lima" >&2; exit 1
 fi
 "$1" &
 server=$!
 trap 'kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true' EXIT
 for ((i=0; i<100; i++)); do
     kill -0 "$server"
-    if curl -fsS --noproxy '*' --max-time 1 -o /dev/null http://127.0.0.1:3000/hola 2>/dev/null; then break; fi
+    if curl -fsS --noproxy '*' --max-time 1 -o /dev/null http://127.0.0.1:3000/hello 2>/dev/null; then break; fi
     sleep 0.1
 done
 check() {
     local got
     got=$(curl -sS --noproxy '*' --max-time 2 -w '#%{http_code}' "http://127.0.0.1:3000$1")
-    [[ "$got" == "$2" ]] || { echo "GET $1: respuesta [$got]; se esperaba [$2]" >&2; exit 1; }
+    [[ "$got" == "$2" ]] || { echo "GET $1: got [$got]; expected [$2]" >&2; exit 1; }
 }
-check /hola 'hola desde zerulean#200'
-check /hora 'son las 12#200'
+check /hello 'hello from zerulean#200'
+check /time "it's 12 o'clock#200"
 kill -0 "$server"`
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if out, err := runner.ExecCmd(ctx, nil, "/usr/bin/timeout", "--kill-after=2", "20", "/bin/bash", "-c", script, "test-web", binary).CombinedOutput(); err != nil {
+	if out, err := runner.ExecCmd(ctx, nil, "/bin/bash", "-c", `if [ -x /usr/bin/timeout ]; then exec /usr/bin/timeout --kill-after=2 20 /bin/bash -c "$@"; fi; exec /bin/bash -c "$@"`, "limit", script, "test-web", binary).CombinedOutput(); err != nil {
 		t.Fatalf("servidor web: %v\n%s", err, out)
 	}
 }

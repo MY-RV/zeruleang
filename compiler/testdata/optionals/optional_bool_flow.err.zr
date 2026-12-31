@@ -2,8 +2,8 @@ pair(): bool?, Error? { return false, nil }
 main() {
   value, err := pair()
   if value { } else {
-    e: Error = err // ERROR: err puede estar vacío
+    e: Error = err // ERROR: err may be empty
   }
   b: bool? = nil
-  if !b { c: bool = b } // ERROR: b puede estar vacío
+  if !b { c: bool = b } // ERROR: b may be empty
 }

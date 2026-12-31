@@ -2,8 +2,8 @@ package check
 
 import (
 	"flag"
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 	"strings"
 	"testing"
 )
@@ -70,13 +70,13 @@ main() {
 
 func TestFailureDiagnostics(t *testing.T) {
 	cases := []struct{ src, want string }{
-		{`main() { x: i32 = if true { return 1 } }`, "falta return"},
-		{`main() { if true { return#missing } }`, "no hay un scope"},
-		{`main() { x := if true => 1 else => "x" }`, "esperaba text"},
-		{`main() { raise 1 }`, "raise necesita"},
-		{`main() { x := checked: i32 { stdo.line("x") } }`, "falta return"},
-		{`main() { x := 1; stdo.line(x?.a) }`, "?. necesita un opcional"},
-		{`main() { defer { return 1 } }`, "defer no puede devolver: corre al salir"},
+		{`main() { x: i32 = if true { return 1 } }`, "missing return"},
+		{`main() { if true { return#missing } }`, "no enclosing scope"},
+		{`main() { x := if true => 1 else => "x" }`, "expected text"},
+		{`main() { raise 1 }`, "raise needs"},
+		{`main() { x := checked: i32 { stdo.line("x") } }`, "missing return"},
+		{`main() { x := 1; stdo.line(x?.a) }`, "?. needs an optional"},
+		{`main() { defer { return 1 } }`, "return cannot cross the defer boundary; defer runs on scope exit"},
 	}
 	for _, tt := range cases {
 		t.Run(tt.want, func(t *testing.T) {
@@ -144,19 +144,19 @@ func TestDeferCapturesAndMoves(t *testing.T) {
 		t.Fatalf("moved defer: %+v", d)
 	}
 	_, errs = checkedSource(t, `main() { s := "x"; defer { stdo.line(s) }; x := s }`)
-	if len(errs) == 0 || !strings.Contains(errs[0].Msg, "defer pendiente") {
+	if len(errs) == 0 || !strings.Contains(errs[0].Msg, "pending defer") {
 		t.Fatalf("deferred move allowed: %v", errs)
 	}
 }
 
 func TestFailureScopeAndFlowSafety(t *testing.T) {
 	cases := []struct{ src, want string }{
-		{`main() { x := { inner := 1; raise "x" } rescue(e) { return inner } }`, "inner no existe"},
-		{`main() { x:i32?=1; if x!=nil { { x=nil; raise "x" } rescue(e) { stdo.line(x+1) } } }`, "puede estar vacío"},
-		{`main() { s:="x"; match true { true=>{ t:=s; raise "x" }; else=>{} } rescue(e) { stdo.line(s) } }`, "ya no tiene valor"},
-		{`main() { x:i32?=1; if x!=nil { defer { stdo.line(x+1) } } }`, "puede estar vacío"},
-		{`main() { x:i32?=1; if x!=nil { { defer { x=nil } }; stdo.line(x+1) } }`, "puede estar vacío"},
-		{`main() { partial: i32 = { if true { return 1 } }; infinite:i32={ for {} } }`, "falta return"},
+		{`main() { x := { inner := 1; raise "x" } rescue(e) { return inner } }`, "inner does not exist"},
+		{`main() { x:i32?=1; if x!=nil { { x=nil; raise "x" } rescue(e) { stdo.line(x+1) } } }`, "may be empty"},
+		{`main() { s:="x"; match true { true=>{ t:=s; raise "x" }; else=>{} } rescue(e) { stdo.line(s) } }`, "no longer has a value"},
+		{`main() { x:i32?=1; if x!=nil { defer { stdo.line(x+1) } } }`, "may be empty"},
+		{`main() { x:i32?=1; if x!=nil { { defer { x=nil } }; stdo.line(x+1) } }`, "may be empty"},
+		{`main() { partial: i32 = { if true { return 1 } }; infinite:i32={ for {} } }`, "missing return"},
 	}
 	for _, tt := range cases {
 		_, errs := checkedSource(t, tt.src)
@@ -226,7 +226,7 @@ func TestDeferredBoundaryAndLocalControl(t *testing.T) {
 	_, errs = checkedSource(t, `main() { #outer {defer {defer#outer {stdo.line("x")}}} }`)
 	found := false
 	for _, e := range errs {
-		found = found || strings.Contains(e.Msg, "no cruza otro defer")
+		found = found || strings.Contains(e.Msg, "cannot cross another defer")
 	}
 	if !found {
 		t.Fatalf("crossing deferred boundary accepted: %v", errs)

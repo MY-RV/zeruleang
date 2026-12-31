@@ -1,11 +1,11 @@
 main() {
   p := (1, 2)
-  q := p // WARNING: solo renombra p
-  stdo.line(p.0) // ERROR: p ya no tiene valor
+  q := p // WARNING: q just renames p
+  stdo.line(p.0) // ERROR: p no longer has a value: it moved to q (line 3). Use clone p if you need a copy
   stdo.line(q.1)
   n: i32? = 4
-  m := n // WARNING: solo renombra n
-  stdo.line(n) // ERROR: n ya no tiene valor
+  m := n // WARNING: m just renames n
+  stdo.line(n) // ERROR: n no longer has a value: it moved to m (line 7). Use clone n if you need a copy
   stdo.line(m)
 }
 
@@ -15,6 +15,6 @@ usedAfterDispose() {
   a := Flag.On
   b := a
   a.dispose()
-  stdo.line(a) // ERROR: a ya no tiene valor
+  stdo.line(a) // ERROR: a no longer has a value: it moved to dispose() (line 17). Use clone a if you need a copy
   stdo.line(b)
 }

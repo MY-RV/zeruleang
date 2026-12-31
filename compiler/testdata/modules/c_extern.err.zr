@@ -5,11 +5,11 @@ interface Agrupada { f(p: Par): i32 }
 interface Invalida { puts(s: text): i32 }
 interface Matematica { cos(x: f64): f64 }
 
-grupo! := Extern:new<Agrupada>("c") // ERROR: sin marcas, space
-mala! := Extern:new<Invalida>("c") // ERROR: no cruza a C
-global := Extern:new<Matematica>("m") // ERROR: constante de nivel superior
-otro! := Extern:new<i32>("m") // ERROR: una interfaz sin genéricos
+grupo! := Extern:new<Agrupada>("c") // ERROR: f needs C parameters without marks, argument groups, default values, or variadics
+mala! := Extern:new<Invalida>("c") // ERROR: type text of puts cannot cross into C
+global := Extern:new<Matematica>("m") // ERROR: Extern:new is only allowed as the value of a top-level constant
+otro! := Extern:new<i32>("m") // ERROR: Extern:new needs a nongeneric interface
 
 main() {
-  _local := Extern:new<Matematica>("m") // ERROR: constante de nivel superior
+  _local := Extern:new<Matematica>("m") // ERROR: Extern:new is only allowed as the value of a top-level constant
 }

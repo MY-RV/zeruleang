@@ -3,8 +3,8 @@ package lsp
 import (
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Los tipos de una instancia se conservan también mientras se escribe la
@@ -35,30 +35,30 @@ func (x *index) collectionSymbol(base *symbol, args []string) *symbol {
 	method := func(n, signature, docs string, ret *symbol) {
 		s.fields[n] = &symbol{name: n, signature: signature, docs: docs, ret: ret}
 	}
-	method("new", name+":new(): "+name, "Crea la colección vacía.", s)
+	method("new", name+":new(): "+name, "Creates an empty collection.", s)
 	s.fields["new"].associated = true
-	method("len", "len(): usize", "Cantidad de entradas.", x.primitives["usize"])
-	method("clear", "&clear()", "Suelta las entradas en orden de inserción.", nil)
-	method("dispose", "*dispose()", "Entrega la colección y suelta sus entradas en orden.", nil)
+	method("len", "len(): usize", "Number of entries.", x.primitives["usize"])
+	method("clear", "&clear()", "Drops the entries in insertion order.", nil)
+	method("dispose", "*dispose()", "Takes the collection and drops its entries in order.", nil)
 	if len(args) == 1 {
-		method("add", "&add(x: *"+key+")", "Agrega el elemento si todavía no está.", nil)
-		method("tryAdd", "&tryAdd(x: *"+key+"): Result<void>", "Si ya está, devuelve el error «ya está» y conserva el conjunto.", nil)
-		method("remove", "&remove(x: "+key+"): Result<void>", "Quita el elemento o devuelve un error si falta.", nil)
-		method("contains", "contains(x: "+key+"): bool", "Comprueba si el conjunto tiene el elemento.", x.primitives["bool"])
+		method("add", "&add(x: *"+key+")", "Adds the element if it is not there yet.", nil)
+		method("tryAdd", "&tryAdd(x: *"+key+"): Result<void>", "If it is already there, returns the error \"already present\" and leaves the set unchanged.", nil)
+		method("remove", "&remove(x: "+key+"): Result<void>", "Removes the element, or returns an error if it is missing.", nil)
+		method("contains", "contains(x: "+key+"): bool", "Checks whether the set has the element.", x.primitives["bool"])
 		return s
 	}
 	v := args[1]
 	pair := "(k: *" + key + ", v: *" + v + ")"
-	method("set", "&set"+pair, "Pone el valor. Reemplazarlo conserva su lugar.", nil)
-	method("trySet", "&trySet"+pair+": Result<void>", "Si la clave ya está, devuelve el error «la clave ya está» y conserva el mapa.", nil)
+	method("set", "&set"+pair, "Sets the value. Replacing it keeps its place in the order.", nil)
+	method("trySet", "&trySet"+pair+": Result<void>", "If the key is already there, returns the error \"key already present\" and leaves the map unchanged.", nil)
 	result := "Result<" + v + ">"
-	method("get", "get(k: "+key+"): "+result, "Presta el valor, o da el error «la clave no está».\n\n```zr\nv, e := mapa.get(k)\n```", &symbol{name: result})
-	method("getOrSet", "&getOrSet"+pair+": &"+v, "Presta el valor en exclusiva. Si la clave no estaba, primero pone v.", nil)
-	method("remove", "&remove(k: "+key+"): Result<"+v+">", "Entrega el valor o devuelve el error «la clave no está».", nil)
-	method("contains", "contains(k: "+key+"): bool", "Comprueba si la clave está, incluso cuando su valor es nil.", x.primitives["bool"])
+	method("get", "get(k: "+key+"): "+result, "Lends the value, or gives the error “the key is missing”.\n\n```zr\nv, e := map.get(k)\n```", &symbol{name: result})
+	method("getOrSet", "&getOrSet"+pair+": &"+v, "Lends the value exclusively. If the key was missing, sets v first.", nil)
+	method("remove", "&remove(k: "+key+"): Result<"+v+">", "Gives you the value, or returns the error \"key not found\".", nil)
+	method("contains", "contains(k: "+key+"): bool", "Checks whether the key is there, even when its value is nil.", x.primitives["bool"])
 	for n, typ := range map[string]string{"keys": key, "values": v} {
 		view := collectionTraversal(typ)
-		method(n, n+"(): "+view.name, "Recorrido prestado en orden de inserción, sin copiar.", view)
+		method(n, n+"(): "+view.name, "Borrowed iteration in insertion order, without copying.", view)
 	}
 	return s
 }
@@ -75,11 +75,11 @@ func collectionTraversal(elem string) *symbol {
 		"get":      "get(i: usize): Result<" + elem + ">",
 		"contains": "contains(x: " + elem + "): bool",
 		"indexOf":  "indexOf(x: " + elem + "): usize?",
-		"toSorted": "toSorted(antes?: (a: " + elem + ", b: " + elem + ") => bool): " + elem + "[]",
+		"toSorted": "toSorted(before?: (a: " + elem + ", b: " + elem + ") => bool): " + elem + "[]",
 	} {
 		s.fields[n] = &symbol{name: n, signature: sig, docs: builtinDocs[n]}
 		if n == "filter" && strings.HasPrefix(result, "Iterable<") {
-			s.fields[n].docs = "Presta los elementos que cumplen el predicado, sin clonarlos."
+			s.fields[n].docs = "Lends the elements that match the predicate, without cloning them."
 		}
 	}
 	return s

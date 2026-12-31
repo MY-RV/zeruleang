@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/my-rv/zeruleang/internal/adapter"
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/adapter"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func visibility(vis string) string {

@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) block(b *syntax.Block) *ir.Block {
@@ -111,11 +111,11 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 	switch s := s.(type) {
 	case *syntax.YieldStmt:
 		if c.inLock() {
-			c.errf(s.Pos, "dentro de lock no se puede hacer yield; suelta el permiso primero")
+			c.errf(s.Pos, "cannot yield inside lock; release the permit first")
 			return nil
 		}
 		if c.yieldElem == nil || c.deferDepth > 0 {
-			c.errf(s.Pos, "yield solo se usa en un cuerpo Yield<T>, fuera de defer")
+			c.errf(s.Pos, "yield is only allowed in a Yield<T> body outside defer")
 			return nil
 		}
 		x := c.ownedExpr(s.Value, c.yieldElem)
@@ -134,7 +134,7 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 			copy.Type = nil
 			out := c.switchExpr(&copy, ir.Void, false).(*ir.Switch)
 			if !c.st.dead && !nullableValue(t) {
-				c.errf(s.Pos, "falta return: el match tipado tiene un caso sin valor; usa %s?", t)
+				c.errf(s.Pos, "missing return: typed match has a case without a value; use %s?", t)
 			}
 			return out
 		}
@@ -145,7 +145,7 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 			want = c.resolveType(s.Type)
 		}
 		if s.Value == nil {
-			c.errf(s.Pos, "una variable se declara con su valor; agrega = … a la declaración de %s", s.Name)
+			c.errf(s.Pos, "a variable declaration needs a value; add = … to the declaration of %s", s.Name)
 			c.declare(s.Name, s.Pos, want, s.Fixed)
 			return nil
 		}
@@ -183,7 +183,7 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 			c.assignable(val, t, s.Value.ExprPos())
 		}
 		if val.Type() == ir.Void {
-			c.errf(s.Value.ExprPos(), "eso no devuelve nada; no hay valor que guardar en %s", s.Name)
+			c.errf(s.Value.ExprPos(), "this expression returns nothing; there is no value to store in %s", s.Name)
 			t = ir.Invalid
 		}
 
@@ -285,7 +285,7 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 			c.warnIgnoredResult(x, s.Pos)
 			return &ir.ExprStmt{X: x, Discard: s.Discard}
 		}
-		c.errf(s.Pos, "esta expresión no hace nada: guárdala (x := …) o quítala")
+		c.errf(s.Pos, "this expression has no effect; store it (x := …) or remove it")
 		return nil
 
 	case *syntax.DeferStmt:
@@ -303,7 +303,7 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 		}
 		if s.Function && c.taskReturn != nil {
 			if !c.deferAllows(c.taskReturn) {
-				c.errf(s.Pos, "defer no puede devolver: corre al salir")
+				c.errf(s.Pos, "return cannot cross the defer boundary; defer runs on scope exit")
 			}
 			prior := c.blockReturn
 			c.blockReturn = c.taskReturn
@@ -315,11 +315,11 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 			for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
 				if s.Label != "" && ctx.name == s.Label || s.Label == "" && ctx.implicit {
 					if ctx.deferBody && s.Value != nil {
-						c.errf(s.Pos, "defer no puede devolver: corre al salir")
+						c.errf(s.Pos, "return cannot cross the defer boundary; defer runs on scope exit")
 						return nil
 					}
 					if !c.deferAllows(ctx) {
-						c.errf(s.Pos, "defer no puede devolver: corre al salir")
+						c.errf(s.Pos, "return cannot cross the defer boundary; defer runs on scope exit")
 					}
 					prior := c.blockReturn
 					c.blockReturn = ctx
@@ -329,12 +329,12 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 				}
 			}
 			if s.Label != "" {
-				c.errf(s.Pos, "no hay un scope con #%s alrededor", s.Label)
+				c.errf(s.Pos, "no enclosing scope with label #%s", s.Label)
 				return nil
 			}
 		}
 		if c.deferDepth > 0 {
-			c.errf(s.Pos, "defer no puede devolver: corre al salir")
+			c.errf(s.Pos, "return cannot cross the defer boundary; defer runs on scope exit")
 		}
 		for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
 			ctx.escaped = true
@@ -361,9 +361,9 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 		}
 		switch {
 		case s.Value == nil && c.fn.Ret != ir.Void && c.fn.Ret != ir.Invalid:
-			c.errf(s.Pos, "%s() debe devolver %s", c.fn.Name, c.fn.Ret)
+			c.errf(s.Pos, "%s() must return %s", c.fn.Name, c.fn.Ret)
 		case s.Value != nil && c.fn.Ret == ir.Void:
-			c.errf(s.Value.ExprPos(), "%s() no devuelve nada; quita el valor o declara el tipo: %s(): T", c.fn.Name, c.fn.Name)
+			c.errf(s.Value.ExprPos(), "%s() returns nothing; remove the value or declare the type: %s(): T", c.fn.Name, c.fn.Name)
 		case s.Value != nil:
 			closeViewExpr := c.openViewExpr(s.Value, c.fn.Ret, c.arrow == nil)
 			r.Value = c.returnResult(c.ownedReturnExpr(s.Value, c.fn.Ret), c.fn.Ret, s.Pos)
@@ -407,14 +407,14 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 			for ctx := c.blockReturn; ctx != nil; ctx = ctx.outer {
 				if ctx.switchScope && (s.Label != "" && ctx.name == s.Label || s.Label == "" && ctx.loopDepth == len(c.loops)) {
 					if !c.deferAllows(ctx) {
-						c.errf(s.Pos, "break no sale de un defer")
+						c.errf(s.Pos, "break cannot exit a defer")
 					}
 
 					c.checkCleanup(ctx.scope)
 					ctx.exits = append(ctx.exits, c.st.liveCopy())
 					c.st.dead = true
 					if ctx.valueRequired {
-						c.errf(s.Pos, "falta return: un match con resultado no admite break; devuelve un valor")
+						c.errf(s.Pos, "missing return: match with a result does not allow break; return a value")
 					}
 					if ctx.want != ir.Void {
 						ctx.empty = true
@@ -432,7 +432,7 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 					continue
 				}
 				if !c.deferAllows(ctx) {
-					c.errf(s.Pos, "break no sale de un defer")
+					c.errf(s.Pos, "break cannot exit a defer")
 				}
 				c.checkCleanup(ctx.scope)
 				ctx.exits = append(ctx.exits, c.st.copy())
@@ -454,14 +454,14 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 		lc := c.findLoop(s.Label)
 		if lc == nil {
 			if s.Label != "" {
-				c.errf(s.Pos, "no hay un for con #%s alrededor", s.Label)
+				c.errf(s.Pos, "no enclosing for loop with label #%s", s.Label)
 			} else {
-				c.errf(s.Pos, "%s fuera de un for", word)
+				c.errf(s.Pos, "%s outside a for loop", word)
 			}
 			return nil
 		}
 		if c.deferDepth > 0 && lc.depth <= c.deferLoops[len(c.deferLoops)-1] {
-			c.errf(s.Pos, "break y continue no salen de un defer")
+			c.errf(s.Pos, "break and continue cannot exit a defer")
 		}
 		c.checkCleanup(lc.scope)
 		if s.Tok == syntax.BREAK {
@@ -470,7 +470,7 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 				return nil
 			}
 			if result := lc.result; result != nil && result.valueRequired && !c.st.dead {
-				msg := "break deja el for sin valor; usa return para entregarlo"
+				msg := "break leaves the for loop without a value; use return to provide one"
 				if result.explicit && !nullableValue(result.want) {
 					c.errf(s.Pos, "%s", msg)
 				} else {
@@ -502,13 +502,13 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 		ctx := c.returnContext(s.Label, want, false, false, s.Pos)
 		body := c.block(s)
 		if s.Label != "" {
-			c.finishValue(ctx, body, ir.Invalid, s.Pos, "el bloque puede terminar sin valor", true)
+			c.finishValue(ctx, body, ir.Invalid, s.Pos, "block can finish without a value", true)
 		}
 		c.closeReturn(ctx)
 		c.st = merge(append(ctx.exits, c.st)...)
 		return &ir.ExprStmt{X: &ir.BlockExpr{T: ctx.want, Body: body, Label: ctx.label}}
 	}
-	panic(fmt.Sprintf("stmt desconocido %T", s))
+	panic(fmt.Sprintf("unknown statement %T", s))
 }
 
 func (c *checker) findLoop(label string) *loopCtx {
@@ -537,17 +537,17 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		if index, ok := x.(*ir.Index); ok {
 			base = index.X
 			if ir.IsText(base.Type()) {
-				c.errf(target.Pos, "el texto no se asigna por índice; usa push, pop o una copia de sus unidades")
+				c.errf(target.Pos, "cannot assign to text by index; use push, pop, or a copy of its code units")
 				return nil
 			}
 			if base.Type() == ir.TextRunes {
-				c.errf(target.Pos, "la vista de runas es de lectura; usa toRune() para modificar una copia")
+				c.errf(target.Pos, "rune view is read-only; use toRune() to modify a copy")
 				return nil
 			}
 			c.mutablePlace(base, target.Pos, "[]")
 		} else if exclusiveResult(x) == nil {
 			if x.Type() != ir.Invalid {
-				c.errf(target.Pos, "el destino debe ser un elemento, no un rango")
+				c.errf(target.Pos, "assignment target must be a single element")
 			}
 			if v == nil {
 				c.expr(s.Value, ir.Invalid)
@@ -566,7 +566,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 			return c.assignPlace(s, x, x, nil)
 		}
 		if x.Type() != ir.Invalid {
-			c.errf(target.Pos, "%s necesita algo que se pueda modificar; una llamada solo lo presta si es un método con & delante y & en el retorno", assignOps[s.Op])
+			c.errf(target.Pos, "%s needs something it can modify; a call lends that only if it is a method with & in front and & on its return type", assignOps[s.Op])
 		}
 		c.expr(s.Value, ir.Invalid)
 		return nil
@@ -577,7 +577,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	}
 	id, ok := unparen(s.Target).(*syntax.Ident)
 	if !ok {
-		c.errf(s.Target.ExprPos(), "el destino de la asignación debe ser un lugar modificable, como una variable, un campo o un elemento de un arreglo")
+		c.errf(s.Target.ExprPos(), "assignment target must be a mutable place, such as a variable, field, or array element")
 		return nil
 	}
 	vi := c.lookup(id.Name)
@@ -588,11 +588,11 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	}
 	if vi == nil {
 		if c.constants[id.Name] != nil {
-			c.errf(id.Pos, "%s es una constante; no se reasigna", id.Name)
+			c.errf(id.Pos, "%s is a constant and cannot be reassigned", id.Name)
 		} else if c.funcs[id.Name] != nil {
-			c.errf(id.Pos, "%s es una función; no se le asigna", id.Name)
+			c.errf(id.Pos, "%s is a function and cannot be assigned to", id.Name)
 		} else {
-			c.errf(id.Pos, "%s no existe; para declararla usa %s := …", id.Name, id.Name)
+			c.errf(id.Pos, "%s does not exist; declare it with %s := …", id.Name, id.Name)
 		}
 		c.expr(s.Value, ir.Invalid)
 		return nil
@@ -601,11 +601,11 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		c.checkKeyValue(vi.v, id.Pos)
 	}
 	if containsActive(vi.v.Type) {
-		c.errf(s.Pos, "no se puede reasignar un ActiveLock")
+		c.errf(s.Pos, "cannot reassign an ActiveLock")
 		return nil
 	}
 	if ir.IsKeyType(vi.v.Type) {
-		c.errf(id.Pos, "declara otras llaves para cambiar los destinos de %s", vi.v.Name)
+		c.errf(id.Pos, "declare new lock keys to change the targets of %s", vi.v.Name)
 		return nil
 	}
 	init := c.st.initialization[vi.v]
@@ -615,13 +615,13 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	op := assignOps[s.Op]
 	switch {
 	case vi.v.LockValue && vi.v.Mode == "":
-		c.errf(id.Pos, "el permiso de lectura de lock no permite modificar ni prestar con &")
+		c.errf(id.Pos, "read permit in lock does not allow mutation or borrowing with &")
 	case vi.v.Param && !c.replaceParam(vi.v):
-		c.errf(id.Pos, "%s es un parámetro (préstamo); no se reasigna", id.Name)
+		c.errf(id.Pos, "%s is a borrowed parameter and cannot be reassigned", id.Name)
 	case vi.fixed && !vi.v.Param && (op != "=" || init != unassigned):
-		c.errf(id.Pos, "%s es fija (!); no se reasigna", id.Name)
+		c.errf(id.Pos, "%s is fixed (!) and cannot be reassigned", id.Name)
 	case c.borrowed(vi.v):
-		c.errf(id.Pos, "%s tiene un préstamo activo; modifica después", id.Name)
+		c.errf(id.Pos, "%s has an active borrow; modify it after the borrow ends", id.Name)
 	}
 	if op != "=" {
 		c.use(vi, id.Pos)
@@ -649,7 +649,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	val = c.compoundValue(t, op, val, s.Value.ExprPos())
 	if op != "=" && t != ir.Invalid {
 		if c.method(t, operatorProtocol[op[:len(op)-1]], false) == nil && !builtinOperator(t, op) {
-			c.errf(s.Pos, "%s no aplica a %s%s", op, t, handleHint(t))
+			c.errf(s.Pos, "%s does not apply to %s%s", op, t, handleHint(t))
 		}
 	}
 	if op == "=" {
@@ -662,9 +662,9 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		}
 		if vi.v.Global != nil && view != nil {
 			if !ir.IsCloneable(t) {
-				c.errf(s.Value.ExprPos(), "la variable del módulo necesita un valor propio; no se puede copiar %s", t)
+				c.errf(s.Value.ExprPos(), "module variable needs an owned value; cannot copy %s", t)
 			} else {
-				val = c.needClone(val, s.Value.ExprPos(), "la variable del módulo necesita un valor propio")
+				val = c.needClone(val, s.Value.ExprPos(), "module variable needs an owned value")
 			}
 		} else if vi.v.InitiallyOwned {
 			if c.bindView(vi.v, val, s.Value.ExprPos()) {
@@ -727,7 +727,7 @@ func (c *checker) assignPlace(s *syntax.AssignStmt, x, base, v ir.Expr) ir.Stmt 
 	c.assignable(v, c.compoundWant(x.Type(), assignOps[s.Op]), s.Value.ExprPos())
 	op := assignOps[s.Op]
 	if op != "=" && x.Type() != ir.Invalid && c.method(x.Type(), operatorProtocol[op[:len(op)-1]], false) == nil && !builtinOperator(x.Type(), op) {
-		c.errf(s.Pos, "%s no aplica a %s%s", op, x.Type(), handleHint(x.Type()))
+		c.errf(s.Pos, "%s does not apply to %s%s", op, x.Type(), handleHint(x.Type()))
 	}
 	v = c.compoundValue(x.Type(), op, v, s.Value.ExprPos())
 	c.usePlace(base, s.Pos)
@@ -753,7 +753,7 @@ func (c *checker) ifStmt(s *syntax.IfStmt) ir.Stmt {
 			copy.Type = nil
 			out := c.ifStmt(&copy)
 			if !c.st.dead && !nullableValue(t) {
-				c.errf(s.Pos, "falta return: el if tipado tiene una rama o else sin valor; usa %s?", t)
+				c.errf(s.Pos, "missing return: typed if has a branch or else without a value; use %s?", t)
 			}
 			return out
 		}
@@ -829,7 +829,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 			copy.Type = nil
 			out := c.forStmt(&copy)
 			if !c.st.dead && !nullableValue(t) {
-				c.errf(s.Pos, "falta return: el for tipado puede terminar o salir por break; usa %s?", t)
+				c.errf(s.Pos, "missing return: typed for can finish or break without a value; use %s?", t)
 			}
 			return out
 		}
@@ -883,9 +883,9 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 			}
 			if t != ir.Invalid && hi.Type() != ir.Invalid {
 				if t != hi.Type() {
-					c.errf(rng.Pos, "el rango mezcla %s y %s", t, hi.Type())
+					c.errf(rng.Pos, "range mixes %s and %s", t, hi.Type())
 				} else if !ir.IsInt(t) {
-					c.errf(rng.Pos, "un rango necesita enteros, no %s", t)
+					c.errf(rng.Pos, "range bounds must be integers, got %s", t)
 				} else if rng.Hi != nil {
 					c.warnEmptyRange(lo, hi, rng.Pos)
 				}
@@ -918,7 +918,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 				t = c.iterElement(out.Iter.Type(), false)
 				if t == nil {
 					if !c.invalidIteratorNext(out.Iter.Type(), s.Iter.ExprPos()) {
-						c.errf(s.Iter.ExprPos(), "for … in necesita un array, Iterator<T> o [iterator], llegó %s", out.Iter.Type())
+						c.errf(s.Iter.ExprPos(), "for … in needs an array, Iterator<T>, or [iterator], got %s", out.Iter.Type())
 					}
 					t = ir.Invalid
 				} else {
@@ -932,7 +932,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 					}
 					if view, _ := c.viewOf(out.Iter); view != nil && out.Iter.Type().Kind() == ir.KIterator {
 						if !out.Iter.Type().(*ir.Iterator).Iterable {
-							out.Iter = c.needClone(out.Iter, s.Pos, "el recorrido necesita avanzar un cursor propio")
+							out.Iter = c.needClone(out.Iter, s.Pos, "iteration needs an owned cursor to advance")
 						}
 					} else {
 						out.Iter = c.consumeCursor(out.Iter, transferPurpose{kind: moveFor}, s.Pos)
@@ -972,13 +972,13 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 	if !back.dead {
 		for key, use := range back.scheduled {
 			if use.takesValue() && !entry.scheduled[key].takesValue() {
-				c.errf(use.pos, "%s quedaría dos veces en defer; registra dispose() fuera del for", key.place.v.Name)
+				c.errf(use.pos, "%s would be registered twice in defer; register dispose() outside the for loop", key.place.v.Name)
 			}
 		}
 		for v, init := range entry.initialization {
 			if init&unassigned != 0 && back.initialization[v]&assigned != 0 {
 				if binding := c.lookup(v.Name); binding != nil && binding.v == v && binding.fixed {
-					c.errf(s.Pos, "%s es fija (!); asígnale valor antes del for o quita !", v.Name)
+					c.errf(s.Pos, "%s is fixed (!); assign a value before the for loop or remove !", v.Name)
 				}
 			}
 		}
@@ -993,7 +993,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 						delete(back.holes[v], path)
 						continue
 					}
-					c.errf(m.pos, "%s.%s se mueve dentro del for: en la siguiente vuelta ya no tiene valor. Usa clone", v.Name, path)
+					c.errf(m.pos, "%s.%s is moved inside the for loop and has no value on the next iteration. Use clone", v.Name, path)
 				}
 			}
 		}
@@ -1004,7 +1004,7 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 					delete(back.moved, v)
 					continue
 				}
-				c.errf(m.pos, "%s se mueve dentro del for: en la siguiente vuelta ya no tiene valor. Usa clone %s", v.Name, v.Name)
+				c.errf(m.pos, "%s is moved inside the for loop and has no value on the next iteration. Use clone %s", v.Name, v.Name)
 			}
 		}
 	}
@@ -1095,17 +1095,17 @@ func (c *checker) printStmt(call *syntax.Call) ir.Stmt {
 		p.Newline = true
 	case "write":
 	default:
-		c.errf(sel.Pos, "%s tiene line y write, no %s", name, sel.Name)
+		c.errf(sel.Pos, "%s has line and write, not %s", name, sel.Name)
 		return &ir.ExprStmt{X: bad}
 	}
 	switch {
 	case len(call.Args) > 1:
-		c.errf(call.Args[1].ExprPos(), "%s.%s recibe un solo valor; para juntar usa interpolación: \"{a} {b}\"", name, sel.Name)
+		c.errf(call.Args[1].ExprPos(), "%s.%s takes one value; join values with interpolation: \"{a} {b}\"", name, sel.Name)
 	case len(call.Args) == 0 && !p.Newline:
-		c.errf(call.Pos, "%s.write necesita un valor", name)
+		c.errf(call.Pos, "%s.write needs a value", name)
 	case len(call.Args) == 1:
 		p.Arg = c.expr(call.Args[0], ir.Invalid)
-		p.Arg = c.stringValue(p.Arg, call.Args[0].ExprPos(), "imprimir")
+		p.Arg = c.stringValue(p.Arg, call.Args[0].ExprPos(), "print")
 	}
 	return p
 }
@@ -1131,25 +1131,25 @@ func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 		return c.groupDestructure(s, val)
 	}
 	if val.Type().Kind() == ir.KGroup {
-		c.errf(s.Pos, "desarma el space con { nombres } := …")
+		c.errf(s.Pos, "destructure the argument group with { names } := …")
 		return nil
 	}
 	tup, ok := val.Type().(*ir.Tuple)
 	if !ok {
 		if val.Type() != ir.Invalid {
-			c.errf(s.Pos, "para desarmar necesitas un retorno múltiple")
+			c.errf(s.Pos, "destructuring needs multiple return values")
 		}
 		return nil
 	}
 	if len(tup.Elems) != len(s.Names) {
-		c.errf(s.Pos, "el retorno tiene %d valores, hay %d nombres", len(tup.Elems), len(s.Names))
+		c.errf(s.Pos, "return has %d values, but there are %d names", len(tup.Elems), len(s.Names))
 		return nil
 	}
 	out := &ir.Destructure{Value: c.takeTupleParts(val, s.Names, s.Pos), Declare: s.Define}
 	seen := map[string]bool{}
 	for i, n := range s.Names {
 		if n.Text != "_" && seen[n.Text] {
-			c.errf(n.Pos, "%s aparece dos veces; usa nombres distintos", n.Text)
+			c.errf(n.Pos, "%s appears twice; use distinct names", n.Text)
 		}
 		seen[n.Text] = true
 		if s.Define {
@@ -1163,16 +1163,16 @@ func (c *checker) multiValue(s *syntax.MultiStmt, val ir.Expr) ir.Stmt {
 		}
 		vi := c.lookup(n.Text)
 		if vi == nil {
-			c.errf(n.Pos, "%s no existe; para declararla usa :=", n.Text)
+			c.errf(n.Pos, "%s does not exist; declare it with :=", n.Text)
 			out.Vars = append(out.Vars, &ir.Var{Name: n.Text, Type: ir.Invalid})
 			continue
 		}
 		if vi.v.Param && !c.replaceParam(vi.v) {
-			c.errf(n.Pos, "%s es un parámetro (préstamo); no se reasigna", n.Text)
+			c.errf(n.Pos, "%s is a borrowed parameter and cannot be reassigned", n.Text)
 		} else if vi.fixed && !vi.v.Param && c.st.initialization[vi.v] != unassigned {
-			c.errf(n.Pos, "%s es fija (!); no se reasigna", n.Text)
+			c.errf(n.Pos, "%s is fixed (!) and cannot be reassigned", n.Text)
 		} else if c.borrowed(vi.v) {
-			c.errf(n.Pos, "%s tiene un préstamo activo; modifica después", n.Text)
+			c.errf(n.Pos, "%s has an active borrow; modify it after the borrow ends", n.Text)
 		}
 		c.globalAccess(vi, n.Pos)
 		c.checkLoans(vi.v, "", "&", n.Pos)
@@ -1199,7 +1199,7 @@ func (c *checker) takeTupleParts(value ir.Expr, names []syntax.Token, pos syntax
 		for i, typ := range value.Type().(*ir.Tuple).Elems {
 			if names[i].Text != "_" && !ir.IsCopy(typ) {
 				if view != nil && !indexed(value) {
-					c.errf(pos, "no se puede desarmar %s desde un préstamo; usa clone para copiarlo", value.Type())
+					c.errf(pos, "cannot destructure %s from a borrow; use clone to copy it", value.Type())
 					return value
 				}
 				return c.consume(value, transferPurpose{kind: moveDestructure}, pos)
@@ -1253,18 +1253,18 @@ func (c *checker) projectTuple(patterns []*syntax.TuplePattern, value ir.Expr, p
 	if !ok {
 		if value.Type() != ir.Invalid {
 			if loop {
-				c.errf(pos, "para desarmar el elemento del for necesitas una tupla, llegó %s", value.Type())
+				c.errf(pos, "destructuring the for element needs a tuple, got %s", value.Type())
 			} else {
-				c.errf(pos, "para desarmar necesitas un retorno múltiple")
+				c.errf(pos, "destructuring needs multiple return values")
 			}
 		}
 		return false
 	}
 	if len(tuple.Elems) != len(patterns) {
 		if loop {
-			c.errf(pos, "la tupla del for tiene %d partes, hay %d nombres", len(tuple.Elems), len(patterns))
+			c.errf(pos, "for tuple has %d parts, but there are %d names", len(tuple.Elems), len(patterns))
 		} else {
-			c.errf(pos, "el retorno tiene %d valores, hay %d nombres", len(tuple.Elems), len(patterns))
+			c.errf(pos, "return has %d values, but there are %d names", len(tuple.Elems), len(patterns))
 		}
 		return false
 	}

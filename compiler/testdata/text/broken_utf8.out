@@ -1,18 +1,18 @@
-ñ cortada as true secuencia UTF-8 incompleta en la posición 1
+ñ cortada as true incomplete UTF-8 sequence at position 1
 ñ cortada repair [a�]
-se reemplazó 1 tramo inválido; el primero en la posición 1
+replaced 1 invalid span at position 1
 ñ cortada crudo 97 195
-byte suelto as true secuencia UTF-8 inválida en la posición 0
+byte suelto as true invalid UTF-8 sequence at position 0
 byte suelto repair [�A]
-se reemplazó 1 tramo inválido; el primero en la posición 0
+replaced 1 invalid span at position 0
 byte suelto crudo 128 65
-secuencia demasiado larga as true secuencia UTF-8 inválida en la posición 0
+secuencia demasiado larga as true invalid UTF-8 sequence at position 0
 secuencia demasiado larga repair [���a]
-se reemplazaron 3 tramos inválidos; el primero en la posición 0
+replaced 3 invalid spans, starting at position 0
 secuencia demasiado larga crudo 224 128 128 97
-tres bytes incompletos as true secuencia UTF-8 incompleta en la posición 0
+tres bytes incompletos as true incomplete UTF-8 sequence at position 0
 tres bytes incompletos repair [�]
-se reemplazó 1 tramo inválido; el primero en la posición 0
+replaced 1 invalid span at position 0
 tres bytes incompletos crudo 240 159 152
 limpio as [añ�]
 limpio repair [añ�]
@@ -22,5 +22,5 @@ vacío as []
 vacío repair []
 sin cambios
 vacío crudo
-vista [�] se reemplazó 1 tramo inválido; el primero en la posición 0
+vista [�] replaced 1 invalid span at position 0
 original 3 177

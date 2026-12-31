@@ -18,6 +18,6 @@ main() {
   stdo.line("{id} {t.copyId()}")
   stdo.line(take(t.left))
   t.left = Leaf { text: "again" }
-  final := t // WARNING: solo renombra t
+  final := t // WARNING: final just renames t
   stdo.line(final.left.text)
 }

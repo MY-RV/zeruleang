@@ -1,15 +1,15 @@
 struct A {}
-A.[clone](n: i32): A => A {} // ERROR: firma inválida para [clone]
+A.[clone](n: i32): A => A {} // ERROR: invalid signature for [clone]
 struct B {}
-&B.[clone](): B => B {} // ERROR: firma inválida para [clone]
+&B.[clone](): B => B {} // ERROR: invalid signature for [clone]
 struct C {}
-C.[clone](): i32 => 0 // ERROR: firma inválida para [clone]
+C.[clone](): i32 => 0 // ERROR: invalid signature for [clone]
 struct D {}
-D.[clone](): D => clone this // ERROR: recursión infinita
+D.[clone](): D => clone this // ERROR: clone this inside [clone] would recurse forever
 struct E {}
-E.[clone](): E => this.[clone]() // ERROR: recursión infinita
+E.[clone](): E => this.[clone]() // ERROR: clone this inside [clone] would recurse forever
 struct F<T> { x: T }
-F<T>.[clone](): F<i32> => F<i32> { x: 0 } // ERROR: firma inválida para [clone]
+F<T>.[clone](): F<i32> => F<i32> { x: 0 } // ERROR: invalid signature for [clone]
 main() {}
 struct G {}
-G.[clone](): G => this // ERROR: debe devolver un valor propio
+G.[clone](): G => this // ERROR: [clone] must return an owned value

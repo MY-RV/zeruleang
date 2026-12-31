@@ -3,6 +3,7 @@ package driver
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -12,6 +13,9 @@ import (
 // e Instant es el momento de ese arranque, el mismo que Linux publica.
 func TestInstantCountsFromBoot(t *testing.T) {
 	runner := mustRunner(t)
+	if runner.Kind == "local" && runtime.GOOS != "linux" {
+		t.Skip("the boot time is read from /proc")
+	}
 	path := filepath.Join(sharedTempDir(t), "main.zr")
 	source := `import { Instant, DateTime } from "zr:time"
 main() {
@@ -41,6 +45,6 @@ main() {
 	got := number(bin) / 1000
 	want := number("/usr/bin/awk", "/^btime/ {print $2}", "/proc/stat")
 	if diff := got - want; diff < -2 || diff > 2 {
-		t.Errorf("Instant cuenta desde %d; la máquina arrancó en %d", got, want)
+		t.Errorf("Instant counts from %d; the machine started at %d", got, want)
 	}
 }

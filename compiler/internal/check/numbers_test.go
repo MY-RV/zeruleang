@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
 )
 
 func TestNumericBinaryContextPreservesOperandType(t *testing.T) {
@@ -40,7 +40,7 @@ func TestNumericMixCannotUseOuterCommonType(t *testing.T) {
 		`main() { a:=1i32; b:=1u32; result:i64=(match 0 { 0=>a; else=>a })+b }`,
 	} {
 		_, errs := checkedSource(t, source)
-		if len(errs) != 1 || !strings.Contains(errs[0].Msg, "convierte con as:") {
+		if len(errs) != 1 || !strings.Contains(errs[0].Msg, "convert with as:") {
 			t.Fatalf("forbidden operands hidden by context: %v", errs)
 		}
 	}
@@ -59,7 +59,7 @@ func TestNumericAsPreservesValueOrErrorProof(t *testing.T) {
 		t.Fatal(errs)
 	}
 	_, errs = checkedSource(t, `take(n:i32) {} main() { n,err:="42" as i32; take(n) }`)
-	if len(errs) != 1 || !strings.Contains(errs[0].Msg, "puede estar vacío") {
+	if len(errs) != 1 || !strings.Contains(errs[0].Msg, "may be empty") {
 		t.Fatalf("unchecked conversion escaped narrowing: %v", errs)
 	}
 }
@@ -76,7 +76,7 @@ func TestFloatLiteralRangeAndIntegerContext(t *testing.T) {
 		t.Fatalf("float range validation: %v", errs)
 	}
 	for _, err := range errs {
-		if !strings.Contains(err.Msg, "no cabe en") {
+		if !strings.Contains(err.Msg, "does not fit in") {
 			t.Fatal(errs)
 		}
 	}
@@ -86,6 +86,6 @@ func TestFloatLiteralRangeAndIntegerContext(t *testing.T) {
 func TestInvalidConstantReportedOnce(t *testing.T) {
 	_, errs := checkedSource(t, "calc(): i32 => 4\nTAM! := calc()\nmain() {\n  stdo.line(TAM)\n  stdo.line(TAM + 1)\n}\n")
 	if len(errs) != 1 || errs[0].Pos.Line != 2 {
-		t.Fatalf("esperaba un solo error en la línea 2, llegó %v", errs)
+		t.Fatalf("expected one error on line 2, got %v", errs)
 	}
 }

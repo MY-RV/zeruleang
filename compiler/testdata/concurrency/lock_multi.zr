@@ -15,7 +15,7 @@ main() {
   stdo.line(n)
   r := ref 9
   i := iref 2
-  lock (r.read:{v: uno}, r.read:{v: dos}, i.read) { // WARNING: lock sobre IRef.read es innecesario // WARNING: se ignora un Result
+  lock (r.read:{v: uno}, r.read:{v: dos}, i.read) { // WARNING: lock on IRef.read is unnecessary // WARNING: unused Result
     stdo.line(uno + dos + i.read.v)
   }
 }

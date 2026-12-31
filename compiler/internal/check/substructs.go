@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) substructHeaders(parent *ir.Struct, decl *syntax.StructDecl, prog *ir.Program, decls map[*ir.Struct]*syntax.StructDecl) {
@@ -12,7 +12,7 @@ func (c *checker) substructHeaders(parent *ir.Struct, decl *syntax.StructDecl, p
 		}
 		name := parent.Name + "." + field.Name
 		if c.structs[name] != nil {
-			c.errf(field.Pos, "campo %s repetido en %s", field.Name, parent.Name)
+			c.errf(field.Pos, "duplicate field %s in %s", field.Name, parent.Name)
 			field.Type = &syntax.TypeExpr{Pos: field.Pos, Name: name}
 			continue
 		}

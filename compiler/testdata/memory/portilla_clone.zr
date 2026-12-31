@@ -24,7 +24,7 @@ main() {
   puertas := crear()
   lectores := [clone puertas.entrada]
   caja := IRef:new(clone lectores[0])
-  lock(puertas.salida:{v}) { v += 2 } // WARNING: se ignora un Result
+  lock(puertas.salida:{v}) { v += 2 } // WARNING: unused Result
   stdo.line(leer(caja.v))
   congelada := IRef:new(7)
   p := clone congelada.read

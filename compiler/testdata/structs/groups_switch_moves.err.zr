@@ -7,7 +7,7 @@ main() {
     }
     return inner
   }
-  stdo.line(first) // ERROR: ya no tiene valor
+  stdo.line(first) // ERROR: first no longer has a value: it moved to the block (line 5). Use clone first if you need a copy
   second := "owned"
   b := match true {
     true => {
@@ -16,5 +16,5 @@ main() {
     }
     false => ""
   }
-  stdo.line(second) // ERROR: ya no tiene valor
+  stdo.line(second) // ERROR: second no longer has a value: it moved to the block (line 14). Use clone second if you need a copy
 }

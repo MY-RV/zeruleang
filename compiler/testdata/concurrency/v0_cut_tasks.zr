@@ -16,8 +16,8 @@ main() {
   b := IRef:new(Atomic<bool>:new(false))
   aa := clone a
   bb := clone b
-  async pending(aa) // WARNING: tarea huérfana
-  thread pending(bb) // WARNING: tarea huérfana
+  async pending(aa) // WARNING: orphaned task with no error handling
+  thread pending(bb) // WARNING: orphaned task with no error handling
   a.v.waitWhileEq(false)
   b.v.waitWhileEq(false)
   defer stdo.line("fin")

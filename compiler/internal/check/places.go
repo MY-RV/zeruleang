@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Identidad y rutas de lugares (variables y campos).
@@ -161,7 +161,7 @@ func (c *checker) usePath(v *ir.Var, path string, p syntax.Pos) {
 			c.reusedFilter(v.Name+"."+h, m, p)
 			return
 		}
-		c.errf(p, "%s no está completo: falta %s, movido en la línea %d; reasigna el campo o usa clone", v.Name, h, m.pos.Line)
+		c.errf(p, "%s is incomplete: %s was moved on line %d; reassign the field or use clone", v.Name, h, m.pos.Line)
 	}
 }
 func (c *checker) syntaxFieldPlace(e syntax.Expr) (fieldPlace, bool) {

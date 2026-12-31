@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/check"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/check"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func TestLooseVariadicArgumentsStayOnStackAndBorrowElements(t *testing.T) {

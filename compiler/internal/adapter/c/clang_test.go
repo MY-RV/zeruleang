@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/my-rv/zeruleang/internal/adapter"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/adapter"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // Reduced clang -ast-dump=json snapshot. Deliberately mix translatable and
@@ -72,8 +72,8 @@ func TestUnsupported(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]string{
-		"INC": "macro", "missing": "no existe", "print": "variádica", "bad": "opaco",
-		"Callback": "punteros a función", "Choice": "uniones", "Bits": "bitfield", "Buffer": "arreglos",
+		"INC": "macro", "missing": "does not exist", "print": "variadic", "bad": "opaque",
+		"Callback": "function pointers", "Choice": "unions", "Bits": "bitfield", "Buffer": "arrays",
 	} {
 		_, err := l.Import("c:test", "", []syntax.ImportName{{Name: name}})
 		if err == nil || !strings.Contains(err.Error(), want) {

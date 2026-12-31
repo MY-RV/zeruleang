@@ -8,7 +8,7 @@ borrowed(value: &Counter) { defer value.bump() }
 mutable() {
  counter := Counter { n: 0 }
  borrowed(counter)
- defer { stdo.line("counter {counter.n}") } // WARNING: bloque innecesario: escribe defer f(…)
+ defer { stdo.line("counter {counter.n}") } // WARNING: unnecessary block; write defer f(…)
  defer counter.bump()
  defer update(counter)
 }

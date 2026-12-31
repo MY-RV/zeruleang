@@ -1,3 +1,3 @@
 main() {
-  _ := 1 as i32 | text // ERROR: as valida uniones de literales; si el valor ya es de un tipo miembro, basta anotar la unión en la declaración
+  _ := 1 as i32 | text // ERROR: as checks literal unions; if the value already has a member type, annotate the declaration with the union
 }

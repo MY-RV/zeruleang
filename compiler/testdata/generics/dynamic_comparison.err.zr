@@ -2,9 +2,9 @@ interface Dato { id(): i32 }
 menor<T: Ordered>(x: T, y: T): bool => x < y
 igual<T: Equatable>(x: T, y: T): bool => x == y
 comparar(a: Dato, b: Dato) {
-  stdo.line(menor(a, b)) // ERROR: no cumple Ordered: sus valores pueden tener tipos concretos distintos
-  stdo.line(igual(a, b)) // ERROR: no cumple Equatable: sus valores pueden tener tipos concretos distintos
+  stdo.line(menor(a, b)) // ERROR: dynamic interface Dato does not satisfy Ordered: its values can have different concrete types
+  stdo.line(igual(a, b)) // ERROR: dynamic interface Dato does not satisfy Equatable: its values can have different concrete types
 }
 main() {
-  _ := true as f64 // ERROR: no hay conversión de bool a f64 con as
+  _ := true as f64 // ERROR: cannot convert bool to f64 with as
 }

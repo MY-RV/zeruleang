@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/adapter"
-	cadapter "github.com/my-rv/zeruleang/internal/adapter/c"
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/adapter"
+	cadapter "github.com/my-rv/zeruleang/compiler/internal/adapter/c"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 	"gopkg.in/yaml.v3"
 )
 
@@ -26,7 +26,7 @@ func (p *cPaths) UnmarshalYAML(n *yaml.Node) error {
 	}
 	for _, node := range nodes {
 		if node.Kind != yaml.ScalarNode || node.Tag != "!!str" || strings.TrimSpace(node.Value) == "" || strings.ContainsAny(node.Value, "\r\n\x00") {
-			return fmt.Errorf("include y lib necesitan una ruta o una lista de rutas")
+			return fmt.Errorf("include and lib need a path or a list of paths")
 		}
 		*p = append(*p, node.Value)
 	}
@@ -117,7 +117,7 @@ func (c *cImports) resolve(read cHeaderReader) (files []*syntax.File, diagnostic
 		}
 		name := strings.TrimPrefix(imp.Path, "c:")
 		if !packageName.MatchString(name) || imp.Extend {
-			report("usa import { nombre } from \"c:librería\" y configura la cabecera en zerulean.comp")
+			report("use import { name } from \"c:library\" and configure the header in zerulean.comp")
 			continue
 		}
 		cfg := c.configs[req.file].cLibrary(name)
@@ -127,7 +127,7 @@ func (c *cImports) resolve(read cHeaderReader) (files []*syntax.File, diagnostic
 			m.lib, m.err = read(cfg)
 			modules[imp.Path] = m
 		} else if m.cfg.Header != cfg.Header || m.cfg.Link != cfg.Link || !slices.Equal(m.cfg.Include, cfg.Include) || !slices.Equal(m.cfg.Lib, cfg.Lib) {
-			report("configuraciones distintas de " + imp.Path + " entre paquetes zerulean")
+			report("conflicting configurations for " + imp.Path + " between Zerulean packages")
 			continue
 		}
 		if m.err != nil {
@@ -203,7 +203,7 @@ func cachedCHeader(entry string) cHeaderReader {
 		data, err := os.ReadFile(cSnapshot(entry, cfg))
 		var out clangOutput
 		if err != nil || json.Unmarshal(data, &out) != nil {
-			return nil, fmt.Errorf("falta la cabecera %s para el editor: ejecuta zer check desde el proyecto", cfg.Header)
+			return nil, fmt.Errorf("header %s is missing for the editor: run zer check from the project", cfg.Header)
 		}
 		return cadapter.Parse(out.AST, []byte(out.Macros))
 	}
@@ -215,7 +215,7 @@ func localCCompiler() (string, error) {
 			return path, nil
 		}
 	}
-	return "", fmt.Errorf("falta clang o cc en PATH: instala un compilador de C")
+	return "", fmt.Errorf("clang or cc is missing from PATH: install a C compiler")
 }
 
 func clangHeader(entry string) cHeaderReader {
@@ -233,7 +233,7 @@ func clangHeader(entry string) cHeaderReader {
 			var err error
 			executable, err = localCCompiler()
 			if err != nil {
-				return nil, fmt.Errorf("cabecera de C %s: %w", cfg.Header, err)
+				return nil, fmt.Errorf("C header %s: %w", cfg.Header, err)
 			}
 			// cc también puede ser Clang, como en macOS.
 			compiler = filepath.Base(executable)
@@ -253,16 +253,16 @@ func clangHeader(entry string) cHeaderReader {
 			data, err := cmd.Output()
 			if err != nil {
 				if runner.Kind == "lima" && cmd.ProcessState != nil && cmd.ProcessState.ExitCode() == 127 {
-					return nil, fmt.Errorf("falta clang para leer la cabecera de C %s; instálalo en el entorno de compilación", cfg.Header)
+					return nil, fmt.Errorf("clang is needed to read C header %s; install it in the build environment", cfg.Header)
 				}
 				msg := commandError(err)
 				if strings.Contains(msg, "file not found") {
-					return nil, fmt.Errorf("falta la cabecera de C %s o una de sus dependencias: %s", cfg.Header, msg)
+					return nil, fmt.Errorf("missing C header %s or one of its dependencies: %s", cfg.Header, msg)
 				}
 				if compiler == "cc" {
-					return nil, fmt.Errorf("no se pudo leer la cabecera %s con cc: usa Clang o un cc que admita -ast-dump=json: %s", cfg.Header, msg)
+					return nil, fmt.Errorf("could not read header %s with cc: use Clang or a cc that supports -ast-dump=json: %s", cfg.Header, msg)
 				}
-				return nil, fmt.Errorf("no se pudo leer la cabecera %s con clang; comprueba que clang esté instalado: %s", cfg.Header, msg)
+				return nil, fmt.Errorf("could not read header %s with clang; check that clang is installed: %s", cfg.Header, msg)
 			}
 			return data, nil
 		}

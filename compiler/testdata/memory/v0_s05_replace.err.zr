@@ -1,15 +1,15 @@
 struct Part { name: text }
 struct User { part: Part; fixed!: Part }
 borrowed(user: User) {
-  user.part = Part { name: "new" } // ERROR: préstamo de lectura
+  user.part = Part { name: "new" } // ERROR: user is a read borrow
 }
 main() {
   user := User { part: Part { name: "old" }, fixed: Part { name: "fixed" } }
-  user.fixed = Part { name: "new" } // ERROR: fijo (!)
+  user.fixed = Part { name: "new" } // ERROR: field is fixed (!) and cannot be reassigned
   moved := user.part
-  stdo.line(user.part.name) // ERROR: falta part
+  stdo.line(user.part.name) // ERROR: user is incomplete: part was moved on line 9
   user.part = Part { name: "restored" }
-  pair := (user.part, user.part) // ERROR: falta part
+  pair := (user.part, user.part) // ERROR: user is incomplete: part was moved on line 12
   user.part = Part { name: "again" }
-  user.part.replace(Part { name: "new" }) // ERROR: Part no tiene el método replace
+  user.part.replace(Part { name: "new" }) // ERROR: Part has no method replace
 }

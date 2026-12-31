@@ -6,42 +6,42 @@ lista(m: Memory): u8[] => m.alloc<u8>(2)
 soltar() {
   arena := ArenaMem:new()
   n := arena.create(5)
-  arena.dispose() // ERROR: arena está prestada a n
+  arena.dispose() // ERROR: arena is borrowed by n
 }
 
 mover() {
   arena := ArenaMem:new()
   xs := arena.alloc<i32>(2)
-  tomar(arena) // ERROR: arena está prestada a xs
+  tomar(arena) // ERROR: arena is borrowed by xs
 }
 
 renombrar() {
   arena := ArenaMem:new()
   uno := arena.create(5)
-  dos := uno // WARNING: solo renombra uno
-  arena.dispose() // ERROR: arena está prestada a dos
+  dos := uno // WARNING: dos just renames uno
+  arena.dispose() // ERROR: arena is borrowed by dos
 }
 
 devolver(): u8[] {
   arena := ArenaMem:new()
-  return lista(arena) // ERROR: no se puede devolver un dueño de la memoria local arena
+  return lista(arena) // ERROR: cannot return an owner of local memory arena
 }
 
 main() {
   crear := () => {
     arena := ArenaMem:new()
-    return arena.create(5) // ERROR: no se puede devolver un dueño de la memoria local arena
+    return arena.create(5) // ERROR: cannot return an owner of local memory arena
   }
   a := ArenaMem:new()
   posible := a.tryCreate(42)
-  a.dispose() // ERROR: a está prestada a posible
+  a.dispose() // ERROR: a is borrowed by posible
   b := ArenaMem:new()
   via := (m: Memory) => m.create(7)
   n := via(b)
-  b.dispose() // ERROR: b está prestada a n
+  b.dispose() // ERROR: b is borrowed by n
   c := ArenaMem:new()
   xs := lista(c)
-  c.dispose() // ERROR: c está prestada a xs
+  c.dispose() // ERROR: c is borrowed by xs
 }
 
 segundo<T>(uno: *T, dos: *T): T => dos
@@ -51,17 +51,17 @@ reenvio() {
   b := ArenaMem:new()
   n := segundo(a.create(1), b.create(2))
   a.dispose()
-  b.dispose() // ERROR: b está prestada a n
+  b.dispose() // ERROR: b is borrowed by n
 }
 
 opcional() {
   arena: ArenaMem? = ArenaMem:new()
   n := arena?.create(42)
-  arena = nil // ERROR: arena está prestada a n
+  arena = nil // ERROR: arena is borrowed by n
 }
 
 anidado() {
   a := ArenaMem:new()
   externo := mem.create(a.create(3))
-  a.dispose() // ERROR: a está prestada a externo
+  a.dispose() // ERROR: a is borrowed by externo
 }

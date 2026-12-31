@@ -4,13 +4,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 func (c *checker) structLit(e *syntax.StructLit, want ir.Type) ir.Expr {
 	if name := c.importedName(e.Name); lockTypes[name] != nil || name == "LockToken" {
-		c.errf(e.Pos, "%s no se fabrica con un literal; usa Lock:keys de zr:sync o as {key}", name)
+		c.errf(e.Pos, "%s cannot be built with a literal; use Lock:keys from zr:sync or as {key}", name)
 		return bad
 	}
 	s := c.namedStruct(e.Name)
@@ -37,55 +37,55 @@ func (c *checker) structLit(e *syntax.StructLit, want ir.Type) ir.Expr {
 			for _, tp := range s.TypeParams {
 				t := sub[tp]
 				if t == nil {
-					c.errf(e.Pos, "no se puede inferir %s; escribe %s<T> { … }", tp.Name, s.Name)
+					c.errf(e.Pos, "cannot infer %s; write %s<T> { … }", tp.Name, s.Name)
 					t = ir.Invalid
 				}
 				args = append(args, t)
 			}
 		}
 		if len(args) != len(s.TypeParams) {
-			c.errf(e.Pos, "%s pide %d tipos", s.Name, len(s.TypeParams))
+			c.errf(e.Pos, "%s takes %d types", s.Name, len(s.TypeParams))
 			return bad
 		}
 		c.checkConstraints(s.TypeParams, args, e.Pos)
 		s = ir.Instantiate(s, args)
 	} else if len(e.TypeArgs) > 0 {
-		c.errf(e.Pos, "%s no es genérico", s.Name)
+		c.errf(e.Pos, "%s is not generic", s.Name)
 	}
 	return c.structFieldsLit(s, e.Pos, e.Fields)
 }
 
 func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.FieldValue) ir.Expr {
 	if ir.IsHandleType(s) {
-		c.errf(pos, "%s no se construye con un literal; usa una manija y sus portillas", s.Name)
+		c.errf(pos, "%s cannot be constructed with a literal; use a handle and its gates", s.Name)
 		return bad
 	}
 	if ir.IsArenaMem(s) {
-		c.errf(pos, "ArenaMem es opaca; usa ArenaMem:new()")
+		c.errf(pos, "ArenaMem is opaque; use ArenaMem:new()")
 		return bad
 	}
 	if s == ir.CancelToken {
-		c.errf(pos, "CancelToken es opaco; usa CancelToken:new()")
+		c.errf(pos, "CancelToken is opaque; use CancelToken:new()")
 		return bad
 	}
 	if ir.IsCollection(s) {
-		c.errf(pos, "%s es opaco; usa %s:new()", s.Name, s)
+		c.errf(pos, "%s is opaque; use %s:new()", s.Name, s)
 		return bad
 	}
 	if ir.IsAtomic(s) {
-		c.errf(pos, "Atomic es opaco; usa Atomic<T>:new(v)")
+		c.errf(pos, "Atomic is opaque; use Atomic<T>:new(v)")
 		return bad
 	}
 	if s.RustPath != "" || s.COpaque {
-		c.errf(pos, "%s es opaco: usa una función de la biblioteca para construirlo", s.Name)
+		c.errf(pos, "%s is opaque; use a library function to construct it", s.Name)
 		return bad
 	}
 	if ir.ContainsExclusive(s) {
-		c.errf(pos, "los campos de %s guardan sus propios datos; recibe el préstamo exclusivo en un parámetro", s)
+		c.errf(pos, "fields of %s own their data; take the exclusive borrow as a parameter", s)
 		return bad
 	}
 	for _, field := range s.Fields {
-		c.memberVisible(field.Vis, s, pos, "campo "+field.Name)
+		c.memberVisible(field.Vis, s, pos, "field "+field.Name)
 		if s.Module != c.module {
 			c.typeVisible(field.Type, pos)
 		}
@@ -95,12 +95,12 @@ func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.
 	for _, f := range fields {
 		field := s.FieldByName(f.Name)
 		if field == nil {
-			c.errf(f.Pos, "%s no tiene el campo %s", s.Name, f.Name)
+			c.errf(f.Pos, "%s has no field %s", s.Name, f.Name)
 			c.expr(f.Value, ir.Invalid)
 			continue
 		}
 		if seen[f.Name] {
-			c.errf(f.Pos, "campo %s repetido; escríbelo una sola vez", f.Name)
+			c.errf(f.Pos, "duplicate field %s; write it once", f.Name)
 		}
 		seen[f.Name] = true
 		x := c.expr(f.Value, field.Type)
@@ -116,7 +116,7 @@ func (c *checker) structFieldsLit(s *ir.Struct, pos syntax.Pos, fields []syntax.
 				out.Fields = append(out.Fields, ir.FieldValue{Field: f, Value: &ir.Nil{T: f.Type}})
 				continue
 			}
-			c.errf(pos, "falta el campo %s en %s", f.Name, s.Name)
+			c.errf(pos, "missing field %s in %s", f.Name, s.Name)
 		}
 	}
 	return out
@@ -134,7 +134,7 @@ func fixedField(x ir.Expr) bool {
 
 func (c *checker) fieldReassignment(x ir.Expr, p syntax.Pos) bool {
 	if fixedField(x) {
-		c.errf(p, "el campo es fijo (!); no se reasigna")
+		c.errf(p, "field is fixed (!) and cannot be reassigned")
 		return false
 	}
 	return c.mutable(x, p)
@@ -170,7 +170,7 @@ func (c *checker) placeExpr(e syntax.Expr) ir.Expr {
 
 func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 	if e.Associated {
-		c.errf(e.Pos, "%s es una función asociada; llámala con (…)", e.Name)
+		c.errf(e.Pos, "%s is an associated function; call it with (…)", e.Name)
 		return bad
 	}
 	if id, ok := unparen(e.X).(*syntax.Ident); ok && id.Name == "zr" && !c.implicitField(id.Name) && c.nameHint(id.Pos, "zr."+e.Name) {
@@ -201,17 +201,17 @@ func (c *checker) field(e *syntax.Selector, read bool) ir.Expr {
 		if x.Type().Kind() == ir.KOptional {
 			c.emptyError(x, e.Pos)
 		} else if x.Type() != ir.Invalid {
-			c.errf(e.Pos, "%s no tiene campos", x.Type())
+			c.errf(e.Pos, "%s has no fields", x.Type())
 		}
 		return bad
 	}
 	f := s.FieldByName(e.Name)
 	if f == nil {
-		c.errf(e.Pos, "%s no tiene el campo %s%s", s.Name, e.Name, handleHint(s))
+		c.errf(e.Pos, "%s has no field %s%s", s.Name, e.Name, handleHint(s))
 		return bad
 	}
 	if arg := mustLockArg(s); arg != nil && c.lockAddressField != e && !c.hasCustomLock(x) {
-		c.errf(e.Pos, "el campo %s de %s requiere lock porque cumple MustLock", f.Name, s)
+		c.errf(e.Pos, "field %s of %s requires lock because it implements MustLock", f.Name, s)
 		return bad
 	}
 	return c.structField(x, s, f, e.Pos, read)
@@ -236,7 +236,7 @@ func (c *checker) structField(x ir.Expr, s *ir.Struct, f *ir.Field, p syntax.Pos
 	if c.needsLock(s, p) {
 		return bad
 	}
-	c.memberVisible(f.Vis, s, p, "campo "+f.Name)
+	c.memberVisible(f.Vis, s, p, "field "+f.Name)
 	if s.Module != c.module {
 		c.typeVisible(f.Type, p)
 	}
@@ -273,14 +273,14 @@ func (c *checker) aggregateField(t ir.Type, name string, p syntax.Pos) *ir.Field
 		if err == nil && i >= 0 && i < len(t.Elems) {
 			return &ir.Field{Name: name, Type: t.Elems[i]}
 		}
-		c.errf(p, "la tupla %s no tiene la posición %s", t, name)
+		c.errf(p, "tuple %s has no position %s", t, name)
 	case *ir.Group:
 		for i, n := range t.Names {
 			if name == n {
 				return &ir.Field{Name: strconv.Itoa(i), Type: t.Types[i]}
 			}
 		}
-		c.errf(p, "el space no tiene el campo %s", name)
+		c.errf(p, "argument group has no field %s", name)
 	}
 	return nil
 }
@@ -295,7 +295,7 @@ func (c *checker) mutablePlace(x ir.Expr, p syntax.Pos, mode string) bool {
 		return false
 	}
 	if projection := ir.HandleProjection(x); projection != nil {
-		c.errf(p, "%s es un préstamo de lectura; no se puede modificar ni prestar con &", projectionName(projection))
+		c.errf(p, "%s is a read borrow; it cannot be modified or borrowed with &", projectionName(projection))
 		return false
 	}
 	if !c.arrayCapability(x, p) {
@@ -313,7 +313,7 @@ func (c *checker) mutablePlace(x ir.Expr, p syntax.Pos, mode string) bool {
 		c.invalidateFields(v, path)
 	}
 	if v == nil {
-		c.errf(p, "el préstamo exclusivo necesita una variable mutable")
+		c.errf(p, "exclusive borrow needs a mutable variable")
 		return false
 	}
 	// El nombre de una variable importada puede ser otro en este módulo.
@@ -327,29 +327,29 @@ func (c *checker) mutablePlace(x ir.Expr, p syntax.Pos, mode string) bool {
 	}
 	_, hasLoan := c.st.viewLoans[v]
 	if v.IsView && !v.MutableView && (!v.InitiallyOwned || hasLoan) {
-		c.errf(p, "%s es una vista de lectura; usa clone para modificarla", v.Name)
+		c.errf(p, "%s is a read-only view; use clone to modify it", v.Name)
 		return false
 	}
 	if v.LockValue && v.Mode == "" {
-		c.errf(p, "el permiso de lectura de lock no permite modificar ni prestar con &")
+		c.errf(p, "read permit in lock does not allow mutation or borrowing with &")
 		return false
 	}
 	if v.Borrowed || v.Param && v.Mode == "" {
-		c.errf(p, "%s es un préstamo de lectura; usa &%s en la firma", v.Name, v.Type)
+		c.errf(p, "%s is a read borrow; use &%s in the signature", v.Name, v.Type)
 		return false
 	}
 	if ir.IsCopy(x.Type()) {
 		if path == "" && fixed && !v.Param {
-			c.errf(p, "%s es fija (!); no se reasigna", v.Name)
+			c.errf(p, "%s is fixed (!) and cannot be reassigned", v.Name)
 			return false
 		}
 		if fixedField(x) {
-			c.errf(p, "el campo es fijo (!); no se reasigna")
+			c.errf(p, "field is fixed (!) and cannot be reassigned")
 			return false
 		}
 	}
 	if c.borrowedPath(v, path) {
-		c.errf(p, "%s tiene un préstamo activo; modifica después", v.Name)
+		c.errf(p, "%s has an active borrow; modify it after the borrow ends", v.Name)
 		return false
 	}
 	c.checkLoans(v, path, mode, p)
@@ -419,7 +419,7 @@ func (c *checker) fieldAssign(s *syntax.AssignStmt, e *syntax.Selector) ir.Stmt 
 		}
 	}
 	if op != "=" && f.Type() != ir.Invalid && c.method(f.Type(), operatorProtocol[op[:len(op)-1]], false) == nil && !builtinOperator(f.Type(), op) {
-		c.errf(s.Pos, "%s no aplica a %s", op, f.Type())
+		c.errf(s.Pos, "%s does not apply to %s", op, f.Type())
 	}
 	if op == "=" && !syntaxIndexed(e) {
 		val = c.consume(val, fieldTarget(path), s.Value.ExprPos())

@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/my-rv/zeruleang/internal/adapter"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/adapter"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 type spelling struct{ QualType string }
@@ -31,10 +31,10 @@ type Library struct {
 func Parse(ast, macros []byte) (*Library, error) {
 	var root node
 	if err := json.Unmarshal(ast, &root); err != nil {
-		return nil, fmt.Errorf("AST de clang inválido: %w", err)
+		return nil, fmt.Errorf("invalid clang AST: %w", err)
 	}
 	if root.Kind != "TranslationUnitDecl" {
-		return nil, fmt.Errorf("falta TranslationUnitDecl en el AST de clang")
+		return nil, fmt.Errorf("missing TranslationUnitDecl in the clang AST")
 	}
 	l := &Library{map[string]*node{}, map[string]*node{}, map[string]*node{}, map[string]string{}}
 	for line := range strings.Lines(string(macros)) {
@@ -91,7 +91,7 @@ func (l *Library) Import(path, link string, names []syntax.ImportName) (*syntax.
 		}
 		seen[name] = true
 		if _, ok := l.macros[name]; ok {
-			return nil, fmt.Errorf("%s es una macro de C; las macros no se importan", name)
+			return nil, fmt.Errorf("%s is a C macro; macros cannot be imported", name)
 		}
 		if d := l.funcs[name]; d != nil {
 			fn, err := im.function(d, link)
@@ -102,7 +102,7 @@ func (l *Library) Import(path, link string, names []syntax.ImportName) (*syntax.
 			continue
 		}
 		if l.tags[name] == nil && l.aliases[name] == nil {
-			return nil, fmt.Errorf("%s no existe en %s", name, path)
+			return nil, fmt.Errorf("%s does not exist in %s", name, path)
 		}
 		t, err := im.translate(name, true)
 		if err != nil {
@@ -117,25 +117,25 @@ func (l *Library) Import(path, link string, names []syntax.ImportName) (*syntax.
 
 func (im *importer) function(d *node, link string) (*syntax.FuncDecl, error) {
 	if d.Variadic {
-		return nil, fmt.Errorf("%s es una función variádica de C", d.Name)
+		return nil, fmt.Errorf("%s is a variadic C function", d.Name)
 	}
 	if d.StorageClass == "static" {
-		return nil, fmt.Errorf("%s es una función static de C y no se puede enlazar", d.Name)
+		return nil, fmt.Errorf("%s is a static C function and cannot be linked", d.Name)
 	}
 	bridge := &adapter.CFunction{Link: link, Symbol: d.Name, CharParams: map[int]bool{}}
 	fn := &syntax.FuncDecl{Name: d.Name, Vis: "pub", Unsafe: true, UnsafeLevel: syntax.UnsafeUnstructured,
 		Bridge: bridge}
 	ret, tail, ok := strings.Cut(d.Type.QualType, "(")
 	if !ok {
-		return nil, fmt.Errorf("firma de C desconocida para %s", d.Name)
+		return nil, fmt.Errorf("unknown C signature for %s", d.Name)
 	}
 	if strings.HasPrefix(tail, "*") {
-		return nil, fmt.Errorf("%s devuelve un puntero a función de C", d.Name)
+		return nil, fmt.Errorf("%s returns a C function pointer", d.Name)
 	}
 	if strings.TrimSpace(ret) != "void" {
 		t, err := im.translate(ret, false)
 		if err != nil {
-			return nil, fmt.Errorf("retorno de %s: %w", d.Name, err)
+			return nil, fmt.Errorf("return type of %s: %w", d.Name, err)
 		}
 		fn.Ret = t
 		bridge.CharRet = im.plainChar(ret)
@@ -150,7 +150,7 @@ func (im *importer) function(d *node, link string) (*syntax.FuncDecl, error) {
 		}
 		t, err := im.translate(p.Type.QualType, false)
 		if err != nil {
-			return nil, fmt.Errorf("parámetro %s de %s: %w", name, d.Name, err)
+			return nil, fmt.Errorf("parameter %s of %s: %w", name, d.Name, err)
 		}
 		if im.plainChar(p.Type.QualType) {
 			bridge.CharParams[len(fn.Params)] = true

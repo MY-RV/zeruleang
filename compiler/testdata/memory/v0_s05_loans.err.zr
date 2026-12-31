@@ -1,5 +1,5 @@
 both(a: &i32[], b: *i32[]) {}
 main() {
   values := [1]
-  both(values, values) // ERROR: préstamos incompatibles
+  both(values, values) // ERROR: values is used with incompatible borrows in the same expression (active borrow)
 }

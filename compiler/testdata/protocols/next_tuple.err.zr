@@ -10,36 +10,36 @@ values(): Yield<i32> { yield 1 }
 
 directYield() {
   stream := values()
-  stream.next() // ERROR: al terminar no tiene un valor que entregar en next
+  stream.next() // ERROR: use a for loop with a value of type Yield<i32>: after finishing, it has no value to yield from next
   empty := Yield<i32>:new(() => {})
-  empty.next() // ERROR: al terminar no tiene un valor que entregar en next
+  empty.next() // ERROR: use a for loop with a value of type Yield<i32>: after finishing, it has no value to yield from next
 }
 
 eraseYield(): Iterator<i32> {
-  return values() // ERROR: Iterator
+  return values() // ERROR: it cannot be stored as Iterator<i32>
 }
 
 struct Source {}
 Source.[iterator](): Iterator<i32> {
-  return values() // ERROR: Iterator
+  return values() // ERROR: it cannot be stored as Iterator<i32>
 }
 
 useCursor<I: Iterator<i32>>(cursor: I) {}
 
 directTraversal() {
-  erasedArray: Iterator<i32> = [1] // ERROR: Iterator
+  erasedArray: Iterator<i32> = [1] // ERROR: it cannot be stored as Iterator<i32>
   items: Iterable<i32> = [1]
   cursor := items.[iterator]()
-  useCursor(cursor) // ERROR: Iterator
-  cursor.next() // ERROR: al terminar no tiene un valor que entregar en next
-  erased: Iterator<i32> = cursor // ERROR: Iterator
+  useCursor(cursor) // ERROR: iteration over i32 does not satisfy Iterator: after finishing, it has no value to yield from next
+  cursor.next() // ERROR: use a for loop with a value of type iteration over i32: after finishing, it has no value to yield from next
+  erased: Iterator<i32> = cursor // ERROR: it cannot be stored as Iterator<i32>
   word := "a"
   runes := word.runes()
-  runes.next() // ERROR: al terminar no tiene un valor que entregar en next
-  erasedRunes: Iterator<rune> = runes // ERROR: Iterator
+  runes.next() // ERROR: use a for loop with a value of type rune view: after finishing, it has no value to yield from next
+  erasedRunes: Iterator<rune> = runes // ERROR: it cannot be stored as Iterator<rune>
 }
 
 main() {
   it := Cursor { remaining: 1 }
-  for value in it { stdo.line(value) } // ERROR: next debe tener la firma &next(): (T, bool)
+  for value in it { stdo.line(value) } // ERROR: Cursor.next must have signature &next(): (T, bool)
 }

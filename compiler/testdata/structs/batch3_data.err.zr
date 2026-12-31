@@ -1,16 +1,16 @@
 type Shape = { value: i32 }
-struct Storage { options: (Shape, i32) } // ERROR: un space no se guarda en campos
-badArray(xs: (Shape, i32)[]) {} // ERROR: un space no se guarda en arrays
+struct Storage { options: (Shape, i32) } // ERROR: an argument group cannot be stored in a field
+badArray(xs: (Shape, i32)[]) {} // ERROR: an argument group cannot be stored in an array
 
 struct Circle { radius: i32 }
 type Figure = Circle | i32
 outsideBranch(u: Figure): i32 {
   match u { Circle => stdo.line(u.radius); i32 => {} }
-  return u.radius // ERROR: no tiene campos
+  return u.radius // ERROR: Circle | i32 has no fields
 }
 
-enum ByteCode { A = 1u8; B = 256 } // ERROR: no cabe en u8
+enum ByteCode { A = 1u8; B = 256 } // ERROR: 256 does not fit in u8 (range 0 to 255)
 main() {
-  xs := [(({ value: 1 }), 2)] // ERROR: un space no se guarda en arrays
-  match 1.5 { 1.5 => {}; 1.50 => {} } // ERROR: clave 1.5 repetida
+  xs := [(({ value: 1 }), 2)] // ERROR: an argument group cannot be stored in an array
+  match 1.5 { 1.5 => {}; 1.50 => {} } // ERROR: duplicate key 1.5 in match
 }

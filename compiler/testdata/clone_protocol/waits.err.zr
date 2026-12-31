@@ -9,11 +9,11 @@ struct Caja { dato: Dato }
 copiar<T>(x: T): T => clone x
 main() {
   caja := Caja { dato: Dato { n: 4 } }
-  a := clone caja // ERROR: Dato.[clone] puede esperar
-  b := copiar(caja.dato) // ERROR: Dato.[clone] puede esperar
-  xs := Dato[]:new({ len: 2, fill: Dato { n: 0 } }) // ERROR: Dato.[clone] puede esperar
-  c := clone xs // ERROR: Dato.[clone] puede esperar
-  d := clone xs.get(0) // ERROR: Dato.[clone] puede esperar
+  a := clone caja // ERROR: Dato.[clone] can wait
+  b := copiar(caja.dato) // ERROR: Dato.[clone] can wait
+  xs := Dato[]:new({ len: 2, fill: Dato { n: 0 } }) // ERROR: Dato.[clone] can wait
+  c := clone xs // ERROR: Dato.[clone] can wait
+  d := clone xs.get(0) // ERROR: Dato.[clone] can wait
   _ := xs.get(0)
   _ := xs.filter((dato) => true)
 }

@@ -1,2 +1,2 @@
 import { Holder } from "./items"
-main() { h := Holder {} } // ERROR: loc
+main() { h := Holder {} } // ERROR: field hidden is loc

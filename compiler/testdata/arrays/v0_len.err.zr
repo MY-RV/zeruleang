@@ -1,14 +1,14 @@
 main() {
   xs := [1]
   s := "text"
-  stdo.line(xs.len) // ERROR: usa .len()
-  stdo.line(s.len) // ERROR: usa .len()
-  xs.len(1) // ERROR: len() pide 0 argumentos
-  s.len(1) // ERROR: len() pide 0 argumento
+  stdo.line(xs.len) // ERROR: use .len()
+  stdo.line(s.len) // ERROR: use .len()
+  xs.len(1) // ERROR: len() takes 0 arguments
+  s.len(1) // ERROR: len() takes 0 argument(s), got 1
   n: i32 = 1
-  stdo.line(n < xs.len()) // ERROR: no se comparan i32 y usize
-  wrong: i32 = xs.len() // ERROR: esperaba i32, llegó usize
+  stdo.line(n < xs.len()) // ERROR: cannot compare i32 and usize
+  wrong: i32 = xs.len() // ERROR: expected i32, got usize
   for v, i in xs {
-    wrongIndex: i32 = i // ERROR: esperaba i32, llegó usize
+    wrongIndex: i32 = i // ERROR: expected i32, got usize
   }
 }

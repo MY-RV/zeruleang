@@ -1,2 +1,2 @@
-opcional(f: () => void?) {} // ERROR: void no lleva marca ni ?
+opcional(f: () => void?) {} // ERROR: void takes no mark or ? because it has no value to borrow, move, or set to nil
 main() { }

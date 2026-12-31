@@ -1,8 +1,8 @@
 package check
 
 import (
-	"github.com/my-rv/zeruleang/internal/ir"
-	"github.com/my-rv/zeruleang/internal/syntax"
+	"github.com/my-rv/zeruleang/compiler/internal/ir"
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 // La promoción del contexto envuelve la copia, igual que con las manijas.
@@ -41,7 +41,7 @@ func (c *checker) customClone(x ir.Expr, p syntax.Pos) ir.Expr {
 
 func (c *checker) recursiveClone(x ir.Expr, p syntax.Pos) bool {
 	if ref, ok := x.(*ir.VarRef); ok && c.cloneOwner != nil && c.cloneOwner.Name == "[clone]" && ref.Var == c.cloneOwner.Receiver {
-		c.errf(p, "clone this dentro de [clone] causaría recursión infinita; construye otro valor")
+		c.errf(p, "clone this inside [clone] would recurse forever; construct another value")
 		return true
 	}
 	return false

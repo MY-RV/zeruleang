@@ -28,11 +28,11 @@ func TestHandleRuntime(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !out.NeedsZrrt || !strings.Contains(out.Code, "::zrrt::refs::") {
-			t.Fatalf("falta el runtime para %s", src)
+			t.Fatalf("missing runtime for %s", src)
 		}
 		for _, old := range []string{"SharedGuard", "lock_implicit", "Storage::", "Shared<", ".take()"} {
 			if strings.Contains(out.Code, old) {
-				t.Fatalf("%s usa el almacenamiento anterior: %s", src, old)
+				t.Fatalf("%s uses the previous storage layout: %s", src, old)
 			}
 		}
 	}
@@ -48,7 +48,7 @@ func TestHandlePreludeIsOptional(t *testing.T) {
 			t.Fatal(err)
 		}
 		if out.NeedsZrrt || strings.Contains(out.Code, "RefLock") {
-			t.Fatalf("sin manijas se emitió soporte de referencias para %s", src)
+			t.Fatalf("reference support was emitted without handles for %s", src)
 		}
 	}
 }
