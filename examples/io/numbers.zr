@@ -1,11 +1,11 @@
 main() {
   total := 0
   for {
-    linea := stdi.line()
-    if linea == nil { break }
-    n, err := linea as i32
+    inputLine := stdi.line()
+    if inputLine == nil { break }
+    n, err := inputLine as i32
     if err != nil {
-      stdo.line("No es un número: {linea}")
+      stdo.line("Not a number: {inputLine}")
       continue
     }
     total += n

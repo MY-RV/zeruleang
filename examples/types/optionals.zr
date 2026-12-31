@@ -1,9 +1,9 @@
-struct Direccion { ciudad: text }
-struct Persona { direccion?: Direccion }
+struct Address { city: text }
+struct Person { address?: Address }
 
 main() {
-  ana := Persona { direccion: Direccion { ciudad: "Quito" } }
-  luis := Persona {}
-  stdo.line(ana.direccion?.ciudad)
-  stdo.line(luis.direccion?.ciudad)
+  ana := Person { address: Address { city: "Quito" } }
+  luis := Person {}
+  stdo.line(ana.address?.city)
+  stdo.line(luis.address?.city)
 }

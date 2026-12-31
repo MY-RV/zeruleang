@@ -4,5 +4,5 @@ main() {
     total += n
     if total >= 6 { break }
   }
-  stdo.line("Hasta {total}")
+  stdo.line("Up to {total}")
 }

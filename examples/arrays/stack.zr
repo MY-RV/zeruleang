@@ -1,7 +1,7 @@
 main() {
-  paginas: text[] = []
-  paginas.push("inicio", "buscar", "detalle")
-  for paginas.len() > 0 {
-    stdo.line(paginas.pop())
+  pages: text[] = []
+  pages.push("home", "search", "details")
+  for pages.len() > 0 {
+    stdo.line(pages.pop())
   }
 }

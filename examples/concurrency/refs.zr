@@ -1,18 +1,18 @@
 import { Ref } from "zr:sync"
 
-struct Contador { valor: i32 }
+struct Counter { value: i32 }
 
-sumar(c: Ref<Contador>) {
-  err := lock(c.write:{v}) { v.valor += 1 }
+increment(c: Ref<Counter>) {
+  err := lock(c.write:{v}) { v.value += 1 }
   if err != nil { raise err }
 }
 
 main() {
-  contador := ref Contador { valor: 0 }
-  otro := clone contador
-  tarea := thread sumar(otro)
-  sumar(contador)
-  err := tarea.wait()
+  counter := ref Counter { value: 0 }
+  other := clone counter
+  task := thread increment(other)
+  increment(counter)
+  err := task.wait()
   if err != nil { raise err }
-  _ := lock(contador.read:{v}) { stdo.line(v.valor) }
+  _ := lock(counter.read:{v}) { stdo.line(v.value) }
 }

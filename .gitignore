@@ -4,3 +4,5 @@
 /playground/
 /.zer-tmp/
 .DS_Store
+zerulean-test.txt
+*.vsix

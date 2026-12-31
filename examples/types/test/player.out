@@ -1,5 +1,5 @@
-golpe 1 con Espada: vida 70 (vivo)
-golpe 2 con Arco: vida 55 (vivo)
-golpe 3 con Espada: vida 25 (vivo)
-golpe 4 con Espada: vida -5 (fuera)
-Minor termina con -5 de vida
+hit 1 with Sword: health 70 (alive)
+hit 2 with Bow: health 55 (alive)
+hit 3 with Sword: health 25 (alive)
+hit 4 with Sword: health -5 (out)
+Ana ends with -5 health

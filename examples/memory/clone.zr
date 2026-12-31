@@ -1,6 +1,6 @@
 main() {
   original := [1, 2]
-  copia := clone original
-  copia.push(3)
-  stdo.line("Original: {original.len()}, copia: {copia.len()}")
+  copy := clone original
+  copy.push(3)
+  stdo.line("Original: {original.len()}, copy: {copy.len()}")
 }

@@ -1,34 +1,34 @@
-struct Jugador {
-  nombre: text
-  vida: i32
-  posicion: {          // sub-struct anónimo: su tipo es Jugador.posicion
+struct Player {
+  name: text
+  health: i32
+  position: {          // Anonymous substruct of type Player.position.
     x: i32
     y: i32
   }
 }
 
-enum Arma { Espada, Arco }
+enum Weapon { Sword, Bow }
 
-&Jugador.recibir(golpe: i32) {
-  this.vida -= golpe
+&Player.takeHit(hit: i32) {
+  this.health -= hit
 }
 
-Jugador.estado(): text => this.vida > 0 ? "vivo" : "fuera"
+Player.status(): text => this.health > 0 ? "alive" : "out"
 
-danio(a: Arma): i32 => match a {
-  Espada => 30
-  Arco => 15
+damage(a: Weapon): i32 => match a {
+  Sword => 30
+  Bow => 15
 }
 
 main() {
-  j := Jugador { nombre: "Minor", vida: 100, posicion: { x: 0, y: 0 } }
-  golpes := [Arma.Espada, Arma.Arco, Arma.Espada, Arma.Espada]
+  player := Player { name: "Ana", health: 100, position: { x: 0, y: 0 } }
+  hits := [Weapon.Sword, Weapon.Bow, Weapon.Sword, Weapon.Sword]
 
-  for a, i in golpes {
-    j.recibir(danio(a))
-    stdo.line("golpe {i + 1} con {a}: vida {j.vida} ({j.estado()})")
-    if j.vida <= 0 { break }
+  for a, i in hits {
+    player.takeHit(damage(a))
+    stdo.line("hit {i + 1} with {a}: health {player.health} ({player.status()})")
+    if player.health <= 0 { break }
   }
 
-  stdo.line("{j.nombre} termina con {j.vida} de vida")
+  stdo.line("{player.name} ends with {player.health} health")
 }

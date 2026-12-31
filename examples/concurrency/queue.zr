@@ -1,29 +1,29 @@
 import { Ref } from "zr:sync"
 
-struct Estado<T> { items: T[], tope: usize, cerrada: bool }
+struct QueueState<T> { items: T[], capacity: usize, closed: bool }
 
-// Quien clona la cola comparte la misma caja.
-struct Cola<T> { estado: Ref<Estado<T>> }
+// Cloning the queue shares the same box.
+struct Queue<T> { state: Ref<QueueState<T>> }
 
-Cola<T>:new(tope: usize): Cola<T> {
-  return Cola<T> { estado: ref Estado<T> { items: [], tope, cerrada: false } }
+Queue<T>:new(capacity: usize): Queue<T> {
+  return Queue<T> { state: ref QueueState<T> { items: [], capacity, closed: false } }
 }
 
-// Espera a que haya sitio.
-Cola<T>.poner(item: *T) {
-  err := lock(this.estado.write:{v}, {
-    entry: Async:until(() => v.items.len() < v.tope || v.cerrada)
+// Waits for room.
+Queue<T>.enqueue(item: *T) {
+  err := lock(this.state.write:{v}, {
+    entry: Async:until(() => v.items.len() < v.capacity || v.closed)
   }) {
-    if v.cerrada { raise "la cola está cerrada" }
+    if v.closed { raise "the queue is closed" }
     v.items.push(item)
   }
   if err != nil { raise err }
 }
 
-// Espera a que haya algo. Da nil cuando ya no va a llegar nada más.
-Cola<T>.sacar(): T? {
-  item, err := lock(this.estado.write:{v}, {
-    entry: Async:until(() => v.items.len() > 0 || v.cerrada)
+// Waits for an item. Returns nil when no more items will arrive.
+Queue<T>.dequeue(): T? {
+  item, err := lock(this.state.write:{v}, {
+    entry: Async:until(() => v.items.len() > 0 || v.closed)
   }) {
     if v.items.len() == 0 { return nil }
     return v.items.popStart()
@@ -32,39 +32,39 @@ Cola<T>.sacar(): T? {
   return item
 }
 
-Cola<T>.cerrar() {
-  err := lock(this.estado.write:{v}) { v.cerrada = true }
+Queue<T>.closeQueue() {
+  err := lock(this.state.write:{v}) { v.closed = true }
   if err != nil { raise err }
 }
 
-producir(cola: Cola<i32>, desde: i32, hasta: i32) {
-  for n in desde..hasta { cola.poner(n) }
+produce(queue: Queue<i32>, start: i32, end: i32) {
+  for n in start..end { queue.enqueue(n) }
 }
 
-consumir(cola: Cola<i32>): i32 {
-  suma := 0
+consume(queue: Queue<i32>): i32 {
+  sum := 0
   for {
-    n := cola.sacar()
-    if n == nil { return suma }
-    suma += n
+    n := queue.dequeue()
+    if n == nil { return sum }
+    sum += n
   }
 }
 
 main() {
-  cola := Cola<i32>:new(8)
-  a, b, c, d := (clone cola, clone cola, clone cola, clone cola)
-  primero := async producir(a, 0, 500)
-  segundo := thread producir(b, 500, 1000)
-  uno := async consumir(c)
-  dos := thread consumir(d)
+  queue := Queue<i32>:new(8)
+  a, b, c, d := (clone queue, clone queue, clone queue, clone queue)
+  firstProducer := async produce(a, 0, 500)
+  secondProducer := thread produce(b, 500, 1000)
+  firstConsumer := async consume(c)
+  secondConsumer := thread consume(d)
 
-  err := primero.wait()
+  err := firstProducer.wait()
   if err != nil { raise err }
-  err = segundo.wait()
+  err = secondProducer.wait()
   if err != nil { raise err }
-  cola.cerrar()
+  queue.closeQueue()
 
-  sumas, fallo := Async:all([uno, dos]).wait()
-  if fallo != nil { raise fallo }
-  stdo.line(sumas[0] + sumas[1])
+  sums, failure := Async:all([firstConsumer, secondConsumer]).wait()
+  if failure != nil { raise failure }
+  stdo.line(sums[0] + sums[1])
 }

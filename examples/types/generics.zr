@@ -1,13 +1,13 @@
-struct Par<T> { izquierda: T; derecha: T }
+struct Pair<T> { left: T; right: T }
 
-&Par<T>.invertir() {
-  tmp := clone this.izquierda
-  this.izquierda = clone this.derecha
-  this.derecha = tmp
+&Pair<T>.swap() {
+  tmp := clone this.left
+  this.left = clone this.right
+  this.right = tmp
 }
 
 main() {
-  par := Par<i32> { izquierda: 2, derecha: 5 }
-  par.invertir()
-  stdo.line("{par.izquierda}, {par.derecha}")
+  pair := Pair<i32> { left: 2, right: 5 }
+  pair.swap()
+  stdo.line("{pair.left}, {pair.right}")
 }

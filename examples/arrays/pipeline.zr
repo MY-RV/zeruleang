@@ -1,7 +1,7 @@
 main() {
-  precios := [100, 400, 200, 50]
-  ofertas := precios.filter((n) => n <= 200).map((n) => n / 2)
-  for precio in ofertas {
-    stdo.line(precio)
+  prices := [100, 400, 200, 50]
+  discounts := prices.filter((n) => n <= 200).map((n) => n / 2)
+  for price in discounts {
+    stdo.line(price)
   }
 }

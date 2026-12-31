@@ -1,9 +1,9 @@
 main() {
-  numero := 0
+  lineNumber := 0
   for {
-    linea := stdi.line()
-    if linea == nil { break }
-    numero += 1
-    stdo.line("{numero}. {linea}")
+    inputLine := stdi.line()
+    if inputLine == nil { break }
+    lineNumber += 1
+    stdo.line("{lineNumber}. {inputLine}")
   }
 }

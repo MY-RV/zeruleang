@@ -1,14 +1,14 @@
 import { CancelToken } from "zr:sync"
 
 main() {
-  aviso := CancelToken:new()
-  trabajo := fiber { return "reporte listo" }
+  cancelToken := CancelToken:new()
+  reportTask := fiber { return "report ready" }
 
-  aviso.cancel()
-  _, errorEspera := trabajo.wait({ cancel: aviso })
-  if errorEspera != nil { stdo.line(errorEspera) }
+  cancelToken.cancel()
+  _, waitError := reportTask.wait({ cancel: cancelToken })
+  if waitError != nil { stdo.line(waitError) }
 
-  // La fibra sigue pendiente y conserva el resultado.
-  reporte, err := trabajo.wait()
-  if err == nil { stdo.line(reporte) }
+  // The fiber is still pending and keeps its result.
+  report, err := reportTask.wait()
+  if err == nil { stdo.line(report) }
 }
