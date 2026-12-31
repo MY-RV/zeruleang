@@ -452,12 +452,10 @@ func lockBuildFile(path string, exclusive bool) (func(), error) {
 	return func() { lock.Close() }, nil
 }
 
-// builtDirs recuerda los proyectos que este proceso creó en la VM (dir → nombre de la VM, o vacío en local), para
-// que las pruebas los borren al terminar: cada corrida usa carpetas temporales nuevas, y sin esto el
-// disco de la VM se llena con compilaciones que nadie vuelve a usar.
+// builtDirs registra cada proyecto del proceso con su VM o con el nombre vacío en local.
 var builtDirs sync.Map
 
-// RemoveBuiltDirs borra de la VM todos los proyectos que este proceso creó con BuildDir.
+// RemoveBuiltDirs borra las compilaciones locales y de Lima registradas por este proceso.
 func RemoveBuiltDirs() error { return removeBuiltDirs("") }
 
 // removeBuild borra solo el proyecto de un ejecutable. Otros pueden seguir compilando.

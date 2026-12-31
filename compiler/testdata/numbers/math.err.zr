@@ -7,7 +7,9 @@ main() {
   a := 2.0f32
   b := 2.0f64
   n := 2i32
-  stdo.line(sin(2)) // ERROR: sin() needs a float, got i32; convert it with as f64
+  stdo.line(sin(2)) // ERROR: sin() needs a float, got i32; write f, err := 2 as f64; if err != nil { raise err }; sin(f)
+  _ := sin(n) // ERROR: write f, err := n as f64; if err != nil { raise err }; sin(f)
+  _ := log(n, 2) // ERROR: pass two floats to log
   stdo.line(pow(a, b)) // ERROR: expected f32, got f64
   stdo.line(pow(b, a)) // ERROR: expected f64, got f32
   stdo.line(pow(n, n)) // ERROR: expected u32, got i32

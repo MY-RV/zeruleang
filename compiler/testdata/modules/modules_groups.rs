@@ -52,10 +52,10 @@ impl Priority {
     fn __zr_values_1() -> &'static [Self; 1] {
         &[Self::Local]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Local" => (Some(Self::Local), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Priority")))),
+            "Local" => ::std::result::Result::Ok(Self::Local),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Priority"))),
         }
     }
 }
@@ -169,12 +169,12 @@ mod priority_2 {
         pub(crate) fn __zr_values_6() -> &'static [Self; 3] {
             &[Self::Low, Self::Normal, Self::High]
         }
-        pub(crate) fn __zr_from_key_7(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub(crate) fn __zr_from_key_7(value: &str) -> ::std::result::Result<Self, crate::ZrError> {
             match value {
-                "Low" => (Some(Self::Low), None),
-                "Normal" => (Some(Self::Normal), None),
-                "High" => (Some(Self::High), None),
-                _ => (None, Some(crate::ZrError::from(String::from("invalid key for Priority")))),
+                "Low" => ::std::result::Result::Ok(Self::Low),
+                "Normal" => ::std::result::Result::Ok(Self::Normal),
+                "High" => ::std::result::Result::Ok(Self::High),
+                _ => ::std::result::Result::Err(crate::ZrError::from(String::from("invalid key for Priority"))),
             }
         }
     }

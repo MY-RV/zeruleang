@@ -143,26 +143,67 @@ func (e *emitter) viewReturn(x ir.Expr, b *ir.BorrowResult) string {
 	return code
 }
 
+// Un solo patrón permite mover los demás campos sin volver a evaluar el índice.
+func (e *emitter) copyTupleCases(s *ir.Destructure, tuple *ir.Tuple, source string) string {
+	pattern, values := make([]string, len(s.Vars)), make([]string, len(s.Vars))
+	for i, t := range tuple.Elems {
+		if s.Vars[i].Name == "_" {
+			pattern[i], values[i] = "_", "()"
+			continue
+		}
+		name := e.fresh()
+		pattern[i], values[i] = name, name
+		if ir.NeedsCaseCopy(t) {
+			pattern[i], values[i] = "ref "+name, e.copyCase("*"+name, t)
+		}
+	}
+	return "(match " + source + " { " + tupleCode(pattern) + " => " + tupleCode(values) + " })"
+}
+
 // Group assignment may mix existing owned variables with borrowed locals.
 func (e *emitter) destructureValue(s *ir.Destructure, context ctx) string {
 	g, ok := s.Value.Type().(*ir.Group)
 	if !ok {
-		if _, tuple := s.Value.Type().(*ir.Tuple); tuple {
+		if tuple, ok := s.Value.Type().(*ir.Tuple); ok {
+			copyCases := false
+			for i, t := range tuple.Elems {
+				if s.Vars[i].Name != "_" && ir.NeedsCaseCopy(t) {
+					copyCases = true
+					break
+				}
+			}
+			var source string
 			switch x := s.Value.(type) {
 			case *ir.VarRef:
 				if x.Var.Borrowed || x.Var.Param && x.Var.Mode != "*" || x.Var.IsView {
-					return "*(" + e.expr(x, view) + ")"
+					source = "*(" + e.expr(x, view) + ")"
+				} else if copyCases {
+					source = e.expr(x, natural)
 				}
 			case *ir.Call:
 				if x.Func.ReturnBorrow != nil {
-					return "*(" + e.expr(x, view) + ")"
+					source = "*(" + e.expr(x, view) + ")"
 				}
 			case *ir.Invoke:
 				if x.T.ReturnBorrow != nil {
-					return "*(" + e.expr(x, view) + ")"
+					source = "*(" + e.expr(x, view) + ")"
 				}
 			case *ir.Index:
-				return e.readPlace(x)
+				source = e.readPlace(x)
+			case *ir.Unwrap:
+				if copyCases {
+					source = "*(" + e.expr(x, natural) + ")"
+				}
+			case *ir.FieldRef:
+				if copyCases {
+					source = e.expr(x, natural)
+				}
+			}
+			if source != "" {
+				if copyCases {
+					return e.copyTupleCases(s, tuple, source)
+				}
+				return source
 			}
 		}
 		return e.expr(s.Value, context)

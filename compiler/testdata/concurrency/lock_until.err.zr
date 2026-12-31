@@ -33,7 +33,7 @@ main() {
   _ := lock(r.read, { entry: Async:until(() => true, { timeout: 0 }) }) {} // ERROR: timeout needs Time
   _ := lock(r.read:{v}, { entry: Async:until(() => v > 0, { timeout: Time:asMillis(v) }) }) {} // ERROR: v does not exist
   solo := iref 3
-  _ := lock(solo.read, { entry: Async:until(() => true) }) {} // ERROR: use waitWhileEq for IRef // WARNING: lock on IRef.read is unnecessary
+  _ := lock(solo.read, { entry: Async:until(() => true) }) {} // ERROR: use a lockable target // WARNING: lock on IRef.read is unnecessary
   _ := lock r.read { // ERROR: cannot wait inside lock
     _ := lock(d.read, { entry: Async:until(() => true) }) {}
   }

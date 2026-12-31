@@ -44,6 +44,7 @@ type loopCtx struct {
 	depth        int
 	breaks       []*flowState
 	conts        []*flowState
+	timedWaits   []ir.Expr
 	borrowed     *ir.Var
 	borrowedPath string
 	scope        *scope
@@ -62,7 +63,7 @@ type checker struct {
 	functionContext
 	selectionBodies    map[*syntax.Block]string
 	autoCleanups       map[cleanupSite]bool
-	unsafeUses         map[unsafeBlockSite]bool
+	unsafeUses         map[unsafeBlockSite]ir.UnsafeLevel
 	rustTypes          map[string]*ir.Struct
 	paramUses          map[parameterUse]bool
 	taskTypeParams     map[taskTypeParameter]string
@@ -273,8 +274,6 @@ func verifiedPair(x ir.Expr) bool {
 		return x.ValueOrError
 	case *ir.Switch:
 		return x.ValueOrError
-	case *ir.EnumLookup:
-		return true
 	case *ir.Call:
 		return x.Func.ValueOrError
 	case *ir.TupleValue:

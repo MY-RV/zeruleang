@@ -59,7 +59,7 @@ mod zr_rt {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) enum __zr_union_2 {
     Case0(Circle),
     Case1(i32),
@@ -132,22 +132,22 @@ impl ByteCode {
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::A, Self::B]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "A" => (Some(Self::A), None),
-            "B" => (Some(Self::B), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for ByteCode")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            "B" => ::std::result::Result::Ok(Self::B),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for ByteCode"))),
         }
     }
-    fn __zr_from_value_3(value: u8) -> (Option<Self>, Option<ZrError>) {
-        if value == Self::__zr_data_0_table()[0] { return (Some(Self::A), None); }
-        if value == Self::__zr_data_0_table()[1] { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for ByteCode"))))
+    fn __zr_from_value_3(value: u8) -> ::std::result::Result<Self, ZrError> {
+        if value == Self::__zr_data_0_table()[0] { return ::std::result::Result::Ok(Self::A); }
+        if value == Self::__zr_data_0_table()[1] { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for ByteCode")))
     }
-    fn __zr_from_value_3_static(value: &u8) -> (Option<Self>, Option<ZrError>) {
-        if (*value) == Self::__zr_data_0_table()[0] { return (Some(Self::A), None); }
-        if (*value) == Self::__zr_data_0_table()[1] { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for ByteCode"))))
+    fn __zr_from_value_3_static(value: &u8) -> ::std::result::Result<Self, ZrError> {
+        if (*value) == Self::__zr_data_0_table()[0] { return ::std::result::Result::Ok(Self::A); }
+        if (*value) == Self::__zr_data_0_table()[1] { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for ByteCode")))
     }
 }
 impl ::std::fmt::Display for ByteCode {
@@ -179,22 +179,22 @@ impl Data {
     fn __zr_values_5() -> &'static [Self; 2] {
         &[Self::A, Self::B]
     }
-    fn __zr_from_key_6(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_6(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "A" => (Some(Self::A), None),
-            "B" => (Some(Self::B), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Data")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            "B" => ::std::result::Result::Ok(Self::B),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Data"))),
         }
     }
-    fn __zr_from_value_7(value: &[i32]) -> (Option<Self>, Option<ZrError>) {
-        if value.len() == (Self::__zr_data_4_table()[0]).len() && value.iter().zip((Self::__zr_data_4_table()[0]).iter()).all(|(a, b)| (*a) == (*b)) { return (Some(Self::A), None); }
-        if value.len() == (Self::__zr_data_4_table()[1]).len() && value.iter().zip((Self::__zr_data_4_table()[1]).iter()).all(|(a, b)| (*a) == (*b)) { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Data"))))
+    fn __zr_from_value_7(value: &[i32]) -> ::std::result::Result<Self, ZrError> {
+        if value.len() == (Self::__zr_data_4_table()[0]).len() && value.iter().zip((Self::__zr_data_4_table()[0]).iter()).all(|(a, b)| (*a) == (*b)) { return ::std::result::Result::Ok(Self::A); }
+        if value.len() == (Self::__zr_data_4_table()[1]).len() && value.iter().zip((Self::__zr_data_4_table()[1]).iter()).all(|(a, b)| (*a) == (*b)) { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Data")))
     }
-    fn __zr_from_value_7_static(value: &&'static [i32]) -> (Option<Self>, Option<ZrError>) {
-        if ((*value)).len() == (Self::__zr_data_4_table()[0]).len() && ((*value)).iter().zip((Self::__zr_data_4_table()[0]).iter()).all(|(a, b)| (*a) == (*b)) { return (Some(Self::A), None); }
-        if ((*value)).len() == (Self::__zr_data_4_table()[1]).len() && ((*value)).iter().zip((Self::__zr_data_4_table()[1]).iter()).all(|(a, b)| (*a) == (*b)) { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Data"))))
+    fn __zr_from_value_7_static(value: &&'static [i32]) -> ::std::result::Result<Self, ZrError> {
+        if ((*value)).len() == (Self::__zr_data_4_table()[0]).len() && ((*value)).iter().zip((Self::__zr_data_4_table()[0]).iter()).all(|(a, b)| (*a) == (*b)) { return ::std::result::Result::Ok(Self::A); }
+        if ((*value)).len() == (Self::__zr_data_4_table()[1]).len() && ((*value)).iter().zip((Self::__zr_data_4_table()[1]).iter()).all(|(a, b)| (*a) == (*b)) { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Data")))
     }
 }
 impl ::std::fmt::Display for Data {
@@ -222,9 +222,9 @@ fn spaceTuple() -> ((i32,), i32) {
     return ((6,), 7);
 }
 
-fn radius(u: __zr_union_2) -> i32 {
+fn radius(u: &__zr_union_2) -> i32 {
     return ('__zr_blk_9: {
-    match &(u) {
+    match u {
         __zr_union_2::Case0(u) => {
             break '__zr_blk_9 u.radius;
         },
@@ -256,8 +256,8 @@ fn zr_main() {
     println!("{} {} {}", a, b.0, b.1);
     let (opts, n) = spaceTuple();
     println!("{} {}", opts.0, n);
-    println!("{}", radius(__zr_union_2::Case0(Circle { radius: 8 })));
-    println!("{}", radius(__zr_union_2::Case1(9)));
+    println!("{}", radius(&(__zr_union_2::Case0(Circle { radius: 8 }))));
+    println!("{}", radius(&(__zr_union_2::Case1(9))));
     let l: __zr_union_3 = __zr_union_3::Case0;
     match &(l) {
         __zr_union_3::Case0 => {
@@ -284,6 +284,6 @@ fn zr_main() {
     let mut values: Vec<i32> = (Data::__zr_data_4_table()[(Data::B) as usize]).iter().map(|__zr_item_16| (*__zr_item_16)).collect();
     { let __zr_tmp_17 = 4; let __zr_tmp_18 = &mut (values); __zr_tmp_18.push(__zr_tmp_17);  };
     println!("{} {} {}", (Data::__zr_data_4_table()[(Data::B) as usize])[(0) as usize], ((Data::__zr_data_4_table()[(Data::B) as usize]).len()), ((values).len()));
-    let (data, _) = Data::__zr_from_value_7(&(vec![2, 3]));
-    println!("{}", (match data { Some(__zr_tmp_19) => __zr_tmp_19, None => Data::A }));
+    let (data, _) = (match Data::__zr_from_value_7(&(vec![2, 3])) { ::std::result::Result::Ok(__zr_value_19) => (Some(__zr_value_19), None), ::std::result::Result::Err(__zr_error_20) => (None, Some(__zr_error_20)) });
+    println!("{}", (match data { Some(__zr_tmp_21) => __zr_tmp_21, None => Data::A }));
 }

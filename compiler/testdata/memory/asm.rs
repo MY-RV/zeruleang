@@ -297,13 +297,13 @@ mod zr_asm {
         pub fn __zr_values_13() -> &'static [Self; 4] {
             &[Self::Arm, Self::Arm64, Self::X86, Self::X64]
         }
-        pub fn __zr_from_key_14(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub fn __zr_from_key_14(value: &str) -> ::std::result::Result<Self, crate::ZrError> {
             match value {
-                "Arm" => (Some(Self::Arm), None),
-                "Arm64" => (Some(Self::Arm64), None),
-                "X86" => (Some(Self::X86), None),
-                "X64" => (Some(Self::X64), None),
-                _ => (None, Some(crate::ZrError::from(String::from("invalid key for Asm")))),
+                "Arm" => ::std::result::Result::Ok(Self::Arm),
+                "Arm64" => ::std::result::Result::Ok(Self::Arm64),
+                "X86" => ::std::result::Result::Ok(Self::X86),
+                "X64" => ::std::result::Result::Ok(Self::X64),
+                _ => ::std::result::Result::Err(crate::ZrError::from(String::from("invalid key for Asm"))),
             }
         }
     }

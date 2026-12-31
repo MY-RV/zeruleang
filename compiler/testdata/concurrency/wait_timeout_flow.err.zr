@@ -1,0 +1,46 @@
+import { Time } from "zr:time"
+main() {
+  t := async { return [1] }
+  first, e := t.wait({ timeout: Time:asSeconds(1) })
+  ok := e == nil
+  if ok {
+    stdo.line(first[0])
+    _ := t.wait() // ERROR: task result has already been moved out
+  }
+  u := async { return [2] }
+  _, err := u.wait({ timeout: Time:asSeconds(1) })
+  if (err == nil) == true {
+    _ := u.wait() // ERROR: task result has already been moved out
+  }
+  v := async { return [3] }
+  a, failure := v.wait({ timeout: Time:asSeconds(1) })
+  if failure == nil { stdo.line(a[0]) }
+  _ := v.wait() // si se venció el plazo, se puede volver a esperar
+
+  w := async { return [4] }
+  _, missed := w.wait({ timeout: Time:asSeconds(1) })
+  success := false
+  success = missed == nil
+  if success == true {
+    _ := w.wait() // ERROR: task result has already been moved out
+  }
+
+  retry := async { return [5] }
+  _, timeout := retry.wait({ timeout: Time:asNanos(0) })
+  done := timeout == nil
+  if done { stdo.line("ready") }
+  if !done { _ := retry.wait() }
+
+  reset := async { return [6] }
+  _, problem := reset.wait({ timeout: Time:asNanos(0) })
+  flag := problem == nil
+  flag = true
+  if flag { _ := reset.wait() }
+
+  nested := async { return [7] }
+  _, cause := nested.wait({ timeout: Time:asSeconds(1) })
+  received := (cause == nil) == true
+  if received {
+    _ := nested.wait() // ERROR: task result has already been moved out
+  }
+}

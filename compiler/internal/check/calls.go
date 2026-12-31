@@ -215,7 +215,7 @@ func (c *checker) callMethod(e *syntax.Call, f *syntax.Selector, explicit []*syn
 				c.errf(f.Pos, "use a for loop with a value of type %s: %s", owner, iteratorMissingEndValue)
 			} else if c.methodAmbiguities[methodKey{owner, name}] {
 				c.errf(f.Pos, "multiple %s extensions apply to %s; import with an alias", name, owner)
-			} else if c.legacyMathMethod(owner, name, f.Pos) {
+			} else if c.legacyMathMethod(owner, name, f) {
 				return c.unresolvedCall(e)
 			} else if family, method := lookupBuiltinMethod(owner, name); family == builtinNumber {
 				if len(explicit) != 0 {
@@ -226,7 +226,7 @@ func (c *checker) callMethod(e *syntax.Call, f *syntax.Selector, explicit []*syn
 			} else if !c.conditionalMethodError(owner, name, f.Pos) {
 				field := c.invocableField(owner, name)
 				if field == nil {
-					c.errf(f.Pos, "%s has no method %s%s", owner.String(), f.Name, handleHint(owner)+timeHint(owner, f.Name))
+					c.errf(f.Pos, "%s has no method %s%s", owner.String(), f.Name, handleHint(owner)+timeHint(owner, f.Name, len(e.Args)))
 					return c.unresolvedCall(e)
 				}
 				if mustLockArg(owner.(*ir.Struct)) != nil && !c.hasCustomLock(recv) {
@@ -254,6 +254,10 @@ func (c *checker) callMethod(e *syntax.Call, f *syntax.Selector, explicit []*syn
 }
 
 func (c *checker) unresolvedCall(e *syntax.Call) ir.Expr {
+	// Sin resolver la llamada no conocemos el nivel que exige.
+	if frame := c.unsafeFrame; frame != nil && frame.site.level != ir.UnsafeNone {
+		c.unsafeUses[frame.site] = frame.site.level
+	}
 	for _, a := range e.Args {
 		c.expr(a, ir.Invalid)
 	}

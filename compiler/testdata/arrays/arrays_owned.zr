@@ -10,7 +10,7 @@ main() {
   empty = []
   stdo.line("{sumLater([])} {empty.len()}")
   restored := [4]
-  destination := restored // WARNING: destination just renames restored
+  destination := restored
   restored = [5]
   stdo.line("{destination[0]} {restored[0]}")
   words := ["ana", "bea"]

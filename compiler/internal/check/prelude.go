@@ -84,10 +84,15 @@ func (c *checker) nameHint(pos syntax.Pos, name string) bool {
 		return true
 	}
 	if short, ok := strings.CutPrefix(name, "zr."); ok && !c.userName("zr") {
+		if short == "Stringable" {
+			short = "Textable"
+		}
 		if module := stdlib.ModuleOf(short); module != "" {
 			c.errf(pos, "the zr. namespace no longer exists; import %s from %s and write it directly", short, module)
-		} else {
+		} else if _, basic := ir.Lookup(short); basic || prelude[short] || c.userName(short) {
 			c.errf(pos, "the zr. namespace no longer exists; write %s directly", short)
+		} else {
+			c.errf(pos, "unknown type %s; use a declared type without the zr. prefix", name)
 		}
 		return true
 	}

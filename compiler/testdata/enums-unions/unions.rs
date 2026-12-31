@@ -75,13 +75,13 @@ impl ::std::fmt::Display for __zr_union_1 {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) enum __zr_union_2 {
     Case0(Circle),
     Case1(Rect),
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) enum __zr_union_3 {
     Case0(Circle),
     Case1,
@@ -125,7 +125,7 @@ struct Task {
     shape: __zr_union_2,
 }
 
-fn isX(x: __zr_union_3) -> bool {
+fn isX(x: &__zr_union_3) -> bool {
     return matches!(&(x), __zr_union_3::Case1);
 }
 
@@ -146,9 +146,9 @@ fn label(k: __zr_union_1) -> String {
 });
 }
 
-fn area(s: __zr_union_2) -> i32 {
+fn area(s: &__zr_union_2) -> i32 {
     return ('__zr_blk_1: {
-    match &(s) {
+    match s {
         __zr_union_2::Case0(s) => {
             break '__zr_blk_1 s.radius * s.radius;
         },
@@ -193,10 +193,10 @@ fn zr_main() {
         },
     }
     let t: Task = Task { kind: __zr_union_1::Case0, shape: __zr_union_2::Case0(Circle { radius: 3 }) };
-    println!("{}", area(t.shape));
+    println!("{}", area(&t.shape));
     let shape: __zr_union_2 = __zr_union_2::Case1(Rect { width: 8 });
-    println!("{}", area(shape));
-    println!("{}", area(shape));
+    println!("{}", area(&shape));
+    println!("{}", area(&shape));
     println!("{}", size(__zr_union_4::Case1(12u32)));
     println!("{}", size(__zr_union_4::Case0));
     let (v, err) = (match { match "email" { "cleanup" => ::std::result::Result::Ok(__zr_union_1::Case0), "email" => ::std::result::Result::Ok(__zr_union_1::Case1), "llm" => ::std::result::Result::Ok(__zr_union_1::Case2), _ => ::std::result::Result::Err(ZrError::from(String::from("invalid union value"))) } } { ::std::result::Result::Ok(__zr_value_5) => (Some(__zr_value_5), None), ::std::result::Result::Err(__zr_error_6) => (None, Some(__zr_error_6)) });
@@ -213,6 +213,6 @@ fn zr_main() {
     }
     println!("{}", (good).unwrap());
     println!("{}", label((good).unwrap()));
-    println!("{}", isX(__zr_union_3::Case1));
-    println!("{}", isX(__zr_union_3::Case0(Circle { radius: 1 })));
+    println!("{}", isX(&__zr_union_3::Case1));
+    println!("{}", isX(&(__zr_union_3::Case0(Circle { radius: 1 }))));
 }

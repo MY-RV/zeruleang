@@ -14,10 +14,10 @@ loc interface LocContract { read(): i32 }
 struct LocPrv { n: i32 }
 prv LocPrv.read(): i32 => this.n
 main() {
- value0: PubContract = PubPrv { n: 0 } // ERROR: PubPrv does not satisfy PubContract: read() has visibility prv
- value1: PubContract = PubLoc { n: 1 } // ERROR: PubLoc does not satisfy PubContract: read() has visibility loc
- value2: PubContract = PubItn { n: 2 } // ERROR: PubItn does not satisfy PubContract: read() has visibility itn
- value3: ItnContract = ItnPrv { n: 3 } // ERROR: ItnPrv does not satisfy ItnContract: read() has visibility prv
- value4: ItnContract = ItnLoc { n: 4 } // ERROR: ItnLoc does not satisfy ItnContract: read() has visibility loc
- value5: LocContract = LocPrv { n: 5 } // ERROR: LocPrv does not satisfy LocContract: read() has visibility prv
+ value0: PubContract = PubPrv { n: 0 } // ERROR: PubPrv does not satisfy PubContract: read() has visibility prv // ERROR: expected PubContract, got PubPrv
+ value1: PubContract = PubLoc { n: 1 } // ERROR: PubLoc does not satisfy PubContract: read() has visibility loc // ERROR: expected PubContract, got PubLoc
+ value2: PubContract = PubItn { n: 2 } // ERROR: PubItn does not satisfy PubContract: read() has visibility itn // ERROR: expected PubContract, got PubItn
+ value3: ItnContract = ItnPrv { n: 3 } // ERROR: ItnPrv does not satisfy ItnContract: read() has visibility prv // ERROR: expected ItnContract, got ItnPrv
+ value4: ItnContract = ItnLoc { n: 4 } // ERROR: ItnLoc does not satisfy ItnContract: read() has visibility loc // ERROR: expected ItnContract, got ItnLoc
+ value5: LocContract = LocPrv { n: 5 } // ERROR: LocPrv does not satisfy LocContract: read() has visibility prv // ERROR: expected LocContract, got LocPrv
 }

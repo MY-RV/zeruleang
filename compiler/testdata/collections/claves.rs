@@ -216,11 +216,11 @@ impl Dia {
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::Hoy, Self::Ayer]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Hoy" => (Some(Self::Hoy), None),
-            "Ayer" => (Some(Self::Ayer), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Dia")))),
+            "Hoy" => ::std::result::Result::Ok(Self::Hoy),
+            "Ayer" => ::std::result::Result::Ok(Self::Ayer),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Dia"))),
         }
     }
 }

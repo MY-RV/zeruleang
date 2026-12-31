@@ -22,7 +22,7 @@ main() {
   f := t.primera()
   stdo.line(t.cabecera.n) // ERROR: t has an active exclusive borrow
   t.cabecera.n = 2 // ERROR: t has an active exclusive borrow
-  t.primera() // ERROR: t has an active exclusive borrow
+  t.primera() // ERROR: t has an active exclusive borrow // ERROR: t has an active exclusive borrow; finish using f first
   f.n += 1
   t.todas()[0].n += t.cabecera.n // ERROR: t is used with incompatible borrows in the same expression (active borrow)
 }

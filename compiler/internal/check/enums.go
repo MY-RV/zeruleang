@@ -5,10 +5,6 @@ import (
 	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
-func (c *checker) enumLookupType(en *ir.Enum) *ir.Tuple {
-	return ir.TupleOf(ir.OptionalOf(en), ir.OptionalOf(c.errorType))
-}
-
 func (c *checker) enumHeaders(f *syntax.File, p *ir.Program) {
 	for _, d := range f.Enums {
 		_, primitive := ir.Lookup(d.Name)
@@ -117,7 +113,7 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 					}
 					used[f.Name] = true
 					x := c.enumConstant(f.Value, field.Type)
-					c.assignable(x, field.Type, f.Pos)
+					c.assignEnumConstant(x, field.Type, f.Pos)
 					lit.Fields = append(lit.Fields, ir.FieldValue{Field: field, Value: x})
 				}
 				for _, field := range data.Fields {
@@ -137,7 +133,7 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 				if en.ValueType == ir.Void {
 					en.ValueType = x.Type()
 				} else {
-					c.assignable(x, en.ValueType, dcase.Pos)
+					c.assignEnumConstant(x, en.ValueType, dcase.Pos)
 				}
 				ec.Value = x
 			}
@@ -157,24 +153,57 @@ func (c *checker) enumDecls(f *syntax.File, p *ir.Program) {
 // Inspect all scalar numeric literals before checking any one against its context.
 func (c *checker) enumNumericContext(cases []*syntax.EnumCaseDecl) ir.Type {
 	context := ir.Void
+	decimal, fitsF32 := false, true
 	for _, ec := range cases {
 		v := unparen(ec.Value)
 		if neg, ok := v.(*syntax.Unary); ok && neg.Op == syntax.SUB {
 			v = unparen(neg.X)
 		}
+		var t ir.Type
 		switch lit := v.(type) {
 		case *syntax.IntLit:
 			if lit.Suffix != "" {
-				return c.typeHint(lit)
+				t = c.typeHint(lit)
 			}
 		case *syntax.FloatLit:
 			if lit.Suffix != "" {
-				return c.typeHint(lit)
+				t = c.typeHint(lit)
+			} else {
+				decimal = true
 			}
-			context = ir.F64
+		case *syntax.Selector:
+			t = limitType(lit)
+		}
+		if t == nil {
+			continue
+		}
+		fitsF32 = fitsF32 && ir.CanWiden(t, ir.F32)
+		if context == ir.Void || ir.CanWiden(context, t) {
+			context = t
 		}
 	}
+	if decimal && (context != ir.F32 || !fitsF32) {
+		return ir.F64
+	}
 	return context
+}
+
+func (c *checker) assignEnumConstant(x ir.Expr, want ir.Type, pos syntax.Pos) {
+	if n, ok := x.(*ir.Const); ok && n.T != want && ir.IsNumeric(n.T) && ir.IsNumeric(want) {
+		probe := checker{module: c.module}
+		if ir.IsInt(n.T) {
+			probe.intLit(pos, n.Text, want.String(), false, want)
+		} else {
+			probe.floatLit(pos, n.Text, want.String(), false, want)
+		}
+		if len(probe.errs) == 0 {
+			c.errf(pos, "expected %s, got %s; write %s%s", want, n.T, n.Text, want)
+		} else {
+			c.errf(pos, "expected %s, got %s; use a literal that fits in %s", want, n.T, want)
+		}
+		return
+	}
+	c.assignable(x, want, pos)
 }
 
 func (c *checker) enumConstant(e syntax.Expr, want ir.Type) ir.Expr {
@@ -278,7 +307,7 @@ func (c *checker) enumCall(e *syntax.Call) (ir.Expr, bool) {
 					c.typeVisible(want, e.Pos)
 				}
 				c.useAsmEnum(en)
-				return &ir.EnumLookup{Enum: en, Key: f.Name == "fromKey", X: x, T: c.enumLookupType(en)}, true
+				return &ir.EnumLookup{Enum: en, Key: f.Name == "fromKey", X: x}, true
 			}
 		}
 	}
@@ -325,7 +354,7 @@ func (c *checker) enumHint(e syntax.Expr) ir.Type {
 					return ir.ArrayOf(en)
 				}
 				if f.Name == "fromKey" || f.Name == "fromValue" {
-					return c.enumLookupType(en)
+					return ir.ResultOf(en)
 				}
 			}
 		}

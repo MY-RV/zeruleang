@@ -37,7 +37,7 @@ impl ::std::fmt::Debug for dyn ZrErrorTrait {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result { ::std::fmt::Display::fmt(self, f) }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) enum __zr_union_1 {
     Case0(Circulo),
     Case1(Cuadrado),
@@ -83,11 +83,11 @@ impl Direccion {
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::Arriba, Self::Abajo]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Arriba" => (Some(Self::Arriba), None),
-            "Abajo" => (Some(Self::Abajo), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Direccion")))),
+            "Arriba" => ::std::result::Result::Ok(Self::Arriba),
+            "Abajo" => ::std::result::Result::Ok(Self::Abajo),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Direccion"))),
         }
     }
 }
@@ -108,9 +108,9 @@ fn bajar() {
     println!("bajar");
 }
 
-fn area(figura: __zr_union_1) -> f64 {
+fn area(figura: &__zr_union_1) -> f64 {
     return ('__zr_blk_4: {
-    match &(figura) {
+    match figura {
         __zr_union_1::Case0(figura) => {
             break '__zr_blk_4 3.1416 * figura.radio * figura.radio;
         },
@@ -133,8 +133,8 @@ fn mover(d: Direccion) {
 }
 
 fn main() {
-    println!("{}", area(__zr_union_1::Case0(Circulo { radio: 1.0 })));
-    println!("{}", area(__zr_union_1::Case1(Cuadrado { lado: 3.0 })));
+    println!("{}", area(&(__zr_union_1::Case0(Circulo { radio: 1.0 }))));
+    println!("{}", area(&(__zr_union_1::Case1(Cuadrado { lado: 3.0 }))));
     mover(Direccion::Arriba);
     mover(Direccion::Abajo);
 }

@@ -88,3 +88,20 @@ main() { missing() }`
 		}
 	}
 }
+
+func TestMissingEditorCache(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	t.Setenv("XDG_CACHE_HOME", dir)
+	entry := filepath.Join(dir, "main.zr")
+	_, err := cachedRustdoc(entry, "")("demo")
+	if err == nil || !strings.Contains(err.Error(), "zer check <entry.zr>") {
+		t.Error(err)
+	}
+	a := Analyze(entry, map[string]string{entry: `import { cos } from "c:math"
+main() { unsafe({ level: "unstructured" }) { stdo.line(cos(1.0)) } }`})
+	got := FormatSources(a.Sources, a.Diagnostics)
+	if !strings.Contains(got, "zer check <entry.zr>") || strings.Contains(got, "unnecessary unsafe") {
+		t.Error(got)
+	}
+}

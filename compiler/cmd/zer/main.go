@@ -28,7 +28,9 @@ import (
 
 const version = "0.1.0"
 
-const usage = `usage: zer <command> [file.zr]
+const usage = `usage: zer <check|emit|build> file.zr
+       zer run file.zr [args...]
+       zer <clean|version|lsp>
 
   check    check the program
   emit     print the generated Rust
@@ -71,7 +73,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	if len(args) < 2 {
+	if len(args) < 2 || len(args) > 2 && args[0] != "run" {
 		fmt.Fprint(stderr, usage)
 		return 2
 	}
@@ -95,16 +97,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 		if filepath.Ext(path) != ".zr" {
 			return fail(stderr, errors.New("zer build expects a .zr file"))
 		}
+		dst := strings.TrimSuffix(path, ".zr")
+		if strings.EqualFold(filepath.Ext(dst), ".zr") || filepath.Base(path) == ".zr" {
+			return fail(stderr, errors.New("build would overwrite a source file; rename the input"))
+		}
 		bin, runner, err := driver.BuildProgram(path, true, options)
 		if err != nil {
 			return fail(stderr, err)
 		}
-		dst := strings.TrimSuffix(path, filepath.Ext(path))
 		data, err := runner.ReadFile(bin)
 		if err != nil {
 			return fail(stderr, err)
 		}
-		if err := os.WriteFile(dst, data, 0o755); err != nil {
+		if err := installExecutable(dst, data); err != nil {
 			return fail(stderr, err)
 		}
 		fmt.Fprintf(stdout, "done: %s\n", dst)

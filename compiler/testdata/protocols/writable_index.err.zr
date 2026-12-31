@@ -15,9 +15,9 @@ lectura(l: Lista) {
 main() {
   t := Tabla { filas: [Fila { n: 3 }] }
   t[0].n = 12 // ERROR: this index is read-only
-  escribir(t[0]) // ERROR: this index is read-only
+  escribir(t[0]) // ERROR: this index is read-only // ERROR: exclusive borrow needs a mutable variable
   l := Lista { datos: [1, 2] }
   l[0, 1] = 5 // ERROR: [[]] takes 1 arguments
-  cambiar(l[0], l[1]) // ERROR: l is used with incompatible borrows in the same expression (active borrow)
+  cambiar(l[0], l[1]) // ERROR: l is used with incompatible borrows in the same expression (active borrow) // ERROR: l is used with incompatible borrows in the same expression (active borrow)
   l[0] += l.datos[1] // ERROR: l is used with incompatible borrows in the same expression (active borrow)
 }

@@ -97,12 +97,7 @@ func (c *checker) numberConstant(value ir.Expr, pos syntax.Pos) *ir.Const {
 	}
 	// El plegado modifica el árbol. La copia conserva la evaluación original.
 	probe := checker{module: c.module}
-	var folded ir.Expr
-	if ir.IsFloat(value.Type()) {
-		folded = probe.conditionLiteral(expr)
-	} else {
-		folded = probe.foldConstant(expr, pos)
-	}
+	folded := probe.foldConstant(expr, pos)
 	n, _ := folded.(*ir.Const)
 	if n == nil || n.T != value.Type() || len(probe.errs) != 0 {
 		return nil
@@ -134,6 +129,8 @@ func (c *checker) constantNumberTree(x ir.Expr) ir.Expr {
 		if v, ok := n.Decl.Value.(*ir.Const); ok {
 			return v
 		}
+	case *ir.Clone:
+		return c.constantNumberTree(n.X)
 	case *ir.NumberWiden:
 		if operand := c.constantNumberTree(n.X); operand != nil {
 			return &ir.NumberWiden{X: operand, T: n.T}
@@ -198,9 +195,9 @@ func numericHint(x ir.Expr, want ir.Type) string {
 	case *ir.ConstantRef:
 		name = x.Decl.Name
 	case *ir.Const:
-		name = x.Text
+		name = x.Text + x.T.String()
 	}
-	return fmt.Sprintf("convert with as: %s as %s", name, want)
+	return fmt.Sprintf("write value, err := %s as %s", name, want)
 }
 func (c *checker) numericMismatch(p syntax.Pos, message string, x, y ir.Expr) {
 	if ir.IsNumeric(x.Type()) && ir.IsNumeric(y.Type()) {

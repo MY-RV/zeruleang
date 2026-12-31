@@ -232,7 +232,8 @@ func buildIndex(a driver.Analysis) *index {
 						continue
 					}
 					putMethod(fi.methods, owner, d.Name, s)
-					if fi.embedded || owner.loc.URI == pathURI(f.Path) {
+					nativeOwner := x.exports[owner.name] == owner && f.Path == stdlib.ModuleOf(owner.name)+".zr"
+					if fi.embedded || owner.loc.URI == pathURI(f.Path) || nativeOwner {
 						putMethod(x.native, owner, d.Name, s)
 					}
 				}
@@ -588,7 +589,14 @@ func (x *index) label(fi *fileIndex, p syntax.Pos, name string, e *environment) 
 	off := offset(fi.src, p)
 	if off < len(fi.src) && fi.src[off] == '{' {
 		for i, t := range fi.tokens {
-			if t.Pos == p && i >= 2 && fi.tokens[i-2].Kind == syntax.HASH && fi.tokens[i-1].Text == name {
+			if t.Pos != p || i == 0 {
+				continue
+			}
+			if prev := fi.tokens[i-1]; prev.Kind == syntax.ELSE && prev.Label == name {
+				off = offset(fi.src, prev.Pos)
+				break
+			}
+			if i >= 2 && fi.tokens[i-2].Kind == syntax.HASH && fi.tokens[i-1].Text == name {
 				off = offset(fi.src, fi.tokens[i-2].Pos)
 				break
 			}

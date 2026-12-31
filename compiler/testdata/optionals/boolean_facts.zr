@@ -1,0 +1,8 @@
+main() {
+  x: i32? = 1
+  if (x != nil) == true { stdo.line(x + 1) }
+  match x != nil {
+    false => {}
+    else => stdo.line(x + 2)
+  }
+}

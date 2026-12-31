@@ -1,0 +1,18 @@
+struct S { n: i32 }
+type U = S | i32
+type Simple = i32 | bool
+
+main() {
+  v: U = 5
+  match v {
+    i32 => {
+      a := v
+      t := async stdo.line(a)
+      _ := t.wait()
+    }
+    S => {}
+  }
+  x: Simple = true
+  y := x
+  stdo.line("{x} {y}")
+}

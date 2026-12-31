@@ -5,6 +5,7 @@ import (
 	"github.com/my-rv/zeruleang/compiler/internal/ir"
 	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -86,6 +87,8 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 	seen := map[string]bool{}
 	hasElse := false
 	var ends []*flowState
+	var noEffect []syntax.Pos
+	start := len(c.errs)
 	prior := c.blockReturn
 	transport := !value && prior != nil && prior.implicit && prior.want != ir.Void
 	defer func() { c.closeReturn(c.blockReturn); c.blockReturn = prior }()
@@ -188,6 +191,15 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 				branch.Keys = append(branch.Keys, x)
 			}
 		}
+		if t == ir.Bool && optional == nil {
+			if b.Else && seen["true"] != seen["false"] {
+				c.facts(s.Subject, seen["false"])
+			} else if len(branch.Keys) == 1 {
+				if key, ok := branch.Keys[0].(*ir.Const); ok && key.T == ir.Bool {
+					c.facts(s.Subject, key.Text == "true")
+				}
+			}
+		}
 		if b.Body != nil {
 			branch.Body = c.block(b.Body)
 
@@ -197,15 +209,11 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 			branch.Body = &ir.Block{Stmts: []ir.Stmt{c.blockExit(&syntax.ReturnStmt{Pos: b.Pos, Value: b.Value})}}
 		} else {
 			branch.Body = &ir.Block{}
-			// Una rama de efecto admite expresiones; las llamadas de salida son instrucciones.
-			if call, ok := b.Value.(*syntax.Call); ok {
-				if print := c.printStmt(call); print != nil {
-					branch.Body.Stmts = append(branch.Body.Stmts, print)
-				} else {
-					branch.Body.Stmts = append(branch.Body.Stmts, &ir.ExprStmt{X: c.expr(b.Value, ir.Invalid)})
-				}
+			stmt := &syntax.ExprStmt{Pos: b.Value.ExprPos(), X: b.Value}
+			if effect := c.exprStmt(stmt, true); effect != nil {
+				branch.Body.Stmts = append(branch.Body.Stmts, effect)
 			} else {
-				branch.Body.Stmts = append(branch.Body.Stmts, &ir.ExprStmt{X: c.expr(b.Value, ir.Invalid)})
+				noEffect = append(noEffect, stmt.Pos)
 			}
 		}
 		branch.Body.Diverges = c.st.dead
@@ -256,6 +264,12 @@ func (c *checker) switchExpr(s *syntax.SwitchExpr, want ir.Type, value bool) ir.
 			c.errf(s.Pos, "match does not cover %s; add branches or else", strings.Join(missing, ", "))
 		}
 
+	}
+	// Evitar diagnósticos en cascada si las claves no forman un match válido.
+	if len(noEffect) != 0 && !slices.ContainsFunc(c.errs[start:], func(d syntax.Error) bool { return d.Severity != syntax.Warning }) {
+		for _, pos := range noEffect {
+			c.errf(pos, noEffectMessage)
+		}
 	}
 	out.Exhaustive = hasElse || (optional != nil || t.Kind() == ir.KEnum || t.Kind() == ir.KUnion || t == ir.Bool) && len(missing) == 0
 	if !out.Exhaustive {

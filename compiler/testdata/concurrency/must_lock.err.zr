@@ -20,5 +20,5 @@ main() {
     x.b += 1 // ERROR: read MustLock does not allow writing
   }
   y := Libre { n: 1 }
-  exigir(y) // ERROR: Libre does not satisfy MustLock<i32>: declare it on struct Libre: MustLock<i32>
+  exigir(y) // ERROR: Libre does not satisfy MustLock<i32>: declare it on struct Libre: MustLock<i32> // ERROR: expected MustLock<i32>, got Libre
 }

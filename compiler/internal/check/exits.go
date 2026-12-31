@@ -24,6 +24,16 @@ func (c *checker) returnContext(name string, want ir.Type, implicit, branch bool
 	return ctx
 }
 
+func returnedCall(body *syntax.Block) *syntax.Call {
+	if len(body.Stmts) == 1 {
+		if r, ok := body.Stmts[0].(*syntax.ReturnStmt); ok && !r.Function && r.Label == "" {
+			call, _ := unparen(r.Value).(*syntax.Call)
+			return call
+		}
+	}
+	return nil
+}
+
 func (c *checker) checkedStatement(e *syntax.CheckedExpr) ir.Expr {
 	depth := c.checkedDepth(e.Options)
 	if e.Type != nil {
@@ -95,17 +105,11 @@ func (c *checker) checkedValue(e *syntax.CheckedExpr, want ir.Type, required boo
 	errs := len(c.errs)
 	body := c.block(bodySyntax)
 	c.failureFrames = c.failureFrames[:len(c.failureFrames)-1]
-	calls := false
-	if len(bodySyntax.Stmts) == 1 {
-		if r, ok := bodySyntax.Stmts[0].(*syntax.ReturnStmt); ok && !r.Function && r.Label == "" {
-			_, calls = unparen(r.Value).(*syntax.Call)
-		}
-	}
-	if depth == 1 || calls {
+	if depth == 1 || returnedCall(bodySyntax) != nil {
 		arithmetic := checkedOperations(body, depth)
 		invalid := slices.ContainsFunc(c.errs[errs:], func(d syntax.Error) bool { return d.Severity != syntax.Warning })
 		if depth == 0 && !arithmetic && !invalid {
-			c.warnf(e.Pos, "checked has no local arithmetic; remove checked or use depth: 1 to check inside the call")
+			c.warnf(e.Pos, "checked has no local arithmetic; use checked({depth: 1}) to check inside the call")
 		}
 	}
 	if required && (!c.st.dead || ctx.empty) {
@@ -467,14 +471,6 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 			c.errf(s.Pos, "no enclosing scope with label #%s", s.Label)
 		}
 	}
-	if !s.Direct && s.Label == "" && !s.Function && s.Body.Rescue == nil && len(s.Body.Stmts) == 1 {
-		if expr, ok := s.Body.Stmts[0].(*syntax.ExprStmt); ok {
-			if call, ok := expr.X.(*syntax.Call); ok && c.directTaskCallable(call) {
-				c.warnf(s.Pos, "unnecessary block; write defer f(…)")
-			}
-		}
-	}
-
 	visible := map[*ir.Var]bool{}
 	mutable := map[*ir.Var]bool{}
 	for p := c.scope; p != nil; p = p.parent {
@@ -522,10 +518,20 @@ func (c *checker) deferStmt(s *syntax.DeferStmt) ir.Stmt {
 	// Un return sin valor termina el defer, como en Go.
 	ctx := c.returnContext("", ir.Void, true, false, s.Pos)
 	ctx.deferBody = true
+	ctx.directDefer = s.Direct
 	ctx.explicit = true
 	priorWrites := c.deferWrites
 	c.deferWrites = map[*ir.Var]bool{}
 	body := c.block(s.Body)
+	if !s.Direct && s.Label == "" && !s.Function && s.Body.Rescue == nil && len(s.Body.Stmts) == 1 && len(body.Stmts) == 1 {
+		if expr, ok := s.Body.Stmts[0].(*syntax.ExprStmt); ok {
+			action, checked := body.Stmts[0].(*ir.ExprStmt)
+			if call, ok := expr.X.(*syntax.Call); ok && (!checked || action.X.Type().Kind() != ir.KResult) && c.directTaskCallable(call) {
+				c.warnf(s.Pos, "unnecessary block; write defer f(…)")
+			}
+		}
+	}
+
 	writes := c.deferWrites
 	c.deferWrites = priorWrites
 	c.finishValue(ctx, body, ir.Void, s.Pos, "", true)

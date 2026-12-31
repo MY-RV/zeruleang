@@ -165,11 +165,11 @@ impl Turno {
         static VALUES: [Turno; 2] = [Turno::Uno, Turno::Dos];
         &VALUES
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Uno" => (Some(Self::Uno), None),
-            "Dos" => (Some(Self::Dos), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Turno")))),
+            "Uno" => ::std::result::Result::Ok(Self::Uno),
+            "Dos" => ::std::result::Result::Ok(Self::Dos),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Turno"))),
         }
     }
 

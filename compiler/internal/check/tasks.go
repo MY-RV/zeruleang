@@ -54,26 +54,6 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 			bodySyntax.Stmts = []syntax.Stmt{c.taskFlow(target)}
 		}
 	}
-	if s.Body != nil && s.Body.Rescue == nil && s.Label == "" && s.Options == nil && len(s.Body.Stmts) == 1 {
-		var call *syntax.Call
-		switch statement := s.Body.Stmts[0].(type) {
-		case *syntax.ExprStmt:
-			call, _ = statement.X.(*syntax.Call)
-		case *syntax.ReturnStmt:
-			if !statement.Function && statement.Label == "" {
-				call, _ = statement.Value.(*syntax.Call)
-			}
-		}
-		if call != nil && c.directTaskCallable(call) {
-			word := "async"
-			if s.Thread {
-				word = "thread"
-			} else if s.Fiber {
-				word = "fiber"
-			}
-			c.warnf(s.Pos, "unnecessary block; write %s f(…)", word)
-		}
-	}
 	inner, visible := c.taskChecker()
 	inner.escaping = inner.arrowEscapes(bodySyntax)
 	ctx := inner.returnContext(s.Label, elem, true, false, s.Pos)
@@ -84,7 +64,25 @@ func (c *checker) task(s *syntax.TaskExpr, want ir.Type) ir.Expr {
 	body := inner.block(bodySyntax)
 	inner.closeReturn(ctx)
 	inner.finishValue(ctx, body, elem, s.Pos, "task can finish without a value", true)
-	out := &ir.Task{T: ir.AsyncOf(ctx.want), Thread: s.Thread, Fiber: s.Fiber, Body: body, Label: ctx.label}
+	if s.Body != nil && s.Body.Rescue == nil && s.Label == "" && s.Options == nil && len(s.Body.Stmts) == 1 {
+		call := returnedCall(s.Body)
+		if statement, ok := s.Body.Stmts[0].(*syntax.ExprStmt); ok && len(body.Stmts) == 1 {
+			expr, ok := body.Stmts[0].(*ir.ExprStmt)
+			if !ok || expr.X.Type() == ir.Void {
+				call, _ = statement.X.(*syntax.Call)
+			}
+		}
+		if call != nil && c.directTaskCallable(call) {
+			word := "async"
+			if s.Thread {
+				word = "thread"
+			} else if s.Fiber {
+				word = "fiber"
+			}
+			inner.warnf(s.Pos, "unnecessary block; write %s f(…)", word)
+		}
+	}
+	out := &ir.Task{InLock: c.inLock(), T: ir.AsyncOf(ctx.want), Thread: s.Thread, Fiber: s.Fiber, Body: body, Label: ctx.label}
 	if s.Call != nil && !c.isOutputCall(s.Call) && len(ctx.returns) > 0 {
 		switch call := ctx.returns[0].Value.(type) {
 		case *ir.Call:
@@ -172,7 +170,11 @@ func (c *checker) checkTaskClone(t ir.Type, pos syntax.Pos) bool {
 		return false
 	}
 	if ir.ContainsCloned(t, ir.IsAtomic) {
-		c.errf(pos, "an atomic value cannot be cloned; move it or read its contents with get()")
+		if ir.IsAtomic(t) {
+			c.errf(pos, "an atomic value cannot be cloned; move it or read its contents with get()")
+		} else {
+			c.errf(pos, "an atomic value cannot be cloned; move %s instead or read the atomic member with .get()", t)
+		}
 		return false
 	}
 	if ir.ContainsCloned(t, func(member ir.Type) bool {
@@ -234,6 +236,15 @@ func (c *checker) taskJoin(call *syntax.Call, sel *syntax.Selector, recv ir.Expr
 	}
 	repeat := ir.RepeatableTaskResult(elem)
 	c.observeTaskArgument(recv, call.Pos, !opts.Interruptible())
+	if !repeat && opts.Interruptible() {
+		if place := receiptPlace(recv); place.v != nil {
+			for _, loop := range c.loops {
+				if c.depth[place.v] < loop.depth {
+					loop.timedWaits = append(loop.timedWaits, recv)
+				}
+			}
+		}
+	}
 	if !opts.Interruptible() && !repeat {
 		if v := root(recv); v != nil && !ir.IsCopy(v.Type) && (v.Borrowed || v.Param && v.Mode != "*") {
 			c.errf(call.Pos, "wait() takes the Async by value; use a *Async<T> parameter")
@@ -621,7 +632,19 @@ func (c *checker) taskWarnings(funcs []*ir.Func) {
 		if !c.unhandledTask(expr, map[*ir.Func]bool{}) {
 			return
 		}
-		c.warnf(pos, "orphaned task with no error handling; add rescue(e) { } or call .wait()")
+		word := "async"
+		if task, ok := expr.(*ir.Task); ok {
+			if task.Thread {
+				word = "thread"
+			} else if task.Fiber {
+				word = "fiber"
+			}
+			if task.InLock {
+				c.warnf(pos, "orphaned task with no error handling; add rescue, as in %s f() rescue(e) { stdo.line(e) }", word)
+				return
+			}
+		}
+		c.warnf(pos, "orphaned task with no error handling; wait for the task and handle its Result or discard it explicitly, as in _ := (%s f()).wait()", word)
 	}
 	for task := range launched {
 		if !handled[task] {

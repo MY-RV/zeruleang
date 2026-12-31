@@ -1,0 +1,14 @@
+enum E { A, B }
+E.[dispose]() {}
+type U = E | bool
+
+main() {
+  p := (E.A, 1)
+  a, b := p
+  c, d := p
+  stdo.line("{a} {b} {c} {d}")
+  x: U = E.B
+  y! := x
+  z! := x
+  stdo.line("{y} {z}")
+}

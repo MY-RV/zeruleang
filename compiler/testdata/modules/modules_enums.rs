@@ -72,10 +72,10 @@ impl Priority {
     fn __zr_values_1() -> &'static [Self; 1] {
         &[Self::Local]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Local" => (Some(Self::Local), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Priority")))),
+            "Local" => ::std::result::Result::Ok(Self::Local),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Priority"))),
         }
     }
 }
@@ -107,22 +107,22 @@ fn zr_main() {
         println!("{}: {}", (*item), (*item).score());
     }
     println!("{}", ((P::__zr_values_6()).len()));
-    let (key, err) = P::__zr_from_key_7("Low");
+    let (key, err) = (match P::__zr_from_key_7("Low") { ::std::result::Result::Ok(__zr_value_10) => (Some(__zr_value_10), None), ::std::result::Result::Err(__zr_error_11) => (None, Some(__zr_error_11)) });
     if (err).is_some() {
         return;
     }
     println!("{} {}", (key).unwrap(), (key).unwrap().label());
-    let mut data: crate::jobs::__zr_Priority_data = { let __zr_entry_10 = &(P::__zr_data_5_table()[(p) as usize]); crate::jobs::__zr_Priority_data { points: (__zr_entry_10).0 } };
+    let mut data: crate::jobs::__zr_Priority_data = { let __zr_entry_12 = &(P::__zr_data_5_table()[(p) as usize]); crate::jobs::__zr_Priority_data { points: (__zr_entry_12).0 } };
     data.points = 1;
-    let (found, failure) = P::__zr_from_value_8(&data);
+    let (found, failure) = (match P::__zr_from_value_8(&data) { ::std::result::Result::Ok(__zr_value_13) => (Some(__zr_value_13), None), ::std::result::Result::Err(__zr_error_14) => (None, Some(__zr_error_14)) });
     if !(failure).is_some() {
         println!("{}", (found).unwrap());
     }
-    let (code, codeErr) = Code::__zr_from_value_14(404);
+    let (code, codeErr) = (match Code::__zr_from_value_18(404) { ::std::result::Result::Ok(__zr_value_19) => (Some(__zr_value_19), None), ::std::result::Result::Err(__zr_error_20) => (None, Some(__zr_error_20)) });
     if !(codeErr).is_some() {
-        println!("{} {}", (code).unwrap(), Code::__zr_data_11_table()[((code).unwrap()) as usize]);
+        println!("{} {}", (code).unwrap(), Code::__zr_data_15_table()[((code).unwrap()) as usize]);
     }
-    let (bad, badErr) = P::__zr_from_key_7("bad");
+    let (bad, badErr) = (match P::__zr_from_key_7("bad") { ::std::result::Result::Ok(__zr_value_21) => (Some(__zr_value_21), None), ::std::result::Result::Err(__zr_error_22) => (None, Some(__zr_error_22)) });
     if !(bad).is_some() {
         println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref((badErr).as_ref().unwrap())));
     }
@@ -155,32 +155,32 @@ mod jobs {
         pub(crate) fn __zr_values_6() -> &'static [Self; 2] {
             &[Self::Low, Self::High]
         }
-        pub(crate) fn __zr_from_key_7(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub(crate) fn __zr_from_key_7(value: &str) -> ::std::result::Result<Self, crate::ZrError> {
             match value {
-                "Low" => (Some(Self::Low), None),
-                "High" => (Some(Self::High), None),
-                _ => (None, Some(crate::ZrError::from(String::from("invalid key for Priority")))),
+                "Low" => ::std::result::Result::Ok(Self::Low),
+                "High" => ::std::result::Result::Ok(Self::High),
+                _ => ::std::result::Result::Err(crate::ZrError::from(String::from("invalid key for Priority"))),
             }
         }
-        pub(crate) fn __zr_from_value_8(value: &__zr_Priority_data) -> (Option<Self>, Option<crate::ZrError>) {
-            if value.points == (Self::__zr_data_5_table()[0]).0 { return (Some(Self::Low), None); }
-            if value.points == (Self::__zr_data_5_table()[1]).0 { return (Some(Self::High), None); }
-            (None, Some(crate::ZrError::from(String::from("invalid value for Priority"))))
+        pub(crate) fn __zr_from_value_8(value: &__zr_Priority_data) -> ::std::result::Result<Self, crate::ZrError> {
+            if value.points == (Self::__zr_data_5_table()[0]).0 { return ::std::result::Result::Ok(Self::Low); }
+            if value.points == (Self::__zr_data_5_table()[1]).0 { return ::std::result::Result::Ok(Self::High); }
+            ::std::result::Result::Err(crate::ZrError::from(String::from("invalid value for Priority")))
         }
-        pub(crate) fn __zr_from_value_8_static(value: &(i32,)) -> (Option<Self>, Option<crate::ZrError>) {
-            if ((*value)).0 == (Self::__zr_data_5_table()[0]).0 { return (Some(Self::Low), None); }
-            if ((*value)).0 == (Self::__zr_data_5_table()[1]).0 { return (Some(Self::High), None); }
-            (None, Some(crate::ZrError::from(String::from("invalid value for Priority"))))
+        pub(crate) fn __zr_from_value_8_static(value: &(i32,)) -> ::std::result::Result<Self, crate::ZrError> {
+            if ((*value)).0 == (Self::__zr_data_5_table()[0]).0 { return ::std::result::Result::Ok(Self::Low); }
+            if ((*value)).0 == (Self::__zr_data_5_table()[1]).0 { return ::std::result::Result::Ok(Self::High); }
+            ::std::result::Result::Err(crate::ZrError::from(String::from("invalid value for Priority")))
         }
 
         pub(crate) fn label(self) -> String {
-            return ('__zr_blk_15: {
+            return ('__zr_blk_23: {
     match self {
         Priority::Low => {
-            break '__zr_blk_15 String::from("low");
+            break '__zr_blk_23 String::from("low");
         },
         Priority::High => {
-            break '__zr_blk_15 String::from("high");
+            break '__zr_blk_23 String::from("high");
         },
     }
 });
@@ -218,35 +218,35 @@ mod jobs {
         Missing,
     }
     impl Code {
-        pub(crate) fn __zr_data_11_table() -> &'static [i32; 2] {
+        pub(crate) fn __zr_data_15_table() -> &'static [i32; 2] {
             static DATA: [i32; 2] = [
                 200,
                 404,
             ];
             &DATA
         }
-        pub(crate) fn __zr_data_11(self) -> i32 {
-            Self::__zr_data_11_table()[self as usize]
+        pub(crate) fn __zr_data_15(self) -> i32 {
+            Self::__zr_data_15_table()[self as usize]
         }
-        pub(crate) fn __zr_values_12() -> &'static [Self; 2] {
+        pub(crate) fn __zr_values_16() -> &'static [Self; 2] {
             &[Self::Ok, Self::Missing]
         }
-        pub(crate) fn __zr_from_key_13(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub(crate) fn __zr_from_key_17(value: &str) -> ::std::result::Result<Self, crate::ZrError> {
             match value {
-                "Ok" => (Some(Self::Ok), None),
-                "Missing" => (Some(Self::Missing), None),
-                _ => (None, Some(crate::ZrError::from(String::from("invalid key for Code")))),
+                "Ok" => ::std::result::Result::Ok(Self::Ok),
+                "Missing" => ::std::result::Result::Ok(Self::Missing),
+                _ => ::std::result::Result::Err(crate::ZrError::from(String::from("invalid key for Code"))),
             }
         }
-        pub(crate) fn __zr_from_value_14(value: i32) -> (Option<Self>, Option<crate::ZrError>) {
-            if value == Self::__zr_data_11_table()[0] { return (Some(Self::Ok), None); }
-            if value == Self::__zr_data_11_table()[1] { return (Some(Self::Missing), None); }
-            (None, Some(crate::ZrError::from(String::from("invalid value for Code"))))
+        pub(crate) fn __zr_from_value_18(value: i32) -> ::std::result::Result<Self, crate::ZrError> {
+            if value == Self::__zr_data_15_table()[0] { return ::std::result::Result::Ok(Self::Ok); }
+            if value == Self::__zr_data_15_table()[1] { return ::std::result::Result::Ok(Self::Missing); }
+            ::std::result::Result::Err(crate::ZrError::from(String::from("invalid value for Code")))
         }
-        pub(crate) fn __zr_from_value_14_static(value: &i32) -> (Option<Self>, Option<crate::ZrError>) {
-            if (*value) == Self::__zr_data_11_table()[0] { return (Some(Self::Ok), None); }
-            if (*value) == Self::__zr_data_11_table()[1] { return (Some(Self::Missing), None); }
-            (None, Some(crate::ZrError::from(String::from("invalid value for Code"))))
+        pub(crate) fn __zr_from_value_18_static(value: &i32) -> ::std::result::Result<Self, crate::ZrError> {
+            if (*value) == Self::__zr_data_15_table()[0] { return ::std::result::Result::Ok(Self::Ok); }
+            if (*value) == Self::__zr_data_15_table()[1] { return ::std::result::Result::Ok(Self::Missing); }
+            ::std::result::Result::Err(crate::ZrError::from(String::from("invalid value for Code")))
         }
     }
     impl ::std::fmt::Display for Code {
@@ -265,14 +265,14 @@ mod jobs {
         Done,
     }
     impl Status {
-        pub fn __zr_values_17() -> &'static [Self; 2] {
+        pub fn __zr_values_25() -> &'static [Self; 2] {
             &[Self::Ready, Self::Done]
         }
-        pub fn __zr_from_key_18(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub fn __zr_from_key_26(value: &str) -> ::std::result::Result<Self, crate::ZrError> {
             match value {
-                "Ready" => (Some(Self::Ready), None),
-                "Done" => (Some(Self::Done), None),
-                _ => (None, Some(crate::ZrError::from(String::from("invalid key for Status")))),
+                "Ready" => ::std::result::Result::Ok(Self::Ready),
+                "Done" => ::std::result::Result::Ok(Self::Done),
+                _ => ::std::result::Result::Err(crate::ZrError::from(String::from("invalid key for Status"))),
             }
         }
     }
@@ -295,14 +295,14 @@ mod other {
         High,
     }
     impl Priority {
-        pub(crate) fn __zr_values_21() -> &'static [Self; 2] {
+        pub(crate) fn __zr_values_29() -> &'static [Self; 2] {
             &[Self::Low, Self::High]
         }
-        pub(crate) fn __zr_from_key_22(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub(crate) fn __zr_from_key_30(value: &str) -> ::std::result::Result<Self, crate::ZrError> {
             match value {
-                "Low" => (Some(Self::Low), None),
-                "High" => (Some(Self::High), None),
-                _ => (None, Some(crate::ZrError::from(String::from("invalid key for Priority")))),
+                "Low" => ::std::result::Result::Ok(Self::Low),
+                "High" => ::std::result::Result::Ok(Self::High),
+                _ => ::std::result::Result::Err(crate::ZrError::from(String::from("invalid key for Priority"))),
             }
         }
 

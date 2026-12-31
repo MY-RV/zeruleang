@@ -1,17 +1,17 @@
-legacy<T: Utf>(s: T) { _ = s } // ERROR: use UTF; the common interface is uppercase
+legacy<T: Utf>(s: T) { _ = s } // ERROR: use UTF; the common interface is uppercase // ERROR: _ does not exist; declare it with _ := …
 
 show(s: UTF) { stdo.line(s.trim()) }
 
 first(s: UTF) {
-  _ = s[0] // ERROR: for code units, convert to a concrete encoding
-  _ = s.bytes() // ERROR: bytes needs a concrete encoding
-  _ = s + "!" // ERROR: to concatenate text, convert UTF to a concrete encoding
+  _ = s[0] // ERROR: for code units, convert to a concrete encoding // ERROR: _ does not exist; declare it with _ := …
+  _ = s.bytes() // ERROR: bytes needs a concrete encoding // ERROR: _ does not exist; declare it with _ := …
+  _ = s + "!" // ERROR: to concatenate text, convert UTF to a concrete encoding // ERROR: _ does not exist; declare it with _ := …
 }
 
 exclusive(s: &UTF) { stdo.line(s.trim()) }
 
 main() {
-  show(1) // ERROR: i32 does not satisfy UTF
+  show(1) // ERROR: i32 does not satisfy UTF // ERROR: expected UTF, got i32
 }
 
 readOnly(a: text) {

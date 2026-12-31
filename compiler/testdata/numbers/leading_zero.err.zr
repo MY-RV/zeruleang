@@ -1,0 +1,7 @@
+enum E { A = 010, B = 10 } // ERROR: repeats the value
+main() {
+  xs := [1]
+  stdo.line(xs[9 - 010]) // ERROR: index cannot be negative (-1)
+  if 0_10 == 10 { stdo.line(1) } // WARNING: condition is always true
+  if 08 == 8 { stdo.line(2) } // WARNING: condition is always true
+}

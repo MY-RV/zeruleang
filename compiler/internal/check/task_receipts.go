@@ -30,10 +30,7 @@ func (s *flowState) mergeTaskReceipts(other *flowState) {
 		}
 	}
 	for receipt := range other.waitedReceipts {
-		if s.waitedReceipts == nil {
-			s.waitedReceipts = map[taskReceipt]bool{}
-		}
-		s.waitedReceipts[receipt] = true
+		s.markDelivered(receipt)
 	}
 }
 

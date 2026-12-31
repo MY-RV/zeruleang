@@ -86,11 +86,11 @@ impl Rating {
     fn __zr_values_7() -> &'static [Self; 2] {
         &[Self::Good, Self::Bad]
     }
-    fn __zr_from_key_8(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_8(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Good" => (Some(Self::Good), None),
-            "Bad" => (Some(Self::Bad), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Rating")))),
+            "Good" => ::std::result::Result::Ok(Self::Good),
+            "Bad" => ::std::result::Result::Ok(Self::Bad),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Rating"))),
         }
     }
 

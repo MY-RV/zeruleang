@@ -82,13 +82,25 @@ func (c *checker) lockTarget(target syntax.Expr) *ir.LockTarget {
 		}
 		return &ir.LockTarget{Custom: x, Protocol: fn, Write: true}
 	}
+	_, name := c.file.ExpressionAt(pos)
+	if name == "" {
+		name = "name"
+	}
 	switch {
+	case ir.HandleName(x.Type()) == "IRef":
+		c.errf(pos, "IRef needs no lock; read directly with %s.v", name)
+	case ir.HandleName(x.Type()) == "VRef":
+		c.errf(pos, "lock needs a read gate; use %s.read", name)
 	case ir.IsHandleType(x.Type()):
 		c.errf(pos, "lock needs a gate, not a handle of type %s; use .read or .write depending on the permit", x.Type())
 	case x.Type().Kind() == ir.KTuple:
 		c.errf(pos, "lock needs a tuple literal; list the targets directly in lock")
+	case zeroLockSize(x.Type()):
+		c.errf(pos, "cannot lock %s: its size is zero; use a nonempty lock target", x.Type())
+	case !addressable(x):
+		c.errf(pos, "lock needs a gate or an address; store the value in a variable and lock its address")
 	default:
-		c.errf(pos, "lock needs a gate or an address; use .read, .write, or @name")
+		c.errf(pos, "lock needs a gate or an address; use @%s", name)
 	}
 	return nil
 }

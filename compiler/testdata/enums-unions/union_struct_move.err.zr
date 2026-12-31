@@ -1,0 +1,13 @@
+struct S { n: i32 }
+struct T { n: i32 }
+type U = S | T
+type V = S | bool
+main() {
+  a: U = S { n: 1 }
+  copy! := clone a
+  b! := a
+  c! := a // ERROR: a no longer has a value: it moved to b
+  x: V = true
+  y! := x
+  z! := x // ERROR: x no longer has a value: it moved to y
+}

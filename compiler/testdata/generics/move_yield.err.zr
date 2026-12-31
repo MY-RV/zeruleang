@@ -5,7 +5,7 @@ twice<T>(x: *T) {
   take(x) // ERROR: x no longer has a value: it moved to take() (line 4). Yield cannot be cloned
 }
 duplicate<T>(x: *T): T => clone x // ERROR: Yield cannot be cloned
-copyBorrow<T>(x: T) { take(x) } // ERROR: Yield cannot be cloned from a borrow
+copyBorrow<T>(x: T) { take(x) } // ERROR: Yield cannot be cloned from a borrow // ERROR: take() needs an owned value. Write clone x
 
 main() {
   cursor := items()

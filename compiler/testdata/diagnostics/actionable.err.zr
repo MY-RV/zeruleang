@@ -1,0 +1,16 @@
+import { sin } from "zr:math"
+
+enum E { A = 1f32, B = 2i32 } // ERROR: expected f32, got i32; write 2f32
+struct S {}
+number(): i32 => 1
+work() {}
+
+main() {
+  n: u8 = 4000000000u32 // ERROR: write value, err := 4000000000u32 as u8
+  f := 2
+  stdo.line(sin(f)) // ERROR: write f1, err := f as f64; if err != nil { raise err }; sin(f1)
+  _ := lock number() {} // ERROR: store the value in a variable
+  s := S{}
+  _ := lock s {} // ERROR: size is zero
+  _ := lock @f { async work() } // WARNING: rescue
+}

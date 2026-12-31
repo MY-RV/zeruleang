@@ -75,13 +75,14 @@ var builtinDocs = map[string]string{
 	"utf32":     "Valid UTF-32 text with runes as code units.\n\n```zr\ns := Text:toUtf32(\"hello\")\n```",
 	"byte":      "Alias of `u8`: an unsigned 8-bit integer, with no conversion between the two.\n\n```zr\nb: byte = 65\n```",
 	"rune":      "A valid 4-byte Unicode character.\n\n```zr\nc: rune = 'ñ'\n```",
+	"void":      "Indicates that a function or task returns no value.",
 	"async":     "Starts a lightweight task that can switch threads when it waits. Returns `Async<T>`.\n\n```zr\nt := async getUser(id)\n```",
 	"fiber":     "Starts a lightweight task that stays on the thread that started it. Supports `#[sglthrd]` values and returns `Async<T>`.\n\n```zr\nt := fiber getUser(id)\n```",
 	"sglthrd":   "Marks a struct that cannot leave its thread. Use `fiber` to keep it live across a wait.",
 	"thread":    "Runs a block on a dedicated thread for CPU-bound work or blocking calls.\n\n```zr\nt := thread crunch(data)\n```",
 	"defer":     "Runs on block exit. `defer#` attaches to the function.\n\n```zr\ndefer conn.close()\n```",
-	"lock":      "Acquires a gate's permit for reading or writing within the block.\n\n```zr\nlock r.write { r.write.v.inc() }\n```",
-	"checked":   "Lexically catches machine limitations from operations written in its block and returns `T?, Error?`.\n\n```zr\nvalue, err := checked { return 1 / 0 }\n```",
+	"lock":      "Acquires a gate's permit for reading or writing within the block.\n\n```zr\nr := ref 0\n_ := lock r.write { r.write.v += 1 }\n```",
+	"checked":   "Lexically catches machine limitations from operations written in its block and returns `T?, Error?`.\n\n```zr\nn := stdp.args().len()\nvalue, err := checked { return 1 / n }\n```",
 	"unsafe":    "Marks functions and defines the blocks from which they can be called. The default level is `structured`. Use `{ level: \"unstructured\" }` to select the other level.\n\n```zr\nunsafe f() {}\nmain() { unsafe { f() } }\n```",
 	"rescue":    "Handles limitations and `raise` from the preceding block. Receives an `Error`.\n\n```zr\n{ work() } rescue(e) { stde.line(e.errmsg()) }\n```",
 	"raise":     "Raises a failure from `text` or `Error`. An enclosing `rescue` can handle it.\n\n```zr\nraise \"missing config\"\n```",
@@ -216,7 +217,7 @@ func (x *index) timeBuiltins() map[string]*symbol {
 	}
 	for _, unit := range ir.TimeUnits {
 		if unit.Constructor != "" {
-			associated(duration, unit.Constructor, "n: Integer", "Time", "Constructs a `Time` from an integer quantity.")
+			associated(duration, unit.Constructor, "n: Integer | i128 | u128", "Time", "Constructs a `Time` from an integer quantity.")
 		}
 	}
 	readers(duration)
@@ -227,7 +228,7 @@ func (x *index) timeBuiltins() map[string]*symbol {
 		return s
 	}
 	date := moment("DateTime", "A date with its time, in UTC. Import it from `zr:time`.")
-	associated(date, "fromMillis", "n: Integer", "DateTime", "The date that many milliseconds after 1970.")
+	associated(date, "fromMillis", "n: Integer | i128 | u128", "DateTime", "The date that many milliseconds after 1970.")
 	associated(date, "from", "{ year, month, day, hour, minute, second, milli, micro, nano }", "Result<DateTime>", "Creates a date. From hour on, whatever is missing is zero. Gives an error if the date does not exist.")
 	associated(date, "parse", "value: text", "Result<DateTime>", "Reads a date such as `2026-12-28T22:24:00Z`. With `-06:00` at the end, it is turned into UTC.")
 	number(date, "years", "", "i64", "The year.")

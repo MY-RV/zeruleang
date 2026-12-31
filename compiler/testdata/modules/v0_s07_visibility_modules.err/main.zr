@@ -1,7 +1,7 @@
 import { Internal, Local } from "./api"
 import { Public, Remote } from "library"
 main() {
- a: Internal = Local {} // ERROR: Local does not satisfy Internal: read() has visibility loc
- b: Public = Remote {} // ERROR: Remote does not satisfy Public: read() has visibility itn
+ a: Internal = Local {} // ERROR: Local does not satisfy Internal: read() has visibility loc // ERROR: expected Internal, got Local
+ b: Public = Remote {} // ERROR: Remote does not satisfy Public: read() has visibility itn // ERROR: expected Public, got Remote
  stdo.line(a.read()); stdo.line(b.read())
 }

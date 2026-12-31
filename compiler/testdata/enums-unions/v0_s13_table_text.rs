@@ -281,22 +281,22 @@ impl Entry {
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::A, Self::B]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "A" => (Some(Self::A), None),
-            "B" => (Some(Self::B), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Entry")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            "B" => ::std::result::Result::Ok(Self::B),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Entry"))),
         }
     }
-    fn __zr_from_value_3(value: &__zr_Entry_data) -> (Option<Self>, Option<ZrError>) {
-        if match ((value.label).as_ref(), (Self::__zr_data_0_table()[0]).0) { (Some(a), Some(b)) => (*a) == b, (None, None) => true, _ => false } && &(value.wide).0[..] == (Self::__zr_data_0_table()[0]).1 && &(value.runes).0[..] == (Self::__zr_data_0_table()[0]).2 && value.nums.len() == ((Self::__zr_data_0_table()[0]).3).len() && value.nums.iter().zip(((Self::__zr_data_0_table()[0]).3).iter()).all(|(a, b)| (*a) == (*b)) { return (Some(Self::A), None); }
-        if match ((value.label).as_ref(), (Self::__zr_data_0_table()[1]).0) { (Some(a), Some(b)) => (*a) == b, (None, None) => true, _ => false } && &(value.wide).0[..] == (Self::__zr_data_0_table()[1]).1 && &(value.runes).0[..] == (Self::__zr_data_0_table()[1]).2 && value.nums.len() == ((Self::__zr_data_0_table()[1]).3).len() && value.nums.iter().zip(((Self::__zr_data_0_table()[1]).3).iter()).all(|(a, b)| (*a) == (*b)) { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Entry"))))
+    fn __zr_from_value_3(value: &__zr_Entry_data) -> ::std::result::Result<Self, ZrError> {
+        if match ((value.label).as_ref(), (Self::__zr_data_0_table()[0]).0) { (Some(a), Some(b)) => (*a) == b, (None, None) => true, _ => false } && &(value.wide).0[..] == (Self::__zr_data_0_table()[0]).1 && &(value.runes).0[..] == (Self::__zr_data_0_table()[0]).2 && value.nums.len() == ((Self::__zr_data_0_table()[0]).3).len() && value.nums.iter().zip(((Self::__zr_data_0_table()[0]).3).iter()).all(|(a, b)| (*a) == (*b)) { return ::std::result::Result::Ok(Self::A); }
+        if match ((value.label).as_ref(), (Self::__zr_data_0_table()[1]).0) { (Some(a), Some(b)) => (*a) == b, (None, None) => true, _ => false } && &(value.wide).0[..] == (Self::__zr_data_0_table()[1]).1 && &(value.runes).0[..] == (Self::__zr_data_0_table()[1]).2 && value.nums.len() == ((Self::__zr_data_0_table()[1]).3).len() && value.nums.iter().zip(((Self::__zr_data_0_table()[1]).3).iter()).all(|(a, b)| (*a) == (*b)) { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Entry")))
     }
-    fn __zr_from_value_3_static(value: &(Option<&'static str>, &'static [[u8; 2]], &'static [[u8; 4]], &'static [i32])) -> (Option<Self>, Option<ZrError>) {
-        if (match (((*value)).0, (Self::__zr_data_0_table()[0]).0) { (Some(a), Some(b)) => a == b, (None, None) => true, _ => false }) && ((*value)).1 == (Self::__zr_data_0_table()[0]).1 && ((*value)).2 == (Self::__zr_data_0_table()[0]).2 && (((*value)).3).len() == ((Self::__zr_data_0_table()[0]).3).len() && (((*value)).3).iter().zip(((Self::__zr_data_0_table()[0]).3).iter()).all(|(a, b)| (*a) == (*b)) { return (Some(Self::A), None); }
-        if (match (((*value)).0, (Self::__zr_data_0_table()[1]).0) { (Some(a), Some(b)) => a == b, (None, None) => true, _ => false }) && ((*value)).1 == (Self::__zr_data_0_table()[1]).1 && ((*value)).2 == (Self::__zr_data_0_table()[1]).2 && (((*value)).3).len() == ((Self::__zr_data_0_table()[1]).3).len() && (((*value)).3).iter().zip(((Self::__zr_data_0_table()[1]).3).iter()).all(|(a, b)| (*a) == (*b)) { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Entry"))))
+    fn __zr_from_value_3_static(value: &(Option<&'static str>, &'static [[u8; 2]], &'static [[u8; 4]], &'static [i32])) -> ::std::result::Result<Self, ZrError> {
+        if (match (((*value)).0, (Self::__zr_data_0_table()[0]).0) { (Some(a), Some(b)) => a == b, (None, None) => true, _ => false }) && ((*value)).1 == (Self::__zr_data_0_table()[0]).1 && ((*value)).2 == (Self::__zr_data_0_table()[0]).2 && (((*value)).3).len() == ((Self::__zr_data_0_table()[0]).3).len() && (((*value)).3).iter().zip(((Self::__zr_data_0_table()[0]).3).iter()).all(|(a, b)| (*a) == (*b)) { return ::std::result::Result::Ok(Self::A); }
+        if (match (((*value)).0, (Self::__zr_data_0_table()[1]).0) { (Some(a), Some(b)) => a == b, (None, None) => true, _ => false }) && ((*value)).1 == (Self::__zr_data_0_table()[1]).1 && ((*value)).2 == (Self::__zr_data_0_table()[1]).2 && (((*value)).3).len() == ((Self::__zr_data_0_table()[1]).3).len() && (((*value)).3).iter().zip(((Self::__zr_data_0_table()[1]).3).iter()).all(|(a, b)| (*a) == (*b)) { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Entry")))
     }
 }
 impl ::std::fmt::Display for Entry {
@@ -328,22 +328,22 @@ impl Labels {
     fn __zr_values_7() -> &'static [Self; 2] {
         &[Self::First, Self::Second]
     }
-    fn __zr_from_key_8(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_8(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "First" => (Some(Self::First), None),
-            "Second" => (Some(Self::Second), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Labels")))),
+            "First" => ::std::result::Result::Ok(Self::First),
+            "Second" => ::std::result::Result::Ok(Self::Second),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Labels"))),
         }
     }
-    fn __zr_from_value_9(value: &__zr_Labels_data) -> (Option<Self>, Option<ZrError>) {
-        if value.label == (Self::__zr_data_6_table()[0]).0 { return (Some(Self::First), None); }
-        if value.label == (Self::__zr_data_6_table()[1]).0 { return (Some(Self::Second), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Labels"))))
+    fn __zr_from_value_9(value: &__zr_Labels_data) -> ::std::result::Result<Self, ZrError> {
+        if value.label == (Self::__zr_data_6_table()[0]).0 { return ::std::result::Result::Ok(Self::First); }
+        if value.label == (Self::__zr_data_6_table()[1]).0 { return ::std::result::Result::Ok(Self::Second); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Labels")))
     }
-    fn __zr_from_value_9_static(value: &(&'static str,)) -> (Option<Self>, Option<ZrError>) {
-        if ((*value)).0 == (Self::__zr_data_6_table()[0]).0 { return (Some(Self::First), None); }
-        if ((*value)).0 == (Self::__zr_data_6_table()[1]).0 { return (Some(Self::Second), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Labels"))))
+    fn __zr_from_value_9_static(value: &(&'static str,)) -> ::std::result::Result<Self, ZrError> {
+        if ((*value)).0 == (Self::__zr_data_6_table()[0]).0 { return ::std::result::Result::Ok(Self::First); }
+        if ((*value)).0 == (Self::__zr_data_6_table()[1]).0 { return ::std::result::Result::Ok(Self::Second); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Labels")))
     }
 }
 impl ::std::fmt::Display for Labels {
@@ -371,56 +371,56 @@ fn zr_main() {
     let __zr_origin_13 = crate::zr_rt::Origin::enter(__zr_call_origin_12);
     println!("{} {} {} {}", ((Entry::__zr_data_0_table()[(Entry::A) as usize]).0).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")), crate::__zr_text::Source::text((Entry::__zr_data_0_table()[(Entry::A) as usize]).1), crate::__zr_text::Source::text((Entry::__zr_data_0_table()[(Entry::A) as usize]).2), ((Entry::__zr_data_0_table()[(Entry::A) as usize]).3)[(1) as usize]);
     println!("{} {}", crate::__zr_text::Source::unit_at((Entry::__zr_data_0_table()[(Entry::A) as usize]).1, (1) as usize), crate::__zr_text::Source::unit_at((Entry::__zr_data_0_table()[(Entry::A) as usize]).2, (1) as usize));
-    let (value, err) = Entry::__zr_from_value_3_static(&(Entry::__zr_data_0_table()[(Entry::A) as usize]));
+    let (value, err) = (match Entry::__zr_from_value_3_static(&(Entry::__zr_data_0_table()[(Entry::A) as usize])) { ::std::result::Result::Ok(__zr_value_14) => (Some(__zr_value_14), None), ::std::result::Result::Err(__zr_error_15) => (None, Some(__zr_error_15)) });
     if !(err).is_some() {
         println!("{}", (value).unwrap());
     }
-    let data: __zr_Entry_data = { let __zr_entry_14 = &(Entry::__zr_data_0_table()[(Entry::B) as usize]); __zr_Entry_data { label: ((__zr_entry_14).0).as_ref().map(|__zr_item_15| ((*__zr_item_15)).to_owned()), wide: crate::__zr_text::Utf16(((__zr_entry_14).1).to_vec()), runes: crate::__zr_text::Utf32(((__zr_entry_14).2).to_vec()), nums: ((__zr_entry_14).3).iter().map(|__zr_item_16| (*__zr_item_16)).collect() } };
-    let (other, otherErr) = Entry::__zr_from_value_3(&data);
+    let data: __zr_Entry_data = { let __zr_entry_16 = &(Entry::__zr_data_0_table()[(Entry::B) as usize]); __zr_Entry_data { label: ((__zr_entry_16).0).as_ref().map(|__zr_item_17| ((*__zr_item_17)).to_owned()), wide: crate::__zr_text::Utf16(((__zr_entry_16).1).to_vec()), runes: crate::__zr_text::Utf32(((__zr_entry_16).2).to_vec()), nums: ((__zr_entry_16).3).iter().map(|__zr_item_18| (*__zr_item_18)).collect() } };
+    let (other, otherErr) = (match Entry::__zr_from_value_3(&data) { ::std::result::Result::Ok(__zr_value_19) => (Some(__zr_value_19), None), ::std::result::Result::Err(__zr_error_20) => (None, Some(__zr_error_20)) });
     if !(otherErr).is_some() {
         println!("{}", (other).unwrap());
     }
     {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-            '__zr_blk_18: {
+            '__zr_blk_22: {
                 let (_, indexErr) = (match {
-                    let __zr_origin_19 = crate::zr_rt::origin();
+                    let __zr_origin_23 = crate::zr_rt::origin();
                     match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
-                        let __zr_origin_21 = crate::zr_rt::Origin::enter(Some(__zr_origin_19));
-                        '__zr_blk_22: {
-                            break '__zr_blk_22 ((Entry::__zr_data_0_table()[(Entry::A) as usize]).3)[(99) as usize];
+                        let __zr_origin_25 = crate::zr_rt::Origin::enter(Some(__zr_origin_23));
+                        '__zr_blk_26: {
+                            break '__zr_blk_26 ((Entry::__zr_data_0_table()[(Entry::A) as usize]).3)[(99) as usize];
                         }
                     })) {
-                        Ok(__zr_tmp_23) => {
-                            ::std::result::Result::Ok(__zr_tmp_23)
+                        Ok(__zr_tmp_27) => {
+                            ::std::result::Result::Ok(__zr_tmp_27)
                         },
-                        Err(__zr_tmp_24) => {
-                            if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_24.as_ref(), __zr_origin_19) { ::std::panic::resume_unwind(__zr_tmp_24); }
-                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_24))
+                        Err(__zr_tmp_28) => {
+                            if !crate::zr_rt::is_arithmetic_origin(__zr_tmp_28.as_ref(), __zr_origin_23) { ::std::panic::resume_unwind(__zr_tmp_28); }
+                            ::std::result::Result::Err(crate::zr_rt::caught_error(__zr_tmp_28))
                         },
                     }
-                } { ::std::result::Result::Ok(__zr_value_25) => (Some(__zr_value_25), None), ::std::result::Result::Err(__zr_error_26) => (None, Some(__zr_error_26)) });
+                } { ::std::result::Result::Ok(__zr_value_29) => (Some(__zr_value_29), None), ::std::result::Result::Err(__zr_error_30) => (None, Some(__zr_error_30)) });
             }
         })) {
-            Ok(__zr_tmp_27) => {
-                __zr_tmp_27
+            Ok(__zr_tmp_31) => {
+                __zr_tmp_31
             },
-            Err(__zr_tmp_28) => {
-                let mut e = crate::zr_rt::caught_error(__zr_tmp_28);
-                '__zr_blk_18: {
+            Err(__zr_tmp_32) => {
+                let mut e = crate::zr_rt::caught_error(__zr_tmp_32);
+                '__zr_blk_22: {
                     println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref(&e)));
                 }
             },
         }
     };
     let mut picker: Picker = Picker { n: 0 };
-    let picked: __zr_Entry_data = { let __zr_entry_29 = &(Entry::__zr_data_0_table()[(picker.pick()) as usize]); __zr_Entry_data { label: ((__zr_entry_29).0).as_ref().map(|__zr_item_30| ((*__zr_item_30)).to_owned()), wide: crate::__zr_text::Utf16(((__zr_entry_29).1).to_vec()), runes: crate::__zr_text::Utf32(((__zr_entry_29).2).to_vec()), nums: ((__zr_entry_29).3).iter().map(|__zr_item_31| (*__zr_item_31)).collect() } };
+    let picked: __zr_Entry_data = { let __zr_entry_33 = &(Entry::__zr_data_0_table()[(picker.pick()) as usize]); __zr_Entry_data { label: ((__zr_entry_33).0).as_ref().map(|__zr_item_34| ((*__zr_item_34)).to_owned()), wide: crate::__zr_text::Utf16(((__zr_entry_33).1).to_vec()), runes: crate::__zr_text::Utf32(((__zr_entry_33).2).to_vec()), nums: ((__zr_entry_33).3).iter().map(|__zr_item_35| (*__zr_item_35)).collect() } };
     println!("{} {}", picker.n, (picked.label).as_ref().map(|v| v.to_string()).unwrap_or_else(|| String::from("nil")));
-    let (pickedCase, pickedErr) = Entry::__zr_from_value_3_static(&(Entry::__zr_data_0_table()[(picker.pick()) as usize]));
+    let (pickedCase, pickedErr) = (match Entry::__zr_from_value_3_static(&(Entry::__zr_data_0_table()[(picker.pick()) as usize])) { ::std::result::Result::Ok(__zr_value_36) => (Some(__zr_value_36), None), ::std::result::Result::Err(__zr_error_37) => (None, Some(__zr_error_37)) });
     if !(pickedErr).is_some() {
         println!("{} {}", picker.n, (pickedCase).unwrap());
     }
-    let (second, secondErr) = Labels::__zr_from_value_9_static(&(Labels::__zr_data_6_table()[(Labels::Second) as usize]));
+    let (second, secondErr) = (match Labels::__zr_from_value_9_static(&(Labels::__zr_data_6_table()[(Labels::Second) as usize])) { ::std::result::Result::Ok(__zr_value_38) => (Some(__zr_value_38), None), ::std::result::Result::Err(__zr_error_39) => (None, Some(__zr_error_39)) });
     if !(secondErr).is_some() {
         println!("{}", (second).unwrap());
     }

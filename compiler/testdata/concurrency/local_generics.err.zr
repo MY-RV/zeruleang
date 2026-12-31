@@ -10,7 +10,7 @@ struct Caja<T> { item: T }
 }
 
 launch<T>(value: *T): Async<T> {
-  return thread { return value } // ERROR: cannot move value: implementation of Readable reaches type Local marked #[sglthrd]
+  return thread { return value } // ERROR: cannot move value: implementation of Readable reaches type Local marked #[sglthrd] // ERROR: cannot return T
 }
 
 keep<T>(value: *T): T => value

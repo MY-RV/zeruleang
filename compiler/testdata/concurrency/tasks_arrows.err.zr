@@ -2,7 +2,7 @@ import { Ref } from "zr:sync"
 
 waited(): i32 { t := async { return 1 }; joined, joinErr := t.wait(); if joinErr != nil { raise joinErr }; return joined }
 borrowed(value: text) {
- t := async { return () => value } // ERROR: arrow function escapes and value is a borrow that cannot outlive its scope
+ t := async { return () => value } // ERROR: arrow function escapes and value is a borrow that cannot outlive its scope // ERROR: task cannot capture the borrow value // ERROR: return needs an owned value. Write clone value
  t.wait() // WARNING: unused Result
 }
 main() {

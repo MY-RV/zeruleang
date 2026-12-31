@@ -1,0 +1,10 @@
+enum E { A = 1, B = 2 }
+main() {
+  key: Result<E> = E:fromKey("A")
+  val: Result<E> = E:fromValue(2)
+  a, e := key
+  b, err := val
+  stdo.line("{a} {e} {b} {err}")
+  E:fromKey("missing") // WARNING: unused Result
+  E:fromValue(0) // WARNING: unused Result
+}

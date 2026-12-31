@@ -640,7 +640,7 @@ mod zr_rt {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) enum __zr_union_1 {
     Case0(A),
     Case1(B),

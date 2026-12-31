@@ -1,6 +1,9 @@
 package check
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/my-rv/zeruleang/compiler/internal/ir"
 	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
@@ -141,14 +144,25 @@ func (c *checker) atomicOrder(name string, options syntax.Expr) ir.MemoryOrder {
 			continue
 		}
 		order = ir.MemoryOrder(lit.Parts[0].Lit)
-		switch order {
-		case ir.Relaxed, ir.Acquire, ir.Release, ir.AcqRel, ir.SeqCst:
-			read := name == "get" || name == "waitWhileEq"
-			if read && (order == ir.Release || order == ir.AcqRel) || name == "set" && (order == ir.Acquire || order == ir.AcqRel) {
-				c.errf(field.Pos, "%s does not support order %q", name, order)
+		all := []ir.MemoryOrder{ir.Relaxed, ir.Acquire, ir.Release, ir.AcqRel, ir.SeqCst}
+		allowed := all
+		switch name {
+		case "get", "waitWhileEq":
+			allowed = []ir.MemoryOrder{ir.Relaxed, ir.Acquire, ir.SeqCst}
+		case "set":
+			allowed = []ir.MemoryOrder{ir.Relaxed, ir.Release, ir.SeqCst}
+		}
+		if !slices.Contains(allowed, order) {
+			var choices []string
+			for _, o := range allowed[:len(allowed)-1] {
+				choices = append(choices, string(o))
 			}
-		default:
-			c.errf(field.Pos, "unknown order %q; use relaxed, acquire, release, acqrel, or seqcst", order)
+			hint := strings.Join(choices, ", ") + ", or " + string(allowed[len(allowed)-1])
+			if slices.Contains(all, order) {
+				c.errf(field.Pos, "%s does not support order %q; use %s", name, order, hint)
+			} else {
+				c.errf(field.Pos, "unknown order %q; use %s", order, hint)
+			}
 		}
 	}
 	return order

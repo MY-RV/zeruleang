@@ -3,7 +3,7 @@ import { Ref } from "zr:sync"
 struct Consulta { n: i32 }
 struct Otra { n: i32 }
 
-Consulta.lectura(): &Consulta => this // ERROR: exclusive return requires a struct method with an & receiver
+Consulta.lectura(): &Consulta => this // ERROR: exclusive return requires a struct method with an & receiver // ERROR: return needs an owned value. Write clone this
 &Consulta.otra(): &Otra => Otra { n: 0 } // ERROR: exclusive return must be &Consulta or a part of this of type Otra
 &Consulta.nueva(): &Consulta => Consulta { n: 0 } // ERROR: exclusive return must return this or a part of this
 

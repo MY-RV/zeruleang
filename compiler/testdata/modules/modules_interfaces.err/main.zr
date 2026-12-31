@@ -3,5 +3,5 @@ import { Hidden } from "./hidden" // ERROR: Hidden is loc and cannot be imported
 itn interface Named { name(): text }
 expose(x: Leaky) { value := x.get() } // ERROR: type Secret is loc
 main() {
- value: Named = Item {} // ERROR: Item does not satisfy Named: name() has visibility loc
+ value: Named = Item {} // ERROR: Item does not satisfy Named: name() has visibility loc // ERROR: expected Named, got Item
 }

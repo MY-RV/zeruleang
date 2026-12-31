@@ -1,9 +1,9 @@
 import { DateTime } from "zr:time"
 
-// Los días de la semana.
+// The days of the week.
 pub enum Weekday { Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday }
 
-// El día de la semana en UTC.
+// The day of the week in UTC.
 pub DateTime.weekday(): Weekday {
   // El 1 de enero de 1970 fue jueves.
   dia := (this.totalDays() % 7 + 10) % 7
@@ -16,15 +16,15 @@ pub DateTime.weekday(): Weekday {
   return Weekday.Sunday
 }
 
-// Camina por meses sin perder el día original: del 31 de enero pasa al último
-// de febrero, y de ahí al 31 de marzo.
+// Steps through months while remembering the original day. January 31 advances
+// to the last day of February and then to March 31.
 pub struct DateWalker { prv inicio: DateTime, prv meses: i64 }
 
-pub DateWalker:new(fecha: DateTime): DateWalker => DateWalker { inicio: clone fecha, meses: 0 }
+pub DateWalker:new(date: DateTime): DateWalker => DateWalker { inicio: clone date, meses: 0 }
 
 pub &DateWalker.addMonths(n: i64) { this.meses += n }
 
 pub &DateWalker.addYears(n: i64) { this.meses += n * 12 }
 
-// La fecha donde va. Si ese mes no tiene el día original, da el último.
+// The current date, using the last day of the month if the original day is missing.
 pub DateWalker.date(): DateTime => this.inicio.addMonths(this.meses)

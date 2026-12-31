@@ -14,8 +14,8 @@ main() {
   stdo.line(true ^ 1) // ERROR: cannot mix bool and i32 in ^
   a := 1i32
   b := 1u32
-  stdo.line(a & b) // ERROR: convert with as: b as i32
-  a |= b // ERROR: convert with as: b as i32
+  stdo.line(a & b) // ERROR: value, err := b as i32
+  a |= b // ERROR: value, err := b as i32
   a >>= false // ERROR: shift amount must be an integer, got bool
   a <<= 16 + 16 // ERROR: shift by 32 bits in i32
   fijo! := -1

@@ -241,6 +241,13 @@ func (c *checker) invalidate(v *ir.Var) {
 func (c *checker) markInitialized(v *ir.Var) {
 	if vi := c.lookup(v.Name); vi != nil && vi.v == v {
 		vi.rename = ""
+		for scope := c.scope; scope != nil; scope = scope.parent {
+			for _, other := range scope.vars {
+				if other.rename == v.Name && c.viewLive(other.v) {
+					other.rename = ""
+				}
+			}
+		}
 	}
 	if !v.Delayed || c.st.dead {
 		return
@@ -349,6 +356,10 @@ func (c *checker) facts(e syntax.Expr, truth bool) {
 	case *syntax.Ident:
 		vi := c.lookup(e.Name)
 		if vi != nil {
+			if vi.v.Type == ir.Bool {
+				c.st.timedTestFacts(vi.v, truth)
+				return
+			}
 			if o, ok := vi.v.Type.(*ir.Optional); ok && conditionCanFail(o.Elem) && !truth {
 				return
 			}
@@ -378,6 +389,13 @@ func (c *checker) facts(e syntax.Expr, truth bool) {
 			return
 		}
 		x, y := unparen(e.X), unparen(e.Y)
+		if _, ok := x.(*syntax.BoolLit); ok {
+			x, y = y, x
+		}
+		if b, ok := y.(*syntax.BoolLit); ok && c.typeHint(x) == ir.Bool {
+			c.facts(x, (truth == b.Value) == (e.Op == syntax.EQL))
+			return
+		}
 		if _, ok := x.(*syntax.NilLit); ok {
 			x, y = y, x
 		}

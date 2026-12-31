@@ -1,0 +1,23 @@
+enum E { A = 1, B = 2 }
+
+byMatch(n: i32): (E?, Error?) {
+  return match n {
+    1 => E:fromKey("A")
+    else => E:fromValue(2)
+  }
+}
+
+byIf(b: bool): (E?, Error?) {
+  return if b => E:fromKey("A") else => E:fromValue(2)
+}
+
+byRescue(): (E?, Error?) {
+  return { return E:fromKey("A") } rescue { return E:fromValue(2) }
+}
+
+main() {
+  a, _ := byMatch(1)
+  b, _ := byIf(false)
+  c, _ := byRescue()
+  stdo.line("{a} {b} {c}")
+}

@@ -78,6 +78,7 @@ func precOf(k Kind) int {
 }
 
 func (ps *parser) binary(min int) Expr {
+	start := ps.tok().Pos
 	x := ps.unary()
 	for {
 		op := ps.tok()
@@ -98,6 +99,7 @@ func (ps *parser) binary(min int) Expr {
 		ps.next()
 		if op.Kind == AS {
 			x = &AsExpr{Pos: op.Pos, X: x, Target: ps.typeExpr()}
+			ps.recordSpan(x, start)
 			continue
 		}
 		if op.Kind == RANGE && (ps.at(RBRACK) || ps.noStructLit && (ps.at(LBRACE) || ps.at(RPAREN) || ps.at(ARROW))) {
@@ -546,7 +548,7 @@ func (ps *parser) stringParts(t Token) []StrPart {
 		if strings.TrimSpace(t.Text[span.open+1:span.close]) == "" {
 			*ps.errs = append(*ps.errs, Error{Pos: span.pos, Msg: "empty interpolation {}"})
 		} else {
-			sub := &parser{spans: ps.spans, toks: span.tokens, errs: ps.errs, structNames: ps.structNames, mathNamespaces: ps.mathNamespaces, stringsByPos: ps.stringsByPos}
+			sub := &parser{source: ps.source, spans: ps.spans, toks: span.tokens, errs: ps.errs, structNames: ps.structNames, mathNamespaces: ps.mathNamespaces, stringsByPos: ps.stringsByPos}
 			if e := sub.interpolatedExpr(); e != nil {
 				parts = append(parts, StrPart{Expr: e})
 			}

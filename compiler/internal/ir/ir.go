@@ -381,10 +381,9 @@ type EnumLookup struct {
 	Enum *Enum
 	Key  bool
 	X    Expr
-	T    *Tuple
 }
 
-func (e *EnumLookup) Type() Type { return e.T }
+func (e *EnumLookup) Type() Type { return ResultOf(e.Enum) }
 
 type Switch struct {
 	Fallback     Expr

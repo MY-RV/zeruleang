@@ -849,11 +849,11 @@ impl Dia {
         static VALUES: [Dia; 2] = [Dia::Hoy, Dia::Otro];
         &VALUES
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Hoy" => (Some(Self::Hoy), None),
-            "Otro" => (Some(Self::Otro), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Dia")))),
+            "Hoy" => ::std::result::Result::Ok(Self::Hoy),
+            "Otro" => ::std::result::Result::Ok(Self::Otro),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Dia"))),
         }
     }
 

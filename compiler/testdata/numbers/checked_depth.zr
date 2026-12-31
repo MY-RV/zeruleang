@@ -19,7 +19,8 @@ main() {
   { _, e := checked({ depth: 1 }) indirect(2000000000) } rescue(e) { stdo.line("profundidad: {e}") }
   {
     _, innerError := checked({ depth: 1 }) {
-      checked { return double(2000000000) } // WARNING: unused Result
+      checked { return double(2000000000) } // WARNING: checked has no local arithmetic // WARNING: unused Result
+      return 1
     }
   } rescue(e) { stdo.line("checked anidado: {e}") }
 

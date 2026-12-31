@@ -420,7 +420,7 @@ main() {
 	for _, q := range []struct {
 		id   int
 		want string
-	}{{alias, "zr:time"}, {constructor, "asNanos(n: Integer): Time"}, {reader, "totalMillis(): i128"}, {sleep, "Async:sleep(t: Time)"}} {
+	}{{alias, "zr:time"}, {constructor, "asNanos(n: Integer | i128 | u128): Time"}, {reader, "totalMillis(): i128"}, {sleep, "Async:sleep(t: Time)"}} {
 		if got := string(response(t, messages, q.id)); !strings.Contains(got, q.want) {
 			t.Fatalf("hover wants %q, got %s", q.want, got)
 		}
@@ -766,5 +766,63 @@ main() {
 		if got := string(response(t, messages, id)); !strings.Contains(got, want) {
 			t.Fatalf("hover wants %q, got %s", want, got)
 		}
+	}
+}
+
+func TestHoverExamples(t *testing.T) {
+	for _, word := range []string{"checked", "lock"} {
+		_, code, found := strings.Cut(builtinDocs[word], "```zr\n")
+		code, _, end := strings.Cut(code, "\n```")
+		if !found || !end {
+			t.Fatalf("missing example for %s", word)
+		}
+		entry := filepath.Join(t.TempDir(), "main.zr")
+		src := "main() {\n" + code + "\n}"
+		if ds := driver.Analyze(entry, map[string]string{entry: src}).Diagnostics; len(ds) > 0 {
+			t.Errorf("%s: %v", word, ds)
+		}
+	}
+}
+
+func TestCalendarAndVoidHover(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "main.zr")
+	src := `import { DateTime, DateWalker, Weekday } from "zr:time"
+f(): void {}
+main() {
+  _ := DateTime:fromMillis(1i128)
+  d := DateTime:now()
+  w := d.weekday()
+  x := DateWalker:new(d)
+  stdo.line(x.date())
+}`
+	c := newConversation(t)
+	c.open(path, src)
+	want := map[int]string{
+		c.at("hover", path, src, "void", 0):       "no value",
+		c.at("hover", path, src, "fromMillis", 0): "fromMillis(n: Integer | i128 | u128)",
+		c.at("hover", path, src, "new(", 0):       "DateWalker:new(date: DateTime)",
+		c.at("hover", path, src, "weekday()", 2):  "day of the week",
+	}
+	msgs := c.finish()
+	if ds := diagnostics(t, msgs, path); len(ds) != 1 || len(ds[0]) != 0 {
+		t.Fatal(ds)
+	}
+	for id, fragment := range want {
+		if got := string(response(t, msgs, id)); !strings.Contains(got, fragment) {
+			t.Errorf("want %q, got %s", fragment, got)
+		}
+	}
+}
+
+func TestApproximateTimeHover(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "main.zr")
+	src := `import { Time } from "zr:time"
+extend { years } from "zr:time/inaccurate"
+main() { y := Time:asDays(1).years() }`
+	c := newConversation(t)
+	c.open(path, src)
+	id := c.at("hover", path, src, "years()", 0)
+	if got := string(response(t, c.finish(), id)); !strings.Contains(got, "whole years") {
+		t.Error(got)
 	}
 }

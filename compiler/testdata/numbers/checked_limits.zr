@@ -9,7 +9,7 @@ main() {
   stdo.line("{product}: {err3}")
   negative, err4 := checked { low := -128i8; return -low }
   stdo.line("{negative}: {err4}")
-  remainder, err5 := checked { return 5 % 0 }
+  remainder, err5 := checked { divisor := 0; return 5 % divisor }
   stdo.line("{remainder}: {err5}")
   changed, err6 := checked { x := 127i8; x += 1i8; return x }
   stdo.line("{changed}: {err6}")

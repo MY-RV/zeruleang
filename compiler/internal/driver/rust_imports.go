@@ -224,7 +224,7 @@ func cachedRustdoc(entry, manifest string) rustdocReader {
 				return data, nil
 			}
 		}
-		return nil, fmt.Errorf("API for %s is missing for the editor: run zer check from the project", pkg)
+		return nil, fmt.Errorf("API for %s is missing for the editor; run zer check <entry.zr> from the project", pkg)
 	}
 }
 

@@ -9,8 +9,8 @@ main() {
  stdo.line(forward(item)) // ERROR: Item does not satisfy Labeled: an extension does not make Item satisfy Labeled; declare the method alongside the type
  stdo.line(show(4)) // ERROR: i32 does not satisfy Labeled: an extension does not make i32 satisfy Labeled; declare the method alongside the type
  stdo.line(describeText(item))
- value: Named = Item { n: 5 } // ERROR: Item does not satisfy Labeled: an extension does not make Item satisfy Labeled; declare the method alongside the type
+ value: Named = Item { n: 5 } // ERROR: Item does not satisfy Labeled: an extension does not make Item satisfy Labeled; declare the method alongside the type // ERROR: expected Labeled, got Item
  stdo.line(value.label())
- values: Named[] = [Item { n: 6 }, 7] // ERROR: Item does not satisfy Labeled: an extension does not make Item satisfy Labeled; declare the method alongside the type
+ values: Named[] = [Item { n: 6 }, 7] // ERROR: Item does not satisfy Labeled: an extension does not make Item satisfy Labeled; declare the method alongside the type // ERROR: expected Labeled, got Item // ERROR: i32 does not satisfy Labeled // ERROR: expected Labeled, got i32
  for v in values { stdo.line(v.label()) }
 }

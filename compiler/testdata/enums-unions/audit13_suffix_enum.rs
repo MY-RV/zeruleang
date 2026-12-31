@@ -57,22 +57,22 @@ impl Grande {
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::A, Self::B]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "A" => (Some(Self::A), None),
-            "B" => (Some(Self::B), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Grande")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            "B" => ::std::result::Result::Ok(Self::B),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Grande"))),
         }
     }
-    fn __zr_from_value_3(value: i64) -> (Option<Self>, Option<ZrError>) {
-        if value == Self::__zr_data_0_table()[0] { return (Some(Self::A), None); }
-        if value == Self::__zr_data_0_table()[1] { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Grande"))))
+    fn __zr_from_value_3(value: i64) -> ::std::result::Result<Self, ZrError> {
+        if value == Self::__zr_data_0_table()[0] { return ::std::result::Result::Ok(Self::A); }
+        if value == Self::__zr_data_0_table()[1] { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Grande")))
     }
-    fn __zr_from_value_3_static(value: &i64) -> (Option<Self>, Option<ZrError>) {
-        if (*value) == Self::__zr_data_0_table()[0] { return (Some(Self::A), None); }
-        if (*value) == Self::__zr_data_0_table()[1] { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Grande"))))
+    fn __zr_from_value_3_static(value: &i64) -> ::std::result::Result<Self, ZrError> {
+        if (*value) == Self::__zr_data_0_table()[0] { return ::std::result::Result::Ok(Self::A); }
+        if (*value) == Self::__zr_data_0_table()[1] { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Grande")))
     }
 }
 impl ::std::fmt::Display for Grande {
@@ -104,22 +104,22 @@ impl Orden {
     fn __zr_values_5() -> &'static [Self; 2] {
         &[Self::A, Self::B]
     }
-    fn __zr_from_key_6(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_6(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "A" => (Some(Self::A), None),
-            "B" => (Some(Self::B), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Orden")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            "B" => ::std::result::Result::Ok(Self::B),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Orden"))),
         }
     }
-    fn __zr_from_value_7(value: i64) -> (Option<Self>, Option<ZrError>) {
-        if value == Self::__zr_data_4_table()[0] { return (Some(Self::A), None); }
-        if value == Self::__zr_data_4_table()[1] { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Orden"))))
+    fn __zr_from_value_7(value: i64) -> ::std::result::Result<Self, ZrError> {
+        if value == Self::__zr_data_4_table()[0] { return ::std::result::Result::Ok(Self::A); }
+        if value == Self::__zr_data_4_table()[1] { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Orden")))
     }
-    fn __zr_from_value_7_static(value: &i64) -> (Option<Self>, Option<ZrError>) {
-        if (*value) == Self::__zr_data_4_table()[0] { return (Some(Self::A), None); }
-        if (*value) == Self::__zr_data_4_table()[1] { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Orden"))))
+    fn __zr_from_value_7_static(value: &i64) -> ::std::result::Result<Self, ZrError> {
+        if (*value) == Self::__zr_data_4_table()[0] { return ::std::result::Result::Ok(Self::A); }
+        if (*value) == Self::__zr_data_4_table()[1] { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Orden")))
     }
 }
 impl ::std::fmt::Display for Orden {
@@ -151,22 +151,22 @@ impl Decimal {
     fn __zr_values_9() -> &'static [Self; 2] {
         &[Self::A, Self::B]
     }
-    fn __zr_from_key_10(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_10(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "A" => (Some(Self::A), None),
-            "B" => (Some(Self::B), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Decimal")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            "B" => ::std::result::Result::Ok(Self::B),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Decimal"))),
         }
     }
-    fn __zr_from_value_11(value: f64) -> (Option<Self>, Option<ZrError>) {
-        if value == Self::__zr_data_8_table()[0] { return (Some(Self::A), None); }
-        if value == Self::__zr_data_8_table()[1] { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Decimal"))))
+    fn __zr_from_value_11(value: f64) -> ::std::result::Result<Self, ZrError> {
+        if value == Self::__zr_data_8_table()[0] { return ::std::result::Result::Ok(Self::A); }
+        if value == Self::__zr_data_8_table()[1] { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Decimal")))
     }
-    fn __zr_from_value_11_static(value: &f64) -> (Option<Self>, Option<ZrError>) {
-        if (*value) == Self::__zr_data_8_table()[0] { return (Some(Self::A), None); }
-        if (*value) == Self::__zr_data_8_table()[1] { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Decimal"))))
+    fn __zr_from_value_11_static(value: &f64) -> ::std::result::Result<Self, ZrError> {
+        if (*value) == Self::__zr_data_8_table()[0] { return ::std::result::Result::Ok(Self::A); }
+        if (*value) == Self::__zr_data_8_table()[1] { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Decimal")))
     }
 }
 impl ::std::fmt::Display for Decimal {

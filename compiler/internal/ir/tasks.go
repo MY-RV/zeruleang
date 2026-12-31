@@ -18,6 +18,7 @@ func AsyncOf(t Type) *Async {
 }
 
 type Task struct {
+	InLock        bool
 	Handled       bool
 	Direct        *Func
 	T             *Async

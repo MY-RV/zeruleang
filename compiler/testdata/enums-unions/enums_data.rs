@@ -103,22 +103,22 @@ impl Info {
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::A, Self::B]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "A" => (Some(Self::A), None),
-            "B" => (Some(Self::B), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Info")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            "B" => ::std::result::Result::Ok(Self::B),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Info"))),
         }
     }
-    fn __zr_from_value_3(value: &___zr_Info_data) -> (Option<Self>, Option<ZrError>) {
-        if value.point.x == ((Self::__zr_data_0_table()[0]).0).0 && value.point.y == ((Self::__zr_data_0_table()[0]).0).1 && value.nums.len() == ((Self::__zr_data_0_table()[0]).1).len() && value.nums.iter().zip(((Self::__zr_data_0_table()[0]).1).iter()).all(|(a, b)| (*a) == (*b)) && match ((value.maybe).as_ref(), (Self::__zr_data_0_table()[0]).2) { (Some(a), Some(b)) => (*a) == b, (None, None) => true, _ => false } && value.mode == (Self::__zr_data_0_table()[0]).3 { return (Some(Self::A), None); }
-        if value.point.x == ((Self::__zr_data_0_table()[1]).0).0 && value.point.y == ((Self::__zr_data_0_table()[1]).0).1 && value.nums.len() == ((Self::__zr_data_0_table()[1]).1).len() && value.nums.iter().zip(((Self::__zr_data_0_table()[1]).1).iter()).all(|(a, b)| (*a) == (*b)) && match ((value.maybe).as_ref(), (Self::__zr_data_0_table()[1]).2) { (Some(a), Some(b)) => (*a) == b, (None, None) => true, _ => false } && value.mode == (Self::__zr_data_0_table()[1]).3 { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Info"))))
+    fn __zr_from_value_3(value: &___zr_Info_data) -> ::std::result::Result<Self, ZrError> {
+        if value.point.x == ((Self::__zr_data_0_table()[0]).0).0 && value.point.y == ((Self::__zr_data_0_table()[0]).0).1 && value.nums.len() == ((Self::__zr_data_0_table()[0]).1).len() && value.nums.iter().zip(((Self::__zr_data_0_table()[0]).1).iter()).all(|(a, b)| (*a) == (*b)) && match ((value.maybe).as_ref(), (Self::__zr_data_0_table()[0]).2) { (Some(a), Some(b)) => (*a) == b, (None, None) => true, _ => false } && value.mode == (Self::__zr_data_0_table()[0]).3 { return ::std::result::Result::Ok(Self::A); }
+        if value.point.x == ((Self::__zr_data_0_table()[1]).0).0 && value.point.y == ((Self::__zr_data_0_table()[1]).0).1 && value.nums.len() == ((Self::__zr_data_0_table()[1]).1).len() && value.nums.iter().zip(((Self::__zr_data_0_table()[1]).1).iter()).all(|(a, b)| (*a) == (*b)) && match ((value.maybe).as_ref(), (Self::__zr_data_0_table()[1]).2) { (Some(a), Some(b)) => (*a) == b, (None, None) => true, _ => false } && value.mode == (Self::__zr_data_0_table()[1]).3 { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Info")))
     }
-    fn __zr_from_value_3_static(value: &((i32, i32), &'static [i32], Option<&'static str>, Later)) -> (Option<Self>, Option<ZrError>) {
-        if (((*value)).0).0 == ((Self::__zr_data_0_table()[0]).0).0 && (((*value)).0).1 == ((Self::__zr_data_0_table()[0]).0).1 && (((*value)).1).len() == ((Self::__zr_data_0_table()[0]).1).len() && (((*value)).1).iter().zip(((Self::__zr_data_0_table()[0]).1).iter()).all(|(a, b)| (*a) == (*b)) && (match (((*value)).2, (Self::__zr_data_0_table()[0]).2) { (Some(a), Some(b)) => a == b, (None, None) => true, _ => false }) && ((*value)).3 == (Self::__zr_data_0_table()[0]).3 { return (Some(Self::A), None); }
-        if (((*value)).0).0 == ((Self::__zr_data_0_table()[1]).0).0 && (((*value)).0).1 == ((Self::__zr_data_0_table()[1]).0).1 && (((*value)).1).len() == ((Self::__zr_data_0_table()[1]).1).len() && (((*value)).1).iter().zip(((Self::__zr_data_0_table()[1]).1).iter()).all(|(a, b)| (*a) == (*b)) && (match (((*value)).2, (Self::__zr_data_0_table()[1]).2) { (Some(a), Some(b)) => a == b, (None, None) => true, _ => false }) && ((*value)).3 == (Self::__zr_data_0_table()[1]).3 { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Info"))))
+    fn __zr_from_value_3_static(value: &((i32, i32), &'static [i32], Option<&'static str>, Later)) -> ::std::result::Result<Self, ZrError> {
+        if (((*value)).0).0 == ((Self::__zr_data_0_table()[0]).0).0 && (((*value)).0).1 == ((Self::__zr_data_0_table()[0]).0).1 && (((*value)).1).len() == ((Self::__zr_data_0_table()[0]).1).len() && (((*value)).1).iter().zip(((Self::__zr_data_0_table()[0]).1).iter()).all(|(a, b)| (*a) == (*b)) && (match (((*value)).2, (Self::__zr_data_0_table()[0]).2) { (Some(a), Some(b)) => a == b, (None, None) => true, _ => false }) && ((*value)).3 == (Self::__zr_data_0_table()[0]).3 { return ::std::result::Result::Ok(Self::A); }
+        if (((*value)).0).0 == ((Self::__zr_data_0_table()[1]).0).0 && (((*value)).0).1 == ((Self::__zr_data_0_table()[1]).0).1 && (((*value)).1).len() == ((Self::__zr_data_0_table()[1]).1).len() && (((*value)).1).iter().zip(((Self::__zr_data_0_table()[1]).1).iter()).all(|(a, b)| (*a) == (*b)) && (match (((*value)).2, (Self::__zr_data_0_table()[1]).2) { (Some(a), Some(b)) => a == b, (None, None) => true, _ => false }) && ((*value)).3 == (Self::__zr_data_0_table()[1]).3 { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Info")))
     }
 }
 impl ::std::fmt::Display for Info {
@@ -140,11 +140,11 @@ impl Later {
     fn __zr_values_7() -> &'static [Self; 2] {
         &[Self::B, Self::C]
     }
-    fn __zr_from_key_8(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_8(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "B" => (Some(Self::B), None),
-            "C" => (Some(Self::C), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Later")))),
+            "B" => ::std::result::Result::Ok(Self::B),
+            "C" => ::std::result::Result::Ok(Self::C),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Later"))),
         }
     }
 }
@@ -167,34 +167,34 @@ fn zr_main() {
     d.point.x = 8;
     { let __zr_tmp_13 = 9; let __zr_tmp_14 = &mut (d.nums); __zr_tmp_14.push(__zr_tmp_13);  };
     println!("{} {} {} {}", ((Info::__zr_data_0_table()[(a) as usize]).0).0, d.point.x, (((Info::__zr_data_0_table()[(a) as usize]).1).len()), ((d.nums).len()));
-    let (k, err) = Info::__zr_from_value_3_static(&(Info::__zr_data_0_table()[(Info::A) as usize]));
+    let (k, err) = (match Info::__zr_from_value_3_static(&(Info::__zr_data_0_table()[(Info::A) as usize])) { ::std::result::Result::Ok(__zr_value_15) => (Some(__zr_value_15), None), ::std::result::Result::Err(__zr_error_16) => (None, Some(__zr_error_16)) });
     if !(err).is_some() {
         println!("{}", (k).unwrap());
     }
-    let (b, err2) = Info::__zr_from_value_3_static(&(Info::__zr_data_0_table()[(Info::B) as usize]));
+    let (b, err2) = (match Info::__zr_from_value_3_static(&(Info::__zr_data_0_table()[(Info::B) as usize])) { ::std::result::Result::Ok(__zr_value_17) => (Some(__zr_value_17), None), ::std::result::Result::Err(__zr_error_18) => (None, Some(__zr_error_18)) });
     if !(err2).is_some() {
         println!("{}", (b).unwrap());
     }
     let holder: Holder = Holder { mode: Later::B };
     println!("{}", holder.mode);
-    let narrow: i64 = ('__zr_blk_15: {
+    let narrow: i64 = ('__zr_blk_19: {
     match true {
         true => {
-            break '__zr_blk_15 1i64;
+            break '__zr_blk_19 1i64;
         },
         false => {
-            break '__zr_blk_15 2i64;
+            break '__zr_blk_19 2i64;
         },
     }
 });
     println!("{}", narrow);
-    let data: ___zr_Info_data = ('__zr_blk_16: {
+    let data: ___zr_Info_data = ('__zr_blk_20: {
     match true {
         true => {
-            break '__zr_blk_16 ({ let __zr_entry_17 = &(Info::__zr_data_0_table()[(Info::A) as usize]); ___zr_Info_data { point: Point { x: ((__zr_entry_17).0).0, y: ((__zr_entry_17).0).1 }, nums: ((__zr_entry_17).1).iter().map(|__zr_item_18| (*__zr_item_18)).collect(), maybe: ((__zr_entry_17).2).as_ref().map(|__zr_item_19| ((*__zr_item_19)).to_owned()), mode: (__zr_entry_17).3 } });
+            break '__zr_blk_20 ({ let __zr_entry_21 = &(Info::__zr_data_0_table()[(Info::A) as usize]); ___zr_Info_data { point: Point { x: ((__zr_entry_21).0).0, y: ((__zr_entry_21).0).1 }, nums: ((__zr_entry_21).1).iter().map(|__zr_item_22| (*__zr_item_22)).collect(), maybe: ((__zr_entry_21).2).as_ref().map(|__zr_item_23| ((*__zr_item_23)).to_owned()), mode: (__zr_entry_21).3 } });
         },
         false => {
-            break '__zr_blk_16 ({ let __zr_entry_20 = &(Info::__zr_data_0_table()[(Info::B) as usize]); ___zr_Info_data { point: Point { x: ((__zr_entry_20).0).0, y: ((__zr_entry_20).0).1 }, nums: ((__zr_entry_20).1).iter().map(|__zr_item_21| (*__zr_item_21)).collect(), maybe: ((__zr_entry_20).2).as_ref().map(|__zr_item_22| ((*__zr_item_22)).to_owned()), mode: (__zr_entry_20).3 } });
+            break '__zr_blk_20 ({ let __zr_entry_24 = &(Info::__zr_data_0_table()[(Info::B) as usize]); ___zr_Info_data { point: Point { x: ((__zr_entry_24).0).0, y: ((__zr_entry_24).0).1 }, nums: ((__zr_entry_24).1).iter().map(|__zr_item_25| (*__zr_item_25)).collect(), maybe: ((__zr_entry_24).2).as_ref().map(|__zr_item_26| ((*__zr_item_26)).to_owned()), mode: (__zr_entry_24).3 } });
         },
     }
 });

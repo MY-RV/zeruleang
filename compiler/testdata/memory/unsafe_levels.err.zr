@@ -45,8 +45,8 @@ main() {
   }
   _ := () => alto() // ERROR: alto() can only be called inside an unsafe block of level "unstructured"
   _ := bajo // ERROR: bajo() can only be called by name inside an unsafe block
-  _contrato: Lectura = Sensor {} // ERROR: Sensor does not satisfy Lectura: leer() is marked unsafe "unstructured"
-  _seguro: LecturaSegura = Sensor {} // ERROR: the contract needs a safe method
+  _contrato: Lectura = Sensor {} // ERROR: Sensor does not satisfy Lectura: leer() is marked unsafe "unstructured" // ERROR: expected Lectura, got Sensor
+  _seguro: LecturaSegura = Sensor {} // ERROR: the contract needs a safe method // ERROR: expected LecturaSegura, got Sensor
   unsafe({ level: "unstructured" }) {
     stdo.line(alto())
     ignorar(Nombre {}) // ERROR: Textable needs a safe method

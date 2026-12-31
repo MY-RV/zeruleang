@@ -363,7 +363,7 @@ func (c *checker) consumeValue(x ir.Expr, to transferPurpose, p syntax.Pos) ir.E
 	v, path := place(x)
 	// Drop y un [clone] propio impiden derivar Copy en Rust. Repetir
 	// el caso solo copia el discriminante, salvo la entrega a dispose.
-	if en, ok := x.Type().(*ir.Enum); ok && !ir.IsCopy(en) && v != nil && !to.isDispose() {
+	if v != nil && !to.isDispose() && ir.NeedsCaseCopy(x.Type()) {
 		return &ir.Clone{X: x, CaseOnly: true}
 	}
 	field := structField(x)

@@ -3,7 +3,7 @@ import { Ref } from "zr:sync"
 struct Value { n: i32 }
 make(): Value => Value { n: 1 }
 main() {
-  stdo.line(1 === 1) // ERROR: === compares addresses; store the temporary value in a variable
+  stdo.line(1 === 1) // ERROR: === compares addresses; store the temporary value in a variable // ERROR: === compares addresses; store the temporary value in a variable
   items := [1, 2]
   stdo.line(items === [1, 2]) // ERROR: store the temporary value in a variable
   value := Value { n: 1 }

@@ -5,7 +5,7 @@ main() {
   n.dispose() // ERROR: the mem.create owner? has no method dispose
   if n != nil {
     n.dispose()
-    n.dispose() // ERROR: n no longer has a value: it moved to dispose() (line 7). The mem.create owner cannot be cloned
+    n.dispose() // ERROR: n no longer has a value: it moved to dispose() (line 7). The mem.create owner cannot be cloned // ERROR: the mem.create owner? has no method dispose
   }
   _mal := mem.tryCreate(1, 2) // ERROR: tryCreate takes a value and infers its type
 }

@@ -30,7 +30,7 @@ func cleanBuild(t *testing.T, binary string) {
 	})
 }
 
-// TestMain borra al final las otras compilaciones que las pruebas dejaron en la VM (ver RemoveBuiltDirs).
+// TestMain borra al final las compilaciones pendientes del proceso, locales o de Lima.
 func TestMain(m *testing.M) {
 	// ssh admite diez sesiones por conexión con la VM; con más, las pruebas
 	// reciben sus avisos mezclados con la salida del programa.

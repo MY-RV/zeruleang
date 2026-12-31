@@ -27,7 +27,7 @@ main() {
   n.add(1, { otro: "relaxed" }) // ERROR: unknown option otro
   n.get({ order: "acquire", order: "relaxed" }) // ERROR: duplicate order option
   n.set(false) // ERROR: expected i32, got bool
-  n.change((1, false)) // ERROR: expected i32, got bool
+  n.change((1, false)) // ERROR: expected i32, got bool // ERROR: expected (i32, i32), got (i32, bool)
   n.and(true) // ERROR: Atomic<i32> has no method and
   n.or(false) // ERROR: Atomic<i32> has no method or
   _ := clone n // ERROR: an atomic value cannot be cloned

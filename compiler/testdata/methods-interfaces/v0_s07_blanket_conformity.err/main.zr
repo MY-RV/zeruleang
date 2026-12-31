@@ -12,7 +12,7 @@ main() {
  y: Named = Item { name: "erased" }
  stdo.line(y.greet())
  stdo.line(y.greet())
- z: Greetable = Item { name: "adapter" } // ERROR: Item does not satisfy Greetable: an extension does not make Item satisfy Greetable; declare the method alongside the type
+ z: Greetable = Item { name: "adapter" } // ERROR: Item does not satisfy Greetable: an extension does not make Item satisfy Greetable; declare the method alongside the type // ERROR: expected Greetable, got Item
  stdo.line(z.greet())
  stdo.line(y.echo(y))
 }

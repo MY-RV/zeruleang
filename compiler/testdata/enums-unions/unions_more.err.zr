@@ -6,7 +6,7 @@ type Shape = Circle | Rect
 main() {
  s: Shape = Circle { n: 3 }
  for {
-  x : i32 = match s { Circle => { break }; Rect => s.n } // ERROR: missing return: match has a branch, rescue, or case without a value
+  x : i32 = match s { Circle => { break }; Rect => s.n } // ERROR: missing return: match has a branch, rescue, or case without a value // ERROR: missing return: match with a result does not allow break; return a value
   stdo.line(x)
   break
  }

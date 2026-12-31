@@ -1,9 +1,9 @@
 main() {
   t := async { return 1 }
-  clone t // ERROR: a task cannot be cloned; write iref t to share it
+  clone t // ERROR: a task cannot be cloned; write iref t to share it // ERROR: this expression has no effect; store it (x := …) or remove it
   forward(t) // ERROR: a task cannot be cloned; write iref t to share it
   handles := [t]
-  clone handles // ERROR: a task cannot be cloned; write iref t to share it
+  clone handles // ERROR: a task cannot be cloned; write iref t to share it // ERROR: this expression has no effect; store it (x := …) or remove it
   group := Async:all(handles)
   group.wait() // WARNING: unused Result
 }

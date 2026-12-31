@@ -1,5 +1,5 @@
 interface Named { describe(): text }
 extend { describe } from "./ops.ext"
 show(x: Named): text => x.describe()
-forward(s: text): text => show(s) // ERROR: text does not satisfy Named: an extension does not make text satisfy Named; declare the method alongside the type
-main() { s := "owned"; stdo.line(show(s)); stdo.line(show("literal")); stdo.line(forward(s)) } // ERROR: text does not satisfy Named: an extension does not make text satisfy Named; declare the method alongside the type
+forward(s: text): text => show(s) // ERROR: text does not satisfy Named: an extension does not make text satisfy Named; declare the method alongside the type // ERROR: expected Named, got text
+main() { s := "owned"; stdo.line(show(s)); stdo.line(show("literal")); stdo.line(forward(s)) } // ERROR: text does not satisfy Named: an extension does not make text satisfy Named; declare the method alongside the type // ERROR: expected Named, got text // ERROR: text does not satisfy Named // ERROR: expected Named, got text

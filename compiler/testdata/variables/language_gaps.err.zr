@@ -38,7 +38,7 @@ main() {
 SELF! := SELF // ERROR: constant SELF depends on itself
 FIRST! := SECOND // ERROR: constant FIRST depends on itself
 SECOND! := FIRST
-DIV! := 1 / 0 // ERROR: invalid constant expression
+DIV! := 1 / 0 // ERROR: invalid constant expression // ERROR: division by zero; use a nonzero divisor
 OVERFLOW! := 2147483647 + 1 // ERROR: 2147483648 does not fit in i32 (range -2147483648 to 2147483647)
 NEGATIVE! := -(-2147483648) // ERROR: 2147483648 does not fit in i32 (range -2147483648 to 2147483647)
 makeText(): text { return "hello" }

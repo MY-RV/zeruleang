@@ -61,7 +61,7 @@ esperar() {
 struct Operacion { f: () => i32 }
 temporal() {
   a := Operacion { f: () => 1 }
-  vista := elegir(a, Operacion { f: () => 2 }, false) // ERROR: borrowed result cannot be cloned
+  vista := elegir(a, Operacion { f: () => 2 }, false) // ERROR: borrowed result cannot be cloned // ERROR: view depends on a temporary value; store its owner before borrowing
   stdo.line(vista.f())
 }
 main() {}

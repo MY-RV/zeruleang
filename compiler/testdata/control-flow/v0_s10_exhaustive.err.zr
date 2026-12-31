@@ -7,5 +7,5 @@ main() {
  b := match u { i32 => u } // ERROR: match does not cover text
  match u { i32 => stdo.line(u) } // ERROR: match does not cover text
  c: i32 = match 1 { 1 => 2 } // ERROR: missing return: match has a branch, rescue, or case without a value
- d: i32 = match true { true => { break }; false => 3 } // ERROR: missing return: match has a branch, rescue, or case without a value
+ d: i32 = match true { true => { break }; false => 3 } // ERROR: missing return: match has a branch, rescue, or case without a value // ERROR: missing return: match with a result does not allow break; return a value
 }

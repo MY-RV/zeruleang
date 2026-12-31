@@ -54,7 +54,7 @@ func TestMinimalRuntimeFailures(t *testing.T) {
 	cases := []struct{ name, body, message string }{
 		{"overflow", `n:=2147483647;stdo.line(n+1)`, "integer overflow"},
 		{"division", `divisor:=0;stdo.line(1/divisor)`, "integer division by zero"},
-		{"remainder", `stdo.line(1%0)`, "integer division by zero"},
+		{"remainder", `divisor:=0;stdo.line(1%divisor)`, "integer division by zero"},
 		{"index", `xs:=[1];stdo.line(xs[2])`, "index out of bounds"},
 	}
 	for _, release := range []bool{false, true} {

@@ -219,7 +219,8 @@ fn zr_main() {
         match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
             let __zr_origin_52 = crate::zr_rt::Origin::enter(Some(__zr_origin_50));
             '__zr_blk_53: {
-                break '__zr_blk_53 5 % 0;
+                let divisor: i32 = 0;
+                break '__zr_blk_53 5 % divisor;
             }
         })) {
             Ok(__zr_tmp_54) => {

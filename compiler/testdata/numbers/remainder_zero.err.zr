@@ -1,0 +1,6 @@
+main() {
+  a := 3
+  b := a % 0 // ERROR: division by zero; use a nonzero divisor
+  _, err := checked { return 5 % 0 } // ERROR: division by zero; use a nonzero divisor
+  a %= 0 // ERROR: division by zero; use a nonzero divisor
+}

@@ -5,6 +5,7 @@ import (
 )
 
 type parser struct {
+	source             string
 	spans              map[Pos]expressionSpan
 	stringsByPos       interpolations
 	toks               []Token
@@ -34,13 +35,13 @@ func ParseWithTokens(src string, preludeTypes ...string) (*File, []Token, []Erro
 	var errs []Error
 	parts := make(interpolations)
 	toks := lex(src, Pos{1, 1}, &errs, parts)
-	f := parseTokens(toks, parts, &errs, preludeTypes...)
+	f := parseTokens(src, toks, parts, &errs, preludeTypes...)
 	f.source = src
 	return f, toks, errs
 }
 
-func parseTokens(toks []Token, parts interpolations, errs *[]Error, preludeTypes ...string) *File {
-	ps := &parser{toks: toks, errs: errs, structNames: map[string]bool{}, stringsByPos: parts}
+func parseTokens(src string, toks []Token, parts interpolations, errs *[]Error, preludeTypes ...string) *File {
+	ps := &parser{source: src, toks: toks, errs: errs, structNames: map[string]bool{}, stringsByPos: parts}
 	for _, name := range preludeTypes {
 		ps.structNames[name] = true
 	}

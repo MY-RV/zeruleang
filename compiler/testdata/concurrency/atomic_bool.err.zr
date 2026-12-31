@@ -5,5 +5,5 @@ main() {
   b.add(1) // ERROR: Atomic<bool> has no method add
   b.or(1) // ERROR: expected bool, got i32
   b.and() // ERROR: and needs an argument of type bool
-  b.change(false, true) // ERROR: expected (bool, bool), got bool
+  b.change(false, true) // ERROR: expected (bool, bool), got bool // ERROR: change needs options { order: "seqcst" }
 }

@@ -47,11 +47,11 @@ impl K {
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::A, Self::B]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "A" => (Some(Self::A), None),
-            "B" => (Some(Self::B), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for K")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            "B" => ::std::result::Result::Ok(Self::B),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for K"))),
         }
     }
 }

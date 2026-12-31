@@ -52,6 +52,7 @@ func TestProjectConfig(t *testing.T) {
 		t.Fatalf("unexpected Cargo dependencies:\n%s", manifest)
 	}
 	for _, tt := range []struct{ source, want string }{
+		{"name: 123abc", "start with an ASCII letter"},
 		{"name: demo\nname: repeated\n", "already defined"},
 		{"unknown: key\n", `unknown option "unknown"`},
 		{"members: [tools/missing]", `member "tools/missing" does not exist`},

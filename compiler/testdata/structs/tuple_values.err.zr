@@ -1,4 +1,4 @@
 main() {
   p := (1, 2)
-  p.2 // ERROR: tuple (i32, i32) has no position 2
+  p.2 // ERROR: tuple (i32, i32) has no position 2 // ERROR: this expression has no effect; store it (x := …) or remove it
 }

@@ -6,7 +6,9 @@ import (
 	"go/constant"
 	"go/token"
 	"math"
+	"math/big"
 	"strconv"
+	"strings"
 )
 
 type constantInfo struct {
@@ -138,7 +140,9 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 				return c.intLit(pos, n.Text, v.T.String(), false, v.T)
 			}
 			text := n.Text
-			if n.T == ir.F32 {
+			if ir.IsInt(n.T) {
+				text = constantValue(n).ExactString()
+			} else if n.T == ir.F32 {
 				value, _ := strconv.ParseFloat(text, 32)
 				text = strconv.FormatFloat(value, 'g', -1, 64)
 			}
@@ -150,6 +154,9 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 		return v
 	case *ir.Clone:
 		v.X = c.foldConstant(v.X, pos)
+		if _, ok := v.X.(*ir.Const); ok {
+			return v.X
+		}
 		return v
 	case *ir.FieldRef:
 		v.X = c.foldConstant(v.X, pos)
@@ -179,6 +186,18 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 			}
 		}
 		v.Y = c.foldConstant(v.Y, pos)
+		if ir.IsFloat(v.T) {
+			a, aok := v.X.(*ir.Const)
+			b, bok := v.Y.(*ir.Const)
+			if !aok || !bok {
+				return v
+			}
+			f, g := floatValue(a), floatValue(b)
+			if v.T == ir.F32 {
+				return c.floatResult(pos, float64(floatOp(v.Op, float32(f), float32(g))), v.T)
+			}
+			return c.floatResult(pos, floatOp(v.Op, f, g), v.T)
+		}
 		a, b := constantValue(v.X), constantValue(v.Y)
 		if a == nil || b == nil {
 			return v
@@ -233,15 +252,7 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 		if v.Type() == ir.Bool {
 			return &ir.Const{T: ir.Bool, Text: strconv.FormatBool(constant.BoolVal(out))}
 		}
-		if ir.IsInt(v.Type()) {
-			return c.intLit(pos, out.ExactString(), v.Type().String(), false, v.Type())
-		}
-		n, _ := constant.Float64Val(out)
-		if math.IsInf(n, 0) || v.Type() == ir.F32 && math.IsInf(float64(float32(n)), 0) {
-			c.errf(pos, "constant does not fit in %s", v.Type())
-			return bad
-		}
-		return c.floatLit(pos, strconv.FormatFloat(n, 'g', -1, 64), v.Type().String(), false, v.Type())
+		return c.intLit(pos, out.ExactString(), v.Type().String(), false, v.Type())
 	case *ir.Unary:
 		v.X = c.foldConstant(v.X, pos)
 		a := constantValue(v.X)
@@ -259,12 +270,11 @@ func (c *checker) foldConstant(x ir.Expr, pos syntax.Pos) (result ir.Expr) {
 			return c.intLit(pos, constant.UnaryOp(token.XOR, a, bits).ExactString(), v.Type().String(), false, v.Type())
 		}
 		if v.Op == "-" {
-			out := constant.UnaryOp(token.SUB, a, 0)
-			if ir.IsInt(v.Type()) {
-				return c.intLit(pos, out.ExactString(), v.Type().String(), false, v.Type())
+			if ir.IsFloat(v.Type()) {
+				return c.floatResult(pos, -floatValue(v.X.(*ir.Const)), v.Type())
 			}
-			n, _ := constant.Float64Val(out)
-			return c.floatLit(pos, strconv.FormatFloat(n, 'g', -1, 64), v.Type().String(), false, v.Type())
+			out := constant.UnaryOp(token.SUB, a, 0)
+			return c.intLit(pos, out.ExactString(), v.Type().String(), false, v.Type())
 		}
 	}
 	return result
@@ -278,11 +288,13 @@ func constantValue(x ir.Expr) constant.Value {
 		if v.Type() == ir.Bool {
 			return constant.MakeBool(v.Text == "true")
 		}
-		kind := token.INT
 		if ir.IsFloat(v.Type()) {
-			kind = token.FLOAT
+			return constant.MakeFloat64(floatValue(v))
 		}
-		return constant.MakeFromLiteral(v.Text, kind, 0)
+		if n, ok := new(big.Int).SetString(strings.ReplaceAll(v.Text, "_", ""), 10); ok {
+			return constant.Make(n)
+		}
+		return constant.MakeUnknown()
 	case *ir.Str:
 		return constant.MakeString(v.Value)
 	}
@@ -302,9 +314,11 @@ func (c *checker) constantTruth(x ir.Expr) (bool, bool) {
 func (c *checker) conditionLiteral(x ir.Expr) ir.Expr {
 	switch n := x.(type) {
 	case *ir.Const:
-		return roundedLiteral(n)
+		return n
 	case *ir.Str:
 		return n
+	case *ir.Clone:
+		return c.conditionLiteral(n.X)
 	case *ir.AlwaysTrue:
 		return &ir.Const{T: ir.Bool, Text: "true"}
 	case *ir.Unary:
@@ -313,9 +327,7 @@ func (c *checker) conditionLiteral(x ir.Expr) ir.Expr {
 		}
 	case *ir.NumberWiden:
 		if a := c.conditionLiteral(n.X); a != nil {
-			if k, ok := c.foldConstant(&ir.NumberWiden{X: a, T: n.T}, syntax.Pos{}).(*ir.Const); ok {
-				return roundedLiteral(k)
-			}
+			return c.foldConstant(&ir.NumberWiden{X: a, T: n.T}, syntax.Pos{})
 		}
 	case *ir.Binary:
 		if n.Protocol != nil {
@@ -325,51 +337,43 @@ func (c *checker) conditionLiteral(x ir.Expr) ir.Expr {
 		if a == nil || b == nil {
 			return nil
 		}
-		if ir.IsFloat(n.T) {
-			// Native arithmetic rounds after every operation, including intermediate results.
-			left, lok := a.(*ir.Const)
-			right, rok := b.(*ir.Const)
-			if !lok || !rok {
-				return nil
-			}
-			f, _ := strconv.ParseFloat(left.Text, 64)
-			g, _ := strconv.ParseFloat(right.Text, 64)
-			var result float64
-			switch n.Op {
-			case "+":
-				result = f + g
-			case "-":
-				result = f - g
-			case "*":
-				result = f * g
-			case "/":
-				result = f / g
-			case "%":
-				result = math.Mod(f, g)
-			default:
-				return nil
-			}
-			if math.IsNaN(result) || math.IsInf(result, 0) {
-				return nil
-			}
-			return roundedLiteral(&ir.Const{T: n.T, Text: strconv.FormatFloat(result, 'g', -1, 64)})
-		}
 		return c.foldConstant(&ir.Binary{X: a, Y: b, Op: n.Op, T: n.T}, syntax.Pos{})
 	}
 	return nil
 }
 
-func roundedLiteral(n *ir.Const) ir.Expr {
-	if !ir.IsFloat(n.T) {
-		return n
+func floatBits(t ir.Type) int {
+	if t == ir.F32 {
+		return 32
 	}
-	bits := 64
-	if n.T == ir.F32 {
-		bits = 32
+	return 64
+}
+
+func floatValue(n *ir.Const) float64 {
+	f, _ := strconv.ParseFloat(n.Text, floatBits(n.T))
+	return f
+}
+
+func floatOp[T float32 | float64](op string, f, g T) T {
+	switch op {
+	case "+":
+		return f + g
+	case "-":
+		return f - g
+	case "*":
+		return f * g
+	case "/":
+		return f / g
+	case "%":
+		return T(math.Mod(float64(f), float64(g)))
 	}
-	f, err := strconv.ParseFloat(n.Text, bits)
-	if err != nil {
-		return nil
+	panic("invalid float operator")
+}
+
+func (c *checker) floatResult(pos syntax.Pos, f float64, t ir.Type) ir.Expr {
+	if math.IsInf(f, 0) || math.IsNaN(f) {
+		c.errf(pos, "constant is not finite in %s; use a finite value or calculate it at runtime", t)
+		return bad
 	}
-	return &ir.Const{T: n.T, Text: strconv.FormatFloat(f, 'g', -1, 64)}
+	return c.floatLit(pos, strconv.FormatFloat(f, 'g', -1, floatBits(t)), t.String(), false, t)
 }

@@ -4,5 +4,5 @@
 3:7: invalid separator in hexadecimal literal "0xFF_" (use _ between digits)
 3:13: invalid separator in hexadecimal literal "0xF__F" (use _ between digits)
 4:1: invalid hexadecimal literal "0x1ñ"
-5:1: unknown numeric suffix "XFF" (use i8…i128, isize, u8…u128, usize, f32, f64)
-5:6: unknown numeric suffix "o7" (use i8…i128, isize, u8…u128, usize, f32, f64)
+5:1: unknown numeric suffix "XFF"; use i8…i128, isize, byte, u8…u128, usize, f32 or f64
+5:6: unknown numeric suffix "o7"; use i8…i128, isize, byte, u8…u128, usize, f32 or f64

@@ -21,7 +21,7 @@ partialSelection() {
   x := match 1 { 1 => {} } // ERROR: this block returns nothing
 }
 stoppedSelection() {
-  x := match 1 { 1 => { break }; else => {} } // ERROR: this block returns nothing
+  x := match 1 { 1 => { break }; else => {} } // ERROR: this block returns nothing // ERROR: missing return: match with a result does not allow break; return a value
 }
 divergentBranch(c: bool) {
   x := if c => raise "failure" // ERROR: this block returns nothing

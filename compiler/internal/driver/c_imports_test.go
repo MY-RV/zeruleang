@@ -318,3 +318,22 @@ func TestCPointLibrary(t *testing.T) {
 		t.Fatalf("actual AST differs from snapshot: %v\n%s", err, out.Code)
 	}
 }
+
+func TestAutomaticClangWithoutCargo(t *testing.T) {
+	dir := t.TempDir()
+	for _, k := range []string{"HOME", "XDG_CACHE_HOME", "PATH"} {
+		t.Setenv(k, dir)
+	}
+	t.Setenv("ZERULEAN_RUNNER", "")
+	script := `#!/bin/sh
+case "$*" in
+ *-ast-dump=json*) echo '{"kind":"TranslationUnitDecl"}';;
+esac
+`
+	if err := os.WriteFile(filepath.Join(dir, "clang"), []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := clangHeader(filepath.Join(dir, "main.zr"))(cLibrary{Header: "api.h"}); err != nil {
+		t.Fatal(err)
+	}
+}

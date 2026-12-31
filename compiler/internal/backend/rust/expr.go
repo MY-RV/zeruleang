@@ -174,7 +174,7 @@ func (e *emitter) expr(x ir.Expr, c ctx) string {
 		code, _ := e.enumTablePlace(x)
 		return e.enumTableRead(code, x.T, c)
 	case *ir.EnumLookup:
-		return e.enumLookup(x)
+		return e.valueAdapt(e.enumLookup(x), x.Type(), c)
 	case *ir.Switch:
 		return e.switchExpr(x, c)
 	case *ir.MemCreate:

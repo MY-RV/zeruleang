@@ -69,11 +69,11 @@ impl Mode {
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::First, Self::Second]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "First" => (Some(Self::First), None),
-            "Second" => (Some(Self::Second), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Mode")))),
+            "First" => ::std::result::Result::Ok(Self::First),
+            "Second" => ::std::result::Result::Ok(Self::Second),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Mode"))),
         }
     }
 }

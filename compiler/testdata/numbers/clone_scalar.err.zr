@@ -1,0 +1,9 @@
+A! := (clone 1.0f32) / 0.0f32 // ERROR: constant is not finite in f32
+B! := 1.0f64 / (clone 0.0f64) // ERROR: constant is not finite in f64
+
+main() {
+  xs := [1]
+  stdo.line(10 % (clone 0)) // ERROR: division by zero
+  stdo.line(10 / (clone 0)) // ERROR: division by zero
+  stdo.line(xs[clone -1]) // ERROR: index cannot be negative
+}

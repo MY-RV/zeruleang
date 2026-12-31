@@ -342,7 +342,7 @@ func (c *checker) compoundValue(t ir.Type, op string, value ir.Expr, p syntax.Po
 	if ir.IsShift(op) && ir.IsBitInteger(t) {
 		c.checkShift(t, value, p)
 	}
-	if op == "/=" && ir.IsInt(t) {
+	if (op == "/=" || op == "%=") && ir.IsInt(t) {
 		c.checkDivisor(value, p)
 	}
 	return value

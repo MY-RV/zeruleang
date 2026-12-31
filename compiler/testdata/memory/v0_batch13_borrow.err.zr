@@ -15,7 +15,7 @@ main() {
 struct Holder { f: () => i32 }
 identidad(h: Holder): Holder => h
 temporal() {
-  vista := identidad(Holder { f: () => 1 }) // ERROR: borrowed result cannot be cloned
+  vista := identidad(Holder { f: () => 1 }) // ERROR: borrowed result cannot be cloned // ERROR: view depends on a temporary value; store its owner before borrowing
   stdo.line(vista.f())
 }
 

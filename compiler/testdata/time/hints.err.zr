@@ -1,0 +1,10 @@
+import { Time, Instant, DateTime } from "zr:time"
+main() {
+  a := Instant:asMs(1) // ERROR: Instant has no associated function asMs
+  b := DateTime:asMs(1) // ERROR: use DateTime:fromMillis
+  c := Time:ms() // ERROR: use .millis() or .totalMillis()
+  d := Time:asSeconds(1).asMs(1) // ERROR: use Time:asMillis
+  _ := Time:asSeconds(1).asNs() // ERROR: use .nanos() or .totalNanos()
+  x: zr.Stringable = 1 // ERROR: write Textable directly
+  y: zr.NeverMade = 1 // ERROR: unknown type zr.NeverMade
+}

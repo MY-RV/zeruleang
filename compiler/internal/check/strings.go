@@ -83,15 +83,15 @@ func (c *checker) textCapability(x ir.Expr, p syntax.Pos) bool {
 		return false
 	}
 	if _, view := x.(*ir.Slice); view {
-		c.errf(p, "this is a view; use &text or *text")
+		c.errf(p, "this is a view; use &%s or *%s", x.Type(), x.Type())
 		return false
 	}
 	if view, _ := c.viewOf(x); view != nil && !view.Mutable && !lockedPlace(x) {
-		c.errf(p, "this is a view; use &text or *text")
+		c.errf(p, "this is a view; use &%s or *%s", x.Type(), x.Type())
 		return false
 	}
 	if v := root(x); v != nil && (v.IsView && !v.MutableView || v.Borrowed || v.Param && v.Mode == "") {
-		c.errf(p, "this is a view; use &text or *text")
+		c.errf(p, "this is a view; use &%s or *%s", x.Type(), x.Type())
 		return false
 	}
 	return true

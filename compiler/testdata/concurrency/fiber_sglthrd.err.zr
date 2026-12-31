@@ -26,18 +26,18 @@ main() {
   dedicated.wait() // WARNING: unused Result
 
   child := fiber make()
-  moved := thread child.wait() // ERROR: cannot move child: Async result reaches type Token marked #[sglthrd]
+  moved := thread child.wait() // ERROR: cannot move child: Async result reaches type Token marked #[sglthrd] // ERROR: cannot return Result<Token>
   moved.wait() // WARNING: unused Result
 
   erased := fiber hide()
-  other := async erased.wait() // ERROR: cannot move erased: Async result → implementation of Readable reaches type Token marked #[sglthrd]
+  other := async erased.wait() // ERROR: cannot move erased: Async result → implementation of Readable reaches type Token marked #[sglthrd] // ERROR: async cannot keep erased live across wait() because it can switch threads // ERROR: cannot return Result<Readable>
   other.wait() // WARNING: unused Result
 
   group := Async:all([fiber hide()])
-  all := thread group.wait() // ERROR: cannot move group: array element → Async result → implementation of Readable reaches type Token marked #[sglthrd]
+  all := thread group.wait() // ERROR: cannot move group: array element → Async result → implementation of Readable reaches type Token marked #[sglthrd] // ERROR: cannot return Result<Readable[]>
   all.wait() // WARNING: unused Result
 
   failed := fiber fail()
-  outside := thread failed.wait() // ERROR: cannot move failed: Result error → implementation of Error reaches type Failure marked #[sglthrd]
+  outside := thread failed.wait() // ERROR: cannot move failed: Result error → implementation of Error reaches type Failure marked #[sglthrd] // ERROR: cannot return Result<void>
   outside.wait() // WARNING: unused Result
 }

@@ -36,7 +36,7 @@ main() {
   }
   stdo.line(puente())
   unsafe { stdo.line(1) } // WARNING: unnecessary unsafe block; it uses no operations of level "structured"
-  unsafe({ level: "unstructured" }) { stdo.line(bajo()) } // WARNING: unnecessary unsafe block; it uses no operations of level "unstructured"
+  unsafe({ level: "unstructured" }) { stdo.line(bajo()) } // WARNING: unnecessary unsafe level "unstructured"; use unsafe { … }
   unsafe({ level: "unstructured" }) { // WARNING: unnecessary unsafe block; it uses no operations of level "unstructured"
     unsafe({ level: "unstructured" }) { stdo.line(alto()) }
   }

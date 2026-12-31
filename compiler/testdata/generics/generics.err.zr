@@ -9,7 +9,7 @@ struct Caja<T> { v: T }
 Caja<i32>.special(): i32 { return 1 }
 struct Empty<T> { n: i32 } // ERROR: T is unused in the fields of Empty
 main() {
-  stdo.line(id<i32, i64>(1)) // ERROR: id takes 1 types, got 2
+  stdo.line(id<i32, i64>(1)) // ERROR: id takes 1 types, got 2 // ERROR: cannot print T: T, which cannot be printed; define a [text] method // ERROR: expected T, got i32
   stdo.line(id(1, 2)) // ERROR: id() takes 1 argument(s), got 2
   stdo.line(unused()) // ERROR: cannot infer T
   stdo.line(max(true, false)) // ERROR: bool does not satisfy Ordered

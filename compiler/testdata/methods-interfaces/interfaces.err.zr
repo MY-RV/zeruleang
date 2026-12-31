@@ -12,8 +12,8 @@ struct Cost: Cheaper { n: i32 }
 Cost.cheaperThan(other: Cost): bool => this.n < other.n
 staticSame(x: Cheaper, other: Cost): bool => x.cheaperThan(other)
 main() {
- wrong: Retryable = Similar {} // ERROR: Similar does not satisfy Retryable: declare it on struct Similar: Retryable
- notNamed: Named = Similar {} // ERROR: Similar does not satisfy Named: missing method name()
+ wrong: Retryable = Similar {} // ERROR: Similar does not satisfy Retryable: declare it on struct Similar: Retryable // ERROR: expected Retryable, got Similar
+ notNamed: Named = Similar {} // ERROR: Similar does not satisfy Named: missing method name() // ERROR: expected Named, got Similar
  c: Cheaper = Cost { n: 1 }
  stdo.line(c.cheaperThan(c)) // ERROR: expected Cost, got Cheaper
  stdo.line(staticSame(c, c)) // ERROR: expected Cost, got Cheaper

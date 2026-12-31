@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
 var update = flag.Bool("update", false, "rewrite the expected .rs files")
@@ -65,10 +67,10 @@ func TestGolden(t *testing.T) {
 			}
 			exp, err := os.ReadFile(want)
 			if err != nil {
-				t.Fatalf("missing %s (run go test ./... -update)", want)
+				t.Fatalf("missing %s (run go test ./internal/driver -run TestGolden -update)", want)
 			}
 			if string(exp) != got {
-				t.Errorf("Rust distinto a %s:\n%s", want, got)
+				t.Errorf("Rust differs from %s:\n%s", want, got)
 			}
 		})
 	}
@@ -95,7 +97,6 @@ main() {
 	}
 }
 
-var errMark = regexp.MustCompile(`// ERROR: (.*?)(?:\s+// WARNING:|\s+\*/|$)`)
 var diagLine = regexp.MustCompile(`^(.+):(\d+):\d+: error: (.*)$`)
 
 type errorLine struct {
@@ -126,15 +127,15 @@ func TestErrors(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			want := map[errorLine]string{}
+			want := map[errorLine][]string{}
 			for _, path := range sources {
 				src, err := os.ReadFile(path)
 				if err != nil {
 					t.Fatal(err)
 				}
 				for i, l := range strings.Split(string(src), "\n") {
-					if m := errMark.FindStringSubmatch(l); m != nil {
-						want[errorLine{filepath.Clean(path), i + 1}] = strings.TrimSpace(m[1])
+					if markers := diagnosticMarkers(l, "ERROR"); len(markers) > 0 {
+						want[errorLine{filepath.Clean(path), i + 1}] = markers
 					}
 				}
 			}
@@ -154,22 +155,7 @@ func TestErrors(t *testing.T) {
 			if len(got) == 0 {
 				t.Fatalf("diagnostics are missing locations: %s", d.Text)
 			}
-			for line, w := range want {
-				found := false
-				for _, g := range got[line] {
-					if strings.Contains(g, w) {
-						found = true
-					}
-				}
-				if !found {
-					t.Errorf("%s:%d: expected %q, got %q", line.file, line.line, w, got[line])
-				}
-			}
-			for line, gs := range got {
-				if _, ok := want[line]; !ok {
-					t.Errorf("%s:%d: unexpected error %q", line.file, line.line, gs)
-				}
-			}
+			checkDiagnostics(t, "error", want, got)
 		})
 	}
 }
@@ -226,5 +212,15 @@ func TestCompileSourceImportedDiagnostic(t *testing.T) {
 	}
 	if !strings.Contains(d.Text, dep+":1:") || !strings.Contains(d.Text, strings.TrimSpace(source)) {
 		t.Fatalf("incorrect location or source: %s", d.Text)
+	}
+}
+
+func TestDiagnosticColumnsAndDuplicates(t *testing.T) {
+	e := syntax.Error{Pos: syntax.Pos{Line: 1, Col: 14}, Msg: "missing"}
+	w := e
+	w.Severity = syntax.Warning
+	got := Format("a.zr", "  año := 1; noExiste()", []syntax.Error{e, e, w})
+	if strings.Count(got, "a.zr:1:13:") != 2 || strings.Count(got, "error: missing") != 1 || strings.Count(got, "warning: missing") != 1 || strings.Count(got, "\n                ^\n") != 2 {
+		t.Fatal(got)
 	}
 }

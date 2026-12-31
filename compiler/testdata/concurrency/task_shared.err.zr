@@ -12,9 +12,9 @@ main() {
   t := async { return [1] }
   s := iref t
   t.wait() // ERROR: t no longer has a value: it moved to IRef:new (line 13). Use iref t to share the task // WARNING: unused Result
-  clone s.v // ERROR: a task cannot be cloned; write iref t to share it
+  clone s.v // ERROR: a task cannot be cloned; write iref t to share it // ERROR: this expression has no effect; store it (x := …) or remove it
   lock s.write {} // ERROR: IRef has no field write
-  s.v = s.v // ERROR: field is fixed (!) and cannot be reassigned
+  s.v = s.v // ERROR: field is fixed (!) and cannot be reassigned // ERROR: cannot move the borrowed value from IRef.v; use clone
   x, err := s.v.wait()
   if err != nil { raise err }
   tomar(x.v) // ERROR: cannot move the borrowed value from IRef.v
@@ -33,6 +33,6 @@ main() {
 
   local := fiber fallar()
   compartida := iref local
-  fuera := thread compartida.v.wait() // ERROR: cannot move compartida: field read → field v → Result error → implementation of Error reaches type Local marked #[sglthrd]
+  fuera := thread compartida.v.wait() // ERROR: cannot move compartida: field read → field v → Result error → implementation of Error reaches type Local marked #[sglthrd] // ERROR: cannot return Result<void>
   fuera.wait() // WARNING: unused Result
 }

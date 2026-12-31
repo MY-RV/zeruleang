@@ -113,7 +113,16 @@ func (c *checker) stringValue(x ir.Expr, p syntax.Pos, verb string) ir.Expr {
 		if t == ir.Void || t == ir.Never {
 			c.errf(p, "there is no value to %s", verb)
 		} else {
-			c.errf(p, "cannot %s %s: %s; define a [text] method", verb, t, why)
+			hint := "define a [text] method"
+			switch {
+			case ir.IsAtomic(t):
+				hint = verb + " the value returned by .get()"
+			case t.Kind() == ir.KResult:
+				hint = "unpack the Result and handle the error first"
+			case t.Kind() == ir.KAsync:
+				hint = "call .wait() and handle the result first"
+			}
+			c.errf(p, "cannot %s %s: %s; %s", verb, t, why, hint)
 		}
 		return x
 	}

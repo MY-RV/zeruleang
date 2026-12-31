@@ -22,7 +22,7 @@ mod zr_rt {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) enum __zr_union_1 {
     Case0(Circle),
     Case1(Rect),
@@ -104,10 +104,10 @@ fn zr_main() {
             }
         }
     }
-    let shape: Option<__zr_union_1> = (user).as_ref().map(|__zr_tmp_13| __zr_tmp_13.shape);
+    let shape = (user).as_ref().map(|__zr_tmp_13| &(__zr_tmp_13.shape));
     if (shape).is_some() {
         let size: i32 = ('__zr_blk_14: {
-    match &((shape).unwrap()) {
+    match (shape).unwrap() {
         __zr_union_1::Case0(shape) => {
             break '__zr_blk_14 shape.radius;
         },

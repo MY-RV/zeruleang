@@ -178,3 +178,28 @@ func checkTypeHover(t *testing.T, msgs []wireMessage, id int, signature string) 
 		t.Errorf("hover: %q, expected %q", got.Contents.Value, want)
 	}
 }
+
+func TestElseLabelAndLockFields(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "main.zr")
+	src := `main() {
+  x := if false => 1 else#last { return#last 3 }
+  r := ref 1
+  _ := lock(r.write:{v: count}, { entry: Async:until(() => count > 0) }) {
+    count += 1
+    stdo.line(count)
+  }
+}`
+	c := newConversation(t)
+	c.open(path, src)
+	label := c.at("definition", path, src, "last 3", 0)
+	condition := c.at("definition", path, src, "count >", 0)
+	body := c.at("definition", path, src, "count +", 0)
+	use := c.at("hover", path, src, "count)", 0)
+	decl := c.at("hover", path, src, "count}", 0)
+	msgs := c.finish()
+	checkDefinition(t, msgs, label, path, src, "last {", "last")
+	checkDefinition(t, msgs, condition, path, src, "count}", "count")
+	checkDefinition(t, msgs, body, path, src, "count}", "count")
+	checkTypeHover(t, msgs, use, "count: i32")
+	checkTypeHover(t, msgs, decl, "count: i32")
+}

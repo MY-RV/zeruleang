@@ -75,8 +75,8 @@ func (c *checker) safeProtocol(fn *ir.Func, contract string, pos syntax.Pos) boo
 func (c *checker) requireUnsafe(level ir.UnsafeLevel, pos syntax.Pos, action string) {
 	for frame := c.unsafeFrame; frame != nil; frame = frame.outer {
 		if frame.level >= level {
-			if frame.level == level && frame.site.level != ir.UnsafeNone {
-				c.unsafeUses[frame.site] = true
+			if frame.site.level != ir.UnsafeNone {
+				c.unsafeUses[frame.site] = max(c.unsafeUses[frame.site], level)
 			}
 			return
 		}
@@ -108,7 +108,7 @@ func (c *checker) unsafeBlock(e *syntax.UnsafeExpr, want ir.Type, required bool)
 		// globales se validan incluso después de cerrar el bloque.
 		frame.site = unsafeBlockSite{file: c.module.Path, pos: e.Pos, level: level}
 		if _, seen := c.unsafeUses[frame.site]; !seen {
-			c.unsafeUses[frame.site] = false
+			c.unsafeUses[frame.site] = ir.UnsafeNone
 		}
 	}
 	body := c.blockWithUnsafe(e.Body, frame)
@@ -128,15 +128,19 @@ func (c *checker) unsafeBlock(e *syntax.UnsafeExpr, want ir.Type, required bool)
 	return c.finishBlockExpr(ctx, block)
 }
 
-func unusedUnsafeWarnings(uses map[unsafeBlockSite]bool) []syntax.Error {
+func unusedUnsafeWarnings(uses map[unsafeBlockSite]ir.UnsafeLevel) []syntax.Error {
 	var warnings []syntax.Error
 	for site, used := range uses {
-		if !used {
+		if used < site.level {
+			msg := fmt.Sprintf("unnecessary unsafe block; it uses no operations of level %q", site.level)
+			if used == ir.UnsafeStructured {
+				msg = fmt.Sprintf("unnecessary unsafe level %q; use unsafe { … }", site.level)
+			}
 			warnings = append(warnings, syntax.Error{
 				Severity: syntax.Warning,
 				File:     site.file,
 				Pos:      site.pos,
-				Msg:      fmt.Sprintf("unnecessary unsafe block; it uses no operations of level %q", site.level),
+				Msg:      msg,
 			})
 		}
 	}

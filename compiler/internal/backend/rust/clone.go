@@ -7,7 +7,7 @@ func (e *emitter) cloneExpr(x *ir.Clone, c ctx) string {
 		return e.optionalCall(call, c)
 	}
 	if x.CaseOnly {
-		return e.valueAdapt(e.enumCaseCopy(e.expr(x.X, natural), x.Type().(*ir.Enum)), x.Type(), c)
+		return e.valueAdapt(e.copyCase(e.expr(x.X, natural), x.Type()), x.Type(), c)
 	}
 	if ref, ok := x.X.(*ir.VarRef); ok && ir.BorrowedVariadic(ref.Var) {
 		return arrayAdapt(e.variadicOwned(ref.Var), c)

@@ -19,7 +19,7 @@ main() {
   tomar(i.v) // ERROR: cannot move the borrowed value from IRef.v
   i.v.xs.push(3) // ERROR: use &T[] or *T[] (read borrow)
   i.v.xs[0] = 4 // ERROR: IRef.v is a read borrow
-  i.v.avanzar().avanzar() // ERROR: IRef.v is a read borrow
+  i.v.avanzar().avanzar() // ERROR: IRef.v is a read borrow // ERROR: IRef.v is a read borrow; it cannot be modified or borrowed with &
   a := i.v
   a.n = 0 // ERROR: a is a read-only view
   interior := a.xs

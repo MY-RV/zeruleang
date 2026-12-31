@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/my-rv/zeruleang/compiler/internal/backend/rust"
 	"github.com/my-rv/zeruleang/compiler/internal/syntax"
@@ -59,7 +60,7 @@ func compileSource(path, src string, options Options) (rust.Emission, error) {
 }
 
 // Los tipos se comparten en tablas de todo el proceso (internal/ir), así que
-// se compila de uno en uno. Rust, que es lo lento, corre fuera de este candado.
+// se compila de uno en uno. Solo el cargo build o check final queda fuera del candado.
 var compiling sync.Mutex
 
 func compileConfigured(path, src string, options Options, cfg *projectConfig) (rust.Emission, error) {
@@ -124,24 +125,26 @@ func Format(path, src string, errs []syntax.Error) string {
 // FormatSources imprime cada error con su archivo, línea de origen y marca.
 func FormatSources(sources map[string]string, errs []syntax.Error) string {
 	var b strings.Builder
+	seen := make(map[syntax.Error]bool)
 	for _, e := range errs {
-		lines := strings.Split(sources[e.File], "\n")
-		severity := string(e.Severity)
-		if severity == "" {
-			severity = "error"
+		if e.Severity == "" {
+			e.Severity = "error"
 		}
-		fmt.Fprintf(&b, "%s:%d:%d: %s: %s\n", e.File, e.Pos.Line, e.Pos.Col, severity, e.Msg)
-		if e.Pos.Line >= 1 && e.Pos.Line <= len(lines) {
-			l := strings.ReplaceAll(lines[e.Pos.Line-1], "\t", " ")
-			fmt.Fprintf(&b, "    %s\n", l)
-			col := e.Pos.Col - 1
-			if col < 0 {
-				col = 0
-			}
-			if col > len(l) {
-				col = len(l)
-			}
-			fmt.Fprintf(&b, "    %s^\n", strings.Repeat(" ", col))
+		if seen[e] {
+			continue
+		}
+		seen[e] = true
+		lines := strings.Split(sources[e.File], "\n")
+		col := e.Pos.Col
+		located := e.Pos.Line >= 1 && e.Pos.Line <= len(lines)
+		var line string
+		if located {
+			line = strings.ReplaceAll(lines[e.Pos.Line-1], "\t", " ")
+			col = 1 + utf8.RuneCountInString(line[:min(max(0, col-1), len(line))])
+		}
+		fmt.Fprintf(&b, "%s:%d:%d: %s: %s\n", e.File, e.Pos.Line, col, e.Severity, e.Msg)
+		if located {
+			fmt.Fprintf(&b, "    %s\n    %s^\n", line, strings.Repeat(" ", col-1))
 		}
 	}
 	return b.String()
@@ -179,14 +182,13 @@ func BuildProgram(path string, release bool, options Options) (string, *Runner, 
 	return cargoProject(path, release, false, options)
 }
 
-// CheckWithOptions lets rustc check obligations that depend on trait implementations.
-// Source-only programs finish as soon as the zerulean checker has accepted them.
+// CheckWithOptions omite Cargo tras emitir Rust si el proyecto no declara crates.
 func CheckWithOptions(path string, options Options) error {
 	_, _, err := cargoProject(path, false, true, options)
 	return err
 }
 
-// La selección es perezosa: un programa sin imports de Rust se revisa sin Cargo.
+// La selección es perezosa: se pide el entorno al leer crates o al invocar Cargo.
 // El candado dura hasta acabar con la documentación y el binario.
 func buildRunner(entry string) (find func() (*Runner, error), release func()) {
 	var unlock func()

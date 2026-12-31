@@ -66,11 +66,11 @@ mod nested_api {
         pub fn __zr_values_1() -> &'static [Self; 2] {
             &[Self::Ready, Self::Done]
         }
-        pub fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, crate::ZrError> {
             match value {
-                "Ready" => (Some(Self::Ready), None),
-                "Done" => (Some(Self::Done), None),
-                _ => (None, Some(crate::ZrError::from(String::from("invalid key for Status")))),
+                "Ready" => ::std::result::Result::Ok(Self::Ready),
+                "Done" => ::std::result::Result::Ok(Self::Done),
+                _ => ::std::result::Result::Err(crate::ZrError::from(String::from("invalid key for Status"))),
             }
         }
     }

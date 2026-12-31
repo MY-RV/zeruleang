@@ -13,11 +13,11 @@ texto(x: Fuente<text>) {}
 marca(x: Marca<text>) {}
 exigir<T: Fuente<text>>(x: T) {}
 otra(x: Fuente<i32>) {
-  texto(x) // ERROR: Fuente<i32> does not satisfy Fuente<text>: use the same contract or pass the concrete type
+  texto(x) // ERROR: Fuente<i32> does not satisfy Fuente<text>: use the same contract or pass the concrete type // ERROR: expected Fuente<text>, got Fuente<i32>
 }
 main() {
   c := Caja<i32> { valor: 2 }
-  texto(c) // ERROR: Caja<i32> does not satisfy Fuente<text>: incompatible signature for siguiente()
+  texto(c) // ERROR: Caja<i32> does not satisfy Fuente<text>: incompatible signature for siguiente() // ERROR: expected Fuente<text>, got Caja<i32>
   exigir(c) // ERROR: Caja<i32> does not satisfy Fuente<text>: incompatible signature for siguiente()
-  marca(Entero {}) // ERROR: Entero does not satisfy Marca<text>: declare it on struct Entero: Marca<text>
+  marca(Entero {}) // ERROR: Entero does not satisfy Marca<text>: declare it on struct Entero: Marca<text> // ERROR: expected Marca<text>, got Entero
 }

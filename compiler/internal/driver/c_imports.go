@@ -203,7 +203,7 @@ func cachedCHeader(entry string) cHeaderReader {
 		data, err := os.ReadFile(cSnapshot(entry, cfg))
 		var out clangOutput
 		if err != nil || json.Unmarshal(data, &out) != nil {
-			return nil, fmt.Errorf("header %s is missing for the editor: run zer check from the project", cfg.Header)
+			return nil, fmt.Errorf("header %s is missing for the editor; run zer check <entry.zr> from the project", cfg.Header)
 		}
 		return cadapter.Parse(out.AST, []byte(out.Macros))
 	}
@@ -221,10 +221,10 @@ func localCCompiler() (string, error) {
 func clangHeader(entry string) cHeaderReader {
 	return func(cfg cLibrary) (*cadapter.Library, error) {
 		runner := &Runner{Kind: "local"}
-		if os.Getenv("ZERULEAN_RUNNER") != "local" {
-			var err error
-			runner, err = FindRunner()
-			if err != nil {
+		if kind := os.Getenv("ZERULEAN_RUNNER"); kind != "local" {
+			if found, err := FindRunner(); err == nil {
+				runner = found
+			} else if kind != "" {
 				return nil, err
 			}
 		}

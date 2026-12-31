@@ -5,6 +5,6 @@ main() {
   broken, err := checked: i32 { stdo.line("sin retorno") } // ERROR: missing return: checked can finish without a value
   defer#missing { stdo.line("no") } // ERROR: no enclosing scope with label #missing
   match#value true { true => { continue#value }; false => stdo.line("x") } // ERROR: no enclosing for loop with label #value
-  x: i32 = match#pick true { true => { break#pick }; false => 1 } // ERROR: missing return: match has a branch, rescue, or case without a value
+  x: i32 = match#pick true { true => { break#pick }; false => 1 } // ERROR: missing return: match has a branch, rescue, or case without a value // ERROR: missing return: match with a result does not allow break; return a value
   raise 4 // ERROR: raise needs text or Error
 }

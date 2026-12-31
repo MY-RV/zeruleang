@@ -12,7 +12,7 @@ main() {
     stdo.line("{p@}")
     p@ += 2
   }
-  unsafe({ level: "unstructured" }) { stdo.line(p@) } // WARNING: unnecessary unsafe block; it uses no operations of level "unstructured"
+  unsafe({ level: "unstructured" }) { stdo.line(p@) } // WARNING: unnecessary unsafe level "unstructured"; use unsafe { … }
   pp := @p
   unsafe {
     r := identidad<@i32>(clone pp@)

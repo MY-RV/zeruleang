@@ -108,11 +108,11 @@ impl Color {
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::Rojo, Self::Azul]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Rojo" => (Some(Self::Rojo), None),
-            "Azul" => (Some(Self::Azul), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Color")))),
+            "Rojo" => ::std::result::Result::Ok(Self::Rojo),
+            "Azul" => ::std::result::Result::Ok(Self::Azul),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Color"))),
         }
     }
 }

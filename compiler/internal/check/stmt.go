@@ -192,6 +192,7 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 			c.bindActive(m, v, nil, &syntax.MultiStmt{Pos: s.Pos, Define: true})
 			return &ir.Let{Var: v, Value: val}
 		}
+		receipts := c.st.timedReceipts(val)
 		partners := c.pairPartners(val)
 		if _, ok := t.(*ir.Function); ok {
 			if _, ok := val.(*ir.Arrow); !ok {
@@ -225,6 +226,8 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 		c.bindOwner(v, val, s.Pos, true)
 		c.bindClosure(v, val, s.Pos)
 		c.st.bindTaskReceipts(&ir.VarRef{Var: v}, val)
+		c.st.bindTimedWait(receipts, []*ir.Var{v})
+		c.st.bindTimedTest(v, val)
 		return &ir.Let{Var: v, Value: val}
 
 	case *syntax.MultiStmt:
@@ -233,60 +236,7 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 		return c.assign(s)
 
 	case *syntax.ExprStmt:
-		if e, ok := unparen(s.X).(*syntax.UnsafeExpr); ok {
-			return &ir.ExprStmt{X: c.unsafeBlock(e, ir.Void, false)}
-		}
-		if lock, ok := unparen(s.X).(*syntax.LockExpr); ok {
-			x := c.lockExpr(lock, ir.Void, false)
-			c.warnIgnoredResult(x, lock.Pos)
-			return &ir.ExprStmt{X: x}
-		}
-		if task, ok := s.X.(*syntax.TaskExpr); ok {
-			return &ir.ExprStmt{X: c.task(task, ir.Invalid)}
-		}
-		if _, ok := s.X.(*syntax.RaiseExpr); ok {
-			c.activeFailure()
-			return &ir.ExprStmt{X: c.expr(s.X, ir.Invalid)}
-		}
-		if e, ok := unparen(s.X).(*syntax.CheckedExpr); ok {
-			before := len(c.errs)
-			var x ir.Expr
-			if e.Call == nil {
-				x = c.checkedStatement(e)
-			} else {
-				x = c.checkedValue(e, ir.Invalid, false)
-			}
-			if !slices.ContainsFunc(c.errs[before:], func(d syntax.Error) bool { return d.Severity != syntax.Warning }) {
-				c.warnIgnoredResult(x, e.Pos)
-			}
-			return &ir.ExprStmt{X: x}
-		}
-		if sw, ok := unparen(s.X).(*syntax.SwitchExpr); ok {
-			return c.switchExpr(sw, ir.Void, false).(*ir.Switch)
-		}
-		if call, ok := s.X.(*syntax.Call); ok {
-			if p := c.printStmt(call); p != nil {
-				return p
-			}
-			x := c.expr(call, ir.Invalid)
-			c.recordCleanup(x.Type(), s.Pos)
-			if m, ok := x.(*ir.ManualLock); ok {
-				c.bindActive(m, &ir.Var{Name: "_", Type: m.Type()}, nil, &syntax.MultiStmt{Pos: s.Pos, Define: true})
-			}
-			c.warnIgnoredResult(x, call.Pos)
-			return &ir.ExprStmt{X: x}
-		}
-		want := ir.Invalid
-		if _, nilLit := unparen(s.X).(*syntax.NilLit); s.Discard && nilLit {
-			want = ir.OptionalOf(ir.Never)
-		}
-		x := c.expr(s.X, want)
-		if _, cast := unparen(s.X).(*syntax.AsExpr); s.Discard || cast && x.Type().Kind() == ir.KResult {
-			c.warnIgnoredResult(x, s.Pos)
-			return &ir.ExprStmt{X: x, Discard: s.Discard}
-		}
-		c.errf(s.Pos, "this expression has no effect; store it (x := …) or remove it")
-		return nil
+		return c.exprStmt(s, false)
 
 	case *syntax.DeferStmt:
 		return c.deferStmt(s)
@@ -511,6 +461,67 @@ func (c *checker) checkedStmt(s syntax.Stmt) ir.Stmt {
 	panic(fmt.Sprintf("unknown statement %T", s))
 }
 
+const noEffectMessage = "this expression has no effect; store it (x := …) or remove it"
+
+func (c *checker) exprStmt(s *syntax.ExprStmt, arrow bool) ir.Stmt {
+	if e, ok := unparen(s.X).(*syntax.UnsafeExpr); ok {
+		return &ir.ExprStmt{X: c.unsafeBlock(e, ir.Void, false)}
+	}
+	if lock, ok := unparen(s.X).(*syntax.LockExpr); ok {
+		x := c.lockExpr(lock, ir.Void, false)
+		c.warnIgnoredResult(x, arrow, lock.Pos)
+		return &ir.ExprStmt{X: x}
+	}
+	if task, ok := s.X.(*syntax.TaskExpr); ok {
+		return &ir.ExprStmt{X: c.task(task, ir.Invalid)}
+	}
+	if _, ok := s.X.(*syntax.RaiseExpr); ok {
+		c.activeFailure()
+		return &ir.ExprStmt{X: c.expr(s.X, ir.Invalid)}
+	}
+	if e, ok := unparen(s.X).(*syntax.CheckedExpr); ok {
+		before := len(c.errs)
+		var x ir.Expr
+		if e.Call == nil && returnedCall(e.Body) == nil {
+			x = c.checkedStatement(e)
+		} else {
+			x = c.checkedValue(e, ir.Invalid, false)
+		}
+		if !slices.ContainsFunc(c.errs[before:], func(d syntax.Error) bool { return d.Severity != syntax.Warning }) {
+			c.warnIgnoredResult(x, arrow, e.Pos)
+		}
+		return &ir.ExprStmt{X: x}
+	}
+	if sw, ok := unparen(s.X).(*syntax.SwitchExpr); ok {
+		return c.switchExpr(sw, ir.Void, false).(*ir.Switch)
+	}
+	if call, ok := unparen(s.X).(*syntax.Call); ok {
+		if p := c.printStmt(call); p != nil {
+			return p
+		}
+		x := c.expr(call, ir.Invalid)
+		c.recordCleanup(x.Type(), s.Pos)
+		if m, ok := x.(*ir.ManualLock); ok {
+			c.bindActive(m, &ir.Var{Name: "_", Type: m.Type()}, nil, &syntax.MultiStmt{Pos: s.Pos, Define: true})
+		}
+		c.warnIgnoredResult(x, arrow, s.X.ExprPos())
+		return &ir.ExprStmt{X: x}
+	}
+	want := ir.Invalid
+	if _, nilLit := unparen(s.X).(*syntax.NilLit); s.Discard && nilLit {
+		want = ir.OptionalOf(ir.Never)
+	}
+	x := c.expr(s.X, want)
+	if _, cast := unparen(s.X).(*syntax.AsExpr); s.Discard || cast && x.Type().Kind() == ir.KResult {
+		c.warnIgnoredResult(x, arrow, s.Pos)
+		return &ir.ExprStmt{X: x, Discard: s.Discard}
+	}
+	if !arrow {
+		c.errf(s.Pos, noEffectMessage)
+	}
+	return nil
+}
+
 func (c *checker) findLoop(label string) *loopCtx {
 	for i := len(c.loops) - 1; i >= 0; i-- {
 		if label == "" || c.loops[i].label == label {
@@ -541,7 +552,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 				return nil
 			}
 			if base.Type() == ir.TextRunes {
-				c.errf(target.Pos, "rune view is read-only; use toRune() to modify a copy")
+				c.errf(target.Pos, "rune view is read-only; use toRunes() to modify a copy")
 				return nil
 			}
 			c.mutablePlace(base, target.Pos, "[]")
@@ -647,6 +658,7 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 	c.assignable(val, c.compoundWant(vi.v.Type, op), s.Value.ExprPos())
 	t := vi.v.Type
 	val = c.compoundValue(t, op, val, s.Value.ExprPos())
+	receipts := c.st.timedReceipts(val)
 	if op != "=" && t != ir.Invalid {
 		if c.method(t, operatorProtocol[op[:len(op)-1]], false) == nil && !builtinOperator(t, op) {
 			c.errf(s.Pos, "%s does not apply to %s%s", op, t, handleHint(t))
@@ -713,6 +725,10 @@ func (c *checker) assign(s *syntax.AssignStmt) ir.Stmt {
 		c.bindContainer(vi.v, val)
 		delete(c.st.holes, vi.v)
 		c.st.bindTaskReceipts(&ir.VarRef{Var: vi.v}, val)
+		c.st.bindTimedWait(receipts, []*ir.Var{vi.v})
+		c.st.bindTimedTest(vi.v, val)
+	} else if t == ir.Bool {
+		c.invalidate(vi.v)
 	}
 	vi.v.Reassigned = true
 	return &ir.Assign{Var: vi.v, Op: op, Value: val, Protocol: c.compoundProtocol(t, op, val, s.Pos)}
@@ -968,7 +984,9 @@ func (c *checker) forLoop(s *syntax.ForStmt, result *blockReturn) ir.Stmt {
 	c.pop()
 
 	// Vuelta siguiente: lo movido adentro de algo declarado afuera ya no está.
-	back := merge(append(lc.conts, c.st)...)
+	paths := append(lc.conts, c.st)
+	c.checkTimedIterations(lc, entry, paths, s.Pos)
+	back := merge(paths...)
 	if !back.dead {
 		for key, use := range back.scheduled {
 			if use.takesValue() && !entry.scheduled[key].takesValue() {
@@ -1197,7 +1215,7 @@ func (c *checker) takeTupleParts(value ir.Expr, names []syntax.Token, pos syntax
 	view, _ := c.viewOf(value)
 	if view != nil || indexed(value) || v != nil && (v.Param && v.Mode != "*" || v.Borrowed) {
 		for i, typ := range value.Type().(*ir.Tuple).Elems {
-			if names[i].Text != "_" && !ir.IsCopy(typ) {
+			if names[i].Text != "_" && !ir.CopiesAutomatically(typ) {
 				if view != nil && !indexed(value) {
 					c.errf(pos, "cannot destructure %s from a borrow; use clone to copy it", value.Type())
 					return value
@@ -1213,13 +1231,13 @@ func (c *checker) takeTupleParts(value ir.Expr, names []syntax.Token, pos syntax
 	elems := value.Type().(*ir.Tuple).Elems
 	allMoved := true
 	for i, typ := range elems {
-		allMoved = allMoved && names[i].Text != "_" && !ir.IsCopy(typ)
+		allMoved = allMoved && names[i].Text != "_" && !ir.CopiesAutomatically(typ)
 	}
 	if allMoved {
 		return c.consume(value, transferPurpose{kind: moveDestructure}, pos)
 	}
 	for i, typ := range elems {
-		if names[i].Text == "_" || ir.IsCopy(typ) {
+		if names[i].Text == "_" || ir.CopiesAutomatically(typ) {
 			continue
 		}
 		field := &ir.Field{Name: strconv.Itoa(i), Type: typ}

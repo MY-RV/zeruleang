@@ -1,5 +1,7 @@
 main() {
-  stdo.line(2.sin()) // ERROR: i32 has no method sin; import it with import { sin } from "zr:math" and write sin(x)
+  stdo.line(2.sin()) // ERROR: i32 has no method sin; import it with import { sin } from "zr:math" and write f, err := 2 as f64; if err != nil { raise err }; sin(f)
+  x := 2
+  _ := x.sin() // ERROR: write f, err := x as f64; if err != nil { raise err }; sin(f)
   stdo.line(9.sqrt()) // ERROR: i32 has no method sqrt; import it with import { sqrt } from "zr:math" and write sqrt(x)
   stdo.line(2.0.round()) // ERROR: f64 has no method round; import it with import { round } from "zr:math" and write round(x)
   stdo.line(2.0.trunc()) // ERROR: f64 has no method trunc; import it with import { trunc } from "zr:math" and write trunc(x)

@@ -1,0 +1,9 @@
+enum I { A = 1i32, B = 2i64 }
+enum J { B = 2i64, A = 1i32 }
+enum F { A = 1f32, B = 2f64 }
+enum Mixed { A = 1i8, B = 2u8, C = 3i16 }
+enum Dec { A = 1f32, B = 2i32, C = 3.5 }
+enum Rev { C = 3.5, B = 2i32, A = 1f32 }
+main() {
+  stdo.line("{I.A()} {J.A()} {F.B()} {Mixed.C()} {Dec.C()} {Rev.C()}")
+}

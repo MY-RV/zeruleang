@@ -10,7 +10,7 @@ main() {
   v := vref a
   stdo.line(v.n) // ERROR: to read, use lock r.read { … r.read.v … }
   n := ref 1
-  n += 1 // ERROR: to write, use lock r.write { r.write.v = … }, and to read, use lock r.read { … r.read.v … }
+  n += 1 // ERROR: to write, use lock r.write { r.write.v = … }, and to read, use lock r.read { … r.read.v … } // ERROR: expected Ref<i32>, got i32
   otro := n + 1 // ERROR: to write, use lock r.write { r.write.v = … }, and to read, use lock r.read { … r.read.v … }
   lock a {} // ERROR: lock needs a gate, not a handle of type Ref<Contador>
   lock (a.read, a.write) {} // ERROR: duplicate lock target

@@ -1,7 +1,5 @@
 package syntax
 
-import "strings"
-
 // Bloques, sentencias y constructos de control.
 
 func (ps *parser) block() *Block {
@@ -389,14 +387,21 @@ func (ps *parser) flowBody() *Block {
 	case LBRACE, ARROW, IF, FOR, MATCH, ASYNC, FIBER, THREAD, CHECKED, UNSAFE, LOCK, DEFER:
 		return ps.branchBlock()
 	}
-	start := ps.p
 	pos := ps.tok().Pos
 	ps.postfix(ps.primary())
-	var call strings.Builder
-	for _, token := range ps.toks[start:ps.p] {
-		call.WriteString(token.Text)
+	last := ps.toks[ps.p-1]
+	end := last.Pos
+	end.Col += max(1, len(last.Text)+len(last.Suffix))
+	call := expressionSpan{pos, end}.text(ps.source)
+	if last.Kind == STRING || last.Kind == RUNE {
+		raw := expressionSpan{pos, ps.tok().Pos}.text(ps.source)
+		if len(raw) > 0 {
+			if close := quotedEnd(raw, 0); close >= 0 {
+				call = raw[:close+1]
+			}
+		}
 	}
-	ps.fail(pos, "use { %s } or => %s", call.String(), call.String())
+	ps.fail(pos, "expected a block; use { %s } or => %s", call, call)
 	return nil
 }
 

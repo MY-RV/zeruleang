@@ -17,7 +17,19 @@ func (c *checker) cond(e syntax.Expr) ir.Expr {
 		if truth {
 			when = "always"
 		}
-		c.warnf(e.ExprPos(), "condition is %s true; remove it or check the test", when)
+		advice := "remove it or check the test"
+		ir.Walk(x, func(node any) bool {
+			if a, ok := node.(*ir.AlwaysTrue); ok {
+				switch a.X.(type) {
+				case *ir.VarRef, *ir.Const, *ir.Str, *ir.ConstantRef:
+				default:
+					advice = "keep the evaluation for its effects or check the test"
+				}
+				return false
+			}
+			return true
+		})
+		c.warnf(e.ExprPos(), "condition is %s true; %s", when, advice)
 	}
 	return x
 }
@@ -807,7 +819,7 @@ func (c *checker) binary(e *syntax.Binary, want ir.Type) ir.Expr {
 		c.errf(e.Pos, "%s does not apply to %s%s", op, t, handleHint(t))
 		return bad
 	}
-	if op == "/" {
+	if op == "/" || op == "%" {
 		c.checkDivisor(y, e.Y.ExprPos())
 	}
 	return &ir.Binary{Op: op, X: x, Y: y, T: t}
@@ -1107,11 +1119,7 @@ func (c *checker) index(e *syntax.Index) ir.Expr {
 }
 
 func (c *checker) floatFits(p syntax.Pos, text string, t ir.Type) bool {
-	bits := 64
-	if t == ir.F32 {
-		bits = 32
-	}
-	if _, err := strconv.ParseFloat(strings.ReplaceAll(text, "_", ""), bits); err != nil {
+	if _, err := strconv.ParseFloat(strings.ReplaceAll(text, "_", ""), floatBits(t)); err != nil {
 		c.errf(p, "%s does not fit in %s", text, t)
 		return false
 	}

@@ -177,3 +177,25 @@ func (e *emitter) unionValue(x *ir.UnionValue) string {
 	}
 	return code
 }
+
+func (e *emitter) copyCase(code string, t ir.Type) string {
+	if en, ok := t.(*ir.Enum); ok {
+		return e.enumCaseCopy(code, en)
+	}
+	u := t.(*ir.Union)
+	var arms []string
+	for i, m := range u.Members {
+		name := e.declarationName(u) + "::" + unionCase(i)
+		if m.Literal != nil {
+			arms = append(arms, name+" => "+name)
+			continue
+		}
+		item := e.fresh()
+		value := "*" + item
+		if en, ok := m.Type.(*ir.Enum); ok && !ir.IsCopy(en) {
+			value = e.enumCaseCopy(value, en)
+		}
+		arms = append(arms, name+"("+item+") => "+name+"("+value+")")
+	}
+	return "(match &(" + code + ") { " + strings.Join(arms, ", ") + " })"
+}

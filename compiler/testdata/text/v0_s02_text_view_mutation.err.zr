@@ -30,8 +30,8 @@ main() {
   c.push("x") // ERROR: c has an active iterator borrow
   for r in runes { stdo.write(r) }
   shared := Ref:new("abc")
-  sharedView := shared.read.v.trim() // ERROR: field v of RefLock requires lock because the gate implements MustLock
-  sharedRunes := shared.read.v.runes() // ERROR: field v of RefLock requires lock because the gate implements MustLock
+  sharedView := shared.read.v.trim() // ERROR: field v of RefLock requires lock because the gate implements MustLock // ERROR: ? has no method trim
+  sharedRunes := shared.read.v.runes() // ERROR: field v of RefLock requires lock because the gate implements MustLock // ERROR: ? has no method runes
   texts := ["abc"]
   texts[0..1][0].push("x") // ERROR: this is a view
   source := "abc"

@@ -1,0 +1,10 @@
+g(x: i32): i32 => x + 1
+test(): i32 {
+  checked { return g(1) } // WARNING: checked has no local arithmetic // WARNING: unused Result
+  return 3
+}
+main() {
+  checked g(1) // WARNING: checked has no local arithmetic // WARNING: unused Result
+  checked { return g(1) } // WARNING: checked has no local arithmetic // WARNING: unused Result
+  stdo.line(test())
+}

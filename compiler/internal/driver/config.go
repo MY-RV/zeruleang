@@ -126,7 +126,7 @@ func readConfig(entry string) (*projectConfig, error) {
 	}
 	fail := func(msg string) (*projectConfig, error) { return nil, fmt.Errorf("%s: %s", c.path, msg) }
 	if c.Name != "" && !packageName.MatchString(c.Name) {
-		return fail("invalid name: use letters, numbers, - or _")
+		return fail("invalid name; start with an ASCII letter, then use ASCII letters, digits, - or _")
 	}
 	if c.Runtime.Use != "" && c.Runtime.Use != "std" && c.Runtime.Use != "tokio" {
 		return fail("unknown runtime.use: use tokio or std")

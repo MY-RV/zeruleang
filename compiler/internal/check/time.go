@@ -41,17 +41,42 @@ func timeReaders() map[string]builtinMethod {
 }
 
 // Nombres anteriores de las unidades, para sugerir el actual.
-var oldTimeNames = map[string]string{"asNs": "asNanos", "asUs": "asMicros", "asMs": "asMillis", "ns": "nanos or totalNanos", "us": "micros or totalMicros", "ms": "millis or totalMillis"}
+var oldTimeReaders = map[string]string{"ns": "Nanos", "us": "Micros", "ms": "Millis"}
+
+func oldTimeConstructor(owner ir.Type, name string) string {
+	if owner == ir.DateTime && name == "asMs" {
+		return "DateTime:fromMillis"
+	}
+	if owner == ir.Time {
+		switch name {
+		case "asNs":
+			return "Time:asNanos"
+		case "asUs":
+			return "Time:asMicros"
+		case "asMs":
+			return "Time:asMillis"
+		}
+	}
+	return ""
+}
 
 func inaccurateTime(name string) bool {
 	return name == "asMonths" || name == "asYears"
 }
 
-func timeHint(owner ir.Type, name string) string {
+func timeHint(owner ir.Type, name string, argc int) string {
 	if !ir.IsTime(owner) {
 		return ""
 	}
-	if hint := oldTimeNames[name]; hint != "" {
+	if unit := oldTimeReaders[name]; unit != "" {
+		return "; use " + strings.ToLower(unit) + " or total" + unit
+	}
+	if argc == 0 && strings.HasPrefix(name, "as") {
+		if unit := oldTimeReaders[strings.ToLower(name[2:])]; unit != "" {
+			return "; use ." + strings.ToLower(unit) + "() or .total" + unit + "()"
+		}
+	}
+	if hint := oldTimeConstructor(owner, name); hint != "" {
 		return "; use " + hint
 	}
 	if owner == ir.Time && slices.Contains([]string{"days", "months", "years", "yearDays"}, name) {
@@ -111,8 +136,10 @@ func (c *checker) timeConstructor(call *syntax.Call, sel *syntax.Selector, owner
 			}
 		}
 	}
-	if hint := oldTimeNames[sel.Name]; hint != "" {
-		c.errf(sel.Pos, "use %s:%s", owner, hint)
+	if hint := oldTimeConstructor(owner, sel.Name); hint != "" {
+		c.errf(sel.Pos, "%s has no associated function %s; use %s", owner, sel.Name, hint)
+	} else if unit := oldTimeReaders[sel.Name]; unit != "" {
+		c.errf(sel.Pos, "%s is not an associated function; use .%s() or .total%s() on a %s value", sel.Name, strings.ToLower(unit), unit, owner)
 	} else if owner == ir.Time && inaccurateTime(sel.Name) {
 		c.errf(sel.Pos, "a month or a year of Time is an average; bring it in with extend { Time:%s } from \"zr:time/inaccurate\"", sel.Name)
 	} else {

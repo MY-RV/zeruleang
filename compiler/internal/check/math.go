@@ -3,6 +3,7 @@ package check
 import (
 	"go/constant"
 	"go/token"
+	"strconv"
 	"strings"
 
 	"github.com/my-rv/zeruleang/compiler/internal/ir"
@@ -62,7 +63,30 @@ func (c *checker) mathOperation(t ir.Type, name string) *ir.Func {
 	return mathImplementation(t, name)
 }
 
-func (c *checker) legacyMathMethod(owner ir.Type, name string, pos syntax.Pos) bool {
+func (c *checker) adviceName(base string) string {
+	name := base
+	for i := 1; c.userName(name); i++ {
+		name = base + strconv.Itoa(i)
+	}
+	return name
+}
+
+func (c *checker) floatAdvice(name string, arg syntax.Expr, spec ir.MathOperation) string {
+	if len(spec.Params) > 0 {
+		return "pass two floats to " + name + " after checking each conversion with value, err := x as f64"
+	}
+	_, operand := c.file.ExpressionAt(arg.ExprPos())
+	if n, ok := arg.(*syntax.IntLit); ok {
+		operand = n.Text + n.Suffix
+	}
+	if operand == "" {
+		operand = "x"
+	}
+	f, err := c.adviceName("f"), c.adviceName("err")
+	return "write " + f + ", " + err + " := " + operand + " as f64; if " + err + " != nil { raise " + err + " }; " + name + "(" + f + ")"
+}
+
+func (c *checker) legacyMathMethod(owner ir.Type, name string, sel *syntax.Selector) bool {
 	spec, ok := ir.LookupMathOperation(name)
 	if !ok || !mathAccepts(owner, ir.MathOperation{}) {
 		return false
@@ -74,8 +98,11 @@ func (c *checker) legacyMathMethod(owner ir.Type, name string, pos syntax.Pos) b
 	case "atan2":
 		params[0] = "y"
 	}
-	c.errf(pos, "%s has no method %s; import it with import { %s } from \"zr:math\" and write %s(%s)",
-		owner, name, name, name, strings.Join(params, ", "))
+	advice := "write " + name + "(" + strings.Join(params, ", ") + ")"
+	if spec.FloatOnly && ir.IsInt(owner) {
+		advice = c.floatAdvice(name, sel.X, spec)
+	}
+	c.errf(sel.Pos, "%s has no method %s; import it with import { %s } from \"zr:math\" and %s", owner, name, name, advice)
 	return true
 }
 
@@ -154,7 +181,7 @@ func (c *checker) mathCall(call *syntax.Call, decl *ir.Func, explicit []*syntax.
 	op := c.mathOperation(base, name)
 	if op == nil {
 		if spec.FloatOnly && ir.IsInt(base) {
-			c.errf(call.Pos, "%s() needs a float, got %s; convert it with as f64", name, base)
+			c.errf(call.Pos, "%s() needs a float, got %s; %s", name, base, c.floatAdvice(name, args[0], spec))
 		} else {
 			c.errf(call.Pos, "%s() is not available for %s; use a compatible numeric type", name, base)
 		}

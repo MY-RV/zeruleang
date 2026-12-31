@@ -4,6 +4,6 @@ main() {
   stdo.line(P.Low.hidden()) // ERROR: method hidden is prv
   stdo.line(P.Low.fileOnly()) // ERROR: method fileOnly is loc
   P:privateNew() // ERROR: method privateNew is prv
-  match P.Low { Other.Low => 1; Other.High => 2 } // ERROR: expected Priority, got Priority
+  match P.Low { Other.Low => 1; Other.High => 2 } // ERROR: expected Priority, got Priority // ERROR: match does not cover Priority.Low, Priority.High; add branches or else // ERROR: expected Priority, got Priority
   wrong := P.Low == Other.Low // ERROR: cannot compare Priority and Priority
 }

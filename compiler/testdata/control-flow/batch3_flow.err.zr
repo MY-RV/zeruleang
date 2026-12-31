@@ -20,7 +20,7 @@ main() {
   v,e := checked { if stdi.line() != nil { return 1 } } // ERROR: missing return: checked can finish without a value
   q,qe := checked { return 10 / 0 } // ERROR: division by zero
   r,re := checked { return 10 / (2 - 2) } // ERROR: division by zero
-  s,se := checked { v := 10; v /= 0; return v } // ERROR: division by zero
+  s,se := checked { v := 10; v /= 0; return v } // ERROR: division by zero // ERROR: v already exists
   fixed!: i32 = 1
   fixed = 2 // ERROR: fixed is fixed (!) and cannot be reassigned
 }

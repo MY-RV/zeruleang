@@ -67,7 +67,7 @@ func (c *checker) arrayNew(call *syntax.Call, te *syntax.TypeExpr) ir.Expr {
 			c.assignable(out.Fill, a.Elem, f.Pos)
 			c.syncClone(a.Elem, f.Pos)
 			if !ir.IsCloneable(a.Elem) {
-				c.errf(f.Pos, "fill needs cloneable elements; use a type without functions or Yield")
+				c.errf(f.Pos, "fill needs cloneable elements, but %s cannot be cloned; initialize each element separately", a.Elem)
 			}
 			out.Fill = c.containerElement(out.Fill, transferPurpose{kind: moveFill}, f.Pos)
 		default:
@@ -259,7 +259,7 @@ func (c *checker) arrayNamespace(call *syntax.Call, sel *syntax.Selector, explic
 	}
 	c.syncClone(a.Elem, sel.Pos)
 	if !ir.IsCloneable(a.Elem) {
-		c.errf(sel.Pos, "Array:fill needs elements that can be cloned; use a type without functions or Yield")
+		c.errf(sel.Pos, "Array:fill needs elements that can be cloned, but %s cannot be cloned; assign each element separately", a.Elem)
 		return bad
 	}
 	if a.Len == nil && !c.arrayCapability(x, call.Args[0].ExprPos()) || !c.mutablePlace(x, call.Args[0].ExprPos(), "[]") {
@@ -407,10 +407,14 @@ func (c *checker) iterableCallResolved(call *syntax.Call, sel *syntax.Selector, 
 	var order *ir.Func
 	var compare ir.Expr
 	if sort {
-		if sel.Name == "toSorted" {
+		if sel.Name == "toSorted" || x.Type().Kind() != ir.KArray {
 			c.syncClone(elem, sel.Pos)
 			if !ir.IsCloneable(elem) {
-				c.errf(sel.Pos, "toSorted needs elements that can be cloned; use sort to order the same array")
+				if x.Type().Kind() == ir.KArray {
+					c.errf(sel.Pos, "toSorted cannot clone %s; use sort on a mutable array with a suitable comparison", elem)
+				} else {
+					c.errf(sel.Pos, "sort needs a mutable array and toSorted cannot clone %s; collect cloneable values in an array first", elem)
+				}
 				return bad
 			}
 		}

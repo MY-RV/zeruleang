@@ -381,16 +381,16 @@ mod zr_time {
         pub fn __zr_values_5() -> &'static [Self; 7] {
             &[Self::Monday, Self::Tuesday, Self::Wednesday, Self::Thursday, Self::Friday, Self::Saturday, Self::Sunday]
         }
-        pub fn __zr_from_key_6(value: &str) -> (Option<Self>, Option<crate::ZrError>) {
+        pub fn __zr_from_key_6(value: &str) -> ::std::result::Result<Self, crate::ZrError> {
             match value {
-                "Monday" => (Some(Self::Monday), None),
-                "Tuesday" => (Some(Self::Tuesday), None),
-                "Wednesday" => (Some(Self::Wednesday), None),
-                "Thursday" => (Some(Self::Thursday), None),
-                "Friday" => (Some(Self::Friday), None),
-                "Saturday" => (Some(Self::Saturday), None),
-                "Sunday" => (Some(Self::Sunday), None),
-                _ => (None, Some(crate::ZrError::from(String::from("invalid key for Weekday")))),
+                "Monday" => ::std::result::Result::Ok(Self::Monday),
+                "Tuesday" => ::std::result::Result::Ok(Self::Tuesday),
+                "Wednesday" => ::std::result::Result::Ok(Self::Wednesday),
+                "Thursday" => ::std::result::Result::Ok(Self::Thursday),
+                "Friday" => ::std::result::Result::Ok(Self::Friday),
+                "Saturday" => ::std::result::Result::Ok(Self::Saturday),
+                "Sunday" => ::std::result::Result::Ok(Self::Sunday),
+                _ => ::std::result::Result::Err(crate::ZrError::from(String::from("invalid key for Weekday"))),
             }
         }
     }
@@ -409,8 +409,8 @@ mod zr_time {
     }
 
     impl DateWalker {
-        pub fn new(fecha: crate::zr_rt::DateTime) -> DateWalker {
-            return DateWalker { inicio: (*(&fecha)).clone(), meses: 0i64 };
+        pub fn new(date: crate::zr_rt::DateTime) -> DateWalker {
+            return DateWalker { inicio: (*(&date)).clone(), meses: 0i64 };
         }
 
         pub fn addMonths(&mut self, n: i64) {

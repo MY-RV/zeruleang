@@ -5,12 +5,28 @@ import (
 	"github.com/my-rv/zeruleang/compiler/internal/syntax"
 )
 
-func (c *checker) warnIgnoredResult(x ir.Expr, p syntax.Pos) {
+func (c *checker) warnIgnoredResult(x ir.Expr, arrow bool, p syntax.Pos) {
 	// Como sentencias, lock y checked pueden perder el envoltorio Result
 	// en la IR aunque se haya descartado el resultado en el fuente.
 	_, lock := x.(*ir.Lock)
 	block, plain := x.(*ir.BlockExpr)
 	if lock || plain && block.CheckedScope || x.Type().Kind() == ir.KResult {
+		if arrow {
+			_, code := c.file.ExpressionAt(p)
+			if code == "" {
+				code = "…"
+			}
+			c.warnf(p, "unused Result; write => { _ := %s }", code)
+			return
+		}
+		if c.blockReturn != nil && c.blockReturn.directDefer {
+			if _, wait := x.(*ir.TaskJoin); wait {
+				c.warnf(p, "unused Result; discard it inside a block, as in defer { _ := t.wait() }")
+			} else {
+				c.warnf(p, "unused Result; discard it inside a block, as in defer { _ := f() }")
+			}
+			return
+		}
 		c.warnf(p, "unused Result; use _ := to discard it")
 	}
 }
@@ -62,15 +78,14 @@ func (c *checker) resultDestructure(s *syntax.MultiStmt, value ir.Expr, t *ir.Re
 		types = []ir.Type{resultPresence(t.Elem)}
 	}
 	types = append(types, ir.OptionalOf(c.errorType))
+	receipts := c.st.timedReceipts(value)
 	open := &ir.ResultOpen{X: c.consume(value, transferPurpose{kind: moveDestructure}, s.Pos), Paths: paths, T: ir.TupleOf(types...)}
 	binding := *s
 	binding.Names = names
 	stmt := c.multiValue(&binding, open)
 	if out, ok := stmt.(*ir.Destructure); ok {
 		err := out.Vars[len(out.Vars)-1]
-		if join, ok := value.(*ir.TaskJoin); ok {
-			c.st.bindTimedWait(join, out.Vars)
-		}
+		c.st.bindTimedWait(receipts, out.Vars)
 		if m, ok := value.(*ir.ManualLock); ok {
 			c.bindActive(m, out.Vars[0], err, s)
 		}

@@ -4,6 +4,6 @@ f(): i32 {
 }
 main() {
  if#outer true { // WARNING: condition is always true
-  f := () => { return#outer 1 } // ERROR: no enclosing scope with label #outer
+  f := () => { return#outer 1 } // ERROR: no enclosing scope with label #outer // ERROR: f already exists as a function (line 1)
  }
 }

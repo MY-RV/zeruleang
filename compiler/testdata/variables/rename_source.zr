@@ -1,0 +1,10 @@
+main() {
+  before := [7]
+  after := before // WARNING: after just renames before
+  stdo.line(after[0])
+  before = [9]
+  x := [1]
+  y := x
+  x = [2]
+  stdo.line("{x[0]} {y[0]}")
+}

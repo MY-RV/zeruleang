@@ -15,7 +15,7 @@ main() {
 
   _ := lock(r.write:{otro: c}) {} // ERROR: destructure a lock gate with :{v} or :{v: name}
   _ := lock(r.write:{v, v}) {} // ERROR: destructure a lock gate with :{v} or :{v: name}
-  lock(t == 0 ? (r.write:{v}) : r.read) {} // ERROR: :{…} destructuring goes directly on the lock target
+  lock(t == 0 ? (r.write:{v}) : r.read) {} // ERROR: :{…} destructuring goes directly on the lock target // ERROR: cannot move the borrowed value from the gate read; use clone
   _ := lock(
     r.write:{v: c}
   ) as {token, token} {} // ERROR: duplicate field token

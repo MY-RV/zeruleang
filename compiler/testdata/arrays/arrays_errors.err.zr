@@ -21,7 +21,7 @@ main() {
   for v in 3 { } // ERROR: for … in needs an array, Iterator<T>, or [iterator], got i32
   xs += [3] // ERROR: += does not apply to i32[]
   bad := 1[0] // ERROR: only arrays can be indexed, got i32
-  xs.len // ERROR: use .len()
+  xs.len // ERROR: use .len() // ERROR: this expression has no effect; store it (x := …) or remove it
 }
 
 negativeIndex() {

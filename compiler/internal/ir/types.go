@@ -160,25 +160,32 @@ func IsPrintable(t Type) bool {
 }
 
 // IsCopy indica valores que se pueden usar sin moverlos.
-func IsCopy(t Type) bool {
-	return isCopy(t, false)
+func IsCopy(t Type) bool { return isCopy(t, false) }
+
+// Un caso se puede repetir aunque su enum no admita Copy en Rust.
+func CopiesAutomatically(t Type) bool { return isCopy(t, true) }
+
+func NeedsCaseCopy(t Type) bool {
+	return (t.Kind() == KEnum || t.Kind() == KUnion) && !IsCopy(t) && CopiesAutomatically(t)
 }
 
-func isCopy(t Type, contained bool) bool {
+func isCopy(t Type, cases bool) bool {
 	if u, ok := t.(*Union); ok {
 		for _, m := range u.Members {
-			if m.Literal == nil && !isCopy(m.Type, true) {
+			if m.Literal != nil || IsNumeric(m.Type) || m.Type == Bool || m.Type == Rune {
+				continue
+			}
+			if m.Type.Kind() != KEnum || !isCopy(m.Type, cases) {
 				return false
 			}
 		}
 		return true
 	}
 	if s, ok := t.(*Struct); ok {
-		// Rust's Copy layout is also used by the existing aggregate copy rules.
-		return s.Small && (contained || s.EnumData)
+		return s.Small && s.EnumData
 	}
 	if en, ok := t.(*Enum); ok {
-		return !en.Disposable && en.CloneMethod == nil
+		return cases || !en.Disposable && en.CloneMethod == nil
 	}
 	return IsLockToken(t) || t.Kind() == KTextUnit || t == Bool || t == Rune || IsNumeric(t)
 }

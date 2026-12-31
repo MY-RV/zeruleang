@@ -322,19 +322,19 @@ impl Snippet {
     fn __zr_values_1() -> &'static [Self; 1] {
         &[Self::Sample]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Sample" => (Some(Self::Sample), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Snippet")))),
+            "Sample" => ::std::result::Result::Ok(Self::Sample),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Snippet"))),
         }
     }
-    fn __zr_from_value_3(value: &__zr_Snippet_data) -> (Option<Self>, Option<ZrError>) {
-        if (value.body).as_utf().text() == ((Self::__zr_data_0_table()[0]).0).text() { return (Some(Self::Sample), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Snippet"))))
+    fn __zr_from_value_3(value: &__zr_Snippet_data) -> ::std::result::Result<Self, ZrError> {
+        if (value.body).as_utf().text() == ((Self::__zr_data_0_table()[0]).0).text() { return ::std::result::Result::Ok(Self::Sample); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Snippet")))
     }
-    fn __zr_from_value_3_static(value: &(crate::__zr_text::UtfView<'static>,)) -> (Option<Self>, Option<ZrError>) {
-        if (((*value)).0).text() == ((Self::__zr_data_0_table()[0]).0).text() { return (Some(Self::Sample), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Snippet"))))
+    fn __zr_from_value_3_static(value: &(crate::__zr_text::UtfView<'static>,)) -> ::std::result::Result<Self, ZrError> {
+        if (((*value)).0).text() == ((Self::__zr_data_0_table()[0]).0).text() { return ::std::result::Result::Ok(Self::Sample); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Snippet")))
     }
 }
 impl ::std::fmt::Display for Snippet {

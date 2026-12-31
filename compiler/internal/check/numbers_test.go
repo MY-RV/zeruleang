@@ -40,7 +40,7 @@ func TestNumericMixCannotUseOuterCommonType(t *testing.T) {
 		`main() { a:=1i32; b:=1u32; result:i64=(match 0 { 0=>a; else=>a })+b }`,
 	} {
 		_, errs := checkedSource(t, source)
-		if len(errs) != 1 || !strings.Contains(errs[0].Msg, "convert with as:") {
+		if len(errs) != 1 || !strings.Contains(errs[0].Msg, "value, err := b as i32") {
 			t.Fatalf("forbidden operands hidden by context: %v", errs)
 		}
 	}
@@ -87,5 +87,28 @@ func TestInvalidConstantReportedOnce(t *testing.T) {
 	_, errs := checkedSource(t, "calc(): i32 => 4\nTAM! := calc()\nmain() {\n  stdo.line(TAM)\n  stdo.line(TAM + 1)\n}\n")
 	if len(errs) != 1 || errs[0].Pos.Line != 2 {
 		t.Fatalf("expected one error on line 2, got %v", errs)
+	}
+}
+
+func TestDecimalConstantValues(t *testing.T) {
+	for expr, want := range map[string]string{
+		"0.1 + 0.2 == 0.3":                                "false",
+		"16777216.0f32 == 16777217.0f32":                  "true",
+		"(16777216.0f32 + 1.0f32) - 16777216.0f32":        "0",
+		"(9007199254740992.0 + 1.0) - 9007199254740992.0": "0",
+		"-1.0 * 0.0":   "-0",
+		"-0.0 + -0.0":  "-0",
+		"-(1.0 - 1.0)": "-0",
+		"1.5 % 1.0":    "0.5",
+	} {
+		p, errs := checkedSource(t, "X! := "+expr+"\nmain() { x := X }")
+		if len(errs) != 0 {
+			t.Errorf("%s: %v", expr, errs)
+			continue
+		}
+		ref := p.Funcs[0].Body.Stmts[0].(*ir.Let).Value.(*ir.ConstantRef)
+		if got := ref.Decl.Value.(*ir.Const).Text; got != want {
+			t.Errorf("%s = %s, want %s", expr, got, want)
+		}
 	}
 }

@@ -128,11 +128,10 @@ func TestExamplesWeb(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Run both sides in Lima. The shell owns and reaps this specific server even
-	// on assertion failures. Do not talk to another instance on the demo port.
+	// El entorno elegido ejecuta ambos lados y cierra su servidor incluso si falla la prueba.
 	script := `set -eu
 if (echo > /dev/tcp/127.0.0.1/3000) 2>/dev/null; then
-    echo "port 3000 is already in use in Lima" >&2; exit 1
+    echo "port 3000 is already in use ($2)" >&2; exit 1
 fi
 "$1" &
 server=$!
@@ -152,7 +151,7 @@ check /time "it's 12 o'clock#200"
 kill -0 "$server"`
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if out, err := runner.ExecCmd(ctx, nil, "/bin/bash", "-c", `if [ -x /usr/bin/timeout ]; then exec /usr/bin/timeout --kill-after=2 20 /bin/bash -c "$@"; fi; exec /bin/bash -c "$@"`, "limit", script, "test-web", binary).CombinedOutput(); err != nil {
-		t.Fatalf("servidor web: %v\n%s", err, out)
+	if out, err := runner.ExecCmd(ctx, nil, "/bin/bash", "-c", `if [ -x /usr/bin/timeout ]; then exec /usr/bin/timeout --kill-after=2 20 /bin/bash -c "$@"; fi; exec /bin/bash -c "$@"`, "limit", script, "test-web", binary, runner.Kind).CombinedOutput(); err != nil {
+		t.Fatalf("web server: %v\n%s", err, out)
 	}
 }

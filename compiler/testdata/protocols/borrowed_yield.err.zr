@@ -38,7 +38,7 @@ main() {
 
   other := values([5]) // ERROR: iterator holds a temporary borrow
 
-  _task := async values(data) // ERROR: task cannot return an iterator that borrows from its arguments
+  _task := async values(data) // ERROR: task cannot return an iterator that borrows from its arguments // ERROR: iterator holds a borrow and cannot be moved to return
   _task.wait() // WARNING: unused Result
   separate := [8]
   reader := exclusive(separate)

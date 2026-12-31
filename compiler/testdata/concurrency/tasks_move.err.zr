@@ -2,14 +2,14 @@ borrowed(content: text) {
   t := async { stdo.line(content) } // ERROR: task cannot capture the borrow content // WARNING: unnecessary block; write async f(…) // WARNING: orphaned task with no error handling
 }
 borrowedResult(t: Async<i32[]>) {
-  t.wait() // ERROR: wait() takes the Async by value // WARNING: unused Result
+  t.wait() // ERROR: wait() takes the Async by value // WARNING: unused Result // ERROR: wait() needs an owned value. Write clone t
 }
 main() {
   content := "dueño"
   t := async { return content }
   stdo.line(content) // ERROR: content no longer has a value: it moved to the task (line 9). Use clone content if you need a copy
   t.wait() // WARNING: unused Result
-  t.wait() // ERROR: t no longer has a value: it moved to wait() (line 11). Use iref t to share the task // WARNING: unused Result
+  t.wait() // ERROR: t no longer has a value: it moved to wait() (line 11). Use iref t to share the task // WARNING: unused Result // ERROR: task result has already been moved out; use the value from the first wait
   value := "nested"
   outer := async { joined, joinErr := (async { return value }).wait(); if joinErr != nil { raise joinErr }; return joined } // WARNING: orphaned task with no error handling
   stdo.line(value) // ERROR: value no longer has a value: it moved to the task (line 14). Use clone value if you need a copy

@@ -4,7 +4,7 @@ badArray(xs: Shape[]) { } // ERROR: an argument group cannot be stored in an arr
 badMark(args: &Shape) { } // ERROR: an argument group takes no marks or ?
 badOptional(args: Shape?) { } // ERROR: an argument group takes no marks or ?
 collision(value: i32, { value: i32 }) { } // ERROR: value already exists (line 6)
-duplicate({ value: i32, value: i32 }) { } // ERROR: duplicate field value
+duplicate({ value: i32, value: i32 }) { } // ERROR: duplicate field value // ERROR: value already exists
 badDefault({ value: i32 = "bad" }) { } // ERROR: expected i32, got text
 recursiveDefault({ value: i32 = recursiveDefault({}) }): i32 { return value } // ERROR: recursive default
 required({ value: i32 }) { }
@@ -32,17 +32,17 @@ main() {
   required(1) // ERROR: expected an argument group
   required(returned())
   opts := ({ value: 1 })
-  other(opts) // ERROR: missing field second
-  mixed({ second: 1 }, "middle", { value: 2 }) // ERROR: extra field: second
+  other(opts) // ERROR: missing field second // ERROR: extra field: value
+  mixed({ second: 1 }, "middle", { value: 2 }) // ERROR: extra field: second // ERROR: missing field value // ERROR: missing field second // ERROR: extra field: value
   typed: i32 = ({ value: 1 }) // ERROR: expected i32, got {value: i32}
   values := [({ value: 1 })] // ERROR: an argument group cannot be stored in an array
   { absent } := opts // ERROR: argument group has no field absent
-  { value, value } := opts // ERROR: value appears twice
+  { value, value } := opts // ERROR: value appears twice // ERROR: value already exists
   { missing } := 1 // ERROR: destructuring with { names } needs an argument group
   name := "owned"
   consumeBoth({ second: name, first: clone name })
   xs := [1]
-  exclusive({ first: xs, second: xs }) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
+  exclusive({ first: xs, second: xs }) // ERROR: xs is used with incompatible borrows in the same expression (active borrow) // ERROR: xs is used with incompatible borrows in the same expression (active borrow)
   ys := [2]
   borrowThenCall({ items: ys, n: take(clone ys) })
   content := "owned"

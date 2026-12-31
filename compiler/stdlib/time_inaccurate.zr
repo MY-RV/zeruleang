@@ -1,32 +1,32 @@
 import { Time } from "zr:time"
 
-// Un lapso no sabe en qué mes empezó. Aquí un año son 365.2425 días y un mes
-// es la doceava parte: 30 días, 10 horas, 29 minutos y 6 segundos.
+// A duration has no starting month. A year here is 365.2425 days and a month
+// is one twelfth of a year (30 days, 10 hours, 29 minutes and 6 seconds).
 MES! := 2_629_746i128
 ANIO! := 31_556_952i128
 DIA! := 86_400i128
 
-// Un lapso de n meses promedio.
+// A duration of n average months.
 pub Time:asMonths(n: i64): Time => Time:asSeconds(MES * n)
 
-// Un lapso de n años promedio.
+// A duration of n average years.
 pub Time:asYears(n: i64): Time => Time:asSeconds(ANIO * n)
 
-// Los años completos.
+// The number of whole years.
 pub Time.years(): i128 => this.totalYears()
 
-// Los meses que sobran de los años completos, de 0 a 11.
+// Months left after whole years, from 0 to 11.
 pub Time.months(): i32 {
   return checkedPart(this.totalMonths(), 12)
 }
 
-// Los días que sobran de los meses completos, de 0 a 30.
+// Days left after whole months, from 0 to 30.
 pub Time.days(): i32 {
   sobra := this.totalSeconds() - this.totalMonths() * MES
   return checkedPart(sobra / DIA, 31)
 }
 
-// Los días que sobran de los años completos, de 0 a 365.
+// Days left after whole years, from 0 to 365.
 pub Time.yearDays(): i32 {
   sobra := this.totalSeconds() - this.totalYears() * ANIO
   return checkedPart(sobra / DIA, 366)

@@ -27,11 +27,11 @@ func TestWarningsDoNotFailCommands(t *testing.T) {
 	for _, command := range []string{"check", "emit", "build", "run"} {
 		var stdout, stderr bytes.Buffer
 		if code := run([]string{command, path}, &stdout, &stderr); code != 0 {
-			t.Fatalf("%s: salida %d: %s", command, code, stderr.String())
+			t.Fatalf("%s: exit %d: %s", command, code, stderr.String())
 		}
 		warning := path + ":2:15: warning: unnecessary block; write async f(…)"
 		if !strings.Contains(stderr.String(), warning) || strings.Count(stderr.String(), "warning:") != 1 || !strings.Contains(stderr.String(), "    main()") || !strings.Contains(stderr.String(), "^") {
-			t.Fatalf("%s: warning incorrecto: %s", command, stderr.String())
+			t.Fatalf("%s: incorrect warning: %s", command, stderr.String())
 		}
 		if command == "run" && stdout.String() != "hello\n" {
 			t.Fatalf("stdout: %q", stdout.String())
@@ -198,7 +198,7 @@ func TestWarningsAndErrors(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	if code := run([]string{"check", path}, &stdout, &stderr); code != 1 {
-		t.Fatalf("salida %d", code)
+		t.Fatalf("exit %d", code)
 	}
 	if strings.Count(stderr.String(), "warning:") != 1 || !strings.Contains(stderr.String(), "error: function missing does not exist") {
 		t.Fatal(stderr.String())
@@ -218,5 +218,74 @@ func TestBuildKeepsSource(t *testing.T) {
 	}
 	if data, err := os.ReadFile(path); err != nil || !bytes.Equal(data, source) {
 		t.Fatalf("source changed: %q %v", data, err)
+	}
+}
+
+func TestBuildDestination(t *testing.T) {
+	for _, kind := range []string{"source", "plain", "executable", "symlink", "hardlink", "rebuild"} {
+		t.Run(kind, func(t *testing.T) {
+			name := "main"
+			if kind == "source" {
+				name = "main_zr"
+			}
+			fakeLocalTools(t, name, "exit 0\n")
+			dst := filepath.Join(t.TempDir(), "main")
+			if kind == "source" {
+				dst += ".zr"
+			}
+			src := dst + ".zr"
+			if err := os.WriteFile(src, []byte("main() {}\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			build := func() int {
+				var stdout, stderr bytes.Buffer
+				return run([]string{"build", src}, &stdout, &stderr)
+			}
+			var err error
+			switch kind {
+			case "symlink":
+				err = os.Symlink(src, dst)
+			case "hardlink":
+				err = os.Link(src, dst)
+			case "executable":
+				err = os.WriteFile(dst, []byte("MZ, a note that starts like a Windows program and goes on for a while longer"), 0755)
+			case "rebuild":
+				// Sin permiso de ejecución y sin rastro en la caché, como tras zer clean.
+				if err := os.WriteFile(dst, []byte("\x7fELF old"), 0644); err != nil {
+					t.Fatal(err)
+				}
+				if build() != 0 {
+					t.Fatal("rebuild failed")
+				}
+				info, err := os.Stat(dst)
+				if err != nil || info.Mode().Perm()&0111 == 0 || isExecutable(dst) {
+					t.Fatal("expected the new executable", err)
+				}
+				return
+			default:
+				err = os.WriteFile(dst, []byte("other"), 0644)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			before, err := os.ReadFile(dst)
+			if err != nil {
+				t.Fatal(err)
+			}
+			code := build()
+			after, err := os.ReadFile(dst)
+			if code == 0 || err != nil || !bytes.Equal(before, after) {
+				t.Fatalf("overwrote %s: %q, exit %d", kind, after, code)
+			}
+		})
+	}
+}
+
+func TestExtraArguments(t *testing.T) {
+	for _, cmd := range []string{"check", "emit", "build"} {
+		var out, err bytes.Buffer
+		if code := run([]string{cmd, "missing.zr", "other.zr"}, &out, &err); code != 2 || !strings.Contains(err.String(), "usage:") {
+			t.Errorf("%s: exit %d: %s", cmd, code, err.String())
+		}
 	}
 }

@@ -7,7 +7,7 @@ main() {
     Circle => { return#statement shape.radius }
     Rect => {}
   }
-  value : i32 = match#value shape { Circle => { break#value }; Rect => 1 } // ERROR: missing return: match has a branch, rescue, or case without a value
+  value : i32 = match#value shape { Circle => { break#value }; Rect => 1 } // ERROR: missing return: match has a branch, rescue, or case without a value // ERROR: missing return: match with a result does not allow break; return a value
   match#again shape { Circle => { continue#again }; Rect => {} } // ERROR: no enclosing for loop with label #again
   stdo.line(c.radius) // ERROR: c does not exist
   maybe: Shape? = nil

@@ -1,0 +1,8 @@
+f(x: utf16) { x.push("a") } // ERROR: use &utf16 or *utf16
+g(x: utf32) { x.clear() } // ERROR: use &utf32 or *utf32
+main() {
+  s := "a"
+  s.runes()[0] = 'b' // ERROR: use toRunes()
+  stdo.line("42" as i32) // ERROR: unpack the Result
+  stdo.line(async { return 1 }) // ERROR: call .wait() // WARNING: orphaned task with no error handling
+}

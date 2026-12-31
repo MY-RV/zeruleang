@@ -3,8 +3,8 @@ enum Other { A }
 main() {
  match E.A { E.A => stdo.line("a") } // ERROR: match does not cover E.B, E.C
  match true { true => stdo.line("a") } // ERROR: match does not cover false
- enumValue: i32 = match E.A { E.A => 1 } // ERROR: missing return: match has a branch, rescue, or case without a value
- boolValue: i32 = match false { true => 1 } // ERROR: missing return: match has a branch, rescue, or case without a value
+ enumValue: i32 = match E.A { E.A => 1 } // ERROR: missing return: match has a branch, rescue, or case without a value // ERROR: match does not cover E.B, E.C; add branches or else
+ boolValue: i32 = match false { true => 1 } // ERROR: missing return: match has a branch, rescue, or case without a value // ERROR: match does not cover false; add branches or else
  n: i32 = match 1 { 1 => 2 } // ERROR: missing return: match has a branch, rescue, or case without a value
  s: text = match "a" { "a" => "b" } // ERROR: missing return: match has a branch, rescue, or case without a value
  match 1 { 1 => 2; 01 => 3 } // ERROR: duplicate key 1 in match

@@ -50,6 +50,7 @@ type blockReturn struct {
 	name            string
 	implicit        bool
 	deferBody       bool
+	directDefer     bool
 	branch          bool
 	loopDepth       int
 	want            ir.Type
@@ -491,13 +492,6 @@ func (c *checker) blockExpr(e *syntax.BlockExpr, want ir.Type) ir.Expr {
 	return c.blockValue(e, want, true)
 }
 func (c *checker) blockValue(e *syntax.BlockExpr, want ir.Type, required bool) ir.Expr {
-	if required && e.Body.Label == "" && e.Body.Rescue == nil && len(e.Body.Stmts) == 1 {
-		if r, ok := e.Body.Stmts[0].(*syntax.ReturnStmt); ok && r.Label == "" && !r.Function {
-			if _, ok := unparen(r.Value).(*syntax.Call); ok {
-				c.warnf(e.Pos, "unnecessary braces; use the call directly")
-			}
-		}
-	}
 	explicit := want
 	if want == ir.Invalid && !e.Body.Effect {
 		want = c.switchHint(&syntax.SwitchExpr{Branches: []*syntax.SwitchBranch{{Body: e.Body}}})
@@ -509,6 +503,10 @@ func (c *checker) blockValue(e *syntax.BlockExpr, want ir.Type, required bool) i
 	body := c.block(e.Body)
 	c.finishValue(ctx, body, explicit, e.Pos, "block can finish without a value", !required)
 	c.closeReturn(ctx)
+	if required && e.Body.Label == "" && e.Body.Rescue == nil && returnedCall(e.Body) != nil &&
+		(ctx.want != ir.ResultOf(ir.Void) || explicit == ctx.want) {
+		c.warnf(e.Pos, "unnecessary braces; use the call directly")
+	}
 	return c.finishBlockExpr(ctx, &ir.BlockExpr{T: ctx.want, Body: body, Label: ctx.label, ValueOrError: valueOrErrorReturns(ctx)})
 }
 func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
@@ -551,7 +549,7 @@ func (c *checker) blockExit(s *syntax.ReturnStmt) ir.Stmt {
 			want = ir.TupleOf(elems...)
 		}
 		closeViewExpr := c.openViewExpr(s.Value, want, ctx.returnsView)
-		r.Value = c.expr(s.Value, want)
+		r.Value = c.returnResult(c.expr(s.Value, want), want, s.Pos)
 		closeViewExpr()
 		if ctx.want == ir.Void && !((ctx.checked || ctx.directTask) && r.Value.Type() == ir.Void) {
 			c.errf(s.Pos, "this scope returns nothing; remove the value")

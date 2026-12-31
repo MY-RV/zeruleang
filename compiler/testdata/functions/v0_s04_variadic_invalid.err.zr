@@ -1,5 +1,5 @@
 notLast(...items: i32[], n: i32) {} // ERROR: variadic parameter must come last
-twice(...first: i32[], ...last: i32[]) {} // ERROR: only one variadic parameter is allowed
+twice(...first: i32[], ...last: i32[]) {} // ERROR: only one variadic parameter is allowed // ERROR: variadic parameter must come last
 wrongType(...items: i32) {} // ERROR: variadic parameter needs a T[] type
 values(...items: i32[]) {}
 texts(...items: text[]) {}

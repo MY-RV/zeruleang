@@ -1,0 +1,26 @@
+import { Atomic } from "zr:sync"
+import { HashMap } from "zr:collections"
+struct Holder { x: Atomic<i32> }
+main() {
+  m := HashMap<i32, Atomic<i32>>:new()
+  _ := m.values().toSorted((a,b) => a.get() < b.get()) // ERROR: collect cloneable values
+  m.values().sort((a,b) => a.get() < b.get()) // ERROR: collect cloneable values
+  r := iref 1
+  _ := lock r {} // ERROR: read directly with r.v
+  v := vref (ref 1)
+  _ := lock v {} // ERROR: use v.read
+  n := 1
+  _ := lock n {} // ERROR: use @n
+  _ := lock(r.read, { entry: Async:until(() => r.v > 0) }) {} // ERROR: use a lockable target // WARNING: lock on IRef.read is unnecessary
+  a := Atomic<i32>:new(1)
+  a.get({order:"x"}) // ERROR: use relaxed, acquire, or seqcst
+  a.set(2,{order:"x"}) // ERROR: use relaxed, release, or seqcst
+  a.waitWhileEq(1,{order:"x"}) // ERROR: use relaxed, acquire, or seqcst
+  stdo.line(a) // ERROR: print the value returned by .get()
+  h := Holder { x: Atomic<i32>:new(1) }
+  _ := clone h // ERROR: move Holder instead
+  xs := [Atomic<i32>:new(1)]
+  _ := clone xs // ERROR: move Atomic<i32>[] instead
+  Array:fill(xs, Atomic<i32>:new(0)) // ERROR: Atomic<i32> cannot be cloned
+  _ := Array<Atomic<i32>>:new({len:3, fill: Atomic<i32>:new(1)}) // ERROR: Atomic<i32> cannot be cloned
+}

@@ -77,19 +77,19 @@ impl Only {
     fn __zr_values_1() -> &'static [Self; 1] {
         &[Self::Zero]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Zero" => (Some(Self::Zero), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Only")))),
+            "Zero" => ::std::result::Result::Ok(Self::Zero),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Only"))),
         }
     }
-    fn __zr_from_value_3(value: i32) -> (Option<Self>, Option<ZrError>) {
-        if value == Self::__zr_data_0_table()[0] { return (Some(Self::Zero), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Only"))))
+    fn __zr_from_value_3(value: i32) -> ::std::result::Result<Self, ZrError> {
+        if value == Self::__zr_data_0_table()[0] { return ::std::result::Result::Ok(Self::Zero); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Only")))
     }
-    fn __zr_from_value_3_static(value: &i32) -> (Option<Self>, Option<ZrError>) {
-        if (*value) == Self::__zr_data_0_table()[0] { return (Some(Self::Zero), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Only"))))
+    fn __zr_from_value_3_static(value: &i32) -> ::std::result::Result<Self, ZrError> {
+        if (*value) == Self::__zr_data_0_table()[0] { return ::std::result::Result::Ok(Self::Zero); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Only")))
     }
 }
 impl ::std::fmt::Display for Only {
@@ -111,18 +111,18 @@ fn zr_main() {
         println!("{}", (*item));
     }
     println!("{}", visits);
-    let (good, goodErr) = Only::__zr_from_key_2("Zero");
+    let (good, goodErr) = (match Only::__zr_from_key_2("Zero") { ::std::result::Result::Ok(__zr_value_4) => (Some(__zr_value_4), None), ::std::result::Result::Err(__zr_error_5) => (None, Some(__zr_error_5)) });
     if !(goodErr).is_some() {
         println!("{} {}", (good).unwrap(), Only::__zr_data_0_table()[((good).unwrap()) as usize]);
     }
-    let (empty, emptyErr) = Only::__zr_from_key_2("");
-    let (wrongCase, caseErr) = Only::__zr_from_key_2("zero");
+    let (empty, emptyErr) = (match Only::__zr_from_key_2("") { ::std::result::Result::Ok(__zr_value_6) => (Some(__zr_value_6), None), ::std::result::Result::Err(__zr_error_7) => (None, Some(__zr_error_7)) });
+    let (wrongCase, caseErr) = (match Only::__zr_from_key_2("zero") { ::std::result::Result::Ok(__zr_value_8) => (Some(__zr_value_8), None), ::std::result::Result::Err(__zr_error_9) => (None, Some(__zr_error_9)) });
     println!("{} {} {} {}", !(empty).is_some(), (emptyErr).is_some(), !(wrongCase).is_some(), (caseErr).is_some());
-    let (zero, zeroErr) = Only::__zr_from_value_3(0);
+    let (zero, zeroErr) = (match Only::__zr_from_value_3(0) { ::std::result::Result::Ok(__zr_value_10) => (Some(__zr_value_10), None), ::std::result::Result::Err(__zr_error_11) => (None, Some(__zr_error_11)) });
     if !(zeroErr).is_some() {
         println!("{}", (zero).unwrap());
     }
-    let (negative, negativeErr) = Only::__zr_from_value_3(-1);
-    let (positive, positiveErr) = Only::__zr_from_value_3(1);
+    let (negative, negativeErr) = (match Only::__zr_from_value_3(-1) { ::std::result::Result::Ok(__zr_value_12) => (Some(__zr_value_12), None), ::std::result::Result::Err(__zr_error_13) => (None, Some(__zr_error_13)) });
+    let (positive, positiveErr) = (match Only::__zr_from_value_3(1) { ::std::result::Result::Ok(__zr_value_14) => (Some(__zr_value_14), None), ::std::result::Result::Err(__zr_error_15) => (None, Some(__zr_error_15)) });
     println!("{} {} {} {}", !(negative).is_some(), (negativeErr).is_some(), !(positive).is_some(), (positiveErr).is_some());
 }

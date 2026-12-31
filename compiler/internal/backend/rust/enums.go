@@ -113,39 +113,39 @@ func (e *emitter) enum(en *ir.Enum, funcs []*ir.Func) {
 	}
 	e.ind--
 	e.line("}")
-	e.line("%sfn %s(value: &str) -> (%s<Self>, %s<%s>) {", visibility(en.Vis), h.fromKey, e.optionType, e.optionType, e.errorName())
+	e.line("%sfn %s(value: &str) -> ::std::result::Result<Self, %s> {", visibility(en.Vis), h.fromKey, e.errorName())
 	e.ind++
 	e.line("match value {")
 	e.ind++
 	for _, ec := range en.Cases {
-		e.line("%s => (%s(Self::%s), %s),", quote(ec.Name), e.some, ident(ec.Name), e.none)
+		e.line("%s => ::std::result::Result::Ok(Self::%s),", quote(ec.Name), ident(ec.Name))
 	}
-	e.line("_ => (%s, %s(%s)),", e.none, e.some, e.basicError(e.stringType+"::from("+quote("invalid key for "+en.Name)+")"))
+	e.line("_ => ::std::result::Result::Err(%s),", e.basicError(e.stringType+"::from("+quote("invalid key for "+en.Name)+")"))
 	e.ind--
 	e.line("}")
 	e.ind--
 	e.line("}")
 	if en.ValueType != ir.Void {
-		e.line("%sfn %s(value: %s) -> (%s<Self>, %s<%s>) {", visibility(en.Vis), h.fromValue, e.rustType(en.ValueType, true), e.optionType, e.optionType, e.errorName())
+		e.line("%sfn %s(value: %s) -> ::std::result::Result<Self, %s> {", visibility(en.Vis), h.fromValue, e.rustType(en.ValueType, true), e.errorName())
 		e.ind++
 		for i, ec := range en.Cases {
 			condition := e.enumTableEqual("value", fmt.Sprintf("Self::%s()[%d]", h.table(), i), en.ValueType)
 			if en.ValueType == ir.Utf16 || en.ValueType == ir.Utf32 {
 				condition = fmt.Sprintf("value == Self::%s()[%d]", h.table(), i)
 			}
-			e.line("if %s { return (%s(Self::%s), %s); }", condition, e.some, ident(ec.Name), e.none)
+			e.line("if %s { return ::std::result::Result::Ok(Self::%s); }", condition, ident(ec.Name))
 		}
 
-		e.line("(%s, %s(%s))", e.none, e.some, e.basicError(e.stringType+"::from("+quote("invalid value for "+en.Name)+")"))
+		e.line("::std::result::Result::Err(%s)", e.basicError(e.stringType+"::from("+quote("invalid value for "+en.Name)+")"))
 		e.ind--
 		e.line("}")
-		e.line("%sfn %s(value: &%s) -> (%s<Self>, %s<%s>) {", visibility(en.Vis), h.staticValue, e.enumTableType(en.ValueType), e.optionType, e.optionType, e.errorName())
+		e.line("%sfn %s(value: &%s) -> ::std::result::Result<Self, %s> {", visibility(en.Vis), h.staticValue, e.enumTableType(en.ValueType), e.errorName())
 		e.ind++
 		for i, ec := range en.Cases {
 			condition := e.enumStaticEqual("(*value)", fmt.Sprintf("Self::%s()[%d]", h.table(), i), en.ValueType)
-			e.line("if %s { return (%s(Self::%s), %s); }", condition, e.some, ident(ec.Name), e.none)
+			e.line("if %s { return ::std::result::Result::Ok(Self::%s); }", condition, ident(ec.Name))
 		}
-		e.line("(%s, %s(%s))", e.none, e.some, e.basicError(e.stringType+"::from("+quote("invalid value for "+en.Name)+")"))
+		e.line("::std::result::Result::Err(%s)", e.basicError(e.stringType+"::from("+quote("invalid value for "+en.Name)+")"))
 		e.ind--
 		e.line("}")
 	}

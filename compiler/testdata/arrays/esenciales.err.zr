@@ -8,11 +8,11 @@ main() {
   xs := [2, 1]
   numeros().sort() // ERROR: use toSorted() to get a new one
   xs.sort((a, b) => a) // ERROR: expected bool, got i32
-  ys := xs.toSorted((a: i32) => true) // ERROR: toSorted needs a function that reads two i32 elements
+  ys := xs.toSorted((a: i32) => true) // ERROR: toSorted needs a function that reads two i32 elements // ERROR: arrow function needs 2 parameter(s), got 1
   fs := [1.5]
   fs.sort() // ERROR: pass a comparison (a, b) => bool, or use integers, rune, text or a read-only [<] protocol
   xs.swap(0) // ERROR: swap takes 2 argument(s)
   Array:fill(xs) // ERROR: Array:fill needs an array and a value
-  stdo.line(Text:join([1, 2], ",")) // ERROR: expected text, got i32
+  stdo.line(Text:join([1, 2], ",")) // ERROR: expected text, got i32 // ERROR: expected text, got i32
   stdo.line(Array:join(xs, xs)) // ERROR: Array:join needs an array of arrays and a separator
 }

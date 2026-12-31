@@ -24,7 +24,7 @@ func (c *checker) lockUntilCall(value syntax.Expr) *syntax.Call {
 func (c *checker) lockCondition(arg syntax.Expr, frame *lockScope) ir.Expr {
 	pos := arg.ExprPos()
 	if !slices.ContainsFunc(frame.targets, func(t *ir.LockTarget) bool { return !t.Frozen }) {
-		c.errf(pos, "entry with Async:until needs a target with a lock; use waitWhileEq for IRef")
+		c.errf(pos, "Async:until cannot wait on a frozen reference; use a lockable target such as a Ref gate")
 	}
 	want := ir.FunctionOf(nil, ir.Bool, "&")
 	arrow, ok := unparen(arg).(*syntax.Arrow)

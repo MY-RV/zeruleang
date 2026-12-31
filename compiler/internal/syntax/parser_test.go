@@ -306,7 +306,7 @@ func TestParserConsumesInterpolationTokens(t *testing.T) {
 	}
 	// Si el parser volviera a leer el texto original, obtendría "nombre".
 	inner[0].tokens[0].Text = "otro"
-	f := parseTokens(toks, parts, &errs)
+	f := parseTokens(src, toks, parts, &errs)
 	if len(errs) != 0 {
 		t.Fatal(errs)
 	}
@@ -486,5 +486,23 @@ func TestForHeaderPatterns(t *testing.T) {
 	}
 	if s := loop(3); s.Kind != ForCond {
 		t.Fatalf("condition: %+v", s)
+	}
+}
+
+func TestFlowBodySource(t *testing.T) {
+	for _, call := range []string{`stdo.line("x")`, `f(clone name)`, `f(1u64)`, `stdo.line('\n')`, `año( /* x */ "a {x}" )`, `"x"`, `'\n'`} {
+		_, errs := Parse("main() { if true " + call + " }")
+		if len(errs) != 1 || !strings.Contains(errs[0].Msg, "use { "+call+" } or => "+call) {
+			t.Errorf("%s: %v", call, errs)
+		}
+	}
+}
+
+func TestSuffixHints(t *testing.T) {
+	for n, want := range map[string]string{"1.1xx": "use f32 or f64", "1xx": "byte"} {
+		_, errs := Parse("main() { x := " + n + " }")
+		if len(errs) == 0 || !strings.Contains(errs[0].Msg, want) {
+			t.Errorf("%s: %v", n, errs)
+		}
 	}
 }

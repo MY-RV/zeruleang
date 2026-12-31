@@ -1,0 +1,14 @@
+struct S { n: i32 }
+type U = S | i32
+enum E { A = 1 }
+
+main() {
+  x: U = 1
+  xs: U[] = [1]
+  results := [E:fromKey("A")]
+  match 1 { 1 => x } // ERROR: this expression has no effect
+  match 1 { 1 => xs[0] } // ERROR: this expression has no effect
+  match 1 { 1 => results[0] } // ERROR: this expression has no effect
+  match 1 { 1 => E:fromValue(1) } // WARNING: => { _ := E:fromValue(1) }
+  match 1 { 1 => match 1 { 1 => E:fromKey("A") } } // WARNING: => { _ := E:fromKey("A") }
+}

@@ -57,22 +57,22 @@ impl Level {
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::Low, Self::High]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Low" => (Some(Self::Low), None),
-            "High" => (Some(Self::High), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Level")))),
+            "Low" => ::std::result::Result::Ok(Self::Low),
+            "High" => ::std::result::Result::Ok(Self::High),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Level"))),
         }
     }
-    fn __zr_from_value_3(value: i32) -> (Option<Self>, Option<ZrError>) {
-        if value == Self::__zr_data_0_table()[0] { return (Some(Self::Low), None); }
-        if value == Self::__zr_data_0_table()[1] { return (Some(Self::High), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Level"))))
+    fn __zr_from_value_3(value: i32) -> ::std::result::Result<Self, ZrError> {
+        if value == Self::__zr_data_0_table()[0] { return ::std::result::Result::Ok(Self::Low); }
+        if value == Self::__zr_data_0_table()[1] { return ::std::result::Result::Ok(Self::High); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Level")))
     }
-    fn __zr_from_value_3_static(value: &i32) -> (Option<Self>, Option<ZrError>) {
-        if (*value) == Self::__zr_data_0_table()[0] { return (Some(Self::Low), None); }
-        if (*value) == Self::__zr_data_0_table()[1] { return (Some(Self::High), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Level"))))
+    fn __zr_from_value_3_static(value: &i32) -> ::std::result::Result<Self, ZrError> {
+        if (*value) == Self::__zr_data_0_table()[0] { return ::std::result::Result::Ok(Self::Low); }
+        if (*value) == Self::__zr_data_0_table()[1] { return ::std::result::Result::Ok(Self::High); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Level")))
     }
 
     fn __zr_string(self) -> String {

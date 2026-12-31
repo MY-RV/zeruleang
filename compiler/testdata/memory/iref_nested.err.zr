@@ -15,7 +15,7 @@ recibir(v: VRef<Lectura>) {}
 main() {
   i := iref Datos { lista: [Dato { n: 1 }] }
   i.v.lista[0].n = 2 // ERROR: IRef.v is a read borrow
-  i.v.lista[0].cambiar().cambiar() // ERROR: IRef.v is a read borrow
+  i.v.lista[0].cambiar().cambiar() // ERROR: IRef.v is a read borrow // ERROR: IRef.v is a read borrow; it cannot be modified or borrowed with &
   local := iref Local { n: 1 }
   t := thread stdo.line(local.v.n) // ERROR: cannot move local: value inside IRef reaches type Local marked #[sglthrd]
   t.wait() // WARNING: unused Result

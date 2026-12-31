@@ -17,10 +17,10 @@ main() {
   otro := Ref:new(2)
   i := iref 3
   v := vref r
-  r.read = otro.read // ERROR: field is fixed (!) and cannot be reassigned
-  r.write = otro.write // ERROR: field is fixed (!) and cannot be reassigned
-  i.read = otro.read // ERROR: field is fixed (!) and cannot be reassigned
-  v.read = otro.read // ERROR: field is fixed (!) and cannot be reassigned
+  r.read = otro.read // ERROR: field is fixed (!) and cannot be reassigned // ERROR: cannot move the borrowed value from the gate read; use clone
+  r.write = otro.write // ERROR: field is fixed (!) and cannot be reassigned // ERROR: cannot move the borrowed value from the gate write; use clone
+  i.read = otro.read // ERROR: field is fixed (!) and cannot be reassigned // ERROR: cannot move the borrowed value from the gate read; use clone
+  v.read = otro.read // ERROR: field is fixed (!) and cannot be reassigned // ERROR: cannot move the borrowed value from the gate read; use clone
   escribir(i.write) // ERROR: IRef has no field write
   escribir(v.write) // ERROR: VRef has no field write
   escribir(r.read) // ERROR: expected RefLock<&i32>, got RefLock<i32>

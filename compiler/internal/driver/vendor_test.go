@@ -8,6 +8,7 @@ import (
 )
 
 func TestVendoredTokioBuild(t *testing.T) {
+	runner := mustRunner(t)
 	vendor := VendorDirectory()
 	if vendor == "" {
 		t.Skip("local vendor directory unavailable")
@@ -25,11 +26,10 @@ func TestVendoredTokioBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := mustRunner(t).ExecCmd(nil, nil, bin).Output()
+	out, err := runner.ExecCmd(nil, nil, bin).Output()
 	if err != nil || string(out) != "31\n" {
 		t.Fatalf("%q %v", out, err)
 	}
-	runner := mustRunner(t)
 	abs, _ := filepath.Abs(path)
 	dir, err := runner.BuildDir(abs, "main")
 	if err != nil {
@@ -56,7 +56,7 @@ func TestVendoredTokioBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := runner.ReadFile(configPath); err == nil {
-		t.Fatalf("config obsoleta: %v", err)
+		t.Fatalf("stale config: %v", err)
 	}
 	t.Setenv("ZERULEAN_VENDOR", filepath.Join(sharedTempDir(t), "absent"))
 	if _, err := Build(path, false); err != nil {

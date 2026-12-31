@@ -84,22 +84,22 @@ impl Grade {
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::A, Self::F]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "A" => (Some(Self::A), None),
-            "F" => (Some(Self::F), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Grade")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            "F" => ::std::result::Result::Ok(Self::F),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Grade"))),
         }
     }
-    fn __zr_from_value_3(value: &__zr_Grade_data) -> (Option<Self>, Option<ZrError>) {
-        if value.points == (Self::__zr_data_0_table()[0]).0 { return (Some(Self::A), None); }
-        if value.points == (Self::__zr_data_0_table()[1]).0 { return (Some(Self::F), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Grade"))))
+    fn __zr_from_value_3(value: &__zr_Grade_data) -> ::std::result::Result<Self, ZrError> {
+        if value.points == (Self::__zr_data_0_table()[0]).0 { return ::std::result::Result::Ok(Self::A); }
+        if value.points == (Self::__zr_data_0_table()[1]).0 { return ::std::result::Result::Ok(Self::F); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Grade")))
     }
-    fn __zr_from_value_3_static(value: &(i32,)) -> (Option<Self>, Option<ZrError>) {
-        if ((*value)).0 == (Self::__zr_data_0_table()[0]).0 { return (Some(Self::A), None); }
-        if ((*value)).0 == (Self::__zr_data_0_table()[1]).0 { return (Some(Self::F), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Grade"))))
+    fn __zr_from_value_3_static(value: &(i32,)) -> ::std::result::Result<Self, ZrError> {
+        if ((*value)).0 == (Self::__zr_data_0_table()[0]).0 { return ::std::result::Result::Ok(Self::A); }
+        if ((*value)).0 == (Self::__zr_data_0_table()[1]).0 { return ::std::result::Result::Ok(Self::F); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Grade")))
     }
 }
 impl ::std::fmt::Display for Grade {

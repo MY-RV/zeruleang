@@ -56,7 +56,7 @@ type programCheck struct {
 	paramUses      map[parameterUse]bool
 	taskTypeParams map[taskTypeParameter]string
 	viewCopies     map[viewCopySite]bool
-	unsafeUses     map[unsafeBlockSite]bool
+	unsafeUses     map[unsafeBlockSite]ir.UnsafeLevel
 	cleanupWaits   map[*ir.Func]bool
 	blockingWaits  func(any) bool
 }
@@ -92,7 +92,7 @@ func (p *programCheck) prepare() {
 	p.paramUses = map[parameterUse]bool{}
 	p.taskTypeParams = map[taskTypeParameter]string{}
 	p.viewCopies = map[viewCopySite]bool{}
-	p.unsafeUses = map[unsafeBlockSite]bool{}
+	p.unsafeUses = map[unsafeBlockSite]ir.UnsafeLevel{}
 	waitedTaskParams := map[*ir.Func]map[int]bool{}
 	for _, file := range p.files {
 		if file == p.preludeFile && !mentionsPrelude(file, reserved) {

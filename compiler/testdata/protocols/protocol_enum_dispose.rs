@@ -69,22 +69,22 @@ impl E {
         static VALUES: [E; 2] = [E::A, E::B];
         &VALUES
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "A" => (Some(Self::A), None),
-            "B" => (Some(Self::B), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for E")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            "B" => ::std::result::Result::Ok(Self::B),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for E"))),
         }
     }
-    fn __zr_from_value_3(value: i32) -> (Option<Self>, Option<ZrError>) {
-        if value == Self::__zr_data_0_table()[0] { return (Some(Self::A), None); }
-        if value == Self::__zr_data_0_table()[1] { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for E"))))
+    fn __zr_from_value_3(value: i32) -> ::std::result::Result<Self, ZrError> {
+        if value == Self::__zr_data_0_table()[0] { return ::std::result::Result::Ok(Self::A); }
+        if value == Self::__zr_data_0_table()[1] { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for E")))
     }
-    fn __zr_from_value_3_static(value: &i32) -> (Option<Self>, Option<ZrError>) {
-        if (*value) == Self::__zr_data_0_table()[0] { return (Some(Self::A), None); }
-        if (*value) == Self::__zr_data_0_table()[1] { return (Some(Self::B), None); }
-        (None, Some(ZrError::from(String::from("invalid value for E"))))
+    fn __zr_from_value_3_static(value: &i32) -> ::std::result::Result<Self, ZrError> {
+        if (*value) == Self::__zr_data_0_table()[0] { return ::std::result::Result::Ok(Self::A); }
+        if (*value) == Self::__zr_data_0_table()[1] { return ::std::result::Result::Ok(Self::B); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for E")))
     }
 
     fn __zr_dispose(&self) {

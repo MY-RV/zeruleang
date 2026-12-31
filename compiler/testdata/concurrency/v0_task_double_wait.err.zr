@@ -8,17 +8,17 @@ main() {
 
   original := async { return [2] }
   group := Async:allSettled([original])
-  original.wait() // ERROR: task result has already been moved out // WARNING: unused Result
+  original.wait() // ERROR: task result has already been moved out // WARNING: unused Result // ERROR: original no longer has a value
   group.wait() // WARNING: unused Result
 
   nested := async { return [3] }
   waiter := async nested.wait()
-  nested.wait() // ERROR: task result has already been moved out // WARNING: unused Result
+  nested.wait() // ERROR: task result has already been moved out // WARNING: unused Result // ERROR: nested no longer has a value
   waiter.wait() // WARNING: unused Result
 
   viaCall := async { return [4] }
   forward(viaCall)
-  viaCall.wait() // ERROR: task result has already been moved out // WARNING: unused Result
+  viaCall.wait() // ERROR: task result has already been moved out // WARNING: unused Result // ERROR: viaCall no longer has a value
 
   record := Holder { task: async { return [5] } rescue { return [6] } }
   prestada(record.task).wait() // WARNING: unused Result

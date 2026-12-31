@@ -1,5 +1,5 @@
 main() {
-  stdo.line("{{old}}") // ERROR: use \{ and \}
+  stdo.line("{{old}}") // ERROR: use \{ and \} // ERROR: use \{ and \}
   stdo.line("\q") // ERROR: unknown escape \q
   stdo.line("\x4") // ERROR: \x needs exactly 2 hexadecimal digits
   stdo.line("\xGG") // ERROR: \x needs exactly 2 hexadecimal digits
@@ -13,6 +13,6 @@ main() {
   stdo.line("\u00000F1") // ERROR: \u needs exactly 6 hexadecimal digits
   stdo.line("\u00F1") // ERROR: \u needs exactly 6 hexadecimal digits
   stdo.line("\U0001F600") // ERROR: unknown escape \U
-  stdo.line("\u{0000F1}") // ERROR: \u needs exactly 6 hexadecimal digits
+  stdo.line("\u{0000F1}") // ERROR: \u needs exactly 6 hexadecimal digits // ERROR: unknown numeric suffix "F1"
   stdo.line("}") // ERROR: unmatched } in text (use \} for a literal brace)
 }

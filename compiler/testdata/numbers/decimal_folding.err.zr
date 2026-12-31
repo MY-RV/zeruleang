@@ -1,0 +1,4 @@
+inf! := 1.0 / 0.0 // ERROR: constant is not finite
+nan! := 0.0 / 0.0 // ERROR: constant is not finite
+overflow! := f32:MAX * 2.0f32 // ERROR: constant is not finite
+main() {}

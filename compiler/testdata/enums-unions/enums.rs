@@ -75,11 +75,11 @@ impl Color {
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::Red, Self::Green]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Red" => (Some(Self::Red), None),
-            "Green" => (Some(Self::Green), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Color")))),
+            "Red" => ::std::result::Result::Ok(Self::Red),
+            "Green" => ::std::result::Result::Ok(Self::Green),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Color"))),
         }
     }
 }
@@ -112,22 +112,22 @@ impl Code {
     fn __zr_values_5() -> &'static [Self; 2] {
         &[Self::Ok, Self::NotFound]
     }
-    fn __zr_from_key_6(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_6(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Ok" => (Some(Self::Ok), None),
-            "NotFound" => (Some(Self::NotFound), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Code")))),
+            "Ok" => ::std::result::Result::Ok(Self::Ok),
+            "NotFound" => ::std::result::Result::Ok(Self::NotFound),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Code"))),
         }
     }
-    fn __zr_from_value_7(value: i32) -> (Option<Self>, Option<ZrError>) {
-        if value == Self::__zr_data_4_table()[0] { return (Some(Self::Ok), None); }
-        if value == Self::__zr_data_4_table()[1] { return (Some(Self::NotFound), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Code"))))
+    fn __zr_from_value_7(value: i32) -> ::std::result::Result<Self, ZrError> {
+        if value == Self::__zr_data_4_table()[0] { return ::std::result::Result::Ok(Self::Ok); }
+        if value == Self::__zr_data_4_table()[1] { return ::std::result::Result::Ok(Self::NotFound); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Code")))
     }
-    fn __zr_from_value_7_static(value: &i32) -> (Option<Self>, Option<ZrError>) {
-        if (*value) == Self::__zr_data_4_table()[0] { return (Some(Self::Ok), None); }
-        if (*value) == Self::__zr_data_4_table()[1] { return (Some(Self::NotFound), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Code"))))
+    fn __zr_from_value_7_static(value: &i32) -> ::std::result::Result<Self, ZrError> {
+        if (*value) == Self::__zr_data_4_table()[0] { return ::std::result::Result::Ok(Self::Ok); }
+        if (*value) == Self::__zr_data_4_table()[1] { return ::std::result::Result::Ok(Self::NotFound); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Code")))
     }
 }
 impl ::std::fmt::Display for Code {
@@ -159,22 +159,22 @@ impl Greeting {
     fn __zr_values_9() -> &'static [Self; 2] {
         &[Self::Hi, Self::Bye]
     }
-    fn __zr_from_key_10(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_10(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Hi" => (Some(Self::Hi), None),
-            "Bye" => (Some(Self::Bye), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Greeting")))),
+            "Hi" => ::std::result::Result::Ok(Self::Hi),
+            "Bye" => ::std::result::Result::Ok(Self::Bye),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Greeting"))),
         }
     }
-    fn __zr_from_value_11(value: &str) -> (Option<Self>, Option<ZrError>) {
-        if value == Self::__zr_data_8_table()[0] { return (Some(Self::Hi), None); }
-        if value == Self::__zr_data_8_table()[1] { return (Some(Self::Bye), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Greeting"))))
+    fn __zr_from_value_11(value: &str) -> ::std::result::Result<Self, ZrError> {
+        if value == Self::__zr_data_8_table()[0] { return ::std::result::Result::Ok(Self::Hi); }
+        if value == Self::__zr_data_8_table()[1] { return ::std::result::Result::Ok(Self::Bye); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Greeting")))
     }
-    fn __zr_from_value_11_static(value: &&'static str) -> (Option<Self>, Option<ZrError>) {
-        if (*value) == Self::__zr_data_8_table()[0] { return (Some(Self::Hi), None); }
-        if (*value) == Self::__zr_data_8_table()[1] { return (Some(Self::Bye), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Greeting"))))
+    fn __zr_from_value_11_static(value: &&'static str) -> ::std::result::Result<Self, ZrError> {
+        if (*value) == Self::__zr_data_8_table()[0] { return ::std::result::Result::Ok(Self::Hi); }
+        if (*value) == Self::__zr_data_8_table()[1] { return ::std::result::Result::Ok(Self::Bye); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Greeting")))
     }
 }
 impl ::std::fmt::Display for Greeting {
@@ -206,22 +206,22 @@ impl Grade {
     fn __zr_values_13() -> &'static [Self; 2] {
         &[Self::A, Self::F]
     }
-    fn __zr_from_key_14(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_14(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "A" => (Some(Self::A), None),
-            "F" => (Some(Self::F), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Grade")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            "F" => ::std::result::Result::Ok(Self::F),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Grade"))),
         }
     }
-    fn __zr_from_value_15(value: &__zr_Grade_data) -> (Option<Self>, Option<ZrError>) {
-        if value.points == (Self::__zr_data_12_table()[0]).0 && value.title == (Self::__zr_data_12_table()[0]).1 { return (Some(Self::A), None); }
-        if value.points == (Self::__zr_data_12_table()[1]).0 && value.title == (Self::__zr_data_12_table()[1]).1 { return (Some(Self::F), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Grade"))))
+    fn __zr_from_value_15(value: &__zr_Grade_data) -> ::std::result::Result<Self, ZrError> {
+        if value.points == (Self::__zr_data_12_table()[0]).0 && value.title == (Self::__zr_data_12_table()[0]).1 { return ::std::result::Result::Ok(Self::A); }
+        if value.points == (Self::__zr_data_12_table()[1]).0 && value.title == (Self::__zr_data_12_table()[1]).1 { return ::std::result::Result::Ok(Self::F); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Grade")))
     }
-    fn __zr_from_value_15_static(value: &(i32, &'static str)) -> (Option<Self>, Option<ZrError>) {
-        if ((*value)).0 == (Self::__zr_data_12_table()[0]).0 && ((*value)).1 == (Self::__zr_data_12_table()[0]).1 { return (Some(Self::A), None); }
-        if ((*value)).0 == (Self::__zr_data_12_table()[1]).0 && ((*value)).1 == (Self::__zr_data_12_table()[1]).1 { return (Some(Self::F), None); }
-        (None, Some(ZrError::from(String::from("invalid value for Grade"))))
+    fn __zr_from_value_15_static(value: &(i32, &'static str)) -> ::std::result::Result<Self, ZrError> {
+        if ((*value)).0 == (Self::__zr_data_12_table()[0]).0 && ((*value)).1 == (Self::__zr_data_12_table()[0]).1 { return ::std::result::Result::Ok(Self::A); }
+        if ((*value)).0 == (Self::__zr_data_12_table()[1]).0 && ((*value)).1 == (Self::__zr_data_12_table()[1]).1 { return ::std::result::Result::Ok(Self::F); }
+        ::std::result::Result::Err(ZrError::from(String::from("invalid value for Grade")))
     }
 
     fn passing(self) -> bool {
@@ -274,27 +274,27 @@ fn zr_main() {
     for (i, c) in (&(colors)).iter().enumerate() {
         println!("{}: {}", i, (*c));
     }
-    let (k, err) = Code::__zr_from_key_6("Ok");
+    let (k, err) = (match Code::__zr_from_key_6("Ok") { ::std::result::Result::Ok(__zr_value_18) => (Some(__zr_value_18), None), ::std::result::Result::Err(__zr_error_19) => (None, Some(__zr_error_19)) });
     if !(err).is_some() {
         println!("{} {}", (k).unwrap(), Code::__zr_data_4_table()[((k).unwrap()) as usize]);
     }
-    let (v, err2) = Code::__zr_from_value_7(404);
+    let (v, err2) = (match Code::__zr_from_value_7(404) { ::std::result::Result::Ok(__zr_value_20) => (Some(__zr_value_20), None), ::std::result::Result::Err(__zr_error_21) => (None, Some(__zr_error_21)) });
     if !(err2).is_some() {
         println!("{} {}", (v).unwrap(), Code::__zr_data_4_table()[((v).unwrap()) as usize]);
     }
-    let (bad, err3) = Code::__zr_from_key_6("missing");
+    let (bad, err3) = (match Code::__zr_from_key_6("missing") { ::std::result::Result::Ok(__zr_value_22) => (Some(__zr_value_22), None), ::std::result::Result::Err(__zr_error_23) => (None, Some(__zr_error_23)) });
     if !(bad).is_some() {
         println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref((err3).as_ref().unwrap())));
     }
-    let (bad2, err4) = Code::__zr_from_value_7(9);
+    let (bad2, err4) = (match Code::__zr_from_value_7(9) { ::std::result::Result::Ok(__zr_value_24) => (Some(__zr_value_24), None), ::std::result::Result::Err(__zr_error_25) => (None, Some(__zr_error_25)) });
     if !(bad2).is_some() {
         println!("{}", crate::ZrErrorTrait::errmsg(::std::convert::AsRef::<dyn crate::ZrErrorTrait>::as_ref((err4).as_ref().unwrap())));
     }
-    let (content, textErr) = Greeting::__zr_from_value_11("hola");
+    let (content, textErr) = (match Greeting::__zr_from_value_11("hola") { ::std::result::Result::Ok(__zr_value_26) => (Some(__zr_value_26), None), ::std::result::Result::Err(__zr_error_27) => (None, Some(__zr_error_27)) });
     if !(textErr).is_some() {
         println!("{} {}", (content).unwrap(), Greeting::__zr_data_8_table()[((content).unwrap()) as usize]);
     }
-    let (grade, gradeErr) = Grade::__zr_from_value_15_static(&(Grade::__zr_data_12_table()[(g) as usize]));
+    let (grade, gradeErr) = (match Grade::__zr_from_value_15_static(&(Grade::__zr_data_12_table()[(g) as usize])) { ::std::result::Result::Ok(__zr_value_28) => (Some(__zr_value_28), None), ::std::result::Result::Err(__zr_error_29) => (None, Some(__zr_error_29)) });
     if !(gradeErr).is_some() {
         println!("{}", (grade).unwrap());
     }

@@ -1,6 +1,6 @@
 import { Parent } from "./model"
 main() {
  p := Parent:new()
- stdo.line(p.child.n) // ERROR: field child is prv
+ stdo.line(p.child.n) // ERROR: field child is prv // ERROR: field n is loc; use itn or pub to access it from another file
  c := Parent.hidden { n: 1 } // ERROR: field n is prv
 }

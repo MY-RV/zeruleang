@@ -73,10 +73,10 @@ impl std {
     fn __zr_values_1() -> &'static [Self; 1] {
         &[Self::A]
     }
-    fn __zr_from_key_2(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, _ZrError> {
         match value {
-            "A" => (::std::option::Option::Some(Self::A), ::std::option::Option::None),
-            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("invalid key for std")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            _ => ::std::result::Result::Err(_ZrError::from(::std::string::String::from("invalid key for std"))),
         }
     }
 }
@@ -98,11 +98,11 @@ impl Option {
     fn __zr_values_5() -> &'static [Self; 2] {
         &[Self::Some, Self::None]
     }
-    fn __zr_from_key_6(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+    fn __zr_from_key_6(value: &str) -> ::std::result::Result<Self, _ZrError> {
         match value {
-            "Some" => (::std::option::Option::Some(Self::Some), ::std::option::Option::None),
-            "None" => (::std::option::Option::Some(Self::None), ::std::option::Option::None),
-            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("invalid key for Option")))),
+            "Some" => ::std::result::Result::Ok(Self::Some),
+            "None" => ::std::result::Result::Ok(Self::None),
+            _ => ::std::result::Result::Err(_ZrError::from(::std::string::String::from("invalid key for Option"))),
         }
     }
 }
@@ -124,10 +124,10 @@ impl Vec {
     fn __zr_values_9() -> &'static [Self; 1] {
         &[Self::A]
     }
-    fn __zr_from_key_10(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+    fn __zr_from_key_10(value: &str) -> ::std::result::Result<Self, _ZrError> {
         match value {
-            "A" => (::std::option::Option::Some(Self::A), ::std::option::Option::None),
-            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("invalid key for Vec")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            _ => ::std::result::Result::Err(_ZrError::from(::std::string::String::from("invalid key for Vec"))),
         }
     }
 }
@@ -148,10 +148,10 @@ impl ZrError {
     fn __zr_values_13() -> &'static [Self; 1] {
         &[Self::A]
     }
-    fn __zr_from_key_14(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+    fn __zr_from_key_14(value: &str) -> ::std::result::Result<Self, _ZrError> {
         match value {
-            "A" => (::std::option::Option::Some(Self::A), ::std::option::Option::None),
-            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("invalid key for ZrError")))),
+            "A" => ::std::result::Result::Ok(Self::A),
+            _ => ::std::result::Result::Err(_ZrError::from(::std::string::String::from("invalid key for ZrError"))),
         }
     }
 }
@@ -174,12 +174,12 @@ impl E {
     fn __zr_values_17() -> &'static [Self; 3] {
         &[Self::values, Self::fromKey, Self::A]
     }
-    fn __zr_from_key_18(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+    fn __zr_from_key_18(value: &str) -> ::std::result::Result<Self, _ZrError> {
         match value {
-            "values" => (::std::option::Option::Some(Self::values), ::std::option::Option::None),
-            "fromKey" => (::std::option::Option::Some(Self::fromKey), ::std::option::Option::None),
-            "A" => (::std::option::Option::Some(Self::A), ::std::option::Option::None),
-            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("invalid key for E")))),
+            "values" => ::std::result::Result::Ok(Self::values),
+            "fromKey" => ::std::result::Result::Ok(Self::fromKey),
+            "A" => ::std::result::Result::Ok(Self::A),
+            _ => ::std::result::Result::Err(_ZrError::from(::std::string::String::from("invalid key for E"))),
         }
     }
 
@@ -234,22 +234,22 @@ impl String {
     fn __zr_values_22() -> &'static [Self; 2] {
         &[Self::as_str, Self::Other]
     }
-    fn __zr_from_key_23(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
+    fn __zr_from_key_23(value: &str) -> ::std::result::Result<Self, _ZrError> {
         match value {
-            "as_str" => (::std::option::Option::Some(Self::as_str), ::std::option::Option::None),
-            "Other" => (::std::option::Option::Some(Self::Other), ::std::option::Option::None),
-            _ => (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("invalid key for String")))),
+            "as_str" => ::std::result::Result::Ok(Self::as_str),
+            "Other" => ::std::result::Result::Ok(Self::Other),
+            _ => ::std::result::Result::Err(_ZrError::from(::std::string::String::from("invalid key for String"))),
         }
     }
-    fn __zr_from_value_24(value: &str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
-        if value == Self::__zr_data_21_table()[0] { return (::std::option::Option::Some(Self::as_str), ::std::option::Option::None); }
-        if value == Self::__zr_data_21_table()[1] { return (::std::option::Option::Some(Self::Other), ::std::option::Option::None); }
-        (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("invalid value for String"))))
+    fn __zr_from_value_24(value: &str) -> ::std::result::Result<Self, _ZrError> {
+        if value == Self::__zr_data_21_table()[0] { return ::std::result::Result::Ok(Self::as_str); }
+        if value == Self::__zr_data_21_table()[1] { return ::std::result::Result::Ok(Self::Other); }
+        ::std::result::Result::Err(_ZrError::from(::std::string::String::from("invalid value for String")))
     }
-    fn __zr_from_value_24_static(value: &&'static str) -> (::std::option::Option<Self>, ::std::option::Option<_ZrError>) {
-        if (*value) == Self::__zr_data_21_table()[0] { return (::std::option::Option::Some(Self::as_str), ::std::option::Option::None); }
-        if (*value) == Self::__zr_data_21_table()[1] { return (::std::option::Option::Some(Self::Other), ::std::option::Option::None); }
-        (::std::option::Option::None, ::std::option::Option::Some(_ZrError::from(::std::string::String::from("invalid value for String"))))
+    fn __zr_from_value_24_static(value: &&'static str) -> ::std::result::Result<Self, _ZrError> {
+        if (*value) == Self::__zr_data_21_table()[0] { return ::std::result::Result::Ok(Self::as_str); }
+        if (*value) == Self::__zr_data_21_table()[1] { return ::std::result::Result::Ok(Self::Other); }
+        ::std::result::Result::Err(_ZrError::from(::std::string::String::from("invalid value for String")))
     }
 }
 impl ::std::fmt::Display for String {
@@ -288,7 +288,7 @@ fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
     println!("{} {} {} {}", std::A, Option::Some, Vec::A, ZrError::A);
-    let (a, err) = E::__zr_from_key_18("A");
+    let (a, err) = (match E::__zr_from_key_18("A") { ::std::result::Result::Ok(__zr_value_27) => (::std::option::Option::Some(__zr_value_27), ::std::option::Option::None), ::std::result::Result::Err(__zr_error_28) => (::std::option::Option::None, ::std::option::Option::Some(__zr_error_28)) });
     if (err).is_some() {
         return;
     }
@@ -306,7 +306,7 @@ fn zr_main() {
         },
     }
     println!("{}", s);
-    let (stringCase, stringErr) = String::__zr_from_value_24("a");
+    let (stringCase, stringErr) = (match String::__zr_from_value_24("a") { ::std::result::Result::Ok(__zr_value_29) => (::std::option::Option::Some(__zr_value_29), ::std::option::Option::None), ::std::result::Result::Err(__zr_error_30) => (::std::option::Option::None, ::std::option::Option::Some(__zr_error_30)) });
     if (stringErr).is_some() {
         return;
     }
@@ -321,38 +321,38 @@ fn zr_main() {
             println!("wrong");
         },
     }
-    let count: usize = ((('__zr_blk_27: {
+    let count: usize = ((('__zr_blk_31: {
     match true {
         true => {
-            break '__zr_blk_27 vec![E::A];
+            break '__zr_blk_31 vec![E::A];
         },
         false => {
-            break '__zr_blk_27 vec![E::values];
+            break '__zr_blk_31 vec![E::values];
         },
     }
 })).len());
     println!("{}", count);
-    '__zr_blk_28: for i in 0..2 {
-        let x: i32 = ('__zr_blk_29: {
+    '__zr_blk_32: for i in 0..2 {
+        let x: i32 = ('__zr_blk_33: {
     match i {
         0 => {
-            continue '__zr_blk_28;
+            continue '__zr_blk_32;
         },
         _ => {
-            break '__zr_blk_29 7;
+            break '__zr_blk_33 7;
         },
     }
 });
         println!("{}", x);
     }
     'outer: loop {
-        let x2: i32 = ('__zr_blk_30: {
+        let x2: i32 = ('__zr_blk_34: {
     match true {
         true => {
             break 'outer;
         },
         false => {
-            break '__zr_blk_30 9;
+            break '__zr_blk_34 9;
         },
     }
 });

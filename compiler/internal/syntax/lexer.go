@@ -439,7 +439,11 @@ func (l *lexer) lexNumber(p Pos) {
 	text := l.src[start:l.off]
 	suffix := l.scanNumberSuffix()
 	if suffix != "" && !numSuffixes[suffix] {
-		l.errf(p, "unknown numeric suffix %q (use i8…i128, isize, u8…u128, usize, f32, f64)", suffix)
+		if kind == FLOAT {
+			l.errf(p, "unknown numeric suffix %q; use f32 or f64", suffix)
+		} else {
+			l.errf(p, "unknown numeric suffix %q; use i8…i128, isize, byte, u8…u128, usize, f32 or f64", suffix)
+		}
 		suffix = ""
 	}
 	l.toks = append(l.toks, Token{Kind: kind, Text: text, Suffix: suffix, Pos: p})

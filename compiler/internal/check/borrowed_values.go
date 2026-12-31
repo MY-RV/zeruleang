@@ -21,7 +21,7 @@ func (c *checker) renameSource(s *syntax.DeclStmt, value ir.Expr) string {
 	}
 	v := info.v
 	if v.Global != nil || v.Borrowed || v.Param && v.Mode != "*" ||
-		v.Type.Kind() == ir.KEnum || ir.IsPrimitive(v.Type) && !ir.IsText(v.Type) ||
+		ir.CopiesAutomatically(value.Type()) && !ir.IsLockToken(value.Type()) ||
 		v.IsView && c.liveViewAfter[id.Name] {
 		return ""
 	}

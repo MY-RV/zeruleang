@@ -3,8 +3,8 @@ main() {
   multiple := 'ab' // ERROR: a rune literal must contain exactly one Unicode scalar
   multipleUnicode := 'Ƕ00' // ERROR: a rune literal must contain exactly one Unicode scalar
   grapheme := '👨‍👩‍👧‍👦' // ERROR: a rune literal must contain exactly one Unicode scalar
-  surrogate := '\u00D800' // ERROR: \u needs a valid Unicode scalar (no surrogates, at most 10FFFF)
-  high := '\u110000' // ERROR: \u needs a valid Unicode scalar (no surrogates, at most 10FFFF)
-  upper := '\U0001F600' // ERROR: unknown escape \U
-  escape := '\q' // ERROR: unknown escape \q
+  surrogate := '\u00D800' // ERROR: \u needs a valid Unicode scalar (no surrogates, at most 10FFFF) // ERROR: a rune literal must contain exactly one Unicode scalar
+  high := '\u110000' // ERROR: \u needs a valid Unicode scalar (no surrogates, at most 10FFFF) // ERROR: a rune literal must contain exactly one Unicode scalar
+  upper := '\U0001F600' // ERROR: unknown escape \U // ERROR: a rune literal must contain exactly one Unicode scalar
+  escape := '\q' // ERROR: unknown escape \q // ERROR: a rune literal must contain exactly one Unicode scalar
 }

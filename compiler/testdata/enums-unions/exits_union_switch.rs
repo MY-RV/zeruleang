@@ -124,7 +124,7 @@ mod zr_rt {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) enum __zr_union_1 {
     Case0(Circle),
     Case1(Rect),
@@ -164,11 +164,11 @@ impl Priority {
     fn __zr_values_1() -> &'static [Self; 2] {
         &[Self::Low, Self::High]
     }
-    fn __zr_from_key_2(value: &str) -> (Option<Self>, Option<ZrError>) {
+    fn __zr_from_key_2(value: &str) -> ::std::result::Result<Self, ZrError> {
         match value {
-            "Low" => (Some(Self::Low), None),
-            "High" => (Some(Self::High), None),
-            _ => (None, Some(ZrError::from(String::from("invalid key for Priority")))),
+            "Low" => ::std::result::Result::Ok(Self::Low),
+            "High" => ::std::result::Result::Ok(Self::High),
+            _ => ::std::result::Result::Err(ZrError::from(String::from("invalid key for Priority"))),
         }
     }
 }
@@ -181,7 +181,7 @@ impl ::std::fmt::Display for Priority {
     }
 }
 
-fn area(s: __zr_union_1, p: Priority) -> i32 {
+fn area(s: &__zr_union_1, p: Priority) -> i32 {
     enum __zr_flow_4<Value, Exit0> {
         Value(Value),
         Exit0(Exit0),
@@ -189,7 +189,7 @@ fn area(s: __zr_union_1, p: Priority) -> i32 {
     match ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| -> __zr_flow_4<(), i32> {
         __zr_flow_4::Value({
             return __zr_flow_4::Exit0(('__zr_blk_5: {
-    match &(s) {
+    match s {
         __zr_union_1::Case0(s) => {
             match p {
                 Priority::High => {
@@ -225,9 +225,9 @@ fn area(s: __zr_union_1, p: Priority) -> i32 {
     }
 }
 
-fn returnFunction(s: __zr_union_1) -> i32 {
+fn returnFunction(s: &__zr_union_1) -> i32 {
     let value: i32 = ('__zr_blk_9: {
-    match &(s) {
+    match s {
         __zr_union_1::Case0(s) => {
             return s.radius;
         },
@@ -262,14 +262,14 @@ fn shapeForDefer() -> __zr_union_1 {
 fn main() { zr_rt::run(zr_main) }
 
 fn zr_main() {
-    println!("{}", area(__zr_union_1::Case0(Circle { radius: 3 }), Priority::High));
-    println!("{}", area(__zr_union_1::Case0(Circle { radius: 3 }), Priority::Low));
-    println!("{}", area(__zr_union_1::Case1(Rect { width: 2 }), Priority::High));
-    println!("{}", returnFunction(__zr_union_1::Case0(Circle { radius: 9 })));
+    println!("{}", area(&(__zr_union_1::Case0(Circle { radius: 3 })), Priority::High));
+    println!("{}", area(&(__zr_union_1::Case0(Circle { radius: 3 })), Priority::Low));
+    println!("{}", area(&(__zr_union_1::Case1(Rect { width: 2 })), Priority::High));
+    println!("{}", returnFunction(&(__zr_union_1::Case0(Circle { radius: 9 }))));
     'outer: for i in 0..3 {
         let shape: __zr_union_1 = __zr_union_1::Case0(Circle { radius: i });
         '__zr_blk_11: {
-            match &(shape) {
+            match &shape {
                 __zr_union_1::Case0(shape) => {
                     if shape.radius == 0 {
                         break '__zr_blk_11;
@@ -302,7 +302,7 @@ fn zr_main() {
     let mut __zr_result_21 = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(|| {
         ::std::mem::drop(__zr_once_20);
         '__zr_blk_17: {
-            match &(deferredShape) {
+            match &deferredShape {
                 __zr_union_1::Case0(deferredShape) => {
                     let radius: i32 = deferredShape.radius;
                     __zr_pending_15.push(__zr_actions_14::Action0((radius,)));
@@ -342,7 +342,7 @@ fn zr_main() {
         println!("{}", (kind).unwrap());
     }
     let shape: __zr_union_1 = neverUnion(true);
-    match &(shape) {
+    match &shape {
         __zr_union_1::Case0(shape) => {
             println!("{}", shape.radius);
         },

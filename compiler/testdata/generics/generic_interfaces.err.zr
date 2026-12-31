@@ -15,4 +15,4 @@ main() {
 }
 interface Broken { [text](x: i32): i32 } // ERROR: invalid signature for [text]
 interface Other { describe(): text }
-bridge(x: Named): Other => x // ERROR: expected Other, got Named
+bridge(x: Named): Other => x // ERROR: expected Other, got Named // ERROR: Named does not satisfy Other // ERROR: return needs an owned value

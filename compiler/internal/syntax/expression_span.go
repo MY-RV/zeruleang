@@ -11,7 +11,7 @@ func (ps *parser) recordSpan(x Expr, start Pos) {
 		return
 	}
 	switch x.(type) {
-	case *Call, *Selector, *Index, *DerefExpr, *Ident, *Paren:
+	case *Call, *Selector, *Index, *DerefExpr, *Ident, *Paren, *AsExpr, *LockExpr, *CheckedExpr:
 	default:
 		return
 	}
@@ -29,20 +29,24 @@ func (f *File) ExpressionAt(pos Pos) (Pos, string) {
 	if !ok {
 		return pos, ""
 	}
+	return span.start, span.text(f.source)
+}
+
+func (span expressionSpan) text(source string) string {
 	offset := func(p Pos) int {
 		at := 0
 		for line := 1; line < p.Line; line++ {
-			n := strings.IndexByte(f.source[at:], '\n')
+			n := strings.IndexByte(source[at:], '\n')
 			if n < 0 {
-				return len(f.source)
+				return len(source)
 			}
 			at += n + 1
 		}
-		return min(len(f.source), at+p.Col-1)
+		return min(len(source), at+p.Col-1)
 	}
 	start, end := offset(span.start), offset(span.end)
 	if start >= end {
-		return pos, ""
+		return ""
 	}
-	return span.start, f.source[start:end]
+	return source[start:end]
 }
