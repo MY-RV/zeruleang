@@ -20,7 +20,7 @@ function findZer() {
 
 async function activate(context) {
   const command = findZer();
-  const watcher = vscode.workspace.createFileSystemWatcher('**/*.zr');
+  const watcher = vscode.workspace.createFileSystemWatcher('**/{*.zr,zerulean.comp}');
   context.subscriptions.push(watcher);
   client = new LanguageClient(
     'zerulean',

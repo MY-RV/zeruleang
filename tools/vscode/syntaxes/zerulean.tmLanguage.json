@@ -3,7 +3,7 @@
   "name": "zerulean",
   "scopeName": "source.zr",
   "fileTypes": [
-    "zerulean"
+    "zr"
   ],
   "patterns": [
     {
@@ -36,7 +36,7 @@
     "declarations": {
       "patterns": [
         {
-          "match": "\\b(?:(pub|prv|loc|itn)\\s+)?(?:(explicit)\\s+)?(?:(struct)|(enum)|(type)|(interface))\\s+([A-Z]\\w*(?:\\.[A-Z]\\w*)*)",
+          "match": "^\\s*(?:(pub|prv|loc|itn)\\s+)?(?:(explicit)\\s+(?=interface\\b))?(?:(struct)|(enum)|(type)(?=\\s+[\\p{L}_][\\p{L}\\p{Nd}_]*\\s*=)|(interface))\\s+([\\p{L}_][\\p{L}\\p{Nd}_]*(?:\\.[\\p{L}_][\\p{L}\\p{Nd}_]*)*)",
           "captures": {
             "1": {
               "name": "storage.modifier.zr"
@@ -62,7 +62,7 @@
           }
         },
         {
-          "begin": "^(?:(pub|prv|loc|itn)\\s+)?(?:(unsafe)\\b(?:\\s*(\\(\\s*\\{[^}]*\\}\\s*\\)))?\\s*)?([&*])?(?:([A-Z]\\w*(?:\\.[A-Z]\\w*)*)([.:]))?(?!(?:unsafe|for)\\b)([A-Za-z_][A-Za-z0-9_]*)\\s*(<[^>]*>)?\\s*(\\()",
+          "begin": "^(?:(pub|prv|loc|itn)\\s+)?(?:(unsafe)\\b(?:\\s*(\\(\\s*\\{[^}]*\\}\\s*\\)))?\\s*)?([&*])?(?:(\\p{Lu}[\\p{L}\\p{Nd}_]*(?:\\.\\p{Lu}[\\p{L}\\p{Nd}_]*)*)([.:]))?(?!(?:unsafe|for|if|elif|else|match|in|lock|checked|async|fiber|thread|return|defer|yield|raise|rescue|break|continue)\\b)([\\p{L}_][\\p{L}\\p{Nd}_]*)\\s*(<(?:[^<>]|\\g<8>)*>)?\\s*(\\()",
           "beginCaptures": {
             "1": {
               "name": "storage.modifier.zr"
@@ -104,7 +104,7 @@
               "include": "#comments"
             },
             {
-              "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(!)?(\\?)?(?=\\s*:(?!=))",
+              "match": "\\b([\\p{L}_][\\p{L}\\p{Nd}_]*)(!)?(\\?)?(?=\\s*:(?!=))",
               "captures": {
                 "1": {
                   "name": "variable.parameter.zr"
@@ -126,7 +126,7 @@
           ]
         },
         {
-          "match": "^\\s+([A-Za-z_][A-Za-z0-9_]*)(!)?(\\?)?(?=\\s*:(?!=))",
+          "match": "^\\s+([\\p{L}_][\\p{L}\\p{Nd}_]*)(!)?(\\?)?(?=\\s*:(?!=))",
           "captures": {
             "1": {
               "name": "variable.other.property.zr"
@@ -162,7 +162,7 @@
           "include": "#types"
         },
         {
-          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(!)(?=\\s*:)",
+          "match": "\\b([\\p{L}_][\\p{L}\\p{Nd}_]*)(!)(?=\\s*:)",
           "captures": {
             "2": {
               "name": "keyword.operator.fixed.zr"
@@ -179,7 +179,7 @@
           "include": "#operators"
         },
         {
-          "match": "\\[([A-Za-z_][A-Za-z0-9_]*)\\]",
+          "match": "(?<![\\p{L}\\p{Nd}_\\])])\\[([\\p{L}_][\\p{L}\\p{Nd}_]*)\\](?=\\s*\\()",
           "captures": {
             "1": {
               "name": "support.function.protocol.zr"
@@ -187,7 +187,7 @@
           }
         },
         {
-          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(?=\\s*:(?![=:]))",
+          "match": "\\b([\\p{L}_][\\p{L}\\p{Nd}_]*)(?=\\s*:(?![=:]))",
           "captures": {
             "1": {
               "name": "variable.other.property.zr"
@@ -196,14 +196,14 @@
         },
         {
           "name": "variable.other.readwrite.zr",
-          "match": "\\b[a-z_][A-Za-z0-9_]*\\b"
+          "match": "\\b[\\p{L}_][\\p{L}\\p{Nd}_]*\\b"
         }
       ]
     },
     "labels": {
       "patterns": [
         {
-          "match": "\\b(for|break|continue|return|match|if|lock|async|fiber|thread|checked)(#[A-Za-z_][A-Za-z0-9_]*)",
+          "match": "\\b(for|break|continue|return|match|if|elif|else|defer|lock|async|fiber|thread|checked)(#[\\p{L}_][\\p{L}\\p{Nd}_]*)",
           "captures": {
             "1": {
               "name": "keyword.control.zr"
@@ -214,7 +214,7 @@
           }
         },
         {
-          "match": "\\b(for|break|continue|return|match|if|lock|async|fiber|thread|checked)(#)",
+          "match": "\\b(return|defer)(#)(?![\\p{L}\\p{Nd}_])",
           "captures": {
             "1": {
               "name": "keyword.control.zr"
@@ -230,32 +230,27 @@
       "patterns": [
         {
           "name": "keyword.control.zr",
-          "match": "\\b(if|elif|else|for|in|match|return|break|continue|raise|rescue|defer|yield|select|await|async|fiber|thread|checked|lock|unsafe)\\b"
+          "match": "\\b(if|elif|else|for|in|match|return|break|continue|raise|rescue|defer|yield|async|fiber|thread|checked|lock|unsafe)\\b"
         },
         {
           "name": "keyword.control.import.zr",
-          "match": "\\b(import|export|from|extend|as)\\b"
+          "match": "\\b(import|from|extend|as)\\b"
         },
         {
-          "match": "\\b(?:(struct)|(enum)|(type)|(interface))\\b",
-          "captures": {
-            "1": {
-              "name": "storage.type.class.zr"
-            },
-            "2": {
-              "name": "storage.type.enum.zr"
-            },
-            "3": {
-              "name": "storage.type.type.zr"
-            },
-            "4": {
-              "name": "storage.type.interface.zr"
-            }
-          }
+          "name": "invalid.deprecated.zr",
+          "match": "\\bexport\\b"
+        },
+        {
+          "name": "storage.type.class.zr",
+          "match": "\\bstruct\\b"
+        },
+        {
+          "name": "storage.type.enum.zr",
+          "match": "\\benum\\b"
         },
         {
           "name": "storage.modifier.zr",
-          "match": "\\b(pub|prv|loc|itn|explicit)\\b"
+          "match": "\\b(pub|prv|loc|itn)\\b"
         },
         {
           "name": "constant.language.zr",
@@ -271,7 +266,7 @@
         },
         {
           "name": "support.variable.zr",
-          "match": "\\b(stdo|stde|stdi)\\b"
+          "match": "\\b(stdo|stde|stdi|stdp)\\b"
         }
       ]
     },
@@ -279,18 +274,18 @@
       "patterns": [
         {
           "name": "support.type.primitive.zr",
-          "match": "\\b(i8|i16|i32|i64|i128|isize|u8|u16|u32|u64|u128|usize|f32|f64|bool|text|utf8|byte|rune|Error|void|Textable|Ordered|Equatable|Integer)\\b"
+          "match": "\\b(i8|i16|i32|i64|i128|isize|u8|u16|u32|u64|u128|usize|f32|f64|bool|text|utf8|utf16|utf32|byte|rune|Error|void|Textable|Ordered|Equatable|Integer)\\b"
         },
         {
           "name": "entity.name.type.class.zr",
-          "match": "\\b[A-Z]\\w*\\b"
+          "match": "\\b\\p{Lu}[\\p{L}\\p{Nd}_]*\\b"
         }
       ]
     },
     "calls": {
       "patterns": [
         {
-          "match": "(\\.|:)?([A-Za-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+          "match": "(\\.|:)?([\\p{L}_][\\p{L}\\p{Nd}_]*)\\s*(?=\\()",
           "captures": {
             "1": {
               "name": "punctuation.accessor.zr"
@@ -301,7 +296,7 @@
           }
         },
         {
-          "match": "(\\.)([A-Za-z_][A-Za-z0-9_]*)",
+          "match": "(\\.)([\\p{L}_][\\p{L}\\p{Nd}_]*)",
           "captures": {
             "1": {
               "name": "punctuation.accessor.zr"
@@ -317,11 +312,23 @@
       "patterns": [
         {
           "name": "constant.numeric.hex.zr",
-          "match": "\\b0x[0-9a-fA-F][0-9a-fA-F_]*(i8|i16|i32|i64|i128|isize|u8|u16|u32|u64|u128|usize|byte)?\\b"
+          "match": "\\b0x[0-9A-Fa-f](_?[0-9A-Fa-f])*(i8|i16|i32|i64|i128|isize|u8|u16|u32|u64|u128|usize|byte|f32|f64)?\\b"
+        },
+        {
+          "name": "constant.numeric.binary.zr",
+          "match": "\\b0b[01](_?[01])*(i8|i16|i32|i64|i128|isize|u8|u16|u32|u64|u128|usize|byte|f32|f64)?\\b"
+        },
+        {
+          "name": "invalid.illegal.numeric-suffix.zr",
+          "match": "\\b[0-9][0-9_]*(\\.[0-9][0-9_]*([eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)(i8|i16|i32|i64|i128|isize|u8|u16|u32|u64|u128|usize|byte)\\b"
         },
         {
           "name": "constant.numeric.zr",
-          "match": "\\b\\d[\\d_]*(\\.\\d[\\d_]*)?([eE][+-]?\\d+)?(i8|i16|i32|i64|i128|isize|u8|u16|u32|u64|u128|usize|f32|f64)?\\b"
+          "match": "\\b[0-9][0-9_]*(\\.[0-9][0-9_]*([eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)(f32|f64)?\\b"
+        },
+        {
+          "name": "constant.numeric.zr",
+          "match": "\\b[0-9][0-9_]*(i8|i16|i32|i64|i128|isize|u8|u16|u32|u64|u128|usize|byte|f32|f64)?\\b"
         }
       ]
     },
@@ -329,7 +336,7 @@
       "patterns": [
         {
           "name": "keyword.operator.assignment.zr",
-          "match": ":=|\\+=|-=|\\*=|/=|%=|<<=|>>=|[&|^]=|(?<![=!<>])=(?![=>])"
+          "match": ":=|\\+=|-=|\\*=|/=|%=|<<=|>>=|[&|^]="
         },
         {
           "name": "keyword.operator.arrow.zr",
@@ -345,7 +352,7 @@
         },
         {
           "name": "keyword.operator.comparison.zr",
-          "match": "==|!=|<=|>=|<|>"
+          "match": "===|==|!=|<=|>=|<|>"
         },
         {
           "name": "keyword.operator.logical.zr",
@@ -357,7 +364,11 @@
         },
         {
           "name": "keyword.operator.zr",
-          "match": "[?&|]"
+          "match": "\\?\\?|[?&|@~]"
+        },
+        {
+          "name": "keyword.operator.assignment.zr",
+          "match": "="
         }
       ]
     },
@@ -405,7 +416,7 @@
         },
         {
           "name": "constant.character.rune.zr",
-          "match": "'(?:\\\\(?:[nrt0'\\\\\\\"{}]|x[0-7][0-9A-Fa-f]|u[0-9A-Fa-f]{6})|[^'\\\\\\r\\n])'"
+          "match": "'(?:\\\\(?:[nrt0'\\\\\\\"{}]|x[0-7][0-9A-Fa-f]|u(?:10|0[1-9A-Fa-f]|00(?![dD][89A-Fa-f]))[0-9A-Fa-f]{4}(?![0-9A-Fa-f]))|[^'\\\\\\r\\n])'"
         }
       ]
     },
@@ -422,7 +433,7 @@
       "patterns": [
         {
           "name": "constant.character.escape.zr",
-          "match": "\\\\(?:[nrt0\\\\\"{}]|x[0-7][0-9A-Fa-f]|u[0-9A-Fa-f]{6})"
+          "match": "\\\\(?:[nrt0\\\\\"{}]|x[0-7][0-9A-Fa-f]|u(?:10|0[1-9A-Fa-f]|00(?![dD][89A-Fa-f]))[0-9A-Fa-f]{4}(?![0-9A-Fa-f]))"
         },
         {
           "name": "meta.interpolation.zr",
@@ -441,6 +452,9 @@
           "contentName": "source.zr.embedded",
           "patterns": [
             {
+              "include": "#braces"
+            },
+            {
               "include": "#code"
             }
           ]
@@ -451,7 +465,7 @@
       "patterns": [
         {
           "name": "meta.attribute.zr",
-          "match": "^\\s*(#\\[)([A-Za-z_][A-Za-z0-9_]*)(?:(\\()(\"[^\"]*\")(\\)))?(\\])",
+          "match": "^\\s*(#\\[)\\s*([\\p{L}_][\\p{L}\\p{Nd}_]*)\\s*(?:(\\()\\s*(\"[^\"]*\")\\s*(\\))\\s*)?(\\])",
           "captures": {
             "1": {
               "name": "punctuation.definition.attribute.zr"
@@ -472,6 +486,18 @@
               "name": "punctuation.definition.attribute.zr"
             }
           }
+        }
+      ]
+    },
+    "braces": {
+      "begin": "\\{",
+      "end": "\\}",
+      "patterns": [
+        {
+          "include": "#braces"
+        },
+        {
+          "include": "#code"
         }
       ]
     }

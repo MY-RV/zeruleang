@@ -27,7 +27,7 @@ provision:
       #!/bin/bash
       set -eux
       apt-get update
-      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential ca-certificates curl
+      DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential ca-certificates clang curl rsync
   - mode: user
     script: |
       #!/bin/bash
