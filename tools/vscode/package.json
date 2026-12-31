@@ -1,10 +1,10 @@
 {
   "name": "zerulean",
-  "displayName": "zerulean",
-  "description": "zerulean: colores, errores en vivo, definiciones y documentación",
+  "displayName": "Zerulean",
+  "description": "Zerulean language support: highlighting, live diagnostics, go to definition, and hover documentation",
   "version": "0.4.1",
   "publisher": "my-rv",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/MY-RV/zeruleang"
@@ -21,12 +21,13 @@
   ],
   "contributes": {
     "configuration": {
-      "title": "zerulean",
+      "title": "Zerulean",
       "properties": {
         "zerulean.server.path": {
           "type": "string",
           "default": "zer",
-          "description": "Ruta al ejecutable zer. Por defecto se busca en PATH. Reinicia el editor tras cambiarla."
+          "scope": "machine",
+          "description": "Path to the zer executable. Searched for in Go's bin folders and then in PATH by default. Restart the editor after changing it."
         }
       }
     },
@@ -34,6 +35,7 @@
       {
         "id": "zerulean",
         "aliases": [
+          "Zerulean",
           "zerulean"
         ],
         "extensions": [

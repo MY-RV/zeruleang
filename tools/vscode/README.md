@@ -1,12 +1,11 @@
-# zerulean para Cursor / VS Code
+# Zerulean for Cursor and VS Code
 
-Colores, errores y advertencias en vivo, Ctrl/Cmd+click para ir a la definición y
-hover con firmas, comentarios `//` y una referencia breve del lenguaje en español.
-`zerulean.comp` se abre como YAML.
+Highlighting, live errors and warnings, Ctrl/Cmd+click to go to a definition, and hover with
+signatures, `//` comments and a short language reference. `zerulean.comp` opens as YAML.
 
-## Instalar
+## Install
 
-Desde la raíz del repo:
+From the root of the repository, build the compiler:
 
 ```sh
 cd compiler
@@ -14,41 +13,38 @@ mkdir -p ~/go/bin
 go build -o ~/go/bin/zer ./cmd/zer
 ```
 
-En Cursor o VS Code: `Cmd+Shift+P` → **Extensions: Install from VSIX…** →
-[`zerulean-0.4.1.vsix`](zerulean-0.4.1.vsix) de esta carpeta. Abre un archivo `.zr` guardado en disco.
-La extensión ejecuta `zer lsp` por stdio. Busca `zer` en PATH; también puedes indicar
-la ruta absoluta en Ajustes → `zerulean.server.path` y reiniciar el editor.
-El canal **zerulean Language Server** de Salida muestra los problemas de inicio.
+Then build the extension package, with Node 22 or later:
 
-## Alcance
+```sh
+cd ../tools/vscode
+npm ci
+npx @vscode/vsce package
+```
 
-El servidor usa las fuentes sin guardar, sigue imports locales y dependencias de
-`zerulean.comp`, y conserva la navegación en los fragmentos que se puedan parsear.
-Resuelve variables, parámetros, funciones, tipos, campos, métodos, casos de enums,
-interfaces, alias, imports, extensiones y etiquetas de bloques.
-Los colores dependen del tema del editor.
+In Cursor or VS Code: `Cmd+Shift+P` → **Extensions: Install from VSIX…** and pick the file you just
+built. Open a `.zr` file saved on disk. The extension runs `zer lsp` over stdio. It looks for
+`zer` in PATH and in the Go folders; you can also set its absolute path in Settings →
+`zerulean.server.path` and restart the editor. The **Zerulean Language Server** output channel shows
+startup problems.
 
-Solo revisa zerulean: no emite Rust ni llama a cargo/rustc. Los imports `rust:` no se
-cargan; para ellos usa `zer check` con la VM de Lima. Una biblioteca abierta sin
-su archivo de entrada conserva la comprobación del compilador de que exista
-`main()`; abre también el archivo que la importa para revisarlos como un programa.
-La inferencia del hover es parcial en expresiones complejas o genéricas; puede
-mostrar `?` cuando no logra determinar el tipo.
+## What it covers
 
-## Quitar
+The server uses unsaved sources, follows local imports and the dependencies in `zerulean.comp`, and
+keeps navigation working in the parts of a file that can be parsed. It resolves variables,
+parameters, functions, types, fields, methods, enum cases, interfaces, aliases, imports,
+extensions and block labels. Colors depend on the editor theme.
 
-Desinstala **zerulean** (`my-rv.zerulean`) desde Extensiones. Para quitar también el compilador:
+It only checks Zerulean: it does not emit Rust or call cargo or rustc. For `rust:` imports it reads the
+crate descriptions that `zer check` saves, so run `zer check main.zr` once from the project, with your
+own entry file; it needs Rust and its sources (`rustup component add rust-src`). A library opened without its entry file still gets the compiler's check that `main()` exists;
+open the file that imports it to check them together.
+Hover inference is partial in complex or generic expressions, and may show `?` when it cannot tell
+the type.
+
+## Remove
+
+Uninstall **Zerulean** (`my-rv.zerulean`) from Extensions. To remove the compiler too:
 
 ```sh
 rm ~/go/bin/zer
-```
-
-## Rehacer el .vsix
-
-Desde la raíz del repo, instala las dependencias de la extensión y genera el paquete.
-
-```sh
-cd tools/vscode
-npm ci
-npx @vscode/vsce package
 ```

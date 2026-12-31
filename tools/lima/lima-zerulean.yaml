@@ -1,9 +1,10 @@
-# VM de Lima donde viven Rust y cargo para zerulean. El Mac no tiene Rust: zer (Go) genera el
-# código y compila/corre dentro de esta VM. Los proyectos cargo viven en el disco propio de la VM
-# (~/zerulean-build, como un volumen de Docker). Del Mac solo ve, en lectura, el repo y los crates
-# vendoreados; nada más del home, y no puede escribir en el Mac.
-#   crear:   limactl create --name=zerulean tools/lima/lima-zerulean.yaml && limactl start zerulean
-#   borrar:  limactl delete --force zerulean
+# Lima VM that holds Rust and cargo for Zerulean. The Mac needs no Rust: zer (Go) generates the
+# code, then builds and runs it inside this VM. Cargo projects live on the VM's own disk
+# (~/zerulean-build, like a Docker volume). From the Mac it only sees, read-only, the repository and
+# the vendored crates; nothing else from your home, and it cannot write to the Mac.
+# Set the first mount below to the path of your clone.
+#   create:  limactl create --name=zerulean tools/lima/lima-zerulean.yaml && limactl start zerulean
+#   delete:  limactl delete --force zerulean
 vmType: vz
 arch: aarch64
 cpus: 8

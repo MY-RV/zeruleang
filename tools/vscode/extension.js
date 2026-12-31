@@ -6,8 +6,8 @@ const { LanguageClient } = require('vscode-languageclient/node');
 
 let client;
 
-// Cursor y VS Code abiertos desde el Dock no siempre ven el PATH de la terminal: si no hay ruta
-// configurada, se busca zer en los lugares de Go antes de confiar en el PATH.
+// Cursor and VS Code do not always see the terminal PATH when opened from the Dock: with no
+// configured path, look for zer where Go installs it before relying on PATH.
 function findZer() {
   const configured = vscode.workspace.getConfiguration('zerulean').get('server.path', '');
   if (configured && configured !== 'zer') return configured;
@@ -24,19 +24,19 @@ async function activate(context) {
   context.subscriptions.push(watcher);
   client = new LanguageClient(
     'zerulean',
-    'zerulean',
+    'Zerulean',
     { command, args: ['lsp'] },
     {
       documentSelector: [{ scheme: 'file', language: 'zerulean' }],
       synchronize: { fileEvents: watcher },
-      outputChannelName: 'zr Language Server',
+      outputChannelName: 'Zerulean Language Server',
     },
   );
   context.subscriptions.push(client);
   try {
     await client.start();
   } catch (err) {
-    vscode.window.showErrorMessage(`zerulean: no se pudo iniciar \`${command} lsp\`. Revisa el ajuste zerulean.server.path. (${err.message || err})`);
+    vscode.window.showErrorMessage(`Zerulean: could not start \`${command} lsp\`. Check the zerulean.server.path setting. (${err.message || err})`);
   }
 }
 
