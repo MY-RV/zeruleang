@@ -20,8 +20,8 @@ Total: 9
 |---|---|---|---|
 | [Un programa](../docs/language/definition.es.md#1-un-programa) | [Saludo](basics/hello.zr) | Llamar a una función e interpolar texto. | [Ver](basics/test/hello.out) |
 | [Control de flujo](../docs/language/definition.es.md#4-decidir-y-repetir) | [Rangos](basics/ranges.zr) | Sumar hasta alcanzar un límite y salir con `break`. | [Ver](basics/test/ranges.out) |
-| [Funciones](../docs/language/definition.es.md#3-funciones) | [Horas y minutos](functions/returns.zr) | Recibir dos resultados de una llamada. | [Ver](functions/test/returns.out) |
-| [Entrada estándar](../docs/language/definition.es.md#1-un-programa) | [Numerar líneas](io/lines.zr) | Leer [ciudades](io/test/lines.in) hasta encontrar `nil`. | [Ver](io/test/lines.out) |
+| [Funciones](../docs/language/definition.es.md#tuplas) | [Horas y minutos](functions/returns.zr) | Recibir dos resultados de una llamada. | [Ver](functions/test/returns.out) |
+| [Entrada estándar](../docs/language/definition.es.md#14-módulos-y-proyecto) | [Numerar líneas](io/lines.zr) | Leer [ciudades](io/test/lines.in) hasta encontrar `nil`. | [Ver](io/test/lines.out) |
 | [Conversiones](../docs/language/definition.es.md#13-texto) | [Sumar números](io/numbers.zr) | Convertir [texto](io/test/numbers.in) con `as` y manejar el error. | [Ver](io/test/numbers.out) |
 | [Arreglos](../docs/language/definition.es.md#12-arreglos) | [Ofertas](arrays/pipeline.zr) | Filtrar precios y aplicar un descuento con `map`. | [Ver](arrays/test/pipeline.out) |
 | [Arreglos](../docs/language/definition.es.md#12-arreglos) | [Historial](arrays/stack.zr) | Volver por las páginas visitadas con `pop`. | [Ver](arrays/test/stack.out) |

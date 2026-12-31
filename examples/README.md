@@ -20,8 +20,8 @@ Total: 9
 |---|---|---|---|
 | [A program](../docs/language/definition.md#1-a-program) | [Hello](basics/hello.zr) | Call a function and interpolate text. | [View](basics/test/hello.out) |
 | [Control flow](../docs/language/definition.md#4-decisions-and-loops) | [Ranges](basics/ranges.zr) | Add numbers up to a limit and exit with `break`. | [View](basics/test/ranges.out) |
-| [Functions](../docs/language/definition.md#3-functions) | [Hours and minutes](functions/returns.zr) | Get two values from one call. | [View](functions/test/returns.out) |
-| [Standard input](../docs/language/definition.md#1-a-program) | [Number lines](io/lines.zr) | Read [city names](io/test/lines.in) until you get `nil`. | [View](io/test/lines.out) |
+| [Functions](../docs/language/definition.md#tuples) | [Hours and minutes](functions/returns.zr) | Get two values from one call. | [View](functions/test/returns.out) |
+| [Standard input](../docs/language/definition.md#14-modules-and-project-structure) | [Number lines](io/lines.zr) | Read [city names](io/test/lines.in) until you get `nil`. | [View](io/test/lines.out) |
 | [Conversions](../docs/language/definition.md#13-text) | [Add numbers](io/numbers.zr) | Convert [text](io/test/numbers.in) with `as` and handle the error. | [View](io/test/numbers.out) |
 | [Arrays](../docs/language/definition.md#12-arrays) | [Discounts](arrays/pipeline.zr) | Filter prices and apply a discount with `map`. | [View](arrays/test/pipeline.out) |
 | [Arrays](../docs/language/definition.md#12-arrays) | [History](arrays/stack.zr) | Go back through visited pages with `pop`. | [View](arrays/test/stack.out) |

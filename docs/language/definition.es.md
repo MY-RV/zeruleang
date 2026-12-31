@@ -1,16 +1,16 @@
-# zerulean v0
+# Definición de Zerulean
 
-## Qué es zerulean
+## Qué es Zerulean
 
-zerulean es un lenguaje de programación de propósito general. Comprueba los tipos antes de ejecutar el programa y se compila a Rust, es decir, el compilador traduce tu código a código de Rust. De Rust viene también su manejo de la memoria: no hay un recolector de basura que recorra los objetos para ver cuáles se pueden liberar. En su lugar, cada dato tiene un dueño, se puede prestar, y solo se cuentan referencias cuando lo compartes a propósito.
+Zerulean es un lenguaje de programación de propósito general. Comprueba los tipos antes de ejecutar el programa y se compila a Rust, es decir, el compilador traduce tu código a código de Rust. De Rust viene también su manejo de la memoria: no hay un recolector de basura que recorra los objetos para ver cuáles se pueden liberar. En su lugar, cada dato tiene un dueño, se puede prestar, y solo se cuentan referencias cuando lo compartes a propósito.
 
-Nació como un experimento personal, para ir más allá de lo que se había logrado con SugarLang. Reúne lo que sirve de varios lenguajes sin proponerse sustituir a ninguno: sustituir otro lenguaje sería una tarea titánica, y los gustos de quien diseña zerulean no tienen por qué ser los de todo el mundo. TypeScript es una inspiración fuerte, pero zerulean tiene identidad propia.
+Nació como un experimento personal, para ir más allá de lo que se había logrado con SugarLang. Reúne lo que sirve de varios lenguajes sin proponerse sustituir a ninguno: sustituir otro lenguaje sería una tarea titánica, y los gustos de quien diseña Zerulean no tienen por qué ser los de todo el mundo. TypeScript es una inspiración fuerte, pero Zerulean tiene identidad propia.
 
 Escribir el código de todos los días debe ser cómodo, y cambiarlo de estructura también. Cuando importa el rendimiento, tienes que poder decidir cómo se hace una operación, aunque eso te cueste escribir un poco más. En ambos casos se busca lo mismo: tener lo necesario a mano y conservar el control.
 
-v0 es solo el núcleo: queda terminada cuando funciona el lenguaje, sin que haga falta una aplicación completa encima. Lo que compila hoy a través de Rust es v0- (0.0.X); v0 es 0.1.X, que agrega las referencias con candado, los punteros, la memoria de bajo nivel, los arreglos de tamaño fijo y los tipos del tiempo, y deja la semántica de memoria y concurrencia terminada sobre Rust; v0+ (0.2.X) compilará con LLVM. La reactividad y las colas de mensajes llegan después.
+Este documento define v0, que es la versión 0.1: solo el núcleo del lenguaje, que hoy compila a través de Rust. Incluye las referencias con candado, los punteros, la memoria de bajo nivel, los arreglos de tamaño fijo y los tipos del tiempo. Para la versión 0.2 la idea es compilar con LLVM, sin cerrarse a eso: también interesa probar GCC y otras opciones, y comparar qué ventajas da cada una. Ese cambio no debería alterar lo que significa un programa. La reactividad y las colas de mensajes llegan después.
 
-Casi todo lo que sigue lo decidió quien diseña zerulean. Algunas reglas de 0.1 no las decidió él, sino que se cerraron siguiendo a Rust, el referente, y él todavía puede objetarlas; cada una dice que es como Rust, y la lista completa está en [preguntas-0.1.md](preguntas-0.1.md), en «Lo que se cierra como Rust», y en `sot.md`, en «Lo que se da por hecho». Lo del capítulo 20 son convenciones tomadas de otros lenguajes, que todavía se pueden cambiar. Los principios de los que sale todo esto, y cómo se llena un hueco sin inventar, están en la [guía](guia.md).
+Casi todo lo que sigue es una decisión de diseño de Zerulean. Donde no había una preferencia propia, se siguió a Rust, y el texto lo dice. Lo del capítulo 20 son convenciones tomadas de otros lenguajes, que todavía se pueden cambiar. Las razones están en las [decisiones](decisions.es.md), y los principios de los que sale todo esto, en la [guía](guide.es.md).
 
 ## Índice
 
@@ -31,13 +31,13 @@ Casi todo lo que sigue lo decidió quien diseña zerulean. Algunas reglas de 0.1
 15. [Métodos, interfaces y extensiones](#15-métodos-interfaces-y-extensiones)
 16. [Protocolos, operadores y recorridos](#16-protocolos-operadores-y-recorridos)
 17. [Concurrencia](#17-concurrencia)
-18. [Lo que zerulean no tiene](#18-lo-que-zerulean-no-tiene)
+18. [Lo que Zerulean no tiene](#18-lo-que-zerulean-no-tiene)
 19. [Después de v0](#19-después-de-v0)
 20. [Lo que se da por hecho](#20-lo-que-se-da-por-hecho)
 
 ## 1. Un programa
 
-Fuera de las funciones, un archivo solo contiene declaraciones: funciones, tipos, constantes (`tope! := 42`) e importaciones. El programa empieza a ejecutarse en `main()`, como en Go.
+Fuera de las funciones, un archivo solo contiene declaraciones: funciones, tipos, variables, constantes (`tope! := 42`) e importaciones. El programa empieza a ejecutarse en `main()`, como en Go.
 
 ```zr
 saludar(nombre: text) {
@@ -51,7 +51,7 @@ main() {
 
 `saludar` recibe un texto y no devuelve nada; `main` la llama. Las llaves dentro de las comillas meten el valor de `nombre` en el texto. `stdo` es la salida normal del programa y su método `line` escribe una línea con su salto; `write` escribe sin añadirlo. Los comentarios van después de `//`. Junto a `stdo` están `stdi`, la entrada, y `stde`, la salida de errores. Los tres se usan sin importar nada.
 
-`main` puede devolver un `i32`, el código con el que termina el programa. Los argumentos y el entorno se leen de `stdp`, el proceso, que está a mano como los otros tres canales:
+`main` puede devolver un `i32`, el código con el que termina el programa. Los argumentos y el entorno se leen de `stdp`, el proceso, que está a mano como los tres canales:
 
 ```zr
 main(): i32 {
@@ -70,7 +70,7 @@ Al salir con `return` corren los `defer`. `stdp.exit(1)` termina ahí mismo, des
 
 ## 2. Variables y tipos básicos
 
-Una variable se declara con `:=` y zerulean deduce su tipo a partir del valor. Si prefieres escribir el tipo, va después del nombre y de dos puntos, y el valor va después de `=`. Esa misma forma, `nombre: tipo`, sirve para los campos y los parámetros. Una vez declarada, la variable se puede cambiar con `=`, salvo que le pongas `!` justo después del nombre: entonces queda fija.
+Una variable se declara con `:=` y Zerulean deduce su tipo a partir del valor. Si prefieres escribir el tipo, va después del nombre y de dos puntos, y el valor va después de `=`. Esa misma forma, `nombre: tipo`, sirve para los campos y los parámetros. Una vez declarada, la variable se puede cambiar con `=`, salvo que le pongas `!` justo después del nombre: entonces queda fija.
 
 ```zr
 main() {
@@ -87,9 +87,9 @@ main() {
 }
 ```
 
-`!` congela la asignación y nada más. A `xs` no le puedes poner otro arreglo, pero al arreglo que tiene sí le puedes agregar elementos. Dentro de una función tampoco quiere decir que el valor se calcule al compilar: `dato! := leer()` es válido aunque `leer` corra con el programa en marcha. Una variable siempre se declara con su valor: `n: i32` sin valor no compila, porque zerulean no tiene valores por defecto que ponerle.
+`!` congela la asignación y nada más. A `xs` no le puedes poner otro arreglo, pero al arreglo que tiene sí le puedes agregar elementos. Dentro de una función tampoco quiere decir que el valor se calcule al compilar: `dato! := leer()` es válido aunque `leer` corra con el programa en marcha. Una variable siempre se declara con su valor: `n: i32` sin valor no compila, porque Zerulean no tiene valores por defecto que ponerle.
 
-Fuera de las funciones es distinto: un `x!` del nivel superior es una constante, y su valor se calcula al compilar. Solo puede usar literales, operadores, arreglos y structs hechos de otras constantes:
+Fuera de las funciones es distinto: un `x!` del nivel superior es una constante, y su valor se calcula al compilar. Solo puede usar literales, operadores, arreglos y structs hechos de otras constantes, y un resultado decimal tiene que ser finito. Quedan fuera el `? :` y leer por índice. El tipo se fija con el sufijo del número, y la única llamada que se admite es `Extern:new`, para [C](#librerías-de-c):
 
 ```zr
 TAM! := 4 * 1024
@@ -99,9 +99,9 @@ NOMBRES! := ["ana", "luis"]
 
 Las funciones que corren al compilar, como las `const fn` de Rust, llegan después.
 
-Un nombre se declara una sola vez en cada bloque. Y dentro de un bloque no puedes declarar un nombre que tape a otro que ya se veía desde afuera, sea una variable, un parámetro, algo importado o una función del mismo archivo. En los dos casos el programa no compila. La razón es que un nombre tapado sin querer cuesta mucho tiempo encontrarlo, y es mejor que lo señale el compilador.
+Un nombre se declara una sola vez en cada bloque. Y dentro de un bloque no puedes declarar un nombre que tape a otro que ya se veía desde afuera, sea una variable, un parámetro, algo importado o una función del mismo archivo. En los dos casos el programa no compila. La razón es que encontrar un nombre tapado sin querer cuesta mucho tiempo, y es mejor que lo señale el compilador.
 
-Los nombres que empiezan con `_` son la excepción: se pueden volver a inicializar con `:=` en el mismo bloque. Sirve sobre todo para el error que devuelven muchas funciones, porque así no hay que inventarle un nombre nuevo cada vez:
+Los nombres que empiezan con `_` son la excepción: se pueden volver a inicializar con `:=` en el mismo bloque. Sirve sobre todo para el error que devuelven muchas funciones, porque así no hay que inventarle un nombre nuevo cada vez. Cada `:=` crea un valor nuevo, y un `defer` o una vista de antes siguen con el que tenían:
 
 ```zr
 main() {
@@ -120,6 +120,7 @@ Los tipos básicos se usan sin importar nada:
 | `u8`, `u16`, `u32`, `u64` | enteros sin signo: desde cero |
 | `byte` | otro nombre de `u8` |
 | `usize` | entero sin signo del tamaño de una dirección de memoria; es el de los largos y los índices |
+| `isize` | entero con signo del mismo tamaño |
 | `f32`, `f64` | números con decimales |
 | `bool` | `true` o `false` |
 | `rune` | un valor escalar Unicode, como `'ñ'` |
@@ -188,7 +189,7 @@ describir(n: i32) {
 }
 ```
 
-El `? :` de la última rama es el ternario de siempre, para elegir entre dos valores. En general, los operadores que zerulean comparte con TypeScript funcionan como allí, aunque no estén todos.
+El `? :` de la última rama es el ternario de siempre, para elegir entre dos valores. En general, los operadores que Zerulean comparte con TypeScript funcionan como allí, aunque no estén todos.
 
 Cuando comparas un mismo valor contra varios casos, usa `match`:
 
@@ -213,7 +214,7 @@ main() {
   xs := [10, 20, 30]
 
   for x in xs { usar(x) }              // cada elemento
-  for x, i in xs { mostrar(i, x) }     // con su posición
+  for x, i in xs { mostrar(i, x) }     // con su posición; si x es una tupla, (k, v), i
   for i in 0..10 { usar(i) }           // de 0 a 9
   for i in 0..=10 { usar(i) }          // de 0 a 10
   for hayMas() { procesar() }          // mientras se cumpla la condición
@@ -243,7 +244,7 @@ main() {
 
 ## 5. Structs, tuplas y espacios
 
-zerulean tiene tres formas de juntar varios valores. Un struct es un tipo con nombre, una tupla junta valores por posición y un espacio los junta por nombre para pasarlos a una función o devolverlos.
+Zerulean tiene tres formas de juntar varios valores. Un struct es un tipo con nombre, una tupla junta valores por posición y un espacio los junta por nombre para pasarlos a una función o devolverlos.
 
 ### Structs
 
@@ -299,7 +300,7 @@ main() {
 }
 ```
 
-Al devolver o recibir varios valores no hacen falta paréntesis, ni siquiera si uno es un error; obligar a ponerlos solo estorbaría. Para separar una tupla en variables se escriben los nombres con comas (también puedes rodearlos de paréntesis), y para leer un solo elemento se usa el punto con su posición, contando desde cero. Una tupla dentro de otra sí conserva sus paréntesis. Separar una tupla se lleva sus partes, como en Rust: las que son básicas se copian, así que si todas lo son la tupla sigue entera.
+Al devolver o recibir varios valores no hacen falta paréntesis, ni siquiera si uno es un error; obligar a ponerlos solo estorbaría. Para separar una tupla en variables se escriben los nombres con comas (también puedes rodearlos de paréntesis), y para leer un solo elemento se usa el punto con su posición, contando desde cero. Una tupla dentro de otra sí conserva sus paréntesis. Separar una tupla se lleva sus partes, como en Rust: las que se copian solas se copian, así que si todas lo hacen la tupla sigue entera.
 
 ### Espacios
 
@@ -319,7 +320,7 @@ main() {
 }
 ```
 
-El espacio puede ir en cualquier puesto, y puede haber varios, mezclados con parámetros normales. Es solo una forma de agrupar: cambia cómo se llama a la función, no lo que hace. Lo que no escribes toma su valor por defecto. Aquí la función usa `urgente` e `intentos` directamente; si prefieres tenerlos bajo un nombre, escribe `op: { urgente: bool }` en la firma y usa `op.urgente` dentro. La llamada es idéntica.
+El espacio puede ir en cualquier puesto, y puede haber varios, mezclados con parámetros normales. Es solo una forma de agrupar: cambia cómo se llama a la función, no lo que hace. Lo que no escribes toma su valor por defecto. Aquí la función usa `urgente` e `intentos` directamente; si prefieres tenerlos bajo un nombre, escribe `op: { urgente: bool = false, intentos: i32 = 1 }` en la firma y usa `op.urgente` y `op.intentos` dentro. La llamada es idéntica. Aunque todos los campos tengan valor por defecto, el espacio se pasa, vacío si hace falta: `f({})`.
 
 También puedes guardar el espacio en una variable local y pasarla, como `opciones`. Lleva paréntesis porque después de `:=`, de `return` o de `=>` unas llaves solas abren un bloque de código, y `({ … })` deja claro que es un grupo de valores. Si los campos ya están en un struct, los abres con `...`: `enviar("hola", ...ajustes, 5)`. En todos los casos el compilador comprueba que nombres y tipos correspondan.
 
@@ -373,11 +374,11 @@ main() {
 }
 ```
 
-`Codigo.Ok` es el caso, y al insertarlo en un texto sale su nombre. Si lo llamas con paréntesis obtienes lo que lleva: `c()` es 200, y `Nota.A()` tiene los campos. El tipo de los valores lo deduce zerulean mirándolos todos juntos, así que no hace falta escribirlo después del nombre del enum. Un enum puede tener métodos, donde `this` es el caso y `this()` son sus datos.
+`Codigo.Ok` es el caso, y al insertarlo en un texto sale su nombre. Si lo llamas con paréntesis obtienes lo que lleva: `c()` es 200, y `Nota.A()` tiene los campos. El tipo de los valores lo deduce Zerulean mirándolos todos juntos, así que no hace falta escribirlo después del nombre del enum. Un enum puede tener métodos, donde `this` es el caso y `this()` son sus datos.
 
 Todos los casos se recorren con `for nota in Nota`, o se piden con `Nota:values()`. Para buscar un caso hay dos operaciones separadas, `fromKey` por su nombre y `fromValue` por su valor. La conversión `as` no hace esa búsqueda, porque tendría que adivinar por cuál de los dos: `"B" as MiEnum` no compila. Dos casos con el mismo valor tampoco compilan, como en Rust, porque `fromValue` no sabría cuál devolver.
 
-Una unión también limita qué valores se admiten, pero no crea casos propios: combina tipos que ya existen, valores concretos, o las dos cosas.
+Una unión también limita qué valores se admiten, pero no crea casos propios: combina tipos que ya existen, valores concretos, o las dos cosas. No puede llevar un parámetro de tipo suelto, como `T | "nada"`; para eso está un `enum` o un struct genérico.
 
 ```zr
 type Modo = "leer" | "escribir"
@@ -427,7 +428,7 @@ mostrar(usuario: Usuario?, bandera: bool?) {
 
 Ese último `if` pregunta si hay valor. Escribir `if bandera` sería otra cosa: con un `bool?`, tanto `nil` como `false` cuentan como falsos. Tampoco se puede abreviar una prueba de ausencia junto con una comparación, algo como `n? < 1`, porque no se vería qué pasa con el `nil`. Se escriben las dos: `n == nil || n < 1`.
 
-Un opcional es la unión de `T` y `nil`, así que también se puede separar con `match`, como cualquier unión: una rama para `nil` y otra donde el valor ya se usa como `T`, con su mismo nombre. Un `match` que necesite estrechar el tipo va sobre una variable; si lo que quieres separar es `xs[0]`, guárdalo antes en una. Un `match` sobre `rune` puede omitir `else`, igual que con los números y el texto.
+Un opcional es la unión de `T` y `nil`, así que también se puede separar con `match`, como cualquier unión: una rama para `nil` y otra donde el valor ya se usa como `T`, con su mismo nombre. Un `match` que necesite estrechar el tipo va sobre una variable; si lo que quieres separar es `xs[0]`, guárdalo antes en una, con `clone` si no se copia solo. Un `match` sobre `rune` puede omitir `else`, igual que con los números y el texto.
 
 ```zr
 mostrarNombre(usuario: Usuario?) {
@@ -442,7 +443,7 @@ mostrarNombre(usuario: Usuario?) {
 
 Un bloque es un pedazo de código, casi siempre entre llaves, con una cabecera que dice qué hace: `if`, `for`, `match`, `async`, `defer` y otros que verás después. En una función, la cabecera es su nombre. Todos tienen la misma forma, de modo que aprender a leer uno sirve para los demás: cabecera, una etiqueta opcional con `#`, los argumentos, el cuerpo y, si quieres atender un fallo, un `rescue` al final.
 
-Todo bloque abre un scope, la zona donde existen los nombres que declaras adentro. También puedes abrir uno en medio del código con unas llaves solas. (Al revés no siempre se cumple: hay scopes que no son bloques.) Desde un bloque se leen y se cambian las variables de afuera con toda libertad, sin tener que declarar cuáles, al contrario que el `use` de PHP. Los únicos que se comportan distinto son `async`, `fiber` y `thread`, porque pueden seguir corriendo cuando el resto ya siguió de largo ([Concurrencia](#17-concurrencia)).
+Todo bloque abre un scope, o ámbito: la zona donde existen los nombres que declaras adentro. También puedes abrir uno en medio del código con unas llaves solas. (Al revés no siempre se cumple: hay scopes que no son bloques.) Desde un bloque se leen y se cambian las variables de afuera con toda libertad, sin tener que declarar cuáles, al contrario que el `use` de PHP. Los únicos que se comportan distinto son `async`, `fiber` y `thread`, porque pueden seguir corriendo cuando el resto ya siguió de largo ([Concurrencia](#17-concurrencia)).
 
 ### A quién le llega un `return`
 
@@ -492,7 +493,7 @@ Hay dos bucles cuyo valor alguien espera, `donde` y `posicion`. Un `return` senc
 
 ### Flechas
 
-En las ramas de `if` y `match`, y en el cuerpo de un `for`, `=> expresión` es la forma corta de un `return` con esa expresión, y como él va a quien espera el valor; si nadie lo espera, la flecha solo ejecuta la expresión. Las ramas con llaves y las de flecha se pueden mezclar:
+En las ramas de `if` y `match`, y en el cuerpo de un `for`, `=> expresión` es la forma corta de un `return` con esa expresión, y como el `return`, va a quien espera el valor; si nadie lo espera, la flecha solo ejecuta la expresión. Las ramas con llaves y las de flecha se pueden mezclar:
 
 ```zr
 main() {
@@ -529,7 +530,7 @@ Esto busca en todas las filas. No es lo mismo que poner una flecha en cada cabec
 
 ### El tipo del resultado
 
-Si todos los caminos de un bloque entregan un valor de tipo `T`, el resultado es `T`. Si alguno termina sin entregarlo, es `T?`; por eso `if listo => 1`, sin `else`, da `i32?`. Si ninguno entrega nada y aun así usas el bloque como valor, no compila.
+Si todos los caminos de un bloque entregan un valor de tipo `T`, el resultado es `T`. Si alguno termina sin entregarlo, es `T?`; por eso `if listo => 1`, sin `else`, da `i32?`. Si entrega dos valores, el `else` es obligatorio. Si ninguno entrega nada y aun así usas el bloque como valor, no compila.
 
 Puedes anotar el tipo en la variable que recibe o en la cabecera que produce el valor:
 
@@ -555,7 +556,7 @@ También te avisa si un bloque solo envuelve una llamada, como `x := { return ca
 
 ## 9. Errores y limpieza
 
-zerulean separa dos situaciones. Los errores normales, como un dato mal escrito, son valores que la función devuelve y que tú revisas, como en Go. Los fallos excepcionales interrumpen la ejecución: se lanzan con `raise` y se atienden con `rescue`. Cada operación falla siempre de la misma manera. Que recojas el error en una variable o no lo hagas no convierte un fallo lanzado en uno devuelto, ni al revés.
+Zerulean separa dos situaciones. Los errores normales, como un dato mal escrito, son valores que la función devuelve y que tú revisas, como en Go. Los fallos excepcionales interrumpen la ejecución: se lanzan con `raise` y se atienden con `rescue`. Cada operación falla siempre de la misma manera. Que recojas el error en una variable o no lo hagas no convierte un fallo lanzado en uno devuelto, ni al revés.
 
 ### Errores como valores
 
@@ -593,9 +594,9 @@ pub SinSaldo.errmsg(): text => "faltan {this.falta} centavos"
 
 ### `Result`
 
-Lo que trae zerulean y puede fallar de una forma esperada entrega un `Result<T>`: `as`, `checked`, `lock` y esperar una tarea. Un `Result<T>` es un solo valor que trae el éxito, de tipo `T`, o el error, nunca los dos. El error siempre es un `Error`, así que `Result<T>` es lo mismo que `Result<T, Error>`. Un error no lleva la pila de llamadas, porque capturarla es costoso. El retorno y el error van por canales distintos: `T` es lo que devuelve el bloque, sea un número, una tupla o nada, y que exista un error no le cambia la forma.
+Lo que trae Zerulean y puede fallar de una forma esperada entrega un `Result<T>`: `as`, `checked`, `lock` y esperar una tarea. Un `Result<T>` es un solo valor que trae el éxito, de tipo `T`, o el error, nunca los dos. El error siempre es un `Error`, así que `Result<T>` es lo mismo que `Result<T, Error>`. Un error no lleva la pila de llamadas, porque capturarla es costoso. El retorno y el error van por canales distintos: `T` es lo que devuelve el bloque, sea un número, una tupla o nada, y que exista un error no le cambia la forma.
 
-Al abrirlo salen siempre dos cosas, el valor y el error, como la pareja `(T?, Error?)`. El que decide es el error: si es `nil`, hubo éxito, aunque el valor también pueda ser `nil`, como en un `Result<void>` o al sacar con `tryPop()` un elemento que vale `nil`. Si el valor es una tupla, llega entera en el primer lugar, o la abres ahí mismo:
+Al abrirlo salen dos cosas, el valor y el error, como la pareja `(T?, Error?)`. El que decide es el error: si es `nil`, hubo éxito, aunque el valor también pueda ser `nil`, como al sacar con `tryPop()` un elemento que vale `nil`. Un `Result<void>` no tiene valor que dar: se escribe `err := f()`, o `_, err := f()`. Si el valor es una tupla, llega entera en el primer lugar, o la abres ahí mismo:
 
 ```zr
 main() {
@@ -607,7 +608,7 @@ main() {
 }
 ```
 
-En cuanto compruebas que el error es `nil`, el compilador te deja usar el valor como un `T`, porque sabe que hubo éxito.
+En cuanto compruebas ahí mismo que el error es `nil`, el compilador te deja usar el valor como un `T`, porque sabe que hubo éxito.
 
 Si no recoges un `Result`, por ejemplo al escribir `lock(cuentas) { … }` o `t.wait()` sin nada a la izquierda, el compilador te avisa, como Rust. Si lo dejas así y llega un error, se pierde: en un `lock`, el cuerpo no corre. Para ignorarlo a propósito y callar el aviso, lo recibes con `_ :=`, como el `let _ =` de Rust:
 
@@ -621,7 +622,7 @@ Si devuelven `T?` y `Error?`, el compilador hace la misma deducción y puede dem
 
 ### `raise` y `rescue`
 
-`raise` lanza un fallo a partir de un texto o de cualquier `Error`. `rescue`, puesto después de un bloque, protege el cuerpo de ese bloque: si falla, se ejecuta el `rescue`, que puede dar un resultado de reemplazo; si no, queda el resultado normal. Con `rescue(e)` recibes el error como un `Error`, la interfaz, sin importar qué struct lo lanzó: va en una caja, como el `Box<dyn Error>` de Rust.
+`raise` lanza un fallo a partir de un texto o de cualquier `Error`. `rescue`, puesto después de un bloque, protege el cuerpo de ese bloque, no su cabecera: si falla la condición de un `if` o lo que recorre un `for`, el fallo sube. Si falla el cuerpo, se ejecuta el `rescue`, que puede dar un resultado de reemplazo; si no, queda el resultado normal. Con `rescue(e)` recibes el error como un `Error`, la interfaz, sin importar qué struct lo lanzó: va en una caja, como el `Box<dyn Error>` de Rust.
 
 ```zr
 cargar(ruta: text): i32 {
@@ -694,11 +695,11 @@ defer { db.cerrar() } rescue(e) {
 }
 ```
 
-Lo único que no corre sus `defer` son las tareas que se cortan al terminar `main`.
+No los corren `stdp.exit` ni las tareas que se cortan al terminar `main`.
 
 ## 10. Los límites de los números
 
-Puedes combinar dos enteros de tipos distintos sin escribir nada si todos los valores de uno caben en el otro. Si alguno podría no caber, se convierte con `as`, que entrega el número o un error:
+Puedes combinar dos enteros de tipos distintos sin escribir nada si todos los valores de uno caben en el otro. Con `usize` e `isize` se cuenta lo que cabe en cualquier máquina: a `usize` entran `u8` y `u16`, a `isize` entran `i8`, `i16` y `u8`, y desde ellos hacia otro tipo se convierte. Si alguno podría no caber, se convierte con `as`, que entrega el número o un error:
 
 ```zr
 main() {
@@ -713,7 +714,7 @@ main() {
 
 Por esa regla, `i32` y `usize` no se mezclan directamente: hay que convertir uno de los dos.
 
-De decimal a entero, `as` quita los decimales y después mira si cabe: `1.9 as i32` da `1`, y `300.5 as i8` da error, porque `300` no cabe en un `i8`. `NaN` también da error. Si quieres otra cosa, lo dices antes: `round(x) as i32` redondea y `trunc(x) as i32` deja explícito que se cortan los decimales. Al revés, de entero a decimal, se hace como en Rust: si el número no cabe exacto, queda el decimal más cercano, sin error.
+De decimal a entero, `as` quita los decimales y después mira si cabe: `1.9 as i32` da `1`, y `300.5 as i8` da error, porque `300` no cabe en un `i8`. `NaN` también da error. Si quieres otra cosa, lo dices antes: `round(x) as i32` redondea y `trunc(x) as i32` deja explícito que se cortan los decimales. Al revés, de entero a decimal, se hace como en Rust: si el número no cabe exacto, queda el decimal más cercano, sin error. De `f64` a `f32` también se redondea, y da error si un número finito no cabe.
 
 ```zr
 import { round } from "zr:math"
@@ -740,7 +741,7 @@ main() {
 }
 ```
 
-Están las de siempre: `abs`, `min`, `max`, `sign` y `clamp` para todos los números; `sqrt` y `pow`, también en enteros; y para decimales `floor`, `ceil`, `round`, `trunc`, `exp`, `ln`, `log2`, `log10`, `log`, `cbrt`, `hypot`, las trigonométricas, `toRadians`, `toDegrees`, `isNaN`, `isInfinite` e `isFinite`. Una potencia entera que no cabe es una limitación, como cualquier cuenta.
+Están las de siempre: `abs`, `min`, `max`, `sign` y `clamp` para todos los números; `sqrt` y `pow`, también en enteros, donde `sqrt` redondea hacia abajo; y para decimales `floor`, `ceil`, `round`, `trunc`, `exp`, `ln`, `log2`, `log10`, `log`, `cbrt`, `hypot`, las trigonométricas (`sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`, `sinh`, `cosh` y `tanh`), `toRadians`, `toDegrees`, `isNaN`, `isInfinite` e `isFinite`. Una potencia entera que no cabe es una limitación, como cualquier cuenta.
 
 ### Los bits
 
@@ -758,9 +759,9 @@ main() {
 }
 ```
 
-`permisos & ESCRIBIR != 0` compara el resultado del `&`, como en Rust. En C y en JavaScript se leería al revés, y es un error clásico. `>>` conserva el signo en los enteros con signo, y correr tantos bits como tiene el tipo, o más, es una limitación. `bool` también tiene `&`, `|` y `^`, que siempre miran los dos lados. `~x` voltea todos los bits de un entero, como en C y en JavaScript, y `!` queda solo para `bool`. Un número se puede escribir en binario, `0b1010`, además de en hexadecimal, `0xff`. Hay además métodos para contar y girar bits: `countOnes()`, `leadingZeros()`, `trailingZeros()`, `rotateLeft(n)` y `rotateRight(n)`.
+`permisos & ESCRIBIR != 0` compara el resultado del `&`, como en Rust. En C y en JavaScript se leería al revés, y es un error clásico. `>>` conserva el signo en los enteros con signo, y correr tantos bits como tiene el tipo, o más, es una limitación. `bool` también tiene `&`, `|` y `^`, que siempre miran los dos lados. `~x` voltea todos los bits de un entero, como en C y en JavaScript, y `!` es para `bool` y para preguntar si un opcional está vacío. Un número se puede escribir en binario, `0b1010`, además de en hexadecimal, `0xff`, y los dígitos se pueden separar con `_`: `0x3F20_001C`. Hay además métodos para contar y girar bits: `countOnes()`, `countZeros()`, `leadingZeros()`, `trailingZeros()`, `rotateLeft(n)` y `rotateRight(n)`.
 
-Si divides un entero entre cero, el cálculo se detiene, y mientras desarrollas también si el resultado de una cuenta no cabe en su tipo. A esto zerulean lo llama una *limitación*, porque describe un límite de la máquina y no necesariamente un fallo de quien escribió el programa. Como en Rust, el desbordamiento de una suma, resta o multiplicación se revisa mientras desarrollas; en la versión optimizada no se revisa y el número da la vuelta, como en Go, C# y Java: `2147483647 + 1` da `-2147483648`. Dividir entre cero, o el entero más chico entre `-1`, se detiene siempre, también en la versión optimizada, como en Rust. Si en un cálculo te importa enterarte siempre, usa `checked`. Una división entre un cero explícito, como `10 / 0`, no compila. Con decimales no hay limitación: `1.0 / 0.0` da infinito, con el signo que corresponda, y `0.0 / 0.0` da NaN, el valor que significa «no es un número».
+Si divides un entero entre cero, el cálculo se detiene, y mientras desarrollas también si el resultado de una cuenta no cabe en su tipo. A esto Zerulean lo llama una *limitación*, porque describe un límite de la máquina y no necesariamente un fallo de quien escribió el programa. Como en Rust, el desbordamiento de una suma, resta o multiplicación se revisa mientras desarrollas; en la versión optimizada no se revisa y el número da la vuelta, como en Go, C# y Java: `2147483647 + 1` da `-2147483648`. Dividir entre cero, o el entero más chico entre `-1`, se detiene siempre, también en la versión optimizada, como en Rust. Si en un cálculo te importa enterarte siempre, usa `checked`. Una división entera entre un cero explícito, como `10 / 0` o `10 % 0`, no compila. Con decimales no hay limitación: `1.0 / 0.0` da infinito, con el signo que corresponda, y `0.0 / 0.0` da NaN, el valor que significa «no es un número».
 
 Una limitación se puede atender con `rescue`, como cualquier fallo. Pero si lo que quieres es recibirla como un valor, para no comprobar cada operación a mano, está `checked`:
 
@@ -795,7 +796,7 @@ main() {
 
 ## 11. La memoria
 
-En zerulean cada dato tiene un dueño: la variable, el campo o la función que lo tiene. A partir de ahí, con un dato se pueden hacer cuatro cosas: moverlo a otro dueño, prestarlo un rato, copiarlo o compartirlo.
+En Zerulean cada dato tiene un dueño: la variable, el campo o la función que lo tiene. A partir de ahí, con un dato se pueden hacer cuatro cosas: moverlo a otro dueño, prestarlo un rato, copiarlo o compartirlo.
 
 ### Mover y copiar
 
@@ -813,9 +814,9 @@ main() {
 }
 ```
 
-Solo los números, `bool`, `rune` y los casos de un enum se copian solos; un caso de enum es como una referencia a su tabla. Todo lo demás se mueve siempre, por pequeño que sea: un texto, un arreglo, un struct, una tupla o un opcional como `i32?`. También una dirección `@T`, los tipos del tiempo (`Time`, `Instant` y `DateTime`) y los arreglos de tamaño fijo, aunque en Rust se copien solos. Para quedarte con dos, pides la copia con `clone`, que copia todo lo que el dato posee, incluidos los arreglos y structs que lleve adentro.
+Solo los números, `bool`, `rune`, los casos de un enum y las uniones hechas solo de eso o de literales se copian solos; un caso de enum es como una referencia a su tabla. Todo lo demás se mueve siempre, por pequeño que sea: un texto, un arreglo, un struct, una tupla o un opcional como `i32?`. También una dirección `@T`, los tipos del tiempo (`Time`, `Instant` y `DateTime`) y los arreglos de tamaño fijo, aunque en Rust se copien solos. Para quedarte con dos, pides la copia con `clone`, que copia todo lo que el dato posee, incluidos los arreglos y structs que lleve adentro.
 
-La línea `b := a` da un aviso porque solo le cambia el nombre al dato y no se gana nada. No avisa si se consigue algo: si el dato es básico y quedan los dos, si `b! := a` lo deja fijo, si `b: Figura = a` le cambia el tipo, o si se guarda en una variable que ya existía.
+La línea `b := a` da un aviso porque solo le cambia el nombre al dato y no se gana nada. No avisa si se consigue algo: si el dato se copia solo y quedan los dos, si `b! := a` lo deja fijo, si `b: Figura = a` le cambia el tipo, o si se guarda en una variable que ya existía.
 
 ### Prestar y entregar
 
@@ -844,7 +845,7 @@ main() {
 }
 ```
 
-`agregar` cambia el arreglo de `main`, que sigue siendo su dueño y ve el cambio. `archivar` se lo queda. Si después de esa línea `main` volviera a usar `datos`, no compilaría: para quedarte con los dos escribes `archivar(clone datos)`. zerulean nunca clona por ti, así que toda copia se ve en el código. Un elemento que sigue dentro de un arreglo tampoco se puede entregar, como en Rust, porque dejaría un hueco; lo clonas o lo quitas del arreglo.
+`agregar` cambia el arreglo de `main`, que sigue siendo su dueño y ve el cambio. `archivar` se lo queda. Si después de esa línea `main` volviera a usar `datos`, no compilaría: para quedarte con los dos escribes `archivar(clone datos)`. Zerulean nunca clona por ti, así que toda copia se ve en el código; las que hacen `fill` o `toSorted()` son parte de lo que se les pide. Un elemento que sigue dentro de un arreglo, si no se copia solo, tampoco se puede entregar, como en Rust, porque dejaría un hueco; lo clonas o lo quitas del arreglo.
 
 Un préstamo para modificar es exclusivo: mientras dura, nadie más puede leer ni cambiar ese dato, y no puede empezar hasta que terminen los préstamos de lectura. Leer sí pueden varios a la vez, como en Rust. El préstamo local termina en el último uso, no al cerrar el bloque. Por lo mismo, una llamada no puede recibir un dato en exclusiva en un argumento y otra vez el mismo dato en otro, aunque ese otro solo lo lea. Dos campos distintos del mismo struct sí, si ninguno contiene al otro, como en Rust.
 
@@ -861,7 +862,7 @@ mudar(u: *Usuario, nueva: *Usuario.direccion) {
 }
 ```
 
-Un campo opcional tampoco se vacía solo; se repone como cualquier otro, y `nil` sirve, como en Rust. Y si el struct no es tuyo sino prestado, no puedes sacarle un campo, porque dejarías a su dueño con un hueco: también ahí entregas una copia con `clone`, como en Rust.
+Un campo opcional tampoco se vacía solo; se repone como cualquier otro, y `nil` sirve, como en Rust. Un campo fijo no se puede reponer: si vas a necesitar el struct entero, entregas desde el principio una copia con `clone`. Y si el struct no es tuyo sino prestado, no puedes sacarle un campo, porque dejarías a su dueño con un hueco: también ahí entregas una copia con `clone`, como en Rust.
 
 ### Vistas
 
@@ -914,7 +915,7 @@ Si el callback corre ahí mismo, como el de `xs.map(…)`, se comporta como cual
 
 ### Compartir con `ref`
 
-Cuando varias partes del programa tienen que usar el mismo dato, se comparte con `ref`. `ref x` mete `x` en una caja compartida y te da una manija; `x` pasa a la caja y ya no se usa. Es el atajo de `Ref:new(x)`. Cada manija adicional se pide con `ref` sobre la que ya tienes, y todas llegan a la misma caja, sin capas:
+Cuando varias partes del programa tienen que usar el mismo dato, se comparte con `ref`. `ref x` mete `x` en una caja compartida y te da una manija; `x` pasa a la caja y ya no se usa, salvo que se copie solo. Es el atajo de `Ref:new(x)`. Otra manija a la misma caja se pide con `ref` sobre la que ya tienes, o con `clone`, que es la forma que sirve también para `iref` y `vref`. Todas llegan a la caja, sin capas:
 
 ```zr
 struct Contador { n: i32 }
@@ -955,7 +956,7 @@ pub struct IRef<T> {
 }
 ```
 
-Lo prestado sigue la regla de los parámetros, también como argumento de un tipo: sin marca, solo se lee; con `&`, se cambia. `RefLock<T>` deja leer, y la lectura se contagia por los campos: no se asigna un campo, no se hace `push` en un arreglo de adentro ni se llama un método `&`. `RefLock<&T>` deja escribir. Es lo que hace Rust con `&T` y `&mut T`.
+Lo prestado sigue la regla de los parámetros, también como argumento de un tipo: sin marca, solo se lee; con `&`, se cambia. `RefLock<T>` deja leer, y lo de solo leer vale también para sus campos: no se asigna un campo, no se hace `push` en un arreglo de adentro ni se llama un método `&`. `RefLock<&T>` deja escribir. Es lo que hace Rust con `&T` y `&mut T`.
 
 Hay tres clases de manijas, cada una con su palabra:
 
@@ -1050,7 +1051,7 @@ main() {
 }
 ```
 
-`Box` no es una pieza especial del lenguaje ni necesita `unsafe`: es un struct escrito en zerulean normal, que guarda una función que devuelve el valor, y su `[call]` la llama y lo presta. Como el campo que guarda una función ya va aparte, eso basta para romper el ciclo.
+`Box` no es una pieza especial del lenguaje ni necesita `unsafe`: es un struct escrito en Zerulean normal, que guarda una función que devuelve el valor, y su `[call]` la llama y lo presta. Como el campo que guarda una función ya va aparte, eso basta para romper el ciclo.
 
 ### Punteros y `unsafe`
 
@@ -1067,11 +1068,11 @@ main() {
 }
 ```
 
-`unsafe` también va como marca delante de una función. Esa función solo se llama desde un bloque `unsafe`, y el bloque corta el color: una función segura puede usarla dentro de su propio `unsafe { }` sin volverse `unsafe` ella.
+`unsafe` también va como marca delante de una función. Esa función solo se llama desde un bloque `unsafe`, y el requisito termina en el bloque: una función segura puede usarla dentro de su propio `unsafe { }` sin volverse `unsafe` ella.
 
 Un callback que usa un `@` se queda con la dirección, no con el dato, y no lo mantiene vivo.
 
-`unsafe` habilita una lista cerrada, la de Rust sin las uniones de C, que zerulean no tiene porque sus uniones siempre saben qué llevan: seguir un `@`, llamar una función marcada `unsafe` y tocar una variable del módulo que cambia sin `lock`. Todo lo demás se sigue comprobando dentro del bloque. Una variable del módulo que cambia, si puede correr en varias tareas, se toca con `lock` o dentro de `unsafe`, como el `static mut` de Rust.
+`unsafe` habilita una lista cerrada, la de Rust sin las uniones de C, que Zerulean no tiene porque sus uniones siempre saben qué llevan: seguir un `@`, llamar una función marcada `unsafe`, tomar un `lock` sobre una dirección que se guardó antes y tocar una variable del módulo que cambia sin `lock`. Todo lo demás se sigue comprobando dentro del bloque. Una variable del módulo que cambia, si alguna tarea la puede tocar, se toca con `lock` o dentro de `unsafe`, como el `static mut` de Rust.
 
 `unsafe` funciona como `checked`: recibe el bloque directo, o unas opciones y después el bloque. Tiene dos niveles, y la línea entre ellos es si se sabe qué tipo hay en la memoria. El nivel por defecto, `structured`, trabaja con memoria con estructura: cada dirección salió de algo real y tiene el tipo que dice. `unstructured` es para la memoria sin estructura: un número que pasa a ser dirección, bytes leídos como otra cosa, o código que el compilador no ve.
 
@@ -1080,7 +1081,7 @@ unsafe { x := p@ }
 unsafe({ level: "unstructured" }) { … }
 ```
 
-| Lo que se hace | En Rust | En zerulean |
+| Lo que se hace | En Rust | En Zerulean |
 |---|---|---|
 | Seguir una dirección | desreferenciar `*mut T` | `structured` |
 | Llamar una función `unsafe` | `unsafe fn` | el nivel con que se marcó |
@@ -1107,13 +1108,13 @@ pub struct Punto {
 }
 ```
 
-Un atributo es una línea `#[…]` delante de una declaración, como en Rust. No se escribe con `@`, como en Java, porque `@` son los punteros, y `#[` al principio de una línea no se confunde con el `#` pegado a una palabra de `return#` o `defer#nombre`. El poder del bajo nivel llega como funciones `unsafe`, copiadas de Rust: moverse por las direcciones, sacar una dirección de un número para hablar con el hardware, ver la memoria como bytes, leer y escribir *volatile*, assembly y llamar a C por su ABI, como el `extern "C"` de Rust. Son métodos de `mem`, la fachada de la memoria, salvo assembly, que se importa de `zr:asm`, y las librerías de C, que se importan con `c:` ([capítulo 14](#librerías-de-c)). `mem.alloc`, `mem.create` y `dispose` son seguras, porque dan dueños; copiar entre punteros es `structured`, y `mem.at`, ver la memoria como bytes y la memoria sin iniciar son `unstructured`. Con ellas zerulean puede escribir drivers y su propia biblioteca estándar, y alguien puede escribir su propio `Ref`, su propia `Queue` o su propio `Topic` sin usar los que trae el lenguaje.
+Un atributo es una línea `#[…]` delante de una declaración, como en Rust. No se escribe con `@`, como en Java, porque `@` son los punteros, y `#[` al principio de una línea no se confunde con el `#` pegado a una palabra de `return#` o `defer#nombre`. El poder del bajo nivel llega como funciones `unsafe`, copiadas de Rust: moverse por las direcciones, sacar una dirección de un número para hablar con el hardware, ver la memoria como bytes, leer y escribir *volatile*, assembly y llamar a C por su ABI, como el `extern "C"` de Rust. Lo que se hace sobre una dirección son métodos de `@T`: `p.add(n)`, `p.sub(n)`, `p.readVolatile()`, `p.writeVolatile(v)` y las copias entre punteros. Lo demás son métodos de `mem`, la fachada de la memoria, como `mem.at<T>(n)`, `mem.bytes(p)`, `mem.uninit<T>()` y `mem.reinterpret`, salvo assembly, que se importa de `zr:asm`, y las librerías de C, que se importan con `c:` ([capítulo 14](#librerías-de-c)). `mem.alloc`, `mem.create` y `dispose` son seguras, porque dan dueños; copiar entre punteros es `structured`, y `mem.at`, ver la memoria como bytes y la memoria sin iniciar son `unstructured`. Con ellas Zerulean puede escribir drivers y su propia biblioteca estándar, y alguien puede escribir su propio `Ref`, su propia `Queue` o su propio `Topic`.
 
 Mientras vivan unas llaves sobre un elemento, `Lock:keys(@xs[0])`, `xs` no puede cambiar de largo, aunque le quede capacidad, porque el elemento podría mudarse. Un `@` suelto, sin llaves, no lo impide: si el arreglo crece y el elemento se muda, la dirección deja de valer.
 
 ### Memoria de bajo nivel: `mem`
 
-`mem` es la puerta directa a la memoria del sistema: la API de bajo nivel, para lo que no es seguro. Lo seguro para guardar aparte es `Box:new`. `mem` no es una pieza especial: es una constante escrita en zerulean, `pub mem! := SystemMem {}`, que se importa de su módulo con `import { mem } from "zr:memory"`.
+`mem` es la puerta directa a la memoria del sistema: la API de bajo nivel, para lo que no es seguro. Lo seguro para guardar aparte es `Box:new`. `mem` no es una pieza especial: es una constante escrita en Zerulean, `pub mem! := SystemMem {}`, que se importa de su módulo con `import { mem } from "zr:memory"`.
 
 `mem.alloc<T>(n)` pide un trozo para `n` elementos y sigue las reglas de los arreglos: `n` es la capacidad, y sin nada más el trozo empieza vacío, con largo 0. Para que empiece con valores se le da un relleno o una función por posición:
 
@@ -1163,7 +1164,7 @@ pub explicit interface Memory {
 
 ### Assembly: `Asm`
 
-`Asm` se importa de `zr:asm` y tiene tres funciones. `Asm:exec<T>("…")` corre instrucciones del procesador y pide `unsafe` en `unstructured`: las variables entran con `{nombre}`, como en cualquier texto, y el resultado queda en `{out}`, con el tipo `T`; sin tipo, no devuelve nada. `Asm:arch()` dice para qué procesador se compila, y `Asm:has("…")` pregunta si el que lo está corriendo trae una instrucción especial.
+`Asm` se importa de `zr:asm` y tiene tres funciones. `Asm:exec<T>("…")` corre instrucciones del procesador y pide `unsafe` en `unstructured`: las variables entran con `{nombre}`, como en cualquier texto, y el resultado queda en `{out}`, con el tipo `T`; sin tipo, no devuelve nada. `Asm:arch()` dice para qué procesador se compila, y `Asm:has("…")` pregunta si el que lo está corriendo trae una instrucción especial. Los registros que las instrucciones modifican además de sus operandos se indican en las opciones, `{ clobbers: ["x0"] }`.
 
 ```zr
 import { Asm } from "zr:asm"
@@ -1202,13 +1203,13 @@ main() {
 }
 ```
 
-`xs.swap(i, j)` intercambia dos posiciones sin copiar nada. `push` agrega uno o varios elementos al final, `pushStart` al principio y `pushAt` en la posición que digas. `pop`, `popStart` y `popAt` quitan el elemento de ese mismo sitio y lo devuelven. Si el arreglo está vacío, `pop` se detiene con un error, como un índice que no existe. Para cuando puede estar vacío está `tryPop()`, que da un `Result<T>`: el elemento o el error, sin confundirse con un elemento que valga `nil`. No hace falta un tipo como el `Option` de Rust, porque zerulean ya tiene `nil` y los opcionales. `popStart` sigue la misma regla, con `tryPopStart()`.
+`xs.swap(i, j)` intercambia dos posiciones sin copiar nada. `push` agrega uno o varios elementos al final, `pushStart` al principio y `pushAt` en la posición que digas. `pop`, `popStart` y `popAt` quitan el elemento de ese mismo sitio y lo devuelven. Si el arreglo está vacío, `pop` se detiene con un error, como un índice que no existe. Para cuando puede estar vacío está `tryPop()`, que da un `Result<T>`: el elemento o el error, sin confundirse con un elemento que valga `nil`. No hace falta un tipo como el `Option` de Rust, porque Zerulean ya tiene `nil` y los opcionales. `popStart` sigue la misma regla, con `tryPopStart()`.
 
 El largo, `len()`, es cuántos elementos hay; se consulta con paréntesis y es un `usize`. La capacidad, `cap()`, es cuántos caben en el espacio ya apartado. Solo se puede leer dentro del largo. Al quitar elementos, o vaciar el arreglo, baja el largo, pero la capacidad queda para lo que agregues luego. `cap()` y `reserve()` son del dueño y de quien tiene el arreglo con `&`; una vista no los tiene. Usar una posición que no existe, en `xs[i]` o en `popAt`, es una limitación: se detiene con un error, que se puede atender con `rescue`. No da `nil`, porque `nil` ya puede ser un valor legítimo del arreglo.
 
-El arreglo trae solo lo imprescindible: el índice, los recortes, el largo, el espacio apartado, poner, quitar e intercambiar. Lo demás son extensiones de `Iterable<T>`, así que sirven en cualquier cosa que se pueda recorrer: `get`, `contains`, `indexOf`, `map`, `filter` y `toSorted`. Vienen con el lenguaje y se usan sin importarlas.
+El arreglo trae solo lo imprescindible: el índice, los recortes, el largo, el espacio apartado, poner, quitar e intercambiar. Lo demás son extensiones de `Iterable<T>`, así que sirven en cualquier cosa que se pueda recorrer: `get`, `contains`, `indexOf`, `map`, `filter` y `toSorted`. Vienen con el lenguaje y se usan sin importarlas. Hay tres salvedades. `filter` se queda con el arreglo si sus elementos no se copian solos; para conservarlo se escribe `(clone xs).filter(f)`. Un arreglo de tamaño fijo no tiene `filter`. Y un tipo puede traer su propia versión: en un texto, `contains` e `indexOf` buscan otro texto y no hay `get` (se usa `s.bytes().get(i)`), y en un mapa, `get` y `contains` van por la clave.
 
-`xs.get(i)` presta el elemento o da un error, para cuando la posición puede no existir: `x, e := xs.get(3)`. Para quedarte con él escribes `clone xs.get(3)`. `indexOf(x)` da la posición del primero que sea igual, o `nil`.
+`xs.get(i)` presta el elemento o da un error, para cuando la posición puede no existir: `x, e := xs.get(3)`. Para quedarte con él escribes `x, e := clone xs.get(3)`. Si el elemento es una tupla, se separa después de revisar el error. `indexOf(x)` da la posición del primero que sea igual, o `nil`.
 
 `xs.sort()` ordena el mismo arreglo, y `xs.toSorted()` deja `xs` como está y da uno nuevo, como en JavaScript. Los dos aceptan tu propio orden: `personas.sort((a, b) => a.edad < b.edad)`. Sin él, el elemento tiene que tener un orden.
 
@@ -1238,7 +1239,7 @@ main() {
 
 ### Arreglos de tamaño fijo
 
-`T[N]` lleva el largo en el tipo y sigue a Rust en todo, salvo en que no se copia solo. Vive en línea, sin memoria aparte. Tiene lo que no cambia el largo: leer y escribir por posición, `len()`, `for`, `map`, que da otro `T[N]`, `swap`, ordenar y buscar. No tiene `push`, `pop`, insertar ni quitar.
+`T[N]` lleva el largo en el tipo y sigue a Rust en todo, salvo en que no se copia solo. Vive en línea, sin memoria aparte. Tiene lo que no cambia el largo: leer y escribir por posición, `len()`, `for`, `map`, que da un `U[N]`, `swap`, ordenar y buscar. No tiene `push`, `pop`, insertar ni quitar.
 
 ```zr
 sumar<N>(xs: i32[N]): i32 {
@@ -1258,7 +1259,7 @@ main() {
 }
 ```
 
-Una función puede recibir el largo como parámetro de tipo, `<N>`, igual que recibe un tipo. Para pasar a un `T[]` se copia a propósito con `xs.toArray()`, como el `to_vec()` de Rust, y para volver se usa `as`, que da error si el largo no coincide. Donde se pide `xs: i32[]` sin marca, un `T[N]` se presta como vista de lectura, sin copiar. Para mover memoria también se sigue a Rust: `xs.copyFrom(ys)` copia otro arreglo del mismo largo y `xs.swap(i, j)` intercambia dos posiciones. Con punteros, dentro de `unsafe`, `p.copyTo(q, n)` copia aunque las dos zonas se encimen, y `p.copyToNonOverlapping(q, n)` es la copia rápida cuando no se enciman.
+Una función puede recibir el largo como parámetro de tipo, `<N>`, igual que recibe un tipo. Para pasar a un `T[]` se copia a propósito con `xs.toArray()`, como el `to_vec()` de Rust, y para volver se usa `as`, que da error si el largo no coincide. Donde se pide `xs: i32[]` sin marca, un `i32[N]` se presta como vista de lectura, sin copiar. Para mover memoria también se sigue a Rust: `xs.copyFrom(ys)` copia otro arreglo del mismo largo y `xs.swap(i, j)` intercambia dos posiciones. Con punteros, dentro de `unsafe`, `p.copyTo(q, n)` copia aunque las dos zonas se encimen, y `p.copyToNonOverlapping(q, n)` es la copia rápida cuando no se enciman. Las dos copian los bytes, sin clonar ni soltar lo que había en el destino, así que solo valen para tipos sin nada que soltar.
 
 ### Mapas y conjuntos
 
@@ -1290,13 +1291,13 @@ main() {
 
 `getOrSet` presta el valor para cambiarlo y, si la clave no estaba, primero lo crea. Sirve para agrupar, `grupos.getOrSet("rojo", []).push(auto)`, y para contar, `veces.getOrSet(palabra, 0) += 1`. Eso último vale con cualquier método que preste con `&`, y suma en el lugar, no en una copia. Con `=` no: para reemplazar un valor está `set`.
 
-El mapa también tiene `keys()`, `values()`, `len()` y `clear()`; el conjunto, `remove`, `len()` y `clear()`. `trySet`, `getOrSet` y `tryAdd` son atajos de lo anterior. Como los dos se pueden recorrer, valen `map`, `filter` y las demás extensiones. Se recorren en el orden en que agregaste cada cosa, y dos son iguales si tienen lo mismo, en cualquier orden.
+El mapa también tiene `contains(k)`, que busca la clave, `keys()`, `values()`, `len()` y `clear()`; el conjunto, `remove`, `len()` y `clear()`. `trySet`, `getOrSet` y `tryAdd` son atajos de lo anterior. Como los dos se pueden recorrer, valen `map`, `filter` y las demás extensiones. Se recorren en el orden en que agregaste cada cosa, y dos son iguales si tienen lo mismo, en cualquier orden.
 
-Una clave tiene que ser `Hashable`: enteros, `bool`, `rune`, texto, enums, y tuplas, opcionales, arreglos y structs hechos solo de eso. Los decimales no sirven, por el `NaN`. Un tipo que define su propio `[==]` tampoco, por ahora, porque el mapa busca con un hash que podría no coincidir con esa igualdad.
+Una clave tiene que ser `Hashable`: enteros, `bool`, `rune`, texto, enums, y tuplas, opcionales, arreglos y structs hechos solo de eso. Los decimales no sirven, por el `NaN`, y una tupla puede tener hasta doce partes. Un tipo que define su propio `[==]` tampoco, por ahora, porque el mapa busca con un hash que podría no coincidir con esa igualdad.
 
 ## 13. Texto
 
-El texto de zerulean se construye sobre un arreglo, y de ahí salen casi todas sus reglas: quién puede leerlo, modificarlo o hacerlo crecer, y métodos como `len()`, `push()` y `pop()`. Añade una condición: lo que quede tiene que seguir siendo texto válido.
+El texto de Zerulean se construye sobre un arreglo, y de ahí salen casi todas sus reglas: quién puede leerlo, modificarlo o hacerlo crecer, y métodos como `len()`, `push()` y `pop()`. Añade una condición: lo que quede tiene que seguir siendo texto válido.
 
 El tipo normal es `text`, que es otro nombre de `utf8` y guarda bytes. También están `utf16`, que guarda unidades de 16 bits, y `utf32`, donde cada unidad es una runa. Una runa es un carácter Unicode, como `ñ`; su tipo es `rune`, ocupa cuatro bytes y se escribe entre comillas simples. Dentro de un `text` puede ocupar menos: la `ñ` ocupa dos bytes. Y un símbolo que ves como uno solo puede estar hecho de varias runas, como el emoji de una familia.
 
@@ -1325,7 +1326,7 @@ Un literal se puede prestar durante todo el programa. Si lo guardas en un campo,
 
 `a + b` une dos textos en uno nuevo, y `a.push(b)` agrega `b` al final de `a`. Si tienen codificaciones distintas, manda la de la izquierda y el compilador avisa de que convierte la derecha. `==` compara el contenido aunque la codificación no sea la misma.
 
-Pasar texto de una codificación a otra nunca falla, porque las tres pueden representar los mismos caracteres; esas funciones están en `Text`, con mayúscula. Para lo que sí puede fallar se usa `as`: `n, e := "42" as i32` convierte a número, y `s, e := datos as text` convierte unos bytes en texto si son UTF-8 válido, y si no, da el error. Para que un literal nazca en otra codificación basta con anotarla: `saludo: utf16 = "hola"`.
+Pasar texto de una codificación a otra nunca falla, porque las tres pueden representar los mismos caracteres; esas funciones están en `Text`, con mayúscula: `Text:toUtf8`, `Text:toUtf16` y `Text:toUtf32`. Para lo que sí puede fallar se usa `as`: `n, e := "42" as i32` convierte a número, y `s, e := datos as text` convierte unos bytes en texto si son UTF-8 válido, y si no, da el error. Para que un literal nazca en otra codificación basta con anotarla: `saludo: utf16 = "hola"`.
 
 Una runa también se convierte con `as`: `n, e := 'ñ' as u32` da su número, `r, e := 241 as rune` vuelve a la letra, y `s, e := runas as text` arma un texto con un `rune[]`.
 
@@ -1339,7 +1340,7 @@ Un `text` y un `utf16` siempre son válidos, y nadie tiene que comprobarlo. Lo q
 
 ```zr
 s, err := datos as text         // estricto: si está roto, s es nil y err dice dónde
-s, err := Text:repair(datos)    // s siempre es texto; lo roto se cambia por �, y err avisa si hubo que tocar algo
+r, aviso := Text:repair(datos)  // r siempre es texto; lo roto se cambia por �, y aviso dice si hubo que tocar algo
 datos                           // tal cual, para devolverlo intacto
 ```
 
@@ -1401,7 +1402,8 @@ Algunos nombres están en todos los archivos sin importarlos. Es el preludio, y 
 |---|---|
 | `zr:sync` | `Ref`, `IRef`, `VRef`, `RefLock`, `Lock`, `LockKey`, `LockToken`, `ActiveLock`, `LockOptions`, `Lockeable`, `MustLock`, `Atomic`, `CancelToken` |
 | `zr:collections` | `HashMap`, `HashSet` |
-| `zr:time` | `Time`, `Instant`, `DateTime` |
+| `zr:time` | `Time`, `Instant`, `DateTime`, `DateWalker`, `Weekday` |
+| `zr:time/inaccurate` | las extensiones que usan meses y años promedio |
 | `zr:math` | `Math`, `sqrt`, `pow`, `abs`, `min`, `max`, `round`, `sin`… y `PI`, `TAU`, `E` |
 | `zr:memory` | `mem`, `Memory`, `SystemMem`, `ArenaMem` |
 | `zr:asm` | `Asm` |
@@ -1413,14 +1415,14 @@ La configuración del proyecto está en un archivo `zerulean.comp`, en formato Y
 
 ### Librerías de Rust
 
-Las librerías de Rust (crates) se usan como cualquier módulo, con el prefijo `rust:` para que no se confundan con uno de zerulean:
+Las librerías de Rust (crates) se usan como cualquier módulo, con el prefijo `rust:` para que no se confundan con uno de Zerulean:
 
 ```zr
 import { Router, serve } from "rust:axum"
 import { get } from "rust:axum/routing"
 ```
 
-Se declaran en `zerulean.comp`, en la sección `rust:`, con su versión y sus *features*, como en Cargo. Un adaptador lee la descripción publicada del crate y el compilador escribe llamadas de Rust normales, sin ABI de por medio: quien escribe zerulean no ve el puente. Un `Option<T>` llega como `T?`, y un `Result` de Rust como `Result<T>` de zerulean, con el error convertido en un `Error`. Un `String` llega como `text`, y un `&str` como una vista al entrar y como una copia en `text` al salir. Las macros llegan después.
+Se declaran en `zerulean.comp`, en la sección `rust:`, con su versión y sus *features*, como en Cargo. Un adaptador lee la descripción publicada del crate y el compilador escribe llamadas de Rust normales, sin ABI de por medio: quien escribe Zerulean no ve el puente. Un `Option<T>` llega como `T?`, y un `Result` de Rust como `Result<T>` de Zerulean, con el error convertido en un `Error`. Un `String` llega como `text`, y un `&str` como una vista al entrar y como una copia en `text` al salir. Las macros llegan después.
 
 ### Librerías de C
 
@@ -1438,7 +1440,7 @@ main() {
 
 Llamar a C pide `unsafe` en el nivel `unstructured`, porque el compilador no ve lo que hace por dentro. Lo normal es envolverla una vez en una función segura y usar esa. Las macros de C no se importan, y el compilador lo dice.
 
-Cuando no hay cabecera, las firmas se escriben en una interfaz, y `Extern:new` da un valor con esas funciones:
+Cuando no hay cabecera, las firmas se escriben en una interfaz, y `Extern:new`, de `zr:c`, da un valor con esas funciones:
 
 ```zr
 interface Sqlite3 {
@@ -1516,13 +1518,13 @@ interface Fuente<T> {
 }
 ```
 
-Una interfaz también puede recibir un tipo, como `Fuente<T>`, igual que los traits de Rust. El preludio trae cuatro que se usan para limitar tipos. `Ordered` es un orden total, como el `Ord` de Rust: lo cumplen los enteros, `rune` y el texto, y `f64` no, porque `NaN` no se puede ordenar. `Equatable` es lo que se compara con `==`. `Textable` es lo que se puede poner dentro de un texto con `{ }`, como el `Display` de Rust. `UTF` es la interfaz común de las tres codificaciones de texto; lo que pide son sus métodos propios, no las extensiones como `trim` o `split`.
+Una interfaz también puede recibir un tipo, como `Fuente<T>`, igual que los traits de Rust. El preludio trae varias que se usan para limitar tipos. `Ordered` es un orden total, como el `Ord` de Rust: lo cumplen los enteros, `rune` y `text`, y `f64` no, porque `NaN` no se puede ordenar. `Equatable` es lo que se compara con `==`. `Textable` es lo que se puede poner dentro de un texto con `{ }`, como el `Display` de Rust. `UTF` es la interfaz común de las tres codificaciones de texto; lo que pide son sus métodos propios, no las extensiones como `trim` o `split`.
 
 ### Extensiones
 
 Un método declarado en un archivo distinto del de su tipo es una extensión. Se escribe igual, y sirve para añadirle métodos a tipos que no son tuyos, a interfaces, también a las del preludio, a primitivos y a arreglos. También puede ser un método del tipo, con `:`, que se trae con su nombre completo: `extend { Color:gris } from "./colores.ext"`. C# 14 y Swift también lo permiten.
 
-Una extensión también puede exigirle algo al genérico del tipo, y entonces solo existe cuando se cumple. Se escribe como la condición de una función, `T: Ordered`, delante del método: `Atomic<T: Integer>.add(n: T): T` solo existe si `T` es un entero, y `Atomic<bool>.add(…)` no compila. `Integer` es un `type` con la lista de los enteros, `type Integer = i8 | i16 | i32 | i64 | isize | u8 | u16 | u32 | u64 | usize`, y cuando la condición es un `type` así, quiere decir «`T` es uno de esos», como las listas de tipos de los genéricos de Go. Es la extensión `where` de Swift y el `impl` con condición de Rust.
+Una extensión también puede exigirle algo al genérico del tipo, y entonces solo existe cuando se cumple. Se escribe como la condición de una función, `T: Ordered`, delante del método: `Atomic<T: Integer>.add(n: T): T` solo existe si `T` es un entero, y `Atomic<bool>.add(…)` no compila. `Integer` es un `type` con los enteros de hasta 64 bits, `type Integer = i8 | i16 | i32 | i64 | isize | u8 | u16 | u32 | u64 | usize`, y cuando la condición es un `type` así, quiere decir «`T` es uno de esos», como las listas de tipos de los genéricos de Go. Es la extensión `where` de Swift y el `impl` con condición de Rust.
 
 ```zr
 Nombrado.saludar(): text => "Hola, {this.nombre()}"
@@ -1536,7 +1538,7 @@ i32.esCero(): bool => this == 0
 
 La de `Nombrado` funciona con cualquier tipo que la cumpla. `agregarCero` es solo para arreglos de `i32`; en cambio, `<T>T[]` vale para arreglos de cualquier cosa. Las marcas significan lo de siempre: con `&`, la extensión cambia el valor original, aunque sea un primitivo, y con `*` se lo queda, como un método.
 
-Una extensión de `Iterable<T>` sirve para todo lo que se pueda recorrer:
+Una extensión de `Iterable<T>` sirve para todo lo que cumple `Iterable`: arreglos, textos, mapas, conjuntos y tus colecciones. Un `Yield` o `s.runes()` se recorren con `for` y tienen `map`, pero no son `Iterable`:
 
 ```zr
 Iterable<T: Equatable>.veces(x: T): i32 {
@@ -1574,7 +1576,7 @@ Hay métodos que el lenguaje llama por su cuenta. Se reconocen porque su nombre 
 | `[dispose]` | cuando el valor se queda definitivamente sin nadie que lo tenga (sin dueño y sin ninguna referencia), o cuando lo llamas tú |
 | `[lock]` | cuando se le pasa a `lock`; se ve en [Concurrencia](#tus-propios-candados) |
 
-`[dispose]` corre de dos formas, como en Rust con `Drop` y `drop(x)`. Si no haces nada, corre sola cuando el valor se queda sin nadie. Si quieres elegir el momento, lo llamas tú:
+`[dispose]` corre de dos formas, como en Rust con `Drop` y `drop(x)`. Si no haces nada, corre sola cuando ya nadie tiene el valor. Si quieres elegir el momento, lo llamas tú:
 
 ```zr
 conexion := abrir()
@@ -1601,7 +1603,7 @@ main() {
 }
 ```
 
-`clone` significa «dame otro», y cada tipo decide qué es otro. Un struct da otros datos, campo por campo; un `ref` da otra manija a la misma caja, como el `Arc` de Rust. Con `[clone]` un tipo propio da su respuesta, y también vale cuando está dentro de otro que se clona:
+`clone` significa «dame otro», y cada tipo decide qué es otro. Un struct da otros datos, campo por campo, si todos sus campos se pueden clonar; un `ref` da otra manija a la misma caja, como el `Arc` de Rust. Con `[clone]` un tipo propio da su respuesta, y también vale cuando está dentro de otro que se clona:
 
 ```zr
 struct Sesion { id: i32, visitas: i32 }
@@ -1609,7 +1611,7 @@ struct Sesion { id: i32, visitas: i32 }
 Sesion.[clone](): Sesion => Sesion { id: this.id, visitas: 0 }
 ```
 
-Si un tipo no define `[text]`, el compilador genera cómo se imprime, igual que genera `clone`: sale como se escribe en zerulean, por ejemplo `[1, 2]` o `Caja { n: 1, nombre: "uno" }`, como el `Debug` de Rust. Lo que no tiene un texto propio, como una función, una tarea o una manija, no se imprime, y un tipo que guarda una de esas cosas pide su `[text]`.
+Si un tipo no define `[text]`, el compilador genera cómo se imprime, igual que genera `clone`: sale como se escribe en Zerulean, por ejemplo `[1, 2]` o `Caja { n: 1, nombre: "uno" }`, como el `Debug` de Rust. Lo que no tiene un texto propio, como una función, una tarea o una manija, no se imprime, y un tipo que guarda una de esas cosas pide su `[text]`.
 
 Para escribir por un índice propio, `x[i] = v`, el tipo define también un `[[]]` que presta una parte suya con `&`, como `IndexMut` en Rust:
 
@@ -1620,7 +1622,7 @@ Tabla.[[]](i: i32): i32 => filas[i]
 &Tabla.[[]](i: i32): &i32 => filas[i]
 ```
 
-Si un tipo no define `[==]`, `==` compara lo que el valor tiene a la vista, directo y sin magia escondida; `===` compara la dirección de los dos valores. Con `[==]` viene también `!=`; con `[<]`, también `>`, `<=` y `>=`; y con `[+]`, también `+=`. Las demás asignaciones compuestas funcionan igual. Un tipo puede definir la aritmética (`+`, `-`, `*`, `/`, `%`), los operadores de un solo valor `-` y `!`, la igualdad, el orden, y el acceso por uno o más índices (`matriz[2, 3]`). También las operaciones de bits (`&`, `|`, `^`, `<<`, `>>`). No se pueden redefinir `&&`, `||`, `=`, el punto ni `? :`.
+Si un tipo no define `[==]`, `==` compara lo que el valor tiene a la vista, directo y sin magia escondida, si todo lo que lleva se puede comparar: una función o una tarea no, y una tupla, hasta doce partes. `===` compara la dirección de los dos valores. Con `[==]` viene también `!=`; con `[<]`, también `>`, `<=` y `>=`; y con `[+]`, también `+=`. Las demás asignaciones compuestas funcionan igual. Un tipo puede definir la aritmética (`+`, `-`, `*`, `/`, `%`), los operadores de un solo valor `-`, `!` y `~`, la igualdad, el orden, y el acceso por uno o más índices (`matriz[2, 3]`). También las operaciones de bits (`&`, `|`, `^`, `<<`, `>>`). No se pueden redefinir `&&`, `||`, `=`, el punto ni `? :`.
 
 Para los recorridos, `for` pide el iterador por ti; tú escribes el valor que quieres recorrer y ya. El iterador es el objeto que lleva la cuenta de por dónde va, y su método `next` lleva `&`, porque avanzar lo cambia, como el `Iterator::next(&mut self)` de Rust. `next` entrega cada elemento como la pareja `(T, bool)`, el valor y si ya terminó, como el `{ value, done }` de JavaScript: `x, fin := it.next()`. El final lo marca el `bool`, no un `nil`.
 
@@ -1670,13 +1672,13 @@ main() {
 
 Lo que recibes es un `Async<T>`, donde `T` es lo que devuelve el bloque, con cualquiera de las tres. La tarea queda lanzada en ese momento, aunque descartes el `Async`; `wait()` solo espera el trabajo que ya está en marcha. Después de la palabra va una llamada, un bloque o un `if`, `for` o `match`. Si es una llamada, no hacen falta llaves: la función ya es un bloque. Un `return` adentro termina la tarea y fija su resultado; quien la lanzó sigue por su lado. Y al revés: una función no espera a las tareas que lanzó, así que puede terminar y dejarlas corriendo. Al terminar `main` se cierra el programa y se corta lo que siga corriendo, como en Go, C# y Rust; si una tarea te importa, la esperas tú, por ejemplo con `defer { _ := t.wait() }`. Lo que se corta no corre sus limpiezas, igual que en esos lenguajes: si una tarea abrió un archivo, se cierra porque termina el programa, no por su `dispose`. Una tarea no tiene `dispose` propio: soltarla no la detiene, y detenerla a propósito es [cancelar](#cancelar-una-tarea). Un servidor se mantiene vivo porque su última llamada, la que escucha peticiones, no regresa.
 
-Para esperar no hay que marcar la función, al contrario que el `async` de TypeScript o C#, que acaba subiendo por toda la cadena de llamadas. Cualquier función puede esperar, y quien la llama decide si quiere lanzarla como tarea. Si una biblioteca quiere dejar claro que lo que devuelve hay que esperarlo, lo pone en su tipo: `pub buscar(id: i64): Async<Usuario> { return async cargar(id) }`.
+Para esperar no hay que marcar la función, al contrario que el `async` de TypeScript o C#, que acaba subiendo por toda la cadena de llamadas. Quien la llama decide si quiere lanzarla como tarea. Si una biblioteca quiere dejar claro que lo que devuelve hay que esperarlo, lo pone en su tipo: `pub buscar(id: i64): Async<Usuario> { return async cargar(id) }`.
 
 Con `defer` hay dos órdenes y los dos valen. `defer async cerrar()` lanza la tarea cuando se cierra el scope, y `async defer cerrar()` lanza la tarea ya y ejecuta `cerrar()` cuando ella termina.
 
 ### Los datos de una tarea
 
-No se sabe cuánto va a durar una tarea, así que no se le puede prestar nada. Los datos que usa pasan a ser suyos, y afuera usarlos después no compila; los primitivos se copian, como siempre. `async procesar(datos)` también cuenta: es un bloque aunque no se vean las llaves. Para lo demás, si lo necesitas afuera, decides antes de lanzarla si lo copias o lo compartes:
+No se sabe cuánto va a durar una tarea, así que no se le puede prestar nada. Los datos que usa pasan a ser suyos, y afuera usarlos después no compila; lo que se copia solo, como un número, se copia, como siempre. `async procesar(datos)` también cuenta: es un bloque aunque no se vean las llaves. Para lo demás, si lo necesitas afuera, decides antes de lanzarla si lo copias o lo compartes:
 
 ```zr
 main() {
@@ -1705,9 +1707,9 @@ Una `fiber` se puede lanzar desde cualquier tarea, también desde un `async`: se
 
 ### Esperar y atender fallos
 
-`t.wait()` espera a la tarea y entrega un `Result<T>`: lo que devolvió, o el error si falló. Su firma es `Async<T>.wait({ opciones }): Result<T>`. El resultado se entrega una sola vez: después de entregado, esperar de nuevo no compila, salvo que sea un primitivo, como el `join` de Rust. Una espera cuyo plazo vence no lo entrega. Una tarea no se puede clonar: una ejecución no es un valor sino un flujo, y un flujo solo se puede referir.
+`t.wait()` espera a la tarea y entrega un `Result<T>`: lo que devolvió, o el error si falló. Su firma es `Async<T>.wait({ opciones }): Result<T>`. El resultado se entrega una sola vez: después de entregado, esperar de nuevo no compila, como con el `join` de Rust, salvo que sea un número, un `bool` o una `rune`. Una espera cuyo plazo vence no lo entrega. Una tarea no se puede clonar: puede haber varias referencias a la misma ejecución, pero la ejecución no se copia.
 
-Para no esperar para siempre, `wait` acepta un `timeout`, que es un `Time`. Si vence, el valor es `nil`, el error dice que se acabó el tiempo y la tarea sigue corriendo; para pedirle que pare está el [token de cancelación](#cancelar-una-tarea). Como el resultado no se entregó, se puede volver a esperar, igual que con `tokio::time::timeout` en Rust:
+Para no esperar para siempre, `wait` acepta un `timeout`, que es un `Time`. Si vence, el valor es `nil`, el error dice que se acabó el tiempo y la tarea sigue corriendo; para pedirle que pare está el [token de cancelación](#cancelar-una-tarea). Como el resultado no se entregó, se puede volver a esperar:
 
 ```zr
 main() {
@@ -1718,7 +1720,7 @@ main() {
 
 Si `err` es porque la tarea falló, el resultado ya se entregó: es el error. Un plazo de cero no espera: si la tarea ya terminó, entrega el resultado, y si no, vence enseguida. Un plazo negativo vale lo mismo que uno de cero. El resultado queda guardado en la tarea hasta que alguien lo consume o se descarta su `Async`.
 
-Para que varias partes esperen el mismo resultado, como con una `Promise` de JavaScript, la tarea se vuelve compartida con `iref`. `iref t` se lleva la tarea y da un `IRef<Async<T>>`: una caja congelada sobre la tarea, que nadie puede tomar para escribir. Cada `clone` da otra manija. Se espera sin `lock`, a través de su vista, con `s.v.wait()`: esperar así no consume la tarea, y cada `wait()` da un `iref` del mismo resultado, a todos los que esperen, sin copias y sin candado; quien lo quiera cambiar se hace su copia del valor, `clone b.v`. Si la tarea falla, a todos les llega el mismo `Error`. Es el `Shared` de Rust, que reparte un `Arc` del resultado.
+Para que varias partes esperen el mismo resultado, como con una `Promise` de JavaScript, la tarea se vuelve compartida con `iref`. `iref t` se lleva la tarea y da un `IRef<Async<T>>`: una caja congelada sobre la tarea, que nadie puede tomar para escribir. Cada `clone` da otra manija. Se espera sin `lock`, a través de su vista, con `s.v.wait()`: esperar así no consume la tarea, y cada `wait()` da un `iref` del mismo resultado, a todos los que esperen, sin copias y sin candado; quien lo quiera cambiar se hace su copia del valor, `clone b.v`. Si la tarea falla, a todos les llega el mismo `Error`. Si la tarea no devuelve nada, cada espera da solo el error. `ref t` no compila. Es el `Shared` de Rust, que reparte un `Arc` del resultado.
 
 ```zr
 main() {
@@ -1731,7 +1733,7 @@ main() {
 }
 ```
 
-Que la tarea falle no es lo mismo que el error que devuelve su función, y zerulean no los mezcla. Si la función devuelve un valor y un error, los dos son parte del resultado:
+Que la tarea falle no es lo mismo que el error que devuelve su función, y Zerulean no los mezcla. Si la función devuelve un valor y un error, los dos son parte del resultado:
 
 ```zr
 main() {
@@ -1753,7 +1755,7 @@ servir(pedido: *Pedido) {
 }
 ```
 
-Si lanzas una tarea sin `rescue` y nadie la espera, la guardes o no, el compilador avisa: «función huérfana sin manejo de error». Es solo un aviso. Si esa tarea falla, el programa no se cae y sigue; el error sale una vez en la consola.
+Si lanzas una tarea sin `rescue` y nadie la espera, la guardes o no, el compilador, cuando lo puede ver, avisa que es una tarea huérfana sin manejo de error. Es solo un aviso. Si esa tarea falla, el programa no se cae y sigue; el error sale una vez en la consola.
 
 Para esperar varias tareas a la vez hay cuatro métodos, iguales a los de las promesas de JavaScript: `Async:all` reúne todos los resultados y falla en cuanto falla una; `Async:allSettled` espera a todas y recoge cómo terminó cada una; `Async:any` da el primer éxito y falla si fallan todas; y `Async:race` da lo primero que termine, sea éxito o fallo. Reciben tareas ya lanzadas:
 
@@ -1768,7 +1770,7 @@ main() {
 
 ### Cancelar una tarea
 
-Alguien pide un reporte que tarda diez segundos y a los dos cierra la página. Seguir trabajando no sirve de nada. Para avisar está el `CancelToken`, que se pasa a mano a quien deba enterarse, como el `CancellationToken` de C# y de Tokio, o el `context` de Go:
+Alguien pide un reporte que tarda diez segundos y a los dos cierra la página. Seguir trabajando no sirve de nada. Para avisar está el `CancelToken`, que se pasa a mano a quien deba enterarse, como el `CancellationToken` de C# o el `context` de Go:
 
 ```zr
 import { CancelToken } from "zr:sync"
@@ -1792,11 +1794,11 @@ main() {
 }
 ```
 
-Cancelar es avisar, no matar. El trabajo se corta solo donde aparece el token: aquí la espera termina en ese momento con un error, `reporte` sale y su `defer` corre. `buscarVentas` no lo recibió, así que sigue hasta terminar; si también debe parar, se le pasa. Un cálculo largo que nunca espera pregunta él mismo con `c.cancelled()`.
+Cancelar es avisar, no matar. El trabajo se corta solo donde aparece el token: aquí la espera termina en ese momento con un error, `reporte` sale y su `defer` corre. `buscarVentas` no lo recibió, así que sigue trabajando mientras el programa siga abierto; si también debe parar, se le pasa. Un cálculo largo que nunca espera pregunta él mismo con `c.cancelled()`.
 
 `cancel` también va en `Async:until`, y se puede juntar con `timeout`. Si la tarea ya había terminado, `wait` entrega su resultado aunque el token esté cancelado.
 
-El token es compartido: cada `clone` es otra manija al mismo, y soltar una no cancela nada. Para avisar al salir de un scope se escribe `defer c.cancel()`, como en Go. Y `c.child()` da un hijo: cancelar al padre cancela al hijo, y no al revés.
+El token es compartido: cada `clone` es otra manija al mismo, y soltar una no cancela nada. Para avisar al salir de un scope se escribe `defer c.cancel()`, como en Go. Y `c.child()` da un hijo: cancelar al padre cancela al hijo, y no al revés. Cancelar dos veces no hace nada, y el hijo de un token cancelado nace cancelado.
 
 ### Proteger lo compartido
 
@@ -1829,13 +1831,13 @@ Una portilla de escritura que se recibe sin `&`, como `cobrar(p: RefLock<&Cuenta
 
 Varios pueden leer a la vez, y quien escribe espera a que nadie lea ni escriba, como con el `RwLock` de Rust. El candado de la caja tiene tamaño fijo: no crece con la cantidad de manijas. Un permiso de lectura nunca sube a escritura.
 
-`lock` recibe un solo valor, como las demás palabras del lenguaje: un destino, `lock a { }`, o una tupla de destinos, `lock (a, b) { }`. Un destino puede ser una portilla, `r.read` o `r.write`, cualquier tipo que cumpla `Lockeable`, o una dirección suelta, `@x`, porque lo que protege un `lock` son direcciones: también un entero, un campo o una variable del nivel superior. Las opciones van al final, en la tupla `((destinos), opciones)`: `lock((a, b), { entry: "immediate" }) { }`.
+`lock` recibe un solo valor, como las demás palabras del lenguaje: un destino, `lock a { }`, o una tupla de destinos, `lock (a, b) { }`. Un destino puede ser una portilla, `r.read` o `r.write`, cualquier tipo que cumpla `Lockeable`, o una dirección suelta, `@x`, porque lo que protege un `lock` son direcciones: también un entero, un campo o una variable del nivel superior. Una dirección suelta se toma para escribir, y lo que mide cero bytes no se puede bloquear. La tupla de destinos se escribe ahí mismo, no se trae en una variable. Las opciones van al final, en la tupla `((destinos), opciones)`: `lock((a, b), { entry: "immediate" }) { }`.
 
 Con varios destinos es todo o nada: si uno no se puede tomar, se sueltan los que ese `lock` acababa de tomar y el error llega en su `Result`, como con el `std::lock` de C++. La misma dirección dos veces vale si las dos son de lectura, y se toma una vez. Si alguna es de escritura, no compila, porque serían dos nombres para escribir lo mismo, como dos `&mut` en Rust; si solo se sabe al correr, por ejemplo con dos manijas de la misma caja, es un deadlock consigo mismo y llega como error.
 
 `lock` devuelve lo que devuelve su cuerpo, junto al error. Si llega un error, el cuerpo no corre.
 
-Dentro de un `lock` puedes lanzar tareas, pero no esperar, ni a una tarea ni a nada de afuera, ni hacer `yield`: la tarea quedaría detenida con el candado tomado, y si quien la recorre pide la misma pieza, se esperaría a sí misma.
+Dentro de un `lock` puedes lanzar tareas, pero no esperar, ni a una tarea ni a nada de afuera, ni hacer `yield`: la tarea quedaría detenida con el candado tomado, y si quien la recorre pide la misma pieza, se esperaría a sí misma. Tomar otro `lock` adentro sí se puede: ahí quien espera es el propio candado, y si dos se cruzan, avisa.
 
 ```zr
 err := lock(r.write:{v: c}) {
@@ -1844,7 +1846,7 @@ err := lock(r.write:{v: c}) {
 }
 ```
 
-zerulean, como los demás lenguajes, no promete que dos candados no se crucen. Si dos tareas se quedan trabadas esperando cada una el candado de la otra (un deadlock), una recibe un error en su `lock` y la otra sigue. Ese error no es un fallo para `rescue`, porque un deadlock en un `lock` se puede esperar: `lock` lo entrega en su `Result`, que es más fácil de atender.
+Zerulean, como los demás lenguajes, no promete que dos candados no se crucen. Si dos tareas se quedan trabadas esperando cada una el candado de la otra (un deadlock), una recibe un error en su `lock` y la otra sigue. Ese error no es un fallo para `rescue`, porque un deadlock en un `lock` se puede esperar: `lock` lo entrega en su `Result`, que es más fácil de atender.
 
 Un `lock` dentro de otro, en la misma tarea, se esperaría a sí mismo si pide algo que el de arriba ya tiene. Para eso está el `token`. El de arriba lo saca de su cabecera con `as {token}` y lo pasa a las funciones que llama; el de adentro lo recibe en sus opciones, entra sin esperar lo que ya está tomado y, al terminar, suelta solo lo que tomó él:
 
@@ -1888,7 +1890,7 @@ Las opciones de `lock` son un espacio, y ninguna tiene un nulo mágico: si no se
 ```zr
 {
   token: @LockToken? = nil,
-  entry: Async<void> | "immediate" | "default" = "default",
+  entry: Async<void> | "immediate" | "default" = "default",  // el Async es un Async:until(…) escrito aquí
   poisoned: "error" | "default" = "default",
 }
 ```
@@ -1912,13 +1914,13 @@ transferir(r: Ref<Cuentas>) {
 
 El `rescue` pegado al `lock` corre después de soltar, con la marca ya puesta, y atender el fallo ahí no la quita. Quien quiera reparar con el permiso tomado pone el `rescue` dentro del cuerpo.
 
-Por defecto, el siguiente `lock` entra igual, aunque haya marca, como en Java, C#, Go, `parking_lot` y Tokio. Quien quiere enterarse pide `{ poisoned: "error" }`, y ese `lock` no entra y devuelve el error en su `Result`. La marca se mira con el permiso tomado, antes de probar la condición de `entry` y otra vez en cada reintento.
+Por defecto, el siguiente `lock` entra igual, aunque haya marca, como en Java, C# y Go. Quien quiere enterarse pide `{ poisoned: "error" }`, y ese `lock` no entra y devuelve el error en su `Result`. La marca se mira con el permiso tomado, antes de probar la condición de `entry` y otra vez en cada reintento.
 
 La marca es de cada dirección, porque un `lock` protege direcciones. En un `ref`, la dirección protegida es la de su caja, la misma para sus dos portillas y sus clones: un fallo con `write` deja marcado lo que después se lee con `read`. Cuando una dirección se libera, su marca se borra.
 
 ### Las llaves y el permiso a mano
 
-Debajo de la palabra `lock` hay un struct, `Lock`, que se puede usar directo. `Lock:keys(…)` arma las llaves con portillas y direcciones, separadas por comas o en una tupla, sin tomar nada y sin opciones. Con ellas se pregunta y se limpia la marca:
+Debajo de la palabra `lock` hay un struct, `Lock`, que se puede usar directo. `Lock:keys(…)` arma las llaves con portillas y direcciones, separadas por comas o en una tupla escrita ahí mismo, sin tomar nada y sin opciones. Con ellas se pregunta y se limpia la marca:
 
 ```zr
 revisar(origen: Ref<Cuentas>, destino: Ref<Cuentas>) {
@@ -1954,7 +1956,7 @@ err := lock llaves {
 }
 ```
 
-Para tomar el permiso sin bloque, `llaves.lock(opciones)` devuelve un `Result<ActiveLock>`. El `ActiveLock` trae el `token` y la `key`, y lo suelta quien llame a `release()`:
+Para tomar el permiso sin bloque, `llaves.lock(opciones)` devuelve un `Result<ActiveLock>`, que se abre en la misma línea. El `ActiveLock` trae el `token` y la `key`, y lo suelta quien llame a `release()`:
 
 ```zr
 pub struct ActiveLock {
@@ -2006,7 +2008,7 @@ pub Cuentas.[lock](opciones: LockOptions): Result<ActiveLock> {
 }
 ```
 
-La palabra `lock` llama a ese `[lock]` y, si un fallo sale del cuerpo, marca lo que el tipo bloqueó por dentro: aquí, `a` y `b`. Elegir qué se bloquea es cosa de quien escribe el tipo. `Lockeable` sin `MustLock` existe para dar libertad: escribir seguido en una dirección cuando no importa bloquear esa escritura.
+La palabra `lock` llama a ese `[lock]` y, si un fallo sale del cuerpo, marca lo que el tipo bloqueó por dentro: aquí, `a` y `b`. Elegir qué se bloquea es cosa de quien escribe el tipo. `Lockeable` sin `MustLock` existe para dar libertad: escribir directamente en una dirección cuando esa escritura no necesita candado.
 
 Se envenena lo que está dentro de la función: lo que tu `[lock]` bloquea en esa instancia, y nada más. Si falla un `lock ana`, otra cuenta `luis` sigue limpia. Como tu `[lock]` les pasa las opciones a los candados de adentro, también se entera si alguno ya estaba envenenado:
 
@@ -2027,9 +2029,9 @@ revisar(ana: Cuentas) {
 
 ### Atómicos
 
-Un atómico es un número que se cambia de golpe, con una sola instrucción del procesador, sin tomar ningún candado: un candado sin candado. Es el primitivo de abajo, con el que se construyen los candados y las referencias; no depende de ellos. Sirve para `bool`, los enteros de `i8` a `i64` y de `u8` a `u64`, `usize`, `isize` y las direcciones `@T`, como en Rust. Quedan fuera `i128` y `u128`, que no todos los procesadores cambian de golpe, los decimales y lo que no cabe en una instrucción, para lo que está `lock`. Usarlo no pide `unsafe`, y se importa de `zr:sync`: `import { Atomic } from "zr:sync"`.
+Un atómico es un valor que se cambia de golpe, de forma indivisible, sin tomar ningún candado. Es la pieza básica con la que se construyen los candados y las referencias; no depende de ellos. Sirve para `bool`, los enteros de `i8` a `i64` y de `u8` a `u64`, `usize`, `isize` y las direcciones `@T`, como en Rust. Quedan fuera `i128` y `u128`, que no todos los procesadores cambian de golpe, los decimales y lo que no cabe en una instrucción, para lo que está `lock`. Usarlo no pide `unsafe`, y se importa de `zr:sync`: `import { Atomic } from "zr:sync"`.
 
-`Atomic<T>` trae lo común: `get()` lee, `set(v)` escribe, `change((de, a))` pasa de `de` a `a` si todavía vale `de` y da `true` si lo logró, `waitWhileEq(v)` duerme mientras valga `v` y `wake()` y `wakeAll()` despiertan a uno o a todos los que duermen en ese atómico. Lo específico llega con extensiones condicionadas: `add` para los enteros, y `and` y `or` para `bool`. El orden de la memoria va en las opciones y, si no se escribe, se usa el más seguro.
+`Atomic<T>` trae lo común: `get()` lee, `set(v)` escribe, `change((de, a))` pasa de `de` a `a` si todavía vale `de` y da `true` si lo logró, `waitWhileEq(v)` duerme mientras valga `v` y `wake()` y `wakeAll()` despiertan a uno o a todos los que duermen en ese atómico. Lo específico llega con extensiones condicionadas: `add` para los enteros, y `and` y `or` para `bool`. `add`, `and` y `or` devuelven el valor que había antes, y `add` da la vuelta al desbordarse, también mientras desarrollas. Un atómico no se clona. El orden de la memoria va en las opciones, `{ order: "relaxed" }`, `"acquire"`, `"release"`, `"acqrel"` o `"seqcst"`, que es el más seguro y el que se usa si no se escribe; uno que la operación no admite no compila.
 
 ```zr
 listo := IRef:new(Atomic<bool>:new(false))
@@ -2049,7 +2051,7 @@ Para compartir un atómico entre tareas se guarda en un `iref`: el `iref` está 
 
 ### El tiempo
 
-Todo se importa de `zr:time`. `Time` es cuánto: una cantidad de tiempo, sin saber cuándo empieza. `DateTime` es cuándo: una fecha con su hora, en UTC. `Instant` es el reloj que nunca retrocede; cuenta desde que arrancó la máquina, nadie lo puede ajustar, y es el que usan los `timeout` y las esperas.
+Los tipos se importan de `zr:time`. `Time` es cuánto: una cantidad de tiempo, sin saber cuándo empieza. `DateTime` es cuándo: una fecha con su hora, en UTC. `Instant` es el reloj que nunca retrocede; cuenta desde que arrancó la máquina si el sistema lo dice, y si no, desde la primera consulta; nadie lo puede ajustar, y es el que usan los `timeout` y las esperas.
 
 ```zr
 import { DateTime, Instant, Time } from "zr:time"
@@ -2070,11 +2072,11 @@ main() {
 }
 ```
 
-Los tres se leen igual. Un nombre solo da lo que sobra de la unidad que sigue, y con `total` da todo: un lapso de 90 500 milisegundos tiene `minutes()` 1, `seconds()` 30 y `millis()` 500, y `totalSeconds()` es 90. Hay `nanos`, `micros`, `millis`, `seconds`, `minutes` y `hours`, y los totales siguen con `totalDays`, `totalMonths` y `totalYears`. Son enteros, redondeados hacia abajo. `Time` se crea con `Time:asSeconds(5)` y sus hermanos, de `asNanos` a `asDays`.
+Los tres se leen igual. El nombre sin `total` da lo que sobra después de contar la unidad mayor, y con `total` da la cantidad completa: un lapso de 90 500 milisegundos tiene `minutes()` 1, `seconds()` 30 y `millis()` 500, y `totalSeconds()` es 90. Hay `nanos`, `micros`, `millis`, `seconds`, `minutes` y `hours`, y los totales siguen con `totalDays`, `totalMonths` y `totalYears`. Son enteros, redondeados hacia abajo: lo que sobra es un `i32`, el año de una fecha un `i64` y los totales un `i128`. Un `Time` también se multiplica o se divide por un entero. `Time` se crea con `Time:asSeconds(5)` y sus hermanos, de `asNanos` a `asDays`.
 
-Restar dos momentos da un `Time`, que puede ser negativo, y `add` o `+` suman un `Time` a un momento. Es siempre exacto: `a.add(b - a)` es `b`. Por dentro los tres son un `i128` de nanosegundos, y un día son 24 horas exactas.
+Restar dos momentos da un `Time`, que puede ser negativo, y `add` o `+` suman un `Time` a un momento. Es exacto mientras quepa: `a.add(b - a)` es `b`. Por dentro los tres son un `i128` de nanosegundos, y un día son 24 horas exactas.
 
-**Las fechas.** Además de lo anterior, un `DateTime` tiene `years()`, `months()`, `days()`, `yearDays()`, que es el día del año, y `weekday()`. Salen del calendario de hoy, aplicado también hacia atrás, sin los días que cada país se saltó al adoptarlo. Se crea con `DateTime:from({ year: 2026, month: 12, day: 28 })`, donde también puedes poner la hora, o leyendo un texto con `DateTime:parse("2026-12-28T16:24:00-06:00")`, que la pasa a UTC. Las dos dan un error si la fecha no existe. `DateTime:fromMillis(n)` cuenta desde 1970.
+**Las fechas.** Además de lo anterior, un `DateTime` tiene `years()`, `months()`, `days()`, `yearDays()`, que es el día del año, y `weekday()`, que da un `Weekday`. Salen del calendario de hoy, aplicado también hacia atrás y sin saltarse ningún día, aunque cada país se saltara algunos al adoptarlo. Se crea con `DateTime:from({ year: 2026, month: 12, day: 28 })`, donde también puedes poner la hora, o leyendo un texto con `DateTime:parse("2026-12-28T16:24:00-06:00")`, que la pasa a UTC. Las dos dan un error si la fecha no existe. `DateTime:fromMillis(n)` cuenta desde 1970.
 
 `addMonths(n)` y `addYears(n)` caen en el último día cuando el que toca no existe: del 31 de enero, al 28 o 29 de febrero. Con `{ overflow: "carry" }` los días que faltan pasan al mes siguiente. Si vas a caminar varios meses, `DateWalker` recuerda el día original:
 
@@ -2098,7 +2100,7 @@ Las zonas horarias y los formatos de cada región irán en una librería.
 
 Para dormir, `Thread:sleep(t)` detiene el hilo entero y sirve en un `thread`. En un `async` o una `fiber` se usa `Async:sleep(t).wait()`, que suelta el hilo mientras espera.
 
-## 18. Lo que zerulean no tiene
+## 18. Lo que Zerulean no tiene
 
 No hay recolector de basura: la memoria se maneja con dueños, préstamos y referencias contadas. Tampoco hay reflexión, es decir, un programa no puede descubrir los campos de un tipo mientras corre. Rust ha llegado lejos sin ella.
 
@@ -2106,28 +2108,28 @@ Al declarar, no existen `fn` ni `export`, ni una marca obligatoria en las funcio
 
 No hay tuplas con nombres, porque para eso están los espacios; y los espacios no se guardan en campos ni en arreglos. No hay texto crudo, el que deja `\` y `{ }` sin interpretar, así que las rutas y las expresiones regulares se escriben con escapes. No hay un atajo que combine la prueba de `nil` con una comparación. Y un bloque de código no se le puede colgar a una llamada: se le pasa una función.
 
-Para comunicar tareas no hay operadores ni un bloque especial, como los canales y el `select` de Go; cuesta justificar una sintaxis para un solo uso, y bastan tipos y llamadas normales. Una tarea tampoco es un buzón al que se le manden mensajes. En cuanto a qué ejecuta las tareas por debajo, zerulean no está atado a Tokio ni a un solo motor.
+Para comunicar tareas no hay operadores ni un bloque especial, como los canales y el `select` de Go; cuesta justificar una sintaxis para un solo uso, y bastan tipos y llamadas normales. Una tarea tampoco es un buzón al que se le manden mensajes. En cuanto a qué ejecuta las tareas por debajo, Zerulean trae hoy un motor propio y no está atado a uno solo: si el proyecto usa crates de Rust corre sobre Tokio, y con `runtime.use` en `zerulean.comp` se elige a mano.
 
-Por último, no puedes declarar tus propios tipos que nazcan compartidos: `ref struct` queda reservado a la biblioteca.
+Por último, no hay una declaración para que un tipo propio nazca compartido: se comparte con `ref` al usarlo.
 
 ## 19. Después de v0
 
-**Colas y temas.** Se importarán de `zr:sync`. Una `Queue` reparte: cada mensaje lo toma un solo lector. Un `Topic` difunde: cada mensaje va a todos los suscritos. `size` es cuántos mensajes caben, o `"unbounded"`; si no se pone es cero, y entonces solo hay entrega en vivo. Cuando se llenan, quien publica espera, salvo que `preserve` diga qué se conserva: lo viejo, `"oldest"`, o lo nuevo, `"newest"`. Con `size: 1` y `"newest"` queda siempre el último mensaje. `consume` elige si se lee primero el más antiguo o el más reciente. No está decidido, pero lo natural es que `preserve` solo se admita con un `size` finito mayor que cero, que cada mensaje sea un solo valor y que, al cerrar, se pueda terminar de leer lo pendiente. Está abierto quién se queda con el dato publicado, cuánto guarda un tema para un lector lento, qué pasa sin lectores, cómo se llaman las operaciones, si se separan los extremos de leer y escribir, y cómo esperar varias fuentes a la vez. Mientras tanto, quien los necesite los puede programar en una librería con `ref`. La idea es que estos tipos, y los de cancelación y señales, nazcan ya compartidos.
+**Colas y temas.** Se importarán de `zr:sync`. Una `Queue` reparte: cada mensaje lo toma un solo lector. Un `Topic` difunde: cada mensaje va a todos los suscritos. `size` es cuántos mensajes caben, o `"unbounded"`; si no se pone es cero, y entonces solo hay entrega en vivo. Cuando se llenan, quien publica espera, salvo que `preserve` diga qué se conserva: lo viejo, `"oldest"`, o lo nuevo, `"newest"`. Con `size: 1` y `"newest"` queda siempre el último mensaje. `consume` elige si se lee primero el más antiguo o el más reciente, con `"first"` o `"last"`. No está decidido, pero lo natural es que `preserve` solo se admita con un `size` finito mayor que cero, que cada mensaje sea un solo valor y que, al cerrar, se pueda terminar de leer lo pendiente. Está abierto quién se queda con el dato publicado, cuánto guarda un tema para un lector lento, qué pasa sin lectores, cómo se llaman las operaciones, si se separan los extremos de leer y escribir, y cómo esperar varias fuentes a la vez. Mientras tanto, quien los necesite los puede programar en una librería con `ref`. La idea es que estos tipos, y las señales, nazcan ya compartidos, como hoy el token de cancelación.
 
-**Reactividad.** Irá en `zr:reactive`: `Signal`, un valor cuyos cambios se pueden seguir; `Computed`, un valor que depende de otros; y `Effect`, una acción que responde a ellos. Angular es la referencia. Un cálculo o un efecto sigue las señales que lee en su propio cuerpo; si las lee una función que llama, no cuentan, y el compilador avisará si lo ve. Un efecto dentro de otro no compilará. Una señal compartida podrá cambiar desde otra tarea, y cada efecto reaccionará en la tarea que lo creó. Faltan la interfaz, los ciclos, la limpieza, qué pasa cuando cambia qué señales se leen, si una tarea debe quedarse en su hilo y los operadores al estilo de Rx.
+**Reactividad.** Irá en `zr:reactive`: `Signal`, un valor cuyos cambios se pueden seguir; `Computed`, un valor que depende de otros; y `Effect`, una acción que responde a ellos. Angular es una de las referencias. Un cálculo o un efecto sigue las señales que lee en su propio cuerpo; si las lee una función que llama, no cuentan, y el compilador avisará si lo ve. Un efecto dentro de otro no compilará. Una señal compartida podrá cambiar desde otra tarea, y cada efecto reaccionará en la tarea que lo creó. Faltan la interfaz, los ciclos, la limpieza, qué pasa cuando cambia qué señales se leen, si una tarea debe quedarse en su hilo y los operadores al estilo de Rx.
 
 **Tiempo y biblioteca.** Las zonas horarias llegarán con los nombres de IANA, como `"America/Mexico_City"`. Sobre `Time`, `Instant` y `DateTime` vendrán las utilidades para repetir, como `every`, y quizá literales como `5s`, si no chocan con otra cosa. El resto de la biblioteca (HTTP, JSON, archivos, procesos, red) se revisará módulo por módulo, incluido si hará falta un `Stream` aparte de `Yield`.
 
-**Datos y memoria.** Quedan para después los arreglos que nadie puede modificar, las referencias débiles, sacar un campo dejando otro en su lugar, el orden de los campos de un struct en memoria fuera de `#[layout("c")]`, las funciones que corren al compilar y bloques con comprobaciones relajadas. En el texto: los grafemas (los caracteres tal como los ve quien lee), `popStart` y `popAt`, más métodos de búsqueda, decidir si `trim` y `replace` cambian el original, y una variante de UTF-8 con índice de runas.
+**Datos y memoria.** Quedan para después los arreglos que nadie puede modificar, las referencias débiles, sacar un campo dejando otro en su lugar, el orden de los campos de un struct en memoria fuera de `#[layout("c")]` y las funciones que corren al compilar. En el texto: los grafemas (los caracteres tal como los ve quien lee), `popStart` y `popAt`, más métodos de búsqueda, decidir si `trim` y `replace` cambian el original, y una variante de UTF-8 con índice de runas.
 
 **Sintaxis.** Las macros transformarán código al compilar y se invocarán con `!`, como `html! { <div /> }`. Son el camino para meter HTML, SQL u otra sintaxis sin atar el lenguaje a ella, y más adelante quizá definan bloques nuevos. También quedan los pipes para encadenar llamadas e instrucciones sueltas fuera de las funciones.
 
-**Otros destinos.** A futuro interesa generar JavaScript o WebAssembly, y con LLVM, que un programa que use C, Rust o C# salga como una sola cosa que se distribuye, con los puentes armados por zerulean.
+**Otros destinos.** A futuro interesa generar JavaScript o WebAssembly, y con LLVM, que un programa que use C, Rust o C# salga como una sola cosa que se distribuye, con los puentes armados por Zerulean.
 
 
 **Proyecto y herramientas.** Todos los ajustes del compilador: qué avisos se apagan o se vuelven errores (las tareas huérfanas, elegir el método de una interfaz al ejecutar) y qué hacer si un espacio trae un campo que la función no pide. Además, publicar y descargar paquetes, e incluir archivos en el ejecutable.
 
-Con el lenguaje listo, hay dos pruebas previstas: reescribir naoki en zerulean, empezando quizá por una de sus piezas, y hacer una base de datos en otro lenguaje, repetirla en zerulean y comparar la velocidad.
+Con el lenguaje listo, hay dos pruebas previstas: rehacer en Zerulean algunos módulos de [naoki](https://github.com/rosvelthq/naoki-agents), una plataforma para agentes de código, probablemente los hilos de conversación, la API HTTP, las vistas previas y los *naoki files*; y hacer una base de datos en otro lenguaje, repetirla en Zerulean y comparar la velocidad.
 
 ## 20. Lo que se da por hecho
 
@@ -2135,12 +2137,12 @@ Estos detalles no hacen falta para entender lo anterior, pero el lenguaje tiene 
 
 **Nombres y funciones**
 - Un nombre del preludio tampoco se puede tapar: no puedes llamar `i32` o `stdo` a una variable. C# reserva así los suyos.
-- Un `_err` que no uses da el mismo aviso que cualquier variable sin usar. Y `_dato!` queda fijo: el `!` le gana al `_`.
+- Por ahora, el compilador solo avisa de un `_err` sin usar; la idea es que los demás nombres den el mismo aviso. Y `_dato!` queda fijo: el `!` le gana al `_`.
 - El valor por defecto de un parámetro puede usar los parámetros anteriores, como en TypeScript.
 - La llave que abre una función puede ir en la línea siguiente, como en C#.
 
 **Números**
-- No hay un tipo genérico `number` o `int`; siempre es uno concreto, aunque lo deduzca zerulean.
+- No hay un tipo genérico `number` o `int`; siempre es uno concreto, aunque lo deduzca Zerulean.
 - No hay `f16` ni decimales exactos para dinero. Rust y Go dejan estos últimos a una librería; C# sí los trae.
 
 **Bloques**
@@ -2149,7 +2151,7 @@ Estos detalles no hacen falta para entender lo anterior, pero el lenguaje tiene 
 - Un `if` que entrega dos valores, si alguien los espera, lleva `else`.
 
 **Datos**
-- Un índice negativo no cuenta desde el final: `xs[-1]` no compila.
+- Un índice negativo no cuenta desde el final: `xs[-1]` no compila, y si el índice solo se conoce al correr, es una limitación.
 - `+` no une arreglos. Se usa `xs.push(...ys)`.
 - `map`, `filter` y las demás extensiones de lo que se puede recorrer se usan sin importarlas.
 - Una unión no puede declarar un caso para «todo lo demás». Quien convierte recibe el error y decide.
